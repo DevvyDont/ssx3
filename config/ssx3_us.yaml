@@ -488,25 +488,34 @@ segments:
       - [0x2600b8, cpp, object/texflipmodifier]
       - [0x2606e8, cpp, object/uvscrollmodifier]
       - [0x260dd0, cpp, object/all_in_one_object]
-      - [0x262e30, cpp, object/railmodifier_rest]
-
-      - [0x268150, cpp, render/ps2graphicsman]
-
-      - [0x26a8e0, cpp, render/graphicsman]
-
-      - [0x271c60, cpp, render/particle]
-
-      - [0x28bcd0, cpp, render/irradiance]
-
-      - [0x28be10, cpp, render/ps2lightman]
-
+      - [0x262e30, cpp, render/bxps2intc]
+      - [0x2633d8, cpp, render/bxps2ds]
+      - [0x263978, cpp, render/bxps2deferman]
+      - [0x266e40, cpp, render/bxps2tex]
+      - [0x26a1f8, cpp, render/graphicsman]
+      - [0x26b3b0, cpp, render/ps2glow]
+      - [0x26dbf8, cpp, render/particle]
+      - [0x2728e8, cpp, render/dmautil]
+      - [0x273500, cpp, render/simpletube]
+      - [0x273b20, cpp, render/beziercache]
+      - [0x275c90, cpp, render/bezierman]
+      - [0x275ce0, cpp, render/playershadow]
+      - [0x2769e8, cpp, render/ps2graphicsman]
+      - [0x28a160, cpp, render/irradiance]
+      - [0x28be10, cpp, render/lightman]
       - [0x28be60, cpp, render/ps2bezierman]
-
-      - [0x28bef8, cpp, render/bezierman]
-
-      - [0x28ebd0, cpp, render/lightman]
-
-      - [0x292788, cpp, render/font]
+      - [0x28ebd0, cpp, render/ps2lightman]
+      - [0x28f0a8, cpp, render/2drender]
+      - [0x28fe78, cpp, render/plants]
+      - [0x290300, cpp, render/ps2scratchpad]
+      - [0x2907f8, cpp, render/ps2texreorder]
+      - [0x291458, cpp, render/screentint]
+      - [0x2922a8, cpp, render/vu0prog]
+      - [0x292508, cpp, render/font]
+      - [0x293d18, cpp, render/playerlights]
+      - [0x293df0, cpp, render/ps2dmabuffer]
+      - [0x294048, cpp, render/all_in_one_render]
+      - [0x298138, cpp, render/font_rest]
 
       - [0x298140, cpp, ui/uianimation]
 

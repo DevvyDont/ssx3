@@ -1,0 +1,6837 @@
+#include "common.h"
+#include "minmax.h"
+#include "vu0.h"
+#include "render/bezierman.h"
+#include "visualfx/visualeffectsman.h"
+#include "render/garbageman.h"
+#include "render/bxps2deferman.h"
+#include "render/2drender.h"
+#include "vtable.h"
+#include "render/bxps2tex.h"
+#include "ui/uianimation.h"
+#include "ui/uithing.h"   // tARGB
+#include "render/simpletube.h"
+#include "bx/math3d.h"
+#include "render/ps2gridmesh.h"
+#include "render/particle.h"
+#include "render/graphicsman.h"
+#include "render/ps2bezierman.h"
+#include "render/ps2lightman.h"
+#include "render/ps2graphicsman.h"
+#include "placementnew.h"
+#include "bx/mathconst.h"
+#include "bx/memory.h"
+#include "bx/ps2main.h"
+#include "libc.h"
+
+// R5900 128-bit GPR quadword, for functions that copy a 16-byte block via a
+// single lq/sq pair instead of word-by-word.
+typedef int cQuad128 __attribute__((mode(TI)));
+
+INCLUDE_ASM("render/all_in_one_render", __sti__all_in_one_render_cpp);
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetDTV__FPv);
+#ifdef SKIP_ASM
+/**
+ * The base SetDTV: does nothing with the flag (cPS2GraphicsMan::SetDTV is the PS2 override).
+ */
+void cGraphicsMan::SetDTV(bool)
+{
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_GetDTV__FPv);
+#ifdef SKIP_ASM
+/**
+ * Base-class default: reports that no DTV (digital TV) output is in use.
+ *
+ * Returns 0. cPS2GraphicsMan replaces this slot (9) with its own cPS2GraphicsMan_GetDTV__FPv.
+ *
+ * @return 0 (false)
+ */
+bool cGraphicsMan::GetDTV() const
+{
+    return false;
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetScreenOffset);
+#ifdef SKIP_ASM
+/**
+ * Sets the screen offset: m_screenOffset[0] / [1] = @p xoffset / @p yoffset converted to float.
+ *
+ * @param xoffset  the horizontal offset in pixels
+ * @param yoffset  the vertical offset in pixels
+ */
+void cGraphicsMan::SetScreenOffset(int xoffset, int yoffset)
+{
+    m_screenOffset[0] = (float)xoffset;
+    m_screenOffset[1] = (float)yoffset;
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_GetScreenXOffset);
+#ifdef SKIP_ASM
+/**
+ * Returns the horizontal screen offset, m_screenOffset[0] truncated to int.
+ *
+ * @return the X offset in pixels
+ */
+int cGraphicsMan::GetScreenXOffset()
+{
+    return (int)m_screenOffset[0];
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_GetScreenYOffset);
+#ifdef SKIP_ASM
+/**
+ * Returns the vertical screen offset, m_screenOffset[1] truncated to int.
+ *
+ * @return the Y offset in pixels
+ */
+int cGraphicsMan::GetScreenYOffset()
+{
+    return (int)m_screenOffset[1];
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetAIUpdatesPerRender__FPv);
+#ifdef SKIP_ASM
+/**
+ * Does nothing (an empty stub). It fills slot 16 of the cGraphicsMan vtable (cGraphicsMan_vtbl), which cPS2GraphicsMan
+ * (cPS2GraphicsMan_vtbl) inherits, between the clear-colour slot 15 (cPS2GraphicsMan_SetScreenClearColour in the PS2 vtable) and
+ * IsRenderReady (slot 17).
+ */
+void cGraphicsMan::SetAIUpdatesPerRender(int)
+{
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_IsRenderReady__FPv);
+#ifdef SKIP_ASM
+/**
+ * Base-class default: reports that the renderer is ready for a new frame.
+ *
+ * Returns true. The module render functions call slot 17 and skip the frame while it returns false;
+ * cPS2GraphicsMan overrides it with cPS2GraphicsMan_IsRenderReady__FPv.
+ *
+ * @return true
+ */
+bool cGraphicsMan::IsRenderReady()
+{
+    return true;
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_IsRenderIdle__FPv);
+#ifdef SKIP_ASM
+/**
+ * Base-class default: reports that the renderer has no work in flight.
+ *
+ * Returns true. cGraphicsMan_FlushRenderer() polls slot 18; cPS2GraphicsMan overrides it with
+ * cPS2GraphicsMan_IsRenderIdle__FPv.
+ *
+ * @return true
+ */
+bool cGraphicsMan::IsRenderIdle()
+{
+    return true;
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetNumViews);
+#ifdef SKIP_ASM
+/**
+ * Sets mNumViews to @p numViews.
+ *
+ * @param numViews  the number of views
+ */
+void cGraphicsMan::SetNumViews(int numViews)
+{
+    mNumViews = numViews;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_GetNumViews);
+#ifdef SKIP_ASM
+/**
+ * Returns the graphics manager's mNumViews (the number of views rendered; the constructor sets 1).
+ *
+ * @return mNumViews
+ */
+int cGraphicsMan::GetNumViews() const
+{
+    return (mNumViews);
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetViewIndex);
+#ifdef SKIP_ASM
+/**
+ * Sets mViewIndex to @p viewIndex.
+ *
+ * @param viewIndex  the current view
+ */
+void cGraphicsMan::SetViewIndex(int viewIndex)
+{
+    mViewIndex = viewIndex;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_GetViewIndex);
+#ifdef SKIP_ASM
+/**
+ * Returns the graphics manager's mViewIndex (the view being worked on; the constructor sets 0).
+ *
+ * @return mViewIndex
+ */
+int cGraphicsMan::GetViewIndex() const
+{
+    return (mViewIndex);
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_setSpecularTextureId);
+#ifdef SKIP_ASM
+/**
+ * Stores @p value in m_SpecularTextureId[@p idx].
+ *
+ * @param value  the new texture id
+ * @param idx  the render-state query id (0-7) that indexes the per-view array
+ */
+void cGraphicsMan::setSpecularTextureId(int value, int idx)
+{
+    m_SpecularTextureId[idx] = value;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_getSpecularTextureId);
+#ifdef SKIP_ASM
+/**
+ * Returns m_SpecularTextureId[@p idx].
+ *
+ * @param idx  the render-state query id (0-7) that indexes the per-view array
+ * @return the stored texture id
+ */
+int cGraphicsMan::getSpecularTextureId(int idx)
+{
+    return m_SpecularTextureId[idx];
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_setPatchSpecularTextureId);
+#ifdef SKIP_ASM
+/**
+ * Stores @p value in m_PatchSpecularTextureId[@p idx].
+ *
+ * @param value  the new texture id
+ * @param idx  the render-state query id (0-7) that indexes the per-view array
+ */
+void cGraphicsMan::setPatchSpecularTextureId(int value, int idx)
+{
+    m_PatchSpecularTextureId[idx] = value;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_getPatchSpecularTextureId);
+#ifdef SKIP_ASM
+/**
+ * Returns m_PatchSpecularTextureId[@p idx].
+ *
+ * @param idx  the render-state query id (0-7) that indexes the per-view array
+ * @return the stored texture id
+ */
+int cGraphicsMan::getPatchSpecularTextureId(int idx)
+{
+    return m_PatchSpecularTextureId[idx];
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_setSnowSparkleTextureId);
+#ifdef SKIP_ASM
+/**
+ * Stores @p value in m_SnowSparkleTextureId[@p idx].
+ *
+ * @param value  the new texture id
+ * @param idx  the render-state query id (0-7) that indexes the per-view array
+ */
+void cGraphicsMan::setSnowSparkleTextureId(int value, int idx)
+{
+    m_SnowSparkleTextureId[idx] = value;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_getSnowSparkleTextureId);
+#ifdef SKIP_ASM
+/**
+ * Returns m_SnowSparkleTextureId[@p idx].
+ *
+ * @param idx  the render-state query id (0-7) that indexes the per-view array
+ * @return the stored texture id
+ */
+int cGraphicsMan::getSnowSparkleTextureId(int idx)
+{
+    return m_SnowSparkleTextureId[idx];
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_setRimTextureId);
+#ifdef SKIP_ASM
+/**
+ * Stores @p value in m_RimTextureId[@p idx].
+ *
+ * @param value  the new texture id
+ * @param idx  the render-state query id (0-7) that indexes the per-view array
+ */
+void cGraphicsMan::setRimTextureId(int value, int idx)
+{
+    m_RimTextureId[idx] = value;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_getRimTextureId);
+#ifdef SKIP_ASM
+/**
+ * Returns m_RimTextureId[@p idx].
+ *
+ * @param idx  the render-state query id (0-7) that indexes the per-view array
+ * @return the stored texture id
+ */
+int cGraphicsMan::getRimTextureId(int idx)
+{
+    return m_RimTextureId[idx];
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_setisInNIS);
+#ifdef SKIP_ASM
+/**
+ * Stores @p value in m_isInNIS[@p idx].
+ *
+ * @param value  the new flag
+ * @param idx  the render-state query id (0-7) that indexes the per-view array
+ */
+void cGraphicsMan::setisInNIS(int value, int idx)
+{
+    m_isInNIS[idx] = value;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_getisInNIS);
+#ifdef SKIP_ASM
+/**
+ * Returns m_isInNIS[@p idx].
+ *
+ * @param idx  the render-state query id (0-7) that indexes the per-view array
+ * @return the stored flag
+ */
+int cGraphicsMan::getisInNIS(int idx) const
+{
+    return m_isInNIS[idx];
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_setSnowSparkleDensity);
+#ifdef SKIP_ASM
+/**
+ * Stores @p value in m_SnowSparkleDensity[@p idx].
+ *
+ * @param idx  the render-state query id (0-7) that indexes the per-view array
+ * @param value  the new density
+ */
+void cGraphicsMan::setSnowSparkleDensity(int idx, float value)
+{
+    m_SnowSparkleDensity[idx] = value;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_getSnowSparkleDensity);
+#ifdef SKIP_ASM
+/**
+ * Returns m_SnowSparkleDensity[@p idx].
+ *
+ * @param idx  the render-state query id (0-7) that indexes the per-view array
+ * @return the stored density
+ */
+float cGraphicsMan::getSnowSparkleDensity(int idx)
+{
+    return m_SnowSparkleDensity[idx];
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_setDrawDistance);
+#ifdef SKIP_ASM
+/**
+ * Stores @p value in m_DrawDistance[@p idx].
+ *
+ * @param idx  the render-state query id (0-7) that indexes the per-view array
+ * @param value  the new distance
+ */
+void cGraphicsMan::setDrawDistance(float value, int idx)
+{
+    m_DrawDistance[idx] = value;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_getDrawDistance);
+#ifdef SKIP_ASM
+/**
+ * Returns m_DrawDistance[@p idx].
+ *
+ * @param idx  the render-state query id (0-7) that indexes the per-view array
+ * @return the stored distance
+ */
+float cGraphicsMan::getDrawDistance(int idx)
+{
+    return m_DrawDistance[idx];
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_setFogDensity);
+#ifdef SKIP_ASM
+/**
+ * Stores @p value in m_FogDensity[@p idx].
+ *
+ * @param idx  the render-state query id (0-7) that indexes the per-view array
+ * @param value  the new density
+ */
+void cGraphicsMan::setFogDensity(float value, int idx)
+{
+    m_FogDensity[idx] = value;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_getFogDensity);
+#ifdef SKIP_ASM
+/**
+ * Returns m_FogDensity[@p idx].
+ *
+ * @param idx  the render-state query id (0-7) that indexes the per-view array
+ * @return the stored density
+ */
+float cGraphicsMan::getFogDensity(int idx) const
+{
+    return m_FogDensity[idx];
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_setFogColourR);
+#ifdef SKIP_ASM
+/**
+ * Stores @p value in m_FogColourR[@p idx].
+ *
+ * @param idx  the render-state query id (0-7) that indexes the per-view array
+ * @param value  the new red component
+ */
+void cGraphicsMan::setFogColourR(float value, int idx)
+{
+    m_FogColourR[idx] = value;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_getFogColourR);
+#ifdef SKIP_ASM
+/**
+ * Returns m_FogColourR[@p idx].
+ *
+ * @param idx  the render-state query id (0-7) that indexes the per-view array
+ * @return the stored red component
+ */
+float cGraphicsMan::getFogColourR(int idx) const
+{
+    return m_FogColourR[idx];
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_setFogColourG);
+#ifdef SKIP_ASM
+/**
+ * Stores @p value in m_FogColourG[@p idx].
+ *
+ * @param idx  the render-state query id (0-7) that indexes the per-view array
+ * @param value  the new green component
+ */
+void cGraphicsMan::setFogColourG(float value, int idx)
+{
+    m_FogColourG[idx] = value;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_getFogColourG);
+#ifdef SKIP_ASM
+/**
+ * Returns m_FogColourG[@p idx].
+ *
+ * @param idx  the render-state query id (0-7) that indexes the per-view array
+ * @return the stored green component
+ */
+float cGraphicsMan::getFogColourG(int idx) const
+{
+    return m_FogColourG[idx];
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_setFogColourB);
+#ifdef SKIP_ASM
+/**
+ * Stores @p value in m_FogColourB[@p idx].
+ *
+ * @param idx  the render-state query id (0-7) that indexes the per-view array
+ * @param value  the new blue component
+ */
+void cGraphicsMan::setFogColourB(float value, int idx)
+{
+    m_FogColourB[idx] = value;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_getFogColourB);
+#ifdef SKIP_ASM
+/**
+ * Returns m_FogColourB[@p idx].
+ *
+ * @param idx  the render-state query id (0-7) that indexes the per-view array
+ * @return the stored blue component
+ */
+float cGraphicsMan::getFogColourB(int idx) const
+{
+    return m_FogColourB[idx];
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_setFogNear);
+#ifdef SKIP_ASM
+/**
+ * Stores @p value in m_FogNear[@p idx].
+ *
+ * @param idx  the render-state query id (0-7) that indexes the per-view array
+ * @param value  the new distance
+ */
+void cGraphicsMan::setFogNear(float value, int idx)
+{
+    m_FogNear[idx] = value;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_getFogNear);
+#ifdef SKIP_ASM
+/**
+ * Returns m_FogNear[@p idx].
+ *
+ * @param idx  the render-state query id (0-7) that indexes the per-view array
+ * @return the stored distance
+ */
+float cGraphicsMan::getFogNear(int idx)
+{
+    return m_FogNear[idx];
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_setFogFar);
+#ifdef SKIP_ASM
+/**
+ * Stores @p value in m_FogFar[@p idx].
+ *
+ * @param idx  the render-state query id (0-7) that indexes the per-view array
+ * @param value  the new distance
+ */
+void cGraphicsMan::setFogFar(float value, int idx)
+{
+    m_FogFar[idx] = value;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_getFogFar);
+#ifdef SKIP_ASM
+/**
+ * Returns m_FogFar[@p idx].
+ *
+ * @param idx  the render-state query id (0-7) that indexes the per-view array
+ * @return the stored distance
+ */
+float cGraphicsMan::getFogFar(int idx)
+{
+    return m_FogFar[idx];
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_setScreenTintScaleR);
+#ifdef SKIP_ASM
+/**
+ * Stores the red tint scale for one view: m_ScreenTintScaleR[@p idx] = @p value.
+ *
+ * One of the per-view render-state set/get pairs (the eight-entry arrays cVisualEffectsMan_commonUpdate fills each
+ * frame). No range check on @p idx. No caller in C; the out-of-line copy of an inline accessor.
+ *
+ * @param idx  the view / render-state query index (0-7)
+ * @param value  the new red tint scale
+ */
+void cGraphicsMan::setScreenTintScaleR(float value, int idx)
+{
+    m_ScreenTintScaleR[idx] = value;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_getScreenTintScaleR);
+#ifdef SKIP_ASM
+/**
+ * Returns the red tint scale for one view: m_ScreenTintScaleR[@p idx].
+ *
+ * The getter paired with the setter just before it. No range check on @p idx.
+ *
+ * @param base  the graphics manager
+ * @param idx  the view / render-state query index (0-7)
+ * @return the red tint scale
+ */
+float cGraphicsMan::getScreenTintScaleR(cPS2GraphicsMan* base, int idx) {
+    return base->m_ScreenTintScaleR[idx];
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_setScreenTintScaleG);
+#ifdef SKIP_ASM
+/**
+ * Stores the green tint scale for one view: m_ScreenTintScaleG[@p idx] = @p value.
+ *
+ * One of the per-view render-state set/get pairs (the eight-entry arrays cVisualEffectsMan_commonUpdate fills each
+ * frame). No range check on @p idx. No caller in C; the out-of-line copy of an inline accessor.
+ *
+ * @param idx  the view / render-state query index (0-7)
+ * @param value  the new green tint scale
+ */
+void cGraphicsMan::setScreenTintScaleG(float value, int idx)
+{
+    m_ScreenTintScaleG[idx] = value;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_getScreenTintScaleG);
+#ifdef SKIP_ASM
+/**
+ * Returns the green tint scale for one view: m_ScreenTintScaleG[@p idx].
+ *
+ * The getter paired with the setter just before it. No range check on @p idx.
+ *
+ * @param base  the graphics manager
+ * @param idx  the view / render-state query index (0-7)
+ * @return the green tint scale
+ */
+float cGraphicsMan::getScreenTintScaleG(cPS2GraphicsMan* base, int idx) {
+    return base->m_ScreenTintScaleG[idx];
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_setScreenTintScaleB);
+#ifdef SKIP_ASM
+/**
+ * Stores the blue tint scale for one view: m_ScreenTintScaleB[@p idx] = @p value.
+ *
+ * One of the per-view render-state set/get pairs (the eight-entry arrays cVisualEffectsMan_commonUpdate fills each
+ * frame). No range check on @p idx. No caller in C; the out-of-line copy of an inline accessor.
+ *
+ * @param idx  the view / render-state query index (0-7)
+ * @param value  the new blue tint scale
+ */
+void cGraphicsMan::setScreenTintScaleB(float value, int idx)
+{
+    m_ScreenTintScaleB[idx] = value;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_getScreenTintScaleB);
+#ifdef SKIP_ASM
+/**
+ * Returns the blue tint scale for one view: m_ScreenTintScaleB[@p idx].
+ *
+ * The getter paired with the setter just before it. No range check on @p idx.
+ *
+ * @param base  the graphics manager
+ * @param idx  the view / render-state query index (0-7)
+ * @return the blue tint scale
+ */
+float cGraphicsMan::getScreenTintScaleB(cPS2GraphicsMan* base, int idx) {
+    return base->m_ScreenTintScaleB[idx];
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_setScreenTintOffsetR);
+#ifdef SKIP_ASM
+/**
+ * Stores the red tint offset for one view: m_ScreenTintOffsetR[@p idx] = @p value.
+ *
+ * One of the per-view render-state set/get pairs (the eight-entry arrays cVisualEffectsMan_commonUpdate fills each
+ * frame). No range check on @p idx. No caller in C; the out-of-line copy of an inline accessor.
+ *
+ * @param idx  the view / render-state query index (0-7)
+ * @param value  the new red tint offset
+ */
+void cGraphicsMan::setScreenTintOffsetR(float value, int idx)
+{
+    m_ScreenTintOffsetR[idx] = value;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_getScreenTintOffsetR);
+#ifdef SKIP_ASM
+/**
+ * Returns the red tint offset for one view: m_ScreenTintOffsetR[@p idx].
+ *
+ * The getter paired with the setter just before it. No range check on @p idx.
+ *
+ * @param base  the graphics manager
+ * @param idx  the view / render-state query index (0-7)
+ * @return the red tint offset
+ */
+float cGraphicsMan::getScreenTintOffsetR(cPS2GraphicsMan* base, int idx) {
+    return base->m_ScreenTintOffsetR[idx];
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_setScreenTintOffsetG);
+#ifdef SKIP_ASM
+/**
+ * Stores the green tint offset for one view: m_ScreenTintOffsetG[@p idx] = @p value.
+ *
+ * One of the per-view render-state set/get pairs (the eight-entry arrays cVisualEffectsMan_commonUpdate fills each
+ * frame). No range check on @p idx. No caller in C; the out-of-line copy of an inline accessor.
+ *
+ * @param idx  the view / render-state query index (0-7)
+ * @param value  the new green tint offset
+ */
+void cGraphicsMan::setScreenTintOffsetG(float value, int idx)
+{
+    m_ScreenTintOffsetG[idx] = value;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_getScreenTintOffsetG);
+#ifdef SKIP_ASM
+/**
+ * Returns the green tint offset for one view: m_ScreenTintOffsetG[@p idx].
+ *
+ * The getter paired with the setter just before it. No range check on @p idx.
+ *
+ * @param base  the graphics manager
+ * @param idx  the view / render-state query index (0-7)
+ * @return the green tint offset
+ */
+float cGraphicsMan::getScreenTintOffsetG(cPS2GraphicsMan* base, int idx) {
+    return base->m_ScreenTintOffsetG[idx];
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_setScreenTintOffsetB);
+#ifdef SKIP_ASM
+/**
+ * Stores the blue tint offset for one view: m_ScreenTintOffsetB[@p idx] = @p value.
+ *
+ * One of the per-view render-state set/get pairs (the eight-entry arrays cVisualEffectsMan_commonUpdate fills each
+ * frame). No range check on @p idx. No caller in C; the out-of-line copy of an inline accessor.
+ *
+ * @param idx  the view / render-state query index (0-7)
+ * @param value  the new blue tint offset
+ */
+void cGraphicsMan::setScreenTintOffsetB(float value, int idx)
+{
+    m_ScreenTintOffsetB[idx] = value;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_getScreenTintOffsetB);
+#ifdef SKIP_ASM
+/**
+ * Returns the blue tint offset for one view: m_ScreenTintOffsetB[@p idx].
+ *
+ * The getter paired with the setter just before it. No range check on @p idx.
+ *
+ * @param base  the graphics manager
+ * @param idx  the view / render-state query index (0-7)
+ * @return the blue tint offset
+ */
+float cGraphicsMan::getScreenTintOffsetB(cPS2GraphicsMan* base, int idx) {
+    return base->m_ScreenTintOffsetB[idx];
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_GetTexel);
+#ifdef SKIP_ASM
+/**
+ * Base-class default for reading one texel: returns magenta (A 1, R 1, G 0, B 1) without looking at any texture.
+ *
+ * The arguments (On Tour: textureId, u, v, filter) are ignored, and the tARGB comes back through the hidden result
+ * pointer. cPS2GraphicsMan overrides the slot with cPS2GraphicsMan_GetTexel.
+ *
+ * @return magenta
+ */
+tARGB cGraphicsMan::GetTexel(unsigned int, float, float, int)
+{
+    return tARGB(1.0f, 1.0f, 0.0f, 1.0f);
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_RemoveScreenGrabTexture__FPv);
+#ifdef SKIP_ASM
+/**
+ * The base cGraphicsMan::RemoveScreenGrabTexture: does nothing (cPS2GraphicsMan_RemoveScreenGrabTexture is the PS2
+ * version). Declared with only the this pointer.
+ */
+void cGraphicsMan::RemoveScreenGrabTexture(tScreenGrabHandle&)
+{
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_TakeScreenGrab__FPv);
+#ifdef SKIP_ASM
+/**
+ * Base-class default for capturing the screen into a screen-grab texture: does nothing.
+ *
+ * cPS2GraphicsMan overrides slot 61 with cPS2GraphicsMan_TakeScreenGrab.
+ */
+void cGraphicsMan::TakeScreenGrab(const tScreenGrabHandle&)
+{
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetActiveDrawState__FPv);
+#ifdef SKIP_ASM
+/**
+ * Does nothing: the base-class body of cGraphicsMan vtable slot 62.
+ *
+ * cPS2GraphicsMan does not override the slot, so the call is a no-op on PS2.
+ */
+void cGraphicsMan::SetActiveDrawState(const sDrawState&)
+{
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_ActiveDrawState__FPv);
+#ifdef SKIP_ASM
+/**
+ * Returns the address of the graphics manager's active draw state (&m_activeDrawState, +0xED8).
+ *
+ * cGraphicsMan vtable slot 64 (cPS2GraphicsMan keeps it). cGraphicsMan_DrawStateChanged calls it through the vtable to compare the
+ * current draw state with this one.
+ *
+ * @return a pointer to m_activeDrawState
+ */
+const sDrawState* cGraphicsMan::ActiveDrawState() const
+{
+    return &this->m_activeDrawState;
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetActiveTexture__FPv);
+#ifdef SKIP_ASM
+/**
+ * Does nothing: the base-class body of cGraphicsMan vtable slot 65.
+ *
+ * cPS2GraphicsMan does not override the slot.
+ */
+void cGraphicsMan::SetActiveTexture(int, unsigned int)
+{
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetDefaultDrawState);
+#ifdef SKIP_ASM
+/**
+ * Resets the current draw state (*m_pCurrentDrawState) to the default draw state sDrawState::s_defaultDrawState built
+ * by the cGraphicsMan constructor.
+ */
+void cGraphicsMan::SetDefaultDrawState()
+{
+    *(m_pCurrentDrawState) = sDrawState::s_defaultDrawState;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetDrawState);
+#ifdef SKIP_ASM
+/**
+ * Copies @p src into the current draw state (*m_pCurrentDrawState).
+ *
+ * @param src  the draw state to apply
+ */
+void cGraphicsMan::SetDrawState(const sDrawState& src)
+{
+    *(m_pCurrentDrawState) = src;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_CurrentDrawState);
+#ifdef SKIP_ASM
+/**
+ * Returns the graphics manager's current draw state pointer (m_pCurrentDrawState).
+ *
+ * Identical to cGraphicsMan_CurrentDrawState1.
+ *
+ * @return m_pCurrentDrawState
+ */
+sDrawState* cGraphicsMan::CurrentDrawState()
+{
+    return m_pCurrentDrawState;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_CurrentDrawState1);
+#ifdef SKIP_ASM
+/**
+ * Returns the graphics manager's current draw state pointer (m_pCurrentDrawState).
+ *
+ * Identical to cGraphicsMan_CurrentDrawState.
+ *
+ * @return m_pCurrentDrawState
+ */
+sDrawState* cGraphicsMan::CurrentDrawState1()
+{
+    return m_pCurrentDrawState;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetDepthMask);
+#ifdef SKIP_ASM
+/**
+ * Sets the depth-mask bit (bit 22 of word 1) of the current draw state (*m_pCurrentDrawState).
+ *
+ * Only bit 0 of @p enable is used.
+ *
+ * @param enable  the depth mask mode (On Tour eGMDepthMaskMode); bit 0 is stored
+ */
+void cGraphicsMan::SetDepthMask(int enable)
+{
+    int *drawState = (int*)m_pCurrentDrawState;
+    int bit = (enable << 22) & 0x400000;
+    drawState[1] = (drawState[1] & ~0x400000) | bit;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetDrawLayer);
+#ifdef SKIP_ASM
+/**
+ * Sets the draw layer field (bits 5-9 of word 2) of the current draw state (*m_pCurrentDrawState).
+ *
+ * cGraphicsMan_GetDrawLayer reads the field back.
+ *
+ * @param value  the draw layer (On Tour eGMDrawLayer; 5 bits)
+ */
+void cGraphicsMan::SetDrawLayer(int value)
+{
+    sDrawState* temp_6;
+
+    temp_6 = (sDrawState*)((void*)m_pCurrentDrawState);
+    temp_6->m_bitGroups[2] = ((int)temp_6->m_bitGroups[2] & ~0x3E0) | ((value << 5) & 0x3E0);
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetConstantColour);
+#ifdef SKIP_ASM
+/**
+ * Stores @p colour in constant-colour slot @p idx (16-byte entries at +0xF04, m_constantColours). @p idx is not
+ * range-checked.
+ *
+ * @param colour  the colour, passed by value as a 16-byte vector
+ * @param idx  the constant-colour slot
+ */
+void cGraphicsMan::SetConstantColour(tARGB colour, int idx)
+{
+    *(tARGB*)m_constantColours[idx] = colour;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_getConstantColour);
+#ifdef SKIP_ASM
+/**
+ * Returns constant colour @p idx of the graphics manager (m_constantColours[idx], 16 bytes) by value.
+ *
+ * The result goes through the hidden return buffer. The second argument, a 16-byte colour passed by value, is copied to
+ * the stack and never used: the getter has the same parameter list as cGraphicsMan_SetConstantColour, which stores the
+ * colour there. No range check on @p idx (two entries).
+ *
+ * @param v  a colour argument the body ignores
+ * @param idx  the constant colour slot (On Tour eGMConstantColourId; 0 or 1)
+ * @return the colour in m_constantColours[@p idx]
+ */
+tARGB cPS2GraphicsMan::getConstantColour(tARGB v, int idx)
+{
+    return *(tARGB*)m_constantColours[idx];
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetBlendMode);
+#ifdef SKIP_ASM
+/**
+ * Sets the blend mode of one GS context in the current draw state (*m_pCurrentDrawState): 5 bits of word 1 at bit 2 + 5
+ * * @p context.
+ *
+ * @param mode  the blend mode (On Tour eGMBlendMode)
+ * @param context  the GS context (0 or 1)
+ */
+void cGraphicsMan::SetBlendMode(int mode, unsigned int context)
+{
+    int temp_2;
+    int temp_4;
+    sDrawState* temp_7;
+
+    temp_7 = (sDrawState*)((void*)m_pCurrentDrawState);
+    temp_2 = (context * 5) + 2;
+    temp_4 = 0x1F << temp_2;
+    temp_7->m_bitGroups[1] = ((int)temp_7->m_bitGroups[1] & ~temp_4) | ((mode << temp_2) & temp_4);
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetAlphaSort);
+#ifdef SKIP_ASM
+/**
+ * Sets the alpha-sort mode and sort key of the current draw state (*m_pCurrentDrawState).
+ *
+ * The mode goes in bits 0-1 of word 1, the key in bits 10-28 of word 2 (19 bits); cGraphicsMan_GetAlphaSort and cGraphicsMan_GetAlphaSortKey read
+ * them back.
+ *
+ * @param alphaSort  the alpha sort mode (On Tour eGMAlphaSort; 2 bits)
+ * @param sortKey  the sort key (19 bits)
+ */
+void cGraphicsMan::SetAlphaSort(int alphaSort, unsigned int sortKey)
+{
+    sDrawState* temp_3;
+    sDrawState* temp_8;
+
+    temp_8 = (sDrawState*)((void*)m_pCurrentDrawState);
+    temp_8->m_bitGroups[1] = ((int)temp_8->m_bitGroups[1] & ~3) | (alphaSort & 3);
+    temp_3 = (sDrawState*)((void*)m_pCurrentDrawState);
+    temp_3->m_bitGroups[2] = ((int)temp_3->m_bitGroups[2] & 0xE00003FF) | ((sortKey << 0xA) & 0x1FFFFC00);
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetTextureClamp);
+#ifdef SKIP_ASM
+/**
+ * Sets the texture clamp mode of one GS context in the current draw state (*m_pCurrentDrawState): 2 bits of word 0 at
+ * bit 2 + 2 * @p context.
+ *
+ * @param mode  the clamp mode (On Tour eGMClampMode)
+ * @param context  the GS context (0 or 1)
+ */
+void cGraphicsMan::SetTextureClamp(int mode, unsigned int context)
+{
+    int *temp_7;
+    int temp_4;
+    int temp_6;
+
+    temp_7 = ((int*)m_pCurrentDrawState);
+    temp_6 = (context * 2) + 2;
+    temp_4 = 3 << temp_6;
+    *temp_7 = (*temp_7 & ~temp_4) | ((mode << temp_6) & temp_4);
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetDmaDataPtr);
+#ifdef SKIP_ASM
+/**
+ * Stores the low 30 bits of @p value in word 3 of the current draw state (*m_pCurrentDrawState), keeping its top two
+ * bits.
+ *
+ * @param value  the DMA data pointer / offset to record (30 bits)
+ */
+void cGraphicsMan::SetDmaDataPtr(int value)
+{
+    int *drawState = (int*)m_pCurrentDrawState;
+    int masked = value & 0x3FFFFFFF;
+    drawState[3] = (drawState[3] & 0xC0000000) | masked;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_GetDrawLayer);
+#ifdef SKIP_ASM
+/**
+ * Returns the draw layer field (bits 5-9 of word 2) of the current draw state (*m_pCurrentDrawState).
+ *
+ * cGraphicsMan_SetDrawLayer sets it.
+ *
+ * @return the draw layer (0-31)
+ */
+unsigned int cGraphicsMan::GetDrawLayer() const
+{
+    return (unsigned int) (((int)m_pCurrentDrawState->m_bitGroups[2]) & 0x3E0) >> 5;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_GetBlendMode);
+#ifdef SKIP_ASM
+/**
+ * Returns the context-0 blend mode (bits 2-6 of word 1) of the current draw state (*m_pCurrentDrawState).
+ *
+ * cGraphicsMan_SetBlendMode sets it.
+ *
+ * @return the blend mode (0-31)
+ */
+unsigned int cGraphicsMan::GetBlendMode() const
+{
+    return (unsigned int) (((int)m_pCurrentDrawState->m_bitGroups[1]) & 0x7C) >> 2;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_GetAlphaSort);
+#ifdef SKIP_ASM
+/**
+ * Returns the alpha-sort mode (bits 0-1 of word 1) of the current draw state (*m_pCurrentDrawState).
+ *
+ * cGraphicsMan_SetAlphaSort sets it.
+ *
+ * @return the alpha sort mode (0-3)
+ */
+int cGraphicsMan::GetAlphaSort() const
+{
+    return ((int)m_pCurrentDrawState->m_bitGroups[1]) & 3;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_GetAlphaSortKey);
+#ifdef SKIP_ASM
+/**
+ * Returns the alpha-sort key (bits 10-28 of word 2) of the current draw state (*m_pCurrentDrawState).
+ *
+ * cGraphicsMan_SetAlphaSort sets it.
+ *
+ * @return the sort key
+ */
+unsigned int cGraphicsMan::GetAlphaSortKey() const
+{
+    return (unsigned int) (((int)m_pCurrentDrawState->m_bitGroups[2]) & 0x1FFFFC00) >> 10;
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_ClearProjTextures__FPv);
+#ifdef SKIP_ASM
+/**
+ * Base-class default for forgetting the projected textures of the frame: does nothing.
+ *
+ * cPS2GraphicsMan overrides slot 66 with cPS2GraphicsMan_ClearProjTextures__FPv, which zeroes mNumShdw.
+ */
+void cGraphicsMan::ClearProjTextures()
+{
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_AddProjectiveTexture__FPv);
+#ifdef SKIP_ASM
+/**
+ * The base cGraphicsMan::AddProjectiveTexture: does nothing (cPS2GraphicsMan_AddProjectiveTexture is the PS2
+ * version). Declared with only the this pointer.
+ */
+void cGraphicsMan::AddProjectiveTexture(const t4Vector&, const t4Matrix&, const t4Matrix&, float, int)
+{
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_RenderLineStrip__FPv);
+#ifdef SKIP_ASM
+/**
+ * Does nothing: the base-class body of cGraphicsMan vtable slot 74.
+ *
+ * cPS2GraphicsMan does not override the slot, so the call is a no-op on PS2.
+ */
+void cGraphicsMan::RenderLineStrip(int, char*, float)
+{
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_RenderBoardTrail__FPv);
+#ifdef SKIP_ASM
+/**
+ * Does nothing: the base-class body of cGraphicsMan vtable slot 88.
+ *
+ * cPS2GraphicsMan does not override the slot (it overrides the next one, 89, with cPS2GraphicsMan_RenderMultipleBoardTrails).
+ */
+void cGraphicsMan::RenderBoardTrail(const t3Vector&, void*, unsigned short*, int, unsigned short*, int,
+                                    unsigned short*, int)
+{
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_RenderBoardTrail1__FPv);
+#ifdef SKIP_ASM
+/**
+ * Does nothing: the base-class body of cGraphicsMan vtable slot 89.
+ *
+ * cPS2GraphicsMan overrides the slot with cPS2GraphicsMan_RenderMultipleBoardTrails.
+ */
+void cGraphicsMan::RenderMultipleBoardTrails(BoardTrailInfoT*, int)
+{
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_RenderBoardWake__FPv);
+#ifdef SKIP_ASM
+/**
+ * Base-class default for drawing a board wake: does nothing.
+ *
+ * cPS2GraphicsMan overrides slot 90 with cPS2GraphicsMan_RenderBoardWake, which cBoardWakeFX_render() calls.
+ */
+void cGraphicsMan::RenderBoardWake(tBoardWakeVertex**, int, int, int, int, float, float)
+{
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetShinyBoarder__FPv);
+#ifdef SKIP_ASM
+/**
+ * Base-class default for the shiny-boarder (chrome rider) flag: does nothing.
+ *
+ * cPS2GraphicsMan overrides slot 98 with cPS2GraphicsMan_SetShinyBoarder__FPvi, which stores the flag.
+ */
+void cGraphicsMan::SetShinyBoarder(bool)
+{
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_GetNumTexRefs);
+#ifdef SKIP_ASM
+/**
+ * Returns the number of texture references (mNumTexRefs).
+ *
+ * @return mNumTexRefs
+ */
+int cGraphicsMan::GetNumTexRefs() const
+{
+    return (mNumTexRefs);
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_GetTexRef);
+#ifdef SKIP_ASM
+/**
+ * Returns the address of texture reference @p idx (&mTexRefs[idx], 12 bytes each).
+ *
+ * No range check (the preview's version asserted the index).
+ *
+ * @param idx  the texture reference index
+ * @return a pointer to mTexRefs[@p idx]
+ */
+char* cGraphicsMan::GetTexRef(int idx) const
+{
+    return (char*)&mTexRefs[idx];
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_DrawCharShadowModel__FPv);
+#ifdef SKIP_ASM
+/**
+ * Base-class default for drawing a character's shadow model: does nothing.
+ *
+ * cPS2GraphicsMan overrides slot 100 with cPS2GraphicsMan_DrawCharShadowModel, which cAnimModel_rendershadow() calls.
+ */
+void cGraphicsMan::DrawCharShadowModel(const tMdfModelHeader*, const char*, const tARGB&)
+{
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SectionLoaded__FPv);
+#ifdef SKIP_ASM
+/**
+ * Does nothing: the base-class body of cGraphicsMan vtable slot 102.
+ *
+ * cPS2GraphicsMan does not override the slot, so the call is a no-op on PS2.
+ */
+void cGraphicsMan::SectionLoaded(int)
+{
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_InitGlobalBuffer__FPv);
+#ifdef SKIP_ASM
+/**
+ * Does nothing: the base-class body of cGraphicsMan vtable slot 103.
+ *
+ * cPS2GraphicsMan does not override the slot, so the call is a no-op on PS2.
+ */
+void cGraphicsMan::InitGlobalBuffer(void*, const tResourceID*)
+{
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_PurgeGlobalBuffer__FPv);
+#ifdef SKIP_ASM
+/**
+ * Does nothing: the base-class body of cGraphicsMan vtable slot 104.
+ *
+ * cPS2GraphicsMan does not override the slot, so the call is a no-op on PS2.
+ */
+void cGraphicsMan::PurgeGlobalBuffer(const tResourceID*)
+{
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_InitGlobalRGBBuffer__FPv);
+#ifdef SKIP_ASM
+/**
+ * Does nothing: the base-class body of cGraphicsMan vtable slot 105.
+ *
+ * cPS2GraphicsMan does not override the slot, so the call is a no-op on PS2.
+ */
+void cGraphicsMan::InitGlobalRGBBuffer(void*, const tResourceID*)
+{
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_PurgeGlobalRGBBuffer__FPv);
+#ifdef SKIP_ASM
+/**
+ * Does nothing: the base-class body of cGraphicsMan vtable slot 106.
+ *
+ * cPS2GraphicsMan does not override the slot, so the call is a no-op on PS2.
+ */
+void cGraphicsMan::PurgeGlobalRGBBuffer(const tResourceID*)
+{
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_PurgeMeshData__FPv);
+#ifdef SKIP_ASM
+/**
+ * Does nothing: the base-class body of cGraphicsMan vtable slot 107.
+ *
+ * cPS2GraphicsMan does not override the slot, so the call is a no-op on PS2.
+ */
+void cGraphicsMan::PurgeMeshData()
+{
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_RemapModelMaterialId__FPv);
+#ifdef SKIP_ASM
+/**
+ * Does nothing: the base-class body of cGraphicsMan vtable slot 108.
+ *
+ * cPS2GraphicsMan does not override the slot, so the call is a no-op on PS2.
+ */
+void cGraphicsMan::RemapModelMaterialId(tMdfModelHeader*, char*, char*, int)
+{
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_ResolveCharModel__FPv);
+#ifdef SKIP_ASM
+/**
+ * Does nothing: the retail graphics manager's ResolveCharModel is an empty stub.
+ *
+ * On Tour's version takes the model header and data, part bone offsets, blended matrices and morph weights; this
+ * declaration names none of them.
+ */
+void cGraphicsMan::ResolveCharModel(tMdfModelHeader*, char*, int*, int&, tMdfBlendedMatrix*, float*)
+{
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_InitCharModelPart__FPv);
+#ifdef SKIP_ASM
+/**
+ * Base-class default for preparing one part of a character model: does nothing.
+ *
+ * cAnimModel_compile() calls slot 110; cPS2GraphicsMan's override cPS2GraphicsMan_InitCharModelPart__FPv is empty too.
+ */
+void cGraphicsMan::InitCharModelPart(tMdfModelHeader*, int, tMdfBlendedMatrix*, const t4Matrix*)
+{
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_GenerateBlendedMatrices__FPv);
+#ifdef SKIP_ASM
+/**
+ * The base cGraphicsMan::GenerateBlendedMatrices: does nothing (cPS2GraphicsMan_GenerateBlendedMatrices is the PS2
+ * version). Declared with only the this pointer.
+ */
+void cGraphicsMan::GenerateBlendedMatrices(const t4Matrix*, int*, const tMdfBlendedMatrix*, int, t4Matrix*)
+{
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_PurgeCharModel__FPv);
+#ifdef SKIP_ASM
+/**
+ * Does nothing: the base-class body of cGraphicsMan vtable slot 112.
+ *
+ * cPS2GraphicsMan does not override the slot, so the call is a no-op on PS2.
+ */
+void cGraphicsMan::PurgeCharModel(tMdfModelHeader*)
+{
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_PurgeCharModels__FPv);
+#ifdef SKIP_ASM
+/**
+ * Does nothing: the base-class body of cGraphicsMan vtable slot 113.
+ *
+ * cPS2GraphicsMan does not override the slot, so the call is a no-op on PS2.
+ */
+void cGraphicsMan::PurgeCharModels()
+{
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_getCurrentFrameCount__FPv);
+#ifdef SKIP_ASM
+/**
+ * Base-class default for the rendered-frame counter: always 0.
+ *
+ * cPS2GraphicsMan overrides slot 114 with cPS2GraphicsMan_getCurrentFrameCount__FPv, which returns its frame counter; the AI uses the value to
+ * tell when a rider was last drawn.
+ *
+ * @return 0
+ */
+int cGraphicsMan::getCurrentFrameCount()
+{
+    return 0;
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_UpdateFullScreenEffects__FPv);
+#ifdef SKIP_ASM
+/**
+ * Does nothing: the base-class body of cGraphicsMan vtable slot 115.
+ *
+ * cPS2GraphicsMan overrides the slot with cPS2GraphicsMan_UpdateFullScreenEffects.
+ */
+void cGraphicsMan::UpdateFullScreenEffects(int)
+{
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_RenderFullScreenEffects__FPv);
+#ifdef SKIP_ASM
+/**
+ * Does nothing: the base-class body of cGraphicsMan vtable slot 116.
+ *
+ * cPS2GraphicsMan overrides the slot with cPS2GraphicsMan_RenderFullScreenEffects.
+ */
+void cGraphicsMan::RenderFullScreenEffects(int)
+{
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_getGraphicsMan);
+#ifdef SKIP_ASM
+/**
+ * Returns the graphics manager singleton (cGraphicsMan_TheGraphicsMan).
+ *
+ * @return cGraphicsMan_TheGraphicsMan
+ */
+cPS2GraphicsMan* cGraphicsMan::getGraphicsMan() {
+    return cGraphicsMan_TheGraphicsMan;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetSpecID);
+#ifdef SKIP_ASM
+/**
+ * Sets the specular texture id (mSpecTexID).
+ *
+ * @param texId  the texture id
+ */
+void cGraphicsMan::SetSpecID(int texId)
+{
+    mSpecTexID = texId;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_GetSpecID);
+#ifdef SKIP_ASM
+/**
+ * Returns the specular texture id (mSpecTexID).
+ *
+ * @return mSpecTexID
+ */
+int cGraphicsMan::GetSpecID() const
+{
+    return (mSpecTexID);
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetCharSpecID);
+#ifdef SKIP_ASM
+/**
+ * Stores character specular texture id @p idx: mCharSpecTexID[idx] = @p value.
+ *
+ * No range check (ten entries). Retail-only; the preview has no such accessor.
+ *
+ * @param base  the graphics manager
+ * @param idx  the character slot (0-9)
+ * @param value  the texture id
+ */
+void cGraphicsMan::SetCharSpecID(cPS2GraphicsMan* base, int idx, int value) {
+    base->mCharSpecTexID[idx] = value;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_GetCharSpecID);
+#ifdef SKIP_ASM
+/**
+ * Returns character specular texture id @p idx (mCharSpecTexID[idx]).
+ *
+ * No range check (ten entries).
+ *
+ * @param base  the graphics manager
+ * @param idx  the character slot (0-9)
+ * @return the texture id
+ */
+int cGraphicsMan::GetCharSpecID(cPS2GraphicsMan* base, int idx) {
+    return base->mCharSpecTexID[idx];
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetPatchSpecID);
+#ifdef SKIP_ASM
+/**
+ * Sets the patch specular texture id (mPatchSpecTexID).
+ *
+ * @param texId  the texture id
+ */
+void cGraphicsMan::SetPatchSpecID(int texId)
+{
+    mPatchSpecTexID = texId;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_GetPatchSpecID);
+#ifdef SKIP_ASM
+/**
+ * Returns the patch specular texture id (mPatchSpecTexID).
+ *
+ * @return mPatchSpecTexID
+ */
+int cGraphicsMan::GetPatchSpecID() const
+{
+    return (mPatchSpecTexID);
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SkipNextPageFlip);
+#ifdef SKIP_ASM
+/**
+ * Requests that the next page flip be skipped: sets mSkipNextPageFlip to 1.
+ *
+ */
+void cGraphicsMan::SkipNextPageFlip()
+{
+    mSkipNextPageFlip = 1;
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_loadexecpurge__FPv);
+#ifdef SKIP_ASM
+/**
+ * Base-class default for the shutdown done before loading another executable: does nothing.
+ *
+ * cSSXApp_loadexecpurge__FPv() calls slot 119; cPS2GraphicsMan overrides it with cPS2GraphicsMan_loadexecpurge, which removes its
+ * interrupt handlers.
+ */
+void cGraphicsMan::loadexecpurge()
+{
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetPixelTest);
+#ifdef SKIP_ASM
+/**
+ * Sets the current draw state's pixel tests in its word at +4: depth test bits 23-24, alpha test bits 20-21 and the
+ * alpha reference bits 12-19.
+ *
+ * @param depthtestmode  the depth test mode (2 bits)
+ * @param atestmode  the alpha test mode (2 bits)
+ * @param aref  the alpha reference value (8 bits)
+ */
+void cGraphicsMan::SetPixelTest(int depthtestmode, int atestmode, unsigned int aref)
+{
+    int sa = (depthtestmode << 23) & 0x01800000;
+    m_pCurrentDrawState->m_bitGroups[1] = ((int)m_pCurrentDrawState->m_bitGroups[1] & ~0x01800000) | sa;
+    int sb = (atestmode << 20) & 0x00300000;
+    m_pCurrentDrawState->m_bitGroups[1] = ((int)m_pCurrentDrawState->m_bitGroups[1] & ~0x00300000) | sb;
+    int sc = (aref << 12) & 0x000FF000;
+    m_pCurrentDrawState->m_bitGroups[1] = ((int)m_pCurrentDrawState->m_bitGroups[1] & ~0x000FF000) | sc;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetTexture);
+#ifdef SKIP_ASM
+/**
+ * Sets texture @p idx of the current draw state: the short at draw state + 0x10 + idx * 2 (On Tour SetTexture(texid,
+ * contextID)).
+ *
+ * @param value  the texture id to store (On Tour texid)
+ * @param idx  the texture context (On Tour contextID); not range-checked
+ */
+void cGraphicsMan::SetTexture(int value, unsigned int idx)
+{
+    m_pCurrentDrawState->m_textureState.m_texid[idx] = value;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_PushDrawState);
+#ifdef SKIP_ASM
+/**
+ * Pushes the draw-state stack: copies the current draw state into the next entry and makes that entry current. No
+ * overflow check.
+ */
+void cGraphicsMan::PushDrawState()
+{
+    sDrawState* top = m_pCurrentDrawState;
+    top[1] = top[0];
+    m_pCurrentDrawState = m_pCurrentDrawState + 1;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_PopDrawState);
+#ifdef SKIP_ASM
+/**
+ * Pops the draw-state stack: moves m_pCurrentDrawState back one sDrawState (20 bytes).
+ *
+ * No underflow check; the preview's version asserted that the pointer was above m_drawStateStack.
+ *
+ */
+void cGraphicsMan::PopDrawState()
+{
+    m_pCurrentDrawState--;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_DrawStateChanged);
+#ifdef SKIP_ASM
+static inline short* sFontRS_shorts_47D8(char* vst)
+{
+    sDrawState* st = (sDrawState*)vst;
+    return (short*)(&st->m_textureState);
+}
+
+/**
+ * Reports whether the current draw state differs from the active one.
+ *
+ * Compares the four state words of *m_pCurrentDrawState, then its two texture ids, with the draw state that vtable slot
+ * 64 (cGraphicsMan_ActiveDrawState, &m_activeDrawState) returns; the virtual is called again for every word.
+ *
+ * @return true at the first difference, else false
+ */
+bool cGraphicsMan::DrawStateChanged() const
+{
+    int i;
+    unsigned int j;
+    for (i = 0; i < 4; i++) {
+        int* current = (int*)&m_pCurrentDrawState->m_bitGroups[i];
+        const sDrawState* cmp = ActiveDrawState();
+        if (*current != (int)cmp->m_bitGroups[i]) return true;
+    }
+    for (j = 0; j < 2; j++) {
+        short* current = sFontRS_shorts_47D8((char*)m_pCurrentDrawState) + j;
+        const sDrawState* cmp = ActiveDrawState();
+        if (*current != cmp->m_textureState.m_texid[j]) return true;
+    }
+    return false;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_setEffectTexMap);
+#ifdef SKIP_ASM
+/**
+ * Stores effect texture map entry @p idx: _EffectTexMap[idx] = @p value.
+ *
+ * No range check (86 entries); the preview's version asserted the index.
+ *
+ * @param idx  the effect id
+ * @param value  the texture id
+ */
+void cGraphicsMan::setEffectTexMap(int idx, int value)
+{
+    _EffectTexMap[idx] = value;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_getEffectTexMap);
+#ifdef SKIP_ASM
+/**
+ * Returns effect texture map entry @p idx (_EffectTexMap[idx]).
+ *
+ * No range check (86 entries).
+ *
+ * @param graphicsMan  the graphics manager
+ * @param idx  the effect id
+ * @return the texture id (-1 when unset)
+ */
+extern "C" int cGraphicsMan_getEffectTexMap(cGraphicsMan* graphicsMan, int idx) {
+    return graphicsMan->_EffectTexMap[idx];
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", getFalloffIntensity);
+#ifdef SKIP_ASM
+/**
+ * Returns a distance falloff factor that is 1 within 100 units and falls off as 1/d, 1/d^2 or 1/d^3.
+ *
+ * @p mode DECAY_LINEAR: 100 / d; DECAY_EXPONENTIAL2: 10000 / d^2; DECAY_EXPONENTIAL3: 1000000 / d^3, each only once
+ * @p distance reaches 100; any other mode returns 1. No caller in C or asm (an out-of-line copy of an inline helper).
+ *
+ * @param mode  the falloff, eLightDecay
+ * @param distance  the distance
+ * @return the factor, 1 at most
+ */
+extern "C" float getFalloffIntensity(int mode, float distance)
+{
+    switch (mode) {
+    case DECAY_LINEAR:
+        if (distance < 100.0f) return 1.0f;
+        return 100.0f / distance;
+    case DECAY_EXPONENTIAL2:
+        if (distance < 100.0f) return 1.0f;
+        return 10000.0f / (distance * distance);
+    case DECAY_EXPONENTIAL3:
+        if (distance < 100.0f) return 1.0f;
+        return 1000000.0f / (distance * distance * distance);
+    }
+    return 1.0f;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", getIntensityInv);
+#ifdef SKIP_ASM
+/**
+ * Returns a near-range ramp: (100x)^n while 100x is below 1, else 1.
+ *
+ * @p mode DECAY_LINEAR, DECAY_EXPONENTIAL2 or DECAY_EXPONENTIAL3 picks the power n (1, 2, 3); any other mode returns 1.
+ * No caller in C or asm.
+ *
+ * @param mode  the ramp order, eLightDecay (On Tour: int decayRate)
+ * @param x  the value, scaled by 100 first
+ * @return the ramp value, 1 at most
+ */
+extern "C" float getIntensityInv(int mode, float x)
+{
+    float scaled = x * 100.0f;
+    if (scaled < 1.0f) {
+        switch (mode) {
+        case DECAY_LINEAR: return scaled;
+        case DECAY_EXPONENTIAL2: return scaled * scaled;
+        case DECAY_EXPONENTIAL3: return scaled * scaled * scaled;
+        }
+    }
+    return 1.0f;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", calcLightPowf);
+#ifdef SKIP_ASM
+/**
+ * Raises @p x to the integer power @p n.
+ *
+ * Powers 0-4 are multiplied out; any other power uses square-and-multiply, with a negative power inverting @p x first;
+ * 0 raised to such a power returns 0. No caller in C or asm.
+ *
+ * @param n  the exponent
+ * @param x  the base
+ * @return x^n
+ */
+extern "C" float calcLightPowf(int n, float x) {
+    float result;
+
+    switch (n) {
+    case 0:
+        return 1.0f;
+    case 1:
+        return x;
+    case 2:
+        return x * x;
+    case 3:
+        return x * x * x;
+    case 4:
+        return x * x * x * x;
+    default:
+        result = 0.0f;
+        if (x != 0.0f) {
+            if (n < 0) {
+                n = -n;
+                x = 1.0f / x;
+            }
+            result = 1.0f;
+            while (n != 0) {
+                if (n & 1) {
+                    result *= x;
+                }
+                n >>= 1;
+                x *= x;
+            }
+        }
+        return result;
+    }
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", adjustDistanceIntensity);
+#ifdef SKIP_ASM
+/**
+ * Returns a fade factor: 1, unless @p fadeGate is at least 5000 and @p fadeDistance is above 3750, then 1 - (b - 3750) * 0.0008.
+ *
+ * The factor reaches 0 at @p fadeDistance = 5000 and goes negative beyond it (no clamp). No caller in C or asm.
+ *
+ * @param fadeGate  a distance compared with 5000
+ * @param fadeDistance  the distance that drives the fade
+ * @return the fade factor
+ */
+extern "C" float adjustDistanceIntensity(float fadeGate, float fadeDistance)
+{
+    float factor;
+    if (fadeGate < 5000.0f) return 1.0f;
+    if (!(fadeDistance <= 3750.0f)) factor = 1.0f - (fadeDistance - 3750.0f) * 0.0008f;
+    else factor = 1.0f;
+    return factor;
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGarbageMan__cGarbageMan);
+#ifdef SKIP_ASM
+/**
+ * The out-of-line copy of the inline ~cGarbageMan: stores the vtable cGarbageMan_vtbl at +4 and frees the object
+ * when bit 0 of @p flags is set.
+ *
+ * It is the only slot (slot 1) of that one-entry vtable.
+ *
+ * @param flags  g++ destructor flags; bit 0 set frees the object
+ */
+extern "C" void cGarbageMan__cGarbageMan(cGarbageMan* self, int flags)
+{
+    self->cGarbageMan::~cGarbageMan();
+    if (flags & 1) {
+        operator_delete(((int*)self));
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cGridMesh_SetScale__FPv);
+#ifdef SKIP_ASM
+/**
+ * Does nothing: the base-class body of slot 9 of the grid-mesh vtable cGridMesh_vtbl.
+ *
+ * The derived vtable cPS2GridMesh_vtbl overrides the slot with cPS2GridMesh_SetScale.
+ */
+void cGridMesh::SetScale(float)
+{
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cBezierMan_getBezierMan);
+#ifdef SKIP_ASM
+/**
+ * Returns the Bezier patch manager singleton (cBezierMan_TheBezierMan).
+ *
+ * @return cBezierMan_TheBezierMan
+ */
+cBezierMan* cBezierMan::getBezierMan() {
+    return cBezierMan_TheBezierMan;
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cBezierMan_Reset__FPv);
+#ifdef SKIP_ASM
+/**
+ * Does nothing: the base-class body of slot 4 of the cBezierMan vtable cBezierMan_vtbl.
+ *
+ * cPS2BezierMan overrides the slot with cPS2BezierMan_Reset__FPv.
+ */
+void cBezierMan::Reset()
+{
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cBezierMan_UpdatePatchesCache__FPv);
+#ifdef SKIP_ASM
+/**
+ * Does nothing: the base-class body of slot 5 of the cBezierMan vtable cBezierMan_vtbl.
+ *
+ * cPS2BezierMan keeps it.
+ */
+void cBezierMan::UpdatePatchesCache()
+{
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cBezierMan_SetPatchDist__FPvf);
+#ifdef SKIP_ASM
+/**
+ * Sets the current patch distance (m_currPatchDist, +0x0).
+ *
+ * Slot 19 of the cBezierMan vtable (cPS2BezierMan keeps it).
+ *
+ * @param val  the patch distance
+ */
+void cBezierMan::SetPatchDist(float val)
+{
+    m_currPatchDist = val;
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cBezierMan_GetPatchDist__FPv);
+#ifdef SKIP_ASM
+/**
+ * Returns the current patch distance (m_currPatchDist, +0x0).
+ *
+ * Slot 20 of the cBezierMan vtable (cPS2BezierMan keeps it).
+ *
+ * @return m_currPatchDist
+ */
+float cBezierMan::GetPatchDist()
+{
+    return m_currPatchDist;
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cBezierMan_AddPatch);
+#ifdef SKIP_ASM
+/**
+ * Forwards all five arguments to the virtual in vtable entry 22 (offset 0xB0) of the Bezier manager.
+ *
+ * That entry is this function's own slot in the cBezierMan vtable cBezierMan_vtbl; cPS2BezierMan overrides it with
+ * cPS2BezierMan_queuePatch, so the forward only reaches a derived implementation (on a plain cBezierMan it would call itself).
+ *
+ * @param patchRecord  the patch record (On Tour tPatchRecord* pPatch)
+ * @param edgeLods  the edge LOD bytes (On Tour edges)
+ * @param textureIds  the texture ids (On Tour texid)
+ * @param clip  the clip flag (On Tour clip)
+ * @param lightMats  the light matrices (preview tLightMats*)
+ */
+void cBezierMan::AddPatch(tPatchRecord* patchRecord, const unsigned char* edgeLods, const int* textureIds, int clip,
+                          tLightMats* lightMats)
+{
+    AddPatch(patchRecord, edgeLods, textureIds, clip, lightMats);
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2BezierMan_SetNearLOD__FPvf);
+#ifdef SKIP_ASM
+/**
+ * Sets the near level-of-detail distance for the Bezier patches.
+ *
+ * Stores @p nearLOD at +0x33C (On Tour mNearLODcm).
+ *
+ * @param nearLOD  the near LOD distance
+ */
+void cPS2BezierMan::SetNearLOD(float nearLOD)
+{
+    mNearLODcm = nearLOD;
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2BezierMan_SetFarLOD__FPvf);
+#ifdef SKIP_ASM
+/**
+ * Sets the far level-of-detail distance for the Bezier patches.
+ *
+ * Stores @p farLOD at +0x340 (On Tour mFarLODcm).
+ *
+ * @param farLOD  the far LOD distance
+ */
+void cPS2BezierMan::SetFarLOD(float farLOD)
+{
+    mFarLODcm = farLOD;
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2BezierMan_GetNearLOD__FPv);
+#ifdef SKIP_ASM
+/**
+ * Returns the near level-of-detail distance.
+ *
+ * Reads +0x33C (On Tour mNearLODcm).
+ *
+ * @return the near LOD distance
+ */
+float cPS2BezierMan::GetNearLOD()
+{
+    return mNearLODcm;
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2BezierMan_GetFarLOD__FPv);
+#ifdef SKIP_ASM
+/**
+ * Returns the far level-of-detail distance.
+ *
+ * Reads +0x340 (On Tour mFarLODcm).
+ *
+ * @return the far LOD distance
+ */
+float cPS2BezierMan::GetFarLOD()
+{
+    return mFarLODcm;
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2BezierMan_SetLmapStart__FPvi);
+#ifdef SKIP_ASM
+/**
+ * Sets the first light-map index used by the patches.
+ *
+ * Stores @p lmapStart at +0x354.
+ *
+ * @param lmapStart  the first light-map index
+ */
+void cPS2BezierMan::SetLmapStart(int lmapStart)
+{
+    mLmapStart = lmapStart;
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2BezierMan_EnableWireMode__FPvi);
+#ifdef SKIP_ASM
+/**
+ * Turns wireframe drawing of the patches on or off.
+ *
+ * Stores @p enable at +0x344 (On Tour mWireModeEnabled).
+ *
+ * @param enable  non-zero to draw wireframe
+ */
+void cPS2BezierMan::EnableWireMode(bool enable)
+{
+    mWireModeEnabled = enable;
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2BezierMan_EnableLightMaps__FPvi);
+#ifdef SKIP_ASM
+/**
+ * Turns the patches' light maps on or off.
+ *
+ * Stores @p enable at +0x34C (On Tour mLightMapsEnabled).
+ *
+ * @param enable  non-zero to use light maps
+ */
+void cPS2BezierMan::EnableLightMaps(bool enable)
+{
+    mLightMapsEnabled = enable;
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2BezierMan_EnableShadows__FPvi);
+#ifdef SKIP_ASM
+/**
+ * Turns shadows on the patches on or off.
+ *
+ * Stores @p enable at +0x350 (On Tour mShadowsEnabled).
+ *
+ * @param enable  non-zero to draw shadows
+ */
+void cPS2BezierMan::EnableShadows(bool enable)
+{
+    mShadowsEnabled = enable;
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2BezierMan_IsWireModeEnabled__FPv);
+#ifdef SKIP_ASM
+/**
+ * Reports whether the patches are drawn as wireframe.
+ *
+ * Reads +0x344.
+ *
+ * @return the wireframe flag
+ */
+int cPS2BezierMan::IsWireModeEnabled()
+{
+    return mWireModeEnabled;
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2BezierMan_IsLightMapsEnabled__FPv);
+#ifdef SKIP_ASM
+/**
+ * Reports whether the patches use light maps.
+ *
+ * Reads +0x34C.
+ *
+ * @return the light-map flag
+ */
+int cPS2BezierMan::IsLightMapsEnabled()
+{
+    return mLightMapsEnabled;
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2BezierMan_IsShadowsEnabled__FPv);
+#ifdef SKIP_ASM
+/**
+ * Reports whether shadows are drawn on the patches.
+ *
+ * Reads +0x350.
+ *
+ * @return the shadow flag
+ */
+int cPS2BezierMan::IsShadowsEnabled()
+{
+    return mShadowsEnabled;
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2BezierMan_GetVifCache);
+#ifdef SKIP_ASM
+/**
+ * Returns VIF cache cursor @p idx advanced by @p shift quadword blocks: mVifCachePos[idx] + (shift << 8).
+ *
+ * @param shift  the number of 256-byte blocks to skip
+ * @param idx  the VIF cache (0: 4x4, 1: 6x6, 2: 8x8)
+ * @return the cache address
+ */
+int cPS2BezierMan::GetVifCache(int shift, int idx)
+{
+    return (int)mVifCachePos[idx] + (shift << 8);
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2BezierMan_GetBezST);
+#ifdef SKIP_ASM
+/**
+ * Returns the word at +0x1A0 of the Bezier manager (inside the patch cache at +0x10).
+ *
+ * @return the word at +0x1A0
+ */
+t4Vector* cPS2BezierMan::GetBezST()
+{
+    return mPatchCache.mBasis[0];
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2BezierMan_GetBezdST);
+#ifdef SKIP_ASM
+/**
+ * Returns the word at +0x320 of the Bezier manager (inside the patch cache at +0x10).
+ *
+ * @return the word at +0x320
+ */
+t4Vector* cPS2BezierMan::GetBezdST()
+{
+    return mPatchCache.mDBasis[0];
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cLightMan_getTheLightMan);
+#ifdef SKIP_ASM
+/**
+ * Returns the light manager singleton (cLightMan_TheLightMan).
+ *
+ * @return cLightMan_TheLightMan
+ */
+cLightMan* cLightMan::getTheLightMan()
+{
+    return cLightMan_TheLightMan;
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cLightMan_CreateAmbient__FPv);
+#ifdef SKIP_ASM
+/**
+ * Does nothing: cLightMan's CreateAmbient has an empty body.
+ */
+void cLightMan::CreateAmbient(int, int, float)
+{
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cLightMan_LoadLight__FPv);
+#ifdef SKIP_ASM
+/**
+ * Base-class default for loading a light into a hardware slot: does nothing.
+ *
+ * cLightMan vtable slot 13; cPS2LightMan overrides it.
+ */
+void cLightMan::LoadLight(int, int)
+{
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cLightMan_SetChannel__FPv);
+#ifdef SKIP_ASM
+/**
+ * Base-class default for setting a light channel's mask: does nothing.
+ *
+ * cLightMan vtable slot 14; cPS2LightMan overrides it.
+ */
+void cLightMan::SetChannel(int, int)
+{
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cLightMan_ClearChannel__FPv);
+#ifdef SKIP_ASM
+/**
+ * Base-class default for clearing a light channel: does nothing.
+ *
+ * cLightMan vtable slot 15; cPS2LightMan overrides it.
+ */
+void cLightMan::ClearChannel(int)
+{
+}
+#endif
+
+extern "C" void cLightMan__cLightMan(cLightMan* self, int flags) __asm__("_$_9cLightMan");
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2LightMan__cPS2LightMan__FPv);
+#ifdef SKIP_ASM
+/**
+ * Destroys the PS2 light manager through the light-manager destructor cLightMan__cLightMan().
+ *
+ * That destructor clears the global cLightMan_TheLightMan and frees the object when bit 0 of the destructor flags is set.
+ *
+ * @param flags  g++ destructor flags, passed on
+ */
+void cPS2LightMan__cPS2LightMan(void* vself, int flags)
+{
+    cPS2LightMan* self = (cPS2LightMan*)vself;
+    cLightMan__cLightMan(self, flags);
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2LightMan_GetLightObj__FPvi);
+#ifdef SKIP_ASM
+/**
+ * Returns the address of light slot @p index in the light table (&m_pLights[index]).
+ *
+ * Slot 2 of the cPS2LightMan vtable cPS2LightMan_vtbl.
+ *
+ * @param index  the light index
+ * @return a pointer to m_pLights[@p index]
+ */
+cLightInst* cPS2LightMan::GetLightObj(int index)
+{
+    return &m_pLights[index];
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2LightMan_Init);
+#ifdef SKIP_ASM
+/**
+ * Sets up the light manager for a number of static lights plus 50 dynamic ones.
+ *
+ * Stores @p numLights as m_iStartDynLight (the first dynamic light index), clears m_iDynLight, sets m_iMaxLights to @p numLights + 50
+ * and allocates that many cLightInst objects (4 bytes each; operator_new, tag str_LightInst) into m_pLights.
+ *
+ * @param numLights  the number of static lights
+ */
+void cPS2LightMan::Init(int numLights)
+{
+    m_iStartDynLight = numLights;
+    m_iDynLight = 0;
+    m_iMaxLights = numLights + 50;
+    m_pLights = (cLightInst*)operator_new((numLights + 50) * 4, "LightInst", 0, 0);
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2LightMan_Purge);
+#ifdef SKIP_ASM
+/**
+ * Frees the light manager's light buffer.
+ */
+void cPS2LightMan::Purge()
+{
+    void* lights = m_pLights;
+    if (lights != 0) {
+        cMemMan_free(lights);
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2LightMan_ResetDynamicLights__FPv);
+#ifdef SKIP_ASM
+/**
+ * Removes all dynamic lights by zeroing the light manager's dynamic light count (+0xC).
+ */
+void cPS2LightMan::ResetDynamicLights()
+{
+    m_iDynLight = 0;
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2LightMan_GetDynamicLight);
+#ifdef SKIP_ASM
+/**
+ * Hands out the next dynamic light index.
+ *
+ * Returns m_iStartDynLight + m_iDynLight and increments m_iDynLight. No limit check: the preview asserted m_iDynLight <
+ * 50 (the 50 spare slots cPS2LightMan_Init allocates).
+ * cPS2LightMan_ResetDynamicLights__FPv sets the counter back to 0.
+ *
+ * @return the light index
+ */
+int cPS2LightMan::GetDynamicLight()
+{
+    return m_iStartDynLight + (m_iDynLight)++;
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2LightMan_SetAmbient__FPv);
+#ifdef SKIP_ASM
+/**
+ * Does nothing: cPS2LightMan's SetAmbient has an empty body.
+ */
+void cPS2LightMan::SetAmbient(const tARGB&)
+{
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2LightMan_LoadLight__FPv);
+#ifdef SKIP_ASM
+/**
+ * Does nothing: cPS2LightMan's body for vtable slot 13.
+ *
+ * Slot 13 of the cPS2LightMan vtable cPS2LightMan_vtbl; it overrides cLightMan_LoadLight__FPv, which is empty too.
+ */
+void cPS2LightMan::LoadLight(int, int)
+{
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2LightMan_SetChannel__FPv);
+#ifdef SKIP_ASM
+/**
+ * Does nothing: cPS2LightMan's body for vtable slot 14.
+ *
+ * Slot 14 of the cPS2LightMan vtable cPS2LightMan_vtbl; it overrides cLightMan_SetChannel__FPv, which is empty too.
+ */
+void cPS2LightMan::SetChannel(int, int)
+{
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2LightMan_ClearChannel__FPv);
+#ifdef SKIP_ASM
+/**
+ * Does nothing: cPS2LightMan's body for vtable slot 15.
+ *
+ * Slot 15 of the cPS2LightMan vtable cPS2LightMan_vtbl; it overrides cLightMan_ClearChannel__FPv, which is empty too.
+ */
+void cPS2LightMan::ClearChannel(int)
+{
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", __16cPS2DeferManager);
+#ifdef SKIP_ASM
+struct sFontTexKey {
+    char block[0x10];       // 0x0
+    short ids[2];           // 0x10
+    sFontTexKey()
+    {
+        for (unsigned int i = 0; i < 2; i++) {
+            ids[i] = -1;
+        }
+        memset(block, 0, 0x10);
+    }
+};
+
+struct sFontGlyph80 {
+    sFontTexKey key;        // 0x0
+    char pad_0x14[0x6C];
+};
+
+struct sFontGlyph18 {
+    sFontTexKey key;        // 0x0
+    int field_0x14;
+};
+
+struct sFontEmpty24 {
+    int a;
+    sFontEmpty24() {}
+};
+
+struct sFontEmptyC {
+    int a;
+    sFontEmptyC() {}
+};
+
+struct sFontCache {
+    char pad_0x0[0x80];
+    sFontGlyph80 glyphs[0xA28];     // 0x80
+    int field_0x51480;
+    sFontGlyph18 small[0x400];      // 0x51484
+    sFontEmpty24 e1[0x800];         // 0x57484
+    char pad_0x59484[0x69CA8 - 0x59484];
+    sFontTexKey key;                // 0x69CA8
+    sFontEmptyC e2[0xC];            // 0x69CBC
+    sFontCache() {}
+};
+
+/**
+ * Constructs the deferred-draw manager in place and returns it.
+ *
+ * Runs the element constructors of its tables: 2600 (0xA28) 0x80-byte draw records from +0x80 and 1024 0x18-byte state
+ * entries from +0x51484, each with a zeroed 16-byte state and both texture ids -1; the state at +0x69CA8 likewise; 2048
+ * words from +0x57484 and twelve from +0x69CBC with empty constructors. Neither count (+0x0 for the draw records,
+ * +0x51480 for the state entries) is set here. Called from cPS2GraphicsMan_Init. The C's struct names (sFontCache,
+ * sFontGlyph80, ...) are placeholders: the object is the one mpDeferMan points to.
+ */
+cPS2DeferManager::cPS2DeferManager()
+{
+    new (((void*)this)) sFontCache;
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2DeferManager_Find);
+#ifdef SKIP_ASM
+static inline int glyphKeyEq(const unsigned int* a, const unsigned int* b)
+{
+    unsigned int i;
+    for (i = 0; i < 4; i++) {
+        if (a[i] != b[i]) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+/**
+ * Finds or adds the defer manager's shared state entry for a draw state, by hash bucket.
+ *
+ * Walks the chain of bucket @p hash (heads at +0x674A0) comparing the four state words (not the texture-id word @p key
+ * carries); a hit is moved to the front of its chain and returned. On a miss it copies @p key into the next free entry
+ * (+0x51484, count at +0x51480), pushes it on the chain and returns it. There is no capacity check on the 1024-entry
+ * table. Callers: cPS2BezierMan_DrawPatches and the bucket builder cPS2DeferManager_bucketRecords.
+ *
+ * @param key  the draw state to look up (four state words + the texture-id word)
+ * @param hash  the bucket index (an 8-bit hash of the state words)
+ * @return the matching or new state entry
+ */
+cDrawStateList* cPS2DeferManager::Find(const sDrawState& key, unsigned char hash)
+{
+    cDrawStateList** pp = &mStateHash[hash];
+    while (*pp != 0) {
+        cDrawStateList* entry = *pp;
+        if (glyphKeyEq(entry->mDrawState.m_bitGroups, key.m_bitGroups)) {
+            if (entry == mStateHash[hash]) {
+                return entry;
+            }
+            *pp = entry->mpNext;
+            entry->mpNext = mStateHash[hash];
+            mStateHash[hash] = entry;
+            return entry;
+        }
+        pp = &entry->mpNext;
+    }
+    cDrawStateList* entry = &mDrawStates[mUsedDrawStates++];
+    entry->mDrawState = key;
+    entry->mpNext = mStateHash[hash];
+    mStateHash[hash] = entry;
+    return entry;
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2DeferManager_Find1);
+#ifdef SKIP_ASM
+/**
+ * Looks up the defer manager's draw bucket for a (state, texture key, matrix) triple.
+ *
+ * Walks the chain of bucket @p hash (heads at +0x678A0), skipping nodes whose busy word (+0x14) is set, and compares
+ * state, texture key and matrix index. A hit is moved to the front of its chain and returned; a miss returns 0 (the
+ * callers then add a bucket). Callers: cPS2BezierMan_DrawPatches, cPS2GraphicsMan_RenderModel and cPS2DeferManager_bucketRecords.
+ *
+ * @param stateEntry  the state entry (from cPS2DeferManager_Find)
+ * @param texKey  the texture key (both texture ids)
+ * @param hash  the bucket index
+ * @param matrixIndex  the matrix index
+ * @return the bucket, or 0 if none matches
+ */
+tDeferBucket* cPS2DeferManager::Find1(cDrawStateList* stateEntry, int texKey, unsigned char hash, int matrixIndex)
+{
+    tDeferBucket** pp = &mBucketHash[hash];
+    while (*pp != 0) {
+        tDeferBucket* node;
+        int hit = 0;
+        if ((*pp)->mLinked == 0) {
+            int keysMatch = (*pp)->mTexKey == texKey && (*pp)->mViewIndex == matrixIndex
+                && (*pp)->mpState == stateEntry;
+            if (keysMatch) hit = 1;
+        }
+        node = *pp;
+        if (hit) {
+            if ((*pp) == mBucketHash[hash]) {
+                return node;
+            }
+            *pp = node->mpNext;
+            node->mpNext = mBucketHash[hash];
+            mBucketHash[hash] = node;
+            return node;
+        }
+        pp = &node->mpNext;
+    }
+    return 0;
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_sViewportStack_operatorE);
+#ifdef SKIP_ASM
+struct sMat50C0 {
+    float m[16];
+    sMat50C0& operator=(const sMat50C0& o)
+    {
+        Mat4CopySetReorderVolatile(this, &o);
+        return *this;
+    }
+} __attribute__((aligned(16)));
+
+struct sPair50C0 {
+    int a, b;
+};
+
+struct sFontState50C0 {
+    float f00, f04, f08, f0C, f10, f14, f18, f1C;
+    int i20;
+    float f24, f28, f2C;
+    t4Vector v30, v40, v50;
+    sMat50C0 m60, mA0, mE0, m120;
+    t4Vector v160, v170;
+    sMat50C0 m180, m1C0;
+    t4Vector v200, v210;
+    sPair50C0 p220;
+    int i228;
+};
+
+/**
+ * Copies one pushed viewport state (sViewportStack, 0x230 bytes) member by member and returns @p self.
+ *
+ * The compiler-generated assignment: floats and ints word by word, vectors and matrices with VU0 quadword copies.
+ * cPS2GraphicsMan_PushViewport uses it. (The line comment above it calls it the font render state; it is the viewport
+ * stack entry.)
+ *
+ * @param other  the entry to copy
+ * @return @p self
+ */
+extern "C" sFontState50C0* cPS2GraphicsMan_sViewportStack_operatorE(sFontState50C0* self, const sFontState50C0* other)
+{
+    *self = *other;
+    return self;
+}
+#endif
+
+extern "C" void cGraphicsMan__cGraphicsMan(cGraphicsMan* self, int flags) __asm__("_$_12cGraphicsMan");
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan__cPS2GraphicsMan__FPv);
+#ifdef SKIP_ASM
+/**
+ * Destroys the PS2 graphics manager by chaining to cGraphicsMan__cGraphicsMan, which frees the object when bit 0 of
+ * the destructor flags is set.
+ *
+ * @param flags  g++ destructor flags, passed on
+ */
+void cPS2GraphicsMan__cPS2GraphicsMan(void* vself, int flags)
+{
+    cPS2GraphicsMan* self = (cPS2GraphicsMan*)vself;
+    cGraphicsMan__cGraphicsMan(self, flags);
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_cPS2GraphicsMan);
+#ifdef SKIP_ASM
+inline void* operator new[](unsigned int, void* p) { return p; }
+
+struct sRenderSlot5288 {
+    float v[4];
+    sRenderSlot5288() {}
+};
+
+#if RETAIL_VTABLES
+/**
+ * Constructs the PS2 graphics manager: runs the cGraphicsMan constructor and stores cPS2GraphicsMan_vtbl.
+ *
+ * Then placement-constructs five sRenderSlot5288 arrays (12 at +0x10E0, 8 at +0x11A0, 2 at +0x1220, 2 at +0x1240, 4
+ * at +0x1260); the element type has no constructor, so these loops do no work.
+ *
+ * @return @p self
+ */
+extern "C" void* cPS2GraphicsMan_cPS2GraphicsMan(cPS2GraphicsMan* self)
+{
+    cGraphicsMan_cGraphicsMan(self);
+    VPTR_OF(cGraphicsMan, self) = cPS2GraphicsMan_vtbl;
+    new ((char*)&self->mViewStack) sRenderSlot5288[12];
+    new ((char*)&self->mViewStack[3]) sRenderSlot5288[8];
+    new ((char*)&self->mViewStack[5]) sRenderSlot5288[2];
+    new ((char*)&self->mViewStack[5].row[2]) sRenderSlot5288[2];
+    new ((char*)&self->mViewStack[6]) sRenderSlot5288[4];
+    return ((void*)self);
+}
+#else
+/**
+ * Constructs the PS2 graphics manager: the cGraphicsMan constructor; the view and viewport stacks' elements have
+ * empty constructors.
+ */
+cPS2GraphicsMan::cPS2GraphicsMan()
+{
+}
+#endif /* RETAIL_VTABLES */
+#endif
+#if !RETAIL_VTABLES
+/**
+ * Host build: retail's constructor under its C name, for the C caller (cGraphicsMan_construct).
+ *
+ * @param self  memory for the manager
+ * @return the manager (@p self)
+ */
+extern "C" void* cPS2GraphicsMan_cPS2GraphicsMan(cPS2GraphicsMan* self)
+{
+    return new (self) cPS2GraphicsMan;
+}
+#endif /* !RETAIL_VTABLES */
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_GetNumDisplayModes__FPv);
+#ifdef SKIP_ASM
+/**
+ * Returns how many display modes the renderer offers.
+ *
+ * Reads the count at +0x59C4.
+ *
+ * @return the number of display modes
+ */
+int cPS2GraphicsMan::GetNumDisplayModes()
+{
+    return NumDisplayModes;
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_GetDTV__FPv);
+#ifdef SKIP_ASM
+int cPS2GraphicsMan_GetDTV(void* vself) __asm__("cPS2GraphicsMan_GetDTV__FPv");
+
+/**
+ * Returns the DTV setting held in mDTV: cPS2GraphicsMan's GetDTV override (vtable slot 9, bool there; the int return
+ * keeps retail's code, which returns the word as it is).
+ *
+ * @return the word at mDTV
+ */
+int cPS2GraphicsMan_GetDTV(void* vself)
+{
+    cPS2GraphicsMan* self = (cPS2GraphicsMan*)vself;
+    return self->mDTV;
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_GetDisplayMode1__FPv);
+#ifdef SKIP_ASM
+/**
+ * Returns CurrentDisplayMode (-1 until a mode has been set).
+ *
+ * @return the current display mode index
+ */
+int cPS2GraphicsMan::GetDisplayMode1()
+{
+    return CurrentDisplayMode;
+}
+#endif
+
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_GetScreenWidth);
+#ifdef SKIP_ASM
+/**
+ * Returns the width of the current display mode: DisplayModes[CurrentDisplayMode] field +0x88.
+ *
+ * @return the screen width in pixels
+ */
+unsigned int cPS2GraphicsMan::GetScreenWidth()
+{
+    int i = CurrentDisplayMode;
+    tDisplayMode* modes = DisplayModes;
+    return modes[i].mFrameWidth;
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_GetScreenHeight);
+#ifdef SKIP_ASM
+/**
+ * Returns the height of the current display mode: DisplayModes[CurrentDisplayMode] field +0x8C.
+ *
+ * @return the screen height in pixels
+ */
+unsigned int cPS2GraphicsMan::GetScreenHeight()
+{
+    int i = CurrentDisplayMode;
+    tDisplayMode* modes = DisplayModes;
+    return modes[i].mFrameHeight;
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_SetViewportWindow1);
+#ifdef SKIP_ASM
+/**
+ * Sets the viewport window from a rectangle: calls virtual slot 23 (cPS2GraphicsMan_SetViewportWindow) with
+ * @p applyScreenOffset and the four floats of @p rect.
+ *
+ * @param rect  x, y, width and height
+ * @param applyScreenOffset  passed through as the slot's first argument
+ */
+void cPS2GraphicsMan::SetViewportWindow1(const tRect& rect, int applyScreenOffset)
+{
+    SetViewportWindow(rect.X, rect.Y, rect.W, rect.H, applyScreenOffset);
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_GetTVDisplayFormat__FPv);
+#ifdef SKIP_ASM
+/**
+ * Returns the TV display format record.
+ *
+ * Returns the address of the record at +0x6B94.
+ *
+ * @return this + 0x6B94
+ */
+const tTVDisplayFormat* cPS2GraphicsMan::GetTVDisplayFormat()
+{
+    return &this->mTVDisplayFormat;
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_GetNetMatrix);
+#ifdef SKIP_ASM
+extern "C" void cPS2GraphicsMan_updateNetMat(cPS2GraphicsMan* self);
+
+/**
+ * Copies the graphics manager's combined matrix (mNetMatrix) into @p out, recomputing it first if stale.
+ *
+ * Calls cPS2GraphicsMan_updateNetMat (recompute when mMatricesValid is 0), then copies the 64-byte matrix with VU0. Returns through
+ * the hidden result pointer, hence @p out comes first. cPS2GraphicsMan vtable slot 43.
+ *
+ * @param out  receives the matrix
+ * @return @p out
+ */
+extern "C" void* cPS2GraphicsMan_GetNetMatrix(void* out, cPS2GraphicsMan* self)
+{
+    self->updateNetMat();
+    Mat4CopySetReorderVolatile(out, &self->mNetMatrix);
+    return out;
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_GetGuardBandMatrix);
+#ifdef SKIP_ASM
+/**
+ * Returns the address of the guard-band matrix (&mGuardBandMatrix, +0x5800).
+ *
+ * @param graphicsMan  the graphics manager
+ * @return a pointer to mGuardBandMatrix (as an int)
+ */
+extern "C" int cPS2GraphicsMan_GetGuardBandMatrix(int graphicsMan) {
+    return graphicsMan + 22528;
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_ClearProjTextures__FPv);
+#ifdef SKIP_ASM
+/**
+ * Forgets the projected textures queued for the frame.
+ *
+ * Sets mNumShdw (+0x13EC) to 0; cPS2GraphicsMan_AddProjectiveTexture() adds them again.
+ */
+void cPS2GraphicsMan::ClearProjTextures()
+{
+    mNumShdw = 0;
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_GetNumProjTextures);
+#ifdef SKIP_ASM
+/**
+ * Returns the number of projective textures (mNumShdw).
+ *
+ * @return mNumShdw
+ */
+int cPS2GraphicsMan::GetNumProjTextures() const
+{
+    return (mNumShdw);
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_GetProjTexInfo);
+#ifdef SKIP_ASM
+/**
+ * Returns the address of projective texture @p idx (&mProjTextures[idx], 0xA0 bytes each).
+ *
+ * No range check (eight entries); the preview's version asserted the index.
+ *
+ * @param idx  the projective texture index
+ * @return a pointer to the entry
+ */
+char* cPS2GraphicsMan::GetProjTexInfo(unsigned int idx) const
+{
+    return (char*)&mProjTextures[idx];
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_SetVifCodeState);
+#ifdef SKIP_ASM
+/**
+ * Sets bits 6-9 of word 0 of the current draw state (*m_pCurrentDrawState) (the VIF code state).
+ *
+ * @param value  the VIF code state (preview VifCodeState; 4 bits)
+ */
+void cPS2GraphicsMan::SetVifCodeState(int value)
+{
+    int *temp_6;
+
+    temp_6 = ((int*)m_pCurrentDrawState);
+    *temp_6 = (*temp_6 & ~0x3C0) | ((value << 6) & 0x3C0);
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_SetVUCodeInitType);
+#ifdef SKIP_ASM
+/**
+ * Sets bits 10-11 of word 0 of the current draw state (*m_pCurrentDrawState) (the VU code init type).
+ *
+ * @param value  the VU code init type (preview VUCodeInitType; 2 bits)
+ */
+void cPS2GraphicsMan::SetVUCodeInitType(int value)
+{
+    int *temp_6;
+
+    temp_6 = ((int*)m_pCurrentDrawState);
+    *temp_6 = (*temp_6 & ~0xC00) | ((value << 0xA) & 0xC00);
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_SetFixAlpha);
+#ifdef SKIP_ASM
+/**
+ * Sets the fixed alpha of one GS context in the current draw state (*m_pCurrentDrawState): 8 bits of word 0 at bit 12 +
+ * 8 * @p context.
+ *
+ * @param alpha  the fixed alpha (0-255)
+ * @param context  the GS context (0 or 1)
+ */
+void cPS2GraphicsMan::SetFixAlpha(int alpha, unsigned int context)
+{
+    int *temp_7;
+    int temp_3;
+    int temp_6;
+
+    temp_7 = ((int*)m_pCurrentDrawState);
+    temp_6 = (context * 8) + 0xC;
+    temp_3 = 0xFF << temp_6;
+    *temp_7 = (*temp_7 & ~temp_3) | (((alpha & 0xFF) << temp_6) & temp_3);
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_SetIrradiance);
+#ifdef SKIP_ASM
+/**
+ * Copies the 0xA0-byte irradiance block @p src into mIrradianceInfo (+0x6BB0). On Tour's SetIrradiance also takes a
+ * bool that it ignores; retail has no such parameter.
+ *
+ * @param src  the irradiance info to use
+ */
+void cPS2GraphicsMan::SetIrradiance(const tIrradianceInfo& src, bool)
+{
+    mIrradianceInfo = src;
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_GetIrradiance__FPv);
+#ifdef SKIP_ASM
+/**
+ * Returns the irradiance (ambient lighting) record.
+ *
+ * Returns the address of mIrradianceInfo (+0x6BB0), which cPS2GraphicsMan_SetIrradiance() fills.
+ *
+ * @return &mIrradianceInfo
+ */
+void* cPS2GraphicsMan::GetIrradiance()
+{
+    return &this->mIrradianceInfo;
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_InitCharModelPart__FPv);
+#ifdef SKIP_ASM
+/**
+ * Prepares one part of a character model: empty in the PS2 renderer.
+ *
+ * cAnimModel_compile() calls slot 110.
+ */
+void cPS2GraphicsMan::InitCharModelPart(tMdfModelHeader*, int, tMdfBlendedMatrix*, const t4Matrix*)
+{
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_getCurrentFrameCount__FPv);
+#ifdef SKIP_ASM
+/**
+ * Returns the number of frames the renderer has drawn.
+ *
+ * Reads the counter at +0x5A74. The AI compares it with each rider's last-drawn frame before deleting riders.
+ *
+ * @return the frame counter
+ */
+int cPS2GraphicsMan::getCurrentFrameCount()
+{
+    return mCurrentFrameCount;
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_GetCurrentFrameBufferPage);
+#ifdef SKIP_ASM
+/**
+ * Returns the current frame-buffer page (mCurrentFrameBufferPage).
+ *
+ * @return mCurrentFrameBufferPage
+ */
+int cPS2GraphicsMan::GetCurrentFrameBufferPage() const
+{
+    return (mCurrentFrameBufferPage);
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_GetCurrentZBufferPage);
+#ifdef SKIP_ASM
+/**
+ * Returns the current Z-buffer page (mCurrentZBufferPage).
+ *
+ * @return mCurrentZBufferPage
+ */
+int cPS2GraphicsMan::GetCurrentZBufferPage() const
+{
+    return (mCurrentZBufferPage);
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_GetCurrentFBFormat);
+#ifdef SKIP_ASM
+/**
+ * Returns the current frame-buffer pixel format (mCurrentFBFormat).
+ *
+ * @return mCurrentFBFormat
+ */
+int cPS2GraphicsMan::GetCurrentFBFormat() const
+{
+    return (mCurrentFBFormat);
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_GetCurrentZBFormat);
+#ifdef SKIP_ASM
+/**
+ * Returns the current Z-buffer format (mCurrentZBFormat).
+ *
+ * @return mCurrentZBFormat
+ */
+int cPS2GraphicsMan::GetCurrentZBFormat() const
+{
+    return (mCurrentZBFormat);
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_GetTextureMan);
+#ifdef SKIP_ASM
+/**
+ * Returns the texture manager (mTexMan).
+ *
+ * @return mTexMan
+ */
+cTextureMan* cPS2GraphicsMan::GetTextureMan()
+{
+    return mTexMan;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_SetMinFlipWait);
+#ifdef SKIP_ASM
+/**
+ * Sets the minimum number of vblanks between page flips (mMinFlipWait).
+ *
+ * @param minWait  the vblank count
+ */
+void cPS2GraphicsMan::SetMinFlipWait(int minWait)
+{
+    mMinFlipWait = minWait;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_GetDisplayBufferAddress);
+#ifdef SKIP_ASM
+/**
+ * Returns the display buffer address (mDisplayBufferAddress).
+ *
+ * @return mDisplayBufferAddress
+ */
+int cPS2GraphicsMan::GetDisplayBufferAddress()
+{
+    return (mDisplayBufferAddress);
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_getDisplayBufferWidth);
+#ifdef SKIP_ASM
+/**
+ * Returns the graphics manager's word at +0x5A5C (mDisplayBufferWidth).
+ *
+ * A retail-only accessor: the preview's run of out-of-line accessors has nothing between the display-buffer and
+ * frame-buffer-width ones.
+ *
+ * @return mDisplayBufferWidth
+ */
+int cPS2GraphicsMan::getDisplayBufferWidth()
+{
+    return (mDisplayBufferWidth);
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_GetFrameBufferWidth);
+#ifdef SKIP_ASM
+/**
+ * Returns the frame-buffer width (mFrameBufferWidth).
+ *
+ * @return mFrameBufferWidth
+ */
+int cPS2GraphicsMan::GetFrameBufferWidth()
+{
+    return (mFrameBufferWidth);
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_GetPSMFormat);
+#ifdef SKIP_ASM
+/**
+ * Returns the current frame-buffer pixel format (mCurrentFBFormat), like cPS2GraphicsMan_GetCurrentFBFormat.
+ *
+ * @return mCurrentFBFormat
+ */
+int cPS2GraphicsMan::GetPSMFormat()
+{
+    return (mCurrentFBFormat);
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_EnableFilter);
+#ifdef SKIP_ASM
+/**
+ * Enables the display filter: sets mFilterEnabled to 1.
+ *
+ */
+void cPS2GraphicsMan::EnableFilter()
+{
+    mFilterEnabled = 1;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_DisableFilter);
+#ifdef SKIP_ASM
+/**
+ * Disables the display filter: sets mFilterEnabled to 0.
+ *
+ */
+void cPS2GraphicsMan::DisableFilter()
+{
+    mFilterEnabled = 0;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_SetScreenBrightness);
+#ifdef SKIP_ASM
+static inline float clamp_5580(float x, float hi)
+{
+    return x >= 0.0f ? MinOf(x, hi) : 0.0f;
+}
+
+/**
+ * Sets the screen brightness (mScreenBrightness), clamped to 0..2.
+ *
+ * Values below 0 (and NaN) store 0; values above 2 store 2.
+ *
+ * @param x  the requested brightness
+ */
+void cPS2GraphicsMan::SetScreenBrightness(float x)
+{
+    mScreenBrightness = clamp_5580(x, 2.0f);
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_GetScreenBrightness);
+#ifdef SKIP_ASM
+/**
+ * Returns the screen brightness (mScreenBrightness).
+ *
+ * @return mScreenBrightness
+ */
+float cPS2GraphicsMan::GetScreenBrightness()
+{
+    return (mScreenBrightness);
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_AddDMAToWorld);
+#ifdef SKIP_ASM
+/**
+ * Queues a DMA chain as a deferred draw record carrying the current draw state.
+ *
+ * Does nothing once the defer manager (mpDeferMan) holds 2600 records. Otherwise it copies the low 5 bits of the defer
+ * manager's word at +0x69CC4 into the low 5 bits of word 2 of the current draw state, then appends a 0x80-byte record
+ * through the uncached alias (| 0x30000000): the draw state, @p buf, @p next, the defer manager's word at +0x69CC0 as a
+ * 16-bit key, and @p flag.
+ *
+ * @param buf  the start of the DMA chain
+ * @param next  the chain's end / next pointer
+ * @param flag  a flag stored with the record (preview: bool)
+ */
+void cPS2GraphicsMan::AddDMAToWorld(unsigned int buf, unsigned int next, int flag)
+{
+    sDrawState* rs = m_pCurrentDrawState;
+    cPS2DeferManager* ring = mpDeferMan;
+    if (ring->mNumSubmitDMA < 2600) {
+        rs->m_bitGroups[2] = (((int)rs->m_bitGroups[2]) & ~0x1F) | (ring->mActivePortIndex & 0x1F);
+        int key = ring->mActiveViewIndex;
+        // ORIGINAL-PTR: the record is written through the EE's uncached-accelerated alias of mSubmits (address |
+        // 0x30000000, a hardware address segment), so the index is added to the aliased address
+        tDeferSubmit* record = (tDeferSubmit*)((ring->mNumSubmitDMA++ << 7) + ((unsigned int)((tDeferSubmit*)&ring->mSubmits[0]) | 0x30000000));
+        record->mDrawState = *rs;
+        record->mPacket = buf;
+        record->mTail = next;
+        record->mViewIndex = key;
+        record->mContinuation = flag;
+    }
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_GetDeferMan);
+#ifdef SKIP_ASM
+/**
+ * Returns the deferred-draw manager (mpDeferMan).
+ *
+ * @return mpDeferMan
+ */
+cPS2DeferManager* cPS2GraphicsMan::GetDeferMan() const
+{
+    return mpDeferMan;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_GS_Revision);
+#ifdef SKIP_ASM
+/**
+ * Returns the GS revision: bits 16-23 of the GS CSR register (0x12001000).
+ *
+ * @return the revision byte
+ */
+// PORT: GS CSR hardware register.
+int cPS2GraphicsMan::GS_Revision()
+{
+    return (int)((*(volatile ulong*)0x12001000 >> 16) & 0xFF);
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_GS_ID);
+#ifdef SKIP_ASM
+/**
+ * Returns the GS id: bits 24-31 of the GS CSR register (0x12001000).
+ *
+ * @return the id byte
+ */
+// PORT: GS CSR hardware register.
+int cPS2GraphicsMan::GS_ID()
+{
+    return (int)((*(volatile ulong*)0x12001000 >> 24) & 0xFF);
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_updateNetMat);
+#ifdef SKIP_ASM
+/**
+ * Recomputes the combined matrices with cPS2GraphicsMan_computeMatrices when mMatricesValid is 0.
+ *
+ * Called by cPS2GraphicsMan_GetNetMatrix before it copies mNetMatrix.
+ */
+void cPS2GraphicsMan::updateNetMat()
+{
+    if (mMatricesValid == 0) {
+        computeMatrices();
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_getNumViews);
+#ifdef SKIP_ASM
+/**
+ * Returns the graphics manager's view count mNumViews (+0x59C0).
+ *
+ * cPS2DeferManager_buildDmaChains uses the field as a loop count. A retail-only accessor (the preview's run has no counterpart).
+ *
+ * @return mNumViews
+ */
+int cPS2GraphicsMan::getNumViews()
+{
+    return (mNumViews);
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_SetShinyBoarder__FPvi);
+#ifdef SKIP_ASM
+/**
+ * Turns the shiny-boarder (chrome rider) rendering flag on or off.
+ *
+ * Stores @p state in the word at +0x6D14.
+ *
+ * @param state  non-zero to draw riders shiny (On Tour State)
+ */
+void cPS2GraphicsMan::SetShinyBoarder(bool state)
+{
+    mShinyBoarder = state;
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_PushView);
+#ifdef SKIP_ASM
+/**
+ * Pushes the view matrix stack: copies the top matrix (mCurrentView) into the next 0x40-byte slot with VU0, advances
+ * mCurrentView to it and increments mViewStackIdx. No overflow check.
+ */
+void cPS2GraphicsMan::PushView()
+{
+    t4Matrix* top = mCurrentView;
+    Mat4CopySetReorderVolatile(top + 1, top);
+    mCurrentView++;
+    mViewStackIdx += 1;
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_PopView__FPv);
+#ifdef SKIP_ASM
+/**
+ * Pops the view-matrix stack.
+ *
+ * Moves mCurrentView (+0x13E4) back by one 0x40-byte matrix, decrements mViewStackIdx (+0x13E0) and clears mMatricesValid
+ * (+0x6B90) so the combined matrices are rebuilt. No underflow check (the preview asserted).
+ */
+void cPS2GraphicsMan::PopView()
+{
+    mMatricesValid = 0;
+    mCurrentView--;
+    mViewStackIdx -= 1;
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_SetView);
+#ifdef SKIP_ASM
+extern float t4vect_XAxis_view[4] __asm__("t4vect_XAxis");
+extern float t4vect_YAxis_view[4] __asm__("t4vect_YAxis");
+extern float t4vect_ZAxis_view[4] __asm__("t4vect_ZAxis");
+
+struct sMat_5750 {
+    float m[4][4];
+} __attribute__((aligned(16)));
+
+
+// PORT: PS2-only VU0 inline asm (lqc2/sqc2 matrix copy).
+static inline void LoadIdentity_5750(void* vvself)
+{
+#if EE_INLINE_ASM
+    cPS2GraphicsMan* vself = (cPS2GraphicsMan*)vvself;
+    cPS2GraphicsMan* self = (cPS2GraphicsMan*)vself;
+    __asm__ __volatile__(
+        ".set noreorder\n"
+        "lqc2      $vf1, 0x0(%1)\n"
+        "lqc2      $vf2, 0x10(%1)\n"
+        "lqc2      $vf3, 0x20(%1)\n"
+        "lqc2      $vf4, 0x30(%1)\n"
+        "sqc2      $vf1, 0x0(%0)\n"
+        "sqc2      $vf2, 0x10(%0)\n"
+        "sqc2      $vf3, 0x20(%0)\n"
+        "sqc2      $vf4, 0x30(%0)\n"
+        ".set reorder\n"
+        :
+        : "r"((char*)self->mCurrentView), "r"(&t4mat_Identity)
+        : "memory");
+#else
+    cPS2GraphicsMan* self = (cPS2GraphicsMan*)vvself;
+    *self->mCurrentView = t4mat_Identity;
+#endif /* EE_INLINE_ASM */
+}
+
+// Multiply the top of the matrix stack by a rotation of `angle` about `axis`.
+// PORT: PS2-only VU0 inline asm (4x4 matrix multiply).
+static inline void Rotate_5750(void* vvself, float* axis, float angle)
+{
+    cPS2GraphicsMan* vself = (cPS2GraphicsMan*)vvself;
+    cPS2GraphicsMan* self = (cPS2GraphicsMan*)vself;
+    sMat_5750 r;
+    float s;
+    float c;
+    char* top = (char*)self->mCurrentView;
+    fSinCos(&s, &c, angle);
+    float t = 1.0f - c;
+    float x = axis[0];
+    float y = axis[1];
+    float z = axis[2];
+    float tx = t * x;
+    float ty = t * y;
+    float tz = t * z;
+    float sx = s * x;
+    float sy = s * y;
+    float sz = s * z;
+    r.m[0][0] = tx * x + c;
+    r.m[1][0] = tx * y + sz;
+    r.m[2][0] = tx * z - sy;
+    r.m[0][1] = ty * x - sz;
+    r.m[1][1] = ty * y + c;
+    r.m[2][1] = ty * z + sx;
+    r.m[0][2] = tz * x + sy;
+    r.m[1][2] = tz * y - sx;
+    r.m[2][2] = tz * z + c;
+    r.m[3][0] = 0.0f;
+    r.m[3][1] = 0.0f;
+    r.m[3][2] = 0.0f;
+    r.m[0][3] = 0.0f;
+    r.m[1][3] = 0.0f;
+    r.m[2][3] = 0.0f;
+    r.m[3][3] = 1.0f;
+#if EE_INLINE_ASM
+    __asm__ __volatile__(
+        ".set noreorder\n"
+        "lqc2      $vf4, 0x0(%0)\n"
+        "lqc2      $vf5, 0x10(%0)\n"
+        "lqc2      $vf6, 0x20(%0)\n"
+        "lqc2      $vf7, 0x30(%0)\n"
+        "lqc2      $vf8, 0x0(%1)\n"
+        "lqc2      $vf9, 0x10(%1)\n"
+        "lqc2      $vf10, 0x20(%1)\n"
+        "lqc2      $vf11, 0x30(%1)\n"
+        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
+        "vmadday.xyzw ACC, $vf5, $vf8y\n"
+        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
+        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
+        "vmulax.xyzw  ACC, $vf4, $vf9x\n"
+        "vmadday.xyzw ACC, $vf5, $vf9y\n"
+        "vmaddaz.xyzw ACC, $vf6, $vf9z\n"
+        "vmaddw.xyzw  $vf13, $vf7, $vf9w\n"
+        "vmulax.xyzw  ACC, $vf4, $vf10x\n"
+        "vmadday.xyzw ACC, $vf5, $vf10y\n"
+        "vmaddaz.xyzw ACC, $vf6, $vf10z\n"
+        "vmaddw.xyzw  $vf14, $vf7, $vf10w\n"
+        "vmulax.xyzw  ACC, $vf4, $vf11x\n"
+        "vmadday.xyzw ACC, $vf5, $vf11y\n"
+        "vmaddaz.xyzw ACC, $vf6, $vf11z\n"
+        "vmaddw.xyzw  $vf15, $vf7, $vf11w\n"
+        "sqc2      $vf12, 0x0(%0)\n"
+        "sqc2      $vf13, 0x10(%0)\n"
+        "sqc2      $vf14, 0x20(%0)\n"
+        "sqc2      $vf15, 0x30(%0)\n"
+        ".set reorder\n"
+        :
+        : "r"(top), "r"(&r)
+        : "memory");
+#else
+    Mat4MulInPlaceSetReorderVolatile(top, &r); // top = r * top
+#endif /* EE_INLINE_ASM */
+}
+
+// PORT: PS2-only VU0 inline asm (matrix-vector product into row 3).
+static inline void Translate_5750(void* vvself, void* v)
+{
+#if EE_INLINE_ASM
+    cPS2GraphicsMan* vself = (cPS2GraphicsMan*)vvself;
+    cPS2GraphicsMan* self = (cPS2GraphicsMan*)vself;
+    __asm__ __volatile__(
+        ".set noreorder\n"
+        "lqc2         $vf4, 0x0(%0)\n"
+        "lqc2         $vf5, 0x10(%0)\n"
+        "lqc2         $vf6, 0x20(%0)\n"
+        "lqc2         $vf7, 0x30(%0)\n"
+        "lqc2         $vf8, 0x0(%1)\n"
+        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
+        "vmadday.xyzw ACC, $vf5, $vf8y\n"
+        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
+        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
+        "sqc2         $vf12, 0x30(%0)\n"
+        ".set reorder\n"
+        :
+        : "r"((char*)self->mCurrentView), "r"(v)
+        : "memory");
+#else
+    t4Matrix* view = ((cPS2GraphicsMan*)vvself)->mCurrentView;
+    const t4Vector& offset = *(const t4Vector*)v;
+    view->row[3].x = view->row[0].x * offset.x + view->row[1].x * offset.y + view->row[2].x * offset.z
+        + view->row[3].x * offset.w;
+    view->row[3].y = view->row[0].y * offset.x + view->row[1].y * offset.y + view->row[2].y * offset.z
+        + view->row[3].y * offset.w;
+    view->row[3].z = view->row[0].z * offset.x + view->row[1].z * offset.y + view->row[2].z * offset.z
+        + view->row[3].z * offset.w;
+    view->row[3].w = view->row[0].w * offset.x + view->row[1].w * offset.y + view->row[2].w * offset.z
+        + view->row[3].w * offset.w;
+#endif /* EE_INLINE_ASM */
+}
+
+/**
+ * Builds the view matrix in *mCurrentView from three rotation angles and a camera position.
+ *
+ * Loads t4mat_Identity, swaps the Y and Z axes (elements 5 and 10 become 0, 6 and 9 become 1), then multiplies in
+ * rotations by -@p rx about t4vect_XAxis, -@p ry about t4vect_ZAxis and -@p rz about t4vect_YAxis (VU0 code), and
+ * finally translates by -@p pos (its w is kept). Clears mMatricesValid so the combined matrices are rebuilt.
+ *
+ * @param rx  the rotation about the X axis, in radians (On Tour pitch)
+ * @param ry  the rotation applied about the Z axis after the axis swap, in radians (On Tour heading)
+ * @param rz  the rotation applied about the Y axis after the axis swap, in radians (On Tour roll)
+ * @param pos  the camera position
+ */
+void cPS2GraphicsMan::SetView(float rx, float ry, float rz, const t4Vector& pos)
+{
+    LoadIdentity_5750(this);
+    mCurrentView->row[1].y = 0.0f;
+    mCurrentView->row[2].y = 1.0f;
+    mCurrentView->row[1].z = 1.0f;
+    mCurrentView->row[2].z = 0.0f;
+    Rotate_5750(this, t4vect_XAxis_view, -rx);
+    Rotate_5750(this, t4vect_ZAxis_view, -ry);
+    Rotate_5750(this, t4vect_YAxis_view, -rz);
+    t4Vector negPos = Vec4Scale(pos, -1.0f);
+    negPos.w = -negPos.w;
+    Translate_5750(this, &negPos);
+    mMatricesValid = 0;
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_SetView1);
+#ifdef SKIP_ASM
+/**
+ * Copies the 4x4 matrix @p viewMat into *mCurrentView (VU0 quadword copy) and clears mMatricesValid.
+ *
+ * @param viewMat  the view matrix to load
+ */
+void cPS2GraphicsMan::SetView1(const t4Matrix& viewMat)
+{
+    Mat4CopySetReorderVolatile(mCurrentView, &viewMat);
+    mMatricesValid = 0;
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_GetView__FPv);
+#ifdef SKIP_ASM
+/**
+ * Returns the current view matrix.
+ *
+ * Returns mCurrentView (+0x13E4), the top of the view stack.
+ *
+ * @return the current view matrix
+ */
+const t4Matrix* cPS2GraphicsMan::GetView()
+{
+    return mCurrentView;
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_AppendView);
+#ifdef SKIP_ASM
+/**
+ * Concatenates @p mat onto the top view matrix in place with VU0 (each of @p mat's four vectors is transformed by the
+ * current top matrix) and clears mMatricesValid.
+ *
+ * @param mat  the 4x4 matrix to append (On Tour m)
+ */
+void cPS2GraphicsMan::AppendView(const t4Matrix& mat)
+{
+    Mat4MulInPlaceSetReorderVolatile(mCurrentView, &mat);
+    mMatricesValid = 0;
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_IdentityView);
+#ifdef SKIP_ASM
+/**
+ * Sets the top view matrix (mCurrentView) to t4mat_Identity.
+ */
+void cPS2GraphicsMan::IdentityView()
+{
+    Mat4CopySetReorderVolatile(mCurrentView, &t4mat_Identity);
+    mMatricesValid = 0;
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_TranslateView);
+#ifdef SKIP_ASM
+/**
+ * Translates the top view matrix: its fourth row becomes the top matrix applied to @p pos (a 4-vector, VU0), then
+ * clears mMatricesValid.
+ *
+ * @param pos  the translation as a 4-vector (On Tour pos)
+ */
+void cPS2GraphicsMan::TranslateView(const t4Vector& pos)
+{
+    Mat4TranslateLocalSetReorderVolatile(mCurrentView, &pos);
+    mMatricesValid = 0;
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_RotateView);
+#ifdef SKIP_ASM
+struct sFontRotMat {
+    float m[4][4];
+} __attribute__((aligned(16)));
+
+
+/**
+ * Rotates the top view matrix by @p angle about @p axis: builds the axis-angle rotation matrix (sin and cos from
+ * fSinCos) and concatenates it onto the top matrix with VU0, then clears mMatricesValid.
+ *
+ * On Tour's RotateView(float deg, const t4Vector& axis) takes degrees; here the angle goes straight to the sincos
+ * helper.
+ *
+ * @param angle  the rotation angle
+ * @param axis  the rotation axis (x, y, z; assumed unit length)
+ */
+void cPS2GraphicsMan::RotateView(float angle, const t4Vector& axis)
+{
+    sFontRotMat rot;
+    float sinA;
+    float cosA;
+    char* top = (char*)mCurrentView;
+    fSinCos(&sinA, &cosA, angle);
+    float oneMinusCos = 1.0f - cosA;
+    float x = axis.x;
+    float y = axis.y;
+    float z = axis.z;
+    float tx = oneMinusCos * x;
+    float ty = oneMinusCos * y;
+    float tz = oneMinusCos * z;
+    float sx = sinA * x;
+    float sy = sinA * y;
+    float sz = sinA * z;
+    rot.m[0][0] = tx * x + cosA;
+    rot.m[1][0] = tx * y + sz;
+    rot.m[2][0] = tx * z - sy;
+    rot.m[0][1] = ty * x - sz;
+    rot.m[1][1] = ty * y + cosA;
+    rot.m[2][1] = ty * z + sx;
+    rot.m[0][2] = tz * x + sy;
+    rot.m[1][2] = tz * y - sx;
+    rot.m[2][2] = tz * z + cosA;
+    rot.m[3][0] = 0.0f;
+    rot.m[3][1] = 0.0f;
+    rot.m[3][2] = 0.0f;
+    rot.m[3][3] = 1.0f;
+    rot.m[0][3] = 0.0f;
+    rot.m[1][3] = 0.0f;
+    rot.m[2][3] = 0.0f;
+    Mat4MulInPlaceSetReorderVolatile(top, &rot);
+    mMatricesValid = 0;
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_CalcSortZ);
+#ifdef SKIP_ASM
+/**
+ * Returns the integer depth-sort key of a point.
+ *
+ * Recomputes the matrices first when mMatricesValid is 0 (cPS2GraphicsMan_computeMatrices). With VU0 it transforms @p vec by mNetMatrix,
+ * multiplies the result's w by mSortZScale.w, clamps it to 0..mSortZScale.x and converts it to an integer.
+ *
+ * @param vec  the point (t4Vector)
+ * @return the clamped, scaled w as an integer
+ */
+// PORT: PS2-only VU0 inline asm (matrix * vector, clamp, clip flags read back from vi1).
+int cPS2GraphicsMan::CalcSortZ(void* vec)
+{
+    int64_t sortZ;
+    if (mMatricesValid == 0) {
+        computeMatrices();
+    }
+#if EE_INLINE_ASM
+    __asm__ __volatile__(
+        "lqc2      $vf5, 0x5920(%1)\n"
+        "lqc2      $vf10, 0x0(%2)\n"
+        "lqc2      $vf1, 0x0(%3)\n"
+        "lqc2      $vf2, 0x10(%3)\n"
+        "lqc2      $vf3, 0x20(%3)\n"
+        "lqc2      $vf4, 0x30(%3)\n"
+        "vmulax.xyzw ACC, $vf1, $vf10x\n"
+        "vmadday.xyzw ACC, $vf2, $vf10y\n"
+        "vmaddaz.xyzw ACC, $vf3, $vf10z\n"
+        "vmaddw.xyzw $vf11, $vf4, $vf10w\n"
+        "vmulw.w    $vf11, $vf11, $vf5w\n"
+        "vmaxx.w    $vf11, $vf11, $vf0x\n"
+        "vminix.w   $vf11, $vf11, $vf5x\n"
+        "vftoi0.xyzw $vf11, $vf11\n"
+        "vmtir      $vi1, $vf11w\n"
+        "cfc2.ni    %0, $vi1\n"
+        : "=&r"(sortZ)
+        : "r"(((void*)this)), "r"(vec), "r"((char*)&mNetMatrix)
+        : "memory");
+#else
+    t4Vector point;
+    __builtin_memcpy(&point, vec, sizeof(point));
+    t4Vector viewPoint = Mat4MulVec(&mNetMatrix, point);
+    float depth = viewPoint.w * mSortZScale.w;
+    float maxDepth = mSortZScale.x;
+    depth = MinOf(MaxOf(depth, 0.0f), maxDepth);
+    sortZ = (int)depth & 0xFFFF; // vmtir keeps the low 16 bits: VU0 integer registers are 16-bit
+#endif /* EE_INLINE_ASM */
+    return (int)sortZ;
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_IsRenderReady__FPv);
+#ifdef SKIP_ASM
+/**
+ * Reports whether the renderer can accept a new frame.
+ *
+ * Returns claimBuildBuffer().
+ *
+ * @return true when a frame can be drawn
+ */
+bool cPS2GraphicsMan::IsRenderReady()
+{
+    return claimBuildBuffer();
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_IsRenderIdle__FPv);
+#ifdef SKIP_ASM
+/**
+ * Reports whether the renderer has finished all queued work.
+ *
+ * Returns isKickIdle(); cGraphicsMan_FlushRenderer() polls it.
+ *
+ * @return true when idle
+ */
+bool cPS2GraphicsMan::IsRenderIdle()
+{
+    return isKickIdle();
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_SetLightMats__FPv);
+#ifdef SKIP_ASM
+/**
+ * Sets the lighting matrices: empty in the PS2 renderer.
+ */
+void cPS2GraphicsMan::SetLightMats(void*)
+{
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_projOutCode);
+#ifdef SKIP_ASM
+/**
+ * Returns the clip out-code of a projected point against the bounds mClipMin (min) and mClipMax (max).
+ *
+ * Bits: 2 x below min.x, 1 x above max.x, 8 y below min.y, 4 y above max.y. If w is negative it returns those bits XOR
+ * 0x2F at once; otherwise it adds 0x20 when z is above mClipMin.z and 0x10 when z is below mClipMax.z.
+ *
+ * @param vec  the point (x, y, z, w)
+ * @return the out-code bits
+ */
+int cPS2GraphicsMan::projOutCode(const t4Vector& vec)
+{
+    float x = vec.x;
+    int flags = 0;
+    if (x < mClipMin.x) {
+        flags = 2;
+    }
+    if (mClipMax.x < x) {
+        flags |= 1;
+    }
+    float y = vec.y;
+    if (y < mClipMin.y) {
+        flags |= 8;
+    }
+    if (mClipMax.y < y) {
+        flags |= 4;
+    }
+    if (vec.w < 0.0f) {
+        return flags ^ 0x2F;
+    }
+    float z = vec.z;
+    if (mClipMin.z < z) {
+        flags |= 0x20;
+    }
+    if (z < mClipMax.z) {
+        flags |= 0x10;
+    }
+    return flags;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_GetCurrentField);
+#ifdef SKIP_ASM
+/**
+ * Returns the current video field: bit 13 (FIELD) of the GS CSR register.
+ *
+ * @return 0 or 1
+ */
+// PORT: GS CSR hardware register.
+int cPS2GraphicsMan::GetCurrentField()
+{
+    return (int)((*(volatile ulong*)0x12001000 >> 13) & 1);
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_WaitVSync);
+#ifdef SKIP_ASM
+#define GS_CSR (*(volatile ulong*)0x12001000)
+/**
+ * Waits for the next vertical sync and returns the current field.
+ *
+ * Writes 8 to the GS CSR (clears the VSINT flag), spins until bit 3 is set again, then returns CSR bit 13.
+ *
+ * @return the field bit (0 or 1)
+ */
+int cPS2GraphicsMan::WaitVSync()
+{
+    GS_CSR = 8;
+    if (!(GS_CSR & 8)) {
+        do {
+        } while (!(GS_CSR & 8));
+    }
+    return (int)((GS_CSR >> 13) & 1);
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_PageFlip);
+#ifdef SKIP_ASM
+/**
+ * Flips the frame: calls cPS2GraphicsMan_flipDisplayBuffers(@p self, @p arg1, 1).
+ *
+ * @param arg1  passed through as cPS2GraphicsMan_flipDisplayBuffers's second argument (preview: a bool)
+ */
+void cPS2GraphicsMan::PageFlip(bool arg1)
+{
+    flipDisplayBuffers(arg1, 1);
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2GridMesh_IsOk__FPv);
+#ifdef SKIP_ASM
+/**
+ * Returns the grid mesh's word at +0x1C8.
+ *
+ * Slot 2 of the grid-mesh vtable cPS2GridMesh_vtbl.
+ *
+ * @return the word at +0x1C8
+ */
+int cPS2GridMesh::IsOk()
+{
+    return mbOK;
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2GridMesh_SetScale);
+#ifdef SKIP_ASM
+/**
+ * Sets the grid mesh's range: +0x194 = @p range and +0x198 = 32767 / @p range.
+ *
+ * Slot 9 of the grid-mesh vtable cPS2GridMesh_vtbl, overriding the empty cGridMesh_SetScale.
+ *
+ * @param range  the scale / range value
+ */
+void cPS2GridMesh::SetScale(float range)
+{
+    mScale = range;
+    mPosToShort = 32767.0f / range;
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cTextureMan_resetBoundTextures);
+#ifdef SKIP_ASM
+/**
+ * Resets three cached ids of the texture manager to -1: the words at +0x1F4C, +0x1F50 and +0x1F54.
+ *
+ * The first two in a two-pass loop. cPS2DeferManager_buildDmaChains calls it on mTexMan before building the frame's chains.
+ */
+void cTextureMan::resetBoundTextures()
+{
+    int i;
+    for (i = 0; i < 2; i++) {
+        ((int*)(&mBoundTex[0]))[i] = -1;
+    }
+    mCLUTTex = -1;
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cVisualEffect__cVisualEffect_2);
+#ifdef SKIP_ASM
+/**
+ * Destructor body: stores the cVisualEffect base vtable cVisualEffect_vtbl and frees the object when bit 0 of @p flags is set.
+ *
+ * Same body as the visual-effect destructors after it; nothing references this copy (no vtable, no call).
+ *
+ * @param flags  g++ destructor flags; bit 0 set frees the object
+ */
+extern "C" void cVisualEffect__cVisualEffect_2(cVisualEffect* self, int flags)
+{
+    self->cVisualEffect::~cVisualEffect();
+    if (flags & 1) {
+        operator_delete(((int*)self));
+    }
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cVisualEffect_update_2);
+#ifdef SKIP_ASM
+/**
+ * Does nothing.
+ *
+ * Nothing references it (no call, no vtable entry).
+ */
+void cVisualEffect::update_2() {
+
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cVisualEffect_render_2);
+#ifdef SKIP_ASM
+/**
+ * Does nothing.
+ *
+ * Nothing references it (no call, no vtable entry).
+ */
+void cVisualEffect::render_2() {
+
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cVisualEffect_deferredRender_2);
+#ifdef SKIP_ASM
+/**
+ * Does nothing.
+ *
+ * Nothing references it (no call, no vtable entry).
+ */
+void cVisualEffect::deferredRender_2() {
+
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", _$_14cRenderToggles);
+#ifdef SKIP_ASM
+/**
+ * Destroys the "RenderToggles" visual effect (slot 1 of cRenderToggles_vtbl); it owns nothing (its tweak values are
+ * statics), so this only frees the object when asked.
+ */
+cRenderToggles::~cRenderToggles()
+{
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cRenderToggles_AIUpdatesPerRender);
+#ifdef SKIP_ASM
+/**
+ * Returns &cRenderToggles::m_AIUpdatesPerRender, the int that item 0 of cRenderTogglesMenu_cRenderTogglesMenu edits as
+ * "AI Frames per Render Frame" (0 to 60).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cRenderToggles::m_AIUpdatesPerRender
+ */
+int* cRenderToggles::AIUpdatesPerRender() {
+    return &cRenderToggles::m_AIUpdatesPerRender;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisplayRenderStats);
+#ifdef SKIP_ASM
+/**
+ * Returns &cRenderToggles::m_DisplayRenderStats, the int that item 1 of cRenderTogglesMenu_cRenderTogglesMenu edits as
+ * "Display Render Stats" (0 to 1).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cRenderToggles::m_DisplayRenderStats
+ */
+int* cRenderToggles::DisplayRenderStats() {
+    return &cRenderToggles::m_DisplayRenderStats;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cRenderToggles_ResetStats);
+#ifdef SKIP_ASM
+/**
+ * Returns &cRenderToggles::m_ResetStats, the int that item 2 of cRenderTogglesMenu_cRenderTogglesMenu edits as "Reset
+ * Stats" (0 to 1).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cRenderToggles::m_ResetStats
+ */
+int* cRenderToggles::ResetStats() {
+    return &cRenderToggles::m_ResetStats;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cRenderToggles_UseSmallTexture0);
+#ifdef SKIP_ASM
+/**
+ * Returns &cRenderToggles::m_UseSmallTexture0, the int that item 3 of cRenderTogglesMenu_cRenderTogglesMenu edits as
+ * "Use Small Texture 0" (0 to 1).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cRenderToggles::m_UseSmallTexture0
+ */
+int* cRenderToggles::UseSmallTexture0() {
+    return &cRenderToggles::m_UseSmallTexture0;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cRenderToggles_UseSmallTexture1);
+#ifdef SKIP_ASM
+/**
+ * Returns &cRenderToggles::m_UseSmallTexture1, the int that item 4 of cRenderTogglesMenu_cRenderTogglesMenu edits as
+ * "Use Small Texture 1" (0 to 1).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cRenderToggles::m_UseSmallTexture1
+ */
+int* cRenderToggles::UseSmallTexture1() {
+    return &cRenderToggles::m_UseSmallTexture1;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisablePatches);
+#ifdef SKIP_ASM
+/**
+ * Returns &cRenderToggles::m_DisablePatches, the int that item 5 of cRenderTogglesMenu_cRenderTogglesMenu edits as
+ * "Disable Patches" (0 to 1).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cRenderToggles::m_DisablePatches
+ */
+int* cRenderToggles::DisablePatches() {
+    return &cRenderToggles::m_DisablePatches;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisablePatchReflection);
+#ifdef SKIP_ASM
+/**
+ * Returns &cRenderToggles::m_DisablePatchReflection, the int that item 6 of cRenderTogglesMenu_cRenderTogglesMenu
+ * edits as "Disable Patch Reflection" (0 to 1).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cRenderToggles::m_DisablePatchReflection
+ */
+int* cRenderToggles::DisablePatchReflection() {
+    return &cRenderToggles::m_DisablePatchReflection;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisablePatchShadow);
+#ifdef SKIP_ASM
+/**
+ * Returns &cRenderToggles::m_DisablePatchShadow, the int that item 7 of cRenderTogglesMenu_cRenderTogglesMenu edits as
+ * "Disable Patch Shadows" (0 to 1).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cRenderToggles::m_DisablePatchShadow
+ */
+int* cRenderToggles::DisablePatchShadow() {
+    return &cRenderToggles::m_DisablePatchShadow;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisableSparkles);
+#ifdef SKIP_ASM
+/**
+ * Returns &cRenderToggles::m_DisableSparkles, the int that item 8 of cRenderTogglesMenu_cRenderTogglesMenu edits as
+ * "Disable Sparkles" (0 to 1).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cRenderToggles::m_DisableSparkles
+ */
+int* cRenderToggles::DisableSparkles() {
+    return &cRenderToggles::m_DisableSparkles;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisableLineStrips);
+#ifdef SKIP_ASM
+/**
+ * Returns &cRenderToggles::m_DisableLineStrips, the int that item 9 of cRenderTogglesMenu_cRenderTogglesMenu edits as
+ * "Disable Line Strips" (0 to 1).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cRenderToggles::m_DisableLineStrips
+ */
+int* cRenderToggles::DisableLineStrips() {
+    return &cRenderToggles::m_DisableLineStrips;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisableTriStrips);
+#ifdef SKIP_ASM
+/**
+ * Returns &cRenderToggles::m_DisableTriStrips, the int that item 10 of cRenderTogglesMenu_cRenderTogglesMenu edits as
+ * "Disable Tri Strips" (0 to 3).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cRenderToggles::m_DisableTriStrips
+ */
+int* cRenderToggles::DisableTriStrips() {
+    return &cRenderToggles::m_DisableTriStrips;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisableTransformStrips);
+#ifdef SKIP_ASM
+/**
+ * Returns &cRenderToggles::m_DisableTransformStrips, the int that item 11 of cRenderTogglesMenu_cRenderTogglesMenu
+ * edits as "Disable Transform Strips" (0 to 1).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cRenderToggles::m_DisableTransformStrips
+ */
+int* cRenderToggles::DisableTransformStrips() {
+    return &cRenderToggles::m_DisableTransformStrips;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisableMeshes);
+#ifdef SKIP_ASM
+/**
+ * Returns &cRenderToggles::m_DisableMeshes, the int that item 12 of cRenderTogglesMenu_cRenderTogglesMenu edits as
+ * "Disable Meshes" (0 to 1).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cRenderToggles::m_DisableMeshes
+ */
+int* cRenderToggles::DisableMeshes() {
+    return &cRenderToggles::m_DisableMeshes;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisableMeshReflection);
+#ifdef SKIP_ASM
+/**
+ * Returns &cRenderToggles::m_DisableMeshReflection, the int that item 13 of cRenderTogglesMenu_cRenderTogglesMenu
+ * edits as "Disable Mesh Reflection" (0 to 1).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cRenderToggles::m_DisableMeshReflection
+ */
+int* cRenderToggles::DisableMeshReflection() {
+    return &cRenderToggles::m_DisableMeshReflection;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisableStaticEmitters);
+#ifdef SKIP_ASM
+/**
+ * Returns &cRenderToggles::m_DisableStaticEmitters, the int that item 14 of cRenderTogglesMenu_cRenderTogglesMenu
+ * edits as "Disable Static Emitters" (0 to 1).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cRenderToggles::m_DisableStaticEmitters
+ */
+int* cRenderToggles::DisableStaticEmitters() {
+    return &cRenderToggles::m_DisableStaticEmitters;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisableDynamicEmitters);
+#ifdef SKIP_ASM
+/**
+ * Returns &cRenderToggles::m_DisableDynamicEmitters, the int that item 15 of cRenderTogglesMenu_cRenderTogglesMenu
+ * edits as "Disable Dynamic Emitters" (0 to 1).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cRenderToggles::m_DisableDynamicEmitters
+ */
+int* cRenderToggles::DisableDynamicEmitters() {
+    return &cRenderToggles::m_DisableDynamicEmitters;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisableDynamicColourEmitters);
+#ifdef SKIP_ASM
+/**
+ * Returns &cRenderToggles::m_DisableDynamicColourEmitters, the int that item 16 of
+ * cRenderTogglesMenu_cRenderTogglesMenu edits as "Disable Dynamic Colour
+ * Emitters" (0 to 1).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cRenderToggles::m_DisableDynamicColourEmitters
+ */
+int* cRenderToggles::DisableDynamicColourEmitters() {
+    return &cRenderToggles::m_DisableDynamicColourEmitters;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisableSprites);
+#ifdef SKIP_ASM
+/**
+ * Returns &cRenderToggles::m_DisableSprites, the int that item 17 of cRenderTogglesMenu_cRenderTogglesMenu edits as
+ * "Disable Sprites" (0 to 1).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cRenderToggles::m_DisableSprites
+ */
+int* cRenderToggles::DisableSprites() {
+    return &cRenderToggles::m_DisableSprites;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cRenderToggles_Disable3DSprites);
+#ifdef SKIP_ASM
+/**
+ * Returns &cRenderToggles::m_Disable3DSprites, the int that item 18 of cRenderTogglesMenu_cRenderTogglesMenu edits as
+ * "Disable 3D Sprites" (0 to 1).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cRenderToggles::m_Disable3DSprites
+ */
+int* cRenderToggles::Disable3DSprites() {
+    return &cRenderToggles::m_Disable3DSprites;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisableTextureRects);
+#ifdef SKIP_ASM
+/**
+ * Returns &cRenderToggles::m_DisableTextureRects, the int that item 19 of cRenderTogglesMenu_cRenderTogglesMenu edits
+ * as "Disable Texture Rects" (0 to 1).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cRenderToggles::m_DisableTextureRects
+ */
+int* cRenderToggles::DisableTextureRects() {
+    return &cRenderToggles::m_DisableTextureRects;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisablePlayerStrips);
+#ifdef SKIP_ASM
+/**
+ * Returns &cRenderToggles::m_DisablePlayerStrips, the int that item 20 of cRenderTogglesMenu_cRenderTogglesMenu edits
+ * as "Disable Player Strips" (0 to 1).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cRenderToggles::m_DisablePlayerStrips
+ */
+int* cRenderToggles::DisablePlayerStrips() {
+    return &cRenderToggles::m_DisablePlayerStrips;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisableShadows);
+#ifdef SKIP_ASM
+/**
+ * Returns &cRenderToggles::m_DisableShadows, the int that item 21 of cRenderTogglesMenu_cRenderTogglesMenu edits as
+ * "Disable Shadows" (0 to 1).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cRenderToggles::m_DisableShadows
+ */
+int* cRenderToggles::DisableShadows() {
+    return &cRenderToggles::m_DisableShadows;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisableBoardTrail);
+#ifdef SKIP_ASM
+/**
+ * Returns &cRenderToggles::m_DisableBoardTrail, the int that item 22 of cRenderTogglesMenu_cRenderTogglesMenu edits as
+ * "Disable Board Trail" (0 to 1).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cRenderToggles::m_DisableBoardTrail
+ */
+int* cRenderToggles::DisableBoardTrail() {
+    return &cRenderToggles::m_DisableBoardTrail;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisableAIBoardTrail);
+#ifdef SKIP_ASM
+/**
+ * Returns &cRenderToggles::m_DisableAIBoardTrail, the int that item 23 of cRenderTogglesMenu_cRenderTogglesMenu edits
+ * as "Disable AI Board Trail" (0 to 1).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cRenderToggles::m_DisableAIBoardTrail
+ */
+int* cRenderToggles::DisableAIBoardTrail() {
+    return &cRenderToggles::m_DisableAIBoardTrail;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisableVisibilityRects);
+#ifdef SKIP_ASM
+/**
+ * Returns &cRenderToggles::m_DisableVisibilityRects, the int that item 24 of cRenderTogglesMenu_cRenderTogglesMenu
+ * edits as "Disable Visibility Rects" (0 to 1).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cRenderToggles::m_DisableVisibilityRects
+ */
+int* cRenderToggles::DisableVisibilityRects() {
+    return &cRenderToggles::m_DisableVisibilityRects;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisableSnowFall);
+#ifdef SKIP_ASM
+/**
+ * Returns &cRenderToggles::m_DisableSnowFall, the int that item 25 of cRenderTogglesMenu_cRenderTogglesMenu edits as
+ * "Disable Snowfall" (0 to 1).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cRenderToggles::m_DisableSnowFall
+ */
+int* cRenderToggles::DisableSnowFall() {
+    return &cRenderToggles::m_DisableSnowFall;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisableBoardWake);
+#ifdef SKIP_ASM
+/**
+ * Returns &cRenderToggles::m_DisableBoardWake, the int that item 26 of cRenderTogglesMenu_cRenderTogglesMenu edits as
+ * "Disable Board Wake" (0 to 1).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cRenderToggles::m_DisableBoardWake
+ */
+int* cRenderToggles::DisableBoardWake() {
+    return &cRenderToggles::m_DisableBoardWake;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisableSkyBox);
+#ifdef SKIP_ASM
+/**
+ * Returns &cRenderToggles::m_DisableSkyBox, the int that item 27 of cRenderTogglesMenu_cRenderTogglesMenu edits as
+ * "Disable Sky Box" (0 to 1).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cRenderToggles::m_DisableSkyBox
+ */
+int* cRenderToggles::DisableSkyBox() {
+    return &cRenderToggles::m_DisableSkyBox;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisableCharacterSpecular);
+#ifdef SKIP_ASM
+/**
+ * Returns &cRenderToggles::m_DisableCharacterSpecular, the int that item 28 of cRenderTogglesMenu_cRenderTogglesMenu
+ * edits as "Disable Character Specular" (0 to 1).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cRenderToggles::m_DisableCharacterSpecular
+ */
+int* cRenderToggles::DisableCharacterSpecular() {
+    return &cRenderToggles::m_DisableCharacterSpecular;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisableAIVisualFX);
+#ifdef SKIP_ASM
+/**
+ * Returns &cRenderToggles::m_DisableAIVisualFX, the int that item 29 of cRenderTogglesMenu_cRenderTogglesMenu edits as
+ * "Disable AI Visual FX" (0 to 1).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cRenderToggles::m_DisableAIVisualFX
+ */
+int* cRenderToggles::DisableAIVisualFX() {
+    return &cRenderToggles::m_DisableAIVisualFX;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisableBoundingBoxes);
+#ifdef SKIP_ASM
+/**
+ * Returns &cRenderToggles::m_DisableBoundingBoxes, the int that item 30 of cRenderTogglesMenu_cRenderTogglesMenu edits
+ * as "Disable Bounding Boxes" (0 to 1).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cRenderToggles::m_DisableBoundingBoxes
+ */
+int* cRenderToggles::DisableBoundingBoxes() {
+    return &cRenderToggles::m_DisableBoundingBoxes;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cRenderToggles_UseReflectionVector);
+#ifdef SKIP_ASM
+/**
+ * Returns &cRenderToggles::m_UseReflectionVector, the int that item 31 of cRenderTogglesMenu_cRenderTogglesMenu edits
+ * as "Use Reflection Vector for Sphere Map" (0 to 1).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cRenderToggles::m_UseReflectionVector
+ */
+int* cRenderToggles::UseReflectionVector() {
+    return &cRenderToggles::m_UseReflectionVector;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DisableHUD);
+#ifdef SKIP_ASM
+/**
+ * Returns &cRenderToggles::m_DisableHUD, the int that item 32 of cRenderTogglesMenu_cRenderTogglesMenu edits as
+ * "Disable HUD elements" (0 to 1).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cRenderToggles::m_DisableHUD
+ */
+int* cRenderToggles::DisableHUD() {
+    return &cRenderToggles::m_DisableHUD;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cRenderToggles_TestTunnel);
+#ifdef SKIP_ASM
+/**
+ * Returns &cRenderToggles::m_TestTunnel, the int that item 33 of cRenderTogglesMenu_cRenderTogglesMenu edits as "Test
+ * Tunnel" (0 to 1).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cRenderToggles::m_TestTunnel
+ */
+int* cRenderToggles::TestTunnel() {
+    return &cRenderToggles::m_TestTunnel;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cRenderToggles_ParticleSizeScale);
+#ifdef SKIP_ASM
+extern int cRenderToggles_m_ParticleSizeScale;
+
+/**
+ * Returns &cRenderToggles_m_ParticleSizeScale, the float that item 34 of cRenderTogglesMenu_cRenderTogglesMenu edits as "Particle Size Scale"
+ * (1 to 2000).
+ *
+ * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
+ * value as a float.
+ *
+ * @return &cRenderToggles_m_ParticleSizeScale
+ */
+int* cRenderToggles::ParticleSizeScale() {
+    return &cRenderToggles_m_ParticleSizeScale;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cRenderToggles_TestSurfaceTypes);
+#ifdef SKIP_ASM
+/**
+ * Returns &cRenderToggles::m_TestSurfaceTypes, the int that item 35 of cRenderTogglesMenu_cRenderTogglesMenu edits as
+ * "Test Surface Types" (0 to 1).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cRenderToggles::m_TestSurfaceTypes
+ */
+int* cRenderToggles::TestSurfaceTypes() {
+    return &cRenderToggles::m_TestSurfaceTypes;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cRenderToggles_SoftwareDynamicParticleSystems);
+#ifdef SKIP_ASM
+/**
+ * Returns &cRenderToggles::m_SoftwareDynamicParticleSystems, the int that item 36 of
+ * cRenderTogglesMenu_cRenderTogglesMenu edits as "Software Based Dynamic
+ * Systems" (0 to 1).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cRenderToggles::m_SoftwareDynamicParticleSystems
+ */
+int* cRenderToggles::SoftwareDynamicParticleSystems() {
+    return &cRenderToggles::m_SoftwareDynamicParticleSystems;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cRenderToggles_TempInt);
+#ifdef SKIP_ASM
+/**
+ * Returns &cRenderToggles::m_TempInt, the int that item 37 of cRenderTogglesMenu_cRenderTogglesMenu edits as "Temp
+ * Int" (0 to 20).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cRenderToggles::m_TempInt
+ */
+int* cRenderToggles::TempInt() {
+    return &cRenderToggles::m_TempInt;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cRenderToggles_Prog2x);
+#ifdef SKIP_ASM
+extern int cRenderToggles_m_Prog2x;
+
+/**
+ * Returns &cRenderToggles_m_Prog2x, the float that item 38 of cRenderTogglesMenu_cRenderTogglesMenu edits as "PROG2 x" (-10 to 10).
+ *
+ * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
+ * value as a float.
+ *
+ * @return &cRenderToggles_m_Prog2x
+ */
+int* cRenderToggles::Prog2x() {
+    return &cRenderToggles_m_Prog2x;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cRenderToggles_Prog2y);
+#ifdef SKIP_ASM
+extern int cRenderToggles_m_Prog2y;
+
+/**
+ * Returns &cRenderToggles_m_Prog2y, the float that item 39 of cRenderTogglesMenu_cRenderTogglesMenu edits as "PROG2 y" (-10 to 10).
+ *
+ * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
+ * value as a float.
+ *
+ * @return &cRenderToggles_m_Prog2y
+ */
+int* cRenderToggles::Prog2y() {
+    return &cRenderToggles_m_Prog2y;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cRenderToggles_Prog2z);
+#ifdef SKIP_ASM
+extern int cRenderToggles_m_Prog2z;
+
+/**
+ * Returns &cRenderToggles_m_Prog2z, the float that item 40 of cRenderTogglesMenu_cRenderTogglesMenu edits as "PROG2 z" (-10 to 10).
+ *
+ * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
+ * value as a float.
+ *
+ * @return &cRenderToggles_m_Prog2z
+ */
+int* cRenderToggles::Prog2z() {
+    return &cRenderToggles_m_Prog2z;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cRenderToggles_Prog2w);
+#ifdef SKIP_ASM
+extern int cRenderToggles_m_Prog2w;
+
+/**
+ * Returns &cRenderToggles_m_Prog2w, the float that item 41 of cRenderTogglesMenu_cRenderTogglesMenu edits as "PROG2 w" (-10 to 10).
+ *
+ * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
+ * value as a float.
+ *
+ * @return &cRenderToggles_m_Prog2w
+ */
+int* cRenderToggles::Prog2w() {
+    return &cRenderToggles_m_Prog2w;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DebugInfo);
+#ifdef SKIP_ASM
+/**
+ * Returns &cRenderToggles::m_DebugInfo, the int that item 42 of cRenderTogglesMenu_cRenderTogglesMenu edits as "Enable
+ * Build Info" (0 to 1).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cRenderToggles::m_DebugInfo
+ */
+int* cRenderToggles::DebugInfo() {
+    return &cRenderToggles::m_DebugInfo;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DebugNISMemInfo);
+#ifdef SKIP_ASM
+/**
+ * Returns &cRenderToggles::m_DebugNISMemInfo, the int that item 43 of cRenderTogglesMenu_cRenderTogglesMenu edits as
+ * "Enable NIS Mem Usage Info" (0 to 1).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cRenderToggles::m_DebugNISMemInfo
+ */
+int* cRenderToggles::DebugNISMemInfo() {
+    return &cRenderToggles::m_DebugNISMemInfo;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cRenderToggles_DebugGameModeInfo);
+#ifdef SKIP_ASM
+/**
+ * Returns &cRenderToggles::m_DebugGameModeInfo, the int that item 44 of cRenderTogglesMenu_cRenderTogglesMenu edits as
+ * "Enable Gameflow Info" (0 to 1).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cRenderToggles::m_DebugGameModeInfo
+ */
+int* cRenderToggles::DebugGameModeInfo() {
+    return &cRenderToggles::m_DebugGameModeInfo;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cRenderToggles_ProfileIndividualFX);
+#ifdef SKIP_ASM
+/**
+ * Returns &cRenderToggles::m_ProfileIndividualFX, the int that item 45 of cRenderTogglesMenu_cRenderTogglesMenu edits
+ * as "Profile Individual Effects" (0 to 1).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cRenderToggles::m_ProfileIndividualFX
+ */
+int* cRenderToggles::ProfileIndividualFX() {
+    return &cRenderToggles::m_ProfileIndividualFX;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cRenderToggles_ShowSurfaceTypes);
+#ifdef SKIP_ASM
+/**
+ * Returns &cRenderToggles::m_ShowSurfaceTypes, the int that item 46 of cRenderTogglesMenu_cRenderTogglesMenu edits as
+ * "Show Surface Types" (0 to 1).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cRenderToggles::m_ShowSurfaceTypes
+ */
+int* cRenderToggles::ShowSurfaceTypes() {
+    return &cRenderToggles::m_ShowSurfaceTypes;
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", _$_7cPlants);
+#ifdef SKIP_ASM
+/**
+ * Destroys the "Plants" visual effect (slot 1 of cPlants_vtbl); it owns nothing (its tweak values are statics), so
+ * this only frees the object when asked.
+ */
+cPlants::~cPlants()
+{
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPlants_Enable);
+#ifdef SKIP_ASM
+/**
+ * Returns &cPlants::m_Enable, the int that item 0 of cPlantsMenu_cPlantsMenu edits as "Enable" (0 to 2).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cPlants::m_Enable
+ */
+int* cPlants::Enable() {
+    return &cPlants::m_Enable;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPlants_SwayAmplitude);
+#ifdef SKIP_ASM
+extern int cPlants_m_SwayAmplitude;
+
+/**
+ * Returns &cPlants_m_SwayAmplitude, the float that item 1 of cPlantsMenu_cPlantsMenu edits as "Sway Amplitude" (0 to 2).
+ *
+ * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
+ * value as a float.
+ *
+ * @return &cPlants_m_SwayAmplitude
+ */
+int* cPlants::SwayAmplitude() {
+    return &cPlants_m_SwayAmplitude;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPlants_SwayOffset);
+#ifdef SKIP_ASM
+extern int cPlants_m_SwayOffset;
+
+/**
+ * Returns &cPlants_m_SwayOffset, the float that item 2 of cPlantsMenu_cPlantsMenu edits as "Sway Offset" (-5 to 5).
+ *
+ * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
+ * value as a float.
+ *
+ * @return &cPlants_m_SwayOffset
+ */
+int* cPlants::SwayOffset() {
+    return &cPlants_m_SwayOffset;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPlants_BranchAmplitude);
+#ifdef SKIP_ASM
+extern int cPlants_m_BranchAmplitude;
+
+/**
+ * Returns &cPlants_m_BranchAmplitude, the float that item 3 of cPlantsMenu_cPlantsMenu edits as "Branch Amplitude" (0 to 2).
+ *
+ * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
+ * value as a float.
+ *
+ * @return &cPlants_m_BranchAmplitude
+ */
+int* cPlants::BranchAmplitude() {
+    return &cPlants_m_BranchAmplitude;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPlants_RotationAmplitude);
+#ifdef SKIP_ASM
+extern int cPlants_m_RotationAmplitude;
+
+/**
+ * Returns &cPlants_m_RotationAmplitude, the float that item 4 of cPlantsMenu_cPlantsMenu edits as "Rotation Amplitude" (0 to 2).
+ *
+ * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
+ * value as a float.
+ *
+ * @return &cPlants_m_RotationAmplitude
+ */
+int* cPlants::RotationAmplitude() {
+    return &cPlants_m_RotationAmplitude;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPlants_PositionScale);
+#ifdef SKIP_ASM
+extern int cPlants_m_PositionScale;
+
+/**
+ * Returns &cPlants_m_PositionScale, the float that item 5 of cPlantsMenu_cPlantsMenu edits as "Position Scale" (0 to 1000).
+ *
+ * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
+ * value as a float.
+ *
+ * @return &cPlants_m_PositionScale
+ */
+int* cPlants::PositionScale() {
+    return &cPlants_m_PositionScale;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPlants_SwayFrequency);
+#ifdef SKIP_ASM
+/**
+ * Returns &cPlants::m_SwayFrequency, the int that item 6 of cPlantsMenu_cPlantsMenu edits as "Sway Frequency
+ * (x/600)Hz" (0 to 6000).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cPlants::m_SwayFrequency
+ */
+int* cPlants::SwayFrequency() {
+    return &cPlants::m_SwayFrequency;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPlants_RotationFrequency);
+#ifdef SKIP_ASM
+extern int cPlants_m_RotationFrequency;
+
+/**
+ * Returns &cPlants_m_RotationFrequency, the float that item 7 of cPlantsMenu_cPlantsMenu edits as "Rotation Frequency" (0 to 6000).
+ *
+ * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
+ * value as a float.
+ *
+ * @return &cPlants_m_RotationFrequency
+ */
+int* cPlants::RotationFrequency() {
+    return &cPlants_m_RotationFrequency;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPlants_BranchFrequency);
+#ifdef SKIP_ASM
+extern int cPlants_m_BranchFrequency;
+
+/**
+ * Returns &cPlants_m_BranchFrequency, the float that item 8 of cPlantsMenu_cPlantsMenu edits as "Branch Frequency (x/600)Hz" (0 to
+ * 6000).
+ *
+ * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
+ * value as a float.
+ *
+ * @return &cPlants_m_BranchFrequency
+ */
+int* cPlants::BranchFrequency() {
+    return &cPlants_m_BranchFrequency;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPlants_BranchFrequency2);
+#ifdef SKIP_ASM
+extern int cPlants_m_BranchFrequency2;
+
+/**
+ * Returns &cPlants_m_BranchFrequency2, the float that item 9 of cPlantsMenu_cPlantsMenu edits as "Branch Frequency 2 (x/600)Hz" (0 to
+ * 6000).
+ *
+ * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
+ * value as a float.
+ *
+ * @return &cPlants_m_BranchFrequency2
+ */
+extern "C" int *cPlants_BranchFrequency2(void) {
+    return &cPlants_m_BranchFrequency2;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPlants_SwayDirection);
+#ifdef SKIP_ASM
+extern int cPlants_m_SwayDirection;
+
+/**
+ * Returns &cPlants_m_SwayDirection, the float that item 10 of cPlantsMenu_cPlantsMenu edits as "Sway Direction" (0 to 360).
+ *
+ * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
+ * value as a float.
+ *
+ * @return &cPlants_m_SwayDirection
+ */
+int* cPlants::SwayDirection() {
+    return &cPlants_m_SwayDirection;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPlants_BranchDirection);
+#ifdef SKIP_ASM
+extern int cPlants_m_BranchDirection;
+
+/**
+ * Returns &cPlants_m_BranchDirection, the float that item 11 of cPlantsMenu_cPlantsMenu edits as "Branch Direction" (0 to 360).
+ *
+ * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
+ * value as a float.
+ *
+ * @return &cPlants_m_BranchDirection
+ */
+int* cPlants::BranchDirection() {
+    return &cPlants_m_BranchDirection;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", func_003965B8);
+#ifdef SKIP_ASM
+/**
+ * Returns @p object unchanged.
+ *
+ * An 8-byte accessor between the cPlants and cBaseClass_DynamicEmitter accessor runs, with no preview counterpart and
+ * no caller.
+ *
+ * @param object  an object pointer
+ * @return @p object
+ */
+extern "C" int func_003965B8(int object) {
+    return object;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cStaticEmitter_getBoundBox);
+#ifdef SKIP_ASM
+/**
+ * Returns @p emitter + 0x160: in cStaticEmitter's layout, the address of BoundBox.
+ *
+ * No caller.
+ *
+ * @param emitter  the emitter (cStaticEmitter)
+ * @return the address of the bound box
+ */
+extern "C" int cStaticEmitter_getBoundBox(int emitter) {
+    return emitter + 352;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cStaticEmitter_getPosition);
+#ifdef SKIP_ASM
+/**
+ * Returns @p emitter + 0xC0: in cStaticEmitter's layout, the address of Emitter.X0 (the emitter position).
+ *
+ * No caller. cStaticEmitter's render(bbox, pos) overload stores its position there.
+ *
+ * @param emitter  the emitter (cStaticEmitter)
+ * @return the address of the position
+ */
+extern "C" int cStaticEmitter_getPosition(int emitter) {
+    return emitter + 0xC0;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cStaticEmitter_setPosition);
+#ifdef SKIP_ASM
+/**
+ * Moves the emitter: copies @p position into Emitter.X0 (one lq/sq pair). No caller.
+ *
+ * @param position  the new position
+ */
+void cStaticEmitter::setPosition(const t4Vector* position)
+{
+    Emitter.X0 = *position;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cBaseClass_DynamicEmitter_getBaseEmitter);
+#ifdef SKIP_ASM
+/**
+ * Returns the address of the emitter's particle system (m_emitter, +0x20).
+ *
+ * No caller.
+ *
+ * @param emitter  the dynamic emitter
+ * @return &m_emitter
+ */
+extern "C" int cBaseClass_DynamicEmitter_getBaseEmitter(int emitter) {
+    return emitter + 0x20;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cBaseClass_DynamicEmitter_setSeed);
+#ifdef SKIP_ASM
+/**
+ * Stores @p fparg0 as the particle system's position seed (m_emitter.SeedX0, +0x58).
+ *
+ * No caller.
+ *
+ * @param fparg0  the seed
+ */
+void cBaseClass_DynamicEmitter::setSeed(float fparg0)
+{
+    m_emitter.SeedX0 = fparg0;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cBaseClass_DynamicEmitter_numSubEmitters);
+#ifdef SKIP_ASM
+/**
+ * Returns the number of sub-emitters (m_numSubEmitters, +0x178).
+ *
+ * No caller.
+ *
+ * @return m_numSubEmitters
+ */
+int cBaseClass_DynamicEmitter::numSubEmitters() const
+{
+    return (m_numSubEmitters);
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cBaseClass_DynamicEmitter_subEmitterId);
+#ifdef SKIP_ASM
+/**
+ * Returns the current sub-emitter ring index (m_subEmitterId, +0x17C).
+ *
+ * No caller.
+ *
+ * @return m_subEmitterId
+ */
+int cBaseClass_DynamicEmitter::subEmitterId() const
+{
+    return (m_subEmitterId);
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cBaseClass_DynamicEmitter_enabled);
+#ifdef SKIP_ASM
+/**
+ * Returns the enabled flag (m_enabled, +0x174).
+ *
+ * No caller.
+ *
+ * @return m_enabled
+ */
+int cBaseClass_DynamicEmitter::enabled() const
+{
+    return (m_enabled);
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cBaseClass_DynamicEmitter_setEnabled);
+#ifdef SKIP_ASM
+/**
+ * Sets the enabled flag (m_enabled, +0x174).
+ *
+ * No caller.
+ *
+ * @param enable  nonzero to enable
+ */
+void cBaseClass_DynamicEmitter::setEnabled(bool enable)
+{
+    m_enabled = enable;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cBaseClass_DynamicEmitter_getEnabledCount);
+#ifdef SKIP_ASM
+/**
+ * Returns the number of enabled sub-emitters (m_enabledCount, +0x1E0).
+ *
+ * No caller.
+ *
+ * @return m_enabledCount
+ */
+int cBaseClass_DynamicEmitter::getEnabledCount() const
+{
+    return (m_enabledCount);
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cBaseClass_DynamicEmitter_getSubEmitterPosition);
+#ifdef SKIP_ASM
+/**
+ * Returns a copy of sub-emitter @p idx's position (m_positions entry, 16 bytes).
+ *
+ * The ring slot is (@p idx + m_subEmitterId + 1) % m_numSubEmitters, so @p idx 0 is the oldest entry. The preview's
+ * version asserted (unsigned)id < (unsigned)m_numSubEmitters; this one does not check. No caller.
+ *
+ * @param idx  the sub-emitter, counted from the oldest
+ * @return the position
+ */
+t4Vector cBaseClass_DynamicEmitter::getSubEmitterPosition(int idx) const
+{
+    int next = m_subEmitterId + 1;
+    return m_positions[(idx + next) % m_numSubEmitters];
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cBaseClass_DynamicEmitter_getSubEmitterVelocity);
+#ifdef SKIP_ASM
+/**
+ * Returns a copy of sub-emitter @p idx's velocity (m_velocities entry, 16 bytes).
+ *
+ * The ring slot is (@p idx + m_subEmitterId + 1) % m_numSubEmitters, so @p idx 0 is the oldest entry. The preview's
+ * version asserted (unsigned)id < (unsigned)m_numSubEmitters; this one does not check. No caller.
+ *
+ * @param idx  the sub-emitter, counted from the oldest
+ * @return the velocity
+ */
+t4Vector cBaseClass_DynamicEmitter::getSubEmitterVelocity(int idx) const
+{
+    int next = m_subEmitterId + 1;
+    return m_velocities[(idx + next) % m_numSubEmitters];
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cBaseClass_DynamicEmitter_getSubEmitterPositionVelocity);
+#ifdef SKIP_ASM
+/**
+ * Points @p outA and @p outB at sub-emitter @p idx's position and velocity entries.
+ *
+ * The ring slot is (@p idx + m_subEmitterId + 1) % m_numSubEmitters, so @p idx 0 is the oldest entry. The preview's
+ * version asserted (unsigned)id < (unsigned)m_numSubEmitters; this one does not check. No caller.
+ *
+ * @param idx  the sub-emitter, counted from the oldest
+ * @param outA  receives &m_positions[slot]
+ * @param outB  receives &m_velocities[slot]
+ */
+void cBaseClass_DynamicEmitter::getSubEmitterPositionVelocity(int idx, const t4Vector*& outA,
+                                                              const t4Vector*& outB) const
+{
+    int next = m_subEmitterId + 1;
+    int slot = (idx + next) % m_numSubEmitters;
+    outA = &m_positions[slot];
+    outB = &m_velocities[slot];
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cBaseClass_DynamicEmitter_getSubEmitterPositionVelocity1);
+#ifdef SKIP_ASM
+/**
+ * Copies sub-emitter @p idx's position and velocity into @p outA and @p outB.
+ *
+ * The ring slot is (@p idx + m_subEmitterId + 1) % m_numSubEmitters, so @p idx 0 is the oldest entry. The preview's
+ * version asserted (unsigned)id < (unsigned)m_numSubEmitters; this one does not check. No caller.
+ *
+ * @param idx  the sub-emitter, counted from the oldest
+ * @param outA  receives the position
+ * @param outB  receives the velocity
+ */
+void cBaseClass_DynamicEmitter::getSubEmitterPositionVelocity1(int idx, t4Vector& outA, t4Vector& outB) const
+{
+    int next = m_subEmitterId + 1;
+    int i = (idx + next) % m_numSubEmitters;
+    outA = m_positions[i];
+    outB = m_velocities[i];
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cDynamicColourEmitter_getSubEmitterPositionVelocityColour);
+#ifdef SKIP_ASM
+/**
+ * Points @p outA, @p outB and @p outC at sub-emitter @p idx's position, velocity and colour entries.
+ *
+ * The ring slot is (@p idx + m_subEmitterId + 1) % m_numSubEmitters, so @p idx 0 is the oldest entry. The preview's
+ * version asserted (unsigned)id < (unsigned)m_numSubEmitters; this one does not check. No caller. The colours are the
+ * 4-byte m_colours entries (+0x204).
+ *
+ * @param idx  the sub-emitter, counted from the oldest
+ * @param outA  receives &m_positions[slot]
+ * @param outB  receives &m_velocities[slot]
+ * @param outC  receives &m_colours[slot]
+ */
+void cDynamicColourEmitter::getSubEmitterPositionVelocityColour(int idx, const t4Vector*& outA, const t4Vector*& outB,
+                                                                const tPackedRGBA*& outC) const
+{
+    int next = m_subEmitterId + 1;
+    int i = (idx + next) % m_numSubEmitters;
+    outA = &m_positions[i];
+    outB = &m_velocities[i];
+    outC = &m_colours[i];
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cDynamicColourEmitter_getSubEmitterPositionVelocityColour1);
+#ifdef SKIP_ASM
+/**
+ * Copies sub-emitter @p idx's position, velocity and colour into @p out0, @p out1 and @p out2.
+ *
+ * The ring slot is (@p idx + m_subEmitterId + 1) % m_numSubEmitters, so @p idx 0 is the oldest entry. The preview's
+ * version asserted (unsigned)id < (unsigned)m_numSubEmitters; this one does not check. No caller. The colour is the
+ * 4-byte m_colours entry (+0x204).
+ *
+ * @param idx  the sub-emitter, counted from the oldest
+ * @param out0  receives the position
+ * @param out1  receives the velocity
+ * @param out2  receives the packed colour
+ */
+void cDynamicColourEmitter::getSubEmitterPositionVelocityColour1(int idx, t4Vector& out0, t4Vector& out1,
+                                                                 tPackedRGBA& out2) const
+{
+    int i = (idx + 1 + m_subEmitterId) % m_numSubEmitters;
+    out0 = m_positions[i];
+    out1 = m_velocities[i];
+    out2 = m_colours[i];
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cDynamicColourEmitter_getSubEmitterColour);
+#ifdef SKIP_ASM
+/**
+ * Returns sub-emitter @p idx's packed colour (the 4-byte m_colours entry, +0x204).
+ *
+ * The ring slot is (@p idx + m_subEmitterId + 1) % m_numSubEmitters, so @p idx 0 is the oldest entry. The preview's
+ * version asserted (unsigned)id < (unsigned)m_numSubEmitters; this one does not check. No caller.
+ *
+ * @param idx  the sub-emitter, counted from the oldest
+ * @return the colour
+ */
+tPackedRGBA cDynamicColourEmitter::getSubEmitterColour(int idx) const
+{
+    int next = m_subEmitterId + 1;
+    return m_colours[(idx + next) % m_numSubEmitters];
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cTube_cTube);
+#ifdef SKIP_ASM
+/**
+ * Constructs the tube visual effect (it has no data of its own): the out-of-line copy of the inline cTube
+ * constructor.
+ *
+ * No caller: cPS2VisualEffectsMan_cPS2VisualEffectsMan and cSimpleTube's constructor inline it.
+ *
+ * @return @p self
+ */
+extern "C" cTube* cTube_cTube(cTube* self)
+{
+    return new (self) cTube;
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", _$_5cTube);
+#ifdef SKIP_ASM
+extern "C" void cTube_destroy(cTube* self, int flags) __asm__("_$_5cTube");
+
+/**
+ * Destroys the "Tube" visual effect (slot 1 of cTube_vtbl): the out-of-line copy of the inline cTube destructor. It
+ * owns nothing (its tweak values are statics), so after the base cVisualEffect_vtbl store (cTube's own store is dead)
+ * it only frees the object when bit 0 of @p flags is set.
+ *
+ * @param flags  g++ destructor flags; bit 0 set frees the object
+ */
+extern "C" void cTube_destroy(cTube* self, int flags)
+{
+    self->cTube::~cTube();
+    if (flags & 1) {
+        operator_delete((int*)self);
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cTube_Enable);
+#ifdef SKIP_ASM
+/**
+ * Returns &cTube::m_Enable, the int that item 0 of cTubeMenu_cTubeMenu edits as "Enable" (0 to 1).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cTube::m_Enable
+ */
+int* cTube::Enable() {
+    return &cTube::m_Enable;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cTube_ScaleWidth);
+#ifdef SKIP_ASM
+extern int cTube_m_ScaleWidth;
+
+/**
+ * Returns &cTube_m_ScaleWidth, the float that item 1 of cTubeMenu_cTubeMenu edits as "Scale Width" (0 to 1000).
+ *
+ * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
+ * value as a float.
+ *
+ * @return &cTube_m_ScaleWidth
+ */
+int* cTube::ScaleWidth() {
+    return &cTube_m_ScaleWidth;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cTube_ScaleHeight);
+#ifdef SKIP_ASM
+extern int cTube_m_ScaleHeight;
+
+/**
+ * Returns &cTube_m_ScaleHeight, the float that item 2 of cTubeMenu_cTubeMenu edits as "Scale Height" (0 to 1000).
+ *
+ * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
+ * value as a float.
+ *
+ * @return &cTube_m_ScaleHeight
+ */
+int* cTube::ScaleHeight() {
+    return &cTube_m_ScaleHeight;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cTube_R);
+#ifdef SKIP_ASM
+/**
+ * Returns &cTube::m_R, the int that item 3 of cTubeMenu_cTubeMenu edits as "R" (0 to 255).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cTube::m_R
+ */
+int* cTube::R() {
+    return &cTube::m_R;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cTube_G);
+#ifdef SKIP_ASM
+/**
+ * Returns &cTube::m_G, the int that item 4 of cTubeMenu_cTubeMenu edits as "G" (0 to 255).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cTube::m_G
+ */
+int* cTube::G() {
+    return &cTube::m_G;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cTube_B);
+#ifdef SKIP_ASM
+/**
+ * Returns &cTube::m_B, the int that item 5 of cTubeMenu_cTubeMenu edits as "B" (0 to 255).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cTube::m_B
+ */
+int* cTube::B() {
+    return &cTube::m_B;
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cTube_render__FPv);
+#ifdef SKIP_ASM
+/**
+ * Does nothing.
+ *
+ * Slot 3 of vtable cTube_vtbl (the "Tube" effect); cSimpleTube_vtbl overrides that slot with cSimpleTube_render, which draws the
+ * tube.
+ */
+void cTube::render()
+{
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cSimpleTube_setPosition);
+#ifdef SKIP_ASM
+/**
+ * Copies the 16-byte vector at @p src into entry @p index of the array at +0x8.
+ *
+ * Slot 5 of vtable cSimpleTube_vtbl (its destructor _$_11cSimpleTube frees the same +0x8 array). No bounds check.
+ *
+ * @param index  the entry
+ * @param src  the vector to store
+ */
+void cSimpleTube::setPosition(int index, t4Vector& src)
+{
+    cQuad128* quads = (cQuad128*)m_positions;
+    quads[index] = *(cQuad128*)&src;
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", _$_10cPathArrow);
+#ifdef SKIP_ASM
+/**
+ * Destroys the "PathArrow" visual effect (slot 1 of cPathArrow_vtbl); it owns nothing (its tweak values are statics),
+ * so this only frees the object when asked.
+ */
+cPathArrow::~cPathArrow()
+{
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPathArrow_update__FPv);
+#ifdef SKIP_ASM
+/**
+ * Does nothing.
+ *
+ * Slot 2 of vtable cPathArrow_vtbl (the "PathArrow" effect).
+ */
+void cPathArrow::update()
+{
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPathArrow_render__FPv);
+#ifdef SKIP_ASM
+/**
+ * Does nothing.
+ *
+ * Slot 3 of vtable cPathArrow_vtbl (the "PathArrow" effect).
+ */
+void cPathArrow::render()
+{
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", _$_13cDetailSystem);
+#ifdef SKIP_ASM
+/**
+ * Destroys the "DetailSystem" visual effect (slot 1 of cDetailSystem_vtbl); it owns nothing (its tweak values are
+ * statics), so this only frees the object when asked.
+ */
+cDetailSystem::~cDetailSystem()
+{
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cDetailSystem_addPatch__FPv);
+#ifdef SKIP_ASM
+/**
+ * Does nothing.
+ *
+ * Slot 5 of vtable cDetailSystem_vtbl (the "DetailSystem" effect).
+ */
+void cDetailSystem::addPatch()
+{
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cDetailSystem_Enable);
+#ifdef SKIP_ASM
+/**
+ * Returns &cDetailSystem::m_Enable, the int that item 0 of cDetailSystemMenu_cDetailSystemMenu edits as "Enable" (0 to
+ * 1).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cDetailSystem::m_Enable
+ */
+int* cDetailSystem::Enable() {
+    return &cDetailSystem::m_Enable;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cDetailSystem_SpinScale);
+#ifdef SKIP_ASM
+extern int cDetailSystem_m_SpinScale;
+
+/**
+ * Returns &cDetailSystem_m_SpinScale, the float that item 1 of cDetailSystemMenu_cDetailSystemMenu edits as "Sparkle Spin Scale" (-1
+ * to 1).
+ *
+ * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
+ * value as a float.
+ *
+ * @return &cDetailSystem_m_SpinScale
+ */
+int* cDetailSystem::SpinScale() {
+    return &cDetailSystem_m_SpinScale;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cDetailSystem_PS2SparkleCount);
+#ifdef SKIP_ASM
+extern int cDetailSystem_m_PS2SparkleCount;
+
+/**
+ * Returns &cDetailSystem_m_PS2SparkleCount, the float that item 2 of cDetailSystemMenu_cDetailSystemMenu edits as "PS2 Sparkle Count" (0 to
+ * 20).
+ *
+ * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
+ * value as a float.
+ *
+ * @return &cDetailSystem_m_PS2SparkleCount
+ */
+int* cDetailSystem::PS2SparkleCount() {
+    return &cDetailSystem_m_PS2SparkleCount;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cDetailSystem_PS2SparkleSize);
+#ifdef SKIP_ASM
+extern int cDetailSystem_m_PS2SparkleSize;
+
+/**
+ * Returns &cDetailSystem_m_PS2SparkleSize, the float that item 3 of cDetailSystemMenu_cDetailSystemMenu edits as "PS2 Sparkle World Size"
+ * (0 to 500).
+ *
+ * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
+ * value as a float.
+ *
+ * @return &cDetailSystem_m_PS2SparkleSize
+ */
+int* cDetailSystem::PS2SparkleSize() {
+    return &cDetailSystem_m_PS2SparkleSize;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cDetailSystem_PS2MinSparkleSize);
+#ifdef SKIP_ASM
+extern int cDetailSystem_m_PS2MinSparkleSize;
+
+/**
+ * Returns &cDetailSystem_m_PS2MinSparkleSize, the float that item 4 of cDetailSystemMenu_cDetailSystemMenu edits as "PS2 Min Sparkle Screen
+ * Size" (0 to 100).
+ *
+ * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
+ * value as a float.
+ *
+ * @return &cDetailSystem_m_PS2MinSparkleSize
+ */
+int* cDetailSystem::PS2MinSparkleSize() {
+    return &cDetailSystem_m_PS2MinSparkleSize;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cDetailSystem_PS2MaxSparkleSize);
+#ifdef SKIP_ASM
+extern int cDetailSystem_m_PS2MaxSparkleSize;
+
+/**
+ * Returns &cDetailSystem_m_PS2MaxSparkleSize, the float that item 5 of cDetailSystemMenu_cDetailSystemMenu edits as "PS2 Max Sparkle Screen
+ * Size" (0 to 100).
+ *
+ * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
+ * value as a float.
+ *
+ * @return &cDetailSystem_m_PS2MaxSparkleSize
+ */
+int* cDetailSystem::PS2MaxSparkleSize() {
+    return &cDetailSystem_m_PS2MaxSparkleSize;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cDetailSystem_XBoxNumSparkles);
+#ifdef SKIP_ASM
+extern int cDetailSystem_m_XBoxNumSparkles;
+
+/**
+ * Returns &cDetailSystem_m_XBoxNumSparkles, the float that item 6 of cDetailSystemMenu_cDetailSystemMenu edits as "XBox Sparkle Count" (1 to
+ * 300).
+ *
+ * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
+ * value as a float.
+ *
+ * @return &cDetailSystem_m_XBoxNumSparkles
+ */
+int* cDetailSystem::XBoxNumSparkles() {
+    return &cDetailSystem_m_XBoxNumSparkles;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cDetailSystem_XBoxSize);
+#ifdef SKIP_ASM
+extern int cDetailSystem_m_XBoxSize;
+
+/**
+ * Returns &cDetailSystem_m_XBoxSize, the float that item 7 of cDetailSystemMenu_cDetailSystemMenu edits as "XBox - World Size" (0 to
+ * 500).
+ *
+ * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
+ * value as a float.
+ *
+ * @return &cDetailSystem_m_XBoxSize
+ */
+int* cDetailSystem::XBoxSize() {
+    return &cDetailSystem_m_XBoxSize;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cDetailSystem_XBoxMinSize);
+#ifdef SKIP_ASM
+extern int cDetailSystem_m_XBoxMinSize;
+
+/**
+ * Returns &cDetailSystem_m_XBoxMinSize, the float that item 8 of cDetailSystemMenu_cDetailSystemMenu edits as "XBox - Min Screen Size"
+ * (0 to 100).
+ *
+ * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
+ * value as a float.
+ *
+ * @return &cDetailSystem_m_XBoxMinSize
+ */
+int* cDetailSystem::XBoxMinSize() {
+    return &cDetailSystem_m_XBoxMinSize;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cDetailSystem_XBoxMaxSize);
+#ifdef SKIP_ASM
+extern int cDetailSystem_m_XBoxMaxSize;
+
+/**
+ * Returns &cDetailSystem_m_XBoxMaxSize, the float that item 9 of cDetailSystemMenu_cDetailSystemMenu edits as "XBox - Max Screen Size"
+ * (0 to 100).
+ *
+ * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
+ * value as a float.
+ *
+ * @return &cDetailSystem_m_XBoxMaxSize
+ */
+int* cDetailSystem::XBoxMaxSize() {
+    return &cDetailSystem_m_XBoxMaxSize;
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", _$_18cVisualEffectsTest);
+#ifdef SKIP_ASM
+/**
+ * Destroys the "VisualEffectsTest" visual effect (slot 1 of cVisualEffectsTest_vtbl); it owns nothing (its tweak
+ * values are statics), so this only frees the object when asked.
+ */
+cVisualEffectsTest::~cVisualEffectsTest()
+{
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cVisualEffectsTest_HUDEnable);
+#ifdef SKIP_ASM
+/**
+ * Returns &cVisualEffectsTest::m_HUDEnable, the int that item 0 of cVisualEffectsTestMenu_cVisualEffectsTestMenu edits
+ * as "Show All HUD Graphics" (0 to 1).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cVisualEffectsTest::m_HUDEnable
+ */
+int* cVisualEffectsTest::HUDEnable() {
+    return &cVisualEffectsTest::m_HUDEnable;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cVisualEffectsTest_ShowCurrentElement);
+#ifdef SKIP_ASM
+/**
+ * Returns &cVisualEffectsTest::m_ShowCurrentElement, the int that item 1 of
+ * cVisualEffectsTestMenu_cVisualEffectsTestMenu edits as "Show Current
+ * Element" (0 to 1).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cVisualEffectsTest::m_ShowCurrentElement
+ */
+int* cVisualEffectsTest::ShowCurrentElement() {
+    return &cVisualEffectsTest::m_ShowCurrentElement;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cVisualEffectsTest_HUDPrint);
+#ifdef SKIP_ASM
+/**
+ * Returns &cVisualEffectsTest::m_HUDPrint, the int that item 2 of cVisualEffectsTestMenu_cVisualEffectsTestMenu edits
+ * as "Output HUD Data" (0 to 1).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cVisualEffectsTest::m_HUDPrint
+ */
+int* cVisualEffectsTest::HUDPrint() {
+    return &cVisualEffectsTest::m_HUDPrint;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cVisualEffectsTest_CurrElement);
+#ifdef SKIP_ASM
+/**
+ * Returns &cVisualEffectsTest::m_CurrElement, the int that item 3 of cVisualEffectsTestMenu_cVisualEffectsTestMenu
+ * edits as "Current Element Id" (0 to 1000).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cVisualEffectsTest::m_CurrElement
+ */
+int* cVisualEffectsTest::CurrElement() {
+    return &cVisualEffectsTest::m_CurrElement;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cVisualEffectsTest_PositionX);
+#ifdef SKIP_ASM
+/**
+ * Returns &cVisualEffectsTest::m_PositionX, the int that item 4 of cVisualEffectsTestMenu_cVisualEffectsTestMenu edits
+ * as "Position X" (-640 to 640).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cVisualEffectsTest::m_PositionX
+ */
+int* cVisualEffectsTest::PositionX() {
+    return &cVisualEffectsTest::m_PositionX;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cVisualEffectsTest_PositionY);
+#ifdef SKIP_ASM
+/**
+ * Returns &cVisualEffectsTest::m_PositionY, the int that item 5 of cVisualEffectsTestMenu_cVisualEffectsTestMenu edits
+ * as "Position Y" (-480 to 480).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cVisualEffectsTest::m_PositionY
+ */
+int* cVisualEffectsTest::PositionY() {
+    return &cVisualEffectsTest::m_PositionY;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cVisualEffectsTest_SizeX);
+#ifdef SKIP_ASM
+/**
+ * Returns &cVisualEffectsTest::m_SizeX, the int that item 6 of cVisualEffectsTestMenu_cVisualEffectsTestMenu edits as
+ * "Size X" (-640 to 640).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cVisualEffectsTest::m_SizeX
+ */
+int* cVisualEffectsTest::SizeX() {
+    return &cVisualEffectsTest::m_SizeX;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cVisualEffectsTest_SizeY);
+#ifdef SKIP_ASM
+/**
+ * Returns &cVisualEffectsTest::m_SizeY, the int that item 7 of cVisualEffectsTestMenu_cVisualEffectsTestMenu edits as
+ * "Size Y" (-640 to 640).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cVisualEffectsTest::m_SizeY
+ */
+int* cVisualEffectsTest::SizeY() {
+    return &cVisualEffectsTest::m_SizeY;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cVisualEffectsTest_ScaleX);
+#ifdef SKIP_ASM
+/**
+ * Returns &cVisualEffectsTest::m_ScaleX, the int that item 8 of cVisualEffectsTestMenu_cVisualEffectsTestMenu edits as
+ * "Scale X" (-1 to 1000).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cVisualEffectsTest::m_ScaleX
+ */
+int* cVisualEffectsTest::ScaleX() {
+    return &cVisualEffectsTest::m_ScaleX;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cVisualEffectsTest_ScaleY);
+#ifdef SKIP_ASM
+/**
+ * Returns &cVisualEffectsTest::m_ScaleY, the int that item 9 of cVisualEffectsTestMenu_cVisualEffectsTestMenu edits as
+ * "Scale Y" (-1 to 1000).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cVisualEffectsTest::m_ScaleY
+ */
+int* cVisualEffectsTest::ScaleY() {
+    return &cVisualEffectsTest::m_ScaleY;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cVisualEffectsTest_Alpha);
+#ifdef SKIP_ASM
+/**
+ * Returns &cVisualEffectsTest::m_Alpha, the int that item 10 of cVisualEffectsTestMenu_cVisualEffectsTestMenu edits as
+ * "Alpha" (-255 to 0x).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cVisualEffectsTest::m_Alpha
+ */
+int* cVisualEffectsTest::Alpha() {
+    return &cVisualEffectsTest::m_Alpha;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cVisualEffectsTest_Red);
+#ifdef SKIP_ASM
+/**
+ * Returns &cVisualEffectsTest::m_Red, the int that item 11 of cVisualEffectsTestMenu_cVisualEffectsTestMenu edits as
+ * "Red" (-255 to 0x).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cVisualEffectsTest::m_Red
+ */
+int* cVisualEffectsTest::Red() {
+    return &cVisualEffectsTest::m_Red;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cVisualEffectsTest_Green);
+#ifdef SKIP_ASM
+/**
+ * Returns &cVisualEffectsTest::m_Green, the int that item 12 of cVisualEffectsTestMenu_cVisualEffectsTestMenu edits as
+ * "Green" (-255 to 0x).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cVisualEffectsTest::m_Green
+ */
+int* cVisualEffectsTest::Green() {
+    return &cVisualEffectsTest::m_Green;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cVisualEffectsTest_Blue);
+#ifdef SKIP_ASM
+/**
+ * Returns &cVisualEffectsTest::m_Blue, the int that item 13 of cVisualEffectsTestMenu_cVisualEffectsTestMenu edits as
+ * "Blue" (-255 to 0x).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cVisualEffectsTest::m_Blue
+ */
+int* cVisualEffectsTest::Blue() {
+    return &cVisualEffectsTest::m_Blue;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cVisualEffectsTest_LayerOffset);
+#ifdef SKIP_ASM
+/**
+ * Returns &cVisualEffectsTest::m_LayerOffset, the int that item 14 of cVisualEffectsTestMenu_cVisualEffectsTestMenu
+ * edits as "Layer Offset" (-16 to 16).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cVisualEffectsTest::m_LayerOffset
+ */
+int* cVisualEffectsTest::LayerOffset() {
+    return &cVisualEffectsTest::m_LayerOffset;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cVisualEffectsTest_Enable);
+#ifdef SKIP_ASM
+/**
+ * Returns &cVisualEffectsTest::m_Enable, the int that item 15 of cVisualEffectsTestMenu_cVisualEffectsTestMenu edits as
+ * "World Painter Display Enable" (0 to 1).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cVisualEffectsTest::m_Enable
+ */
+int* cVisualEffectsTest::Enable() {
+    return &cVisualEffectsTest::m_Enable;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cVisualEffectsTest_LayerId);
+#ifdef SKIP_ASM
+/**
+ * Returns &cVisualEffectsTest::m_LayerId, the int that item 16 of cVisualEffectsTestMenu_cVisualEffectsTestMenu edits
+ * as "World Painter LayerId" (0 to 100).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cVisualEffectsTest::m_LayerId
+ */
+int* cVisualEffectsTest::LayerId() {
+    return &cVisualEffectsTest::m_LayerId;
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_InitCharMatrices);
+#ifdef SKIP_ASM
+// From peak3project's fork (github.com/peak3project/ssx3).
+// PORT: PS2-only GS packet build; uncached (0x30000000) pointers held in int and 128-bit qword copies.
+typedef int cQuad128_6B40 __attribute__((mode(TI)));
+extern char D_1150[];
+
+
+/**
+ * Starts a character-model batch: sends the lighting setup to VU1.
+ *
+ * Sets the top render state's mode bits to 6 (0x180) and points it at the current packet address (+0x5A00), then writes
+ * a 12-qword DMA packet: a GIF/VIF header, the 10 qwords of mIrradianceInfo (+0x6BB0) and a VIF call of the
+ * microprogram at D_1150. cPS2GraphicsMan_DrawCharModel calls it with a scale of 1.0, which this code
+ * ignores.
+ *
+ * @param scale  unused (the one caller passes 1.0)
+ */
+void cPS2GraphicsMan::InitCharMatrices(float scale)
+{
+    sDrawState* rs = m_pCurrentDrawState;
+    unsigned int addrMask = 0x3FFFFFFF;
+    rs->m_bitGroups[0] = (((int)rs->m_bitGroups[0]) & ~0x3C0) | 0x180;
+    sDrawState* rs2 = m_pCurrentDrawState;
+    rs2->m_bitGroups[3] = (((int)rs2->m_bitGroups[3]) & 0xC0000000) | (mVifCursor & addrMask);
+    ulong* packet = (ulong*)(mVifCursor | 0x30000000);
+    packet[0] = 0x6000000C;
+    packet[2] = (ulong)0x8000 << 45;
+    packet[3] = 0x6C0A000701000101;
+    packet[1] = 0;
+    packet += 4;
+    cQuad128_6B40* src = (cQuad128_6B40*)(&(this)->mIrradianceInfo);
+    for (int i = 0; i < 10; i++) {
+        ((cQuad128_6B40*)packet)[i] = src[i];
+    }
+    packet[20] = 0;
+    packet[21] = (ulong)(((unsigned int)D_1150 >> 3) | 0x14000000) << 32;
+    packet += 22;
+    mVifCursor = (unsigned int)packet & 0x0FFFFFFF;
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_SetBlendMatrices);
+#ifdef SKIP_ASM
+// From peak3project's fork (github.com/peak3project/ssx3).
+extern char D_80[];
+extern char D_70[];
+
+
+struct sMtxList_6C30 {
+    int count;
+    int* index;
+};
+
+/**
+ * Appends a VIF packet that uploads selected 4x4 matrices to the packet at *@p cur, and advances *@p cur.
+ *
+ * Header (4 doublewords): DMA cnt tag 0x10000002 | count << 2 (4 * count + 2 qwords), then the VIF codes NOP, FLUSHE,
+ * STCYCL 0x01000101 and UNPACK V4-32 0x6C000011 | count << 18 (4 * count qwords to VU address 0x11). Then matrix @p
+ * mats[@p list->index[i]] for each i, copied with VU0 (lqc2/sqc2). Tail: UNPACK S-32 0x600103FF with the count as its
+ * data (to VU address 0x3FF), then two MSCAL codes (0x14000000 | addr >> 3) for the microprogram addresses D_80 and
+ * D_70. @p self is unused. No caller (particle.cpp carries an inline copy).
+ *
+ * @param list  the matrix count and the index array
+ * @param mats  the matrix array
+ * @param cur  the packet write pointer, advanced past the packet
+ */
+extern "C" void cPS2GraphicsMan_SetBlendMatrices(cPS2GraphicsMan* self, sMtxList_6C30* list, t4Matrix* mats,
+                                                 ulong** cur)
+{
+    int n = list->count;
+    int* idx = list->index;
+    ulong* packet = *cur;
+    packet[0] = (n << 2) | 0x10000002;
+    packet[2] = (ulong)0x8000 << 45;
+    packet[3] = ((ulong)(unsigned int)((n << 18) | 0x6C000011) << 32) | 0x1000101;
+    packet[1] = 0;
+    packet += 4;
+    for (int i = 0; i < n; i++) {
+        Mat4CopyVolatile(packet, &mats[idx[i]]);
+        packet += 8;
+    }
+    packet[0] = ((ulong)n << 32) | 0x600103FF;
+    packet[1] = (ulong)(((unsigned int)D_80 >> 3) | 0x14000000) |
+                ((ulong)(((unsigned int)D_70 >> 3) | 0x14000000) << 32);
+    packet += 2;
+    *cur = packet;
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", _$_11cScreenTint);
+#ifdef SKIP_ASM
+/**
+ * Destroys the "ScreenTint" visual effect (slot 1 of cScreenTint_vtbl); it owns nothing (its tweak values are
+ * statics), so this only frees the object when asked.
+ */
+cScreenTint::~cScreenTint()
+{
+}
+#endif
+
+extern "C" void __sti__all_in_one_render_cpp(int, int);
+
+//100%
+INCLUDE_ASM("render/all_in_one_render", cScreenTint_Enable);
+#ifdef SKIP_ASM
+/**
+ * Returns &cScreenTint::m_Enable, the int that item 0 of cScreenTintMenu_cScreenTintMenu edits as "Enable" (0 to 1).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cScreenTint::m_Enable
+ */
+int* cScreenTint::Enable() {
+    return &cScreenTint::m_Enable;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cScreenTint_OverrideWP);
+#ifdef SKIP_ASM
+/**
+ * Returns &cScreenTint::m_OverrideWP, the int that item 1 of cScreenTintMenu_cScreenTintMenu edits as "Override World
+ * Painter" (0 to 1).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cScreenTint::m_OverrideWP
+ */
+int* cScreenTint::OverrideWP() {
+    return &cScreenTint::m_OverrideWP;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cScreenTint_DisplayValues);
+#ifdef SKIP_ASM
+/**
+ * Returns &cScreenTint::m_DisplayValues, the int that item 2 of cScreenTintMenu_cScreenTintMenu edits as "Display
+ * Values" (0 to 1).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cScreenTint::m_DisplayValues
+ */
+int* cScreenTint::DisplayValues() {
+    return &cScreenTint::m_DisplayValues;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cScreenTint_ColourR);
+#ifdef SKIP_ASM
+extern int cScreenTint_m_ColourR;
+
+/**
+ * Returns &cScreenTint_m_ColourR, the float that item 3 of cScreenTintMenu_cScreenTintMenu edits as "Tint Red" (0 to
+ * 2).
+ *
+ * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
+ * value as a float.
+ *
+ * @return &cScreenTint_m_ColourR
+ */
+int* cScreenTint::ColourR() {
+    return &cScreenTint_m_ColourR;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cScreenTint_ColourG);
+#ifdef SKIP_ASM
+extern int cScreenTint_m_ColourG;
+
+/**
+ * Returns &cScreenTint_m_ColourG, the float that item 4 of cScreenTintMenu_cScreenTintMenu edits as "Tint Green" (0 to
+ * 2).
+ *
+ * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
+ * value as a float.
+ *
+ * @return &cScreenTint_m_ColourG
+ */
+int* cScreenTint::ColourG() {
+    return &cScreenTint_m_ColourG;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cScreenTint_ColourB);
+#ifdef SKIP_ASM
+extern int cScreenTint_m_ColourB;
+
+/**
+ * Returns &cScreenTint_m_ColourB, the float that item 5 of cScreenTintMenu_cScreenTintMenu edits as "Tint Blue" (0 to
+ * 2).
+ *
+ * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
+ * value as a float.
+ *
+ * @return &cScreenTint_m_ColourB
+ */
+int* cScreenTint::ColourB() {
+    return &cScreenTint_m_ColourB;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cScreenTint_FillR);
+#ifdef SKIP_ASM
+/**
+ * Returns &cScreenTint::m_FillR, the float that item 6 of cScreenTintMenu_cScreenTintMenu edits as "Fill Red" (0 to 1).
+ *
+ * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
+ * value as a float.
+ *
+ * @return &cScreenTint::m_FillR
+ */
+float* cScreenTint::FillR() {
+    return &cScreenTint::m_FillR;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cScreenTint_FillG);
+#ifdef SKIP_ASM
+/**
+ * Returns &cScreenTint::m_FillG, the float that item 7 of cScreenTintMenu_cScreenTintMenu edits as "Fill Green" (0 to
+ * 1).
+ *
+ * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
+ * value as a float.
+ *
+ * @return &cScreenTint::m_FillG
+ */
+float* cScreenTint::FillG() {
+    return &cScreenTint::m_FillG;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cScreenTint_FillB);
+#ifdef SKIP_ASM
+/**
+ * Returns &cScreenTint::m_FillB, the float that item 8 of cScreenTintMenu_cScreenTintMenu edits as "Fill Blue" (0 to
+ * 1).
+ *
+ * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
+ * value as a float.
+ *
+ * @return &cScreenTint::m_FillB
+ */
+float* cScreenTint::FillB() {
+    return &cScreenTint::m_FillB;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cScreenTint_XNColourR);
+#ifdef SKIP_ASM
+extern int cScreenTint_m_XNColourR;
+
+/**
+ * Returns &cScreenTint_m_XNColourR, the float that item 9 of cScreenTintMenu_cScreenTintMenu edits as "XN Tint Red" (0
+ * to 2).
+ *
+ * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
+ * value as a float.
+ *
+ * @return &cScreenTint_m_XNColourR
+ */
+int* cScreenTint::XNColourR() {
+    return &cScreenTint_m_XNColourR;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cScreenTint_XNColourG);
+#ifdef SKIP_ASM
+extern int cScreenTint_m_XNColourG;
+
+/**
+ * Returns &cScreenTint_m_XNColourG, the float that item 10 of cScreenTintMenu_cScreenTintMenu edits as "XN Tint Green"
+ * (0 to 2).
+ *
+ * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
+ * value as a float.
+ *
+ * @return &cScreenTint_m_XNColourG
+ */
+int* cScreenTint::XNColourG() {
+    return &cScreenTint_m_XNColourG;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cScreenTint_XNColourB);
+#ifdef SKIP_ASM
+extern int cScreenTint_m_XNColourB;
+
+/**
+ * Returns &cScreenTint_m_XNColourB, the float that item 11 of cScreenTintMenu_cScreenTintMenu edits as "XN Tint Blue"
+ * (0 to 2).
+ *
+ * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
+ * value as a float.
+ *
+ * @return &cScreenTint_m_XNColourB
+ */
+int* cScreenTint::XNColourB() {
+    return &cScreenTint_m_XNColourB;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cScreenTint_XNLerp);
+#ifdef SKIP_ASM
+extern int cScreenTint_m_XNLerp;
+
+/**
+ * Returns &cScreenTint_m_XNLerp, the float that item 12 of cScreenTintMenu_cScreenTintMenu edits as "XN Lerp" (0 to 2).
+ *
+ * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
+ * value as a float.
+ *
+ * @return &cScreenTint_m_XNLerp
+ */
+int* cScreenTint::XNLerp() {
+    return &cScreenTint_m_XNLerp;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cScreenTint_LightningEnable);
+#ifdef SKIP_ASM
+/**
+ * Returns &cScreenTint::m_LightningEnable, the int that item 13 of cScreenTintMenu_cScreenTintMenu edits as "Enable
+ * Lightning" (0 to 1).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cScreenTint::m_LightningEnable
+ */
+int* cScreenTint::LightningEnable() {
+    return &cScreenTint::m_LightningEnable;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cScreenTint_FrameId);
+#ifdef SKIP_ASM
+/**
+ * Returns &cScreenTint::m_FrameId, the int that item 14 of cScreenTintMenu_cScreenTintMenu edits as "Frame Id" (-1 to
+ * 1000).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cScreenTint::m_FrameId
+ */
+int* cScreenTint::FrameId() {
+    return &cScreenTint::m_FrameId;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cScreenTint_LightningChance);
+#ifdef SKIP_ASM
+extern int cScreenTint_m_LightningChance;
+
+/**
+ * Returns &cScreenTint_m_LightningChance, the float that item 15 of cScreenTintMenu_cScreenTintMenu edits as "Lightning
+ * Chance" (0 to 1).
+ *
+ * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
+ * value as a float.
+ *
+ * @return &cScreenTint_m_LightningChance
+ */
+int* cScreenTint::LightningChance() {
+    return &cScreenTint_m_LightningChance;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cScreenTint_LightningFadeIn);
+#ifdef SKIP_ASM
+/**
+ * Returns &cScreenTint::m_LightningFadeIn, the int that item 16 of cScreenTintMenu_cScreenTintMenu edits as "Flash
+ * Fade In" (0 to 600).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cScreenTint::m_LightningFadeIn
+ */
+int* cScreenTint::LightningFadeIn() {
+    return &cScreenTint::m_LightningFadeIn;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cScreenTint_LightningFadeOut);
+#ifdef SKIP_ASM
+/**
+ * Returns &cScreenTint::m_LightningFadeOut, the int that item 17 of cScreenTintMenu_cScreenTintMenu edits as "Flash
+ * Sustain" (0 to 600).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cScreenTint::m_LightningFadeOut
+ */
+int* cScreenTint::LightningFadeOut() {
+    return &cScreenTint::m_LightningFadeOut;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cScreenTint_LightningFadeIn2);
+#ifdef SKIP_ASM
+/**
+ * Returns &cScreenTint::m_LightningFadeIn2, the int that item 18 of cScreenTintMenu_cScreenTintMenu edits as "Inverse
+ * Duration" (0 to 600).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cScreenTint::m_LightningFadeIn2
+ */
+extern "C" int *cScreenTint_LightningFadeIn2(void) {
+    return &cScreenTint::m_LightningFadeIn2;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cScreenTint_LightningFadeIn3);
+#ifdef SKIP_ASM
+/**
+ * Returns &cScreenTint::m_LightningFadeIn3, the int that item 19 of cScreenTintMenu_cScreenTintMenu edits as "Recover
+ * Fade In" (0 to 600).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cScreenTint::m_LightningFadeIn3
+ */
+extern "C" int *cScreenTint_LightningFadeIn3(void) {
+    return &cScreenTint::m_LightningFadeIn3;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cScreenTint_LightningScale);
+#ifdef SKIP_ASM
+extern int cScreenTint_m_LightningScale;
+
+/**
+ * Returns &cScreenTint_m_LightningScale, the float that item 20 of cScreenTintMenu_cScreenTintMenu edits as "Flash Scale" (0 to 2).
+ *
+ * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
+ * value as a float.
+ *
+ * @return &cScreenTint_m_LightningScale
+ */
+int* cScreenTint::LightningScale() {
+    return &cScreenTint_m_LightningScale;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cScreenTint_LightningScale2);
+#ifdef SKIP_ASM
+extern int cScreenTint_m_LightningScale2;
+
+/**
+ * Returns &cScreenTint_m_LightningScale2, the float that item 21 of cScreenTintMenu_cScreenTintMenu edits as "Inverse Scale" (0 to 2).
+ *
+ * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
+ * value as a float.
+ *
+ * @return &cScreenTint_m_LightningScale2
+ */
+extern "C" int *cScreenTint_LightningScale2(void) {
+    return &cScreenTint_m_LightningScale2;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cScreenTint_LightningScale3);
+#ifdef SKIP_ASM
+extern int cScreenTint_m_LightningScale3;
+
+/**
+ * Returns &cScreenTint_m_LightningScale3, the float that item 22 of cScreenTintMenu_cScreenTintMenu edits as "Recover Scale" (0 to 2).
+ *
+ * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
+ * value as a float.
+ *
+ * @return &cScreenTint_m_LightningScale3
+ */
+extern "C" int *cScreenTint_LightningScale3(void) {
+    return &cScreenTint_m_LightningScale3;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cScreenTint_LightningColourR);
+#ifdef SKIP_ASM
+extern int cScreenTint_m_LightningColourR;
+
+/**
+ * Returns &cScreenTint_m_LightningColourR, the float that item 23 of cScreenTintMenu_cScreenTintMenu edits as "Flash Tint Red" (0 to 2).
+ *
+ * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
+ * value as a float.
+ *
+ * @return &cScreenTint_m_LightningColourR
+ */
+int* cScreenTint::LightningColourR() {
+    return &cScreenTint_m_LightningColourR;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cScreenTint_LightningColourG);
+#ifdef SKIP_ASM
+extern int cScreenTint_m_LightningColourG;
+
+/**
+ * Returns &cScreenTint_m_LightningColourG, the float that item 24 of cScreenTintMenu_cScreenTintMenu edits as "Flash Tint Green" (0 to 2).
+ *
+ * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
+ * value as a float.
+ *
+ * @return &cScreenTint_m_LightningColourG
+ */
+int* cScreenTint::LightningColourG() {
+    return &cScreenTint_m_LightningColourG;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cScreenTint_LightningColourB);
+#ifdef SKIP_ASM
+extern int cScreenTint_m_LightningColourB;
+
+/**
+ * Returns &cScreenTint_m_LightningColourB, the float that item 25 of cScreenTintMenu_cScreenTintMenu edits as "Flash Tint Blue" (0 to 2).
+ *
+ * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
+ * value as a float.
+ *
+ * @return &cScreenTint_m_LightningColourB
+ */
+int* cScreenTint::LightningColourB() {
+    return &cScreenTint_m_LightningColourB;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cScreenTint_LightningColour2R);
+#ifdef SKIP_ASM
+extern int cScreenTint_m_LightningColour2R;
+
+/**
+ * Returns &cScreenTint_m_LightningColour2R, the float that item 26 of cScreenTintMenu_cScreenTintMenu edits as "Inverse Tint Red" (0 to 2).
+ *
+ * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
+ * value as a float.
+ *
+ * @return &cScreenTint_m_LightningColour2R
+ */
+int* cScreenTint::LightningColour2R() {
+    return &cScreenTint_m_LightningColour2R;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cScreenTint_LightningColour2G);
+#ifdef SKIP_ASM
+extern int cScreenTint_m_LightningColour2G;
+
+/**
+ * Returns &cScreenTint_m_LightningColour2G, the float that item 27 of cScreenTintMenu_cScreenTintMenu edits as "Inverse Tint Green" (0 to
+ * 2).
+ *
+ * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
+ * value as a float.
+ *
+ * @return &cScreenTint_m_LightningColour2G
+ */
+int* cScreenTint::LightningColour2G() {
+    return &cScreenTint_m_LightningColour2G;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cScreenTint_LightningColour2B);
+#ifdef SKIP_ASM
+extern int cScreenTint_m_LightningColour2B;
+
+/**
+ * Returns &cScreenTint_m_LightningColour2B, the float that item 28 of cScreenTintMenu_cScreenTintMenu edits as "Inverse Tint Blue" (0 to 2).
+ *
+ * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
+ * value as a float.
+ *
+ * @return &cScreenTint_m_LightningColour2B
+ */
+int* cScreenTint::LightningColour2B() {
+    return &cScreenTint_m_LightningColour2B;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cScreenTint_LightningColour3R);
+#ifdef SKIP_ASM
+extern int cScreenTint_m_LightningColour3R;
+
+/**
+ * Returns &cScreenTint_m_LightningColour3R, the float that item 29 of cScreenTintMenu_cScreenTintMenu edits as "Recover Tint Red" (0 to 2).
+ *
+ * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
+ * value as a float.
+ *
+ * @return &cScreenTint_m_LightningColour3R
+ */
+int* cScreenTint::LightningColour3R() {
+    return &cScreenTint_m_LightningColour3R;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cScreenTint_LightningColour3G);
+#ifdef SKIP_ASM
+extern int cScreenTint_m_LightningColour3G;
+
+/**
+ * Returns &cScreenTint_m_LightningColour3G, the float that item 30 of cScreenTintMenu_cScreenTintMenu edits as "Recover Tint Green" (0 to
+ * 2).
+ *
+ * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
+ * value as a float.
+ *
+ * @return &cScreenTint_m_LightningColour3G
+ */
+int* cScreenTint::LightningColour3G() {
+    return &cScreenTint_m_LightningColour3G;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cScreenTint_LightningColour3B);
+#ifdef SKIP_ASM
+extern int cScreenTint_m_LightningColour3B;
+
+/**
+ * Returns &cScreenTint_m_LightningColour3B, the float that item 31 of cScreenTintMenu_cScreenTintMenu edits as "Recover Tint Blue" (0 to 2).
+ *
+ * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
+ * value as a float.
+ *
+ * @return &cScreenTint_m_LightningColour3B
+ */
+int* cScreenTint::LightningColour3B() {
+    return &cScreenTint_m_LightningColour3B;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cScreenTint_GammaEnable);
+#ifdef SKIP_ASM
+/**
+ * Returns &cScreenTint::m_GammaEnable, the int that item 32 of cScreenTintMenu_cScreenTintMenu edits as "Gamma Enable"
+ * (0 to 1).
+ *
+ * No caller: the menu takes the variable's address itself.
+ *
+ * @return &cScreenTint::m_GammaEnable
+ */
+int* cScreenTint::GammaEnable() {
+    return &cScreenTint::m_GammaEnable;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cScreenTint_GammaPower);
+#ifdef SKIP_ASM
+extern int cScreenTint_m_GammaPower;
+
+/**
+ * Returns &cScreenTint_m_GammaPower, the float that item 33 of cScreenTintMenu_cScreenTintMenu edits as "Gamma Power" (0 to 2).
+ *
+ * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
+ * value as a float.
+ *
+ * @return &cScreenTint_m_GammaPower
+ */
+int* cScreenTint::GammaPower() {
+    return &cScreenTint_m_GammaPower;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cScreenTint_GammaColourR);
+#ifdef SKIP_ASM
+extern int cScreenTint_m_GammaColourR;
+
+/**
+ * Returns &cScreenTint_m_GammaColourR, the float that item 34 of cScreenTintMenu_cScreenTintMenu edits as "Gamma Tint Red" (0 to 2).
+ *
+ * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
+ * value as a float.
+ *
+ * @return &cScreenTint_m_GammaColourR
+ */
+int* cScreenTint::GammaColourR() {
+    return &cScreenTint_m_GammaColourR;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cScreenTint_GammaColourG);
+#ifdef SKIP_ASM
+extern int cScreenTint_m_GammaColourG;
+
+/**
+ * Returns &cScreenTint_m_GammaColourG, the float that item 35 of cScreenTintMenu_cScreenTintMenu edits as "Gamma Tint Green" (0 to 2).
+ *
+ * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
+ * value as a float.
+ *
+ * @return &cScreenTint_m_GammaColourG
+ */
+int* cScreenTint::GammaColourG() {
+    return &cScreenTint_m_GammaColourG;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cScreenTint_GammaColourB);
+#ifdef SKIP_ASM
+extern int cScreenTint_m_GammaColourB;
+
+/**
+ * Returns &cScreenTint_m_GammaColourB, the float that item 36 of cScreenTintMenu_cScreenTintMenu edits as "Gamma Tint Blue" (0 to 2).
+ *
+ * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
+ * value as a float.
+ *
+ * @return &cScreenTint_m_GammaColourB
+ */
+int* cScreenTint::GammaColourB() {
+    return &cScreenTint_m_GammaColourB;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cScreenTint_GammaFillR);
+#ifdef SKIP_ASM
+extern int cScreenTint_m_GammaFillR;
+
+/**
+ * Returns &cScreenTint_m_GammaFillR, the float that item 37 of cScreenTintMenu_cScreenTintMenu edits as "Gamma Fill Red" (0 to 1).
+ *
+ * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
+ * value as a float.
+ *
+ * @return &cScreenTint_m_GammaFillR
+ */
+int* cScreenTint::GammaFillR() {
+    return &cScreenTint_m_GammaFillR;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cScreenTint_GammaFillG);
+#ifdef SKIP_ASM
+extern int cScreenTint_m_GammaFillG;
+
+/**
+ * Returns &cScreenTint_m_GammaFillG, the float that item 38 of cScreenTintMenu_cScreenTintMenu edits as "Gamma Fill Green" (0 to 1).
+ *
+ * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
+ * value as a float.
+ *
+ * @return &cScreenTint_m_GammaFillG
+ */
+int* cScreenTint::GammaFillG() {
+    return &cScreenTint_m_GammaFillG;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cScreenTint_GammaFillB);
+#ifdef SKIP_ASM
+extern int cScreenTint_m_GammaFillB;
+
+/**
+ * Returns &cScreenTint_m_GammaFillB, the float that item 39 of cScreenTintMenu_cScreenTintMenu edits as "Gamma Fill Blue" (0 to 1).
+ *
+ * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
+ * value as a float.
+ *
+ * @return &cScreenTint_m_GammaFillB
+ */
+int* cScreenTint::GammaFillB() {
+    return &cScreenTint_m_GammaFillB;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cScreenTint_Colour);
+#ifdef SKIP_ASM
+extern float colR __asm__("cScreenTint_m_ColourR");
+extern float colG __asm__("cScreenTint_m_ColourG");
+extern float colB __asm__("cScreenTint_m_ColourB");
+
+/**
+ * Returns the screen tint colour as a packed 0xAARRGGBB word: alpha 0xFF, each channel (int)(cScreenTint_m_ColourR/G/B
+ * * 255).
+ *
+ * No clamp: the menu lets the colours reach 2.0, which gives channel values up to 510 that spill into the neighbouring
+ * byte. No caller.
+ *
+ * @return the packed colour
+ */
+int cScreenTint::Colour()
+{
+    int red = (int)(colR * 255.0f);
+    int green = (int)(colG * 255.0f);
+    int blue = (int)(colB * 255.0f);
+    return (0xFF << 24) | (red << 16) | (green << 8) | blue;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cScreenTint_LightningRedColour);
+#ifdef SKIP_ASM
+/**
+ * Returns cScreenTint::m_lightningBrightness * cScreenTint::m_redColour.
+ *
+ * cScreenTint_update and cScreenTint_render use these globals; On Tour's cScreenTint statics m_lightningBrightness, m_redColour,
+ * m_greenColour, m_blueColour fit this layout. No caller.
+ *
+ * @return the product (a float)
+ */
+float cScreenTint::LightningRedColour() {
+    return cScreenTint::m_lightningBrightness * cScreenTint::m_redColour;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cScreenTint_LightningGreenColour);
+#ifdef SKIP_ASM
+/**
+ * Returns cScreenTint::m_lightningBrightness * cScreenTint::m_greenColour.
+ *
+ * cScreenTint_update and cScreenTint_render use these globals; On Tour's cScreenTint statics m_lightningBrightness, m_redColour,
+ * m_greenColour, m_blueColour fit this layout. No caller.
+ *
+ * @return the product (a float)
+ */
+float cScreenTint::LightningGreenColour() {
+    return cScreenTint::m_lightningBrightness * cScreenTint::m_greenColour;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cScreenTint_LightningBlueColour);
+#ifdef SKIP_ASM
+/**
+ * Returns cScreenTint::m_lightningBrightness * cScreenTint::m_blueColour.
+ *
+ * cScreenTint_update and cScreenTint_render use these globals; On Tour's cScreenTint statics m_lightningBrightness, m_redColour,
+ * m_greenColour, m_blueColour fit this layout. No caller.
+ *
+ * @return the product (a float)
+ */
+float cScreenTint::LightningBlueColour() {
+    return cScreenTint::m_lightningBrightness * cScreenTint::m_blueColour;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cScreenTint_Fill);
+#ifdef SKIP_ASM
+/**
+ * Sets all three fill components (cScreenTint::m_FillR, FillG, FillB) to @p value.
+ *
+ * No caller.
+ *
+ * @param value  the fill level
+ */
+void cScreenTint::Fill(float value) {
+    cScreenTint::m_FillB = value;
+    cScreenTint::m_FillG = value;
+    cScreenTint::m_FillR = value;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cScreenTint_OldGammaEnable);
+#ifdef SKIP_ASM
+/**
+ * Returns &cScreenTint::m_OldGammaEnable.
+ *
+ * No caller, and no debug-menu item edits the variable.
+ *
+ * @return &cScreenTint::m_OldGammaEnable
+ */
+int* cScreenTint::OldGammaEnable() {
+    return &cScreenTint::m_OldGammaEnable;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cScreenTint_OldGammaPower);
+#ifdef SKIP_ASM
+/**
+ * Returns &cScreenTint::m_OldGammaPower.
+ *
+ * No caller, and no debug-menu item edits the variable.
+ *
+ * @return &cScreenTint::m_OldGammaPower
+ */
+int* cScreenTint::OldGammaPower() {
+    return &cScreenTint::m_OldGammaPower;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cScreenTint_OldGammaColourR);
+#ifdef SKIP_ASM
+/**
+ * Returns &cScreenTint::m_OldGammaColourR.
+ *
+ * No caller, and no debug-menu item edits the variable.
+ *
+ * @return &cScreenTint::m_OldGammaColourR
+ */
+int* cScreenTint::OldGammaColourR() {
+    return &cScreenTint::m_OldGammaColourR;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cScreenTint_OldGammaColourG);
+#ifdef SKIP_ASM
+/**
+ * Returns &cScreenTint::m_OldGammaColourG.
+ *
+ * No caller, and no debug-menu item edits the variable.
+ *
+ * @return &cScreenTint::m_OldGammaColourG
+ */
+int* cScreenTint::OldGammaColourG() {
+    return &cScreenTint::m_OldGammaColourG;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cScreenTint_OldGammaColourB);
+#ifdef SKIP_ASM
+/**
+ * Returns &cScreenTint::m_OldGammaColourB.
+ *
+ * No caller, and no debug-menu item edits the variable.
+ *
+ * @return &cScreenTint::m_OldGammaColourB
+ */
+int* cScreenTint::OldGammaColourB() {
+    return &cScreenTint::m_OldGammaColourB;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cScreenTint_OldGammaFillR);
+#ifdef SKIP_ASM
+/**
+ * Returns &cScreenTint::m_OldGammaFillR.
+ *
+ * No caller, and no debug-menu item edits the variable.
+ *
+ * @return &cScreenTint::m_OldGammaFillR
+ */
+int* cScreenTint::OldGammaFillR() {
+    return &cScreenTint::m_OldGammaFillR;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cScreenTint_OldGammaFillG);
+#ifdef SKIP_ASM
+/**
+ * Returns &cScreenTint::m_OldGammaFillG.
+ *
+ * No caller, and no debug-menu item edits the variable.
+ *
+ * @return &cScreenTint::m_OldGammaFillG
+ */
+int* cScreenTint::OldGammaFillG() {
+    return &cScreenTint::m_OldGammaFillG;
+}
+#endif
+//100%
+INCLUDE_ASM("render/all_in_one_render", cScreenTint_OldGammaFillB);
+#ifdef SKIP_ASM
+/**
+ * Returns &cScreenTint::m_OldGammaFillB.
+ *
+ * No caller, and no debug-menu item edits the variable.
+ *
+ * @return &cScreenTint::m_OldGammaFillB
+ */
+int* cScreenTint::OldGammaFillB() {
+    return &cScreenTint::m_OldGammaFillB;
+}
+#endif
+
+//99.38%
+INCLUDE_ASM("render/all_in_one_render", func_003970F8__FPv);
+#ifdef SKIP_ASM
+/**
+ * Runs the render unit's static initialisers: __sti__all_in_one_render_cpp(1, 0xffff).
+ *
+ * Listed in the global constructor table __CTOR_LIST__ (count 0x27, then one function per unit); @p self is ignored.
+ */
+void func_003970F8(void* self)
+{
+    __sti__all_in_one_render_cpp(1, 0xffff);
+}
+#endif
+
+
+//99.38%
+INCLUDE_ASM("render/all_in_one_render", func_00397118__FPv);
+#ifdef SKIP_ASM
+/**
+ * Runs the render unit's static destructors: __sti__all_in_one_render_cpp(0, 0xffff).
+ *
+ * Listed in the global destructor table that starts at D_0043CEE0 (count 0xD); @p self is ignored.
+ */
+void func_00397118(void* self)
+{
+    __sti__all_in_one_render_cpp(0, 0xffff);
+}
+#endif

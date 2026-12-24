@@ -2,6 +2,18 @@
 #include "vtable.h"
 #include "render/ps2bezierman.h"
 #include "placementnew.h"
+#include "vu0.h"
+#include "ui/uithing.h"
+#include "bx/math3d.h"
+#include "render/2drender.h"
+#include "world/patchrecord.h"
+#include "render/ps2graphicsman.h"
+#include "render/bxps2deferman.h"
+#include "render/ps2scratchpad.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "render/graphicsman.h"
+#include "visualfx/visualeffectsman.h"
 
 extern "C" void __12cBezierCache(void* self);
 
@@ -78,3 +90,1634 @@ cPS2BezierMan::~cPS2BezierMan()
 }
 #endif
 
+void* cPS2BezierMan_cPS2BezierMan(void* self);
+
+//99.23%
+INCLUDE_ASM("render/ps2bezierman", cBezierMan_construct__Fv);
+#ifdef SKIP_ASM
+/**
+ * Creates the Bezier patch manager: allocates 0x9C90 bytes ("PS2BezierMan") and constructs it.
+ *
+ * The constructor is cPS2BezierMan_cPS2BezierMan() (the class keeps On Tour's PSP name).
+ *
+ * @return the new manager (the constructor's result)
+ */
+void* cBezierMan_construct()
+{
+    void* mem = cMemMan_alloc(40080, "PS2BezierMan", 0, 0);
+    return cPS2BezierMan_cPS2BezierMan(mem);
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/ps2bezierman", cPS2BezierMan_Init);
+#ifdef SKIP_ASM
+// From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
+// PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
+extern "C" void cPS2BezierMan_invokeClearPatches(cPS2BezierMan* self);
+
+struct sUV_AF30 {
+    float u, v;
+};
+
+struct sUVTables_AF30 {
+    char pad0[0x40];
+    sUV_AF30 grid6[8][6];       // 0x40
+    sUV_AF30 grid8[8][8];       // 0x1C0
+};
+
+extern sUVTables_AF30 D_005049C0_AF30 __asm__("cPS2BezierMan_shineBaseMatrix");
+
+/**
+ * Initialises the Bezier patch manager: VIF caches, render switches, LOD distances and the UV grids.
+ *
+ * Sets up the patch builder mPatchCache (allocateCaches with 900, 220, 140, 0, 146, 93), allocates the three VIF packet
+ * caches (0x38400, 0xDC00 and 0x8C00 bytes, tags str_4x4VifCache / str_6x6VifCache / str_8x8VifCache) and their positions, turns on
+ * wire mode, the base pass, light maps and shadows, sets mLmapStart 0, unk_0358 8, mNearLODcm 3000 and mFarLODcm
+ * 15000, calls virtual slot 17 (cPS2BezierMan_invokeClearPatches) and fills the UV grids in cPS2BezierMan_shineBaseMatrix: 6 x 6 at step 0.2 and 8 x 8 at
+ * step 1/7.
+ */
+void cPS2BezierMan::Init()
+{
+    mPatchCache.allocateCaches(900, 220, 140, 0, 146, 93);
+    mVifCache[0] = operator_new(0x38400, "4x4VifCache", 0, 0);
+    mVifCache[1] = operator_new(56320, "6x6VifCache", 0, 0);
+    mVifCache[2] = operator_new(35840, "8x8VifCache", 0, 0);
+    mVifCachePos[0] = mVifCache[0];
+    mVifCachePos[1] = mVifCache[1];
+    mVifCachePos[2] = mVifCache[2];
+    mWireModeEnabled = 1;
+    mBasePassEnabled = 1;
+    mLightMapsEnabled = 1;
+    mShadowsEnabled = 1;
+    mLmapStart = 0;
+    unk_0358 = 8.0f;
+    mNearLODcm = 3000.0f;
+    mFarLODcm = 15000.0f;
+    this->invokeClearPatches();
+    for (int i = 0; i < 6; i++) {
+        for (int j = 0; j < 6; j++) {
+            sUV_AF30 gridUV;
+            gridUV.v = (float)i * 0.2f;
+            gridUV.u = (float)j * 0.2f;
+            D_005049C0_AF30.grid6[j][i] = gridUV;
+        }
+    }
+    for (int i = 0; i < 8; i++) {
+        for (int j = 0; j < 8; j++) {
+            sUV_AF30 gridUV;
+            gridUV.v = (float)i * (1.0f / 7.0f);
+            gridUV.u = (float)j * (1.0f / 7.0f);
+            D_005049C0_AF30.grid8[j][i] = gridUV;
+        }
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/ps2bezierman", cPS2BezierMan_Purge);
+#ifdef SKIP_ASM
+/**
+ * Releases the Bezier patch manager's resources: runs the base purge (func_0038D660, empty) and frees the three VIF
+ * packet caches allocated by Init.
+ */
+void cPS2BezierMan::Purge()
+{
+    func_0038D660(this);
+    if (mVifCache[0] != 0) {
+        cMemMan_free(mVifCache[0]);
+    }
+    if (mVifCache[1] != 0) {
+        cMemMan_free(mVifCache[1]);
+    }
+    if (mVifCache[2] != 0) {
+        cMemMan_free(mVifCache[2]);
+    }
+}
+#endif
+
+
+//100%
+INCLUDE_ASM("render/ps2bezierman", cPS2BezierMan_Reset__FPv);
+#ifdef SKIP_ASM
+/**
+ * Empties the Bezier patch cache.
+ *
+ * Calls cBezierCache_clearRecords on the patch cache at +0x10 (mPatchCache), which zero-fills its three pools and resets its
+ * counters.
+ */
+void cPS2BezierMan::Reset()
+{
+    mPatchCache.clearRecords();
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/ps2bezierman", cPS2BezierMan_ClearPatches__FPv);
+#ifdef SKIP_ASM
+/**
+ * Empties the four patch queues: zeroes mNum4x4Patches, mNum6x6Patches, mNum8x8Patches and mNumMixedPatches.
+ *
+ * It sits in slot 17 of the cPS2BezierMan vtable (cPSPBezierMan_vtbl), between the shadow switches and
+ * cPS2BezierMan_DrawPatches; cPS2BezierMan_invokeClearPatches calls it through that slot from cPS2BezierMan_Init.
+ */
+void cPS2BezierMan::ClearPatches()
+{
+    mNum4x4Patches = 0;
+    mNum6x6Patches = 0;
+    mNum8x8Patches = 0;
+    mNumMixedPatches = 0;
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/ps2bezierman", cPS2BezierMan_queuePatch);
+#ifdef SKIP_ASM
+/**
+ * Queues one Bezier patch for drawing in the list that matches its four edge LODs.
+ *
+ * When all four bytes of @p edgeLods are equal, the patch goes to the uniform list for that LOD: kPatchGrid_4x4 to
+ * m4x4Patches (at most 900, mLod kPatchLod_4x4, mCacheRecord = the patch record's m_sCacheRecord[0]),
+ * kPatchGrid_6x6 to m6x6Patches (at most 220, mLod kPatchLod_6x6, m_sCacheRecord[1]) and kPatchGrid_8x8 to m8x8Patches
+ * (at most 50, mLod kPatchLod_8x8, m_sCacheRecord[2]); any other uniform value is dropped. Otherwise it goes to
+ * mMixedPatches (at most 75) with mLod kPatchLod_8x8 when any edge is kPatchGrid_8x8 (else kPatchLod_4x4),
+ * mCacheRecord = m_sCacheRecord[2] and the four edge LODs copied into mEdgeLods. Each entry stores @p patchRec in
+ * mpPatch and @p clip in mClip. A full list drops the patch silently. This is slot 22 of the cPS2BezierMan vtable
+ * (cPSPBezierMan_vtbl): the preview's 5-argument AddPatch.
+ *
+ * @param patchRec  the patch record
+ * @param edgeLods  the four edge LODs (ePatchGrid each)
+ * @param textureIds  ignored
+ * @param clip  the clip flag (On Tour's bool clip), stored in the entry's mClip (used as the patch's program/table
+ *              index when the patch is drawn)
+ * @param lightMats  ignored
+ */
+void cPS2BezierMan::AddPatch(tPatchRecord* patchRec, const unsigned char* edgeLods, const int* textureIds, int clip,
+                             tLightMats* lightMats)
+{
+    if (edgeLods[0] == edgeLods[2] && edgeLods[1] == edgeLods[3] && edgeLods[0] == edgeLods[1]) {
+        switch (edgeLods[0]) {
+        case kPatchGrid_4x4:
+            if (mNum4x4Patches < 900) {
+                tBezierPatchEntry* patchEntry = &((&m4x4Patches[0]))[mNum4x4Patches++];
+                patchEntry->mClip = clip;
+                patchEntry->mpPatch = patchRec;
+                patchEntry->mLod = kPatchLod_4x4;
+                patchEntry->mCacheRecord = patchRec->m_sCacheRecord[0];
+            }
+            break;
+        case kPatchGrid_6x6:
+            if (mNum6x6Patches < 220) {
+                tBezierPatchEntry* patchEntry = &((&m6x6Patches[0]))[mNum6x6Patches++];
+                patchEntry->mClip = clip;
+                patchEntry->mLod = kPatchLod_6x6;
+                patchEntry->mpPatch = patchRec;
+                patchEntry->mCacheRecord = patchRec->m_sCacheRecord[1];
+            }
+            break;
+        case kPatchGrid_8x8:
+            if (mNum8x8Patches < 50) {
+                tBezierPatchEntry* patchEntry = &((&m8x8Patches[0]))[mNum8x8Patches++];
+                patchEntry->mClip = clip;
+                patchEntry->mLod = kPatchLod_8x8;
+                patchEntry->mpPatch = patchRec;
+                patchEntry->mCacheRecord = patchRec->m_sCacheRecord[2];
+            }
+            break;
+        }
+        return;
+    }
+    if (mNumMixedPatches < 75) {
+        tBezierMixedPatchEntry* patchEntry = &((&mMixedPatches[0]))[mNumMixedPatches++];
+        patchEntry->mClip = clip;
+        patchEntry->mpPatch = patchRec;
+        int* pk = &patchEntry->mLod;
+        *pk = (edgeLods[0] == kPatchGrid_8x8 || edgeLods[1] == kPatchGrid_8x8 || edgeLods[2] == kPatchGrid_8x8
+                || edgeLods[3] == kPatchGrid_8x8) ? 2 : 0;
+        patchEntry->mCacheRecord = patchRec->m_sCacheRecord[2];
+        for (int i = 0; i < 4; i++) {
+            patchEntry->mEdgeLods[i] = edgeLods[i];
+        }
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/ps2bezierman", cPS2BezierMan_AddPatch);
+#ifdef SKIP_ASM
+/**
+ * Queues a Bezier patch for drawing unless patch drawing is disabled (cRenderToggles::m_DisablePatches non-zero).
+ *
+ * Forwards to the virtual 5-argument AddPatch (slot 22) with the same arguments and no light matrices.
+ *
+ * @param patch  the patch to draw
+ * @param edgeLods  the patch's four edge LODs
+ * @param textureIds  the patch's texture ids
+ * @param clip  the patch's clip flag (patchLodContext_submitPatch: 1 for a patch crossing the frustum)
+ */
+void cPS2BezierMan::AddPatch(tPatchRecord* patch, const unsigned char* edgeLods, const int* textureIds, int clip)
+{
+    if (cRenderToggles::m_DisablePatches == 0) {
+        AddPatch(patch, edgeLods, textureIds, clip, 0);
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/ps2bezierman", cPS2BezierMan_DrawPatches);
+#ifdef SKIP_ASM
+// REF refs/ssx3-rust crates/ssx3-game/src/packetless/bezier.rs (end_pass): field meanings.
+// fSinCos is defined (s, c, angle); the retail code here sets the angle up first, which the angle-first order
+// reproduces (on the PS2 the float travels in $f12 either way). The host passes the arguments in the definition's
+// order.
+#ifdef HOST
+extern "C" void fSinCos(float* s, float* c, float angle);
+static inline void fSinCos(float angle, float* s, float* c) { fSinCos(s, c, angle); }
+#else
+extern "C" void fSinCos(float angle, float* s, float* c);
+#endif /* HOST */
+
+struct sRS_B370 {
+    int f0;
+    int f4;
+    int f8;
+    int fC;
+    short tex[2];
+};
+
+struct sVt_B370 {
+    short delta;
+    short index;
+    void* fn;
+};
+
+struct sGfx_B370 {
+    char pad_0x0[0x274];
+    int view;                       // 0x274
+    char pad_0x278[0xE84 - 0x278];
+    sRS_B370* top;                  // 0xE84
+    char pad_0xE88[0x10D8 - 0xE88];
+    sVt_B370* vtable;               // 0x10D8
+    char pad_0x10DC[0x18F0 - 0x10DC];
+    char* dm;                       // 0x18F0
+    char pad_0x18F4[0x5A00 - 0x18F4];
+    unsigned int cursor;            // 0x5A00
+    char pad_0x5A04[0x6B90 - 0x5A04];
+    int matValid;                   // 0x6B90
+};
+
+// PORT: Sony's 128-bit quadword (u_long128); used for one aligned 16-byte copy.
+typedef int cQuad_B370 __attribute__((mode(TI)));
+
+
+struct sM4_B370 {
+    t4Vector r[4];
+    sM4_B370() {}
+    sM4_B370(const sM4_B370& o) { Mat4CopySetReorderVolatile(this, &o); }
+    sM4_B370& operator=(const sM4_B370& o)
+    {
+        Mat4CopySetReorderVolatile(this, &o);
+        return *this;
+    }
+};
+
+static inline sM4_B370 operator*(const sM4_B370& a, const sM4_B370& b)
+{
+#if EE_INLINE_ASM
+    sM4_B370 r;
+    __asm__ __volatile__(
+        ".set noreorder\n"
+        "lqc2      $vf4, 0x0(%1)\n"
+        "lqc2      $vf5, 0x10(%1)\n"
+        "lqc2      $vf6, 0x20(%1)\n"
+        "lqc2      $vf7, 0x30(%1)\n"
+        "lqc2      $vf8, 0x0(%2)\n"
+        "lqc2      $vf9, 0x10(%2)\n"
+        "lqc2      $vf10, 0x20(%2)\n"
+        "lqc2      $vf11, 0x30(%2)\n"
+        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
+        "vmadday.xyzw ACC, $vf5, $vf8y\n"
+        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
+        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
+        "vmulax.xyzw  ACC, $vf4, $vf9x\n"
+        "vmadday.xyzw ACC, $vf5, $vf9y\n"
+        "vmaddaz.xyzw ACC, $vf6, $vf9z\n"
+        "vmaddw.xyzw  $vf13, $vf7, $vf9w\n"
+        "vmulax.xyzw  ACC, $vf4, $vf10x\n"
+        "vmadday.xyzw ACC, $vf5, $vf10y\n"
+        "vmaddaz.xyzw ACC, $vf6, $vf10z\n"
+        "vmaddw.xyzw  $vf14, $vf7, $vf10w\n"
+        "vmulax.xyzw  ACC, $vf4, $vf11x\n"
+        "vmadday.xyzw ACC, $vf5, $vf11y\n"
+        "vmaddaz.xyzw ACC, $vf6, $vf11z\n"
+        "vmaddw.xyzw  $vf15, $vf7, $vf11w\n"
+        "sqc2      $vf12, 0x0(%0)\n"
+        "sqc2      $vf13, 0x10(%0)\n"
+        "sqc2      $vf14, 0x20(%0)\n"
+        "sqc2      $vf15, 0x30(%0)\n"
+        ".set reorder\n"
+        :
+        : "r"(&r), "r"(&a), "r"(&b)
+        : "memory");
+    return r;
+#else
+    sM4_B370 r;
+    sM4_B370 result;
+    for (int i = 0; i < 4; i++) {
+        result.r[i].x = a.r[0].x * b.r[i].x + a.r[1].x * b.r[i].y + a.r[2].x * b.r[i].z + a.r[3].x * b.r[i].w;
+        result.r[i].y = a.r[0].y * b.r[i].x + a.r[1].y * b.r[i].y + a.r[2].y * b.r[i].z + a.r[3].y * b.r[i].w;
+        result.r[i].z = a.r[0].z * b.r[i].x + a.r[1].z * b.r[i].y + a.r[2].z * b.r[i].z + a.r[3].z * b.r[i].w;
+        result.r[i].w = a.r[0].w * b.r[i].x + a.r[1].w * b.r[i].y + a.r[2].w * b.r[i].z + a.r[3].w * b.r[i].w;
+    }
+    r = result;
+    return r;
+#endif /* EE_INLINE_ASM */
+}
+
+// PORT: PS2-only VU0 inline asm (matrix times vector).
+static inline t4Vector Xform_B370(const sM4_B370& m, const t4Vector& v)
+{
+#if EE_INLINE_ASM
+    t4Vector r;
+    __asm__(
+        "lqc2         $vf8, %2\n"
+        "lqc2         $vf4, 0x0(%1)\n"
+        "lqc2         $vf5, 0x10(%1)\n"
+        "lqc2         $vf6, 0x20(%1)\n"
+        "lqc2         $vf7, 0x30(%1)\n"
+        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
+        "vmadday.xyzw ACC, $vf5, $vf8y\n"
+        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
+        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
+        "sqc2         $vf12, %0\n"
+        : "=m"(r)
+        : "r"(&m), "m"(v)
+        : "memory");
+    return r;
+#else
+    t4Vector r;
+    r.x = m.r[0].x * v.x + m.r[1].x * v.y + m.r[2].x * v.z + m.r[3].x * v.w;
+    r.y = m.r[0].y * v.x + m.r[1].y * v.y + m.r[2].y * v.z + m.r[3].y * v.w;
+    r.z = m.r[0].z * v.x + m.r[1].z * v.y + m.r[2].z * v.z + m.r[3].z * v.w;
+    r.w = m.r[0].w * v.x + m.r[1].w * v.y + m.r[2].w * v.z + m.r[3].w * v.w;
+    return r;
+#endif /* EE_INLINE_ASM */
+}
+
+static inline t4Vector Row3_B370(const sM4_B370& m)
+{
+    return m.r[3];
+}
+
+// Orthonormal inverse in place: transpose the 3x3 part, position = -(R^T * t).
+static inline void OrthoInverse_B370(sM4_B370& t)
+{
+    float tmp;
+    tmp = t.r[0].y;
+    t.r[0].y = t.r[1].x;
+    t.r[1].x = tmp;
+    tmp = t.r[0].z;
+    t.r[0].z = t.r[2].x;
+    t.r[2].x = tmp;
+    tmp = t.r[1].z;
+    t.r[1].z = t.r[2].y;
+    t.r[2].y = tmp;
+    float neg = -1.0f;
+    t4Vector p = Vec4Scale(Row3_B370(t), neg);
+    p.w = 0.0f;
+    p = Xform_B370(t, p);
+    p.w = 1.0f;
+    t.r[3] = p;
+}
+
+static inline float Frac_B370(float x)
+{
+    return x - (float)(int)x;
+}
+
+static inline void SetTexture_B370(sGfx_B370* gm, int idx, int tex)
+{
+    gm->top->tex[idx] = tex;
+}
+
+static inline int Hash8_B370(int k)
+{
+    return ((k << 5) + k) ^ ((((k >> 8) << 5) + k) >> 8) ^ ((((k >> 16) << 5) + k) >> 16)
+        ^ ((((k >> 24) << 5) + k) >> 24);
+}
+
+// Multiply m by a rotation of `angle` about `axis`, built in the local matrix r.
+#define ROTATE_B370(m, r, axis, angle)          \
+    {                                           \
+        t4Matrix* mm = (m);                     \
+        float* ax = (axis);                     \
+        float s;                                \
+        float c;                                \
+        fSinCos(angle, &s, &c);           \
+        float t = 1.0f - c;                     \
+        float x = ax[0];                        \
+        float y = ax[1];                        \
+        float z = ax[2];                        \
+        float tx = t * x;                       \
+        float ty = t * y;                       \
+        float tz = t * z;                       \
+        float sx = s * x;                       \
+        float sy = s * y;                       \
+        float sz = s * z;                       \
+        r.r[0].x = tx * x + c;                  \
+        r.r[1].x = tx * y + sz;                 \
+        r.r[2].x = tx * z - sy;                 \
+        r.r[0].y = ty * x - sz;                 \
+        r.r[1].y = ty * y + c;                  \
+        r.r[2].y = ty * z + sx;                 \
+        r.r[0].z = tz * x + sy;                 \
+        r.r[1].z = tz * y - sx;                 \
+        r.r[2].z = tz * z + c;                  \
+        r.r[3].x = 0.0f;                        \
+        r.r[3].y = 0.0f;                        \
+        r.r[3].z = 0.0f;                        \
+        r.r[0].w = 0.0f;                        \
+        r.r[1].w = 0.0f;                        \
+        r.r[2].w = 0.0f;                        \
+        r.r[3].w = 1.0f;                        \
+        Mat4MulInPlaceSetReorderVolatile(mm, &r);                     \
+    }
+
+struct sBucket_B370 {
+    int state;              // 0x0
+    int key;                // 0x4
+    int matrix;             // 0x8
+    int fC;                 // 0xC
+    int f10;                // 0x10
+    int f14;                // 0x14
+    int f18;                // 0x18
+    sBucket_B370* next;     // 0x1C
+};
+
+struct sSortKey_B370 {
+    int key;
+    sBucket_B370* bucket;
+};
+
+struct sDefer2_B370 {
+    char pad_0x0[0x57494];
+    int nBuckets;                   // 0x57494
+    sBucket_B370 buckets[0x820];    // 0x57498
+    char pad_0x67898[0x678A0 - 0x67898];
+    sBucket_B370* hash[257];        // 0x678A0
+    int nKeys;                      // 0x67CA4
+    sSortKey_B370 keys[1];          // 0x67CA8
+};
+
+extern sGfx_B370* cGraphicsMan_TheGraphicsMan_B370 __asm__("cGraphicsMan_TheGraphicsMan");
+extern float D_004A4440;
+extern float t4vect_XAxis_view[4] __asm__("t4vect_XAxis");
+extern float t4vect_YAxis_view[4] __asm__("t4vect_YAxis");
+extern float t4vect_ZAxis_view[4] __asm__("t4vect_ZAxis");
+extern sM4_B370 t4mat_Identity_B370 __asm__("t4mat_Identity");
+extern sM4_B370 cPS2BezierMan_shineBaseMatrix;
+extern char* str_at_HP[];
+extern "C" void cPS2GraphicsMan_computeMatrices_B370(void* gm) __asm__("cPS2GraphicsMan_computeMatrices");
+extern "C" int cPS2DeferManager_Find_B370(void* dm, void* st, int hash) __asm__("cPS2DeferManager_Find");
+extern "C" sBucket_B370* cPS2DeferManager_Find1(void* dm, int state, int key, int hash, int matrix);
+extern "C" int sDrawState_makeSortKey_B370(int state, int key) __asm__("sDrawState_makeSortKey");
+
+typedef sM4_B370* (*tGetMat_B370)(void*);
+
+// The DeferMan bucket for (state, key, matrix), created and linked into the hash and sort lists if new.
+static inline sBucket_B370* GetBucket_B370(sDefer2_B370* dm, int state, int key, int matrix)
+{
+    int h = Hash8_B370(state ^ ((short)key | (((key >> 16) + 2) << 16))) & 0xFF;
+    sBucket_B370* b = cPS2DeferManager_Find1(dm, state, key, h, matrix);
+    if (b != 0) {
+        return b;
+    }
+    sBucket_B370* nb = &dm->buckets[dm->nBuckets++];
+    nb->state = state;
+    nb->key = key;
+    nb->matrix = matrix;
+    nb->fC = 0;
+    nb->f14 = 0;
+    nb->f18 = 0;
+    b = nb;
+    int sk = sDrawState_makeSortKey_B370(state, key);
+    b->next = dm->hash[h];
+    dm->hash[h] = b;
+    dm->keys[dm->nKeys].key = sk;
+    dm->keys[dm->nKeys++].bucket = b;
+    return b;
+}
+
+// PORT: uncached (0x30000000) packet pointers held in int; VU0 inline asm.
+static inline void Render_B370(cPS2BezierMan* self)
+{
+    sGfx_B370* gm = cGraphicsMan_TheGraphicsMan_B370;
+    self->mNumDeferredPatches = 0;
+    unsigned int* cursor = &gm->cursor;
+    gm->top->f0 &= ~0xC;
+    gm->top->f0 |= 0x30;
+    sDefer2_B370* dm = (sDefer2_B370*)gm->dm;
+    if (gm->matValid == 0) {
+        cPS2GraphicsMan_computeMatrices_B370(gm);
+    }
+    int matrix = *(int*)((char*)dm + 0x69CC0);
+#if RETAIL_VTABLES
+    sM4_B370 view = *((tGetMat_B370)gm->vtable[35].fn)(vthis(gm, gm->vtable[35]));
+#else
+    sM4_B370 view;
+    const t4Matrix* viewMatrix = cGraphicsMan_TheGraphicsMan->GetView();
+    for (int row = 0; row < 4; row++) {
+        view.r[row] = viewMatrix->row[row];
+    }
+#endif /* RETAIL_VTABLES */
+    int viewIdx = gm->view;
+    sM4_B370 t = view;
+    OrthoInverse_B370(t);
+    t4Vector cam = t.r[3];
+
+    {
+    float s1, c1, s2, c2;
+    float ay = cam.y * D_004A4440;
+    float ax = cam.x * D_004A4440;
+    ay = Frac_B370(ay * (1.0f / 6.2831855f)) * 6.2831855f;
+    ax = Frac_B370(ax * (1.0f / 6.2831855f)) * 6.2831855f;
+    fSinCos(ay, &s1, &c1);
+    fSinCos(ax, &s2, &c2);
+    sM4_B370 a;
+    a.r[0].x = 1.0f; a.r[1].x = 0.0f; a.r[2].x = 0.0f; a.r[3].x = 0.0f;
+    a.r[0].y = 0.0f; a.r[1].y = s1; a.r[2].y = -c1; a.r[3].y = 0.0f;
+    a.r[0].z = 0.0f; a.r[1].z = c1; a.r[2].z = s1; a.r[3].z = 0.0f;
+    a.r[0].w = 0.0f; a.r[1].w = 0.0f; a.r[2].w = 0.0f; a.r[3].w = 1.0f;
+    sM4_B370 b;
+    float nc2 = -c2;
+    b.r[0].x = s2; b.r[1].x = 0.0f; b.r[2].x = c2; b.r[3].x = 0.0f;
+    b.r[0].y = 0.0f; b.r[1].y = 1.0f; b.r[2].y = 0.0f; b.r[3].y = 0.0f;
+    b.r[0].z = nc2; b.r[1].z = 0.0f; b.r[2].z = s2; b.r[3].z = 0.0f;
+    b.r[0].w = 0.0f; b.r[1].w = 0.0f; b.r[2].w = 0.0f; b.r[3].w = 1.0f;
+    sM4_B370 rot = a * b;
+    sM4_B370 shine = cPS2BezierMan_shineBaseMatrix * rot;
+    Mat4CopySetReorderVolatile(&self->mShineMatrix, &shine);
+    }
+
+    float ry = cam.y * cDetailSystem::m_SpinScale;
+    float rx = cam.x * cDetailSystem::m_SpinScale;
+    float rz = cam.z * cDetailSystem::m_SpinScale;
+    ry = Frac_B370(ry * (1.0f / 6.2831855f)) * 6.2831855f;
+    rx = Frac_B370(rx * (1.0f / 6.2831855f)) * 6.2831855f;
+    rz = Frac_B370(rz * (1.0f / 6.2831855f)) * 6.2831855f;
+    float s3, c3, s4, c4, s5, c5;
+    fSinCos(ry, &s3, &c3);
+    fSinCos(rx, &s4, &c4);
+    fSinCos(rz, &s5, &c5);
+    Mat4CopySetReorderVolatile(&self->mSparkleMatrix, &t4mat_Identity_B370);
+    {
+        sM4_B370 r;
+        ROTATE_B370(&self->mSparkleMatrix, r, t4vect_XAxis_view, ry)
+        ROTATE_B370(&self->mSparkleMatrix, r, t4vect_YAxis_view, rx)
+        ROTATE_B370(&self->mSparkleMatrix, r, t4vect_ZAxis_view, rz)
+    }
+
+    t4Vector col;
+    col.x = 128.0f;
+    col.y = 128.0f;
+    col.z = 128.0f;
+    col.w = 128.0f;
+    *(cQuad_B370*)&self->mSparkleColour = *(cQuad_B370*)&col;
+    // through pointers: a member store would let gcc 2.95 hoist the global loads above it (retail keeps the order)
+    float* sparkleSize = &self->mSparkleSize;
+    float* sparkleMinSize = &self->mSparkleMinSize;
+    float* sparkleMaxSize = &self->mSparkleMaxSize;
+    *sparkleSize = cDetailSystem::m_PS2SparkleSize;
+    *sparkleMinSize = cDetailSystem::m_PS2MinSparkleSize;
+    *sparkleMaxSize = cDetailSystem::m_PS2MaxSparkleSize;
+
+    gm->top[1] = gm->top[0];
+    sRS_B370* st = gm->top;
+    gm->top = st + 1;
+    st[1].f8 = (st[1].f8 & ~0x3E0) | 0x40;
+    gm->top->f4 &= ~3;
+    gm->top->f8 &= 0xE00003FF;
+    gm->top->f4 = (gm->top->f4 & 0xFE7FFFFF) | 0x800000;
+    gm->top->f4 &= 0xFFCFFFFF;
+    gm->top->f4 = (gm->top->f4 & 0xFFF00FFF) | 0x14000;
+    gm->top->f4 = (gm->top->f4 & ~0x7C) | 4;
+    gm->top->f4 = (gm->top->f4 & ~0xF80) | 0x400;
+    self->mPatchCache.markPatchesUsed(self->mNum4x4Patches, self->m4x4Patches, 0, viewIdx);
+    self->mPatchCache.markPatchesUsed(self->mNum6x6Patches, self->m6x6Patches, 1, viewIdx);
+    self->mPatchCache.markPatchesUsed(self->mNum8x8Patches, self->m8x8Patches, 2, viewIdx);
+    self->mPatchCache.markMixedPatchesUsed(self->mNumMixedPatches, self->mMixedPatches, 2, viewIdx);
+    if (viewIdx == 0) {
+        self->mPatchCache.ageRecords();
+    }
+    gm->top->f0 = (gm->top->f0 & ~0x3C0) | 0x40;
+    gm->top->fC &= 0xC0000000;
+    gm->top->f8 = (gm->top->f8 & ~0x1F) | (*(int*)((char*)dm + 0x69CC4) & 0x1F);
+    sRS_B370* s = gm->top;
+    int base = cPS2DeferManager_Find_B370(dm, s, Hash8_B370(s->f0 ^ s->f4 ^ s->f8 ^ s->fC) & 0xFF);
+    for (int i = 0; i < self->mNum8x8Patches; i++) {
+        tBezierPatchEntry* e = &self->m8x8Patches[i];
+        tPatchRecord* obj = (tPatchRecord*)e->mpPatch;
+        if (e->mCacheRecord < 0) {
+            e->mCacheRecord = self->mPatchCache.cachePatch(obj, 2, viewIdx, (obj->m_iFlags & 0x600000) != 0);
+            if (e->mCacheRecord >= 0) {
+                self->buildVifCachePacket(2, e->mCacheRecord);
+            }
+        }
+        self->emitUniformPatch(kPatchLod_8x8, e->mCacheRecord, e, cursor);
+    }
+    for (int i = 0; i < self->mNum6x6Patches; i++) {
+        tBezierPatchEntry* e = &self->m6x6Patches[i];
+        tPatchRecord* obj = (tPatchRecord*)e->mpPatch;
+        if (e->mCacheRecord < 0) {
+            e->mCacheRecord = self->mPatchCache.cachePatch(obj, 1, viewIdx, (obj->m_iFlags & 0x600000) != 0);
+            if (e->mCacheRecord >= 0) {
+                self->buildVifCachePacket(1, e->mCacheRecord);
+            }
+        }
+        self->emitUniformPatch(kPatchLod_6x6, e->mCacheRecord, e, cursor);
+    }
+    for (int i = 0; i < self->mNum4x4Patches; i++) {
+        tBezierPatchEntry* e = &self->m4x4Patches[i];
+        tPatchRecord* obj = (tPatchRecord*)e->mpPatch;
+        if (e->mCacheRecord < 0) {
+            e->mCacheRecord = self->mPatchCache.cachePatch(obj, 0, viewIdx, 0);
+            if (e->mCacheRecord >= 0) {
+                self->buildVifCachePacket(0, e->mCacheRecord);
+            }
+        }
+        self->emitUniformPatch(kPatchLod_4x4, e->mCacheRecord, e, cursor);
+    }
+    gm->top->f0 = (gm->top->f0 & ~0x3C0) | 0x80;
+    gm->top->fC &= 0xC0000000;
+    for (int i = 0; i < self->mNumMixedPatches; i++) {
+        tBezierMixedPatchEntry* e = &self->mMixedPatches[i];
+        tPatchRecord* obj = (tPatchRecord*)e->mpPatch;
+        if (e->mCacheRecord < 0) {
+            e->mCacheRecord = self->mPatchCache.cachePatch(obj, 2, viewIdx, (obj->m_iFlags & 0x600000) != 0);
+            if (e->mCacheRecord >= 0) {
+                self->buildVifCachePacket(2, e->mCacheRecord);
+            }
+        }
+        self->emitMixedPatch(e->mCacheRecord, e, e->mEdgeLods, cursor);
+    }
+    if (self->mNumDeferredPatches != 0) {
+        int key = *(int*)&self->mDeferredPatches[0].mTextures[0];
+        SetTexture_B370(gm, 0, self->mDeferredPatches[0].mTextures[0]);
+        SetTexture_B370(gm, 1, self->mDeferredPatches[0].mTextures[1]);
+        gm->top->f0 &= ~0xC;
+        gm->top->f0 |= 0x30;
+        tDeferBucket* cur = (tDeferBucket*)GetBucket_B370(dm, base, key, matrix);
+        unsigned int start = *cursor;
+        ulong* p = (ulong*)(start | 0x30000000);
+        int j;
+        for (j = 0; j < self->mNumDeferredPatches; j++) {
+            tBezierDeferredPatch* d = &self->mDeferredPatches[j];
+            int k2 = *(int*)&d->mTextures[0];
+            if (k2 != key) {
+                unsigned int end = (unsigned int)p & 0x0FFFFFFF;
+                *cursor = end;
+                cur->appendPacket(start, end);
+                *cursor += 0x10;
+                start = *cursor;
+                p = (ulong*)(start | 0x30000000);
+                SetTexture_B370(gm, 0, d->mTextures[0]);
+                SetTexture_B370(gm, 1, d->mTextures[1]);
+                cur = (tDeferBucket*)GetBucket_B370(dm, base, k2, matrix);
+                key = k2;
+            }
+            p[0] = ((ulong)d->mVifAddr << 32) | 0x50000000;
+            p[1] = 0;
+            p[2] = 0x10000001;
+            p[3] = 0;
+            char* tbl = str_at_HP[d->mLod];
+            int extra = d->mpEntry->mClip;
+            p[4] = 0;
+            p[5] = (ulong)(*(int*)(tbl + extra * 8 + 0x10) | 0x14000000) << 32;
+            p += 6;
+        }
+        unsigned int end = (unsigned int)p & 0x0FFFFFFF;
+        *cursor = end;
+        cur->appendPacket(start, end);
+        *cursor += 0x10;
+    }
+    gm->top--;
+    SetTexture_B370(gm, 0, -1);
+    SetTexture_B370(gm, 1, -1);
+    gm->top->f0 &= ~0x3C0;
+    gm->top->fC &= 0xC0000000;
+    self->drawSnowSparkles(cursor);
+}
+
+/**
+ * Draws all queued Bezier patches: uploads the 4x4, 6x6, 8x8 and mixed patch lists and emits or defers each patch.
+ *
+ * Builds the shine matrix from the camera position (D_004A4440) and cPS2BezierMan_shineBaseMatrix, and the effect
+ * rotation (cDetailSystem::m_SpinScale) about the X, Y and Z axes; sets colour 128 and pushes the draw state. The
+ * patch lists go to the VIF cache (cBezierCache_markPatchesUsed / cBezierCache_markMixedPatchesUsed,
+ * cBezierCache_ageRecords for view 0); new patches are cached (cBezierCache_cachePatch) and emitted
+ * (cPS2BezierMan_buildVifCachePacket, cPS2BezierMan_emitUniformPatch, cPS2BezierMan_emitMixedPatch for the mixed list). Deferred patches are flushed into DeferMan
+ * buckets grouped by texture. Finally pops the draw state and calls cPS2BezierMan_drawSnowSparkles.
+ */
+void cPS2BezierMan::DrawPatches()
+{
+    Render_B370(this);
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/ps2bezierman", drawPatchGridLines);
+#ifdef SKIP_ASM
+// From peak3project's fork (github.com/peak3project/ssx3).
+struct sV4_C590 {
+    float x, y, z, w;
+    sV4_C590() {}
+    sV4_C590(const float& ax, const float& ay, const float& az, const float& aw) : x(ax), y(ay), z(az), w(aw) {}
+} __attribute__((aligned(16)));
+
+
+
+
+extern char* cGraphicsMan_TheGraphicsMan_C590 __asm__("cGraphicsMan_TheGraphicsMan");
+
+static inline void setVert_C590(tBxVertex* v, const t3Vector& p, const t2Vector& uv)
+{
+    (*(sV4_C590*)&v->p) = sV4_C590(p.x, p.y, p.z, 1.0f);
+    ((float*)&v->u)[0] = uv.x;
+    ((float*)&v->u)[1] = uv.y;
+    ((float*)&v->u)[2] = 1.0f;
+    ((int*)&v->r)[0] = ((int*)&v->r)[1] = ((int*)&v->r)[2] = 0x80;
+    ((int*)&v->r)[3] = 0x80;
+}
+
+/**
+ * Draws an @p n x @p n grid of patch points as strips: first each row, then each column.
+ *
+ * Every point becomes a vertex at (x, y, z, 1) with texture coordinates (u, v, 1) and colour 0x80 in all four channels;
+ * each row or column of @p n vertices goes to graphics manager virtual slot 73 (cPS2GraphicsMan_RenderLineStrip). The vertex buffer holds
+ * 64 entries. No caller references it in this build.
+ *
+ * @param pts  the n * n grid points, row-major
+ * @param uvs  the matching texture coordinates
+ * @param n  the grid size (points per row and column)
+ */
+extern "C" void drawPatchGridLines(t3Vector* pts, t2Vector* uvs, int n)
+{
+    tBxVertex verts[64];
+    cPS2GraphicsMan* gfx = (cPS2GraphicsMan*)cGraphicsMan_TheGraphicsMan_C590;
+    for (int i = 0; i < n; i++) {
+        for (int j = 0; j < n; j++) {
+            setVert_C590(&verts[j], pts[i * n + j], uvs[i * n + j]);
+        }
+        gfx->RenderLineStrip(n, verts, 0);
+    }
+    for (int i = 0; i < n; i++) {
+        for (int j = 0; j < n; j++) {
+            setVert_C590(&verts[j], pts[j * n + i], uvs[j * n + i]);
+        }
+        gfx->RenderLineStrip(n, verts, 0);
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/ps2bezierman", cPS2BezierMan_buildVifCachePacket);
+#ifdef SKIP_ASM
+/**
+ * Builds the cached VIF/DMA packet for patch cache entry @p idx of LOD @p type in the VIF cache.
+ *
+ * The packet goes at mVifCachePos[type] + idx * 256, written through the uncached (0x30000000) mapping, for an n x n
+ * patch with n = type * 2 + 4. It sets STMOD 0, STROW (0, 0, 1.0, 1.0) and the STMASK patterns, then has the DMA
+ * reference three per-vertex arrays: n * n V3-32 positions to VU address 0x00 from the table at +0x58/+0x5C/+0x60 (12
+ * bytes per vertex) and two V2-32 coordinate sets to 0x40 and 0x80 from +0x64/+0x68/+0x6C and +0x70/+0x74/+0x78 (8
+ * bytes per vertex), and ends with a DMA ret tag. Any other @p type gives address 0. Called by
+ * cPS2BezierMan_DrawPatches for newly cached patches.
+ *
+ * @param type  the LOD list, ePatchLod
+ * @param idx  the cache entry index
+ */
+// PORT: builds a DMA/VIF/GIF packet in uncached (0x30000000) memory; addresses held in int and packed into 64-bit words.
+void cPS2BezierMan::buildVifCachePacket(int type, int idx)
+{
+    char* manager = (char*)this;
+    int n = type * 2 + 4;
+    int v3Addr;
+    switch (type) {
+    case kPatchLod_4x4:
+        v3Addr = *(int*)(manager + 0x58) + idx * 0xC0;
+        break;
+    case kPatchLod_6x6:
+        v3Addr = *(int*)(manager + 0x5C) + idx * 432;
+        break;
+    case kPatchLod_8x8:
+        v3Addr = *(int*)(manager + 0x60) + idx * 0x300;
+        break;
+    default:
+        v3Addr = 0;
+        break;
+    }
+    int v2AddrA;
+    switch (type) {
+    case kPatchLod_4x4:
+        v2AddrA = *(int*)(manager + 0x64) + idx * 0x80;
+        break;
+    case kPatchLod_6x6:
+        v2AddrA = *(int*)(manager + 0x68) + idx * 288;
+        break;
+    case kPatchLod_8x8:
+        v2AddrA = *(int*)(manager + 0x6C) + idx * 0x200;
+        break;
+    default:
+        v2AddrA = 0;
+        break;
+    }
+    int v2AddrB;
+    switch (type) {
+    case kPatchLod_4x4:
+        v2AddrB = *(int*)(manager + 0x70) + idx * 0x80;
+        break;
+    case kPatchLod_6x6:
+        v2AddrB = *(int*)(manager + 0x74) + idx * 288;
+        break;
+    case kPatchLod_8x8:
+        v2AddrB = *(int*)(manager + 0x78) + idx * 0x200;
+        break;
+    default:
+        v2AddrB = 0;
+        break;
+    }
+    int nn = n * n;
+    int64_t* packet = (int64_t*)((*(int*)(manager + (type << 2) + 0x44C) + (idx << 8)) | 0x30000000);
+    packet[0] = 0x10000003;
+    packet[1] = 0;
+    packet[2] = 0x3000000005000000;
+    packet[3] = 0;
+    packet[4] = 0x3F8000003F800000;
+    packet[5] = 0x4040404020000000;
+    packet[6] = 0;
+    packet[7] = (int64_t)((nn << 16) | 0x78008000) << 32;
+    packet[8] = (((nn * 3) >> 2) | 0x30000000) | ((int64_t)v3Addr << 32);
+    packet[9] = 0;
+    packet[10] = 0x10000001;
+    packet[11] = 0;
+    packet[12] = 0x5050505020000000;
+    packet[13] = (int64_t)((nn << 16) | 0x74008040) << 32;
+    packet[14] = ((nn >> 1) | 0x30000000) | ((int64_t)v2AddrA << 32);
+    packet[15] = 0;
+    packet += 16;
+    packet[0] = 0x10000001;
+    packet[1] = 0;
+    packet[2] = 0x5050505020000000;
+    packet[3] = (int64_t)((nn << 16) | 0x74008080) << 32;
+    packet[4] = ((nn >> 1) | 0x30000000) | ((int64_t)v2AddrB << 32);
+    packet[5] = 0;
+    packet += 6;
+    packet[0] = 0x60000000;
+    packet[1] = 0;
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/ps2bezierman", cPS2BezierMan_testProjectiveTextureHits);
+#ifdef SKIP_ASM
+extern "C" unsigned int cPS2GraphicsMan_CheckProjectiveTexturesHits(void* self, void* a1, void* a2);
+
+struct sBezVec4_CA08 {
+    float x, y, z, w;
+};
+
+/**
+ * Tests a patch's bounding box against the projective textures and leaves the hit mask as the result.
+ *
+ * Builds the box corners (+0x158/+0x15C/+0x160 and +0x164/+0x168/+0x16C of the patch record, w = 1.0) and calls
+ * cPS2GraphicsMan_CheckProjectiveTexturesHits on cGraphicsMan_TheGraphicsMan, which sets bit i for each projective texture i whose clip test (slot
+ * 93) does not reject the box. The C body is void, but that mask stays in the return register: cPS2BezierMan_emitUniformPatch and
+ * cPS2BezierMan_emitMixedPatch read it through an int-returning alias and pass it to cPS2BezierMan_addProjectorPasses.
+ *
+ * @param obj  the patch record (a scratchpad copy)
+ * @return cPS2GraphicsMan_CheckProjectiveTexturesHits's result for the patch's bounding box
+ */
+unsigned int cPS2BezierMan::testProjectiveTextureHits(void* obj)
+{
+    tPatchRecord* objData = (tPatchRecord*)obj;
+    sBezVec4_CA08 boxMin;
+    sBezVec4_CA08 boxMax;
+    boxMin.x = objData->m_fvMin.m[0];
+    boxMin.y = objData->m_fvMin.m[1];
+    boxMin.z = objData->m_fvMin.m[2];
+    boxMin.w = 1.0f;
+    boxMax.x = objData->m_fvMax.m[0];
+    boxMax.y = objData->m_fvMax.m[1];
+    boxMax.z = objData->m_fvMax.m[2];
+    boxMax.w = 1.0f;
+    return cPS2GraphicsMan_CheckProjectiveTexturesHits(cGraphicsMan_TheGraphicsMan, &boxMin, &boxMax);
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/ps2bezierman", cPS2BezierMan_emitUniformPatch);
+#ifdef SKIP_ASM
+struct sEnt_CA70 {
+    sDrawState rs;                    // 0x00
+    unsigned int buf;               // 0x14
+    unsigned int next;              // 0x18
+    short key;                      // 0x1C
+    short flag;                     // 0x1E
+    char pad_0x20[0x60];
+};
+struct sRing_CA70 {
+    int count;                      // 0x0
+    char pad_0x4[0x7C];
+    sEnt_CA70 ents[1];              // 0x80
+};
+struct sGfx_CA70 {
+    char pad_0x0[0xE84];
+    sDrawState* top;                  // 0xE84
+    char pad_0xE88[0x18F0 - 0xE88];
+    sRing_CA70* ring;               // 0x18F0
+};
+extern sGfx_CA70* cGraphicsMan_TheGraphicsMan_CA70 __asm__("cGraphicsMan_TheGraphicsMan");
+extern "C" void* scratchpad_loadSpareArea(void* obj, int a1, int a2);
+
+/**
+ * Emits one cached uniform-LOD patch into the frame's packet stream, or defers it to be drawn grouped by texture.
+ *
+ * Copies the 432-byte patch record to the scratchpad (scratchpad_loadSpareArea). The shine pass runs when the record's flags at
+ * +0xC have 0x600000 set and the debug switch cRenderToggles::m_DisablePatchReflection is clear; for the 8x8 list (@p
+ * kind kPatchLod_8x8) the projector pass runs when cPS2BezierMan_testProjectiveTextureHits finds projective textures and
+ * cRenderToggles::m_DisablePatchShadow is clear. Flag bits 0x180000 select bits 2-3 of the current draw state's word 0
+ * (0x80000 = 8, 0x100000 = 4, both = 0xC; none clears them). If any of these apply the patch is drawn now: the texture
+ * ids from +0x1A0/+0x1A2 go into the draw state, a DMA call to the cached packet (mVifCachePos[kind] + sub * 256) and
+ * an MSCAL of the program from str_at_HP[kind] are written at *@p handle, the packet is registered in the graphics
+ * manager's draw ring (when it holds fewer than 2600 records) and then cPS2BezierMan_addShinePass and cPS2BezierMan_addProjectorPasses add their
+ * passes. Otherwise the texture ids, @p kind, the cache address and @p patch are appended to mDeferredPatches
+ * (+0x5364; no bounds check; it has room for 1170 entries, the sum of the three uniform lists).
+ *
+ * @param kind  the LOD list, ePatchLod
+ * @param sub  the cache entry index
+ * @param patch  the queued patch entry (record pointer, program index)
+ * @param handle  the packet write cursor, advanced past what is written
+ */
+// PORT: uncached (0x30000000) pointers held in int.
+void cPS2BezierMan::emitUniformPatch(int kind, int sub, tBezierPatchEntry* patch, unsigned int* handle)
+{
+    int draw = 0;
+    sBezierCacheRecord* cacheEntry = &mPatchCache.mCacheRecord[kind][sub];
+    tPatchRecord* patchCopy = (tPatchRecord*)scratchpad_loadSpareArea(patch->mpPatch, 432, 2);
+    sGfx_CA70* gfx = cGraphicsMan_TheGraphicsMan_CA70;
+    unsigned int addr = (unsigned int)mVifCachePos[kind] + (sub << 8);
+    unsigned int n = kind * 2 + 4;
+    int doA = (patchCopy->m_iFlags & 0x600000) && n;
+    if (doA) {
+        if (cRenderToggles::m_DisablePatchReflection != 0)
+            doA = 0;
+        else
+            draw = doA != 0;
+    }
+    int res = 0;
+    if (kind == kPatchLod_8x8)
+        res = testProjectiveTextureHits(patchCopy);
+    int doB = res != 0;
+    if (doB) {
+        if (cRenderToggles::m_DisablePatchShadow != 0)
+            doB = 0;
+        else
+            draw |= doB;
+    }
+    switch (patchCopy->m_iFlags & 0x180000) {
+    case 0x80000:
+        draw = 1;
+        gfx->top->m_bitGroups[0] = ((int)gfx->top->m_bitGroups[0] & ~0xC) | 8;
+        break;
+    case 0x100000:
+        draw = 1;
+        gfx->top->m_bitGroups[0] = ((int)gfx->top->m_bitGroups[0] & ~0xC) | 4;
+        break;
+    case 0x180000:
+        draw = 1;
+        gfx->top->m_bitGroups[0] |= 0xC;
+        break;
+    default:
+        gfx->top->m_bitGroups[0] = (int)gfx->top->m_bitGroups[0] & ~0xC;
+        break;
+    }
+    if (draw) {
+        int tex = patchCopy->m_sTextures[0];
+        gfx->top->m_textureState.m_texid[0] = tex;
+        int tex2 = patchCopy->m_sTextures[1];
+        gfx->top->m_textureState.m_texid[1] = tex2;
+        unsigned int buf = *handle;
+        int64_t* packetCursor = (int64_t*)(buf | 0x30000000);
+        packetCursor[0] = ((int64_t)addr << 32) | 0x50000000;
+        packetCursor[2] = 0x10000001;
+        packetCursor[1] = 0;
+        packetCursor[3] = 0;
+        char* tbl = str_at_HP[kind];
+        int extra = patch->mClip;
+        packetCursor[4] = 0;
+        packetCursor[5] = (int64_t)(*(int*)(tbl + extra * 8 + 0x10) | 0x14000000) << 32;
+        packetCursor += 6;
+        unsigned int next = (unsigned int)packetCursor & 0x0FFFFFFF;
+        *handle = next;
+        sRing_CA70* ring = gfx->ring;
+        sDrawState* rs = gfx->top;
+        if (ring->count < 2600) {
+            rs->m_bitGroups[2] = ((int)rs->m_bitGroups[2] & ~0x1F) | (*(int*)((char*)ring + 0x69CC4) & 0x1F);
+            int key = *(int*)((char*)ring + 0x69CC0);
+            sEnt_CA70* ringEntry = (sEnt_CA70*)((ring->count++ << 7) + ((unsigned int)ring->ents | 0x30000000));
+            ringEntry->rs = *rs;
+            ringEntry->buf = buf;
+            ringEntry->next = next;
+            ringEntry->key = key;
+            ringEntry->flag = 0;
+        }
+        *handle += 0x10;
+        if (doA)
+            cPS2BezierMan_addShinePass(this, cacheEntry, patchCopy, kind, tbl, patch, handle);
+        if (doB)
+            addProjectorPasses(kind, tbl, patch, res, handle);
+    } else {
+        mDeferredPatches[mNumDeferredPatches].mTextures[0] = patchCopy->m_sTextures[0];
+        mDeferredPatches[mNumDeferredPatches].mTextures[1] = patchCopy->m_sTextures[1];
+        mDeferredPatches[mNumDeferredPatches].mLod = kind;
+        mDeferredPatches[mNumDeferredPatches].mVifAddr = addr;
+        mDeferredPatches[mNumDeferredPatches].mpEntry = patch;
+        mNumDeferredPatches++;
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/ps2bezierman", cPS2BezierMan_emitMixedPatch);
+#ifdef SKIP_ASM
+struct sEnt_CE20 {
+    sDrawState rs;                    // 0x00
+    unsigned int buf;               // 0x14
+    unsigned int next;              // 0x18
+    short key;                      // 0x1C
+    short flag;                     // 0x1E
+    char pad_0x20[0x60];
+};
+struct sRing_CE20 {
+    int count;                      // 0x0
+    char pad_0x4[0x7C];
+    sEnt_CE20 ents[1];              // 0x80
+};
+struct sGfx_CE20 {
+    char pad_0x0[0xE84];
+    sDrawState* top;                  // 0xE84
+    char pad_0xE88[0x18F0 - 0xE88];
+    sRing_CE20* ring;               // 0x18F0
+};
+extern sGfx_CE20* cGraphicsMan_TheGraphicsMan_CE20 __asm__("cGraphicsMan_TheGraphicsMan");
+struct sTex_CE20 {
+    int addr;
+    int pad;
+};
+extern sTex_CE20 cPS2BezierMan_mixedPatchProgramTable[];
+
+/**
+ * Emits one cached mixed-LOD patch into the frame's packet stream (always immediately; mixed patches are never
+ * deferred).
+ *
+ * Works like cPS2BezierMan_emitUniformPatch with the 8x8 programs (cPS2BezierMan_mixedPatchProgramTable): copies the patch record to the scratchpad, sets the
+ * texture ids from +0x1A0/+0x1A2 and the draw-state bits from flags 0x180000, and decides the shine pass (flags
+ * 0x600000, debug switch cRenderToggles::m_DisablePatchReflection) and the projector pass
+ * (cPS2BezierMan_testProjectiveTextureHits, debug switch cRenderToggles::m_DisablePatchShadow). When @p edgeLods is
+ * not null it first uploads its four bytes as one V4-8 element to VU address 0xD0 and the 16 control-point
+ * quadwords at +0x40 of the patch record (by DMA reference) to 0xC0. Then it writes the call to the cached packet
+ * (mVifCachePos[2] + sub * 256) and an MSCAL, registers the packet in the draw ring (fewer than 2600 records) and runs
+ * cPS2BezierMan_addShinePass and cPS2BezierMan_addProjectorPasses as enabled.
+ *
+ * @param sub  the cache entry index
+ * @param patch  the queued patch entry (record pointer, program index)
+ * @param edgeLods  the four edge LODs to upload, or null
+ * @param handle  the packet write cursor, advanced past what is written
+ */
+// PORT: uncached (0x30000000) pointers held in int.
+void cPS2BezierMan::emitMixedPatch(int sub, tBezierMixedPatchEntry* patch, const unsigned char* edgeLods,
+                                   unsigned int* handle)
+{
+    sBezierCacheRecord* cacheEntry = &mPatchCache.mCacheRecord[kPatchLod_8x8][sub];
+    tPatchRecord* patchCopy = (tPatchRecord*)scratchpad_loadSpareArea(patch->mpPatch, 432, 2);
+    sGfx_CE20* gfx = cGraphicsMan_TheGraphicsMan_CE20;
+    unsigned int addr = (unsigned int)mVifCachePos[kPatchLod_8x8] + (sub << 8);
+    int doA = (patchCopy->m_iFlags & 0x600000) != 0;
+    if (doA) {
+        if (cRenderToggles::m_DisablePatchReflection != 0)
+            doA = 0;
+    }
+    int res = testProjectiveTextureHits(patchCopy);
+    int doB = res != 0;
+    if (cRenderToggles::m_DisablePatchShadow != 0)
+        doB = 0;
+    int tex = patchCopy->m_sTextures[0];
+    gfx->top->m_textureState.m_texid[0] = tex;
+    int tex2 = patchCopy->m_sTextures[1];
+    gfx->top->m_textureState.m_texid[1] = tex2;
+    switch (patchCopy->m_iFlags & 0x180000) {
+    case 0x80000:
+        gfx->top->m_bitGroups[0] = ((int)gfx->top->m_bitGroups[0] & ~0xC) | 8;
+        break;
+    case 0x100000:
+        gfx->top->m_bitGroups[0] = ((int)gfx->top->m_bitGroups[0] & ~0xC) | 4;
+        break;
+    case 0x180000:
+        gfx->top->m_bitGroups[0] |= 0xC;
+        break;
+    default:
+        gfx->top->m_bitGroups[0] = (int)gfx->top->m_bitGroups[0] & ~0xC;
+        break;
+    }
+    unsigned int buf = *handle;
+    int64_t* packetCursor = (int64_t*)(buf | 0x30000000);
+    if (edgeLods) {
+        packetCursor[0] = 0x10000002;
+        packetCursor[1] = 0;
+        packetCursor[2] = ((int64_t)*(const int*)edgeLods << 32) | 0x6E0180D0; // the four bytes as one word
+        packetCursor[3] = 0;
+        packetCursor[4] = 0;
+        packetCursor[5] = (int64_t)0x6C1080C0 << 32;
+        packetCursor[6] = ((int64_t)((int)patch->mpPatch + 0x40) << 32) | 0x30000010;
+        packetCursor[7] = 0;
+        packetCursor += 8;
+    }
+    packetCursor[0] = ((int64_t)addr << 32) | 0x50000000;
+    packetCursor[2] = 0x10000001;
+    packetCursor[1] = 0;
+    packetCursor[3] = 0;
+    sTex_CE20* tbl = cPS2BezierMan_mixedPatchProgramTable;
+    int extra = patch->mClip;
+    packetCursor[4] = 0;
+    packetCursor[5] = (int64_t)(cPS2BezierMan_mixedPatchProgramTable[extra + 2].addr | 0x14000000) << 32;
+    packetCursor += 6;
+    unsigned int next = (unsigned int)packetCursor & 0x0FFFFFFF;
+    *handle = next;
+    sRing_CE20* ring = gfx->ring;
+    sDrawState* rs = gfx->top;
+    if (ring->count < 2600) {
+        rs->m_bitGroups[2] = ((int)rs->m_bitGroups[2] & ~0x1F) | (*(int*)((char*)ring + 0x69CC4) & 0x1F);
+        int key = *(int*)((char*)ring + 0x69CC0);
+        sEnt_CE20* ringEntry = (sEnt_CE20*)((ring->count++ << 7) + ((unsigned int)ring->ents | 0x30000000));
+        ringEntry->rs = *rs;
+        ringEntry->buf = buf;
+        ringEntry->next = next;
+        ringEntry->key = key;
+        ringEntry->flag = 0;
+    }
+    *handle += 0x10;
+    if (doA)
+        cPS2BezierMan_addShinePass(this, cacheEntry, patchCopy, kPatchLod_8x8, (char*)tbl, patch, handle);
+    if (doB)
+        addProjectorPasses(kPatchLod_8x8, tbl, patch, res, handle);
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/ps2bezierman", cPS2BezierMan_addShinePass);
+#ifdef SKIP_ASM
+#include "fakematch.h"
+#include "render/graphicsman.h"
+struct sEnt_D168 {
+    sDrawState rs;                    // 0x00
+    unsigned int buf;               // 0x14
+    unsigned int next;              // 0x18
+    short key;                      // 0x1C
+    short flag;                     // 0x1E
+    char pad_0x20[0x60];
+};
+struct sRing_D168 {
+    int count;                      // 0x0
+    char pad_0x4[0x7C];
+    sEnt_D168 ents[1];              // 0x80
+};
+// PORT: PS2-only VU0 inline asm (4x4 matrix copy).
+static inline void CopyMat_D168(void* d, const void* src)
+{
+#if EE_INLINE_ASM
+    __asm__ __volatile__(
+        "lqc2      $vf1, 0x0(%1)\n"
+        "lqc2      $vf2, 0x10(%1)\n"
+        "lqc2      $vf3, 0x20(%1)\n"
+        "lqc2      $vf4, 0x30(%1)\n"
+        "sqc2      $vf1, 0x0(%0)\n"
+        "sqc2      $vf2, 0x10(%0)\n"
+        "sqc2      $vf3, 0x20(%0)\n"
+        "sqc2      $vf4, 0x30(%0)\n"
+        :
+        : "r"(d), "r"(src)
+        : "memory");
+#else
+    *(t4Matrix*)d = *(t4Matrix*)src;
+#endif /* EE_INLINE_ASM */
+}
+
+struct sProg_D168 { int addr; int size; };
+struct sPatch_D168 { void* obj; int extra; };
+extern cPS2GraphicsMan* cGraphicsMan_TheGraphicsMan_D168 __asm__("cGraphicsMan_TheGraphicsMan");
+
+static inline void QueueRecord_D168(cPS2GraphicsMan* gfx, unsigned int buf, unsigned int next, int flag)
+{
+    sRing_D168* ring = ((sRing_D168*)gfx->mpDeferMan);
+    sDrawState* rs = (gfx->m_pCurrentDrawState);
+    if (ring->count < 0xA28) {
+        int lyr = *(int*)((char*)ring + 0x69CC4) & 0x1F;
+        rs->m_bitGroups[2] = (((int)rs->m_bitGroups[2]) & ~0x1F) | lyr;
+        int key = *(int*)((char*)ring + 0x69CC0);
+        sEnt_D168* e = (sEnt_D168*)((ring->count++ << 7) + ((unsigned int)ring->ents | 0x30000000));
+        e->rs = *rs;
+        e->buf = buf;
+        e->next = next;
+        e->key = key;
+        e->flag = flag;
+    }
+}
+
+// FAKEMATCH: register pin `register long k FM_REG("$8") = 0x20000000; p[8] = k;` (fakematch.h) breaks the local-alloc tie between the
+// GIF tag constant 0x20000000 and the CopyMat source `s + 0x360` (retail: a4 / a2, ours swapped); plain form 99.81%.
+// Byte-identical and behaves like the plain form; replace it when an honest spelling matches.
+// PORT: builds a DMA/VIF packet in uncached (0x30000000) memory; addresses held in int and packed into 64-bit words.
+extern "C" void cPS2BezierMan_addShinePass_impl(void* self, void* patch, void* obj, int type, char* progs, void* prog, unsigned int* handle) __asm__("cPS2BezierMan_addShinePass");
+/**
+ * Adds the shine (specular) pass for one patch: a pushed draw state, the patch's vectors and the shine matrix, and the
+ * shine program.
+ *
+ * Pushes a copy of the current draw state. The vector array comes from the table at +0x1C4/+0x1C8/+0x1CC for @p type
+ * (0xC0, 432 or 0x300 bytes per patch, indexed by the word at +8 of @p patch). Sets texture 0 to none and texture 1 to
+ * the halfword at +0x1A4 of @p obj, or the graphics manager's mSpecTexID when that is negative; sets bits 0x30 of word
+ * 0 and the blend field of word 1 (0x880 with flag 0x400000 at +0xC, else 0x100). The packet unpacks the n * n V3-32
+ * vectors to VU address 0x40, the shine matrix at +0x360 (built by cPS2BezierMan_DrawPatches) to 0x80 and ends with an
+ * MSCAL of the program from
+ * @p progs[extra + 8]. It is registered in the draw ring with flag 1 (fewer than 2600 records), then the draw state is
+ * popped.
+ *
+ * @param patch  the patch-cache entry whose word at +8 selects the vector data
+ * @param obj  the patch record (scratchpad copy)
+ * @param type  the LOD list: 0 = 4x4, 1 = 6x6, 2 = 8x8
+ * @param progs  the microprogram address table for the list
+ * @param prog  the queued patch entry, whose extra index selects the program
+ * @param handle  the packet write cursor, advanced past what is written
+ */
+extern "C" void cPS2BezierMan_addShinePass_impl(void* self, void* patch, void* obj, int type, char* progs, void* prog, unsigned int* handle)
+{
+    char* manager = (char*)self;
+    cPS2GraphicsMan* gfx = cGraphicsMan_TheGraphicsMan_D168;
+    (gfx->m_pCurrentDrawState)[1] = (gfx->m_pCurrentDrawState)[0];
+    (*(sDrawState**)&gfx->m_pCurrentDrawState)++;
+    int idx = *(int*)((char*)patch + 8);
+    int vecDataAddr;
+    switch (type) {
+    case 0:
+        vecDataAddr = *(int*)(manager + 0x1C4) + idx * 0xC0;
+        break;
+    case 1:
+        vecDataAddr = *(int*)(manager + 0x1C8) + idx * 432;
+        break;
+    case 2:
+        vecDataAddr = *(int*)(manager + 0x1CC) + idx * 0x300;
+        break;
+    default:
+        vecDataAddr = 0;
+        break;
+    }
+    (gfx->m_pCurrentDrawState)->m_textureState.m_texid[0] = -1;
+    int tex = *(short*)((char*)obj + 0x1A4);
+    if (tex < 0) {
+        tex = gfx->mSpecTexID;
+    }
+    (gfx->m_pCurrentDrawState)->m_textureState.m_texid[1] = tex;
+    (*(int*)&(gfx->m_pCurrentDrawState)->m_bitGroups[0]) |= 0x30;
+    if (*(int*)((char*)obj + 0xC) & 0x400000) {
+        (gfx->m_pCurrentDrawState)->m_bitGroups[1] = (((int)(gfx->m_pCurrentDrawState)->m_bitGroups[1]) & ~0xF80) | 0x880;
+    } else {
+        (gfx->m_pCurrentDrawState)->m_bitGroups[1] = (((int)(gfx->m_pCurrentDrawState)->m_bitGroups[1]) & ~0xF80) | 0x100;
+    }
+    int n = type * 2 + 4;
+    int nn = n * n;
+    unsigned int buf = *handle;
+    long* packetCursor = (long*)(buf | 0x30000000);
+    packetCursor[0] = 0x10000001;
+    packetCursor[1] = 0;
+    packetCursor[2] = 0x4040404020000000;
+    packetCursor[3] = (unsigned long)(unsigned int)((nn << 16) | 0x78008040) << 32;
+    packetCursor[4] = (((nn * 3) >> 2) | 0x30000000) | ((long)vecDataAddr << 32);
+    packetCursor[5] = 0;
+    packetCursor[6] = 0x10000006;
+    packetCursor[7] = 0;
+    register long k FM_REG("$8") = 0x20000000;
+    packetCursor[8] = k;
+    packetCursor[9] = (long)0x6C048080 << 32;
+    CopyMat_D168(packetCursor + 10, manager + 0x360);
+    int extra = ((sPatch_D168*)prog)->extra;
+    packetCursor[18] = 0;
+    packetCursor[19] = (long)(((sProg_D168*)progs)[extra + 8].addr | 0x14000000) << 32;
+    packetCursor += 20;
+    unsigned int next = (unsigned int)packetCursor & 0x0FFFFFFF;
+    *handle = next;
+    QueueRecord_D168(gfx, buf, next, 1);
+    *handle += 0x10;
+    (*(sDrawState**)&gfx->m_pCurrentDrawState)--;
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/ps2bezierman", cPS2BezierMan_addProjectorPasses);
+#ifdef SKIP_ASM
+struct sEnt_D448 {
+    sDrawState rs;                    // 0x00
+    unsigned int buf;               // 0x14
+    unsigned int next;              // 0x18
+    short key;                      // 0x1C
+    short flag;                     // 0x1E
+    char pad_0x20[0x60];
+};
+struct sRing_D448 {
+    int count;                      // 0x0
+    char pad_0x4[0x7C];
+    sEnt_D448 ents[1];              // 0x80
+};
+struct sPatch_D448 {
+    void* obj;
+    int extra;
+};
+struct sTex_D448 {
+    int addr;
+    int pad;
+};
+
+static inline int Tex_D448(tProjTexInfo* l)
+{
+    return l->mShdwTexID;
+}
+
+static inline void QueueRecord_D448(cPS2GraphicsMan* gfx, unsigned int buf, unsigned int next, int flag)
+{
+    sRing_D448* ring = ((sRing_D448*)gfx->mpDeferMan);
+    sDrawState* rs = (gfx->m_pCurrentDrawState);
+    if (ring->count < 0xA28) {
+        int lyr = *(int*)((char*)ring + 0x69CC4) & 0x1F;
+        rs->m_bitGroups[2] = (((int)rs->m_bitGroups[2]) & ~0x1F) | lyr;
+        int key = *(int*)((char*)ring + 0x69CC0);
+        sEnt_D448* e = (sEnt_D448*)((ring->count++ << 7) + ((unsigned int)ring->ents | 0x30000000));
+        e->rs = *rs;
+        e->buf = buf;
+        e->next = next;
+        e->key = key;
+        e->flag = flag;
+    }
+}
+
+/**
+ * Adds one projector pass per projective texture whose bit is set in @p mask.
+ *
+ * For each projective texture i below mNumShdw with bit i set, binds its texture id (tProjTexInfo unk_94) as
+ * texture 1, sets bits 0x30 of the draw state's word 0, and writes a packet that unpacks the info's unk_50 matrix to VU
+ * address 0x80 and runs the program from @p tbl[extra + 6] (MSCAL), registering it in the draw ring with flag 1 (fewer
+ * than 2600 records).
+ *
+ * @param kind  unused
+ * @param tbl  the microprogram address table for the patch's list
+ * @param patch  the queued patch entry, whose extra index selects the program
+ * @param mask  one bit per projective texture to apply (cPS2BezierMan_testProjectiveTextureHits's result)
+ * @param handle  the packet write cursor, advanced past what is written
+ */
+// PORT: uncached (0x30000000) pointers held in int; PS2-only VU0 asm.
+// One projector pass per light whose bit is set in mask: UNPACK the light matrix, then MSCAL the patch program.
+void cPS2BezierMan::addProjectorPasses(int kind, void* tbl, void* patch, int mask, unsigned int* handle)
+{
+    cPS2GraphicsMan* gfx = cGraphicsMan_TheGraphicsMan;
+    sTex_D448* programTable = (sTex_D448*)tbl;
+    int extra = ((sPatch_D448*)patch)->extra;
+    unsigned int i;
+    for (i = 0; i < ((unsigned int)gfx->mNumShdw); i++) {
+        tProjTexInfo* projTex = &((&gfx->mProjTextures[0]))[i];
+        if ((mask >> i) & 1) {
+            unsigned int buf = *handle;
+            (gfx->m_pCurrentDrawState)->m_textureState.m_texid[1] = Tex_D448(projTex);
+            int64_t* packetCursor = (int64_t*)(buf | 0x30000000);
+            (gfx->m_pCurrentDrawState)->m_bitGroups[0] = (((int)(gfx->m_pCurrentDrawState)->m_bitGroups[0]) & ~0x30) | 0x30;
+            packetCursor[0] = 0x10000006;
+            packetCursor[1] = 0;
+            packetCursor[2] = 0x20000000;
+            packetCursor[3] = (int64_t)0x6C048080 << 32;
+            Mat4CopyVolatile(packetCursor + 4, &(*(&projTex->mShdwProjMat)));
+            packetCursor[12] = 0;
+            packetCursor[13] = (int64_t)(programTable[extra + 6].addr | 0x14000000) << 32;
+            packetCursor += 14;
+            unsigned int next = (unsigned int)packetCursor & 0x0FFFFFFF;
+            *handle = next;
+            QueueRecord_D448(gfx, buf, next, 1);
+            *handle += 0x10;
+        }
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/ps2bezierman", cPS2BezierMan_invokeClearPatches);
+#ifdef SKIP_ASM
+/**
+ * Calls the virtual ClearPatches (slot 17: cPS2BezierMan_ClearPatches, which empties the patch queues).
+ *
+ * cPS2BezierMan_Init calls it after setting up the caches.
+ */
+void cPS2BezierMan::invokeClearPatches()
+{
+    ClearPatches();
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/ps2bezierman", func_0038D660__FPv);
+#ifdef SKIP_ASM
+/**
+ * Does nothing (an empty stub); cPS2BezierMan_Purge calls it first.
+ */
+void func_0038D660(void* self)
+{
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/ps2bezierman", vu0_advanceRandom1);
+#ifdef SKIP_ASM
+/**
+ * Seeds the VU0 random-number register from *@p seed and stores the next random value back in *@p seed.
+ *
+ * Loads the float bits into VF3, runs vrinit R and vrnext.x, and writes VF3.x back; vrnext gives a float in [1, 2) with
+ * random mantissa bits. No caller references it in this build.
+ *
+ * @param seed  the seed in, the new random value out
+ */
+// PORT: PS2-only VU0 random-number unit (R register); the PC port needs a C PRNG.
+extern "C" void vu0_advanceRandom1(float* seed)
+{
+    float rngState = *seed;
+#if EE_INLINE_ASM
+    __asm__ __volatile__(
+        "qmtc2.ni  %0, $vf3\n"
+        "vrinit    R, $vf3x\n"
+        "vrnext.x  $vf3, R\n"
+        "qmfc2.ni  %0, $vf3\n"
+        : "=r"(rngState)
+        : "0"(rngState));
+#else
+    rngState = Vu0RandomNext(rngState);
+#endif /* EE_INLINE_ASM */
+    *seed = rngState;
+}
+#endif
+
+//100%
+INCLUDE_ASM("render/ps2bezierman", cPS2BezierMan_addSnowSparklePass);
+#ifdef SKIP_ASM
+struct sQuad_D690 { int64_t lo; int64_t hi; } __attribute__((aligned(16)));
+struct sEnt_D690 {
+    sDrawState rs;                    // 0x00
+    unsigned int buf;               // 0x14
+    unsigned int next;              // 0x18
+    short key;                      // 0x1C
+    short flag;                     // 0x1E
+    char pad_0x20[0x60];
+};
+struct sRing_D690 {
+    int count;                      // 0x0
+    char pad_0x4[0x7C];
+    sEnt_D690 ents[1];              // 0x80
+};
+extern char D_1460[];
+extern "C" char* cPS2ScratchPad_claimBuffer(void* self, unsigned int addr, int size, int flags);
+
+static inline void CopyQuads_D690(char** pp, sQuad_D690* src, int n)
+{
+    sQuad_D690* d = (sQuad_D690*)*pp;
+    sQuad_D690* end = d + n;
+    while (d != end) {
+        *d++ = *src++;
+    }
+    *pp = (char*)d;
+}
+
+/**
+ * Adds the snow-sparkle pass for one patch whose record has flag 0x800000, with a sparkle count from its size.
+ *
+ * The count is the squared diagonal of the patch's bounding box (+0x158..+0x16C) times
+ * cDetailSystem::m_PS2SparkleCount * 3.333e-7 times m_SnowSparkleDensity[6] of the graphics manager, halved when the
+ * entry's level at +8 is below 2 (never the case from cPS2BezierMan_drawSnowSparkles, which only passes LOD-2
+ * entries); nothing is drawn when it is not positive. The count goes into the
+ * word at +0x43C (mSparkleCount). The packet (opened and closed with cPS2ScratchPad_claimBuffer /
+ * cPS2ScratchPad_flushBufferTo on SPRMan) unpacks 22 V4-32
+ * quadwords to VU address 0: the 16 control points at +0x40 of the record, the effect matrix at +0x3E0 and the two
+ * quadwords at +0x420 that cPS2BezierMan_DrawPatches fills (colour 128 and
+ * cDetailSystem::m_PS2SparkleSize..cDetailSystem::m_PS2MaxSparkleSize, then the count),
+ * then MSCALs the program at D_1460 and flushes. It is registered in the draw ring with flag 0 (fewer than 2600
+ * records).
+ *
+ * @param obj  the patch record (scratchpad copy)
+ * @param patch  the queued patch entry
+ * @param handle  the packet write cursor, set to the end of the packet plus 0x10
+ */
+// PORT: uncached (0x30000000) pointers and VU microprogram addresses held in int.
+void cPS2BezierMan::addSnowSparklePass(void* obj, tBezierPatchEntry* patch, unsigned int* handle)
+{
+    tPatchRecord* patchRec = (tPatchRecord*)obj;
+    if ((patchRec->m_iFlags & 0x800000) == 0) {
+        return;
+    }
+    t3Vector boxDiagonal;
+    boxDiagonal.z = patchRec->m_fvMin.m[2] - patchRec->m_fvMax.m[2];
+    cPS2GraphicsMan* gfx = cGraphicsMan_TheGraphicsMan;
+    boxDiagonal.x = patchRec->m_fvMin.m[0] - patchRec->m_fvMax.m[0];
+    boxDiagonal.y = patchRec->m_fvMin.m[1] - patchRec->m_fvMax.m[1];
+    int n = (int)((boxDiagonal.x * boxDiagonal.x + boxDiagonal.y * boxDiagonal.y + boxDiagonal.z * boxDiagonal.z)
+            * (cDetailSystem::m_PS2SparkleCount * 3.3333333249174757e-07f) * gfx->m_SnowSparkleDensity[6]);
+    if (patch->mLod < 2) {
+        n /= 2;
+    }
+    if (n <= 0) {
+        return;
+    }
+    unsigned int buf = *handle;
+    char* packetCursor = cPS2ScratchPad_claimBuffer(SPRMan, buf, -1, 0);
+    ((int64_t*)packetCursor)[0] = 0x10000018;
+    ((int64_t*)packetCursor)[1] = 0;
+    ((int64_t*)packetCursor)[2] = 0;
+    ((int64_t*)packetCursor)[3] = (int64_t)0x6C168000 << 32;
+    mSparkleCount = n;
+    packetCursor += 0x20;
+    CopyQuads_D690(&packetCursor, (sQuad_D690*)(&patchRec->m_fBm0[0][0]), 16);
+    CopyQuads_D690(&packetCursor, (sQuad_D690*)&mSparkleMatrix, 4);
+    CopyQuads_D690(&packetCursor, (sQuad_D690*)&mSparkleColour, 2); // the colour, then the sizes and the count
+    ((int64_t*)packetCursor)[0] = (int64_t)(((unsigned int)D_1460 >> 3) | 0x14000000) << 32;
+    ((int64_t*)packetCursor)[1] = (int64_t)0x11000000 << 32;
+    packetCursor += 0x10;
+    unsigned int next = ((cPS2ScratchPad*)SPRMan)->flushBufferTo(packetCursor, 4);
+    *handle = next;
+    sRing_D690* ring = ((sRing_D690*)gfx->mpDeferMan);
+    sDrawState* rs = (gfx->m_pCurrentDrawState);
+    if (ring->count < 2600) {
+        rs->m_bitGroups[2] = (((int)rs->m_bitGroups[2]) & ~0x1F) | (*(int*)((char*)ring + 0x69CC4) & 0x1F);
+        int key = *(int*)((char*)ring + 0x69CC0);
+        sEnt_D690* ringEntry = (sEnt_D690*)((ring->count++ << 7) + ((unsigned int)ring->ents | 0x30000000));
+        ringEntry->rs = *rs;
+        ringEntry->buf = buf;
+        ringEntry->next = next;
+        ringEntry->key = key;
+        ringEntry->flag = 0;
+    }
+    *handle += 0x10;
+}
+#endif
+
+//100% - objdiff report; single-function view differs only in a relocation name
+INCLUDE_ASM("render/ps2bezierman", cPS2BezierMan_drawSnowSparkles);
+#ifdef SKIP_ASM
+/**
+ * Runs the snow-sparkle pass (cPS2BezierMan_addSnowSparklePass) over the 8x8 patches and the mixed patches with an LOD-8 edge.
+ *
+ * Returns at once when the debug switch cRenderToggles::m_DisableSparkles is set. Otherwise pushes a copy of the draw
+ * state, binds _EffectTexMap[m_SnowSparkleTextureId[6]] as its texture, sets the sparkle blend and state bits,
+ * refreshes the matrices with cPS2GraphicsMan_computeMatrices when mMatricesValid is 0, then copies each patch record
+ * to the scratchpad (scratchpad_loadSpareArea) and adds its pass; finally pops the draw state. Called at the end of
+ * cPS2BezierMan_DrawPatches.
+ *
+ * @param packetHandle  the packet write cursor
+ */
+void cPS2BezierMan::drawSnowSparkles(unsigned int* packetHandle)
+{
+    if (cRenderToggles::m_DisableSparkles != 0) {
+        return;
+    }
+    cPS2GraphicsMan* ctx = cGraphicsMan_TheGraphicsMan;
+    ctx->m_pCurrentDrawState[1] = ctx->m_pCurrentDrawState[0];
+    sDrawState* savedState = ctx->m_pCurrentDrawState;
+    ctx->m_pCurrentDrawState = savedState + 1;
+    int tex = ctx->_EffectTexMap[ctx->m_SnowSparkleTextureId[6]];
+    savedState[1].m_textureState.m_texid[0] = tex;
+    ctx->m_pCurrentDrawState->m_bitGroups[1] = (((int)ctx->m_pCurrentDrawState->m_bitGroups[1]) & ~0x7C) | 0x54;
+    ctx->m_pCurrentDrawState->m_bitGroups[2] = (((int)ctx->m_pCurrentDrawState->m_bitGroups[2]) & ~0x3E0) | 0x80;
+    ctx->m_pCurrentDrawState->m_bitGroups[1] = (((int)ctx->m_pCurrentDrawState->m_bitGroups[1]) & 0xFE7FFFFF) | 0x800000;
+    ctx->m_pCurrentDrawState->m_bitGroups[1] = (((int)ctx->m_pCurrentDrawState->m_bitGroups[1]) & 0xFFCFFFFF) | 0x300000;
+    ctx->m_pCurrentDrawState->m_bitGroups[1] = (((int)ctx->m_pCurrentDrawState->m_bitGroups[1]) & 0xFFF00FFF) | 0x5C000;
+    ctx->m_pCurrentDrawState->m_bitGroups[1] = (((int)ctx->m_pCurrentDrawState->m_bitGroups[1]) & 0xFFBFFFFF) | 0x400000;
+    if (ctx->mMatricesValid == 0) {
+        ctx->computeMatrices();
+    }
+    ctx->m_pCurrentDrawState->m_bitGroups[0] = (((int)ctx->m_pCurrentDrawState->m_bitGroups[0]) & ~0x3C0) | 0x100;
+    ctx->m_pCurrentDrawState->m_bitGroups[3] = ((int)ctx->m_pCurrentDrawState->m_bitGroups[3]) & 0xC0000000;
+    ctx->m_pCurrentDrawState->m_bitGroups[1] = (((int)ctx->m_pCurrentDrawState->m_bitGroups[1]) & ~3) | 2;
+    ctx->m_pCurrentDrawState->m_bitGroups[2] = ((int)ctx->m_pCurrentDrawState->m_bitGroups[2]) & 0xE00003FF;
+    for (int i = 0; i < mNum8x8Patches; i++) {
+        tBezierPatchEntry* patchEntry = &((&m8x8Patches[0]))[i];
+        addSnowSparklePass(
+                scratchpad_loadSpareArea(patchEntry->mpPatch, 432, 2), (tBezierPatchEntry*)patchEntry, packetHandle);
+    }
+    for (int i = 0; i < mNumMixedPatches; i++) {
+        tBezierMixedPatchEntry* patchEntry = &mMixedPatches[i];
+        if (patchEntry->mLod > 0) {
+            addSnowSparklePass(scratchpad_loadSpareArea(patchEntry->mpPatch, 432, 2), (tBezierPatchEntry*)patchEntry,
+                          packetHandle);
+        }
+    }
+    ctx->m_pCurrentDrawState--;
+}
+#endif
