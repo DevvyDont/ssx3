@@ -210,7 +210,7 @@ class Func:
                 if d == 0:
                     break
         head, self.params_text = s[:k].strip(), s[k + 1:-1].strip()
-        m = re.search(r"(\boperator\s*(?:\(\)|\[\]|[^\s\w(]+))$", head) or re.search(r"([\w:~]+)$", head)
+        m = re.search(r"((?:\b\w+::)?\boperator\s*(?:\(\)|\[\]|[^\s\w(]+))$", head) or re.search(r"([\w:~]+)$", head)
         if not m:
             raise Unsupported("function name not found: " + head[-40:])
         self.name = re.sub(r"\s+", "", m.group(1))
