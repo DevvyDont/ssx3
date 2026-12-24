@@ -46,6 +46,7 @@ class cRiderAnim;
 struct cAirPredictor;
 struct sVec4;
 struct sXf_LP;
+struct tBoundBox;                    // world/worldview.h
 
 struct cAttachedEmitterFX;          // visualfx/attachedemitterfx.h
 struct cFocusBox;                   // ai/focusbox.h
@@ -74,12 +75,18 @@ enum {
     kRiderVt_vibrationUpdate = 19
 };
 
-// One of cRider's 19 smoothed channels at 0x1F0 (cRider_OnStartObjectUse initialises {cur, rate, target}).
-struct sRiderChannel {
+// A value that slides towards a target by at most `rate` a frame.
+struct cSlider {
     float cur;
     float rate;
     float target;
+
+    // Jumps to v and stays there.
+    void Set(float v) { target = v; cur = v; rate = 0.0f; }
+    // Slides toward v by newRate a frame from now on.
+    void RateSlide(float v, float newRate) { target = v; rate = newRate; }
 };
+typedef cSlider sRiderChannel; // the old name
 
 // One per rider in the race, indexed by the *other* rider's mAIIndex (cRider_checkOpponentCollisions: rider-vs-rider contact and shove
 // timing). 6 of them fill cRider 0x000-0x0D8 exactly: a fixed 6-rider table (docs/subsystems/riders-cap.md).
@@ -306,6 +313,17 @@ CHECK_OFFSET(tRiderLoadList, MdlLoadNum, 0x2940);
 CHECK_OFFSET(tRiderLoadList, TexLoadNum, 0x2944);
 CHECK_SIZE(tRiderLoadList, 0x2948);
 
+// How the rider moves, and what the player controls (cRiderHandler::MotionState, ControlState). On Tour's names; the
+// retail game has them as strings (cRiderHandler_motionStateNames, cRiderHandler_ControlStateNames).
+enum eMotionState {
+    MS_Ground = 0, MS_Air = 1, MS_Wipeout = 2, MS_Static = 3, MS_Railslide = 4, MS_Handplant = 5, MS_Num = 6
+};
+enum eControlState {
+    CS_Cruise = 0, CS_BoardPress = 1, CS_Prewind = 2, CS_Bump = 3, CS_NaturalAir = 4, CS_Spin = 5, CS_Gate = 6,
+    CS_Railslide = 7, CS_Wipeout = 8, CS_Reset = 9, CS_FinishLine = 10, CS_Handplant = 11, CS_UberGrind = 12,
+    CS_Void = 13, CS_Num = 14
+};
+
 // The enums of cRiderState's members, from On Tour's cRiderState (the member's type there).
 // mGlueStrengthLevel: [O] enum eGlueStrengthLevel, names and values; [U] cComputer_setupWarp catches up for 2 / 3 and
 // slows down for 1 / 3.
@@ -398,7 +416,31 @@ struct cRiderState {
                 // must be >= 0 (cRider_isChangeFakieAir)
     /* 0x1A0 */ t4Matrix mMatrix; // [P] rows getSide/getFront/getUp (unshifted) + position; built from mRotation/mPosition
     /* 0x1E0 */ t4Vector mVelocity; // [R] getVelocity (cRider_getVelocity); [P] setVelocity
-    /* 0x1F0 */ sRiderChannel mSlewed[19]; // [X] [U] 19 channels, init by cRider_OnStartObjectUse; .cur of [0],[2],[3],[8] read as lean input
+    // The names are On Tour's, whose cRiderState has the same 19 in this order. mSlewed is the old way to say them.
+    union {
+        /* 0x1F0 */ cSlider mSlewed[19];
+        struct {
+            cSlider Lean;               // [0]
+            cSlider AnimLean;           // [1]
+            cSlider TiltBwd;            // [2]
+            cSlider Brake;              // [3]
+            cSlider Crouch;             // [4]
+            cSlider RailBalance;        // [5]
+            cSlider AnimRailBalance;    // [6]
+            cSlider HandplantBalance;   // [7]
+            cSlider HandplantTilt;      // [8]
+            cSlider RailBoardTolScale;  // [9]
+            cSlider BoardPressInto;     // [10]
+            cSlider BoardPressBal;      // [11]
+            cSlider BoardPressPivot;    // [12]
+            cSlider AirAdjRotFB;        // [13]
+            cSlider AirAdjRotLR;        // [14]
+            cSlider PrewindSpin;        // [15]
+            cSlider PrewindFlip;        // [16]
+            cSlider BoardAlign;         // [17]
+            cSlider KneeOffset;         // [18]
+        };
+    };
     /* 0x2D4 */ unsigned short SurfaceFlags; // [O] SurfaceFlags (placed by its neighbours); [U] = hit object +0xA (cRider_SetNISGroundVectors)
     /* 0x2D6 */ char unk_2D6[0x2];
     /* 0x2D8 */ int mWasFlipped; // = 0x320 on reset (cRider_OnStartObjectUse)
@@ -493,6 +535,17 @@ struct cRiderState {
                                     //   cRider_objectIntersect writes them (its end marker lands in unk_6B8 when
                                     //   all 64 hits differ), cRider_isIntersecting searches them
     /* 0x6B8 */ char unk_6B8[0x8];
+
+    // On Tour has these pairs as one member each: tPose Orientation, tPose BoardOrientation, tBoundBox BoundBox.
+    tPose& getOrientation() { return *(tPose*)&mPosition; }
+    tPose& getBoardOrientation() { return *(tPose*)&mRootPoseOverridePos; }
+    tBoundBox& getBoundBox() { return *(tBoundBox*)&mBoundsMin; }
+    t4Vector getSide() const { return mMatrix.row[0]; }
+    t4Vector getFront() const { return mMatrix.row[1]; }
+    t4Vector getUp() const { return mMatrix.row[2]; }
+
+    // Riding with the other foot forward than the rider's own ([O]).
+    bool getFakie() const { return IsRidingFakie != IsGoofyStance; }
 };
 
 HOST_OWN_LAYOUT(cRiderState); // runtime-only (cRider's base); adjacent bools DidPop / RidingFlexRail
@@ -927,6 +980,12 @@ struct cRider : public cRiderState, public cBeing, public cScriptObjRider {
     int collectWornParts(tBEBoltDef** list) __asm__("cRider_collectWornParts");
     void addPartModelsToLoadList(void** list, int n) __asm__("cRider_addPartModelsToLoadList");
     void addPartTexturesToLoadList(void** list, int n) __asm__("cRider_addPartTexturesToLoadList");
+    void updateBoundBox(t4Vector* pRiderPos) __asm__("cRider_updateBoundBox");
+    void doLegIK(tLegInfo& leg, const tPose& targetFootPose, float frac) __asm__("cRider_doLegIK");
+    void doLeanPoseAdjust(tPose& root) __asm__("cRider_doLeanPoseAdjust");
+    void checkObjectCollisions(const t4Vector* grndNorm) __asm__("cRider_checkObjectCollisions");
+    bool isChangeFakieGround() __asm__("cRider_isChangeFakieGround");
+    bool isChangeFakieAir() __asm__("cRider_isChangeFakieAir");
     void updateLookAnims() __asm__("cRider_updateLookAnims");
     void updateHandlerFX() __asm__("cRider_updateHandlerFX");
     void updateLOD() __asm__("cRider_updateLOD");

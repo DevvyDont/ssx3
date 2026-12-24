@@ -79,16 +79,6 @@ CHECK_OFFSET(tCheatState, m_count, 0x2);
 CHECK_OFFSET(tCheatState, m_misc, 0x3);
 CHECK_SIZE(tCheatState, 0x4);
 
-// eMotionState / eControlState ([O] enum names; [R] cRiderHandler_motionStateNames / ControlStateNames name tables; the ctor stores 6 / 14).
-enum eMotionState {
-    MS_Ground = 0, MS_Air = 1, MS_Wipeout = 2, MS_Static = 3, MS_Railslide = 4, MS_Handplant = 5, MS_Num = 6
-};
-enum eControlState {
-    CS_Cruise = 0, CS_BoardPress = 1, CS_Prewind = 2, CS_Bump = 3, CS_NaturalAir = 4, CS_Spin = 5, CS_Gate = 6,
-    CS_Railslide = 7, CS_Wipeout = 8, CS_Reset = 9, CS_FinishLine = 10, CS_Handplant = 11, CS_UberGrind = 12,
-    CS_Void = 13, CS_Num = 14
-};
-
 // cGroundMotion (cRiderHandler + 0x000, 0x20 bytes): motion state 0 (MS_Ground). Base cGroundMotionState (0x00-0x18,
 // [O] size 0x18).
 struct tSurfData;

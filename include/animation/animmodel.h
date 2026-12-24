@@ -115,6 +115,10 @@ struct cAnimModel {
                                             //     cAnimModel_disableAllParts)
     /* 0x158 */ ulong AnimMinPartsMask;              // another such mask (cAnimModel_addAnimMinPart)
 
+    tPose* getSkelPose() { return (tPose*)bones; }      // one for each bone
+    const tPose& getSkelPose(int bone) const { return ((tPose*)bones)[bone]; }
+    const tQuaternion& getBoneQuaternion(int bone) const { return (const tQuaternion&)localRot[bone]; }
+
     // Methods bound to their retail symbols by asm labels.
     void addModelPartLOD(int lod, char* part, int index) __asm__("cAnimModel_addModelPartLOD");
     int isPartEnabled(int i, int channel) __asm__("cAnimModel_isPartEnabled");

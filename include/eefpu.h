@@ -158,6 +158,28 @@ static inline float DivF(float a, float b)
     return a / b;
 }
 
+// The arcsine and the arctangent are hand-written assembly (bx/math3d); the arccosine goes through the arcsine.
+extern "C" float func_0031C128(float x);
+extern "C" float func_0031C228(float x);
+
+/** The arcsine of x, in radians. */
+static inline float ASinF(float x)
+{
+    return func_0031C128(x);
+}
+
+/** The arccosine of x, in radians. */
+static inline float ACosF(float x)
+{
+    return 1.5707964f - func_0031C128(x);
+}
+
+/** The arctangent of x, in radians. */
+static inline float ATanF(float x)
+{
+    return func_0031C228(x);
+}
+
 /**
  * DivF where the PS2 object must not move: the PS2 build expands to the plain `(a) / (b)` expression, so its code
  * is the original division's; the host calls DivF. An inline call evaluates a macro argument once, which can move
@@ -168,5 +190,25 @@ static inline float DivF(float a, float b)
 #else
 #define DIVF_EXPR(a, b) ((a) / (b))
 #endif /* HOST */
+
+/** The angle of the direction (x, y), in radians: -pi to pi, 0 for (0, 0). */
+static inline float ATan2F(float y, float x)
+{
+    if (x == 0.0f) {
+        if (y == 0.0f)
+            return y;
+        if (y >= 0.0f)
+            return 1.5707964f;
+        return -1.5707964f;
+    }
+    float angle = ATanF(y / x);
+    if (x < 0.0f) {
+        if (y > 0.0f)
+            angle += 3.1415927f;
+        else
+            angle -= 3.1415927f;
+    }
+    return angle;
+}
 
 #endif /* EEFPU_H */

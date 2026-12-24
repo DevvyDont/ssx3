@@ -29,6 +29,12 @@
 #include "bx/memman.h"                  // __builtin_delete (the destructors' delete)
 
 struct cAnimSequencer;
+
+// What each of cRiderAnimBase's six sequencers plays ([O]).
+enum tAIAnimSequencerID {
+    kSEQR_GraftCycle = 0, kSEQR_Graft = 1, kSEQR_Body = 2, kSEQR_HeadRel2nd = 3, kSEQR_TorsoRel2nd = 4,
+    kSEQR_LegsRel2nd = 5, kSEQR_Num = 6
+};
 struct cAnimModel;
 struct cAnimSequence;
 
