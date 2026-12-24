@@ -339,7 +339,11 @@ segments:
       - [0x1b5b08, cpp, sound/icepick/worldtriggermanager]
       - [0x1b7aa0, cpp, sound/icepick/worldsound]
       - [0x1b85d0, cpp, sound/icepick/worldtrigger]
-      - [0x1b93b8, cpp, sound/all_in_one_sound]
+      - [0x1b93b8, cpp, sound/all_in_one_sound_begin]
+
+      - [0x1ba138, cpp, sound/all_in_one_sound]
+
+      - [0x1bbdd0, cpp, sound/all_in_one_sound_end]
       - [0x1bbf08, cpp, worldpainter/worldpainterlayer]
       - [0x1bc100, cpp, worldpainter/worldpainterman]
       - [0x1bd500, cpp, worldpainter/worldpainterquery]

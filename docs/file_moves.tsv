@@ -328,8 +328,10 @@ sound/bankmonitor	sound/musicsys	cMusicSys_OpenStream	0x2B1780	88
 sound/icepick/worldtriggermanager	sound/icepick/worldtriggermanager	WORLDTRIGGERMANAGER_Init__Fv	0x2B4B08	40
 sound/icepick/worldtriggermanager	sound/icepick/worldsound	__11cWorldSound	0x2B6AA0	11
 sound/icepick/worldtriggermanager	sound/icepick/worldtrigger	cAudioOverlapList_update	0x2B75D0	6
-sound/icepick/worldtriggermanager	sound/all_in_one_sound	func_002B83B8	0x2B83B8	3
-bx/seg_1BA100	sound/all_in_one_sound	bxLogPrint	0x2B9100	114
+sound/icepick/worldtriggermanager	sound/all_in_one_sound_begin	func_002B83B8	0x2B83B8	3
+bx/seg_1BA100	sound/all_in_one_sound_begin	bxLogPrint	0x2B9100	1
+bx/seg_1BA100	sound/all_in_one_sound	cSoundSys_GetSoundManager	0x2B9138	111
+bx/seg_1BA100	sound/all_in_one_sound_end	octreeNode_collectType5Items	0x2BADD0	2
 bx/seg_1BA100	worldpainter/worldpainterlayer	cWorldPainterLayer_resolve	0x2BAF08	4
 bx/seg_1BA100	worldpainter/worldpainterman	tWPNameField_operatorNotEqual	0x2BB100	20
 bx/seg_1BA100	worldpainter/worldpainterquery	tWPInGameData_Type	0x2BC500	147
