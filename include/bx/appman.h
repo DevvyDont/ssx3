@@ -91,7 +91,7 @@ struct cAppMan {
     unsigned int getCurrentThreadId() __asm__("cAppMan_getCurrentThreadId");
     void prepause() __asm__("cAppMan_prepause");
     void postpause() __asm__("cAppMan_postpause");
-    void lockThirtyFps(int value) __asm__("cAppMan_lockThirtyFps");
+    void lockThirtyFps(bool value) __asm__("cAppMan_lockThirtyFps");
     int run(cExecutionMan* exec, int ac, char** av) __asm__("cAppMan_run");
     void setNextModule(cAppModule* next) __asm__("cAppMan_setNextModule__FP7cAppManUi");   // [O] signature
     void halt(void (*callback)(void*), void* data) __asm__("cAppMan_halt");

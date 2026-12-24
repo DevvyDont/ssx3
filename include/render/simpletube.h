@@ -44,7 +44,7 @@ struct cSimpleTube : cTube {
     cSimpleTube(int numSegments) __asm__("cSimpleTube_cSimpleTube");
     virtual ~cSimpleTube();                                                         // 1
     virtual void render() __asm__("cSimpleTube_render");                            // 3
-    virtual void setPosition(int index, void* src) __asm__("cSimpleTube_setPosition"); // 5
+    virtual void setPosition(int index, t4Vector& src) __asm__("cSimpleTube_setPosition"); // 5
     void* updateColours() __asm__("cSimpleTube_updateColours");
 };
 

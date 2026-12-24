@@ -28,7 +28,7 @@ INCLUDE_ASM("fe/messagecenter", cFEStateRequestLine_onWidgetCreate);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
-extern "C" int USTR_length(unsigned short* s);
+extern "C" int USTR_length(const unsigned short* s);
 void cMemMan_free(void* p);
 extern "C" void sprintf1(unsigned short* dst, unsigned short* fmt, int n);
 // getDollarString formats a money amount (defined below).
@@ -576,7 +576,7 @@ void cFEStateRequestLine::updatePlayListArrows()
 INCLUDE_ASM("fe/messagecenter", cFEStateRequestLine_updateCurrentlyPlaying);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" int USTR_length(unsigned short* s);
+extern "C" int USTR_length(const unsigned short* s);
 extern "C" int strlen(const char* s);
 void cMemMan_free(void* p);
 extern "C" void sprintf1(unsigned short* dst, unsigned short* fmt, int n);
@@ -656,7 +656,7 @@ void cFEStateRequestLine::updateCurrentlyPlaying()
 INCLUDE_ASM("fe/messagecenter", cFEStateRequestLine_updatePlayListCounter);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" int USTR_length(unsigned short* s);
+extern "C" int USTR_length(const unsigned short* s);
 void cMemMan_free(void* p);
 extern "C" void sprintf1(unsigned short* dst, unsigned short* fmt, int n);
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
@@ -881,7 +881,7 @@ void cFEStateRequestLine::updateFreeSongMarkers()
 INCLUDE_ASM("fe/messagecenter", cFEStateRequestLine_updateHilightedSongInfo);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" int USTR_length(unsigned short* s);
+extern "C" int USTR_length(const unsigned short* s);
 extern "C" int strlen(const char* s);
 void cMemMan_free(void* p);
 extern "C" void sprintf1(unsigned short* dst, unsigned short* fmt, int n);

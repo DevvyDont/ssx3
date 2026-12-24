@@ -162,7 +162,7 @@ INCLUDE_ASM("fe/festatenethelppopup", cFEStateNetHelpPopup_createAndSetDescripti
 #ifdef SKIP_ASM
 void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 void cMemMan_free(void* p);
-extern "C" int USTR_length(unsigned short* s);
+extern "C" int USTR_length(const unsigned short* s);
 extern "C" void strcat1(unsigned short* dst, unsigned short* src);
 
 
@@ -223,7 +223,7 @@ INCLUDE_ASM("fe/festatenethelppopup", cFEStateNetHelpPopup_onGainTransition);
  * @param bFirstTime  nonzero on the first transition
  * @return true
  */
-bool cFEStateNetHelpPopup::onGainTransition(int bFirstTime)
+bool cFEStateNetHelpPopup::onGainTransition(bool bFirstTime)
 {
     if (bFirstTime) {
         if (muiScreenName) {

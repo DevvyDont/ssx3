@@ -121,8 +121,8 @@ struct cFenceNode : public cInstanceNode {
     cFenceNode(int bucket, void* pInst, tMakeFenceData* tdata, tCollideInfo* info);
     cFenceNode(int bucket, void* obj, tMakeFenceData* desc, int flag, float dt);
 #endif
-    void makeNeighbour(tInstanceRecord* obj, int flag) __asm__("cFenceNode_makeNeighbour");
-    void neighbourCollide(int on, float dt) __asm__("cFenceNode_neighbourCollide");
+    void makeNeighbour(tInstanceRecord* obj, bool flag) __asm__("cFenceNode_makeNeighbour");
+    void neighbourCollide(bool on, float dt) __asm__("cFenceNode_neighbourCollide");
     void updateGrid() __asm__("cFenceNode_updateGrid");
     void setupFence() __asm__("cFenceNode_setupFence");
     void setForce(float force) __asm__("cFenceNode_setForce");

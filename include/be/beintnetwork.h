@@ -100,9 +100,9 @@ struct cBENetworkInterface : public cBEInterface {
 
     // Methods bound to their retail symbols by asm labels.
     cBENetworkInterface() __asm__("cBENetworkInterface_cBENetworkInterface");
-    void setIsNetworkGame(int isNetworkGame) __asm__("cBENetworkInterface_setIsNetworkGame");
-    void setIsRankedGame(int isRanked) __asm__("cBENetworkInterface_setIsRankedGame");
-    void setIsHost(int isHost) __asm__("cBENetworkInterface_setIsHost");
+    void setIsNetworkGame(bool isNetworkGame) __asm__("cBENetworkInterface_setIsNetworkGame");
+    void setIsRankedGame(bool isRanked) __asm__("cBENetworkInterface_setIsRankedGame");
+    void setIsHost(bool isHost) __asm__("cBENetworkInterface_setIsHost");
     void setPort(int port) __asm__("cBENetworkInterface_setPort");
     void setClientID(int clientID) __asm__("cBENetworkInterface_setClientID");
     void setHostName(const char* name) __asm__("cBENetworkInterface_setHostName");
@@ -110,14 +110,14 @@ struct cBENetworkInterface : public cBEInterface {
     void setPassword(const char* name) __asm__("cBENetworkInterface_setPassword");
     void setMyCharacterID(int characterID) __asm__("cBENetworkInterface_setMyCharacterID");
     void setOpponentCharacterID(int characterID) __asm__("cBENetworkInterface_setOpponentCharacterID");
-    void setMyStats(tRiderStats* src) __asm__("cBENetworkInterface_setMyStats");
-    void setOpponentStats(tRiderStats* src) __asm__("cBENetworkInterface_setOpponentStats");
+    void setMyStats(const tRiderStats& src) __asm__("cBENetworkInterface_setMyStats");
+    void setOpponentStats(const tRiderStats& src) __asm__("cBENetworkInterface_setOpponentStats");
     void copyProfile(int srcProfile, int destProfile) __asm__("cBENetworkInterface_copyProfile");
     void preInitBE() __asm__("cBENetworkInterface_preInitBE");
     void postInitBE() __asm__("cBENetworkInterface_postInitBE");
     void backupCharProfile(int idx) __asm__("cBENetworkInterface_backupCharProfile");
     void restoreCharProfile(int idx) __asm__("cBENetworkInterface_restoreCharProfile");
-    int getSyncDataSize() __asm__("cBENetworkInterface_getSyncDataSize__FPv");
+    int getSyncDataSize() const __asm__("cBENetworkInterface_getSyncDataSize__FPv");
     void getSyncData(int player, void* data) const __asm__("cBENetworkInterface_getSyncData");
     void setSyncData(int player, void* data) __asm__("cBENetworkInterface_setSyncData");
     void setOpponentAttributes(const unsigned char* attributes) __asm__("cBENetworkInterface_setOpponentAttributes");
@@ -137,7 +137,7 @@ struct cBENetworkInterface : public cBEInterface {
     static void* getHostName() __asm__("cBENetworkInterface_getHostName");
     static void* getGameName() __asm__("cBENetworkInterface_getGameName");
     static void* getPassword() __asm__("cBENetworkInterface_getPassword");
-    static void setNetworkActive(int isActive) __asm__("cBENetworkInterface_setNetworkActive");
+    static void setNetworkActive(bool isActive) __asm__("cBENetworkInterface_setNetworkActive");
     static int getMyCharacterID() __asm__("cBENetworkInterface_getMyCharacterID");
     static int getOpponentCharacterID() __asm__("cBENetworkInterface_getOpponentCharacterID");
     static tRiderStats* getMyStats() __asm__("cBENetworkInterface_getMyStats");

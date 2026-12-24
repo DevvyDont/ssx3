@@ -97,9 +97,9 @@ struct cScreenKeyboard : public cUIScreen {
     void getCursorObjName(int keyIndex, char* dst) __asm__("cScreenKeyboard_getCursorObjName");
     void initScreenKeyboard(cUIScreen* screen) __asm__("cScreenKeyboard_initScreenKeyboard");
     int getCurrentKey() __asm__("cScreenKeyboard_getCurrentKey");
-    void setIncludeNumbers(int includeNumbers) __asm__("cScreenKeyboard_setIncludeNumbers");
-    void setIncludeShift(int includeShift) __asm__("cScreenKeyboard_setIncludeShift");
-    void setIncludeSpace(int includeSpace) __asm__("cScreenKeyboard_setIncludeSpace");
+    void setIncludeNumbers(bool includeNumbers) __asm__("cScreenKeyboard_setIncludeNumbers");
+    void setIncludeShift(bool includeShift) __asm__("cScreenKeyboard_setIncludeShift");
+    void setIncludeSpace(bool includeSpace) __asm__("cScreenKeyboard_setIncludeSpace");
     void cursorRight() __asm__("cScreenKeyboard_cursorRight");
     void cursorLeft() __asm__("cScreenKeyboard_cursorLeft");
     void pressKey() __asm__("cScreenKeyboard_pressKey");

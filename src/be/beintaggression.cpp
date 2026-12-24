@@ -151,7 +151,7 @@ extern cBERaceDB cBELibrary_raceDB;
  * @param iRider2  the rider they are angry at (On Tour iRider2)
  * @param event  the contact (eBEAggBehaviors): 0 mild, 1 moderate, 2 hard, 3 Bertuzzi
  */
-void cBEAggressionInterface::applyAggression(int iRider1, int iRider2, int event)
+void cBEAggressionInterface::applyAggression(int iRider1, int iRider2, eBEAggBehaviors event)
 {
     int profile = cBELibrary_getProfileIndex(iRider1);
     int ca = cBELibrary_getCharacterID(iRider1);
@@ -312,7 +312,7 @@ int cBELibrary_getCharacterID(int);
  *
  * @param stream  the replay frame stream
  */
-void cBEAggressionInterface::writeToReplayFrame(cBxReplayFrame* stream)
+void cBEAggressionInterface::writeToReplayFrame(cReplayFramePtr* stream)
 {
     int n = cBELibrary_raceDB.iNumberRiders;
     stream->write((const char*)&n, 4);
@@ -343,7 +343,7 @@ int cBELibrary_getCharacterID(int);
  *
  * @param stream  the replay frame stream
  */
-void cBEAggressionInterface::readFromReplayFrame(cBxReplayFrame* stream)
+void cBEAggressionInterface::readFromReplayFrame(cReplayFramePtr* stream)
 {
     int n;
     stream->read((char*)&n, 4);

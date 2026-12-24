@@ -59,7 +59,7 @@ struct cOVState_BIGCHALLENGE_START : public cOVState {
     // g++'s own symbol _$_27cOVState_BIGCHALLENGE_START (the retail label renamed)
     virtual ~cOVState_BIGCHALLENGE_START();
     virtual void onCreateScreen() __asm__("cOVState_BIGCHALLENGE_START_onCreateScreen");
-    virtual bool onGainTransition(int gained) __asm__("cOVState_BIGCHALLENGE_START_onGainTransition");
+    virtual bool onGainTransition(bool gained) __asm__("cOVState_BIGCHALLENGE_START_onGainTransition");
     virtual void onWidgetCreate(cUIThing* item) __asm__("cOVState_BIGCHALLENGE_START_onWidgetCreate");
     virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigned int)
         __asm__("cOVState_BIGCHALLENGE_START_onWidgetMenu");

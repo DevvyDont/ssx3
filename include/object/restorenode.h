@@ -44,7 +44,7 @@ struct cRestoreNode : public cInstanceNode {
     virtual ~cRestoreNode();   // g++'s own symbol _$_12cRestoreNode (the retail label renamed)
     cRestoreNode(tInstanceRecord* instRecord) __asm__("cRestoreNode_cRestoreNode");
     cRestoreNode(int bucket, cBxReplayFrame* stream) __asm__("cRestoreNode_cRestoreNode1");
-    virtual void expire(int) __asm__("cRestoreNode_expire__FPv");
+    virtual void expire(bool) __asm__("cRestoreNode_expire__FPv");
     virtual void signal(int, float) __asm__("cRestoreNode_signal__FPv");
     virtual void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cRestoreNode_writeToReplayFrame__FPv");
 };

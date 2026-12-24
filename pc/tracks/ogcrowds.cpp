@@ -242,7 +242,7 @@ void CarAt(Car& c, float d, t4Vector& pos, t4Vector& dir)
     if (d < 0.0f && c.first)
         static_cast<cSplineSegment*>(c.first)->getPos(d, pos, dir, acc);
     else
-        c.spline.getPos(d, &pos, &dir, &acc);
+        c.spline.getPos(d, pos, dir, acc);
     const float n2 = dir.x * dir.x + dir.y * dir.y + dir.z * dir.z;
     const float inv = n2 > 0.0f ? 1.0f / __builtin_sqrtf(n2) : 0.0f;
     dir.x *= inv, dir.y *= inv, dir.z *= inv;

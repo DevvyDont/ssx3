@@ -193,7 +193,7 @@ void cSplineModifier::updateRootTransform()
     float rx = 0.0f;
     float ry = 0.0f;
     float rz = 0.0f;
-    Spline.getPos(OffsetDistance, &Pos, &Dir, &DDir);
+    Spline.getPos(OffsetDistance, Pos, Dir, DDir);
     X2 = Dir.x * Dir.x;
     Y2 = Dir.y * Dir.y;
     t4Vector n = Vec4Normalize(Dir);
@@ -407,7 +407,7 @@ extern "C" void cMultiSplineModifier_setupOverlapSystem(cMultiSplineModifier* se
  * @param desc   the multi-spline data (On Tour const tAddMultiSplineData&)
  * @param model  the instance to copy along the spline (On Tour tInstanceRecord* inst)
  */
-cMultiSplineModifier::cMultiSplineModifier(tAddMultiSplineData* desc, tInstanceRecord* model)
+cMultiSplineModifier::cMultiSplineModifier(const tAddMultiSplineData* desc, tInstanceRecord* model)
 {
     Instance = (tInstanceRecord*)model;
     Spline.SplineId = 0xFFFFFFFF;
@@ -758,7 +758,7 @@ void cMultiSplineModifier::setupOverlapSystem()
 {
     cMultiSplineModifier* self = this;
     char bound[0x20];
-    self->Instance->m_pActiveNode->getBoundBoxInfo((tBoundBox*)bound, &(*(sSub_A5F8*)&self->NumModels).radius);
+    self->Instance->m_pActiveNode->getBoundBoxInfo(*(tBoundBox*)bound, (*(sSub_A5F8*)&self->NumModels).radius);
     sSub_A5F8* sub = (sSub_A5F8*)&self->NumModels;
     for (int i = 1; i < (*(sSub_A5F8*)&self->NumModels).count; i++) {
         t4Vector ext;
@@ -1203,7 +1203,7 @@ void* cMultiSplineModifier::updateNodes()
         float rx = 0.0f;
         float ry = rx;
         float rz = rx;
-        self->Spline.getPos(offsets[i], &pt->Pos, &pt->Dir, &pt->DDir);
+        self->Spline.getPos(offsets[i], pt->Pos, pt->Dir, pt->DDir);
         pt->X2 = pt->Dir.x * pt->Dir.x;
         pt->Y2 = pt->Dir.y * pt->Dir.y;
         if (self->OrientType == kSplineOrient_Heading || self->OrientType == kSplineOrient_HeadingPitch) {
@@ -1353,7 +1353,7 @@ void cMultiSplineModifier::render()
         }
     }
     if (DrawPath != 0) {
-        Spline.draw(&Colour);
+        Spline.draw(Colour);
     }
 }
 #endif

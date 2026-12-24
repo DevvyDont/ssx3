@@ -47,17 +47,18 @@ struct cBENewPlayerInterface : public cBEInterface {
     // Methods bound to their retail symbols by asm labels.
     cBENewPlayerInterface() __asm__("cBENewPlayerInterface_cBENewPlayerInterface__FP25cBENewPlayerInterfaceCtor");
     void defaultCtrl() __asm__("cBENewPlayerInterface_defaultCtrl");
-    int isFirstTimeWC(int index) __asm__("cBENewPlayerInterface_isFirstTimeWC");
+    int isFirstTimeWC(int index) const __asm__("cBENewPlayerInterface_isFirstTimeWC");
     void setIsFirstTimeWC(int index, int value) __asm__("cBENewPlayerInterface_setIsFirstTimeWC");
-    bool isFirstTimeOnTrack(int index, int bit) __asm__("cBENewPlayerInterface_isFirstTimeOnTrack");
-    void setFirstTimeOnTrack(bool flag, int index, int bit) __asm__("cBENewPlayerInterface_setFirstTimeOnTrack");
+    bool isFirstTimeOnTrack(int index, int bit) const __asm__("cBENewPlayerInterface_isFirstTimeOnTrack");
+    void setFirstTimeOnTrack(bool flag, int index, int bit) const __asm__("cBENewPlayerInterface_setFirstTimeOnTrack");
     int hasVisitedPeakWC(int index, int kind) __asm__("cBENewPlayerInterface_hasVisitedPeakWC");
     bool hasPlayedEvent(int index, int locationId, int event) __asm__("cBENewPlayerInterface_hasPlayedEvent");
-    int isPeakLocked(int iProfileIndex, int iCharacterID, int peak) __asm__("cBENewPlayerInterface_isPeakLocked");
-    int isPeakLocked1(int rider, int peak) __asm__("cBENewPlayerInterface_isPeakLocked1");
+    int isPeakLocked(int iProfileIndex, int iCharacterID, int peak) const __asm__("cBENewPlayerInterface_isPeakLocked");
+    int isPeakLocked1(int rider, int peak) const __asm__("cBENewPlayerInterface_isPeakLocked1");
     void setPeakLocked(int index, int kind, int value) __asm__("cBENewPlayerInterface_setPeakLocked");
-    int isRivalChallengePlayed(int index, int kind, int flag) __asm__("cBENewPlayerInterface_isRivalChallengePlayed");
-    void setRivalChallengePlayed(int index, int kind, int flag, int value)
+    int isRivalChallengePlayed(int index, int kind, bool flag) const
+        __asm__("cBENewPlayerInterface_isRivalChallengePlayed");
+    void setRivalChallengePlayed(int index, int kind, bool flag, bool value)
         __asm__("cBENewPlayerInterface_setRivalChallengePlayed");
     int isRivalEventLocked(int index, int character, int kind, int flag)
         __asm__("cBENewPlayerInterface_isRivalEventLocked");
@@ -67,26 +68,26 @@ struct cBENewPlayerInterface : public cBEInterface {
     int isEventLocked(int index, int character, int kind) __asm__("cBENewPlayerInterface_isEventLocked");
     void setEventLocked(int rider, int character, int event, int locked)
         __asm__("cBENewPlayerInterface_setEventLocked");
-    int getLastHub(int index) __asm__("cBENewPlayerInterface_getLastHub");
+    int getLastHub(int index) const __asm__("cBENewPlayerInterface_getLastHub");
     void setLastHub(int index, int value) __asm__("cBENewPlayerInterface_setLastHub");
-    int getHumanRider(int second) __asm__("cBENewPlayerInterface_getHumanRider");
+    int getHumanRider(bool second) __asm__("cBENewPlayerInterface_getHumanRider");
     void setPlayerName(int playerIndex, const char* name) __asm__("cBENewPlayerInterface_setPlayerName");
-    char* getPlayerName(int idx) __asm__("cBENewPlayerInterface_getPlayerName");
+    char* getPlayerName(int idx) const __asm__("cBENewPlayerInterface_getPlayerName");
     void setRiderCtrlID(int index, int ctrl) __asm__("cBENewPlayerInterface_setRiderCtrlID");
-    int getRiderCtrlID(int index) __asm__("cBENewPlayerInterface_getRiderCtrlID");
+    int getRiderCtrlID(int index) const __asm__("cBENewPlayerInterface_getRiderCtrlID");
     void setPlayerCtrlID(int iPlayer, int ctrlID) __asm__("cBENewPlayerInterface_setPlayerCtrlID");
-    int getPlayerCtrlID(int iPlayer) __asm__("cBENewPlayerInterface_getPlayerCtrlID");
+    int getPlayerCtrlID(int iPlayer) const __asm__("cBENewPlayerInterface_getPlayerCtrlID");
     void setRiderCharID(int index, int charID) __asm__("cBENewPlayerInterface_setRiderCharID");
     void setRiderCheatCharID(int index, int value) __asm__("cBENewPlayerInterface_setRiderCheatCharID");
-    signed char getRiderCheatCharID(int index) __asm__("cBENewPlayerInterface_getRiderCheatCharID");
+    signed char getRiderCheatCharID(int index) const __asm__("cBENewPlayerInterface_getRiderCheatCharID");
     void setPlayerCharID(int iPlayer, int charID) __asm__("cBENewPlayerInterface_setPlayerCharID");
     void setPlayerCheatCharID(int playerId, int value) __asm__("cBENewPlayerInterface_setPlayerCheatCharID");
-    signed char getPlayerCheatCharID(int playerId) __asm__("cBENewPlayerInterface_getPlayerCheatCharID");
+    signed char getPlayerCheatCharID(int playerId) const __asm__("cBENewPlayerInterface_getPlayerCheatCharID");
     int getUseDualShock(int index) __asm__("cBENewPlayerInterface_getUseDualShock");
     void setUseDualShock(int index, int value) __asm__("cBENewPlayerInterface_setUseDualShock");
     int getHelpDone(int index) __asm__("cBENewPlayerInterface_getHelpDone");
     void setHelpDone(int index, int value) __asm__("cBENewPlayerInterface_setHelpDone");
-    signed char getControllerMapping(int index) __asm__("cBENewPlayerInterface_getControllerMapping");
+    signed char getControllerMapping(int index) const __asm__("cBENewPlayerInterface_getControllerMapping");
     void setControllerMapping(int index, int value) __asm__("cBENewPlayerInterface_setControllerMapping");
     int getCamera(int index) __asm__("cBENewPlayerInterface_getCamera");
     void setCamera(int index, int value) __asm__("cBENewPlayerInterface_setCamera");
@@ -95,8 +96,8 @@ struct cBENewPlayerInterface : public cBEInterface {
     void setDifficultyLevel(int value, int flag) __asm__("cBENewPlayerInterface_setDifficultyLevel");
     short getDifficultyLevel(int which) __asm__("cBENewPlayerInterface_getDifficultyLevel");
     short getDifficultyDifference(int flag) __asm__("cBENewPlayerInterface_getDifficultyDifference");
-    signed char getRiderCharID(int riderIndex) __asm__("cBENewPlayerInterface_getRiderCharID__FPvi");
-    signed char getPlayerCharID(int index) __asm__("cBENewPlayerInterface_getPlayerCharID__FPvi");
+    signed char getRiderCharID(int riderIndex) const __asm__("cBENewPlayerInterface_getRiderCharID__FPvi");
+    signed char getPlayerCharID(int index) const __asm__("cBENewPlayerInterface_getPlayerCharID__FPvi");
     virtual void submit() __asm__("cBENewPlayerInterface_submit");
     virtual void discard() __asm__("cBENewPlayerInterface_discard");
     void setRiderName(int index, const char* name) __asm__("cBENewPlayerInterface_setRiderName");
@@ -111,7 +112,7 @@ struct cBENewPlayerInterface : public cBEInterface {
     int func_00147718(int index) __asm__("func_00147718");
     void func_00147758(int index, int value) __asm__("func_00147758");
     static void purgeInterface() __asm__("cBENewPlayerInterface_purgeInterface");
-    static void setNewPlayerActive(int isActive) __asm__("cBENewPlayerInterface_setNewPlayerActive");
+    static void setNewPlayerActive(bool isActive) __asm__("cBENewPlayerInterface_setNewPlayerActive");
     static void* getThis() __asm__("cBENewPlayerInterface_getThis__Fv");
     void ingameSubmit() __asm__("cBENewPlayerInterface_ingameSubmit");
     static void setToMissionMan(int index) __asm__("cBENewPlayerInterface_setToMissionMan");

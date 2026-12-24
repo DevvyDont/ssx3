@@ -241,15 +241,16 @@ struct cWScriptCacheEntry {
 
     // Methods bound to their retail symbols by asm labels.
     void load1(int index, int value) __asm__("cWScriptCacheEntry_load1");
-    void resolve(cWorld* world, int index) __asm__("cWScriptCacheEntry_resolve");
-    unsigned int getWScriptHeaderId(tInstanceRecord* inst, int entry) __asm__("cWScriptCacheEntry_getWScriptHeaderId");
-    int getWScriptScript(int i) __asm__("cWScriptCacheEntry_getWScriptScript");
-    int getNumGlobalScripts() __asm__("cWScriptCacheEntry_getNumGlobalScripts");
-    int getGlobalScripts() __asm__("cWScriptCacheEntry_getGlobalScripts");
-    int getNumProcessScripts() __asm__("cWScriptCacheEntry_getNumProcessScripts");
-    int getProcessScripts() __asm__("cWScriptCacheEntry_getProcessScripts");
-    int getNumMissionScripts() __asm__("cWScriptCacheEntry_getNumMissionScripts");
-    int getMissionScripts() __asm__("cWScriptCacheEntry_getMissionScripts");
+    void resolve(cWorld* world, unsigned int index) __asm__("cWScriptCacheEntry_resolve");
+    unsigned int getWScriptHeaderId(const tInstanceRecord* inst, int entry) const
+        __asm__("cWScriptCacheEntry_getWScriptHeaderId");
+    int getWScriptScript(unsigned int i) const __asm__("cWScriptCacheEntry_getWScriptScript");
+    int getNumGlobalScripts() const __asm__("cWScriptCacheEntry_getNumGlobalScripts");
+    int getGlobalScripts() const __asm__("cWScriptCacheEntry_getGlobalScripts");
+    int getNumProcessScripts() const __asm__("cWScriptCacheEntry_getNumProcessScripts");
+    int getProcessScripts() const __asm__("cWScriptCacheEntry_getProcessScripts");
+    int getNumMissionScripts() const __asm__("cWScriptCacheEntry_getNumMissionScripts");
+    int getMissionScripts() const __asm__("cWScriptCacheEntry_getMissionScripts");
     void load(const cBXString& fileName) __asm__("cWScriptCacheEntry_load");
     void unload() __asm__("cWScriptCacheEntry_unload");
 
@@ -278,9 +279,9 @@ struct cWScriptCache {
     // Methods bound to their retail symbols by asm labels.
     void init(int count) __asm__("cWScriptCache_init");
     void update() __asm__("cWScriptCache_update");
-    void load(int index, const cBXString& fileName) __asm__("cWScriptCache_load");
+    void load(unsigned int index, const cBXString& fileName) __asm__("cWScriptCache_load");
     void load1(int index, int value) __asm__("cWScriptCache_load1");
-    tScriptFileHeader* getScriptBase(int sectionId) __asm__("cWScriptCache_getScriptBase");
+    tScriptFileHeader* getScriptBase(unsigned int sectionId) const __asm__("cWScriptCache_getScriptBase");
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     cWScriptCache(cWorld* world);

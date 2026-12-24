@@ -187,7 +187,7 @@ extern int cUITemplate_MAP_mMapState;
  * @param on  nonzero to run the setup
  * @return always false
  */
-bool cUITemplate_MAP::onGainTransition(int on)
+bool cUITemplate_MAP::onGainTransition(bool on)
 {
     if (on != 0) {
         this->setupMenuFocus(cUITemplate_MAP_mMapState);
@@ -1034,7 +1034,7 @@ void cUITemplate_MAP::setupMapPic()
     if (cUITemplate_MAP_mMapState == cUITemplate_MAP::kMAPSTATE_SELECTPEAK) {
         if (mMapPicType != kMAP_3PEAK) {
             mgr->UnloadFEAsyncFile(mFEAsyncMapFileIndex);
-            mgr->Load3PeakPic(mFEAsyncMapFileIndex, 1);
+            mgr->Load3PeakPic(mFEAsyncMapFileIndex, true);
             mMapPicType = kMAP_3PEAK;
             mMapTextureSet = 0;
         }
@@ -1042,7 +1042,7 @@ void cUITemplate_MAP::setupMapPic()
         if (cUITemplate_MAP_mMapState < 3) {
             if (mMapPicType != cUITemplate_MAP_mPeak + 2) {
                 mgr->UnloadFEAsyncFile(mFEAsyncMapFileIndex);
-                mgr->Load1PeakPic(cUITemplate_MAP_mPeak, mFEAsyncMapFileIndex, 1);
+                mgr->Load1PeakPic(cUITemplate_MAP_mPeak, mFEAsyncMapFileIndex, true);
                 int picIndex = cUITemplate_MAP_mPeak + 2;
                 mMapTextureSet = 0;
                 mMapPicType = picIndex;
@@ -1329,9 +1329,9 @@ void cUITemplate_MAP::setupPeakInfo()
         else
             self->mpUIState->hideObjSafe("SP_Freestylecheck");
         int medals = 0;
-        if (mis->getNumberCompletedMissionsOnPeak(peak) >= rew->getChallengesMedalTarget(peak, 3))
+        if (mis->getNumberCompletedMissionsOnPeak(peak) >= rew->getChallengesMedalTarget(peak, kMEDAL_BRONZE))
             medals++;
-        if (mis->getCurrentCollectForPeak(0, peak) >= rew->getCollectibleMedalTarget(peak, 3))
+        if (mis->getCurrentCollectForPeak(0, peak) >= rew->getCollectibleMedalTarget(peak, kMEDAL_BRONZE))
             medals++;
         textObj = (cUIText*)self->mpScreen->getObjectByHashName(GetHashValue32("SP_FreerideGoal"));
         sprintf(buf, "%d / 2", medals);
@@ -1788,27 +1788,27 @@ void cUITemplate_MAP::setupPeakGoals()
         sprintf1(wbuf, Loc_5098("kT_CMNChalCompNum"), cur, tot);
         ((cUIText*)mpScreen->getObjectByHashName(GetHashValue32("SPG_ChallengesLabel")))->setUnicodeString(wbuf);
         widget = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("SPG_ChallengesCurrent"));
-        if (cur >= rew->getChallengesMedalTarget(cUITemplate_MAP_mPeak, 0)) {
+        if (cur >= rew->getChallengesMedalTarget(cUITemplate_MAP_mPeak, kMEDAL_PLATINUM)) {
             widget->setVisible(0);
             ok = 1;
-        } else if (cur >= rew->getChallengesMedalTarget(cUITemplate_MAP_mPeak, 1)) {
+        } else if (cur >= rew->getChallengesMedalTarget(cUITemplate_MAP_mPeak, kMEDAL_GOLD)) {
             ok = 1;
             sprintf1(wbuf, Loc_5098("kT_CMNPlatinumAt"),
-                     rew->getChallengesMedalTarget(cUITemplate_MAP_mPeak, 0));
+                     rew->getChallengesMedalTarget(cUITemplate_MAP_mPeak, kMEDAL_PLATINUM));
             widget->setUnicodeString(wbuf);
-        } else if (cur >= rew->getChallengesMedalTarget(cUITemplate_MAP_mPeak, 2)) {
+        } else if (cur >= rew->getChallengesMedalTarget(cUITemplate_MAP_mPeak, kMEDAL_SILVER)) {
             ok = 1;
             sprintf1(wbuf, Loc_5098("kT_CMNGoldAt"),
-                     rew->getChallengesMedalTarget(cUITemplate_MAP_mPeak, 1));
+                     rew->getChallengesMedalTarget(cUITemplate_MAP_mPeak, kMEDAL_GOLD));
             widget->setUnicodeString(wbuf);
-        } else if (cur >= rew->getChallengesMedalTarget(cUITemplate_MAP_mPeak, 3)) {
+        } else if (cur >= rew->getChallengesMedalTarget(cUITemplate_MAP_mPeak, kMEDAL_BRONZE)) {
             ok = 1;
             sprintf1(wbuf, Loc_5098("kT_CMNSilverAt"),
-                     rew->getChallengesMedalTarget(cUITemplate_MAP_mPeak, 2));
+                     rew->getChallengesMedalTarget(cUITemplate_MAP_mPeak, kMEDAL_SILVER));
             widget->setUnicodeString(wbuf);
         } else {
             sprintf1(wbuf, Loc_5098("kT_CMNBronzeAt"),
-                     rew->getChallengesMedalTarget(cUITemplate_MAP_mPeak, 3));
+                     rew->getChallengesMedalTarget(cUITemplate_MAP_mPeak, kMEDAL_BRONZE));
             widget->setUnicodeString(wbuf);
         }
         if (ok) {
@@ -1823,27 +1823,27 @@ void cUITemplate_MAP::setupPeakGoals()
         sprintf1(wbuf, Loc_5098("kT_CMNColllectNum"), cur, tot);
         ((cUIText*)mpScreen->getObjectByHashName(GetHashValue32("SPG_CollectablesLabel")))->setUnicodeString(wbuf);
         widget = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("SPG_CollectablesCurrent"));
-        if (cur >= rew->getCollectibleMedalTarget(cUITemplate_MAP_mPeak, 0)) {
+        if (cur >= rew->getCollectibleMedalTarget(cUITemplate_MAP_mPeak, kMEDAL_PLATINUM)) {
             widget->setVisible(0);
             ok = 1;
-        } else if (cur >= rew->getCollectibleMedalTarget(cUITemplate_MAP_mPeak, 1)) {
+        } else if (cur >= rew->getCollectibleMedalTarget(cUITemplate_MAP_mPeak, kMEDAL_GOLD)) {
             ok = 1;
             sprintf1(wbuf, Loc_5098("kT_CMNPlatinumAt"),
-                     rew->getCollectibleMedalTarget(cUITemplate_MAP_mPeak, 0));
+                     rew->getCollectibleMedalTarget(cUITemplate_MAP_mPeak, kMEDAL_PLATINUM));
             widget->setUnicodeString(wbuf);
-        } else if (cur >= rew->getCollectibleMedalTarget(cUITemplate_MAP_mPeak, 2)) {
+        } else if (cur >= rew->getCollectibleMedalTarget(cUITemplate_MAP_mPeak, kMEDAL_SILVER)) {
             ok = 1;
             sprintf1(wbuf, Loc_5098("kT_CMNGoldAt"),
-                     rew->getCollectibleMedalTarget(cUITemplate_MAP_mPeak, 1));
+                     rew->getCollectibleMedalTarget(cUITemplate_MAP_mPeak, kMEDAL_GOLD));
             widget->setUnicodeString(wbuf);
-        } else if (cur >= rew->getCollectibleMedalTarget(cUITemplate_MAP_mPeak, 3)) {
+        } else if (cur >= rew->getCollectibleMedalTarget(cUITemplate_MAP_mPeak, kMEDAL_BRONZE)) {
             ok = 1;
             sprintf1(wbuf, Loc_5098("kT_CMNSilverAt"),
-                     rew->getCollectibleMedalTarget(cUITemplate_MAP_mPeak, 2));
+                     rew->getCollectibleMedalTarget(cUITemplate_MAP_mPeak, kMEDAL_SILVER));
             widget->setUnicodeString(wbuf);
         } else {
             sprintf1(wbuf, Loc_5098("kT_CMNBronzeAt"),
-                     rew->getCollectibleMedalTarget(cUITemplate_MAP_mPeak, 3));
+                     rew->getCollectibleMedalTarget(cUITemplate_MAP_mPeak, kMEDAL_BRONZE));
             widget->setUnicodeString(wbuf);
         }
         if (ok) {
@@ -2592,7 +2592,7 @@ INCLUDE_ASM("fe/uitemplatemap", cOVState_TRANSPORT_onGainTransition__FPv);
  * @param on  the first-time flag, passed on
  * @return the template's result
  */
-bool cOVState_TRANSPORT::onGainTransition(int on)
+bool cOVState_TRANSPORT::onGainTransition(bool on)
 {
     return mMap.onGainTransition(on);
 }

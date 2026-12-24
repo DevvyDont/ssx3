@@ -44,7 +44,7 @@ struct cFEStateBuyAttrib : public cFEState {
     virtual ~cFEStateBuyAttrib();   // g++'s own symbol _$_17cFEStateBuyAttrib (the retail label renamed)
     virtual void onCreateScreen() __asm__("cFEStateBuyAttrib_onCreateScreen");
     virtual void onWidgetCreate(cUIThing* widget) __asm__("cFEStateBuyAttrib_onWidgetCreate");
-    virtual bool onGainTransition(int on) __asm__("cFEStateBuyAttrib_onGainTransition");
+    virtual bool onGainTransition(bool on) __asm__("cFEStateBuyAttrib_onGainTransition");
     virtual void onInputAlways(cUIInput* w) __asm__("cFEStateBuyAttrib_onInputAlways");
     virtual void onGainFocus(cUIState*) __asm__("cFEStateBuyAttrib_onGainFocus");
     virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int key, unsigned int) __asm__("cFEStateBuyAttrib_onWidgetMenu");

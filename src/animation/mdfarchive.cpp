@@ -25,7 +25,7 @@ extern const char str_MdfModel_pct_s[];
  * @param i  part index in the archive
  * @return the new block (On Tour: tMdfModelHeader*)
  */
-void* cMdfArchive::getModelPartByIndex(int i)
+void* cMdfArchive::getModelPartByIndex(int i) const
 {
     char name[0x40];
     sprintf(name, str_MdfModel_pct_s, &ModelHeaders[i]);

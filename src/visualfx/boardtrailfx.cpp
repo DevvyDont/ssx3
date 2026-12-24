@@ -893,7 +893,7 @@ INCLUDE_ASM("visualfx/boardtrailfx", cCutSceneTransitionMan_Pause);
  *
  * @param up  nonzero to pause, zero to resume
  */
-void cCutSceneTransitionMan::Pause(int up)
+void cCutSceneTransitionMan::Pause(bool up)
 {
     int state = mCurrentState;
     if (state == kTransitionToRegularMode || state == kTransitionToCutSceneMode) {
@@ -1168,7 +1168,7 @@ void cTrickBoostFX::update()
     float zeroF = 0.0f;
     if (zeroF < speed)
     {
-        mRiderHandler->BoardIsAdditive(1);
+        mRiderHandler->BoardIsAdditive(true);
         cRider* riderBase = (cRider*)((char*)static_cast<cRider*>(this));
         sV3_2EADD0 sz;
         sz.x = 2.0f;
@@ -1180,7 +1180,7 @@ void cTrickBoostFX::update()
         col.y = zeroF;
         col.z = 1.0f;
         col.w = zeroF;
-        fs.AddDirectional((t4Vector*)&col, (tRGB*)&sz);
+        fs.AddDirectional(*(t4Vector*)&col, *(tRGB*)&sz);
     }
     if (zeroF < speed && (static_cast<cRider*>(this))->getMotionState() == MS_Air)
     {

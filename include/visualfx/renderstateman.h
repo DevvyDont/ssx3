@@ -160,7 +160,7 @@ struct cRenderStateMan {
     static void* ObjectIrradianceName(int i) __asm__("cRenderStateMan_ObjectIrradianceName");
     static void writeToReplayFrame(cReplayFramePtr* frame) __asm__("cRenderStateMan_writeToReplayFrame");
     static void readFromReplayFrame(cReplayFramePtr* frame) __asm__("cRenderStateMan_readFromReplayFrame");
-    static void setInNIS(int innis) __asm__("cRenderStateMan_setInNIS");
+    static void setInNIS(bool innis) __asm__("cRenderStateMan_setInNIS");
 };
 
 #endif /* VISUALFX_RENDERSTATEMAN_H */

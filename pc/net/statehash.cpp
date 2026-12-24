@@ -51,7 +51,7 @@ extern tBEStatDefault cBELibrary_statDefault[];         // be/belibrary: each ch
 int cBELibrary_getProfileIndex(int index);              // be/belibrary: a race rider's profile (2: a computer)
 signed char cBELibrary_getCharacterID(int index);       // be/belibrary: a race rider's character
 int cBENewPlayerInterface_isMissionMan(int index);      // be: a mission rider (its attributes are 0.5)
-extern "C" int cBEBAGTInterface_chooseUberVar(void* self, int rider, int idx, int second);  // be/beintbagt
+extern "C" int cBEBAGTInterface_chooseUberVar(const void* self, int rider, int idx, int second);  // be/beintbagt
 extern "C" int PcRaceUberGrab(int g);                    // pc/net/race.cpp: the grabs with ubers (kGrabDB indices)
 
 namespace {

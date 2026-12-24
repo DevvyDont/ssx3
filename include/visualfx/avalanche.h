@@ -50,6 +50,7 @@ struct tAvalanche;
 struct tAvalancheNode;
 struct tActiveAvalancheNode;
 struct cBxReplayFrame;
+struct cReplayFramePtr;
 
 // What the nodes near a position add up to (0x20).
 struct tAvalanchePositionalData {
@@ -81,7 +82,7 @@ struct cAvalanche : cVisualEffect {
     virtual void render() __asm__("cAvalanche_render");     // 3
     virtual void init() __asm__("cAvalanche_init");         // 5
     static void reset() __asm__("cAvalanche_reset");
-    static void readFromReplayFrame(cBxReplayFrame* stream) __asm__("cAvalanche_readFromReplayFrame");
+    static void readFromReplayFrame(cReplayFramePtr* stream) __asm__("cAvalanche_readFromReplayFrame");
     static tAvalanchePositionalData getAvalancheDataByPosition(t3Vector position)
         __asm__("cAvalanche_getAvalancheDataByPosition");
     static void SaveData() __asm__("cAvalanche_SaveData");
@@ -93,8 +94,8 @@ struct cAvalanche : cVisualEffect {
     static void calculate() __asm__("cAvalanche_calculate");
     static int triggerAvalanche(int id) __asm__("cAvalanche_triggerAvalanche");
     static void end() __asm__("cAvalanche_end");
-    static void getTransform(tInstanceRecord* id, t4Matrix* out) __asm__("cAvalanche_getTransform");
-    static void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cAvalanche_writeToReplayFrame");
+    static void getTransform(tInstanceRecord* id, t4Matrix& out) __asm__("cAvalanche_getTransform");
+    static void writeToReplayFrame(cReplayFramePtr* stream) __asm__("cAvalanche_writeToReplayFrame");
     static void resolveDataPointers() __asm__("cAvalanche_resolveDataPointers");
     static int* Enable() __asm__("cAvalanche_Enable");
     static int* Recalc() __asm__("cAvalanche_Recalc");
@@ -256,7 +257,7 @@ struct tAvalancheNode {
     char unk_118[0x8];              // 0x118 tail padding to the 16-byte-aligned size 0x120
 
     // Methods bound to their retail symbols by asm labels.
-    void fixVelocity(t4Vector* velocity) __asm__("tAvalancheNode_fixVelocity");
+    void fixVelocity(t4Vector& velocity) __asm__("tAvalancheNode_fixVelocity");
 };
 
 CHECK_OFFSET(tAvalancheNode, m_data, 0x000);
@@ -327,7 +328,7 @@ struct tActiveAvalancheNode {
     // Methods bound to their retail symbols by asm labels.
     void calculateScale(float currTime) __asm__("tActiveAvalancheNode_calculateScale");
     bool update(float currTime) __asm__("tActiveAvalancheNode_update");
-    void end(int force) __asm__("tActiveAvalancheNode_end");
+    void end(bool force) __asm__("tActiveAvalancheNode_end");
     void renderLines() __asm__("tActiveAvalancheNode_renderLines");
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).

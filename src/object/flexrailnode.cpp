@@ -159,7 +159,7 @@ cFloatRailNode::cFloatRailNode(tInstanceRecord* instRecord, tMakeFloatRailData* 
         Nodes[j].Mesh = bones[j];
         Nodes[j].Vel = t4vect_Zero;
         Nodes[j].Force = t4vect_Zero;
-        getPosition(&Nodes[j]);
+        getPosition(Nodes[j]);
         Nodes[j].OPos = Nodes[j].Pos;
     }
     cFloatRailNode::updateMats();
@@ -356,13 +356,13 @@ static inline tInstanceRecord* getRailInstance(const unsigned int& id)
  *
  * @param node  rail node to update
  */
-void cFloatRailNode::getPosition(tFloatRailNode* node)
+void cFloatRailNode::getPosition(tFloatRailNode& node) const
 {
     sFrNodeMtx boneMat;
-    cInstanceNode_buildMeshMat(getRailInstance(node->InstId), node->Mesh, &boneMat);
+    cInstanceNode_buildMeshMat(getRailInstance(node.InstId), node.Mesh, &boneMat);
     t4Vector bonePos = boneMat.r[3];
-    node->OPos = bonePos;
-    node->Pos = bonePos;
+    node.OPos = bonePos;
+    node.Pos = bonePos;
 }
 #endif
 
@@ -546,7 +546,7 @@ void cFloatRailNode::updateNodes()
     tFloatRailNode* n = Nodes;
     for (int i = 0; i < NumNodes; i++, n++) {
         if (getRailInstance(n->InstId)->m_pActiveNode)
-            getPosition((tFloatRailNode*)n);
+            getPosition(*n);
         // The three cFloatRailNodeState words (LSpring, LDamp, ForceScale): retail keeps their address in a register
         // and reads ForceScale as its third word.
         float* state = &LSpring;
@@ -634,7 +634,7 @@ cSpringRailNode::cSpringRailNode(tInstanceRecord* instRecord, tMakeSpringRailDat
         Nodes[j].T = t4vect_Zero_9B48;
         Nodes[j].O = t4vect_Zero_9B48;
         Nodes[j].V = t4vect_Zero_9B48;
-        getPosition(&Nodes[j]);
+        getPosition(Nodes[j]);
     }
     for (int k = 0; k < NumNodes - 1; k++) {
         Nodes[k].V = Vec4SubNoClobber(Nodes[k + 1].P, Nodes[k].P);
@@ -762,12 +762,12 @@ INCLUDE_ASM("object/flexrailnode", cSpringRailNode_getPosition);
  *
  * @param node  rail node to update
  */
-void cSpringRailNode::getPosition(tSpringRailNode* node)
+void cSpringRailNode::getPosition(tSpringRailNode& node) const
 {
     sFrNodeMtx boneMat;
-    cInstanceNode_buildMeshMat(getRailInstance(node->InstId), node->Mesh, &boneMat);
+    cInstanceNode_buildMeshMat(getRailInstance(node.InstId), node.Mesh, &boneMat);
     t4Vector bonePos = boneMat.r[3];
-    node->P = bonePos;
+    node.P = bonePos;
 }
 #endif
 
@@ -1256,7 +1256,7 @@ extern "C" int memcmp(const void* a, const void* b, int n);
  * @param ctx  instance record of the new flag
  * @return true if the flag can join this set
  */
-bool cFlagSet::SameKind(void* data, tInstanceRecord* ctx)
+bool cFlagSet::SameKind(tFlagState* data, tInstanceRecord* ctx)
 {
     if (mCurrentNumInstances == 0) {
         return false;

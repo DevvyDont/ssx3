@@ -23,6 +23,7 @@
 #include "be/be.h"
 #include "be/beintnewrace.h"
 #include "visualfx/renderstateman.h"
+#include "replay/frameptr.h"
 
 #if !RETAIL_VTABLES
 // The 64 active avalanche nodes (cAvalanche_m_activeNodes) in host storage. tActiveAvalancheNode has its own host
@@ -548,7 +549,7 @@ cAvalanche::~cAvalanche()
     reset();
     int i;
     for (i = 0; i < 64; i++) {
-        cAvalanche_m_activeNodes[i].m_emitter.purge(1);
+        cAvalanche_m_activeNodes[i].m_emitter.purge(true);
     }
 }
 #endif
@@ -690,13 +691,13 @@ static inline int isBad_64D8(const float* f)
  *
  * @param velocity  the velocity, changed in place
  */
-void tAvalancheNode::fixVelocity(t4Vector* velocity)
+void tAvalancheNode::fixVelocity(t4Vector& velocity)
 {
-    if (cAvalanche_m_MaxVelocity < Vec4Length(*velocity))
-        *velocity = vScale_64D8(vNorm_64D8(*velocity), cAvalanche_m_MaxVelocity);
-    int bad = isBad_64D8(&velocity->x) || isBad_64D8(&velocity->y) || isBad_64D8(&velocity->z) || isBad_64D8(&velocity->w);
+    if (cAvalanche_m_MaxVelocity < Vec4Length(velocity))
+        velocity = vScale_64D8(vNorm_64D8(velocity), cAvalanche_m_MaxVelocity);
+    int bad = isBad_64D8(&velocity.x) || isBad_64D8(&velocity.y) || isBad_64D8(&velocity.z) || isBad_64D8(&velocity.w);
     if (bad)
-        *velocity = t4VectorCtor(10.0f, 10.0f, 10.0f, 0.0f);
+        velocity = t4VectorCtor(10.0f, 10.0f, 10.0f, 0.0f);
 }
 #endif
 
@@ -753,7 +754,7 @@ struct sAvFrameCA8 {
 extern "C" sAvFrameCA8 getFrameData_CA8(tActiveAvalancheNode* self, float t)
     __asm__("tActiveAvalancheNode_getFrameData");
 
-extern "C" void tActiveAvalancheNode_end(tActiveAvalancheNode* self, int force);
+extern "C" void tActiveAvalancheNode_end(tActiveAvalancheNode* self, bool force);
 extern "C" void cDynamicColourEmitter_update(void* em, void* pos, void* d, void* vel, int alive, float dt);
 extern t4Vector t4vect_Zero_7CA8 __asm__("t4vect_Zero");
 
@@ -792,7 +793,7 @@ bool tActiveAvalancheNode::update(float currTime)
         return true;
     }
     if (m_node->m_baseType == tAvalancheNode::kBase_Permanent) return true;
-    end(0);
+    end(false);
     return false;
 }
 #endif
@@ -811,7 +812,7 @@ INCLUDE_ASM("visualfx/avalanche", tActiveAvalancheNode_end);
  *
  * @param force  end even base type 2 nodes
  */
-void tActiveAvalancheNode::end(int force)
+void tActiveAvalancheNode::end(bool force)
 {
     tAvalancheNode* avData = m_node;
     if (((char*)avData) != 0 && (force != 0 || avData->m_baseType != tAvalancheNode::kBase_Permanent)) {
@@ -1002,11 +1003,11 @@ void tActiveAvalanche::end()
     if (*(int*)this != 0) {
         tActiveAvalancheNode* n = m_activeNodeList;
         while (((char*)n) != 0) {
-            n->end(1);
+            n->end(true);
             n = (tActiveAvalancheNode*)n->m_next;
         }
         *(int*)this = 0;
-        cAudioInterface_bxAudio()->Avalanche(0);
+        cAudioInterface_bxAudio()->Avalanche(false);
         cDangerMan* dangerMan = SSXApp->Game->AI->DangerMan;
         if (dangerMan->mNumActiveAvalanche != 0) {
             dangerMan->mNumActiveAvalanche = dangerMan->mNumActiveAvalanche - 1;
@@ -1832,7 +1833,7 @@ int cAvalanche::triggerAvalanche(int id)
                 }
             }
             slot->buildArray();
-            cAudioInterface_bxAudio()->Avalanche(1);
+            cAudioInterface_bxAudio()->Avalanche(true);
             (SSXApp->Game->AI->DangerMan->mNumActiveAvalanche)++;
             return slot - D_slots_D97A8;
         }
@@ -1941,15 +1942,15 @@ extern tActiveAvalancheNode cAvalanche_m_activeNodes[64];
  * @param id  the instance record to look for
  * @param out  receives the transform
  */
-void cAvalanche::getTransform(tInstanceRecord* id, t4Matrix* out)
+void cAvalanche::getTransform(tInstanceRecord* id, t4Matrix& out)
 {
     int i;
     for (i = 0; i < 64; i++) {
         tActiveAvalancheNode* node = &cAvalanche_m_activeNodes[i];
         if (node->m_node != 0 && node->m_node->m_instance == id) {
-            Mat4CopyVolatile(out, &node->m_rotation);
-            Mat4ScaleVolatile(out, out, node->m_objectScale);
-            out->row[3] = node->m_position;
+            Mat4CopyVolatile(&out, &node->m_rotation);
+            Mat4ScaleVolatile(&out, &out, node->m_objectScale);
+            out.row[3] = node->m_position;
             return;
         }
     }
@@ -1982,7 +1983,7 @@ struct cAvalanche_writeToReplayFrame_sSave {
  *
  * @param stream  the replay stream
  */
-void cAvalanche::writeToReplayFrame(cBxReplayFrame* stream)
+void cAvalanche::writeToReplayFrame(cReplayFramePtr* stream)
 {
     cAvalanche_writeToReplayFrame_sSave state;
     for (int i = 0; i < 16; i++) {
@@ -2026,7 +2027,7 @@ static inline void clearSlot_RR(tActiveAvalanche* s)
  *
  * @param stream  the replay frame
  */
-void cAvalanche::readFromReplayFrame(cBxReplayFrame* stream)
+void cAvalanche::readFromReplayFrame(cReplayFramePtr* stream)
 {
     struct {
         int ids[16];

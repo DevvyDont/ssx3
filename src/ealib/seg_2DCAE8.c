@@ -108,7 +108,7 @@ INCLUDE_ASM("ealib/seg_2DCAE8", USTR_length);
  * @param str  the wide string
  * @return the number of 16-bit characters before the terminating 0
  */
-int USTR_length(unsigned short *str) {
+int USTR_length(const unsigned short *str) {
     int var_3;
     unsigned short *var_4;
 
@@ -320,8 +320,8 @@ void USTR_format1(int dst, int fmt, int insert1) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", USTR_format2);
 #ifdef SKIP_ASM
-extern void ucopy_BEF0(unsigned short *, unsigned short *) __asm__("USTR_copy");
-extern int ulen_BEF0(unsigned short *) __asm__("USTR_length");
+extern void ucopy_BEF0(unsigned short *, const unsigned short *) __asm__("USTR_copy");
+extern int ulen_BEF0(const unsigned short *) __asm__("USTR_length");
 
 void fBEF0_BEF0(unsigned short *d, unsigned short *s, unsigned short *a2, unsigned short *a3) __asm__("USTR_format2");
 /**
@@ -458,8 +458,8 @@ extern unsigned short *fBFD8_C148(unsigned short *, unsigned int, int, unsigned 
 extern int f608_C148(double) __asm__("dptoli");
 extern unsigned int f6A0_C148(double) __asm__("dptoul");
 extern int f500_C148(double, double) __asm__("dpcmp");
-extern int ulen_C148(unsigned short *) __asm__("USTR_length");
-extern void ucopy_C148(unsigned short *, unsigned short *) __asm__("USTR_copy");
+extern int ulen_C148(const unsigned short *) __asm__("USTR_length");
+extern void ucopy_C148(unsigned short *, const unsigned short *) __asm__("USTR_copy");
 
 /* fill char ch in front of the text at p until it is width chars long */
 #define PAD_LEFT_C148(p, ch, width) \

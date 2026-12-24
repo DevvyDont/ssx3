@@ -67,12 +67,13 @@ struct cScriptDatabaseObject {
     bool IsEntityInUseByPlayer(int i, int val) __asm__("cScriptDatabaseObject_IsEntityInUseByPlayer");
     int GetPlayerIDByEntity(cScriptEntity* entity) __asm__("cScriptDatabaseObject_GetPlayerIDByEntity");
     cScriptObject* GetObject(int i) __asm__("cScriptDatabaseObject_GetObject__FPvi");
-    int AddEntity(int idx, void* item) __asm__("cScriptDatabaseObject_AddEntity");
-    int RemoveEntity(void* msg) __asm__("cScriptDatabaseObject_RemoveEntity");
+    int AddEntity(int idx, cScriptEntity* item) __asm__("cScriptDatabaseObject_AddEntity");
+    int RemoveEntity(cScriptEntity* msg) __asm__("cScriptDatabaseObject_RemoveEntity");
     void MarkEntityAsUsed(cScriptEntity* key, int value) __asm__("cScriptDatabaseObject_MarkEntityAsUsed");
     void MarkEntityAsFree(cScriptEntity* key) __asm__("cScriptDatabaseObject_MarkEntityAsFree");
-    void MarkEntityAsReserved(void* entity, int playerId) __asm__("cScriptDatabaseObject_MarkEntityAsReserved");
-    void MarkEntityAsUnreserved(void* entity) __asm__("cScriptDatabaseObject_MarkEntityAsUnreserved");
+    void MarkEntityAsReserved(cScriptEntity* entity, int playerId)
+        __asm__("cScriptDatabaseObject_MarkEntityAsReserved");
+    void MarkEntityAsUnreserved(cScriptEntity* entity) __asm__("cScriptDatabaseObject_MarkEntityAsUnreserved");
     int GetAvailableEntities(int key, cScriptEntity** out,
             int max) __asm__("cScriptDatabaseObject_GetAvailableEntities");
     static cScriptDatabaseObject* GetDatabaseObject() __asm__("cScriptDatabaseObject_GetDatabaseObject");

@@ -288,15 +288,15 @@ extern "C" void cInstanceNode_buildMeshMat(void* model, int bone, t4Matrix* out)
  *
  * @param mat  receives the matrix (On Tour t4Matrix& mat)
  */
-void cRailModifier::getInvMat(t4Matrix* mat)
+void cRailModifier::getInvMat(t4Matrix& mat)
 {
-    cInstanceNode_buildMeshMat(Instance, Mesh, mat);
+    cInstanceNode_buildMeshMat(Instance, Mesh, &mat);
     t4Matrix* src = (&XForm);
     t4Matrix copy;
     t4Matrix product;
-    Mat4MulVolatile(&product, mat, src);
+    Mat4MulVolatile(&product, &mat, src);
     Mat4CopyVolatile(&copy, &product);
-    Mat4CopyVolatile(mat, &copy);
+    Mat4CopyVolatile(&mat, &copy);
 }
 #endif
 
@@ -550,7 +550,7 @@ void cRailModifier::splineIntersect(t4Vector* box, t4Vector* box2, const t4Vecto
         return;
     }
     sRmMat44 mat;
-    getInvMat((t4Matrix*)&mat);
+    getInvMat(*(t4Matrix*)&mat);
     tSplineSegmentRecord* seg = spline->m_HeaderSeg;
     for (int i = 0; i < spline->m_iNumSegments; i++, seg = seg->m_NextSeg) {
         float tLo = 0.0f;
@@ -1487,7 +1487,7 @@ static inline void vu0QuatRotToRM(t4Vector& dst, const t4Vector& q, const t4Vect
  *
  * @return the pose (position and orientation quaternion)
  */
-tPose cRollerModifier::getBodyPose()
+tPose cRollerModifier::getBodyPose() const
 {
     tPose pose = Pose;
     t4Vector negatedCom;
@@ -1532,10 +1532,10 @@ extern "C" void SphereTree_MoveOffset(void* p, const t4Vector* d);
  *
  * @param off  the offset (On Tour off)
  */
-void cRollerModifier::translateMe(const t4Vector* off)
+void cRollerModifier::translateMe(const t4Vector& off)
 {
-    Vec4AddInPlaceSplitNoClobberNoReorder(Pose.P, *off);
-    SphereTree_MoveOffset(&SphTree, off);
+    Vec4AddInPlaceSplitNoClobberNoReorder(Pose.P, off);
+    SphereTree_MoveOffset(&SphTree, &off);
 }
 #endif
 
@@ -1604,12 +1604,12 @@ void cRollerModifier::collideWorld()
     sHitEDC8 hit;
     cWorldSphTree tree(&SphTree, true);
     float zeroF = 0.0f;
-    float overlap = ((cBXNash*)cObjectInterface_getNash())->terrainIntersect1(&tree, (tIntersectInfo*)&hit,
+    float overlap = ((cBXNash*)cObjectInterface_getNash())->terrainIntersect1(tree, *(tIntersectInfo*)&hit,
                                                                               (tIntHint*)&RollerHint);
     overlap -= SphereTree_GetResolution((char*)&SphTree);
     if (zeroF < overlap) {
         t4Vector push = Vec4Scale(hit.normal, overlap + 2.0f);
-        translateMe(&push);
+        translateMe(push);
         float k = 0.975f;
         setPosEDC8((this), Vec4Scale(L, k));
         setOutDirEDC8((this), Vec4Scale(V, k));
@@ -2136,7 +2136,7 @@ extern t4Matrix t4mat_Identity_35FC20[] __asm__("t4mat_Identity");
  * @param mat  receives the matrix (On Tour t4Matrix& mat)
  * @return @p mat
  */
-t4Matrix* cUVScrollModifier::getTextureMat(t4Matrix* mat)
+t4Matrix* cUVScrollModifier::getTextureMat(t4Matrix& mat) const
 {
     float zeroF = 0.0f;
     if (Angle != zeroF) {
@@ -2151,28 +2151,28 @@ t4Matrix* cUVScrollModifier::getTextureMat(t4Matrix* mat)
         float sx = sinA * Axis.x;
         float ty = oneMinusCos * Axis.y;
         float tz = oneMinusCos * Axis.z;
-        mat->row[0].x = tx * Axis.x + cosA;
-        mat->row[1].x = tx * Axis.y + sz;
-        mat->row[2].x = tx * Axis.z - sy;
-        mat->row[3].x = zeroF;
-        mat->row[0].y = ty * Axis.x - sz;
-        mat->row[1].y = ty * Axis.y + cosA;
-        mat->row[2].y = ty * Axis.z + sx;
-        mat->row[3].y = zeroF;
-        mat->row[0].z = tz * Axis.x + sy;
-        mat->row[1].z = tz * Axis.y - sx;
-        mat->row[2].z = tz * Axis.z + cosA;
-        mat->row[3].z = zeroF;
-        mat->row[0].w = zeroF;
-        mat->row[1].w = zeroF;
-        mat->row[2].w = zeroF;
-        mat->row[3].w = one;
+        mat.row[0].x = tx * Axis.x + cosA;
+        mat.row[1].x = tx * Axis.y + sz;
+        mat.row[2].x = tx * Axis.z - sy;
+        mat.row[3].x = zeroF;
+        mat.row[0].y = ty * Axis.x - sz;
+        mat.row[1].y = ty * Axis.y + cosA;
+        mat.row[2].y = ty * Axis.z + sx;
+        mat.row[3].y = zeroF;
+        mat.row[0].z = tz * Axis.x + sy;
+        mat.row[1].z = tz * Axis.y - sx;
+        mat.row[2].z = tz * Axis.z + cosA;
+        mat.row[3].z = zeroF;
+        mat.row[0].w = zeroF;
+        mat.row[1].w = zeroF;
+        mat.row[2].w = zeroF;
+        mat.row[3].w = one;
         } else {
-        Mat4CopySetReorderVolatile(mat, t4mat_Identity_35FC20);
+        Mat4CopySetReorderVolatile(&mat, t4mat_Identity_35FC20);
     }
-    mat->row[3].x = UV.x;
-    mat->row[3].y = UV.y;
-    return mat;
+    mat.row[3].x = UV.x;
+    mat.row[3].y = UV.y;
+    return &mat;
 }
 #endif
 
@@ -2341,7 +2341,7 @@ INCLUDE_ASM("object/railmodifier", cObjNode_compare__FPv);
  *
  * @return 0 (false)
  */
-bool cObjNode::compare(const cObjNode*)
+bool cObjNode::compare(cObjNode*) const
 {
     return false;
 }
@@ -2355,7 +2355,7 @@ INCLUDE_ASM("object/railmodifier", cObjNode_equal__FPv);
  *
  * @return 0 (false)
  */
-bool cObjNode::equal(const cObjNode*)
+bool cObjNode::equal(cObjNode*) const
 {
     return false;
 }
@@ -2397,7 +2397,7 @@ INCLUDE_ASM("object/railmodifier", cObjNode_isType__FPv);
  *
  * @return always 0
  */
-bool cObjNode::isType(int)
+bool cObjNode::isType(int) const
 {
     return false;
 }
@@ -2484,7 +2484,7 @@ INCLUDE_ASM("object/railmodifier", cTypeObjNode_isType);
  * @param type  node type to compare with
  * @return true when the types match
  */
-bool cTypeObjNode::isType(int type)
+bool cTypeObjNode::isType(int type) const
 {
     return ObjNodeType == type;
 }
@@ -2498,7 +2498,7 @@ INCLUDE_ASM("object/railmodifier", cTypeObjNode_getType);
  *
  * @return ObjNodeType
  */
-short cTypeObjNode::getType()
+short cTypeObjNode::getType() const
 {
     return (ObjNodeType);
 }
@@ -2523,7 +2523,7 @@ INCLUDE_ASM("object/railmodifier", cTypeObjNode_isRootTransformDirty);
  *
  * @return that bit (0 or 1)
  */
-int cTypeObjNode::isRootTransformDirty()
+int cTypeObjNode::isRootTransformDirty() const
 {
     return (Flags) & 1;
 }
@@ -2554,7 +2554,7 @@ extern int cTypeObjNode_ObjNodeCount[];
  * @param idx  node type (tObjNodeType)
  * @return the live count for that type
  */
-int cTypeObjNode::getObjNodeCount(int idx)
+int cTypeObjNode::getObjNodeCount(tObjNodeType idx)
 {
     return cTypeObjNode_ObjNodeCount[idx];
 }
@@ -2571,7 +2571,7 @@ INCLUDE_ASM("object/railmodifier", cSortObjNode_compare);
  * @param obj  the other node (On Tour cObjNode*)
  * @return true when obj's sort index is greater than or equal to this node's
  */
-bool cSortObjNode::compare(const cObjNode* obj)
+bool cSortObjNode::compare(cObjNode* obj) const
 {
     return obj->getSortIndex() >= SortIndex;
 }
@@ -2588,7 +2588,7 @@ INCLUDE_ASM("object/railmodifier", cSortObjNode_equal);
  * @param obj  the other node (On Tour cObjNode*)
  * @return true when the two sort indices are equal
  */
-bool cSortObjNode::equal(const cObjNode* obj)
+bool cSortObjNode::equal(cObjNode* obj) const
 {
     return SortIndex == obj->getSortIndex();
 }
@@ -3154,7 +3154,7 @@ INCLUDE_ASM("object/railmodifier", cDeadNode_expire__FPv);
 /**
  * Does nothing: cDeadNode's expire has an empty body.
  */
-void cDeadNode::expire(int)
+void cDeadNode::expire(bool)
 {
 }
 #endif
@@ -3209,7 +3209,7 @@ INCLUDE_ASM("object/railmodifier", cHideNode_expire__FPv);
 /**
  * Does nothing when a hide node expires.
  */
-void cHideNode::expire(int)
+void cHideNode::expire(bool)
 {
 }
 #endif
@@ -3264,7 +3264,7 @@ INCLUDE_ASM("object/railmodifier", cRestoreNode_expire__FPv);
 /**
  * Does nothing when a restore node expires.
  */
-void cRestoreNode::expire(int)
+void cRestoreNode::expire(bool)
 {
 }
 #endif
@@ -4072,7 +4072,7 @@ INCLUDE_ASM("object/railmodifier", cMoveNode_getParentMesh);
  *
  * @return the modifier's mesh index, or 0
  */
-int cMoveNode::getParentMesh()
+int cMoveNode::getParentMesh() const
 {
     tModifierBlock* holder = ModifierBlock;
     if (holder != 0) {
@@ -4092,7 +4092,7 @@ INCLUDE_ASM("object/railmodifier", cMoveNode_getTransformModifier);
  *
  * @return the transform modifier, or 0 when the node has no modifier block
  */
-int cMoveNode::getTransformModifier()
+int cMoveNode::getTransformModifier() const
 {
     int* modBlock = (int*)ModifierBlock;
     if (modBlock != 0) {
@@ -4112,7 +4112,7 @@ INCLUDE_ASM("object/railmodifier", cMoveNode_hasTextureMat);
  *
  * @return 1 if it has one, else 0
  */
-int cMoveNode::hasTextureMat()
+int cMoveNode::hasTextureMat() const
 {
     int has;
     tModifierBlock* modBlock;
@@ -4135,7 +4135,7 @@ INCLUDE_ASM("object/railmodifier", cMoveNode_hasMaterialBlock);
  *
  * @return 1 if it has one, else 0
  */
-int cMoveNode::hasMaterialBlock()
+int cMoveNode::hasMaterialBlock() const
 {
     int has;
     tModifierBlock* modBlock;
@@ -4157,7 +4157,7 @@ INCLUDE_ASM("object/railmodifier", cMoveNode_getMaterialBlock);
  *
  * @return the material block record (On Tour const tMaterialBlockRecord*)
  */
-const tMaterialBlockRecord* cMoveNode::getMaterialBlock()
+const tMaterialBlockRecord* cMoveNode::getMaterialBlock() const
 {
     int cond;
     tModifierBlock* modBlock = ModifierBlock;
@@ -4185,7 +4185,7 @@ INCLUDE_ASM("object/railmodifier", cMoveNode_getTextureMat);
  * @param mat  where the matrix goes
  * @return the matrix, or 0 when the node has no UV-scroll modifier
  */
-t4Matrix* cMoveNode::getTextureMat(t4Matrix* mat)
+t4Matrix* cMoveNode::getTextureMat(t4Matrix& mat) const
 {
     tModifierBlock* modBlock = ModifierBlock;
     int cond = 0;
@@ -4560,14 +4560,14 @@ INCLUDE_ASM("object/railmodifier", cAnimFrame_getAngles);
  *
  * @param out  receives the angles
  */
-void cAnimFrame::getAngles(t4Vector* out)
+void cAnimFrame::getAngles(t4Vector& out) const
 {
     t4Vector negated;
     negated.x = -Vals[3];
     negated.y = -Vals[4];
     negated.z = -Vals[5];
     negated.w = 0.0f;
-    *out = negated;
+    out = negated;
 }
 #endif
 //100%
@@ -4695,14 +4695,14 @@ INCLUDE_ASM("object/railmodifier", cCamAnimFrame_getPosition);
  *
  * @param out  receives the position
  */
-void cCamAnimFrame::getPosition(t4Vector* out)
+void cCamAnimFrame::getPosition(t4Vector& out) const
 {
     t4Vector result;
     result.x = Vals[0];
     result.y = Vals[1];
     result.z = Vals[2];
     result.w = 1.0f;
-    *out = result;
+    out = result;
 }
 #endif
 //100%
@@ -4714,13 +4714,13 @@ INCLUDE_ASM("object/railmodifier", cCamAnimFrame_getAngles);
  *
  * @param out  receives the angles
  */
-void cCamAnimFrame::getAngles(t3Vector* out)
+void cCamAnimFrame::getAngles(t3Vector& out) const
 {
     t3Vector result;
     result.x = Vals[3];
     result.y = Vals[4];
     result.z = Vals[5];
-    *out = result;
+    out = result;
 }
 #endif
 //100%
@@ -4731,9 +4731,9 @@ INCLUDE_ASM("object/railmodifier", cCamAnimFrame_getFocalLength);
  *
  * @param out  receives the focal length
  */
-void cCamAnimFrame::getFocalLength(float *out)
+void cCamAnimFrame::getFocalLength(float& out) const
 {
-    *out = Vals[11];
+    out = Vals[11];
 }
 #endif
 
@@ -5919,7 +5919,7 @@ INCLUDE_ASM("object/railmodifier", cMultiSplineModifier_getFocusCount);
  *
  * @return FocusCount
  */
-int cMultiSplineModifier::getFocusCount()
+int cMultiSplineModifier::getFocusCount() const
 {
     return (FocusCount);
 }

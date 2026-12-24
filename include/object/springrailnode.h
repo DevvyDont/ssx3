@@ -142,7 +142,7 @@ struct cSpringRailNode : public cFlexRailNode {
     // Methods bound to their retail symbols by asm labels.
     cSpringRailNode(tInstanceRecord* instRecord, tMakeSpringRailData* desc) __asm__("cSpringRailNode_cSpringRailNode");
     cSpringRailNode(int bucket, cBxReplayFrame* stream) __asm__("cSpringRailNode_cSpringRailNode1");
-    void getPosition(tSpringRailNode* node) __asm__("cSpringRailNode_getPosition");
+    void getPosition(tSpringRailNode& node) const __asm__("cSpringRailNode_getPosition");
     virtual ~cSpringRailNode();   // g++'s own symbol _$_15cSpringRailNode (the retail label renamed)
     virtual void updateBoundBox() __asm__("cSpringRailNode_updateBoundBox");
     virtual void updateMats() __asm__("cSpringRailNode_updateMats");

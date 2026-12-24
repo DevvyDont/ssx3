@@ -551,7 +551,7 @@ INCLUDE_ASM("bx/seg_1BA100", cSndPlayOpts_OPTS_PitchMult);
  *
  * @param value  the pitch multiplier
  */
-void cSndPlayOpts::OPTS_PitchMult(short value)
+void cSndPlayOpts::OPTS_PitchMult(unsigned short value)
 {
     mCurrent[mInst].pitchmult = value;
 }
@@ -621,7 +621,7 @@ INCLUDE_ASM("bx/seg_1BA100", cSndPlayOpts_OPTS_Azimuth);
  *
  * @param value  the azimuth
  */
-void cSndPlayOpts::OPTS_Azimuth(short value)
+void cSndPlayOpts::OPTS_Azimuth(unsigned short value)
 {
     mCurrent[mInst].azimuth = value;
 }
@@ -748,7 +748,7 @@ INCLUDE_ASM("bx/seg_1BA100", cSndPlayOpts_OPTS_ExternalVol);
  *
  * @param externalVol  the flag
  */
-void cSndPlayOpts::OPTS_ExternalVol(int externalVol)
+void cSndPlayOpts::OPTS_ExternalVol(bool externalVol)
 {
     mExternalVol[mInst] = externalVol;
 }
@@ -776,7 +776,7 @@ INCLUDE_ASM("bx/seg_1BA100", cSndPlayOpts_OPTS_CloseOnEnd);
  *
  * @param closeOnEnd  the flag (cSndPlayOpts_OPTS_Reset resets it to 1)
  */
-void cSndPlayOpts::OPTS_CloseOnEnd(int closeOnEnd)
+void cSndPlayOpts::OPTS_CloseOnEnd(bool closeOnEnd)
 {
     int *base = mCloseOnEnd;
     base[mInst] = closeOnEnd;
@@ -791,7 +791,7 @@ INCLUDE_ASM("bx/seg_1BA100", cSndPlayOpts_OPTS_TwoPlayerPan);
  *
  * @param twoPlayerPan  the flag
  */
-void cSndPlayOpts::OPTS_TwoPlayerPan(int twoPlayerPan)
+void cSndPlayOpts::OPTS_TwoPlayerPan(bool twoPlayerPan)
 {
     int *base = mTwoPlayerPan;
     base[mInst] = twoPlayerPan;
@@ -929,7 +929,7 @@ INCLUDE_ASM("bx/seg_1BA100", cBankMonitor_BANKMONITOR_SetDoppler);
  *
  * @param enable  nonzero to enable Doppler
  */
-void cBankMonitor::BANKMONITOR_SetDoppler(int enable)
+void cBankMonitor::BANKMONITOR_SetDoppler(bool enable)
 {
     mDopplerEnable = enable;
 }
@@ -943,7 +943,7 @@ INCLUDE_ASM("bx/seg_1BA100", cBankMonitor_BANKMONITOR_SetPositional);
  *
  * @param enable  nonzero to enable positional sound
  */
-void cBankMonitor::BANKMONITOR_SetPositional(int enable)
+void cBankMonitor::BANKMONITOR_SetPositional(bool enable)
 {
     mPositionalEnable = enable;
 }
@@ -1023,7 +1023,7 @@ INCLUDE_ASM("bx/seg_1BA100", cAsyncSys_ASYNCSYS_CancelCurrent);
  */
 void cAsyncSys::ASYNCSYS_CancelCurrent()
 {
-    DoCancel(0);
+    DoCancel(false);
 }
 #endif
 
@@ -1036,7 +1036,7 @@ INCLUDE_ASM("bx/seg_1BA100", cAsyncSys_ASYNCSYS_CancelAll);
  */
 void cAsyncSys::ASYNCSYS_CancelAll()
 {
-    DoCancel(1);
+    DoCancel(true);
 }
 #endif
 
@@ -1992,7 +1992,7 @@ INCLUDE_ASM("bx/seg_1BA100", cWorldPainterLayer_getQuadTreeContents);
  * @param fz  the position's z
  * @return the leaf's contents (a region index, or kNoRegion)
  */
-int cWorldPainterLayer::getQuadTreeContents(float fx, float fz)
+int cWorldPainterLayer::getQuadTreeContents(float fx, float fz) const
 {
     return ((tQuadTreeLeafNode*)m_pQuadTree->getLeaf(fx, fz))->m_key;
 }
@@ -2144,7 +2144,7 @@ INCLUDE_ASM("bx/seg_1BA100", cWorldPainterMan_load);
  * @param sectionId  the section index into m_pCache (12-byte cWorldPainterSection entries)
  * @param fileName  the file name (a cBXString, passed through to cWorldPainterSection_load)
  */
-void cWorldPainterMan::load(int sectionId, const cBXString& fileName)
+void cWorldPainterMan::load(unsigned int sectionId, const cBXString& fileName)
 {
     m_pCache[sectionId].load(fileName);
 }
@@ -2160,7 +2160,7 @@ extern "C" void cWorldPainterSection_load1(cWorldPainterSection* section, int se
  * @param sectionId  the section index into m_pCache
  * @param wpData  the section's world-painter data (a tWPHeader), kept in place (streamed)
  */
-void cWorldPainterMan::load1(int sectionId, tWPHeader* wpData)
+void cWorldPainterMan::load1(unsigned int sectionId, tWPHeader* wpData)
 {
     m_pCache[sectionId].load1(sectionId, wpData);
 }
@@ -2282,7 +2282,7 @@ extern "C" void cWorldPainterSection_resolve(cWorldPainterSection*);
  * @param sectionId  the section index (unused)
  * @param wpData  the world-painter data (a tWPHeader)
  */
-void cWorldPainterSection::load1(int sectionId, tWPHeader* wpData)
+void cWorldPainterSection::load1(unsigned int sectionId, tWPHeader* wpData)
 {
     m_iStreamed = 1;
     m_iState = 2;
@@ -2491,64 +2491,64 @@ INCLUDE_ASM("bx/seg_1BA100", cWorldPainterMan_render1);
  */
 // Walks a quadtree: inner nodes split the rect (lo, hi) at its midpoint into four children;
 // leaves submit the rect's outline as a 5-vertex strip at the camera's height.
-void cWorldPainterMan::render1(cQuadTree* tree, tQuadTreeNode* node, tBxVertex* verts, t4Vector* lo, t4Vector* hi)
+void cWorldPainterMan::render1(cQuadTree* tree, const tQuadTreeNode* node, tBxVertex* verts, t4Vector& lo, t4Vector& hi)
 {
     if (node->m_bits.m_flags[0] & 1) {
-        t4Vector mid = Vec4Div(Vec4Add(*lo, *hi), 2.0f);
+        t4Vector mid = Vec4Div(Vec4Add(lo, hi), 2.0f);
         t4Vector leftEdgeMid;
-        leftEdgeMid.x = lo->x;
+        leftEdgeMid.x = lo.x;
         leftEdgeMid.y = mid.y;
         leftEdgeMid.z = 0.0f;
         leftEdgeMid.w = 1.0f;
         t4Vector rightEdgeMid;
-        rightEdgeMid.x = hi->x;
+        rightEdgeMid.x = hi.x;
         rightEdgeMid.y = mid.y;
         rightEdgeMid.z = 0.0f;
         rightEdgeMid.w = 1.0f;
         t4Vector bottomEdgeMid;
         bottomEdgeMid.x = mid.x;
-        bottomEdgeMid.y = lo->y;
+        bottomEdgeMid.y = lo.y;
         bottomEdgeMid.z = 0.0f;
         bottomEdgeMid.w = 1.0f;
         t4Vector topEdgeMid;
         topEdgeMid.x = mid.x;
-        topEdgeMid.y = hi->y;
+        topEdgeMid.y = hi.y;
         topEdgeMid.z = 0.0f;
         topEdgeMid.w = 1.0f;
-        render1(tree, (tree->m_nodes) + (node->m_sub.m_children[0] >> 1), verts, lo, &mid);
-        render1(tree, (tree->m_nodes) + (node->m_sub.m_children[1] >> 1), verts, &leftEdgeMid,
-                                 &topEdgeMid);
-        render1(tree, (tree->m_nodes) + (node->m_sub.m_children[2] >> 1), verts, &bottomEdgeMid,
-                                 &rightEdgeMid);
-        render1(tree, (tree->m_nodes) + (node->m_sub.m_children[3] >> 1), verts, &mid, hi);
+        render1(tree, (tree->m_nodes) + (node->m_sub.m_children[0] >> 1), verts, lo, mid);
+        render1(tree, (tree->m_nodes) + (node->m_sub.m_children[1] >> 1), verts, leftEdgeMid,
+                                 topEdgeMid);
+        render1(tree, (tree->m_nodes) + (node->m_sub.m_children[2] >> 1), verts, bottomEdgeMid,
+                                 rightEdgeMid);
+        render1(tree, (tree->m_nodes) + (node->m_sub.m_children[3] >> 1), verts, mid, hi);
     } else {
         cPS2GraphicsMan* ps2GraphicsMan = cGraphicsMan_TheGraphicsMan;
         cRider& rider = *SSXApp->Game->AI->Players[0];
         cBeing& being = rider;
         t4Vector cam = *being.getPosition();
         t4Vector corner;
-        corner.x = lo->x;
-        corner.y = lo->y;
+        corner.x = lo.x;
+        corner.y = lo.y;
         corner.z = cam.z;
         corner.w = 1.0f;
         (*(&verts[0].p)) = corner;
-        corner.x = hi->x;
-        corner.y = lo->y;
+        corner.x = hi.x;
+        corner.y = lo.y;
         corner.z = cam.z;
         corner.w = 1.0f;
         (*(&verts[1].p)) = corner;
-        corner.x = hi->x;
-        corner.y = hi->y;
+        corner.x = hi.x;
+        corner.y = hi.y;
         corner.z = cam.z;
         corner.w = 1.0f;
         (*(&verts[2].p)) = corner;
-        corner.x = lo->x;
-        corner.y = hi->y;
+        corner.x = lo.x;
+        corner.y = hi.y;
         corner.z = cam.z;
         corner.w = 1.0f;
         (*(&verts[3].p)) = corner;
-        corner.x = lo->x;
-        corner.y = lo->y;
+        corner.x = lo.x;
+        corner.y = lo.y;
         corner.z = cam.z;
         corner.w = 1.0f;
         (*(&verts[4].p)) = corner;

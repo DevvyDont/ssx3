@@ -44,7 +44,7 @@ void cObjectInterface_getAvaSplineTransform(tInstanceRecord* record, t4Matrix* o
  */
 void cObjectInterface_getAvaSplineTransform(tInstanceRecord* record, t4Matrix* out)
 {
-    cAvalanche::getTransform(record, out);
+    cAvalanche::getTransform(record, *out);
 }
 #endif
 

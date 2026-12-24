@@ -245,25 +245,27 @@ struct tParticleEmitter {
     t4Vector LowerUV;               // 0x140 [O]; [U] init stores {1, 1, 0, 0}
 
     // Methods bound to their retail symbols by asm labels.
-    void init(int w, int numblur, float x, float y, float damp, t4Vector* force) __asm__("tParticleEmitter_init");
+    void init(int w, int numblur, float x, float y, const t4Vector& force, float damp) __asm__("tParticleEmitter_init");
     void randomize() __asm__("tParticleEmitter_randomize");
     void setSize(float startsize, float endsize, float sizerandomness) __asm__("tParticleEmitter_setSize");
     void setLife(float minlife, float maxlife) __asm__("tParticleEmitter_setLife");
     void setEternal() __asm__("tParticleEmitter_setEternal");
     void setPoint(const t4Vector *point) __asm__("tParticleEmitter_setPoint");
     void setLine(t4Vector* start, t4Vector* end) __asm__("tParticleEmitter_setLine");
-    void setPlane(t4Vector* center, t4Vector* axis0, t4Vector* axis1) __asm__("tParticleEmitter_setPlane");
+    void setPlane(const t4Vector& center, const t4Vector& axis0, const t4Vector& axis1)
+        __asm__("tParticleEmitter_setPlane");
     void setMotion(t4Vector* delta, float time) __asm__("tParticleEmitter_setMotion");
     void stopMotion() __asm__("tParticleEmitter_stopMotion");
     void setVelocity(const t4Vector* dir, float spread) __asm__("tParticleEmitter_setVelocity");
-    void setVelocity1(const t4Vector* baseVel, const t4Vector* randVel0, const t4Vector* randVel1,
-                      const t4Vector* randVel2)
+    void setVelocity1(const t4Vector& baseVel, const t4Vector& randVel0, const t4Vector& randVel1,
+                      const t4Vector& randVel2)
         __asm__("tParticleEmitter_setVelocity1");
-    void setColour(t4Vector* colStart, t4Vector* colEnd, t4Vector* colRand0, t4Vector* colRand1, float time)
+    void setColour(const t4Vector& colStart, const t4Vector& colEnd, const t4Vector& colRand0,
+                   const t4Vector& colRand1, float time)
         __asm__("tParticleEmitter_setColour");
     void setTime(float val) __asm__("tParticleEmitter_setTime");
     void step(float deltaTime) __asm__("tParticleEmitter_step");
-    void setupEmitter(t4Matrix* transform, tParticleData* particleData, tBoundBox* boundBox, float seed)
+    void setupEmitter(const t4Matrix& transform, const tParticleData* particleData, tBoundBox& boundBox, float seed)
         __asm__("tParticleEmitter_setupEmitter");
     void stepContinous(float dt) __asm__("tParticleEmitter_stepContinous");
     void calcBoundBox(tBoundBox* bb) __asm__("tParticleEmitter_calcBoundBox");
@@ -341,13 +343,14 @@ struct cStaticEmitter {
     cStaticEmitter() __asm__("cStaticEmitter_cStaticEmitter");
     // Methods bound to their retail symbols by asm labels.
     void setPosition(const t4Vector* position) __asm__("cStaticEmitter_setPosition");
-    void setupEmitter(t4Matrix* transform, tParticleData* particleData) __asm__("cStaticEmitter_setupEmitter");
+    void setupEmitter(const t4Matrix& transform, const tParticleData* particleData)
+        __asm__("cStaticEmitter_setupEmitter");
     void setTime(float duration) __asm__("cStaticEmitter_setTime");
     void update(float dt) __asm__("cStaticEmitter_update");
     void render1() __asm__("cStaticEmitter_render1");
     void writeToReplayFrame(cBxReplayFrame* out) __asm__("cStaticEmitter_writeToReplayFrame");
     void readFromReplayFrame(cBxReplayFrame* stream) __asm__("cStaticEmitter_readFromReplayFrame");
-    void render(const tBoundBox* bbox, const t4Vector* pos) __asm__("cStaticEmitter_render");
+    void render(const tBoundBox& bbox, const t4Vector& pos) __asm__("cStaticEmitter_render");
 };
 
 CHECK_OFFSET(cStaticEmitter, Duration, 0x00);
@@ -415,9 +418,9 @@ struct cBaseClass_DynamicEmitter {
     cBaseClass_DynamicEmitter() __asm__("cBaseClass_DynamicEmitter_cBaseClass_DynamicEmitter");
     // The virtuals in retail slot order (cBaseClass_DynamicEmitter_vtbl 1-7); the destructor (slot 4) is g++'s own
     // symbol _$_25cBaseClass_DynamicEmitter (the retail label renamed).
-    virtual void purge(int reset) __asm__("cBaseClass_DynamicEmitter_purge");
+    virtual void purge(bool reset) __asm__("cBaseClass_DynamicEmitter_purge");
     virtual void reset() __asm__("cBaseClass_DynamicEmitter_reset");
-    virtual void setupEmitter(tParticleData* def, float seed) __asm__("cBaseClass_DynamicEmitter_setupEmitter");
+    virtual void setupEmitter(const tParticleData* def, float seed) __asm__("cBaseClass_DynamicEmitter_setupEmitter");
     virtual ~cBaseClass_DynamicEmitter();
     virtual void Allocate() __asm__("cBaseClass_DynamicEmitter_Allocate");
     virtual void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cBaseClass_DynamicEmitter_writeToReplayFrame");
@@ -425,19 +428,20 @@ struct cBaseClass_DynamicEmitter {
 
     // Methods bound to their retail symbols by asm labels.
     void setSeed(float fparg0) __asm__("cBaseClass_DynamicEmitter_setSeed");
-    int numSubEmitters() __asm__("cBaseClass_DynamicEmitter_numSubEmitters");
-    int subEmitterId() __asm__("cBaseClass_DynamicEmitter_subEmitterId");
-    int enabled() __asm__("cBaseClass_DynamicEmitter_enabled");
-    void setEnabled(int enable) __asm__("cBaseClass_DynamicEmitter_setEnabled");
-    int getEnabledCount() __asm__("cBaseClass_DynamicEmitter_getEnabledCount");
-    void getSubEmitterPositionVelocity(int idx, t4Vector** outA, t4Vector** outB)
+    int numSubEmitters() const __asm__("cBaseClass_DynamicEmitter_numSubEmitters");
+    int subEmitterId() const __asm__("cBaseClass_DynamicEmitter_subEmitterId");
+    int enabled() const __asm__("cBaseClass_DynamicEmitter_enabled");
+    void setEnabled(bool enable) __asm__("cBaseClass_DynamicEmitter_setEnabled");
+    int getEnabledCount() const __asm__("cBaseClass_DynamicEmitter_getEnabledCount");
+    void getSubEmitterPositionVelocity(int idx, const t4Vector*& outA, const t4Vector*& outB) const
         __asm__("cBaseClass_DynamicEmitter_getSubEmitterPositionVelocity");
-    void getSubEmitterPositionVelocity1(int idx, t4Vector* outA, t4Vector* outB)
+    void getSubEmitterPositionVelocity1(int idx, t4Vector& outA, t4Vector& outB) const
         __asm__("cBaseClass_DynamicEmitter_getSubEmitterPositionVelocity1");
     void setTime(float duration) __asm__("cBaseClass_DynamicEmitter_setTime");
-    void updateBASE(t4Vector* pos, t4Vector* vel, int rnd, float dt) __asm__("cBaseClass_DynamicEmitter_updateBASE");
-    t4Vector getSubEmitterPosition(int idx) __asm__("cBaseClass_DynamicEmitter_getSubEmitterPosition");
-    t4Vector getSubEmitterVelocity(int idx) __asm__("cBaseClass_DynamicEmitter_getSubEmitterVelocity");
+    void updateBASE(const t4Vector* pos, const t4Vector* vel, int rnd, float dt)
+        __asm__("cBaseClass_DynamicEmitter_updateBASE");
+    t4Vector getSubEmitterPosition(int idx) const __asm__("cBaseClass_DynamicEmitter_getSubEmitterPosition");
+    t4Vector getSubEmitterVelocity(int idx) const __asm__("cBaseClass_DynamicEmitter_getSubEmitterVelocity");
 };
 
 CHECK_OFFSET(cBaseClass_DynamicEmitter, Duration, 0x00);
@@ -542,18 +546,19 @@ struct cDynamicColourEmitter : cBaseClass_DynamicEmitter {
     cDynamicColourEmitter() __asm__("cDynamicColourEmitter_cDynamicColourEmitter");
     // The overrides, in retail slot order (cDynamicColourEmitter_vtbl; 3, 6 and 7 are the base's); the destructor is
     // g++'s own symbol _$_21cDynamicColourEmitter (the retail label renamed).
-    virtual void purge(int resetEmitter) __asm__("cDynamicColourEmitter_purge");   // 1
+    virtual void purge(bool resetEmitter) __asm__("cDynamicColourEmitter_purge");   // 1
     virtual void reset() __asm__("cDynamicColourEmitter_reset");                   // 2
     virtual ~cDynamicColourEmitter();                                              // 4
     virtual void Allocate() __asm__("cDynamicColourEmitter_Allocate");             // 5
     // Methods bound to their retail symbols by asm labels.
-    void getSubEmitterPositionVelocityColour(int idx, t4Vector** outA, t4Vector** outB, tPackedRGBA** outC)
+    void getSubEmitterPositionVelocityColour(int idx, const t4Vector*& outA, const t4Vector*& outB,
+                                             const tPackedRGBA*& outC) const
         __asm__("cDynamicColourEmitter_getSubEmitterPositionVelocityColour");
-    void getSubEmitterPositionVelocityColour1(int idx, t4Vector* out0, t4Vector* out1, tPackedRGBA* out2)
+    void getSubEmitterPositionVelocityColour1(int idx, t4Vector& out0, t4Vector& out1, tPackedRGBA& out2) const
         __asm__("cDynamicColourEmitter_getSubEmitterPositionVelocityColour1");
-    tPackedRGBA getSubEmitterColour(int idx) __asm__("cDynamicColourEmitter_getSubEmitterColour");
+    tPackedRGBA getSubEmitterColour(int idx) const __asm__("cDynamicColourEmitter_getSubEmitterColour");
     void render(int blend) __asm__("cDynamicColourEmitter_render");
-    void update(t4Vector* position, t4Vector* velocity, t4Vector* col, int enable, float dt)
+    void update(const t4Vector* position, const t4Vector* velocity, const t4Vector* col, int enable, float dt)
         __asm__("cDynamicColourEmitter_update");
 };
 

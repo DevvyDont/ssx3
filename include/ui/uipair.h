@@ -63,11 +63,11 @@ struct cUIPair : public cUIThing {
     // Host build: the screen-less constructor; retail has only its out-of-line copy cUIPair_cUIPair1.
     cUIPair();
 #endif
-    cUIThing* getEntry() __asm__("cUIPair_getEntry");
+    cUIThing* getEntry() const __asm__("cUIPair_getEntry");
     void setEntry(cUIThing* obj) __asm__("cUIPair_setEntry");
-    cUIThing* getWidget() __asm__("cUIPair_getWidget");
+    cUIThing* getWidget() const __asm__("cUIPair_getWidget");
     void setWidget(cUIThing* obj) __asm__("cUIPair_setWidget");
-    virtual void setActive(int on) __asm__("cUIPair_setActive");
+    virtual void setActive(bool on) __asm__("cUIPair_setActive");
     virtual void setVisible(int on) __asm__("cUIPair_setVisible");
     virtual void setFocus(int on) __asm__("cUIPair_setFocus");
     virtual void updateLocale() __asm__("cUIPair_updateLocale");

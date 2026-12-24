@@ -215,14 +215,14 @@ struct cBXNash {
     // Methods bound to their retail symbols by asm labels.
     void initTheAIFwdDiffCache() __asm__("cBXNash_initTheAIFwdDiffCache");
     void purgeTheAIFwdDiffCache() __asm__("cBXNash_purgeTheAIFwdDiffCache");
-    int terrainIntersect(cWorldIntersectType* vq, tIntersectInfo* hits, int cap, tIntHint* hitCache)
+    int terrainIntersect(cWorldIntersectType& vq, tIntersectInfo* hits, int cap, tIntHint* hitCache)
         __asm__("cBXNash_terrainIntersect");
-    float terrainIntersect1(cWorldIntersectType* intersectType, tIntersectInfo* out, tIntHint* hint)
+    float terrainIntersect1(cWorldIntersectType& intersectType, tIntersectInfo& out, tIntHint* hint)
         __asm__("cBXNash_terrainIntersect1");
-    float staticObjectIntersect1(cWorldIntersectType* query, tIntersectInfo* out, int full)
+    float staticObjectIntersect1(cWorldIntersectType& query, tIntersectInfo& out, int full)
         __asm__("cBXNash_staticObjectIntersect1");
-    bool getGroundHeight(float* pos, t4Vector* outP, t4Vector* outN) __asm__("cBXNash_getGroundHeight");
-    int staticObjectIntersect(cWorldIntersectType* vq, tIntersectInfo* hits, int cap, int full)
+    bool getGroundHeight(float* pos, t4Vector& outP, t4Vector& outN) __asm__("cBXNash_getGroundHeight");
+    int staticObjectIntersect(cWorldIntersectType& vq, tIntersectInfo* hits, int cap, int full)
         __asm__("cBXNash_staticObjectIntersect");
     int splineIntersect(t4Vector* pos, tIntersectInfo* intInfo, int mask, float testRadius)
         __asm__("cBXNash_splineIntersect");

@@ -169,7 +169,7 @@ extern "C" cUIState* cFEStateRiderDetail_cFEStateRiderDetail(void* self, void* o
 extern "C" cUIState* cFEStateMountainRoom_cFEStateMountainRoom(void* self, void* owner, int a);
 extern "C" cUIState* cFEStatePeakRoom_cFEStatePeakRoom(void* self, void* owner, int a, int b);
 extern "C" cUIState* cFEStateRewardsRoom_cFEStateRewardsRoom(void* self, void* owner, int a, int b);
-extern "C" void cFEFlowState_setValue(void* flow, int a, int b);
+extern "C" void cFEFlowState_setValue(void* flow, char a, char b);
 extern "C" cUIState* cFEStateBonusMaterial_cFEStateBonusMaterial1(void* self, void* owner);
 extern "C" cUIState* cFEStateNetConfig_cFEStateNetConfig(void* self, void* owner);
 extern "C" cUIState* cFEStateMPCircuit_cFEStateMPCircuit(void* self, void* owner);
@@ -1126,7 +1126,7 @@ INCLUDE_ASM("fe/fereal", cFECustom_setPlayerCtrlMask);
  * @param index  the player (a signed char)
  * @param val    the mask
  */
-void cFECustom::setPlayerCtrlMask(int index, int val)
+void cFECustom::setPlayerCtrlMask(char index, unsigned char val)
 {
     mCtrlMask[(signed char)index] = val;
 }
@@ -1143,7 +1143,7 @@ INCLUDE_ASM("fe/fereal", cFECustom_getPlayerCtrlMask);
  * @param index  the player (a signed char)
  * @return the mask
  */
-unsigned char cFECustom::getPlayerCtrlMask(int index)
+unsigned char cFECustom::getPlayerCtrlMask(char index) const
 {
     return mCtrlMask[(signed char)index];
 }
@@ -1673,7 +1673,7 @@ void cRealFE::update()
                 mMovieSkippable = 1;
             }
             info.bSoundOn = 1;
-            mpMoviePlayer->init(&info);
+            mpMoviePlayer->init(info);
             mpMoviePlayer->asyncPlay();
         }
         if (mpMoviePlayer == 0) goto noh;

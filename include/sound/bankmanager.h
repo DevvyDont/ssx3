@@ -86,13 +86,13 @@ struct cBankInstance {
     void UnshareBank() __asm__("cBankInstance_UnshareBank");
     int IsBankLoaded(void* name) __asm__("cBankInstance_IsBankLoaded");
     int OnAsyncMainMemSize() __asm__("cBankInstance_OnAsyncMainMemSize__FPv");
-    void SyncLoad(const char* file, int align) __asm__("cBankInstance_SyncLoad");
+    void SyncLoad(char* file, int align) __asm__("cBankInstance_SyncLoad");
     void Unload() __asm__("cBankInstance_Unload");
     void UnAttach() __asm__("cBankInstance_UnAttach");
     void OnBeginAsyncLoad() __asm__("cBankInstance_OnBeginAsyncLoad");
     void* OnAsyncMainMemAlloc(int size, int flags) __asm__("cBankInstance_OnAsyncMainMemAlloc");
     void Attach(void* mainMemData, int mainMemSize) __asm__("cBankInstance_Attach");
-    void OnEndAsyncLoad(int id, int flag, const char* name, void* pBuffer, int dataSize)
+    void OnEndAsyncLoad(int id, eAsyncSysEndState flag, char* name, void* pBuffer, int dataSize)
         __asm__("cBankInstance_OnEndAsyncLoad");
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
@@ -143,7 +143,7 @@ struct cBankManager : cAsyncSys, cBankMonitor {
     void* ASYNCSYS_OnAsyncMainMemAlloc(int i, int size, int memflags)
         __asm__("cBankManager_ASYNCSYS_OnAsyncMainMemAlloc");
     int ASYNCSYS_OnAsyncMainMemSize(int i) __asm__("cBankManager_ASYNCSYS_OnAsyncMainMemSize");
-    void ASYNCSYS_OnEndAsyncLoad(int i, int soundHandle, int endState, const char* pFilename, void* pBuffer,
+    void ASYNCSYS_OnEndAsyncLoad(int i, int soundHandle, eAsyncSysEndState endState, char* pFilename, void* pBuffer,
                                  int dataSize)
         __asm__("cBankManager_ASYNCSYS_OnEndAsyncLoad");
 };

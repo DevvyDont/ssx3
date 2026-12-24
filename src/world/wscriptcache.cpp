@@ -88,7 +88,7 @@ INCLUDE_ASM("world/wscriptcache", cWScriptCache_load);
  * @param index  the section id
  * @param fileName  the file name passed on to cWScriptCacheEntry_load
  */
-void cWScriptCache::load(int index, const cBXString& fileName)
+void cWScriptCache::load(unsigned int index, const cBXString& fileName)
 {
     mpCache[index].load(fileName);
 }
@@ -127,7 +127,7 @@ INCLUDE_ASM("world/wscriptcache", cWScriptCache_getScriptBase);
  * @param sectionId  the section id
  * @return the script file header
  */
-tScriptFileHeader* cWScriptCache::getScriptBase(int sectionId)
+tScriptFileHeader* cWScriptCache::getScriptBase(unsigned int sectionId) const
 {
     cWScriptCacheEntry* entries = mpCache;
     return entries[sectionId].mpScriptHeader;
@@ -340,7 +340,7 @@ static inline void* resolve_CCD8(char* w, sRef_CCD8 ref, int tblOff)
  * @param world  the cWorld
  * @param index  the section id
  */
-void cWScriptCacheEntry::resolve(cWorld* world, int index)
+void cWScriptCacheEntry::resolve(cWorld* world, unsigned int index)
 {
     char** wp = (char**)world;
     tScriptFileHeader* scriptData = mpScriptHeader;
@@ -452,7 +452,7 @@ static inline int valid_D120(sRef_D120 r)
  * @param entry  the script slot
  * @return the tResourceID, or -1
  */
-unsigned int cWScriptCacheEntry::getWScriptHeaderId(tInstanceRecord* inst, int entry)
+unsigned int cWScriptCacheEntry::getWScriptHeaderId(const tInstanceRecord* inst, int entry) const
 {
     char* data = (char*)inst->m_pCollideRecord;
     if (data == 0 || mpScriptHeader == 0) {
@@ -655,7 +655,7 @@ INCLUDE_ASM("world/wscriptcache", cWScriptCacheEntry_getWScriptScript);
  * @param i  index of the script within the section
  * @return the script's code pointer, or 0 when the entry is not loaded
  */
-int cWScriptCacheEntry::getWScriptScript(int i)
+int cWScriptCacheEntry::getWScriptScript(unsigned int i) const
 {
     if (*(short*)this == kWSCacheState_Ready) {
         tScriptFileHeader* data = mpScriptHeader;
@@ -674,7 +674,7 @@ INCLUDE_ASM("world/wscriptcache", cWScriptCacheEntry_getNumGlobalScripts);
  * @return the count at +0x10 of the entry's data (+0x8) when the entry's state (mState) is kWSCacheState_Ready and it
  *         has data, else 0
  */
-int cWScriptCacheEntry::getNumGlobalScripts()
+int cWScriptCacheEntry::getNumGlobalScripts() const
 {
     if (*(short*)this == kWSCacheState_Ready) {
         tScriptFileHeader* data = mpScriptHeader;
@@ -695,7 +695,7 @@ INCLUDE_ASM("world/wscriptcache", cWScriptCacheEntry_getGlobalScripts);
  * @return the pointer at +0x14 of the entry's data (+0x8) when the entry's state (mState) is kWSCacheState_Ready and
  *         it has data, else 0
  */
-int cWScriptCacheEntry::getGlobalScripts()
+int cWScriptCacheEntry::getGlobalScripts() const
 {
     if (*(short*)this == kWSCacheState_Ready) {
         tScriptFileHeader* data = mpScriptHeader;
@@ -715,7 +715,7 @@ INCLUDE_ASM("world/wscriptcache", cWScriptCacheEntry_getNumProcessScripts);
  *
  * @return the count at +0x28 of the entry's data when the entry is kWSCacheState_Ready and has data, else 0
  */
-int cWScriptCacheEntry::getNumProcessScripts()
+int cWScriptCacheEntry::getNumProcessScripts() const
 {
     if (*(short*)this == kWSCacheState_Ready) {
         tScriptFileHeader* data = mpScriptHeader;
@@ -735,7 +735,7 @@ INCLUDE_ASM("world/wscriptcache", cWScriptCacheEntry_getProcessScripts);
  *
  * @return the pointer at +0x2C of the entry's data when the entry is kWSCacheState_Ready and has data, else 0
  */
-int cWScriptCacheEntry::getProcessScripts()
+int cWScriptCacheEntry::getProcessScripts() const
 {
     if (*(short*)this == kWSCacheState_Ready) {
         tScriptFileHeader* data = mpScriptHeader;
@@ -756,7 +756,7 @@ INCLUDE_ASM("world/wscriptcache", cWScriptCacheEntry_getNumMissionScripts);
  * @return the count at +0x20 of the entry's data (+0x8) when the entry's state (mState) is kWSCacheState_Ready and it
  *         has data, else 0
  */
-int cWScriptCacheEntry::getNumMissionScripts()
+int cWScriptCacheEntry::getNumMissionScripts() const
 {
     if (*(short*)this == kWSCacheState_Ready) {
         tScriptFileHeader* data = mpScriptHeader;
@@ -777,7 +777,7 @@ INCLUDE_ASM("world/wscriptcache", cWScriptCacheEntry_getMissionScripts);
  * @return the pointer at +0x24 of the entry's data (+0x8) when the entry's state (mState) is kWSCacheState_Ready and
  *         it has data, else 0
  */
-int cWScriptCacheEntry::getMissionScripts()
+int cWScriptCacheEntry::getMissionScripts() const
 {
     if (*(short*)this == kWSCacheState_Ready) {
         tScriptFileHeader* data = mpScriptHeader;

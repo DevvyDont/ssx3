@@ -53,11 +53,11 @@ struct cOverlapList {
     void gettyped(tBoundBox* box) __asm__("cOverlapList_gettyped");
     void getpatchesandinstances(tBoundBox* box) __asm__("cOverlapList_getpatchesandinstances");
     void geteverything(tBoundBox* box) __asm__("cOverlapList_geteverything");
-    int terrainIntersect(cWorldIntersectType* query, tIntersectInfo* hits, int cap, tIntHint* hitCache)
+    int terrainIntersect(cWorldIntersectType& query, tIntersectInfo* hits, int cap, tIntHint* hitCache)
         __asm__("cOverlapList_terrainIntersect");
-    float terrainIntersect1(cWorldIntersectType* query, tIntersectInfo* out, tIntHint* hitCache)
+    float terrainIntersect1(cWorldIntersectType& query, tIntersectInfo& out, tIntHint* hitCache)
         __asm__("cOverlapList_terrainIntersect1");
-    int staticObjectIntersect(cWorldIntersectType* query, tIntersectInfo* buf, int cap, int full)
+    int staticObjectIntersect(cWorldIntersectType& query, tIntersectInfo* buf, int cap, bool full)
         __asm__("cOverlapList_staticObjectIntersect");
     int splineIntersect(t4Vector* pos, tIntersectInfo* intInfo, int mask, float testRadius)
         __asm__("cOverlapList_splineIntersect");

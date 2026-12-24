@@ -64,9 +64,9 @@ struct cBucketMan {
     void applyBucket(int index) __asm__("cBucketMan_applyBucket");
     void renderBucket(int index) __asm__("cBucketMan_renderBucket");
     void purgeBucket(int index) __asm__("cBucketMan_purgeBucket");
-    void purgeBucket1(int index, int key) __asm__("cBucketMan_purgeBucket1");
+    void purgeBucket1(int index, unsigned int key) __asm__("cBucketMan_purgeBucket1");
     void setsortflag(int bucket) __asm__("cBucketMan_setsortflag");
-    void* next(void* vnode, int index) __asm__("cBucketMan_next__FP10cBucketManPvi");
+    void* next(cObjNode* vnode, int index) __asm__("cBucketMan_next__FP10cBucketManPvi");
     void add(cObjNode* node, int index) __asm__("cBucketMan_add");
     void remove(cObjNode* node) __asm__("cBucketMan_remove");
     void unlink(cObjNode* node) __asm__("cBucketMan_unlink");

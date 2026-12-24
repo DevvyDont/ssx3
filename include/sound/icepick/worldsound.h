@@ -147,7 +147,7 @@ struct cAudioOverlapList {
                                     //       it
 
     // Methods bound to their retail symbols by asm labels.
-    void update(const t4Vector* pos) __asm__("cAudioOverlapList_update");
+    void update(const t4Vector& pos) __asm__("cAudioOverlapList_update");
 };
 
 CHECK_OFFSET(cAudioOverlapList, numoverlaps, 0x000);
@@ -193,20 +193,20 @@ struct cWorldSound {
     // Methods bound to their retail symbols by asm labels.
     int InitWorldAudioFile(int icePickData) __asm__("cWorldSound_InitWorldAudioFile");
     void PurgeWorldAudioFile(char* icePickData) __asm__("cWorldSound_PurgeWorldAudioFile");
-    int CreateAudioGrid(int icePickData, tInstanceAudio* entries, int n) __asm__("cWorldSound_CreateAudioGrid");
-    void CalcInstAudioBoundingBox(tInstanceAudio* entry, t3Vector* lo, t3Vector* hi)
+    int CreateAudioGrid(char* icePickData, tInstanceAudio* entries, int n) __asm__("cWorldSound_CreateAudioGrid");
+    void CalcInstAudioBoundingBox(tInstanceAudio* entry, t3Vector& lo, t3Vector& hi)
         __asm__("cWorldSound_CalcInstAudioBoundingBox");
     void AddInstanceToGrid(tInstanceAudio* entry) __asm__("cWorldSound_AddInstanceToGrid");
     bool DesolveAudioFile(char* pIcePickData) __asm__("cWorldSound_DesolveAudioFile");   // [O] signature
     void RemoveInstanceFromGrid(tInstanceAudio* instAudio) __asm__("cWorldSound_RemoveInstanceFromGrid");
     void RemoveInstanceFromOverlapList(tInstanceAudio* pInst) __asm__("cWorldSound_RemoveInstanceFromOverlapList");
-    void TriggerWorldAudio(const t4Vector* pos, int k) __asm__("cWorldSound_TriggerWorldAudio");
+    void TriggerWorldAudio(const t4Vector& pos, int k) __asm__("cWorldSound_TriggerWorldAudio");
     float CalculateVolume(float curve, float ratio) __asm__("cWorldSound_CalculateVolume");
     void TriggerGridAudioNode(const t4Vector& listener, int viewPort, tInstanceAudio* instAudio)
         __asm__("cWorldSound_TriggerGridAudioNode");
     void CalcAudioVolumeBox(tAudioVolume* pAVol, t3Vector& t3min, t3Vector& t3max)
         __asm__("cWorldSound_CalcAudioVolumeBox");
-    void GetAudioVolumeTriggers(tInstanceRecord* obj, int* id0, int* id1, int* id2, int* id3)
+    void GetAudioVolumeTriggers(tInstanceRecord* obj, int& id0, int& id1, int& id2, int& id3)
         __asm__("cWorldSound_GetAudioVolumeTriggers");
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).

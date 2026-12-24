@@ -326,7 +326,7 @@ void cFEStateLodge::onPopupEvent(cUIState* msg, unsigned int id)
 #endif /* RETAIL_VTABLES */
             newState->mTypeOfQuit = 1;
             newState->mAttrState = (newState->mAttrState & ~0x3F00) | 0x100; // tAttrState mMode (bits 8-13) = 1
-            mpEngine->mStateStack.pushSpecial(newState, 0, 1);
+            mpEngine->mStateStack.pushSpecial(newState, false, true);
             break;
         }
         case cFEStateLodge::kPathSaveBeforeQuit: {
@@ -340,7 +340,7 @@ void cFEStateLodge::onPopupEvent(cUIState* msg, unsigned int id)
 #endif /* RETAIL_VTABLES */
             newState->mTypeOfQuit = 2;
             newState->mAttrState = (newState->mAttrState & ~0x3F00) | 0x100; // tAttrState mMode (bits 8-13) = 1
-            mpEngine->mStateStack.pushSpecial(newState, 0, 1);
+            mpEngine->mStateStack.pushSpecial(newState, false, true);
             break;
         }
         case cFEStateLodge::kPathQuit: {
@@ -499,7 +499,7 @@ void cFEStateLodgeRiderDetail::onWidgetCreate(cUIThing* w)
         w->mMiscData = 15;
     } else if (hashName == GetHashValue32("rider name")) {
         cBENewPlayerInterface* np = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
-        signed char cid = cBENewPlayerInterface_getRiderCharID(np, np->getHumanRider(0));
+        signed char cid = cBENewPlayerInterface_getRiderCharID(np, np->getHumanRider(false));
         ((cUIText*)w)->setAsciiString(
                 (const char*)((cBECharacterInterface*)cBE::getBE()->getInterface(2))->getShortNameByCharacter(cid, 0));
     }
@@ -604,19 +604,19 @@ void cFEStateLodgeRiderDetail::onWidgetEvent(cUIThing* w, unsigned int event)
             popup->mUserNum = 0;
             popup->miCurrentKey = 55;
             popup->setMaxCharacters(8);
-            popup->setIncludeKey(75, 1, 2);
+            popup->setIncludeKey(75, 1, eKeyStateType_Both);
             popup->mbDisableForFirst = 1;
             popup->setDisableShiftNumbers(1);
-            popup->setIncludeKey(0xE, 0, 2);
-            popup->setIncludeKey(39, 0, 2);
-            popup->setIncludeKey(40, 0, 2);
-            popup->setIncludeKey(52, 0, 2);
-            popup->setIncludeKey(26, 0, 2);
-            popup->setIncludeKey(25, 0, 2);
-            popup->setIncludeKey(53, 0, 2);
-            popup->setIncludeKey(0x40, 0, 2);
-            popup->setIncludeKey(65, 0, 2);
-            popup->setIncludeKey(66, 0, 2);
+            popup->setIncludeKey(0xE, 0, eKeyStateType_Both);
+            popup->setIncludeKey(39, 0, eKeyStateType_Both);
+            popup->setIncludeKey(40, 0, eKeyStateType_Both);
+            popup->setIncludeKey(52, 0, eKeyStateType_Both);
+            popup->setIncludeKey(26, 0, eKeyStateType_Both);
+            popup->setIncludeKey(25, 0, eKeyStateType_Both);
+            popup->setIncludeKey(53, 0, eKeyStateType_Both);
+            popup->setIncludeKey(0x40, 0, eKeyStateType_Both);
+            popup->setIncludeKey(65, 0, eKeyStateType_Both);
+            popup->setIncludeKey(66, 0, eKeyStateType_Both);
             mpEngine->mStateStack.pushPopup(popup);
             popup->setInputText(((cBENewPlayerInterface*)cBE::getBE()->getInterface(1))->getPlayerName(mUserNum));
             return;

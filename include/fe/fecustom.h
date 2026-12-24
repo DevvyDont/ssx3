@@ -52,10 +52,10 @@ struct cFECustom : public cUICustomInterface {
     // Host build: the engine-less constructor; retail has only its out-of-line copy cFECustom_cFECustom1.
     cFECustom();
 #endif
-    void setPlayerCtrlMask(int index, int val) __asm__("cFECustom_setPlayerCtrlMask");
-    unsigned char getPlayerCtrlMask(int index) __asm__("cFECustom_getPlayerCtrlMask");
+    void setPlayerCtrlMask(char index, unsigned char val) __asm__("cFECustom_setPlayerCtrlMask");
+    unsigned char getPlayerCtrlMask(char index) const __asm__("cFECustom_getPlayerCtrlMask");
     void * cFECustom1() __asm__("cFECustom_cFECustom1");
-    void setProfileLaunchScreen(int launchScreen) __asm__("cFECustom_setProfileLaunchScreen");
+    void setProfileLaunchScreen(unsigned int launchScreen) __asm__("cFECustom_setProfileLaunchScreen");
     virtual ~cFECustom();   // g++'s own symbol _$_9cFECustom (the retail label renamed)
     virtual bool onScreenEvent(cUIScreen* screen, unsigned int hash) __asm__("cFECustom_onScreenEvent");
     virtual cUIState* getNextState(cUIState* pCurrentState, int pData) __asm__("cFECustom_getNextState");

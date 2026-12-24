@@ -103,7 +103,7 @@ extern "C" void sprintf2(char* buf, const char* fmt, ...);
  *
  * @return always 0
  */
-bool cFELoadHintState::onGainTransition(int)
+bool cFELoadHintState::onGainTransition(bool)
 {
     char buf[200];
     cUIText* obj = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("%"));
@@ -186,7 +186,7 @@ extern "C" void sprintf2(char* buf, const char* fmt, ...);
  *
  * @return always 0
  */
-bool cFELoadState::onGainTransition(int)
+bool cFELoadState::onGainTransition(bool)
 {
     char buf[200];
     cUIText* obj = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("%"));
@@ -275,7 +275,7 @@ extern "C" void sprintf2(char* buf, const char* fmt, ...);
  *
  * @return always 0
  */
-bool cFELoadStateInLodge::onGainTransition(int)
+bool cFELoadStateInLodge::onGainTransition(bool)
 {
     char buf[200];
     cUIText* obj = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("%"));
@@ -830,13 +830,13 @@ void cGameLoadState::widgetCreateQP(cUIThing* pWidget)
     } else if (IsId_2464E8(pWidget, "rider name")) {
         cBENewPlayerInterface* iface1 = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
         cBECharacterInterface* iface2 = (cBECharacterInterface*)cBE::getBE()->getInterface(2);
-        ((cUIText*)pWidget)->setAsciiString((const char*)iface2->getShortName(iface1->getHumanRider(0)));
+        ((cUIText*)pWidget)->setAsciiString((const char*)iface2->getShortName(iface1->getHumanRider(false)));
     } else if (IsId_2464E8(pWidget, "player rank num")) {
         cBENewPlayerInterface* iface1 = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
         cBEStatInterface* iface3 = (cBEStatInterface*)cBE::getBE()->getInterface(3);
         strcpy1(fmtA, Loc_2464E8("kT_OVRCMNLevelNum"));
-        int v = iface3->getStatLevel(iface1->getHumanRider(0));
-        int idx = iface1->getHumanRider(0);
+        int v = iface3->getStatLevel(iface1->getHumanRider(false));
+        int idx = iface1->getHumanRider(false);
         sprintf1((unsigned short*)buf, fmtA, cBERules_mRules[idx].Level1Character ? 1 : v);
         ((cUIText*)pWidget)->setUnicodeString((const unsigned short*)buf);
     } else if (IsId_2464E8(pWidget, "map box")) {
@@ -1247,11 +1247,11 @@ void cFELoadState::widgetCreateQP(cUIThing* widget)
     cBECharacterInterface* iface2 = (cBECharacterInterface*)cBE::getBE()->getInterface(2);
     cBEStatInterface* iface3 = (cBEStatInterface*)cBE::getBE()->getInterface(3);
     cBEScoreInterface* iface8 = (cBEScoreInterface*)cBE::getBE()->getInterface(8);
-    tRiderStats* st = (tRiderStats*)iface8->getPlayerLastCompletedEventStats(iface1->getHumanRider(0));
+    tRiderStats* st = (tRiderStats*)iface8->getPlayerLastCompletedEventStats(iface1->getHumanRider(false));
     unsigned short text[0x18];
     unsigned short fmtw[0x20];
     if (wHash_7AB0(widget) == GetHashValue32("results_rider")) {
-        strcpy3(text, (const char*)iface2->getShortName(iface1->getHumanRider(0)));
+        strcpy3(text, (const char*)iface2->getShortName(iface1->getHumanRider(false)));
         ((cUIText*)widget)->setUnicodeString(text);
     } else if (wHash_7AB0(widget) == GetHashValue32("results_ranking")) {
 #if RETAIL_VTABLES
@@ -1261,7 +1261,7 @@ void cFELoadState::widgetCreateQP(cUIThing* widget)
 #else
         strcpy1(fmtw, SSXApp->FELocale->getStringByHash(GetHashValue32("kT_OVRCMNLevelNum")));
 #endif /* RETAIL_VTABLES */
-        sprintf1(text, fmtw, iface3->getStatLevel(iface1->getHumanRider(0)));
+        sprintf1(text, fmtw, iface3->getStatLevel(iface1->getHumanRider(false)));
         ((cUIText*)widget)->setUnicodeString(text);
     } else if (wHash_7AB0(widget) == GetHashValue32("results_knockdown")) {
         strcpy3(fmtw, "%d");

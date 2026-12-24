@@ -38,7 +38,7 @@ struct cInputPad {
     tButton Buttons[24];            // 0x004 [O] MaxButtons = 24; [U] cInputPad_update, isPauseAI
 
     // Methods bound to their retail symbols by asm labels.
-    void update(int n, float* vals) __asm__("cInputPad_update");
+    void update(int n, const float* vals) __asm__("cInputPad_update");
 };
 
 CHECK_OFFSET(cInputPad, NumButtons, 0x000);

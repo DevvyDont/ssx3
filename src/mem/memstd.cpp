@@ -1797,7 +1797,7 @@ void cMoviePlayer::init1(const char* videoFile)
     purge();
     info.SetDefaults();
     info.sVideoFileName = videoFile;
-    init(&info);
+    init(info);
 }
 #endif
 
@@ -1819,11 +1819,11 @@ extern "C" void* RCMP_AV_PLAYER_AV_PLAYER(void* mem, const char* videoFile, int 
  * @param cfg  the play options (filled from tMoviePlayOptions_SetDefaults's defaults)
  * @return 1 (always)
  */
-int cMoviePlayer::init(tMoviePlayOptions* cfg)
+int cMoviePlayer::init(tMoviePlayOptions& cfg)
 {
     purge();
     int soundOff = 1;
-    *(&m_PlayOp) = *cfg;
+    *(&m_PlayOp) = cfg;
     int optionSet = 0;
     if (m_PlayOp.bPreLoad != 0) {
         optionSet = 1;

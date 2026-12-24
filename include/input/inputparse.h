@@ -258,12 +258,12 @@ struct cInputPreProcessor {
                                     //      skipCppComment / readCmdLine pass its low byte to writeChar (lb 0xC)
 
     // Methods bound to their retail symbols by asm labels.
-    void* loadFileSize(char* path, int* outSize) __asm__("cInputPreProcessor_loadFileSize");
+    void* loadFileSize(const char* path, int* outSize) __asm__("cInputPreProcessor_loadFileSize");
     void readFile(int path, int fn) __asm__("cInputPreProcessor_readFile");
     bool copyLine(tInputSource* isrc, int path, int fn) __asm__("cInputPreProcessor_copyLine");
-    void writeString(char* str) __asm__("cInputPreProcessor_writeString");
+    void writeString(const char* str) __asm__("cInputPreProcessor_writeString");
     void writeChar(char ch) __asm__("cInputPreProcessor_writeChar");
-    void writeTagLine(int line, int name) __asm__("cInputPreProcessor_writeTagLine");
+    void writeTagLine(int line, const char* name) __asm__("cInputPreProcessor_writeTagLine");
     void readChar(tInputSource* isrc) __asm__("cInputPreProcessor_readChar");
     void skipCComment(tInputSource* isrc, int path, int fileName) __asm__("cInputPreProcessor_skipCComment");
     void skipCppComment(tInputSource* isrc, int path, int fileName) __asm__("cInputPreProcessor_skipCppComment");
@@ -314,7 +314,7 @@ struct cInputExec {
     float getRegister(unsigned int id) __asm__("cInputExec_getRegister");
     void* getTempReg(int i) __asm__("cInputExec_getTempReg");
     float getConfig(int varIndex) __asm__("cInputExec_getConfig");
-    float execute(cInputPad* list, const tInputOpCode* code) __asm__("cInputExec_execute");
+    float execute(cInputPad* list, tInputOpCode* code) __asm__("cInputExec_execute");
     float getButton(int idx, unsigned int kind) __asm__("cInputExec_getButton");
 
     // The constructor keeps its retail symbol by an asm label.

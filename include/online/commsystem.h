@@ -77,11 +77,11 @@ struct cCommSystem {
     void update() __asm__("cCommSystem_update");
     void closeChannel(int channelIndex) __asm__("cCommSystem_closeChannel");
     bool isChannelOpen(int channelIndex) __asm__("cCommSystem_isChannelOpen");
-    int isChannelConnected(int channelIndex) __asm__("cCommSystem_isChannelConnected");
-    float getLatency(int channelIndex) __asm__("cCommSystem_getLatency");
+    int isChannelConnected(int channelIndex) const __asm__("cCommSystem_isChannelConnected");
+    float getLatency(int channelIndex) const __asm__("cCommSystem_getLatency");
     int readPacket(int channelIndex, void *data, int maxSize) __asm__("cCommSystem_readPacket");
     int writePacket(int channelIndex, const void *data, int size) __asm__("cCommSystem_writePacket");
-    int getError(int channelIndex) __asm__("cCommSystem_getError");
+    int getError(int channelIndex) const __asm__("cCommSystem_getError");
     tCommMsgElem* allocCommMsgElem() __asm__("cCommSystem_allocCommMsgElem");
     void freeCommMsgElem(tCommMsgElem* node) __asm__("cCommSystem_freeCommMsgElem");
     void netConnConnect(int configIndex) __asm__("cCommSystem_netConnConnect");

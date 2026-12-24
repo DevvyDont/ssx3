@@ -20,7 +20,7 @@ INCLUDE_ASM("ui/uithing", cUIThing_getKeyframerEvent__FP8cUIThingi);
  * @param x  event index; only its low 8 bits are used, as a signed value
  * @return mEvents[x], or 0xFFFF when the thing has no event table
  */
-unsigned short cUIThing::getKeyframerEvent(int x)
+unsigned short cUIThing::getKeyframerEvent(char x)
 {
     signed char idx = (signed char)x;
     if (mpEvents != 0) {
@@ -247,7 +247,7 @@ INCLUDE_ASM("ui/uithing", cUIThing_getSound);
  * @param soundIndex  which of the two sounds (0 or 1)
  * @return the sound id stored there (the cUIThing constructor stores 4 and 6)
  */
-int cUIThing::getSound(int soundIndex)
+int cUIThing::getSound(char soundIndex) const
 {
     return mSound[(signed char)soundIndex];
 }
@@ -265,7 +265,7 @@ INCLUDE_ASM("ui/uithing", cUIThing_setSound);
  * @param soundIndex  which of the two sounds (0 or 1)
  * @param sound  the sound id to store
  */
-void cUIThing::setSound(int soundIndex, int sound)
+void cUIThing::setSound(char soundIndex, int sound)
 {
     mSound[(signed char)soundIndex] = sound;
 }
@@ -335,7 +335,7 @@ void cUIText::setUIData(tUIBaseObject* pObj)
     cUIThing::setUIData(pObj);
     mAttrText.mFont = data->mFontID & 3;
     setShadow(data->mBools1 & 1);
-    setUnicodeStringByID(((int)data->mStringID));
+    setUnicodeStringByID((data->mStringID));
     bool shadow = mAttrText.mShadow;
     if (shadow) {
         mShadowColour = tARGBInit(data->mSColour.a * (1.0f / 255.0f),
@@ -390,7 +390,7 @@ void cUIText::updateLocale()
                     setUnicodeStringPrivate(str);
                 }
             }
-            setCached(1);
+            setCached(true);
         }
     }
 }

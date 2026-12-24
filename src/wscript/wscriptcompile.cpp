@@ -142,7 +142,7 @@ INCLUDE_ASM("wscript/wscriptcompile", cInstanceMan_freeInstance__FPvT0);
  * @param node  the instance record
  * @return the previous list head
  */
-int cInstanceMan::freeInstance(void* node)
+int cInstanceMan::freeInstance(tInstanceRecord* node)
 {
     int oldHead = (int)FreeInstances;
     *(int*)node = oldHead;

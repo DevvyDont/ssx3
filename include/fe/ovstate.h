@@ -158,7 +158,7 @@ struct cOVState_CHALLENGE_PREEVENT : public cOVState {
         __asm__("cOVState_CHALLENGE_PREEVENT_cOVState_CHALLENGE_PREEVENT");
     // g++'s own symbol _$_27cOVState_CHALLENGE_PREEVENT (the retail label renamed)
     virtual ~cOVState_CHALLENGE_PREEVENT();
-    virtual bool onGainTransition(int firstTime) __asm__("cOVState_CHALLENGE_PREEVENT_onGainTransition");
+    virtual bool onGainTransition(bool firstTime) __asm__("cOVState_CHALLENGE_PREEVENT_onGainTransition");
     virtual void onWidgetEvent(cUIThing* widget, unsigned int event)
         __asm__("cOVState_CHALLENGE_PREEVENT_onWidgetEvent");
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
@@ -182,7 +182,7 @@ struct cOVState_MULTI_PREEVENT : public cOVState {
         __asm__("cOVTemplate_Simple_onWidgetMenu");
     virtual void onCreateScreen() __asm__("cOVState_MULTI_PREEVENT_onCreateScreen");
     virtual void onGainFocus(cUIState* pPrevState) __asm__("cOVState_MULTI_PREEVENT_onGainFocus");
-    virtual bool onGainTransition(int bFirstTime) __asm__("cOVState_MULTI_PREEVENT_onGainTransition");
+    virtual bool onGainTransition(bool bFirstTime) __asm__("cOVState_MULTI_PREEVENT_onGainTransition");
     virtual void onLoseFocus(cUIState* pNextState) __asm__("cOVState_MULTI_PREEVENT_onLoseFocus");
     virtual void onUpdate() __asm__("cOVState_MULTI_PREEVENT_onUpdate");
 };
@@ -222,7 +222,7 @@ struct cOVState_PRIVATEMESSAGE : public cOVState {
     virtual ~cOVState_PRIVATEMESSAGE();   // g++'s own symbol _$_23cOVState_PRIVATEMESSAGE (the retail label renamed)
     // cUIState overrides ([R] cOVState_PRIVATEMESSAGE_vtbl's entries; cUIState's [O] signatures)
     virtual void onCreateScreen() __asm__("cOVState_PRIVATEMESSAGE_onCreateScreen");
-    virtual bool onGainTransition(int bFirstTime) __asm__("cOVState_PRIVATEMESSAGE_onGainTransition");
+    virtual bool onGainTransition(bool bFirstTime) __asm__("cOVState_PRIVATEMESSAGE_onGainTransition");
     virtual void onUpdate() __asm__("cOVState_PRIVATEMESSAGE_onUpdate");
     virtual void onPopupEvent(cUIState* pPopup, unsigned int Event) __asm__("cOVState_PRIVATEMESSAGE_onPopupEvent");
     virtual void onWidgetEvent(cUIThing* pWidget, unsigned int Event) __asm__("cOVState_PRIVATEMESSAGE_onWidgetEvent");

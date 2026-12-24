@@ -35,6 +35,8 @@
 #include "be/beinterface.h"
 #include "ai/ridermetrix.h"
 
+struct cReplayFramePtr;
+
 // A profile's last finished event: its rider stats and finishing rank (On Tour tLastEventRiderStats, 0xB4 there).
 struct tLastEventRiderStats {
     tRiderStats ridingStats;         // 0x00 [O]; [R] cBEScoreInterface_processEventRiderStats copies the event's
@@ -99,10 +101,11 @@ struct cBEScoreInterface : public cBEInterface {
     // Methods bound to their retail symbols by asm labels.
     cBEScoreInterface() __asm__("cBEScoreInterface_cBEScoreInterface");
     int isNewPersonalHighScore() __asm__("cBEScoreInterface_isNewPersonalHighScore");
-    int isNewTrackHighScore() __asm__("cBEScoreInterface_isNewTrackHighScore");
-    int GetRiderNewTrackHighScoreIndex(int profileIndex) __asm__("cBEScoreInterface_GetRiderNewTrackHighScoreIndex");
+    int isNewTrackHighScore() const __asm__("cBEScoreInterface_isNewTrackHighScore");
+    int GetRiderNewTrackHighScoreIndex(int profileIndex) const
+        __asm__("cBEScoreInterface_GetRiderNewTrackHighScoreIndex");
     int convertRankToMedal(int rank) __asm__("cBEScoreInterface_convertRankToMedal");
-    void processEventRiderStats(int rider, tRiderStats* stats, unsigned int score)
+    void processEventRiderStats(int rider, const tRiderStats* stats, unsigned int score)
         __asm__("cBEScoreInterface_processEventRiderStats");
     void processRiderRanking(int rider, int result, int score) __asm__("cBEScoreInterface_processRiderRanking");
     void* getPlayerLastCompletedEventStats(int profileIndex)
@@ -115,20 +118,22 @@ struct cBEScoreInterface : public cBEInterface {
     int getBestMedalOnTrack(int rider, int locationID, int eventID) __asm__("cBEScoreInterface_getBestMedalOnTrack");
     void setBestMedalOnTrack(int rider, int locationID, int eventID, int medal)
         __asm__("cBEScoreInterface_setBestMedalOnTrack");
-    signed char getCurrentHighlightLevel(int highlight) __asm__("cBEScoreInterface_getCurrentHighlightLevel__FPvi");
+    signed char getCurrentHighlightLevel(int highlight) const
+        __asm__("cBEScoreInterface_getCurrentHighlightLevel__FPvi");
     virtual void submit() __asm__("cBEScoreInterface_submit__FPv");
     virtual void discard() __asm__("cBEScoreInterface_discard");
-    virtual void writeToReplayFrame(cBxReplayFrame*) __asm__("cBEScoreInterface_writeToReplayFrame__FPv");
-    virtual void readFromReplayFrame(cBxReplayFrame*) __asm__("cBEScoreInterface_readFromReplayFrame__FPv");
+    virtual void writeToReplayFrame(cReplayFramePtr*) __asm__("cBEScoreInterface_writeToReplayFrame__FPv");
+    virtual void readFromReplayFrame(cReplayFramePtr*) __asm__("cBEScoreInterface_readFromReplayFrame__FPv");
     int getHighScore(int i, int event, int mode) __asm__("cBEScoreInterface_getHighScore");
     int getCurrentHighScore(int i) __asm__("cBEScoreInterface_getCurrentHighScore");
     void* getCurrentHighScoreCharacter(int i) __asm__("cBEScoreInterface_getCurrentHighScoreCharacter");
     void* getCurrentHighScoreName(int i) __asm__("cBEScoreInterface_getCurrentHighScoreName");
     static void purgeInterface() __asm__("cBEScoreInterface_purgeInterface");
-    static void setScoreActive(int isActive) __asm__("cBEScoreInterface_setScoreActive");
+    static void setScoreActive(bool isActive) __asm__("cBEScoreInterface_setScoreActive");
     static void* getThis() __asm__("cBEScoreInterface_getThis__Fv");
-    static void processRiderStats(int rider, int riderStats) __asm__("cBEScoreInterface_processRiderStats");
-    static void processRiderBest(int rider, int statsArg, int eventPoints, int eventTime)
+    static void processRiderStats(int rider, const tRiderStats* riderStats)
+        __asm__("cBEScoreInterface_processRiderStats");
+    static void processRiderBest(int rider, const tRiderStats* statsArg, int eventPoints, int eventTime)
         __asm__("cBEScoreInterface_processRiderBest");
 };
 

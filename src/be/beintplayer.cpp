@@ -170,7 +170,7 @@ extern cBECharProfileDB cBELibrary_profileLib[][10];
  * @param index  the rider (On Tour iRider)
  * @return the flag word
  */
-int cBENewPlayerInterface::isFirstTimeWC(int index)
+int cBENewPlayerInterface::isFirstTimeWC(int index) const
 {
     int profile = cBELibrary_getProfileIndex(index);
     int id = cBENewPlayerInterface_getPlayerID(index);
@@ -221,7 +221,7 @@ extern cBECharProfileDB cBELibrary_profileLib[][10];
  * @param bit  the location (On Tour eBELocationID locTrack)
  * @return true when the location has not been visited
  */
-bool cBENewPlayerInterface::isFirstTimeOnTrack(int index, int bit)
+bool cBENewPlayerInterface::isFirstTimeOnTrack(int index, int bit) const
 {
     int profile = cBELibrary_getProfileIndex(index);
     int id = cBENewPlayerInterface_getPlayerID(index);
@@ -250,7 +250,7 @@ extern cBECharProfileDB cBELibrary_profileLib[][10];
  * @param index  the rider (On Tour iRider)
  * @param bit  the location (On Tour eBELocationID locTrack)
  */
-void cBENewPlayerInterface::setFirstTimeOnTrack(bool flag, int index, int bit)
+void cBENewPlayerInterface::setFirstTimeOnTrack(bool flag, int index, int bit) const
 {
     int profile = cBELibrary_getProfileIndex(index);
     int id = cBENewPlayerInterface_getPlayerID(index);
@@ -332,7 +332,7 @@ extern cBECharProfileDB cBELibrary_profileLib[][10];
  * @return 1 when locked, else 0
  */
 // PORT: the peak flags share a 64-bit unit with locLastHub (ld at +0x278).
-int cBENewPlayerInterface::isPeakLocked(int iProfileIndex, int iCharacterID, int peak)
+int cBENewPlayerInterface::isPeakLocked(int iProfileIndex, int iCharacterID, int peak) const
 {
     if (peak != kPEAK_1)
     {
@@ -365,7 +365,7 @@ int cBELibrary_getCharacterID(int);
  * @param peak   peak to test
  * @return the result of cBENewPlayerInterface_isPeakLocked()
  */
-int cBENewPlayerInterface::isPeakLocked1(int rider, int peak)
+int cBENewPlayerInterface::isPeakLocked1(int rider, int peak) const
 {
     int profile = cBELibrary_getProfileIndex(rider);
     return isPeakLocked(profile, cBELibrary_getCharacterID(rider), peak);
@@ -423,7 +423,7 @@ extern cBECharProfileDB cBELibrary_profileLib[][10];
  * @return the bit, 0 or 1
  */
 // PORT: the peak flags share a 64-bit unit with locLastHub (ld at +0x278).
-int cBENewPlayerInterface::isRivalChallengePlayed(int index, int kind, int flag)
+int cBENewPlayerInterface::isRivalChallengePlayed(int index, int kind, bool flag) const
 {
     int profile = cBELibrary_getProfileIndex(index);
     int id = cBENewPlayerInterface_getPlayerID(index);
@@ -469,7 +469,7 @@ extern cBECharProfileDB cBELibrary_profileLib[][10];
  * @param flag  selects bits 3-5 when nonzero, bits 0-2 when 0
  * @param value  the new bit
  */
-void cBENewPlayerInterface::setRivalChallengePlayed(int index, int kind, int flag, int value)
+void cBENewPlayerInterface::setRivalChallengePlayed(int index, int kind, bool flag, bool value)
 {
     int profile = cBELibrary_getProfileIndex(index);
     int id = cBENewPlayerInterface_getPlayerID(index);
@@ -766,7 +766,7 @@ extern cBECharProfileDB cBELibrary_profileLib[][10];
  * @param index  the rider (On Tour: iRider); mapped to the profile and the player's character
  * @return the location id
  */
-int cBENewPlayerInterface::getLastHub(int index)
+int cBENewPlayerInterface::getLastHub(int index) const
 {
     int profile = cBELibrary_getProfileIndex(index);
     int id = cBENewPlayerInterface_getPlayerID(index);
@@ -814,7 +814,7 @@ int cBENewPlayerInterface_getPlayerID(int index);
  * @param second  0 for the first human, nonzero for the second (On Tour bSecond)
  * @return the rider slot (0-5), or -1 when there is no such human
  */
-int cBENewPlayerInterface::getHumanRider(int second)
+int cBENewPlayerInterface::getHumanRider(bool second)
 {
     int n = 0;
     for (int i = 0; i < 6; i++)
@@ -946,7 +946,7 @@ extern "C" char* strcpy2(char* dst, unsigned short* src);
  * @param idx  the player slot (On Tour: iPlayer)
  * @return the name stored in the player table
  */
-char* cBENewPlayerInterface::getPlayerName(int idx)
+char* cBENewPlayerInterface::getPlayerName(int idx) const
 {
     char* name = (char*)&cBENewPlayerInterface_tempPlayers[idx];
     if (strlen(name) == 0)
@@ -1005,7 +1005,7 @@ int cBENewPlayerInterface_getPlayerID(int index);
  * @param index  the rider (On Tour iRider)
  * @return the controller id
  */
-int cBENewPlayerInterface::getRiderCtrlID(int index)
+int cBENewPlayerInterface::getRiderCtrlID(int index) const
 {
     int id = cBENewPlayerInterface_getPlayerID(index);
     return cBENewPlayerInterface_tempPlayers[id].iControllerID;
@@ -1047,7 +1047,7 @@ INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_getPlayerCtrlID);
  * @param iPlayer  the player slot (On Tour iPlayer)
  * @return the controller id, negative for none
  */
-int cBENewPlayerInterface::getPlayerCtrlID(int iPlayer)
+int cBENewPlayerInterface::getPlayerCtrlID(int iPlayer) const
 {
     return cBENewPlayerInterface_tempPlayers[iPlayer].iControllerID;
 }
@@ -1096,7 +1096,7 @@ INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_getRiderCharID__FPvi);
  * @param riderIndex  rider slot, mapped to a player through cBENewPlayerInterface_getPlayerID()
  * @return the character ID
  */
-signed char cBENewPlayerInterface::getRiderCharID(int riderIndex)
+signed char cBENewPlayerInterface::getRiderCharID(int riderIndex) const
 {
     int playerID = cBENewPlayerInterface_getPlayerID(riderIndex);
     cBEPlayerDB* entry = &cBENewPlayerInterface_tempPlayers[playerID];
@@ -1135,7 +1135,7 @@ INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_getRiderCheatCharID);
  * @param index  the rider (On Tour iRider)
  * @return the cheat character id
  */
-signed char cBENewPlayerInterface::getRiderCheatCharID(int index)
+signed char cBENewPlayerInterface::getRiderCheatCharID(int index) const
 {
     int id = cBENewPlayerInterface_getPlayerID(index);
     return cBENewPlayerInterface_tempPlayers[id].cCheatCharacterID;
@@ -1180,7 +1180,7 @@ INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_getPlayerCharID__FPvi);
  * @param index  the player slot
  * @return the character id
  */
-signed char cBENewPlayerInterface::getPlayerCharID(int index)
+signed char cBENewPlayerInterface::getPlayerCharID(int index) const
 {
     return cBENewPlayerInterface_tempPlayers[index].cCharacterID;
 }
@@ -1211,7 +1211,7 @@ INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_getPlayerCheatCharID);
  * @param playerId  the player slot (On Tour iPlayer)
  * @return the cheat character id, 0 for none
  */
-signed char cBENewPlayerInterface::getPlayerCheatCharID(int playerId)
+signed char cBENewPlayerInterface::getPlayerCheatCharID(int playerId) const
 {
     cBEPlayerDB* playerEntry = &cBENewPlayerInterface_tempPlayers[playerId];
     return playerEntry->cCheatCharacterID;
@@ -1303,7 +1303,7 @@ INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_getControllerMapping);
  * @param index  the rider (On Tour iRider)
  * @return the controller mapping id
  */
-signed char cBENewPlayerInterface::getControllerMapping(int index)
+signed char cBENewPlayerInterface::getControllerMapping(int index) const
 {
     return cBENewPlayerInterface_tempPlayers[cBENewPlayerInterface_getPlayerID(index)].cControlMap;
 }
@@ -2028,7 +2028,7 @@ extern sPlayerStatRowView_00148410 cBEStatInterface_currentStat_view[] __asm__("
  * @param rider  the rider (On Tour iRider)
  * @return the stat value
  */
-signed char cBEStatInterface::getSpeed(int rider)
+signed char cBEStatInterface::getSpeed(int rider) const
 {
     int profile = cBELibrary_getProfileIndex(rider);
     int charId = cBELibrary_getCharacterID(rider);
@@ -2078,7 +2078,7 @@ extern sPlayerStatRowView_00148410 cBEStatInterface_currentStat_view[] __asm__("
  * @param rider  the rider (On Tour iRider)
  * @return the stat value
  */
-signed char cBEStatInterface::getAccel(int rider)
+signed char cBEStatInterface::getAccel(int rider) const
 {
     int profile = cBELibrary_getProfileIndex(rider);
     int charId = cBELibrary_getCharacterID(rider);
@@ -2128,7 +2128,7 @@ extern sPlayerStatRowView_00148410 cBEStatInterface_currentStat_view[] __asm__("
  * @param rider  the rider (On Tour iRider)
  * @return the stat value
  */
-signed char cBEStatInterface::getTrick(int rider)
+signed char cBEStatInterface::getTrick(int rider) const
 {
     int profile = cBELibrary_getProfileIndex(rider);
     int charId = cBELibrary_getCharacterID(rider);
@@ -2178,7 +2178,7 @@ extern sPlayerStatRowView_00148410 cBEStatInterface_currentStat_view[] __asm__("
  * @param rider  the rider (On Tour iRider)
  * @return the stat value
  */
-signed char cBEStatInterface::getEdging(int rider)
+signed char cBEStatInterface::getEdging(int rider) const
 {
     int profile = cBELibrary_getProfileIndex(rider);
     int charId = cBELibrary_getCharacterID(rider);
@@ -2228,7 +2228,7 @@ extern sPlayerStatRowView_00148410 cBEStatInterface_currentStat_view[] __asm__("
  * @param rider  the rider (On Tour iRider)
  * @return the stat value
  */
-signed char cBEStatInterface::getSpin(int rider)
+signed char cBEStatInterface::getSpin(int rider) const
 {
     int profile = cBELibrary_getProfileIndex(rider);
     int charId = cBELibrary_getCharacterID(rider);
@@ -2278,7 +2278,7 @@ extern sPlayerStatRowView_00148410 cBEStatInterface_currentStat_view[] __asm__("
  * @param rider  the rider (On Tour iRider)
  * @return the stat value
  */
-signed char cBEStatInterface::getToughness(int rider)
+signed char cBEStatInterface::getToughness(int rider) const
 {
     int profile = cBELibrary_getProfileIndex(rider);
     int charId = cBELibrary_getCharacterID(rider);
@@ -2329,7 +2329,7 @@ extern sPlayerStatRowView_00148410 cBEStatInterface_currentStat_view[] __asm__("
  * @param rider  race rider slot (On Tour iRider)
  * @return the stability stat (5 per level)
  */
-signed char cBEStatInterface::getStability(int rider)
+signed char cBEStatInterface::getStability(int rider) const
 {
     int profileIndex = cBELibrary_getProfileIndex(rider);
     int charID = cBELibrary_getCharacterID(rider);
@@ -2351,7 +2351,7 @@ INCLUDE_ASM("be/beintplayer", cBEStatInterface_getStatLevel);
  * @param rider  race rider slot (On Tour iRider)
  * @return the average level, or 1 when it would be 0 or less
  */
-int cBEStatInterface::getStatLevel(int rider)
+int cBEStatInterface::getStatLevel(int rider) const
 {
     int statValue;
     statValue = getAccel(rider);
@@ -2703,7 +2703,7 @@ extern tBEStatDefault cBELibrary_statDefault[];
  * @param value  attribute level to use instead of the stored one, when positive (On Tour overrideAttribLevel)
  * @return the attribute level divided by the character's edging maximum
  */
-float cBEStatInterface::getBrakingAttrib(int rider, int value)
+float cBEStatInterface::getBrakingAttrib(int rider, int value) const
 {
     int profile = cBELibrary_getProfileIndex(rider);
     int charID = cBELibrary_getCharacterID(rider);
@@ -2737,7 +2737,7 @@ extern tBEStatDefault cBELibrary_statDefault[];
  * @param value  attribute level to use instead of the stored one, when positive (On Tour overrideAttribLevel)
  * @return the attribute level divided by the character's edging maximum
  */
-float cBEStatInterface::getEdgingAttrib(int rider, int value)
+float cBEStatInterface::getEdgingAttrib(int rider, int value) const
 {
     int profile = cBELibrary_getProfileIndex(rider);
     int charID = cBELibrary_getCharacterID(rider);

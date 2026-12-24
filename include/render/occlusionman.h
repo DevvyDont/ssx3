@@ -58,8 +58,8 @@ struct cOcclusionMan {
     // Methods bound to their retail symbols by asm labels.
     void addVisCurtain(tVisCurtainRecord* curtain) __asm__("cOcclusionMan_addVisCurtain");
     void removeVisCurtain(tVisCurtainRecord* curtain) __asm__("cOcclusionMan_removeVisCurtain");
-    void updateView(tBoundBox* bb) __asm__("cOcclusionMan_updateView");
-    void updateVisPlane(t4Vector* eyep, tVisCurtainRecord* frustumPtr) __asm__("cOcclusionMan_updateVisPlane");
+    void updateView(const tBoundBox& bb) __asm__("cOcclusionMan_updateView");
+    void updateVisPlane(const t4Vector& eyep, tVisCurtainRecord* frustumPtr) __asm__("cOcclusionMan_updateVisPlane");
 
     // The constructor keeps its retail symbol by an asm label; g++ 2.95 names the destructor itself (_$_<n>cX).
     cOcclusionMan() __asm__("cOcclusionMan_cOcclusionMan__FPv");

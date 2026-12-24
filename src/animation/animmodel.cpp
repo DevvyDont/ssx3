@@ -9,6 +9,7 @@
 #include "animation/animmodel.h"
 #include "replay/bxreplayframe.h"
 #include "render/graphicsman.h"
+#include "animation/animsequencer.h"
 
 //100%
 INCLUDE_ASM("animation/animmodel", cAnimModel_addModelPartLOD);
@@ -1530,7 +1531,7 @@ extern sAmMat_0640 cAnimModel_render_skinMatrices[];
  * @param x  draw flag for the board part (id sAnimModelPart::kPartBoard; On Tour: additiveBoard)
  * @param y  draw flag for every other part (On Tour: additivePlayer)
  */
-void cAnimModel::render(int lod, int x, int y)
+void cAnimModel::render(int lod, bool x, int y)
 {
     cPS2GraphicsMan* ctx = cGraphicsMan_TheGraphicsMan;
     if (cAnimModel_render_initFlag == 0) {

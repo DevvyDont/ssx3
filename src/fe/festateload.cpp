@@ -69,7 +69,7 @@ INCLUDE_ASM("fe/festateload", cFEStateEventSelect_onGainTransition__FPv);
  * @param on  the first-time flag, passed on
  * @return cUITemplate_MAP_onGainTransition()'s result
  */
-bool cFEStateEventSelect::onGainTransition(int on)
+bool cFEStateEventSelect::onGainTransition(bool on)
 {
     return mMap.onGainTransition(on);
 }

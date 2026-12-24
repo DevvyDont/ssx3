@@ -213,7 +213,7 @@ int cBXScriptEngine::RequestAnimationScript(int scriptIndex, void* pUserData)
     } else {
         request->data.animFields.animScriptIndex = scriptIndex;
         request->state = keScriptRequestState_Ready;
-        int playerID = mpInSeq->ReadyPlayer((void*)scriptState->pScriptData);
+        int playerID = mpInSeq->ReadyPlayer(scriptState->pScriptData);
         cScriptPlayerMain* player = (cScriptPlayerMain*)mpInSeq->GetPlayer(playerID);
         request->pPlayer = player;
         player->SetUserData(request);
@@ -240,7 +240,7 @@ INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_PlayScript);
  * @param loop  passed to cInSeq_Play
  * @return the request state afterwards, or keScriptRequestState_Invalid for a free handle
  */
-eScriptRequestState cBXScriptEngine::PlayScript(int requestHandle, int autoRecycle, int loop)
+eScriptRequestState cBXScriptEngine::PlayScript(int requestHandle, bool autoRecycle, bool loop)
 {
     tScriptRequestInfo* request = GetRequest(requestHandle);
     if (request == 0) {
@@ -703,7 +703,7 @@ void cBXScriptEngine::UpdatePendingRequestState(tScriptRequestInfo* pRequest)
     request->loadingScriptIndex = -1;
     request->state = keScriptRequestState_Ready;
     request->loadPending = 0;
-    int playerID = mpInSeq->ReadyPlayer((void*)scriptState->pScriptData);
+    int playerID = mpInSeq->ReadyPlayer(scriptState->pScriptData);
     cScriptPlayerMain* player = (cScriptPlayerMain*)mpInSeq->GetPlayer(playerID);
     request->pPlayer = player;
     player->SetUserData(request);

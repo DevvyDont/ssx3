@@ -305,7 +305,7 @@ INCLUDE_ASM("bx/appman", cAppMan_checkHalt__FP7cAppMan);
  */
 int cAppMan::checkHalt()
 {
-    return ExecutionMan->checkHalt(1);
+    return ExecutionMan->checkHalt(true);
 }
 #endif
 
@@ -403,7 +403,7 @@ INCLUDE_ASM("bx/appman", cExecutionMan_checkHalt__FPvi);
  * @param flag  nonzero to also call the virtual halt (cAppMan_checkHalt() passes 1, cPS2ExecutionMan_halt() passes 0)
  * @return no meaningful value; the body sets no return value
  */
-int cExecutionMan::checkHalt(int flag)
+int cExecutionMan::checkHalt(bool flag)
 {
     void (*fn)(void*) = HaltCallback;
     if (fn != 0) {

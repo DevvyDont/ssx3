@@ -322,16 +322,16 @@ done:
                     cBoardWakeFX_createSeg_D0B8(this, surf, &pos);
                     mLastWakePos = pos;
                 }
-                fillCurrentSeg(&pos, &fwd, width);
+                fillCurrentSeg(pos, fwd, width);
             } else {
                 mWakeParams.mAlpha = 0.0f;
                 mWasSpraying = 0;
-                fillCurrentSeg(&pos, &fwd, mWakeParams.mAlpha);
+                fillCurrentSeg(pos, fwd, mWakeParams.mAlpha);
             }
         } else {
             mWakeParams.mAlpha = 0.0f;
             mWasSpraying = 0;
-            fillCurrentSeg(&pos, &fwd, mWakeParams.mAlpha);
+            fillCurrentSeg(pos, fwd, mWakeParams.mAlpha);
         }
     } else if (ok) {
         mWakeParams.mSpeed = 0.0f;
@@ -344,10 +344,10 @@ done:
         mLeanPositive = width < lean;
         mWakeParams.mAlpha = width;
         cBoardWakeFX_createSeg_D0B8(this, surf, &pos);
-        fillCurrentSeg(&pos, &fwd, width);
+        fillCurrentSeg(pos, fwd, width);
         mWakeParams.mAlpha = curParams.grip;
         cBoardWakeFX_createSeg_D0B8(this, surf, &pos);
-        fillCurrentSeg(&pos, &fwd, width);
+        fillCurrentSeg(pos, fwd, width);
         mWasSpraying = 1;
     }
 }
@@ -555,7 +555,7 @@ static inline void placeWakeHead(tBoardWakeVertex* head, const t4Vector& pos, co
  * @param forward  the board's forward vector, which cBoardWakeFX_update passes (not read)
  * @param width  the line's extra initial velocity factor
  */
-void cBoardWakeFX::fillCurrentSeg(t4Vector* pos, t4Vector* forward, float width)
+void cBoardWakeFX::fillCurrentSeg(const t4Vector& pos, const t4Vector& forward, float width)
 {
     float w = mWakeParams.mSpeed * (perlinNoise(3, mWakeRandomnessSeed) * 0.25f + 1.0f);
     tWakeLine* wakeLine = &mWakeLines[mCurrentWakeLine];
@@ -578,7 +578,7 @@ void cBoardWakeFX::fillCurrentSeg(t4Vector* pos, t4Vector* forward, float width)
             Vec4Scale(mWakeParams.mUp, rowFrac)), w);
         wakeLine->mVel[i] = x;
     }
-    placeWakeHead(&mWakeVerts[0][mCurrentWakeLine], *pos, mGroundNormal);
+    placeWakeHead(&mWakeVerts[0][mCurrentWakeLine], pos, mGroundNormal);
     mWakeVerts[0][mCurrentWakeLine].a = (int)(mWakeParams.mAlpha * 128.0f);
     for (int j = 1; j < mWakeLineSegs; j++) {
         mWakeVerts[j][mCurrentWakeLine].p = mWakeVerts[0][mCurrentWakeLine].p;
@@ -3654,7 +3654,7 @@ static inline int clampI_2B00(int v, int lo, int hi)
  *
  * @param viewInfo  the view information ([O] tViewInfo): its view rectangle and view matrix
  */
-void cLightHalo::Process(tViewInfo* viewInfo)
+void cLightHalo::Process(tViewInfo& viewInfo)
 {
     cLightHalo* self = this;
     cPS2GraphicsMan* obj = cGraphicsMan_TheGraphicsMan;
@@ -3688,9 +3688,9 @@ void cLightHalo::Process(tViewInfo* viewInfo)
             self->mZSRect.W = 16.0f;
             self->mZSRect.H = 8.0f;
             self->mZSRect.X = wakeClampD0B8(self->mZSRect.X, 0.0f,
-                (viewInfo->mViewRect.X + viewInfo->mViewRect.W) - self->mZSRect.W);
+                (viewInfo.mViewRect.X + viewInfo.mViewRect.W) - self->mZSRect.W);
             self->mZSRect.Y = wakeClampD0B8(self->mZSRect.Y, 0.0f,
-                (viewInfo->mViewRect.Y + viewInfo->mViewRect.H) - self->mZSRect.H);
+                (viewInfo.mViewRect.Y + viewInfo.mViewRect.H) - self->mZSRect.H);
             float pullBack = 0.0f;
             switch ((unsigned int)(((int)(self->mpHalo)->m_iFlags) & 0x70)) {
             case tHaloRecord::kHaloType_Medium:
@@ -3704,16 +3704,16 @@ void cLightHalo::Process(tViewInfo* viewInfo)
                 break;
             }
             t3Vector viewDir;
-            viewDir.x = viewInfo->mViewMat.row[0].z;
-            viewDir.y = viewInfo->mViewMat.row[1].z;
-            viewDir.z = viewInfo->mViewMat.row[2].z;
+            viewDir.x = viewInfo.mViewMat.row[0].z;
+            viewDir.y = viewInfo.mViewMat.row[1].z;
+            viewDir.z = viewInfo.mViewMat.row[2].z;
             t4Vector lp = Vec4SubNoClobber(pos, t4VectorInit(t3VectorInit(viewDir.x * pullBack, viewDir.y * pullBack,
                                                               viewDir.z * pullBack), 0.0f));
             t4Vector sc = obj->GetScreenCoord(lp);
             self->mZDist = sc.z;
             // screen x mapped to -1..1, then to an angle
-            float screenFrac = scr.x - viewInfo->mViewRect.X;
-            screenFrac = (screenFrac + screenFrac) / viewInfo->mViewRect.W - 1.0f;
+            float screenFrac = scr.x - viewInfo.mViewRect.X;
+            screenFrac = (screenFrac + screenFrac) / viewInfo.mViewRect.W - 1.0f;
             self->mAngle = screenFrac * 1.5707964f;
         }
     }
@@ -4036,7 +4036,7 @@ void cLensFxMan::ProcessLens(int idx)
         cLightHalo (*viewHalos)[256] = self->mLightHalo[0];
         cLightHalo* halo = viewHalos[idx];
         do {
-            halo->Process(&self->mViewInfo);
+            halo->Process(self->mViewInfo);
             i++;
             halo++;
         } while (i < self->mNumHalo[0][idx]);
@@ -4673,7 +4673,7 @@ extern "C" void cTransitionMan_EndTransition(cTransitionMan* self);
  * @return true when the transition started, false when the screen grab could not be set up
  */
 bool cTransitionMan::StartTransition(int initiator, cTransitionObj* transitionIn, cTransitionObj* transitionOut,
-                                     float inTime, float holdTime, float outTime, int useScreenGrab,
+                                     float inTime, float holdTime, float outTime, bool useScreenGrab,
                                      float* externalTimePercentage)
 {
     if (mbPlayingTransition != 0) {
@@ -4715,7 +4715,7 @@ bool cTransitionMan::StartTransition(int initiator, cTransitionObj* transitionIn
 INCLUDE_ASM("visualfx/boardwakefx", cTransitionMan_StartTransitionIn);
 #ifdef SKIP_ASM
 extern "C" void cTransitionMan_StartTransition(void* self, int initiator, cTransitionObj* transitionIn,
-        cTransitionObj* transitionOut, float inTime, float holdTime, float outTime, int useScreenGrab,
+        cTransitionObj* transitionOut, float inTime, float holdTime, float outTime, bool useScreenGrab,
         float* externalTimePercentage);
 
 /**
@@ -4731,7 +4731,7 @@ extern "C" void cTransitionMan_StartTransition(void* self, int initiator, cTrans
  */
 void cTransitionMan::StartTransitionIn(int initiator, cTransitionObj* transitionIn, float inTime, float holdTime)
 {
-    StartTransition(initiator, transitionIn, 0, inTime, holdTime, 0.0f, 0, 0);
+    StartTransition(initiator, transitionIn, 0, inTime, holdTime, 0.0f, false, 0);
 }
 #endif
 
@@ -4750,10 +4750,10 @@ INCLUDE_ASM("visualfx/boardwakefx", cTransitionMan_StartTransitionOut);
  * @param outTime  length of the out part (On Tour outTime)
  * @return cTransitionMan_StartTransition's result, or 1 when added to a running transition
  */
-int cTransitionMan::StartTransitionOut(int initiator, cTransitionObj* transition, float outTime)
+int cTransitionMan::StartTransitionOut(eTransitionInitiator initiator, cTransitionObj* transition, float outTime)
 {
     if (mbPlayingTransition == 0) {
-        return StartTransition(initiator, 0, transition, 0.0f, 0.0f, outTime, 0, 0);
+        return StartTransition(initiator, 0, transition, 0.0f, 0.0f, outTime, false, 0);
     }
     mTransitionOut = transition;
     mfOutTime = outTime;
@@ -4765,7 +4765,7 @@ int cTransitionMan::StartTransitionOut(int initiator, cTransitionObj* transition
 INCLUDE_ASM("visualfx/boardwakefx", cTransitionMan_StartTransitionScreenGrab);
 #ifdef SKIP_ASM
 extern "C" void cTransitionMan_StartTransition(void* self, int initiator, cTransitionObj* transitionIn,
-        cTransitionObj* transitionOut, float inTime, float holdTime, float outTime, int useScreenGrab,
+        cTransitionObj* transitionOut, float inTime, float holdTime, float outTime, bool useScreenGrab,
         float* externalTimePercentage);
 
 /**
@@ -4779,10 +4779,10 @@ extern "C" void cTransitionMan_StartTransition(void* self, int initiator, cTrans
  * @param externalTimePercentage  optional float that drives the progress from outside (On Tour externalTimePercentage)
  * @param transitionTime  length of the transition (On Tour transitionTime)
  */
-void cTransitionMan::StartTransitionScreenGrab(int initiator, cTransitionObj* transition, float* externalTimePercentage,
-                                               float transitionTime)
+void cTransitionMan::StartTransitionScreenGrab(eTransitionInitiator initiator, cTransitionObj* transition,
+                                               float transitionTime, float* externalTimePercentage)
 {
-    StartTransition(initiator, 0, transition, 0.0f, 0.0f, transitionTime, 1, externalTimePercentage);
+    StartTransition(initiator, 0, transition, 0.0f, 0.0f, transitionTime, true, externalTimePercentage);
 }
 #endif
 
@@ -4832,7 +4832,7 @@ INCLUDE_ASM("visualfx/boardwakefx", cTransitionMan_PauseTransition);
  *
  * @param up  nonzero to pause, zero to resume
  */
-void cTransitionMan::PauseTransition(int up)
+void cTransitionMan::PauseTransition(bool up)
 {
     if (mbPlayingTransition == 0) {
         mNumPause = 0;
@@ -5014,7 +5014,7 @@ INCLUDE_ASM("visualfx/boardwakefx", cTransitionMan_OnStartObjectUse);
 #ifdef SKIP_ASM
 
 extern "C" void cTransitionMan_StartTransition(void* self, int initiator, cTransitionObj* transitionIn,
-        cTransitionObj* transitionOut, float inTime, float holdTime, float outTime, int useScreenGrab,
+        cTransitionObj* transitionOut, float inTime, float holdTime, float outTime, bool useScreenGrab,
         float* externalTimePercentage);
 
 /**
@@ -5036,10 +5036,11 @@ void cTransitionMan::OnStartObjectUse(int playerID)
                 mInfo.transitionColour);
         cTransitionObj* transitionOut = (cTransitionObj*)ScriptEngine->MakeTransitionObject(mInfo.transition,
                 mInfo.transitionColour);
-        StartTransition(2, transitionIn, transitionOut, mInfo.outTime, mInfo.holdTime, mInfo.inTime, 0, 0);
+        StartTransition(2, transitionIn, transitionOut, mInfo.outTime, mInfo.holdTime, mInfo.inTime, false, 0);
     } else {
-        StartTransitionScreenGrab(2, (cTransitionObj*)ScriptEngine->MakeTransitionObject(7, mInfo.transitionColour), 0,
-                mInfo.outTime);
+        StartTransitionScreenGrab(
+                eTransitionInitiator_NIS, (cTransitionObj*)ScriptEngine->MakeTransitionObject(7,
+                        mInfo.transitionColour), mInfo.outTime, 0);
     }
     mfCurrentTime = transitionInfo->currTime;
 }
@@ -5413,25 +5414,25 @@ static inline void BringIntoRange_4F50(float& v, float range)
  *
  * @param params  the snowfall parameters filled by cSnowFall_update
  */
-void cSnowBox::update(const tWorldPainterSnowfallParameters* params)
+void cSnowBox::update(const tWorldPainterSnowfallParameters& params)
 {
     switch (mSnowBoxType) {
     case 0:
-        mOpacity = params->mFlakeColourA;
-        mColourR = params->mFlakeColourR;
-        mColourG = params->mFlakeColourG;
-        mColourB = params->mFlakeColourB;
-        mNumFlakes = (int)(params->mFlakeRatio * 500.0f);
-        mWindScale = params->mFlakeWindRatio * 500.0f;
-        mFlakeSize = params->mFlakeSize;
+        mOpacity = params.mFlakeColourA;
+        mColourR = params.mFlakeColourR;
+        mColourG = params.mFlakeColourG;
+        mColourB = params.mFlakeColourB;
+        mNumFlakes = (int)(params.mFlakeRatio * 500.0f);
+        mWindScale = params.mFlakeWindRatio * 500.0f;
+        mFlakeSize = params.mFlakeSize;
         break;
     case eSnowBoxFluff:
-        mOpacity = params->mFluffColourA;
-        mColourR = params->mFluffColourR;
-        mColourG = params->mFluffColourG;
-        mColourB = params->mFluffColourB;
-        mNumFlakes = (int)(params->mFluffRatio * 6.0f);
-        mWindScale = params->mFluffWindRatio * 250.0f;
+        mOpacity = params.mFluffColourA;
+        mColourR = params.mFluffColourR;
+        mColourG = params.mFluffColourG;
+        mColourB = params.mFluffColourB;
+        mNumFlakes = (int)(params.mFluffRatio * 6.0f);
+        mWindScale = params.mFluffWindRatio * 250.0f;
         break;
     }
     const float kTimeDiff = 1.0f / (float)cAppMan_TheAppMan->TimerHz;
@@ -5444,14 +5445,14 @@ void cSnowBox::update(const tWorldPainterSnowfallParameters* params)
         mWindLast = mWindNext;
         float windSin;
         float windCos;
-        sincos_4F50(deg2rad_4F50(params->mWindRotation), windSin, windCos);
+        sincos_4F50(deg2rad_4F50(params.mWindRotation), windSin, windCos);
         t4VectorXYZW windBaseRotated(mWindScale * windCos, mWindScale * windSin, 0.0f, 0.0f);
         t4VectorXYZW windBaseFlurries(
-            windBaseRotated.x * (1.0f - params->mSnowFlurries) +
-                params->mSnowFlurries * FXRand_4F50(-mWindScale, mWindScale),
-            windBaseRotated.y * (1.0f - params->mSnowFlurries) +
-                params->mSnowFlurries * FXRand_4F50(-mWindScale, mWindScale),
-            params->mSnowFlurries * FXRand_4F50(-mWindScale, mWindScale), 0.0f);
+            windBaseRotated.x * (1.0f - params.mSnowFlurries) +
+                params.mSnowFlurries * FXRand_4F50(-mWindScale, mWindScale),
+            windBaseRotated.y * (1.0f - params.mSnowFlurries) +
+                params.mSnowFlurries * FXRand_4F50(-mWindScale, mWindScale),
+            params.mSnowFlurries * FXRand_4F50(-mWindScale, mWindScale), 0.0f);
         mWindNext = windBaseFlurries;
         mCurrentTimeToWindChange = mTotalTimeToWindChange = FXRand_4F50(1.0f, 5.0f);
         if (mResetWind) {
@@ -5463,7 +5464,7 @@ void cSnowBox::update(const tWorldPainterSnowfallParameters* params)
     Vec4AddInPlaceSplit(mOffset, Vec4Scale(Vec4Add(Vec4Scale(mWindNext, 1.0f - windBlend),
                                                          Vec4Scale(mWindLast, windBlend)),
                                              kTimeDiff));
-    Vec4AddInPlaceSplit(mOffset, Vec4ScaleOffsettable(mGravity * params->mGravityMultiplier * kTimeDiff,
+    Vec4AddInPlaceSplit(mOffset, Vec4ScaleOffsettable(mGravity * params.mGravityMultiplier * kTimeDiff,
                                                       t4vect_ZAxis_4F50));
     x = mOffset.x;
     y = mOffset.y;
@@ -5511,9 +5512,9 @@ static inline void wakeWrap5430(float& r, float v, float s)
  *
  * @param delta  the camera movement since the last frame
  */
-void cSnowBox::updateForCameraPosition(const t4Vector* delta)
+void cSnowBox::updateForCameraPosition(const t4Vector& delta)
 {
-    Vec4SubInPlace(mOffset, *delta);
+    Vec4SubInPlace(mOffset, delta);
     float x = mOffset.x;
     float y = mOffset.y;
     float z = mOffset.z;
@@ -5664,7 +5665,7 @@ static inline void wakeSubEq55D8(t4Vector& a, const cQuad128& b)
  * @param y  minimum y of the cell
  * @param z  minimum z of the cell
  */
-void cSnowBox::render(const t4Matrix* snowMatrix, float x, float y, float z)
+void cSnowBox::render(t4Matrix& snowMatrix, float x, float y, float z)
 {
     if (mNumFlakes == 0) {
         return;
@@ -5673,7 +5674,7 @@ void cSnowBox::render(const t4Matrix* snowMatrix, float x, float y, float z)
     float y1 = y + 1.0f;
     float z1 = z + 1.0f;
     tSnowBoxData info;
-    Mat4CopyVolatile(info.mSnowBoxToWorldMatrix, wakeMulMat55D8(*snowMatrix, mBoxMatrix));
+    Mat4CopyVolatile(info.mSnowBoxToWorldMatrix, wakeMulMat55D8(snowMatrix, mBoxMatrix));
     t4Vector tempVec = Vec4Div(mOffset, mBoxScale);
     info.mParticleOffset = tempVec;
     float red = mColourR * 128.0f;
@@ -5912,7 +5913,7 @@ void cSnowFall::update()
     for (j = 0; j < 12; j++) {
         cSnowBox* snowBox = mSnowBoxes[j];
         if (snowBox != 0) {
-            snowBox->update(&params[snowBox->mViewNum]);
+            snowBox->update(params[snowBox->mViewNum]);
         }
     }
 }
@@ -5996,8 +5997,8 @@ void cSnowFall::render()
     for (i = 0; i < 12; i++) {
         cSnowBox* snowBox = mSnowBoxes[i];
         if (snowBox != 0 && snowBox->mViewNum == k) {
-            snowBox->updateForCameraPosition(&camDiff);
-            mSnowBoxes[i]->render(&snowMatrix, boxMinX, boxMinY, boxMinZ);
+            snowBox->updateForCameraPosition(camDiff);
+            mSnowBoxes[i]->render(snowMatrix, boxMinX, boxMinY, boxMinZ);
         }
     }
     ctx->m_pCurrentDrawState--;

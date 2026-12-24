@@ -88,7 +88,7 @@ struct cFEStateAudioOptions : public cFEState {
     virtual void onWidgetEvent(cUIThing* w, unsigned int event) __asm__("cFEStateAudioOptions_onWidgetEvent");
     virtual void onCreateScreen() __asm__("cFEStateAudioOptions_onCreateScreen");
     virtual void onDestroyScreen() __asm__("cFEStateAudioOptions_onDestroyScreen");
-    virtual bool onGainTransition(int bFirstTime) __asm__("cFEStateAudioOptions_onGainTransition");
+    virtual bool onGainTransition(bool bFirstTime) __asm__("cFEStateAudioOptions_onGainTransition");
     virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigned int index)
         __asm__("cFEStateAudioOptions_onWidgetMenu");
     virtual void onGainFocus(cUIState* pPrevState) __asm__("cFEStateAudioOptions_onGainFocus");

@@ -79,10 +79,10 @@ struct cAnimFrame {
     void init() __asm__("cAnimFrame_init");
     void writeToReplayFrame(cBxReplayFrame* sink) __asm__("cAnimFrame_writeToReplayFrame");
     void readFromReplayFrame(cBxReplayFrame* sink) __asm__("cAnimFrame_readFromReplayFrame");
-    float getStartTime() __asm__("cAnimFrame_getStartTime");
-    void getDeriv(t4Vector* vel, t4Vector* rotVel, float time) __asm__("cAnimFrame_getDeriv");
+    float getStartTime() const __asm__("cAnimFrame_getStartTime");
+    void getDeriv(float time, t4Vector& vel, t4Vector& rotVel) __asm__("cAnimFrame_getDeriv");
     void* cAnimFrame1() __asm__("cAnimFrame_cAnimFrame1");
-    void getAngles(t4Vector* out) __asm__("cAnimFrame_getAngles");
+    void getAngles(t4Vector& out) const __asm__("cAnimFrame_getAngles");
 };
 
 CHECK_OFFSET(cAnimFrame, Seg, 0x000);
@@ -110,9 +110,9 @@ struct cCamAnimFrame : public cAnimFrame {
     virtual void update(float time) __asm__("cCamAnimFrame_update__FPv");  // 2
     void* cCamAnimFrame1() __asm__("cCamAnimFrame_cCamAnimFrame1");
     void setAnimRecord(const tAnimRecord* source) __asm__("cCamAnimFrame_setAnimRecord");
-    void getPosition(t4Vector* out) __asm__("cCamAnimFrame_getPosition");
-    void getAngles(t3Vector* out) __asm__("cCamAnimFrame_getAngles");
-    void getFocalLength(float *out) __asm__("cCamAnimFrame_getFocalLength");
+    void getPosition(t4Vector& out) const __asm__("cCamAnimFrame_getPosition");
+    void getAngles(t3Vector& out) const __asm__("cCamAnimFrame_getAngles");
+    void getFocalLength(float& out) const __asm__("cCamAnimFrame_getFocalLength");
 };
 
 CHECK_SIZE(cCamAnimFrame, 0x88);
@@ -140,7 +140,7 @@ struct cMeshAnimFrame : public cAnimFrame {
     virtual void update(float time) __asm__("cMeshAnimFrame_update");  // 2
     void* cMeshAnimFrame1() __asm__("cMeshAnimFrame_cMeshAnimFrame1");
     void init() __asm__("cMeshAnimFrame_init");
-    void transform(t4Matrix* xform) __asm__("cMeshAnimFrame_transform");
+    void transform(const t4Matrix& xform) __asm__("cMeshAnimFrame_transform");
     // [R] cAnimNode's destructor and tCrowdBlock3d_freeAnimation free the new[] block (count cookie 0x10 bytes
     // before the array) with cMemMan_free.
     static void operator delete[](void* p) { cMemMan_free(p); }

@@ -103,7 +103,7 @@ struct cFEStateLobbyMenu : public cFEStateNet {
     virtual ~cFEStateLobbyMenu();   // g++'s own symbol _$_17cFEStateLobbyMenu (the retail label renamed)
     virtual void onPopupEvent(cUIState*pPopup, unsigned int Event) __asm__("cFEStateLobbyMenu_onPopupEvent");
     virtual void onCreateScreen() __asm__("cFEStateLobbyMenu_onCreateScreen");
-    virtual bool onGainTransition(int reset) __asm__("cFEStateLobbyMenu_onGainTransition");
+    virtual bool onGainTransition(bool reset) __asm__("cFEStateLobbyMenu_onGainTransition");
     virtual void onWidgetCreate(cUIThing* obj) __asm__("cFEStateLobbyMenu_onWidgetCreate");
     virtual void onUpdate() __asm__("cFEStateLobbyMenu_onUpdate__FPv");
     virtual void onWidgetEvent(cUIThing* pWidget, unsigned int msg) __asm__("cFEStateLobbyMenu_onWidgetEvent");

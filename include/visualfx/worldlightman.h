@@ -189,8 +189,9 @@ struct cWorldLightMan {
     void IntersectLights1(void* pos, void* overlapList, cIrradiance* irradiance, int count)
         __asm__("cWorldLightMan_IntersectLights1");
     void IntersectLights(void* point, void* mgrp, void** outp, int max) __asm__("cWorldLightMan_IntersectLights");
-    float GetIntensity(t4Vector* point, tLightRecord* lp) __asm__("cWorldLightMan_GetIntensity");
-    bool CalcLightDist(const t4Vector* point, tLightRecord* light, float* outDist, float* outInvDist, float* outDot)
+    float GetIntensity(const t4Vector& point, const tLightRecord& lp) __asm__("cWorldLightMan_GetIntensity");
+    bool CalcLightDist(
+            const t4Vector* point, const tLightRecord* light, float* outDist, float* outInvDist, float* outDot)
         __asm__("cWorldLightMan_CalcLightDist");
     tOverlapListNode* evictOverlapNode(int iCurrentTick) __asm__("cWorldLightMan_evictOverlapNode");
 

@@ -81,7 +81,7 @@ static inline int stateMode(cUIState* state) { return state->mAttrBits.mMode; }
  * @param bEnable          whether the pushed state starts enabled
  * @param bDestroyCurrent  stored as the current state's mPendingDelete when it is in kUPDATE
  */
-void cUIStateStack::pushSpecial(cUIState* pPushState, int bEnable, int bDestroyCurrent)
+void cUIStateStack::pushSpecial(cUIState* pPushState, bool bEnable, bool bDestroyCurrent)
 {
     cUIState* cur = (cUIState*)getCurrentState();
     if (cur != 0) {
@@ -90,7 +90,7 @@ void cUIStateStack::pushSpecial(cUIState* pPushState, int bEnable, int bDestroyC
             cur->mAttrBits.mPendingDelete = bDestroyCurrent;
         }
     } else {
-        bEnable = 1;
+        bEnable = true;
         pPushState->mAttrBits.mMode = cUIState::kPENDINGCREATE;
     }
     mStack.addToFront(pPushState);
@@ -357,7 +357,7 @@ static inline void Set39F7B8(cUIState* s, int on)
  * @param on  1 to show, 0 to hide
  * @param last  nonzero to include the state without a parent
  */
-void cUIStateStack::setVisibleToChain(cUIState* state, int on, int last)
+void cUIStateStack::setVisibleToChain(cUIState* state, bool on, bool last)
 {
     if (state == 0) {
         return;
@@ -450,7 +450,7 @@ struct cListNode;
  * @param id  the state's hash name (mHashName, On Tour hashName)
  * @return the first state with that hash name, or 0 when there is none
  */
-void* cUIStateStack::findState(int id)
+void* cUIStateStack::findState(unsigned int id)
 {
     cUIState* n = (cUIState*)cList_first((cList*)this);
     if (((char*)n) != 0) {
@@ -792,22 +792,22 @@ static inline unsigned int pivotOf(cUIThing* thing)
  * @param pos   the position to adjust in place (On Tour pNewPosition)
  * @param size  the widget's size
  */
-void cUIThing::applyPivot(t3Vector* pos, const t3Vector* size)
+void cUIThing::applyPivot(t3Vector* pos, const t3Vector& size)
 {
     unsigned int align = pivotOf(this);
     if ((align & kPivotTop) == 0) {
         if (align & kPivotBottom) {
-            float height = size->y;
+            float height = size.y;
             pos->y -= height;
         } else {
-            pos->y -= size->y * 0.5f;
+            pos->y -= size.y * 0.5f;
         }
     }
     if ((align & kPivotLeft) == 0) {
         if (align & kPivotRight) {
-            pos->x -= size->x;
+            pos->x -= size.x;
         } else {
-            pos->x -= size->x * 0.5f;
+            pos->x -= size.x * 0.5f;
         }
     }
 }

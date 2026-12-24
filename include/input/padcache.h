@@ -54,7 +54,7 @@ struct cPadCache {
     bool nextInput() __asm__("cPadCache_nextInput");
     void cacheInput() __asm__("cPadCache_cacheInput");
     int flush() __asm__("cPadCache_flush");
-    int numButtons(int i) __asm__("cPadCache_numButtons");
+    int numButtons(int i) const __asm__("cPadCache_numButtons");
     void* buttonValues(int i) __asm__("cPadCache_buttonValues");
 };
 CHECK_OFFSET(cPadCache, InputCache, 0x0);

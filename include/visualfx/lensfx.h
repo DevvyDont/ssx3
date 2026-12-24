@@ -141,7 +141,7 @@ struct cLightHalo : cHalo {
 
     // Methods bound to their retail symbols by asm labels.
     void Render(int idx) __asm__("cLightHalo_Render");
-    void Process(tViewInfo* viewInfo) __asm__("cLightHalo_Process");
+    void Process(tViewInfo& viewInfo) __asm__("cLightHalo_Process");
 };
 
 CHECK_SIZE(cLightHalo, 0x30);
@@ -234,7 +234,7 @@ struct cLensFxMan {
     void render(int i) __asm__("cLensFxMan_render");
     void ProcessLens(int idx) __asm__("cLensFxMan_ProcessLens");
     void SetNumViews(int numViews) __asm__("cLensFxMan_SetNumViews");
-    void Lock(int locked) __asm__("cLensFxMan_Lock");
+    void Lock(bool locked) __asm__("cLensFxMan_Lock");
     static float getHaloRadius(int type) __asm__("cLensFxMan_getHaloRadius");
 };
 

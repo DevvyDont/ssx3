@@ -22,6 +22,8 @@
 #include "main/ssxapp.h"
 #include "fe/feboltfilemanager.h"
 
+struct cReplayFramePtr;
+
 //100%
 INCLUDE_ASM("be/bedbreward", cBERewardDB_init);
 #ifdef SKIP_ASM
@@ -40,7 +42,7 @@ extern int gRewardsFileName;
  *
  * @param async  0 to load now, else passed on to the asynchronous request
  */
-void cBERewardDB::init(int async)
+void cBERewardDB::init(bool async)
 {
     if (async == 0)
     {
@@ -146,7 +148,7 @@ struct sRec16_AF40 { int id; int f4; int f8; int fC; };
  * @return the record's first word
  */
 // Returns the id of entry idx in the reward table of the given type.
-int cBERewardDB::getRewardName(int type, int idx)
+int cBERewardDB::getRewardName(int type, int idx) const
 {
     switch (type) {
     case kRewardTrophy: { int off = idx * 12; return *(int*)((char*)(sRec12_AF40*)mpTrophies + off); }
@@ -211,7 +213,7 @@ INCLUDE_ASM("be/bedbreward", cBEInterface_writeToReplayFrame__FPv);
 /**
  * Writes nothing to the replay frame: cBEInterface's writeToReplayFrame has an empty body.
  */
-void cBEInterface::writeToReplayFrame(cBxReplayFrame*)
+void cBEInterface::writeToReplayFrame(cReplayFramePtr*)
 {
 }
 #endif
@@ -222,7 +224,7 @@ INCLUDE_ASM("be/bedbreward", cBEInterface_readFromReplayFrame__FPv);
 /**
  * Reads nothing from the replay frame: cBEInterface's readFromReplayFrame has an empty body.
  */
-void cBEInterface::readFromReplayFrame(cBxReplayFrame*)
+void cBEInterface::readFromReplayFrame(cReplayFramePtr*)
 {
 }
 #endif
@@ -479,7 +481,7 @@ INCLUDE_ASM("be/bedbreward", cBENewRaceInterface_setNewRaceActive);
  *
  * @param isActive  1 while the interface may be used, 0 otherwise
  */
-void cBENewRaceInterface::setNewRaceActive(int isActive) {
+void cBENewRaceInterface::setNewRaceActive(bool isActive) {
     cBENewRaceInterface_instance->bIsActive = isActive;
 }
 #endif
@@ -519,7 +521,7 @@ INCLUDE_ASM("be/bedbreward", cBENewPlayerInterface_setNewPlayerActive);
  *
  * @param isActive  1 while the interface may be used, 0 otherwise
  */
-void cBENewPlayerInterface::setNewPlayerActive(int isActive) {
+void cBENewPlayerInterface::setNewPlayerActive(bool isActive) {
     cBENewPlayerInterface_instance->bIsActive = isActive;
 }
 #endif
@@ -581,7 +583,7 @@ INCLUDE_ASM("be/bedbreward", cBEMissionInterface_setNextSessionID);
  *
  * @param sessionID  the session point to start the next session at
  */
-void cBEMissionInterface::setNextSessionID(int sessionID)
+void cBEMissionInterface::setNextSessionID(unsigned int sessionID)
 {
     nextSessionID = sessionID;
 }
@@ -595,7 +597,7 @@ INCLUDE_ASM("be/bedbreward", cBEMissionInterface_setMissionActive);
  *
  * @param isActive  1 while the interface may be used, 0 otherwise
  */
-void cBEMissionInterface::setMissionActive(int isActive) {
+void cBEMissionInterface::setMissionActive(bool isActive) {
     cBEMissionInterface_instance->bIsActive = isActive;
 }
 #endif
@@ -668,7 +670,7 @@ extern sBEOpt_BE10 cBEOptionInterface_mOption;
  *
  * @param useMetricUnits  nonzero for metric units
  */
-void cBEOptionInterface::setUseMetricUnits(int useMetricUnits)
+void cBEOptionInterface::setUseMetricUnits(bool useMetricUnits)
 {
     int enabled = useMetricUnits != 0;
     cBEOptionInterface_mOption.v[0] = (cBEOptionInterface_mOption.v[0] & ~0x80000) | (enabled << 19);
@@ -684,7 +686,7 @@ extern sBEOpt_BE10 cBEOptionInterface_mOption;
  *
  * @param widescreen  the widescreen mode, 0-3
  */
-void cBEOptionInterface::setUseWidescreen(int widescreen)
+void cBEOptionInterface::setUseWidescreen(unsigned char widescreen)
 {
     cBEOptionInterface_mOption.v[0] = (cBEOptionInterface_mOption.v[0] & ~0x300000) | ((widescreen & 3) << 20);
 }
@@ -699,7 +701,7 @@ extern sBEOpt_BE10 cBEOptionInterface_mOption;
  *
  * @param language  the language index, 0-7
  */
-void cBEOptionInterface::setLanguage(int language)
+void cBEOptionInterface::setLanguage(unsigned char language)
 {
     cBEOptionInterface_mOption.v[0] = (cBEOptionInterface_mOption.v[0] & ~0x1C00000) | ((language & 7) << 22);
 }
@@ -714,7 +716,7 @@ extern sBEOpt_BE10 cBEOptionInterface_mOption;
  *
  * @param brightness  the brightness level, 0-15
  */
-void cBEOptionInterface::setBrightness(int brightness)
+void cBEOptionInterface::setBrightness(unsigned char brightness)
 {
     cBEOptionInterface_mOption.v[0] = (cBEOptionInterface_mOption.v[0] & ~0x1E000000) | ((brightness & 0xF) << 25);
 }
@@ -729,7 +731,7 @@ extern sBEOpt_BE10 cBEOptionInterface_mOption;
  *
  * @param replayOption  the replay setting, 0 or 1
  */
-void cBEOptionInterface::setReplayOption(int replayOption)
+void cBEOptionInterface::setReplayOption(unsigned char replayOption)
 {
     cBEOptionInterface_mOption.v[0] = (cBEOptionInterface_mOption.v[0] & ~0x20000000) | ((replayOption & 1) << 29);
 }
@@ -769,7 +771,7 @@ extern sBEOpt_BE10 cBEOptionInterface_mOption;
  *
  * @param soundMode  the sound output mode, 0-3
  */
-void cBEOptionInterface::setSoundMode(int soundMode)
+void cBEOptionInterface::setSoundMode(unsigned char soundMode)
 {
     cBEOptionInterface_mOption.v[0] = (cBEOptionInterface_mOption.v[0] & ~0x3000) | ((soundMode & 3) << 12);
 }
@@ -784,7 +786,7 @@ extern sBEOpt_BE10 cBEOptionInterface_mOption;
  *
  * @param audioMix  the mix setting, 0-3
  */
-void cBEOptionInterface::setAudioMix(int audioMix)
+void cBEOptionInterface::setAudioMix(unsigned char audioMix)
 {
     cBEOptionInterface_mOption.v[0] = (cBEOptionInterface_mOption.v[0] & ~0xC000) | ((audioMix & 3) << 14);
 }
@@ -799,7 +801,7 @@ extern sBEOpt_BE10 cBEOptionInterface_mOption;
  *
  * @param radioVolume  the volume, 0-15
  */
-void cBEOptionInterface::setRadioBigVolume(int radioVolume)
+void cBEOptionInterface::setRadioBigVolume(unsigned char radioVolume)
 {
     cBEOptionInterface_mOption.v[0] = (cBEOptionInterface_mOption.v[0] & ~0xF) | (radioVolume & 0xF);
 }
@@ -815,7 +817,7 @@ extern sBEOpt_BE10 cBEOptionInterface_mOption;
  *
  * @param charVolume  the volume, 0-15
  */
-void cBEOptionInterface::setCharacterVolume(int charVolume)
+void cBEOptionInterface::setCharacterVolume(unsigned char charVolume)
 {
     cBEOptionInterface_mOption.v[0] = (cBEOptionInterface_mOption.v[0] & ~0xF0) | ((charVolume & 0xF) << 4);
 }
@@ -830,7 +832,7 @@ extern sBEOpt_BE10 cBEOptionInterface_mOption;
  *
  * @param sfxVolume  the volume, 0-15
  */
-void cBEOptionInterface::setSFXVolume(int sfxVolume)
+void cBEOptionInterface::setSFXVolume(unsigned char sfxVolume)
 {
     cBEOptionInterface_mOption.v[0] = (cBEOptionInterface_mOption.v[0] & ~0xF00) | ((sfxVolume & 0xF) << 8);
 }
@@ -846,7 +848,7 @@ extern sBEOpt_BE10 cBEOptionInterface_mOption;
  *
  * @param useArcadeSfx  nonzero to enable
  */
-void cBEOptionInterface::setUseArcadeSFX(int useArcadeSfx)
+void cBEOptionInterface::setUseArcadeSFX(bool useArcadeSfx)
 {
     int enabled = useArcadeSfx != 0;
     cBEOptionInterface_mOption.v[0] = (cBEOptionInterface_mOption.v[0] & ~0x10000) | (enabled << 16);
@@ -862,7 +864,7 @@ extern sBEOpt_BE10 cBEOptionInterface_mOption;
  *
  * @param useDJSpeech  nonzero to enable
  */
-void cBEOptionInterface::setUseDJSpeechSFX(int useDJSpeech)
+void cBEOptionInterface::setUseDJSpeechSFX(bool useDJSpeech)
 {
     int enabled = useDJSpeech != 0;
     cBEOptionInterface_mOption.v[0] = (cBEOptionInterface_mOption.v[0] & ~0x20000) | (enabled << 17);
@@ -1039,7 +1041,7 @@ extern char D_00535615[];
  *
  * @param vertDelta  the new value
  */
-void cBEOptionInterface::setVtDelta(int vertDelta)
+void cBEOptionInterface::setVtDelta(signed char vertDelta)
 {
     *(char*)D_00535615 = vertDelta;
 }
@@ -1055,7 +1057,7 @@ extern char D_00535616[];
  *
  * @param horzDelta  the new value
  */
-void cBEOptionInterface::setHzDelta(int horzDelta)
+void cBEOptionInterface::setHzDelta(signed char horzDelta)
 {
     *(char*)D_00535616 = horzDelta;
 }
@@ -1069,7 +1071,7 @@ INCLUDE_ASM("be/bedbreward", cBEOptionInterface_setOptionActive);
  *
  * @param isActive  1 while the interface may be used, 0 otherwise
  */
-void cBEOptionInterface::setOptionActive(int isActive) {
+void cBEOptionInterface::setOptionActive(bool isActive) {
     cBEOptionInterface_instance->bIsActive = isActive;
 }
 #endif
@@ -1128,7 +1130,7 @@ INCLUDE_ASM("be/bedbreward", cBENetworkInterface_setIsNetworkGame);
  *
  * @param isNetworkGame  nonzero for an online game
  */
-void cBENetworkInterface::setIsNetworkGame(int isNetworkGame)
+void cBENetworkInterface::setIsNetworkGame(bool isNetworkGame)
 {
     cBENetworkInterface_networkOpt.bIsNetworkGame = isNetworkGame;
 }
@@ -1155,7 +1157,7 @@ INCLUDE_ASM("be/bedbreward", cBENetworkInterface_setIsRankedGame);
  *
  * @param isRanked  nonzero for a ranked game
  */
-void cBENetworkInterface::setIsRankedGame(int isRanked)
+void cBENetworkInterface::setIsRankedGame(bool isRanked)
 {
     cBENetworkInterface_networkOpt.bIsRankedGame = isRanked;
 }
@@ -1183,7 +1185,7 @@ INCLUDE_ASM("be/bedbreward", cBENetworkInterface_setIsHost);
  *
  * @param isHost  nonzero when hosting
  */
-void cBENetworkInterface::setIsHost(int isHost)
+void cBENetworkInterface::setIsHost(bool isHost)
 {
     cBENetworkInterface_networkOpt.bIsHost = isHost;
 }
@@ -1377,7 +1379,7 @@ INCLUDE_ASM("be/bedbreward", cBENetworkInterface_setNetworkActive);
  *
  * @param isActive  1 while the interface may be used, 0 otherwise
  */
-void cBENetworkInterface::setNetworkActive(int isActive) {
+void cBENetworkInterface::setNetworkActive(bool isActive) {
     cBENetworkInterface_instance->bIsActive = isActive;
 }
 #endif
@@ -1447,9 +1449,9 @@ INCLUDE_ASM("be/bedbreward", cBENetworkInterface_setMyStats);
  *
  * @param src  this player's rider stats (tRiderStats)
  */
-void cBENetworkInterface::setMyStats(tRiderStats* src)
+void cBENetworkInterface::setMyStats(const tRiderStats& src)
 {
-    (*(&cBENetworkInterface_networkOpt.MyStats)) = *src;
+    (*(&cBENetworkInterface_networkOpt.MyStats)) = src;
 }
 #endif
 //100%
@@ -1475,9 +1477,9 @@ INCLUDE_ASM("be/bedbreward", cBENetworkInterface_setOpponentStats);
  *
  * @param src  the remote player's rider stats (tRiderStats)
  */
-void cBENetworkInterface::setOpponentStats(tRiderStats* src)
+void cBENetworkInterface::setOpponentStats(const tRiderStats& src)
 {
-    (*(&cBENetworkInterface_networkOpt.OpponentStats)) = *src;
+    (*(&cBENetworkInterface_networkOpt.OpponentStats)) = src;
 }
 #endif
 //100%
@@ -1613,7 +1615,7 @@ INCLUDE_ASM("be/bedbreward", cBEStatInterface_setStatActive);
  *
  * @param isActive  1 while the interface may be used, 0 otherwise
  */
-void cBEStatInterface::setStatActive(int isActive) {
+void cBEStatInterface::setStatActive(bool isActive) {
     cBEStatInterface_instance->bIsActive = isActive;
 }
 #endif
@@ -1695,7 +1697,7 @@ INCLUDE_ASM("be/bedbreward", cBEBAGTInterface_setBAGTActive);
  *
  * @param isActive  1 while the interface may be used, 0 otherwise
  */
-void cBEBAGTInterface::setBAGTActive(int isActive) {
+void cBEBAGTInterface::setBAGTActive(bool isActive) {
     cBEBAGTInterface_instance->bIsActive = isActive;
 }
 #endif
@@ -1755,7 +1757,7 @@ INCLUDE_ASM("be/bedbreward", cBEScoreInterface_isNewTrackHighScore);
  *
  * @return 1 or 0
  */
-int cBEScoreInterface::isNewTrackHighScore()
+int cBEScoreInterface::isNewTrackHighScore() const
 {
     int var_3;
 
@@ -1775,7 +1777,7 @@ INCLUDE_ASM("be/bedbreward", cBEScoreInterface_GetRiderNewTrackHighScoreIndex);
  * @param profileIndex  the profile, 0 or 1
  * @return the high-score table index, or -1 when the profile set none
  */
-int cBEScoreInterface::GetRiderNewTrackHighScoreIndex(int profileIndex) {
+int cBEScoreInterface::GetRiderNewTrackHighScoreIndex(int profileIndex) const {
     return mNewTrackHighScoreIndex[profileIndex];
 }
 #endif
@@ -1788,7 +1790,7 @@ INCLUDE_ASM("be/bedbreward", cBEScoreInterface_setScoreActive);
  *
  * @param isActive  1 while the interface may be used, 0 otherwise
  */
-void cBEScoreInterface::setScoreActive(int isActive) {
+void cBEScoreInterface::setScoreActive(bool isActive) {
     cBEScoreInterface_instance->bIsActive = isActive;
 }
 #endif
@@ -1838,7 +1840,7 @@ INCLUDE_ASM("be/bedbreward", cBEAggressionInterface_setAggressionActive);
  *
  * @param isActive  1 while the interface may be used, 0 otherwise
  */
-void cBEAggressionInterface::setAggressionActive(int isActive) {
+void cBEAggressionInterface::setAggressionActive(bool isActive) {
     cBEAggressionInterface_instance->bIsActive = isActive;
 }
 #endif

@@ -140,7 +140,7 @@ static inline void setStatePendingDelete(cUIState* state, int pending) { state->
  * @param id  the mode to look for
  * @return true when a state was enabled, else false
  */
-bool cUIStateStack::enableState(signed char id)
+bool cUIStateStack::enableState(char id)
 {
     cUIState* state = (cUIState*)mStack.first();
     if (state != 0) {
@@ -172,7 +172,7 @@ struct cListNode;
  * @param id  the mode to look for
  * @return true when one exists, else false
  */
-bool cUIStateStack::checkForState(signed char id)
+bool cUIStateStack::checkForState(char id)
 {
     cUIState* state = (cUIState*)mStack.first();
     if (state != 0) {
@@ -271,7 +271,7 @@ int cUIStateStack::updateLoop()
                     if (n->mAttrState & 1) {
                         cUIState* parent = n->mpParentState;
                         if (parent != 0) {
-                            setVisibleToChain(parent, 1, 1);
+                            setVisibleToChain(parent, true, true);
                             parent->onPopupEvent(n, cUIState::kONPOPUPCREATE);
                         }
                     }
@@ -284,7 +284,7 @@ int cUIStateStack::updateLoop()
                     break;
                 case cUIState::kGAINFOCUS:
                     if ((n->mAttrState >> 4) & 1) {
-                        n->onGainTransition(1);
+                        n->onGainTransition(true);
                         n->mAttrBits.mFirstTime = 0;
                     }
                     n->onGainFocus(0);
@@ -332,7 +332,7 @@ int cUIStateStack::updateLoop()
                                 parent->onPopupEvent(n, cUIState::kONPOPUPDESTROY);
                             }
                         } else if (parent != 0) {
-                            setVisibleToChain(parent, 0, 1);
+                            setVisibleToChain(parent, false, true);
                         }
                     }
                     if (n != 0) {

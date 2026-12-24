@@ -139,9 +139,9 @@ struct cMultiSplineModifier : public cTransformModifier {
                                     //      it
 
     // Methods bound to their retail symbols by asm labels.
-    cMultiSplineModifier(tAddMultiSplineData* desc, tInstanceRecord* model)
+    cMultiSplineModifier(const tAddMultiSplineData* desc, tInstanceRecord* model)
         __asm__("cMultiSplineModifier_cMultiSplineModifier");
-    int getFocusCount() __asm__("cMultiSplineModifier_getFocusCount");
+    int getFocusCount() const __asm__("cMultiSplineModifier_getFocusCount");
     cMultiSplineModifier(cBxReplayFrame* stream) __asm__("cMultiSplineModifier_cMultiSplineModifier1");
     void allocNodes() __asm__("cMultiSplineModifier_allocNodes");
     void allocInstances() __asm__("cMultiSplineModifier_allocInstances");

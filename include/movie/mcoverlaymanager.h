@@ -242,7 +242,7 @@ struct cMCOverlayManager {
     cMCOverlayManager();
 #endif
     // Methods bound to their retail symbols by asm labels.
-    cMemCard* getMemCard() __asm__("cMCOverlayManager_getMemCard");
+    cMemCard* getMemCard() const __asm__("cMCOverlayManager_getMemCard");
     int GetState() __asm__("cMCOverlayManager_GetState");
     int isInSaveOperation() __asm__("cMCOverlayManager_isInSaveOperation");
     int isInDeleteOperation() __asm__("cMCOverlayManager_isInDeleteOperation");
@@ -252,7 +252,7 @@ struct cMCOverlayManager {
     int getCardLastState() __asm__("cMCOverlayManager_getCardLastState");
     void forceCardStatusAck() __asm__("cMCOverlayManager_forceCardStatusAck");
     int getFirstCorruptFile() __asm__("cMCOverlayManager_getFirstCorruptFile");
-    void PollForFullCard(int pollFullCard) __asm__("cMCOverlayManager_PollForFullCard");
+    void PollForFullCard(bool pollFullCard) __asm__("cMCOverlayManager_PollForFullCard");
     void PollForUnformatted(int pollUnformatted) __asm__("cMCOverlayManager_PollForUnformatted");
     void PollForNoCard(int pollNoCard) __asm__("cMCOverlayManager_PollForNoCard");
     void ShowCardChangeNotify(int showCardChange) __asm__("cMCOverlayManager_ShowCardChangeNotify");
@@ -261,16 +261,16 @@ struct cMCOverlayManager {
     bool isManagerLoaded() __asm__("cMCOverlayManager_isManagerLoaded");
     int isManagerSaved() __asm__("cMCOverlayManager_isManagerSaved");
     bool hasCardStatusCriticalError() __asm__("cMCOverlayManager_hasCardStatusCriticalError");
-    void readSetFileType(int mode) __asm__("cMCOverlayManager_readSetFileType");
+    void readSetFileType(tMCFileType mode) __asm__("cMCOverlayManager_readSetFileType");
     void readFile(int file, int data, int size) __asm__("cMCOverlayManager_readFile");
     void readClose() __asm__("cMCOverlayManager_readClose");
-    void writeSetFileType(int mode, int profileId) __asm__("cMCOverlayManager_writeSetFileType");
+    void writeSetFileType(tMCFileType mode, int profileId) __asm__("cMCOverlayManager_writeSetFileType");
     void writeClose() __asm__("cMCOverlayManager_writeClose");
     void GetTitleString(int n, char* dst) __asm__("cMCOverlayManager_GetTitleString");
     void setTitleString(int n) __asm__("cMCOverlayManager_setTitleString");
     void setNewFileName(unsigned short* name) __asm__("cMCOverlayManager_setNewFileName");
     void setNewFileName1(char* name) __asm__("cMCOverlayManager_setNewFileName1");
-    void* SetAction(int mode) __asm__("cMCOverlayManager_SetAction");
+    void* SetAction(tMCOverlayManagerAction mode) __asm__("cMCOverlayManager_SetAction");
     void ManagerGainState() __asm__("cMCOverlayManager_ManagerGainState");
     void ManagerLoseState() __asm__("cMCOverlayManager_ManagerLoseState");
     void update() __asm__("cMCOverlayManager_update");
@@ -287,7 +287,7 @@ struct cMCOverlayManager {
     void UpdateCheckCards() __asm__("cMCOverlayManager_UpdateCheckCards");
     void UpdateNoCardsError() __asm__("cMCOverlayManager_UpdateNoCardsError");
     void CheckForCard(int flag) __asm__("cMCOverlayManager_CheckForCard");
-    void CancelCardOp(int showFailMessage) __asm__("cMCOverlayManager_CancelCardOp");
+    void CancelCardOp(bool showFailMessage) __asm__("cMCOverlayManager_CancelCardOp");
     void RetryCardOp() __asm__("cMCOverlayManager_RetryCardOp");
     void TriggerPollNoCardError() __asm__("cMCOverlayManager_TriggerPollNoCardError");
     void UpdateCardInvalid() __asm__("cMCOverlayManager_UpdateCardInvalid");
@@ -341,7 +341,7 @@ struct cMCOverlayManager {
     void cleanUp() __asm__("cMCOverlayManager_cleanUp");
     int GetMaxFiles() __asm__("cMCOverlayManager_GetMaxFiles");
     void WriteData(int data, int size) __asm__("cMCOverlayManager_WriteData");
-    void WriteFailed(int showWriteFailPopup) __asm__("cMCOverlayManager_WriteFailed");
+    void WriteFailed(bool showWriteFailPopup) __asm__("cMCOverlayManager_WriteFailed");
     void ReadData(int data, int n) __asm__("cMCOverlayManager_ReadData");
     void ReadFailed() __asm__("cMCOverlayManager_ReadFailed");
     void SettingsWriteStart() __asm__("cMCOverlayManager_SettingsWriteStart");

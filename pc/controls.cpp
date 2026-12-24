@@ -1113,7 +1113,7 @@ void cPCStateControls::onRender2D()
         t3Vector at, size;                      // the value's text box, as cUIListBox::render2D places it
         box->getAbsPosition(&at);
         size.x = 0.0f, size.y = text, size.z = 0.0f;
-        box->applyPivot(&at, &size);
+        box->applyPivot(&at, size);
         float cy = at.y + text * 0.5f, hw = text * kIconWidth * 0.5f, hh = text * kIconHeight * 0.5f;
         const float rect[4] = {at.x - hw, cy - hh, at.x + hw, cy + hh};
         GfxPromptDrawInput(family, device, input, rect, box->mColour.A, box->getDrawLayer());

@@ -93,7 +93,7 @@ struct cMoviePlayer {
     void asyncPause() __asm__("cMoviePlayer_asyncPause");
     void asyncResume() __asm__("cMoviePlayer_asyncResume");
     void* SSXFreeMemFunc() __asm__("cMoviePlayer_SSXFreeMemFunc__FPv");
-    int init(tMoviePlayOptions* cfg) __asm__("cMoviePlayer_init");
+    int init(tMoviePlayOptions& cfg) __asm__("cMoviePlayer_init");
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     cMoviePlayer();

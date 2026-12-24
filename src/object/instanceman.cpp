@@ -201,7 +201,7 @@ INCLUDE_ASM("object/instanceman", cAnimFrame_getStartTime);
  * @return the start time in frames, or 0.0
  */
 // PORT: the original reads *a before checking a for null.
-float cAnimFrame::getStartTime()
+float cAnimFrame::getStartTime() const
 {
     float startTime = 0.0f;
     char** channelList = (char**)AnimRecord->m_pChannels;
@@ -287,7 +287,7 @@ static inline bool inRange_351660(tSegmentRecord* e, float x)
  * @param rotVel  receives the negated angle rates (w = 0) (On Tour dAng)
  * @param time       the animation time
  */
-void cAnimFrame::getDeriv(t4Vector* vel, t4Vector* rotVel, float time)
+void cAnimFrame::getDeriv(float time, t4Vector& vel, t4Vector& rotVel)
 {
     float out[16];
     tChannelRecord** curves = AnimRecord->m_pChannels;
@@ -308,8 +308,8 @@ void cAnimFrame::getDeriv(t4Vector* vel, t4Vector* rotVel, float time)
             *outRate = 0.0f;
         }
     }
-    *vel = t4VectorCtor(out[0], out[1], out[2], 0.0f);
-    *rotVel = t4VectorCtor(-out[3], -out[4], -out[5], 0.0f);
+    vel = t4VectorCtor(out[0], out[1], out[2], 0.0f);
+    rotVel = t4VectorCtor(-out[3], -out[4], -out[5], 0.0f);
 }
 #endif
 
@@ -378,12 +378,12 @@ INCLUDE_ASM("object/instanceman", cMeshAnimFrame_transform);
  *
  * @param xform  the transform to apply (On Tour xform)
  */
-void cMeshAnimFrame::transform(t4Matrix* xform)
+void cMeshAnimFrame::transform(const t4Matrix& xform)
 {
     t4Matrix* dst = &FrameMatrix;
     t4Matrix productCopy;
     t4Matrix product;
-    Mat4MulVolatile(&product, xform, dst);
+    Mat4MulVolatile(&product, &xform, dst);
     Mat4CopyVolatile(&productCopy, &product);
     Mat4CopyVolatile(dst, &productCopy);
 }
@@ -1143,7 +1143,7 @@ void cMeshAnimNode::update()
     if (Life > 0.0f) {
         Life -= cAppMan_TheAppMan->TimerPeriod;
         if (Life <= 0.0f) {
-            expire(1);
+            expire(true);
             return;
         }
     }
@@ -1182,7 +1182,7 @@ int cInstanceNode_runExpireScript(void* self) __asm__("cInstanceNode_runExpireSc
  *
  * @param check  nonzero to give the instance's script the first chance (On Tour expire's runscript)
  */
-void cMeshAnimNode::expire(int check)
+void cMeshAnimNode::expire(bool check)
 {
     if (check != 0 && cInstanceNode_runExpireScript(this) != 0) {
         return;

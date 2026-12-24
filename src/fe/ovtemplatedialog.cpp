@@ -32,6 +32,7 @@
 #include "be/be.h"
 #include "fe/ovstatebigchallenge.h"
 #include "wscript/wscriptman.h"
+#include "path/pathstarttype.h"
 #if !RETAIL_VTABLES
 // Host build: the overlay classes the factories construct by name (the PS2 build names only their vtables).
 #include "fe/messagecenter.h"
@@ -811,7 +812,7 @@ extern "C" void cOVStateManager_triggerOverlay(int type)
 #endif /* RETAIL_VTABLES */
 
     result->mAttrState = (result->mAttrState & ~0x3F00) | 0x100;
-    mgr->mStateStack.pushSpecial(result, 0, 0);
+    mgr->mStateStack.pushSpecial(result, false, false);
 }
 #endif
 
@@ -1450,7 +1451,7 @@ extern "C" void cOVStateManager_triggerPauseMenu(void)
             if (((char*)game) != 0 && game->ControllerUnplugged != 0) {
                 net->sendUnplugCmd();
             }
-            cGameComm_mGameComm->sendPauseCmd(1);
+            cGameComm_mGameComm->sendPauseCmd(true);
             cGameComm* n = cGameComm_mGameComm;
             n->mPauseTimeout = 3600;
             n->mOverlayTimeout = 1800;
@@ -1636,7 +1637,7 @@ extern "C" void cOVStateManager_gotoNextOverlay(void)
         case 6:
             SSXApp->Game->Replay->stopAutoReplay();
             cOVStateManager_triggerOverlay(kOVSTATE_REPLAY);
-            SSXApp->Game->Replay->startReplay(0, 0, 0);
+            SSXApp->Game->Replay->startReplay(0, false, false);
             break;
         case 7:
             cOVStateManager_mMiscData = 1;
@@ -1648,7 +1649,7 @@ extern "C" void cOVStateManager_gotoNextOverlay(void)
             SSXApp->BE->getInterface(7);
             if (cBENetworkInterface_networkOpt.bIsNetworkGame != 0) {
                 if (cGameComm_mGameComm != 0) {
-                    cGameComm_mGameComm->localDisconnected(0);
+                    cGameComm_mGameComm->localDisconnected(false);
                 }
                 SSXApp->Game->exit(0);
             } else {
@@ -2110,7 +2111,7 @@ void cOVTemplate_Dialog::onWidgetEvent(cUIThing* w, unsigned int ev)
                 mRemovePDA = 0;
                 cBE::getBE()->getInterface(4);
                 if (cGameComm_mGameComm) {
-                    cGameComm_mGameComm->localDisconnected(0);
+                    cGameComm_mGameComm->localDisconnected(false);
                 }
                 int any = 0;
                 int z = 0;
@@ -2129,7 +2130,7 @@ void cOVTemplate_Dialog::onWidgetEvent(cUIThing* w, unsigned int ev)
                     cUIState* st = new ("Save Profile", 0x100, 0) cOVState_AUTOSAVE(mpEngine, 1);
 #endif /* RETAIL_VTABLES */
                     st->mAttrState = (st->mAttrState & ~0x3F00) | 0x100;
-                    ui->mStateStack.pushSpecial(st, 0, 0);
+                    ui->mStateStack.pushSpecial(st, false, false);
                 } else {
                     cOVStateManager_triggerOverlay(38);
                     cOVStateManager_addPDATemplate();
@@ -2161,8 +2162,8 @@ void cOVTemplate_Dialog::onWidgetEvent(cUIThing* w, unsigned int ev)
                 missionIface->nextSessionID = 1;
                 SSXApp->Game->setState(1, 1, 0);
                 SSXApp->Game->partialRestart();
-                SSXApp->Game->AI->Players[0]->putAtStartpoint(1, 2);
-                SSXApp->Game->AI->Players[0]->cleanupAfterPutAt(1);
+                SSXApp->Game->AI->Players[0]->putAtStartpoint(1, kPATH_START_Session);
+                SSXApp->Game->AI->Players[0]->cleanupAfterPutAt(true);
                 break;
             }
             case 5:
@@ -2181,7 +2182,7 @@ void cOVTemplate_Dialog::onWidgetEvent(cUIThing* w, unsigned int ev)
                 cUIState* st = new ("Save Profile", 0x100, 0) cOVState_PROFILE(mpEngine, mCurrentCtrl, 0x18);
 #endif /* RETAIL_VTABLES */
                 st->mAttrState = (st->mAttrState & ~0x3F00) | 0x100;
-                ui->mStateStack.pushSpecial(st, 0, 0);
+                ui->mStateStack.pushSpecial(st, false, false);
                 break;
             }
             }

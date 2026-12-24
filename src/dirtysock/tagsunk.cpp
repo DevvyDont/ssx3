@@ -9717,7 +9717,7 @@ INCLUDE_ASM("dirtysock/tagsunk", cCommChannel_isChannelOpen);
  *
  * @return mChannelOpen
  */
-int cCommChannel::isChannelOpen()
+int cCommChannel::isChannelOpen() const
 {
     return mChannelOpen;
 }
@@ -9742,7 +9742,7 @@ INCLUDE_ASM("dirtysock/tagsunk", cCommChannel_getError);
  *
  * @return mError
  */
-int cCommChannel::getError()
+int cCommChannel::getError() const
 {
     return (mError);
 }
@@ -9794,7 +9794,7 @@ INCLUDE_ASM("dirtysock/tagsunk", cCommChannel_getLatency);
  *
  * @return 1/60 (about 0.0167)
  */
-float cCommChannel::getLatency()
+float cCommChannel::getLatency() const
 {
     return 1.0f / 60.0f;
 }
@@ -9808,7 +9808,7 @@ INCLUDE_ASM("dirtysock/tagsunk", cCommChannel_getChannelType__FPv);
  *
  * @return always 0 (cDSockChannel returns 1)
  */
-int cCommChannel::getChannelType()
+int cCommChannel::getChannelType() const
 {
     return 0;   // the base channel type (cDSockChannel: 1)
 }
@@ -9868,7 +9868,7 @@ INCLUDE_ASM("dirtysock/tagsunk", cDSockChannel_getChannelType__FPv);
  *
  * @return always 1 (the base cCommChannel returns 0)
  */
-int cDSockChannel::getChannelType()
+int cDSockChannel::getChannelType() const
 {
     return 0x1;
 }

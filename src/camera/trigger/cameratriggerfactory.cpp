@@ -728,14 +728,14 @@ static inline t4Vector Center_171FA8(const tBoundBox& b)
  * @param step  the wanted accuracy in cm (On Tour tolerance_cm)
  * @return the boundary point (the last tested point outside the volume), returned by value
  */
-t4Vector cCTVolume::getBoundaryPointClosestTo(t4Vector* pos, float step)
+t4Vector cCTVolume::getBoundaryPointClosestTo(const t4Vector& pos, float step)
 {
     t4Vector center = Center_171FA8(boundBox());
-    t4Vector dir = Vec4Sub(*pos, center);
-    t4Vector outsidePos = *pos;
+    t4Vector dir = Vec4Sub(pos, center);
+    t4Vector outsidePos = pos;
     t4Vector lastInsidePos = center;
     float k = 2.0f;
-    while (containsPoint(&outsidePos)) {
+    while (containsPoint(outsidePos)) {
         lastInsidePos = outsidePos;
         t4Vector off = Vec4Scale(dir, k);
         outsidePos = Vec4Add(center, off);
@@ -745,7 +745,7 @@ t4Vector cCTVolume::getBoundaryPointClosestTo(t4Vector* pos, float step)
     int n = (int)logf(len / step) + 1;
     for (int i = 0; i < n; i++) {
         t4Vector testPos = Vec4Scale(Vec4Add(outsidePos, lastInsidePos), 0.5f);
-        if (containsPoint(&testPos)) {
+        if (containsPoint(testPos)) {
             lastInsidePos = testPos;
         } else {
             outsidePos = testPos;
@@ -967,7 +967,7 @@ static inline void RotAxis_172278(t4Matrix* m, const t4Vector& axis, float angle
  * @return true when the point is inside (or on) the ellipsoid, else false
  */
 // Ellipsoid volume test: is p inside the unit sphere after the inverse transform?
-bool cCTVolumeEllipse::containsPoint(t4Vector* point)
+bool cCTVolumeEllipse::containsPoint(const t4Vector& point)
 {
     t4MatrixVU0 toLocal(t4mat_Identity_v172278);
     float one = 1.0f;
@@ -977,7 +977,7 @@ bool cCTVolumeEllipse::containsPoint(t4Vector* point)
     RotAxis_172278(&toLocal, t4vect_YAxis_v172278, -Roll);
     RotAxis_172278(&toLocal, t4vect_XAxis_v172278, -Pitch);
     Mat4TranslateLocalSetReorderVolatile(&toLocal, t4VectorXYZW(-Pos, one));
-    t4Vector localPt = Mat4MulVecSetReorderVolatile(toLocal, *point);
+    t4Vector localPt = Mat4MulVecSetReorderVolatile(toLocal, point);
     return localPt.x * localPt.x + localPt.y * localPt.y + localPt.z * localPt.z <= one;
 }
 #endif
@@ -1275,7 +1275,7 @@ extern t4Vector D_004C5480[3];      // static local: the three box axes
  * @return true when the point is inside the box, else false
  */
 // cCTVolumeBox: is pt inside the (rotated) box?
-bool cCTVolumeBox::containsPoint(t4Vector* pt)
+bool cCTVolumeBox::containsPoint(const t4Vector& pt)
 {
     sMtx_28F8 toLocal = (const sMtx_28F8&)t4mat_Identity_28F8;
     {
@@ -1291,7 +1291,7 @@ bool cCTVolumeBox::containsPoint(t4Vector* pt)
         *toLocalPtr *= R;
     }
     vu0MulVecRow3_28F8(&toLocal, sVec4_28F8(sVec3_28F8(-Pos.x, -Pos.y, -Pos.z), 1.0f));
-    t4Vector localPt = vu0MulVec2_28F8(&toLocal, *pt);
+    t4Vector localPt = vu0MulVec2_28F8(&toLocal, pt);
     localPt.w = 1.0f;
     t4Vector dmin = Vec4Sub(localPt, sVec4_28F8(sVec3_28F8(-Scale.x, -Scale.y, -Scale.z), 1.0f));
     t4Vector dmax = Vec4Sub(localPt, sVec4_28F8(Scale.x, Scale.y, Scale.z, 1.0f));
@@ -1975,7 +1975,7 @@ void cBoundedAlgorithm::update()
     }
     CamTargetPos = lookTarget;
     {
-        BoundAction->BoundObj->limitPoint(&Position);
+        BoundAction->BoundObj->limitPoint(Position);
     }
     t4Vector toTarget = Vec4Sub(lookTarget, Position);
     Heading = Atan2_174200(toTarget.y, toTarget.x);
@@ -2072,7 +2072,7 @@ void cBoundedAlgorithm::snap(int subjectId)
     LeadDistance = act2->LeadDistance;
     cTriggerAlgorithm::snap(subjectId);
     {
-        BoundAction->BoundObj->limitPoint(&Position);
+        BoundAction->BoundObj->limitPoint(Position);
     }
     t4Vector toTarget = Vec4Sub(lookTarget, Position);
     Heading = Atan2_1744B0(toTarget.y, toTarget.x);
@@ -2143,7 +2143,7 @@ static inline void WalkList_4848(cCTNode* e, CameraCollisionCallback* ctx)
             t4Vector* riderPos = rider.getPosition();
             if (volumeVt[7].fn(volumeThis, riderPos)) {
 #else
-            if (volume->containsPoint(rider.getPosition())) {
+            if (volume->containsPoint(*rider.getPosition())) {
 #endif /* RETAIL_VTABLES */
                 cActiveTriggerNode* f = ctx->ActiveTriggerList->find(trig);
                 if (f) {
@@ -2925,14 +2925,14 @@ INCLUDE_ASM("camera/trigger/cameratriggerfactory", cCTBoundObjPoint_limitPoint);
  *
  * @param point  the world point to limit (On Tour t4Vector& worldP); overwritten
  */
-void cCTBoundObjPoint::limitPoint(t4Vector* point)
+void cCTBoundObjPoint::limitPoint(t4Vector& point)
 {
     t4Vector worldPoint;
     worldPoint.x = Pos.x;
     worldPoint.y = Pos.y;
     worldPoint.z = Pos.z;
     worldPoint.w = 1.0f;
-    *point = worldPoint;
+    point = worldPoint;
 }
 #endif
 
@@ -3001,7 +3001,7 @@ extern "C" void descend(nash_Cell* node, CameraCollisionCallback* ctx)
             t4Vector* riderPos = rider.getPosition();
             if (volumeVt[7].fn(volumeThis, riderPos)) {
 #else
-            if (volume->containsPoint(rider.getPosition())) {
+            if (volume->containsPoint(*rider.getPosition())) {
 #endif /* RETAIL_VTABLES */
                 cActiveTriggerNode* existing = ctx->ActiveTriggerList->find(trig);
                 if (existing) {
@@ -3134,25 +3134,25 @@ extern "C" void cLookAtChaseAlgorithm_updateHandplant(void* self, void* info, fl
 void cDEFAULT_2ChaseAlgorithm::update()
 {
     cChaseSetup info;
-    setupChaseData(&info, 0.27136135f, 0.9f, 0.29420722f, 0.851393f, 0.85f, 0.97f, 0.1f, 0.6f);
-    setupHandplantBlend(&info);
-    setupHalfPipeCam(&info);
-    updateCamTarget(&info);
-    setupCamDirection(&info);
+    setupChaseData(info, 0.27136135f, 0.9f, 0.29420722f, 0.851393f, 0.85f, 0.97f, 0.1f, 0.6f);
+    setupHandplantBlend(info);
+    setupHalfPipeCam(info);
+    updateCamTarget(info);
+    setupCamDirection(info);
     cLookAtChaseAlgorithm_updateFollowDistance(((char*)this), &info, 222.84578f, 5.916395f,
             76.68663f, 5.25f,
                   1.7668397f, 0.92397803f, 0.907415f);
     updateDropWithSpeed(&info, 5.748742f, 27.034973f, 8.82035f, 7.998478f, 0.97839177f);
-    updateFOVWithSpeed(&info, 0.0f, 0.9651794f, 1.0f, 0.95f);
+    updateFOVWithSpeed(info, 0.0f, 0.9651794f, 1.0f, 0.95f);
     cLookAtChaseAlgorithm_updateHandplant(((char*)this), &info, 348.6411f, 66.33822f,
             162.29973f, 2.0036807f, 0.0f,
                   0.98f, 0.96f, 0.45526078f);
-    updateCamTargetLate(&info, 57.041004f, 1.5521312f, 10.378138f, 10.066483f, 0.9241908f);
-    updateAirCam(&info, 1.840967f, 2.494721f, 0.09493582f, 0.854659f);
-    updateHalfPipeCam(&info, 1.5269116f);
-    updateRailCam(&info, 120.85977f, 0.9706982f);
-    updateViewCam(&info, 600.0f, 300.0f, 100.0f, 0.98f);
-    updateSlowSpeedCam(&info, 15.0f, 1.5f, 1.5f);
+    updateCamTargetLate(info, 57.041004f, 1.5521312f, 10.378138f, 10.066483f, 0.9241908f);
+    updateAirCam(info, 1.840967f, 2.494721f, 0.09493582f, 0.854659f);
+    updateHalfPipeCam(info, 1.5269116f);
+    updateRailCam(info, 120.85977f, 0.9706982f);
+    updateViewCam(info, 600.0f, 300.0f, 100.0f, 0.98f);
+    updateSlowSpeedCam(info, 15.0f, 1.5f, 1.5f);
 }
 #endif
 
@@ -3272,25 +3272,25 @@ extern "C" void cLookAtChaseAlgorithm_updateHandplant(void* self, void* info, fl
 void cDEFAULT_3ChaseAlgorithm::update()
 {
     cChaseSetup info;
-    setupChaseData(&info, 0.27136135f, 0.9f, 0.29420722f, 0.851393f, 0.85f, 0.97f, 0.1f, 0.6f);
-    setupHandplantBlend(&info);
-    setupHalfPipeCam(&info);
-    updateCamTarget(&info);
-    setupCamDirection(&info);
+    setupChaseData(info, 0.27136135f, 0.9f, 0.29420722f, 0.851393f, 0.85f, 0.97f, 0.1f, 0.6f);
+    setupHandplantBlend(info);
+    setupHalfPipeCam(info);
+    updateCamTarget(info);
+    setupCamDirection(info);
     cLookAtChaseAlgorithm_updateFollowDistance(((char*)this), &info, 300.92493f, 11.549837f,
             76.68663f, 10.755208f,
                   1.7668397f, 0.92397803f, 0.907415f);
     updateDropWithSpeed(&info, 11.678784f, 31.225603f, 11.392387f, 9.33469f, 0.97839177f);
-    updateFOVWithSpeed(&info, 0.0f, 0.9599078f, 1.0f, 0.95f);
+    updateFOVWithSpeed(info, 0.0f, 0.9599078f, 1.0f, 0.95f);
     cLookAtChaseAlgorithm_updateHandplant(((char*)this), &info, 348.6411f, 66.33822f,
             162.29973f, 2.0036807f, 0.0f,
                   0.98f, 0.96f, 0.45526078f);
-    updateCamTargetLate(&info, 31.102573f, 0.37469128f, 12.332657f, 10.589058f, 0.9241908f);
-    updateAirCam(&info, 1.8110173f, 2.494721f, 0.1364145f, 0.8536683f);
-    updateHalfPipeCam(&info, 1.5269116f);
-    updateRailCam(&info, 146.389f, 0.9706982f);
-    updateViewCam(&info, 600.0f, 300.0f, 100.0f, 0.98f);
-    updateSlowSpeedCam(&info, 15.0f, 1.5f, 1.5f);
+    updateCamTargetLate(info, 31.102573f, 0.37469128f, 12.332657f, 10.589058f, 0.9241908f);
+    updateAirCam(info, 1.8110173f, 2.494721f, 0.1364145f, 0.8536683f);
+    updateHalfPipeCam(info, 1.5269116f);
+    updateRailCam(info, 146.389f, 0.9706982f);
+    updateViewCam(info, 600.0f, 300.0f, 100.0f, 0.98f);
+    updateSlowSpeedCam(info, 15.0f, 1.5f, 1.5f);
 }
 #endif
 
@@ -3393,25 +3393,25 @@ extern "C" void cLookAtChaseAlgorithm_updateHandplant(void* self, void* info, fl
 void cDEFAULT_4ChaseAlgorithm::update()
 {
     cChaseSetup info;
-    setupChaseData(&info, 0.27136135f, 0.9f, 0.29420722f, 0.851393f, 0.85f, 0.97f, 0.1f, 0.6f);
-    setupHandplantBlend(&info);
-    setupHalfPipeCam(&info);
-    updateCamTarget(&info);
-    setupCamDirection(&info);
+    setupChaseData(info, 0.27136135f, 0.9f, 0.29420722f, 0.851393f, 0.85f, 0.97f, 0.1f, 0.6f);
+    setupHandplantBlend(info);
+    setupHalfPipeCam(info);
+    updateCamTarget(info);
+    setupCamDirection(info);
     cLookAtChaseAlgorithm_updateFollowDistance(((char*)this), &info, 505.79816f, 11.549837f,
             76.68663f, 11.381945f,
                   1.7668397f, 0.92397803f, 0.907415f);
     updateDropWithSpeed(&info, 13.021197f, 98.84776f, 12.293619f, 13.058301f, 0.97839177f);
-    updateFOVWithSpeed(&info, 0.0f, 0.965348f, 1.0f, 0.95f);
+    updateFOVWithSpeed(info, 0.0f, 0.965348f, 1.0f, 0.95f);
     cLookAtChaseAlgorithm_updateHandplant(((char*)this), &info, 348.6411f, 66.33822f,
             162.29973f, 2.0036807f, 0.0f,
                   0.98f, 0.96f, 0.45526078f);
-    updateCamTargetLate(&info, 50.02703f, 2.5781052f, 13.977444f, 10.748768f, 0.9241908f);
-    updateAirCam(&info, 1.8786271f, 2.494721f, 0.10213389f, 0.85999113f);
-    updateHalfPipeCam(&info, 1.5269116f);
-    updateRailCam(&info, 167.94658f, 0.9706982f);
-    updateViewCam(&info, 600.0f, 300.0f, 100.0f, 0.98f);
-    updateSlowSpeedCam(&info, 15.0f, 1.5f, 1.5f);
+    updateCamTargetLate(info, 50.02703f, 2.5781052f, 13.977444f, 10.748768f, 0.9241908f);
+    updateAirCam(info, 1.8786271f, 2.494721f, 0.10213389f, 0.85999113f);
+    updateHalfPipeCam(info, 1.5269116f);
+    updateRailCam(info, 167.94658f, 0.9706982f);
+    updateViewCam(info, 600.0f, 300.0f, 100.0f, 0.98f);
+    updateSlowSpeedCam(info, 15.0f, 1.5f, 1.5f);
 }
 #endif
 
@@ -3454,20 +3454,20 @@ extern "C" void cLookAtChaseAlgorithm_updateFollowDistance(void* self, void* inf
 void cDirectionChaseAlgorithm::update()
 {
     cChaseSetup info;
-    setupChaseData(&info, 0.27136135f, 0.9f, 0.29420722f, 0.851393f, 0.85f, 0.97f, 0.1f, 0.6f);
-    setupHandplantBlend(&info);
-    setupHalfPipeCam(&info);
-    updateCamTarget(&info);
-    setupCamDirection(&info);
+    setupChaseData(info, 0.27136135f, 0.9f, 0.29420722f, 0.851393f, 0.85f, 0.97f, 0.1f, 0.6f);
+    setupHandplantBlend(info);
+    setupHalfPipeCam(info);
+    updateCamTarget(info);
+    setupCamDirection(info);
     cLookAtChaseAlgorithm_updateFollowDistance(((char*)this), &info, 356.42517f, 0.0f, 76.68663f,
             0.0f, 1.6834967f,
                   0.92397803f, 0.907415f);
     updateDropWithSpeed(&info, 0.0f, -168.60406f, 0.0f, 0.0f, 0.97839177f);
-    updateFOVWithSpeed(&info, 0.0f, 0.970975f, 1.0f, 0.95f);
-    updateCamTargetLate(&info, -0.24752352f, 0.00860355f, 0.12915412f, 0.22476253f, 0.9241908f);
-    updateAirCam(&info, 1.8786271f, 2.494721f, 0.19890091f, 0.86729145f);
-    updateHalfPipeCam(&info, 1.5269116f);
-    updateRailCam(&info, 0.0f, 0.9706982f);
+    updateFOVWithSpeed(info, 0.0f, 0.970975f, 1.0f, 0.95f);
+    updateCamTargetLate(info, -0.24752352f, 0.00860355f, 0.12915412f, 0.22476253f, 0.9241908f);
+    updateAirCam(info, 1.8786271f, 2.494721f, 0.19890091f, 0.86729145f);
+    updateHalfPipeCam(info, 1.5269116f);
+    updateRailCam(info, 0.0f, 0.9706982f);
     updateRotation(Angle);
 }
 #endif
@@ -3821,7 +3821,7 @@ struct sCamInfo {
 void cSPOKEChaseAlgorithm::update()
 {
     sCamInfo info;
-    setupChaseData((cChaseSetup*)&info, 0.27136135f, 0.9f, 0.29420722f, 0.851393f, 0.85f, 0.97f, 0.1f, 0.6f);
+    setupChaseData(*(cChaseSetup*)&info, 0.27136135f, 0.9f, 0.29420722f, 0.851393f, 0.85f, 0.97f, 0.1f, 0.6f);
     View = 0.7853982f;
     t4Vector scratchVec = Vec4Sub(CamTargetPos, Position);
     float len = Vec4Length(scratchVec);
@@ -4022,7 +4022,7 @@ extern t4Vector t4vect_XAxis;
 void cSUPERPIPEChaseAlgorithm::update()
 {
     sCamInfo info;
-    setupChaseData((cChaseSetup*)&info, 0.27136135f, 0.9f, 0.29420722f, 0.851393f, 0.85f, 0.97f, 0.1f, 0.6f);
+    setupChaseData(*(cChaseSetup*)&info, 0.27136135f, 0.9f, 0.29420722f, 0.851393f, 0.85f, 0.97f, 0.1f, 0.6f);
     View = 0.7853982f;
     Position = getIdealPosition();
     CamTargetPos = getIdealTargetPos();
@@ -4179,7 +4179,7 @@ static inline t4Vector AxisAngle_00178BB0(const t4Vector& axis, float angle)
 void cPOST_RACE_1ChaseAlgorithm::update()
 {
     cChaseSetup info;
-    setupChaseData(&info, 0.27136135f, 0.9f, 0.29420722f, 0.851393f, 0.85f, 0.97f, 0.1f, 0.6f);
+    setupChaseData(info, 0.27136135f, 0.9f, 0.29420722f, 0.851393f, 0.85f, 0.97f, 0.1f, 0.6f);
     (AgeInFrames)++;
     AgeInFrames %= 1100;
     float ang = wrap_00178BB0((float)AgeInFrames * 0.0009090909f * 6.2831855f);
@@ -4449,7 +4449,7 @@ INCLUDE_ASM("camera/trigger/cameratriggerfactory", cTrackFileMan_legalTrackMode)
  * @param kind  the game mode (On Tour eBEGameMode)
  * @return true when the location is legal for the mode, otherwise false
  */
-bool cTrackFileMan::legalTrackMode(int idx, int kind)
+bool cTrackFileMan::legalTrackMode(int idx, eBEGameMode kind)
 {
     if (idx >= 0 && idx < NumLocations) {
         unsigned int locationId = LocationInfo[idx].locationID;
@@ -4705,7 +4705,7 @@ extern "C" int isValidMap(const char* path, int n, void* names);
  * @param tag  the big file name (On Tour sBigFile)
  * @return 1 when the section exists and is not in the table yet, else 0
  */
-int cTrackFileMan::checkLocation(char* name, char* tag)
+int cTrackFileMan::checkLocation(const char* name, const char* tag)
 {
     int i;
     for (i = 0; i < NumLocations; i++) {

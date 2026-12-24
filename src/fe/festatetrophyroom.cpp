@@ -1010,20 +1010,20 @@ void cFEMemCard::initFEMemCard(int mode)
         int n = cBESaveInterface::getSaveGameSize();
         app->writeSetSize(n);
         app->readSetSize(n);
-        app->readSetFileType(2);
+        app->readSetFileType(kMCFileType_Settings);
     }
     else if (mType == kTYPE_REPLAY)
     {
         app->writeSetSize(0x80000);
         app->readSetSize(0x80000);
-        app->readSetFileType(0);
+        app->readSetFileType(kMCFileType_Replay);
     }
     else
     {
         int n = cBESaveInterface::getSaveProfileSize();
         app->writeSetSize(n);
         app->readSetSize(n);
-        app->readSetFileType(1);
+        app->readSetFileType(kMCFileType_Profile);
     }
     char saveType[0x200];
     char productCode[0x200];
@@ -1140,7 +1140,7 @@ void cFEMemCard::writeStart()
         fe->mPopupType = 22;
         char* buf = (char*)operator_new_tag(1600, "Temp String", 0x100, 0);
         cMCOverlayManager_GetMessage(app, buf, 800);
-        cFEMemCard_mInstance->getPopup((unsigned short*)buf, 1, 1, 0, 0, 1);
+        cFEMemCard_mInstance->getPopup((unsigned short*)buf, true, true, 0, false, true);
         cFEMemCard_mInstance->mIsStatusPopupOn = 1;
         if (buf != 0) {
             cMemMan_free(buf);
@@ -1224,7 +1224,7 @@ bool cFEMemCard::callbackWriteUpdate(int key)
     int out;
     if ((cFEMemCard_mInstance)->mType == cFEMemCard::kTYPE_REPLAY) {
         cMCOverlayManager* mcManager = (cMCOverlayManager*)SSXApp->getMCManager();
-        if (SSXApp->Game->Replay->getSaveData((char**)&out, &key) != 0) {
+        if (SSXApp->Game->Replay->getSaveData((char**)&out, key) != 0) {
             mcManager->WriteData(out, key);
             return true;
         }

@@ -122,20 +122,20 @@ struct cTransitionMan : public cObjNode, public cScriptObjTransition {
     virtual int GetViewIndex() __asm__("cTransitionMan_GetViewIndex__FPv");
     void StartTransitionIn(int initiator, cTransitionObj* transitionIn, float inTime, float holdTime)
         __asm__("cTransitionMan_StartTransitionIn");
-    int StartTransitionOut(int initiator, cTransitionObj* transition, float outTime)
+    int StartTransitionOut(eTransitionInitiator initiator, cTransitionObj* transition, float outTime)
         __asm__("cTransitionMan_StartTransitionOut");
-    void StartTransitionScreenGrab(int initiator, cTransitionObj* transition, float* externalTimePercentage,
-                                   float transitionTime)
+    void StartTransitionScreenGrab(eTransitionInitiator initiator, cTransitionObj* transition, float transitionTime,
+                                   float* externalTimePercentage)
         __asm__("cTransitionMan_StartTransitionScreenGrab");
     void EndTransition() __asm__("cTransitionMan_EndTransition");
-    void PauseTransition(int up) __asm__("cTransitionMan_PauseTransition");
+    void PauseTransition(bool up) __asm__("cTransitionMan_PauseTransition");
     float GetTransitionTimeLeft() __asm__("cTransitionMan_GetTransitionTimeLeft");
     int IsTransitionActive() __asm__("cTransitionMan_IsTransitionActive");
     int IsWaitingForScreenGrab() __asm__("cTransitionMan_IsWaitingForScreenGrab");
     int GetTransitionInitiator() __asm__("cTransitionMan_GetTransitionInitiator");
     int IsUsingTexture() __asm__("cTransitionMan_IsUsingTexture");
     bool StartTransition(int initiator, cTransitionObj* transitionIn, cTransitionObj* transitionOut, float inTime,
-                         float holdTime, float outTime, int useScreenGrab, float* externalTimePercentage)
+                         float holdTime, float outTime, bool useScreenGrab, float* externalTimePercentage)
         __asm__("cTransitionMan_StartTransition");
 };
 

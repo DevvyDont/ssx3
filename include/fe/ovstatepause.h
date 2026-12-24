@@ -93,11 +93,11 @@ struct cOVTemplate_PauseMenu : public cOVState {
     {
         mpThread = 0;
     }
-    void setPDAIconColor(int idx, int on) __asm__("cOVTemplate_PauseMenu_setPDAIconColor");
+    void setPDAIconColor(int idx, bool on) __asm__("cOVTemplate_PauseMenu_setPDAIconColor");
     // inline and empty: the six pause menus' destructors inline it; retail's out-of-line copy
     // cOVTemplate_PauseMenu__cOVTemplate_PauseMenu stays a C function
     virtual ~cOVTemplate_PauseMenu() {}
-    virtual bool onGainTransition(int) __asm__("cOVTemplate_PauseMenu_onGainTransition");
+    virtual bool onGainTransition(bool) __asm__("cOVTemplate_PauseMenu_onGainTransition");
     virtual int onWidgetMenu(cUIMenu* menu, unsigned int event, unsigned int)
         __asm__("cOVTemplate_PauseMenu_onWidgetMenu");
     virtual void onWidgetEvent(cUIThing* pWidget, unsigned int event) __asm__("cOVTemplate_PauseMenu_onWidgetEvent");
@@ -253,17 +253,17 @@ struct cOVState_PAUSE_ONLINE_ERROR : public cOVState {
     void enableCancelButton(bool on) __asm__("cOVState_PAUSE_ONLINE_ERROR_enableCancelButton");
     void displayPingTimedOut() __asm__("cOVState_PAUSE_ONLINE_ERROR_displayPingTimedOut");
     void displayPingReceived() __asm__("cOVState_PAUSE_ONLINE_ERROR_displayPingReceived");
-    void doContinueCancel(cUIThing* item, int msg) __asm__("cOVState_PAUSE_ONLINE_ERROR_doContinueCancel");
+    void doContinueCancel(cUIThing* item, unsigned int msg) __asm__("cOVState_PAUSE_ONLINE_ERROR_doContinueCancel");
     void setContinueOptionVisible(int visible) __asm__("cOVState_PAUSE_ONLINE_ERROR_setContinueOptionVisible");
-    void setContinueHighLight(int on) __asm__("cOVState_PAUSE_ONLINE_ERROR_setContinueHighLight");
-    void setCancelHighLight(int on) __asm__("cOVState_PAUSE_ONLINE_ERROR_setCancelHighLight");
+    void setContinueHighLight(bool on) __asm__("cOVState_PAUSE_ONLINE_ERROR_setContinueHighLight");
+    void setCancelHighLight(bool on) __asm__("cOVState_PAUSE_ONLINE_ERROR_setCancelHighLight");
     // g++'s own symbol _$_27cOVState_PAUSE_ONLINE_ERROR (the retail label renamed)
     virtual ~cOVState_PAUSE_ONLINE_ERROR();
     virtual void onUpdate() __asm__("cOVState_PAUSE_ONLINE_ERROR_onUpdate");
     virtual void onWidgetEvent(cUIThing* item, unsigned int msg) __asm__("cOVState_PAUSE_ONLINE_ERROR_onWidgetEvent");
     virtual void onCreateScreen() __asm__("cOVState_PAUSE_ONLINE_ERROR_onCreateScreen");
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
-    virtual bool onGainTransition(int bFirstTime) __asm__("cOVState_PAUSE_ONLINE_ERROR_onGainTransition__FPv");
+    virtual bool onGainTransition(bool bFirstTime) __asm__("cOVState_PAUSE_ONLINE_ERROR_onGainTransition__FPv");
     virtual void onMenuGainFocus(cUIGroup* pRootGroup) __asm__("cOVState_PAUSE_ONLINE_ERROR_onMenuGainFocus");
 };
 

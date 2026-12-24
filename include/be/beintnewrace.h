@@ -35,6 +35,20 @@
 #include "layout.h"
 #include "vtable.h"
 #include "be/beinterface.h"
+#include "be/begamemode.h"
+#include "be/belocationid.h"
+#include "be/bepeakid.h"
+
+// A game event (cBERaceDB::cGameEvent, the index into cBELibrary_gameEventDB). Names [O] from On Tour's enum
+// eBEGameEvent, values [R] from retail's gameEventDB order ("Race", "Slope Style", "Half Pipe", "Big Air", "Rival Time
+// Chall.", "Rival Points Chall.", "Time Chall. Peak 1" .. 3, "Points Chall. Peak 1" .. 3, "Free Ride", "Mission"):
+// retail has no kGAMEEVENT_TIMETRIAL (On Tour's 4), so the events after it are one lower.
+enum eBEGameEvent {
+    kGAMEEVENT_RACE = 0, kGAMEEVENT_SLOPESTYLE = 1, kGAMEEVENT_SUPERPIPE = 2, kGAMEEVENT_BIGAIR = 3,
+    kGAMEEVENT_RIVALTIME = 4, kGAMEEVENT_RIVALPOINTS = 5, kGAMEEVENT_TIME_PEAK1 = 6, kGAMEEVENT_TIME_PEAK2 = 7,
+    kGAMEEVENT_TIME_PEAK3 = 8, kGAMEEVENT_POINTS_PEAK1 = 9, kGAMEEVENT_POINTS_PEAK2 = 10, kGAMEEVENT_POINTS_PEAK3 = 11,
+    kGAMEEVENT_FREERIDE = 12, kGAMEEVENT_MISSION = 13, kGAMEEVENT_NUM = 14
+};
 
 struct cBERaceDB {
     int playerID[6];            // 0x00 [O] (On Tour [4]); [R] assignPlayer: playerID[gate] = player;
@@ -113,35 +127,35 @@ struct cBENewRaceInterface : public cBEInterface {
     void setDebugLocationFile(const char* name) __asm__("cBENewRaceInterface_setDebugLocationFile");
     void* getLocationShortName() __asm__("cBENewRaceInterface_getLocationShortName");
     void* getLocationBigFile(int i) __asm__("cBENewRaceInterface_getLocationBigFile");
-    void* getLocationFile(int iLocation) __asm__("cBENewRaceInterface_getLocationFile");
-    void* getLocationName(int iLocation) __asm__("cBENewRaceInterface_getLocationName");
-    int getLocationPeak(int location) __asm__("cBENewRaceInterface_getLocationPeak");
-    int getLocationType(int iLocation) __asm__("cBENewRaceInterface_getLocationType");
-    int getLocationIDFromScript(int scriptId) __asm__("cBENewRaceInterface_getLocationIDFromScript");
+    void* getLocationFile(int iLocation) const __asm__("cBENewRaceInterface_getLocationFile");
+    void* getLocationName(int iLocation) const __asm__("cBENewRaceInterface_getLocationName");
+    int getLocationPeak(int location) const __asm__("cBENewRaceInterface_getLocationPeak");
+    int getLocationType(int iLocation) const __asm__("cBENewRaceInterface_getLocationType");
+    int getLocationIDFromScript(int scriptId) const __asm__("cBENewRaceInterface_getLocationIDFromScript");
     int getLocationDifficulty(int location) __asm__("cBENewRaceInterface_getLocationDifficulty");
-    void* getSectionFile(int iSection) __asm__("cBENewRaceInterface_getSectionFile");
-    int getSectionType(int iSection) __asm__("cBENewRaceInterface_getSectionType");
-    bool setNumberAI(int count) __asm__("cBENewRaceInterface_setNumberAI");
+    void* getSectionFile(int iSection) const __asm__("cBENewRaceInterface_getSectionFile");
+    int getSectionType(int iSection) const __asm__("cBENewRaceInterface_getSectionType");
+    bool setNumberAI(unsigned int count) __asm__("cBENewRaceInterface_setNumberAI");
     bool setGameMode(int mode) __asm__("cBENewRaceInterface_setGameMode");
     void setGamePath(int mode) __asm__("cBENewRaceInterface_setGamePath");
     bool setGameEvent(int event) __asm__("cBENewRaceInterface_setGameEvent");
     void* getEventName1(int i) __asm__("cBENewRaceInterface_getEventName1");
     void* getModeName1(int gameMode) __asm__("cBENewRaceInterface_getModeName1");
-    int getSimThreshold(int kind, int place, int mode) __asm__("cBENewRaceInterface_getSimThreshold");
-    int getTimeLimit(int kind) __asm__("cBENewRaceInterface_getTimeLimit");
-    int getPeakGoal(int gameEvent, int tier) __asm__("cBENewRaceInterface_getPeakGoal");
-    int getPeakTimeLimit(int gameEvent, int tier) __asm__("cBENewRaceInterface_getPeakTimeLimit");
+    int getSimThreshold(int kind, int place, int mode) const __asm__("cBENewRaceInterface_getSimThreshold");
+    int getTimeLimit(int kind) const __asm__("cBENewRaceInterface_getTimeLimit");
+    int getPeakGoal(int gameEvent, int tier) const __asm__("cBENewRaceInterface_getPeakGoal");
+    int getPeakTimeLimit(int gameEvent, int tier) const __asm__("cBENewRaceInterface_getPeakTimeLimit");
     int getPeakRewardAmount(int gameEvent, int tier) __asm__("cBENewRaceInterface_getPeakRewardAmount");
-    int getPeakSplitTimePoints(int gameEvent, int tier, int checkpoint)
+    int getPeakSplitTimePoints(int gameEvent, int tier, int checkpoint) const
         __asm__("cBENewRaceInterface_getPeakSplitTimePoints");
-    int getPlatinumGoal(int idx, int mode) __asm__("cBENewRaceInterface_getPlatinumGoal");
+    int getPlatinumGoal(int idx, int mode) const __asm__("cBENewRaceInterface_getPlatinumGoal");
     // getPlatinumGoal's result for an event with no platinum target (name ours): [U] it returns -1 for the peaks' time
     // and points challenges and unknown events, and cBEScoreInterface_processRiderRanking then keeps the rank's medal.
     enum { kNoPlatinumGoal = -1 };
-    int getRival() __asm__("cBENewRaceInterface_getRival");
+    int getRival() const __asm__("cBENewRaceInterface_getRival");
     int getLocationDefaultGameMode(unsigned int location) __asm__("cBENewRaceInterface_getLocationDefaultGameMode");
     int getLocationDefaultGameEvent(int idx) __asm__("cBENewRaceInterface_getLocationDefaultGameEvent");
-    int getDefaultGameMode(unsigned int gameEvent) __asm__("cBENewRaceInterface_getDefaultGameMode");
+    int getDefaultGameMode(eBEGameEvent gameEvent) const __asm__("cBENewRaceInterface_getDefaultGameMode");
     void setNumberHumans(int humans) __asm__("cBENewRaceInterface_setNumberHumans__FPvi");
     void setNumberMission(int mission) __asm__("cBENewRaceInterface_setNumberMission__FPvi");
     void* assignPlayer(int iGate, int iPlayer) __asm__("cBENewRaceInterface_assignPlayer__FPvii");
@@ -160,11 +174,11 @@ struct cBENewRaceInterface : public cBEInterface {
     static int getNextLocationID() __asm__("cBENewRaceInterface_getNextLocationID");
     static int isDebugBAMLocation() __asm__("cBENewRaceInterface_isDebugBAMLocation");
     static void setDebugNonBAMLocation() __asm__("cBENewRaceInterface_setDebugNonBAMLocation");
-    static void setNewRaceActive(int isActive) __asm__("cBENewRaceInterface_setNewRaceActive");
-    int getLocationID() __asm__("cBENewRaceInterface_getLocationID");
-    void* getEventName() __asm__("cBENewRaceInterface_getEventName");
-    void* getPathName() __asm__("cBENewRaceInterface_getPathName");
-    void* getModeName() __asm__("cBENewRaceInterface_getModeName");
+    static void setNewRaceActive(bool isActive) __asm__("cBENewRaceInterface_setNewRaceActive");
+    int getLocationID() const __asm__("cBENewRaceInterface_getLocationID");
+    void* getEventName() const __asm__("cBENewRaceInterface_getEventName");
+    void* getPathName() const __asm__("cBENewRaceInterface_getPathName");
+    void* getModeName() const __asm__("cBENewRaceInterface_getModeName");
 };
 
 CHECK_SIZE(cBENewRaceInterface, 0x10);
@@ -196,17 +210,6 @@ enum eBEGamePath {
     kGAMEPATH_NUM = 3
 };
 
-// A game event (cBERaceDB::cGameEvent, the index into cBELibrary_gameEventDB). Names [O] from On Tour's enum
-// eBEGameEvent, values [R] from retail's gameEventDB order ("Race", "Slope Style", "Half Pipe", "Big Air", "Rival Time
-// Chall.", "Rival Points Chall.", "Time Chall. Peak 1" .. 3, "Points Chall. Peak 1" .. 3, "Free Ride", "Mission"):
-// retail has no kGAMEEVENT_TIMETRIAL (On Tour's 4), so the events after it are one lower.
-enum eBEGameEvent {
-    kGAMEEVENT_RACE = 0, kGAMEEVENT_SLOPESTYLE = 1, kGAMEEVENT_SUPERPIPE = 2, kGAMEEVENT_BIGAIR = 3,
-    kGAMEEVENT_RIVALTIME = 4, kGAMEEVENT_RIVALPOINTS = 5, kGAMEEVENT_TIME_PEAK1 = 6, kGAMEEVENT_TIME_PEAK2 = 7,
-    kGAMEEVENT_TIME_PEAK3 = 8, kGAMEEVENT_POINTS_PEAK1 = 9, kGAMEEVENT_POINTS_PEAK2 = 10, kGAMEEVENT_POINTS_PEAK3 = 11,
-    kGAMEEVENT_FREERIDE = 12, kGAMEEVENT_MISSION = 13, kGAMEEVENT_NUM = 14
-};
-
 // tBEEventDB: one game event. [O] On Tour struct tBEEventDB {int iValidMode; char strEventName[80];} (0x54) and the
 // static cBELibrary::gameEventDB; [R] retail's cBELibrary_gameEventDB (0x0043E978) has 0x54-byte records;
 // [U] cBENewRaceInterface_setGameEvent copies record [event] and reads iValidMode.
@@ -219,15 +222,6 @@ CHECK_OFFSET(tBEEventDB, iValidMode, 0x00);
 CHECK_OFFSET(tBEEventDB, strEventName, 0x04);
 CHECK_SIZE(tBEEventDB, 0x54);
 
-// A game mode (cBERaceDB::cGameMode, the index into cBELibrary_gameModeDB). Names [O] from On Tour's enum eBEGameMode,
-// values [R] from retail's gameModeDB order ("Race", "Slope Style", "Big Air", "Half Pipe", "Free Ride", "Time
-// Challenge", "Points Challenge"): retail has no kGAMEMODE_TIMETRIAL (On Tour's 3), so the modes after it are one
-// lower.
-enum eBEGameMode {
-    kGAMEMODE_RACE = 0, kGAMEMODE_SLOPESTYLE = 1, kGAMEMODE_BIGAIR = 2, kGAMEMODE_HALFPIPE = 3, kGAMEMODE_FREERIDE = 4,
-    kGAMEMODE_TIMECHALLENGE = 5, kGAMEMODE_PNTSCHALLENGE = 6, kGAMEMODE_NUM = 7
-};
-
 // tBEModeDB: one game mode's record (name ours): its display name. [R] retail's cBELibrary_gameModeDB (0x0043E7D0)
 // holds seven 0x3C-byte records, one per mode ("Race", "Slope Style", "Big Air", "Half Pipe", "Free Ride", "Time
 // Challenge", "Points Challenge"; seven, as tBEPathDB's mode flags); [U] cBENewRaceInterface_getModeName /
@@ -238,25 +232,6 @@ struct tBEModeDB {
 
 CHECK_OFFSET(tBEModeDB, strModeName, 0x00);
 CHECK_SIZE(tBEModeDB, 0x3C);
-
-// A race location (tBELocationDB::locationID, cBERaceDB::iLocationIdx, cSSXAudio::mTransportTrack). [O] On Tour's
-// enum eBELocationID, names and values; [R] retail's cBELibrary_locationDB holds the same 23 records in this order
-// (file names "ARA1", "BRA2", "CRA3", "DRA4", "ERA5", "ASS1" ... "EBC3", the stations "A" .. "E", "dbg"); [P] the
-// preview's cSSXAudio::SetTransportTrack(eBELocationID), whose ctors store 23 (kMAX_LOCATIONS) for no location.
-enum eBELocationID {
-    kLOCATION_ARA1 = 0, kLOCATION_BRA2 = 1, kLOCATION_CRA3 = 2, kLOCATION_DRA4 = 3, kLOCATION_ERA5 = 4,
-    kLOCATION_ASS1 = 5, kLOCATION_DSS2 = 6, kLOCATION_ESS3 = 7, kLOCATION_ABA1 = 8, kLOCATION_CBA2 = 9,
-    kLOCATION_EBA3 = 10, kLOCATION_BHP1 = 11, kLOCATION_CHP2 = 12, kLOCATION_EHP3 = 13, kLOCATION_ABC1 = 14,
-    kLOCATION_DBC2 = 15, kLOCATION_EBC3 = 16, kLOCATION_HUB_A = 17, kLOCATION_HUB_B = 18, kLOCATION_HUB_C = 19,
-    kLOCATION_HUB_D = 20, kLOCATION_HUB_E = 21, kLOCATION_DEBUG = 22, kMAX_LOCATIONS = 23
-};
-
-// A peak (tBELocationDB::segmentID, cUITemplate_MAP::mPeak). [O] On Tour's enum eBEPeakID, names and values; [R]
-// retail's locationDB segment ids are 0 .. 2 (the 17 tracks: 0, 0, 1, 1, 2 ...); [U] the map's peak 0 .. 2 picks
-// kGAMEEVENT_TIME_PEAK1 .. 3 (cUITemplate_MAP_isMapEventCompleted).
-enum eBEPeakID {
-    kPEAK_1 = 0, kPEAK_2 = 1, kPEAK_3 = 2, kPEAK_NUM = 3
-};
 
 // A location's type (tBELocationDB::type, cBENewRaceInterface::getLocationType). [O] On Tour's enum eBELocationType,
 // names and values; [R] cBELibrary_locationDB gives the 17 tracks 0 and the five stations 1.

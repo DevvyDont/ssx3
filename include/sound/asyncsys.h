@@ -92,7 +92,7 @@ struct cAsyncSys {
     virtual void ASYNCSYS_OnBeginAsyncLoad(int userHandle) = 0;                           // 2
     virtual void* ASYNCSYS_OnAsyncMainMemAlloc(int userHandle, int size, int memFlags) = 0; // 3: the memory
     virtual int ASYNCSYS_OnAsyncMainMemSize(int userHandle) = 0;                          // 4: its size
-    virtual void ASYNCSYS_OnEndAsyncLoad(int userHandle, int soundHandle, int endState, const char* pFilename,
+    virtual void ASYNCSYS_OnEndAsyncLoad(int userHandle, int soundHandle, eAsyncSysEndState endState, char* pFilename,
                                          void* pBuffer, int dataSize) = 0;               // 5
 
     // Methods bound to their retail symbols by asm labels.
@@ -100,7 +100,7 @@ struct cAsyncSys {
     int ASYNCSYS_GetCurrOperationUserHandle() __asm__("cAsyncSys_ASYNCSYS_GetCurrOperationUserHandle");
     void ASYNCSYS_CancelCurrent() __asm__("cAsyncSys_ASYNCSYS_CancelCurrent");
     void ASYNCSYS_CancelAll() __asm__("cAsyncSys_ASYNCSYS_CancelAll");
-    void ASYNCSYS_Init(unsigned int x, int flags) __asm__("cAsyncSys_ASYNCSYS_Init__FP9cAsyncSysUi");
+    void ASYNCSYS_Init(int x, int flags) __asm__("cAsyncSys_ASYNCSYS_Init__FP9cAsyncSysUi");
     void ASYNCSYS_DeInit() __asm__("cAsyncSys_ASYNCSYS_DeInit");
     void ASYNCSYS_StartLoad() __asm__("cAsyncSys_ASYNCSYS_StartLoad");
     void ASYNCSYS_QueueLoad(int bankId, const char* name, int memType, int memFlags)
@@ -108,7 +108,7 @@ struct cAsyncSys {
     void ASYNCSYS_Cancel(int id) __asm__("cAsyncSys_ASYNCSYS_Cancel");
     void ASYNCSYS_Update() __asm__("cAsyncSys_ASYNCSYS_Update");
     void ASYNCSYS_OnCurAsyncMainMemAlloc(int size) __asm__("cAsyncSys_ASYNCSYS_OnCurAsyncMainMemAlloc");
-    void DoCancel(int flush) __asm__("cAsyncSys_DoCancel");
+    void DoCancel(bool flush) __asm__("cAsyncSys_DoCancel");
 };
 
 CHECK_OFFSET(cCircBuffer, ArraySize, 0x0);

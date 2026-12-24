@@ -19,7 +19,7 @@ extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, in
  * @param owned  nonzero if removing the node should also destroy the algorithm
  * @param w      target weight
  */
-void cCameraAlgoList::insert(cCameraAlgorithm* algo, int owned, float w)
+void cCameraAlgoList::insert(cCameraAlgorithm* algo, float w, bool owned)
 {
     algo->snapCurrent();
     cCameraAlgoListNode* n = (cCameraAlgoListNode*)cMemMan_alloc(0x1C, "Algorithm List Node", 0x20000000, 0);

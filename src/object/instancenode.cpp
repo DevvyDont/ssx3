@@ -146,7 +146,7 @@ INCLUDE_ASM("object/instancenode", cInstanceNode_expire);
  *
  * @param runscript  nonzero to try the instance's expire script first
  */
-void cInstanceNode::expire(int runscript)
+void cInstanceNode::expire(bool runscript)
 {
     if (runscript != 0) {
         if (runExpireScript() != 0) return;
@@ -492,26 +492,26 @@ INCLUDE_ASM("object/instancenode", cInstanceNode_getBoundBoxInfo);
  * @param radius  receives the radius
  */
 // Writes the model's bounding box (min, max) and the radius of the sphere around its centre that holds every corner.
-void cInstanceNode::getBoundBoxInfo(tBoundBox* box, float* radius)
+void cInstanceNode::getBoundBoxInfo(tBoundBox& box, float& radius) const
 {
     t4Vector point;
     point.x = Instance->m_fvMin.m[0];
     point.y = Instance->m_fvMin.m[1];
     point.z = Instance->m_fvMin.m[2];
     point.w = 1.0f;
-    box->MinPoint = point;
+    box.MinPoint = point;
     point.x = Instance->m_fvMax.m[0];
     point.y = Instance->m_fvMax.m[1];
     point.z = Instance->m_fvMax.m[2];
-    box->MaxPoint = point;
+    box.MaxPoint = point;
     point = *(t4Vector*)&Instance->m_fmTransform.m[3][0];
-    t4Vector* mx = &box->MaxPoint;
+    t4Vector* mx = &box.MaxPoint;
     t4Vector* ctr = &point;
     float best = 0.0f;
     for (int i = 0; i < 8; i++) {
-        float x = (i & 1) ? box->MinPoint.x : mx->x;
-        float y = (i & 2) ? box->MinPoint.y : mx->y;
-        float z = (i & 4) ? box->MinPoint.z : mx->z;
+        float x = (i & 1) ? box.MinPoint.x : mx->x;
+        float y = (i & 2) ? box.MinPoint.y : mx->y;
+        float z = (i & 4) ? box.MinPoint.z : mx->z;
         t4Vector corner;
         corner.x = x;
         corner.y = y;
@@ -521,7 +521,7 @@ void cInstanceNode::getBoundBoxInfo(tBoundBox* box, float* radius)
         float distSq = Vec4Dot(delta, delta);
         if (best < distSq) best = distSq;
     }
-    *radius = SqrtF(best);
+    radius = SqrtF(best);
 }
 #endif
 

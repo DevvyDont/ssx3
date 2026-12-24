@@ -63,9 +63,9 @@ struct cFont {
     void linkFont(void* vdata, int flags) __asm__("cFont_linkFont");
     void purge() __asm__("cFont_purge");
     void downloadTexture(const SHAPEIMAGE* img) __asm__("cFont_downloadTexture");
-    void vtextf(const char* fmt, void* ap, float x, float y) __asm__("cFont_vtextf");
+    void vtextf(float x, float y, const char* fmt, void* ap) __asm__("cFont_vtextf");
     void text(float x, float y, const char* str) __asm__("cFont_text");
-    void text1(float x, float y, void* unicodeStr) __asm__("cFont_text1");
+    void text1(float x, float y, const unsigned short* unicodeStr) __asm__("cFont_text1");
     float textExtent(const char* str, void* r_, int mono, float sx, float sy) __asm__("cFont_textExtent");
     float textExtent1(const unsigned short* unicodeText, void* r_, int mono, float sx, float sy)
         __asm__("cFont_textExtent1");
@@ -74,10 +74,10 @@ struct cFont {
         __asm__("cFont_textSmartLimit1");
     void centertext(float x, float y, const char* str) __asm__("cFont_centertext");
     void centertext1(const unsigned short* str, float x, float y) __asm__("cFont_centertext1");
-    void vcentertextf(const char* fmt, void* ap, float x, float y) __asm__("cFont_vcentertextf");
+    void vcentertextf(float x, float y, const char* fmt, void* ap) __asm__("cFont_vcentertextf");
     void righttext(const char* str, float x, float y) __asm__("cFont_righttext");
     void righttext1(const unsigned short* str, float x, float y) __asm__("cFont_righttext1");
-    void vrighttextf(const char* fmt, void* ap, float x, float y) __asm__("cFont_vrighttextf");
+    void vrighttextf(float x, float y, const char* fmt, void* ap) __asm__("cFont_vrighttextf");
     float charAdvance(char charCode) __asm__("cFont_charAdvance");
     float charAdvance1(unsigned short charCode) __asm__("cFont_charAdvance1");
     void* cFont1() __asm__("cFont_cFont1");

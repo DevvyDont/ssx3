@@ -54,7 +54,7 @@ void cFEMemCard::callbackSaveSuccess()
 #endif /* RETAIL_VTABLES */
         cFEMemCard* fe2 = cFEMemCard_mInstance;
         fe2->mPopupType = cFEMemCard::kPOP_SAVEDONE;
-        fe2->getPopup(str, 1, 0, 0, 0, 0);
+        fe2->getPopup(str, true, false, 0, false, false);
         cFELocale* locale2 = SSXApp->FELocale;
 #if RETAIL_VTABLES
         sVEntry<void*(void*, ...)>* o2vt = (sVEntry<void*(void*, ...)>*)VPTR_OF(cUILocaleInterface, locale2);
@@ -74,7 +74,7 @@ void cFEMemCard::callbackSaveSuccess()
 INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_callbackReadSuccess);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void cFEMemCard_SetLoadPressed(cFEMemCard*, int);
+extern "C" void cFEMemCard_SetLoadPressed(cFEMemCard*, bool);
 
 
 
@@ -91,7 +91,7 @@ extern "C" void cFEMemCard_SetLoadPressed(cFEMemCard*, int);
  */
 void cFEMemCard::callbackReadSuccess()
 {
-    cFEMemCard_mInstance->SetLoadPressed(0);
+    cFEMemCard_mInstance->SetLoadPressed(false);
     cFEMemCard* fe = cFEMemCard_mInstance;
     fe->mIsLoadDoneOK = 1;
     fe->mIsProcessing = 0;
@@ -105,7 +105,7 @@ void cFEMemCard::callbackReadSuccess()
 #endif /* RETAIL_VTABLES */
         cFEMemCard* fe2 = cFEMemCard_mInstance;
         fe2->mPopupType = cFEMemCard::kPOP_LOADDONE;
-        fe2->getPopup(str, 1, 0, 0, 0, 0);
+        fe2->getPopup(str, true, false, 0, false, false);
         cFELocale* locale2 = SSXApp->FELocale;
 #if RETAIL_VTABLES
         sVEntry<void*(void*, ...)>* o2vt = (sVEntry<void*(void*, ...)>*)VPTR_OF(cUILocaleInterface, locale2);
@@ -158,7 +158,7 @@ void cFEMemCard::callbackConfirmOverwrite()
 #endif /* RETAIL_VTABLES */
     cFEMemCard* fe = cFEMemCard_mInstance;
     fe->mPopupType = cFEMemCard::kPOP_OVERWRITE;
-    fe->getPopup(buf, 0, 0, 0, 1, 0);
+    fe->getPopup(buf, false, false, 0, true, false);
     if (buf != 0) {
         cMemMan_free(buf);
     }
@@ -196,7 +196,7 @@ void cFEMemCard::confirmLoad()
 #endif /* RETAIL_VTABLES */
     cFEMemCard* fe = cFEMemCard_mInstance;
     fe->mPopupType = cFEMemCard::kPOP_CONFIRMLOAD;
-    fe->getPopup((unsigned short*)buf, 0, 0, 0, 0, 0);
+    fe->getPopup((unsigned short*)buf, false, false, 0, false, false);
     cFEPopupConfirm* popup = cFEMemCard_mInstance->mStatusPopup;
     popup->setDefaultButton(1);
     if (buf != 0) {
@@ -237,7 +237,7 @@ void cFEMemCard::callbackConfirmLoadFailed()
 #endif /* RETAIL_VTABLES */
     cFEMemCard* fe = cFEMemCard_mInstance;
     fe->mPopupType = cFEMemCard::kPOP_LOADFAILED;
-    fe->getPopup(buf, 1, 0, 0, 0, 0);
+    fe->getPopup(buf, true, false, 0, false, false);
     cFEPopupConfirm* popup = cFEMemCard_mInstance->mStatusPopup;
 #if RETAIL_VTABLES
     sVEntry<void(void*, ...)>* mvt = (sVEntry<void(void*, ...)>*)VPTR_OF(cListNode, popup);
@@ -291,7 +291,7 @@ void cFEMemCard::callbackConfirmSaveFailed()
     sprintf1(buf, locale->getStringByHash(GetHashValue32("kT_MEMOVSaveFailed")), name);
 #endif /* RETAIL_VTABLES */
     cFEMemCard* fe = cFEMemCard_mInstance;
-    fe->getPopup(buf, 1, 0, 0, 0, 0);
+    fe->getPopup(buf, true, false, 0, false, false);
     cFEPopupConfirm* popup = cFEMemCard_mInstance->mStatusPopup;
 #if RETAIL_VTABLES
     sVEntry<void(void*, ...)>* mvt = (sVEntry<void(void*, ...)>*)VPTR_OF(cListNode, popup);
@@ -372,14 +372,14 @@ void cFEMemCard::callbackConfirmNoCards()
     cFEMemCard_mInstance->mPopupType = cFEMemCard::kPOP_NOCARD;
     if (!(mp->mSave || mp->mDelete || (mp->callbackIsLoadPressed)())) {
         cFEMemCard* fe = cFEMemCard_mInstance;
-        fe->getPopup(buf, 0, 0, 0, 0, 0);
+        fe->getPopup(buf, false, false, 0, false, false);
         SetLine_1D6D88("kT_MEMOVRetry", 1);
         cFEPopupConfirm* popup = cFEMemCard_mInstance->mStatusPopup;
         popup->setDefaultButton(1);
         SetLine_1D6D88("kT_BTNCancel", 0);
     } else {
         cFEMemCard* fe = cFEMemCard_mInstance;
-        fe->getPopup(buf, 1, 0, 0, 0, 0);
+        fe->getPopup(buf, true, false, 0, false, false);
         SetLine_1D6D88("kT_CMNContinue", 0);
     }
     if (buf != 0) {
@@ -427,7 +427,7 @@ void cFEMemCard::callbackFileCorrupt()
     sprintf1(buf, locale->getStringByHash(GetHashValue32("kT_MEMOVGameCorruptPS2")), name);
 #endif /* RETAIL_VTABLES */
     cFEMemCard* fe = cFEMemCard_mInstance;
-    fe->getPopup(buf, 1, 0, 0, 1, 0);
+    fe->getPopup(buf, true, false, 0, true, false);
     cFEPopupConfirm* popup = cFEMemCard_mInstance->mStatusPopup;
 #if RETAIL_VTABLES
     sVEntry<void(void*, ...)>* mvt = (sVEntry<void(void*, ...)>*)VPTR_OF(cListNode, popup);
@@ -479,7 +479,7 @@ void cFEMemCard::callbackSaveFileCorrupt()
     sprintf1(buf, locale->getStringByHash(GetHashValue32("kT_MEMCorruptSavePS2")), name);
 #endif /* RETAIL_VTABLES */
     cFEMemCard* fe = cFEMemCard_mInstance;
-    fe->getPopup(buf, 0, 0, 0, 1, 0);
+    fe->getPopup(buf, false, false, 0, true, false);
     cFEPopupConfirm* popup = cFEMemCard_mInstance->mStatusPopup;
     popup->setDefaultButton(1);
     if (buf != 0) {
@@ -508,7 +508,7 @@ void cFEMemCard::callbackFileNotFound()
     cFEMemCard_mInstance->mIsCancelPressed = 0;
     cMCOverlayManager* mgr = (cMCOverlayManager*)app->getMCManager();
     mgr->SetState(kMCOverlay_LoadFailed);
-    mgr->SetAction(0);
+    mgr->SetAction(kMCOVAction_LoadSave);
 }
 #endif
 
@@ -541,7 +541,7 @@ void cFEMemCard::callbackConfirmFormat()
 #endif /* RETAIL_VTABLES */
     cFEMemCard* fe = cFEMemCard_mInstance;
     fe->mPopupType = cFEMemCard::kPOP_FORMAT;
-    fe->getPopup(buf, 0, 0, 0, 1, 0);
+    fe->getPopup(buf, false, false, 0, true, false);
     cFEPopupConfirm* popup = cFEMemCard_mInstance->mStatusPopup;
     popup->setDefaultButton(1);
     if (buf != 0) {
@@ -575,7 +575,7 @@ void cFEMemCard::callbackConfirmFormatDone()
 #endif /* RETAIL_VTABLES */
     cFEMemCard* fe = cFEMemCard_mInstance;
     fe->mPopupType = cFEMemCard::kPOP_FORMATDONE;
-    fe->getPopup((unsigned short*)buf, 1, 0, 0, 0, 0);
+    fe->getPopup((unsigned short*)buf, true, false, 0, false, false);
     cFELocale* locale2 = SSXApp->FELocale;
 #if RETAIL_VTABLES
     sVEntry<void*(void*, ...)>* vt4 = (sVEntry<void*(void*, ...)>*)VPTR_OF(cUILocaleInterface, locale2);
@@ -620,7 +620,7 @@ void cFEMemCard::callbackConfirmFormatFail()
 #endif /* RETAIL_VTABLES */
     cFEMemCard* fe = cFEMemCard_mInstance;
     fe->mPopupType = cFEMemCard::kPOP_FORMATFAIL;
-    fe->getPopup(buf, 1, 0, 0, 0, 0);
+    fe->getPopup(buf, true, false, 0, false, false);
     cFELocale* locale2 = SSXApp->FELocale;
 #if RETAIL_VTABLES
     sVEntry<void*(void*, ...)>* o2vt = (sVEntry<void*(void*, ...)>*)VPTR_OF(cUILocaleInterface, locale2);
@@ -675,7 +675,7 @@ void cFEMemCard::callbackConfirmDelete()
         sprintf1(buf, locale->getStringByHash(GetHashValue32("kT_MEMConfirmDeletePS2")), name);
 #endif /* RETAIL_VTABLES */
         cFEMemCard* fe = cFEMemCard_mInstance;
-        fe->getPopup(buf, 0, 0, 0, 1, 0);
+        fe->getPopup(buf, false, false, 0, true, false);
         cFEPopupConfirm* popup = cFEMemCard_mInstance->mStatusPopup;
         popup->setDefaultButton(1);
         if (buf != 0) {
@@ -718,7 +718,7 @@ void cFEMemCard::callbackConfirmInvalidCard()
 #endif /* RETAIL_VTABLES */
     cFEMemCard* fe = cFEMemCard_mInstance;
     fe->mPopupType = cFEMemCard::kPOP_INVALID;
-    fe->getPopup(buf, 0, 0, 0, 0, 0);
+    fe->getPopup(buf, false, false, 0, false, false);
     cFEPopupConfirm* popup = cFEMemCard_mInstance->mStatusPopup;
 #if RETAIL_VTABLES
     sVEntry<void(void*, ...)>* mvt = (sVEntry<void(void*, ...)>*)VPTR_OF(cListNode, popup);
@@ -790,7 +790,7 @@ void cFEMemCard::callbackConfirmSaveTooBig()
     int n = mp->mpMemCard->SpaceRequired1();
     sprintf1(buf, fmt, name, n);
     cFEMemCard* fe = cFEMemCard_mInstance;
-    fe->getPopup(buf, 1, 0, 3, 1, 0);
+    fe->getPopup(buf, true, false, 3, true, false);
     cFEPopupConfirm* popup = cFEMemCard_mInstance->mStatusPopup;
 #if RETAIL_VTABLES
     sVEntry<void(void*, ...)>* mvt = (sVEntry<void(void*, ...)>*)VPTR_OF(cListNode, popup);
@@ -842,7 +842,7 @@ void cFEMemCard::callbackConfirmNoFreeBlocks()
     int n = mp->mpMemCard->SpaceRequired1();
     sprintf1(buf, fmt, name, n);
     cFEMemCard* fe = cFEMemCard_mInstance;
-    fe->getPopup(buf, 1, 0, 3, 1, 0);
+    fe->getPopup(buf, true, false, 3, true, false);
     cFEPopupConfirm* popup = cFEMemCard_mInstance->mStatusPopup;
 #if RETAIL_VTABLES
     sVEntry<void(void*, ...)>* mvt = (sVEntry<void(void*, ...)>*)VPTR_OF(cListNode, popup);
@@ -884,7 +884,7 @@ void cFEMemCard::callbackFileExists()
               0);
 #else
     cFELocale* locale = app->FELocale;
-    fe->getPopup(locale->getStringByHash(GetHashValue32("kT_FENameAlreadyExists")), 1, 0, 0, 0, 0);
+    fe->getPopup(locale->getStringByHash(GetHashValue32("kT_FENameAlreadyExists")), true, false, 0, false, false);
 #endif /* RETAIL_VTABLES */
     cFEPopupConfirm* popup = cFEMemCard_mInstance->mStatusPopup;
 #if RETAIL_VTABLES
@@ -933,7 +933,7 @@ void cFEMemCard::callbackCardChanged()
 #endif /* RETAIL_VTABLES */
     cFEMemCard* fe = cFEMemCard_mInstance;
     fe->mPopupType = cFEMemCard::kPOP_CARDCHANGED;
-    fe->getPopup(buf, 1, 0, 0, 0, 0);
+    fe->getPopup(buf, true, false, 0, false, false);
     cFEPopupConfirm* popup = cFEMemCard_mInstance->mStatusPopup;
 #if RETAIL_VTABLES
     sVEntry<void(void*, ...)>* mvt = (sVEntry<void(void*, ...)>*)VPTR_OF(cListNode, popup);
@@ -990,7 +990,7 @@ int cFEMemCard::callbackDeleteDone()
 #endif /* RETAIL_VTABLES */
         cFEMemCard* fe = cFEMemCard_mInstance;
         fe->mPopupType = cFEMemCard::kPOP_DELETEDONE;
-        fe->getPopup((unsigned short*)buf, 1, 0, 0, 0, 0);
+        fe->getPopup((unsigned short*)buf, true, false, 0, false, false);
         cFELocale* locale2 = SSXApp->FELocale;
 #if RETAIL_VTABLES
         sVEntry<void*(void*, ...)>* o2vt = (sVEntry<void*(void*, ...)>*)VPTR_OF(cUILocaleInterface, locale2);
@@ -1042,7 +1042,7 @@ int cFEMemCard::callbackDeleteFailed()
 #endif /* RETAIL_VTABLES */
     cFEMemCard* fe = cFEMemCard_mInstance;
     fe->mPopupType = cFEMemCard::kPOP_DELETEFAIL;
-    fe->getPopup(buf, 1, 0, 0, 0, 0);
+    fe->getPopup(buf, true, false, 0, false, false);
     cFELocale* locale2 = SSXApp->FELocale;
 #if RETAIL_VTABLES
     sVEntry<void*(void*, ...)>* o2vt = (sVEntry<void*(void*, ...)>*)VPTR_OF(cUILocaleInterface, locale2);
@@ -1252,8 +1252,8 @@ extern "C" void* cFEPopupConfirm_cFEPopupConfirm_8530(void* self, void* engine, 
  * @param passUpdate  passUpdate: nonzero lets updates pass to the screen below
  * @param snowFlake  nonzero for the snowflake variant
  */
-void cFEMemCard::getPopup(unsigned short*displayText, int yesOnly, int noButtons, int layerOffset, int passUpdate,
-                          int snowFlake)
+void cFEMemCard::getPopup(unsigned short*displayText, bool yesOnly, bool noButtons, int layerOffset, bool passUpdate,
+                          bool snowFlake)
 {
     if (cFEMemCard_mInstance->mPopupType != cFEMemCard::kPOP_STATUS) {
         mIsStatusPopupOn = 0;
@@ -1326,7 +1326,7 @@ INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_startLoad);
  */
 void cFEMemCard::startLoad()
 {
-    SetLoadPressed(1);
+    SetLoadPressed(true);
     mIsProcessing = 1;
     mState = cFEMemCard::kLOADING;
     displayStatusPopup();
@@ -1492,7 +1492,7 @@ void cFEMemCard::onPopupEvent(cUIState* popup, unsigned int button)
             break;
         case cFEMemCard::kPOP_FORMATDONE:
             self->mIsFormatPressed = 0;
-            self->SetLoadPressed(0);
+            self->SetLoadPressed(false);
             if (self->mIsSavePressed != 0) {
                 self->mIsProcessing = 1;
             } else {
@@ -1560,7 +1560,7 @@ void cFEMemCard::cancel()
     mIsRetryPressed = 0;
     mIsLoadWait = 0;
     mIsCancelPressed = 1;
-    SetLoadPressed(0);
+    SetLoadPressed(false);
     mState = cFEMemCard::kSKIP;
     mIsDeletePressed = 0;
     mIsFormatPressed = 0;
@@ -1649,7 +1649,7 @@ void cFEMemCard::displayStatusPopup()
     void* obj = SSXApp->getMCManager();
     mPopupType = cFEMemCard::kPOP_STATUS;
     cMCOverlayManager_GetMessage(obj, buf, 800);
-    getPopup(buf, 1, 1, 0, 0, 1);
+    getPopup(buf, true, true, 0, false, true);
     mIsStatusPopupOn = 1;
 }
 #endif
@@ -1825,7 +1825,7 @@ INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_SetLoadPressed);
  *
  * @param on  nonzero when load was pressed
  */
-void cFEMemCard::SetLoadPressed(int on)
+void cFEMemCard::SetLoadPressed(bool on)
 {
     mIsLoadPressed = on;
     if (on) {
@@ -2075,7 +2075,7 @@ INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_checkNextAvailableDevice);
  * @param back  nonzero to step backwards
  * @return 1 when idx + 1 (or idx - 1) is a valid device index, otherwise -1
  */
-int cFEMemCard::checkNextAvailableDevice(cMCOverlayManager* list, int idx, int back)
+int cFEMemCard::checkNextAvailableDevice(cMCOverlayManager* list, int idx, bool back)
 {
     int step = 1;
     if (back) {
@@ -2171,7 +2171,7 @@ void cMemMan_free(void* p);
  *
  * @param size  size of the buffer in bytes (On Tour iSize)
  */
-void cFEMemCard::createReadBuffer(unsigned int size)
+void cFEMemCard::createReadBuffer(int size)
 {
     if (mBufferState == keBufferState_Valid) {
         void* buf = mpStartReadBuffer;

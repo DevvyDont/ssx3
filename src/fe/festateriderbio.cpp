@@ -228,19 +228,19 @@ void cFEStateRiderDetail::onWidgetEvent(cUIThing* item, unsigned int msg)
 #endif /* RETAIL_VTABLES */
             w->miCurrentKey = 55;
             w->setMaxCharacters(8);
-            w->setIncludeKey(75, 1, 2);
+            w->setIncludeKey(75, 1, eKeyStateType_Both);
             w->mbDisableForFirst = 1;
             w->setDisableShiftNumbers(1);
-            w->setIncludeKey(0xE, 0, 2);
-            w->setIncludeKey(39, 0, 2);
-            w->setIncludeKey(40, 0, 2);
-            w->setIncludeKey(52, 0, 2);
-            w->setIncludeKey(26, 0, 2);
-            w->setIncludeKey(25, 0, 2);
-            w->setIncludeKey(53, 0, 2);
-            w->setIncludeKey(0x40, 0, 2);
-            w->setIncludeKey(65, 0, 2);
-            w->setIncludeKey(66, 0, 2);
+            w->setIncludeKey(0xE, 0, eKeyStateType_Both);
+            w->setIncludeKey(39, 0, eKeyStateType_Both);
+            w->setIncludeKey(40, 0, eKeyStateType_Both);
+            w->setIncludeKey(52, 0, eKeyStateType_Both);
+            w->setIncludeKey(26, 0, eKeyStateType_Both);
+            w->setIncludeKey(25, 0, eKeyStateType_Both);
+            w->setIncludeKey(53, 0, eKeyStateType_Both);
+            w->setIncludeKey(0x40, 0, eKeyStateType_Both);
+            w->setIncludeKey(65, 0, eKeyStateType_Both);
+            w->setIncludeKey(66, 0, eKeyStateType_Both);
             mpEngine->mStateStack.pushPopup(w);
             w->setInputText(((cBENewPlayerInterface*)cBE::getBE()->getInterface(1))->getPlayerName(mUserNum));
             cFEStateCharSetup_show3DCharacter(((char*)this), 0);
@@ -286,7 +286,7 @@ void cFEStateRiderDetail::onWidgetEvent(cUIThing* item, unsigned int msg)
         cUIState* w = new ("FEOptions", 0x100, 0) cFEStateOptions(mpEngine, 1);
 #endif /* RETAIL_VTABLES */
         w->mAttrState = (w->mAttrState & ~0x3F00) | 0x100; // tAttrState mMode (bits 8-13) = 1
-        mpEngine->mStateStack.pushSpecial(w, 0, 0);
+        mpEngine->mStateStack.pushSpecial(w, false, false);
         break;
     }
     }

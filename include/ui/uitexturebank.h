@@ -56,8 +56,8 @@ struct cUITextureBank {
     cUIEngine* mpEngine;                         // 0x014 [O]
 
     // Methods bound to their retail symbols by asm labels.
-    void setData(const char* pShapeName, void* vdata) __asm__("cUITextureBank_setData");   // [O] pShapeName
-    cTextureElement* getElementByHashname(int id) __asm__("cUITextureBank_getElementByHashname");
+    void setData(const char* pShapeName, char* vdata) __asm__("cUITextureBank_setData");   // [O] pShapeName
+    cTextureElement* getElementByHashname(unsigned int id) __asm__("cUITextureBank_getElementByHashname");
     int getTextureByHashname(int key) __asm__("cUITextureBank_getTextureByHashname");
 
     // Destructor: g++ 2.95 names its symbol itself (_$_<n>cX).

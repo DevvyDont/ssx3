@@ -56,9 +56,9 @@ enum eChannelType {
 struct cScriptPlayerChannel : public cScriptMemOp {
     // 0x000: the empty cScriptMemOp base's word; 0x004: the vptr
     cScriptPlayerChannel() {}
-    virtual bool Play(const char* pScriptData, cScriptPlayerEntity* pOwner, int* events) = 0;  // 1
+    virtual bool Play(const char* pScriptData, cScriptPlayerEntity* pOwner, int& events) = 0;  // 1
     virtual void Stop() = 0;                                                                  // 2
-    virtual bool Update(float currFrameNum, float frameDelta, int* events) = 0;               // 3
+    virtual bool Update(float currFrameNum, float frameDelta, int& events) = 0;               // 3
     virtual void* GetValue() = 0;                                                             // 4
     virtual void* GetCustom() = 0;                                                            // 5
     virtual int GetNextKeyFrame() = 0;                                                        // 6
@@ -91,10 +91,10 @@ struct cScriptPlayerChannelSpline : public cScriptPlayerChannel {
 
     // Methods bound to their retail symbols by asm labels; the virtuals override cScriptPlayerChannel's slots.
     cScriptPlayerChannelSpline() __asm__("cScriptPlayerChannelSpline_cScriptPlayerChannelSpline");
-    virtual bool Play(const char* pScriptData, cScriptPlayerEntity* pOwner, int* events)
+    virtual bool Play(const char* pScriptData, cScriptPlayerEntity* pOwner, int& events)
         __asm__("cScriptPlayerChannelSpline_Play");  // 1
     virtual void Stop() __asm__("cScriptPlayerChannelSpline_Stop__FPv");  // 2
-    virtual bool Update(float currFrameNum, float frameDelta, int* events)
+    virtual bool Update(float currFrameNum, float frameDelta, int& events)
         __asm__("cScriptPlayerChannelSpline_Update");  // 3
     virtual void* GetValue() __asm__("cScriptPlayerChannelSpline_GetValue__FPv");  // 4
     virtual void* GetCustom() __asm__("cScriptPlayerChannelSpline_GetCustom__FPv");  // 5
@@ -129,10 +129,10 @@ struct cScriptPlayerChannelObject : public cScriptPlayerChannel {
     // Methods bound to their retail symbols by asm labels; the virtuals override cScriptPlayerChannel's slots.
     cScriptPlayerChannelObject() __asm__("cScriptPlayerChannelObject_cScriptPlayerChannelObject");
     virtual ~cScriptPlayerChannelObject();  // 10 (_$_26cScriptPlayerChannelObject)
-    virtual bool Play(const char* pScriptData, cScriptPlayerEntity* pOwner, int* events)
+    virtual bool Play(const char* pScriptData, cScriptPlayerEntity* pOwner, int& events)
         __asm__("cScriptPlayerChannelObject_Play");  // 1
     virtual void Stop() __asm__("cScriptPlayerChannelObject_Stop");  // 2
-    virtual bool Update(float currFrameNum, float frameDelta, int* events)
+    virtual bool Update(float currFrameNum, float frameDelta, int& events)
         __asm__("cScriptPlayerChannelObject_Update");  // 3
     virtual void* GetValue() __asm__("cScriptPlayerChannelObject_GetValue__FPv");  // 4
     virtual void* GetCustom() __asm__("cScriptPlayerChannelObject_GetCustom__FPv");  // 5
@@ -172,10 +172,10 @@ struct cScriptPlayerChannelBlock : public cScriptPlayerChannel {
     // Methods bound to their retail symbols by asm labels; the virtuals override cScriptPlayerChannel's slots.
     cScriptPlayerChannelBlock() __asm__("cScriptPlayerChannelBlock_cScriptPlayerChannelBlock");
     virtual ~cScriptPlayerChannelBlock();  // 10 (_$_25cScriptPlayerChannelBlock)
-    virtual bool Play(const char* pScriptData, cScriptPlayerEntity* pOwner, int* events)
+    virtual bool Play(const char* pScriptData, cScriptPlayerEntity* pOwner, int& events)
         __asm__("cScriptPlayerChannelBlock_Play");  // 1
     virtual void Stop() __asm__("cScriptPlayerChannelBlock_Stop");  // 2
-    virtual bool Update(float currFrameNum, float frameDelta, int* events)
+    virtual bool Update(float currFrameNum, float frameDelta, int& events)
         __asm__("cScriptPlayerChannelBlock_Update");  // 3
     virtual void* GetValue() __asm__("cScriptPlayerChannelBlock_GetValue__FPv");  // 4
     virtual void* GetCustom() __asm__("cScriptPlayerChannelBlock_GetCustom__FPv");  // 5
@@ -213,10 +213,10 @@ struct cScriptPlayerChannelEvent : public cScriptPlayerChannel {
     // Methods bound to their retail symbols by asm labels; the virtuals override cScriptPlayerChannel's slots.
     cScriptPlayerChannelEvent() __asm__("cScriptPlayerChannelEvent_cScriptPlayerChannelEvent");
     virtual ~cScriptPlayerChannelEvent();  // 10 (_$_25cScriptPlayerChannelEvent)
-    virtual bool Play(const char* pScriptData, cScriptPlayerEntity* pOwner, int* events)
+    virtual bool Play(const char* pScriptData, cScriptPlayerEntity* pOwner, int& events)
         __asm__("cScriptPlayerChannelEvent_Play");  // 1
     virtual void Stop() __asm__("cScriptPlayerChannelEvent_Stop");  // 2
-    virtual bool Update(float currFrameNum, float frameDelta, int* events)
+    virtual bool Update(float currFrameNum, float frameDelta, int& events)
         __asm__("cScriptPlayerChannelEvent_Update");  // 3
     virtual void* GetValue() __asm__("cScriptPlayerChannelEvent_GetValue__FPv");  // 4
     virtual void* GetCustom() __asm__("cScriptPlayerChannelEvent_GetCustom__FPv");  // 5

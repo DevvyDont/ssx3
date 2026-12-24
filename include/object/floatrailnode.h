@@ -140,7 +140,7 @@ struct cFloatRailNode : public cFlexRailNode {
     // Methods bound to their retail symbols by asm labels.
     cFloatRailNode(tInstanceRecord* instRecord, tMakeFloatRailData* desc) __asm__("cFloatRailNode_cFloatRailNode");
     cFloatRailNode(int bucket, cBxReplayFrame* stream) __asm__("cFloatRailNode_cFloatRailNode1");
-    void getPosition(tFloatRailNode* node) __asm__("cFloatRailNode_getPosition");
+    void getPosition(tFloatRailNode& node) const __asm__("cFloatRailNode_getPosition");
     virtual ~cFloatRailNode();   // g++'s own symbol _$_14cFloatRailNode (the retail label renamed)
     virtual void updateBoundBox() __asm__("cFloatRailNode_updateBoundBox");
     virtual void updateMats() __asm__("cFloatRailNode_updateMats");

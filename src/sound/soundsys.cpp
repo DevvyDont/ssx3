@@ -288,7 +288,7 @@ int cBankSys::SFX_End()
                     mInst]);
     SNDSYS_leavecritical();
     if (Handle >= 0 || !snd06B8CloseOnEnd(static_cast<cBankMonitor*>(this))) {
-        cBankMonitorInstance* Mon = BANKMONITOR_Create(Handle, BaseVol, 1);
+        cBankMonitorInstance* Mon = BANKMONITOR_Create(Handle, BaseVol, MONITOR_BANK);
         if (Mon != 0) {
             Mon->SetBank(snd06B8Handle((static_cast<cBankManager*>(this)), self->mBank[Inst]), self->mPatch[Inst]);
         }
@@ -1186,7 +1186,7 @@ void cSSXAudio::HandleChatter(cBankMonitorInstance* obj, float)
     pitchBend = 0x40;
     volume = 0;
     if (rider->getMotionState() == MS_Ground) {
-        ChatterProgram(rider, &volume, &pitchBend);
+        ChatterProgram(rider, volume, pitchBend);
     }
     if (rider->getMotionState() == MS_Wipeout) {
         volume = 0;
@@ -1249,7 +1249,7 @@ void cSSXAudio::HandleGlide(cBankMonitorInstance* obj, float)
             obj->Reset();
             BeginGlide(rider, id);
         } else {
-            GlideProgram(Surface(rider), rider, &volume, &bend);
+            GlideProgram(Surface(rider), rider, volume, bend);
         }
     }
     if (rider->getMotionState() == MS_Wipeout) {
@@ -1299,7 +1299,7 @@ void cSSXAudio::HandleAIGlide(cBankMonitorInstance* obj, float)
             obj->Reset();
             BeginGlide(rider, Surface(rider));
         }
-        AIGlideProgram(Surface(rider), rider, &volume, &bend);
+        AIGlideProgram(Surface(rider), rider, volume, bend);
     }
     int paused = 0;
     if ((cPauseState_Flags & 1) || cAudioInterface_getGame()->Replay->isPauseAI() != 0) {
@@ -1347,7 +1347,7 @@ void cSSXAudio::HandleCarve(cBankMonitorInstance* obj, float)
             obj->Reset();
             BeginCarve(rider, Surface(rider));
         } else {
-            CarveProgram(Surface(rider), rider, &volume, &bend);
+            CarveProgram(Surface(rider), rider, volume, bend);
         }
     }
     if (rider->getMotionState() == MS_Wipeout) {
@@ -1380,13 +1380,13 @@ extern AudioTable cSSXAudio_chatterBendCurve;
  * @param out1  receives the volume
  * @param out2  receives the pitch bend
  */
-void cSSXAudio::ChatterProgram(cRider* rider, int* out1, int* out2)
+void cSSXAudio::ChatterProgram(cRider* rider, int& out1, int& out2)
 {
     float spd = rider->mAudioSpeed;
     AudioTable volumeCurve = cSSXAudio_chatterVolumeCurve;
     AudioTable bendCurve = cSSXAudio_chatterBendCurve;
-    *out1 = (int)volumeCurve.evaluate(spd);
-    *out2 = (int)(bendCurve.evaluate(spd) * 4096.0f);
+    out1 = (int)volumeCurve.evaluate(spd);
+    out2 = (int)(bendCurve.evaluate(spd) * 4096.0f);
 }
 #endif
 //100%
@@ -1404,10 +1404,10 @@ INCLUDE_ASM("sound/soundsys", cSSXAudio_GlideProgram);
  * @param out  receives the volume
  * @param size  receives the pitch bend (0x1000 is no bend)
  */
-void cSSXAudio::GlideProgram(int id, cRider* rider, int* out, int* size)
+void cSSXAudio::GlideProgram(int id, cRider* rider, int& out, int& size)
 {
-    *out = 0;
-    *size = 0x1000;
+    out = 0;
+    size = 0x1000;
     int programType = GetSurfaceProgramType(id, rider);
     if (programType == keSurfaceProgram_Hard) {
         HardGlideProgram(rider, out, size);
@@ -1430,10 +1430,10 @@ INCLUDE_ASM("sound/soundsys", cSSXAudio_AIGlideProgram);
  * @param out  receives the volume
  * @param size  receives the pitch bend (0x1000 is no bend)
  */
-void cSSXAudio::AIGlideProgram(int id, cRider* rider, int* out, int* size)
+void cSSXAudio::AIGlideProgram(int id, cRider* rider, int& out, int& size)
 {
-    *out = 0;
-    *size = 0x1000;
+    out = 0;
+    size = 0x1000;
     int programType = GetSurfaceProgramType(id, rider);
     if (programType == keSurfaceProgram_Hard) {
         AIHardGlideProgram(rider, out, size);
@@ -1456,10 +1456,10 @@ INCLUDE_ASM("sound/soundsys", cSSXAudio_CarveProgram);
  * @param out  receives the volume
  * @param size  receives the pitch bend (0x1000 is no bend)
  */
-void cSSXAudio::CarveProgram(int id, cRider* rider, int* out, int* size)
+void cSSXAudio::CarveProgram(int id, cRider* rider, int& out, int& size)
 {
-    *out = 0;
-    *size = 0x1000;
+    out = 0;
+    size = 0x1000;
     int programType = GetSurfaceProgramType(id, rider);
     if (programType == keSurfaceProgram_Hard) {
         HardCarveProgram(rider, out, size);
@@ -1531,7 +1531,7 @@ extern const AudioTable cSSXAudio_hardGlideBendCurve;
  * @param volume  receives the volume
  * @param pitch  receives the pitch bend
  */
-void cSSXAudio::HardGlideProgram(cRider* rider, int* volume, int* pitch)
+void cSSXAudio::HardGlideProgram(cRider* rider, int& volume, int& pitch)
 {
     float level = rider->mAudioPressure;
     level *= 1.0f - (rider->mAudioEdging + rider->mAudioBraking);
@@ -1552,8 +1552,8 @@ void cSSXAudio::HardGlideProgram(cRider* rider, int* volume, int* pitch)
     AudioTable volumeCurve = cSSXAudio_hardGlideVolumeCurve;
     mLastGlide[idx] = level;
     AudioTable bendCurve = cSSXAudio_hardGlideBendCurve;
-    *volume = (int)volumeCurve.evaluate(level);
-    *pitch = (int)(bendCurve.evaluate(level) * 4096.0f);
+    volume = (int)volumeCurve.evaluate(level);
+    pitch = (int)(bendCurve.evaluate(level) * 4096.0f);
 }
 #endif
 //100% - objdiff report; single-function view differs only in a relocation name
@@ -1575,7 +1575,7 @@ extern const AudioTable cSSXAudio_softGlideBendCurve;
  * @param volume  receives the volume
  * @param pitch  receives the pitch bend
  */
-void cSSXAudio::SoftGlideProgram(cRider* rider, int* volume, int* pitch)
+void cSSXAudio::SoftGlideProgram(cRider* rider, int& volume, int& pitch)
 {
     float level = rider->mAudioPressure;
     level *= 1.0f - (rider->mAudioEdging + rider->mAudioBraking);
@@ -1596,8 +1596,8 @@ void cSSXAudio::SoftGlideProgram(cRider* rider, int* volume, int* pitch)
     AudioTable volumeCurve = cSSXAudio_softGlideVolumeCurve;
     mLastGlide[idx] = level;
     AudioTable bendCurve = cSSXAudio_softGlideBendCurve;
-    *volume = (int)volumeCurve.evaluate(level);
-    *pitch = (int)(bendCurve.evaluate(level) * 4096.0f);
+    volume = (int)volumeCurve.evaluate(level);
+    pitch = (int)(bendCurve.evaluate(level) * 4096.0f);
 }
 #endif
 //100% - objdiff report; single-function view differs only in a relocation name
@@ -1619,7 +1619,7 @@ extern const AudioTable cSSXAudio_railGlideBendCurve;
  * @param volume  receives the volume
  * @param pitch  receives the pitch bend
  */
-void cSSXAudio::RailGlideProgram(cRider* rider, int* volume, int* pitch)
+void cSSXAudio::RailGlideProgram(cRider* rider, int& volume, int& pitch)
 {
     float level = rider->mAudioPressure;
     level *= 1.0f - (rider->mAudioEdging + rider->mAudioBraking);
@@ -1640,8 +1640,8 @@ void cSSXAudio::RailGlideProgram(cRider* rider, int* volume, int* pitch)
     AudioTable volumeCurve = cSSXAudio_railGlideVolumeCurve;
     mLastGlide[idx] = level;
     AudioTable bendCurve = cSSXAudio_railGlideBendCurve;
-    *volume = (int)volumeCurve.evaluate(level);
-    *pitch = (int)(bendCurve.evaluate(level) * 4096.0f);
+    volume = (int)volumeCurve.evaluate(level);
+    pitch = (int)(bendCurve.evaluate(level) * 4096.0f);
 }
 #endif
 //100%
@@ -1655,7 +1655,7 @@ INCLUDE_ASM("sound/soundsys", cSSXAudio_AIHardGlideProgram);
  * @param volume  receives the volume
  * @param pitch  receives the pitch bend
  */
-void cSSXAudio::AIHardGlideProgram(cRider* rider, int* volume, int* pitch)
+void cSSXAudio::AIHardGlideProgram(cRider* rider, int& volume, int& pitch)
 {
     HardGlideProgram(rider, volume, pitch);
 }
@@ -1671,7 +1671,7 @@ INCLUDE_ASM("sound/soundsys", cSSXAudio_AISoftGlideProgram);
  * @param volume  receives the volume
  * @param pitch  receives the pitch bend
  */
-void cSSXAudio::AISoftGlideProgram(cRider* rider, int* volume, int* pitch)
+void cSSXAudio::AISoftGlideProgram(cRider* rider, int& volume, int& pitch)
 {
     SoftGlideProgram(rider, volume, pitch);
 }
@@ -1687,7 +1687,7 @@ INCLUDE_ASM("sound/soundsys", cSSXAudio_AIRailGlideProgram);
  * @param volume  receives the volume
  * @param pitch  receives the pitch bend
  */
-void cSSXAudio::AIRailGlideProgram(cRider* rider, int* volume, int* pitch)
+void cSSXAudio::AIRailGlideProgram(cRider* rider, int& volume, int& pitch)
 {
     RailGlideProgram(rider, volume, pitch);
 }
@@ -1712,7 +1712,7 @@ extern const AudioTable cSSXAudio_hardCarveBendCurve;
  * @param volume  receives the volume
  * @param pitch  receives the pitch bend
  */
-void cSSXAudio::HardCarveProgram(cRider* rider, int* volume, int* pitch)
+void cSSXAudio::HardCarveProgram(cRider* rider, int& volume, int& pitch)
 {
     float pressure = rider->mAudioPressure;
     float level = rider->mAudioEdging + rider->mAudioBraking;
@@ -1729,11 +1729,11 @@ void cSSXAudio::HardCarveProgram(cRider* rider, int* volume, int* pitch)
     AudioTable volumeCurve = cSSXAudio_hardCarveVolumeCurve;
     sndLevels5990(this)[idx] = level;
     AudioTable bendCurve = cSSXAudio_hardCarveBendCurve;
-    *volume = (int)volumeCurve.evaluate(level);
-    *pitch = (int)(bendCurve.evaluate(pressure) * 4096.0f);
+    volume = (int)volumeCurve.evaluate(level);
+    pitch = (int)(bendCurve.evaluate(pressure) * 4096.0f);
     float speed = rider->mAudioSpeed;
     if (speed < 0.1f) {
-        *volume = (int)((float)*volume * speed * 10.0f);
+        volume = (int)((float)volume * speed * 10.0f);
     }
 }
 #endif
@@ -1754,7 +1754,7 @@ extern const AudioTable cSSXAudio_softCarveBendCurve;
  * @param volume  receives the volume
  * @param pitch  receives the pitch bend (curve value times 4096)
  */
-void cSSXAudio::SoftCarveProgram(cRider* rider, int* volume, int* pitch)
+void cSSXAudio::SoftCarveProgram(cRider* rider, int& volume, int& pitch)
 {
     float level = rider->mAudioEdging + rider->mAudioBraking;
     float speed = rider->mAudioSpeed;
@@ -1775,8 +1775,8 @@ void cSSXAudio::SoftCarveProgram(cRider* rider, int* volume, int* pitch)
     AudioTable volCurve = cSSXAudio_softCarveVolumeCurve;
     mLastCarveEdging[idx] = level;
     AudioTable bendCurve = cSSXAudio_softCarveBendCurve;
-    *volume = (int)volCurve.evaluate(level);
-    *pitch = (int)(bendCurve.evaluate(pressure) * 4096.0f);
+    volume = (int)volCurve.evaluate(level);
+    pitch = (int)(bendCurve.evaluate(pressure) * 4096.0f);
 }
 #endif
 //100% - objdiff report; single-function view differs only in a relocation name
@@ -1795,7 +1795,7 @@ extern const AudioTable cSSXAudio_railCarveBendCurve;
  * @param volume  receives the volume
  * @param pitch  receives the pitch bend
  */
-void cSSXAudio::RailCarveProgram(cRider* rider, int* volume, int* pitch)
+void cSSXAudio::RailCarveProgram(cRider* rider, int& volume, int& pitch)
 {
     float pressure = rider->mAudioPressure;
     float level = rider->mAudioEdging + rider->mAudioBraking;
@@ -1810,12 +1810,12 @@ void cSSXAudio::RailCarveProgram(cRider* rider, int* volume, int* pitch)
         }
     }
     mLastCarveEdging[idx] = level;
-    *volume = 0x7F;
+    volume = 0x7F;
     AudioTable bendCurve = cSSXAudio_railCarveBendCurve;
-    *pitch = (int)(bendCurve.evaluate(pressure) * 4096.0f);
+    pitch = (int)(bendCurve.evaluate(pressure) * 4096.0f);
     float speed = rider->mAudioSpeed;
     if (speed < 0.1f) {
-        *volume = (int)((float)*volume * speed * 10.0f);
+        volume = (int)((float)volume * speed * 10.0f);
     }
 }
 #endif
@@ -2043,7 +2043,7 @@ extern "C" void cSSXAudio_Lift(cSSXAudio* self, cRider* obj)
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_LiftWithAirTime);
 #ifdef SKIP_ASM
-extern "C" void cSSXAudio_SetNeedLift(cSSXAudio* self, int i, int v);
+extern "C" void cSSXAudio_SetNeedLift(cSSXAudio* self, int i, bool v);
 extern "C" void cSSXAudio_SpeakBigAir(cSSXAudio* self, cRider* rider);
 extern "C" void cCrowdSys_RequestAnticipation(cCrowdSys* self, int i);
 extern "C" int cSSXAudio_ReplayMode(void* self);
@@ -2063,12 +2063,12 @@ void cSSXAudio::LiftWithAirTime(cRider* rider)
     int simState = rider->mAirPredictor->SimState;
     int ok = simState == cAirPredictor::kSS_SimDone || simState == cAirPredictor::kSS_SimCheckObjectsDone;
     if (!ok) {
-        SetNeedLift(rider->getAIIndex(), 1);
+        SetNeedLift(rider->getAIIndex(), true);
         return;
     }
     int idx = -1;
     {
-        SetNeedLift(rider->getAIIndex(), 0);
+        SetNeedLift(rider->getAIIndex(), false);
     }
     float x = rider->mAirPredictor->TotalAirTime;
     this->SpeakBigAir((cRider*)(((char*)rider)));
@@ -2141,7 +2141,7 @@ INCLUDE_ASM("sound/soundsys", cSSXAudio_SetNeedLift);
  * @param i  the rider index
  * @param needLift  the new flag
  */
-void cSSXAudio::SetNeedLift(int i, int needLift)
+void cSSXAudio::SetNeedLift(int i, bool needLift)
 {
     if (i < 6) {
         mNeedLift[i] = needLift;
@@ -2218,7 +2218,7 @@ void cSSXAudio::Land(cRider* rider, float powerupGained)
         }
     }
     if (rider->isComputer() != 0 || rider->mIsLocal == 0) {
-        if (self->CameraInRange(rider->getPosition(), 100.0f) < 0) {
+        if (self->CameraInRange(*rider->getPosition(), 100.0f) < 0) {
             return;
         }
     }
@@ -2338,7 +2338,7 @@ INCLUDE_ASM("sound/soundsys", cSSXAudio_MenuSound);
  *
  * @param cue  the menu sound type (On Tour eMenuSoundType type)
  */
-void cSSXAudio::MenuSound(int cue)
+void cSSXAudio::MenuSound(eMenuSoundType cue)
 {
     int id = kNoMenuSoundID;
     switch (cue) {
@@ -2694,7 +2694,7 @@ extern "C" int cWorldTriggerManager_HandleCollision(void* mgr, void* evt, int id
 void cSSXAudio::CollisionSound(cRider* rider, tInstanceRecord* evt, int idx)
 {
     if (evt->m_pInstanceAudio == 0) return;
-    if (CameraInRange(rider->getPosition(), 100.0f) < 0) return;
+    if (CameraInRange(*rider->getPosition(), 100.0f) < 0) return;
     if (cSSXAudio_PlayHistoryExists_p(this, evt, idx) != 0) return;
     t4Vector* hitVel = (t4Vector*)rider->getVelocity();
     int volume = (int)AudioTable::evaluateByIndex(0, Vec4LengthGpr(*hitVel));
@@ -2865,7 +2865,7 @@ extern AudioTable cSSXAudio_wipeoutVolumeCurve;
 void cSSXAudio::WipeoutHit(cRider* obj)
 {
     if (obj->isComputer() || obj->mIsLocal == 0) {
-        if (CameraInRange(obj->getPosition(), 100.0f) < 0) {
+        if (CameraInRange(*obj->getPosition(), 100.0f) < 0) {
             return;
         }
     }
@@ -2962,7 +2962,7 @@ void cSSXAudio::WipeoutSlideStart(cWipeoutControl* wipeoutControl)
         return;
     }
     if (wipeoutControl->isComputer() || wipeoutControl->mIsLocal == 0) {
-        if (CameraInRange(wipeoutControl->getPosition(), 100.0f) < 0) {
+        if (CameraInRange(*wipeoutControl->getPosition(), 100.0f) < 0) {
             return;
         }
     }
@@ -3118,7 +3118,7 @@ void cSSXAudio::WipeoutTumbleStart(cWipeoutControl* wipeoutControl)
         return;
     }
     if (wipeoutControl->isComputer() || wipeoutControl->mIsLocal == 0) {
-        if (CameraInRange(wipeoutControl->getPosition(), 100.0f) < 0) {
+        if (CameraInRange(*wipeoutControl->getPosition(), 100.0f) < 0) {
             return;
         }
     }
@@ -3737,8 +3737,8 @@ static inline int snd8488Add(void* vself, cRider* obj, int a, int b, int c)
  */
 void cSSXAudio::RiderCollision(cRider* rider, cRider* opponent)
 {
-    if (CameraInRange(rider->getPosition(), 100.0f) < 0) return;
-    if (InCameraView(rider->getPosition(), 100.0f) == 0) return;
+    if (CameraInRange(*rider->getPosition(), 100.0f) < 0) return;
+    if (InCameraView(*rider->getPosition(), 100.0f) == 0) return;
     bool okA = rider->mIsHuman && rider->mIsLocal;
     if (!okA) {
         bool okB = opponent->mIsHuman && opponent->mIsLocal;
@@ -3946,7 +3946,7 @@ static inline void snd8D90Start(cSSXAudio* self, int a, int b)
  * @param obj  the rider (cRider)
  * @param flag  nonzero when the boost has just been switched on (adds the one-shot)
  */
-void cSSXAudio::TurboOn(cRider* obj, int flag)
+void cSSXAudio::TurboOn(cRider* obj, bool flag)
 {
     cSSXAudio* self = this;
     if (self->ReplayMode() != 0) return;
@@ -5528,7 +5528,7 @@ extern "C" void cSSXAudio_SpeakArcadeMultiplier(cSSXAudio* self, cRider* obj, in
  * @param obj  the rider, or 0; a rider that is not a local human plays nothing
  * @param x  the icon's multiplier
  */
-void cSSXAudio::PlayIconSound(int kind, cRider* obj, float x)
+void cSSXAudio::PlayIconSound(eIconType kind, cRider* obj, float x)
 {
     if (((void*)obj) != 0) {
         bool ok = obj->mIsHuman && obj->mIsLocal;
@@ -5910,12 +5910,12 @@ INCLUDE_ASM("sound/soundsys", cSSXAudio_BigChallengeFailed);
  *
  * @param keep  On Tour's Quit: nonzero skips the failure sound
  */
-void cSSXAudio::BigChallengeFailed(int keep)
+void cSSXAudio::BigChallengeFailed(bool keep)
 {
     if (PC_HOOK_HANDLED(career_mission_sound, 2)) return; // PC: a co-op career: the challenge's rider's machine (pc/ctm)
     if (mInBigChallenge != 0) {
         if (keep == 0) {
-            MenuSound(0xE);
+            MenuSound(keMenuSoundType_IGOverlayPopup);
         }
         WipeoutSlideEnd(((cAI*)cAudioInterface_getAI())->Riders[0]);
         WipeoutTumbleEnd(((cAI*)cAudioInterface_getAI())->Riders[0]);
@@ -6062,7 +6062,7 @@ extern "C" void cAvalanche_getAvalancheDataByPosition_c(sOutDEF0* out, t3Vector*
  *
  * @param on  nonzero to start, 0 to stop
  */
-void cSSXAudio::Avalanche(int on)
+void cSSXAudio::Avalanche(bool on)
 {
     if (on != 0) {
         if (++mAvalancheInstanceCount == 1) {
@@ -6496,7 +6496,7 @@ extern "C" int cAudioInterface_isInGame();
  * @param name  the speech file name
  * @return the volume class, or -1
  */
-int cSSXAudio::GetSpeechVolumeIdentifier(int instanceIndex, const char* name)
+int cSSXAudio::GetSpeechVolumeIdentifier(int instanceIndex, char* name)
 {
     if (instanceIndex == 0) {
         if (name[0] == 'D' && name[1] == 'J' && name[2] == '_') {
@@ -6585,7 +6585,7 @@ INCLUDE_ASM("sound/soundsys", cSSXAudio_IsCharacterSpeechOn);
  */
 bool cSSXAudio::IsCharacterSpeechOn()
 {
-    if (GetCurrSetVolume(4) == 0.0f) {
+    if (GetCurrSetVolume(keVolumeControl_Character) == 0.0f) {
         return false;
     }
     return true;
@@ -6609,7 +6609,7 @@ bool cSSXAudio::IsDJSpeechOn()
     if (ReplayMode() != 0) {
         return false;
     }
-    if (GetCurrSetVolume(2) == 0.0f) {
+    if (GetCurrSetVolume(keVolumeControl_DJ) == 0.0f) {
         return false;
     }
     return true;
@@ -6629,7 +6629,7 @@ INCLUDE_ASM("sound/soundsys", cSSXAudio_IsPASpeechOn);
  */
 bool cSSXAudio::IsPASpeechOn()
 {
-    if (GetCurrSetVolume(3) == 0.0f) {
+    if (GetCurrSetVolume(keVolumeControl_PA) == 0.0f) {
         return false;
     }
     return true;
@@ -6649,7 +6649,7 @@ INCLUDE_ASM("sound/soundsys", cSSXAudio_IsArcadeSpeechOn);
  */
 bool cSSXAudio::IsArcadeSpeechOn()
 {
-    if (GetCurrSetVolume(10) == 0.0f) {
+    if (GetCurrSetVolume(keVolumeControl_ArcadeSpeech) == 0.0f) {
         return false;
     }
     return true;
@@ -6870,7 +6870,7 @@ extern "C" int cSSXAudio_GetClosestCamera1(void* self, void* obj);
  * @param length  grunt length (eCharGruntLength)
  * @param allowAI  nonzero to allow computer riders (On Tour allowAI)
  */
-void cSSXAudio::PlayGrunt(cRider* vrider, int length, int allowAI)
+void cSSXAudio::PlayGrunt(cRider* vrider, eCharGruntLength length, bool allowAI)
 {
     cSSXAudio* self = this;
     cRider* rider = (cRider*)vrider;
@@ -7001,7 +7001,7 @@ void cSSXAudio::SpeakBigAir(cRider* rider)
     cSpeechSys* snd = this;
     if (snd->CanTakeSpeech(0) == 0) return;
     int speakerBit = GetRiderSpeechBit(rider);
-    if (CameraInRange(rider->getPosition(), cSSXAudio_speechCameraRange) < 0) return;
+    if (CameraInRange(*rider->getPosition(), cSSXAudio_speechCameraRange) < 0) return;
     int sel = GetLocationPeakBit(*cBENewRaceInterface_getLocation(((cBE*)cAudioInterface_getBE())->getInterface(0)));
     if (sel == kPEAKBIT_Peak1) {
         if (snd->AddRequest(0, 8324, rider, rider->getIdentity(), 0, 0, zero) != 0) {
@@ -7054,7 +7054,7 @@ void cSSXAudio::SpeakCheer(cRider* rider, int alt)
     if (rider->isComputer() != 0 || rider->mIsLocal == 0) chk = 1;
     if (chk && GetFocusRider(-1) != rider) return;
     int speakerBit = GetRiderSpeechBit(rider);
-    if (CameraInRange(rider->getPosition(), cSSXAudio_speechCameraRange) < 0) return;
+    if (CameraInRange(*rider->getPosition(), cSSXAudio_speechCameraRange) < 0) return;
     if (alt != 0) {
         int sel = GetLocationPeakBit(
                 *cBENewRaceInterface_getLocation(((cBE*)cAudioInterface_getBE())->getInterface(0)));
@@ -7134,7 +7134,7 @@ void cSSXAudio::SpeakWipeout(cRider* rider)
     } else {
         mode = 3;
     }
-    if (CameraInRange(rider->getPosition(), cSSXAudio_speechCameraRange) < 0) return;
+    if (CameraInRange(*rider->getPosition(), cSSXAudio_speechCameraRange) < 0) return;
     int sel = GetLocationPeakBit(*cBENewRaceInterface_getLocation(((cBE*)cAudioInterface_getBE())->getInterface(0)));
     if (sel == kPEAKBIT_Peak1) {
         if (AddRequest(0, 8328, rider, rider->getIdentity(), 0, 0, 0.0f) != 0) {
@@ -7219,9 +7219,9 @@ void cSSXAudio::SpeakOvertake(cRider* passer, cRider* passed)
     if (chkA && chkB && passer != pl && passed != pl) return;
     cSpeechSys* snd = this;
     if (snd->CanTakeSpeech(0) == 0) return;
-    int okA = CameraInRange(passer->getPosition(), cSSXAudio_speechCameraRange);
+    int okA = CameraInRange(*passer->getPosition(), cSSXAudio_speechCameraRange);
     if (okA < 0) return;
-    int okB = CameraInRange(passed->getPosition(), cSSXAudio_speechCameraRange);
+    int okB = CameraInRange(*passed->getPosition(), cSSXAudio_speechCameraRange);
     if (okA != okB) return;
     float headingSin, headingCos;
     fSinCos(&headingSin, &headingCos, passed->PathHeading);
@@ -7309,11 +7309,11 @@ void cSSXAudio::SpeakRiderHit(cRider* attacker, cRider* victim, int isBump, int 
     if (victim->isComputer() != 0 || victim->mIsLocal == 0) chkB = 1;
     void* pl = GetFocusRider(-1);
     if (chkA && chkB && attacker != pl && victim != pl) return;
-    PlayGrunt((cRider*)victim, 0, 1);
+    PlayGrunt((cRider*)victim, keCharGruntLength_Short, true);
     cSpeechSys* snd = this;
     if (snd->CanTakeSpeech(0) == 0) return;
-    int okB = CameraInRange(victim->getPosition(), cSSXAudio_speechCameraRange) >= 0;
-    int okA = CameraInRange(attacker->getPosition(), cSSXAudio_speechCameraRange) >= 0;
+    int okB = CameraInRange(*victim->getPosition(), cSSXAudio_speechCameraRange) >= 0;
+    int okA = CameraInRange(*attacker->getPosition(), cSSXAudio_speechCameraRange) >= 0;
     if (!okB && !okA) return;
     int rA = GetRiderSpeechBit(attacker);
     int rB = GetRiderSpeechBit(victim);
@@ -7379,8 +7379,8 @@ void cSSXAudio::SpeakBump(cRider* rider, int play)
     if (pos) return;
     cSpeechSys* snd = this;
     if (snd->CanTakeSpeech(0) == 0) return;
-    if (CameraInRange(rider->getPosition(), cSSXAudio_speechCameraRange) < 0) return;
-    PlayGrunt((cRider*)rider, 2, 0);
+    if (CameraInRange(*rider->getPosition(), cSSXAudio_speechCameraRange) < 0) return;
+    PlayGrunt((cRider*)rider, keCharGruntLength_Cycle, false);
     if (play == 0) return;
     int ok = rider->mIsHuman != 0 && rider->mIsLocal != 0;
     if (!ok) return;
@@ -7481,7 +7481,7 @@ void cSSXAudio::SpeakScriptEventType0(cRider* rider, cRider* subject)
     cBE::getBE()->getInterface(0);
     if (rider == 0) rider = ((cAI*)cAudioInterface_getAI())->Riders[1];
     if (subject == 0) subject = ((cAI*)cAudioInterface_getAI())->Riders[0];
-    if (CameraInRange(rider->getPosition(), cSSXAudio_speechCameraRange) < 0) return;
+    if (CameraInRange(*rider->getPosition(), cSSXAudio_speechCameraRange) < 0) return;
     if (AddRequest(0, 8403, rider, rider->getIdentity(), 0, 0, 0.0f) == 0) return;
     int speakerBit = GetRiderSpeechBit(rider);
     int subjectBit = GetRiderSubjectBit(subject);
@@ -7515,7 +7515,7 @@ void cSSXAudio::SpeakScriptEventType1(cRider* rider, cRider* subject)
 {
     if (IsCharacterSpeechOn() == 0) return;
     if (ReplayMode() != 0) return;
-    if (CameraInRange(rider->getPosition(), cSSXAudio_speechCameraRange) < 0) return;
+    if (CameraInRange(*rider->getPosition(), cSSXAudio_speechCameraRange) < 0) return;
     if (AddRequest(0, 8404, rider, rider->getIdentity(), 0, 0, 0.0f) == 0) return;
     int speakerBit = GetRiderSpeechBit(rider);
     int subjectBit = GetRiderSubjectBit(subject);
@@ -7571,7 +7571,7 @@ void cSSXAudio::SpeakPlace(cRider* rider)
 {
     if (IsCharacterSpeechOn() == 0) return;
     if (ReplayMode() != 0) return;
-    if (CameraInRange(rider->getPosition(), cSSXAudio_speechCameraRange) < 0) return;
+    if (CameraInRange(*rider->getPosition(), cSSXAudio_speechCameraRange) < 0) return;
     if (AddRequest(0, 8377, rider, rider->getIdentity(), 0, 0, 0.0f) == 0) return;
     int speakerBit = GetRiderSpeechBit(rider);
     int k = GetRiderPlaceBit(rider);
@@ -7616,7 +7616,7 @@ void cSSXAudio::SpeakOffBalance(cRider* rider)
     if (check && GetFocusRider(-1) != rider) return;
     cSpeechSys* bm = this;
     if (bm->CanTakeSpeech(0) == 0) return;
-    if (CameraInRange(rider->getPosition(), cSSXAudio_speechCameraRange) < 0) return;
+    if (CameraInRange(*rider->getPosition(), cSSXAudio_speechCameraRange) < 0) return;
     if (bm->AddRequest(0, 8376, rider, rider->getIdentity(), 0, 0, 0.0f) == 0) return;
     int speakerBit = GetRiderSpeechBit(rider);
     SPCH_postRequestHook(SPCH_makeKey(1, 0, 8376), 1, speakerBit);
@@ -8801,7 +8801,7 @@ void cSSXAudio::SpeakDJBetweenEvents(int bonus)
                 left = n;
                 int track = kLOCATION_ABC1;
                 cBENewPlayerInterface* players = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
-                signed char ch = cBENewPlayerInterface_getRiderCharID_i(players, players->getHumanRider(0));
+                signed char ch = cBENewPlayerInterface_getRiderCharID_i(players, players->getHumanRider(false));
                 int sel = GetLocationPeakBit(
                         *cBENewRaceInterface_getLocation(((cBE*)cAudioInterface_getBE())->getInterface(0)));
                 if (sel != kPEAKBIT_Peak1) {
@@ -12358,7 +12358,7 @@ int cMidiSys::PlayMidi()
         SNDSYS_leavecritical();
     }
     cBankMonitor& monitor = *this;
-    cBankMonitorInstance* Mon = monitor.BANKMONITOR_Create(Handle, BaseVol, 2);
+    cBankMonitorInstance* Mon = monitor.BANKMONITOR_Create(Handle, BaseVol, MONITOR_MIDI);
     if (Mon != 0) {
         Mon->SetMIDI((int)mMidiBanks[Inst].mpData, bank);
     }

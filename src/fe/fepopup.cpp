@@ -210,7 +210,7 @@ extern "C" void cScreenPopup_scaleBackground(cScreenPopup* self, t3Vector* color
  * @param first  nonzero on the first call of the transition (On Tour: bFirstTime)
  * @return false while the background is still growing, true when the transition is done
  */
-bool cScreenPopup::onGainTransition(int first)
+bool cScreenPopup::onGainTransition(bool first)
 {
     if (first) {
         t3Vector bgScale;
@@ -706,7 +706,7 @@ bool cScreenPopup::handleEntryBox(cPopupInfo* infop)
             t3Vector boxPos = pos;
             boxPos.x = boxPos.x + w + 10.0f;
             screenPopup->mpEnterBox->mPosition = boxPos;
-            increaseBoxSize(&mvCurSize, &size);
+            increaseBoxSize(mvCurSize, size);
             screenPopup->mpEnterBox->setStatic(0);
             screenPopup->mpEnterBox->setVisible(1);
         }
@@ -736,7 +736,7 @@ bool cScreenPopup::handleEntryBox(cPopupInfo* infop)
         screenPopup->mpEnterBoxBackground->setVisible(0);
     }
     getStringSize3(screenPopup->mpEnterBox, &size);
-    increaseBoxSize(&mvCurSize, &size);
+    increaseBoxSize(mvCurSize, size);
     return false;
 }
 #endif
@@ -764,7 +764,7 @@ void cScreenPopup::handlePostPending(cPopupInfo* pInfo)
             t3Vector textPos = mvPosTitle;
             textPos.y += mvCurSize.y;
             postText->mPosition = textPos;
-            getTextBoxWrapSize(&pInfo->mtPostPending, &mvCurSize, 0, 10.0f);
+            getTextBoxWrapSize(&pInfo->mtPostPending, mvCurSize, 10.0f, false);
             if (mbCenterText != 0) {
                 changePivot(mpPostText, kPivotTopCenter, 0.0f);
             }
@@ -786,9 +786,9 @@ INCLUDE_ASM("fe/fepopup", cScreenPopup_setTextObjectSize);
  *
  * @param vp  the new size (On Tour t3Vector& vSize); 0 components mean "keep"
  */
-void cScreenPopup::setTextObjectSize(t3Vector* vp)
+void cScreenPopup::setTextObjectSize(t3Vector& vp)
 {
-    t3Vector* size = (t3Vector*)vp;
+    t3Vector* size = (t3Vector*)&vp;
     cUIThing* textObj = mpMessageText;
     if (textObj != 0) {
         t3Vector curSize;
@@ -840,11 +840,11 @@ void cScreenPopup::setPopupMessage(cPopupInfo* pInfo)
         messageText->mPosition = textPos;
         if (mbCenterText != 0) {
             t3Vector wrapSize = t3vect_Zero;
-            getMessageLineWrapSize1(&pInfo->mtMessage, &wrapSize);
+            getMessageLineWrapSize1(&pInfo->mtMessage, wrapSize);
             if (wrapSize.x > mvCurSize.x)
-                setTextObjectSize(&wrapSize);
+                setTextObjectSize(wrapSize);
         }
-        getTextBoxWrapSize(&pInfo->mtMessage, &mvCurSize, 1, 10.0f);
+        getTextBoxWrapSize(&pInfo->mtMessage, mvCurSize, 10.0f, true);
         if (mbCenterText != 0)
             changePivot(mpMessageText, kPivotTopCenter, 0.0f);
     }
@@ -904,7 +904,7 @@ void cScreenPopup::FillOptions(cPopupInfo* infop)
             getStringSize(itemObj, optionName, &item);
             if (mvLargestOption.x < item.W)
                 mvLargestOption.x = item.W;
-            increaseBoxSize(&mvCurSize, &size);
+            increaseBoxSize(mvCurSize, size);
             itemObj->setStatic(0);
             itemObj->setVisible(1);
         }
@@ -1373,23 +1373,23 @@ void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __a
  * @param dst   cBXString that receives the text
  * @param text  text widget to read
  */
-void cScreenPopup::setTextString(void* dst, cUIText* text)
+void cScreenPopup::setTextString(cBXString& dst, cUIText* text)
 {
     char* ascii = (char*)text->getAsciiString();
     if (ascii != 0) {
-        cBXString_operatorE1(dst, ascii);
+        cBXString_operatorE1(&dst, ascii);
         return;
     }
     unsigned short* unicode = (unsigned short*)text->getUnicodeString();
     if (unicode != 0) {
         char* buf = (char*)operator_new_tag(USTR_length(unicode) + 1, "ScreenPopuponWidgetEvent", 0x100, 0);
         strcpy2(buf, unicode);
-        cBXString_operatorE1(dst, buf);
+        cBXString_operatorE1(&dst, buf);
         if (buf != 0) {
             cMemMan_free(buf);
         }
     } else {
-        cBXString_operatorE1(dst, "");
+        cBXString_operatorE1(&dst, "");
     }
 }
 #endif
@@ -1525,7 +1525,7 @@ INCLUDE_ASM("fe/fepopup", cScreenPopup_getStringSize3);
  * @param obj  the widget
  * @param out  the result rectangle (four floats)
  */
-void cScreenPopup::getStringSize3(void* obj, tRect* out)
+void cScreenPopup::getStringSize3(cUIText* obj, tRect* out)
 {
     t3Vector widgetSize;
     cUIThing* widget = (cUIThing*)obj;
@@ -1562,7 +1562,7 @@ void cScreenPopup::createTitleBar(cPopupInfo* pInfo)
                 titleText->setVisible(1);
             }
             getStringSize(mpTitleText, title, &item);
-            increaseBoxSize(&mvCurSize, &item);
+            increaseBoxSize(mvCurSize, item);
             mvCurSize.y += 5.0f;
             if (mbCenterText != 0) {
                 changePivot(mpTitleText, kPivotTopCenter, 0.0f);
@@ -1646,7 +1646,7 @@ INCLUDE_ASM("fe/fepopup", cScreenPopup_changePivot);
  * @param state  the new pivot (On Tour ucPivot; tUIPivot bits)
  * @param fOffset      the horizontal offset to apply, or 0 for half the text width
  */
-void cScreenPopup::changePivot(cUIThing* obj, unsigned char state, float fOffset)
+void cScreenPopup::changePivot(cUIText* obj, unsigned char state, float fOffset)
 {
     tAttrThing* pivotBits = &obj->mAttr;
     if (pivotBits->mPivot == state)
@@ -1753,7 +1753,7 @@ void cScreenPopup::restoreElements()
     }
     t3Vector textSize = t3vect_Zero;
     textSize.x = 472.0f;
-    setTextObjectSize(&textSize);
+    setTextObjectSize(textSize);
     t3Vector one;
     one.x = 1.0f;
     one.y = 1.0f;
@@ -1797,21 +1797,21 @@ void cScreenPopup::getTextBoxSize(const tPopupElement* item, t3Vector* size, int
     case ePopupStringType_Invalid:
         break;
     case ePopupStringType_Ascii:
-        getTextBoxSize2(text, item->psz, size);
+        getTextBoxSize2(text, item->psz, *size);
         goto add;
     case ePopupStringType_Unicode:
-        getTextBoxSize1(text, item->pustr, size);
+        getTextBoxSize1(text, item->pustr, *size);
         goto add;
     case ePopupStringType_ID: {
         cFELocale* locale = SSXApp->FELocale;
         unsigned short* str = locale->getStringByHash(item->ui);
         if (str) {
-            getTextBoxSize1(text, str, size);
+            getTextBoxSize1(text, str, *size);
             goto add;
         } else {
             char buf[0x40];
             sprintf(buf, str_String_pct_08x, item->ui);
-            getTextBoxSize2(text, buf, size);
+            getTextBoxSize2(text, buf, *size);
         }
         break;
     }
@@ -1842,7 +1842,7 @@ extern char gUSTRBackSlash1;
  * @param str   the unicode string
  * @param size  the box size (t3Vector) to grow
  */
-void cScreenPopup::getTextBoxSize1(cUIText* text, const unsigned short* str, t3Vector* size)
+void cScreenPopup::getTextBoxSize1(cUIText* text, const unsigned short* str, t3Vector& size)
 {
     int j = 0;
     int i = 0;
@@ -1858,15 +1858,15 @@ void cScreenPopup::getTextBoxSize1(cUIText* text, const unsigned short* str, t3V
             getStringSize2(text, (const char*)buf, &item);
             i += 2;
             j = 0;
-            increaseBoxSize(size, &item);
-            size->y += 3.0f;
+            increaseBoxSize(size, item);
+            size.y += 3.0f;
         } else if (curChar == '\r') {
             buf[j] = 0;
             getStringSize2(text, (const char*)buf, &item);
             i += 1;
             j = 0;
-            increaseBoxSize(size, &item);
-            size->y += 3.0f;
+            increaseBoxSize(size, item);
+            size.y += 3.0f;
         } else {
             buf[j] = curChar;
             i++;
@@ -1876,8 +1876,8 @@ void cScreenPopup::getTextBoxSize1(cUIText* text, const unsigned short* str, t3V
     if (j != 0) {
         buf[j] = 0;
         getStringSize2(text, (const char*)buf, &item);
-        increaseBoxSize(size, &item);
-        size->y += 3.0f;
+        increaseBoxSize(size, item);
+        size.y += 3.0f;
     }
     if (buf != 0)
         cMemMan_free(buf);
@@ -1903,7 +1903,7 @@ void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm
  * @param str      the ascii string
  * @param size  the box size being grown (On Tour t3Vector& vSize)
  */
-void cScreenPopup::getTextBoxSize2(cUIText* text, const char* str, t3Vector* size)
+void cScreenPopup::getTextBoxSize2(cUIText* text, const char* str, t3Vector& size)
 {
     int j = 0;
     int i = 0;
@@ -1918,16 +1918,16 @@ void cScreenPopup::getTextBoxSize2(cUIText* text, const char* str, t3Vector* siz
             buf[j] = 0;
             getStringSize1(text, buf, &item);
             i += 2;
-            increaseBoxSize(size, &item);
+            increaseBoxSize(size, item);
             j = 0;
-            size->y += 3.0f;
+            size.y += 3.0f;
         } else if (chr == '\r') {
             buf[j] = 0;
             getStringSize1(text, buf, &item);
             i += 1;
-            increaseBoxSize(size, &item);
+            increaseBoxSize(size, item);
             j = 0;
-            size->y += 3.0f;
+            size.y += 3.0f;
         } else {
             buf[j] = chr;
             i++;
@@ -1937,7 +1937,7 @@ void cScreenPopup::getTextBoxSize2(cUIText* text, const char* str, t3Vector* siz
     if (j != 0) {
         buf[j] = 0;
         getStringSize1(text, buf, &item);
-        increaseBoxSize(size, &item);
+        increaseBoxSize(size, item);
     }
     if (buf != 0)
         cMemMan_free(buf);
@@ -1961,7 +1961,7 @@ extern char str_String_pct_08x[];
  * @param msg  the message element (On Tour: tPopupElement *ptElement)
  * @param out  receives the width in x (On Tour: t3Vector &vSize)
  */
-void cScreenPopup::getMessageLineWrapSize1(const tPopupElement* msg, t3Vector* out)
+void cScreenPopup::getMessageLineWrapSize1(tPopupElement* msg, t3Vector& out)
 {
     if (mpMessageText == 0)
         return;
@@ -2011,10 +2011,10 @@ extern char gUSTRBackSlash1;
  * @param strp  the unicode string
  * @param outp  receives the width (float)
  */
-void cScreenPopup::getMessageLineWrapSize2(cUIText* text, const unsigned short* strp, t3Vector* outp)
+void cScreenPopup::getMessageLineWrapSize2(cUIText* text, const unsigned short* strp, t3Vector& outp)
 {
     const unsigned short* str = strp;
-    float* out = (float*)outp;
+    float* out = (float*)&outp;
     text->mAttr.mWrap = true;
     cFont* font = text->getFont();
     if (font == 0)
@@ -2072,9 +2072,9 @@ void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm
  * @param pString  the ASCII string
  * @param pvSize  receives the width in x (a t3Vector)
  */
-void cScreenPopup::getMessageLineWrapSize(cUIText* pText, const char* pString, t3Vector* pvSize)
+void cScreenPopup::getMessageLineWrapSize(cUIText* pText, const char* pString, t3Vector& pvSize)
 {
-    t3Vector& vSize = *(t3Vector*)pvSize;
+    t3Vector& vSize = pvSize;
     pText->mAttr.mWrap = true;
     cFont* pFont = pText->getFont();
     if (pFont == 0)
@@ -2138,7 +2138,7 @@ extern char str_String_pct_08x[];
  * @param which  nonzero for the message text, 0 for the post text (On Tour bMessage)
  * @param bMessage  the gap added below the text (On Tour fGapDistance)
  */
-void cScreenPopup::getTextBoxWrapSize(const tPopupElement* info, t3Vector* out, int which, float bMessage)
+void cScreenPopup::getTextBoxWrapSize(tPopupElement* info, t3Vector& out, float bMessage, bool which)
 {
     cUIText* text;
     if (which != 0)
@@ -2171,7 +2171,7 @@ void cScreenPopup::getTextBoxWrapSize(const tPopupElement* info, t3Vector* out, 
         setTextString2(text, info);
         return;
     }
-    out->y += bMessage;
+    out.y += bMessage;
 }
 #endif
 
@@ -2197,7 +2197,7 @@ extern char gUSTRBackSlash1;
  * @param str   the unicode string
  * @param out   the box size (t3Vector) to grow
  */
-void cScreenPopup::getTextBoxWrapSize1(cUIText* text, const unsigned short* str, t3Vector* out)
+void cScreenPopup::getTextBoxWrapSize1(cUIText* text, const unsigned short* str, t3Vector& out)
 {
     text->mAttr.mWrap = true;
     cFont* font = text->getFont();
@@ -2258,7 +2258,7 @@ struct cUIText;
  * @param str      the ascii string
  * @param size  the box size being grown (On Tour t3Vector& vSize)
  */
-void cScreenPopup::getTextBoxWrapSize2(cUIText* text, const char* str, t3Vector* size)
+void cScreenPopup::getTextBoxWrapSize2(cUIText* text, const char* str, t3Vector& size)
 {
     getTextBoxSize2(text, str, size);
     text->setAsciiString(str);
@@ -2277,13 +2277,13 @@ INCLUDE_ASM("fe/fepopup", cScreenPopup_increaseBoxSize);
  * @param size  the box size being accumulated (On Tour vBox)
  * @param item  the line's rectangle (On Tour rectString)
  */
-void cScreenPopup::increaseBoxSize(t3Vector* size, tRect* item)
+void cScreenPopup::increaseBoxSize(t3Vector& size, tRect& item)
 {
-    float w = item->W;
-    if (size->x < w) {
-        size->x = w;
+    float w = item.W;
+    if (size.x < w) {
+        size.x = w;
     }
-    size->y += item->H;
+    size.y += item.H;
 }
 #endif
 
@@ -2527,7 +2527,7 @@ void cScreenPopup::onWidgetEvent(cUIThing* id, unsigned int ev)
             mpKeyboard->setMaxCharacters(miMaxChars);
             mpScreen->mpState->mpEngine->mStateStack.pushPopup(mpKeyboard);
             if (mpStaticBox != 0) {
-                setTextString(&mszStaticText, mpStaticBox);
+                setTextString(mszStaticText, mpStaticBox);
             }
         } else {
             mbNoEntryOnNext = 1;
@@ -3389,7 +3389,7 @@ extern "C" char* strcpy(char* dst, const char* src);
 extern "C" int strlen(const char* s);
 extern "C" void cKeyboardPopup_setIncludeKey(cKeyboardPopup* self, int i, int v, int mode);
 extern "C" void cKeyboardPopup_redrawScreen(cKeyboardPopup* self);
-extern "C" void cKeyboardPopup_updateEdit(cKeyboardPopup* self, int a1);
+extern "C" void cKeyboardPopup_updateEdit(cKeyboardPopup* self, bool a1);
 
 /**
  * Puts a text into the keyboard's edit field with the cursor at its end.
@@ -3411,16 +3411,16 @@ void cKeyboardPopup::setInputText(const char* str)
     miViewableStartIndex = 0;
     miViewableEndIndex = strlen(buf);
     if (mbDisableForFirst != 0) {
-        setIncludeKey(75, strlen(buf) ? one : 0, 2);
+        setIncludeKey(75, strlen(buf) ? one : 0, eKeyStateType_Both);
     }
     if (strlen(buf) < miMinCharacters) {
-        setIncludeKey(55, 0, 2);
+        setIncludeKey(55, 0, eKeyStateType_Both);
     } else {
-        setIncludeKey(55, 1, 2);
+        setIncludeKey(55, 1, eKeyStateType_Both);
     }
     redrawScreen();
     if (mbTransistionDone != 0) {
-        updateEdit(0);
+        updateEdit(false);
     }
 }
 #endif
@@ -3442,7 +3442,7 @@ extern signed char cKeyboardPopup_m_KeyValues[];
  *
  * @param bControllerInput  nonzero for a move from the controller (On Tour bControllerInput); 0 for the internal repeat
  */
-void cKeyboardPopup::kbMoveLeft(int bControllerInput)
+void cKeyboardPopup::kbMoveLeft(bool bControllerInput)
 {
     bool capsOn = mbCapsOn != 0;
     int flag;
@@ -3479,7 +3479,7 @@ void cKeyboardPopup::kbMoveLeft(int bControllerInput)
     if (allowSelection(miCurrentKey, &val)) {
         meSkipState = eKeyStateType_Both;
     } else {
-        kbMoveLeft(0);
+        kbMoveLeft(false);
         if (val)
             meSkipState = flag == 0;
     }
@@ -3501,7 +3501,7 @@ extern signed char cKeyboardPopup_m_KeyValues[];
  *
  * @param bControllerInput  nonzero for a move from the controller (On Tour bControllerInput); 0 for the internal repeat
  */
-void cKeyboardPopup::kbMoveRight(int bControllerInput)
+void cKeyboardPopup::kbMoveRight(bool bControllerInput)
 {
     bool capsOn = mbCapsOn != 0;
     int flag;
@@ -3547,7 +3547,7 @@ void cKeyboardPopup::kbMoveRight(int bControllerInput)
     if (allowSelection(miCurrentKey, &val)) {
         meSkipState = eKeyStateType_Both;
     } else {
-        kbMoveRight(0);
+        kbMoveRight(false);
         if (val)
             meSkipState = flag == 0;
     }
@@ -3573,7 +3573,7 @@ extern "C" bool cKeyboardPopup_handleMovementUpFromLast(cKeyboardPopup* self, in
  *
  * @param bControllerInput  nonzero for a move from the controller (On Tour bControllerInput); 0 for the internal repeat
  */
-void cKeyboardPopup::kbMoveUp(int bControllerInput)
+void cKeyboardPopup::kbMoveUp(bool bControllerInput)
 {
     bool capsOn = mbCapsOn != 0;
     int flag;
@@ -3627,7 +3627,7 @@ void cKeyboardPopup::kbMoveUp(int bControllerInput)
     if (allowSelection(miCurrentKey, &val)) {
         meSkipState = eKeyStateType_Both;
     } else {
-        kbMoveUp(0);
+        kbMoveUp(false);
         if (val)
             meSkipState = flag == 0;
     }
@@ -3653,7 +3653,7 @@ extern "C" bool cKeyboardPopup_handleMovementDownToLast(cKeyboardPopup* self, in
  *
  * @param bControllerInput  nonzero for a move from the pad (not a recursive skip)
  */
-void cKeyboardPopup::kbMoveDown(int bControllerInput)
+void cKeyboardPopup::kbMoveDown(bool bControllerInput)
 {
     bool capsOn = mbCapsOn != 0;
     int flag;
@@ -3705,7 +3705,7 @@ void cKeyboardPopup::kbMoveDown(int bControllerInput)
     if (allowSelection(miCurrentKey, &val)) {
         meSkipState = eKeyStateType_Both;
     } else {
-        kbMoveDown(0);
+        kbMoveDown(false);
         if (val)
             meSkipState = flag == 0;
     }
@@ -4116,7 +4116,7 @@ extern "C" int strlen(const char* s);
 extern "C" void memset(void* dst, int c, int n);
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-extern "C" bool cKeyboardPopup_getObjName(cKeyboardPopup* self, int key, char* out, int a3);
+extern "C" bool cKeyboardPopup_getObjName(cKeyboardPopup* self, int key, char* out, bool a3);
 extern "C" void cKeyboardPopup_AddCharacterEdit(cKeyboardPopup* self);
 extern "C" void cKeyboardPopup_handleQuickKeyPress(cKeyboardPopup* self, int digit);
 
@@ -4135,7 +4135,7 @@ extern "C" void cKeyboardPopup_handleQuickKeyPress(cKeyboardPopup* self, int dig
  * @param flag  nonzero to only refresh the screen without pressing (On Tour: bScreenUpdateOnly)
  */
 // Handles the currently selected key of the on-screen keyboard.
-void cKeyboardPopup::pressKey(int flag)
+void cKeyboardPopup::pressKey(bool flag)
 {
     int redo = 0;
     int moved;
@@ -4144,7 +4144,7 @@ void cKeyboardPopup::pressKey(int flag)
         if (key != eKeyboard_ENTER && key != eKeyboard_CLEAR) {
             mbClearOnFirst = 0;
             miCurrentKey = eKeyboard_CLEAR;
-            pressKey(0);
+            pressKey(false);
             redo = 1;
             miCurrentKey = key;
         }
@@ -4259,7 +4259,7 @@ void cKeyboardPopup::pressKey(int flag)
     redrawScreen();
     if (redo) {
         char name[32];
-        getObjName(eKeyboard_CLEAR, name, 1);
+        getObjName(eKeyboard_CLEAR, name, true);
         cUIThing* keyObj = mpScreen->getObjectByHashName(GetHashValue32(name));
         if (keyObj != 0) {
             // PORT: takes the address of a temporary (accepted by g++ 2.95); use a named local elsewhere.
@@ -4284,7 +4284,7 @@ extern "C" int strlen(const char* s);
  *
  * @param value  the character (On Tour char c)
  */
-void cKeyboardPopup::AddAsciiEdit(int value)
+void cKeyboardPopup::AddAsciiEdit(char value)
 {
     char asciiChar = value;
     char* buf = (char*)&mszEditString;
@@ -4388,7 +4388,7 @@ int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 struct cUIText;
 extern "C" void cKeyboardPopup_setPasswordText(cKeyboardPopup* self, char* str);
-extern "C" void cKeyboardPopup_updateViewable(cKeyboardPopup* self, int a1);
+extern "C" void cKeyboardPopup_updateViewable(cKeyboardPopup* self, bool a1);
 extern "C" void cKeyboardPopup_updateCursor(cKeyboardPopup* self);
 
 /**
@@ -4396,7 +4396,7 @@ extern "C" void cKeyboardPopup_updateCursor(cKeyboardPopup* self);
  *
  * @param bDropFromRight  passed to cKeyboardPopup_updateViewable(): trim the visible part from the right
  */
-void cKeyboardPopup::updateEdit(int bDropFromRight)
+void cKeyboardPopup::updateEdit(bool bDropFromRight)
 {
     updateViewable(bDropFromRight);
     cUIText* text = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("EnterValue"));
@@ -4444,7 +4444,7 @@ struct cFont_CC8D8 {
 // The body uses the incoming pointer directly (as `this` would be): a
 // separate `self` local leaves a copy in the entry block that changes
 // GCSE's expression numbering.
-void cKeyboardPopup::updateViewable(int bDropFromRight)
+void cKeyboardPopup::updateViewable(bool bDropFromRight)
 {
     cUIThing* pCursor;
     if (strlen(mszEditString) != 0) {
@@ -4649,7 +4649,7 @@ void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __a
  *
  * @param str  NUL-terminated unicode label text
  */
-void cKeyboardPopup::setStatic(unsigned short* str)
+void cKeyboardPopup::setStatic(const unsigned short* str)
 {
     if (mpScreen == 0) {
         void* oldStatic = mpustrStatic;
@@ -4684,10 +4684,10 @@ extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
  *
  * @param id  string id (hash of the text's key)
  */
-void cKeyboardPopup::setStatic1(int id)
+void cKeyboardPopup::setStatic1(unsigned int id)
 {
     if (mpScreen == 0) {
-        muiStatic = (unsigned int)id;
+        muiStatic = id;
     } else {
         cUIText* text = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("StaticValue"));
         if (text != 0) {
@@ -4758,7 +4758,7 @@ INCLUDE_ASM("fe/fepopup", cKeyboardPopup_getObjName);
  * @param shifted  nonzero for the cursor object's name (On Tour: bCursor), 0 for the key's
  * @return false for a gap in the layout (character '*'), else true
  */
-bool cKeyboardPopup::getObjName(int key, char* out, int shifted)
+bool cKeyboardPopup::getObjName(int key, char* out, bool shifted)
 {
     char num[16];
     char ch[2];
@@ -4844,7 +4844,7 @@ extern void* Keyboard;
  * @param first  nonzero on the first call (On Tour: bFirstTime)
  * @return always 1 (the transition finishes at once)
  */
-bool cKeyboardPopup::onGainTransition(int first)
+bool cKeyboardPopup::onGainTransition(bool first)
 {
     if (first) {
         char buf[16];
@@ -4925,7 +4925,7 @@ bool cKeyboardPopup::onGainTransition(int first)
             setInputText(mszEditString);
         }
         if ((int)muiStatic != 0) {
-            setStatic1((int)muiStatic);
+            setStatic1(muiStatic);
             muiStatic = (unsigned int)0;
         } else if (mpustrStatic != 0) {
             setStatic(mpustrStatic);
@@ -4979,7 +4979,7 @@ void cKeyboardPopup::redrawScreen()
     }
     ch[1] = 0;
     for (int i = 0; i < 84; i++) {
-        if (!getObjName(i, name, 0)) {
+        if (!getObjName(i, name, false)) {
             continue;
         }
         cUIText* text = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32(name));
@@ -5011,7 +5011,7 @@ void cKeyboardPopup::redrawScreen()
                 }
             }
         }
-        getObjName(i, name, 1);
+        getObjName(i, name, true);
         cUIThing* uiObj = mpScreen->getObjectByHashName(GetHashValue32(name));
         if (uiObj != 0) {
             if (meType == eKeyboardType_Compact) {
@@ -5030,7 +5030,7 @@ void cKeyboardPopup::redrawScreen()
             }
         }
     }
-    getObjName(miCurrentKey, name, 1);
+    getObjName(miCurrentKey, name, true);
     cUIThing* uiObj = mpScreen->getObjectByHashName(GetHashValue32(name));
     if (uiObj != 0) {
         uiObj->setColour(*(const tARGB*)gtSelectedKey);
@@ -5165,7 +5165,7 @@ bool cKeyboardPopup::onInputBegin(cUIInput* ev)
         char name[32];
         int changed = 0;
         int sound = 1;
-        getObjName(miCurrentKey, name, 1);
+        getObjName(miCurrentKey, name, true);
         {
             cUIThing* textObj = mpScreen->getObjectByHashName(GetHashValue32(name));
             if (textObj != 0) {
@@ -5174,19 +5174,19 @@ bool cKeyboardPopup::onInputBegin(cUIInput* ev)
         }
         if (ev->isLeft()) {
             changed = 1;
-            kbMoveLeft(1);
+            kbMoveLeft(true);
         } else if (ev->isRight()) {
             changed = 1;
-            kbMoveRight(1);
+            kbMoveRight(true);
         } else if (ev->isUp()) {
             changed = 1;
-            kbMoveUp(1);
+            kbMoveUp(true);
         } else if (ev->isDown()) {
             changed = 1;
-            kbMoveDown(1);
+            kbMoveDown(true);
         } else if (ev->isNext()) {
             changed = 1;
-            pressKey(0);
+            pressKey(false);
         } else if (ev->isOption()) {
             if (isOnK1CDB98()) {
                 if (SSXApp->Game == 0) {
@@ -5298,7 +5298,7 @@ bool cKeyboardPopup::onInputBegin(cUIInput* ev)
                 }
             }
         }
-        getObjName(miCurrentKey, name, 1);
+        getObjName(miCurrentKey, name, true);
         {
             cUIThing* textObj = mpScreen->getObjectByHashName(GetHashValue32(name));
             if (textObj != 0) {
@@ -5318,7 +5318,7 @@ bool cKeyboardPopup::onInputBegin(cUIInput* ev)
 //100%
 INCLUDE_ASM("fe/fepopup", cKeyboardPopup_fillSelectableKeys);
 #ifdef SKIP_ASM
-extern "C" void cKeyboardPopup_setIncludeQuickKeyRow(cKeyboardPopup* self, int a1);
+extern "C" void cKeyboardPopup_setIncludeQuickKeyRow(cKeyboardPopup* self, bool a1);
 extern "C" int strlen(const char* s);
 extern signed char cKeyboardPopup_m_KeyValues[];
 
@@ -5346,7 +5346,7 @@ void cKeyboardPopup::fillSelectableKeys()
             setIncludeKey(i, 1, eKeyStateType_Both);
         }
     }
-    setIncludeQuickKeyRow(0);
+    setIncludeQuickKeyRow(false);
 }
 #endif
 
@@ -5360,7 +5360,7 @@ INCLUDE_ASM("fe/fepopup", cKeyboardPopup_setIncludeKey);
  * @param bIncludeKey  nonzero to allow the key
  * @param mode  eKeyStateType: Reg (mbRegular), Alt (mbAlternate) or Both
  */
-void cKeyboardPopup::setIncludeKey(int i, int bIncludeKey, int mode)
+void cKeyboardPopup::setIncludeKey(int i, int bIncludeKey, eKeyStateType mode)
 {
     if (mode == eKeyStateType_Reg || mode == eKeyStateType_Both) {
         mbRegular[i] = bIncludeKey;
@@ -5386,7 +5386,7 @@ void cKeyboardPopup::setDisableShiftNumbers(bool on)
 {
     int i;
     for (i = 0xF; i < 25; i++) {
-        setIncludeKey(i, !on, 1);
+        setIncludeKey(i, !on, eKeyStateType_Alt);
     }
 }
 #endif
@@ -5402,11 +5402,11 @@ INCLUDE_ASM("fe/fepopup", cKeyboardPopup_setIncludeQuickKeyRow);
  *
  * @param included  nonzero to make the keys selectable
  */
-void cKeyboardPopup::setIncludeQuickKeyRow(int included)
+void cKeyboardPopup::setIncludeQuickKeyRow(bool included)
 {
     int i;
     for (i = 0; i < 0xE; i++) {
-        setIncludeKey(i, included, 2);
+        setIncludeKey(i, included, eKeyStateType_Both);
     }
 }
 #endif
@@ -5444,7 +5444,7 @@ INCLUDE_ASM("fe/fepopup", cKeyboardPopup_checkAndFixConflict);
 void cKeyboardPopup::checkAndFixConflict()
 {
     if (allowSelection(miCurrentKey, 0) == 0) {
-        kbMoveDown(0);
+        kbMoveDown(false);
     }
 }
 #endif

@@ -65,7 +65,7 @@ struct cFEStateStats : public cFEStateNet {
     virtual ~cFEStateStats();   // g++'s own symbol _$_13cFEStateStats (the retail label renamed)
     virtual void onCreateScreen() __asm__("cFEStateStats_onCreateScreen");
     virtual void onWidgetCreate(cUIThing* obj) __asm__("cFEStateStats_onWidgetCreate");
-    virtual bool onGainTransition(int bFirstTime) __asm__("cFEStateStats_onGainTransition");
+    virtual bool onGainTransition(bool bFirstTime) __asm__("cFEStateStats_onGainTransition");
     virtual void onUpdate() __asm__("cFEStateStats_onUpdate__FPv");
     virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigned int index)
         __asm__("cFEStateStats_onWidgetMenu");

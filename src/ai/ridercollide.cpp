@@ -105,13 +105,13 @@ static inline int WinsTie_4E70(const tIntersectInfo& h, const tIntersectInfo& pi
  * @param out  receives the chosen hit
  * @return the chosen hit's distance, or -1.0 when nothing was hit
  */
-float cRider::objectIntersect(cWorldIntersectType* sc, tIntersectInfo* out)
+float cRider::objectIntersect(cWorldIntersectType& sc, tIntersectInfo& out)
 {
     // mVisitedIds is written as *(mVisitedIds + k): the subscript form keeps &mVisitedIds in a register (retail
     // adds the index to this and stores at 0x5B8 off that).
     int nIds = 0;
     tIntersectInfoCtor hits[64];
-    int n = mOverlapList->staticObjectIntersect(sc, hits, 64, 0);
+    int n = mOverlapList->staticObjectIntersect(sc, hits, 64, false);
     PC_HOOK(track_object_hits, this, hits, n);  // PC: Tricky's Cracked panes read every hit (pc/tracks/hits.cpp)
     PC_HOOK(jam_object_hits, this, hits, &n);   // PC: a Jam rider's own taken pickups are not hit (pc/net/jampickups)
     if (n == 0)
@@ -119,7 +119,7 @@ float cRider::objectIntersect(cWorldIntersectType* sc, tIntersectInfo* out)
     if (hits[0].Inst)
         *(mVisitedIds + nIds++) = hits[0].Inst->m_RID;
     int best = 0;
-    float hgt = sc->GetIdealParam();
+    float hgt = sc.GetIdealParam();
     float bestD = AbsF(hits[0].Iparam - hgt);
     int bestWall = IsWall_4E70(hits[0]);
     int bestFacing = Facing_4E70(this, hits[0]);
@@ -162,7 +162,7 @@ float cRider::objectIntersect(cWorldIntersectType* sc, tIntersectInfo* out)
                 best = i;
         }
     }
-    *out = hits[best];
+    out = hits[best];
     if (n >= 2) {
         t4Vector sum = t4vect_Zero_4E70;
         for (int k = 0; k < n; k++) {
@@ -171,12 +171,12 @@ float cRider::objectIntersect(cWorldIntersectType* sc, tIntersectInfo* out)
         }
         float len = Vec4Length(sum);
         if (len > 0.001f)
-            out->Inorm = Vec4DivNoClobber(sum, len);
+            out.Inorm = Vec4DivNoClobber(sum, len);
     }
     *(mVisitedIds + nIds) = 0xFFFFFFFF;
-    if (out->Inst && out->Inst->m_pActiveNode)
-        out->Inst->m_pActiveNode->updateIntersectInfo(*out);
-    return out->Iparam;
+    if (out.Inst && out.Inst->m_pActiveNode)
+        out.Inst->m_pActiveNode->updateIntersectInfo(out);
+    return out.Iparam;
 }
 #endif
 
@@ -519,7 +519,7 @@ void cRider::doObjectCollision(tInstanceRecord* obj, tCollideInfo* info, tInters
             vn = 0.0f;
         bounce = vn + Clamp_57B8(grip * vn, kph2cps(2.0f), kph2cps(50.0f));
         if (getMotionState() == MS_Ground)
-            turnFromCollision(hit);
+            turnFromCollision(*hit);
         updateOrientationImplicit();
     } else {
         float inv = 1.0f / (100.0f / bounce + 1.0f);
@@ -555,10 +555,10 @@ void cRider::doObjectCollision(tInstanceRecord* obj, tCollideInfo* info, tInters
         if (mRiderAnim->getCurrentAnimID(2) != kAID_IntoAir || mRiderAnim->getCurrentAnimFramePercent(2) > 0.2f) {
             mSurfaceType = 0;
             flagEventLand(0, 0, 0, hit, speed);
-            mMetrix->evTakeoff(IsRidingFakie != IsGoofyStance, 0);
+            mMetrix->evTakeoff(IsRidingFakie != IsGoofyStance, false);
             setControlState(CS_Void);
             setControlState(CS_Spin);
-            mRiderAnim->play(kAID_IntoAir, 1, -1.0f);
+            mRiderAnim->play(kAID_IntoAir, true, -1.0f);
         }
         t4Vector* pos = getPosition();
         t4Vector* vel = getVelocity();
@@ -630,7 +630,7 @@ void cRider::reactToCollision(tCollideInfo* info, int id)
     mImpulse = info->Reflect;
     if (id != eST_Undefined) {
         if (SSXApp_5D98->matList->getMat(id)->fatal != 0) {
-            checkForReset(0, 1);
+            checkForReset(0, eAR_ResetSurface);
             return;
         }
     }
@@ -770,13 +770,13 @@ INCLUDE_ASM("ai/ridercollide", cRider_moveFromCollision);
  *
  * @param offset  the offset
  */
-void cRider::moveFromCollision(const t4Vector* offset)
+void cRider::moveFromCollision(const t4Vector& offset)
 {
-    Vec4AddInPlaceSplitNoReorder(mPosition, *offset);
-    Vec4AddInPlaceSplitNoReorder(mModelOffset, *offset);
-    mSphereTree->ApplyOffset((t4Vector*)offset);
-    Vec4AddInPlaceSplitNoReorder(mBoundsMin, *offset);
-    Vec4AddInPlaceSplitNoReorder(mBoundsMax, *offset);
+    Vec4AddInPlaceSplitNoReorder(mPosition, offset);
+    Vec4AddInPlaceSplitNoReorder(mModelOffset, offset);
+    mSphereTree->ApplyOffset(offset);
+    Vec4AddInPlaceSplitNoReorder(mBoundsMin, offset);
+    Vec4AddInPlaceSplitNoReorder(mBoundsMax, offset);
 }
 #endif
 
@@ -931,9 +931,9 @@ static inline void Rotate_65B0(cRider* self, const t4VectorInitW& axis, float an
  *
  * @param hitInfo  the hit
  */
-void cRider::turnFromCollision(tIntersectInfo* hitInfo)
+void cRider::turnFromCollision(const tIntersectInfo& hitInfo)
 {
-    t4VectorInitW n = Norm_65B0(Cross_65B0(Up_65B0(this), hitInfo->Inorm));
+    t4VectorInitW n = Norm_65B0(Cross_65B0(Up_65B0(this), hitInfo.Inorm));
     t4VectorInitW inPlaneDir = Cross_65B0(Up_65B0(this), n);
     float x = Vec4Dot(Fwd_65B0(this), inPlaneDir);
     float y = Vec4Dot(Fwd_65B0(this), n);
@@ -1079,7 +1079,7 @@ static inline t4VectorInitW AxisAngle_6848(const t4Vector& axis, float angle)
 bool cRider::checkRailBoardCollisions()
 {
     tIntersectInfo land;
-    if (!isRailLandSuccess(&land))
+    if (!isRailLandSuccess(land))
         return false;
     float vn = Vec4Dot(mVelocity, land.Inorm);
     if (vn < 0.0f) {
@@ -1155,9 +1155,9 @@ bool cRider::checkRailBoardCollisions()
         int kind = PRESS_TYPE(this);
         if (kind != 0) {
             if (kind == kPM_Nose)
-                mRiderAnim->play(kAID_NoseLand, 0, -1.0f);
+                mRiderAnim->play(kAID_NoseLand, false, -1.0f);
             else
-                mRiderAnim->play(kAID_TailLand, 0, -1.0f);
+                mRiderAnim->play(kAID_TailLand, false, -1.0f);
             setControlState(CS_BoardPress);
         } else {
             mRiderHandler->playGainFocusAnim(fall);
@@ -1181,7 +1181,7 @@ bool cRider::checkRailBoardCollisions()
         }
         doRailslideModeOrientation();
     }
-    mRiderHandler->setCrookedAngle(&land.Inorm);
+    mRiderHandler->setCrookedAngle(land.Inorm);
     return true;
 }
 
@@ -1255,7 +1255,7 @@ bool cRider::checkRailBodyCollisions()
         return false;
     }
     tIntersectInfo land;
-    if (isRailLandSuccess(&land)) {
+    if (isRailLandSuccess(land)) {
         return false;
     }
     float vn = Vec4Dot(mVelocity, hit.Inorm);
@@ -1301,7 +1301,7 @@ bool cRider::checkRailBodyCollisions()
     }
     if (getMotionState() == MS_Ground) {
         hit.Inorm = off;
-        turnFromCollision(&hit);
+        turnFromCollision(hit);
         updateOrientationImplicit();
     }
     reactToCollision(&info, hit.Stype);
@@ -1569,7 +1569,7 @@ void cRider::checkOpponentCollisions()
             orec->OverlapTick = AITick();
             t4Vector dir;
             t4Vector pos;
-            if (mSphereTree->IsRiderCollision(other->mSphereTree, &dir, &pos)) {
+            if (mSphereTree->IsRiderCollision(*other->mSphereTree, dir, pos)) {
                 float omass = other->getMass();
                 t4Vector selfPush = dir * -0.55f;
                 t4Vector otherPush = dir * 0.55f;
@@ -1772,9 +1772,9 @@ void cRider::doBump(tCollideInfo* info, int flag)
     int played = 0;
     float frontDot = Vec4Dot(Get_8388((char*)&mMatrix.row[1]), ((const tCollideInfo*)info)->Reflect);
     if (frontDot > 0.70710677f) {
-        mRiderAnim->play(kAID_BumpFromBehind, 0, -1.0f);
+        mRiderAnim->play(kAID_BumpFromBehind, false, -1.0f);
     } else if (frontDot < -0.70710677f) {
-        mRiderAnim->play(kAID_BumpFromFront, 0, -1.0f);
+        mRiderAnim->play(kAID_BumpFromFront, false, -1.0f);
     } else {
         float side = Vec4Dot(Get_8388((char*)&mMatrix), ((const tCollideInfo*)info)->Reflect);
         if (IsRidingFakie)
@@ -1790,10 +1790,10 @@ void cRider::doBump(tCollideInfo* info, int flag)
                 else
                     mSpinRate += ((int)((unsigned int)AIrand() % 5) - 2) * 3.1415927f;
             }
-            mRiderAnim->play(side < 0.0f ? kAID_BumpHardFromTS : kAID_BumpHardFromHS, 0, -1.0f);
+            mRiderAnim->play(side < 0.0f ? kAID_BumpHardFromTS : kAID_BumpHardFromHS, false, -1.0f);
             played = 1;
         } else {
-            mRiderAnim->play(side < 0.0f ? kAID_BumpFromTS : kAID_BumpFromHS, 0, -1.0f);
+            mRiderAnim->play(side < 0.0f ? kAID_BumpFromTS : kAID_BumpFromHS, false, -1.0f);
         }
     }
     if (flag)
@@ -1939,7 +1939,7 @@ static inline t4VectorInit Fwd_86B8(const sAnimModelBone* n)
  * @param dir  the rail direction
  * @return true when the board reaches the rail, else false
  */
-bool cRider::isRailBoardIntersect(t4Vector* tgt, t4Vector* dir)
+bool cRider::isRailBoardIntersect(const t4Vector& tgt, const t4Vector& dir)
 {
     sAnimModelBone* n = &(mAnimModel->bones)[mBoneBoardRoot];
     const t4Vector& fwd = Fwd_86B8(n);
@@ -1951,18 +1951,18 @@ bool cRider::isRailBoardIntersect(t4Vector* tgt, t4Vector* dir)
         farR = Lerp_86B8(170.0f, 100.0f, blend);
     else
         farR = Lerp_86B8(170.0f, 50.0f, blend);
-    float proj = Vec4Dot(fwd, Sub_86B8(*tgt, pos));
+    float proj = Vec4Dot(fwd, Sub_86B8(tgt, pos));
     float lo = nearR - farR;
     float hi = farR - nearR;
-    t4VectorInit diff = Sub_86B8(Add_86B8(pos, Scale_86B8(fwd, Clamp_86B8(proj, lo, hi))), *tgt);
+    t4VectorInit diff = Sub_86B8(Add_86B8(pos, Scale_86B8(fwd, Clamp_86B8(proj, lo, hi))), tgt);
     if (Vec4Length(diff) <= nearR)
         return true;
-    float dd = Vec4Dot(*dir, fwd);
+    float dd = Vec4Dot(dir, fwd);
     float den = 1.0f - dd * dd;
     if (den < 0.001f)
         return false;
-    t4VectorInit relScaled = Div_86B8(Sub_86B8(pos, *tgt), den);
-    float along = Vec4Dot(relScaled, Sub_86B8(Scale_86B8(*dir, dd), fwd));
+    t4VectorInit relScaled = Div_86B8(Sub_86B8(pos, tgt), den);
+    float along = Vec4Dot(relScaled, Sub_86B8(Scale_86B8(dir, dd), fwd));
     t4VectorInit probePos = Add_86B8(pos, Scale_86B8(fwd, Clamp_86B8(along, lo, hi)));
     tIntersectInfo hit;
     if (!mOverlapList->splineIntersect(&probePos, (tIntersectInfo*)&hit.Ipos, 1, 300.0f))
@@ -1993,17 +1993,17 @@ extern "C" int cRider_isRailBoardIntersect(void*, t4Vector*, t4Vector*);
  * @param hit  receives the rail intersection (Ipos; Inorm is the rail direction)
  * @return nonzero when the board lands on the rail
  */
-int cRider::isRailLandSuccess(tIntersectInfo* hit)
+int cRider::isRailLandSuccess(tIntersectInfo& hit)
 {
     if (getMotionState() != MS_Ground && getMotionState() != MS_Air)
         return 0;
     sAnimModelBone* boardRoot = &mAnimModel->bones[mBoneBoardRoot];
     t4Vector boardCenter = Vec4Add(boardRoot->pos, *(&mModelOffset));
-    if (!mOverlapList->splineIntersect(&boardCenter, (tIntersectInfo*)&hit->Ipos, 1, 300.0f))
+    if (!mOverlapList->splineIntersect(&boardCenter, (tIntersectInfo*)&hit.Ipos, 1, 300.0f))
         return 0;
     float spd = Vec4Length(*(&mVelocity));
     if (0.001f < spd) {
-        t4Vector toRail = Vec4SubNoClobber(hit->Ipos, boardCenter);
+        t4Vector toRail = Vec4SubNoClobber(hit.Ipos, boardCenter);
         if (Vec4Dot(toRail, *(&mVelocity)) < spd * -0.2f)
             return 0;
     }
@@ -2016,7 +2016,7 @@ int cRider::isRailLandSuccess(tIntersectInfo* hit)
         if (!mRiderAnim->getCurrentAnimSequence(2)->Events.isSet1(2))
             return 0;
     }
-    return isRailBoardIntersect(&hit->Ipos, &hit->Inorm);
+    return isRailBoardIntersect(hit.Ipos, hit.Inorm);
 }
 #endif
 
@@ -2032,7 +2032,7 @@ INCLUDE_ASM("ai/ridercollide", cRider_isIntersecting);
  * @param instance  the instance
  * @return true when the id is listed, else false
  */
-bool cRider::isIntersecting(tInstanceRecord* instance)
+bool cRider::isIntersecting(tInstanceRecord* instance) const
 {
     int i = 0;
     if (~mVisitedIds[0]) {

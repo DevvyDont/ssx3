@@ -131,7 +131,7 @@ INCLUDE_ASM("intersect/riderspheretree", cRiderSphereTree_Init);
  * @param user    bone of the bounding sphere (On Tour _boundBone)
  * @param radius  radius of the bounding sphere
  */
-void cRiderSphereTree::Init(tPose* poses, int n, int* ids, float* radii, int user, float radius)
+void cRiderSphereTree::Init(tPose* poses, int n, const int* ids, const float* radii, int user, float radius)
 {
     sphMask = 0xFFFFFFFF;
     listLen = n;
@@ -191,14 +191,14 @@ INCLUDE_ASM("intersect/riderspheretree", cRiderSphereTree_Update);
  * @param center  the bounding sphere's centre (On Tour boundCenter)
  * @param radius  its radius (On Tour boundRadius)
  */
-void cRiderSphereTree::Update(int n, t4Vector* pos, float* radii, t4Vector* center, float radius)
+void cRiderSphereTree::Update(int n, const t4Vector* pos, const float* radii, const t4Vector& center, float radius)
 {
     listLen = n;
     for (int i = 0; i < listLen; i++) {
         sphList[i].cen = pos[i];
         sphList[i].rad = radii[i];
     }
-    boundCen = *center;
+    boundCen = center;
     boundRad = radius;
 }
 #endif
@@ -227,7 +227,7 @@ void cRiderSphereTree::Update1()
 INCLUDE_ASM("intersect/riderspheretree", cRiderSphereTree_ApplyOffset);
 #ifdef SKIP_ASM
 // PORT: PS2-only VU0 inline asm; the PC port needs a C fallback (4 float adds).
-static inline void sphereVecAdd(t4Vector* dst, t4Vector* v)
+static inline void sphereVecAdd(t4Vector* dst, const t4Vector* v)
 {
 #if EE_INLINE_ASM
     __asm__(
@@ -257,11 +257,11 @@ static inline void sphereVecAdd(t4Vector* dst, t4Vector* v)
  * @param offset  the offset to add (On Tour offset)
  */
 // boundCen += *offset, then every sphere's cen += *offset
-void cRiderSphereTree::ApplyOffset(t4Vector* offset)
+void cRiderSphereTree::ApplyOffset(const t4Vector& offset)
 {
-    sphereVecAdd(&boundCen, offset);
+    sphereVecAdd(&boundCen, &offset);
     for (int i = 0; i < listLen; i++) {
-        sphereVecAdd(&sphList[i].cen, offset);
+        sphereVecAdd(&sphList[i].cen, &offset);
     }
 }
 #endif
@@ -326,13 +326,13 @@ struct tScaledVector : t4Vector {
  * @param mat  the transform (On Tour const t4Matrix& mat)
  * @param scale  uniform scale applied after the transform
  */
-void cRiderSphereTree::ApplyTransform(t4Matrix* mat, float scale)
+void cRiderSphereTree::ApplyTransform(const t4Matrix& mat, float scale)
 {
     tUniformScale sc(scale);
-    boundCen = tScaledVector(mtxMulVec_9B90(mat->row, &boundCen), sc);
+    boundCen = tScaledVector(mtxMulVec_9B90(mat.row, &boundCen), sc);
     boundRad = boundRad * scale;
     for (int i = 0; i < listLen; i++) {
-        sphList[i].cen = tScaledVector(mtxMulVec_9B90(mat->row, &sphList[i].cen), sc);
+        sphList[i].cen = tScaledVector(mtxMulVec_9B90(mat.row, &sphList[i].cen), sc);
         sphList[i].rad = sphList[i].rad * scale;
     }
 }
@@ -463,11 +463,11 @@ static inline sSphereV4_9DC8 Add_9DC8(const sSphereV4_9DC8& a, const sSphereV4_9
  * @param mnp   out: the box minimum
  * @param mxp   out: the box maximum
  */
-void cRiderSphereTree::GetMaskBoundBox(t4Vector* mnp, t4Vector* mxp)
+void cRiderSphereTree::GetMaskBoundBox(t4Vector& mnp, t4Vector& mxp) const
 {
     sSphereBox_9DC8* node = (sSphereBox_9DC8*)this;
-    sSphereV4_9DC8* mn = (sSphereV4_9DC8*)mnp;
-    sSphereV4_9DC8* mx = (sSphereV4_9DC8*)mxp;
+    sSphereV4_9DC8* mn = (sSphereV4_9DC8*)&mnp;
+    sSphereV4_9DC8* mx = (sSphereV4_9DC8*)&mxp;
     *mn = sSphereV4_9DC8(1.0e10f, 1.0e10f, 1.0e10f, 1.0f);
     *mx = sSphereV4_9DC8(-1.0e10f, -1.0e10f, -1.0e10f, 1.0f);
     if (node->mask == 0) {
@@ -510,35 +510,35 @@ INCLUDE_ASM("intersect/riderspheretree", cRiderSphereTree_IsRiderCollision);
  * @param outB  out: the contact point (On Tour loc)
  * @return true on contact, else false
  */
-bool cRiderSphereTree::IsRiderCollision(cRiderSphereTree* nodeB, t4Vector* outA, t4Vector* outB)
+bool cRiderSphereTree::IsRiderCollision(const cRiderSphereTree& nodeB, t4Vector& outA, t4Vector& outB)
 {
     t4Vector delta;
     float sum;
     float ss;
     float dd;
-    sum = nodeB->boundRad + boundRad;
-    delta = Vec4Sub(nodeB->boundCen, boundCen);
+    sum = nodeB.boundRad + boundRad;
+    delta = Vec4Sub(nodeB.boundCen, boundCen);
     ss = sum * sum;
     dd = Vec4Dot(delta, delta);
     if (ss < dd)
         return false;
     for (int i = 0; i < listLen; i++) {
-        sum = nodeB->boundRad + sphList[i].rad;
-        delta = Vec4Sub(nodeB->boundCen, sphList[i].cen);
+        sum = nodeB.boundRad + sphList[i].rad;
+        delta = Vec4Sub(nodeB.boundCen, sphList[i].cen);
         ss = sum * sum;
         dd = Vec4Dot(delta, delta);
         if (ss < dd)
             continue;
-        for (int j = 0; j < nodeB->listLen; j++) {
-            sum = nodeB->sphList[j].rad + sphList[i].rad;
-            delta = Vec4Sub(nodeB->sphList[j].cen, sphList[i].cen);
+        for (int j = 0; j < nodeB.listLen; j++) {
+            sum = nodeB.sphList[j].rad + sphList[i].rad;
+            delta = Vec4Sub(nodeB.sphList[j].cen, sphList[i].cen);
             ss = sum * sum;
             dd = Vec4Dot(delta, delta);
             if (!(ss < dd)) {
                 t4Vector n = Vec4Normalize(delta);
                 float overlap = sum - SqrtF(dd);
-                *outA = Vec4Scale(n, overlap);
-                *outB = Vec4Sub(sphList[i].cen, Vec4Scale(n, sphList[i].rad - overlap));
+                outA = Vec4Scale(n, overlap);
+                outB = Vec4Sub(sphList[i].cen, Vec4Scale(n, sphList[i].rad - overlap));
                 return true;
             }
         }
@@ -1001,7 +1001,8 @@ extern "C" bool cRiderSphereTree_Is2SidedTriCollision_impl(sNode_AA28* self, sV_
 //100%
 INCLUDE_ASM("intersect/riderspheretree", cRiderSphereTree_IsBoxCollision);
 #ifdef SKIP_ASM
-extern "C" bool gIsBoxSphereInt(void* a, void* b, void* center, void* box, void* boxMin, void* boxMax, float radius);
+extern "C" bool gIsBoxSphereInt(const void* a, const void* b, const void* center, void* box, void* boxMin,
+                                void* boxMax, float radius);
 
 struct sSphereHit_B2B8 {
     char pad_0x00[0x10];
@@ -1026,14 +1027,15 @@ struct sSphereHit_B2B8 {
  * @param hit  out: the contact point (On Tour loc)
  * @return true on contact, else false
  */
-bool cRiderSphereTree::IsBoxCollision(t3Vector* boxMin, t3Vector* boxMax, t4Vector* outPos, tIntersectInfo* hit)
+bool cRiderSphereTree::IsBoxCollision(const t3Vector& boxMin, const t3Vector& boxMax, t4Vector* outPos,
+                                      tIntersectInfo* hit)
 {
     sSphereHit_B2B8* self = (sSphereHit_B2B8*)this;
     t4Vector* outNormal = (t4Vector*)hit;
     t4Vector normal;
     t4Vector dir;
     float dist;
-    if (gIsBoxSphereInt(boxMin, boxMax, &self->center, &normal, &dir, &dist, self->radius) == 0) {
+    if (gIsBoxSphereInt(&boxMin, &boxMax, &self->center, &normal, &dir, &dist, self->radius) == 0) {
         return false;
     }
     if (self->mask == 0) {
@@ -1044,7 +1046,7 @@ bool cRiderSphereTree::IsBoxCollision(t3Vector* boxMin, t3Vector* boxMax, t4Vect
     float best = -1.0f;
     for (int i = 0; i < self->count; i++) {
         if (self->mask & (1 << i)) {
-            if (gIsBoxSphereInt(boxMin, boxMax, &self->center, &normal, &dir, &dist, self->radius) && best < dist) {
+            if (gIsBoxSphereInt(&boxMin, &boxMax, &self->center, &normal, &dir, &dist, self->radius) && best < dist) {
                 *outPos = Vec4Scale(dir, dist);
                 *outNormal = normal;
                 best = dist;
@@ -1715,7 +1717,7 @@ INCLUDE_ASM("intersect/riderspheretree", SphereTree_GetRadius);
  *
  * @return the radius
  */
-float SphereTree::GetRadius()
+float SphereTree::GetRadius() const
 {
     tSphTreeInfo* tree = treeInfo;
     void* levels = tree->levels;
@@ -1738,7 +1740,7 @@ struct sSphereRadius12 {
  *
  * @return the resolution
  */
-float SphereTree::GetResolution()
+float SphereTree::GetResolution() const
 {
     tSphTreeInfo* treeInfo = this->treeInfo;
     int idx = treeInfo->depth;
@@ -1955,13 +1957,13 @@ extern "C" bool SphereTree_isSphereCollision(SphereTree* self, t4Vector* a1, flo
  * @param outContact  out: the contact point (On Tour loc)
  * @return 1 on contact, else 0
  */
-int SphereTree::IsSphereCollision(t4Vector* spherePos, float sphereRadius, t4Vector* outPush, t4Vector* outContact)
+int SphereTree::IsSphereCollision(t4Vector* spherePos, float sphereRadius, t4Vector& outPush, t4Vector& outContact)
 {
     tSphTreeInfo* tree = treeInfo;
     if (tree->isCompressed != 0) {
         treeInfo->bitTree = SphereTree_AllocBuf(tree);
     }
-    return isSphereCollision(spherePos, sphereRadius, (t4Vector*)&transCenter, 0, 0, outPush, outContact);
+    return isSphereCollision(spherePos, sphereRadius, (t4Vector*)&transCenter, 0, 0, &outPush, &outContact);
 }
 #endif
 
@@ -1983,13 +1985,13 @@ extern "C" bool SphereTree_isBoxCollision(SphereTree* self, t3Vector* a1, t3Vect
  * @param outNormal  out: the contact point (On Tour loc), despite the name
  * @return 1 on contact, else 0
  */
-int SphereTree::IsBoxCollision(t3Vector* boxMin, t3Vector* boxMax, t4Vector* outPos, t4Vector* outNormal)
+int SphereTree::IsBoxCollision(const t3Vector& boxMin, const t3Vector& boxMax, t4Vector& outPos, t4Vector& outNormal)
 {
     tSphTreeInfo* tree = treeInfo;
     if (tree->isCompressed != 0) {
         treeInfo->bitTree = SphereTree_AllocBuf(tree);
     }
-    return isBoxCollision(boxMin, boxMax, (t4Vector*)&transCenter, 0, 0, outPos, outNormal);
+    return isBoxCollision(boxMin, boxMax, transCenter, 0, 0, outPos, outNormal);
 }
 #endif
 
@@ -2063,15 +2065,15 @@ extern "C" int SphereTree_checkTriCollision(void* self, void* a1, void* a2, void
  * @return true on contact
  */
 bool SphereTree::IsTriCollision(t4Vector* point1, t4Vector* point2, t4Vector* point3, t4Vector* uNorm,
-                               t4Vector* overlap, t4Vector* loc)
+                               t4Vector& overlap, t4Vector& loc)
 {
     tSphTreeInfo* treeInfo = this->treeInfo;
     if (treeInfo->isCompressed != 0) {
         this->treeInfo->bitTree = SphereTree_AllocBuf(treeInfo);
     }
-    populateSortAxis((t4Vector*)uNorm);
+    populateSortAxis(*uNorm);
     worstCase = 0.0f;
-    SphereTree_checkTriCollision(this, point1, point2, point3, uNorm, (char*)&transCenter, 0, 0, overlap, loc);
+    SphereTree_checkTriCollision(this, point1, point2, point3, uNorm, (char*)&transCenter, 0, 0, &overlap, &loc);
     if (worstCase < 0.0f) {
         return true;
     }
@@ -2097,17 +2099,17 @@ extern "C" bool SphereTree_isTreeCollision(SphereTree* self, SphereTree* other, 
  * @param outContact  out: the contact point (On Tour loc)
  * @return 1 on contact, else 0
  */
-int SphereTree::IsTreeCollision(SphereTree* other, t4Vector* outPush, t4Vector* outContact)
+int SphereTree::IsTreeCollision(SphereTree& other, t4Vector& outPush, t4Vector& outContact)
 {
     tSphTreeInfo* tree = treeInfo;
     if (tree->isCompressed != 0) {
         treeInfo->bitTree = SphereTree_AllocBuf(tree);
     }
-    tree = (tSphTreeInfo*)((void*)other->treeInfo);
+    tree = (tSphTreeInfo*)((void*)other.treeInfo);
     if (tree->isCompressed != 0) {
-        other->treeInfo->bitTree = SphereTree_AllocBuf(tree);
+        other.treeInfo->bitTree = SphereTree_AllocBuf(tree);
     }
-    return isTreeCollision((SphereTree*)other, (t4Vector*)&transCenter, 0, 0, outPush, outContact);
+    return isTreeCollision((SphereTree*)&other, transCenter, 0, 0, outPush, outContact);
 }
 #endif
 
@@ -2146,8 +2148,8 @@ struct sSphereTreeInfo_CBF8 {
  * @param outContact  out: the contact point (On Tour loc)
  * @return true on contact, else false
  */
-bool SphereTree::isTreeCollision(SphereTree* other, t4Vector* posp, int depth, int base, t4Vector* outPush,
-                                t4Vector* outContact)
+bool SphereTree::isTreeCollision(SphereTree* other, const t4Vector& posp, int depth, int base, t4Vector& outPush,
+                                t4Vector& outContact)
 {
     SphereTree* self = this;
     t4Vector childPos;
@@ -2160,11 +2162,11 @@ bool SphereTree::isTreeCollision(SphereTree* other, t4Vector* posp, int depth, i
             float off = ((sSphereTreeInfo_CBF8*)self->treeInfo)->levels[depth + 1].offset;
             for (int i = 0; i < 8; i++) {
                 if ((mask >> i) & 1) {
-                    childPos = Vec4Add(*(t4Vector*)posp, Vec4Scale(self->axis[i], off));
+                    childPos = Vec4Add(posp, Vec4Scale(self->axis[i], off));
                     if (other->isSphereCollision((t4Vector*)(&childPos),
                             ((sSphereTreeInfo_CBF8*)self->treeInfo)->levels[depth].radius * self->scale,
-                            (t4Vector*)(&other->transCenter), 0, 0, outPush, outContact) &&
-                        self->isTreeCollision(other, (t4Vector*)(&childPos), depth + 1,
+                            (t4Vector*)(&other->transCenter), 0, 0, &outPush, &outContact) &&
+                        self->isTreeCollision(other, childPos, depth + 1,
                                 (i + 1) * ((sSphereTreeInfo_CBF8*)self->treeInfo)->levels[depth].stride + base,
                                 outPush, outContact)) {
                         return true;
@@ -2249,7 +2251,8 @@ bool SphereTree::isSphereCollision(t4Vector* spherePos, float sphereRadius, t4Ve
 //100%
 INCLUDE_ASM("intersect/riderspheretree", SphereTree_isBoxCollision);
 #ifdef SKIP_ASM
-extern "C" bool gIsBoxSphereInt(void* a, void* b, void* center, void* box, void* boxMin, void* boxMax, float radius);
+extern "C" bool gIsBoxSphereInt(const void* a, const void* b, const void* center, void* box, void* boxMin,
+                                void* boxMax, float radius);
 
 
 
@@ -2270,14 +2273,15 @@ extern "C" bool gIsBoxSphereInt(void* a, void* b, void* center, void* box, void*
  * @param outNormal  out: the contact point (On Tour loc), despite the name
  * @return true on contact, else false
  */
-bool SphereTree::isBoxCollision(t3Vector* boxMin, t3Vector* boxMax, t4Vector* pos, int depth, int base,
-                               t4Vector* outPos, t4Vector* outNormal)
+bool SphereTree::isBoxCollision(const t3Vector& boxMin, const t3Vector& boxMax, const t4Vector& pos, int depth,
+                                int base, t4Vector& outPos, t4Vector& outNormal)
 {
     SphereTree* self = this;
     t4Vector normal;
     t4Vector dir;
     float dist;
-    if (gIsBoxSphereInt(boxMin, boxMax, pos, &normal, &dir, &dist, (self->treeInfo->levels)[depth].radius * self->scale) == 0) {
+    if (gIsBoxSphereInt(&boxMin, &boxMax, &pos, &normal, &dir, &dist,
+                        (self->treeInfo->levels)[depth].radius * self->scale) == 0) {
         return false;
     }
     unsigned char mask = self->treeInfo->bitTree[base];
@@ -2285,8 +2289,8 @@ bool SphereTree::isBoxCollision(t3Vector* boxMin, t3Vector* boxMax, t4Vector* po
         float off = (self->treeInfo->levels)[depth + 1].cenOffset;
         for (int i = 0; i < 8; i++) {
             if ((mask >> i) & 1) {
-                t4Vector childPos = Vec4Add(*(t4Vector*)pos, Vec4Scale(self->axis[i], off));
-                if (self->isBoxCollision(boxMin, boxMax, (t4Vector*)(&childPos), depth + 1,
+                t4Vector childPos = Vec4Add(pos, Vec4Scale(self->axis[i], off));
+                if (self->isBoxCollision(boxMin, boxMax, childPos, depth + 1,
                         (i + 1) * (self->treeInfo->levels)[depth].indexOffset + base, outPos, outNormal)) {
                     return true;
                 }
@@ -2294,8 +2298,8 @@ bool SphereTree::isBoxCollision(t3Vector* boxMin, t3Vector* boxMax, t4Vector* po
         }
         return false;
     }
-    *(t4Vector*)outNormal = normal;
-    *(t4Vector*)outPos = Vec4Scale(dir, dist);
+    outNormal = normal;
+    outPos = Vec4Scale(dir, dist);
     return true;
 }
 #endif
@@ -2566,10 +2570,10 @@ extern "C" void BXSORT_shell(int n, int* keys, int* idx);
  *
  * @param vdir   the direction (On Tour norm)
  */
-void SphereTree::populateSortAxis(t4Vector* vdir)
+void SphereTree::populateSortAxis(const t4Vector& vdir)
 {
     SphereTree* self = this;
-    t4Vector* dir = (t4Vector*)vdir;
+    t4Vector* dir = (t4Vector*)&vdir;
     int keys[8];
     t4Vector scaledDir = Vec4ScaleNoClobber(*dir, -1000.0f);
     int i;
@@ -3414,7 +3418,7 @@ cWorldRider::cWorldRider(cRiderSphereTree* ast, bool isLow)
     origSt = ast;
     st = ast;
     mPrecision = isLow ? kIntPrecision_Low : kIntPrecision_Med;
-    ast->GetMaskBoundBox(&boxMin, &boxMax);
+    ast->GetMaskBoundBox(boxMin, boxMax);
     boxCenter = Vec4ScaleNoReorder(vecAdd_2F650(&boxMin, &boxMax), 0.5f);
 }
 #endif
@@ -3552,7 +3556,7 @@ void cWorldRider::Transform(const t4Matrix& mat, float scale)
     cRiderSphereTree* node = &localTree;
     node->operatorE(st);
     st = node;
-    node->ApplyTransform((t4Matrix*)&mat, scale);
+    node->ApplyTransform(mat, scale);
     isTransformed = 1;
 }
 #endif
@@ -3707,7 +3711,7 @@ INCLUDE_ASM("intersect/riderspheretree", cWorldRider_IsBoxInt);
  */
 int cWorldRider::IsBoxInt(const t3Vector& bMin, const t3Vector& bMax, tIntersectInfo* hit, int) const
 {
-    if (st->IsBoxCollision((t3Vector*)&bMin, (t3Vector*)&bMax, &(hit->Inorm), hit) != 0) {
+    if (st->IsBoxCollision(bMin, bMax, &(hit->Inorm), hit) != 0) {
         float len = Vec4Length((hit->Inorm));
         hit->Iparam = len;
         Vec4DivInPlace((hit->Inorm), len);
@@ -3873,8 +3877,8 @@ INCLUDE_ASM("intersect/riderspheretree", cWorldSphere_IsSphTreeInt);
  */
 int cWorldSphere::IsSphTreeInt(bxSphereTree* tree, tIntersectInfo* hit, int) const
 {
-    if (((SphereTree*)tree)->IsSphereCollision((t4Vector*)&cen, rad, (t4Vector*)(&(hit->Inorm)),
-            (t4Vector*)hit) != 0) {
+    if (((SphereTree*)tree)->IsSphereCollision((t4Vector*)&cen, rad, (hit->Inorm),
+            *(t4Vector*)hit) != 0) {
         float len = Vec4Length((hit->Inorm));
         hit->Iparam = len;
         Vec4DivInPlace((hit->Inorm), len);
@@ -3887,7 +3891,8 @@ int cWorldSphere::IsSphTreeInt(bxSphereTree* tree, tIntersectInfo* hit, int) con
 //100%
 INCLUDE_ASM("intersect/riderspheretree", cWorldSphere_IsBoxInt);
 #ifdef SKIP_ASM
-extern "C" bool gIsBoxSphereInt(void* a, void* b, void* center, void* box, void* boxMin, void* boxMax, float radius);
+extern "C" bool gIsBoxSphereInt(const void* a, const void* b, const void* center, void* box, void* boxMin,
+                                void* boxMax, float radius);
 
 /**
  * Collides the sphere with an axis-aligned box (gIsBoxSphereInt with the centre and radius).
@@ -3932,7 +3937,7 @@ bool cWorldSphere::IsTriInt(const t4Vector& vertA, const t4Vector& vertB, const 
                             t4Vector& outPos, t4Vector& outDir, float& outDist) const
 {
     float dist;
-    if (isIntersectingPlane(&plane, &vertA, &dist) == 0) {
+    if (isIntersectingPlane(plane, vertA, dist) == 0) {
         return false;
     }
     t4Vector hitPos = Vec4SubNoClobber(cen, Vec4ScaleNoClobber(plane, dist));
@@ -3943,7 +3948,7 @@ bool cWorldSphere::IsTriInt(const t4Vector& vertA, const t4Vector& vertB, const 
         outDist = rad - dist;
         return true;
     }
-    if (edgeSphereCollision(&vertA, &vertB, &vertC) == 0)
+    if (edgeSphereCollision(vertA, vertB, vertC) == 0)
         return false;
     outDir = plane;
     outDist = rad - dist;
@@ -3972,7 +3977,7 @@ bool cWorldSphere::Is2SidedTriInt(const t4Vector& vertA, const t4Vector& vertB, 
 {
     t4Vector newNorm = plane;
     float dist;
-    if (isIntersectingPlane(&plane, &vertA, &dist) == 0) {
+    if (isIntersectingPlane(plane, vertA, dist) == 0) {
         return false;
     }
     if (dist < 0.0f) {
@@ -3982,7 +3987,7 @@ bool cWorldSphere::Is2SidedTriInt(const t4Vector& vertA, const t4Vector& vertB, 
     t4Vector hitPos = Vec4SubNoClobber(cen, Vec4ScaleNoClobber(newNorm, dist));
     outPos = hitPos;
     if (gIsPointInsideTri_tol((t4Vector*)&vertA, (t4Vector*)&vertB, (t4Vector*)&vertC, &outPos,
-                              0.0001f) != 0 || edgeSphereCollision(&vertA, &vertB, &vertC) != 0) {
+                              0.0001f) != 0 || edgeSphereCollision(vertA, vertB, vertC) != 0) {
         outDir = newNorm;
         outDist = rad - dist;
         return true;
@@ -4088,13 +4093,13 @@ t4Vector closestPointOnLine_v(t4Vector* a, t4Vector* b, t4Vector* p) __asm__("cl
  * @return true when an edge is within the radius, else false
  */
 // does the sphere at self+0x60 (radius self+0x70) touch any edge of triangle a,b,c?
-bool cWorldSphere::edgeSphereCollision(const t4Vector* vert0, const t4Vector* vert1, const t4Vector* vert2) const
+bool cWorldSphere::edgeSphereCollision(const t4Vector& vert0, const t4Vector& vert1, const t4Vector& vert2) const
 {
     t4Vector pt;
     t4Vector tri[3];
-    tri[0] = *vert0;
-    tri[1] = *vert1;
-    tri[2] = *vert2;
+    tri[0] = vert0;
+    tri[1] = vert1;
+    tri[2] = vert2;
     for (int i = 0; i < 3; i++) {
         pt = closestPointOnLine_v(&tri[i], &tri[(i + 1) % 3], (t4Vector*)&cen);
         float dist = Vec4Length(Vec4SubNoClobberVolatile(cen, pt));
@@ -4121,11 +4126,11 @@ INCLUDE_ASM("intersect/riderspheretree", cWorldSphere_isIntersectingPlane);
  * @param out  out: the centre's signed distance (On Tour dist)
  * @return true when the sphere crosses the plane, else false
  */
-bool cWorldSphere::isIntersectingPlane(const t4Vector* plane, const t4Vector* point, float* out) const
+bool cWorldSphere::isIntersectingPlane(const t4Vector& plane, const t4Vector& point, float& out) const
 {
-    float planeConst = planeDistance((t4Vector*)plane, (t4Vector*)point);
-    float signedDist = Vec4Dot(*plane, cen) + planeConst;
-    *out = signedDist;
+    float planeConst = planeDistance((t4Vector*)&plane, (t4Vector*)&point);
+    float signedDist = Vec4Dot(plane, cen) + planeConst;
+    out = signedDist;
     return AbsF(signedDist) < rad;
 }
 #endif

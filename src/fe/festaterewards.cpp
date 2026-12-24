@@ -2472,7 +2472,7 @@ void cFEStateVideoPlayer::Start()
 {
     cAudioInterface_bxAudio()->PauseSong();
     mOptions.bSoundOn = 1;
-    mpMoviePlayer->init(&mOptions);
+    mpMoviePlayer->init(mOptions);
     mpMoviePlayer->asyncPlay();
     mRenderOnce = 0;
     mUpdatedOnce = 0;

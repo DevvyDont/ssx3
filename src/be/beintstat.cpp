@@ -48,7 +48,7 @@ extern tBEStatDefault cBELibrary_statDefault_getCollisionAttrib[] __asm__("cBELi
  * @param value  attribute level to use instead of the stored one, when positive (On Tour overrideAttribLevel)
  * @return the attribute level divided by the character's collision maximum
  */
-float cBEStatInterface::getCollisionAttrib(int rider, int value)
+float cBEStatInterface::getCollisionAttrib(int rider, int value) const
 {
     int profile = cBELibrary_getProfileIndex(rider);
     int charID = cBELibrary_getCharacterID(rider);
@@ -88,7 +88,7 @@ extern tBEStatDefault cBELibrary_statDefault_cBEStatInterface_getStrikingAttrib[
  * @param value  a level that overrides the rider's own when positive (On Tour overrideAttribLevel)
  * @return the striking attribute, usually 0 to 1
  */
-float cBEStatInterface::getStrikingAttrib(int rider, int value)
+float cBEStatInterface::getStrikingAttrib(int rider, int value) const
 {
     int profile = cBELibrary_getProfileIndex(rider);
     int character = cBELibrary_getCharacterID(rider);
@@ -131,7 +131,7 @@ extern sCharStat_cBEStatInterface_getLandingAttrib cBELibrary_statDefault_cBESta
  * @param value  a level that overrides the rider's own when positive (On Tour overrideAttribLevel)
  * @return the landing attribute, usually 0 to 1
  */
-float cBEStatInterface::getLandingAttrib(int rider, int value)
+float cBEStatInterface::getLandingAttrib(int rider, int value) const
 {
     int profile = cBELibrary_getProfileIndex(rider);
     int character = cBELibrary_getCharacterID(rider);
@@ -176,7 +176,7 @@ extern sCharStat_cBEStatInterface_getBalanceAttrib cBELibrary_statDefault_cBESta
  * @param value  attribute level to use instead of the stored one, when positive (On Tour overrideAttribLevel)
  * @return the attribute level divided by the character's stability maximum
  */
-float cBEStatInterface::getBalanceAttrib(int rider, int value)
+float cBEStatInterface::getBalanceAttrib(int rider, int value) const
 {
     int profile = cBELibrary_getProfileIndex(rider);
     int charID = cBELibrary_getCharacterID(rider);
@@ -250,7 +250,7 @@ extern sCharStat_cBEStatInterface_getAccelerationAttrib cBELibrary_statDefault_c
  * @param value  attribute level to use instead of the stored one, when positive (On Tour overrideAttribLevel)
  * @return the attribute level divided by the character's acceleration maximum
  */
-float cBEStatInterface::getAccelerationAttrib(int rider, int value)
+float cBEStatInterface::getAccelerationAttrib(int rider, int value) const
 {
     int profile = cBELibrary_getProfileIndex(rider);
     int charID = cBELibrary_getCharacterID(rider);
@@ -294,7 +294,7 @@ extern sCharStat_cBEStatInterface_getSpeedAttrib cBELibrary_statDefault_cBEStatI
  * @param value  attribute level to use instead of the stored one, when positive (On Tour overrideAttribLevel)
  * @return the attribute level divided by the character's speed maximum
  */
-float cBEStatInterface::getSpeedAttrib(int rider, int value)
+float cBEStatInterface::getSpeedAttrib(int rider, int value) const
 {
     int profile = cBELibrary_getProfileIndex(rider);
     int charID = cBELibrary_getCharacterID(rider);
@@ -337,7 +337,7 @@ extern sCharStat_cBEStatInterface_getSpinAttrib cBELibrary_statDefault_cBEStatIn
  * @param value  a level that overrides the rider's own when positive (On Tour overrideAttribLevel)
  * @return the spin attribute, usually 0 to 1
  */
-float cBEStatInterface::getSpinAttrib(int rider, int value)
+float cBEStatInterface::getSpinAttrib(int rider, int value) const
 {
     int profile = cBELibrary_getProfileIndex(rider);
     int character = cBELibrary_getCharacterID(rider);
@@ -376,7 +376,7 @@ extern tBEStatDefault cBELibrary_statDefault_cBEStatInterface_getTrickAttrib[] _
  * @param value  a level that overrides the rider's own when positive (On Tour overrideAttribLevel)
  * @return the trick attribute, usually 0 to 1
  */
-float cBEStatInterface::getTrickAttrib(int rider, int value)
+float cBEStatInterface::getTrickAttrib(int rider, int value) const
 {
     int profile = cBELibrary_getProfileIndex(rider);
     int character = cBELibrary_getCharacterID(rider);
@@ -414,7 +414,7 @@ extern const sLevelTable_00149778 D_0045A2B0;
  * @param value  the trick's points (On Tour iPoints)
  * @return true when the points reach the threshold
  */
-bool cBEStatInterface::shouldCelebrateTrick(int rider, int value)
+bool cBEStatInterface::shouldCelebrateTrick(int rider, int value) const
 {
     if (cBENewPlayerInterface_isMissionMan(rider))
         return false;
@@ -621,7 +621,7 @@ void cBELibrary::loadData()
     int* grabPoints;
 
     cBELibrary_boltDB.load();
-    ((cBERewardDB*)cBELibrary_rewardDB)->init(0);
+    ((cBERewardDB*)cBELibrary_rewardDB)->init(false);
     memset(&cBELibrary_raceDB, 0, 76);
     for (i = 0; i < 6; i++) {
         cBELibrary_raceDB.playerID[i] = i;

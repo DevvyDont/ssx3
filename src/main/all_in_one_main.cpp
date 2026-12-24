@@ -1057,7 +1057,7 @@ void cFont::textf(float x, float y, const char* fmt, ...)
 {
     va_list ap;
     va_start(ap, fmt);
-    vtextf(fmt, ap, x, y);
+    vtextf(x, y, fmt, ap);
     va_end(ap);
 }
 #endif
@@ -1087,7 +1087,7 @@ void cFont::textf1(float posX, float posY, float sx, float sy, const char* fmt, 
     va_start(ap, fmt);
     Scale.x = BaseScale.x * sx;
     Scale.y = BaseScale.y * sy;
-    vtextf(fmt, ap, posX, posY);
+    vtextf(posX, posY, fmt, ap);
     Scale = BaseScale;
     va_end(ap);
 }
@@ -1110,7 +1110,7 @@ void cFont::centertextf(float x, float y, const char* fmt, ...)
 {
     va_list ap;
     va_start(ap, fmt);
-    vcentertextf(fmt, ap, x, y);
+    vcentertextf(x, y, fmt, ap);
     va_end(ap);
 }
 #endif
@@ -1132,7 +1132,7 @@ void cFont::righttextf(float x, float y, const char* fmt, ...)
 {
     va_list ap;
     va_start(ap, fmt);
-    vrighttextf(fmt, ap, x, y);
+    vrighttextf(x, y, fmt, ap);
     va_end(ap);
 }
 #endif
@@ -1353,7 +1353,7 @@ INCLUDE_ASM("main/all_in_one_main", cUILocaleInterface_setDisplayMode);
  *
  * @param mode  the new display mode, cUILocaleInterface::eDisplayMode
  */
-void cUILocaleInterface::setDisplayMode(signed char mode)
+void cUILocaleInterface::setDisplayMode(char mode)
 {
     mDisplayMode = mode;
     setTextNumCharFlag(mode == cUILocaleInterface::kDisplayNumChar);
@@ -1371,7 +1371,7 @@ INCLUDE_ASM("main/all_in_one_main", cUILocaleInterface_setLanguage);
  *
  * @param language  the language index
  */
-void cUILocaleInterface::setLanguage(signed char language)
+void cUILocaleInterface::setLanguage(char language)
 {
     mLanguage = language;
 }
@@ -1471,7 +1471,7 @@ INCLUDE_ASM("main/all_in_one_main", cFECustom_setProfileLaunchScreen);
  *
  * @param launchScreen  the value to store
  */
-void cFECustom::setProfileLaunchScreen(int launchScreen)
+void cFECustom::setProfileLaunchScreen(unsigned int launchScreen)
 {
     mProfileLaunchScreen = launchScreen;
 }
@@ -2220,7 +2220,7 @@ INCLUDE_ASM("main/all_in_one_main", cScreenKeyboard_setIncludeNumbers);
  *
  * @param includeNumbers  the new value
  */
-void cScreenKeyboard::setIncludeNumbers(int includeNumbers)
+void cScreenKeyboard::setIncludeNumbers(bool includeNumbers)
 {
     mIncludeNumbers = includeNumbers;
 }
@@ -2234,7 +2234,7 @@ INCLUDE_ASM("main/all_in_one_main", cScreenKeyboard_setIncludeShift);
  *
  * @param includeShift  the new value
  */
-void cScreenKeyboard::setIncludeShift(int includeShift)
+void cScreenKeyboard::setIncludeShift(bool includeShift)
 {
     mIncludeShift = includeShift;
 }
@@ -2248,7 +2248,7 @@ INCLUDE_ASM("main/all_in_one_main", cScreenKeyboard_setIncludeSpace);
  *
  * @param includeSpace  the new value
  */
-void cScreenKeyboard::setIncludeSpace(int includeSpace)
+void cScreenKeyboard::setIncludeSpace(bool includeSpace)
 {
     mIncludeSpace = includeSpace;
 }
@@ -2397,7 +2397,7 @@ extern "C" void cFEState__cFEState(cFEState* self) {
 //100%
 INCLUDE_ASM("main/all_in_one_main", cFEState_setControllerFilter);
 #ifdef SKIP_ASM
-extern "C" int cFECustom_getPlayerCtrlMask(int, signed char);
+extern "C" int cFECustom_getPlayerCtrlMask(int, char);
 
 /**
  * Narrows a front-end state's controller filter to the controllers no user claims.
@@ -2426,7 +2426,7 @@ void cFEState::setControllerFilter(signed char n)
 //100%
 INCLUDE_ASM("main/all_in_one_main", cFEState_setControllerMask);
 #ifdef SKIP_ASM
-extern "C" void cFECustom_setPlayerCtrlMask(int, signed char, int);
+extern "C" void cFECustom_setPlayerCtrlMask(int, char, unsigned char);
 
 /**
  * Gives one user one controller: sets the user's controller mask to the single bit for @p controllerNum.
@@ -2545,7 +2545,7 @@ INCLUDE_ASM("main/all_in_one_main", cPopupInfo_setPopupType);
  *
  * @param popupType  the type, an ePopupType: -1 entry box, 0 no buttons, 1..5 options
  */
-void cPopupInfo::setPopupType(int popupType)
+void cPopupInfo::setPopupType(ePopupType popupType)
 {
     meType = popupType;
 }
@@ -2601,7 +2601,7 @@ INCLUDE_ASM("main/all_in_one_main", cPopupInfo_setPassUpdate);
  *
  * @param passUpdate  non-zero to keep updating the parent state
  */
-void cPopupInfo::setPassUpdate(int passUpdate)
+void cPopupInfo::setPassUpdate(bool passUpdate)
 {
     mbPassUpdate = passUpdate;
 }
@@ -2689,7 +2689,7 @@ INCLUDE_ASM("main/all_in_one_main", cPopupInfo_setReceivePrevCommand);
  *
  * @param receivePrev  non-zero to receive the back command (clear() sets 1)
  */
-void cPopupInfo::setReceivePrevCommand(int receivePrev)
+void cPopupInfo::setReceivePrevCommand(bool receivePrev)
 {
     mbReceivePrev = receivePrev;
 }
@@ -2745,7 +2745,7 @@ INCLUDE_ASM("main/all_in_one_main", cPopupInfo_setBackgroundType);
  *
  * @param backgroundType  the background (0 online, 1 blue, 2 black)
  */
-void cPopupInfo::setBackgroundType(int backgroundType)
+void cPopupInfo::setBackgroundType(ePopupBackground backgroundType)
 {
     meBackgroundType = backgroundType;
 }
@@ -2885,7 +2885,7 @@ INCLUDE_ASM("main/all_in_one_main", cPopupInfo_setPopupMessage);
  *
  * @param message  the ASCII string
  */
-void cPopupInfo::setPopupMessage(int message)
+void cPopupInfo::setPopupMessage(unsigned int message)
 {
     mtMessage.ui = message;
     mtMessage.eType = 2;
@@ -2900,7 +2900,7 @@ INCLUDE_ASM("main/all_in_one_main", cPopupInfo_setPopupMessage1);
  *
  * @param message  the 16-bit string
  */
-void cPopupInfo::setPopupMessage1(int message)
+void cPopupInfo::setPopupMessage1(unsigned int message)
 {
     mtMessage.ui = message;
     mtMessage.eType = 1;
@@ -2915,7 +2915,7 @@ INCLUDE_ASM("main/all_in_one_main", cPopupInfo_setPopupMessage2);
  *
  * @param messageId  the text hash id
  */
-void cPopupInfo::setPopupMessage2(int messageId)
+void cPopupInfo::setPopupMessage2(unsigned int messageId)
 {
     mtMessage.ui = messageId;
     mtMessage.eType = 3;
@@ -2930,7 +2930,7 @@ INCLUDE_ASM("main/all_in_one_main", cPopupInfo_setPopupMessage3);
  *
  * @param src  the element to copy (tPopupElement)
  */
-void cPopupInfo::setPopupMessage3(tPopupElement* src)
+void cPopupInfo::setPopupMessage3(const tPopupElement* src)
 {
     mtMessage = *src;
 }
@@ -2958,7 +2958,7 @@ INCLUDE_ASM("main/all_in_one_main", cPopupInfo_setPopupTitle);
  *
  * @param title  the ASCII string
  */
-void cPopupInfo::setPopupTitle(int title)
+void cPopupInfo::setPopupTitle(unsigned int title)
 {
     mtTitle.ui = title;
     mtTitle.eType = 2;
@@ -2973,7 +2973,7 @@ INCLUDE_ASM("main/all_in_one_main", cPopupInfo_setPopupTitle1);
  *
  * @param title  the 16-bit string
  */
-void cPopupInfo::setPopupTitle1(int title)
+void cPopupInfo::setPopupTitle1(unsigned int title)
 {
     mtTitle.ui = title;
     mtTitle.eType = 1;
@@ -2988,7 +2988,7 @@ INCLUDE_ASM("main/all_in_one_main", cPopupInfo_setPopupTitle2);
  *
  * @param titleId  the text hash id
  */
-void cPopupInfo::setPopupTitle2(int titleId)
+void cPopupInfo::setPopupTitle2(unsigned int titleId)
 {
     mtTitle.ui = titleId;
     mtTitle.eType = 3;
@@ -3003,7 +3003,7 @@ INCLUDE_ASM("main/all_in_one_main", cPopupInfo_setPopupTitle3);
  *
  * @param src  the element to copy (tPopupElement)
  */
-void cPopupInfo::setPopupTitle3(tPopupElement* src)
+void cPopupInfo::setPopupTitle3(const tPopupElement* src)
 {
     mtTitle = *src;
 }
@@ -3031,7 +3031,7 @@ INCLUDE_ASM("main/all_in_one_main", cPopupInfo_setPopupEntryBoxTitle);
  *
  * @param entryBoxTitle  the ASCII string
  */
-void cPopupInfo::setPopupEntryBoxTitle(int entryBoxTitle)
+void cPopupInfo::setPopupEntryBoxTitle(unsigned int entryBoxTitle)
 {
     mtEntryBoxTitle.ui = entryBoxTitle;
     mtEntryBoxTitle.eType = 2;
@@ -3046,7 +3046,7 @@ INCLUDE_ASM("main/all_in_one_main", cPopupInfo_setPopupEntryBoxTitle1);
  *
  * @param entryBoxTitle  the 16-bit string
  */
-void cPopupInfo::setPopupEntryBoxTitle1(int entryBoxTitle)
+void cPopupInfo::setPopupEntryBoxTitle1(unsigned int entryBoxTitle)
 {
     mtEntryBoxTitle.ui = entryBoxTitle;
     mtEntryBoxTitle.eType = 1;
@@ -3061,7 +3061,7 @@ INCLUDE_ASM("main/all_in_one_main", cPopupInfo_setPopupEntryBoxTitle2);
  *
  * @param entryBoxTitleId  the text hash id
  */
-void cPopupInfo::setPopupEntryBoxTitle2(int entryBoxTitleId)
+void cPopupInfo::setPopupEntryBoxTitle2(unsigned int entryBoxTitleId)
 {
     mtEntryBoxTitle.ui = entryBoxTitleId;
     mtEntryBoxTitle.eType = 3;
@@ -3076,7 +3076,7 @@ INCLUDE_ASM("main/all_in_one_main", cPopupInfo_setPopupEntryBoxTitle3);
  *
  * @param src  the element to copy (tPopupElement)
  */
-void cPopupInfo::setPopupEntryBoxTitle3(tPopupElement* src)
+void cPopupInfo::setPopupEntryBoxTitle3(const tPopupElement* src)
 {
     mtEntryBoxTitle = *src;
 }
@@ -3105,7 +3105,7 @@ INCLUDE_ASM("main/all_in_one_main", cPopupInfo_setPopupEntryBoxInitial);
  *
  * @param entryBoxInitial  the ASCII string
  */
-void cPopupInfo::setPopupEntryBoxInitial(int entryBoxInitial)
+void cPopupInfo::setPopupEntryBoxInitial(unsigned int entryBoxInitial)
 {
     mtEntryBoxInitial.ui = entryBoxInitial;
     mtEntryBoxInitial.eType = 2;
@@ -3121,7 +3121,7 @@ INCLUDE_ASM("main/all_in_one_main", cPopupInfo_setPopupEntryBoxInitial1);
  *
  * @param entryBoxInitial  the 16-bit string
  */
-void cPopupInfo::setPopupEntryBoxInitial1(int entryBoxInitial)
+void cPopupInfo::setPopupEntryBoxInitial1(unsigned int entryBoxInitial)
 {
     mtEntryBoxInitial.ui = entryBoxInitial;
     mtEntryBoxInitial.eType = 1;
@@ -3137,7 +3137,7 @@ INCLUDE_ASM("main/all_in_one_main", cPopupInfo_setPopupEntryBoxInitial2);
  *
  * @param entryBoxInitialId  the text hash id
  */
-void cPopupInfo::setPopupEntryBoxInitial2(int entryBoxInitialId)
+void cPopupInfo::setPopupEntryBoxInitial2(unsigned int entryBoxInitialId)
 {
     mtEntryBoxInitial.ui = entryBoxInitialId;
     mtEntryBoxInitial.eType = 3;
@@ -3153,7 +3153,7 @@ INCLUDE_ASM("main/all_in_one_main", cPopupInfo_setPopupEntryBoxInitial3);
  *
  * @param src  the element to copy (tPopupElement)
  */
-void cPopupInfo::setPopupEntryBoxInitial3(tPopupElement* src)
+void cPopupInfo::setPopupEntryBoxInitial3(const tPopupElement* src)
 {
     mtEntryBoxInitial = *src;
 }
@@ -3182,7 +3182,7 @@ INCLUDE_ASM("main/all_in_one_main", cPopupInfo_setPopupPostPending);
  *
  * @param postPending  the ASCII string
  */
-void cPopupInfo::setPopupPostPending(int postPending)
+void cPopupInfo::setPopupPostPending(unsigned int postPending)
 {
     mtPostPending.ui = postPending;
     mtPostPending.eType = 2;
@@ -3198,7 +3198,7 @@ INCLUDE_ASM("main/all_in_one_main", cPopupInfo_setPopupPostPending1);
  *
  * @param postPending  the 16-bit string
  */
-void cPopupInfo::setPopupPostPending1(int postPending)
+void cPopupInfo::setPopupPostPending1(unsigned int postPending)
 {
     mtPostPending.ui = postPending;
     mtPostPending.eType = 1;
@@ -3213,7 +3213,7 @@ INCLUDE_ASM("main/all_in_one_main", cPopupInfo_setPopupPostPending2);
  *
  * @param postPendingId  the text hash id
  */
-void cPopupInfo::setPopupPostPending2(int postPendingId)
+void cPopupInfo::setPopupPostPending2(unsigned int postPendingId)
 {
     mtPostPending.ui = postPendingId;
     mtPostPending.eType = 3;
@@ -3228,7 +3228,7 @@ INCLUDE_ASM("main/all_in_one_main", cPopupInfo_setPopupPostPending3);
  *
  * @param src  the element to copy (tPopupElement)
  */
-void cPopupInfo::setPopupPostPending3(tPopupElement* src)
+void cPopupInfo::setPopupPostPending3(const tPopupElement* src)
 {
     mtPostPending = *src;
 }
@@ -3314,7 +3314,7 @@ INCLUDE_ASM("main/all_in_one_main", cScreenPopup_setPassUpdate);
  *
  * @param passUpdate  non-zero to keep updating the parent state
  */
-void cScreenPopup::setPassUpdate(int passUpdate)
+void cScreenPopup::setPassUpdate(bool passUpdate)
 {
     mbPassUpdate = passUpdate;
 }
@@ -3791,7 +3791,7 @@ extern int cFEPopupConfirm_mUsePreFE;
  *
  * @param usePreFe  the new flag value
  */
-void cFEPopupConfirm::setUsePreFE(int usePreFe) {
+void cFEPopupConfirm::setUsePreFE(bool usePreFe) {
     cFEPopupConfirm_mUsePreFE = usePreFe;
 }
 #endif
@@ -4141,7 +4141,7 @@ INCLUDE_ASM("main/all_in_one_main", cKeyboardPopup_setCurrentKey);
  *
  * @param currentKey  the key index (0..83)
  */
-void cKeyboardPopup::setCurrentKey(int currentKey)
+void cKeyboardPopup::setCurrentKey(eScreenFullKeyboard currentKey)
 {
     miCurrentKey = currentKey;
 }
@@ -4197,7 +4197,7 @@ INCLUDE_ASM("main/all_in_one_main", cKeyboardPopup_setPopOnEnd);
  *
  * @param popOnEnd  non-zero to pop on accept
  */
-void cKeyboardPopup::setPopOnEnd(int popOnEnd)
+void cKeyboardPopup::setPopOnEnd(bool popOnEnd)
 {
     mbPopOnEnd = popOnEnd;
 }
@@ -4211,7 +4211,7 @@ INCLUDE_ASM("main/all_in_one_main", cKeyboardPopup_setPassword);
  *
  * @param password  non-zero to show '*' characters
  */
-void cKeyboardPopup::setPassword(int password)
+void cKeyboardPopup::setPassword(bool password)
 {
     mbPassword = password;
 }
@@ -4225,7 +4225,7 @@ INCLUDE_ASM("main/all_in_one_main", cKeyboardPopup_setClearOnFirstCharacter);
  *
  * @param clearOnFirst  non-zero to clear on the first key
  */
-void cKeyboardPopup::setClearOnFirstCharacter(int clearOnFirst)
+void cKeyboardPopup::setClearOnFirstCharacter(bool clearOnFirst)
 {
     mbClearOnFirst = clearOnFirst;
 }
@@ -4239,7 +4239,7 @@ INCLUDE_ASM("main/all_in_one_main", cKeyboardPopup_setDisableSpaceForFirst);
  *
  * @param disableForFirst  non-zero to disable space for the first character
  */
-void cKeyboardPopup::setDisableSpaceForFirst(int disableForFirst)
+void cKeyboardPopup::setDisableSpaceForFirst(bool disableForFirst)
 {
     mbDisableForFirst = disableForFirst;
 }
@@ -4804,7 +4804,7 @@ INCLUDE_ASM("main/all_in_one_main", cFEStateNet_isProcessingEvents);
  *
  * @return 1 when both are set, otherwise 0
  */
-int cFEStateNet::isProcessingEvents()
+int cFEStateNet::isProcessingEvents() const
 {
     int var_3;
 
@@ -4920,7 +4920,7 @@ INCLUDE_ASM("main/all_in_one_main", cFEStateLegal_onGainTransition);
  *
  * @return always true (transition finished)
  */
-bool cFEStateLegal::onGainTransition(int) {
+bool cFEStateLegal::onGainTransition(bool) {
     return true;
 }
 #endif
@@ -5058,7 +5058,7 @@ INCLUDE_ASM("main/all_in_one_main", cFEPopupVideoCalibration_onGainTransition);
  *
  * @return always true (transition finished)
  */
-bool cFEPopupVideoCalibration::onGainTransition(int) {
+bool cFEPopupVideoCalibration::onGainTransition(bool) {
     return true;
 }
 #endif

@@ -200,7 +200,7 @@ INCLUDE_ASM("fe/festatebigradio", cFEStateBraggingRights_onGainTransition__FPv);
  *
  * @return always 0
  */
-bool cFEStateBraggingRights::onGainTransition(int)
+bool cFEStateBraggingRights::onGainTransition(bool)
 {
     return false;
 }
@@ -407,11 +407,11 @@ void cFEStateBraggingRights::onWidgetCreate(cUIThing* pWidget)
     } else if (Is_193650(pWidget->mHashName, "Player1 title") || Is_193650(pWidget->mHashName, "Player1 name")) {
         cBENewPlayerInterface* newPlayer = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
         cBECharacterInterface* character = (cBECharacterInterface*)cBE::getBE()->getInterface(2);
-        ((cUIText*)pWidget)->setAsciiString((const char*)character->getShortName(newPlayer->getHumanRider(0)));
+        ((cUIText*)pWidget)->setAsciiString((const char*)character->getShortName(newPlayer->getHumanRider(false)));
     } else if (Is_193650(pWidget->mHashName, "Player2 title") || Is_193650(pWidget->mHashName, "Player2 name")) {
         cBENewPlayerInterface* newPlayer = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
         cBECharacterInterface* character = (cBECharacterInterface*)cBE::getBE()->getInterface(2);
-        ((cUIText*)pWidget)->setAsciiString((const char*)character->getShortName(newPlayer->getHumanRider(1)));
+        ((cUIText*)pWidget)->setAsciiString((const char*)character->getShortName(newPlayer->getHumanRider(true)));
     } else if (Is_193650(pWidget->mHashName, "player1 info")) {
         mMenuCtrl[0].mpGroup = (cUIGroup*)pWidget;
     } else if (Is_193650(pWidget->mHashName, "player2 info")) {
@@ -428,7 +428,7 @@ void cFEStateBraggingRights::onWidgetCreate(cUIThing* pWidget)
                     slots[j] = pWidget;
                     pWidget->mMiscData = i;
                     pWidget->mAttr.mOrientation = cUIThing::kORIENTATION_HORIZONTAL;
-                    ((cUIListBox*)pWidget)->setUseStaticColour(1);
+                    ((cUIListBox*)pWidget)->setUseStaticColour(true);
                 }
             }
         }

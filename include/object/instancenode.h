@@ -76,7 +76,7 @@ struct cInstanceNode : public cSortObjNode {
         __asm__("cInstanceNode_frameUpdateEvent__FPv");                                      // 32
     virtual void makeAnimMats(const t4Matrix* root, t4Matrix* animMats)
         __asm__("cInstanceNode_makeAnimMats");            // 33
-    virtual void expire(int runscript)
+    virtual void expire(bool runscript)
         __asm__("cInstanceNode_expire");                                             // 34 On Tour bool
     virtual void loseFocus()
         __asm__("cInstanceNode_loseFocus");                                                       // 35
@@ -107,7 +107,7 @@ struct cInstanceNode : public cSortObjNode {
                                  //       its record arg; [U] record flags at +0x8, root transform at +0x10, model at +0x80
 
     // Methods bound to their retail symbols by asm labels.
-    void getBoundBoxInfo(tBoundBox* box, float* radius) __asm__("cInstanceNode_getBoundBoxInfo");
+    void getBoundBoxInfo(tBoundBox& box, float& radius) const __asm__("cInstanceNode_getBoundBoxInfo");
     virtual ~cInstanceNode();   // g++'s own symbol _$_13cInstanceNode (the retail label renamed)
     cInstanceNode(int bucket, tObjNodeType type, tInstanceRecord* node) __asm__("cInstanceNode_cInstanceNode1");
     cInstanceNode(int bucket, cBxReplayFrame* stream) __asm__("cInstanceNode_cInstanceNode");

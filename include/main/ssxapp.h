@@ -112,7 +112,7 @@ struct cSSXApp : cAppMan {
     cNetMan* getNetMan() __asm__("cSSXApp_getNetMan");
     cConsoleConfig* getConsoleConfig() __asm__("cSSXApp_getConsoleConfig");
     cLoadIndicator* getLoadIndicator() __asm__("cSSXApp_getLoadIndicator");
-    int getLoadIconTextureID() __asm__("cSSXApp_getLoadIconTextureID");
+    int getLoadIconTextureID() const __asm__("cSSXApp_getLoadIconTextureID");
     void setLoadIconTextureID(int textureId) __asm__("cSSXApp_setLoadIconTextureID");
     void endFE() __asm__("cSSXApp_endFE");
     void endGame() __asm__("cSSXApp_endGame");

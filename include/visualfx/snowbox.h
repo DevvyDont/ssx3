@@ -49,9 +49,9 @@ struct cSnowBox {
 
     // Methods bound to their retail symbols by asm labels.
     void resetWind() __asm__("cSnowBox_resetWind__FPv");
-    void update(const tWorldPainterSnowfallParameters* params) __asm__("cSnowBox_update");
-    void updateForCameraPosition(const t4Vector* delta) __asm__("cSnowBox_updateForCameraPosition");
-    void render(const t4Matrix* snowMatrix, float x, float y, float z) __asm__("cSnowBox_render");
+    void update(const tWorldPainterSnowfallParameters& params) __asm__("cSnowBox_update");
+    void updateForCameraPosition(const t4Vector& delta) __asm__("cSnowBox_updateForCameraPosition");
+    void render(t4Matrix& snowMatrix, float x, float y, float z) __asm__("cSnowBox_render");
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     cSnowBox(int viewNum, int snowBoxType, float boxScale, float flakeSize, float opacity, float gravity)

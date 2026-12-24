@@ -70,7 +70,7 @@ INCLUDE_ASM("animation/gameanimmap", cRiderAnimBase_getFrameRateFactor);
  *
  * @return FrameRateFactor
  */
-float cRiderAnimBase::getFrameRateFactor()
+float cRiderAnimBase::getFrameRateFactor() const
 {
     return (FrameRateFactor);
 }
@@ -84,7 +84,7 @@ INCLUDE_ASM("animation/gameanimmap", cRiderAnimBase_getGraftingMask);
  * @param riderAnim  the cRiderAnimBase
  * @return GraftMask
  */
-int64_t cRiderAnimBase::getGraftingMask()
+int64_t cRiderAnimBase::getGraftingMask() const
 {
     return ((int64_t)GraftMask);
 }
@@ -110,7 +110,7 @@ INCLUDE_ASM("animation/gameanimmap", cRiderAnimBase_isFlipped);
  *
  * @return IsFlipped
  */
-int cRiderAnimBase::isFlipped()
+int cRiderAnimBase::isFlipped() const
 {
     return (IsFlipped);
 }
@@ -125,7 +125,7 @@ INCLUDE_ASM("animation/gameanimmap", cRiderAnimBase_setIsFlipped);
  *
  * @param isFlipped  nonzero to mirror the animations
  */
-void cRiderAnimBase::setIsFlipped(int isFlipped)
+void cRiderAnimBase::setIsFlipped(bool isFlipped)
 {
     IsFlipped = isFlipped;
 }
@@ -186,10 +186,10 @@ INCLUDE_ASM("animation/gameanimmap", cRiderAnimBase_setOrientationOffset);
  * @param offset  the new orientation offset (tPose)
  */
 // PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
-void cRiderAnimBase::setOrientationOffset(tPose* offset)
+void cRiderAnimBase::setOrientationOffset(const tPose& offset)
 {
-    (*(long long*)&OrientationOffset) = (long long) (*(long long*)&offset->P);
-    (*(long long*)&OrientationOffset.Q) = (long long) (*(long long*)&offset->Q);
+    (*(long long*)&OrientationOffset) = (long long) (*(long long*)&offset.P);
+    (*(long long*)&OrientationOffset.Q) = (long long) (*(long long*)&offset.Q);
 }
 #endif
 //100%
@@ -201,7 +201,7 @@ INCLUDE_ASM("animation/gameanimmap", cRiderAnimBase_setGraftingMask);
  * @param riderAnim  the cRiderAnimBase
  * @param graftMask  the new mask
  */
-void cRiderAnimBase::setGraftingMask(int64_t graftMask)
+void cRiderAnimBase::setGraftingMask(ulong graftMask)
 {
     GraftMask = graftMask;
 }

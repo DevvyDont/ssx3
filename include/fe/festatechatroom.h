@@ -103,7 +103,7 @@ struct cFEStateChatRoom : public cFEStateNet {
     cFEStateChatRoom() __asm__("cFEStateChatRoom_cFEStateChatRoom1");
     virtual void onUpdate() __asm__("cFEStateChatRoom_onUpdate");
     virtual void onWidgetCreate(cUIThing* obj) __asm__("cFEStateChatRoom_onWidgetCreate");
-    virtual bool onGainTransition(int bFirstTime) __asm__("cFEStateChatRoom_onGainTransition");
+    virtual bool onGainTransition(bool bFirstTime) __asm__("cFEStateChatRoom_onGainTransition");
     virtual bool onInputBegin(cUIInput* obj) __asm__("cFEStateChatRoom_onInputBegin");
     virtual void onWidgetEvent(cUIThing* msg, unsigned int ev) __asm__("cFEStateChatRoom_onWidgetEvent");
     virtual int onWidgetMenu(cUIMenu* sender, unsigned int event, unsigned int value)

@@ -93,7 +93,7 @@ struct cDebounceNode : public cMoveNode {
     // Methods bound to their retail symbols by asm labels.
     virtual bool updateNode() __asm__("cDebounceNode_updateNode");
     virtual void loseFocus() __asm__("cDebounceNode_loseFocus");
-    virtual void expire(int check) __asm__("cDebounceNode_expire");
+    virtual void expire(bool check) __asm__("cDebounceNode_expire");
     virtual void onCollide(const tCollideInfo*, const tIntersectInfo*, cBeing*) __asm__("cDebounceNode_onCollide__FPv");
     virtual void signal(int id, float value) __asm__("cDebounceNode_signal__FPv");
     virtual void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cDebounceNode_writeToReplayFrame");

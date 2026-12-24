@@ -173,7 +173,7 @@ extern "C" bool applyCheatCode(char* code)
         for (int i = 0; i < 10; i++) {
             int64_t mask = 0;
             for (int j = 0; j < n; j++) {
-                unlocks->buySong(0, i, j, 0);
+                unlocks->buySong(0, i, j, false);
                 mask |= (int64_t)1 << j;
             }
             unlocks->setPlayList(0, i, mask);
@@ -252,7 +252,7 @@ struct sFlowState_887A0 {
 };
 // NOTE: placeholder for the object at $gp+0x1D90 (no symbol in the target)
 extern sFlowState_887A0 gFlowState;
-extern "C" void cFEFlowState_setValue(void* self, int a1, int a2);
+extern "C" void cFEFlowState_setValue(void* self, char a1, char a2);
 
 /**
  * Constructs the options state: base cUIState, cFEStateOptions_vtbl, state id 0x18, optionally resetting its flow

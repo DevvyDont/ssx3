@@ -92,7 +92,7 @@ int cFEStateTransition::handleEvent(int which, void*)
         if (screen != 0) {
             screen->mRootGroup.mAttr.mVisible = true;
             mpSnow->playFrame(0, 0);
-            cAudioInterface_bxAudio()->MenuSound(0xF);
+            cAudioInterface_bxAudio()->MenuSound(keMenuSoundType_SnowSwoosh);
         }
     } else if (which == 1) {
         cUIScreen* screen = mpWhite;

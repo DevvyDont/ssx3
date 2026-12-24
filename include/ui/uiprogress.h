@@ -43,7 +43,7 @@ struct cUIProgress : public cUIThing {
 #endif
     void setBackgroundObject(cUIThing* background) __asm__("cUIProgress_setBackgroundObject");
     void setKnobObject(cUIThing* knob) __asm__("cUIProgress_setKnobObject");
-    int getValue() __asm__("cUIProgress_getValue");
+    int getValue() const __asm__("cUIProgress_getValue");
     void setNumValues(int numValues) __asm__("cUIProgress_setNumValues");
     virtual void render2D(float x, float y) __asm__("cUIProgress_render2D");
     virtual void update(unsigned short ev) __asm__("cUIProgress_update");

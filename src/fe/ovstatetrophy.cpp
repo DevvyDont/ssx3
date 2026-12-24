@@ -1436,7 +1436,7 @@ extern "C" int cGameComm_getQueuedChat(cGameComm* a, char* name, int len);
  * @param bFirstTime  nonzero on the first transition
  * @return true (the transition is done)
  */
-bool cOVState_PRIVATEMESSAGE::onGainTransition(int bFirstTime)
+bool cOVState_PRIVATEMESSAGE::onGainTransition(bool bFirstTime)
 {
     if (bFirstTime != 0) {
         char* message = mszMessage;
@@ -1580,7 +1580,7 @@ void cOVState_PRIVATEMESSAGE::onWidgetEvent(cUIThing* pWidget, unsigned int Even
     case cUIState::kONNEXT:
         if (mpKeyboard == 0) {
             openKeyboard(0, "", "", 0, 0, 61);
-            mpKeyboard->setIncludeKey(75, 1, 2);
+            mpKeyboard->setIncludeKey(75, 1, eKeyStateType_Both);
         }
         break;
     case cUIState::kONKEYBOARDEND: {
@@ -1661,8 +1661,8 @@ void cOVState_PRIVATEMESSAGE::createKeyboard(int textObj, int password, int misc
     mpKeyboard->miMiscData = miscData;
     mpKeyboard->setMaxCharacters(maxChars);
     mpKeyboard->meType = 0;
-    mpKeyboard->setIncludeKey(75, 1, 2);
-    mpKeyboard->setIncludeQuickKeyRow(1);
+    mpKeyboard->setIncludeKey(75, 1, eKeyStateType_Both);
+    mpKeyboard->setIncludeQuickKeyRow(true);
     mpKeyboard->mbCallParentsUpdate = 1;
     // unk_0DC has no evidence-backed name; it stays an offset store
     *(int*)((char*)this + 0xDC) = textObj;

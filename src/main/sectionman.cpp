@@ -125,7 +125,7 @@ INCLUDE_ASM("main/sectionman", cSectionMan_freeEvent__FPvT0);
  * @param node  the event to free
  * @return the previous head of the free list
  */
-int cSectionMan::freeEvent(void* node)
+int cSectionMan::freeEvent(tSectionManEvent* node)
 {
     int prevHead = (int)m_pFreeEventList;
     *(int*)((char*)node + 0x4) = prevHead;

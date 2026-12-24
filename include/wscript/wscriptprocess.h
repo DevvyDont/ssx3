@@ -25,6 +25,7 @@
 struct cWScriptMan;
 struct cWScriptProcess;
 struct tWScriptTaskData;            // wscript/wscriptcache.h
+struct cReplayFramePtr;
 namespace luno { class cLunoTable; }    // luno/lunotable.h
 typedef luno::cLunoTable luno_cLunoTable;
 void cMemMan_free(void* p);         // bx/memman (cMemMan_free__FPv)
@@ -75,10 +76,10 @@ struct cWScriptTask {
     // Methods bound to their retail symbols by asm labels.
     luno_cLunoTable* getLocalTable() __asm__("cWScriptTask_getLocalTable");
     void initTask(cWScriptProcess* process, tWScriptTaskData* data) __asm__("cWScriptTask_initTask");
-    int getTaskId() __asm__("cWScriptTask_getTaskId");
+    int getTaskId() const __asm__("cWScriptTask_getTaskId");
     void abortTask() __asm__("cWScriptTask_abortTask");
-    void writeToReplayFrame(cBxReplayFrame* obj) __asm__("cWScriptTask_writeToReplayFrame");
-    void readFromReplayFrame(cBxReplayFrame* obj) __asm__("cWScriptTask_readFromReplayFrame");
+    void writeToReplayFrame(cReplayFramePtr* obj) __asm__("cWScriptTask_writeToReplayFrame");
+    void readFromReplayFrame(cReplayFramePtr* obj) __asm__("cWScriptTask_readFromReplayFrame");
 };
 
 CHECK_OFFSET(cWScriptTask, TaskId, 0x04);
@@ -117,7 +118,7 @@ struct cWScriptProcess {
         __asm__("cWScriptProcess_cWScriptProcess");
     virtual ~cWScriptProcess();                                              // 1 (_$_15cWScriptProcess)
     virtual void processComplete() __asm__("cWScriptProcess_processComplete");  // 2
-    virtual int isMission() __asm__("cWScriptProcess_isMission__FPv");          // 3
+    virtual int isMission() const __asm__("cWScriptProcess_isMission__FPv");          // 3
     virtual void processStart() __asm__("cWScriptProcess_processStart");        // 4
     virtual void processUpdate() __asm__("cWScriptProcess_processUpdate");      // 5
     virtual void processEnd() __asm__("cWScriptProcess_processEnd");            // 6
@@ -134,22 +135,22 @@ struct cWScriptProcess {
     void update() __asm__("cWScriptProcess_update");
     void endTask() __asm__("cWScriptProcess_endTask");
     void clearState() __asm__("cWScriptProcess_clearState");
-    cWScriptProcess* getNext() __asm__("cWScriptProcess_getNext");
+    cWScriptProcess* getNext() const __asm__("cWScriptProcess_getNext");
     void setNext(cWScriptProcess* nextProcess) __asm__("cWScriptProcess_setNext");
     int getSectionId() __asm__("cWScriptProcess_getSectionId");
     void setTrickDef(tTrickNameDef* trickDef) __asm__("cWScriptProcess_setTrickDef");
-    luno_cLunoTable* getLocalTable() __asm__("cWScriptProcess_getLocalTable");
-    int getProcessId() __asm__("cWScriptProcess_getProcessId");
+    luno_cLunoTable* getLocalTable() const __asm__("cWScriptProcess_getLocalTable");
+    int getProcessId() const __asm__("cWScriptProcess_getProcessId");
     void runScriptCode(void* obj, int data) __asm__("cWScriptProcess_runScriptCode");
     void runScriptCode1(cWScriptTask* task, int scriptCode) __asm__("cWScriptProcess_runScriptCode1");
-    void dispatchProcessEvent(tWScriptEvent* vmsg) __asm__("cWScriptProcess_dispatchProcessEvent");
-    unsigned int getRunningTaskId() __asm__("cWScriptProcess_getRunningTaskId");
-    void dispatchTaskEvent(const tWScriptEvent* event) __asm__("cWScriptProcess_dispatchTaskEvent");
-    void gotoTask(int id) __asm__("cWScriptProcess_gotoTask");
-    void advanceToTask(int id) __asm__("cWScriptProcess_advanceToTask");
-    int getScriptCode(int id) __asm__("cWScriptProcess_getScriptCode__FPv");
-    void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cWScriptProcess_writeToReplayFrame");
-    void readFromReplayFrame(cBxReplayFrame* stream) __asm__("cWScriptProcess_readFromReplayFrame");
+    void dispatchProcessEvent(const tWScriptEvent& vmsg) __asm__("cWScriptProcess_dispatchProcessEvent");
+    unsigned int getRunningTaskId() const __asm__("cWScriptProcess_getRunningTaskId");
+    void dispatchTaskEvent(const tWScriptEvent& event) __asm__("cWScriptProcess_dispatchTaskEvent");
+    void gotoTask(unsigned int id) __asm__("cWScriptProcess_gotoTask");
+    void advanceToTask(unsigned int id) __asm__("cWScriptProcess_advanceToTask");
+    int getScriptCode(int id) const __asm__("cWScriptProcess_getScriptCode__FPv");
+    void writeToReplayFrame(cReplayFramePtr* stream) __asm__("cWScriptProcess_writeToReplayFrame");
+    void readFromReplayFrame(cReplayFramePtr* stream) __asm__("cWScriptProcess_readFromReplayFrame");
     bool isProcessEvent(unsigned int eventId) __asm__("cWScriptProcess_isProcessEvent");
     void end() __asm__("cWScriptProcess_end");
 };

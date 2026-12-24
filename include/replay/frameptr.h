@@ -65,7 +65,7 @@ struct cReplayFramePtr : public cBxReplayFrame {
                             //      ctor 0; [U] write adds len; setBlock stores size; writeRewind / purgeBlock 0
 
     // Methods bound to their retail symbols by asm labels.
-    void initBlock(unsigned int size) __asm__("cReplayFramePtr_initBlock");
+    void initBlock(int size) __asm__("cReplayFramePtr_initBlock");
     void setBlock(char* data, int size) __asm__("cReplayFramePtr_setBlock");
     void purgeBlock() __asm__("cReplayFramePtr_purgeBlock");
     void readRewind() __asm__("cReplayFramePtr_readRewind__FP15cReplayFramePtr");
@@ -74,8 +74,8 @@ struct cReplayFramePtr : public cBxReplayFrame {
     int loadBlock(char** pp, tFramePtrSave* src) __asm__("cReplayFramePtr_loadBlock");
     void clearBlock() __asm__("cReplayFramePtr_clearBlock");
     char* getBlock() __asm__("cReplayFramePtr_getBlock");
-    void getReadPos(tFramePos* outPos) __asm__("cReplayFramePtr_getReadPos");
-    void setReadPos(const tFramePos* readPos) __asm__("cReplayFramePtr_setReadPos");
+    void getReadPos(tFramePos& outPos) __asm__("cReplayFramePtr_getReadPos");
+    void setReadPos(const tFramePos& readPos) __asm__("cReplayFramePtr_setReadPos");
     int getBlockSaveSize() __asm__("cReplayFramePtr_getBlockSaveSize");
     int GetSize() __asm__("cReplayFramePtr_GetSize");
     void putFrameBlock() __asm__("cReplayFramePtr_putFrameBlock__FPv");

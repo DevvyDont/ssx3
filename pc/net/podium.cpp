@@ -450,7 +450,7 @@ extern "C" int PcHook_net_podium(struct cSSXScriptEngine* engine)
 extern "C" void PcNetPodiumSkip(void)
 {
     if (sPod.playing && !sPod.ended && sPod.race == PcRaceNumber()) {
-        ScriptEngine->SkipNISListScripts(keNISList_Main, 1, 0);
+        ScriptEngine->SkipNISListScripts(keNISList_Main, 1, false);
         HostLog("podium", "race %d: skipped (the replay viewer's press)", sPod.race);
     }
 }
@@ -474,14 +474,14 @@ extern "C" int PcNetPodiumFrame(struct cGame* game)
                 sPod.cast[1], sPod.cast[2], ScriptEngine->GetNISListLength(keNISList_Main));
         if (PcNetEndUnchecked()) {
             // round N5's watching on: this machine's standings may not be the server's
-            ScriptEngine->SkipNISListScripts(keNISList_Main, 1, 0);
+            ScriptEngine->SkipNISListScripts(keNISList_Main, 1, false);
             HostLog("podium", "race %d: skipped: the session ended with a desync not recovered", sPod.race);
         }
     }
     sPod.frames++;
     TestPress();
     if (HostMonotonicNs() - sPod.startNs > (unsigned long long)kCapMs * 1000000ull) {
-        ScriptEngine->SkipNISListScripts(keNISList_Main, 1, 0);
+        ScriptEngine->SkipNISListScripts(keNISList_Main, 1, false);
         sPod.ended = 1;
         HostLog("podium", "race %d: the podium ended by its cap (%d ms)", sPod.race, kCapMs);
         return 0;

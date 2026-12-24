@@ -53,9 +53,9 @@ struct cUITextScroll : public cUIThing {
     // --- cUITextScroll
     // cUITextScroll's own slots ([R] cUITextScroll_vtbl; types [O] On Tour's class cUITextScroll):
     virtual char getType() __asm__("cUITextScroll_getType__FPv");   // 22 cUITextScroll_getType__FPv
-    virtual void setShadow(int a)
+    virtual void setShadow(bool a)
         __asm__("cUITextScroll_setShadow");                                        // 23 cUITextScroll_setShadow
-    virtual void setUnicode(int a)
+    virtual void setUnicode(bool a)
         __asm__("cUITextScroll_setUnicode");                                       // 24 cUITextScroll_setUnicode
     tAttrTextScroll mAttrTextScroll; // 0x074 [O]; [R] ctor cUITextScroll_cUITextScroll clears mMode/mShadow/mUnicode/mStaticColour
                                      //       (lbu/andi 0xC6/sb 0x74), cUITextScroll_cUITextScroll1 calls its ctor tAttrTextScroll_tAttrTextScroll; [U] setUIData
@@ -85,11 +85,11 @@ struct cUITextScroll : public cUIThing {
     void clearBuffer() __asm__("cUITextScroll_clearBuffer");
     int allocLine() __asm__("cUITextScroll_allocLine");
     void addAsciiString(char* str) __asm__("cUITextScroll_addAsciiString");
-    void addUnicodeString(unsigned short* str) __asm__("cUITextScroll_addUnicodeString");
+    void addUnicodeString(const unsigned short* str) __asm__("cUITextScroll_addUnicodeString");
     void setAsciiString(char* str) __asm__("cUITextScroll_setAsciiString");
-    void setUnicodeStringWrap(void* pString) __asm__("cUITextScroll_setUnicodeStringWrap");
-    void addUnicodeStringWrap(void* vstr) __asm__("cUITextScroll_addUnicodeStringWrap");
-    void addUnicodeStringByID(int id) __asm__("cUITextScroll_addUnicodeStringByID");
+    void setUnicodeStringWrap(const unsigned short* pString) __asm__("cUITextScroll_setUnicodeStringWrap");
+    void addUnicodeStringWrap(const unsigned short* vstr) __asm__("cUITextScroll_addUnicodeStringWrap");
+    void addUnicodeStringByID(unsigned int id) __asm__("cUITextScroll_addUnicodeStringByID");
     void deleteLineByIndex(int idx) __asm__("cUITextScroll_deleteLineByIndex");
     int getStringByIndex(int i) __asm__("cUITextScroll_getStringByIndex");
     void* cUITextScroll1() __asm__("cUITextScroll_cUITextScroll1");
@@ -101,12 +101,12 @@ struct cUITextScroll : public cUIThing {
     cUITextScroll(cUIScreen* pState, cUIThing* pParent) __asm__("cUITextScroll_cUITextScroll");
     virtual ~cUITextScroll();
 #endif
-    void setFontIndex(int font) __asm__("cUITextScroll_setFontIndex");
-    bool hasShadow() __asm__("cUITextScroll_hasShadow");
-    bool isUnicode() __asm__("cUITextScroll_isUnicode");
+    void setFontIndex(unsigned char font) __asm__("cUITextScroll_setFontIndex");
+    bool hasShadow() const __asm__("cUITextScroll_hasShadow");
+    bool isUnicode() const __asm__("cUITextScroll_isUnicode");
     void setShadowColour(tARGB* in) __asm__("cUITextScroll_setShadowColour");
     void setChatWindowMode() __asm__("cUITextScroll_setChatWindowMode");
-    bool isChatWindowMode() __asm__("cUITextScroll_isChatWindowMode");
+    bool isChatWindowMode() const __asm__("cUITextScroll_isChatWindowMode");
     void setSelectedColour(tARGB* in) __asm__("cUITextScroll_setSelectedColour");
     void setScrollBar(cUIThing* scrollBar) __asm__("cUITextScroll_setScrollBar");
     void setLineOffset(short linesOffset) __asm__("cUITextScroll_setLineOffset");

@@ -76,9 +76,9 @@ INCLUDE_ASM("world/worldview", cWorldView_isSectionLoaded__FP10cWorldViewi);
  * @param section  section id
  * @return true when loaded, false otherwise (also for an out-of-range id)
  */
-bool cWorldView::isSectionLoaded(int section)
+bool cWorldView::isSectionLoaded(unsigned int section)
 {
-    if (mp_Hdr == 0 || (unsigned int)section >= (unsigned int)mp_Hdr->m_uiNumSections) {
+    if (mp_Hdr == 0 || section >= (unsigned int)mp_Hdr->m_uiNumSections) {
         return false;
     }
     return (unsigned int)(mp_SectionState[section].state - kSection_Loaded) < 2;
@@ -246,7 +246,7 @@ INCLUDE_ASM("world/worldview", cWorldView_getHull);
  * @param uiIdx  hull index (no range check)
  * @return the 0x44-byte hull (On Tour const tBxBSPHull*)
  */
-void* cWorldView::getHull(int uiIdx)
+void* cWorldView::getHull(unsigned int uiIdx) const
 {
     return (char*)&mp_Hulls[uiIdx];
 }
@@ -262,7 +262,7 @@ INCLUDE_ASM("world/worldview", cWorldView_getNumHull__FPv);
  *
  * @return the hull count
  */
-int cWorldView::getNumHull()
+int cWorldView::getNumHull() const
 {
     return (int)mp_Hdr->m_uiNumBSPHulls;
 }
@@ -363,7 +363,7 @@ INCLUDE_ASM("world/worldview", cWorldView_refreshStreamFocus);
 #ifdef SKIP_ASM
 
 
-extern "C" void cWorldView_recursiveTreeFocus(cWorldView* self, tBxBSPNode* section, int cam, int loaded);
+extern "C" void cWorldView_recursiveTreeFocus(cWorldView* self, tBxBSPNode* section, int cam, bool loaded);
 
 /**
  * Recomputes which hull pages stream focus @p cam needs.
@@ -527,7 +527,7 @@ static inline int overlap_A028(const t4Vector* c, const tBxBSPNode* s)
  * @param cam  the focus index
  * @param loaded  set for an Active section (updates the safe radius)
  */
-void cWorldView::recursiveTreeFocus(tBxBSPNode* sec_, int cam, int loaded)
+void cWorldView::recursiveTreeFocus(tBxBSPNode* sec_, int cam, bool loaded)
 {
     if (!overlap_A028(&m_StreamFocus[cam].m_FocusBox.MinPoint, sec_))
         return;

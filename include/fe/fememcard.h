@@ -80,8 +80,8 @@ struct cFEMemCard : public cOVState {
         __asm__("cFEMemCard_triggerArrowPulse"); // 34
     virtual void triggerDisplayState(int gotoScreenState)
         __asm__("cFEMemCard_triggerDisplayState");                          // 35
-    virtual void getPopup(unsigned short* ustrDisplay, int bYesOnly, int bNoButtons, int layerOffset, int passUpdate,
-                          int bSnowFlake)
+    virtual void getPopup(unsigned short* ustrDisplay, bool bYesOnly, bool bNoButtons, int layerOffset, bool passUpdate,
+                          bool bSnowFlake)
         __asm__("cFEMemCard_getPopup");                                          // 36 (On Tour: the flags are bool)
     virtual void hideActionButtons(bool bHide) __asm__("cFEMemCard_hideActionButtons"); // 37
     virtual void hideDeleteButton(bool bHide) __asm__("cFEMemCard_hideDeleteButton"); // 38
@@ -221,10 +221,10 @@ struct cFEMemCard : public cOVState {
     // Methods bound to their retail symbols by asm labels.
     virtual ~cFEMemCard();   // g++'s own symbol _$_10cFEMemCard (the retail label renamed)
     void exitSave() __asm__("cFEMemCard_exitSave__FPv");
-    void SetLoadPressed(int on) __asm__("cFEMemCard_SetLoadPressed");
-    int checkNextAvailableDevice(cMCOverlayManager* list, int idx, int back)
+    void SetLoadPressed(bool on) __asm__("cFEMemCard_SetLoadPressed");
+    int checkNextAvailableDevice(cMCOverlayManager* list, int idx, bool back)
         __asm__("cFEMemCard_checkNextAvailableDevice");
-    void createReadBuffer(unsigned int size) __asm__("cFEMemCard_createReadBuffer");
+    void createReadBuffer(int size) __asm__("cFEMemCard_createReadBuffer");
     // The constructors run cOVState's inline one; the default one is retail's uncalled engine-less copy.
     cFEMemCard() __asm__("cFEMemCard_cFEMemCard1");
     cFEMemCard(cUIEngine* engine, int iType) __asm__("cFEMemCard_cFEMemCard2");

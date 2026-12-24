@@ -550,7 +550,7 @@ void cHandplantMotion::step()
                 AirPredictorVel = ExitVel;
                 mAirPredictor->startLaunchIntoAir(AirPredictorPos, AirPredictorVel, kph2cps(120.0f));
                 for (int i = 0; i < 8 || !landed_91A8(mAirPredictor); i++)
-                    mAirPredictor->updateFlightPath(&AirPredictorPos, &AirPredictorVel, 1.0f / 60.0f);
+                    mAirPredictor->updateFlightPath(1.0f / 60.0f, AirPredictorPos, AirPredictorVel);
             }
         } else {
             if (landed_91A8(mAirPredictor)) {
@@ -560,7 +560,7 @@ void cHandplantMotion::step()
                                                               mTimeScale + mTimeScale,
                                                               mTimeScale * deg2rad(380.0f));
             } else {
-                mAirPredictor->updateFlightPath(&AirPredictorPos, &AirPredictorVel, 1.0f / 60.0f);
+                mAirPredictor->updateFlightPath(1.0f / 60.0f, AirPredictorPos, AirPredictorVel);
             }
         }
     }
@@ -728,7 +728,7 @@ INCLUDE_ASM("ai/control/handplantcontrol", cHandplantMotion_writeToReplayFrame);
  *
  * @param obj  replay stream to write to (On Tour cReplayFramePtr*)
  */
-void cHandplantMotion::writeToReplayFrame(cBxReplayFrame* obj)
+void cHandplantMotion::writeToReplayFrame(cReplayFramePtr* obj)
 {
     obj->write((const char*)static_cast<cHandplantMotionState*>(this), 160);
 }
@@ -745,7 +745,7 @@ INCLUDE_ASM("ai/control/handplantcontrol", cHandplantMotion_readFromReplayFrame)
  *
  * @param obj  replay stream to read from (On Tour cReplayFramePtr*)
  */
-void cHandplantMotion::readFromReplayFrame(cBxReplayFrame* obj)
+void cHandplantMotion::readFromReplayFrame(cReplayFramePtr* obj)
 {
     obj->read((char*)static_cast<cHandplantMotionState*>(this), 160);
 }
@@ -803,7 +803,7 @@ void cAirMotion::step()
 {
     updateWind();
     cRider* rider = this;
-    rider->mAirPredictor->updateFlightPath(&rider->mPosition, &rider->mVelocity, rider->mTimeScale * (1.0f / 60.0f));
+    rider->mAirPredictor->updateFlightPath(rider->mTimeScale * (1.0f / 60.0f), rider->mPosition, rider->mVelocity);
     cRider* rider1 = this;
     {
         t4Vector up = rider1->RiderRoot.row[2];
@@ -914,7 +914,7 @@ static inline t4Vector row_139C88(cRider* r, int k)
 void cAirMotion::resolve()
 {
     tIntersectInfo hit;
-    float intParam = intersectBoard(&hit);
+    float intParam = intersectBoard(hit);
     float vn = 0.0f;
     if (intParam >= 0.5f) {
         vn = Vec4Dot(Vec4Sub(mVelocity, hit.Ivel), hit.Inorm);
@@ -929,14 +929,14 @@ void cAirMotion::resolve()
         tSurfData* surf = &SSXApp->Game->SurfPropCache->SurfData[hit.Stype];
         int fl;
         if (surf->IsResetSurface != 0 || (hit.Patch != 0 && (fl = (short)hit.Patch->m_sSurfaceFlags, (fl & 2) != 0))) {
-            checkForReset(0, 1);
+            checkForReset(0, eAR_ResetSurface);
             return;
         }
         float pen = Vec4Dot(Vec4Sub(hit.Ipos, mPosition),
                 hit.Inorm) - surf->PowderDepth3G;
         if (0.0f < pen) {
             t4Vector push = Vec4Scale(hit.Inorm, pen);
-            moveFromCollision(&push);
+            moveFromCollision(push);
         }
         mGroundNormal = hit.Inorm;
         GroundVelocity = hit.Ivel;
@@ -1049,9 +1049,9 @@ void cAirMotion::resolve()
                 } else if (PressMode != 0) {
                     if (static_cast<cRider*>(this)->getControlState() != CS_BoardPress) {
                         if (PressMode == kPM_Nose) {
-                            mRiderAnim->play(kAID_NoseLand, 0, -1.0f);
+                            mRiderAnim->play(kAID_NoseLand, false, -1.0f);
                         } else {
-                            mRiderAnim->play(kAID_TailLand, 0, -1.0f);
+                            mRiderAnim->play(kAID_TailLand, false, -1.0f);
                         }
                         setControlState(CS_BoardPress);
                     }
@@ -1075,7 +1075,7 @@ void cAirMotion::resolve()
     cRider_updateBoundBox_9C88(((char*)static_cast<cRider*>(this)), 0);
     t4Vector out;
     mSphereTree->sphMask = kInAirSphereMask;
-    int got = checkTerrainCollisions((t4Vector*)(&out));
+    int got = checkTerrainCollisions(out);
     mSphereTree->sphMask = 0xFFFFFFFF;
     if (got) {
         cRider_checkObjectCollisions_p(((char*)static_cast<cRider*>(this)), &out);
@@ -1102,7 +1102,7 @@ INCLUDE_ASM("ai/control/handplantcontrol", cAirMotion_intersectBoard);
  * @return the hit's fraction along the probe (0.5 is the bone, so >= 0.5 means the surface is at or above
  *         it), or a negative value when nothing was hit
  */
-float cAirMotion::intersectBoard(tIntersectInfo* hit)
+float cAirMotion::intersectBoard(tIntersectInfo& hit)
 {
     cRider* rider = this;
     t4Vector* pt = (t4Vector*)&rider->mAnimModel->bones[rider->mBoneBoardRoot];
@@ -1111,16 +1111,16 @@ float cAirMotion::intersectBoard(tIntersectInfo* hit)
                    Vec4AddNoClobber(*pt, Vec4ScaleNoClobber(dir, 200.0f)),
                    0.575f, kIntPrecision_High);
     cRider* rider2 = this;
-    float hitParam = rider2->mOverlapList->terrainIntersect1(&seg, hit, rider2->mLineHint);
+    float hitParam = rider2->mOverlapList->terrainIntersect1(seg, hit, rider2->mLineHint);
     if (hitParam >= 0.0f)
     {
-        tInstanceRecord* hitObject = hit->Inst;
+        tInstanceRecord* hitObject = hit.Inst;
         if (hitObject)
         {
             cInstanceNode* handler = hitObject->m_pActiveNode;
             if (handler)
             {
-                handler->updateIntersectInfo(*hit);
+                handler->updateIntersectInfo(hit);
             }
         }
     }
@@ -1143,12 +1143,12 @@ void cAirMotion::chooseFakieLandAnim(float normSpeed)
 {
     if (normSpeed < -kph2cps(80.0f))
     {
-        mRiderAnim->play(65, 0, -1.0f);
+        mRiderAnim->play(65, false, -1.0f);
         mSpinRate = 0.0f;
     }
     else
     {
-        mRiderAnim->play(0x40, 0, -1.0f);
+        mRiderAnim->play(0x40, false, -1.0f);
     }
 }
 #endif
@@ -1168,7 +1168,7 @@ void cAirMotion::chooseLandAnim(float normSpeed)
 {
     if (normSpeed < -kph2cps(80.0f))
     {
-        mRiderAnim->play(0x3F, 0, -1.0f);
+        mRiderAnim->play(0x3F, false, -1.0f);
         mSpinRate = 0.0f;
     }
     else
@@ -1177,13 +1177,13 @@ void cAirMotion::chooseLandAnim(float normSpeed)
         float pi = deg2rad(180.0f);
         float spinRate = rider->mSpinRate;
         if (spinRate < -pi)
-            rider->mRiderAnim->play(66, 0, -1.0f);
+            rider->mRiderAnim->play(66, false, -1.0f);
         else if (spinRate > pi)
-            rider->mRiderAnim->play(67, 0, -1.0f);
+            rider->mRiderAnim->play(67, false, -1.0f);
         else if (normSpeed < -1250.0f)
-            rider->mRiderAnim->play(0x3E, 0, -1.0f);
+            rider->mRiderAnim->play(0x3E, false, -1.0f);
         else
-            rider->mRiderAnim->play(61, 0, -1.0f);
+            rider->mRiderAnim->play(61, false, -1.0f);
     }
 }
 #endif
@@ -1212,7 +1212,7 @@ static inline t4Vector riderUp_AA48(cRider* r)
  * @param outp  receives the surface normal when the function returns 1
  * @return true when the rider hit terrain while moving into it (false also when it was only pushed out)
  */
-bool cAirMotion::checkTerrainCollisions(t4Vector* outp)
+bool cAirMotion::checkTerrainCollisions(t4Vector& outp)
 {
     if (static_cast<cRider*>(this)->getControlState() == CS_Reset)
         return false;
@@ -1221,12 +1221,12 @@ bool cAirMotion::checkTerrainCollisions(t4Vector* outp)
     cWorldRider sph(rider->mSphereTree, !rider->isHuman());
     sph.rejectNormal = riderUp_AA48(static_cast<cRider*>(this));
     sph.useRejectNormal = 1;
-    float penetration = mOverlapList->terrainIntersect1(&sph, &hit, mWallHint);
+    float penetration = mOverlapList->terrainIntersect1(sph, hit, mWallHint);
     if (penetration < 0.0f)
         return false;
     {
         t4Vector push = Vec4Scale(Vec4Scale(hit.Inorm, 1.1f), penetration);
-        moveFromCollision(&push);
+        moveFromCollision(push);
         float dot2 = Vec4Dot(Vec4Scale(hit.Inorm, -1.0f), mVelocity);
         if (dot2 < 0.0f)
             return false;
@@ -1240,7 +1240,7 @@ bool cAirMotion::checkTerrainCollisions(t4Vector* outp)
         info.Reflect = hit.Inorm;
         info.Vel = dot2;
         reactToCollision(&info, hit.Stype);
-        *(t4Vector*)outp = hit.Inorm;
+        outp = hit.Inorm;
     }
     return true;
 }
@@ -1257,7 +1257,7 @@ INCLUDE_ASM("ai/control/handplantcontrol", cAirMotion_writeToReplayFrame);
  *
  * @param obj  replay stream to write to (On Tour cReplayFramePtr*)
  */
-void cAirMotion::writeToReplayFrame(cBxReplayFrame* obj)
+void cAirMotion::writeToReplayFrame(cReplayFramePtr* obj)
 {
     obj->write((const char*)static_cast<cAirMotionState*>(this), 0x4);
 }
@@ -1274,7 +1274,7 @@ INCLUDE_ASM("ai/control/handplantcontrol", cAirMotion_readFromReplayFrame);
  *
  * @param obj  replay stream to read from (On Tour cReplayFramePtr*)
  */
-void cAirMotion::readFromReplayFrame(cBxReplayFrame* obj)
+void cAirMotion::readFromReplayFrame(cReplayFramePtr* obj)
 {
     obj->read((char*)static_cast<cAirMotionState*>(this), 0x4);
 }
@@ -1367,13 +1367,13 @@ static inline float Clamp_13ADC0(float x, float lo, float hi)
  * @param railnorm  the rail direction (On Tour railnorm; the caller passes the rail hit's normal)
  */
 // Signed angle (clamped to +-45 degrees) between the rider's velocity at +0x1B0 and the target direction p.
-void cRailslideMotion::setCrookedAngle(t4Vector* railnorm)
+void cRailslideMotion::setCrookedAngle(const t4Vector& railnorm)
 {
-    t4Vector upNorm = getRailUpNorm(*railnorm);
-    t4Vector sideNorm = Vec3Cross(upNorm, *railnorm);
+    t4Vector upNorm = getRailUpNorm(railnorm);
+    t4Vector sideNorm = Vec3Cross(upNorm, railnorm);
     cRider* rider = this;
     CrookedSlideAngle = Atan2_13ADC0(Vec4DotByValue(rider->mMatrix.row[1], sideNorm),
-                                          Vec4DotByValue(rider->mMatrix.row[1], *railnorm));
+                                          Vec4DotByValue(rider->mMatrix.row[1], railnorm));
     float lim = deg2rad(45.0f);
     CrookedSlideAngle = Clamp_13ADC0(CrookedSlideAngle, -lim, lim);
 }
@@ -1491,7 +1491,7 @@ void cRailslideMotion::step()
         float speedSq = spd * spd;
         if (RailTime < 0.6f)
             rider3->mSlewed[9].cur = 2.0f;
-        if (isRailBoardIntersect(&hit.Ipos, &hit.Inorm)) {
+        if (isRailBoardIntersect(hit.Ipos, hit.Inorm)) {
             ForceNaturalAir = 0;
             RailTime += dt;
             t4Vector relVel = Vec4Sub(mVelocity, GroundVelocity);
@@ -1755,7 +1755,7 @@ void cRailslideMotion::checkTerrainCollisions()
     tIntersectInfo hit;
     cRider* rider = this;
     cWorldRider sph(rider->mSphereTree, !rider->isHuman());
-    float penetration = mOverlapList->terrainIntersect1(&sph, &hit, mWallHint);
+    float penetration = mOverlapList->terrainIntersect1(sph, hit, mWallHint);
     if (penetration < 0.0f) return;
     {
         float dot = Vec4Dot(mGroundNormal, hit.Inorm);
@@ -1766,7 +1766,7 @@ void cRailslideMotion::checkTerrainCollisions()
     }
     {
         t4Vector push = Vec4Scale(Vec4Scale(hit.Inorm, 1.1f), penetration);
-        moveFromCollision(&push);
+        moveFromCollision(push);
         updateOrientationImplicit();
         t4Vector posDelta = Vec4Sub(PrevPos, mPosition);
         float len = Vec4Length(posDelta);
@@ -1833,7 +1833,7 @@ INCLUDE_ASM("ai/control/handplantcontrol", cRailslideMotion_writeToReplayFrame);
  *
  * @param obj  replay stream to write to (On Tour cReplayFramePtr*)
  */
-void cRailslideMotion::writeToReplayFrame(cBxReplayFrame* obj)
+void cRailslideMotion::writeToReplayFrame(cReplayFramePtr* obj)
 {
     obj->write((const char*)static_cast<cRailslideMotionState*>(this), 80);
 }
@@ -1850,7 +1850,7 @@ INCLUDE_ASM("ai/control/handplantcontrol", cRailslideMotion_readFromReplayFrame)
  *
  * @param obj  replay stream to read from (On Tour cReplayFramePtr*)
  */
-void cRailslideMotion::readFromReplayFrame(cBxReplayFrame* obj)
+void cRailslideMotion::readFromReplayFrame(cReplayFramePtr* obj)
 {
     obj->read((char*)static_cast<cRailslideMotionState*>(this), 80);
 }
@@ -2011,7 +2011,7 @@ static inline float hpVY_13C948(t4Vector v) { return v.y; }
  */
 // cGroundMotion::getBoostForce(const tSurfData* snow) (SSX On Tour symbols; the retail state check stands in for
 // !cRider::isOnRaceCourse, and the retail code has no getAccelerationAttrib scale).
-float cGroundMotion::getBoostForce(tSurfData* snow)
+float cGroundMotion::getBoostForce(const tSurfData* snow)
 {
     float slowTerritoryBoostScalar = 1.0f;
     int inSlowTerritory = mGroundMaterial < 17;
@@ -2289,7 +2289,7 @@ static inline int isBetter_13D1B8(tIntersectInfo* a, tIntersectInfo* b)
  *              latOffset; 0 with no hit)
  * @return true when ground was found
  */
-bool cGroundMotion::setupGroundVectors(tIntersectInfo* out, float* dist)
+bool cGroundMotion::setupGroundVectors(tIntersectInfo* out, float& dist)
 {
     LastGroundNormal = mGroundNormal;
     t4Vector pos = Vec4Add(mPosition, Vec4Scale(mGroundSide,
@@ -2298,7 +2298,7 @@ bool cGroundMotion::setupGroundVectors(tIntersectInfo* out, float* dist)
     t4Vector lineTop = Vec4Add(pos, Vec4Scale(mGroundNormal, 200.0f));
     cWorldLine seg(lineBottom, lineTop, 0.5f, kIntPrecision_High);
     tIntersectInfoInit hits[64];
-    int n = mOverlapList->terrainIntersect(&seg, hits, 0x40, mLineHint);
+    int n = mOverlapList->terrainIntersect(seg, hits, 0x40, mLineHint);
     if (n == 0) {
         mGroundNormal = t4vect_ZAxis;
         GroundVelocity = t4vect_Zero_v;
@@ -2306,7 +2306,7 @@ bool cGroundMotion::setupGroundVectors(tIntersectInfo* out, float* dist)
                 Vec4Scale(mGroundNormal, Vec4DotByValue(mMatrix.row[1], mGroundNormal))));
         mGroundSide = Vec3Cross(mGroundNormal, mGroundForward);
         mSurfaceType = 0;
-        *dist = 0.0f;
+        dist = 0.0f;
         return false;
     }
     int best = 0;
@@ -2363,7 +2363,7 @@ bool cGroundMotion::setupGroundVectors(tIntersectInfo* out, float* dist)
     mGroundSide = Vec3Cross(mGroundNormal, mGroundForward);
     t4Vector delta = Vec4Sub(pos, out->Ipos);
     SnowOffset = Vec4Dot(delta, mGroundNormal);
-    *dist = Vec4Length(Vec4Sub(delta, Vec4Scale(mGroundNormal, SnowOffset)));
+    dist = Vec4Length(Vec4Sub(delta, Vec4Scale(mGroundNormal, SnowOffset)));
     return true;
 }
 #endif
@@ -2692,7 +2692,7 @@ void cGroundMotion::step()
 
     tIntersectInfo hit;
     float dist;
-    int got = setupGroundVectors(&hit, &dist);
+    int got = setupGroundVectors(&hit, dist);
     int lost = 0;
     if (got == 0) {
         lost = mAllowNaturalAir == 0;
@@ -2814,7 +2814,7 @@ void cGroundMotion::resolve()
             info.Vel = 0.0f;
             flagEventWipeout(360, 0, mSurfaceType, &info);
         } else if (snow->IsResetSurface != 0 || (fl = (short)rider->SurfaceFlags, (fl & 2) != 0)) {
-            rider->checkForReset(0, 1);
+            rider->checkForReset(0, eAR_ResetSurface);
         }
     }
     cRider_updateBoundBox_v13F178(((char*)static_cast<cRider*>(this)), 0);
@@ -2914,7 +2914,7 @@ void cGroundMotion::checkWallCollisions()
     cWorldRider sph(rider->mSphereTree, !rider->isHuman());
     sph.useRejectNormal = 1;
     (sph.rejectNormal) = mGroundNormal;
-    float penetration = mOverlapList->terrainIntersect1(&sph, &hit, mWallHint);
+    float penetration = mOverlapList->terrainIntersect1(sph, hit, mWallHint);
     if (penetration < 0.0f)
         return;
     if (hit.Inst != 0) {
@@ -2933,7 +2933,7 @@ void cGroundMotion::checkWallCollisions()
     }
     {
         t4Vector push = Vec4Scale(Vec4Scale(hit.Inorm, 1.1f), penetration);
-        moveFromCollision(&push);
+        moveFromCollision(push);
         t4Vector netVelocity = Vec4Sub(mVelocity, hit.Ivel);
         float dot2 = Vec4Dot(Vec4Scale(hit.Inorm, -1.0f), netVelocity);
         if (dot2 < 0.0f)
@@ -2943,7 +2943,7 @@ void cGroundMotion::checkWallCollisions()
         if (k < kph2cps(1.0f))
             k = kph2cps(1.0f);
         Vec4AddInPlaceNoClobber(mVelocity, Vec4Scale(hit.Inorm, dot2 + k));
-        turnFromCollision(&hit);
+        turnFromCollision(hit);
         updateOrientationImplicit();
         tCollideInfo info;
         info.Pos = hit.Ipos;
@@ -2967,7 +2967,7 @@ INCLUDE_ASM("ai/control/handplantcontrol", cGroundMotion_writeToReplayFrame);
  *
  * @param obj  replay stream to write to (On Tour cReplayFramePtr*)
  */
-void cGroundMotion::writeToReplayFrame(cBxReplayFrame* obj)
+void cGroundMotion::writeToReplayFrame(cReplayFramePtr* obj)
 {
     obj->write((const char*)static_cast<cGroundMotionState*>(this), 0x18);
 }
@@ -2984,7 +2984,7 @@ INCLUDE_ASM("ai/control/handplantcontrol", cGroundMotion_readFromReplayFrame);
  *
  * @param obj  replay stream to read from (On Tour cReplayFramePtr*)
  */
-void cGroundMotion::readFromReplayFrame(cBxReplayFrame* obj)
+void cGroundMotion::readFromReplayFrame(cReplayFramePtr* obj)
 {
     obj->read((char*)static_cast<cGroundMotionState*>(this), 0x18);
 }
@@ -3238,7 +3238,7 @@ INCLUDE_ASM("ai/control/handplantcontrol", cBeing_isIntersecting__FPv);
  *
  * @return 0
  */
-bool cBeing::isIntersecting(tInstanceRecord*)
+bool cBeing::isIntersecting(tInstanceRecord*) const
 {
     return false;
 }
@@ -3250,7 +3250,7 @@ INCLUDE_ASM("ai/control/handplantcontrol", cBeing_applyBoost__FPv);
 /**
  * Applies no boost: cBeing's applyBoost has an empty body.
  */
-void cBeing::applyBoost(t4Vector*)
+void cBeing::applyBoost(const t4Vector&)
 {
 }
 #endif
@@ -3284,7 +3284,7 @@ INCLUDE_ASM("ai/control/handplantcontrol", cBeing_getTransform__FPv);
  *
  * @return t4mat_Identity
  */
-t4Matrix* cBeing::getTransform()
+t4Matrix* cBeing::getTransform() const
 {
     return &t4mat_Identity;
 }
@@ -3300,7 +3300,7 @@ INCLUDE_ASM("ai/control/handplantcontrol", cBeing_getAIIndex__FPv);
  *
  * @return 0
  */
-int cBeing::getAIIndex()
+int cBeing::getAIIndex() const
 {
     return 0;
 }
@@ -3314,7 +3314,7 @@ INCLUDE_ASM("ai/control/handplantcontrol", cBeing_isHuman__FPv);
  *
  * @return 0
  */
-bool cBeing::isHuman()
+bool cBeing::isHuman() const
 {
     return false;
 }
@@ -3328,7 +3328,7 @@ INCLUDE_ASM("ai/control/handplantcontrol", cBeing_isComputer__FPv);
  *
  * @return 0
  */
-bool cBeing::isComputer()
+bool cBeing::isComputer() const
 {
     return false;
 }
@@ -3340,7 +3340,7 @@ INCLUDE_ASM("ai/control/handplantcontrol", cBeing_transport__FPv);
 /**
  * Does nothing: cBeing's transport has an empty body.
  */
-void cBeing::transport(t4Matrix*)
+void cBeing::transport(const t4Matrix&)
 {
 }
 #endif
@@ -3362,7 +3362,7 @@ INCLUDE_ASM("ai/control/handplantcontrol", cBeing_initForMission__FPv);
 /**
  * Does nothing: cBeing's initForMission has an empty body.
  */
-void cBeing::initForMission(t4Matrix*)
+void cBeing::initForMission(const t4Matrix&)
 {
 }
 #endif
@@ -3485,7 +3485,7 @@ INCLUDE_ASM("ai/control/handplantcontrol", cRider_setLocal);
  *
  * @param isLocal  the new value
  */
-void cRider::setLocal(int isLocal)
+void cRider::setLocal(bool isLocal)
 {
     mIsLocal = isLocal;
 }
@@ -3550,7 +3550,7 @@ INCLUDE_ASM("ai/control/handplantcontrol", cRider_getAudioBraking_0_to_1);
  *
  * @return mAudioBraking
  */
-float cRider::getAudioBraking_0_to_1()
+float cRider::getAudioBraking_0_to_1() const
 {
     return (mAudioBraking);
 }
@@ -3563,7 +3563,7 @@ INCLUDE_ASM("ai/control/handplantcontrol", cRider_getAudioEdging_0_to_1);
  *
  * @return mAudioEdging
  */
-float cRider::getAudioEdging_0_to_1()
+float cRider::getAudioEdging_0_to_1() const
 {
     return (mAudioEdging);
 }
@@ -3576,7 +3576,7 @@ INCLUDE_ASM("ai/control/handplantcontrol", cRider_getAudioPressure_0_to_1);
  *
  * @return mAudioPressure
  */
-float cRider::getAudioPressure_0_to_1()
+float cRider::getAudioPressure_0_to_1() const
 {
     return (mAudioPressure);
 }
@@ -3589,7 +3589,7 @@ INCLUDE_ASM("ai/control/handplantcontrol", cRider_getAudioSpeed_0_to_1);
  *
  * @return mAudioSpeed
  */
-float cRider::getAudioSpeed_0_to_1()
+float cRider::getAudioSpeed_0_to_1() const
 {
     return (mAudioSpeed);
 }
@@ -3736,9 +3736,9 @@ INCLUDE_ASM("ai/control/handplantcontrol", cRider_setVelocity);
  * @param rider  the cRider
  * @param velocity  the new velocity
  */
-void cRider::setVelocity(const t4Vector* velocity)
+void cRider::setVelocity(const t4Vector& velocity)
 {
-    mVelocity = *velocity;
+    mVelocity = velocity;
 }
 #endif
 //100%
@@ -4195,7 +4195,7 @@ INCLUDE_ASM("ai/control/handplantcontrol", cRider_setDidNotFinish);
  *
  * @param didNotFinish  the new value
  */
-void cRider::setDidNotFinish(int didNotFinish)
+void cRider::setDidNotFinish(bool didNotFinish)
 {
     mDidNotFinish = didNotFinish;
 }
@@ -4222,7 +4222,7 @@ INCLUDE_ASM("ai/control/handplantcontrol", cRider_getAIIndex__FPv);
  *
  * @return mAIIndex (cRider offset 0x86C)
  */
-int cRider::getAIIndex()
+int cRider::getAIIndex() const
 {
     return mAIIndex;
 }
@@ -4249,7 +4249,7 @@ INCLUDE_ASM("ai/control/handplantcontrol", cRider_getViewIndex);
  *
  * @return mViewIndex
  */
-int cRider::getViewIndex()
+int cRider::getViewIndex() const
 {
     return (mViewIndex);
 }
@@ -4300,7 +4300,7 @@ INCLUDE_ASM("ai/control/handplantcontrol", cRider_isHuman__FPv);
  *
  * @return mIsHuman (cRider offset 0x874): true for a human rider, false for a computer one
  */
-bool cRider::isHuman()
+bool cRider::isHuman() const
 {
     return mIsHuman;
 }
@@ -4314,7 +4314,7 @@ INCLUDE_ASM("ai/control/handplantcontrol", cRider_isComputer);
  *
  * @return true for an AI rider, false for a human one (the inverse of mIsHuman)
  */
-bool cRider::isComputer()
+bool cRider::isComputer() const
 {
     return !mIsHuman;
 }
@@ -4328,7 +4328,7 @@ INCLUDE_ASM("ai/control/handplantcontrol", cRider_isActor);
  *
  * @return mIsActor
  */
-int cRider::isActor()
+int cRider::isActor() const
 {
     return (mIsActor);
 }
@@ -4341,7 +4341,7 @@ INCLUDE_ASM("ai/control/handplantcontrol", cRider_isLocalHuman);
  *
  * @return 1 for a local human, else 0
  */
-int cRider::isLocalHuman()
+int cRider::isLocalHuman() const
 {
     int var_3;
 
@@ -4360,7 +4360,7 @@ INCLUDE_ASM("ai/control/handplantcontrol", cRider_getRenderFlag);
  *
  * @return mRenderFlag
  */
-int cRider::getRenderFlag()
+int cRider::getRenderFlag() const
 {
     return (mRenderFlag);
 }
@@ -4373,7 +4373,7 @@ INCLUDE_ASM("ai/control/handplantcontrol", cRider_setRenderFlag);
  *
  * @param renderFlag  the new value
  */
-void cRider::setRenderFlag(int renderFlag)
+void cRider::setRenderFlag(bool renderFlag)
 {
     mRenderFlag = renderFlag;
     mSafeRenderTick = -1;
@@ -4387,7 +4387,7 @@ INCLUDE_ASM("ai/control/handplantcontrol", cRider_getSafeRenderTick);
  *
  * @return mSafeRenderTick
  */
-int cRider::getSafeRenderTick()
+int cRider::getSafeRenderTick() const
 {
     return (mSafeRenderTick);
 }
@@ -4426,7 +4426,7 @@ INCLUDE_ASM("ai/control/handplantcontrol", cRider_setInTunnel);
  *
  * @param value  nonzero when in a tunnel
  */
-void cRider::setInTunnel(int value)
+void cRider::setInTunnel(bool value)
 {
     InTunnel = value;
 }
@@ -4588,7 +4588,7 @@ INCLUDE_ASM("ai/control/handplantcontrol", cRider_getShadow);
  *
  * @return mShadow
  */
-void* cRider::getShadow()
+void* cRider::getShadow() const
 {
     return mShadow;
 }
@@ -4687,7 +4687,7 @@ INCLUDE_ASM("ai/control/handplantcontrol", cRider_setBoostMode);
  *
  * @param boostMode  the mode, 0-3
  */
-void cRider::setBoostMode(int boostMode)
+void cRider::setBoostMode(eBoostMode boostMode)
 {
     mBoostMode = boostMode;
     initBoost();
@@ -4701,7 +4701,7 @@ INCLUDE_ASM("ai/control/handplantcontrol", cRider_setWipeoutRecoveryMode);
  *
  * @param value  the new value
  */
-void cRider::setWipeoutRecoveryMode(int value)
+void cRider::setWipeoutRecoveryMode(eWipeoutRecoveryMode value)
 {
     mWipeoutRecoveryMode = value;
 }
@@ -5796,7 +5796,7 @@ INCLUDE_ASM("ai/control/handplantcontrol", cRiderHandler__getMotionState);
  *
  * @return the eMotionState value (MS_Ground 0 .. MS_Handplant 5; MS_Num before the first state is set)
  */
-int cRiderHandler::_getMotionState()
+int cRiderHandler::_getMotionState() const
 {
     return MotionState;
 }
@@ -5809,7 +5809,7 @@ INCLUDE_ASM("ai/control/handplantcontrol", cRiderHandler__getControlState);
  *
  * @return the eControlState value (CS_Cruise 0 .. CS_Void 13; CS_Num before the first state is set)
  */
-int cRiderHandler::_getControlState()
+int cRiderHandler::_getControlState() const
 {
     return ControlState;
 }

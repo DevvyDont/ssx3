@@ -25,7 +25,7 @@ struct cUIThing;
  * @param item  the widget to select (On Tour cUIThing* pWidget)
  * @param play  nonzero to play the selection animation, 0 to jump to its end (On Tour createContext)
  */
-void cUIMenu::setSelected(cUIThing* item, int play)
+void cUIMenu::setSelected(cUIThing* item, bool play)
 {
     mStoredIndex = 0xFF;
     cUIThing* cur = mpSelected;
@@ -438,7 +438,7 @@ void cUIMenu::setSelectedByIndex(unsigned char idx)
         mpScreen->mpState->onWidgetMenu(this, 2, mScrollItemOffset);
         mpScreen->mpState->onWidgetMenu(this, 4, mScrollItemOffset);
     }
-    setSelected((cUIThing*)mList.getByIndex(idx - mScrollItemOffset), 1);
+    setSelected((cUIThing*)mList.getByIndex(idx - mScrollItemOffset), true);
 }
 #endif
 
@@ -468,7 +468,7 @@ INCLUDE_ASM("ui/uimenu", cUIPair_setActive);
  *
  * @param on  nonzero to activate (On Tour: active)
  */
-void cUIPair::setActive(int on)
+void cUIPair::setActive(bool on)
 {
     mAttr.mActive = (on != 0);
     mpEntry->setActive(on);

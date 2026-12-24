@@ -723,7 +723,7 @@ void cGame::loadTrack()
     World->m_pWorldCache->m_StreamMan.m_bLimitBandWidth = 0;
     dir = "data/worlds/" + cBXString(cBENewRaceInterface_getLocation(iface) + 0x34);
     int id = *(int*)cBENewRaceInterface_getLocation(iface);
-    SectionMan->activate(id, 0);
+    SectionMan->activate(id, kSMMode_None);
     SectionMan->m_bTriggerSkySwap = 1;
     while (!SectionMan->isLoaded(id)) {
         SectionMan->update();
@@ -1059,7 +1059,7 @@ extern void* cMultiParticleMan_TheMultiParticleMan;
  *
  * @param id  the section id (On Tour sectionId)
  */
-void cGame::sectionUnloading(int id)
+void cGame::sectionUnloading(unsigned int id)
 {
     cBucketMan* bm = (cBucketMan*)(&gBucketMan_bm);
     cRailManNode_unloadSection(id);
@@ -1102,7 +1102,7 @@ static inline bool isSectionLoaded_0430(cWScriptCache* c, int sectionId)
  *
  * @param sectionId  the world section
  */
-void cGame::loadWScriptManSection(int sectionId)
+void cGame::loadWScriptManSection(unsigned int sectionId)
 {
     if (isSectionLoaded_0430(cWorld_m_pTheWorld->m_pWScriptCache, sectionId)) {
         cWScriptMan_TheWScriptMan->loadSection(sectionId);
@@ -1176,7 +1176,7 @@ void cGame::startReplay()
 {
     cPauseState_Stack[++cPauseState_StackIdx] = 8;
     cPauseState_Flags = cPauseState_FlagsTable[8];
-    Replay->startReplay(0, 0, 0);
+    Replay->startReplay(0, false, false);
     MenuSys->activate(0);
 }
 #endif
@@ -1389,7 +1389,7 @@ static inline int updateState_2306B8(cGame* self)
             if (e[1] == 8) {
                 cOVStateManager_triggerOverlay(0x1D);
                 pushState_2306B8(3);
-                cAudioInterface_bxAudio()->PlayIconSound(4, 0, 1.0f);
+                cAudioInterface_bxAudio()->PlayIconSound(keIcon_Mission, 0, 1.0f);
                 return 0;
             }
             if (e[1] == 9) {
@@ -1545,7 +1545,7 @@ void cGame::update()
             {
                 unsigned int i;
                 for (i = 0; i < NumViews_2306B8(ViewMan); i++) {
-                    WorldSound->TriggerWorldAudio((const t4Vector*)(&View_2306B8(ViewMan, i)->Pose), i);
+                    WorldSound->TriggerWorldAudio(*(const t4Vector*)(&View_2306B8(ViewMan, i)->Pose), i);
                 }
             }
             {
@@ -1917,7 +1917,7 @@ INCLUDE_ASM("main/gameload", cGame_writeToReplayFrame);
  *
  * @param stream  the replay frame (On Tour cReplayFramePtr*)
  */
-void cGame::writeToReplayFrame(cBxReplayFrame* stream)
+void cGame::writeToReplayFrame(cReplayFramePtr* stream)
 {
     FlagManager->writeToReplayFrame(stream);
     SnowFall->writeToReplayFrame(stream);
@@ -1964,7 +1964,7 @@ INCLUDE_ASM("main/gameload", cGame_readFromReplayFrame);
  * @param stream  the replay frame to read from (On Tour cReplayFramePtr*)
  */
 // Game load state machine: restores the state ids and every state from a save stream.
-void cGame::readFromReplayFrame(cBxReplayFrame* stream)
+void cGame::readFromReplayFrame(cReplayFramePtr* stream)
 {
     cGame* self = this;
     self->FlagManager->readFromReplayFrame(stream);

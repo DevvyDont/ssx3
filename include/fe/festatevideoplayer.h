@@ -72,10 +72,10 @@ struct cFEStateVideoPlayer : public cFEState {
     // Methods bound to their retail symbols by asm labels.
     cFEStateVideoPlayer(cUIEngine* engine, cUIState* owner, signed char player)
         __asm__("cFEStateVideoPlayer_cFEStateVideoPlayer");
-    void setInterruptible(int value) __asm__("cFEStateVideoPlayer_setInterruptible");
-    void setFullScreen(int value) __asm__("cFEStateVideoPlayer_setFullScreen");
-    void setSound(int value) __asm__("cFEStateVideoPlayer_setSound");
-    void setOptions(const tMoviePlayOptions* src) __asm__("cFEStateVideoPlayer_setOptions");
+    void setInterruptible(bool value) __asm__("cFEStateVideoPlayer_setInterruptible");
+    void setFullScreen(bool value) __asm__("cFEStateVideoPlayer_setFullScreen");
+    void setSound(bool value) __asm__("cFEStateVideoPlayer_setSound");
+    void setOptions(tMoviePlayOptions* src) __asm__("cFEStateVideoPlayer_setOptions");
     void setVideoSourceFiles(const char* videoFile, const char* audioFile)
         __asm__("cFEStateVideoPlayer_setVideoSourceFiles");
     void Start() __asm__("cFEStateVideoPlayer_Start");
@@ -87,7 +87,7 @@ struct cFEStateVideoPlayer : public cFEState {
     virtual void onUpdate() __asm__("cFEStateVideoPlayer_onUpdate");
     virtual bool onInputBegin(cUIInput* obj) __asm__("cFEStateVideoPlayer_onInputBegin");
     virtual bool onLoseTransition() __asm__("cFEStateVideoPlayer_onLoseTransition__FPv");
-    virtual bool onGainTransition(int) __asm__("cFEStateVideoPlayer_onGainTransition__FPv");
+    virtual bool onGainTransition(bool) __asm__("cFEStateVideoPlayer_onGainTransition__FPv");
 };
 
 CHECK_OFFSET(cFEStateVideoPlayer, mVideoFileName, 0x048);

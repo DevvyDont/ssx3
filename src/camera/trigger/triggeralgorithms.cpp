@@ -56,7 +56,7 @@ INCLUDE_ASM("camera/trigger/triggeralgorithms", cActiveTriggerList_find);
  * @param key  the camera trigger to look for (On Tour tCameraTrigger*)
  * @return the node, or 0 when the trigger is not listed
  */
-cActiveTriggerNode* cActiveTriggerList::find(void* key)
+cActiveTriggerNode* cActiveTriggerList::find(tCameraTrigger* key)
 {
     cActiveTriggerNode* node = Head;
     if (node != 0) {
@@ -82,7 +82,7 @@ INCLUDE_ASM("camera/trigger/triggeralgorithms", cActiveTriggerList_find1);
  * @param key  the trigger id to look for (On Tour triggerID)
  * @return the trigger, or 0 when none is listed with that id
  */
-void* cActiveTriggerList::find1(void* key)
+void* cActiveTriggerList::find1(tCameraTrigger* key)
 {
     cActiveTriggerNode* node = Head;
     if (node != 0) {

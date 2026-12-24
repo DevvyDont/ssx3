@@ -75,7 +75,7 @@ void cOVStateHiScoreList::onCreateScreen()
         hideObjSafe("helptxt01");
         hideObjSafe("helptxt02");
     }
-    cAudioInterface_bxAudio()->MenuSound(0xE);
+    cAudioInterface_bxAudio()->MenuSound(keMenuSoundType_IGOverlayPopup);
 }
 #endif
 
@@ -1808,7 +1808,7 @@ void cOVStateHUD1P::renderText2(cFont* font, tHUDDef* defs, int idx, const unsig
     rs->m_bitGroups[2] = (((int)rs->m_bitGroups[2]) & ~0x3E0) | ((defs[idx].layer << 5) & 0x3E0);
     font->Color = col;
     font->ShadowColor = shadowColour;
-    font->text1(out[0], out[1], (void*)str);
+    font->text1(out[0], out[1], str);
     font->ShadowColor = tARGBInit(1.0f, 0.0f, 0.0f, 0.0f);
     font->Scale.x = font->BaseScale.x * scale[0];
     font->Scale.y = font->BaseScale.y * scale[1];
@@ -1939,7 +1939,7 @@ void cOVStateHUD1P::renderText3(float blend, cFont* font, tHUDDef* defs, int idx
     float baseScaleY = font->BaseScale.y;
     font->Scale.y = baseScaleY * blendScaleY;
     font->Scale.x = baseScaleX * blendScaleX;
-    font->text1(resPos[0], resPos[1], (void*)str);
+    font->text1(resPos[0], resPos[1], str);
     font->Scale.x = font->BaseScale.x * scale[0];
     font->Scale.y = font->BaseScale.y * scale[1];
 }

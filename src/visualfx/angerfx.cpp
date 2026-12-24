@@ -633,7 +633,7 @@ INCLUDE_ASM("visualfx/angerfx", _$_20tActiveAvalancheNode);
  */
 tActiveAvalancheNode::~tActiveAvalancheNode()
 {
-    m_emitter.purge(1);
+    m_emitter.purge(true);
 }
 #endif
 #if !RETAIL_VTABLES

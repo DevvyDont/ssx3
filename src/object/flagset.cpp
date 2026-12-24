@@ -779,7 +779,7 @@ extern t4Vector t4vect_XAxis;
 extern "C" void* cInstanceNode_cInstanceNode1(void* self, int a1, int type, void* obj);
 extern "C" void cFenceNode_setupFence(cFenceNode* self);
 extern "C" void cFenceNode_setForce(cFenceNode* self, float dt);
-extern "C" void cFenceNode_makeNeighbour(cFenceNode* self, tInstanceRecord* obj, int flag);
+extern "C" void cFenceNode_makeNeighbour(cFenceNode* self, tInstanceRecord* obj, bool flag);
 
 /**
  * Constructs a fence node (node type 9) for a fence instance that was hit, and sets it swinging.
@@ -824,9 +824,9 @@ cFenceNode* cFenceNode::cFenceNode1(int bucket, void* pInst, tMakeFenceData* tda
     }
     setForce(force);
     if ((char*)NextInstance != 0)
-        makeNeighbour((tInstanceRecord*)NextInstance, 1);
+        makeNeighbour((tInstanceRecord*)NextInstance, true);
     if ((char*)PrevInstance != 0)
-        makeNeighbour((tInstanceRecord*)PrevInstance, 0);
+        makeNeighbour((tInstanceRecord*)PrevInstance, false);
     return (this);
 #else
     return new (this) cFenceNode(bucket, pInst, tdata, info);
@@ -868,9 +868,9 @@ cFenceNode::cFenceNode(int bucket, void* pInst, tMakeFenceData* tdata, tCollideI
     }
     setForce(force);
     if (NextInstance != 0)
-        makeNeighbour(NextInstance, 1);
+        makeNeighbour(NextInstance, true);
     if (PrevInstance != 0)
-        makeNeighbour(PrevInstance, 0);
+        makeNeighbour(PrevInstance, false);
 }
 #endif /* !RETAIL_VTABLES */
 
@@ -1029,7 +1029,7 @@ INCLUDE_ASM("object/flagset", cFenceNode_makeNeighbour);
 #ifdef SKIP_ASM
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void cFenceNode_cFenceNode2(void* self, int a1, void* obj, void* pos, int flag, float force);
-extern "C" void cFenceNode_neighbourCollide(cFenceNode* self, int flag, float force);
+extern "C" void cFenceNode_neighbourCollide(cFenceNode* self, bool flag, float force);
 
 /**
  * Passes a fence's swing on to one neighbouring fence instance.
@@ -1043,7 +1043,7 @@ extern "C" void cFenceNode_neighbourCollide(cFenceNode* self, int flag, float fo
  * @param obj  neighbour instance record (NextInstance or PrevInstance)
  * @param flag  1 for the next neighbour, 0 for the previous
  */
-void cFenceNode::makeNeighbour(tInstanceRecord* obj, int flag)
+void cFenceNode::makeNeighbour(tInstanceRecord* obj, bool flag)
 {
     if (GridMesh == 0) {
         return;
@@ -1084,7 +1084,7 @@ void cFenceNode::makeNeighbour(tInstanceRecord* obj, int flag)
             if (neighborNode == 0) {
                 return;
             }
-            neighborNode->neighbourCollide(0, force);
+            neighborNode->neighbourCollide(false, force);
         }
     } else if (0.25f <= AbsF(force)) {
         void* fence = cMemMan_alloc(268, "Fence", 0x20000000, 0);
@@ -1105,7 +1105,7 @@ INCLUDE_ASM("object/flagset", cFenceNode_neighbourCollide);
  * @param on  1 when the force came through the next neighbour, 0 for the previous
  * @param dt  force to apply
  */
-void cFenceNode::neighbourCollide(int on, float dt)
+void cFenceNode::neighbourCollide(bool on, float dt)
 {
     setForce(dt);
     if (on) {
@@ -1138,18 +1138,18 @@ void cFenceNode::update()
 {
     if (NextPropTime > 0) {
         if (--NextPropTime == 0) {
-            makeNeighbour((tInstanceRecord*)NextInstance, 1);
+            makeNeighbour((tInstanceRecord*)NextInstance, true);
         }
     }
     if (PrevPropTime > 0) {
         if (--PrevPropTime == 0) {
-            makeNeighbour((tInstanceRecord*)PrevInstance, 0);
+            makeNeighbour((tInstanceRecord*)PrevInstance, false);
         }
     }
     cFenceNodeState* state = (cFenceNodeState*)&FenceData; // the cFenceNodeState part (+0x1C)
     Force += ForceStep;
     if (ForceMax < 0.01f && AbsF(state->Force) < 0.01f) {
-        expire(1);
+        expire(true);
         return;
     }
     if (0.0f <= ForceStep) {
@@ -1794,7 +1794,7 @@ extern t4Matrix t4mat_Identity;
  * @param i  animated-mesh index
  * @return AnimFrames[i] +0x90 (0xD0-byte frames at +0x48), or t4mat_Identity
  */
-void* cAnimNode::getFrameMat(int i)
+void* cAnimNode::getFrameMat(int i) const
 {
     char* base = (char*)AnimFrames;
     if (base == 0) {

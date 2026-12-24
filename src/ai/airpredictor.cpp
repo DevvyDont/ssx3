@@ -394,7 +394,7 @@ extern sQuadR t4vect_ZAxis;
  * @param airVel  receives the predicted air velocity (On Tour airVel); also the launch velocity on a re-launch
  * @param dt  seconds to advance
  */
-void cAirPredictor::updateFlightPath(t4Vector* airPos, t4Vector* airVel, float dt)
+void cAirPredictor::updateFlightPath(float dt, t4Vector& airPos, t4Vector& airVel)
 {
     if (TotalAirTime > 60.0f) {
         if (SimState == kSS_SimCheckObjects) {
@@ -404,12 +404,12 @@ void cAirPredictor::updateFlightPath(t4Vector* airPos, t4Vector* airVel, float d
             *(sQuadR*)&GuessLandNormal = t4vect_ZAxis;
             GuessLandSurface = 13;
         } else {
-            initLaunch(*airPos, *airVel);
+            initLaunch(airPos, airVel);
             SimState = kSS_SimCheckObjects;
         }
     } else {
         if (SimState == kSS_SimDone && TotalAirTime - CurAirTime < -0.2f) {
-            initLaunch(*airPos, *airVel);
+            initLaunch(airPos, airVel);
         }
         int st = SimState;
         if (st == kSS_Sim) {
@@ -427,20 +427,20 @@ void cAirPredictor::updateFlightPath(t4Vector* airPos, t4Vector* airVel, float d
     float sinceLastTick = CurAirTime - PrevTickTime + dt;
     while (sinceLastTick >= 1.0f / 60.0f) {
         sinceLastTick -= 1.0f / 60.0f;
-        simOneTick(((&PrevTickPos)), ((&PrevTickVel)), ((&PrevTickPos)), ((&PrevTickVel)));
+        simOneTick(((PrevTickPos)), ((PrevTickVel)), ((PrevTickPos)), ((PrevTickVel)));
         PrevTickTime += 1.0f / 60.0f;
     }
     if (sinceLastTick > 0.01f) {
         t4Vector nextSimPos;
         t4Vector nextSimVel;
-        simOneTick(((&PrevTickPos)), ((&PrevTickVel)), &nextSimPos, &nextSimVel);
+        simOneTick(((PrevTickPos)), ((PrevTickVel)), nextSimPos, nextSimVel);
         float k = sinceLastTick * 59.999996f;
-        *airPos = Vec4AddNoClobber(Vec4Scale(nextSimPos, k), Vec4Scale(*(&PrevTickPos), 1.0f - k));
-        *airVel = Vec4AddNoClobber(Vec4Scale(nextSimVel, k), Vec4Scale(*(&PrevTickVel), 1.0f - k));
-        airPos->w = 1.0f;
+        airPos = Vec4AddNoClobber(Vec4Scale(nextSimPos, k), Vec4Scale(*(&PrevTickPos), 1.0f - k));
+        airVel = Vec4AddNoClobber(Vec4Scale(nextSimVel, k), Vec4Scale(*(&PrevTickVel), 1.0f - k));
+        airPos.w = 1.0f;
     } else {
-        *airPos = PrevTickPos;
-        *airVel = PrevTickVel;
+        airPos = PrevTickPos;
+        airVel = PrevTickVel;
     }
     CurAirTime += dt;
 }
@@ -531,18 +531,18 @@ static inline t4VectorXYZW vu0Add_1139A0(const t4Vector& a, const t4Vector& b)
  * @param outVel  receives the next velocity
  * @return the length of the new velocity, at most TerminalVel
  */
-float cAirPredictor::simOneTick(t4Vector* pos, t4Vector* vel, t4Vector* outPos, t4Vector* outVel)
+float cAirPredictor::simOneTick(const t4Vector& pos, const t4Vector& vel, t4Vector& outPos, t4Vector& outVel)
 {
-    *outPos = vu0Add_1139A0(*pos, vu0Scale_1139A0(*vel, 1.0f / 60.0f));
-    float dx = vel->x * -0.0033333336f;
-    float dy = vel->y * -0.0033333336f;
+    outPos = vu0Add_1139A0(pos, vu0Scale_1139A0(vel, 1.0f / 60.0f));
+    float dx = vel.x * -0.0033333336f;
+    float dy = vel.y * -0.0033333336f;
     float gravity = -31.666668f;
-    if (vel->z > 0.0f) gravity = -14.166667f;
-    *outVel = vu0Add_1139A0(*vel, t4VectorXYZW(dx, dy, gravity, 0.0f));
-    float len = Vec4Length(*outVel);
+    if (vel.z > 0.0f) gravity = -14.166667f;
+    outVel = vu0Add_1139A0(vel, t4VectorXYZW(dx, dy, gravity, 0.0f));
+    float len = Vec4Length(outVel);
     if (TerminalVel < len)
     {
-        Vec4ScaleInPlaceSplitNoClobber(*outVel, TerminalVel / len);
+        Vec4ScaleInPlaceSplitNoClobber(outVel, TerminalVel / len);
         len = TerminalVel;
     }
     return len;
@@ -569,7 +569,7 @@ INCLUDE_ASM("ai/airpredictor", cAirPredictor_writeToReplayFrame);
  *
  * @param obj  the replay frame (cReplayFramePtr)
  */
-void cAirPredictor::writeToReplayFrame(cBxReplayFrame* obj)
+void cAirPredictor::writeToReplayFrame(cReplayFramePtr* obj)
 {
     obj->write((const char*)this, 176);
 }
@@ -584,7 +584,7 @@ INCLUDE_ASM("ai/airpredictor", cAirPredictor_readFromReplayFrame);
  *
  * @param obj  the replay frame (cReplayFramePtr)
  */
-void cAirPredictor::readFromReplayFrame(cBxReplayFrame* obj)
+void cAirPredictor::readFromReplayFrame(cReplayFramePtr* obj)
 {
     obj->read((char*)this, 176);
 }

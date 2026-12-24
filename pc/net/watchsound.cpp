@@ -180,7 +180,7 @@ void Handover(cSSXAudio* a, cRider* p)
     a->mBoostBarPreviousValue[0] = BarTenths(p);
     a->mUberSecPreviousValue[0] = p->mUberTimer > 0.0f ? (int)(p->mUberTimer * 2.0f) : 0;
     if (p->mBoostStrength > 0.0f && p->mFinishTime < 0.0f)
-        a->TurboOn(p, 0);
+        a->TurboOn(p, false);
     PcSndSeamPresentation(was);
 }
 
@@ -278,6 +278,6 @@ extern "C" int PcNetWatchSoundPainter(struct cSSXAudio* audio, struct cRider* ri
         audio->ReactToWPMixEvent(me, (tWPInGameData*)audio->mpMixQuery[0]->queryPosition(pos.x, pos.y, k));
     }
     if (audio->NeedWPAmbience())
-        audio->ReactToWPAmbienceEvent(me, (tWPInGameData*)audio->mpAmbienceQuery[0]->queryPosition(pos.x, pos.y, k));
+        audio->ReactToWPAmbienceEvent(me, audio->mpAmbienceQuery[0]->queryPosition(pos.x, pos.y, k));
     return 1;
 }

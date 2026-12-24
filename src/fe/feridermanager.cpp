@@ -308,7 +308,7 @@ void cFERider::compileModel()
     cRiderAnim* anim = new ("RiderAnim", 0, 0) cRiderAnim;
     mpRiderAnim = anim;
     anim->linkToFERider((this));
-    mpRiderAnim->play(434, 0, -1.0f);
+    mpRiderAnim->play(434, false, -1.0f);
     mpRiderAnim->setupAnimation(0);
     tPoseCtor identityPose[2];
     identityPose[1] = tPose_Identity;
@@ -437,13 +437,13 @@ void cFERider::render()
     cIrradiance::addSunTerm((t4Vector*)&worldMatrix, &pos, 1.0f);
     {
         cPS2GraphicsMan* ps2GraphicsMan = GrMan;
-        ps2GraphicsMan->SetIrradiance(*(const tIrradianceInfo*)&worldMatrix, 1);
+        ps2GraphicsMan->SetIrradiance(*(const tIrradianceInfo*)&worldMatrix, true);
     }
     int* fl = (int*)(&GrMan->m_pCurrentDrawState->m_bitGroups[2]);
     unsigned int old = (unsigned int)(*fl & 0x3E0) >> 5;
     if (self->mDrawLayer >= 0)
         *fl = (*fl & ~0x3E0) | ((self->mDrawLayer << 5) & 0x3E0);
-    self->mpAnimModel->render(0, 0, 0);
+    self->mpAnimModel->render(0, false, 0);
     self->mpAttachedEmitterFX->render();
     fl = (int*)(&GrMan->m_pCurrentDrawState->m_bitGroups[2]);
     *fl = (*fl & ~0x3E0) | (old << 5);
@@ -504,7 +504,7 @@ void cFERider::update()
     }
     if (self->mVisible != 0) {
         if (((void*)self->mpRiderAnim) != 0) {
-            self->mpRiderAnim->updateAnimation(0, 1.0f);
+            self->mpRiderAnim->updateAnimation(1.0f, 0);
             self->mpRiderAnim->expireAnimation();
         }
         self->updateModelPose();

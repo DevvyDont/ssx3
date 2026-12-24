@@ -74,7 +74,7 @@ struct tCrystal {
     float mSmallMovementY;          // 0x048 [O]; [U] init, update
 
     // Methods bound to their retail symbols by asm labels.
-    void render(const t2Vector* off) __asm__("tCrystal_render");
+    void render(t2Vector& off) __asm__("tCrystal_render");
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     tCrystal();
@@ -122,7 +122,7 @@ struct cSplashManager : public cObjNode {
     // Methods bound to their retail symbols by asm labels.
     cSplashManager(int bucket, unsigned int viewIndex) __asm__("cSplashManager_cSplashManager");
     virtual ~cSplashManager();   // g++'s own symbol _$_14cSplashManager (the retail label renamed)
-    void AddCrystal(t2Vector* basePos, int n) __asm__("cSplashManager_AddCrystal");
+    void AddCrystal(const t2Vector& basePos, int n) __asm__("cSplashManager_AddCrystal");
     void AddSplashes() __asm__("cSplashManager_AddSplashes");
     void ReportImpactLocal(t4Vector* impactPos, float speed) __asm__("cSplashManager_ReportImpactLocal");
     void ReportSnowfall(float intensity) __asm__("cSplashManager_ReportSnowfall");

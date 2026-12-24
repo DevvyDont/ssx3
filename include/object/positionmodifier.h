@@ -43,7 +43,7 @@ struct cPositionModifier : public cTransformModifier {
 
     // Methods bound to their retail symbols by asm labels.
     cPositionModifier(cBxReplayFrame* stream) __asm__("cPositionModifier_cPositionModifier2");
-    cPositionModifier(t4Matrix* src) __asm__("cPositionModifier_cPositionModifier1");
+    cPositionModifier(const t4Matrix* src) __asm__("cPositionModifier_cPositionModifier1");
     cPositionModifier(const t4Vector* pos) __asm__("cPositionModifier_cPositionModifier");
     // inline: cParentModifier's destructor inlines it (retail's out-of-line copy cPositionModifier__cPositionModifier
     // stays a C function)

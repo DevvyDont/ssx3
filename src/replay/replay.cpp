@@ -57,14 +57,14 @@ extern int cSortObjNode_ObjNodeNoSortIndex;
  *
  * @param stream  the frame's stream (On Tour cReplayFramePtr* framePtr)
  */
-void cReplay::restoreFrame(cBxReplayFrame* stream)
+void cReplay::restoreFrame(cReplayFramePtr* stream)
 {
     cBucketMan* bm = (cBucketMan*)(&gBucketMan);
     bm->mergeBucket(1);
     bm->purgeBucket(1);
     bm->purgeBucket(8);
     cWorld_m_pTheWorld->resetMap();
-    ((cReplayFramePtr*)stream)->readRewind();
+    stream->readRewind();
     char buf[0x18];
     stream->read((char*)buf, 0x18);
     AIsetseed(buf);
@@ -114,7 +114,7 @@ extern char gBucketMan;
  * @param bucket  the bucket the objects are restored into
  * @param stream  the replay stream to read from
  */
-void cReplay::restoreBucket(int bucket, cBxReplayFrame* stream)
+void cReplay::restoreBucket(int bucket, cReplayFramePtr* stream)
 {
     struct {
         int count;
@@ -195,9 +195,9 @@ extern "C" cDeadFadeNode* cDeadFadeNode_cDeadFadeNode1_RO(void* self, int bucket
  * @param stream  the frame's stream, positioned at the object (On Tour cReplayFramePtr* data)
  */
 // Recreates a replay object of the recorded type and links it into the bucket.
-void cReplay::restoreObject(int bucket, cBxReplayFrame* stream)
+void cReplay::restoreObject(int bucket, cReplayFramePtr* stream)
 {
-    switch (((cReplayFramePtr*)stream)->peekObjNodeType()) {
+    switch (stream->peekObjNodeType()) {
     case ATYPE_DEBOUNCE:
         cDebounceNode_cDebounceNode_RO(cMemMan_alloc(52, "Debounce", 0x20000000, 0), bucket, stream);
         break;
@@ -327,7 +327,7 @@ struct sRdbRef {
  *
  * @param stream  the replay stream to read from
  */
-void cReplay::restoreDeadBucket(cBxReplayFrame* stream)
+void cReplay::restoreDeadBucket(cReplayFramePtr* stream)
 {
     struct {
         int count;
@@ -712,7 +712,7 @@ INCLUDE_ASM("replay/replay", cReplayHighlight_setRanking);
  * @param mode  non-zero when the highlight ended with a landing
  * @return true when a ranking was stored, false when nothing changed
  */
-bool cReplayHighlight::setRanking(const tRiderStats* stats, int mode)
+bool cReplayHighlight::setRanking(const tRiderStats* stats, bool mode)
 {
     if (mode) {
         int pointsGained = stats->TotalPoints - Stats.TotalPoints;

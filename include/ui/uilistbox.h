@@ -84,9 +84,9 @@ struct cUIListBox : public cUIThing {
 
     // cUIListBox's own slots ([R] cUIListBox_vtbl; types [O] On Tour's class cUIListBox):
     virtual char getType() __asm__("cUIListBox_getType__FPv");            // 22
-    virtual void setShadow(int a)
+    virtual void setShadow(bool a)
         __asm__("cUIListBox_setShadow");                                        // 23 cUIListBox_setShadow
-    virtual void setUseStaticColour(int a)
+    virtual void setUseStaticColour(bool a)
         __asm__("cUIListBox_setUseStaticColour");                               // 24 cUIListBox_setUseStaticColour
     tAttrListBox mAttrListBox;       // 0x074 [O] tAttrListBox; [R] the ctor cUIListBox_cUIListBox sets mShadow, clears mUnicode /
                                      //       mCallback (lbu/sb 0x74), cUIListBox_cUIListBox1 calls its ctor tAttrListBox_tAttrListBox; [U] setUIData
@@ -105,13 +105,13 @@ struct cUIListBox : public cUIThing {
     // Methods bound to their retail symbols by asm labels.
     virtual ~cUIListBox();   // g++'s own symbol _$_10cUIListBox (the retail label renamed)
     int getFont() __asm__("cUIListBox_getFont");
-    void setUnicodePrivate(unsigned char idx, unsigned short* str) __asm__("cUIListBox_setUnicodePrivate");
+    void setUnicodePrivate(unsigned char idx, const unsigned short* str) __asm__("cUIListBox_setUnicodePrivate");
     unsigned char addEntryByAsciiString(const char* text, int data) __asm__("cUIListBox_addEntryByAsciiString");
     unsigned char addEntryByUnicodeString(unsigned short* str, int data) __asm__("cUIListBox_addEntryByUnicodeString");
-    unsigned char addEntryByStringID(int id, void* data) __asm__("cUIListBox_addEntryByStringID");
+    unsigned char addEntryByStringID(unsigned int id, void* data) __asm__("cUIListBox_addEntryByStringID");
     void deleteAllEntries() __asm__("cUIListBox_deleteAllEntries");
     int getCurrentAsciiText() __asm__("cUIListBox_getCurrentAsciiText");
-    int getCurrentEntryData() __asm__("cUIListBox_getCurrentEntryData");
+    int getCurrentEntryData() const __asm__("cUIListBox_getCurrentEntryData");
     bool getEntryByData(int key, unsigned char* out) __asm__("cUIListBox_getEntryByData");
     void setCurrentEntryByIndex(int Index) __asm__("cUIListBox_setCurrentEntryByIndex");
     void setEntryDataByIndex(int Index, int value) __asm__("cUIListBox_setEntryDataByIndex");
@@ -126,14 +126,14 @@ struct cUIListBox : public cUIThing {
     // retail's cUIListBox_cUIListBox as a C function.
     cUIListBox(cUIScreen* pState, cUIThing* pParent) __asm__("cUIListBox_cUIListBox");
 #endif
-    void setFontIndex(int font) __asm__("cUIListBox_setFontIndex");
-    bool hasShadow() __asm__("cUIListBox_hasShadow");
-    bool getUseStaticColour() __asm__("cUIListBox_getUseStaticColour");
-    bool isWrapping() __asm__("cUIListBox_isWrapping");
-    void setWrapping(int enable) __asm__("cUIListBox_setWrapping");
+    void setFontIndex(unsigned char font) __asm__("cUIListBox_setFontIndex");
+    bool hasShadow() const __asm__("cUIListBox_hasShadow");
+    bool getUseStaticColour() const __asm__("cUIListBox_getUseStaticColour");
+    bool isWrapping() const __asm__("cUIListBox_isWrapping");
+    void setWrapping(bool enable) __asm__("cUIListBox_setWrapping");
     void setShadowColour(tARGB* in) __asm__("cUIListBox_setShadowColour");
     void setStaticColour(tARGB* in) __asm__("cUIListBox_setStaticColour");
-    unsigned char getCurrentEntryIndex() __asm__("cUIListBox_getCurrentEntryIndex");
+    unsigned char getCurrentEntryIndex() const __asm__("cUIListBox_getCurrentEntryIndex");
     unsigned char getNumEntries() __asm__("cUIListBox_getNumEntries");
     virtual void updateLocale() __asm__("cUIListBox_updateLocale");
     virtual void render2D(float x, float y) __asm__("cUIListBox_render2D");

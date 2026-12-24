@@ -43,23 +43,23 @@ struct cBEOptionInterface : public cBEInterface {
 
     // Methods bound to their retail symbols by asm labels.
     cBEOptionInterface() __asm__("cBEOptionInterface_cBEOptionInterface");
-    void setUseMetricUnits(int useMetricUnits) __asm__("cBEOptionInterface_setUseMetricUnits");
-    void setUseWidescreen(int widescreen) __asm__("cBEOptionInterface_setUseWidescreen");
-    void setLanguage(int language) __asm__("cBEOptionInterface_setLanguage");
-    void setBrightness(int brightness) __asm__("cBEOptionInterface_setBrightness");
-    void setReplayOption(int replayOption) __asm__("cBEOptionInterface_setReplayOption");
-    void setSoundMode(int soundMode) __asm__("cBEOptionInterface_setSoundMode");
-    void setAudioMix(int audioMix) __asm__("cBEOptionInterface_setAudioMix");
-    void setRadioBigVolume(int radioVolume) __asm__("cBEOptionInterface_setRadioBigVolume");
-    void setCharacterVolume(int charVolume) __asm__("cBEOptionInterface_setCharacterVolume");
-    void setSFXVolume(int sfxVolume) __asm__("cBEOptionInterface_setSFXVolume");
-    void setUseArcadeSFX(int useArcadeSfx) __asm__("cBEOptionInterface_setUseArcadeSFX");
-    void setUseDJSpeechSFX(int useDJSpeech) __asm__("cBEOptionInterface_setUseDJSpeechSFX");
+    void setUseMetricUnits(bool useMetricUnits) __asm__("cBEOptionInterface_setUseMetricUnits");
+    void setUseWidescreen(unsigned char widescreen) __asm__("cBEOptionInterface_setUseWidescreen");
+    void setLanguage(unsigned char language) __asm__("cBEOptionInterface_setLanguage");
+    void setBrightness(unsigned char brightness) __asm__("cBEOptionInterface_setBrightness");
+    void setReplayOption(unsigned char replayOption) __asm__("cBEOptionInterface_setReplayOption");
+    void setSoundMode(unsigned char soundMode) __asm__("cBEOptionInterface_setSoundMode");
+    void setAudioMix(unsigned char audioMix) __asm__("cBEOptionInterface_setAudioMix");
+    void setRadioBigVolume(unsigned char radioVolume) __asm__("cBEOptionInterface_setRadioBigVolume");
+    void setCharacterVolume(unsigned char charVolume) __asm__("cBEOptionInterface_setCharacterVolume");
+    void setSFXVolume(unsigned char sfxVolume) __asm__("cBEOptionInterface_setSFXVolume");
+    void setUseArcadeSFX(bool useArcadeSfx) __asm__("cBEOptionInterface_setUseArcadeSFX");
+    void setUseDJSpeechSFX(bool useDJSpeech) __asm__("cBEOptionInterface_setUseDJSpeechSFX");
     void setUseVOIP(int useVoip) __asm__("cBEOptionInterface_setUseVOIP");
     void setQuickKeyMessage(int idx, const char* name) __asm__("cBEOptionInterface_setQuickKeyMessage");
     void setHUDDetail(int value) __asm__("cBEOptionInterface_setHUDDetail");
-    void setVtDelta(int vertDelta) __asm__("cBEOptionInterface_setVtDelta");
-    void setHzDelta(int horzDelta) __asm__("cBEOptionInterface_setHzDelta");
+    void setVtDelta(signed char vertDelta) __asm__("cBEOptionInterface_setVtDelta");
+    void setHzDelta(signed char horzDelta) __asm__("cBEOptionInterface_setHzDelta");
     void revert() __asm__("cBEOptionInterface_revert");
     void defaultSound() __asm__("cBEOptionInterface_defaultSound");
     void defaultGame() __asm__("cBEOptionInterface_defaultGame");
@@ -83,7 +83,7 @@ struct cBEOptionInterface : public cBEInterface {
     static int getUseArcadeSFX() __asm__("cBEOptionInterface_getUseArcadeSFX");
     static int getUseDJSpeechSFX() __asm__("cBEOptionInterface_getUseDJSpeechSFX");
     static int getUseVOIP() __asm__("cBEOptionInterface_getUseVOIP");
-    static void setOptionActive(int isActive) __asm__("cBEOptionInterface_setOptionActive");
+    static void setOptionActive(bool isActive) __asm__("cBEOptionInterface_setOptionActive");
 };
 
 extern cBEOptionInterface* cBEOptionInterface_instance;

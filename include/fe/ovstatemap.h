@@ -93,8 +93,8 @@ struct cOVState_MAP : public cOVState {
     void setupScreenExit() __asm__("cOVState_MAP_setupScreenExit");
     void setupMapPic() __asm__("cOVState_MAP_setupMapPic");
     void setupPopup() __asm__("cOVState_MAP_setupPopup");
-    void setWidgetHiliteColor(cUIText* obj, int on) __asm__("cOVState_MAP_setWidgetHiliteColor");
-    void setWidgetUnHiliteColor(cUIText* obj, int on) __asm__("cOVState_MAP_setWidgetUnHiliteColor");
+    void setWidgetHiliteColor(cUIText* obj, bool on) __asm__("cOVState_MAP_setWidgetHiliteColor");
+    void setWidgetUnHiliteColor(cUIText* obj, bool on) __asm__("cOVState_MAP_setWidgetUnHiliteColor");
     void setupPlayerIndicator() __asm__("cOVState_MAP_setupPlayerIndicator");
     void setupLocalSessionList() __asm__("cOVState_MAP_setupLocalSessionList");
     void showIndicators() __asm__("cOVState_MAP_showIndicators");
@@ -107,7 +107,7 @@ struct cOVState_MAP : public cOVState {
     cOVState_MAP() : cOVState(0, kOVSTATE_NULL) {}
 #endif
     virtual ~cOVState_MAP();   // g++'s own symbol _$_12cOVState_MAP (the retail label renamed)
-    virtual bool onGainTransition(int on) __asm__("cOVState_MAP_onGainTransition");
+    virtual bool onGainTransition(bool on) __asm__("cOVState_MAP_onGainTransition");
     virtual void onCreateScreen() __asm__("cOVState_MAP_onCreateScreen");
     virtual void onDestroyScreen() __asm__("cOVState_MAP_onDestroyScreen");
     virtual void onUpdate() __asm__("cOVState_MAP_onUpdate");

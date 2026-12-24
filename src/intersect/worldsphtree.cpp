@@ -225,7 +225,7 @@ bool cWorldSphTree::IsTriInt(const t4Vector& vertA, const t4Vector& vertB, const
 {
     t4Vector hitDir;
     bool hit = ((SphereTree*)st)->IsTriCollision((t4Vector*)&vertA, (t4Vector*)&vertB, (t4Vector*)&vertC,
-                                                 (t4Vector*)&n, &hitDir, &ipos);
+                                                 (t4Vector*)&n, hitDir, ipos);
     if (hit) {
         float len = Vec4LengthGpr(hitDir);
         outLen = len;
@@ -286,7 +286,7 @@ INCLUDE_ASM("intersect/worldsphtree", cWorldSphTree_IsSphTreeInt);
  */
 int cWorldSphTree::IsSphTreeInt(bxSphereTree* tree, tIntersectInfo* hit, int) const
 {
-    if (((SphereTree*)st)->IsTreeCollision((SphereTree*)tree, &hit->Inorm, (t4Vector*)hit) != 0) {
+    if (((SphereTree*)st)->IsTreeCollision(*(SphereTree*)tree, hit->Inorm, *(t4Vector*)hit) != 0) {
         float len = Vec4Length(hit->Inorm);
         hit->Iparam = len;
         Vec4DivInPlace(hit->Inorm, len);
@@ -312,7 +312,7 @@ INCLUDE_ASM("intersect/worldsphtree", cWorldSphTree_IsBoxInt);
  */
 int cWorldSphTree::IsBoxInt(const t3Vector& bMin, const t3Vector& bMax, tIntersectInfo* hit, int) const
 {
-    if (((SphereTree*)st)->IsBoxCollision((t3Vector*)&bMin, (t3Vector*)&bMax, &hit->Inorm, (t4Vector*)hit) != 0) {
+    if (((SphereTree*)st)->IsBoxCollision(bMin, bMax, hit->Inorm, *(t4Vector*)hit) != 0) {
         float len = Vec4Length(hit->Inorm);
         hit->Iparam = len;
         Vec4DivInPlace(hit->Inorm, len);
@@ -662,7 +662,9 @@ void cOverlapList::getpatchesandinstances(tBoundBox* box)
 INCLUDE_ASM("intersect/worldsphtree", cOverlapList_geteverything);
 #ifdef SKIP_ASM
 extern "C" void nash_Cell_descend3(nash_Cell* self, OverlapEverythingCallback* ctx);
-extern "C" void nash_privy_QueryHelper_helpX4(char* flag, OverlapEverythingCallback* ctx, OverlapEverythingCallback* ctx2, void* vbox, void* vnode, void* vcell);
+extern "C" void nash_privy_QueryHelper_helpX4(char* flag, OverlapEverythingCallback* ctx,
+                                              OverlapEverythingCallback* ctx2, const void* vbox, void* vnode,
+                                              void* vcell);
 
 struct sObj_332DB8 {
     sObj_332DB8* next;
@@ -874,7 +876,7 @@ static inline void reset_333EF8(tIntersectInfo* h)
  * @param hitCache  passed to cWorldIntersectType_IsPatchInt as its last argument (On Tour tIntHint *hint)
  * @return the number of hits stored
  */
-int cOverlapList::terrainIntersect(cWorldIntersectType* query, tIntersectInfo* hits, int cap, tIntHint* hitCache)
+int cOverlapList::terrainIntersect(cWorldIntersectType& query, tIntersectInfo* hits, int cap, tIntHint* hitCache)
 {
     cOverlapList* self = this;
     int n = 0;
@@ -883,7 +885,7 @@ int cOverlapList::terrainIntersect(cWorldIntersectType* query, tIntersectInfo* h
         if ((obj->m_sSurfaceFlags & tPatchRecord::kCollideFlags) != tPatchRecord::kCollideFlags) {
             continue;
         }
-        if (!overlapTri_333EF8(query, obj)) {
+        if (!overlapTri_333EF8(&query, obj)) {
             continue;
         }
         t4Vector uv;
@@ -892,7 +894,8 @@ int cOverlapList::terrainIntersect(cWorldIntersectType* query, tIntersectInfo* h
         void* node;
         float dist;
         cAIFwdDiffCache_GetFwdDiff(self->nash->TheAIFwdDiffCache, obj, &node);
-        if (!cWorldIntersectType_IsPatchInt(query, obj, node, (t4Vector*)&pos, (t4Vector*)&nrm, &dist, (t4Vector*)&uv, hitCache)) {
+        if (!cWorldIntersectType_IsPatchInt(&query, obj, node, (t4Vector*)&pos, (t4Vector*)&nrm, &dist,
+                                            (t4Vector*)&uv, hitCache)) {
             continue;
         }
 #ifdef HOST
@@ -918,8 +921,8 @@ int cOverlapList::terrainIntersect(cWorldIntersectType* query, tIntersectInfo* h
         }
         int flags = node->m_iFlags;
         if (flags & 0x20) {
-            if (overlapNode_333EF8(query, node)) {
-                n += intersect_instanceIntersect(query, node, &hits[n], cap - n, 2);
+            if (overlapNode_333EF8(&query, node)) {
+                n += intersect_instanceIntersect(&query, node, &hits[n], cap - n, 2);
             }
         } else if (flags & 0x40) {
             if (node->m_pActiveNode == 0) {
@@ -927,8 +930,8 @@ int cOverlapList::terrainIntersect(cWorldIntersectType* query, tIntersectInfo* h
             }
             if (node->m_pActiveNode->hasBoundBox()) {
                 tBoundBox* objBox = (tBoundBox*)node->m_pActiveNode->getBoundBox();
-                if (overlapBox_333EF8(query, objBox)) {
-                    n += intersect_instanceIntersect(query, node, &hits[n], cap - n, 2);
+                if (overlapBox_333EF8(&query, objBox)) {
+                    n += intersect_instanceIntersect(&query, node, &hits[n], cap - n, 2);
                 }
             }
         }
@@ -975,7 +978,7 @@ static inline int isBetter_003342D0(tIntersectInfo* a, tIntersectInfo* b)
  * @param hitCache  passed through to cOverlapList_terrainIntersect (On Tour tIntHint *hint)
  * @return the chosen hit's parameter, or -1.0
  */
-float cOverlapList::terrainIntersect1(cWorldIntersectType* query, tIntersectInfo* out, tIntHint* hitCache)
+float cOverlapList::terrainIntersect1(cWorldIntersectType& query, tIntersectInfo& out, tIntHint* hitCache)
 {
     tIntersectInfoElem hits[64];
     int n = terrainIntersect(query, hits, 0x40, hitCache);
@@ -983,7 +986,7 @@ float cOverlapList::terrainIntersect1(cWorldIntersectType* query, tIntersectInfo
         return -1.0f;
     }
     int best = 0;
-    float ref = query->GetIdealParam();
+    float ref = query.GetIdealParam();
     float bestDiff = AbsF(hits[0].Iparam - ref);
     for (int i = 1; i < n; i++) {
         float diff = AbsF(hits[i].Iparam - ref);
@@ -996,8 +999,8 @@ float cOverlapList::terrainIntersect1(cWorldIntersectType* query, tIntersectInfo
             }
         }
     }
-    *out = hits[best];
-    return out->Iparam;
+    out = hits[best];
+    return out.Iparam;
 }
 #endif
 
@@ -1043,7 +1046,7 @@ static inline int overlapBox_334458(const cWorldIntersectType* q, const tBoundBo
  * @param full  nonzero selects mode 2 instead of 1 (On Tour includeridable)
  * @return the number of hits stored
  */
-int cOverlapList::staticObjectIntersect(cWorldIntersectType* query, tIntersectInfo* buf, int cap, int full)
+int cOverlapList::staticObjectIntersect(cWorldIntersectType& query, tIntersectInfo* buf, int cap, bool full)
 {
     int mode = 1;
     if (full) mode = 2;
@@ -1052,14 +1055,14 @@ int cOverlapList::staticObjectIntersect(cWorldIntersectType* query, tIntersectIn
         tInstanceRecord* node = instances[i];
         int flags = node->m_iFlags;
         if (flags & 0x20) {
-            if (overlapNode_334458(query, node)) {
-                n += intersect_instanceIntersect(query, node, &buf[n], cap - n, mode);
+            if (overlapNode_334458(&query, node)) {
+                n += intersect_instanceIntersect(&query, node, &buf[n], cap - n, mode);
             }
         } else if (flags & 0x40) {
             if (node->m_pActiveNode->hasBoundBox()) {
                 tBoundBox* objBox = (tBoundBox*)node->m_pActiveNode->getBoundBox();
-                if (overlapBox_334458(query, objBox)) {
-                    n += intersect_instanceIntersect(query, node, &buf[n], cap - n, mode);
+                if (overlapBox_334458(&query, objBox)) {
+                    n += intersect_instanceIntersect(&query, node, &buf[n], cap - n, mode);
                 }
             }
         }
@@ -1071,8 +1074,8 @@ int cOverlapList::staticObjectIntersect(cWorldIntersectType* query, tIntersectIn
 //100%
 INCLUDE_ASM("intersect/worldsphtree", cOverlapList_splineIntersect);
 #ifdef SKIP_ASM
-extern "C" void intersect_staticSplineSegmentIntersect(void* obj, tBoundBox* box, t4Vector* pos, int* cnt, float* dist,
-                                                       tIntersectInfo* intInfo);
+extern "C" void intersect_staticSplineSegmentIntersect(void* obj, tBoundBox* box, const t4Vector* pos, int* cnt,
+                                                       float* dist, tIntersectInfo* intInfo);
 
 /**
  * Finds the rails (splines) near a point among the objects in this overlap list.
@@ -1886,7 +1889,10 @@ static inline void reset_335128(tIntersectInfo* h)
 // intersect::staticSplineSegmentIntersect (On Tour name): closest point on a spline segment to intersectpos,
 // a coarse 4-segment scan, then a golden-section search.
 // The unit declares intersect_staticSplineSegmentIntersect with an int last parameter; bind the typed definition by asm label.
-extern "C" void intersect_staticSplineSegmentIntersect_typed(tSplineSegmentRecord* pSplineSeg, tBoundBox* box, sV_335128* intersectpos, bool* hit, float* intersectdist, tIntersectInfo* intersectinfo) __asm__("intersect_staticSplineSegmentIntersect");
+extern "C" void intersect_staticSplineSegmentIntersect_typed(tSplineSegmentRecord* pSplineSeg, tBoundBox* box,
+                                                             const sV_335128* intersectpos, bool* hit,
+                                                             float* intersectdist, tIntersectInfo* intersectinfo)
+    __asm__("intersect_staticSplineSegmentIntersect");
 /**
  * Finds the point of a spline segment nearest @p intersectpos and records it when it beats the best hit so far.
  *
@@ -1906,7 +1912,9 @@ extern "C" void intersect_staticSplineSegmentIntersect_typed(tSplineSegmentRecor
  * @param intersectdist  in/out: the distance of the recorded hit
  * @param intersectinfo  out: the hit record (0x80 bytes)
  */
-extern "C" void intersect_staticSplineSegmentIntersect_typed(tSplineSegmentRecord* pSplineSeg, tBoundBox* box, sV_335128* intersectpos, bool* hit, float* intersectdist, tIntersectInfo* intersectinfo)
+extern "C" void intersect_staticSplineSegmentIntersect_typed(tSplineSegmentRecord* pSplineSeg, tBoundBox* box,
+                                                             const sV_335128* intersectpos, bool* hit,
+                                                             float* intersectdist, tIntersectInfo* intersectinfo)
 {
     if (box->MaxPoint.x < pSplineSeg->m_fvMin.m[0] || box->MinPoint.x > pSplineSeg->m_fvMax.m[0] ||
         box->MaxPoint.y < pSplineSeg->m_fvMin.m[1] || box->MinPoint.y > pSplineSeg->m_fvMax.m[1] ||
@@ -2211,10 +2219,10 @@ static inline void queryCell_335D78(cBXNash* nash, int i, tBoundBox* box, Terrai
  * @param hitCache  passed to cWorldIntersectType_IsPatchInt for each patch (On Tour tIntHint *hint)
  * @return the number of hits stored
  */
-int cBXNash::terrainIntersect(cWorldIntersectType* vq, tIntersectInfo* hits, int cap, tIntHint* hitCache)
+int cBXNash::terrainIntersect(cWorldIntersectType& vq, tIntersectInfo* hits, int cap, tIntHint* hitCache)
 {
     cBXNash* nash = this;
-    cWorldIntersectType* query = (cWorldIntersectType*)vq;
+    cWorldIntersectType* query = (cWorldIntersectType*)&vq;
     TerrainCallback ctx;
     tBoundBox box;
     int count;
@@ -2271,7 +2279,7 @@ static inline int isBetter_00336850(tIntersectInfo* a, tIntersectInfo* b)
  * @param hint  passed through to cBXNash_terrainIntersect (On Tour tIntHint *hint; cCamera_avoidGround passes its intersection hint)
  * @return the chosen hit's parameter, or -1.0
  */
-float cBXNash::terrainIntersect1(cWorldIntersectType* intersectType, tIntersectInfo* out, tIntHint* hint)
+float cBXNash::terrainIntersect1(cWorldIntersectType& intersectType, tIntersectInfo& out, tIntHint* hint)
 {
     tIntersectInfoElem hits[64];
     int n = terrainIntersect(intersectType, hits, 0x40, hint);
@@ -2279,7 +2287,7 @@ float cBXNash::terrainIntersect1(cWorldIntersectType* intersectType, tIntersectI
         return -1.0f;
     }
     int best = 0;
-    float ref = intersectType->GetIdealParam();
+    float ref = intersectType.GetIdealParam();
     float bestDiff = AbsF(hits[0].Iparam - ref);
     for (int i = 1; i < n; i++) {
         float paramDiff = AbsF(hits[i].Iparam - ref);
@@ -2292,8 +2300,8 @@ float cBXNash::terrainIntersect1(cWorldIntersectType* intersectType, tIntersectI
             }
         }
     }
-    *out = hits[best];
-    return out->Iparam;
+    out = hits[best];
+    return out.Iparam;
 }
 #endif
 
@@ -2345,7 +2353,7 @@ static inline void visit_003369D8(nash_Octant* c, nash_privy_QueryHelper* helper
  * @param outN  out: the hit normal
  * @return true on a hit, otherwise false
  */
-bool cBXNash::getGroundHeight(float* pos, t4Vector* outP, t4Vector* outN)
+bool cBXNash::getGroundHeight(float* pos, t4Vector& outP, t4Vector& outN)
 {
     char seg[176];
     float lo = pos[2] - 100000.0f;
@@ -2414,8 +2422,8 @@ bool cBXNash::getGroundHeight(float* pos, t4Vector* outP, t4Vector* outN)
             }
         }
     }
-    *outP = (hits + best)->Ipos;
-    *outN = (hits + best)->Inorm;
+    outP = (hits + best)->Ipos;
+    outN = (hits + best)->Inorm;
     return true;
 }
 #endif
@@ -2544,10 +2552,10 @@ static inline void queryCell_336F30(cBXNash* nash, int i, tBoundBox* box, Static
  * @param full  nonzero makes StaticObjectCallback_intersectinstance pass mode 3 instead of 1 (On Tour includeRidable)
  * @return the number of hits stored
  */
-int cBXNash::staticObjectIntersect(cWorldIntersectType* vq, tIntersectInfo* hits, int cap, int full)
+int cBXNash::staticObjectIntersect(cWorldIntersectType& vq, tIntersectInfo* hits, int cap, int full)
 {
     cBXNash* nash = this;
-    cWorldIntersectType* query = (cWorldIntersectType*)vq;
+    cWorldIntersectType* query = (cWorldIntersectType*)&vq;
     StaticObjectCallback ctx;
     tBoundBox box;
     int count;
@@ -2602,7 +2610,7 @@ static inline int isBetter_003378C0(tIntersectInfo* a, tIntersectInfo* b)
  * @param full  passed through to cBXNash_staticObjectIntersect (On Tour includeRidable)
  * @return the chosen hit's parameter, or -1.0
  */
-float cBXNash::staticObjectIntersect1(cWorldIntersectType* query, tIntersectInfo* out, int full)
+float cBXNash::staticObjectIntersect1(cWorldIntersectType& query, tIntersectInfo& out, int full)
 {
     tIntersectInfoElem hits[128];
     int n = this->staticObjectIntersect(query, hits, 0x80, full);
@@ -2610,7 +2618,7 @@ float cBXNash::staticObjectIntersect1(cWorldIntersectType* query, tIntersectInfo
         return -1.0f;
     }
     int best = 0;
-    float ref = query->GetIdealParam();
+    float ref = query.GetIdealParam();
     float bestDiff = AbsF(hits[0].Iparam - ref);
     for (int i = 1; i < n; i++) {
         float diff = AbsF(hits[i].Iparam - ref);
@@ -2623,8 +2631,8 @@ float cBXNash::staticObjectIntersect1(cWorldIntersectType* query, tIntersectInfo
             }
         }
     }
-    *out = hits[best];
-    return out->Iparam;
+    out = hits[best];
+    return out.Iparam;
 }
 #endif
 
@@ -3300,7 +3308,9 @@ static inline void collect_33B748(nash_Cell* self, OverlapEverythingCallback* ct
  * @param vcell  the cell's key: level, x, y, z (On Tour CellKey)
  */
 // Declared as cOverlapList_geteverything (its caller) declares it; sCtx_340DC0 has sCtx_33B748's layout.
-extern "C" void nash_privy_QueryHelper_helpX4(char* flag, OverlapEverythingCallback* vctx, OverlapEverythingCallback* vctx2, void* vbox, void* vnode, void* vcell)
+extern "C" void nash_privy_QueryHelper_helpX4(char* flag, OverlapEverythingCallback* vctx,
+                                              OverlapEverythingCallback* vctx2, const void* vbox, void* vnode,
+                                              void* vcell)
 {
     OverlapEverythingCallback* ctx = vctx;
     OverlapEverythingCallback* ctx2 = vctx2;
@@ -4726,7 +4736,7 @@ void cBoostNode::update()
     }
     boostEnd();
     if (hit == 0) {
-        expire(1);
+        expire(true);
     }
 }
 #endif
@@ -4749,7 +4759,7 @@ void cBoostNode::applyDrag(cBeing* obj)
 {
     t4Vector newVel = Vec4Scale(Vec4Scale(*obj->getVelocity(), Drag + 1.0f),
             cObjectInterface_getUpdateTime());
-    obj->applyBoost(&newVel);
+    obj->applyBoost(newVel);
 }
 #endif
 
@@ -4784,12 +4794,12 @@ void cBoostNode::applyBoost(cBeing* obj)
         if (alongSpeed >= 0.0f) {
             t4Vector newVel = Vec4Scale(Vec4Scale(Vec4Scale(dir, boostParams->MaxSpeed), boostParams->Drag),
                                         cObjectInterface_getUpdateTime());
-            obj->applyBoost(&newVel);
+            obj->applyBoost(newVel);
         }
     } else if (diff > 0.0f) {
         t4Vector newVel = Vec4Scale(Vec4Scale(Vec4Scale(dir, diff), boostParams->Drag),
                                     cObjectInterface_getUpdateTime());
-        obj->applyBoost(&newVel);
+        obj->applyBoost(newVel);
     }
 }
 #endif
@@ -5020,7 +5030,7 @@ bool cAnimObjectNode::updateNode()
     sVEntry<void(void*, int)>* vt = (sVEntry<void(void*, int)>*)VPTR_AT(this, ANIMOBJECTNODE_VPTR);
     vt[34].fn(vthis(obj, vt[34]), 1);
 #else
-    obj->expire(1);
+    obj->expire(true);
 #endif /* RETAIL_VTABLES */
     return false;
 }
@@ -5162,7 +5172,7 @@ INCLUDE_ASM("intersect/worldsphtree", cAnimObjectNode_expire);
  *
  * @param runscript  nonzero to run the script
  */
-void cAnimObjectNode::expire(int runscript)
+void cAnimObjectNode::expire(bool runscript)
 {
     if (runscript != 0) {
         static_cast<cInstanceNode*>(this)->runExpireScript();
@@ -5672,7 +5682,7 @@ void cBoostModifier::applyDrag(cBeing*obj)
 {
     t4Vector newVelocity = Vec4Scale(Vec4Scale(*obj->getVelocity(), Drag + 1.0f),
             cObjectInterface_getUpdateTime());
-    obj->applyBoost(&newVelocity);
+    obj->applyBoost(newVelocity);
 }
 #endif
 
@@ -5692,7 +5702,7 @@ struct t4Vector;
 
 static inline void setVel_342A88(cBeing* o, t4Vector* v)
 {
-    o->applyBoost(v);
+    o->applyBoost(*v);
 }
 
 

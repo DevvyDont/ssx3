@@ -74,7 +74,7 @@ struct cFEStateOnlineAgreement : public cFEStateNet {
     virtual bool onLoseTransition() __asm__("cFEStateOnlineAgreement_onLoseTransition__FPv");
     virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigned int)
         __asm__("cFEStateOnlineAgreement_onWidgetMenu");
-    virtual bool onGainTransition(int) __asm__("cFEStateOnlineAgreement_onGainTransition");
+    virtual bool onGainTransition(bool) __asm__("cFEStateOnlineAgreement_onGainTransition");
     void buildTOSLines() __asm__("cFEStateOnlineAgreement_buildTOSLines");
     int onNetEvent(int msg, void* data) __asm__("cFEStateOnlineAgreement_onNetEvent__FPv");
     void fillHelpPopup(cFEStateNetHelpPopup* popup) __asm__("cFEStateOnlineAgreement_fillHelpPopup");

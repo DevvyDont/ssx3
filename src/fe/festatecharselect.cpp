@@ -114,7 +114,7 @@ extern "C" void cFEStateCharSelect_updateWidget(void* self, int index, signed ch
  * @param on  the state's first-time flag as passed by the state stack; nonzero on the transition's first call
  * @return always 0
  */
-bool cFEStateCharSelect::onGainTransition(int on)
+bool cFEStateCharSelect::onGainTransition(bool on)
 {
     if (on != 0) {
         int id = ((cBENewPlayerInterface*)cBE::getBE()->getInterface(1))->getPlayerCharID(mUserNum);
@@ -315,7 +315,7 @@ INCLUDE_ASM("fe/festatecharselect", cFEStateCharSelect_onWidgetEvent);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cFEStateOptions_cFEStateOptions1(void* mem, void* owner, int a2);
 extern "C" void* cFEStateProfileLoad_cFEStateProfileLoad(void* mem, void* owner, int a2, unsigned char a3);
-extern "C" void cFECustom_setPlayerCtrlMask(void* self, int rider, unsigned char mask);
+extern "C" void cFECustom_setPlayerCtrlMask(void* self, char rider, unsigned char mask);
 extern "C" void cFEStateCharSelect_updateWidget(void* self, int index, signed char charID);
 extern signed char cFEStateCharSelect_characterOrder[];
 
@@ -409,7 +409,7 @@ void cFEStateCharSelect::onWidgetEvent(cUIThing* pWidget, unsigned int event)
         cUIState* st = new ("FEOptions", 0x100, 0) cFEStateOptions(mpEngine, 1);
 #endif /* RETAIL_VTABLES */
         st->mAttrState = (st->mAttrState & ~0x3F00) | 0x100;
-        mpEngine->mStateStack.pushSpecial(st, 0, 0);
+        mpEngine->mStateStack.pushSpecial(st, false, false);
         ((cFERider*)riderSlot_17E8((this)))->setVisible(0);
         mbDraw3D = 0;
         break;
@@ -614,7 +614,7 @@ void cFEStateCharSelect::updateCharacter3DPos()
             void* anim = rider->mpRiderAnim;
             if (anim != 0) {
                 ((cRiderAnimBase*)anim)->reset();
-                ((cRiderAnimBase*)anim)->play(434, 0, -1.0f);
+                ((cRiderAnimBase*)anim)->play(434, false, -1.0f);
             }
             rider->mAnimateBoard = 0;
             mbIsFirst = 0;

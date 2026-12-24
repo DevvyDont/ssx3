@@ -60,7 +60,7 @@ extern cBECharProfileDB cBELibrary_profileLib[][10];
  * @param charType  the character id
  * @return the cash, or 0
  */
-int cBEEconInterface::getMoney(int iHuman, int charType)
+int cBEEconInterface::getMoney(int iHuman, int charType) const
 {
     if (iHuman >= 2) {
         return 0;
@@ -81,7 +81,7 @@ int cBELibrary_getCharacterID(int);
  * @param rider  the rider (selects profile slot and character)
  * @return the money
  */
-int cBEEconInterface::getMoney1(int rider)
+int cBEEconInterface::getMoney1(int rider) const
 {
     int profileSlot = cBELibrary_getProfileIndex(rider);
     int characterId = cBELibrary_getCharacterID(rider);
@@ -101,7 +101,7 @@ INCLUDE_ASM("be/beintecon", cBEEconInterface_getTotalMoneyEarned__FPvii);
  * @param charType  the character id
  * @return the total earned, or 0
  */
-int cBEEconInterface::getTotalMoneyEarned(int iHuman, int charType)
+int cBEEconInterface::getTotalMoneyEarned(int iHuman, int charType) const
 {
     if (iHuman >= 2) {
         return 0;
@@ -122,7 +122,7 @@ int cBELibrary_getCharacterID(int);
  * @param rider  the rider index (On Tour: iRider)
  * @return the total earned (mTotalMoneyEarned of the profile record)
  */
-int cBEEconInterface::getTotalMoneyEarned1(int rider)
+int cBEEconInterface::getTotalMoneyEarned1(int rider) const
 {
     int profileIndex = cBELibrary_getProfileIndex(rider);
     int characterId = cBELibrary_getCharacterID(rider);
@@ -162,7 +162,7 @@ extern cBECharProfileDB cBELibrary_profileLib[][10];
  * @param amount  the money earned
  * @return the new money, or 0
  */
-int cBEEconInterface::addMoney(int humanIndex, int characterId, int amount)
+int cBEEconInterface::addMoney(int humanIndex, int characterId, unsigned int amount)
 {
     if (humanIndex >= 2) {
         return 0;
@@ -208,7 +208,7 @@ extern cBECharProfileDB cBELibrary_profileLib[][10];
  * @param amount  the money spent
  * @return the money left, or 0
  */
-int cBEEconInterface::reduceMoney(int profileIndex, int characterId, int amount)
+int cBEEconInterface::reduceMoney(int profileIndex, int characterId, unsigned int amount)
 {
     if (profileIndex >= 2) {
         return 0;
@@ -458,7 +458,7 @@ INCLUDE_ASM("be/beintecon", cBEEconInterface_getCollectableCash);
  * @param level  the peak (eBEPeakID; [O] On Tour eBEPeakID peak), 0-2
  * @return the cash
  */
-int cBEEconInterface::getCollectableCash(int level)
+int cBEEconInterface::getCollectableCash(int level) const
 {
     switch (level)
     {
@@ -482,7 +482,7 @@ INCLUDE_ASM("be/beintecon", cBEEconInterface_getMissionCash);
  * @param level  the mission level, 1-3
  * @return the cash
  */
-int cBEEconInterface::getMissionCash(int level)
+int cBEEconInterface::getMissionCash(int level) const
 {
     switch (level)
     {

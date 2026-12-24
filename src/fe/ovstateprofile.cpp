@@ -203,11 +203,11 @@ void cOVState_PROFILE::displayOn()
                 textWidget->setStatic(1);
             }
         }
-        if (self->checkNextAvailableDevice(mp, mp->mSelectedDevice, 1) == cFEMemCard::kNoNextDevice)
+        if (self->checkNextAvailableDevice(mp, mp->mSelectedDevice, true) == cFEMemCard::kNoNextDevice)
             getObj_1380(self, "arrowleft")->setVisible(0);
         else
             getObj_1380(self, "arrowleft")->setVisible(1);
-        if (self->checkNextAvailableDevice(mp, mp->mSelectedDevice, 0) == cFEMemCard::kNoNextDevice)
+        if (self->checkNextAvailableDevice(mp, mp->mSelectedDevice, false) == cFEMemCard::kNoNextDevice)
             getObj_1380(self, "arrowright")->setVisible(0);
         else
             getObj_1380(self, "arrowright")->setVisible(1);
@@ -448,7 +448,7 @@ void cOVState_PROFILE::onWidgetEvent(cUIThing* item, unsigned int event)
             player->setPlayerName(self->mPlayerIdx, buf);
         }
         player->submit();
-        ((cMCOverlayManager*)SSXApp->getMCManager())->writeSetFileType(1, self->mPlayerIdx);
+        ((cMCOverlayManager*)SSXApp->getMCManager())->writeSetFileType(kMCFileType_Profile, self->mPlayerIdx);
         self->mIsProcessing = 1;
         self->mIsSavePressed = 1;
         self->mState = cFEMemCard::kSAVING;
@@ -472,19 +472,19 @@ void cOVState_PROFILE::onWidgetEvent(cUIThing* item, unsigned int event)
                 self->mpKeyboard = kb;
                 kb->miCurrentKey = 55;
                 self->mpKeyboard->setMaxCharacters(8);
-                self->mpKeyboard->setIncludeKey(75, 1, 2);
+                self->mpKeyboard->setIncludeKey(75, 1, eKeyStateType_Both);
                 self->mpKeyboard->mbDisableForFirst = 1;
                 self->mpKeyboard->setDisableShiftNumbers(1);
-                self->mpKeyboard->setIncludeKey(0xE, 0, 2);
-                self->mpKeyboard->setIncludeKey(39, 0, 2);
-                self->mpKeyboard->setIncludeKey(40, 0, 2);
-                self->mpKeyboard->setIncludeKey(52, 0, 2);
-                self->mpKeyboard->setIncludeKey(26, 0, 2);
-                self->mpKeyboard->setIncludeKey(25, 0, 2);
-                self->mpKeyboard->setIncludeKey(53, 0, 2);
-                self->mpKeyboard->setIncludeKey(0x40, 0, 2);
-                self->mpKeyboard->setIncludeKey(65, 0, 2);
-                self->mpKeyboard->setIncludeKey(66, 0, 2);
+                self->mpKeyboard->setIncludeKey(0xE, 0, eKeyStateType_Both);
+                self->mpKeyboard->setIncludeKey(39, 0, eKeyStateType_Both);
+                self->mpKeyboard->setIncludeKey(40, 0, eKeyStateType_Both);
+                self->mpKeyboard->setIncludeKey(52, 0, eKeyStateType_Both);
+                self->mpKeyboard->setIncludeKey(26, 0, eKeyStateType_Both);
+                self->mpKeyboard->setIncludeKey(25, 0, eKeyStateType_Both);
+                self->mpKeyboard->setIncludeKey(53, 0, eKeyStateType_Both);
+                self->mpKeyboard->setIncludeKey(0x40, 0, eKeyStateType_Both);
+                self->mpKeyboard->setIncludeKey(65, 0, eKeyStateType_Both);
+                self->mpKeyboard->setIncludeKey(66, 0, eKeyStateType_Both);
                 self->mpKeyboard->setMinCharacters(1);
             }
             self->mpKeyboard->setStatic(GetText_K211BC8("kT_KEYUserName"));
@@ -621,7 +621,7 @@ void cOVState_AUTOSAVE::onUpdate()
 {
     cMCOverlayManager* pMC = (cMCOverlayManager*)SSXApp->getMCManager();
     if (mState == cFEMemCard::kCHECKING && !mIsProcessing) {
-        pMC->writeSetFileType(1, 0);
+        pMC->writeSetFileType(kMCFileType_Profile, 0);
         mIsProcessing = 1;
         mIsSavePressed = 1;
         mIsOverwriteOK = 1;

@@ -68,7 +68,7 @@ struct cExecutionMan {
     virtual void signalHalt() = 0;
 
     // Methods bound to their retail symbols by asm labels.
-    int checkHalt(int flag) __asm__("cExecutionMan_checkHalt__FPvi");
+    int checkHalt(bool flag) __asm__("cExecutionMan_checkHalt__FPvi");
     void halt(void (*callback)(void*), void* data) __asm__("cExecutionMan_halt");
     static int timerFunction() __asm__("cExecutionMan_timerFunction__Fv");
 };

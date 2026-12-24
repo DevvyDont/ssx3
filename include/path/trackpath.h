@@ -45,7 +45,7 @@ public:
     virtual bool isForkInPath(float ldist, float hdist) __asm__("cTrackPath_isForkInPath");   // 2
     virtual void populateDataWithDefaults() __asm__("cTrackPath_populateDataWithDefaults__FPv");   // 3
     virtual void populateData(char* src, int fieldId, int size) __asm__("cTrackPath_populateData");   // 4
-    float getBaseDistanceLeft() __asm__("cTrackPath_getBaseDistanceLeft");
+    float getBaseDistanceLeft() const __asm__("cTrackPath_getBaseDistanceLeft");
     static float getFinishLineParam(cPath* table) __asm__("cTrackPath_getFinishLineParam");
 };
 

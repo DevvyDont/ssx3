@@ -28,6 +28,7 @@
 struct cBxReplayFrame;
 
 struct t4Vector;
+struct cReplayFramePtr;
 
 void operator_delete(int* p);
 
@@ -74,12 +75,12 @@ struct cAirPredictor {
     void initLaunch(const t4Vector& launchPos, const t4Vector& launchVel)
         __asm__("cAirPredictor_initLaunch__FPcP5sQuadT1");
     void land() __asm__("cAirPredictor_land__FPv");
-    void readFromReplayFrame(cBxReplayFrame* obj) __asm__("cAirPredictor_readFromReplayFrame");
+    void readFromReplayFrame(cReplayFramePtr* obj) __asm__("cAirPredictor_readFromReplayFrame");
     void simStep() __asm__("cAirPredictor_simStep");
-    float simOneTick(t4Vector* pos, t4Vector* vel, t4Vector* outPos, t4Vector* outVel)
+    float simOneTick(const t4Vector& pos, const t4Vector& vel, t4Vector& outPos, t4Vector& outVel)
         __asm__("cAirPredictor_simOneTick");
-    void updateFlightPath(t4Vector* airPos, t4Vector* airVel, float dt) __asm__("cAirPredictor_updateFlightPath");
-    void writeToReplayFrame(cBxReplayFrame* obj) __asm__("cAirPredictor_writeToReplayFrame");
+    void updateFlightPath(float dt, t4Vector& airPos, t4Vector& airVel) __asm__("cAirPredictor_updateFlightPath");
+    void writeToReplayFrame(cReplayFramePtr* obj) __asm__("cAirPredictor_writeToReplayFrame");
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     cAirPredictor();

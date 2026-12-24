@@ -43,23 +43,23 @@ struct cBEStatInterface : public cBEInterface {
 
     // Methods bound to their retail symbols by asm labels.
     cBEStatInterface() __asm__("cBEStatInterface_cBEStatInterface");
-    float getAccelerationAttrib(int rider, int value) __asm__("cBEStatInterface_getAccelerationAttrib");
+    float getAccelerationAttrib(int rider, int value) const __asm__("cBEStatInterface_getAccelerationAttrib");
     int getStatFromProfile(int profile, unsigned int stat) __asm__("cBEStatInterface_getStatFromProfile");
     void setSpeed(int rider, int value) __asm__("cBEStatInterface_setSpeed");
-    signed char getSpeed(int rider) __asm__("cBEStatInterface_getSpeed");
+    signed char getSpeed(int rider) const __asm__("cBEStatInterface_getSpeed");
     void setAccel(int rider, int value) __asm__("cBEStatInterface_setAccel");
-    signed char getAccel(int rider) __asm__("cBEStatInterface_getAccel");
+    signed char getAccel(int rider) const __asm__("cBEStatInterface_getAccel");
     void setTrick(int rider, int value) __asm__("cBEStatInterface_setTrick");
-    signed char getTrick(int rider) __asm__("cBEStatInterface_getTrick");
+    signed char getTrick(int rider) const __asm__("cBEStatInterface_getTrick");
     void setEdging(int rider, int value) __asm__("cBEStatInterface_setEdging");
-    signed char getEdging(int rider) __asm__("cBEStatInterface_getEdging");
+    signed char getEdging(int rider) const __asm__("cBEStatInterface_getEdging");
     void setSpin(int rider, int value) __asm__("cBEStatInterface_setSpin");
-    signed char getSpin(int rider) __asm__("cBEStatInterface_getSpin");
+    signed char getSpin(int rider) const __asm__("cBEStatInterface_getSpin");
     void setToughness(int rider, int value) __asm__("cBEStatInterface_setToughness");
-    signed char getToughness(int rider) __asm__("cBEStatInterface_getToughness");
+    signed char getToughness(int rider) const __asm__("cBEStatInterface_getToughness");
     void setStability(int rider, int value) __asm__("cBEStatInterface_setStability");
-    signed char getStability(int rider) __asm__("cBEStatInterface_getStability");
-    int getStatLevel(int rider) __asm__("cBEStatInterface_getStatLevel");
+    signed char getStability(int rider) const __asm__("cBEStatInterface_getStability");
+    int getStatLevel(int rider) const __asm__("cBEStatInterface_getStatLevel");
     void setStatLevel(int rider, int value) __asm__("cBEStatInterface_setStatLevel");
     void setHumanSpeed(int humanIndex, int value, int charType) __asm__("cBEStatInterface_setHumanSpeed");
     signed char getHumanSpeed(int humanIndex, int charType) __asm__("cBEStatInterface_getHumanSpeed");
@@ -75,22 +75,22 @@ struct cBEStatInterface : public cBEInterface {
     signed char getHumanToughness(int humanIndex, int charType) __asm__("cBEStatInterface_getHumanToughness");
     void setHumanStability(int humanIndex, int value, int charType) __asm__("cBEStatInterface_setHumanStability");
     signed char getHumanStability(int humanIndex, int charType) __asm__("cBEStatInterface_getHumanStability");
-    float getBrakingAttrib(int rider, int value) __asm__("cBEStatInterface_getBrakingAttrib");
-    float getEdgingAttrib(int rider, int value) __asm__("cBEStatInterface_getEdgingAttrib");
-    float getCollisionAttrib(int rider, int value) __asm__("cBEStatInterface_getCollisionAttrib");
-    float getStrikingAttrib(int rider, int value) __asm__("cBEStatInterface_getStrikingAttrib");
-    float getLandingAttrib(int rider, int value) __asm__("cBEStatInterface_getLandingAttrib");
-    float getBalanceAttrib(int rider, int value) __asm__("cBEStatInterface_getBalanceAttrib");
+    float getBrakingAttrib(int rider, int value) const __asm__("cBEStatInterface_getBrakingAttrib");
+    float getEdgingAttrib(int rider, int value) const __asm__("cBEStatInterface_getEdgingAttrib");
+    float getCollisionAttrib(int rider, int value) const __asm__("cBEStatInterface_getCollisionAttrib");
+    float getStrikingAttrib(int rider, int value) const __asm__("cBEStatInterface_getStrikingAttrib");
+    float getLandingAttrib(int rider, int value) const __asm__("cBEStatInterface_getLandingAttrib");
+    float getBalanceAttrib(int rider, int value) const __asm__("cBEStatInterface_getBalanceAttrib");
     float getRecoveryAttrib(int rider, int value) __asm__("cBEStatInterface_getRecoveryAttrib");
-    float getSpeedAttrib(int rider, int value) __asm__("cBEStatInterface_getSpeedAttrib");
-    float getSpinAttrib(int rider, int value) __asm__("cBEStatInterface_getSpinAttrib");
-    float getTrickAttrib(int rider, int value) __asm__("cBEStatInterface_getTrickAttrib");
-    bool shouldCelebrateTrick(int rider, int value) __asm__("cBEStatInterface_shouldCelebrateTrick");
+    float getSpeedAttrib(int rider, int value) const __asm__("cBEStatInterface_getSpeedAttrib");
+    float getSpinAttrib(int rider, int value) const __asm__("cBEStatInterface_getSpinAttrib");
+    float getTrickAttrib(int rider, int value) const __asm__("cBEStatInterface_getTrickAttrib");
+    bool shouldCelebrateTrick(int rider, int value) const __asm__("cBEStatInterface_shouldCelebrateTrick");
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
     virtual void discard() __asm__("cBEStatInterface_discard");
     virtual void submit() __asm__("cBEStatInterface_submit");
     static void purgeInterface() __asm__("cBEStatInterface_purgeInterface");
-    static void setStatActive(int isActive) __asm__("cBEStatInterface_setStatActive");
+    static void setStatActive(bool isActive) __asm__("cBEStatInterface_setStatActive");
     static void* getThis() __asm__("cBEStatInterface_getThis");
 };
 

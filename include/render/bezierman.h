@@ -59,9 +59,9 @@ struct cBezierMan {
     virtual float GetNearLOD() = 0;                                                 // 8
     virtual float GetFarLOD() = 0;                                                  // 9
     virtual void SetLmapStart(int lmapStart) = 0;                                   // 10
-    virtual void EnableWireMode(int enable) = 0;                                    // 11
-    virtual void EnableLightMaps(int enable) = 0;                                   // 12
-    virtual void EnableShadows(int enable) = 0;                                     // 13
+    virtual void EnableWireMode(bool enable) = 0;                                    // 11
+    virtual void EnableLightMaps(bool enable) = 0;                                   // 12
+    virtual void EnableShadows(bool enable) = 0;                                     // 13
     virtual int IsWireModeEnabled() = 0;                                            // 14
     virtual int IsLightMapsEnabled() = 0;                                           // 15
     virtual int IsShadowsEnabled() = 0;                                             // 16

@@ -51,7 +51,7 @@ struct cOVState_REWARDS : public cOVState {
     virtual void onWidgetEvent(cUIThing* pWidget, unsigned int key) __asm__("cOVState_REWARDS_onWidgetEvent");
     virtual int onWidgetMenu(cUIMenu* id, unsigned int event, unsigned int index)
         __asm__("cOVState_REWARDS_onWidgetMenu");
-    virtual bool onGainTransition(int) __asm__("cOVState_REWARDS_onGainTransition");
+    virtual bool onGainTransition(bool) __asm__("cOVState_REWARDS_onGainTransition");
     virtual void onCreateScreen() __asm__("cOVState_REWARDS_onCreateScreen");
 };
 

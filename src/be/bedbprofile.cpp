@@ -67,7 +67,7 @@ INCLUDE_ASM("be/bedbprofile", cBECharProfileDB_setLocationVisited);
  * @param bit  the location (On Tour eBELocationID locID)
  * @param on  On Tour visited: nonzero marks it visited
  */
-void cBECharProfileDB::setLocationVisited(int bit, int on)
+void cBECharProfileDB::setLocationVisited(int bit, bool on)
 {
     int mask = 1 << bit;
     if (on)

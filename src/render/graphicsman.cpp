@@ -1421,12 +1421,12 @@ extern t4Vector t4vect_Zero;
  * @param damp  the time scale (tParticleData::Damp)
  * @param force  the force vector, divided by damp squared
  */
-void tParticleEmitter::init(int w, int numblur, float x, float y, float damp, t4Vector* force)
+void tParticleEmitter::init(int w, int numblur, float x, float y, const t4Vector& force, float damp)
 {
     NumParticles = w;
     NumBlur = numblur;
     TimeStep = x * damp / (float)w;
-    Force = Vec4Div(Vec4Div(*force, damp), damp);
+    Force = Vec4Div(Vec4Div(force, damp), damp);
     Damp = damp;
     BlurAlpha = 1.0f / (float)NumBlur;
     BlurStep = y * damp;
@@ -1577,11 +1577,11 @@ INCLUDE_ASM("render/graphicsman", tParticleEmitter_setPlane);
  * @param axis0  the first half axis
  * @param axis1  the second half axis
  */
-void tParticleEmitter::setPlane(t4Vector* center, t4Vector* axis0, t4Vector* axis1)
+void tParticleEmitter::setPlane(const t4Vector& center, const t4Vector& axis0, const t4Vector& axis1)
 {
-    X0 = Vec4Sub(*center, Vec4Scale(Vec4Add(*axis0, *axis1), 3.0f));
-    Xr0 = Vec4Scale(*axis0, 2.0f);
-    Xr1 = Vec4Scale(*axis1, 2.0f);
+    X0 = Vec4Sub(center, Vec4Scale(Vec4Add(axis0, axis1), 3.0f));
+    Xr0 = Vec4Scale(axis0, 2.0f);
+    Xr1 = Vec4Scale(axis1, 2.0f);
 }
 #endif
 
@@ -1692,13 +1692,13 @@ INCLUDE_ASM("render/graphicsman", tParticleEmitter_setVelocity1);
  * @param randVel1  random term 1 (vr1)
  * @param randVel2  random term 2 (vr2)
  */
-void tParticleEmitter::setVelocity1(const t4Vector* baseVel, const t4Vector* randVel0, const t4Vector* randVel1,
-                                    const t4Vector* randVel2)
+void tParticleEmitter::setVelocity1(const t4Vector& baseVel, const t4Vector& randVel0, const t4Vector& randVel1,
+                                    const t4Vector& randVel2)
 {
-    Vr0 = Vec4Div(*randVel0, Damp);
-    Vr1 = Vec4Div(*randVel1, Damp);
-    Vr2 = Vec4Div(*randVel2, Damp);
-    V0 = Vec4SubNoClobber(Vec4Div(*baseVel, Damp),
+    Vr0 = Vec4Div(randVel0, Damp);
+    Vr1 = Vec4Div(randVel1, Damp);
+    Vr2 = Vec4Div(randVel2, Damp);
+    V0 = Vec4SubNoClobber(Vec4Div(baseVel, Damp),
                           Vec4ScaleNoClobber(Vec4AddNoClobber(Vec4AddNoClobber(Vr0, Vr1), Vr2), 1.5f));
 }
 #endif
@@ -1718,13 +1718,13 @@ INCLUDE_ASM("render/graphicsman", tParticleEmitter_setColour);
  * @param colRand1  the second random colour range
  * @param time  the time to go from start to end colour
  */
-void tParticleEmitter::setColour(t4Vector* colStart, t4Vector* colEnd, t4Vector* colRand0, t4Vector* colRand1,
-                                 float time)
+void tParticleEmitter::setColour(const t4Vector& colStart, const t4Vector& colEnd, const t4Vector& colRand0,
+                                 const t4Vector& colRand1, float time)
 {
-    C0 = Vec4Sub(*colStart, Vec4Scale(Vec4Add(*colRand0, *colRand1), 1.5f));
-    Ct = Vec4Div(Vec4Sub(*colEnd, *colStart), time * Damp);
-    Cr0 = *colRand0;
-    Cr1 = *colRand1;
+    C0 = Vec4Sub(colStart, Vec4Scale(Vec4Add(colRand0, colRand1), 1.5f));
+    Ct = Vec4Div(Vec4Sub(colEnd, colStart), time * Damp);
+    Cr0 = colRand0;
+    Cr1 = colRand1;
 }
 #endif
 
@@ -2119,7 +2119,8 @@ static inline t4VectorCtor vu0ApplyGM_0058(const t4Matrix* m, const t4Vector& v)
  * @param boundBox  receives the emitter's bounding box
  * @param seed  the random seed; negative picks a random one
  */
-void tParticleEmitter::setupEmitter(t4Matrix* transform, tParticleData* particleData, tBoundBox* boundBox, float seed)
+void tParticleEmitter::setupEmitter(
+        const t4Matrix& transform, const tParticleData* particleData, tBoundBox& boundBox, float seed)
 {
     setSize(particleData->Size, particleData->SizeFinal, particleData->SizeR);
     float halfSpread = particleData->LifeR * 0.5f;
@@ -2130,18 +2131,18 @@ void tParticleEmitter::setupEmitter(t4Matrix* transform, tParticleData* particle
         SeedX0 = seed;
     }
     stopMotion();
-    X0 = vu0ApplyGM_0058(transform, t4VectorCtor(particleData->OffX, particleData->OffY, particleData->OffZ,
+    X0 = vu0ApplyGM_0058(&transform, t4VectorCtor(particleData->OffX, particleData->OffY, particleData->OffZ,
         1.0f));
-    Xr0 = vu0ApplyGM_0058(transform, t4VectorCtor(particleData->R0X, particleData->R0Y, particleData->R0Z, 0.0f));
-    Xr1 = vu0ApplyGM_0058(transform, t4VectorCtor(particleData->R1X, particleData->R1Y, particleData->R1Z, 0.0f));
+    Xr0 = vu0ApplyGM_0058(&transform, t4VectorCtor(particleData->R0X, particleData->R0Y, particleData->R0Z, 0.0f));
+    Xr1 = vu0ApplyGM_0058(&transform, t4VectorCtor(particleData->R1X, particleData->R1Y, particleData->R1Z, 0.0f));
     Vec4SubInPlaceSplit(X0, vu0Scale_0058(vu0Add_0058(Xr0, Xr1), 1.5f));
-    V0 = vu0Div_0058(vu0ApplyGM_0058(transform, t4VectorCtor(particleData->VelX, particleData->VelY,
+    V0 = vu0Div_0058(vu0ApplyGM_0058(&transform, t4VectorCtor(particleData->VelX, particleData->VelY,
         particleData->VelZ, 0.0f)), particleData->Damp);
-    Vr0 = vu0Div_0058(vu0ApplyGM_0058(transform, t4VectorCtor(particleData->R0VX, particleData->R0VY,
+    Vr0 = vu0Div_0058(vu0ApplyGM_0058(&transform, t4VectorCtor(particleData->R0VX, particleData->R0VY,
         particleData->R0VZ, 0.0f)), particleData->Damp);
-    Vr1 = vu0Div_0058(vu0ApplyGM_0058(transform, t4VectorCtor(particleData->R1VX, particleData->R1VY,
+    Vr1 = vu0Div_0058(vu0ApplyGM_0058(&transform, t4VectorCtor(particleData->R1VX, particleData->R1VY,
         particleData->R1VZ, 0.0f)), particleData->Damp);
-    Vr2 = vu0Div_0058(vu0ApplyGM_0058(transform, t4VectorCtor(particleData->R2VX, particleData->R2VY,
+    Vr2 = vu0Div_0058(vu0ApplyGM_0058(&transform, t4VectorCtor(particleData->R2VX, particleData->R2VY,
         particleData->R2VZ, 0.0f)), particleData->Damp);
     Vec4SubInPlaceSplit(V0, vu0Scale_0058(vu0Add_0058(vu0Add_0058(Vr0, Vr1), Vr2), 1.5f));
     tParticleEmitter_setColour_0058(this,
@@ -2155,7 +2156,7 @@ void tParticleEmitter::setupEmitter(t4Matrix* transform, tParticleData* particle
                            particleData->R1A), 128.0f),
                        particleData->Life + particleData->LifeR * 0.5f);
     setTime(particleData->Duration < 0.0f ? particleData->Life + particleData->LifeR * 0.5f : 0.0f);
-    calcBoundBox(boundBox);
+    calcBoundBox(&boundBox);
 }
 #endif
 
@@ -2174,7 +2175,7 @@ INCLUDE_ASM("render/graphicsman", cStaticEmitter_setupEmitter);
  * @param transform  the emitter's world transform
  * @param particleData  the tParticleData to read
  */
-void cStaticEmitter::setupEmitter(t4Matrix* transform, tParticleData* particleData)
+void cStaticEmitter::setupEmitter(const t4Matrix& transform, const tParticleData* particleData)
 {
     mNumFlipTextures = particleData->NumFlipTextures;
     mFlipTextureRate = particleData->FlipTextureRate;
@@ -2194,9 +2195,9 @@ void cStaticEmitter::setupEmitter(t4Matrix* transform, tParticleData* particleDa
     force.y = particleData->ForceY;
     force.z = particleData->ForceZ;
     force.w = 0.0f;
-    Emitter.init(particleData->NumParticles, particleData->NumBlur, x, particleData->BlurStep, particleData->Damp,
-            &force);
-    Emitter.setupEmitter(transform, particleData, (tBoundBox*)(&BoundBox), -1.0f);
+    Emitter.init(particleData->NumParticles, particleData->NumBlur, x, particleData->BlurStep, force,
+            particleData->Damp);
+    Emitter.setupEmitter(transform, particleData, BoundBox, -1.0f);
 }
 #endif
 
@@ -2289,10 +2290,10 @@ extern "C" void cStaticEmitter_render1(cStaticEmitter* self);
  * @param bbox  bounding box to cull against (On Tour const tBoundBox&)
  * @param pos  emitter position (On Tour const t4Vector&)
  */
-void cStaticEmitter::render(const tBoundBox* bbox, const t4Vector* pos)
+void cStaticEmitter::render(const tBoundBox& bbox, const t4Vector& pos)
 {
-    *(&BoundBox) = *bbox;
-    Emitter.X0 = *pos;
+    *(&BoundBox) = bbox;
+    Emitter.X0 = pos;
     render1();
 }
 #endif
@@ -2433,7 +2434,7 @@ INCLUDE_ASM("render/graphicsman", _$_25cBaseClass_DynamicEmitter);
  */
 cBaseClass_DynamicEmitter::~cBaseClass_DynamicEmitter()
 {
-    cBaseClass_DynamicEmitter::purge(1);
+    cBaseClass_DynamicEmitter::purge(true);
 }
 #endif
 #if !RETAIL_VTABLES

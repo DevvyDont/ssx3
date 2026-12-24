@@ -80,7 +80,7 @@ struct cFEStateOnlineCharacterSelect : public cFEStateNet {
     virtual void onPopupEvent(cUIState*pPopup, unsigned int Event)
         __asm__("cFEStateOnlineCharacterSelect_onPopupEvent");
     virtual void onCreateScreen() __asm__("cFEStateOnlineCharacterSelect_onCreateScreen");
-    virtual bool onGainTransition(int bFirstTime) __asm__("cFEStateOnlineCharacterSelect_onGainTransition");
+    virtual bool onGainTransition(bool bFirstTime) __asm__("cFEStateOnlineCharacterSelect_onGainTransition");
     virtual bool onInputBegin(cUIInput* obj) __asm__("cFEStateOnlineCharacterSelect_onInputBegin");
     virtual void onWidgetEvent(cUIThing* pWidget, unsigned int msg)
         __asm__("cFEStateOnlineCharacterSelect_onWidgetEvent");

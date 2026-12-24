@@ -246,44 +246,44 @@ struct cRiderAnimBase : public cRiderAnimState {
     // Expires a sequence that reached its end trigger (On Tour expireRule; expireAnimation calls it).
     virtual void expireRule(cAnimSequencer* seqr, cAnimSequence* seq) = 0;
     // Maps an AI animation id to a game animation id, or kGAD_Invalid (On Tour mapAIDToGAD).
-    virtual int mapAIDToGAD(int aid) = 0;
+    virtual int mapAIDToGAD(int aid) const = 0;
 
     // Methods bound to their retail symbols by asm labels.
-    float getFrameRateFactor() __asm__("cRiderAnimBase_getFrameRateFactor");
-    int64_t getGraftingMask() __asm__("cRiderAnimBase_getGraftingMask");
-    int isFlipped() __asm__("cRiderAnimBase_isFlipped");
+    float getFrameRateFactor() const __asm__("cRiderAnimBase_getFrameRateFactor");
+    int64_t getGraftingMask() const __asm__("cRiderAnimBase_getGraftingMask");
+    int isFlipped() const __asm__("cRiderAnimBase_isFlipped");
     void clearGraftingMask() __asm__("cRiderAnimBase_clearGraftingMask");
     int getAIAnimSequencerName(int anim) __asm__("cRiderAnimBase_getAIAnimSequencerName");
     const char* getAIAnimName(int anim) __asm__("cRiderAnimBase_getAIAnimName");
     void changeHeadingOffset(float angle) __asm__("cRiderAnimBase_changeHeadingOffset");
-    void changeOrientationOffset(tPose* xf) __asm__("cRiderAnimBase_changeOrientationOffset");
+    void changeOrientationOffset(const tPose& xf) __asm__("cRiderAnimBase_changeOrientationOffset");
     void changeIsFlipped(int value) __asm__("cRiderAnimBase_changeIsFlipped");
     void blendOutAll(int i, float blendOut) __asm__("cRiderAnimBase_blendOutAll");
     void expireAnimation() __asm__("cRiderAnimBase_expireAnimation");
-    float getAIAnimDuration(int aid) __asm__("cRiderAnimBase_getAIAnimDuration");
-    float getAIAnimEventTime(int anim, int frame) __asm__("cRiderAnimBase_getAIAnimEventTime");
+    float getAIAnimDuration(int aid) const __asm__("cRiderAnimBase_getAIAnimDuration");
+    float getAIAnimEventTime(int anim, int frame) const __asm__("cRiderAnimBase_getAIAnimEventTime");
     void setFrameRateFactor(float fparg0) __asm__("cRiderAnimBase_setFrameRateFactor");
-    void setGraftingMask(int64_t graftMask) __asm__("cRiderAnimBase_setGraftingMask");
+    void setGraftingMask(ulong graftMask) __asm__("cRiderAnimBase_setGraftingMask");
     int getSequencer(int slot) __asm__("cRiderAnimBase_getSequencer");
     int getCurrentAnimCategory(int i) __asm__("cRiderAnimBase_getCurrentAnimCategory");
     cAnimSequence* getCurrentAnimSequence(int i) __asm__("cRiderAnimBase_getCurrentAnimSequence");
-    int getCurrentAnimID(int i) __asm__("cRiderAnimBase_getCurrentAnimID__FPvi");
-    float getCurrentAnimFramePercent(int i) __asm__("cRiderAnimBase_getCurrentAnimFramePercent");
-    int isCurrentAnimEndFlag(int i) __asm__("cRiderAnimBase_isCurrentAnimEndFlag");
-    void setIsFlipped(int isFlipped) __asm__("cRiderAnimBase_setIsFlipped");
+    int getCurrentAnimID(int i) const __asm__("cRiderAnimBase_getCurrentAnimID__FPvi");
+    float getCurrentAnimFramePercent(int i) const __asm__("cRiderAnimBase_getCurrentAnimFramePercent");
+    int isCurrentAnimEndFlag(int i) const __asm__("cRiderAnimBase_isCurrentAnimEndFlag");
+    void setIsFlipped(bool isFlipped) __asm__("cRiderAnimBase_setIsFlipped");
     void setHeadingOffset(float angle) __asm__("cRiderAnimBase_setHeadingOffset");
-    void setOrientationOffset(tPose* offset) __asm__("cRiderAnimBase_setOrientationOffset");
+    void setOrientationOffset(const tPose& offset) __asm__("cRiderAnimBase_setOrientationOffset");
     void reset() __asm__("cRiderAnimBase_reset");
     void removeAll(int i) __asm__("cRiderAnimBase_removeAll");
-    int onInput(cAnimSequencer* vseq, int anim, int animid, int isDupSeqAllowed, int priority, float blend)
+    int onInput(cAnimSequencer* vseq, int anim, int animid, bool isDupSeqAllowed, float blend, int priority)
         __asm__("cRiderAnimBase_onInput");
-    void updateAnimation(int animMinParts, float timescale) __asm__("cRiderAnimBase_updateAnimation");
+    void updateAnimation(float timescale, int animMinParts) __asm__("cRiderAnimBase_updateAnimation");
     void setupAnimation(int animMinParts) __asm__("cRiderAnimBase_setupAnimation");
-    void playFromAnimID(int anim, int animid, float blend) __asm__("cRiderAnimBase_playFromAnimID");
+    void playFromAnimID(tAIAnimID anim, int animid, float blend) __asm__("cRiderAnimBase_playFromAnimID");
     int playInto(cAnimSequencer* seq, cAnimSequence* node, int anim) __asm__("cRiderAnimBase_playInto");
     int playBlendIn(cAnimSequencer* sequencer, cAnimSequence* sequence, int anim) __asm__("cRiderAnimBase_playBlendIn");
-    int play(int anim, int flags, float blend) __asm__("cRiderAnimBase_play");
-    tAnimBlendFrame getAIAnimFrame(int anim, int animid, float startFrameTime) __asm__("cRiderAnimBase_getAIAnimFrame");
+    int play(int anim, bool flags, float blend) __asm__("cRiderAnimBase_play");
+    tAnimBlendFrame getAIAnimFrame(int anim, float startFrameTime, int animid) __asm__("cRiderAnimBase_getAIAnimFrame");
     static void initAIAnimEventMap() __asm__("cRiderAnimBase_initAIAnimEventMap");
     static void purgeAIAnimEventMap() __asm__("cRiderAnimBase_purgeAIAnimEventMap");
 };

@@ -85,7 +85,7 @@ INCLUDE_ASM("be/beintnetwork", cBENetworkInterface_getSyncDataSize__FPv);
  *
  * @return 0xC44
  */
-int cBENetworkInterface::getSyncDataSize()
+int cBENetworkInterface::getSyncDataSize() const
 {
     return 3140;
 }

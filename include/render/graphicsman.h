@@ -207,7 +207,7 @@ public:
     // slot 8: [R] cPS2GraphicsMan_SetDTV; [O] void, bool parameter
     virtual void SetDTV(bool Enable) __asm__("cGraphicsMan_SetDTV__FPv");
     // slot 9: [R] cPS2GraphicsMan_GetDTV__FPv; parameters [O]
-    virtual bool GetDTV() __asm__("cGraphicsMan_GetDTV__FPv");
+    virtual bool GetDTV() const __asm__("cGraphicsMan_GetDTV__FPv");
     // slots 10 / 11: [R] cPS2GraphicsMan_GetScreenWidth / cPS2GraphicsMan_GetScreenHeight; [O] unsigned int
     virtual unsigned int GetScreenWidth() = 0;
     virtual unsigned int GetScreenHeight() = 0;
@@ -277,7 +277,7 @@ public:
     virtual void ForceActiveDrawState(const sDrawState& drawstate)
         __asm__("cGraphicsMan_ForceActiveDrawState");                                      // slot 63: [O] reference parameters as On Tour; [R] cGraphicsMan_ForceActiveDrawState
     // slot 64: [R] cGraphicsMan_ActiveDrawState__FPv; parameters [O]
-    virtual const sDrawState* ActiveDrawState() __asm__("cGraphicsMan_ActiveDrawState__FPv");
+    virtual const sDrawState* ActiveDrawState() const __asm__("cGraphicsMan_ActiveDrawState__FPv");
     // slot 65: [R] cGraphicsMan_SetActiveTexture__FPv; parameters [O]
     virtual void SetActiveTexture(int texid, unsigned int contextID) __asm__("cGraphicsMan_SetActiveTexture__FPv");
     // slot 66: [R] cPS2GraphicsMan_ClearProjTextures__FPv; parameters [O]
@@ -286,7 +286,10 @@ public:
             // slot 67: [O] reference parameters as On Tour; [R] cPS2GraphicsMan_AddProjectiveTexture
             float intensity, int texid) __asm__("cGraphicsMan_AddProjectiveTexture__FPv");
     virtual void SetLightMats(void* lmats) = 0;                                                          // slot 68: [R] cPS2GraphicsMan_SetLightMats__FPv; parameters [O]
-    virtual void SetIrradiance(const tIrradianceInfo& irradiance, int ignored) = 0;                     // slot 69: [R] cPS2GraphicsMan_SetIrradiance (copies the 0xA0 block); [P] SetIrradiance__15cPS2GraphicsManRC15tIrradianceInfob; [O] the same, parameters named irradiance, ignored; retail callers pass (block, 1)
+    // slot 69: [R] cPS2GraphicsMan_SetIrradiance (copies the 0xA0 block); [P]
+    // SetIrradiance__15cPS2GraphicsManRC15tIrradianceInfob; [O] the same, parameters named irradiance, ignored; retail
+    // callers pass (block, 1)
+    virtual void SetIrradiance(const tIrradianceInfo& irradiance, bool ignored) = 0;
     virtual void* GetIrradiance() = 0;                                                                   // slot 70: [R] cPS2GraphicsMan_GetIrradiance__FPv; parameters [O]
     virtual void RenderTriStrip(int numVerts, tBxVertex* src, int isstatic) = 0;                         // slot 71: [R] cPS2GraphicsMan_RenderTriStrip; isstatic: [R] every caller passes it ($a3), [O] the PSP twin's bool isstatic
     virtual void RenderIndexedTriList(int NumTris, int NumVerts, const unsigned char* Indices, const t3Vector* P,
@@ -334,7 +337,7 @@ public:
                              int renderFlags) __asm__("cGraphicsMan_RenderModel");
     virtual void GetMeshQuad(const tInstanceRecord* pInstance, int mesh, t3Vector* vert, t2Vector* uv, tARGB* rgb) = 0; // slot 97: [R] cPS2GraphicsMan_GetMeshQuad
     // slot 98: [R] cPS2GraphicsMan_SetShinyBoarder__FPvi; parameters [O]
-    virtual void SetShinyBoarder(int State) __asm__("cGraphicsMan_SetShinyBoarder__FPv");
+    virtual void SetShinyBoarder(bool State) __asm__("cGraphicsMan_SetShinyBoarder__FPv");
     virtual void DrawCharModel(const tMdfModelHeader* mdfheader, const char* data, float scale, int additive, int cheatcharid) = 0; // slot 99: [R] cPS2GraphicsMan_DrawCharModel (header, data, the additive flag); cAnimModel_render passes (part, data, additiveBoard / additivePlayer, 0, scale) after GenerateBlendedMatrices (slot 111); [O] On Tour's signature, which also takes the matrices
     // slot 100: [O] reference parameters as On Tour; [R] cPS2GraphicsMan_DrawCharShadowModel
     virtual void DrawCharShadowModel(const tMdfModelHeader* model, const char* data, const tARGB& shdwcol)
@@ -387,9 +390,9 @@ public:
     // Methods bound to their retail symbols by asm labels.
     void SetConstantColour(tARGB colour, int idx) __asm__("cGraphicsMan_SetConstantColour");
     void SetNumViews(int numViews) __asm__("cGraphicsMan_SetNumViews");
-    int GetNumViews() __asm__("cGraphicsMan_GetNumViews");
+    int GetNumViews() const __asm__("cGraphicsMan_GetNumViews");
     void SetViewIndex(int viewIndex) __asm__("cGraphicsMan_SetViewIndex");
-    int GetViewIndex() __asm__("cGraphicsMan_GetViewIndex");
+    int GetViewIndex() const __asm__("cGraphicsMan_GetViewIndex");
     void setSpecularTextureId(int value, int idx) __asm__("cGraphicsMan_setSpecularTextureId");
     int getSpecularTextureId(int idx) __asm__("cGraphicsMan_getSpecularTextureId");
     void setPatchSpecularTextureId(int value, int idx) __asm__("cGraphicsMan_setPatchSpecularTextureId");
@@ -399,62 +402,62 @@ public:
     void setRimTextureId(int value, int idx) __asm__("cGraphicsMan_setRimTextureId");
     int getRimTextureId(int idx) __asm__("cGraphicsMan_getRimTextureId");
     void setisInNIS(int value, int idx) __asm__("cGraphicsMan_setisInNIS");
-    int getisInNIS(int idx) __asm__("cGraphicsMan_getisInNIS");
+    int getisInNIS(int idx) const __asm__("cGraphicsMan_getisInNIS");
     void setSnowSparkleDensity(int idx, float value) __asm__("cGraphicsMan_setSnowSparkleDensity");
     float getSnowSparkleDensity(int idx) __asm__("cGraphicsMan_getSnowSparkleDensity");
-    void setDrawDistance(int idx, float value) __asm__("cGraphicsMan_setDrawDistance");
+    void setDrawDistance(float value, int idx) __asm__("cGraphicsMan_setDrawDistance");
     float getDrawDistance(int idx) __asm__("cGraphicsMan_getDrawDistance");
-    void setFogDensity(int idx, float value) __asm__("cGraphicsMan_setFogDensity");
-    float getFogDensity(int idx) __asm__("cGraphicsMan_getFogDensity");
-    void setFogColourR(int idx, float value) __asm__("cGraphicsMan_setFogColourR");
-    float getFogColourR(int idx) __asm__("cGraphicsMan_getFogColourR");
-    void setFogColourG(int idx, float value) __asm__("cGraphicsMan_setFogColourG");
-    float getFogColourG(int idx) __asm__("cGraphicsMan_getFogColourG");
-    void setFogColourB(int idx, float value) __asm__("cGraphicsMan_setFogColourB");
-    float getFogColourB(int idx) __asm__("cGraphicsMan_getFogColourB");
-    void setFogNear(int idx, float value) __asm__("cGraphicsMan_setFogNear");
+    void setFogDensity(float value, int idx) __asm__("cGraphicsMan_setFogDensity");
+    float getFogDensity(int idx) const __asm__("cGraphicsMan_getFogDensity");
+    void setFogColourR(float value, int idx) __asm__("cGraphicsMan_setFogColourR");
+    float getFogColourR(int idx) const __asm__("cGraphicsMan_getFogColourR");
+    void setFogColourG(float value, int idx) __asm__("cGraphicsMan_setFogColourG");
+    float getFogColourG(int idx) const __asm__("cGraphicsMan_getFogColourG");
+    void setFogColourB(float value, int idx) __asm__("cGraphicsMan_setFogColourB");
+    float getFogColourB(int idx) const __asm__("cGraphicsMan_getFogColourB");
+    void setFogNear(float value, int idx) __asm__("cGraphicsMan_setFogNear");
     float getFogNear(int idx) __asm__("cGraphicsMan_getFogNear");
-    void setFogFar(int idx, float value) __asm__("cGraphicsMan_setFogFar");
+    void setFogFar(float value, int idx) __asm__("cGraphicsMan_setFogFar");
     float getFogFar(int idx) __asm__("cGraphicsMan_getFogFar");
-    void setScreenTintScaleR(int idx, float value) __asm__("cGraphicsMan_setScreenTintScaleR");
-    void setScreenTintScaleG(int idx, float value) __asm__("cGraphicsMan_setScreenTintScaleG");
-    void setScreenTintScaleB(int idx, float value) __asm__("cGraphicsMan_setScreenTintScaleB");
-    void setScreenTintOffsetR(int idx, float value) __asm__("cGraphicsMan_setScreenTintOffsetR");
-    void setScreenTintOffsetG(int idx, float value) __asm__("cGraphicsMan_setScreenTintOffsetG");
-    void setScreenTintOffsetB(int idx, float value) __asm__("cGraphicsMan_setScreenTintOffsetB");
+    void setScreenTintScaleR(float value, int idx) __asm__("cGraphicsMan_setScreenTintScaleR");
+    void setScreenTintScaleG(float value, int idx) __asm__("cGraphicsMan_setScreenTintScaleG");
+    void setScreenTintScaleB(float value, int idx) __asm__("cGraphicsMan_setScreenTintScaleB");
+    void setScreenTintOffsetR(float value, int idx) __asm__("cGraphicsMan_setScreenTintOffsetR");
+    void setScreenTintOffsetG(float value, int idx) __asm__("cGraphicsMan_setScreenTintOffsetG");
+    void setScreenTintOffsetB(float value, int idx) __asm__("cGraphicsMan_setScreenTintOffsetB");
     void SetDefaultDrawState() __asm__("cGraphicsMan_SetDefaultDrawState");
-    void SetDrawState(sDrawState* src) __asm__("cGraphicsMan_SetDrawState");
+    void SetDrawState(const sDrawState& src) __asm__("cGraphicsMan_SetDrawState");
     sDrawState* CurrentDrawState() __asm__("cGraphicsMan_CurrentDrawState");
     sDrawState* CurrentDrawState1() __asm__("cGraphicsMan_CurrentDrawState1");
     void SetDepthMask(int enable) __asm__("cGraphicsMan_SetDepthMask");
     void SetDrawLayer(int value) __asm__("cGraphicsMan_SetDrawLayer");
-    void SetBlendMode(int mode, int context) __asm__("cGraphicsMan_SetBlendMode");
-    void SetAlphaSort(int alphaSort, int sortKey) __asm__("cGraphicsMan_SetAlphaSort");
-    void SetTextureClamp(int mode, int context) __asm__("cGraphicsMan_SetTextureClamp");
+    void SetBlendMode(int mode, unsigned int context) __asm__("cGraphicsMan_SetBlendMode");
+    void SetAlphaSort(int alphaSort, unsigned int sortKey) __asm__("cGraphicsMan_SetAlphaSort");
+    void SetTextureClamp(int mode, unsigned int context) __asm__("cGraphicsMan_SetTextureClamp");
     void SetDmaDataPtr(int value) __asm__("cGraphicsMan_SetDmaDataPtr");
-    unsigned int GetDrawLayer() __asm__("cGraphicsMan_GetDrawLayer");
-    unsigned int GetBlendMode() __asm__("cGraphicsMan_GetBlendMode");
-    int GetAlphaSort() __asm__("cGraphicsMan_GetAlphaSort");
-    unsigned int GetAlphaSortKey() __asm__("cGraphicsMan_GetAlphaSortKey");
-    int GetNumTexRefs() __asm__("cGraphicsMan_GetNumTexRefs");
-    char* GetTexRef(int idx) __asm__("cGraphicsMan_GetTexRef");
+    unsigned int GetDrawLayer() const __asm__("cGraphicsMan_GetDrawLayer");
+    unsigned int GetBlendMode() const __asm__("cGraphicsMan_GetBlendMode");
+    int GetAlphaSort() const __asm__("cGraphicsMan_GetAlphaSort");
+    unsigned int GetAlphaSortKey() const __asm__("cGraphicsMan_GetAlphaSortKey");
+    int GetNumTexRefs() const __asm__("cGraphicsMan_GetNumTexRefs");
+    char* GetTexRef(int idx) const __asm__("cGraphicsMan_GetTexRef");
     void SetSpecID(int texId) __asm__("cGraphicsMan_SetSpecID");
-    int GetSpecID() __asm__("cGraphicsMan_GetSpecID");
+    int GetSpecID() const __asm__("cGraphicsMan_GetSpecID");
     void SetPatchSpecID(int texId) __asm__("cGraphicsMan_SetPatchSpecID");
-    int GetPatchSpecID() __asm__("cGraphicsMan_GetPatchSpecID");
+    int GetPatchSpecID() const __asm__("cGraphicsMan_GetPatchSpecID");
     void SkipNextPageFlip() __asm__("cGraphicsMan_SkipNextPageFlip");
-    void SetPixelTest(int depthtestmode, int atestmode, int aref) __asm__("cGraphicsMan_SetPixelTest");
-    void SetTexture(short value, int idx) __asm__("cGraphicsMan_SetTexture");
+    void SetPixelTest(int depthtestmode, int atestmode, unsigned int aref) __asm__("cGraphicsMan_SetPixelTest");
+    void SetTexture(int value, unsigned int idx) __asm__("cGraphicsMan_SetTexture");
     void PushDrawState() __asm__("cGraphicsMan_PushDrawState");
     void PopDrawState() __asm__("cGraphicsMan_PopDrawState");
-    bool DrawStateChanged() __asm__("cGraphicsMan_DrawStateChanged");
+    bool DrawStateChanged() const __asm__("cGraphicsMan_DrawStateChanged");
     void setEffectTexMap(int idx, int value) __asm__("cGraphicsMan_setEffectTexMap");
     void AddBlendedMatrix(tMdfBlendedMatrix* blendedMatrix) __asm__("cGraphicsMan_AddBlendedMatrix");
     void UploadTextures() __asm__("cGraphicsMan_UploadTextures");
     void PurgeTextures() __asm__("cGraphicsMan_PurgeTextures");
     void SetTextureRefs(int count, tTextureRef* src) __asm__("cGraphicsMan_SetTextureRefs");
-    int GetTextureID(const char* name) __asm__("cGraphicsMan_GetTextureID");
-    void InitTextureFiles(int numFiles, int fileNames) __asm__("cGraphicsMan_InitTextureFiles__FPvii");
+    int GetTextureID(char* name) __asm__("cGraphicsMan_GetTextureID");
+    void InitTextureFiles(int numFiles, const char** fileNames) __asm__("cGraphicsMan_InitTextureFiles__FPvii");
     void ResetBlendedMatrixHistory() __asm__("cGraphicsMan_ResetBlendedMatrixHistory");
     static float getScreenTintScaleR(cPS2GraphicsMan* base, int idx) __asm__("cGraphicsMan_getScreenTintScaleR");
     static float getScreenTintScaleG(cPS2GraphicsMan* base, int idx) __asm__("cGraphicsMan_getScreenTintScaleG");

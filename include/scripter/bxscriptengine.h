@@ -160,7 +160,8 @@ struct cBXScriptEngine : cScriptDatabaseObject, cInSeqComm {
     bool AttachScript(void* pScriptData, int scriptIndex) __asm__("cBXScriptEngine_AttachScript");
     void* DetachScript(int scriptIndex) __asm__("cBXScriptEngine_DetachScript");
     int RequestAnimationScript(int scriptIndex, void* pUserData) __asm__("cBXScriptEngine_RequestAnimationScript");
-    eScriptRequestState PlayScript(int requestHandle, int autoRecycle, int loop) __asm__("cBXScriptEngine_PlayScript");
+    eScriptRequestState PlayScript(int requestHandle, bool autoRecycle, bool loop)
+        __asm__("cBXScriptEngine_PlayScript");
     void StopScript(int requestHandle) __asm__("cBXScriptEngine_StopScript");
     void StopScriptAll() __asm__("cBXScriptEngine_StopScriptAll");
     eScriptRequestState ReleaseRequest(int requestHandle) __asm__("cBXScriptEngine_ReleaseRequest");

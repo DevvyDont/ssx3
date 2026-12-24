@@ -50,8 +50,8 @@ public:
     // Overrides, slots [R] cAIPath_vtbl (1 / 2 are cPath's):
     virtual void populateDataWithDefaults() __asm__("cAIPath_populateDataWithDefaults__FPv");   // 3
     virtual void populateData(char* src, int fieldId, int size) __asm__("cAIPath_populateData");   // 4
-    int getPathAttributes() __asm__("cAIPath_getPathAttributes");
-    int getIsResetPath() __asm__("cAIPath_getIsResetPath");
+    int getPathAttributes() const __asm__("cAIPath_getPathAttributes");
+    int getIsResetPath() const __asm__("cAIPath_getIsResetPath");
     static bool isResetPermitted(cPath* table, float x) __asm__("cAIPath_isResetPermitted");
 };
 

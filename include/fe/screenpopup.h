@@ -149,7 +149,7 @@ struct cScreenPopup : public cUIState {
     void initScreenPopup(cPopupInfo* info) __asm__("cScreenPopup_initScreenPopup");
     bool handleEntryBox(cPopupInfo* infop) __asm__("cScreenPopup_handleEntryBox");
     void handlePostPending(cPopupInfo* pInfo) __asm__("cScreenPopup_handlePostPending");
-    void setTextObjectSize(t3Vector* vp) __asm__("cScreenPopup_setTextObjectSize");
+    void setTextObjectSize(t3Vector& vp) __asm__("cScreenPopup_setTextObjectSize");
     void setPopupMessage(cPopupInfo* pInfo) __asm__("cScreenPopup_setPopupMessage");
     void FillOptions(cPopupInfo* infop) __asm__("cScreenPopup_FillOptions");
     void setPrivateDefaultOption(cUIMenu* menu, int idx, int max) __asm__("cScreenPopup_setPrivateDefaultOption");
@@ -159,34 +159,34 @@ struct cScreenPopup : public cUIState {
     void FillTextEntryBox() __asm__("cScreenPopup_FillTextEntryBox");
     void setTextString2(cUIText* text, const tPopupElement* info) __asm__("cScreenPopup_setTextString2");
     void setTextString1(cBXString& dst, const tPopupElement* info) __asm__("cScreenPopup_setTextString1");
-    void setTextString(void* dst, cUIText* text) __asm__("cScreenPopup_setTextString");
+    void setTextString(cBXString& dst, cUIText* text) __asm__("cScreenPopup_setTextString");
     void getStringSize(cUIText* text, const tPopupElement* info, tRect* out) __asm__("cScreenPopup_getStringSize");
     void getStringSize1(cUIText* text, const char* str, tRect* out) __asm__("cScreenPopup_getStringSize1");
     void getStringSize2(cUIText* text, const char* str, tRect* out) __asm__("cScreenPopup_getStringSize2");
-    void getStringSize3(void* obj, tRect* out) __asm__("cScreenPopup_getStringSize3");
+    void getStringSize3(cUIText* obj, tRect* out) __asm__("cScreenPopup_getStringSize3");
     void createTitleBar(cPopupInfo* pInfo) __asm__("cScreenPopup_createTitleBar");
     void adjustMenuPosition() __asm__("cScreenPopup_adjustMenuPosition");
     void adjustButtonPosition() __asm__("cScreenPopup_adjustButtonPosition");
-    void changePivot(cUIThing* obj, unsigned char state, float fOffset) __asm__("cScreenPopup_changePivot");
+    void changePivot(cUIText* obj, unsigned char state, float fOffset) __asm__("cScreenPopup_changePivot");
     void restoreElements() __asm__("cScreenPopup_restoreElements");
     void getTextBoxSize(const tPopupElement* item, t3Vector* size, int flag, float extra)
         __asm__("cScreenPopup_getTextBoxSize");
-    void getTextBoxSize1(cUIText* text, const unsigned short* str, t3Vector* size)
+    void getTextBoxSize1(cUIText* text, const unsigned short* str, t3Vector& size)
         __asm__("cScreenPopup_getTextBoxSize1");
-    void getTextBoxSize2(cUIText* text, const char* str, t3Vector* size) __asm__("cScreenPopup_getTextBoxSize2");
-    void getMessageLineWrapSize1(const tPopupElement* msg, t3Vector* out)
+    void getTextBoxSize2(cUIText* text, const char* str, t3Vector& size) __asm__("cScreenPopup_getTextBoxSize2");
+    void getMessageLineWrapSize1(tPopupElement* msg, t3Vector& out)
         __asm__("cScreenPopup_getMessageLineWrapSize1");
-    void getMessageLineWrapSize2(cUIText* text, const unsigned short* strp, t3Vector* outp)
+    void getMessageLineWrapSize2(cUIText* text, const unsigned short* strp, t3Vector& outp)
         __asm__("cScreenPopup_getMessageLineWrapSize2");
-    void getMessageLineWrapSize(cUIText* pText, const char* pString, t3Vector* pvSize)
+    void getMessageLineWrapSize(cUIText* pText, const char* pString, t3Vector& pvSize)
         __asm__("cScreenPopup_getMessageLineWrapSize");
-    void getTextBoxWrapSize(const tPopupElement* ptElement, t3Vector* vSize, int which, float bMessage)
+    void getTextBoxWrapSize(tPopupElement* ptElement, t3Vector& vSize, float bMessage, bool which)
         __asm__("cScreenPopup_getTextBoxWrapSize");
-    void getTextBoxWrapSize1(cUIText* text, const unsigned short* str, t3Vector* out)
+    void getTextBoxWrapSize1(cUIText* text, const unsigned short* str, t3Vector& out)
         __asm__("cScreenPopup_getTextBoxWrapSize1");
-    void getTextBoxWrapSize2(cUIText* text, const char* str, t3Vector* size)
+    void getTextBoxWrapSize2(cUIText* text, const char* str, t3Vector& size)
         __asm__("cScreenPopup_getTextBoxWrapSize2");
-    void increaseBoxSize(t3Vector* size, tRect* item) __asm__("cScreenPopup_increaseBoxSize");
+    void increaseBoxSize(t3Vector& size, tRect& item) __asm__("cScreenPopup_increaseBoxSize");
     void createConfirmationPopup(int idx) __asm__("cScreenPopup_createConfirmationPopup");
     void adjustLayer(int layerOffset) __asm__("cScreenPopup_adjustLayer");
     void setStatic(int idx, int bStatic) __asm__("cScreenPopup_setStatic");
@@ -194,13 +194,13 @@ struct cScreenPopup : public cUIState {
     void hideWidgetSafe(cUIThing* obj) __asm__("cScreenPopup_hideWidgetSafe");
     void showWidgetSafe(cUIThing* obj) __asm__("cScreenPopup_showWidgetSafe");
     void checkAndFixTextEntry(cUIText* text, const char* str) __asm__("cScreenPopup_checkAndFixTextEntry");
-    void setPassUpdate(int passUpdate) __asm__("cScreenPopup_setPassUpdate");
+    void setPassUpdate(bool passUpdate) __asm__("cScreenPopup_setPassUpdate");
     int getPassUpdate() __asm__("cScreenPopup_getPassUpdate");
     char* getEntryBoxText() __asm__("cScreenPopup_getEntryBoxText");
     int isShowing() __asm__("cScreenPopup_isShowing");
     virtual ~cScreenPopup();   // g++'s own symbol _$_12cScreenPopup (the retail label renamed)
     virtual void onCreateScreen() __asm__("cScreenPopup_onCreateScreen");
-    virtual bool onGainTransition(int first) __asm__("cScreenPopup_onGainTransition");
+    virtual bool onGainTransition(bool first) __asm__("cScreenPopup_onGainTransition");
     virtual void onUpdate() __asm__("cScreenPopup_onUpdate");
     virtual bool onLoseTransition() __asm__("cScreenPopup_onLoseTransition__FPv");
     virtual void onGainFocus(cUIState*) __asm__("cScreenPopup_onGainFocus");

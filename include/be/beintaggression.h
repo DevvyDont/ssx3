@@ -36,6 +36,9 @@
 #include "layout.h"
 #include "vtable.h"
 #include "be/beinterface.h"
+#include "be/bedbprofile.h"
+
+struct cReplayFramePtr;
 
 struct cBEAggressionInterface : public cBEInterface {
     // cBEInterface (0x00-0x0F, be/beinterface.h):
@@ -48,14 +51,15 @@ struct cBEAggressionInterface : public cBEInterface {
     // Methods bound to their retail symbols by asm labels.
     cBEAggressionInterface() __asm__("cBEAggressionInterface_cBEAggressionInterface");
     int getAggression(int targetRider, int rider) __asm__("cBEAggressionInterface_getAggression");
-    void applyAggression(int iRider1, int iRider2, int event) __asm__("cBEAggressionInterface_applyAggression");
+    void applyAggression(int iRider1, int iRider2, eBEAggBehaviors event)
+        __asm__("cBEAggressionInterface_applyAggression");
     int getState(int targetRider, int rider) __asm__("cBEAggressionInterface_getState");
     virtual void submit() __asm__("cBEAggressionInterface_submit__FPv");
     virtual void discard() __asm__("cBEAggressionInterface_discard__FPv");
-    virtual void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cBEAggressionInterface_writeToReplayFrame");
-    virtual void readFromReplayFrame(cBxReplayFrame* stream) __asm__("cBEAggressionInterface_readFromReplayFrame");
+    virtual void writeToReplayFrame(cReplayFramePtr* stream) __asm__("cBEAggressionInterface_writeToReplayFrame");
+    virtual void readFromReplayFrame(cReplayFramePtr* stream) __asm__("cBEAggressionInterface_readFromReplayFrame");
     static void purgeInterface() __asm__("cBEAggressionInterface_purgeInterface");
-    static void setAggressionActive(int isActive) __asm__("cBEAggressionInterface_setAggressionActive");
+    static void setAggressionActive(bool isActive) __asm__("cBEAggressionInterface_setAggressionActive");
     void regressAggression() __asm__("cBEAggressionInterface_regressAggression");
 };
 

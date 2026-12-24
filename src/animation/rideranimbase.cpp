@@ -239,7 +239,7 @@ void cRiderAnimBase::changeHeadingOffset(float angle)
     tPose xf;
     xf.P = t4vect_Origin;
     xf.Q = AxisAngle_00311B48(t4vect_ZAxis, -angle);
-    changeOrientationOffset(&xf);
+    changeOrientationOffset(xf);
 }
 #endif
 
@@ -385,7 +385,7 @@ static inline tPose Combine_00311BF0(const tPose& a, const tPose& b)
  *
  * @param xf  transform to apply: a position, then a rotation quaternion
  */
-void cRiderAnimBase::changeOrientationOffset(tPose* xf)
+void cRiderAnimBase::changeOrientationOffset(const tPose& xf)
 {
     for (int i = 0; i < 6; i++) {
         int j = 0;
@@ -393,7 +393,7 @@ void cRiderAnimBase::changeOrientationOffset(tPose* xf)
             do {
             tPose* src = &Sequencer[i].getSequence(j)->OrientationOffset;
             tPose* dst = &Sequencer[i].getSequence(j)->OrientationOffset;
-            *dst = Combine_00311BF0(*xf, *src);
+            *dst = Combine_00311BF0(xf, *src);
                 j++;
             } while (j < Sequencer[i].NumPlaying);
         }
@@ -515,7 +515,7 @@ static inline bool rabXformEq_1F00(const tPose& a, const tPose& b)
  */
 // Starts anim (packed clip id h) on sequencer vseq, blending over `blend` seconds. A sequence already
 // playing the same thing (same anim, flags and offset transform) hands over its tracks and weight.
-int cRiderAnimBase::onInput(cAnimSequencer* vseq, int anim, int animid, int isDupSeqAllowed, int priority, float blend)
+int cRiderAnimBase::onInput(cAnimSequencer* vseq, int anim, int animid, bool isDupSeqAllowed, float blend, int priority)
 {
     cRiderAnimBase* self = this;
     cAnimSequencer* seq = vseq;
@@ -547,7 +547,7 @@ int cRiderAnimBase::onInput(cAnimSequencer* vseq, int anim, int animid, int isDu
     {
         cAdfDataSource* bank = cAnimDataBase_TheAnimDataBase->DataSources[(unsigned int)animid & 0xFF];
         tAdfTag* keys = bank->Tags;
-        node->addTrigger(i, keys[bank->Anims[(unsigned int)animid >> 8].mTagIndex + i].mTagFrame * (1.0f / 30.0f));
+        node->addTrigger(keys[bank->Anims[(unsigned int)animid >> 8].mTagIndex + i].mTagFrame * (1.0f / 30.0f), i);
     }
     if (seq->NumPlaying == 1)
     {
@@ -618,7 +618,7 @@ extern "C" void cRiderAnimBase_setupAnimation(cRiderAnimBase* self, int a1);
  * @param animMinParts  On Tour animMinParts: blend only the minimum parts
  * @param timescale  the time step (On Tour timescale)
  */
-void cRiderAnimBase::updateAnimation(int animMinParts, float timescale)
+void cRiderAnimBase::updateAnimation(float timescale, int animMinParts)
 {
     for (int i = 0; i < 6; i++)
     {
@@ -722,7 +722,7 @@ extern int kAnimIDInvalid_animation;
  * @return the first 0x50-byte blend state (On Tour tAnimBlendFrame)
  */
 // Samples anim at time t on a scratch sequencer and returns the first resulting state.
-tAnimBlendFrame cRiderAnimBase::getAIAnimFrame(int anim, int animid, float startFrameTime)
+tAnimBlendFrame cRiderAnimBase::getAIAnimFrame(int anim, float startFrameTime, int animid)
 {
     tAnimBlendFrame states[0x40];
     cAnimSequencer seq;
@@ -733,7 +733,7 @@ tAnimBlendFrame cRiderAnimBase::getAIAnimFrame(int anim, int animid, float start
         // first).
         animid = *(cGameAnimMap_TheGameAnimMap->GameAnimMap + mapAIDToGAD(anim));
     }
-    onInput(&seq, anim, animid, 1, 0, 0.0f);
+    onInput(&seq, anim, animid, true, 0.0f, 0);
     seq.getSequence(0)->setSubAnimTime(0, startFrameTime);
     cAnimSequencer_getAnimBlendFrames(&seq, (tAnimBlendFrame*)states, 0x40);
     seq.expireAll();
@@ -756,7 +756,7 @@ extern cGameAnimMap* cGameAnimMap_TheGameAnimMap;
  * @param aid  the AI animation (On Tour aid)
  * @return the clip length in seconds, 0 when the anim has no clip
  */
-float cRiderAnimBase::getAIAnimDuration(int aid)
+float cRiderAnimBase::getAIAnimDuration(int aid) const
 {
     int id = mapAIDToGAD(aid);
     if (id == kGAD_Invalid)
@@ -786,7 +786,7 @@ INCLUDE_ASM("animation/rideranimbase", cRiderAnimBase_getAIAnimEventTime);
  * @param frame  the tag number in the clip
  * @return the tag's time in seconds, -1 when the clip has no such tag, 0 when the anim has no game animation
  */
-float cRiderAnimBase::getAIAnimEventTime(int anim, int frame)
+float cRiderAnimBase::getAIAnimEventTime(int anim, int frame) const
 {
     int id = mapAIDToGAD(anim);
     if (id == kGAD_Invalid)
@@ -832,7 +832,7 @@ extern cGameAnimMap* cGameAnimMap_TheGameAnimMap;
  * @param blend  blend-in time in seconds; negative for the anim's default
  * @return the started AI anim (also stored in CurrentAnimID[slot]), or kAID_Invalid when it has no animation
  */
-int cRiderAnimBase::play(int anim, int flags, float blend)
+int cRiderAnimBase::play(int anim, bool flags, float blend)
 {
     int id = mapAIDToGAD(anim);
     if (id == kGAD_Invalid)
@@ -846,7 +846,7 @@ int cRiderAnimBase::play(int anim, int flags, float blend)
     int animId = *(cGameAnimMap_TheGameAnimMap->GameAnimMap + id);
     int slot = cAIAnimEventMap_getAnimPlayAttr(anim)->SequencerID;
     return CurrentAnimID[slot] = onInput(&Sequencer[slot], anim, animId, flags,
-            kSequencerPriority[slot], blend);
+            blend, kSequencerPriority[slot]);
 }
 #endif
 
@@ -869,14 +869,14 @@ extern int kSequencerPriority[];
  * @param animid  the clip to play: bank in the low byte, clip above it (On Tour tAnimID animid)
  * @param blend  the blend-in time in seconds; negative uses the anim's default (On Tour blendIn)
  */
-void cRiderAnimBase::playFromAnimID(int anim, int animid, float blend)
+void cRiderAnimBase::playFromAnimID(tAIAnimID anim, int animid, float blend)
 {
     int slot = cAIAnimEventMap_getAnimPlayAttr(anim)->SequencerID;
     if (blend < 0.0f)
     {
         blend = cAIAnimEventMap_getAnimPlayAttr(anim)->BlendInTime;
     }
-    CurrentAnimID[slot] = onInput(&Sequencer[slot], anim, animid, 1, kSequencerPriority[slot], blend);
+    CurrentAnimID[slot] = onInput(&Sequencer[slot], anim, animid, true, blend, kSequencerPriority[slot]);
 }
 #endif
 
@@ -891,7 +891,7 @@ INCLUDE_ASM("animation/rideranimbase", cRiderAnimBase_getCurrentAnimID__FPvi);
  * @param i  the sequencer (On Tour tAIAnimSequencerID sid)
  * @return the current AI anim id
  */
-int cRiderAnimBase::getCurrentAnimID(int i)
+int cRiderAnimBase::getCurrentAnimID(int i) const
 {
     return CurrentAnimID[i];
 }
@@ -909,7 +909,7 @@ INCLUDE_ASM("animation/rideranimbase", cRiderAnimBase_getCurrentAnimFramePercent
  * @param i  the sequencer slot, 0-5
  * @return the fraction played, 0-1
  */
-float cRiderAnimBase::getCurrentAnimFramePercent(int i)
+float cRiderAnimBase::getCurrentAnimFramePercent(int i) const
 {
     cAnimSequencer* seqs = Sequencer;
     cAnimSequence* node = seqs[i].getSequence(0);
@@ -929,7 +929,7 @@ INCLUDE_ASM("animation/rideranimbase", cRiderAnimBase_isCurrentAnimEndFlag);
  * @param i  the sequencer (On Tour tAIAnimSequencerID sid)
  * @return nonzero once the end event has fired
  */
-int cRiderAnimBase::isCurrentAnimEndFlag(int i)
+int cRiderAnimBase::isCurrentAnimEndFlag(int i) const
 {
     cAnimSequencer* seqs = Sequencer;
     return seqs[i].getSequence(0)->EndEvent;
@@ -940,7 +940,7 @@ int cRiderAnimBase::isCurrentAnimEndFlag(int i)
 INCLUDE_ASM("animation/rideranimbase", cRiderAnimBase_playInto);
 #ifdef SKIP_ASM
 struct cAnimSequence;
-extern "C" void cRiderAnimBase_play(void* self, int anim, int flags, float blend);
+extern "C" void cRiderAnimBase_play(void* self, int anim, bool flags, float blend);
 
 /**
  * Replaces sequence @p node with AI anim @p anim, carrying the old sequence's blend weight and fade over.
@@ -961,7 +961,7 @@ int cRiderAnimBase::playInto(cAnimSequencer* seq, cAnimSequence* node, int anim)
     float timeLeft = node->WeightTimer;
     float targetWeight = node->TargetWeight;
     seq->expire(node);
-    play(anim, 0, -1.0f);
+    play(anim, false, -1.0f);
     cAnimSequence* sequence = seq->getSequence(0);
     sequence->TargetWeight = currentWeight;
     sequence->CurrentWeight = currentWeight;
@@ -991,7 +991,7 @@ INCLUDE_ASM("animation/rideranimbase", cRiderAnimBase_playBlendIn);
 int cRiderAnimBase::playBlendIn(cAnimSequencer* sequencer, cAnimSequence* sequence, int anim)
 {
     sequence->Events.clear1(0x3F);
-    return play(anim, 0, -1.0f);
+    return play(anim, false, -1.0f);
 }
 #endif
 

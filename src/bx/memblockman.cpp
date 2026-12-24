@@ -1221,7 +1221,7 @@ void cPS2ExecutionMan::halt()
         SuspendThread(man->mLoadThreadId);
     }
     if (cur == man->mMainThreadId) {
-        checkHalt(0);
+        checkHalt(false);
         return;
     }
     man->sync();

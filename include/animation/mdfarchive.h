@@ -93,9 +93,9 @@ struct cMdfArchive {
     void purge() __asm__("cMdfArchive_purge");
     bool findModelPart(const char* name) __asm__("cMdfArchive_findModelPart");
     char* getModelPartPtr(const char* name) __asm__("cMdfArchive_getModelPartPtr");
-    void* getModelPart(const char* name) __asm__("cMdfArchive_getModelPart");
+    void* getModelPart(const char* name) const __asm__("cMdfArchive_getModelPart");
     int getModelPartPtrByIndex(int index) __asm__("cMdfArchive_getModelPartPtrByIndex");
-    void* getModelPartByIndex(int i) __asm__("cMdfArchive_getModelPartByIndex");
+    void* getModelPartByIndex(int i) const __asm__("cMdfArchive_getModelPartByIndex");
     void linkArchive(char* data) __asm__("cMdfArchive_linkArchive");
     void attachArchive(int data) __asm__("cMdfArchive_attachArchive__FPvi");
     void attachConstArchive(char* data) __asm__("cMdfArchive_attachConstArchive__FPv");

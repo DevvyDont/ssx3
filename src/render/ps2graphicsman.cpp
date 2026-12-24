@@ -1632,11 +1632,11 @@ extern "C" char* strcpy(char* dst, const char* src);
  * @return the texture id, or -1 when no texture file has the shape
  */
 // Look up (or load and cache) a texture by its 4-character name.
-int cGraphicsMan::GetTextureID(const char* name)
+int cGraphicsMan::GetTextureID(char* name)
 {
     cGraphicsMan* self = this;
     char buf[0x10];
-    const char* namePtr = name;
+    char* namePtr = name;
     if (*namePtr) {
         char* bufPtr = buf;
         do
@@ -1673,7 +1673,7 @@ INCLUDE_ASM("render/ps2graphicsman", cGraphicsMan_InitTextureFiles__FPvii);
  * @param numFiles  number of texture file names
  * @param fileNames  the array of file names (const char**, held as an int)
  */
-void cGraphicsMan::InitTextureFiles(int numFiles, int fileNames)
+void cGraphicsMan::InitTextureFiles(int numFiles, const char** fileNames)
 {
     // ORIGINAL-PTR: the retail symbol cGraphicsMan_InitTextureFiles__FPvii mangles the file-name list as int, so the
     // original converted it back to the pointer too

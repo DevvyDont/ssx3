@@ -49,7 +49,7 @@ struct cFEStateLegal : public cUIState {
     virtual void onCreateScreen() __asm__("cFEStateLegal_onCreateScreen");
     virtual void onUpdate() __asm__("cFEStateLegal_onUpdate");
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
-    virtual bool onGainTransition(int bFirstTime) __asm__("cFEStateLegal_onGainTransition");
+    virtual bool onGainTransition(bool bFirstTime) __asm__("cFEStateLegal_onGainTransition");
 };
 
 CHECK_OFFSET(cFEStateLegal, mDisplayTicks, 0x048);

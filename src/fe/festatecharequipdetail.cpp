@@ -386,7 +386,7 @@ void cFEStateCharEquip::onCreateScreen()
         void* anim = feRider->mpRiderAnim;
         if (anim != 0) {
             ((cRiderAnimBase*)anim)->reset();
-            ((cRiderAnimBase*)anim)->play(434, 0, -1.0f);
+            ((cRiderAnimBase*)anim)->play(434, false, -1.0f);
         }
     }
     mZoom = 0.0f;

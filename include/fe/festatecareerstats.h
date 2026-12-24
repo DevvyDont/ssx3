@@ -59,7 +59,7 @@ struct cFEStateCareerStats : public cFEState {
     void initTotalEventMedal() __asm__("cFEStateCareerStats_initTotalEventMedal");
     virtual ~cFEStateCareerStats();   // g++'s own symbol _$_19cFEStateCareerStats (the retail label renamed)
     virtual void onCreateScreen() __asm__("cFEStateCareerStats_onCreateScreen");
-    virtual bool onGainTransition(int on) __asm__("cFEStateCareerStats_onGainTransition");
+    virtual bool onGainTransition(bool on) __asm__("cFEStateCareerStats_onGainTransition");
     virtual void onGainFocus(cUIState*) __asm__("cFEStateCareerStats_onGainFocus");
     virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigned int)
         __asm__("cFEStateCareerStats_onWidgetMenu");

@@ -196,7 +196,7 @@ extern "C" void cFont_text(cFont* self, float x, float y, const char* str);
  * @param x  screen x
  * @param y  screen y
  */
-void cFont::vtextf(const char* fmt, void* ap, float x, float y)
+void cFont::vtextf(float x, float y, const char* fmt, void* ap)
 {
     vsprintf(cFont_vtextf_buf, fmt, ap);
     text(x, y, cFont_vtextf_buf);
@@ -279,7 +279,7 @@ static inline int fontGetTex1E30(void* vs)
  * @param y  the screen y
  * @param unicodeStr  the 0-terminated 16-bit string
  */
-void cFont::text1(float x, float y, void* unicodeStr)
+void cFont::text1(float x, float y, const unsigned short* unicodeStr)
 {
     cPS2GraphicsMan* ps2GraphicsMan = cGraphicsMan_TheGraphicsMan;
     ps2GraphicsMan->m_pCurrentDrawState->m_textureState.m_texid[0] = fontGetTex1E30(this);
@@ -292,12 +292,12 @@ void cFont::text1(float x, float y, void* unicodeStr)
         if (shadowLayer < 0) shadowLayer = 0;
         top->m_bitGroups[2] = (((int)top->m_bitGroups[2]) & ~0x3E0) | ((shadowLayer << 5) & 0x3E0);
         ps2GraphicsMan->DrawString3D1(*this, pos.x + ShadowOffset.x, pos.y + ShadowOffset.y,
-                (const unsigned short*)unicodeStr, Scale.x, Scale.y, UVScale.x, UVScale.y,
+                unicodeStr, Scale.x, Scale.y, UVScale.x, UVScale.y,
                 ShadowColor, pos.z);
         sDrawState* top2 = ps2GraphicsMan->m_pCurrentDrawState;
         top2->m_bitGroups[2] = (((int)top2->m_bitGroups[2]) & ~0x3E0) | (saved << 5);
     }
-    ps2GraphicsMan->DrawString3D1(*this, pos.x, pos.y, (const unsigned short*)unicodeStr, Scale.x, Scale.y,
+    ps2GraphicsMan->DrawString3D1(*this, pos.x, pos.y, unicodeStr, Scale.x, Scale.y,
             UVScale.x, UVScale.y, Color, pos.z);
 }
 #endif
@@ -713,7 +713,7 @@ INCLUDE_ASM("render/font", cFont_centertext1);
 void cFont::centertext1(const unsigned short* str, float x, float y)
 {
     float w = textExtent1(str, 0, 0, Scale.x, Scale.y);
-    text1(x - w * 0.5f, y, (void*)str);
+    text1(x - w * 0.5f, y, str);
 }
 #endif
 
@@ -731,7 +731,7 @@ extern "C" void cBXString_vprintf(void* str, const char* fmt, void* ap);
  * @param x  screen x of the centre
  * @param y  screen y
  */
-void cFont::vcentertextf(const char* fmt, void* ap, float x, float y)
+void cFont::vcentertextf(float x, float y, const char* fmt, void* ap)
 {
     cBXString txt;
     cBXString_vprintf(&txt, fmt, ap);
@@ -771,7 +771,7 @@ INCLUDE_ASM("render/font", cFont_righttext1);
 void cFont::righttext1(const unsigned short* str, float x, float y)
 {
     float w = textExtent1(str, 0, 0, Scale.x, Scale.y);
-    text1(x - w, y, (void*)str);
+    text1(x - w, y, str);
 }
 #endif
 
@@ -789,7 +789,7 @@ extern "C" void cBXString_vprintf(void* str, const char* fmt, void* ap);
  * @param x  screen x of the right edge
  * @param y  screen y
  */
-void cFont::vrighttextf(const char* fmt, void* ap, float x, float y)
+void cFont::vrighttextf(float x, float y, const char* fmt, void* ap)
 {
     cBXString txt;
     cBXString_vprintf(&txt, fmt, ap);
@@ -914,10 +914,10 @@ INCLUDE_ASM("render/font", cPlayerLights_AddDirectional);
  * @param direction  the light's direction (a 16-byte vector)
  * @param colour  the light's colour
  */
-void cPlayerLights::AddDirectional(t4Vector* direction, tRGB* colour)
+void cPlayerLights::AddDirectional(const t4Vector& direction, const tRGB& colour)
 {
-    ((&mDirectionalLightColours[0]))[mNumDirectionalLights] = *colour;
-    (&mDirectionalLightDirections[0])[mNumDirectionalLights] = *direction;
+    ((&mDirectionalLightColours[0]))[mNumDirectionalLights] = colour;
+    (&mDirectionalLightDirections[0])[mNumDirectionalLights] = direction;
     mNumDirectionalLights++;
 }
 #endif
@@ -946,7 +946,7 @@ INCLUDE_ASM("render/font", cPlayerLights_BoardIsAdditive__FPvi);
  *
  * @param val  the new flag
  */
-void cPlayerLights::BoardIsAdditive(int val)
+void cPlayerLights::BoardIsAdditive(bool val)
 {
     mBoardIsAdditive = val;
 }
@@ -1118,7 +1118,7 @@ INCLUDE_ASM("render/font", cGraphicsMan_GetDTV__FPv);
  *
  * @return 0 (false)
  */
-bool cGraphicsMan::GetDTV()
+bool cGraphicsMan::GetDTV() const
 {
     return false;
 }
@@ -1236,7 +1236,7 @@ INCLUDE_ASM("render/font", cGraphicsMan_GetNumViews);
  *
  * @return mNumViews
  */
-int cGraphicsMan::GetNumViews()
+int cGraphicsMan::GetNumViews() const
 {
     return (mNumViews);
 }
@@ -1262,7 +1262,7 @@ INCLUDE_ASM("render/font", cGraphicsMan_GetViewIndex);
  *
  * @return mViewIndex
  */
-int cGraphicsMan::GetViewIndex()
+int cGraphicsMan::GetViewIndex() const
 {
     return (mViewIndex);
 }
@@ -1402,7 +1402,7 @@ INCLUDE_ASM("render/font", cGraphicsMan_getisInNIS);
  * @param idx  the render-state query id (0-7) that indexes the per-view array
  * @return the stored flag
  */
-int cGraphicsMan::getisInNIS(int idx)
+int cGraphicsMan::getisInNIS(int idx) const
 {
     return m_isInNIS[idx];
 }
@@ -1444,7 +1444,7 @@ INCLUDE_ASM("render/font", cGraphicsMan_setDrawDistance);
  * @param idx  the render-state query id (0-7) that indexes the per-view array
  * @param value  the new distance
  */
-void cGraphicsMan::setDrawDistance(int idx, float value)
+void cGraphicsMan::setDrawDistance(float value, int idx)
 {
     m_DrawDistance[idx] = value;
 }
@@ -1472,7 +1472,7 @@ INCLUDE_ASM("render/font", cGraphicsMan_setFogDensity);
  * @param idx  the render-state query id (0-7) that indexes the per-view array
  * @param value  the new density
  */
-void cGraphicsMan::setFogDensity(int idx, float value)
+void cGraphicsMan::setFogDensity(float value, int idx)
 {
     m_FogDensity[idx] = value;
 }
@@ -1486,7 +1486,7 @@ INCLUDE_ASM("render/font", cGraphicsMan_getFogDensity);
  * @param idx  the render-state query id (0-7) that indexes the per-view array
  * @return the stored density
  */
-float cGraphicsMan::getFogDensity(int idx)
+float cGraphicsMan::getFogDensity(int idx) const
 {
     return m_FogDensity[idx];
 }
@@ -1500,7 +1500,7 @@ INCLUDE_ASM("render/font", cGraphicsMan_setFogColourR);
  * @param idx  the render-state query id (0-7) that indexes the per-view array
  * @param value  the new red component
  */
-void cGraphicsMan::setFogColourR(int idx, float value)
+void cGraphicsMan::setFogColourR(float value, int idx)
 {
     m_FogColourR[idx] = value;
 }
@@ -1514,7 +1514,7 @@ INCLUDE_ASM("render/font", cGraphicsMan_getFogColourR);
  * @param idx  the render-state query id (0-7) that indexes the per-view array
  * @return the stored red component
  */
-float cGraphicsMan::getFogColourR(int idx)
+float cGraphicsMan::getFogColourR(int idx) const
 {
     return m_FogColourR[idx];
 }
@@ -1528,7 +1528,7 @@ INCLUDE_ASM("render/font", cGraphicsMan_setFogColourG);
  * @param idx  the render-state query id (0-7) that indexes the per-view array
  * @param value  the new green component
  */
-void cGraphicsMan::setFogColourG(int idx, float value)
+void cGraphicsMan::setFogColourG(float value, int idx)
 {
     m_FogColourG[idx] = value;
 }
@@ -1542,7 +1542,7 @@ INCLUDE_ASM("render/font", cGraphicsMan_getFogColourG);
  * @param idx  the render-state query id (0-7) that indexes the per-view array
  * @return the stored green component
  */
-float cGraphicsMan::getFogColourG(int idx)
+float cGraphicsMan::getFogColourG(int idx) const
 {
     return m_FogColourG[idx];
 }
@@ -1556,7 +1556,7 @@ INCLUDE_ASM("render/font", cGraphicsMan_setFogColourB);
  * @param idx  the render-state query id (0-7) that indexes the per-view array
  * @param value  the new blue component
  */
-void cGraphicsMan::setFogColourB(int idx, float value)
+void cGraphicsMan::setFogColourB(float value, int idx)
 {
     m_FogColourB[idx] = value;
 }
@@ -1570,7 +1570,7 @@ INCLUDE_ASM("render/font", cGraphicsMan_getFogColourB);
  * @param idx  the render-state query id (0-7) that indexes the per-view array
  * @return the stored blue component
  */
-float cGraphicsMan::getFogColourB(int idx)
+float cGraphicsMan::getFogColourB(int idx) const
 {
     return m_FogColourB[idx];
 }
@@ -1584,7 +1584,7 @@ INCLUDE_ASM("render/font", cGraphicsMan_setFogNear);
  * @param idx  the render-state query id (0-7) that indexes the per-view array
  * @param value  the new distance
  */
-void cGraphicsMan::setFogNear(int idx, float value)
+void cGraphicsMan::setFogNear(float value, int idx)
 {
     m_FogNear[idx] = value;
 }
@@ -1612,7 +1612,7 @@ INCLUDE_ASM("render/font", cGraphicsMan_setFogFar);
  * @param idx  the render-state query id (0-7) that indexes the per-view array
  * @param value  the new distance
  */
-void cGraphicsMan::setFogFar(int idx, float value)
+void cGraphicsMan::setFogFar(float value, int idx)
 {
     m_FogFar[idx] = value;
 }
@@ -1643,7 +1643,7 @@ INCLUDE_ASM("render/font", cGraphicsMan_setScreenTintScaleR);
  * @param idx  the view / render-state query index (0-7)
  * @param value  the new red tint scale
  */
-void cGraphicsMan::setScreenTintScaleR(int idx, float value)
+void cGraphicsMan::setScreenTintScaleR(float value, int idx)
 {
     m_ScreenTintScaleR[idx] = value;
 }
@@ -1676,7 +1676,7 @@ INCLUDE_ASM("render/font", cGraphicsMan_setScreenTintScaleG);
  * @param idx  the view / render-state query index (0-7)
  * @param value  the new green tint scale
  */
-void cGraphicsMan::setScreenTintScaleG(int idx, float value)
+void cGraphicsMan::setScreenTintScaleG(float value, int idx)
 {
     m_ScreenTintScaleG[idx] = value;
 }
@@ -1709,7 +1709,7 @@ INCLUDE_ASM("render/font", cGraphicsMan_setScreenTintScaleB);
  * @param idx  the view / render-state query index (0-7)
  * @param value  the new blue tint scale
  */
-void cGraphicsMan::setScreenTintScaleB(int idx, float value)
+void cGraphicsMan::setScreenTintScaleB(float value, int idx)
 {
     m_ScreenTintScaleB[idx] = value;
 }
@@ -1742,7 +1742,7 @@ INCLUDE_ASM("render/font", cGraphicsMan_setScreenTintOffsetR);
  * @param idx  the view / render-state query index (0-7)
  * @param value  the new red tint offset
  */
-void cGraphicsMan::setScreenTintOffsetR(int idx, float value)
+void cGraphicsMan::setScreenTintOffsetR(float value, int idx)
 {
     m_ScreenTintOffsetR[idx] = value;
 }
@@ -1775,7 +1775,7 @@ INCLUDE_ASM("render/font", cGraphicsMan_setScreenTintOffsetG);
  * @param idx  the view / render-state query index (0-7)
  * @param value  the new green tint offset
  */
-void cGraphicsMan::setScreenTintOffsetG(int idx, float value)
+void cGraphicsMan::setScreenTintOffsetG(float value, int idx)
 {
     m_ScreenTintOffsetG[idx] = value;
 }
@@ -1808,7 +1808,7 @@ INCLUDE_ASM("render/font", cGraphicsMan_setScreenTintOffsetB);
  * @param idx  the view / render-state query index (0-7)
  * @param value  the new blue tint offset
  */
-void cGraphicsMan::setScreenTintOffsetB(int idx, float value)
+void cGraphicsMan::setScreenTintOffsetB(float value, int idx)
 {
     m_ScreenTintOffsetB[idx] = value;
 }
@@ -1896,7 +1896,7 @@ INCLUDE_ASM("render/font", cGraphicsMan_ActiveDrawState__FPv);
  *
  * @return a pointer to m_activeDrawState
  */
-const sDrawState* cGraphicsMan::ActiveDrawState()
+const sDrawState* cGraphicsMan::ActiveDrawState() const
 {
     return &this->m_activeDrawState;
 }
@@ -1939,9 +1939,9 @@ INCLUDE_ASM("render/font", cGraphicsMan_SetDrawState);
  *
  * @param src  the draw state to apply
  */
-void cGraphicsMan::SetDrawState(sDrawState* src)
+void cGraphicsMan::SetDrawState(const sDrawState& src)
 {
-    *(m_pCurrentDrawState) = *src;
+    *(m_pCurrentDrawState) = src;
 }
 #endif
 //100%
@@ -2053,7 +2053,7 @@ INCLUDE_ASM("render/font", cGraphicsMan_SetBlendMode);
  * @param mode  the blend mode (On Tour eGMBlendMode)
  * @param context  the GS context (0 or 1)
  */
-void cGraphicsMan::SetBlendMode(int mode, int context)
+void cGraphicsMan::SetBlendMode(int mode, unsigned int context)
 {
     int temp_2;
     int temp_4;
@@ -2077,7 +2077,7 @@ INCLUDE_ASM("render/font", cGraphicsMan_SetAlphaSort);
  * @param alphaSort  the alpha sort mode (On Tour eGMAlphaSort; 2 bits)
  * @param sortKey  the sort key (19 bits)
  */
-void cGraphicsMan::SetAlphaSort(int alphaSort, int sortKey)
+void cGraphicsMan::SetAlphaSort(int alphaSort, unsigned int sortKey)
 {
     sDrawState* temp_3;
     sDrawState* temp_8;
@@ -2098,7 +2098,7 @@ INCLUDE_ASM("render/font", cGraphicsMan_SetTextureClamp);
  * @param mode  the clamp mode (On Tour eGMClampMode)
  * @param context  the GS context (0 or 1)
  */
-void cGraphicsMan::SetTextureClamp(int mode, int context)
+void cGraphicsMan::SetTextureClamp(int mode, unsigned int context)
 {
     int *temp_7;
     int temp_4;
@@ -2136,7 +2136,7 @@ INCLUDE_ASM("render/font", cGraphicsMan_GetDrawLayer);
  *
  * @return the draw layer (0-31)
  */
-unsigned int cGraphicsMan::GetDrawLayer()
+unsigned int cGraphicsMan::GetDrawLayer() const
 {
     return (unsigned int) (((int)m_pCurrentDrawState->m_bitGroups[2]) & 0x3E0) >> 5;
 }
@@ -2151,7 +2151,7 @@ INCLUDE_ASM("render/font", cGraphicsMan_GetBlendMode);
  *
  * @return the blend mode (0-31)
  */
-unsigned int cGraphicsMan::GetBlendMode()
+unsigned int cGraphicsMan::GetBlendMode() const
 {
     return (unsigned int) (((int)m_pCurrentDrawState->m_bitGroups[1]) & 0x7C) >> 2;
 }
@@ -2166,7 +2166,7 @@ INCLUDE_ASM("render/font", cGraphicsMan_GetAlphaSort);
  *
  * @return the alpha sort mode (0-3)
  */
-int cGraphicsMan::GetAlphaSort()
+int cGraphicsMan::GetAlphaSort() const
 {
     return ((int)m_pCurrentDrawState->m_bitGroups[1]) & 3;
 }
@@ -2181,7 +2181,7 @@ INCLUDE_ASM("render/font", cGraphicsMan_GetAlphaSortKey);
  *
  * @return the sort key
  */
-unsigned int cGraphicsMan::GetAlphaSortKey()
+unsigned int cGraphicsMan::GetAlphaSortKey() const
 {
     return (unsigned int) (((int)m_pCurrentDrawState->m_bitGroups[2]) & 0x1FFFFC00) >> 10;
 }
@@ -2273,7 +2273,7 @@ INCLUDE_ASM("render/font", cGraphicsMan_SetShinyBoarder__FPv);
  *
  * cPS2GraphicsMan overrides slot 98 with cPS2GraphicsMan_SetShinyBoarder__FPvi, which stores the flag.
  */
-void cGraphicsMan::SetShinyBoarder(int)
+void cGraphicsMan::SetShinyBoarder(bool)
 {
 }
 #endif
@@ -2286,7 +2286,7 @@ INCLUDE_ASM("render/font", cGraphicsMan_GetNumTexRefs);
  *
  * @return mNumTexRefs
  */
-int cGraphicsMan::GetNumTexRefs()
+int cGraphicsMan::GetNumTexRefs() const
 {
     return (mNumTexRefs);
 }
@@ -2302,7 +2302,7 @@ INCLUDE_ASM("render/font", cGraphicsMan_GetTexRef);
  * @param idx  the texture reference index
  * @return a pointer to mTexRefs[@p idx]
  */
-char* cGraphicsMan::GetTexRef(int idx)
+char* cGraphicsMan::GetTexRef(int idx) const
 {
     return (char*)&mTexRefs[idx];
 }
@@ -2553,7 +2553,7 @@ INCLUDE_ASM("render/font", cGraphicsMan_GetSpecID);
  *
  * @return mSpecTexID
  */
-int cGraphicsMan::GetSpecID()
+int cGraphicsMan::GetSpecID() const
 {
     return (mSpecTexID);
 }
@@ -2611,7 +2611,7 @@ INCLUDE_ASM("render/font", cGraphicsMan_GetPatchSpecID);
  *
  * @return mPatchSpecTexID
  */
-int cGraphicsMan::GetPatchSpecID()
+int cGraphicsMan::GetPatchSpecID() const
 {
     return (mPatchSpecTexID);
 }
@@ -2654,7 +2654,7 @@ INCLUDE_ASM("render/font", cGraphicsMan_SetPixelTest);
  * @param atestmode  the alpha test mode (2 bits)
  * @param aref  the alpha reference value (8 bits)
  */
-void cGraphicsMan::SetPixelTest(int depthtestmode, int atestmode, int aref)
+void cGraphicsMan::SetPixelTest(int depthtestmode, int atestmode, unsigned int aref)
 {
     int sa = (depthtestmode << 23) & 0x01800000;
     m_pCurrentDrawState->m_bitGroups[1] = ((int)m_pCurrentDrawState->m_bitGroups[1] & ~0x01800000) | sa;
@@ -2674,7 +2674,7 @@ INCLUDE_ASM("render/font", cGraphicsMan_SetTexture);
  * @param value  the texture id to store (On Tour texid)
  * @param idx  the texture context (On Tour contextID); not range-checked
  */
-void cGraphicsMan::SetTexture(short value, int idx)
+void cGraphicsMan::SetTexture(int value, unsigned int idx)
 {
     m_pCurrentDrawState->m_textureState.m_texid[idx] = value;
 }
@@ -2725,7 +2725,7 @@ static inline short* sFontRS_shorts_47D8(char* vst)
  *
  * @return true at the first difference, else false
  */
-bool cGraphicsMan::DrawStateChanged()
+bool cGraphicsMan::DrawStateChanged() const
 {
     int i;
     unsigned int j;
@@ -3122,7 +3122,7 @@ INCLUDE_ASM("render/font", cPS2BezierMan_EnableWireMode__FPvi);
  *
  * @param enable  non-zero to draw wireframe
  */
-void cPS2BezierMan::EnableWireMode(int enable)
+void cPS2BezierMan::EnableWireMode(bool enable)
 {
     mWireModeEnabled = enable;
 }
@@ -3138,7 +3138,7 @@ INCLUDE_ASM("render/font", cPS2BezierMan_EnableLightMaps__FPvi);
  *
  * @param enable  non-zero to use light maps
  */
-void cPS2BezierMan::EnableLightMaps(int enable)
+void cPS2BezierMan::EnableLightMaps(bool enable)
 {
     mLightMapsEnabled = enable;
 }
@@ -3154,7 +3154,7 @@ INCLUDE_ASM("render/font", cPS2BezierMan_EnableShadows__FPvi);
  *
  * @param enable  non-zero to draw shadows
  */
-void cPS2BezierMan::EnableShadows(int enable)
+void cPS2BezierMan::EnableShadows(bool enable)
 {
     mShadowsEnabled = enable;
 }
@@ -3923,7 +3923,7 @@ INCLUDE_ASM("render/font", cPS2GraphicsMan_GetNumProjTextures);
  *
  * @return mNumShdw
  */
-int cPS2GraphicsMan::GetNumProjTextures()
+int cPS2GraphicsMan::GetNumProjTextures() const
 {
     return (mNumShdw);
 }
@@ -3939,7 +3939,7 @@ INCLUDE_ASM("render/font", cPS2GraphicsMan_GetProjTexInfo);
  * @param idx  the projective texture index
  * @return a pointer to the entry
  */
-char* cPS2GraphicsMan::GetProjTexInfo(int idx)
+char* cPS2GraphicsMan::GetProjTexInfo(unsigned int idx) const
 {
     return (char*)&mProjTextures[idx];
 }
@@ -3986,7 +3986,7 @@ INCLUDE_ASM("render/font", cPS2GraphicsMan_SetFixAlpha);
  * @param alpha  the fixed alpha (0-255)
  * @param context  the GS context (0 or 1)
  */
-void cPS2GraphicsMan::SetFixAlpha(int alpha, int context)
+void cPS2GraphicsMan::SetFixAlpha(int alpha, unsigned int context)
 {
     int *temp_7;
     int temp_3;
@@ -4008,7 +4008,7 @@ INCLUDE_ASM("render/font", cPS2GraphicsMan_SetIrradiance);
  *
  * @param src  the irradiance info to use
  */
-void cPS2GraphicsMan::SetIrradiance(const tIrradianceInfo& src, int)
+void cPS2GraphicsMan::SetIrradiance(const tIrradianceInfo& src, bool)
 {
     mIrradianceInfo = src;
 }
@@ -4067,7 +4067,7 @@ INCLUDE_ASM("render/font", cPS2GraphicsMan_GetCurrentFrameBufferPage);
  *
  * @return mCurrentFrameBufferPage
  */
-int cPS2GraphicsMan::GetCurrentFrameBufferPage()
+int cPS2GraphicsMan::GetCurrentFrameBufferPage() const
 {
     return (mCurrentFrameBufferPage);
 }
@@ -4080,7 +4080,7 @@ INCLUDE_ASM("render/font", cPS2GraphicsMan_GetCurrentZBufferPage);
  *
  * @return mCurrentZBufferPage
  */
-int cPS2GraphicsMan::GetCurrentZBufferPage()
+int cPS2GraphicsMan::GetCurrentZBufferPage() const
 {
     return (mCurrentZBufferPage);
 }
@@ -4093,7 +4093,7 @@ INCLUDE_ASM("render/font", cPS2GraphicsMan_GetCurrentFBFormat);
  *
  * @return mCurrentFBFormat
  */
-int cPS2GraphicsMan::GetCurrentFBFormat()
+int cPS2GraphicsMan::GetCurrentFBFormat() const
 {
     return (mCurrentFBFormat);
 }
@@ -4106,7 +4106,7 @@ INCLUDE_ASM("render/font", cPS2GraphicsMan_GetCurrentZBFormat);
  *
  * @return mCurrentZBFormat
  */
-int cPS2GraphicsMan::GetCurrentZBFormat()
+int cPS2GraphicsMan::GetCurrentZBFormat() const
 {
     return (mCurrentZBFormat);
 }
@@ -4290,7 +4290,7 @@ INCLUDE_ASM("render/font", cPS2GraphicsMan_GetDeferMan);
  *
  * @return mpDeferMan
  */
-cPS2DeferManager* cPS2GraphicsMan::GetDeferMan()
+cPS2DeferManager* cPS2GraphicsMan::GetDeferMan() const
 {
     return mpDeferMan;
 }
@@ -4367,7 +4367,7 @@ INCLUDE_ASM("render/font", cPS2GraphicsMan_SetShinyBoarder__FPvi);
  *
  * @param state  non-zero to draw riders shiny (On Tour State)
  */
-void cPS2GraphicsMan::SetShinyBoarder(int state)
+void cPS2GraphicsMan::SetShinyBoarder(bool state)
 {
     mShinyBoarder = state;
 }
@@ -4831,9 +4831,9 @@ INCLUDE_ASM("render/font", cPS2GraphicsMan_projOutCode);
  * @param vec  the point (x, y, z, w)
  * @return the out-code bits
  */
-int cPS2GraphicsMan::projOutCode(t4Vector* vec)
+int cPS2GraphicsMan::projOutCode(const t4Vector& vec)
 {
-    float x = vec->x;
+    float x = vec.x;
     int flags = 0;
     if (x < mClipMin.x) {
         flags = 2;
@@ -4841,17 +4841,17 @@ int cPS2GraphicsMan::projOutCode(t4Vector* vec)
     if (mClipMax.x < x) {
         flags |= 1;
     }
-    float y = vec->y;
+    float y = vec.y;
     if (y < mClipMin.y) {
         flags |= 8;
     }
     if (mClipMax.y < y) {
         flags |= 4;
     }
-    if (vec->w < 0.0f) {
+    if (vec.w < 0.0f) {
         return flags ^ 0x2F;
     }
-    float z = vec->z;
+    float z = vec.z;
     if (mClipMin.z < z) {
         flags |= 0x20;
     }
@@ -4905,7 +4905,7 @@ INCLUDE_ASM("render/font", cPS2GraphicsMan_PageFlip);
  *
  * @param arg1  passed through as cPS2GraphicsMan_flipDisplayBuffers's second argument (preview: a bool)
  */
-void cPS2GraphicsMan::PageFlip(int arg1)
+void cPS2GraphicsMan::PageFlip(bool arg1)
 {
     flipDisplayBuffers(arg1, 1);
 }
@@ -6150,7 +6150,7 @@ INCLUDE_ASM("render/font", cBaseClass_DynamicEmitter_numSubEmitters);
  *
  * @return m_numSubEmitters
  */
-int cBaseClass_DynamicEmitter::numSubEmitters()
+int cBaseClass_DynamicEmitter::numSubEmitters() const
 {
     return (m_numSubEmitters);
 }
@@ -6165,7 +6165,7 @@ INCLUDE_ASM("render/font", cBaseClass_DynamicEmitter_subEmitterId);
  *
  * @return m_subEmitterId
  */
-int cBaseClass_DynamicEmitter::subEmitterId()
+int cBaseClass_DynamicEmitter::subEmitterId() const
 {
     return (m_subEmitterId);
 }
@@ -6180,7 +6180,7 @@ INCLUDE_ASM("render/font", cBaseClass_DynamicEmitter_enabled);
  *
  * @return m_enabled
  */
-int cBaseClass_DynamicEmitter::enabled()
+int cBaseClass_DynamicEmitter::enabled() const
 {
     return (m_enabled);
 }
@@ -6195,7 +6195,7 @@ INCLUDE_ASM("render/font", cBaseClass_DynamicEmitter_setEnabled);
  *
  * @param enable  nonzero to enable
  */
-void cBaseClass_DynamicEmitter::setEnabled(int enable)
+void cBaseClass_DynamicEmitter::setEnabled(bool enable)
 {
     m_enabled = enable;
 }
@@ -6210,7 +6210,7 @@ INCLUDE_ASM("render/font", cBaseClass_DynamicEmitter_getEnabledCount);
  *
  * @return m_enabledCount
  */
-int cBaseClass_DynamicEmitter::getEnabledCount()
+int cBaseClass_DynamicEmitter::getEnabledCount() const
 {
     return (m_enabledCount);
 }
@@ -6228,7 +6228,7 @@ INCLUDE_ASM("render/font", cBaseClass_DynamicEmitter_getSubEmitterPosition);
  * @param idx  the sub-emitter, counted from the oldest
  * @return the position
  */
-t4Vector cBaseClass_DynamicEmitter::getSubEmitterPosition(int idx)
+t4Vector cBaseClass_DynamicEmitter::getSubEmitterPosition(int idx) const
 {
     int next = m_subEmitterId + 1;
     return m_positions[(idx + next) % m_numSubEmitters];
@@ -6247,7 +6247,7 @@ INCLUDE_ASM("render/font", cBaseClass_DynamicEmitter_getSubEmitterVelocity);
  * @param idx  the sub-emitter, counted from the oldest
  * @return the velocity
  */
-t4Vector cBaseClass_DynamicEmitter::getSubEmitterVelocity(int idx)
+t4Vector cBaseClass_DynamicEmitter::getSubEmitterVelocity(int idx) const
 {
     int next = m_subEmitterId + 1;
     return m_velocities[(idx + next) % m_numSubEmitters];
@@ -6266,12 +6266,13 @@ INCLUDE_ASM("render/font", cBaseClass_DynamicEmitter_getSubEmitterPositionVeloci
  * @param outA  receives &m_positions[slot]
  * @param outB  receives &m_velocities[slot]
  */
-void cBaseClass_DynamicEmitter::getSubEmitterPositionVelocity(int idx, t4Vector** outA, t4Vector** outB)
+void cBaseClass_DynamicEmitter::getSubEmitterPositionVelocity(int idx, const t4Vector*& outA,
+                                                              const t4Vector*& outB) const
 {
     int next = m_subEmitterId + 1;
     int slot = (idx + next) % m_numSubEmitters;
-    *outA = &m_positions[slot];
-    *outB = &m_velocities[slot];
+    outA = &m_positions[slot];
+    outB = &m_velocities[slot];
 }
 #endif
 //100%
@@ -6288,12 +6289,12 @@ INCLUDE_ASM("render/font", cBaseClass_DynamicEmitter_getSubEmitterPositionVeloci
  * @param outA  receives the position
  * @param outB  receives the velocity
  */
-void cBaseClass_DynamicEmitter::getSubEmitterPositionVelocity1(int idx, t4Vector* outA, t4Vector* outB)
+void cBaseClass_DynamicEmitter::getSubEmitterPositionVelocity1(int idx, t4Vector& outA, t4Vector& outB) const
 {
     int next = m_subEmitterId + 1;
     int i = (idx + next) % m_numSubEmitters;
-    *outA = m_positions[i];
-    *outB = m_velocities[i];
+    outA = m_positions[i];
+    outB = m_velocities[i];
 }
 #endif
 //100%
@@ -6311,14 +6312,14 @@ INCLUDE_ASM("render/font", cDynamicColourEmitter_getSubEmitterPositionVelocityCo
  * @param outB  receives &m_velocities[slot]
  * @param outC  receives &m_colours[slot]
  */
-void cDynamicColourEmitter::getSubEmitterPositionVelocityColour(int idx, t4Vector** outA, t4Vector** outB,
-                                                                tPackedRGBA** outC)
+void cDynamicColourEmitter::getSubEmitterPositionVelocityColour(int idx, const t4Vector*& outA, const t4Vector*& outB,
+                                                                const tPackedRGBA*& outC) const
 {
     int next = m_subEmitterId + 1;
     int i = (idx + next) % m_numSubEmitters;
-    *outA = &m_positions[i];
-    *outB = &m_velocities[i];
-    *outC = &m_colours[i];
+    outA = &m_positions[i];
+    outB = &m_velocities[i];
+    outC = &m_colours[i];
 }
 #endif
 //100%
@@ -6337,13 +6338,13 @@ INCLUDE_ASM("render/font", cDynamicColourEmitter_getSubEmitterPositionVelocityCo
  * @param out1  receives the velocity
  * @param out2  receives the packed colour
  */
-void cDynamicColourEmitter::getSubEmitterPositionVelocityColour1(int idx, t4Vector* out0, t4Vector* out1,
-                                                                 tPackedRGBA* out2)
+void cDynamicColourEmitter::getSubEmitterPositionVelocityColour1(int idx, t4Vector& out0, t4Vector& out1,
+                                                                 tPackedRGBA& out2) const
 {
     int i = (idx + 1 + m_subEmitterId) % m_numSubEmitters;
-    *out0 = m_positions[i];
-    *out1 = m_velocities[i];
-    *out2 = m_colours[i];
+    out0 = m_positions[i];
+    out1 = m_velocities[i];
+    out2 = m_colours[i];
 }
 #endif
 //100%
@@ -6358,7 +6359,7 @@ INCLUDE_ASM("render/font", cDynamicColourEmitter_getSubEmitterColour);
  * @param idx  the sub-emitter, counted from the oldest
  * @return the colour
  */
-tPackedRGBA cDynamicColourEmitter::getSubEmitterColour(int idx)
+tPackedRGBA cDynamicColourEmitter::getSubEmitterColour(int idx) const
 {
     int next = m_subEmitterId + 1;
     return m_colours[(idx + next) % m_numSubEmitters];
@@ -6538,10 +6539,10 @@ INCLUDE_ASM("render/font", cSimpleTube_setPosition);
  * @param index  the entry
  * @param src  the vector to store
  */
-void cSimpleTube::setPosition(int index, void* src)
+void cSimpleTube::setPosition(int index, t4Vector& src)
 {
     cQuad128* quads = (cQuad128*)m_positions;
-    quads[index] = *(cQuad128*)src;
+    quads[index] = *(cQuad128*)&src;
 }
 #endif
 

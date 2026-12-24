@@ -2330,7 +2330,7 @@ INCLUDE_ASM("bx/bxstringctor", cPath_getProximity);
  * @param point  the point (x, y, z)
  * @return the largest of the X, Y and Z distances to the box
  */
-float cPath::getProximity(float* point)
+float cPath::getProximity(float* point) const
 {
     float dx = 0.0f;
     float dy = 0.0f;
@@ -2513,7 +2513,7 @@ INCLUDE_ASM("bx/bxstringctor", cPath_getLength);
  *
  * @return the path length
  */
-float cPath::getLength()
+float cPath::getLength() const
 {
     int n = NumNodes;
     float sum = 0.0f;
@@ -2566,7 +2566,7 @@ INCLUDE_ASM("bx/bxstringctor", cPath_isPathInBox);
  * @param hi  the rectangle maximum (x, y)
  * @return true when they overlap
  */
-bool cPath::isPathInBox(float* lo, float* hi)
+bool cPath::isPathInBox(float* lo, float* hi) const
 {
     if (hi[0] < MinBound[0])
         return false;
@@ -2787,9 +2787,9 @@ INCLUDE_ASM("bx/bxstringctor", cPathSys_getNearResetPaths__FPv);
  * @param maxOut  the most paths to return (On Tour maxListLen)
  * @return the number of paths written
  */
-int cPathSys::getNearResetPaths(void* position, void** out, int maxOut)
+int cPathSys::getNearResetPaths(const t4Vector& position, void** out, int maxOut)
 {
-    return getNearAIPaths((float*)position, (cAIPath**)out, maxOut, 1);
+    return getNearAIPaths((float*)&position, (cAIPath**)out, maxOut, true);
 }
 #endif
 
@@ -2814,7 +2814,7 @@ extern "C" float cPath_getProximity(cPath* self, float* p);
  * @param onlyResetPaths  nonzero to consider only reset paths
  * @return the number of paths written
  */
-int cPathSys::getNearAIPaths(float* pos, cAIPath** pathList, int maxListLen, int onlyResetPaths)
+int cPathSys::getNearAIPaths(float* pos, cAIPath** pathList, int maxListLen, bool onlyResetPaths)
 {
     int i;
     int listLen = 0;

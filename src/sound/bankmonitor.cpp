@@ -145,7 +145,7 @@ static inline void setCallback_Create(cBankMonitorInstance* instance, tSndCallba
  * @param kind  the kind of sound, 1 or 2 (which release call is used on failure)
  * @return the voice, or 0 when no voice was free
  */
-cBankMonitorInstance* cBankMonitor::BANKMONITOR_Create(int id, int vol, int kind)
+cBankMonitorInstance* cBankMonitor::BANKMONITOR_Create(int id, int vol, eMonitorType kind)
 {
     cBankMonitorInstance* instance = 0;
     mReEntry++;

@@ -242,7 +242,7 @@ int WaitCamera(cGame* game, sCamFields* out)
     cDEFAULT_3ChaseAlgorithm* algo =
         new (sAlgoBuf) cDEFAULT_3ChaseAlgorithm(*static_cast<cDEFAULT_3ChaseAlgorithm*>(head->Algorithm));
     algo->snapCurrent();
-    algo->updateAlgorithm(0);
+    algo->updateAlgorithm(false);
     sNode = *head;
     sNode.Algorithm = algo;
     sNode.Weight = sNode.SmoothWeight = sNode.BlendRate = 1.0f;

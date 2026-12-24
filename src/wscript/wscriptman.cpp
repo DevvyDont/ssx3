@@ -52,7 +52,7 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
  * @param front  nonzero for the list at +0x2BC (On Tour start)
  * @return the new process
  */
-cWScriptProcess* cWScriptMan::addProcess(int sectionId, const tWScriptProcessData* data, int front)
+cWScriptProcess* cWScriptMan::addProcess(unsigned int sectionId, const tWScriptProcessData* data, bool front)
 {
     cWScriptProcess* process = new ("WScriptProcess", 0x20000000, 0) cWScriptProcess(this, sectionId, data);
     if (front != 0) {
@@ -79,7 +79,7 @@ INCLUDE_ASM("wscript/wscriptman", cWScriptMan_addProcess1);
  * @param front  nonzero for the list at +0x2BC (On Tour start)
  * @return the new mission
  */
-cWScriptProcess* cWScriptMan::addProcess1(int sectionId, const tWScriptMissionData* data, int key, int front)
+cWScriptProcess* cWScriptMan::addProcess1(unsigned int sectionId, const tWScriptMissionData* data, int key, bool front)
 {
     cWScriptMission* mission = new ("WScriptMission", 0x20000000, 0) cWScriptMission(this, sectionId, data, key);
     if (front != 0) {
@@ -372,7 +372,7 @@ static inline bool cWScriptMan_getScriptCode_valid(int id) { return id != -1; }
  * @param id  the script's resource ID; -1 means none
  * @return the script code, or 0 for ID -1
  */
-int cWScriptMan::getScriptCode(int id)
+int cWScriptMan::getScriptCode(int id) const
 {
     if (cWScriptMan_getScriptCode_valid(id)) {
         return World->getWScriptScript((unsigned int*)&id);
@@ -509,7 +509,7 @@ INCLUDE_ASM("wscript/wscriptman", cWScriptMan_isFunc);
  * @param value  the function id (On Tour funcId)
  * @return true when the entry is a function
  */
-bool cWScriptMan::isFunc(int idx, int value)
+bool cWScriptMan::isFunc(unsigned int idx, unsigned int value) const
 {
     if (GlobalTables[idx] != 0) {
         luno_cLunoVar key;
@@ -537,7 +537,7 @@ extern "C" void luno_cLunoVM_run(void* self, void* args, void* table, void* ret)
  * @param idx  the world section (On Tour sectionId)
  * @param value  the function id (On Tour funcId)
  */
-void cWScriptMan::runFunc(int idx, int value)
+void cWScriptMan::runFunc(unsigned int idx, unsigned int value)
 {
     luno_cLunoVar key;
     key.Type = eLunoVar_Index;
@@ -712,7 +712,7 @@ INCLUDE_ASM("wscript/wscriptman", cWScriptMan_hasOnFocusScript);
  * @param inst  the instance record
  * @return true when it has one
  */
-bool cWScriptMan::hasOnFocusScript(tInstanceRecord* inst)
+bool cWScriptMan::hasOnFocusScript(tInstanceRecord* inst) const
 {
     return World->getWScriptHeaderId(inst, kInstScript_Focus) != tResourceID::kInvalidRID;
 }
@@ -753,7 +753,7 @@ INCLUDE_ASM("wscript/wscriptman", cWScriptMan_hasOnLoseFocusScript);
  * @param inst  the instance record
  * @return true when it has one
  */
-bool cWScriptMan::hasOnLoseFocusScript(tInstanceRecord* inst)
+bool cWScriptMan::hasOnLoseFocusScript(tInstanceRecord* inst) const
 {
     return World->getWScriptHeaderId(inst, kInstScript_LoseFocus) != tResourceID::kInvalidRID;
 }
@@ -771,9 +771,9 @@ INCLUDE_ASM("wscript/wscriptman", cWScriptMan_isFocusInstance);
  * @param obj  the instance record
  * @return true when it can
  */
-bool cWScriptMan::isFocusInstance(nash_Node* obj)
+bool cWScriptMan::isFocusInstance(tInstanceRecord* obj) const
 {
-    tInstanceRecord* inst = (tInstanceRecord*)obj;
+    tInstanceRecord* inst = obj;
     if (inst->m_pActiveNode != 0) {
         return true;
     }
@@ -905,7 +905,7 @@ INCLUDE_ASM("wscript/wscriptman", cWScriptMan_hasOnExpireScript);
  * @param inst  the instance record
  * @return true when it has one
  */
-bool cWScriptMan::hasOnExpireScript(tInstanceRecord* inst)
+bool cWScriptMan::hasOnExpireScript(tInstanceRecord* inst) const
 {
     return World->getWScriptHeaderId(inst, kInstScript_Expire) != tResourceID::kInvalidRID;
 }
@@ -1007,7 +1007,7 @@ INCLUDE_ASM("wscript/wscriptman", cWScriptMan_gotoTask);
  *
  * @param id  the task ID
  */
-void cWScriptMan::gotoTask(int id)
+void cWScriptMan::gotoTask(unsigned int id)
 {
     cWScriptProcess* process = CurrentProcess;
     if (process != 0) {
@@ -1025,7 +1025,7 @@ INCLUDE_ASM("wscript/wscriptman", cWScriptMan_advanceToTask);
  *
  * @param id  the task ID
  */
-void cWScriptMan::advanceToTask(int id)
+void cWScriptMan::advanceToTask(unsigned int id)
 {
     cWScriptProcess* process = CurrentProcess;
     if (process != 0) {
@@ -1115,7 +1115,7 @@ extern "C" void cSSXAudio_BigChallengeBegin(void* p, unsigned int id);
  * @param ctx  rider index to run it for, or kWScriptBeing_None for the current one (On Tour being)
  * @return the query's answer (1 or 0); 0 for plain commands
  */
-int cWScriptMan::doMissionCmd(unsigned int id, unsigned int cmd, int ctx)
+int cWScriptMan::doMissionCmd(unsigned int id, int cmd, int ctx)
 {
     int force = 0;
     if (PC_HOOK_HANDLED(freeroam_mission, (int)cmd)) // PC: no missions in a multi-rider free ride (pc/net)
@@ -1189,7 +1189,7 @@ int cWScriptMan::doMissionCmd(unsigned int id, unsigned int cmd, int ctx)
         }
         if (obj != 0) {
             obj->missionFail();
-            cAudioInterface_bxAudio()->BigChallengeFailed(0);
+            cAudioInterface_bxAudio()->BigChallengeFailed(false);
         }
         break;
     case kMissionCmd_UpdateWorld:
@@ -1424,7 +1424,7 @@ struct sScriptFlags_AF08 {
  * @return the field value
  */
 // Reads one packed script setting; 0 when no settings block is loaded.
-int cWScriptMan::getCurrentTrick(int beingIndex, int which)
+int cWScriptMan::getCurrentTrick(int beingIndex, int which) const
 {
     sScriptFlags_AF08* fl = (sScriptFlags_AF08*)TrickDef;
     if (fl != 0) {
@@ -1578,7 +1578,7 @@ INCLUDE_ASM("wscript/wscriptman", cProcessList_getCount);
  *
  * @return the number of processes
  */
-int cProcessList::getCount()
+int cProcessList::getCount() const
 {
     int n = 0;
     cWScriptProcess* node = List;
@@ -1691,7 +1691,7 @@ INCLUDE_ASM("wscript/wscriptman", cProcessList_findProcess1);
  * @param id  the process ID
  * @return the process, or 0
  */
-void* cProcessList::findProcess1(int id)
+void* cProcessList::findProcess1(unsigned int id) const
 {
     cWScriptProcess* process = (cWScriptProcess*)(*(void**)this);
     while (((void*)process) != 0) {
@@ -1731,7 +1731,7 @@ INCLUDE_ASM("wscript/wscriptman", cProcessList_findMission);
  * @param id  the mission ID, or kWScriptId_None
  * @return the mission, or 0 (also for kWScriptId_None)
  */
-cWScriptMission* cProcessList::findMission(unsigned int id)
+cWScriptMission* cProcessList::findMission(unsigned int id) const
 {
     cWScriptMission* result = 0;
     if (id != kWScriptId_None) {
@@ -1770,7 +1770,7 @@ INCLUDE_ASM("wscript/wscriptman", cProcessList_findProcess);
  * @param node  the process to look for
  * @return true when the process is on the list
  */
-bool cProcessList::findProcess(cWScriptProcess* node)
+bool cProcessList::findProcess(cWScriptProcess* node) const
 {
     cWScriptProcess* process;
     for (process = List; process != 0; process = process->Next) {
@@ -1873,11 +1873,11 @@ INCLUDE_ASM("wscript/wscriptman", cWScriptMan_updateMissionHeight__FPviT0);
  * @param being  the rider index
  * @param src  the instance record
  */
-void cWScriptMan::updateMissionHeight(int being, void* src)
+void cWScriptMan::updateMissionHeight(int being, tInstanceRecord* src)
 {
     MissionHeightEnable = 1;
     MissionHeightBeing = being;
-    MissionHeightInstId = ((tInstanceRecord*)src)->m_RID;
+    MissionHeightInstId = src->m_RID;
 }
 #endif
 
@@ -1889,10 +1889,10 @@ INCLUDE_ASM("wscript/wscriptman", cWScriptMan_updateMissionTrick);
  *
  * @param src  the trick definition
  */
-void cWScriptMan::updateMissionTrick(tTrickNameDef* src)
+void cWScriptMan::updateMissionTrick(const tTrickNameDef& src)
 {
     MissionTrickEnable = 1;
-    MissionTrick = *src;
+    MissionTrick = src;
 }
 #endif
 
@@ -2064,9 +2064,9 @@ INCLUDE_ASM("wscript/wscriptman", cWScriptMan_isProcessActive__FPvT0);
  * @param process  the process (On Tour process)
  * @return true when a process with @p process's ProcessId is in ActiveList
  */
-bool cWScriptMan::isProcessActive(void* process)
+bool cWScriptMan::isProcessActive(cWScriptProcess* process) const
 {
-    return (ActiveList.findProcess1(((cWScriptProcess*)process)->ProcessId) != 0);
+    return (ActiveList.findProcess1(process->ProcessId) != 0);
 }
 #endif
 
@@ -2078,7 +2078,7 @@ INCLUDE_ASM("wscript/wscriptman", cWScriptMan_isLocalMissionActive);
  *
  * @return true when some process in ActiveList is a mission (its virtual isMission) whose Scope is kMissionScope_Local
  */
-bool cWScriptMan::isLocalMissionActive()
+bool cWScriptMan::isLocalMissionActive() const
 {
     int n = 0;
     cWScriptProcess* node;
@@ -2150,7 +2150,7 @@ struct sWSSlot_B9A0 {
  * @param id      collectible pool id (On Tour poolId)
  * @param instId  the collected instance's resource id
  */
-void cWScriptMan::collect(int rider, int id, int instId)
+void cWScriptMan::collect(int rider, unsigned int id, int instId)
 {
     sWSSlot_B9A0* slots = (sWSSlot_B9A0*)CollectPools;
     int i;
@@ -2159,7 +2159,7 @@ void cWScriptMan::collect(int rider, int id, int instId)
     for (i = 0; i < 1; i++) {
         if (slots[i].id == id) {
             cCollectPool_collect((cCollectPool*)&slots[i], instId);
-            cAudioInterface_bxAudio()->PlayIconSound(5, 0, 1.0f);
+            cAudioInterface_bxAudio()->PlayIconSound(keIcon_Collectable, 0, 1.0f);
             void* newRace = cBE::getBE()->getInterface(0);
             cBEEconInterface* econ = (cBEEconInterface*)cBE::getBE()->getInterface(11);
             int lvl = cBENewRaceInterface_getLocationPeak1(newRace);
@@ -2188,7 +2188,7 @@ extern "C" int cCollectPool_collectCount(void* entry);
  * @param id  the pool ID
  * @return the collected count
  */
-int cWScriptMan::collectCount(int id)
+int cWScriptMan::collectCount(unsigned int id)
 {
     cWScriptMan_collectCount_sEntry* pool = ((cWScriptMan_collectCount_sEntry*)&CollectPools[0]);
     int i;
@@ -2246,7 +2246,7 @@ extern "C" int cWScriptCache_getScriptBase(void* a, int id);
  *
  * @param stream  the replay frame stream
  */
-void cWScriptMan::writeToReplayFrame(cBxReplayFrame* stream)
+void cWScriptMan::writeToReplayFrame(cReplayFramePtr* stream)
 {
     int count;
     int j;
@@ -2259,8 +2259,8 @@ void cWScriptMan::writeToReplayFrame(cBxReplayFrame* stream)
             CollectPools[k].writeToReplayFrame(stream);
         }
     }
-    writeReplayProcessList(&ActiveList, stream);
-    writeReplayProcessList(&AddList, stream);
+    writeReplayProcessList(ActiveList, stream);
+    writeReplayProcessList(AddList, stream);
     count = 0;
     {
         int i;
@@ -2294,11 +2294,11 @@ INCLUDE_ASM("wscript/wscriptman", cWScriptMan_writeReplayProcessList);
  * @param list  the process list
  * @param stream  the replay frame stream
  */
-void cWScriptMan::writeReplayProcessList(cProcessList* list, cBxReplayFrame* stream)
+void cWScriptMan::writeReplayProcessList(const cProcessList& list, cReplayFramePtr* stream)
 {
-    int n = list->getCount();
+    int n = list.getCount();
     stream->write((const char*)&n, 4);
-    cWScriptProcess* node = list->List;
+    cWScriptProcess* node = list.List;
     while (((char*)node) != 0) {
         int id = (int)node->ProcessId;
         stream->write((const char*)&id, 4);
@@ -2326,7 +2326,7 @@ extern "C" void cWScriptMan_readReplayProcessList(cWScriptMan* self, cProcessLis
  *
  * @param stream  the replay frame to read from (On Tour data)
  */
-void cWScriptMan::readFromReplayFrame(cBxReplayFrame* stream)
+void cWScriptMan::readFromReplayFrame(cReplayFramePtr* stream)
 {
     stream->read((char*)static_cast<cWScriptManState*>(this), 652);
     {
@@ -2344,8 +2344,8 @@ void cWScriptMan::readFromReplayFrame(cBxReplayFrame* stream)
         process->State = 0;
         IdleList.addProcess(process);
     }
-    readReplayProcessList(&ActiveList, stream);
-    readReplayProcessList(&AddList, stream);
+    readReplayProcessList(ActiveList, stream);
+    readReplayProcessList(AddList, stream);
     {
         int i;
         for (i = 0; i < 50; i++) {
@@ -2390,7 +2390,7 @@ public:
  * @param list  the process list to fill
  * @param stream  the replay frame stream
  */
-void cWScriptMan::readReplayProcessList(cProcessList* list, cBxReplayFrame* stream)
+void cWScriptMan::readReplayProcessList(cProcessList& list, cReplayFramePtr* stream)
 {
     int n;
     int id;
@@ -2401,7 +2401,7 @@ void cWScriptMan::readReplayProcessList(cProcessList* list, cBxReplayFrame* stre
         cWScriptProcess* node = (cWScriptProcess*)IdleList.findProcess1(id);
         IdleList.removeProcess(node);
         node->readFromReplayFrame(stream);
-        list->appendProcess(node);
+        list.appendProcess(node);
     }
 }
 #endif
@@ -2553,7 +2553,7 @@ void cCollectPool::collect(int id)
             // PC: an imported track's collectibles stay out of the save (pc/tracks)
             if (PC_HOOK_HANDLED(track_save, 4, cBENewRaceInterface_newRace.iLocationIdx))
                 return;
-            ((cBEMissionInterface*)cBE::getBE()->getInterface(10))->setBit(0, i, ((int)PoolId));
+            ((cBEMissionInterface*)cBE::getBE()->getInterface(10))->setBit(0, i, (PoolId));
             return;
         }
     }
@@ -2671,7 +2671,7 @@ INCLUDE_ASM("wscript/wscriptman", cCollectPool_writeToReplayFrame);
  *
  * @param stream  the replay stream
  */
-void cCollectPool::writeToReplayFrame(cBxReplayFrame* stream)
+void cCollectPool::writeToReplayFrame(cReplayFramePtr* stream)
 {
     stream->write((const char*)this, 268);
 }
@@ -2685,7 +2685,7 @@ INCLUDE_ASM("wscript/wscriptman", cCollectPool_readFromReplayFrame);
  *
  * @param stream  the replay stream
  */
-void cCollectPool::readFromReplayFrame(cBxReplayFrame* stream)
+void cCollectPool::readFromReplayFrame(cReplayFramePtr* stream)
 {
     stream->read((char*)this, 268);
 }
@@ -2755,7 +2755,7 @@ INCLUDE_ASM("wscript/wscriptman", tMissionMenuQueue_addEntry);
  * @param cmd  the mission command (On Tour cmd)
  * @param being  the rider it applies to (On Tour being)
  */
-void tMissionMenuQueue::addEntry(int missionId, int cmd, int being)
+void tMissionMenuQueue::addEntry(unsigned int missionId, int cmd, int being)
 {
     Queue[Next].MissionId = missionId;
     Queue[Next].Cmd = cmd;
@@ -3147,7 +3147,7 @@ INCLUDE_ASM("wscript/wscriptman", cWScriptMan_setLocalMissionId);
  *
  * @param missionId  the mission id to store
  */
-void cWScriptMan::setLocalMissionId(int missionId)
+void cWScriptMan::setLocalMissionId(unsigned int missionId)
 {
     LocalMissionId = missionId;
 }
@@ -3160,7 +3160,7 @@ INCLUDE_ASM("wscript/wscriptman", cWScriptMan_getLocalMissionId);
  *
  * @return the mission id
  */
-int cWScriptMan::getLocalMissionId()
+int cWScriptMan::getLocalMissionId() const
 {
     return ((int)LocalMissionId);
 }
@@ -3397,7 +3397,7 @@ INCLUDE_ASM("wscript/wscriptman", cWScriptProcess_getNext);
  *
  * @return the next process, or 0 at the end of the list
  */
-cWScriptProcess* cWScriptProcess::getNext()
+cWScriptProcess* cWScriptProcess::getNext() const
 {
     return Next;
 }
@@ -3453,7 +3453,7 @@ INCLUDE_ASM("wscript/wscriptman", cWScriptProcess_getLocalTable);
  *
  * @return the table, or 0 when the process has none
  */
-luno_cLunoTable* cWScriptProcess::getLocalTable()
+luno_cLunoTable* cWScriptProcess::getLocalTable() const
 {
     return Local;
 }
@@ -3466,7 +3466,7 @@ INCLUDE_ASM("wscript/wscriptman", cWScriptProcess_getProcessId);
  *
  * @return the process id
  */
-int cWScriptProcess::getProcessId()
+int cWScriptProcess::getProcessId() const
 {
     return ((int)ProcessId);
 }
@@ -3480,7 +3480,7 @@ INCLUDE_ASM("wscript/wscriptman", cWScriptProcess_isMission__FPv);
  *
  * @return always 0 (cWScriptMission returns 1)
  */
-int cWScriptProcess::isMission()
+int cWScriptProcess::isMission() const
 {
     return 0;
 }
@@ -3550,7 +3550,7 @@ INCLUDE_ASM("wscript/wscriptman", cWScriptTask_getTaskId);
  *
  * @return the task id
  */
-int cWScriptTask::getTaskId()
+int cWScriptTask::getTaskId() const
 {
     return ((int)TaskId);
 }
@@ -3576,7 +3576,7 @@ INCLUDE_ASM("wscript/wscriptman", cWScriptMission_getSortKey);
  *
  * @return the sort key
  */
-int cWScriptMission::getSortKey()
+int cWScriptMission::getSortKey() const
 {
     return (SortKey);
 }
@@ -3590,7 +3590,7 @@ INCLUDE_ASM("wscript/wscriptman", cWScriptMission_isMission__FPv);
  *
  * @return always 1
  */
-int cWScriptMission::isMission()
+int cWScriptMission::isMission() const
 {
     return 0x1;
 }
@@ -3606,7 +3606,7 @@ INCLUDE_ASM("wscript/wscriptman", cWScriptMission_isScopeLocal);
  *
  * @return true when the mission is local
  */
-bool cWScriptMission::isScopeLocal()
+bool cWScriptMission::isScopeLocal() const
 {
     return (Scope) == kMissionScope_Local;
 }

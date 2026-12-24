@@ -126,7 +126,7 @@ struct cFEStateChallengePopup : public cFEStateNet {
     virtual void onPopupEvent(cUIState*pPopup, unsigned int Event) __asm__("cFEStateChallengePopup_onPopupEvent");
     virtual void onCreateScreen() __asm__("cFEStateChallengePopup_onCreateScreen");
     virtual bool onLoseTransition() __asm__("cFEStateChallengePopup_onLoseTransition__FPv");
-    virtual bool onGainTransition(int) __asm__("cFEStateChallengePopup_onGainTransition");
+    virtual bool onGainTransition(bool) __asm__("cFEStateChallengePopup_onGainTransition");
     virtual void onUpdate() __asm__("cFEStateChallengePopup_onUpdate__FPv");
     virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int key, unsigned int)
         __asm__("cFEStateChallengePopup_onWidgetMenu");
@@ -199,7 +199,7 @@ struct cFEStateChallengeReceivedPopup : public cFEStateNet {
     cFEStateChallengeReceivedPopup() __asm__("cFEStateChallengeReceivedPopup_cFEStateChallengeReceivedPopup1");
     // g++'s own symbol _$_30cFEStateChallengeReceivedPopup (the retail label renamed)
     virtual ~cFEStateChallengeReceivedPopup();
-    virtual bool onGainTransition(int bFirstTime) __asm__("cFEStateChallengeReceivedPopup_onGainTransition");
+    virtual bool onGainTransition(bool bFirstTime) __asm__("cFEStateChallengeReceivedPopup_onGainTransition");
     virtual void onCreateScreen() __asm__("cFEStateChallengeReceivedPopup_onCreateScreen");
     virtual void onWidgetCreate(cUIThing* obj) __asm__("cFEStateChallengeReceivedPopup_onWidgetCreate");
     virtual bool onLoseTransition() __asm__("cFEStateChallengeReceivedPopup_onLoseTransition__FPv");

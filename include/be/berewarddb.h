@@ -89,8 +89,8 @@ struct cBERewardDB {
 
     // Methods bound to their retail symbols by asm labels.
     void purge() __asm__("cBERewardDB_purge");
-    int getRewardName(int type, int idx) __asm__("cBERewardDB_getRewardName");
-    void init(int async) __asm__("cBERewardDB_init");
+    int getRewardName(int type, int idx) const __asm__("cBERewardDB_getRewardName");
+    void init(bool async) __asm__("cBERewardDB_init");
     void initRewards(char* data) __asm__("cBERewardDB_initRewards");   // [O] signature
     void update() __asm__("cBERewardDB_update");
 

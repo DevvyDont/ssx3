@@ -392,9 +392,9 @@ INCLUDE_ASM("object/movenode", cMoveNode_addDebounce);
  *
  * @param data  the debounce data (On Tour const tAddDebounceData& data); +0x4 holds the time in seconds
  */
-void cMoveNode::addDebounce(tAddDebounceData* data)
+void cMoveNode::addDebounce(const tAddDebounceData& data)
 {
-    setDebounce(data->Time);
+    setDebounce(data.Time);
 }
 #endif
 
@@ -411,13 +411,13 @@ extern "C" void* cPositionModifier_cPositionModifier(cPositionModifier* self, co
  *
  * @param pos  offset to apply
  */
-void cMoveNode::addPosition(const t4Vector* pos)
+void cMoveNode::addPosition(const t4Vector& pos)
 {
 #if RETAIL_VTABLES
     addTransformModifier((cTransformModifier*)cPositionModifier_cPositionModifier(
-        (cPositionModifier*)cMemMan_alloc(144, "PositionModifier", 0x20000000, 0), pos));
+        (cPositionModifier*)cMemMan_alloc(144, "PositionModifier", 0x20000000, 0), &pos));
 #else
-    addTransformModifier(new ("PositionModifier", 0x20000000, 0) cPositionModifier(pos));
+    addTransformModifier(new ("PositionModifier", 0x20000000, 0) cPositionModifier(&pos));
 #endif /* RETAIL_VTABLES */
 }
 #endif
@@ -435,13 +435,13 @@ extern "C" void* cPositionModifier_cPositionModifier1(cPositionModifier* mem, t4
  *
  * @param desc  matrix (t4Matrix) to use
  */
-void cMoveNode::addPosition1(t4Matrix* desc)
+void cMoveNode::addPosition1(const t4Matrix& desc)
 {
 #if RETAIL_VTABLES
     addTransformModifier((cTransformModifier*)cPositionModifier_cPositionModifier1(
-        (cPositionModifier*)cMemMan_alloc(144, "PositionModifier", 0x20000000, 0), (t4Matrix*)desc));
+        (cPositionModifier*)cMemMan_alloc(144, "PositionModifier", 0x20000000, 0), (t4Matrix*)&desc));
 #else
-    addTransformModifier(new ("PositionModifier", 0x20000000, 0) cPositionModifier(desc));
+    addTransformModifier(new ("PositionModifier", 0x20000000, 0) cPositionModifier(&desc));
 #endif /* RETAIL_VTABLES */
 }
 #endif
@@ -460,14 +460,14 @@ extern "C" void* cParentModifier_cParentModifier1(cParentModifier* self, tInstan
  * @param mesh  the parent's mesh index (On Tour int mesh)
  * @param pos  the offset from the parent (On Tour const t4Vector& offset)
  */
-void cMoveNode::addParent(tInstanceRecord* parentinst, int mesh, const t4Vector* pos)
+void cMoveNode::addParent(tInstanceRecord* parentinst, int mesh, const t4Vector& pos)
 {
 #if RETAIL_VTABLES
     void* mem = cMemMan_alloc(176, "ParentModifier", 0x20000000, 0);
     addTransformModifier((cTransformModifier*)cParentModifier_cParentModifier1((cParentModifier*)mem, parentinst, mesh,
-                                                                                pos));
+                                                                                &pos));
 #else
-    addTransformModifier(new ("ParentModifier", 0x20000000, 0) cParentModifier(parentinst, mesh, pos));
+    addTransformModifier(new ("ParentModifier", 0x20000000, 0) cParentModifier(parentinst, mesh, &pos));
 #endif /* RETAIL_VTABLES */
 }
 #endif
@@ -475,7 +475,8 @@ void cMoveNode::addParent(tInstanceRecord* parentinst, int mesh, const t4Vector*
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("object/movenode", cMoveNode_addMagnet);
 #ifdef SKIP_ASM
-extern "C" void* cMagnetModifier_cMagnetModifier(cMagnetModifier* self, tInstanceRecord* owner, t4Matrix* a2, float f0, float f1);
+extern "C" void* cMagnetModifier_cMagnetModifier(cMagnetModifier* self, tInstanceRecord* owner, const t4Matrix* a2,
+                                                 float f0, float f1);
 
 /**
  * Makes the node a magnet: a new cMagnetModifier ("MagnetModifier", cMagnetModifier_cMagnetModifier) on its instance as its transform
@@ -485,14 +486,14 @@ extern "C" void* cMagnetModifier_cMagnetModifier(cMagnetModifier* self, tInstanc
  * @param radius  the radius (On Tour radius)
  * @param magnetSpeed  the speed (On Tour speed)
  */
-void cMoveNode::addMagnet(t4Matrix* mat, float radius, float magnetSpeed)
+void cMoveNode::addMagnet(const t4Matrix& mat, float radius, float magnetSpeed)
 {
 #if RETAIL_VTABLES
     addTransformModifier((cTransformModifier*)cMagnetModifier_cMagnetModifier((cMagnetModifier*)cMemMan_alloc(176,
             "MagnetModifier", 0x20000000, 0),
-                                      Instance, mat, radius, magnetSpeed));
+                                      Instance, &mat, radius, magnetSpeed));
 #else
-    addTransformModifier(new ("MagnetModifier", 0x20000000, 0) cMagnetModifier(Instance, mat, radius, magnetSpeed));
+    addTransformModifier(new ("MagnetModifier", 0x20000000, 0) cMagnetModifier(Instance, &mat, radius, magnetSpeed));
 #endif /* RETAIL_VTABLES */
 }
 #endif
@@ -550,21 +551,21 @@ void cMoveNode::addSpline1(tAddSplineData* desc)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("object/movenode", cMoveNode_addSpline);
 #ifdef SKIP_ASM
-extern "C" void* cMultiSplineModifier_cMultiSplineModifier(void* mem, void* desc, void* owner);
+extern "C" void* cMultiSplineModifier_cMultiSplineModifier(void* mem, const void* desc, void* owner);
 
 /**
  * Makes a new spline-path modifier ("MultiSplineModifier") the node's root transform.
  *
  * @param desc  the spline description (On Tour const tAddSplineData& sdata)
  */
-void cMoveNode::addSpline(tAddMultiSplineData* desc)
+void cMoveNode::addSpline(const tAddMultiSplineData& desc)
 {
 #if RETAIL_VTABLES
     addTransformModifier((cTransformModifier*)cMultiSplineModifier_cMultiSplineModifier(cMemMan_alloc(88,
-            "MultiSplineModifier", 0x20000000, 0), desc,
+            "MultiSplineModifier", 0x20000000, 0), &desc,
                                       Instance));
 #else
-    addTransformModifier(new ("MultiSplineModifier", 0x20000000, 0) cMultiSplineModifier(desc, Instance));
+    addTransformModifier(new ("MultiSplineModifier", 0x20000000, 0) cMultiSplineModifier(&desc, Instance));
 #endif /* RETAIL_VTABLES */
 }
 #endif
@@ -717,9 +718,9 @@ INCLUDE_ASM("object/movenode", cMoveNode_addHalo);
  *
  * @param desc  the halo description (On Tour const tAddHaloData& hdata)
  */
-void cMoveNode::addHalo(void* desc)
+void cMoveNode::addHalo(const tAddHaloData& desc)
 {
-    addEffectModifier(new ("HaloModifier", 0x20000000, 0) cHaloModifier((tAddHaloData*)desc, Instance));
+    addEffectModifier(new ("HaloModifier", 0x20000000, 0) cHaloModifier((tAddHaloData*)&desc, Instance));
 }
 #endif
 
@@ -758,7 +759,7 @@ void cMoveNode::transferFromOld(cInstanceNode* srcv)
     int keep = Instance->m_iFlags;
     delete srcv;
     Instance->m_iFlags = keep;
-    addPosition1(&copy);
+    addPosition1(copy);
     TransferHack = 1;
     updateOverlapSystem();
 }
@@ -781,7 +782,7 @@ void cMoveNode::transferEffectModifier(cMoveNode* other)
         if (((void*)ModifierBlock) == 0) {
             addModifierBlock();
         }
-        ModifierBlock->transferEffectModifier(&other->ModifierBlock->Effect);
+        ModifierBlock->transferEffectModifier(other->ModifierBlock->Effect);
     }
 }
 #endif
@@ -910,7 +911,7 @@ void cMoveNode::update()
         self->postUpdateModifierBlock();
         if (((void*)self->ModifierBlock) != 0 && self->ModifierBlock->isComplete() != 0) {
             self->ModifierBlock->clearComplete();
-            expire(1);
+            expire(true);
         }
     }
 }
@@ -983,7 +984,7 @@ static inline void* Mat_6298(void* rot, t4Matrix* m)
 {
     void* r;
     if (rot) {
-        r = ((cUVScrollModifier*)rot)->getTextureMat(m);
+        r = ((cUVScrollModifier*)rot)->getTextureMat(*m);
     } else {
         r = 0;
     }
@@ -1208,8 +1209,8 @@ void cMoveNode::setupOverlapSystem()
     if (n) {
         tBoundBox box;
         float radius;
-        getBoundBoxInfo(&box, &radius);
-        ModifierBlock->setBoundBox(&box);
+        getBoundBoxInfo(box, radius);
+        ModifierBlock->setBoundBox(box);
         ModifierBlock->setRadius(radius);
     }
 }
@@ -1253,7 +1254,7 @@ void cMoveNode::restoreOverlapSystem()
     corner.y = n->m_fvMax.m[1];
     corner.z = n->m_fvMax.m[2];
     box.MaxPoint = corner;
-    ModifierBlock->setBoundBox(&box);
+    ModifierBlock->setBoundBox(box);
     void* obj = Instance;
     nash_Nash_movenode_67E0(cObjectInterface_getNash(), 0, obj, &box, &old);
 }
@@ -1303,7 +1304,7 @@ void cMoveNode::updateOverlapSystem()
     box.MinPoint = corner;
     Vec4AddOutCopy(corner, pos_68B0(this), rv);
     box.MaxPoint = corner;
-    ModifierBlock->setBoundBox(&box);
+    ModifierBlock->setBoundBox(box);
     void* obj = Instance;
     nash_Nash_movenode(cObjectInterface_getNash(), 0, obj, &box, &old);
     updateOverlap_68B0(transformModifier);
@@ -1425,7 +1426,7 @@ INCLUDE_ASM("object/movenode", cMoveNode_updateIntersectInfo);
 void cMoveNode::updateIntersectInfo(tIntersectInfo& intInfo)
 {
     if (((void*)ModifierBlock) != 0) {
-        ModifierBlock->updateIntersectInfo(&intInfo);
+        ModifierBlock->updateIntersectInfo(intInfo);
     }
 }
 #endif
@@ -1681,7 +1682,7 @@ INCLUDE_ASM("object/movenode", cPositionModifier_cPositionModifier1);
  *
  * @param src  matrix (t4Matrix)
  */
-cPositionModifier::cPositionModifier(t4Matrix* src)
+cPositionModifier::cPositionModifier(const t4Matrix* src)
 {
     t4Vector translation = src->row[3];
     Offset = translation;
@@ -1915,7 +1916,7 @@ INCLUDE_ASM("object/movenode", cMagnetModifier_cMagnetModifier);
  * @param radius  pull radius
  * @param speed  pull speed (scaled by 100/3.6)
  */
-cMagnetModifier::cMagnetModifier(tInstanceRecord* inst, t4Matrix* mat, float radius, float speed)
+cMagnetModifier::cMagnetModifier(tInstanceRecord* inst, const t4Matrix* mat, float radius, float speed)
 {
     Instance = (tInstanceRecord*)inst;
     Radius = radius;
@@ -2266,7 +2267,7 @@ extern "C" void* __14cMultiParticlePvi(cMultiParticle* mem, void* particleData, 
  * @param pdata  the tParticleData the particles use
  * @param numInst  how many instances the cMultiParticle can track (On Tour numInst)
  */
-void cMultiParticleMan::addParticle(int i, void* pdata, int numInst)
+void cMultiParticleMan::addParticle(int i, tParticleData* pdata, int numInst)
 {
     void** slot = (void**)&Particles[i];
     if (*slot == 0) {

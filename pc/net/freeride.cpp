@@ -875,7 +875,7 @@ void Respawn(cGame* game, int r, bool zone = true)
     sSim.resets += zone;
     const int points = rider->mMetrix ? (int)rider->mMetrix->Totals.TotalPoints : 0;
     rider->initAlways();
-    rider->cleanupAfterPutAt(1);
+    rider->cleanupAfterPutAt(true);
     PcTracksRiderPlaced(r);     // an imported course's forces let go of it (round MX: a ZBoost catch held it)
     if (!zone)
         return;

@@ -27,6 +27,7 @@
 
 #include "layout.h"
 #include "vtable.h"
+#include "camera/camalgotype.h"
 
 struct cCameraAlgoList;
 struct cInput;
@@ -109,9 +110,9 @@ struct cManualCameraController : public cCameraController {
     cManualCameraAlgorithm* getManualAlgo() __asm__("cManualCameraController_getManualAlgo");
     cEditorCameraAlgorithm* getEditorAlgo() __asm__("cManualCameraController_getEditorAlgo");
     // [O] addAlgorithm(cCameraAlgorithm* algo, bool deleteAlgorithmOnDestruction); the flag stays an int here
-    void addAlgorithm(cCameraAlgorithm* algo, int deleteAlgorithmOnDestruction)
+    void addAlgorithm(cCameraAlgorithm* algo, bool deleteAlgorithmOnDestruction)
         __asm__("cManualCameraController_addAlgorithm");
-    void setCurrentAlgorithmType(int msg) __asm__("cManualCameraController_setCurrentAlgorithmType");
+    void setCurrentAlgorithmType(eCamAlgoType msg) __asm__("cManualCameraController_setCurrentAlgorithmType");
     int getCurrentAlgorithmType() __asm__("cManualCameraController_getCurrentAlgorithmType");
 };
 

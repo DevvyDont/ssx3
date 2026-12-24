@@ -67,6 +67,7 @@ struct cGameState;
 struct FrustumIntersector;
 
 struct cBxReplayFrame;
+struct cReplayFramePtr;
 
 struct cGame : public cFadeScreen {
     //   the vptr 0x000 [R] cGame_vtbl (_vt$5cGame), stored after the base ctor cFadeScreen_cFadeScreen
@@ -156,19 +157,19 @@ struct cGame : public cFadeScreen {
     virtual void gainFocus() __asm__("cGame_gainFocus");                                // 5
     virtual void update() __asm__("cGame_update");                                      // 6
     virtual bool render() __asm__("cGame_render");                                      // 7
-    virtual void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cGame_writeToReplayFrame");    // 8
-    virtual void readFromReplayFrame(cBxReplayFrame* stream) __asm__("cGame_readFromReplayFrame");  // 9
+    virtual void writeToReplayFrame(cReplayFramePtr* stream) __asm__("cGame_writeToReplayFrame");    // 8
+    virtual void readFromReplayFrame(cReplayFramePtr* stream) __asm__("cGame_readFromReplayFrame");  // 9
     void renderModels(FrustumIntersector* world) __asm__("cGame_renderModels");
-    void renderPatches(FrustumIntersector* world) __asm__("cGame_renderPatches");
-    void renderFogVolumes(FrustumIntersector* world) __asm__("cGame_renderFogVolumes");
-    void renderLightHalos(FrustumIntersector* world, int ViewID) __asm__("cGame_renderLightHalos");
+    void renderPatches(const FrustumIntersector& world) __asm__("cGame_renderPatches");
+    void renderFogVolumes(const FrustumIntersector& world) __asm__("cGame_renderFogVolumes");
+    void renderLightHalos(const FrustumIntersector& world, int ViewID) __asm__("cGame_renderLightHalos");
     void loadTrack() __asm__("cGame_loadTrack");
     void resetWorld() __asm__("cGame_resetWorld");
     void partialRestart() __asm__("cGame_partialRestart");
     void restart() __asm__("cGame_restart");
     void sectionLoaded() __asm__("cGame_sectionLoaded");
-    void sectionUnloading(int id) __asm__("cGame_sectionUnloading");
-    void loadWScriptManSection(int sectionId) __asm__("cGame_loadWScriptManSection");
+    void sectionUnloading(unsigned int id) __asm__("cGame_sectionUnloading");
+    void loadWScriptManSection(unsigned int sectionId) __asm__("cGame_loadWScriptManSection");
     void exit(int toFrontEnd) __asm__("cGame_exit");
     void startReplay() __asm__("cGame_startReplay");
     void stopReplay() __asm__("cGame_stopReplay");
@@ -204,16 +205,16 @@ struct cGame : public cFadeScreen {
     cSectionMan* getSectionMan() __asm__("cGame_getSectionMan");
     cInputSync* getInputSync() __asm__("cGame_getInputSync");
     cSkyBox* getSkyBox() __asm__("cGame_getSkyBox");
-    cCrowdMan2d* getCrowdMan2d() __asm__("cGame_getCrowdMan2d");
-    cCrowdMan3d* getCrowdMan3d() __asm__("cGame_getCrowdMan3d");
-    cMultiParticleMan* getMultiParticleMan() __asm__("cGame_getMultiParticleMan");
-    cInstanceMan* getInstanceMan() __asm__("cGame_getInstanceMan");
-    cOcclusionMan* getOcclusionMan() __asm__("cGame_getOcclusionMan");
-    cWorldLightMan* getWorldLightMan() __asm__("cGame_getWorldLightMan");
-    cBXLoadIndicator* getLoadIndicator() __asm__("cGame_getLoadIndicator");
+    cCrowdMan2d* getCrowdMan2d() const __asm__("cGame_getCrowdMan2d");
+    cCrowdMan3d* getCrowdMan3d() const __asm__("cGame_getCrowdMan3d");
+    cMultiParticleMan* getMultiParticleMan() const __asm__("cGame_getMultiParticleMan");
+    cInstanceMan* getInstanceMan() const __asm__("cGame_getInstanceMan");
+    cOcclusionMan* getOcclusionMan() const __asm__("cGame_getOcclusionMan");
+    cWorldLightMan* getWorldLightMan() const __asm__("cGame_getWorldLightMan");
+    cBXLoadIndicator* getLoadIndicator() const __asm__("cGame_getLoadIndicator");
     int getControllerUnplugged() __asm__("cGame_getControllerUnplugged");
     cGameViewMan* getViewMan() __asm__("cGame_getViewMan");
-    int getGameView(int index) __asm__("cGame_getGameView");
+    int getGameView(unsigned int index) __asm__("cGame_getGameView");
     int getNumGameView() __asm__("cGame_getNumGameView");
     int getCurrentRenderView() __asm__("cGame_getCurrentRenderView");
     int getCurrentRenderViewNum() __asm__("cGame_getCurrentRenderViewNum");

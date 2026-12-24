@@ -36,7 +36,7 @@ extern signed char cFELocale_fileLanguageTable[];
  *
  * @param lang  language index (0 English, 1 French, 2 German, 3 Spanish)
  */
-void cFELocale::addFile(int lang)
+void cFELocale::addFile(char lang)
 {
     signed char i = lang;
     if (i >= 0) {
@@ -65,7 +65,7 @@ struct s195A50Arr {
  *
  * @param i  the file entry index (0 .. 19)
  */
-void cFELocale::deleteFile(signed char i)
+void cFELocale::deleteFile(char i)
 {
     s195A50Arr* arr = (s195A50Arr*)&mpLocaleFile;
     if (arr->items[i] != 0) {
@@ -103,7 +103,7 @@ extern "C" void cFELocale_loadOV(cFELocale* self);
  *
  * @param lang  the language index (the options' eOptionSpeechLanguage: kOPTLANG_English, French, German, Spanish)
  */
-void cFELocale::setLanguage(signed char lang)
+void cFELocale::setLanguage(char lang)
 {
     if (mLanguage != lang) {
         mLanguage = lang;
@@ -486,7 +486,7 @@ INCLUDE_ASM("util/locale", cFEStateAudioOptions_onGainTransition);
  * @param bFirstTime  nonzero on the state's first transition
  * @return always 0
  */
-bool cFEStateAudioOptions::onGainTransition(int bFirstTime)
+bool cFEStateAudioOptions::onGainTransition(bool bFirstTime)
 {
     if (bFirstTime != 0 && mCreatedRequestList == 0) {
         mpRequestLineOption->setVisible(0);
@@ -523,15 +523,15 @@ void cFEStateAudioOptions::onGainFocus(cUIState* pPrevState)
         mpEditRequestOption->setVisible(1);
         mpPlaylistOption->setVisible(1);
         mpChecks[3]->setVisible(1);
-        mpRequestLineOption->setUseDisabledColour(1);
-        mpRequestLineOption->setEnabled(0);
+        mpRequestLineOption->setUseDisabledColour(true);
+        mpRequestLineOption->setEnabled(false);
         mpChecks[1]->setColour(gDisableColour);
-        mpPlaylistOption->setUseDisabledColour(1);
-        mpPlaylistOption->setEnabled(0);
+        mpPlaylistOption->setUseDisabledColour(true);
+        mpPlaylistOption->setEnabled(false);
         mpChecks[3]->setColour(gDisableColour);
         if (mInStore == 0) {
-            mpEditRequestOption->setUseDisabledColour(1);
-            mpEditRequestOption->setEnabled(0);
+            mpEditRequestOption->setUseDisabledColour(true);
+            mpEditRequestOption->setEnabled(false);
         }
     }
     cFEState::onGainFocus(pPrevState);

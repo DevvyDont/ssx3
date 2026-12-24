@@ -273,7 +273,7 @@ struct cWorld_getWScriptHeaderId_sTable {
     cWorld_getWScriptHeaderId_sEntry* entries;
 };
 
-extern "C" int cWScriptCacheEntry_getWScriptHeaderId(cWorld_getWScriptHeaderId_sEntry* e, void* obj, int i);
+extern "C" int cWScriptCacheEntry_getWScriptHeaderId(cWorld_getWScriptHeaderId_sEntry* e, const void* obj, int i);
 
 /**
  * Returns the resource id of one of an instance's world-script headers, from the script cache of the
@@ -283,7 +283,7 @@ extern "C" int cWScriptCacheEntry_getWScriptHeaderId(cWorld_getWScriptHeaderId_s
  * @param i    which script entry
  * @return the header's resource id (On Tour tResourceID)
  */
-int cWorld::getWScriptHeaderId(tInstanceRecord* obj, int i)
+int cWorld::getWScriptHeaderId(const tInstanceRecord* obj, int i) const
 {
     return cWScriptCacheEntry_getWScriptHeaderId(&((cWorld_getWScriptHeaderId_sTable*)m_pWScriptCache)->entries[*(unsigned char*)&obj->m_RID], obj, i);
 }
@@ -311,7 +311,7 @@ extern "C" int cWScriptCacheEntry_getNumGlobalScripts(cWorld_getNumGlobalScripts
  * @param i  section id
  * @return the number of global scripts
  */
-int cWorld::getNumGlobalScripts(int i)
+int cWorld::getNumGlobalScripts(unsigned int i) const
 {
     return cWScriptCacheEntry_getNumGlobalScripts(&((cWorld_getNumGlobalScripts_sTable*)m_pWScriptCache)->entries[i]);
 }
@@ -328,7 +328,7 @@ extern "C" int cWScriptCacheEntry_getGlobalScripts(cWorld_getNumGlobalScripts_sE
  * @param i  section id
  * @return the global script records (On Tour const tWScriptGlobalData*)
  */
-int cWorld::getGlobalScripts(int i)
+int cWorld::getGlobalScripts(unsigned int i) const
 {
     return cWScriptCacheEntry_getGlobalScripts(&((cWorld_getNumGlobalScripts_sTable*)m_pWScriptCache)->entries[i]);
 }
@@ -346,7 +346,7 @@ extern "C" int cWScriptCacheEntry_getNumProcessScripts(cWorld_getNumGlobalScript
  * @return the entry data's count at offset 0x28, or 0 when the entry's state is not 3 (probably loaded) or it has
  *         no data
  */
-int cWorld::getNumProcessScripts(int i)
+int cWorld::getNumProcessScripts(unsigned int i) const
 {
     return cWScriptCacheEntry_getNumProcessScripts(&((cWorld_getNumGlobalScripts_sTable*)m_pWScriptCache)->entries[i]);
 }
@@ -364,7 +364,7 @@ extern "C" int cWScriptCacheEntry_getProcessScripts(cWorld_getNumGlobalScripts_s
  * @return the entry data's word at offset 0x2C, or 0 when the entry's state is not 3 (probably loaded) or it has
  *         no data
  */
-int cWorld::getProcessScripts(int i)
+int cWorld::getProcessScripts(unsigned int i) const
 {
     return cWScriptCacheEntry_getProcessScripts(&((cWorld_getNumGlobalScripts_sTable*)m_pWScriptCache)->entries[i]);
 }
@@ -381,7 +381,7 @@ extern "C" int cWScriptCacheEntry_getNumMissionScripts(cWorld_getNumGlobalScript
  * @param i  section id
  * @return the number of mission scripts
  */
-int cWorld::getNumMissionScripts(int i)
+int cWorld::getNumMissionScripts(unsigned int i) const
 {
     return cWScriptCacheEntry_getNumMissionScripts(&((cWorld_getNumGlobalScripts_sTable*)m_pWScriptCache)->entries[i]);
 }
@@ -398,7 +398,7 @@ extern "C" int cWScriptCacheEntry_getMissionScripts(cWorld_getNumGlobalScripts_s
  * @param i  section id
  * @return the mission script records (On Tour const tWScriptMissionData*)
  */
-int cWorld::getMissionScripts(int i)
+int cWorld::getMissionScripts(unsigned int i) const
 {
     return cWScriptCacheEntry_getMissionScripts(&((cWorld_getNumGlobalScripts_sTable*)m_pWScriptCache)->entries[i]);
 }
@@ -416,7 +416,7 @@ INCLUDE_ASM("world/world", cWorld_getSphereTreeInfo__FPvT0);
  * @param instance  the tInstanceRecord
  * @return the list pointer
  */
-int cWorld::getSphereTreeInfo(void* instance)
+int cWorld::getSphereTreeInfo(const tInstanceRecord* instance)
 {
     return (int)((tInstanceRecord*)instance)->m_pCollideRecord->CollideModel->m_pSphTreeList;
 }
@@ -435,7 +435,7 @@ INCLUDE_ASM("world/world", cWorld_getPolyModelInfo__FPvT0);
  * @param instance  the tInstanceRecord
  * @return the list pointer
  */
-int cWorld::getPolyModelInfo(void* instance)
+int cWorld::getPolyModelInfo(const tInstanceRecord* instance)
 {
     return (int)((tInstanceRecord*)instance)->m_pCollideRecord->CollideModel->m_pPolyModelList;
 }
@@ -482,7 +482,7 @@ extern "C" int cWScriptCacheEntry_getWScriptScript(cWorld_getNumGlobalScripts_sE
  * @param handle  the script's resource id (On Tour const tResourceID&)
  * @return the script code (On Tour const char*)
  */
-int cWorld::getWScriptScript(unsigned int* handle)
+int cWorld::getWScriptScript(unsigned int* handle) const
 {
     unsigned int packed = *handle;
     return cWScriptCacheEntry_getWScriptScript(&((cWorld_getNumGlobalScripts_sTable*)m_pWScriptCache)->entries[packed & 0xFF], packed >> 8);

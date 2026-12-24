@@ -94,33 +94,33 @@ struct SphereTree {
 
     // Methods bound to their retail symbols by asm labels.
     void init() __asm__("SphereTree_init");
-    float GetRadius() __asm__("SphereTree_GetRadius");
-    float GetResolution() __asm__("SphereTree_GetResolution");
+    float GetRadius() const __asm__("SphereTree_GetRadius");
+    float GetResolution() const __asm__("SphereTree_GetResolution");
     void MoveOffset(t4Vector* offset) __asm__("SphereTree_MoveOffset");
     void AddOffset(const t4Vector& offset) __asm__("SphereTree_AddOffset");
     void TransformAbs(t4Vector* transMat, float scale) __asm__("SphereTree_TransformAbs");
-    int IsSphereCollision(t4Vector* spherePos, float sphereRadius, t4Vector* outPush, t4Vector* outContact)
+    int IsSphereCollision(t4Vector* spherePos, float sphereRadius, t4Vector& outPush, t4Vector& outContact)
         __asm__("SphereTree_IsSphereCollision");
-    int IsBoxCollision(t3Vector* boxMin, t3Vector* boxMax, t4Vector* outPos, t4Vector* outNormal)
+    int IsBoxCollision(const t3Vector& boxMin, const t3Vector& boxMax, t4Vector& outPos, t4Vector& outNormal)
         __asm__("SphereTree_IsBoxCollision");
-    bool IsTriCollision(t4Vector* point1, t4Vector* point2, t4Vector* point3, t4Vector* uNorm, t4Vector* overlap,
-                       t4Vector* loc)
+    bool IsTriCollision(t4Vector* point1, t4Vector* point2, t4Vector* point3, t4Vector* uNorm, t4Vector& overlap,
+                       t4Vector& loc)
         __asm__("SphereTree_IsTriCollision");
-    int IsTreeCollision(SphereTree* other, t4Vector* outPush, t4Vector* outContact)
+    int IsTreeCollision(SphereTree& other, t4Vector& outPush, t4Vector& outContact)
         __asm__("SphereTree_IsTreeCollision");
-    bool isTreeCollision(SphereTree* other, t4Vector* posp, int depth, int base, t4Vector* outPush,
-                         t4Vector* outContact) __asm__("SphereTree_isTreeCollision");
+    bool isTreeCollision(SphereTree* other, const t4Vector& posp, int depth, int base, t4Vector& outPush,
+                         t4Vector& outContact) __asm__("SphereTree_isTreeCollision");
     bool isSphereCollision(t4Vector* spherePos, float sphereRadius, t4Vector* pos, int depth, int base, t4Vector* outA,
                           t4Vector* outB)
         __asm__("SphereTree_isSphereCollision");
-    bool isBoxCollision(t3Vector* boxMin, t3Vector* boxMax, t4Vector* pos, int depth, int base, t4Vector* outPos,
-                       t4Vector* outNormal)
+    bool isBoxCollision(const t3Vector& boxMin, const t3Vector& boxMax, const t4Vector& pos, int depth, int base,
+                        t4Vector& outPos, t4Vector& outNormal)
         __asm__("SphereTree_isBoxCollision");
     void checkPlaneCollision(void* plane, t4Vector* pos, int depth, int base, t4Vector* outA, t4Vector* outB)
         __asm__("SphereTree_checkPlaneCollision");
     int isSphereInsideTri(t4Vector* corner1, t4Vector* corner2, t4Vector* corner3, t4Vector* sphereCenter)
         __asm__("SphereTree_isSphereInsideTri");
-    void populateSortAxis(t4Vector* vdir) __asm__("SphereTree_populateSortAxis");
+    void populateSortAxis(const t4Vector& vdir) __asm__("SphereTree_populateSortAxis");
     void TransformRel(t4Vector* mat, float scale) __asm__("SphereTree_TransformRel");
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).

@@ -41,10 +41,10 @@ struct cBECharacterInterface : public cBEInterface {
     //   the vptr (0x0C): [R] getThis stores cBECharacterInterface_vtbl; no virtual call through it seen
 
     // Methods bound to their retail symbols by asm labels.
-    bool getIsGoofyFoot(int riderIndex) __asm__("cBECharacterInterface_getIsGoofyFoot");
-    float getScale(int riderIndex) __asm__("cBECharacterInterface_getScale");
+    bool getIsGoofyFoot(int riderIndex) const __asm__("cBECharacterInterface_getIsGoofyFoot");
+    float getScale(int riderIndex) const __asm__("cBECharacterInterface_getScale");
     void* getBloodType(int riderIndex) __asm__("cBECharacterInterface_getBloodType");
-    bool getIsFemale(int riderIndex) __asm__("cBECharacterInterface_getIsFemale");
+    bool getIsFemale(int riderIndex) const __asm__("cBECharacterInterface_getIsFemale");
     int getAge(int riderIndex) __asm__("cBECharacterInterface_getAge");
     void* getHeight(int riderIndex) __asm__("cBECharacterInterface_getHeight");
     void* getNationality(int riderIndex) __asm__("cBECharacterInterface_getNationality");
@@ -53,7 +53,7 @@ struct cBECharacterInterface : public cBEInterface {
     void* getShortName(int rider) __asm__("cBECharacterInterface_getShortName");
     void* getShortNameByCharacter(int player, int index) __asm__("cBECharacterInterface_getShortNameByCharacter");
     void* getNickName(int rider) __asm__("cBECharacterInterface_getNickName");
-    int getWeight(int riderIndex) __asm__("cBECharacterInterface_getWeight__FPvi");
+    int getWeight(int riderIndex) const __asm__("cBECharacterInterface_getWeight__FPvi");
     virtual void submit() __asm__("cBECharacterInterface_submit__FPv");
     virtual void discard() __asm__("cBECharacterInterface_discard__FPv");
     static void* getThis() __asm__("cBECharacterInterface_getThis");

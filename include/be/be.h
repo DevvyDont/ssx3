@@ -29,6 +29,7 @@ struct cBELibrary;                   // be/belibrary.h ([O] On Tour's class cBEL
 
 struct cBEInterface;
 struct cBxReplayFrame;
+struct cReplayFramePtr;
 
 struct cBE {
     int BoardType;                   // 0x0 [O] cBE::BoardType, the first member (tBoardTypes: kBoard_Board 0,
@@ -42,8 +43,8 @@ struct cBE {
     static cBE* getBE() __asm__("cBE_getBE");   // [O] On Tour's static cBE::getBE (the C definition in be/be.cpp)
     cBEInterface* getInterface(int kind) __asm__("cBE_getInterface__Fv");
     void newProfile(char playerIndex) __asm__("cBE_newProfile");
-    void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cBE_writeToReplayFrame");
-    void readFromReplayFrame(cBxReplayFrame* data) __asm__("cBE_readFromReplayFrame");
+    void writeToReplayFrame(cReplayFramePtr* stream) __asm__("cBE_writeToReplayFrame");
+    void readFromReplayFrame(cReplayFramePtr* data) __asm__("cBE_readFromReplayFrame");
     void writeToData(char* buf) __asm__("cBE_writeToData");
     void readFromData(int data) __asm__("cBE_readFromData__FPvi");
     static bool IsBEInitialized() __asm__("cBE_IsBEInitialized");

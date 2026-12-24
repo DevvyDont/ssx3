@@ -59,7 +59,7 @@ INCLUDE_ASM("fe/feflowstate", cFEFlowState_getValue);
  * @param index  state index (used as a signed char)
  * @return the stored value
  */
-signed char cFEFlowState::getValue(int index)
+signed char cFEFlowState::getValue(char index)
 {
     return *(signed char*)((int)mpValues + (signed char)index);
 }
@@ -76,7 +76,7 @@ INCLUDE_ASM("fe/feflowstate", cFEFlowState_setValue);
  * @param index  state index (used as a signed char)
  * @param value  value to store (its low byte)
  */
-void cFEFlowState::setValue(int index, int value)
+void cFEFlowState::setValue(char index, char value)
 {
     *(char*)((int)mpValues + (signed char)index) = value;
 }

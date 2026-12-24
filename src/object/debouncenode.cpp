@@ -60,7 +60,7 @@ bool cDebounceNode::updateNode()
         n--;
         Life = n;
         if (n == 0) {
-            expire(1);
+            expire(true);
             return false;
         }
     }
@@ -123,7 +123,7 @@ extern "C" void* cRestoreNode_cRestoreNode(void* self, void* parent);
  *
  * @param check  nonzero to run the instance's script first (On Tour runscript)
  */
-void cDebounceNode::expire(int check)
+void cDebounceNode::expire(bool check)
 {
     if (check != 0 && cInstanceNode_runExpireScript(this) != 0) {
         return;
@@ -562,7 +562,7 @@ void cCounterNode::update()
 {
     if (Count == 0) {
         Count = -1;
-        expire(1);
+        expire(true);
     }
 }
 #endif
@@ -1861,7 +1861,7 @@ INCLUDE_ASM("object/debouncenode", cSpline_getPos);
  * @param vel  receives the direction
  * @param acc  receives the direction's derivative (On Tour dDir)
  */
-void cSpline::getPos(float distance, t4Vector* pos, t4Vector* vel, t4Vector* acc)
+void cSpline::getPos(float distance, t4Vector& pos, t4Vector& vel, t4Vector& acc)
 {
     float len = Length;
     float laps = distance / len;
@@ -1882,7 +1882,7 @@ void cSpline::getPos(float distance, t4Vector* pos, t4Vector* vel, t4Vector* acc
         Seg = following;
         next = Seg->m_NextSeg;
     }
-    static_cast<cSplineSegment*>(Seg)->getPos(distance, *pos, *vel, *acc);
+    static_cast<cSplineSegment*>(Seg)->getPos(distance, pos, vel, acc);
 }
 #endif
 
@@ -2028,7 +2028,7 @@ public:
  *
  * @param lineColour  address of the colour to draw with (cSplineModifier passes its +0x20)
  */
-void cSpline::draw(const tARGB* lineColour)
+void cSpline::draw(const tARGB& lineColour)
 {
     cPS2GraphicsMan* w = cGraphicsMan_TheGraphicsMan;
     tSplineRecord* list = (tSplineRecord*)Seg->m_Parent;
@@ -2040,9 +2040,9 @@ void cSpline::draw(const tARGB* lineColour)
     for (i = 0; i < n; i++) {
         if (static_cast<cSplineSegment*>(node)->isVisible()) {
 #if RETAIL_VTABLES
-            ((cWorld00345430*)w)->RenderSpline(&node->m_fmBasisMat, lineColour, 10);
+            ((cWorld00345430*)w)->RenderSpline(&node->m_fmBasisMat, &lineColour, 10);
 #else
-            w->RenderSpline(AsT4Matrix(node->m_fmBasisMat), *lineColour, 10);
+            w->RenderSpline(AsT4Matrix(node->m_fmBasisMat), lineColour, 10);
 #endif /* RETAIL_VTABLES */
         }
         node = (tSplineSegmentRecord*)node->m_NextSeg;

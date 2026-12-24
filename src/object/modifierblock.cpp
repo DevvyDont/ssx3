@@ -178,7 +178,7 @@ INCLUDE_ASM("object/modifierblock", tModifierBlock_getBoundBox);
  *
  * @return the node's result, or 0 when the block has no node
  */
-const tBoundBox* tModifierBlock::getBoundBox()
+const tBoundBox* tModifierBlock::getBoundBox() const
 {
     cTransformModifier* node = RootTransform;
     if (node != 0) {
@@ -201,11 +201,11 @@ INCLUDE_ASM("object/modifierblock", tModifierBlock_setBoundBox__FP14tModifierBlo
  *
  * @param box  the bounding box, passed through unchanged
  */
-void tModifierBlock::setBoundBox(void* box)
+void tModifierBlock::setBoundBox(const tBoundBox& box)
 {
     cTransformModifier* node = RootTransform;
     if (node != 0) {
-        node->setBoundBox(*(const tBoundBox*)box);
+        node->setBoundBox(box);
     }
 }
 #endif
@@ -218,7 +218,7 @@ INCLUDE_ASM("object/modifierblock", tModifierBlock_getRadius);
  *
  * @return the radius (0.0 when the block has no transform modifier)
  */
-float tModifierBlock::getRadius()
+float tModifierBlock::getRadius() const
 {
     cTransformModifier* node = RootTransform;
     if (node != 0) {
@@ -357,7 +357,7 @@ INCLUDE_ASM("object/modifierblock", tModifierBlock_isRootTransformDirty);
  *
  * @return true when there is a transform modifier and it is dirty
  */
-bool tModifierBlock::isRootTransformDirty()
+bool tModifierBlock::isRootTransformDirty() const
 {
     cTransformModifier* node = RootTransform;
     if (node != 0) {
@@ -506,11 +506,11 @@ INCLUDE_ASM("object/modifierblock", tModifierBlock_updateIntersectInfo);
  *
  * @param intInfo  the intersect info to update (On Tour tIntersectInfo&)
  */
-void tModifierBlock::updateIntersectInfo(void* intInfo)
+void tModifierBlock::updateIntersectInfo(tIntersectInfo& intInfo)
 {
     cTransformModifier* node = RootTransform;
     if (node != 0) {
-        node->updateIntersectInfo(*(tIntersectInfo*)intInfo);
+        node->updateIntersectInfo(intInfo);
     }
 }
 #endif
@@ -708,17 +708,17 @@ INCLUDE_ASM("object/modifierblock", tModifierBlock_transferEffectModifier);
  *
  * @param list  the effect list head to empty (On Tour link): another modifier block's +0x10
  */
-void tModifierBlock::transferEffectModifier(cEffectLink* list)
+void tModifierBlock::transferEffectModifier(cEffectLink& list)
 {
-    cEffectLink* effect = list->Next;
+    cEffectLink* effect = list.Next;
     while (effect != 0) {
         cEffectLink* next = effect->Next;
         effect->fadeEffect();
         Effect.append(effect);
         effect = next;
     }
-    list->Next = 0;
-    list->Prev = 0;
+    list.Next = 0;
+    list.Prev = 0;
 }
 #endif
 

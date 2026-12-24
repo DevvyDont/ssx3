@@ -58,7 +58,7 @@ struct cVidEngine {
     bool PlayVideo() __asm__("cVidEngine_PlayVideo");
     void UpdateVideo() __asm__("cVidEngine_UpdateVideo");
     void RenderVideo() __asm__("cVidEngine_RenderVideo");
-    void PauseVideo(int inc) __asm__("cVidEngine_PauseVideo");
+    void PauseVideo(bool inc) __asm__("cVidEngine_PauseVideo");
     int IsVideoOnLastFrame() __asm__("cVidEngine_IsVideoOnLastFrame");
 };
 

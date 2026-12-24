@@ -59,9 +59,9 @@ struct cPlayerLights {
     // Methods bound to their retail symbols by asm labels.
     void Clear() __asm__("cPlayerLights_Clear");
     void AddAmbient(tRGB* colour) __asm__("cPlayerLights_AddAmbient");
-    void AddDirectional(t4Vector* direction, tRGB* colour) __asm__("cPlayerLights_AddDirectional");
+    void AddDirectional(const t4Vector& direction, const tRGB& colour) __asm__("cPlayerLights_AddDirectional");
     void PlayerIsAdditive(int value) __asm__("cPlayerLights_PlayerIsAdditive");
-    void BoardIsAdditive(int val) __asm__("cPlayerLights_BoardIsAdditive__FPvi");
+    void BoardIsAdditive(bool val) __asm__("cPlayerLights_BoardIsAdditive__FPvi");
 };
 
 CHECK_OFFSET(cPlayerLights, mExtraAmbientLight, 0x00);

@@ -167,7 +167,7 @@ void ApplyOp(const sConsoleOp& o)
         CheatOf(rider)->setCheatInput(o.input);
     } else {
         t4Matrix to = o.to;
-        rider->transport(&to);
+        rider->transport(to);
     }
 }
 

@@ -7,6 +7,9 @@
 #include "be/beinterface.h"
 #include "replay/bxreplayframe.h"
 #include "be/beintbagt.h"
+#include "replay/frameptr.h"
+
+struct cReplayFramePtr;
 
 //100%
 INCLUDE_ASM("be/be", cBE_getBE);
@@ -162,7 +165,7 @@ INCLUDE_ASM("be/be", cBE_writeToReplayFrame);
  *
  * @param stream  the replay output stream
  */
-void cBE::writeToReplayFrame(cBxReplayFrame* stream)
+void cBE::writeToReplayFrame(cReplayFramePtr* stream)
 {
     stream->write((const char*)&cBE_currentState, 4);
     for (int i = 0; i < 14; i++)
@@ -185,7 +188,7 @@ INCLUDE_ASM("be/be", cBE_readFromReplayFrame);
  *
  * @param data  the replay stream to read from
  */
-void cBE::readFromReplayFrame(cBxReplayFrame* data)
+void cBE::readFromReplayFrame(cReplayFramePtr* data)
 {
     data->read((char*)&cBE_currentState, 4);
     for (int i = 0; i < 14; i++)

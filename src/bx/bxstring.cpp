@@ -168,16 +168,16 @@ extern "C" void* func_0041605C(void* dst, const void* src, int n);
  * @param pos  offset of the first character to copy
  * @param extra  extra characters to allocate
  */
-void cBXString::allocCopy(cBXString* dst, int len, int pos, int extra) const
+void cBXString::allocCopy(cBXString& dst, int len, int pos, int extra) const
 {
     int total = len + extra;
     if (total == 0)
     {
-        dst->Str = cBXString_EmptyString;
+        dst.Str = cBXString_EmptyString;
         return;
     }
-    dst->Realloc(total);
-    func_0041605C(dst->Str, Str + pos, len);
+    dst.Realloc(total);
+    func_0041605C(dst.Str, Str + pos, len);
 }
 #endif
 
@@ -785,7 +785,7 @@ INCLUDE_ASM("bx/bxstring", cBXString_find__FP9cBXStringci);
  * @param start  offset into the string to start searching at
  * @return the offset of the match from the start of the string, or -1 if there is none
  */
-int cBXString::find(char ch, int start)
+int cBXString::find(char ch, int start) const
 {
     char* result = strchr(Str + start, ch);
     if (result == 0) {
@@ -836,7 +836,7 @@ INCLUDE_ASM("bx/bxstring", cBXString_reverseFind__FP9cBXStringc);
  * @param ch  character to look for
  * @return the offset of the last match from the start of the string, or -1 if there is none
  */
-int cBXString::reverseFind(char ch)
+int cBXString::reverseFind(char ch) const
 {
     char* result = strrchr(Str, ch);
     if (result == 0) {
@@ -862,7 +862,7 @@ extern "C" char* strstr(char* str);
  * @param start  offset to start searching at
  * @return the offset from the start of the text, or -1
  */
-int cBXString::find1(int subString, int start)
+int cBXString::find1(char subString, int start) const
 {
     char* result;
     if (!PC_HOOK_HANDLED(quirk_bx_find, Str + start, (const char*)subString, &result))
@@ -1054,7 +1054,7 @@ cBXString* cBXString::mid1(cBXString* other, int start, int count)
     if (len < start)
         count = 0;
     cBXString substr;
-    other->allocCopy(&substr, count, start, 0);
+    other->allocCopy(substr, count, start, 0);
     cBXString1(&substr);
     return this;
 }
@@ -1085,7 +1085,7 @@ cBXString cBXString::right(int count) const
     cBXString dest;
     // read through a plain int* (not a member access), so the load stays after the store to dest, as in retail
     int* length = &getData()->DataLength;
-    allocCopy(&dest, count, *length - count, 0);
+    allocCopy(dest, count, *length - count, 0);
     return dest;
 }
 #endif
@@ -1113,7 +1113,7 @@ cBXString cBXString::left(int count) const
             count = len;
     }
     cBXString dest;
-    allocCopy(&dest, count, 0, 0);
+    allocCopy(dest, count, 0, 0);
     return dest;
 }
 #endif

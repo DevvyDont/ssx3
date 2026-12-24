@@ -45,7 +45,7 @@ struct cMagnetModifier : public cTransformModifier {
     char unk_A4[0xc];               // 0xA4 padding to the 0xB0 allocation
 
     // Methods bound to their retail symbols by asm labels.
-    cMagnetModifier(tInstanceRecord* inst, t4Matrix* mat, float radius, float speed)
+    cMagnetModifier(tInstanceRecord* inst, const t4Matrix* mat, float radius, float speed)
         __asm__("cMagnetModifier_cMagnetModifier");
     cMagnetModifier(cBxReplayFrame* stream) __asm__("cMagnetModifier_cMagnetModifier1");
     virtual ~cMagnetModifier();   // g++'s own symbol _$_15cMagnetModifier (the retail label renamed)

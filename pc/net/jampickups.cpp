@@ -426,9 +426,9 @@ void TakeBurst(const luno_cLunoCArg* args, int n)
     e->Duration = d->Duration < 0.0f ? d->Duration : d->Duration + life;
     t4Vector force;
     force.x = d->ForceX, force.y = d->ForceY, force.z = d->ForceZ, force.w = 0.0f;
-    e->Emitter.init(d->NumParticles, d->NumBlur, d->Duration >= 0.0f ? d->Duration : life, d->BlurStep, d->Damp,
-                    &force);
-    e->Emitter.setupEmitter(&xf, d, &e->BoundBox, 0.0f);   // seed 0: no randomize (BXrand); the seeds below
+    e->Emitter.init(d->NumParticles, d->NumBlur, d->Duration >= 0.0f ? d->Duration : life, d->BlurStep, force,
+                    d->Damp);
+    e->Emitter.setupEmitter(xf, d, e->BoundBox, 0.0f);   // seed 0: no randomize (BXrand); the seeds below
     tParticleEmitter& p = e->Emitter;
     p.SeedX0 = BurstSeed(), p.SeedX1 = BurstSeed(), p.SeedV0 = BurstSeed(), p.SeedV1 = BurstSeed();
     p.SeedV2 = BurstSeed(), p.SeedC0 = BurstSeed(), p.SeedC1 = BurstSeed(), p.SeedSize = BurstSeed();

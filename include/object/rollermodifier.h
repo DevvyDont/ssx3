@@ -59,10 +59,10 @@ struct bxSphereTree {
     // Methods bound to their retail symbols by asm labels.
     bxSphereTree* operatorE(bxSphereTree* src) __asm__("bxSphereTree_operatorE");
     int Load(char* buf, int aTreeID) __asm__("bxSphereTree_Load");
-    bool IsRiderTreeCollision(cRiderSphereTree* shape, int outPush, int outContact)
+    bool IsRiderTreeCollision(const cRiderSphereTree* shape, int outPush, int outContact)
         __asm__("bxSphereTree_IsRiderTreeCollision");
-    int Is2SidedTriCollision(t4Vector* point1, t4Vector* point2, t4Vector* point3, t4Vector* dir, t4Vector* overlap,
-                             t4Vector* loc)
+    int Is2SidedTriCollision(t4Vector* point1, t4Vector* point2, t4Vector* point3, t4Vector* dir, t4Vector& overlap,
+                             t4Vector& loc)
         __asm__("bxSphereTree_Is2SidedTriCollision");
     void Draw() __asm__("bxSphereTree_Draw");
     void drawLeaves(int end, t4Vector* pos, int level, int off) __asm__("bxSphereTree_drawLeaves");
@@ -156,7 +156,7 @@ struct cRollerModifier : public cTransformModifier {
     cRollerModifier(cBxReplayFrame* stream);
 #endif
     void updateMOI() __asm__("cRollerModifier_updateMOI");
-    void translateMe(const t4Vector* off) __asm__("cRollerModifier_translateMe");
+    void translateMe(const t4Vector& off) __asm__("cRollerModifier_translateMe");
     void collideWorld() __asm__("cRollerModifier_collide");
     void Collision(const tCollideInfo* tc) __asm__("cRollerModifier_Collision");
     virtual ~cRollerModifier();   // g++'s own symbol _$_15cRollerModifier (the retail label renamed)
@@ -173,7 +173,7 @@ struct cRollerModifier : public cTransformModifier {
     virtual bool runCollide(int) __asm__("cRollerModifier_runCollide__FPv");
     virtual const t4Matrix* getRootTransform1(tInstanceRecord*) __asm__("cRollerModifier_getRootTransform1__FPv");
     virtual void setBoundBox(const tBoundBox& bb) __asm__("cRollerModifier_setBoundBox");
-    tPose getBodyPose() __asm__("cRollerModifier_getBodyPose");
+    tPose getBodyPose() const __asm__("cRollerModifier_getBodyPose");
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
     virtual void update() __asm__("cRollerModifier_update");
 };

@@ -97,7 +97,7 @@ extern signed char cBELibrary_secCollectibles[];
  * @param start  the location
  * @return the total
  */
-int cBEMissionInterface::getTotalCollectForSection(int start)
+int cBEMissionInterface::getTotalCollectForSection(int start) const
 {
     int sum = 0;
     for (int i = 0; i < 1; i++)
@@ -123,7 +123,7 @@ extern signed char cBELibrary_secCollectibles[];
  * @param owner  the peak (On Tour eBEPeakID)
  * @return the total number of collectibles on the peak
  */
-int cBEMissionInterface::getTotalCollectForPeak(int owner)
+int cBEMissionInterface::getTotalCollectForPeak(int owner) const
 {
     int sum = 0;
     for (int i = 0; i < 1; i++)
@@ -157,7 +157,7 @@ extern cBECharProfileDB cBELibrary_profileLib[][10];
  * @param idx  the first section
  * @return the count
  */
-int cBEMissionInterface::getCurrentCollectForMnt(int rider, int idx)
+int cBEMissionInterface::getCurrentCollectForMnt(int rider, unsigned int idx) const
 {
     int profile = cBELibrary_getProfileIndex(rider);
     int characterId = cBELibrary_getCharacterID(rider);
@@ -185,7 +185,7 @@ extern cBERaceDB cBELibrary_raceDB;
  * @param idx  the offset from the race's location
  * @return the count
  */
-int cBEMissionInterface::getCurrentCollectByType(int rider, int idx)
+int cBEMissionInterface::getCurrentCollectByType(int rider, unsigned int idx) const
 {
     int profile = cBELibrary_getProfileIndex(rider);
     int characterId = cBELibrary_getCharacterID(rider);
@@ -208,7 +208,7 @@ int cBELibrary_getCharacterID(int);
  * @param idx  the location
  * @return the count
  */
-int cBEMissionInterface::getCurrentCollectForSection(int rider, int idx)
+int cBEMissionInterface::getCurrentCollectForSection(int rider, int idx) const
 {
     int profile = cBELibrary_getProfileIndex(rider);
     int characterId = cBELibrary_getCharacterID(rider);
@@ -239,7 +239,7 @@ extern tBELocationDB cBELibrary_locationDB[];
  * @param owner  the peak (On Tour eBEPeakID)
  * @return the number of collectibles collected on the peak
  */
-int cBEMissionInterface::getCurrentCollectForPeak(int rider, int owner)
+int cBEMissionInterface::getCurrentCollectForPeak(int rider, int owner) const
 {
     int profile = cBELibrary_getProfileIndex(rider);
     int character = cBELibrary_getCharacterID(rider);
@@ -311,7 +311,7 @@ extern tBELocationDB cBELibrary_locationDB[];
  * @param owner  the peak (On Tour eBEPeakID peak)
  * @return the number of collectibles found
  */
-int cBEMissionInterface::getCurrentCollectForPeakByChar(int profile, int character, int owner)
+int cBEMissionInterface::getCurrentCollectForPeakByChar(int profile, int character, int owner) const
 {
     if ((void*)SSXApp->Game != 0)
         return getCurrentCollectForPeak(cBELibrary_getRiderIndex(profile), owner);
@@ -382,7 +382,7 @@ extern char D_004A6CAC[];
  * @param idx  the offset from the race's location
  * @return true if found
  */
-bool cBEMissionInterface::isBitSet(int rider, int bit, int idx)
+bool cBEMissionInterface::isBitSet(int rider, int bit, unsigned int idx) const
 {
     int profile = cBELibrary_getProfileIndex(rider);
     int characterId = cBELibrary_getCharacterID(rider);
@@ -463,7 +463,7 @@ extern sEconBitsChar_00153B00 D_004A6CAC_bits153B00[][10] __asm__("D_004A6CAC");
  * @param bit  the collectible's bit, 0-63
  * @param idx  the offset from the race's location
  */
-void cBEMissionInterface::setBit(int rider, int bit, int idx)
+void cBEMissionInterface::setBit(int rider, int bit, unsigned int idx)
 {
     int profile = cBELibrary_getProfileIndex(rider);
     int characterId = cBELibrary_getCharacterID(rider);
@@ -498,7 +498,7 @@ extern "C" int cBEMissionInterface_getMissionIdx(cBEMissionInterface* self, int 
  * @param id  mission ID (On Tour uiMissionId)
  * @return the name string from FELocale->getStringByHash, keyed by the mission record's nameHash
  */
-unsigned short* cBEMissionInterface::getMissionName(int id)
+unsigned short* cBEMissionInterface::getMissionName(unsigned int id)
 {
     int i = getMissionIdx(id);
     return SSXApp->FELocale->getStringByHash(cBELibrary_missionInfo[i].nameHash);
@@ -539,7 +539,7 @@ extern tBEMissionInfo cBELibrary_missionInfo[];
  * @param id  mission ID (On Tour uiMissionId)
  * @return the long-description string from FELocale->getStringByHash, keyed by longDescHash
  */
-unsigned short* cBEMissionInterface::getMissionLongDesc(int id)
+unsigned short* cBEMissionInterface::getMissionLongDesc(unsigned int id)
 {
     int i = getMissionIdx(id);
     return SSXApp->FELocale->getStringByHash(cBELibrary_missionInfo[i].longDescHash);
@@ -557,7 +557,7 @@ int cBELibrary_getCharacterID(int);
  * @param id  mission ID (On Tour uiMissionId)
  * @return 1 when completed, otherwise 0
  */
-int cBEMissionInterface::isMissionCompleted(int id)
+int cBEMissionInterface::isMissionCompleted(unsigned int id) const
 {
     int i = getMissionIdx(id);
     int characterId = cBELibrary_getCharacterID(0);
@@ -576,7 +576,7 @@ int cBELibrary_getCharacterID(int);
  * @param id  the mission id
  * @return 1 or 0
  */
-int cBEMissionInterface::isMissionReady(int id)
+int cBEMissionInterface::isMissionReady(unsigned int id) const
 {
     int i = getMissionIdx(id);
     int charId = cBELibrary_getCharacterID(0);
@@ -598,7 +598,7 @@ int cBELibrary_getCharacterID(int);
  * @param id  the mission id (On Tour uiMissionId)
  * @return 1 when locked, 0 when open
  */
-int cBEMissionInterface::isMissionLocked(int id)
+int cBEMissionInterface::isMissionLocked(unsigned int id) const
 {
     int i = getMissionIdx(id);
     int characterId = cBELibrary_getCharacterID(0);
@@ -618,7 +618,7 @@ int cBELibrary_getCharacterID(int);
  * @param id  mission ID (On Tour uiMissionId)
  * @return 1 when available, otherwise 0
  */
-int cBEMissionInterface::isMissionAvailable(int id)
+int cBEMissionInterface::isMissionAvailable(unsigned int id) const
 {
     int i = getMissionIdx(id);
     int characterId = cBELibrary_getCharacterID(0);
@@ -638,7 +638,7 @@ int cBELibrary_getCharacterID(int);
  * @param id  the mission id
  * @return 1 or 0
  */
-int cBEMissionInterface::isMissionShowIcon(int id)
+int cBEMissionInterface::isMissionShowIcon(unsigned int id) const
 {
     int i = getMissionIdx(id);
     int charId = cBELibrary_getCharacterID(0);
@@ -658,7 +658,7 @@ extern tBEMissionInfo cBELibrary_missionInfo[];
  * @param id  the mission id
  * @return the location
  */
-int cBEMissionInterface::getLocationID(int id)
+int cBEMissionInterface::getLocationID(unsigned int id) const
 {
     int i = getMissionIdx(id);
     return cBELibrary_missionInfo[i].locationID;
@@ -694,7 +694,7 @@ extern tBEMissionInfo cBELibrary_missionInfo[];
  * @param id  the mission id
  * @return the level, 1-3
  */
-short cBEMissionInterface::getDiffLevel(int id)
+short cBEMissionInterface::getDiffLevel(unsigned int id) const
 {
     int i = getMissionIdx(id);
     return cBELibrary_missionInfo[i].diffLevel;
@@ -716,7 +716,7 @@ extern tBEMissionInfo cBELibrary_missionInfo[];
  * @param id  the current mission's ID
  * @return the next mission's ID
  */
-int cBEMissionInterface::getNextMissionID(int id)
+int cBEMissionInterface::getNextMissionID(unsigned int id) const
 {
     int i = getMissionIdx(id);
     return cBELibrary_missionInfo[i].nextMissionID;
@@ -735,7 +735,7 @@ int cBELibrary_getCharacterID(int);
  * @param id  the mission id
  * @param value  1 to lock
  */
-void cBEMissionInterface::setIsLocked(int id, int value)
+void cBEMissionInterface::setIsLocked(unsigned int id, bool value)
 {
     int i = getMissionIdx(id);
     int charId = cBELibrary_getCharacterID(0);
@@ -755,7 +755,7 @@ int cBELibrary_getCharacterID(int);
  * @param id  the mission id
  * @param value  1 for ready
  */
-void cBEMissionInterface::setIsReady(int id, int value)
+void cBEMissionInterface::setIsReady(unsigned int id, bool value)
 {
     int i = getMissionIdx(id);
     int charId = cBELibrary_getCharacterID(0);
@@ -775,7 +775,7 @@ int cBELibrary_getCharacterID(int);
  * @param id  the mission id
  * @param value  1 for available
  */
-void cBEMissionInterface::setIsAvailable(int id, int value)
+void cBEMissionInterface::setIsAvailable(unsigned int id, bool value)
 {
     int i = getMissionIdx(id);
     int charId = cBELibrary_getCharacterID(0);
@@ -795,7 +795,7 @@ int cBELibrary_getCharacterID(int);
  * @param id  the mission id
  * @param value  1 for completed
  */
-void cBEMissionInterface::setIsCompleted(int id, int value)
+void cBEMissionInterface::setIsCompleted(unsigned int id, bool value)
 {
     int i = getMissionIdx(id);
     int charId = cBELibrary_getCharacterID(0);
@@ -815,7 +815,7 @@ int cBELibrary_getCharacterID(int);
  * @param id  the mission id
  * @param value  1 to show the icon
  */
-void cBEMissionInterface::setIsShowIcon(int id, int value)
+void cBEMissionInterface::setIsShowIcon(unsigned int id, bool value)
 {
     int i = getMissionIdx(id);
     int charId = cBELibrary_getCharacterID(0);
@@ -834,7 +834,7 @@ extern tBEMissionInfo cBELibrary_missionInfo[];
  * @param id  the mission id
  * @return the index, or -1
  */
-int cBEMissionInterface::getMissionIdx(int id)
+int cBEMissionInterface::getMissionIdx(unsigned int id) const
 {
     for (int i = 0; i < 88; i++) {
         if (cBELibrary_missionInfo[i].id == id) {
@@ -857,7 +857,7 @@ extern cBERaceDB cBELibrary_raceDB;
  * @return cBEMissionInterface_getNumberMissionsOnTrack() for the race's location (cBELibrary_raceDB.iLocationIdx,
  *         the iLocationIdx of the cBERaceDB copy)
  */
-int cBEMissionInterface::getNumberMissions()
+int cBEMissionInterface::getNumberMissions() const
 {
     return getNumberMissionsOnTrack(cBELibrary_raceDB.iLocationIdx);
 }
@@ -874,7 +874,7 @@ extern tBEMissionInfo cBELibrary_missionInfo[];
  * @param group  the location (On Tour eBELocationID), compared with each of the 88 mission table entries
  * @return the number of missions on that location
  */
-int cBEMissionInterface::getNumberMissionsOnTrack(int group)
+int cBEMissionInterface::getNumberMissionsOnTrack(int group) const
 {
     int n = 0;
     for (int i = 0; i < 88; i++) {
@@ -923,7 +923,7 @@ extern tBEMissionInfo cBELibrary_missionInfo[];
  * @param owner  the peak (On Tour eBEPeakID)
  * @return the number of missions whose location belongs to the peak
  */
-int cBEMissionInterface::getNumberMissionsOnPeak(int owner)
+int cBEMissionInterface::getNumberMissionsOnPeak(int owner) const
 {
     int n = 0;
     for (int i = 0; i < 88; i++)
@@ -957,7 +957,7 @@ INCLUDE_ASM("be/beintmission", cBEMissionInterface_getNumberCompletedMissionsOnP
  */
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 // Counts missions of an owner's groups that cBEMissionInterface_isMissionCompleted reports as done.
-int cBEMissionInterface::getNumberCompletedMissionsOnPeak(int owner)
+int cBEMissionInterface::getNumberCompletedMissionsOnPeak(int owner) const
 {
     int n = 0;
     for (int i = 0; i < 88; i++)
@@ -995,7 +995,7 @@ extern tBELocationDB cBELibrary_locationDB[];
  * @param owner      the peak (On Tour eBEPeakID)
  * @return the number of completed missions
  */
-int cBEMissionInterface::getNumberCompletedMissionsOnPeakByChar(int profile, int character, int owner)
+int cBEMissionInterface::getNumberCompletedMissionsOnPeakByChar(int profile, int character, int owner) const
 {
     if ((void*)SSXApp->Game != 0)
     {
@@ -1027,7 +1027,7 @@ extern cBERaceDB cBELibrary_raceDB;
  * @param iIdx  the mission's index at this location (On Tour iIdx)
  * @return the mission id, 0 when there are not that many
  */
-int cBEMissionInterface::getMissionID(int iIdx)
+int cBEMissionInterface::getMissionID(int iIdx) const
 {
     return getMissionIDOnTrack(iIdx, cBELibrary_raceDB.iLocationIdx);
 }
@@ -1048,7 +1048,7 @@ extern tBEMissionInfo cBELibrary_missionInfo[];
  * @param group  the location (On Tour eBELocationID locID)
  * @return the mission id, or 0
  */
-int cBEMissionInterface::getMissionIDOnTrack(int index, int group)
+int cBEMissionInterface::getMissionIDOnTrack(int index, int group) const
 {
     int n = 0;
     for (int i = 0; i < 88; i++) {
@@ -1076,7 +1076,7 @@ extern tBEPictureDB cBELibrary_pictureDB[];
  * @param id  track id to find
  * @return the value of the entry with that id, or 0 if there is none
  */
-int cBEMissionInterface::getNumberSessionsOnTrack(int id)
+int cBEMissionInterface::getNumberSessionsOnTrack(int id) const
 {
     for (int i = 0; i < 22; i++) {
         if (cBELibrary_pictureDB[i].iLocationID == id) {
@@ -1099,7 +1099,7 @@ INCLUDE_ASM("be/beintmission", cBEMissionInterface_isSessionPoint);
  * @param id  the location (On Tour eBELocationID locID)
  * @return true when such a session point exists
  */
-bool cBEMissionInterface::isSessionPoint(int value, int id)
+bool cBEMissionInterface::isSessionPoint(int value, int id) const
 {
     for (int i = 0; i < 22; i++) {
         if (cBELibrary_pictureDB[i].iLocationID == id && cBELibrary_pictureDB[i].numSessionPoints >= value) {
@@ -1121,7 +1121,7 @@ INCLUDE_ASM("be/beintmission", cBEMissionInterface_getPictureDBRecord);
  * @param id  the location (On Tour eBELocationID locID)
  * @return the record (by value)
  */
-tBEPictureDB cBEMissionInterface::getPictureDBRecord(int id)
+tBEPictureDB cBEMissionInterface::getPictureDBRecord(int id) const
 {
     for (int i = 0; i < 22; i++)
     {
@@ -1143,7 +1143,7 @@ INCLUDE_ASM("be/beintmission", cBEMissionInterface_getPictureFileName);
  * @param id  the location ID (On Tour eBELocationID)
  * @return the file name stored after the matching entry's ID, or 0 when no entry matches
  */
-void* cBEMissionInterface::getPictureFileName(int id)
+void* cBEMissionInterface::getPictureFileName(int id) const
 {
     for (int i = 0; i < 22; i++) {
         if (cBELibrary_pictureDB[i].iLocationID == id) {
@@ -1217,7 +1217,7 @@ extern char D_004A6CAC[];
  *
  * @param stream  the replay frame stream
  */
-void cBEMissionInterface::writeToReplayFrame(cBxReplayFrame* stream)
+void cBEMissionInterface::writeToReplayFrame(cReplayFramePtr* stream)
 {
     int characterId = cBELibrary_getCharacterID(0);
     char* base = D_004A6CAC;
@@ -1242,7 +1242,7 @@ extern char D_004A6CAC[];
  *
  * @param stream  the replay frame stream
  */
-void cBEMissionInterface::readFromReplayFrame(cBxReplayFrame* stream)
+void cBEMissionInterface::readFromReplayFrame(cReplayFramePtr* stream)
 {
     int characterId = cBELibrary_getCharacterID(0);
     char* base = D_004A6CAC;

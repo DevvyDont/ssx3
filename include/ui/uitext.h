@@ -69,15 +69,15 @@ struct cUIText : public cUIThing {
     // --- cUIText ---
     // cUIText's own slots ([R] cUIText_vtbl; types [O] On Tour's class cUIText):
     virtual char getType() __asm__("cUIText_getType__FPv");               // 22
-    virtual void setShadow(int a)
+    virtual void setShadow(bool a)
         __asm__("cUIText_setShadow");                                        // 23 cUIText_setShadow
-    virtual void setUnicode(int a)
+    virtual void setUnicode(bool a)
         __asm__("cUIText_setUnicode");                                       // 24 cUIText_setUnicode
     virtual void setUseStaticColour(int a)
         __asm__("cUIText_setUseStaticColour");                               // 25 cUIText_setUseStaticColour
-    virtual void setUseDisabledColour(int a)
+    virtual void setUseDisabledColour(bool a)
         __asm__("cUIText_setUseDisabledColour");                             // 26 cUIText_setUseDisabledColour
-    virtual void setEllipses(int a)
+    virtual void setEllipses(bool a)
         __asm__("cUIText_setEllipses");                                      // 27 cUIText_setEllipses
     tAttrText mAttrText;             // 0x074 [O]; [P] setFontIndex (bits 0-1), hasShadow (2), isUnicode (3),
                                      //       getUseStaticColour (4)
@@ -109,10 +109,10 @@ struct cUIText : public cUIThing {
     const unsigned short* getUnicodeString() const __asm__("cUIText_getUnicodeString");     // [O]
     void setAsciiString(const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
     void setAsciiStringPrivate(const char* str) __asm__("cUIText_setAsciiStringPrivate");
-    void setUnicodeStringWrap(unsigned short* str) __asm__("cUIText_setUnicodeStringWrap");
+    void setUnicodeStringWrap(const unsigned short* str) __asm__("cUIText_setUnicodeStringWrap");
     void setUnicodeString(const unsigned short* str) __asm__("cUIText_setUnicodeString");
     void setUnicodeStringPrivate(const unsigned short* str) __asm__("cUIText_setUnicodeStringPrivate");
-    void setUnicodeStringByID(int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
+    void setUnicodeStringByID(unsigned int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
     int getNumLinesOfString() __asm__("cUIText_getNumLinesOfString");
     cFont* getFont() __asm__("cUIText_getFont");   // [O]
     cUIText(cUIScreen* pScreen, cUIThing* pParent) __asm__("cUIText_cUIText");
@@ -121,15 +121,15 @@ struct cUIText : public cUIThing {
     // Host build: the screen-less constructor; retail has only its out-of-line copy cUIText_cUIText1.
     cUIText();
 #endif
-    void setFontIndex(int fontIndex) __asm__("cUIText_setFontIndex");
-    bool hasShadow() __asm__("cUIText_hasShadow");
-    bool isUnicode() __asm__("cUIText_isUnicode");
-    bool getUseStaticColour() __asm__("cUIText_getUseStaticColour");
-    bool getUseDisabledColour() __asm__("cUIText_getUseDisabledColour");
-    bool isEllipses() __asm__("cUIText_isEllipses");
+    void setFontIndex(unsigned char fontIndex) __asm__("cUIText_setFontIndex");
+    bool hasShadow() const __asm__("cUIText_hasShadow");
+    bool isUnicode() const __asm__("cUIText_isUnicode");
+    bool getUseStaticColour() const __asm__("cUIText_getUseStaticColour");
+    bool getUseDisabledColour() const __asm__("cUIText_getUseDisabledColour");
+    bool isEllipses() const __asm__("cUIText_isEllipses");
     void setShadowColour(tARGB* in) __asm__("cUIText_setShadowColour");
     void setStaticColour(tARGB* in) __asm__("cUIText_setStaticColour");
-    int getStringID() __asm__("cUIText_getStringID");
+    int getStringID() const __asm__("cUIText_getStringID");
     virtual void updateLocale() __asm__("cUIText_updateLocale");
     char getNumTextLines() __asm__("cUIText_getNumTextLines");
     virtual void setUIData(tUIBaseObject* pObj) __asm__("cUIText_setUIData");

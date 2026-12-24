@@ -424,27 +424,27 @@ static inline cFont* font_2CA768(cMenuItem* item)
  * @param style  the box colour passed to the box drawer
  * @param color  the text colour (tARGB) copied into the font
  */
-void cMenuItem::textRender(tRect* rect, const char* left, const char* center, const char* right, const tARGB* style,
-                           tARGB* color)
+void cMenuItem::textRender(const tRect& rect, const char* left, const char* center, const char* right,
+                           const tARGB& style, const tARGB& color)
 {
     Menu->drawBox(rect, style);
-    font_2CA768(this)->Color = *color;
+    font_2CA768(this)->Color = color;
     cFont* font = font_2CA768(this);
     t2Vector sc(2.0f, 2.0f);
     // Same-layout cast: cFont::ShadowOffset is On Tour's t2Vector, kept as float[2] in render/font.h.
     font->ShadowOffset = sc;
     if (left) {
-        font_2CA768(this)->text(rect->X + 16.0f, rect->Y + 6.0f - 1.0f, left);
+        font_2CA768(this)->text(rect.X + 16.0f, rect.Y + 6.0f - 1.0f, left);
     }
     if (center) {
         cFont* measureFont = font_2CA768(this);
         float w = measureFont->textExtent(center, 0, 0, measureFont->Scale.x, measureFont->Scale.y);
-        font_2CA768(this)->text(rect->X + (rect->W - w) * 0.5f, rect->Y + 6.0f - 1.0f, center);
+        font_2CA768(this)->text(rect.X + (rect.W - w) * 0.5f, rect.Y + 6.0f - 1.0f, center);
     }
     if (right) {
         cFont* measureFont = font_2CA768(this);
         float w = measureFont->textExtent(right, 0, 0, measureFont->Scale.x, measureFont->Scale.y);
-        font_2CA768(this)->text(rect->X + (rect->W - w) - 16.0f, rect->Y + 6.0f - 1.0f, right);
+        font_2CA768(this)->text(rect.X + (rect.W - w) - 16.0f, rect.Y + 6.0f - 1.0f, right);
     }
     font_2CA768(this)->ShadowOffset = t2Vector(0.0f, 0.0f);
 }
@@ -476,7 +476,7 @@ extern cMenuItem_textRender1_sVec3 kTextUnselectedColor;
  * @param center  centred text, or 0
  * @param right  text at the right edge, or 0
  */
-void cMenuItem::textRender1(tRect* rect, const char* left, const char* center, const char* right)
+void cMenuItem::textRender1(const tRect& rect, const char* left, const char* center, const char* right)
 {
     int focused = this == Menu->getFocusItem();
     const tARGB* style = focused ? &kBoxSelectedColor : &kBoxUnselectedColor;
@@ -486,7 +486,7 @@ void cMenuItem::textRender1(tRect* rect, const char* left, const char* center, c
     textColor.R = textRgb->x;
     textColor.G = textRgb->y;
     textColor.B = textRgb->z;
-    textRender(rect, left, center, right, style, &textColor);
+    textRender(rect, left, center, right, *style, textColor);
 }
 #endif
 
@@ -887,15 +887,15 @@ static inline void drawBoxSetF8_5(sDrawState* state, int v)
  * @param rect  the box (x, y, w, h)
  * @param col  the box colour
  */
-void cMenu::drawBox(tRect* rect, const tARGB* col)
+void cMenu::drawBox(const tRect& rect, const tARGB& col)
 {
     tBxVertex quadVerts[4];
     int i;
     for (i = 0; i < 4; i++) {
-        quadVerts[i].a = (int)(col->A * 128.0f);
-        quadVerts[i].r = (int)(col->R * 128.0f);
-        quadVerts[i].g = (int)(col->G * 128.0f);
-        quadVerts[i].b = (int)(col->B * 128.0f);
+        quadVerts[i].a = (int)(col.A * 128.0f);
+        quadVerts[i].r = (int)(col.R * 128.0f);
+        quadVerts[i].g = (int)(col.G * 128.0f);
+        quadVerts[i].b = (int)(col.B * 128.0f);
         quadVerts[i].one = 1.0f;
     }
     int old = drawBoxGetF8_5(GrMan->m_pCurrentDrawState);
@@ -906,31 +906,31 @@ void cMenu::drawBox(tRect* rect, const tARGB* col)
     GrMan->m_pCurrentDrawState->m_textureState.m_texid[0] = id;
     float pieceRect[4];
     float pieceUv[4];
-    float left = rect->X + 5.0f;
-    float top = rect->Y + 5.0f;
-    float right = rect->X + rect->W - 5.0f;
-    float bot = rect->Y + rect->H - 5.0f;
-    float w = rect->W - 10.0f;
-    float innerHeight = rect->H - 10.0f;
-    pieceRect[0] = rect->X; pieceRect[1] = rect->Y; pieceRect[2] = 5.0f; pieceRect[3] = 5.0f;
+    float left = rect.X + 5.0f;
+    float top = rect.Y + 5.0f;
+    float right = rect.X + rect.W - 5.0f;
+    float bot = rect.Y + rect.H - 5.0f;
+    float w = rect.W - 10.0f;
+    float innerHeight = rect.H - 10.0f;
+    pieceRect[0] = rect.X; pieceRect[1] = rect.Y; pieceRect[2] = 5.0f; pieceRect[3] = 5.0f;
     pieceUv[0] = 0.0f; pieceUv[1] = 0.0f; pieceUv[2] = 0.25f; pieceUv[3] = 0.25f;
     drawTexturedScreenQuad(quadVerts, pieceRect, pieceUv);
-    pieceRect[0] = right; pieceRect[1] = rect->Y; pieceRect[2] = 5.0f; pieceRect[3] = 5.0f;
+    pieceRect[0] = right; pieceRect[1] = rect.Y; pieceRect[2] = 5.0f; pieceRect[3] = 5.0f;
     pieceUv[0] = 0.75f; pieceUv[1] = 0.0f; pieceUv[2] = 0.25f; pieceUv[3] = 0.25f;
     drawTexturedScreenQuad(quadVerts, pieceRect, pieceUv);
     pieceRect[0] = right; pieceRect[1] = bot; pieceRect[2] = 5.0f; pieceRect[3] = 5.0f;
     pieceUv[0] = 0.75f; pieceUv[1] = 0.75f; pieceUv[2] = 0.25f; pieceUv[3] = 0.25f;
     drawTexturedScreenQuad(quadVerts, pieceRect, pieceUv);
-    pieceRect[0] = rect->X; pieceRect[1] = bot; pieceRect[2] = 5.0f; pieceRect[3] = 5.0f;
+    pieceRect[0] = rect.X; pieceRect[1] = bot; pieceRect[2] = 5.0f; pieceRect[3] = 5.0f;
     pieceUv[0] = 0.0f; pieceUv[1] = 0.75f; pieceUv[2] = 0.25f; pieceUv[3] = 0.25f;
     drawTexturedScreenQuad(quadVerts, pieceRect, pieceUv);
-    pieceRect[0] = left; pieceRect[1] = rect->Y; pieceRect[2] = w; pieceRect[3] = 5.0f;
+    pieceRect[0] = left; pieceRect[1] = rect.Y; pieceRect[2] = w; pieceRect[3] = 5.0f;
     pieceUv[0] = 0.25f; pieceUv[1] = 0.0f; pieceUv[2] = 0.5f; pieceUv[3] = 0.25f;
     drawTexturedScreenQuad(quadVerts, pieceRect, pieceUv);
     pieceRect[0] = left; pieceRect[1] = bot; pieceRect[2] = w; pieceRect[3] = 5.0f;
     pieceUv[0] = 0.25f; pieceUv[1] = 0.75f; pieceUv[2] = 0.5f; pieceUv[3] = 0.25f;
     drawTexturedScreenQuad(quadVerts, pieceRect, pieceUv);
-    pieceRect[0] = rect->X; pieceRect[1] = top; pieceRect[2] = 5.0f; pieceRect[3] = innerHeight;
+    pieceRect[0] = rect.X; pieceRect[1] = top; pieceRect[2] = 5.0f; pieceRect[3] = innerHeight;
     pieceUv[0] = 0.0f; pieceUv[1] = 0.25f; pieceUv[2] = 0.25f; pieceUv[3] = 0.5f;
     drawTexturedScreenQuad(quadVerts, pieceRect, pieceUv);
     pieceRect[0] = right; pieceRect[1] = top; pieceRect[2] = 5.0f; pieceRect[3] = innerHeight;
@@ -963,14 +963,14 @@ typedef sVEntry<tMenuDrawBoxFn> sMenuDrawBoxEntry;
  * @param rect  the box rect
  * @param on  nonzero for the selected colour
  */
-void cMenu::drawBox1(tRect* rect, int on)
+void cMenu::drawBox1(tRect* rect, bool on)
 {
 #if RETAIL_VTABLES
     sMenuDrawBoxEntry* vt = (sMenuDrawBoxEntry*)VPTR_OF(cMenu, this);
     tMenuDrawBoxFn** drawBoxFn = &vt[8].fn;
     (*drawBoxFn)(vthis(this, vt[8]), rect, on ? &kBoxSelectedColor : &kBoxUnselectedColor);
 #else
-    drawBox(rect, on ? &kBoxSelectedColor : &kBoxUnselectedColor);
+    drawBox(*rect, *(on ? &kBoxSelectedColor : &kBoxUnselectedColor));
 #endif /* RETAIL_VTABLES */
 }
 #endif
@@ -989,9 +989,9 @@ INCLUDE_ASM("util/menu", cMenu_renderUpArrow);
  *
  * @param rect  the arrow's rect (x, y, w, h)
  */
-void cMenu::renderUpArrow(tRect* rect)
+void cMenu::renderUpArrow(const tRect& rect)
 {
-    drawBox(rect, &kBoxSelectedColor);
+    drawBox(rect, kBoxSelectedColor);
     *GrMan->m_pCurrentDrawState->m_textureState.m_texid = -1;
     GrMan->m_pCurrentDrawState->m_bitGroups[1] =
         ((int)GrMan->m_pCurrentDrawState->m_bitGroups[1] & ~0x7C) | (1 << 2);
@@ -1006,11 +1006,11 @@ void cMenu::renderUpArrow(tRect* rect)
         arrowVerts[i].v = 0;
         arrowVerts[i].one = 1.0f;
     }
-    float bot = rect->Y + rect->H - 4.0f;
-    float left = rect->X + 6.0f;
-    float right = rect->X + rect->W - 6.0f;
-    float mid = rect->X + rect->W * 0.5f;
-    float top = rect->Y + 3.0f;
+    float bot = rect.Y + rect.H - 4.0f;
+    float left = rect.X + 6.0f;
+    float right = rect.X + rect.W - 6.0f;
+    float mid = rect.X + rect.W * 0.5f;
+    float top = rect.Y + 3.0f;
     t4Vector vertexPos;
     vertexPos.x = left; vertexPos.y = bot; vertexPos.z = 0.0f; vertexPos.w = 1.0f;
     arrowVerts[0].p = vertexPos;
@@ -1040,9 +1040,9 @@ INCLUDE_ASM("util/menu", cMenu_renderDownArrow);
  *
  * @param rect  the arrow's rect (x, y, w, h)
  */
-void cMenu::renderDownArrow(tRect* rect)
+void cMenu::renderDownArrow(const tRect& rect)
 {
-    drawBox(rect, &kBoxSelectedColor);
+    drawBox(rect, kBoxSelectedColor);
     *GrMan->m_pCurrentDrawState->m_textureState.m_texid = -1;
     GrMan->m_pCurrentDrawState->m_bitGroups[1] =
         ((int)GrMan->m_pCurrentDrawState->m_bitGroups[1] & ~0x7C) | (1 << 2);
@@ -1057,11 +1057,11 @@ void cMenu::renderDownArrow(tRect* rect)
         arrowVerts[i].v = 0;
         arrowVerts[i].one = 1.0f;
     }
-    float top = rect->Y + 3.0f;
-    float left = rect->X + 6.0f;
-    float right = rect->X + rect->W - 6.0f;
-    float mid = rect->X + rect->W * 0.5f;
-    float bot = rect->Y + rect->H - 4.0f;
+    float top = rect.Y + 3.0f;
+    float left = rect.X + 6.0f;
+    float right = rect.X + rect.W - 6.0f;
+    float mid = rect.X + rect.W * 0.5f;
+    float bot = rect.Y + rect.H - 4.0f;
     t4Vector vertexPos;
     vertexPos.x = left; vertexPos.y = top; vertexPos.z = 0.0f; vertexPos.w = 1.0f;
     arrowVerts[0].p = vertexPos;
@@ -1747,9 +1747,9 @@ void cBoolMenuItem::render(tRect* rect)
     const char* trueText = OnText;
     const char* falseText;
     if (trueText != 0 && (falseText = OffText) != 0) {
-        textRender1(rect, Caption, 0, *Flag ? trueText : falseText);
+        textRender1(*rect, Caption, 0, *Flag ? trueText : falseText);
     } else {
-        textRender1(rect, 0, Caption, 0);
+        textRender1(*rect, 0, Caption, 0);
     }
 }
 #endif
@@ -1936,11 +1936,11 @@ void cEnumMenuItem::render(tRect* rect)
     int i = 0;
     for (;;) {
         if (i == NumTags) {
-            textRender1(rect, Caption, 0, str_Invalid_b);
+            textRender1(*rect, Caption, 0, str_Invalid_b);
             break;
         }
         if (*Enum == Tags[i].Value) {
-            textRender1(rect, Caption, 0, Tags[i].Text);
+            textRender1(*rect, Caption, 0, Tags[i].Text);
             return;
         }
         i++;
@@ -2020,7 +2020,7 @@ INCLUDE_ASM("util/menu", cSubMenuItem_render__FPvi);
  */
 void cSubMenuItem::render(tRect* rect)
 {
-    textRender1(rect, 0, Caption, 0);
+    textRender1(*rect, 0, Caption, 0);
 }
 #endif
 
@@ -2084,7 +2084,7 @@ INCLUDE_ASM("util/menu", cPopMenuItem_render__FPvi);
  */
 void cPopMenuItem::render(tRect* rect)
 {
-    textRender1(rect, 0, Caption, 0);
+    textRender1(*rect, 0, Caption, 0);
 }
 #endif
 
@@ -2216,9 +2216,9 @@ void cCommandMenuItem::render(tRect* rect)
 {
     const char* rightText = State;
     if (rightText != 0) {
-        textRender1(rect, Caption, 0, rightText);
+        textRender1(*rect, Caption, 0, rightText);
     } else {
-        textRender1(rect, 0, Caption, 0);
+        textRender1(*rect, 0, Caption, 0);
     }
 }
 #endif
@@ -2316,7 +2316,7 @@ INCLUDE_ASM("util/menu", cCallbackMenuItem_render__FPvi);
  */
 void cCallbackMenuItem::render(tRect* rect)
 {
-    textRender1(rect, Caption, 0, str_Callback_on_Select);
+    textRender1(*rect, Caption, 0, str_Callback_on_Select);
 }
 #endif
 
@@ -2379,7 +2379,7 @@ INCLUDE_ASM("util/menu", cNullMenuItem_render__FPvi);
  */
 void cNullMenuItem::render(tRect* rect)
 {
-    textRender1(rect, 0, Caption, 0);
+    textRender1(*rect, 0, Caption, 0);
 }
 #endif
 
@@ -2656,7 +2656,7 @@ void cCharMenuItem::render(tRect* rect)
 {
     char buf[0x70];
     sprintf(buf, "%d", *Value);
-    textRender1(rect, Caption, 0, buf);
+    textRender1(*rect, Caption, 0, buf);
 }
 #endif
 
@@ -2887,7 +2887,7 @@ void cIntMenuItem::render(tRect* rect)
 {
     char buf[0x70];
     sprintf(buf, "%d", *Value);
-    textRender1(rect, Caption, 0, buf);
+    textRender1(*rect, Caption, 0, buf);
 }
 #endif
 
@@ -3120,7 +3120,7 @@ INCLUDE_ASM("util/menu", cFloatMenuItem_render);
  */
 void cFloatMenuItem::render(tRect* rect)
 {
-    textRender1(rect, Caption, 0, prettyFloat(*Value * ValueScale + ValueOffset).Str);
+    textRender1(*rect, Caption, 0, prettyFloat(*Value * ValueScale + ValueOffset).Str);
 }
 #endif
 
@@ -3247,7 +3247,7 @@ void cAngleMenuItem::render(tRect* rect)
 {
     char buf[0x70];
     sprintf(buf, "%3.2f", fptodp(*Value * 57.295776f));
-    textRender1(rect, Caption, 0, buf);
+    textRender1(*rect, Caption, 0, buf);
 }
 #endif
 
@@ -3434,7 +3434,7 @@ void cTextMenuItem::render(tRect* rect)
         tMenuDrawBoxFn** drawBoxFn = &vt[8].fn;
         (*drawBoxFn)(vthis(menu, vt[8]), rect, focused ? &kBoxSelectedColor : &kBoxUnselectedColor);
 #else
-        menu->drawBox(rect, focused ? &kBoxSelectedColor : &kBoxUnselectedColor);
+        menu->drawBox(*rect, *(focused ? &kBoxSelectedColor : &kBoxUnselectedColor));
 #endif /* RETAIL_VTABLES */
     }
     cMenuItem_textRender1_sVec3* col =
@@ -4272,7 +4272,7 @@ INCLUDE_ASM("util/menu", cRGBTitleMenuItem_render);
  */
 void cRGBTitleMenuItem::render(tRect* rect)
 {
-    textRender1(rect, Caption, 0, 0);
+    textRender1(*rect, Caption, 0, 0);
     tBxVertex verts[4];
     tRect rc;
     rc.W = 20.0f;
@@ -4446,7 +4446,7 @@ void cVectorTitleMenuItem::render(tRect* rect)
     double y = fptodp(Vector->y);
     double z = fptodp(Vector->z);
     sprintf(buf, fmt, x, y, z);
-    textRender1(rect, Caption, 0, buf);
+    textRender1(*rect, Caption, 0, buf);
 }
 #endif
 

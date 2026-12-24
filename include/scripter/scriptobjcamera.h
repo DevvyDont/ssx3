@@ -46,7 +46,7 @@ struct cScriptObjCamera : public cScriptObject {
     virtual int GetNumScriptEntities() __asm__("cScriptObjCamera_GetNumScriptEntities");            // 6
     virtual cScriptEntity* GetScriptEntity(int index) __asm__("cScriptObjCamera_GetScriptEntity");  // 7
     void SetCameraManager(cScriptObjCameraManager* val) __asm__("cScriptObjCamera_SetCameraManager__FPvi");
-    void SetCameraEntity(void* anim) __asm__("cScriptObjCamera_SetCameraEntity");
+    void SetCameraEntity(cScriptEntityCamera* anim) __asm__("cScriptObjCamera_SetCameraEntity");
     void SetCameraWeight(float val) __asm__("cScriptObjCamera_SetCameraWeight__FPvf");
     bool IsInUseByPlayer(int val) __asm__("cScriptObjCamera_IsInUseByPlayer");
     cScriptEntityCamera* GetCameraEntity() __asm__("cScriptObjCamera_GetCameraEntity");

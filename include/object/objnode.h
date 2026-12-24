@@ -50,11 +50,11 @@ struct cObjNode {
     virtual void apply() __asm__("cObjNode_apply__FPv");                                           // 3
     virtual void render() __asm__("cObjNode_render__FPv");                                          // 4
     virtual void renderModel(const t4Matrix* mat, int flags) __asm__("cObjNode_renderModel__FPv");       // 5
-    virtual bool compare(const cObjNode* p) __asm__("cObjNode_compare__FPv");                        // 6
-    virtual bool equal(const cObjNode* p) __asm__("cObjNode_equal__FPv");                          // 7
+    virtual bool compare(cObjNode* p) const __asm__("cObjNode_compare__FPv");                        // 6
+    virtual bool equal(cObjNode* p) const __asm__("cObjNode_equal__FPv");                          // 7
     virtual unsigned int getSortIndex() const __asm__("cObjNode_getSortIndex__FPv");                      // 8
     virtual bool hasParent() const __asm__("cObjNode_hasParent__FPv");                                 // 9
-    virtual bool isType(int type) __asm__("cObjNode_isType__FPv");                                  // 10
+    virtual bool isType(int type) const __asm__("cObjNode_isType__FPv");                                  // 10
     virtual unsigned int getSectionId() __asm__("cObjNode_getSectionId");                          // 11
     virtual void writeToReplayFrame(cBxReplayFrame* data) __asm__("cObjNode_writeToReplayFrame__FPv");          // 12
     virtual void readFromReplayFrame(cBxReplayFrame* data) __asm__("cObjNode_readFromReplayFrame__FPv");         // 13
@@ -145,15 +145,15 @@ struct cTypeObjNode : public cObjNode {
     virtual ~cTypeObjNode();   // g++'s own symbol _$_12cTypeObjNode (the retail label renamed)
     cTypeObjNode(int bucket, tObjNodeType type) __asm__("cTypeObjNode_cTypeObjNode1");
     cTypeObjNode(int bucket, cBxReplayFrame* stream) __asm__("cTypeObjNode_cTypeObjNode");
-    short getType() __asm__("cTypeObjNode_getType");
+    short getType() const __asm__("cTypeObjNode_getType");
     void setRootTransformDirty() __asm__("cTypeObjNode_setRootTransformDirty");
-    int isRootTransformDirty() __asm__("cTypeObjNode_isRootTransformDirty");
+    int isRootTransformDirty() const __asm__("cTypeObjNode_isRootTransformDirty");
     void resetRootTransformDirty() __asm__("cTypeObjNode_resetRootTransformDirty");
     virtual void writeToReplayFrame(cBxReplayFrame* obj) __asm__("cTypeObjNode_writeToReplayFrame");
     virtual void update() __asm__("cTypeObjNode_update__FPv");
     virtual void render() __asm__("cTypeObjNode_render__FPv");
-    virtual bool isType(int type) __asm__("cTypeObjNode_isType");
-    static int getObjNodeCount(int idx) __asm__("cTypeObjNode_getObjNodeCount");
+    virtual bool isType(int type) const __asm__("cTypeObjNode_isType");
+    static int getObjNodeCount(tObjNodeType idx) __asm__("cTypeObjNode_getObjNodeCount");
 };
 
 CHECK_OFFSET(cTypeObjNode, ObjNodeType, 0x10);
@@ -203,8 +203,8 @@ struct cSortObjNode : public cTypeObjNode {
     cSortObjNode(int bucket, tObjNodeType type) __asm__("cSortObjNode_cSortObjNode1");
     cSortObjNode(int bucket, cBxReplayFrame* stream) __asm__("cSortObjNode_cSortObjNode");
     virtual unsigned int getSortIndex() const __asm__("cSortObjNode_getSortIndex__FPv");
-    virtual bool compare(const cObjNode* obj) __asm__("cSortObjNode_compare");
-    virtual bool equal(const cObjNode* obj) __asm__("cSortObjNode_equal");
+    virtual bool compare(cObjNode* obj) const __asm__("cSortObjNode_compare");
+    virtual bool equal(cObjNode* obj) const __asm__("cSortObjNode_equal");
     virtual void writeToReplayFrame(cBxReplayFrame* obj) __asm__("cSortObjNode_writeToReplayFrame");
     static void init() __asm__("cSortObjNode_init");
     static int nextSortIndex() __asm__("cSortObjNode_nextSortIndex");

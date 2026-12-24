@@ -250,7 +250,7 @@ struct cOVState_ViewPopup : public cUIState {
         __asm__("cOVState_ViewPopup_cOVState_ViewPopup");
     virtual ~cOVState_ViewPopup();   // g++'s own symbol _$_18cOVState_ViewPopup (the retail label renamed)
     virtual void onCreateScreen() __asm__("cOVState_ViewPopup_onCreateScreen");
-    virtual bool onGainTransition(int on) __asm__("cOVState_ViewPopup_onGainTransition");
+    virtual bool onGainTransition(bool on) __asm__("cOVState_ViewPopup_onGainTransition");
     virtual void onWidgetCreate(cUIThing* widget) __asm__("cOVState_ViewPopup_onWidgetCreate");
     virtual void onWidgetEvent(cUIThing* pWidget, unsigned int msg) __asm__("cOVState_ViewPopup_onWidgetEvent");
     virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigned int)

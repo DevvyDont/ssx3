@@ -22,7 +22,7 @@ struct cFEStateNetNews : public cFEStateNet {
     virtual void onUpdate() __asm__("cFEStateNetNews_onUpdate__FPv");
     virtual bool onLoseTransition() __asm__("cFEStateNetNews_onLoseTransition__FPv");
     virtual void onCreateScreen() __asm__("cFEStateNetNews_onCreateScreen");
-    virtual bool onGainTransition(int on) __asm__("cFEStateNetNews_onGainTransition");
+    virtual bool onGainTransition(bool on) __asm__("cFEStateNetNews_onGainTransition");
     virtual void onWidgetCreate(cUIThing* item) __asm__("cFEStateNetNews_onWidgetCreate");
     virtual void onWidgetEvent(cUIThing* pWidget, unsigned int msg) __asm__("cFEStateNetNews_onWidgetEvent");
     virtual int onNetEvent(int msg, void* data) __asm__("cFEStateNetNews_onNetEvent");

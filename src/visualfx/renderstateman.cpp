@@ -916,7 +916,7 @@ extern int cPlants_m_Enable;
  *
  * @param innis  nonzero while a cut scene plays (On Tour innis)
  */
-void cRenderStateMan::setInNIS(int innis)
+void cRenderStateMan::setInNIS(bool innis)
 {
     cRenderStateMan_m_inNIS = innis;
     cPlants_m_Enable = innis != 0;

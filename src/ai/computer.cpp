@@ -51,6 +51,7 @@
 #include "be/beintstat.h"
 #include "replay/replay.h"
 #include "worldpainter/worldpainterman.h"
+#include "be/bedbprofile.h"
 
 unsigned int AIrand();
 
@@ -194,36 +195,36 @@ extern "C" void cComputer_getBoardPressCmd(cComputer* self, tBoardPressCmd* cmd)
  * @param _cmd  the command to fill (On Tour tControlCmd&)
  */
 // Clears the pad input, updates the rider, then runs the input handler for the rider state.
-void cComputer::getControlCmd(tControlCmd* _cmd)
+void cComputer::getControlCmd(tControlCmd& _cmd)
 {
-    MEM_fill(_cmd, 0, 8);
+    MEM_fill(&_cmd, 0, 8);
     if (!PC_HOOK_HANDLED(track_warp, static_cast<cRider*>(this))) // PC: an imported track's own catch-up (pc/tracks)
         updateTimeWarp(setupWarp());
     int state = getControlState();
     switch (state) {
     case CS_Cruise:
-        getCruiseCmd(&_cmd->CruiseCmd);
+        getCruiseCmd(_cmd.CruiseCmd);
         break;
     case CS_Prewind:
-        getPrewindCmd(&_cmd->PrewindCmd);
+        getPrewindCmd(_cmd.PrewindCmd);
         break;
     case CS_Gate:
-        getGateCmd(&_cmd->GateCmd);
+        getGateCmd(_cmd.GateCmd);
         break;
     case CS_NaturalAir:
-        getNaturalAirCmd(&_cmd->NaturalAirCmd);
+        getNaturalAirCmd(_cmd.NaturalAirCmd);
         break;
     case CS_Railslide:
-        getRailslideCmd(&_cmd->RailslideCmd);
+        getRailslideCmd(_cmd.RailslideCmd);
         break;
     case CS_Spin:
-        getSpinCmd(&_cmd->SpinCmd);
+        getSpinCmd(_cmd.SpinCmd);
         break;
     case CS_Wipeout:
-        getWipeoutCmd(&_cmd->WipeoutCmd);
+        getWipeoutCmd(_cmd.WipeoutCmd);
         break;
     case CS_BoardPress:
-        getBoardPressCmd(&_cmd->BoardPressCmd);
+        getBoardPressCmd(_cmd.BoardPressCmd);
         break;
     case CS_Bump: case CS_Reset: case CS_FinishLine: case CS_Handplant: case CS_UberGrind: case CS_Void:
         break;
@@ -247,7 +248,7 @@ INCLUDE_ASM("ai/computer", cComputer_writeToReplayFrame);
  *
  * @param data      the replay frame stream written to (On Tour cReplayFramePtr* data)
  */
-void cComputer::writeToReplayFrame(cBxReplayFrame* data)
+void cComputer::writeToReplayFrame(cReplayFramePtr* data)
 {
     cRiderHandler::writeToReplayFrame(data);
     data->write((const char*)&mDesiredSpeed, 336);
@@ -269,7 +270,7 @@ extern "C" void cRiderHandler_readFromReplayFrame(void* self, void* src);
  *
  * @param data  the replay frame stream read from (On Tour cReplayFramePtr* data)
  */
-void cComputer::readFromReplayFrame(cBxReplayFrame* data)
+void cComputer::readFromReplayFrame(cReplayFramePtr* data)
 {
     cRiderHandler::readFromReplayFrame(data);
     data->read((char*)&mDesiredSpeed, 336);
@@ -296,21 +297,21 @@ extern "C" int cComputer_checkForPunching(void*, int*);
  *
  * @param cruiseCmd  the cruise command
  */
-void cComputer::getCruiseCmd(tCruiseCmd* cruiseCmd)
+void cComputer::getCruiseCmd(tCruiseCmd& cruiseCmd)
 {
     int punchRight;
-    cruiseCmd->Reset = checkForReset();
+    cruiseCmd.Reset = checkForReset();
     mToRail = 0;
     if (checkForPunching(&punchRight)) {
         if (punchRight)
-            cruiseCmd->AttackRight = 1;
+            cruiseCmd.AttackRight = 1;
         else
-            cruiseCmd->AttackLeft = 1;
+            cruiseCmd.AttackLeft = 1;
     } else if (checkForBlock()) {
-        cruiseCmd->AttackRight = 1;
-        cruiseCmd->AttackLeft = 1;
+        cruiseCmd.AttackRight = 1;
+        cruiseCmd.AttackLeft = 1;
     }
-    (this->*cruiseLogic)(cruiseCmd);
+    (this->*cruiseLogic)(&cruiseCmd);
 }
 #endif
 
@@ -328,7 +329,7 @@ INCLUDE_ASM("ai/computer", cComputer_getPrewindCmd);
  *
  * @param cmd  the prewind command (On Tour tPrewindCmd)
  */
-void cComputer::getPrewindCmd(tPrewindCmd* cmd)
+void cComputer::getPrewindCmd(tPrewindCmd& cmd)
 {
     tPathEventNode buf[12];
     cRider* rider = this;
@@ -337,19 +338,19 @@ void cComputer::getPrewindCmd(tPrewindCmd* cmd)
     const int kNoJumpEvent = -1; // sel: no jump event in range
     int sel = kNoJumpEvent;
     if (Vec4Length(mVelocity) < mDesiredSpeed - 138.8889f)
-        cmd->BoostHeld = 1;
+        cmd.BoostHeld = 1;
     if (mToPipe) {
         t4Vector jumpSpan = Vec4SubNoClobber(mEndJumpPos, mStartJumpPos);
         t4Vector fromJumpStart = Vec4SubNoClobber(mPosition,
                 mStartJumpPos);
         if (Vec4Length(fromJumpStart) < Vec4Length(jumpSpan) - 50.0f)
-            cmd->JumpHeld = 1;
+            cmd.JumpHeld = 1;
         return;
     }
     for (int i = 0; i < n; i++) {
         if (buf[i].Type == PE_Jump) {
             sel = i;
-            cmd->JumpHeld = 1;
+            cmd.JumpHeld = 1;
             break;
         }
     }
@@ -360,10 +361,10 @@ void cComputer::getPrewindCmd(tPrewindCmd* cmd)
         half = Vec4ScaleNoClobber(half, 0.5f);
         t4Vector pos = trk->getPathPos(0, buf[sel].ParamEnd);
         t4Vector toTarget = Vec4SubNoClobber(pos, half);
-        cmd->PrewindTurn = (int)(calcTurn(&toTarget) * 31.0f);
+        cmd.PrewindTurn = (int)(calcTurn(toTarget) * 31.0f);
     }
-    cmd->PrewindSpin = (int)(ctl[18] * 31.0f);
-    cmd->PrewindFlip = (int)(ctl[19] * 31.0f);
+    cmd.PrewindSpin = (int)(ctl[18] * 31.0f);
+    cmd.PrewindFlip = (int)(ctl[19] * 31.0f);
 }
 #endif
 
@@ -388,7 +389,7 @@ static inline float clamp_AD78(float v, float lo, float hi)
  *
  * @param cmd  the board-press command (On Tour tBoardPressCmd)
  */
-void cComputer::getBoardPressCmd(tBoardPressCmd* cmd)
+void cComputer::getBoardPressCmd(tBoardPressCmd& cmd)
 {
     int flag;
     int pressMarkerFound = checkForBoardPress(&flag);
@@ -397,17 +398,17 @@ void cComputer::getBoardPressCmd(tBoardPressCmd* cmd)
         pressDir = -1.0f;
     {
         t4Vector targetPos = calculateTargetPos();
-        cmd->CruiseTurn = (int)(calcTurn(&targetPos) * 31.0f);
+        cmd.CruiseTurn = (int)(calcTurn(targetPos) * 31.0f);
     }
     if (pressMarkerFound) {
-        cmd->BoardPress = (int)(pressDir * 31.0f);
+        cmd.BoardPress = (int)(pressDir * 31.0f);
         t4Vector sideAxis = mMatrix.row[0];
         float z = sideAxis.z + sideAxis.z;
         float y = clamp_AD78(z, -1.0f, 1.0f);
         if (AbsF(y) > 0.1f)
-            cmd->RailBalance = (int)(y * 31.0f);
+            cmd.RailBalance = (int)(y * 31.0f);
     } else {
-        cmd->BoardPress = 0;
+        cmd.BoardPress = 0;
     }
 }
 #endif
@@ -435,14 +436,14 @@ static inline float clamp_AED8(float v, float lo, float hi)
  *
  * @param cmd  the railslide command (On Tour tRailslideCmd)
  */
-void cComputer::getRailslideCmd(tRailslideCmd* cmd)
+void cComputer::getRailslideCmd(tRailslideCmd& cmd)
 {
     int below, toPipe, toRail, isSpin, isFlip, ok;
-    int jumpEvent = checkForJumpEvent((float*)(&mDesiredSpeed), &below, &toPipe, &toRail, &isSpin, &isFlip);
+    int jumpEvent = checkForJumpEvent(mDesiredSpeed, &below, &toPipe, &toRail, &isSpin, &isFlip);
     mToRail = toRail;
-    *(unsigned int*)cmd |= 0x1FE0000;
+    *(unsigned int*)&cmd |= 0x1FE0000;
     if (jumpEvent && below) {
-        *(unsigned int*)cmd |= 0x6000;
+        *(unsigned int*)&cmd |= 0x6000;
         setupPrewindState(isSpin, isFlip, toRail, toPipe);
         return;
     }
@@ -450,17 +451,17 @@ void cComputer::getRailslideCmd(tRailslideCmd* cmd)
     float z = sideAxis.z + sideAxis.z;
     float y = clamp_AED8(z, -1.0f, 1.0f);
     if (AbsF(y) > 0.1f)
-        cmd->RailBalance = (int)(y * 31.0f);
+        cmd.RailBalance = (int)(y * 31.0f);
     cRider* rider = this;
     if ((unsigned int)(rider->RailslideMode - kRSM_FS) >= 2 &&
         rider->mRiderAnim->getCurrentAnimCategory(2) != kANCAT_RailSpin) {
         float spinSign = (mSpinAxis < 0.0f) ? 1.0f : -1.0f;
-        cmd->RailSpin = (int)(spinSign * 31.0f);
+        cmd.RailSpin = (int)(spinSign * 31.0f);
     }
-    int speedMarkerFound = checkForSpeedZone((float*)(&mDesiredSpeed), &ok);
+    int speedMarkerFound = checkForSpeedZone(mDesiredSpeed, &ok);
     float len = Vec4Length(mVelocity);
     if (speedMarkerFound && ok && len < mDesiredSpeed - 138.8889f)
-        *(unsigned int*)cmd |= 0x10000;
+        *(unsigned int*)&cmd |= 0x10000;
 }
 #endif
 
@@ -481,8 +482,8 @@ INCLUDE_ASM("ai/computer", cComputer_setupEndSpin);
 void cComputer::setupEndSpin(float airTime)
 {
     float spinCur, spinNext, flipCur, flipNext;
-    mRiderHandler->predictSpinSec(&spinCur, &spinNext);
-    mRiderHandler->predictFlipSec(&flipCur, &flipNext);
+    mRiderHandler->predictSpinSec(spinCur, spinNext);
+    mRiderHandler->predictFlipSec(flipCur, flipNext);
     int stop = 0;
     if (mToRail && airTime < 1.0f)
         stop = 1;
@@ -541,7 +542,7 @@ extern "C" int cComputer_chooseGrabMain(char*, float);
 // Returns -1 only when no trick is queued, and has no value otherwise (the caller ignores it): the retail
 // tail keeps `lw E0C; li v0,-1` with no branch. The noop `v0 = -1` return arm survives reload as a USE,
 // so jump2 only deletes the branch after sched2 and the compare loads stay.
-int cComputer::getSpinCmd(tSpinCmd* cmd)
+int cComputer::getSpinCmd(tSpinCmd& cmd)
 {
     cAirPredictor* obj = mAirPredictor;
     int simState = obj->SimState;
@@ -561,7 +562,7 @@ int cComputer::getSpinCmd(tSpinCmd* cmd)
     }
     if (mEndOfTheWorldTimer >= 31) {
         mEndOfTheWorldTimer = 0;
-        cmd->Reset = 1;
+        cmd.Reset = 1;
     } else {
         if (mIsGonnaMessUp == 0) {
             setupEndSpin(gap);
@@ -594,17 +595,17 @@ int cComputer::getSpinCmd(tSpinCmd* cmd)
                 mIsTweak = 1;
         }
         float* ctl = (float*)(&mDesiredSpeed);
-        cmd->SpinAdjust = (int)(ctl[18] * 31.0f);
-        cmd->FlipAdjust = (int)(ctl[19] * 31.0f);
-        cmd->GrabID = mGrabID;
+        cmd.SpinAdjust = (int)(ctl[18] * 31.0f);
+        cmd.FlipAdjust = (int)(ctl[19] * 31.0f);
+        cmd.GrabID = mGrabID;
         if (mIsUber)
-            cmd->Tweak = 1;
+            cmd.Tweak = 1;
         else if (mIsTweak)
-            cmd->Tweak = 1;
+            cmd.Tweak = 1;
         else
-            cmd->Tweak = 0;
+            cmd.Tweak = 0;
         if (mToRail == true)
-            SetW12_B250(cmd, -0x1F);
+            SetW12_B250(&cmd, -0x1F);
         if (mGrabID == cComputerState::kNoGrab)
             return -1;
     }
@@ -629,7 +630,7 @@ INCLUDE_ASM("ai/computer", cComputer_getNaturalAirCmd);
  *
  * @param cmd  the natural-air command (On Tour tNaturalAirCmd)
  */
-void cComputer::getNaturalAirCmd(tNaturalAirCmd* cmd)
+void cComputer::getNaturalAirCmd(tNaturalAirCmd& cmd)
 {
     cAirPredictor* airPredictor = mAirPredictor;
     int st = airPredictor->SimState;
@@ -664,10 +665,10 @@ void cComputer::getNaturalAirCmd(tNaturalAirCmd* cmd)
     }
     if (airTimeLeft < 0.5f && mFlipAxis == 0.0f && mSpinAxis == 0.0f) {
         t4Vector targetPos = calculateTargetPos();
-        cmd->CruiseTurn = (int)(-calcTurn(&targetPos) * 31.0f);
+        cmd.CruiseTurn = (int)(-calcTurn(targetPos) * 31.0f);
         mGrabID = cComputerState::kNoGrab;
     }
-    cmd->GrabID = mGrabID;
+    cmd.GrabID = mGrabID;
 }
 #endif
 
@@ -681,9 +682,9 @@ INCLUDE_ASM("ai/computer", cComputer_getWipeoutCmd);
  *
  * @param controlCmd  the wipeout command (On Tour tWipeoutCmd): only Reset is set
  */
-void cComputer::getWipeoutCmd(tWipeoutCmd* controlCmd)
+void cComputer::getWipeoutCmd(tWipeoutCmd& controlCmd)
 {
-    controlCmd->Reset = checkForReset();
+    controlCmd.Reset = checkForReset();
 }
 #endif
 
@@ -703,17 +704,17 @@ extern "C" int AITick();
  *
  * @param cmd  the gate command (On Tour tGateCmd)
  */
-void cComputer::getGateCmd(tGateCmd* cmd)
+void cComputer::getGateCmd(tGateCmd& cmd)
 {
     float framesLeft = 180.0f - (float)AITick();
     float th = 33.0f;
     th -= (float)((getAIIndex() - 1) * 10);
     if (framesLeft < th && getAIIndex() < 4) {
-        cmd->Anticipate = 0x1F;
+        cmd.Anticipate = 0x1F;
         return;
     }
     if (framesLeft < 72.0f && getAIIndex() < 3) {
-        cmd->Anticipate = -0x1F;
+        cmd.Anticipate = -0x1F;
         return;
     }
     if (AITick() % 20 == 0) {
@@ -723,7 +724,7 @@ void cComputer::getGateCmd(tGateCmd* cmd)
         if ((AIrand() & 1) == 0)
             mDesiredSpeed = -mDesiredSpeed;
     }
-    cmd->Anticipate = (int)(mDesiredSpeed * 31.0f);
+    cmd.Anticipate = (int)(mDesiredSpeed * 31.0f);
 }
 #endif
 
@@ -749,7 +750,7 @@ INCLUDE_ASM("ai/computer", cComputer_checkForJumpEvent);
  * @param isFlip  receives the flip flag
  * @return true when a jump event was found, otherwise false
  */
-bool cComputer::checkForJumpEvent(float* approachSpeed, int* below, int* toPipe, int* toRail, int* isSpin, int* isFlip)
+bool cComputer::checkForJumpEvent(float& approachSpeed, int* below, int* toPipe, int* toRail, int* isSpin, int* isFlip)
 {
     tPathEventNode buf[12];
     cRider* rider = this;
@@ -758,7 +759,7 @@ bool cComputer::checkForJumpEvent(float* approachSpeed, int* below, int* toPipe,
     for (int i = 0; i < n; i++) {
         if (buf[i].Type == PE_Jump) {
             int fl = buf[i].Arg;
-            *approachSpeed = (float)(fl >> 4) * 27.77778f;
+            approachSpeed = (float)(fl >> 4) * 27.77778f;
             *toPipe = (fl >> 3) & 1;
             *toRail = (fl >> 2) & 1;
             *isSpin = (fl >> 1) & 1;
@@ -787,7 +788,7 @@ INCLUDE_ASM("ai/computer", cComputer_checkForSpeedZone);
  * @param ok  receives 1 when the rider is inside the zone
  * @return true when a speed marker was found, else false
  */
-bool cComputer::checkForSpeedZone(float* out, int* ok)
+bool cComputer::checkForSpeedZone(float& out, int* ok)
 {
     tPathEventNode buf[12];
     cRider* rider = this;
@@ -795,7 +796,7 @@ bool cComputer::checkForSpeedZone(float* out, int* ok)
     int n = track->getEventsInRange(rider->PrevPathParam, rider->PathParam + 600.0f, buf, 12);
     for (int i = 0; i < n; i++) {
         if (buf[i].Type == PE_SpeedZone) {
-            *out = (float)buf[i].Arg * 27.77778f;
+            out = (float)buf[i].Arg * 27.77778f;
             *ok = buf[i].ParamStart <= PathParam;
             return true;
         }
@@ -996,9 +997,9 @@ INCLUDE_ASM("ai/computer", cComputer_setupCrouch);
  *
  * @param cmd  the cruise command (On Tour tCruiseCmd)
  */
-void cComputer::setupCrouch(void* cmd)
+void cComputer::setupCrouch(tCruiseCmd& cmd)
 {
-    tCruiseCmd* crouchCmd = (tCruiseCmd*)cmd;
+    tCruiseCmd* crouchCmd = (tCruiseCmd*)&cmd;
     float len = Vec4Length(mVelocity);
     float pressAmount = 0.97f;
     if (len < 833.33344f)
@@ -1018,9 +1019,9 @@ INCLUDE_ASM("ai/computer", cComputer_setupRecklessCrouch);
  *
  * @param cmd  the cruise command (On Tour tCruiseCmd)
  */
-void cComputer::setupRecklessCrouch(void* cmd)
+void cComputer::setupRecklessCrouch(tCruiseCmd& cmd)
 {
-    tCruiseCmd* crouchCmd = (tCruiseCmd*)cmd;
+    tCruiseCmd* crouchCmd = (tCruiseCmd*)&cmd;
     float len = Vec4Length(*(&mVelocity));
     float pressAmount = 0.97f;
     if (len < 833.33344f)
@@ -1719,7 +1720,7 @@ int cComputer::checkForReset()
 //100%
 INCLUDE_ASM("ai/computer", cComputer_scorePath);
 #ifdef SKIP_ASM
-extern "C" float cComputer_calculateDifficultyScore(cComputer* self, int a1, int a2, int a3);
+extern "C" float cComputer_calculateDifficultyScore(cComputer* self, bool a1, bool a2, bool a3);
 extern "C" int cAI_aiRidersOnPath(cAI* self, cAIPath* path);
 extern "C" float cRider_calculateAheadDist(cRider* self, int arg1);
 extern "C" float cPath_intersectPath(void* path, void* a1, void* a2, void* a3, int n);
@@ -1868,7 +1869,7 @@ INCLUDE_ASM("ai/computer", cComputer_calculateDifficultyScore);
  * @param IsHard  the path suits hard riders
  * @return 33.3 to 99.9 for a suitable path, otherwise 0
  */
-float cComputer::calculateDifficultyScore(int IsEasy, int IsMedium, int IsHard)
+float cComputer::calculateDifficultyScore(bool IsEasy, bool IsMedium, bool IsHard)
 {
     short pathDifficulty = mPathDifficulty;
     if (pathDifficulty == kPD_Easy)
@@ -2221,10 +2222,10 @@ extern "C" int AITick();
  * @param mode  the reaction (On Tour eReactionType react); 0 clears it
  * @param forceDelaySec  how long it lasts, in seconds (On Tour forceDelaySec)
  */
-void cRider::flagEventReaction(int mode, float forceDelaySec)
+void cRider::flagEventReaction(eReactionType mode, float forceDelaySec)
 {
     int reactionTick;
-    if (mode == 0)
+    if (mode == kREACT_None)
     {
         reactionTick = -1;
         ReactionEventType = 0;
@@ -2282,7 +2283,7 @@ void cRider::flagEventBoostPowerUp(int mask, float amt)
     if (BoostPowerBar == 1.0f && amt > floatZero && mUberFlags != 0)
     {
         if (mUberTimer == floatZero)
-            this->flagEventReaction(5, floatZero);
+            this->flagEventReaction(kREACT_UberOn, floatZero);
         if (mUberLevel <= 0)
             mUberLevel += 1;
         if (mUberLevel >= 1 && mUberLevel <= 9)
@@ -2320,7 +2321,7 @@ void cRider::flagEventBump(cRider* attacker)
     cAudioInterface_bxAudio()->SpeakRiderHit(attacker, this, 1, 0);
     cBEAggressionInterface* agg = (cBEAggressionInterface*)cBEAggressionInterface_getThis();
     int rb = attacker->getAIIndex();
-    agg->applyAggression(rb, getAIIndex(), 0);
+    agg->applyAggression(rb, getAIIndex(), kAGG_MILDCONTACT);
 }
 #endif
 
@@ -2345,7 +2346,7 @@ void cRider::flagEventBumpKnockdown(cRider* attacker)
     cAudioInterface_bxAudio()->SpeakRiderHit(attacker, this, 1, 1);
     cBEAggressionInterface* agg = (cBEAggressionInterface*)cBEAggressionInterface_getThis();
     int rb = attacker->getAIIndex();
-    agg->applyAggression(rb, getAIIndex(), 1);
+    agg->applyAggression(rb, getAIIndex(), kAGG_MODCONTACT);
 }
 #endif
 
@@ -2371,7 +2372,7 @@ void cRider::flagEventPunch(cRider* attacker)
     cAudioInterface_bxAudio()->SpeakRiderHit(attacker, this, 0, 0);
     cBEAggressionInterface* agg = (cBEAggressionInterface*)cBEAggressionInterface_getThis();
     int rb = attacker->getAIIndex();
-    agg->applyAggression(rb, getAIIndex(), 2);
+    agg->applyAggression(rb, getAIIndex(), kAGG_HARDCONTACT);
 }
 #endif
 
@@ -2401,7 +2402,7 @@ void cRider::flagEventPunchKnockdown(cRider* attacker)
     cAudioInterface_bxAudio()->KnockdownSFX(attacker);
     cBEAggressionInterface* agg = (cBEAggressionInterface*)cBEAggressionInterface_getThis();
     int rb = attacker->getAIIndex();
-    agg->applyAggression(rb, getAIIndex(), 3);
+    agg->applyAggression(rb, getAIIndex(), kAGG_BERTUZZI);
     attacker->flagEventBoostPowerUp(2, attacker->mMetrix->evFrag());
 }
 #endif
@@ -2458,7 +2459,7 @@ static inline int state_0010E5D8() { return cBENewRaceInterface_newRace.cGameMod
  * @param isPrev  On Tour isPrev; unused
  * @param isCur  On Tour isCur; unused
  */
-void cRider::flagEventPathEvent(tPathEventNode* pathEvent, int isPrev, int isCur)
+void cRider::flagEventPathEvent(const tPathEventNode* pathEvent, bool isPrev, bool isCur)
 {
     void* iface = cBE::getBE()->getInterface(0);
     cGameModeMan* gameModeMan = SSXApp->GameModeMan;
@@ -2506,7 +2507,7 @@ extern "C" cSSXAudio* cAudioInterface_bxAudio();
 void cRider::flagEventSpeedBoost(float amount)
 {
     mPowerUpBoostTimer += amount;
-    cAudioInterface_bxAudio()->PlayIconSound(0, this, 1.0f);
+    cAudioInterface_bxAudio()->PlayIconSound(keIcon_SpeedBoost, this, 1.0f);
     cAudioInterface_bxAudio()->SpeakArcadeBoost(this, 1);
 }
 #endif
@@ -2526,7 +2527,7 @@ extern "C" cSSXAudio* cAudioInterface_bxAudio();
 void cRider::flagEventTrickBoost(float amount)
 {
     mPowerUpTrickTimer += amount;
-    cAudioInterface_bxAudio()->PlayIconSound(1, this, 1.0f);
+    cAudioInterface_bxAudio()->PlayIconSound(keIcon_TrickBoost, this, 1.0f);
     cAudioInterface_bxAudio()->SpeakArcadeBoost(this, 2);
 }
 #endif
@@ -2550,7 +2551,7 @@ void cRider::flagEventTrickMultiplier(float value)
     if (getMotionState() == MS_Air || getMotionState() == MS_Railslide)
     {
         flagEventBoostPowerUp(4, mMetrix->evCollectMultiplier(value));
-        cAudioInterface_bxAudio()->PlayIconSound(2, this, value);
+        cAudioInterface_bxAudio()->PlayIconSound(keIcon_TrickMultiplier, this, value);
     }
 }
 #endif
@@ -2571,7 +2572,7 @@ extern "C" cSSXAudio* cAudioInterface_bxAudio();
 void cRider::flagEventAddPoints(int points)
 {
     flagEventBoostPowerUp(0x10, mMetrix->evAddPoints(points));
-    cAudioInterface_bxAudio()->PlayIconSound(3, this, 1.0f);
+    cAudioInterface_bxAudio()->PlayIconSound(keIcon_Points, this, 1.0f);
 }
 #endif
 
@@ -2641,12 +2642,12 @@ void cRider::flagEventLand(int isPipe, int rsm, int pressMode, tIntersectInfo* e
     if (isHuman())
     {
         if (prevNumCombo < curNumCombo)
-            this->flagEventReaction(3, 0.0f);
+            this->flagEventReaction(kREACT_EarnComboPos, 0.0f);
         else if (prevNumUber < curNumUber)
-            this->flagEventReaction(2, 0.0f);
+            this->flagEventReaction(kREACT_UberPos, 0.0f);
         else if (((cBEStatInterface*)cBE::getBE()->getInterface(3))->shouldCelebrateTrick(mAIIndex,
                 curPoints - prevPoints))
-            this->flagEventReaction(1, 0.0f);
+            this->flagEventReaction(kREACT_Pos, 0.0f);
     }
     cRider_flagEventBoostPowerUp_fi(((char*)this), powerUp, 1);
     if (0.0f < powerUp)
@@ -2904,7 +2905,7 @@ void cRider::flagEventWipeout(int anim, int isPunch, int surf, tCollideInfo* evt
     float amt = mMetrix->evWipeout(isPunch);
     flagEventBoostPowerUp(1, amt);
     cAudioInterface_bxAudio()->WipeoutHit(this);
-    cAudioInterface_bxAudio()->PlayGrunt(this, 0, 0);
+    cAudioInterface_bxAudio()->PlayGrunt(this, keCharGruntLength_Short, false);
     cAudioInterface_bxAudio()->Wipeout(this, amt);
     mRiderHandler->recordSprayBurst(evt, &evt->Reflect, surf, evt->Vel);
     setControlState(CS_Void);
@@ -2933,7 +2934,7 @@ void cRider::flagEventWipeout(int anim, int isPunch, int surf, tCollideInfo* evt
     mSlewed[8].cur = 0.0f;
     mSlewed[8].rate = 0.0f;
     PressMode = kPM_None;
-    tAnimBlendFrame frame = mRiderAnim->getAIAnimFrame(anim, kAnimIDInvalid_ai.a, mSlewed[0].target);
+    tAnimBlendFrame frame = mRiderAnim->getAIAnimFrame(anim, mSlewed[0].target, kAnimIDInvalid_ai.a);
     sXf_EB30 animPose;
     func_0030ECD8(&animPose, mAnimModel, &frame, 0);
     cAnimModel* trk = mAnimModel;
@@ -2946,8 +2947,8 @@ void cRider::flagEventWipeout(int anim, int isPunch, int surf, tCollideInfo* evt
     *(sXf_EB30*)&mPosition = Combine_EB30(*(sXf_EB30*)&mPosition, y);
     updateOrientationImplicit();
     sXf_EB30 w = Invert_EB30(y);
-    mRiderAnim->changeOrientationOffset((tPose*)&w);
-    mRiderAnim->play(anim, 0, -1.0f);
+    mRiderAnim->changeOrientationOffset(*(tPose*)&w);
+    mRiderAnim->play(anim, false, -1.0f);
     setControlState(CS_Wipeout);
     setMotionState(MS_Wipeout);
 }
@@ -2991,7 +2992,7 @@ void cRider::flagEventWorld(int kind, float amt)
         flagEventAddPoints((int)amt);
         break;
     case 5:
-        checkForReset(0, 4);
+        checkForReset(0, eAR_Scripted);
         break;
     case 7:
         break;
@@ -3010,7 +3011,7 @@ INCLUDE_ASM("ai/computer", cRider_flagEventWipeoutRecover);
  *
  * @param isUserRecover  whether the player recovered by hand (passed on to the metrix)
  */
-void cRider::flagEventWipeoutRecover(int isUserRecover)
+void cRider::flagEventWipeoutRecover(bool isUserRecover)
 {
     flagEventBoostPowerUp(1, mMetrix->evWipeoutRecover(isUserRecover));
 }
@@ -3748,47 +3749,47 @@ INCLUDE_ASM("ai/computer", cRiderHandler_updateControl);
  * @param cmd  the control command (On Tour const tControlCmd&), passed on to the part's update
  */
 // Forwards to the second handler for the AI's current state.
-void cRiderHandler::updateControl(tControlCmd* cmd)
+void cRiderHandler::updateControl(const tControlCmd& cmd)
 {
     switch (ControlState) {
     case CS_Cruise:
-        this->cCruiseControl::update(&cmd->CruiseCmd);
+        this->cCruiseControl::update(cmd.CruiseCmd);
         break;
     case CS_BoardPress:
-        this->cBoardPressControl::update(&cmd->BoardPressCmd);
+        this->cBoardPressControl::update(cmd.BoardPressCmd);
         break;
     case CS_Prewind:
-        this->cPrewindControl::update(&cmd->PrewindCmd);
+        this->cPrewindControl::update(cmd.PrewindCmd);
         break;
     case CS_Bump:
-        this->cBumpControl::update(&cmd->BumpCmd);
+        this->cBumpControl::update(cmd.BumpCmd);
         break;
     case CS_NaturalAir:
-        this->cNaturalAirControl::update(&cmd->NaturalAirCmd);
+        this->cNaturalAirControl::update(cmd.NaturalAirCmd);
         break;
     case CS_Spin:
-        this->cSpinControl::update(&cmd->SpinCmd);
+        this->cSpinControl::update(cmd.SpinCmd);
         break;
     case CS_Gate:
-        this->cGateControl::update(&cmd->GateCmd);
+        this->cGateControl::update(cmd.GateCmd);
         break;
     case CS_Railslide:
-        this->cRailslideControl::update(&cmd->RailslideCmd);
+        this->cRailslideControl::update(cmd.RailslideCmd);
         break;
     case CS_Wipeout:
-        this->cWipeoutControl::update(&cmd->WipeoutCmd);
+        this->cWipeoutControl::update(cmd.WipeoutCmd);
         break;
     case CS_Reset:
-        this->cResetControl::update(&cmd->ResetCmd);
+        this->cResetControl::update(cmd.ResetCmd);
         break;
     case CS_FinishLine:
-        this->cFinishLineControl::update(&cmd->FinishLineCmd);
+        this->cFinishLineControl::update(cmd.FinishLineCmd);
         break;
     case CS_Handplant:
-        this->cHandplantControl::update(&cmd->HandplantCmd);
+        this->cHandplantControl::update(cmd.HandplantCmd);
         break;
     case CS_UberGrind:
-        this->cUberGrindControl::update(&cmd->UberGrindCmd);
+        this->cUberGrindControl::update(cmd.UberGrindCmd);
         break;
     case CS_Void:
         break;
@@ -3833,7 +3834,7 @@ extern char str_Invalid[];
  *
  * @return the state's name, or " -- Invalid -- " for a state above 14
  */
-const char* cRiderHandler::_getControlStateName()
+const char* cRiderHandler::_getControlStateName() const
 {
     unsigned int state = (unsigned int)ControlState;
     if (state >= 15U) {
@@ -3961,7 +3962,7 @@ INCLUDE_ASM("ai/computer", cRiderHandler_recordSprayBurst__FPv);
  * @param surfaceType  the surface type
  * @param x  the impact speed
  */
-void cRiderHandler::recordSprayBurst(void* pos, void* dir, int surfaceType, float x)
+void cRiderHandler::recordSprayBurst(const void* pos, const void* dir, int surfaceType, float x)
 {
     recordBurst((t4Vector*)pos, (t4Vector*)dir, surfaceType, 0, x);
 }
@@ -3982,9 +3983,9 @@ extern char gPaths[];
  *
  * @param data  the replay stream (On Tour cReplayFramePtr*), written through its virtual Write
  */
-void cRiderHandler::writeToReplayFrame(cBxReplayFrame* data)
+void cRiderHandler::writeToReplayFrame(cReplayFramePtr* data)
 {
-    cBxReplayFrame* st = data;
+    cReplayFramePtr* st = data;
     st->write((const char*)static_cast<cRider*>(this), 1728);
     this->cGroundMotion::mRiderAnim->writeToReplayFrame(data);
     this->cGroundMotion::mAnimModel->writeToReplayFrame(data);
@@ -4088,9 +4089,9 @@ static inline tPatchRecord* getPatchRecord(tResourceID& id)
  *
  * @param data  the replay stream (On Tour cReplayFramePtr*), read through its virtual Read
  */
-void cRiderHandler::readFromReplayFrame(cBxReplayFrame* data)
+void cRiderHandler::readFromReplayFrame(cReplayFramePtr* data)
 {
-    cBxReplayFrame* st = data;
+    cReplayFramePtr* st = data;
     st->read((char*)static_cast<cRider*>(this), 1728);
     this->cGroundMotion::mRiderAnim->readFromReplayFrame(data);
     this->cGroundMotion::mAnimModel->readFromReplayFrame(data);
@@ -4175,7 +4176,7 @@ extern "C" float cPath_intersectPath1(void* path, void* a1, void* a2, void* a3, 
  *
  * @param flag  On Tour resetPosition: also move the rider to the start gate
  */
-void cRider::initPath(int flag)
+void cRider::initPath(bool flag)
 {
     tPathStartpoint* startPoint = (tPathStartpoint*)cPathSys_getStartpoint(gPaths, 1, mAIIndex);
     PC_HOOK(freeroam_spawn, this, &startPoint); // PC: a multi-rider free ride's start row (pc/net/freeride.cpp)
@@ -4192,7 +4193,7 @@ void cRider::initPath(int flag)
         pos.z = startPoint->Pos.z;
         pos.w = 1.0f;
         Vec4AddInPlaceSplitByValueNoReorder(pos, Vec4ScaleNoClobber(dir, getStartGateHorizOffset()));
-        putAt(&pos, (const float*)&dir, 0.0f, 5);
+        putAt(pos, (const float*)&dir, 0.0f, 5);
         PC_HOOK(track_start, this, &pos, &dir);
     }
     mAIPathHint->NodeID = -1;
@@ -4224,7 +4225,7 @@ INCLUDE_ASM("ai/computer", cRider_updateTrackPath);
 extern tPathEventNode cRider_updateTrackPath_pathEventsPrev[];
 extern "C" void* MEM_copy(void*, void*, int);
 extern "C" void cRider_checkTrackPathEvents(cRider* self, float* a, float* b, t4Vector* c);
-extern "C" void cRider_checkTrackPathSwitch(cRider* self, int a);
+extern "C" void cRider_checkTrackPathSwitch(cRider* self, bool a);
 
 
 /**
@@ -4247,24 +4248,24 @@ void cRider::updateTrackPath()
     t4Vector pathPos;
     float pathDistXY;
     float pathParam;
-    checkTrackPathEvents(&pathDistXY, &pathParam, &pathPos);
+    checkTrackPathEvents(pathDistXY, pathParam, pathPos);
     if (0.0f < MinDistanceLeft)
     {
         void* old = TrackPath;
         if (500.0f < pathDistXY && SSXApp->Game->AI->AITick % 60 == 0)
-            this->checkTrackPathSwitch(0);
+            this->checkTrackPathSwitch(false);
         else if (TrackPath->getLength() - 200.0f < pathParam)
-            this->checkTrackPathSwitch(1);
+            this->checkTrackPathSwitch(true);
         else
         {
             cTrackPath* trackPath = TrackPath;
             if (trackPath->isForkInPath(MinDistanceLeft, mDistToFinish))
-                this->checkTrackPathSwitch(0);
+                this->checkTrackPathSwitch(false);
         }
         if ((void*)TrackPath != old)
         {
             mTrackPathHint->NodeID = -1;
-            checkTrackPathEvents(&pathDistXY, &pathParam, &pathPos);
+            checkTrackPathEvents(pathDistXY, pathParam, pathPos);
         }
     }
     int i;
@@ -4280,12 +4281,12 @@ void cRider::updateTrackPath()
                 break;
             }
         }
-        flagEventPathEvent(&PathEventsCur[i], j < n, 1);
+        flagEventPathEvent(&PathEventsCur[i], j < n, true);
     }
     for (i = 0; i < n; i++)
     {
         if (cRider_updateTrackPath_pathEventsPrev[i].Type)
-            flagEventPathEvent(&cRider_updateTrackPath_pathEventsPrev[i], 1, 0);
+            flagEventPathEvent(&cRider_updateTrackPath_pathEventsPrev[i], true, false);
     }
 }
 #endif
@@ -4357,7 +4358,7 @@ bool cRider_isPipeJump_b(void* self) __asm__("cRider_isPipeJump__FPv");
 cQuad128 cRider_setAimTarget_2(void* self, int a) __asm__("cRider_setAimTarget");
 extern "C" float cPath_intersectPath1(void* path, void* a1, void* a2, void* a3, void* hint, int n);
 extern "C" float cPath_intersectPath(void* path, void* a1, void* a2, void* a3, int n);
-extern "C" void cRider_checkAIPathSwitch(cRider* self, int a);
+extern "C" void cRider_checkAIPathSwitch(cRider* self, bool a);
 
 static inline float atan2_001125C0(float y, float x)
 {
@@ -4408,14 +4409,14 @@ void cRider::updateAIPath()
     if (0.0f < MinDistanceLeft)
     {
         if (500.0f < PathDistXY && SSXApp->Game->AI->AITick % 60 == 0)
-            checkAIPathSwitch(0);
+            checkAIPathSwitch(false);
         else if (AIPath->getLength() - 200.0f < PathParam)
-            checkAIPathSwitch(1);
+            checkAIPathSwitch(true);
         else
         {
             cAIPath* aiPath = AIPath;
             if (aiPath->isForkInPath(PrevPathParam, PathParam))
-                checkAIPathSwitch(0);
+                checkAIPathSwitch(false);
         }
     }
     float dx = IntersectPos.x - PathPos.x;
@@ -4445,7 +4446,7 @@ extern "C" float cPath_intersectPath(void* path, void* a1, void* a2, void* a3, i
  *
  * @param skipCur  On Tour mustSwitch: never keep the current track path
  */
-void cRider::checkTrackPathSwitch(int skipCur)
+void cRider::checkTrackPathSwitch(bool skipCur)
 {
     cTrackPath* paths[3];
     t4Vector out;
@@ -4507,7 +4508,7 @@ extern "C" float cPath_intersectPath(void* path, void* a1, void* a2, void* a3, i
  *
  * @param keep  On Tour mustSwitch: do not consider the current AI path
  */
-void cRider::checkAIPathSwitch(int keep)
+void cRider::checkAIPathSwitch(bool keep)
 {
     if (PC_HOOK_HANDLED(track_path_switch, this, keep)) // PC: an imported track's own path switch (pc/tracks)
         return;
@@ -4523,7 +4524,7 @@ void cRider::checkAIPathSwitch(int keep)
     } else {
         pos = Vec4AddNoClobber(*(&mPosition), Vec4ScaleNoClobber(*(&mVelocity), 796.0f / len));
     }
-    int n = ((cPathSys*)gPaths)->getNearAIPaths((float*)&pos, paths, 6, 0);
+    int n = ((cPathSys*)gPaths)->getNearAIPaths((float*)&pos, paths, 6, false);
     for (int i = 0; i < n; i++) {
         if (paths[i] == AIPath && keep) {
             continue;
@@ -4594,7 +4595,7 @@ void cRider::switchToResetPath()
         return;
     void* paths[6];
     t4Vector pos;
-    int n = ((cPathSys*)gPaths)->getNearResetPaths(&mPosition, paths, 6);
+    int n = ((cPathSys*)gPaths)->getNearResetPaths(mPosition, paths, 6);
     void* best = 0;
     float bestD = 1.0e37f;
     int i;
@@ -4713,7 +4714,7 @@ INCLUDE_ASM("ai/computer", cRider_getDistanceLeft__FPv);
  *
  * @return mDistToFinish (+0x4D0)
  */
-float cRider::getDistanceLeft()
+float cRider::getDistanceLeft() const
 {
     return mDistToFinish;
 }
@@ -4729,7 +4730,7 @@ INCLUDE_ASM("ai/computer", cRider_getTotalPathDistance__FPv);
  *
  * @return the float at +0x4D8
  */
-float cRider::getTotalPathDistance()
+float cRider::getTotalPathDistance() const
 {
     return TotalPathDistance;
 }

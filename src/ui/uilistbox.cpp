@@ -41,8 +41,8 @@ INCLUDE_ASM("ui/uilistbox", cUIListBox_addEntryByUnicodeString);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern "C" int USTR_length(unsigned short* s);
-extern "C" void USTR_copy(unsigned short* dst, unsigned short* src);
+extern "C" int USTR_length(const unsigned short* s);
+extern "C" void USTR_copy(unsigned short* dst, const unsigned short* src);
 
 /**
  * Appends an entry with a heap copy of @p str (tag str_UILISTBOXSTR "UILISTBOXSTR") as its text, no ASCII text and @p data
@@ -71,8 +71,8 @@ INCLUDE_ASM("ui/uilistbox", cUIListBox_addEntryByStringID);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern "C" int USTR_length(unsigned short* s);
-extern "C" void USTR_copy(unsigned short* dst, unsigned short* src);
+extern "C" int USTR_length(const unsigned short* s);
+extern "C" void USTR_copy(unsigned short* dst, const unsigned short* src);
 
 
 /**
@@ -84,7 +84,7 @@ extern "C" void USTR_copy(unsigned short* dst, unsigned short* src);
  * @param data  caller data stored with the entry (On Tour void* pData)
  * @return the new entry's index
  */
-unsigned char cUIListBox::addEntryByStringID(int id, void* data)
+unsigned char cUIListBox::addEntryByStringID(unsigned int id, void* data)
 {
     cUILocaleInterface* loc = mpScreen->mpState->mpEngine->mpLocaleInterface;
     if (loc != 0) {
@@ -158,7 +158,7 @@ INCLUDE_ASM("ui/uilistbox", cUIListBox_getCurrentEntryData);
  *
  * @return the data (as an int)
  */
-int cUIListBox::getCurrentEntryData()
+int cUIListBox::getCurrentEntryData() const
 {
     if (mCurrentEntry < mNumEntries) {
         return (int)mpEntries[mCurrentEntry].mpData;

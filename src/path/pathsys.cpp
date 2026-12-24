@@ -89,7 +89,7 @@ INCLUDE_ASM("path/pathsys", cPathSys_getTrackPathIndex);
  * @param entry  the track path to look up
  * @return its index, or -1
  */
-int cPathSys::getTrackPathIndex(cTrackPath* entry)
+int cPathSys::getTrackPathIndex(const cTrackPath* entry) const
 {
     int i;
     if (entry != 0) {
@@ -116,7 +116,7 @@ INCLUDE_ASM("path/pathsys", cPathSys_getAIPathIndex);
  * @param entry  the AI path to look up
  * @return its index, or -1
  */
-int cPathSys::getAIPathIndex(cAIPath* entry)
+int cPathSys::getAIPathIndex(const cAIPath* entry) const
 {
     int i;
     if (entry != 0) {
@@ -143,7 +143,7 @@ INCLUDE_ASM("path/pathsys", cPathSys_isStartpoint);
  * @param startpointId  the startpoint id (a session or rider index)
  * @return true if such a startpoint exists
  */
-bool cPathSys::isStartpoint(int type, int startpointId)
+bool cPathSys::isStartpoint(tPathStartType type, int startpointId) const
 {
     int i;
     int count = NumStartpoints;
@@ -561,7 +561,7 @@ INCLUDE_ASM("path/pathsys", cPath_getNumEvents);
  *
  * @return the number of events
  */
-int cPath::getNumEvents()
+int cPath::getNumEvents() const
 {
     return NumEvents;
 }
@@ -599,7 +599,7 @@ INCLUDE_ASM("path/pathsys", cAIPath_getPathAttributes);
  *
  * @return the attributes
  */
-int cAIPath::getPathAttributes()
+int cAIPath::getPathAttributes() const
 {
     return (PathAttributes);
 }
@@ -612,7 +612,7 @@ INCLUDE_ASM("path/pathsys", cAIPath_getIsResetPath);
  *
  * @return nonzero for a reset path
  */
-int cAIPath::getIsResetPath()
+int cAIPath::getIsResetPath() const
 {
     return (IsResetPath);
 }
@@ -625,7 +625,7 @@ INCLUDE_ASM("path/pathsys", cTrackPath_getBaseDistanceLeft);
  *
  * @return the distance
  */
-float cTrackPath::getBaseDistanceLeft()
+float cTrackPath::getBaseDistanceLeft() const
 {
     return (BaseDistanceLeft);
 }

@@ -457,7 +457,7 @@ INCLUDE_ASM("ui/uivector", cUIAnimation_getHashName);
  *
  * @return the header's hash id
  */
-int cUIAnimation::getHashName()
+int cUIAnimation::getHashName() const
 {
     return mpAnimHeader->mHashID;
 }
@@ -718,7 +718,7 @@ INCLUDE_ASM("ui/uivector", cUIThing_isHorizontal);
  *
  * @return 1 for horizontal, 0 for vertical
  */
-bool cUIThing::isHorizontal()
+bool cUIThing::isHorizontal() const
 {
     return mAttr.mOrientation == kORIENTATION_HORIZONTAL;
 }
@@ -731,7 +731,7 @@ INCLUDE_ASM("ui/uivector", cUIThing_isVertical);
  *
  * @return 1 for vertical, 0 for horizontal
  */
-bool cUIThing::isVertical()
+bool cUIThing::isVertical() const
 {
     return mAttr.mOrientation == kORIENTATION_VERTICAL;
 }
@@ -744,7 +744,7 @@ INCLUDE_ASM("ui/uivector", cUIThing_isActive);
  *
  * @return 1 when active, else 0
  */
-bool cUIThing::isActive()
+bool cUIThing::isActive() const
 {
     return mAttr.mActive;
 }
@@ -757,7 +757,7 @@ INCLUDE_ASM("ui/uivector", cUIThing_isCached);
  *
  * @return 1 when cached, else 0
  */
-bool cUIThing::isCached()
+bool cUIThing::isCached() const
 {
     return mAttr.mCached;
 }
@@ -770,7 +770,7 @@ INCLUDE_ASM("ui/uivector", cUIThing_isEnabled);
  *
  * @return 1 when enabled, else 0
  */
-bool cUIThing::isEnabled()
+bool cUIThing::isEnabled() const
 {
     return mAttr.mEnabled;
 }
@@ -783,7 +783,7 @@ INCLUDE_ASM("ui/uivector", cUIThing_isFocused);
  *
  * @return 1 when focused, else 0
  */
-bool cUIThing::isFocused()
+bool cUIThing::isFocused() const
 {
     return mAttr.mFocused;
 }
@@ -796,7 +796,7 @@ INCLUDE_ASM("ui/uivector", cUIThing_isStatic);
  *
  * @return 1 when static, else 0
  */
-bool cUIThing::isStatic()
+bool cUIThing::isStatic() const
 {
     return mAttr.mStatic;
 }
@@ -809,7 +809,7 @@ INCLUDE_ASM("ui/uivector", cUIThing_isVisible);
  *
  * @return 1 when visible, else 0
  */
-bool cUIThing::isVisible()
+bool cUIThing::isVisible() const
 {
     return mAttr.mVisible;
 }
@@ -822,7 +822,7 @@ INCLUDE_ASM("ui/uivector", cUIThing_isWrap);
  *
  * @return 1 when wrapping is on, else 0
  */
-bool cUIThing::isWrap()
+bool cUIThing::isWrap() const
 {
     return mAttr.mWrap;
 }
@@ -838,7 +838,7 @@ INCLUDE_ASM("ui/uivector", cUIThing_setActive);
  *
  * @param enable  nonzero to set the flag, 0 to clear it
  */
-void cUIThing::setActive(int enable)
+void cUIThing::setActive(bool enable)
 {
     mAttr.mActive = enable != 0;
 }
@@ -854,7 +854,7 @@ INCLUDE_ASM("ui/uivector", cUIThing_setCached);
  *
  * @param enable  nonzero to set the flag, 0 to clear it
  */
-void cUIThing::setCached(int enable)
+void cUIThing::setCached(bool enable)
 {
     mAttr.mCached = enable != 0;
 }
@@ -870,7 +870,7 @@ INCLUDE_ASM("ui/uivector", cUIThing_setEnabled);
  *
  * @param enable  nonzero to set the flag, 0 to clear it
  */
-void cUIThing::setEnabled(int enable)
+void cUIThing::setEnabled(bool enable)
 {
     mAttr.mEnabled = enable != 0;
 }
@@ -932,7 +932,7 @@ INCLUDE_ASM("ui/uivector", cUIThing_setWrap);
  *
  * @param enable  non-zero to wrap
  */
-void cUIThing::setWrap(int enable)
+void cUIThing::setWrap(bool enable)
 {
     mAttr.mWrap = enable != 0;
 }
@@ -945,7 +945,7 @@ INCLUDE_ASM("ui/uivector", cUIThing_getMiscData);
  *
  * @return mMiscData
  */
-int cUIThing::getMiscData()
+int cUIThing::getMiscData() const
 {
     return (mMiscData);
 }
@@ -1013,9 +1013,9 @@ INCLUDE_ASM("ui/uivector", cUIThing_getColour1);
  *
  * @param out  receives the colour (a, r, g, b)
  */
-void cUIThing::getColour1(tARGB* out)
+void cUIThing::getColour1(tARGB& out)
 {
-    *out = *(&mColour);
+    out = *(&mColour);
 }
 #endif
 //100%
@@ -1039,7 +1039,7 @@ INCLUDE_ASM("ui/uivector", cUIThing_getRadAngle);
  *
  * @return mAngle.z
  */
-float cUIThing::getRadAngle()
+float cUIThing::getRadAngle() const
 {
     return (mAngle.z);
 }
@@ -1078,7 +1078,7 @@ INCLUDE_ASM("ui/uivector", cUIThing_setPivot);
  *
  * @param pivot  the pivot code (0..63; tAttrThing::tAttrThing starts it at 9)
  */
-void cUIThing::setPivot(int pivot)
+void cUIThing::setPivot(unsigned char pivot)
 {
     mAttr.mPivot = pivot;
 }
@@ -1091,7 +1091,7 @@ INCLUDE_ASM("ui/uivector", cUIThing_getPivot);
  *
  * @return the pivot code
  */
-int cUIThing::getPivot()
+int cUIThing::getPivot() const
 {
     return mAttr.mPivot;
 }
@@ -1104,7 +1104,7 @@ INCLUDE_ASM("ui/uivector", cUIThing_setHashName);
  *
  * @param hashName  the hashed name
  */
-void cUIThing::setHashName(int hashName)
+void cUIThing::setHashName(unsigned int hashName)
 {
     mHashName = hashName;
 }
@@ -1117,7 +1117,7 @@ INCLUDE_ASM("ui/uivector", cUIThing_getHashName);
  *
  * @return mHashName
  */
-int cUIThing::getHashName()
+int cUIThing::getHashName() const
 {
     return (mHashName);
 }
@@ -1204,9 +1204,9 @@ INCLUDE_ASM("ui/uivector", cUIThing_getPosition);
  *
  * @param out  receives the position
  */
-void cUIThing::getPosition(t3Vector* out)
+void cUIThing::getPosition(t3Vector& out) const
 {
-    *out = *(&mPosition);
+    out = *(&mPosition);
 }
 #endif
 //100%
@@ -1217,9 +1217,9 @@ INCLUDE_ASM("ui/uivector", cUIThing_setPosition);
  *
  * @param out  the new position (read, despite its name; On Tour vec)
  */
-void cUIThing::setPosition(t3Vector* out)
+void cUIThing::setPosition(const t3Vector& out)
 {
-    *(&mPosition) = *out;
+    *(&mPosition) = out;
 }
 #endif
 //100%
@@ -1230,9 +1230,9 @@ INCLUDE_ASM("ui/uivector", cUIThing_getScale);
  *
  * @param out  receives the scale
  */
-void cUIThing::getScale(t3Vector* out)
+void cUIThing::getScale(t3Vector& out) const
 {
-    *out = *(&mScale);
+    out = *(&mScale);
 }
 #endif
 //100%
@@ -1243,9 +1243,9 @@ INCLUDE_ASM("ui/uivector", cUIThing_setScale);
  *
  * @param out  the new scale (read, despite its name; On Tour vec)
  */
-void cUIThing::setScale(t3Vector* out)
+void cUIThing::setScale(const t3Vector& out)
 {
-    *(&mScale) = *out;
+    *(&mScale) = out;
 }
 #endif
 //100%
@@ -1553,7 +1553,7 @@ INCLUDE_ASM("ui/uivector", cUIIcon_isTiled);
  *
  * @return 1 when tiled, else 0
  */
-bool cUIIcon::isTiled()
+bool cUIIcon::isTiled() const
 {
     return mAttrIcon.mIconTiled;
 }
@@ -1566,7 +1566,7 @@ INCLUDE_ASM("ui/uivector", cUIIcon_setTiled);
  *
  * @param tiled  non-zero to draw the texture tiled
  */
-void cUIIcon::setTiled(int tiled)
+void cUIIcon::setTiled(bool tiled)
 {
     mAttrIcon.mIconTiled = tiled != 0;
 }
@@ -1579,7 +1579,7 @@ INCLUDE_ASM("ui/uivector", cUIIcon_isIconFlip);
  *
  * @return 1 when flipped, else 0
  */
-bool cUIIcon::isIconFlip()
+bool cUIIcon::isIconFlip() const
 {
     return mAttrIcon.mIconFlip;
 }
@@ -1592,7 +1592,7 @@ INCLUDE_ASM("ui/uivector", cUIIcon_setIconFlip);
  *
  * @param enable  1 to flip the icon, 0 not to
  */
-void cUIIcon::setIconFlip(int enable)
+void cUIIcon::setIconFlip(bool enable)
 {
     mAttrIcon.mIconFlip = enable != 0;
 }
@@ -1606,7 +1606,7 @@ INCLUDE_ASM("ui/uivector", cUIIcon_isIconRotate);
  *
  * @return true when rotated, else false
  */
-bool cUIIcon::isIconRotate()
+bool cUIIcon::isIconRotate() const
 {
     return mAttrIcon.mIconRotate != 0;
 }
@@ -1620,7 +1620,7 @@ INCLUDE_ASM("ui/uivector", cUIIcon_setIconRotate);
  *
  * @param enable  non-zero to draw the icon rotated
  */
-void cUIIcon::setIconRotate(int enable)
+void cUIIcon::setIconRotate(bool enable)
 {
     mAttrIcon.mIconRotate = enable != 0;
 }
@@ -1633,7 +1633,7 @@ INCLUDE_ASM("ui/uivector", cUIIcon_getElement);
  *
  * @return mpTextureElem
  */
-const cTextureElement* cUIIcon::getElement()
+const cTextureElement* cUIIcon::getElement() const
 {
     return mpTextureElem;
 }
@@ -1660,7 +1660,7 @@ INCLUDE_ASM("ui/uivector", cUIIcon_getTexture);
  *
  * @return mTextureID
  */
-int cUIIcon::getTexture()
+int cUIIcon::getTexture() const
 {
     return (mTextureID);
 }
@@ -2041,7 +2041,7 @@ INCLUDE_ASM("ui/uivector", cUIMenu_isFlipInput);
  *
  * @return 1 when input is flipped, else 0
  */
-bool cUIMenu::isFlipInput()
+bool cUIMenu::isFlipInput() const
 {
     return mAttrMenu.mFlipInput;
 }
@@ -2054,7 +2054,7 @@ INCLUDE_ASM("ui/uivector", cUIMenu_setFlipInput);
  *
  * @param enable  1 to flip the menu's input directions, 0 not to
  */
-void cUIMenu::setFlipInput(int enable)
+void cUIMenu::setFlipInput(bool enable)
 {
     mAttrMenu.mFlipInput = enable != 0;
 }
@@ -2068,7 +2068,7 @@ INCLUDE_ASM("ui/uivector", cUIMenu_isDisableDirSound);
  *
  * @return 1 when the direction sound is off, else 0
  */
-bool cUIMenu::isDisableDirSound()
+bool cUIMenu::isDisableDirSound() const
 {
     return mAttrMenu.mDisableDirSound;
 }
@@ -2081,7 +2081,7 @@ INCLUDE_ASM("ui/uivector", cUIMenu_setDisableDirSound);
  *
  * @param enable  nonzero (odd) to silence direction changes (On Tour bool a)
  */
-void cUIMenu::setDisableDirSound(int enable)
+void cUIMenu::setDisableDirSound(bool enable)
 {
     mAttrMenu.mDisableDirSound = enable != 0;
 }
@@ -2095,7 +2095,7 @@ INCLUDE_ASM("ui/uivector", cUIMenu_isCreateThead);
  *
  * @return 1 when set, else 0
  */
-bool cUIMenu::isCreateThead()
+bool cUIMenu::isCreateThead() const
 {
     return mAttrMenu.mCreateThread;
 }
@@ -2121,7 +2121,7 @@ INCLUDE_ASM("ui/uivector", cUIMenu_getScrollIndex);
  *
  * @return mScrollItemCurrent
  */
-unsigned char cUIMenu::getScrollIndex()
+unsigned char cUIMenu::getScrollIndex() const
 {
     return (mScrollItemCurrent);
 }
@@ -2134,7 +2134,7 @@ INCLUDE_ASM("ui/uivector", cUIMenu_getScrollOffset);
  *
  * @return mScrollItemOffset
  */
-unsigned char cUIMenu::getScrollOffset()
+unsigned char cUIMenu::getScrollOffset() const
 {
     return (mScrollItemOffset);
 }
@@ -2147,7 +2147,7 @@ INCLUDE_ASM("ui/uivector", cUIMenu_getScrollNum);
  *
  * @return mScrollItemNum
  */
-unsigned char cUIMenu::getScrollNum()
+unsigned char cUIMenu::getScrollNum() const
 {
     return (mScrollItemNum);
 }
@@ -2160,7 +2160,7 @@ INCLUDE_ASM("ui/uivector", cUIMenu_setScrollIndex);
  *
  * @param scrollItemCurrent  the new index
  */
-void cUIMenu::setScrollIndex(signed char scrollItemCurrent)
+void cUIMenu::setScrollIndex(unsigned char scrollItemCurrent)
 {
     mScrollItemCurrent = scrollItemCurrent;
 }
@@ -2173,7 +2173,7 @@ INCLUDE_ASM("ui/uivector", cUIMenu_setScrollNum);
  *
  * @param scrollItemNum  the new count
  */
-void cUIMenu::setScrollNum(signed char scrollItemNum)
+void cUIMenu::setScrollNum(unsigned char scrollItemNum)
 {
     mScrollItemNum = scrollItemNum;
 }
@@ -2186,7 +2186,7 @@ INCLUDE_ASM("ui/uivector", cUIMenu_setScrollOffset);
  *
  * @param scrollItemOffset  the new offset
  */
-void cUIMenu::setScrollOffset(signed char scrollItemOffset)
+void cUIMenu::setScrollOffset(unsigned char scrollItemOffset)
 {
     mScrollItemOffset = scrollItemOffset;
 }
@@ -2199,7 +2199,7 @@ INCLUDE_ASM("ui/uivector", cUIMenu_getSelected);
  *
  * @return mpSelected
  */
-cUIThing* cUIMenu::getSelected()
+cUIThing* cUIMenu::getSelected() const
 {
     return mpSelected;
 }
@@ -2212,7 +2212,7 @@ INCLUDE_ASM("ui/uivector", cUIMenu_getSelectedIndex);
  *
  * @return mScrollItemCurrent
  */
-unsigned char cUIMenu::getSelectedIndex()
+unsigned char cUIMenu::getSelectedIndex() const
 {
     return (mScrollItemCurrent);
 }
@@ -2321,7 +2321,7 @@ INCLUDE_ASM("ui/uivector", cUIPair_getEntry);
  *
  * @return mpEntry
  */
-cUIThing* cUIPair::getEntry()
+cUIThing* cUIPair::getEntry() const
 {
     return mpEntry;
 }
@@ -2351,7 +2351,7 @@ INCLUDE_ASM("ui/uivector", cUIPair_getWidget);
  *
  * @return mpWidget
  */
-cUIThing* cUIPair::getWidget()
+cUIThing* cUIPair::getWidget() const
 {
     return mpWidget;
 }
@@ -2457,7 +2457,7 @@ INCLUDE_ASM("ui/uivector", cUIListBox_setFontIndex);
  *
  * @param font  the font index (0..3)
  */
-void cUIListBox::setFontIndex(int font)
+void cUIListBox::setFontIndex(unsigned char font)
 {
     mAttrListBox.mFont = font;
 }
@@ -2470,7 +2470,7 @@ INCLUDE_ASM("ui/uivector", cUIListBox_hasShadow);
  *
  * @return 1 when shadowed, else 0
  */
-bool cUIListBox::hasShadow()
+bool cUIListBox::hasShadow() const
 {
     return mAttrListBox.mShadow;
 }
@@ -2484,7 +2484,7 @@ INCLUDE_ASM("ui/uivector", cUIListBox_setShadow);
  *
  * @param enable  non-zero to draw a shadow
  */
-void cUIListBox::setShadow(int enable)
+void cUIListBox::setShadow(bool enable)
 {
     mAttrListBox.mShadow = enable != 0;
 }
@@ -2498,7 +2498,7 @@ INCLUDE_ASM("ui/uivector", cUIListBox_getUseStaticColour);
  *
  * @return 1 when set, else 0
  */
-bool cUIListBox::getUseStaticColour()
+bool cUIListBox::getUseStaticColour() const
 {
     return mAttrListBox.mStaticColour;
 }
@@ -2512,7 +2512,7 @@ INCLUDE_ASM("ui/uivector", cUIListBox_setUseStaticColour);
  *
  * @param enable  non-zero to draw in mStaticColour
  */
-void cUIListBox::setUseStaticColour(int enable)
+void cUIListBox::setUseStaticColour(bool enable)
 {
     mAttrListBox.mStaticColour = enable != 0;
 }
@@ -2526,7 +2526,7 @@ INCLUDE_ASM("ui/uivector", cUIListBox_isWrapping);
  *
  * @return 1 when wrapping, else 0
  */
-bool cUIListBox::isWrapping()
+bool cUIListBox::isWrapping() const
 {
     return mAttr.mWrap;
 }
@@ -2539,7 +2539,7 @@ INCLUDE_ASM("ui/uivector", cUIListBox_setWrapping);
  *
  * @param enable  1 to wrap around at the ends, 0 not to
  */
-void cUIListBox::setWrapping(int enable)
+void cUIListBox::setWrapping(bool enable)
 {
     mAttr.mWrap = enable != 0;
 }
@@ -2578,7 +2578,7 @@ INCLUDE_ASM("ui/uivector", cUIListBox_getCurrentEntryIndex);
  *
  * @return mCurrentEntry
  */
-unsigned char cUIListBox::getCurrentEntryIndex()
+unsigned char cUIListBox::getCurrentEntryIndex() const
 {
     return (mCurrentEntry);
 }
@@ -2643,7 +2643,7 @@ INCLUDE_ASM("ui/uivector", cUIState_setHashName);
  *
  * @param hashName  the hashed name
  */
-void cUIState::setHashName(int hashName)
+void cUIState::setHashName(unsigned int hashName)
 {
     mHashName = hashName;
 }
@@ -2656,7 +2656,7 @@ INCLUDE_ASM("ui/uivector", cUIState_getHashName);
  *
  * @return mHashName
  */
-int cUIState::getHashName()
+int cUIState::getHashName() const
 {
     return (mHashName);
 }
@@ -2682,7 +2682,7 @@ INCLUDE_ASM("ui/uivector", cUIState_setCurrentCtrl);
  *
  * @param currentCtrl  the controller index (-1 for none)
  */
-void cUIState::setCurrentCtrl(signed char currentCtrl)
+void cUIState::setCurrentCtrl(char currentCtrl)
 {
     mCurrentCtrl = currentCtrl;
 }
@@ -2708,7 +2708,7 @@ INCLUDE_ASM("ui/uivector", cUIState_setAllCtrlBits);
  *
  * @param ctrlBits  one bit per controller that may drive the state
  */
-void cUIState::setAllCtrlBits(signed char ctrlBits)
+void cUIState::setAllCtrlBits(unsigned char ctrlBits)
 {
     mCtrlBits = ctrlBits;
 }
@@ -2721,7 +2721,7 @@ INCLUDE_ASM("ui/uivector", cUIState_getCtrlBitMask);
  *
  * @return mCtrlBits
  */
-unsigned char cUIState::getCtrlBitMask()
+unsigned char cUIState::getCtrlBitMask() const
 {
     return (mCtrlBits);
 }
@@ -2760,7 +2760,7 @@ INCLUDE_ASM("ui/uivector", cUIState_getMode);
  *
  * @return the mode (0..63)
  */
-int cUIState::getMode()
+int cUIState::getMode() const
 {
     return ((unsigned char*)&mAttrState)[1] & 0x3F; // byte 1 of the little-endian word: bits 8-15
 }
@@ -2773,7 +2773,7 @@ INCLUDE_ASM("ui/uivector", cUIState_setMode);
  *
  * @param mode  the mode (0..63)
  */
-void cUIState::setMode(int mode)
+void cUIState::setMode(unsigned char mode)
 {
     mAttrState = (int) (((mAttrState) & ~0x3F00) | ((mode & 0x3F) << 8));
 }
@@ -2786,7 +2786,7 @@ INCLUDE_ASM("ui/uivector", cUIState_isFirstTime);
  *
  * @return 1 when set, else 0
  */
-int cUIState::isFirstTime()
+int cUIState::isFirstTime() const
 {
     return ((int) (mAttrState) >> 4) & 1;
 }
@@ -2799,7 +2799,7 @@ INCLUDE_ASM("ui/uivector", cUIState_setFirstTime);
  *
  * @param firstTime  1 to set the flag, 0 to clear it
  */
-void cUIState::setFirstTime(int firstTime)
+void cUIState::setFirstTime(bool firstTime)
 {
     mAttrState = (int) (((mAttrState) & ~0x10) | ((firstTime & 1) * 0x10));
 }
@@ -2812,7 +2812,7 @@ INCLUDE_ASM("ui/uivector", cUIState_isEnabled);
  *
  * @return 1 when enabled, else 0
  */
-int cUIState::isEnabled()
+int cUIState::isEnabled() const
 {
     return ((int) (mAttrState) >> 5) & 1;
 }
@@ -2825,7 +2825,7 @@ INCLUDE_ASM("ui/uivector", cUIState_setEnabled);
  *
  * @param enabled  1 to enable the state, 0 to disable it
  */
-void cUIState::setEnabled(int enabled)
+void cUIState::setEnabled(bool enabled)
 {
     mAttrState = (int) (((mAttrState) & ~0x20) | ((enabled & 1) << 5));
 }
@@ -2838,7 +2838,7 @@ INCLUDE_ASM("ui/uivector", cUIState_isPushCheck);
  *
  * @return 1 when set, else 0
  */
-int cUIState::isPushCheck()
+int cUIState::isPushCheck() const
 {
     return ((int) (mAttrState) >> 0xE) & 1;
 }
@@ -2851,7 +2851,7 @@ INCLUDE_ASM("ui/uivector", cUIState_setPushCheck);
  *
  * @param pushCheck  1 to set the flag, 0 to clear it
  */
-void cUIState::setPushCheck(int pushCheck)
+void cUIState::setPushCheck(bool pushCheck)
 {
     mAttrState = (int) (((mAttrState) & ~0x4000) | ((pushCheck & 1) << 0xE));
 }
@@ -2890,7 +2890,7 @@ INCLUDE_ASM("ui/uivector", cUIState_isExplicit);
  *
  * @return 1 when set, else 0
  */
-int cUIState::isExplicit()
+int cUIState::isExplicit() const
 {
     return ((int) (mAttrState) >> 6) & 1;
 }
@@ -2903,7 +2903,7 @@ INCLUDE_ASM("ui/uivector", cUIState_setExplicit);
  *
  * @param isExplicit  1 to set the flag, 0 to clear it
  */
-void cUIState::setExplicit(int isExplicit)
+void cUIState::setExplicit(bool isExplicit)
 {
     mAttrState = (int) (((mAttrState) & ~0x40) | ((isExplicit & 1) << 6));
 }
@@ -2916,7 +2916,7 @@ INCLUDE_ASM("ui/uivector", cUIState_isPendingDelete);
  *
  * @return 1 when set, else 0
  */
-int cUIState::isPendingDelete()
+int cUIState::isPendingDelete() const
 {
     int pendingBits = mAttrState >> 7;
     return pendingBits & 1;
@@ -2930,7 +2930,7 @@ INCLUDE_ASM("ui/uivector", cUIState_setPendingDelete);
  *
  * @param pendingDelete  1 to set the flag, 0 to clear it
  */
-void cUIState::setPendingDelete(int pendingDelete)
+void cUIState::setPendingDelete(bool pendingDelete)
 {
     mAttrState = (int) (((mAttrState) & ~0x80) | ((pendingDelete & 1) << 7));
 }
@@ -2943,7 +2943,7 @@ INCLUDE_ASM("ui/uivector", cUIState_hasPopup);
  *
  * @return true when the count is non-zero, else false
  */
-bool cUIState::hasPopup()
+bool cUIState::hasPopup() const
 {
     return ((mAttrState) & 6) != 0;
 }
@@ -2956,7 +2956,7 @@ INCLUDE_ASM("ui/uivector", cUIState_numPopup);
  *
  * @return the popup count
  */
-int cUIState::numPopup()
+int cUIState::numPopup() const
 {
     return ((unsigned int) ((unsigned int)mAttrState) >> 1) & 3;
 }
@@ -2969,7 +2969,7 @@ INCLUDE_ASM("ui/uivector", cUIState_setHasPopup);
  *
  * @param popupCount  the count (0..3)
  */
-void cUIState::setHasPopup(int popupCount)
+void cUIState::setHasPopup(unsigned char popupCount)
 {
     mAttrState = (int) (((mAttrState) & ~6) | ((popupCount & 3) * 2));
 }
@@ -3011,7 +3011,7 @@ INCLUDE_ASM("ui/uivector", cUIState_isPopup);
  *
  * @return 1 for a popup, else 0
  */
-int cUIState::isPopup()
+int cUIState::isPopup() const
 {
     return (mAttrState) & 1;
 }
@@ -3024,7 +3024,7 @@ INCLUDE_ASM("ui/uivector", cUIState_setPopup);
  *
  * @param isPopup  1 to mark the state as a popup, 0 not to
  */
-void cUIState::setPopup(int isPopup)
+void cUIState::setPopup(bool isPopup)
 {
     mAttrState = (int) (((mAttrState) & ~1) | (isPopup & 1));
 }
@@ -3037,7 +3037,7 @@ INCLUDE_ASM("ui/uivector", cUIState_isVisible);
  *
  * @return 1 when visible, else 0
  */
-int cUIState::isVisible()
+int cUIState::isVisible() const
 {
     return ((int) (mAttrState) >> 3) & 1;
 }
@@ -3050,7 +3050,7 @@ INCLUDE_ASM("ui/uivector", cUIState_setVisible);
  *
  * @param visible  1 to show the state, 0 to hide it
  */
-void cUIState::setVisible(int visible)
+void cUIState::setVisible(bool visible)
 {
     mAttrState = (int) (((mAttrState) & ~8) | ((visible & 1) * 8));
 }
@@ -3076,7 +3076,7 @@ INCLUDE_ASM("ui/uivector", cUIState_onGainTransition__FPv);
  *
  * @return always 0
  */
-bool cUIState::onGainTransition(int)
+bool cUIState::onGainTransition(bool)
 {
     return false;
 }
@@ -3193,7 +3193,7 @@ INCLUDE_ASM("ui/uivector", cUIState_setUserNum);
  *
  * @param userNum  the user number (-1 for none)
  */
-void cUIState::setUserNum(signed char userNum)
+void cUIState::setUserNum(char userNum)
 {
     mUserNum = userNum;
 }
@@ -3206,7 +3206,7 @@ INCLUDE_ASM("ui/uivector", cUIState_getUserNum);
  *
  * @return mUserNum
  */
-signed char cUIState::getUserNum()
+signed char cUIState::getUserNum() const
 {
     return (mUserNum);
 }
@@ -3438,7 +3438,7 @@ INCLUDE_ASM("ui/uivector", cUIScreen_getHashName);
  *
  * @return the record's hash name
  */
-int cUIScreen::getHashName()
+int cUIScreen::getHashName() const
 {
     return *((int*)mpScreenHeader);
 }
@@ -3466,7 +3466,7 @@ INCLUDE_ASM("ui/uivector", cUIScreen_hasFocus);
  *
  * @return 1 when focused, else 0
  */
-int cUIScreen::hasFocus()
+int cUIScreen::hasFocus() const
 {
     return (mAttrScreen) & 1;
 }
@@ -3479,7 +3479,7 @@ INCLUDE_ASM("ui/uivector", cUIScreen_setFocus);
  *
  * @param focused  non-zero to give the screen focus
  */
-void cUIScreen::setFocus(int focused)
+void cUIScreen::setFocus(bool focused)
 {
     mAttrScreen = (int) (((mAttrScreen) & ~1) | (focused != 0));
 }
@@ -3519,7 +3519,7 @@ INCLUDE_ASM("ui/uivector", cUIScreen_setVisible);
  *
  * @param enable  non-zero to show (On Tour b)
  */
-void cUIScreen::setVisible(int enable)
+void cUIScreen::setVisible(bool enable)
 {
     mRootGroup.mAttr.mVisible = enable != 0;
 }
@@ -3532,7 +3532,7 @@ INCLUDE_ASM("ui/uivector", cUIScreen_isVisible);
  *
  * @return 1 when visible, else 0
  */
-bool cUIScreen::isVisible()
+bool cUIScreen::isVisible() const
 {
     return mRootGroup.mAttr.mVisible;
 }
@@ -3639,7 +3639,7 @@ INCLUDE_ASM("ui/uivector", cUIText_setFontIndex);
  *
  * @param fontIndex  the font index (0..3)
  */
-void cUIText::setFontIndex(int fontIndex)
+void cUIText::setFontIndex(unsigned char fontIndex)
 {
     mAttrText.mFont = fontIndex;
 }
@@ -3652,7 +3652,7 @@ INCLUDE_ASM("ui/uivector", cUIText_hasShadow);
  *
  * @return 1 when shadowed, else 0
  */
-bool cUIText::hasShadow()
+bool cUIText::hasShadow() const
 {
     return mAttrText.mShadow;
 }
@@ -3665,7 +3665,7 @@ INCLUDE_ASM("ui/uivector", cUIText_isUnicode);
  *
  * @return 1 for Unicode, else 0
  */
-bool cUIText::isUnicode()
+bool cUIText::isUnicode() const
 {
     return mAttrText.mUnicode;
 }
@@ -3679,7 +3679,7 @@ INCLUDE_ASM("ui/uivector", cUIText_getUseStaticColour);
  *
  * @return 1 when set, else 0
  */
-bool cUIText::getUseStaticColour()
+bool cUIText::getUseStaticColour() const
 {
     return mAttrText.mStaticColour;
 }
@@ -3693,7 +3693,7 @@ INCLUDE_ASM("ui/uivector", cUIText_getUseDisabledColour);
  *
  * @return 1 when set, else 0
  */
-bool cUIText::getUseDisabledColour()
+bool cUIText::getUseDisabledColour() const
 {
     return mAttrText.mDisabledColour;
 }
@@ -3706,7 +3706,7 @@ INCLUDE_ASM("ui/uivector", cUIText_isEllipses);
  *
  * @return 1 when set, else 0
  */
-bool cUIText::isEllipses()
+bool cUIText::isEllipses() const
 {
     return mAttrText.mEllipses;
 }
@@ -3720,7 +3720,7 @@ INCLUDE_ASM("ui/uivector", cUIText_setShadow);
  *
  * @param enable  nonzero sets the bit, 0 clears it
  */
-void cUIText::setShadow(int enable)
+void cUIText::setShadow(bool enable)
 {
     mAttrText.mShadow = enable != 0;
 }
@@ -3734,7 +3734,7 @@ INCLUDE_ASM("ui/uivector", cUIText_setUnicode);
  *
  * @param enable  nonzero sets the bit, 0 clears it
  */
-void cUIText::setUnicode(int enable)
+void cUIText::setUnicode(bool enable)
 {
     mAttrText.mUnicode = enable != 0;
 }
@@ -3764,7 +3764,7 @@ INCLUDE_ASM("ui/uivector", cUIText_setUseDisabledColour);
  *
  * @param enable  nonzero sets the bit, 0 clears it
  */
-void cUIText::setUseDisabledColour(int enable)
+void cUIText::setUseDisabledColour(bool enable)
 {
     mAttrText.mDisabledColour = enable != 0;
 }
@@ -3779,7 +3779,7 @@ INCLUDE_ASM("ui/uivector", cUIText_setEllipses);
  *
  * @param enable  nonzero sets the bit, 0 clears it
  */
-void cUIText::setEllipses(int enable)
+void cUIText::setEllipses(bool enable)
 {
     mAttrText.mEllipses = enable != 0;
 }
@@ -3819,7 +3819,7 @@ INCLUDE_ASM("ui/uivector", cUIText_getStringID);
  *
  * @return mStringID
  */
-int cUIText::getStringID()
+int cUIText::getStringID() const
 {
     return (mStringID);
 }
@@ -4136,7 +4136,7 @@ INCLUDE_ASM("ui/uivector", cUIProgress_getValue);
  *
  * @return mValue
  */
-int cUIProgress::getValue()
+int cUIProgress::getValue() const
 {
     return (mValue);
 }
@@ -4230,7 +4230,7 @@ INCLUDE_ASM("ui/uivector", cUISlider_getValue);
  *
  * @return mValue
  */
-int cUISlider::getValue()
+int cUISlider::getValue() const
 {
     return (mValue);
 }
@@ -4395,7 +4395,7 @@ INCLUDE_ASM("ui/uivector", cUITextScroll_setFontIndex);
  *
  * @param font  the font index (0..3)
  */
-void cUITextScroll::setFontIndex(int font)
+void cUITextScroll::setFontIndex(unsigned char font)
 {
     mAttrTextScroll.mFont = font;
 }
@@ -4408,7 +4408,7 @@ INCLUDE_ASM("ui/uivector", cUITextScroll_hasShadow);
  *
  * @return 1 when shadowed, else 0
  */
-bool cUITextScroll::hasShadow()
+bool cUITextScroll::hasShadow() const
 {
     return mAttrTextScroll.mShadow;
 }
@@ -4421,7 +4421,7 @@ INCLUDE_ASM("ui/uivector", cUITextScroll_isUnicode);
  *
  * @return 1 for Unicode, else 0
  */
-bool cUITextScroll::isUnicode()
+bool cUITextScroll::isUnicode() const
 {
     return mAttrTextScroll.mUnicode;
 }
@@ -4435,7 +4435,7 @@ INCLUDE_ASM("ui/uivector", cUITextScroll_setShadow);
  *
  * @param enable  non-zero to draw a shadow
  */
-void cUITextScroll::setShadow(int enable)
+void cUITextScroll::setShadow(bool enable)
 {
     mAttrTextScroll.mShadow = enable != 0;
 }
@@ -4449,7 +4449,7 @@ INCLUDE_ASM("ui/uivector", cUITextScroll_setUnicode);
  *
  * @param enable  non-zero when the text is UTF-16
  */
-void cUITextScroll::setUnicode(int enable)
+void cUITextScroll::setUnicode(bool enable)
 {
     mAttrTextScroll.mUnicode = enable != 0;
 }
@@ -4554,7 +4554,7 @@ INCLUDE_ASM("ui/uivector", cUITextScroll_isChatWindowMode);
  *
  * @return 1 in chat-window mode, else 0
  */
-bool cUITextScroll::isChatWindowMode()
+bool cUITextScroll::isChatWindowMode() const
 {
     return mAttrTextScroll.mMode;
 }

@@ -67,7 +67,7 @@ struct cUVScrollModifier {
     cUVScrollModifier(cBxReplayFrame* stream) __asm__("cUVScrollModifier_cUVScrollModifier1");
     void update() __asm__("cUVScrollModifier_update");
     void signal(int id, float value) __asm__("cUVScrollModifier_signal");
-    t4Matrix* getTextureMat(t4Matrix* mat) __asm__("cUVScrollModifier_getTextureMat");
+    t4Matrix* getTextureMat(t4Matrix& mat) const __asm__("cUVScrollModifier_getTextureMat");
     void writeToReplayFrame(cBxReplayFrame* obj) __asm__("cUVScrollModifier_writeToReplayFrame");
 };
 

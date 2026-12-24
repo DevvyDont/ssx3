@@ -36,6 +36,7 @@ struct cPadDevice;
 struct cReplayCache;
 
 union tControlCmd;
+struct cReplayFramePtr;
 
 class cPlayer : public cRiderHandler {
 public:
@@ -61,9 +62,9 @@ public:
 #endif /* RETAIL_VTABLES */
     ~cPlayer();
     // Overrides of cRiderHandler's virtuals (_vt$7cPlayer, cPlayer_vtbl slots 1-3).
-    virtual void getControlCmd(tControlCmd* cmd) __asm__("cPlayer_getControlCmd");
-    virtual void writeToReplayFrame(cBxReplayFrame* data) __asm__("cPlayer_writeToReplayFrame__FPv");
-    virtual void readFromReplayFrame(cBxReplayFrame* data) __asm__("cPlayer_readFromReplayFrame__FPv");
+    virtual void getControlCmd(tControlCmd& cmd) __asm__("cPlayer_getControlCmd");
+    virtual void writeToReplayFrame(cReplayFramePtr* data) __asm__("cPlayer_writeToReplayFrame__FPv");
+    virtual void readFromReplayFrame(cReplayFramePtr* data) __asm__("cPlayer_readFromReplayFrame__FPv");
     // Overrides of cRider's slots 16-20 (cPlayer_cRider_vtbl).
     virtual void vibrationReset() __asm__("cPlayer_vibrationReset__FPv");
     virtual void vibrationBump(float val) __asm__("cPlayer_vibrationBump");

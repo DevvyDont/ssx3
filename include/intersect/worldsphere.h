@@ -66,9 +66,9 @@ struct cWorldSphere : cWorldIntersectType {
         __asm__("cWorldSphere_IsInBoxTransformed");
 
     // Methods bound to their retail symbols by asm labels.
-    bool edgeSphereCollision(const t4Vector* vert0, const t4Vector* vert1, const t4Vector* vert2) const
+    bool edgeSphereCollision(const t4Vector& vert0, const t4Vector& vert1, const t4Vector& vert2) const
         __asm__("cWorldSphere_edgeSphereCollision");
-    bool isIntersectingPlane(const t4Vector* plane, const t4Vector* point, float* out) const
+    bool isIntersectingPlane(const t4Vector& plane, const t4Vector& point, float& out) const
         __asm__("cWorldSphere_isIntersectingPlane");
 };
 

@@ -552,7 +552,7 @@ extern int cHUDRadar_showRadarFlag;
  *
  * @param newValue  the new value
  */
-void cHUDRadar::ShowRadar(int newValue) {
+void cHUDRadar::ShowRadar(bool newValue) {
     cHUDRadar_showRadarFlag = newValue;
 }
 #endif
@@ -881,7 +881,7 @@ INCLUDE_ASM("fe/all_in_one_fe", cFont_textf2);
 void cFont::textf2(float x, float y, const char* fmt, ...) {
     va_list ap;
     va_start(ap, fmt);
-    vtextf(fmt, ap, x, y);
+    vtextf(x, y, fmt, ap);
     va_end(ap);
 }
 #endif
@@ -4007,7 +4007,7 @@ INCLUDE_ASM("fe/all_in_one_fe", cFont_centertextf_2);
 void cFont::centertextf2(float x, float y, const char* fmt, ...) {
     va_list ap;
     va_start(ap, fmt);
-    vcentertextf(fmt, ap, x, y);
+    vcentertextf(x, y, fmt, ap);
     va_end(ap);
 }
 #endif

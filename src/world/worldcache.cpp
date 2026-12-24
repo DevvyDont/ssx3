@@ -30,7 +30,7 @@ void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm
  * @param count      number of blocks
  * @param blockSize  size of each block in bytes
  */
-void cWorldBlockAllocator::init(int count, int blockSize)
+void cWorldBlockAllocator::init(unsigned int count, unsigned int blockSize)
 {
     m_uiBlockSize = blockSize;
     m_uiTotalBlocks = count;
@@ -101,9 +101,9 @@ INCLUDE_ASM("world/worldcache", cWorldBlockAllocator_releaseBlock__FPvT0);
  *
  * @param vitem  the tWorldMemBlock
  */
-void cWorldBlockAllocator::releaseBlock(void* vitem)
+void cWorldBlockAllocator::releaseBlock(tWorldMemBlock* vitem)
 {
-    tWorldMemBlock* item = (tWorldMemBlock*)vitem;
+    tWorldMemBlock* item = vitem;
     item->bActive = 0;
     item->pNext = m_pFreeBlocks;
     m_pFreeBlocks = item;
@@ -306,7 +306,7 @@ void* cSectionBlockAllocator_cSectionBlockAllocator(void* self, int section, int
  * blocktype)
  */
 // PORT: the section pointer is passed as int (the callee's mangled name is __FPvii).
-void cWorldMemoryMan::activateSectionMem(int index, int section)
+void cWorldMemoryMan::activateSectionMem(unsigned int index, int section)
 {
     void** mem = (void**)&m_pSectionAllocator;
     void** slot = &mem[index];
@@ -327,7 +327,7 @@ INCLUDE_ASM("world/worldcache", cWorldMemoryMan_deactivateSectionMem);
  *
  * @param i  the section id
  */
-void cWorldMemoryMan::deactivateSectionMem(int i)
+void cWorldMemoryMan::deactivateSectionMem(unsigned int i)
 {
     cSectionBlockAllocator** base = &m_pSectionAllocator[0];
     cSectionBlockAllocator** slot = base + i;
@@ -596,7 +596,7 @@ struct cWorldCacheTableNew : cWorldCacheTable {
  * @param i  the section ID (On Tour uiSectionID)
  * @param section  despite the name, the block memory type (On Tour eWorldBlockMemType blocktype)
  */
-void cWorldCache::activateSectionMem(int i, int section)
+void cWorldCache::activateSectionMem(unsigned int i, int section)
 {
     m_pWorldMemMan->activateSectionMem(i, section);
     m_pSectionCacheTable[i] = new ("SectionTable", 0, 0)
@@ -612,7 +612,7 @@ INCLUDE_ASM("world/worldcache", cWorldCache_deactivateSectionMem);
  *
  * @param i  the section ID (On Tour uiSectionID)
  */
-void cWorldCache::deactivateSectionMem(int i)
+void cWorldCache::deactivateSectionMem(unsigned int i)
 {
     m_pWorldMemMan->deactivateSectionMem(i);
     int* sectionTable = ((int*)m_pSectionCacheTable[i]);
@@ -720,7 +720,7 @@ INCLUDE_ASM("world/worldcache", cWorldCache_touchPage);
  * @param i  the hull page
  * @param priority  the page's priority
  */
-void cWorldCache::touchPage(int i, float priority)
+void cWorldCache::touchPage(unsigned int i, float priority)
 {
     m_HullPages[i].m_iTouchTick = cAppMan_TheAppMan->Tick;
     m_HullPages[i].m_fPriority = priority;
@@ -750,7 +750,7 @@ INCLUDE_ASM("world/worldcache", cWorldCache_flushPage);
  *
  * @param i  the hull page
  */
-void cWorldCache::flushPage(int i)
+void cWorldCache::flushPage(unsigned int i)
 {
     m_HullPages[i].m_bLock = 0;
     m_HullPages[i].m_iTouchTick = cAppMan_TheAppMan->Tick - m_iTouchStaleAge;
@@ -766,7 +766,7 @@ INCLUDE_ASM("world/worldcache", cWorldCache_setPageLock);
  * @param hullPage  the hull page
  * @param lock  the lock flag
  */
-void cWorldCache::setPageLock(int hullPage, int lock)
+void cWorldCache::setPageLock(unsigned int hullPage, bool lock)
 {
     m_HullPages[hullPage].m_bLock = lock;
 }
@@ -796,7 +796,7 @@ INCLUDE_ASM("world/worldcache", cWorldCache_purgePage);
  * @param cell  the page index (On Tour uiHullPage)
  */
 // Unloads a cache cell: reports each referenced object (kind, handle) to cWorldCache_removeBxStreamData, then frees the list.
-void cWorldCache::purgePage(int cell)
+void cWorldCache::purgePage(unsigned int cell)
 {
     cHullPage* list = m_HullPages[cell].mp_Page;
     tResourceID resHandle;
@@ -821,7 +821,7 @@ INCLUDE_ASM("world/worldcache", cWorldCache_isPageLoaded);
  * @param uiHullPage  the page index (On Tour uiHullPage)
  * @return true when loaded, otherwise false
  */
-bool cWorldCache::isPageLoaded(int uiHullPage)
+bool cWorldCache::isPageLoaded(unsigned int uiHullPage)
 {
     return m_HullPages[uiHullPage].m_State == kHullPage_Active;
 }
@@ -836,7 +836,7 @@ INCLUDE_ASM("world/worldcache", cWorldCache_isPageEmpty);
  * @param uiHullPage  the page index (On Tour uiHullPage)
  * @return true when empty, otherwise false
  */
-bool cWorldCache::isPageEmpty(int uiHullPage)
+bool cWorldCache::isPageEmpty(unsigned int uiHullPage)
 {
     return m_HullPages[uiHullPage].m_State == kHullPage_Empty;
 }
@@ -850,7 +850,7 @@ INCLUDE_ASM("world/worldcache", cWorldCache_signalPageLoadComplete);
  *
  * @param uiHullPage  the page index (On Tour uiHullPage)
  */
-void cWorldCache::signalPageLoadComplete(int uiHullPage)
+void cWorldCache::signalPageLoadComplete(unsigned int uiHullPage)
 {
     m_HullPages[uiHullPage].m_State = 3;
 }
@@ -1068,7 +1068,7 @@ static inline void release_8AA8(tWorldCacheDataTag* tag)
  *         failed
  */
 // Adds one stream data item (type, bank|id<<8) to a load list, allocating its storage on first use.
-void* cWorldCache::addBxStreamDataTest(int slot, int type, unsigned int key, int size)
+void* cWorldCache::addBxStreamDataTest(unsigned int slot, eBxStreamDataType type, unsigned int key, unsigned int size)
 {
     int bank = key & 0xFF;
     unsigned int id = key >> 8;
@@ -1192,7 +1192,7 @@ static inline char* release_8E20(tWorldCacheDataTag* tag)
  * @param type  the eBxStreamDataType
  * @param key  the tResourceID
  */
-void cWorldCache::removeBxStreamData(int cell, int type, tResourceID key)
+void cWorldCache::removeBxStreamData(unsigned int cell, int type, tResourceID key)
 {
     int bank = key.m_uiRID & 0xFF;
     unsigned int id = key.m_uiRID >> 8;
@@ -1229,7 +1229,7 @@ static inline char *conv_8F10(unsigned i) { if (i == 0) return 0; return refToPt
  * @param idx  the section id
  */
 // Sets flag 0x40 on every object listed for cell idx.
-void cWorldCache::activateSectionPatches(int idx)
+void cWorldCache::activateSectionPatches(unsigned int idx)
 {
     int n = mp_DataHeader->m_pSection[idx].m_iTable[1];
     cWorldCacheTable* list = m_pSectionCacheTable[idx];
@@ -1410,7 +1410,7 @@ void cWorldView::update()
             else
                 mp_WorldCache->activateSectionMem(i, 2);
             mp_WorldCache->touchPage(mp_Section[i].m_BSP.m_iGlobalHull, mp_SectionState[i].priority);
-            mp_WorldCache->setPageLock(mp_Section[i].m_BSP.m_iGlobalHull, 1);
+            mp_WorldCache->setPageLock(mp_Section[i].m_BSP.m_iGlobalHull, true);
             mp_SectionState[i].state = kSection_Loading;
             break;
         case kSection_Loading:
@@ -1563,16 +1563,16 @@ INCLUDE_ASM("world/worldcache", cWorldView_getFocus);
  * @param outT  receives the safe radius (On Tour fsafeRadius)
  * @return 1 when the focus is active and the radius positive, otherwise 0
  */
-int cWorldView::getFocus(int i, t4Vector* outPos, float* outT)
+int cWorldView::getFocus(int i, t4Vector& outPos, float& outT)
 {
     if (m_StreamFocus[i].m_bActive == 0) {
         return 0;
     }
     refreshStreamFocus(i);
     int valid = 1;
-    *outPos = m_StreamFocus[i].m_v4LoadPos;
+    outPos = m_StreamFocus[i].m_v4LoadPos;
     float safeRadius = m_StreamFocus[i].m_fSafeRadius - 0.5f;
-    *outT = safeRadius;
+    outT = safeRadius;
     if (!(safeRadius > 0.0f)) {
         valid = 0;
     }
@@ -1592,16 +1592,16 @@ INCLUDE_ASM("world/worldcache", cWorldView_getTestFocus);
  * @param outT  receives the test safe radius (On Tour fsafeRadius)
  * @return 1 when the focus is active and the radius positive, otherwise 0
  */
-int cWorldView::getTestFocus(int i, t4Vector* outPos, float* outT)
+int cWorldView::getTestFocus(int i, t4Vector& outPos, float& outT)
 {
     if (m_StreamFocus[i].m_bActive == 0) {
         return 0;
     }
     refreshStreamFocus(i);
     int valid = 1;
-    *outPos = m_StreamFocus[i].m_v4LoadPos;
+    outPos = m_StreamFocus[i].m_v4LoadPos;
     float safeRadius = m_StreamFocus[i].m_fSafeTestRadius - 0.5f;
-    *outT = safeRadius;
+    outT = safeRadius;
     if (!(safeRadius > 0.0f)) {
         valid = 0;
     }

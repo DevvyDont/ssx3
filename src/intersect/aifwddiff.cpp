@@ -70,9 +70,9 @@ static inline int cAIFwdDiffCache_GetFwdDiff_less(unsigned int a, unsigned int b
  * @param src  the terrain patch record (On Tour const tPatchRecord&)
  * @param out  receives the cache node (On Tour ppFwdDiff)
  */
-void cAIFwdDiffCache::GetFwdDiff(tPatchRecord* src, tAIFwdDiff** out)
+void cAIFwdDiffCache::GetFwdDiff(const tPatchRecord& src, tAIFwdDiff** out)
 {
-    unsigned int key = src->m_RID;
+    unsigned int key = src.m_RID;
     tAIFwdDiff* n = mPatchHash[key % mHashSize];
     while (n != 0 && !cAIFwdDiffCache_GetFwdDiff_less(key, n->mKey)) {
         if (n->mKey == key) {
@@ -185,7 +185,7 @@ void cAIFwdDiffCache::AddToHash(tAIFwdDiff* node)
 //100%
 INCLUDE_ASM("intersect/aifwddiff", cAIFwdDiffCache_TesselatePatch);
 #ifdef SKIP_ASM
-extern "C" void vu0_runProgramWithMatrices(void* t, void* a);
+extern "C" void vu0_runProgramWithMatrices(void* t, const void* a);
 extern "C" void cAIFwdDiffCache_InitializeCache(cAIFwdDiffCache* self, tAIFwdDiff* a);
 extern "C" void vu0_waitReadVi1(void* t);
 extern "C" void vu0_readDataMemory(void* t, void* a);
@@ -203,10 +203,10 @@ extern sGp2930 vu0_context; // placeholder: target is a raw $gp+0x2930 reference
  * @param patch  the terrain patch record (On Tour const tPatchRecord&)
  * @param fwdDiff  the cache node to fill (On Tour node)
  */
-void cAIFwdDiffCache::TesselatePatch(tPatchRecord* patch, tAIFwdDiff* fwdDiff)
+void cAIFwdDiffCache::TesselatePatch(const tPatchRecord& patch, tAIFwdDiff* fwdDiff)
 {
     sGp2930* patchEval = &vu0_context;
-    vu0_runProgramWithMatrices(patchEval, patch->m_fBm0);
+    vu0_runProgramWithMatrices(patchEval, patch.m_fBm0);
     InitializeCache(fwdDiff);
     vu0_waitReadVi1(patchEval);
     vu0_readDataMemory(patchEval, fwdDiff->mVertex);
@@ -355,7 +355,7 @@ extern "C" int SphereTree_isSphereCollision(void* self, void* pos, float radius,
  * @param outContact  out: the contact point (On Tour loc)
  * @return true on contact, else false
  */
-bool bxSphereTree::IsRiderTreeCollision(cRiderSphereTree* shape, int outPush, int outContact)
+bool bxSphereTree::IsRiderTreeCollision(const cRiderSphereTree* shape, int outPush, int outContact)
 {
     tSphTreeInfo* tree = treeInfo;
     if (tree->isCompressed != 0) {
@@ -399,7 +399,7 @@ INCLUDE_ASM("intersect/aifwddiff", bxSphereTree_Is2SidedTriCollision);
  * @return 1 on contact
  */
 int bxSphereTree::Is2SidedTriCollision(t4Vector* point1, t4Vector* point2, t4Vector* point3, t4Vector* dir,
-                                       t4Vector* overlap, t4Vector* loc)
+                                       t4Vector& overlap, t4Vector& loc)
 {
     float dot;
     {
@@ -970,8 +970,8 @@ extern t4Vector t4vect_ZAxis;
  * @param margin  the sphere's radius (On Tour rad)
  * @return true when a face was found, else false
  */
-extern "C" bool gIsBoxSphereInt(t4Vector* mn, t4Vector* mx, t4Vector* point, t4Vector* hp, t4Vector* nrm,
-                                float* outDist, float margin)
+extern "C" bool gIsBoxSphereInt(const t4Vector* mn, const t4Vector* mx, const t4Vector* point, t4Vector* hp,
+                                t4Vector* nrm, float* outDist, float margin)
 {
     *outDist = 1e30f;
     if (mn->y <= point->y && point->y <= mx->y && point->z >= mn->z && point->z <= mx->z) {

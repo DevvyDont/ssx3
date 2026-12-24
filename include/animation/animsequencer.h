@@ -126,7 +126,7 @@ struct cAnimSequence {
     // Methods bound to their retail symbols by asm labels.
     void fadeWeight(float targetWeight, float time) __asm__("cAnimSequence_fadeWeight__FP13cAnimSequenceff");
     void fadeOutAndExpire(float time) __asm__("cAnimSequence_fadeOutAndExpire");
-    void addTrigger(int key, float weight) __asm__("cAnimSequence_addTrigger");
+    void addTrigger(float weight, int key) __asm__("cAnimSequence_addTrigger");
     void addEndTrigger(int key) __asm__("cAnimSequence_addEndTrigger");
     void removeTrigger(int id, float time) __asm__("cAnimSequence_removeTrigger");
     void removeEndTrigger(int key) __asm__("cAnimSequence_removeEndTrigger");

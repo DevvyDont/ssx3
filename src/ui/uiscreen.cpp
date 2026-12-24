@@ -187,7 +187,7 @@ INCLUDE_ASM("ui/uiscreen", cUIScreen_getFrameByLabel__FP9cUIScreeni);
  * @param label  the label's hash (On Tour hashname)
  * @return the frame number, or kNoFrame (0xFFFF) when the label is not found
  */
-unsigned short cUIScreen::getFrameByLabel(int label)
+unsigned short cUIScreen::getFrameByLabel(unsigned int label)
 {
     tUIKeyframeBlock* list = mpKeyframeBlock;
     // ORIGINAL-PTR: the frames follow the block's count and are variable-length records (each mByteSize bytes)
@@ -399,7 +399,7 @@ INCLUDE_ASM("ui/uiscreen", cUIScreen_parseKeyframePause);
  * @param pKCP  the command (On Tour pKCP)
  * @param pThread  the animation thread being played (On Tour pThread)
  */
-void cUIScreen::parseKeyframePause(void* pFrame, void* pKCP, cUIThread* pThread)
+void cUIScreen::parseKeyframePause(tUIFrameHeader* pFrame, tUIKCPBase* pKCP, cUIThread* pThread)
 {
     *(unsigned int*)&pThread->mStopFrameNumber &= 0xFEFFFFFFU;
 }
@@ -415,7 +415,7 @@ INCLUDE_ASM("ui/uiscreen", cUIScreen_parseKeyframeJump);
  * @param pKCP  the jump command; its label hash is mFrameHashName
  * @param pThread  the thread to move
  */
-void cUIScreen::parseKeyframeJump(void* pFrame, tUIKCPKeyframeJump* pKCP, cUIThread* pThread)
+void cUIScreen::parseKeyframeJump(tUIFrameHeader* pFrame, tUIKCPKeyframeJump* pKCP, cUIThread* pThread)
 {
     // ORIGINAL-PTR: the frames follow the block's count and are variable-length records (each mByteSize bytes)
     tUIFrameHeader* entry = (tUIFrameHeader*)(mpKeyframeBlock + 1);
@@ -472,7 +472,7 @@ extern "C" void cUIThing_playAnimation(void* self, void* anim, unsigned char mod
  */
 void cUIScreen::parseObjectAnim(tUIFrameHeader* pFrame, tUIKCPObjectAnimate* msg)
 {
-    void* obj = getObjectByHashName((int)msg->mObjectHashID);
+    void* obj = getObjectByHashName(msg->mObjectHashID);
     if (obj != 0) {
         void* anim = mpState->mpEngine->mAnimBank.getAnimationByHashName((int)msg->mAnimationID);
         if (anim != 0) {
@@ -613,7 +613,7 @@ INCLUDE_ASM("ui/uiscreen", cUIScreen_parseScreenEnd);
  * @param pKCP  the command (On Tour pKCP)
  * @param pThread  the animation thread being played (On Tour pThread)
  */
-void cUIScreen::parseScreenEnd(void* pFrame, void* pKCP, cUIThread* pThread)
+void cUIScreen::parseScreenEnd(tUIFrameHeader* pFrame, tUIKCPBase* pKCP, cUIThread* pThread)
 {
     *(unsigned int*)&pThread->mStopFrameNumber &= 0xFEFFFFFFU;
     cUIState* state = mpState;
@@ -1077,7 +1077,7 @@ INCLUDE_ASM("ui/uiscreen", cUIScreen_getObjectByHashName);
  * @param hash  the name's hash (On Tour hashname)
  * @return the widget, or 0
  */
-cUIThing* cUIScreen::getObjectByHashName(int hash)
+cUIThing* cUIScreen::getObjectByHashName(unsigned int hash)
 {
     cUIThing** objs = mppObjectList;
     if (objs != 0) {
@@ -1202,7 +1202,7 @@ void cUIScrollBar::setValues(int pos, int visible, int total)
     t3Vector nsize;
     mpObjBackground->getSize(&tsize);
     mpObjKnob->getSize(&nsize);
-    setScrollVisibile(1);
+    setScrollVisibile(true);
     if (mNumValues != 0) {
         if (mAttr.isVertical()) {
             float posRatio = (float)mValue / (float)mNumValues;
@@ -1235,7 +1235,7 @@ void cUIScrollBar::setValues(int pos, int visible, int total)
     if (nsize.y == tsize.y) {
         switch (meHideState) {
         case eScrollBarHide_All:
-            setScrollVisibile(0);
+            setScrollVisibile(false);
             break;
         case eScrollBarHide_Slider_HArrows:
             if (mpUpArrow != 0)
@@ -1272,7 +1272,7 @@ INCLUDE_ASM("ui/uiscreen", cUIScrollBar_setScrollVisibile);
  *
  * @param bVisible  nonzero to show (On Tour bool bVisible)
  */
-void cUIScrollBar::setScrollVisibile(int bVisible)
+void cUIScrollBar::setScrollVisibile(bool bVisible)
 {
     cUIThing* element = mpUpArrow;
     if (element != 0) {
@@ -1780,7 +1780,7 @@ INCLUDE_ASM("ui/uiscreen", cUIState_addScreen);
  *
  * @param node  the screen to add (On Tour cUIScreen* pScreen)
  */
-void cUIState::addScreen(cListNode* node)
+void cUIState::addScreen(cUIScreen* node)
 {
     mScreens.addToEnd(node);
 }

@@ -276,7 +276,7 @@ INCLUDE_ASM("ai/all_in_one_ai_end", cPlaybackMan_isRecord);
  *
  * @return true when the mode is kRecord
  */
-bool cPlaybackMan::isRecord()
+bool cPlaybackMan::isRecord() const
 {
     return State == kRecord;
 }

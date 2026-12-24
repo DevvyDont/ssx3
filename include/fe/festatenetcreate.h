@@ -89,7 +89,7 @@ struct cFEStateCreateStep1 : public cFEStateNet {
     virtual ~cFEStateCreateStep1();   // g++'s own symbol _$_19cFEStateCreateStep1 (the retail label renamed)
     virtual void onPopupEvent(cUIState*pPopup, unsigned int Event) __asm__("cFEStateCreateStep1_onPopupEvent");
     virtual void onCreateScreen() __asm__("cFEStateCreateStep1_onCreateScreen");
-    virtual bool onGainTransition(int bFirstTime) __asm__("cFEStateCreateStep1_onGainTransition");
+    virtual bool onGainTransition(bool bFirstTime) __asm__("cFEStateCreateStep1_onGainTransition");
     virtual void onUpdate() __asm__("cFEStateCreateStep1_onUpdate__FPv");
     virtual void onWidgetEvent(cUIThing* w, unsigned int msg) __asm__("cFEStateCreateStep1_onWidgetEvent");
     virtual void onWidgetCreate(cUIThing* pWidget) __asm__("cFEStateCreateStep1_onWidgetCreate");

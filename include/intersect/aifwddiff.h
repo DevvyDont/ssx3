@@ -27,10 +27,10 @@ struct cAIFwdDiffCache {
 
     // Methods bound to their retail symbols by asm labels.
     void Init(int n) __asm__("cAIFwdDiffCache_Init");
-    void GetFwdDiff(tPatchRecord* src, tAIFwdDiff** out) __asm__("cAIFwdDiffCache_GetFwdDiff");
+    void GetFwdDiff(const tPatchRecord& src, tAIFwdDiff** out) __asm__("cAIFwdDiffCache_GetFwdDiff");
     void AddToHash(tAIFwdDiff* node) __asm__("cAIFwdDiffCache_AddToHash");
     void MoveToAgeQueueTail(tAIFwdDiff* node) __asm__("cAIFwdDiffCache_MoveToAgeQueueTail");
-    void TesselatePatch(tPatchRecord* patch, tAIFwdDiff* fwdDiff) __asm__("cAIFwdDiffCache_TesselatePatch");
+    void TesselatePatch(const tPatchRecord& patch, tAIFwdDiff* fwdDiff) __asm__("cAIFwdDiffCache_TesselatePatch");
     void InitializeCache(tAIFwdDiff* patch) __asm__("cAIFwdDiffCache_InitializeCache");
     void RemoveFromHash(tAIFwdDiff* node) __asm__("cAIFwdDiffCache_RemoveFromHash");
 

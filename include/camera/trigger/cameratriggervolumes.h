@@ -90,8 +90,8 @@ struct cCTVolume : cCTObject {
 
     // The cCTVolume virtuals (slots 6-8; 6 and 7 are __pure_virtual in cCTVolume_vtbl).
     virtual tBoundBox boundBox() = 0;
-    virtual bool containsPoint(t4Vector* point) = 0;
-    virtual t4Vector getBoundaryPointClosestTo(t4Vector* pos, float step)
+    virtual bool containsPoint(const t4Vector& point) = 0;
+    virtual t4Vector getBoundaryPointClosestTo(const t4Vector& pos, float step)
         __asm__("cCTVolume_getBoundaryPointClosestTo");
 #if !RETAIL_VTABLES
     cCTVolume() __asm__("cCTVolume_cCTVolume");    // host only; the volumes' constructors run it
@@ -113,7 +113,7 @@ struct cCTVolumeEllipse : cCTVolume {
 
     // The cCTVolume virtuals it implements (cCTVolumeEllipse_vtbl slots 6 and 7).
     virtual tBoundBox boundBox() __asm__("cCTVolumeEllipse_boundBox");
-    virtual bool containsPoint(t4Vector* point) __asm__("cCTVolumeEllipse_containsPoint");
+    virtual bool containsPoint(const t4Vector& point) __asm__("cCTVolumeEllipse_containsPoint");
 #if !RETAIL_VTABLES
     cCTVolumeEllipse();        // host only (the factories build it inline on the PS2)
 #endif /* !RETAIL_VTABLES */
@@ -129,7 +129,7 @@ RETAIL_VTABLE_ALIAS("_vt$16cCTVolumeEllipse", "cCTVolumeEllipse_vtbl")
 struct cCTVolumeBox : cCTVolume {
     // The cCTVolume virtuals it implements (cCTVolumeBox_vtbl slots 6 and 7).
     virtual tBoundBox boundBox() __asm__("cCTVolumeBox_boundBox");
-    virtual bool containsPoint(t4Vector* point) __asm__("cCTVolumeBox_containsPoint");
+    virtual bool containsPoint(const t4Vector& point) __asm__("cCTVolumeBox_containsPoint");
 #if !RETAIL_VTABLES
     cCTVolumeBox();            // host only (the factories build it inline on the PS2)
 #endif /* !RETAIL_VTABLES */
@@ -151,7 +151,7 @@ struct cCTBoundObj : cCTObject {
                                 //      [U] createChaseAlgorithmBlend: 2 = line
 
     // Slot 6: moves @p point onto (or into) the bound shape. [U] cBoundedAlgorithm_update / _snap call it.
-    virtual void limitPoint(t4Vector* point) = 0;
+    virtual void limitPoint(t4Vector& point) = 0;
 };
 
 CHECK_OFFSET(cCTBoundObj, Type, 0x28);
@@ -164,7 +164,7 @@ struct cCTBoundObjEllipse : cCTBoundObj {
     // inherited (0x00-0x2B): Pos, Heading / Pitch / Roll, Scale, the vptr, Type ([R] 0, sw $0)
 
     // The cCTBoundObj virtual (cCTBoundObjEllipse_vtbl slot 6).
-    virtual void limitPoint(t4Vector* point) __asm__("cCTBoundObjEllipse_limitPoint");
+    virtual void limitPoint(t4Vector& point) __asm__("cCTBoundObjEllipse_limitPoint");
 #if !RETAIL_VTABLES
     cCTBoundObjEllipse();      // host only (the factories build it inline on the PS2)
 #endif /* !RETAIL_VTABLES */
@@ -178,7 +178,7 @@ RETAIL_VTABLE_ALIAS("_vt$18cCTBoundObjEllipse", "cCTBoundObjEllipse_vtbl")
 // (camera/trigger/cameratriggerman) is a C function on a view of the object on the PS2, the member on the host.
 struct cCTBoundObjBox : cCTBoundObj {
     // The cCTBoundObj virtual (cCTBoundObjBox_vtbl slot 6).
-    virtual void limitPoint(t4Vector* point) __asm__("cCTBoundObjBox_limitPoint");
+    virtual void limitPoint(t4Vector& point) __asm__("cCTBoundObjBox_limitPoint");
 #if !RETAIL_VTABLES
     cCTBoundObjBox();          // host only (the factories build it inline on the PS2)
 #endif /* !RETAIL_VTABLES */
@@ -197,7 +197,7 @@ struct cCTBoundObjLine : cCTBoundObj {
                                 //      Point[1] (0x38/0x3C/0x40)
 
     // The cCTBoundObj virtual (cCTBoundObjLine_vtbl slot 6).
-    virtual void limitPoint(t4Vector* point) __asm__("cCTBoundObjLine_limitPoint");
+    virtual void limitPoint(t4Vector& point) __asm__("cCTBoundObjLine_limitPoint");
 
     // The line's end points Point[0] / Point[1] in world space (the bound object's transform applied).
     sCtmV worldPoint1() __asm__("cCTBoundObjLine_worldPoint1");
@@ -215,7 +215,7 @@ RETAIL_VTABLE_ALIAS("_vt$15cCTBoundObjLine", "cCTBoundObjLine_vtbl")
 // [R] get_camboundobj: cMemMan_alloc(0x2C, "Camera Point BoundObj"), Type 3.
 struct cCTBoundObjPoint : cCTBoundObj {
     // The cCTBoundObj virtual (cCTBoundObjPoint_vtbl slot 6).
-    virtual void limitPoint(t4Vector* point) __asm__("cCTBoundObjPoint_limitPoint");
+    virtual void limitPoint(t4Vector& point) __asm__("cCTBoundObjPoint_limitPoint");
 #if !RETAIL_VTABLES
     cCTBoundObjPoint();        // host only (the factories build it inline on the PS2)
 #endif /* !RETAIL_VTABLES */

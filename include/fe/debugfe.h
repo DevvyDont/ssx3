@@ -33,6 +33,7 @@
 #include "util/menusys.h" // cMenuSys (cDebugLobbyScreen::mMenuSys)
 #include "fe/backgroundman.h" // cBackgroundMan (cDebugMenuScreen)
 #include "fe/debuglobbymenus.h" // the debug lobby menus (cDebugLobbyScreen)
+#include "be/begamemode.h"
 
 struct cFont;
 
@@ -170,11 +171,11 @@ struct cTrackFileMan {
     int getPrevWCBAMStartLocation(int i) __asm__("cTrackFileMan_getPrevWCBAMStartLocation");
     void scanTrackIndex(const char* file) __asm__("cTrackFileMan_scanTrackIndex");
     void scanLocations() __asm__("cTrackFileMan_scanLocations");
-    int checkLocation(char* name, char* tag) __asm__("cTrackFileMan_checkLocation");
+    int checkLocation(const char* name, const char* tag) __asm__("cTrackFileMan_checkLocation");
     int checkLocation1(int n, void* namesp, char* tag) __asm__("cTrackFileMan_checkLocation1");
     int getNextLocation(int start, void* key) __asm__("cTrackFileMan_getNextLocation");
     int getPrevLocation(int start, void* key) __asm__("cTrackFileMan_getPrevLocation");
-    bool legalTrackMode(int idx, int kind) __asm__("cTrackFileMan_legalTrackMode");
+    bool legalTrackMode(int idx, eBEGameMode kind) __asm__("cTrackFileMan_legalTrackMode");
 };
 CHECK_OFFSET(cTrackFileMan, NumLocations, 0x0);
 CHECK_OFFSET(cTrackFileMan, LocationInfo, 0x4);

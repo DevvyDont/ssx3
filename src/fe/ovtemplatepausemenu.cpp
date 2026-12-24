@@ -140,7 +140,7 @@ extern char str_pct_s_group[];
  *
  * @return 0
  */
-bool cOVTemplate_PauseMenu::onGainTransition(int)
+bool cOVTemplate_PauseMenu::onGainTransition(bool)
 {
     char buf[64];
     if (mMoveIcons != 0) {
@@ -284,7 +284,7 @@ void cOVTemplate_PauseMenu::onUpdate()
         go = 1;
     if (!go)
         return;
-    cGameComm_mGameComm->sendPauseCmd(0);
+    cGameComm_mGameComm->sendPauseCmd(false);
     cGameComm* comm = cGameComm_mGameComm;
     comm->mPauseTimeout = -1;
     comm->mOverlayTimeout = -1;
@@ -348,7 +348,7 @@ extern "C" void cOVStateManager_removePDATemplate(void);
 extern "C" void cOVStateManager_triggerOverlay(int cmd);
 extern "C" void* cFEStateAudioOptions_cFEStateAudioOptions(void* mem, void* owner, int a2, int a3);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern "C" void cOVTemplate_PauseMenu_setPDAIconColor(cOVTemplate_PauseMenu* self, int idx, int on);
+extern "C" void cOVTemplate_PauseMenu_setPDAIconColor(cOVTemplate_PauseMenu* self, int idx, bool on);
 extern int cPauseState_Flags;
 extern int cPauseState_StackIdx;
 extern int cPauseState_Stack[];
@@ -367,7 +367,7 @@ extern cUISoundInterface gUISoundNull;
 static inline void stopReplay_PMWE()
 {
     if (cGameComm_mGameComm != 0) {
-        cGameComm_mGameComm->sendPauseCmd(0);
+        cGameComm_mGameComm->sendPauseCmd(false);
         cGameComm* gameComm = cGameComm_mGameComm;
         gameComm->mPauseTimeout = -1;
         gameComm->mOverlayTimeout = -1;
@@ -430,7 +430,7 @@ void cOVTemplate_PauseMenu::onWidgetEvent(cUIThing* pWidget, unsigned int event)
             char* popup = (char*)new ("cFEStateAudioOptions", 0, 0) cFEStateAudioOptions(owner, 0, 0);
 #endif /* RETAIL_VTABLES */
             *(int*)(popup + 0x1C) = (*(int*)(popup + 0x1C) & ~0x3F00) | 0x100;
-            owner->mStateStack.pushSpecial((cUIState*)popup, 0, 0);
+            owner->mStateStack.pushSpecial((cUIState*)popup, false, false);
             break;
         }
         case 5:
@@ -478,7 +478,7 @@ void cOVTemplate_PauseMenu::onWidgetEvent(cUIThing* pWidget, unsigned int event)
             else
                 pWidget->setColour(cOVTemplate_PauseMenu_selectedLockedColour);
             if (mScreenExiting == 0)
-                setPDAIconColor(pWidget->mMiscData, 1);
+                setPDAIconColor(pWidget->mMiscData, true);
         }
         cUIText* text = (cUIText*)mpPauseScreen->getObjectByHashName(GetHashValue32("help0"));
         if (text != 0) {
@@ -496,7 +496,7 @@ void cOVTemplate_PauseMenu::onWidgetEvent(cUIThing* pWidget, unsigned int event)
         else
             pWidget->setColour(cOVTemplate_PauseMenu_lockedColour);
         if (mScreenExiting == 0)
-            setPDAIconColor(pWidget->mMiscData, 0);
+            setPDAIconColor(pWidget->mMiscData, false);
         break;
     case cUIState::kONSTART:
     case cUIState::kONSELECT:
@@ -536,7 +536,7 @@ extern char* gMenuItemIcons[];
  * @param idx  the option (On Tour type), indexing the icon names
  * @param on  nonzero for focus (On Tour focus)
  */
-void cOVTemplate_PauseMenu::setPDAIconColor(int idx, int on)
+void cOVTemplate_PauseMenu::setPDAIconColor(int idx, bool on)
 {
     char buf[64];
     if (on) {

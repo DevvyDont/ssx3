@@ -12,6 +12,7 @@
 
 #include "layout.h"
 #include "ui/uithing.h"
+#include "path/pathstarttype.h"
 
 struct cAIPath;
 struct cTrackPath;
@@ -58,19 +59,19 @@ struct cPathSys {
     void purgePaths() __asm__("cPathSys_purgePaths");
     cTrackPath* getTrackPath(int pathIndex) __asm__("cPathSys_getTrackPath");
     cAIPath* getAIPath(int index) __asm__("cPathSys_getAIPath");
-    int getNearAIPaths(float* pos, cAIPath** pathList, int maxListLen, int onlyResetPaths)
+    int getNearAIPaths(float* pos, cAIPath** pathList, int maxListLen, bool onlyResetPaths)
         __asm__("cPathSys_getNearAIPaths");
     int getNearTrackPaths(float* pos, cTrackPath** out, int max) __asm__("cPathSys_getNearTrackPaths");
     int loadTrackPaths(char* data) __asm__("cPathSys_loadTrackPaths");
     int loadAIPaths(char* data) __asm__("cPathSys_loadAIPaths");
-    int getTrackPathIndex(cTrackPath* entry) __asm__("cPathSys_getTrackPathIndex");
-    int getAIPathIndex(cAIPath* entry) __asm__("cPathSys_getAIPathIndex");
-    bool isStartpoint(int type, int startpointId) __asm__("cPathSys_isStartpoint");
+    int getTrackPathIndex(const cTrackPath* entry) const __asm__("cPathSys_getTrackPathIndex");
+    int getAIPathIndex(const cAIPath* entry) const __asm__("cPathSys_getAIPathIndex");
+    bool isStartpoint(tPathStartType type, int startpointId) const __asm__("cPathSys_isStartpoint");
     tPathStartpoint* getStartpointByIndex(int index) __asm__("cPathSys_getStartpointByIndex");
     int loadCheckpoints(char* cursor) __asm__("cPathSys_loadCheckpoints");
     int loadStartpoints(char* cursor) __asm__("cPathSys_loadStartpoints");
     void removeInjectedPathFile() __asm__("cPathSys_removeInjectedPathFile__FPv");
-    int getNearResetPaths(void* position, void** out, int maxOut) __asm__("cPathSys_getNearResetPaths__FPv");
+    int getNearResetPaths(const t4Vector& position, void** out, int maxOut) __asm__("cPathSys_getNearResetPaths__FPv");
 };
 
 CHECK_OFFSET(cPathSys, NumStartpoints, 0x000);
@@ -83,16 +84,6 @@ CHECK_OFFSET(cPathSys, CheckpointList, 0x018);
 CHECK_OFFSET(cPathSys, Data, 0x048);
 CHECK_OFFSET(cPathSys, m_bIsFileLoaded, 0x04C);
 CHECK_SIZE(cPathSys, 0x50);
-
-// A start point's kind (tPathStartpoint::Type). [O] On Tour's enum tPathStartType, names and values; [U] retail fits:
-// cSSXScriptEngine::FillOrientationFromStartPointInfo places a rider at its kPATH_START_Default point, and
-// cRider::putAtDropOffBC, cPathSys_getNearestSessionPoint and the map screen's session list use kPATH_START_Session.
-enum tPathStartType {
-    kPATH_START_Null = 0,
-    kPATH_START_Default = 1,
-    kPATH_START_Session = 2,
-    kPATH_START_Num = 3
-};
 
 // One race start point (On Tour struct tPathStartpoint, 0x28): its type / argument key, position and direction,
 // and the paths a rider starting there begins on. [R] cPathSys_getStartpoint walks Startpoints 0x28 apart comparing

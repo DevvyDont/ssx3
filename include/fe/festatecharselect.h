@@ -42,7 +42,7 @@ struct cFEStateCharSelect : public cFEState {
     virtual ~cFEStateCharSelect();   // g++'s own symbol _$_18cFEStateCharSelect (the retail label renamed)
     virtual void onCreateScreen() __asm__("cFEStateCharSelect_onCreateScreen");
     virtual void onDestroyScreen() __asm__("cFEStateCharSelect_onDestroyScreen");
-    virtual bool onGainTransition(int on) __asm__("cFEStateCharSelect_onGainTransition");
+    virtual bool onGainTransition(bool on) __asm__("cFEStateCharSelect_onGainTransition");
     virtual void onUpdate() __asm__("cFEStateCharSelect_onUpdate");
     virtual bool onInputBegin(cUIInput* pInput) __asm__("cFEStateCharSelect_onInputBegin");
     void updateWidget(signed char rider, signed char charID) __asm__("cFEStateCharSelect_updateWidget");

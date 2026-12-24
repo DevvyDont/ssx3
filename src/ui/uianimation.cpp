@@ -88,7 +88,7 @@ INCLUDE_ASM("ui/uianimation", cUIAnimationChannel_getAnimChanType);
  *
  * @return the channel type
  */
-unsigned short cUIAnimationChannel::getAnimChanType()
+unsigned short cUIAnimationChannel::getAnimChanType() const
 {
     tUIAnimChannel* anim = mpAnimChan;
     if (anim != 0) {
@@ -225,7 +225,7 @@ INCLUDE_ASM("ui/uianimation", cUIAnimation_start);
  * @param mode      playback mode (On Tour playback): 0 external clock, 1 forward, 2 backward, 3 ping-pong
  * @param FrameNum  the current clock frame, kept as the start frame in mode 0
  */
-void cUIAnimation::start(int mode, unsigned short FrameNum)
+void cUIAnimation::start(unsigned char mode, unsigned short FrameNum)
 {
     mode &= 7;
     if (mode == kPlay_Clock) {
@@ -330,7 +330,7 @@ INCLUDE_ASM("ui/uianimation", cUIAnimation_updateThing);
  * @param mode      playback mode; only the low 3 bits count
  * @param FrameNum  the external clock frame, used in mode 0
  */
-void cUIAnimation::updateThing(cUIThing* obj, int mode, unsigned short FrameNum)
+void cUIAnimation::updateThing(cUIThing* obj, unsigned char mode, unsigned short FrameNum)
 {
     unsigned short frame = mFrameNum;
     if ((mode & 7) == kPlay_Clock && mScreenStartFrame != kNoStartFrame) {

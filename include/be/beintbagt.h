@@ -42,18 +42,18 @@ struct cBEBAGTInterface : public cBEInterface {
 
     // Methods bound to their retail symbols by asm labels.
     cBEBAGTInterface() __asm__("cBEBAGTInterface_cBEBAGTInterface");
-    int chooseUberVar(int rider, int idx, int second) __asm__("cBEBAGTInterface_chooseUberVar");
+    int chooseUberVar(int rider, int idx, int second) const __asm__("cBEBAGTInterface_chooseUberVar");
     unsigned short getGrabAnim(int rider, int grabIndex) __asm__("cBEBAGTInterface_getGrabAnim");
     unsigned short getGrabCycleAnim(int rider, int grabIndex) __asm__("cBEBAGTInterface_getGrabCycleAnim");
     unsigned short getGrabName(int rider, int grabIndex) __asm__("cBEBAGTInterface_getGrabName");
     unsigned short getTweakAnim(int rider, int grabIndex) __asm__("cBEBAGTInterface_getTweakAnim");
     unsigned short getTweakCycleAnim(int rider, int grabIndex) __asm__("cBEBAGTInterface_getTweakCycleAnim");
     unsigned short getTweakName(int rider, int grabIndex) __asm__("cBEBAGTInterface_getTweakName");
-    int getUberAnim(int rider, int idx, int second) __asm__("cBEBAGTInterface_getUberAnim");
-    int getUberCycleAnim(int rider, int idx, int second) __asm__("cBEBAGTInterface_getUberCycleAnim");
-    int getUberName(int rider, int idx, int second) __asm__("cBEBAGTInterface_getUberName");
-    int getGrabPoints(int grabEnum) __asm__("cBEBAGTInterface_getGrabPoints__FPvi");
-    int getGrabPointsPerSec(int grabEnum) __asm__("cBEBAGTInterface_getGrabPointsPerSec__FPvi");
+    int getUberAnim(int rider, int idx, int second) const __asm__("cBEBAGTInterface_getUberAnim");
+    int getUberCycleAnim(int rider, int idx, int second) const __asm__("cBEBAGTInterface_getUberCycleAnim");
+    int getUberName(int rider, int idx, int second) const __asm__("cBEBAGTInterface_getUberName");
+    int getGrabPoints(int grabEnum) const __asm__("cBEBAGTInterface_getGrabPoints__FPvi");
+    int getGrabPointsPerSec(int grabEnum) const __asm__("cBEBAGTInterface_getGrabPointsPerSec__FPvi");
     int setSuperUberVar(int rider, int idx, int value) __asm__("cBEBAGTInterface_setSuperUberVar");
     int clearUberForSale(int rider, int idx, int bit) __asm__("cBEBAGTInterface_clearUberForSale");
     int getUberVariants(int rider, int idx, int* count) __asm__("cBEBAGTInterface_getUberVariants");
@@ -63,7 +63,7 @@ struct cBEBAGTInterface : public cBEInterface {
     virtual void discard() __asm__("cBEBAGTInterface_discard");
     virtual void submit() __asm__("cBEBAGTInterface_submit");
     static void purgeInterface() __asm__("cBEBAGTInterface_purgeInterface");
-    static void setBAGTActive(int isActive) __asm__("cBEBAGTInterface_setBAGTActive");
+    static void setBAGTActive(bool isActive) __asm__("cBEBAGTInterface_setBAGTActive");
     static void* getThis() __asm__("cBEBAGTInterface_getThis__Fv");
     static void reloadProfileTricks(int i) __asm__("cBEBAGTInterface_reloadProfileTricks");
 };

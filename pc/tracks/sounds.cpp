@@ -1244,7 +1244,7 @@ extern "C" void PcTracksSoundsHits(cRider* r, tIntersectInfo* hits, int n)
             i++;
         if (!inst || i == sSnd.nHits)
             continue;
-        if (audio->CameraInRange(&r->mPosition, sSnd.range) < 0 || InHistory(inst) ||
+        if (audio->CameraInRange(r->mPosition, sSnd.range) < 0 || InHistory(inst) ||
             !Attached(audio)) {
             sSnd.skipped++;
             continue;
@@ -1289,7 +1289,7 @@ extern "C" void PcTracksSoundsForce(cRider* r, int i)
         return;
     Presentation scope;
     void* key = &sSnd.forcePatch[i];
-    if (audio->CameraInRange(&r->mPosition, sSnd.range) < 0 || InHistory(key) || !Attached(audio)) {
+    if (audio->CameraInRange(r->mPosition, sSnd.range) < 0 || InHistory(key) || !Attached(audio)) {
         sSnd.skipped++;
         return;
     }

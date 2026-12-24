@@ -134,7 +134,7 @@ struct cFEStateRequestLine : public cFEState {
     virtual ~cFEStateRequestLine();   // g++'s own symbol _$_19cFEStateRequestLine (the retail label renamed)
     virtual void onCreateScreen() __asm__("cFEStateRequestLine_onCreateScreen");
     virtual void onDestroyScreen() __asm__("cFEStateRequestLine_onDestroyScreen");
-    virtual bool onGainTransition(int bFirstTime) __asm__("cFEStateRequestLine_onGainTransition");
+    virtual bool onGainTransition(bool bFirstTime) __asm__("cFEStateRequestLine_onGainTransition");
     virtual void onPopupEvent(cUIState* item, unsigned int msg) __asm__("cFEStateRequestLine_onPopupEvent");
     virtual void onGainFocus(cUIState*) __asm__("cFEStateRequestLine_onGainFocus");
     virtual void onWidgetCreate(cUIThing* pWidget) __asm__("cFEStateRequestLine_onWidgetCreate");

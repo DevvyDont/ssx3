@@ -238,22 +238,22 @@ struct cWorldView {
     void update() __asm__("cWorldView_update");
     void reset() __asm__("cWorldView_reset");
     bool init(tStreamDataHeader* hdr, cWorldCache* cache) __asm__("cWorldView_init");   // [O] signature
-    int getFocus(int i, t4Vector* outPos, float* outT) __asm__("cWorldView_getFocus");
-    int getTestFocus(int i, t4Vector* outPos, float* outT) __asm__("cWorldView_getTestFocus");
+    int getFocus(int i, t4Vector& outPos, float& outT) __asm__("cWorldView_getFocus");
+    int getTestFocus(int i, t4Vector& outPos, float& outT) __asm__("cWorldView_getTestFocus");
     int getNumSections() __asm__("cWorldView_getNumSections__FP10cWorldView");
     void* getSectionName(unsigned int i) __asm__("cWorldView_getSectionName");
-    bool isSectionLoaded(int section) __asm__("cWorldView_isSectionLoaded__FP10cWorldViewi");
+    bool isSectionLoaded(unsigned int section) __asm__("cWorldView_isSectionLoaded__FP10cWorldViewi");
     bool isSectionUnLoaded(unsigned int i) __asm__("cWorldView_isSectionUnLoaded");
     bool loadSection(unsigned int idx, float value) __asm__("cWorldView_loadSection");
     bool unloadSection(unsigned int idx) __asm__("cWorldView_unloadSection");
     bool activateSection(unsigned int i) __asm__("cWorldView_activateSection");
     bool deactivateSection(unsigned int idx) __asm__("cWorldView_deactivateSection");
-    void* getHull(int uiIdx) __asm__("cWorldView_getHull");
-    int getNumHull() __asm__("cWorldView_getNumHull__FPv");
+    void* getHull(unsigned int uiIdx) const __asm__("cWorldView_getHull");
+    int getNumHull() const __asm__("cWorldView_getNumHull__FPv");
     int isBoxValid(t4Vector* box) __asm__("cWorldView_isBoxValid");
     void recursiveIsValid(tBxBSPNode* sec, t4Vector* box, int* ok) __asm__("cWorldView_recursiveIsValid");
     void refreshStreamFocus(int cam) __asm__("cWorldView_refreshStreamFocus");
-    void recursiveTreeFocus(tBxBSPNode* sec_, int cam, int loaded) __asm__("cWorldView_recursiveTreeFocus");
+    void recursiveTreeFocus(tBxBSPNode* sec_, int cam, bool loaded) __asm__("cWorldView_recursiveTreeFocus");
     void purge() __asm__("cWorldView_purge__FPv");
     void setFocus(int id, const t4Vector& pos, float fRadius) __asm__("cWorldView_setFocus");
     void recursiveFlushPages(tBxBSPNode* node) __asm__("cWorldView_recursiveFlushPages");

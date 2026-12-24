@@ -261,7 +261,7 @@ struct cOVStateHUD1P : public cUIState {
     void renderTrickLevel(char* obj, int n, int x, t2Vector* pos, t2Vector* scale, float alpha)
         __asm__("cOVStateHUD1P_renderTrickLevel");
     void renderFinishMessage(int elems, int* rider, int x, int flag) __asm__("cOVStateHUD1P_renderFinishMessage");
-    void renderSpeed(char* obj, cRider* rider, int x) __asm__("cOVStateHUD1P_renderSpeed");
+    void renderSpeed(const tHUDDef* obj, cRider* rider, int x) __asm__("cOVStateHUD1P_renderSpeed");
     void func_002204A0(tHUDDef* defs, int slideX) __asm__("func_002204A0");
     void renderNISSkipMessage(char* obj, float progress) __asm__("cOVStateHUD1P_renderNISSkipMessage");
     void calcElemPos(float* out, float* pos, float* size, float* scale, int alignX, int alignY, int flags)

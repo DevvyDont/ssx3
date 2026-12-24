@@ -39,6 +39,7 @@
 #include "ai/riderhandler.h"
 
 struct cInput;
+struct cReplayFramePtr;
 
 // g++ 2.95 pointer to member function (8 bytes): {delta, index, pfn | delta2}. The static cComputer::mCruiseLogic[4]
 // ([O]; retail cComputer_mCruiseLogic) holds four non-virtual ones (index -1): cComputer_jumpSetupCruise, cComputer_followPathCruise, cComputer_avoidTargetCruise
@@ -184,9 +185,9 @@ public:
 #endif /* RETAIL_VTABLES */
     ~cComputer();
     // Overrides of cRiderHandler's virtuals (_vt$9cComputer, cComputer_vtbl slots 1-3) and of cRider's slot 20.
-    virtual void getControlCmd(tControlCmd* _cmd) __asm__("cComputer_getControlCmd");
-    virtual void writeToReplayFrame(cBxReplayFrame* data) __asm__("cComputer_writeToReplayFrame");
-    virtual void readFromReplayFrame(cBxReplayFrame* data) __asm__("cComputer_readFromReplayFrame");
+    virtual void getControlCmd(tControlCmd& _cmd) __asm__("cComputer_getControlCmd");
+    virtual void writeToReplayFrame(cReplayFramePtr* data) __asm__("cComputer_writeToReplayFrame");
+    virtual void readFromReplayFrame(cReplayFramePtr* data) __asm__("cComputer_readFromReplayFrame");
     virtual float scorePath(cAIPath* tgt) __asm__("cComputer_scorePath");
 
     // Methods bound to their retail symbols by asm labels.
@@ -200,7 +201,8 @@ public:
     int chooseRandomUberGrab(float time) __asm__("cComputer_chooseRandomUberGrab");
     void resetCounters() __asm__("cComputer_resetCounters");
     int checkForReset() __asm__("cComputer_checkForReset");
-    float calculateDifficultyScore(int IsEasy, int IsMedium, int IsHard) __asm__("cComputer_calculateDifficultyScore");
+    float calculateDifficultyScore(bool IsEasy, bool IsMedium, bool IsHard)
+        __asm__("cComputer_calculateDifficultyScore");
     int myOpponentIndex() __asm__("cComputer_myOpponentIndex");
     bool isFarBehind() __asm__("cComputer_isFarBehind");
     bool isFarAhead() __asm__("cComputer_isFarAhead");
@@ -215,24 +217,24 @@ public:
     void setCruiseLogic(int idx) __asm__("cComputer_setCruiseLogic");
     float calcTilt(const t4Vector* direction) __asm__("cComputer_calcTilt");
     void jumpSetupCruise(tCruiseCmd* cmd) __asm__("cComputer_jumpSetupCruise");
-    void getCruiseCmd(tCruiseCmd* cruiseCmd) __asm__("cComputer_getCruiseCmd");
-    void getPrewindCmd(tPrewindCmd* cmd) __asm__("cComputer_getPrewindCmd");
-    void getBoardPressCmd(tBoardPressCmd* cmd) __asm__("cComputer_getBoardPressCmd");
-    void getRailslideCmd(tRailslideCmd* cmd) __asm__("cComputer_getRailslideCmd");
+    void getCruiseCmd(tCruiseCmd& cruiseCmd) __asm__("cComputer_getCruiseCmd");
+    void getPrewindCmd(tPrewindCmd& cmd) __asm__("cComputer_getPrewindCmd");
+    void getBoardPressCmd(tBoardPressCmd& cmd) __asm__("cComputer_getBoardPressCmd");
+    void getRailslideCmd(tRailslideCmd& cmd) __asm__("cComputer_getRailslideCmd");
     void setupEndSpin(float airTime) __asm__("cComputer_setupEndSpin");
-    int getSpinCmd(tSpinCmd* cmd) __asm__("cComputer_getSpinCmd");
-    void getNaturalAirCmd(tNaturalAirCmd* cmd) __asm__("cComputer_getNaturalAirCmd");
-    void getWipeoutCmd(tWipeoutCmd* controlCmd) __asm__("cComputer_getWipeoutCmd");
-    void getGateCmd(tGateCmd* cmd) __asm__("cComputer_getGateCmd");
-    bool checkForJumpEvent(float* approachSpeed, int* below, int* toPipe, int* toRail, int* isSpin, int* isFlip)
+    int getSpinCmd(tSpinCmd& cmd) __asm__("cComputer_getSpinCmd");
+    void getNaturalAirCmd(tNaturalAirCmd& cmd) __asm__("cComputer_getNaturalAirCmd");
+    void getWipeoutCmd(tWipeoutCmd& controlCmd) __asm__("cComputer_getWipeoutCmd");
+    void getGateCmd(tGateCmd& cmd) __asm__("cComputer_getGateCmd");
+    bool checkForJumpEvent(float& approachSpeed, int* below, int* toPipe, int* toRail, int* isSpin, int* isFlip)
         __asm__("cComputer_checkForJumpEvent");
-    bool checkForSpeedZone(float* out, int* ok) __asm__("cComputer_checkForSpeedZone");
+    bool checkForSpeedZone(float& out, int* ok) __asm__("cComputer_checkForSpeedZone");
     bool checkForBoardPress(int* out) __asm__("cComputer_checkForBoardPress");
     bool checkForRail() __asm__("cComputer_checkForRail");
     bool checkForTargets(int* isAttack) __asm__("cComputer_checkForTargets");
     void setupPrewindState(int isSpin, int isFlip, int toRail, int toPipe) __asm__("cComputer_setupPrewindState");
-    void setupCrouch(void* cmd) __asm__("cComputer_setupCrouch");
-    void setupRecklessCrouch(void* cmd) __asm__("cComputer_setupRecklessCrouch");
+    void setupCrouch(tCruiseCmd& cmd) __asm__("cComputer_setupCrouch");
+    void setupRecklessCrouch(tCruiseCmd& cmd) __asm__("cComputer_setupRecklessCrouch");
     bool shouldRiderWipeout() __asm__("cComputer_shouldRiderWipeout");
     bool shouldRiderUber() __asm__("cComputer_shouldRiderUber");
     bool shouldRiderTweak() __asm__("cComputer_shouldRiderTweak");
@@ -241,7 +243,7 @@ public:
     void followPathCruise(tCruiseCmd* cruiseCmd) __asm__("cComputer_followPathCruise");
     void attackTargetCruise(tCruiseCmd* cmd) __asm__("cComputer_attackTargetCruise");
     void avoidTargetCruise(tCruiseCmd* cmd) __asm__("cComputer_avoidTargetCruise");
-    float calcTurn(t4Vector* target) __asm__("cComputer_calcTurn");
+    float calcTurn(const t4Vector& target) __asm__("cComputer_calcTurn");
     void Init() __asm__("cComputer_Init");
     t4Vector calculateTargetPos() __asm__("cComputer_calculateTargetPos");
 };

@@ -144,7 +144,7 @@ struct cWorldTriggerInstance {
         __asm__("cWorldTriggerInstance_SameTriggerInstance");
     void Update() __asm__("cWorldTriggerInstance_Update");
     void Stop() __asm__("cWorldTriggerInstance_Stop");
-    int TriggerToPatch(int trigger, int* bank, int* patch, int* noAudio, int viewPort, int check)
+    int TriggerToPatch(int trigger, int& bank, int& patch, int* noAudio, int viewPort, eTriggerToPatchCheck check)
         __asm__("cWorldTriggerInstance_TriggerToPatch");
     bool CrowdTrigger(int trigger) __asm__("cWorldTriggerInstance_CrowdTrigger");
     int SwapTriggerToString(int idx, char* dst) __asm__("cWorldTriggerInstance_SwapTriggerToString");
@@ -256,9 +256,9 @@ struct cWorldTriggerManager {
     void StopAllTriggers() __asm__("cWorldTriggerManager_StopAllTriggers");
     void StopTrigger(int id) __asm__("cWorldTriggerManager_StopTrigger");
     int HandleCollision(int inst, int id, cRider* rider, int vol) __asm__("cWorldTriggerManager_HandleCollision");
-    int TriggerToPatch(int trigger, int* bank, int* patch, int* noAudio, int viewPort, int check)
+    int TriggerToPatch(int trigger, int& bank, int& patch, int* noAudio, int viewPort, eTriggerToPatchCheck check)
         __asm__("cWorldTriggerManager_TriggerToPatch");
-    int AdvancedTriggerToPatch(int trigger, int* bank, int* patch, int* noAudio, int viewPort)
+    int AdvancedTriggerToPatch(int trigger, int& bank, int& patch, int* noAudio, int viewPort)
         __asm__("cWorldTriggerManager_AdvancedTriggerToPatch");
     int SwapTriggerToString(int idx, char* out) __asm__("cWorldTriggerManager_SwapTriggerToString");
     bool HasAfterCollisionTrigger(int inst) __asm__("cWorldTriggerManager_HasAfterCollisionTrigger");

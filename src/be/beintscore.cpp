@@ -17,6 +17,8 @@
 #include "be/beintplayer.h"
 #include "be/belibrary.h"
 
+struct cReplayFramePtr;
+
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void cBEScoreInterface_cBEScoreInterface(void* self);
 
@@ -130,7 +132,7 @@ extern cBERaceDB cBELibrary_raceDB;
  * @param rider  race rider slot
  * @param riderStats  the rider stats block, passed as an int
  */
-void cBEScoreInterface::processRiderStats(int rider, int riderStats)
+void cBEScoreInterface::processRiderStats(int rider, const tRiderStats* riderStats)
 {
     int profile = cBELibrary_getProfileIndex(rider);
     if (cBELibrary_raceDB.cGamePath == 0 && profile < 2)
@@ -179,7 +181,7 @@ extern sEvent_154AB8 cBELibrary_locationDB_154AB8[] __asm__("cBELibrary_location
  * @param stats  the rider's event stats, 0xAC bytes (On Tour pRiderStats)
  * @param score  the event score or time in ticks (On Tour uiPoints)
  */
-void cBEScoreInterface::processEventRiderStats(int rider, tRiderStats* stats, unsigned int score)
+void cBEScoreInterface::processEventRiderStats(int rider, const tRiderStats* stats, unsigned int score)
 {
     int profile = cBELibrary_getProfileIndex(rider);
     if (profile >= 2)
@@ -189,7 +191,7 @@ void cBEScoreInterface::processEventRiderStats(int rider, tRiderStats* stats, un
     cBECharProfileDB* pc;
     int timed = 0;
     LastEventStats[profile].rank = -1;
-    cBEScoreInterface::processRiderStats(rider, (int)stats);
+    cBEScoreInterface::processRiderStats(rider, stats);
     cBE::getBE()->getInterface(0);
     int charID = cBELibrary_getCharacterID(rider);
     mode = cBENewRaceInterface_newRace.cGameEvent;
@@ -237,9 +239,9 @@ void cBEScoreInterface::processEventRiderStats(int rider, tRiderStats* stats, un
         }
     }
     if (timed)
-        cBEScoreInterface::processRiderBest(rider, (int)stats, -1, score);
+        cBEScoreInterface::processRiderBest(rider, stats, -1, score);
     else
-        cBEScoreInterface::processRiderBest(rider, (int)stats, score, -1);
+        cBEScoreInterface::processRiderBest(rider, stats, score, -1);
     if (cBELibrary_raceDB_154AB8.cGamePath == 0)
         bNewHighScore[profile] = pc->updateScoreStats(event, mode, score);
 }
@@ -491,7 +493,7 @@ INCLUDE_ASM("be/beintscore", cBEScoreInterface_getCurrentHighlightLevel__FPvi);
  * @param highlight  which highlight (0-7; On Tour: eBEChallengeType)
  * @return the highlight's level
  */
-signed char cBEScoreInterface::getCurrentHighlightLevel(int highlight)
+signed char cBEScoreInterface::getCurrentHighlightLevel(int highlight) const
 {
     int charID = cBELibrary_getCharacterID(0);
     return cBELibrary_profileLib[0][charID].mCareerHighlights[highlight];
@@ -551,7 +553,7 @@ INCLUDE_ASM("be/beintscore", cBEScoreInterface_writeToReplayFrame__FPv);
 /**
  * Writes the score interface's state to a replay frame: an empty stub, nothing is recorded.
  */
-void cBEScoreInterface::writeToReplayFrame(cBxReplayFrame*)
+void cBEScoreInterface::writeToReplayFrame(cReplayFramePtr*)
 {
 }
 #endif
@@ -562,7 +564,7 @@ INCLUDE_ASM("be/beintscore", cBEScoreInterface_readFromReplayFrame__FPv);
 /**
  * Reads the score interface's state from a replay frame: an empty stub, nothing is restored.
  */
-void cBEScoreInterface::readFromReplayFrame(cBxReplayFrame*)
+void cBEScoreInterface::readFromReplayFrame(cReplayFramePtr*)
 {
 }
 #endif
@@ -639,7 +641,7 @@ struct sRecord_155420 {
  * @param eventTime  the event time in seconds, or -1
  */
 // PORT: the unit declares this as (int, int, int, int) (cBEScoreInterface_processRiderStats passes the stats pointer as int).
-void cBEScoreInterface::processRiderBest(int rider, int statsArg, int eventPoints, int eventTime)
+void cBEScoreInterface::processRiderBest(int rider, const tRiderStats* statsArg, int eventPoints, int eventTime)
 {
     tRiderStats* stats = (tRiderStats*)statsArg;
     cBERaceDB* rs = &cBELibrary_raceDB_r155420;

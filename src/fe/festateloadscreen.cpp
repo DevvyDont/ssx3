@@ -199,7 +199,7 @@ void cFELoadScreen::loadTexture(int type)
                 sprintf(name, fmt, cFELoadScreen_riderNameTable[plr->getRiderCharID(1)], cFELoadScreen_flatSuffix);
             }
         } else {
-            sprintf(name, fmt, cFELoadScreen_riderNameTable[plr->getRiderCharID(plr->getHumanRider(0))],
+            sprintf(name, fmt, cFELoadScreen_riderNameTable[plr->getRiderCharID(plr->getHumanRider(false))],
                     cFELoadScreen_flatSuffix);
         }
         char* data = FILE_loadpackz(name, 0x3000100);
@@ -372,7 +372,7 @@ INCLUDE_ASM("fe/festateloadscreen", cGameState_writeToReplayFrame);
  * @param obj  the replay frame stream (On Tour cReplayFramePtr)
  * @return the stream write's result, passed through (On Tour's writeToReplayFrame returns nothing)
  */
-void cGameState::writeToReplayFrame(cBxReplayFrame* obj)
+void cGameState::writeToReplayFrame(cReplayFramePtr* obj)
 {
     obj->write((const char*)&mNextState, 4);
 }
@@ -390,7 +390,7 @@ INCLUDE_ASM("fe/festateloadscreen", cGameState_readFromReplayFrame);
  * @param obj  the replay frame stream (On Tour cReplayFramePtr)
  * @return the stream read's result, passed through (On Tour's readFromReplayFrame returns nothing)
  */
-void cGameState::readFromReplayFrame(cBxReplayFrame* obj)
+void cGameState::readFromReplayFrame(cReplayFramePtr* obj)
 {
     obj->read((char*)&mNextState, 4);
 }
@@ -432,7 +432,7 @@ INCLUDE_ASM("fe/festateloadscreen", cGFEndState_writeToReplayFrame__FPv);
  *
  * @param stream  the replay frame stream (On Tour cReplayFramePtr)
  */
-void cGFEndState::writeToReplayFrame(cBxReplayFrame* stream)
+void cGFEndState::writeToReplayFrame(cReplayFramePtr* stream)
 {
     cGameState::writeToReplayFrame(stream);
 }
@@ -447,7 +447,7 @@ INCLUDE_ASM("fe/festateloadscreen", cGFEndState_readFromReplayFrame__FPv);
  *
  * @param stream  the replay frame stream (On Tour cReplayFramePtr)
  */
-void cGFEndState::readFromReplayFrame(cBxReplayFrame* stream)
+void cGFEndState::readFromReplayFrame(cReplayFramePtr* stream)
 {
     cGameState::readFromReplayFrame(stream);
 }
@@ -462,7 +462,7 @@ INCLUDE_ASM("fe/festateloadscreen", cGFEndWaitState_writeToReplayFrame__FPv);
  *
  * @param stream  the replay frame stream (On Tour cReplayFramePtr)
  */
-void cGFEndWaitState::writeToReplayFrame(cBxReplayFrame* stream)
+void cGFEndWaitState::writeToReplayFrame(cReplayFramePtr* stream)
 {
     cGameState::writeToReplayFrame(stream);
 }
@@ -477,7 +477,7 @@ INCLUDE_ASM("fe/festateloadscreen", cGFEndWaitState_readFromReplayFrame__FPv);
  *
  * @param stream  the replay frame stream (On Tour cReplayFramePtr)
  */
-void cGFEndWaitState::readFromReplayFrame(cBxReplayFrame* stream)
+void cGFEndWaitState::readFromReplayFrame(cReplayFramePtr* stream)
 {
     cGameState::readFromReplayFrame(stream);
 }
@@ -615,8 +615,8 @@ void cGFFinishlineState::update()
         }
         ScriptEngine->ResetNISList(0);
         ScriptEngine->AppendEndEventSequence();
-        ScriptEngine->ReadyNISList(0);
-        if (ScriptEngine->GetNISListLength(0) > 0) {
+        ScriptEngine->ReadyNISList(keNISList_Main);
+        if (ScriptEngine->GetNISListLength(keNISList_Main) > 0) {
             mNextState = kGFSM_Podium;
         }
         sRace_233CD8* rc2 = &(*(sRace_233CD8*)&cBENewRaceInterface_newRace);
@@ -627,7 +627,7 @@ void cGFFinishlineState::update()
         break;
     }
     case 1: {
-        if (ScriptEngine->GetNISListState(0) == 1) {
+        if (ScriptEngine->GetNISListState(keNISList_Main) == 1) {
             break;
         }
         cUIState* finishOverlay = (cUIState*)SSXApp->Game->UI->mStateStack.findState(GetHashValue32("finishov"));
@@ -671,7 +671,7 @@ void cGFFinishlineState::loseFocus()
         item->ChaseController->switchCamera_EndPostRace();
     }
     mSubState = 2;
-    ScriptEngine->PlayNISList(0, 1, 0);
+    ScriptEngine->PlayNISList(keNISList_Main, true, false);
     ScriptEngine->DisallowNISListSkip(1);
     mNextState = 7;
 }
@@ -688,7 +688,7 @@ INCLUDE_ASM("fe/festateloadscreen", cGFFinishlineState_writeToReplayFrame);
  *
  * @param stream  the replay frame stream (On Tour cReplayFramePtr)
  */
-void cGFFinishlineState::writeToReplayFrame(cBxReplayFrame* stream)
+void cGFFinishlineState::writeToReplayFrame(cReplayFramePtr* stream)
 {
     cGameState::writeToReplayFrame(stream);
     stream->write((const char*)&mSubState, 4);
@@ -707,7 +707,7 @@ INCLUDE_ASM("fe/festateloadscreen", cGFFinishlineState_readFromReplayFrame);
  *
  * @param stream  the replay frame stream (On Tour cReplayFramePtr)
  */
-void cGFFinishlineState::readFromReplayFrame(cBxReplayFrame* stream)
+void cGFFinishlineState::readFromReplayFrame(cReplayFramePtr* stream)
 {
     cGameState::readFromReplayFrame(stream);
     stream->read((char*)&mSubState, 4);
@@ -763,7 +763,7 @@ void cGFEventStartState::gainFocus(int mode)
     int i = 0;
     cBENewRaceInterface* race = (cBENewRaceInterface*)cBE::getBE()->getInterface(0);
     cBENewPlayerInterface* player = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
-    cGameState_mpGame->AI->setAIState(3);
+    cGameState_mpGame->AI->setAIState(AIS_PreRace);
     SSXApp->Game->LoadIndicator->Hide(0);
     cBE::setState(0);
     cGameModeMan* gm = SSXApp->GameModeMan;
@@ -787,13 +787,13 @@ void cGFEventStartState::gainFocus(int mode)
     case 2:
         ScriptEngine->ResetNISList(0);
         ScriptEngine->AppendStartSequence(1);
-        ScriptEngine->ReadyNISList(0);
+        ScriptEngine->ReadyNISList(keNISList_Main);
         break;
     case 1:
         if (!isMode4_2341D0()) {
             ScriptEngine->ResetNISList(0);
             ScriptEngine->AppendStartSequence(0);
-            ScriptEngine->ReadyNISList(0);
+            ScriptEngine->ReadyNISList(keNISList_Main);
         }
         break;
     }
@@ -831,11 +831,11 @@ void cGFEventStartState::update()
 {
     if (mSubState < keEventStartSubState_WaitNIS) {
         ((cBXLoadIndicator*)hud_43B0())->Show(2);
-        if (ScriptEngine->GetNISListPlayState(0) == keNISListStatePlay_GoingToNext)
-            ScriptEngine->PauseNISList(0, 1);
+        if (ScriptEngine->GetNISListPlayState(keNISList_Main) == keNISListStatePlay_GoingToNext)
+            ScriptEngine->PauseNISList(keNISList_Main, true);
     } else {
-        if (ScriptEngine->GetNISListPlayState(0) == keNISListStatePlay_Paused)
-            ScriptEngine->PauseNISList(0, 0);
+        if (ScriptEngine->GetNISListPlayState(keNISList_Main) == keNISListStatePlay_Paused)
+            ScriptEngine->PauseNISList(keNISList_Main, false);
         ((cBXLoadIndicator*)hud_43B0())->Hide(2);
     }
     switch (mSubState) {
@@ -865,11 +865,11 @@ void cGFEventStartState::update()
             }
             cGameState_mpGame->AI->ComputerActorsActive = 0;
         }
-        cGameState_mpGame->AI->setRaceRankType(0);
+        cGameState_mpGame->AI->setRaceRankType(AI_RR_None);
         if (mode == kGAMEMODE_TIMECHALLENGE || mode == kGAMEMODE_RACE)
-            cGameState_mpGame->AI->setRaceRankType(1);
+            cGameState_mpGame->AI->setRaceRankType(AI_RR_DistToFinish);
         else if (mode != kGAMEMODE_FREERIDE)
-            cGameState_mpGame->AI->setRaceRankType(2);
+            cGameState_mpGame->AI->setRaceRankType(AI_RR_TotalPoints);
         mSubState = keEventStartSubState_WaitLoading;
         break;
     }
@@ -880,18 +880,18 @@ void cGFEventStartState::update()
             mSubState = keEventStartSubState_WaitNIS;
         break;
     case keEventStartSubState_WaitNIS: {
-        if (ScriptEngine->GetNISListPlayState(1) != 0)
+        if (ScriptEngine->GetNISListPlayState(keNISList_AuxTransition) != 0)
             break;
         if (cGameState_mpGame->AI->NumberOfActorsAllocated > 0)
             cGameState_mpGame->AI->ComputerActorsActive = 1;
         if (cGameState_mpGame->AI->NumberOfComputersAllocated > 0)
             cGameState_mpGame->AI->ComputerRidersActive = 1;
-        if (ScriptEngine->GetNISListState(0) == keNISListState_Ready) {
-            ScriptEngine->PlayNISList(0, mHasTransitionNIS == 0, 1);
+        if (ScriptEngine->GetNISListState(keNISList_Main) == keNISListState_Ready) {
+            ScriptEngine->PlayNISList(keNISList_Main, mHasTransitionNIS == 0, true);
             break;
         }
-        int nisState = ScriptEngine->GetNISListPlayState(0);
-        int scriptCategory = ScriptEngine->GetNISListScriptCategory(0, 0);
+        int nisState = ScriptEngine->GetNISListPlayState(keNISList_Main);
+        int scriptCategory = ScriptEngine->GetNISListScriptCategory(keNISList_Main, 0);
         int busy = nisState && scriptCategory != keSSXScriptCategory_wcracestartframe;
         if (busy)
             break;
@@ -960,15 +960,15 @@ void cGFEventStartState::loseFocus()
         cGameState_mpGame->AI->restart(AIS_PreRace);
         cGameState_mpGame->AI->ComputerRidersActive = 1;
     }
-    cGameState_mpGame->AI->setRaceRankType(0);
+    cGameState_mpGame->AI->setRaceRankType(AI_RR_None);
     if (mode == kGAMEMODE_TIMECHALLENGE || mode == kGAMEMODE_RACE)
-        cGameState_mpGame->AI->setRaceRankType(1);
+        cGameState_mpGame->AI->setRaceRankType(AI_RR_DistToFinish);
     else if (mode != kGAMEMODE_FREERIDE)
-        cGameState_mpGame->AI->setRaceRankType(2);
+        cGameState_mpGame->AI->setRaceRankType(AI_RR_TotalPoints);
     ((cWScriptMan*)cWScriptMan_TheWScriptMan)->purgeMissions();
     ((cWScriptMan*)cWScriptMan_TheWScriptMan)->setupMissions();
     cGameState_mpGame->AI->ComputerActorsActive = 0;
-    cGameState_mpGame->AI->setAIState(3);
+    cGameState_mpGame->AI->setAIState(AIS_PreRace);
     cBE::setState(1);
     cGameState_mpGame->AI->updateAnimation();
     cBERaceDB* raceDB = &(*(&cBENewRaceInterface_newRace));
@@ -1004,10 +1004,10 @@ static inline int isState00234910(void* e, int s)
 void cGFEventStartState::ReadyEvent()
 {
     if (isState00234910(ScriptEngine, keNISList_Num)) {
-        ScriptEngine->PlayNISList(1, 1, 1);
+        ScriptEngine->PlayNISList(keNISList_AuxTransition, true, true);
     }
     if (isState00234910(ScriptEngine, keNISList_Num)) {
-        ScriptEngine->PlayNISList(0, 1, 1);
+        ScriptEngine->PlayNISList(keNISList_Main, true, true);
     }
     mHasTransitionNIS = 0;
     if (ScriptEngine->mPlayingNISList == keNISList_AuxTransition) {
@@ -1027,7 +1027,7 @@ INCLUDE_ASM("fe/festateloadscreen", cGFEventStartState_writeToReplayFrame);
  *
  * @param stream  the replay frame stream (On Tour cReplayFramePtr)
  */
-void cGFEventStartState::writeToReplayFrame(cBxReplayFrame* stream)
+void cGFEventStartState::writeToReplayFrame(cReplayFramePtr* stream)
 {
     cGameState::writeToReplayFrame(stream);
     stream->write((const char*)&mPurgeCPURiders, 4);
@@ -1048,7 +1048,7 @@ INCLUDE_ASM("fe/festateloadscreen", cGFEventStartState_readFromReplayFrame);
  *
  * @param stream  the replay frame stream (On Tour cReplayFramePtr)
  */
-void cGFEventStartState::readFromReplayFrame(cBxReplayFrame* stream)
+void cGFEventStartState::readFromReplayFrame(cReplayFramePtr* stream)
 {
     cGameState::readFromReplayFrame(stream);
     stream->read((char*)&mPurgeCPURiders, 4);

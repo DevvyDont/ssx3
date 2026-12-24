@@ -37,22 +37,22 @@ struct cBEEconInterface : public cBEInterface {
     //       (submit) through it
 
     // Methods bound to their retail symbols by asm labels.
-    int getMoney(int iHuman, int charType) __asm__("cBEEconInterface_getMoney");
-    int getMoney1(int rider) __asm__("cBEEconInterface_getMoney1");
-    int getTotalMoneyEarned1(int rider) __asm__("cBEEconInterface_getTotalMoneyEarned1");
+    int getMoney(int iHuman, int charType) const __asm__("cBEEconInterface_getMoney");
+    int getMoney1(int rider) const __asm__("cBEEconInterface_getMoney1");
+    int getTotalMoneyEarned1(int rider) const __asm__("cBEEconInterface_getTotalMoneyEarned1");
     void setMoney(int profileIndex, int characterId, int value) __asm__("cBEEconInterface_setMoney");
-    int addMoney(int humanIndex, int characterId, int amount) __asm__("cBEEconInterface_addMoney");
+    int addMoney(int humanIndex, int characterId, unsigned int amount) __asm__("cBEEconInterface_addMoney");
     int addMoney1(int rider, int amount) __asm__("cBEEconInterface_addMoney1");
-    int reduceMoney(int profileIndex, int characterId, int amount) __asm__("cBEEconInterface_reduceMoney");
+    int reduceMoney(int profileIndex, int characterId, unsigned int amount) __asm__("cBEEconInterface_reduceMoney");
     bool getPeakPass(int profileIndex, int characterId, int peak, int unlocked) __asm__("cBEEconInterface_getPeakPass");
     bool buyAttribute(int humanIndex, int characterId, unsigned int attribute) __asm__("cBEEconInterface_buyAttribute");
     bool sellAttribute(int profile, int characterId, unsigned int kind) __asm__("cBEEconInterface_sellAttribute");
     int getCashReward(int medal, int key, int place) __asm__("cBEEconInterface_getCashReward");
-    int getCollectableCash(int level) __asm__("cBEEconInterface_getCollectableCash");
-    int getMissionCash(int level) __asm__("cBEEconInterface_getMissionCash");
+    int getCollectableCash(int level) const __asm__("cBEEconInterface_getCollectableCash");
+    int getMissionCash(int level) const __asm__("cBEEconInterface_getMissionCash");
     int getCostForNextIncrement(int humanIndex, int characterId, unsigned int attribute)
         __asm__("cBEEconInterface_getCostForNextIncrement");
-    int getTotalMoneyEarned(int iHuman, int charType) __asm__("cBEEconInterface_getTotalMoneyEarned__FPvii");
+    int getTotalMoneyEarned(int iHuman, int charType) const __asm__("cBEEconInterface_getTotalMoneyEarned__FPvii");
     int getAttribCost(int levelIndex) __asm__("cBEEconInterface_getAttribCost__FPvi");
     virtual void submit() __asm__("cBEEconInterface_submit__FPv");
     virtual void discard() __asm__("cBEEconInterface_discard__FPv");

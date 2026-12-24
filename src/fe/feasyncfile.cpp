@@ -104,7 +104,7 @@ struct sFE3PeakPicFiles {
  * @param slot   index of the async file slot
  * @param useAsync  value stored with the request (On Tour's LoadLocationPic calls it useAsync)
  */
-void cFEAsyncManager::Load3PeakPic(int slot, int useAsync)
+void cFEAsyncManager::Load3PeakPic(int slot, bool useAsync)
 {
     sFE3PeakPicFiles* files = (sFE3PeakPicFiles*)this;
     sprintf(files->mFiles[slot].mName, "%s%s", gMap_3PeakFilename, ".ssh");
@@ -139,7 +139,7 @@ struct sFEPeakPicFiles {
  * @param slot   index of the async file slot
  * @param useAsync  value stored with the request (On Tour's LoadLocationPic calls it useAsync)
  */
-void cFEAsyncManager::Load1PeakPic(int pic, int slot, int useAsync)
+void cFEAsyncManager::Load1PeakPic(int pic, int slot, bool useAsync)
 {
     sFEPeakPicFiles* files = (sFEPeakPicFiles*)this;
     sprintf(files->mFiles[slot].mName, "%s%s", gMap_1PeakFilenames[pic], ".ssh");
@@ -161,7 +161,7 @@ INCLUDE_ASM("fe/feasyncfile", cFEAsyncManager_LoadLocationPic);
  * @param slot   index of the async file slot (On Tour pos)
  * @param useAsync  value stored with the request (On Tour useAsync)
  */
-void cFEAsyncManager::LoadLocationPic(int id, int slot, int useAsync)
+void cFEAsyncManager::LoadLocationPic(int id, int slot, bool useAsync)
 {
     if (id >= 0) {
         cBEMissionInterface* iface = (cBEMissionInterface*)cBE::getBE()->getInterface(10);
@@ -721,8 +721,8 @@ void cFEStateNetMessenger::onWidgetEvent(cUIThing* pWidget, unsigned int msg)
                 cFEStateNetMessenger::kKeyboardFindUser, 0x10);
         mpKeyboard->mbReferEventsToParent = 1;
         mpKeyboard->mbDisableForFirst = 1;
-        mpKeyboard->setIncludeKey(75, 1, 2);
-        mpKeyboard->setIncludeKey(53, 0, 2);
+        mpKeyboard->setIncludeKey(75, 1, eKeyStateType_Both);
+        mpKeyboard->setIncludeKey(53, 0, eKeyStateType_Both);
         break;
     case cUIState::kONNEXT: {
         int idx = pWidget->mMiscData;
@@ -2680,8 +2680,8 @@ void cFEStateReadMessagePopup::onWidgetEvent(cUIThing* pWidget, unsigned int msg
     case cUIState::kONNEXT:
         this->openKeyboardWithAsciiLabel(0, mszSender.Str, "", 0, 0, 0x3F);
         mpKeyboard->meType = 0;
-        mpKeyboard->setIncludeKey(75, 1, 2);
-        mpKeyboard->setIncludeQuickKeyRow(1);
+        mpKeyboard->setIncludeKey(75, 1, eKeyStateType_Both);
+        mpKeyboard->setIncludeQuickKeyRow(true);
         mpKeyboard->mbReferEventsToParent = 1;
         break;
     case cUIState::kONOPTION:
@@ -2769,7 +2769,7 @@ INCLUDE_ASM("fe/feasyncfile", cFEStateReadMessagePopup_onGainTransition);
  *
  * @return 1 (the transition is done)
  */
-bool cFEStateReadMessagePopup::onGainTransition(int)
+bool cFEStateReadMessagePopup::onGainTransition(bool)
 {
     publishPresence();
     this->collectSenderMessages();
@@ -3245,7 +3245,7 @@ INCLUDE_ASM("fe/feasyncfile", cFEStateNet_onGainTransition__FPv);
  *
  * @return 0
  */
-bool cFEStateNet::onGainTransition(int)
+bool cFEStateNet::onGainTransition(bool)
 {
     return false;
 }
@@ -3498,7 +3498,7 @@ int cFEStateNet::handleEvent(int msg, void* pParam)
                 onNetEvent(item->mType, item);
                 switch (item->mType) {
                 case 236:
-                    cAudioInterface_bxAudio()->MenuSound(7);
+                    cAudioInterface_bxAudio()->MenuSound(keMenuSoundType_FEChallenge);
                 case 237:
                 case 239:
                 case 241:
@@ -3507,7 +3507,7 @@ int cFEStateNet::handleEvent(int msg, void* pParam)
                     pollPendingMessages();
                     break;
                 case 265:
-                    cAudioInterface_bxAudio()->MenuSound(8);
+                    cAudioInterface_bxAudio()->MenuSound(keMenuSoundType_FEMail);
                     pollPendingMessages();
                     break;
                 }
@@ -4402,7 +4402,7 @@ INCLUDE_ASM("fe/feasyncfile", cFEStateNet_buildErrorPopup);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cBXString;
-extern "C" int USTR_length(void* s);
+extern "C" int USTR_length(const void* s);
 extern "C" int strlen(const char* s);
 void cMemMan_free(void* p);
 // PORT: operator_new__FUi really takes (size, tag, flags, d)
@@ -5400,8 +5400,8 @@ void cFEStateNet::openPlayerMessages(const char* playerName, void* popup, int ev
     } else {
         self->openKeyboardWithAsciiLabel(0, playerName, "", 0, 2, 0x3F);
         self->mpKeyboard->meType = 0;
-        self->mpKeyboard->setIncludeKey(75, 1, 2);
-        self->mpKeyboard->setIncludeQuickKeyRow(1);
+        self->mpKeyboard->setIncludeKey(75, 1, eKeyStateType_Both);
+        self->mpKeyboard->setIncludeQuickKeyRow(true);
         self->mpKeyboard->mbReferEventsToParent = 1;
     }
 }
@@ -5949,8 +5949,8 @@ void cFEUseExistingAccount::onWidgetEvent(cUIThing* pWidget, unsigned int msg)
             char* inputText = LobbyMan_mLobbyMan->mUserName.Str;
             this->openKeyboardWithLabelID(obj, GetHashValue32("kT_204AccountName"), inputText, 0, 6, 0x10);
             mpKeyboard->mbDisableForFirst = 1;
-            mpKeyboard->setIncludeKey(75, 1, 2);
-            mpKeyboard->setIncludeKey(53, 0, 2);
+            mpKeyboard->setIncludeKey(75, 1, eKeyStateType_Both);
+            mpKeyboard->setIncludeKey(53, 0, eKeyStateType_Both);
             break;
         }
         case 1: {
@@ -5960,7 +5960,7 @@ void cFEUseExistingAccount::onWidgetEvent(cUIThing* pWidget, unsigned int msg)
             }
             char* inputText = LobbyMan_mLobbyMan->mPassword.Str;
             this->openKeyboardWithLabelID(obj, GetHashValue32("kT_210Password"), inputText, 1, 7, 0x10);
-            mpKeyboard->setIncludeKey(53, 0, 2);
+            mpKeyboard->setIncludeKey(53, 0, eKeyStateType_Both);
             break;
         }
         }
@@ -6571,8 +6571,8 @@ void cFEStateSelectPersona::onWidgetEvent(cUIThing* pWidget, unsigned int Event)
         if (idx >= LobbyMan_mLobbyMan->mNumPersonas) {
             this->openKeyboardWithLabelID(pWidget, GetHashValue32("kT_220CreateNewPersona"), "", 0, -1, 0xC);
             mpKeyboard->mbDisableForFirst = 1;
-            mpKeyboard->setIncludeKey(75, 1, 2);
-            mpKeyboard->setIncludeKey(53, 0, 2);
+            mpKeyboard->setIncludeKey(75, 1, eKeyStateType_Both);
+            mpKeyboard->setIncludeKey(53, 0, eKeyStateType_Both);
             mbExistingPersona = 0;
         } else {
             LobbyMan_mLobbyMan->selectPersonaAt(idx);
@@ -7002,7 +7002,7 @@ INCLUDE_ASM("fe/feasyncfile", cFEStateChallengePopup_onGainTransition);
  *
  * @return 1 (the transition is done)
  */
-bool cFEStateChallengePopup::onGainTransition(int)
+bool cFEStateChallengePopup::onGainTransition(bool)
 {
     publishPresence();
     return true;
@@ -7164,7 +7164,7 @@ void cFEStateChallengePopup::onWidgetCreate(cUIThing* pWidget)
         cUIListBox_addEntryByStringID(item, GetHashValue32("kT_CMNYes"), 1);
         cUIListBox_addEntryByStringID(item, GetHashValue32("kT_CMNNo"), 0);
         item->setVisible(1);
-        static_cast<cUIListBox*>(pWidget)->setUseStaticColour(1);
+        static_cast<cUIListBox*>(pWidget)->setUseStaticColour(true);
         mpLBRankedGame = static_cast<cUIListBox*>(pWidget);
     } else if (IsHash1AE128(item->mHashName, "ListBoxCPURiders")) {
         cUIListBox_addEntryByStringID(item, GetHashValue32("kT_CMNHUDNone"), 0);
@@ -7173,26 +7173,26 @@ void cFEStateChallengePopup::onWidgetCreate(cUIThing* pWidget)
         cUIListBox_addEntryByAsciiString(item, "3", 3);
         cUIListBox_addEntryByAsciiString(item, "4", 4);
         item->setVisible(1);
-        static_cast<cUIListBox*>(pWidget)->setUseStaticColour(1);
+        static_cast<cUIListBox*>(pWidget)->setUseStaticColour(true);
         mpLBCPURiders = static_cast<cUIListBox*>(pWidget);
         cUIListBox_setCurrentEntryByIndex(item, cFEStateChallengePopup_raceSetup_E128[4]);
     } else if (IsHash1AE128(item->mHashName, "ListBoxPowerUps")) {
         cUIListBox_addEntryByStringID(item, GetHashValue32("kT_CMNYes"), 0);
         cUIListBox_addEntryByStringID(item, GetHashValue32("kT_CMNNo"), 1);
         item->setVisible(1);
-        static_cast<cUIListBox*>(pWidget)->setUseStaticColour(1);
+        static_cast<cUIListBox*>(pWidget)->setUseStaticColour(true);
         mpLBPowerUps = static_cast<cUIListBox*>(pWidget);
     } else if (IsHash1AE128(item->mHashName, "ListBoxMultipliers")) {
         cUIListBox_addEntryByStringID(item, GetHashValue32("kT_CMNYes"), 0);
         cUIListBox_addEntryByStringID(item, GetHashValue32("kT_CMNNo"), 1);
         item->setVisible(1);
-        static_cast<cUIListBox*>(pWidget)->setUseStaticColour(1);
+        static_cast<cUIListBox*>(pWidget)->setUseStaticColour(true);
         mpLBMultipliers = static_cast<cUIListBox*>(pWidget);
     } else if (IsHash1AE128(item->mHashName, "ListBoxPointicons")) {
         cUIListBox_addEntryByStringID(item, GetHashValue32("kT_CMNYes"), 0);
         cUIListBox_addEntryByStringID(item, GetHashValue32("kT_CMNNo"), 1);
         item->setVisible(1);
-        static_cast<cUIListBox*>(pWidget)->setUseStaticColour(1);
+        static_cast<cUIListBox*>(pWidget)->setUseStaticColour(true);
         mpLBPointIcons = static_cast<cUIListBox*>(pWidget);
     } else if (IsHash1AE128(item->mHashName, "MenuChallenge")) {
         item->mAttr.mWrap = true;
@@ -7289,7 +7289,7 @@ void cFEStateChallengePopup::onWidgetEvent(cUIThing* pWidget, unsigned int msg)
             cFEStateEventSelect* popup = new ("cFEStateEventSelect", 0x100, 0) cFEStateEventSelect(mpEngine);
 #endif /* RETAIL_VTABLES */
             popup->mAttrState = (popup->mAttrState & ~0x3F00) | 0x100;
-            mpEngine->mStateStack.pushSpecial(popup, 0, 0);
+            mpEngine->mStateStack.pushSpecial(popup, false, false);
             break;
         }
         case 9: {
@@ -8391,7 +8391,7 @@ INCLUDE_ASM("fe/feasyncfile", cFEStateChallengeReceivedPopup_onGainTransition);
  * @param bFirstTime  nonzero the first time the state opens (On Tour bFirstTime)
  * @return 1 (the transition is done)
  */
-bool cFEStateChallengeReceivedPopup::onGainTransition(int bFirstTime)
+bool cFEStateChallengeReceivedPopup::onGainTransition(bool bFirstTime)
 {
     publishPresence();
     if (bFirstTime != 0) {
@@ -8818,7 +8818,7 @@ extern "C" void cFEStateOnlineCharacterSelect_showPlayerNamesAndRanks(cFEStateOn
  * @param bFirstTime  nonzero the first time the state opens (On Tour bFirstTime)
  * @return 0
  */
-bool cFEStateOnlineCharacterSelect::onGainTransition(int bFirstTime)
+bool cFEStateOnlineCharacterSelect::onGainTransition(bool bFirstTime)
 {
     if (bFirstTime != 0) {
         this->showOnlyRiderStats(mpLBChallengerSelect->getCurrentEntryData(), 0);
@@ -8876,7 +8876,7 @@ void cFEStateOnlineCharacterSelect::onWidgetCreate(cUIThing* pWidget)
         miCharID = id;
         cUIListBox_setCurrentEntryByIndex(text, (unsigned char)findOnlineCharacterRow(id));
         mpLBChallengerSelect = box;
-        box->setUseStaticColour(1);
+        box->setUseStaticColour(true);
     } else if (IsHash_001B10F8(text->mHashName, "TextOpponentSelect")) {
         text->setAsciiString(" ");
         text->setColour(tARGB(1.0f, 0.0f, 0.0f, 0.0f));
@@ -10136,12 +10136,12 @@ INCLUDE_ASM("fe/feasyncfile", cFEStateChatRoom_onGainTransition);
  * @param bFirstTime  nonzero the first time the state opens (On Tour bFirstTime)
  * @return 0
  */
-bool cFEStateChatRoom::onGainTransition(int bFirstTime)
+bool cFEStateChatRoom::onGainTransition(bool bFirstTime)
 {
     if (bFirstTime != 0) {
         int i;
-        mpSlider1->setScrollVisibile(0);
-        mpSlider2->setScrollVisibile(0);
+        mpSlider1->setScrollVisibile(false);
+        mpSlider2->setScrollVisibile(false);
         for (i = 0; i < 2; i++) {
             if (mpMenu[i] != 0) {
                 mpMenu[i]->setFocus(1);
@@ -10389,8 +10389,8 @@ bool cFEStateChatRoom::onInputBegin(cUIInput* obj)
     if (obj->isLShift1() != 0) {
         this->openKeyboardWithLabelID(0, GetHashValue32("kT_POPUP235Chat"), "", 0, 4, 0x3F);
         mpKeyboard->meType = 0;
-        mpKeyboard->setIncludeQuickKeyRow(1);
-        mpKeyboard->setIncludeKey(75, 1, 2);
+        mpKeyboard->setIncludeQuickKeyRow(true);
+        mpKeyboard->setIncludeKey(75, 1, eKeyStateType_Both);
         mpKeyboard->mbReferEventsToParent = 1;
         return true;
     }
@@ -11446,24 +11446,24 @@ void cFEStateNetConfig::onWidgetCreate(cUIThing* item)
     if (IsHash1B52C8(item->mHashName, "TextCreateConfig")) {
         item->mMiscData = 1;
         item->setVisible(1);
-        item->setEnabled(1);
+        item->setEnabled(true);
     } else if (IsHash1B52C8(item->mHashName, "TextTitle")) {
         item->mMiscData = -1;
         item->setVisible(1);
-        item->setEnabled(0);
+        item->setEnabled(false);
     } else if (IsHash1B52C8(item->mHashName, "TextSettings")) {
         item->mMiscData = -1;
         item->setVisible(0);
-        item->setEnabled(0);
+        item->setEnabled(false);
     } else if (IsHash1B52C8(item->mHashName, "TextInstructions")) {
         item->mMiscData = -1;
         item->setVisible(1);
-        item->setEnabled(0);
+        item->setEnabled(false);
     } else if (IsHash1B52C8(item->mHashName, "LBSettings")) {
         item->mMiscData = 100;
         cUIListBox* list = (cUIListBox*)item;
         mpLBSettings = list;
-        list->setUseStaticColour(1);
+        list->setUseStaticColour(true);
     } else if (IsHash1B52C8(item->mHashName, "configrectangle1")) {
         mpConfigRectangle = item;
     } else if (IsHash1B52C8(item->mHashName, "NoConfiguration")) {
@@ -11472,7 +11472,7 @@ void cFEStateNetConfig::onWidgetCreate(cUIThing* item)
         item->mMiscData = 101;
         cUIListBox* list = (cUIListBox*)item;
         mpLBAdapters = list;
-        list->setUseStaticColour(1);
+        list->setUseStaticColour(true);
     } else if (IsHash1B52C8(item->mHashName, "MenuConfig")) {
         mpMenuConfig = (cUIMenu*)item;
         item->mMiscData = -1;
@@ -11816,7 +11816,7 @@ void cFEStateNetConfig::onCreateConfigPopupEvent(cUIState* popup, unsigned int k
         netConfig_launchGui();
         cUIText* createConfigText = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("TextCreateConfig"));
         if (createConfigText != 0) {
-            createConfigText->setEnabled(0);
+            createConfigText->setEnabled(false);
             createConfigText->setColour(tARGB(1.0f, 0.5f, 0.5f, 0.5f));
         }
         mAttrState = (mAttrState & ~0x3F00) | (kLOSEFOCUS << 8); // tAttrState::mMode (bits 8-13)
@@ -11910,8 +11910,8 @@ void cFEStateNetConfig::onPopupEvent(cUIState* pPopup, unsigned int Event)
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetConfig_onNetEvent);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void USTR_copy(void* dst, void* src);
-extern "C" int USTR_length(void* s);
+extern "C" void USTR_copy(void* dst, const void* src);
+extern "C" int USTR_length(const void* s);
 void cMemMan_free(void* p);
 extern "C" void strcpy1(void* dst, const unsigned short* src);
 // PORT: operator_new__FUi really takes (size, tag, flags, d)
@@ -12134,7 +12134,7 @@ INCLUDE_ASM("fe/feasyncfile", cFEStateAuthDNAS_cFEStateAuthDNAS);
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 void cMemMan_free(void* p);
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern "C" int USTR_length(void* s);
+extern "C" int USTR_length(const void* s);
 // PORT: cFEStateNet_cFEStateNet takes (self, a1, a2); the unit declares it with one arg
 
 
@@ -12358,8 +12358,8 @@ INCLUDE_ASM("fe/feasyncfile", cFEStateAuthDNAS_onUpdate);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
-extern "C" void USTR_copy(void* dst, void* src);
-extern "C" int USTR_length(void* s);
+extern "C" void USTR_copy(void* dst, const void* src);
+extern "C" int USTR_length(const void* s);
 void cMemMan_free(void* p);
 extern "C" void* cFEStateNet_onUpdate(cFEStateNet* self);
 // PORT: operator_new__FUi really takes (size, tag, flags, d)
@@ -12585,7 +12585,7 @@ static inline void PlayLabel_001B6C98(void* vvself, char* label)
  * @param on  nonzero the first time the state opens (On Tour bFirstTime)
  * @return 1 (the transition is done)
  */
-bool cFEStateAuthDNASError::onGainTransition(int on)
+bool cFEStateAuthDNASError::onGainTransition(bool on)
 {
     if (on) {
         if (strlen1(mpustrFooter) == 0) {
@@ -14096,7 +14096,7 @@ extern "C" void cFEStateCreateStep1_saveAccountFields(cFEStateCreateStep1* self)
  * @param bFirstTime  nonzero on the first transition (On Tour bFirstTime)
  * @return always 0
  */
-bool cFEStateCreateStep1::onGainTransition(int bFirstTime)
+bool cFEStateCreateStep1::onGainTransition(bool bFirstTime)
 {
     if (bFirstTime != 0) {
         this->showAccountName();
@@ -14226,29 +14226,29 @@ void cFEStateCreateStep1::onWidgetEvent(cUIThing* w, unsigned int msg)
                 this->openKeyboardWithLabelID(uiText, GetHashValue32("kT_210AccountName"),
                         mpAccount->mName.Str, 0, 10, 0x10);
                 mpKeyboard->mbDisableForFirst = 1;
-                mpKeyboard->setIncludeKey(75, 1, 2);
-                mpKeyboard->setIncludeKey(53, 0, 2);
+                mpKeyboard->setIncludeKey(75, 1, eKeyStateType_Both);
+                mpKeyboard->setIncludeKey(53, 0, eKeyStateType_Both);
             }
         } else if (NameHash1B8C38(w) == GetHashValue32("StaticPassword")) {
             cUIText* uiText = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("EnterPassword"));
             if (uiText != 0) {
                 this->openKeyboardWithLabelID(uiText, GetHashValue32("kT_210Password"),
                         mpAccount->mPassword.Str, 1, 11, 0x10);
-                mpKeyboard->setIncludeKey(53, 0, 2);
+                mpKeyboard->setIncludeKey(53, 0, eKeyStateType_Both);
             }
         } else if (NameHash1B8C38(w) == GetHashValue32("StaticConfirmPassword")) {
             cUIText* uiText = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("EnterConfirmPassword"));
             if (uiText != 0) {
                 this->openKeyboardWithLabelID(uiText, GetHashValue32("kT_210ConfirmPassword"),
                         mpAccount->mConfirmPassword.Str, 1, 12, 0x10);
-                mpKeyboard->setIncludeKey(53, 0, 2);
+                mpKeyboard->setIncludeKey(53, 0, eKeyStateType_Both);
             }
         } else if (NameHash1B8C38(w) == GetHashValue32("StaticEmail")) {
             cUIText* uiText = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("EnterEmail"));
             if (uiText != 0) {
                 this->openKeyboardWithLabelID(uiText, GetHashValue32("kT_210EmailAddress"),
                         mpAccount->mMail.Str, 0, 13, 50);
-                mpKeyboard->setIncludeKey(53, 0, 2);
+                mpKeyboard->setIncludeKey(53, 0, eKeyStateType_Both);
             }
         } else if (NameHash1B8C38(w) == GetHashValue32("StaticContinue")) {
             if (this->checkForm() != 0) {
@@ -16476,13 +16476,13 @@ void cFEStateCreateDuplicate::onWidgetEvent(cUIThing* pWidget, unsigned int msg)
             if (mbAccount != 0) {
                 this->openKeyboardWithLabelID(0, GetHashValue32("kT_TITLEDuplicateAccount"), "", 0, -1, 0x10);
                 mpKeyboard->mbDisableForFirst = 1;
-                mpKeyboard->setIncludeKey(75, 1, 2);
-                mpKeyboard->setIncludeKey(53, 0, 2);
+                mpKeyboard->setIncludeKey(75, 1, eKeyStateType_Both);
+                mpKeyboard->setIncludeKey(53, 0, eKeyStateType_Both);
             } else {
                 this->openKeyboardWithLabelID(0, GetHashValue32("kT_TITLEDuplicateUser"), "", 0, -1, 0xC);
                 mpKeyboard->mbDisableForFirst = 1;
-                mpKeyboard->setIncludeKey(75, 1, 2);
-                mpKeyboard->setIncludeKey(53, 0, 2);
+                mpKeyboard->setIncludeKey(75, 1, eKeyStateType_Both);
+                mpKeyboard->setIncludeKey(53, 0, eKeyStateType_Both);
             }
         } else if (mbAccount != 0) {
             tLobbyAccount* lobbyAccount = mpAccount;
@@ -17058,7 +17058,7 @@ extern "C" void cFEStateLobbyMenu_updatePlayerScrollArrows(cFEStateLobbyMenu*);
  * @param reset  nonzero on the first transition (On Tour bFirstTime)
  * @return always 0
  */
-bool cFEStateLobbyMenu::onGainTransition(int reset)
+bool cFEStateLobbyMenu::onGainTransition(bool reset)
 {
     if (reset != 0) {
         publishPresence();
@@ -17808,7 +17808,7 @@ void cFEStateLobbyMenu::onRoomPasswordPopupEvent(cUIState* popup, int event)
     if (event == cUIState::kONSCREENPOPUPOPTION0) {
         cFEStateNet::onPopupEvent(popup, cUIState::kONSCREENPOPUPOPTION0);
         this->openKeyboardWithLabelID(0, GetHashValue32("kT_POPUP231EnterPassword"), "", 0, 8, 0x3F);
-        mpKeyboard->setIncludeKey(53, 0, 2);
+        mpKeyboard->setIncludeKey(53, 0, eKeyStateType_Both);
     } else {
         cFEStateNet::onPopupEvent(popup, event);
     }
@@ -18335,12 +18335,12 @@ void cFEStateNetCreateRoomPopup::onWidgetEvent(cUIThing* pWidget, unsigned int m
         case 1:
             this->openKeyboardWithLabelID(mpTextRoomName, GetHashValue32("kT_POPUP231NewRoom"),
                     mszRoomName.Str, 0, 1, 8);
-            mpKeyboard->setIncludeKey(53, 0, 2);
+            mpKeyboard->setIncludeKey(53, 0, eKeyStateType_Both);
             break;
         case 2:
             this->openKeyboardWithLabelID(mpTextPassword, GetHashValue32("kT_POPUP231AddPassword"),
                     mszPassword.Str, 0, 2, 8);
-            mpKeyboard->setIncludeKey(53, 0, 2);
+            mpKeyboard->setIncludeKey(53, 0, eKeyStateType_Both);
             break;
         case 3:
             if (this->checkRoomName()) {
@@ -18881,7 +18881,7 @@ void cFEStateLogin::onPopupEvent(cUIState* pPopup, unsigned int Event)
 INCLUDE_ASM("fe/feasyncfile", cFEStateLogin_onWidgetEvent);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" int USTR_length(void* s);
+extern "C" int USTR_length(const void* s);
 extern "C" int strlen(const char* s);
 extern "C" void* cBXString_operatorE1(void* self, const char* str);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
@@ -19708,7 +19708,7 @@ extern char str_bot_arrow[];
  *
  * @return 1 (the transition is done)
  */
-bool cFEStateOnlineAgreement::onGainTransition(int)
+bool cFEStateOnlineAgreement::onGainTransition(bool)
 {
     publishPresence();
     cUIScrollBar* scrollBar = static_cast<cUIScrollBar*>(mpScreen->getObjectByHashName(
@@ -19987,23 +19987,23 @@ void cFEStateNetQuickPlayPopup::onWidgetCreate(cUIThing* obj)
         ((cUIText*)obj)->setUseStaticColour(1);
     } else if (id == GetHashValue32("LBRanked")) {
         this->fillOnOffListBox((cUIListBox*)obj, 1);
-        ((cUIListBox*)obj)->setUseStaticColour(1);
+        ((cUIListBox*)obj)->setUseStaticColour(true);
         mpLBRanked = (cUIListBox*)obj;
     } else if (id == GetHashValue32("LBRace")) {
         this->fillOnOffListBox((cUIListBox*)obj, 1);
-        ((cUIListBox*)obj)->setUseStaticColour(1);
+        ((cUIListBox*)obj)->setUseStaticColour(true);
         mpLBRace = (cUIListBox*)obj;
     } else if (id == GetHashValue32("LBBigAir")) {
         this->fillOnOffListBox((cUIListBox*)obj, 1);
-        ((cUIListBox*)obj)->setUseStaticColour(1);
+        ((cUIListBox*)obj)->setUseStaticColour(true);
         mpLBBigAir = (cUIListBox*)obj;
     } else if (id == GetHashValue32("LBSuperpipe")) {
         this->fillOnOffListBox((cUIListBox*)obj, 1);
-        ((cUIListBox*)obj)->setUseStaticColour(1);
+        ((cUIListBox*)obj)->setUseStaticColour(true);
         mpLBSuperpipe = (cUIListBox*)obj;
     } else if (id == GetHashValue32("LBSlopeStyle")) {
         this->fillOnOffListBox((cUIListBox*)obj, 1);
-        ((cUIListBox*)obj)->setUseStaticColour(1);
+        ((cUIListBox*)obj)->setUseStaticColour(true);
         mpLBSlopeStyle = (cUIListBox*)obj;
     } else if (id == GetHashValue32("StaticRanked")) {
         ((cUIText*)obj)->setUseStaticColour(1);
@@ -20527,7 +20527,7 @@ void cFEStateNetSSXWorld::onWidgetEvent(cUIThing* msg, unsigned int ev)
                 cFEStateOptions* optionsState = new ("FEOptions", 0x100, 0) cFEStateOptions(mpEngine, 0);
 #endif /* RETAIL_VTABLES */
                 optionsState->mAttrState = (optionsState->mAttrState & ~0x3F00) | 0x100;
-                mpEngine->mStateStack.pushSpecial(optionsState, 0, 0);
+                mpEngine->mStateStack.pushSpecial(optionsState, false, false);
             }
             break;
         }
@@ -20721,7 +20721,7 @@ extern "C" void cFEStateNetQuickMessages_showAllMessageRows(cFEStateNetQuickMess
  * @param bFirstTime  nonzero the first time the state opens (On Tour bFirstTime)
  * @return 0
  */
-bool cFEStateNetQuickMessages::onGainTransition(int bFirstTime)
+bool cFEStateNetQuickMessages::onGainTransition(bool bFirstTime)
 {
     publishPresence();
     if (bFirstTime != 0) {
@@ -20902,7 +20902,7 @@ void cFEStateNetQuickMessages::onWidgetEvent(cUIThing* w, unsigned int msg)
             } else {
                 this->openKeyboardWithLabelID(0, GetHashValue32("kT_POPUP206EditQuickMessage"), name, 0, idx, 0x3F);
             }
-            mpKeyboard->setIncludeKey(75, 1, 2);
+            mpKeyboard->setIncludeKey(75, 1, eKeyStateType_Both);
         }
         break;
     }
@@ -21315,7 +21315,7 @@ INCLUDE_ASM("fe/feasyncfile", cFEStateStats_onGainTransition);
  *            0))
  * @return always 1
  */
-bool cFEStateStats::onGainTransition(int bFirstTime)
+bool cFEStateStats::onGainTransition(bool bFirstTime)
 {
     publishPresence();
     if (bFirstTime != 0) {
@@ -22337,7 +22337,7 @@ extern char str_bot_arrow[];
  * @param on  nonzero the first time the state opens (On Tour bFirstTime)
  * @return 0
  */
-bool cFEStateNetNews::onGainTransition(int on)
+bool cFEStateNetNews::onGainTransition(bool on)
 {
     if (on) {
         cUIScrollBar* scrollBar = static_cast<cUIScrollBar*>(mpScreen->getObjectByHashName(
@@ -22639,7 +22639,7 @@ INCLUDE_ASM("fe/feasyncfile", cPopupInfo_setPopupOptionNames2__FPvii);
  * @param option  the option, 0..4
  * @param nameId  the string's hash id
  */
-void cPopupInfo::setPopupOptionNames2(int option, int nameId)
+void cPopupInfo::setPopupOptionNames2(int option, unsigned int nameId)
 {
     mtOptionNames[option].ui = nameId;
     mtOptionNames[option].eType = 3;

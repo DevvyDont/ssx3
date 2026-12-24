@@ -155,7 +155,7 @@ struct cFEStateCharEquip : public cFEState {
 
     // Methods bound to their retail symbols by asm labels.
     bool isInStore() __asm__("cFEStateCharEquip_isInStore");
-    int isIconsLoaded() __asm__("cFEStateCharEquip_isIconsLoaded");
+    int isIconsLoaded() const __asm__("cFEStateCharEquip_isIconsLoaded");
     void setCanSwitchEquipMode(int value) __asm__("cFEStateCharEquip_setCanSwitchEquipMode");
     int canSwitchEquipMode() __asm__("cFEStateCharEquip_canSwitchEquipMode");
     int getIconID(const char* name) __asm__("cFEStateCharEquip_getIconID");

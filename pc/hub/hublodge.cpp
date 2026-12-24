@@ -60,8 +60,8 @@ extern "C" void cBENewPlayerInterface_setPlayerCheatCharID(void* iface, int ride
 extern "C" void cBENewPlayerInterface_setPlayerName(void* self, int a1, const char* name);
 extern "C" char* cBENewPlayerInterface_getPlayerName(void* self, int a1);
 extern "C" void cFERiderManager_setHumanCharacter(void* self, int idx, int a2, int a3);
-extern "C" void cFECustom_setPlayerCtrlMask(void* self, int rider, unsigned char mask);
-extern "C" unsigned char cFECustom_getPlayerCtrlMask(void* self, int a1);
+extern "C" void cFECustom_setPlayerCtrlMask(void* self, char rider, unsigned char mask);
+extern "C" unsigned char cFECustom_getPlayerCtrlMask(void* self, char a1);
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern cBECharProfileDB cBELibrary_profileLib[][10];
 extern tBEStatDB cBEStatInterface_currentStat[][10];

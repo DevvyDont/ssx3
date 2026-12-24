@@ -59,19 +59,19 @@ struct tModifierBlock {
                                        //      modifier list's head (findRail, remRailModifier)
 
     // Methods bound to their retail symbols by asm labels.
-    const tBoundBox* getBoundBox() __asm__("tModifierBlock_getBoundBox");
-    float getRadius() __asm__("tModifierBlock_getRadius");
+    const tBoundBox* getBoundBox() const __asm__("tModifierBlock_getBoundBox");
+    float getRadius() const __asm__("tModifierBlock_getRadius");
     void setRadius(float radius) __asm__("tModifierBlock_setRadius__FP14tModifierBlock");
     void preUpdate() __asm__("tModifierBlock_preUpdate");
     void postUpdate() __asm__("tModifierBlock_postUpdate");
     void render() __asm__("tModifierBlock_render");
-    bool isRootTransformDirty() __asm__("tModifierBlock_isRootTransformDirty");
+    bool isRootTransformDirty() const __asm__("tModifierBlock_isRootTransformDirty");
     void updateRootTransform() __asm__("tModifierBlock_updateRootTransform");
     int isComplete() __asm__("tModifierBlock_isComplete");
     void clearComplete() __asm__("tModifierBlock_clearComplete");
     void signal(int id, float value) __asm__("tModifierBlock_signal");
     void applyForce(const tIntersectInfo& intInfo, const t4Vector& force) __asm__("tModifierBlock_applyForce");
-    void updateIntersectInfo(void* intInfo) __asm__("tModifierBlock_updateIntersectInfo");
+    void updateIntersectInfo(tIntersectInfo& intInfo) __asm__("tModifierBlock_updateIntersectInfo");
     void remTransformModifier() __asm__("tModifierBlock_remTransformModifier");
     void remUVScrollModifier() __asm__("tModifierBlock_remUVScrollModifier");
     void remTexFlipModifier() __asm__("tModifierBlock_remTexFlipModifier");
@@ -80,11 +80,11 @@ struct tModifierBlock {
     void fadeEffectModifier() __asm__("tModifierBlock_fadeEffectModifier");
     void remHaloModifier() __asm__("tModifierBlock_remHaloModifier");
     void remRailModifier(unsigned int id) __asm__("tModifierBlock_remRailModifier");
-    void transferEffectModifier(cEffectLink* list) __asm__("tModifierBlock_transferEffectModifier");
+    void transferEffectModifier(cEffectLink& list) __asm__("tModifierBlock_transferEffectModifier");
     bool findRail(int id) __asm__("tModifierBlock_findRail");
     void writeToReplayFrame(cBxReplayFrame* stream) __asm__("tModifierBlock_writeToReplayFrame");
     void readFromReplayFrame(cBxReplayFrame* stream) __asm__("tModifierBlock_readFromReplayFrame");
-    void setBoundBox(void* box) __asm__("tModifierBlock_setBoundBox__FP14tModifierBlock");
+    void setBoundBox(const tBoundBox& box) __asm__("tModifierBlock_setBoundBox__FP14tModifierBlock");
 #if !RETAIL_VTABLES
     // Host build: the constructor and destructor; the PS2 build keeps retail's tModifierBlock_tModifierBlock and
     // tModifierBlock__tModifierBlock as C functions.

@@ -625,7 +625,7 @@ INCLUDE_ASM("seg/seg_1D3510", cPS2MemCard_GetNumDirTable);
  *
  * @return mNumDirTable
  */
-int cPS2MemCard::GetNumDirTable()
+int cPS2MemCard::GetNumDirTable() const
 {
     return (mNumDirTable);
 }
@@ -915,7 +915,7 @@ INCLUDE_ASM("seg/seg_1D3510", cEnumMenuItem_getCaption);
  *
  * @return the caption
  */
-const char* cEnumMenuItem::getCaption()
+const char* cEnumMenuItem::getCaption() const
 {
     return Caption;
 }
@@ -1053,7 +1053,7 @@ INCLUDE_ASM("seg/seg_1D3510", cCommandMenuItem_getCaption);
  *
  * @return the caption
  */
-const char* cCommandMenuItem::getCaption()
+const char* cCommandMenuItem::getCaption() const
 {
     return Caption;
 }
@@ -1127,7 +1127,7 @@ INCLUDE_ASM("seg/seg_1D3510", cCallbackMenuItem_getCaption);
  *
  * @return the caption
  */
-const char* cCallbackMenuItem::getCaption()
+const char* cCallbackMenuItem::getCaption() const
 {
     return Caption;
 }

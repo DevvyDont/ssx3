@@ -42,7 +42,7 @@ bool cVidEngine::ReadyVideo(const char* pVideoFileName)
     params.bFullScreen = 0;
     params.bPreLoad = 0;
     //E
-    if (mpPlayer->init(&params) == 0) {
+    if (mpPlayer->init(params) == 0) {
         delete mpPlayer;
         mpPlayer = 0;
         return false;
@@ -168,7 +168,7 @@ INCLUDE_ASM("scripter/videngine", cVidEngine_PauseVideo);
  *
  * @param inc  non-zero to pause, 0 to resume
  */
-void cVidEngine::PauseVideo(int inc)
+void cVidEngine::PauseVideo(bool inc)
 {
     if ((int)mpPlayer != 0 && mIsPlaying != 0) {
         if (inc != 0) {

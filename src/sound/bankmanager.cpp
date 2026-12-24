@@ -334,11 +334,11 @@ extern cBankManager* gpBankManager;
  * @param pBuffer  the load buffer (unused)
  * @param dataSize  the number of bytes loaded (unused)
  */
-void cBankInstance::OnEndAsyncLoad(int id, int flag, const char* name, void* pBuffer, int dataSize)
+void cBankInstance::OnEndAsyncLoad(int id, eAsyncSysEndState flag, char* name, void* pBuffer, int dataSize)
 {
     gpBankManager->pManager->RestoreSoundMemLoadLimits();
     mBankHandle = id;
-    if (flag == 0) {
+    if (flag == keAsyncSysEndState_Complete) {
         mBankStatus = USED;
     } else {
         mBankStatus = EMPTY;
@@ -649,7 +649,7 @@ INCLUDE_ASM("sound/bankmanager", cBankManager_ASYNCSYS_OnEndAsyncLoad);
  * @param pBuffer  the load buffer
  * @param dataSize  the number of bytes loaded
  */
-void cBankManager::ASYNCSYS_OnEndAsyncLoad(int i, int soundHandle, int endState, const char* pFilename,
+void cBankManager::ASYNCSYS_OnEndAsyncLoad(int i, int soundHandle, eAsyncSysEndState endState, char* pFilename,
                                            void* pBuffer, int dataSize)
 {
     mBank[i].OnEndAsyncLoad(soundHandle, endState, pFilename, pBuffer, dataSize);
@@ -2524,7 +2524,7 @@ extern "C" int* cBENewRaceInterface_getLocation(void*);
  *
  * @param id  the location id
  */
-void cSSXAudio::SetTransportTrack(int id)
+void cSSXAudio::SetTransportTrack(eBELocationID id)
 {
     mTransportTrack = id;
     void* iface = cBE::getBE()->getInterface(0);
@@ -2559,7 +2559,7 @@ void cSSXAudio::EnterMapScreen()
         PauseSFX();
         mPausedSFXForMapScreen = 1;
     }
-    MenuSound(9);
+    MenuSound(keMenuSoundType_IGForward);
     if (mRadioModeID != kRADIOMODE_MOUNTAIN) {
         cMusicSys* mon = this;
         mon->FadeOut(1.0f);

@@ -156,7 +156,7 @@ void cSSXScriptEngine::Purge()
         cMemMan_free(mpSetupInfoHeap);
     }
     delete[] mpIdleLists;
-    cRenderStateMan::setInNIS(0);
+    cRenderStateMan::setInNIS(false);
     ClearNISPlayListState();
     mpNISLists = 0;
     mpSetupInfoHeap = 0;
@@ -575,7 +575,7 @@ INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_AddToNISListByScriptCat
  * @param supportChar0AIIndex  AI index of the first supporting character, or -1
  * @param supportChar1AIIndex  AI index of the second supporting character, or -1
  */
-void cSSXScriptEngine::AddToNISListByScriptCategory(int i, int scriptCategory, int scriptControlBits,
+void cSSXScriptEngine::AddToNISListByScriptCategory(eNISList i, int scriptCategory, int scriptControlBits,
                                                     int selectScriptNow, int mainCharAIIndex, int supportChar0AIIndex,
                                                     int supportChar1AIIndex)
 {
@@ -599,8 +599,8 @@ INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_AddToNISListByScriptInd
  * @param supportChar0AIIndex  AI index of the first supporting character, or -1
  * @param supportChar1AIIndex  AI index of the second supporting character, or -1
  */
-void cSSXScriptEngine::AddToNISListByScriptIndex(int i, int scriptIndex, int scriptControlBits, int mainCharAIIndex,
-                                                 int supportChar0AIIndex, int supportChar1AIIndex)
+void cSSXScriptEngine::AddToNISListByScriptIndex(eNISList i, int scriptIndex, int scriptControlBits,
+                                                 int mainCharAIIndex, int supportChar0AIIndex, int supportChar1AIIndex)
 {
     mpNISLists[i].AddByScriptIndex(scriptIndex, scriptControlBits, mainCharAIIndex, supportChar0AIIndex,
                                    supportChar1AIIndex);
@@ -620,8 +620,8 @@ INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_AddToNISListByScriptHas
  * @param supportChar0AIIndex  AI index of the first supporting character, or -1
  * @param supportChar1AIIndex  AI index of the second supporting character, or -1
  */
-void cSSXScriptEngine::AddToNISListByScriptHashID(int nisList, int key, int scriptControlBits, int mainCharAIIndex,
-                                                  int supportChar0AIIndex, int supportChar1AIIndex)
+void cSSXScriptEngine::AddToNISListByScriptHashID(eNISList nisList, unsigned int key, int scriptControlBits,
+                                                  int mainCharAIIndex, int supportChar0AIIndex, int supportChar1AIIndex)
 {
     for (int i = 0; i < mpMasterTableHeader->numScripts; i++) {
         if (mpMasterTable[i].hashID == key) {
@@ -644,7 +644,7 @@ INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_ReadyNISList);
  *
  * @param i  NIS list (eNISList)
  */
-void cSSXScriptEngine::ReadyNISList(int i)
+void cSSXScriptEngine::ReadyNISList(eNISList i)
 {
     mpNISLists[i].ReadyList(0);
 }
@@ -665,14 +665,14 @@ INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_PlayNISList);
  * @param forceUpdate  nonzero to force an immediate update
  * @return the list's state after the play call
  */
-int cSSXScriptEngine::PlayNISList(int i, int startWithTransitionIn, int forceUpdate)
+int cSSXScriptEngine::PlayNISList(eNISList i, bool startWithTransitionIn, bool forceUpdate)
 {
     mPlayingNISList = i;
-    cRenderStateMan::setInNIS(1);
+    cRenderStateMan::setInNIS(true);
     int state = mpNISLists[i].Play(startWithTransitionIn, forceUpdate);
     if (state != keNISListState_Playing) {
         mPlayingNISList = keNISList_Num;
-        cRenderStateMan::setInNIS(0);
+        cRenderStateMan::setInNIS(false);
     }
     return state;
 }
@@ -709,7 +709,7 @@ INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_PauseNISList);
  * @param i  NIS list (eNISList)
  * @param isPaused  nonzero to pause, 0 to resume
  */
-void cSSXScriptEngine::PauseNISList(int i, int isPaused)
+void cSSXScriptEngine::PauseNISList(eNISList i, bool isPaused)
 {
     mpNISLists[i].Pause(isPaused);
 }
@@ -728,7 +728,7 @@ INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_SkipNISListScripts);
  * @param numScriptsToSkip  number of scripts to skip
  * @param doTransition  nonzero to transition into the next script
  */
-void cSSXScriptEngine::SkipNISListScripts(int i, int numScriptsToSkip, int doTransition)
+void cSSXScriptEngine::SkipNISListScripts(int i, int numScriptsToSkip, bool doTransition)
 {
     mpNISLists[i].SkipForward(numScriptsToSkip, doTransition);
 }
@@ -748,7 +748,7 @@ INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_ResetNISList);
  */
 void cSSXScriptEngine::ResetNISList(int i)
 {
-    mpNISLists[i].Reset(1);
+    mpNISLists[i].Reset(true);
     if (mPlayingNISList == i) {
         ClearNISPlayListState();
     }
@@ -780,7 +780,7 @@ INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_GetNISListScriptCategor
  * @param listIndex  entry in the list
  * @return the entry's script category
  */
-int cSSXScriptEngine::GetNISListScriptCategory(int i, int listIndex)
+int cSSXScriptEngine::GetNISListScriptCategory(eNISList i, int listIndex)
 {
     return mpNISLists[i].GetScriptCategory(listIndex);
 }
@@ -797,7 +797,7 @@ INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_GetNISListVideoCategory
  * @param listIndex  the entry index
  * @return the entry's video category
  */
-int cSSXScriptEngine::GetNISListVideoCategory(int nisList, int listIndex)
+int cSSXScriptEngine::GetNISListVideoCategory(eNISList nisList, int listIndex)
 {
     return mpNISLists[nisList].GetVideoCategory(listIndex);
 }
@@ -813,7 +813,7 @@ INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_GetNISListScriptIndex);
  * @param listIndex  the entry index
  * @return the entry's script index
  */
-int cSSXScriptEngine::GetNISListScriptIndex(int nisList, int listIndex)
+int cSSXScriptEngine::GetNISListScriptIndex(eNISList nisList, int listIndex)
 {
     return mpNISLists[nisList].GetScriptIndex(listIndex);
 }
@@ -828,7 +828,7 @@ INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_GetNISListState);
  * @param i  NIS list (eNISList)
  * @return the list's state (eNISListState)
  */
-int cSSXScriptEngine::GetNISListState(int i)
+int cSSXScriptEngine::GetNISListState(eNISList i)
 {
     UpdateLoad();
     return mpNISLists[i].GetState();
@@ -844,7 +844,7 @@ INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_GetNISListPlayState);
  * @param i  NIS list (eNISList)
  * @return the list's play state (eNISListStatePlay)
  */
-int cSSXScriptEngine::GetNISListPlayState(int i)
+int cSSXScriptEngine::GetNISListPlayState(eNISList i)
 {
     return mpNISLists[i].GetPlayState();
 }
@@ -861,7 +861,7 @@ int tNISList_GetLength(void*);
  * @param i  NIS list (eNISList)
  * @return the entry count
  */
-int cSSXScriptEngine::GetNISListLength(int i)
+int cSSXScriptEngine::GetNISListLength(eNISList i)
 {
     return tNISList_GetLength(&mpNISLists[i]);
 }
@@ -1005,7 +1005,7 @@ INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_PlayIdleList);
  */
 void cSSXScriptEngine::PlayIdleList(int i)
 {
-    mpIdleLists[i].Play(0, 0);
+    mpIdleLists[i].Play(false, false);
 }
 #endif
 //100%
@@ -1019,7 +1019,7 @@ INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_ResetIdleList);
  */
 void cSSXScriptEngine::ResetIdleList(int i)
 {
-    mpIdleLists[i].Reset(1);
+    mpIdleLists[i].Reset(true);
 }
 #endif
 
@@ -1035,7 +1035,7 @@ INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_ResetIdleListAll);
 void cSSXScriptEngine::ResetIdleListAll()
 {
     for (int i = 0; i < 2; i++) {
-        mpIdleLists[i].Reset(1);
+        mpIdleLists[i].Reset(true);
     }
 }
 #endif
@@ -1073,7 +1073,7 @@ INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_RequestScriptByCategory
  * @param supportChar1AIIndex  AI index of the second supporting character, or -1
  * @return the request handle, or a negative value when no script qualifies or the request fails
  */
-int cSSXScriptEngine::RequestScriptByCategory(int category, int mainCharAIIndex, int supportChar0AIIndex,
+int cSSXScriptEngine::RequestScriptByCategory(eSSXScriptCategory category, int mainCharAIIndex, int supportChar0AIIndex,
                                               int supportChar1AIIndex)
 {
     // PORT: one variable holds the script pointer and then the result
@@ -1170,7 +1170,7 @@ INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_PlayRequestScript);
  * @param autoRecycle  passed to cBXScriptEngine_PlayScript(); On Tour calls it autoRecycle
  * @param loop  passed to cBXScriptEngine_PlayScript(); On Tour calls it loop
  */
-void cSSXScriptEngine::PlayRequestScript(int val, int key, int autoRecycle, int loop)
+void cSSXScriptEngine::PlayRequestScript(int val, int key, bool autoRecycle, bool loop)
 {
     tSSXScriptSetupInfo* setupInfo = GetScriptSetupInfo(GetRequestPlayerByReqHandle(key));
     setupInfo->viewIndex = val;
@@ -1191,8 +1191,8 @@ INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_SelectScriptFromCategor
  * @param supportChar1AIIndex  AI index of the second supporting character, or -1
  * @return the chosen script's master-table index, or -1 when none qualifies
  */
-int cSSXScriptEngine::SelectScriptFromCategory(int category, int mainCharAIIndex, int supportChar0AIIndex,
-                                               int supportChar1AIIndex)
+int cSSXScriptEngine::SelectScriptFromCategory(eSSXScriptCategory category, int mainCharAIIndex,
+                                               int supportChar0AIIndex, int supportChar1AIIndex)
 {
     int* script = GetScriptFromCategory(category, mainCharAIIndex, supportChar0AIIndex, supportChar1AIIndex);
     if (script == 0)
@@ -1711,7 +1711,7 @@ extern "C" void cSSXScriptEngine_GetAnchorOrientation_impl(char* self, int id, v
         {
             sVec_27A0D8 n;
             sVec_27A0D8 groundHit;
-            if (SSXApp->Game->BXNash->getGroundHeight((float*)pos, (t4Vector*)&groundHit, (t4Vector*)&n))
+            if (SSXApp->Game->BXNash->getGroundHeight((float*)pos, *(t4Vector*)&groundHit, *(t4Vector*)&n))
                 pos->z = groundHit.z;
         }
         break;
@@ -1720,7 +1720,7 @@ extern "C" void cSSXScriptEngine_GetAnchorOrientation_impl(char* self, int id, v
         {
             sVec_27A0D8 n;
             sVec_27A0D8 groundHit;
-            if (SSXApp->Game->BXNash->getGroundHeight((float*)pos, (t4Vector*)&groundHit, (t4Vector*)&n))
+            if (SSXApp->Game->BXNash->getGroundHeight((float*)pos, *(t4Vector*)&groundHit, *(t4Vector*)&n))
                 pos->z = groundHit.z;
         }
         break;
@@ -1729,7 +1729,7 @@ extern "C" void cSSXScriptEngine_GetAnchorOrientation_impl(char* self, int id, v
         {
             sVec_27A0D8 n;
             sVec_27A0D8 groundHit;
-            if (SSXApp->Game->BXNash->getGroundHeight((float*)pos, (t4Vector*)&groundHit, (t4Vector*)&n))
+            if (SSXApp->Game->BXNash->getGroundHeight((float*)pos, *(t4Vector*)&groundHit, *(t4Vector*)&n))
                 pos->z = groundHit.z;
         }
         break;
@@ -1738,7 +1738,7 @@ extern "C" void cSSXScriptEngine_GetAnchorOrientation_impl(char* self, int id, v
         {
             sVec_27A0D8 n;
             sVec_27A0D8 groundHit;
-            if (SSXApp->Game->BXNash->getGroundHeight((float*)pos, (t4Vector*)&groundHit, (t4Vector*)&n))
+            if (SSXApp->Game->BXNash->getGroundHeight((float*)pos, *(t4Vector*)&groundHit, *(t4Vector*)&n))
                 pos->z = groundHit.z;
         }
         break;
@@ -1763,7 +1763,7 @@ extern "C" void cSSXScriptEngine_GetAnchorOrientation_impl(char* self, int id, v
         {
             sVec_27A0D8 n;
             sVec_27A0D8 groundHit;
-            if (SSXApp->Game->BXNash->getGroundHeight((float*)pos, (t4Vector*)&groundHit, (t4Vector*)&n))
+            if (SSXApp->Game->BXNash->getGroundHeight((float*)pos, *(t4Vector*)&groundHit, *(t4Vector*)&n))
                 pos->z = groundHit.z;
         }
         break;
@@ -1778,7 +1778,7 @@ extern "C" void cSSXScriptEngine_GetAnchorOrientation_impl(char* self, int id, v
         {
             sVec_27A0D8 n;
             sVec_27A0D8 groundHit;
-            if (SSXApp->Game->BXNash->getGroundHeight((float*)pos, (t4Vector*)&groundHit, (t4Vector*)&n))
+            if (SSXApp->Game->BXNash->getGroundHeight((float*)pos, *(t4Vector*)&groundHit, *(t4Vector*)&n))
                 pos->z = groundHit.z;
         }
         break;
@@ -1790,7 +1790,7 @@ extern "C" void cSSXScriptEngine_GetAnchorOrientation_impl(char* self, int id, v
         {
             sVec_27A0D8 n;
             sVec_27A0D8 groundHit;
-            if (SSXApp->Game->BXNash->getGroundHeight((float*)pos, (t4Vector*)&groundHit, (t4Vector*)&n))
+            if (SSXApp->Game->BXNash->getGroundHeight((float*)pos, *(t4Vector*)&groundHit, *(t4Vector*)&n))
                 pos->z = groundHit.z;
         }
         break;
@@ -1817,7 +1817,7 @@ extern "C" void cSSXScriptEngine_GetAnchorOrientation_impl(char* self, int id, v
         {
             sVec_27A0D8 n;
             sVec_27A0D8 groundHit;
-            if (SSXApp->Game->BXNash->getGroundHeight((float*)pos, (t4Vector*)&groundHit, (t4Vector*)&n))
+            if (SSXApp->Game->BXNash->getGroundHeight((float*)pos, *(t4Vector*)&groundHit, *(t4Vector*)&n))
                 pos->z = groundHit.z;
         }
         break;
@@ -2040,7 +2040,7 @@ static inline int sseWorldMode_A860()
  * @param online  selects the gondola sequence (On Tour isGondolaSequence)
  * @param intro  nonzero to start with the leave script (On Tour doLeave)
  */
-void cSSXScriptEngine::PlayTransportSequence(int online, int intro)
+void cSSXScriptEngine::PlayTransportSequence(bool online, bool intro)
 {
     if (online) {
         if (intro) {
@@ -2073,7 +2073,7 @@ void cSSXScriptEngine::PlayTransportSequence(int online, int intro)
         }
     }
     ReadyNISList(keNISList_AuxTransition);
-    PlayNISList(keNISList_AuxTransition, 0, 1);
+    PlayNISList(keNISList_AuxTransition, false, true);
     cAudioInterface_bxAudio()->HandleMusicEvent(20, 1);
 }
 #endif
@@ -2108,7 +2108,7 @@ bool cSSXScriptEngine::EndTransportSequence()
     case keSSXScriptCategory_wctransporthelibcunload:
         break;
     }
-    SkipNISListScripts(keNISList_AuxTransition, skipMode, 1);
+    SkipNISListScripts(keNISList_AuxTransition, skipMode, true);
     return skipMode != 0;
 }
 #endif
@@ -2266,7 +2266,7 @@ done:
                 k = keSSXScriptCategory_wcraceendpodiumchampioncheat;
             }
         }
-        ScriptEngine->AddToNISListByScriptCategory(0, k, 1, 0, ids[0], ids[1], ids[2]);
+        ScriptEngine->AddToNISListByScriptCategory(keNISList_Main, k, 1, 0, ids[0], ids[1], ids[2]);
     }
     if (cBENewRaceInterface_newRace.cGamePath != 0) {
         return;
@@ -2277,7 +2277,7 @@ done:
     cBENewPlayerInterface* players = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
     tBELocationDB blk = *cBENewRaceInterface_getLocation(econ);
     int first = mode == 0;
-    int idx = players->getHumanRider(0);
+    int idx = players->getHumanRider(false);
     int result = players->isRivalChallengePlayed(idx, blk.segmentID, first);
     if ((unsigned)(cBELibrary::getCheatCharacterID(idx) - 10) < 11) {
         return;
@@ -2295,9 +2295,9 @@ done:
     } else if (ai->NumberOfActorsAllocated > 0) {
         aiIndex = ai->Actors[0]->getAIIndex();
     }
-    ScriptEngine->AddToNISListByScriptCategory(0, 0x18, 1, 0, aiIndex, -1, -1);
-    ScriptEngine->AddToNISListByScriptCategory(0, 25, 3, 0, aiIndex, -1, -1);
-    players->setRivalChallengePlayed(idx, blk.segmentID, first, 1);
+    ScriptEngine->AddToNISListByScriptCategory(keNISList_Main, 0x18, 1, 0, aiIndex, -1, -1);
+    ScriptEngine->AddToNISListByScriptCategory(keNISList_Main, 25, 3, 0, aiIndex, -1, -1);
+    players->setRivalChallengePlayed(idx, blk.segmentID, first, true);
 }
 #endif
 
@@ -2326,7 +2326,7 @@ void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm
  * @param supportChar1AIIndex  AI index of the second supporting character, or -1
  * @return the chosen script's filter record (its first word is the script index), or 0
  */
-int* cSSXScriptEngine::GetScriptFromCategory(int cat, int mainCharAIIndex, int supportChar0AIIndex,
+int* cSSXScriptEngine::GetScriptFromCategory(eSSXScriptCategory cat, int mainCharAIIndex, int supportChar0AIIndex,
                                              int supportChar1AIIndex)
 {
     cSSXScriptEngine* self = this;
@@ -3107,7 +3107,7 @@ void cSSXScriptEngine::ClearNISPlayListState()
         mPlayingNISList = keNISList_Num;
         mNumFramesNoSkip = 0;
         cAudioInterface_bxAudio()->EndTransportMusic();
-        cRenderStateMan::setInNIS(0);
+        cRenderStateMan::setInNIS(false);
     }
 }
 #endif
@@ -4100,7 +4100,7 @@ INCLUDE_ASM("scripter/ssxscriptengine", cScriptDatabaseObject_AddEntity);
  * @return the record index
  */
 // From peak3project's fork (github.com/peak3project/ssx3).
-int cScriptDatabaseObject::AddEntity(int idx, void* item)
+int cScriptDatabaseObject::AddEntity(int idx, cScriptEntity* item)
 {
     int i;
     for (i = 0; i < 30; i++) {
@@ -4138,9 +4138,9 @@ INCLUDE_ASM("scripter/ssxscriptengine", cScriptDatabaseObject_RemoveEntity);
  * @param msg  the script entity
  * @return always 1
  */
-int cScriptDatabaseObject::RemoveEntity(void* msg)
+int cScriptDatabaseObject::RemoveEntity(cScriptEntity* msg)
 {
-    cScriptEntity* entity = (cScriptEntity*)msg;
+    cScriptEntity* entity = msg;
     tScriptEntityRecord* record = &mEntityDatabase[entity->mDBID];
     if (record->relation == keScriptEntityRelation_InUse) {
         entity->DetachEntity();
@@ -4215,9 +4215,9 @@ INCLUDE_ASM("scripter/ssxscriptengine", cScriptDatabaseObject_MarkEntityAsReserv
  * @param entity  the script entity
  * @param playerId  the player ID
  */
-void cScriptDatabaseObject::MarkEntityAsReserved(void* entity, int playerId)
+void cScriptDatabaseObject::MarkEntityAsReserved(cScriptEntity* entity, int playerId)
 {
-    int i = ((cScriptEntity*)entity)->mDBID;
+    int i = entity->mDBID;
     mEntityDatabase[i].reservedPlayerID = playerId;
 }
 #endif
@@ -4230,9 +4230,9 @@ INCLUDE_ASM("scripter/ssxscriptengine", cScriptDatabaseObject_MarkEntityAsUnrese
  *
  * @param entity  the script entity
  */
-void cScriptDatabaseObject::MarkEntityAsUnreserved(void* entity)
+void cScriptDatabaseObject::MarkEntityAsUnreserved(cScriptEntity* entity)
 {
-    int i = ((cScriptEntity*)entity)->mDBID;
+    int i = entity->mDBID;
     mEntityDatabase[i].reservedPlayerID = -1;
 }
 #endif
@@ -4325,14 +4325,14 @@ extern t4Matrix t4mat_Identity;
  *
  * @param anim  the camera entity (cScriptEntityCamera), or 0
  */
-void cScriptObjCamera::SetCameraEntity(void* anim)
+void cScriptObjCamera::SetCameraEntity(cScriptEntityCamera* anim)
 {
     if (anim != 0) {
         int id = cScriptDatabaseObject::GetDatabaseObject()->GetPlayerIDByEntity((cScriptEntity*)anim);
         if (mpCameraEntity != 0) {
             OnEndObjectUse(mPlayerID);
         }
-        mpCameraEntity = (cScriptEntityCamera*)anim;
+        mpCameraEntity = anim;
         mPlayerID = id;
         OnStartObjectUse(id);
     } else if (mpCameraEntity != 0) {
@@ -5091,10 +5091,10 @@ INCLUDE_ASM("scripter/ssxscriptengine", cScriptObjRider_ScriptAnimIDToGameAnimIn
  * @param gameAnimIndex  receives the game animation index (int)
  * @param gameAnimBankId  receives the anim bank number (int)
  */
-void cScriptObjRider::ScriptAnimIDToGameAnimInfo(int scriptAnimId, void* gameAnimIndex, void* gameAnimBankId)
+void cScriptObjRider::ScriptAnimIDToGameAnimInfo(int scriptAnimId, int& gameAnimIndex, int& gameAnimBankId)
 {
-    *(int*)gameAnimBankId = mpAnimBankInfo->bankNum;
-    *(int*)gameAnimIndex = (mpAnimBankInfo->pTableAnimID)[scriptAnimId];
+    gameAnimBankId = mpAnimBankInfo->bankNum;
+    gameAnimIndex = (mpAnimBankInfo->pTableAnimID)[scriptAnimId];
 }
 #endif
 
@@ -5109,10 +5109,10 @@ INCLUDE_ASM("scripter/ssxscriptengine", cScriptObjRider_ScriptSoundIDToGameSound
  * @param gameSoundIndex  receives the game sound index (int)
  * @param gameSoundBankId  receives the sound bank number (int)
  */
-void cScriptObjRider::ScriptSoundIDToGameSoundInfo(int scriptSoundId, void* gameSoundIndex, void* gameSoundBankId)
+void cScriptObjRider::ScriptSoundIDToGameSoundInfo(int scriptSoundId, int& gameSoundIndex, int& gameSoundBankId)
 {
-    *(int*)gameSoundBankId = mpSoundBankInfo->bankNum;
-    *(int*)gameSoundIndex = scriptSoundId;
+    gameSoundBankId = mpSoundBankInfo->bankNum;
+    gameSoundIndex = scriptSoundId;
 }
 #endif
 
@@ -5202,7 +5202,7 @@ void cScriptObjEvent::Update()
     if (mCheckForStopOnSpeechEnd != 0) {
         mCheckForStopOnSpeechEnd = 0;
         if (snd->CanTakeSpeech(0) != 0) {
-            ScriptEngine->SkipNISListScripts(ScriptEngine->mPlayingNISList, 1, 1);
+            ScriptEngine->SkipNISListScripts(ScriptEngine->mPlayingNISList, 1, true);
         }
     }
 }
@@ -5462,7 +5462,7 @@ void cScriptObjEvent::OnInSeqKeyEvent(cScriptPlayerEntity* obj, int entityType, 
             }
             if (play) {
                 int gameSoundIndex, type;
-                ScriptSoundIDToGameSoundInfo(soundEntry->id, &gameSoundIndex, &type);
+                ScriptSoundIDToGameSoundInfo(soundEntry->id, gameSoundIndex, type);
                 int tp = type;
                 int ar = gameSoundIndex;
                 // The inlined cBankSys::SFX_Begin(tp, ar): push a play-option level with the defaults.
@@ -5529,10 +5529,10 @@ INCLUDE_ASM("scripter/ssxscriptengine", cScriptObjEvent_ScriptSoundIDToGameSound
  * @param gameSoundIndex  receives the game sound index (int)
  * @param gameSoundBankId  receives the sound bank number (int)
  */
-void cScriptObjEvent::ScriptSoundIDToGameSoundInfo(int scriptSoundId, void* gameSoundIndex, void* gameSoundBankId)
+void cScriptObjEvent::ScriptSoundIDToGameSoundInfo(int scriptSoundId, int& gameSoundIndex, int& gameSoundBankId)
 {
-    *(int*)gameSoundBankId = mpSoundBankInfo->bankNum;
-    *(int*)gameSoundIndex = scriptSoundId;
+    gameSoundBankId = mpSoundBankInfo->bankNum;
+    gameSoundIndex = scriptSoundId;
 }
 #endif
 

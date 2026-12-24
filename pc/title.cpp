@@ -74,7 +74,7 @@ extern "C" void PcHook_title_update(struct cFEStateTitle* state)
     if (family != sFamily) {
         cUIThing* prompt = Prompt(state);
         if (prompt) {
-            prompt->setCached(0);   // render2D looks the text up again (cUIText::updateLocale) before drawing
+            prompt->setCached(false);   // render2D looks the text up again (cUIText::updateLocale) before drawing
             sFamily = family;
         }
     }

@@ -159,7 +159,7 @@ void cNullGraphicsMan::SetDTV(bool enable)
     mDTV = enable;
 }
 
-bool cNullGraphicsMan::GetDTV()
+bool cNullGraphicsMan::GetDTV() const
 {
     GFX_SLOT("GetDTV", " ");
     return mDTV != 0;
@@ -1286,7 +1286,7 @@ void cNullGraphicsMan::ForceActiveDrawState(const sDrawState& drawState)
     cGraphicsMan::ForceActiveDrawState(drawState);
 }
 
-const sDrawState* cNullGraphicsMan::ActiveDrawState()
+const sDrawState* cNullGraphicsMan::ActiveDrawState() const
 {
     GFX_SLOT("ActiveDrawState", " ");
     return cGraphicsMan::ActiveDrawState();
@@ -1316,7 +1316,7 @@ void cNullGraphicsMan::SetLightMats(void* lightMats)
     mLightMats = lightMats;
 }
 
-void cNullGraphicsMan::SetIrradiance(const tIrradianceInfo& irradiance, int ignored)
+void cNullGraphicsMan::SetIrradiance(const tIrradianceInfo& irradiance, bool ignored)
 {
     GFX_SLOT("SetIrradiance", "%d", ignored);
     mIrradiance = irradiance;
@@ -1328,7 +1328,7 @@ void* cNullGraphicsMan::GetIrradiance()
     return &mIrradiance;
 }
 
-void cNullGraphicsMan::SetShinyBoarder(int state)
+void cNullGraphicsMan::SetShinyBoarder(bool state)
 {
     GFX_SLOT("SetShinyBoarder", "%d", state);
 }

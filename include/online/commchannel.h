@@ -35,16 +35,16 @@ struct cCommChannel {
     virtual void disconnect() __asm__("cCommChannel_disconnect__FPv");                                      // 2
     virtual void update() __asm__("cCommChannel_update__FPv");                                              // 3
     virtual bool isConnected() const __asm__("cCommChannel_isConnected__FPv");                             // 4
-    virtual float getLatency() __asm__("cCommChannel_getLatency");                                          // 5
-    virtual int getChannelType() __asm__("cCommChannel_getChannelType__FPv");                              // 6
+    virtual float getLatency() const __asm__("cCommChannel_getLatency");                                          // 5
+    virtual int getChannelType() const __asm__("cCommChannel_getChannelType__FPv");                              // 6
     virtual int readPacket(void* data, int maxSize) __asm__("cCommChannel_readPacket__FPv");               // 7
     virtual bool writePacket(const void* data, int size) __asm__("cCommChannel_writePacket__FPv");         // 8
 
     // Methods bound to their retail symbols by asm labels.
     void setError() __asm__("cCommChannel_setError");
-    int getError() __asm__("cCommChannel_getError");
+    int getError() const __asm__("cCommChannel_getError");
     int channelOpen() __asm__("cCommChannel_channelOpen__FPv");
-    int isChannelOpen() __asm__("cCommChannel_isChannelOpen");
+    int isChannelOpen() const __asm__("cCommChannel_isChannelOpen");
 #if !RETAIL_VTABLES
     // Host build: the constructor; the PS2 build keeps retail's cCommChannel_cCommChannel__FPv as a C function.
     cCommChannel();

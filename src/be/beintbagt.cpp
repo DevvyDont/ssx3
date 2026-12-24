@@ -210,7 +210,7 @@ extern char cBEBAGTInterface_stagedTricks_raw[] __asm__("cBEBAGTInterface_staged
  * @param second  nonzero to read the second (customisable) choice
  * @return the variant index, or -1
  */
-int cBEBAGTInterface::chooseUberVar(int rider, int idx, int second)
+int cBEBAGTInterface::chooseUberVar(int rider, int idx, int second) const
 {
     if (kGrabDB[idx].numUbers == 0)
         return -1;
@@ -454,7 +454,7 @@ extern sBagtCat_150198 kGrabDB_150198[] __asm__("kGrabDB");
  * @param second  passed to cBEBAGTInterface_chooseUberVar (the callers pass uber level >= 5)
  * @return the animation id
  */
-int cBEBAGTInterface::getUberAnim(int rider, int idx, int second)
+int cBEBAGTInterface::getUberAnim(int rider, int idx, int second) const
 {
     int ch = cBELibrary::getCheatCharacterID(rider);
     if (ch != 0)
@@ -510,7 +510,7 @@ extern sBagtCat_1502C8 kGrabDB_1502C8[] __asm__("kGrabDB");
  * @param second  passed to cBEBAGTInterface_chooseUberVar (uber level >= 5)
  * @return the animation id
  */
-int cBEBAGTInterface::getUberCycleAnim(int rider, int idx, int second)
+int cBEBAGTInterface::getUberCycleAnim(int rider, int idx, int second) const
 {
     int ch = cBELibrary::getCheatCharacterID(rider);
     if (ch != 0)
@@ -565,7 +565,7 @@ extern sBagtCat_1503F8 kGrabDB_1503F8[] __asm__("kGrabDB");
  * @param second  passed to cBEBAGTInterface_chooseUberVar (uber level >= 5)
  * @return the trick id
  */
-int cBEBAGTInterface::getUberName(int rider, int idx, int second)
+int cBEBAGTInterface::getUberName(int rider, int idx, int second) const
 {
     int ch = cBELibrary::getCheatCharacterID(rider);
     if (ch != 0)
@@ -603,7 +603,7 @@ INCLUDE_ASM("be/beintbagt", cBEBAGTInterface_getGrabPoints__FPvi);
  * @param grabEnum  the grab (On Tour grabEnum)
  * @return the grab's base points
  */
-int cBEBAGTInterface::getGrabPoints(int grabEnum)
+int cBEBAGTInterface::getGrabPoints(int grabEnum) const
 {
     return cBELibrary_grabPointsDB[grabEnum].pointsPerGrab;
 }
@@ -620,7 +620,7 @@ INCLUDE_ASM("be/beintbagt", cBEBAGTInterface_getGrabPointsPerSec__FPvi);
  * @param grabEnum  the grab (On Tour grabEnum)
  * @return the grab's points per second of hold
  */
-int cBEBAGTInterface::getGrabPointsPerSec(int grabEnum)
+int cBEBAGTInterface::getGrabPointsPerSec(int grabEnum) const
 {
     return cBELibrary_grabPointsDB[grabEnum].pointsPerSec;
 }

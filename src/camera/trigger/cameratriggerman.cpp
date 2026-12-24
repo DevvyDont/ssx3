@@ -259,7 +259,7 @@ INCLUDE_ASM("camera/trigger/cameratriggerman", cCameraTriggerMan_streamIn);
  *
  * @param stream  the trigger file's data in memory (On Tour fileBuffer)
  */
-void cCameraTriggerMan::streamIn(void* stream)
+void cCameraTriggerMan::streamIn(char* stream)
 {
     cleanupOnExit();
     ((cCameraTriggerList*)this)->loadFromBuffer(stream);
@@ -316,7 +316,7 @@ INCLUDE_ASM("camera/trigger/cameratriggerman", cCameraTriggerMan_resolve);
  * @param rid  the chunk's resource id (On Tour rid), not used
  * @param stream  the loaded chunk data
  */
-void cCameraTriggerMan::resolve(void* rid, void* stream)
+void cCameraTriggerMan::resolve(void* rid, char* stream)
 {
     if (stream != 0) {
         this->streamIn(stream);
@@ -535,7 +535,7 @@ INCLUDE_ASM("camera/trigger/cameratriggerman", cCameraTriggerStack_recordEnter__
  *
  * @param triggerId  the entered trigger's id (On Tour triggerID)
  */
-void cCameraTriggerStack::recordEnter(int triggerId)
+void cCameraTriggerStack::recordEnter(unsigned int triggerId)
 {
     TriggerIDStack[NumTriggers] = triggerId;
     LastEnterPlayed = triggerId;
@@ -615,7 +615,7 @@ static inline void walk_D320(void* vvnode, CameraCollisionCallback* ctx)
             t4Vector* riderPos = rider.getPosition();
             if (volumeVt[7].fn(volumeThis, riderPos)) {
 #else
-            if (volume->containsPoint(rider.getPosition())) {
+            if (volume->containsPoint(*rider.getPosition())) {
 #endif /* RETAIL_VTABLES */
                 cActiveTriggerNode* f = ctx->ActiveTriggerList->find(trig);
                 if (f) {
@@ -673,16 +673,16 @@ static inline int active_D320(char* vrider)
  *
  * @param rider  the rider (On Tour cRider&)
  */
-void cCameraTriggerMan::checkCollisions(cRider* rider)
+void cCameraTriggerMan::checkCollisions(cRider& rider)
 {
-    if (active_D320(((char*)rider))) {
-        int idx = rider->mViewIndex;
+    if (active_D320(((char*)&rider))) {
+        int idx = rider.mViewIndex;
         ActiveTriggerList[idx].clearFlags();
         CameraCollisionCallback ctx;
         nash_Octant* w = (nash_Octant*)SSXApp->Game->BXNash;
         (*(void**)&ctx.ActiveTriggerList) = (char*)(idx * 4 + (int)this) + 0x14;
-        (*(char**)&ctx.rider) = ((char*)rider);
-        cBeing& being = *rider;
+        (*(char**)&ctx.rider) = ((char*)&rider);
+        cBeing& being = rider;
         t4Vector* riderPosMin = being.getPosition();
         t4Vector* riderPosMax = being.getPosition();
         tBoundBox box;
@@ -715,11 +715,11 @@ void cCameraTriggerMan::checkCollisions(cRider* rider)
             if (n->IsActiveFlag == 0) {
                 char* trigger = *(char**)n;
                 if (CameraTriggerStack[idx].recordExitGetNext(*(int*)trigger, &changed, &top)) {
-                    doTriggerAction_D320(*(void**)(trigger + 0x10), ((char*)rider));
+                    doTriggerAction_D320(*(void**)(trigger + 0x10), ((char*)&rider));
                 } else if (changed) {
                     char* topActive = (char*)cActiveTriggerList_find1(&ActiveTriggerList[idx], top);
                     if (topActive) {
-                        doTriggerAction_D320(*(void**)(topActive + 0xC), ((char*)rider));
+                        doTriggerAction_D320(*(void**)(topActive + 0xC), ((char*)&rider));
                     }
                 }
                 n = (cActiveTriggerNode*)ActiveTriggerList[idx].remove(n);
@@ -730,7 +730,7 @@ void cCameraTriggerMan::checkCollisions(cRider* rider)
         for (char* listNode = *(char**)((char*)(idx * 4 + (int)this) + 0x14); listNode != 0; listNode = *(char**)(listNode + 4)) {
             if (*(int*)(listNode + 8)) {
                 CameraTriggerStack[idx].recordEnter(**(int**)listNode);
-                doTriggerAction_D320(*(void**)(*(char**)listNode + 0xC), ((char*)rider));
+                doTriggerAction_D320(*(void**)(*(char**)listNode + 0xC), ((char*)&rider));
             }
         }
     }
@@ -1184,7 +1184,7 @@ static inline t4VectorCtor ctmNormalize_E560(const t4Vector& v)
  */
 // Pushes *p out to the surface of the trigger's ellipsoid when it lies inside: into trigger space
 // (inverse of cCTBoundObjLine_worldPoint1's transform), normalize, and back to world space.
-void cCTBoundObjEllipse::limitPoint(t4Vector* point)
+void cCTBoundObjEllipse::limitPoint(t4Vector& point)
 {
     t4MatrixVU xform(t4mat_Identity_E560);
     float one = 1.0f;
@@ -1193,7 +1193,7 @@ void cCTBoundObjEllipse::limitPoint(t4Vector* point)
     ctmRotAxis_E560(&xform, t4vect_YAxis_E560, -Roll);
     ctmRotAxis_E560(&xform, t4vect_XAxis_E560, -Pitch);
     ctmTransMtx_E560(&xform, t4VectorCtor(-Pos, one));
-    t4VectorCtor localPt = ctmApplyMtx_E560(&xform, *point);
+    t4VectorCtor localPt = ctmApplyMtx_E560(&xform, point);
     localPt.w = 0.0f;
     if (localPt.x * localPt.x + localPt.y * localPt.y + localPt.z * localPt.z < one) {
         return;
@@ -1206,8 +1206,8 @@ void cCTBoundObjEllipse::limitPoint(t4Vector* point)
     ctmRotAxis_E560(&xform, t4vect_YAxis_E560, Roll);
     ctmRotAxis_E560(&xform, t4vect_ZAxis_E560, Heading);
     xform = ctmScaleMtx_E560(&xform, t4VectorCtor(Scale.x, Scale.y, Scale.z, one));
-    *point = ctmApplyMtx_E560(&xform, localPt);
-    point->w = one;
+    point = ctmApplyMtx_E560(&xform, localPt);
+    point.w = one;
 }
 #endif
 
@@ -1505,7 +1505,7 @@ extern "C" void cCTBoundObjBox_limitPoint(const sXform_F068* t, t4Vector* point)
  *
  * @param point  the world point to limit; overwritten
  */
-void cCTBoundObjBox::limitPoint(t4Vector* point)
+void cCTBoundObjBox::limitPoint(t4Vector& point)
 {
     sMtx_F068 xform = (const sMtx_F068&)t4mat_Identity_F068;
     {
@@ -1527,7 +1527,7 @@ void cCTBoundObjBox::limitPoint(t4Vector* point)
         *xformPtr *= R;
     }
     vu0MulVecRow3_F068(&xform, sVec4_F068(sVec3_F068(-Pos.x, -Pos.y, -Pos.z), 1.0f));
-    t4Vector localPt = vu0MulVec2_F068(&xform, *point);
+    t4Vector localPt = vu0MulVec2_F068(&xform, point);
     localPt.w = 1.0f;
     t4Vector dmin = Vec4Sub(localPt, sVec4_F068(sVec3_F068(-Scale.x, -Scale.y, -Scale.z), 1.0f));
     t4Vector dmax = Vec4Sub(localPt, sVec4_F068(Scale.x, Scale.y, Scale.z, 1.0f));
@@ -1568,8 +1568,8 @@ void cCTBoundObjBox::limitPoint(t4Vector* point)
         ROT_F068(R, &t4vect_ZAxis_F068.x, Heading);
         *xformPtr *= R;
     }
-    *point = vu0MulVec2_F068(&xform, localPt);
-    point->w = 1.0f;
+    point = vu0MulVec2_F068(&xform, localPt);
+    point.w = 1.0f;
 }
 #endif /* RETAIL_VTABLES */
 #endif
@@ -1896,7 +1896,7 @@ static inline sCtmV_FBB8 ctmScale_FBB8(const sCtmV_FBB8& v, float s)
  */
 // Projects *point onto the line through the transformed points Point[0] and Point[1]
 // (transform as in cCTBoundObjLine_worldPoint1).
-void cCTBoundObjLine::limitPoint(t4Vector* point)
+void cCTBoundObjLine::limitPoint(t4Vector& point)
 {
     sCtmM_FBB8 xform(t4mat_Identity_FBB8);
     float one = 1.0f;
@@ -1910,8 +1910,8 @@ void cCTBoundObjLine::limitPoint(t4Vector* point)
     pts[0] = ctmApplyMtx_FBB8(&xform, sCtmV_FBB8(Point[0].x, Point[0].y, Point[0].z, w1));
     pts[1] = ctmApplyMtx_FBB8(&xform, sCtmV_FBB8(Point[1].x, Point[1].y, Point[1].z, w1));
     sCtmV_FBB8 lineDir = ctmSub_FBB8(pts[1], pts[0]);
-    float lineParam = Vec4Dot(ctmSub_FBB8(*point, pts[0]), lineDir) / Vec4Dot(lineDir, lineDir);
-    *point = ctmAdd_FBB8(pts[0], ctmScale_FBB8(lineDir, lineParam));
+    float lineParam = Vec4Dot(ctmSub_FBB8(point, pts[0]), lineDir) / Vec4Dot(lineDir, lineDir);
+    point = ctmAdd_FBB8(pts[0], ctmScale_FBB8(lineDir, lineParam));
 }
 #endif
 

@@ -341,7 +341,7 @@ void cFEStateRuleSelect::onWidgetEvent(cUIThing* msg, unsigned int type)
         cUIState* st = new ("FEOptions", 0x100, 0) cFEStateOptions(mpEngine, 1);
 #endif /* RETAIL_VTABLES */
         st->mAttrState = (st->mAttrState & ~0x3F00) | 0x100;
-        mpEngine->mStateStack.pushSpecial(st, 0, 0);
+        mpEngine->mStateStack.pushSpecial(st, false, false);
         break;
     }
     }
@@ -625,13 +625,13 @@ void cFEStateRuleSelect::updateMenuColor()
                 textBox->setUseStaticColour(1);
                 textBox->mStaticColour = gStaticColour;
                 textBox->setStatic(1);
-                listBox->setUnicode(1);
+                listBox->setUnicode(true);
                 listBox->mStaticColour = gStaticColour;
                 listBox->setStatic(1);
             } else {
                 textBox->setUseStaticColour(0);
                 textBox->setStatic(0);
-                listBox->setUnicode(0);
+                listBox->setUnicode(false);
                 listBox->setStatic(0);
             }
         }

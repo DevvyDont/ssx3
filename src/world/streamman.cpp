@@ -163,7 +163,7 @@ extern "C" int STREAM_queuefile(int h, void* p, int a, int tag);
  * @return true when the read was queued (stored in m_streamRequest), false when a request was already active or
  *         queuing failed
  */
-bool cStreamMan::addStreamRequest(int uiHullID, int uiNumHullChunk, int uiFileOffset)
+bool cStreamMan::addStreamRequest(unsigned int uiHullID, unsigned int uiNumHullChunk, unsigned int uiFileOffset)
 {
     if (m_bActive == 0) {
         int streamReq = STREAM_queuefile(m_streamHandle, (char*)&m_filename, uiFileOffset, 0x444E4543);
@@ -171,7 +171,7 @@ bool cStreamMan::addStreamRequest(int uiHullID, int uiNumHullChunk, int uiFileOf
         if (streamReq != 0) {
             m_ActiveHull = uiHullID;
             m_bActive = 1;
-            m_uiNumHullChunk = (unsigned int)uiNumHullChunk;
+            m_uiNumHullChunk = uiNumHullChunk;
             m_iCarrySize = 0;
             m_bBxNullChunk = 0;
             m_iLastTimerTick = 0;
@@ -256,7 +256,7 @@ void cStreamMan::update()
         return;
     }
     if (m_bAllocFailed != 0) {
-        if (processChunk((void**)&m_iDecompressSizeLeft, (int*)&m_pDecompressDataLeft) == 0) {
+        if (processChunk(m_iDecompressSizeLeft, m_pDecompressDataLeft) == 0) {
             return;
         }
     }
@@ -280,7 +280,7 @@ void cStreamMan::update()
                 (int)(chunk + 8));
         STREAM_release(((void*)m_streamHandle), chunk);
         *(int*)&m_pDecompressDataLeft = ((int)m_pDecompressBuffer);
-        if (processChunk((void**)&m_iDecompressSizeLeft, (int*)&m_pDecompressDataLeft) == 0) {
+        if (processChunk(m_iDecompressSizeLeft, m_pDecompressDataLeft) == 0) {
             m_bAllocFailed = 1;
             return;
         }
@@ -366,11 +366,11 @@ struct sStreamMan7238 {
  * @return true when the buffer was used up, false when the cache had no room and the call must be repeated
  */
 // PORT: header fields are packed in a 64-bit word; data pointers pass through int parameters.
-bool cStreamMan::processChunk(void* pcount_, void* pdata_)
+bool cStreamMan::processChunk(int& pcount_, char*& pdata_)
 {
     sStreamMan7238* self = (sStreamMan7238*)this;
-    int* pcount = (int*)pcount_;
-    unsigned char** pdata = (unsigned char**)pdata_;
+    int* pcount = (int*)&pcount_;
+    unsigned char** pdata = (unsigned char**)&pdata_;
     while (*pcount >= 8 || (*pcount > 0 && self->size != 0) || self->retry != 0)
     {
         unsigned int addResult;

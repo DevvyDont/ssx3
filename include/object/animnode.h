@@ -123,7 +123,7 @@ struct cAnimNode : public cAnimNodeState, public cMoveNode {
     void calcPosition(tInstanceRecord* inst, int mesh, t4Vector& pos) __asm__("cAnimNode_calcPosition");
     void updateMeshVelocity() __asm__("cAnimNode_updateMeshVelocity");
     bool frameUpdate() __asm__("cAnimNode_frameUpdate");
-    void* getFrameMat(int i) __asm__("cAnimNode_getFrameMat");
+    void* getFrameMat(int i) const __asm__("cAnimNode_getFrameMat");
     void clearFrameEvent() __asm__("cAnimNode_clearFrameEvent");
 };
 

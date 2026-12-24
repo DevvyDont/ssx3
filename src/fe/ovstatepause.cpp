@@ -421,7 +421,7 @@ void cOVState_PAUSE_OPTIONS::onWidgetEvent(cUIThing* obj, unsigned int msg)
             cUIState* st = new ("Save Profile", 0x100, 0) cOVState_PROFILE(mpEngine, (unsigned char)mCurrentCtrl, 42);
 #endif /* RETAIL_VTABLES */
             st->mAttrState = (st->mAttrState & ~0x3F00) | 0x100;
-            stack->mStateStack.pushSpecial(st, 0, 0);
+            stack->mStateStack.pushSpecial(st, false, false);
         }
         break;
     case cUIState::kONPREV:
@@ -695,7 +695,7 @@ INCLUDE_ASM("fe/ovstatepause", cOVState_PAUSE_ONLINE_ERROR_onGainTransition__FPv
  *
  * @return always true (transition finished)
  */
-bool cOVState_PAUSE_ONLINE_ERROR::onGainTransition(int)
+bool cOVState_PAUSE_ONLINE_ERROR::onGainTransition(bool)
 {
     return true;
 }
@@ -777,8 +777,8 @@ INCLUDE_ASM("fe/ovstatepause", cOVState_PAUSE_ONLINE_ERROR_onWidgetEvent);
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void cOVState_PAUSE_ONLINE_ERROR_doContinueCancel(cOVState_PAUSE_ONLINE_ERROR* self, cUIThing* item,
                                                              int msg);
-extern "C" void cOVState_PAUSE_ONLINE_ERROR_setContinueHighLight(cOVState_PAUSE_ONLINE_ERROR* self, int on);
-extern "C" void cOVState_PAUSE_ONLINE_ERROR_setCancelHighLight(cOVState_PAUSE_ONLINE_ERROR* self, int on);
+extern "C" void cOVState_PAUSE_ONLINE_ERROR_setContinueHighLight(cOVState_PAUSE_ONLINE_ERROR* self, bool on);
+extern "C" void cOVState_PAUSE_ONLINE_ERROR_setCancelHighLight(cOVState_PAUSE_ONLINE_ERROR* self, bool on);
 
 /**
  * Online pause error overlay: handles its Continue/Cancel widgets.
@@ -802,13 +802,13 @@ void cOVState_PAUSE_ONLINE_ERROR::onWidgetEvent(cUIThing* item, unsigned int msg
     case cUIState::kONGAINFOCUS: {
         int id = item->mHashName;
         if (id == GetHashValue32("Text_CancelGame")) {
-            setCancelHighLight(1);
-            setContinueHighLight(0);
+            setCancelHighLight(true);
+            setContinueHighLight(false);
         } else {
             int id2 = item->mHashName;
             if (id2 == GetHashValue32("Text_ContinueGame")) {
-                setContinueHighLight(1);
-                setCancelHighLight(0);
+                setContinueHighLight(true);
+                setCancelHighLight(false);
             }
         }
         break;
@@ -887,7 +887,7 @@ extern int cPauseState_FlagsTable[];
  * @param item  the widget that was selected
  * @param msg   the event (not read)
  */
-void cOVState_PAUSE_ONLINE_ERROR::doContinueCancel(cUIThing* item, int msg)
+void cOVState_PAUSE_ONLINE_ERROR::doContinueCancel(cUIThing* item, unsigned int msg)
 {
     mpEngine->mStateStack.pop(1);
     mAttrState = (mAttrState & ~0x3F00) | 0x780;
@@ -951,7 +951,7 @@ struct tARGBInit : tARGB {
  *
  * @param on  nonzero to highlight
  */
-void cOVState_PAUSE_ONLINE_ERROR::setContinueHighLight(int on)
+void cOVState_PAUSE_ONLINE_ERROR::setContinueHighLight(bool on)
 {
     cUIThing* continueText = mpScreen->getObjectByHashName(GetHashValue32("Text_ContinueGame"));
     cUIThing* buttonIcon = mpScreen->getObjectByHashName(GetHashValue32("Continueps2X"));
@@ -979,7 +979,7 @@ int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
  *
  * @param on  nonzero to highlight
  */
-void cOVState_PAUSE_ONLINE_ERROR::setCancelHighLight(int on)
+void cOVState_PAUSE_ONLINE_ERROR::setCancelHighLight(bool on)
 {
     cUIThing* cancelText = mpScreen->getObjectByHashName(GetHashValue32("Text_CancelGame"));
     cUIThing* buttonIcon = mpScreen->getObjectByHashName(GetHashValue32("Cancelps2X"));
@@ -1058,8 +1058,8 @@ void cOVState_HEAT_PREEVENT::onCreateScreen()
     void* iface8 = cBE::getBE()->getInterface(8);
     cGameModeMan* stats = SSXApp->GameModeMan;
     int heat = stats->iHeatNum;
-    int human0 = players->getHumanRider(0);
-    int human1 = players->getHumanRider(1);
+    int human0 = players->getHumanRider(false);
+    int human1 = players->getHumanRider(true);
     cUIText* textObj = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("track_event"));
     strcpy3_BD20(title, cBENewRaceInterface_getLocationName1(iface0));
     unsigned short* race = lookupString_1FB6B8("kT_cmnRaceCaps");
@@ -1147,10 +1147,10 @@ void cOVState_HEAT_PREEVENT::onGainFocus(cUIState*)
     cUIState_onGainFocus(this);
     cBENewPlayerInterface* iface = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
     cBE::getBE()->getInterface(0);
-    sprintf(buf, "rider%d", iface->getHumanRider(0) + 1);
+    sprintf(buf, "rider%d", iface->getHumanRider(false) + 1);
     triggerTextFade(buf, "@TextPulseWhiteOrange");
     if (cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_MULTIPLAYER) {
-        sprintf(buf, "rider%d", iface->getHumanRider(1) + 1);
+        sprintf(buf, "rider%d", iface->getHumanRider(true) + 1);
         triggerTextFade(buf, "@TextPulseWhiteOrange");
     }
     cGameComm* gameComm = cGameComm_mGameComm;
@@ -1320,7 +1320,7 @@ void cOVState_FREESTYLE_PREEVENT::onCreateScreen()
         } else if (mode == cGameModeMan::kHeat2) {
             int total = stats->getHeatScore(cGameModeMan_iCharRank[2],
                                             0) + stats->getHeatScore(cGameModeMan_iCharRank[2], 1);
-            int n = total - stats->getHeatScore(iface1->getHumanRider(0), 0);
+            int n = total - stats->getHeatScore(iface1->getHumanRider(false), 0);
             if (n > 0) {
                 unsigned short buf[800];
                 unsigned short* fmt = lookupString_1FBD20("kT_FSOBJEarnXpts");
@@ -1389,7 +1389,7 @@ void cOVState_FREESTYLE_PREEVENT::onCreateScreen()
             char name[0x20];
             char num[0x10];
             int id = cGameModeMan_iCharRank[k];
-            if (id == iface1->getHumanRider(0)) {
+            if (id == iface1->getHumanRider(false)) {
                 k++;
                 id = cGameModeMan_iCharRank[k];
             }
@@ -1422,14 +1422,14 @@ void cOVState_FREESTYLE_PREEVENT::onCreateScreen()
             }
         }
     }
-    int idx = iface1->getHumanRider(0);
+    int idx = iface1->getHumanRider(false);
     textObj = (cUIText*)getObj_1FBD20(overlay, "p0rider");
     textObj->setAsciiString((char*)iface2->getShortNameByCharacter(iface1->getRiderCharID(idx),
                                                                    iface1->getRiderCheatCharID(idx)));
     textObj = (cUIText*)getObj_1FBD20(overlay, "p0run1");
     if (cBENewRaceInterface_newRace.cGamePath == 0 && mode == cGameModeMan::kHeat2) {
         char buf[0x10];
-        int score = stats->getHeatScore(iface1->getHumanRider(0), 0);
+        int score = stats->getHeatScore(iface1->getHumanRider(false), 0);
         sprintf(buf, "%d", score);
         textObj->setAsciiString(buf);
     } else {
@@ -1437,7 +1437,7 @@ void cOVState_FREESTYLE_PREEVENT::onCreateScreen()
     }
     textObj = (cUIText*)getObj_1FBD20(overlay, "p1rider");
     if (cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_MULTIPLAYER) {
-        idx = iface1->getHumanRider(1);
+        idx = iface1->getHumanRider(true);
         textObj->setAsciiString((char*)iface2->getShortNameByCharacter(iface1->getRiderCharID(idx),
                                                                        iface1->getRiderCheatCharID(idx)));
     } else {
@@ -1486,7 +1486,7 @@ void cOVState_FREESTYLE_PREEVENT::onGainFocus(cUIState*)
         triggerTextFade("p1rider", "@TextPulseWhiteOrange");
         triggerTextFade("p1dashes", "@TextPulseWhiteOrange");
     }
-    cAudioInterface_bxAudio()->MenuSound(0xE);
+    cAudioInterface_bxAudio()->MenuSound(keMenuSoundType_IGOverlayPopup);
     cAudioInterface_bxAudio()->SpeakPAEventStart();
 }
 #endif
@@ -1609,7 +1609,7 @@ void cOVState_MULTI_PREEVENT::onCreateScreen()
     if (getField_1FC878((signed char*)&cBENewRaceInterface_newRace, 73) == kGAMEPATH_MULTIPLAYER)
         widget->setAsciiString(iface1->getRiderName(0));
     else
-        widget->setAsciiString((char*)iface2->getShortName(iface1->getHumanRider(0)));
+        widget->setAsciiString((char*)iface2->getShortName(iface1->getHumanRider(false)));
     cUIText* status = (cUIText*)getObj_1FC878(overlay, "obj1");
     if (mode48 >= 1 && mode48 <= 3)
     {
@@ -1631,7 +1631,7 @@ void cOVState_MULTI_PREEVENT::onCreateScreen()
     if (getField_1FC878((signed char*)&cBENewRaceInterface_newRace, 73) == kGAMEPATH_MULTIPLAYER)
         strcpy(rider, iface1->getRiderName(1));
     else
-        strcpy(rider, (char*)iface2->getShortName(iface1->getHumanRider(1)));
+        strcpy(rider, (char*)iface2->getShortName(iface1->getHumanRider(true)));
     unsigned short* fmt = lookupString_1FC878("kT_OVRCMNVs");
     sprintf1(label, fmt, rider);
     ((cUIText*)getObj_1FC878(overlay, "vs"))->setUnicodeString(label);
@@ -1692,7 +1692,7 @@ struct sVec3_1FCEC0
  * @param msg  nonzero on the transition the layout is applied for (the first-time flag)
  * @return always false
  */
-bool cOVState_MULTI_PREEVENT::onGainTransition(int msg)
+bool cOVState_MULTI_PREEVENT::onGainTransition(bool msg)
 {
     if (msg != 0)
     {
@@ -1740,7 +1740,7 @@ void cOVState_MULTI_PREEVENT::onGainFocus(cUIState*)
     if (gameComm != 0) {
         gameComm->mOverlayTimeout = 1200;
     }
-    cAudioInterface_bxAudio()->MenuSound(0xE);
+    cAudioInterface_bxAudio()->MenuSound(keMenuSoundType_IGOverlayPopup);
 }
 #endif
 
@@ -1856,7 +1856,7 @@ void cOVState_CHALLENGE_PREEVENT::onCreateScreen()
         screen->playFrame(0, 0);
     }
     cOVState::onCreateScreen();
-    cAudioInterface_bxAudio()->MenuSound(0xE);
+    cAudioInterface_bxAudio()->MenuSound(keMenuSoundType_IGOverlayPopup);
 }
 #endif
 
@@ -1918,7 +1918,7 @@ static inline void* getObj_1FD320(cUIState* self, char* name)
  * @param firstTime  nonzero on the transition the texts are filled for (the first-time flag)
  * @return always false
  */
-bool cOVState_CHALLENGE_PREEVENT::onGainTransition(int firstTime)
+bool cOVState_CHALLENGE_PREEVENT::onGainTransition(bool firstTime)
 {
     unsigned short out[304];
     unsigned short fmt[0x18];
@@ -1935,7 +1935,7 @@ bool cOVState_CHALLENGE_PREEVENT::onGainTransition(int firstTime)
         cGameModeMan* stats = SSXApp->GameModeMan;
         int mode = getField_1FD320((signed char*)&cBENewRaceInterface_newRace, 74);
         cUIText* widget = (cUIText*)getObj_1FD320(this, "name");
-        widget->setAsciiString((char*)iface2->getShortName(iface1->getHumanRider(0)));
+        widget->setAsciiString((char*)iface2->getShortName(iface1->getHumanRider(false)));
         widget = (cUIText*)getObj_1FD320(this, "title2");
         switch (mode) {
         case kGAMEEVENT_RIVALTIME:
@@ -2197,7 +2197,7 @@ void cOVState_SAVEREPLAY::onDestroyScreen()
     }
     cPauseState_Flags = cPauseState_FlagsTable[cPauseState_Stack[--cPauseState_StackIdx]];
     cFEMemCard::onDestroyScreen();
-    SSXApp->Game->Replay->startReplay(0, 0, 0);
+    SSXApp->Game->Replay->startReplay(0, false, false);
 }
 #endif
 
@@ -2313,12 +2313,12 @@ void cOVState_SAVEREPLAY::displayStatus()
                 widget->setStatic(1);
             }
         }
-        if (checkNextAvailableDevice(mp, mp->mSelectedDevice, 1)
+        if (checkNextAvailableDevice(mp, mp->mSelectedDevice, true)
             == cFEMemCard::kNoNextDevice)
             getObj_DF40(this, "arrw_left")->setVisible(0);
         else
             getObj_DF40(this, "arrw_left")->setVisible(1);
-        if (checkNextAvailableDevice(mp, mp->mSelectedDevice, 0)
+        if (checkNextAvailableDevice(mp, mp->mSelectedDevice, false)
             == cFEMemCard::kNoNextDevice)
             getObj_DF40(this, "arrw_right")->setVisible(0);
         else
@@ -2454,7 +2454,7 @@ void cOVState_SAVEREPLAY::onWidgetEvent(cUIThing* msg, unsigned int type)
             SSXApp->Game->Replay->purgeSave();
             mIsReplayAlloc = 0;
         }
-        mp->writeSetFileType(0, -1);
+        mp->writeSetFileType(kMCFileType_Replay, -1);
         mIsSavePressed = one;
         mIsProcessing = one;
         mState = st;
@@ -2716,12 +2716,12 @@ void cOVState_SAVEOPTIONS::displayStatus()
             widget->setUseStaticColour(1);
             widget->setStatic(1);
         }
-        if (checkNextAvailableDevice(mp, mp->mSelectedDevice, 1)
+        if (checkNextAvailableDevice(mp, mp->mSelectedDevice, true)
             == cFEMemCard::kNoNextDevice)
             getObj_ECA0(this, "arrw_left")->setVisible(0);
         else
             getObj_ECA0(this, "arrw_left")->setVisible(1);
-        if (checkNextAvailableDevice(mp, mp->mSelectedDevice, 0)
+        if (checkNextAvailableDevice(mp, mp->mSelectedDevice, false)
             == cFEMemCard::kNoNextDevice)
             getObj_ECA0(this, "arrw_right")->setVisible(0);
         else
@@ -2851,7 +2851,7 @@ void cOVState_SAVEOPTIONS::onWidgetEvent(cUIThing* msg, unsigned int type)
         mSlot = fileSlot;
         mp->mFileCursor = fileSlot;
         mIsProcessing = one;
-        mp->writeSetFileType(2, -1);
+        mp->writeSetFileType(kMCFileType_Settings, -1);
         mIsSavePressed = one;
         mIsProcessing = one;
         mState = st;
@@ -3316,7 +3316,7 @@ static inline unsigned short* lookupString_1FFF78(char* name)
  * @return always 0
  */
 // Rewards overlay: fills in the event-result and reward texts the first time it is shown.
-bool cOVState_REWARDS::onGainTransition(int)
+bool cOVState_REWARDS::onGainTransition(bool)
 {
     if (mDoneTransition == 0) {
         unsigned short result[104];
@@ -3359,7 +3359,7 @@ bool cOVState_REWARDS::onGainTransition(int)
         }
         }
         ((cUIText*)mpScreen->getObjectByHashName(GetHashValue32("title_rewardlisting")))->setUnicodeString(result);
-        int id = player->getHumanRider(0);
+        int id = player->getHumanRider(false);
         cUIText* obj = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("1text"));
         sprintf2(name, str_pct_S_b, (char*)board->getShortName(id));
         unsigned short* text = lookupString_1FFF78("kT_OVRCMNCongratUser");

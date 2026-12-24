@@ -120,7 +120,7 @@ void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __a
  * @param idx  statement slot (input state id) that receives the code
  * @param src  name of the statement in the map file
  */
-void cInputMap::compileMap(int idx, char* src)
+void cInputMap::compileMap(int idx, const char* src)
 {
     if (OpCodeLen - OpCodeTop < 0x100) {
         int newCap = OpCodeLen + 0x400;
@@ -310,7 +310,7 @@ INCLUDE_ASM("input/inputmap", cInputPad_update);
  * @param n     the number of buttons (On Tour numbuttons)
  * @param vals  one value per button
  */
-void cInputPad::update(int n, float* vals)
+void cInputPad::update(int n, const float* vals)
 {
     if (NumButtons < n) {
         MEM_fill(&Buttons[NumButtons], 0, (n - NumButtons) * sizeof(tButton));

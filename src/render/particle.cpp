@@ -73,7 +73,7 @@ void cMemMan_free(void* p);
  *
  * @param reset  non-zero to reset the emitter as well (On Tour resetEmitter)
  */
-void cBaseClass_DynamicEmitter::purge(int reset)
+void cBaseClass_DynamicEmitter::purge(bool reset)
 {
     if (m_positions != 0) {
         cMemMan_free(m_positions);
@@ -173,7 +173,7 @@ static inline float start_00370DC8(char* vdef)
  * @param def  the particle data (const tParticleData*)
  * @param seed    the random seed passed on to tParticleEmitter_setupEmitter (-1.0 from the effect modifiers)
  */
-void cBaseClass_DynamicEmitter::setupEmitter(tParticleData* def, float seed)
+void cBaseClass_DynamicEmitter::setupEmitter(const tParticleData* def, float seed)
 {
     int n = def->NumFlipTextures;
     mNumFlipTextures = n;
@@ -202,10 +202,10 @@ void cBaseClass_DynamicEmitter::setupEmitter(tParticleData* def, float seed)
     force.y = def->ForceY;
     force.z = def->ForceZ;
     force.w = 0.0f;
-    m_emitter.init(def->NumParticles * m_numSubEmitters, def->NumBlur, life, def->BlurStep, def->Damp, &force);
-    m_emitter.setupEmitter(&t4mat_Identity, def, &m_boundBox, seed);
+    m_emitter.init(def->NumParticles * m_numSubEmitters, def->NumBlur, life, def->BlurStep, force, def->Damp);
+    m_emitter.setupEmitter(t4mat_Identity, def, m_boundBox, seed);
     if (changed) {
-        purge(0);
+        purge(false);
         Allocate();
         reset();
     }
@@ -247,7 +247,7 @@ static inline float randUnit10D0()
  * @param rnd  non-zero when the sub-emitter is enabled this frame
  * @param dt  the frame time
  */
-void cBaseClass_DynamicEmitter::updateBASE(t4Vector* pos, t4Vector* vel, int rnd, float dt)
+void cBaseClass_DynamicEmitter::updateBASE(const t4Vector* pos, const t4Vector* vel, int rnd, float dt)
 {
     if (m_enabled == 0) {
         return;
@@ -432,7 +432,7 @@ INCLUDE_ASM("render/particle", _$_21cDynamicColourEmitter);
  */
 cDynamicColourEmitter::~cDynamicColourEmitter()
 {
-    cDynamicColourEmitter::purge(0);
+    cDynamicColourEmitter::purge(false);
 }
 #endif
 
@@ -468,7 +468,7 @@ void cMemMan_free(void* p);
  *
  * @param resetEmitter  nonzero to also reset the emitter's count and state word
  */
-void cDynamicColourEmitter::purge(int resetEmitter)
+void cDynamicColourEmitter::purge(bool resetEmitter)
 {
     void* colours = m_colours;
     if (colours != 0) {
@@ -583,7 +583,8 @@ static inline float clamp17C0(float v, float lo, float hi)
  * @param enable   nonzero to emit this frame (On Tour: bool enable)
  * @param dt  the frame time (callers pass 1/60 or their dt)
  */
-void cDynamicColourEmitter::update(t4Vector* position, t4Vector* velocity, t4Vector* col, int enable, float dt)
+void cDynamicColourEmitter::update(const t4Vector* position, const t4Vector* velocity, const t4Vector* col,
+                                   int enable, float dt)
 {
     if (col != 0) {
         *(&m_currColour) = *col;

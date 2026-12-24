@@ -265,7 +265,7 @@ cInputMap* cSSXApp::loadInputMap(const char* path)
 {
     cInputPreProcessor buf;
     int size;
-    void* data = buf.loadFileSize((char*)path, &size);
+    void* data = buf.loadFileSize(path, &size);
     cInputMap* map = new ("InputMap", 0, 0) cInputMap;
     map->init(205);
     cInputMap_loadMapFile(map, data, size);
@@ -2185,7 +2185,7 @@ static inline int visOk_A128(FrustumIntersector *self, tPatchRecord *node)
  * @param vnode  the node to test, or null to file the pending node
  * @param frustum  the occluder mask put in vi14 for the microprogram (0: no occluder test)
  */
-void FrustumIntersector::crossingpatch(void *vnode, int frustum)
+void FrustumIntersector::crossingpatch(void *vnode, unsigned int frustum)
 {
     tPatchRecord *node = (tPatchRecord *)vnode;
     unsigned int testResult;
@@ -2273,7 +2273,7 @@ INCLUDE_ASM("main/ssxapp", FrustumIntersector_crossingfogvolume);
 // PORT: PS2-only VU0 microprogram call (lqc2/ctc2/vcallms/cfc2) at 0xDB8; other builds call Vu0ClassifyObject
 // (include/vu0prog.h) and keep its result in pendingTestResult, as the PS2 keeps it in vi1.
 // Files the previous object by the result of its test, then starts the test for this one.
-void FrustumIntersector::crossingfogvolume(tParticleInstanceRecord* obj, int frustum)
+void FrustumIntersector::crossingfogvolume(tParticleInstanceRecord* obj, unsigned int frustum)
 {
     unsigned int testResult;
 #if !EE_INLINE_ASM
@@ -2391,7 +2391,7 @@ void FrustumIntersector::AddAllPatchesCrossing(CellClipT* list, int count)
     for (; count > 0; count--, list++) {
         nash_Node* n = list->pCell->nodesinside[1].head;
         while (n != 0) {
-            crossingpatch(n, ((int)list->uVisMask));
+            crossingpatch(n, (list->uVisMask));
             n = n->next;
         }
     }
@@ -2426,7 +2426,7 @@ void FrustumIntersector::AddAllTypedCrossing(CellClipT* items, int n)
         cTypedSpaceNode* object = (cTypedSpaceNode*)items->pCell->nodesinside[2].head;
         for (; object != 0; object = ((cTypedSpaceNode*)object->next)) {
             if (object->type == kSNT_FogVol) {
-                crossingfogvolume((tParticleInstanceRecord*)object, ((int)items->uVisMask));
+                crossingfogvolume((tParticleInstanceRecord*)object, (items->uVisMask));
             } else if (object->type == kSNT_Halo) {
 #ifdef HOST
                 if (FRUSTUM_LIST_ROOM(kFrustumLightHalosInside, lighthalosinside, numlighthalosinside))
@@ -2543,7 +2543,7 @@ static inline int visUsable_A5A0(sVisOwner_A5A0* self, sVisNode_A5A0* n)
  * @param list_  the cell entries (cell, plane mask)
  * @param count  the number of entries
  */
-void FrustumIntersector::AddAllInstancesInside(void* list_, int count)
+void FrustumIntersector::AddAllInstancesInside(CellClipT* list_, int count)
 {
     sVisOwner_A5A0* self = (sVisOwner_A5A0*)this;
     sVisList_A5A0* list = (sVisList_A5A0*)list_;
@@ -2617,9 +2617,9 @@ static inline int visOnPath_A698(cWorldCache* cache, tPatchRecord* n)
  * @param list_  the cell entries (cell, plane mask)
  * @param count  the number of entries
  */
-void FrustumIntersector::AddAllPatchesInside(void* list_, int count)
+void FrustumIntersector::AddAllPatchesInside(CellClipT* list_, int count)
 {
-    CellClipT* list = (CellClipT*)list_;
+    CellClipT* list = list_;
     for (; count > 0; count--, list++) {
         tPatchRecord* n = (tPatchRecord*)list->pCell->nodesinside[1].head;
         while (n != 0) {
@@ -3013,7 +3013,7 @@ FrustumIntersector::FrustumIntersector(cBXNash* nash, cOcclusionMan* occlusionMa
 #else
     Mat4CopyVolatile(&GFIntersect, ((&GrMan->mGuardBandMatrix)));
 #endif /* HOST */
-    occlusionman->updateView((tBoundBox*)camerabox);
+    occlusionman->updateView(*camerabox);
     vu0_storeTwoMatrices(&VFIntersect, &GFIntersect);
     func_00229F80((void*)camerabox);
     if (PC_HOOK_HANDLED(frustum_walk, this)) // PC: a re-simulated frame's dropped render (pc/net/rollback.cpp)
@@ -3347,11 +3347,11 @@ bool cGame::render()
         AI->render();
         renderModels((FrustumIntersector*)world);
         PC_HOOK(track_models_render, this, i);  // PC: SSX (2000)'s crowd stands (pc/tracks/ogcrowds.cpp)
-        renderFogVolumes((FrustumIntersector*)world);
-        renderLightHalos((FrustumIntersector*)world, i);
+        renderFogVolumes(*(FrustumIntersector*)world);
+        renderLightHalos(*(FrustumIntersector*)world, i);
         PC_HOOK(track_lens_render, this, i);    // PC: an imported track's Tricky light lens effect (pc/tracks/lens.cpp)
         GrMan->m_pCurrentDrawState->m_bitGroups[2] = ((int)GrMan->m_pCurrentDrawState->m_bitGroups[2] & ~0x3E0) | 0x40;
-        renderPatches((FrustumIntersector*)world);
+        renderPatches(*(FrustumIntersector*)world);
         PC_HOOK(view_sections_end, this, i); // PC: the sections view_sections hid, back (pc/net/freeride.cpp)
     }
     {

@@ -33,6 +33,9 @@
 #include "object/instancenode.h"
 #include "ai/airpredictor.h"
 #include "path/aipath.h"
+#include "replay/frameptr.h"
+
+struct cReplayFramePtr;
 
 //100%
 INCLUDE_ASM("ai/focusbox", FocusQuery_addcell);
@@ -377,7 +380,7 @@ INCLUDE_ASM("ai/focusbox", cFocusMan_purgesection);
  *
  * @param sectionId  the id of the section being unloaded, compared with each record's byte at +0x78
  */
-void cFocusMan::purgesection(int sectionId)
+void cFocusMan::purgesection(unsigned int sectionId)
 {
     int n = 0;
     int i;
@@ -481,7 +484,7 @@ INCLUDE_ASM("ai/focusbox", cFocusMan_writeToReplayFrame);
  *
  * @param data  the replay frame (cReplayFramePtr) written to
  */
-void cFocusMan::writeToReplayFrame(cBxReplayFrame* data)
+void cFocusMan::writeToReplayFrame(cReplayFramePtr* data)
 {
     data->write((const char*)&LastUpdateTick, 4);
     for (int i = 0; i < NumBoxes; i++)

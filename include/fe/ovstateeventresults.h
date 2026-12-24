@@ -89,7 +89,7 @@ struct cOVState_FINAL_STANDINGS : public cOVState {
     virtual void onWidgetCreate(cUIThing* menu) __asm__("cOVState_FINAL_STANDINGS_onWidgetCreate");
     virtual void onUpdate() __asm__("cOVState_FINAL_STANDINGS_onUpdate");
     virtual bool onInputBegin(cUIInput* input) __asm__("cOVState_FINAL_STANDINGS_onInputBegin");
-    virtual bool onGainTransition(int) __asm__("cOVState_FINAL_STANDINGS_onGainTransition");
+    virtual bool onGainTransition(bool) __asm__("cOVState_FINAL_STANDINGS_onGainTransition");
     virtual void onGainFocus(cUIState*) __asm__("cOVState_FINAL_STANDINGS_onGainFocus");
     virtual void onLoseFocus(cUIState*) __asm__("cOVState_FINAL_STANDINGS_onLoseFocus__FPv");
     virtual int onWidgetMenu(cUIMenu* widget, unsigned int event, unsigned int)

@@ -81,9 +81,9 @@ public:
     virtual float GetNearLOD();
     virtual float GetFarLOD();
     virtual void SetLmapStart(int lmapStart);
-    virtual void EnableWireMode(int enable);
-    virtual void EnableLightMaps(int enable);
-    virtual void EnableShadows(int enable);
+    virtual void EnableWireMode(bool enable);
+    virtual void EnableLightMaps(bool enable);
+    virtual void EnableShadows(bool enable);
     virtual int IsWireModeEnabled();
     virtual int IsLightMapsEnabled();
     virtual int IsShadowsEnabled();

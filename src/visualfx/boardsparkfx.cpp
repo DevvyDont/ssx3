@@ -78,7 +78,7 @@ cBoardSparkFX::cBoardSparkFX()
     force.y = zeroF;
     force.z = -3000.0f;
     force.w = zeroF;
-    mSparkEmitter->init(0x1E, 8, 0.4f, 0.012f, 1.5f, (t4Vector*)&force);
+    mSparkEmitter->init(0x1E, 8, 0.4f, 0.012f, *(t4Vector*)&force, 1.5f);
     mSparkEmitter->setSize(7.5f, zeroF, 7.5f);
     mSparkEmitter->setLife(0.1f, 0.194f);
     mSparkEmitter->stopMotion();
@@ -513,7 +513,7 @@ extern "C" void cBoardSparkFX_update(sSparkFx_ABC8* self)
             c.x = 0.0f; c.y = 0.0f; c.z = 0.0f; c.w = 0.0f;
             d.x = 0.0f; d.y = 0.0f; d.z = 0.0f; d.w = 0.0f;
             ((tParticleEmitter*)self->gfx)->setColour(
-                    (t4Vector*)&a, (t4Vector*)&b, (t4Vector*)&c, (t4Vector*)&d, 0.194f);
+                    *(t4Vector*)&a, *(t4Vector*)&b, *(t4Vector*)&c, *(t4Vector*)&d, 0.194f);
         } else {
             sV4_ABC8 a, b, c, d;
             a.x = 77.0f; a.y = 77.0f; a.z = 255.0f; a.w = 153.0f;
@@ -521,7 +521,7 @@ extern "C" void cBoardSparkFX_update(sSparkFx_ABC8* self)
             c.x = 0.0f; c.y = 0.0f; c.z = 0.0f; c.w = 0.0f;
             d.x = 0.0f; d.y = 0.0f; d.z = 0.0f; d.w = 0.0f;
             ((tParticleEmitter*)self->gfx)->setColour(
-                    (t4Vector*)&a, (t4Vector*)&b, (t4Vector*)&c, (t4Vector*)&d, 0.194f);
+                    *(t4Vector*)&a, *(t4Vector*)&b, *(t4Vector*)&c, *(t4Vector*)&d, 0.194f);
         }
         {
             sV4_ABC8 a, b, c, d;
@@ -529,17 +529,17 @@ extern "C" void cBoardSparkFX_update(sSparkFx_ABC8* self)
             b.x = 600.0f; b.y = 0.0f; b.z = 0.0f; b.w = 0.0f;
             c.x = 0.0f; c.y = 600.0f; c.z = 0.0f; c.w = 0.0f;
             d.x = 0.0f; d.y = 0.0f; d.z = 600.0f; d.w = 0.0f;
-            ((tParticleEmitter*)self->gfx)->setVelocity1((const t4Vector*)&a, (const t4Vector*)&b,
-                                                         (const t4Vector*)&c, (const t4Vector*)&d);
+            ((tParticleEmitter*)self->gfx)->setVelocity1(*(const t4Vector*)&a, *(const t4Vector*)&b,
+                                                         *(const t4Vector*)&c, *(const t4Vector*)&d);
         }
         if (isRailSlide) {
             sV4_ABC8 a = Scale_ABC8(side, 10.0f);
             sV4_ABC8 b = Scale_ABC8(front, 10.0f);
-            ((tParticleEmitter*)self->gfx)->setPlane((t4Vector*)&particlePosition, (t4Vector*)&a, (t4Vector*)&b);
+            ((tParticleEmitter*)self->gfx)->setPlane(*(t4Vector*)&particlePosition, *(t4Vector*)&a, *(t4Vector*)&b);
         } else {
             sV4_ABC8 a = Scale_ABC8(side, 15.0f);
             sV4_ABC8 b = Scale_ABC8(front, 90.0f);
-            ((tParticleEmitter*)self->gfx)->setPlane((t4Vector*)&particlePosition, (t4Vector*)&a, (t4Vector*)&b);
+            ((tParticleEmitter*)self->gfx)->setPlane(*(t4Vector*)&particlePosition, *(t4Vector*)&a, *(t4Vector*)&b);
         }
     }
     if (self->f74 && 0.7f < Rand_ABC8()) {

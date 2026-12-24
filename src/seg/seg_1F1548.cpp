@@ -2013,7 +2013,7 @@ extern int tCrystal_render_uv1InitFlag;
  *
  * @param off  the screen offset added to the crystal position
  */
-void tCrystal::render(const t2Vector* off)
+void tCrystal::render(t2Vector& off)
 {
     if (tCrystal_render_uv0InitFlag == 0) {
         tCrystal_render_uv0.x = 0.0f;
@@ -2033,12 +2033,12 @@ void tCrystal::render(const t2Vector* off)
 #if RETAIL_VTABLES
     ((cGfx_3418*)cGraphicsMan_TheGraphicsMan)->DrawX(
         deg2rad(mRotation + mAge / mDeath * mRotationChangeOverLifetime),
-        sPos_3418(mPosition[0] + off->x, mPosition[1] + off->y), *(t3Vector*)&mSize[0], tCrystal_render_uv0,
+        sPos_3418(mPosition[0] + off.x, mPosition[1] + off.y), *(t3Vector*)&mSize[0], tCrystal_render_uv0,
         tCrystal_render_uv1, col, 1);
 #else
     t4Vector pos;
-    pos.x = mPosition[0] + off->x;
-    pos.y = mPosition[1] + off->y;
+    pos.x = mPosition[0] + off.x;
+    pos.y = mPosition[1] + off.y;
     pos.z = 0.0f;
     pos.w = 1.0f;
     t2Vector halfSize(mSize[0], mSize[1]);
@@ -2121,7 +2121,7 @@ static inline float randRange_3640(float lo, float hi)
  * @param basePos  the group position
  * @param n  how many crystals to add
  */
-void cSplashManager::AddCrystal(t2Vector* basePos, int n)
+void cSplashManager::AddCrystal(const t2Vector& basePos, int n)
 {
     for (int i = 0; i < n; i++) {
         if (mNumActiveCrystals < cSplashToggles_m_NumIceCrystals) {
@@ -2129,8 +2129,8 @@ void cSplashManager::AddCrystal(t2Vector* basePos, int n)
             off.x = randRange_3640(-cSplashToggles_m_CrystalGroupSpacingX, cSplashToggles_m_CrystalGroupSpacingX);
             off.y = randRange_3640(-cSplashToggles_m_CrystalGroupSpacingY, cSplashToggles_m_CrystalGroupSpacingY);
             t2Vector pos;
-            pos.x = basePos->x + off.x;
-            pos.y = basePos->y + off.y;
+            pos.x = basePos.x + off.x;
+            pos.y = basePos.y + off.y;
             tCrystal_init(&((&mCrystalList[0]))[mNumActiveCrystals], &pos, i);
             mNumActiveCrystals++;
         }
@@ -2225,7 +2225,7 @@ void cSplashManager::AddSplashes()
             if (k <= 0)
                 k = 1;
             n -= k;
-            AddCrystal(&pos, k);
+            AddCrystal(pos, k);
         } else {
             t2Vector dropSize;
             dropSize.x = cSplashToggles_m_DropMaxSize;
@@ -2446,7 +2446,7 @@ void cSplashManager::render()
     for (i = 0; i < mNumActiveDrops; i++)
         tDrop_render(&mDropList[i], &off);
     for (i = 0; i < mNumActiveCrystals; i++)
-        mCrystalList[i].render(&off);
+        mCrystalList[i].render(off);
     ps2GraphicsMan->m_pCurrentDrawState--;
     ps2GraphicsMan->PopView();
     ps2GraphicsMan->PopViewport();

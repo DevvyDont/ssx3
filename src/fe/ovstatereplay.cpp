@@ -30,7 +30,7 @@ void cOVState_REPLAY::onWidgetCreate(cUIThing* w)
     if (id == GetHashValue32("option_savereplay")) {
         w->mMiscData = 0;
         if (SSXApp->Game->Replay->Loaded != 0) {
-            w->setEnabled(0);
+            w->setEnabled(false);
             w->setStatic(1);
             w->setVisible(0);
         }
@@ -219,7 +219,7 @@ bool cOVState_REPLAY::onInputBegin(cUIInput* basePInput)
     if (mShowPopupMenu != 0) {
         return false;
     }
-    return ((cReplay*)replay_20DF38())->updateInput(0);
+    return ((cReplay*)replay_20DF38())->updateInput(false);
 }
 #endif
 

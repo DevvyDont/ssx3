@@ -28,7 +28,7 @@ struct cInputMap {
     void purge() __asm__("cInputMap_purge");
     void loadMapFile1(const char* path) __asm__("cInputMap_loadMapFile1");
     void loadMapFile(void* mem, void* len) __asm__("cInputMap_loadMapFile");
-    void compileMap(int idx, char* src) __asm__("cInputMap_compileMap");
+    void compileMap(int idx, const char* src) __asm__("cInputMap_compileMap");
     void purgeMapFile() __asm__("cInputMap_purgeMapFile");
     float getValue(cInputPad* inputPad, int id) __asm__("cInputMap_getValue");
     float getValue1(cInputPad* inputPad, int stateId, int modifier, float config0, float config1, float config2,

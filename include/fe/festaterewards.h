@@ -135,8 +135,8 @@ struct cFEStateRewardGalleryBase : public cFEState {
     cFEStateRewardGalleryBase(cUIEngine* engine, signed char player, int inStore, int rewardType)
         __asm__("cFEStateRewardGalleryBase_cFEStateRewardGalleryBase");
     int getIconID(const char* name) __asm__("cFEStateRewardGalleryBase_getIconID");
-    int getStoreNum() __asm__("cFEStateRewardGalleryBase_getStoreNum");
-    unsigned int isInStore() __asm__("cFEStateRewardGalleryBase_isInStore");
+    int getStoreNum() const __asm__("cFEStateRewardGalleryBase_getStoreNum");
+    unsigned int isInStore() const __asm__("cFEStateRewardGalleryBase_isInStore");
     int isIconsLoaded() __asm__("cFEStateRewardGalleryBase_isIconsLoaded");
     int isRewardsLoaded() __asm__("cFEStateRewardGalleryBase_isRewardsLoaded");
     void loadIcons() __asm__("cFEStateRewardGalleryBase_loadIcons");

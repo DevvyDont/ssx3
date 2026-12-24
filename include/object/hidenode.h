@@ -44,7 +44,7 @@ struct cHideNode : public cInstanceNode {
     cHideNode(tInstanceRecord* instRecord) __asm__("cHideNode_cHideNode");
     cHideNode(int bucket, cBxReplayFrame* stream) __asm__("cHideNode_cHideNode1");
     virtual void loseFocus() __asm__("cHideNode_loseFocus__FPv");
-    virtual void expire(int) __asm__("cHideNode_expire__FPv");
+    virtual void expire(bool) __asm__("cHideNode_expire__FPv");
     virtual void signal(int, float) __asm__("cHideNode_signal__FPv");
     virtual void onCollide(const tCollideInfo*, const tIntersectInfo*, cBeing*) __asm__("cHideNode_onCollide__FPv");
     virtual void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cHideNode_writeToReplayFrame__FPv");

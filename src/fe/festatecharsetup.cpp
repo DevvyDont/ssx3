@@ -205,7 +205,7 @@ void cFEStateCharSetup::onWidgetEvent(cUIThing* item, unsigned int event)
         cUIState* st = new ("FEOptions", 0x100, 0) cFEStateOptions(mpEngine, 1);
 #endif /* RETAIL_VTABLES */
         st->mAttrState = (st->mAttrState & ~0x3F00) | 0x100; // tAttrState mMode (bits 8-13) = 1
-        mpEngine->mStateStack.pushSpecial(st, 0, 0);
+        mpEngine->mStateStack.pushSpecial(st, false, false);
         break;
     }
     }
@@ -357,7 +357,7 @@ void cFEStateCharSetup::updateCharacter3DPos()
             void* anim = rider->mpRiderAnim;
             if (anim != 0) {
                 ((cRiderAnimBase*)anim)->reset();
-                ((cRiderAnimBase*)anim)->play(435, 0, -1.0f);
+                ((cRiderAnimBase*)anim)->play(435, false, -1.0f);
             }
             rider->mAnimateBoard = 0;
             mbIsFirst = 0;

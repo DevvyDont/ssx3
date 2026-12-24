@@ -209,7 +209,7 @@ struct cScriptObjEvent : public cScriptEntity, public cScriptObject {
     virtual int GetNumScriptEntities() __asm__("cScriptObjEvent_GetNumScriptEntities");         // cScriptObject 6
     virtual cScriptEntity* GetScriptEntity(int index) __asm__("cScriptObjEvent_GetScriptEntity"); // cScriptObject 7
     void Update() __asm__("cScriptObjEvent_Update");
-    void ScriptSoundIDToGameSoundInfo(int scriptSoundId, void* gameSoundIndex, void* gameSoundBankId)
+    void ScriptSoundIDToGameSoundInfo(int scriptSoundId, int& gameSoundIndex, int& gameSoundBankId)
         __asm__("cScriptObjEvent_ScriptSoundIDToGameSoundInfo__FPviT0T0");
 };
 

@@ -190,7 +190,7 @@ int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
  * @param gained  nonzero on the first call (On Tour bFirstTime)
  * @return always 0
  */
-bool cOVState_BIGCHALLENGE_START::onGainTransition(int gained)
+bool cOVState_BIGCHALLENGE_START::onGainTransition(bool gained)
 {
     if (gained) {
         cBEMissionInterface* iface = (cBEMissionInterface*)cBE::getBE()->getInterface(10);
@@ -624,7 +624,7 @@ void cOVState_TOPTIMES::onCreateScreen()
         }
         timeText->setAsciiString(line);
     }
-    cAudioInterface_bxAudio()->MenuSound(0xE);
+    cAudioInterface_bxAudio()->MenuSound(keMenuSoundType_IGOverlayPopup);
 }
 #endif
 

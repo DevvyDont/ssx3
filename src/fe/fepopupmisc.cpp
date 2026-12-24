@@ -867,7 +867,7 @@ INCLUDE_ASM("fe/fepopupmisc", cFEStateCharEquip_isIconsLoaded);
  *
  * @return nonzero once the icons are loaded
  */
-int cFEStateCharEquip::isIconsLoaded()
+int cFEStateCharEquip::isIconsLoaded() const
 {
     return (mIconsLoaded);
 }
@@ -962,7 +962,7 @@ INCLUDE_ASM("fe/fepopupmisc", cFEStateRewardGalleryBase_getStoreNum);
  *
  * @return the store number, or a negative value outside a store
  */
-int cFEStateRewardGalleryBase::getStoreNum()
+int cFEStateRewardGalleryBase::getStoreNum() const
 {
     return (mStoreNum);
 }
@@ -977,7 +977,7 @@ INCLUDE_ASM("fe/fepopupmisc", cFEStateRewardGalleryBase_isInStore);
  *
  * @return 1 when the store number is 0 or more, else 0
  */
-unsigned int cFEStateRewardGalleryBase::isInStore()
+unsigned int cFEStateRewardGalleryBase::isInStore() const
 {
     return (unsigned int) ~(mStoreNum) >> 0x1F;
 }
@@ -1882,7 +1882,7 @@ INCLUDE_ASM("fe/fepopupmisc", cFEStateVideoPlayer_onGainTransition__FPv);
  *
  * @return true (transition done)
  */
-bool cFEStateVideoPlayer::onGainTransition(int)
+bool cFEStateVideoPlayer::onGainTransition(bool)
 {
     return true;
 }
@@ -1915,7 +1915,7 @@ INCLUDE_ASM("fe/fepopupmisc", cFEStateVideoPlayer_setInterruptible);
  *
  * @param value  nonzero to let input stop the movie
  */
-void cFEStateVideoPlayer::setInterruptible(int value)
+void cFEStateVideoPlayer::setInterruptible(bool value)
 {
     mInterruptible = value;
 }
@@ -1930,7 +1930,7 @@ INCLUDE_ASM("fe/fepopupmisc", cFEStateVideoPlayer_setFullScreen);
  *
  * @param value  nonzero for full screen
  */
-void cFEStateVideoPlayer::setFullScreen(int value)
+void cFEStateVideoPlayer::setFullScreen(bool value)
 {
     mOptions.bFullScreen = value;
 }
@@ -1945,7 +1945,7 @@ INCLUDE_ASM("fe/fepopupmisc", cFEStateVideoPlayer_setSound);
  *
  * @param value  nonzero to play the movie's sound
  */
-void cFEStateVideoPlayer::setSound(int value)
+void cFEStateVideoPlayer::setSound(bool value)
 {
     mOptions.bSoundOn = value;
 }
@@ -1961,7 +1961,7 @@ INCLUDE_ASM("fe/fepopupmisc", cFEStateVideoPlayer_setOptions);
  *
  * @param src  the options to copy (nine words)
  */
-void cFEStateVideoPlayer::setOptions(const tMoviePlayOptions* src)
+void cFEStateVideoPlayer::setOptions(tMoviePlayOptions* src)
 {
     mOptions = *src;
 }
@@ -2326,7 +2326,7 @@ INCLUDE_ASM("fe/fepopupmisc", cFEPopupSelectMultiplayerMode_onGainTransition__FP
  *
  * @return always true (transition finished)
  */
-bool cFEPopupSelectMultiplayerMode::onGainTransition(int)
+bool cFEPopupSelectMultiplayerMode::onGainTransition(bool)
 {
     return true;
 }
@@ -3013,7 +3013,7 @@ INCLUDE_ASM("fe/fepopupmisc", cFEStateAuthDNAS_onGainTransition__FPv);
  *
  * @return 1 (done)
  */
-bool cFEStateAuthDNAS::onGainTransition(int)
+bool cFEStateAuthDNAS::onGainTransition(bool)
 {
     return true;
 }
@@ -3130,7 +3130,7 @@ INCLUDE_ASM("fe/fepopupmisc", cFEStateNetAccountMem_onGainTransition__FPv);
  *
  * @return always 1 (the transition is done)
  */
-bool cFEStateNetAccountMem::onGainTransition(int)
+bool cFEStateNetAccountMem::onGainTransition(bool)
 {
     return true;
 }
@@ -3460,7 +3460,7 @@ INCLUDE_ASM("fe/fepopupmisc", cFEStateNetMessenger_onGainTransition);
  *
  * @return 1
  */
-bool cFEStateNetMessenger::onGainTransition(int)
+bool cFEStateNetMessenger::onGainTransition(bool)
 {
     // cFEStateNetMessenger_vtbl entry 32: cFEStateNetMessenger_publishPresence (publish the presence)
     publishPresence();
@@ -3584,7 +3584,7 @@ INCLUDE_ASM("fe/fepopupmisc", cUILocaleInterface_setTextNumCharFlag);
  *
  * @param enabled  nonzero to set the flag
  */
-void cUILocaleInterface::setTextNumCharFlag(int enabled)
+void cUILocaleInterface::setTextNumCharFlag(bool enabled)
 {
     mAttrLocale.mTextNumChar = (enabled != 0);
 }
@@ -4577,7 +4577,7 @@ extern "C" void queueRivalChallengeMessages(void)
     int busy = n != 0 && n < 10;
     if (busy == 0) {
         cBENewPlayerInterface* iface = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
-        int ch = iface->getRiderCharID(iface->getHumanRider(0));
+        int ch = iface->getRiderCharID(iface->getHumanRider(false));
         if (isMessageFlagSet(1) == 0) {
             if (iface->isRivalEventLocked(0, ch, 0, 1) == 0 && iface->hasPlayedEvent(0, 0xE, 4) == 0) {
                 setMessageFlag(1, 1);
@@ -4736,7 +4736,7 @@ extern "C" void queueForeshadowMessage(int which)
     int busy = n != 0 && n < 10;
     if (busy == 0) {
         cBENewPlayerInterface* iface = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
-        int ch = iface->getRiderCharID(iface->getHumanRider(0));
+        int ch = iface->getRiderCharID(iface->getHumanRider(false));
         int id;
         switch (which) {
         case kPEAK_1: {
@@ -5222,7 +5222,7 @@ extern "C" void queueRivalTimeResultMessage_impl(int which, int flag)
     int busy = n != 0 && n < 10;
     if (busy == 0) {
         cBENewPlayerInterface* iface = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
-        int ch = iface->getRiderCharID(iface->getHumanRider(0));
+        int ch = iface->getRiderCharID(iface->getHumanRider(false));
         switch (which) {
         case kLOCATION_ABC1:
             if (isMessageFlagSet(22) != 0) {
@@ -5319,7 +5319,7 @@ extern "C" void queueRivalPointsResultMessage_impl(int which, int flag)
     int busy = n != 0 && n < 10;
     if (busy == 0) {
         cBENewPlayerInterface* iface = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
-        int ch = iface->getRiderCharID(iface->getHumanRider(0));
+        int ch = iface->getRiderCharID(iface->getHumanRider(false));
         switch (which) {
         case kLOCATION_ABC1:
             if (isMessageFlagSet(25) != 0) {
@@ -5417,7 +5417,7 @@ extern "C" void queueAggressionMessage(int charID, int level)
     if (busy)
         return;
     cBENewPlayerInterface* iface = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
-    if (iface->getRiderCharID(iface->getHumanRider(0)) == charID)
+    if (iface->getRiderCharID(iface->getHumanRider(false)) == charID)
         return;
     int id = getAggressionGroup(charID);
     sMessageGroup* aggressionGroup = &messageCenter_groupTable[id];
@@ -6162,7 +6162,7 @@ extern "C" void queueTrophyMessages(int player)
     if (player == 0) {
         cBERewardInterface* stats = (cBERewardInterface*)cBE::getBE()->getInterface(13);
         cBENewPlayerInterface* np = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
-        int charID = np->getRiderCharID(np->getHumanRider(0));
+        int charID = np->getRiderCharID(np->getHumanRider(false));
         if (np->isPeakLocked1(player, 1)) {
             if (stats->isTrophyOwned(player, charID, 0, 2) && isMessageFlagSet(54) == 0) {
                 setMessageFlag(54, 1);
@@ -6503,7 +6503,7 @@ void cOVState_MESSAGECENTER::onWidgetCreate(cUIThing* w)
         sprintf(buf, "Subject%d", i);
         if (widgetHash == GetHashValue32(buf)) {
             mpSubject[i] = (cUIText*)w;
-            ((cUIText*)w)->setEllipses(1);
+            ((cUIText*)w)->setEllipses(true);
             return;
         }
         sprintf(buf, "Number%d", i);
@@ -6630,7 +6630,7 @@ void cOVState_MESSAGECENTER::onWidgetEvent(cUIThing* widget, unsigned int event)
     case cUIState::kONGAINFOCUS: {
         int i;
         for (i = 0; i < 8; i++) {
-            mpSubject[i]->setCached(0);
+            mpSubject[i]->setCached(false);
         }
         break;
     }
@@ -7279,7 +7279,7 @@ extern "C" void cOVState_ViewPopup_fillMessage(cOVState_ViewPopup* self);
  * @param on  nonzero on the first transition (On Tour bFirstTime)
  * @return always 0
  */
-bool cOVState_ViewPopup::onGainTransition(int on)
+bool cOVState_ViewPopup::onGainTransition(bool on)
 {
     if (on != 0) {
         this->fillMessage();
@@ -7760,10 +7760,10 @@ void cOVState_HEAT_STANDINGS::onCreateScreen()
     if (kind == 1 && info->iNextHeat == 3) {
         flag = 1;
     }
-    int pl0 = iface1->getHumanRider(0);
+    int pl0 = iface1->getHumanRider(false);
     int pl1;
     int any = 0;
-    pl1 = iface1->getHumanRider(1);
+    pl1 = iface1->getHumanRider(true);
     int last;
     {
         char name[32];
@@ -7820,7 +7820,7 @@ void cOVState_HEAT_STANDINGS::onCreateScreen()
         int k;
         for (k = 1; k < 7; k++) {
             sprintf(name, "help_current0%d", k);
-            int playerPlace = cGameModeMan_iRanking[iface1->getHumanRider(0)];
+            int playerPlace = cGameModeMan_iRanking[iface1->getHumanRider(false)];
             int placeMarker = playerPlace < 6 ? playerPlace : 5;
             if (kind == 1 && placeMarker + 1 == k && !any) {
                 last = k;
@@ -7844,7 +7844,7 @@ void cOVState_HEAT_STANDINGS::onCreateScreen()
         if (any) {
             ids[0] = 2;
         } else if (kind == 2) {
-            if (cGameModeMan_iRanking[iface1->getHumanRider(0)] < 3) {
+            if (cGameModeMan_iRanking[iface1->getHumanRider(false)] < 3) {
                 showObjSafe("help_advance");
             } else {
                 showObjSafe("help_sorry");
@@ -7910,7 +7910,7 @@ void cOVState_HEAT_STANDINGS::onGainFocus(cUIState*)
     int* heatData = (int*)SSXApp->GameModeMan;
     cBENewPlayerInterface* iface = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
     int x = *heatData;
-    int n = cGameModeMan_iRanking[iface->getHumanRider(0)] + 1;
+    int n = cGameModeMan_iRanking[iface->getHumanRider(false)] + 1;
     if (n >= 7) {
         n = 6;
     }
@@ -7918,7 +7918,7 @@ void cOVState_HEAT_STANDINGS::onGainFocus(cUIState*)
     triggerTextFade(buf, "@TextPulseWhiteOrange");
     sprintf(buf, "run_%d.%d", x, n);
     triggerTextFade(buf, "@TextPulseWhiteOrange");
-    cAudioInterface_bxAudio()->MenuSound(0xE);
+    cAudioInterface_bxAudio()->MenuSound(keMenuSoundType_IGOverlayPopup);
 }
 #endif
 
@@ -8082,7 +8082,7 @@ static inline unsigned short* Loc1E6718(char* name)
  *
  * @return 0 (the transition is not finished)
  */
-bool cOVState_FINAL_STANDINGS::onGainTransition(int)
+bool cOVState_FINAL_STANDINGS::onGainTransition(bool)
 {
     if (doInit != 0) {
         doInit = 0;
@@ -8170,10 +8170,10 @@ bool cOVState_FINAL_STANDINGS::onGainTransition(int)
         }
         PC_HOOK(freestyle_results, &count); // PC: a solo Freestyle lists its rider alone (pc/tracks/freestyle.cpp)
         PC_HOOK(net_results_rows, &count); // PC: an online match's standings over its heats (pc/net/match.cpp)
-        int pl0 = ((cBENewPlayerInterface*)player)->getHumanRider(0);
+        int pl0 = ((cBENewPlayerInterface*)player)->getHumanRider(false);
         int pl1;
         int done = 0;
-        pl1 = ((cBENewPlayerInterface*)player)->getHumanRider(1);
+        pl1 = ((cBENewPlayerInterface*)player)->getHumanRider(true);
         char buf[48];
         char text[0x70];
         for (int i = 0; i < 6; i++) {
@@ -8438,15 +8438,15 @@ void cOVState_FINAL_STANDINGS::onGainFocus(cUIState*)
     }
     PC_HOOK(net_results_highlight, this, &first, &second); // PC: an online race's local human (pc/net/race.cpp)
     if (first) {
-        sprintf(buf, "rider%d", cGameModeMan_iRanking[player->getHumanRider(0)] + 1);
+        sprintf(buf, "rider%d", cGameModeMan_iRanking[player->getHumanRider(false)] + 1);
         triggerTextFade(buf, "@TextPulseWhiteOrange");
-        sprintf(buf, "timePoints%d", cGameModeMan_iRanking[player->getHumanRider(0)] + 1);
+        sprintf(buf, "timePoints%d", cGameModeMan_iRanking[player->getHumanRider(false)] + 1);
         triggerTextFade(buf, "@TextPulseWhiteOrange");
     }
     if (second) {
-        sprintf(buf, "rider%d", cGameModeMan_iRanking[player->getHumanRider(1)] + 1);
+        sprintf(buf, "rider%d", cGameModeMan_iRanking[player->getHumanRider(true)] + 1);
         triggerTextFade(buf, "@TextPulseWhiteOrange");
-        sprintf(buf, "timePoints%d", cGameModeMan_iRanking[player->getHumanRider(1)] + 1);
+        sprintf(buf, "timePoints%d", cGameModeMan_iRanking[player->getHumanRider(true)] + 1);
         triggerTextFade(buf, "@TextPulseWhiteOrange");
     }
     SSXApp->BE->getInterface(7);
@@ -8470,7 +8470,7 @@ void cOVState_FINAL_STANDINGS::onGainFocus(cUIState*)
         chatScroll->setInputMap(1);
         chatScroll->setVisible(0);
     }
-    cAudioInterface_bxAudio()->MenuSound(0xE);
+    cAudioInterface_bxAudio()->MenuSound(keMenuSoundType_IGOverlayPopup);
 }
 #endif
 
@@ -8649,7 +8649,7 @@ void cOVState_RACE_FINISHOV::onCreateScreen()
     cBENewPlayerInterface* iface1 = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
     cBEScoreInterface* iface8 = (cBEScoreInterface*)cBE::getBE()->getInterface(8);
     cBERewardInterface* ifaceD = (cBERewardInterface*)cBE::getBE()->getInterface(13);
-    int pl = iface1->getHumanRider(0);
+    int pl = iface1->getHumanRider(false);
     PC_HOOK(career_coop_rider, &pl); // PC: a co-op career's partner sees its own finish (pc/ctm)
     int mode = *modeData;
     int sel = cGameModeMan_iRanking[pl];
@@ -8713,7 +8713,7 @@ void cOVState_RACE_FINISHOV::onCreateScreen()
         hideObjSafe("screendata");
         hideObjSafe("3D Ov");
     } else {
-        cAudioInterface_bxAudio()->MenuSound(0xE);
+        cAudioInterface_bxAudio()->MenuSound(keMenuSoundType_IGOverlayPopup);
     }
 }
 #endif
@@ -8732,7 +8732,7 @@ INCLUDE_ASM("fe/fepopupmisc", cOVState_RACE_FINISHOV_onUpdate);
 void cOVState_RACE_FINISHOV::onUpdate()
 {
     float limit = 3.0f;
-    int idx = ((cBENewPlayerInterface*)cBE::getBE()->getInterface(1))->getHumanRider(0);
+    int idx = ((cBENewPlayerInterface*)cBE::getBE()->getInterface(1))->getHumanRider(false);
     cRider* rider = SSXApp->Game->AI->Riders[idx];
     if (rider->mDidNotFinish != 0) {
         limit = 1.0f;
@@ -8882,7 +8882,7 @@ void cOVState_BASSSP_QUAL_FINISHOV::onCreateScreen()
             break;
         }
     }
-    int pl = iface1->getHumanRider(0);
+    int pl = iface1->getHumanRider(false);
     PC_HOOK(career_coop_rider, &pl); // PC: a co-op career's partner sees its own finish (pc/ctm)
     int sel = cGameModeMan_iRanking[pl];
     if (ifaceD->mLastEventMedal == kMEDAL_PLATINUM
@@ -8956,7 +8956,7 @@ void cOVState_BASSSP_QUAL_FINISHOV::onCreateScreen()
         hideObjSafe("3D Ov");
     }
     PC_HOOK(freeride_screen, this); // PC: a standalone free ride's finish (pc/tracks/freeride.cpp)
-    cAudioInterface_bxAudio()->MenuSound(0xE);
+    cAudioInterface_bxAudio()->MenuSound(keMenuSoundType_IGOverlayPopup);
 }
 #endif
 
@@ -8974,7 +8974,7 @@ INCLUDE_ASM("fe/fepopupmisc", cOVState_BASSSP_QUAL_FINISHOV_onUpdate);
 void cOVState_BASSSP_QUAL_FINISHOV::onUpdate()
 {
     float limit = 3.0f;
-    int idx = ((cBENewPlayerInterface*)cBE::getBE()->getInterface(1))->getHumanRider(0);
+    int idx = ((cBENewPlayerInterface*)cBE::getBE()->getInterface(1))->getHumanRider(false);
     cRider* rider = SSXApp->Game->AI->Riders[idx];
     if (rider->mDidNotFinish != 0) {
         limit = 1.0f;
@@ -9104,7 +9104,7 @@ void cOVState_PEAKCHAL_RESULTS::onCreateScreen()
     cBENewPlayerInterface* iface1 = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
     cGameModeMan* modeData = SSXApp->GameModeMan;
     int trk = cBENewRaceInterface_newRace.cGameEvent;
-    int pl = iface1->getHumanRider(0);
+    int pl = iface1->getHumanRider(false);
     PC_HOOK(career_coop_rider, &pl); // PC: a co-op career's partner sees its own finish (pc/ctm)
     cUIText* uiText = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("title1"));
     uiText->setUnicodeStringByID(GetHashValue32("kT_TITLERivalChallenge"));
@@ -9262,7 +9262,7 @@ extern "C" cSSXAudio* cAudioInterface_bxAudio();
 void cOVState_PEAKCHAL_RESULTS::onGainFocus(cUIState*)
 {
     cUIState_onGainFocus(this);
-    cAudioInterface_bxAudio()->MenuSound(0xE);
+    cAudioInterface_bxAudio()->MenuSound(keMenuSoundType_IGOverlayPopup);
 }
 #endif
 
@@ -9294,7 +9294,7 @@ void cOVState_TOURNAMENT_STANDINGS::onCreateScreen()
     }
     func_001E8FC0(this);
     cOVState::onCreateScreen();
-    cAudioInterface_bxAudio()->MenuSound(0xE);
+    cAudioInterface_bxAudio()->MenuSound(keMenuSoundType_IGOverlayPopup);
 }
 #endif
 

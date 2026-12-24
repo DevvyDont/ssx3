@@ -164,7 +164,7 @@ extern char str_pct_s_pct_s_e[];
  *
  * @param mode  the file type
  */
-void cMCOverlayManager::readSetFileType(int mode)
+void cMCOverlayManager::readSetFileType(tMCFileType mode)
 {
     char desc[0x200];
     char name[0x200];
@@ -271,7 +271,7 @@ extern char str_pct_s_pct_s_e[];
  * @param mode  the file type (tMCFileType)
  * @param profileId  the profile to save, or -1
  */
-void cMCOverlayManager::writeSetFileType(int mode, int profileId)
+void cMCOverlayManager::writeSetFileType(tMCFileType mode, int profileId)
 {
     char desc[0x200];
     char name[0x200];
@@ -484,7 +484,7 @@ INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_SetAction);
  *              kMCOVAction_DeviceSelect the initial card and file checks
  * @return nothing meaningful; the body has no return statement
  */
-void* cMCOverlayManager::SetAction(int mode)
+void* cMCOverlayManager::SetAction(tMCOverlayManagerAction mode)
 {
     mAction = mode;
     switch (mode) {
@@ -1134,7 +1134,7 @@ void cMCOverlayManager::UpdateFileExists()
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_UpdateCardChanged);
 #ifdef SKIP_ASM
 
-extern "C" void cMCOverlayManager_CancelCardOp(cMCOverlayManager* self, int v);
+extern "C" void cMCOverlayManager_CancelCardOp(cMCOverlayManager* self, bool v);
 extern "C" void cMCOverlayManager_RecheckCard(cMCOverlayManager* self);
 
 /**
@@ -1148,7 +1148,7 @@ void cMCOverlayManager::UpdateCardChanged()
     cMemCard* memCard = mpMemCard;
     if (memCard->IsBusy() == 0) {
         if ((callbackIsCancelPressed)() != 0) {
-            CancelCardOp(0);
+            CancelCardOp(false);
             mCardChanged = 0;
             RecheckCard();
         }
@@ -1293,7 +1293,7 @@ void cMCOverlayManager::UpdateNoCardsError()
     cMemCard* memCard = mpMemCard;
     if (memCard->IsBusy() == 0) {
         if ((callbackIsCancelPressed)() != 0) {
-            CancelCardOp(0);
+            CancelCardOp(false);
         } else if ((callbackIsRetryPressed)() != 0) {
             RetryCardOp();
         }
@@ -1347,7 +1347,7 @@ void cMCOverlayManager::CheckForCard(int flag)
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_CancelCardOp);
 #ifdef SKIP_ASM
 extern int cMCOverlayManager_mSaveInProgress;
-extern "C" void cMCOverlayManager_WriteFailed(cMCOverlayManager* self, int a1);
+extern "C" void cMCOverlayManager_WriteFailed(cMCOverlayManager* self, bool a1);
 
 /**
  * Abandons the current memory-card operation and returns the manager to Done (state 1).
@@ -1358,7 +1358,7 @@ extern "C" void cMCOverlayManager_WriteFailed(cMCOverlayManager* self, int a1);
  *
  * @param showFailMessage  passed to WriteFailed() when a save is being abandoned: show the write-failed popup
  */
-void cMCOverlayManager::CancelCardOp(int showFailMessage)
+void cMCOverlayManager::CancelCardOp(bool showFailMessage)
 {
     int on = mSave;
     cMCOverlayManager_mSaveInProgress = 0;
@@ -1437,7 +1437,7 @@ void cMCOverlayManager::UpdateCardInvalid()
     cMemCard* memCard = mpMemCard;
     if (memCard->IsBusy() == 0) {
         if ((callbackIsCancelPressed)() != 0) {
-            CancelCardOp(1);
+            CancelCardOp(true);
         } else if ((callbackIsRetryPressed)() != 0) {
             RetryCardOp();
         }
@@ -1558,7 +1558,7 @@ void cMCOverlayManager::UpdateFormatConfirm()
         }
     }
     if ((callbackIsCancelPressed)() != 0) {
-        CancelCardOp(0);
+        CancelCardOp(false);
         return;
     }
     if ((callbackIsFormatPressed)() != 0) {
@@ -1600,7 +1600,7 @@ INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_UpdateFormatFailed);
 void cMCOverlayManager::UpdateFormatFailed()
 {
     if ((callbackIsCancelPressed)() != 0) {
-        CancelCardOp(0);
+        CancelCardOp(false);
         checkDevice(mSelectedDevice);
         mCheckCard = 1;
     }
@@ -1619,7 +1619,7 @@ void cMCOverlayManager::UpdateSaveFailed()
     cMemCard* memCard = mpMemCard;
     if (memCard->IsBusy() == 0) {
         if ((callbackIsCancelPressed)() != 0) {
-            CancelCardOp(0);
+            CancelCardOp(false);
         } else if ((callbackIsRetryPressed)() != 0) {
             mSave = 1;
             RetryCardOp();
@@ -1641,7 +1641,7 @@ void cMCOverlayManager::UpdateSaveTooBig()
     cMemCard* memCard = mpMemCard;
     if (memCard->IsBusy() == 0) {
         if ((callbackIsCancelPressed)() != 0) {
-            CancelCardOp(0);
+            CancelCardOp(false);
         } else if ((callbackIsRetryPressed)() != 0) {
             RetryCardOp();
         }
@@ -1663,7 +1663,7 @@ void cMCOverlayManager::UpdateNoFreeBlocks()
         if ((callbackIsRetryPressed)() != 0) {
             RetryCardOp();
         } else if ((callbackIsCancelPressed)() != 0) {
-            CancelCardOp(0);
+            CancelCardOp(false);
         }
     }
 }
@@ -1765,7 +1765,7 @@ void cMCOverlayManager::UpdateSaveFile()
     mProgress = (float)mSavedSize / (float)mSize;
     memCard = mpMemCard;
     if (memCard->DidErrorOccur() != 0) {
-        WriteFailed(1);
+        WriteFailed(true);
     } else {
         SetState(17);
     }
@@ -1788,7 +1788,7 @@ void cMCOverlayManager::UpdateSaveProgress()
     mDisplayWaitTicks -= 1;
     mProgress = (float)mSavedSize / (float)mSize;
     if (mpMemCard->DidErrorOccur() != 0) {
-        WriteFailed(1);
+        WriteFailed(true);
         return;
     }
     if (mpMemCard->IsWriteWaiting() == true) {
@@ -1796,7 +1796,7 @@ void cMCOverlayManager::UpdateSaveProgress()
         int totalSize = mSize;
         if (savedSize < totalSize) {
             if ((callbackWriteUpdate)(totalSize - savedSize) == 0) {
-                WriteFailed(1);
+                WriteFailed(true);
             }
         } else {
             writeClose();
@@ -1805,7 +1805,7 @@ void cMCOverlayManager::UpdateSaveProgress()
         }
     } else {
         if (mpMemCard->DidErrorOccur() != 0) {
-            WriteFailed(1);
+            WriteFailed(true);
         }
     }
 }
@@ -1985,7 +1985,7 @@ void* cMCOverlayManager::ReturnToDevSelectScreen()
     mDelete = 0;
     mFormatPressedBuffered = 0;
     SetState(0);
-    return SetAction(1);
+    return SetAction(kMCOVAction_DeviceSelect);
 }
 #endif
 
@@ -2043,7 +2043,7 @@ INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_UpdateLoadFileNotFound);
  */
 void cMCOverlayManager::UpdateLoadFileNotFound()
 {
-    CancelCardOp(1);
+    CancelCardOp(true);
     (callbackFileNotFound)();
 }
 #endif
@@ -2068,7 +2068,7 @@ void cMCOverlayManager::UpdateSaveCorrupt()
         return;
     }
     if ((callbackIsCancelPressed)() != 0) {
-        CancelCardOp(0);
+        CancelCardOp(false);
         return;
     }
     if ((callbackIsRetryPressed)() != 0) {
@@ -2099,7 +2099,7 @@ void cMCOverlayManager::UpdateLoadCorrupt()
     cMemCard* memCard = mpMemCard;
     if (memCard->IsBusy() == 0) {
         if ((callbackIsCancelPressed)() != 0) {
-            CancelCardOp(1);
+            CancelCardOp(true);
         } else if ((callbackIsRetryPressed)() != 0) {
             RetryCardOp();
         } else {
@@ -2384,7 +2384,7 @@ void cMCOverlayManager::UpdateDeleteConfirm()
             return;
         }
         if ((callbackIsCancelPressed)() != 0) {
-            CancelCardOp(1);
+            CancelCardOp(true);
         }
     }
 }
@@ -2424,7 +2424,7 @@ void cMCOverlayManager::UpdateDeleteFailed()
     cMemCard* memCard = mpMemCard;
     if (memCard->IsBusy() == 0) {
         if ((callbackIsCancelPressed)() != 0) {
-            CancelCardOp(0);
+            CancelCardOp(false);
         }
     }
 }
@@ -2534,7 +2534,7 @@ void cMCOverlayManager::UpdateInitFormatConfirm()
             return;
         }
         if ((callbackIsCancelPressed)() != 0) {
-            CancelCardOp(1);
+            CancelCardOp(true);
             return;
         }
         if ((callbackIsRetryPressed)() != 0) {
@@ -2718,7 +2718,7 @@ void cMCOverlayManager::UpdateCardDamaged()
         if ((callbackIsRetryPressed)() != 0) {
             RetryCardOp();
         } else if ((callbackIsCancelPressed)() != 0) {
-            CancelCardOp(1);
+            CancelCardOp(true);
         }
     }
 }
@@ -2862,7 +2862,7 @@ extern "C" void cMCOverlayManager_SetAction_v(void* self, int v) __asm__("cMCOve
  *
  * @param showWriteFailPopup  nonzero to show the save-failed state
  */
-void cMCOverlayManager::WriteFailed(int showWriteFailPopup)
+void cMCOverlayManager::WriteFailed(bool showWriteFailPopup)
 {
     int on = mWriteInProgress;
     cMCOverlayManager_mSaveInProgress = 0;
@@ -3675,7 +3675,7 @@ extern "C" void* cMCOverlayManager_cMCOverlayManager(cMCOverlayManager* self)
     w[0x30] = 0;
     w[49] = 0;
     w[466] = (int)cMCOverlayManager_vtbl;
-    self->SetAction(1);
+    self->SetAction(kMCOVAction_DeviceSelect);
     w[76] = 0;
     w[0x3E] = 0;
     w[0x3F] = -1;
@@ -3784,7 +3784,7 @@ int cMCOverlayManager_noProgress(int) __asm__("cMCOverlayManager_Callbackpdate__
  */
 cMCOverlayManager::cMCOverlayManager() : mFileType(2), mSave(0), mDelete(0), mFormatPressedBuffered(0)
 {
-    SetAction(1);
+    SetAction(kMCOVAction_DeviceSelect);
     mState = 0;
     mFileCursor = 0;
     mSaveProfileID = -1;
@@ -4049,7 +4049,7 @@ static inline t4Matrix* camMtx_25C0()
  *
  * @param bb  the camera's bounding box
  */
-void cOcclusionMan::updateView(tBoundBox* bb)
+void cOcclusionMan::updateView(const tBoundBox& bb)
 {
     m_iNumActive = 0;
     m_uiVisMask = 0;
@@ -4074,9 +4074,9 @@ void cOcclusionMan::updateView(tBoundBox* bb)
         box.MaxPoint.y = candidate->m_fvMax[1];
         box.MaxPoint.z = candidate->m_fvMax[2];
         box.MaxPoint.w = 1.0f;
-        int ov = bb->MinPoint.x <= box.MaxPoint.x && box.MinPoint.x <= bb->MaxPoint.x
-              && bb->MinPoint.y <= box.MaxPoint.y && box.MinPoint.y <= bb->MaxPoint.y
-              && bb->MinPoint.z <= box.MaxPoint.z && box.MinPoint.z <= bb->MaxPoint.z;
+        int ov = bb.MinPoint.x <= box.MaxPoint.x && box.MinPoint.x <= bb.MaxPoint.x
+              && bb.MinPoint.y <= box.MaxPoint.y && box.MinPoint.y <= bb.MaxPoint.y
+              && bb.MinPoint.z <= box.MaxPoint.z && box.MinPoint.z <= bb.MaxPoint.z;
         if (ov) {
             cPS2GraphicsMan* graphics = GrMan;
 #if RETAIL_VTABLES
@@ -4104,7 +4104,7 @@ void cOcclusionMan::updateView(tBoundBox* bb)
     m_iNumActive = n;
     for (int i = 0; i < m_iNumActive; i++) {
         m_uiVisMask |= 1 << i;
-        updateVisPlane(&eye, m_InView[i].pVis);
+        updateVisPlane(eye, m_InView[i].pVis);
         vu0_storeVectorAndMatrix(i, &m_InView[i].pVis->m_fvPlaneCoeffs, &m_InView[i].pVis->m_fvVisFrustum);
     }
 }
@@ -4162,9 +4162,9 @@ static inline void makePlane_29B0(tVisCurtainRecord* f, int i, const t4Vector& e
  * @param eyep  the eye position
  * @param frustumPtr  the curtain record
  */
-void cOcclusionMan::updateVisPlane(t4Vector* eyep, tVisCurtainRecord* frustumPtr)
+void cOcclusionMan::updateVisPlane(const t4Vector& eyep, tVisCurtainRecord* frustumPtr)
 {
-    const t4Vector& eye = *eyep;
+    const t4Vector& eye = eyep;
     tVisCurtainRecord* frustum = frustumPtr;
     makePlane_29B0(frustum, 0, eye, frustum->m_fvCorners[0], frustum->m_fvCorners[1]);
     makePlane_29B0(frustum, 1, eye, frustum->m_fvCorners[1], frustum->m_fvCorners[2]);

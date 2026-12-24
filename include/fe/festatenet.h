@@ -146,7 +146,7 @@ struct cFEStateNet : public cUIState {
     virtual ~cFEStateNet();   // g++'s own symbol _$_11cFEStateNet (the retail label renamed; still a C function)
     virtual void onCreateScreen() __asm__("cFEStateNet_onCreateScreen__FPv");
     virtual void onUpdate() __asm__("cFEStateNet_onUpdate");
-    virtual bool onGainTransition(int) __asm__("cFEStateNet_onGainTransition__FPv");
+    virtual bool onGainTransition(bool) __asm__("cFEStateNet_onGainTransition__FPv");
     virtual void onWidgetEvent(cUIThing* pWidget, unsigned int msg) __asm__("cFEStateNet_onWidgetEvent");
     virtual void onPopupEvent(cUIState* popup, unsigned int event) __asm__("cFEStateNet_onPopupEvent");
     virtual int handleEvent(int msg, void* pParam) __asm__("cFEStateNet_handleEvent");   // 24
@@ -156,7 +156,7 @@ struct cFEStateNet : public cUIState {
     virtual void pollPendingMessages() __asm__("cFEStateNet_pollPendingMessages");        // 27
     virtual void blinkPendingHints() __asm__("cFEStateNet_blinkPendingHints");            // 28
     virtual int isOnlineState() __asm__("func_001DE870");                                 // 29 (returns 1)
-    virtual int isProcessingEvents() __asm__("cFEStateNet_isProcessingEvents");           // 30
+    virtual int isProcessingEvents() const __asm__("cFEStateNet_isProcessingEvents");           // 30
     virtual int onNetEvent(int msg, void* data) __asm__("cFEStateNet_onNetEvent");        // 31
     virtual void publishPresence() __asm__("cFEStateNet_publishPresence");                // 32
     bool pushState(cUIState* pState) __asm__("cFEStateNet_pushState");

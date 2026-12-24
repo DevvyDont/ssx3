@@ -312,7 +312,7 @@ INCLUDE_ASM("seg/seg_156860", cCommSystem_isChannelConnected);
  * @param channelIndex  the channel slot
  * @return the channel's answer
  */
-int cCommSystem::isChannelConnected(int channelIndex)
+int cCommSystem::isChannelConnected(int channelIndex) const
 {
     cCommChannel* obj = mChannels[channelIndex];
     return obj->isConnected();
@@ -330,7 +330,7 @@ INCLUDE_ASM("seg/seg_156860", cCommSystem_getLatency);
  * @param channelIndex  the channel slot
  * @return the latency
  */
-float cCommSystem::getLatency(int channelIndex)
+float cCommSystem::getLatency(int channelIndex) const
 {
     cCommChannel* obj = mChannels[channelIndex];
     return obj->getLatency();
@@ -388,7 +388,7 @@ INCLUDE_ASM("seg/seg_156860", cCommSystem_getError);
  * @param channelIndex  the channel slot
  * @return nonzero on an error
  */
-int cCommSystem::getError(int channelIndex)
+int cCommSystem::getError(int channelIndex) const
 {
     if (mNetConnError != 0) {
         return 1;
@@ -906,7 +906,7 @@ INCLUDE_ASM("seg/seg_156860", DNASMan_updateResult);
 extern "C" int DirtyDnas_update_65E0(int) __asm__("DirtyDnas_update");
 extern "C" void MEM_fill_65E0(void *, int, int) __asm__("MEM_fill");
 extern "C" int DirtyDnas_exit_65E0(tDNASResult *) __asm__("DirtyDnas_exit");
-extern "C" void USTR_copy_65E0(unsigned short *, unsigned short *) __asm__("USTR_copy");
+extern "C" void USTR_copy_65E0(unsigned short *, const unsigned short *) __asm__("USTR_copy");
 
 /**
  * DNAS state 4: once the check is finished, collects its result.
@@ -1305,7 +1305,7 @@ INCLUDE_ASM("seg/seg_156860", cDSockChannel_getLatency);
  *
  * @return the latency in seconds
  */
-float cDSockChannel::getLatency()
+float cDSockChannel::getLatency() const
 {
     return (mLatency);
 }
@@ -1551,7 +1551,7 @@ extern "C" void clearDiscTrayOpened(void);
  * @param mode  the new tGameComm state
  */
 // Switches the controller to a new mode, running per-mode setup first.
-void cGameComm::setState(int mode)
+void cGameComm::setState(tGameComm mode)
 {
     switch (mode) {
     case kGameComm_GameActive:
@@ -1676,67 +1676,67 @@ void cGameComm::update()
     if (mServer != 0) {
         switch ((unsigned int)mState) {
         case kGameComm_Init:
-            setState(1);
+            setState(kGameComm_SendSettings);
             break;
         case kGameComm_SendSettings:
             asyncWrite(&mServerSettings, 44);
-            setState(2);
+            setState(kGameComm_SendSettingsWait);
             break;
         case kGameComm_SendSettingsWait:
             if (asyncWriteComplete() != 0) {
-                setState(3);
+                setState(kGameComm_RecvSettings);
             }
             break;
         case kGameComm_RecvSettings:
             asyncRead(&mClientBroadBand, 20);
-            setState(4);
+            setState(kGameComm_RecvSettingsWait);
             break;
         case kGameComm_RecvSettingsWait:
             if (asyncReadComplete() != 0) {
-                setState(5);
+                setState(kGameComm_SendBE);
             }
             break;
         case kGameComm_SendBE:
             iface->getSyncData(0, mBEBuffer);
             asyncWrite(mBEBuffer, mBEBufferSize);
-            setState(6);
+            setState(kGameComm_SendBEWait);
             break;
         case kGameComm_SendBEWait:
             if (asyncWriteComplete() != 0) {
-                setState(7);
+                setState(kGameComm_RecvBE);
             }
             break;
         case kGameComm_RecvBE:
             asyncRead(mBEBuffer, mBEBufferSize);
-            setState(8);
+            setState(kGameComm_RecvBEWait);
             break;
         case kGameComm_RecvBEWait:
             if (asyncReadComplete() != 0) {
                 iface->setSyncData(1, mBEBuffer);
-                setState(9);
+                setState(kGameComm_SendLatency);
             }
             break;
         case kGameComm_SendLatency:
             mNetLatency[0] = cCommSystem_mCommSystem->getLatency(mChannel);
             asyncWrite(&mNetLatency[0], 4);
-            setState(10);
+            setState(kGameComm_SendLatencyWait);
             break;
         case kGameComm_SendLatencyWait:
             if (asyncWriteComplete() != 0) {
-                setState(11);
+                setState(kGameComm_RecvLatency);
             }
             break;
         case kGameComm_RecvLatency:
             asyncRead(&mNetLatency[1], 4);
-            setState(12);
+            setState(kGameComm_RecvLatencyWait);
             break;
         case kGameComm_RecvLatencyWait:
             if (asyncReadComplete() != 0) {
-                setState(13);
+                setState(kGameComm_InitGameActive);
             }
             break;
         case kGameComm_InitGameActive:
-            setState(14);
+            setState(kGameComm_GameActive);
             break;
         case kGameComm_GameActive:
             checkActive();
@@ -1747,67 +1747,67 @@ void cGameComm::update()
     } else {
         switch ((unsigned int)mState) {
         case kGameComm_Init:
-            setState(3);
+            setState(kGameComm_RecvSettings);
             break;
         case kGameComm_RecvSettings:
             asyncRead(&mServerSettings, 44);
-            setState(4);
+            setState(kGameComm_RecvSettingsWait);
             break;
         case kGameComm_RecvSettingsWait:
             if (asyncReadComplete() != 0) {
-                setState(1);
+                setState(kGameComm_SendSettings);
             }
             break;
         case kGameComm_SendSettings:
             asyncWrite(&mClientBroadBand, 20);
-            setState(2);
+            setState(kGameComm_SendSettingsWait);
             break;
         case kGameComm_SendSettingsWait:
             if (asyncWriteComplete() != 0) {
-                setState(7);
+                setState(kGameComm_RecvBE);
             }
             break;
         case kGameComm_RecvBE:
             asyncRead(mBEBuffer, mBEBufferSize);
-            setState(8);
+            setState(kGameComm_RecvBEWait);
             break;
         case kGameComm_RecvBEWait:
             if (asyncReadComplete() != 0) {
                 iface->setSyncData(0, mBEBuffer);
-                setState(5);
+                setState(kGameComm_SendBE);
             }
             break;
         case kGameComm_SendBE:
             iface->getSyncData(1, mBEBuffer);
             asyncWrite(mBEBuffer, mBEBufferSize);
-            setState(6);
+            setState(kGameComm_SendBEWait);
             break;
         case kGameComm_SendBEWait:
             if (asyncWriteComplete() != 0) {
-                setState(11);
+                setState(kGameComm_RecvLatency);
             }
             break;
         case kGameComm_RecvLatency:
             asyncRead(&mNetLatency[0], 4);
-            setState(12);
+            setState(kGameComm_RecvLatencyWait);
             break;
         case kGameComm_RecvLatencyWait:
             if (asyncReadComplete() != 0) {
-                setState(9);
+                setState(kGameComm_SendLatency);
             }
             break;
         case kGameComm_SendLatency:
             mNetLatency[1] = cCommSystem_mCommSystem->getLatency(mChannel);
             asyncWrite(&mNetLatency[1], 4);
-            setState(10);
+            setState(kGameComm_SendLatencyWait);
             break;
         case kGameComm_SendLatencyWait:
             if (asyncWriteComplete() != 0) {
-                setState(13);
+                setState(kGameComm_InitGameActive);
             }
             break;
         case kGameComm_InitGameActive:
-            setState(14);
+            setState(kGameComm_GameActive);
             break;
         case kGameComm_GameActive:
             checkActive();
@@ -1832,7 +1832,7 @@ INCLUDE_ASM("seg/seg_156860", cGameComm_localDisconnected);
  *
  * @param force      non-zero to stamp the end time even after an error or the end of the race
  */
-void cGameComm::localDisconnected(int force)
+void cGameComm::localDisconnected(bool force)
 {
     if (((force != 0) || ((mError == 0) && (mState < kGameComm_GameOver))) && (mLocalEndTime == 0)) {
         mLocalEndTime = (int) ((int) (SSXApp->TimerTick) / (int) (SSXApp->TimerHz));
@@ -2392,7 +2392,7 @@ INCLUDE_ASM("seg/seg_156860", cGameComm_asyncReadComplete);
  *
  * @return true when no read is pending
  */
-bool cGameComm::asyncReadComplete()
+bool cGameComm::asyncReadComplete() const
 {
     return mAsyncReadData == 0;
 }
@@ -2452,7 +2452,7 @@ INCLUDE_ASM("seg/seg_156860", cGameComm_asyncWriteComplete);
  *
  * @return true when no write is pending
  */
-bool cGameComm::asyncWriteComplete()
+bool cGameComm::asyncWriteComplete() const
 {
     return mAsyncWriteData == 0;
 }
@@ -2707,7 +2707,7 @@ extern "C" void cGameComm_writePacket(void *, int, const void *, int);
  *
  * @param pause  nonzero to pause, 0 to unpause
  */
-void cGameComm::sendPauseCmd(int pause)
+void cGameComm::sendPauseCmd(bool pause)
 {
     char buf[12];
     if (mError == 0 && mConnected != 0) {
@@ -2874,7 +2874,7 @@ void cGameComm::gameEnded()
     mRaceInProgress = 0;
     mSyncInput = 0;
     if (mState < kGameComm_GameOver) {
-        setState(0xF);
+        setState(kGameComm_GameOver);
     }
     if (mLocalEndTime == 0) {
         mLocalEndTime = (int) ((int) (SSXApp->TimerTick) / (int) (SSXApp->TimerHz));
@@ -3118,7 +3118,7 @@ static inline int& RingAt_8F20(cGameComm* r, int frame)
  * @param frame  the AI tick
  * @param value  the checksum
  */
-void cGameComm::updateSyncPacket(int frame, int value)
+void cGameComm::updateSyncPacket(int frame, unsigned int value)
 {
     cGame* gs = SSXApp->Game;
     int st = gs->AI->CurrentAIState;

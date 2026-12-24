@@ -269,7 +269,8 @@ void cWorldTriggerInstance::Update()
             }
         }
         {
-            int ok = TriggerToPatch(m_eAudioTrigger, &rec[0], &rec[1], &rec[2], m_iViewPort, 0);
+            int ok = TriggerToPatch(m_eAudioTrigger, rec[0], rec[1], &rec[2], m_iViewPort,
+                                    eTriggerToPatchCheck_General);
             m_iBankReference = rec[0];
             m_iPatchReference = rec[1];
             if (!ok) {
@@ -404,7 +405,8 @@ extern "C" int cWorldTriggerManager_TriggerToPatch(cWorldTriggerManager* self, i
  * @param check  the lookup kind (0 general, 1 crowd, 2 swap)
  * @return cWorldTriggerManager_TriggerToPatch's result
  */
-int cWorldTriggerInstance::TriggerToPatch(int trigger, int* bank, int* patch, int* noAudio, int viewPort, int check)
+int cWorldTriggerInstance::TriggerToPatch(int trigger, int& bank, int& patch, int* noAudio, int viewPort,
+                                          eTriggerToPatchCheck check)
 {
     return gWorldTriggerManager->TriggerToPatch(trigger, bank, patch, noAudio, viewPort, check);
 }
@@ -428,7 +430,7 @@ bool cWorldTriggerInstance::CrowdTrigger(int trigger)
     int bank;
     int patch;
     int noAudio;
-    gWorldTriggerManager->TriggerToPatch(trigger, &bank, &patch, &noAudio, 0, eTriggerToPatchCheck_Crowd);
+    gWorldTriggerManager->TriggerToPatch(trigger, bank, patch, &noAudio, 0, eTriggerToPatchCheck_Crowd);
     return bank == kCrowdTriggerBank;
 }
 #endif
@@ -837,7 +839,7 @@ int cWorldTriggerManager::HandleCollision(int inst, int id, cRider* rider, int v
         mLastHitObject = inst;
     }
     int type, patch, noAudio;
-    if (TriggerToPatch(id, &type, &patch, &noAudio, 1, 0) != 0 && noAudio == 0)
+    if (TriggerToPatch(id, type, patch, &noAudio, 1, eTriggerToPatchCheck_General) != 0 && noAudio == 0)
     {
         cSSXAudio* snd = cAudioInterface_bxAudio();
         int tp = type;
@@ -918,34 +920,35 @@ extern "C" int cWorldTriggerManager_AdvancedTriggerToPatch(cWorldTriggerManager*
  * @param check     which lookup is wanted (On Tour eTriggerToPatchCheck: 0 general, 1 crowd, 2 swap)
  * @return 1 when the trigger was resolved, 0 for a trigger number out of range (or the advanced path's result)
  */
-int cWorldTriggerManager::TriggerToPatch(int trigger, int* bank, int* patch, int* noAudio, int viewPort, int check)
+int cWorldTriggerManager::TriggerToPatch(int trigger, int& bank, int& patch, int* noAudio, int viewPort,
+                                         eTriggerToPatchCheck check)
 {
     *noAudio = 0;
     if (trigger >= m_iNumTriggers) {
-        *bank = 0;
-        *patch = 0;
+        bank = 0;
+        patch = 0;
         return 0;
     }
     int result = 1;
     int triggerType = m_aTriggerInfo[trigger].m_TriggerType;
     if (triggerType == eTRIGGERTYPE_Swap) {
-        *bank = triggerType;
-        *patch = 0;
+        bank = triggerType;
+        patch = 0;
     } else if (triggerType == eTRIGGERTYPE_Banked) {
-        *bank = ((tBankedTrigger*)m_aTriggerInfo[trigger].m_pTriggerTypeStruct)->m_iBank;
-        *patch = ((tBankedTrigger*)m_aTriggerInfo[trigger].m_pTriggerTypeStruct)->m_iPatch;
+        bank = ((tBankedTrigger*)m_aTriggerInfo[trigger].m_pTriggerTypeStruct)->m_iBank;
+        patch = ((tBankedTrigger*)m_aTriggerInfo[trigger].m_pTriggerTypeStruct)->m_iPatch;
     } else if (triggerType == eTRIGGERTYPE_Random) {
-        *bank = ((tRandomTrigger*)m_aTriggerInfo[trigger].m_pTriggerTypeStruct)->m_iBank;
+        bank = ((tRandomTrigger*)m_aTriggerInfo[trigger].m_pTriggerTypeStruct)->m_iBank;
         cSSXAudio* audio = cAudioInterface_bxAudio();
         cSoundSys& soundSys = *audio;
         int rnd = soundSys.SndRand();
         tRandomTrigger* randomData = (tRandomTrigger*)m_aTriggerInfo[trigger].m_pTriggerTypeStruct;
         int pick = (unsigned)((rnd & 0x7FFF) * randomData->m_iTotalWeight) / 0x7FFF;
-        if (pick < randomData->m_aiWeight[0]) *patch = randomData->m_aiPatch[0];
-        else if (pick < randomData->m_aiWeight[1] + randomData->m_aiWeight[0]) *patch = randomData->m_aiPatch[1];
+        if (pick < randomData->m_aiWeight[0]) patch = randomData->m_aiPatch[0];
+        else if (pick < randomData->m_aiWeight[1] + randomData->m_aiWeight[0]) patch = randomData->m_aiPatch[1];
         else if (pick < randomData->m_aiWeight[2] + randomData->m_aiWeight[1] + randomData->m_aiWeight[0])
-            *patch = randomData->m_aiPatch[2];
-        else *patch = randomData->m_aiPatch[3];
+            patch = randomData->m_aiPatch[2];
+        else patch = randomData->m_aiPatch[3];
     } else if (check == eTriggerToPatchCheck_General) {
         result = AdvancedTriggerToPatch(trigger, bank, patch, noAudio, viewPort);
     }
@@ -972,11 +975,11 @@ extern "C" cSSXAudio* cAudioInterface_bxAudio();
  * @param viewPort  the viewport the trigger fired in
  * @return 0, or cSSXAudio_SpeakPAPlace's result for kAUDIO_TRIGGER_PA_Trigger
  */
-int cWorldTriggerManager::AdvancedTriggerToPatch(int trigger, int* bank, int* patch, int* noAudio, int viewPort)
+int cWorldTriggerManager::AdvancedTriggerToPatch(int trigger, int& bank, int& patch, int* noAudio, int viewPort)
 {
     int found = 0;
-    *bank = 0;
-    *patch = 0;
+    bank = 0;
+    patch = 0;
     *noAudio = 0;
     if (trigger == kAUDIO_TRIGGER_PA_Trigger) {
         *noAudio = 1;
@@ -1113,7 +1116,7 @@ bool cWorldTriggerManager::HasAfterCollisionTrigger(int inst)
     // cWorldSound::GetAudioVolumeTriggers(tInstanceRecord* pInst, ...).
     int ids[4];
     cAudioInterface_getGame()->WorldSound->GetAudioVolumeTriggers((tInstanceRecord*)inst,
-        &ids[0], &ids[1], &ids[2], &ids[3]);
+        ids[0], ids[1], ids[2], ids[3]);
     if (AfterCollisionTrigger(ids[0])) {
         return true;
     }
@@ -1245,7 +1248,7 @@ bool cWorldTriggerManager::SwapTrigger(int trigger)
     int bank;
     int patch;
     int noAudio;
-    TriggerToPatch(trigger, &bank, &patch, &noAudio, 0, eTriggerToPatchCheck_Swap);
+    TriggerToPatch(trigger, bank, patch, &noAudio, 0, eTriggerToPatchCheck_Swap);
     return bank == kSwapTriggerBank;
 }
 #endif
@@ -1486,7 +1489,7 @@ extern "C" void cWorldSound_AddInstanceToGrid(cWorldSound* self, tInstanceAudio*
  * @param n  their count
  * @return 1
  */
-int cWorldSound::CreateAudioGrid(int icePickData, tInstanceAudio* entries, int n)
+int cWorldSound::CreateAudioGrid(char* icePickData, tInstanceAudio* entries, int n)
 {
     for (int i = 0; i < n; i++) {
         if (entries[i].mpInstance != 0) {
@@ -1511,10 +1514,10 @@ INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldSound_CalcInstAudioBoundi
  * @param lo  receives the minimum corner
  * @param hi  receives the maximum corner
  */
-void cWorldSound::CalcInstAudioBoundingBox(tInstanceAudio* entry, t3Vector* lo, t3Vector* hi)
+void cWorldSound::CalcInstAudioBoundingBox(tInstanceAudio* entry, t3Vector& lo, t3Vector& hi)
 {
-    *lo = t3Vector(10000.0f, 10000.0f, 10000.0f);
-    *hi = t3Vector(-10000.0f, -10000.0f, -10000.0f);
+    lo = t3Vector(10000.0f, 10000.0f, 10000.0f);
+    hi = t3Vector(-10000.0f, -10000.0f, -10000.0f);
     tAudioData* info = entry->mpAudioData;
     char* base = (char*)&info[1]; // the collision triggers follow the header
     char* cursor = base + info->m_iNumCollisionTriggers * 4;
@@ -1522,12 +1525,12 @@ void cWorldSound::CalcInstAudioBoundingBox(tInstanceAudio* entry, t3Vector* lo, 
         t3Vector recMin;
         t3Vector recMax;
         CalcAudioVolumeBox((tAudioVolume*)cursor, recMin, recMax);
-        if (recMin.x < lo->x) lo->x = recMin.x;
-        if (recMin.y < lo->y) lo->y = recMin.y;
-        if (recMin.z < lo->z) lo->z = recMin.z;
-        if (recMax.x > hi->x) hi->x = recMax.x;
-        if (recMax.y > hi->y) hi->y = recMax.y;
-        if (recMax.z > hi->z) hi->z = recMax.z;
+        if (recMin.x < lo.x) lo.x = recMin.x;
+        if (recMin.y < lo.y) lo.y = recMin.y;
+        if (recMin.z < lo.z) lo.z = recMin.z;
+        if (recMax.x > hi.x) hi.x = recMax.x;
+        if (recMax.y > hi.y) hi.y = recMax.y;
+        if (recMax.z > hi.z) hi.z = recMax.z;
         switch (*(int*)cursor) {
         case kAUDIO_VOLUME_SPHERE:
             cursor += 0x1C;
@@ -1544,12 +1547,12 @@ void cWorldSound::CalcInstAudioBoundingBox(tInstanceAudio* entry, t3Vector* lo, 
         }
     }
     tInstanceRecord* obj = entry->mpInstance;
-    lo->x += obj->m_fmTransform.m[3][0];
-    lo->y += obj->m_fmTransform.m[3][1];
-    lo->z += obj->m_fmTransform.m[3][2];
-    hi->x += obj->m_fmTransform.m[3][0];
-    hi->y += obj->m_fmTransform.m[3][1];
-    hi->z += obj->m_fmTransform.m[3][2];
+    lo.x += obj->m_fmTransform.m[3][0];
+    lo.y += obj->m_fmTransform.m[3][1];
+    lo.z += obj->m_fmTransform.m[3][2];
+    hi.x += obj->m_fmTransform.m[3][0];
+    hi.y += obj->m_fmTransform.m[3][1];
+    hi.z += obj->m_fmTransform.m[3][2];
 }
 #endif
 
@@ -1697,7 +1700,7 @@ void cWorldSound::AddInstanceToGrid(tInstanceAudio* entry)
     }
     t3Vector min;
     t3Vector max;
-    CalcInstAudioBoundingBox(trig, &min, &max);
+    CalcInstAudioBoundingBox(trig, min, max);
     char* w = (char*)cAudioInterface_getGame()->BXNash;
     trig->mSpaceNode.type = 5; // kSNT_AudioVolume
     float one = 1.0f;
@@ -1749,7 +1752,7 @@ void cWorldSound::RemoveInstanceFromGrid(tInstanceAudio* instAudio)
     if (instAudio->mpAudioData->m_iNumVolumes == 0) return;
     t3Vector lo;
     t3Vector hi;
-    CalcInstAudioBoundingBox(instAudio, &lo, &hi);
+    CalcInstAudioBoundingBox(instAudio, lo, hi);
     cBXNash* base = cAudioInterface_getGame()->BXNash;
     tBoundBox box;
     box.MinPoint.x = lo.x;
@@ -1849,14 +1852,14 @@ static inline float Length_75D0(const t4Vector& v)
  *
  * @param pos  the listener position
  */
-void cAudioOverlapList::update(const t4Vector* pos)
+void cAudioOverlapList::update(const t4Vector& pos)
 {
-    if (lastposition.w == 0.0f || Length_75D0(Sub_75D0(*pos, lastposition)) > 10.0f) {
+    if (lastposition.w == 0.0f || Length_75D0(Sub_75D0(pos, lastposition)) > 10.0f) {
         numoverlaps = 0;
         nash_Octant* root = (nash_Octant*)cAudioInterface_getGame()->BXNash;
         cAudioOverlapList* selfList[1];
         selfList[0] = (this);
-        const t4Vector* posPtr = pos;
+        const t4Vector* posPtr = &pos;
         cAudioOverlapList** pl = selfList;
         const t4Vector** pp = &posPtr;
         nash_privy_QueryHelper octantQuery0, octantQuery1, octantQuery2, octantQuery3, octantQuery4, octantQuery5, octantQuery6, octantQuery7;
@@ -1885,7 +1888,7 @@ void cAudioOverlapList::update(const t4Vector* pos)
         k = &root[7];
         if (((void*)root[7].rootcell)) octantQuery7.help1((AudioOverlapCallback*)pl, (AudioOverlapCallback*)pl,
                                                           (PointProximityTest*)pp, k->rootcell, (nash_CellKey*)k);
-        lastposition = *pos;
+        lastposition = pos;
     }
 }
 #endif
@@ -1934,12 +1937,12 @@ INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldSound_TriggerWorldAudio);
  * @param pos  world position to trigger around (On Tour wpos)
  * @param k  viewport index (On Tour ViewPort)
  */
-void cWorldSound::TriggerWorldAudio(const t4Vector* pos, int k)
+void cWorldSound::TriggerWorldAudio(const t4Vector& pos, int k)
 {
     m_OverlapLists[k].update(pos);
     for (int i = 0; i < m_OverlapLists[k].numoverlaps; i++) {
         if (getOverlap(&m_OverlapLists[k], i) != 0) {
-            TriggerGridAudioNode(*pos, k, getOverlap(&m_OverlapLists[k], i));
+            TriggerGridAudioNode(pos, k, getOverlap(&m_OverlapLists[k], i));
         }
     }
 }
@@ -2136,7 +2139,7 @@ INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldSound_GetAudioVolumeTrigg
  * @param id2  receives the third
  * @param id3  receives the fourth
  */
-void cWorldSound::GetAudioVolumeTriggers(tInstanceRecord* obj, int* id0, int* id1, int* id2, int* id3)
+void cWorldSound::GetAudioVolumeTriggers(tInstanceRecord* obj, int& id0, int& id1, int& id2, int& id3)
 {
     tAudioData* hdr = obj->m_pInstanceAudio->mpAudioData;
     char* base = (char*)&hdr[1]; // the collision triggers follow the header
@@ -2164,10 +2167,10 @@ void cWorldSound::GetAudioVolumeTriggers(tInstanceRecord* obj, int* id0, int* id
         }
     }
 
-    *id0 = 0;
-    *id1 = 0;
-    *id2 = 0;
-    *id3 = 0;
+    id0 = 0;
+    id1 = 0;
+    id2 = 0;
+    id3 = 0;
 
     for (j = 0; j < n; j++) {
         int recId;
@@ -2190,16 +2193,16 @@ void cWorldSound::GetAudioVolumeTriggers(tInstanceRecord* obj, int* id0, int* id
         }
         switch (j) {
         case 0:
-            *id0 = recId;
+            id0 = recId;
             break;
         case 1:
-            *id1 = recId;
+            id1 = recId;
             break;
         case 2:
-            *id2 = recId;
+            id2 = recId;
             break;
         case 3:
-            *id3 = recId;
+            id3 = recId;
             break;
         }
     }

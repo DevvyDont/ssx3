@@ -27,6 +27,7 @@ struct cObjNode;
 struct tInstanceRecord;
 struct tModifierBlock;
 struct tMaterialBlockRecord;
+struct tAddHaloData;
 
 // World-script data that the cMoveNode add* functions take (On Tour tAddFadeData / tAddDebounceData 0xC,
 // tAddRailData 0x10; same layouts). [O] On Tour's cMoveNode::addFade(const tAddFadeData&), addDebounce(const
@@ -127,12 +128,12 @@ struct cMoveNode : public cInstanceNode {
     void preUpdateModifierBlock() __asm__("cMoveNode_preUpdateModifierBlock");
     void postUpdateModifierBlock() __asm__("cMoveNode_postUpdateModifierBlock");
     float addFade(void* vfadeData) __asm__("cMoveNode_addFade__FPvT0");
-    void addDebounce(tAddDebounceData* data) __asm__("cMoveNode_addDebounce");
-    void addPosition1(t4Matrix* desc) __asm__("cMoveNode_addPosition1");
-    void addMagnet(t4Matrix* mat, float radius, float magnetSpeed) __asm__("cMoveNode_addMagnet");
+    void addDebounce(const tAddDebounceData& data) __asm__("cMoveNode_addDebounce");
+    void addPosition1(const t4Matrix& desc) __asm__("cMoveNode_addPosition1");
+    void addMagnet(const t4Matrix& mat, float radius, float magnetSpeed) __asm__("cMoveNode_addMagnet");
     void addAvaSpline() __asm__("cMoveNode_addAvaSpline");
     void addSpline1(tAddSplineData* desc) __asm__("cMoveNode_addSpline1");
-    void addSpline(tAddMultiSplineData* desc) __asm__("cMoveNode_addSpline");
+    void addSpline(const tAddMultiSplineData& desc) __asm__("cMoveNode_addSpline");
     void addUVScroll(const tAddUVScrollData& udata) __asm__("cMoveNode_addUVScroll");
     void addTexFlip(void* desc) __asm__("cMoveNode_addTexFlip");
     void addBoost(tAddBoostData* desc) __asm__("cMoveNode_addBoost");
@@ -140,15 +141,15 @@ struct cMoveNode : public cInstanceNode {
     void addDynamicParticle(void* desc, int index, t4Vector* offset) __asm__("cMoveNode_addDynamicParticle");
     void addRoller(void* rdata, void* ii, void* ci) __asm__("cMoveNode_addRoller");
     void addRail(tAddRailData* desc) __asm__("cMoveNode_addRail");
-    void addHalo(void* desc) __asm__("cMoveNode_addHalo");
+    void addHalo(const tAddHaloData& desc) __asm__("cMoveNode_addHalo");
     void transferFromOld(cInstanceNode* srcv) __asm__("cMoveNode_transferFromOld");
     void transferEffectModifier(cMoveNode* other) __asm__("cMoveNode_transferEffectModifier");
-    int getParentMesh() __asm__("cMoveNode_getParentMesh");
-    int getTransformModifier() __asm__("cMoveNode_getTransformModifier");
-    int hasTextureMat() __asm__("cMoveNode_hasTextureMat");
-    int hasMaterialBlock() __asm__("cMoveNode_hasMaterialBlock");
-    const tMaterialBlockRecord* getMaterialBlock() __asm__("cMoveNode_getMaterialBlock");
-    t4Matrix* getTextureMat(t4Matrix* mat) __asm__("cMoveNode_getTextureMat");
+    int getParentMesh() const __asm__("cMoveNode_getParentMesh");
+    int getTransformModifier() const __asm__("cMoveNode_getTransformModifier");
+    int hasTextureMat() const __asm__("cMoveNode_hasTextureMat");
+    int hasMaterialBlock() const __asm__("cMoveNode_hasMaterialBlock");
+    const tMaterialBlockRecord* getMaterialBlock() const __asm__("cMoveNode_getMaterialBlock");
+    t4Matrix* getTextureMat(t4Matrix& mat) const __asm__("cMoveNode_getTextureMat");
     void remTransformModifier() __asm__("cMoveNode_remTransformModifier");
     void remUVScrollModifier() __asm__("cMoveNode_remUVScrollModifier");
     void remTexFlipModifier() __asm__("cMoveNode_remTexFlipModifier");
@@ -164,8 +165,8 @@ struct cMoveNode : public cInstanceNode {
     virtual bool hasIntersect() const __asm__("cMoveNode_hasIntersect");
     virtual bool hasFocusCount() const __asm__("cMoveNode_hasFocusCount");
     virtual int getFocusCount() const __asm__("cMoveNode_getFocusCount");
-    void addPosition(const t4Vector* pos) __asm__("cMoveNode_addPosition");
-    void addParent(tInstanceRecord* parentinst, int mesh, const t4Vector* pos) __asm__("cMoveNode_addParent");
+    void addPosition(const t4Vector& pos) __asm__("cMoveNode_addPosition");
+    void addParent(tInstanceRecord* parentinst, int mesh, const t4Vector& pos) __asm__("cMoveNode_addParent");
     virtual const t4Matrix* getInstAnimMats(tInstanceRecord* inst) __asm__("cMoveNode_getInstAnimMats");
     virtual void apply() __asm__("cMoveNode_apply");
     virtual bool isMoveNode() __asm__("cMoveNode_isMoveNode__FPv");

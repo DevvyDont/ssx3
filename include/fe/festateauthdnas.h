@@ -103,7 +103,7 @@ struct cFEStateAuthDNAS : public cFEStateNet {
     virtual void onWidgetCreate(cUIThing* pWidget) __asm__("cFEStateAuthDNAS_onWidgetCreate");
     int isOnlineState() __asm__("cFEStateAuthDNAS_isOnlineState__FPv");
     virtual int handleEvent(int msg, void* pParam) __asm__("cFEStateAuthDNAS_handleEvent");
-    virtual bool onGainTransition(int) __asm__("cFEStateAuthDNAS_onGainTransition__FPv");
+    virtual bool onGainTransition(bool) __asm__("cFEStateAuthDNAS_onGainTransition__FPv");
     virtual void publishPresence() __asm__("cFEStateAuthDNAS_publishPresence__FPv");
 };
 
@@ -157,7 +157,7 @@ struct cFEStateAuthDNASError : public cFEStateNet {
     // onWidgetCreate stays a C function (cFEStateAuthDNASError_onWidgetCreate): declared first, it is the vtable's key
     // function, which keeps the vtable out of the units defining the other overrides
     virtual void onWidgetCreate(cUIThing* obj) __asm__("cFEStateAuthDNASError_onWidgetCreate");
-    virtual bool onGainTransition(int on) __asm__("cFEStateAuthDNASError_onGainTransition");
+    virtual bool onGainTransition(bool on) __asm__("cFEStateAuthDNASError_onGainTransition");
     virtual void onWidgetEvent(cUIThing* pWidget, unsigned int msg) __asm__("cFEStateAuthDNASError_onWidgetEvent");
     virtual bool onLoseTransition() __asm__("cFEStateAuthDNASError_onLoseTransition__FPv");
     virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int key, unsigned int)

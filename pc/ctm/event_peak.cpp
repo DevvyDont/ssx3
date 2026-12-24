@@ -507,7 +507,7 @@ extern "C" int PcCtmPeakBegin(const PcRaceDesc* d)
         // the race layer set the peak run's handler up at the descriptor's submit (PcNetMarathonSubmit, the game's
         // restart of a peak event), before the career's records were pinned: its goal tier came from another record
         // (cGMTimeHandler / cGMPointHandler::init read profile 0's best medal there). Set up again on the career's.
-        gm->initGameMode((unsigned int)d->gameEvent);
+        gm->initGameMode(d->gameEvent);
         const int time = gm->iCurrModeHandler == cGameModeMan::kHANDLER_TIME;
         const cGameModeHandler* h = cGameModeMan_aHandler[gm->iCurrModeHandler];
         const int tier = !h ? -1 : time ? static_cast<const cGMTimeHandler*>(h)->mCurrentDifficulty
@@ -749,7 +749,7 @@ extern "C" void PcHook_career_coop_rivals(struct cGameModeMan* gm)
     if (!sCfg.coop || sCfg.kind != kPcCtmPeakRival || !gm || cBENewRaceInterface_newRace.cGamePath != 0)
         return;
     cBENewPlayerInterface* np = cBENewPlayerInterface_instance;
-    const int p = np ? np->getHumanRider(1) : 1;
+    const int p = np ? np->getHumanRider(true) : 1;
     if (np && p >= 0 && p < 10) {
         gm->iCharacters[p] = np->getRiderCharID(p);
         gm->iCheatCharacters[p] = np->getRiderCheatCharID(p);

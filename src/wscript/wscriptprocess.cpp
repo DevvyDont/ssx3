@@ -135,9 +135,9 @@ INCLUDE_ASM("wscript/wscriptprocess", cWScriptProcess_dispatchProcessEvent);
  *
  * @param vmsg  the event (id halfword at +0x0, data from +0x4)
  */
-void cWScriptProcess::dispatchProcessEvent(tWScriptEvent* vmsg)
+void cWScriptProcess::dispatchProcessEvent(const tWScriptEvent& vmsg)
 {
-    unsigned short* msg = (unsigned short*)vmsg;
+    unsigned short* msg = (unsigned short*)&vmsg;
     switch (*msg) {
     case kWSEvent_Collide:
         eventOnCollide();
@@ -188,7 +188,7 @@ INCLUDE_ASM("wscript/wscriptprocess", cWScriptProcess_getRunningTaskId);
  *
  * @return the task id, or 0xFFFFFFFF when no task is running
  */
-unsigned int cWScriptProcess::getRunningTaskId()
+unsigned int cWScriptProcess::getRunningTaskId() const
 {
     int i = RunningTask;
     if (i < NumTasks) {
@@ -209,11 +209,11 @@ INCLUDE_ASM("wscript/wscriptprocess", cWScriptProcess_dispatchTaskEvent);
  *
  * @param event  the event (its address)
  */
-void cWScriptProcess::dispatchTaskEvent(const tWScriptEvent* event)
+void cWScriptProcess::dispatchTaskEvent(const tWScriptEvent& event)
 {
     int i = RunningTask;
     if (i < NumTasks) {
-        Tasks[i].dispatchTaskEvent(*event);
+        Tasks[i].dispatchTaskEvent(event);
     }
 }
 #endif
@@ -570,7 +570,7 @@ INCLUDE_ASM("wscript/wscriptprocess", cWScriptProcess_gotoTask);
  *
  * @param id  the task id to go to
  */
-void cWScriptProcess::gotoTask(int id)
+void cWScriptProcess::gotoTask(unsigned int id)
 {
     int i;
     for (i = 0; i < NumTasks; i++) {
@@ -599,7 +599,7 @@ INCLUDE_ASM("wscript/wscriptprocess", cWScriptProcess_advanceToTask);
  *
  * @param id  the task id to advance to
  */
-void cWScriptProcess::advanceToTask(int id)
+void cWScriptProcess::advanceToTask(unsigned int id)
 {
     int i;
     for (i = 0; i < NumTasks; i++) {
@@ -624,7 +624,7 @@ INCLUDE_ASM("wscript/wscriptprocess", cWScriptProcess_getScriptCode__FPv);
  * @param id  the script's resource ID; -1 means none
  * @return the code, or 0 when the id is invalid
  */
-int cWScriptProcess::getScriptCode(int id)
+int cWScriptProcess::getScriptCode(int id) const
 {
     return Manager->getScriptCode(id);
 }
@@ -648,7 +648,7 @@ extern "C" int cWScriptCache_getScriptBase(void* map, int id);
  *
  * @param stream  the replay frame
  */
-void cWScriptProcess::writeToReplayFrame(cBxReplayFrame* stream)
+void cWScriptProcess::writeToReplayFrame(cReplayFramePtr* stream)
 {
     stream->write((const char*)&State, 0x10);
     int x = cWScriptCache_getScriptBase(cWorld_m_pTheWorld->m_pWScriptCache, (int)SectionId);
@@ -682,7 +682,7 @@ extern "C" void cWScriptTask_readFromReplayFrame(cWScriptTask* a, cBxReplayFrame
  *
  * @param stream  the replay frame
  */
-void cWScriptProcess::readFromReplayFrame(cBxReplayFrame* stream)
+void cWScriptProcess::readFromReplayFrame(cReplayFramePtr* stream)
 {
     stream->read((char*)&State, 0x10);
     int x = cWScriptCache_getScriptBase(cWorld_m_pTheWorld->m_pWScriptCache, (int)SectionId);
@@ -1090,7 +1090,7 @@ public:
  * @param obj  the replay frame
  * @return the frame call's result
  */
-void cWScriptTask::writeToReplayFrame(cBxReplayFrame* obj)
+void cWScriptTask::writeToReplayFrame(cReplayFramePtr* obj)
 {
     obj->write((const char*)&State, 4);
 }
@@ -1114,7 +1114,7 @@ public:
  * @param obj  the replay frame
  * @return the frame call's result
  */
-void cWScriptTask::readFromReplayFrame(cBxReplayFrame* obj)
+void cWScriptTask::readFromReplayFrame(cReplayFramePtr* obj)
 {
     obj->read((char*)&State, 4);
 }
@@ -1271,7 +1271,7 @@ INCLUDE_ASM("wscript/wscriptprocess", cWScriptMan_loadSection__FPv);
  * @param section  the world section index
  * @return cWScriptMan_allocateGlobalTable's result (the new table)
  */
-void* cWScriptMan::loadSection(int section)
+void* cWScriptMan::loadSection(unsigned int section)
 {
     return allocateGlobalTable(section);
 }
@@ -1291,7 +1291,7 @@ INCLUDE_ASM("wscript/wscriptprocess", cWScriptMan_allocateGlobalTable);
  * @param i  the world section index
  * @return the new table
  */
-void* cWScriptMan::allocateGlobalTable(int i)
+void* cWScriptMan::allocateGlobalTable(unsigned int i)
 {
     luno_cLunoTable** tables = GlobalTables;
     luno_cLunoTable** slot = &tables[i];
@@ -1318,13 +1318,13 @@ struct cWScriptMan_activeSection_sDef {
  *
  * @param section  world section id
  */
-void cWScriptMan::activeSection(int section)
+void cWScriptMan::activeSection(unsigned int section)
 {
     int n = World->getNumProcessScripts(section);
     cWScriptMan_activeSection_sDef* defs = (cWScriptMan_activeSection_sDef*)cWorld_getProcessScripts(World, section);
     int i;
     for (i = 0; i < n; i++) {
-        addProcess(section, (const tWScriptProcessData*)&defs[i], 0);
+        addProcess(section, (const tWScriptProcessData*)&defs[i], false);
     }
 }
 #endif
@@ -1367,7 +1367,7 @@ void cWScriptMan::setupMissions()
             tWScriptMissionData* defs = (tWScriptMissionData*)cWorld_getMissionScripts(World, i);
             int j;
             for (j = 0; j < cnt; j++) {
-                addProcess1(i, &defs[j], (i << 16) + i, 0);
+                addProcess1(i, &defs[j], (i << 16) + i, false);
             }
         }
         ((cPlaybackMan*)wsPlayback8C60())->initLocation(cBENewRaceInterface_getLocation(iface)->fileName);
@@ -1458,7 +1458,7 @@ INCLUDE_ASM("wscript/wscriptprocess", cWScriptMan_purgeSection);
  *
  * @param section  world section id
  */
-void cWScriptMan::purgeSection(int section)
+void cWScriptMan::purgeSection(unsigned int section)
 {
     PC_HOOK(career_mission_section, section); // PC: a co-op career: the other rider's bank's processes too (pc/ctm)
     IdleList.unloadSection(section);
@@ -1492,7 +1492,7 @@ extern "C" void cWScriptCacheEntry_unload(void* entry);
  *
  * @param i  world section id
  */
-void cWScriptMan::unloadSection(int i)
+void cWScriptMan::unloadSection(unsigned int i)
 {
     purgeSection(i);
     cWScriptMan_unloadSection_sEntry* items =
@@ -1573,12 +1573,12 @@ void cWScriptMan::processLocalMissionCmd()
     case kLocalMissionCmd_Cancel:
         doMissionCmd((int)LocalMissionCmdId, kMissionCmd_End, 0);
         updateWorld();
-        cAudioInterface_bxAudio()->BigChallengeFailed(1);
+        cAudioInterface_bxAudio()->BigChallengeFailed(true);
         break;
     case kLocalMissionCmd_Quit:
         doMissionCmd((int)LocalMissionCmdId, kMissionCmd_Fail, 0);
         updateWorld();
-        cAudioInterface_bxAudio()->BigChallengeFailed(1);
+        cAudioInterface_bxAudio()->BigChallengeFailed(true);
         break;
     case kLocalMissionCmd_Preview:
         SSXApp->Game->PlaybackMan->startPreview();
@@ -1666,9 +1666,9 @@ void cWScriptMan::update()
             next = (char*)proc->Next;
             CurrentProcess = (cWScriptProcess*)proc;
             if (event->EventId & 0x20000)
-                proc->dispatchProcessEvent(event);
+                proc->dispatchProcessEvent(*event);
             if (event->EventId & 0x10000)
-                proc->dispatchTaskEvent(event);
+                proc->dispatchTaskEvent(*event);
         }
         Inst = 0;
         CurrentProcess = 0;

@@ -35,6 +35,7 @@
 #include "layout.h"
 #include "vtable.h"
 #include "bx/memman.h" /* __builtin_delete: the deleting destructor */
+#include "be/bedbprofile.h"
 
 struct cRider;
 struct cPlayer;
@@ -44,6 +45,7 @@ struct cFocusMan;
 struct cDangerMan;
 
 struct cAI;
+struct cReplayFramePtr;
 
 // cAIStateHandler: one state of the AI's game-flow state machine (cAI::CurrentAIStateHandler; cAI::AIStateUpdate calls
 // OnLoseState on the old handler, OnGainState on the new one and OnUpdate every tick, with the AI). [O] On Tour's
@@ -200,20 +202,20 @@ struct cAI {
     virtual void init() __asm__("cAI_init");                                         // 2
     virtual void update() __asm__("cAI_update");                                     // 3
     virtual void render() __asm__("cAI_render");                                     // 4
-    virtual void restart(int state) __asm__("cAI_restart");                          // 5 (tAIState)
+    virtual void restart(tAIState state) __asm__("cAI_restart");                          // 5 (tAIState)
     virtual void InitPlayers() __asm__("cAI_InitPlayers");                           // 6
-    virtual void writeToReplayFrame(cBxReplayFrame* frame) __asm__("cAI_writeToReplayFrame");   // 7
-    virtual void readFromReplayFrame(cBxReplayFrame* frame) __asm__("cAI_readFromReplayFrame"); // 8
+    virtual void writeToReplayFrame(cReplayFramePtr* frame) __asm__("cAI_writeToReplayFrame");   // 7
+    virtual void readFromReplayFrame(cReplayFramePtr* frame) __asm__("cAI_readFromReplayFrame"); // 8
 
     // Methods bound to their retail symbols by asm labels.
     void initAIRiders() __asm__("cAI_initAIRiders");
     void initAIActors(int n) __asm__("cAI_initAIActors");
     void initFreeride() __asm__("cAI_initFreeride");
-    void setRaceRankType(int mode) __asm__("cAI_setRaceRankType");
+    void setRaceRankType(tRaceRankType mode) __asm__("cAI_setRaceRankType");
     void reinitMissionRiders() __asm__("cAI_reinitMissionRiders");
     void updateAnimation() __asm__("cAI_updateAnimation");
     void loadRiders() __asm__("cAI_loadRiders");
-    void* commonInit(int flag) __asm__("cAI_commonInit");
+    void* commonInit(bool flag) __asm__("cAI_commonInit");
     void initMissionRiders() __asm__("cAI_initMissionRiders");
     void initComputerRiders() __asm__("cAI_initComputerRiders");
     void initComputerActors() __asm__("cAI_initComputerActors");
@@ -221,8 +223,9 @@ struct cAI {
     bool hasRaceStarted() __asm__("cAI_hasRaceStarted");
     bool isRaceFinished() __asm__("cAI_isRaceFinished");
     void swaploadPathFile(int filename) __asm__("cAI_swaploadPathFile");
-    bool swaploadInjectedPathFile(int uiSectionID, int mode, int data) __asm__("cAI_swaploadInjectedPathFile");
-    void removeInjectedFile(int worldSectionID) __asm__("cAI_removeInjectedFile");
+    bool swaploadInjectedPathFile(unsigned int uiSectionID, unsigned int mode, int data)
+        __asm__("cAI_swaploadInjectedPathFile");
+    void removeInjectedFile(unsigned int worldSectionID) __asm__("cAI_removeInjectedFile");
     void prepareToPurgeComputerRiders() __asm__("cAI_prepareToPurgeComputerRiders");
     int isReadyToPurgeComputerRiders() __asm__("cAI_isReadyToPurgeComputerRiders");
     void prepareToPurgeComputerActors() __asm__("cAI_prepareToPurgeComputerActors");
@@ -243,7 +246,7 @@ struct cAI {
     void applyPlayerRulesCustom(cPlayer* obj, int i) __asm__("cAI_applyPlayerRulesCustom");
     void applyComputerRulesCustom(cComputer* rider) __asm__("cAI_applyComputerRulesCustom");
     void updateOverlapList() __asm__("cAI_updateOverlapList");
-    void setPodiumActorList(int* src) __asm__("cAI_setPodiumActorList");
+    void setPodiumActorList(eBECharacters* src) __asm__("cAI_setPodiumActorList");
     void getPodiumActorList(int* dst) __asm__("cAI_getPodiumActorList");
     void onlineAICheck() __asm__("cAI_onlineAICheck");
     void UpdateGroupAI() __asm__("cAI_UpdateGroupAI");
@@ -251,7 +254,7 @@ struct cAI {
     void UpdateRankingPlacement() __asm__("cAI_UpdateRankingPlacement");
     int ridersOnPath(cAIPath* value) __asm__("cAI_ridersOnPath");
     int aiRidersOnPath(cAIPath* path) __asm__("cAI_aiRidersOnPath");
-    void setAIState(int state) __asm__("cAI_setAIState");
+    void setAIState(tAIState state) __asm__("cAI_setAIState");
     void AIStateUpdate() __asm__("cAI_AIStateUpdate");
     void* resolveRace() __asm__("cAI_resolveRace__FPv");
     void InitGroupAI() __asm__("cAI_InitGroupAI__FPv");
@@ -276,8 +279,8 @@ struct cAI {
     cComputer* getComputer(int index) __asm__("cAI_getComputer");
     cComputer* getActor(int index) __asm__("cAI_getActor");
     cMissionRider* getMissionRider(int index) __asm__("cAI_getMissionRider");
-    void setComputerRidersActive(int active) __asm__("cAI_setComputerRidersActive");
-    void setComputerActorsActive(int active) __asm__("cAI_setComputerActorsActive");
+    void setComputerRidersActive(bool active) __asm__("cAI_setComputerRidersActive");
+    void setComputerActorsActive(bool active) __asm__("cAI_setComputerActorsActive");
     int getComputerActorsActive() __asm__("cAI_getComputerActorsActive");
     int getAITick() __asm__("cAI_getAITick");
     void setAITick(int tick) __asm__("cAI_setAITick");
@@ -288,9 +291,9 @@ struct cAI {
     int getAIState() __asm__("cAI_getAIState");
     int getCountdownTicksLeft() __asm__("cAI_getCountdownTicksLeft");
     void setCountdownTicksLeft(int ticksLeft) __asm__("cAI_setCountdownTicksLeft");
-    void setPodiumActor(int index, int value) __asm__("cAI_setPodiumActor");
+    void setPodiumActor(int index, eBECharacters value) __asm__("cAI_setPodiumActor");
     int getPodiumActor(int index) __asm__("cAI_getPodiumActor");
-    int getEndOfRaceTimer() __asm__("cAI_getEndOfRaceTimer");
+    int getEndOfRaceTimer() const __asm__("cAI_getEndOfRaceTimer");
     cFocusMan* getFocusMan() __asm__("cAI_getFocusMan");
     static void isPathFileLoaded() __asm__("cAI_isPathFileLoaded");
     static void loadAnims() __asm__("cAI_loadAnims");
@@ -307,8 +310,8 @@ inline cPlayer* cAI::getPlayer(int index) { return Players[index]; }
 inline cComputer* cAI::getComputer(int index) { return Computers[index]; }
 inline cComputer* cAI::getActor(int index) { return Actors[index]; }
 inline cMissionRider* cAI::getMissionRider(int index) { return MissionRiders[index]; }
-inline void cAI::setComputerRidersActive(int active) { ComputerRidersActive = active; }
-inline void cAI::setComputerActorsActive(int active) { ComputerActorsActive = active; }
+inline void cAI::setComputerRidersActive(bool active) { ComputerRidersActive = active; }
+inline void cAI::setComputerActorsActive(bool active) { ComputerActorsActive = active; }
 inline int cAI::getComputerActorsActive() { return ComputerActorsActive; }
 inline int cAI::getAITick() { return AITick; }
 inline void cAI::setAITick(int tick) { AITick = tick; }
@@ -319,9 +322,9 @@ inline int cAI::getRaceTimeElapsed() { return (int)(EventTimerTick * (1.0f / 60.
 inline int cAI::getAIState() { return CurrentAIState; }
 inline int cAI::getCountdownTicksLeft() { return CountdownTicksLeft; }
 inline void cAI::setCountdownTicksLeft(int ticksLeft) { CountdownTicksLeft = ticksLeft; }
-inline void cAI::setPodiumActor(int index, int value) { PodiumActorList[index] = value; }
+inline void cAI::setPodiumActor(int index, eBECharacters value) { PodiumActorList[index] = value; }
 inline int cAI::getPodiumActor(int index) { return PodiumActorList[index]; }
-inline int cAI::getEndOfRaceTimer() { return EndOfRaceTimer; }
+inline int cAI::getEndOfRaceTimer() const { return EndOfRaceTimer; }
 inline cFocusMan* cAI::getFocusMan() { return FocusMan; }
 
 RETAIL_VTABLE_ALIAS("_vt$3cAI", "cAI_vtbl")

@@ -741,7 +741,7 @@ void cCamera::updateStreamFocus()
     bStreamIsReady = 0;
     t4Vector pos;
     float focusDist;
-    if (sys->m_pWorldCache->m_WorldView.getFocus(StreamFocusID, &pos, &focusDist)) {
+    if (sys->m_pWorldCache->m_WorldView.getFocus(StreamFocusID, pos, focusDist)) {
         if (far <= focusDist || viewDist <= focusDist)
             bStreamIsReady = 1;
     }
@@ -829,7 +829,7 @@ void cCamera::avoidGround()
         dir = -1.0f;
     Vec4ScaleInPlace(screenLeft, dir * 50.0f / Vec4Length(screenLeft));
     cWorldLine line(Vec4Add(testHigh, screenLeft), Vec4Add(testLow, screenLeft), 0.5f, kIntPrecision_High);
-    float hitFraction = nash->terrainIntersect1(&line, (tIntersectInfo*)&info, &IntersectionHint);
+    float hitFraction = nash->terrainIntersect1(line, *(tIntersectInfo*)&info, &IntersectionHint);
     if (hitFraction > 0.0f) {
         float normZ = info.normal.z;
         float move;
@@ -872,7 +872,7 @@ void cCamera::avoidGround()
         t4Vector viewPoint = ResultAlgorithm.Position;
         cWorldLine line2(riderPoint, viewPoint, 0.5f, kIntPrecision_High);
         sHit_EE00 info2;
-        if (SSXApp->Game->BXNash->terrainIntersect1(&line2, (tIntersectInfo*)&info2, 0) > 0.0f) {
+        if (SSXApp->Game->BXNash->terrainIntersect1(line2, *(tIntersectInfo*)&info2, 0) > 0.0f) {
             if (LastSafePositionInvalid != 0)
                 ResultAlgorithm.Position = Vec4Add(Vec4Add(ResultAlgorithm.CamTargetPos,
                         Vec4ScaleOffsettable(t4vect_ZAxis, 180.0f)), Vec4ScaleOffsettable(Forward_EE00(), 180.0f));
@@ -1925,7 +1925,7 @@ static inline float Clamp_1604B8(float v, float lo, float hi)
 void cManualChaseAlgorithm::update()
 {
     cChaseSetup info;
-    setupChaseData(&info, 0.27136135f, 0.9f, 0.29420722f, 0.851393f, 0.85f, 0.97f, 0.1f, 0.6f);
+    setupChaseData(info, 0.27136135f, 0.9f, 0.29420722f, 0.851393f, 0.85f, 0.97f, 0.1f, 0.6f);
     cInput* inputPad = SSXApp->Inputs[SSXApp->Game->Replay->PadNum];
     float ax = inputPad->getValue(190);
     float ay = inputPad->getValue(191);
@@ -2065,7 +2065,7 @@ static inline void cmNormalize_001607E0(t4Vector& v)
 void cMatrixChaseAlgorithm::update()
 {
     cChaseSetup info;
-    setupChaseData(&info, 0.27136135f, 0.9f, 0.29420722f, 0.851393f, 0.85f, 0.97f, 0.1f, 0.6f);
+    setupChaseData(info, 0.27136135f, 0.9f, 0.29420722f, 0.851393f, 0.85f, 0.97f, 0.1f, 0.6f);
     float eps = 0.001f;
     t4Vector dir;
     if (__builtin_fabsf(info.TVel.x) > eps || __builtin_fabsf(info.TVel.y) > eps) {
@@ -2193,7 +2193,7 @@ INCLUDE_ASM("camera/camera", cRelativeChaseAlgorithm_update);
 void cRelativeChaseAlgorithm::update()
 {
     cChaseSetup info;
-    setupChaseData(&info, 0.27136135f, 0.9f, 0.29420722f, 0.851393f, 0.85f, 0.97f, 0.1f, 0.6f);
+    setupChaseData(info, 0.27136135f, 0.9f, 0.29420722f, 0.851393f, 0.85f, 0.97f, 0.1f, 0.6f);
     float eps = 0.001f;
     t4Vector dir;
     if (__builtin_fabsf(info.TVel.x) > eps || __builtin_fabsf(info.TVel.y) > eps) {
@@ -2647,7 +2647,7 @@ INCLUDE_ASM("camera/camera", cIdleChaseAlgorithm_update);
 void cIdleChaseAlgorithm::update()
 {
     cChaseSetup info;
-    setupChaseData(&info, 0.27136135f, 0.9f, 0.29420722f, 0.851393f, 0.85f, 0.97f, 0.1f, 0.6f);
+    setupChaseData(info, 0.27136135f, 0.9f, 0.29420722f, 0.851393f, 0.85f, 0.97f, 0.1f, 0.6f);
     t4Vector* camTargetPos = (t4Vector*)(&CamTargetPos);
     t4Vector* eyePos = (t4Vector*)(&Position);
     *camTargetPos = Vec4Add(Target->getPosition(), Vec4ScaleOffsettable(&t4vect_ZAxis, 13.495581f));
@@ -2911,7 +2911,7 @@ void cChaseCameraController::update()
     if ((cPauseState_Flags & 1) == 0) {
         processInput();
         cCameraAlgoListNode* n = (AlgorithmList->Head);
-        n->Algorithm->updateAlgorithm(0);
+        n->Algorithm->updateAlgorithm(false);
         float rate = n->BlendRate;
         Smooth_161BB8(n, Approach_161BB8(n->Weight, 1.0f, rate));
         n = n->Next;
@@ -2922,7 +2922,7 @@ void cChaseCameraController::update()
             if (n->Weight <= 0.0f || n->SmoothWeight <= 0.0f) {
                 n = AlgorithmList->remove(n);
             } else {
-                n->Algorithm->updateAlgorithm(1);
+                n->Algorithm->updateAlgorithm(true);
                 n = n->Next;
             }
         }
@@ -2962,13 +2962,13 @@ void cChaseCameraController::addAlgorithm(cCameraAlgorithm* algo, float w)
     LatestAlgoType = algo->AlgorithmType;
     cCameraAlgoList* list = AlgorithmList;
     if (list->Length == 0) {
-        list->insert(algo, 1, 1.0f);
+        list->insert(algo, 1.0f, true);
         return;
     }
     if (w == 1.0f) {
         AlgorithmList->removeAll();
     }
-    AlgorithmList->insert(algo, 1, w);
+    AlgorithmList->insert(algo, w, true);
 }
 #endif
 
@@ -3309,7 +3309,7 @@ INCLUDE_ASM("camera/camera", cLookAtChaseAlgorithm_updateAlgorithm);
  *
  * @param ignoreCollisions  passed on to slot 8 (On Tour updateAlgorithm(bool ignoreCollisions))
  */
-void cLookAtChaseAlgorithm::updateAlgorithm(int ignoreCollisions)
+void cLookAtChaseAlgorithm::updateAlgorithm(bool ignoreCollisions)
 {
     if (DoSnap != 0) {
         snapCurrent();
@@ -3381,7 +3381,7 @@ static inline void SetFrame_162568(cChaseSetup* out, const t4Vector& savedPos, t
  * @param powderVelStartSlope  slope at which powder smoothing starts rising
  * @param powderVelEndSlope  slope at which powder smoothing reaches the maximum
  */
-void cLookAtChaseAlgorithm::setupChaseData(cChaseSetup* out, float normalVelMinSmoothness,
+void cLookAtChaseAlgorithm::setupChaseData(cChaseSetup& out, float normalVelMinSmoothness,
                                            float normalVelMaxSmoothness, float normalVelStartSlope,
                                            float normalVelEndSlope, float powderVelMinSmoothness,
                                            float powderVelMaxSmoothness, float powderVelStartSlope,
@@ -3431,25 +3431,25 @@ void cLookAtChaseAlgorithm::setupChaseData(cChaseSetup* out, float normalVelMinS
     t4Vector nf = cmLerp_162568(LastHorizontalVel, w, smoothness);
     LastHorizontalVel = nf;
     t4Vector chaseVelocity = Vec4Add(nf, dz);
-    out->RailSliding = mode == MS_Railslide;
-    out->WipedOut = mode == MS_Wipeout;
-    out->Handplanting = mode == MS_Handplant;
-    out->Airborne = mode == MS_Air;
-    out->MotionState = mode;
-    out->Boost = Target->getBoostWarp();
-    out->Crouch = Target->getCrouch();
-    SetFrame_162568(out, Position, chaseVelocity, TargetPosition_162568(Target));
-    out->TargetSpeed = Vec4Length(out->TVel);
+    out.RailSliding = mode == MS_Railslide;
+    out.WipedOut = mode == MS_Wipeout;
+    out.Handplanting = mode == MS_Handplant;
+    out.Airborne = mode == MS_Air;
+    out.MotionState = mode;
+    out.Boost = Target->getBoostWarp();
+    out.Crouch = Target->getCrouch();
+    SetFrame_162568(&out, Position, chaseVelocity, TargetPosition_162568(Target));
+    out.TargetSpeed = Vec4Length(out.TVel);
     float visualBoost;
-    if (out->Boost > 0.0f) {
-        visualBoost = (out->Boost + 1.0f) * 0.5f;
+    if (out.Boost > 0.0f) {
+        visualBoost = (out.Boost + 1.0f) * 0.5f;
     } else {
         visualBoost = 0.0f;
     }
-    out->VisualBoost = visualBoost;
-    Setup_Boost = out->Boost;
-    Setup_VisualBoost = out->VisualBoost;
-    Setup_IsTargetHandplanting = out->Handplanting;
+    out.VisualBoost = visualBoost;
+    Setup_Boost = out.Boost;
+    Setup_VisualBoost = out.VisualBoost;
+    Setup_IsTargetHandplanting = out.Handplanting;
 }
 #endif
 
@@ -3465,10 +3465,10 @@ INCLUDE_ASM("camera/camera", cLookAtChaseAlgorithm_setupHandplantBlend);
  *
  * @param obj  the frame's chase setup (On Tour cChaseSetup& chaseSetup_outArg)
  */
-void cLookAtChaseAlgorithm::setupHandplantBlend(cChaseSetup* obj)
+void cLookAtChaseAlgorithm::setupHandplantBlend(cChaseSetup& obj)
 {
     float handplantBlendOut;
-    if (obj->Handplanting == 0) {
+    if (obj.Handplanting == 0) {
         if (FramesSinceHandplant < 820)
             FramesSinceHandplant = FramesSinceHandplant + 1;
         int elapsedFrames = FramesSinceHandplant;
@@ -3481,7 +3481,7 @@ void cLookAtChaseAlgorithm::setupHandplantBlend(cChaseSetup* obj)
         FramesSinceHandplant = 0;
         handplantBlendOut = 1.0f;
     }
-    obj->HandplantBlendOut = handplantBlendOut;
+    obj.HandplantBlendOut = handplantBlendOut;
 }
 #endif
 
@@ -3509,14 +3509,14 @@ static inline void Normalize_162A20(t4Vector& v)
  *
  * @param trig  the frame's chase setup, not a trigger (On Tour cChaseSetup& setup_outArg)
  */
-void cLookAtChaseAlgorithm::setupHalfPipeCam(cChaseSetup* trig)
+void cLookAtChaseAlgorithm::setupHalfPipeCam(cChaseSetup& trig)
 {
-    if (trig->Airborne)
+    if (trig.Airborne)
     {
         if (AirborneLastFrame == 0)
         {
-            t4Vector dir = trig->TVel;
-            if (trig->TargetSpeed > 0.0f)
+            t4Vector dir = trig.TVel;
+            if (trig.TargetSpeed > 0.0f)
             {
                 Normalize_162A20(dir);
                 if (dir.z > 0.85f)
@@ -3547,7 +3547,7 @@ void cLookAtChaseAlgorithm::setupHalfPipeCam(cChaseSetup* trig)
         DoingHalfPipeCam = 0;
         HalfPipeCamInitialized = 0;
     }
-    if (trig->Airborne)
+    if (trig.Airborne)
         LastAirFrame = AITick();
 }
 #endif
@@ -3560,9 +3560,9 @@ INCLUDE_ASM("camera/camera", cLookAtChaseAlgorithm_updateCamTarget);
  *
  * @param setup  the frame's chase setup (On Tour const cChaseSetup&)
  */
-void cLookAtChaseAlgorithm::updateCamTarget(cChaseSetup* setup)
+void cLookAtChaseAlgorithm::updateCamTarget(const cChaseSetup& setup)
 {
-    CamTargetPos = setup->TPos;
+    CamTargetPos = setup.TPos;
 }
 #endif
 
@@ -3605,18 +3605,18 @@ static inline float ClampLo_162B90(float v, float lo)
  * @param boostHeight  height per unit of boost (On Tour boostHeight)
  * @param smoothness  smoothing: the weight kept from last frame (On Tour smoothness)
  */
-void cLookAtChaseAlgorithm::updateCamTargetLate(cChaseSetup* src, float defaultHeight, float height,
+void cLookAtChaseAlgorithm::updateCamTargetLate(const cChaseSetup& src, float defaultHeight, float height,
         float crouchCorrection, float boostHeight, float smoothness)
 {
-    float dist = src->TargetSpeed - kph2cps(50.0f);
+    float dist = src.TargetSpeed - kph2cps(50.0f);
     float speedFrac = Min_162B90(ClampLo_162B90(dist, 0.0f) * 0.0005142857f, 1.0f);
     float x;
-    if (src->Airborne != 0) x = LastTargetCrouchFactor;
-    else x = src->Crouch;
+    if (src.Airborne != 0) x = LastTargetCrouchFactor;
+    else x = src.Crouch;
     LastTargetCrouchFactor = x;
     float smoothedHeight = smoothness * LastHeight
             + (1.0f - smoothness)
-                    * (defaultHeight + speedFrac * height + src->Boost * boostHeight + crouchCorrection * x);
+                    * (defaultHeight + speedFrac * height + src.Boost * boostHeight + crouchCorrection * x);
     LastHeight = smoothedHeight;
     Vec4AddInPlaceSplitNoClobberSetReorder(CamTargetPos, Vec4ScaleOffsettable(t4vect_ZAxis, smoothedHeight));
     verify();
@@ -3660,10 +3660,10 @@ static inline void LerpTo_162C78(t4Vector& out, const t4Vector& p, const t4Vecto
  *
  * @param info  the frame's chase setup (On Tour cChaseSetup& chaseSetup_outArg)
  */
-void cLookAtChaseAlgorithm::setupCamDirection(cChaseSetup* info)
+void cLookAtChaseAlgorithm::setupCamDirection(cChaseSetup& info)
 {
     t4Vector n;
-    if (info->TargetSpeed > kph2cps(1.0f)) {
+    if (info.TargetSpeed > kph2cps(1.0f)) {
         t4Vector velocity = Target->getVelocity();
         if (Vec4Dot(velocity, velocity) < 1.0f) {
             velocity = LastDirectionVel;
@@ -3698,13 +3698,13 @@ void cLookAtChaseAlgorithm::setupCamDirection(cChaseSetup* info)
         if ((unsigned)(Target->Rider->mGroundMaterial - 11) < 3) {
             smoothing = SqrtF(SqrtF(smoothing));
         }
-        LerpTo_162C78(n, LastCamDir, Vec4Scale((*(&info->TVel)), 1.0f / info->TargetSpeed), smoothing);
+        LerpTo_162C78(n, LastCamDir, Vec4Scale((*(&info.TVel)), 1.0f / info.TargetSpeed), smoothing);
         LastCamDir = n;
     } else {
         n = LastCamDir;
     }
     Normalize_162C78(n);
-    (*(&info->CameraDirection)) = n;
+    (*(&info.CameraDirection)) = n;
 }
 #endif
 
@@ -4029,7 +4029,7 @@ static inline float Length_163158(const t4Vector& v)
  * @param proportion  the sideways shift as a fraction of the eye distance; the sign picks the side
  * @param targetProportion  the fraction of the shift also applied to the look-at point
  */
-void cLookAtChaseAlgorithm::updateLateralShift(cChaseSetup* info, float proportion, float targetProportion)
+void cLookAtChaseAlgorithm::updateLateralShift(const cChaseSetup& info, float proportion, float targetProportion)
 {
     float zero = 0.0f;
     t4Vector look = Sub_163158(CamTargetPos, Position);
@@ -4116,12 +4116,12 @@ extern "C" void* cLookAtChaseAlgorithm_verify(void* self);
  * @param fOVBoostScalar  the view multiple at full boost
  * @param smoothness  the smoothing in motion state 0 (MS_Ground)
  */
-void cLookAtChaseAlgorithm::updateFOVWithSpeed(cChaseSetup* obj, float fOVSpeedScalar, float defaultViewScalar,
+void cLookAtChaseAlgorithm::updateFOVWithSpeed(const cChaseSetup& obj, float fOVSpeedScalar, float defaultViewScalar,
                                                float fOVBoostScalar, float smoothness)
 {
-    float k = obj->TargetSpeed;
-    float x = fOVSpeedScalar * (k * 1.0e-7f) * k + 1.0f + (fOVBoostScalar - 1.0f) * obj->Boost;
-    int mode = obj->MotionState;
+    float k = obj.TargetSpeed;
+    float x = fOVSpeedScalar * (k * 1.0e-7f) * k + 1.0f + (fOVBoostScalar - 1.0f) * obj.Boost;
+    int mode = obj.MotionState;
     if (mode == MS_Air)
         smoothness = 1.0f;
     else if (mode != 0)
@@ -4338,11 +4338,11 @@ static inline float Lerp_1635F8(float a, float b, float t)
  * @param exitSmoothness  the landing decay factor reached after long airs
  */
 // Builds and evaluates the chase camera's jump/landing curves (splines at +0x304..+0x328).
-void cLookAtChaseAlgorithm::updateAirCam(cChaseSetup* info, float fullScalar, float blendTime, float amplitude,
+void cLookAtChaseAlgorithm::updateAirCam(const cChaseSetup& info, float fullScalar, float blendTime, float amplitude,
                                          float exitSmoothness)
 {
     float dist = Vec4Length(Vec4Sub(*(&CamTargetPos), *(&Position)));
-    if (info->Airborne != 0 && DoingHalfPipeCam == 0) {
+    if (info.Airborne != 0 && DoingHalfPipeCam == 0) {
         float start = 0.0f;
         if (--AirCamSetupCountdown > 0 && Target->isAirPredictorDone()) {
             start = (float)(16 - AirCamSetupCountdown) * (1.0f / 60.0f);
@@ -4476,7 +4476,7 @@ void cLookAtChaseAlgorithm::updateAirCam(cChaseSetup* info, float fullScalar, fl
         cLookAtChaseAlgorithm_curAirPositionSpline = 0;
         cLookAtChaseAlgorithm_curAirTargetSpline = 0;
     }
-    if (info->Airborne == 0) {
+    if (info.Airborne == 0) {
         if (HitGroundSinceStartingAirFunc == 0) {
             AirExitSmoothness = Lerp_1635F8(0.93f, exitSmoothness, Ramp_1635F8(FullAirCamTimeInAir, 1.2f, 2.2f));
             float landAngle = Target->getLandingAngle();
@@ -4569,7 +4569,7 @@ static inline t4Vector Cross_41C0(const t4Vector* a, const t4Vector& b)
  * @param up  upward offset (On Tour up)
  * @param ease  smoothing: the weight kept from last frame (On Tour smoothness)
  */
-void cLookAtChaseAlgorithm::updateViewCam(cChaseSetup* setup, float side, float back, float up, float ease)
+void cLookAtChaseAlgorithm::updateViewCam(const cChaseSetup& setup, float side, float back, float up, float ease)
 {
     int onFlexRail = Target->isRidingFlexRail();
     t4Vector eyeOffset = Vec4Sub(Position, CamTargetPos);
@@ -4662,11 +4662,11 @@ static inline float Length_1643A8(const t4Vector& v)
  * @param blendInTime  seconds to blend in
  * @param blendOutTime  seconds to blend out
  */
-void cLookAtChaseAlgorithm::updateSlowSpeedCam(cChaseSetup* info, float slowSpeed, float blendInTime,
+void cLookAtChaseAlgorithm::updateSlowSpeedCam(const cChaseSetup& info, float slowSpeed, float blendInTime,
                                                float blendOutTime)
 {
-    int trig = info->TargetSpeed * 0.036f < slowSpeed && info->Airborne == 0 &&
-               info->Handplanting == 0;
+    int trig = info.TargetSpeed * 0.036f < slowSpeed && info.Airborne == 0 &&
+               info.Handplanting == 0;
     if (SlowCamState == CABS_FullyOut && trig) {
         SlowCamState = CABS_BlendingIn;
         SlowCamBlend = 0.0f;
@@ -4701,7 +4701,7 @@ void cLookAtChaseAlgorithm::updateSlowSpeedCam(cChaseSetup* info, float slowSpee
         float newLookLen = Length_1643A8(newLook);
         ScaleEq_1643A8(newLook, (lookLen * 0.5f + newLookLen * 0.5f) / newLookLen);
         *(&CamTargetPos) =
-            Vec4Add(Vec4Scale(*(&CamTargetPos), 1.0f - smoothFraction), Vec4Scale(info->TPos, smoothFraction));
+            Vec4Add(Vec4Scale(*(&CamTargetPos), 1.0f - smoothFraction), Vec4Scale(info.TPos, smoothFraction));
         *(&Position) = Vec4Sub(*(&CamTargetPos), newLook);
     }
     verify();
@@ -4747,14 +4747,14 @@ static inline void cmStep_1646A0(t4Vector& pos, t4Vector& vel, t4Vector v)
  * @param rise  rise of the eye above the rail line (On Tour rise)
  * @param smoothness  smoothing: the weight kept from last frame (On Tour smoothness)
  */
-void cLookAtChaseAlgorithm::updateRailCam(cChaseSetup* src, float rise, float smoothness)
+void cLookAtChaseAlgorithm::updateRailCam(const cChaseSetup& src, float rise, float smoothness)
 {
     t4Vector wantedEye;
-    if (0.0f < src->TargetSpeed) {
+    if (0.0f < src.TargetSpeed) {
         float eyeDist = Vec4LengthByValue(Vec4Sub(CamTargetPos, Position));
-        float velocityLen = Vec4LengthByValue(src->TVel);
+        float velocityLen = Vec4LengthByValue(src.TVel);
         float scale = eyeDist / velocityLen;
-        t4Vector sv = src->TVel;
+        t4Vector sv = src.TVel;
         Vec4ScaleInPlaceVolatile(sv, scale);
         Vec4SubInPlaceByValue(sv, Vec4ScaleOffsettable(&t4vect_ZAxis, rise));
         wantedEye = Vec4Sub(CamTargetPos, sv);
@@ -4762,7 +4762,7 @@ void cLookAtChaseAlgorithm::updateRailCam(cChaseSetup* src, float rise, float sm
         wantedEye = Position;
     }
     t4Vector correction = Vec4Sub(wantedEye, Position);
-    const t4Vector* pe = src->RailSliding ? &correction : &t4vect_Zero;
+    const t4Vector* pe = src.RailSliding ? &correction : &t4vect_Zero;
     t4Vector appliedCorrection = *pe;
     cmStep_1646A0(Position, LastRailMove,
                   cmLerp_1646A0(LastRailMove, appliedCorrection, smoothness));
@@ -5205,7 +5205,7 @@ static inline float Smooth_164878(float t)
  * @param blendOut  seconds to blend back after the swing (On Tour blendOutTime)
  */
 // Air swing for drops: swings the eye around the rider while airborne (spline +0x334), then blends back.
-void cLookAtChaseAlgorithm::updateHalfPipeCam(cChaseSetup* info, float blendOut)
+void cLookAtChaseAlgorithm::updateHalfPipeCam(const cChaseSetup& info, float blendOut)
 {
     cLookAtChaseAlgorithm_halfPipeSplineActiveFlag = 0;
     sVec_164878 off0 = Sub_164878(V_164878(CamTargetPos), V_164878(Position));
@@ -5223,7 +5223,7 @@ void cLookAtChaseAlgorithm::updateHalfPipeCam(cChaseSetup* info, float blendOut)
                 const sVec_164878& up = (const sVec_164878&)Target->getHalfPipeNormal();
                 sVec_164878 side = Cross_164878(t4vect_ZAxis_v164878, up);
                 Normalize_164878(side);
-                if (Dot_164878(side, *(sVec_164878*)&info->TVel) < 0.0f) {
+                if (Dot_164878(side, *(sVec_164878*)&info.TVel) < 0.0f) {
                     ScaleEq_164878(side, -1.0f);
                 }
                 ScaleEq_164878(side, dist / Length_164878(side));
@@ -5297,7 +5297,7 @@ void cLookAtChaseAlgorithm::updateHalfPipeCam(cChaseSetup* info, float blendOut)
             float k = MaxOf(MinOf(HalfPipeTimeInAir / (HalfPipeTimeToLand * 0.3f), 1.0f), 0.0f);
             k = Smooth_164878(k);
             V_164878(CamTargetPos) = Add_164878(Scale_164878(V_164878(CamTargetPos), 1.0f - k),
-                                                Scale_164878(*(sVec_164878*)&info->TPos, k));
+                                                Scale_164878(*(sVec_164878*)&info.TPos, k));
             V_164878(Position) = Add_164878(Sub_164878(V_164878(CamTargetPos), V_164878(HalfPipeNewLook)),
                                             V_164878(HalfPipeOut));
         }
@@ -5308,9 +5308,9 @@ void cLookAtChaseAlgorithm::updateHalfPipeCam(cChaseSetup* info, float blendOut)
         fraction = Smooth_164878(fraction);
         sVec_164878 eye = V_164878(CamTargetPos);
         V_164878(CamTargetPos) = Add_164878(Scale_164878(V_164878(CamTargetPos), 1.0f - fraction),
-                                            Scale_164878(*(sVec_164878*)&info->TPos, fraction));
+                                            Scale_164878(*(sVec_164878*)&info.TPos, fraction));
         V_164878(Position) = Add_164878(Scale_164878(V_164878(Position), 1.0f - fraction),
-                                    Scale_164878(Add_164878(Sub_164878(*(sVec_164878*)&info->TPos,
+                                    Scale_164878(Add_164878(Sub_164878(*(sVec_164878*)&info.TPos,
                                                                        V_164878(HalfPipeNewLook)),
                                                             V_164878(HalfPipeOut)),
                                                  fraction));
@@ -5753,7 +5753,7 @@ extern "C" void cLookAtChaseAlgorithm_calcPose(void* self);
  * DoPitchBlending flag is set, then updateDebugCam and calcPose (cLookAtChaseAlgorithm_calcPose). On Tour's takes a bool
  * ignoreCollisions; this one takes none.
  */
-void cLookAtChaseAlgorithm::doRaceCamFinalPhase(int)
+void cLookAtChaseAlgorithm::doRaceCamFinalPhase(bool)
 {
     cRaceCamFinalPhaseData finalPhaseData;
     getRaceCamFinalPhaseData(&finalPhaseData);
@@ -6133,7 +6133,7 @@ extern "C" void f_6C60_def(void* algorithm, int id)
         self->LastHorizontalVel = velocity;
         self->LastHorizontalVel.z = 0.0f;
         self->update();
-        self->doRaceCamFinalPhase(1);
+        self->doRaceCamFinalPhase(true);
     }
 }
 #endif
@@ -6532,7 +6532,7 @@ INCLUDE_ASM("camera/camera", cCameraAlgorithm_doRaceCamFinalPhase__FPv);
  * Does nothing: cCameraAlgorithm's default for vtable slot 8, which cLookAtChaseAlgorithm_doRaceCamFinalPhase
  * overrides.
  */
-void cCameraAlgorithm::doRaceCamFinalPhase(int)
+void cCameraAlgorithm::doRaceCamFinalPhase(bool)
 {
 }
 #endif
@@ -6543,7 +6543,7 @@ INCLUDE_ASM("camera/camera", cCameraAlgorithm_updateAlgorithm);
 /**
  * Base updateAlgorithm: just calls the algorithm's update (virtual slot 5). On Tour's takes a bool ignoreCollisions.
  */
-void cCameraAlgorithm::updateAlgorithm(int)
+void cCameraAlgorithm::updateAlgorithm(bool)
 {
     update();
 }
@@ -6557,7 +6557,7 @@ INCLUDE_ASM("camera/camera", cCameraAlgorithm_notifyMoveZ__FPv);
  *
  * Empty base-class virtual; the On Tour flag argument (didMoveZ) is unused, so the C omits it.
  */
-void cCameraAlgorithm::notifyMoveZ(int)
+void cCameraAlgorithm::notifyMoveZ(bool)
 {
 }
 #endif
@@ -6611,9 +6611,9 @@ INCLUDE_ASM("camera/camera", cBasicCameraAlgorithm_setPosition);
  * @param basicCameraAlgorithm  the algorithm
  * @param position  the new position
  */
-void cBasicCameraAlgorithm::setPosition(const t4Vector* position)
+void cBasicCameraAlgorithm::setPosition(const t4Vector& position)
 {
-    Position = *position;
+    Position = position;
 }
 #endif
 //100%
@@ -6781,7 +6781,7 @@ INCLUDE_ASM("camera/camera", cCameraAlgorithm_setAlgorithmType);
  *
  * @param algoType  the new type (an eCamAlgoType)
  */
-void cCameraAlgorithm::setAlgorithmType(int algoType)
+void cCameraAlgorithm::setAlgorithmType(eCamAlgoType algoType)
 {
     AlgorithmType = algoType;
 }
@@ -7085,9 +7085,9 @@ INCLUDE_ASM("camera/camera", cSimpleCamera_setPosition);
  * @param simpleCamera  the camera
  * @param position  the new position
  */
-void cSimpleCamera::setPosition(const t4Vector* position)
+void cSimpleCamera::setPosition(const t4Vector& position)
 {
-    Pose.P = *position;
+    Pose.P = position;
 }
 #endif
 //100%
@@ -7113,10 +7113,10 @@ INCLUDE_ASM("camera/camera", cSimpleCamera_setPose);
  * @param simpleCamera  the camera
  * @param pose  the new pose (a tPose)
  */
-void cSimpleCamera::setPose(tPose* pose)
+void cSimpleCamera::setPose(const tPose& pose)
 {
-    Pose.P = pose->P;
-    Pose.Q = pose->Q;
+    Pose.P = pose.P;
+    Pose.Q = pose.Q;
 }
 #endif
 //100%
@@ -7402,7 +7402,7 @@ INCLUDE_ASM("camera/camera", cLazyChaseAlgorithm_update);
 void cLazyChaseAlgorithm::update()
 {
     cChaseSetup info;
-    setupChaseData(&info, 0.27136135f, 0.9f, 0.29420722f, 0.851393f, 0.85f, 0.97f, 0.1f, 0.6f);
+    setupChaseData(info, 0.27136135f, 0.9f, 0.29420722f, 0.851393f, 0.85f, 0.97f, 0.1f, 0.6f);
     CamTargetPos = Vec4Add(info.TPos, Vec4ScaleOffsettable(&t4vect_ZAxis, 2.3602667f));
     t4Vector offset = Vec4Sub(CamTargetPos, Position);
     float len = Vec4Length(offset);
@@ -7539,19 +7539,19 @@ extern "C" void cLookAtChaseAlgorithm_updateCamTargetLate(void* self, void* info
 void cLookBackChaseAlgorithm::update()
 {
     cChaseSetup info;
-    setupChaseData(&info, 0.27136135f, 0.9f, 0.29420722f, 0.851393f, 0.85f, 0.97f, 0.1f, 0.6f);
+    setupChaseData(info, 0.27136135f, 0.9f, 0.29420722f, 0.851393f, 0.85f, 0.97f, 0.1f, 0.6f);
     float zero = 0.0f;
-    setupHalfPipeCam((cChaseSetup*)((char*)&info));
-    updateCamTarget(&info);
-    setupCamDirection(&info);
+    setupHalfPipeCam(*(cChaseSetup*)((char*)&info));
+    updateCamTarget(info);
+    setupCamDirection(info);
     cLookAtChaseAlgorithm_updateFollowDistance(((char*)this), &info, 193.19983f, zero, 76.68663f,
             zero, 1.7668397f,
                   0.92397803f, 0.907415f);
     updateDropWithSpeed(&info, zero, 1.2432045f, zero, zero, 0.97839177f);
-    this->updateFOVWithSpeed(&info, zero, 0.9927758f, 1.0f, 0.95f);
-    updateCamTargetLate(&info, 0.72122616f, 0.0108226f, 0.22186217f, 0.54256654f, 0.9241908f);
-    updateSlowSpeedCam(&info, 15.0f, 1.5f, 1.5f);
-    this->updateLateralShift(&info, 0.13458502f, 1.766399f);
+    this->updateFOVWithSpeed(info, zero, 0.9927758f, 1.0f, 0.95f);
+    updateCamTargetLate(info, 0.72122616f, 0.0108226f, 0.22186217f, 0.54256654f, 0.9241908f);
+    updateSlowSpeedCam(info, 15.0f, 1.5f, 1.5f);
+    this->updateLateralShift(info, 0.13458502f, 1.766399f);
 
     t4Vector look = Vec4Sub(*(&CamTargetPos), *(&Position));
     float len = Vec4Length(look);
@@ -7672,28 +7672,28 @@ void cLookAtChaseAlgorithm_updateHandplant_8(char* self, char* trig, float a, fl
 void cMidRightChaseAlgorithm::update()
 {
     cChaseSetup info;
-    setupChaseData(&info, 0.27136135f, 0.9f, 0.29420722f, 0.851393f, 0.85f, 0.97f, 0.1f, 0.6f);
+    setupChaseData(info, 0.27136135f, 0.9f, 0.29420722f, 0.851393f, 0.85f, 0.97f, 0.1f, 0.6f);
     float zero = 0.0f;
     float k = 0.98f;
-    setupHandplantBlend(&info);
-    setupHalfPipeCam((cChaseSetup*)((char*)&info));
-    updateCamTarget(&info);
-    setupCamDirection(&info);
+    setupHandplantBlend(info);
+    setupHalfPipeCam(*(cChaseSetup*)((char*)&info));
+    updateCamTarget(info);
+    setupCamDirection(info);
     cLookAtChaseAlgorithm_updateFollowDistance(((char*)this), &info, 555.0844f, 11.549837f,
             76.68663f, 307.05496f,
                   1.7668397f, 0.92397803f, 0.907415f);
     updateDropWithSpeed(&info, 12.331472f, 84.090965f, 38.643223f, 93.62935f, 0.97839177f);
-    this->updateFOVWithSpeed(&info, zero, 0.85670286f, 1.0f, 0.95f);
+    this->updateFOVWithSpeed(info, zero, 0.85670286f, 1.0f, 0.95f);
     cLookAtChaseAlgorithm_updateHandplant_8(((char*)this), (char*)&info, 348.6411f, 66.33822f,
             162.29973f, 2.0036807f,
                     zero, k, 0.96f, 0.45526078f);
-    updateCamTargetLate(&info, -8.730511f, 64.151985f, 58.114906f, 5.9314246f, 0.9241908f);
-    this->updateAirCam(&info, 1.8786271f, 2.494721f, 0.34134337f, 0.86729145f);
-    this->updateHalfPipeCam(&info, 1.5269116f);
-    updateRailCam(&info, 200.33115f, 0.9706982f);
-    updateViewCam(&info, 600.0f, 300.0f, 100.0f, k);
-    updateSlowSpeedCam(&info, 15.0f, 1.5f, 1.5f);
-    this->updateLateralShift(&info, -0.29444468f, 0.65218884f);
+    updateCamTargetLate(info, -8.730511f, 64.151985f, 58.114906f, 5.9314246f, 0.9241908f);
+    this->updateAirCam(info, 1.8786271f, 2.494721f, 0.34134337f, 0.86729145f);
+    this->updateHalfPipeCam(info, 1.5269116f);
+    updateRailCam(info, 200.33115f, 0.9706982f);
+    updateViewCam(info, 600.0f, 300.0f, 100.0f, k);
+    updateSlowSpeedCam(info, 15.0f, 1.5f, 1.5f);
+    this->updateLateralShift(info, -0.29444468f, 0.65218884f);
 }
 #endif
 
@@ -7803,28 +7803,28 @@ void cLookAtChaseAlgorithm_updateHandplant_8(char* self, char* trig, float a, fl
 void cMidLeftChaseAlgorithm::update()
 {
     cChaseSetup info;
-    setupChaseData(&info, 0.27136135f, 0.9f, 0.29420722f, 0.851393f, 0.85f, 0.97f, 0.1f, 0.6f);
+    setupChaseData(info, 0.27136135f, 0.9f, 0.29420722f, 0.851393f, 0.85f, 0.97f, 0.1f, 0.6f);
     float zero = 0.0f;
     float k = 0.98f;
-    setupHandplantBlend(&info);
-    setupHalfPipeCam((cChaseSetup*)((char*)&info));
-    updateCamTarget(&info);
-    setupCamDirection(&info);
+    setupHandplantBlend(info);
+    setupHalfPipeCam(*(cChaseSetup*)((char*)&info));
+    updateCamTarget(info);
+    setupCamDirection(info);
     cLookAtChaseAlgorithm_updateFollowDistance(((char*)this), &info, 555.0844f, 11.549837f,
             76.68663f, 307.05496f,
                   1.7668397f, 0.92397803f, 0.907415f);
     updateDropWithSpeed(&info, 12.331472f, 84.090965f, 38.643223f, 93.62935f, 0.97839177f);
-    this->updateFOVWithSpeed(&info, zero, 0.85670286f, 1.0f, 0.95f);
+    this->updateFOVWithSpeed(info, zero, 0.85670286f, 1.0f, 0.95f);
     cLookAtChaseAlgorithm_updateHandplant_8(((char*)this), (char*)&info, 348.6411f, 66.33822f,
             162.29973f, 2.0036807f,
                     zero, k, 0.96f, 0.45526078f);
-    updateCamTargetLate(&info, -8.730511f, 64.151985f, 58.114906f, 5.9314246f, 0.9241908f);
-    this->updateAirCam(&info, 1.8786271f, 2.494721f, 0.34134337f, 0.86729145f);
-    this->updateHalfPipeCam(&info, 1.5269116f);
-    updateRailCam(&info, 200.33115f, 0.9706982f);
-    updateViewCam(&info, 600.0f, 300.0f, 100.0f, k);
-    updateSlowSpeedCam(&info, 15.0f, 1.5f, 1.5f);
-    this->updateLateralShift(&info, 0.29444468f, 0.65218884f);
+    updateCamTargetLate(info, -8.730511f, 64.151985f, 58.114906f, 5.9314246f, 0.9241908f);
+    this->updateAirCam(info, 1.8786271f, 2.494721f, 0.34134337f, 0.86729145f);
+    this->updateHalfPipeCam(info, 1.5269116f);
+    updateRailCam(info, 200.33115f, 0.9706982f);
+    updateViewCam(info, 600.0f, 300.0f, 100.0f, k);
+    updateSlowSpeedCam(info, 15.0f, 1.5f, 1.5f);
+    this->updateLateralShift(info, 0.29444468f, 0.65218884f);
 }
 #endif
 

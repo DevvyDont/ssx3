@@ -44,7 +44,7 @@ static inline void cReplayFramePtr_setBlockInl(void* vself, char* buf, int size)
  *
  * @param size  size of the block in bytes
  */
-void cReplayFramePtr::initBlock(unsigned int size)
+void cReplayFramePtr::initBlock(int size)
 {
     cReplayFramePtr_setBlockInl(this, (char*)operator_new_tag(size, "Frame Block", 0, 0), 0);
 }
@@ -785,7 +785,7 @@ struct sFrameDesc_F4A8 {
 // PORT: local views of callees declared with other parameter types later in the unit
 // PORT: cReplay_addReplayFrame is mangled with one parameter (__FPv) but is called here
 // with (self, block); bind the 2-arg form to the symbol.
-extern "C" void cReplay_updateInput(void* self, int a1);
+extern "C" void cReplay_updateInput(void* self, bool a1);
 extern "C" void cReplay_processInput(cReplay* self);
 extern "C" void cReplay_cancelMarkInstantReplay(void* self);
 int cInput_getState(void* obj, int id) __asm__("cInput_getState__FPvi");
@@ -845,7 +845,7 @@ void cReplay::update()
         return;
     case kInstantPlayback:
         if (PlaybackTick < RecordTick - 1) {
-            updateInput(0);
+            updateInput(false);
             processInput();
             return;
         }
@@ -865,7 +865,7 @@ void cReplay::update()
             return;
         }
         if (StartInstantReplay != 0) {
-            startReplay(InstantReplayFrame, 1, 0);
+            startReplay(InstantReplayFrame, true, false);
             setReplayState(kInstantPlayback);
             StartInstantReplay = 0;
             InstantReplay = 1;
@@ -885,17 +885,17 @@ void cReplay::update()
     case kPlaybackInput: {
         void* input = SSXApp_F4A8->players[PadNum];
         if (input != 0 && cInput_getState(input, 107))
-            updateInput(0);
+            updateInput(false);
         processInput();
         return;
     }
     case kStartAutoReplay:
-        startReplay(0, 0, 1);
+        startReplay(0, false, true);
         setReplayState(kGamePlayback);
         AutoReplay = 1;
         return;
     case kPlaybackLoad:
-        startReplay(0, 0, 0);
+        startReplay(0, false, false);
     case kPlaybackStep:
     case kPlaybackUpdate:
     case kPlaybackStepUpdate:
@@ -1010,7 +1010,7 @@ extern "C" cSSXAudio* cAudioInterface_bxAudio();
  * @param instantReplay  nonzero for an instant replay
  * @param autoReplay  nonzero for an automatic (attract) replay; only decides the sound call
  */
-void cReplay::startReplay(void* frame, int instantReplay, int autoReplay)
+void cReplay::startReplay(cReplayFrame* frame, bool instantReplay, bool autoReplay)
 {
     int ok = !(State == kReplayPaused || State == kReplayInit);
     if (ok) {
@@ -1022,7 +1022,7 @@ void cReplay::startReplay(void* frame, int instantReplay, int autoReplay)
         AutoReplay = 0;
         InstantReplay = instantReplay;
         rewind(frame);
-        stepFrame(1);
+        stepFrame(true);
         if (instantReplay) {
             setupInstantReplayCameras();
         } else {
@@ -1183,7 +1183,7 @@ static inline bool isIdleNoCamFB88(char* s)
  * @param debug  nonzero to stop the replay at once on input 0x66 (On Tour: bool debug)
  * @return true when a command was queued
  */
-bool cReplay::updateInput(int debug)
+bool cReplay::updateInput(bool debug)
 {
     cReplay* replay = (cReplay*)this;
     cSSXApp* app = SSXApp;
@@ -1277,7 +1277,7 @@ void cReplay::processInput()
     case kReplayCmd_Rewind:
         rewind(0);
         redraw = 1;
-        stepFrame(1);
+        stepFrame(true);
         if (PlaybackTick == 0) {
             setReplayState(kPlaybackStepUpdate);
         } else {
@@ -1287,7 +1287,7 @@ void cReplay::processInput()
     case kReplayCmd_LastFrame:
         lastFrame();
         redraw = 1;
-        stepFrame(1);
+        stepFrame(true);
         if (PlaybackTick == 0) {
             setReplayState(kPlaybackStepUpdate);
         } else {
@@ -1306,7 +1306,7 @@ void cReplay::processInput()
                 prevFrame();
             }
         }
-        stepFrame(1);
+        stepFrame(true);
         if (PlaybackTick == 0) {
             setReplayState(kPlaybackStepUpdate);
         } else {
@@ -1318,12 +1318,12 @@ void cReplay::processInput()
         redraw = 1;
         if (PlaybackFrame->Next != 0) {
             nextFrame();
-            stepFrame(1);
+            stepFrame(true);
             setReplayState(kPlaybackUpdate);
         }
         break;
     case kReplayCmd_Step:
-        stepFrame(0);
+        stepFrame(false);
         setReplayState(kPlaybackStep);
         break;
     case kReplayCmd_TogglePause:
@@ -1341,7 +1341,7 @@ void cReplay::processInput()
     default:
         if (State != kPlaybackInput) {
             NextFrame = 1;
-            stepFrame(0);
+            stepFrame(false);
         }
         break;
     }

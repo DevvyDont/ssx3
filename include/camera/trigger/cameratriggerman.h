@@ -54,8 +54,8 @@ struct cActiveTriggerList {
     // Methods bound to their retail symbols by asm labels.
     void purge() __asm__("cActiveTriggerList_purge__FP18cActiveTriggerList");
     void clearFlags() __asm__("cActiveTriggerList_clearFlags");
-    cActiveTriggerNode* find(void* key) __asm__("cActiveTriggerList_find");
-    void* find1(void* key) __asm__("cActiveTriggerList_find1");
+    cActiveTriggerNode* find(tCameraTrigger* key) __asm__("cActiveTriggerList_find");
+    void* find1(tCameraTrigger* key) __asm__("cActiveTriggerList_find1");
     void add(tCameraTrigger* item) __asm__("cActiveTriggerList_add");
     cActiveTriggerNode* remove(cActiveTriggerNode* target) __asm__("cActiveTriggerList_remove");
 
@@ -79,7 +79,7 @@ struct cCameraTriggerStack {
 
     // Methods bound to their retail symbols by asm labels.
     void init() __asm__("cCameraTriggerStack_init__FP19cCameraTriggerStack");
-    void recordEnter(int triggerId) __asm__("cCameraTriggerStack_recordEnter__FPvi");
+    void recordEnter(unsigned int triggerId) __asm__("cCameraTriggerStack_recordEnter__FPvi");
     bool recordExitGetNext(int triggerID, int* playEnter, int* enterToPlay)
         __asm__("cCameraTriggerStack_recordExitGetNext");
 
@@ -115,15 +115,15 @@ struct cCameraTriggerMan {
     void reset() __asm__("cCameraTriggerMan_reset");
     void streamOut() __asm__("cCameraTriggerMan_streamOut");
     int loadTriggers(const char* file) __asm__("cCameraTriggerMan_loadTriggers");
-    void streamIn(void* stream) __asm__("cCameraTriggerMan_streamIn");
+    void streamIn(char* stream) __asm__("cCameraTriggerMan_streamIn");
     void init() __asm__("cCameraTriggerMan_init");
     void initOnRestart() __asm__("cCameraTriggerMan_initOnRestart");
     void loadTriggersIfNotStreaming() __asm__("cCameraTriggerMan_loadTriggersIfNotStreaming__FPv");
     void unresolve() __asm__("cCameraTriggerMan_unresolve__FPv");
     void setInGameTriggers() __asm__("cCameraTriggerMan_setInGameTriggers__FPv");
     void setReplayTriggers() __asm__("cCameraTriggerMan_setReplayTriggers__FPv");
-    void checkCollisions(cRider* rider) __asm__("cCameraTriggerMan_checkCollisions");
-    void resolve(void* rid, void* stream) __asm__("cCameraTriggerMan_resolve");
+    void checkCollisions(cRider& rider) __asm__("cCameraTriggerMan_checkCollisions");
+    void resolve(void* rid, char* stream) __asm__("cCameraTriggerMan_resolve");
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     ~cCameraTriggerMan();

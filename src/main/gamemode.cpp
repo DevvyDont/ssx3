@@ -261,12 +261,12 @@ extern "C" void cGameModeMan_restartHeat(cGameModeMan* self);
  *
  * @param type  the BE game event (newRace.cGameEvent)
  */
-void cGameModeMan::initGameMode(unsigned int type)
+void cGameModeMan::initGameMode(int type)
 {
     cBE::getBE()->getInterface(0);
     cGameModeHandler* gm = cGameModeMan_aHandler[iCurrModeHandler];
     gm->purge();
-    iCurrentGameEvent = (int)type;
+    iCurrentGameEvent = type;
     int net = cBENewRaceInterface_newRace.cGamePath;
     iCurrentGamePath = net;
     if (net == kGAMEPATH_MULTIPLAYER) {
@@ -880,7 +880,7 @@ void cGMBigAirHandler::raceFinish(int idx)
     cBE::getBE()->getInterface(0);
     cBENewPlayerInterface* player = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
     int quick = cBENewRaceInterface_newRace.cGamePath;
-    int n = player->getHumanRider(0);
+    int n = player->getHumanRider(false);
     tRiderStats st = *(&Rider_239230(idx)->mMetrix->Totals);
     if (Rider_239230(idx)->mDidNotFinish != 0) {
         uiScore[cGameModeHandler_pManager->iHeatNum - 1][idx] = 0;
@@ -1024,7 +1024,7 @@ extern "C" void buildRaceCharacterLineup(void)
     int n = 0;
     cBENewPlayerInterface* player = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
     cBENewRaceInterface* race = (cBENewRaceInterface*)cBE::getBE()->getInterface(0);
-    int humanRider = player->getHumanRider(0);
+    int humanRider = player->getHumanRider(false);
     int charA = player->getRiderCharID(humanRider);
     int charB = race->getRival();
     int list[10];
@@ -1376,7 +1376,7 @@ void cGMRaceHandler::init()
         gm->iNumberAI = 5;
         gm->iSimAI = 0;
         if (mHeat2Ready == 0) {
-            int humanRider = player->getHumanRider(0);
+            int humanRider = player->getHumanRider(false);
             mLineup[1][0] = player->getRiderCharID(humanRider);
             fillOthers_23A108(&mLineup[1][1], humanRider);
             applyHeatLineup();
@@ -1415,7 +1415,7 @@ void cGMRaceHandler::init()
                 memset(uiTime, 9, 0x78);
                 cleanRiderRanksTime();
             } else {
-                int humanRider = player->getHumanRider(0);
+                int humanRider = player->getHumanRider(false);
                 mLineup[2][0] = player->getRiderCharID(humanRider);
                 mLineup[2][1] = race->getRival();
                 fillOthers_23A108(&mLineup[2][2], humanRider);
@@ -1464,7 +1464,7 @@ void cGMRaceHandler::buildHeatLineups()
 {
     cBENewPlayerInterface* player = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
     cBENewRaceInterface* race = (cBENewRaceInterface*)cBE::getBE()->getInterface(0);
-    int charA = player->getRiderCharID(player->getHumanRider(0));
+    int charA = player->getRiderCharID(player->getHumanRider(false));
     int charB = race->getRival();
     int arr[10];
     arr[0] = GMrand() % 7 + 10;
@@ -1518,7 +1518,7 @@ INCLUDE_ASM("main/gamemode", cGMRaceHandler_applyHeatLineup);
 void cGMRaceHandler::applyHeatLineup()
 {
     cBENewPlayerInterface* iface = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
-    int id = iface->getHumanRider(0);
+    int id = iface->getHumanRider(false);
     int ch = iface->getRiderCharID(id);
     int cheatChar = iface->getRiderCheatCharID(id);
     int k = cGameModeHandler_pManager->iHeatNum - 1;
@@ -1587,7 +1587,7 @@ void cGMRaceHandler::raceFinish(int idx)
         return;
     cBENewPlayerInterface* player = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
     cBE::getBE()->getInterface(0);
-    int n = player->getHumanRider(0);
+    int n = player->getHumanRider(false);
     int heat = cGameModeHandler_pManager->iHeatNum - 1;
     cAI* rc = Race_239230();
     if (rc->isRaceFinished() == 0 || !Race_239230()->Riders[idx]->isComputer()) {
@@ -1916,8 +1916,8 @@ void cGMFreerideHandler::init()
     gm->iNumberAI = 0;
     gm->iSimAI = 0;
     memset(gm->iCharacters, -1, 40);
-    int humanRider = iface->getHumanRider(0);
-    cGameModeHandler_pManager->iCharacters[humanRider] = iface->getRiderCharID(iface->getHumanRider(0));
+    int humanRider = iface->getHumanRider(false);
+    cGameModeHandler_pManager->iCharacters[humanRider] = iface->getRiderCharID(iface->getHumanRider(false));
     cleanRiderRanksPoints();
     cGameModeMan* gm2 = cGameModeHandler_pManager;
     gm2->iNextHeat = one;
@@ -1993,8 +1993,8 @@ void cGMTimeHandler::init()
     gm2->iRestoreHeat = 2;
     cleanRiderRanksTime();
     memset(cGameModeHandler_pManager->iCharacters, -1, 40);
-    int humanRider = player->getHumanRider(0);
-    cGameModeHandler_pManager->iCharacters[humanRider] = player->getRiderCharID(player->getHumanRider(0));
+    int humanRider = player->getHumanRider(false);
+    cGameModeHandler_pManager->iCharacters[humanRider] = player->getRiderCharID(player->getHumanRider(false));
     cGameModeMan* gm3 = cGameModeHandler_pManager;
     gm3->unk_80 = 0;
     gm3->bIsEventDone = 0;
@@ -2133,18 +2133,18 @@ void cGMRivalTimeHandler::init()
     cleanRiderRanksTime();
     if (cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_MULTIPLAYER) {
         cGameModeHandler_pManager->iNumberAI = 0;
-        int firstHuman = player->getHumanRider(0);
-        int secondHuman = player->getHumanRider(1);
+        int firstHuman = player->getHumanRider(false);
+        int secondHuman = player->getHumanRider(true);
         cGameModeHandler_pManager->iCharacters[firstHuman] = player->getRiderCharID(firstHuman);
         cGameModeHandler_pManager->iCheatCharacters[firstHuman] = player->getRiderCheatCharID(firstHuman);
         cGameModeHandler_pManager->iCharacters[secondHuman] = player->getRiderCharID(secondHuman);
         cGameModeHandler_pManager->iCheatCharacters[secondHuman] = player->getRiderCheatCharID(secondHuman);
     } else {
         memset(cGameModeHandler_pManager->iCharacters, -1, 40);
-        int humanRider = player->getHumanRider(0);
-        cGameModeHandler_pManager->iCharacters[humanRider] = player->getRiderCharID(player->getHumanRider(0));
-        cGameModeHandler_pManager->iCharacters[player->getHumanRider(0) + 1] = race->getRival();
-        cGameModeHandler_pManager->iCheatCharacters[player->getHumanRider(0) + 1] = 0;
+        int humanRider = player->getHumanRider(false);
+        cGameModeHandler_pManager->iCharacters[humanRider] = player->getRiderCharID(player->getHumanRider(false));
+        cGameModeHandler_pManager->iCharacters[player->getHumanRider(false) + 1] = race->getRival();
+        cGameModeHandler_pManager->iCheatCharacters[player->getHumanRider(false) + 1] = 0;
     }
     PC_HOOK(career_coop_rivals, cGameModeHandler_pManager); // PC: co-op: the rival pair, a duel (pc/ctm)
 }
@@ -2208,7 +2208,7 @@ void cGMRivalTimeHandler::raceFinish(int idx)
             }
         }
         cBENewPlayerInterface* player = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
-        int n = player->getHumanRider(0);
+        int n = player->getHumanRider(false);
         cGameModeMan* gm = cGameModeHandler_pManager;
         gm->bAreResultsLocked = 1;
         gm->sortTimes(10);
@@ -2265,18 +2265,18 @@ void cGMRivalPointHandler::init()
     cleanRiderRanksPoints();
     if (cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_MULTIPLAYER) {
         cGameModeHandler_pManager->iNumberAI = 0;
-        int firstHuman = player->getHumanRider(0);
-        int secondHuman = player->getHumanRider(1);
+        int firstHuman = player->getHumanRider(false);
+        int secondHuman = player->getHumanRider(true);
         cGameModeHandler_pManager->iCharacters[firstHuman] = player->getRiderCharID(firstHuman);
         cGameModeHandler_pManager->iCheatCharacters[firstHuman] = player->getRiderCheatCharID(firstHuman);
         cGameModeHandler_pManager->iCharacters[secondHuman] = player->getRiderCharID(secondHuman);
         cGameModeHandler_pManager->iCheatCharacters[secondHuman] = player->getRiderCheatCharID(secondHuman);
     } else {
         memset(cGameModeHandler_pManager->iCharacters, -1, 40);
-        int humanRider = player->getHumanRider(0);
-        cGameModeHandler_pManager->iCharacters[humanRider] = player->getRiderCharID(player->getHumanRider(0));
-        cGameModeHandler_pManager->iCharacters[player->getHumanRider(0) + 1] = race->getRival();
-        cGameModeHandler_pManager->iCheatCharacters[player->getHumanRider(0) + 1] = 0;
+        int humanRider = player->getHumanRider(false);
+        cGameModeHandler_pManager->iCharacters[humanRider] = player->getRiderCharID(player->getHumanRider(false));
+        cGameModeHandler_pManager->iCharacters[player->getHumanRider(false) + 1] = race->getRival();
+        cGameModeHandler_pManager->iCheatCharacters[player->getHumanRider(false) + 1] = 0;
     }
     PC_HOOK(freestyle_jam, cGameModeHandler_pManager); // PC: Untracked's Freestyle, the jam's time limit (pc/tracks)
     PC_HOOK(career_coop_rivals, cGameModeHandler_pManager); // PC: co-op: the rival pair, a duel (pc/ctm)
@@ -2337,7 +2337,7 @@ void cGMRivalPointHandler::raceFinish(int idx)
             }
         }
         cBENewPlayerInterface* player = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
-        int n = player->getHumanRider(0);
+        int n = player->getHumanRider(false);
         cGameModeMan* gm = cGameModeHandler_pManager;
         gm->bAreResultsLocked = 1;
         gm->sortScores(2);
@@ -2413,8 +2413,8 @@ void cGMPointHandler::init()
     gm3->uiTimeLimit = heatTimeLimit * 60;
     cleanRiderRanksPoints();
     memset(cGameModeHandler_pManager->iCharacters, -1, 40);
-    int humanRider = player->getHumanRider(0);
-    cGameModeHandler_pManager->iCharacters[humanRider] = player->getRiderCharID(player->getHumanRider(0));
+    int humanRider = player->getHumanRider(false);
+    cGameModeHandler_pManager->iCharacters[humanRider] = player->getRiderCharID(player->getHumanRider(false));
     cGameModeMan* gm4 = cGameModeHandler_pManager;
     gm4->unk_80 = 0;
     gm4->bIsEventDone = 0;
@@ -2540,7 +2540,7 @@ extern "C" void cGMDebugHandler_init(cGameModeHandler* self)
     gm->bIsLastHeat = 1;
     gm->iNumberAI = cBENewRaceInterface_newRace.iNumberAI;
     gm->iSimAI = 0;
-    int humanRider = player->getHumanRider(0);
+    int humanRider = player->getHumanRider(false);
     int ch = player->getRiderCharID(humanRider);
     int arr[10];
     for (int i = 0; i < 10; i++) {

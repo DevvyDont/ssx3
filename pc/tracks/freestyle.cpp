@@ -69,7 +69,7 @@
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void cUIState_hideObjSafe(void* self, char* name);
 extern "C" void cUIState_showObjSafe(void* self, char* name);
-extern "C" int cBENewPlayerInterface_getHumanRider(void* iface, int a1);
+extern "C" int cBENewPlayerInterface_getHumanRider(void* iface, bool a1);
 extern "C" void free(void* p);                         // not <stdlib.h> (common.h's ulong)
 extern int cGameModeMan_iRanking[];
 extern char str_gold[];         // the results' medal icons and help text (cOVState_FINAL_STANDINGS)
@@ -497,7 +497,7 @@ extern "C" void PcHook_freestyle_results_medal(struct cUIState* state)
     if (!state || (!PcFreestyleStandalone() && !PcFreestyleJam()))
         return;
     const PcPackTrack* t = PcPacksPicked(0);
-    const int human = cBENewPlayerInterface_getHumanRider(cBE::getBE()->getInterface(1), 0);
+    const int human = cBENewPlayerInterface_getHumanRider(cBE::getBE()->getInterface(1), false);
     if (!t || human < 0 || human > 1)
         return;
     const unsigned int score = cGameModeMan::uiFinalScores[human];

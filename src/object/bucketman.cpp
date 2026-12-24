@@ -298,9 +298,9 @@ INCLUDE_ASM("object/bucketman", cBucketMan_next__FP10cBucketManPvi);
  * @param index  bucket index
  * @return the next node, or 0
  */
-void* cBucketMan::next(void* vnode, int index)
+void* cBucketMan::next(cObjNode* vnode, int index)
 {
-    cObjNode* node = (cObjNode*)vnode;
+    cObjNode* node = vnode;
     tBucketHeader* bucket = &Buckets[index];
     void* nextNode = node->Next;
     return (nextNode == (void*)(&bucket->Tail)) ? 0 : nextNode;
@@ -457,7 +457,7 @@ INCLUDE_ASM("object/bucketman", cBucketMan_purgeBucket1);
  * @param index  the bucket number
  * @param key  the section id whose nodes are deleted
  */
-void cBucketMan::purgeBucket1(int index, int key)
+void cBucketMan::purgeBucket1(int index, unsigned int key)
 {
     cObjNode* node = (cObjNode*)first(index);
     while (((void*)node) != 0) {

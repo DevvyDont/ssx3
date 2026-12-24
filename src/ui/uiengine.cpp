@@ -196,7 +196,7 @@ void* cUIEngine::addScreenByHashName(cUIState* owner, unsigned int hash, void* s
 #endif /* RETAIL_VTABLES */
     }
     ((cUIScreen*)screen)->setData((tUIScreenHeader*)data);
-    owner->addScreen((cListNode*)screen);
+    owner->addScreen((cUIScreen*)screen);
     ((cUIScreen*)screen)->createAllObjects();
     return screen;
 }
@@ -419,7 +419,7 @@ void* operator new[](unsigned int size, const char* tag, unsigned int flags, int
  * @param pShapeName  base name of the texture sheet
  * @param vdata  the UI file's texture-element block (On Tour pData)
  */
-void cUITextureBank::setData(const char* pShapeName, void* vdata)
+void cUITextureBank::setData(const char* pShapeName, char* vdata)
 {
     cUITextureBank* self = this;
     sUITexData8138* data = (sUITexData8138*)vdata;
@@ -469,7 +469,7 @@ INCLUDE_ASM("ui/uiengine", cUITextureBank_getElementByHashname);
  * @param id  hashed element name (On Tour hashname)
  * @return the element (On Tour cTextureElement), or 0
  */
-cTextureElement* cUITextureBank::getElementByHashname(int id)
+cTextureElement* cUITextureBank::getElementByHashname(unsigned int id)
 {
     int i;
     for (i = 0; i < mNumElements; i++) {
@@ -1060,7 +1060,7 @@ void cUIIcon::render2D(float x, float y)
     getSize(&size);
     size.x *= scale.x;
     size.y *= scale.y;
-    applyPivot(&pos, &size);
+    applyPivot(&pos, size);
     pos.x += x;
     pos.y += y;
     sM33_8A78 rotMat = t3mat_Identity_8a78;
@@ -1380,8 +1380,8 @@ INCLUDE_ASM("ui/uiengine", cUIListBox_setUnicodePrivate);
 void cMemMan_free(void*);
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern "C" int USTR_length(unsigned short* s);
-extern "C" void USTR_copy(unsigned short* dst, unsigned short* src);
+extern "C" int USTR_length(const unsigned short* s);
+extern "C" void USTR_copy(unsigned short* dst, const unsigned short* src);
 
 struct cUIListBox_setUnicodePrivate_sEntry {
     unsigned short* str;
@@ -1397,7 +1397,7 @@ struct cUIListBox_setUnicodePrivate_sEntry {
  * @param idx  the entry index (On Tour Index); not range-checked
  * @param str  the UTF-16 text (On Tour pUnicode)
  */
-void cUIListBox::setUnicodePrivate(unsigned char idx, unsigned short* str)
+void cUIListBox::setUnicodePrivate(unsigned char idx, const unsigned short* str)
 {
     cUIScreen* screen = mpScreen;
     cUIState* state = screen->mpState;
@@ -1458,7 +1458,7 @@ void cUIListBox::updateLocale()
                 }
             }
         }
-        setCached(1);
+        setCached(true);
     }
 }
 #endif
@@ -1548,7 +1548,7 @@ void cUIListBox::render2D(float x, float y)
         }
         sV3_9F00 size(textRect.W, mScale.y * ((float)font->MaxCharHeight * font->BaseScale.y), 0.0f);
         sV3_9F00 position(mPosition.x + x, mPosition.y + y, 0.0f);
-        applyPivot((t3Vector*)&position, (const t3Vector*)&size);
+        applyPivot((t3Vector*)&position, *(const t3Vector*)&size);
         cFont_text1(font, position.x, position.y, str);
     }
     cUILocaleInterface* loc = mpScreen->mpState->mpEngine->mpLocaleInterface;
@@ -1559,7 +1559,7 @@ void cUIListBox::render2D(float x, float y)
         sV3_9F00 position = *(sV3_9F00*)&mPosition;
         position.x += x;
         position.y += y;
-        applyPivot((t3Vector*)&position, (const t3Vector*)box);
+        applyPivot((t3Vector*)&position, *(const t3Vector*)box);
         setLayer_9F00((this));
         tBxVertex verts[5];
         unsigned int i;

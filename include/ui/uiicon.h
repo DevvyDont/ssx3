@@ -58,15 +58,15 @@ struct cUIIcon : public cUIThing {
     // Host build: the screen-less constructor; retail has only its out-of-line copy cUIIcon_cUIIcon1.
     cUIIcon();
 #endif
-    bool isTiled() __asm__("cUIIcon_isTiled");
-    void setTiled(int tiled) __asm__("cUIIcon_setTiled");
-    bool isIconFlip() __asm__("cUIIcon_isIconFlip");
-    void setIconFlip(int enable) __asm__("cUIIcon_setIconFlip");
-    bool isIconRotate() __asm__("cUIIcon_isIconRotate");
-    void setIconRotate(int enable) __asm__("cUIIcon_setIconRotate");
-    const cTextureElement* getElement() __asm__("cUIIcon_getElement");
+    bool isTiled() const __asm__("cUIIcon_isTiled");
+    void setTiled(bool tiled) __asm__("cUIIcon_setTiled");
+    bool isIconFlip() const __asm__("cUIIcon_isIconFlip");
+    void setIconFlip(bool enable) __asm__("cUIIcon_setIconFlip");
+    bool isIconRotate() const __asm__("cUIIcon_isIconRotate");
+    void setIconRotate(bool enable) __asm__("cUIIcon_setIconRotate");
+    const cTextureElement* getElement() const __asm__("cUIIcon_getElement");
     void setElement(const cTextureElement* textureElem) __asm__("cUIIcon_setElement");
-    int getTexture() __asm__("cUIIcon_getTexture");
+    int getTexture() const __asm__("cUIIcon_getTexture");
     void setTexture(int textureId) __asm__("cUIIcon_setTexture");
     t2Vector getTileUV() __asm__("cUIIcon_getTileUV");
     void setTileUV(t2Vector uv) __asm__("cUIIcon_setTileUV");

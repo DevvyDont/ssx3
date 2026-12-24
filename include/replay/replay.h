@@ -99,7 +99,7 @@ struct cReplayHighlight {
     void begin(cReplayFrame* frame, const tRiderStats* stats) __asm__("cReplayHighlight_begin");
     void end() __asm__("cReplayHighlight_end__FPv");
     void cancel() __asm__("cReplayHighlight_cancel");
-    bool setRanking(const tRiderStats* stats, int mode) __asm__("cReplayHighlight_setRanking");
+    bool setRanking(const tRiderStats* stats, bool mode) __asm__("cReplayHighlight_setRanking");
     void reset() __asm__("cReplayHighlight_reset");
     ~cReplayHighlight() {}  // [O]; [R] cReplay's destructor runs its (empty) loop over Highlight[2]
 };
@@ -264,22 +264,22 @@ struct cReplay {
     void pushReplaySaveFrame() __asm__("cReplay_pushReplaySaveFrame");
     void popReplaySaveFrame() __asm__("cReplay_popReplaySaveFrame");
     void setReplayPadNum(int val) __asm__("cReplay_setReplayPadNum__FPvi");
-    void startReplay(void* frame, int instantReplay, int autoReplay) __asm__("cReplay_startReplay");
+    void startReplay(cReplayFrame* frame, bool instantReplay, bool autoReplay) __asm__("cReplay_startReplay");
     void stopReplay() __asm__("cReplay_stopReplay");
     void endReplay() __asm__("cReplay_endReplay");
     void processInput() __asm__("cReplay_processInput");
     void addReplayFrame(void* frame) __asm__("cReplay_addReplayFrame__FPv");
     void* saveReplayFrame(tReplayFrameType* src) __asm__("cReplay_saveReplayFrame");
-    void saveFrame(cBxReplayFrame* stream) __asm__("cReplay_saveFrame");
-    void saveBucket(cBxReplayFrame* data, int bucket) __asm__("cReplay_saveBucket");
-    void saveDeadBucket(cBxReplayFrame* data) __asm__("cReplay_saveDeadBucket");
+    void saveFrame(cReplayFramePtr* stream) __asm__("cReplay_saveFrame");
+    void saveBucket(cReplayFramePtr* data, int bucket) __asm__("cReplay_saveBucket");
+    void saveDeadBucket(cReplayFramePtr* data) __asm__("cReplay_saveDeadBucket");
     void restoreReplayFrame(void* frame) __asm__("cReplay_restoreReplayFrame");
-    void restoreFrame1(cBxReplayFrame* stream) __asm__("cReplay_restoreFrame1");
-    void restoreFrame(cBxReplayFrame* stream) __asm__("cReplay_restoreFrame");
-    void restoreBucket(int bucket, cBxReplayFrame* stream) __asm__("cReplay_restoreBucket");
+    void restoreFrame1(cReplayFrame* stream) __asm__("cReplay_restoreFrame1");
+    void restoreFrame(cReplayFramePtr* stream) __asm__("cReplay_restoreFrame");
+    void restoreBucket(int bucket, cReplayFramePtr* stream) __asm__("cReplay_restoreBucket");
     void applyBucket(int bucket) __asm__("cReplay_applyBucket");
-    void restoreObject(int bucket, cBxReplayFrame* stream) __asm__("cReplay_restoreObject");
-    void restoreDeadBucket(cBxReplayFrame* stream) __asm__("cReplay_restoreDeadBucket");
+    void restoreObject(int bucket, cReplayFramePtr* stream) __asm__("cReplay_restoreObject");
+    void restoreDeadBucket(cReplayFramePtr* stream) __asm__("cReplay_restoreDeadBucket");
     void* findFrame(int tick) __asm__("cReplay_findFrame__FPv");
     void* findNextFrame(int tick) __asm__("cReplay_findNextFrame");
     void* findPrevFrame(int tick) __asm__("cReplay_findPrevFrame");
@@ -287,16 +287,16 @@ struct cReplay {
     void nextFrame() __asm__("cReplay_nextFrame");
     void prevFrame() __asm__("cReplay_prevFrame");
     void* addCache() __asm__("cReplay_addCache");
-    void removeCache(void* pCache) __asm__("cReplay_removeCache");
+    void removeCache(cReplayCache* pCache) __asm__("cReplay_removeCache");
     void* allocReplayFrame() __asm__("cReplay_allocReplayFrame");
     void freeOneReplayFrame() __asm__("cReplay_freeOneReplayFrame");
-    void freeReplayFrame(void* node) __asm__("cReplay_freeReplayFrame");
-    int isPauseAI() __asm__("cReplay_isPauseAI");
-    void rewind(void* frame) __asm__("cReplay_rewind");
+    void freeReplayFrame(cReplayFrame* node) __asm__("cReplay_freeReplayFrame");
+    int isPauseAI() const __asm__("cReplay_isPauseAI");
+    void rewind(cReplayFrame* frame) __asm__("cReplay_rewind");
     void lastFrame() __asm__("cReplay_lastFrame");
-    void stepFrame(int reset) __asm__("cReplay_stepFrame");
+    void stepFrame(bool reset) __asm__("cReplay_stepFrame");
     void purgeIdleFrames() __asm__("cReplay_purgeIdleFrames");
-    void endMarkInstantReplay(const tRiderStats* stats, int land) __asm__("cReplay_endMarkInstantReplay");
+    void endMarkInstantReplay(const tRiderStats* stats, bool land) __asm__("cReplay_endMarkInstantReplay");
     void startInstantReplay() __asm__("cReplay_startInstantReplay");
     void stopInstantReplay() __asm__("cReplay_stopInstantReplay");
     void startAutoReplay() __asm__("cReplay_startAutoReplay");
@@ -311,17 +311,17 @@ struct cReplay {
     void eventWScript(int key, int mode) __asm__("cReplay_eventWScript");
     void eventChapter(int key, int bit) __asm__("cReplay_eventChapter");
     void beginMarkHighlight(int playerId, const tRiderStats* stats) __asm__("cReplay_beginMarkHighlight");
-    int countHighlights(int i, int positive) __asm__("cReplay_countHighlights");
-    int maxHighlights(int land) __asm__("cReplay_maxHighlights");
-    void endMarkHighlight(int playerId, const tRiderStats* stats, int positive) __asm__("cReplay_endMarkHighlight");
+    int countHighlights(int i, bool positive) const __asm__("cReplay_countHighlights");
+    int maxHighlights(bool land) const __asm__("cReplay_maxHighlights");
+    void endMarkHighlight(int playerId, const tRiderStats* stats, bool positive) __asm__("cReplay_endMarkHighlight");
     void cancelMarkHighlight(int i) __asm__("cReplay_cancelMarkHighlight");
     void cancelMarkHighlights() __asm__("cReplay_cancelMarkHighlights");
     void initSave() __asm__("cReplay_initSave");
     void allocSaveSpace() __asm__("cReplay_allocSaveSpace");
     void* purgeSaveSpace() __asm__("cReplay_purgeSaveSpace");
     void writeBuffered() __asm__("cReplay_writeBuffered");
-    void writeSetup(signed char* data, int size) __asm__("cReplay_writeSetup");
-    bool getSaveData(char** block, int* size) __asm__("cReplay_getSaveData");
+    void writeSetup(char* data, int size) __asm__("cReplay_writeSetup");
+    bool getSaveData(char** block, int& size) __asm__("cReplay_getSaveData");
     void writeHeaderStart() __asm__("cReplay_writeHeaderStart");
     void writeHeader() __asm__("cReplay_writeHeader");
     int writeFrameCount() __asm__("cReplay_writeFrameCount");
@@ -341,8 +341,9 @@ struct cReplay {
     void* purgeSave() __asm__("cReplay_purgeSave__FPv");
     void initLoad() __asm__("cReplay_initLoad__FPv");
     void purgeLoad() __asm__("cReplay_purgeLoad__FPv");
-    cReplayFrame* compareHighlights(int i, cReplayFrame* best, int positive) __asm__("cReplay_compareHighlights");
-    bool updateInput(int debug) __asm__("cReplay_updateInput");
+    cReplayFrame* compareHighlights(int i, cReplayFrame* best, bool positive) const
+        __asm__("cReplay_compareHighlights");
+    bool updateInput(bool debug) __asm__("cReplay_updateInput");
     void saveFrame1(cReplayFrame* out, tReplayFrameType* src) __asm__("cReplay_saveFrame1");
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).

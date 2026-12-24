@@ -45,7 +45,7 @@ struct cUISlider : public cUIThing {
     // Host build: the screen-less constructor; retail has only its out-of-line copy cUISlider_cUISlider1.
     cUISlider();
 #endif
-    int getValue() __asm__("cUISlider_getValue");
+    int getValue() const __asm__("cUISlider_getValue");
     void setValue(int value) __asm__("cUISlider_setValue");
     void setNumValues(int numValues) __asm__("cUISlider_setNumValues");
     void setBackgroundObject(cUIThing* background) __asm__("cUISlider_setBackgroundObject");

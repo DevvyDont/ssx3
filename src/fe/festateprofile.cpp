@@ -457,11 +457,11 @@ void cFEStateProfileLoad::displayOn()
                 widget->setVisible(0);
             }
         }
-        if (checkNextAvailableDevice(mp, mp->mSelectedDevice, 1) == cFEMemCard::kNoNextDevice)
+        if (checkNextAvailableDevice(mp, mp->mSelectedDevice, true) == cFEMemCard::kNoNextDevice)
             getText_F2B8(this, "arrw_left")->setVisible(0);
         else
             getText_F2B8(this, "arrw_left")->setVisible(1);
-        if (checkNextAvailableDevice(mp, mp->mSelectedDevice, 0) == cFEMemCard::kNoNextDevice)
+        if (checkNextAvailableDevice(mp, mp->mSelectedDevice, false) == cFEMemCard::kNoNextDevice)
             getText_F2B8(this, "arrw_right")->setVisible(0);
         else
             getText_F2B8(this, "arrw_right")->setVisible(1);
@@ -599,7 +599,7 @@ void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __a
 void cFEStateProfileLoad::startSave()
 {
     if (mMainButtonActive != 0) {
-        ((cMCOverlayManager*)SSXApp->getMCManager())->writeSetFileType(1, mPlayerIdx);
+        ((cMCOverlayManager*)SSXApp->getMCManager())->writeSetFileType(kMCFileType_Profile, mPlayerIdx);
         mState = 3;
         mIsProcessing = 1;
         mIsSavePressed = 1;
@@ -607,7 +607,7 @@ void cFEStateProfileLoad::startSave()
             mPopupType = 22;
             unsigned short* buf = (unsigned short*)operator_new_tag(1600, "Temp String", 0x100, 0);
             cMCOverlayManager_GetMessage(SSXApp->getMCManager(), buf, 800);
-            getPopup(buf, 1, 1, 0, 0, 1);
+            getPopup(buf, true, true, 0, false, true);
             mIsStatusPopupOn = 1;
             if (buf != 0) {
                 cMemMan_free(buf);
@@ -719,19 +719,19 @@ void cFEStateProfileLoad::onWidgetEvent(cUIThing* item, unsigned int event)
                     self->mpKeyboard = kb;
                     kb->miCurrentKey = 55;
                     self->mpKeyboard->setMaxCharacters(8);
-                    self->mpKeyboard->setIncludeKey(75, 1, 2);
+                    self->mpKeyboard->setIncludeKey(75, 1, eKeyStateType_Both);
                     self->mpKeyboard->mbDisableForFirst = 1;
                     self->mpKeyboard->setDisableShiftNumbers(1);
-                    self->mpKeyboard->setIncludeKey(0xE, 0, 2);
-                    self->mpKeyboard->setIncludeKey(39, 0, 2);
-                    self->mpKeyboard->setIncludeKey(40, 0, 2);
-                    self->mpKeyboard->setIncludeKey(52, 0, 2);
-                    self->mpKeyboard->setIncludeKey(26, 0, 2);
-                    self->mpKeyboard->setIncludeKey(25, 0, 2);
-                    self->mpKeyboard->setIncludeKey(53, 0, 2);
-                    self->mpKeyboard->setIncludeKey(0x40, 0, 2);
-                    self->mpKeyboard->setIncludeKey(65, 0, 2);
-                    self->mpKeyboard->setIncludeKey(66, 0, 2);
+                    self->mpKeyboard->setIncludeKey(0xE, 0, eKeyStateType_Both);
+                    self->mpKeyboard->setIncludeKey(39, 0, eKeyStateType_Both);
+                    self->mpKeyboard->setIncludeKey(40, 0, eKeyStateType_Both);
+                    self->mpKeyboard->setIncludeKey(52, 0, eKeyStateType_Both);
+                    self->mpKeyboard->setIncludeKey(26, 0, eKeyStateType_Both);
+                    self->mpKeyboard->setIncludeKey(25, 0, eKeyStateType_Both);
+                    self->mpKeyboard->setIncludeKey(53, 0, eKeyStateType_Both);
+                    self->mpKeyboard->setIncludeKey(0x40, 0, eKeyStateType_Both);
+                    self->mpKeyboard->setIncludeKey(65, 0, eKeyStateType_Both);
+                    self->mpKeyboard->setIncludeKey(66, 0, eKeyStateType_Both);
                     self->mpKeyboard->setMinCharacters(1);
                 }
                 self->mpKeyboard->setStatic(GetText_K18FD90("kT_KEYUserName"));
@@ -745,7 +745,7 @@ void cFEStateProfileLoad::onWidgetEvent(cUIThing* item, unsigned int event)
             break;
         case cFEStateProfileLoad::kScreenActionLoad:
             if (self->mMainButtonActive != 0) {
-                mp->readSetFileType(1);
+                mp->readSetFileType(kMCFileType_Profile);
                 self->confirmLoad();
             }
             break;

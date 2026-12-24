@@ -241,7 +241,7 @@ INCLUDE_ASM("fe/festatestore", cFEStateUberTrick_onGainTransition);
  * @param on  non-zero to refill the trick list
  * @return 0
  */
-bool cFEStateUberTrick::onGainTransition(int on)
+bool cFEStateUberTrick::onGainTransition(bool on)
 {
     if (on != 0) {
         updateTrickMenu();
@@ -357,7 +357,7 @@ void cFEStateUberTrick::onUpdate()
             cRiderAnimBase* anim = rider->mpRiderAnim;
             if (anim != 0) {
                 anim->reset();
-                anim->play(436, 0, -1.0f);
+                anim->play(436, false, -1.0f);
             }
             t4VectorXYZW pos;
             tPose xf;
@@ -675,7 +675,7 @@ void cFEStateUberTrick::onWidgetEvent(cUIThing* item, unsigned int msg)
                 tBEUber* tbl = cBEBAGTInterface_getUberVariants(pi, mUserNum, ai, &n);
                 if (mbModelVisible != 0) {
                     cFERider* feRider = SSXApp->RealFE->mRiderManager.getHuman1(mUserNum);
-                    feRider->mpRiderAnim->play(tbl[bi].anim, 0, -1.0f);
+                    feRider->mpRiderAnim->play(tbl[bi].anim, false, -1.0f);
                 }
             }
         }

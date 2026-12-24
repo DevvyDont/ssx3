@@ -103,14 +103,14 @@ static inline float Atan2_0348(float y, float x)
  * @param target  the point to steer towards
  * @return the turn amount, -0.98 to 0.98
  */
-float cComputer::calcTurn(t4Vector* target)
+float cComputer::calcTurn(const t4Vector& target)
 {
     t4Vector up = *(&mMatrix.row[2]);
     if (up.z <= 0.0f)
         up = t4vect_ZAxis_v0348;
     t4Vector fwd = *getVelocity();
     t4Vector side = Vec3Cross(fwd, up);
-    t4Vector toTarget = Vec4Sub(*target, *getPosition());
+    t4Vector toTarget = Vec4Sub(target, *getPosition());
     toTarget.z = 0.0f;
     toTarget = Vec4Normalize(toTarget);
     toTarget = Vec4Normalize(Vec4Sub(toTarget, Vec4Scale(up, Vec4Dot(toTarget, up))));
@@ -193,8 +193,8 @@ void cComputer::followPathCruise(tCruiseCmd* cruiseCmd)
     int y;
     int below, toPipe, toRail, isSpin, isFlip;
     int z;
-    cruiseCmd->CruiseTurn = (int)(calcTurn(&targetPos) * 31.0f);
-    if (checkForSpeedZone(&mDesiredSpeed, &x)) {
+    cruiseCmd->CruiseTurn = (int)(calcTurn(targetPos) * 31.0f);
+    if (checkForSpeedZone(mDesiredSpeed, &x)) {
         float sp = mDesiredSpeed;
         float len = Vec4Length(mVelocity);
         if (sp + 138.8889f < len) {
@@ -202,9 +202,9 @@ void cComputer::followPathCruise(tCruiseCmd* cruiseCmd)
                 cruiseCmd->CruiseBrake = 0x1F;
         } else if (len < sp - 138.8889f) {
             if (x)
-                setupRecklessCrouch(cruiseCmd);
+                setupRecklessCrouch(*cruiseCmd);
             else
-                setupCrouch(cruiseCmd);
+                setupCrouch(*cruiseCmd);
         }
     } else if (checkForBoardPress(&y)) {
         float turnSign = 1.0f;
@@ -227,7 +227,7 @@ void cComputer::followPathCruise(tCruiseCmd* cruiseCmd)
         cRider* rider = this;
         if (rider->BoostPowerBar >= 0.9f && rider->mUberTimer > 0.0f && mRiderDifficulty > 50.0f)
             cruiseCmd->BoostHeld = 1;
-        setupCrouch(cruiseCmd);
+        setupCrouch(*cruiseCmd);
     }
     // Retail reaches mDesiredSpeed and mTargetID below through the cComputerState base at +0xDF0.
     cComputerState* state = (cComputerState*)&mDesiredSpeed;
@@ -269,14 +269,14 @@ extern "C" void cComputer_followPathCruise(void*, void*);
 void cComputer::jumpSetupCruise(tCruiseCmd* cmd)
 {
     int below, toPipe, toRail, isSpin, isFlip;
-    if (!checkForJumpEvent((float*)(&mDesiredSpeed), &below, &toPipe, &toRail, &isSpin, &isFlip)) {
+    if (!checkForJumpEvent(mDesiredSpeed, &below, &toPipe, &toRail, &isSpin, &isFlip)) {
         cruiseLogic = cComputer_mCruiseLogic[1];
         mCruiseLogicID = 1;
         followPathCruise(cmd);
         return;
     }
     t4Vector targetPos = calculateTargetPos();
-    float steer = calcTurn(&targetPos);
+    float steer = calcTurn(targetPos);
     cmd->CruiseTurn = (int)(steer * 31.0f);
     cRider* rider = this;
     float len = Vec4Length(*(&rider->mVelocity));
@@ -288,7 +288,7 @@ void cComputer::jumpSetupCruise(tCruiseCmd* cmd)
     }
     float sp = mDesiredSpeed;
     if (len < sp - 138.8889f) {
-        setupRecklessCrouch(cmd);
+        setupRecklessCrouch(*cmd);
         return;
     }
     if (sp + 138.8889f < len)
@@ -350,7 +350,7 @@ void cComputer::attackTargetCruise(tCruiseCmd* cmd)
     float steer;
     if (absAng > behindAng) {
         t4Vector pathPos = calculateTargetPos();
-        steer = calcTurn(&pathPos);
+        steer = calcTurn(pathPos);
         if (Rec_0B90(this)->mDistance > 200.0f && hisSpd < mySpd)
             cmd->CruiseBrake = 0x1F;
     } else {
@@ -358,15 +358,15 @@ void cComputer::attackTargetCruise(tCruiseCmd* cmd)
         t4Vector aimPos = Vec4AddNoClobber(*tgt->getPosition(), Vec4ScaleNoClobber(tgtDir, 300.0f));
         if (absAng < wideAng) {
             if (absAng < narrowAng)
-                setupRecklessCrouch(cmd);
+                setupRecklessCrouch(*cmd);
             else
-                setupCrouch(cmd);
+                setupCrouch(*cmd);
         } else if (mySpd < hisSpd) {
-            setupCrouch(cmd);
+            setupCrouch(*cmd);
         } else if (hisSpd < mySpd) {
             cmd->CruiseBrake = 0x1F;
         }
-        steer = calcTurn(&aimPos);
+        steer = calcTurn(aimPos);
     }
     cmd->CruiseTurn = (int)(steer * 31.0f);
     z = 1;
@@ -436,11 +436,11 @@ void cComputer::avoidTargetCruise(tCruiseCmd* cmd)
     float steer = 0.0f;
     if (AbsF(ang) > deg2rad(90.0f)) {
         t4Vector targetPos = calculateTargetPos();
-        steer = calcTurn(&targetPos);
+        steer = calcTurn(targetPos);
         if (mySpd < hisSpd)
-            setupRecklessCrouch(cmd);
+            setupRecklessCrouch(*cmd);
         else
-            setupCrouch(cmd);
+            setupCrouch(*cmd);
     } else {
         float targetDist = Rec_0F88(this)->mDistance;
         float lim;
@@ -453,14 +453,14 @@ void cComputer::avoidTargetCruise(tCruiseCmd* cmd)
         }
         if (AbsF(ang) > lim || mySpd <= hisSpd) {
             t4Vector targetPos = calculateTargetPos();
-            steer = calcTurn(&targetPos);
-            setupCrouch(cmd);
+            steer = calcTurn(targetPos);
+            setupCrouch(*cmd);
         } else if (tgt->isComputer()) {
             if (tgt->AIPath == AIPath)
-                checkAIPathSwitch(0);
+                checkAIPathSwitch(false);
             t4Vector targetPos = calculateTargetPos();
-            steer = calcTurn(&targetPos);
-            setupCrouch(cmd);
+            steer = calcTurn(targetPos);
+            setupCrouch(*cmd);
         }
     }
     cmd->CruiseTurn = (int)(steer * 31.0f);

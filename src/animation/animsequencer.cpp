@@ -64,7 +64,7 @@ extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, in
  * @param key  the trigger's event id (On Tour id)
  * @param weight  the time it fires at (On Tour time); the current name is misleading
  */
-void cAnimSequence::addTrigger(int key, float weight)
+void cAnimSequence::addTrigger(float weight, int key)
 {
     tTrigger* n = (tTrigger*)cMemMan_alloc(0x10, "AnimTrigger", 0x20000000, 0);
     tTrigger* old = Triggers;
@@ -1082,7 +1082,7 @@ struct sMdfHeader {
  * @param name  part name to look for
  * @return the model part, or 0 if no part has that name
  */
-void* cMdfArchive::getModelPart(const char* name)
+void* cMdfArchive::getModelPart(const char* name) const
 {
     for (int i = 0; i < ((sMdfHeader*)ArchiveHeader)->count; i++)
     {

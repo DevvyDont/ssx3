@@ -59,7 +59,7 @@ struct cWorldPainterSection {
                                     //       load(pData) stores pData, resolve relocates it, queryPosition/render read it
 
     // Methods bound to their retail symbols by asm labels.
-    void load1(int sectionId, tWPHeader* wpData) __asm__("cWorldPainterSection_load1");
+    void load1(unsigned int sectionId, tWPHeader* wpData) __asm__("cWorldPainterSection_load1");
     void unload() __asm__("cWorldPainterSection_unload");
     void resolve() __asm__("cWorldPainterSection_resolve");
     void update() __asm__("cWorldPainterSection_update");
@@ -99,9 +99,9 @@ struct cWorldPainterMan {
     // Methods bound to their retail symbols by asm labels.
     void init(int n) __asm__("cWorldPainterMan_init");
     void update() __asm__("cWorldPainterMan_update");
-    void load(int sectionId, const cBXString& fileName) __asm__("cWorldPainterMan_load");
-    void load1(int sectionId, tWPHeader* wpData) __asm__("cWorldPainterMan_load1");
-    void render1(cQuadTree* tree, tQuadTreeNode* node, tBxVertex* verts, t4Vector* lo, t4Vector* hi)
+    void load(unsigned int sectionId, const cBXString& fileName) __asm__("cWorldPainterMan_load");
+    void load1(unsigned int sectionId, tWPHeader* wpData) __asm__("cWorldPainterMan_load1");
+    void render1(cQuadTree* tree, const tQuadTreeNode* node, tBxVertex* verts, t4Vector& lo, t4Vector& hi)
         __asm__("cWorldPainterMan_render1");
     static void reset() __asm__("cWorldPainterMan_reset__FPv");
     tWorldPainterQuery* getQuery(const tWorldPainterRegionType& type)

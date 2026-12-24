@@ -77,9 +77,9 @@ struct cScriptObjRider : public cScriptEntity, public cScriptObject {
     virtual int GetNumScriptEntities() __asm__("cScriptObjRider_GetNumScriptEntities");         // cScriptObject 6
     virtual cScriptEntity* GetScriptEntity(int index) __asm__("cScriptObjRider_GetScriptEntity"); // cScriptObject 7
     t4Matrix* GetBaseTransform() __asm__("cScriptObjRider_GetBaseTransform");
-    void ScriptAnimIDToGameAnimInfo(int scriptAnimId, void* gameAnimIndex, void* gameAnimBankId)
+    void ScriptAnimIDToGameAnimInfo(int scriptAnimId, int& gameAnimIndex, int& gameAnimBankId)
         __asm__("cScriptObjRider_ScriptAnimIDToGameAnimInfo__FPviT0T0");
-    void ScriptSoundIDToGameSoundInfo(int scriptSoundId, void* gameSoundIndex, void* gameSoundBankId)
+    void ScriptSoundIDToGameSoundInfo(int scriptSoundId, int& gameSoundIndex, int& gameSoundBankId)
         __asm__("cScriptObjRider_ScriptSoundIDToGameSoundInfo__FPviT0T0");
     bool IsSuitableRole(cRider* rider, int id, cScriptPlayerMain* playerMain) __asm__("cScriptObjRider_IsSuitableRole");
     float GetBaseRotX() __asm__("cScriptObjRider_GetBaseRotX");

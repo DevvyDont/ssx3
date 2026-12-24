@@ -20,8 +20,8 @@ struct cUIStateStack {
     cList mExplicitStack;           // 0x01C [O]
 
     // Methods bound to their retail symbols by asm labels.
-    bool enableState(signed char id) __asm__("cUIStateStack_enableState");
-    bool checkForState(signed char id) __asm__("cUIStateStack_checkForState");
+    bool enableState(char id) __asm__("cUIStateStack_enableState");
+    bool checkForState(char id) __asm__("cUIStateStack_checkForState");
     void render2D() __asm__("cUIStateStack_render2D");
     int updateLoop() __asm__("cUIStateStack_updateLoop");
     void update() __asm__("cUIStateStack_update");
@@ -30,12 +30,12 @@ struct cUIStateStack {
     void pushExplicit(cUIState* state) __asm__("cUIStateStack_pushExplicit");
     void push(cUIState* pPushState) __asm__("cUIStateStack_push");
     void pushPopup(cUIState* pPushState) __asm__("cUIStateStack_pushPopup");
-    void pushSpecial(cUIState* pPushState, int bEnable, int bDestroyCurrent) __asm__("cUIStateStack_pushSpecial");
+    void pushSpecial(cUIState* pPushState, bool bEnable, bool bDestroyCurrent) __asm__("cUIStateStack_pushSpecial");
     void pushCheck(cUIState* pPushState) __asm__("cUIStateStack_pushCheck");
-    void setVisibleToChain(cUIState* state, int on, int last) __asm__("cUIStateStack_setVisibleToChain");
+    void setVisibleToChain(cUIState* state, bool on, bool last) __asm__("cUIStateStack_setVisibleToChain");
     void purgeNormalStates() __asm__("cUIStateStack_purgeNormalStates");
     void destroyStates() __asm__("cUIStateStack_destroyStates");
-    void* findState(int id) __asm__("cUIStateStack_findState");
+    void* findState(unsigned int id) __asm__("cUIStateStack_findState");
     void* getCurrentState() __asm__("cUIStateStack_getCurrentState");
     void* getTopState() __asm__("cUIStateStack_getTopState");
     void render3D() __asm__("cUIStateStack_render3D__FPv");

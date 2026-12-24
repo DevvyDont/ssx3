@@ -124,7 +124,7 @@ extern char gPaths[];
  * @param on  nonzero when the transition starts; 0 does nothing
  * @return always 0
  */
-bool cOVState_MAP::onGainTransition(int on)
+bool cOVState_MAP::onGainTransition(bool on)
 {
     if (on != 0) {
         int i = 0;
@@ -278,8 +278,8 @@ INCLUDE_ASM("fe/ovstatemap", cOVState_MAP_onWidgetEvent);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern "C" void cOVState_MAP_setWidgetHiliteColor(cOVState_MAP* self, cUIText* obj, int on);
-extern "C" void cOVState_MAP_setWidgetUnHiliteColor(cOVState_MAP* self, cUIText* obj, int on);
+extern "C" void cOVState_MAP_setWidgetHiliteColor(cOVState_MAP* self, cUIText* obj, bool on);
+extern "C" void cOVState_MAP_setWidgetUnHiliteColor(cOVState_MAP* self, cUIText* obj, bool on);
 extern int cPauseState_StackIdx;
 extern int cPauseState_Flags;
 extern int cOVStateManager_mStatus;
@@ -350,7 +350,7 @@ void cOVState_MAP::onWidgetEvent(cUIThing* pWidget, unsigned int Event)
         break;
     case cUIState::kONGAINFOCUS:
         if (mSessionPopupActive != 0) {
-            setWidgetHiliteColor((cUIText*)pWidget, 1);
+            setWidgetHiliteColor((cUIText*)pWidget, true);
             if (pWidget->mMiscData == 0) {
                 showObjSafe("ConfirmMenu_Yes_x");
                 hideObjSafe("ConfirmMenu_No_x");
@@ -370,7 +370,7 @@ void cOVState_MAP::onWidgetEvent(cUIThing* pWidget, unsigned int Event)
         break;
     case cUIState::kONLOSEFOCUS:
         if (mSessionPopupActive != 0) {
-            setWidgetUnHiliteColor((cUIText*)pWidget, 1);
+            setWidgetUnHiliteColor((cUIText*)pWidget, true);
         }
         break;
     case cUIState::kONOPTION:
@@ -414,7 +414,7 @@ void cOVState_MAP::setupMapPic()
     void* iface = cBE::getBE()->getInterface(0);
     cFEAsyncManager* mgr = SSXApp->mFEAsyncManager;
     mgr->UnloadFEAsyncFile(mFEAsyncMapFileIndex);
-    mgr->LoadLocationPic(*cBENewRaceInterface_getLocation(iface), mFEAsyncMapFileIndex, 1);
+    mgr->LoadLocationPic(*cBENewRaceInterface_getLocation(iface), mFEAsyncMapFileIndex, true);
     mMapTextureSet = 0;
 }
 #endif
@@ -632,7 +632,7 @@ extern char kMAPCOLOR_HIGHLIGHTED_LOCKED[];
  * @param obj  the text widget
  * @param on   nonzero when the entry is unlocked
  */
-void cOVState_MAP::setWidgetHiliteColor(cUIText* obj, int on)
+void cOVState_MAP::setWidgetHiliteColor(cUIText* obj, bool on)
 {
     if (on != 0) {
         obj->setColour(*(const tARGB*)kMAPCOLOR_HIGHLIGHTED);
@@ -656,7 +656,7 @@ extern char kMAPCOLOR_REGULAR_LOCKED[];
  * @param obj  text widget to colour (On Tour: pText)
  * @param on   nonzero for an unlocked entry (On Tour: unlocked)
  */
-void cOVState_MAP::setWidgetUnHiliteColor(cUIText* obj, int on)
+void cOVState_MAP::setWidgetUnHiliteColor(cUIText* obj, bool on)
 {
     if (on != 0) {
         obj->setColour(*(const tARGB*)kMAPCOLOR_REGULAR);
@@ -786,7 +786,7 @@ void cOVState_MAP::setupLocalSessionList()
         ifMap->getNumberSessionsOnTrack(*cBENewRaceInterface_getLocation(ifGame));
     t3Vector mapPos = self->mpMap->mPosition;
     for (int i = 0; i < self->mSessionPointsOnPic; i++) {
-        if (((cPathSys*)gPaths)->isStartpoint(2, i + 1) != 0) {
+        if (((cPathSys*)gPaths)->isStartpoint(kPATH_START_Session, i + 1) != 0) {
         const tPathStartpoint* sp = cPathSys_getStartpoint(gPaths, 2, i + 1);
         t3Vector spPos = sp->Pos;
         tBEPictureDB pictureRecord = ifMap->getPictureDBRecord(*cBENewRaceInterface_getLocation(ifGame));

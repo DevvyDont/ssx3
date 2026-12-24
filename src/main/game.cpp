@@ -294,17 +294,17 @@ extern "C" void patchLodContext_end(void* self, int flags);
  *
  * @param world  the frustum query results (On Tour const FrustumIntersector& fi)
  */
-void cGame::renderPatches(FrustumIntersector* world)
+void cGame::renderPatches(const FrustumIntersector& world)
 {
     char ctx[0x30];
     patchLodContext_begin(ctx);
-    int n = world->numpatchesinside;
-    int* items = (int*)(&world->patchesinside[0]);
+    int n = world.numpatchesinside;
+    int* items = (int*)(&world.patchesinside[0]);
     for (int i = 0; i < n; i++) {
         patchLodContext_submitPatch(ctx, items[i], 0);
     }
-    n = world->numpatchescrossing;
-    items = (int*)(&world->patchescrossing[0]);
+    n = world.numpatchescrossing;
+    items = (int*)(&world.patchescrossing[0]);
     for (int i = 0; i < n; i++) {
         patchLodContext_submitPatch(ctx, items[i], 1);
     }
@@ -324,15 +324,15 @@ INCLUDE_ASM("main/game", cGame_renderFogVolumes);
  *
  * @param world  the frustum query results (On Tour const FrustumIntersector& fi)
  */
-void cGame::renderFogVolumes(FrustumIntersector* world)
+void cGame::renderFogVolumes(const FrustumIntersector& world)
 {
-    void* fog = (char*)&world->fogvolumesinside[0];
-    int n = world->numfogvolumesinside;
+    void* fog = (char*)&world.fogvolumesinside[0];
+    int n = world.numfogvolumesinside;
     if (n != 0) {
         FogMan->addFogInstance(fog, n, 0);
     }
-    fog = (char*)&world->fogvolumescrossing[0];
-    n = world->numfogvolumescrossing;
+    fog = (char*)&world.fogvolumescrossing[0];
+    n = world.numfogvolumescrossing;
     if (n != 0) {
         FogMan->addFogInstance(fog, n, 2);
     }
@@ -351,17 +351,17 @@ INCLUDE_ASM("main/game", cGame_renderLightHalos);
  * @param world  the frustum query results (On Tour const FrustumIntersector& fi)
  * @param ViewID  the view being drawn
  */
-void cGame::renderLightHalos(FrustumIntersector* world, int ViewID)
+void cGame::renderLightHalos(const FrustumIntersector& world, int ViewID)
 {
     LensFxMan->mbLocked = 1;
     LensFxMan->Reset(ViewID);
-    void* halos = (char*)&world->lighthalosinside[0];
-    int n = world->numlighthalosinside;
+    void* halos = (char*)&world.lighthalosinside[0];
+    int n = world.numlighthalosinside;
     if (n != 0) {
         LensFxMan->AddLightHalos((tHaloRecord**)halos, n, 0, ViewID);
     }
-    halos = (char*)&world->lighthaloscrossing[0];
-    n = world->numlighthaloscrossing;
+    halos = (char*)&world.lighthaloscrossing[0];
+    n = world.numlighthaloscrossing;
     if (n != 0) {
         LensFxMan->AddLightHalos((tHaloRecord**)halos, n, 2, ViewID);
     }
@@ -732,7 +732,7 @@ static inline bool IsSection(const int& id)
  * @param idx   the location (On Tour eBELocationID)
  * @param mode  the section manager mode, or kSMMode_Default for the location's default
  */
-void cSectionMan::load(int idx, int mode)
+void cSectionMan::load(int idx, eSectionManMode mode)
 {
     int resolvedMode;
     if (mode == kSMMode_Default) {
@@ -809,7 +809,7 @@ extern sPair_D088 cSectionMan_mLocationModeMap_D088[] __asm__("cSectionMan_mLoca
  * @param idx  the location (On Tour eBELocationID LocationID)
  * @param mode  the event mode (On Tour eSectionManMode Mode)
  */
-void cSectionMan::activate(int idx, int mode)
+void cSectionMan::activate(int idx, eSectionManMode mode)
 {
     int sectionMode;
     if (mode == kSMMode_Default) {
@@ -1566,7 +1566,7 @@ void cSectionMan::gotoLocation(int location)
 {
     cBE::getBE()->getInterface(0);
     if (cBENewRaceInterface_newRace.cGamePath == 0) {
-        activate(location, 1);
+        activate(location, kSMMode_Freeride);
         mModeReset = 1;
     }
 }

@@ -73,7 +73,7 @@ extern int gTitleScreenDelay;
  *
  * @return true when the transition is done, false while waiting
  */
-bool cFEStateTitle::onGainTransition(int)
+bool cFEStateTitle::onGainTransition(bool)
 {
     if (gTitleScreenDelay == 0 || --gTitleScreenDelay == 0) {
         cUIThing* uiObj = mpScreen->getObjectByHashName(GetHashValue32("Menu0000"));
@@ -529,7 +529,7 @@ void cFEStateMainMenu::onWidgetEvent(cUIThing* item_, unsigned int type)
             new ("FEOptions", 0x100, 0) cFEStateOptions(mpEngine, 1);
 #endif /* RETAIL_VTABLES */
         optionsState->mAttrState = (optionsState->mAttrState & ~0x3F00) | 0x100; // tAttrState::mMode = 1
-        mpEngine->mStateStack.pushSpecial(optionsState, 0, 0);
+        mpEngine->mStateStack.pushSpecial(optionsState, false, false);
         break;
     }
     case cUIState::kONMISC:

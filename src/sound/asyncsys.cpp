@@ -25,7 +25,7 @@ void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __a
  * @param x      buffer size in bytes, or 0 for no buffer
  * @param flags  allocation type passed to operator new
  */
-void cAsyncSys::ASYNCSYS_Init(unsigned int x, int flags)
+void cAsyncSys::ASYNCSYS_Init(int x, int flags)
 {
     if (x != 0) {
         mBufferSize = x;
@@ -48,10 +48,10 @@ void cMemMan_free(void* p);
  */
 void cAsyncSys::ASYNCSYS_DeInit()
 {
-    DoCancel(1);
+    DoCancel(true);
     while (mBusy != 0) {
         TIMER_waitticks(2);
-        DoCancel(1);
+        DoCancel(true);
     }
     if (mpBuffer != 0) {
         cMemMan_free(mpBuffer);
@@ -410,7 +410,7 @@ static inline void Push_MainMemFlags(cAsyncSys* s, int v)
 void cAsyncSys::ASYNCSYS_Cancel(int id)
 {
     if (mBusy != 0 && Peek_UserHandle(this) == id) {
-        DoCancel(0);
+        DoCancel(false);
         return;
     }
     int n = (mUserHandle.Head - mUserHandle.Tail + mUserHandle.ArraySize) % mUserHandle.ArraySize;
@@ -652,7 +652,7 @@ void cAsyncSys::ASYNCSYS_Update()
         }
         case kASYNCFILE_Invalid:
         default:
-            DoCancel(0);
+            DoCancel(false);
             break;
         }
         break;
@@ -744,7 +744,7 @@ void cAsyncSys::ASYNCSYS_Update()
         }
         case kASYNCFILE_Invalid:
         default:
-            DoCancel(0);
+            DoCancel(false);
             break;
         }
         break;
@@ -1087,7 +1087,7 @@ extern cBankManager* gpBankManager;
  * @param align  allocation flags for FILE_loadsizez when the bank is dynamic (On Tour mainMemFlag); despite the name,
  *               not an alignment
  */
-void cBankInstance::SyncLoad(const char* file, int align)
+void cBankInstance::SyncLoad(char* file, int align)
 {
     void* data = 0;
     Unload();

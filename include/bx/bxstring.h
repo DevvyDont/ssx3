@@ -85,7 +85,7 @@ struct cBXString {
     void Reset() __asm__("cBXString_Reset");
     void copyBeforeWrite() __asm__("cBXString_copyBeforeWrite");
     void Resize(int size) __asm__("cBXString_Resize");
-    void allocCopy(cBXString* dst, int len, int pos, int extra) const __asm__("cBXString_allocCopy");
+    void allocCopy(cBXString& dst, int len, int pos, int extra) const __asm__("cBXString_allocCopy");
     cBXString* cBXString2(const char* str) __asm__("cBXString_cBXString2");
     cBXString* cBXString3(const char* str, int n) __asm__("cBXString_cBXString3");
     void InitFromCString(int len, const char* str) __asm__("cBXString_InitFromCString");
@@ -102,9 +102,9 @@ struct cBXString {
     char* getBufferSetLength(int len) __asm__("cBXString_getBufferSetLength");
     void freeExtra() __asm__("cBXString_freeExtra");
     char* lockBuffer() __asm__("cBXString_lockBuffer");
-    int find(char ch, int start) __asm__("cBXString_find__FP9cBXStringci");
-    int reverseFind(char ch) __asm__("cBXString_reverseFind__FP9cBXStringc");
-    int find1(int subString, int start) __asm__("cBXString_find1");
+    int find(char ch, int start) const __asm__("cBXString_find__FP9cBXStringci");
+    int reverseFind(char ch) const __asm__("cBXString_reverseFind__FP9cBXStringc");
+    int find1(char subString, int start) const __asm__("cBXString_find1");
     void makeUpper() __asm__("cBXString_makeUpper");
     void makeLower() __asm__("cBXString_makeLower");
     void substitute(char from, char to) __asm__("cBXString_substitute");

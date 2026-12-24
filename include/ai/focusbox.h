@@ -20,6 +20,8 @@
 #include "layout.h"
 #include "bx/math3d.h"   // t4Vector
 
+struct cReplayFramePtr;
+
 // A focus box (On Tour class cFocusBox, 0x10: t4Vector Position): a point around which the world streams instances in.
 // cRider owns one (cRider::mFocusBox, set by cRider_addFocusBox). [Staged by views group A.]
 struct cFocusBox {
@@ -80,12 +82,12 @@ struct cFocusMan {
 
     // Methods bound to their retail symbols by asm labels.
     void addfocusinstance(tInstanceRecord* instance) __asm__("cFocusMan_addfocusinstance");
-    void purgesection(int sectionId) __asm__("cFocusMan_purgesection");
+    void purgesection(unsigned int sectionId) __asm__("cFocusMan_purgesection");
     void reset() __asm__("cFocusMan_reset");
     void addbox(cFocusBox *focusBox) __asm__("cFocusMan_addbox");
     void removebox(cFocusBox* id) __asm__("cFocusMan_removebox");
-    void writeToReplayFrame(cBxReplayFrame* data) __asm__("cFocusMan_writeToReplayFrame");
-    void readFromReplayFrame(cBxReplayFrame* data) __asm__("cFocusMan_readFromReplayFrame");
+    void writeToReplayFrame(cReplayFramePtr* data) __asm__("cFocusMan_writeToReplayFrame");
+    void readFromReplayFrame(cReplayFramePtr* data) __asm__("cFocusMan_readFromReplayFrame");
 };
 // The PS2 layout; the host's has room for more boxes (kMaxBoxes): a runtime-only struct (allocated by cAI's
 // constructor, its fields written to replay frames one by one), never read from disc or a save.

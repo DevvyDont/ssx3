@@ -143,11 +143,11 @@ struct cUIThing : public cListNode {
     // getType: pure here ([R] cUIThing_vtbl[22] = __pure_virtual; On Tour's DWARF drops pure entries), and every
     // subclass vtable fills it with its own <class>_getType ([O] each subclass declares virtual char getType()).
     virtual ~cUIThing();          // 1  g++'s own symbol _$_8cUIThing (the retail label renamed)
-    virtual void setActive(int a)
+    virtual void setActive(bool a)
         __asm__("cUIThing_setActive");                                        // 4  cUIThing_setActive
-    virtual void setCached(int a)
+    virtual void setCached(bool a)
         __asm__("cUIThing_setCached");                                        // 5  cUIThing_setCached
-    virtual void setEnabled(int a)
+    virtual void setEnabled(bool a)
         __asm__("cUIThing_setEnabled");                                       // 6  cUIThing_setEnabled
     virtual void setFocus(int a)
         __asm__("cUIThing_setFocus");                                         // 7  cUIThing_setFocus
@@ -183,17 +183,17 @@ struct cUIThing : public cListNode {
 
     // Methods bound to their retail symbols by asm labels.
     // callers pass 3-float positions and sizes (mPosition / mSize copies); only x and y are used
-    void applyPivot(t3Vector* pos, const t3Vector* size) __asm__("cUIThing_applyPivot");
+    void applyPivot(t3Vector* pos, const t3Vector& size) __asm__("cUIThing_applyPivot");
     void playAnimation(void* anim, unsigned char mode, unsigned short frameNum) __asm__("cUIThing_playAnimation");
     void deleteAnimation() __asm__("cUIThing_deleteAnimation");
     void setFrameByPercent(float fraction) __asm__("cUIThing_setFrameByPercent");
     int isLastAnimFrame() __asm__("cUIThing_isLastAnimFrame");
     cUIEngine* getEngine() __asm__("cUIThing_getEngine__FPv");
-    unsigned short getKeyframerEvent(int x) __asm__("cUIThing_getKeyframerEvent__FP8cUIThingi");
+    unsigned short getKeyframerEvent(char x) __asm__("cUIThing_getKeyframerEvent__FP8cUIThingi");
     bool playKeyframerEvent(signed char idx) __asm__("cUIThing_playKeyframerEvent");
     void getAbsPosition(t3Vector* out) __asm__("cUIThing_getAbsPosition");
-    int getSound(int soundIndex) __asm__("cUIThing_getSound");
-    void setSound(int soundIndex, int sound) __asm__("cUIThing_setSound");
+    int getSound(char soundIndex) const __asm__("cUIThing_getSound");
+    void setSound(char soundIndex, int sound) __asm__("cUIThing_setSound");
     // the constructor: out of line ([R] cUIThing_cUIThing, a C function: it inlines tAttrThing's constructor); the
     // engine-less copies cUIIcon_cUIIcon1, ... pass (0, 0)
     cUIThing(cUIScreen* pScreen = 0, cUIThing* pParent = 0) __asm__("cUIThing_cUIThing");
@@ -204,31 +204,31 @@ struct cUIThing : public cListNode {
 #endif /* !RETAIL_VTABLES */
     bool isPlayingAnimation() __asm__("cUIThing_isPlayingAnimation");
     cUIAnimation* getAnimation() __asm__("cUIThing_getAnimation");
-    bool isHorizontal() __asm__("cUIThing_isHorizontal");
-    bool isVertical() __asm__("cUIThing_isVertical");
-    bool isActive() __asm__("cUIThing_isActive");
-    bool isCached() __asm__("cUIThing_isCached");
-    bool isEnabled() __asm__("cUIThing_isEnabled");
-    bool isFocused() __asm__("cUIThing_isFocused");
-    bool isStatic() __asm__("cUIThing_isStatic");
-    bool isVisible() __asm__("cUIThing_isVisible");
-    bool isWrap() __asm__("cUIThing_isWrap");
-    void setWrap(int enable) __asm__("cUIThing_setWrap");
-    int getMiscData() __asm__("cUIThing_getMiscData");
+    bool isHorizontal() const __asm__("cUIThing_isHorizontal");
+    bool isVertical() const __asm__("cUIThing_isVertical");
+    bool isActive() const __asm__("cUIThing_isActive");
+    bool isCached() const __asm__("cUIThing_isCached");
+    bool isEnabled() const __asm__("cUIThing_isEnabled");
+    bool isFocused() const __asm__("cUIThing_isFocused");
+    bool isStatic() const __asm__("cUIThing_isStatic");
+    bool isVisible() const __asm__("cUIThing_isVisible");
+    bool isWrap() const __asm__("cUIThing_isWrap");
+    void setWrap(bool enable) __asm__("cUIThing_setWrap");
+    int getMiscData() const __asm__("cUIThing_getMiscData");
     void setOrientation(int orientation) __asm__("cUIThing_setOrientation");
-    void getColour1(tARGB* out) __asm__("cUIThing_getColour1");
+    void getColour1(tARGB& out) __asm__("cUIThing_getColour1");
     void setRadAngle(float fparg0) __asm__("cUIThing_setRadAngle");
-    float getRadAngle() __asm__("cUIThing_getRadAngle");
-    void setPivot(int pivot) __asm__("cUIThing_setPivot");
-    int getPivot() __asm__("cUIThing_getPivot");
-    void setHashName(int hashName) __asm__("cUIThing_setHashName");
-    int getHashName() __asm__("cUIThing_getHashName");
+    float getRadAngle() const __asm__("cUIThing_getRadAngle");
+    void setPivot(unsigned char pivot) __asm__("cUIThing_setPivot");
+    int getPivot() const __asm__("cUIThing_getPivot");
+    void setHashName(unsigned int hashName) __asm__("cUIThing_setHashName");
+    int getHashName() const __asm__("cUIThing_getHashName");
     void setParent(cUIThing* parent) __asm__("cUIThing_setParent");
     cUIThing* getParent() __asm__("cUIThing_getParent");
-    void getPosition(t3Vector* out) __asm__("cUIThing_getPosition");
-    void setPosition(t3Vector* out) __asm__("cUIThing_setPosition");
-    void getScale(t3Vector* out) __asm__("cUIThing_getScale");
-    void setScale(t3Vector* out) __asm__("cUIThing_setScale");
+    void getPosition(t3Vector& out) const __asm__("cUIThing_getPosition");
+    void setPosition(const t3Vector& out) __asm__("cUIThing_setPosition");
+    void getScale(t3Vector& out) const __asm__("cUIThing_getScale");
+    void setScale(const t3Vector& out) __asm__("cUIThing_setScale");
     cUIScreen* getScreen() __asm__("cUIThing_getScreen");
 };
 

@@ -49,8 +49,8 @@ struct cMenu {
     virtual void render() __asm__("cMenu_render");
     virtual void onGainFocus(cMenuSys* menuSys) __asm__("cMenu_onGainFocus");
     virtual void onLoseFocus() __asm__("cMenu_onLoseFocus");
-    virtual void drawBox(tRect* rect, const tARGB* col) __asm__("cMenu_drawBox");
-    virtual void drawBox1(tRect* rect, int on) __asm__("cMenu_drawBox1");
+    virtual void drawBox(const tRect& rect, const tARGB& col) __asm__("cMenu_drawBox");
+    virtual void drawBox1(tRect* rect, bool on) __asm__("cMenu_drawBox1");
 
     // Methods bound to their retail symbols by asm labels.
     cMenuItem* getItem(int itemIndex) __asm__("cMenu_getItem");
@@ -63,8 +63,8 @@ struct cMenu {
     void setFocus(int index) __asm__("cMenu_setFocus");
     void nextFocus() __asm__("cMenu_nextFocus");
     void prevFocus() __asm__("cMenu_prevFocus");
-    void renderUpArrow(tRect* rect) __asm__("cMenu_renderUpArrow");
-    void renderDownArrow(tRect* rect) __asm__("cMenu_renderDownArrow");
+    void renderUpArrow(const tRect& rect) __asm__("cMenu_renderUpArrow");
+    void renderDownArrow(const tRect& rect) __asm__("cMenu_renderDownArrow");
     void remAllItems() __asm__("cMenu_remAllItems");
     void sortItems(int (*cmp)(int, int)) __asm__("cMenu_sortItems");
     int getFocus() __asm__("cMenu_getFocus");
@@ -144,10 +144,10 @@ struct cMenuItem {
     float getDown() __asm__("cMenuItem_getDown__FPv");
     void* getLeftShift() __asm__("cMenuItem_getLeftShift__FPv");
     void* getRightShift() __asm__("cMenuItem_getRightShift__FPv");
-    void textRender(tRect* rect, const char* left, const char* center, const char* right, const tARGB* style,
-                    tARGB* color)
+    void textRender(const tRect& rect, const char* left, const char* center, const char* right, const tARGB& style,
+                    const tARGB& color)
         __asm__("cMenuItem_textRender");
-    void textRender1(tRect* rect, const char* left, const char* center, const char* right)
+    void textRender1(const tRect& rect, const char* left, const char* center, const char* right)
         __asm__("cMenuItem_textRender1");
     tRect textPreRender(const char* left, const char* center, const char* right) __asm__("cMenuItem_textPreRender");
 };
@@ -278,7 +278,7 @@ struct cEnumMenuItem : cMenuItem {
     void setEnumTags(int numTags, const tCFMEnumTag* tagTable) __asm__("cEnumMenuItem_setEnumTags");
     void setEnum(int* value) __asm__("cEnumMenuItem_setEnum");
     void setCaption(const char* value) __asm__("cEnumMenuItem_setCaption");
-    const char* getCaption() __asm__("cEnumMenuItem_getCaption");
+    const char* getCaption() const __asm__("cEnumMenuItem_getCaption");
     void setEnumTagsNullTerm(int *table) __asm__("cEnumMenuItem_setEnumTagsNullTerm");
 };
 
@@ -376,7 +376,7 @@ struct cCommandMenuItem : cMenuItem {
     // Methods bound to their retail symbols by asm labels.
     void setStateText(const char* value) __asm__("cCommandMenuItem_setStateText");
     void setCaption(const char* value) __asm__("cCommandMenuItem_setCaption");
-    const char* getCaption() __asm__("cCommandMenuItem_getCaption");
+    const char* getCaption() const __asm__("cCommandMenuItem_getCaption");
     void setData(void* value) __asm__("cCommandMenuItem_setData");
     void* getData() __asm__("cCommandMenuItem_getData");
     void init(const char* label, int commandArg) __asm__("cCommandMenuItem_init");
@@ -413,7 +413,7 @@ struct cCallbackMenuItem : cMenuItem {
 
     // Methods bound to their retail symbols by asm labels.
     void setCaption(const char* value) __asm__("cCallbackMenuItem_setCaption");
-    const char* getCaption() __asm__("cCallbackMenuItem_getCaption");
+    const char* getCaption() const __asm__("cCallbackMenuItem_getCaption");
     void init(const char* label, void (*callback)()) __asm__("cCallbackMenuItem_init");
 };
 

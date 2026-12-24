@@ -58,14 +58,14 @@ struct cWScriptMission : public cWScriptProcess {
         __asm__("cWScriptMission_cWScriptMission");
     virtual ~cWScriptMission();                                              // 1 (_$_15cWScriptMission)
     virtual void processComplete() __asm__("cWScriptMission_processComplete");  // 2
-    virtual int isMission() __asm__("cWScriptMission_isMission__FPv");          // 3
+    virtual int isMission() const __asm__("cWScriptMission_isMission__FPv");          // 3
     virtual void processStart() __asm__("cWScriptMission_processStart");        // 4
     virtual void missionRestart() __asm__("cWScriptMission_missionRestart");    // 17
     virtual void missionPass() __asm__("cWScriptMission_missionPass");          // 18
     virtual void missionFail() __asm__("cWScriptMission_missionFail");          // 19
     virtual void missionUpdateWorld() __asm__("cWScriptMission_missionUpdateWorld");  // 20
-    int getSortKey() __asm__("cWScriptMission_getSortKey");
-    bool isScopeLocal() __asm__("cWScriptMission_isScopeLocal");
+    int getSortKey() const __asm__("cWScriptMission_getSortKey");
+    bool isScopeLocal() const __asm__("cWScriptMission_isScopeLocal");
 };
 RETAIL_VTABLE_ALIAS("_vt$15cWScriptMission", "cWScriptMission_vtbl")
 

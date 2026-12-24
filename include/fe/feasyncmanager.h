@@ -44,9 +44,9 @@ struct cFEAsyncManager {
     int mMapGfxBigFile;             // 0x58C [O]
 
     // Methods bound to their retail symbols by asm labels.
-    void Load3PeakPic(int slot, int useAsync) __asm__("cFEAsyncManager_Load3PeakPic");
-    void Load1PeakPic(int pic, int slot, int useAsync) __asm__("cFEAsyncManager_Load1PeakPic");
-    void LoadLocationPic(int id, int slot, int useAsync) __asm__("cFEAsyncManager_LoadLocationPic");
+    void Load3PeakPic(int slot, bool useAsync) __asm__("cFEAsyncManager_Load3PeakPic");
+    void Load1PeakPic(int pic, int slot, bool useAsync) __asm__("cFEAsyncManager_Load1PeakPic");
+    void LoadLocationPic(int id, int slot, bool useAsync) __asm__("cFEAsyncManager_LoadLocationPic");
     void UnloadFEAsyncFile(int idx) __asm__("cFEAsyncManager_UnloadFEAsyncFile");
     int GetFileStatus(int index) __asm__("cFEAsyncManager_GetFileStatus__FP15cFEAsyncManageri");
     void SetFileStatus(int index, int status) __asm__("cFEAsyncManager_SetFileStatus__FP15cFEAsyncManagerii");

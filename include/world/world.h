@@ -51,17 +51,17 @@ struct cWorld {
     void init() __asm__("cWorld_init");
     void resetMap() __asm__("cWorld_resetMap");
     void load(const char* name, int nash) __asm__("cWorld_load");
-    int getWScriptHeaderId(tInstanceRecord* obj, int i) __asm__("cWorld_getWScriptHeaderId");
-    int getNumGlobalScripts(int i) __asm__("cWorld_getNumGlobalScripts");
-    int getGlobalScripts(int i) __asm__("cWorld_getGlobalScripts");
-    int getNumProcessScripts(int i) __asm__("cWorld_getNumProcessScripts");
-    int getProcessScripts(int i) __asm__("cWorld_getProcessScripts");
-    int getNumMissionScripts(int i) __asm__("cWorld_getNumMissionScripts");
-    int getMissionScripts(int i) __asm__("cWorld_getMissionScripts");
-    int getWScriptScript(unsigned int* handle) __asm__("cWorld_getWScriptScript");
+    int getWScriptHeaderId(const tInstanceRecord* obj, int i) const __asm__("cWorld_getWScriptHeaderId");
+    int getNumGlobalScripts(unsigned int i) const __asm__("cWorld_getNumGlobalScripts");
+    int getGlobalScripts(unsigned int i) const __asm__("cWorld_getGlobalScripts");
+    int getNumProcessScripts(unsigned int i) const __asm__("cWorld_getNumProcessScripts");
+    int getProcessScripts(unsigned int i) const __asm__("cWorld_getProcessScripts");
+    int getNumMissionScripts(unsigned int i) const __asm__("cWorld_getNumMissionScripts");
+    int getMissionScripts(unsigned int i) const __asm__("cWorld_getMissionScripts");
+    int getWScriptScript(unsigned int* handle) const __asm__("cWorld_getWScriptScript");
     void update() __asm__("cWorld_update__FPv");
-    int getSphereTreeInfo(void* instance) __asm__("cWorld_getSphereTreeInfo__FPvT0");
-    int getPolyModelInfo(void* instance) __asm__("cWorld_getPolyModelInfo__FPvT0");
+    int getSphereTreeInfo(const tInstanceRecord* instance) __asm__("cWorld_getSphereTreeInfo__FPvT0");
+    int getPolyModelInfo(const tInstanceRecord* instance) __asm__("cWorld_getPolyModelInfo__FPvT0");
 
     // Constructor (bound to its retail symbol) / destructor (g++ 2.95 names it _$_<n>cX).
     cWorld() __asm__("cWorld_cWorld");

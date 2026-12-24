@@ -33,7 +33,7 @@ struct cUIAnimationChannel {
 
     // Methods bound to their retail symbols by asm labels.
     float evalAtFrameFloat(int FrameNum) const __asm__("cUIAnimationChannel_evalAtFrameFloat");   // [O] signature
-    unsigned short getAnimChanType() __asm__("cUIAnimationChannel_getAnimChanType");
+    unsigned short getAnimChanType() const __asm__("cUIAnimationChannel_getAnimChanType");
     void setAnimChanData(int val) __asm__("cUIAnimationChannel_setAnimChanData__FPvi");
 };
 
@@ -74,10 +74,10 @@ struct cUIAnimation {
     // Methods bound to their retail symbols by asm labels.
     bool isLastFrame() __asm__("cUIAnimation_isLastFrame");
     short getNumFrames() __asm__("cUIAnimation_getNumFrames");
-    void start(int mode, unsigned short FrameNum) __asm__("cUIAnimation_start");
+    void start(unsigned char mode, unsigned short FrameNum) __asm__("cUIAnimation_start");
     void updateFrame(unsigned char flags) __asm__("cUIAnimation_updateFrame");
-    void updateThing(cUIThing* obj, int mode, unsigned short FrameNum) __asm__("cUIAnimation_updateThing");
-    int getHashName() __asm__("cUIAnimation_getHashName");
+    void updateThing(cUIThing* obj, unsigned char mode, unsigned short FrameNum) __asm__("cUIAnimation_updateThing");
+    int getHashName() const __asm__("cUIAnimation_getHashName");
     void setFrameNumber(short frame) __asm__("cUIAnimation_setFrameNumber");
 };
 

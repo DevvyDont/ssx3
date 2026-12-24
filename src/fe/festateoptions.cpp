@@ -162,7 +162,7 @@ void cFEStateOptions::onWidgetEvent(cUIThing* widget, unsigned int event)
             mpKeyboard = pop;
             pop->setInputText("");
             mpKeyboard->setStatic2("");
-            mpKeyboard->setIncludeKey(75, 1, 2);
+            mpKeyboard->setIncludeKey(75, 1, eKeyStateType_Both);
             mpEngine->mStateStack.pushPopup(mpKeyboard);
             break;
         } else if (Is_00188980(widget->mHashName, "8")) {
@@ -2642,21 +2642,21 @@ void cFEStateOptionsDeviceSelect::onWidgetEvent(cUIThing* widget, unsigned int e
         mSlot = pickedSlot;
         app->mFileCursor = pickedSlot;
         if (mType == cFEMemCard::kTYPE_GAMEOPTIONS && mIsSaveScreen != 0) {
-            app->writeSetFileType(2, -1);
+            app->writeSetFileType(kMCFileType_Settings, -1);
             mIsSavePressed = 1;
             mIsProcessing = 1;
             mState = st;
             displayStatusPopup();
         } else if (mType == cFEMemCard::kTYPE_REPLAY) {
             if (app->mpMemCard->HasFileName(mSlot)) {
-                app->readSetFileType(0);
+                app->readSetFileType(kMCFileType_Replay);
                 confirmLoad();
             } else {
                 displayStatusPopup();
             }
         } else {
             if (app->mpMemCard->HasFileName(mSlot)) {
-                app->readSetFileType(2);
+                app->readSetFileType(kMCFileType_Settings);
                 confirmLoad();
             } else {
                 displayStatusPopup();
@@ -2939,12 +2939,12 @@ void cFEStateOptionsDeviceSelect::displayStatus()
                 pText->setStatic(1);
             }
         }
-        if (checkNextAvailableDevice(pMC, pMC->mSelectedDevice, 1) == cFEMemCard::kNoNextDevice) {
+        if (checkNextAvailableDevice(pMC, pMC->mSelectedDevice, true) == cFEMemCard::kNoNextDevice) {
             ((cUIText*)mpScreen->getObjectByHashName(GetHashValue32("arrow left")))->setVisible(0);
         } else {
             ((cUIText*)mpScreen->getObjectByHashName(GetHashValue32("arrow left")))->setVisible(1);
         }
-        if (checkNextAvailableDevice(pMC, pMC->mSelectedDevice, 0) == cFEMemCard::kNoNextDevice) {
+        if (checkNextAvailableDevice(pMC, pMC->mSelectedDevice, false) == cFEMemCard::kNoNextDevice) {
             ((cUIText*)mpScreen->getObjectByHashName(GetHashValue32("arrow right")))->setVisible(0);
         } else {
             ((cUIText*)mpScreen->getObjectByHashName(GetHashValue32("arrow right")))->setVisible(1);

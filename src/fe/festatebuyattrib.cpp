@@ -109,7 +109,7 @@ INCLUDE_ASM("fe/festatebuyattrib", cFEStateBuyAttrib_onGainTransition);
  * @param on  the state's first-time flag as passed by the state stack; nonzero on the transition's first call
  * @return always 0
  */
-bool cFEStateBuyAttrib::onGainTransition(int on)
+bool cFEStateBuyAttrib::onGainTransition(bool on)
 {
     if (on != 0) {
         updateExperienceDisplay();
@@ -629,7 +629,7 @@ extern "C" void cFEStateCareerStats_setupHighlightsList(cFEStateCareerStats* sel
  * @param on  the state's first-time flag as passed by the state stack; nonzero on the transition's first call
  * @return always 0
  */
-bool cFEStateCareerStats::onGainTransition(int on)
+bool cFEStateCareerStats::onGainTransition(bool on)
 {
     if (on != 0) {
         setupHighlightsList();
@@ -946,7 +946,7 @@ int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" void MEM_fill(void* dst, int c, int n);
 struct sTrickId;
-extern "C" void gGenTrickName(char* buf, sTrickId* id, int size);
+extern "C" void gGenTrickName(char* buf, const sTrickId* id, int size);
 extern "C" void gGenMonsterTrickReqName(char* buf, unsigned int trick, int size);
 extern char str_pct_s_Monster_Trick[];
 extern char* cFEStateCareerStats_highlightTextIdTable[];
@@ -1432,16 +1432,16 @@ void cFEStateCareerStats::initTotalEventMedal()
     cBERewardInterface* reward = (cBERewardInterface*)cBE::getBE()->getInterface(13);
     cBENewPlayerInterface* player = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
     cBENewRaceInterface* game = (cBENewRaceInterface*)cBE::getBE()->getInterface(0);
-    char charID = cBENewPlayerInterface_getRiderCharID(player, player->getHumanRider(0));
-    if (reward->isPeakLocked(player->getHumanRider(0), 0) == 0) {
+    char charID = cBENewPlayerInterface_getRiderCharID(player, player->getHumanRider(false));
+    if (reward->isPeakLocked(player->getHumanRider(false), 0) == 0) {
         mTotalRaceEvent += 3;
         mTotalFreestyleEvent += 4;
     }
-    if (reward->isPeakLocked(player->getHumanRider(0), 1) == 0) {
+    if (reward->isPeakLocked(player->getHumanRider(false), 1) == 0) {
         mTotalRaceEvent += 3;
         mTotalFreestyleEvent += 4;
     }
-    if (reward->isPeakLocked(player->getHumanRider(0), 2) == 0) {
+    if (reward->isPeakLocked(player->getHumanRider(false), 2) == 0) {
         mTotalRaceEvent += 2;
         mTotalFreestyleEvent += 4;
     }

@@ -168,7 +168,7 @@ struct cUIState : public cListNode {
         __asm__("cUIState_onDestroyScreen__FPv");                                                   // 5
     virtual void onGainFocus(cUIState* pPrevState)
         __asm__("cUIState_onGainFocus");                                   // 6
-    virtual bool onGainTransition(int bFirstTime)
+    virtual bool onGainTransition(bool bFirstTime)
         __asm__("cUIState_onGainTransition__FPv");                                    // 7
     virtual bool onInputBegin(cUIInput* pInput)
         __asm__("cUIState_onInputBegin__FPv");                                      // 8
@@ -214,50 +214,50 @@ struct cUIState : public cListNode {
     void* cUIState1(int engine, int parentState) __asm__("cUIState_cUIState1");
     void setCtrlBitsByCtrlIndex(signed char bit) __asm__("cUIState_setCtrlBitsByCtrlIndex");
     void clearCtrlBits(signed char bit) __asm__("cUIState_clearCtrlBits");
-    void addScreen(cListNode* node) __asm__("cUIState_addScreen");
+    void addScreen(cUIScreen* node) __asm__("cUIState_addScreen");
     void hideScreens() __asm__("cUIState_hideScreens");
     void showScreens() __asm__("cUIState_showScreens");
     void updateScreens() __asm__("cUIState_updateScreens");
     void hideObjSafe(char* name) __asm__("cUIState_hideObjSafe");
     void showObjSafe(char* name) __asm__("cUIState_showObjSafe");
     void* cUIState2() __asm__("cUIState_cUIState2");
-    void setHashName(int hashName) __asm__("cUIState_setHashName");
-    int getHashName() __asm__("cUIState_getHashName");
+    void setHashName(unsigned int hashName) __asm__("cUIState_setHashName");
+    int getHashName() const __asm__("cUIState_getHashName");
     cUIEngine* getEngine() __asm__("cUIState_getEngine");
-    void setCurrentCtrl(signed char currentCtrl) __asm__("cUIState_setCurrentCtrl");
+    void setCurrentCtrl(char currentCtrl) __asm__("cUIState_setCurrentCtrl");
     signed char getCurrentCtrl() __asm__("cUIState_getCurrentCtrl");
-    void setAllCtrlBits(signed char ctrlBits) __asm__("cUIState_setAllCtrlBits");
-    unsigned char getCtrlBitMask() __asm__("cUIState_getCtrlBitMask");
+    void setAllCtrlBits(unsigned char ctrlBits) __asm__("cUIState_setAllCtrlBits");
+    unsigned char getCtrlBitMask() const __asm__("cUIState_getCtrlBitMask");
     int getMiscData() __asm__("cUIState_getMiscData");
     void setMiscData(int miscData) __asm__("cUIState_setMiscData");
-    int getMode() __asm__("cUIState_getMode");
-    void setMode(int mode) __asm__("cUIState_setMode");
-    int isFirstTime() __asm__("cUIState_isFirstTime");
-    void setFirstTime(int firstTime) __asm__("cUIState_setFirstTime");
-    int isEnabled() __asm__("cUIState_isEnabled");
-    void setEnabled(int enabled) __asm__("cUIState_setEnabled");
-    int isPushCheck() __asm__("cUIState_isPushCheck");
-    void setPushCheck(int pushCheck) __asm__("cUIState_setPushCheck");
+    int getMode() const __asm__("cUIState_getMode");
+    void setMode(unsigned char mode) __asm__("cUIState_setMode");
+    int isFirstTime() const __asm__("cUIState_isFirstTime");
+    void setFirstTime(bool firstTime) __asm__("cUIState_setFirstTime");
+    int isEnabled() const __asm__("cUIState_isEnabled");
+    void setEnabled(bool enabled) __asm__("cUIState_setEnabled");
+    int isPushCheck() const __asm__("cUIState_isPushCheck");
+    void setPushCheck(bool pushCheck) __asm__("cUIState_setPushCheck");
     int isPopFloor() __asm__("cUIState_isPopFloor");
     void setPopFloor(int popFloor) __asm__("cUIState_setPopFloor");
-    int isExplicit() __asm__("cUIState_isExplicit");
-    void setExplicit(int isExplicit) __asm__("cUIState_setExplicit");
-    int isPendingDelete() __asm__("cUIState_isPendingDelete");
-    void setPendingDelete(int pendingDelete) __asm__("cUIState_setPendingDelete");
-    bool hasPopup() __asm__("cUIState_hasPopup");
-    int numPopup() __asm__("cUIState_numPopup");
-    void setHasPopup(int popupCount) __asm__("cUIState_setHasPopup");
+    int isExplicit() const __asm__("cUIState_isExplicit");
+    void setExplicit(bool isExplicit) __asm__("cUIState_setExplicit");
+    int isPendingDelete() const __asm__("cUIState_isPendingDelete");
+    void setPendingDelete(bool pendingDelete) __asm__("cUIState_setPendingDelete");
+    bool hasPopup() const __asm__("cUIState_hasPopup");
+    int numPopup() const __asm__("cUIState_numPopup");
+    void setHasPopup(unsigned char popupCount) __asm__("cUIState_setHasPopup");
     void incrementPopup() __asm__("cUIState_incrementPopup");
     void decrementPopup() __asm__("cUIState_decrementPopup");
-    int isPopup() __asm__("cUIState_isPopup");
-    void setPopup(int isPopup) __asm__("cUIState_setPopup");
-    int isVisible() __asm__("cUIState_isVisible");
-    void setVisible(int visible) __asm__("cUIState_setVisible");
+    int isPopup() const __asm__("cUIState_isPopup");
+    void setPopup(bool isPopup) __asm__("cUIState_setPopup");
+    int isVisible() const __asm__("cUIState_isVisible");
+    void setVisible(bool visible) __asm__("cUIState_setVisible");
     void setParentState(cUIState* parentState) __asm__("cUIState_setParentState");
     cUIState* getParentState() __asm__("cUIState_getParentState");
     cUIScreen* getScreen() __asm__("cUIState_getScreen");
-    void setUserNum(signed char userNum) __asm__("cUIState_setUserNum");
-    signed char getUserNum() __asm__("cUIState_getUserNum");
+    void setUserNum(char userNum) __asm__("cUIState_setUserNum");
+    signed char getUserNum() const __asm__("cUIState_getUserNum");
 };
 
 CHECK_SIZE(tAttrState, 0x2);

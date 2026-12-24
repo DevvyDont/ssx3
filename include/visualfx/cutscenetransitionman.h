@@ -71,7 +71,7 @@ struct cCutSceneTransitionMan : public cObjNode {
     void EndCutScene(float fadeTime) __asm__("cCutSceneTransitionMan_EndCutScene");
     void ForceToRegularMode() __asm__("cCutSceneTransitionMan_ForceToRegularMode");
     void ForceToCutSceneMode() __asm__("cCutSceneTransitionMan_ForceToCutSceneMode");
-    void Pause(int up) __asm__("cCutSceneTransitionMan_Pause");
+    void Pause(bool up) __asm__("cCutSceneTransitionMan_Pause");
     void FindTVParameters() __asm__("cCutSceneTransitionMan_FindTVParameters");
     int GetCurrentState() __asm__("cCutSceneTransitionMan_GetCurrentState");
     virtual void update() __asm__("cCutSceneTransitionMan_update");

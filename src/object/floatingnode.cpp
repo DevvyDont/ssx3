@@ -28,7 +28,7 @@ void cFloatingNode::initInfo()
 {
     tFloatBoundBoxInfo* mem = (tFloatBoundBoxInfo*)cMemMan_alloc(0x30, "FloatingBoundBox", 0x20000000, 0);
     (*(void**)&Info) = ((void*)mem);
-    getBoundBoxInfo((tBoundBox*)mem, &mem->Radius);
+    getBoundBoxInfo(*(tBoundBox*)mem, mem->Radius);
 }
 #endif
 

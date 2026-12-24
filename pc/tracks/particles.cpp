@@ -251,9 +251,9 @@ void Setup(cStaticEmitter& e, t4Matrix* m, tParticleData* d)
     e.Duration = d->Duration < 0.0f ? d->Duration : d->Duration + life;
     t4Vector force;
     force.x = d->ForceX, force.y = d->ForceY, force.z = d->ForceZ, force.w = 0.0f;
-    e.Emitter.init(d->NumParticles, d->NumBlur, d->Duration >= 0.0f ? d->Duration : life, d->BlurStep, d->Damp,
-                   &force);
-    e.Emitter.setupEmitter(m, d, &e.BoundBox, 0.0f);
+    e.Emitter.init(d->NumParticles, d->NumBlur, d->Duration >= 0.0f ? d->Duration : life, d->BlurStep, force,
+                   d->Damp);
+    e.Emitter.setupEmitter(*m, d, e.BoundBox, 0.0f);
     tParticleEmitter& p = e.Emitter;
     p.SeedX0 = Seed(), p.SeedX1 = Seed(), p.SeedV0 = Seed(), p.SeedV1 = Seed(), p.SeedV2 = Seed();
     p.SeedC0 = Seed(), p.SeedC1 = Seed(), p.SeedSize = Seed(), p.SeedLife = Seed();

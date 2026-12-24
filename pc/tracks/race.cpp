@@ -1914,7 +1914,7 @@ void WipeoutBody(cRider* r)
 void Impulse(cRider* r, t4Vector* imp)
 {
     if (imp->x != 0.0f || imp->y != 0.0f || imp->z != 0.0f) {
-        r->applyBoost(imp);
+        r->applyBoost(*imp);
         WipeoutBody(r);
     }
 }
@@ -1933,13 +1933,13 @@ void Unwipe(cRider* r)
     const t4Vector pos = r->mPosition;
     const t4Vector vel = r->mVelocity;
     const float dir[2] = {r->mMatrix.row[1].x, r->mMatrix.row[1].y};
-    r->putAt(&pos, dir, -1.0f, 5);
+    r->putAt(pos, dir, -1.0f, 5);
     r->mVelocity = vel;
     r->setMotionState(MS_Air);
     r->setControlState(CS_NaturalAir);
-    r->mMetrix->evTakeoff(0, 0);
+    r->mMetrix->evTakeoff(false, false);
     t4Vector none = {0.0f, 0.0f, 0.0f, 0.0f};
-    r->applyBoost(&none);
+    r->applyBoost(none);
     if (!PcRollbackResimulating()) {
         sRace.unwipes++;
         HostLog("tracks", "rider %d: ZBoost takes it out of its wipeout at (%.0f, %.0f, %.0f)", r->mAIIndex, pos.x,
@@ -2096,7 +2096,7 @@ void Forces(cRider* r, LapRider& st, int tick)
                 r->mPosition.z = f.zTarget;
                 r->mMatrix.row[3].z = f.zTarget;
                 t4Vector none = {0.0f, 0.0f, 0.0f, 0.0f};
-                r->applyBoost(&none);
+                r->applyBoost(none);
                 WipeoutBody(r);
                 if (!PcRollbackResimulating()) {
                     PcTracksTubeCamSnap(r->mAIIndex, f.zTarget - p[2]);
@@ -2300,7 +2300,7 @@ extern "C" void PcHook_track_path_init(cRider* r)
     cPath_intersectPath1(r->TrackPath, &r->mPosition, &at, &xy, &hint, 1);     // a copy: only the distance off it
     cTrackPath* const was = r->TrackPath;
     if (xy > 500.0f)
-        r->checkTrackPathSwitch(0);
+        r->checkTrackPathSwitch(false);
     if (r->TrackPath != was) {
         r->mTrackPathHint->NodeID = -1;
         float res = cPath_intersectPath1(r->TrackPath, &r->mPosition, &at, &xy, r->mTrackPathHint, 1);
@@ -2584,7 +2584,7 @@ extern "C" int PcTracksStartLane(cRider* rider, tPathStartpoint** start)
     for (int k = 0; k < n; k++) {
         cRider* other = ai->Riders[k];
         if (k != idx && other && other->mAIIndex == k && sStartLaneN[k] && sStartLaneN[k] != n)
-            other->initPath(1);
+            other->initPath(true);
     }
     sStartLaneAgain = 0;
     return 1;
@@ -2734,7 +2734,7 @@ extern "C" void PcHook_track_start(cRider* rider, t4Vector* pos, t4Vector* dir)
     const float above = pos->z - rider->mPosition.z;
     const int air = above > kAirStart;
     if (air)
-        rider->putAt(pos, &dir->x, -1.0f, 5);
+        rider->putAt(*pos, &dir->x, -1.0f, 5);
     if (!PcRollbackResimulating()) {
         sRace.airStarts += air;
         HostLog("tracks", "rider %d: lane start %.0f cm above the ground%s", rider->mAIIndex, above,

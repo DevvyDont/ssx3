@@ -322,7 +322,7 @@ extern "C" void PcNetMarathonSubmit(const PcRaceDesc* d)
     if (!sCfg.on || !d || !SSXApp || !SSXApp->GameModeMan)
         return;
     cBENewRaceInterface_mNextLocation_mr = d->location;     // (cOVTemplateDialog's restart of a peak event)
-    SSXApp->GameModeMan->initGameMode((unsigned int)d->gameEvent);
+    SSXApp->GameModeMan->initGameMode(d->gameEvent);
     HostLog("marathon", "the event's handler %d set up (cGameModeMan::initGameMode(%d), as the game's restart of a "
             "peak event)", SSXApp->GameModeMan->iCurrModeHandler, d->gameEvent);
 }
@@ -384,7 +384,7 @@ extern "C" void PcNetMarathonRider(struct cRider* rider)
     const int was = sSim.attached[r];
     Install(want);
     sCfg.reattaching = 1;
-    rd->initPath(0);                        // as the game's swap re-attaches its rider (initPath(false))
+    rd->initPath(false);                        // as the game's swap re-attaches its rider (initPath(false))
     sCfg.reattaching = 0;
     sSim.attached[r] = want;
     sSim.switches++;
@@ -445,8 +445,8 @@ extern "C" int PcNetPathsSession(struct cRider* rider, int id)
     const bool ok = cPathSys_isStartpoint(Paths(), 2, id);
     if (ok) {
         sCfg.reattaching = 1;               // (freeride.cpp's spawn leaves the point: the game's own)
-        rider->putAtStartpoint(id, 2);
-        rider->cleanupAfterPutAt(1);
+        rider->putAtStartpoint(id, kPATH_START_Session);
+        rider->cleanupAfterPutAt(true);
         sCfg.reattaching = 0;
     }
     HostLog("marathon", "rider %d %s session point %d of location %d's paths", r, ok ? "put at" : "has no", id, loc);

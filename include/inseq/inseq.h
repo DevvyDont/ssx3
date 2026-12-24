@@ -60,7 +60,7 @@ struct cInSeq {
 
     // Methods bound to their retail symbols by asm labels.
     void UpdateFrame() __asm__("cInSeq_UpdateFrame");
-    int ReadyPlayer(void* src) __asm__("cInSeq_ReadyPlayer");
+    int ReadyPlayer(const char* src) __asm__("cInSeq_ReadyPlayer");
     void RecyclePlayer(int playerID) __asm__("cInSeq_RecyclePlayer");
     void RecycleAll() __asm__("cInSeq_RecycleAll");
     void Preview(int playerID, cInSeqComm* pPreviewCommInterface) __asm__("cInSeq_Preview");

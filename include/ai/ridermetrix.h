@@ -222,7 +222,7 @@ struct cRiderMetrix {
     void earnComboChain() __asm__("cRiderMetrix_earnComboChain");
     int allocHUDfx(int type) __asm__("cRiderMetrix_allocHUDfx");
     void addGrab(int value) __asm__("cRiderMetrix_addGrab");
-    int calcTrickLevel(int points) __asm__("cRiderMetrix_calcTrickLevel");
+    int calcTrickLevel(int points) const __asm__("cRiderMetrix_calcTrickLevel");
     float evFinishRace() __asm__("cRiderMetrix_evFinishRace");
     float evFrag() __asm__("cRiderMetrix_evFrag");
     float evCollectMultiplier(float value) __asm__("cRiderMetrix_evCollectMultiplier");
@@ -231,33 +231,33 @@ struct cRiderMetrix {
     float evGrabHold(int id) __asm__("cRiderMetrix_evGrabHold");
     float evReleaseGrab(int grabID) __asm__("cRiderMetrix_evReleaseGrab");
     float evFlip(float x) __asm__("cRiderMetrix_evFlip");
-    float evRailSpin(int rsm, float rad) __asm__("cRiderMetrix_evRailSpin__FPvi");
+    float evRailSpin(float rad, int rsm) __asm__("cRiderMetrix_evRailSpin__FPvi");
     float evPressStart(int pressMode) __asm__("cRiderMetrix_evPressStart");
     float evPressEnd() __asm__("cRiderMetrix_evPressEnd");
     float evPressPivot(int pressMode) __asm__("cRiderMetrix_evPressPivot");
     float evHandplantStart(int plant) __asm__("cRiderMetrix_evHandplantStart");
     float evHandplantEnd() __asm__("cRiderMetrix_evHandplantEnd");
-    float evLateSpin(int isFakieInit) __asm__("cRiderMetrix_evLateSpin");
-    float evLand(int stance, int alternate, int style, int flag) __asm__("cRiderMetrix_evLand");
+    float evLateSpin(bool isFakieInit) __asm__("cRiderMetrix_evLateSpin");
+    float evLand(bool stance, int alternate, int style, int flag) __asm__("cRiderMetrix_evLand");
     float evMissionStart() __asm__("cRiderMetrix_evMissionStart");
     float evMissionSuccess(int amount) __asm__("cRiderMetrix_evMissionSuccess");
-    void earnName(int stance, int alternate, int style, int flag) __asm__("cRiderMetrix_earnName");
-    float earnNameAndPoints(int stance, int alternate, int style, int flag, int takeoff)
+    void earnName(bool stance, bool alternate, int style, int flag) __asm__("cRiderMetrix_earnName");
+    float earnNameAndPoints(bool stance, int alternate, int style, int flag, bool takeoff)
         __asm__("cRiderMetrix_earnNameAndPoints");
     void linkToRider(cRider* rider) __asm__("cRiderMetrix_linkToRider");
     int hasActiveHUDfx(int type) __asm__("cRiderMetrix_hasActiveHUDfx");
-    float getCurTrickPower() __asm__("cRiderMetrix_getCurTrickPower__FPv");
-    int getCurTrickStyleSubPoints() __asm__("cRiderMetrix_getCurTrickStyleSubPoints");
-    int getCurTrickPoints() __asm__("cRiderMetrix_getCurTrickPoints");
-    int getCurTrickPointsWithMult() __asm__("cRiderMetrix_getCurTrickPointsWithMult");
-    float evReset(int isUserReset) __asm__("cRiderMetrix_evReset");
+    float getCurTrickPower() const __asm__("cRiderMetrix_getCurTrickPower__FPv");
+    int getCurTrickStyleSubPoints() const __asm__("cRiderMetrix_getCurTrickStyleSubPoints");
+    int getCurTrickPoints() const __asm__("cRiderMetrix_getCurTrickPoints");
+    int getCurTrickPointsWithMult() const __asm__("cRiderMetrix_getCurTrickPointsWithMult");
+    float evReset(bool isUserReset) __asm__("cRiderMetrix_evReset");
     float evSplitTime(int value) __asm__("cRiderMetrix_evSplitTime");
     float evSplitPoints(int value) __asm__("cRiderMetrix_evSplitPoints");
     float evUberGrindStart(int grindID, int rsm) __asm__("cRiderMetrix_evUberGrindStart__FPvii");
     float evUberGrindEnd(int rsm) __asm__("cRiderMetrix_evUberGrindEnd");
     float evWipeout(int flag) __asm__("cRiderMetrix_evWipeout");
-    float evWipeoutRecover(int isUserRecover) __asm__("cRiderMetrix_evWipeoutRecover");
-    float evTakeoff(int isFakieTakeoff, int isPipeTakeoff) __asm__("cRiderMetrix_evTakeoff");
+    float evWipeoutRecover(bool isUserRecover) __asm__("cRiderMetrix_evWipeoutRecover");
+    float evTakeoff(bool isFakieTakeoff, bool isPipeTakeoff) __asm__("cRiderMetrix_evTakeoff");
     void resetHUDfx() __asm__("cRiderMetrix_resetHUDfx");
     void writeToReplayFrame(cBxReplayFrame* obj) __asm__("cRiderMetrix_writeToReplayFrame");
     void readFromReplayFrame(cBxReplayFrame* obj) __asm__("cRiderMetrix_readFromReplayFrame");
@@ -269,7 +269,7 @@ struct cRiderMetrix {
     void removeHUDfx(int type) __asm__("cRiderMetrix_removeHUDfx");
     void update() __asm__("cRiderMetrix_update");
     void updateStaticHUD() __asm__("cRiderMetrix_updateStaticHUD");
-    int updateBonusLevelAndCalcPoints(int* idx, tHoldBonusDB* tbl, int type, float x)
+    int updateBonusLevelAndCalcPoints(int& idx, float x, const tHoldBonusDB* tbl, int type)
         __asm__("cRiderMetrix_updateBonusLevelAndCalcPoints");
     int losePoints() __asm__("cRiderMetrix_losePoints");
     float evAutoResetSurface() __asm__("cRiderMetrix_evAutoResetSurface__FPv");
@@ -277,12 +277,12 @@ struct cRiderMetrix {
     int addHUDfx(int hfx, const char* displayStr, float decayTime, int data) __asm__("cRiderMetrix_addHUDfx");
     int addHUDfx1(int type, int value, int data, float duration) __asm__("cRiderMetrix_addHUDfx1");
     float evSpin(float x) __asm__("cRiderMetrix_evSpin");
-    float evAddCash(unsigned int kind, int amount) __asm__("cRiderMetrix_evAddCash");
-    void addTrick(tTrickNameDef* id, int repeat) __asm__("cRiderMetrix_addTrick");
-    int addToHistory(tTrickNameDef* id_) __asm__("cRiderMetrix_addToHistory");
-    bool buildTrickName(tTrickNameDef* vid, int stance, int alternate, int style, int flag)
+    float evAddCash(eRiderMetrixCashSource kind, int amount) __asm__("cRiderMetrix_evAddCash");
+    void addTrick(const tTrickNameDef* id, bool repeat) __asm__("cRiderMetrix_addTrick");
+    int addToHistory(const tTrickNameDef* id_) __asm__("cRiderMetrix_addToHistory");
+    bool buildTrickName(tTrickNameDef& vid, bool stance, int alternate, int style, int flag)
         __asm__("cRiderMetrix_buildTrickName");
-    int checkForMonsterTrick(tTrickNameDef* id) __asm__("cRiderMetrix_checkForMonsterTrick");
+    int checkForMonsterTrick(tTrickNameDef& id) __asm__("cRiderMetrix_checkForMonsterTrick");
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     cRiderMetrix() __asm__("__12cRiderMetrix");

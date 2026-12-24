@@ -49,13 +49,13 @@ struct cReplayCache {
     // Methods bound to their retail symbols by asm labels.
     void purge() __asm__("cReplayCache_purge");
     void reset() __asm__("cReplayCache_reset__FPv");
-    int updateControlCmd(tControlCmd* controlCmd) __asm__("cReplayCache_updateControlCmd");
+    int updateControlCmd(tControlCmd& controlCmd) __asm__("cReplayCache_updateControlCmd");
     void addCmdFrame(tControlCmd* chunkp) __asm__("cReplayCache_addCmdFrame");
     int addControlCmd(tControlCmd* chunk) __asm__("cReplayCache_addControlCmd");
     void truncate(unsigned int pos) __asm__("cReplayCache_truncate");
     bool moveTo(unsigned int pos) __asm__("cReplayCache_moveTo");
     int load(char** pp) __asm__("cReplayCache_load");
-    bool getControlCmd(tControlCmd* out) __asm__("cReplayCache_getControlCmd");
+    bool getControlCmd(tControlCmd& out) __asm__("cReplayCache_getControlCmd");
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     cReplayCache();

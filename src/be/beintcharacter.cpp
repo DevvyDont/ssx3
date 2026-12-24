@@ -21,7 +21,7 @@ INCLUDE_ASM("be/beintcharacter", cBECharacterInterface_getWeight__FPvi);
  * @param riderIndex  rider whose character is looked up
  * @return the character's weight
  */
-int cBECharacterInterface::getWeight(int riderIndex)
+int cBECharacterInterface::getWeight(int riderIndex) const
 {
     return cBELibrary_characterDB[cBELibrary_getCharacterID(riderIndex)].iWeight;
 }
@@ -39,7 +39,7 @@ INCLUDE_ASM("be/beintcharacter", cBECharacterInterface_getIsGoofyFoot);
  * @param riderIndex  the rider (On Tour iRiderID)
  * @return true for a goofy-footed character
  */
-bool cBECharacterInterface::getIsGoofyFoot(int riderIndex)
+bool cBECharacterInterface::getIsGoofyFoot(int riderIndex) const
 {
     int charID = cBELibrary_getCharacterID(riderIndex);
     return cBELibrary_characterDB[charID].bIsGoofyFoot != 0;
@@ -72,7 +72,7 @@ extern sCharScaleEntry_EFA8 cBELibrary_characterDB_EFA8[] __asm__("cBELibrary_ch
  */
 // Model scale for a rider: fixed values for the cheat characters,
 // 0.8 for mission men, otherwise the character table's percentage.
-float cBECharacterInterface::getScale(int riderIndex)
+float cBECharacterInterface::getScale(int riderIndex) const
 {
     int charID = cBELibrary_getCharacterID(riderIndex);
     int cheat = cBELibrary::getCheatCharacterID(riderIndex);
@@ -151,7 +151,7 @@ INCLUDE_ASM("be/beintcharacter", cBECharacterInterface_getIsFemale);
  * @param riderIndex  the rider (cBELibrary_getCharacterID selects the record)
  * @return true when the word is nonzero
  */
-bool cBECharacterInterface::getIsFemale(int riderIndex)
+bool cBECharacterInterface::getIsFemale(int riderIndex) const
 {
     return cBELibrary_characterDB[cBELibrary_getCharacterID(riderIndex)].bIsFemale != 0;
 }

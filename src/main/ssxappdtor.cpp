@@ -272,7 +272,7 @@ INCLUDE_ASM("main/ssxappdtor", cSSXApp_getLoadIconTextureID);
  *
  * @return LoadIconTextureID (+0xA0)
  */
-int cSSXApp::getLoadIconTextureID()
+int cSSXApp::getLoadIconTextureID() const
 {
     return (LoadIconTextureID);
 }
@@ -1488,7 +1488,7 @@ INCLUDE_ASM("main/ssxappdtor", cGame_getCrowdMan2d);
  *
  * @return CrowdMan2d (+0x38)
  */
-cCrowdMan2d* cGame::getCrowdMan2d()
+cCrowdMan2d* cGame::getCrowdMan2d() const
 {
     return CrowdMan2d;
 }
@@ -1501,7 +1501,7 @@ INCLUDE_ASM("main/ssxappdtor", cGame_getCrowdMan3d);
  *
  * @return CrowdMan3d (+0x3C)
  */
-cCrowdMan3d* cGame::getCrowdMan3d()
+cCrowdMan3d* cGame::getCrowdMan3d() const
 {
     return CrowdMan3d;
 }
@@ -1514,7 +1514,7 @@ INCLUDE_ASM("main/ssxappdtor", cGame_getMultiParticleMan);
  *
  * @return MultiParticleMan (+0x40)
  */
-cMultiParticleMan* cGame::getMultiParticleMan()
+cMultiParticleMan* cGame::getMultiParticleMan() const
 {
     return MultiParticleMan;
 }
@@ -1527,7 +1527,7 @@ INCLUDE_ASM("main/ssxappdtor", cGame_getInstanceMan);
  *
  * @return InstanceMan (+0x88)
  */
-cInstanceMan* cGame::getInstanceMan()
+cInstanceMan* cGame::getInstanceMan() const
 {
     return InstanceMan;
 }
@@ -1540,7 +1540,7 @@ INCLUDE_ASM("main/ssxappdtor", cGame_getOcclusionMan);
  *
  * @return OcclusionMan (+0x8C)
  */
-cOcclusionMan* cGame::getOcclusionMan()
+cOcclusionMan* cGame::getOcclusionMan() const
 {
     return OcclusionMan;
 }
@@ -1553,7 +1553,7 @@ INCLUDE_ASM("main/ssxappdtor", cGame_getWorldLightMan);
  *
  * @return WorldLightMan (+0x90)
  */
-cWorldLightMan* cGame::getWorldLightMan()
+cWorldLightMan* cGame::getWorldLightMan() const
 {
     return WorldLightMan;
 }
@@ -1566,7 +1566,7 @@ INCLUDE_ASM("main/ssxappdtor", cGame_getLoadIndicator);
  *
  * @return LoadIndicator (+0x94)
  */
-cBXLoadIndicator* cGame::getLoadIndicator()
+cBXLoadIndicator* cGame::getLoadIndicator() const
 {
     return LoadIndicator;
 }
@@ -1606,7 +1606,7 @@ INCLUDE_ASM("main/ssxappdtor", cGame_getGameView);
  * @param index  the view number (not range-checked)
  * @return the view's camera
  */
-int cGame::getGameView(int index)
+int cGame::getGameView(unsigned int index)
 {
     return *(int *)((char *)((int)ViewMan) + (index << 2) + 4);
 }
@@ -2104,7 +2104,7 @@ INCLUDE_ASM("main/ssxappdtor", cMCOverlayManager_getMemCard);
  *
  * @return mpMemCard (+0x434)
  */
-cMemCard* cMCOverlayManager::getMemCard()
+cMemCard* cMCOverlayManager::getMemCard() const
 {
     return mpMemCard;
 }
@@ -2283,7 +2283,7 @@ INCLUDE_ASM("main/ssxappdtor", cMCOverlayManager_PollForFullCard);
  *
  * @param pollFullCard  non-zero to poll
  */
-void cMCOverlayManager::PollForFullCard(int pollFullCard)
+void cMCOverlayManager::PollForFullCard(bool pollFullCard)
 {
     mPollForFullCard = pollFullCard;
 }
@@ -2661,7 +2661,7 @@ bool cGame::updateUI()
                 cOVStateManager_triggerOverlay(29);
                 cPauseState_Stack[++cPauseState_StackIdx] = 3;
                 cPauseState_Flags = cPauseState_FlagsTable[3];
-                cAudioInterface_bxAudio()->PlayIconSound(4, 0, 1.0f);
+                cAudioInterface_bxAudio()->PlayIconSound(keIcon_Mission, 0, 1.0f);
                 return false;
             }
             if (msg->Cmd == kMissionCmd_MenuFail) {
@@ -3116,7 +3116,7 @@ extern "C" void sprintf2(char* dst, const char* fmt, ...);
  * @param refresh  non-zero to refresh both player panels
  * @return 0
  */
-bool cGameLoadState::onGainTransition(int refresh)
+bool cGameLoadState::onGainTransition(bool refresh)
 {
     cUIText* obj = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("%"));
     if (obj != 0) {
@@ -3213,7 +3213,7 @@ extern "C" void sprintf2(char* dst, const char* fmt, ...);
  *
  * @return 0
  */
-bool cGameLoadStateOutLodge::onGainTransition(int)
+bool cGameLoadStateOutLodge::onGainTransition(bool)
 {
     cUIText* obj = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("%"));
     if (obj != 0) {
@@ -3305,7 +3305,7 @@ extern "C" void sprintf2(char* dst, const char* fmt, ...);
  *
  * @return 0
  */
-bool cGameLoadStateConquer::onGainTransition(int)
+bool cGameLoadStateConquer::onGainTransition(bool)
 {
     cUIText* obj = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("%"));
     if (obj != 0) {

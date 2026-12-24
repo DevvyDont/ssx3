@@ -36,6 +36,8 @@
 #include "vtable.h"
 #include "be/beinterface.h"
 
+struct cReplayFramePtr;
+
 // tBEPictureDB: one location's map picture record (the 22-entry static table cBELibrary_pictureDB). [O] On Tour
 // struct tBEPictureDB (0x2C), the record of the static cBEMissionInterface::pictureDB[22] that
 // cBEMissionInterface::getPictureDBRecord(eBELocationID) returns by value; [R] retail's cBEMissionInterface_getPictureDBRecord
@@ -84,62 +86,66 @@ struct cBEMissionInterface : public cBEInterface {
     // Methods bound to their retail symbols by asm labels.
     cBEMissionInterface() __asm__("cBEMissionInterface_cBEMissionInterface");
     int getNextSessionID() __asm__("cBEMissionInterface_getNextSessionID");
-    void setNextSessionID(int sessionID) __asm__("cBEMissionInterface_setNextSessionID");
+    void setNextSessionID(unsigned int sessionID) __asm__("cBEMissionInterface_setNextSessionID");
     int getTotalCollectForMnt(int start) __asm__("cBEMissionInterface_getTotalCollectForMnt");
     int getTotalCollectByType(int start) __asm__("cBEMissionInterface_getTotalCollectByType");
-    int getTotalCollectForSection(int start) __asm__("cBEMissionInterface_getTotalCollectForSection");
-    int getTotalCollectForPeak(int owner) __asm__("cBEMissionInterface_getTotalCollectForPeak");
-    int getCurrentCollectForMnt(int rider, int idx) __asm__("cBEMissionInterface_getCurrentCollectForMnt");
-    int getCurrentCollectByType(int rider, int idx) __asm__("cBEMissionInterface_getCurrentCollectByType");
-    int getCurrentCollectForSection(int rider, int idx) __asm__("cBEMissionInterface_getCurrentCollectForSection");
-    int getCurrentCollectForPeak(int rider, int owner) __asm__("cBEMissionInterface_getCurrentCollectForPeak");
+    int getTotalCollectForSection(int start) const __asm__("cBEMissionInterface_getTotalCollectForSection");
+    int getTotalCollectForPeak(int owner) const __asm__("cBEMissionInterface_getTotalCollectForPeak");
+    int getCurrentCollectForMnt(int rider, unsigned int idx) const
+        __asm__("cBEMissionInterface_getCurrentCollectForMnt");
+    int getCurrentCollectByType(int rider, unsigned int idx) const
+        __asm__("cBEMissionInterface_getCurrentCollectByType");
+    int getCurrentCollectForSection(int rider, int idx) const
+        __asm__("cBEMissionInterface_getCurrentCollectForSection");
+    int getCurrentCollectForPeak(int rider, int owner) const __asm__("cBEMissionInterface_getCurrentCollectForPeak");
     int getCurrentCollectForPeak1(int profile, int character, int owner)
         __asm__("cBEMissionInterface_getCurrentCollectForPeak1");
-    int getCurrentCollectForPeakByChar(int profile, int character, int owner)
+    int getCurrentCollectForPeakByChar(int profile, int character, int owner) const
         __asm__("cBEMissionInterface_getCurrentCollectForPeakByChar");
     char* getCollectBits(int rider, int idx) __asm__("cBEMissionInterface_getCollectBits");
-    bool isBitSet(int rider, int bit, int idx) __asm__("cBEMissionInterface_isBitSet");
-    void setBit(int rider, int bit, int idx) __asm__("cBEMissionInterface_setBit");
-    unsigned short* getMissionName(int id) __asm__("cBEMissionInterface_getMissionName");
+    bool isBitSet(int rider, int bit, unsigned int idx) const __asm__("cBEMissionInterface_isBitSet");
+    void setBit(int rider, int bit, unsigned int idx) __asm__("cBEMissionInterface_setBit");
+    unsigned short* getMissionName(unsigned int id) __asm__("cBEMissionInterface_getMissionName");
     unsigned short* getMissionShortDesc(int id) __asm__("cBEMissionInterface_getMissionShortDesc");
-    unsigned short* getMissionLongDesc(int id) __asm__("cBEMissionInterface_getMissionLongDesc");
-    int isMissionCompleted(int id) __asm__("cBEMissionInterface_isMissionCompleted");
-    int isMissionReady(int id) __asm__("cBEMissionInterface_isMissionReady");
-    int isMissionLocked(int id) __asm__("cBEMissionInterface_isMissionLocked");
-    int isMissionAvailable(int id) __asm__("cBEMissionInterface_isMissionAvailable");
-    int isMissionShowIcon(int id) __asm__("cBEMissionInterface_isMissionShowIcon");
-    int getLocationID(int id) __asm__("cBEMissionInterface_getLocationID");
+    unsigned short* getMissionLongDesc(unsigned int id) __asm__("cBEMissionInterface_getMissionLongDesc");
+    int isMissionCompleted(unsigned int id) const __asm__("cBEMissionInterface_isMissionCompleted");
+    int isMissionReady(unsigned int id) const __asm__("cBEMissionInterface_isMissionReady");
+    int isMissionLocked(unsigned int id) const __asm__("cBEMissionInterface_isMissionLocked");
+    int isMissionAvailable(unsigned int id) const __asm__("cBEMissionInterface_isMissionAvailable");
+    int isMissionShowIcon(unsigned int id) const __asm__("cBEMissionInterface_isMissionShowIcon");
+    int getLocationID(unsigned int id) const __asm__("cBEMissionInterface_getLocationID");
     int getPoints(int id) __asm__("cBEMissionInterface_getPoints");
-    short getDiffLevel(int id) __asm__("cBEMissionInterface_getDiffLevel");
-    int getNextMissionID(int id) __asm__("cBEMissionInterface_getNextMissionID");
-    void setIsLocked(int id, int value) __asm__("cBEMissionInterface_setIsLocked");
-    void setIsReady(int id, int value) __asm__("cBEMissionInterface_setIsReady");
-    void setIsAvailable(int id, int value) __asm__("cBEMissionInterface_setIsAvailable");
-    void setIsCompleted(int id, int value) __asm__("cBEMissionInterface_setIsCompleted");
-    void setIsShowIcon(int id, int value) __asm__("cBEMissionInterface_setIsShowIcon");
-    int getMissionIdx(int id) __asm__("cBEMissionInterface_getMissionIdx");
-    int getNumberMissions() __asm__("cBEMissionInterface_getNumberMissions");
-    int getNumberMissionsOnTrack(int group) __asm__("cBEMissionInterface_getNumberMissionsOnTrack");
+    short getDiffLevel(unsigned int id) const __asm__("cBEMissionInterface_getDiffLevel");
+    int getNextMissionID(unsigned int id) const __asm__("cBEMissionInterface_getNextMissionID");
+    void setIsLocked(unsigned int id, bool value) __asm__("cBEMissionInterface_setIsLocked");
+    void setIsReady(unsigned int id, bool value) __asm__("cBEMissionInterface_setIsReady");
+    void setIsAvailable(unsigned int id, bool value) __asm__("cBEMissionInterface_setIsAvailable");
+    void setIsCompleted(unsigned int id, bool value) __asm__("cBEMissionInterface_setIsCompleted");
+    void setIsShowIcon(unsigned int id, bool value) __asm__("cBEMissionInterface_setIsShowIcon");
+    int getMissionIdx(unsigned int id) const __asm__("cBEMissionInterface_getMissionIdx");
+    int getNumberMissions() const __asm__("cBEMissionInterface_getNumberMissions");
+    int getNumberMissionsOnTrack(int group) const __asm__("cBEMissionInterface_getNumberMissionsOnTrack");
     int getNumberCompletedMissionsOnTrack(int group) __asm__("cBEMissionInterface_getNumberCompletedMissionsOnTrack");
-    int getNumberMissionsOnPeak(int owner) __asm__("cBEMissionInterface_getNumberMissionsOnPeak");
-    int getNumberCompletedMissionsOnPeak(int owner) __asm__("cBEMissionInterface_getNumberCompletedMissionsOnPeak");
-    int getNumberCompletedMissionsOnPeakByChar(int profile, int character, int owner)
+    int getNumberMissionsOnPeak(int owner) const __asm__("cBEMissionInterface_getNumberMissionsOnPeak");
+    int getNumberCompletedMissionsOnPeak(int owner) const
+        __asm__("cBEMissionInterface_getNumberCompletedMissionsOnPeak");
+    int getNumberCompletedMissionsOnPeakByChar(int profile, int character, int owner) const
         __asm__("cBEMissionInterface_getNumberCompletedMissionsOnPeakByChar");
-    int getMissionID(int iIdx) __asm__("cBEMissionInterface_getMissionID");
-    int getMissionIDOnTrack(int index, int group) __asm__("cBEMissionInterface_getMissionIDOnTrack");
-    int getNumberSessionsOnTrack(int id) __asm__("cBEMissionInterface_getNumberSessionsOnTrack");
-    bool isSessionPoint(int value, int id) __asm__("cBEMissionInterface_isSessionPoint");
+    int getMissionID(int iIdx) const __asm__("cBEMissionInterface_getMissionID");
+    int getMissionIDOnTrack(int index, int group) const __asm__("cBEMissionInterface_getMissionIDOnTrack");
+    int getNumberSessionsOnTrack(int id) const __asm__("cBEMissionInterface_getNumberSessionsOnTrack");
+    bool isSessionPoint(int value, int id) const __asm__("cBEMissionInterface_isSessionPoint");
     void addStreamData() __asm__("cBEMissionInterface_addStreamData__FPv");
     void remStreamData() __asm__("cBEMissionInterface_remStreamData__FPv");
-    void* getPictureFileName(int id) __asm__("cBEMissionInterface_getPictureFileName");
+    void* getPictureFileName(int id) const __asm__("cBEMissionInterface_getPictureFileName");
     int getAudioType(int id) __asm__("cBEMissionInterface_getAudioType");
     virtual void submit() __asm__("cBEMissionInterface_submit__FPv");
     virtual void discard() __asm__("cBEMissionInterface_discard__FPv");
-    virtual void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cBEMissionInterface_writeToReplayFrame");
-    virtual void readFromReplayFrame(cBxReplayFrame* stream) __asm__("cBEMissionInterface_readFromReplayFrame");
-    tBEPictureDB getPictureDBRecord(int id) __asm__("cBEMissionInterface_getPictureDBRecord");
+    virtual void writeToReplayFrame(cReplayFramePtr* stream) __asm__("cBEMissionInterface_writeToReplayFrame");
+    virtual void readFromReplayFrame(cReplayFramePtr* stream) __asm__("cBEMissionInterface_readFromReplayFrame");
+    tBEPictureDB getPictureDBRecord(int id) const __asm__("cBEMissionInterface_getPictureDBRecord");
     static void purgeInterface() __asm__("cBEMissionInterface_purgeInterface");
-    static void setMissionActive(int isActive) __asm__("cBEMissionInterface_setMissionActive");
+    static void setMissionActive(bool isActive) __asm__("cBEMissionInterface_setMissionActive");
     static void* getThis() __asm__("cBEMissionInterface_getThis__Fv");
 };
 

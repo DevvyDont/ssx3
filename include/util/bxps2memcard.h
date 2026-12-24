@@ -316,7 +316,7 @@ struct cPS2MemCard : cMemCard {
     // Non-virtual methods bound to their retail symbols by asm labels.
     int GetLastError1() __asm__("cPS2MemCard_GetLastError1");
     int GetState() __asm__("cPS2MemCard_GetState");
-    int GetNumDirTable() __asm__("cPS2MemCard_GetNumDirTable");
+    int GetNumDirTable() const __asm__("cPS2MemCard_GetNumDirTable");
     int GetFreeSpace1(int device) __asm__("cPS2MemCard_GetFreeSpace1");
     bool CardChanged(int device) __asm__("cPS2MemCard_CardChanged");
     void GetStatus(int idx, unsigned short* dst) __asm__("cPS2MemCard_GetStatus");

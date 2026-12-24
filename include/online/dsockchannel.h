@@ -61,8 +61,8 @@ struct cDSockChannel : public cCommChannel {
     virtual void disconnect() __asm__("cDSockChannel_disconnect");                    // 2
     virtual void update() __asm__("cDSockChannel_update");                            // 3
     virtual bool isConnected() const __asm__("cDSockChannel_isConnected");    // 4 [P] isConnected__C13cDSockChannel
-    virtual float getLatency() __asm__("cDSockChannel_getLatency");                   // 5
-    virtual int getChannelType() __asm__("cDSockChannel_getChannelType__FPv");        // 6
+    virtual float getLatency() const __asm__("cDSockChannel_getLatency");                   // 5
+    virtual int getChannelType() const __asm__("cDSockChannel_getChannelType__FPv");        // 6
     virtual int readPacket(void* data, int maxSize) __asm__("cDSockChannel_readPacket");       // 7
     virtual bool writePacket(const void* data, int size) __asm__("cDSockChannel_writePacket"); // 8
 

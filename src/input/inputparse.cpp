@@ -1988,7 +1988,7 @@ INCLUDE_ASM("input/inputparse", cInputExec_execute);
  * @return the value of register 0 when End is reached
  */
 // Runs one compiled input expression (see cInputMapParser_compileParseNode for the encoder); returns register 0.
-float cInputExec::execute(cInputPad* list, const tInputOpCode* code)
+float cInputExec::execute(cInputPad* list, tInputOpCode* code)
 {
     int pc = 0;
     int done = 0;
@@ -2217,7 +2217,7 @@ void cInputPreProcessor_readFile_s(void* self, char* dir, char* file) __asm__("c
  * @param outSize  receives the text's size in bytes
  * @return the preprocessed text (not null-terminated)
  */
-void* cInputPreProcessor::loadFileSize(char* path, int* outSize)
+void* cInputPreProcessor::loadFileSize(const char* path, int* outSize)
 {
     char dir[128];
     char file[32];
@@ -2273,7 +2273,7 @@ void cInputPreProcessor::readFile(int path, int fn)
     st.LineNumber = 1;
     readChar(&st);
     // PORT: the unit declares cInputPreProcessor_writeTagLine's third parameter as int; it receives a char*.
-    writeTagLine(st.LineNumber, (int)name);
+    writeTagLine(st.LineNumber, name);
     while (copyLine(&st, path, fn)) {
     }
     if (st.Data) {
@@ -2357,7 +2357,7 @@ INCLUDE_ASM("input/inputparse", cInputPreProcessor_writeString);
  *
  * @param str  the string to write
  */
-void cInputPreProcessor::writeString(char* str)
+void cInputPreProcessor::writeString(const char* str)
 {
     while (*str != 0) {
         writeChar(*str++);
@@ -2411,7 +2411,7 @@ extern "C" int sprintf(char* buf, const char* fmt, ...);
  * @param line  line number in the source
  * @param name  file name (passed as an int in this unit)
  */
-void cInputPreProcessor::writeTagLine(int line, int name)
+void cInputPreProcessor::writeTagLine(int line, const char* name)
 {
     char buf[176];
     sprintf(buf, "# %d \"%s\"\n", line, name);
@@ -2629,7 +2629,7 @@ void cInputPreProcessor::readCmdLine(tInputSource* isrc, int path, int fn)
         // PORT: the unit declares cInputPreProcessor_readFile's third parameter as int; it receives a char*.
         readFile(path, (int)name);
         sprintf(buf, "%s%s", path, fn);
-        writeTagLine(isrc->LineNumber, (int)buf);
+        writeTagLine(isrc->LineNumber, buf);
         readChar(isrc);
     } else {
         cInputPreProcessor_error_5(this, isrc, path, fn, "illegal pre-processor directive");
@@ -2774,7 +2774,7 @@ INCLUDE_ASM("input/inputparse", cPadCache_numButtons);
  * @param i  the pad index (On Tour pad)
  * @return the number of button values
  */
-int cPadCache::numButtons(int i)
+int cPadCache::numButtons(int i) const
 {
     return InputCache[(int)CacheReadPos][i].NumButtons;
 }

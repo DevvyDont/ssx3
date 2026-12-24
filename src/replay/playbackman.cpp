@@ -769,7 +769,7 @@ extern "C" bool cReplayCache_getControlCmd(cReplayCache* self, tControlCmd* cmd)
  * @param controlCmd  the 8-byte control command: read when recording, overwritten during playback
  * @return 0 when recording or idle, cReplayCache_getControlCmd's result during playback, 1 in the other states
  */
-int cReplayCache::updateControlCmd(tControlCmd* controlCmd)
+int cReplayCache::updateControlCmd(tControlCmd& controlCmd)
 {
     if (CmdFrame == 0) {
         return 0;
@@ -781,7 +781,7 @@ int cReplayCache::updateControlCmd(tControlCmd* controlCmd)
         if (replay->EndReplay != 0 || replay->Loaded != 0 || replay->ReplayError != 0) {
             break;
         }
-        addControlCmd(controlCmd);
+        addControlCmd(&controlCmd);
     }
         /* fall through */
     case kPreRace: case kStartRace: case kStartRace1: case kReplayPaused:
@@ -916,16 +916,16 @@ extern "C" void MEM_fill(void* dst, int c, int n);
  * @param out  receives the command
  * @return true when a command was read, false past the end
  */
-bool cReplayCache::getControlCmd(tControlCmd* out)
+bool cReplayCache::getControlCmd(tControlCmd& out)
 {
-    MEM_fill(out, 0, 8);
+    MEM_fill(&out, 0, 8);
     if (PlaybackCursor >= RecordCursor) {
         return false;
     }
     if (PlaybackLeft <= 0) {
         PlaybackLeft = CmdFrame[PlaybackCursor].CruiseCmd.Count;
     }
-    *out = CmdFrame[PlaybackCursor];
+    out = CmdFrame[PlaybackCursor];
     if (--PlaybackLeft <= 0) {
         PlaybackCursor++;
     }
@@ -1149,7 +1149,7 @@ void* cReplay::saveReplayFrame(tReplayFrameType* src)
 {
     cReplayFrame* out = (cReplayFrame*)allocReplayFrame();
     out->FrameType = *src;
-    saveFrame((cBxReplayFrame*)out);
+    saveFrame((cReplayFramePtr*)out);
     out->FrameStartTick = RecordTick;
     cReplayFramePtr_putFrameBlock_2(out, 0);
     return ((void*)out);
@@ -1171,7 +1171,7 @@ INCLUDE_ASM("replay/playbackman", cReplay_saveFrame1);
 void cReplay::saveFrame1(cReplayFrame* out, tReplayFrameType* src)
 {
     out->FrameType = *src;
-    saveFrame((cBxReplayFrame*)out);
+    saveFrame((cReplayFramePtr*)out);
     out->FrameStartTick = RecordTick;
 }
 #endif
@@ -1205,9 +1205,9 @@ extern void* cMultiParticleMan_TheMultiParticleMan;
  *
  * @param stream  the frame stream to write (On Tour: cReplayFramePtr*)
  */
-void cReplay::saveFrame(cBxReplayFrame* stream)
+void cReplay::saveFrame(cReplayFramePtr* stream)
 {
-    cReplayFramePtr* out = (cReplayFramePtr*)stream;
+    cReplayFramePtr* out = stream;
     sPbTime timeStamp;
     int id;
     out->writeRewind();
@@ -1249,7 +1249,7 @@ static inline cBucketMan* bucketMan_D988() { return (cBucketMan*)&gBucketMan; }
  * @param bucket  the bucket
  */
 // Writes the bucket's node count (8-byte header) and then each node's serialised form to the stream.
-void cReplay::saveBucket(cBxReplayFrame* data, int bucket)
+void cReplay::saveBucket(cReplayFramePtr* data, int bucket)
 {
     int hdr[2];
     cObjNode* node;
@@ -1283,7 +1283,7 @@ static inline cBucketMan* bucketMan_DA88() { return (cBucketMan*)&gBucketMan; }
  *
  * @param data  the replay frame written to (On Tour cReplayFramePtr* data)
  */
-void cReplay::saveDeadBucket(cBxReplayFrame* data)
+void cReplay::saveDeadBucket(cReplayFramePtr* data)
 {
     int hdr[2];
     cInstanceNode* node;
@@ -1324,7 +1324,7 @@ void cReplayFramePtr_getFrameBlock_2(void* frame, int n) __asm__("cReplayFramePt
 void cReplay::restoreReplayFrame(void* frame)
 {
     cReplayFramePtr_getFrameBlock_2(frame, 1);
-    restoreFrame1((cBxReplayFrame*)frame);
+    restoreFrame1((cReplayFrame*)frame);
 }
 #endif
 
@@ -1336,7 +1336,7 @@ INCLUDE_ASM("replay/playbackman", cReplay_restoreFrame1);
  *
  * @param stream  the frame's stream
  */
-void cReplay::restoreFrame1(cBxReplayFrame* stream)
+void cReplay::restoreFrame1(cReplayFrame* stream)
 {
     restoreFrame(stream);
 }

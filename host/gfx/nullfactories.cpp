@@ -86,19 +86,19 @@ void cNullBezierMan::SetLmapStart(int lmapStart)
     mLmapStart = lmapStart;
 }
 
-void cNullBezierMan::EnableWireMode(int enable)
+void cNullBezierMan::EnableWireMode(bool enable)
 {
     GFX_SLOT("cBezierMan::EnableWireMode", "%d", enable);
     mWireMode = enable;
 }
 
-void cNullBezierMan::EnableLightMaps(int enable)
+void cNullBezierMan::EnableLightMaps(bool enable)
 {
     GFX_SLOT("cBezierMan::EnableLightMaps", "%d", enable);
     mLightMaps = enable;
 }
 
-void cNullBezierMan::EnableShadows(int enable)
+void cNullBezierMan::EnableShadows(bool enable)
 {
     GFX_SLOT("cBezierMan::EnableShadows", "%d", enable);
     mShadows = enable;

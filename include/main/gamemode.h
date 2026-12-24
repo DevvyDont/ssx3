@@ -85,7 +85,7 @@ struct cGameModeMan {
     int bAreResultsLocked;      // 0x9C [R] freeride init = 1 (On Tour: bAreResultsLocked = 1); [U] raceFinish reads it
 
     // Methods bound to their retail symbols by asm labels.
-    void initGameMode(unsigned int type) __asm__("cGameModeMan_initGameMode");
+    void initGameMode(int type) __asm__("cGameModeMan_initGameMode");
     void restartHeat() __asm__("cGameModeMan_restartHeat");
     int restorePreviousHeat() __asm__("cGameModeMan_restorePreviousHeat__FPv");
     void raceFinish(int idx, int pRiderStats) __asm__("cGameModeMan_raceFinish");

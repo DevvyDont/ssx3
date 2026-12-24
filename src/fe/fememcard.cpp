@@ -106,7 +106,7 @@ void cFEStateMemCard::callbackConfirmFormat()
     sprintf1(buf, formatText, &loc);
     cFEStateMemCard* st = cFEStateMemCard_mInstance_K186C98;
     st->mPopupType = 4;
-    st->getPopup(buf, 1, 1, 0, 0, 0);
+    st->getPopup(buf, true, true, 0, false, false);
 }
 #endif
 
@@ -158,7 +158,7 @@ void cFEStateMemCard::callbackConfirmNoCards()
     sprintf1(popupText, fmt, &loc, need);
     cFEStateMemCard* st = (cFEStateMemCard*)cFEStateMemCard_mInstance_86D60;
     st->mPopupType = 9;
-    st->getPopup(popupText, 0, 0, 0, 0, 0);
+    st->getPopup(popupText, false, false, 0, false, false);
 
     {
 #if RETAIL_VTABLES
@@ -355,7 +355,7 @@ void cFEStateMemCard::callbackCardsChecked()
     cFEStateMemCard_mStage = 0;
     cFEStateMemCard_mInstance_K1871A8->mMissingSavedFileTypeFlags = -1;
     cFEStateMemCard_mInstance_K1871A8->mFreespaceCheckDone = 0;
-    mp->readSetFileType(2);
+    mp->readSetFileType(kMCFileType_Settings);
     cFEStateMemCard_mInstance_K1871A8->mType = 2;
 }
 #endif
@@ -382,7 +382,7 @@ void cFEStateMemCard::callbackSysRecheckFile()
     cFEStateMemCard_mStage = 0;
     cFEStateMemCard_mInstance_K187230->mMissingSavedFileTypeFlags = -1;
     cFEStateMemCard_mInstance_K187230->mFreespaceCheckDone = 0;
-    mp->readSetFileType(2);
+    mp->readSetFileType(kMCFileType_Settings);
 }
 #endif
 
@@ -490,7 +490,7 @@ void cFEStateMemCard::callbackConfirmNoFreeBlocks()
     unsigned short* fmt = locale->getStringByHash(GetHashValue32("kT_MEMNoSpaceStartPS2"));
 #endif /* RETAIL_VTABLES */
     sprintf1(buf, fmt, &loc, size);
-    cFEStateMemCard_mInstance_K186C98->getPopup(buf, 0, 0, 0, 0, 0);
+    cFEStateMemCard_mInstance_K186C98->getPopup(buf, false, false, 0, false, false);
 #if RETAIL_VTABLES
     char* box = *(char**)((char*)cFEStateMemCard_mInstance + 0x218);
     sVtB_00187360* bvt = *(sVtB_00187360**)(box + 8);
@@ -710,7 +710,7 @@ void cFEStateMemCard::startProfileRead()
     cFEStateMemCard_mInstance_86F90->mType = 0;
     cFEStateMemCard_mStage = five;
     mp->readSetSize(cBESaveInterface::getSaveProfileSize());
-    mp->readSetFileType(1);
+    mp->readSetFileType(kMCFileType_Profile);
     cFEStateMemCard* memCardState = cFEStateMemCard_mInstance_86F90;
     int profileFile = cFEStateMemCard_mProfileFile;
     mp->mFileCursor = profileFile;
@@ -721,7 +721,7 @@ void cFEStateMemCard::startProfileRead()
     strcpy3(fmt, str_pct_s_pct_s_c);
     cMCOverlayManager::getProductCode((char*)desc, 0x10);
     sprintf1(cFEStateMemCard_mInstance_86F90->mFileName, fmt, desc, name);
-    ((cFEMemCard*)cFEStateMemCard_mInstance)->SetLoadPressed(1);
+    ((cFEMemCard*)cFEStateMemCard_mInstance)->SetLoadPressed(true);
     cFEStateMemCard* st = cFEStateMemCard_mInstance_86F90;
     st->mIsProcessing = 1;
     void* obj = st->mpScreen->getObjectByHashName(GetHashValue32("exclam"));
@@ -761,7 +761,7 @@ void cFEStateMemCard::startSettingsRead()
     memCardState->mType = two;
     memCardState->mSlot = 0;
     mp->readSetSize(cBESaveInterface::getSaveGameSize());
-    mp->readSetFileType(2);
+    mp->readSetFileType(kMCFileType_Settings);
     mp->SetState(53);
     cFEStateMemCard* st = cFEStateMemCard_mInstance_86F90;
     st->mType = two;
@@ -772,7 +772,7 @@ void cFEStateMemCard::startSettingsRead()
         if (anim)
             cUIThing_playAnimation(obj, anim, 9, 0, 0);
     }
-    ((cFEMemCard*)cFEStateMemCard_mInstance)->SetLoadPressed(1);
+    ((cFEMemCard*)cFEStateMemCard_mInstance)->SetLoadPressed(true);
     cFEStateMemCard_mInstance_86F90->mIsProcessing = 1;
 }
 #endif
@@ -817,7 +817,7 @@ void cFEStateMemCard::updateFreeSpaceCheckState()
     case 0:
         if (card->GetNumFiles())
             (*(sMcFlags_87A38*)&self->mMissingSavedFileTypeFlags).settingsMissing = 0;
-        mp->readSetFileType(1);
+        mp->readSetFileType(kMCFileType_Profile);
         mp->SetState(kMCOverlay_InitFileCheck);
         cFEStateMemCard_mStage++;
         self->mType = 0;
@@ -831,7 +831,7 @@ void cFEStateMemCard::updateFreeSpaceCheckState()
             if (lastSavedFile == -1)
                 cFEStateMemCard_mProfileFile = 0;
         }
-        mp->readSetFileType(0);
+        mp->readSetFileType(kMCFileType_Replay);
         mp->SetState(kMCOverlay_InitFileCheck);
         cFEStateMemCard_mStage++;
         self->mType = 1;

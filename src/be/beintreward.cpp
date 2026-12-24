@@ -67,7 +67,7 @@ extern cBERewardDB cBELibrary_rewardDB;
  */
 void cBERewardInterface::loadRewards()
 {
-    cBELibrary_rewardDB.init(1);
+    cBELibrary_rewardDB.init(true);
 }
 #endif
 
@@ -107,7 +107,7 @@ INCLUDE_ASM("be/beintreward", cBERewardInterface_isBetterMedal__FPvii);
  * @param newMedal  medal to test, or kMEDAL_NONE
  * @return true when @p newMedal is better than @p oldMedal
  */
-bool cBERewardInterface::isBetterMedal(int oldMedal, int newMedal)
+bool cBERewardInterface::isBetterMedal(int oldMedal, int newMedal) const
 {
     if (newMedal == kMEDAL_NONE) {
         return false;
@@ -499,7 +499,7 @@ extern "C" int cBERewardInterface_getNumOwnedRewards(cBERewardInterface* self, i
  * @param kind  reward kind (tRewardType), kRewardPoster to kRewardToy
  * @return the reward index, or -1 when every reward of the kind is owned
  */
-int cBERewardInterface::getRandomLockedRewardIndex(int profile, int characterId, int kind)
+int cBERewardInterface::getRandomLockedRewardIndex(int profile, int characterId, int kind) const
 {
     int total = getTotalNumRewards(kind);
     int result = -1;
@@ -550,7 +550,7 @@ INCLUDE_ASM("be/beintreward", cBERewardInterface_getTotalNumRewards);
  * @param kind  reward kind (tRewardType), 3 to 9
  * @return the number of rewards of that kind
  */
-int cBERewardInterface::getTotalNumRewards(int kind)
+int cBERewardInterface::getTotalNumRewards(int kind) const
 {
     switch (kind) {
     case kRewardPoster:
@@ -583,7 +583,7 @@ INCLUDE_ASM("be/beintreward", cBERewardInterface_getTotalNumPosters__FPv);
  *
  * @return the posters count
  */
-int cBERewardInterface::getTotalNumPosters()
+int cBERewardInterface::getTotalNumPosters() const
 {
     return this->getDB()->mNumPosters;
 }
@@ -598,7 +598,7 @@ INCLUDE_ASM("be/beintreward", cBERewardInterface_getTotalNumTradingCards__FPv);
  *
  * @return the trading cards count
  */
-int cBERewardInterface::getTotalNumTradingCards()
+int cBERewardInterface::getTotalNumTradingCards() const
 {
     return this->getDB()->mNumTradingCards;
 }
@@ -613,7 +613,7 @@ INCLUDE_ASM("be/beintreward", cBERewardInterface_getTotalNumConceptArts__FPv);
  *
  * @return the concept arts count
  */
-int cBERewardInterface::getTotalNumConceptArts()
+int cBERewardInterface::getTotalNumConceptArts() const
 {
     return this->getDB()->mNumConceptArts;
 }
@@ -628,7 +628,7 @@ INCLUDE_ASM("be/beintreward", cBERewardInterface_getTotalNumToys__FPv);
  *
  * @return the toys count
  */
-int cBERewardInterface::getTotalNumToys()
+int cBERewardInterface::getTotalNumToys() const
 {
     return this->getDB()->mNumToys;
 }
@@ -643,7 +643,7 @@ INCLUDE_ASM("be/beintreward", cBERewardInterface_getTotalNumVideos__FPv);
  *
  * @return the videos count
  */
-int cBERewardInterface::getTotalNumVideos()
+int cBERewardInterface::getTotalNumVideos() const
 {
     return this->getDB()->mNumVideos;
 }
@@ -692,7 +692,7 @@ INCLUDE_ASM("be/beintreward", cBERewardInterface_countOwnedRewards);
  * @param bits  the bit array (On Tour flags)
  * @return the number of set bits
  */
-int cBERewardInterface::countOwnedRewards(int count, signed char* bits)
+int cBERewardInterface::countOwnedRewards(int count, const char* bits) const
 {
     int i = 0;
     int total = 0;
@@ -720,7 +720,7 @@ INCLUDE_ASM("be/beintreward", cBERewardInterface_markRewardOwned);
  * @param bit  index of the bit to set (On Tour rewardIndex)
  * @param bits  the bit array (On Tour flags)
  */
-void cBERewardInterface::markRewardOwned(int bit, char* bits)
+void cBERewardInterface::markRewardOwned(int bit, char* bits) const
 {
     int shift = bit % 8;
     bits[(unsigned int)bit / 8] |= 1 << shift;
@@ -806,7 +806,7 @@ extern "C" int cBERewardInterface_getNumOwnedCheatChars(cBERewardInterface* self
  * @param kind  reward kind (tRewardType), kRewardPoster to kRewardCheatChar
  * @return the owned count
  */
-int cBERewardInterface::getNumOwnedRewards(int profileIndex, int characterId, int kind)
+int cBERewardInterface::getNumOwnedRewards(int profileIndex, int characterId, int kind) const
 {
     switch (kind) {
     case kRewardPoster: return getNumOwnedPosters(profileIndex, characterId);
@@ -835,11 +835,11 @@ extern cBECharProfileDB cBELibrary_profileLib[][10];
  * @param characterId  character ID (On Tour iCharacterID)
  * @return the number of posters owned
  */
-int cBERewardInterface::getNumOwnedPosters(int profileIndex, int characterId)
+int cBERewardInterface::getNumOwnedPosters(int profileIndex, int characterId) const
 {
     cBECharProfileDB* charRecord = &cBELibrary_profileLib[profileIndex][characterId];
     return countOwnedRewards(cBERewardInterface::getDB()->mNumPosters,
-            (signed char*)charRecord->mRewards.bPosters);
+            charRecord->mRewards.bPosters);
 }
 #endif
 
@@ -858,11 +858,11 @@ extern cBECharProfileDB cBELibrary_profileLib[][10];
  * @param characterId  character ID (On Tour iCharacterID)
  * @return the number of trading cards owned
  */
-int cBERewardInterface::getNumOwnedTradingCards(int profileIndex, int characterId)
+int cBERewardInterface::getNumOwnedTradingCards(int profileIndex, int characterId) const
 {
     cBECharProfileDB* charRecord = &cBELibrary_profileLib[profileIndex][characterId];
     return countOwnedRewards(cBERewardInterface::getDB()->mNumTradingCards,
-            (signed char*)charRecord->mRewards.bTradingCards);
+            charRecord->mRewards.bTradingCards);
 }
 #endif
 
@@ -881,11 +881,11 @@ extern cBECharProfileDB cBELibrary_profileLib[][10];
  * @param characterId  character ID (On Tour iCharacterID)
  * @return the number of concept arts owned
  */
-int cBERewardInterface::getNumOwnedConceptArts(int profileIndex, int characterId)
+int cBERewardInterface::getNumOwnedConceptArts(int profileIndex, int characterId) const
 {
     cBECharProfileDB* charRecord = &cBELibrary_profileLib[profileIndex][characterId];
     return countOwnedRewards(cBERewardInterface::getDB()->mNumConceptArts,
-            (signed char*)charRecord->mRewards.bConceptArts);
+            charRecord->mRewards.bConceptArts);
 }
 #endif
 
@@ -904,10 +904,10 @@ extern cBECharProfileDB cBELibrary_profileLib[][10];
  * @param characterId  character ID (On Tour iCharacterID)
  * @return the number of toys owned
  */
-int cBERewardInterface::getNumOwnedToys(int profileIndex, int characterId)
+int cBERewardInterface::getNumOwnedToys(int profileIndex, int characterId) const
 {
     cBECharProfileDB* charRecord = &cBELibrary_profileLib[profileIndex][characterId];
-    return countOwnedRewards(cBERewardInterface::getDB()->mNumToys, (signed char*)charRecord->mRewards.bToys);
+    return countOwnedRewards(cBERewardInterface::getDB()->mNumToys, charRecord->mRewards.bToys);
 }
 #endif
 
@@ -926,10 +926,10 @@ extern cBECharProfileDB cBELibrary_profileLib[][10];
  * @param characterId  character ID (On Tour iCharacterID)
  * @return the number of videos owned
  */
-int cBERewardInterface::getNumOwnedVideos(int profileIndex, int characterId)
+int cBERewardInterface::getNumOwnedVideos(int profileIndex, int characterId) const
 {
     cBECharProfileDB* charRecord = &cBELibrary_profileLib[profileIndex][characterId];
-    return countOwnedRewards(cBERewardInterface::getDB()->mNumVideos, (signed char*)charRecord->mRewards.bVideos);
+    return countOwnedRewards(cBERewardInterface::getDB()->mNumVideos, charRecord->mRewards.bVideos);
 }
 #endif
 
@@ -948,10 +948,10 @@ extern cBECharProfileDB cBELibrary_profileLib[][10];
  * @param characterId  character ID (On Tour iCharacterID)
  * @return the number of cheat characters owned
  */
-int cBERewardInterface::getNumOwnedCheatChars(int profileIndex, int characterId)
+int cBERewardInterface::getNumOwnedCheatChars(int profileIndex, int characterId) const
 {
     cBECharProfileDB* charRecord = &cBELibrary_profileLib[profileIndex][characterId];
-    return countOwnedRewards(20, (signed char*)charRecord->mRewards.bCheatChars);
+    return countOwnedRewards(20, charRecord->mRewards.bCheatChars);
 }
 #endif
 
@@ -970,7 +970,7 @@ extern "C" int cBERewardInterface_isPeakConquered(cBERewardInterface* self, int 
  * @param iCharacterID  character id (On Tour: iCharacterID)
  * @return true when conquered
  */
-bool cBERewardInterface::isMountainConquered(int iProfileIndex, int iCharacterID)
+bool cBERewardInterface::isMountainConquered(int iProfileIndex, int iCharacterID) const
 {
     for (int i = 0; i < 3; i++)
     {
@@ -1000,7 +1000,7 @@ extern "C" int cBERewardInterface_isPeakCompleted(cBERewardInterface* self, int 
  * @param iCharacterID  character id (On Tour: iCharacterID)
  * @return true when cBERewardInterface_isPeakCompleted() holds for peaks 0-2
  */
-bool cBERewardInterface::isMountainCompleted(int iProfileIndex, int iCharacterID)
+bool cBERewardInterface::isMountainCompleted(int iProfileIndex, int iCharacterID) const
 {
     for (int i = 0; i < 3; i++)
     {
@@ -1036,7 +1036,7 @@ extern sRewardReq_157920 gMedalsInfo_v157920[][4][5] __asm__("gMedalsInfo");
  * @param k  peak id
  * @return true when conquered
  */
-bool cBERewardInterface::isPeakConquered(int iProfileIndex, int iCharacterID, int k)
+bool cBERewardInterface::isPeakConquered(int iProfileIndex, int iCharacterID, int k) const
 {
     for (int i = 0; i < 4; i++)
     {
@@ -1085,7 +1085,7 @@ extern "C" int cBERewardInterface_isTrophyOwned(cBERewardInterface* self, int a,
  * @param peakID  peak id
  * @return true when cBERewardInterface_isTrophyOwned() holds for trophies 0-3
  */
-bool cBERewardInterface::isPeakCompleted(int iProfileIndex, int iCharacterID, int peakID)
+bool cBERewardInterface::isPeakCompleted(int iProfileIndex, int iCharacterID, int peakID) const
 {
     for (int i = 0; i < 4; i++)
     {
@@ -1177,7 +1177,7 @@ extern sRewardReq_157BF0 gMedalsInfo_v157BF0[][4][5] __asm__("gMedalsInfo");
  * @param i  trophy id (eBETrophyID), 0-3
  * @return 1 when the trophy is owned, 0 otherwise or for a trophy id outside 0-3
  */
-int cBERewardInterface::isTrophyOwned(int iProfileIndex, int iCharacterID, int k, int i)
+int cBERewardInterface::isTrophyOwned(int iProfileIndex, int iCharacterID, int k, int i) const
 {
     switch (i)
     {
@@ -1428,7 +1428,7 @@ extern cBECharProfileDB cBELibrary_profileLib[][10];
  * @param give  non-zero to charge the price (On Tour payForIt)
  * @return the character's money afterwards (cBEEconInterface_getMoney)
  */
-int cBERewardInterface::buyPoster(int profileIndex, int characterId, int bit, int give)
+int cBERewardInterface::buyPoster(int profileIndex, int characterId, int bit, int give) const
 {
     cBEEconInterface* econ = (cBEEconInterface*)cBE::getBE()->getInterface(11);
     cBECharProfileDB* charRecord = &cBELibrary_profileLib[profileIndex][characterId];
@@ -1470,7 +1470,7 @@ extern cBECharProfileDB cBELibrary_profileLib[][10];
  * @param give  non-zero to charge the price (On Tour payForIt)
  * @return the character's money afterwards (cBEEconInterface_getMoney)
  */
-int cBERewardInterface::buyTradingCard(int profileIndex, int characterId, int bit, int give)
+int cBERewardInterface::buyTradingCard(int profileIndex, int characterId, int bit, int give) const
 {
     cBEEconInterface* econ = (cBEEconInterface*)cBE::getBE()->getInterface(11);
     cBECharProfileDB* charRecord = &cBELibrary_profileLib[profileIndex][characterId];
@@ -1512,7 +1512,7 @@ extern cBECharProfileDB cBELibrary_profileLib[][10];
  * @param give  non-zero to charge the price (On Tour payForIt)
  * @return the character's money afterwards (cBEEconInterface_getMoney)
  */
-int cBERewardInterface::buyConceptArt(int profileIndex, int characterId, int bit, int give)
+int cBERewardInterface::buyConceptArt(int profileIndex, int characterId, int bit, int give) const
 {
     cBEEconInterface* econ = (cBEEconInterface*)cBE::getBE()->getInterface(11);
     cBECharProfileDB* charRecord = &cBELibrary_profileLib[profileIndex][characterId];
@@ -1554,7 +1554,7 @@ extern cBECharProfileDB cBELibrary_profileLib[][10];
  * @param give  non-zero to charge the price (On Tour payForIt)
  * @return the character's money afterwards (cBEEconInterface_getMoney)
  */
-int cBERewardInterface::buyToy(int profileIndex, int characterId, int bit, int give)
+int cBERewardInterface::buyToy(int profileIndex, int characterId, int bit, int give) const
 {
     cBEEconInterface* econ = (cBEEconInterface*)cBE::getBE()->getInterface(11);
     cBECharProfileDB* charRecord = &cBELibrary_profileLib[profileIndex][characterId];
@@ -1631,7 +1631,7 @@ extern cBECharProfileDB cBELibrary_profileLib[][10];
  * @return the character's money afterwards (cBEEconInterface_getMoney)
  */
 // PORT: 64-bit ulong bit set (sd/ld).
-int cBERewardInterface::buySong(int profile, int characterId, int bit, int award)
+int cBERewardInterface::buySong(int profile, int characterId, int bit, bool award) const
 {
     cBEEconInterface* econ = (cBEEconInterface*)cBE::getBE()->getInterface(11);
     cBECharProfileDB* charRecord = &cBELibrary_profileLib[profile][characterId];
@@ -1664,7 +1664,7 @@ extern cBECharProfileDB cBELibrary_profileLib[][10];
  * @param award  non-zero to charge the price (On Tour payForIt)
  * @return the character's money afterwards (cBEEconInterface_getMoney)
  */
-int cBERewardInterface::buyCheatChar(int profile, int characterId, int idx, int award)
+int cBERewardInterface::buyCheatChar(int profile, int characterId, int idx, int award) const
 {
     idx -= 10;
     cBEEconInterface* econ = (cBEEconInterface*)cBE::getBE()->getInterface(11);
@@ -1695,7 +1695,7 @@ extern cBECharProfileDB cBELibrary_profileLib[][10];
  * @param characterId  character ID (On Tour iCharacterID)
  * @return the radio mode
  */
-int cBERewardInterface::getRadioMode(int profileIndex, int characterId)
+int cBERewardInterface::getRadioMode(int profileIndex, int characterId) const
 {
     cBECharProfileDB* charRecord = &cBELibrary_profileLib[profileIndex][characterId];
     return charRecord->mRadioMode;
@@ -1715,7 +1715,7 @@ extern cBECharProfileDB cBELibrary_profileLib[][10];
  * @param characterId  character ID (On Tour iCharacterID)
  * @return the owned-song bits
  */
-int64_t cBERewardInterface::getOwnedSongList(int profileIndex, int characterId)
+int64_t cBERewardInterface::getOwnedSongList(int profileIndex, int characterId) const
 {
     cBECharProfileDB* charRecord = &cBELibrary_profileLib[profileIndex][characterId];
     return charRecord->mRewards.iOwnedSongList;
@@ -1735,7 +1735,7 @@ extern cBECharProfileDB cBELibrary_profileLib[][10];
  * @param characterId  character ID (On Tour iCharacterID)
  * @return the playlist bits
  */
-int64_t cBERewardInterface::getPlayList(int profileIndex, int characterId)
+int64_t cBERewardInterface::getPlayList(int profileIndex, int characterId) const
 {
     cBECharProfileDB* charRecord = &cBELibrary_profileLib[profileIndex][characterId];
     return charRecord->mRewards.iPlayList;
@@ -1756,7 +1756,7 @@ INCLUDE_ASM("be/beintreward", cBERewardInterface_getNumOwnedSongs);
 int cBERewardInterface::getNumOwnedSongs(int profileIndex, int characterId)
 {
     cBECharProfileDB* charRecord = &cBELibrary_profileLib[profileIndex][characterId];
-    return countOwnedRewards(0x40, (signed char*)&charRecord->mRewards.iOwnedSongList);
+    return countOwnedRewards(0x40, (const char*)&charRecord->mRewards.iOwnedSongList);
 }
 #endif
 
@@ -1773,10 +1773,10 @@ extern cBECharProfileDB cBELibrary_profileLib[][10];
  * @param iCharacterID  character id (On Tour: iCharacterID)
  * @return the number of songs
  */
-int cBERewardInterface::getNumSongsInPlayList(int iProfileIndex, int iCharacterID)
+int cBERewardInterface::getNumSongsInPlayList(int iProfileIndex, int iCharacterID) const
 {
     cBECharProfileDB* charProfile = &cBELibrary_profileLib[iProfileIndex][iCharacterID];
-    return countOwnedRewards(0x40, (signed char*)&charProfile->mRewards.iPlayList);
+    return countOwnedRewards(0x40, (const char*)&charProfile->mRewards.iPlayList);
 }
 #endif
 
@@ -1793,7 +1793,7 @@ extern cBECharProfileDB cBELibrary_profileLib[][10];
  * @param characterId  character ID (On Tour iCharacterID)
  * @param value  the radio mode (On Tour radioMode)
  */
-void cBERewardInterface::setRadioMode(int profileIndex, int characterId, int value)
+void cBERewardInterface::setRadioMode(int profileIndex, int characterId, int value) const
 {
     cBECharProfileDB* charRecord = &cBELibrary_profileLib[profileIndex][characterId];
     charRecord->mRadioMode = value;
@@ -1813,7 +1813,7 @@ extern cBECharProfileDB cBELibrary_profileLib[][10];
  * @param characterId  character ID (On Tour iCharacterID)
  * @param value  the owned-song bits (On Tour iOwnedSongList)
  */
-void cBERewardInterface::setOwnedSongList(int profileIndex, int characterId, int64_t value)
+void cBERewardInterface::setOwnedSongList(int profileIndex, int characterId, ulong value) const
 {
     cBECharProfileDB* charRecord = &cBELibrary_profileLib[profileIndex][characterId];
     charRecord->mRewards.iOwnedSongList = value;
@@ -1833,7 +1833,7 @@ extern cBECharProfileDB cBELibrary_profileLib[][10];
  * @param characterId  character ID (On Tour iCharacterID)
  * @param value  the playlist bits (On Tour iPlayList)
  */
-void cBERewardInterface::setPlayList(int profileIndex, int characterId, int64_t value)
+void cBERewardInterface::setPlayList(int profileIndex, int characterId, ulong value) const
 {
     cBECharProfileDB* charRecord = &cBELibrary_profileLib[profileIndex][characterId];
     charRecord->mRewards.iPlayList = value;
@@ -1852,7 +1852,7 @@ INCLUDE_ASM("be/beintreward", cBERewardInterface_getCollectibleMedalTarget);
  * @param medal  the medal, 0 (best) to 3
  * @return the target count
  */
-int cBERewardInterface::getCollectibleMedalTarget(int peakID, int medal)
+int cBERewardInterface::getCollectibleMedalTarget(int peakID, eBEMedalID medal)
 {
     return gCollectiblesMedalLevel[peakID][medal];
 }
@@ -1870,7 +1870,7 @@ INCLUDE_ASM("be/beintreward", cBERewardInterface_getChallengesMedalTarget);
  * @param medal  the medal, 0 (best) to 3
  * @return the target count
  */
-int cBERewardInterface::getChallengesMedalTarget(int peakID, int medal)
+int cBERewardInterface::getChallengesMedalTarget(int peakID, eBEMedalID medal)
 {
     return gBigChallengesMedalLevel[peakID][medal];
 }
@@ -1934,7 +1934,7 @@ INCLUDE_ASM("be/beintreward", cBERewardInterface_getTrackMedal__FPviiii);
  * @param location  passed as the score record's location
  * @return the medal (0 best to 3), or -1 when there is no record
  */
-signed char cBERewardInterface::getTrackMedal(int iProfileIndex, int iCharacterID, int eventID, int location)
+signed char cBERewardInterface::getTrackMedal(int iProfileIndex, int iCharacterID, int eventID, int location) const
 {
     tBETrackScore* result =
         (tBETrackScore*)cBELibrary_profileLib[iProfileIndex][iCharacterID].getScoreStats(location, eventID);
@@ -1986,7 +1986,7 @@ INCLUDE_ASM("be/beintreward", cBERewardInterface_getCollectiblesMedal);
  * @param kind  the peak id (On Tour: peakID)
  * @return the best medal reached (0 best to 3), or -1
  */
-int cBERewardInterface::getCollectiblesMedal(int iProfileIndex, int iCharacterID, int kind)
+int cBERewardInterface::getCollectiblesMedal(int iProfileIndex, int iCharacterID, int kind) const
 {
     int collected = ((cBEMissionInterface*)cBE::getBE()->getInterface(
             10))->getCurrentCollectForPeakByChar(iProfileIndex, iCharacterID, kind);
@@ -2014,7 +2014,7 @@ INCLUDE_ASM("be/beintreward", cBERewardInterface_getBigChallengesMedal);
  * @param kind  the peak id (On Tour: peakID)
  * @return the best medal reached (0 best to 3), or -1
  */
-int cBERewardInterface::getBigChallengesMedal(int iProfileIndex, int iCharacterID, int kind)
+int cBERewardInterface::getBigChallengesMedal(int iProfileIndex, int iCharacterID, int kind) const
 {
     int completed = ((cBEMissionInterface*)cBE::getBE()->getInterface(
             10))->getNumberCompletedMissionsOnPeakByChar(iProfileIndex, iCharacterID, kind);
@@ -2041,7 +2041,7 @@ INCLUDE_ASM("be/beintreward", cBERewardInterface_getEarningsMedal);
  * @param medal  the peak id (an index into gEarningsMedalLevel), despite the parameter's name
  * @return 1 (a medal) when the target is reached, else -1
  */
-int cBERewardInterface::getEarningsMedal(int iProfileIndex, int iCharacterID, int medal)
+int cBERewardInterface::getEarningsMedal(int iProfileIndex, int iCharacterID, int medal) const
 {
     unsigned int earned = ((cBEEconInterface*)cBE::getBE()->getInterface(11))->getTotalMoneyEarned(
             iProfileIndex, iCharacterID);
@@ -2104,7 +2104,7 @@ INCLUDE_ASM("be/beintreward", cBERewardInterface_calculateNextEarningsLevel);
  * @param iCharacterID  character id (On Tour: iCharacterID)
  * @return the first unreached target, or 0 when all three are reached
  */
-int cBERewardInterface::calculateNextEarningsLevel(int iProfileIndex, int iCharacterID)
+int cBERewardInterface::calculateNextEarningsLevel(int iProfileIndex, int iCharacterID) const
 {
     for (int i = 0; i < 3; i++)
     {
@@ -2131,7 +2131,7 @@ extern int gCollectiblesMedalLevel_2d[][4] __asm__("gCollectiblesMedalLevel");
  * @param kind  peak id
  * @return the next target, or 0 when the best medal is already held
  */
-int cBERewardInterface::calculateNextCollectiblesLevel(int iProfileIndex, int iCharacterID, int kind)
+int cBERewardInterface::calculateNextCollectiblesLevel(int iProfileIndex, int iCharacterID, int kind) const
 {
     int medal = getCollectiblesMedal(iProfileIndex, iCharacterID, kind);
     int best = 0;
@@ -2163,7 +2163,7 @@ extern int gBigChallengesMedalLevel_2d[][4] __asm__("gBigChallengesMedalLevel");
  * @param kind  peak id
  * @return the next target, or 0 when the best medal is already held
  */
-int cBERewardInterface::calculateNextBigChallengesLevel(int iProfileIndex, int iCharacterID, int kind)
+int cBERewardInterface::calculateNextBigChallengesLevel(int iProfileIndex, int iCharacterID, int kind) const
 {
     int medal = getBigChallengesMedal(iProfileIndex, iCharacterID, kind);
     int best = 0;
@@ -2196,7 +2196,7 @@ extern "C" void cBEUserAwards_clear(cBEUserAwards* self);
  * into gNextEarningsLimit, gNextCollectiblesLimit[3] and gNextBigChallengesLimit[3]. Then zeroes +0x10 and stores -1 at +0x14 of
  * cBERewardInterface_instance (not of @p self).
  */
-void cBERewardInterface::clearUserAwards()
+void cBERewardInterface::clearUserAwards() const
 {
     cBELibrary_userAwards.clear();
     int charID = cBELibrary_getCharacterID(cBELibrary_getRiderIndex(0));
@@ -2221,7 +2221,7 @@ INCLUDE_ASM("be/beintreward", cBERewardInterface_getUserAwards__FPv);
  *
  * @return cBELibrary_userAwards
  */
-const cBEUserAwards* cBERewardInterface::getUserAwards()
+const cBEUserAwards* cBERewardInterface::getUserAwards() const
 {
     return &cBELibrary_userAwards;
 }
@@ -2237,7 +2237,7 @@ INCLUDE_ASM("be/beintreward", cBERewardInterface_getTotalNumUserAwards__FPv);
  *
  * @return the award count
  */
-int cBERewardInterface::getTotalNumUserAwards()
+int cBERewardInterface::getTotalNumUserAwards() const
 {
     return cBELibrary_userAwards.getTotalNumAwards();
 }
@@ -2280,7 +2280,7 @@ extern cBECharProfileDB cBELibrary_profileLib[][10];
  * @param row  the award category the log entry goes under (On Tour awardCategory)
  * @param mode  the highest peak to unlock (eBEPeakID): kPEAK_2 or kPEAK_3
  */
-void cBERewardInterface::awardUserPeakPass(int profile, int characterId, int row, int mode)
+void cBERewardInterface::awardUserPeakPass(int profile, int characterId, int row, eBEPeakID mode) const
 {
     cBEUserAwards* awards = &cBELibrary_userAwards;
     switch (mode)
@@ -2319,7 +2319,7 @@ INCLUDE_ASM("be/beintreward", cBERewardInterface_getAwardTrophyCategory);
  * @param tier  trophy id (eBETrophyID), 0-3
  * @return the award category, or -1 for a peak or trophy id out of range
  */
-int cBERewardInterface::getAwardTrophyCategory(int iProfileIndex, int iCharacterID, int kind, int tier)
+int cBERewardInterface::getAwardTrophyCategory(int iProfileIndex, int iCharacterID, int kind, int tier) const
 {
     int category = -1;
     switch (tier)
@@ -2606,7 +2606,7 @@ int cBELibrary_getCharacterID(int);
  * @param rider  race rider slot (On Tour iRider)
  * @param money  the amount (On Tour cash)
  */
-void cBERewardInterface::awardUserCash(int rider, int money)
+void cBERewardInterface::awardUserCash(int rider, unsigned int money)
 {
     int profile = cBELibrary_getProfileIndex(rider);
     awardUserCash1(profile, cBELibrary_getCharacterID(rider), money);
@@ -2633,7 +2633,7 @@ extern cBEUserAwards cBELibrary_userAwards;
  * @param characterId  character ID (On Tour iCharacterID)
  * @param amount  the cash (On Tour cash)
  */
-void cBERewardInterface::awardUserCash1(int profileIndex, int characterId, int amount)
+void cBERewardInterface::awardUserCash1(int profileIndex, int characterId, unsigned int amount)
 {
     cBEEconInterface* econ = (cBEEconInterface*)cBE::getBE()->getInterface(11);
     cBELibrary_userAwards.mAwards.iCash += amount;
@@ -2960,10 +2960,10 @@ extern "C" int cBERewardInterface_isBitSet(cBERewardInterface* self, int bit, un
  * @param bit  the award (On Tour awardCategory)
  * @return nonzero when received
  */
-int cBERewardInterface::isAwardReceived(int iProfileIndex, int iCharacterID, int bit)
+int cBERewardInterface::isAwardReceived(int iProfileIndex, int iCharacterID, int bit) const
 {
     cBECharProfileDB* profileRec = &cBELibrary_profileLib[iProfileIndex][iCharacterID];
-    return isBitSet(bit, (unsigned char*)(&profileRec->mAwardsReceived[0]));
+    return isBitSet(bit, (&profileRec->mAwardsReceived[0]));
 }
 #endif
 
@@ -2979,7 +2979,7 @@ INCLUDE_ASM("be/beintreward", cBERewardInterface_isBitSet);
  * @param bits  the bit array (On Tour pBitsArray)
  * @return 1 when set, else 0
  */
-int cBERewardInterface::isBitSet(int bit, unsigned char* bits)
+int cBERewardInterface::isBitSet(int bit, const unsigned char* bits) const
 {
     int shift = bit % 8;
     return (bits[(unsigned int)bit / 8] >> shift) & 1;
@@ -2997,7 +2997,7 @@ INCLUDE_ASM("be/beintreward", cBERewardInterface_setBit);
  * @param bit  bit index (On Tour bitIndex)
  * @param bits  the bit array (On Tour pBitsArray)
  */
-void cBERewardInterface::setBit(int bit, unsigned char* bits)
+void cBERewardInterface::setBit(int bit, unsigned char* bits) const
 {
     int shift = bit % 8;
     bits[(unsigned int)bit / 8] |= 1 << shift;
@@ -3160,7 +3160,7 @@ INCLUDE_ASM("be/beintreward", cBEUserAwards_setBit);
  * @param bit  bit index (On Tour bitIndex)
  * @param bits  the bit array (On Tour pBitsArray)
  */
-void cBEUserAwards::setBit(int bit, unsigned char* bits)
+void cBEUserAwards::setBit(int bit, unsigned char* bits) const
 {
     int shift = bit % 8;
     bits[(unsigned int)bit / 8] |= 1 << shift;
@@ -3179,7 +3179,7 @@ INCLUDE_ASM("be/beintreward", cBEUserAwards_isBitSet);
  * @param bits  the bit array (On Tour pBitsArray)
  * @return 1 when set, else 0
  */
-int cBEUserAwards::isBitSet(int bit, unsigned char* bits)
+int cBEUserAwards::isBitSet(int bit, const unsigned char* bits) const
 {
     int shift = bit % 8;
     return (bits[(unsigned int)bit / 8] >> shift) & 1;
@@ -3237,7 +3237,7 @@ INCLUDE_ASM("be/beintreward", cBEUserAwards_getTotalNumAwards);
  *
  * @return the total award count
  */
-int cBEUserAwards::getTotalNumAwards()
+int cBEUserAwards::getTotalNumAwards() const
 {
     int sum = 0;
     for (int i = 0; i < 32; i++)
@@ -3262,7 +3262,7 @@ INCLUDE_ASM("be/beintreward", cBEUserAwards_getNumAwards);
  * @param column  the reward type (On Tour rewardType)
  * @return the count
  */
-signed char cBEUserAwards::getNumAwards(int row, int column)
+signed char cBEUserAwards::getNumAwards(int row, int column) const
 {
     return mAwards.iNumAwards[row][column];
 }
@@ -3277,7 +3277,7 @@ INCLUDE_ASM("be/beintreward", cBEUserAwards_getAwardBits__FPvi);
  * @param i  the reward type (On Tour rewardType)
  * @return the bit array, or null for types without one
  */
-const unsigned char* cBEUserAwards::getAwardBits(int i)
+const unsigned char* cBEUserAwards::getAwardBits(int i) const
 {
     return mpAwardBits[i];
 }

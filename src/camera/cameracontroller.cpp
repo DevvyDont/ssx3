@@ -150,7 +150,7 @@ cManualCameraController::cManualCameraController(cCamera* camera)
 #else
     EditorAlgo = new ("Editor Cam Algo", 0x20000000, 0) cEditorCameraAlgorithm;
 #endif /* RETAIL_VTABLES */
-    setCurrentAlgorithmType(81);
+    setCurrentAlgorithmType(CAMERA_ALGORITHM_MANUAL);
 }
 #endif
 
@@ -222,10 +222,10 @@ INCLUDE_ASM("camera/cameracontroller", cManualCameraController_addAlgorithm);
  * @param algo  the camera algorithm to use
  * @param deleteAlgorithmOnDestruction  nonzero when the list should delete the algorithm when it removes it
  */
-void cManualCameraController::addAlgorithm(cCameraAlgorithm* algo, int deleteAlgorithmOnDestruction)
+void cManualCameraController::addAlgorithm(cCameraAlgorithm* algo, bool deleteAlgorithmOnDestruction)
 {
     clearAlgorithms();
-    AlgorithmList->insert(algo, deleteAlgorithmOnDestruction, 1.0f);
+    AlgorithmList->insert(algo, 1.0f, deleteAlgorithmOnDestruction);
 }
 #endif
 
@@ -242,14 +242,14 @@ INCLUDE_ASM("camera/cameracontroller", cManualCameraController_setCurrentAlgorit
  *
  * @param msg  the eCamAlgoType to select (On Tour type): CAMERA_ALGORITHM_EDITOR or CAMERA_ALGORITHM_MANUAL
  */
-void cManualCameraController::setCurrentAlgorithmType(int msg)
+void cManualCameraController::setCurrentAlgorithmType(eCamAlgoType msg)
 {
     switch (msg) {
     case CAMERA_ALGORITHM_EDITOR:
-        addAlgorithm(EditorAlgo, 0);
+        addAlgorithm(EditorAlgo, false);
         break;
     case CAMERA_ALGORITHM_MANUAL:
-        addAlgorithm(ManualAlgo, 0);
+        addAlgorithm(ManualAlgo, false);
         break;
     }
 }

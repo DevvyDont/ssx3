@@ -57,6 +57,7 @@
 #include "object/multiparticle.h"
 #include "replay/replay.h"
 #include "visualfx/avalanche.h"
+#include "scripter/nislistid.h"
 #if !RETAIL_VTABLES
 // Host build: the node classes the make functions construct, and the game's tagged operator new (cMemMan_alloc).
 #include "object/flexbridgenode.h"
@@ -2050,7 +2051,7 @@ extern "C" t3Vector AddRiderPositionFunc(int n, luno_cLunoCArg *params) {
                 t4Matrix *riderTransform = shape_D758(data->Being)->getTransform();
                 vAddTo_D758(pos, mtxApply_D758(riderTransform, V4_D758(data->OffsetX, data->OffsetY, data->OffsetZ,
                         0.0f)));
-                activeNode->addPosition((const t4Vector*)&pos);
+                activeNode->addPosition(*(const t4Vector*)&pos);
             }
         }
     }
@@ -2172,7 +2173,7 @@ extern "C" t3Vector AddParentFunc(int n, luno_cLunoCArg *params) {
             if (activeNode && activeNode->isMoveNode()) {
                 tInstanceRecord *parentRecord = parentNode->Instance;
                 V4_D9F8 offset(data->OffsetX, data->OffsetY, data->OffsetZ, 0.0f);
-                activeNode->addParent(parentRecord, data->Mesh, (const t4Vector*)&offset);
+                activeNode->addParent(parentRecord, data->Mesh, *(const t4Vector*)&offset);
             }
         }
     }
@@ -2295,7 +2296,7 @@ extern "C" t3Vector AddChildFunc(int n, luno_cLunoCArg *params) {
             if (childNode && childNode->isMoveNode()) {
                 tInstanceRecord *parentRecord = parentNode->Instance;
                 V4_DC60 offset(data->OffsetX, data->OffsetY, data->OffsetZ, 0.0f);
-                childNode->addParent(parentRecord, data->Mesh, (const t4Vector*)&offset);
+                childNode->addParent(parentRecord, data->Mesh, *(const t4Vector*)&offset);
             }
         }
     }
@@ -2455,7 +2456,7 @@ extern "C" t3Vector AddMultiSplineFunc(int n, luno_cLunoCArg *params) {
         cMoveNode* activeNode = (cMoveNode*)obj->m_pActiveNode;
         if (activeNode) {
             if (activeNode->isMoveNode())
-                activeNode->addSpline((tAddMultiSplineData*)buf);
+                activeNode->addSpline(*(tAddMultiSplineData*)buf);
         }
     }
     return luno_gLunoNil_E0C0;
@@ -4209,7 +4210,7 @@ extern "C" t3Vector TransportFunc(int n, luno_cLunoCArg *params) {
         if (activeNode)
             rootTransform = activeNode->getRootTransform();
         cAI *ai = SSXApp->Game->AI;
-        ai->Riders[k]->transport((t4Matrix*)rootTransform);
+        ai->Riders[k]->transport(*rootTransform);
     }
     return luno_gLunoNil_0770;
 }
@@ -4291,7 +4292,7 @@ extern "C" t3Vector SetupMissionRiderFunc(int n, luno_cLunoCArg *params) {
         if (activeNode)
             rootTransform = activeNode->getRootTransform();
         cAI *ai = SSXApp->Game->AI;
-        ai->Riders[k]->initForMission((t4Matrix*)rootTransform);
+        ai->Riders[k]->initForMission(*rootTransform);
     }
     return luno_gLunoNil_0948;
 }
@@ -4419,15 +4420,15 @@ extern "C" t3Vector NISFunc(int n, luno_cLunoCArg *params) {
     unsigned id = data->ScriptId;
     switch (data->Cmd) {
     case kNISCmd_QueueScript:
-        ScriptEngine->AddToNISListByScriptHashID(0, id, 3, -1, -1, -1);
-        ScriptEngine->ReadyNISList(0);
+        ScriptEngine->AddToNISListByScriptHashID(keNISList_Main, id, 3, -1, -1, -1);
+        ScriptEngine->ReadyNISList(keNISList_Main);
         break;
     case kNISCmd_QueueCategory:
-        ScriptEngine->AddToNISListByScriptCategory(0, id, 3, 0, -1, -1, -1);
-        ScriptEngine->ReadyNISList(0);
+        ScriptEngine->AddToNISListByScriptCategory(keNISList_Main, id, 3, 0, -1, -1, -1);
+        ScriptEngine->ReadyNISList(keNISList_Main);
         break;
     case kNISCmd_Play:
-        ScriptEngine->PlayNISList(0, 1, 0);
+        ScriptEngine->PlayNISList(keNISList_Main, true, false);
         break;
     }
     return luno_gLunoNil_0C78;
@@ -6466,7 +6467,7 @@ extern "C" void* CurrentRailFunc(luno_cLunoVar* self) {
     cBeing *riderIface = riderEntry;
     cRider *rider = (cRider*)riderIface;
     unsigned splineId;
-    if (rider->getMissionInt(4))
+    if (rider->getMissionInt(kMQ_Railslide))
         splineId = rider->mRiderHandler->SplineID.m_uiRID;
     else
         splineId = 0xFFFFFFFF;
@@ -7438,7 +7439,7 @@ extern "C" t3Vector UpdateDisplayTrickFunc(int n, luno_cLunoCArg *params) {
     trick.land = buf->Land;
     trick.press = buf->Press;
     trick.monster = 0;
-    cWScriptMan_TheWScriptMan->updateMissionTrick(&trick);
+    cWScriptMan_TheWScriptMan->updateMissionTrick(trick);
     return luno_gLunoNil_45B8;
 }
 #endif
@@ -7694,7 +7695,7 @@ extern "C" t3Vector AddDebounceFunc(int n, luno_cLunoCArg *params) {
     if (activeNode == 0)
         return luno_gLunoNil_4E38;
     if (activeNode->isMoveNode())
-        activeNode->addDebounce((tAddDebounceData*)buf);
+        activeNode->addDebounce(*(tAddDebounceData*)buf);
     return luno_gLunoNil_4E38;
 }
 #endif
@@ -7972,7 +7973,7 @@ extern "C" t3Vector AddMagnetFunc(int n, luno_cLunoCArg *params) {
         cMoveNode* activeNode = (cMoveNode*)obj->m_pActiveNode;
         if (activeNode) {
             if (activeNode->isMoveNode())
-                activeNode->addMagnet((t4Matrix*)activeNode->getRootTransform(), buf->Radius, buf->Speed);
+                activeNode->addMagnet(*activeNode->getRootTransform(), buf->Radius, buf->Speed);
         }
     }
     return luno_gLunoNil_5478;
@@ -8107,7 +8108,7 @@ extern "C" t3Vector AddHaloFunc(int n, luno_cLunoCArg *params) {
         cMoveNode* activeNode = (cMoveNode*)obj->m_pActiveNode;
         if (activeNode) {
             if (activeNode->isMoveNode())
-                activeNode->addHalo(buf);
+                activeNode->addHalo(*buf);
         }
     }
     return luno_gLunoNil_57C0;
@@ -9497,24 +9498,24 @@ void cWScriptMission::missionPass()
     if (PC_HOOK_HANDLED(career_mission_end, this, 1)) // PC: an online co-op career: credited to both (pc/ctm)
         return;
     cBEMissionInterface* missions = (cBEMissionInterface*)cBE::getBE()->getInterface(10);
-    if (missions->isMissionCompleted((int)ProcessId) == 0) {
-        missions->setIsCompleted((int)ProcessId, 1);
-        int reward = missions->getDiffLevel((int)ProcessId);
+    if (missions->isMissionCompleted(ProcessId) == 0) {
+        missions->setIsCompleted(ProcessId, true);
+        int reward = missions->getDiffLevel(ProcessId);
         money = ((cBEEconInterface*)cBE::getBE()->getInterface(11))->getMissionCash(reward);
     }
     int pl = cBENewRaceInterface_getLocationPeak1(cBE::getBE()->getInterface(0));
     cAI* ai = SSXApp->Game->AI;
     ai->Riders[Manager->Being]->flagEventMissionSuccess(pl, money);
-    unsigned int next = missions->getNextMissionID((int)ProcessId);
+    unsigned int next = missions->getNextMissionID(ProcessId);
     if (next != kWScriptId_None) {
-        missions->setIsShowIcon((int)ProcessId, 0);
+        missions->setIsShowIcon(ProcessId, false);
         if (MissionScriptCode[1] != 0) {
             cWScriptMan_runScriptCode(Manager, this, MissionScriptCode[1]);
         }
         if (missions->isMissionLocked(next) != 0) {
-            missions->setIsLocked(next, 0);
-            missions->setIsReady(next, 1);
-            missions->setIsShowIcon(next, 1);
+            missions->setIsLocked(next, false);
+            missions->setIsReady(next, true);
+            missions->setIsShowIcon(next, true);
         }
     } else if (MissionScriptCode[1] != 0) {
         cWScriptMan_runScriptCode(Manager, this, MissionScriptCode[1]);
@@ -9533,7 +9534,7 @@ INCLUDE_ASM("seg/seg_1FBE38", cWScriptMission_missionFail);
 extern "C" int cBE_getBE_74C0(void) __asm__("cBE_getBE");
 int cBE_getInterface_Fv_74C0(int be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" int cBEMissionInterface_isMissionAvailable_74C0(int, int) __asm__("cBEMissionInterface_isMissionAvailable");
-extern "C" void cBEMissionInterface_setIsAvailable_74C0(int, int, int) __asm__("cBEMissionInterface_setIsAvailable");
+extern "C" void cBEMissionInterface_setIsAvailable_74C0(int, int, bool) __asm__("cBEMissionInterface_setIsAvailable");
 extern "C" void cWScriptMan_runScriptCode(cWScriptMan*, void *, char* scriptCode);
 /**
  * Handles a failed mission: makes it available again, runs the fail script and ends the process.
@@ -9549,7 +9550,7 @@ void cWScriptMission::missionFail()
         return;
     int iface = cBE_getInterface_Fv_74C0(cBE_getBE_74C0(), 10);
     if (!cBEMissionInterface_isMissionAvailable_74C0(iface, ProcessId))
-        cBEMissionInterface_setIsAvailable_74C0(iface, ProcessId, 1);
+        cBEMissionInterface_setIsAvailable_74C0(iface, ProcessId, true);
     char* failScript = MissionScriptCode[2];
     if (failScript)
         cWScriptMan_runScriptCode(Manager, this, failScript);

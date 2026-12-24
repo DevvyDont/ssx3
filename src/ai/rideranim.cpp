@@ -33,6 +33,9 @@
 #include "object/instancenode.h"
 #include "ai/airpredictor.h"
 #include "path/aipath.h"
+#include "replay/frameptr.h"
+
+struct cReplayFramePtr;
 
 //100%
 INCLUDE_ASM("ai/rideranim", cFocusMan_readFromReplayFrame);
@@ -47,7 +50,7 @@ INCLUDE_ASM("ai/rideranim", cFocusMan_readFromReplayFrame);
  *
  * @param data  the replay frame (cReplayFramePtr) read from
  */
-void cFocusMan::readFromReplayFrame(cBxReplayFrame* data)
+void cFocusMan::readFromReplayFrame(cReplayFramePtr* data)
 {
     data->read((char*)&LastUpdateTick, 4);
     for (int i = 0; i < NumBoxes; i++)
@@ -247,7 +250,7 @@ struct sBankTab_3AA0 {
 };
 
 extern sBankTab_3AA0* cAnimDataBase_TheAnimDataBase;
-extern "C" void cRiderAnim_triggerAnimSound(cRiderAnim*, int);
+extern "C" void cRiderAnim_triggerAnimSound(cRiderAnim*, unsigned short);
 
 /**
  * Plays the sounds tagged on the frames a rider animation just passed.
@@ -389,8 +392,8 @@ extern cGameAnimMap* cGameAnimMap_TheGameAnimMap;
  * @param weight  the weight, -1 to 1
  * @return true when the sequence was expired, else false
  */
-bool cRiderAnim::update5Cycle(void* x, cAnimSequence* anim, int negEndAnim, int negMidAnim, int cenAnim, int posMidAnim,
-                             int posEndAnim, float dt, float weight)
+bool cRiderAnim::update5Cycle(cAnimSequencer* x, cAnimSequence* anim, float dt, int negEndAnim, int negMidAnim,
+                              int cenAnim, int posMidAnim, int posEndAnim, float weight)
 {
     int from, to;
     float w;
@@ -424,7 +427,7 @@ bool cRiderAnim::update5Cycle(void* x, cAnimSequence* anim, int negEndAnim, int 
     anim->updateSubAnim(0, stepTime);
     anim->setSubAnimTime(1, anim->SubAnims[0].Time / anim->SubAnims[0].TotalTime * anim->SubAnims[1].TotalTime);
     if (anim->updateWeight(stepTime)) {
-        ((cAnimSequencer*)x)->expire(anim);
+        x->expire(anim);
         return true;
     }
     return false;
@@ -450,7 +453,7 @@ extern cGameAnimMap* cGameAnimMap_TheGameAnimMap;
  * @param cycleAnim  the looping game animation that follows
  * @return true when the sequence was expired, else false
  */
-bool cRiderAnim::updateIntoCycle(void* x, cAnimSequence* anim, int intoAnim, float dt, int cycleAnim)
+bool cRiderAnim::updateIntoCycle(cAnimSequencer* x, cAnimSequence* anim, float dt, int intoAnim, int cycleAnim)
 {
     if (anim->SubAnims[0].AnimID == *(cGameAnimMap_TheGameAnimMap->GameAnimMap + intoAnim)) {
         anim->setSubAnimType(0, 0);
@@ -464,7 +467,7 @@ bool cRiderAnim::updateIntoCycle(void* x, cAnimSequence* anim, int intoAnim, flo
         anim->updateSubAnim(0, dt * (1.0f / 60.0f));
     }
     if (anim->updateWeight(dt * (1.0f / 60.0f))) {
-        ((cAnimSequencer*)x)->expire(anim);
+        x->expire(anim);
         return true;
     }
     return false;
@@ -487,7 +490,7 @@ INCLUDE_ASM("ai/rideranim", cRiderAnim_onUpdateASYNC_CRUISE3);
  * @param deltaTime  the time step
  * @return cRiderAnim_update3Cycle's result: 1 when the sequence was expired
  */
-int cRiderAnim::onUpdateASYNC_CRUISE3(void *sequencer, int *sequence, float deltaTime)
+int cRiderAnim::onUpdateASYNC_CRUISE3(cAnimSequencer* sequencer, int *sequence, float deltaTime)
 {
     float var_f13;
     cRider* temp_3;
@@ -523,7 +526,7 @@ INCLUDE_ASM("ai/rideranim", cRiderAnim_onUpdateASYNC_CRUISE5);
  * @param dt  the time step
  * @return cRiderAnim_update5Cycle's result: 1 when the sequence was expired
  */
-int cRiderAnim::onUpdateASYNC_CRUISE5(void* x, int* anim, float dt)
+int cRiderAnim::onUpdateASYNC_CRUISE5(cAnimSequencer* x, int* anim, float dt)
 {
     cRider* rider = Rider;
     float weight = rider->mSlewed[1].cur;
@@ -542,8 +545,8 @@ int cRiderAnim::onUpdateASYNC_CRUISE5(void* x, int* anim, float dt)
     } else {
         negEndAnim = 0x20; negMidAnim = 0x1F; cenAnim = 0x1C; posMidAnim = 29; posEndAnim = 0x1E;
     }
-    return update5Cycle(x, (cAnimSequence*)anim, negEndAnim, negMidAnim, cenAnim, posMidAnim,
-                                   posEndAnim, dt, weight);
+    return update5Cycle(x, (cAnimSequence*)anim, dt, negEndAnim, negMidAnim, cenAnim,
+                                   posMidAnim, posEndAnim, weight);
 }
 #endif
 
@@ -562,7 +565,7 @@ INCLUDE_ASM("ai/rideranim", cRiderAnim_onUpdateASYNC_RAIL);
  * @param deltaTime  the time step
  * @return cRiderAnim_update3Cycle's result
  */
-bool cRiderAnim::onUpdateASYNC_RAIL(void* sequencer, cAnimSequence* sequence, float deltaTime)
+bool cRiderAnim::onUpdateASYNC_RAIL(cAnimSequencer* sequencer, cAnimSequence* sequence, float deltaTime)
 {
     int var_7;
     int var_8;
@@ -610,7 +613,7 @@ INCLUDE_ASM("ai/rideranim", cRiderAnim_onUpdateASYNC_BRAKE);
  * @param dt  the time step
  * @return cRiderAnim_update3Cycle's result
  */
-bool cRiderAnim::onUpdateASYNC_BRAKE(void* sequencer, cAnimSequence* sequence, float dt)
+bool cRiderAnim::onUpdateASYNC_BRAKE(cAnimSequencer* sequencer, cAnimSequence* sequence, float dt)
 {
     float var_f13;
     cRider* temp_3;
@@ -640,7 +643,7 @@ INCLUDE_ASM("ai/rideranim", cRiderAnim_onUpdateASYNC_UBERGRIND);
  * @param deltaTime  the time step
  * @return cRiderAnim_updatePosNegSlider's result: 1 when the sequence was expired
  */
-int cRiderAnim::onUpdateASYNC_UBERGRIND(void *sequencer, int *sequence, float deltaTime)
+int cRiderAnim::onUpdateASYNC_UBERGRIND(cAnimSequencer* sequencer, int *sequence, float deltaTime)
 {
     int x = *sequence;
     if (x == kAID_RSFSGrind1Bal) {
@@ -670,7 +673,7 @@ INCLUDE_ASM("ai/rideranim", cRiderAnim_onUpdateASYNC_PREWIND);
  * @param dt  the time step
  * @return true when the sequence was expired, else false
  */
-bool cRiderAnim::onUpdateASYNC_PREWIND(void* x, cAnimSequence* anim, float dt)
+bool cRiderAnim::onUpdateASYNC_PREWIND(cAnimSequencer* x, cAnimSequence* anim, float dt)
 {
     cRider* rider = Rider;
     float absSlew15 = AbsF(rider->mSlewed[15].cur);
@@ -678,7 +681,7 @@ bool cRiderAnim::onUpdateASYNC_PREWIND(void* x, cAnimSequence* anim, float dt)
     float framePercent = (absSlew16 < absSlew15) ? absSlew15 : absSlew16;
     anim->setSubAnimTime(0, framePercent * anim->SubAnims[0].TotalTime);
     if (anim->updateWeight(dt * (1.0f / 60.0f)) != 0) {
-        ((cAnimSequencer*)x)->expire(anim);
+        x->expire(anim);
         return true;
     }
     return false;
@@ -707,7 +710,7 @@ static inline float clamp_43F8(float v, float lo, float hi)
  * @param dt  the time step
  * @return true when the sequence was expired, else false
  */
-bool cRiderAnim::onUpdateASYNC_AIR_ADJ(void* x, cAnimSequence* anim, float dt)
+bool cRiderAnim::onUpdateASYNC_AIR_ADJ(cAnimSequencer* x, cAnimSequence* anim, float dt)
 {
     int slot = 165;
     switch (anim->SequenceID) {
@@ -734,7 +737,7 @@ bool cRiderAnim::onUpdateASYNC_AIR_ADJ(void* x, cAnimSequence* anim, float dt)
     float stepTime = dt * (1.0f / 60.0f);
     anim->updateSubAnim(1, stepTime);
     if (anim->updateWeight(stepTime)) {
-        ((cAnimSequencer*)x)->expire(anim);
+        x->expire(anim);
         return true;
     }
     return false;
@@ -744,7 +747,7 @@ bool cRiderAnim::onUpdateASYNC_AIR_ADJ(void* x, cAnimSequence* anim, float dt)
 //100%
 INCLUDE_ASM("ai/rideranim", cRiderAnim_onUpdateASYNC_AIR_CYC);
 #ifdef SKIP_ASM
-extern "C" int cRiderAnim_updateIntoCycle_45B8(int, int, int, int, float, int) __asm__("cRiderAnim_updateIntoCycle");
+extern "C" int cRiderAnim_updateIntoCycle_45B8(int, int, int, float, int, int) __asm__("cRiderAnim_updateIntoCycle");
 
 /**
  * Update rule 12 of cRiderAnim_updateRule: plays game animation 137 once, then loops 138 (cRiderAnim_updateIntoCycle).
@@ -756,7 +759,7 @@ extern "C" int cRiderAnim_updateIntoCycle_45B8(int, int, int, int, float, int) _
  * @return cRiderAnim_updateIntoCycle's result: 1 when the sequence was expired
  */
 extern "C" int cRiderAnim_onUpdateASYNC_AIR_CYC(int riderAnim, int sequencer, int sequence, float dt) {
-    return cRiderAnim_updateIntoCycle_45B8(riderAnim, sequencer, sequence, 137, dt, 138);
+    return cRiderAnim_updateIntoCycle_45B8(riderAnim, sequencer, sequence, dt, 137, 138);
 }
 #endif
 
@@ -774,11 +777,11 @@ INCLUDE_ASM("ai/rideranim", cRiderAnim_onUpdateASYNC_GATEROCK);
  * @param dt  the time step
  * @return true when the sequence was expired, else false
  */
-bool cRiderAnim::onUpdateASYNC_GATEROCK(void* x, cAnimSequence* anim, float dt)
+bool cRiderAnim::onUpdateASYNC_GATEROCK(cAnimSequencer* x, cAnimSequence* anim, float dt)
 {
     anim->setSubAnimTime(0, anim->SubAnims[0].TotalTime * Rider->mRiderHandler->GateAnticipate);
     if (anim->updateWeight(dt * (1.0f / 60.0f)) != 0) {
-        ((cAnimSequencer*)x)->expire(anim);
+        x->expire(anim);
         return true;
     }
     return false;
@@ -800,7 +803,7 @@ INCLUDE_ASM("ai/rideranim", cRiderAnim_onUpdateASYNC_HANDPLANT);
  * @param deltaTime  the time step
  * @return cRiderAnim_updatePosNegSlider's result: 1 when the sequence was expired
  */
-int cRiderAnim::onUpdateASYNC_HANDPLANT(void *sequencer, int *sequence, float deltaTime)
+int cRiderAnim::onUpdateASYNC_HANDPLANT(cAnimSequencer* sequencer, int *sequence, float deltaTime)
 {
     float w = Rider->mSlewed[7].cur;
 
@@ -825,7 +828,7 @@ INCLUDE_ASM("ai/rideranim", cRiderAnim_onUpdateASYNC_BP_BAL);
  * @param dt  the time step
  * @return cRiderAnim_update3Cycle's result: 1 when the sequence was expired
  */
-int cRiderAnim::onUpdateASYNC_BP_BAL(void* x, int* anim, float dt)
+int cRiderAnim::onUpdateASYNC_BP_BAL(cAnimSequencer* x, int* anim, float dt)
 {
     float centeredSlew = Rider->mSlewed[11].cur;
     centeredSlew = centeredSlew + centeredSlew - 1.0f;
@@ -865,7 +868,7 @@ static inline float clamp_4728(float v, float lo, float hi)
  * @param dt  the time step
  * @return true when the sequence was expired, else false
  */
-bool cRiderAnim::onUpdateASYNC_BP_INTO(void* x, cAnimSequence* anim, float dt)
+bool cRiderAnim::onUpdateASYNC_BP_INTO(cAnimSequencer* x, cAnimSequence* anim, float dt)
 {
     float framePercent;
     int animId = anim->SequenceID;
@@ -876,7 +879,7 @@ bool cRiderAnim::onUpdateASYNC_BP_INTO(void* x, cAnimSequence* anim, float dt)
     }
     anim->setSubAnimTime(0, framePercent * anim->SubAnims[0].TotalTime);
     if (anim->updateWeight(dt * (1.0f / 60.0f)) != 0) {
-        ((cAnimSequencer*)x)->expire(anim);
+        x->expire(anim);
         return true;
     }
     return false;
@@ -902,7 +905,7 @@ static inline float clamp_47F0(float v, float lo, float hi)
  * @param dt  the time step
  * @return true when the sequence was expired, else false
  */
-bool cRiderAnim::onUpdateASYNC_BP_PIVOT(void* x, cAnimSequence* anim, float dt)
+bool cRiderAnim::onUpdateASYNC_BP_PIVOT(cAnimSequencer* x, cAnimSequence* anim, float dt)
 {
     float framePercent;
     int animId = anim->SequenceID;
@@ -915,7 +918,7 @@ bool cRiderAnim::onUpdateASYNC_BP_PIVOT(void* x, cAnimSequence* anim, float dt)
     }
     anim->setSubAnimTime(0, clamp_47F0(framePercent, 0.0f, 1.0f) * anim->SubAnims[0].TotalTime);
     if (anim->updateWeight(dt * (1.0f / 60.0f)) != 0) {
-        ((cAnimSequencer*)x)->expire(anim);
+        x->expire(anim);
         return true;
     }
     return false;
@@ -937,19 +940,19 @@ INCLUDE_ASM("ai/rideranim", cRiderAnim_onUpdateFWD);
  * @param dt  the time step
  * @return true when the sequence was expired, else false
  */
-bool cRiderAnim::onUpdateFWD(void* x, void* anim, float dt)
+bool cRiderAnim::onUpdateFWD(cAnimSequencer* x, cAnimSequence* anim, float dt)
 {
     float stepTime = dt * (1.0f / 60.0f);
     int done;
-    if (((cAnimSequence*)anim)->updateSubAnim(0, stepTime) != 0) {
+    if (anim->updateSubAnim(0, stepTime) != 0) {
         done = 1;
     } else {
-        done = ((cAnimSequence*)anim)->updateWeight(stepTime);
+        done = anim->updateWeight(stepTime);
     }
     if (done == 0) {
         return false;
     }
-    ((cAnimSequencer*)x)->expire((cAnimSequence*)anim);
+    x->expire(anim);
     return true;
 }
 #endif
@@ -968,19 +971,19 @@ INCLUDE_ASM("ai/rideranim", cRiderAnim_onUpdateHOLD_LAST);
  * @param dt  the time step
  * @return true when the sequence was expired, else false
  */
-bool cRiderAnim::onUpdateHOLD_LAST(void* x, void* anim, float dt)
+bool cRiderAnim::onUpdateHOLD_LAST(cAnimSequencer* x, cAnimSequence* anim, float dt)
 {
     float stepTime = dt * (1.0f / 60.0f);
     int done;
-    if (((cAnimSequence*)anim)->updateSubAnim(0, stepTime) != 0) {
+    if (anim->updateSubAnim(0, stepTime) != 0) {
         done = 1;
     } else {
-        done = ((cAnimSequence*)anim)->updateWeight(stepTime);
+        done = anim->updateWeight(stepTime);
     }
     if (done == 0) {
         return false;
     }
-    ((cAnimSequencer*)x)->expire((cAnimSequence*)anim);
+    x->expire(anim);
     return true;
 }
 #endif
@@ -999,19 +1002,19 @@ INCLUDE_ASM("ai/rideranim", cRiderAnim_onUpdateCYCLE);
  * @param dt  the time step
  * @return true when the sequence was expired, else false
  */
-bool cRiderAnim::onUpdateCYCLE(void* x, void* anim, float dt)
+bool cRiderAnim::onUpdateCYCLE(cAnimSequencer* x, cAnimSequence* anim, float dt)
 {
     float stepTime = dt * (1.0f / 60.0f);
     int done;
-    if (((cAnimSequence*)anim)->updateSubAnim(0, stepTime) != 0) {
+    if (anim->updateSubAnim(0, stepTime) != 0) {
         done = 1;
     } else {
-        done = ((cAnimSequence*)anim)->updateWeight(stepTime);
+        done = anim->updateWeight(stepTime);
     }
     if (done == 0) {
         return false;
     }
-    ((cAnimSequencer*)x)->expire((cAnimSequence*)anim);
+    x->expire(anim);
     return true;
 }
 #endif
@@ -1050,25 +1053,25 @@ INCLUDE_ASM("ai/rideranim", cRiderAnim_onExpireINTO_SPIN_CYC);
  * @return cRiderAnimBase_playInto's result, or kAID_Invalid
  */
 // Plays the landing animation that matches the current trick state.
-int cRiderAnim::onExpireINTO_SPIN_CYC(void* sequencer, int* sequence)
+int cRiderAnim::onExpireINTO_SPIN_CYC(cAnimSequencer* sequencer, int* sequence)
 {
     switch (*sequence) {
     case kAID_IntoFlipBwd: case kAID_RSFSIntoFlipBwd:
-        return playInto((cAnimSequencer*)sequencer, (cAnimSequence*)sequence, kAID_FlipBwdCycle);
+        return playInto(sequencer, (cAnimSequence*)sequence, kAID_FlipBwdCycle);
     case kAID_IntoFlipFwd: case kAID_RSBSIntoFlipBwd: case kAID_RSBSIntoFlipFwd: case kAID_RSFSIntoFlipFwd:
-        return playInto((cAnimSequencer*)sequencer, (cAnimSequence*)sequence, kAID_FlipFwdCycle);
+        return playInto(sequencer, (cAnimSequence*)sequence, kAID_FlipFwdCycle);
     case kAID_IntoSpinBS: case kAID_RSBSIntoSpinBS: case kAID_RSFSIntoSpinBS:
-        return playInto((cAnimSequencer*)sequencer, (cAnimSequence*)sequence, kAID_SpinBSCycle);
+        return playInto(sequencer, (cAnimSequence*)sequence, kAID_SpinBSCycle);
     case kAID_IntoSpinFS: case kAID_RSBSIntoSpinFS: case kAID_RSFSIntoSpinFS:
-        return playInto((cAnimSequencer*)sequencer, (cAnimSequence*)sequence, kAID_SpinFSCycle);
+        return playInto(sequencer, (cAnimSequence*)sequence, kAID_SpinFSCycle);
     case kAID_IntoMistyBS:
-        return playInto((cAnimSequencer*)sequencer, (cAnimSequence*)sequence, kAID_MistyBSCycle);
+        return playInto(sequencer, (cAnimSequence*)sequence, kAID_MistyBSCycle);
     case kAID_IntoMistyFS:
-        return playInto((cAnimSequencer*)sequencer, (cAnimSequence*)sequence, kAID_MistyFSCycle);
+        return playInto(sequencer, (cAnimSequence*)sequence, kAID_MistyFSCycle);
     case kAID_IntoRodeoBS:
-        return playInto((cAnimSequencer*)sequencer, (cAnimSequence*)sequence, kAID_RodeoBSCycle);
+        return playInto(sequencer, (cAnimSequence*)sequence, kAID_RodeoBSCycle);
     case kAID_IntoRodeoFS:
-        return playInto((cAnimSequencer*)sequencer, (cAnimSequence*)sequence, kAID_RodeoFSCycle);
+        return playInto(sequencer, (cAnimSequence*)sequence, kAID_RodeoFSCycle);
     }
     return kAID_Invalid;
 }
@@ -1264,7 +1267,7 @@ extern int gSSXAudio_4CC8 __asm__("gSSXAudio");
  *
  * @param soundId  the sound tag
  */
-void cRiderAnim::triggerAnimSound(int soundId)
+void cRiderAnim::triggerAnimSound(unsigned short soundId)
 {
     cRider* rider = Rider;
     int maskedSoundId = soundId & 0xFFFF;
@@ -1290,7 +1293,7 @@ extern int cRiderAnimBase_AIAnimEventMap;
  * @param aid  the AI animation id (tAIAnimID)
  * @return the game animation id (kGAD_Invalid when the AI animation has none)
  */
-int cRiderAnim::mapAIDToGAD(int aid)
+int cRiderAnim::mapAIDToGAD(int aid) const
 {
     int animFilter;
     cFERider* feRider;
@@ -1360,7 +1363,7 @@ INCLUDE_ASM("ai/rideranim", cRiderAnim_writeToReplayFrame);
  *
  * @param stream  the replay frame stream
  */
-void cRiderAnim::writeToReplayFrame(cBxReplayFrame* stream)
+void cRiderAnim::writeToReplayFrame(cReplayFramePtr* stream)
 {
     stream->write((const char*)static_cast<cRiderAnimState*>(this), sizeof(cRiderAnimState));
     for (int i = 0; i < 6; i++) {
@@ -1381,7 +1384,7 @@ INCLUDE_ASM("ai/rideranim", cRiderAnim_readFromReplayFrame);
  *
  * @param stream  the replay frame stream
  */
-void cRiderAnim::readFromReplayFrame(cBxReplayFrame* stream)
+void cRiderAnim::readFromReplayFrame(cReplayFramePtr* stream)
 {
     stream->read((char*)static_cast<cRiderAnimState*>(this), sizeof(cRiderAnimState));
     for (int i = 0; i < 6; i++) {

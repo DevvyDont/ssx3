@@ -359,12 +359,12 @@ struct cSndPlayOpts : virtual cSoundSys {
     void OPTS_ScaleVol(float scale) __asm__("cSndPlayOpts_OPTS_ScaleVol");
     void OPTS_ScaleVol1(int n) __asm__("cSndPlayOpts_OPTS_ScaleVol1");
     void OPTS_Bend(signed char value) __asm__("cSndPlayOpts_OPTS_Bend");
-    void OPTS_PitchMult(short value) __asm__("cSndPlayOpts_OPTS_PitchMult");
+    void OPTS_PitchMult(unsigned short value) __asm__("cSndPlayOpts_OPTS_PitchMult");
     void OPTS_DelayCount(int value) __asm__("cSndPlayOpts_OPTS_DelayCount");
     void OPTS_DelayTime(int value) __asm__("cSndPlayOpts_OPTS_DelayTime");
     void OPTS_DelayFeedback(int value) __asm__("cSndPlayOpts_OPTS_DelayFeedback");
     void OPTS_DelayLevel(int value) __asm__("cSndPlayOpts_OPTS_DelayLevel");
-    void OPTS_Azimuth(short value) __asm__("cSndPlayOpts_OPTS_Azimuth");
+    void OPTS_Azimuth(unsigned short value) __asm__("cSndPlayOpts_OPTS_Azimuth");
     void OPTS_Elevation(short value) __asm__("cSndPlayOpts_OPTS_Elevation");
     void OPTS_Position(const t4Vector* position) __asm__("cSndPlayOpts_OPTS_Position");
     void OPTS_StaticPos() __asm__("cSndPlayOpts_OPTS_StaticPos");
@@ -373,10 +373,10 @@ struct cSndPlayOpts : virtual cSoundSys {
     void OPTS_Ptr(void* userPtr) __asm__("cSndPlayOpts_OPTS_Ptr");
     void OPTS_VolControl(float* volControl) __asm__("cSndPlayOpts_OPTS_VolControl");
     void OPTS_Callback(tSndCallback callback) __asm__("cSndPlayOpts_OPTS_Callback");
-    void OPTS_ExternalVol(int externalVol) __asm__("cSndPlayOpts_OPTS_ExternalVol");
+    void OPTS_ExternalVol(bool externalVol) __asm__("cSndPlayOpts_OPTS_ExternalVol");
     void OPTS_MapToMaxVol(int mapToMaxVol) __asm__("cSndPlayOpts_OPTS_MapToMaxVol");
-    void OPTS_CloseOnEnd(int closeOnEnd) __asm__("cSndPlayOpts_OPTS_CloseOnEnd");
-    void OPTS_TwoPlayerPan(int twoPlayerPan) __asm__("cSndPlayOpts_OPTS_TwoPlayerPan");
+    void OPTS_CloseOnEnd(bool closeOnEnd) __asm__("cSndPlayOpts_OPTS_CloseOnEnd");
+    void OPTS_TwoPlayerPan(bool twoPlayerPan) __asm__("cSndPlayOpts_OPTS_TwoPlayerPan");
     void OPTS_TwoPlayerSide(int twoPlayerSide) __asm__("cSndPlayOpts_OPTS_TwoPlayerSide");
     void OPTS_Radius(float dist, float vanish) __asm__("cSndPlayOpts_OPTS_Radius");
 };
@@ -467,12 +467,13 @@ struct cBankMonitor : cMonitor {
     // Methods bound to their retail symbols by asm labels.
     cBankMonitorInstance* BANKMONITOR_GetInstance(int instance) __asm__("cBankMonitor_BANKMONITOR_GetInstance");
     int BANKMONITOR_Paused() __asm__("cBankMonitor_BANKMONITOR_Paused");
-    void BANKMONITOR_SetDoppler(int enable) __asm__("cBankMonitor_BANKMONITOR_SetDoppler");
-    void BANKMONITOR_SetPositional(int enable) __asm__("cBankMonitor_BANKMONITOR_SetPositional");
+    void BANKMONITOR_SetDoppler(bool enable) __asm__("cBankMonitor_BANKMONITOR_SetDoppler");
+    void BANKMONITOR_SetPositional(bool enable) __asm__("cBankMonitor_BANKMONITOR_SetPositional");
     int BANKMONITOR_DopplerEnabled() __asm__("cBankMonitor_BANKMONITOR_DopplerEnabled");
     int BANKMONITOR_PositionalEnabled() __asm__("cBankMonitor_BANKMONITOR_PositionalEnabled");
     int FindFreeInstance(int n) __asm__("cBankMonitor_FindFreeInstance");
-    cBankMonitorInstance* BANKMONITOR_Create(int id, int vol, int kind) __asm__("cBankMonitor_BANKMONITOR_Create");
+    cBankMonitorInstance* BANKMONITOR_Create(int id, int vol, eMonitorType kind)
+        __asm__("cBankMonitor_BANKMONITOR_Create");
     void BANKMONITOR_Pause() __asm__("cBankMonitor_BANKMONITOR_Pause");
     void BANKMONITOR_Resume() __asm__("cBankMonitor_BANKMONITOR_Resume");
     void BANKMONITOR_FadeOut(int idx, int type, float FadeTime) __asm__("cBankMonitor_BANKMONITOR_FadeOut");

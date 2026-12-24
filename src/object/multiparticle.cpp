@@ -63,7 +63,7 @@ void cMultiParticle::setupMultiParticle()
     for (int i = 0; i < MaxInst; i++) {
         InstIds[i] = tResourceID::Invalid();
     }
-    Emitter->setupEmitter(&t4mat_Identity, Particle);
+    Emitter->setupEmitter(t4mat_Identity, Particle);
 }
 #endif
 
@@ -1042,7 +1042,7 @@ void cAnimComboNode::cacheFrame()
     tMeshHeirarchyRecord* meshPart = model->m_MeshHeirarchy;
     for (int i = 0; i < model->m_iNumMeshes; i++, meshPart++) {
         if (meshPart->m_MeshAnim->m_NumChannels != 0) {
-            AnimFrames[n].transform(&ComboXform[n]);
+            AnimFrames[n].transform(ComboXform[n]);
             n++;
         }
     }
@@ -1132,7 +1132,7 @@ bool cAnimDeltaNode::updateNode()
                 Delay = countdown - 1;
             }
             if (AnimComplete) {
-                expire(1);
+                expire(true);
                 return false;
             }
         }

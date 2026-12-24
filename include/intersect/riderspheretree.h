@@ -49,17 +49,19 @@ struct cRiderSphereTree {
     // Methods bound to their retail symbols by asm labels.
     void* cRiderSphereTree1(cRiderSphereTree* src) __asm__("cRiderSphereTree_cRiderSphereTree1");
     void Init1(float radius) __asm__("cRiderSphereTree_Init1");
-    void Init(tPose* poses, int n, int* ids, float* radii, int user, float radius) __asm__("cRiderSphereTree_Init");
+    void Init(tPose* poses, int n, const int* ids, const float* radii, int user, float radius)
+        __asm__("cRiderSphereTree_Init");
     cRiderSphereTree* operatorE(cRiderSphereTree* src) __asm__("cRiderSphereTree_operatorE");
-    void Update(int n, t4Vector* pos, float* radii, t4Vector* center, float radius) __asm__("cRiderSphereTree_Update");
+    void Update(int n, const t4Vector* pos, const float* radii, const t4Vector& center, float radius)
+        __asm__("cRiderSphereTree_Update");
     void Update1() __asm__("cRiderSphereTree_Update1");
-    void ApplyOffset(t4Vector* offset) __asm__("cRiderSphereTree_ApplyOffset");
-    void ApplyTransform(t4Matrix* mat, float scale) __asm__("cRiderSphereTree_ApplyTransform");
+    void ApplyOffset(const t4Vector& offset) __asm__("cRiderSphereTree_ApplyOffset");
+    void ApplyTransform(const t4Matrix& mat, float scale) __asm__("cRiderSphereTree_ApplyTransform");
     void GetBoundBox(tBoundBox* box) __asm__("cRiderSphereTree_GetBoundBox");
-    void GetMaskBoundBox(t4Vector* mnp, t4Vector* mxp) __asm__("cRiderSphereTree_GetMaskBoundBox");
-    bool IsRiderCollision(cRiderSphereTree* nodeB, t4Vector* outA, t4Vector* outB)
+    void GetMaskBoundBox(t4Vector& mnp, t4Vector& mxp) const __asm__("cRiderSphereTree_GetMaskBoundBox");
+    bool IsRiderCollision(const cRiderSphereTree& nodeB, t4Vector& outA, t4Vector& outB)
         __asm__("cRiderSphereTree_IsRiderCollision");
-    bool IsBoxCollision(t3Vector* boxMin, t3Vector* boxMax, t4Vector* outPos, tIntersectInfo* hit)
+    bool IsBoxCollision(const t3Vector& boxMin, const t3Vector& boxMax, t4Vector* outPos, tIntersectInfo* hit)
         __asm__("cRiderSphereTree_IsBoxCollision");
 };
 

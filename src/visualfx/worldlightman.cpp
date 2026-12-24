@@ -506,7 +506,7 @@ void cWorldLightMan::IntersectLights(void* point, void* mgrp, void** outp, int m
         // A typed space node of type kSNT_Light (6) is a tLightRecord, which begins with the node's next, prev, type.
         tLightRecord* lightRec = (tLightRecord*)mgr->typed[j];
         if (lightRec->m_iIntersect[2] == kSNT_Light) {
-            float lightScore = GetIntensity((t4Vector*)point, lightRec);
+            float lightScore = GetIntensity(*(t4Vector*)point, *lightRec);
             if (minScore < lightScore) {
                 int k;
                 for (k = 0; k < count && lightScore < score[k]; k++) {
@@ -611,9 +611,9 @@ static inline float Pow_5D30(float x, int n)
  * @param lp  the light record
  * @return the intensity
  */
-float cWorldLightMan::GetIntensity(t4Vector* point, tLightRecord* lp)
+float cWorldLightMan::GetIntensity(const t4Vector& point, const tLightRecord& lp)
 {
-    tLightRecord* light = (tLightRecord*)lp;
+    tLightRecord* light = (tLightRecord*)&lp;
     float dist;
     float inv;
     float dot;
@@ -623,7 +623,7 @@ float cWorldLightMan::GetIntensity(t4Vector* point, tLightRecord* lp)
     case eNEWLight_Directional:
         return light->m_fRGBIntensity;
     case eNEWLight_Spot:
-        if (CalcLightDist(point, light, &dist, &inv, &dot)) {
+        if (CalcLightDist(&point, light, &dist, &inv, &dot)) {
             if (dot >= light->mSpotOuterCos) {
                 att = Atten_5D30(light, dist);
                 amount = Fall_5D30(light, inv) * light->m_fIntensity * att;
@@ -638,7 +638,7 @@ float cWorldLightMan::GetIntensity(t4Vector* point, tLightRecord* lp)
         }
         break;
     case eNEWLight_Point:
-        if (CalcLightDist(point, light, &dist, &inv, 0)) {
+        if (CalcLightDist(&point, light, &dist, &inv, 0)) {
             att = Atten_5D30(light, dist);
             amount = Fall_5D30(light, inv) * light->m_fIntensity * att;
             return light->m_fRGBIntensity * amount;
@@ -668,7 +668,7 @@ INCLUDE_ASM("visualfx/worldlightman", cWorldLightMan_CalcLightDist);
  * @param outDot  receives the cosine, or null
  * @return true when the point is within the radius, else false
  */
-bool cWorldLightMan::CalcLightDist(const t4Vector* point, tLightRecord* light, float* outDist, float* outInvDist,
+bool cWorldLightMan::CalcLightDist(const t4Vector* point, const tLightRecord* light, float* outDist, float* outInvDist,
                                    float* outDot)
 {
     float dx = light->m_fvWorldPos[0] - point->x;
@@ -926,7 +926,7 @@ INCLUDE_ASM("visualfx/worldlightman", cCheatFX_writeToReplayFrame);
  *
  * @param stream  the replay frame (On Tour cReplayFramePtr* data)
  */
-void cCheatFX::writeToReplayFrame(cBxReplayFrame* stream)
+void cCheatFX::writeToReplayFrame(cReplayFramePtr* stream)
 {
     stream->write((char*)&m_cheatState, 4);
 }
@@ -940,7 +940,7 @@ INCLUDE_ASM("visualfx/worldlightman", cCheatFX_readFromReplayFrame);
  *
  * @param stream  the replay frame (On Tour cReplayFramePtr* data)
  */
-void cCheatFX::readFromReplayFrame(cBxReplayFrame* stream)
+void cCheatFX::readFromReplayFrame(cReplayFramePtr* stream)
 {
     stream->read((char*)&m_cheatState, 4);
 }
@@ -1566,7 +1566,7 @@ INCLUDE_ASM("visualfx/worldlightman", cLensFxMan_Lock);
  *
  * @param locked  the flag
  */
-void cLensFxMan::Lock(int locked)
+void cLensFxMan::Lock(bool locked)
 {
     mbLocked = locked;
 }

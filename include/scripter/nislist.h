@@ -19,47 +19,10 @@
 
 #include "layout.h"
 #include "scripter/circularbuffer.h"
+#include "scripter/nislistid.h"
+#include "scripter/ssxscriptcategory.h"
 
 struct cSSXScriptEngine;
-
-// A script entry's category (tNISListEntry::category below 29; 29 and up are video categories, tNISList_IsVideo).
-// [O] On Tour's enum eSSXScriptCategory, names and values. [U] retail uses them as On Tour names them:
-// cSSXScriptEngine_PlayTransportSequence queues the heli (12-15) or gondola (18-21) leave, in-transit start and loop
-// scripts, the loop's mp variant when more than one player is allocated; EndTransportSequence and
-// IsInTransportSequence pair 12/18, 13/19 and 14/20; AppendStartSequence queues 4 and 5 (race start gate, frame);
-// AppendEndEventSequence picks 9 or 10 (champion, cheat character) for the podium and 24 / 25 for the rider
-// challenge; tNISList_AddByScriptIndex stores keSSXScriptCategory_Num as "no category".
-enum eSSXScriptCategory {
-    keSSXScriptCategory_wcentryfirsttimearrive = 0,
-    keSSXScriptCategory_wcentryfirsttimeunload = 1,
-    keSSXScriptCategory_wcracestartestablish = 2,
-    keSSXScriptCategory_wcracestartentrance = 3,
-    keSSXScriptCategory_wcracestartgate = 4,
-    keSSXScriptCategory_wcracestartframe = 5,
-    keSSXScriptCategory_wcraceendpodiumplacenone = 6,
-    keSSXScriptCategory_wcraceendpodiumplace2 = 7,
-    keSSXScriptCategory_wcraceendpodiumplace3 = 8,
-    keSSXScriptCategory_wcraceendpodiumchampion = 9,
-    keSSXScriptCategory_wcraceendpodiumchampioncheat = 10,
-    keSSXScriptCategory_wctransportstart = 11,
-    keSSXScriptCategory_wctransporthelileave = 12,
-    keSSXScriptCategory_wctransportheliintransitstart = 13,
-    keSSXScriptCategory_wctransportheliintransitloop = 14,
-    keSSXScriptCategory_wctransportheliintransitloopmp = 15,
-    keSSXScriptCategory_wctransporthelibcarrive = 16,
-    keSSXScriptCategory_wctransporthelibcunload = 17,
-    keSSXScriptCategory_wctransportgondolaleave = 18,
-    keSSXScriptCategory_wctransportgondolaintransitstart = 19,
-    keSSXScriptCategory_wctransportgondolaintransitloop = 20,
-    keSSXScriptCategory_wctransportgondolaintransitloopmp = 21,
-    keSSXScriptCategory_wclodgearrive = 22,
-    keSSXScriptCategory_wclodgeleave = 23,
-    keSSXScriptCategory_wcriderchallengeoneventendintro = 24,
-    keSSXScriptCategory_wcriderchallengeoneventendmain = 25,
-    keSSXScriptCategory_wcriderchallengeonbc = 26,
-    keSSXScriptCategory_wcfirsttimeintrobc = 27,
-    keSSXScriptCategory_Num = 28
-};
 
 // One queued NIS (cutscene) request (On Tour tNISListEntry, 0x1C): the cCircularBuffer<5, tNISListEntry> element of
 // tNISList::mList. [U] cCircularBuffer_AddToTail copies 0x1C bytes (view sVidCmd3C80); tNISList_RemoveFromHead /
@@ -107,13 +70,6 @@ CHECK_OFFSET(tVideoDB, musicEventStart, 0x10);
 CHECK_OFFSET(tVideoDB, musicEventSkip, 0x14);
 CHECK_OFFSET(tVideoDB, musicEventEnd, 0x18);
 CHECK_SIZE(tVideoDB, 0x1C);
-
-// The script engine's NIS lists (cSSXScriptEngine::mPlayingNISList; keNISList_Num: none playing). [O] eNISList.
-enum eNISList {
-    keNISList_Main = 0,
-    keNISList_AuxTransition = 1,
-    keNISList_Num = 2
-};
 
 // A NIS list's load / play state (tNISList::mState, tNISList_GetState). [O] eNISListState.
 enum eNISListState {
@@ -186,8 +142,8 @@ struct tNISList {
     bool TransferFromNISList(tNISList* other) __asm__("tNISList_TransferFromNISList");
     const tVideoDB* GetVideoDBRecord(tNISListEntry* pEntry) __asm__("tNISList_GetVideoDBRecord");
     int ReadyList(int playOnReady) __asm__("tNISList_ReadyList");
-    int SkipForward(int delta, int force) __asm__("tNISList_SkipForward");
-    void Reset(int resetTransition) __asm__("tNISList_Reset");
+    int SkipForward(int delta, bool force) __asm__("tNISList_SkipForward");
+    void Reset(bool resetTransition) __asm__("tNISList_Reset");
     int GetScriptCategory(int i) __asm__("tNISList_GetScriptCategory");
     int GetVideoCategory(int i) __asm__("tNISList_GetVideoCategory");
     int GetScriptIndex(int i) __asm__("tNISList_GetScriptIndex");
@@ -205,17 +161,17 @@ struct tNISList {
     void OnScriptUpdate(int requestHandle, cScriptPlayerMain* obj) __asm__("tNISList_OnScriptUpdate");
     void OnScriptStopping(int requestHandle, cScriptPlayerMain* obj) __asm__("tNISList_OnScriptStopping");
     void OnScriptStop(int requestHandle, cScriptPlayerMain* obj) __asm__("tNISList_OnScriptStop");
-    int SetupNextScript(int index, int skipFlagged) __asm__("tNISList_SetupNextScript");
+    int SetupNextScript(int index, bool skipFlagged) __asm__("tNISList_SetupNextScript");
     void RemoveFromHead(int n) __asm__("tNISList_RemoveFromHead");
     void WaitOnPendingNextScript() __asm__("tNISList_WaitOnPendingNextScript");
     void CheckOnLoading() __asm__("tNISList_CheckOnLoading");
     void PlayNextScriptOnAvailable() __asm__("tNISList_PlayNextScriptOnAvailable");
     void PlayNextScript() __asm__("tNISList_PlayNextScript");
-    bool IsVideo(void* entry) __asm__("tNISList_IsVideo");
-    void DoPause(int on, int hard) __asm__("tNISList_DoPause");
-    void Pause(int pauseList) __asm__("tNISList_Pause__FPvi");
+    bool IsVideo(tNISListEntry* entry) __asm__("tNISList_IsVideo");
+    void DoPause(bool on, bool hard) __asm__("tNISList_DoPause");
+    void Pause(bool pauseList) __asm__("tNISList_Pause__FPvi");
     void Update() __asm__("tNISList_Update");
-    int Play(int fade, int notify) __asm__("tNISList_Play");
+    int Play(bool fade, bool notify) __asm__("tNISList_Play");
     int DoTransitionToNext() __asm__("tNISList_DoTransitionToNext");
 
     tNISList() __asm__("tNISList_tNISList");

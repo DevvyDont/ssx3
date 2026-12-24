@@ -166,7 +166,7 @@ INCLUDE_ASM("be/beintnewrace", cBENewRaceInterface_getLocationID);
  *
  * @return the location id stored in newRace.iLocationIdx
  */
-int cBENewRaceInterface::getLocationID()
+int cBENewRaceInterface::getLocationID() const
 {
     return cBENewRaceInterface_newRace.iLocationIdx;
 }
@@ -229,7 +229,7 @@ INCLUDE_ASM("be/beintnewrace", cBENewRaceInterface_getLocationFile);
  * @param iLocation  the location index
  * @return the file name
  */
-void* cBENewRaceInterface::getLocationFile(int iLocation)
+void* cBENewRaceInterface::getLocationFile(int iLocation) const
 {
     return cBELibrary_locationDB[iLocation].fileName;
 }
@@ -244,7 +244,7 @@ INCLUDE_ASM("be/beintnewrace", cBENewRaceInterface_getLocationName);
  * @param iLocation  the location index
  * @return the name
  */
-void* cBENewRaceInterface::getLocationName(int iLocation)
+void* cBENewRaceInterface::getLocationName(int iLocation) const
 {
     return cBELibrary_locationDB[iLocation].locationName;
 }
@@ -259,7 +259,7 @@ INCLUDE_ASM("be/beintnewrace", cBENewRaceInterface_getLocationPeak);
  * @param location  the location
  * @return the peak
  */
-int cBENewRaceInterface::getLocationPeak(int location)
+int cBENewRaceInterface::getLocationPeak(int location) const
 {
     return cBELibrary_locationDB[location].segmentID;
 }
@@ -290,7 +290,7 @@ INCLUDE_ASM("be/beintnewrace", cBENewRaceInterface_getLocationType);
  * @param iLocation  the location index (On Tour iLocation)
  * @return the location type (On Tour eBELocationType)
  */
-int cBENewRaceInterface::getLocationType(int iLocation)
+int cBENewRaceInterface::getLocationType(int iLocation) const
 {
     return cBELibrary_locationDB[iLocation].type;
 }
@@ -306,7 +306,7 @@ INCLUDE_ASM("be/beintnewrace", cBENewRaceInterface_getLocationIDFromScript);
  * @param scriptId  the script id
  * @return the location id
  */
-int cBENewRaceInterface::getLocationIDFromScript(int scriptId)
+int cBENewRaceInterface::getLocationIDFromScript(int scriptId) const
 {
     tBELocationDB* locations = cBELibrary_locationDB;
     for (int i = 0; i < kMAX_LOCATIONS; i++) {
@@ -344,7 +344,7 @@ INCLUDE_ASM("be/beintnewrace", cBENewRaceInterface_getSectionFile);
  * @param iSection  the section index (On Tour iSection)
  * @return the section's file name
  */
-void* cBENewRaceInterface::getSectionFile(int iSection)
+void* cBENewRaceInterface::getSectionFile(int iSection) const
 {
     return cBELibrary_sectionDB[iSection].fileName;
 }
@@ -361,7 +361,7 @@ INCLUDE_ASM("be/beintnewrace", cBENewRaceInterface_getSectionType);
  * @param iSection  the section index (On Tour iSection)
  * @return the section type (On Tour eBESectionType)
  */
-int cBENewRaceInterface::getSectionType(int iSection)
+int cBENewRaceInterface::getSectionType(int iSection) const
 {
     return cBELibrary_sectionDB[iSection].type;
 }
@@ -401,13 +401,13 @@ extern unsigned int uiAI[][7];
  * @return true when @p count is within the limit (compared unsigned, so a negative count fails); [O] On Tour's
  *         setNumberAI returns bool
  */
-bool cBENewRaceInterface::setNumberAI(int count)
+bool cBENewRaceInterface::setNumberAI(unsigned int count)
 {
     cBENewRaceInterface_newRace.iNumberAI = count;
     cBENewRaceInterface_newRace.iNumberRiders = cBENewRaceInterface_newRace.iNumberHumans + count + cBENewRaceInterface_newRace.iNumberMissionRiders;
     signed char eventKind = cBENewRaceInterface_newRace.cGameMode;
     signed char gameType = cBENewRaceInterface_newRace.cGamePath;
-    return (unsigned int)count <= uiAI[gameType][eventKind];
+    return count <= uiAI[gameType][eventKind];
 }
 #endif
 
@@ -563,7 +563,7 @@ INCLUDE_ASM("be/beintnewrace", cBENewRaceInterface_getEventName);
  *
  * @return the event name
  */
-void* cBENewRaceInterface::getEventName()
+void* cBENewRaceInterface::getEventName() const
 {
     return cBELibrary_gameEventDB[cBENewRaceInterface_newRace.cGameEvent].strEventName;
 }
@@ -594,7 +594,7 @@ extern char str_World_Circuit[]; // 0x43-byte records at an odd address
  *
  * @return the path name
  */
-void* cBENewRaceInterface::getPathName()
+void* cBENewRaceInterface::getPathName() const
 {
     return str_World_Circuit + cBENewRaceInterface_newRace.cGamePath * 67;
 }
@@ -609,7 +609,7 @@ INCLUDE_ASM("be/beintnewrace", cBENewRaceInterface_getModeName);
  *
  * @return the mode name
  */
-void* cBENewRaceInterface::getModeName()
+void* cBENewRaceInterface::getModeName() const
 {
     return cBELibrary_gameModeDB[cBENewRaceInterface_newRace.cGameMode].strModeName;
 }
@@ -655,7 +655,7 @@ extern sPrizeRow_1453D0 cBELibrary_simDB_1453D0[] __asm__("cBELibrary_simDB");
  * @param mode  the difficulty, 0-2
  * @return the score, or -1
  */
-int cBENewRaceInterface::getSimThreshold(int kind, int place, int mode)
+int cBENewRaceInterface::getSimThreshold(int kind, int place, int mode) const
 {
     int k = 1;
     if (kind) k = kind;
@@ -704,7 +704,7 @@ extern sRaceLookup_00440B38 cBELibrary_simDB[];
  * @param kind  the round
  * @return the time limit, or -1
  */
-int cBENewRaceInterface::getTimeLimit(int kind)
+int cBENewRaceInterface::getTimeLimit(int kind) const
 {
     cBERaceDB* newRaceDb = &(*(&cBENewRaceInterface_newRace));
     unsigned char mode = newRaceDb->cGameEvent;
@@ -748,7 +748,7 @@ extern tBEPeakDB cBELibrary_peakDB[];
  * @param tier  the tier, 0-2
  * @return the goal
  */
-int cBENewRaceInterface::getPeakGoal(int gameEvent, int tier)
+int cBENewRaceInterface::getPeakGoal(int gameEvent, int tier) const
 {
     return cBELibrary_peakDB[tier + (gameEvent - 6) * 3].goal;
 }
@@ -767,7 +767,7 @@ extern tBEPeakDB cBELibrary_peakDB[];
  * @param tier  the tier, 0-2
  * @return the time limit
  */
-int cBENewRaceInterface::getPeakTimeLimit(int gameEvent, int tier)
+int cBENewRaceInterface::getPeakTimeLimit(int gameEvent, int tier) const
 {
     return cBELibrary_peakDB[tier + (gameEvent - 6) * 3].timeLimit;
 }
@@ -806,7 +806,7 @@ extern tBEPeakDB cBELibrary_peakDB[];
  * @param checkpoint  the checkpoint, 0-4
  * @return the bonus
  */
-int cBENewRaceInterface::getPeakSplitTimePoints(int gameEvent, int tier, int checkpoint)
+int cBENewRaceInterface::getPeakSplitTimePoints(int gameEvent, int tier, int checkpoint) const
 {
     return cBELibrary_peakDB[tier + (gameEvent - 6) * 3].splitGoals[checkpoint];
 }
@@ -834,7 +834,7 @@ extern sRacePair_001456A0 cBELibrary_platinumDB[];
  * @param mode  the event (eBEGameEvent)
  * @return the target, or kNoPlatinumGoal
  */
-int cBENewRaceInterface::getPlatinumGoal(int idx, int mode)
+int cBENewRaceInterface::getPlatinumGoal(int idx, int mode) const
 {
     if (mode == kGAMEEVENT_POINTS_PEAK1 || mode == kGAMEEVENT_POINTS_PEAK2 || mode == kGAMEEVENT_POINTS_PEAK3
         || mode == kGAMEEVENT_TIME_PEAK1 || mode == kGAMEEVENT_TIME_PEAK2 || mode == kGAMEEVENT_TIME_PEAK3)
@@ -864,11 +864,11 @@ INCLUDE_ASM("be/beintnewrace", cBENewRaceInterface_getRival);
  *
  * @return the rival's character id (eBECharacters; [O] On Tour's getRival returns eBECharacters)
  */
-int cBENewRaceInterface::getRival()
+int cBENewRaceInterface::getRival() const
 {
     cBENewPlayerInterface* players = (cBENewPlayerInterface*)cBENewPlayerInterface::getThis();
     int humanChar = players->getRiderCharID(
-            ((cBENewPlayerInterface*)cBENewPlayerInterface::getThis())->getHumanRider(0));
+            ((cBENewPlayerInterface*)cBENewPlayerInterface::getThis())->getHumanRider(false));
     switch (getLocationPeak(cBENewRaceInterface_newRace.iLocationIdx))
     {
     case kPEAK_1:
@@ -975,7 +975,7 @@ INCLUDE_ASM("be/beintnewrace", cBENewRaceInterface_getDefaultGameMode);
  * @param gameEvent  the game event (eBEGameEvent)
  * @return the game mode (eBEGameMode)
  */
-int cBENewRaceInterface::getDefaultGameMode(unsigned int gameEvent)
+int cBENewRaceInterface::getDefaultGameMode(eBEGameEvent gameEvent) const
 {
     switch (gameEvent) {
     case kGAMEEVENT_RACE:

@@ -179,7 +179,7 @@ struct cFlagSet : public tFlagSetState {
     void updateGrid(t3Vector* vout) __asm__("cFlagSet_updateGrid");
     void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cFlagSet_writeToReplayFrame");
     void readFromReplayFrame(cBxReplayFrame* stream) __asm__("cFlagSet_readFromReplayFrame");
-    bool SameKind(void* data, tInstanceRecord* ctx) __asm__("cFlagSet_SameKind");
+    bool SameKind(tFlagState* data, tInstanceRecord* ctx) __asm__("cFlagSet_SameKind");
     void AddFlag(tFlagState* def, tInstanceRecord* mesh) __asm__("cFlagSet_AddFlag");
     bool Empty() __asm__("cFlagSet_Empty");
     bool RemoveFlag(tInstanceRecord* rider) __asm__("cFlagSet_RemoveFlag");

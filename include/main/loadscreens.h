@@ -268,7 +268,7 @@ struct cFELoadState : public cUIState {
     virtual void onCreateScreen() __asm__("cFELoadState_onCreateScreen");
     virtual void onWidgetCreate(cUIThing* widget) __asm__("cFELoadState_onWidgetCreate");
     void InitwidgetMultiP(char player) __asm__("cFELoadState_InitwidgetMultiP");
-    virtual bool onGainTransition(int) __asm__("cFELoadState_onGainTransition");
+    virtual bool onGainTransition(bool) __asm__("cFELoadState_onGainTransition");
 };
 
 CHECK_OFFSET(cFELoadState, mpParentModule, 0x048);
@@ -307,7 +307,7 @@ struct cFELoadHintState : public cUIState {
 #endif
     virtual ~cFELoadHintState();   // g++'s own symbol _$_16cFELoadHintState (the retail label renamed)
     virtual void onCreateScreen() __asm__("cFELoadHintState_onCreateScreen");
-    virtual bool onGainTransition(int) __asm__("cFELoadHintState_onGainTransition");
+    virtual bool onGainTransition(bool) __asm__("cFELoadHintState_onGainTransition");
     virtual void onWidgetCreate(cUIThing*) __asm__("cFELoadHintState_onWidgetCreate__FPv");
 };
 
@@ -343,7 +343,7 @@ struct cFELoadStateInLodge : public cUIState {
     virtual ~cFELoadStateInLodge();   // g++'s own symbol _$_19cFELoadStateInLodge (the retail label renamed)
     virtual void onCreateScreen() __asm__("cFELoadStateInLodge_onCreateScreen");
     virtual void onWidgetCreate(cUIThing*) __asm__("cFELoadStateInLodge_onWidgetCreate__FPv");
-    virtual bool onGainTransition(int) __asm__("cFELoadStateInLodge_onGainTransition");
+    virtual bool onGainTransition(bool) __asm__("cFELoadStateInLodge_onGainTransition");
 };
 
 CHECK_SIZE(cFELoadStateInLodge, 0x48);
@@ -388,7 +388,7 @@ struct cGameLoadState : public cUIState {
 #endif
     virtual ~cGameLoadState();   // g++'s own symbol _$_14cGameLoadState (the retail label renamed)
     virtual void onCreateScreen() __asm__("cGameLoadState_onCreateScreen");
-    virtual bool onGainTransition(int refresh) __asm__("cGameLoadState_onGainTransition");
+    virtual bool onGainTransition(bool refresh) __asm__("cGameLoadState_onGainTransition");
     void showPlayerStats(char player) __asm__("cGameLoadState_showPlayerStats");
     virtual void onWidgetCreate(cUIThing* widget) __asm__("cGameLoadState_onWidgetCreate");
 };
@@ -426,7 +426,7 @@ struct cGameLoadStateOutLodge : public cUIState {
     virtual ~cGameLoadStateOutLodge();   // g++'s own symbol _$_22cGameLoadStateOutLodge (the retail label renamed)
     virtual void onCreateScreen() __asm__("cGameLoadStateOutLodge_onCreateScreen");
     virtual void onWidgetCreate(cUIThing*) __asm__("cGameLoadStateOutLodge_onWidgetCreate__FPv");
-    virtual bool onGainTransition(int) __asm__("cGameLoadStateOutLodge_onGainTransition");
+    virtual bool onGainTransition(bool) __asm__("cGameLoadStateOutLodge_onGainTransition");
 };
 
 CHECK_SIZE(cGameLoadStateOutLodge, 0x48);
@@ -459,7 +459,7 @@ struct cGameLoadStateConquer : public cUIState {
 #endif
     virtual ~cGameLoadStateConquer();   // g++'s own symbol _$_21cGameLoadStateConquer (the retail label renamed)
     virtual void onWidgetCreate(cUIThing*) __asm__("cGameLoadStateConquer_onWidgetCreate__FPv");
-    virtual bool onGainTransition(int) __asm__("cGameLoadStateConquer_onGainTransition");
+    virtual bool onGainTransition(bool) __asm__("cGameLoadStateConquer_onGainTransition");
     virtual void onCreateScreen() __asm__("cGameLoadStateConquer_onCreateScreen");
 };
 

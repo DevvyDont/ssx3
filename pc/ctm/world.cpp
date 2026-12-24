@@ -691,7 +691,7 @@ void HoldParked()
         pos.y = sW.parkPos[k][1];
         pos.z = sW.parkPos[k][2];
         pos.w = 1.0f;
-        r->putAt(&pos, sW.parkDir[k], 0.0f, kParkAnim);
+        r->putAt(pos, sW.parkDir[k], 0.0f, kParkAnim);
     }
 }
 

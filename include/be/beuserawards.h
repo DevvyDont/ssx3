@@ -50,12 +50,12 @@ struct cBEUserAwards {
     // Methods bound to their retail symbols by asm labels.
     void clear() __asm__("cBEUserAwards_clear");
     int coutBits(int n, unsigned char* bits) __asm__("cBEUserAwards_coutBits");
-    void setBit(int bit, unsigned char* bits) __asm__("cBEUserAwards_setBit");
-    int isBitSet(int bit, unsigned char* bits) __asm__("cBEUserAwards_isBitSet");
+    void setBit(int bit, unsigned char* bits) const __asm__("cBEUserAwards_setBit");
+    int isBitSet(int bit, const unsigned char* bits) const __asm__("cBEUserAwards_isBitSet");
     void setAward(int row, int col, int value) __asm__("cBEUserAwards_setAward");
-    signed char getNumAwards(int row, int column) __asm__("cBEUserAwards_getNumAwards");
-    const unsigned char* getAwardBits(int i) __asm__("cBEUserAwards_getAwardBits__FPvi"); // [O] return type
-    int getTotalNumAwards() __asm__("cBEUserAwards_getTotalNumAwards");
+    signed char getNumAwards(int row, int column) const __asm__("cBEUserAwards_getNumAwards");
+    const unsigned char* getAwardBits(int i) const __asm__("cBEUserAwards_getAwardBits__FPvi"); // [O] return type
+    int getTotalNumAwards() const __asm__("cBEUserAwards_getTotalNumAwards");
 
     // The constructor under g++ 2.95's own name for it, which the label also gives the host's (the static
     // initializer of be/all_in_one_be calls it by that name).

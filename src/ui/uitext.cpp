@@ -23,7 +23,7 @@ INCLUDE_ASM("ui/uitext", cUIText_render2D);
 #ifdef SKIP_ASM
 // The unit declares these with the string as int; bind pointer-typed views.
 extern "C" void usprintf(unsigned short* dst, unsigned short* fmt, unsigned short* str);
-extern "C" int USTR_length(unsigned short* s);
+extern "C" int USTR_length(const unsigned short* s);
 void cMemMan_free(void*);
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
@@ -143,7 +143,7 @@ void cUIText::render2D(float x, float y)
             sV3_05E8 size(textBounds.W, mScale.y * ((float)font->MaxCharHeight * font->BaseScale.y),
                     0.0f);
             sV3_05E8 drawPos = pos;
-            applyPivot((t3Vector*)&drawPos, (const t3Vector*)&size);
+            applyPivot((t3Vector*)&drawPos, *(const t3Vector*)&size);
             pos.y += (float)font->MaxCharHeight * font->BaseScale.y * textScale.y + 3.0f;
             font->text1(drawPos.x, drawPos.y, buf);
             if (buf != 0) {
@@ -157,7 +157,7 @@ void cUIText::render2D(float x, float y)
         sV3_05E8 size(textBounds.W, mScale.y * ((float)font->MaxCharHeight * font->BaseScale.y),
                 0.0f);
         sV3_05E8 drawPos = pos;
-        applyPivot((t3Vector*)&drawPos, (const t3Vector*)&size);
+        applyPivot((t3Vector*)&drawPos, *(const t3Vector*)&size);
         pos.y += (float)font->MaxCharHeight * font->BaseScale.y * textScale.y + 3.0f;
         font->text1(drawPos.x, drawPos.y, str);
     } while (i < mNumLines);
@@ -300,8 +300,8 @@ extern "C" void cUIText_setUnicodeStringPrivate(cUIText* self, const unsigned sh
 void cUIText::setAsciiStringPrivate(const char* str)
 {
     unsigned short buf[0x200];
-    setCached(1);
-    setUnicode(0);
+    setCached(true);
+    setUnicode(false);
     if (strlen(str) + 1 < 0x200) {
         UIAsciiToUnicode(buf, str);
         setUnicodeStringPrivate(buf);
@@ -312,8 +312,8 @@ void cUIText::setAsciiStringPrivate(const char* str)
 //100%
 INCLUDE_ASM("ui/uitext", cUIText_setUnicodeStringWrap);
 #ifdef SKIP_ASM
-extern "C" int USTR_length(unsigned short* s);
-extern "C" void USTR_copy(unsigned short* dst, unsigned short* src);
+extern "C" int USTR_length(const unsigned short* s);
+extern "C" void USTR_copy(unsigned short* dst, const unsigned short* src);
 void cMemMan_free(void*);
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
@@ -328,9 +328,9 @@ extern unsigned short gUSTRBackSlash;
  *
  * @param str  the UCS-2 string
  */
-void cUIText::setUnicodeStringWrap(unsigned short* str)
+void cUIText::setUnicodeStringWrap(const unsigned short* str)
 {
-    setCached(1);
+    setCached(true);
     cFont* font = getFont();
     if (font == 0) {
         return;
@@ -387,8 +387,8 @@ void cUIText::setUnicodeString(const unsigned short* str)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ui/uitext", cUIText_setUnicodeStringPrivate);
 #ifdef SKIP_ASM
-extern "C" int USTR_length(unsigned short* s);
-extern "C" void USTR_copy(unsigned short* dst, unsigned short* src);
+extern "C" int USTR_length(const unsigned short* s);
+extern "C" void USTR_copy(unsigned short* dst, const unsigned short* src);
 extern "C" int cUIText_getNumTextLines(void* self);
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 extern unsigned short gUSTRBackSlash;
@@ -404,8 +404,8 @@ extern unsigned short gUSTRBackSlash;
  */
 void cUIText::setUnicodeStringPrivate(const unsigned short* str)
 {
-    setCached(1);
-    setUnicode(1);
+    setCached(true);
+    setUnicode(true);
     deleteText();
     int len = USTR_length((unsigned short*)str);
     if (len < 801) {
@@ -452,10 +452,10 @@ INCLUDE_ASM("ui/uitext", cUIText_setUnicodeStringByID__FP7cUITexti);
  *
  * @param id  string id (hash of the text's key)
  */
-void cUIText::setUnicodeStringByID(int id)
+void cUIText::setUnicodeStringByID(unsigned int id)
 {
     mStringID = id;
-    setCached(0);  // virtual cUIThing::setCached(false)
+    setCached(false);  // virtual cUIThing::setCached(false)
 }
 #endif
 
@@ -604,7 +604,7 @@ void cUITextScroll::setUIData(tUIBaseObject* pObj)
     setShadow(data->mTextFlags & 1);
     if (((int)data->mStringID) != 0) {
         clearBuffer();
-        addUnicodeStringByID(((int)data->mStringID));
+        addUnicodeStringByID((data->mStringID));
     }
     if (mAttrTextScroll.hasShadow()) {
         mShadowColour = tARGBInit(data->mSColour.a * (1.0f / 255.0f),
@@ -678,7 +678,7 @@ void cUITextScroll::updateLocale()
             if (wideStr != 0) {
                 setUnicodeStringWrap(wideStr);
             }
-            ((cUIThing*)(this))->setCached(1);
+            ((cUIThing*)(this))->setCached(true);
         }
     }
 }
@@ -816,7 +816,7 @@ void cUITextScroll::render2D(float x, float y)
         sV3_1588 size(textBounds.W, mScale.y * ((float)font->MaxCharHeight * font->BaseScale.y),
                 0.0f);
         sV3_1588 drawPos = pos;
-        applyPivot((t3Vector*)&drawPos, (const t3Vector*)&size);
+        applyPivot((t3Vector*)&drawPos, *(const t3Vector*)&size);
         pos.y += lineH;
         cFont_text1(font, drawPos.x, drawPos.y + mPixelOffset, str);
     } while (i < rows);
@@ -906,7 +906,7 @@ extern "C" void strcpy3(void* dst, void* src);
  */
 void cUITextScroll::addAsciiString(char* str)
 {
-    setCached(1);
+    setCached(true);
     cFont* font = this->getFont();
     if (font == 0) {
         return;
@@ -966,8 +966,8 @@ void cUITextScroll::addAsciiString(char* str)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ui/uitext", cUITextScroll_addUnicodeString);
 #ifdef SKIP_ASM
-extern "C" int USTR_length(unsigned short* s);
-extern "C" void USTR_copy(unsigned short* dst, unsigned short* src);
+extern "C" int USTR_length(const unsigned short* s);
+extern "C" void USTR_copy(unsigned short* dst, const unsigned short* src);
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 
@@ -976,7 +976,7 @@ void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __a
  *
  * @param str  the string to add
  */
-void cUITextScroll::addUnicodeString(unsigned short* str)
+void cUITextScroll::addUnicodeString(const unsigned short* str)
 {
     int idx = allocLine();
     unsigned short* copy = (unsigned short*)operator_new_tag((USTR_length(str) + 1) * 2, "UITXTSCRSTR", 0x100, 0);
@@ -1001,8 +1001,8 @@ void cUITextScroll::setAsciiString(char* str)
 {
     clearBuffer();
     mStringID = (unsigned int)0;
-    setCached(1);
-    setUnicode(0);
+    setCached(true);
+    setUnicode(false);
     addAsciiString(str);
 }
 #endif
@@ -1018,7 +1018,7 @@ extern "C" void cUITextScroll_addUnicodeStringWrap(cUITextScroll*, void*);
  *
  * @param pString  the UTF-16 text
  */
-void cUITextScroll::setUnicodeStringWrap(void* pString)
+void cUITextScroll::setUnicodeStringWrap(const unsigned short* pString)
 {
     clearBuffer();
     addUnicodeStringWrap(pString);
@@ -1037,10 +1037,10 @@ INCLUDE_ASM("ui/uitext", cUITextScroll_addUnicodeStringWrap);
  *
  * @param vstr  the UTF-16 text (On Tour pString)
  */
-void cUITextScroll::addUnicodeStringWrap(void* vstr)
+void cUITextScroll::addUnicodeStringWrap(const unsigned short* vstr)
 {
     unsigned short* str = (unsigned short*)vstr;
-    setCached(1);
+    setCached(true);
     cFont* font = this->getFont();
     if (font == 0) {
         return;
@@ -1100,16 +1100,16 @@ INCLUDE_ASM("ui/uitext", cUITextScroll_addUnicodeStringByID);
  *
  * @param id  the string's hash id (On Tour hashname)
  */
-void cUITextScroll::addUnicodeStringByID(int id)
+void cUITextScroll::addUnicodeStringByID(unsigned int id)
 {
-    mStringID = (unsigned int)id;
+    mStringID = id;
     cUILocaleInterface* localeInterface = mpScreen->mpState->mpEngine->mpLocaleInterface;
     if (localeInterface != 0) {
         unsigned short* unicodeString = localeInterface->getStringByHash(id);
         if (unicodeString != 0) {
             addUnicodeStringWrap(unicodeString);
         }
-        ((cUIThing*)(this))->setCached(1);
+        ((cUIThing*)(this))->setCached(true);
     }
 }
 #endif

@@ -50,8 +50,8 @@ extern "C" void cBENewPlayerInterface_setPlayerCtrlID(void* iface, int rider, in
 extern "C" void cBENewPlayerInterface_setPlayerCharID(void* iface, int rider, int id);
 int cBENewPlayerInterface_getPlayerCharID(void* self, int index) __asm__("cBENewPlayerInterface_getPlayerCharID__FPvi");
 extern "C" void cFERiderManager_setHumanCharacter(void* self, int idx, int a2, int a3);
-extern "C" void cFECustom_setPlayerCtrlMask(void* self, int rider, unsigned char mask);
-extern "C" unsigned char cFECustom_getPlayerCtrlMask(void* self, int a1);
+extern "C" void cFECustom_setPlayerCtrlMask(void* self, char rider, unsigned char mask);
+extern "C" unsigned char cFECustom_getPlayerCtrlMask(void* self, char a1);
 extern "C" int cBENewPlayerInterface_getPlayerCtrlID(void* iface, int rider);
 extern "C" signed char cBENewPlayerInterface_getPlayerCheatCharID(void* iface, int rider);
 extern "C" void cBENewPlayerInterface_setPlayerCheatCharID(void* iface, int rider, int id);

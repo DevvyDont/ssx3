@@ -74,7 +74,7 @@ struct cRailModifier : public cRailLink {
 
     // Methods bound to their retail symbols by asm labels.
     void buildXform() __asm__("cRailModifier_buildXform");
-    void getInvMat(t4Matrix* mat) __asm__("cRailModifier_getInvMat");
+    void getInvMat(t4Matrix& mat) __asm__("cRailModifier_getInvMat");
     void splineIntersect(t4Vector* box, t4Vector* box2, const t4Vector* point, unsigned int mask, int* found,
                          float* bestDist, tIntersectInfo* out)
         __asm__("cRailModifier_splineIntersect");

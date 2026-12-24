@@ -44,6 +44,7 @@ struct tUIKCPObjectAnimate;
 
 struct cUIThread;
 struct tUIKCPKeyframeJump;
+struct tUIKCPBase;
 
 struct cUIScreen : public cListNode {
     // cListNode: mpPrev 0x000 and mpNext 0x004 ([R] the constructors self-link them; [U] cUIState_updateScreens walks
@@ -79,7 +80,7 @@ struct cUIScreen : public cListNode {
     // Methods bound to their retail symbols by asm labels.
     void setData(tUIScreenHeader* data) __asm__("cUIScreen_setData");
     tUIFrameHeader* getFrameByIndex(unsigned short frame) __asm__("cUIScreen_getFrameByIndex");
-    unsigned short getFrameByLabel(int label) __asm__("cUIScreen_getFrameByLabel__FP9cUIScreeni");
+    unsigned short getFrameByLabel(unsigned int label) __asm__("cUIScreen_getFrameByLabel__FP9cUIScreeni");
     void parseObjectAnim(tUIFrameHeader* pFrame, tUIKCPObjectAnimate* msg) __asm__("cUIScreen_parseObjectAnim");
     void parseObjectSetPos(int pFrame, int* msg) __asm__("cUIScreen_parseObjectSetPos");
     void parseEventTrigger(void* pFrame, int* msg) __asm__("cUIScreen_parseEventTrigger");
@@ -87,7 +88,7 @@ struct cUIScreen : public cListNode {
     void parseScreenFocusLose() __asm__("cUIScreen_parseScreenFocusLose");
     cUIThing* createObjectByStruct(tUIBaseObject* rec) __asm__("cUIScreen_createObjectByStruct");
     void update() __asm__("cUIScreen_update");
-    cUIThing* getObjectByHashName(int hash) __asm__("cUIScreen_getObjectByHashName");
+    cUIThing* getObjectByHashName(unsigned int hash) __asm__("cUIScreen_getObjectByHashName");
     void* cUIScreen1() __asm__("cUIScreen_cUIScreen1");
 #if !RETAIL_VTABLES
     // Host build: the screen-less constructor; retail has only its out-of-line copy cUIScreen_cUIScreen1.
@@ -96,11 +97,11 @@ struct cUIScreen : public cListNode {
     // cUIScreen_cUIScreen as a C function.
     cUIScreen(cUIState* pState) __asm__("cUIScreen_cUIScreen");
 #endif
-    int getHashName() __asm__("cUIScreen_getHashName");
-    int hasFocus() __asm__("cUIScreen_hasFocus");
-    void setFocus(int focused) __asm__("cUIScreen_setFocus");
-    void setVisible(int enable) __asm__("cUIScreen_setVisible");
-    bool isVisible() __asm__("cUIScreen_isVisible");
+    int getHashName() const __asm__("cUIScreen_getHashName");
+    int hasFocus() const __asm__("cUIScreen_hasFocus");
+    void setFocus(bool focused) __asm__("cUIScreen_setFocus");
+    void setVisible(bool enable) __asm__("cUIScreen_setVisible");
+    bool isVisible() const __asm__("cUIScreen_isVisible");
     cUIEngine* getEngine() __asm__("cUIScreen_getEngine");
     cUIState* getParentState() __asm__("cUIScreen_getParentState");
     void parseObjectVisible() __asm__("cUIScreen_parseObjectVisible__FPv");
@@ -109,11 +110,13 @@ struct cUIScreen : public cListNode {
     cUIThread* getPrimaryThread() __asm__("cUIScreen_getPrimaryThread");
     void jumpToFrame(unsigned short frame) __asm__("cUIScreen_jumpToFrame__FPvUs");
     void playFrameByThread(cUIThread* thread) __asm__("cUIScreen_playFrameByThread");
-    void parseKeyframePause(void* pFrame, void* pKCP, cUIThread* pThread) __asm__("cUIScreen_parseKeyframePause");
-    void parseKeyframeJump(void* pFrame, tUIKCPKeyframeJump* pKCP, cUIThread* pThread)
+    void parseKeyframePause(tUIFrameHeader* pFrame, tUIKCPBase* pKCP, cUIThread* pThread)
+        __asm__("cUIScreen_parseKeyframePause");
+    void parseKeyframeJump(tUIFrameHeader* pFrame, tUIKCPKeyframeJump* pKCP, cUIThread* pThread)
         __asm__("cUIScreen_parseKeyframeJump");
     void parseKeyframeSpawn(void* pFrame, tUIKCPKeyframeJump* pKCP) __asm__("cUIScreen_parseKeyframeSpawn");
-    void parseScreenEnd(void* pFrame, void* pKCP, cUIThread* pThread) __asm__("cUIScreen_parseScreenEnd");
+    void parseScreenEnd(tUIFrameHeader* pFrame, tUIKCPBase* pKCP, cUIThread* pThread)
+        __asm__("cUIScreen_parseScreenEnd");
     void createAllObjects() __asm__("cUIScreen_createAllObjects");
     void* createObjectByHashName(int key) __asm__("cUIScreen_createObjectByHashName");
     void* playFrame(unsigned short frame, int ThreadType) __asm__("cUIScreen_playFrame");

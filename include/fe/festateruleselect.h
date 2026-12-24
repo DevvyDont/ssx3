@@ -187,7 +187,7 @@ struct cFEStateBraggingRights : public cFEStateNet {
         __asm__("cFEStateBraggingRights_onCancelChallengePopupEvent");
     virtual void onRender2D() __asm__("cFEStateBraggingRights_onRender2D__FPv");
     virtual int handleEvent(int msgId, void* data) __asm__("cFEStateBraggingRights_handleEvent");
-    virtual bool onGainTransition(int) __asm__("cFEStateBraggingRights_onGainTransition__FPv");
+    virtual bool onGainTransition(bool) __asm__("cFEStateBraggingRights_onGainTransition__FPv");
     virtual void onGainFocus(cUIState* pPrevState) __asm__("cFEStateBraggingRights_onGainFocus");
     virtual void onWidgetEvent(cUIThing* w, unsigned int event) __asm__("cFEStateBraggingRights_onWidgetEvent");
     virtual void onPopupEvent(cUIState* pPopup, unsigned int Event) __asm__("cFEStateBraggingRights_onPopupEvent");

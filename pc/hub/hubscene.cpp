@@ -42,7 +42,7 @@
 
 extern "C" void cSimpleCamera_setupCamWithPosAndTarget(void* cam, t4Vector* pos, t4Vector* target);
 extern "C" void cRiderAnimBase_reset(void* anim);
-extern "C" void cRiderAnimBase_play(void* anim, int id, int a2, float t);
+extern "C" void cRiderAnimBase_play(void* anim, int id, bool a2, float t);
 extern "C" void* cBEBoltInterface_getCharProfile(void* self, int profileIndex, int characterId);
 extern "C" bool cBECharProfileDB_setBoltVisible(void* prof, int idx, int on);
 extern "C" int cBECharProfileDB_showDefaultBolts(void* prof);
@@ -469,7 +469,7 @@ void Pose(int fe)
     r->setPose(xf);
     if (!s.animStarted && r->mpRiderAnim) {
         cRiderAnimBase_reset(r->mpRiderAnim);
-        cRiderAnimBase_play(r->mpRiderAnim, kAnimIdle, 0, -1.0f);
+        cRiderAnimBase_play(r->mpRiderAnim, kAnimIdle, false, -1.0f);
         r->mAnimateBoard = 0;
         s.animStarted = true;
     }

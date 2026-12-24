@@ -542,7 +542,7 @@ bool cPCStateTabbedMenu::buttonLine(int k, float* box)
     AbsXY(icon, &x, &y);
     t3Vector at, size = icon->mSize;
     at.x = x, at.y = y, at.z = 0.0f;
-    icon->applyPivot(&at, &size);
+    icon->applyPivot(&at, size);
     box[0] = at.x, box[1] = at.y, box[2] = at.x + icon->mSize.x, box[3] = at.y + icon->mSize.y;
     return icon->mAttr.isVisible() != 0;
 }

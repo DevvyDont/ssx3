@@ -94,7 +94,7 @@ struct cMeshAnimNode : public cInstanceNode {
     virtual ~cMeshAnimNode();   // g++'s own symbol _$_13cMeshAnimNode (the retail label renamed)
     void init() __asm__("cMeshAnimNode_init");
     virtual void update() __asm__("cMeshAnimNode_update");
-    virtual void expire(int check) __asm__("cMeshAnimNode_expire");
+    virtual void expire(bool check) __asm__("cMeshAnimNode_expire");
     virtual void loseFocus() __asm__("cMeshAnimNode_loseFocus");
     virtual void render() __asm__("cMeshAnimNode_render");
     virtual void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cMeshAnimNode_writeToReplayFrame");

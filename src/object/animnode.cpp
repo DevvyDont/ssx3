@@ -322,7 +322,7 @@ void cAnimNode::updateMeshVelocity()
         float animSpeed = getAnimSpeed();
         t4VectorXYZW pos;
         t4VectorXYZW rotv;
-        node->getDeriv(&pos, &rotv, CacheTime);
+        node->getDeriv(CacheTime, pos, rotv);
         t4VectorXYZW rot;
         rot = t4VectorXYZW(-node->Vals[3], -node->Vals[4], -node->Vals[5], 0.0f);
         Vec4ScaleInPlace(pos, animSpeed * (float)cAppMan_TheAppMan->TimerHz);

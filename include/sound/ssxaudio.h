@@ -38,6 +38,7 @@
 #include "sound/crowdsys.h"
 #include "visualfx/avalanche.h" // tAvalanchePositionalData
 #include "sound/controller.h"   // the base
+#include "be/belocationid.h"
 
 struct cBankManager;
 struct cStreamSys;
@@ -603,24 +604,24 @@ struct cSSXAudio : cController {
     void HandleGlide(cBankMonitorInstance* Inst, float Time) __asm__("cSSXAudio_HandleGlide");
     void HandleAIGlide(cBankMonitorInstance* Inst, float Time) __asm__("cSSXAudio_HandleAIGlide");
     void HandleCarve(cBankMonitorInstance* Inst, float Time) __asm__("cSSXAudio_HandleCarve");
-    void ChatterProgram(cRider* vrider, int* out1, int* out2) __asm__("cSSXAudio_ChatterProgram");
-    void GlideProgram(int id, cRider* rider, int* out, int* size) __asm__("cSSXAudio_GlideProgram");
-    void AIGlideProgram(int id, cRider* rider, int* out, int* size) __asm__("cSSXAudio_AIGlideProgram");
-    void CarveProgram(int id, cRider* rider, int* out, int* size) __asm__("cSSXAudio_CarveProgram");
+    void ChatterProgram(cRider* vrider, int& out1, int& out2) __asm__("cSSXAudio_ChatterProgram");
+    void GlideProgram(int id, cRider* rider, int& out, int& size) __asm__("cSSXAudio_GlideProgram");
+    void AIGlideProgram(int id, cRider* rider, int& out, int& size) __asm__("cSSXAudio_AIGlideProgram");
+    void CarveProgram(int id, cRider* rider, int& out, int& size) __asm__("cSSXAudio_CarveProgram");
     int GetSurfaceProgramType(int kind, cRider* rider) __asm__("cSSXAudio_GetSurfaceProgramType");
     // [R] cSSXAudio_Surface: the surface sound id under @p rider (mRailType for a rider on a rail)
     int Surface(cRider* rider) __asm__("cSSXAudio_Surface");
-    void HardCarveProgram(cRider* rider, int* volume, int* pitch) __asm__("cSSXAudio_HardCarveProgram");
-    void SoftCarveProgram(cRider* rider, int* volume, int* pitch) __asm__("cSSXAudio_SoftCarveProgram");
-    void RailCarveProgram(cRider* rider, int* volume, int* pitch) __asm__("cSSXAudio_RailCarveProgram");
+    void HardCarveProgram(cRider* rider, int& volume, int& pitch) __asm__("cSSXAudio_HardCarveProgram");
+    void SoftCarveProgram(cRider* rider, int& volume, int& pitch) __asm__("cSSXAudio_SoftCarveProgram");
+    void RailCarveProgram(cRider* rider, int& volume, int& pitch) __asm__("cSSXAudio_RailCarveProgram");
     void LiftWithAirTime(cRider* rider) __asm__("cSSXAudio_LiftWithAirTime");
     void UpdateLift() __asm__("cSSXAudio_UpdateLift");
     int GetNeedLift(int i) __asm__("cSSXAudio_GetNeedLift");
-    void SetNeedLift(int i, int needLift) __asm__("cSSXAudio_SetNeedLift");
+    void SetNeedLift(int i, bool needLift) __asm__("cSSXAudio_SetNeedLift");
     void ResetLift() __asm__("cSSXAudio_ResetLift");
     void Land(cRider* rider, float powerupGained) __asm__("cSSXAudio_Land");
     int PlayPauseSound() __asm__("cSSXAudio_PlayPauseSound");
-    void MenuSound(int cue) __asm__("cSSXAudio_MenuSound");
+    void MenuSound(eMenuSoundType cue) __asm__("cSSXAudio_MenuSound");
     bool PlayHistoryExists(int Ptr, int Hull) __asm__("cSSXAudio_PlayHistoryExists");
     void PlayHistoryUpdate() __asm__("cSSXAudio_PlayHistoryUpdate");
     void PlayHistoryAdd(void* evt, int Handle, int Time, int Looping, int idx) __asm__("cSSXAudio_PlayHistoryAdd");
@@ -644,7 +645,7 @@ struct cSSXAudio : cController {
     void Punch(cRider* obj, cRider* obj2) __asm__("cSSXAudio_Punch");
     void WallCollision(cRider* obj) __asm__("cSSXAudio_WallCollision");
     void KnockdownSFX(cRider* obj) __asm__("cSSXAudio_KnockdownSFX");
-    void TurboOn(cRider* obj, int flag) __asm__("cSSXAudio_TurboOn");
+    void TurboOn(cRider* obj, bool flag) __asm__("cSSXAudio_TurboOn");
     void TurboDeny(cRider* obj) __asm__("cSSXAudio_TurboDeny");
     int TurboUseCheck(cMonitorInstance* Inst) __asm__("cSSXAudio_TurboUseCheck");   // [O] a monitor callback
     void MaxPowerEvent(cRider* obj) __asm__("cSSXAudio_MaxPowerEvent");
@@ -670,30 +671,30 @@ struct cSSXAudio : cController {
     void UpdateTimedEvent() __asm__("cSSXAudio_UpdateTimedEvent");
     void PauseSFX() __asm__("cSSXAudio_PauseSFX");
     void ResumeSFX() __asm__("cSSXAudio_ResumeSFX");
-    void PlayIconSound(int kind, cRider* obj, float x) __asm__("cSSXAudio_PlayIconSound");
+    void PlayIconSound(eIconType kind, cRider* obj, float x) __asm__("cSSXAudio_PlayIconSound");
     void UpdateTrackBanks() __asm__("cSSXAudio_UpdateTrackBanks");
     void StartTone() __asm__("cSSXAudio_StartTone");
     void UpdateTone() __asm__("cSSXAudio_UpdateTone");
     void StopTone(float FadeTime) __asm__("cSSXAudio_StopTone");
     void SetBigChallengeStarting() __asm__("cSSXAudio_SetBigChallengeStarting__FPv");
     void BigChallengeComplete() __asm__("cSSXAudio_BigChallengeComplete");
-    void BigChallengeFailed(int keep) __asm__("cSSXAudio_BigChallengeFailed");
+    void BigChallengeFailed(bool keep) __asm__("cSSXAudio_BigChallengeFailed");
     void HandPlantSound(cRider* obj) __asm__("cSSXAudio_HandPlantSound");
-    void Avalanche(int on) __asm__("cSSXAudio_Avalanche");
+    void Avalanche(bool on) __asm__("cSSXAudio_Avalanche");
     int GetAvalancheVolume(tAvalanchePositionalData* snd_) __asm__("cSSXAudio_GetAvalancheVolume");
     void HandleAvalanche(cBankMonitorInstance* Inst, float Time) __asm__("cSSXAudio_HandleAvalanche");
     void ResetWipeoutRecoverHit(cRider* rider) __asm__("cSSXAudio_ResetWipeoutRecoverHit");
     void PlayWipeoutRecoverHit(cRider* obj, float x) __asm__("cSSXAudio_PlayWipeoutRecoverHit");
     void PlayWipeoutRecoverFull(cRider* obj) __asm__("cSSXAudio_PlayWipeoutRecoverFull");
-    int GetSpeechVolumeIdentifier(int instanceIndex, const char* name) __asm__("cSSXAudio_GetSpeechVolumeIdentifier");
+    int GetSpeechVolumeIdentifier(int instanceIndex, char* name) __asm__("cSSXAudio_GetSpeechVolumeIdentifier");
     float* UpdateSpeechVolume(int instanceIndex, int type, int charIndex) __asm__("cSSXAudio_UpdateSpeechVolume");
-    void PlayGrunt(cRider* vrider, int length, int allowAI) __asm__("cSSXAudio_PlayGrunt");
+    void PlayGrunt(cRider* vrider, eCharGruntLength length, bool allowAI) __asm__("cSSXAudio_PlayGrunt");
     int SetMode(int value) __asm__("cSSXAudio_SetMode");
     int PlayPositional(int streamIndex, const char* fileName, int fileOffset, int position, int holdTime, int userInfo,
                        float radius, int isHuman, int viewport)
         __asm__("cSSXAudio_PlayPositional");
     float Calc3DPos(cBankMonitorInstance* source, SNDPLAYOPTS* outAngles) __asm__("cSSXAudio_Calc3DPos");
-    void SetAudioUpdateState(int State) __asm__("cSSXAudio_SetAudioUpdateState");
+    void SetAudioUpdateState(eUpdateState State) __asm__("cSSXAudio_SetAudioUpdateState");
     cRider* GetFocusRider(int which) __asm__("cSSXAudio_GetFocusRider");
     void BANKMONITOR_DestroyAll() __asm__("cSSXAudio_BANKMONITOR_DestroyAll");
     void FrontEndLoad() __asm__("cSSXAudio_FrontEndLoad");
@@ -716,26 +717,26 @@ struct cSSXAudio : cController {
     void SetArcadeSFX(int on) __asm__("cSSXAudio_SetArcadeSFX");
     int GetSFXVolume() __asm__("cSSXAudio_GetSFXVolume");
     void SetCurrVolume(int ch, float volume) __asm__("cSSXAudio_SetCurrVolume");
-    float GetCurrSetVolume(int volumeIndex) __asm__("cSSXAudio_GetCurrSetVolume");
+    float GetCurrSetVolume(eVolumeControl volumeIndex) __asm__("cSSXAudio_GetCurrSetVolume");
     float GetCurrAppliedVolume(int volumeIndex, int charIndex) __asm__("cSSXAudio_GetCurrAppliedVolume");
     float* GetCurrAppliedVolumePtr(int volumeIndex, int charIndex) __asm__("cSSXAudio_GetCurrAppliedVolumePtr");
     float* GetCurrSetVolumePtr(int idx) __asm__("cSSXAudio_GetCurrSetVolumePtr");
     void IncCurrVolume(int idx) __asm__("cSSXAudio_IncCurrVolume");
     void DecCurrVolume(int idx) __asm__("cSSXAudio_DecCurrVolume");
-    void DuckVolume(int mask, float finalLevel, float time) __asm__("cSSXAudio_DuckVolume");
+    void DuckVolume(unsigned int mask, float finalLevel, float time) __asm__("cSSXAudio_DuckVolume");
     void UpdateDuck() __asm__("cSSXAudio_UpdateDuck");
     void DuckToStream(int duckStream, float fadeTime, float duckLevel) __asm__("cSSXAudio_DuckToStream");
     void LoadMixes() __asm__("cSSXAudio_LoadMixes");
     float MixIntToFloat(int i, int pct) __asm__("cSSXAudio_MixIntToFloat");
     void MixVolume(int id) __asm__("cSSXAudio_MixVolume");
-    void ChangeMixFinalAndStepValues(int i, int smooth, float target, float time)
+    void ChangeMixFinalAndStepValues(int i, float target, float time, bool smooth)
         __asm__("cSSXAudio_ChangeMixFinalAndStepValues");
     void UpdateMix() __asm__("cSSXAudio_UpdateMix");
     int GetClosestCamera1(cRider* obj) __asm__("cSSXAudio_GetClosestCamera1");
     bool ReplayMode() __asm__("cSSXAudio_ReplayMode");
-    int CameraInRange(t4Vector* pos, float radius) __asm__("cSSXAudio_CameraInRange");
-    bool InCameraView(t4Vector* pos, float radius) __asm__("cSSXAudio_InCameraView");
-    void InitSoundLevels(int mode) __asm__("cSSXAudio_InitSoundLevels");
+    int CameraInRange(const t4Vector& pos, float radius) __asm__("cSSXAudio_CameraInRange");
+    bool InCameraView(const t4Vector& pos, float radius) __asm__("cSSXAudio_InCameraView");
+    void InitSoundLevels(eGameAudioStates mode) __asm__("cSSXAudio_InitSoundLevels");
     void SetPreset(int mode) __asm__("cSSXAudio_SetPreset");
     void PrevPreset() __asm__("cSSXAudio_PrevPreset");
     void NextPreset() __asm__("cSSXAudio_NextPreset");
@@ -746,7 +747,7 @@ struct cSSXAudio : cController {
     void CancelRMSData() __asm__("cSSXAudio_CancelRMSData");
     void UpdateAudioWorldPainter(cRider* rider) __asm__("cSSXAudio_UpdateAudioWorldPainter");
     bool NeedWPAmbience() __asm__("cSSXAudio_NeedWPAmbience");
-    void ReactToWPAmbienceEvent(cRider* rider, tWPInGameData* obj) __asm__("cSSXAudio_ReactToWPAmbienceEvent");
+    void ReactToWPAmbienceEvent(cRider* rider, const tWPInGameData* obj) __asm__("cSSXAudio_ReactToWPAmbienceEvent");
     void PlayAniTag(cRider* rider, int type) __asm__("cSSXAudio_PlayAniTag");
     void PauseAudio() __asm__("cSSXAudio_PauseAudio");
     void ResumeAudio() __asm__("cSSXAudio_ResumeAudio");
@@ -766,12 +767,12 @@ struct cSSXAudio : cController {
     void BeginChatter(cRider* obj) __asm__("cSSXAudio_BeginChatter");
     void BeginGlide(cRider* obj, int n) __asm__("cSSXAudio_BeginGlide");
     void BeginCarve(cRider* obj, int n) __asm__("cSSXAudio_BeginCarve");
-    void HardGlideProgram(cRider* rider, int* volume, int* pitch) __asm__("cSSXAudio_HardGlideProgram");
-    void SoftGlideProgram(cRider* rider, int* volume, int* pitch) __asm__("cSSXAudio_SoftGlideProgram");
-    void RailGlideProgram(cRider* rider, int* volume, int* pitch) __asm__("cSSXAudio_RailGlideProgram");
-    void AIHardGlideProgram(cRider* rider, int* volume, int* pitch) __asm__("cSSXAudio_AIHardGlideProgram");
-    void AISoftGlideProgram(cRider* rider, int* volume, int* pitch) __asm__("cSSXAudio_AISoftGlideProgram");
-    void AIRailGlideProgram(cRider* rider, int* volume, int* pitch) __asm__("cSSXAudio_AIRailGlideProgram");
+    void HardGlideProgram(cRider* rider, int& volume, int& pitch) __asm__("cSSXAudio_HardGlideProgram");
+    void SoftGlideProgram(cRider* rider, int& volume, int& pitch) __asm__("cSSXAudio_SoftGlideProgram");
+    void RailGlideProgram(cRider* rider, int& volume, int& pitch) __asm__("cSSXAudio_RailGlideProgram");
+    void AIHardGlideProgram(cRider* rider, int& volume, int& pitch) __asm__("cSSXAudio_AIHardGlideProgram");
+    void AISoftGlideProgram(cRider* rider, int& volume, int& pitch) __asm__("cSSXAudio_AISoftGlideProgram");
+    void AIRailGlideProgram(cRider* rider, int& volume, int& pitch) __asm__("cSSXAudio_AIRailGlideProgram");
     void RiderCollision(cRider* rider, cRider* opponent) __asm__("cSSXAudio_RiderCollision");
     void TurboOff(cRider* obj) __asm__("cSSXAudio_TurboOff");
     void Update(float dt) __asm__("cSSXAudio_Update");
@@ -818,7 +819,7 @@ struct cSSXAudio : cController {
     void PlaySong(const char* songName, int bankIndex, float* volumeControl, int syncLoad)
         __asm__("cSSXAudio_PlaySong");
     void StopRadioSong() __asm__("cSSXAudio_StopRadioSong");
-    void SetTransportTrack(int id) __asm__("cSSXAudio_SetTransportTrack");
+    void SetTransportTrack(eBELocationID id) __asm__("cSSXAudio_SetTransportTrack");
     void EnterMapScreen() __asm__("cSSXAudio_EnterMapScreen");
     void LeaveMapScreen(int restartMusic) __asm__("cSSXAudio_LeaveMapScreen");
     void LoadLoadingScreenBank() __asm__("cSSXAudio_LoadLoadingScreenBank");

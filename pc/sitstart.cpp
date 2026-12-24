@@ -488,7 +488,7 @@ extern "C" int PcHook_gate_sit(struct cRider* rider)
         return 1;                   // (the event start's ticks before the countdown: sitting)
     if (ticks > kGetupTicks)
         return 1;
-    r->mRiderAnim->play(kAID_SitToCruiseFwd, 0, -1.0f);
+    r->mRiderAnim->play(kAID_SitToCruiseFwd, false, -1.0f);
     r->mRiderHandler->GateState = cGateControlState::kGS_GetupFromSit;
     if (cAnimSequence* seq = GetupSequence(r))
         Fit(r, seq, ticks);

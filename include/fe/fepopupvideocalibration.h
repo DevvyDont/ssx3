@@ -39,7 +39,7 @@ struct cFEPopupVideoCalibration : public cUIState {
     virtual void onCreateScreen() __asm__("cFEPopupVideoCalibration_onCreateScreen");
     virtual bool onInputBegin(cUIInput* in) __asm__("cFEPopupVideoCalibration_onInputBegin");
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
-    virtual bool onGainTransition(int bFirstTime) __asm__("cFEPopupVideoCalibration_onGainTransition");
+    virtual bool onGainTransition(bool bFirstTime) __asm__("cFEPopupVideoCalibration_onGainTransition");
     virtual bool onLoseTransition() __asm__("cFEPopupVideoCalibration_onLoseTransition");
 };
 

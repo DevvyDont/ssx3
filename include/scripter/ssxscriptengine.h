@@ -41,6 +41,8 @@
 #include "scripter/scriptobjevent.h"
 #include "inseq/scriptplayerchannel.h"   // tInSeqObject (tMainAnim / tSound data)
 #include "scripter/scriptobjcammgr.h"
+#include "scripter/nislistid.h"
+#include "scripter/ssxscriptcategory.h"
 
 struct cScriptObject;
 struct cInSeq;
@@ -684,29 +686,29 @@ struct cSSXScriptEngine : cBXScriptEngine, cVidEngine, cDataManager {
     void SetNISListViewIndex(int viewIndex) __asm__("cSSXScriptEngine_SetNISListViewIndex");
     void AddToNISListByVideoCategory(int i, int category, int scriptControlBits)
         __asm__("cSSXScriptEngine_AddToNISListByVideoCategory");
-    void AddToNISListByScriptCategory(int i, int scriptCategory, int scriptControlBits, int selectScriptNow,
+    void AddToNISListByScriptCategory(eNISList i, int scriptCategory, int scriptControlBits, int selectScriptNow,
                                       int mainCharAIIndex, int supportChar0AIIndex, int supportChar1AIIndex)
         __asm__("cSSXScriptEngine_AddToNISListByScriptCategory");
-    void AddToNISListByScriptIndex(int i, int scriptIndex, int scriptControlBits, int mainCharAIIndex,
+    void AddToNISListByScriptIndex(eNISList i, int scriptIndex, int scriptControlBits, int mainCharAIIndex,
                                    int supportChar0AIIndex, int supportChar1AIIndex)
         __asm__("cSSXScriptEngine_AddToNISListByScriptIndex");
-    void AddToNISListByScriptHashID(int nisList, int key, int scriptControlBits, int mainCharAIIndex,
+    void AddToNISListByScriptHashID(eNISList nisList, unsigned int key, int scriptControlBits, int mainCharAIIndex,
                                     int supportChar0AIIndex, int supportChar1AIIndex)
         __asm__("cSSXScriptEngine_AddToNISListByScriptHashID");
-    void ReadyNISList(int i) __asm__("cSSXScriptEngine_ReadyNISList");
-    int PlayNISList(int i, int startWithTransitionIn, int forceUpdate) __asm__("cSSXScriptEngine_PlayNISList");
+    void ReadyNISList(eNISList i) __asm__("cSSXScriptEngine_ReadyNISList");
+    int PlayNISList(eNISList i, bool startWithTransitionIn, bool forceUpdate) __asm__("cSSXScriptEngine_PlayNISList");
     int TransferNISList(int destNISList, int sourceNISList) __asm__("cSSXScriptEngine_TransferNISList");
-    void PauseNISList(int i, int isPaused) __asm__("cSSXScriptEngine_PauseNISList");
-    void SkipNISListScripts(int i, int numScriptsToSkip, int doTransition)
+    void PauseNISList(eNISList i, bool isPaused) __asm__("cSSXScriptEngine_PauseNISList");
+    void SkipNISListScripts(int i, int numScriptsToSkip, bool doTransition)
         __asm__("cSSXScriptEngine_SkipNISListScripts");
     void ResetNISList(int i) __asm__("cSSXScriptEngine_ResetNISList");
     void ResetNISListAll() __asm__("cSSXScriptEngine_ResetNISListAll");
-    int GetNISListScriptCategory(int i, int listIndex) __asm__("cSSXScriptEngine_GetNISListScriptCategory");
-    int GetNISListVideoCategory(int nisList, int listIndex) __asm__("cSSXScriptEngine_GetNISListVideoCategory");
-    int GetNISListScriptIndex(int nisList, int listIndex) __asm__("cSSXScriptEngine_GetNISListScriptIndex");
-    int GetNISListState(int i) __asm__("cSSXScriptEngine_GetNISListState");
-    int GetNISListPlayState(int i) __asm__("cSSXScriptEngine_GetNISListPlayState");
-    int GetNISListLength(int i) __asm__("cSSXScriptEngine_GetNISListLength");
+    int GetNISListScriptCategory(eNISList i, int listIndex) __asm__("cSSXScriptEngine_GetNISListScriptCategory");
+    int GetNISListVideoCategory(eNISList nisList, int listIndex) __asm__("cSSXScriptEngine_GetNISListVideoCategory");
+    int GetNISListScriptIndex(eNISList nisList, int listIndex) __asm__("cSSXScriptEngine_GetNISListScriptIndex");
+    int GetNISListState(eNISList i) __asm__("cSSXScriptEngine_GetNISListState");
+    int GetNISListPlayState(eNISList i) __asm__("cSSXScriptEngine_GetNISListPlayState");
+    int GetNISListLength(eNISList i) __asm__("cSSXScriptEngine_GetNISListLength");
     void IsNISListNextScriptReady(int nisList) __asm__("cSSXScriptEngine_IsNISListNextScriptReady");
     int IsActiveNISInTransition() __asm__("cSSXScriptEngine_IsActiveNISInTransition");
     int IsActiveNISSkippable() __asm__("cSSXScriptEngine_IsActiveNISSkippable");
@@ -719,25 +721,28 @@ struct cSSXScriptEngine : cBXScriptEngine, cVidEngine, cDataManager {
     void ResetIdleList(int i) __asm__("cSSXScriptEngine_ResetIdleList");
     void ResetIdleListAll() __asm__("cSSXScriptEngine_ResetIdleListAll");
     void GetIdleListState(int i) __asm__("cSSXScriptEngine_GetIdleListState");
-    int RequestScriptByCategory(int category, int mainCharAIIndex, int supportChar0AIIndex, int supportChar1AIIndex)
+    int RequestScriptByCategory(eSSXScriptCategory category, int mainCharAIIndex, int supportChar0AIIndex,
+                                int supportChar1AIIndex)
         __asm__("cSSXScriptEngine_RequestScriptByCategory");
     int RequestScriptByIndex(int key, int mainCharAIIndex, int supportChar0AIIndex, int supportChar1AIIndex)
         __asm__("cSSXScriptEngine_RequestScriptByIndex");
     int RequestScriptByHashID(int id, int mainCharAIIndex, int supportChar0AIIndex, int supportChar1AIIndex)
         __asm__("cSSXScriptEngine_RequestScriptByHashID");
-    void PlayRequestScript(int val, int key, int autoRecycle, int loop) __asm__("cSSXScriptEngine_PlayRequestScript");
-    int SelectScriptFromCategory(int category, int mainCharAIIndex, int supportChar0AIIndex, int supportChar1AIIndex)
+    void PlayRequestScript(int val, int key, bool autoRecycle, bool loop) __asm__("cSSXScriptEngine_PlayRequestScript");
+    int SelectScriptFromCategory(eSSXScriptCategory category, int mainCharAIIndex, int supportChar0AIIndex,
+                                 int supportChar1AIIndex)
         __asm__("cSSXScriptEngine_SelectScriptFromCategory");
     void* GetAnimationBankInfo(int bank) __asm__("cSSXScriptEngine_GetAnimationBankInfo__FPv");
     void* GetSoundBankInfo(int bank) __asm__("cSSXScriptEngine_GetSoundBankInfo__FPv");
     void* GetSubjectRider(int slot, cScriptPlayerMain* pPlayer) __asm__("cSSXScriptEngine_GetSubjectRider");
     void* MakeTransitionObject(int type, int mode) __asm__("cSSXScriptEngine_MakeTransitionObject");
-    void PlayTransportSequence(int online, int intro) __asm__("cSSXScriptEngine_PlayTransportSequence");
+    void PlayTransportSequence(bool online, bool intro) __asm__("cSSXScriptEngine_PlayTransportSequence");
     bool EndTransportSequence() __asm__("cSSXScriptEngine_EndTransportSequence");
     bool IsInTransportSequence() __asm__("cSSXScriptEngine_IsInTransportSequence");
     void AppendStartSequence(int state) __asm__("cSSXScriptEngine_AppendStartSequence");
     void AppendEndEventSequence() __asm__("cSSXScriptEngine_AppendEndEventSequence");
-    int* GetScriptFromCategory(int cat, int mainCharAIIndex, int supportChar0AIIndex, int supportChar1AIIndex)
+    int* GetScriptFromCategory(eSSXScriptCategory cat, int mainCharAIIndex, int supportChar0AIIndex,
+                               int supportChar1AIIndex)
         __asm__("cSSXScriptEngine_GetScriptFromCategory");
     void SyncLoadScriptBank(int i, const char* name, int flags, int key, int* buf)
         __asm__("cSSXScriptEngine_SyncLoadScriptBank");

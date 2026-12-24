@@ -61,7 +61,7 @@ INCLUDE_ASM("replay/replaycache", cReplay_removeCache);
  *
  * @param pCache  the cReplayCache to remove
  */
-void cReplay::removeCache(void* pCache)
+void cReplay::removeCache(cReplayCache* pCache)
 {
     if (pCache != 0) {
         void** slot = (void**)&InputCache;
@@ -159,10 +159,10 @@ extern "C" void cReplayFrameList_addFrame(cReplayFrameList* list, void* node);
  *
  * @param node  the frame (On Tour cReplayFrame*)
  */
-void cReplay::freeReplayFrame(void* node)
+void cReplay::freeReplayFrame(cReplayFrame* node)
 {
     cReplayFrameList_remFrame(&FrameList, node);
-    ((cReplayFrame*)node)->clearFrame();
+    node->clearFrame();
     cReplayFrameList_addFrame(&FreeFrameList, node);
 }
 #endif
@@ -179,7 +179,7 @@ INCLUDE_ASM("replay/replaycache", cReplay_isPauseAI);
  *
  * @return 1 to pause the AI, else 0 (On Tour returns bool)
  */
-int cReplay::isPauseAI()
+int cReplay::isPauseAI() const
 {
     int paused = 0;
     switch (State) {
@@ -216,12 +216,12 @@ INCLUDE_ASM("replay/replaycache", cReplay_rewind);
  *
  * @param frame  the frame to start from, or 0 for the first
  */
-void cReplay::rewind(void* frame)
+void cReplay::rewind(cReplayFrame* frame)
 {
     int i;
     NextFrame = 0;
     if (frame != 0) {
-        PlaybackFrame = (cReplayFrame*)frame;
+        PlaybackFrame = frame;
     } else {
         PlaybackFrame = FrameList.Tail;
     }
@@ -277,7 +277,7 @@ INCLUDE_ASM("replay/replaycache", cReplay_stepFrame);
  *
  * @param reset  nonzero to jump to and restore the frame for PlaybackTick (On Tour bool setframe)
  */
-void cReplay::stepFrame(int reset)
+void cReplay::stepFrame(bool reset)
 {
     int i;
     if (reset) {
@@ -301,7 +301,7 @@ void cReplay::stepFrame(int reset)
     if (PlaybackTick >= EndRecordTick) {
         if (AutoReplay != 0) {
             rewind(0);
-            stepFrame(1);
+            stepFrame(true);
             cGameViewMan* views = SSXApp->Game->ViewMan;
             cChaseCameraController* controller = views->PlayerCamera[0]->ChaseController;
             controller->switchCamera_Chapter();
@@ -374,7 +374,7 @@ extern "C" void cReplay_startInstantReplay(cReplay* self);
  * @param stats  the rider's stats ([O] stats)
  * @param land  non-zero for a landing, 0 for a wipeout ([O] land)
  */
-void cReplay::endMarkInstantReplay(const tRiderStats* stats, int land)
+void cReplay::endMarkInstantReplay(const tRiderStats* stats, bool land)
 {
     if (InstantReplayFrame == 0) {
         return;
@@ -588,8 +588,8 @@ void cReplay::eventLand(int key, const tRiderStats& stats)
         State == 0) {
         int slot = findPlayerId(key);
         if (slot >= 0) {
-            endMarkHighlight(slot, &stats, 1);
-            endMarkInstantReplay(&stats, 1);
+            endMarkHighlight(slot, &stats, true);
+            endMarkInstantReplay(&stats, true);
         }
     }
 }
@@ -616,8 +616,8 @@ void cReplay::eventWipeout(int key, const tRiderStats& stats)
         State == 0) {
         int slot = findPlayerId(key);
         if (slot >= 0) {
-            endMarkHighlight(slot, &stats, 0);
-            endMarkInstantReplay(&stats, 0);
+            endMarkHighlight(slot, &stats, false);
+            endMarkInstantReplay(&stats, false);
         }
     }
 }
@@ -771,7 +771,7 @@ INCLUDE_ASM("replay/replaycache", cReplay_countHighlights);
  * @param positive  non-zero to count landings, 0 for wipeouts (On Tour land)
  * @return the number of matching frames
  */
-int cReplay::countHighlights(int i, int positive)
+int cReplay::countHighlights(int i, bool positive) const
 {
     int count = 0;
     cReplayFrame* n = FrameList.Tail;
@@ -798,7 +798,7 @@ INCLUDE_ASM("replay/replaycache", cReplay_maxHighlights);
  * @param land  non-zero for landings (On Tour land)
  * @return the highlight limit
  */
-int cReplay::maxHighlights(int land)
+int cReplay::maxHighlights(bool land) const
 {
     if (land != 0) {
         return MaxPlayerHighlights;
@@ -822,7 +822,7 @@ INCLUDE_ASM("replay/replaycache", cReplay_compareHighlights);
  * @param positive  non-zero for landings, 0 for wipeouts (On Tour land)
  * @return @p best or a weaker matching frame
  */
-cReplayFrame* cReplay::compareHighlights(int i, cReplayFrame* best, int positive)
+cReplayFrame* cReplay::compareHighlights(int i, cReplayFrame* best, bool positive) const
 {
     cReplayFrame* result = best;
     cReplayFrame* n = FrameList.Tail;
@@ -875,7 +875,7 @@ static inline cReplayFrame* highlightFrame(cReplayHighlight* highlight)
  * @param stats  the rider stats at the end ([O] const tRiderStats* stats)
  * @param positive  non-zero for a landing (cReplay_eventLand), 0 for a wipeout (cReplay_eventWipeout)
  */
-void cReplay::endMarkHighlight(int playerId, const tRiderStats* stats, int positive)
+void cReplay::endMarkHighlight(int playerId, const tRiderStats* stats, bool positive)
 {
     cReplay* self = this;
     if (highlightIsMarking(&self->Highlight[playerId])) {
@@ -1096,13 +1096,13 @@ INCLUDE_ASM("replay/replaycache", cReplay_writeSetup);
  * @param data  the bytes to save
  * @param size  how many bytes
  */
-void cReplay::writeSetup(signed char* data, int size)
+void cReplay::writeSetup(char* data, int size)
 {
     WriteCheckSum.Size += size;
     for (int i = 0; i < size; i++) {
         WriteCheckSum.CheckSum += data[i];
     }
-    WriteSrc = (char*)data;
+    WriteSrc = data;
     WriteSrcSize = size;
     WriteSaveSize += size;
 }
@@ -1135,10 +1135,10 @@ extern "C" void cReplay_writeCheckSum(cReplay* self);
  * @param size  receives the bytes in the block (0 when done)
  * @return true when a block was produced, false when the save is complete
  */
-bool cReplay::getSaveData(char** block, int* size)
+bool cReplay::getSaveData(char** block, int& size)
 {
     if (WriteState == kWrite_Done) {
-        *size = 0;
+        size = 0;
         return false;
     }
     WriteSize = 0;
@@ -1164,7 +1164,7 @@ bool cReplay::getSaveData(char** block, int* size)
         }
     }
 done:
-    *size = WriteSize;
+    size = WriteSize;
     *block = (char*)WriteBlock;
     return true;
 }
@@ -1210,7 +1210,7 @@ INCLUDE_ASM("replay/replaycache", cReplay_writeHeader);
  */
 void cReplay::writeHeader()
 {
-    writeSetup((signed char*)WriteTmp, 40);
+    writeSetup(WriteTmp, 40);
     WriteState += 1;
 }
 #endif
@@ -1293,7 +1293,7 @@ void cReplay::writeFrames()
         int* sized = (int*)WriteTmp;  // a size word, then the encoded bytes
         int n = HUFF_encode(((void*)WriteBlockData), WriteBlockDataSize, sized + 1, &state);
         *((int*)WriteTmp) = n;
-        writeSetup((signed char*)((int*)WriteTmp), n + 4);
+        writeSetup((char*)((int*)WriteTmp), n + 4);
         WriteBlockData = 0;
         return;
     }
@@ -1312,7 +1312,7 @@ void cReplay::writeFrames()
         hdr[8] = WriteFrame->HighlightEndTick[1];
         hdr[7] = WriteFrame->HighlightEndTick[0];
         hdr[8] = WriteFrame->HighlightEndTick[1];
-        writeSetup((signed char*)hdr, 40);
+        writeSetup((char*)hdr, 40);
         cReplayFrame* currentFrame = WriteFrame;
         WriteBlockData = currentFrame->Block;
         WriteBlockDataSize = currentFrame->Size;
@@ -1368,7 +1368,7 @@ extern "C" int HUFF_encode(void* src, int size, void* dst, int* state);
 void cReplay::writeInput()
 {
     if (((int*)WriteCacheSave) != 0) {
-        writeSetup((signed char*)((int*)WriteCacheSave), 8);
+        writeSetup((char*)((int*)WriteCacheSave), 8);
         WriteCacheSave = 0;
         return;
     }
@@ -1377,7 +1377,7 @@ void cReplay::writeInput()
         int* sized = (int*)WriteTmp;  // a size word, then the encoded bytes
         int n = HUFF_encode(((void*)WriteCmdFrame), WriteCmdFrameSize, sized + 1, &state);
         *((int*)WriteTmp) = n;
-        writeSetup((signed char*)((int*)WriteTmp), n + 4);
+        writeSetup((char*)((int*)WriteTmp), n + 4);
         WriteCmdFrame = 0;
         return;
     }
@@ -1437,7 +1437,7 @@ void cReplay::writePad()
     int left = WriteRemaining;
     if (left > 0) {
         int n = (left < 16385) ? left : 0x4000;
-        writeSetup((signed char*)WriteTmp, n);
+        writeSetup(WriteTmp, n);
         WriteRemaining -= n;
     } else {
         WriteState += 1;
@@ -1471,7 +1471,7 @@ extern "C" void MEM_copy(void* dst, void* src, int size);
 void cReplay::writeCheckSum()
 {
     MEM_copy(WriteTmp, (char*)&WriteCheckSum, 8);
-    writeSetup((signed char*)WriteTmp, 8);
+    writeSetup(WriteTmp, 8);
     WriteState += 1;
 }
 #endif
@@ -1636,9 +1636,9 @@ INCLUDE_ASM("replay/replaycache", cReplayFramePtr_getReadPos);
  *
  * @param outPos  receives the read position
  */
-void cReplayFramePtr::getReadPos(tFramePos* outPos)
+void cReplayFramePtr::getReadPos(tFramePos& outPos)
 {
-    outPos->Data = ReadData;
+    outPos.Data = ReadData;
 }
 #endif
 //100%
@@ -1652,9 +1652,9 @@ INCLUDE_ASM("replay/replaycache", cReplayFramePtr_setReadPos);
  *
  * @param readPos  the saved read position
  */
-void cReplayFramePtr::setReadPos(const tFramePos* readPos)
+void cReplayFramePtr::setReadPos(const tFramePos& readPos)
 {
-    ReadData = readPos->Data;
+    ReadData = readPos.Data;
 }
 #endif
 //100%
@@ -2106,7 +2106,7 @@ extern "C" float GetCubicSplineValue(float* coef, float t);
  * @param events  the sequence's event bits (unused: a spline key raises none)
  * @return true when there is a next key to reach, otherwise false
  */
-bool cScriptPlayerChannelSpline::Play(const char* pScriptData, cScriptPlayerEntity* pOwner, int* events)
+bool cScriptPlayerChannelSpline::Play(const char* pScriptData, cScriptPlayerEntity* pOwner, int& events)
 {
     tInSeqSplineChannelHeader* header = (tInSeqSplineChannelHeader*)pScriptData;
     char* body = &header->keyStart;
@@ -2167,7 +2167,7 @@ INCLUDE_ASM("replay/replaycache", cScriptPlayerChannelSpline_Update);
  * @param events  the sequence's event bits (unused)
  * @return true while the channel runs, false once it reached its last key (or has none to reach)
  */
-bool cScriptPlayerChannelSpline::Update(float currFrameNum, float frameDelta, int* events)
+bool cScriptPlayerChannelSpline::Update(float currFrameNum, float frameDelta, int& events)
 {
     tInSeqSplineChannelKey* n = mpNextKey;
     if (n == 0) return false;
@@ -2283,7 +2283,7 @@ extern "C" void* cScriptPlayerMain_Init(void* data, void* src, void* owner, int 
  * @param src  the script data (On Tour pScriptData)
  * @return the readied player's id
  */
-int cInSeq::ReadyPlayer(void* src)
+int cInSeq::ReadyPlayer(const char* src)
 {
     tScriptMainNode* n = mpScriptUnused;
     mpScriptUnused = n->pNext;
@@ -2645,7 +2645,7 @@ extern "C" void cScriptPlayerChannelBlock_LoadNextScriptKey(cScriptPlayerChannel
  * @param events  the sequence's event bits
  * @return true when the channel has keys, otherwise false
  */
-bool cScriptPlayerChannelBlock::Play(const char* pScriptData, cScriptPlayerEntity* pOwner, int* events)
+bool cScriptPlayerChannelBlock::Play(const char* pScriptData, cScriptPlayerEntity* pOwner, int& events)
 {
     tInSeqBlockChannelHeader* header = (tInSeqBlockChannelHeader*)pScriptData;
     mpData = pScriptData;
@@ -2658,7 +2658,7 @@ bool cScriptPlayerChannelBlock::Play(const char* pScriptData, cScriptPlayerEntit
         tInSeqBlockChannelHeader* base = mpHeader;
         mpNextKey = (tInSeqBlockChannelKey*)&base->keyStart;
         if (&base->keyStart != 0 && ((tInSeqBlockChannelKey*)&base->keyStart)->frameStart == 0) do {
-            *events |= 4;
+            events |= 4;
             AddActiveKey(mpNextKey);
             LoadNextScriptKey();
         } while (mpNextKey != 0 &&
@@ -2712,14 +2712,14 @@ INCLUDE_ASM("replay/replaycache", cScriptPlayerChannelBlock_Update);
  * @param events  the sequence's event bits
  * @return false when no key is active or pending, otherwise true
  */
-bool cScriptPlayerChannelBlock::Update(float currFrameNum, float frameDelta, int* events)
+bool cScriptPlayerChannelBlock::Update(float currFrameNum, float frameDelta, int& events)
 {
     float zeroF;
     tBlockEntry* prev = 0;
     tBlockEntry* event = mpActiveBlockList;
     while (event != 0) {
         if ((float)event->data.scriptEndFrame <= currFrameNum) {
-            *events |= 8;
+            events |= 8;
             if (prev == 0) {
                 event = mpActiveBlockList = event->pNext;
             } else {
@@ -2736,7 +2736,7 @@ bool cScriptPlayerChannelBlock::Update(float currFrameNum, float frameDelta, int
 loop:
     do {
         if (mpNextKey != 0 && currFrameNum - (float)(mpNextKey)->frameStart >= zeroF) {
-            *events |= 4;
+            events |= 4;
             AddActiveKey(mpNextKey);
             LoadNextScriptKey();
             goto loop;
@@ -2897,7 +2897,7 @@ extern "C" void cScriptPlayerChannelEvent_LoadNextScriptKey(cScriptPlayerChannel
  * @param events  the sequence's event bits
  * @return true while a key is still pending, otherwise false
  */
-bool cScriptPlayerChannelEvent::Play(const char* pScriptData, cScriptPlayerEntity* pOwner, int* events)
+bool cScriptPlayerChannelEvent::Play(const char* pScriptData, cScriptPlayerEntity* pOwner, int& events)
 {
     tInSeqEventChannelHeader* header = (tInSeqEventChannelHeader*)pScriptData;
     mpData = pScriptData;
@@ -2910,7 +2910,7 @@ bool cScriptPlayerChannelEvent::Play(const char* pScriptData, cScriptPlayerEntit
         tInSeqEventChannelHeader* base = mpHeader;
         mpNextKey = (tInSeqEventChannelKey*)&base->keyStart;
         if (&base->keyStart != 0 && ((tInSeqEventChannelKey*)&base->keyStart)->frameNum == 0) do {
-            *events |= 0x10;
+            events |= 0x10;
             AddActiveKey(mpNextKey);
             LoadNextScriptKey();
             mEventFrame = 0.0f;
@@ -2962,7 +2962,7 @@ INCLUDE_ASM("replay/replaycache", cScriptPlayerChannelEvent_Update);
  * @param events  the sequence's event bits
  * @return true while a key is still pending, otherwise false
  */
-bool cScriptPlayerChannelEvent::Update(float currFrameNum, float frameDelta, int* events)
+bool cScriptPlayerChannelEvent::Update(float currFrameNum, float frameDelta, int& events)
 {
     if (mEventFrame != currFrameNum) {
         mNumActiveEvents = 0;
@@ -2970,7 +2970,7 @@ bool cScriptPlayerChannelEvent::Update(float currFrameNum, float frameDelta, int
     while ((char*)mpNextKey != 0) {
         float keyFrameNum = (float)mpNextKey->frameNum;
         if (currFrameNum < keyFrameNum) break;
-        *events |= 0x10;
+        events |= 0x10;
         AddActiveKey(mpNextKey);
         mEventFrame = keyFrameNum;
         LoadNextScriptKey();
@@ -3101,7 +3101,7 @@ extern "C" void cScriptPlayerChannelObject_LoadNextScriptKey(cScriptPlayerChanne
  * @param events  the sequence's event bits
  * @return true when the channel has keys, otherwise false
  */
-bool cScriptPlayerChannelObject::Play(const char* pScriptData, cScriptPlayerEntity* pOwner, int* events)
+bool cScriptPlayerChannelObject::Play(const char* pScriptData, cScriptPlayerEntity* pOwner, int& events)
 {
     tInSeqObjectChannelHeader* header = (tInSeqObjectChannelHeader*)pScriptData;
     mpData = pScriptData;
@@ -3116,7 +3116,7 @@ bool cScriptPlayerChannelObject::Play(const char* pScriptData, cScriptPlayerEnti
         tInSeqObjectChannelHeader* base = mpHeader;
         mpNextKey = (tInSeqObjectChannelKey*)&base->keyStart;
         if (&base->keyStart != 0 && ((tInSeqObjectChannelKey*)&base->keyStart)->frameStart == 0) do {
-            *events |= 1;
+            events |= 1;
             AddActiveKey(mpNextKey);
             LoadNextScriptKey();
         } while (mpNextKey != 0 &&
@@ -3172,14 +3172,14 @@ INCLUDE_ASM("replay/replaycache", cScriptPlayerChannelObject_Update);
  * @param events  the sequence's event bits
  * @return false when no key is active or pending, otherwise true
  */
-bool cScriptPlayerChannelObject::Update(float currFrameNum, float frameDelta, int* events)
+bool cScriptPlayerChannelObject::Update(float currFrameNum, float frameDelta, int& events)
 {
     float zeroF;
     tObjectEntry* prev = 0;
     tObjectEntry* event = mpActiveObjectList;
     while (event != 0) {
         if ((float)event->data.scriptEndFrame <= currFrameNum) {
-            *events |= 2;
+            events |= 2;
             if (prev == 0) {
                 event = mpActiveObjectList = event->pNext;
             } else {
@@ -3199,7 +3199,7 @@ loop:
         if (mpNextKey != 0) {
             float frameDiff = currFrameNum - (float)(mpNextKey)->frameStart;
             if (frameDiff >= zeroF) {
-                *events |= 1;
+                events |= 1;
                 tObjectEntry* n = AddActiveKey(mpNextKey);
                 n->data.currObjectFrame += frameDiff * n->data.playRate;
                 LoadNextScriptKey();
@@ -3499,7 +3499,7 @@ int cScriptPlayerEntity::SetupPlay()
             int* pd = &mSetupScriptHasKeysLeft;
             int keysLeft = 0;
             cScriptPlayerChannel* channel = mpChannelPlayers[i];
-            if (channel->Play(channelData, this, &flag) || mSetupScriptHasKeysLeft)
+            if (channel->Play(channelData, this, flag) || mSetupScriptHasKeysLeft)
                 keysLeft = 1;
             *pd = keysLeft;
             mSetupScriptInitialEventBits |= flag;
@@ -3632,7 +3632,7 @@ int cScriptPlayerEntity::Restart()
             channelData += 4;
             mpChannelPlayers[i]->Stop();
             int channelEvents = 0;
-            if (mpChannelPlayers[i]->Play(channelData, this, &channelEvents) != 0 || changed)
+            if (mpChannelPlayers[i]->Play(channelData, this, channelEvents) != 0 || changed)
                 ch = 1;
             i++;
             channelData += rec->dataSize;
@@ -3989,7 +3989,7 @@ int cScriptPlayerEntity::DoFrameUpdate(float currFrameNum, float dt)
     bool any = false;
     for (int i = 0; i < (self->mpSystemHeader)->numChannels; i++) {
         int out = 0;
-        any = self->mpChannelPlayers[i]->Update(currFrameNum, dt, &out) | any;
+        any = self->mpChannelPlayers[i]->Update(currFrameNum, dt, out) | any;
         flags |= out;
     }
     cInSeqCommEntity* entityComm = self->mpEntityComm;

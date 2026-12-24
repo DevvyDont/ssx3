@@ -361,7 +361,7 @@ extern "C" int PcHook_track_reset_path(cRider* r)
     return 1;
 }
 
-extern "C" int cPathSys_getNearAIPaths(void* tree, void* pos, cAIPath** out, int maxOut, int a4);
+extern "C" int cPathSys_getNearAIPaths(void* tree, void* pos, cAIPath** out, int maxOut, bool a4);
 
 /**
  * Hook track_path_switch (cRider::checkAIPathSwitch): Tricky's path switch (0x118830). The probe lies 800 cm ahead
@@ -385,7 +385,7 @@ extern "C" int PcHook_track_path_switch(cRider* r, int keep)
         probe.z += v.z * (kAhead / len);
     }
     cAIPath* paths[kNearPaths];
-    int n = cPathSys_getNearAIPaths(gPaths, &probe, paths, kNearPaths, 0);
+    int n = cPathSys_getNearAIPaths(gPaths, &probe, paths, kNearPaths, false);
     cAIPath* best = 0;
     float bestD = 1e37f;
     for (int i = 0; i < n; i++) {

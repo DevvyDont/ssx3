@@ -151,9 +151,9 @@ struct cPS2BezierMan : cBezierMan {
     virtual float GetNearLOD() __asm__("cPS2BezierMan_GetNearLOD__FPv");            // 8
     virtual float GetFarLOD() __asm__("cPS2BezierMan_GetFarLOD__FPv");              // 9
     virtual void SetLmapStart(int lmapStart) __asm__("cPS2BezierMan_SetLmapStart__FPvi");     // 10
-    virtual void EnableWireMode(int enable) __asm__("cPS2BezierMan_EnableWireMode__FPvi");    // 11
-    virtual void EnableLightMaps(int enable) __asm__("cPS2BezierMan_EnableLightMaps__FPvi");  // 12
-    virtual void EnableShadows(int enable) __asm__("cPS2BezierMan_EnableShadows__FPvi");      // 13
+    virtual void EnableWireMode(bool enable) __asm__("cPS2BezierMan_EnableWireMode__FPvi");    // 11
+    virtual void EnableLightMaps(bool enable) __asm__("cPS2BezierMan_EnableLightMaps__FPvi");  // 12
+    virtual void EnableShadows(bool enable) __asm__("cPS2BezierMan_EnableShadows__FPvi");      // 13
     virtual int IsWireModeEnabled() __asm__("cPS2BezierMan_IsWireModeEnabled__FPv");          // 14
     virtual int IsLightMapsEnabled() __asm__("cPS2BezierMan_IsLightMapsEnabled__FPv");        // 15
     virtual int IsShadowsEnabled() __asm__("cPS2BezierMan_IsShadowsEnabled__FPv");            // 16

@@ -220,9 +220,9 @@ struct cGameComm {
 
     // Methods bound to their retail symbols by asm labels.
     void stopSyncInput() __asm__("cGameComm_stopSyncInput__FPv");
-    void setState(int mode) __asm__("cGameComm_setState");
+    void setState(tGameComm mode) __asm__("cGameComm_setState");
     void update() __asm__("cGameComm_update");
-    void localDisconnected(int force) __asm__("cGameComm_localDisconnected");
+    void localDisconnected(bool force) __asm__("cGameComm_localDisconnected");
     void setCommError() __asm__("cGameComm_setCommError");
     void updateTimeout() __asm__("cGameComm_updateTimeout");
     void displayError() __asm__("cGameComm_displayError");
@@ -232,17 +232,17 @@ struct cGameComm {
     void updateWriteQueue() __asm__("cGameComm_updateWriteQueue");
     void updateCmdQueue() __asm__("cGameComm_updateCmdQueue");
     void freePacket(int *packet) __asm__("cGameComm_freePacket");
-    bool asyncReadComplete() __asm__("cGameComm_asyncReadComplete");
+    bool asyncReadComplete() const __asm__("cGameComm_asyncReadComplete");
     void asyncRead(void* data, int size) __asm__("cGameComm_asyncRead");
     void asyncReadUpdate() __asm__("cGameComm_asyncReadUpdate");
-    bool asyncWriteComplete() __asm__("cGameComm_asyncWriteComplete");
+    bool asyncWriteComplete() const __asm__("cGameComm_asyncWriteComplete");
     void asyncWrite(void* data, int size) __asm__("cGameComm_asyncWrite");
     void asyncWriteUpdate() __asm__("cGameComm_asyncWriteUpdate");
     void calcLatency() __asm__("cGameComm_calcLatency");
     float getLatency() __asm__("cGameComm_getLatency");
     void syncGame() __asm__("cGameComm_syncGame");
     void syncWait() __asm__("cGameComm_syncWait");
-    void sendPauseCmd(int pause) __asm__("cGameComm_sendPauseCmd");
+    void sendPauseCmd(bool pause) __asm__("cGameComm_sendPauseCmd");
     void setUnPauseTimer() __asm__("cGameComm_setUnPauseTimer");
     void setFinishRaceAlone() __asm__("cGameComm_setFinishRaceAlone");
     void gameStartGate() __asm__("cGameComm_gameStartGate");
@@ -253,7 +253,7 @@ struct cGameComm {
     void sendUnplugCmd() __asm__("cGameComm_sendUnplugCmd");
     void sendChat(const char* message) __asm__("cGameComm_sendChat");
     void updateMessageDisplay() __asm__("cGameComm_updateMessageDisplay");
-    void updateSyncPacket(int frame, int value) __asm__("cGameComm_updateSyncPacket");
+    void updateSyncPacket(int frame, unsigned int value) __asm__("cGameComm_updateSyncPacket");
     bool checkErrors() __asm__("cGameComm_checkErrors");
     void checkActive() __asm__("cGameComm_checkActive");
     bool writePacket(int type, const void* data, int len) __asm__("cGameComm_writePacket");

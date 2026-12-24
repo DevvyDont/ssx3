@@ -22,6 +22,7 @@
 #include "layout.h"
 
 class cBxReplayFrame;
+struct cReplayFramePtr;
 
 // An interface kind, cBE::getInterface's argument. [O] On Tour's enum eBE_Interface, names and values for 0 .. 8;
 // retail has one more interface: [U] the states' getInterface (cBERaceState / cBEPreRaceState / cBEPostRaceState)
@@ -41,9 +42,9 @@ public:
     // 0x00C: the vptr. Slots [R] cBEInterface_vtbl, names and order [O]:
     virtual void submit() __asm__("cBEInterface_submit__FPv");   // slot 1 cBEInterface_submit (empty)
     virtual void discard() __asm__("cBEInterface_discard__FPv"); // slot 2 cBEInterface_discard (empty)
-    virtual void writeToReplayFrame(cBxReplayFrame* data)
+    virtual void writeToReplayFrame(cReplayFramePtr* data)
         __asm__("cBEInterface_writeToReplayFrame__FPv");       // slot 3 cBEInterface_writeToReplayFrame (empty)
-    virtual void readFromReplayFrame(cBxReplayFrame* data)
+    virtual void readFromReplayFrame(cReplayFramePtr* data)
         __asm__("cBEInterface_readFromReplayFrame__FPv");      // slot 4 cBEInterface_readFromReplayFrame (empty)
 };
 

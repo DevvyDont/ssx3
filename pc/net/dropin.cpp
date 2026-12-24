@@ -90,7 +90,7 @@
 #include "sndseam.h"
 
 // cRiderMetrix::evTakeoff returns a float: declared so, its x87 result is popped (the caller discards it)
-extern "C" float cRiderMetrix_evTakeoff(void* metrix, int a1, int a2);
+extern "C" float cRiderMetrix_evTakeoff(void* metrix, bool a1, bool a2);
 extern "C" void* cPathSys_getStartpoint(void* paths, int type, int arg);
 extern char gPaths[];
 extern "C" void PcNetDrawCountdown(cOVStateHUD1P* h, int ticksLeft);     // pc/net/notice.cpp
@@ -212,11 +212,11 @@ void Hold(cRider* r, int leave)
     float dir[2];
     Spot(r, &pos, dir);
     const int lifted = r->getMotionState() == MS_Air && r->getControlState() == CS_NaturalAir;
-    r->putAt(&pos, dir, kDropHeight, kAID_AirCycle);
+    r->putAt(pos, dir, kDropHeight, kAID_AirCycle);
     if (!lifted) {
         r->setMotionState(MS_Air);
         r->setControlState(CS_NaturalAir);
-        (void)cRiderMetrix_evTakeoff(r->mMetrix, 0, 0);
+        (void)cRiderMetrix_evTakeoff(r->mMetrix, false, false);
     }
     if (leave) {
         const t4Vector& f = r->mMatrix.row[1];

@@ -77,7 +77,7 @@ struct cSpeechSys : virtual cStreamSys {
     // with cSSXAudio_PlayPositional and cSSXAudio_PlayPendingDJLine).
     virtual int PlayPositional(int streamIndex, const char* fileName, int fileOffset, int position, int holdTime,
                                int userInfo, float radius, int isHuman, int viewport) = 0;                 // 1
-    virtual int GetSpeechVolumeIdentifier(int instanceIndex, const char* name)
+    virtual int GetSpeechVolumeIdentifier(int instanceIndex, char* name)
         __asm__("cSpeechSys_GetSpeechVolumeIdentifier");                                                 // 2
     virtual float* UpdateSpeechVolume(int instanceIndex, int type, int charIndex)
         __asm__("cSpeechSys_UpdateSpeechVolume");                                                        // 3

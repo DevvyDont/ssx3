@@ -389,15 +389,15 @@ public:
 
     // Methods bound to their retail symbols by asm labels.
     tARGB getConstantColour(tARGB v, int idx) __asm__("cPS2GraphicsMan_getConstantColour"); // v unused
-    int GetNumProjTextures() __asm__("cPS2GraphicsMan_GetNumProjTextures");
-    char* GetProjTexInfo(int idx) __asm__("cPS2GraphicsMan_GetProjTexInfo");
+    int GetNumProjTextures() const __asm__("cPS2GraphicsMan_GetNumProjTextures");
+    char* GetProjTexInfo(unsigned int idx) const __asm__("cPS2GraphicsMan_GetProjTexInfo");
     void SetVifCodeState(int value) __asm__("cPS2GraphicsMan_SetVifCodeState");
     void SetVUCodeInitType(int value) __asm__("cPS2GraphicsMan_SetVUCodeInitType");
-    void SetFixAlpha(int alpha, int context) __asm__("cPS2GraphicsMan_SetFixAlpha");
-    int GetCurrentFrameBufferPage() __asm__("cPS2GraphicsMan_GetCurrentFrameBufferPage");
-    int GetCurrentZBufferPage() __asm__("cPS2GraphicsMan_GetCurrentZBufferPage");
-    int GetCurrentFBFormat() __asm__("cPS2GraphicsMan_GetCurrentFBFormat");
-    int GetCurrentZBFormat() __asm__("cPS2GraphicsMan_GetCurrentZBFormat");
+    void SetFixAlpha(int alpha, unsigned int context) __asm__("cPS2GraphicsMan_SetFixAlpha");
+    int GetCurrentFrameBufferPage() const __asm__("cPS2GraphicsMan_GetCurrentFrameBufferPage");
+    int GetCurrentZBufferPage() const __asm__("cPS2GraphicsMan_GetCurrentZBufferPage");
+    int GetCurrentFBFormat() const __asm__("cPS2GraphicsMan_GetCurrentFBFormat");
+    int GetCurrentZBFormat() const __asm__("cPS2GraphicsMan_GetCurrentZBFormat");
     cTextureMan* GetTextureMan() __asm__("cPS2GraphicsMan_GetTextureMan");
     void SetMinFlipWait(int minWait) __asm__("cPS2GraphicsMan_SetMinFlipWait");
     int GetDisplayBufferAddress() __asm__("cPS2GraphicsMan_GetDisplayBufferAddress");
@@ -408,11 +408,11 @@ public:
     void SetScreenBrightness(float x) __asm__("cPS2GraphicsMan_SetScreenBrightness");
     float GetScreenBrightness() __asm__("cPS2GraphicsMan_GetScreenBrightness");
     void AddDMAToWorld(unsigned int buf, unsigned int next, int flag) __asm__("cPS2GraphicsMan_AddDMAToWorld");
-    cPS2DeferManager* GetDeferMan() __asm__("cPS2GraphicsMan_GetDeferMan");
+    cPS2DeferManager* GetDeferMan() const __asm__("cPS2GraphicsMan_GetDeferMan");
     void updateNetMat() __asm__("cPS2GraphicsMan_updateNetMat");
     int CalcSortZ(void* vec) __asm__("cPS2GraphicsMan_CalcSortZ");
-    int projOutCode(t4Vector* vec) __asm__("cPS2GraphicsMan_projOutCode");
-    void PageFlip(int arg1) __asm__("cPS2GraphicsMan_PageFlip");
+    int projOutCode(const t4Vector& vec) __asm__("cPS2GraphicsMan_projOutCode");
+    void PageFlip(bool arg1) __asm__("cPS2GraphicsMan_PageFlip");
     virtual void ClearProjTextures() __asm__("cPS2GraphicsMan_ClearProjTextures__FPv");
     virtual void SetViewportZBias(float worldBias, const t4Vector& wpos) __asm__("cPS2GraphicsMan_SetViewportZBias");
     virtual void Purge() __asm__("cPS2GraphicsMan_Purge");
@@ -447,7 +447,7 @@ public:
     virtual const tTVDisplayFormat* GetTVDisplayFormat() __asm__("cPS2GraphicsMan_GetTVDisplayFormat__FPv");
     virtual void* GetIrradiance() __asm__("cPS2GraphicsMan_GetIrradiance__FPv");
     virtual int getCurrentFrameCount() __asm__("cPS2GraphicsMan_getCurrentFrameCount__FPv");
-    virtual void SetShinyBoarder(int state) __asm__("cPS2GraphicsMan_SetShinyBoarder__FPvi");
+    virtual void SetShinyBoarder(bool state) __asm__("cPS2GraphicsMan_SetShinyBoarder__FPvi");
     virtual void PushView() __asm__("cPS2GraphicsMan_PushView");
     virtual void PopView() __asm__("cPS2GraphicsMan_PopView__FPv");
     virtual void IdentityView() __asm__("cPS2GraphicsMan_IdentityView");
@@ -465,7 +465,7 @@ public:
     virtual void InitCharModelPart(tMdfModelHeader*, int, tMdfBlendedMatrix*, const t4Matrix*)
         __asm__("cPS2GraphicsMan_InitCharModelPart__FPv");
     virtual void SetLightMats(void*) __asm__("cPS2GraphicsMan_SetLightMats__FPv");
-    virtual void SetIrradiance(const tIrradianceInfo& src, int) __asm__("cPS2GraphicsMan_SetIrradiance");
+    virtual void SetIrradiance(const tIrradianceInfo& src, bool) __asm__("cPS2GraphicsMan_SetIrradiance");
     virtual void SetTVDisplayFormat1(const tTVDisplayFormat& src) __asm__("cPS2GraphicsMan_SetTVDisplayFormat1");
     virtual int AddTexture(const SHAPE* pShp, const char* textureName, int lockType, int copyMem, int bindId)
         __asm__("cPS2GraphicsMan_AddTexture");
@@ -597,7 +597,7 @@ public:
     virtual void DrawSprite(const t4Vector& pos, const t2Vector& halfSize, const t2Vector& uv0, const t2Vector& uv1,
                             const tARGB& colour)
         __asm__("cPS2GraphicsMan_DrawSprite");
-    virtual bool GetDTV() __asm__("cPS2GraphicsMan_GetDTV__FPv");
+    virtual bool GetDTV() const __asm__("cPS2GraphicsMan_GetDTV__FPv");
     virtual t4Matrix GetNetMatrix() __asm__("cPS2GraphicsMan_GetNetMatrix");
     virtual t4Vector GetScreenCoord(const t4Vector& point) __asm__("cPS2GraphicsMan_GetScreenCoord");
     virtual tARGB GetTexel(unsigned int textureId, float u, float v, int filter) __asm__("cPS2GraphicsMan_GetTexel");

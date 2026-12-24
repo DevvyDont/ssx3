@@ -360,7 +360,7 @@ void cFEStateCredits::onWidgetEvent(cUIThing* item, unsigned int msg)
 INCLUDE_ASM("fe/festatecredits", cFEState_onGainFocus);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" signed char cFEFlowState_getValue(void* self, int a1);
+extern "C" signed char cFEFlowState_getValue(void* self, char a1);
 // NOTE: placeholder for the object at $gp+0x1D90 (no symbol in the target)
 struct sFlowState_865A8 {
     signed char count;
@@ -393,7 +393,7 @@ void cFEState::onGainFocus(cUIState* pPrevState)
 INCLUDE_ASM("fe/festatecredits", cFEState_onLoseFocus);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void cFEFlowState_setValue(void* self, int a1, int a2);
+extern "C" void cFEFlowState_setValue(void* self, char a1, char a2);
 // NOTE: placeholder for the object at $gp+0x1D90 (no symbol in the target)
 extern sFlowState_865A8 gFlowState;
 

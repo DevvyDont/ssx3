@@ -135,7 +135,7 @@ static void HideShiftPrompts(cKeyboardPopup* kb)
     static const unsigned int kPrompts[] = {0x06F47762u, 0x07577FF4u, 0x07537762u, 0x0978E014u};
     cUIScreen* screen = kb->mpScreen;
     for (unsigned i = 0; screen && i < sizeof kPrompts / sizeof kPrompts[0]; i++) {
-        cUIThing* w = screen->getObjectByHashName((int)kPrompts[i]);
+        cUIThing* w = screen->getObjectByHashName(kPrompts[i]);
         if (w && w->mAttr.mVisible)
             w->setVisible(0);
     }

@@ -329,7 +329,7 @@ INCLUDE_ASM("bx/execman", cAppMan_lockThirtyFps);
  *
  * @param value  non-zero to lock to 30 fps
  */
-void cAppMan::lockThirtyFps(int value)
+void cAppMan::lockThirtyFps(bool value)
 {
     mLock30Fps = value;
 }

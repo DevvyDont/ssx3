@@ -75,15 +75,15 @@ public:
     virtual ~cUILocaleInterface() {}                                 // slot 1
     // inline too ([R] cFELocale_cFELocale stores the three zeroes and this vtable itself; no out-of-line copy)
     cUILocaleInterface() : mDisplayMode(0), mLanguage(0), mNumLanguages(0) {}
-    virtual void setDisplayMode(signed char mode)
+    virtual void setDisplayMode(char mode)
         __asm__("cUILocaleInterface_setDisplayMode");                   // slot 2 cUILocaleInterface_setDisplayMode
-    virtual void setLanguage(signed char language)
+    virtual void setLanguage(char language)
         __asm__("cUILocaleInterface_setLanguage");                      // slot 3 cUILocaleInterface_setLanguage
     virtual unsigned short* getStringByHash(unsigned int StringID)
         __asm__("cUILocaleInterface_getStringByHash");                 // slot 4 cUILocaleInterface_getStringByHash
 
     // Methods bound to their retail symbols by asm labels.
-    void setTextNumCharFlag(int enabled) __asm__("cUILocaleInterface_setTextNumCharFlag");
+    void setTextNumCharFlag(bool enabled) __asm__("cUILocaleInterface_setTextNumCharFlag");
 };
 CHECK_OFFSET(cUILocaleInterface, mDisplayMode, 0x000);
 CHECK_OFFSET(cUILocaleInterface, mLanguage, 0x001);
@@ -110,7 +110,7 @@ public:
     // cFELocale_vtbl (0x0046BF98) [R]; slot 2 stays cUILocaleInterface_setDisplayMode
     cFELocale() __asm__("cFELocale_cFELocale");
     virtual ~cFELocale();             // slot 1; g++'s own symbol _$_9cFELocale (the retail label renamed)
-    virtual void setLanguage(signed char language)
+    virtual void setLanguage(char language)
         __asm__("cFELocale_setLanguage");                  // slot 3 cFELocale_setLanguage
     virtual unsigned short* getStringByHash(unsigned int StringID)
         __asm__("cFELocale_getStringByHash");  // slot 4 cFELocale_getStringByHash
@@ -119,8 +119,8 @@ public:
 
     // Methods bound to their retail symbols by asm labels.
     void deleteAllFiles() __asm__("cFELocale_deleteAllFiles");
-    void addFile(int lang) __asm__("cFELocale_addFile");
-    void deleteFile(signed char i) __asm__("cFELocale_deleteFile");
+    void addFile(char lang) __asm__("cFELocale_addFile");
+    void deleteFile(char i) __asm__("cFELocale_deleteFile");
     void loadCommon() __asm__("cFELocale_loadCommon");
     void loadFE() __asm__("cFELocale_loadFE");
     void unloadFE() __asm__("cFELocale_unloadFE");

@@ -169,7 +169,7 @@ struct cSectionMan {
 
     // Methods bound to their retail symbols by asm labels.
     void init() __asm__("cSectionMan_init");
-    void activate(int idx, int mode) __asm__("cSectionMan_activate");
+    void activate(int idx, eSectionManMode mode) __asm__("cSectionMan_activate");
     int isActive(int location) __asm__("cSectionMan_isActive");
     void loadSection(int idx) __asm__("cSectionMan_loadSection");
     void activateSection(int i) __asm__("cSectionMan_activateSection");
@@ -191,11 +191,11 @@ struct cSectionMan {
     void setSky(int sky) __asm__("cSectionMan_setSky");
     void initEventPool() __asm__("cSectionMan_initEventPool");
     void* allocEvent() __asm__("cSectionMan_allocEvent__FPv");
-    int freeEvent(void* node) __asm__("cSectionMan_freeEvent__FPvT0");
+    int freeEvent(tSectionManEvent* node) __asm__("cSectionMan_freeEvent__FPvT0");
     void addActiveEvent(int id) __asm__("cSectionMan_addActiveEvent");
     int getNextActiveEvent(tSectionManEvent* pPrevEvent) __asm__("cSectionMan_getNextActiveEvent");
     void removeActiveEvent(tSectionManEvent* prev, tSectionManEvent* node) __asm__("cSectionMan_removeActiveEvent");
-    void load(int idx, int mode) __asm__("cSectionMan_load");
+    void load(int idx, eSectionManMode mode) __asm__("cSectionMan_load");
     int isLoaded(int idx) __asm__("cSectionMan_isLoaded");
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).

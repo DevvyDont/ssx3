@@ -188,7 +188,7 @@ void cFEStateAudioOptions::onWidgetEvent(cUIThing* w, unsigned int event)
                 mpEngine, mUserNum, mInStore);
         if (online_AOWE()) {
             popup->mAttrState = (popup->mAttrState & ~0x3F00) | 0x100;
-            mpEngine->mStateStack.pushSpecial(popup, 0, 0);
+            mpEngine->mStateStack.pushSpecial(popup, false, false);
         } else {
             mpEngine->mStateStack.push(popup);
         }
@@ -562,7 +562,7 @@ INCLUDE_ASM("fe/festateaudiooptions", cFEStateRequestLine_onGainTransition);
  * @param bFirstTime  the state's first-time flag as passed by the state stack; nonzero on the transition's first call
  * @return always 0
  */
-bool cFEStateRequestLine::onGainTransition(int bFirstTime)
+bool cFEStateRequestLine::onGainTransition(bool bFirstTime)
 {
     if (bFirstTime != 0) {
         updatePlayListArrows();

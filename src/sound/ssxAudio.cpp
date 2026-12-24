@@ -670,7 +670,7 @@ int cSSXAudio::PlayPositional(int streamIndex, const char* fileName, int fileOff
         mTwoPlayerPan[mInst] = 1;
         mTwoPlayerSide[mInst] = viewport;
     }
-    cBankMonitorInstance* bm = BANKMONITOR_Create(voiceHandle, 0x7F, 3);
+    cBankMonitorInstance* bm = BANKMONITOR_Create(voiceHandle, 0x7F, MONITOR_STREAM);
     if (bm != 0) {
         bm->SetStream(cStreamSys_STREAM_GetInstance(static_cast<cStreamSys*>(this), streamIndex), fileName, fileOffset);
     }
@@ -803,7 +803,7 @@ INCLUDE_ASM("sound/ssxAudio", cSSXAudio_SetAudioUpdateState);
  * @param State  the update state (On Tour eUpdateState: 0 default, 1 front end, 2 music, 3 pre-game, 4 pre-race,
  *            5 pre-countdown, 6 in game)
  */
-void cSSXAudio::SetAudioUpdateState(int State)
+void cSSXAudio::SetAudioUpdateState(eUpdateState State)
 {
     int* updateState = (int*)&mAudioUpdateState;
     if (*updateState != State) {
@@ -1337,7 +1337,7 @@ void cSSXAudio::InGameDeInit()
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_InGamePurge);
 #ifdef SKIP_ASM
-extern "C" void cAsyncSys_DoCancel(cAsyncSys*, int);
+extern "C" void cAsyncSys_DoCancel(cAsyncSys*, bool);
 
 /**
  * Returns the audio system's bank manager: the virtual base of its cStreamSys (on the PS2 the pointer word that
@@ -1362,7 +1362,7 @@ void cSSXAudio::InGamePurge()
 {
     int i;
     cCrowdSys::Shutdown();
-    bankManagerOf(*this).DoCancel(1);
+    bankManagerOf(*this).DoCancel(true);
     for (i = 0; i < 17; i++) {
         if (i != kLoadingLoopBank) {
             bankManagerOf(*this).BANK_UnLoad(i);
@@ -1775,7 +1775,7 @@ extern "C" float cSSXAudio_GetCurrSetVolume(cSSXAudio* self, int a1);
 void cSSXAudio::SetDJSpeech(int on)
 {
     if (on != 0 && mRadioModeID != kRADIOMODE_MOUNTAIN && mRadioModeID != kRADIOMODE_PLAYLIST) {
-        SetCurrVolume(2, GetCurrSetVolume(1));
+        SetCurrVolume(2, GetCurrSetVolume(keVolumeControl_Music));
         mDJSpeech = 1;
     } else {
         SetCurrVolume(2, 0.0f);
@@ -1797,8 +1797,8 @@ INCLUDE_ASM("sound/ssxAudio", cSSXAudio_SetArcadeSFX);
 void cSSXAudio::SetArcadeSFX(int on)
 {
     if (on != 0) {
-        SetCurrVolume(9, GetCurrSetVolume(5));
-        SetCurrVolume(10, GetCurrSetVolume(5));
+        SetCurrVolume(9, GetCurrSetVolume(keVolumeControl_SFX));
+        SetCurrVolume(10, GetCurrSetVolume(keVolumeControl_SFX));
     } else {
         SetCurrVolume(9, 0.0f);
         SetCurrVolume(10, 0.0f);
@@ -1817,7 +1817,7 @@ INCLUDE_ASM("sound/ssxAudio", cSSXAudio_GetMusicVolumeSetting);
  */
 int cSSXAudio::GetMusicVolumeSetting()
 {
-    return (int)(GetCurrSetVolume(1) * 11.0f);
+    return (int)(GetCurrSetVolume(keVolumeControl_Music) * 11.0f);
 }
 #endif
 
@@ -1831,7 +1831,7 @@ INCLUDE_ASM("sound/ssxAudio", cSSXAudio_GetSFXVolume);
  */
 int cSSXAudio::GetSFXVolume()
 {
-    return (int)(GetCurrSetVolume(5) * 11.0f);
+    return (int)(GetCurrSetVolume(keVolumeControl_SFX) * 11.0f);
 }
 #endif
 
@@ -1845,7 +1845,7 @@ INCLUDE_ASM("sound/ssxAudio", cSSXAudio_GetSpeechVolumeSetting);
  */
 int cSSXAudio::GetSpeechVolumeSetting()
 {
-    return (int)(GetCurrSetVolume(4) * 11.0f);
+    return (int)(GetCurrSetVolume(keVolumeControl_Character) * 11.0f);
 }
 #endif
 
@@ -1976,7 +1976,7 @@ INCLUDE_ASM("sound/ssxAudio", cSSXAudio_GetCurrSetVolume);
  * @param volumeIndex  the volume control (eVolumeControl)
  * @return the level, 0.0..1.0
  */
-float cSSXAudio::GetCurrSetVolume(int volumeIndex)
+float cSSXAudio::GetCurrSetVolume(eVolumeControl volumeIndex)
 {
     cSSXAudio* audio = (cSSXAudio*)this;
     return audio->mSoundVolume[volumeIndex].setVolume;
@@ -2106,7 +2106,7 @@ static inline void duckVolumeSet(cSSXAudio* self, int j, float v)
  * @param finalLevel      the duck level to reach (On Tour finalLevel)
  * @param time   fade time in seconds; 0 applies the level at once
  */
-void cSSXAudio::DuckVolume(int mask, float finalLevel, float time)
+void cSSXAudio::DuckVolume(unsigned int mask, float finalLevel, float time)
 {
     if (PC_HOOK_HANDLED(audio_duck, this, mask, finalLevel)) // PC: an online catch-up's hold (pc/net/netglue.cpp)
         return;
@@ -2382,7 +2382,7 @@ float cSSXAudio::MixIntToFloat(int i, int pct)
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_MixVolume);
 #ifdef SKIP_ASM
-extern "C" void cSSXAudio_ChangeMixFinalAndStepValues(cSSXAudio* self, int i, int smooth, float target, float time);
+extern "C" void cSSXAudio_ChangeMixFinalAndStepValues(cSSXAudio* self, int i, float target, float time, bool smooth);
 extern float gMobyScaling;
 extern float gKaoriScaling;
 extern float gAerielScaling;
@@ -2449,20 +2449,20 @@ void cSSXAudio::MixVolume(int id)
         mixOut->mCharacterVolume[9] = characterOut * gDeiterScaling;
     } else {
         cSSXAudio* fader = this;
-        fader->ChangeMixFinalAndStepValues(1, mAudioMixes[id].musicLevel != tAudioMix::kKeepLevel, musicVol, fadeTime);
-        fader->ChangeMixFinalAndStepValues(2, mAudioMixes[id].djLevel != tAudioMix::kKeepLevel, djVol, fadeTime);
-        fader->ChangeMixFinalAndStepValues(3, mAudioMixes[id].paLevel != tAudioMix::kKeepLevel, paVol, fadeTime);
-        fader->ChangeMixFinalAndStepValues(4, mAudioMixes[id].characterLevel != tAudioMix::kKeepLevel, characterVol,
-                                              fadeTime);
-        fader->ChangeMixFinalAndStepValues(6, mAudioMixes[id].boardLevel != tAudioMix::kKeepLevel, boardVol, fadeTime);
-        fader->ChangeMixFinalAndStepValues(7, mAudioMixes[id].collisionLevel != tAudioMix::kKeepLevel, collisionVol,
-                                              fadeTime);
-        fader->ChangeMixFinalAndStepValues(8, mAudioMixes[id].ambientLevel != tAudioMix::kKeepLevel, ambientVol,
-                                              fadeTime);
-        fader->ChangeMixFinalAndStepValues(9, mAudioMixes[id].arcadeSFXLevel != tAudioMix::kKeepLevel, arcadeSfxVol,
-                                              fadeTime);
-        fader->ChangeMixFinalAndStepValues(10, mAudioMixes[id].arcadeSpeechLevel != tAudioMix::kKeepLevel,
-                                              arcadeSpeechVol, fadeTime);
+        fader->ChangeMixFinalAndStepValues(1, musicVol, fadeTime, mAudioMixes[id].musicLevel != tAudioMix::kKeepLevel);
+        fader->ChangeMixFinalAndStepValues(2, djVol, fadeTime, mAudioMixes[id].djLevel != tAudioMix::kKeepLevel);
+        fader->ChangeMixFinalAndStepValues(3, paVol, fadeTime, mAudioMixes[id].paLevel != tAudioMix::kKeepLevel);
+        fader->ChangeMixFinalAndStepValues(4, characterVol, fadeTime,
+                                              mAudioMixes[id].characterLevel != tAudioMix::kKeepLevel);
+        fader->ChangeMixFinalAndStepValues(6, boardVol, fadeTime, mAudioMixes[id].boardLevel != tAudioMix::kKeepLevel);
+        fader->ChangeMixFinalAndStepValues(7, collisionVol, fadeTime,
+                                              mAudioMixes[id].collisionLevel != tAudioMix::kKeepLevel);
+        fader->ChangeMixFinalAndStepValues(8, ambientVol, fadeTime,
+                                              mAudioMixes[id].ambientLevel != tAudioMix::kKeepLevel);
+        fader->ChangeMixFinalAndStepValues(9, arcadeSfxVol, fadeTime,
+                                              mAudioMixes[id].arcadeSFXLevel != tAudioMix::kKeepLevel);
+        fader->ChangeMixFinalAndStepValues(10, arcadeSpeechVol,
+                                              fadeTime, mAudioMixes[id].arcadeSpeechLevel != tAudioMix::kKeepLevel);
         mMixing = 1;
     }
 }
@@ -2482,7 +2482,7 @@ INCLUDE_ASM("sound/ssxAudio", cSSXAudio_ChangeMixFinalAndStepValues);
  * @param target  the final level
  * @param time  the fade time in seconds
  */
-void cSSXAudio::ChangeMixFinalAndStepValues(int i, int smooth, float target, float time)
+void cSSXAudio::ChangeMixFinalAndStepValues(int i, float target, float time, bool smooth)
 {
     mMixFinalValue[i] = target;
     float cur = mMixLevel[i];
@@ -2738,13 +2738,13 @@ INCLUDE_ASM("sound/ssxAudio", cSSXAudio_CameraInRange);
  * @param radius  the distance, in units of 100 (On Tour Dist)
  * @return the view index, or -1 when no camera is in range
  */
-int cSSXAudio::CameraInRange(t4Vector* pos, float radius)
+int cSSXAudio::CameraInRange(const t4Vector& pos, float radius)
 {
     float rangeSq = radius * 100.0f;
     rangeSq = rangeSq * rangeSq;
     int i;
     for (i = 0; i < cSSXAudio_GetNumViews_self(this); i++) {
-        t4Vector toCamera = Vec4SubNoClobberVolatile(*(t4Vector*)this->GetCameraPos(i), *pos);
+        t4Vector toCamera = Vec4SubNoClobberVolatile(*(t4Vector*)this->GetCameraPos(i), pos);
         if (Vec4DotVolatile(toCamera, toCamera) < rangeSq) {
             return i;
         }
@@ -2765,13 +2765,13 @@ INCLUDE_ASM("sound/ssxAudio", cSSXAudio_InCameraView);
  * @param radius  the radius in metres (scaled by 100)
  * @return true when the position is in view
  */
-bool cSSXAudio::InCameraView(t4Vector* pos, float radius)
+bool cSSXAudio::InCameraView(const t4Vector& pos, float radius)
 {
     float radiusSq = radius * 100.0f;
     radiusSq = radiusSq * radiusSq;
     int i;
     for (i = 0; i < cSSXAudio_GetNumViews_self(this); i++) {
-        t4Vector offset = Vec4SubNoClobberVolatile(*(t4Vector*)this->GetCameraPos(i), *pos);
+        t4Vector offset = Vec4SubNoClobberVolatile(*(t4Vector*)this->GetCameraPos(i), pos);
         if (Vec4DotVolatile(offset, offset) < radiusSq && 0.0f < offset.z) {
             return true;
         }
@@ -2834,7 +2834,7 @@ extern float gDeiterScaling;
  *
  * @param mode  eGameAudioState_FE or eGameAudioState_Mountain
  */
-void cSSXAudio::InitSoundLevels(int mode)
+void cSSXAudio::InitSoundLevels(eGameAudioStates mode)
 {
     if (mode == eGameAudioState_FE) {
         gSFXScaling = 1.0f;
@@ -2879,17 +2879,17 @@ void cSSXAudio::InitSoundLevels(int mode)
         gPsymonScaling = 1.0f;
         gDeiterScaling = 0.95f;
     }
-    SetCurrVolume(0, GetCurrSetVolume(0));
-    SetCurrVolume(1, GetCurrSetVolume(1));
-    SetCurrVolume(2, GetCurrSetVolume(2));
-    SetCurrVolume(3, GetCurrSetVolume(3));
-    SetCurrVolume(4, GetCurrSetVolume(4));
-    SetCurrVolume(5, GetCurrSetVolume(5));
-    SetCurrVolume(6, GetCurrSetVolume(6));
-    SetCurrVolume(7, GetCurrSetVolume(7));
-    SetCurrVolume(8, GetCurrSetVolume(8));
-    SetCurrVolume(9, GetCurrSetVolume(9));
-    SetCurrVolume(10, GetCurrSetVolume(10));
+    SetCurrVolume(0, GetCurrSetVolume(keVolumeControl_Master));
+    SetCurrVolume(1, GetCurrSetVolume(keVolumeControl_Music));
+    SetCurrVolume(2, GetCurrSetVolume(keVolumeControl_DJ));
+    SetCurrVolume(3, GetCurrSetVolume(keVolumeControl_PA));
+    SetCurrVolume(4, GetCurrSetVolume(keVolumeControl_Character));
+    SetCurrVolume(5, GetCurrSetVolume(keVolumeControl_SFX));
+    SetCurrVolume(6, GetCurrSetVolume(keVolumeControl_Board));
+    SetCurrVolume(7, GetCurrSetVolume(keVolumeControl_Collision));
+    SetCurrVolume(8, GetCurrSetVolume(keVolumeControl_Ambient));
+    SetCurrVolume(9, GetCurrSetVolume(keVolumeControl_ArcadeSFX));
+    SetCurrVolume(10, GetCurrSetVolume(keVolumeControl_ArcadeSpeech));
 }
 #endif
 
@@ -3340,7 +3340,7 @@ void cSSXAudio::UpdateAudioWorldPainter(cRider* rider)
     if (NeedWPAmbience() != 0) {
         tWorldPainterQuery* ambienceQuery = mpAmbienceQuery[idx];
         ReactToWPAmbienceEvent(rider,
-                                         (tWPInGameData*)ambienceQuery->queryPosition(pos.x, pos.y, -99999.0f));
+                                         ambienceQuery->queryPosition(pos.x, pos.y, -99999.0f));
     }
 }
 #endif
@@ -3375,7 +3375,7 @@ INCLUDE_ASM("sound/ssxAudio", cSSXAudio_ReactToWPAmbienceEvent);
  * @param rider  the rider
  * @param obj  the world-painter data (tWPInGameData)
  */
-void cSSXAudio::ReactToWPAmbienceEvent(cRider* rider, tWPInGameData* obj)
+void cSSXAudio::ReactToWPAmbienceEvent(cRider* rider, const tWPInGameData* obj)
 {
     if (((void*)rider) != GetFocusRider(-1)) return;
     if (((void*)obj) == 0) return;
@@ -3650,7 +3650,7 @@ extern "C" int ASYNCFILE_release(int h, int a, int b);
  *
  * @param flush  nonzero to cancel every queued request too
  */
-void cAsyncSys::DoCancel(int flush)
+void cAsyncSys::DoCancel(bool flush)
 {
     cAsyncSys* asyncSys = this;
     int id = -1;

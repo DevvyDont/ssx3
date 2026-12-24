@@ -394,7 +394,7 @@ struct cBECharProfileDB {
     // Methods bound to their retail symbols by asm labels.
     void init(int k, int reload) __asm__("cBECharProfileDB_init");
     bool hasVisitedPeak(int kind) __asm__("cBECharProfileDB_hasVisitedPeak");
-    void setLocationVisited(int bit, int on) __asm__("cBECharProfileDB_setLocationVisited");
+    void setLocationVisited(int bit, bool on) __asm__("cBECharProfileDB_setLocationVisited");
     bool updateScoreStats(int locationId, int stat, unsigned int value) __asm__("cBECharProfileDB_updateScoreStats");
     void* getScoreStats(int locID, int event) __asm__("cBECharProfileDB_getScoreStats__FPvii");
     void applyStartingBolts() __asm__("cBECharProfileDB_applyStartingBolts");

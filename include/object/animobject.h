@@ -108,7 +108,7 @@ struct cAnimObjectNode : public cAnimObjectNodeState, public cAnimNode {
     virtual bool isComplete() __asm__("cAnimObjectNode_isComplete__FPv");                                  // 17
     virtual void* getNodeState() __asm__("cAnimObjectNode_getNodeState__FPv");                             // 19
     virtual int getAnimDir() const __asm__("cAnimObjectNode_getAnimDir");                                  // 31
-    virtual void expire(int runscript) __asm__("cAnimObjectNode_expire");                                  // 34
+    virtual void expire(bool runscript) __asm__("cAnimObjectNode_expire");                                  // 34
     virtual void signal(int msg, float msgValue) __asm__("cAnimObjectNode_signal");                        // 36
     virtual float getAnimSpeed() __asm__("cAnimObjectNode_getAnimSpeed");                                  // 53
     void updateCycle() __asm__("cAnimObjectNode_updateCycle");

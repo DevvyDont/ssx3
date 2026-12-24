@@ -52,6 +52,7 @@ struct cDynamicColourEmitter; // render/particle.h
 struct tParticleData;         // render/particle.h (On Tour 0xD8; retail copies 0xD8)
 struct tParticleEmitter;      // render/particle.h
 struct tBxVertex;             // render/2drender.h (cBoardTrailFX's strips)
+struct cReplayFramePtr;
 
 // On Tour struct tCheatState (4 chars). Retail reads m_misc with lbu only (it also holds the cheat input bits).
 struct tCheatState {
@@ -110,15 +111,15 @@ public:
     void step() __asm__("cGroundMotion_step");
     void gainFocus() __asm__("cGroundMotion_gainFocus");
     float getSnowForce(float* snow, float height, float normalVel) __asm__("cGroundMotion_getSnowForce");
-    float getBoostForce(tSurfData* snow) __asm__("cGroundMotion_getBoostForce");
+    float getBoostForce(const tSurfData* snow) __asm__("cGroundMotion_getBoostForce");
     float getSlipForce(tSurfData* cfg, float forwardVel) __asm__("cGroundMotion_getSlipForce");
     float getDigForce(float* snow, float dv, float sv, float lean) __asm__("cGroundMotion_getDigForce");
-    bool setupGroundVectors(tIntersectInfo* out, float* dist) __asm__("cGroundMotion_setupGroundVectors");
+    bool setupGroundVectors(tIntersectInfo* out, float& dist) __asm__("cGroundMotion_setupGroundVectors");
     void resolve() __asm__("cGroundMotion_resolve");
     void loseFocus() __asm__("cGroundMotion_loseFocus");
     void checkWallCollisions() __asm__("cGroundMotion_checkWallCollisions");
-    void writeToReplayFrame(cBxReplayFrame* obj) __asm__("cGroundMotion_writeToReplayFrame");
-    void readFromReplayFrame(cBxReplayFrame* obj) __asm__("cGroundMotion_readFromReplayFrame");
+    void writeToReplayFrame(cReplayFramePtr* obj) __asm__("cGroundMotion_writeToReplayFrame");
+    void readFromReplayFrame(cReplayFramePtr* obj) __asm__("cGroundMotion_readFromReplayFrame");
 
     // The retail label on the PS2 build only (a class with a virtual base: see cSndPlayOpts in sound/bankmonitor.h).
 #if RETAIL_VTABLES
@@ -163,13 +164,13 @@ public:
     // Methods bound to their retail symbols by asm labels.
     void step() __asm__("cAirMotion_step");
     void resolve() __asm__("cAirMotion_resolve");
-    float intersectBoard(tIntersectInfo* hit) __asm__("cAirMotion_intersectBoard");
+    float intersectBoard(tIntersectInfo& hit) __asm__("cAirMotion_intersectBoard");
     void chooseFakieLandAnim(float normSpeed) __asm__("cAirMotion_chooseFakieLandAnim");
     void chooseLandAnim(float normSpeed) __asm__("cAirMotion_chooseLandAnim");
-    bool checkTerrainCollisions(t4Vector* outp) __asm__("cAirMotion_checkTerrainCollisions");
+    bool checkTerrainCollisions(t4Vector& outp) __asm__("cAirMotion_checkTerrainCollisions");
     void loseFocus() __asm__("cAirMotion_loseFocus__FPv");
-    void writeToReplayFrame(cBxReplayFrame* obj) __asm__("cAirMotion_writeToReplayFrame");
-    void readFromReplayFrame(cBxReplayFrame* obj) __asm__("cAirMotion_readFromReplayFrame");
+    void writeToReplayFrame(cReplayFramePtr* obj) __asm__("cAirMotion_writeToReplayFrame");
+    void readFromReplayFrame(cReplayFramePtr* obj) __asm__("cAirMotion_readFromReplayFrame");
     void gainFocus(int state) __asm__("cAirMotion_gainFocus");
 
     // ~cAirMotion() is implicit (inline) on the PS2 build: cRiderHandler's destructor expands it; retail's out-of-line
@@ -218,15 +219,15 @@ public:
     // Methods bound to their retail symbols by asm labels.
     void step() __asm__("cWipeoutMotion_step");
     void resolve() __asm__("cWipeoutMotion_resolve");
-    float intersectGround(tIntersectInfo* hit, t4Vector* dir) __asm__("cWipeoutMotion_intersectGround");
+    float intersectGround(tIntersectInfo& hit, const t4Vector& dir) __asm__("cWipeoutMotion_intersectGround");
     void stepAirMotion() __asm__("cWipeoutMotion_stepAirMotion");
     void stepGroundMotion() __asm__("cWipeoutMotion_stepGroundMotion");
     cRiderSphereTree* getBoardSphereTree() __asm__("cWipeoutMotion_getBoardSphereTree");
-    void throwRider(t4Vector* initVel, t4Vector* initAngVel) __asm__("cWipeoutMotion_throwRider");
+    void throwRider(const t4Vector& initVel, const t4Vector& initAngVel) __asm__("cWipeoutMotion_throwRider");
     void updateBoardSphereTree() __asm__("cWipeoutMotion_updateBoardSphereTree");
     void loseFocus() __asm__("cWipeoutMotion_loseFocus__FPv");
-    void writeToReplayFrame(cBxReplayFrame* obj) __asm__("cWipeoutMotion_writeToReplayFrame");
-    void readFromReplayFrame(cBxReplayFrame* obj) __asm__("cWipeoutMotion_readFromReplayFrame");
+    void writeToReplayFrame(cReplayFramePtr* obj) __asm__("cWipeoutMotion_writeToReplayFrame");
+    void readFromReplayFrame(cReplayFramePtr* obj) __asm__("cWipeoutMotion_readFromReplayFrame");
     int getWipeoutMotionState() __asm__("cWipeoutMotion_getWipeoutMotionState");
     const t4Vector& getRiderAngVel() __asm__("cWipeoutMotion_getRiderAngVel");
     void gainFocus(int prev) __asm__("cWipeoutMotion_gainFocus");
@@ -316,13 +317,13 @@ public:
 
     // Methods bound to their retail symbols by asm labels.
     void gainFocus() __asm__("cRailslideMotion_gainFocus");
-    void setCrookedAngle(t4Vector* railnorm) __asm__("cRailslideMotion_setCrookedAngle");
+    void setCrookedAngle(const t4Vector& railnorm) __asm__("cRailslideMotion_setCrookedAngle");
     void step() __asm__("cRailslideMotion_step");
     void resolve() __asm__("cRailslideMotion_resolve");
     void checkTerrainCollisions() __asm__("cRailslideMotion_checkTerrainCollisions");
     void loseFocus() __asm__("cRailslideMotion_loseFocus");
-    void writeToReplayFrame(cBxReplayFrame* obj) __asm__("cRailslideMotion_writeToReplayFrame");
-    void readFromReplayFrame(cBxReplayFrame* obj) __asm__("cRailslideMotion_readFromReplayFrame");
+    void writeToReplayFrame(cReplayFramePtr* obj) __asm__("cRailslideMotion_writeToReplayFrame");
+    void readFromReplayFrame(cReplayFramePtr* obj) __asm__("cRailslideMotion_readFromReplayFrame");
     t4Vector getRailUpNorm(const t4Vector& n) __asm__("cRailslideMotion_getRailUpNorm");
 
     cRailslideMotion(); // inline: defined in ai/computer.cpp, the unit that builds cRiderHandler
@@ -388,8 +389,8 @@ public:
     void init(float dur, tIntersectInfo* hit) __asm__("cHandplantMotion_init"); // [O] init(float enterSec, ti)
     void loseFocus() __asm__("cHandplantMotion_loseFocus");
     void resolve() __asm__("cHandplantMotion_resolve__FPv");
-    void writeToReplayFrame(cBxReplayFrame* obj) __asm__("cHandplantMotion_writeToReplayFrame");
-    void readFromReplayFrame(cBxReplayFrame* obj) __asm__("cHandplantMotion_readFromReplayFrame");
+    void writeToReplayFrame(cReplayFramePtr* obj) __asm__("cHandplantMotion_writeToReplayFrame");
+    void readFromReplayFrame(cReplayFramePtr* obj) __asm__("cHandplantMotion_readFromReplayFrame");
     bool calcExitVel() __asm__("cHandplantMotion_calcExitVel");
 
     // The retail label on the PS2 build only (a class with a virtual base: see cSndPlayOpts in sound/bankmonitor.h).
@@ -440,7 +441,7 @@ public:
 
     // Methods bound to their retail symbols by asm labels.
     void gainFocus() __asm__("cCruiseControl_gainFocus__FPv");
-    void update(tCruiseCmd* in) __asm__("cCruiseControl_update");
+    void update(const tCruiseCmd& in) __asm__("cCruiseControl_update");
     void loseFocus(int next) __asm__("cCruiseControl_loseFocus");
     bool checkAirMotion() __asm__("cCruiseControl_checkAirMotion");
 
@@ -483,25 +484,25 @@ public:
     char pad_18[0x8];    // 0x18
 
     // Methods bound to their retail symbols by asm labels.
-    void update(tBoardPressCmd* in) __asm__("cBoardPressControl_update");
+    void update(const tBoardPressCmd& in) __asm__("cBoardPressControl_update");
     void loseFocus() __asm__("cBoardPressControl_loseFocus");
     void changeFakieBoardPress() __asm__("cBoardPressControl_changeFakieBoardPress");
     bool checkForFakie() __asm__("cBoardPressControl_checkForFakie");
-    bool checkForOllie(tBoardPressCmd* cmd) __asm__("cBoardPressControl_checkForOllie");
-    bool checkForPivot(tBoardPressCmd* in) __asm__("cBoardPressControl_checkForPivot");
-    bool checkForWipeout(tBoardPressCmd* in) __asm__("cBoardPressControl_checkForWipeout");
-    bool checkForExit(tBoardPressCmd* cmd) __asm__("cBoardPressControl_checkForExit");
+    bool checkForOllie(const tBoardPressCmd& cmd) __asm__("cBoardPressControl_checkForOllie");
+    bool checkForPivot(const tBoardPressCmd& in) __asm__("cBoardPressControl_checkForPivot");
+    bool checkForWipeout(const tBoardPressCmd& in) __asm__("cBoardPressControl_checkForWipeout");
+    bool checkForExit(const tBoardPressCmd& cmd) __asm__("cBoardPressControl_checkForExit");
     void forceExit() __asm__("cBoardPressControl_forceExit");
     void autoCompletePivot() __asm__("cBoardPressControl_autoCompletePivot");
     void blendOutOfPivot() __asm__("cBoardPressControl_blendOutOfPivot");
-    void writeToReplayFrame(cBxReplayFrame* obj) __asm__("cBoardPressControl_writeToReplayFrame");
-    void readFromReplayFrame(cBxReplayFrame* obj) __asm__("cBoardPressControl_readFromReplayFrame");
+    void writeToReplayFrame(cReplayFramePtr* obj) __asm__("cBoardPressControl_writeToReplayFrame");
+    void readFromReplayFrame(cReplayFramePtr* obj) __asm__("cBoardPressControl_readFromReplayFrame");
     void gainFocus() __asm__("cBoardPressControl_gainFocus__FPv");
     bool checkAirMotion() __asm__("cBoardPressControl_checkAirMotion");
-    void handleIntoState(tBoardPressCmd* in) __asm__("cBoardPressControl_handleIntoState");
-    void handleBalanceState(tBoardPressCmd* cmd) __asm__("cBoardPressControl_handleBalanceState");
+    void handleIntoState(const tBoardPressCmd& in) __asm__("cBoardPressControl_handleIntoState");
+    void handleBalanceState(const tBoardPressCmd& cmd) __asm__("cBoardPressControl_handleBalanceState");
     void handleIntoAirState() __asm__("cBoardPressControl_handleIntoAirState__FPv");
-    void handleExitState(tBoardPressCmd* in) __asm__("cBoardPressControl_handleExitState");
+    void handleExitState(const tBoardPressCmd& in) __asm__("cBoardPressControl_handleExitState");
 
     // ~cBoardPressControl() is implicit (inline) on the PS2 build: cRiderHandler's destructor expands it; retail's
     // out-of-line copy cBoardPressControl__cBoardPressControl is a view in ai/control/handplantcontrol.cpp, where the
@@ -534,7 +535,7 @@ public:
 
     // Methods bound to their retail symbols by asm labels.
     void gainFocus() __asm__("cPrewindControl_gainFocus");
-    void update(tPrewindCmd* in) __asm__("cPrewindControl_update");
+    void update(const tPrewindCmd& in) __asm__("cPrewindControl_update");
     void playFromTable(int (*tbl)[5]) __asm__("cPrewindControl_playFromTable");
     float getFlipSpinInputAng(int* out) __asm__("cPrewindControl_getFlipSpinInputAng");
     void loseFocus() __asm__("cPrewindControl_loseFocus__FPv");
@@ -563,7 +564,7 @@ public:
     char pad_04[0xC]; // 0x04
 
     // Methods bound to their retail symbols by asm labels.
-    void update(tBumpCmd* in) __asm__("cBumpControl_update");
+    void update(const tBumpCmd& in) __asm__("cBumpControl_update");
 
     // ~cBumpControl() is implicit (inline) on the PS2 build: cRiderHandler's destructor expands it; retail's
     // out-of-line copy cBumpControl__cBumpControl is a view in ai/control/handplantcontrol.cpp, where the host defines
@@ -604,10 +605,10 @@ public:
 
     // Methods bound to their retail symbols by asm labels.
     void gainFocus() __asm__("cNaturalAirControl_gainFocus");
-    void update(tNaturalAirCmd* in) __asm__("cNaturalAirControl_update");
+    void update(const tNaturalAirCmd& in) __asm__("cNaturalAirControl_update");
     void loseFocus(int next) __asm__("cNaturalAirControl_loseFocus");
-    void writeToReplayFrame(cBxReplayFrame* obj) __asm__("cNaturalAirControl_writeToReplayFrame");
-    void readFromReplayFrame(cBxReplayFrame* obj) __asm__("cNaturalAirControl_readFromReplayFrame");
+    void writeToReplayFrame(cReplayFramePtr* obj) __asm__("cNaturalAirControl_writeToReplayFrame");
+    void readFromReplayFrame(cReplayFramePtr* obj) __asm__("cNaturalAirControl_readFromReplayFrame");
 
     // ~cNaturalAirControl() is implicit (inline) on the PS2 build: cRiderHandler's destructor expands it; retail's
     // out-of-line copy cNaturalAirControl__cNaturalAirControl is a view in ai/control/handplantcontrol.cpp, where the
@@ -683,21 +684,21 @@ public:
     // Methods bound to their retail symbols by asm labels.
     void loseFocus() __asm__("cSpinControl_loseFocus");
     float calcFlipAxisWeight() __asm__("cSpinControl_calcFlipAxisWeight");
-    bool isGrabPlaying(int trick, int held) __asm__("cSpinControl_isGrabPlaying");
+    bool isGrabPlaying(int trick, bool held) __asm__("cSpinControl_isGrabPlaying");
     void initDesSpin(float flip, float spin) __asm__("cSpinControl_initDesSpin");
     bool checkChangeFakieAir() __asm__("cSpinControl_checkChangeFakieAir");
-    void predictSpinSec(float* cur, float* next) __asm__("cSpinControl_predictSpinSec");
-    void predictFlipSec(float* cur, float* next) __asm__("cSpinControl_predictFlipSec");
-    int isGrabHeld() __asm__("cSpinControl_isGrabHeld");
-    int isTweakHeld() __asm__("cSpinControl_isTweakHeld");
-    int isUberHeld() __asm__("cSpinControl_isUberHeld");
-    float getFlipSpinAng(int* out) __asm__("cSpinControl_getFlipSpinAng");
+    void predictSpinSec(float& cur, float& next) __asm__("cSpinControl_predictSpinSec");
+    void predictFlipSec(float& cur, float& next) __asm__("cSpinControl_predictFlipSec");
+    int isGrabHeld() const __asm__("cSpinControl_isGrabHeld");
+    int isTweakHeld() const __asm__("cSpinControl_isTweakHeld");
+    int isUberHeld() const __asm__("cSpinControl_isUberHeld");
+    float getFlipSpinAng(int* out) const __asm__("cSpinControl_getFlipSpinAng");
     float getFlipSpinInputAng(int* out) __asm__("cSpinControl_getFlipSpinInputAng");
-    float getInvertScale() __asm__("cSpinControl_getInvertScale");
-    float getOffAxisScale() __asm__("cSpinControl_getOffAxisScale");
-    void update(tSpinCmd* input) __asm__("cSpinControl_update");
-    void writeToReplayFrame(cBxReplayFrame* obj) __asm__("cSpinControl_writeToReplayFrame");
-    void readFromReplayFrame(cBxReplayFrame* obj) __asm__("cSpinControl_readFromReplayFrame");
+    float getInvertScale() const __asm__("cSpinControl_getInvertScale");
+    float getOffAxisScale() const __asm__("cSpinControl_getOffAxisScale");
+    void update(const tSpinCmd& input) __asm__("cSpinControl_update");
+    void writeToReplayFrame(cReplayFramePtr* obj) __asm__("cSpinControl_writeToReplayFrame");
+    void readFromReplayFrame(cReplayFramePtr* obj) __asm__("cSpinControl_readFromReplayFrame");
     void gainFocus() __asm__("cSpinControl_gainFocus");
 
     // ~cSpinControl() is implicit (inline) on the PS2 build: cRiderHandler's destructor expands it; retail's
@@ -763,15 +764,15 @@ public:
 
     // Methods bound to their retail symbols by asm labels.
     bool isForceLaunch() __asm__("cGateControl_isForceLaunch");
-    void doGateLaunch(tGateCmd* cmd) __asm__("cGateControl_doGateLaunch");
-    void update(tGateCmd* cmd) __asm__("cGateControl_update");
+    void doGateLaunch(const tGateCmd& cmd) __asm__("cGateControl_doGateLaunch");
+    void update(const tGateCmd& cmd) __asm__("cGateControl_update");
     int isLaunchAllowed() __asm__("cGateControl_isLaunchAllowed");
-    void writeToReplayFrame(cBxReplayFrame* obj) __asm__("cGateControl_writeToReplayFrame");
-    void readFromReplayFrame(cBxReplayFrame* obj) __asm__("cGateControl_readFromReplayFrame");
+    void writeToReplayFrame(cReplayFramePtr* obj) __asm__("cGateControl_writeToReplayFrame");
+    void readFromReplayFrame(cReplayFramePtr* obj) __asm__("cGateControl_readFromReplayFrame");
     void gainFocus() __asm__("cGateControl_gainFocus");
-    void doSit(tGateCmd* cmd) __asm__("cGateControl_doSit");
-    void doGetupFromSit(tGateCmd* cmd) __asm__("cGateControl_doGetupFromSit");
-    void doGateRock(tGateCmd* cmd) __asm__("cGateControl_doGateRock");
+    void doSit(const tGateCmd& cmd) __asm__("cGateControl_doSit");
+    void doGetupFromSit(const tGateCmd& cmd) __asm__("cGateControl_doGetupFromSit");
+    void doGateRock(const tGateCmd& cmd) __asm__("cGateControl_doGateRock");
 
     cGateControl(); // inline: defined in ai/computer.cpp, the unit that builds cRiderHandler
     // ~cGateControl() is implicit (inline) on the PS2 build: cRiderHandler's destructor expands it; retail's
@@ -816,14 +817,14 @@ public:
 
     // Methods bound to their retail symbols by asm labels.
     void gainFocus() __asm__("cRailslideControl_gainFocus");
-    void update(tRailslideCmd* in) __asm__("cRailslideControl_update");
+    void update(const tRailslideCmd& in) __asm__("cRailslideControl_update");
     void loseFocus() __asm__("cRailslideControl_loseFocus");
-    void chooseRailSpin(int dir) __asm__("cRailslideControl_chooseRailSpin");
+    void chooseRailSpin(bool dir) __asm__("cRailslideControl_chooseRailSpin");
     bool checkForUberGrind(int id) __asm__("cRailslideControl_checkForUberGrind");
-    void playGainFocusAnim(int alt) __asm__("cRailslideControl_playGainFocusAnim");
-    bool checkAirMotion(tRailslideCmd* cmd) __asm__("cRailslideControl_checkAirMotion");
-    void writeToReplayFrame(cBxReplayFrame* obj) __asm__("cRailslideControl_writeToReplayFrame");
-    void readFromReplayFrame(cBxReplayFrame* obj) __asm__("cRailslideControl_readFromReplayFrame");
+    void playGainFocusAnim(bool alt) __asm__("cRailslideControl_playGainFocusAnim");
+    bool checkAirMotion(const tRailslideCmd& cmd) __asm__("cRailslideControl_checkAirMotion");
+    void writeToReplayFrame(cReplayFramePtr* obj) __asm__("cRailslideControl_writeToReplayFrame");
+    void readFromReplayFrame(cReplayFramePtr* obj) __asm__("cRailslideControl_readFromReplayFrame");
 
     // ~cRailslideControl() is implicit (inline) on the PS2 build: cRiderHandler's destructor expands it; retail's
     // out-of-line copy cRailslideControl__cRailslideControl is a view in ai/control/handplantcontrol.cpp, where the
@@ -874,7 +875,7 @@ public:
 
     // Methods bound to their retail symbols by asm labels.
     void gainFocus() __asm__("cWipeoutControl_gainFocus");
-    void update(tWipeoutCmd* input) __asm__("cWipeoutControl_update");
+    void update(const tWipeoutCmd& input) __asm__("cWipeoutControl_update");
     void updateLaunch() __asm__("cWipeoutControl_updateLaunch");
     void updateRecover() __asm__("cWipeoutControl_updateRecover");
     void updateStuck() __asm__("cWipeoutControl_updateStuck");
@@ -887,8 +888,8 @@ public:
     void playWipeoutGroundImpactAnim() __asm__("cWipeoutControl_playWipeoutGroundImpactAnim");
     float chooseTumbleAnimRate() __asm__("cWipeoutControl_chooseTumbleAnimRate");
     void loseFocus() __asm__("cWipeoutControl_loseFocus");
-    void writeToReplayFrame(cBxReplayFrame* obj) __asm__("cWipeoutControl_writeToReplayFrame");
-    void readFromReplayFrame(cBxReplayFrame* obj) __asm__("cWipeoutControl_readFromReplayFrame");
+    void writeToReplayFrame(cReplayFramePtr* obj) __asm__("cWipeoutControl_writeToReplayFrame");
+    void readFromReplayFrame(cReplayFramePtr* obj) __asm__("cWipeoutControl_readFromReplayFrame");
     void updateGround() __asm__("cWipeoutControl_updateGround");
     void updateAir() __asm__("cWipeoutControl_updateAir");
 
@@ -941,10 +942,10 @@ public:
 
     // Methods bound to their retail symbols by asm labels.
     void gainFocus() __asm__("cResetControl_gainFocus");
-    void update(tResetCmd* cmd) __asm__("cResetControl_update");
+    void update(const tResetCmd& cmd) __asm__("cResetControl_update");
     bool shouldTransition() __asm__("cResetControl_shouldTransition");
-    void writeToReplayFrame(cBxReplayFrame* obj) __asm__("cResetControl_writeToReplayFrame");
-    void readFromReplayFrame(cBxReplayFrame* obj) __asm__("cResetControl_readFromReplayFrame");
+    void writeToReplayFrame(cReplayFramePtr* obj) __asm__("cResetControl_writeToReplayFrame");
+    void readFromReplayFrame(cReplayFramePtr* obj) __asm__("cResetControl_readFromReplayFrame");
 
     // ~cResetControl() is implicit (inline) on the PS2 build: cRiderHandler's destructor expands it; retail's
     // out-of-line copy cResetControl__cResetControl is a view in ai/control/handplantcontrol.cpp, where the host
@@ -986,9 +987,9 @@ public:
 
     // Methods bound to their retail symbols by asm labels.
     void gainFocus() __asm__("cFinishLineControl_gainFocus");
-    void update(tFinishLineCmd* cmd) __asm__("cFinishLineControl_update");
-    void writeToReplayFrame(cBxReplayFrame* obj) __asm__("cFinishLineControl_writeToReplayFrame");
-    void readFromReplayFrame(cBxReplayFrame* obj) __asm__("cFinishLineControl_readFromReplayFrame");
+    void update(const tFinishLineCmd& cmd) __asm__("cFinishLineControl_update");
+    void writeToReplayFrame(cReplayFramePtr* obj) __asm__("cFinishLineControl_writeToReplayFrame");
+    void readFromReplayFrame(cReplayFramePtr* obj) __asm__("cFinishLineControl_readFromReplayFrame");
 
     // ~cFinishLineControl() is implicit (inline) on the PS2 build: cRiderHandler's destructor expands it; retail's
     // out-of-line copy cFinishLineControl__cFinishLineControl is a view in ai/control/handplantcontrol.cpp, where the
@@ -1034,11 +1035,11 @@ public:
     void gainFocus() __asm__("cHandplantControl_gainFocus");
     // [O] init(float enterSec, const tIntersectInfo& ti, bool isToeside)
     void init(float enterSec, tIntersectInfo* intersectInfo, int flag) __asm__("cHandplantControl_init");
-    void update(tHandplantCmd* in) __asm__("cHandplantControl_update");
+    void update(const tHandplantCmd& in) __asm__("cHandplantControl_update");
     void loseFocus() __asm__("cHandplantControl_loseFocus");
     void playHandplantAnim(int mode, int type) __asm__("cHandplantControl_playHandplantAnim");
-    void writeToReplayFrame(cBxReplayFrame* obj) __asm__("cHandplantControl_writeToReplayFrame");
-    void readFromReplayFrame(cBxReplayFrame* obj) __asm__("cHandplantControl_readFromReplayFrame");
+    void writeToReplayFrame(cReplayFramePtr* obj) __asm__("cHandplantControl_writeToReplayFrame");
+    void readFromReplayFrame(cReplayFramePtr* obj) __asm__("cHandplantControl_readFromReplayFrame");
 
     // ~cHandplantControl() is implicit (inline) on the PS2 build: cRiderHandler's destructor expands it; retail's
     // out-of-line copy cHandplantControl__cHandplantControl is a view in ai/control/handplantcontrol.cpp, where the
@@ -1093,9 +1094,9 @@ public:
     char pad_0C[0x4]; // 0x0C
 
     // Methods bound to their retail symbols by asm labels.
-    void update(tUberGrindCmd* in) __asm__("cUberGrindControl_update");
-    void writeToReplayFrame(cBxReplayFrame* obj) __asm__("cUberGrindControl_writeToReplayFrame");
-    void readFromReplayFrame(cBxReplayFrame* obj) __asm__("cUberGrindControl_readFromReplayFrame");
+    void update(const tUberGrindCmd& in) __asm__("cUberGrindControl_update");
+    void writeToReplayFrame(cReplayFramePtr* obj) __asm__("cUberGrindControl_writeToReplayFrame");
+    void readFromReplayFrame(cReplayFramePtr* obj) __asm__("cUberGrindControl_readFromReplayFrame");
     void gainFocus() __asm__("cUberGrindControl_gainFocus");
 
     // ~cUberGrindControl() is implicit (inline) on the PS2 build: cRiderHandler's destructor expands it; retail's
@@ -1236,7 +1237,8 @@ public:
     void readFromReplayFrame() __asm__("cBoardWakeFX_readFromReplayFrame");
     void update() __asm__("cBoardWakeFX_update");
     void render() __asm__("cBoardWakeFX_render");
-    void fillCurrentSeg(t4Vector* pos, t4Vector* forward, float width) __asm__("cBoardWakeFX_fillCurrentSeg");
+    void fillCurrentSeg(const t4Vector& pos, const t4Vector& forward, float width)
+        __asm__("cBoardWakeFX_fillCurrentSeg");
     void createSeg() __asm__("cBoardWakeFX_createSeg");
     bool IsWakeActive() __asm__("cBoardWakeFX_IsWakeActive");
 
@@ -1959,8 +1961,8 @@ public:
     int getInput() __asm__("cCheatFX_getInput");
     void reset() __asm__("cCheatFX_reset__FPv");
     void render() __asm__("cCheatFX_render__FPv");
-    void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cCheatFX_writeToReplayFrame");
-    void readFromReplayFrame(cBxReplayFrame* stream) __asm__("cCheatFX_readFromReplayFrame");
+    void writeToReplayFrame(cReplayFramePtr* stream) __asm__("cCheatFX_writeToReplayFrame");
+    void readFromReplayFrame(cReplayFramePtr* stream) __asm__("cCheatFX_readFromReplayFrame");
 
     // The retail label on the PS2 build only (a class with a virtual base: see cSndPlayOpts in sound/bankmonitor.h).
 #if RETAIL_VTABLES
@@ -2028,9 +2030,9 @@ public:
     // The virtuals of _vt$13cRiderHandler, in slot order ([O] cRiderHandler's virtual order): slot 1 is pure
     // (cPlayer_getControlCmd, cComputer_getControlCmd), slots 2 and 3 call every part's own writeToReplayFrame /
     // readFromReplayFrame (and reset the FX).
-    virtual void getControlCmd(tControlCmd* cmd) = 0;
-    virtual void writeToReplayFrame(cBxReplayFrame* data) __asm__("cRiderHandler_writeToReplayFrame");
-    virtual void readFromReplayFrame(cBxReplayFrame* data) __asm__("cRiderHandler_readFromReplayFrame");
+    virtual void getControlCmd(tControlCmd& cmd) = 0;
+    virtual void writeToReplayFrame(cReplayFramePtr* data) __asm__("cRiderHandler_writeToReplayFrame");
+    virtual void readFromReplayFrame(cReplayFramePtr* data) __asm__("cRiderHandler_readFromReplayFrame");
 
     // Methods bound to their retail symbols by asm labels.
     void loseMotionState(int a1) __asm__("cRiderHandler_loseMotionState");
@@ -2041,17 +2043,17 @@ public:
     void gainControlState(int prev) __asm__("cRiderHandler_gainControlState");
     void resetRiderFX() __asm__("cRiderHandler_resetRiderFX");
     void renderRiderFX() __asm__("cRiderHandler_renderRiderFX");
-    void updateControl(tControlCmd* cmd) __asm__("cRiderHandler_updateControl");
+    void updateControl(const tControlCmd& cmd) __asm__("cRiderHandler_updateControl");
     void updateRiderFX() __asm__("cRiderHandler_updateRiderFX");
-    void recordSprayBurst(void* pos, void* dir, int surfaceType, float x)
+    void recordSprayBurst(const void* pos, const void* dir, int surfaceType, float x)
         __asm__("cRiderHandler_recordSprayBurst__FPv");
     // The state switches and accessors (the preview's _setMotionState / _getMotionState ... names).
     void _setMotionState(int mstate) __asm__("cRiderHandler__setMotionState");
     void _setControlState(int cstate) __asm__("cRiderHandler__setControlState");
     const char* _getMotionStateName() __asm__("cRiderHandler__getMotionStateName");
-    const char* _getControlStateName() __asm__("cRiderHandler__getControlStateName");
-    int _getMotionState() __asm__("cRiderHandler__getMotionState");
-    int _getControlState() __asm__("cRiderHandler__getControlState");
+    const char* _getControlStateName() const __asm__("cRiderHandler__getControlStateName");
+    int _getMotionState() const __asm__("cRiderHandler__getMotionState");
+    int _getControlState() const __asm__("cRiderHandler__getControlState");
 };
 
 CHECK_OFFSET(cRiderHandler, MotionState, 0xDE0);

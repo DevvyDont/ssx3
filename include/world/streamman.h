@@ -82,11 +82,12 @@ struct cStreamMan {
     // Methods bound to their retail symbols by asm labels.
     void reset() __asm__("cStreamMan_reset");
     void purge() __asm__("cStreamMan_purge");
-    bool addStreamRequest(int uiHullID, int uiNumHullChunk, int uiFileOffset) __asm__("cStreamMan_addStreamRequest");
+    bool addStreamRequest(unsigned int uiHullID, unsigned int uiNumHullChunk, unsigned int uiFileOffset)
+        __asm__("cStreamMan_addStreamRequest");
     void cancelStreamRequest() __asm__("cStreamMan_cancelStreamRequest");
     void setBandWidthLimit(int rate) __asm__("cStreamMan_setBandWidthLimit");
     void update() __asm__("cStreamMan_update");
-    bool processChunk(void* pcount_, void* pdata_) __asm__("cStreamMan_processChunk");
+    bool processChunk(int& pcount_, char*& pdata_) __asm__("cStreamMan_processChunk");
     void* decompressChunk(int dst, int srcSize, int src) __asm__("cStreamMan_decompressChunk__FPviii");
     int init(const char* name, int id) __asm__("cStreamMan_init");
 

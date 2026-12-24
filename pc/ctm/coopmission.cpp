@@ -118,7 +118,7 @@ extern "C" void* cBENewRaceInterface_getLocation();
 extern "C" void cRider_flagEventMissionSuccess(void* rider, int peak, int money);
 extern "C" void cWScriptMan_runScriptCode(void* wm, void* process, char* code);
 extern "C" void cWScriptMan_updateWorld(void* wm);
-extern "C" void cWScriptMan_addProcess1(void* self, int section, void* def, int key, int front);
+extern "C" void cWScriptMan_addProcess1(void* self, int section, void* def, int key, bool front);
 extern "C" void cProcessList_deleteAll(void* list);
 extern "C" void cPlaybackMan_purgeLocation(void* pb);
 extern "C" void cPlaybackMan_initLocation(void* pb, void* loc);
@@ -131,7 +131,7 @@ extern "C" int PcRollbackRequest(int aiTick);
 extern "C" void PcHook_career_awards(int aiIndex, int on);  // pc/ctm/coop.cpp: a career's award targets (K9)
 extern "C" void* cAudioInterface_bxAudio();
 extern "C" void cSSXAudio_PlayIconSound(void*, int, void*, float);  // (as pc/ctm/coop.cpp's chime)
-extern "C" void cSSXAudio_BigChallengeFailed(void* audio, int keep);
+extern "C" void cSSXAudio_BigChallengeFailed(void* audio, bool keep);
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 int cInput_getState(void* input, int state) __asm__("cInput_getState__FPvi");     // input/input.h (as pause.cpp)
 
@@ -1075,7 +1075,7 @@ extern "C" int PcHook_career_missions_setup(struct cWScriptMan* wm)
                 kept++;                     // (rider 1 runs it: its process stays in its bank, no second one)
                 continue;
             }
-            cWScriptMan_addProcess1(wm, i, &defs[j], (i << 16) + i, 0);
+            cWScriptMan_addProcess1(wm, i, &defs[j], (i << 16) + i, false);
         }
     }
     cPlaybackMan_initLocation(SSXApp->Game->PlaybackMan, ((tBELocationDB*)cBENewRaceInterface_getLocation())->fileName);
@@ -1312,7 +1312,7 @@ extern "C" void PcHook_career_mission_section(int section)
                 sM.bank[b].localId = 0xFFFFFFFFu;
             sM.ended[b]++;
             sC.soundOwner = b;
-            cSSXAudio_BigChallengeFailed(cAudioInterface_bxAudio(), 1);    // (its music, on its machine)
+            cSSXAudio_BigChallengeFailed(cAudioInterface_bxAudio(), true);    // (its music, on its machine)
             sC.soundOwner = -1;
             Notify(b, kNoticeEnded);
         }
@@ -1373,7 +1373,7 @@ extern "C" void PcCtmMissionLocationLeft(int rider)
     wm->LocalMissionId = 0xFFFFFFFFu;
     wm->LocalMissionCmd = kLocalMissionCmd_None;
     cWScriptMan_updateWorld(wm);
-    cSSXAudio_BigChallengeFailed(cAudioInterface_bxAudio(), 1);    // its music ended, no fail sound (its machine)
+    cSSXAudio_BigChallengeFailed(cAudioInterface_bxAudio(), true);    // its music ended, no fail sound (its machine)
     SwitchTo(was);
     sM.ended[rider]++;
     if (First())

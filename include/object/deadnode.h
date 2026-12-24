@@ -46,7 +46,7 @@ struct cDeadNode : public cInstanceNode {
     cDeadNode(tInstanceRecord* pInst) __asm__("cDeadNode_cDeadNode");
     virtual ~cDeadNode();   // g++'s own symbol _$_9cDeadNode (the retail label renamed)
     virtual void loseFocus() __asm__("cDeadNode_loseFocus__FPv");
-    virtual void expire(int) __asm__("cDeadNode_expire__FPv");
+    virtual void expire(bool) __asm__("cDeadNode_expire__FPv");
     virtual void signal(int, float) __asm__("cDeadNode_signal__FPv");
 };
 

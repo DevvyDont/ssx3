@@ -109,7 +109,7 @@ public:
     virtual const char* GetDisplayModeName(int mode);
     virtual int GetNumDisplayModes();
     virtual void SetDTV(bool enable);
-    virtual bool GetDTV();
+    virtual bool GetDTV() const;
     virtual unsigned int GetScreenWidth();
     virtual unsigned int GetScreenHeight();
     virtual void SetScreenOffset(int xoffset, int yoffset);
@@ -180,15 +180,15 @@ public:
     // render state
     virtual void SetActiveDrawState(const sDrawState& drawState);
     virtual void ForceActiveDrawState(const sDrawState& drawState);
-    virtual const sDrawState* ActiveDrawState();
+    virtual const sDrawState* ActiveDrawState() const;
     virtual void SetActiveTexture(int texId, unsigned int contextId);
     virtual void ClearProjTextures();
     virtual void AddProjectiveTexture(const t4Vector& pos, const t4Matrix& clipMat, const t4Matrix& projMat,
                                       float intensity, int texId);
     virtual void SetLightMats(void* lightMats);
-    virtual void SetIrradiance(const tIrradianceInfo& irradiance, int ignored);
+    virtual void SetIrradiance(const tIrradianceInfo& irradiance, bool ignored);
     virtual void* GetIrradiance();
-    virtual void SetShinyBoarder(int state);
+    virtual void SetShinyBoarder(bool state);
     virtual void SetLensFXCallBack(void* callback, void* param);
 
     // drawing

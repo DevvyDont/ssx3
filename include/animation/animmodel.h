@@ -124,7 +124,7 @@ struct cAnimModel {
     int getBoneSkelIndex(int idx, const char* name) __asm__("cAnimModel_getBoneSkelIndex");
     ulong getGraftMask(int idx, char* names) __asm__("cAnimModel_getGraftMask");
     void setModelPartVariant(int i, int variant) __asm__("cAnimModel_setModelPartVariant");
-    void render(int lod, int x, int y) __asm__("cAnimModel_render");
+    void render(int lod, bool x, int y) __asm__("cAnimModel_render");
     void rendershadow(int lod, int x, int y) __asm__("cAnimModel_rendershadow");
     void readFromReplayFrame(cBxReplayFrame* data) __asm__("cAnimModel_readFromReplayFrame");
     void setScale(float lengthScale, float widthScale) __asm__("cAnimModel_setScale");

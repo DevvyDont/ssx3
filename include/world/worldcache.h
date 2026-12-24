@@ -110,8 +110,8 @@ struct cWorldBlockAllocator {
 
     // Methods bound to their retail symbols by asm labels.
     void* getFreeBlock() __asm__("cWorldBlockAllocator_getFreeBlock__FPv");
-    void releaseBlock(void* vitem) __asm__("cWorldBlockAllocator_releaseBlock__FPvT0");
-    void init(int count, int blockSize) __asm__("cWorldBlockAllocator_init");
+    void releaseBlock(tWorldMemBlock* vitem) __asm__("cWorldBlockAllocator_releaseBlock__FPvT0");
+    void init(unsigned int count, unsigned int blockSize) __asm__("cWorldBlockAllocator_init");
 
     // Destructor: g++ 2.95 names its symbol itself (_$_<n>cX).
     ~cWorldBlockAllocator();
@@ -165,8 +165,8 @@ struct cWorldMemoryMan {
                                     //       [R] ctor zeroes 64; [U] activate/deactivateSectionMem, allocate
 
     // Methods bound to their retail symbols by asm labels.
-    void activateSectionMem(int index, int section) __asm__("cWorldMemoryMan_activateSectionMem");
-    void deactivateSectionMem(int i) __asm__("cWorldMemoryMan_deactivateSectionMem");
+    void activateSectionMem(unsigned int index, int section) __asm__("cWorldMemoryMan_activateSectionMem");
+    void deactivateSectionMem(unsigned int i) __asm__("cWorldMemoryMan_deactivateSectionMem");
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     ~cWorldMemoryMan();
@@ -374,28 +374,28 @@ struct cWorldCache {
     // Methods bound to their retail symbols by asm labels.
     void purge() __asm__("cWorldCache_purge");
     void reset() __asm__("cWorldCache_reset");
-    void activateSectionMem(int i, int section) __asm__("cWorldCache_activateSectionMem");
-    void deactivateSectionMem(int i) __asm__("cWorldCache_deactivateSectionMem");
+    void activateSectionMem(unsigned int i, int section) __asm__("cWorldCache_activateSectionMem");
+    void deactivateSectionMem(unsigned int i) __asm__("cWorldCache_deactivateSectionMem");
     void update() __asm__("cWorldCache_update");
     void initPageMap() __asm__("cWorldCache_initPageMap");
     void resetPageMap() __asm__("cWorldCache_resetPageMap");
-    void touchPage(int i, float priority) __asm__("cWorldCache_touchPage");
-    void flushPage(int i) __asm__("cWorldCache_flushPage");
-    void setPageLock(int hullPage, int lock) __asm__("cWorldCache_setPageLock");
+    void touchPage(unsigned int i, float priority) __asm__("cWorldCache_touchPage");
+    void flushPage(unsigned int i) __asm__("cWorldCache_flushPage");
+    void setPageLock(unsigned int hullPage, bool lock) __asm__("cWorldCache_setPageLock");
     int isPageLocked(int hullPage) __asm__("cWorldCache_isPageLocked");
-    void purgePage(int cell) __asm__("cWorldCache_purgePage");
-    bool isPageLoaded(int uiHullPage) __asm__("cWorldCache_isPageLoaded");
-    bool isPageEmpty(int uiHullPage) __asm__("cWorldCache_isPageEmpty");
-    void signalPageLoadComplete(int uiHullPage) __asm__("cWorldCache_signalPageLoadComplete");
+    void purgePage(unsigned int cell) __asm__("cWorldCache_purgePage");
+    bool isPageLoaded(unsigned int uiHullPage) __asm__("cWorldCache_isPageLoaded");
+    bool isPageEmpty(unsigned int uiHullPage) __asm__("cWorldCache_isPageEmpty");
+    void signalPageLoadComplete(unsigned int uiHullPage) __asm__("cWorldCache_signalPageLoadComplete");
     void updatePages() __asm__("cWorldCache_updatePages");
     void flushInActivePages() __asm__("cWorldCache_flushInActivePages");
     void flushOnePage() __asm__("cWorldCache_flushOnePage");
-    void* addBxStreamDataTest(int slot, int type, unsigned int key, int size)
+    void* addBxStreamDataTest(unsigned int slot, eBxStreamDataType type, unsigned int key, unsigned int size)
         __asm__("cWorldCache_addBxStreamDataTest");
     void addBxStreamDataSubmit(int group, int id, unsigned int key, void* chunk)
         __asm__("cWorldCache_addBxStreamDataSubmit");
-    void removeBxStreamData(int cell, int type, tResourceID key) __asm__("cWorldCache_removeBxStreamData");
-    void activateSectionPatches(int idx) __asm__("cWorldCache_activateSectionPatches");
+    void removeBxStreamData(unsigned int cell, int type, tResourceID key) __asm__("cWorldCache_removeBxStreamData");
+    void activateSectionPatches(unsigned int idx) __asm__("cWorldCache_activateSectionPatches");
     int init(const char* name, Nash* pNash) __asm__("cWorldCache_init");
 
     // The instance record @p RID names, 0 when its section or the record is not loaded.

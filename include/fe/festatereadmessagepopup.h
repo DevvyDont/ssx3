@@ -105,7 +105,7 @@ struct cFEStateReadMessagePopup : public cFEStateNet {
     virtual bool onLoseTransition() __asm__("cFEStateReadMessagePopup_onLoseTransition__FPv");
     virtual void onUpdate() __asm__("cFEStateReadMessagePopup_onUpdate__FPv");
     virtual void onWidgetCreate(cUIThing*) __asm__("cFEStateReadMessagePopup_onWidgetCreate__FPv");
-    virtual bool onGainTransition(int) __asm__("cFEStateReadMessagePopup_onGainTransition");
+    virtual bool onGainTransition(bool) __asm__("cFEStateReadMessagePopup_onGainTransition");
     int onNetEvent(int msg, void* data) __asm__("cFEStateReadMessagePopup_onNetEvent");
     void addMessage(void* item) __asm__("cFEStateReadMessagePopup_addMessage");
     void addOwnReply(const char* name) __asm__("cFEStateReadMessagePopup_addOwnReply");

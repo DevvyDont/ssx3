@@ -43,7 +43,7 @@ struct cFEStateUberTrick : public cFEState {
     virtual ~cFEStateUberTrick();   // g++'s own symbol _$_17cFEStateUberTrick (the retail label renamed)
     virtual void onCreateScreen() __asm__("cFEStateUberTrick_onCreateScreen");
     virtual void onDestroyScreen() __asm__("cFEStateUberTrick_onDestroyScreen");
-    virtual bool onGainTransition(int on) __asm__("cFEStateUberTrick_onGainTransition");
+    virtual bool onGainTransition(bool on) __asm__("cFEStateUberTrick_onGainTransition");
     virtual void onUpdate() __asm__("cFEStateUberTrick_onUpdate");
     virtual void onWidgetCreate(cUIThing* widget) __asm__("cFEStateUberTrick_onWidgetCreate");
     virtual void onPopupEvent(cUIState* item, unsigned int msg) __asm__("cFEStateUberTrick_onPopupEvent");

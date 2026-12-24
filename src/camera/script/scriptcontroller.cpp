@@ -147,7 +147,7 @@ void cScriptCameraController::addCamera(cScriptObjCamera* cam)
     }
     ctl->setScriptObj(cam);
     cam->mpCameraAlgorithm = ctl;
-    addAlgorithm(ctl, 1);
+    addAlgorithm(ctl, true);
     IsActive = 1;
 }
 #endif
@@ -194,9 +194,9 @@ INCLUDE_ASM("camera/script/scriptcontroller", cScriptCameraController_addAlgorit
  * @param algo  the camera algorithm to add
  * @param deleteAlgorithmOnDestruction  nonzero if removing the node should also destroy the algorithm (On Tour)
  */
-void cScriptCameraController::addAlgorithm(void* algo, int deleteAlgorithmOnDestruction)
+void cScriptCameraController::addAlgorithm(cCameraAlgorithm* algo, bool deleteAlgorithmOnDestruction)
 {
-    AlgorithmList->insert((cCameraAlgorithm*)algo, deleteAlgorithmOnDestruction, 1.0f);
+    AlgorithmList->insert(algo, 1.0f, deleteAlgorithmOnDestruction);
 }
 #endif
 

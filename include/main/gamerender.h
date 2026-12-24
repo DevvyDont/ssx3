@@ -122,11 +122,12 @@ struct FrustumIntersector {
     void AddAllInstancesCrossing(CellClipT* list, int count) __asm__("FrustumIntersector_AddAllInstancesCrossing");
     void AddAllPatchesCrossing(CellClipT* list, int count) __asm__("FrustumIntersector_AddAllPatchesCrossing");
     void AddAllTypedCrossing(CellClipT* items, int n) __asm__("FrustumIntersector_AddAllTypedCrossing");
-    void AddAllInstancesInside(void* list_, int count) __asm__("FrustumIntersector_AddAllInstancesInside");
-    void AddAllPatchesInside(void* list_, int count) __asm__("FrustumIntersector_AddAllPatchesInside");
+    void AddAllInstancesInside(CellClipT* list_, int count) __asm__("FrustumIntersector_AddAllInstancesInside");
+    void AddAllPatchesInside(CellClipT* list_, int count) __asm__("FrustumIntersector_AddAllPatchesInside");
     void AddAllTypedInside(CellClipT* list, int count) __asm__("FrustumIntersector_AddAllTypedInside");
-    void crossingpatch(void *vnode, int frustum) __asm__("FrustumIntersector_crossingpatch");
-    void crossingfogvolume(tParticleInstanceRecord* obj, int frustum) __asm__("FrustumIntersector_crossingfogvolume");
+    void crossingpatch(void *vnode, unsigned int frustum) __asm__("FrustumIntersector_crossingpatch");
+    void crossingfogvolume(tParticleInstanceRecord* obj, unsigned int frustum)
+        __asm__("FrustumIntersector_crossingfogvolume");
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     FrustumIntersector(cBXNash* nash, cOcclusionMan* occlusionMan, const tBoundBox* cameraBox, cWorld* world)
