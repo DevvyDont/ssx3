@@ -144,6 +144,9 @@ struct cAnimSequence {
     void setEndTriggers() __asm__("cAnimSequence_setEndTriggers");
     int updateSubAnim(int i, float dt) __asm__("cAnimSequence_updateSubAnim");
     bool updateWeight(float dt) __asm__("cAnimSequence_updateWeight");
+    void setWeight(float weight) { TargetWeight = weight; CurrentWeight = weight; }
+    bool isEventSet(int event) { return Events.isSet1(event); }
+    bool isEventJustSet(int event) { return Events.isSet1(event) && Events.isJustChanged(event); }
     void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cAnimSequence_writeToReplayFrame");
 
     // [O] cAnimSequence(int sequenceID); [R] cAnimSequencer_newSequence calls it out of line. The default one is the
