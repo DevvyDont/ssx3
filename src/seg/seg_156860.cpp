@@ -80,7 +80,6 @@ INCLUDE_ASM("seg/seg_156860", cCommSystem_cCommSystem);
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" void ccs_6448(void *, int, int) __asm__("MEM_fill");
 extern "C" void ccs_3B18(void *) __asm__("NetConnStartup");
-extern char str_Comm_pool[];
 extern char str_www_ea_com[];
 /**
  * Constructs the comm system: its message-element pool, the channel slot and an idle net connection.
@@ -96,7 +95,7 @@ cCommSystem::cCommSystem()
     int i;
     MUTEX_create(mCommMsgAllocMutex);
     ccs_6448(mChannels, 0, 4);
-    mPool = (tCommMsgElem *)operator_new(0xFC00, str_Comm_pool, 0x20000000, 0);
+    mPool = (tCommMsgElem *)operator_new(0xFC00, "Comm pool", 0x20000000, 0);
     ccs_6448(mPool, 0, 0xFC00);
     mFree = mPool;
     for (k = 0; k < 255; k++) {
@@ -696,7 +695,6 @@ INCLUDE_ASM("seg/seg_156860", DNASMan_start);
 #ifdef SKIP_ASM
 extern "C" int ASYNCFILE_loadat(int *, void *, int);
 extern int str_OVERLAY_DAT[];
-extern int str_ElfData[];
 
 /**
  * Starts a DNAS authentication: begins loading its program file.
@@ -712,7 +710,7 @@ void DNASMan::start(int authMode)
     CancelRequest = 0;
     AuthError = 0;
     State = 1;
-    void *mem = operator_new(0x195000, (const char*)str_ElfData, 0x04000100, 0);
+    void *mem = operator_new(0x195000, "ElfData", 0x04000100, 0);
     ElfData = (char*)mem;
     FileHandle = ASYNCFILE_loadat(str_OVERLAY_DAT, mem, 0x195000);
 }
@@ -1272,8 +1270,6 @@ float cDSockChannel::getLatency() const
 //100%
 INCLUDE_ASM("seg/seg_156860", RpcAlloc);
 #ifdef SKIP_ASM
-extern char str_RpcAlloc[];
-
 /**
  * Allocates a buffer for the SIF RPC layer.
  *
@@ -1283,7 +1279,7 @@ extern char str_RpcAlloc[];
  * @return the new buffer
  */
 extern "C" void *RpcAlloc(unsigned int size) {
-    return operator_new(size, str_RpcAlloc, 0x20000000, 0);
+    return operator_new(size, "RpcAlloc", 0x20000000, 0);
 }
 #endif
 
@@ -2288,8 +2284,6 @@ extern "C" bool cGameComm_getQueuedChat(int gameComm, int data, int maxSize) {
 //100%
 INCLUDE_ASM("seg/seg_156860", cGameComm_allocPacket);
 #ifdef SKIP_ASM
-extern char str_tGameCommPacket[];
-
 /**
  * Allocates a 0xF0-byte game packet ("tGameCommPacket", cMemMan_alloc).
  *
@@ -2298,7 +2292,7 @@ extern char str_tGameCommPacket[];
  * @return the packet
  */
 void* cGameComm::allocPacket() {
-    return cMemMan_alloc(0xF0, str_tGameCommPacket, 0x20000000, 0);
+    return cMemMan_alloc(0xF0, "tGameCommPacket", 0x20000000, 0);
 }
 #endif
 
@@ -3149,8 +3143,6 @@ extern "C" cGameConnMan* lobbyman_getGameConnMan(void) {
 //100%
 INCLUDE_ASM("seg/seg_156860", lobbyman_alloc);
 #ifdef SKIP_ASM
-extern char str_Lobby_b[];
-
 /**
  * Allocates a block for the lobby code (operator new with the name "Lobby" and type 0x20000000).
  *
@@ -3160,7 +3152,7 @@ extern char str_Lobby_b[];
  * @return the block
  */
 extern "C" void *lobbyman_alloc(unsigned int size) {
-    return operator_new(size, str_Lobby_b, 0x20000000, 0);
+    return operator_new(size, "Lobby", 0x20000000, 0);
 }
 #endif
 

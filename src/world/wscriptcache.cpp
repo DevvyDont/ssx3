@@ -168,7 +168,6 @@ cWScriptCacheEntry::~cWScriptCacheEntry()
 INCLUDE_ASM("world/wscriptcache", cWScriptCacheEntry_update);
 #ifdef SKIP_ASM
 extern "C" void unpack_CAD0(void *, void *) __asm__("unpack");
-extern char str_WScriptFile[];
 /**
  * Finishes a script file load: once the entry is loading (state 1) and its async file reports status 1, takes the data,
  * unpacks or copies it into a new "WScriptFile" buffer (mpScriptHeader) and sets kWSCacheState_Loaded.
@@ -189,11 +188,11 @@ extern "C" void cWScriptCacheEntry_update(void *self_) {
             if (size > 0) {
                 int unpackedSize = unpacksizez((unsigned char*)data);
                 if (unpackedSize > 0) {
-                    void* buffer = operator_new(unpackedSize, str_WScriptFile, 0x20000000, 0);
+                    void* buffer = operator_new(unpackedSize, "WScriptFile", 0x20000000, 0);
                     self->mpScriptHeader = (tScriptFileHeader*)buffer;
                     unpack_CAD0(data, buffer);
                 } else {
-                    void* buffer = operator_new(size, str_WScriptFile, 0x20000000, 0);
+                    void* buffer = operator_new(size, "WScriptFile", 0x20000000, 0);
                     self->mpScriptHeader = (tScriptFileHeader*)buffer;
                     MEM_copy(buffer, data, size);
                 }

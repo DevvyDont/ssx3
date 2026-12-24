@@ -26,7 +26,6 @@
 //100%
 INCLUDE_ASM("bx/ps2main", systemInit);
 #ifdef SKIP_ASM
-extern char str_cd[];
 extern "C" void cMemMan_initialize(char* heap, int size);
 extern "C" int FILESYS_getopts(void* cfg);
 extern "C" void CDVD_checkFailedRead(void);
@@ -92,7 +91,7 @@ extern "C" void systemInit(void)
     ASYNCFILE_init(0x10, 0);
     SYNCTASK_del_view(CDVD_checkFailedRead);
     SYNCTASK_add_view(cd_recoverReadError, 0, 0);
-    FILESYS_setcurrentpath(str_cd);
+    FILESYS_setcurrentpath("cd:");
 }
 #endif
 

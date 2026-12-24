@@ -150,7 +150,6 @@ extern "C" void* cMCOverlayManager_SetAction(cMCOverlayManager* self, int mode);
 // PORT: callers pass more args than the unit's declarations of these take.
 extern "C" void cMCOverlayManager_getFileName_r(void* self, int mode, void* buf, int size) __asm__("cMCOverlayManager_getFileName");
 extern "C" void sprintf1_v(void* dst, void* fmt, ...) __asm__("sprintf1");
-extern char str_pct_s_pct_s_e[];
 
 
 /**
@@ -190,7 +189,7 @@ void cMCOverlayManager::readSetFileType(tMCFileType mode)
         cMemCard* memCard = mpMemCard;
         memCard->SetDataSize(fileSize);
     }
-    strcpy3((unsigned short*)fmt, str_pct_s_pct_s_e);
+    strcpy3((unsigned short*)fmt, "%s-%s*");
     cMCOverlayManager::getProductCode(desc, 0x200);
     cMCOverlayManager_getFileName_r(this, mFileType, name, 0x100);
     sprintf1_v(&mMatch[0], fmt, desc, name);
@@ -293,7 +292,7 @@ void cMCOverlayManager::writeSetFileType(tMCFileType mode, int profileId)
         cMemCard* memCard = mpMemCard;
         memCard->SetDataSize(fileSize);
     }
-    strcpy3((unsigned short*)fmt, str_pct_s_pct_s_e);
+    strcpy3((unsigned short*)fmt, "%s-%s*");
     cMCOverlayManager::getProductCode(desc, 0x200);
     cMCOverlayManager_getFileName_r(this, mFileType, name, 0x100);
     sprintf1_v(&mMatch[0], fmt, desc, name);
@@ -335,7 +334,6 @@ INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_GetTitleString);
 #ifdef SKIP_ASM
 // PORT: callers pass more args than the unit's declarations of these take.
 extern "C" void* strcpy1(void* dst, void* src);
-extern char str_pct_spct_d_b[];
 
 
 /**
@@ -354,7 +352,7 @@ void cMCOverlayManager::GetTitleString(int n, char* dst)
     char fmt[0x200];
     switch (mFileType) {
     case kMCFileType_Replay:
-        strcpy3((unsigned short*)fmt, str_pct_spct_d_b);
+        strcpy3((unsigned short*)fmt, "%s%d");
         cMCOverlayManager_getFileName_r(this, mFileType, name, 0x80);
         sprintf1_v(dst, fmt, name, n + 1);
         break;
@@ -364,7 +362,7 @@ void cMCOverlayManager::GetTitleString(int n, char* dst)
         break;
     }
     case kMCFileType_Profile:
-        strcpy3((unsigned short*)fmt, str_pct_spct_d_b);
+        strcpy3((unsigned short*)fmt, "%s%d");
         cMCOverlayManager_getFileName_r(this, mFileType, name, 0x80);
         sprintf1_v(dst, fmt, name, n + 1);
         break;
@@ -2854,7 +2852,6 @@ INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_SettingsWriteStart);
 #ifdef SKIP_ASM
 extern "C" int cBESaveInterface_generateSaveGame(void* iface);
 // PORT: callers pass more args than the unit's declarations of these take.
-extern char str_pct_s_pct_spct_04d_b[];
 
 /**
  * Saves the game settings: sets cMCOverlayManager::mSaveInProgress, generates the save data
@@ -2870,7 +2867,7 @@ void cMCOverlayManager::SettingsWriteStart()
     cMCOverlayManager::mSaveInProgress = 1;
     int saveData = cBESaveInterface_generateSaveGame(cBE::getBE()->getInterface(5));
     int saveSize = cBESaveInterface::getSaveGameSize();
-    strcpy3((unsigned short*)fmt, str_pct_s_pct_spct_04d_b);
+    strcpy3((unsigned short*)fmt, "%s-%s%04d");
     cMCOverlayManager_getFileName_r(this, 2, name, 130);
     cMCOverlayManager::getProductCode(desc, 0x200);
     sprintf1_v(text, fmt, desc, name, mFileCursor + 1);
@@ -3119,8 +3116,6 @@ void cMCOverlayManager::GetDeviceDisplayString(int idx, char* dst)
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_GetDeviceFreeString);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-extern char str_Free[];
-extern char str_pct_d_pct_s[];
 
 /**
  * Prints device @p i's free space as "<iFreeSpace> Free" (str_pct_d_pct_s with str_Free, both widened) into @p out,
@@ -3135,8 +3130,8 @@ void cMCOverlayManager::GetDeviceFreeString(int i, void* out)
         && mDevices[i].bCorrectEncoding != 0) {
         char name[0x200];
         char path[0x200];
-        strcpy3((unsigned short*)name, str_Free);
-        strcpy3((unsigned short*)path, str_pct_d_pct_s);
+        strcpy3((unsigned short*)name, "Free");
+        strcpy3((unsigned short*)path, "%d %s");
         sprintf1_v(out, path, mDevices[i].iFreeSpace, name);
     }
 }
@@ -3160,8 +3155,6 @@ int cMCOverlayManager::GetFreeSpace(int device)
 //100%
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_GetDeviceTotalString);
 #ifdef SKIP_ASM
-extern char str_Total[];
-
 /**
  * Writes a device's total space as "<total> Total" into a 16-bit string, when the device is usable.
  *
@@ -3177,8 +3170,8 @@ void cMCOverlayManager::GetDeviceTotalString(int idx, unsigned short* dst)
     unsigned short fmt[256];
     if (mDevices[idx].bPluggedIn == 0) return;
     if (mDevices[idx].bValid && mDevices[idx].bFormatted && mDevices[idx].bCorrectEncoding) {
-        strcpy3(str, str_Total);
-        strcpy3(fmt, str_pct_d_pct_s);
+        strcpy3(str, "Total");
+        strcpy3(fmt, "%d %s");
         sprintf1_v(dst, fmt, mDevices[idx].iTotalSpace, str);
     }
 }
@@ -3316,8 +3309,6 @@ int cMCOverlayManager::updateDeviceStateMonitor()
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_getFileName);
 #ifdef SKIP_ASM
 extern char str_REP[];
-extern char str_GAM[];
-extern char str_SET[];
 
 /**
  * Writes the three-letter name of file type @p mode, widened to 16 bits, into @p buf: "REP" (kMCFileType_Replay),
@@ -3333,10 +3324,10 @@ void cMCOverlayManager::getFileName(int mode, void* buf)
         strcpy3((unsigned short*)buf, str_REP);
         break;
     case kMCFileType_Profile:
-        strcpy3((unsigned short*)buf, str_GAM);
+        strcpy3((unsigned short*)buf, "GAM");
         break;
     case kMCFileType_Settings:
-        strcpy3((unsigned short*)buf, str_SET);
+        strcpy3((unsigned short*)buf, "SET");
         break;
     }
 }
@@ -3359,7 +3350,6 @@ extern "C" int func_00241DC0(void) {
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_getDeviceNumberString);
 #ifdef SKIP_ASM
 extern "C" void sprintf1(void* dst, void* src, int n);
-extern char str_pct_d_g[];
 
 /**
  * Writes a device's number for display ("1", "2", ...) as a wide string.
@@ -3370,7 +3360,7 @@ extern char str_pct_d_g[];
 void cMCOverlayManager::getDeviceNumberString(void* dst, int n)
 {
     unsigned short buf[256];
-    strcpy3(buf, str_pct_d_g);
+    strcpy3(buf, "%d");
     sprintf1(dst, buf, n + 1);
 }
 #endif
@@ -3379,7 +3369,6 @@ void cMCOverlayManager::getDeviceNumberString(void* dst, int n)
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_GetMessage);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern char str_empty_t[];
 
 struct sVEntry_00241E18 {
     short delta;
@@ -3412,7 +3401,7 @@ void cMCOverlayManager::GetMessage(void* out)
 {
     unsigned short num[256];
     unsigned short num2[256];
-    strcpy3((unsigned short*)out, str_empty_t);
+    strcpy3((unsigned short*)out, "");
     getDeviceNumberString(num, mSelectedDevice);
     switch (mState) {
     case kMCOverlay_Idle: case kMCOverlay_CheckCardsWait: case kMCOverlay_CheckCards: case kMCOverlay_ReadingCard:

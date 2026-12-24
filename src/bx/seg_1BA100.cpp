@@ -2203,7 +2203,6 @@ cWorldPainterSection::~cWorldPainterSection()
 INCLUDE_ASM("bx/seg_1BA100", cWorldPainterSection_update);
 #ifdef SKIP_ASM
 extern "C" void unpack_B3F0(void* src, void* dst) __asm__("unpack");
-extern char str_WPFile[];
 /**
  * Finishes a section's file load once its async read completes (m_iState kWPSection_Loading).
  *
@@ -2224,11 +2223,11 @@ void cWorldPainterSection::update()
             if (packSize > 0) {
                 int unpackedSize = unpacksizez((unsigned char*)packData);
                 if (unpackedSize > 0) {
-                    void* header = operator_new(unpackedSize, str_WPFile, 0x20000000, 0);
+                    void* header = operator_new(unpackedSize, "WPFile", 0x20000000, 0);
                     m_pWPHeader = (tWPHeader*)header;
                     unpack_B3F0(packData, header);
                 } else {
-                    void* header = operator_new(packSize, str_WPFile, 0x20000000, 0);
+                    void* header = operator_new(packSize, "WPFile", 0x20000000, 0);
                     m_pWPHeader = (tWPHeader*)header;
                     MEM_copy(header, packData, packSize);
                 }

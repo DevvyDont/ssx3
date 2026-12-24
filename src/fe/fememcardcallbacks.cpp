@@ -1850,8 +1850,6 @@ cFEPopupConfirm::cFEPopupConfirm(cUIEngine* engine, cUIState* owner, void* ustrD
 //100%
 INCLUDE_ASM("fe/fememcardcallbacks", cFEPopupConfirm_initPopup);
 #ifdef SKIP_ASM
-extern char str_empty_d[];
-
 /**
  * Sets up a confirmation popup's info: Yes/No options, message, button count and layer, then redraws it.
  *
@@ -1889,7 +1887,7 @@ void cFEPopupConfirm::initPopup(unsigned short* ustrDisplay, int bYesOnly, int b
         displayText = (char*)&mDisplayText[0];
     } else {
         displayText = (char*)&mDisplayText[0];
-        strcpy3((unsigned short*)displayText, str_empty_d);
+        strcpy3((unsigned short*)displayText, "");
     }
     strcpy1(displayText, str);
     if (bNoButtons) {

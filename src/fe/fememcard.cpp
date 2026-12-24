@@ -602,7 +602,6 @@ void cFEStateMemCard::displayStatus()
 //100%
 INCLUDE_ASM("fe/fememcard", cFEStateMemCard_startProfileRead);
 #ifdef SKIP_ASM
-extern char str_pct_s_pct_s_c[];
 // PORT: callers pass more args than the unit's declarations of these take.
 extern "C" void cMCOverlayManager_getFileName_r(void* self, int mode, void* buf, int size) __asm__("cMCOverlayManager_getFileName");
 extern "C" void cUIThing_playAnimation(void* obj, void* anim, int a, int b, int c);
@@ -642,7 +641,7 @@ void cFEStateMemCard::startProfileRead()
     memCardState->mType = 0;
     mp->SetState(53);
     cMCOverlayManager_getFileName_r(mp, 1, name, 20);
-    strcpy3(fmt, str_pct_s_pct_s_c);
+    strcpy3(fmt, "%s-%s*");
     cMCOverlayManager::getProductCode((char*)desc, 0x10);
     sprintf1(cFEStateMemCard_mInstance_86F90->mFileName, fmt, desc, name);
     ((cFEMemCard*)cFEStateMemCard_mInstance)->SetLoadPressed(true);

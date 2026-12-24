@@ -405,7 +405,6 @@ extern "C" void bxIop_rebootWithDnasImage(void* self)
 INCLUDE_ASM("seg/seg_21A1C0", bxIop_powerOffThread);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern char str_dev9x[];
 
 /**
  * Runs a worker thread that, on each semaphore signal, sends the "dev9x" request 0x4402 and then calls sceCdPowerOff
@@ -423,7 +422,7 @@ extern "C" void bxIop_powerOffThread(int sema)
 {
     for (;;) {
         WaitSema(sema);
-        while (sceDevctl(str_dev9x, 17410, 0, 0, 0, 0) < 0)
+        while (sceDevctl("dev9x:", 17410, 0, 0, 0, 0) < 0)
             ;
         int status = 0;
         while (sceCdPowerOff(&status) == 0 || status != 0)
@@ -479,8 +478,6 @@ struct sSemaParam_9930 {
     unsigned int option;
 };
 
-extern char str_dev9[];
-
 /**
  * Sets up a semaphore, a worker thread running bxIop_powerOffThread and a callback (bxIop_onPowerOff) that wakes it.
  *
@@ -493,7 +490,7 @@ extern "C" void bxIop_installPowerOffHandler(void)
 {
     sThreadParam_9930 tp;
     sSemaParam_9930 sema;
-    if (sceSifSearchModuleByName(str_dev9) >= 0) {
+    if (sceSifSearchModuleByName("dev9") >= 0) {
         sema.initCount = 0;
         sema.maxCount = 1;
         sema.option = 0;

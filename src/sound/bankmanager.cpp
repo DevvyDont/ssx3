@@ -1037,8 +1037,6 @@ have:
 //100%
 INCLUDE_ASM("sound/bankmanager", cSSXAudio_PlayPkTransSong);
 #ifdef SKIP_ASM
-extern char str_pktrans[];
-
 struct sBmVtCD48 {
     short delta;
     short index;
@@ -1057,7 +1055,7 @@ typedef void (*tBmLoadCD48)(void*, void*, int, void*, int);
 void cSSXAudio::PlayPkTransSong()
 {
     cMusicSys* mon = this;
-    mon->PlaySong(str_pktrans, 0xC, GetCurrAppliedVolumePtr(1, 0), 1);
+    mon->PlaySong("pktrans", 0xC, GetCurrAppliedVolumePtr(1, 0), 1);
     mon->SetSongTag(kSONGTAG_PkTrans);
     SetMusicState(1);
     mon->SetVolume(0x7F);
@@ -1068,7 +1066,6 @@ void cSSXAudio::PlayPkTransSong()
 INCLUDE_ASM("sound/bankmanager", cSSXAudio_PlayCharTune);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern char str_chartune[];
 
 struct sRace_28CDF8 {
     int mode;          // cGameModeMan::iHeatNum
@@ -1121,7 +1118,7 @@ void cSSXAudio::PlayCharTune()
     }
     cMusicSys* mon = this;
     mSavedSongNum = mCurrentSongNum;
-    mon->PlaySong(str_chartune, 0xC, GetCurrAppliedVolumePtr(1, 0), 0);
+    mon->PlaySong("chartune", 0xC, GetCurrAppliedVolumePtr(1, 0), 0);
     mon->SetSongTag(kSONGTAG_CharTune);
     SetMusicState(track);
     mon->SetHoldEvents(1);
@@ -2134,7 +2131,7 @@ void cSSXAudio::HandleMusicEvent(int id, int transportCall)
                     if (IsScriptedDJLinePlaying() == 0) {
                         PurgeInstance(0);
                     }
-                    mon2->PlaySong(str_pktrans, 0xC, GetCurrAppliedVolumePtr(1, 0), 1);
+                    mon2->PlaySong("pktrans", 0xC, GetCurrAppliedVolumePtr(1, 0), 1);
                     mon2->SetSongTag(kSONGTAG_PkTrans);
                     if (GetLocationPeakBit(mTransportTrack) == kPEAKBIT_Peak2) {
                         SetMusicState(2);
@@ -2683,8 +2680,6 @@ void cSSXAudio::StopSong()
 //100%
 INCLUDE_ASM("sound/bankmanager", cSSXAudio_PlayCharSelSong);
 #ifdef SKIP_ASM
-extern char str_charsel[];
-
 struct sBmVtFC58 {
     short delta;
     short index;
@@ -2702,7 +2697,7 @@ typedef void (*tBmLoadFC58)(void*, void*, int, void*, int);
 void cSSXAudio::PlayCharSelSong()
 {
     cMusicSys* mon = this;
-    mon->PlaySong(str_charsel, 0xC, GetCurrAppliedVolumePtr(1, 0), 1);
+    mon->PlaySong("charsel", 0xC, GetCurrAppliedVolumePtr(1, 0), 1);
     mon->SetSongTag(kSONGTAG_CharSel);
     SetMusicState(mFrontEndMusicMode);
 }

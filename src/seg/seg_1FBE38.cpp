@@ -152,10 +152,6 @@ static inline void setArgField(void* field, const luno_cLunoCArg* arg, int field
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", checkActiveNode);
 #ifdef SKIP_ASM
-extern char str_cParticleNode_AE38[] __asm__("str_cParticleNode");
-extern char str_cMeshAnim_AE38[] __asm__("str_cMeshAnim");
-extern char str_cDebounce_AE38[] __asm__("str_cDebounce");
-extern char str_cDeadFade_AE38[] __asm__("str_cDeadFade");
 extern "C" void cParticleNode_cParticleNode1_AE38(void*, int, void*, void*, void*) __asm__("cParticleNode_cParticleNode1");
 extern "C" void cMeshAnimNode_cMeshAnimNode1_AE38(void*, int, void*, void*, tCollideInfo*, void*)
     __asm__("cMeshAnimNode_cMeshAnimNode1");
@@ -186,20 +182,20 @@ extern "C" int checkActiveNode(void *node, int type, void *buf) {
     switch (type) {
     case ATYPE_PARTICLE:
         inst->m_pActiveNode = 0;
-        cParticleNode_cParticleNode1_AE38(cMemMan_alloc(44, str_cParticleNode_AE38, 0x20000000, 0), 1, inst, buf, n);
+        cParticleNode_cParticleNode1_AE38(cMemMan_alloc(44, "cParticleNode", 0x20000000, 0), 1, inst, buf, n);
         return -1;
     case ATYPE_MESHANIM:
         inst->m_pActiveNode = 0;
-        cMeshAnimNode_cMeshAnimNode1_AE38(cMemMan_alloc(1728, str_cMeshAnim_AE38, 0x20000000, 0), 1, inst, buf,
+        cMeshAnimNode_cMeshAnimNode1_AE38(cMemMan_alloc(1728, "cMeshAnim", 0x20000000, 0), 1, inst, buf,
                                           cWScriptMan_TheWScriptMan->CollideInfo, n);
         return -1;
     case ATYPE_DEBOUNCE:
         inst->m_pActiveNode = 0;
-        cDebounceNode_cDebounceNode1_AE38(cMemMan_alloc(52, str_cDebounce_AE38, 0x20000000, 0), 1, inst, buf, n);
+        cDebounceNode_cDebounceNode1_AE38(cMemMan_alloc(52, "cDebounce", 0x20000000, 0), 1, inst, buf, n);
         return -1;
     case ATYPE_DEADFADE:
         inst->m_pActiveNode = 0;
-        cDeadFadeNode_cDeadFadeNode_AE38(cMemMan_alloc(0x3C, str_cDeadFade_AE38, 0x20000000, 0), 1, inst, buf, n);
+        cDeadFadeNode_cDeadFadeNode_AE38(cMemMan_alloc(0x3C, "cDeadFade", 0x20000000, 0), 1, inst, buf, n);
         return -1;
     }
     delete n;
@@ -468,7 +464,6 @@ INCLUDE_ASM("seg/seg_1FBE38", MakeConveyorFunc);
 static inline tInstanceRecord *refToPtr_B6B8(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_B6B8(unsigned i) { if (i == 0) return 0; return refToPtr_B6B8(i); }
 extern "C" void cConveyorNode_cConveyorNode_B6B8(void*, int, void*, void*) __asm__("cConveyorNode_cConveyorNode");
-extern char str_Conveyor_b_B6B8[] __asm__("str_Conveyor_b");
 extern t3Vector luno_gLunoNil_B6B8 __asm__("luno_gLunoNil");
 extern tMakeConveyorData sConveyorDefaults __asm__("D_004FB430");
 extern int MakeConveyorFunc_initFlag;
@@ -545,7 +540,7 @@ extern "C" t3Vector MakeConveyorFunc(int n, luno_cLunoCArg *params) {
     cInstanceNode *activeNode = obj->m_pActiveNode;
     if (activeNode && checkActiveNode(activeNode, ATYPE_CONVEYOR, buf))
         return luno_gLunoNil_B6B8;
-    cConveyorNode_cConveyorNode_B6B8(cMemMan_alloc(72, str_Conveyor_b_B6B8, 0x20000000, 0), 1, obj, buf);
+    cConveyorNode_cConveyorNode_B6B8(cMemMan_alloc(72, "Conveyor", 0x20000000, 0), 1, obj, buf);
     return luno_gLunoNil_B6B8;
 }
 #endif
@@ -556,7 +551,6 @@ INCLUDE_ASM("seg/seg_1FBE38", MakeCounterFunc);
 static inline tInstanceRecord *refToPtr_B8D0(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_B8D0(unsigned i) { if (i == 0) return 0; return refToPtr_B8D0(i); }
 extern "C" void cCounterNode_cCounterNode1_B8D0(void*, int, void*, void*) __asm__("cCounterNode_cCounterNode1");
-extern char str_Counter_b_B8D0[] __asm__("str_Counter_b");
 extern t3Vector luno_gLunoNil_B8D0 __asm__("luno_gLunoNil");
 extern tMakeCounterData sCounterDefaults __asm__("D_004FB468");
 extern int MakeCounterFunc_initFlag;
@@ -621,7 +615,7 @@ extern "C" t3Vector MakeCounterFunc(int n, luno_cLunoCArg *params) {
     cInstanceNode *activeNode = obj->m_pActiveNode;
     if (activeNode && checkActiveNode(activeNode, ATYPE_COUNTER, buf))
         return luno_gLunoNil_B8D0;
-    cCounterNode_cCounterNode1_B8D0(cMemMan_alloc(36, str_Counter_b_B8D0, 0x20000000, 0), 1, obj, buf);
+    cCounterNode_cCounterNode1_B8D0(cMemMan_alloc(36, "Counter", 0x20000000, 0), 1, obj, buf);
     return luno_gLunoNil_B8D0;
 }
 #endif
@@ -632,7 +626,6 @@ INCLUDE_ASM("seg/seg_1FBE38", MakeFloatingFunc);
 static inline tInstanceRecord *refToPtr_BAB0(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_BAB0(unsigned i) { if (i == 0) return 0; return refToPtr_BAB0(i); }
 extern "C" void cFloatingNode_cFloatingNode_BAB0(void*, int, void*, void*) __asm__("cFloatingNode_cFloatingNode");
-extern char str_Floating_b_BAB0[] __asm__("str_Floating_b");
 extern t3Vector luno_gLunoNil_BAB0 __asm__("luno_gLunoNil");
 extern tMakeFloatingData sFloatingDefaults __asm__("D_004FB478");
 extern int MakeFloatingFunc_initFlag;
@@ -703,7 +696,7 @@ extern "C" t3Vector MakeFloatingFunc(int n, luno_cLunoCArg *params) {
     cInstanceNode *activeNode = obj->m_pActiveNode;
     if (activeNode && checkActiveNode(activeNode, ATYPE_FLOATING, buf))
         return luno_gLunoNil_BAB0;
-    cFloatingNode_cFloatingNode_BAB0(cMemMan_alloc(0x7C, str_Floating_b_BAB0, 0x20000000, 0), 1, obj, buf);
+    cFloatingNode_cFloatingNode_BAB0(cMemMan_alloc(0x7C, "Floating", 0x20000000, 0), 1, obj, buf);
     return luno_gLunoNil_BAB0;
 }
 #endif
@@ -798,7 +791,6 @@ INCLUDE_ASM("seg/seg_1FBE38", MakeBoostFunc);
 static inline tInstanceRecord *refToPtr_BEC8(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_BEC8(unsigned i) { if (i == 0) return 0; return refToPtr_BEC8(i); }
 extern "C" void cBoostNode_cBoostNode1_BEC8(void*, int, int, void*, void*) __asm__("cBoostNode_cBoostNode1");
-extern char str_Boost_b_BEC8[] __asm__("str_Boost_b");
 extern t3Vector luno_gLunoNil_BEC8 __asm__("luno_gLunoNil");
 extern tMakeBoostData sBoostDefaults __asm__("D_004FB4C8");
 extern int MakeBoostFunc_initFlag;
@@ -871,7 +863,7 @@ extern "C" t3Vector MakeBoostFunc(int n, luno_cLunoCArg *params) {
     cInstanceNode *activeNode = obj->m_pActiveNode;
     if (activeNode && checkActiveNode(activeNode, ATYPE_BOOST, buf))
         return luno_gLunoNil_BEC8;
-    cBoostNode_cBoostNode1_BEC8(cMemMan_alloc(80, str_Boost_b_BEC8, 0x20000000, 0), 1, 8, obj, buf);
+    cBoostNode_cBoostNode1_BEC8(cMemMan_alloc(80, "Boost", 0x20000000, 0), 1, 8, obj, buf);
     return luno_gLunoNil_BEC8;
 }
 #endif
@@ -882,7 +874,6 @@ INCLUDE_ASM("seg/seg_1FBE38", MakeObjectFunc);
 static inline tInstanceRecord *refToPtr_C0D0(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_C0D0(unsigned i) { if (i == 0) return 0; return refToPtr_C0D0(i); }
 extern "C" void cObjectNode_cObjectNode_C0D0(void*, int, void*, int, bool) __asm__("cObjectNode_cObjectNode");
-extern char str_Object_b_C0D0[] __asm__("str_Object_b");
 extern t3Vector luno_gLunoNil_C0D0 __asm__("luno_gLunoNil");
 // World-script data that makes an object node (On Tour tMakeObjectData, 0x10; same offsets): the block below fills
 // it and passes Solid and ForceVisible to cObjectNode_cObjectNode.
@@ -963,7 +954,7 @@ extern "C" t3Vector MakeObjectFunc(int n, luno_cLunoCArg *params) {
     cInstanceNode *activeNode = obj->m_pActiveNode;
     if (activeNode && checkActiveNode(activeNode, ATYPE_OBJECT, buf))
         return luno_gLunoNil_C0D0;
-    cObjectNode_cObjectNode_C0D0(cMemMan_alloc(44, str_Object_b_C0D0, 0x20000000, 0), 1, obj, buf[1], buf[2] != 0);
+    cObjectNode_cObjectNode_C0D0(cMemMan_alloc(44, "Object", 0x20000000, 0), 1, obj, buf[1], buf[2] != 0);
     return luno_gLunoNil_C0D0;
 }
 #endif
@@ -973,8 +964,6 @@ INCLUDE_ASM("seg/seg_1FBE38", makeDead);
 #ifdef SKIP_ASM
 extern "C" void cDeadNode_cDeadNode(void*, void*);
 extern "C" void cRestoreNode_cRestoreNode(void*, void*);
-extern char str_DeadNode[];
-extern char str_RestoreNode[];
 
 /**
  * Applies a dead/restore request to a world instance by the request's Type.
@@ -1010,7 +999,7 @@ extern "C" void makeDead(tInstanceRecord* self, const tMakeDeadData* data) {
                 break;
             delete curNode;
         }
-        cDeadNode_cDeadNode(cMemMan_alloc(0x1C, str_DeadNode, 0x20000000, 0), self);
+        cDeadNode_cDeadNode(cMemMan_alloc(0x1C, "DeadNode", 0x20000000, 0), self);
         break;
     }
     case kMakeDead_Restore: {
@@ -1021,7 +1010,7 @@ extern "C" void makeDead(tInstanceRecord* self, const tMakeDeadData* data) {
                 break;
             delete curNode;
         }
-        cRestoreNode_cRestoreNode(cMemMan_alloc(0x1C, str_RestoreNode, 0x20000000, 0), self);
+        cRestoreNode_cRestoreNode(cMemMan_alloc(0x1C, "RestoreNode", 0x20000000, 0), self);
         break;
     }
     }
@@ -1103,7 +1092,6 @@ INCLUDE_ASM("seg/seg_1FBE38", MakeDeadFadeFunc);
 static inline tInstanceRecord *refToPtr_C5D8(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_C5D8(unsigned i) { if (i == 0) return 0; return refToPtr_C5D8(i); }
 extern "C" void cDeadFadeNode_cDeadFadeNode_C5D8(void*, int, void*, void*, int) __asm__("cDeadFadeNode_cDeadFadeNode");
-extern char str_DeadFade_b_C5D8[] __asm__("str_DeadFade_b");
 extern t3Vector luno_gLunoNil_C5D8 __asm__("luno_gLunoNil");
 extern tMakeDeadFadeData sDeadFadeDefaults __asm__("D_004FB510");
 extern int MakeDeadFadeFunc_initFlag;
@@ -1165,9 +1153,9 @@ extern "C" t3Vector MakeDeadFadeFunc(int n, luno_cLunoCArg *params) {
     if (activeNode && checkActiveNode(activeNode, ATYPE_DEADFADE, buf))
         return luno_gLunoNil_C5D8;
 #if RETAIL_VTABLES
-    cDeadFadeNode_cDeadFadeNode_C5D8(cMemMan_alloc(0x3C, str_DeadFade_b_C5D8, 0x20000000, 0), 1, obj, buf, 0);
+    cDeadFadeNode_cDeadFadeNode_C5D8(cMemMan_alloc(0x3C, "DeadFade", 0x20000000, 0), 1, obj, buf, 0);
 #else
-    new (str_DeadFade_b_C5D8, 0x20000000, 0) cDeadFadeNode(1, obj, &data, 0);
+    new ("DeadFade", 0x20000000, 0) cDeadFadeNode(1, obj, &data, 0);
 #endif /* RETAIL_VTABLES */
     return luno_gLunoNil_C5D8;
 }
@@ -1179,7 +1167,6 @@ INCLUDE_ASM("seg/seg_1FBE38", MakeDebounceFunc);
 static inline tInstanceRecord *refToPtr_C7D0(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_C7D0(unsigned i) { if (i == 0) return 0; return refToPtr_C7D0(i); }
 extern "C" void cDebounceNode_cDebounceNode1_C7D0(void*, int, void*, void*, int) __asm__("cDebounceNode_cDebounceNode1");
-extern char str_Debounce_b_C7D0[] __asm__("str_Debounce_b");
 extern t3Vector luno_gLunoNil_C7D0 __asm__("luno_gLunoNil");
 extern tMakeDebounceData sDebounceDefaults __asm__("D_004FB528");
 extern int MakeDebounceFunc_initFlag;
@@ -1243,9 +1230,9 @@ extern "C" t3Vector MakeDebounceFunc(int n, luno_cLunoCArg *params) {
     if (activeNode && checkActiveNode(activeNode, ATYPE_DEBOUNCE, buf))
         return luno_gLunoNil_C7D0;
 #if RETAIL_VTABLES
-    cDebounceNode_cDebounceNode1_C7D0(cMemMan_alloc(52, str_Debounce_b_C7D0, 0x20000000, 0), 1, obj, buf, 0);
+    cDebounceNode_cDebounceNode1_C7D0(cMemMan_alloc(52, "Debounce", 0x20000000, 0), 1, obj, buf, 0);
 #else
-    new (str_Debounce_b_C7D0, 0x20000000, 0) cDebounceNode(1, obj, &data, 0);
+    new ("Debounce", 0x20000000, 0) cDebounceNode(1, obj, &data, 0);
 #endif /* RETAIL_VTABLES */
     return luno_gLunoNil_C7D0;
 }
@@ -1257,7 +1244,6 @@ INCLUDE_ASM("seg/seg_1FBE38", MakeFlagFunc);
 static inline tInstanceRecord *refToPtr_C9C8(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_C9C8(unsigned i) { if (i == 0) return 0; return refToPtr_C9C8(i); }
 extern "C" void cFlagNode_cFlagNode1_C9C8(void*, int, void*, void*) __asm__("cFlagNode_cFlagNode1");
-extern char str_Flag_b_C9C8[] __asm__("str_Flag_b");
 extern t3Vector luno_gLunoNil_C9C8 __asm__("luno_gLunoNil");
 extern tMakeFlagData sFlagDefaults __asm__("D_004FB540");
 extern int MakeFlagFunc_initFlag;
@@ -1351,7 +1337,7 @@ extern "C" t3Vector MakeFlagFunc(int n, luno_cLunoCArg *params) {
     cInstanceNode *activeNode = obj->m_pActiveNode;
     if (activeNode && checkActiveNode(activeNode, ATYPE_FLAG, buf))
         return luno_gLunoNil_C9C8;
-    cFlagNode_cFlagNode1_C9C8(cMemMan_alloc(0x1C, str_Flag_b_C9C8, 0x20000000, 0), 1, obj, buf);
+    cFlagNode_cFlagNode1_C9C8(cMemMan_alloc(0x1C, "Flag", 0x20000000, 0), 1, obj, buf);
     return luno_gLunoNil_C9C8;
 }
 #endif
@@ -1435,7 +1421,6 @@ INCLUDE_ASM("seg/seg_1FBE38", MakeFlexBridgeFunc);
 static inline tInstanceRecord *refToPtr_CDC8(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_CDC8(unsigned i) { if (i == 0) return 0; return refToPtr_CDC8(i); }
 extern "C" void cFlexBridgeNode_cFlexBridgeNode_CDC8(void*, int, void*, void*) __asm__("cFlexBridgeNode_cFlexBridgeNode");
-extern char str_FlexBridge_b_CDC8[] __asm__("str_FlexBridge_b");
 extern t3Vector luno_gLunoNil_CDC8 __asm__("luno_gLunoNil");
 // World-script data that makes a flex bridge node (On Tour tMakeFlexBridgeData; same offsets): the block below fills
 // it. Its first 0x20 bytes are the spring's tSpringData (On Tour lists the same fields flat), which the flex bridge
@@ -1514,9 +1499,9 @@ extern "C" t3Vector MakeFlexBridgeFunc(int n, luno_cLunoCArg *params) {
     if (activeNode && checkActiveNode(activeNode, ATYPE_FLEXBRIDGE, buf))
         return luno_gLunoNil_CDC8;
 #if RETAIL_VTABLES
-    cFlexBridgeNode_cFlexBridgeNode_CDC8(cMemMan_alloc(176, str_FlexBridge_b_CDC8, 0x20000000, 0), 1, obj, buf);
+    cFlexBridgeNode_cFlexBridgeNode_CDC8(cMemMan_alloc(176, "FlexBridge", 0x20000000, 0), 1, obj, buf);
 #else
-    new (str_FlexBridge_b_CDC8, 0x20000000, 0) cFlexBridgeNode(1, obj, &data);
+    new ("FlexBridge", 0x20000000, 0) cFlexBridgeNode(1, obj, &data);
 #endif /* RETAIL_VTABLES */
     return luno_gLunoNil_CDC8;
 }
@@ -1529,7 +1514,6 @@ static inline tInstanceRecord *refToPtr_CFF0(unsigned i) { return (tInstanceReco
 static inline tInstanceRecord *conv_CFF0(unsigned i) { if (i == 0) return 0; return refToPtr_CFF0(i); }
 extern "C" void cMeshAnimNode_cMeshAnimNode1_CFF0(void*, int, void*, void*, tCollideInfo*, int)
     __asm__("cMeshAnimNode_cMeshAnimNode1");
-extern char str_MeshAnim_b_CFF0[] __asm__("str_MeshAnim_b");
 extern t3Vector luno_gLunoNil_CFF0 __asm__("luno_gLunoNil");
 // World-script data that makes a mesh-anim node (On Tour tMakeMeshAnimData; same offsets): the block below fills it.
 struct tMakeMeshAnimData {
@@ -1643,7 +1627,7 @@ extern "C" t3Vector MakeMeshAnimFunc(int n, luno_cLunoCArg *params) {
     cInstanceNode *activeNode = obj->m_pActiveNode;
     if (activeNode && checkActiveNode(activeNode, ATYPE_MESHANIM, buf))
         return luno_gLunoNil_CFF0;
-    cMeshAnimNode_cMeshAnimNode1_CFF0(cMemMan_alloc(1728, str_MeshAnim_b_CFF0, 0x20000000, 0), 1, obj, buf,
+    cMeshAnimNode_cMeshAnimNode1_CFF0(cMemMan_alloc(1728, "MeshAnim", 0x20000000, 0), 1, obj, buf,
                                       cWScriptMan_TheWScriptMan->CollideInfo, 0);
     return luno_gLunoNil_CFF0;
 }
@@ -1717,8 +1701,6 @@ INCLUDE_ASM("seg/seg_1FBE38", MakeParticleFunc);
 static inline tInstanceRecord *refToPtr_D420(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_D420(unsigned i) { if (i == 0) return 0; return refToPtr_D420(i); }
 extern "C" void cParticleNode_cParticleNode1_D420(void*, int, void*, void*, int) __asm__("cParticleNode_cParticleNode1");
-extern char str_MakeParticleData_D420[] __asm__("str_MakeParticleData");
-extern char str_ParticleNode_D420[] __asm__("str_ParticleNode");
 extern t3Vector luno_gLunoNil_D420 __asm__("luno_gLunoNil");
 // World-script data that makes a particle node (On Tour tMakeParticleData; same offsets): the block below fills it.
 // Its first 0xD8 bytes are the effect's tParticleData (On Tour lists the same fields flat), which the particle
@@ -1823,7 +1805,7 @@ extern "C" t3Vector MakeParticleFunc(int n, luno_cLunoCArg *params) {
         //       0(sp)).
         sParticleDefaults.null = WScriptNullType(sParticleDefaults.null);
     }
-    unsigned *buf = (unsigned*)cMemMan_alloc(0xE0, str_MakeParticleData_D420, 0x20000000, 0);
+    unsigned *buf = (unsigned*)cMemMan_alloc(0xE0, "MakeParticleData", 0x20000000, 0);
     tMakeParticleData *data = (tMakeParticleData*)buf;
     data->InstId = 0xFFFFFFFF;
     MEM_copy_D420(buf, &sParticleDefaults, sizeof(tMakeParticleData));
@@ -1865,7 +1847,7 @@ extern "C" t3Vector MakeParticleFunc(int n, luno_cLunoCArg *params) {
     }
     if (data->LifeR > data->Life)
         data->LifeR = data->Life;
-    new (str_ParticleNode_D420, 0x20000000, 0) cParticleNode(1, obj, data, 0);
+    new ("ParticleNode", 0x20000000, 0) cParticleNode(1, obj, data, 0);
     return luno_gLunoNil_D420;
 }
 #endif
@@ -2685,8 +2667,6 @@ INCLUDE_ASM("seg/seg_1FBE38", AddParticleFunc);
 static inline tInstanceRecord *refToPtr_E840(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_E840(unsigned i) { if (i == 0) return 0; return refToPtr_E840(i); }
 extern "C" void cParticleNode_cParticleNode1_E840(void*, int, void*, void*, int) __asm__("cParticleNode_cParticleNode1");
-extern char str_AddParticleData_E840[] __asm__("str_AddParticleData");
-extern char str_ParticleNode_E840[] __asm__("str_ParticleNode");
 static inline cAI *lvl_E840() { return SSXApp->Game->AI; }
 static inline int nearViewer_E840(const t4Vector &pos) {
     int notEdit = ScriptEngine->mPlayingNISList != 2;
@@ -2798,7 +2778,7 @@ extern "C" t3Vector AddParticleFunc(int n, luno_cLunoCArg *params) {
         //       0(sp)).
         sAddParticleDefaults.null = WScriptNullType(sAddParticleDefaults.null);
     }
-    unsigned *buf = (unsigned*)cMemMan_alloc(0xE0, str_AddParticleData_E840, 0x20000000, 0);
+    unsigned *buf = (unsigned*)cMemMan_alloc(0xE0, "AddParticleData", 0x20000000, 0);
     tAddParticleData *data = (tAddParticleData*)buf;
     data->InstId = 0xFFFFFFFF;
     MEM_copy_E840(buf, &sAddParticleDefaults, sizeof(tAddParticleData));
@@ -2839,7 +2819,7 @@ extern "C" t3Vector AddParticleFunc(int n, luno_cLunoCArg *params) {
     } else {
         t4Vector pos = *(t4Vector*)obj->m_fmTransform.m[3];
         if (nearViewer_E840(pos)) {
-            new (str_ParticleNode_E840, 0x20000000, 0) cParticleNode(1, obj, data, 0);
+            new ("ParticleNode", 0x20000000, 0) cParticleNode(1, obj, data, 0);
             return luno_gLunoNil_E840;
         }
     }
@@ -2857,7 +2837,6 @@ struct V4_EE98 {
     float x, y, z, w;
     V4_EE98(float a, float b, float c, float d) : x(a), y(b), z(c), w(d) {}
 } __attribute__((aligned(16)));
-extern char str_AddDynamicParticleData_EE98[] __asm__("str_AddDynamicParticleData");
 extern t3Vector luno_gLunoNil_EE98 __asm__("luno_gLunoNil");
 // World-script data that adds a dynamic particle effect to a node (On Tour tAddDynamicParticleData; same offsets): the
 // block below fills it.
@@ -3081,7 +3060,7 @@ extern "C" t3Vector AddDynamicParticleFunc(int n, luno_cLunoCArg *params) {
         //       0(sp)).
         sDynamicParticleDefaults.null = WScriptNullType(sDynamicParticleDefaults.null);
     }
-    unsigned *buf = (unsigned*)cMemMan_alloc(0xF0, str_AddDynamicParticleData_EE98, 0x20000000, 0);
+    unsigned *buf = (unsigned*)cMemMan_alloc(0xF0, "AddDynamicParticleData", 0x20000000, 0);
     tAddDynamicParticleData *data = (tAddDynamicParticleData*)buf;
     data->InstId = 0xFFFFFFFF;
     MEM_copy_EE98(buf, &sDynamicParticleDefaults, sizeof(tAddDynamicParticleData));
@@ -3186,7 +3165,6 @@ INCLUDE_ASM("seg/seg_1FBE38", MakeFloatRailFunc);
 static inline tInstanceRecord *refToPtr_F390(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_F390(unsigned i) { if (i == 0) return 0; return refToPtr_F390(i); }
 extern "C" void cFloatRailNode_cFloatRailNode_F390(void*, void*, void*) __asm__("cFloatRailNode_cFloatRailNode");
-extern char str_FloatRail_b_F390[] __asm__("str_FloatRail_b");
 extern t3Vector luno_gLunoNil_F390 __asm__("luno_gLunoNil");
 extern tMakeFloatRailData sFloatRailDefaults __asm__("D_004FBA38");
 extern int MakeFloatRailFunc_initFlag;
@@ -3281,7 +3259,7 @@ extern "C" t3Vector MakeFloatRailFunc(int n, luno_cLunoCArg *params) {
     cInstanceNode *activeNode = obj->m_pActiveNode;
     if (activeNode && checkActiveNode(activeNode, ATYPE_FLOATRAIL, buf))
         return luno_gLunoNil_F390;
-    cFloatRailNode_cFloatRailNode_F390(cMemMan_alloc(0x80, str_FloatRail_b_F390, 0x20000000, 0), obj, buf);
+    cFloatRailNode_cFloatRailNode_F390(cMemMan_alloc(0x80, "FloatRail", 0x20000000, 0), obj, buf);
     return luno_gLunoNil_F390;
 }
 #endif
@@ -3292,7 +3270,6 @@ INCLUDE_ASM("seg/seg_1FBE38", MakeSpringRailFunc);
 static inline tInstanceRecord *refToPtr_F5E8(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_F5E8(unsigned i) { if (i == 0) return 0; return refToPtr_F5E8(i); }
 extern "C" void cSpringRailNode_cSpringRailNode_F5E8(void*, void*, void*) __asm__("cSpringRailNode_cSpringRailNode");
-extern char str_SpringRail_b_F5E8[] __asm__("str_SpringRail_b");
 extern t3Vector luno_gLunoNil_F5E8 __asm__("luno_gLunoNil");
 extern tMakeSpringRailData sSpringRailDefaults __asm__("D_004FBA90");
 extern int MakeSpringRailFunc_initFlag;
@@ -3389,7 +3366,7 @@ extern "C" t3Vector MakeSpringRailFunc(int n, luno_cLunoCArg *params) {
     if (activeNode && checkActiveNode(activeNode, ATYPE_SPRINGRAIL, buf))
         return luno_gLunoNil_F5E8;
     data->TorqueScale *= 0.001f;
-    cSpringRailNode_cSpringRailNode_F5E8(cMemMan_alloc(0x80, str_SpringRail_b_F5E8, 0x20000000, 0), obj, buf);
+    cSpringRailNode_cSpringRailNode_F5E8(cMemMan_alloc(0x80, "SpringRail", 0x20000000, 0), obj, buf);
     return luno_gLunoNil_F5E8;
 }
 #endif
@@ -3553,7 +3530,6 @@ extern int HideInstanceFunc_types[2];
 static inline tInstanceRecord *refToPtr_FB50(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_FB50(unsigned i) { if (i == 0) return 0; return refToPtr_FB50(i); }
 extern "C" void cHideNode_cHideNode_FB50(void*, void*) __asm__("cHideNode_cHideNode");
-extern char str_Hide_b_FB50[] __asm__("str_Hide_b");
 extern t3Vector luno_gLunoNil_FB50 __asm__("luno_gLunoNil");
 extern "C" void* MEM_copy_FB50(void*, void*, int) __asm__("MEM_copy");
 /**
@@ -3614,7 +3590,7 @@ extern "C" t3Vector HideInstanceFunc(int n, luno_cLunoCArg *params) {
             return luno_gLunoNil_FB50;
         delete activeNode;
     }
-    cHideNode_cHideNode_FB50(cMemMan_alloc(0x1C, str_Hide_b_FB50, 0x20000000, 0), obj);
+    cHideNode_cHideNode_FB50(cMemMan_alloc(0x1C, "Hide", 0x20000000, 0), obj);
     return luno_gLunoNil_FB50;
 }
 #endif

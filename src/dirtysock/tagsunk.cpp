@@ -442,9 +442,6 @@ extern "C" void LobbyMan_sendHostChallenge(LobbyMan* self, const char* name);
 extern "C" void LobbyMan_sendGuestChallenge(LobbyMan* self, const char* name);
 extern "C" void* LobbyMan_sendPrivateMessage(LobbyMan*, int, void*);
 extern "C" void LobbyMan_postChatEvent(LobbyMan* self, const char* a, const char* b);
-extern char str_challenge[];
-extern char str_lockChal[];
-extern char str_decline[];
 extern char str_abortChal[];
 extern char str_ignore[];
 extern char str_badversion[];
@@ -511,7 +508,7 @@ void LobbyMan::onchatmsg(LobbyApiMsgT* msg)
         int locationId, gameMode, gameEvent, ranked, multipliers, powerUps, numberAI, pointIcons, i, j, k, rank;
         sscanf(text, "%s %d %d %d %d %d %d %d %d %s %d %d %d %d", cmd, &locationId, &gameMode, &gameEvent, &ranked,
                &multipliers, &powerUps, &numberAI, &pointIcons, sig, &i, &j, &k, &rank);
-        if (strcmp(cmd, str_challenge) == 0) {
+        if (strcmp(cmd, "challenge") == 0) {
             if (strcmp(sig, cCommSystem_mCommSystem->getSignature()) != 0) {
                 this->sendPrivateMessage(name, "badversion");
             } else if (((BuddyMan*)Mgr_9B10())->isBlockedByName(name) != 0) {
@@ -523,7 +520,7 @@ void LobbyMan::onchatmsg(LobbyApiMsgT* msg)
                                                       multipliers != 0, powerUps != 0, numberAI, pointIcons != 0,
                                                       text, i, j, k, rank);
             }
-        } else if (strcmp(cmd, str_lockChal) == 0) {
+        } else if (strcmp(cmd, "lockChal") == 0) {
             if (*(int*)this == 22 && strcmp(mOpponent.Str, name) == 0) {
                 this->sendHostChallenge(name);
             } else if (*(int*)this == 23) {
@@ -531,7 +528,7 @@ void LobbyMan::onchatmsg(LobbyApiMsgT* msg)
             } else {
                 this->sendPrivateMessage(name, "abortChal");
             }
-        } else if (strcmp(cmd, str_decline) == 0) {
+        } else if (strcmp(cmd, "decline") == 0) {
             if (*(int*)this == 22)
                 *(int*)this = 1;
             {
@@ -3509,9 +3506,6 @@ void LobbyMan::clearChallenge()
 INCLUDE_ASM("dirtysock/tagsunk", LobbyMan_onchallengeresponse);
 #ifdef SKIP_ASM
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern char str_chal[];
-extern char str_idle[];
-extern char str_play[];
 extern "C" void LobbyMan_sendLockChallenge(LobbyMan* self, int a1, int a2);
 
 /**
@@ -3538,11 +3532,11 @@ void LobbyMan::onchallengeresponse(LobbyApiMsgT* msg)
             online_Event* mp = event;
             EventList_insert(mEventList.mpHead, mp);
         }
-    } else if (strcmp(buf, str_chal) == 0) {
+    } else if (strcmp(buf, "chal") == 0) {
         if (*(int*)this == 21)
             this->sendLockChallenge(mOpponent.Str, 0x18);
-    } else if (strcmp(buf, str_idle) == 0) {
-    } else if (strcmp(buf, str_play) == 0) {
+    } else if (strcmp(buf, "idle") == 0) {
+    } else if (strcmp(buf, "play") == 0) {
         if (*(int*)this == 21) {
             *(int*)this = 0x18;
             mTimeout = 20.0f;
