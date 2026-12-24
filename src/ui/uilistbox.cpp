@@ -1,15 +1,501 @@
 #include "vtable.h"
 #include "common.h"
-#include "ui/uiengine.h"
-#include "ui/uistate.h"
+#include "render/font.h"
+#include "render/2drender.h"
+#include "ui/uidata.h"
+#include "bx/math3d.h"
+#include "fe/ovstatehud.h"
 #include "ui/uiscreen.h"
+#include "ui/uiinput.h"
+#include "ui/uistate.h"
+#include "ui/uiengine.h"
 #include "ui/uithing.h"
 #include "ui/uilistbox.h"
-#include "ui/uimenu.h"
+#include "ui/uiicon.h"
+#include "render/ps2graphicsman.h"
 #include "util/locale.h"
+#include "bx/memnew.h"
 #include "bx/memory.h"
 #include "ealib/ustr.h"
+#include "fe/festaterewards.h"
 #include "libc.h"
+#include "main/all_in_one_main.h"
+#include "render/graphicsman.h"
+#include "ui/uimenu.h"
+
+#ifdef SKIP_ASM
+struct cListNode;
+#endif
+
+//100%
+INCLUDE_ASM("ui/uilistbox", cUIListBox_cUIListBox);
+#ifdef SKIP_ASM
+extern "C" void* cUIThing_cUIThing(void* self);
+
+
+
+
+/**
+ * Constructs an empty list box.
+ *
+ * Runs the cUIThing constructor (cUIThing_cUIThing; the screen and parent, On Tour pState / pParent, are not declared
+ * here and stay in $a1/$a2), stores cUIListBox_vtbl, sets mShadow and clears mUnicode and mCallback, clears the 32
+ * entries (and memsets them), mNumEntries and mCurrentEntry, and sets mStaticColour from gStaticColour.
+ *
+ * @return @p self
+ */
+#if RETAIL_VTABLES
+extern "C" cUIListBox* cUIListBox_cUIListBox(cUIListBox* self)
+{
+    cUIThing_cUIThing((self));
+    VPTR_OF(cListNode, self) = cUIListBox_vtbl;
+    *(unsigned char*)&self->mAttrListBox = (*(unsigned char*)&self->mAttrListBox | 4) & 0xC4;
+    tListBoxEntry* listBoxEntry = ((&self->mpEntries[0]));
+    for (int i = 31; i != -1; i--, listBoxEntry++) {
+        listBoxEntry->mStringID = 0;
+        listBoxEntry->mpString = 0;
+        listBoxEntry->mpAsciiString = 0;
+        listBoxEntry->mpData = 0;
+        listBoxEntry->mUnicodeBufferSize = 0;
+    }
+    self->mNumEntries = 0;
+    self->mCurrentEntry = 0;
+    memset(((&self->mpEntries[0])), 0, 640);
+    (*(&self->mStaticColour)) = gStaticColour;
+    return (self);
+}
+#else
+/**
+ * Constructs an empty list box: font 0 with a shadow, no unicode, callback or static colour; the 32 entries cleared
+ * (tListBoxEntry's constructor, then the whole array zeroed); no entries and the first one current; the static
+ * colour gStaticColour.
+ *
+ * @param pState  the screen (On Tour cUIScreen* pState)
+ * @param pParent  the parent widget (On Tour cUIThing* pParent)
+ */
+cUIListBox::cUIListBox(cUIScreen* pState, cUIThing* pParent) : cUIThing(pState, pParent)
+{
+    mAttrListBox.mFont = 0;
+    mAttrListBox.mShadow = 1;
+    mAttrListBox.mUnicode = 0;
+    mAttrListBox.mCallback = 0;
+    mAttrListBox.mStaticColour = 0;
+    mNumEntries = 0;
+    mCurrentEntry = 0;
+    memset(mpEntries, 0, sizeof(mpEntries));
+    mStaticColour = gStaticColour;
+}
+#endif /* RETAIL_VTABLES */
+#endif
+
+//100%
+INCLUDE_ASM("ui/uilistbox", cUIListBox_setUIData);
+#ifdef SKIP_ASM
+// A tARGB built from its four components (A, R, G, B).
+struct tARGBInit : tARGB {
+    tARGBInit(float a, float r, float g, float b) { A = a; R = r; G = g; B = b; }
+};
+
+/**
+ * Sets a list box up from its screen record.
+ *
+ * Runs cUIThing's setUIData, takes the font (mFont) from the record's mFontID, calls slot 23 (cUIListBox_setShadow)
+ * with bit 0 of its mFlags and, when mShadow is then set, takes mShadowColour from its mSColour bytes (scaled by
+ * 1/255). Always sets mWrap (bit 7 of mAttr).
+ *
+ * @param pObj  the screen record (On Tour tUIBaseObject* pUIBase)
+ */
+void cUIListBox::setUIData(tUIBaseObject* pObj)
+{
+    tUIListBox* data = (tUIListBox*)pObj;
+    cUIThing::setUIData(pObj);
+    mAttrListBox.mFont = data->mFontID & 3;
+    // slot 23 (cUIListBox_setShadow) by hand: cUIListBox declares no virtual for it
+    setShadow(data->mFlags & 1);
+    // hasShadow, read as cUIListBox_hasShadow does: mShadow from the attribute word
+    if (mAttrListBox.hasShadow()) {
+        mShadowColour = tARGBInit(data->mSColour.a * (1.0f / 255.0f),
+                                        data->mSColour.r * (1.0f / 255.0f),
+                                        data->mSColour.g * (1.0f / 255.0f),
+                                        data->mSColour.b * (1.0f / 255.0f));
+    }
+    mAttr.mWrap = true;
+}
+#endif
+
+//100%
+INCLUDE_ASM("ui/uilistbox", cUIListBox_getFont);
+#ifdef SKIP_ASM
+struct cUIListBox_getFont_sEntry {
+    int a;
+    int b;
+    int c;
+};
+
+/**
+ * Returns the list box's font: entry mFont + 1 of the UI engine's font table (engine + 8, 12-byte entries), found
+ * through getEngine (cUIThing_getEngine).
+ *
+ * @return the cFont (as an int), or 0 without an engine
+ */
+int cUIListBox::getFont()
+{
+    cUIEngine* engine = (cUIEngine*)getEngine();
+    if (((void*)engine) != 0) {
+        cUIListBox_getFont_sEntry* fonts = (cUIListBox_getFont_sEntry*)engine->mpFontInterface;
+        return fonts[(*(unsigned char*)&mAttrListBox & 3) + 1].a;
+    }
+    return 0;
+}
+#endif
+
+//100%
+INCLUDE_ASM("ui/uilistbox", cUIListBox_onInput);
+#ifdef SKIP_ASM
+// From peak3project's fork (github.com/peak3project/ssx3).
+
+
+/**
+ * Moves the list box's current entry on left / right (or down / up when vertical) and reports it to the state.
+ *
+ * Does nothing without entries. Left (horizontal) or down (vertical, mOrientation set) selects the previous entry,
+ * right or up the next, wrapping when mWrap is set; a change is reported to the screen's state as widget event 9
+ * (onWidgetEvent). The state's onWidgetListBox then gets the direction (0 / 3 back, 1 / 2 forward): result bit 0x100
+ * plays keyframer event 8 or 9, bit 1 gives 1 and bit 0x10 the widget's mSound[0]. Previous (back) reports event 6
+ * and direction 4 (keyframer event 3; bit 1 gives mSound[1]). The result is played through the engine's sound
+ * interface (mpSound's playSound; gUISoundNull when none).
+ *
+ * @param in  the input (On Tour const cUIInput* pInput)
+ * @return true when the input was used, else false (On Tour returns bool)
+ */
+bool cUIListBox::onInput(const cUIInput* in)
+{
+    if (mNumEntries == 0)
+        return false;
+    int result = 0;
+    cUISoundInterface* listener = &gUISoundNull;
+    cUIEngine* owner = (cUIEngine*)((char*)getEngine());
+    if (owner->mpSound != 0) {
+        listener = owner->mpSound;
+    }
+    int moveResult;
+    if ((in->isLeft() && mAttr.isHorizontal())
+        || (in->isDown() && mAttr.isVertical())) {
+        int cur = mCurrentEntry;
+        if (cur != 0) {
+            mCurrentEntry = cur - 1;
+            mpScreen->mpState->onWidgetEvent(this, cUIState::kONCHANGE);
+        } else {
+            if (mAttr.isWrap()) {
+                mCurrentEntry = mNumEntries - 1;
+                mpScreen->mpState->onWidgetEvent(this, cUIState::kONCHANGE);
+            }
+        }
+        if (mAttr.isHorizontal())
+            moveResult = mpScreen->mpState->onWidgetListBox(this, 0);
+        else
+            moveResult = mpScreen->mpState->onWidgetListBox(this, 3);
+        if (moveResult & 0x100) {
+            unsigned short ev = getKeyframerEvent(8);
+            if (ev != cUIScreen::kNoFrame && mpScreen != 0) {
+                mpScreen->playFrame(ev, 1);
+            }
+        }
+        if (moveResult & 1) {
+            result = 1;
+        } else if (moveResult & 0x10) {
+            result = getSound(0);
+        }
+        if (listener != 0) {
+            listener->playSound(result);
+        }
+        return true;
+    } else if ((in->isRight() && mAttr.isHorizontal())
+               || (in->isUp() && mAttr.isVertical())) {
+        int next = mCurrentEntry + 1;
+        if (next < mNumEntries) {
+            mCurrentEntry = next;
+            mpScreen->mpState->onWidgetEvent(this, cUIState::kONCHANGE);
+        } else {
+            if (mAttr.isWrap()) {
+                mCurrentEntry = 0;
+                mpScreen->mpState->onWidgetEvent(this, cUIState::kONCHANGE);
+            }
+        }
+        if (mAttr.isHorizontal())
+            moveResult = mpScreen->mpState->onWidgetListBox(this, 1);
+        else
+            moveResult = mpScreen->mpState->onWidgetListBox(this, 2);
+        if (moveResult & 0x100) {
+            unsigned short ev = getKeyframerEvent(9);
+            if (ev != cUIScreen::kNoFrame && mpScreen != 0) {
+                mpScreen->playFrame(ev, 1);
+            }
+        }
+        if (moveResult & 1) {
+            result = 1;
+        } else if (moveResult & 0x10) {
+            result = getSound(0);
+        }
+        if (listener != 0) {
+            listener->playSound(result);
+        }
+        return true;
+    } else if (in->isPrevious()) {
+        mpScreen->mpState->onWidgetEvent(this, cUIState::kONPREV);
+        moveResult = mpScreen->mpState->onWidgetListBox(this, 4);
+        if (moveResult & 0x100) {
+            unsigned short ev = getKeyframerEvent(3);
+            if (ev != cUIScreen::kNoFrame) {
+                mpScreen->playFrame(ev, 1);
+            }
+        }
+        if (moveResult & 1) {
+            result = getSound(1);
+        } else if (moveResult & 0x10) {
+            result = getSound(0);
+        }
+        if (listener != 0) {
+            listener->playSound(result);
+        }
+        return true;
+    }
+    return false;
+}
+#endif
+
+//100%
+INCLUDE_ASM("ui/uilistbox", cUIListBox_setUnicodePrivate);
+#ifdef SKIP_ASM
+extern "C" void USTR_copy(unsigned short* dst, const unsigned short* src);
+
+struct cUIListBox_setUnicodePrivate_sEntry {
+    unsigned short* str;
+    int pad[4];
+};
+
+/**
+ * Replaces the Unicode text of entry @p idx with a heap copy of @p str (tag str_UILISTBOXSTR "UILISTBOXSTR"), freeing the
+ * old copy.
+ *
+ * Does nothing unless the UI engine (mpScreen->mpState->mpEngine) has its string table at +0x10.
+ *
+ * @param idx  the entry index (On Tour Index); not range-checked
+ * @param str  the UTF-16 text (On Tour pUnicode)
+ */
+void cUIListBox::setUnicodePrivate(unsigned char idx, const unsigned short* str)
+{
+    cUIScreen* screen = mpScreen;
+    cUIState* state = screen->mpState;
+    cUIEngine* engine = state->mpEngine;
+    if (engine->mpLocaleInterface != 0) {
+        cUIListBox_setUnicodePrivate_sEntry* tbl = (cUIListBox_setUnicodePrivate_sEntry*)(&mpEntries[0].mpString);
+        cUIListBox_setUnicodePrivate_sEntry* entry = &tbl[idx];
+        if (entry->str) {
+            cMemMan_free(entry->str);
+        }
+        unsigned short* tempString = (unsigned short*)operator_new((USTR_length(str) + 1) * 2, "UILISTBOXSTR",
+                                                                       0x100, 0);
+        USTR_copy(tempString, str);
+        entry->str = tempString;
+    }
+}
+#endif
+
+//100% - objdiff report; single-function view differs only in a relocation name
+INCLUDE_ASM("ui/uilistbox", cUIListBox_updateLocale);
+#ifdef SKIP_ASM
+/**
+ * The locale interface's mTextBox flag (tAttrLocale, its byte at 0x3). The PS2 reads it as bit 26 of the word at
+ * 0x0, as g++ 2.95 widens the bit-field; the host has the vptr there and reads the member.
+ *
+ * @param loc  the locale interface
+ * @return 1 when the flag is set, else 0
+ */
+static inline int localeTextBox(cUILocaleInterface* loc)
+{
+#if RETAIL_VTABLES
+    return (*(int*)loc >> 26) & 1;
+#else
+    return loc->mAttrLocale.mTextBox;
+#endif /* RETAIL_VTABLES */
+}
+
+/**
+ * Re-reads every entry's localised text after a language change.
+ *
+ * For each entry with a string id (mStringID), looks the text up in the engine's locale (getStringByHash, slot 4) and
+ * stores it (cUIListBox_setUnicodePrivate); then sets the box cached (slot 5, setCached(1)). Does nothing without a
+ * locale.
+ */
+void cUIListBox::updateLocale()
+{
+    cUIScreen* screen = mpScreen;
+    cUIState* state = screen->mpState;
+    cUIEngine* engine = state->mpEngine;
+    cUILocaleInterface* loc = engine->mpLocaleInterface;
+    if (loc != 0) {
+        for (unsigned char i = 0; i < mNumEntries; i++) {
+            int id = mpEntries[i].mStringID;
+            if (id != 0) {
+                unsigned short* unicodeStr = loc->getStringByHash(id);
+                if (unicodeStr != 0) {
+                    setUnicodePrivate(i, unicodeStr);
+                }
+            }
+        }
+        setCached(true);
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("ui/uilistbox", cUIListBox_render2D);
+#ifdef SKIP_ASM
+extern "C" float cFont_textExtent1(void* font, int str, void* out, int flags, float sx, float sy);
+extern "C" void cFont_text1(void* font, float x, float y, int str);
+
+struct sV3_9F00 {
+    float x, y, z;
+    sV3_9F00() {}
+    sV3_9F00(float ax, float ay, float az) : x(ax), y(ay), z(az) {}
+};
+struct sV4_9F00 {
+    float x, y, z, w;
+    sV4_9F00() {}
+    sV4_9F00(float ax, float ay, float az, float aw) : x(ax), y(ay), z(az), w(aw) {}
+} __attribute__((aligned(16)));
+
+
+struct sLayerBits_9F00 {
+    unsigned char lo;
+    unsigned char layer : 5;
+};
+
+struct sStrEntry_9F00 {
+    int str;
+    int pad[4];
+};
+
+
+static inline void setLayer_9F00(cUIListBox* self)
+{
+    int* d = (int*)&GrMan->m_pCurrentDrawState->m_bitGroups[2];
+    *d = (*d & ~0x3E0) | (((((sLayerBits_9F00*)&self->mAttr)->layer + 9) << 5) & 0x3E0);
+}
+
+/**
+ * Draws the list box's current entry (entry 0 when mCallback is set) at its position plus (@p x, @p y).
+ *
+ * Returns when the box has no font or no entries. Uses the font at mScale, mStaticColour when both mStatic and
+ * mUseStaticColour are set (else mColour) and, with mShadow, mShadowColour (its first component from mColour.A) at
+ * offset (2, 2). When the locale's mTextBox flag is set (a debug outline), also draws mSize as a red outline, or as a
+ * translucent red box when the text is wider than mSize.x.
+ *
+ * @param x  the parent's x offset
+ * @param y  the parent's y offset
+ */
+void cUIListBox::render2D(float x, float y)
+{
+    cFont* font = (cFont*)getFont();
+    if (font == 0 || mNumEntries == 0) {
+        return;
+    }
+    t2Vector listScale(mScale.x, mScale.y);
+    font->Scale.x = font->BaseScale.x * listScale.x;
+    font->Scale.y = font->BaseScale.y * listScale.y;
+    if (mAttr.isStatic() && mAttrListBox.getUseStaticColour()) {
+        font->Color = (*(&mStaticColour));
+    } else {
+        font->Color = (*(&mColour));
+    }
+    if (mAttrListBox.hasShadow()) {
+        tARGB shadow = (*(&mShadowColour));
+        shadow.A = mColour.A;
+        font->ShadowColor = shadow;
+        font->ShadowOffset = t2Vector(2.0f, 2.0f);
+    } else {
+        font->ShadowOffset = t2Vector(0.0f, 0.0f);
+    }
+    int str;
+    if (mAttrListBox.mCallback) {
+        str = ((sStrEntry_9F00*)&mpEntries[0].mpString)[0].str;
+    } else {
+        str = ((sStrEntry_9F00*)&mpEntries[0].mpString)[mCurrentEntry].str;
+    }
+    setLayer_9F00((this));
+    int over = 0;
+    float* box = &mSize.x;
+    {
+        tRect textRect;
+        cFont_textExtent1(font, str, &textRect, 0, listScale.x, listScale.y);
+        if (mSize.x < textRect.W) {
+            over = 1;
+        }
+        sV3_9F00 size(textRect.W, mScale.y * ((float)font->MaxCharHeight * font->BaseScale.y), 0.0f);
+        sV3_9F00 position(mPosition.x + x, mPosition.y + y, 0.0f);
+        applyPivot((t3Vector*)&position, *(const t3Vector*)&size);
+        cFont_text1(font, position.x, position.y, str);
+    }
+    cUILocaleInterface* loc = mpScreen->mpState->mpEngine->mpLocaleInterface;
+    if (loc == 0) {
+        return;
+    }
+    if (localeTextBox(loc)) {
+        sV3_9F00 position = *(sV3_9F00*)&mPosition;
+        position.x += x;
+        position.y += y;
+        applyPivot((t3Vector*)&position, *(const t3Vector*)box);
+        setLayer_9F00((this));
+        tBxVertex verts[5];
+        unsigned int i;
+        if (!over) {
+            for (i = 0; i < 5; i++) {
+                verts[i].one = 1.0f;
+                verts[i].u = 0.0f;
+                verts[i].v = 0.0f;
+                verts[i].a = 0xFF;
+                verts[i].r = 0xFF;
+                verts[i].g = 0;
+                verts[i].b = 0;
+                t4Vector vertexPos;
+                vertexPos.x = position.x;
+                vertexPos.y = position.y;
+                vertexPos.z = position.z;
+                vertexPos.w = 1.0f;
+                verts[i].p = vertexPos;
+            }
+            verts[1].p.x += mSize.x;
+            verts[2].p.x += mSize.x;
+            verts[2].p.y += mSize.y;
+            verts[3].p.y += mSize.y;
+            GrMan->RenderLineStrip(5, verts, 0);
+        } else {
+            GrMan->m_pCurrentDrawState->m_textureState.m_texid[0] = sTextureState::kNoTexture;
+            for (i = 0; i < 4; i++) {
+                verts[i].one = 1.0f;
+                verts[i].u = 0.0f;
+                verts[i].v = 0.0f;
+                verts[i].a = 0x40;
+                verts[i].r = 0x80;
+                verts[i].g = 0;
+                verts[i].b = 0;
+                t4Vector vertexPos;
+                vertexPos.x = position.x;
+                vertexPos.y = position.y;
+                vertexPos.z = position.z;
+                vertexPos.w = 1.0f;
+                verts[i].p = vertexPos;
+            }
+            verts[1].p.x += mSize.x;
+            verts[2].p.y += mSize.y;
+            verts[3].p.x += mSize.x;
+            verts[3].p.y += mSize.y;
+            GrMan->RenderTriStrip(4, verts, 0);
+        }
+    }
+}
+#endif
 
 //100%
 INCLUDE_ASM("ui/uilistbox", cUIListBox_addEntryByAsciiString);
@@ -265,191 +751,3 @@ void cUIListBox::setCallbackListBox(int count)
     obj->onWidgetEvent((cUIThing*)this, 9);
 }
 #endif
-
-//100%
-INCLUDE_ASM("ui/uilistbox", cUIMenu_setFocus);
-#ifdef SKIP_ASM
-struct cUIThing;
-
-
-/**
- * Gives or removes focus on a menu, refocusing its stored, selected or first selectable item.
- *
- * Sets mAttr's mFocused bit. A stored index (set before the screen was ready) wins. Focus changes of the item are
- * reported to the screen's state (slot 19: 1 gained, 2 lost).
- *
- * @param on  nonzero to focus (On Tour focus)
- */
-void cUIMenu::setFocus(int on)
-{
-    mAttr.mFocused = on != 0;
-    if (on) {
-        if (mStoredIndex != cUIMenu::kNoItem) {
-            setSelectedByIndex(mStoredIndex);
-            return;
-        }
-        cUIThing* cur = mpSelected;
-        if (((char*)cur) == 0) {
-            unsigned char idx = findFirstHighlightable(0);
-            if (idx == cUIMenu::kNoItem)
-                idx = 0;
-            setSelectedByIndex(idx);
-        } else if (!cur->mAttr.isFocused()) {
-            unsigned short ev = cur->getKeyframerEvent(0);
-            if (ev != cUIScreen::kNoFrame) {
-                cUIScreen* scr = mpSelected->mpScreen;
-                if (scr != 0) {
-                    scr->playFrame(ev, 1);
-                }
-            }
-            cUIThing* selected = mpSelected;
-            selected->setFocus(1);
-            cUIState* owner = mpScreen->mpState;
-            owner->onWidgetEvent(mpSelected, 1);
-        }
-    } else {
-        cUIThing* cur = mpSelected;
-        if (((char*)cur) != 0) {
-            unsigned short ev = cur->getKeyframerEvent(1);
-            if (ev != cUIScreen::kNoFrame) {
-                cUIScreen* scr = mpSelected->mpScreen;
-                if (scr != 0) {
-                    scr->playFrame(ev, 1);
-                }
-            }
-            cUIThing* selected = mpSelected;
-            selected->setFocus(0);
-            cUIState* owner = mpScreen->mpState;
-            owner->onWidgetEvent(mpSelected, 2);
-        }
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("ui/uilistbox", cUIMenu_setUIData);
-#ifdef SKIP_ASM
-extern "C" char cList_size(void*);
-extern "C" void cUIMenu_setInputMap(cUIMenu* self, char a1);
-
-/**
- * Sets a menu up from its screen data: one row per child widget, all visible, with the vertical input map.
- *
- * On Tour passes the screen-data record; this build's declaration drops it.
- *
- * @param pObj  the object's screen-data record (On Tour tUIBaseObject* pObj)
- */
-void cUIMenu::setUIData(tUIBaseObject* pObj)
-{
-    cUIThing::setUIData(pObj);
-    char count = cList_size((char*)&mList);
-    mScrollItemNumVisible = count;
-    mScrollItemNum = count;
-    setInputMap(0);
-}
-#endif
-
-//100%
-INCLUDE_ASM("ui/uilistbox", cUIMenu_setInputMap);
-#ifdef SKIP_ASM
-/**
- * Chooses which inputs move a menu's selection: 0 maps inputs 0-3, anything else inputs 4-7.
- *
- * @param value  0 for the first input set, nonzero for the second
- */
-void cUIMenu::setInputMap(char value)
-{
-    if (value == 0) {
-        mInputMap[0] = 0;
-        mInputMap[1] = 1;
-        mInputMap[2] = 2;
-        mInputMap[3] = 3;
-    } else {
-        mInputMap[0] = 4;
-        mInputMap[1] = 5;
-        mInputMap[2] = 6;
-        mInputMap[3] = 7;
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("ui/uilistbox", cUIMenu_getNext);
-#ifdef SKIP_ASM
-/**
- * Finds the next selectable item after the current one, wrapping to the start when the menu wraps (mAttr bit
- * 7).
- *
- * Scrollable menus ask the screen's state (slot 20); others skip child widgets whose mAttr mStatic bit is set.
- *
- * @return the next item's index, or the current one at the end of a non-wrapping menu
- */
-unsigned char cUIMenu::getNext()
-{
-    unsigned char i = mScrollItemCurrent + 1;
-    unsigned char n = mScrollItemNum;
-    do {
-        if (i < mScrollItemNum) {
-            if (mAttrMenu.mScrollMenu) {
-                cUIState* owner = mpScreen->mpState;
-                if (owner->onWidgetMenu(this, 1, i) != 0) return i;
-            } else {
-                cUIThing* item = (cUIThing*)mList.getByIndex(i);
-                bool isStatic = item->mAttr.mStatic;
-                if (!isStatic) return i;
-            }
-            i = i + 1;
-        } else {
-            bool wrap = mAttr.mWrap;
-            if (!wrap) return mScrollItemCurrent;
-            i = 0;
-        }
-    } while (n-- != 0);
-    return 0;
-}
-#endif
-
-//100%
-INCLUDE_ASM("ui/uilistbox", cUIMenu_getPrev);
-#ifdef SKIP_ASM
-/**
- * Finds the selectable item before the current one (mScrollItemCurrent), wrapping to the last when mWrap is set.
- *
- * An item is selectable when the screen's state accepts it (onWidgetMenu(self, 1, i), slot 20) for a scrollable menu
- * (mScrollMenu), else when its mStatic bit is clear. Without mWrap, running off the start (the index wraps to kNoItem)
- * returns the current index. Gives up after mScrollItemNum + 1 tries.
- *
- * @return the item index, the current index (start reached without wrap), or 0 when none is selectable
- */
-unsigned char cUIMenu::getPrev()
-{
-    unsigned char n = mScrollItemNum;
-    unsigned char i = mScrollItemCurrent - 1;
-    do {
-        if (i != kNoItem) {
-            if (mAttrMenu.mScrollMenu) {
-                cUIState* mgr = mpScreen->mpState;
-                if (mgr->onWidgetMenu(this, 1, i)) {
-                    return i;
-                }
-            } else {
-                cUIThing* item = (cUIThing*)mList.getByIndex(i);
-                bool isStatic = item->mAttr.mStatic;
-                if (!isStatic) {
-                    return i;
-                }
-            }
-            i--;
-        } else {
-            bool wrap = mAttr.mWrap;
-            if (!wrap) {
-                return mScrollItemCurrent;
-            }
-            i = mScrollItemNum - 1;
-        }
-        n--;
-    } while (n != 0xFF);
-    return 0;
-}
-#endif
-

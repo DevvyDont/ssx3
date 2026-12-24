@@ -515,29 +515,27 @@ segments:
       - [0x293d18, cpp, render/playerlights]
       - [0x293df0, cpp, render/ps2dmabuffer]
       - [0x294048, cpp, render/all_in_one_render]
-      - [0x298138, cpp, render/font_rest]
-
-      - [0x298140, cpp, ui/uianimation]
-
-      - [0x298718, cpp, util/list]
-
+      - [0x298138, cpp, ui/uianimation]
+      - [0x298718, cpp, ui/uidef]
       - [0x298ad8, cpp, ui/uiengine]
-
-      - [0x29b3f8, cpp, ui/uilistbox]
-
-      - [0x29bd38, cpp, ui/uimenu]
-
+      - [0x299078, cpp, ui/uitexturebank]
+      - [0x2993f0, cpp, ui/uifontinterface]
+      - [0x299618, cpp, ui/uigroup]
+      - [0x299998, cpp, ui/uiicon]
+      - [0x29a768, cpp, ui/uilistbox]
+      - [0x29b928, cpp, ui/uimenu]
+      - [0x29cab0, cpp, ui/uipair]
+      - [0x29d240, cpp, ui/uiprogress]
       - [0x29d518, cpp, ui/uiscreen]
-
-      - [0x29f8b8, cpp, ui/uistate]
-
-      - [0x2a0238, cpp, ui/uistatestack]
-
-      - [0x2a0f78, cpp, ui/uithing]
-
-      - [0x2a15e8, cpp, ui/uitext]
-
-      - [0x2a44c0, cpp, ui/uivector]
+      - [0x29e8c0, cpp, ui/uiscrollbar]
+      - [0x29ef28, cpp, ui/uislider]
+      - [0x29f288, cpp, ui/uistate]
+      - [0x29f9d8, cpp, ui/uistatestack]
+      - [0x2a0b08, cpp, ui/uithing]
+      - [0x2a1348, cpp, ui/uitext]
+      - [0x2a2148, cpp, ui/uitextscroll]
+      - [0x2a30a0, cpp, ui/uivector]
+      - [0x2a4f48, cpp, ui/all_in_one_ui]
 
       - [0x2a7688, cpp, world/world]
 

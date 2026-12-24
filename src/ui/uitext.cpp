@@ -1,26 +1,150 @@
 #include "common.h"
 #include "bx/math3d.h"
+#include "ui/uistate.h"
+#include "vtable.h"
+#include "ui/uidata.h"
+#include "ui/uiscreen.h"
+#include "ui/uitext.h"
+#include "ui/uithing.h"
+#include "ui/uiengine.h"
+#include "ui/uifontinterface.h"
+#include "util/locale.h"
 #include "render/2drender.h"
 #include "fe/ovstatehud.h"
-#include "ui/uiengine.h"
-#include "util/locale.h"
-#include "ui/uifontinterface.h"
-#include "ui/uiscreen.h"
-#include "ui/uistate.h"
-#include "ui/uidata.h"
 #include "render/font.h"
 #include "ui/uiinput.h"
-#include "ui/uitextscroll.h"
-#include "ui/uithing.h"
 #include "ui/uivector.h"
 #include "render/ps2graphicsman.h"
-#include "vtable.h"
-#include "ui/uitext.h"
 #include "ui/uiscrollbar.h"
 #include "bx/mathconst.h"
 #include "ealib/ustr.h"
 #include "libc.h"
 #include "util/bxps2memcard.h"
+
+//100%
+INCLUDE_ASM("ui/uitext", cUIText_cUIText);
+#ifdef SKIP_ASM
+
+struct cUIText_cUIText_sQuad {
+    int a, b, c, d;
+};
+extern cUIText_cUIText_sQuad gStaticColour;
+
+
+/**
+ * Constructs a cUIText in place.
+ *
+ * Runs the cUIThing constructor (cUIThing_cUIThing) with the screen and parent, stores cUIText_vtbl, sets tAttrText's
+ * shadow bit (bit 2) and clears bits 3-6 (unicode, static colour, disabled colour, ellipses), zeroes mNumLines,
+ * mpLineOffset, mStringID, mpString, mStringSize and mLineSize, and copies the default colour gStaticColour into
+ * mStaticColour and mDisabledColour. cUIScreen_createObjectByStruct calls it on a 0xBC-byte "UIText" allocation;
+ * cUIText_cUIText1 is the default constructor.
+ *
+ * @param pScreen  the screen that owns the widget (On Tour pScreen)
+ * @param pParent  the parent widget, or 0 (On Tour pParent)
+ */
+cUIText::cUIText(cUIScreen* pScreen, cUIThing* pParent) : cUIThing(pScreen, pParent)
+{
+    (*(unsigned char*)&mAttrText) = ((*(unsigned char*)&mAttrText) | 4) & 0x87;
+    mNumLines = 0;
+    mpLineOffset = 0;
+    mStringID = 0;
+    mpString = 0;
+    mStringSize = 0;
+    mLineSize = 0;
+    (*(cUIText_cUIText_sQuad*)&mStaticColour) = gStaticColour;
+    (*(cUIText_cUIText_sQuad*)&mDisabledColour) = gStaticColour;
+}
+#endif
+
+//100%
+INCLUDE_ASM("ui/uitext", cUIText_setUIData);
+#ifdef SKIP_ASM
+struct cUIText;
+
+// tARGB with EA's 4-float constructor (ours has none).
+struct tARGBInit : tARGB {
+    tARGBInit(float a, float r, float g, float b)
+    {
+        A = a;
+        R = r;
+        G = g;
+        B = b;
+    }
+};
+
+/**
+ * Sets a text widget up from its screen-data record: font, visibility, localized string and, when enabled,
+ * colour.
+ *
+ * @param pObj  the widget's record (On Tour tUIBaseObject* pUIBase)
+ */
+void cUIText::setUIData(tUIBaseObject* pObj)
+{
+    tUIText* data = (tUIText*)pObj;
+    cUIThing::setUIData(pObj);
+    mAttrText.mFont = data->mFontID & 3;
+    setShadow(data->mBools1 & 1);
+    setUnicodeStringByID((data->mStringID));
+    bool shadow = mAttrText.mShadow;
+    if (shadow) {
+        mShadowColour = tARGBInit(data->mSColour.a * (1.0f / 255.0f),
+                                        data->mSColour.r * (1.0f / 255.0f),
+                                        data->mSColour.g * (1.0f / 255.0f),
+                                        data->mSColour.b * (1.0f / 255.0f));
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("ui/uitext", cUIText_getFont);
+#ifdef SKIP_ASM
+/**
+ * Returns the font of the text widget's font slot from the UI engine's font interface.
+ *
+ * @return the cFont, or 0 without a font interface
+ */
+cFont* cUIText::getFont()
+{
+    cUIEngine* engine = mpScreen->mpState->mpEngine;
+    if (engine != 0) {
+        // the font index is tAttrText::mFont, read as the low byte of mAttrText (EA's tAttrText is one byte);
+        // indexing from &mFontEntry[0] keeps retail's index-first address add
+        return (&engine->mpFontInterface->mFontEntry[0])[*(unsigned char*)&mAttrText & 3].mpFont;
+    }
+    return 0;
+}
+#endif
+
+//100%
+INCLUDE_ASM("ui/uitext", cUIText_updateLocale);
+#ifdef SKIP_ASM
+
+/**
+ * Reloads a text widget's localized string for the current language, wrapping it when the widget wraps.
+ */
+void cUIText::updateLocale()
+{
+    int id = mStringID;
+    if (id != 0) {
+        cUIScreen* screen = mpScreen;
+        cUIState* state = screen->mpState;
+        cUIEngine* engine = state->mpEngine;
+        cUILocaleInterface* loc = engine->mpLocaleInterface;
+        if (loc != 0) {
+            unsigned short* str = loc->getStringByHash(id);
+            if (str != 0) {
+                if (mAttr.isWrap() || mAttrText.isEllipses()) {
+                    setUnicodeStringWrap(str);
+                } else {
+                    setUnicodeStringPrivate(str);
+                }
+            }
+            setCached(true);
+        }
+    }
+}
+#endif
 
 //100%
 INCLUDE_ASM("ui/uitext", cUIText_render2D);
@@ -495,1242 +619,3 @@ int cUIText::getNumLinesOfString()
     return mNumLines;
 }
 #endif
-
-//100%
-INCLUDE_ASM("ui/uitext", cUITextScroll_cUITextScroll);
-#ifdef SKIP_ASM
-extern "C" void* cUIThing_cUIThing(void* self, int a1, int a2);
-extern "C" void* cList_cList(void* self);
-extern "C" void cUITextScroll_setInputMap(cUITextScroll* self, char a1);
-
-/**
- * Constructs an empty text scroll.
- *
- * Runs the cUIThing constructor (cUIThing_cUIThing) with the screen and parent, stores cUITextScroll_vtbl, clears mMode,
- * mShadow, mUnicode and mStaticColour, constructs mList and clears mpScrollBar, mpLineOffset, mStringID,
- * mSelectedIndex, mLinesOffset, mLineSize and mPixelOffset; then cUITextScroll_setInputMap(self, 0).
- *
- * @param pState  the screen (On Tour cUIScreen* pState)
- * @param pParent  the parent object (On Tour cUIThing* pParent)
- * @return @p self
- */
-#if RETAIL_VTABLES
-extern "C" void* cUITextScroll_cUITextScroll(cUITextScroll* self, int pState, int pParent)
-{
-    cUIThing_cUIThing(self, pState, pParent);
-    VPTR_OF(cListNode, self) = cUITextScroll_vtbl;
-    *(unsigned char*)&self->mAttrTextScroll &= 0xC6;
-    cList_cList(&self->mList);
-    self->mpScrollBar = 0;
-    self->mpLineOffset = 0;
-    self->mStringID = (unsigned int)0;
-    self->mSelectedIndex = 0;
-    self->mLinesOffset = 0;
-    self->mLineSize = 0;
-    self->mPixelOffset = 0.0f;
-    self->setInputMap(0);
-    return ((void*)self);
-}
-#else
-/**
- * Constructs an empty text scroll: chat-window mode, shadow, unicode and static colour clear (the font is kept), an
- * empty line list, no scroll bar, line offsets or string, the first line selected, and the default input map.
- *
- * @param pState  the screen (On Tour cUIScreen* pState)
- * @param pParent  the parent widget (On Tour cUIThing* pParent)
- */
-cUITextScroll::cUITextScroll(cUIScreen* pState, cUIThing* pParent) : cUIThing(pState, pParent)
-{
-    mAttrTextScroll.mMode = 0;
-    mAttrTextScroll.mShadow = 0;
-    mAttrTextScroll.mUnicode = 0;
-    mAttrTextScroll.mStaticColour = 0;
-    mpScrollBar = 0;
-    mpLineOffset = 0;
-    mStringID = 0;
-    mSelectedIndex = 0;
-    mLinesOffset = 0;
-    mLineSize = 0;
-    mPixelOffset = 0.0f;
-    setInputMap(0);
-}
-#endif /* RETAIL_VTABLES */
-#endif
-
-//100%
-INCLUDE_ASM("ui/uitext", cUITextScroll_setUIData);
-#ifdef SKIP_ASM
-// PORT: called with only self here (the unit declares two arguments).
-extern "C" void cUITextScroll_addUnicodeStringByID(cUITextScroll* self, int id);
-
-// A tARGB with EA's constructors (ours has none): mShadowColour is a tARGB ([O]).
-struct tARGBInit : tARGB {
-    tARGBInit() {}
-    tARGBInit(float a, float r, float g, float b) { A = a; R = r; G = g; B = b; }
-};
-
-/**
- * Sets a text scroll up from its screen record.
- *
- * Runs cUIThing's setUIData, takes mFont from the record's +0x20 byte, calls slot 23 (cUITextScroll_setShadow) with bit 0 of
- * its +0x21 byte, and loads the record's text id (+0x24) when nonzero (clear, cUITextScroll_clearBuffer; add, cUITextScroll_addUnicodeStringByID).
- * When mShadow is then set, takes mShadowColour from its RGBA bytes (+0x28, scaled by 1/255).
- *
- * @param pObj  the screen record (On Tour tUIBaseObject* pUIBase)
- */
-void cUITextScroll::setUIData(tUIBaseObject* pObj)
-{
-    tUITextScroll* data = (tUITextScroll*)pObj;
-    cUIThing::setUIData(pObj);
-    mAttrTextScroll.mFont = data->mFontID & 3;
-    setShadow(data->mTextFlags & 1);
-    if (((int)data->mStringID) != 0) {
-        clearBuffer();
-        addUnicodeStringByID((data->mStringID));
-    }
-    if (mAttrTextScroll.hasShadow()) {
-        mShadowColour = tARGBInit(data->mSColour.a * (1.0f / 255.0f),
-                                        data->mSColour.r * (1.0f / 255.0f),
-                                        data->mSColour.g * (1.0f / 255.0f),
-                                        data->mSColour.b * (1.0f / 255.0f));
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("ui/uitext", cUITextScroll_getFont);
-#ifdef SKIP_ASM
-/**
- * Returns the text box's font: the mpFont of entry mFont (bits 1-2 of mAttrTextScroll) in the UI engine's font table
- * (mpFontInterface->mFontEntry), the engine being mpScreen->mpState->mpEngine.
- *
- * @return the cFont, or 0 without an engine
- */
-cFont* cUITextScroll::getFont()
-{
-    cUIEngine* engine = mpScreen->mpState->mpEngine;
-    if (((void*)engine) != 0) {
-        return (&engine->mpFontInterface->mFontEntry[0])[mAttrTextScroll.mFont].mpFont;
-    }
-    return 0;
-}
-#endif
-
-//100%
-INCLUDE_ASM("ui/uitext", cUITextScroll_setInputMap);
-#ifdef SKIP_ASM
-/**
- * Fills mInputMap with input ids 0, 1, 2, 3 when @p value is 0, else 4, 5, 6, 7.
- *
- * @param value  which input set to use
- */
-void cUITextScroll::setInputMap(char value)
-{
-    if (value == 0) {
-        mInputMap[0] = 0;
-        mInputMap[1] = 1;
-        mInputMap[2] = 2;
-        mInputMap[3] = 3;
-    } else {
-        mInputMap[0] = 4;
-        mInputMap[1] = 5;
-        mInputMap[2] = 6;
-        mInputMap[3] = 7;
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("ui/uitext", cUITextScroll_updateLocale);
-#ifdef SKIP_ASM
-extern "C" void cUITextScroll_setUnicodeStringWrap(cUITextScroll* self, void* a1);
-
-/**
- * Reloads the text scroll's string (mStringID) in the engine's current language and sets it cached (slot 5).
- *
- * Does nothing without a string id or a locale; the text is replaced (cUITextScroll_setUnicodeStringWrap) only when the locale has it.
- */
-void cUITextScroll::updateLocale()
-{
-    int id = (int)mStringID;
-    if (id != 0) {
-        cUILocaleInterface* strings = mpScreen->mpState->mpEngine->mpLocaleInterface;
-        if (strings != 0) {
-            unsigned short* wideStr = strings->getStringByHash(id);
-            if (wideStr != 0) {
-                setUnicodeStringWrap(wideStr);
-            }
-            ((cUIThing*)(this))->setCached(true);
-        }
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("ui/uitext", cUITextScroll_onInput);
-#ifdef SKIP_ASM
-/**
- * Scrolls the text, or moves the selection in a selectable list (mMode), on the keys in mInputMap.
- *
- * Rows that fit = mSize.y / (line height + 3). Selection mode: up / down (mInputMap[0] / [1], getState) move
- * mSelectedIndex within the lines and return true; with neither key, mLinesOffset is moved to keep the selection in
- * view (false is returned). Plain mode: up / down move mLinesOffset within 0 .. lines - rows and return true. Nothing
- * happens without a font.
- *
- * @param input  the input (On Tour const cUIInput* pInput)
- * @return true when a key was used, else false (On Tour returns bool)
- */
-bool cUITextScroll::onInput(const cUIInput* input)
-{
-    cFont* font = this->getFont();
-    if (font == 0) {
-        return false;
-    }
-    signed char rows = (int)(mSize.y / (mScale.y * ((float)font->MaxCharHeight * font->BaseScale.y) + 3.0f));
-    if (mAttrTextScroll.mMode) {
-        if (input->getState(mInputMap[0])) {
-            if (mSelectedIndex != 0) {
-                mSelectedIndex--;
-            }
-            return true;
-        }
-        if (input->getState(mInputMap[1])) {
-            if (mSelectedIndex < mLineSize - 1) {
-                mSelectedIndex++;
-            }
-            return true;
-        }
-        short rowOffset = mSelectedIndex - mLinesOffset;
-        if (rowOffset < 0) {
-            mLinesOffset = mSelectedIndex;
-        } else if (rowOffset >= rows) {
-            mLinesOffset = mSelectedIndex - rows + 1;
-        }
-    } else {
-        if (input->getState(mInputMap[0])) {
-            if (mLinesOffset != 0) {
-                mLinesOffset--;
-            }
-            return true;
-        }
-        if (!input->getState(mInputMap[1])) {
-            return false;
-        }
-        if (mLinesOffset < mLineSize - rows) {
-            mLinesOffset++;
-        }
-        return true;
-    }
-    return false;
-}
-#endif
-
-//100%
-INCLUDE_ASM("ui/uitext", cUITextScroll_render2D);
-#ifdef SKIP_ASM
-extern "C" float cFont_textExtent1(void* font, int str, void* out, int flags, float sx, float sy);
-extern "C" void cFont_text1(void* font, float x, float y, int str);
-
-struct sV3_1588 {
-    float x, y, z;
-    sV3_1588() {}
-    sV3_1588(float ax, float ay, float az) : x(ax), y(ay), z(az) {}
-};
-
-
-struct sLayerBits_1588 {
-    unsigned char lo;
-    unsigned char layer : 5;
-};
-
-
-/**
- * Draws the visible lines of the text scroll from mLinesOffset, then updates its scroll bar.
- *
- * Calls slot 16 (cUITextScroll_updateLocale) first unless mCached is set; needs a font. Uses mScale, mShadow (mShadowColour with
- * its first component from mColour, at (2, 2)) and draw layer mLayer + 9. Each line that fits in mSize.y is drawn at
- * the position plus (@p x, @p y), mPixelOffset lower, in mColour (mSelectedColour for the selected line in mMode);
- * then mpScrollBar gets the offset, the rows and the line count (cUIScrollBar::setValues).
- *
- * @param x  the parent's x offset
- * @param y  the parent's y offset
- */
-void cUITextScroll::render2D(float x, float y)
-{
-    if (!mAttr.isCached()) {
-        updateLocale();
-    }
-    cFont* font = this->getFont();
-    if (font == 0) {
-        return;
-    }
-    t2Vector textScale(mScale.x, mScale.y);
-    font->Scale.x = font->BaseScale.x * textScale.x;
-    font->Scale.y = font->BaseScale.y * textScale.y;
-    if (mAttrTextScroll.hasShadow()) {
-        tARGB shadowCol = mShadowColour;
-        shadowCol.A = mColour.A;
-        font->ShadowColor = shadowCol;
-        font->ShadowOffset = t2Vector(2.0f, 2.0f);
-    } else {
-        font->ShadowOffset = t2Vector(0.0f, 0.0f);
-    }
-    int* drawFlags = (int*)(&GrMan->m_pCurrentDrawState->m_bitGroups[2]);
-    *drawFlags = (*drawFlags & ~0x3E0) | (((((sLayerBits_1588*)&mAttr)->layer + 9) << 5) & 0x3E0);
-    sV3_1588 pos(mPosition.x + x, mPosition.y + y, 0.0f);
-    float lineH = mScale.y * ((float)font->MaxCharHeight * font->BaseScale.y) + 3.0f;
-    signed char rows = (int)(mSize.y / lineH);
-    int i = 0;
-    if (rows > 0) do {
-        unsigned short idx = mLinesOffset + i;
-        if (idx >= mLineSize) {
-            break;
-        }
-        if (mAttrTextScroll.mMode && idx == mSelectedIndex) {
-            font->Color = mSelectedColour;
-        } else {
-            font->Color = mColour;
-        }
-        int str = ((int*)mpLineOffset)[i + mLinesOffset];
-        i++;
-        tRect textBounds;
-        cFont_textExtent1(font, str, &textBounds, 0, mScale.x, mScale.y);
-        sV3_1588 size(textBounds.W, mScale.y * ((float)font->MaxCharHeight * font->BaseScale.y),
-                0.0f);
-        sV3_1588 drawPos = pos;
-        applyPivot((t3Vector*)&drawPos, *(const t3Vector*)&size);
-        pos.y += lineH;
-        cFont_text1(font, drawPos.x, drawPos.y + mPixelOffset, str);
-    } while (i < rows);
-    if (((void*)mpScrollBar) != 0) {
-        ((cUIScrollBar*)mpScrollBar)->setValues(mLinesOffset, rows, mLineSize);
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("ui/uitext", cUITextScroll_clearBuffer);
-#ifdef SKIP_ASM
-/**
- * Frees every text line (mpLineOffset[0 .. mLineSize - 1]) and the line array, then zeroes mpLineOffset, mLinesOffset
- * and mLineSize.
- */
-void cUITextScroll::clearBuffer()
-{
-    if (mpLineOffset != 0) {
-        unsigned short i;
-        for (i = 0; i < mLineSize; i++) {
-            if (mpLineOffset[i] != 0) {
-                cMemMan_free(mpLineOffset[i]);
-            }
-        }
-        if (mpLineOffset != 0) {
-            cMemMan_free(mpLineOffset);
-        }
-        mpLineOffset = 0;
-    }
-    mLinesOffset = 0;
-    mLineSize = 0;
-}
-#endif
-
-//100%
-INCLUDE_ASM("ui/uitext", cUITextScroll_allocLine);
-#ifdef SKIP_ASM
-extern "C" void* func_0041605C(void* dst, const void* src, int n);
-// PORT: operator_new really takes (size, tag, flags, d); bound by asm label
-
-/**
- * Adds one slot to a scrolling text's line table and returns its index.
- *
- * Grows the line pointer array (+0xBC) by one entry, copies the old pointers and frees the old array. The new
- * slot is cleared only when an old array existed.
- *
- * @return index of the new line slot (the old line count)
- */
-int cUITextScroll::allocLine()
-{
-    unsigned short old = mLineSize;
-    mLineSize = old + 1;
-    void** arr = (void**)operator_new_tag(mLineSize * 4, "UITEXTSCBUF", 0x100, 0);
-    if ((void**)mpLineOffset != 0) {
-        func_0041605C(arr, (void**)mpLineOffset, old * 4);
-        void** prev = (void**)mpLineOffset;
-        arr[old] = 0;
-        if (prev != 0) {
-            cMemMan_free(prev);
-        }
-    }
-    mpLineOffset = (unsigned short**)arr;
-    return old;
-}
-#endif
-
-//100%
-INCLUDE_ASM("ui/uitext", cUITextScroll_addAsciiString);
-#ifdef SKIP_ASM
-extern "C" void cUITextScroll_addUnicodeString(cUITextScroll* self, unsigned short* str);
-
-/**
- * Appends ASCII text, word-wrapped to the box width (On Tour addAsciiString).
- *
- * Calls virtual slot 5 (cUIThing_setCached) with 1 and needs a font. Widens the text into a temporary UTF-16 buffer
- * (tag str_UITEXTTEMP_b "UITEXTTEMP") and adds lines with addUnicodeString: a doubled backslash or a carriage return ends a
- * line; otherwise character advances (cFont::charAdvance times mScale.x) add up and the line breaks at the last space
- * once the width passes mSize.x. Without a space it breaks before the overflowing character and the character before
- * it is overwritten with the terminator, so that character is lost.
- *
- * @param str  the ASCII text (On Tour pString)
- */
-void cUITextScroll::addAsciiString(char* str)
-{
-    setCached(true);
-    cFont* font = this->getFont();
-    if (font == 0) {
-        return;
-    }
-    int last = -1;
-    int len = strlen(str);
-    int i = 0;
-    unsigned short* buf = (unsigned short*)operator_new_tag((len + 1) * 2, "UITEXTTEMP", 0x100, 0);
-    float w = 0.0f;
-    int start = 0;
-    strcpy3(buf, str);
-    while (i < len) {
-        if (buf[i] == '\\' && buf[i + 1] == buf[i]) {
-            buf[i] = 0;
-            i += 2;
-            addUnicodeString(&buf[start]);
-            last = -1;
-            w = 0.0f;
-            start = i;
-        } else if (buf[i] == '\r') {
-            buf[i] = 0;
-            i += 1;
-            addUnicodeString(&buf[start]);
-            last = -1;
-            w = 0.0f;
-            start = i;
-        } else {
-            w += font->charAdvance1(buf[i]) * mScale.x;
-            if (buf[i] == ' ') {
-                last = i;
-            }
-            if (w > mSize.x) {
-                if (last < 0) {
-                    last = i - 1;
-                }
-                if (last > 0) {
-                    buf[last] = 0;
-                    i = last;
-                    w = 0.0f;
-                    addUnicodeString(&buf[start]);
-                    last = -1;
-                    start = i + 1;
-                }
-            }
-            i++;
-        }
-    }
-    if (start != i) {
-        addUnicodeString(&buf[start]);
-    }
-    if (buf) {
-        cMemMan_free(buf);
-    }
-}
-#endif
-
-//100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("ui/uitext", cUITextScroll_addUnicodeString);
-#ifdef SKIP_ASM
-// PORT: operator_new really takes (size, tag, flags, d); bound by asm label
-
-/**
- * Appends a copy of a UCS-2 string to a scrolling text as a new line.
- *
- * @param str  the string to add
- */
-void cUITextScroll::addUnicodeString(const unsigned short* str)
-{
-    int idx = allocLine();
-    unsigned short* copy = (unsigned short*)operator_new_tag((USTR_length(str) + 1) * 2, "UITXTSCRSTR", 0x100, 0);
-    USTR_copy(copy, str);
-    mpLineOffset[idx] = copy;
-}
-#endif
-
-//100%
-INCLUDE_ASM("ui/uitext", cUITextScroll_setAsciiString);
-#ifdef SKIP_ASM
-// From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-
-
-/**
- * Replaces the text with ASCII text: clears the lines (cUITextScroll_clearBuffer_1), clears mStringID, calls virtual
- * slot 5 (cUIThing_setCached) with 1 and slot 24 (cUITextScroll_setUnicode) with 0, then addAsciiString.
- *
- * @param str  the ASCII text (On Tour pAscii)
- */
-void cUITextScroll::setAsciiString(char* str)
-{
-    clearBuffer();
-    mStringID = (unsigned int)0;
-    setCached(true);
-    setUnicode(false);
-    addAsciiString(str);
-}
-#endif
-
-//100%
-INCLUDE_ASM("ui/uitext", cUITextScroll_setUnicodeStringWrap);
-#ifdef SKIP_ASM
-extern "C" void cUITextScroll_addUnicodeStringWrap(cUITextScroll*, void*);
-
-/**
- * Replaces the text with word-wrapped UTF-16 text: clearBuffer, then addUnicodeStringWrap. mStringID is left as it
- * was.
- *
- * @param pString  the UTF-16 text
- */
-void cUITextScroll::setUnicodeStringWrap(const unsigned short* pString)
-{
-    clearBuffer();
-    addUnicodeStringWrap(pString);
-}
-#endif
-
-//100%
-INCLUDE_ASM("ui/uitext", cUITextScroll_addUnicodeStringWrap);
-#ifdef SKIP_ASM
-/**
- * Appends UTF-16 text, word-wrapped to the box width (On Tour addUnicodeStringWrap).
- *
- * Same as addAsciiString on a heap copy of the text (tag str_UITEXTTEMP_b "UITEXTTEMP"), except that only a doubled
- * backslash forces a line break (a carriage return does not), and with the same lost character on a forced break
- * without a space.
- *
- * @param vstr  the UTF-16 text (On Tour pString)
- */
-void cUITextScroll::addUnicodeStringWrap(const unsigned short* vstr)
-{
-    unsigned short* str = (unsigned short*)vstr;
-    setCached(true);
-    cFont* font = this->getFont();
-    if (font == 0) {
-        return;
-    }
-    int last = -1;
-    int len = USTR_length(str);
-    int i = 0;
-    unsigned short* buf = (unsigned short*)operator_new_tag((len + 1) * 2, "UITEXTTEMP", 0x100, 0);
-    float w = 0.0f;
-    int start = 0;
-    USTR_copy(buf, str);
-    while (i < len) {
-        if (buf[i] == '\\' && buf[i + 1] == buf[i]) {
-            buf[i] = 0;
-            i += 2;
-            addUnicodeString(&buf[start]);
-            last = -1;
-            w = 0.0f;
-            start = i;
-        } else {
-            w += font->charAdvance1(buf[i]) * mScale.x;
-            if (buf[i] == ' ') {
-                last = i;
-            }
-            if (w > mSize.x) {
-                if (last < 0) {
-                    last = i - 1;
-                }
-                if (last > 0) {
-                    buf[last] = 0;
-                    i = last;
-                    w = 0.0f;
-                    addUnicodeString(&buf[start]);
-                    last = -1;
-                    start = i + 1;
-                }
-            }
-            i++;
-        }
-    }
-    if (start != i) {
-        addUnicodeString(&buf[start]);
-    }
-    if (buf) {
-        cMemMan_free(buf);
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("ui/uitext", cUITextScroll_addUnicodeStringByID);
-#ifdef SKIP_ASM
-/**
- * Appends the localised string @p id: stores mStringID, looks the string up through the UI engine's string table
- * (engine + 0x10, its virtual slot 4), adds it with addUnicodeStringWrap when found and calls virtual slot 5
- * (cUIThing_setCached) with 1. Does nothing without a string table.
- *
- * @param id  the string's hash id (On Tour hashname)
- */
-void cUITextScroll::addUnicodeStringByID(unsigned int id)
-{
-    mStringID = id;
-    cUILocaleInterface* localeInterface = mpScreen->mpState->mpEngine->mpLocaleInterface;
-    if (localeInterface != 0) {
-        unsigned short* unicodeString = localeInterface->getStringByHash(id);
-        if (unicodeString != 0) {
-            addUnicodeStringWrap(unicodeString);
-        }
-        ((cUIThing*)(this))->setCached(true);
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("ui/uitext", cUITextScroll_deleteLineByIndex);
-#ifdef SKIP_ASM
-/**
- * Removes line @p idx: allocates a line array one shorter (tag str_UITEXTSCBUF "UITEXTSCBUF"), copies the lines before and
- * after it, frees the old array and decrements mLineSize.
- *
- * The removed line's own string is not freed, and a negative @p idx is not rejected.
- *
- * @param idx  the line index (On Tour index)
- */
-void cUITextScroll::deleteLineByIndex(int idx)
-{
-    if ((void**)mpLineOffset != 0) {
-        unsigned short n = mLineSize;
-        if (idx < n) {
-            void** arr = (void**)operator_new_tag((n - 1) * 4, "UITEXTSCBUF", 0x100, 0);
-            if (idx > 0) {
-                func_0041605C(arr, (void**)mpLineOffset, idx * 4);
-            }
-            if (idx < mLineSize - 1) {
-                // PORT: pointer held in int (only spelling found that gives idx-first addu)
-                func_0041605C((void*)(idx * 4 + (int)arr), (void*)(idx * 4 + (int)mpLineOffset + 4),
-                        (mLineSize - idx - 1) * 4);
-            }
-            if ((void**)mpLineOffset != 0) {
-                cMemMan_free((void**)mpLineOffset);
-            }
-            mpLineOffset = (unsigned short**)arr;
-            (mLineSize)--;
-        }
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("ui/uitext", cUITextScroll_getStringByIndex);
-#ifdef SKIP_ASM
-/**
- * Returns entry @p i of a text scroller's line table (+0xBC), or 0 when there is no table or @p i is out of range.
- *
- * The count is the unsigned short at +0xC8. cFEStateCredits_onRender2D uses it.
- *
- * @param i  the line index
- * @return the line, or 0
- */
-int cUITextScroll::getStringByIndex(int i)
-{
-    int* arr = (int*)mpLineOffset;
-    if (arr != 0 && i >= 0 && i < mLineSize) {
-        return arr[i];
-    }
-    return 0;
-}
-#endif
-
-//100%
-INCLUDE_ASM("ui/uitext", cTextureElement_render);
-#ifdef SKIP_ASM
-// The unit declares GrMan as char*; typed view by asm label.
-extern int G2D_20A0 __asm__("G2D");
-extern "C" void c2DRender_drawRect(int ctx, tBxVertex* v, tRect* r);
-extern "C" void c2DRender_drawRotRect(int ctx, tBxVertex* v, tRect* r);
-
-/**
- * Draws a texture element as a screen quad in a rectangle with a colour.
- *
- * Does nothing for a negative texture (+0x0). Sets the current draw state's texture, builds 4 vertices with the
- * element's UVs (+0xC..+0x18; flag 1 swaps u, flag 2 swaps v) and the colour scaled by 128, and submits them with
- * c2DRender_drawRotRect when flag 4 is set, else c2DRender_drawRect. Nothing in the retail code references it.
- *
- * @param rect  the screen rectangle (x, y, w, h)
- * @param colour  the colour (a, r, g, b), 0..1
- * @param flags  1 flip u, 2 flip v, 4 use c2DRender_drawRotRect
- */
-void cTextureElement::render(tRect rect, tARGB colour, int flags)
-{
-    int tex = mSourceShape;
-    if (tex < 0) {
-        return;
-    }
-    GrMan->m_pCurrentDrawState->m_textureState.m_texid[0] = tex;
-    float topV = mTop;
-    float bottomV = mBottom;
-    float leftU = mLeft;
-    float rightU = mRight;
-    if (flags & 1) {
-        leftU = rightU;
-        rightU = mLeft;
-    }
-    if (flags & 2) {
-        topV = bottomV;
-        bottomV = mTop;
-    }
-    tBxVertex quadVerts[4];
-    for (int i = 0; i < 4; i++) {
-        tBxVertex* vertPtr = &quadVerts[i];
-        vertPtr->a = (int)(colour.A * 128.0f);
-        vertPtr->r = (int)(colour.R * 128.0f);
-        vertPtr->g = (int)(colour.G * 128.0f);
-        vertPtr->b = (int)(colour.B * 128.0f);
-        vertPtr->one = 1.0f;
-    }
-    quadVerts[0].u = leftU;
-    quadVerts[0].v = topV;
-    quadVerts[1].u = rightU;
-    quadVerts[1].v = topV;
-    quadVerts[2].u = leftU;
-    quadVerts[2].v = bottomV;
-    quadVerts[3].u = rightU;
-    quadVerts[3].v = bottomV;
-    if (flags & 4) {
-        c2DRender_drawRotRect(G2D_20A0, quadVerts, &rect);
-    } else {
-        c2DRender_drawRect(G2D_20A0, quadVerts, &rect);
-    }
-}
-#endif
-//100%
-INCLUDE_ASM("ui/uitext", cTextureElement_render2);
-#ifdef SKIP_ASM
-// The unit declares GrMan as char*; typed views by asm label.
-extern int G2D_2220 __asm__("G2D");
-extern void c2DRender_drawRect_2220(int ctx, tBxVertex* v, tRect* r) __asm__("c2DRender_drawRect");
-extern void c2DRender_drawRotRect_2220(int ctx, tBxVertex* v, tRect* r) __asm__("c2DRender_drawRotRect");
-
-/**
- * Draws the bottom @p fillFraction part of a texture element as a screen quad, like a fill gauge.
- *
- * The rectangle and the top v are moved down by (1 - @p fillFraction) of their height, so only the bottom part shows. Unlike
- * cTextureElement_render it draws even a negative texture, ignores the flip flags and scales r, g, b by 255 (alpha by 128). Flag
- * 4 selects c2DRender_drawRotRect over c2DRender_drawRect. Nothing in the retail code references it.
- *
- * @param rect  the screen rectangle (x, y, w, h)
- * @param colour  the colour (a, r, g, b), 0..1
- * @param flags  4 uses c2DRender_drawRotRect
- * @param fillFraction  the shown fraction, 0..1
- */
-void cTextureElement::render2(tRect rect, tARGB colour, int flags, float fillFraction)
-{
-    float k = 1.0f - fillFraction;
-    int tex = mSourceShape;
-    GrMan->m_pCurrentDrawState->m_textureState.m_texid[0] = tex;
-    float topV = mTop;
-    float bottomV = mBottom;
-    float leftU = mLeft;
-    float rightU = mRight;
-    rect.Y += k * rect.H;
-    rect.H *= 1.0f - k;
-    topV += k * (bottomV - topV);
-    tBxVertex quadVerts[4];
-    for (int i = 0; i < 4; i++) {
-        tBxVertex* vertPtr = &quadVerts[i];
-        vertPtr->a = (int)(colour.A * 128.0f);
-        vertPtr->r = (int)(colour.R * 255.0f);
-        vertPtr->g = (int)(colour.G * 255.0f);
-        vertPtr->b = (int)(colour.B * 255.0f);
-        vertPtr->one = 1.0f;
-    }
-    quadVerts[0].u = leftU;
-    quadVerts[0].v = topV;
-    quadVerts[1].u = rightU;
-    quadVerts[1].v = topV;
-    quadVerts[2].u = leftU;
-    quadVerts[2].v = bottomV;
-    quadVerts[3].u = rightU;
-    quadVerts[3].v = bottomV;
-    if (flags & 4) {
-        c2DRender_drawRotRect_2220(G2D_2220, quadVerts, &rect);
-    } else {
-        c2DRender_drawRect_2220(G2D_2220, quadVerts, &rect);
-    }
-}
-#endif
-//100%
-INCLUDE_ASM("ui/uitext", cTextureElement_renderTiled);
-#ifdef SKIP_ASM
-// A tRect with EA's constructors (ours has none).
-struct tRectInit : tRect {
-    tRectInit() {}
-    tRectInit(float x, float y, float w, float h) { X = x; Y = y; W = w; H = h; }
-};
-extern int G2D_23B8 __asm__("G2D");
-extern "C" void c2DRender_drawRect2(int ctx, tBxVertex* v, tRect* dst, tRect* uv);
-extern "C" void c2DRender_drawRotRect2(int ctx, tBxVertex* v, tRect* dst, tRect* uv);
-
-/**
- * Draws the texture element @p element tiled @p tx times across and @p ty times down the rectangle @p destRect, cropping the last
- * partial row and column.
- *
- * Selects the element's texture (tex) as texture 0 of GrMan's current draw state, then returns at once if @p tx or
- * @p ty is not positive. Each tile is r.w / tx by r.h / ty. For floor(ty) rows it draws floor(tx) full tiles plus, when
- * @p tx has a fraction, a last tile cut to the rectangle's right edge with its texture range cut to the same fraction;
- * when @p ty has a fraction a last row cut to the bottom edge follows. Every quad goes to the 2D renderer G2D
- * through c2DRender_drawRect2, or c2DRender_drawRotRect2 (texture turned 90 degrees, so the fractions crop the other axis) when flag
- * bit 2 is set. Flag bit 0 swaps the left and right texture coordinates (u0/u1), bit 1 the top and bottom ones (v0/v1).
- *
- * The four vertices get alpha = c.a * 128 and red/green/blue = c * 255; cTextureElement_render scales all four by 128, so the
- * colour here is twice as strong. No caller in retail references it.
- *
- * @param destRect  the screen rectangle to fill (x, y, w, h)
- * @param colour  the colour (a, r, g, b in 0..1)
- * @param flags  bit 0 mirror horizontally, bit 1 mirror vertically, bit 2 draw the texture turned 90 degrees
- * @param tx  how many times the texture repeats across (may be fractional)
- * @param ty  how many times the texture repeats down (may be fractional)
- */
-void cTextureElement::renderTiled(tRect destRect, tARGB colour, int flags, float tx, float ty)
-{
-    int tex = mSourceShape;
-    GrMan->m_pCurrentDrawState->m_textureState.m_texid[0] = tex;
-    float x0 = destRect.X;
-    float y0 = destRect.Y;
-    float topV = mTop;
-    float bottomV = mBottom;
-    float leftU = mLeft;
-    float rightU = mRight;
-    if (tx <= 0.0f) {
-        return;
-    }
-    if (ty <= 0.0f) {
-        return;
-    }
-    float w = destRect.W / tx;
-    float tileHeight = destRect.H / ty;
-    if (flags & 1) {
-        leftU = rightU;
-        rightU = mLeft;
-    }
-    if (flags & 2) {
-        topV = bottomV;
-        bottomV = mTop;
-    }
-    int nx = (int)tx;
-    float y = y0;
-    int ny = (int)ty;
-    tBxVertex quadVerts[4];
-    float fny = (float)ny;
-    for (int i = 0; i < 4; i++) {
-        tBxVertex* vert = &quadVerts[i];
-        vert->a = (int)(colour.A * 128.0f);
-        vert->r = (int)(colour.R * 255.0f);
-        vert->g = (int)(colour.G * 255.0f);
-        vert->b = (int)(colour.B * 255.0f);
-        vert->one = 1.0f;
-    }
-    int j;
-    float x;
-    if (ny != 0) {
-        for (y = y0, j = 0; j < ny; j++) {
-            x = x0;
-            if (flags & 4) {
-                for (int i = 0; i < nx; i++) {
-                    tRectInit dst(x, y, w, tileHeight);
-                    tRectInit uv(leftU, topV, rightU - leftU, bottomV - topV);
-                    c2DRender_drawRotRect2(G2D_23B8, quadVerts, &dst, &uv);
-                    x += w;
-                }
-                if ((float)nx != tx) {
-                    tRectInit dst(x, y, (x0 + destRect.W) - x, tileHeight);
-                    tRectInit uv(leftU, topV, rightU - leftU, (topV + (bottomV - topV) * (tx - (float)nx)) - topV);
-                    c2DRender_drawRotRect2(G2D_23B8, quadVerts, &dst, &uv);
-                }
-            } else {
-                for (int i = 0; i < nx; i++) {
-                    tRectInit dst(x, y, w, tileHeight);
-                    tRectInit uv(leftU, topV, rightU - leftU, bottomV - topV);
-                    c2DRender_drawRect2(G2D_23B8, quadVerts, &dst, &uv);
-                    x += w;
-                }
-                if ((float)nx != tx) {
-                    tRectInit dst(x, y, (x0 + destRect.W) - x, tileHeight);
-                    tRectInit uv(leftU, topV, (leftU + (rightU - leftU) * (tx - (float)nx)) - leftU, bottomV - topV);
-                    c2DRender_drawRect2(G2D_23B8, quadVerts, &dst, &uv);
-                }
-            }
-            y += tileHeight;
-        }
-    }
-    if (fny != ty) {
-        x = x0;
-        if (flags & 4) {
-            float u0b = leftU + (rightU - leftU) * (1.0f - (ty - fny));
-            float hh = (y0 + destRect.H) - y;
-            for (int i = 0; i < nx; i++) {
-                tRectInit dst(x, y, w, hh);
-                tRectInit uv(u0b, topV, rightU - u0b, bottomV - topV);
-                c2DRender_drawRotRect2(G2D_23B8, quadVerts, &dst, &uv);
-                x += w;
-            }
-            if ((float)nx != tx) {
-                tRectInit dst(x, y, (x0 + destRect.W) - x, hh);
-                tRectInit uv(u0b, topV, rightU - u0b, (topV + (bottomV - topV) * (tx - (float)nx)) - topV);
-                c2DRender_drawRotRect2(G2D_23B8, quadVerts, &dst, &uv);
-            }
-        } else {
-            float v1b = topV + (bottomV - topV) * (ty - fny);
-            float hh = (y0 + destRect.H) - y;
-            for (int i = 0; i < nx; i++) {
-                tRectInit dst(x, y, w, hh);
-                tRectInit uv(leftU, topV, rightU - leftU, v1b - topV);
-                c2DRender_drawRect2(G2D_23B8, quadVerts, &dst, &uv);
-                x += w;
-            }
-            if ((float)nx != tx) {
-                tRectInit dst(x, y, (x0 + destRect.W) - x, hh);
-                tRectInit uv(leftU, topV, (leftU + (rightU - leftU) * (tx - (float)nx)) - leftU, v1b - topV);
-                c2DRender_drawRect2(G2D_23B8, quadVerts, &dst, &uv);
-            }
-        }
-    }
-}
-#endif
-//100%
-INCLUDE_ASM("ui/uitext", cTextureElement_renderRot);
-#ifdef SKIP_ASM
-extern int G2D_2A00 __asm__("G2D");
-extern "C" void c2DRender_drawRect1(int ctx, tBxVertex* v, tRect* r, t3Matrix* m);
-extern "C" void c2DRender_drawRotRect1(int ctx, tBxVertex* v, tRect* r, t3Matrix* m);
-
-/**
- * Draws the texture element @p element once over the rectangle @p destRect, with the corners transformed by the 3x3 matrix @p transform.
- *
- * Selects the element's texture (tex) as texture 0 of GrMan's current draw state, sets the four vertices' texture
- * coordinates to the element's rectangle (u0/u1 swapped when flag bit 0 is set, v0/v1 when bit 1 is set) and their
- * colour to alpha = c.a * 128, red/green/blue = c * 255 (cTextureElement_render scales all four by 128), then hands the quad to
- * the 2D renderer G2D through c2DRender_drawRect1, or c2DRender_drawRotRect1 (corners in the order that turns the texture 90
- * degrees) when bit 2 is set; both transform each corner by @p transform (transformPoint2D) before submitting. No caller in retail
- * references it.
- *
- * @param destRect  the screen rectangle (x, y, w, h) before the transform
- * @param transform  the 3x3 transform applied to each corner (rows of three floats)
- * @param colour  the colour (a, r, g, b in 0..1)
- * @param flags  bit 0 mirror horizontally, bit 1 mirror vertically, bit 2 draw the texture turned 90 degrees
- */
-void cTextureElement::renderRot(tRect destRect, t3Matrix transform, tARGB colour, int flags)
-{
-    int tex = mSourceShape;
-    GrMan->m_pCurrentDrawState->m_textureState.m_texid[0] = tex;
-    float topV = mTop;
-    float bottomV = mBottom;
-    float leftU = mLeft;
-    float rightU = mRight;
-    if (flags & 1) {
-        leftU = rightU;
-        rightU = mLeft;
-    }
-    if (flags & 2) {
-        topV = bottomV;
-        bottomV = mTop;
-    }
-    tBxVertex quadVerts[4];
-    for (int i = 0; i < 4; i++) {
-        tBxVertex* vert = &quadVerts[i];
-        vert->a = (int)(colour.A * 128.0f);
-        vert->r = (int)(colour.R * 255.0f);
-        vert->g = (int)(colour.G * 255.0f);
-        vert->b = (int)(colour.B * 255.0f);
-        vert->one = 1.0f;
-    }
-    quadVerts[0].u = leftU;
-    quadVerts[0].v = topV;
-    quadVerts[1].u = rightU;
-    quadVerts[1].v = topV;
-    quadVerts[2].u = leftU;
-    quadVerts[2].v = bottomV;
-    quadVerts[3].u = rightU;
-    quadVerts[3].v = bottomV;
-    if (flags & 4) {
-        c2DRender_drawRotRect1(G2D_2A00, quadVerts, &destRect, &transform);
-    } else {
-        c2DRender_drawRect1(G2D_2A00, quadVerts, &destRect, &transform);
-    }
-}
-#endif
-//100%
-INCLUDE_ASM("ui/uitext", cTextureElement_renderRotTiled);
-#ifdef SKIP_ASM
-struct sRect_2BC8 {
-    float x, y, w, h;
-    sRect_2BC8() {}
-    sRect_2BC8(float x_, float y_, float w_, float h_) : x(x_), y(y_), w(w_), h(h_) {}
-};
-struct sColor_2BC8 {
-    float a, r, g, b;
-};
-// One vertex of a submitted quad (stride 0x30).
-struct sQuadVtx_2BC8 {
-    float s, t, q;
-    int pad;
-    int r, g, b, a;
-    float pos[4];
-    sQuadVtx_2BC8() {}
-};
-extern int G2D_2BC8 __asm__("G2D");
-extern "C" void c2DRender_drawRect3(int ctx, sQuadVtx_2BC8* v, sRect_2BC8* dst, sRect_2BC8* uv, t3Matrix* m);
-extern "C" void c2DRender_drawRotRect3(int ctx, sQuadVtx_2BC8* v, sRect_2BC8* dst, sRect_2BC8* uv, t3Matrix* m);
-
-// cTextureElement (fe/ovstatehud.h) under its [O] member names.
-struct sSprite_2BC8 {
-    int mSourceShape;       // 0x0
-    char pad[8];
-    float mTop;             // 0xC
-    float mLeft;            // 0x10
-    float mRight;           // 0x14
-    float mBottom;          // 0x18
-};
-
-/**
- * Draws the texture element @p element tiled @p tx times across and @p ty times down the rectangle @p destRect, like cTextureElement_renderTiled,
- * with every tile's corners transformed by the 3x3 matrix @p transform.
- *
- * Selects the element's texture (tex) as texture 0 of GrMan's current draw state and returns if @p tx or @p ty is not
- * positive. Tiles are r.w / tx by r.h / ty: floor(ty) rows of floor(tx) full tiles, a cropped last tile per row when @p
- * tx has a fraction and a cropped last row when @p ty has one (texture ranges cut by the same fractions). Each quad
- * goes to the 2D renderer G2D through c2DRender_drawRect3, or c2DRender_drawRotRect3 (texture turned 90 degrees) when flag bit
- * 2 is set; both transform the corners by @p transform. Flag bit 0 swaps the left and right texture coordinates, bit 1 the top
- * and bottom ones. Vertex colour: alpha = c.a * 128, red/green/blue = c * 255 (cTextureElement_render uses 128 for all four). No
- * caller in retail references it.
- *
- * @param element  the texture element: texture id (tex) and its texture rectangle (v0 top, u0 left, u1 right, v1 bottom)
- * @param destRect  the screen rectangle to fill (x, y, w, h) before the transform
- * @param transform  the 3x3 transform applied to every tile's corners
- * @param colour  the colour (a, r, g, b in 0..1)
- * @param flags  bit 0 mirror horizontally, bit 1 mirror vertically, bit 2 draw the texture turned 90 degrees
- * @param tx  how many times the texture repeats across (may be fractional)
- * @param ty  how many times the texture repeats down (may be fractional)
- */
-extern "C" void cTextureElement_renderRotTiled(sSprite_2BC8* element, sRect_2BC8 destRect, t3Matrix transform,
-                                               sColor_2BC8 colour, int flags, float tx, float ty)
-{
-    int j;
-    float x;
-    int tex = element->mSourceShape;
-    GrMan->m_pCurrentDrawState->m_textureState.m_texid[0] = tex;
-    float x0 = destRect.x;
-    float y0 = destRect.y;
-    float topV = element->mTop;
-    float bottomV = element->mBottom;
-    float leftU = element->mLeft;
-    float rightU = element->mRight;
-    if (tx <= 0.0f) {
-        return;
-    }
-    if (ty <= 0.0f) {
-        return;
-    }
-    float w = destRect.w / tx;
-    float tileHeight = destRect.h / ty;
-    if (flags & 1) {
-        leftU = rightU;
-        rightU = element->mLeft;
-    }
-    if (flags & 2) {
-        topV = bottomV;
-        bottomV = element->mTop;
-    }
-    int nx = (int)tx;
-    float y = y0;
-    int ny = (int)ty;
-    sQuadVtx_2BC8 quadVerts[4];
-    for (int i = 0; i < 4; i++) {
-        sQuadVtx_2BC8* vert = &quadVerts[i];
-        vert->a = (int)(colour.a * 128.0f);
-        vert->r = (int)(colour.r * 255.0f);
-        vert->g = (int)(colour.g * 255.0f);
-        vert->b = (int)(colour.b * 255.0f);
-        vert->q = 1.0f;
-    }
-    if (ny != 0) {
-        for (y = y0, j = 0; j < ny; j++) {
-            x = x0;
-            if (flags & 4) {
-                for (int i = 0; i < nx; i++) {
-                    sRect_2BC8 dst(x, y, w, tileHeight);
-                    sRect_2BC8 uv(leftU, topV, rightU - leftU, bottomV - topV);
-                    c2DRender_drawRotRect3(G2D_2BC8, quadVerts, &dst, &uv, &transform);
-                    x += w;
-                }
-                if ((float)nx != tx) {
-                    sRect_2BC8 dst(x, y, (x0 + destRect.w) - x, tileHeight);
-                    sRect_2BC8 uv(leftU, topV, rightU - leftU, (topV + (bottomV - topV) * (tx - (float)nx)) - topV);
-                    c2DRender_drawRotRect3(G2D_2BC8, quadVerts, &dst, &uv, &transform);
-                }
-            } else {
-                for (int i = 0; i < nx; i++) {
-                    sRect_2BC8 dst(x, y, w, tileHeight);
-                    sRect_2BC8 uv(leftU, topV, rightU - leftU, bottomV - topV);
-                    c2DRender_drawRect3(G2D_2BC8, quadVerts, &dst, &uv, &transform);
-                    x += w;
-                }
-                if ((float)nx != tx) {
-                    sRect_2BC8 dst(x, y, (x0 + destRect.w) - x, tileHeight);
-                    sRect_2BC8 uv(leftU, topV, (leftU + (rightU - leftU) * (tx - (float)nx)) - leftU, bottomV - topV);
-                    c2DRender_drawRect3(G2D_2BC8, quadVerts, &dst, &uv, &transform);
-                }
-            }
-            y += tileHeight;
-        }
-    }
-    if ((float)ny != ty) {
-        x = x0;
-        if (flags & 4) {
-            float u0b = leftU + (rightU - leftU) * (1.0f - (ty - (float)ny));
-            float hh = (y0 + destRect.h) - y;
-            for (int i = 0; i < nx; i++) {
-                sRect_2BC8 dst(x, y, w, hh);
-                sRect_2BC8 uv(u0b, topV, rightU - u0b, bottomV - topV);
-                c2DRender_drawRotRect3(G2D_2BC8, quadVerts, &dst, &uv, &transform);
-                x += w;
-            }
-            if ((float)nx != tx) {
-                sRect_2BC8 dst(x, y, (x0 + destRect.w) - x, hh);
-                sRect_2BC8 uv(u0b, topV, rightU - u0b, (topV + (bottomV - topV) * (tx - (float)nx)) - topV);
-                c2DRender_drawRotRect3(G2D_2BC8, quadVerts, &dst, &uv, &transform);
-            }
-        } else {
-            float v1b = topV + (bottomV - topV) * (ty - (float)ny);
-            float hh = (y0 + destRect.h) - y;
-            for (int i = 0; i < nx; i++) {
-                sRect_2BC8 dst(x, y, w, hh);
-                sRect_2BC8 uv(leftU, topV, rightU - leftU, v1b - topV);
-                c2DRender_drawRect3(G2D_2BC8, quadVerts, &dst, &uv, &transform);
-                x += w;
-            }
-            if ((float)nx != tx) {
-                sRect_2BC8 dst(x, y, (x0 + destRect.w) - x, hh);
-                sRect_2BC8 uv(leftU, topV, (leftU + (rightU - leftU) * (tx - (float)nx)) - leftU, v1b - topV);
-                c2DRender_drawRect3(G2D_2BC8, quadVerts, &dst, &uv, &transform);
-            }
-        }
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("ui/uitext", cUIVector_cUIVector);
-#ifdef SKIP_ASM
-struct cUIVector_cUIVector_s {
-    char pad0[0x8];
-    void** vtbl; // 0x8
-};
-
-/**
- * Constructs an empty vector shape: the cUIThing constructor with the screen and parent, cUIVector_vtbl, mFill, mLoop
- * and mNumVertices clear and no triangle, colour, position, render-position, UV or vertex arrays.
- *
- * @param pScreen  the screen (On Tour cUIScreen* pScreen)
- * @param pParent  the parent object (On Tour cUIThing* pParent)
- * @return @p self
- */
-#if RETAIL_VTABLES
-extern "C" cUIVector_cUIVector_s* cUIVector_cUIVector(cUIVector* self, int pScreen, int pParent)
-{
-    cUIThing_cUIThing(((cUIVector_cUIVector_s*)self), pScreen, pParent);
-    VPTR_OF(cListNode, self) = cUIVector_vtbl;
-    self->mAttrVector.mFill = 0;
-    self->mAttrVector.mLoop = 0;
-    self->mAttrVector.mNumVertices = 0;
-    self->mpTriangles = 0;
-    self->mpVertexColour = 0;
-    self->mpVertexPosition = 0;
-    self->mpVertexPositionRender = 0;
-    self->mpUV = 0;
-    self->mpVertices = 0;
-    return ((cUIVector_cUIVector_s*)self);
-}
-#else
-/**
- * Constructs an empty vector shape: mFill, mLoop and mNumVertices clear and no triangle, colour, position,
- * render-position, UV or vertex arrays.
- *
- * @param pScreen  the screen (On Tour cUIScreen* pScreen)
- * @param pParent  the parent widget (On Tour cUIThing* pParent)
- */
-cUIVector::cUIVector(cUIScreen* pScreen, cUIThing* pParent) : cUIThing(pScreen, pParent)
-{
-    mAttrVector.mFill = 0;
-    mAttrVector.mLoop = 0;
-    mAttrVector.mNumVertices = 0;
-    mpTriangles = 0;
-    mpVertexColour = 0;
-    mpVertexPosition = 0;
-    mpVertexPositionRender = 0;
-    mpUV = 0;
-    mpVertices = 0;
-}
-#endif /* RETAIL_VTABLES */
-#endif
-
-//100%
-INCLUDE_ASM("ui/uitext", _$_9cUIVector);
-#ifdef SKIP_ASM
-/**
- * Destroys a vector widget: frees its vertex colour, position, render-position, UV and vertex arrays when it has them;
- * the cUIThing part does the rest and frees it when asked.
- */
-cUIVector::~cUIVector()
-{
-    if (mpVertexColour != 0) {
-        cMemMan_free(mpVertexColour);
-    }
-    if (mpVertexPosition != 0) {
-        cMemMan_free(mpVertexPosition);
-    }
-    if (mpVertexPositionRender != 0) {
-        cMemMan_free(mpVertexPositionRender);
-    }
-    if (mpUV != 0) {
-        cMemMan_free(mpUV);
-    }
-    if (mpVertices != 0) {
-        cMemMan_free(mpVertices);
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("ui/uitext", cUIVector_setColour);
-#ifdef SKIP_ASM
-/**
- * Sets a UI vector shape's colour, also recolouring every vertex.
- *
- * Stores the colour in mColour; when vertex colours exist, each gets the colour's components times 255,
- * truncated to whole numbers.
- *
- * @param colour  the new colour (components 0 to 1)
- */
-void cUIVector::setColour(const tARGB& colour)
-{
-    tARGB scaled = colour;
-    unsigned int i;
-    *(&mColour) = colour;
-    if (mpVertexColour == 0) {
-        return;
-    }
-    scaled.A = (int)(colour.A * 255.0f);
-    scaled.R = (int)(colour.R * 255.0f);
-    scaled.G = (int)(colour.G * 255.0f);
-    scaled.B = (int)(colour.B * 255.0f);
-    for (i = 0; i < mAttrVector.mNumVertices; i++) {
-        mpVertexColour[i] = scaled;
-    }
-}
-#endif
-

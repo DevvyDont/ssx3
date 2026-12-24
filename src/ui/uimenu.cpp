@@ -3,14 +3,203 @@
 #include "ui/uiengine.h"
 #include "ui/uistate.h"
 #include "ui/uiscreen.h"
-#include "ui/uiinput.h"
 #include "ui/uithing.h"
+#include "ui/uilistbox.h"
+#include "ui/uimenu.h"
+#include "util/locale.h"
+#include "bx/memory.h"
+#include "ui/uiinput.h"
 #include "ui/uiprogress.h"
 #include "ui/uipair.h"
-#include "ui/uimenu.h"
 #include "ui/uiscrollbar.h"
-#include "bx/mathconst.h"
 #include "fe/festaterewards.h"
+
+//100%
+INCLUDE_ASM("ui/uimenu", cUIMenu_setFocus);
+#ifdef SKIP_ASM
+struct cUIThing;
+
+
+/**
+ * Gives or removes focus on a menu, refocusing its stored, selected or first selectable item.
+ *
+ * Sets mAttr's mFocused bit. A stored index (set before the screen was ready) wins. Focus changes of the item are
+ * reported to the screen's state (slot 19: 1 gained, 2 lost).
+ *
+ * @param on  nonzero to focus (On Tour focus)
+ */
+void cUIMenu::setFocus(int on)
+{
+    mAttr.mFocused = on != 0;
+    if (on) {
+        if (mStoredIndex != cUIMenu::kNoItem) {
+            setSelectedByIndex(mStoredIndex);
+            return;
+        }
+        cUIThing* cur = mpSelected;
+        if (((char*)cur) == 0) {
+            unsigned char idx = findFirstHighlightable(0);
+            if (idx == cUIMenu::kNoItem)
+                idx = 0;
+            setSelectedByIndex(idx);
+        } else if (!cur->mAttr.isFocused()) {
+            unsigned short ev = cur->getKeyframerEvent(0);
+            if (ev != cUIScreen::kNoFrame) {
+                cUIScreen* scr = mpSelected->mpScreen;
+                if (scr != 0) {
+                    scr->playFrame(ev, 1);
+                }
+            }
+            cUIThing* selected = mpSelected;
+            selected->setFocus(1);
+            cUIState* owner = mpScreen->mpState;
+            owner->onWidgetEvent(mpSelected, 1);
+        }
+    } else {
+        cUIThing* cur = mpSelected;
+        if (((char*)cur) != 0) {
+            unsigned short ev = cur->getKeyframerEvent(1);
+            if (ev != cUIScreen::kNoFrame) {
+                cUIScreen* scr = mpSelected->mpScreen;
+                if (scr != 0) {
+                    scr->playFrame(ev, 1);
+                }
+            }
+            cUIThing* selected = mpSelected;
+            selected->setFocus(0);
+            cUIState* owner = mpScreen->mpState;
+            owner->onWidgetEvent(mpSelected, 2);
+        }
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("ui/uimenu", cUIMenu_setUIData);
+#ifdef SKIP_ASM
+extern "C" char cList_size(void*);
+extern "C" void cUIMenu_setInputMap(cUIMenu* self, char a1);
+
+/**
+ * Sets a menu up from its screen data: one row per child widget, all visible, with the vertical input map.
+ *
+ * On Tour passes the screen-data record; this build's declaration drops it.
+ *
+ * @param pObj  the object's screen-data record (On Tour tUIBaseObject* pObj)
+ */
+void cUIMenu::setUIData(tUIBaseObject* pObj)
+{
+    cUIThing::setUIData(pObj);
+    char count = cList_size((char*)&mList);
+    mScrollItemNumVisible = count;
+    mScrollItemNum = count;
+    setInputMap(0);
+}
+#endif
+
+//100%
+INCLUDE_ASM("ui/uimenu", cUIMenu_setInputMap);
+#ifdef SKIP_ASM
+/**
+ * Chooses which inputs move a menu's selection: 0 maps inputs 0-3, anything else inputs 4-7.
+ *
+ * @param value  0 for the first input set, nonzero for the second
+ */
+void cUIMenu::setInputMap(char value)
+{
+    if (value == 0) {
+        mInputMap[0] = 0;
+        mInputMap[1] = 1;
+        mInputMap[2] = 2;
+        mInputMap[3] = 3;
+    } else {
+        mInputMap[0] = 4;
+        mInputMap[1] = 5;
+        mInputMap[2] = 6;
+        mInputMap[3] = 7;
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("ui/uimenu", cUIMenu_getNext);
+#ifdef SKIP_ASM
+/**
+ * Finds the next selectable item after the current one, wrapping to the start when the menu wraps (mAttr bit
+ * 7).
+ *
+ * Scrollable menus ask the screen's state (slot 20); others skip child widgets whose mAttr mStatic bit is set.
+ *
+ * @return the next item's index, or the current one at the end of a non-wrapping menu
+ */
+unsigned char cUIMenu::getNext()
+{
+    unsigned char i = mScrollItemCurrent + 1;
+    unsigned char n = mScrollItemNum;
+    do {
+        if (i < mScrollItemNum) {
+            if (mAttrMenu.mScrollMenu) {
+                cUIState* owner = mpScreen->mpState;
+                if (owner->onWidgetMenu(this, 1, i) != 0) return i;
+            } else {
+                cUIThing* item = (cUIThing*)mList.getByIndex(i);
+                bool isStatic = item->mAttr.mStatic;
+                if (!isStatic) return i;
+            }
+            i = i + 1;
+        } else {
+            bool wrap = mAttr.mWrap;
+            if (!wrap) return mScrollItemCurrent;
+            i = 0;
+        }
+    } while (n-- != 0);
+    return 0;
+}
+#endif
+
+//100%
+INCLUDE_ASM("ui/uimenu", cUIMenu_getPrev);
+#ifdef SKIP_ASM
+/**
+ * Finds the selectable item before the current one (mScrollItemCurrent), wrapping to the last when mWrap is set.
+ *
+ * An item is selectable when the screen's state accepts it (onWidgetMenu(self, 1, i), slot 20) for a scrollable menu
+ * (mScrollMenu), else when its mStatic bit is clear. Without mWrap, running off the start (the index wraps to kNoItem)
+ * returns the current index. Gives up after mScrollItemNum + 1 tries.
+ *
+ * @return the item index, the current index (start reached without wrap), or 0 when none is selectable
+ */
+unsigned char cUIMenu::getPrev()
+{
+    unsigned char n = mScrollItemNum;
+    unsigned char i = mScrollItemCurrent - 1;
+    do {
+        if (i != kNoItem) {
+            if (mAttrMenu.mScrollMenu) {
+                cUIState* mgr = mpScreen->mpState;
+                if (mgr->onWidgetMenu(this, 1, i)) {
+                    return i;
+                }
+            } else {
+                cUIThing* item = (cUIThing*)mList.getByIndex(i);
+                bool isStatic = item->mAttr.mStatic;
+                if (!isStatic) {
+                    return i;
+                }
+            }
+            i--;
+        } else {
+            bool wrap = mAttr.mWrap;
+            if (!wrap) {
+                return mScrollItemCurrent;
+            }
+            i = mScrollItemNum - 1;
+        }
+        n--;
+    } while (n != 0xFF);
+    return 0;
+}
+#endif
 
 //100%
 INCLUDE_ASM("ui/uimenu", cUIMenu_setSelected);
@@ -435,422 +624,3 @@ void cUIMenu::setSelectedByIndex(unsigned char idx)
     setSelected((cUIThing*)mList.getByIndex(idx - mScrollItemOffset), true);
 }
 #endif
-
-
-//100%
-INCLUDE_ASM("ui/uimenu", cUIPair_setUIData__FPv);
-#ifdef SKIP_ASM
-/**
- * Sets the pair's UI data using the base cUIThing::setUIData().
- *
- * @param pObj  the object's screen-data record (On Tour tUIBaseObject* pObj)
- */
-void cUIPair::setUIData(tUIBaseObject* pObj)
-{
-    cUIThing::setUIData(pObj);
-}
-#endif
-
-//100%
-INCLUDE_ASM("ui/uimenu", cUIPair_setActive);
-#ifdef SKIP_ASM
-/**
- * Marks a UI pair and both of its child objects as active or not.
- *
- * Sets the pair's mActive bit to @p on != 0, then calls setActive (vtable slot 4) on the entry (mpEntry,
- * not null-checked) and on the widget (mpWidget) when there is one.
- *
- * @param on  nonzero to activate (On Tour: active)
- */
-void cUIPair::setActive(bool on)
-{
-    mAttr.mActive = (on != 0);
-    mpEntry->setActive(on);
-    cUIThing* widget = mpWidget;
-    if (widget != 0) {
-        widget->setActive(on);
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("ui/uimenu", cUIPair_setVisible);
-#ifdef SKIP_ASM
-/**
- * Shows or hides a widget pair and both of its widgets.
- *
- * @param on  nonzero to show (On Tour visible)
- */
-void cUIPair::setVisible(int on)
-{
-    mAttr.mVisible = on != 0;
-    cUIThing* entry = mpEntry;
-    if (entry != 0) {
-        entry->setVisible(on);
-    }
-    cUIThing* widget = mpWidget;
-    if (widget != 0) {
-        widget->setVisible(on);
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("ui/uimenu", cUIPair_setFocus);
-#ifdef SKIP_ASM
-struct cUIThing;
-
-/**
- * Gives or removes focus on a widget pair: the label follows, the second widget plays its gain or lose event.
- *
- * The second widget's focus change is reported to the screen's state (onWidgetEvent: 1 gained, 2 lost).
- *
- * @param on  nonzero to focus (On Tour focus)
- */
-void cUIPair::setFocus(int on)
-{
-    mAttr.mFocused = on != 0;
-    cUIThing* entry = mpEntry;
-    if (((char*)entry) != 0) {
-        entry->setFocus(on);
-    }
-    cUIThing* widget = mpWidget;
-    if (widget == 0) {
-        return;
-    }
-    if (on) {
-        unsigned short ev = widget->getKeyframerEvent(0);
-        if (ev != cUIScreen::kNoFrame) {
-            cUIScreen* scr = mpWidget->mpScreen;
-            if (scr != 0) {
-                scr->playFrame(ev, 1);
-            }
-        }
-        cUIThing* widgetObj = mpWidget;
-        widgetObj->setFocus(1);
-        cUIState* screenState = mpScreen->mpState;
-        screenState->onWidgetEvent(mpWidget, cUIState::kONGAINFOCUS);
-    } else {
-        unsigned short ev = widget->getKeyframerEvent(1);
-        if (ev != cUIScreen::kNoFrame) {
-            cUIScreen* scr = mpWidget->mpScreen;
-            if (scr != 0) {
-                scr->playFrame(ev, 1);
-            }
-        }
-        cUIThing* widgetObj = mpWidget;
-        widgetObj->setFocus(0);
-        cUIState* screenState = mpScreen->mpState;
-        screenState->onWidgetEvent(mpWidget, cUIState::kONLOSEFOCUS);
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("ui/uimenu", cUIPair_traverseFlat);
-#ifdef SKIP_ASM
-/**
- * Applies a list operator to the pair itself, without visiting its two child objects.
- *
- * Returns the operator's onListNode for the pair, the same as cListNode's own traverseFlat.
- *
- * @param pOperator  the list operator (On Tour: pOperator)
- * @return the operator's onListNode result
- */
-void* cUIPair::traverseFlat(cListOperator* pOperator)
-{
-    return pOperator->onListNode(this);
-}
-#endif
-
-//100%
-INCLUDE_ASM("ui/uimenu", cUIPair_traverseRecurse);
-#ifdef SKIP_ASM
-/**
- * Searches the pair and then its two widgets for the first one the operator accepts.
- *
- * @param pOperator  the operator (On Tour cListOperator* pOperator)
- * @return the widget found, or 0
- */
-void* cUIPair::traverseRecurse(cListOperator* pOperator)
-{
-    if (pOperator->onListNode(this)) {
-        return ((void*)this);
-    }
-    if (mpEntry != 0 && mpEntry->traverseRecurse(pOperator) != 0) {
-        return mpEntry;
-    }
-    if (mpWidget != 0) {
-        return mpWidget->traverseRecurse(pOperator);
-    }
-    return 0;
-}
-#endif
-
-//100%
-INCLUDE_ASM("ui/uimenu", cUIPair_updateLocale);
-#ifdef SKIP_ASM
-/**
- * Refreshes the localized text of both widgets of a pair.
- */
-void cUIPair::updateLocale()
-{
-    cUIThing* entry = mpEntry;
-    if (entry != 0) {
-        entry->updateLocale();
-    }
-    cUIThing* widget = mpWidget;
-    if (widget != 0) {
-        widget->updateLocale();
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("ui/uimenu", cUIPair_destroyPair);
-#ifdef SKIP_ASM
-/**
- * Deletes both widgets of a pair and clears the pointers.
- */
-void cUIPair::destroyPair()
-{
-    cUIThing* entry = mpEntry;
-    if (entry != 0) {
-        delete entry;
-        mpEntry = 0;
-    }
-    cUIThing* widget = mpWidget;
-    if (widget != 0) {
-        delete widget;
-        mpWidget = 0;
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("ui/uimenu", cUIPair_onInput);
-#ifdef SKIP_ASM
-struct cUIThing;
-
-/**
- * Handles input for a widget pair: inputs 5 and 6 are reported to the state, input 4 notified, others go to
- * the second widget.
- *
- * @param in  the input (On Tour const cUIInput* pInput)
- * @return 1 when the pair used the input, otherwise the second widget's answer (0 without one)
- */
-bool cUIPair::onInput(const cUIInput* in)
-{
-    int result = 0;
-    cUISoundInterface* listener = &gUISoundNull;
-    cUIEngine* owner = (cUIEngine*)((char*)getEngine());
-    if (owner->mpSound != 0) {
-        listener = owner->mpSound;
-    }
-    int moveResult;
-    if (in->isNext()) {
-        mpScreen->mpState->onWidgetEvent(this, cUIState::kONNEXT);
-        moveResult = mpScreen->mpState->onWidgetPair(this, 0);
-        if (moveResult & 0x100) {
-            unsigned short ev = getKeyframerEvent(2);
-            if (ev != cUIScreen::kNoFrame) {
-                mpScreen->playFrame(ev, 1);
-            }
-        }
-        if (moveResult & 1) {
-            result = getSound(1);
-        } else if (moveResult & 0x10) {
-            result = getSound(0);
-        }
-        if (listener != 0) {
-            listener->playSound(result);
-        }
-    } else if (in->isPrevious()) {
-        mpScreen->mpState->onWidgetEvent(this, cUIState::kONPREV);
-        moveResult = mpScreen->mpState->onWidgetPair(this, 1);
-        if (moveResult & 0x100) {
-            unsigned short ev = getKeyframerEvent(3);
-            if (ev != cUIScreen::kNoFrame) {
-                mpScreen->playFrame(ev, 1);
-            }
-        }
-        if (moveResult & 1) {
-            result = getSound(1);
-        } else if (moveResult & 0x10) {
-            result = getSound(0);
-        }
-        if (listener != 0) {
-            listener->playSound(result);
-        }
-    } else if (in->isSelect()) {
-        mpScreen->mpState->onWidgetEvent(this, cUIState::kONSELECT);
-        return true;
-    } else {
-        cUIThing* sub = mpWidget;
-        if (((char*)sub) != 0) {
-            return sub->onInput(in);
-        }
-        return false;
-    }
-    return true;
-}
-#endif
-
-//100%
-INCLUDE_ASM("ui/uimenu", cUIPair_render2D);
-#ifdef SKIP_ASM
-/**
- * Draws both widgets of a pair at the pair's position plus the given offset.
- *
- * @param x  parent x offset
- * @param y  parent y offset
- */
-void cUIPair::render2D(float x, float y)
-{
-    cUIThing* entry = mpEntry;
-    if (entry != 0) {
-        entry->render2D(x + mPosition.x, y + mPosition.y);
-    }
-    cUIThing* widget = mpWidget;
-    if (widget != 0) {
-        widget->render2D(x + mPosition.x, y + mPosition.y);
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("ui/uimenu", cUIPair_update);
-#ifdef SKIP_ASM
-/**
- * Updates the pair's animation for a frame, then both of its widgets.
- *
- * @param ev  the frame number (On Tour FrameNum)
- */
-void cUIPair::update(unsigned short ev)
-{
-    cUIThing::update(ev);
-    cUIThing* entry = mpEntry;
-    if (entry != 0) {
-        entry->update(ev);
-    }
-    cUIThing* widget = mpWidget;
-    if (widget != 0) {
-        widget->update(ev);
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("ui/uimenu", _$_11cUIProgress);
-#ifdef SKIP_ASM
-/**
- * Destroys a progress bar: deletes its background and knob objects (through their virtual destructors); the cUIThing
- * part does the rest and frees it when asked.
- */
-cUIProgress::~cUIProgress()
-{
-    delete mpObjBackground;
-    delete mpObjKnob;
-}
-#endif
-
-//100%
-INCLUDE_ASM("ui/uimenu", cUIProgress_setUIData);
-#ifdef SKIP_ASM
-/**
- * Sets up a progress bar from its UI data, then sets its default range.
- *
- * Runs the base cUIThing::setUIData(), then stores 10 at 0x80 (the full-scale value that the bar setter
- * cUIProgress_setValue() divides by) and 100 at 0x84.
- *
- * @param pObj  the object's screen-data record (On Tour tUIBaseObject* pObj)
- */
-void cUIProgress::setUIData(tUIBaseObject* pObj)
-{
-    cUIThing::setUIData(pObj);
-    mNumValues = 10;
-    mBackWidth = 100;
-}
-#endif
-
-//100%
-INCLUDE_ASM("ui/uimenu", cUIProgress_render2D);
-#ifdef SKIP_ASM
-/**
- * Draws a progress bar's two widgets (when both exist) at its position plus the given offset.
- *
- * @param x  parent x offset
- * @param y  parent y offset
- */
-void cUIProgress::render2D(float x, float y)
-{
-    cUIThing* background = mpObjBackground;
-    if (background != 0 && mpObjKnob != 0) {
-        float px = x + mPosition.x;
-        float py = y + mPosition.y;
-        background->render2D(px, py);
-        cUIThing* knob = mpObjKnob;
-        knob->render2D(px, py);
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("ui/uimenu", cUIProgress_update);
-#ifdef SKIP_ASM
-/**
- * Updates the progress bar's own animation for a frame, then its two widgets.
- *
- * @param ev  the frame number (On Tour FrameNum)
- */
-void cUIProgress::update(unsigned short ev)
-{
-    if (mpAnim != 0) {
-        mpAnim->updateThing(this, mAnimPlaybackStatus, ev);
-        mpAnim->updateFrame(mAnimPlaybackStatus);
-    }
-    cUIThing* knob = mpObjKnob;
-    if (knob != 0) {
-        knob->update(ev);
-    }
-    cUIThing* background = mpObjBackground;
-    if (background != 0) {
-        background->update(ev);
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("ui/uimenu", cUIProgress_setValue);
-#ifdef SKIP_ASM
-/**
- * Sets the progress value and resizes the knob to match (On Tour setValue(int value)).
- *
- * Stores mValue, takes the background's size (virtual slot 20, getSize; zero without a background) and, when there is
- * a knob and mNumValues is non-zero, scales the width (horizontal, mAttr bit 0 clear) or the height (vertical) by
- * mValue / mNumValues and gives it to the knob (slot 21, setSize). The value is not clamped.
- *
- * @param pos  the new value (On Tour value)
- */
-void cUIProgress::setValue(int pos)
-{
-    mValue = pos;
-    cUIThing* background = mpObjBackground;
-    t3Vector newSize = t3vect_Zero;
-    if (background != 0) {
-        background->getSize(&newSize);
-    }
-    if (mpObjKnob != 0) {
-        int n = mNumValues;
-        if (n != 0) {
-            if (mAttr.isHorizontal()) {
-                newSize.x *= (float)mValue / (float)n;
-            } else {
-                newSize.y *= (float)mValue / (float)n;
-            }
-            mpObjKnob->setSize(newSize);
-        }
-    }
-}
-#endif
-

@@ -1,11 +1,355 @@
-#include "vtable.h"
 #include "common.h"
-#include "ui/uistate.h"
-#include "ui/uianimation.h"
-#include "ui/uistatestack.h"
-#include "ui/uidata.h"
 #include "ui/uithing.h"
+#include "ui/uistatestack.h"
+#include "ui/uistate.h"
 #include "ui/uiscreen.h"
+#include "util/list.h"
+#include "ui/uianimation.h"
+
+#ifdef SKIP_ASM
+struct cList;
+struct cListNode;
+cListNode* cList_first(cList*) __asm__("cList_first__FP5cList");
+#endif
+
+//100%
+INCLUDE_ASM("ui/uistatestack", _$_13cUIStateStack);
+#ifdef SKIP_ASM
+// ~cUIStateStack (g++'s symbol): kept a C function, since ~cList inlined for the member at +0x1C cannot match.
+
+/**
+ * Destroys a UI state stack: destroys its states (cUIStateStack_destroyStates), then its two lists.
+ *
+ * The lists are the main stack (+0x0) and the explicit stack (+0x1C); bit 0 of @p flags frees the object. The UI engine
+ * destructor ~cUIEngine runs it on its mStateStack.
+ *
+ * @param flags  g++ destructor flags; bit 0 frees the object
+ */
+/**
+ * Destroys a UI state stack: destroys its states (destroyStates); the explicit stack and the main stack lists are
+ * then destroyed by their own destructors.
+ */
+cUIStateStack::~cUIStateStack()
+{
+    destroyStates();
+}
+#endif
+
+//100%
+INCLUDE_ASM("ui/uistatestack", cUIStateStack_enableState);
+#ifdef SKIP_ASM
+// One attribute bit or field of a state (cUIState::mAttrBits), set through a call as retail's code does.
+static inline void setStateVisible(cUIState* state, int visible) { state->mAttrBits.mVisible = visible; }
+static inline void setStateEnabled(cUIState* state, int enabled) { state->mAttrBits.mEnabled = enabled; }
+static inline void setStateMode(cUIState* state, int mode) { state->mAttrBits.mMode = mode; }
+static inline void setStateFirstTime(cUIState* state, int firstTime) { state->mAttrBits.mFirstTime = firstTime; }
+static inline void setStatePendingDelete(cUIState* state, int pending) { state->mAttrBits.mPendingDelete = pending; }
+
+/**
+ * Enables the first non-explicit state of mode @p id on a state stack: sets it visible, enabled and first-time, mode
+ * kPENDINGCREATE.
+ *
+ * Modes are bits 8..13 of the state's attribute word (+0x1C); explicit states (bit 6) are skipped.
+ * cUIStateStack_updateLoop uses it to bring up a kPENDINGNEXT or kNOFOCUS state when nothing is current.
+ *
+ * @param id  the mode to look for
+ * @return true when a state was enabled, else false
+ */
+bool cUIStateStack::enableState(char id)
+{
+    cUIState* state = (cUIState*)mStack.first();
+    if (state != 0) {
+        do {
+            if ((((unsigned int)state->mAttrState >> 8) & 0x3F) == id && ((state->mAttrState >> 6) & 1) == 0) {
+                setStateVisible(state, 1);
+                setStateEnabled(state, 1);
+                setStateMode(state, cUIState::kPENDINGCREATE);
+                setStateFirstTime(state, 1);
+                return true;
+            }
+            state = (cUIState*)state->mpNext;
+        } while (!state->isSentinel());
+    }
+    return false;
+}
+#endif
+
+//100%
+INCLUDE_ASM("ui/uistatestack", cUIStateStack_checkForState);
+#ifdef SKIP_ASM
+/**
+ * Returns whether a state stack holds a non-explicit state of mode @p id.
+ *
+ * cUIStateStack_updateLoop uses it with kPENDINGNEXT when a popup closes.
+ *
+ * @param id  the mode to look for
+ * @return true when one exists, else false
+ */
+bool cUIStateStack::checkForState(char id)
+{
+    cUIState* state = (cUIState*)mStack.first();
+    if (state != 0) {
+        do {
+            if ((((unsigned int)state->mAttrState >> 8) & 0x3F) == id && ((state->mAttrState >> 6) & 1) == 0) {
+                return true;
+            }
+            state = (cUIState*)state->mpNext;
+        } while (!state->isSentinel());
+    }
+    return false;
+}
+#endif
+
+//100%
+INCLUDE_ASM("ui/uistatestack", cUIStateStack_render2D);
+#ifdef SKIP_ASM
+/**
+ * Draws a state stack: calls virtual slot 15 (2D render) on every visible state of the main and explicit lists.
+ *
+ * Visible is bit 3 of a state's attribute word (+0x1C). cUIEngine_render2D calls it on the engine's state stack.
+ */
+void cUIStateStack::render2D()
+{
+    cUIState* n = (cUIState*)cList_first((cList*)this);
+    if (((char*)n) != 0) {
+        do {
+            if ((n->mAttrState >> 3) & 1) {
+                n->onRender2D();
+            }
+            n = (cUIState*)n->mpNext;
+        } while (!n->isSentinel());
+    }
+    n = (cUIState*)mExplicitStack.first();
+    if (((char*)n) != 0) {
+        do {
+            if ((n->mAttrState >> 3) & 1) {
+                n->onRender2D();
+            }
+            n = (cUIState*)n->mpNext;
+        } while (!n->isSentinel());
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("ui/uistatestack", cUIStateStack_render3D__FPv);
+#ifdef SKIP_ASM
+/**
+ * Does nothing: the state stack's 3D render.
+ *
+ * cUIEngine_render3D calls it on the engine's state stack.
+ */
+void cUIStateStack::render3D()
+{
+}
+#endif
+
+//100%
+INCLUDE_ASM("ui/uistatestack", cUIStateStack_updateLoop);
+#ifdef SKIP_ASM
+// From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
+
+/**
+ * Runs one pass of the UI state life cycle over the enabled states of a state stack's main list.
+ *
+ * By mode (cUIState::tUIStateMode, attribute bits 8..13): kPENDINGCREATE calls onCreateScreen and becomes
+ * kGAINTRANSITION (a popup also shows its parent chain with cUIStateStack_setVisibleToChain and sends the parent
+ * kONPOPUPCREATE through onPopupEvent); kGAINTRANSITION waits for onGainTransition (passed the first-time bit) to
+ * return true, then kGAINFOCUS; kGAINFOCUS calls onGainFocus and becomes kUPDATE; kUPDATE calls onUpdate each pass;
+ * kLOSETRANSITION waits for onLoseTransition, then kLOSEFOCUS; kLOSEFOCUS calls onLoseFocus and onDestroyScreen,
+ * becomes kNOFOCUS and is disabled. A closing popup is
+ * marked pending delete, lowers its parent's popup count (re-enabling the parent at 0) and sends it kONPOPUPDESTROY;
+ * but when a kPENDINGNEXT state exists (checked unless the push-check bit 14 is set) it only hides its parent chain. A
+ * pending-delete state is unlinked and deleted, others are hidden. When nothing is current afterwards,
+ * a kPENDINGNEXT state (or else a kNOFOCUS one) is enabled with cUIStateStack_enableState. Changed states run
+ * cUIState_updateScreens.
+ *
+ * @return nonzero when a state finished closing and none started in this pass (cUIStateStack_update then runs another pass)
+ */
+int cUIStateStack::updateLoop()
+{
+    int popped = 0;
+    int any = 0;
+    cUIState* n = (cUIState*)cList_first((cList*)this);
+    if (n != 0) {
+        while (!n->isSentinel()) {
+            cUIState* next = (cUIState*)n->mpNext;
+            if ((n->mAttrState >> 5) & 1) {
+                switch ((signed char)n->mAttrBits.mMode) {
+                case cUIState::kPENDINGCREATE:
+                    any = 1;
+                    n->onCreateScreen();
+                    n->mAttrBits.mMode = cUIState::kGAINTRANSITION;
+                    n->updateScreens();
+                    if (n->mAttrState & 1) {
+                        cUIState* parent = n->mpParentState;
+                        if (parent != 0) {
+                            setVisibleToChain(parent, true, true);
+                            parent->onPopupEvent(n, cUIState::kONPOPUPCREATE);
+                        }
+                    }
+                case cUIState::kGAINTRANSITION:
+                    if (n->onGainTransition((n->mAttrState >> 4) & 1)) {
+                        n->mAttrBits.mMode = cUIState::kGAINFOCUS;
+                    }
+                    n->mAttrBits.mFirstTime = 0;
+                    n->updateScreens();
+                    break;
+                case cUIState::kGAINFOCUS:
+                    if ((n->mAttrState >> 4) & 1) {
+                        n->onGainTransition(true);
+                        n->mAttrBits.mFirstTime = 0;
+                    }
+                    n->onGainFocus(0);
+                    n->mAttrBits.mMode = cUIState::kUPDATE;
+                    n->updateScreens();
+                    break;
+                case cUIState::kUPDATE:
+                    n->onUpdate();
+                    n->updateScreens();
+                    break;
+                case cUIState::kLOSETRANSITION:
+                    if (n->onLoseTransition()) {
+                        n->mAttrBits.mMode = cUIState::kLOSEFOCUS;
+                    }
+                    n->mAttrBits.mFirstTime = 1;
+                    n->updateScreens();
+                    break;
+                case cUIState::kLOSEFOCUS: {
+                    int top;
+                    int found = 0;
+                    popped = 1;
+                    n->onLoseFocus(0);
+                    n->onDestroyScreen();
+                    n->mAttrBits.mMode = cUIState::kNOFOCUS;
+                    n->mAttrBits.mEnabled = 0;
+                    if ((n->mAttrState >> 7) & 1) {
+                        n->removeFromList();
+                    }
+                    top = n->mAttrState & 1;
+                    if (top) {
+                        cUIState* parent = n->mpParentState;
+                        popped = 0;
+                        if (((n->mAttrState >> 14) & 1) == 0) {
+                            found = checkForState(cUIState::kPENDINGNEXT);
+                        } else {
+                            found = 0;
+                        }
+                        if (found == 0) {
+                            n->mAttrBits.mPendingDelete = 1;
+                            if (parent != 0) {
+                                if (parent->mAttrBits.mHasPopup != 0) {
+                                    parent->mAttrBits.mHasPopup = parent->mAttrBits.mHasPopup - 1;
+                                }
+                                parent->mAttrBits.mEnabled = parent->mAttrBits.mHasPopup == 0;
+                                parent->onPopupEvent(n, cUIState::kONPOPUPDESTROY);
+                            }
+                        } else if (parent != 0) {
+                            setVisibleToChain(parent, false, true);
+                        }
+                    }
+                    if (n != 0) {
+                        if ((n->mAttrState >> 7) & 1) {
+                            n->removeFromList();
+                            delete n;
+                        } else {
+                            n->mAttrBits.mVisible = 0;
+                        }
+                    }
+                    if (top == 0 || found != 0) {
+                        if (getCurrentState() == 0 && !enableState(cUIState::kPENDINGNEXT)) {
+                            enableState(cUIState::kNOFOCUS);
+                        }
+                    }
+                    break;
+                }
+                }
+            }
+            n = next;
+        }
+    }
+    if (popped) {
+        return any ^ 1;
+    }
+    return 0;
+}
+#endif
+
+//100% - objdiff report; single-function view differs only in a relocation name
+INCLUDE_ASM("ui/uistatestack", cUIStateStack_update);
+#ifdef SKIP_ASM
+/**
+ * Updates a state stack: runs cUIStateStack_updateLoop (a second pass when the first returns nonzero), then updates the explicit
+ * states.
+ *
+ * Every state of the explicit list (+0x1C) gets virtual slot 12 when enabled and cUIState_updateScreens. The UI engine
+ * update cUIEngine_update calls it.
+ */
+void cUIStateStack::update()
+{
+    if (updateLoop() != 0) {
+        updateLoop();
+    }
+    cListNode* n = mExplicitStack.first();
+    if (n != 0) {
+        do {
+            if ((((cUIState*)n)->mAttrState >> 5) & 1) {
+                ((cUIState*)n)->onUpdate();
+            }
+            ((cUIState*)n)->updateScreens();
+            n = n->mpNext;
+        } while (!n->isSentinel());
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("ui/uistatestack", cUIStateStack_pop);
+#ifdef SKIP_ASM
+/**
+ * Closes the top @p count states of a state stack: sets each to mode 6 (kLOSETRANSITION) and pending delete.
+ *
+ * Popups and front-end states call it with 1 to close themselves; the states then leave through cUIStateStack_updateLoop.
+ *
+ * @param count  how many states to close
+ * @return the state below the closed ones, or null
+ */
+cUIState* cUIStateStack::pop(int count)
+{
+    cUIState* state = (cUIState*)mStack.first();
+    int i;
+    for (i = 0; i < count; i++) {
+        if (state == 0) {
+            goto done;
+        }
+        setStateMode(state, cUIState::kLOSETRANSITION);
+        setStatePendingDelete(state, 1);
+        state = (cUIState*)state->mpNext;
+    }
+done:
+    return state;
+}
+#endif
+
+
+//100%
+INCLUDE_ASM("ui/uistatestack", cUIStateStack_pop1);
+#ifdef SKIP_ASM
+/**
+ * Closes one active state: when @p node is enabled and in kUPDATE it becomes kLOSETRANSITION and pending delete.
+ *
+ * Nothing in the retail code references it.
+ *
+ * @param node  the state to close
+ */
+void cUIStateStack::pop1(cUIState* node)
+{
+    int flags = node->mAttrState;
+    if (((flags >> 5) & 1) && (((unsigned int)flags >> 8) & 0x3F) == cUIState::kUPDATE) {
+        node->mAttrState = (flags & ~0x3F00) | 0x680;
+    }
+}
+#endif
 
 //100%
 INCLUDE_ASM("ui/uistatestack", cUIStateStack_pushExplicit);
@@ -195,7 +539,7 @@ void cUIStateStack::pushCheck(cUIState* pPushState)
 INCLUDE_ASM("ui/uistatestack", cUIStateStack_popToFloor);
 #ifdef SKIP_ASM
 struct cList;
-void* cList_first(cList*) __asm__("cList_first__FP5cList");
+void* cList_first_2(cList*) __asm__("cList_first__FP5cList");
 
 static inline void setMode(cUIState* state, int mode) { state->mAttrBits.mMode = mode; }
 
@@ -209,7 +553,7 @@ static inline void setMode(cUIState* state, int mode) { state->mAttrBits.mMode =
  */
 cUIState* cUIStateStack::popToFloor()
 {
-    cUIState* n = (cUIState*)cList_first(((cList*)this));
+    cUIState* n = (cUIState*)cList_first_2(((cList*)this));
     if (n != 0) {
         while (n->mAttrBits.mIsPopup) {
             // mPopFloor read as the whole word, cUIState::mAttrState
@@ -261,7 +605,7 @@ static inline void cUIStateStack_popToState_setB7(cUIStateStack_popToState_node*
  */
 extern "C" cUIStateStack_popToState_node* cUIStateStack_popToState(cUIStateStack* list)
 {
-    cUIStateStack_popToState_node* n = (cUIStateStack_popToState_node*)cList_first(((cList*)list));
+    cUIStateStack_popToState_node* n = (cUIStateStack_popToState_node*)cList_first_2(((cList*)list));
     if (n != 0) {
         if (n->mIsPopup) {
             do {
@@ -312,7 +656,7 @@ static inline void cUIStateStack_popToStateInclusive_setB7(cUIStateStack_popToSt
  */
 extern "C" cUIStateStack_popToStateInclusive_node* cUIStateStack_popToStateInclusive(cUIStateStack* list)
 {
-    cUIStateStack_popToStateInclusive_node* n = (cUIStateStack_popToStateInclusive_node*)cList_first(((cList*)list));
+    cUIStateStack_popToStateInclusive_node* n = (cUIStateStack_popToStateInclusive_node*)cList_first_2(((cList*)list));
     if (n != 0) {
         if (n->mIsPopup) {
             do {
@@ -389,7 +733,7 @@ static inline void setEnabled(cUIState* state, int v) { state->mAttrBits.mEnable
  */
 void cUIStateStack::purgeNormalStates()
 {
-    cUIState* n = (cUIState*)cList_first(((cList*)this));
+    cUIState* n = (cUIState*)cList_first_2(((cList*)this));
     if (n != 0) {
         while (!n->isSentinel()) {
             cUIState* next = (cUIState*)n->mpNext;
@@ -446,7 +790,7 @@ INCLUDE_ASM("ui/uistatestack", cUIStateStack_findState);
  */
 void* cUIStateStack::findState(unsigned int id)
 {
-    cUIState* n = (cUIState*)cList_first((cList*)this);
+    cUIState* n = (cUIState*)cList_first_2((cList*)this);
     if (((char*)n) != 0) {
         while (!n->isSentinel()) {
             if (n->mHashName == id) {
@@ -480,7 +824,7 @@ struct cList;
  */
 void* cUIStateStack::getCurrentState()
 {
-    cUIState* n = (cUIState*)cList_first((cList*)this);
+    cUIState* n = (cUIState*)cList_first_2((cList*)this);
     if (((void*)n) != 0) {
         while (!n->isSentinel()) {
             if ((n->mAttrState >> 5) & 1) {
@@ -507,328 +851,6 @@ INCLUDE_ASM("ui/uistatestack", cUIStateStack_getTopState);
  */
 void* cUIStateStack::getTopState()
 {
-    return cList_first((cList*)this);
+    return cList_first_2((cList*)this);
 }
 #endif
-
-//100%
-INCLUDE_ASM("ui/uistatestack", func_0039FB08);
-#ifdef SKIP_ASM
-/**
- * Copies the first 8 bytes of each of four 16-byte blocks (offsets 0x0, 0x10, 0x20, 0x30) from @p src to @p dst.
- *
- * Nothing in the retail code references it.
- *
- * @param dst  the destination
- * @param src  the source
- */
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
-extern "C" void func_0039FB08(void *dst, void *src) {
-    (*(long long *)((char*)(dst) + (0))) = (long long) (*(long long *)((char*)(src) + (0)));
-    (*(long long *)((char*)(dst) + (0x10))) = (long long) (*(long long *)((char*)(src) + (0x10)));
-    (*(long long *)((char*)(dst) + (0x20))) = (long long) (*(long long *)((char*)(src) + (0x20)));
-    (*(long long *)((char*)(dst) + (0x30))) = (long long) (*(long long *)((char*)(src) + (0x30)));
-}
-#endif
-
-//100%
-INCLUDE_ASM("ui/uistatestack", cUIThing_cUIThing);
-#ifdef SKIP_ASM
-#if RETAIL_VTABLES
-struct cUIThing_cUIThing_sVec3 {
-    float x;
-    float y;
-    float z;
-};
-
-extern cUIThing_cUIThing_sVec3 t3vect_Zero;
-
-
-/**
- * Constructs the base UI widget object.
- *
- * Installs cUIThing_vtbl, sets the enabled/visible flags (bits 0, 1, 3, 6) and clears the rest, sets the alignment to
- * 9, makes the list node point at itself, clears +0xC, +0x10, +0x18, +0x38 and +0x3C, sets the colour to (1, 1, 1, 1),
- * the position, rotation and offset to zero and the scale to 1, and stores 4 and 6 at +0x6C and +0x70.
- *
- * @param pScreen  the screen that owns the widget (On Tour pScreen)
- * @param pParent  the parent widget, or 0 (On Tour pParent)
- * @return this
- */
-extern "C" cUIThing* cUIThing_cUIThing(cUIThing* self, cUIScreen* pScreen, cUIThing* pParent)
-{
-    VPTR_OF(cListNode, self) = (void**)cUIThing_vtbl;
-    self->mAttr.mOrientation = cUIThing::kORIENTATION_VERTICAL;
-    self->mAttr.mWrap = false;
-    self->mAttr.mLayer = 0;
-    self->mAttr.mStatic = false;
-    self->mAttr.mFocused = false;
-    self->mAttr.mCached = false;
-    self->mAttr.mActive = true;
-    self->mAttr.mEnabled = true;
-    self->mAttr.mVisible = true;
-    self->mAttr.mPivot = kPivotTopLeft;
-    self->mpNext = (cListNode*)(self);
-    self->mpPrev = (cListNode*)(self);
-    self->mpAnim = 0;
-    self->mAnimPlaybackStatus = 0;
-    self->mMiscData = 0;
-    self->mColour.A = 1.0f;
-    self->mColour.R = 1.0f;
-    self->mColour.G = 1.0f;
-    self->mColour.B = 1.0f;
-    (*(cUIThing_cUIThing_sVec3*)&self->mAngle) = t3vect_Zero;
-    self->mpParent = pParent;
-    self->mHashName = 0;
-    self->mpEvents = 0;
-    (*(cUIThing_cUIThing_sVec3*)&self->mPosition) = t3vect_Zero;
-    self->mScale.x = 1.0f;
-    self->mScale.y = 1.0f;
-    self->mScale.z = 1.0f;
-    self->mpScreen = pScreen;
-    (*(cUIThing_cUIThing_sVec3*)&self->mSize) = t3vect_Zero;
-    self->mSound[0] = 4;
-    self->mSound[1] = 6;
-    return (self);
-}
-#else
-extern t3Vector t3vect_Zero;
-
-/**
- * Constructs the base UI widget object: the enabled / visible / active attribute bits set and the rest clear, the
- * pivot top-left, the list node linked to itself, no animation, misc data or events, the colour (1, 1, 1, 1), the
- * position, rotation and size zero and the scale 1, and the default sounds 4 and 6.
- *
- * @param pScreen  the screen that owns the widget (On Tour pScreen)
- * @param pParent  the parent widget, or 0 (On Tour pParent)
- */
-cUIThing::cUIThing(cUIScreen* pScreen, cUIThing* pParent)
-{
-    mAttr.mOrientation = cUIThing::kORIENTATION_VERTICAL;
-    mAttr.mWrap = false;
-    mAttr.mLayer = 0;
-    mAttr.mStatic = false;
-    mAttr.mFocused = false;
-    mAttr.mCached = false;
-    mAttr.mActive = true;
-    mAttr.mEnabled = true;
-    mAttr.mVisible = true;
-    mAttr.mPivot = kPivotTopLeft;
-    mpNext = this;
-    mpPrev = this;
-    mpAnim = 0;
-    mAnimPlaybackStatus = 0;
-    mMiscData = 0;
-    mColour.A = 1.0f;
-    mColour.R = 1.0f;
-    mColour.G = 1.0f;
-    mColour.B = 1.0f;
-    mAngle = t3vect_Zero;
-    mpParent = pParent;
-    mHashName = 0;
-    mpEvents = 0;
-    mPosition = t3vect_Zero;
-    mScale.x = 1.0f;
-    mScale.y = 1.0f;
-    mScale.z = 1.0f;
-    mpScreen = pScreen;
-    mSize = t3vect_Zero;
-    mSound[0] = 4;
-    mSound[1] = 6;
-}
-#endif /* RETAIL_VTABLES */
-#endif
-
-//100%
-INCLUDE_ASM("ui/uistatestack", _$_8cUIThing);
-#ifdef SKIP_ASM
-/**
- * Destroys a UI thing: deletes its animation (mpAnim, when there is one); the cListNode base then unlinks it.
- */
-cUIThing::~cUIThing()
-{
-    delete mpAnim;
-}
-#endif
-
-//100%
-INCLUDE_ASM("ui/uistatestack", cUIThing_playAnimation);
-#ifdef SKIP_ASM
-extern "C" void cUIThing_deleteAnimation(cUIThing* self);
-
-/**
- * Starts an animation on the UI thing, deleting the previous animation when it is a different one.
- *
- * Stores the playback mode in mAnimPlaybackStatus and the animation in mpAnim, then calls cUIAnimation_start().
- * On Tour's version also takes an expire flag, which this one does not.
- *
- * @param anim  the animation to play (On Tour cUIAnimation* pAnim)
- * @param mode  playback mode (On Tour playback)
- * @param frameNum     frame to start from (On Tour FrameNum)
- */
-void cUIThing::playAnimation(void* anim, unsigned char mode, unsigned short frameNum)
-{
-    if ((void*)mpAnim != anim) {
-        deleteAnimation();
-    }
-    mAnimPlaybackStatus = mode;
-    mpAnim = (cUIAnimation*)anim;
-    ((cUIAnimation*)anim)->start(mAnimPlaybackStatus, frameNum);
-}
-#endif
-
-//100%
-INCLUDE_ASM("ui/uistatestack", cUIThing_deleteAnimation);
-#ifdef SKIP_ASM
-/**
- * Deletes the UI thing's animation (mpAnim) and clears mpAnim.
- *
- * Does nothing when there is no animation.
- */
-void cUIThing::deleteAnimation()
-{
-    if (mpAnim != 0) {
-        delete mpAnim;
-        mpAnim = 0;
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("ui/uistatestack", cUIThing_setFrameByPercent);
-#ifdef SKIP_ASM
-/**
- * Sets a UI thing's animation frame (+0xA of mpAnim) to its frame count times @p fraction, truncated.
- *
- * Does nothing without an animation. The count comes from cUIAnimation_getNumFrames.
- *
- * @param fraction  the position in the animation, 0..1
- */
-void cUIThing::setFrameByPercent(float fraction)
-{
-    cUIAnimation* obj = mpAnim;
-    if (obj != 0) {
-        float frame = (float)obj->getNumFrames() * fraction;
-        mpAnim->mFrameNum = (short)frame;
-    }
-}
-#endif
-//100%
-INCLUDE_ASM("ui/uistatestack", cUIThing_isLastAnimFrame);
-#ifdef SKIP_ASM
-extern "C" bool cUIAnimation_isLastFrame(int);
-
-/**
- * Returns whether a UI thing's animation (mpAnim) is on its last frame; false without an animation.
- *
- * Uses cUIAnimation_isLastFrame.
- *
- * @return 1 at the last frame, else 0
- */
-int cUIThing::isLastAnimFrame()
-{
-    int temp_4;
-    int var_2;
-
-    temp_4 = ((int)mpAnim);
-    var_2 = 0;
-    if (temp_4 != 0) {
-        var_2 = cUIAnimation_isLastFrame(temp_4);
-    }
-    return var_2;
-}
-#endif
-
-//100%
-INCLUDE_ASM("ui/uistatestack", cUIThing_setUIData);
-#ifdef SKIP_ASM
-/**
- * Initialises a UI object from its screen-data record: hash name, layer, flags, visibility and event table.
- *
- * Copies the record's mHashID to mHashName and the low 5 bits of its mBaseFlags to the draw layer; the orientation
- * and wrap bits come from bits 6 and 7 of mBaseFlags and the visibility from bit 9, through the virtual setVisible.
- * mpEvents points at the record's mEventAnims.
- *
- * @param pObj  the object's record in the screen data (On Tour pObj)
- */
-void cUIThing::setUIData(tUIBaseObject* pObj)
-{
-    mHashName = pObj->mHashID;
-    mAttr.mLayer = pObj->mBaseFlagBits.mLayer;
-    mAttr.mOrientation = ((int)pObj->mBaseFlags >> 6) & 1;
-    setVisible(((int)pObj->mBaseFlags >> 9) & 1);
-    mAttr.mWrap = pObj->mBaseFlagBits.mWrap;
-    mpEvents = pObj->mEventAnims;
-}
-#endif
-
-//100%
-INCLUDE_ASM("ui/uistatestack", cUIThing_applyPivot);
-#ifdef SKIP_ASM
-// The thing's pivot bits (tAttrThing::mPivot), read through an inline call as retail's register use has it.
-static inline unsigned int pivotOf(cUIThing* thing)
-{
-    return thing->mAttr.mPivot;
-}
-
-/**
- * Moves a widget's draw position so that its alignment pivot lands on the given position.
- *
- * Unless alignment bit 0 (top) is set, y moves up by the full height (bit 2, bottom) or half of it (centre). Unless bit
- * 3 (left) is set, x moves left by the full width (bit 5, right) or half of it.
- *
- * @param pos   the position to adjust in place (On Tour pNewPosition)
- * @param size  the widget's size
- */
-void cUIThing::applyPivot(t3Vector* pos, const t3Vector& size)
-{
-    unsigned int align = pivotOf(this);
-    if ((align & kPivotTop) == 0) {
-        if (align & kPivotBottom) {
-            float height = size.y;
-            pos->y -= height;
-        } else {
-            pos->y -= size.y * 0.5f;
-        }
-    }
-    if ((align & kPivotLeft) == 0) {
-        if (align & kPivotRight) {
-            pos->x -= size.x;
-        } else {
-            pos->x -= size.x * 0.5f;
-        }
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("ui/uistatestack", cUIThing_getEngine__FPv);
-#ifdef SKIP_ASM
-/**
- * Returns the UI engine a widget belongs to.
- *
- * Follows the widget's mpScreen to the screen's mpState and returns that state's mpEngine.
- *
- * @return the UI engine
- */
-cUIEngine* cUIThing::getEngine()
-{
-    return mpScreen->mpState->mpEngine;
-}
-#endif
-
-//100%
-INCLUDE_ASM("ui/uistatestack", cUIThing_getObjectByHashName);
-#ifdef SKIP_ASM
-/**
- * Returns this UI thing when its hash name matches; the base version does not search any children.
- *
- * @param hashname  the hash name to look for
- * @return this object when its mHashName equals @p hashname, otherwise 0
- */
-cUIThing* cUIThing::getObjectByHashName(unsigned int hashname)
-{
-    return mHashName == hashname ? this : 0;
-}
-#endif
-

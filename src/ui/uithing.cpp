@@ -1,15 +1,339 @@
-#include "common.h"
-#include "bx/math3d.h"
-#include "ui/uistate.h"
 #include "vtable.h"
+#include "common.h"
+#include "ui/uistate.h"
+#include "ui/uianimation.h"
 #include "ui/uidata.h"
-#include "ui/uiscreen.h"
-#include "ui/uitext.h"
 #include "ui/uithing.h"
+#include "ui/uiscreen.h"
+#include "bx/math3d.h"
+#include "ui/uitext.h"
 #include "ui/uiengine.h"
-#include "ui/uifontinterface.h"
 #include "util/locale.h"
 
+#ifdef SKIP_ASM
+struct cListNode;
+#endif
+
+//100%
+INCLUDE_ASM("ui/uithing", func_0039FB08);
+#ifdef SKIP_ASM
+/**
+ * Copies the first 8 bytes of each of four 16-byte blocks (offsets 0x0, 0x10, 0x20, 0x30) from @p src to @p dst.
+ *
+ * Nothing in the retail code references it.
+ *
+ * @param dst  the destination
+ * @param src  the source
+ */
+// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
+extern "C" void func_0039FB08(void *dst, void *src) {
+    (*(long long *)((char*)(dst) + (0))) = (long long) (*(long long *)((char*)(src) + (0)));
+    (*(long long *)((char*)(dst) + (0x10))) = (long long) (*(long long *)((char*)(src) + (0x10)));
+    (*(long long *)((char*)(dst) + (0x20))) = (long long) (*(long long *)((char*)(src) + (0x20)));
+    (*(long long *)((char*)(dst) + (0x30))) = (long long) (*(long long *)((char*)(src) + (0x30)));
+}
+#endif
+
+//100%
+INCLUDE_ASM("ui/uithing", cUIThing_cUIThing);
+#ifdef SKIP_ASM
+#if RETAIL_VTABLES
+struct cUIThing_cUIThing_sVec3 {
+    float x;
+    float y;
+    float z;
+};
+
+extern cUIThing_cUIThing_sVec3 t3vect_Zero;
+
+
+/**
+ * Constructs the base UI widget object.
+ *
+ * Installs cUIThing_vtbl, sets the enabled/visible flags (bits 0, 1, 3, 6) and clears the rest, sets the alignment to
+ * 9, makes the list node point at itself, clears +0xC, +0x10, +0x18, +0x38 and +0x3C, sets the colour to (1, 1, 1, 1),
+ * the position, rotation and offset to zero and the scale to 1, and stores 4 and 6 at +0x6C and +0x70.
+ *
+ * @param pScreen  the screen that owns the widget (On Tour pScreen)
+ * @param pParent  the parent widget, or 0 (On Tour pParent)
+ * @return this
+ */
+extern "C" cUIThing* cUIThing_cUIThing(cUIThing* self, cUIScreen* pScreen, cUIThing* pParent)
+{
+    VPTR_OF(cListNode, self) = (void**)cUIThing_vtbl;
+    self->mAttr.mOrientation = cUIThing::kORIENTATION_VERTICAL;
+    self->mAttr.mWrap = false;
+    self->mAttr.mLayer = 0;
+    self->mAttr.mStatic = false;
+    self->mAttr.mFocused = false;
+    self->mAttr.mCached = false;
+    self->mAttr.mActive = true;
+    self->mAttr.mEnabled = true;
+    self->mAttr.mVisible = true;
+    self->mAttr.mPivot = kPivotTopLeft;
+    self->mpNext = (cListNode*)(self);
+    self->mpPrev = (cListNode*)(self);
+    self->mpAnim = 0;
+    self->mAnimPlaybackStatus = 0;
+    self->mMiscData = 0;
+    self->mColour.A = 1.0f;
+    self->mColour.R = 1.0f;
+    self->mColour.G = 1.0f;
+    self->mColour.B = 1.0f;
+    (*(cUIThing_cUIThing_sVec3*)&self->mAngle) = t3vect_Zero;
+    self->mpParent = pParent;
+    self->mHashName = 0;
+    self->mpEvents = 0;
+    (*(cUIThing_cUIThing_sVec3*)&self->mPosition) = t3vect_Zero;
+    self->mScale.x = 1.0f;
+    self->mScale.y = 1.0f;
+    self->mScale.z = 1.0f;
+    self->mpScreen = pScreen;
+    (*(cUIThing_cUIThing_sVec3*)&self->mSize) = t3vect_Zero;
+    self->mSound[0] = 4;
+    self->mSound[1] = 6;
+    return (self);
+}
+#else
+extern t3Vector t3vect_Zero;
+
+/**
+ * Constructs the base UI widget object: the enabled / visible / active attribute bits set and the rest clear, the
+ * pivot top-left, the list node linked to itself, no animation, misc data or events, the colour (1, 1, 1, 1), the
+ * position, rotation and size zero and the scale 1, and the default sounds 4 and 6.
+ *
+ * @param pScreen  the screen that owns the widget (On Tour pScreen)
+ * @param pParent  the parent widget, or 0 (On Tour pParent)
+ */
+cUIThing::cUIThing(cUIScreen* pScreen, cUIThing* pParent)
+{
+    mAttr.mOrientation = cUIThing::kORIENTATION_VERTICAL;
+    mAttr.mWrap = false;
+    mAttr.mLayer = 0;
+    mAttr.mStatic = false;
+    mAttr.mFocused = false;
+    mAttr.mCached = false;
+    mAttr.mActive = true;
+    mAttr.mEnabled = true;
+    mAttr.mVisible = true;
+    mAttr.mPivot = kPivotTopLeft;
+    mpNext = this;
+    mpPrev = this;
+    mpAnim = 0;
+    mAnimPlaybackStatus = 0;
+    mMiscData = 0;
+    mColour.A = 1.0f;
+    mColour.R = 1.0f;
+    mColour.G = 1.0f;
+    mColour.B = 1.0f;
+    mAngle = t3vect_Zero;
+    mpParent = pParent;
+    mHashName = 0;
+    mpEvents = 0;
+    mPosition = t3vect_Zero;
+    mScale.x = 1.0f;
+    mScale.y = 1.0f;
+    mScale.z = 1.0f;
+    mpScreen = pScreen;
+    mSize = t3vect_Zero;
+    mSound[0] = 4;
+    mSound[1] = 6;
+}
+#endif /* RETAIL_VTABLES */
+#endif
+
+//100%
+INCLUDE_ASM("ui/uithing", _$_8cUIThing);
+#ifdef SKIP_ASM
+/**
+ * Destroys a UI thing: deletes its animation (mpAnim, when there is one); the cListNode base then unlinks it.
+ */
+cUIThing::~cUIThing()
+{
+    delete mpAnim;
+}
+#endif
+
+//100%
+INCLUDE_ASM("ui/uithing", cUIThing_playAnimation);
+#ifdef SKIP_ASM
+extern "C" void cUIThing_deleteAnimation(cUIThing* self);
+
+/**
+ * Starts an animation on the UI thing, deleting the previous animation when it is a different one.
+ *
+ * Stores the playback mode in mAnimPlaybackStatus and the animation in mpAnim, then calls cUIAnimation_start().
+ * On Tour's version also takes an expire flag, which this one does not.
+ *
+ * @param anim  the animation to play (On Tour cUIAnimation* pAnim)
+ * @param mode  playback mode (On Tour playback)
+ * @param frameNum     frame to start from (On Tour FrameNum)
+ */
+void cUIThing::playAnimation(void* anim, unsigned char mode, unsigned short frameNum)
+{
+    if ((void*)mpAnim != anim) {
+        deleteAnimation();
+    }
+    mAnimPlaybackStatus = mode;
+    mpAnim = (cUIAnimation*)anim;
+    ((cUIAnimation*)anim)->start(mAnimPlaybackStatus, frameNum);
+}
+#endif
+
+//100%
+INCLUDE_ASM("ui/uithing", cUIThing_deleteAnimation);
+#ifdef SKIP_ASM
+/**
+ * Deletes the UI thing's animation (mpAnim) and clears mpAnim.
+ *
+ * Does nothing when there is no animation.
+ */
+void cUIThing::deleteAnimation()
+{
+    if (mpAnim != 0) {
+        delete mpAnim;
+        mpAnim = 0;
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("ui/uithing", cUIThing_setFrameByPercent);
+#ifdef SKIP_ASM
+/**
+ * Sets a UI thing's animation frame (+0xA of mpAnim) to its frame count times @p fraction, truncated.
+ *
+ * Does nothing without an animation. The count comes from cUIAnimation_getNumFrames.
+ *
+ * @param fraction  the position in the animation, 0..1
+ */
+void cUIThing::setFrameByPercent(float fraction)
+{
+    cUIAnimation* obj = mpAnim;
+    if (obj != 0) {
+        float frame = (float)obj->getNumFrames() * fraction;
+        mpAnim->mFrameNum = (short)frame;
+    }
+}
+#endif
+//100%
+INCLUDE_ASM("ui/uithing", cUIThing_isLastAnimFrame);
+#ifdef SKIP_ASM
+extern "C" bool cUIAnimation_isLastFrame(int);
+
+/**
+ * Returns whether a UI thing's animation (mpAnim) is on its last frame; false without an animation.
+ *
+ * Uses cUIAnimation_isLastFrame.
+ *
+ * @return 1 at the last frame, else 0
+ */
+int cUIThing::isLastAnimFrame()
+{
+    int temp_4;
+    int var_2;
+
+    temp_4 = ((int)mpAnim);
+    var_2 = 0;
+    if (temp_4 != 0) {
+        var_2 = cUIAnimation_isLastFrame(temp_4);
+    }
+    return var_2;
+}
+#endif
+
+//100%
+INCLUDE_ASM("ui/uithing", cUIThing_setUIData);
+#ifdef SKIP_ASM
+/**
+ * Initialises a UI object from its screen-data record: hash name, layer, flags, visibility and event table.
+ *
+ * Copies the record's mHashID to mHashName and the low 5 bits of its mBaseFlags to the draw layer; the orientation
+ * and wrap bits come from bits 6 and 7 of mBaseFlags and the visibility from bit 9, through the virtual setVisible.
+ * mpEvents points at the record's mEventAnims.
+ *
+ * @param pObj  the object's record in the screen data (On Tour pObj)
+ */
+void cUIThing::setUIData(tUIBaseObject* pObj)
+{
+    mHashName = pObj->mHashID;
+    mAttr.mLayer = pObj->mBaseFlagBits.mLayer;
+    mAttr.mOrientation = ((int)pObj->mBaseFlags >> 6) & 1;
+    setVisible(((int)pObj->mBaseFlags >> 9) & 1);
+    mAttr.mWrap = pObj->mBaseFlagBits.mWrap;
+    mpEvents = pObj->mEventAnims;
+}
+#endif
+
+//100%
+INCLUDE_ASM("ui/uithing", cUIThing_applyPivot);
+#ifdef SKIP_ASM
+// The thing's pivot bits (tAttrThing::mPivot), read through an inline call as retail's register use has it.
+static inline unsigned int pivotOf(cUIThing* thing)
+{
+    return thing->mAttr.mPivot;
+}
+
+/**
+ * Moves a widget's draw position so that its alignment pivot lands on the given position.
+ *
+ * Unless alignment bit 0 (top) is set, y moves up by the full height (bit 2, bottom) or half of it (centre). Unless bit
+ * 3 (left) is set, x moves left by the full width (bit 5, right) or half of it.
+ *
+ * @param pos   the position to adjust in place (On Tour pNewPosition)
+ * @param size  the widget's size
+ */
+void cUIThing::applyPivot(t3Vector* pos, const t3Vector& size)
+{
+    unsigned int align = pivotOf(this);
+    if ((align & kPivotTop) == 0) {
+        if (align & kPivotBottom) {
+            float height = size.y;
+            pos->y -= height;
+        } else {
+            pos->y -= size.y * 0.5f;
+        }
+    }
+    if ((align & kPivotLeft) == 0) {
+        if (align & kPivotRight) {
+            pos->x -= size.x;
+        } else {
+            pos->x -= size.x * 0.5f;
+        }
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("ui/uithing", cUIThing_getEngine__FPv);
+#ifdef SKIP_ASM
+/**
+ * Returns the UI engine a widget belongs to.
+ *
+ * Follows the widget's mpScreen to the screen's mpState and returns that state's mpEngine.
+ *
+ * @return the UI engine
+ */
+cUIEngine* cUIThing::getEngine()
+{
+    return mpScreen->mpState->mpEngine;
+}
+#endif
+
+//100%
+INCLUDE_ASM("ui/uithing", cUIThing_getObjectByHashName);
+#ifdef SKIP_ASM
+/**
+ * Returns this UI thing when its hash name matches; the base version does not search any children.
+ *
+ * @param hashname  the hash name to look for
+ * @return this object when its mHashName equals @p hashname, otherwise 0
+ */
+cUIThing* cUIThing::getObjectByHashName(unsigned int hashname)
+{
+    return mHashName == hashname ? this : 0;
+}
+#endif
 
 //100%
 INCLUDE_ASM("ui/uithing", cUIThing_getKeyframerEvent__FP8cUIThingi);
@@ -270,129 +594,3 @@ void cUIThing::setSound(char soundIndex, int sound)
     mSound[(signed char)soundIndex] = sound;
 }
 #endif
-
-//100%
-INCLUDE_ASM("ui/uithing", cUIText_cUIText);
-#ifdef SKIP_ASM
-
-struct cUIText_cUIText_sQuad {
-    int a, b, c, d;
-};
-extern cUIText_cUIText_sQuad gStaticColour;
-
-
-/**
- * Constructs a cUIText in place.
- *
- * Runs the cUIThing constructor (cUIThing_cUIThing) with the screen and parent, stores cUIText_vtbl, sets tAttrText's
- * shadow bit (bit 2) and clears bits 3-6 (unicode, static colour, disabled colour, ellipses), zeroes mNumLines,
- * mpLineOffset, mStringID, mpString, mStringSize and mLineSize, and copies the default colour gStaticColour into
- * mStaticColour and mDisabledColour. cUIScreen_createObjectByStruct calls it on a 0xBC-byte "UIText" allocation;
- * cUIText_cUIText1 is the default constructor.
- *
- * @param pScreen  the screen that owns the widget (On Tour pScreen)
- * @param pParent  the parent widget, or 0 (On Tour pParent)
- */
-cUIText::cUIText(cUIScreen* pScreen, cUIThing* pParent) : cUIThing(pScreen, pParent)
-{
-    (*(unsigned char*)&mAttrText) = ((*(unsigned char*)&mAttrText) | 4) & 0x87;
-    mNumLines = 0;
-    mpLineOffset = 0;
-    mStringID = 0;
-    mpString = 0;
-    mStringSize = 0;
-    mLineSize = 0;
-    (*(cUIText_cUIText_sQuad*)&mStaticColour) = gStaticColour;
-    (*(cUIText_cUIText_sQuad*)&mDisabledColour) = gStaticColour;
-}
-#endif
-
-//100%
-INCLUDE_ASM("ui/uithing", cUIText_setUIData);
-#ifdef SKIP_ASM
-struct cUIText;
-
-// tARGB with EA's 4-float constructor (ours has none).
-struct tARGBInit : tARGB {
-    tARGBInit(float a, float r, float g, float b)
-    {
-        A = a;
-        R = r;
-        G = g;
-        B = b;
-    }
-};
-
-/**
- * Sets a text widget up from its screen-data record: font, visibility, localized string and, when enabled,
- * colour.
- *
- * @param pObj  the widget's record (On Tour tUIBaseObject* pUIBase)
- */
-void cUIText::setUIData(tUIBaseObject* pObj)
-{
-    tUIText* data = (tUIText*)pObj;
-    cUIThing::setUIData(pObj);
-    mAttrText.mFont = data->mFontID & 3;
-    setShadow(data->mBools1 & 1);
-    setUnicodeStringByID((data->mStringID));
-    bool shadow = mAttrText.mShadow;
-    if (shadow) {
-        mShadowColour = tARGBInit(data->mSColour.a * (1.0f / 255.0f),
-                                        data->mSColour.r * (1.0f / 255.0f),
-                                        data->mSColour.g * (1.0f / 255.0f),
-                                        data->mSColour.b * (1.0f / 255.0f));
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("ui/uithing", cUIText_getFont);
-#ifdef SKIP_ASM
-/**
- * Returns the font of the text widget's font slot from the UI engine's font interface.
- *
- * @return the cFont, or 0 without a font interface
- */
-cFont* cUIText::getFont()
-{
-    cUIEngine* engine = mpScreen->mpState->mpEngine;
-    if (engine != 0) {
-        // the font index is tAttrText::mFont, read as the low byte of mAttrText (EA's tAttrText is one byte);
-        // indexing from &mFontEntry[0] keeps retail's index-first address add
-        return (&engine->mpFontInterface->mFontEntry[0])[*(unsigned char*)&mAttrText & 3].mpFont;
-    }
-    return 0;
-}
-#endif
-
-//100%
-INCLUDE_ASM("ui/uithing", cUIText_updateLocale);
-#ifdef SKIP_ASM
-
-/**
- * Reloads a text widget's localized string for the current language, wrapping it when the widget wraps.
- */
-void cUIText::updateLocale()
-{
-    int id = mStringID;
-    if (id != 0) {
-        cUIScreen* screen = mpScreen;
-        cUIState* state = screen->mpState;
-        cUIEngine* engine = state->mpEngine;
-        cUILocaleInterface* loc = engine->mpLocaleInterface;
-        if (loc != 0) {
-            unsigned short* str = loc->getStringByHash(id);
-            if (str != 0) {
-                if (mAttr.isWrap() || mAttrText.isEllipses()) {
-                    setUnicodeStringWrap(str);
-                } else {
-                    setUnicodeStringPrivate(str);
-                }
-            }
-            setCached(true);
-        }
-    }
-}
-#endif
-
