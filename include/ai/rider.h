@@ -31,6 +31,8 @@
 //       Rider is our cRider: every named offset agrees). Only their high/med-confidence names are used.
 // Everything else is unk_XXX. Rename only with evidence, and say which kind.
 
+#include "ai/surfacetype.h"
+#include "ai/motionstate.h"
 #include "common.h"
 #include "layout.h"
 #include "vtable.h"
@@ -315,11 +317,8 @@ CHECK_OFFSET(tRiderLoadList, MdlLoadNum, 0x2940);
 CHECK_OFFSET(tRiderLoadList, TexLoadNum, 0x2944);
 CHECK_SIZE(tRiderLoadList, 0x2948);
 
-// How the rider moves, and what the player controls (cRiderHandler::MotionState, ControlState). On Tour's names; the
-// retail game has them as strings (cRiderHandler_motionStateNames, cRiderHandler_ControlStateNames).
-enum eMotionState {
-    MS_Ground = 0, MS_Air = 1, MS_Wipeout = 2, MS_Static = 3, MS_Railslide = 4, MS_Handplant = 5, MS_Num = 6
-};
+// What the player controls (cRiderHandler::ControlState). On Tour's names; the retail game has them as strings
+// (cRiderHandler_ControlStateNames). How the rider moves: ai/motionstate.h.
 enum eControlState {
     CS_Cruise = 0, CS_BoardPress = 1, CS_Prewind = 2, CS_Bump = 3, CS_NaturalAir = 4, CS_Spin = 5, CS_Gate = 6,
     CS_Railslide = 7, CS_Wipeout = 8, CS_Reset = 9, CS_FinishLine = 10, CS_Handplant = 11, CS_UberGrind = 12,
@@ -369,16 +368,6 @@ enum eHandplantMode {
 // PressMode: [O] enum ePressMode, names and values (On Tour adds kPM_SkiPivot 3). [U] cRider_checkRailBoardCollisions
 // lands with kAID_NoseLand for 1 and kAID_TailLand for 2.
 enum ePressMode { kPM_None = 0, kPM_Nose = 1, kPM_Tail = 2 };
-// mSurfaceType: [O] On Tour's cRiderState::SurfaceType, enum eSurfaceType, names and values. [P] eST_Num 19 rows in
-// cSurfPropCache (util/surfprop.h); [U] ice (4) plays kAID_CruiseIce (cCruiseControl_update); a wipeout on rock (18)
-// ends in a reset (cWipeoutControl_updateGround); the air predictor's give-up landing is 13.
-enum eSurfaceType {
-    eST_Undefined = -1, eST_Snow_Packed = 0, eST_Default = 0, eST_Snow_Loose = 1, eST_Snow_Powder = 2,
-    eST_Snow_DeepPowder = 3, eST_Ice_Surface = 4, eST_Water_Surface = 5, eST_Slush_Surface = 6, eST_Rock_Surface = 7,
-    eST_Gravel_Surface = 8, eST_Wood_Surface = 9, eST_Metal_Surface = 10, eST_Glass_Surface = 11,
-    eST_Sand_Surface = 12, eST_Impassable = 13, eST_BlackIce = 14, eST_Grass = 15, eST_Pavement = 16,
-    eST_Concrete = 17, eST_Rock_WipeOut = 18, eST_Num = 19
-};
 
 // cRiderState: the first 0x6C0 bytes of a cRider, its race and motion state. [O] On Tour's cRider : cRiderState
 // (size 0x12D0 there, at +0x0), starting with tOpponentInfo Opponents[4] (here sRiderPair mRelations[6]).
