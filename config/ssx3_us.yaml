@@ -261,9 +261,10 @@ segments:
       - [0x143eb8, cpp, main/all_in_one_main]
       - [0x148e60, cpp, main/visualeffectsmenu]
       - [0x1511e8, cpp, main/aivisualeffectsmenu]
-      - [0x1526d0, cpp, main/debugmenu]
-
-      - [0x152718, cpp, mem/memstd]
+      - [0x1526d0, cpp, mem/memstd]
+      - [0x154390, cpp, movie/movieplayer]
+      - [0x155350, cpp, movie/ps2/ps2videodriver]
+      - [0x1567e0, cpp, mem/memstd_rest]
 
       - [0x156860, cpp, seg/seg_156860]
 
