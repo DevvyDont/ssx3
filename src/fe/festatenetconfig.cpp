@@ -760,9 +760,6 @@ void cFEStateNetConfig::reportLoadResult(int err)
 //100%
 INCLUDE_ASM("fe/festatenetconfig", cFEStateNetConfig_showConfigLists);
 #ifdef SKIP_ASM
-extern "C" void cUIListBox_deleteAllEntries(void* self);
-
-
 /**
  * Switches the network-configuration screen between the configuration lists and "NoConfiguration".
  *

@@ -239,8 +239,6 @@ extern "C" void dma_copyFromScratchpad(int sadr, unsigned int madr, int qwc, int
 }
 #endif
 
-extern "C" void* cSimpleTube_updateColours(cSimpleTube* self);
-
 //100%
 INCLUDE_ASM("render/dmautil", dma_sendVif1Chain);
 #ifdef SKIP_ASM

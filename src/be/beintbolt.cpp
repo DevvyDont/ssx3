@@ -18,7 +18,6 @@
 #include "fe/ovstate.h"
 #include "libc.h"
 
-extern int cBELibrary_raceDB[];
 #ifdef SKIP_ASM
 signed char cBELibrary_getCharacterID(int index);
 int cBELibrary_getProfileIndex(int index);
@@ -519,8 +518,6 @@ int cBEBoltInterface::countBoltsWithFlags(int profileIndex, int characterId, uns
 //100%
 INCLUDE_ASM("be/beintbolt", func_0014B2F8);
 #ifdef SKIP_ASM
-extern "C" tBEBoltDef* cBEBoltDB_getCharBolts(cBEBoltDB* self, int i);
-
 /**
  * Counts a character's bolt definitions whose variant is 0.
  *
@@ -626,8 +623,6 @@ int cBEBoltInterface::getUsedEquipPoints(int profileIndex, int characterId)
 //100%
 INCLUDE_ASM("be/beintbolt", cBEBoltInterface_buyBolt);
 #ifdef SKIP_ASM
-extern "C" int cBEBoltDB_findBoltIndex(cBEBoltDB* self, int g, int key);
-
 static inline tBEBoltDef* entry_14B560(cBEBoltDB* t, int i)
 {
     if (i < 0)
@@ -826,8 +821,6 @@ bool cBEBoltInterface::buildBoltModelFileName(int profileIndex, int characterId,
 }
 #endif
 
-extern "C" void* cBEBoltDB_load(cBEBoltDB*);
-
 //100%
 INCLUDE_ASM("be/beintbolt", cBEBoltInterface_buildRiderBoltModelFileName);
 #ifdef SKIP_ASM
@@ -949,8 +942,6 @@ void* cBEBoltInterface::getBoltDB()
 //100%
 INCLUDE_ASM("be/beintbolt", cBEBoltInterface_setBoltModelPart);
 #ifdef SKIP_ASM
-extern "C" void cBEBoltDB_setBoltModelPart(cBEBoltDB* db, int groupId, int boltId, int value);
-
 /**
  * Sets byte +0x10 of a bolt definition in the bolt database cBELibrary_boltDB (cBEBoltDB_setBoltModelPart).
  *
@@ -983,8 +974,6 @@ extern "C" void func_0014BE00(int groupId, int boltId, int value) {
 //100%
 INCLUDE_ASM("be/beintbolt", cBEBoltInterface_setBoltEquipPoints);
 #ifdef SKIP_ASM
-extern "C" void cBEBoltDB_setBoltEquipPoints(cBEBoltDB* db, int groupId, int boltId, int value);
-
 /**
  * Sets short +0xC (equip points) of a bolt definition in the bolt database cBELibrary_boltDB (cBEBoltDB_setBoltEquipPoints).
  *

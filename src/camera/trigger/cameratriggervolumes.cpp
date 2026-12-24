@@ -2339,13 +2339,6 @@ tBoundBox cCTVolumeEllipse::boundBox()
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggervolumes", cCTVolumeEllipse_containsPoint);
 #ifdef SKIP_ASM
-// EA's vector and matrix classes have constructors, and t4Matrix copies through VU0; ours are plain structs. These
-// local stand-ins add them back (the code below builds, negates and copies them by value).
-struct t3VectorXYZ : t3Vector {
-    t3VectorXYZ() {}
-    t3VectorXYZ(float ax, float ay, float az) { x = ax; y = ay; z = az; }
-};
-
 struct t4VectorXYZW : t4Vector {
     t4VectorXYZW() {}
     t4VectorXYZW(float ax, float ay, float az, float aw) { x = ax; y = ay; z = az; w = aw; }

@@ -15,11 +15,9 @@
 #include "be/beintscore.h"
 #include "be/belibrary.h"
 
-extern int cBELibrary_raceDB[];
 #ifdef SKIP_ASM
 int cBELibrary_getProfileIndex(int);
 extern cBECharProfileDB cBELibrary_profileLib[][10];
-int cBENewPlayerInterface_getPlayerID(int index);
 int cBENewPlayerInterface_isMissionMan(int index);
 #endif
 

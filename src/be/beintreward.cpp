@@ -2097,8 +2097,6 @@ int cBERewardInterface::calculateNextBigChallengesLevel(int iProfileIndex, int i
 //100%
 INCLUDE_ASM("be/beintreward", cBERewardInterface_clearUserAwards);
 #ifdef SKIP_ASM
-extern "C" void cBEUserAwards_clear(cBEUserAwards* self);
-
 /**
  * Clears the awards log and caches the next earnings, collectibles and big-challenge targets.
  *
@@ -2169,8 +2167,6 @@ unsigned int cBERewardInterface::getAwardedCash() {
 //100%
 INCLUDE_ASM("be/beintreward", cBERewardInterface_awardUserPeakPass);
 #ifdef SKIP_ASM
-extern "C" void cBEUserAwards_setAward(cBEUserAwards* self, int row, int col, int value);
-
 /**
  * Unlocks peak 1 (mode kPEAK_2) or peaks 2 and 1 (mode kPEAK_3) for the character and logs each newly unlocked peak as
  * a peak-pass award.

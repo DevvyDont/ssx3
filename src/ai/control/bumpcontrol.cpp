@@ -33,9 +33,6 @@ struct cRider;
 //100%
 INCLUDE_ASM("ai/control/bumpcontrol", cBumpControl_update);
 #ifdef SKIP_ASM
-extern "C" void cRailslideControl_playGainFocusAnim(cRailslideControl*, bool);
-
-
 /**
  * Updates the soft-collision reaction control (CS_Bump): steers while the bump clip plays, then returns to
  * cruise, natural air or the rail.

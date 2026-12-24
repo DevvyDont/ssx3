@@ -1087,7 +1087,6 @@ void cSSXAudio::FrontEndPurge()
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_InGameLoad);
 #ifdef SKIP_ASM
-struct cAsyncSys;
 extern "C" char* FileParser_FindNextSection(void* self);
 extern "C" void cBankManager_BANK_AllocMem(void* p, int pool, int size, int a3, int a4);
 extern "C" void cSSXAudio_LoadGruntBanks(void* self, int a1);
@@ -1319,8 +1318,6 @@ void cSSXAudio::InGameDeInit()
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_InGamePurge);
 #ifdef SKIP_ASM
-extern "C" void cAsyncSys_DoCancel(cAsyncSys*, bool);
-
 /**
  * Returns the audio system's bank manager: the virtual base of its cStreamSys (on the PS2 the pointer word that
  * g++ 2.95 keeps at the cStreamSys part's offset 0; the host has its vptr there).

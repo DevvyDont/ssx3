@@ -100,8 +100,6 @@ void cFEStateCredits::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/festatecredits", cFEStateCredits_onGainFocus);
 #ifdef SKIP_ASM
-extern "C" void cFEState_onGainFocus(cFEState* self, cUIState* a1);
-
 /**
  * Loads the credits text into the "TextScroll" widget, then gives the state focus.
  *

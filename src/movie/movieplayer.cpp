@@ -16,7 +16,6 @@
 
 #ifdef SKIP_ASM
 extern "C" void* MEM_free(void* self);
-void* MEM_allocaligna(void* tag, int size, int align, int hdrsize, int flags, int abortflag);
 void* MEM_allocalign(void* name, int size, int alignment, int hdrSize, int memType);
 #endif
 

@@ -320,8 +320,6 @@ int cFEUseExistingAccount::onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsi
 INCLUDE_ASM("fe/festatenetaccount", cFEUseExistingAccount_onWidgetEvent);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void* cFEStateNetAccountMem_cFEStateNetAccountMem(cFEStateNetAccountMem* mem, cUIEngine* a1, void* owner,
-        int a3, const char* a4, const char* a5);
 
 
 /**
@@ -1180,8 +1178,6 @@ int cFEStateSelectPersona::onNetEvent(int msgId, void* data)
 //100%
 INCLUDE_ASM("fe/festatenetaccount", cFEStateSelectPersona_handlePersonaError);
 #ifdef SKIP_ASM
-extern "C" void* cFEStateCreateDuplicate_cFEStateCreateDuplicate(cFEStateCreateDuplicate* self, cUIEngine* a1, int a2);
-
 /**
  * Handles a persona error event: name taken, bad length or profanity.
  *

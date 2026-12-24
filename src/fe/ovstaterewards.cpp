@@ -49,11 +49,6 @@ extern "C" char* cBENewRaceInterface_getLocationName1(void* iface);
 extern "C" void sprintf2(unsigned short* buf, unsigned short* fmt, ...);
 extern "C" void cUIState_onGainFocus(void* self);
 // Looks up a localized string by the hash of its key (SSXApp->FELocale's virtual slot 4).
-static inline unsigned short* sendHash_1FD190(char* name)
-{
-    cFELocale* obj = SSXApp->FELocale;
-    return obj->getStringByHash(GetHashValue32(name));
-}
 
 extern "C" unsigned short* getPeakChallengeEventName(int id);
 struct cUIText;

@@ -487,7 +487,6 @@ INCLUDE_ASM("online/lobbyman", LobbyMan_onconnectionmsg);
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern "C" cGameConnMan* lobbyman_getGameConnMan();
-extern "C" void cGameConnMan_shutdown(cGameConnMan* p, int arg);
 
 /**
  * Handles a lobby connection message: on a 'disc' (disconnect) message it marks the lobby disconnected.

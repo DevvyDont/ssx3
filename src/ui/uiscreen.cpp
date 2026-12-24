@@ -203,8 +203,6 @@ unsigned short cUIScreen::getFrameByLabel(unsigned int label)
 //100%
 INCLUDE_ASM("ui/uiscreen", cUIScreen_getPrimaryThread);
 #ifdef SKIP_ASM
-struct cList;
-
 /**
  * Returns the screen's primary animation thread: the first one in mThreads with mIsPrimary (bit 25 of its word
  * at +0x10) set.

@@ -1064,9 +1064,6 @@ bool cWorldTriggerManager::PlayingTriggerInstance(int objectRef, int volNum, cWo
 //100%
 INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldTriggerManager_HasAfterCollisionTrigger);
 #ifdef SKIP_ASM
-extern "C" void cWorldSound_GetAudioVolumeTriggers(cWorldSound* self, tInstanceRecord* obj, int* o0, int* o1, int* o2,
-    int* o3);
-
 /**
  * Returns whether any of an object's four audio volumes uses an after-collision trigger (cWorldTriggerManager_AfterCollisionTrigger).
  *

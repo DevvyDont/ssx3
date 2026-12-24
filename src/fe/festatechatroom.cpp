@@ -78,7 +78,6 @@ struct cUIScreen;
 extern "C" int LobbyMan_getRoomName(void* self);
 extern "C" cFEStateChatRoom* cFEStateChatRoom_cFEStateChatRoom(cFEStateChatRoom* mem, cUIEngine* a1);
 struct cBXString;
-struct cUIText;
 extern "C" void showQualityMeter(void* screen, int slot, int ping);
 #endif
 
@@ -258,7 +257,6 @@ INCLUDE_ASM("fe/festatechatroom", cFEStateChatRoom_refreshPlayerList);
 #ifdef SKIP_ASM
 struct cUIText;
 extern "C" void cFEStateChatRoom_highlightRow(cFEStateChatRoom* self, int idx, int on);
-extern "C" cFEStateLobbyMenu* cFEStateLobbyMenu_cFEStateLobbyMenu(cFEStateLobbyMenu* self, cUIEngine* a1);
 
 /**
  * Refreshes the chat room's player list: 6 visible rows from the room's player list, plus the room name.

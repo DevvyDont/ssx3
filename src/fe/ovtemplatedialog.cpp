@@ -48,20 +48,9 @@
 
 #ifdef SKIP_ASM
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
-extern "C" void* cUIState_cUIState(void* self, void* mgr);
-extern "C" void* cOVState_SAVEREPLAY_cOVState_SAVEREPLAY(void* self, void* mgr, int type);
-extern "C" void* cOVState_SAVEOPTIONS_cOVState_SAVEOPTIONS(void* self, void* mgr, int type);
-extern "C" void* cOVState_MESSAGECENTER_cOVState_MESSAGECENTER(void* self, void* mgr, int type);
-extern "C" void* cOVState_PROFILE_cOVState_PROFILE(void* self, void* mgr, int type, int a3);
-extern "C" void* cOVState_AUTOSAVE_cOVState_AUTOSAVE(void* self, void* mgr, int type);
-struct sDlgSlot_AB50 {
-    int v[2];
-    sDlgSlot_AB50() {}
-};
 
 inline void* operator new[](unsigned int, void* p) { return p; }
 
-extern unsigned short str_sp_b[];
 extern "C" void cOVStateManager_triggerOverlay(int type);
 extern void* cWScriptMan_TheWScriptMan;
 extern "C" void cGame_exit(void* game, int a);

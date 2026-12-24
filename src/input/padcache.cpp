@@ -41,8 +41,6 @@ void cPadCache::purge()
 //100%
 INCLUDE_ASM("input/padcache", cPadCache_clearAllVibrations);
 #ifdef SKIP_ASM
-extern "C" void cPadDevice_clearAllVibrations(cPadDevice* inputPad);
-
 /**
  * Stops the vibration of every pad device of the pad cache.
  *

@@ -425,8 +425,6 @@ void* cObjectInterface_getInstanceMan()
 }
 #endif
 
-struct tInstanceRecord;
-
 //100%
 INCLUDE_ASM("util/objectinterface", cObjectInterface_getAvaSplineTransform__FPv);
 #ifdef SKIP_ASM

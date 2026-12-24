@@ -7,7 +7,6 @@
 #include "bx/memory.h"
 
 #ifdef SKIP_ASM
-extern "C" void MEM_clear(void* p, unsigned int n);
 extern "C" void* cMemMan_internalAlloc(unsigned int size, unsigned int align, int flags, int top);
 #endif
 

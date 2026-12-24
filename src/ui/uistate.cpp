@@ -481,9 +481,7 @@ void cUIState::updateScreens()
 //100%
 INCLUDE_ASM("ui/uistate", cUIState_hideObjSafe);
 #ifdef SKIP_ASM
-struct cList;
 struct cListNode;
-cListNode* cList_first(cList*) __asm__("cList_first__FP5cList");
 
 
 /**

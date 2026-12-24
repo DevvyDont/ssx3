@@ -4,7 +4,6 @@
 #include "bx/memory.h"
 
 #ifdef SKIP_ASM
-struct cAppMan;
 int cAppMan_timerFunction(void* appMan);
 #endif
 

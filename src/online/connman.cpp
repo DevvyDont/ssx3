@@ -232,8 +232,6 @@ cGameConnMan::~cGameConnMan()
 INCLUDE_ASM("online/connman", cGameConnMan_connect);
 #ifdef SKIP_ASM
 extern "C" int cCommSystem_openDSockChannel(void* comm, const char* addr, unsigned short port, int a3);
-extern "C" void cVoipMan_connect(cVoipMan* self, unsigned int ip);
-extern "C" void cVoipMan_turnVoiceOn(cVoipMan* self);
 extern int cBEOptionInterface_mOption[];
 
 /**
@@ -291,9 +289,6 @@ INCLUDE_ASM("online/connman", cGameConnMan_shutdown);
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern "C" void cSetupMan_destroyInstance(void);
-extern "C" void cVoipMan_disconnect(cVoipMan* self);
-extern "C" void cVoipMan_turnVoiceOff(cVoipMan* self);
 
 static inline void post_3BA8(LobbyMan* self, online_Event* msg)
 {
@@ -339,8 +334,6 @@ void cGameConnMan::shutdown(int reason)
 //100%
 INCLUDE_ASM("online/connman", cGameConnMan_update);
 #ifdef SKIP_ASM
-extern "C" void cSetupMan_createInstance(int a1, int a2, int a3);
-extern "C" void cSetupMan_update(cSetupMan* self);
 // PORT: cSetupMan_sendRank is defined with one parameter; this caller passes a second in $a1.
 extern "C" void cSetupMan_sendRank_2(void* self, const char* unused) __asm__("cSetupMan_sendRank");
 

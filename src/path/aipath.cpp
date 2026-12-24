@@ -54,10 +54,6 @@ void cAIPath::populateData(char* src, int fieldId, int size)
 //100%
 INCLUDE_ASM("path/aipath", cAIPath_getResetPos);
 #ifdef SKIP_ASM
-extern "C" t4Vector cPath_getPathPos(cPath* self, int* inRange, float pathParam);
-
-
-
 /**
  * Finds where on an AI path a rider should be reset to, near a path position, and returns that point.
  *

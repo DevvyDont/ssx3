@@ -95,8 +95,6 @@ void cFEStateTitle::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/festatetitle", cFEStateTitle_onGainTransition);
 #ifdef SKIP_ASM
-extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-
 /**
  * Holds the title's first appearance for 300 calls, then focuses its menu and shows "tReal".
  *

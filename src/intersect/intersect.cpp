@@ -1072,8 +1072,6 @@ extern "C" void TerrainCallback_intersectinstance(void* vctx, void* vnode)
 //100%
 INCLUDE_ASM("intersect/intersect", cBXNash_terrainIntersect);
 #ifdef SKIP_ASM
-extern "C" void nash_Cell_descend4(nash_Cell* self, void* ctx);
-
 static inline void collect_335D78(nash_Cell* node, TerrainCallback* ctx)
 {
     nash_Node* p;
@@ -1402,8 +1400,6 @@ extern "C" void StaticObjectCallback_intersectinstance(void* vctx, void* vnode)
 //100%
 INCLUDE_ASM("intersect/intersect", cBXNash_staticObjectIntersect);
 #ifdef SKIP_ASM
-extern "C" void nash_Cell_descend5(nash_Cell* self, void* ctx);
-
 static inline void collect_336F30(nash_Cell* node, StaticObjectCallback* ctx)
 {
     nash_Node* p;
@@ -1539,10 +1535,6 @@ float cBXNash::staticObjectIntersect1(cWorldIntersectType& query, tIntersectInfo
 //100%
 INCLUDE_ASM("intersect/intersect", cBXNash_splineIntersect);
 #ifdef SKIP_ASM
-extern "C" void nash_Cell_descend6(nash_Cell* tree, SplineCallback* q);
-
-
-
 static inline void collect_337A48(nash_Cell* tree, SplineCallback* q)
 {
     for (cTypedSpaceNode* o = (cTypedSpaceNode*)tree->nodesinside[2].head; o != 0; o = (cTypedSpaceNode*)o->next) {

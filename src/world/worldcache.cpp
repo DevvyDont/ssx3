@@ -595,7 +595,6 @@ void cWorldCache::deactivateSectionMem(unsigned int i)
 //100%
 INCLUDE_ASM("world/worldcache", cWorldCache_update);
 #ifdef SKIP_ASM
-extern "C" void cWorldView_update(cWorldView* p);
 extern "C" void cWorldCache_updatePages(cWorldCache* self);
 
 /**

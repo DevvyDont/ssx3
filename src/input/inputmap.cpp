@@ -80,8 +80,6 @@ void cInputMap::loadMapFile1(const char* path)
 //100%
 INCLUDE_ASM("input/inputmap", cInputMap_loadMapFile);
 #ifdef SKIP_ASM
-extern "C" void* __15cInputMapParserPvT1(cInputMapParser* self, void* a1, void* a2);
-
 /**
  * Creates the parser for an input-map script that is already in memory.
  *

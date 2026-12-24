@@ -720,7 +720,6 @@ void cUIStateStack::setVisibleToChain(cUIState* state, bool on, bool last)
 INCLUDE_ASM("ui/uistatestack", cUIStateStack_purgeNormalStates);
 #ifdef SKIP_ASM
 struct cList;
-struct cListNode;
 
 static inline void setEnabled(cUIState* state, int v) { state->mAttrBits.mEnabled = v; }
 

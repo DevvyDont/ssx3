@@ -137,11 +137,6 @@ void* tIntcHandlerTable_shutdown(void* self)
 //100%
 INCLUDE_ASM("render/bxps2intc", tIntcHandlerTable_clearCounters);
 #ifdef SKIP_ASM
-struct sRailPair {
-    int a;
-    int b;
-};
-
 /**
  * Zeroes the three counter pairs at +0x80 of the interrupt handler table (the VIF1 handler counts into the first).
  */

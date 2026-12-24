@@ -14,14 +14,6 @@
 #ifdef SKIP_ASM
 inline void* operator new[](unsigned int, void* p) { return p; }
 
-// tSphereList with On Tour's (implicit) default constructor, which ours lacks: [O] On Tour's tSphereList lists one (its
-// t4Vector has an empty constructor); [R] the constructors keep the dead array-constructor loop over sphList (li 0x13,
-// li -1), which only a non-POD element type produces. Not in the header: cWorldRider embeds a cRiderSphereTree and
-// calls its constructor by hand, which an implicit member constructor would duplicate.
-struct tSphereListInit : tSphereList {
-    tSphereListInit() {}
-};
-
 cRiderSphereTree* cRiderSphereTree_cRiderSphereTree(cRiderSphereTree* self);
 extern "C" void cRiderSphereTree__cRiderSphereTree(cRiderSphereTree* self, int flags);
 #endif

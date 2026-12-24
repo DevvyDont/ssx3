@@ -557,7 +557,6 @@ INCLUDE_ASM("fe/festatenet", cFEStateNet_onNetEvent);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" int LobbyMan_getRoomName(void* self);
-extern "C" void* cFEStateOnlineMainMenu_cFEStateOnlineMainMenu(cFEStateNet* mem, cUIEngine* a1);
 extern "C" void cFEStateNet_showNetInterruptedAndLogOut(cFEStateNet* self);
 extern "C" void cFEStateNet_buildErrorPopup(cFEStateNet* self, void** popup, void* owner, online_ErrorEvent* data);
 
@@ -764,9 +763,6 @@ void cFEStateNet::createKeyboard(void* textObj, int password, int popupId, int m
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/festatenet", cFEStateNet_onMessengerPopupEvent);
 #ifdef SKIP_ASM
-extern "C" void* cFEStateOnlineCharacterSelect_cFEStateOnlineCharacterSelect(cFEStateOnlineCharacterSelect* self,
-        cUIEngine* a1);
-
 /**
  * Handles popup id 2099 (the messenger pushed by cFEStateNet_openMessenger): kONSCREENPOPUPOPTION0 opens the online rider select.
  *
@@ -867,8 +863,6 @@ void cFEStateNet::handleDefaultPopupEvent(cUIState* popup, int event)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/festatenet", cFEStateNet_onAccountMemPopupEvent);
 #ifdef SKIP_ASM
-extern "C" void* cFEStateLogin_cFEStateLogin(cFEStateLogin* mem, cUIEngine* a1);
-
 /**
  * Handles popup id 2098: when it is gone, refreshes the presence and opens the login screen.
  *
@@ -940,7 +934,6 @@ void cFEStateNet::onKeyboardPopupEvent(cUIState* popup, int event)
 //100%
 INCLUDE_ASM("fe/festatenet", cFEStateNet_onChallengeLostPopupEvent);
 #ifdef SKIP_ASM
-extern "C" cFEStateChatRoom* cFEStateChatRoom_cFEStateChatRoom(cFEStateChatRoom* mem, cUIEngine* a1);
 extern int cFEStateChallengePopup_raceSetup;
 
 /**
@@ -1031,8 +1024,6 @@ void cFEStateNet::onDisconnectedPopupEvent(cUIState* popup, int event)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/festatenet", cFEStateNet_onNetInterruptedPopupEvent);
 #ifdef SKIP_ASM
-extern "C" void* cFEStateNetConfig_cFEStateNetConfig(cFEStateNetConfig* mem, cUIEngine* a1);
-
 /**
  * Handles popup id 2110 (network interrupted): on OK or back closes every popup and opens the network configuration
  * screen.
@@ -1206,7 +1197,6 @@ void cFEStateNet::showDisconnectPopup()
 INCLUDE_ASM("fe/festatenet", cFEStateNet_fillYesNoListBox);
 #ifdef SKIP_ASM
 extern "C" int cUIListBox_addEntryByStringID(void* box, int id, int a2);
-extern "C" void cUIListBox_setCurrentEntryByIndex(void* self, int a1);
 
 /**
  * Fills a list box with Yes (1) and No (0) and selects the entry for @p value.
@@ -1295,8 +1285,6 @@ void cFEStateNet::showPopup(cScreenPopup* popup)
 //100%
 INCLUDE_ASM("fe/festatenet", cFEStateNet_createPopup);
 #ifdef SKIP_ASM
-extern "C" void cPopupInfo_clear(cPopupInfo* self);
-
 /**
  * Returns this state's popup (mpPopup) ready to be filled: creates it the first time, else clears its info.
  *
@@ -2111,8 +2099,6 @@ void cFEStateNet::refreshUserPopup(const char* playerName, int fiveOptions)
 INCLUDE_ASM("fe/festatenet", cFEStateNet_fillUserPopup);
 #ifdef SKIP_ASM
 extern "C" int func_002633C8(void* self, const char* name);
-extern "C" void cPopupInfo_clearPopupConfirmation(cPopupInfo* self, int a1);
-extern "C" void cPopupInfo_setPopupConfirmation1(cPopupInfo* self, int a1, const unsigned short* a2, int a3);
 
 static inline void* GetSession_001AB478()
 {
@@ -2310,8 +2296,6 @@ void cFEStateNet::toggleBlockPlayer(const char* playerName, int* outError)
 //100%
 INCLUDE_ASM("fe/festatenet", cFEStateNet_challengePlayer);
 #ifdef SKIP_ASM
-extern "C" void* cFEStateChallengeReceivedPopup_cFEStateChallengeReceivedPopup(cFEStateChallengeReceivedPopup* self,
-        cUIEngine* a1, cFEStateNet* a2, const char* name);
 extern "C" void MEM_fill(void* dst, int c, int n);
 extern int cFEStateChallengePopup_raceSetup_v[2] __asm__("cFEStateChallengePopup_raceSetup");
 

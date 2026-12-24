@@ -214,7 +214,6 @@ void cOVState_MAP::onGainFocus(cUIState* pPrevState)
 INCLUDE_ASM("fe/ovstatemap", cOVState_MAP_onDestroyScreen);
 #ifdef SKIP_ASM
 extern "C" void cOVState_MAP_cleanupIndicators(cOVState_MAP* self);
-extern "C" void cOVState_onDestroyScreen(cOVState* self);
 
 /**
  * Tears down the map overlay: unloads its map picture, deletes its marker widgets, then runs the base teardown.

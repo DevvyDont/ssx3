@@ -262,8 +262,6 @@ void cCamera::onRestart()
 //100%
 INCLUDE_ASM("camera/camera", cCamera_resetChaseControllerSwitches);
 #ifdef SKIP_ASM
-extern "C" void cChaseCameraController_switchCamera_SoftReset(cChaseCameraController* self);
-
 /**
  * Soft-resets the camera-switch state of the chase controller in each view.
  *
@@ -456,7 +454,6 @@ extern t4Matrix CamAxisFlip_E050 __asm__("CamAxisFlip");
 
 extern "C" void* cDEFAULT_3ChaseAlgorithm_cDEFAULT_3ChaseAlgorithm(void* self);
 extern "C" void cLookAtChaseAlgorithm_calcPitchHeading(void* self, int a1);
-extern "C" void cLookAtChaseAlgorithm_calcPose(void* self);
 void cDEFAULT_3ChaseAlgorithm__cDEFAULT_3ChaseAlgorithm_E050(void* self, int flags)
     __asm__("_$_24cDEFAULT_3ChaseAlgorithm");
 
@@ -629,8 +626,6 @@ struct sCamShake {
 
 extern sCamShake kCamShakeValues_E460[5] __asm__("kCamShakeValues");
 
-
-extern "C" void cLookAtChaseAlgorithm_updateCameraShake(cLookAtChaseAlgorithm* self, int flag, int sel, float base, float spread, float r);
 
 /**
  * Adds the boost shake and applies this frame's dominant camera shake to the result algorithm.

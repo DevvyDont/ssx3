@@ -168,8 +168,6 @@ void cFEStateNetSSXWorld::onWidgetCreate(cUIThing* obj)
 INCLUDE_ASM("fe/festatenetssxworld", cFEStateNetSSXWorld_onWidgetEvent);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void* cFEStateNetNews_cFEStateNetNews(cFEStateNet* self, cUIEngine* a1);
-extern "C" void* cFEStateNetQuickMessages_cFEStateNetQuickMessages(cFEStateNetQuickMessages* self, cUIEngine* a1);
 
 
 

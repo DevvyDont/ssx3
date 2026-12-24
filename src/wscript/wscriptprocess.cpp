@@ -597,8 +597,6 @@ int cWScriptProcess::getScriptCode(int id) const
 //100%
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptProcess_writeToReplayFrame);
 #ifdef SKIP_ASM
-class cWScriptTask_writeToReplayFrame_cObj;
-extern "C" void cWScriptTask_writeToReplayFrame(cWScriptTask* a, cBxReplayFrame* obj);
 extern "C" int cWScriptCache_getScriptBase(void* map, int id);
 
 /**
@@ -631,9 +629,6 @@ void cWScriptProcess::writeToReplayFrame(cReplayFramePtr* stream)
 //100%
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptProcess_readFromReplayFrame);
 #ifdef SKIP_ASM
-class cWScriptTask_readFromReplayFrame_cObj;
-extern "C" void cWScriptTask_readFromReplayFrame(cWScriptTask* a, cBxReplayFrame* obj);
-
 /**
  * Reads a script process's state back from a replay frame (the reverse of cWScriptProcess_writeToReplayFrame).
  *

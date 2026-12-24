@@ -454,7 +454,6 @@ cUIState* cFECustom::getNextState(cUIState* pCurrentState, int pData)
 INCLUDE_ASM("fe/fecustom", cFECustom_getPrevState);
 #ifdef SKIP_ASM
 extern "C" cUIState* cFEStateNetSSXWorld_cFEStateNetSSXWorld(void* mem, void* owner);
-extern "C" cUIState* cFEStateLodge_cFEStateLodge(void* self, void* owner);
 
 static inline bool IsMode1_1A16C0()
 {

@@ -354,7 +354,6 @@ void cFEStateOnlineAgreement::onWidgetCreate(cUIThing* item)
 INCLUDE_ASM("fe/festateonlineagreement", cFEStateOnlineAgreement_onWidgetEvent);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void* cFEStateNetSSXWorld_cFEStateNetSSXWorld(cFEStateNet* self, cUIEngine* a1);
 
 /**
  * Leaves the terms-of-service screen on select or back, for the screen chosen by its miMiscData.

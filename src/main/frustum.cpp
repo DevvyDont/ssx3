@@ -1082,10 +1082,6 @@ static inline void Load_22ADD8(FrustumCallback* callback, nash_Cell* root, nash_
     }
 }
 
-extern "C" FrustumIntersector* __18FrustumIntersectorP7cBXNashP13cOcclusionManPC9tBoundBoxP6cWorld(
-        FrustumIntersector* self, cBXNash* nash, cOcclusionMan* occlusionMan, const tBoundBox* cameraBox,
-        cWorld* world);
-
 /**
  * Builds a camera view's visible world: culls the octree and fills the view's object lists.
  *

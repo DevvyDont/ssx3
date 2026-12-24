@@ -3677,8 +3677,6 @@ extern "C" void cStreamPause__cStreamPause(cStreamPause* self, int flags)
 }
 #endif
 
-extern "C" void* cUIState__cUIState(void* self) __asm__("_$_8cUIState");
-
 //100%
 INCLUDE_ASM("main/all_in_one_main", cUIStateDisplayModePopup__cUIStateDisplayModePopup__FPv);
 #ifdef SKIP_ASM

@@ -155,8 +155,6 @@ void cScriptPlayerEntity::SetEntityVariation(int idx)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("inseq/scriptplayerentity", cScriptPlayerEntity_SetupPlay);
 #ifdef SKIP_ASM
-extern "C" int cScriptPlayerMain_GetInSeqCommInterface(cScriptPlayerMain* self);
-
 /**
  * Creates and starts the channel players of one script entity.
  *

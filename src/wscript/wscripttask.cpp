@@ -366,12 +366,6 @@ void cWScriptTask::taskEnd()
 //100%
 INCLUDE_ASM("wscript/wscripttask", cWScriptTask_writeToReplayFrame);
 #ifdef SKIP_ASM
-class cWScriptTask_writeToReplayFrame_cObj {
-public:
-    // slot N at vtable offset N*8
-    virtual int write(void* a, int b);
-};
-
 /**
  * Writes a script task's state word (+0x0, 4 bytes) to a replay frame through the frame's first virtual.
  *
@@ -389,13 +383,6 @@ void cWScriptTask::writeToReplayFrame(cReplayFramePtr* obj)
 //100%
 INCLUDE_ASM("wscript/wscripttask", cWScriptTask_readFromReplayFrame);
 #ifdef SKIP_ASM
-class cWScriptTask_readFromReplayFrame_cObj {
-public:
-    // slot N at vtable offset N*8
-    virtual int v01(void* a, int b);
-    virtual int read(void* a, int b);
-};
-
 /**
  * Reads a script task's state word (+0x0, 4 bytes) back from a replay frame through the frame's second virtual.
  *

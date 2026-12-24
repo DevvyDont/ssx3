@@ -229,7 +229,6 @@ void cOVState::triggerTextFade(char* objName, char* animName)
 //100%
 INCLUDE_ASM("fe/ovstates", cPDATemplate_onCreateScreen);
 #ifdef SKIP_ASM
-extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 // PORT: sprintf1 is a varargs formatter (dst, fmt, ...)
 extern "C" void sprintf1_v(void* dst, int fmt, ...) __asm__("sprintf1");
 
@@ -1664,7 +1663,6 @@ extern "C" void cOVStateManager_triggerFinishOverlay(void)
 INCLUDE_ASM("fe/ovstates", cOVStateManager_gotoNextOverlay);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void cGame_exit(void* game, int a);
 
 
 

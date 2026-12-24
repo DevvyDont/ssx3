@@ -249,7 +249,6 @@ INCLUDE_ASM("sound/crowdsys", cCrowdInstance_Update);
 // One cSndPlayOpts mDelay[] entry (reset to 100 / 0 / 90 / 50 on every push).
 #define SND_MIN(a, b) ((a) < (b) ? (a) : (b))
 #define SND_MAX(a, b) ((a) > (b) ? (a) : (b))
-#define SND_OPTS_MAX(a, b) ((a) >= (b) ? (a) : (b))
 
 // cSndPlayOpts (prototype class): the play-option stack; push = cur++ and copy def into mCurrent[cur]. The
 // allocation tags of its ctor (sound/sndplayopts) name the arrays: ch = mCurrent, p34 = mPosStatic,
@@ -1132,9 +1131,6 @@ void cCrowdSys::Shutdown()
 INCLUDE_ASM("sound/crowdsys", cCrowdSys_ReadSection);
 #ifdef SKIP_ASM
 extern "C" int strcasecmp(const char* a, const char* b);
-extern "C" int FileParser_IsEOF(FileParser* self);
-extern "C" bool FileParser_AssignString(FileParser* self, const char* name, char* out);
-extern "C" bool FileParser_AssignFloat(FileParser* self, const char* name, float* out);
 
 /**
  * Reads the crowd entries of one crowd.inf section until the end of the file.

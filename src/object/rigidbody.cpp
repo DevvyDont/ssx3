@@ -140,8 +140,6 @@ static inline t4Vector xformRM(cRigidBody* b)
     return r;
 }
 
-extern "C" void cRigidBody_updateImplicit(cRigidBody* self);
-
 /**
  * Recomputes a rigid body's velocities from its momenta.
  *
@@ -306,8 +304,6 @@ INCLUDE_ASM("object/rigidbody", func_0035D908);
 //100%
 INCLUDE_ASM("object/rigidbody", cRigidBody_writeToReplayFrame);
 #ifdef SKIP_ASM
-extern "C" void cRigidBody_writeToReplayFrame(cRigidBody* self, cBxReplayFrame* obj);
-
 /**
  * Writes a rigid body's state (its first 0x50 bytes: pose, momentum, inverse mass) to a replay frame.
  *

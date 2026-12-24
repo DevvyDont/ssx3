@@ -94,9 +94,6 @@ void OverlapInstancesCallback::operatorCall(nash_Cell* tree)
 //100%
 INCLUDE_ASM("intersect/overlaplist", cOverlapList_getinstances);
 #ifdef SKIP_ASM
-extern "C" void nash_Cell_descend(nash_Cell* node, OverlapInstancesCallback* ctx);
-
-
 static inline void collect_330BA8(nash_Cell* node, OverlapInstancesCallback* ctx)
 {
     ctx->operatorCall((nash_Cell*)node);
@@ -248,7 +245,6 @@ void cOverlapList::gettyped(tBoundBox* box)
 INCLUDE_ASM("intersect/overlaplist", cOverlapList_getpatchesandinstances);
 #ifdef SKIP_ASM
 struct sTree_340C20;
-extern "C" void nash_Cell_descend2(nash_Cell* tree, OverlapInstancesCallback* ctx);
 
 struct sObj_331E90 {
     sObj_331E90* next;
@@ -361,8 +357,6 @@ void cOverlapList::getpatchesandinstances(tBoundBox* box)
 //100%
 INCLUDE_ASM("intersect/overlaplist", cOverlapList_geteverything);
 #ifdef SKIP_ASM
-extern "C" void nash_Cell_descend3(nash_Cell* self, OverlapEverythingCallback* ctx);
-
 struct sObj_332DB8 {
     sObj_332DB8* next;
     char pad04[0x154];

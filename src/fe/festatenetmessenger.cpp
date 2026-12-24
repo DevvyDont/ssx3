@@ -103,7 +103,6 @@ cFEStateNetMessenger::cFEStateNetMessenger(cUIEngine* pEngine, cFEStateNet* pPar
 INCLUDE_ASM("fe/festatenetmessenger", cFEStateNetMessenger_publishPresence);
 #ifdef SKIP_ASM
 extern "C" int BuddyMan_isLoggedIn(void* self);
-extern "C" void BuddyMan_setPresence(void* self, int a1, int a2, int a3, int a4, int a5);
 
 /**
  * Publishes the player's buddy presence as "in the messenger" (cFEStateNetMessenger's vtable entry 32).
@@ -189,8 +188,6 @@ void cFEStateNetMessenger::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/festatenetmessenger", cFEStateNetMessenger_onUpdate);
 #ifdef SKIP_ASM
-extern "C" void* cFEStateNet_onUpdate(cFEStateNet* self);
-
 /**
  * Per-frame update of the messenger screen; redraws the buddy list about once a second.
  *
@@ -335,8 +332,6 @@ int cFEStateNetMessenger::onWidgetMenu(cUIMenu* pMenu, unsigned int event, unsig
 INCLUDE_ASM("fe/festatenetmessenger", cFEStateNetMessenger_onWidgetEvent);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void cFEStateNet_onWidgetEvent(cFEStateNet* self, cUIThing* a1, int msg);
-extern "C" void cFEStateNet_openKeyboardWithLabelID(cFEStateNet* self, void* a1, int a2, char* a3, int a4, int a5, int a6);
 
 
 
@@ -543,8 +538,6 @@ void cFEStateNetMessenger::handleKeyboardText()
 INCLUDE_ASM("fe/festatenetmessenger", cFEStateNetMessenger_startFindUser);
 #ifdef SKIP_ASM
 extern "C" void* cBXString_operatorE1(void* self, const char* str);
-extern "C" void* cFEStateNet_createPopup(cFEStateNet* self);
-extern "C" void cFEStateNet_showPopup(cFEStateNet* self, cScreenPopup* popup);
 
 /**
  * Starts a find-user search for a typed name, or rejects a name shorter than 3 characters.
@@ -588,10 +581,6 @@ void cFEStateNetMessenger::startFindUser(void* text)
 //100%
 INCLUDE_ASM("fe/festatenetmessenger", cFEStateNetMessenger_onFoundUserPopupEvent);
 #ifdef SKIP_ASM
-extern "C" void cFEStateNet_setTargetUser(cFEStateNet* self, const char* str);
-extern "C" void cFEStateNet_openUserPopup(cFEStateNet* self, const char* a1, int a2);
-extern "C" int cFEStateNet_onPopupEvent(void* self, void* a1, int a2);
-
 /**
  * Handles the "user found" popup (id 2057): the first option opens the user-actions popup for the found player.
  *
@@ -620,10 +609,6 @@ void cFEStateNetMessenger::onFoundUserPopupEvent(void* popup, int event)
 //100%
 INCLUDE_ASM("fe/festatenetmessenger", cFEStateNetMessenger_onUserActionsPopupEvent);
 #ifdef SKIP_ASM
-extern "C" void cFEStateNet_openPlayerMessages(cFEStateNet* self, const char* a1, void* a2, int a3);
-extern "C" void cFEStateNet_showMaxBuddiesPopup(void* self);
-extern "C" void cFEStateNet_challengePlayer(cFEStateNet* self, const char* a1, void* a2, int a3, int a4);
-
 /**
  * Handles the 4/5-option user-actions popup (id 2059) for the current user: challenge, message, messenger, block.
  *
@@ -907,7 +892,6 @@ INCLUDE_ASM("fe/festatenetmessenger", cFEStateNetMessenger_onNetEvent);
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" void cFEStateNetMessenger_appendFlaggedNames(cFEStateNetMessenger* self);
 extern "C" void cFEStateNetMessenger_selectPendingBuddy(cFEStateNetMessenger* self);
-extern "C" void cFEStateNet_refreshUserPopup(cFEStateNet* self, const char* a1, int a2);
 
 /**
  * Handles the online events delivered to the messenger (cFEStateNetMessenger's vtable entry 31).
@@ -1216,8 +1200,6 @@ int cFEStateNetMessenger::findNameIndexByString(char** name)
 //100%
 INCLUDE_ASM("fe/festatenetmessenger", cFEStateNetMessenger_rebuildNameList);
 #ifdef SKIP_ASM
-extern "C" int BuddyMan_hasChallengeFrom(void* self, const char* name);
-
 static inline void* GetSession_001A5898()
 {
     if (BuddyMan_mBuddyMan == 0) {

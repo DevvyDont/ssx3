@@ -236,8 +236,6 @@ void cComputer::writeToReplayFrame(cReplayFramePtr* data)
 //100%
 INCLUDE_ASM("ai/computer", cComputer_readFromReplayFrame);
 #ifdef SKIP_ASM
-extern "C" void cRiderHandler_readFromReplayFrame(void* self, void* src);
-
 /**
  * Reads the AI rider back from a replay frame: the rider handler state, then the computer state.
  *
@@ -1677,8 +1675,6 @@ int cComputer::checkForReset()
 INCLUDE_ASM("ai/computer", cComputer_scorePath);
 #ifdef SKIP_ASM
 extern "C" float cComputer_calculateDifficultyScore(cComputer* self, bool a1, bool a2, bool a3);
-extern "C" int cAI_aiRidersOnPath(cAI* self, cAIPath* path);
-extern "C" float cRider_calculateAheadDist(cRider* self, int arg1);
 extern "C" float cPath_intersectPath(void* path, void* a1, void* a2, void* a3, int n);
 
 

@@ -249,7 +249,6 @@ extern "C" int cFEStateCreateStep1_checkForm(cFEStateCreateStep1* self);
 extern "C" void cFEStateCreateStep1_restoreAccountFields(cFEStateCreateStep1* self);
 extern "C" void cFEStateCreateStep1_submitAccountEdit(cFEStateCreateStep1* self);
 extern "C" void* cFEStateCreateStep2_cFEStateCreateStep2(cFEStateCreateStep2* self, cUIEngine* a1);
-extern "C" void* cFEStateOnlineAgreement_cFEStateOnlineAgreement(cFEStateOnlineAgreement* self, cUIEngine* a1);
 
 static inline int NameHash1B8C38(cUIThing* w)
 {

@@ -79,7 +79,6 @@ extern int cFEStateChallengePopup_raceSetup;
 extern "C" int cUIListBox_addEntryByStringID(void* box, int id, int a2);
 extern "C" void cUIListBox_setCurrentEntryByIndex(void* self, int a1);
 struct cBXString;
-struct cUIText;
 extern "C" void showQualityMeter(void* screen, int slot, int ping);
 extern "C" void* cFEStateChallengeReceivedPopup_cFEStateChallengeReceivedPopup(cFEStateChallengeReceivedPopup* self,
         cUIEngine* a1, cFEStateNet* a2, const char* name);
@@ -366,10 +365,6 @@ void cFEStateChallengePopup::onWidgetCreate(cUIThing* pWidget)
 //100%
 INCLUDE_ASM("fe/festatenetchallenge", cFEStateChallengePopup_applyRaceOptions);
 #ifdef SKIP_ASM
-extern "C" int cUIListBox_getCurrentEntryData(void* a);
-
-
-
 // The race-option word 6 of cBERules_mRules: bits 6-8 are the challenge's "no icon" rules (the popup's yes/no lists
 // store 0 for yes). Names ours, after On Tour's cBERules accessors [O] getNoIconMultiplier / getNoIconPoints /
 // getNoIconPowerUp.

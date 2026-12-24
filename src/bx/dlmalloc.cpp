@@ -76,7 +76,6 @@ void malloc_init_state(void* vself)
 INCLUDE_ASM("bx/dlmalloc", cDynamicMemMan_sYSMALLOc);
 #ifdef SKIP_ASM
 // dlmalloc 2.7 sYSMALLOc()
-extern "C" void* cDynamicMemMan_dlmorecore(cDynamicMemMan* self, int64_t incr);
 extern "C" void* cDynamicMemMan_dlmalloc(cDynamicMemMan* ms, unsigned int bytes);
 extern "C" void cDynamicMemMan_malloc_consolidate(cDynamicMemMan* ms, malloc_state* av);
 

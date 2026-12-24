@@ -73,7 +73,6 @@ void cChaseAlgorithm::setTarget(cRiderCameraTarget* val)
 INCLUDE_ASM("camera/race/racealgorithms", cLookAtChaseAlgorithm_cLookAtChaseAlgorithm);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-extern "C" float cPIDFilter_getDefaultProportionFactor(void);
 
 /**
  * Constructs the race chase camera algorithm with its default tuning.

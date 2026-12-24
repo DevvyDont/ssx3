@@ -554,9 +554,6 @@ void cManualChaseAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* oth
 //100%
 INCLUDE_ASM("camera/cameraalgorithms", cManualChaseAlgorithm_update);
 #ifdef SKIP_ASM
-extern "C" void cLookAtChaseAlgorithm_setupChaseData(void* self, struct cChaseSetup* out, float a, float b, float c, float d,
-                              float e, float f, float g, float h);
-extern "C" void cLookAtChaseAlgorithm_calcLookVectorFromPitchAndHeading(void* self, void* out);
 extern float cManualChaseAlgorithm_update_heading;
 extern float cManualChaseAlgorithm_update_pitch;
 extern float cManualChaseAlgorithm_update_distance;
@@ -617,9 +614,6 @@ void cManualChaseAlgorithm::update()
 //100%
 INCLUDE_ASM("camera/cameraalgorithms", cManualChaseAlgorithm_snap);
 #ifdef SKIP_ASM
-extern "C" void cLookAtChaseAlgorithm_snap(void* self, int id);
-extern "C" void cLookAtChaseAlgorithm_setupInitialCamDir(cLookAtChaseAlgorithm* self, float a, float b);
-
 /**
  * Snaps the manual chase camera when @p id is the followed rider's subject id.
  *

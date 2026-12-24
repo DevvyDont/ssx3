@@ -46,7 +46,6 @@ struct sGifQuad {
     unsigned int w[4];
 } __attribute__((aligned(16)));
 
-extern sGifQuad dma_vifUnmaskPath3Quad;
 extern "C" void dma_sendGifNormal(unsigned int madr, int qwc, int flags);
 extern "C" void dma_sendGifChain(unsigned int tadr, int flags);
 inline void* operator new[](unsigned int, void* p) { return p; }

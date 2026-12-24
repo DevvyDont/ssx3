@@ -53,7 +53,6 @@ struct sVt22_BW {
     sVtEntBW e[22];
 } __attribute__((aligned(8)));
 
-extern "C" void cRider_cRider(void* self);
 extern "C" void cBoardWakeFX_reset(cBoardWakeFX* self);
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator new[](unsigned int size, const char* tag, unsigned int flags, int d) __asm__("operator_new__FUi");
@@ -120,8 +119,6 @@ cBoardWakeFX::~cBoardWakeFX()
 //100%
 INCLUDE_ASM("visualfx/boardwakefx", cBoardWakeFX_reset);
 #ifdef SKIP_ASM
-extern "C" void cWakeParams_Clear(cWakeParams* self);
-
 /**
  * Resets a board wake effect; despite the name it reads no replay data (it takes no frame, like On Tour's
  * reset).

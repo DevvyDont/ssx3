@@ -34,104 +34,14 @@
 extern "C" void nash_Cell_descend(nash_Cell* node, OverlapInstancesCallback* ctx);
 extern "C" void nash_Cell_descend2(nash_Cell* tree, OverlapInstancesCallback* ctx);
 extern "C" void nash_Cell_descend3(nash_Cell* self, OverlapEverythingCallback* ctx);
-extern "C" void cAIFwdDiffCache_GetFwdDiff(void* cache, void* src, void** out);
-extern "C" int cWorldIntersectType_IsPatchInt(void* q, void* obj, void* node, t4Vector* pos, t4Vector* nrm, float* dist,
-                                              t4Vector* uv, tIntHint* hint);
-extern "C" int intersect_instanceIntersect(void* q, void* node, void* buf, int cap, int mode);
 extern "C" void intersect_staticSplineSegmentIntersect(void* obj, tBoundBox* box, const t4Vector* pos, int* cnt,
                                                        float* dist, tIntersectInfo* intInfo);
 struct t4Vector;
-extern t4Vector t4vect_Zero[];
-static inline int overlap_335960(const cWorldIntersectType* q, const tPatchRecord* n)
-{
-    int r = 0;
-    if (q->boxMax.x > n->m_fvMin.m[0] && q->boxMin.x < n->m_fvMax.m[0] &&
-        q->boxMax.y > n->m_fvMin.m[1] && q->boxMin.y < n->m_fvMax.m[1] &&
-        q->boxMax.z > n->m_fvMin.m[2] && q->boxMin.z < n->m_fvMax.m[2]) {
-        r = 1;
-    }
-    return r;
-}
-
-static inline void reset_335960(tIntersectInfo* h)
-{
-    h->HitType = 2;
-    h->Patch = 0;
-    h->Inst = 0;
-    h->Spline = 0;
-    h->Mesh = -1;
-    h->Face = -1;
-    h->Seg = -1;
-    h->Stype = -1;
-    h->Ivel = *t4vect_Zero;
-    h->Iangvel = *t4vect_Zero;
-    (*(int*)&h->T) = 0;
-    h->u = 0;
-    h->v = 0;
-}
 
 extern "C" void TerrainCallback_intersectpatch(void* vctx, void* vobj);
-static inline int overlapNode_335B90(const cWorldIntersectType* q, const tInstanceRecord* n)
-{
-    int r = 0;
-    if (q->boxMax.x > n->m_fvMin.m[0] && q->boxMin.x < n->m_fvMax.m[0] &&
-        q->boxMax.y > n->m_fvMin.m[1] && q->boxMin.y < n->m_fvMax.m[1] &&
-        q->boxMax.z > n->m_fvMin.m[2] && q->boxMin.z < n->m_fvMax.m[2]) {
-        r = 1;
-    }
-    return r;
-}
-
-static inline int overlapBox_335B90(const cWorldIntersectType* q, const tBoundBox* o)
-{
-    int r = 0;
-    if (q->boxMax.x > o->MinPoint.x && q->boxMin.x < o->MaxPoint.x &&
-        q->boxMax.y > o->MinPoint.y && q->boxMin.y < o->MaxPoint.y &&
-        q->boxMax.z > o->MinPoint.z && q->boxMin.z < o->MaxPoint.z) {
-        r = 1;
-    }
-    return r;
-}
-
-static inline void collect_335B90(TerrainCallback* ctx, tInstanceRecord* node)
-{
-    int n = *ctx->numintersectinfo;
-    *ctx->numintersectinfo += intersect_instanceIntersect(ctx->intersecttype, node, &ctx->intersectinfo[n],
-        ctx->maxintersectinfo - n,
-            2);
-}
 
 extern "C" void TerrainCallback_intersectinstance(void* vctx, void* vnode);
 extern "C" void nash_Cell_descend4(nash_Cell* self, void* ctx);
-static inline int overlapNode_336D40(const cWorldIntersectType* q, const tInstanceRecord* n)
-{
-    int r = 0;
-    if (q->boxMax.x > n->m_fvMin.m[0] && q->boxMin.x < n->m_fvMax.m[0] &&
-        q->boxMax.y > n->m_fvMin.m[1] && q->boxMin.y < n->m_fvMax.m[1] &&
-        q->boxMax.z > n->m_fvMin.m[2] && q->boxMin.z < n->m_fvMax.m[2]) {
-        r = 1;
-    }
-    return r;
-}
-
-static inline int overlapBox_336D40(const cWorldIntersectType* q, const tBoundBox* o)
-{
-    int r = 0;
-    if (q->boxMax.x > o->MinPoint.x && q->boxMin.x < o->MaxPoint.x &&
-        q->boxMax.y > o->MinPoint.y && q->boxMin.y < o->MaxPoint.y &&
-        q->boxMax.z > o->MinPoint.z && q->boxMin.z < o->MaxPoint.z) {
-        r = 1;
-    }
-    return r;
-}
-
-static inline void collect_336D40(StaticObjectCallback* ctx, tInstanceRecord* node, int mode)
-{
-    int n = *ctx->numintersectinfo;
-    *ctx->numintersectinfo += intersect_instanceIntersect(ctx->intersecttype, node, &ctx->intersectinfo[n],
-        ctx->maxintersectinfo - n,
-            mode);
-}
 
 extern "C" void StaticObjectCallback_intersectinstance(void* vctx, void* vnode);
 extern "C" void nash_Cell_descend5(nash_Cell* self, void* ctx);

@@ -28,11 +28,6 @@
 INCLUDE_ASM("sound/banksys", cBankSys_cBankSys);
 #ifdef SKIP_ASM
 class cBankMonitorInstance;
-// The monitor callback type (tMonitorCallback) under the name cSSXAudio_BigChallengeBegin's block spells it.
-typedef tMonitorCallback sSndCallback;
-#define SND_MIN(a, b) ((a) < (b) ? (a) : (b))
-#define SND_MAX(a, b) ((a) > (b) ? (a) : (b))
-#define SND_OPTS_MAX(a, b) ((a) >= (b) ? (a) : (b))
 
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");

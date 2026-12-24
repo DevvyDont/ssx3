@@ -133,7 +133,6 @@ void cPlaybackMan::update()
 INCLUDE_ASM("replay/playbackman", cPlaybackMan_initLocation);
 #ifdef SKIP_ASM
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
-extern "C" void cReplayFrame_clearFrame(cReplayFrame* self);
 extern "C" void MEM_fill(void* dst, int c, int n);
 
 /**
@@ -365,9 +364,6 @@ void cPlaybackMan::reset()
 //100%
 INCLUDE_ASM("replay/playbackman", cPlaybackMan_saveFrame);
 #ifdef SKIP_ASM
-extern "C" void cReplay_saveFrame1(cReplay* self, cReplayFrame* out, tReplayFrameType* src);
-
-
 /**
  * Saves the replay's current state into the playback manager's frame, once.
  *

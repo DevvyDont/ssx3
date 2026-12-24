@@ -140,9 +140,6 @@ cController::~cController()
 //100%
 INCLUDE_ASM("sound/controller", cBankMonitorInstance_Update);
 #ifdef SKIP_ASM
-extern "C" int cBankMonitorInstance_IsFree(cBankMonitorInstance* self);
-extern "C" void cBankMonitorInstance_Update3D(cBankMonitorInstance* voice, cBankMonitor* bm, float v);
-
 /**
  * Updates one bank-monitor instance for a frame.
  *

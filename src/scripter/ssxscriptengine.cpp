@@ -446,12 +446,6 @@ void cSSXScriptEngine::DeInit()
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_Update);
 #ifdef SKIP_ASM
-extern "C" void cScriptObjCameraManager_Update(cScriptObjCameraManager* slot);
-extern "C" void cScriptObjEvent_Update(cScriptObjEvent* self);
-
-
-
-
 /**
  * Runs one frame of the script engine: updates the lists, requests, video, cameras and the playing NIS.
  *
@@ -1647,10 +1641,6 @@ void cSSXScriptEngine::OnReleaseRequest(int requestHandle, void* pUserData)
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_AddObject);
 #ifdef SKIP_ASM
-extern "C" int cScriptDatabaseObject_AddObject(cScriptDatabaseObject* self, void* obj);
-extern "C" int cScriptObjCameraManager_AddCameraObject(cScriptObjCameraManager* self, cScriptObjCamera* obj);
-extern "C" int cScriptObjCameraManager_SetTransitionObject(cScriptObjCameraManager* self, void* obj);
-
 /**
  * Adds a script object to the database and hooks cameras and transitions up to their camera manager.
  *
@@ -1678,9 +1668,6 @@ int cSSXScriptEngine::AddObject(cScriptObject* obj)
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_RemoveObject);
 #ifdef SKIP_ASM
-extern "C" void cScriptObjCameraManager_RemoveCameraObject(void* slot, void* obj);
-extern "C" int cScriptDatabaseObject_RemoveObject(cScriptDatabaseObject* self, int idx);
-
 /**
  * Removes a script object from the database, first unhooking a camera or transition from its camera manager.
  *
@@ -1704,8 +1691,6 @@ bool cSSXScriptEngine::RemoveObject(int idx)
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_IsObjInUseByPlayer);
 #ifdef SKIP_ASM
-extern "C" int cScriptObjCamera_IsInUseByPlayer(cScriptObjCamera* self, int val);
-
 /**
  * Asks whether a script object is in use by a player, through the check for the object's type.
  *

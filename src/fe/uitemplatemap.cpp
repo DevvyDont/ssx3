@@ -1169,14 +1169,6 @@ struct cUIText;
 // freeride: 8 per peak).
 
 
-// The text database (SSXApp + 0x8C): localised strings by hash through vtable slot 4 (as in cUITemplate_MAP_getMedalStr).
-struct cTextDB_5098 {
-    int pad;
-    sVEntry<unsigned short*(void*, int)>* vt;
-};
-
-#define TextDB_5098 (*(cTextDB_5098**)((char*)SSXApp + 0x8C))
-
 // A macro, not an inline helper: an inline's key parameter is a pseudo that loop.c hoists out of case 0's loop.
 #define Loc_5098(key) (SSXApp->FELocale->getStringByHash(GetHashValue32(key)))
 

@@ -403,8 +403,6 @@ void cMoveNode::addDebounce(const tAddDebounceData& data)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("object/movenode", cMoveNode_addPosition);
 #ifdef SKIP_ASM
-extern "C" void* cPositionModifier_cPositionModifier(cPositionModifier* self, const t4Vector* pos);
-
 /**
  * Gives a move node a fixed position offset.
  *
@@ -422,8 +420,6 @@ void cMoveNode::addPosition(const t4Vector& pos)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("object/movenode", cMoveNode_addPosition1);
 #ifdef SKIP_ASM
-extern "C" void* cPositionModifier_cPositionModifier1(cPositionModifier* mem, t4Matrix* desc);
-
 /**
  * Gives a move node a fixed transform taken from a matrix.
  *
@@ -441,9 +437,6 @@ void cMoveNode::addPosition1(const t4Matrix& desc)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("object/movenode", cMoveNode_addParent);
 #ifdef SKIP_ASM
-extern "C" void* cParentModifier_cParentModifier1(cParentModifier* self, tInstanceRecord* parentInstance, int meshIndex,
-                                                  const t4Vector* pos);
-
 /**
  * Attaches the node to a parent instance: a new cParentModifier ("ParentModifier", cParentModifier_cParentModifier1) as its transform
  * modifier.
@@ -461,9 +454,6 @@ void cMoveNode::addParent(tInstanceRecord* parentinst, int mesh, const t4Vector&
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("object/movenode", cMoveNode_addMagnet);
 #ifdef SKIP_ASM
-extern "C" void* cMagnetModifier_cMagnetModifier(cMagnetModifier* self, tInstanceRecord* owner, const t4Matrix* a2,
-                                                 float f0, float f1);
-
 /**
  * Makes the node a magnet: a new cMagnetModifier ("MagnetModifier", cMagnetModifier_cMagnetModifier) on its instance as its transform
  * modifier.
@@ -481,8 +471,6 @@ void cMoveNode::addMagnet(const t4Matrix& mat, float radius, float magnetSpeed)
 //100%
 INCLUDE_ASM("object/movenode", cMoveNode_addAvaSpline);
 #ifdef SKIP_ASM
-extern "C" void* cAvaSplineModifier_cAvaSplineModifier(cAvaSplineModifier* self, tInstanceRecord* src);
-
 /**
  * Puts a move node on the avalanche spline, unless the avalanche cookie check failed.
  *

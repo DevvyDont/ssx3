@@ -238,7 +238,6 @@ INCLUDE_ASM("fe/festatereadmessagepopup", cFEStateReadMessagePopup_onWidgetEvent
 #ifdef SKIP_ASM
 extern "C" void cFEStateReadMessagePopup_redrawConversation(cFEStateReadMessagePopup* self);
 extern "C" void cFEStateReadMessagePopup_addOwnReply(cFEStateReadMessagePopup* self, const char* name);
-extern "C" void cFEStateNet_openKeyboardWithAsciiLabel(cFEStateNet* self, void* a1, const char* a2, char* a3, int a4, int a5, int a6);
 
 /**
  * Handles the private-message popup's widget events: back, reply with the keyboard, and sending the typed reply.

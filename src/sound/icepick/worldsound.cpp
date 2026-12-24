@@ -363,7 +363,6 @@ void cWorldSound::AddInstanceToGrid(tInstanceAudio* entry)
 INCLUDE_ASM("sound/icepick/worldsound", cWorldSound_RemoveInstanceFromGrid);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-extern "C" void cWorldSound_RemoveInstanceFromOverlapList(cWorldSound* self, tInstanceAudio* pInst);
 
 static inline void GetCell_2B7410(nash_CellKey* key, tBoundBox* box)
 {

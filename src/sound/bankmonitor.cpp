@@ -850,8 +850,6 @@ RETAIL_VTABLE_ALIAS("_vt$8cMonitor$9cSoundSys", "cMonitor_cSoundSys_vtbl")
 //100%
 INCLUDE_ASM("sound/bankmonitor", cBankMonitor_cBankMonitor);
 #ifdef SKIP_ASM
-struct sSndPlayerD9C8;
-extern "C" void* cSoundSys_cSoundSys(cSoundSys* self, int a);
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 
@@ -916,18 +914,8 @@ class cBankMonitorInstance;
 // Sound callback: a g++ 2.95 pointer to member function (8 bytes), as cSndPlayOpts::OPTS_Callback takes it
 // (same type as sound/soundsys).
 typedef void (cController::*sSndCallback)(cController*, cBankMonitorInstance*, float);
-struct sSndVtSlot {
-    short delta;
-    short index;
-    void* fn;
-};
 
 // One entry of cSndPlayOpts' option stack (mCurrent[], 0x18 bytes); byte 0 seeds mBaseVol.
-struct sSndOptsRec {
-    signed char vol;
-    char pad1[3];
-    int f4[5];
-};
 #endif
 
 //100%

@@ -424,7 +424,6 @@ extern "C" void* cFEStateCharEquip_cFEStateCharEquip(cFEStateCharEquip* mem, cUI
 //100%
 INCLUDE_ASM("fe/festatecharequip", _$_17cFEStateCharEquip);
 #ifdef SKIP_ASM
-extern "C" void cFEBoltFileManager_releaseFile(cFEBoltFileManager* self, int bank, int i);
 extern "C" void cFEStateCharEquip_cancelLargePreviewLoad(cFEStateCharEquip* self);
 
 
@@ -555,8 +554,6 @@ void cFEStateCharEquip::onGainFocus(cUIState* pPrevState)
 //100%
 INCLUDE_ASM("fe/festatecharequip", cFEStateCharEquip_onLoseFocus);
 #ifdef SKIP_ASM
-extern "C" void cFERider_setVisible(cFERider* rider, int a1);
-
 /**
  * Clears two flags of the front-end rider record this equip screen works on when the screen loses focus.
  *
@@ -751,7 +748,6 @@ void cFEStateCharEquip::onPopupEvent(cUIState* widget, unsigned int msg)
 //100%
 INCLUDE_ASM("fe/festatecharequip", cFEStateCharEquip_onUpdate);
 #ifdef SKIP_ASM
-extern "C" bool cFEBoltFileManager_isFileLoaded(cFEBoltFileManager* self, int a1, int a2);
 extern "C" void cFEStateCharEquip_updatePreview(cFEStateCharEquip* self);
 extern "C" void cFEStateCharEquip_updatePreviewLoad(cFEStateCharEquip* self);
 
@@ -1035,7 +1031,6 @@ int cFEStateCharEquip::onWidgetMenu(cUIMenu* pMenu, unsigned int kind, unsigned 
 //100%
 INCLUDE_ASM("fe/festatecharequip", cFEStateCharEquip_getIconID);
 #ifdef SKIP_ASM
-extern "C" void* cFEBoltFileManager_getFileDataValue(cFEBoltFileManager* self, int bank, int slotIndex);
 extern "C" void SHAPE_name(void* pkg, int i, char* name);
 
 /**

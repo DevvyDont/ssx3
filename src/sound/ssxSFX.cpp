@@ -1741,8 +1741,6 @@ extern "C" void cSSXAudio_Lift(cSSXAudio* self, cRider* obj)
 INCLUDE_ASM("sound/ssxSFX", cSSXAudio_LiftWithAirTime);
 #ifdef SKIP_ASM
 extern "C" void cSSXAudio_SetNeedLift(cSSXAudio* self, int i, bool v);
-extern "C" void cSSXAudio_SpeakBigAir(cSSXAudio* self, cRider* rider);
-extern "C" void cCrowdSys_RequestAnticipation(cCrowdSys* self, int i);
 
 
 /**
@@ -1863,9 +1861,6 @@ void cSSXAudio::ResetLift()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/ssxSFX", cSSXAudio_Land);
 #ifdef SKIP_ASM
-extern "C" void cCrowdSys_CancelAnticipation(cCrowdSys* self, int i);
-extern "C" void cCrowdSys_PlayTrickCheer(cCrowdSys* self, int level, int i);
-
 /**
  * Plays a rider's landing sound and the crowd's reaction to it.
  *
@@ -2404,8 +2399,6 @@ void cSSXAudio::CollisionSound(cRider* rider, tInstanceRecord* evt, int idx)
 //100%
 INCLUDE_ASM("sound/ssxSFX", cSSXAudio_Wipeout);
 #ifdef SKIP_ASM
-extern "C" void cCrowdSys_PlayFallCheer(cCrowdSys* self, int a1, int i);
-
 /**
  * Makes the crowd react to a rider's wipeout by the size of its boost loss, then calls func_0028F108.
  *
@@ -2619,7 +2612,6 @@ INCLUDE_ASM("sound/ssxSFX", cSSXAudio_WipeoutSlideStart);
 // p74 = mExternalVol, p78 = mMapToMaxVol, p7C = mCloseOnEnd, p80 = mTwoPlayerPan, p84 = mTwoPlayerSide.
 // cBankManager as this unit sees it: only its cSndPlayOpts part at 0x1D8 is used here.
 // handle lists (tCrowdEventData::tCrowdEventData clears them; tCrowdEventData_GetRandomSample picks from one) and their timing floats.
-extern "C" void* __15tCrowdEventData(tCrowdEventData* self);
 // cSndPlayOpts::OPTS_Callback (prototype name): sets the handler of the voice being pushed.
 // Callees declared by several functions below.
 
@@ -3710,7 +3702,6 @@ void cSSXAudio::TurboDeny(cRider* obj)
 INCLUDE_ASM("sound/ssxSFX", cSSXAudio_MaxPowerEvent);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void cSSXAudio_SpeakArcadeResult(cSSXAudio* self, cRider* obj, int flags);
 
 /**
  * Reacts to a local human rider reaching maximum boost power: a delayed chime, a DJ line and a turbo-use monitor.
@@ -3927,8 +3918,6 @@ static inline int snd9E28AddVoice(void* vself, int a, int b, int type)
 }
 
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-extern "C" bool cSSXAudio_IsRivalTimeEvent(cSSXAudio* self);
-extern "C" void cSSXAudio_SpeakOvertake(void* self, void* a, void* b);
 
 /**
  * Reacts to a rider's race position changing: a sting for taking the lead, then a passing reaction.
@@ -4454,8 +4443,6 @@ static inline int sndB430AddVoice(void* vself, int a, int b, int type)
     return ((cBankSys*)self)->SFX_End();
 }
 
-extern "C" void cSSXAudio_SpeakArcadeUberMilestone(cSSXAudio* self, cRider* obj, int ev);
-
 /**
  * Plays the landed-uber-trick sound for a local human rider, except during a replay.
  *
@@ -4838,11 +4825,6 @@ void cSSXAudio::CountdownBeep(int mode)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/ssxSFX", cSSXAudio_CountdownGateDrop);
 #ifdef SKIP_ASM
-extern "C" void cSSXAudio_StartDJIntro(cSSXAudio* self);
-extern "C" void cSSXAudio_SpeakPALine8387(cSSXAudio* self);
-extern "C" bool cSSXAudio_IsRaceEvent(void* self);
-extern "C" int cSSXAudio_IsSlopestyleEvent(cSSXAudio* self);
-
 static inline int snd7B0Add(void* vself, int a, int b)
 {
     cSSXAudio* self = (cSSXAudio*)vself;
@@ -5065,8 +5047,6 @@ static inline int sndCED8AddVoice(void* vself, int a, int b, int type)
     pp.mVolControl[pp.mInst] = r;
     return ((cBankSys*)self)->SFX_End();
 }
-
-extern "C" void cSSXAudio_SpeakArcadeMultiplier(cSSXAudio* self, cRider* obj, int n);
 
 /**
  * Plays the sound for a collected icon, and reports multiplier pickups.

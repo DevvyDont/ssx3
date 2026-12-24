@@ -47,8 +47,6 @@ void cUIGroup::setFocus(int on)
 //100%
 INCLUDE_ASM("ui/uigroup", cUIGroup_getObjectByHashName);
 #ifdef SKIP_ASM
-struct cListNode;
-
 /**
  * Finds a widget by name hash in a group: the group itself, or the first child (searched recursively) that
  * matches.

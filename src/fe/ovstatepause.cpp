@@ -690,7 +690,6 @@ void cOVState_PAUSE_ONLINE::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/ovstatepause", cOVState_PAUSE_OPTIONS_onCreateScreen);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
 extern "C" int cUIListBox_addEntryByStringID(void* box, int id, int idx);
 extern "C" void sprintf1(unsigned short* dst, unsigned short* fmt, ...);
 

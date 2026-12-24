@@ -1814,8 +1814,6 @@ void cReplay::cancelMarkHighlights()
 //100%
 INCLUDE_ASM("replay/replay", cReplay_initSave);
 #ifdef SKIP_ASM
-extern "C" void cReplay_allocSaveSpace(cReplay* self);
-
 /**
  * Prepares the replay for saving: allocates the save buffers (allocSaveSpace), clears every writer field and seeds
  * WriteCheckSum (Size 0, CheckSum 0xDEADBEEF).
@@ -1841,8 +1839,6 @@ void cReplay::initSave()
     WriteCheckSum.CheckSum = (int)0xDEADBEEF;
 }
 #endif
-
-extern "C" void* cReplay_purgeSaveSpace(cReplay* self);
 
 //100%
 INCLUDE_ASM("replay/replay", cReplay_purgeSave__FPv);
