@@ -2402,7 +2402,7 @@ INCLUDE_ASM("ai/rider", cRider_setMotionState__FPv);
  */
 void cRider::setMotionState(int motionState)
 {
-    mRiderHandler->_setMotionState(motionState);
+    mRiderHandler->_setMotionState((eMotionState)motionState);
 }
 #endif
 

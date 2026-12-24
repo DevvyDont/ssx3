@@ -94,12 +94,12 @@ INCLUDE_ASM("ai/riderhandler", cRiderHandler__setMotionState);
  *
  * @param mstate  the new motion state
  */
-void cRiderHandler::_setMotionState(int mstate)
+void cRiderHandler::_setMotionState(eMotionState mstate)
 {
     loseMotionState(mstate);
-    int old = MotionState;
+    eMotionState prev = MotionState;
     MotionState = mstate;
-    gainMotionState(old);
+    gainMotionState(prev);
 }
 #endif
 
@@ -107,37 +107,23 @@ void cRiderHandler::_setMotionState(int mstate)
 INCLUDE_ASM("ai/riderhandler", cRiderHandler_loseMotionState);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-// Motion-state dispatch: the second argument is passed through to the handler.
-extern "C" void cGroundMotion_loseFocus(void* self, int a1);
-void cAirMotion_loseFocus_a1(void* motion, int a1) __asm__("cAirMotion_loseFocus__FPv");
-void cWipeoutMotion_loseFocus_a1(void* motion, int a1) __asm__("cWipeoutMotion_loseFocus__FPv");
-extern "C" void cRailslideMotion_loseFocus(void* motion, int a1);
-extern "C" void cHandplantMotion_loseFocus(void* motion, int a1);
-
-/**
- * Tells the current motion part (by MotionState) that it is losing focus, through its loseFocus function.
- *
- * Ground, air, wipeout, railslide and handplant have one; the static motion (MS_Static) and other values do nothing.
- *
- * @param a1  the motion state being switched to, passed on to loseFocus (On Tour next)
- */
-void cRiderHandler::loseMotionState(int a1)
+void cRiderHandler::loseMotionState(eMotionState next)
 {
     switch (MotionState) {
     case MS_Ground:
-        cGroundMotion_loseFocus(static_cast<cGroundMotion*>(this), a1);
+        cGroundMotion::loseFocus(next);
         break;
     case MS_Air:
-        cAirMotion_loseFocus_a1(static_cast<cAirMotion*>(this), a1);
+        cAirMotion::loseFocus(next);
         break;
     case MS_Wipeout:
-        cWipeoutMotion_loseFocus_a1(static_cast<cWipeoutMotion*>(this), a1);
+        cWipeoutMotion::loseFocus(next);
         break;
     case MS_Railslide:
-        cRailslideMotion_loseFocus(static_cast<cRailslideMotion*>(this), a1);
+        cRailslideMotion::loseFocus(next);
         break;
     case MS_Handplant:
-        cHandplantMotion_loseFocus(static_cast<cHandplantMotion*>(this), a1);
+        cHandplantMotion::loseFocus(next);
         break;
     }
 }
@@ -147,35 +133,23 @@ void cRiderHandler::loseMotionState(int a1)
 INCLUDE_ASM("ai/riderhandler", cRiderHandler_gainMotionState);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void cGroundMotion_gainFocus(void* self, int a1);
-extern "C" void cRailslideMotion_gainFocus(void* motion, int a1);
-extern "C" void cHandplantMotion_gainFocus(void* motion, int a1);
-
-/**
- * Tells the new current motion part (by MotionState) that it has gained focus, through its gainFocus
- * function.
- *
- * Ground, air, wipeout, railslide and handplant have one; the static motion (MS_Static) and other values do nothing.
- *
- * @param prev  the motion state being left, passed on to gainFocus
- */
-void cRiderHandler::gainMotionState(int prev)
+void cRiderHandler::gainMotionState(eMotionState prev)
 {
     switch (MotionState) {
     case MS_Ground:
-        cGroundMotion_gainFocus(static_cast<cGroundMotion*>(this), prev);
+        cGroundMotion::gainFocus(prev);
         break;
     case MS_Air:
-        this->cAirMotion::gainFocus(prev);
+        cAirMotion::gainFocus(prev);
         break;
     case MS_Wipeout:
-        this->cWipeoutMotion::gainFocus(prev);
+        cWipeoutMotion::gainFocus(prev);
         break;
     case MS_Railslide:
-        cRailslideMotion_gainFocus(static_cast<cRailslideMotion*>(this), prev);
+        cRailslideMotion::gainFocus(prev);
         break;
     case MS_Handplant:
-        cHandplantMotion_gainFocus(static_cast<cHandplantMotion*>(this), prev);
+        cHandplantMotion::gainFocus(prev);
         break;
     }
 }

@@ -36,13 +36,19 @@
 // in retail, after the vbptr); the other FX parts are raw after the vbptr (their own units have views).
 // Tags: [R] retail ctor/dtor/vtables/dispatch, [P] preview inline accessor, [U] retail use, [O] On Tour DWARF.
 
+#include "eefpu.h"
 #include "layout.h"
+#include "units.h"
 #include "vtable.h"
+#include "ai/motion/airmotion.h"
+#include "ai/motion/groundmotion.h"
+#include "ai/motion/handplantmotion.h"
+#include "ai/motion/railslidemotion.h"
+#include "ai/motion/wipeoutmotion.h"
 #include "ai/rider.h"
 #include "bx/math3d.h"
 // tPose: bx/math3d.h
 #include "world/worldview.h" // tBoundBox
-#include "world/worldcache.h" // tResourceID (cRailslideMotion)
 #include "render/playerlights.h" // cPlayerLights
 #include "render/ps2graphicsman.h" // sDrawState (cBoardSparkFX)
 #include "ui/uithing.h" // t3Vector, tARGB
@@ -78,349 +84,6 @@ CHECK_OFFSET(tCheatState, m_index, 0x1);
 CHECK_OFFSET(tCheatState, m_count, 0x2);
 CHECK_OFFSET(tCheatState, m_misc, 0x3);
 CHECK_SIZE(tCheatState, 0x4);
-
-// cGroundMotion (cRiderHandler + 0x000, 0x20 bytes): motion state 0 (MS_Ground). Base cGroundMotionState (0x00-0x18,
-// [O] size 0x18).
-struct tSurfData;
-
-struct cBxReplayFrame;
-
-struct cGroundMotionState {
-    float ChatterTime;     // 0x00 [O] cGroundMotionState; [U] float (gainFocus, step cGroundMotion_step)
-    float PowderDepth1G;   // 0x04 [O]; [U] float (gainFocus, cGroundMotion_getSnowForce, step)
-    float PowderDepth3G;   // 0x08 [O]; [U] float (cGroundMotion_getSnowForce, cGroundMotion_getSlipForce, step)
-    int ForceNaturalAir;   // 0x0C [O] bool (a word in retail); [U] lw/sw (gainFocus, step, resolve)
-    int AITickOnGainFocus; // 0x10 [O]; [R] ctor cGroundMotion_cGroundMotion = 0; [U] gainFocus stores it
-    int AITickOnLoseFocus; // 0x14 [O]; [R] ctor = 0; [U] loseFocus (cGroundMotion_loseFocus) stores it, gainFocus reads it
-};
-
-class cGroundMotion : public cGroundMotionState, virtual public cRider {
-public:
-    // 0x18: the virtual-base pointer to the shared cRider (g++ 2.95's _vb$6cRider);
-    //      [R] ctor cGroundMotion_cGroundMotion (in charge: this + 0x20)
-    char pad_1C[0x4];      // 0x1C the part is 16-byte aligned
-
-    // Methods bound to their retail symbols by asm labels.
-    void step() __asm__("cGroundMotion_step");
-    void gainFocus() __asm__("cGroundMotion_gainFocus");
-    float getSnowForce(float* snow, float height, float normalVel) __asm__("cGroundMotion_getSnowForce");
-    float getBoostForce(const tSurfData* snow) __asm__("cGroundMotion_getBoostForce");
-    float getSlipForce(tSurfData* cfg, float forwardVel) __asm__("cGroundMotion_getSlipForce");
-    float getDigForce(float* snow, float dv, float sv, float lean) __asm__("cGroundMotion_getDigForce");
-    bool setupGroundVectors(tIntersectInfo* out, float& dist) __asm__("cGroundMotion_setupGroundVectors");
-    void resolve() __asm__("cGroundMotion_resolve");
-    void loseFocus() __asm__("cGroundMotion_loseFocus");
-    void checkWallCollisions() __asm__("cGroundMotion_checkWallCollisions");
-    void writeToReplayFrame(cReplayFramePtr* obj) __asm__("cGroundMotion_writeToReplayFrame");
-    void readFromReplayFrame(cReplayFramePtr* obj) __asm__("cGroundMotion_readFromReplayFrame");
-
-    // The retail label on the PS2 build only (a class with a virtual base: see cSndPlayOpts in sound/bankmonitor.h).
-#if RETAIL_VTABLES
-    cGroundMotion() __asm__("cGroundMotion_cGroundMotion");
-#else
-    cGroundMotion();
-#endif /* RETAIL_VTABLES */
-    // ~cGroundMotion() is implicit (inline) on the PS2 build: cRiderHandler's destructor expands it; retail's
-    // out-of-line copy cGroundMotion__cGroundMotion is a view in ai/all_in_one_ai_begin.cpp, where the host
-    // defines it (the class's key function there).
-#if !RETAIL_VTABLES
-    ~cGroundMotion();
-#endif /* !RETAIL_VTABLES */
-};
-
-CHECK_OFFSET(cGroundMotionState, ChatterTime, 0x00);
-CHECK_OFFSET(cGroundMotionState, PowderDepth1G, 0x04);
-CHECK_OFFSET(cGroundMotionState, PowderDepth3G, 0x08);
-CHECK_OFFSET(cGroundMotionState, ForceNaturalAir, 0x0C);
-CHECK_OFFSET(cGroundMotionState, AITickOnGainFocus, 0x10);
-CHECK_OFFSET(cGroundMotionState, AITickOnLoseFocus, 0x14);
-CHECK_OFFSET(cGroundMotion, pad_1C, 0x1C);
-CHECK_SIZE(cGroundMotionState, 0x18);
-CHECK_SIZE(cGroundMotion, 0x20 + sizeof(cRider));
-RETAIL_VTABLE_ALIAS("_vt$13cGroundMotion$6cRider", "cGroundMotion_cRider_vtbl")
-RETAIL_VTABLE_ALIAS("_vt$13cGroundMotion$13cScriptObject", "cGroundMotion_cScriptObject_vtbl")
-RETAIL_VTABLE_ALIAS("_vt$13cGroundMotion$15cScriptObjRider", "cRider_cScriptObjRider_vtbl")
-
-// cAirMotion (cRiderHandler + 0x020, 0x10 bytes): motion state 1 (MS_Air). Base cAirMotionState (0x00-0x04).
-struct cBxReplayFrame;
-
-struct cAirMotionState {
-    int IsLandVelAlign; // 0x00 [O] cAirMotionState (bool; a word in retail); [U] gainFocus sw, step lw
-};
-
-class cAirMotion : public cAirMotionState, virtual public cRider {
-public:
-    // 0x04: the virtual-base pointer to the shared cRider (g++ 2.95's _vb$6cRider);
-    //      [R] vtable offset-to-top -0x10 (cAirMotion_cRider_vtbl)
-    char pad_08[0x8];   // 0x08
-
-    // Methods bound to their retail symbols by asm labels.
-    void step() __asm__("cAirMotion_step");
-    void resolve() __asm__("cAirMotion_resolve");
-    float intersectBoard(tIntersectInfo& hit) __asm__("cAirMotion_intersectBoard");
-    void chooseFakieLandAnim(float normSpeed) __asm__("cAirMotion_chooseFakieLandAnim");
-    void chooseLandAnim(float normSpeed) __asm__("cAirMotion_chooseLandAnim");
-    bool checkTerrainCollisions(t4Vector& outp) __asm__("cAirMotion_checkTerrainCollisions");
-    void loseFocus() __asm__("cAirMotion_loseFocus__FPv");
-    void writeToReplayFrame(cReplayFramePtr* obj) __asm__("cAirMotion_writeToReplayFrame");
-    void readFromReplayFrame(cReplayFramePtr* obj) __asm__("cAirMotion_readFromReplayFrame");
-    void gainFocus(int state) __asm__("cAirMotion_gainFocus");
-
-    // ~cAirMotion() is implicit (inline) on the PS2 build: cRiderHandler's destructor expands it; retail's out-of-line
-    // copy cAirMotion__cAirMotion is a view in ai/all_in_one_ai_begin.cpp, where the host defines it (the class's
-    // key function there).
-#if !RETAIL_VTABLES
-    ~cAirMotion();
-#endif /* !RETAIL_VTABLES */
-};
-
-CHECK_OFFSET(cAirMotionState, IsLandVelAlign, 0x00);
-CHECK_OFFSET(cAirMotion, pad_08, 0x08);
-CHECK_SIZE(cAirMotionState, 0x04);
-CHECK_SIZE(cAirMotion, 0x10 + sizeof(cRider));
-RETAIL_VTABLE_ALIAS("_vt$10cAirMotion$6cRider", "cAirMotion_cRider_vtbl")
-RETAIL_VTABLE_ALIAS("_vt$10cAirMotion$13cScriptObject", "cAirMotion_cScriptObject_vtbl")
-RETAIL_VTABLE_ALIAS("_vt$10cAirMotion$15cScriptObjRider", "cRider_cScriptObjRider_vtbl")
-
-// cWipeoutMotion (cRiderHandler + 0x030, 0x70 bytes): motion state 2 (MS_Wipeout). Base cWipeoutMotionState
-// (0x00-0x40, [O] size 0x40).
-struct t4Vector;
-struct tPose;
-
-struct cWipeoutMotionState {
-    // [O] On Tour's enum cWipeoutMotionState::eWMotionState, names and values. [U] an airborne wipeout motion (1) sends
-    // the wipeout control to its air state (cWipeoutControl_updateGround), a grounded one to the ground state.
-    enum eWMotionState { kWMS_Ground = 0, kWMS_Air = 1 };
-
-    int WipeoutMotionState;            // 0x00 [P] getWipeoutMotionState (retail cWipeoutMotion_getWipeoutMotionState lw 0x0); [O]
-                                       //      eWMotionState (kWMS_Ground 0, kWMS_Air 1)
-    int ForceNaturalAir;               // 0x04 [O] bool (word); [U] lw/sw
-    char pad_08[0x8];                  // 0x08
-    t4Vector BoardVelocity;            // 0x10 [O]; [U] lq/sq/lqc2 (cWipeoutMotion_throwItem, cWipeoutMotion_stepThrownBoard, cWipeoutMotion_resolveThrownBoard)
-    t4Vector BoardAngVelocity;         // 0x20 [O]; [U] lq/sq/lqc2
-    t4Vector RiderAngVelocity;         // 0x30 [P] getRiderAngVel (retail cWipeoutMotion_getRiderAngVel = this + 0x30); [O]
-};
-
-class cWipeoutMotion : public cWipeoutMotionState, virtual public cRider {
-public:
-    // 0x40: the virtual-base pointer to the shared cRider (g++ 2.95's _vb$6cRider);
-    //      [R] ctor cWipeoutMotion_cWipeoutMotion (in charge: this + 0x70)
-    cRiderSphereTree* BoardSphereTree; // 0x44 [P] getBoardSphereTree (retail cWipeoutMotion_getBoardSphereTree lw 0x44; preview 0x48); [O]
-    char pad_48[0x8];                  // 0x48
-    tBoundBox BoardIntersectBox;       // 0x50 [P] getBoardBoundBox (cWipeoutMotion_getBoardBoundBox = this + 0x50); [O]; [U] lq/sq
-
-    // Methods bound to their retail symbols by asm labels.
-    void step() __asm__("cWipeoutMotion_step");
-    void resolve() __asm__("cWipeoutMotion_resolve");
-    float intersectGround(tIntersectInfo& hit, const t4Vector& dir) __asm__("cWipeoutMotion_intersectGround");
-    void stepAirMotion() __asm__("cWipeoutMotion_stepAirMotion");
-    void stepGroundMotion() __asm__("cWipeoutMotion_stepGroundMotion");
-    cRiderSphereTree* getBoardSphereTree() __asm__("cWipeoutMotion_getBoardSphereTree");
-    void throwRider(const t4Vector& initVel, const t4Vector& initAngVel) __asm__("cWipeoutMotion_throwRider");
-    void updateBoardSphereTree() __asm__("cWipeoutMotion_updateBoardSphereTree");
-    void loseFocus() __asm__("cWipeoutMotion_loseFocus__FPv");
-    void writeToReplayFrame(cReplayFramePtr* obj) __asm__("cWipeoutMotion_writeToReplayFrame");
-    void readFromReplayFrame(cReplayFramePtr* obj) __asm__("cWipeoutMotion_readFromReplayFrame");
-    int getWipeoutMotionState() __asm__("cWipeoutMotion_getWipeoutMotionState");
-    const t4Vector& getRiderAngVel() __asm__("cWipeoutMotion_getRiderAngVel");
-    void gainFocus(int prev) __asm__("cWipeoutMotion_gainFocus");
-    void resolveAirMotion() __asm__("cWipeoutMotion_resolveAirMotion");
-    void resolveGroundMotion() __asm__("cWipeoutMotion_resolveGroundMotion");
-    void throwItem(t4Vector* initVel, t4Vector* initAngVel, tPose* itemBoneID) __asm__("cWipeoutMotion_throwItem");
-    void stepThrownBoard() __asm__("cWipeoutMotion_stepThrownBoard");
-    void resolveThrownBoard() __asm__("cWipeoutMotion_resolveThrownBoard");
-
-    // The retail label on the PS2 build only (a class with a virtual base: see cSndPlayOpts in sound/bankmonitor.h).
-#if RETAIL_VTABLES
-    cWipeoutMotion() __asm__("cWipeoutMotion_cWipeoutMotion");
-#else
-    cWipeoutMotion();
-#endif /* RETAIL_VTABLES */
-    ~cWipeoutMotion();
-};
-
-CHECK_OFFSET(cWipeoutMotionState, WipeoutMotionState, 0x00);
-CHECK_OFFSET(cWipeoutMotionState, ForceNaturalAir, 0x04);
-CHECK_OFFSET(cWipeoutMotionState, pad_08, 0x08);
-CHECK_OFFSET(cWipeoutMotionState, BoardVelocity, 0x10);
-CHECK_OFFSET(cWipeoutMotionState, BoardAngVelocity, 0x20);
-CHECK_OFFSET(cWipeoutMotionState, RiderAngVelocity, 0x30);
-CHECK_OFFSET(cWipeoutMotion, BoardSphereTree, 0x44);
-CHECK_OFFSET(cWipeoutMotion, pad_48, 0x48);
-CHECK_OFFSET(cWipeoutMotion, BoardIntersectBox, 0x50);
-CHECK_SIZE(cWipeoutMotionState, 0x40);
-CHECK_SIZE(cWipeoutMotion, 0x70 + sizeof(cRider));
-RETAIL_VTABLE_ALIAS("_vt$14cWipeoutMotion$6cRider", "cWipeoutMotion_cRider_vtbl")
-RETAIL_VTABLE_ALIAS("_vt$14cWipeoutMotion$13cScriptObject", "cWipeoutMotion_cScriptObject_vtbl")
-RETAIL_VTABLE_ALIAS("_vt$14cWipeoutMotion$15cScriptObjRider", "cRider_cScriptObjRider_vtbl")
-
-// cStaticMotion (cRiderHandler + 0x0A0, 0x10 bytes): motion state 3 (MS_Static). No state base.
-class cStaticMotion : virtual public cRider {
-public:
-    // 0x00: the virtual-base pointer to the shared cRider (g++ 2.95's _vb$6cRider);
-    //      [R] vtable offset-to-top -0x10 (cStaticMotion_cRider_vtbl)
-    char pad_04[0xC]; // 0x04
-
-    // Methods bound to their retail symbols by asm labels.
-    void step() __asm__("cStaticMotion_step");
-    void resolve() __asm__("cStaticMotion_resolve__FPv");
-
-    // ~cStaticMotion() is implicit (inline) on the PS2 build: cRiderHandler's destructor expands it; retail's
-    // out-of-line copy cStaticMotion__cStaticMotion is a view in ai/all_in_one_ai_begin.cpp, where the host
-    // defines it (the class's key function there).
-#if !RETAIL_VTABLES
-    ~cStaticMotion();
-#endif /* !RETAIL_VTABLES */
-};
-
-CHECK_OFFSET(cStaticMotion, pad_04, 0x04);
-CHECK_SIZE(cStaticMotion, 0x10 + sizeof(cRider));
-RETAIL_VTABLE_ALIAS("_vt$13cStaticMotion$6cRider", "cStaticMotion_cRider_vtbl")
-RETAIL_VTABLE_ALIAS("_vt$13cStaticMotion$13cScriptObject", "cStaticMotion_cScriptObject_vtbl")
-RETAIL_VTABLE_ALIAS("_vt$13cStaticMotion$15cScriptObjRider", "cRider_cScriptObjRider_vtbl")
-
-// cRailslideMotion (cRiderHandler + 0x0B0, 0x60 bytes): motion state 4 (MS_Railslide). Base cRailslideMotionState
-// (0x00-0x50, [O] size 0x50).
-struct t4Vector;
-
-struct cRailslideMotionState {
-    t4Vector RailNorm;       // 0x00 [O]; [R] cRiderHandler ctor = t4vect_ZAxis; [U] read via handler+0xB0 (getRailNorm)
-    float RailLeanAngle;     // 0x10 [O]; [U] float
-    float RailTime;          // 0x14 [O]; [U] float
-    float RailOffCenter;     // 0x18 [O]; [R] cRiderHandler ctor = 0; [U] read via handler+0xC8 (getOffCenter)
-    float CrookedSlideAngle; // 0x1C [O]; [U] float
-    int ForceNaturalAir;     // 0x20 [O] bool (word); [U] lw/sw
-    tResourceID SplineID;    // 0x24 [O]; [R] cRiderHandler ctor = Invalid() (-1) twice, see the constructor;
-                             //      [U] read via handler+0xD4 (getSplineID)
-    char pad_28[0x8];        // 0x28
-    t4Vector PrevPos;        // 0x30 [O]; [U] lqc2/sq
-    float StuckSec;          // 0x40 [O]; [U] float
-    char pad_44[0xC];        // 0x44
-
-    // [R] the cRiderHandler constructor stores -1 to SplineID while it builds this base (before the part's vtables),
-    // and again in cRailslideMotion's constructor body.
-    cRailslideMotionState() : SplineID(tResourceID::kInvalidRID) {}
-};
-
-class cRailslideMotion : public cRailslideMotionState, virtual public cRider {
-public:
-    // 0x50: the virtual-base pointer to the shared cRider (g++ 2.95's _vb$6cRider);
-    //      [R] vtable offset-to-top -0x60 (cRailslideMotion_cRider_vtbl)
-    char pad_54[0xC];        // 0x54
-
-    // Methods bound to their retail symbols by asm labels.
-    void gainFocus() __asm__("cRailslideMotion_gainFocus");
-    void setCrookedAngle(const t4Vector& railnorm) __asm__("cRailslideMotion_setCrookedAngle");
-    void step() __asm__("cRailslideMotion_step");
-    void resolve() __asm__("cRailslideMotion_resolve");
-    void checkTerrainCollisions() __asm__("cRailslideMotion_checkTerrainCollisions");
-    void loseFocus() __asm__("cRailslideMotion_loseFocus");
-    void writeToReplayFrame(cReplayFramePtr* obj) __asm__("cRailslideMotion_writeToReplayFrame");
-    void readFromReplayFrame(cReplayFramePtr* obj) __asm__("cRailslideMotion_readFromReplayFrame");
-    t4Vector getRailUpNorm(const t4Vector& n) __asm__("cRailslideMotion_getRailUpNorm");
-
-    cRailslideMotion(); // inline: defined in ai/riderhandler.cpp, the unit that builds cRiderHandler
-    // ~cRailslideMotion() is implicit (inline) on the PS2 build: cRiderHandler's destructor expands it; retail's
-    // out-of-line copy cRailslideMotion__cRailslideMotion is a view in ai/all_in_one_ai_begin.cpp, where the host
-    // defines it (the class's key function there).
-#if !RETAIL_VTABLES
-    ~cRailslideMotion();
-#endif /* !RETAIL_VTABLES */
-};
-
-CHECK_OFFSET(cRailslideMotionState, RailNorm, 0x00);
-CHECK_OFFSET(cRailslideMotionState, RailLeanAngle, 0x10);
-CHECK_OFFSET(cRailslideMotionState, RailTime, 0x14);
-CHECK_OFFSET(cRailslideMotionState, RailOffCenter, 0x18);
-CHECK_OFFSET(cRailslideMotionState, CrookedSlideAngle, 0x1C);
-CHECK_OFFSET(cRailslideMotionState, ForceNaturalAir, 0x20);
-CHECK_OFFSET(cRailslideMotionState, SplineID, 0x24);
-CHECK_OFFSET(cRailslideMotionState, pad_28, 0x28);
-CHECK_OFFSET(cRailslideMotionState, PrevPos, 0x30);
-CHECK_OFFSET(cRailslideMotionState, StuckSec, 0x40);
-CHECK_OFFSET(cRailslideMotionState, pad_44, 0x44);
-CHECK_OFFSET(cRailslideMotion, pad_54, 0x54);
-CHECK_SIZE(cRailslideMotionState, 0x50);
-CHECK_SIZE(cRailslideMotion, 0x60 + sizeof(cRider));
-RETAIL_VTABLE_ALIAS("_vt$16cRailslideMotion$6cRider", "cRailslideMotion_cRider_vtbl")
-RETAIL_VTABLE_ALIAS("_vt$16cRailslideMotion$13cScriptObject", "cRailslideMotion_cScriptObject_vtbl")
-RETAIL_VTABLE_ALIAS("_vt$16cRailslideMotion$15cScriptObjRider", "cRider_cScriptObjRider_vtbl")
-
-// cHandplantMotion (cRiderHandler + 0x110, 0xB0 bytes): motion state 5 (MS_Handplant). Base cHandplantMotionState
-// (0x00-0xA0, [O] size 0xA0).
-struct tIntersectInfo;
-
-struct cBxReplayFrame;
-
-struct cHandplantMotionState {
-    t4Vector InitPos;          // 0x00 [O]; [U] sq/lqc2 (cHandplantMotion_init)
-    t4Vector ExitVel;          // 0x10 [O]; [U] vector and x/y/z/w reads (cHandplantMotion_calcExitVel calcExitVel)
-    t4Vector SplineDir;        // 0x20 [O]; [U]
-    t4Vector SplinePos;        // 0x30 [O]; [U] gainFocus: rider velocity = (SplinePos - pos) / EnterSec
-    t4Vector ApproachDir;      // 0x40 [O]; [U]
-    t4Vector AirPredictorPos;  // 0x50 [O]; [U] sq
-    t4Vector AirPredictorVel;  // 0x60 [O]; [U] sq
-    t4Vector SnapRotationAxis; // 0x70 [O]; [U] sq, x/y/z reads
-    float SnapRotationRate;    // 0x80 [O]; [U] float
-    float EnterSec;            // 0x84 [O]; [U] float (gainFocus divides by it)
-    float ElapsedSec;          // 0x88 [O]; [U] float
-    float InitTangentSpeed;    // 0x8C [O]; [U] float
-    int IsRailSpline;          // 0x90 [O] bool (word); [U] lw/sw
-    int IsToeside;             // 0x94 [O] bool (word); [U] lw/sw; read via handler+0x1A4 (isToeside)
-    char pad_98[0x8];          // 0x98
-};
-
-class cHandplantMotion : public cHandplantMotionState, virtual public cRider {
-public:
-    // 0xA0: the virtual-base pointer to the shared cRider (g++ 2.95's _vb$6cRider);
-    //      [R] ctor cHandplantMotion_cHandplantMotion (in charge: this + 0xB0)
-    char pad_A4[0xC];          // 0xA4
-
-    // Methods bound to their retail symbols by asm labels.
-    void step() __asm__("cHandplantMotion_step");
-    void gainFocus() __asm__("cHandplantMotion_gainFocus");
-    void init(float dur, tIntersectInfo* hit) __asm__("cHandplantMotion_init"); // [O] init(float enterSec, ti)
-    void loseFocus() __asm__("cHandplantMotion_loseFocus");
-    void resolve() __asm__("cHandplantMotion_resolve__FPv");
-    void writeToReplayFrame(cReplayFramePtr* obj) __asm__("cHandplantMotion_writeToReplayFrame");
-    void readFromReplayFrame(cReplayFramePtr* obj) __asm__("cHandplantMotion_readFromReplayFrame");
-    bool calcExitVel() __asm__("cHandplantMotion_calcExitVel");
-
-    // The retail label on the PS2 build only (a class with a virtual base: see cSndPlayOpts in sound/bankmonitor.h).
-#if RETAIL_VTABLES
-    cHandplantMotion() __asm__("cHandplantMotion_cHandplantMotion");
-#else
-    cHandplantMotion();
-#endif /* RETAIL_VTABLES */
-    // ~cHandplantMotion() is implicit (inline) on the PS2 build: cRiderHandler's destructor expands it; retail's
-    // out-of-line copy cHandplantMotion__cHandplantMotion is a view in ai/all_in_one_ai_begin.cpp, where the host
-    // defines it (the class's key function there).
-#if !RETAIL_VTABLES
-    ~cHandplantMotion();
-#endif /* !RETAIL_VTABLES */
-};
-
-CHECK_OFFSET(cHandplantMotionState, InitPos, 0x00);
-CHECK_OFFSET(cHandplantMotionState, ExitVel, 0x10);
-CHECK_OFFSET(cHandplantMotionState, SplineDir, 0x20);
-CHECK_OFFSET(cHandplantMotionState, SplinePos, 0x30);
-CHECK_OFFSET(cHandplantMotionState, ApproachDir, 0x40);
-CHECK_OFFSET(cHandplantMotionState, AirPredictorPos, 0x50);
-CHECK_OFFSET(cHandplantMotionState, AirPredictorVel, 0x60);
-CHECK_OFFSET(cHandplantMotionState, SnapRotationAxis, 0x70);
-CHECK_OFFSET(cHandplantMotionState, SnapRotationRate, 0x80);
-CHECK_OFFSET(cHandplantMotionState, EnterSec, 0x84);
-CHECK_OFFSET(cHandplantMotionState, ElapsedSec, 0x88);
-CHECK_OFFSET(cHandplantMotionState, InitTangentSpeed, 0x8C);
-CHECK_OFFSET(cHandplantMotionState, IsRailSpline, 0x90);
-CHECK_OFFSET(cHandplantMotionState, IsToeside, 0x94);
-CHECK_OFFSET(cHandplantMotionState, pad_98, 0x98);
-CHECK_OFFSET(cHandplantMotion, pad_A4, 0xA4);
-CHECK_SIZE(cHandplantMotionState, 0xA0);
-CHECK_SIZE(cHandplantMotion, 0xB0 + sizeof(cRider));
-RETAIL_VTABLE_ALIAS("_vt$16cHandplantMotion$6cRider", "cHandplantMotion_cRider_vtbl")
-RETAIL_VTABLE_ALIAS("_vt$16cHandplantMotion$13cScriptObject", "cHandplantMotion_cScriptObject_vtbl")
-RETAIL_VTABLE_ALIAS("_vt$16cHandplantMotion$15cScriptObjRider", "cRider_cScriptObjRider_vtbl")
 
 // cCruiseControl (cRiderHandler + 0x1C0, 0x10 bytes): control state 0 (CS_Cruise). No state base in retail (On Tour
 // added cCruiseControlState).
@@ -688,6 +351,8 @@ public:
     int isUberHeld() const __asm__("cSpinControl_isUberHeld");
     float getFlipSpinAng(int* out) const __asm__("cSpinControl_getFlipSpinAng");
     float getFlipSpinInputAng(int* out) __asm__("cSpinControl_getFlipSpinInputAng");
+    // The player has turned the rider in the air by hand ([O]).
+    bool isManualAirAdjSpin() const { return deg2rad(5.0f) < AbsF(AirAdjSpin); }
     float getInvertScale() const __asm__("cSpinControl_getInvertScale");
     float getOffAxisScale() const __asm__("cSpinControl_getOffAxisScale");
     void update(const tSpinCmd& input) __asm__("cSpinControl_update");
@@ -866,6 +531,9 @@ public:
     // 0x80: the virtual-base pointer to the shared cRider (g++ 2.95's _vb$6cRider);
     //      [R] ctor cWipeoutControl_cWipeoutControl (in charge: this + 0x90)
     char pad_84[0xC];       // 0x84
+
+    // The rider hits something ([O]); update takes it from there.
+    void impact(const t4Vector& impactVel) { IsNewImpact = 1; LatestImpact = impactVel; }
 
     // Methods bound to their retail symbols by asm labels.
     void gainFocus() __asm__("cWipeoutControl_gainFocus");
@@ -2012,7 +1680,7 @@ public:
     //       its two array loops before the vtable set-up (members come after it), and cRider::updateSplit11
     //       null-tests the handler pointer it converts; [U] cRiderHandler::updateRiderFX clears it,
     //       cTrickBoostFX::update calls AddDirectional / BoardIsAdditive on it.
-    int MotionState;                        // 0xDE0 [P] _getMotionState (preview 0xDA0); [R] cRiderHandler__getMotionState;
+    eMotionState MotionState;               // 0xDE0 [P] _getMotionState (preview 0xDA0);
                                             //       ctor = MS_Num; [O] eMotionState
     int ControlState;                       // 0xDE4 [P] _getControlState (preview 0xDA4); [R] cRiderHandler__getControlState;
                                             //       ctor = CS_Num; [O] eControlState
@@ -2042,8 +1710,8 @@ public:
     virtual void readFromReplayFrame(cReplayFramePtr* data) __asm__("cRiderHandler_readFromReplayFrame");
 
     // Methods bound to their retail symbols by asm labels.
-    void loseMotionState(int a1) __asm__("cRiderHandler_loseMotionState");
-    void gainMotionState(int prev) __asm__("cRiderHandler_gainMotionState");
+    void loseMotionState(eMotionState next) __asm__("cRiderHandler_loseMotionState");
+    void gainMotionState(eMotionState prev) __asm__("cRiderHandler_gainMotionState");
     void stepMotion() __asm__("cRiderHandler_stepMotion");
     void resolveMotion() __asm__("cRiderHandler_resolveMotion");
     void loseControlState(int a1) __asm__("cRiderHandler_loseControlState");
@@ -2055,7 +1723,7 @@ public:
     void recordSprayBurst(const void* pos, const void* dir, int surfaceType, float x)
         __asm__("cRiderHandler_recordSprayBurst__FPv");
     // The state switches and accessors (the preview's _setMotionState / _getMotionState ... names).
-    void _setMotionState(int mstate) __asm__("cRiderHandler__setMotionState");
+    void _setMotionState(eMotionState mstate) __asm__("cRiderHandler__setMotionState");
     void _setControlState(int cstate) __asm__("cRiderHandler__setControlState");
     const char* _getMotionStateName() __asm__("cRiderHandler__getMotionStateName");
     const char* _getControlStateName() const __asm__("cRiderHandler__getControlStateName");

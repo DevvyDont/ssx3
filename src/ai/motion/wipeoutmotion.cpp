@@ -1,54 +1,39 @@
 #include "common.h"
 #include "minmax.h"
 #include "vu0.h"
-#include "be/beintoption.h"
-#include "camera/camera.h"
-#include "replay/playbackman.h"
-#include "visualfx/transitionman.h"
-#include "be/beintplayer.h"
-#include "ai/airpredictor.h"
-#include "ai/rideranim.h"
-#include "ai/missionrider.h"
-#include "visualfx/transitionobj.h"
-#include "animation/animmodel.h"
-#include "ai/computer.h"
-#include "replay/frameptr.h"
-#include "bx/math3d.h"
-#include "ai/riderhandler.h"
-#include "sound/ssxaudio.h"
+#include "units.h"
 #include "ai/ai.h"
-#include "be/beintnewrace.h"
-#include "be/beintnetwork.h"
+#include "ai/airpredictor.h"
+#include "ai/rider.h"
+#include "ai/rideranim.h"
+#include "ai/riderhandler.h"
+#include "animation/animmodel.h"
+#include "bx/bxutil.h"
+#include "bx/cfmgraph.h"
+#include "bx/math3d.h"
+#include "bx/mathconst.h"
+#include "bx/memnew.h"
+#include "bx/ps2main.h"
+#include "intersect/bxnash.h"
+#include "intersect/overlaplist.h"
+#include "intersect/riderspheretree.h"
+#include "intersect/worldline.h"
+#include "intersect/worldrider.h"
 #include "main/game.h"
 #include "main/ssxapp.h"
-#include "ai/rider.h"
-#include "units.h"
-#include "be/beintbagt.h"
-#include "be/beintstat.h"
-#include "path/aipath.h"
-#include "path/trackpath.h"
-#include "wscript/wscriptman.h"
-#include "bx/bxutil.h"
-#include "bx/mathconst.h"
-#include "bx/ps2main.h"
-#include "intersect/riderspheretree.h"
-#include "visualfx/cutscenetransitionman.h"
-#include "be/beintscore.h"
-#include "world/instancerecord.h"
-#include "intersect/worldrider.h"
+#include "main/updaterate.h"
 #include "object/instancenode.h"
-#include "animation/rideranimbase.h"
-#include "intersect/worldline.h"
+#include "replay/frameptr.h"
+#include "util/surfprop.h"
+#include "world/instancerecord.h"
 #include "world/patchrecord.h"
-#include "intersect/overlaplist.h"
-#include "bx/memnew.h"
+
+const float kWipeoutGravity = -1800.0f;                 // names ours; the terminal velocity is On Tour's
+const float kTerminalVelocity = kph2cps(120.0f);
 
 //100%
 INCLUDE_ASM("ai/motion/wipeoutmotion", cStaticMotion_step);
 #ifdef SKIP_ASM
-/**
- * Steps the static motion: only refreshes the rider's orientation with cRider_updateOrientationImplicit().
- */
 void cStaticMotion::step()
 {
     updateOrientationImplicit();
@@ -58,9 +43,6 @@ void cStaticMotion::step()
 //100%
 INCLUDE_ASM("ai/motion/wipeoutmotion", cStaticMotion_resolve__FPv);
 #ifdef SKIP_ASM
-/**
- * Resolves the static motion: does nothing (empty body).
- */
 void cStaticMotion::resolve()
 {
 }
@@ -69,12 +51,6 @@ void cStaticMotion::resolve()
 //100%
 INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_cWipeoutMotion);
 #ifdef SKIP_ASM
-/**
- * Constructs the wipeout motion part with no board sphere tree yet.
- *
- * g++ 2.95 builds the cRider virtual base first when this is the complete object and installs the
- * cWipeoutMotion-in-cRider vtables (stack copies with the this-delta fixed up when not in charge).
- */
 cWipeoutMotion::cWipeoutMotion()
 {
     BoardSphereTree = 0;
@@ -84,16 +60,9 @@ cWipeoutMotion::cWipeoutMotion()
 //100%
 INCLUDE_ASM("ai/motion/wipeoutmotion", _$_14cWipeoutMotion);
 #ifdef SKIP_ASM
-// cRiderSphereTree's destructor: the fork declares none (cWorldRider locals would run it), so it is called directly.
-
-/**
- * Destroys the wipeout motion part: deletes its board sphere tree (flags 3: destroy and free, as `delete` does).
- *
- * g++ 2.95 adds the virtual-base vtable fix-ups, the cRider destructor when in charge (flag bit 1) and operator
- * delete when deleting (flag bit 0).
- */
 cWipeoutMotion::~cWipeoutMotion()
 {
+    // delete BoardSphereTree: the class can't have its destructor yet, cWorldRider's would run it
     if (BoardSphereTree != 0)
         cRiderSphereTree__cRiderSphereTree(BoardSphereTree, 3);
 }
@@ -102,44 +71,19 @@ cWipeoutMotion::~cWipeoutMotion()
 //100%
 INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_gainFocus);
 #ifdef SKIP_ASM
-struct cRiderSphereTree;
-
-
-/**
- * Enters the wipeout motion: sets up the board's collision and starts the rider's tumble on the ground or in
- * the air.
- *
- * Creates the BoardSphereTree (0x2B0 bytes, "BoardSphereTree") the first time and collapses BoardIntersectBox
- * onto the rider's position. Coming from MS_Ground it removes the ground-normal part of the rider's velocity
- * and uses WMS_Ground; otherwise WMS_Air, launching the air predictor from the position and velocity
- * (3333.33). Clears ForceNaturalAir and the rider's mSpinRate / mFlipRate.
- *
- * @param prev  the motion state being left (eMotionState; MS_Ground = 0)
- */
-void cWipeoutMotion::gainFocus(int prev)
+void cWipeoutMotion::gainFocus(eMotionState prev)
 {
     if (BoardSphereTree == 0)
-    {
-        BoardSphereTree = (cRiderSphereTree*)cRiderSphereTree_cRiderSphereTree((cRiderSphereTree*)cMemMan_alloc(688,
-                "BoardSphereTree", 0, 0));
-    }
-    cRider* rider = this;
-    t4Vector* pos = (t4Vector*)(&rider->mPosition);
-    BoardIntersectBox.MinPoint = *pos;
-    BoardIntersectBox.MaxPoint = *pos;
-    if (prev == 0)
-    {
-        t4Vector* n = (t4Vector*)(&rider->mGroundNormal);
-        float normalSpeed = Vec4Dot(rider->mVelocity, *n);
-        t4Vector normalPart = *n * normalSpeed;
-        t4Vector* velocity = (t4Vector*)(&mVelocity);
-        Vec4SubOutNoClobberVolatile(*velocity, *velocity, normalPart);
+        BoardSphereTree = cRiderSphereTree_cRiderSphereTree(
+            (cRiderSphereTree*)cMemMan_alloc(sizeof(cRiderSphereTree), "BoardSphereTree", 0, 0));
+    BoardIntersectBox.MinPoint = mPosition;
+    BoardIntersectBox.MaxPoint = mPosition;
+    if (prev == MS_Ground) {
+        mVelocity -= mGroundNormal * Vec4Dot(mVelocity, mGroundNormal);
         WipeoutMotionState = kWMS_Ground;
-    }
-    else
-    {
+    } else {
         WipeoutMotionState = kWMS_Air;
-        rider->mAirPredictor->startLaunchIntoAir(*pos, rider->mVelocity, kph2cps(120.0f));
+        mAirPredictor->startLaunchIntoAir(mPosition, mVelocity, kTerminalVelocity);
     }
     ForceNaturalAir = 0;
     mSpinRate = 0.0f;
@@ -150,62 +94,29 @@ void cWipeoutMotion::gainFocus(int prev)
 //100%
 INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_throwItem);
 #ifdef SKIP_ASM
-/**
- * Throws the rider's board free with a given velocity and spin.
- *
- * Copies @p itemBoneID into the rider's root pose override (+0x130: position, then rotation) and enables it
- * (mUseRootPoseOverride), and sets BoardVelocity and BoardAngVelocity. On the ground (WMS_Ground) the
- * ground-normal part of the board velocity is removed.
- *
- * @param initVel  the board's initial velocity (On Tour initVel)
- * @param initAngVel  the board's initial angular velocity (On Tour initAngVel)
- * @param itemBoneID  the board's starting pose, position then rotation (On Tour passes an item bone ID instead)
- */
-void cWipeoutMotion::throwItem(t4Vector* initVel, t4Vector* initAngVel, tPose* itemBoneID)
+/** The rider loses the board: from initPose on it flies by itself (stepThrownBoard). */
+void cWipeoutMotion::throwItem(const t4Vector& initVel, const t4Vector& initAngVel, const tPose& initPose)
 {
-    *(tPose*)&mRootPoseOverridePos = *itemBoneID;
+    getBoardOrientation() = initPose;
     mUseRootPoseOverride = 1;
-    BoardAngVelocity = *initAngVel;
-    BoardVelocity = *initVel;
+    BoardAngVelocity = initAngVel;
+    BoardVelocity = initVel;
     if (WipeoutMotionState == kWMS_Ground)
-    {
-        t4Vector* n = (t4Vector*)(&mGroundNormal);
-        float normalSpeed = Vec4Dot(*n, *initVel);
-        t4Vector normalPart = *n * normalSpeed;
-        Vec4SubOutNoClobberVolatile(BoardVelocity, BoardVelocity, normalPart);
-    }
+        BoardVelocity -= mGroundNormal * Vec4Dot(mGroundNormal, initVel);
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_throwRider);
 #ifdef SKIP_ASM
-/**
- * Throws the rider with a given velocity and spin during a wipeout.
- *
- * Sets RiderAngVelocity and the rider's mVelocity. On the ground (WMS_Ground) the ground-normal part of the
- * velocity is removed; in the air the air predictor is relaunched from mPosition and mVelocity (3333.33).
- * Clears ForceNaturalAir.
- *
- * @param initVel  initial velocity (On Tour initVel)
- * @param initAngVel  initial angular velocity (On Tour initAngVel)
- */
 void cWipeoutMotion::throwRider(const t4Vector& initVel, const t4Vector& initAngVel)
 {
     RiderAngVelocity = initAngVel;
     mVelocity = initVel;
-    if (WipeoutMotionState == kWMS_Ground)
-    {
-        t4Vector* n = (t4Vector*)(&mGroundNormal);
-        float normalSpeed = Vec4Dot(*n, initVel);
-        t4Vector normalPart = *n * normalSpeed;
-        t4Vector* velocity = (t4Vector*)(&mVelocity);
-        Vec4SubOutNoClobberVolatile(*velocity, *velocity, normalPart);
-    }
-    else
-    {
-        cRider* rider = this;
-        rider->mAirPredictor->startLaunchIntoAir(rider->mPosition, rider->mVelocity, kph2cps(120.0f));
+    if (WipeoutMotionState == kWMS_Ground) {
+        mVelocity -= mGroundNormal * Vec4Dot(mGroundNormal, initVel);
+    } else {
+        mAirPredictor->startLaunchIntoAir(mPosition, mVelocity, kTerminalVelocity);
     }
     ForceNaturalAir = 0;
 }
@@ -214,65 +125,33 @@ void cWipeoutMotion::throwRider(const t4Vector& initVel, const t4Vector& initAng
 //100%
 INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_step);
 #ifdef SKIP_ASM
-extern "C" void cWipeoutMotion_stepGroundMotion(cWipeoutMotion*);
-extern "C" void cWipeoutMotion_stepAirMotion(cWipeoutMotion*);
-
-/**
- * Steps the wipeout physics one tick: the thrown board, then the rider on the ground or in the air.
- *
- * Calls cWipeoutMotion_stepThrownBoard (the board, while the root pose override is on), then cWipeoutMotion_stepGroundMotion for WMS_Ground or
- * cWipeoutMotion_stepAirMotion (air predictor) for WMS_Air.
- */
 void cWipeoutMotion::step()
 {
     stepThrownBoard();
-    if (WipeoutMotionState == 0)
-    {
-        this->stepGroundMotion();
-    }
+    if (WipeoutMotionState == kWMS_Ground)
+        stepGroundMotion();
     else
-    {
-        this->stepAirMotion();
-    }
+        stepAirMotion();
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_resolve);
 #ifdef SKIP_ASM
-extern "C" void cWipeoutMotion_resolveGroundMotion(cWipeoutMotion*);
-extern "C" void cWipeoutMotion_resolveAirMotion(cWipeoutMotion*);
-
-/**
- * Resolves the wipeout's collisions for this tick: the thrown board, then the rider on the ground or in the
- * air.
- *
- * Calls cWipeoutMotion_resolveThrownBoard (the board against the world), then cWipeoutMotion_resolveGroundMotion for WMS_Ground or cWipeoutMotion_resolveAirMotion for
- * WMS_Air.
- */
 void cWipeoutMotion::resolve()
 {
     resolveThrownBoard();
-    if (WipeoutMotionState == 0)
-    {
-        this->resolveGroundMotion();
-    }
+    if (WipeoutMotionState == kWMS_Ground)
+        resolveGroundMotion();
     else
-    {
-        this->resolveAirMotion();
-    }
+        resolveAirMotion();
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_loseFocus__FPv);
 #ifdef SKIP_ASM
-/**
- * Leaves the wipeout motion; there is nothing to undo, so the body is empty.
- *
- * On Tour's version also takes the next eMotionState, which this declaration omits.
- */
-void cWipeoutMotion::loseFocus()
+void cWipeoutMotion::loseFocus(eMotionState next)
 {
 }
 #endif
@@ -280,10 +159,11 @@ void cWipeoutMotion::loseFocus()
 //100%
 INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_stepThrownBoard);
 #ifdef SKIP_ASM
-// PORT: PS2-only VU0 inline asm (quaternion derivative 0.5 * (0, w) * q).
-static inline void vu0QuatDeriv_6F30(t4Vector& out, const t4Vector& q, const t4Vector& w)
+// PORT: PS2-only VU0 inline asm. On Tour's tquat::deriv: how the rotation q changes while it turns by w a second,
+// 0.5 * (w, 0) * q.
+static inline tQuaternion quatDeriv(const t4vect& q, const t4vect& w)
 {
-    t4Vector r;
+    tQuaternion r;
 #if EE_INLINE_ASM
     __asm__(
         "qmtc2.ni  %3, $vf1\n"
@@ -310,45 +190,30 @@ static inline void vu0QuatDeriv_6F30(t4Vector& out, const t4Vector& q, const t4V
     r.z = w.z * q.w * 0.5f + (w.x * q.y - q.x * w.y) * 0.5f;
     r.w = -0.5f * (q.x * w.x) + -0.5f * (q.y * w.y) + -0.5f * (q.z * w.z);
 #endif /* EE_INLINE_ASM */
-    out = r;
+    return r;
 }
 
-/**
- * Moves the thrown board one tick while the rider's root pose override is on (mUseRootPoseOverride).
- *
- * With dt = mTimeScale / 60 it moves mRootPoseOverridePos by BoardVelocity, adds a drag of -0.2 x the horizontal
- * velocity and gravity -1800 to BoardVelocity and clamps its length to 3333.3 (120 km/h), damps BoardAngVelocity by 1 -
- * dt / 2, and integrates the quaternion mRootPoseOverrideRot by it (VU0 quaternion derivative), then renormalises it.
- * cWipeoutMotion_step calls it without arguments; self still arrives in a0.
- */
+/** Flies the thrown board one tick: gravity, some drag, and its spin. */
 void cWipeoutMotion::stepThrownBoard()
 {
-    if (mUseRootPoseOverride == 0) {
+    if (mUseRootPoseOverride == 0)
         return;
-    }
-    float dt = mTimeScale * (1.0f / 60.0f);
-    t4Vector tmp;
-    Vec4ScaleOutCopy(tmp, BoardVelocity, dt);
-    mRootPoseOverridePos += tmp;
-    t4Vector v2;
-    v2.x = BoardVelocity.x * -0.2f;
-    v2.y = BoardVelocity.y * -0.2f;
-    v2.z = -1800.0f;
-    v2.w = 0.0f;
-    Vec4ScaleOutCopy(tmp, v2, dt);
-    BoardVelocity += tmp;
-    float len = Vec4Length(BoardVelocity);
-    if (kph2cps(120.0f) < len) {
-        BoardVelocity *= kph2cps(120.0f) / len;
-    }
+    float dt = mTimeScale * kUpdateTime;
+    mRootPoseOverridePos += BoardVelocity * dt;
+
+    const float kAirDamp = -0.2f;
+    BoardVelocity += t4Vector(BoardVelocity.x * kAirDamp, BoardVelocity.y * kAirDamp, kWipeoutGravity, 0.0f) * dt;
+    float speed = Vec4Length(BoardVelocity);
+    if (kTerminalVelocity < speed)
+        BoardVelocity *= kTerminalVelocity / speed;
+
     BoardAngVelocity *= 1.0f - dt * 0.5f;
-    vu0QuatDeriv_6F30(v2, mRootPoseOverrideRot, BoardAngVelocity);
-    Vec4ScaleOutCopy(tmp, v2, dt);
-    cRider* r = this;
-    r->mRootPoseOverrideRot.x += tmp.x;
-    r->mRootPoseOverrideRot.y += tmp.y;
-    r->mRootPoseOverrideRot.z += tmp.z;
-    r->mRootPoseOverrideRot.w += tmp.w;
+    t4Vector turn = dt * quatDeriv(mRootPoseOverrideRot, BoardAngVelocity);
+    tQuaternion& rot = getBoardOrientation().Q;
+    rot.x += turn.x;
+    rot.y += turn.y;
+    rot.z += turn.z;
+    rot.w += turn.w;
     Vec4NormalizeInPlace(mRootPoseOverrideRot);
 }
 #endif
@@ -356,103 +221,60 @@ void cWipeoutMotion::stepThrownBoard()
 //100%
 INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_resolveThrownBoard);
 #ifdef SKIP_ASM
-extern "C" void cWipeoutMotion_updateBoardSphereTree(cWipeoutMotion* self);
-
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4Vector vu0Scale_137138(const t4Vector& v, const float& s)
-{
-#if EE_INLINE_ASM
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-#else
-    t4Vector r;
-    r.x = v.x * s;
-    r.y = v.y * s;
-    r.z = v.z * s;
-    r.w = v.w * s;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-/**
- * Collides the thrown board with the world and bounces or stops it.
- *
- * Only while mUseRootPoseOverride is set. Updates BoardSphereTree (cWipeoutMotion_updateBoardSphereTree), builds a
- * cWorldRider probe from it, stores its segment in BoardIntersectBox and tests it against SSXApp->Game->BXNash
- * (cBXNash_terrainIntersect1). On a hit it pushes mRootPoseOverridePos, the sphere tree and the box out along the hit normal by 1.1
- * x the depth. A fast impact (normal speed 555.6 or more) or a steep surface (normal.z below 0.8) bounces the board:
- * BoardVelocity gains (v + max(v / 2, 27.8)) along the normal, the hit object's owner (virtual slot 43) gets the
- * impulse scaled by -0.05 x SSXApp + 0x10, BoardAngVelocity is damped by 0.85 and, under 4 pi rad/s, gets a random
- * 45-180 degree spin. Otherwise the owner gets the board velocity scaled by 0.05 x SSXApp + 0x10 and both board
- * velocities are zeroed. The probe is destroyed at the end. cWipeoutMotion_resolve calls it without arguments; self
- * still arrives in a0.
- *
- */
+/** Collides the thrown board with the world: a hard hit or a steep surface bounces it, the rest lets it lie. */
 void cWipeoutMotion::resolveThrownBoard()
 {
-    cWipeoutMotion* self = this;
-    if (self->mUseRootPoseOverride == 0)
+    if (mUseRootPoseOverride == 0)
         return;
-    self->updateBoardSphereTree();
-    tIntersectInfo hit;
-    cWorldRider sph(self->BoardSphereTree, true);
-    tBoundBox seg;
-    seg.MinPoint = sph.boxMin;
-    seg.MaxPoint = sph.boxMax;
-    self->BoardIntersectBox = seg;
-    float d = SSXApp->Game->BXNash->terrainIntersect1(sph, hit, 0);
-    if (d < 0.0f) {
+    updateBoardSphereTree();
+    tIntersectInfo ti;
+    cWorldRider w(BoardSphereTree, true);
+    tBoundBox box;
+    box.MinPoint = w.boxMin;
+    box.MaxPoint = w.boxMax;
+    BoardIntersectBox = box;
+    float param = SSXApp->Game->BXNash->terrainIntersect1(w, ti, 0);
+    if (param < 0.0f)
         return;
-    }
-    t4Vector push = vu0Scale_137138(vu0Scale_137138(hit.Inorm, 1.1f), d);
-    self->mRootPoseOverridePos += push;
-    self->BoardSphereTree->ApplyOffset(push);
-    // The binary copies the segment back into the local before moving it (the copy is never read).
-    seg = self->BoardIntersectBox;
-    self->BoardIntersectBox.MinPoint += push;
-    self->BoardIntersectBox.MaxPoint += push;
-    float v = Vec4Dot(vu0Scale_137138(hit.Inorm, -1.0f), self->BoardVelocity);
-    if (kph2cps(20.0f) <= v || hit.Inorm.z < 0.8f) {
-        float k = v * 0.5f;
-        if (k < kph2cps(1.0f))
-            k = kph2cps(1.0f);
-        t4Vector impulse = vu0Scale_137138(hit.Inorm, v + k);
-        self->BoardVelocity += impulse;
-        if (hit.Inst != 0) {
-            cInstanceNode* o = hit.Inst->m_pActiveNode;
-            if (o != 0) {
-                o->applyForce(hit, vu0Scale_137138(impulse, (float)SSXApp->TimerHz * -0.05f));
-            }
+
+    t4Vector offset = ti.Inorm * 1.1f * param;
+    mRootPoseOverridePos += offset;
+    BoardSphereTree->ApplyOffset(offset);
+    box = BoardIntersectBox; // not used again; retail does it
+    BoardIntersectBox.MinPoint += offset;
+    BoardIntersectBox.MaxPoint += offset;
+
+    float normVel = Vec4Dot(ti.Inorm * -1.0f, BoardVelocity);
+    const float kMassFactor = 0.05f; // of the board's push on what it hits
+    if (kph2cps(20.0f) <= normVel || ti.Inorm.z < 0.8f) {
+        const float kElasticity = 0.5f;
+        float newNormVel = normVel * kElasticity < kph2cps(1.0f) ? kph2cps(1.0f) : normVel * kElasticity;
+        t4Vector impulse = ti.Inorm * (normVel + newNormVel);
+        BoardVelocity += impulse;
+        if (ti.Inst != 0) {
+            cInstanceNode* activeNode = ti.Inst->m_pActiveNode;
+            if (activeNode != 0)
+                activeNode->applyForce(ti, impulse * ((float)SSXApp->TimerHz * -kMassFactor));
         }
-        self->BoardAngVelocity *= 0.85f;
-        if (Vec4Length(self->BoardAngVelocity) < deg2rad(720.0f)) {
-            float pitch = AIrandf(-1.5707964f, 1.5707964f);
-            float yaw = AIrandf(-3.1415927f, 3.1415927f);
-            float sp, cp, sy, cy;
-            fSinCos(pitch, sp, cp);
-            fSinCos(yaw, sy, cy);
-            float deg = AIrandf(45.0f, 180.0f);
-            self->BoardAngVelocity += vu0Scale_137138(t4Vector(cp * sy, cp * cy, sp, 0.0f), deg2rad(deg));
+        BoardAngVelocity *= 0.85f;
+        if (Vec4Length(BoardAngVelocity) < deg2rad(720.0f)) {
+            // Spin it up again, about any axis.
+            float phi = AIrandf(-1.5707964f, 1.5707964f);
+            float theta = AIrandf(-3.1415927f, 3.1415927f);
+            float ps, pc, ts, tc;
+            fSinCos(phi, ps, pc);
+            fSinCos(theta, ts, tc);
+            float angMag = AIrandf(45.0f, 180.0f);
+            BoardAngVelocity += t4Vector(pc * ts, pc * tc, ps, 0.0f) * deg2rad(angMag);
         }
     } else {
-        if (hit.Inst != 0) {
-            cInstanceNode* o = hit.Inst->m_pActiveNode;
-            if (o != 0) {
-                o->applyForce(hit, vu0Scale_137138(self->BoardVelocity, (float)SSXApp->TimerHz * 0.05f));
-            }
+        if (ti.Inst != 0) {
+            cInstanceNode* activeNode = ti.Inst->m_pActiveNode;
+            if (activeNode != 0)
+                activeNode->applyForce(ti, BoardVelocity * ((float)SSXApp->TimerHz * kMassFactor));
         }
-        self->BoardVelocity = t4vect_Zero;
-        self->BoardAngVelocity = t4vect_Zero;
+        BoardVelocity = t4vect_Zero;
+        BoardAngVelocity = t4vect_Zero;
     }
 }
 #endif
@@ -460,81 +282,53 @@ void cWipeoutMotion::resolveThrownBoard()
 //100%
 INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_updateBoardSphereTree);
 #ifdef SKIP_ASM
-struct sRadii_7550 {
-    float r[4];
-};
-extern const sRadii_7550 D_00458220;
-
-
-static inline t4Vector xAxis_7550(const sAnimModelBone* b)
+/** The x axis of the space a rotation turns into. */
+static inline t4Vector xAxis(const t4Vector& q)
 {
-    return t4Vector(1.0f - 2.0f * (b->rot.y * b->rot.y + b->rot.z * b->rot.z),
-                        2.0f * (b->rot.x * b->rot.y + b->rot.w * b->rot.z),
-                        2.0f * (b->rot.x * b->rot.z - b->rot.w * b->rot.y),
-                        0.0f);
+    return t4Vector(1.0f - 2.0f * (q.y * q.y + q.z * q.z), 2.0f * (q.x * q.y + q.w * q.z),
+                        2.0f * (q.x * q.z - q.w * q.y), 0.0f);
 }
 
-/**
- * Rebuilds the wiping-out rider's board collision spheres along the board bone.
- *
- * Takes the rider's mAnimModel bone mBoneBoardChild (+0x8A4) and the model's scale (+0x140), and places four sphere
- * centres along the bone's x axis at +70, +30, -30 and -70 scaled units from the bone position, with radii from
- * D_00458220. cRiderSphereTree_Update then refits BoardSphereTree around them, centred on the bone with radius scale * 90.
- */
+struct tBoardSphereRadii {
+    float r[4];
+};
+extern const tBoardSphereRadii kBoardSphereRadii; // 20 each
+
+/** Lays four spheres along the board's length. */
 void cWipeoutMotion::updateBoardSphereTree()
 {
-    t4Vector pts[4];
-    sRadii_7550 radii = D_00458220;
-    cRider* rider = this;
-    cAnimModel* model = rider->mAnimModel;
-    sAnimModelBone* bone = &(model->bones)[rider->mBoneBoardChild];
-    float modelScale = model->ScaleVect.x;
-    t4Vector boardAxis = xAxis_7550(bone) * modelScale;
-    pts[0] = bone->pos + boardAxis * 70.0f;
-    pts[1] = bone->pos + boardAxis * 30.0f;
-    pts[2] = bone->pos - boardAxis * 30.0f;
-    pts[3] = bone->pos - boardAxis * 70.0f;
-    BoardSphereTree->Update(4, pts, radii.r, bone->pos, mAnimModel->ScaleVect.x * 90.0f);
+    t4Vector sphCen[4];
+    tBoardSphereRadii sphRad = kBoardSphereRadii;
+    const sAnimModelBone& boardPose = mAnimModel->bones[mBoneBoardChild];
+    const t4Vector& boardCen = boardPose.pos;
+    float myScale = mAnimModel->ScaleVect.x;
+    t4Vector boardLen = xAxis(boardPose.rot) * myScale;
+    sphCen[0] = boardCen + boardLen * 70.0f;
+    sphCen[1] = boardCen + boardLen * 30.0f;
+    sphCen[2] = boardCen - boardLen * 30.0f;
+    sphCen[3] = boardCen - boardLen * 70.0f;
+    BoardSphereTree->Update(4, sphCen, sphRad.r, boardCen, mAnimModel->ScaleVect.x * 90.0f);
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_stepAirMotion);
 #ifdef SKIP_ASM
-/**
- * Moves the wiped-out rider through the air one tick with the air predictor.
- *
- * Runs cAirPredictor_updateFlightPath on mAirPredictor with mPosition, mVelocity and dt = mTimeScale / 60. Once the
- * predictor's SimState (+0xAC) is kSS_SimDone or kSS_SimCheckObjectsDone (landing found) it turns the rider toward the
- * landing (cRider_alignRiderAxis with the landing normal and velocity, a rate of mTimeScale over the remaining air
- * time, or x 60 when under one tick, and mTimeScale x 6.63). RiderAngVelocity is damped by 1 - 1.5 dt and the
- * orientation updated (cRider_updateOrientationImplicit).
- *
- */
+/** Tumbles one tick along the predicted path, turning to lie the way it will land. */
 void cWipeoutMotion::stepAirMotion()
 {
-    cRider* rider = this;
-    float dt = rider->mTimeScale * (1.0f / 60.0f);
-    rider->mAirPredictor->updateFlightPath(dt, rider->mPosition, rider->mVelocity);
-    int st = mAirPredictor->SimState;
-    int ok = 0;
-    if (st == cAirPredictor::kSS_SimDone || st == cAirPredictor::kSS_SimCheckObjectsDone) ok = 1;
-    if (ok)
-    {
-        cRider* airRider = this;
-        cAirPredictor* ap = airRider->mAirPredictor;
-        float timeLeft = ap->TotalAirTime - ap->CurAirTime;
-        float x = airRider->mTimeScale;
-        if (timeLeft >= 1.0f / 60.0f)
-            x /= timeLeft;
-        else
-            x *= 59.999996f;
-        cRider* alignRider = this;
-        float k = deg2rad(380.0f);
-        alignRider->alignRiderAxis(alignRider->mAirPredictor->GuessLandNormal,
-                                   alignRider->mAirPredictor->GuessLandVelocity, x, alignRider->mTimeScale * k);
+    float dt = mTimeScale * kUpdateTime;
+    mAirPredictor->updateFlightPath(dt, mPosition, mVelocity);
+    if (mAirPredictor->isSimDone()) {
+        float timeLeft = mAirPredictor->getAirTimeLeft();
+        float timeScale = mTimeScale;
+        float rateFactor = timeLeft >= kUpdateTime ? timeScale / timeLeft : timeScale * (1.0f / kUpdateTime);
+        float maxRate = deg2rad(380.0f);
+        alignRiderAxis(mAirPredictor->getLandNormal(), mAirPredictor->getLandVelocity(), rateFactor,
+                       mTimeScale * maxRate);
     }
-    RiderAngVelocity *= 1.0f - dt * 1.5f;
+    const float kAirAngVelDamp = 1.5f;
+    RiderAngVelocity *= 1.0f - dt * kAirAngVelDamp;
     updateOrientationImplicit();
 }
 #endif
@@ -542,401 +336,250 @@ void cWipeoutMotion::stepAirMotion()
 //100%
 INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_resolveAirMotion);
 #ifdef SKIP_ASM
-extern "C" float cWipeoutMotion_intersectGround(cWipeoutMotion* self, tIntersectInfo* hit, t4Vector* dir);
-// PORT: the project names these __FPv (one void* param); this caller passes more.
-void cAirPredictor_land_137860(void* ap, void* pos, void* vel) __asm__("cAirPredictor_land__FPv");
-
-static inline bool isHuman_137860(cRider* rider)
-{
-    return rider->isHuman();
-}
-
-
 /**
- * Resolves a wiping-out rider in the air against the world: lands it on usable ground, otherwise pushes it out and
- * relaunches it.
- *
- * Builds a cWorldRider query from the rider's sphere tree (low detail for a computer rider) and intersects
- * it with the rider's overlap list (cOverlapList_terrainIntersect1, mWallHint). On a hit, cWipeoutMotion_intersectGround (On Tour intersectGround) checks
- * the ground below; if that is solid enough (>= 0.4), the rider is not moving away from it and is within 10 of it, the
- * rider lands: cAirPredictor_land (On Tour cAirPredictor::land), the impact effect (cRiderHandler_recordSprayBurst), the handler's landed
- * flag and velocity (+0x314/+0x320), the ground normal, surface, contact point and height, the velocity loses its
- * into-ground part (passed to a hit object's vtable slot 43 scaled by the frame rate), any penetration is pushed out
- * (cRider_moveFromCollision) and the wipeout state (+0x0) becomes 0 (ground).
- *
- * Otherwise the rider is pushed out by 1.1 x the depth along the hit normal, loses its into-wall velocity when the wall
- * is not ground-like (normals differ by more than ~25 degrees), and cAirPredictor_startLaunchIntoAir relaunches it with
- * gravity 3333.33. Always ends with the bound box, object and opponent collision checks.
- *
+ * What the tumbling rider hits in the air. Ground near the feet is a landing: the wipeout goes on there. Anything else
+ * pushes the rider out, and the flight is predicted anew from there.
  */
 void cWipeoutMotion::resolveAirMotion()
 {
-    tIntersectInfo hitA;
-    cRider* rider = this;
-    cWorldRider sph(rider->mSphereTree, !isHuman_137860(rider));
-    tIntersectInfo hitB;
-    float depth = mOverlapList->terrainIntersect1(sph, hitA, mWallHint);
-    if (depth >= 0.0f)
-    {
-        float groundParam = intersectGround(*(tIntersectInfo*)((char*)&hitB), hitA.Inorm);
-        float vn = 0.0f;
+    tIntersectInfo sti;
+    cWorldRider w(mSphereTree, !isHuman());
+    tIntersectInfo ti;
+    float sparam = mOverlapList->terrainIntersect1(w, sti, mWallHint);
+    if (sparam >= 0.0f) {
+        const float kWipeoutSurfaceAirHeight = 10.0f;
+        float param = intersectGround(ti, sti.Inorm);
+        float normSpeed = 0.0f;
         float height = 0.0f;
-        if (groundParam >= 0.4f)
-        {
-            vn = Vec4Dot(mVelocity, hitB.Inorm);
-            height = Vec4Dot(mPosition - hitB.Ipos, hitB.Inorm);
+        if (param >= 0.4f) {
+            normSpeed = Vec4Dot(mVelocity, ti.Inorm);
+            height = Vec4Dot(mPosition - ti.Ipos, ti.Inorm);
         }
-        if (groundParam >= 0.4f && vn <= 0.0f && height <= 10.0f)
-        {
-            cAirPredictor_land_137860(mAirPredictor, &mPosition, &mVelocity);
-            mRiderHandler->recordSprayBurst(&hitB, &hitB.Inorm, hitB.Stype, vn);
-            cRider* landedRider = this;
-            cRiderHandler* hd = landedRider->mRiderHandler;
-            hd->IsNewImpact = 1;
-            hd->LatestImpact = landedRider->mVelocity;
-            GroundVelocity = hitB.Ivel;
-            mGroundNormal = hitB.Inorm;
-            mSurfaceType = hitB.Stype;
-            mGroundContactPoint = hitB.Ipos;
-            SnowOffset = Vec4Dot(mPosition - hitB.Ipos, mGroundNormal);
-            t4Vector impulse = mGroundNormal * -vn;
+        if (param >= 0.4f && normSpeed <= 0.0f && height <= kWipeoutSurfaceAirHeight) {
+            mAirPredictor->land(mPosition, mVelocity);
+            mRiderHandler->recordSprayBurst(&ti.Ipos, &ti.Inorm, ti.Stype, normSpeed);
+            mRiderHandler->impact(mVelocity);
+            GroundVelocity = ti.Ivel;
+            mGroundNormal = ti.Inorm;
+            mSurfaceType = ti.Stype;
+            mGroundContactPoint = ti.Ipos;
+            SnowOffset = Vec4Dot(mPosition - ti.Ipos, mGroundNormal);
+            t4Vector impulse = mGroundNormal * -normSpeed;
             mVelocity += impulse;
-            if (hitB.Inst != 0)
-            {
-                cInstanceNode* hitOwner = hitB.Inst->m_pActiveNode;
-                if (((char*)hitOwner) != 0)
-                {
-                    hitOwner->applyForce(hitB, impulse * -1.0f * (float)SSXApp->TimerHz);
-                }
+            if (ti.Inst != 0) {
+                cInstanceNode* activeNode = ti.Inst->m_pActiveNode;
+                if (activeNode != 0)
+                    activeNode->applyForce(ti, impulse * -1.0f * (float)SSXApp->TimerHz);
             }
-            float pen = Vec4Dot(mPosition - hitB.Ipos, hitB.Inorm);
-            if (pen < 0.0f)
-            {
-                moveFromCollision(hitB.Inorm * -pen);
-            }
+            float depth = Vec4Dot(mPosition - ti.Ipos, ti.Inorm);
+            if (depth < 0.0f)
+                moveFromCollision(ti.Inorm * -depth);
             WipeoutMotionState = kWMS_Ground;
-        }
-        else
-        {
-            t4Vector push = hitA.Inorm * 1.1f * depth;
-            moveFromCollision(push);
-            if (groundParam < 0.0f || Vec4Dot(hitB.Inorm, hitA.Inorm) < 0.9f)
-            {
-                float normSpeed = Vec4Dot(hitA.Inorm, mVelocity);
+        } else {
+            t4Vector offset = sti.Inorm * 1.1f * sparam;
+            moveFromCollision(offset);
+            if (param < 0.0f || Vec4Dot(ti.Inorm, sti.Inorm) < 0.9f) {
+                float normSpeed = Vec4Dot(sti.Inorm, mVelocity);
                 if (normSpeed < 0.0f)
-                {
-                    mVelocity -= hitA.Inorm * normSpeed;
-                }
+                    mVelocity -= sti.Inorm * normSpeed;
             }
-            mAirPredictor->startLaunchIntoAir(mPosition, mVelocity, kph2cps(120.0f));
+            mAirPredictor->startLaunchIntoAir(mPosition, mVelocity, kTerminalVelocity);
         }
     }
-    cRider_updateBoundBox(static_cast<cRider*>(this), 0);
-    cRider_checkObjectCollisions(static_cast<cRider*>(this), 0);
+    updateBoundBox(0);
+    checkObjectCollisions(0);
     checkOpponentCollisions();
 }
-
 #endif
 
 //100%
 INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_stepGroundMotion);
 #ifdef SKIP_ASM
-// A point of a piecewise-linear curve.
-struct sCurvePt_137D18 { float x, y; };
-
-
-
-static inline float lerp_137D18(const sCurvePt_137D18& a, const sCurvePt_137D18& b, float x)
-{
-    float y0 = a.y;
-    x -= a.x;
-    return y0 + (b.y - y0) * x / (b.x - a.x);
-}
-
-static inline float curve_137D18(const tSurfData* c, float x)
-{
-    if (((sCurvePt_137D18*)&c->SlipFriction[0][0])[1].x < x)
-    {
-        if (((sCurvePt_137D18*)&c->SlipFriction[0][0])[2].x < x)
-        {
-            if (((sCurvePt_137D18*)&c->SlipFriction[0][0])[3].x < x)
-                return ((sCurvePt_137D18*)&c->SlipFriction[0][0])[3].y;
-            return lerp_137D18(((sCurvePt_137D18*)&c->SlipFriction[0][0])[2], ((sCurvePt_137D18*)&c->SlipFriction[0][0])[3], x);
-        }
-        return lerp_137D18(((sCurvePt_137D18*)&c->SlipFriction[0][0])[1], ((sCurvePt_137D18*)&c->SlipFriction[0][0])[2], x);
-    }
-    if (x < ((sCurvePt_137D18*)&c->SlipFriction[0][0])[0].x)
-        return ((sCurvePt_137D18*)&c->SlipFriction[0][0])[0].y;
-    return lerp_137D18(((sCurvePt_137D18*)&c->SlipFriction[0][0])[0], ((sCurvePt_137D18*)&c->SlipFriction[0][0])[1], x);
-}
-
-static inline float clamp_137D18(float v, float lo, float hi)
-{
-    return lo <= v ? MinOf(v, hi) : lo;
-}
-
-static inline tSurfData* materials_137D18()
-{
-    return (tSurfData*)SSXApp->Game->SurfPropCache;
-}
-
-static inline short triFlags_137D18(char* t)
-{
-    return *(short*)(t + 0xA);
-}
-
-static inline t4Vector getFront_137D18(cRider* rider)
-{
-    return rider->mMatrix.row[1];
-}
-
-
-/**
- * Moves the wiped-out rider along the ground one tick: sliding friction, gravity, landing on and leaving the surface.
- *
- * RiderAngVelocity's length eases toward the speed x 0.0125. Friction comes from the surface material's curve
- * (SurfPropCache entry for mSurfaceType, its four points at +0x90) at the tangential speed relative to the ground
- * (GroundVelocity), x 3 + 1.5; slow slides (under 1111) during the root pose override or anim categories kANCAT_WSlide
- * / kANCAT_WSlideNoBoard blend toward 40. It is scaled by mGroundNormal.z + 0.3 (clamped 0-1) and capped at 1 / dt.
- * Position and velocity are integrated with gravity -1800 and the speed capped at 3333.3, and the rider is aligned to
- * the ground (cRider_alignRiderAxis). cWipeoutMotion_intersectGround then probes the ground: a hit updates
- * GroundVelocity, mGroundNormal, mSurfaceType, mGroundContactPoint and unk_454; sinking deeper than the material limit
- * (mAnimModel unk_140.x x material +0x18) pushes the rider out and cancels the inward velocity, a shallower dip springs
- * it back, both spawning the impact effect (cRiderHandler_recordSprayBurst); more than 10 above it launches the rider
- * (cAirPredictor_startLaunchIntoAir, ForceNaturalAir (+0x4) = 1), as does a miss. The hit object's owner (virtual slot
- * 43) gets the velocity change, and a material with +0x44 set or a triangle with flag 2 forces a reset
- * (cRider_checkForReset with 0, 1).
- *
- * @param self  the cWipeoutMotion
- */
-// Wipeout tumble: damps the spin, slides along the ground with surface friction, then re-probes the ground.
+/** Slides the fallen rider one tick over the ground: friction, gravity, and the ground at the new place. */
 void cWipeoutMotion::stepGroundMotion()
 {
-    float len = Vec4Length(RiderAngVelocity);
-    float vl = Vec4Length(mVelocity) * 0.0125f;
-    float dt = mTimeScale * (1.0f / 60.0f);
-    float nl = len + (vl - len) * 5.0f * dt;
-    if (0.001f < len)
-        RiderAngVelocity *= nl / len;
-    tSurfData* mat = &materials_137D18()[mSurfaceType];
+    // The tumbling follows the speed, as a wheel of 80 cm radius would.
+    const float kGroundAngVelDamp = 5.0f;
+    float curAngVel = Vec4Length(RiderAngVelocity);
+    float idealAngVel = Vec4Length(mVelocity) * 0.0125f;
+    float dt = mTimeScale * kUpdateTime;
+    float newAngVel = curAngVel + (idealAngVel - curAngVel) * kGroundAngVelDamp * dt;
+    if (0.001f < curAngVel)
+        RiderAngVelocity *= newAngVel / curAngVel;
+
+    // More friction than the board has; a slow slide stops soon, and a wall hardly brakes.
+    const tSurfData* snow = SSXApp->Game->SurfPropCache->getSurfData(mSurfaceType);
     t4Vector netVelocity = mVelocity - GroundVelocity;
-    float vn = Vec4Dot(netVelocity, mGroundNormal);
-    t4Vector n = vn * mGroundNormal;
-    t4Vector tang = netVelocity - n;
-    float tl = Vec4Length(tang);
-    float fric = curve_137D18(mat, tl * 0.036f) * 3.0f + 1.5f;
-    if (tl < kph2cps(40.0f)
+    t4Vector vnorm = mGroundNormal * Vec4Dot(netVelocity, mGroundNormal);
+    t4Vector vperp = netVelocity - vnorm;
+    float vperplen = Vec4Length(vperp);
+    float wipeoutfriction = cfmGraphEval(snow->SlipFriction, cps2kph(vperplen)) * 3.0f + 1.5f;
+    if (vperplen < kph2cps(40.0f)
         && (mUseRootPoseOverride != 0
-            || mRiderAnim->getCurrentAnimCategory(2) == kANCAT_WSlide
-            || mRiderAnim->getCurrentAnimCategory(2) == kANCAT_WSlideNoBoard)) {
-        float slowBlend = 1.0f - tl * 0.00090000004f;
-        slowBlend *= slowBlend;
-        slowBlend *= slowBlend;
-        fric = slowBlend * 40.0f + (1.0f - slowBlend) * fric;
+            || mRiderAnim->getCurrentAnimCategory(kSEQR_Body) == kANCAT_WSlide
+            || mRiderAnim->getCurrentAnimCategory(kSEQR_Body) == kANCAT_WSlideNoBoard)) {
+        float factor = 1.0f - vperplen * (1.0f / kph2cps(40.0f));
+        factor *= factor;
+        factor *= factor;
+        wipeoutfriction = factor * 40.0f + (1.0f - factor) * wipeoutfriction;
     }
-    fric *= clamp_137D18(mGroundNormal.z + 0.3f, 0.0f, 1.0f);
-    if (1.0f / dt < fric)
-        fric = 1.0f / dt;
-    t4Vector grav = -1800.0f * t4vect_ZAxis;
-    t4Vector drag = -fric * tang;
-    t4Vector acc = grav + drag;
-    mPosition += dt * mVelocity;
-    mVelocity += dt * acc;
-    float sp = Vec4Length(mVelocity);
-    if (kph2cps(120.0f) < sp)
-        mVelocity *= kph2cps(120.0f) / sp;
-    t4Vector dir = Vec4Normalize(getFront_137D18(this) + 0.0036000002f * mVelocity);
-    static_cast<cRider*>(this)->alignRiderAxis(mGroundNormal, dir, mTimeScale * 2.0f,
-                                               mTimeScale * deg2rad(380.0f));
-    tIntersectInfo hit;
-    float groundParam = intersectGround(*(tIntersectInfo*)((char*)&hit), mGroundNormal);
-    if (0.0f <= groundParam) {
-        GroundVelocity = hit.Ivel;
-        mGroundNormal = hit.Inorm;
-        mSurfaceType = hit.Stype;
-        mGroundContactPoint = hit.Ipos;
-        SnowOffset = Vec4Dot(mPosition - hit.Ipos, mGroundNormal);
-        float lim = mAnimModel->ScaleVect.x * mat->PowderDepth3G;
-        float pen = Vec4Dot(mPosition - hit.Ipos, hit.Inorm);
-        if (pen < -lim) {
-            float spd = Vec4Length(hit.Ivel);
-            float vn2 = Vec4Dot(mVelocity, hit.Inorm);
-            if (vn2 < 0.0f)
-                mVelocity -= vn2 * hit.Inorm;
-            mPosition -= (pen + lim) * hit.Inorm;
-            mRiderHandler->recordSprayBurst(&hit, &hit.Inorm, hit.Stype, spd);
-        } else if (pen < 0.0f) {
-            float spd = Vec4Length(mVelocity);
-            mVelocity += dt * (pen * -2700.0f / lim - Vec4Dot(mVelocity, mGroundNormal)) * mGroundNormal;
-            mRiderHandler->recordSprayBurst(&hit, &hit.Inorm, hit.Stype, spd);
-        } else if (10.0f < pen) {
-            float vn3 = Vec4Dot(mVelocity, mGroundNormal);
-            if (vn3 < 0.0f)
-                mVelocity -= vn3 * mGroundNormal;
-            mAirPredictor->startLaunchIntoAir(mPosition, mVelocity, kph2cps(120.0f));
+    wipeoutfriction *= bracket(0.0f, mGroundNormal.z + 0.3f, 1.0f);
+    if (1.0f / dt < wipeoutfriction)
+        wipeoutfriction = 1.0f / dt;
+
+    t4Vector Fgrav = t4vect_ZAxis * kWipeoutGravity;
+    t4Vector Ffric = vperp * -wipeoutfriction;
+    t4Vector F = Fgrav + Ffric;
+    mPosition += mVelocity * dt;
+    mVelocity += F * dt;
+    float speed = Vec4Length(mVelocity);
+    if (kTerminalVelocity < speed)
+        mVelocity *= kTerminalVelocity / speed;
+    t4Vector wantfront = Vec4Normalize(getFront() + mVelocity * 0.0036000002f);
+    alignRiderAxis(mGroundNormal, wantfront, mTimeScale * 2.0f, mTimeScale * deg2rad(380.0f));
+
+    tIntersectInfo ti;
+    float param = intersectGround(ti, mGroundNormal);
+    if (0.0f <= param) {
+        GroundVelocity = ti.Ivel;
+        mGroundNormal = ti.Inorm;
+        mSurfaceType = ti.Stype;
+        mGroundContactPoint = ti.Ipos;
+        SnowOffset = Vec4Dot(mPosition - ti.Ipos, mGroundNormal);
+        float depth3g = mAnimModel->ScaleVect.x * snow->PowderDepth3G;
+        float depth = Vec4Dot(mPosition - ti.Ipos, ti.Inorm);
+        if (depth < -depth3g) {
+            float speed = Vec4Length(ti.Ivel);
+            float normSpeed = Vec4Dot(mVelocity, ti.Inorm);
+            if (normSpeed < 0.0f)
+                mVelocity -= ti.Inorm * normSpeed;
+            mPosition -= ti.Inorm * (depth + depth3g);
+            mRiderHandler->recordSprayBurst(&ti.Ipos, &ti.Inorm, ti.Stype, speed);
+        } else if (depth < 0.0f) {
+            float speed = Vec4Length(mVelocity);
+            float force = depth * -2700.0f / depth3g - Vec4Dot(mVelocity, mGroundNormal);
+            mVelocity += mGroundNormal * (dt * force);
+            mRiderHandler->recordSprayBurst(&ti.Ipos, &ti.Inorm, ti.Stype, speed);
+        } else if (10.0f < depth) {
+            float normSpeed = Vec4Dot(mVelocity, mGroundNormal);
+            if (normSpeed < 0.0f)
+                mVelocity -= mGroundNormal * normSpeed;
+            mAirPredictor->startLaunchIntoAir(mPosition, mVelocity, kTerminalVelocity);
             ForceNaturalAir = 1;
         }
-        if (hit.Inst != 0) {
-            cInstanceNode* hitOwner = hit.Inst->m_pActiveNode;
-            if (hitOwner != 0) {
-                hitOwner->applyForce(hit, (netVelocity - mVelocity + GroundVelocity) / dt);
-            }
+        if (ti.Inst != 0) {
+            cInstanceNode* activeNode = ti.Inst->m_pActiveNode;
+            if (activeNode != 0)
+                activeNode->applyForce(ti, (netVelocity - mVelocity + GroundVelocity) / dt);
         }
-        tSurfData* ground = &materials_137D18()[hit.Stype];
-        if (ground->IsResetSurface != 0 || (hit.Patch != 0 && (triFlags_137D18(((char*)hit.Patch)) & 2)))
-            checkForReset(0, eAR_ResetSurface);
+        const tSurfData* ground = SSXApp->Game->SurfPropCache->getSurfData(ti.Stype);
+        if (ground->IsResetSurface != 0
+            || (ti.Patch != 0 && tIntersectInfo::isPatchResetSurface(ti.Patch->m_sSurfaceFlags)))
+            checkForReset(false, eAR_ResetSurface);
     } else {
-        mAirPredictor->startLaunchIntoAir(mPosition, mVelocity, kph2cps(120.0f));
+        mAirPredictor->startLaunchIntoAir(mPosition, mVelocity, kTerminalVelocity);
         ForceNaturalAir = 1;
     }
     updateOrientationImplicit();
 }
-
 #endif
 
 //100%
 INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_resolveGroundMotion);
 #ifdef SKIP_ASM
-static inline float clamp_138640(float v, float lo, float hi)
-{
-    return lo <= v ? MinOf(v, hi) : lo;
-}
-
-
-/**
- * Resolves a wiping-out rider sliding on the ground against walls and objects.
- *
- * Intersects the rider's sphere tree with its overlap list, rejecting along mGroundNormal. A hit that is not straight
- * into the ground (normal dot > -0.9999) has its normal flattened against the ground when facing down, notifies the hit
- * object (vtable slot 42), pushes the rider out by 1.1 x the depth (cRider_moveFromCollision) and, when moving into the wall
- * relative to the object's own velocity, bounces it back by that speed plus half of it clamped to 27.8..555.6 (1..20
- * kph).
- *
- * After the bound box, object and opponent collision checks, a pending flag (+0x4) switches the motion to state 1
- * (air), and a speed under 50 stops the rider.
- *
- */
+/** Pushes the sliding rider out of walls and bounces the speed off them; under 50 cm/s the slide is over. */
 void cWipeoutMotion::resolveGroundMotion()
 {
-    tIntersectInfo hit;
-    cWorldRider sph(mSphereTree, true);
-    sph.useRejectNormal = 1;
-    sph.rejectNormal = mGroundNormal;
-    float depth = mOverlapList->terrainIntersect1(sph, hit, mWallHint);
-    if (0.0f <= depth) {
-        float dot = Vec4Dot(mGroundNormal, hit.Inorm);
+    tIntersectInfo ti;
+    cWorldRider w(mSphereTree, true);
+    w.useRejectNormal = 1;
+    w.rejectNormal = mGroundNormal;
+    float param = mOverlapList->terrainIntersect1(w, ti, mWallHint);
+    if (0.0f <= param) {
+        float dot = Vec4Dot(mGroundNormal, ti.Inorm);
         if (-0.9999f < dot) {
             if (dot < 0.0f)
-                hit.Inorm = Vec4Normalize(hit.Inorm - mGroundNormal * dot);
-            if (hit.Inst != 0) {
-                cInstanceNode* hitOwner = hit.Inst->m_pActiveNode;
-                if (hitOwner != 0) {
-                    hitOwner->updateIntersectInfo(hit);
-                }
+                ti.Inorm = Vec4Normalize(ti.Inorm - mGroundNormal * dot);
+            if (ti.Inst != 0) {
+                cInstanceNode* activeNode = ti.Inst->m_pActiveNode;
+                if (activeNode != 0)
+                    activeNode->updateIntersectInfo(ti);
             }
-            t4Vector push = hit.Inorm * 1.1f * depth;
-            moveFromCollision(push);
-            t4Vector netVelocity = mVelocity - hit.Ivel;
-            float dot2 = Vec4Dot(hit.Inorm * -1.0f, netVelocity);
-            if (0.0f <= dot2) {
-                float k = clamp_138640(dot2 * 0.5f, kph2cps(1.0f), kph2cps(20.0f));
-                mVelocity += hit.Inorm * (dot2 + k);
+            t4Vector offset = ti.Inorm * 1.1f * param;
+            moveFromCollision(offset);
+            t4Vector netVelocity = mVelocity - ti.Ivel;
+            float normVel = Vec4Dot(ti.Inorm * -1.0f, netVelocity);
+            if (0.0f <= normVel) {
+                const float kWallElasticity = 0.5f;
+                float newNormVel = bracket(kph2cps(1.0f), normVel * kWallElasticity, kph2cps(20.0f));
+                mVelocity += ti.Inorm * (normVel + newNormVel);
             }
         }
     }
-    cRider_updateBoundBox(static_cast<cRider*>(this), 0);
-    cRider_checkObjectCollisions(static_cast<cRider*>(this), 0);
+    updateBoundBox(0);
+    checkObjectCollisions(0);
     checkOpponentCollisions();
     if (ForceNaturalAir != 0) {
         ForceNaturalAir = 0;
         WipeoutMotionState = kWMS_Air;
     }
-    if (Vec4Length(mVelocity) < 50.0f)
+    const float slowSpeed = 50.0f;
+    if (Vec4Length(mVelocity) < slowSpeed)
         mVelocity = t4vect_Zero;
 }
-
 #endif
 
 //100%
 INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_intersectGround);
 #ifdef SKIP_ASM
 /**
- * Probes the ground under the wiped-out rider along @p dir and records the patch it hits.
+ * The ground on a line of 2 m each way along groundNorm; takes over its patch and tells its object.
  *
- * Builds a capsule (cWorldLine_cWorldLine, radius 0.575) from mPosition - 200 x @p dir to mPosition + 200 x @p dir and tests it
- * against the rider's mOverlapList with mLineHint (cOverlapList_terrainIntersect1). On a hit with a patch object it stores the patch's
- * resource id (m_RID) in mGroundPolyId, the hit's u/v in PatchUV and the patch's m_sSurfaceFlags in SurfaceFlags
- * (else mGroundPolyId = -1), and calls the hit object's owner's updateIntersectInfo (virtual slot 42) with the hit.
- *
- * @param hit  receives the intersection
- * @param dir  the probe direction (the ground normal)
- * @return the hit distance, negative on a miss
+ * @return where on the line: 0.5 is the rider's position; negative without ground
  */
-float cWipeoutMotion::intersectGround(tIntersectInfo& hit, const t4Vector& dir)
+float cWipeoutMotion::intersectGround(tIntersectInfo& ti, const t4Vector& groundNorm)
 {
-    t4Vector* pt = &mPosition;
-    cWorldLine seg(*pt - dir * 200.0f, *pt + dir * 200.0f,
-                   0.575f, kIntPrecision_High);
-    cRider* probeRider = this;
-    float hitDist = probeRider->mOverlapList->terrainIntersect1(seg, hit, probeRider->mLineHint);
-    if (hitDist >= 0.0f)
-    {
-        tPatchRecord* patch = hit.Patch;
-        if (patch)
-        {
-            mGroundPolyId = patch->m_RID;
-            PatchUV.x = hit.u;
-            PatchUV.y = hit.v;
-            SurfaceFlags = hit.Patch->m_sSurfaceFlags;
-        }
-        else
-        {
+    const t4Vector& groundPos = mPosition;
+    const float kIntersectLineHalfLen = 200.0f;
+    cWorldLine line(groundPos - groundNorm * kIntersectLineHalfLen,
+                    groundPos + groundNorm * kIntersectLineHalfLen,
+                    0.575f, kIntPrecision_High);
+    float param = mOverlapList->terrainIntersect1(line, ti, mLineHint);
+    if (param >= 0.0f) {
+        if (ti.Patch) {
+            mGroundPolyId = ti.Patch->m_RID;
+            PatchUV.x = ti.u;
+            PatchUV.y = ti.v;
+            SurfaceFlags = ti.Patch->m_sSurfaceFlags;
+        } else {
             mGroundPolyId = 0xFFFFFFFF;
         }
-        tInstanceRecord* hitObj = hit.Inst;
-        if (hitObj)
-        {
-            cInstanceNode* hitOwner = hitObj->m_pActiveNode;
-            if (hitOwner)
-            {
-                hitOwner->updateIntersectInfo(hit);
-            }
+        if (ti.Inst) {
+            cInstanceNode* activeNode = ti.Inst->m_pActiveNode;
+            if (activeNode)
+                activeNode->updateIntersectInfo(ti);
         }
     }
-    return hitDist;
+    return param;
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_writeToReplayFrame);
 #ifdef SKIP_ASM
-/**
- * Saves the wipeout motion's state to a replay frame.
- *
- * Writes the first 0x40 bytes (WipeoutMotionState, ForceNaturalAir, BoardVelocity, BoardAngVelocity,
- * RiderAngVelocity) through the frame's write virtual (slot 1).
- *
- * @param obj  the replay frame pointer to write to (On Tour cReplayFramePtr*)
- */
-void cWipeoutMotion::writeToReplayFrame(cReplayFramePtr* obj)
+void cWipeoutMotion::writeToReplayFrame(cReplayFramePtr* data)
 {
-    obj->write((const char*)static_cast<cWipeoutMotionState*>(this), 0x40);
+    cWipeoutMotionState* r = this;
+    data->write((const char*)r, sizeof(cWipeoutMotionState));
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_readFromReplayFrame);
 #ifdef SKIP_ASM
-/**
- * Restores the wipeout motion's state from a replay frame.
- *
- * Reads the first 0x40 bytes (WipeoutMotionState, ForceNaturalAir, BoardVelocity, BoardAngVelocity,
- * RiderAngVelocity) through the frame's read virtual (slot 2).
- *
- * @param obj  the replay frame pointer to read from (On Tour cReplayFramePtr*)
- */
-void cWipeoutMotion::readFromReplayFrame(cReplayFramePtr* obj)
+void cWipeoutMotion::readFromReplayFrame(cReplayFramePtr* data)
 {
-    obj->read((char*)static_cast<cWipeoutMotionState*>(this), 0x40);
+    cWipeoutMotionState* r = this;
+    data->read((char*)r, sizeof(cWipeoutMotionState));
 }
 #endif

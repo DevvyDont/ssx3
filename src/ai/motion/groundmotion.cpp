@@ -2,47 +2,63 @@
 #include "minmax.h"
 #include "eefpu.h"
 #include "vu0.h"
-#include "pc_hook.h"
-#include "be/beintnewrace.h"
-#include "world/patchrecord.h"
-#include "intersect/worldrider.h"
-#include "util/surfprop.h"
-#include "object/instancenode.h"
-#include "ai/rideranim.h"
-#include "replay/playbackman.h"
-#include "replay/frameptr.h"
-#include "ai/ai.h"
-#include "ai/riderhandler.h"
-#include "sound/ssxaudio.h"
-#include "ai/computer.h"
-#include "ai/player.h"
-#include "main/game.h"
-#include "main/ssxapp.h"
-#include "intersect/worldline.h"
 #include "units.h"
-#include "be/be.h"
-#include "be/beintstat.h"
-#include "intersect/overlaplist.h"
-#include "wscript/wscriptman.h"
+#include "pc_hook.h"
+#include "ai/ai.h"
 #include "ai/motion/groundmotion.h"
 #include "ai/rider.h"
-#include "bx/cubicspline.h"
-#include "bx/mathconst.h"
-#include "bx/memory.h"
-#include "bx/ps2main.h"
-#include "sound/audiointerface.h"
+#include "ai/rideranim.h"
+#include "ai/riderhandler.h"
+#include "be/be.h"
+#include "be/beintnewrace.h"
+#include "be/beintstat.h"
+#include "bx/bxutil.h"
+#include "bx/cfmgraph.h"
 #include "bx/math3d.h"
-#include "placementnew.h"
+#include "bx/mathconst.h"
+#include "bx/ps2main.h"
+#include "intersect/overlaplist.h"
+#include "intersect/worldline.h"
+#include "intersect/worldrider.h"
+#include "main/game.h"
+#include "main/ssxapp.h"
+#include "main/updaterate.h"
+#include "object/instancenode.h"
+#include "replay/frameptr.h"
+#include "sound/audiointerface.h"
+#include "sound/ssxaudio.h"
+#include "util/surfprop.h"
+#include "world/patchrecord.h"
+
+// The tuning of the ride on snow. The names are On Tour's, the values retail's.
+
+// getBoostForce
+const float kSlowBoostScalar = 0.4999951f;         // boost and cruising speed off the race courses
+const float kAndrewMurphyBoostFactor = 0.1699713f; // push per unit of boost
+const float kTrickBoostPowerUp = 5.5f;             // the push of the boost power-up
+const float kBoostWarpLeanCancel = 0.92000002f;    // a lean above 1 minus this cancels the boost
+const float kBoostWarpWallSpeed = 1052.7748f;      // more push uphill
+const float kBoostWarpGroundSpeed = 2350.0f;
+const float kGetGoingBoostScalar = 1.0004451f;
+const float kPathBoostScalar = 1.0f;
+const float kTucBoost = 56.41298f;                 // push of a full crouch
+
+// getSlipForce
+const float kACC_SlipForceHi = 1.319414f;          // friction divided by up to this for a rider with full acceleration
+const float kBRK_StopForceHi = 1.4621869f;         // brakes times up to this for a rider with full braking
+const float kBrakePower = 3.0004208f;              // friction of full brakes
+const float kSlidingFriction = 999.96f;            // and their constant drag
+const float kUphillFriction = 0.5999583f;
+const float kFakieFrictionScalar = 1.1147289f;
+const float kImpassableFriction = 34.841446f;
+
+const float kBoostWarpDig = 4.0086374f;            // getDigForce: how much a boost weakens the edges
+const float kCrouchTurnRadius = 0.9955681f;        // step: how much a crouch widens a turn
+const float kBrakeStopSpeed = 500.02664f;          // step: the brakes hold the rider still below this speed
 
 //100%
 INCLUDE_ASM("ai/motion/groundmotion", cGroundMotion_cGroundMotion);
 #ifdef SKIP_ASM
-/**
- * Constructs the ground-motion part and clears the AI ticks.
- *
- * In a complete object the cRider virtual base (at +0x20) is built first. Then it zeroes AITickOnGainFocus,
- * AITickOnLoseFocus and the rider's ChatterMag (the board chatter value).
- */
 cGroundMotion::cGroundMotion()
 {
     AITickOnLoseFocus = 0;
@@ -54,32 +70,21 @@ cGroundMotion::cGroundMotion()
 //100%
 INCLUDE_ASM("ai/motion/groundmotion", cGroundMotion_gainFocus);
 #ifdef SKIP_ASM
-/**
- * Starts the ground motion: resets the ground state and cuts the speed after a quick re-landing.
- *
- * Clears ChatterTime and ForceNaturalAir, sets PowderDepth1G/3G from the surface's depths (tSurfData
- * PowderDepth1G / 3G) times the model scale (mAnimModel ScaleVect.x), copies mGroundNormal to DampGroundNormal
- * and stores the AI tick in AITickOnGainFocus. The velocity is scaled by 0.7 when the rider left the ground at
- * most 40 ticks ago, rising by 0.01 per tick to no cut at 70 ticks (cGroundMotion_loseFocus backdates the tick
- * after a natural-air pop, so then there is no cut).
- */
-void cGroundMotion::gainFocus()
+/** Touches down. A rider back on the ground within 70 ticks loses up to 30 % of the speed, so hopping doesn't pay. */
+void cGroundMotion::gainFocus(eMotionState prev)
 {
     ChatterTime = 0.0f;
-    cRider* rider = this;
-    tSurfData* tbl = (tSurfData*)SSXApp->Game->SurfPropCache;
-    tSurfData* snow = &tbl[rider->mSurfaceType];
-    float k = rider->mAnimModel->ScaleVect.x;
-    PowderDepth1G = k * snow->PowderDepth1G;
-    PowderDepth3G = k * snow->PowderDepth3G;
-    rider->DampGroundNormal = rider->mGroundNormal;
+    const tSurfData* snow = SSXApp->Game->SurfPropCache->getSurfData(mSurfaceType);
+    const float myScale = mAnimModel->ScaleVect.x;
+    PowderDepth1G = myScale * snow->PowderDepth1G;
+    PowderDepth3G = myScale * snow->PowderDepth3G;
+    DampGroundNormal = mGroundNormal;
     ForceNaturalAir = 0;
-    int aiTick = AITick();
-    AITickOnGainFocus = aiTick;
-    int ticksOutOfGround = aiTick - AITickOnLoseFocus;
+    AITickOnGainFocus = AITick();
+    int aiTicksOutOfGroundMotion = AITickOnGainFocus - AITickOnLoseFocus;
     float penaltyFraction;
-    if (ticksOutOfGround > 40)
-        penaltyFraction = (ticksOutOfGround - 40) * 0.010000001f + 0.7f;
+    if (aiTicksOutOfGroundMotion > 40)
+        penaltyFraction = (aiTicksOutOfGroundMotion - 40) * 0.010000001f + 0.7f;
     else
         penaltyFraction = 0.7f;
     mVelocity *= MinOf(penaltyFraction, 1.0f);
@@ -90,294 +95,148 @@ void cGroundMotion::gainFocus()
 INCLUDE_ASM("ai/motion/groundmotion", cGroundMotion_getSnowForce);
 #ifdef SKIP_ASM
 /**
- * Computes the snow's support force along the ground normal from the board's height in the powder.
+ * The snow's push along the ground's normal: 1 g at PowderDepth1G below the surface, 3 g at PowderDepth3G, a slight
+ * pull above it, and always some damping.
  *
- * Above the surface it pulls down by g * height / 30 (g = snow +0x0), less damping (snow +0x1C) times an
- * upward normal velocity. Below it the push grows linearly to 1 g at PowderDepth1G and 3 g at PowderDepth3G
- * (the depth is capped there), less the damping times the normal velocity. Also sets mAudioPressure to the
- * depth / PowderDepth3G (at least 0). The caller passes a fifth argument (the time step) that this body does
- * not declare.
- *
- * @param snow  the surface data (SurfPropCache entry read as floats; On Tour tSurfData* snow)
- * @param height  the board's height above the snow surface (rider +0x454), negative when sunk in
- * @param normalVel  the velocity along the ground normal, relative to the ground
- * @return the normal force (positive pushes the board out of the snow)
+ * @param d  the board's height over the snow, negative when it is sunk in
+ * @param v  the speed along the normal
  */
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-float cGroundMotion::getSnowForce(float* snow, float height, float normalVel)
+float cGroundMotion::getSnowForce(const tSurfData* snow, float d, float v, float dt)
 {
-    float force;
-    if (height > 0.0f)
-    {
-        force = snow[0] * (height * -0.033333f);
-        if (normalVel > 0.0f)
-            force -= snow[7] * normalVel;
+    float f;
+    if (d > 0.0f) {
+        f = snow->Gravity * (d * -0.033333f);
+        if (v > 0.0f)
+            f -= snow->PowderDamping * v;
+    } else if (-PowderDepth1G < d) {
+        f = -snow->Gravity * d / PowderDepth1G;
+        f -= snow->PowderDamping * v;
+    } else {
+        d = MaxOf(-PowderDepth3G, d);
+        f = snow->Gravity * (1.0f - (d + PowderDepth1G) * 2.0f / (PowderDepth3G - PowderDepth1G));
+        f -= snow->PowderDamping * v;
     }
-    else if (-PowderDepth1G < height)
-    {
-        force = -snow[0] * height / PowderDepth1G;
-        force -= snow[7] * normalVel;
-    }
-    else
-    {
-        height = MaxOf(-PowderDepth3G, height);
-        force = snow[0] * (1.0f - (height + PowderDepth1G + (height + PowderDepth1G)) / (PowderDepth3G - PowderDepth1G));
-        force -= snow[7] * normalVel;
-    }
-    mAudioPressure = MaxOf(-height / PowderDepth3G, 0.0f);
-    return force;
+    mAudioPressure = MaxOf(-d / PowderDepth3G, 0.0f);
+    return f;
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/motion/groundmotion", cGroundMotion_getBoostForce);
 #ifdef SKIP_ASM
-static inline float hpFloor_13C948(float x)
-{
-    float t = TruncF(x);
-    if (x < t)
-        t -= 1.0f;
-    return t;
-}
-
-static inline float hpVX_13C948(t4Vector v) { return v.x; }
-static inline float hpVY_13C948(t4Vector v) { return v.y; }
-
-
 /**
- * Computes the forward propulsion: the boost push plus the drive toward the surface's cruising speed.
- *
- * Zero while braking (slewed channel 2) or past the finish line. The boost term (mBoostStrength * 0.17,
- * raised to 5.5 times the path factor while the power-up boost timer +0x2E8 runs) needs |slewed channel 0|
- * (edging) below 0.08, weakens as it grows, and grows with mGroundForward.z when that is positive. The drive
- * term closes up to 1111.11 of the gap to the surface's speed (snow +0x20 * 27.78), weighted by the path
- * factor (1 on flag-0x10 triangles, else falling to 0 at 90 degrees off the path heading at rider +0x4CC).
- * Ground material (+0x434) 17 or above (On Tour's slow territory) halves the speed and the boost, and zeroes
- * everything when facing off the path; snow +0x24 scales the total and slewed channel 4 adds 56.4 per unit. On the
- * half-pipe courses (ground material kLOCATION_BHP1, kLOCATION_CHP2 or kLOCATION_EHP3, as cRider_isOnHalfPipeCourse)
- * the drive is scaled by |mGroundNormal.z|.
- *
- * @param snow  the surface data (SurfPropCache entry; On Tour tSurfData*)
- * @return the force along mGroundForward
+ * The push forward: the boost, a pull up to the snow's cruising speed while the rider follows the path, and a crouch's.
+ * None with the brakes on or past the finish line.
  */
-// cGroundMotion::getBoostForce(const tSurfData* snow) (SSX On Tour symbols; the retail state check stands in for
-// !cRider::isOnRaceCourse, and the retail code has no getAccelerationAttrib scale).
 float cGroundMotion::getBoostForce(const tSurfData* snow)
 {
-    float slowTerritoryBoostScalar = 1.0f;
-    int inSlowTerritory = mGroundMaterial < 17;
-    inSlowTerritory ^= 1;
-    if (inSlowTerritory)
-        slowTerritoryBoostScalar = 0.4999951f;
-    if (mSlewed[3].cur != 0.0f || mFinishTime >= 0.0f)
+    bool inSlowTerritory = mGroundMaterial < kLOCATION_HUB_A; // on a race course ...
+    inSlowTerritory = !inSlowTerritory;                       // ... then not
+    float slowTerritoryBoostScalar = inSlowTerritory ? kSlowBoostScalar : 1.0f;
+    if (Brake.cur != 0.0f || mFinishTime >= 0.0f)
         return 0.0f;
+
     float totalBoost = 0.0f;
-    float pathFactor = 0.0f;
-    int fl = (short)SurfaceFlags;
-    if (fl & 0x10)
-    {
+    float pathFactor = 0.0f; // 1 along the path, 0 from 90 degrees off it
+    if (tIntersectInfo::isPatchBoostSurface(SurfaceFlags)) {
         pathFactor = 1.0f;
+    } else {
+        float angleLimit = deg2rad(90.0f);
+        float heading = ATan2F(getFront().y, getFront().x);
+        float offPathAngle = AbsF(minradian(heading - PathHeading));
+        if (offPathAngle < angleLimit)
+            pathFactor = 1.0f - offPathAngle * (1.0f / angleLimit);
     }
-    else
-    {
-        float kAngleLimit = deg2rad(90.0f);
-        float heading = ATan2F(hpVY_13C948(mMatrix.row[1]), hpVX_13C948(mMatrix.row[1]));
-        float headingDiff = heading - PathHeading;
-        float offPathAngle =
-            AbsF(headingDiff - hpFloor_13C948(headingDiff * (1.0f / 6.2831855f) + 0.5f) * 6.2831855f);
-        if (offPathAngle < kAngleLimit)
-            pathFactor = 1.0f - offPathAngle * (1.0f / kAngleLimit);
-    }
-    float backwardsInSpokePenalty = 1.0f;
-    if (pathFactor <= 0.0f && inSlowTerritory)
-        backwardsInSpokePenalty = 0.0f;
-    float boostWarp = mBoostStrength * 0.1699713f;
+    float backwardsInSpokePenalty = pathFactor <= 0.0f && inSlowTerritory ? 0.0f : 1.0f;
+
+    float boostWarp = mBoostStrength * kAndrewMurphyBoostFactor;
     if (0.0f < mPowerUpBoostTimer)
-        boostWarp = MaxOf(pathFactor * 5.5f, boostWarp);
-    if (0.0f < boostWarp)
-    {
-        float delta = 0.07999998f - AbsF(mSlewed[0].cur);
+        boostWarp = MaxOf(pathFactor * kTrickBoostPowerUp, boostWarp);
+    if (0.0f < boostWarp) {
+        float delta = 1.0f - kBoostWarpLeanCancel - AbsF(Lean.cur);
         if (0.0f < delta)
-            totalBoost += boostWarp * delta *
-                          (1052.7748f * (mGroundForward.z >= 0.0f ? mGroundForward.z : 0.0f) + 2350.0f);
+            totalBoost += boostWarp * delta
+                          * (kBoostWarpWallSpeed * (mGroundForward.z >= 0.0f ? mGroundForward.z : 0.0f)
+                             + kBoostWarpGroundSpeed);
     }
-    float speed = kph2cps(snow->AutoBoostSpeed * slowTerritoryBoostScalar) - Vec4Length(mVelocity);
-    float boostDelta = speed < kph2cps(40.0f) ? speed : kph2cps(40.0f);
-    if (0.0f < boostDelta)
-    {
-        ((cBEStatInterface*)cBE::getBE()->getInterface(3))->getAccelerationAttrib(mAIIndex, mStatsIndex);
-        float getGoingFactor = mRiderAnim->getCurrentAnimID(2) == kAID_GetGoing ? 0.2f : 0.0f;
-        int st = mGroundMaterial;
-        if (st == kLOCATION_BHP1 || st == kLOCATION_CHP2 || st == kLOCATION_EHP3)
+
+    float speedLeft = kph2cps(snow->AutoBoostSpeed * slowTerritoryBoostScalar) - Vec4Length(mVelocity);
+    float boostDelta = speedLeft < kph2cps(40.0f) ? speedLeft : kph2cps(40.0f);
+    if (0.0f < boostDelta) {
+        getStatInterface()->getAccelerationAttrib(mAIIndex, mStatsIndex); // not used here either
+        float getGoingFactor = mRiderAnim->getCurrentAnimID(kSEQR_Body) == kAID_GetGoing ? 0.2f : 0.0f;
+        int section = mGroundMaterial;
+        if (section == kLOCATION_BHP1 || section == kLOCATION_CHP2 || section == kLOCATION_EHP3) // isOnHalfPipeCourse()
             boostDelta *= AbsF(mGroundNormal.z);
-        totalBoost += MaxOf(pathFactor, getGoingFactor * 1.0004451f) * boostDelta;
+        totalBoost += MaxOf(pathFactor * kPathBoostScalar, getGoingFactor * kGetGoingBoostScalar) * boostDelta;
     }
-    return backwardsInSpokePenalty *
-           (snow->AutoBoostFactor * totalBoost * slowTerritoryBoostScalar + mSlewed[4].cur * 56.41298f);
+    return backwardsInSpokePenalty
+           * (snow->AutoBoostFactor * totalBoost * slowTerritoryBoostScalar + Crouch.cur * kTucBoost);
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/motion/groundmotion", cGroundMotion_getSlipForce);
 #ifdef SKIP_ASM
-struct sCurvePt_13CCF0 { float x, y; };
-
-static inline float hpLerp_13CCF0(const sCurvePt_13CCF0& a, const sCurvePt_13CCF0& b, float x)
-{
-    float y0 = a.y;
-    x -= a.x;
-    return y0 + (b.y - y0) * x / (b.x - a.x);
-}
-
-
-static inline float hpCurve_13CCF0(const tSurfData* c, float x)
-{
-    if (((sCurvePt_13CCF0*)&c->SlipFriction[0][0])[1].x < x)
-    {
-        if (((sCurvePt_13CCF0*)&c->SlipFriction[0][0])[2].x < x)
-        {
-            if (((sCurvePt_13CCF0*)&c->SlipFriction[0][0])[3].x < x)
-                return ((sCurvePt_13CCF0*)&c->SlipFriction[0][0])[3].y;
-            return hpLerp_13CCF0(((sCurvePt_13CCF0*)&c->SlipFriction[0][0])[2], ((sCurvePt_13CCF0*)&c->SlipFriction[0][0])[3], x);
-        }
-        return hpLerp_13CCF0(((sCurvePt_13CCF0*)&c->SlipFriction[0][0])[1], ((sCurvePt_13CCF0*)&c->SlipFriction[0][0])[2], x);
-    }
-    if (x < ((sCurvePt_13CCF0*)&c->SlipFriction[0][0])[0].x)
-        return ((sCurvePt_13CCF0*)&c->SlipFriction[0][0])[0].y;
-    return hpLerp_13CCF0(((sCurvePt_13CCF0*)&c->SlipFriction[0][0])[0], ((sCurvePt_13CCF0*)&c->SlipFriction[0][0])[1], x);
-}
-
-static inline float hpClamp_13CCF0(float v, float lo, float hi)
-{
-    if (v >= lo)
-        return MinOf(v, hi);
-    return lo;
-}
-
-static inline float hpRamp_13CCF0(float v, float lo, float hi)
-{
-    if (v >= lo)
-    {
-        if (v <= hi)
-            return (v - lo) / (hi - lo);
-        return 1.0f;
-    }
-    return 0.0f;
-}
-
-
 /**
- * Computes the friction along the board's forward direction from the speed, braking and the surface.
+ * The friction and the brakes, along the board.
  *
- * The base is the surface's friction curve (4 points at cfg +0x90) at the speed in km/h (|a| * 0.036), lowered at low
- * speed by a rider stat. Braking (b = |slewed channel 2|) adds 3 * b * b (times a stat factor) to the friction factor
- * and a constant drag of 1000 * b, both faded out on near-vertical ground (mGroundNormal.z 0.2 to 0.1). Powder surfaces
- * (eST_Snow_Powder, eST_Snow_DeepPowder, eST_Impassable) scale it with the sinking depth, rising relative to the ground
- * cuts it to 0.6, switch stance without boost raises it by 11%, and eST_Impassable multiplies it by 34.8 while moving
- * forward and rising. The caller's third argument (the normal force in g) is not declared.
- *
- * @param cfg  the surface data (SurfPropCache entry; On Tour tSurfData* snow)
- * @param forwardVel  the forward velocity relative to the ground (On Tour v)
- * @return the force along mGroundForward (the friction opposes a; the brake drag is always negative)
+ * @param v  the forward speed over the ground
  */
-float cGroundMotion::getSlipForce(tSurfData* cfg, float forwardVel)
+float cGroundMotion::getSlipForce(const tSurfData* snow, float v, float gforce)
 {
-    float one = 1.0f;
-    float spd = AbsF(mSlewed[3].cur);
-    ((cBEStatInterface*)cBE::getBE()->getInterface(3))->getSpeedAttrib(mAIIndex, mStatsIndex);
-    float accelFactor = one / (((cBEStatInterface*)cBE::getBE()->getInterface(3))->getAccelerationAttrib(mAIIndex,
-            mStatsIndex) * 0.31941402f + one);
-    float brakeFactor = ((cBEStatInterface*)cBE::getBE()->getInterface(3))->getBrakingAttrib(mAIIndex,
-            mStatsIndex) * 0.46218693f + one;
-    float slipCurve = hpCurve_13CCF0(cfg, AbsF(forwardVel) * 0.036f);
-    float speedBlend = hpClamp_13CCF0(AbsF(forwardVel) / kph2cps(60.0f), 0.0f, 1.0f);
-    slipCurve = slipCurve * (one * (accelFactor * (1.0f - speedBlend) + one * speedBlend));
-    float ramp = hpRamp_13CCF0(mGroundNormal.z, 0.1f, 0.2f);
-    float lift = ramp * (spd * 3.0004208f) * spd * brakeFactor;
-    float drag = ramp * (spd * 999.96f);
-    float powderFactor = 1.0f;
-    if (mSurfaceType == eST_Snow_Powder || mSurfaceType == eST_Snow_DeepPowder
-        || mSurfaceType == eST_Impassable)
-        powderFactor = 0.5f - SnowOffset / PowderDepth3G;
-    float risingFactor = 1.0f;
-    if (0.0f < mVelocity.z - GroundVelocity.z)
-        risingFactor = 0.5999583f;
-    float switchFactor = 1.0f;
-    if (IsRidingFakie != IsGoofyStance && mBoostStrength == 0.0f)
-        switchFactor = 1.1147289f;
-    float climbFactor = 1.0f;
-    if (0.0f < forwardVel && 0.0f < mVelocity.z - GroundVelocity.z
-        && mSurfaceType == eST_Impassable)
-        climbFactor = 34.841446f;
-    return ((-forwardVel * powderFactor) * (slipCurve + lift) * risingFactor * switchFactor - drag) * climbFactor;
+    float gforceMult = 1.0f;
+    float absBrakeValue = AbsF(Brake.cur);
+    getStatInterface()->getSpeedAttrib(mAIIndex, mStatsIndex); // retail does not use it; On Tour scales by it
+    float afSpeed = 1.0f;
+    float afAccel =
+        1.0f / ((kACC_SlipForceHi - 1.0f) * getStatInterface()->getAccelerationAttrib(mAIIndex, mStatsIndex) + 1.0f);
+    float afBrake = (kBRK_StopForceHi - 1.0f) * getStatInterface()->getBrakingAttrib(mAIIndex, mStatsIndex) + 1.0f;
+
+    float s = cfmGraphEval(snow->SlipFriction, cps2kph(AbsF(v)));
+    float t = bracket(0.0f, AbsF(v) / kph2cps(60.0f), 1.0f);
+    float afCombine = afAccel * (1.0f - t) + afSpeed * t;
+    s = s * (gforceMult * afCombine);
+
+    const float slopeFactor = rampStep(0.1f, 0.2f, mGroundNormal.z); // no brakes on a wall
+    float fb = slopeFactor * (absBrakeValue * kBrakePower) * absBrakeValue * afBrake;
+    float fs = slopeFactor * (absBrakeValue * kSlidingFriction);
+
+    float r = 1.0f;
+    if (mSurfaceType == eST_Snow_Powder || mSurfaceType == eST_Snow_DeepPowder || mSurfaceType == eST_Impassable)
+        r = 0.5f - SnowOffset / PowderDepth3G;
+    float fu = 0.0f < mVelocity.z - GroundVelocity.z ? kUphillFriction : 1.0f;
+    float ff = getFakie() && mBoostStrength == 0.0f ? kFakieFrictionScalar : 1.0f;
+    float fi = 0.0f < v && 0.0f < mVelocity.z - GroundVelocity.z && mSurfaceType == eST_Impassable ? kImpassableFriction
+                                                                                                   : 1.0f;
+    return (-v * r * (s + fb) * fu * ff - fs) * fi;
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/motion/groundmotion", cGroundMotion_getDigForce);
 #ifdef SKIP_ASM
-struct sCurvePt_13D028 { float x, y; };
-extern sCurvePt_13D028* kDigMult;
-
-static inline float hpLerp_13D028(const sCurvePt_13D028& a, const sCurvePt_13D028& b, float x)
-{
-    float y0 = a.y;
-    x -= a.x;
-    return y0 + (b.y - y0) * x / (b.x - a.x);
-}
-
-static inline float hpCurve_13D028(const sCurvePt_13D028* p, float x)
-{
-    if (p[1].x < x)
-    {
-        if (p[2].x < x)
-        {
-            if (p[3].x < x)
-                return p[3].y;
-            return hpLerp_13D028(p[2], p[3], x);
-        }
-        return hpLerp_13D028(p[1], p[2], x);
-    }
-    if (x < p[0].x)
-        return p[0].y;
-    return hpLerp_13D028(p[0], p[1], x);
-}
-
 /**
- * Computes the edge (dig) force across the board when the rider leans against a sideways slide.
+ * The board's edge against a sideways slide: it holds only when the rider leans against the slide.
  *
- * Zero unless the lean and the sideways velocity have opposite signs. Otherwise it is the sideways velocity
- * times |lean|, times the curve kDigMult at the forward speed in km/h (|b| * 0.036), times -(snow +0x8) so
- * a positive factor opposes the slide, divided by (1 + 4.0 * mBoostStrength) while boosting. The stat
- * cBEStatInterface_getEdgingAttrib() is read but unused.
- *
- * @param snow  the surface data (SurfPropCache entry read as floats; On Tour tSurfData* snow)
- * @param dv  the sideways velocity relative to the ground (along mGroundSide)
- * @param sv  the forward velocity relative to the ground
- * @param lean  the lean input (minus slewed channel 0)
- * @return the force along mGroundSide (0 when not digging in)
+ * @param dv  the sideways speed over the ground
+ * @param sv  the forward speed over the ground
  */
-float cGroundMotion::getDigForce(float* snow, float dv, float sv, float lean)
+float cGroundMotion::getDigForce(const tSurfData* snow, float dv, float sv, float lean)
 {
     if (dv < 0.0f && 0.0f < lean)
-    {
         dv = dv * lean;
-    }
     else if (0.0f < dv && lean < 0.0f)
-    {
         dv = dv * -lean;
-    }
     else
-    {
         return 0.0f;
-    }
-    dv = dv * hpCurve_13D028(kDigMult, AbsF(sv) * 0.036f);
-    dv = dv * -snow[2];
-    ((cBEStatInterface*)cBE::getBE()->getInterface(3))->getEdgingAttrib(mAIIndex, mStatsIndex);
-    float boostStrength = mBoostStrength;
-    float one = 1.0f;
-    if (0.0f < boostStrength)
-        dv = dv * (one / (boostStrength * 4.0086374f + one));
+    dv = dv * cfmGraphEval(kDigMult, cps2kph(AbsF(sv)));
+    dv = dv * -snow->Dig;
+    getStatInterface()->getEdgingAttrib(mAIIndex, mStatsIndex); // retail does not use it; On Tour scales by it
+    float boostFactor = 1.0f;
+    if (0.0f < mBoostStrength)
+        dv = dv * (boostFactor / (mBoostStrength * kBoostWarpDig + boostFactor));
     return dv;
 }
 #endif
@@ -385,131 +244,104 @@ float cGroundMotion::getDigForce(float* snow, float dv, float sv, float lean)
 //100%
 INCLUDE_ASM("ai/motion/groundmotion", cGroundMotion_setupGroundVectors);
 #ifdef SKIP_ASM
-// The probe's hit array: retail runs an (empty) constructor loop over its 64 entries, so the element type has a
-// user-written default constructor; tIntersectInfo itself is a plain struct.
-struct tIntersectInfoInit : tIntersectInfo {
-    tIntersectInfoInit() {}
-};
-
-
-
-// Non-POD by-value vector (user copy ctor => passed by invisible reference, no callee copy).
-struct sVec4P_13D1B8 {
-    float x, y, z, w;
-    sVec4P_13D1B8(const t4vect& v) { *(t4vect*)this = v; }
-    sVec4P_13D1B8(const sVec4P_13D1B8& v) { *(t4Vector*)this = *(const t4Vector*)&v; }
-} __attribute__((aligned(16)));
-
-static inline t4Vector vu0SubV_13D1B8(sVec4P_13D1B8 a, const t4Vector& b)
+/** Which of two hits at the same height counts: an object's before a patch's, then the lower id. */
+static inline bool orderIntersectInfo(const tIntersectInfo& left, const tIntersectInfo& right)
 {
-    return (*(t4Vector*)&a) - b;
-}
-
-static inline int isBetter_13D1B8(tIntersectInfo* a, tIntersectInfo* b)
-{
-    if (a->Inst != 0) {
-        if (b->Inst == 0) {
-            return 1;
-        }
-        return a->Inst->m_RID < b->Inst->m_RID;
+    if (left.Inst != 0) {
+        if (right.Inst == 0)
+            return true;
+        return left.Inst->m_RID < right.Inst->m_RID;
     }
-    if (b->Inst != 0) {
-        return 0;
-    }
-    return a->Patch->m_RID < b->Patch->m_RID;
+    if (right.Inst != 0)
+        return false;
+    return left.Patch->m_RID < right.Patch->m_RID;
 }
-
 
 /**
- * Probes the ground under the rider and rebuilds its ground frame and contact data from the best hit.
+ * Finds the ground under the board, from 1 m below to 2 m above it, and takes over its frame, surface and speed.
+ * Without ground the frame goes back to upright.
  *
- * Saves mGroundNormal in LastGroundNormal, then casts a capsule (radius 0.5) along mGroundNormal from 100 below
- * to 200 above the rider's position, shifted sideways by the edging channel, keeping up to 64 hits. It
- * prefers hits whose normal is within about 72 degrees of the old one (dot >= 0.3) and that lie nearest the
- * probe's middle (ties go to the lower instance, else patch, m_RID), then stores the patch data, surface type,
- * normal, contact point, ground velocity, mGroundForward and mGroundSide and the height above ground, and reports
- * the hit to its instance's active node (updateIntersectInfo). With no hit the frame is reset to world up and
- * surface type eST_Default (an eST_Undefined hit also becomes eST_Default).
+ * Of the hits, those within 72 degrees of the last normal come first; among them the nearest to the middle of the line.
  *
- * @param out  receives the chosen hit
- * @param dist  receives the probe point's distance from the contact point across the normal (On Tour
- *              latOffset; 0 with no hit)
- * @return true when ground was found
+ * @param ti         the hit taken
+ * @param latOffset  how far the board is beside that point
  */
-bool cGroundMotion::setupGroundVectors(tIntersectInfo* out, float& dist)
+bool cGroundMotion::setupGroundVectors(tIntersectInfo& ti, float& latOffset)
 {
     LastGroundNormal = mGroundNormal;
-    t4Vector pos = mPosition + mAnimModel->ScaleVect.x * (mSlewed[0].cur * 45.0f) * mGroundSide;
-    t4Vector lineBottom = pos + -100.0f * mGroundNormal;
-    t4Vector lineTop = pos + 200.0f * mGroundNormal;
-    cWorldLine seg(lineBottom, lineTop, 0.5f, kIntPrecision_High);
-    tIntersectInfoInit hits[64];
-    int n = mOverlapList->terrainIntersect(seg, hits, 0x40, mLineHint);
-    if (n == 0) {
+
+    const float kLineBot = -100.0f;
+    const float kLineTop = 200.0f;
+    const float kIdealParam = 0.5f;
+    t4Vector pos = mPosition + mGroundSide * (mAnimModel->ScaleVect.x * (Lean.cur * 45.0f));
+    t4Vector p0 = pos + mGroundNormal * kLineBot;
+    t4Vector p1 = pos + mGroundNormal * kLineTop;
+    cWorldLine w(p0, p1, 0.5f, kIntPrecision_High);
+    tIntersectInfo ii[64];
+    int num = mOverlapList->terrainIntersect(w, ii, 64, mLineHint);
+    if (num == 0) {
         mGroundNormal = t4vect_ZAxis;
         GroundVelocity = t4vect_Zero;
-        mGroundForward = Vec4Normalize(vu0SubV_13D1B8(mMatrix.row[1],
-                Vec4DotByValue(mMatrix.getYAxis(), mGroundNormal) * mGroundNormal));
+        mGroundForward = Vec4Normalize(getFront() - mGroundNormal * Vec4Dot(getFront(), mGroundNormal));
         mGroundSide = Vec3Cross(mGroundNormal, mGroundForward);
-        mSurfaceType = 0;
-        dist = 0.0f;
+        mSurfaceType = eST_Default;
+        latOffset = 0.0f;
         return false;
     }
-    int best = 0;
-    float up0 = Vec4Dot(hits[0].Inorm, mGroundNormal);
-    float bestDiff = AbsF(hits[0].Iparam - 0.5f);
-    int ok = up0 >= 0.3f;
-    for (int i = 1; i < n; i++) {
-        float paramDiff = AbsF(hits[i].Iparam - 0.5f);
-        float up = Vec4Dot(hits[i].Inorm, mGroundNormal);
-        if (!ok) {
-            if (up >= 0.3f) {
-                bestDiff = paramDiff;
-                best = i;
-                ok = 1;
+
+    const float kPrefNormDotTol = 0.3f;
+    int bestI = 0;
+    float normDot0 = Vec4Dot(ii[0].Inorm, mGroundNormal);
+    float bestParam = AbsF(ii[0].Iparam - kIdealParam);
+    bool isPrefNormFound = normDot0 >= kPrefNormDotTol;
+    for (int i = 1; i < num; i++) {
+        float dParam = AbsF(ii[i].Iparam - kIdealParam);
+        float normDot = Vec4Dot(ii[i].Inorm, mGroundNormal);
+        if (!isPrefNormFound) {
+            if (normDot >= kPrefNormDotTol) {
+                bestParam = dParam;
+                bestI = i;
+                isPrefNormFound = true;
                 continue;
             }
-        } else if (up < 0.3f) {
+        } else if (normDot < kPrefNormDotTol) {
             continue;
         }
-        if (paramDiff < bestDiff) {
-            bestDiff = paramDiff;
-            best = i;
-        } else if (paramDiff == bestDiff) {
-            if (isBetter_13D1B8(&hits[i], &hits[best])) {
-                best = i;
-            }
+        if (dParam < bestParam) {
+            bestParam = dParam;
+            bestI = i;
+        } else if (dParam == bestParam) {
+            if (orderIntersectInfo(ii[i], ii[bestI]))
+                bestI = i;
         }
     }
-    *out = hits[best];
-    if (out->Patch != 0) {
-        mGroundPolyId = out->Patch->m_RID;
-        PatchUV.x = out->u;
-        PatchUV.y = out->v;
-        SurfaceFlags = out->Patch->m_sSurfaceFlags;
+
+    ti = ii[bestI];
+    if (ti.Patch != 0) {
+        mGroundPolyId = ti.Patch->m_RID;
+        PatchUV.x = ti.u;
+        PatchUV.y = ti.v;
+        SurfaceFlags = ti.Patch->m_sSurfaceFlags;
     } else {
         mGroundPolyId = 0xFFFFFFFF;
     }
-    if (out->Inst != 0) {
-        cInstanceNode* handler = out->Inst->m_pActiveNode;
-        if (handler) {
-            handler->updateIntersectInfo(*out);
-        }
+    if (ti.Inst != 0) {
+        cInstanceNode* activeNode = ti.Inst->m_pActiveNode;
+        if (activeNode)
+            activeNode->updateIntersectInfo(ti);
     }
-    mSurfaceType = out->Stype;
-    if (mSurfaceType == eST_Undefined) {
+    mSurfaceType = ti.Stype;
+    if (mSurfaceType == eST_Undefined)
         mSurfaceType = eST_Default;
-    }
-    PC_HOOK(track_ground_fx, static_cast<cRider*>(this), out); // PC: Tricky moving ground (pc/tracks)
-    mGroundNormal = out->Inorm;
-    mGroundContactPoint = out->Ipos;
-    GroundVelocity = out->Ivel;
-    mGroundForward = Vec4Normalize(vu0SubV_13D1B8(mMatrix.row[1],
-            Vec4DotByValue(mMatrix.getYAxis(), mGroundNormal) * mGroundNormal));
+    PC_HOOK(track_ground_fx, static_cast<cRider*>(this), &ti); // PC: Tricky moving ground (pc/tracks)
+    mGroundNormal = ti.Inorm;
+    mGroundContactPoint = ti.Ipos;
+    GroundVelocity = ti.Ivel;
+    mGroundForward = Vec4Normalize(getFront() - mGroundNormal * Vec4Dot(getFront(), mGroundNormal));
     mGroundSide = Vec3Cross(mGroundNormal, mGroundForward);
-    t4Vector delta = pos - out->Ipos;
-    SnowOffset = Vec4Dot(delta, mGroundNormal);
-    dist = Vec4Length(delta - SnowOffset * mGroundNormal);
+    t4Vector delPos = pos - ti.Ipos;
+    SnowOffset = Vec4Dot(delPos, mGroundNormal);
+    latOffset = Vec4Length(delPos - mGroundNormal * SnowOffset);
     return true;
 }
 #endif
@@ -517,366 +349,268 @@ bool cGroundMotion::setupGroundVectors(tIntersectInfo* out, float& dist)
 //100%
 INCLUDE_ASM("ai/motion/groundmotion", cGroundMotion_step);
 #ifdef SKIP_ASM
-
-
-
-struct sCurvePt_13D818 { float x, y; };
-extern sCurvePt_13D818* kPowderTiltBwd;
-extern sCurvePt_13D818* kMaxTurnKickAngle;
-extern sCurvePt_13D818* kKickAngleSpeed;
-extern sCurvePt_13D818* kSteerTuneMinAttribEffect;
-extern sCurvePt_13D818* kSteerTuneMaxAttribEffect;
-extern sCurvePt_13D818* kLowSpeedRotation;
-
-extern "C" float cGroundMotion_getSnowForce_13D818(void* self, tSurfData* e, float h, float vn, float dt) __asm__("cGroundMotion_getSnowForce");
-extern "C" float cGroundMotion_getSlipForce_13D818(void* self, tSurfData* e, float a, float b) __asm__("cGroundMotion_getSlipForce");
-
-
-
-// Wrap an angle to [-pi, pi).
-static inline float wrap_13D818(float x)
+static inline float slideToZero(float val, float step)
 {
-    return x - FloorF(x * (1.0f / 6.2831855f) + 0.5f) * 6.2831855f;
+    if (step < val)
+        return val - step;
+    if (val < -step)
+        return val + step;
+    return 0.0f;
 }
 
-static inline float clamp_13D818(float v, float lo, float hi)
-{
-    return (lo <= v) ? MinOf(v, hi) : lo;
-}
-
-// The rider's front and up rows, by value.
-static inline t4Vector front_13D818(cRider* rider) { return rider->mMatrix.row[1]; }
-static inline t4Vector up_13D818(cRider* rider) { return rider->mMatrix.row[2]; }
-
-// Move cur toward target by at most step.
-static inline float approach_13D818(float cur, float target, float step)
-{
-    if (target + step < cur)
-        return cur - step;
-    if (cur < target - step)
-        return cur + step;
-    return target;
-}
-
-static inline float lerp_13D818(const sCurvePt_13D818& a, const sCurvePt_13D818& b, float x)
-{
-    float y0 = a.y;
-    x -= a.x;
-    return y0 + (b.y - y0) * x / (b.x - a.x);
-}
-
-// Piecewise-linear 4-point curve.
-static inline float curve_13D818(const sCurvePt_13D818* p, float x)
-{
-    if (p[1].x < x)
-    {
-        if (p[2].x < x)
-        {
-            if (p[3].x < x)
-                return p[3].y;
-            return lerp_13D818(p[2], p[3], x);
-        }
-        return lerp_13D818(p[1], p[2], x);
-    }
-    if (x < p[0].x)
-        return p[0].y;
-    return lerp_13D818(p[0], p[1], x);
-}
-
-// Lerp with scalar endpoints: the y loads happen at the call site (see curveB).
-static inline float lerpB_13D818(float x0, float y0, float x1, float y1, float x)
-{
-    return y0 + (y1 - y0) * (x - x0) / (x1 - x0);
-}
-
-// Piecewise-linear 4-point curve, scalar-endpoint lerp (the kKickAngleSpeed table).
-static inline float curveB_13D818(const sCurvePt_13D818* p, float x)
-{
-    if (p[1].x < x)
-    {
-        if (p[2].x < x)
-        {
-            if (p[3].x < x)
-                return p[3].y;
-            return lerpB_13D818(p[2].x, p[2].y, p[3].x, p[3].y, x);
-        }
-        return lerpB_13D818(p[1].x, p[1].y, p[2].x, p[2].y, x);
-    }
-    if (x < p[0].x)
-        return p[0].y;
-    return lerpB_13D818(p[0].x, p[0].y, p[1].x, p[1].y, x);
-}
-
-
-/**
- * Advances the rider one frame on the ground: forces, steering, the ground probe and board chatter.
- *
- * Caps the speed at rider +0x2E4 and eases PowderDepth1G/3G toward the surface's values. The velocity
- * relative to the ground is split along the ground frame and feeds getSnowForce (normal), getBoostForce and
- * getSlipForce (forward) and getDigForce (side); up to 2 g of the normal force is redirected along the normal
- * tilted by the edge angle, and the surface gravity (0, 0, -g) is added. A board sunk below PowderDepth3G is
- * lifted out (at most 10 per frame). After integrating it yaws the rider about the ground normal from lean,
- * speed curves and surface grip (or the spin-out decay while mSpinRate is set), re-probes with
- * setupGroundVectors(), removes 40% of the normal velocity on non-powder surfaces (keeping the speed) and
- * sets ForceNaturalAir when the ground is lost or too far below (surface +0x10). On ground it tilts toward
- * the normal and drives slewed channels 2, 17 and 18 and the chatter (ChatterTime, rider +0x31C).
- */
+/** Rides one tick on the ground: the forces, the turn toward where the rider leans, then the ground there. */
 void cGroundMotion::step()
 {
     updateWind();
-    float spd = Vec4Length(mVelocity);
-    if (TerminalVelocity < spd)
-        mVelocity *= TerminalVelocity / spd;
+    float lenv = Vec4Length(mVelocity);
+    if (TerminalVelocity < lenv)
+        mVelocity *= TerminalVelocity / lenv;
 
-    float dt = mTimeScale * (1.0f / 60.0f);
-    tSurfData* snow = &((tSurfData*)SSXApp->Game->SurfPropCache)[mSurfaceType];
-    float scale = mAnimModel->ScaleVect.x;
-    PowderDepth1G = approach_13D818(PowderDepth1G, scale * snow->PowderDepth1G, dt * 100.0f);
-    PowderDepth3G = approach_13D818(PowderDepth3G, scale * snow->PowderDepth3G, dt * 100.0f);
+    const float dt = mTimeScale * kUpdateTime;
+    const tSurfData* snow = SSXApp->Game->SurfPropCache->getSurfData(mSurfaceType);
+    const float myScale = mAnimModel->ScaleVect.x;
+    PowderDepth1G = rateslide(PowderDepth1G, myScale * snow->PowderDepth1G, dt * 100.0f);
+    PowderDepth3G = rateslide(PowderDepth3G, myScale * snow->PowderDepth3G, dt * 100.0f);
 
-    t4Vector rel = mVelocity - GroundVelocity;
-    float dN = Vec4Dot(rel, mGroundNormal);
-    float dF = Vec4Dot(rel, mGroundForward);
-    float dS = Vec4Dot(rel, mGroundSide);
-    float lean = -mSlewed[0].cur;
-    float push = cGroundMotion_getSnowForce_13D818((this), snow, SnowOffset, dN, dt);
-    float drag = getBoostForce(snow);
-    float steer = cGroundMotion_getSlipForce_13D818((this), snow, dF, push / snow->Gravity);
-    float edge = getDigForce((float*)snow, dS, dF, lean);
-    if (mGroundNormal.z < 0.0f && push < 0.0f)
-        push = 0.0f;
-    ((cGroundMotion*)unk_3F8)->ChatterTime = steer;
+    // The forces, in the ground's frame.
+    t4Vector netVelocity = mVelocity - GroundVelocity;
+    float dSnowV = Vec4Dot(netVelocity, mGroundNormal);
+    float sv = Vec4Dot(netVelocity, mGroundForward);
+    float dv = Vec4Dot(netVelocity, mGroundSide);
+    float lean = -Lean.cur;
+    float Fsnow = getSnowForce(snow, SnowOffset, dSnowV, dt);
+    float Fboost = getBoostForce(snow);
+    float Fslip = getSlipForce(snow, sv, Fsnow / snow->Gravity);
+    float Fdig = getDigForce(snow, dv, sv, lean);
+    if (mGroundNormal.z < 0.0f && Fsnow < 0.0f)
+        Fsnow = 0.0f;
+    DigForce = Fslip; // EA's; On Tour has it too
 
-    float lo = curve_13D818(kSteerTuneMinAttribEffect, spd * 0.036f);
-    float hi = curve_13D818(kSteerTuneMaxAttribEffect, spd * 0.036f);
-    float k = ((cBEStatInterface*)cBE::getBE()->getInterface(3))->getEdgingAttrib(mAIIndex, mStatsIndex);
-    float curveRange = hi - lo;
-    float sinBank, c;
-    fSinCos(deg2rad(snow->MaxLeanAngle * (lo + (k * curveRange + curveRange))) * lean, sinBank, c);
-    float lift = MinOf(push, snow->Gravity + snow->Gravity) / c;
-    t4Vector up = c * mGroundNormal + sinBank * mGroundSide;
-    push -= lift;
-    t4Vector grav(0.0f, 0.0f, -snow->Gravity, 0.0f);
-    t4Vector force = push * mGroundNormal + lift * up + (steer + drag) * mGroundForward + edge * mGroundSide + grav;
+    // Up to 2 g of the snow's push goes where the rider leans.
+    float minEffect = cfmGraphEval(kSteerTuneMinAttribEffect, cps2kph(lenv));
+    float maxEffect = cfmGraphEval(kSteerTuneMaxAttribEffect, cps2kph(lenv));
+    float edging = getStatInterface()->getEdgingAttrib(mAIIndex, mStatsIndex);
+    float effectRange = maxEffect - minEffect;
+    float s, c;
+    fSinCos(deg2rad(snow->MaxLeanAngle * (minEffect + (edging * effectRange + effectRange))) * lean, s, c);
+    float Flean = MinOf(Fsnow, snow->Gravity * 2.0f) / c;
+    t4Vector leanup = mGroundNormal * c + mGroundSide * s;
+    Fsnow -= Flean;
+    t4Vector Fgrav(0.0f, 0.0f, -snow->Gravity, 0.0f);
+    t4Vector F =
+        mGroundNormal * Fsnow + leanup * Flean + mGroundForward * (Fslip + Fboost) + mGroundSide * Fdig + Fgrav;
     if (mAllowNaturalAir == 0)
-        force += -1000.0f * mGroundNormal;
+        F += mGroundNormal * -1000.0f;
 
-    float pen = MaxOf(PowderDepth3G + SnowOffset, -10.000001f);
-    if (pen < 0.0f) {
-        mPosition -= pen * mGroundNormal;
-        SnowOffset -= pen;
-        if (dN < 0.0f) {
-            rel -= dN * mGroundNormal;
-            mVelocity = rel + GroundVelocity;
+    // A board that sank too deep comes up, 10 cm a tick at most.
+    float del = MaxOf(PowderDepth3G + SnowOffset, -10.000001f);
+    if (del < 0.0f) {
+        mPosition -= mGroundNormal * del;
+        SnowOffset -= del;
+        if (dSnowV < 0.0f) {
+            netVelocity -= mGroundNormal * dSnowV;
+            mVelocity = netVelocity + GroundVelocity;
         }
-        float fn = Vec4Dot(force, mGroundNormal);
-        if (fn < 0.0f)
-            force -= fn * mGroundNormal;
+        float normF = Vec4Dot(F, mGroundNormal);
+        if (normF < 0.0f)
+            F -= mGroundNormal * normF;
     }
     if (mAllowNaturalAir == 0 && 0.0f <= SnowOffset) {
-        mPosition -= SnowOffset * mGroundNormal;
+        mPosition -= mGroundNormal * SnowOffset;
         SnowOffset = 0.0f;
     }
 
-    float vv = Vec4Dot(rel, rel);
-    float heightBefore = Vec4Dot(mPosition, DampGroundNormal);
-    if (0.5f < AbsF(mSlewed[3].cur) && vv < 250026.64f) {
-        t4Vector n = mGroundNormal;
-        if (0.8661f < n.z) {
-            float damp = 0.9f;
-            if (vv < 2.0f)
-                damp = 0.0f;
-            rel *= damp;
-            mVelocity = GroundVelocity + rel;
-            force = t4vect_Zero;
+    // Slow and with the brakes on, the rider stands still unless it is steep (30 degrees).
+    float speedSqr = Vec4Dot(netVelocity, netVelocity);
+    float knee0 = Vec4Dot(mPosition, DampGroundNormal);
+    const float maxTiltAngleCos = 0.8661f;
+    if (0.5f < AbsF(Brake.cur) && speedSqr < kBrakeStopSpeed * kBrakeStopSpeed) {
+        t4Vector groundNormal = mGroundNormal;
+        if (maxTiltAngleCos < groundNormal.z) {
+            netVelocity *= speedSqr < 2.0f ? 0.0f : 0.9f;
+            mVelocity = GroundVelocity + netVelocity;
+            F = t4vect_Zero;
         }
     }
 
-    t4Vector diff = grav - force;
-    mPosition += dt * mVelocity;
-    mVelocity += dt * force;
-    rel = mVelocity - GroundVelocity;
-    float heightAfter = Vec4Dot(mPosition, DampGroundNormal);
-    float lo2 = (1.0f - mSlewed[4].cur) * -20.0f;
-    float hi2 = mSlewed[4].cur * 10.0f;
-    float ch = mSlewed[18].cur + (heightBefore - heightAfter) * 10.0f;
-    ch *= 1.0f - dt * 20.0f;
-    ch = clamp_13D818(ch, lo2, hi2);
-    if (mRiderAnim->getCurrentAnimCategory(2) == kANCAT_Land
-        || mRiderAnim->getCurrentAnimCategory(2) == kANCAT_BoardPress
-        || mRiderAnim->getCurrentAnimCategory(2) == kANCAT_Bobble
-        || mRiderAnim->getCurrentAnimID(2) == kAID_GetGoing)
-        ch = 0.0f;
-    cRider* rider = this;
-    rider->mSlewed[18].target = ch * scale;
-    rider->mSlewed[18].rate = dt * 100.0f;
+    t4Vector groundForce = Fgrav - F;
+    mPosition += mVelocity * dt;
+    mVelocity += F * dt;
+    netVelocity = mVelocity - GroundVelocity;
 
-    float yawRate = 0.0f;
-    float relSpeed = Vec4Length(rel);
-    int st = static_cast<cRider*>(this)->getControlState();
-    if ((st != CS_Prewind
-         || (static_cast<cRider*>(this)->getControlState() == CS_Prewind && 0.65f < mGroundNormal.z))
-        && 0.00001f < relSpeed) {
-        t4Vector ax = Vec3Cross(rel, mGroundForward) / relSpeed;
-        float yaw = -func_0031C128(clamp_13D818(Vec4Dot(ax, mGroundNormal), -1.0f, 1.0f));
-        float turnKickFlare = snow->TurnKickFlare;
-        float turn = (turnKickFlare * ((1.0f - lean * lean) * 0.4f) + 1.1f) * lean *
-                     (deg2rad(curve_13D818(kMaxTurnKickAngle, relSpeed * 0.036f)));
-        turn /= mSlewed[4].cur * 0.9955681f + 1.0f;
-        turn *= curveB_13D818(kKickAngleSpeed, relSpeed * 0.036f);
-        yaw += turn;
-        if (Vec4Dot(rel, mGroundForward) < 0.0f)
-            yaw = -yaw;
-        float rate = MinOf(snow->TurnHeadAdjustRate * (relSpeed * 0.000001f) * relSpeed * dt, 1.0f);
-        float lowSpd = kph2cps(20.0f); // kph2cps(20)
-        t4Vector dir;
+    // The knees take up the bumps.
+    float knee1 = Vec4Dot(mPosition, DampGroundNormal);
+    const float kKneeDamp = 20.0f;
+    const float kMinLoKnee = -20.0f;
+    const float kMaxHiKnee = 10.0f;
+    float loKnee = (1.0f - Crouch.cur) * kMinLoKnee;
+    float hiKnee = Crouch.cur * kMaxHiKnee;
+    float desKnee = KneeOffset.cur + (knee0 - knee1) * 10.0f;
+    desKnee *= 1.0f - dt * kKneeDamp;
+    desKnee = bracket(loKnee, desKnee, hiKnee);
+    if (mRiderAnim->getCurrentAnimCategory(kSEQR_Body) == kANCAT_Land
+        || mRiderAnim->getCurrentAnimCategory(kSEQR_Body) == kANCAT_BoardPress
+        || mRiderAnim->getCurrentAnimCategory(kSEQR_Body) == kANCAT_Bobble
+        || mRiderAnim->getCurrentAnimID(kSEQR_Body) == kAID_GetGoing)
+        desKnee = 0.0f;
+    KneeOffset.RateSlide(desKnee * myScale, dt * 100.0f);
+
+    // Turn the board toward its track, kicked out by the lean.
+    float speed = Vec4Length(netVelocity);
+    float rotAdj = 0.0f;
+    if ((getControlState() != CS_Prewind || (getControlState() == CS_Prewind && 0.65f < mGroundNormal.z))
+        && 0.00001f < speed) {
+        t4Vector vcrossf = Vec3Cross(netVelocity, mGroundForward) / speed;
+        float dHead = -ASinF(bracket(-1.0f, Vec4Dot(vcrossf, mGroundNormal), 1.0f));
+        float kickFlare = snow->TurnKickFlare;
+        float kick = (kickFlare * ((1.0f - lean * lean) * 0.4f) + 1.1f) * lean
+                     * deg2rad(cfmGraphEval(kMaxTurnKickAngle, cps2kph(speed)));
+        kick /= Crouch.cur * kCrouchTurnRadius + 1.0f;
+        kick *= cfmGraphEval(kKickAngleSpeed, cps2kph(speed));
+        dHead += kick;
+        if (Vec4Dot(netVelocity, mGroundForward) < 0.0f)
+            dHead = -dHead;
+        float headRate = MinOf(snow->TurnHeadAdjustRate * (speed * 0.000001f) * speed * dt, 1.0f);
+
+        // Across the slope the board turns back faster.
+        const float kSlopeFactorThresh = 0.5f;
+        float slopeFactorSpeedThresh = kph2cps(20.0f);
+        t4Vector downHill;
         t4Vector side = Vec3Cross(mGroundNormal, t4vect_ZAxis);
-        float sl = Vec4Length(side);
-        if (0.001f < sl) {
-            side /= sl;
-            dir = Vec3Cross(mGroundNormal, side);
+        float lside = Vec4Length(side);
+        if (0.001f < lside) {
+            side /= lside;
+            downHill = Vec3Cross(mGroundNormal, side);
         } else {
-            dir = front_13D818(static_cast<cRider*>(this));
+            downHill = getFront();
         }
-        float fallLineAlign = AbsF(Vec4Dot(rel, dir)) / relSpeed;
-        float speedRatio = MinOf(relSpeed / lowSpd, 1.0f);
-        float c =
-            MaxOf(speedRatio * (0.5f - fallLineAlign) * (snow->SlopeFactorHeadMult + snow->SlopeFactorHeadMult), 0.0f);
-        float grip = MinOf(snow->BackTurnHeadMult + c, 1.0f);
-        if (grip <= (yaw <= 0.0f ? -lean : lean) * 0.9f)
-            rate = (yaw <= 0.0f) ? rate * 0.9f * -lean : rate * 0.9f * lean;
+        float slopeFactor = AbsF(Vec4Dot(netVelocity, downHill)) / speed;
+        float speedFactor = MinOf(speed / slopeFactorSpeedThresh, 1.0f);
+        float slopeFactorHeadMult =
+            MaxOf(speedFactor * (kSlopeFactorThresh - slopeFactor) * (snow->SlopeFactorHeadMult / kSlopeFactorThresh),
+                  0.0f);
+        float netBackTurnHeadMult = MinOf(snow->BackTurnHeadMult + slopeFactorHeadMult, 1.0f);
+        if (netBackTurnHeadMult <= (dHead <= 0.0f ? -lean : lean) * 0.9f)
+            headRate = dHead <= 0.0f ? headRate * 0.9f * -lean : headRate * 0.9f * lean;
         else
-            rate *= grip;
+            headRate *= netBackTurnHeadMult;
         if (mSpinRate != 0.0f)
-            rate = 0.0f;
-        float maxTurn = deg2rad(360.0f);
-        yawRate = clamp_13D818(yaw * rate, dt * -maxTurn, dt * maxTurn);
+            headRate = 0.0f;
+        float maxHeadRate = deg2rad(360.0f);
+        rotAdj = bracket(dt * -maxHeadRate, dHead * headRate, dt * maxHeadRate);
     }
 
+    // Spinning out: on to the next time the board points along its track.
     if (mSpinRate != 0.0f) {
-        float spinDecay = deg2rad(470.0f);       // deg2rad(470): kMaxSpinOutRate
-        float spinDecelAng = deg2rad(45.0f);   // deg2rad(45): kSpinOutDecelAng
-        float spinEndAng = deg2rad(15.0f);     // deg2rad(15): kSpinOutEndAng
-        t4Vector flat = rel - Vec4Dot(rel, mGroundNormal) * mGroundNormal;
-        float ang;
-        if (IsRidingFakie != 0)
-            ang = ATan2F(-Vec4Dot(flat, mGroundSide), -Vec4Dot(flat, mGroundForward));
+        float maxSpinOutRate = deg2rad(470.0f);
+        float spinOutDecelAng = deg2rad(45.0f);
+        float spinOutEndAng = deg2rad(15.0f);
+        t4Vector projVel = netVelocity - mGroundNormal * Vec4Dot(netVelocity, mGroundNormal);
+        float delAng;
+        if (IsRidingFakie)
+            delAng = ATan2F(-Vec4Dot(projVel, mGroundSide), -Vec4Dot(projVel, mGroundForward));
         else
-            ang = ATan2F(Vec4Dot(flat, mGroundSide), Vec4Dot(flat, mGroundForward));
-        if (0.0f < ang * mSpinRate)
-            ang = wrap_13D818(3.1415927f - ang);
+            delAng = ATan2F(Vec4Dot(projVel, mGroundSide), Vec4Dot(projVel, mGroundForward));
+        float desAng;
+        if (0.0f < delAng * mSpinRate)
+            desAng = minradian(3.1415927f - delAng);
         else
-            ang = -ang;
+            desAng = -delAng;
         if (3.1415927f < AbsF(mSpinRate)) {
-            ang += (ang < 0.0f) ? -3.1415927f : 3.1415927f;
-            float step = spinDecay * dt;
-            float sr = mSpinRate;
-            float nsr;
-            if (step < sr)
-                nsr = sr - step;
-            else if (sr < -step)
-                nsr = sr + step;
-            else
-                nsr = 0.0f;
-            mSpinRate = nsr;
+            desAng += desAng < 0.0f ? -3.1415927f : 3.1415927f;
+            mSpinRate = slideToZero(mSpinRate, maxSpinOutRate * dt);
         }
-        if (AbsF(ang) < spinEndAng) {
+        if (AbsF(desAng) < spinOutEndAng) {
             mSpinRate = 0.0f;
         } else {
-            float spinYaw = -dt * clamp_13D818(ang * (spinDecay / spinDecelAng), -spinDecay, spinDecay);
-            if (spinYaw < 0.0f && yawRate < 0.0f)
-                yawRate = MinOf(yawRate, spinYaw);
-            else if (0.0f < spinYaw && 0.0f < yawRate)
-                yawRate = MaxOf(yawRate, spinYaw);
+            float step = -dt * bracket(-maxSpinOutRate, desAng * (maxSpinOutRate / spinOutDecelAng), maxSpinOutRate);
+            if (step < 0.0f && rotAdj < 0.0f)
+                rotAdj = MinOf(rotAdj, step);
+            else if (0.0f < step && 0.0f < rotAdj)
+                rotAdj = MaxOf(rotAdj, step);
             else
-                yawRate += spinYaw;
+                rotAdj += step;
         }
     }
 
-    float fwd = (0.0f < relSpeed) ? Vec4Dot(rel, front_13D818(static_cast<cRider*>(this))) / relSpeed : 0.0f;
-    fwd = MaxOf(fwd - 0.1f, 0.0f);
-    float kf = curve_13D818(kLowSpeedRotation, relSpeed * 0.036f);
-    yawRate -= fwd * mSlewed[0].cur * kf;
-    if (yawRate != 0.0f)
-        rotateOrientation(mGroundNormal, yawRate);
+    float lowSpeedBearingFactor = 0.0f < speed ? Vec4Dot(netVelocity, getFront()) / speed : 0.0f;
+    lowSpeedBearingFactor = MaxOf(lowSpeedBearingFactor - 0.1f, 0.0f);
+    rotAdj -= lowSpeedBearingFactor * Lean.cur * cfmGraphEval(kLowSpeedRotation, cps2kph(speed));
+    if (rotAdj != 0.0f)
+        rotateOrientation(mGroundNormal, rotAdj);
 
-    tIntersectInfo hit;
-    float dist;
-    int got = setupGroundVectors(&hit, dist);
-    int lost = 0;
-    if (got == 0) {
-        lost = mAllowNaturalAir == 0;
-    } else if (hit.Inst != 0) {
-        cInstanceNode* handler = hit.Inst->m_pActiveNode;
-        if (handler) {
-            handler->applyForce(hit, diff);
-        }
+    // The ground at the new place.
+    tIntersectInfo ti;
+    float latOffset;
+    bool isGroundInt = setupGroundVectors(ti, latOffset);
+    bool ignoreNaturalAirProperty = false;
+    if (!isGroundInt) {
+        ignoreNaturalAirProperty = mAllowNaturalAir == 0;
+    } else if (ti.Inst != 0) {
+        cInstanceNode* activeNode = ti.Inst->m_pActiveNode;
+        if (activeNode)
+            activeNode->applyForce(ti, groundForce);
     }
 
-    int surf = mSurfaceType;
-    if (!(surf == eST_Snow_Powder || surf == eST_Snow_DeepPowder || surf == eST_Impassable)) {
-        float vn = Vec4Dot(rel, mGroundNormal);
-        float lenBefore = Vec4Length(rel);
-        t4Vector bump = vn * -0.4f * mGroundNormal;
-        if (bump.z < -40.0f)
-            bump.z = -40.0f;
-        rel += bump;
-        float lenAfter = Vec4Length(rel);
-        if (lenAfter != 0.0f)
-            rel *= lenBefore / lenAfter;
-        mVelocity = GroundVelocity + rel;
+    // On hard snow the speed follows the ground: 40 % of what goes through it a tick, at the same length.
+    if (!(mSurfaceType == eST_Snow_Powder || mSurfaceType == eST_Snow_DeepPowder || mSurfaceType == eST_Impassable)) {
+        float normVel = Vec4Dot(netVelocity, mGroundNormal);
+        float preSpeed = Vec4Length(netVelocity);
+        t4Vector dVel = mGroundNormal * (normVel * -0.4f);
+        const float maxDown = -40.0f;
+        if (dVel.z < maxDown)
+            dVel.z = maxDown;
+        netVelocity += dVel;
+        float postSpeed = Vec4Length(netVelocity);
+        if (postSpeed != 0.0f)
+            netVelocity *= preSpeed / postSpeed;
+        mVelocity = GroundVelocity + netVelocity;
     }
 
-    float maxH = snow->AirHeight;
-    if (got == 0 || maxH < SnowOffset) {
-        if (mAllowNaturalAir != 0 || lost)
+    float airHeight = snow->AirHeight;
+    if (!isGroundInt || airHeight < SnowOffset) {
+        if (mAllowNaturalAir != 0 || ignoreNaturalAirProperty)
             ForceNaturalAir = 1;
     } else {
-        if (dist < 5.0f) {
-            t4Vector biasedNormal = Vec4Normalize(mGroundNormal + t4Vector(0.0f, 0.0f, mGroundNormal.z * 0.5f, 0.0f));
-            t4Vector axis = Vec3Cross(biasedNormal, up_13D818(this));
-            float al = Vec4Length(axis);
-            if (0.001f < al) {
-                axis /= al;
-                float tilt = -func_0031C128(MinOf(al, 1.0f)) * (1.0f / 60.0f) * snow->TurnAdjustRate;
-                rotateOrientation(axis, tilt);
+        if (latOffset < 5.0f) {
+            t4Vector up = Vec4Normalize(mGroundNormal + t4Vector(0.0f, 0.0f, mGroundNormal.z * 0.5f, 0.0f));
+            t4Vector ucrossu = Vec3Cross(up, getUp());
+            float len = Vec4Length(ucrossu);
+            if (0.001f < len) {
+                ucrossu /= len;
+                float dup = -ASinF(MinOf(len, 1.0f)) * kUpdateTime * snow->TurnAdjustRate;
+                rotateOrientation(ucrossu, dup);
             }
         }
-        int layer = mRiderAnim->getCurrentAnimCategory(2);
-        int anim = mRiderAnim->getCurrentAnimID(2);
-        int onSlope = static_cast<cRider*>(this)->getControlState() != CS_BoardPress
-                      && (mSurfaceType == eST_Snow_Powder
-                          || mSurfaceType == eST_Snow_DeepPowder);
-        int brace = !onSlope && layer != kANCAT_Land && layer != kANCAT_Bobble && anim != kAID_GetGoing
-                    && anim != kAID_SitToCruiseFwd;
-        if (onSlope) {
-            float tgt = curve_13D818(kPowderTiltBwd, Vec4Length(rel) * 0.036f);
-            cRider* rider2 = this;
-            rider2->mSlewed[2].target = tgt;
-            rider2->mSlewed[2].rate = AbsF(rider2->mSlewed[2].cur - tgt) * (dt * 3.0f);
+
+        int ancat = mRiderAnim->getCurrentAnimCategory(kSEQR_Body);
+        int anid = mRiderAnim->getCurrentAnimID(kSEQR_Body);
+        bool isTilt = getControlState() != CS_BoardPress
+                      && (mSurfaceType == eST_Snow_Powder || mSurfaceType == eST_Snow_DeepPowder);
+        bool isBoardAlign = !isTilt && ancat != kANCAT_Land && ancat != kANCAT_Bobble && anid != kAID_GetGoing
+                            && anid != kAID_SitToCruiseFwd;
+        if (isTilt) {
+            float desTilt = cfmGraphEval(kPowderTiltBwd, cps2kph(Vec4Length(netVelocity)));
+            TiltBwd.RateSlide(desTilt, AbsF(TiltBwd.cur - desTilt) * (dt * 3.0f));
         } else {
-            cRider* rider2 = this;
-            rider2->mSlewed[2].target = 0.0f;
-            rider2->mSlewed[2].rate = dt * 3.0f;
+            TiltBwd.RateSlide(0.0f, dt * 3.0f);
         }
-        if (brace) {
-            cRider* rider3 = this;
-            rider3->mSlewed[17].target = 1.0f;
-            rider3->mSlewed[17].rate = dt * 3.0f;
-        } else {
-            cRider* rider3 = this;
-            rider3->mSlewed[17].target = 0.0f;
-            rider3->mSlewed[17].rate = dt * 3.0f;
-        }
-        float base = AbsF(lean) + AbsF(mSlewed[3].cur) + 0.1f;
-        float amt = Vec4Length(rel) * 0.00036f;
-        if (1.0f < amt)
-            amt = 1.0f;
-        float amp = amt * base;
-        ChatterTime += amp * 2.65f;
+        if (isBoardAlign)
+            BoardAlign.RateSlide(1.0f, dt * 3.0f);
+        else
+            BoardAlign.RateSlide(0.0f, dt * 3.0f);
+
+        const float kChatterFreqFactor = 2.65f;
+        const float kChatterMagFactor = 7.5f;
+        float al = AbsF(lean) + AbsF(Brake.cur) + 0.1f;
+        float sc = Vec4Length(netVelocity) * 0.00036f;
+        if (1.0f < sc)
+            sc = 1.0f;
+        float chatter = sc * al;
+        ChatterTime += chatter * kChatterFreqFactor;
         if (deg2rad(360.0f) <= ChatterTime)
             ChatterTime -= deg2rad(360.0f);
-        ChatterMag = amp * (fCos(ChatterTime) * 7.5f);
+        ChatterMag = chatter * (fCos(ChatterTime) * kChatterMagFactor);
     }
     updateOrientationImplicit();
 }
@@ -885,96 +619,62 @@ void cGroundMotion::step()
 //100%
 INCLUDE_ASM("ai/motion/groundmotion", cGroundMotion_resolve);
 #ifdef SKIP_ASM
-extern "C" void cGroundMotion_checkWallCollisions(cGroundMotion* self);
-// PORT: cRider_setMotionState is defined with one parameter but this caller passes (rider, 1).
-
-
-
-
-/**
- * Resolves the ground motion: natural-air pop or fatal surfaces, collisions, and the audio values.
- *
- * With ForceNaturalAir set it pops the rider with cRider_applyJumpPop(rider, -1) and, while still in MS_Ground
- * after the checks, switches to MS_Air with the lift sound. Otherwise surface type eST_Rock_WipeOut starts a wipeout
- * (anim 0x168) and reset surfaces (+0x44) or triangles with flag 0x2 force an auto reset. Walls
- * (cGroundMotion_checkWallCollisions, sphere-tree filter kOnGroundSphereMask), cRider_checkObjectCollisions() and opponents are
- * checked; rider +0x390 is blended toward mGroundNormal, the speed is capped at rider +0x2E4, and mAudioSpeed
- * (speed / 3333.33, at most 1), mAudioEdging (|channel 0|) and mAudioBraking (|channel 2|) are set.
- */
+/** What the step led to: off the ground, a surface that ends the ride, walls, objects and other riders. */
 void cGroundMotion::resolve()
 {
     if (ForceNaturalAir != 0) {
         applyJumpPop(-1.0f);
     } else {
-        cRider* rider = (cRider*)(((char*)static_cast<cRider*>(this)));
-        int idx = rider->mSurfaceType;
-        tSurfData* snow = &SSXApp->Game->SurfPropCache->SurfData[idx];
-        int fl;
-        if (idx == eST_Rock_WipeOut) {
-            tCollideInfo info;
-            info.Pos = rider->mPosition;
-            info.Direct = Vec4Normalize(rider->mVelocity);
-            info.Reflect = mGroundNormal;
-            info.Vel = 0.0f;
-            flagEventWipeout(360, 0, mSurfaceType, &info);
-        } else if (snow->IsResetSurface != 0 || (fl = (short)rider->SurfaceFlags, (fl & 2) != 0)) {
-            rider->checkForReset(0, eAR_ResetSurface);
+        const tSurfData* snow = SSXApp->Game->SurfPropCache->getSurfData(mSurfaceType);
+        if (mSurfaceType == eST_Rock_WipeOut) {
+            tCollideInfo ci;
+            ci.Pos = mPosition;
+            ci.Direct = Vec4Normalize(mVelocity);
+            ci.Reflect = mGroundNormal;
+            ci.Vel = 0.0f;
+            flagEventWipeout(kAID_WH_LB_FromFront2FwdFaceDown, 0, mSurfaceType, &ci);
+        } else if (snow->IsResetSurface != 0 || tIntersectInfo::isPatchResetSurface(SurfaceFlags)) {
+            checkForReset(false, eAR_ResetSurface);
         }
     }
-    cRider_updateBoundBox((cRider*)((char*)static_cast<cRider*>(this)), 0);
+    updateBoundBox(0);
     mSphereTree->sphMask = kOnGroundSphereMask;
     checkWallCollisions();
     mSphereTree->sphMask = 0xFFFFFFFF;
-    cRider_checkObjectCollisions((cRider*)((char*)static_cast<cRider*>(this)), 0);
+    checkObjectCollisions(0);
     checkOpponentCollisions();
-    if (ForceNaturalAir != 0 && static_cast<cRider*>(this)->getMotionState() == 0) {
-        setMotionState(1);
-        cSSXAudio_Lift((cSSXAudio*)((char*)gSSXAudio), (cRider*)((char*)static_cast<cRider*>(this)));
+    if (ForceNaturalAir != 0 && getMotionState() == MS_Ground) {
+        setMotionState(MS_Air);
+        cSSXAudio_Lift(gSSXAudio, this);
     }
-    cRider* rider = (cRider*)(((char*)static_cast<cRider*>(this)));
-    rider->DampGroundNormal = Vec4Normalize(DampGroundNormal + rider->mGroundNormal * 0.5f);
-    cRider* rider3 = (cRider*)(((char*)static_cast<cRider*>(this)));
-    float len = Vec4Length(rider3->mVelocity);
-    if (rider3->TerminalVelocity < len) {
-        rider3->mVelocity *= rider3->TerminalVelocity / len;
+
+    DampGroundNormal = Vec4Normalize(DampGroundNormal + mGroundNormal * 0.5f);
+    float lenv = Vec4Length(mVelocity);
+    if (TerminalVelocity < lenv)
+        mVelocity *= TerminalVelocity / lenv;
+
+    float audioSpeed = 0.0f;
+    float maxAudioSpeed = kph2cps(120.0f);
+    if (0.0f <= lenv) {
+        audioSpeed = 1.0f;
+        if (lenv <= maxAudioSpeed)
+            audioSpeed = lenv / maxAudioSpeed;
     }
-    float k = 0.0f;
-    float vmax = kph2cps(120.0f);
-    if (0.0f <= len) {
-        k = 1.0f;
-        if (len <= vmax) {
-            k = len / vmax;
-        }
-    }
-    mAudioSpeed = k;
-    cRider* rider4 = (cRider*)(((char*)static_cast<cRider*>(this)));
-    rider4->mAudioEdging = AbsF(rider4->mSlewed[0].cur);
-    cRider* rider5 = (cRider*)(((char*)static_cast<cRider*>(this)));
-    rider5->mAudioBraking = AbsF(rider5->mSlewed[3].cur);
+    mAudioSpeed = audioSpeed;
+    mAudioEdging = AbsF(Lean.cur);
+    mAudioBraking = AbsF(Brake.cur);
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/motion/groundmotion", cGroundMotion_loseFocus);
 #ifdef SKIP_ASM
-/**
- * Ends the ground motion: eases slewed channels 2, 17 and 18 back to 0 and records the AI tick.
- *
- * Channels 2 and 17 get rate 0.05 and channel 18 rate 1.67. AITickOnLoseFocus becomes the current AI tick, or
- * that tick minus 500 when it was -1 (marked by a natural-air pop), so cGroundMotion_gainFocus() makes no
- * landing speed cut then.
- */
-void cGroundMotion::loseFocus()
+/** A jump pop leaves AITickOnLoseFocus at -1: then the next landing costs no speed. */
+void cGroundMotion::loseFocus(eMotionState next)
 {
-    cRider* rider = this;
-    rider->mSlewed[17].target = 0.0f;
-    rider->mSlewed[17].rate = 0.050000004f;
-    cRider* rider2 = this;
-    rider2->mSlewed[2].rate = 0.050000004f;
-    rider2->mSlewed[2].target = 0.0f;
-    cRider* rider3 = this;
-    rider3->mSlewed[18].rate = 1.6666667f;
-    rider3->mSlewed[18].target = 0.0f;
+    BoardAlign.RateSlide(0.0f, 0.050000004f);
+    TiltBwd.RateSlide(0.0f, 0.050000004f);
+    KneeOffset.RateSlide(0.0f, 1.6666667f);
     if (AITickOnLoseFocus == -1)
         AITickOnLoseFocus = AITick() - 500;
     else
@@ -985,99 +685,72 @@ void cGroundMotion::loseFocus()
 //100%
 INCLUDE_ASM("ai/motion/groundmotion", cGroundMotion_checkWallCollisions);
 #ifdef SKIP_ASM
-/**
- * Pushes the grounded rider out of walls and bounces its velocity off them.
- *
- * Skipped in CS_Reset, and for computer riders while rider +0x4C8 < 50 and |rider +0x498 - mPosition.z| < 50
- * (probably: close to their AI path). A sphere-tree query (mWallHint) finds the overlap and reports it to the
- * hit object (handler slot 42); hits straight against mGroundNormal are ignored and downward ones lose their
- * mGroundNormal part. The rider moves out by 1.1 times the depth; when moving into the wall (relative to the
- * wall's velocity) the inward velocity is removed plus a bounce of max(5% of it, 27.78), then
- * cRider_turnFromCollision(), cRider_reactToCollision() and the wall sound (cSSXAudio_WallCollision) follow.
- */
+/** Pushes the rider out of a wall and bounces the speed off it. A computer rider on its path rides through. */
 void cGroundMotion::checkWallCollisions()
 {
-    if (static_cast<cRider*>(this)->getControlState() == CS_Reset)
+    if (getControlState() == CS_Reset)
         return;
-    if (!isHuman()) {
-        cRider* rider = (cRider*)(((char*)static_cast<cRider*>(this)));
-        if (rider->PathDistXY < 50.0f && AbsF(rider->PathPos.z - rider->mPosition.z) < 50.0f)
-            return;
-    }
-    tIntersectInfo hit;
-    cRider* rider = (cRider*)(((char*)static_cast<cRider*>(this)));
-    cWorldRider sph(rider->mSphereTree, !rider->isHuman());
-    sph.useRejectNormal = 1;
-    sph.rejectNormal = mGroundNormal;
-    float penetration = mOverlapList->terrainIntersect1(sph, hit, mWallHint);
-    if (penetration < 0.0f)
+    if (!isHuman() && PathDistXY < 50.0f && AbsF(PathPos.z - mPosition.z) < 50.0f)
         return;
-    if (hit.Inst != 0) {
-        cInstanceNode* handler = hit.Inst->m_pActiveNode;
-        if (handler) {
-            handler->updateIntersectInfo(hit);
-        }
+
+    tIntersectInfo ti;
+    cWorldRider w(mSphereTree, !isHuman());
+    w.useRejectNormal = 1;
+    w.rejectNormal = mGroundNormal;
+    float param = mOverlapList->terrainIntersect1(w, ti, mWallHint);
+    if (param < 0.0f)
+        return;
+    if (ti.Inst != 0) {
+        cInstanceNode* activeNode = ti.Inst->m_pActiveNode;
+        if (activeNode)
+            activeNode->updateIntersectInfo(ti);
     }
-    {
-        float dot = Vec4Dot(mGroundNormal, hit.Inorm);
-        if (dot < -0.9999f)
-            return;
-        if (dot < 0.0f)
-            hit.Inorm = Vec4Normalize(hit.Inorm - mGroundNormal * dot);
-    }
-    {
-        t4Vector push = hit.Inorm * 1.1f * penetration;
-        moveFromCollision(push);
-        t4Vector netVelocity = mVelocity - hit.Ivel;
-        float dot2 = Vec4Dot(hit.Inorm * -1.0f, netVelocity);
-        if (dot2 < 0.0f)
-            return;
-        t4Vector n = Vec4Normalize(netVelocity);
-        float k = dot2 * 0.05f;
-        if (k < kph2cps(1.0f))
-            k = kph2cps(1.0f);
-        mVelocity += hit.Inorm * (dot2 + k);
-        turnFromCollision(hit);
-        updateOrientationImplicit();
-        tCollideInfo info;
-        info.Pos = hit.Ipos;
-        info.Direct = n;
-        info.Reflect = hit.Inorm;
-        info.Vel = dot2;
-        reactToCollision(&info, hit.Stype);
-        cAudioInterface_bxAudio()->WallCollision(this);
-    }
+
+    // An overhang pushes sideways, not into the ground.
+    float dot = Vec4Dot(mGroundNormal, ti.Inorm);
+    if (dot < -0.9999f)
+        return;
+    if (dot < 0.0f)
+        ti.Inorm = Vec4Normalize(ti.Inorm - mGroundNormal * dot);
+
+    t4Vector offset = ti.Inorm * 1.1f * param;
+    moveFromCollision(offset);
+    t4Vector netVelocity = mVelocity - ti.Ivel;
+    float normVel = Vec4Dot(ti.Inorm * -1.0f, netVelocity);
+    if (normVel < 0.0f)
+        return;
+    t4Vector colDir = Vec4Normalize(netVelocity);
+    const float kWallElasticity = 0.05f;
+    float newNormVel = normVel * kWallElasticity < kph2cps(1.0f) ? kph2cps(1.0f) : normVel * kWallElasticity;
+    mVelocity += ti.Inorm * (normVel + newNormVel);
+    turnFromCollision(ti);
+    updateOrientationImplicit();
+    tCollideInfo tc;
+    tc.Pos = ti.Ipos;
+    tc.Direct = colDir;
+    tc.Reflect = ti.Inorm;
+    tc.Vel = normVel;
+    reactToCollision(&tc, ti.Stype);
+    cAudioInterface_bxAudio()->WallCollision(this);
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/motion/groundmotion", cGroundMotion_writeToReplayFrame);
 #ifdef SKIP_ASM
-/**
- * Writes the ground-motion state (its first 0x18 bytes, cGroundMotionState) to a replay frame.
- *
- * Calls the stream's write virtual (slot 1) with this object and the size 0x18.
- *
- * @param obj  replay stream to write to (On Tour cReplayFramePtr*)
- */
-void cGroundMotion::writeToReplayFrame(cReplayFramePtr* obj)
+void cGroundMotion::writeToReplayFrame(cReplayFramePtr* data)
 {
-    obj->write((const char*)static_cast<cGroundMotionState*>(this), 0x18);
+    cGroundMotionState* r = this;
+    data->write((const char*)r, sizeof(cGroundMotionState));
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/motion/groundmotion", cGroundMotion_readFromReplayFrame);
 #ifdef SKIP_ASM
-/**
- * Reads the ground-motion state (its first 0x18 bytes, cGroundMotionState) back from a replay frame.
- *
- * Calls the stream's read virtual (slot 2) with this object and the size 0x18.
- *
- * @param obj  replay stream to read from (On Tour cReplayFramePtr*)
- */
-void cGroundMotion::readFromReplayFrame(cReplayFramePtr* obj)
+void cGroundMotion::readFromReplayFrame(cReplayFramePtr* data)
 {
-    obj->read((char*)static_cast<cGroundMotionState*>(this), 0x18);
+    cGroundMotionState* r = this;
+    data->read((char*)r, sizeof(cGroundMotionState));
 }
 #endif

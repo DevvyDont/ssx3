@@ -183,6 +183,11 @@ struct tIntersectInfo {
     float T;                    // 0x68 [O]
     float u;                    // 0x6C [O]; [U] cRider_SetNISGroundVectors (hit f6C -> PatchUV.x)
     float v;                    // 0x70 [O]; [U] cRider_SetNISGroundVectors (hit f70 -> PatchUV.y)
+
+    // A patch's m_sSurfaceFlags (EA's names, [O]; there they return bool).
+    static int isPatchBoostSurface(short flags) { return flags & 0x10; }
+    static int isPatchOrientableSurface(short flags) { return flags & 0x8; }
+    static int isPatchResetSurface(short flags) { return flags & 0x2; }
 };
 
 // A collision response (On Tour struct tCollideInfo, size 0x40). [U] sInfo_5398 {pos, dir, normal, speed}
@@ -238,10 +243,7 @@ struct tSurfData {
     int HasVeryTightTurnWake;       // 0x84 [O]
     int GrindingParticles;          // 0x88 [O]
     int GrindingSparks;             // 0x8C [O]
-    float SlipFriction[4][2];       // 0x90 [O] t2Vector SlipFriction[4] (float[2] each, like fe/heartbeat.h, until a
-                                    //      shared header has t2Vector); [U] cGroundMotion_getSlipForce: [i][0] = the slip
-                                    //      input, [i][1] = the force; below [0] -> [0][1], above [3] -> [3][1], linear
-                                    //      in between
+    t2Vector SlipFriction[4];       // 0x90 [O] a curve (cfmGraphEval): km/h -> the share of the speed lost a second
 };
 
 CHECK_OFFSET(tSurfData, Gravity, 0x00);
@@ -441,7 +443,7 @@ struct cRiderState {
             cSlider KneeOffset;         // [18]
         };
     };
-    /* 0x2D4 */ unsigned short SurfaceFlags; // [O] SurfaceFlags (placed by its neighbours); [U] = hit object +0xA (cRider_SetNISGroundVectors)
+    /* 0x2D4 */ short SurfaceFlags; // [O]; the m_sSurfaceFlags of the patch the rider is on
     /* 0x2D6 */ char unk_2D6[0x2];
     /* 0x2D8 */ int mWasFlipped; // = 0x320 on reset (cRider_OnStartObjectUse)
     /* 0x2DC */ float mSpinRate; // [X] cleared on transport (cRider_putAt)
@@ -487,7 +489,7 @@ struct cRiderState {
     /* 0x3E0 */ t4Vector mImpulse; // [X] damped by 0.98 per frame (cRider_updateSplit3)
     /* 0x3F0 */ float mImpactAccum; // [X]
     /* 0x3F4 */ float mImpactAccum2; // [X]
-    /* 0x3F8 */ char unk_3F8[0x4];
+    /* 0x3F8 */ float DigForce; // [O]; cGroundMotion::step stores the slip force here, as On Tour's does
     /* 0x3FC */ int InTunnel; // [O] (On Tour bool, +0x100C there) [U] set/isInTunnel; RiderInTunnelFunc sets it
     /* 0x400 */ t4Vector mBoundsMin; // [X] with 0x410: box tested against the view (cRider_renderClip)
     /* 0x410 */ t4Vector mBoundsMax; // [X]
@@ -543,6 +545,7 @@ struct cRiderState {
     t4Vector getSide() const { return mMatrix.row[0]; }
     t4Vector getFront() const { return mMatrix.row[1]; }
     t4Vector getUp() const { return mMatrix.row[2]; }
+    t4Vector getPosedUp() const { return RiderRoot.row[2]; } // the pose's, not the ride's (name ours)
 
     // Riding with the other foot forward than the rider's own ([O]).
     bool getFakie() const { return IsRidingFakie != IsGoofyStance; }

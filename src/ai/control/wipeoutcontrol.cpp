@@ -42,7 +42,6 @@ extern "C" int AITick();
 struct cRider;
 // t4Vector with an element-wise constructor.
 
-extern char t4vect_Zero_view[] __asm__("t4vect_Zero");
 #endif
 
 //100%
@@ -81,8 +80,7 @@ void cWipeoutControl::gainFocus()
     RiderState = kRS_Launch;
     if (mRiderAnim->getCurrentAnimCategory(2) == kANCAT_WHitNoBoard)
     {
-        mRiderHandler->throwItem(((&mVelocity)),
-                (t4Vector*)t4vect_Zero_view, boardPrevPose);
+        mRiderHandler->throwItem(mVelocity, t4vect_Zero, *boardPrevPose);
         LegIK = 0.0f;
     }
     SSXApp->Game->Replay->eventWipeout(mAIIndex, mMetrix->Totals);
@@ -223,7 +221,7 @@ void cWipeoutControl::updateLaunch()
             deltaQuat = boardPose->Q - BoardPrevPose.Q;
             angVelQuat = QuatMul(deltaQuat, Conj_12CD20(*boardPose));
             angvel = t4Vector(angVelQuat.x, angVelQuat.y, angVelQuat.z, 0.0f) * doubleInvDeltaTime;
-            mRiderHandler->throwItem(&vel, &angvel, boardPose);
+            mRiderHandler->throwItem(vel, angvel, *boardPose);
         }
         if (mRiderHandler->WipeoutMotionState == cWipeoutMotion::kWMS_Air)
         {

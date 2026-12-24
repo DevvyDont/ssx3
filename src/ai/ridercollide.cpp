@@ -1162,7 +1162,7 @@ bool cRider::checkHandplantCollisions()
     if (Vec4Dot(hit.Inorm, mVelocity) < 0.0f)
         hit.Inorm *= -1.0f;
     setControlState(CS_Void);
-    mRiderHandler->cHandplantMotion::init(enterSec, &hit);
+    mRiderHandler->cHandplantMotion::init(enterSec, hit);
     mRiderHandler->cHandplantControl::init(enterSec, &hit, mRiderHandler->IsToeside);
     setControlState(CS_Handplant);
     setMotionState(MS_Handplant);

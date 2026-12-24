@@ -15012,9 +15012,9 @@ kNullNameField_worldpainterlayer = 0x004A52E0; // size:0x8
 // own small symbol, not D_004A4C00+8).
 kAnimIDInvalid_ai = 0x004A4C08; // size:0x8
 // Two function-local static-init guards in different units, not one 8-byte object: ai/rider cRider_RenderShadow tests
-// D_004A4C00, ai/motion/railslidemotion cRailslideMotion_step tests D_004A4C04.
+// D_004A4C00, ai/motion/railslidemotion cRailslideMotion_step tests cRailslideMotion_step_kRailGravitySet.
 D_004A4C00 = 0x004A4C00; // size:0x4
-D_004A4C04 = 0x004A4C04; // size:0x4
+cRailslideMotion_step_kRailGravitySet = 0x004A4C04; // size:0x4
 // fe/all_in_one_fe: a 9-entry table of 0x24-byte records that only cOVStateHUD1P_renderRank uses; its constant entries 6 and 7
 // (cOVStateHUD1P_rankHUDDefs+0xD8 / +0xFC) were split off as D_00478008 / D_0047802C.
 cOVStateHUD1P_rankHUDDefs = 0x00477F30; // size:0x144
@@ -20457,6 +20457,8 @@ cRider_updateTrackPath_pathEventsPrev = 0x004A5D60;
 gGenIntStr_gQuickBuf = 0x004A5E20;
 cRider_RenderShadow_lnorm = 0x004A5E40;
 cRailslideMotion_step_kRailGravity = 0x004A5E50;
+kBoardSphereRadii = 0x00458220; // size:0x10
+kOnRailUberGrindMask = 0x00458230; // size:0x10
 CamAxisFlip = 0x004C53A0;
 gPopupBlue = 0x004C67A8;
 gtStaticColor = 0x004C67B8;
