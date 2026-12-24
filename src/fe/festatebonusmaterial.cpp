@@ -3,6 +3,8 @@
 #include "ui/uithing.h"
 #include "ui/uiengine.h"
 #include "fe/festatebonusmaterial.h"
+#include "fe/festatevideoplayer.h"
+#include "ui/uiscreen.h"
 #if !RETAIL_VTABLES
 // Host build: the classes constructed and the game's tagged operator new (cMemMan_alloc) for the new-expressions
 // below; the PS2 build calls the constructors by their C names.
@@ -14,19 +16,17 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
 INCLUDE_ASM("fe/festatebonusmaterial", cFEStateBonusMaterial_onCreateScreen);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
-extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 
 /**
  * Creates the bonus material screen ("146Bonusmat") and plays its first frame.
  */
 void cFEStateBonusMaterial::onCreateScreen()
 {
-    void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("146Bonusmat"), 0);
-    mpScreen = (cUIScreen*)screen;
+    cUIEngine* engine = mpEngine;
+    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("146Bonusmat"), 0);
+    mpScreen = screen;
     if (screen != 0) {
-        cUIScreen_playFrame(screen, 0, 0);
+        screen->playFrame(0, 0);
     }
 }
 #endif
@@ -102,9 +102,6 @@ INCLUDE_ASM("fe/festatebonusmaterial", cFEStateBonusMaterial_onWidgetEvent);
 #ifdef SKIP_ASM
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cFEStateVideoPlayer_cFEStateVideoPlayer(void* self, void* engine, void* owner, signed char idx);
-extern "C" void cFEStateVideoPlayer_setVideoSourceFiles(void* self, const char* a, const char* b);
-extern "C" void cUIStateStack_pushPopup(void* list, void* item);
-extern "C" void cUIStateStack_push(void* list, void* item);
 extern const char* cFEStateBonusMaterial_videoFiles[];
 
 
@@ -123,21 +120,22 @@ void cFEStateBonusMaterial::onWidgetEvent(cUIThing* item, unsigned int event)
         break;
     case cUIState::kONNEXT: {
 #if RETAIL_VTABLES
-        void* popup = cFEStateVideoPlayer_cFEStateVideoPlayer(cMemMan_alloc(640, "cFEStateVideoPlayer", 0, 0),
+        cFEStateVideoPlayer* popup = (cFEStateVideoPlayer*)cFEStateVideoPlayer_cFEStateVideoPlayer(cMemMan_alloc(640,
+                "cFEStateVideoPlayer", 0, 0),
                 mpEngine, this,
                                 mUserNum);
 #else
-        void* popup = new ("cFEStateVideoPlayer", 0, 0) cFEStateVideoPlayer(mpEngine, this, mUserNum);
+        cFEStateVideoPlayer* popup = new ("cFEStateVideoPlayer", 0, 0) cFEStateVideoPlayer(mpEngine, this, mUserNum);
 #endif /* RETAIL_VTABLES */
-        cFEStateVideoPlayer_setVideoSourceFiles(popup, cFEStateBonusMaterial_videoFiles[item->mMiscData], 0);
-        cUIStateStack_pushPopup(&mpEngine->mStateStack, popup);
+        popup->setVideoSourceFiles(cFEStateBonusMaterial_videoFiles[item->mMiscData], 0);
+        mpEngine->mStateStack.pushPopup((cUIState*)popup);
         break;
     }
     case cUIState::kONPREV: {
         cUICustomInterface* factory = (cUICustomInterface*)((char*)mpEngine->mpCustom);
         void* nextState = factory->getPrevState((cUIState*)this, item->mMiscData);
         if (nextState != 0)
-            cUIStateStack_push(&mpEngine->mStateStack, nextState);
+            mpEngine->mStateStack.push((cUIState*)nextState);
         break;
     }
     }

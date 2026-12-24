@@ -13,6 +13,9 @@
 #include "placementnew.h"
 #endif /* !RETAIL_VTABLES */
 #include "pc_hook.h"
+#include "be/be.h"
+#include "be/beintplayer.h"
+#include "be/belibrary.h"
 
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void cBEScoreInterface_cBEScoreInterface(void* self);
@@ -132,7 +135,7 @@ void cBEScoreInterface::processRiderStats(int rider, int riderStats)
     int profile = cBELibrary_getProfileIndex(rider);
     if (cBELibrary_raceDB.cGamePath == 0 && profile < 2)
     {
-        cBEScoreInterface_processRiderBest(rider, riderStats, -1, -1);
+        cBEScoreInterface::processRiderBest(rider, riderStats, -1, -1);
     }
 }
 #endif
@@ -143,17 +146,11 @@ INCLUDE_ASM("be/beintscore", cBEScoreInterface_processEventRiderStats);
 // From peak3project's fork (github.com/peak3project/ssx3).
 int cBELibrary_getProfileIndex(int);
 signed char cBELibrary_getCharacterID(int index);
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" bool cBEScoreInterface_isEligibleForHighScore(cBEScoreInterface* self, int rider);
-extern "C" char* cBENewPlayerInterface_getPlayerName(void* self, int idx);
 extern "C" char* strcpy(char* dst, const char* src);
 
-extern "C" int cBECharProfileDB_updateScoreStats(cBECharProfileDB* self, int event, int mode, unsigned int value);
 extern cBECharProfileDB cBELibrary_profileLib[][10];
 
-tBEHighScore* cBELibrary_getHighScoreTable_154AB8(int event, int mode) __asm__("cBELibrary_getHighScoreTable");
 
 extern cBERaceDB cBELibrary_raceDB_154AB8 __asm__("cBELibrary_raceDB");
 struct sEvent_154AB8 {
@@ -192,8 +189,8 @@ void cBEScoreInterface::processEventRiderStats(int rider, tRiderStats* stats, un
     cBECharProfileDB* pc;
     int timed = 0;
     LastEventStats[profile].rank = -1;
-    cBEScoreInterface_processRiderStats(rider, (int)stats);
-    cBE_getInterface_Fv(cBE_getBE(), 0);
+    cBEScoreInterface::processRiderStats(rider, (int)stats);
+    cBE::getBE()->getInterface(0);
     int charID = cBELibrary_getCharacterID(rider);
     mode = cBENewRaceInterface_newRace.cGameEvent;
     int event = cBELibrary_locationDB_154AB8[cBELibrary_raceDB_154AB8.iLocationIdx].id;
@@ -211,7 +208,7 @@ void cBEScoreInterface::processEventRiderStats(int rider, tRiderStats* stats, un
         score = (int)(score * (1.0f / 60.0f));
     }
     if (isEligibleForHighScore(profile)) {
-        tBEHighScore* highScores = cBELibrary_getHighScoreTable_154AB8(event, mode);
+        tBEHighScore* highScores = (tBEHighScore*)cBELibrary::getHighScoreTable(event, mode);
         if (highScores != 0) {
             for (int i = 0; i < 5; i++) {
                 int better;
@@ -224,7 +221,8 @@ void cBEScoreInterface::processEventRiderStats(int rider, tRiderStats* stats, un
                         highScores[j] = highScores[j - 1];
                     highScores[i].cCharacter = charID;
                     highScores[i].uiHighScore = score;
-                    strcpy(highScores[i].strUserName, cBENewPlayerInterface_getPlayerName(cBE_getInterface_Fv(cBE_getBE(), 1), rider));
+                    strcpy(highScores[i].strUserName,
+                           ((cBENewPlayerInterface*)cBE::getBE()->getInterface(1))->getPlayerName(rider));
                     mNewTrackHighScoreIndex[profile] = i;
                     if (cBENewRaceInterface_newRace.iNumberHumans >= 2) {
                         if (mNewTrackHighScoreIndex[1 - profile] >= i) {
@@ -239,28 +237,23 @@ void cBEScoreInterface::processEventRiderStats(int rider, tRiderStats* stats, un
         }
     }
     if (timed)
-        cBEScoreInterface_processRiderBest(rider, (int)stats, -1, score);
+        cBEScoreInterface::processRiderBest(rider, (int)stats, -1, score);
     else
-        cBEScoreInterface_processRiderBest(rider, (int)stats, score, -1);
+        cBEScoreInterface::processRiderBest(rider, (int)stats, score, -1);
     if (cBELibrary_raceDB_154AB8.cGamePath == 0)
-        bNewHighScore[profile] = cBECharProfileDB_updateScoreStats(pc, event, mode, score);
+        bNewHighScore[profile] = pc->updateScoreStats(event, mode, score);
 }
 #endif
 
 //100%
 INCLUDE_ASM("be/beintscore", cBEScoreInterface_processRiderRanking);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 int cBELibrary_getProfileIndex(int);
 signed char cBELibrary_getCharacterID(int index);
 extern "C" int cBEScoreInterface_convertRankToMedal(cBEScoreInterface* self, int a);
 extern "C" void queueRivalResultMessage(int mode, int event, int result);
 extern "C" void sendPendingChallengeMessages(void);
 extern "C" void queueRivalChallengeMessages(void);
-extern "C" int cBENewRaceInterface_getPlatinumGoal(void* self, int idx, int mode);
-extern "C" void cBERewardInterface_calculateUserTrackMedalRewards(void* iface, int profile, int charID, int mode, int event, int medal);
 
 extern cBERaceDB cBELibrary_raceDB;
 
@@ -296,7 +289,7 @@ void cBEScoreInterface::processRiderRanking(int rider, int result, int score)
     LastEventStats[profile].rank = result;
     if (PC_HOOK_HANDLED(marathon_rewards, rider)) // PC: a Marathon run: no career medal or prize (pc/net)
         return;
-    void* be = cBE_getInterface_Fv(cBE_getBE(), 0);
+    cBENewRaceInterface* be = (cBENewRaceInterface*)cBE::getBE()->getInterface(0);
     int charID = cBELibrary_getCharacterID(rider);
     int mode = cBENewRaceInterface_newRace.cGameEvent;
     int event = cBELibrary_locationDB[cBELibrary_raceDB.iLocationIdx].id;
@@ -321,12 +314,12 @@ void cBEScoreInterface::processRiderRanking(int rider, int result, int score)
             queueRivalChallengeMessages();
         PC_HOOK(career_rand, profile, 0);
     }
-    void* reward = cBE_getInterface_Fv(cBE_getBE(), 13);
+    cBERewardInterface* reward = (cBERewardInterface*)cBE::getBE()->getInterface(13);
     if (cBELibrary_raceDB.cGamePath != 0)
         return;
     if (cBELibrary_raceDB.cGameMode == kGAMEMODE_FREERIDE)
         return;
-    int best = cBENewRaceInterface_getPlatinumGoal(be, event, mode);
+    int best = be->getPlatinumGoal(event, mode);
     if (best != cBENewRaceInterface::kNoPlatinumGoal) {
         if (mode == kGAMEEVENT_RACE || mode == kGAMEEVENT_RIVALTIME) {
             if (best * 60 >= score)
@@ -336,14 +329,13 @@ void cBEScoreInterface::processRiderRanking(int rider, int result, int score)
                 medal = kMEDAL_PLATINUM;
         }
     }
-    cBERewardInterface_calculateUserTrackMedalRewards(reward, profile, charID, mode, event, medal);
+    reward->calculateUserTrackMedalRewards(profile, charID, mode, event, medal);
 }
 #endif
 
 //100%
 INCLUDE_ASM("be/beintscore", cBEScoreInterface_getHighScore);
 #ifdef SKIP_ASM
-extern "C" tBEHighScore* cBELibrary_getHighScoreTable(int a, int b);
 
 /**
  * Returns the score of one entry in an event's high-score table.
@@ -357,7 +349,7 @@ extern "C" tBEHighScore* cBELibrary_getHighScoreTable(int a, int b);
  */
 int cBEScoreInterface::getHighScore(int i, int event, int mode)
 {
-    tBEHighScore* highScores = cBELibrary_getHighScoreTable(event, mode);
+    tBEHighScore* highScores = (tBEHighScore*)cBELibrary::getHighScoreTable(event, mode);
     if (highScores != 0) {
         return ((int)highScores[i].uiHighScore);
     }
@@ -368,9 +360,6 @@ int cBEScoreInterface::getHighScore(int i, int event, int mode)
 //100%
 INCLUDE_ASM("be/beintscore", cBEScoreInterface_getCurrentHighScore);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern cBERaceDB cBELibrary_raceDB;
 
 /**
@@ -384,9 +373,10 @@ extern cBERaceDB cBELibrary_raceDB;
  */
 int cBEScoreInterface::getCurrentHighScore(int i)
 {
-    cBE_getInterface_Fv(cBE_getBE(), 0);
+    cBE::getBE()->getInterface(0);
     tBEHighScore* highScores =
-        cBELibrary_getHighScoreTable(cBELibrary_raceDB.iLocationIdx, cBENewRaceInterface_newRace.cGameEvent);
+        (tBEHighScore*)cBELibrary::getHighScoreTable(cBELibrary_raceDB.iLocationIdx,
+                                                     cBENewRaceInterface_newRace.cGameEvent);
     if (highScores != 0)
     {
         return ((int)highScores[i].uiHighScore);
@@ -413,9 +403,10 @@ extern void* cBEScoreInterface_noHighScoreText;
  */
 void* cBEScoreInterface::getCurrentHighScoreCharacter(int i)
 {
-    cBE_getInterface_Fv(cBE_getBE(), 0);
+    cBE::getBE()->getInterface(0);
     tBEHighScore* highScores =
-        cBELibrary_getHighScoreTable(cBELibrary_raceDB.iLocationIdx, cBENewRaceInterface_newRace.cGameEvent);
+        (tBEHighScore*)cBELibrary::getHighScoreTable(cBELibrary_raceDB.iLocationIdx,
+                                                     cBENewRaceInterface_newRace.cGameEvent);
     if (highScores == 0)
         return cBEScoreInterface_noHighScoreText;
     return cBELibrary_characterDB[highScores[i].cCharacter].cShortName;
@@ -437,9 +428,10 @@ extern void* cBEScoreInterface_noHighScoreText;
  */
 void* cBEScoreInterface::getCurrentHighScoreName(int i)
 {
-    cBE_getInterface_Fv(cBE_getBE(), 0);
+    cBE::getBE()->getInterface(0);
     tBEHighScore* highScores =
-        cBELibrary_getHighScoreTable(cBELibrary_raceDB.iLocationIdx, cBENewRaceInterface_newRace.cGameEvent);
+        (tBEHighScore*)cBELibrary::getHighScoreTable(cBELibrary_raceDB.iLocationIdx,
+                                                     cBENewRaceInterface_newRace.cGameEvent);
     if (highScores != 0)
         return highScores[i].strUserName;
     return cBEScoreInterface_noHighScoreText;
@@ -768,9 +760,6 @@ void cBEScoreInterface::processRiderBest(int rider, int statsArg, int eventPoint
 //100%
 INCLUDE_ASM("be/beintscore", cBEScoreInterface_isEligibleForHighScore);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" bool cBERules_hasModifiedRules(int i);
 
 /**
@@ -787,7 +776,7 @@ bool cBEScoreInterface::isEligibleForHighScore(int rider)
 {
     if (rider >= 2 || cBERules_hasModifiedRules(0))
         return false;
-    cBE_getInterface_Fv(cBE_getBE(), 0);
+    cBE::getBE()->getInterface(0);
     if (cBENewRaceInterface_newRace.iNumberHumans >= 2)
         return !cBERules_hasModifiedRules(0);
     return true;

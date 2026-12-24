@@ -19,6 +19,9 @@
 #include "be/belibrary.h"
 #include "main/ssxapp.h"
 #include "util/locale.h"
+#include "be/beintsavefile.h"
+#include "be/beprofilelib.h"
+#include "be/berewarddb.h"
 
 //100%
 INCLUDE_ASM("be/beintstat", cBEStatInterface_getCollisionAttrib);
@@ -392,7 +395,6 @@ float cBEStatInterface::getTrickAttrib(int rider, int value)
 INCLUDE_ASM("be/beintstat", cBEStatInterface_shouldCelebrateTrick);
 #ifdef SKIP_ASM
 int cBENewPlayerInterface_isMissionMan(int index);
-extern "C" int cBEStatInterface_getStatLevel(void* iface, int id);
 
 // Local threshold table; the original was likely an `int t[11] = {...};` whose
 // compiler-generated initializer splat names D_0045A2B0.
@@ -417,7 +419,7 @@ bool cBEStatInterface::shouldCelebrateTrick(int rider, int value)
     if (cBENewPlayerInterface_isMissionMan(rider))
         return false;
     sLevelTable_00149778 pointThresholds = D_0045A2B0;
-    int n = cBEStatInterface_getStatLevel(this, rider) - 1;
+    int n = getStatLevel(rider) - 1;
     int lvl;
     int hi = 10;
     if (n >= 0)
@@ -436,17 +438,10 @@ bool cBEStatInterface::shouldCelebrateTrick(int rider, int value)
 INCLUDE_ASM("be/beintstat", cBELibrary_cBELibrary);
 #ifdef SKIP_ASM
 extern "C" void cBELibrary_loadData();
-extern "C" void* cBECharacterInterface_getThis();
-extern "C" cBEStatInterface* cBEStatInterface_getThis(void);
-extern "C" void* cBEBoltInterface_getThis();
 void* cBENewRaceInterface_getThis();
-cBENewPlayerInterface* cBENewPlayerInterface_getThis() __asm__("cBENewPlayerInterface_getThis__Fv");
 void* cBEOptionInterface_getThis();
 void* cBESaveInterface_getThis();
-cBEBAGTInterface* cBEBAGTInterface_getThis() __asm__("cBEBAGTInterface_getThis__Fv");
 void* cBENetworkInterface_getThis();
-void* cBEScoreInterface_getThis() __asm__("cBEScoreInterface_getThis__Fv");
-void* cBEMissionInterface_getThis() __asm__("cBEMissionInterface_getThis__Fv");
 void* cBEEconInterface_getThis();
 void* cBEAggressionInterface_getThis();
 void* cBERewardInterface_getThis();
@@ -468,19 +463,19 @@ extern sStatDefaults_149860 kHighScoresDefault;
  */
 cBELibrary::cBELibrary()
 {
-    cBELibrary_loadData();
+    cBELibrary::loadData();
     cBELibrary_highScores = kHighScoresDefault;
     cBENewRaceInterface_getThis();
-    cBENewPlayerInterface_getThis();
-    cBECharacterInterface_getThis();
-    cBEStatInterface_getThis();
+    cBENewPlayerInterface::getThis();
+    cBECharacterInterface::getThis();
+    cBEStatInterface::getThis();
     cBEOptionInterface_getThis();
     cBESaveInterface_getThis();
-    cBEBAGTInterface_getThis();
+    cBEBAGTInterface::getThis();
     cBENetworkInterface_getThis();
-    cBEScoreInterface_getThis();
-    cBEBoltInterface_getThis();
-    cBEMissionInterface_getThis();
+    cBEScoreInterface::getThis();
+    cBEBoltInterface::getThis();
+    cBEMissionInterface::getThis();
     cBEEconInterface_getThis();
     cBEAggressionInterface_getThis();
     cBERewardInterface_getThis();
@@ -490,7 +485,6 @@ cBELibrary::cBELibrary()
 //100%
 INCLUDE_ASM("be/beintstat", _$_10cBELibrary);
 #ifdef SKIP_ASM
-extern "C" void cBESaveInterface_purgeInterface(void);
 
 /**
  * Destroys the BE library: frees every BE interface singleton.
@@ -510,7 +504,7 @@ cBELibrary::~cBELibrary()
     cBEStatInterface_instance = 0;
     delete cBEOptionInterface_instance;
     cBEOptionInterface_instance = 0;
-    cBESaveInterface_purgeInterface();
+    cBESaveInterface::purgeInterface();
     delete cBEBAGTInterface_instance;
     cBEBAGTInterface_instance = 0;
     delete cBENetworkInterface_instance;
@@ -536,11 +530,7 @@ INCLUDE_ASM("be/beintstat", cBELibrary_newProfile);
 extern "C" void* memset(void* dst, int c, int n);
 extern "C" char* strcpy2(char* dst, const unsigned short* src);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern "C" void cBEProfileLib_init(void* p, int v);
-extern "C" cBEStatInterface* cBEStatInterface_getThis(void);
 int GetHashValue32(const char*) __asm__("GetHashValue32__FPc");
-cBENewPlayerInterface* cBENewPlayerInterface_getThis() __asm__("cBENewPlayerInterface_getThis__Fv");
-cBEBAGTInterface* cBEBAGTInterface_getThis() __asm__("cBEBAGTInterface_getThis__Fv");
 extern cBECharProfileDB cBELibrary_profileLib[][10];
 
 struct sVEntry_149A88
@@ -579,23 +569,20 @@ void cBELibrary::newProfile(char idx)
     strcpy2(buf, locale->getStringByHash(GetHashValue32("kT_MEMPlayerName")));
 #endif /* RETAIL_VTABLES */
     sprintf(playerEntry->strUserName, buf, idx + 1);
-    cBEProfileLib_init(cBELibrary_profileLib[idx], 1);
-    cBENewPlayerInterface_getThis()->discard();
-    cBEStatInterface_getThis()->discard();
-    cBEBAGTInterface_getThis()->discard();
+    ((cBEProfileLib*)cBELibrary_profileLib[idx])->init(1);
+    ((cBENewPlayerInterface*)cBENewPlayerInterface::getThis())->discard();
+    ((cBEStatInterface*)cBEStatInterface::getThis())->discard();
+    ((cBEBAGTInterface*)cBEBAGTInterface::getThis())->discard();
 }
 #endif
 
 //100%
 INCLUDE_ASM("be/beintstat", cBELibrary_loadData);
 #ifdef SKIP_ASM
-extern "C" void cBEBoltDB_load(cBEBoltDB* db);
-extern "C" void cBERewardDB_init(void*, int);
 extern "C" void* memset(void* dst, int c, int n);
 extern "C" void* FILE_load(const char* name, int flags);
 extern "C" void func_0041605C(void* dst, void* src, int n);
 void cMemMan_free(void*);
-extern "C" void cBEProfileLib_init(void* p, int v);
 
 
 
@@ -633,8 +620,8 @@ void cBELibrary::loadData()
     void* buf;
     int* grabPoints;
 
-    cBEBoltDB_load(&cBELibrary_boltDB);
-    cBERewardDB_init(cBELibrary_rewardDB, 0);
+    cBELibrary_boltDB.load();
+    ((cBERewardDB*)cBELibrary_rewardDB)->init(0);
     memset(&cBELibrary_raceDB, 0, 76);
     for (i = 0; i < 6; i++) {
         cBELibrary_raceDB.playerID[i] = i;
@@ -670,7 +657,7 @@ void cBELibrary::loadData()
     }
     memset(cBELibrary_optionDB, 0, 648);
     for (i = 0; i < 3; i++) {
-        cBEProfileLib_init(cBELibrary_profileLib[i], 1);
+        ((cBEProfileLib*)cBELibrary_profileLib[i])->init(1);
     }
     grabPoints = cBELibrary_grabPointsDB;
     grabPoints[0x0 / 4] = 0;

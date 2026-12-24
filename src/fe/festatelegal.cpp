@@ -5,24 +5,28 @@
 #include "fe/festatelegal.h"
 #include "fe/festateoptions.h"
 #include "ui/uiscreen.h"
+#include "be/be.h"
+#include "be/bedbbolt.h"
+#include "be/bedbprofile.h"
+#include "be/beintbolt.h"
+#include "be/beintecon.h"
+#include "be/beintreward.h"
 
 //100%
 INCLUDE_ASM("fe/festatelegal", cFEStateLegal_onCreateScreen);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
-extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 
 /**
  * Creates the autosave notice screen ("122bAutosave") and resets its frame counter.
  */
 void cFEStateLegal::onCreateScreen()
 {
-    void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("122bAutosave"), 0);
-    mpScreen = (cUIScreen*)screen;
+    cUIEngine* engine = mpEngine;
+    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("122bAutosave"), 0);
+    mpScreen = screen;
     if (screen != 0) {
-        cUIScreen_playFrame(screen, 0, 0);
+        screen->playFrame(0, 0);
     }
     mDisplayTicks = 0;
 }
@@ -33,22 +37,19 @@ INCLUDE_ASM("fe/festatelegal", cFEStateLegal_onUpdate);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIScreen;
-extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
-extern "C" void cUIState_onUpdate(void* self);
-extern "C" void cUIStateStack_pop(void* list, int a1);
 
 /**
  * Shows the autosave notice for 240 frames, then plays "TransitionOut" and closes it.
  */
 void cFEStateLegal::onUpdate()
 {
-    cUIState_onUpdate(this);
+    cUIState::onUpdate();
     if (++mDisplayTicks == cFEStateLegal::kDisplayTicks) {
         int frame = mpScreen->getFrameByLabel(GetHashValue32("TransitionOut"));
         if (frame != cUIScreen::kNoFrame) {
-            cUIScreen_playFrame(mpScreen, frame, 1);
+            mpScreen->playFrame(frame, 1);
         }
-        cUIStateStack_pop(&mpEngine->mStateStack, 1);
+        mpEngine->mStateStack.pop(1);
     }
 }
 #endif
@@ -57,32 +58,8 @@ void cFEStateLegal::onUpdate()
 INCLUDE_ASM("fe/festatelegal", applyCheatCode);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" char* strcpy(char* dst, const char* src);
 extern "C" void lowercaseString(char* s);
-extern "C" int cBERewardInterface_buyCheatChar(void* iface, int a, int i, int item, int b);
-extern "C" int cBEEconInterface_getPeakPass(void* iface, int a, int i, int item, int b);
-int cBERewardInterface_getTotalNumSongs(void* iface) __asm__("cBERewardInterface_getTotalNumSongs__FPv");
-int cBERewardInterface_getTotalNumPosters(void* iface) __asm__("cBERewardInterface_getTotalNumPosters__FPv");
-int cBERewardInterface_getTotalNumTradingCards(void* iface) __asm__("cBERewardInterface_getTotalNumTradingCards__FPv");
-int cBERewardInterface_getTotalNumConceptArts(void* iface) __asm__("cBERewardInterface_getTotalNumConceptArts__FPv");
-int cBERewardInterface_getTotalNumToys(void* iface) __asm__("cBERewardInterface_getTotalNumToys__FPv");
-int cBERewardInterface_getTotalNumVideos(void* iface) __asm__("cBERewardInterface_getTotalNumVideos__FPv");
-extern "C" int cBERewardInterface_buySong(void* iface, int a, int i, int j, int b);
-extern "C" void cBERewardInterface_setPlayList(void* iface, int a, int i, int64_t mask);
-extern "C" int cBERewardInterface_buyPoster(void* iface, int a, int i, int j, int b);
-extern "C" int cBERewardInterface_buyTradingCard(void* iface, int a, int i, int j, int b);
-extern "C" int cBERewardInterface_buyConceptArt(void* iface, int a, int i, int j, int b);
-extern "C" int cBERewardInterface_buyVideo(void* iface, int a, int i, int j, int b);
-extern "C" int cBERewardInterface_buyToy(void* iface, int a, int i, int j, int b);
-void* cBEBoltInterface_getBoltDB_noarg() __asm__("cBEBoltInterface_getBoltDB__FPv");
-extern "C" char* cBEBoltDB_getCharBolts(void* db, int type);
-int cBEBoltDB_getNumCharBolts(void* db, int type) __asm__("cBEBoltDB_getNumCharBolts__FPvi");
-extern "C" void* cBEBoltInterface_getCharProfile(void* self, int a1, int a2);
-extern "C" int cBEBoltDB_isBoltAncestor(void* db, char* item, int id);
-extern "C" void cBECharProfileDB_setBoltBought(void* prof, int id, int on);
 extern int kBolt_boardGroup;
 
 static inline int ItemType_7D38(char* item)
@@ -111,138 +88,138 @@ static inline int ItemType_7D38(char* item)
  */
 extern "C" bool applyCheatCode(char* code)
 {
-    void* gear = cBE_getInterface_Fv(cBE_getBE(), 11);
-    void* unlocks = cBE_getInterface_Fv(cBE_getBE(), 13);
-    void* profiles = cBE_getInterface_Fv(cBE_getBE(), 9);
+    cBEEconInterface* gear = (cBEEconInterface*)cBE::getBE()->getInterface(11);
+    cBERewardInterface* unlocks = (cBERewardInterface*)cBE::getBE()->getInterface(13);
+    cBEBoltInterface* profiles = (cBEBoltInterface*)cBE::getBE()->getInterface(9);
     char buf[0x80];
     strcpy(buf, code);
     lowercaseString(buf);
     if (GetHashValue32(buf) == 0x7E68D) {
         for (int i = 0; i < 10; i++)
-            cBERewardInterface_buyCheatChar(unlocks, 0, i, 11, 0);
+            unlocks->buyCheatChar(0, i, 11, 0);
         return true;
     } else if (GetHashValue32(buf) == 0x699649F) {
         for (int i = 0; i < 10; i++)
-            cBERewardInterface_buyCheatChar(unlocks, 0, i, 13, 0);
+            unlocks->buyCheatChar(0, i, 13, 0);
         return true;
     } else if (GetHashValue32(buf) == 0x80C4F45) {
         for (int i = 0; i < 10; i++)
-            cBERewardInterface_buyCheatChar(unlocks, 0, i, 0xF, 0);
+            unlocks->buyCheatChar(0, i, 0xF, 0);
         return true;
     } else if (GetHashValue32(buf) == 0xFA26044) {
         for (int i = 0; i < 10; i++)
-            cBERewardInterface_buyCheatChar(unlocks, 0, i, 17, 0);
+            unlocks->buyCheatChar(0, i, 17, 0);
         return true;
     } else if (GetHashValue32(buf) == 0x539AB42) {
         for (int i = 0; i < 10; i++)
-            cBERewardInterface_buyCheatChar(unlocks, 0, i, 10, 0);
+            unlocks->buyCheatChar(0, i, 10, 0);
         return true;
     } else if (GetHashValue32(buf) == 0x61C8197) {
         for (int i = 0; i < 10; i++)
-            cBERewardInterface_buyCheatChar(unlocks, 0, i, 18, 0);
+            unlocks->buyCheatChar(0, i, 18, 0);
         return true;
     } else if (GetHashValue32(buf) == 0x64694E5) {
         for (int i = 0; i < 10; i++)
-            cBERewardInterface_buyCheatChar(unlocks, 0, i, 19, 0);
+            unlocks->buyCheatChar(0, i, 19, 0);
         return true;
     } else if (GetHashValue32(buf) == 0x3F22E2B) {
         for (int i = 0; i < 10; i++)
-            cBERewardInterface_buyCheatChar(unlocks, 0, i, 20, 0);
+            unlocks->buyCheatChar(0, i, 20, 0);
         return true;
     } else if (GetHashValue32(buf) == 0xCD28689) {
         for (int i = 0; i < 10; i++)
-            cBERewardInterface_buyCheatChar(unlocks, 0, i, 21, 0);
+            unlocks->buyCheatChar(0, i, 21, 0);
         return true;
     } else if (GetHashValue32(buf) == 0xB582D1C) {
         for (int i = 0; i < 10; i++)
-            cBERewardInterface_buyCheatChar(unlocks, 0, i, 22, 0);
+            unlocks->buyCheatChar(0, i, 22, 0);
         return true;
     } else if (GetHashValue32(buf) == 0x1CB90E5) {
         for (int i = 0; i < 10; i++)
-            cBERewardInterface_buyCheatChar(unlocks, 0, i, 23, 0);
+            unlocks->buyCheatChar(0, i, 23, 0);
         return true;
     } else if (GetHashValue32(buf) == 0x715E0E4) {
         for (int i = 0; i < 10; i++)
-            cBERewardInterface_buyCheatChar(unlocks, 0, i, 0x18, 0);
+            unlocks->buyCheatChar(0, i, 0x18, 0);
         return true;
     } else if (GetHashValue32(buf) == 0xF3223E) {
         for (int i = 0; i < 10; i++)
-            cBERewardInterface_buyCheatChar(unlocks, 0, i, 25, 0);
+            unlocks->buyCheatChar(0, i, 25, 0);
         return true;
     } else if (GetHashValue32(buf) == 0xEAFC69E) {
         for (int i = 0; i < 10; i++)
-            cBERewardInterface_buyCheatChar(unlocks, 0, i, 27, 0);
+            unlocks->buyCheatChar(0, i, 27, 0);
         return true;
     } else if (GetHashValue32(buf) == 0xDD36D88) {
         for (int i = 0; i < 10; i++)
-            cBERewardInterface_buyCheatChar(unlocks, 0, i, 0x1C, 0);
+            unlocks->buyCheatChar(0, i, 0x1C, 0);
         return true;
     } else if (GetHashValue32(buf) == 0xDE3475) {
         for (int i = 0; i < 10; i++)
-            cBERewardInterface_buyCheatChar(unlocks, 0, i, 26, 0);
+            unlocks->buyCheatChar(0, i, 26, 0);
         return true;
     } else if (GetHashValue32(buf) == 0x82DE683) {
         for (int i = 0; i < 10; i++)
-            cBEEconInterface_getPeakPass(gear, 0, i, 1, 1);
+            gear->getPeakPass(0, i, 1, 1);
         return true;
     } else if (GetHashValue32(buf) == 0x4B1FF67) {
         for (int i = 0; i < 10; i++) {
-            cBEEconInterface_getPeakPass(gear, 0, i, 1, 1);
-            cBEEconInterface_getPeakPass(gear, 0, i, 2, 1);
+            gear->getPeakPass(0, i, 1, 1);
+            gear->getPeakPass(0, i, 2, 1);
         }
         return true;
     } else if (GetHashValue32(buf) == 0x61F9F02) {
-        int n = cBERewardInterface_getTotalNumSongs(unlocks);
+        int n = unlocks->getTotalNumSongs();
         for (int i = 0; i < 10; i++) {
             int64_t mask = 0;
             for (int j = 0; j < n; j++) {
-                cBERewardInterface_buySong(unlocks, 0, i, j, 0);
+                unlocks->buySong(0, i, j, 0);
                 mask |= (int64_t)1 << j;
             }
-            cBERewardInterface_setPlayList(unlocks, 0, i, mask);
+            unlocks->setPlayList(0, i, mask);
         }
         return true;
     } else if (GetHashValue32(buf) == 0x5B65653) {
-        int n = cBERewardInterface_getTotalNumPosters(unlocks);
+        int n = unlocks->getTotalNumPosters();
         for (int j = 0; j < n; j++)
             for (int i = 0; i < 10; i++)
-                cBERewardInterface_buyPoster(unlocks, 0, i, j, 0);
+                unlocks->buyPoster(0, i, j, 0);
         return true;
     } else if (GetHashValue32(buf) == 0xA0CF7C4) {
-        int n = cBERewardInterface_getTotalNumTradingCards(unlocks);
+        int n = unlocks->getTotalNumTradingCards();
         for (int j = 0; j < n; j++)
             for (int i = 0; i < 10; i++)
-                cBERewardInterface_buyTradingCard(unlocks, 0, i, j, 0);
+                unlocks->buyTradingCard(0, i, j, 0);
         return true;
     } else if (GetHashValue32(buf) == 0xB5D8914) {
-        int n = cBERewardInterface_getTotalNumConceptArts(unlocks);
+        int n = unlocks->getTotalNumConceptArts();
         for (int j = 0; j < n; j++)
             for (int i = 0; i < 10; i++)
-                cBERewardInterface_buyConceptArt(unlocks, 0, i, j, 0);
+                unlocks->buyConceptArt(0, i, j, 0);
         return true;
     } else if (GetHashValue32(buf) == 0x717257D) {
-        int n = cBERewardInterface_getTotalNumVideos(unlocks);
+        int n = unlocks->getTotalNumVideos();
         for (int j = 0; j < n; j++)
             for (int i = 0; i < 10; i++)
-                cBERewardInterface_buyVideo(unlocks, 0, i, j, 0);
+                unlocks->buyVideo(0, i, j, 0);
         return true;
     } else if (GetHashValue32(buf) == 0x74F6CF4) {
-        int n = cBERewardInterface_getTotalNumToys(unlocks);
+        int n = unlocks->getTotalNumToys();
         for (int j = 0; j < n; j++)
             for (int i = 0; i < 10; i++)
-                cBERewardInterface_buyToy(unlocks, 0, i, j, 0);
+                unlocks->buyToy(0, i, j, 0);
         return true;
     } else if (GetHashValue32(buf) == 0xBCF3974) {
         for (int team = 0; team < 3; team++) {
             for (int type = 0; type < 10; type++) {
-                void* db = cBEBoltInterface_getBoltDB_noarg();
-                char* item = cBEBoltDB_getCharBolts(db, type);
-                int count = cBEBoltDB_getNumCharBolts(db, type);
-                void* prof = cBEBoltInterface_getCharProfile(profiles, team, type);
+                cBEBoltDB* db = (cBEBoltDB*)cBEBoltInterface::getBoltDB();
+                char* item = (char*)db->getCharBolts(type);
+                int count = db->getNumCharBolts(type);
+                cBECharProfileDB* prof = (cBECharProfileDB*)profiles->getCharProfile(team, type);
                 for (int k = 0; k < count; k++, item += 0x38) {
                     if (ItemType_7D38(item) == 1 || ItemType_7D38(item) == 2 || ItemType_7D38(item) == 3) {
-                        if (cBEBoltDB_isBoltAncestor(db, item, kBolt_boardGroup))
-                            cBECharProfileDB_setBoltBought(prof, *(short*)(item + 4), 1);
+                        if (db->isBoltAncestor((tBEBoltDef*)item, kBolt_boardGroup))
+                            prof->setBoltBought(*(short*)(item + 4), 1);
                     }
                 }
             }
@@ -251,12 +228,12 @@ extern "C" bool applyCheatCode(char* code)
     } else if (GetHashValue32(buf) == 0x70694D5) {
         for (int team = 0; team < 3; team++) {
             for (int type = 0; type < 10; type++) {
-                char* item = cBEBoltDB_getCharBolts(cBEBoltInterface_getBoltDB_noarg(), type);
-                int count = cBEBoltDB_getNumCharBolts(cBEBoltInterface_getBoltDB_noarg(), type);
-                void* prof = cBEBoltInterface_getCharProfile(profiles, team, type);
+                char* item = (char*)((cBEBoltDB*)cBEBoltInterface::getBoltDB())->getCharBolts(type);
+                int count = ((cBEBoltDB*)cBEBoltInterface::getBoltDB())->getNumCharBolts(type);
+                cBECharProfileDB* prof = (cBECharProfileDB*)profiles->getCharProfile(team, type);
                 for (int k = 0; k < count; k++, item += 0x38) {
                     if (ItemType_7D38(item) == 1)
-                        cBECharProfileDB_setBoltBought(prof, *(short*)(item + 4), 1);
+                        prof->setBoltBought(*(short*)(item + 4), 1);
                 }
             }
         }

@@ -218,7 +218,6 @@ cParticleModifier::cParticleModifier(tParticleData* pdata, tInstanceRecord* inst
 INCLUDE_ASM("object/effectlink", cParticleModifier_cParticleModifier1);
 #ifdef SKIP_ASM
 void* operator_new1(int size);
-extern "C" void cStaticEmitter_readFromReplayFrame(void* self, void* stream);
 extern t4Matrix t4mat_Identity;
 
 
@@ -242,7 +241,7 @@ cParticleModifier::cParticleModifier(cBxReplayFrame* stream) : cEffectModifier(s
         stream->read((char*)buf, 216);
         stream->read((char*)&Transform, 0x40);
         cStaticEmitter_setupEmitter(&Emitter, &Transform, (int)ParticleData);
-        cStaticEmitter_readFromReplayFrame(&Emitter, stream);
+        Emitter.readFromReplayFrame(stream);
     } else {
         vu0CopyMatrix003458C0(&Transform, &t4mat_Identity);
         ParticleData = 0;
@@ -272,7 +271,6 @@ cParticleModifier::~cParticleModifier()
 //100%
 INCLUDE_ASM("object/effectlink", cParticleModifier_update);
 #ifdef SKIP_ASM
-extern "C" void cStaticEmitter_update(void* self, float dt);
 
 /**
  * Advances a particle modifier's static emitter by one 1/60 s step until the effect has finished.
@@ -283,11 +281,11 @@ extern "C" void cStaticEmitter_update(void* self, float dt);
 void cParticleModifier::update()
 {
     if (Complete == 0) {
-        void* emitter = (char*)&Emitter;
+        cStaticEmitter* emitter = &Emitter;
         if (Emitter.Duration < 0.0f) {
-            cStaticEmitter_update(emitter, 1.0f / 60.0f);
+            emitter->update(1.0f / 60.0f);
         } else {
-            cStaticEmitter_update(emitter, 1.0f / 60.0f);
+            emitter->update(1.0f / 60.0f);
             if (Emitter.Duration <= 0.0f) {
                 Complete = 1;
             }
@@ -299,7 +297,6 @@ void cParticleModifier::update()
 //100%
 INCLUDE_ASM("object/effectlink", cParticleModifier_render);
 #ifdef SKIP_ASM
-extern "C" void cStaticEmitter_render1(void*);
 
 /**
  * Renders the particle modifier's static emitter unless the effect has finished.
@@ -310,7 +307,7 @@ extern "C" void cStaticEmitter_render1(void*);
 void cParticleModifier::render()
 {
     if (Complete == 0) {
-        cStaticEmitter_render1((char*)&Emitter);
+        Emitter.render1();
     }
 }
 #endif
@@ -318,7 +315,6 @@ void cParticleModifier::render()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("object/effectlink", cParticleModifier_writeToReplayFrame);
 #ifdef SKIP_ASM
-extern "C" void cStaticEmitter_writeToReplayFrame(void* self, void* stream);
 
 /**
  * Writes a particle modifier's state to a replay frame.
@@ -335,7 +331,7 @@ void cParticleModifier::writeToReplayFrame(cBxReplayFrame* stream)
     if (Complete == 0) {
         stream->write((const char*)ParticleData, 216);
         stream->write((const char*)&Transform, 0x40);
-        cStaticEmitter_writeToReplayFrame((char*)&Emitter, stream);
+        Emitter.writeToReplayFrame(stream);
     }
 }
 #endif

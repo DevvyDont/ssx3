@@ -12,6 +12,8 @@
 #include "bx/bxstring.h"
 #include "util/cfm_sav.h"
 #include "worldpainter/regiontypes.h"
+#include "ai/rider.h"
+#include "visualfx/lensfx.h"
 
 //100%
 INCLUDE_ASM("world/wscriptcache", cWScriptCache_init);
@@ -502,7 +504,6 @@ extern "C" void* getOcclusionMan(void)
 INCLUDE_ASM("world/wscriptcache", flushWorldLightCache);
 #ifdef SKIP_ASM
 extern "C" void cWorldLightMan_flushOverlapCache(void* lights);
-extern "C" void cRider_flushActiveLights(void* self);
 
 /**
  * Drops all active lights: cWorldLightMan_flushOverlapCache on the game's WorldLightMan, then cRider_flushActiveLights on each rider of
@@ -516,13 +517,12 @@ extern "C" void flushWorldLightCache(void)
     cAI* riders = SSXApp->Game->AI;
     if (((char*)riders) != 0) {
         for (int i = 0; i < riders->NumberOfRidersAllocated; i++) {
-            cRider_flushActiveLights(riders->Riders[i]);
+            riders->Riders[i]->flushActiveLights();
         }
     }
 }
 #endif
 
-extern "C" float cLensFxMan_getHaloRadius(int type);
 
 //100%
 INCLUDE_ASM("world/wscriptcache", getHaloRadius__FPv);
@@ -538,7 +538,7 @@ float getHaloRadius(int type) __asm__("getHaloRadius__FPv");
  */
 float getHaloRadius(int type)
 {
-    return cLensFxMan_getHaloRadius(type);
+    return cLensFxMan::getHaloRadius(type);
 }
 #endif
 

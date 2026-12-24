@@ -874,7 +874,6 @@ INCLUDE_ASM("bx/bxstringctor", cSetupMan_handleCharPickEcho);
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern "C" void cSetupMan_applyMyCharacter(void* self, int a1);
 
 // The std::list<online::Event*>::insert(pos, x) that the event-posting functions below inline on LobbyMan's
 // mEventList (SGI STL's code as g++ 2.95 ships it; the name is ours; the node and iterator: online/lobbyman.h).
@@ -907,7 +906,7 @@ void cSetupMan::handleCharPickEcho(int riderId, int hostState)
 {
     int kind = 243;
     mState = hostState;
-    cSetupMan_applyMyCharacter(this, riderId);
+    applyMyCharacter(riderId);
     LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
     online_Event* netEvent = new ("NetEvent", 0x20000000, 0) online_Event(kind);
     online_Event* mp = netEvent;
@@ -921,7 +920,6 @@ INCLUDE_ASM("bx/bxstringctor", cSetupMan_handleCharConfirmEcho);
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern "C" void cSetupMan_applyMyCharacter(void* self, int a1);
 
 /**
  * Handles the host echoing the client's character confirmation: takes the host's state, applies the character and posts
@@ -938,7 +936,7 @@ void cSetupMan::handleCharConfirmEcho(int riderId, int hostState)
 {
     int kind = 244;
     mState = hostState;
-    cSetupMan_applyMyCharacter(this, riderId);
+    applyMyCharacter(riderId);
     LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
     online_Event* netEvent = new ("NetEvent", 0x20000000, 0) online_Event(kind);
     online_Event* mp = netEvent;
@@ -980,7 +978,6 @@ INCLUDE_ASM("bx/bxstringctor", cSetupMan_handleHostCharPick);
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern "C" void cSetupMan_applyOpponentCharacter(void* self, int a1, void* a2);
 
 /**
  * Handles the host's character pick on the client: takes the host's state, records the opponent's character and posts
@@ -999,7 +996,7 @@ void cSetupMan::handleHostCharPick(int riderId, int hostState, void* riderStats)
 {
     int kind = 243;
     mState = hostState;
-    cSetupMan_applyOpponentCharacter(this, riderId, riderStats);
+    applyOpponentCharacter(riderId, (const unsigned char*)riderStats);
     LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
     online_Event* netEvent = new ("NetEvent", 0x20000000, 0) online_Event(kind);
     online_Event* mp = netEvent;
@@ -1013,7 +1010,6 @@ INCLUDE_ASM("bx/bxstringctor", cSetupMan_handleHostCharConfirm);
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern "C" void cSetupMan_applyOpponentCharacter(void* self, int a1, void* a2);
 
 /**
  * Handles the host's character confirmation on the client: takes the host's state, records the opponent's character and
@@ -1031,7 +1027,7 @@ void cSetupMan::handleHostCharConfirm(int riderId, int hostState)
 {
     int kind = 245;
     mState = hostState;
-    cSetupMan_applyOpponentCharacter(this, riderId, 0);
+    applyOpponentCharacter(riderId, 0);
     LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
     online_Event* netEvent = new ("NetEvent", 0x20000000, 0) online_Event(kind);
     online_Event* mp = netEvent;
@@ -1125,7 +1121,6 @@ INCLUDE_ASM("bx/bxstringctor", cSetupMan_handleClientBragLock);
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern "C" void cSetupMan_sendCharacterMessage(void* self, int event, int a2, int state);
 
 /**
  * Handles the client locking its bragging-rights panel on the host: advances the state, answers and posts an event.
@@ -1147,7 +1142,7 @@ void cSetupMan::handleClientBragLock()
         mState = 10;
         break;
     }
-    cSetupMan_sendCharacterMessage(this, 11, mState, 0);
+    sendCharacterMessage(11, mState, 0);
     online_SetupLockEvent* netEvent = new ("cSetupMan_Update", 0x20000000, 0) online_SetupLockEvent(1);
     online_Event* mp = netEvent;
     EventList_insert(((tEventListNode*)LobbyMan_mLobbyMan->mEventList.mpHead), mp);
@@ -1160,7 +1155,6 @@ INCLUDE_ASM("bx/bxstringctor", cSetupMan_handleClientBragUnlock);
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern "C" void cSetupMan_sendCharacterMessage(void* self, int event, int a2, int state);
 
 /**
  * Handles the client unlocking its bragging-rights panel on the host: steps the state back, answers and posts an event.
@@ -1174,7 +1168,7 @@ void cSetupMan::handleClientBragUnlock()
 {
     if (mState == 8)
         mState = 7;
-    cSetupMan_sendCharacterMessage(this, 0xC, mState, 0);
+    sendCharacterMessage(0xC, mState, 0);
     online_SetupUnlockEvent* netEvent = new ("cSetupMan_Update", 0x20000000, 0) online_SetupUnlockEvent(1);
     online_Event* mp = netEvent;
     EventList_insert(((tEventListNode*)LobbyMan_mLobbyMan->mEventList.mpHead), mp);
@@ -2660,10 +2654,6 @@ int cPathSys::isPathfileLoaded()
 //100%
 INCLUDE_ASM("bx/bxstringctor", cPathSys_resolvePaths);
 #ifdef SKIP_ASM
-extern "C" int cPathSys_loadAIPaths(void* self, char* p);
-extern "C" int cPathSys_loadTrackPaths(void* self, char* p);
-extern "C" int cPathSys_loadCheckpoints(void* self, char* p);
-extern "C" void cPathSys_loadStartpoints(void* self, char* p);
 
 /**
  * Parses the loaded path data (+0x48) into the path system's startpoints, AI paths, track paths and checkpoints.
@@ -2681,10 +2671,10 @@ void cPathSys::resolvePaths()
     NumStartpoints = 0;
     pathREAD_tInt32(&header, cursor);
     cursor += 4;
-    cursor += cPathSys_loadAIPaths(this, cursor);
-    cursor += cPathSys_loadTrackPaths(this, cursor);
-    cursor += cPathSys_loadCheckpoints(this, cursor);
-    cPathSys_loadStartpoints(this, cursor);
+    cursor += loadAIPaths(cursor);
+    cursor += loadTrackPaths(cursor);
+    cursor += loadCheckpoints(cursor);
+    loadStartpoints(cursor);
 }
 #endif
 
@@ -2693,8 +2683,6 @@ INCLUDE_ASM("bx/bxstringctor", cPathSys_appendPaths);
 #ifdef SKIP_ASM
 void cMemMan_free(void*);
 extern "C" char* FILE_loadpack(const char* name, int flags);
-extern "C" int cPathSys_loadAIPaths(void* self, char* p);
-extern "C" int cPathSys_loadTrackPaths(void* self, char* p);
 
 /**
  * Loads a further path file and parses only its AI and track paths into the path system.
@@ -2719,8 +2707,8 @@ void cPathSys::appendPaths(const char* name)
     Data = cursor;
     pathREAD_tInt32(&header, cursor);
     cursor += 4;
-    cursor += cPathSys_loadAIPaths(this, cursor);
-    cPathSys_loadTrackPaths(this, cursor);
+    cursor += loadAIPaths(cursor);
+    loadTrackPaths(cursor);
 }
 #endif
 
@@ -2835,7 +2823,7 @@ int cPathSys::getNearAIPaths(float* pos, cAIPath** pathList, int maxListLen, int
         maxListLen = NumAIPaths;
     }
     for (i = 0; i < NumAIPaths; i++) {
-        prox[i] = cPath_getProximity(&AIPaths[i], pos);
+        prox[i] = AIPaths[i].getProximity(pos);
         if (onlyResetPaths && AIPaths[i].IsResetPath == 0) {
             prox[i] = 1.0e37f;
         }

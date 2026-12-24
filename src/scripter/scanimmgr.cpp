@@ -88,7 +88,6 @@ struct sScBank {
 };
 
 extern "C" void* cScriptAnimBankManager_GetBankInfo(cScriptAnimBankManager* self, int id);
-extern "C" void* cScriptAnimBankManager_GetEmptyBankInfo_v(void* self) __asm__("cScriptAnimBankManager_GetEmptyBankInfo");
 
 /**
  * Links attached animation bank data to the script anim bank manager, creating the bank's entry if needed.
@@ -106,7 +105,7 @@ int cScriptAnimBankManager::LinkBank(int id, void* data)
 {
     sScLinkEntry* bankInfo = (sScLinkEntry*)GetBankInfo(id);
     if (bankInfo == 0) {
-        bankInfo = (sScLinkEntry*)cScriptAnimBankManager_GetEmptyBankInfo_v(this);
+        bankInfo = (sScLinkEntry*)GetEmptyBankInfo();
         bankInfo->id = id;
         bankInfo->data = data;
         sScBank* bank = (sScBank*)new ("cAdfDataSource", mMemFlags, 0) cAdfDataSource((tAdfArchive*)bankInfo->data);
@@ -207,7 +206,6 @@ void* cScriptAnimBankManager::GetBankInfo(int id)
 //100%
 INCLUDE_ASM("scripter/scanimmgr", cScriptAnimBankManager_UnlinkBank1);
 #ifdef SKIP_ASM
-extern "C" void cAnimDataBase_purgeChanCache(void** tbl);
 void cMemMan_free(void*);
 
 /**
@@ -226,7 +224,7 @@ void cScriptAnimBankManager::UnlinkBank1(tScriptAnimBankInfo* bankInfo)
     void** slot = &((void**)tbl)[*(unsigned char*)&bankInfo->bankNum];
     void* obj = *slot;
     *slot = 0;
-    cAnimDataBase_purgeChanCache((void**)tbl);
+    tbl->purgeChanCache();
     delete (cAdfDataSource*)obj;
     if (bankInfo->numAnims != 0 && ((int)bankInfo->pTableAnimID) != 0) {
         cMemMan_free((void*)((int)bankInfo->pTableAnimID));

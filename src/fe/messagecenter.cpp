@@ -14,6 +14,8 @@
 #include "ui/uiicon.h"
 #include "be/beintnewrace.h"
 #include "main/ssxapp.h"
+#include "be/be.h"
+#include "be/beintreward.h"
 #if !RETAIL_VTABLES
 // Host build: the classes constructed and the game's tagged operator new (cMemMan_alloc) for the new-expressions
 // below; the PS2 build calls the constructors by their C names.
@@ -26,11 +28,9 @@ INCLUDE_ASM("fe/messagecenter", cFEStateRequestLine_onWidgetCreate);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
-void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
 extern "C" int USTR_length(unsigned short* s);
 void cMemMan_free(void* p);
 extern "C" void sprintf1(unsigned short* dst, unsigned short* fmt, int n);
-extern "C" void cUIText_setUnicodeString(void* text, void* p);
 // getDollarString formats a money amount (defined below).
 extern "C" const char* getDollarString(int amount);
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
@@ -69,10 +69,10 @@ void cFEStateRequestLine::onWidgetCreate(cUIThing* w)
     int hash = w->mHashName;
     if (hash == GetHashValue32("CurrentSong")) {
         mpCurSongTitle = (cUIText*)w;
-        cUIText_setAsciiString((cUIText*)w, "");
+        ((cUIText*)w)->setAsciiString("");
     } else if (hash == GetHashValue32("CurrentArtist")) {
         mpCurSongArtist = (cUIText*)w;
-        cUIText_setAsciiString((cUIText*)w, "");
+        ((cUIText*)w)->setAsciiString("");
     } else if (hash == GetHashValue32("helptext")) {
         mpHelpText = (cUIText*)w;
     } else if (hash == GetHashValue32("arr_up")) {
@@ -93,7 +93,7 @@ void cFEStateRequestLine::onWidgetCreate(cUIThing* w)
         unsigned short* buf = (unsigned short*)operator_new_tag(len * 2, "cFEStateRequestLine", 0x100, 0);
         sprintf1(buf, fmt, countBits_6F98(mPlaylist));
         mpNumSongs = (cUIText*)w;
-        cUIText_setUnicodeString(w, buf);
+        ((cUIText*)w)->setUnicodeString(buf);
         if (buf != 0) {
             cMemMan_free(buf);
         }
@@ -109,7 +109,7 @@ void cFEStateRequestLine::onWidgetCreate(cUIThing* w)
         mpCostText = (cUIText*)w;
     } else if (hash == GetHashValue32("cost_answer")) {
         mpCost = (cUIText*)w;
-        cUIText_setAsciiString((cUIText*)w, "");
+        ((cUIText*)w)->setAsciiString("");
         if (mInStore == 0) {
             show_6F98(w, 0);
         }
@@ -178,20 +178,12 @@ INCLUDE_ASM("fe/messagecenter", cFEStateRequestLine_onWidgetEvent);
 #ifdef SKIP_ASM
 extern "C" void cFEStateRequestLine_updatePlayListCheckMarks(cFEStateRequestLine* self);
 extern "C" void cFEStateRequestLine_updatePlayListCounter(cFEStateRequestLine* self);
-extern "C" void cFEStateRequestLine_showBuyPopup_7500(void* self, int idx) __asm__("cFEStateRequestLine_showBuyPopup");
 extern "C" void cFEStateRequestLine_updateHilightedSongInfo(cFEStateRequestLine* self, int idx);
 extern "C" void cFEStateRequestLine_updateHelpText(cFEStateRequestLine* self, int idx);
 extern "C" void cFEStateRequestLine_updateButtonsText(cFEStateRequestLine* self, int idx);
-extern "C" void* cBE_getBE();
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void cBERewardInterface_setPlayList(void* iface, int a, int b, ulong m);
-extern "C" void cBERewardInterface_setOwnedSongList(void* iface, int a, int b, ulong m);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern "C" void cSSXAudio_SetRadioPlayList(void* p, tSongMask m);
-extern "C" void cUIStateStack_pop(void* list, int a);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cFEStateAudioOptions_cFEStateAudioOptions(void* mem, void* engine, int a, int b);
-extern "C" void cUIStateStack_push(void* list, void* item);
 
 static inline int isSet_7500(tSongMask m, int i)
 {
@@ -244,7 +236,7 @@ void cFEStateRequestLine::onWidgetEvent(cUIThing* item, unsigned int msg)
         if (!isSet_7500(self->mOwnedSong, idx)) {
             if (self->mInStore != 0) {
                 if (self->mMoney >= self->getSongCost(idx) || countSel_7500(self) < 6) {
-                    cFEStateRequestLine_showBuyPopup_7500(self, idx);
+                    self->showBuyPopup(idx);
                 }
             }
         } else {
@@ -264,18 +256,18 @@ void cFEStateRequestLine::onWidgetEvent(cUIThing* item, unsigned int msg)
         break;
     }
     case cUIState::kONPREV: {
-        void* iface = cBE_getInterface_Fv(cBE_getBE(), 13);
+        cBERewardInterface* iface = (cBERewardInterface*)cBE::getBE()->getInterface(13);
         PC_HOOK(music_playlist_save, &self->mPlaylist); // PC: the packs' ticks saved (pc/packmusic.cpp)
-        cBERewardInterface_setPlayList(iface, self->mUserNum, self->mCharID, SONG_PROFILE(self->mPlaylist));
-        cBERewardInterface_setOwnedSongList(iface, self->mUserNum, self->mCharID, SONG_PROFILE(self->mOwnedSong));
-        cSSXAudio_SetRadioPlayList(cAudioInterface_bxAudio(), self->mPlaylist);
+        iface->setPlayList(self->mUserNum, self->mCharID, SONG_PROFILE(self->mPlaylist));
+        iface->setOwnedSongList(self->mUserNum, self->mCharID, SONG_PROFILE(self->mOwnedSong));
+        cAudioInterface_bxAudio()->SetRadioPlayList(self->mPlaylist);
         if (self->mInStore != 0) {
             cSSXAudio* pl = cAudioInterface_bxAudio();
             cMusicSys& obj = *pl;
             pl->SendMusicEvent(10);
         }
         if ((int)SSXApp->Game != 0) {
-            cUIStateStack_pop(&self->mpEngine->mStateStack, 1);
+            self->mpEngine->mStateStack.pop(1);
         } else {
 #if RETAIL_VTABLES
             void* nextState = cFEStateAudioOptions_cFEStateAudioOptions(
@@ -285,7 +277,7 @@ void cFEStateRequestLine::onWidgetEvent(cUIThing* item, unsigned int msg)
                 cFEStateAudioOptions(self->mpEngine, self->mUserNum, self->mInStore);
 #endif /* RETAIL_VTABLES */
             if (nextState != 0) {
-                cUIStateStack_push(&self->mpEngine->mStateStack, nextState);
+                self->mpEngine->mStateStack.push((cUIState*)nextState);
             }
         }
         break;
@@ -308,10 +300,7 @@ INCLUDE_ASM("fe/messagecenter", cFEStateRequestLine_onWidgetMenu);
 
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
 
-extern "C" void cFEStateRequestLine_updatePlayList_77D0(void* self) __asm__("cFEStateRequestLine_updatePlayList");
 
-extern "C" void cFEStateRequestLine_updateCurrentlyPlaying_77D0(void* self) __asm__("cFEStateRequestLine_updateCurrentlyPlaying");
-extern "C" void cSSXAudio_StartLocationMusic(void* p, int startEvent, int skipPeakTheme, int type, int requestLine);
 
 /**
  * Handles menu keys on the song request list.
@@ -365,8 +354,8 @@ int cFEStateRequestLine::onWidgetMenu(cUIMenu* item, unsigned int msg, unsigned 
                     return 0x10;
                 }
                 cAudioInterface_bxAudio()->mCurrentSongNum = idx;
-                cSSXAudio_StartLocationMusic(cAudioInterface_bxAudio(), 0, 0, -1, 1);
-                cFEStateRequestLine_updateCurrentlyPlaying_77D0(self);
+                cAudioInterface_bxAudio()->StartLocationMusic(0, 0, -1, 1);
+                self->updateCurrentlyPlaying();
             } else {
                 cAudioInterface_bxAudio()->PreviewSong(idx);
             }
@@ -375,7 +364,7 @@ int cFEStateRequestLine::onWidgetMenu(cUIMenu* item, unsigned int msg, unsigned 
     }
     case cUIMenu::kSCROLLUPDATE:
         self->mFirstVisibleSong = k;
-        cFEStateRequestLine_updatePlayList_77D0(self);
+        self->updatePlayList();
         break;
     }
     return 257;
@@ -591,7 +580,6 @@ extern "C" int USTR_length(unsigned short* s);
 extern "C" int strlen(const char* s);
 void cMemMan_free(void* p);
 extern "C" void sprintf1(unsigned short* dst, unsigned short* fmt, int n);
-extern "C" void cUIText_setUnicodeString(void* text, void* p);
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
 
@@ -630,7 +618,7 @@ void cFEStateRequestLine::updateCurrentlyPlaying()
             unsigned short* buf = (unsigned short*)operator_new_tag(len * 2, "cFEStateRequestLine", 0x100, 0);
             // PORT: the format argument is a string pointer passed through an int parameter
             sprintf1(buf, fmt, (int)name);
-            cUIText_setUnicodeString(self->mpCurSongTitle, buf);
+            self->mpCurSongTitle->setUnicodeString(buf);
             if (buf != 0) {
                 cMemMan_free(buf);
             }
@@ -650,7 +638,7 @@ void cFEStateRequestLine::updateCurrentlyPlaying()
             unsigned short* buf = (unsigned short*)operator_new_tag(len * 2, "cFEStateRequestLine", 0x100, 0);
             // PORT: the format argument is a string pointer passed through an int parameter
             sprintf1(buf, fmt, (int)artist);
-            cUIText_setUnicodeString(self->mpCurSongArtist, buf);
+            self->mpCurSongArtist->setUnicodeString(buf);
             if (buf != 0) {
                 cMemMan_free(buf);
             }
@@ -671,7 +659,6 @@ int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" int USTR_length(unsigned short* s);
 void cMemMan_free(void* p);
 extern "C" void sprintf1(unsigned short* dst, unsigned short* fmt, int n);
-extern "C" void cUIText_setUnicodeString(void* text, void* p);
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 
 
@@ -700,7 +687,7 @@ void cFEStateRequestLine::updatePlayListCounter()
         n += (int)((self->mPlaylist >> j) & 1);
     }
     sprintf1(buf, fmt, n);
-    cUIText_setUnicodeString(((void*)self->mpNumSongs), buf);
+    self->mpNumSongs->setUnicodeString(buf);
     if (buf != 0) {
         cMemMan_free(buf);
     }
@@ -711,9 +698,6 @@ void cFEStateRequestLine::updatePlayListCounter()
 INCLUDE_ASM("fe/messagecenter", cFEStateRequestLine_updateHelpText);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 
 
 static inline int countSel_001981F8(cFEStateRequestLine* self)
@@ -756,7 +740,7 @@ void cFEStateRequestLine::updateHelpText(int idx)
             self->mpHelpText->setUnicodeStringByID(GetHashValue32("kT_16SaveMoreCarsh"));
         }
     } else {
-        cBE_getInterface_Fv(cBE_getBE(), 0);
+        cBE::getBE()->getInterface(0);
         if (cBENewRaceInterface_newRace.cGamePath == 0) {
             self->mpHelpText->setUnicodeStringByID(GetHashValue32("kT_FAQRADIOBA"));
         } else {
@@ -771,8 +755,6 @@ INCLUDE_ASM("fe/messagecenter", cFEStateRequestLine_updateButtonsText);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
-void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
-void cUIText_setUnicodeStringByID(cUIText* text, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 
 // cFEStateRequestLine (fe/festatebigradio.h) under its [O] member names.
 // Release-build assert: expands to an empty do { } while (0). The empty loop still leaves loop notes in the
@@ -808,7 +790,7 @@ void cFEStateRequestLine::updateButtonsText(int idx)
 {
     if (mpSelectButtonText != 0) {
         int shown = 0;
-        cUIText_setAsciiString(mpSelectButtonText, " ");
+        mpSelectButtonText->setAsciiString(" ");
         mpSelectButtonText->setVisible(0);
         mpSelectButtonIcon->setVisible(0);
         int on = (mOwnedSong >> idx) & 1;
@@ -820,19 +802,19 @@ void cFEStateRequestLine::updateButtonsText(int idx)
             if (!only) {
                 if (isSet_UBT(mPlaylist, idx)) {
                     shown = 1;
-                    cUIText_setUnicodeStringByID(mpSelectButtonText, GetHashValue32("kT_BTNRemSong"));
+                    mpSelectButtonText->setUnicodeStringByID(GetHashValue32("kT_BTNRemSong"));
                 } else {
                     shown = 1;
-                    cUIText_setUnicodeStringByID(mpSelectButtonText, GetHashValue32("kT_BTNAddSong"));
+                    mpSelectButtonText->setUnicodeStringByID(GetHashValue32("kT_BTNAddSong"));
                 }
             } else if (!isSet_UBT(mPlaylist, idx)) {
                 shown = 1;
-                cUIText_setUnicodeStringByID(mpSelectButtonText, GetHashValue32("kT_BTNAddSong"));
+                mpSelectButtonText->setUnicodeStringByID(GetHashValue32("kT_BTNAddSong"));
             }
         } else if (mInStore != 0) {
             if (mMoney >= getSongCost(idx) || countSel_UBT(this) < 6) {
                 shown = 1;
-                cUIText_setUnicodeStringByID(mpSelectButtonText, GetHashValue32("kT_16BuyMusicTracks"));
+                mpSelectButtonText->setUnicodeStringByID(GetHashValue32("kT_16BuyMusicTracks"));
             }
         }
         if (shown) {
@@ -903,7 +885,6 @@ extern "C" int USTR_length(unsigned short* s);
 extern "C" int strlen(const char* s);
 void cMemMan_free(void* p);
 extern "C" void sprintf1(unsigned short* dst, unsigned short* fmt, int n);
-extern "C" void cUIText_setUnicodeString(void* text, void* p);
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 extern "C" void* cFEStateRequestLine_getSongArtist(cFEStateRequestLine* self, int i);
 extern "C" const char* getDollarString(int amount);
@@ -935,7 +916,7 @@ void cFEStateRequestLine::updateHilightedSongInfo(int idx)
         // PORT: the format argument is a string pointer passed through an int parameter
         sprintf1(buf, fmt, (int)name);
         self->mpArtist->setVisible(1);
-        cUIText_setUnicodeString(self->mpArtist, buf);
+        self->mpArtist->setUnicodeString(buf);
         if (buf != 0) {
             cMemMan_free(buf);
         }
@@ -970,10 +951,6 @@ void cFEStateRequestLine::updateHilightedSongInfo(int idx)
 //100%
 INCLUDE_ASM("fe/messagecenter", cFEStateRequestLine_buySong);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" int cBERewardInterface_buySong(void* iface, int rider, int a, int idx, int full);
 
 
 /**
@@ -997,7 +974,8 @@ void cFEStateRequestLine::buySong(int idx)
         n += (int)((SONG_STORE(requestLine->mOwnedSong) >> j) & 1);
     }
     int full = n >= 6;
-    requestLine->mMoney = cBERewardInterface_buySong(cBE_getInterface_Fv(cBE_getBE(), 13), requestLine->mUserNum, requestLine->mCharID, idx, full);
+    requestLine->mMoney = ((cBERewardInterface*)cBE::getBE()->getInterface(13))->buySong(requestLine->mUserNum,
+            requestLine->mCharID, idx, full);
     tSongMask bit = SONG_BIT(idx);
     requestLine->mOwnedSong |= bit;
     requestLine->mPlaylist |= bit;
@@ -1011,7 +989,6 @@ extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, in
 extern "C" void* cUIStateBuyPopup_cUIStateBuyPopup(void* self, void* engine, void* owner, signed char idx);
 extern "C" void cBuyPopupInfo_initBuySong(cBuyPopupInfo* self, void* a1, int a2, int a3);
 extern "C" void cBuyPopupInfo_initBuySongByCredit(cBuyPopupInfo* self, void* song, int credit);
-extern "C" void cUIStateStack_pushPopup(void* stack, void* state);
 
 /**
  * Opens the buy popup (cUIStateBuyPopup) for a song.
@@ -1040,7 +1017,7 @@ void cFEStateRequestLine::showBuyPopup(int idx)
     } else {
         cBuyPopupInfo_initBuySongByCredit(&popup->mInfo, song, 6 - n);
     }
-    cUIStateStack_pushPopup(&mpEngine->mStateStack, popup);
+    mpEngine->mStateStack.pushPopup(popup);
 }
 #endif
 
@@ -1098,8 +1075,6 @@ int cFEStateRequestLine::getSongCost(int songIndex)
 INCLUDE_ASM("fe/messagecenter", getDollarString);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void* cBE_getBE();
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" int strlen(const char* s);
 extern char getDollarString_FinalString[];
@@ -1133,7 +1108,7 @@ extern "C" const char* getDollarString(int amount)
     int prefix = 1;
     char sep = ' ';
     char n;
-    cBE_getInterface_Fv(cBE_getBE(), 4);    // the options interface (its getOptions reads the static block)
+    cBE::getBE()->getInterface(4);    // the options interface (its getOptions reads the static block)
     switch (Options_8AF0().moneyFormat) {
     case 0:
         sep = ',';

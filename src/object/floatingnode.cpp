@@ -19,8 +19,6 @@ extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, in
 //100%
 INCLUDE_ASM("object/floatingnode", cFloatingNode_initInfo__FP13cFloatingNode);
 #ifdef SKIP_ASM
-// PORT: the unit declares cInstanceNode_getBoundBoxInfo with 2 args; its body uses 3 ($6 is written).
-void cInstanceNode_getBoundBoxInfo_3(void* self, void* box, void* out) __asm__("cInstanceNode_getBoundBoxInfo");
 
 /**
  * Allocates a floating node's info block (0x30 bytes, "FloatingBoundBox") and fills it with the instance's
@@ -30,7 +28,7 @@ void cFloatingNode::initInfo()
 {
     tFloatBoundBoxInfo* mem = (tFloatBoundBoxInfo*)cMemMan_alloc(0x30, "FloatingBoundBox", 0x20000000, 0);
     (*(void**)&Info) = ((void*)mem);
-    cInstanceNode_getBoundBoxInfo_3(this, mem, &mem->Radius);
+    getBoundBoxInfo((tBoundBox*)mem, &mem->Radius);
 }
 #endif
 
@@ -56,7 +54,6 @@ INCLUDE_ASM("object/floatingnode", cFloatingNode_updateOverlapSystem);
 #ifdef SKIP_ASM
 extern "C" void* cObjectInterface_getNash();
 extern "C" void nash_Nash_movenode(void* world, int type, void* id, tBoundBox* box, tBoundBox* old);
-extern "C" void cMoveNode_updateOverlapSystem(void* self);
 
 
 
@@ -90,7 +87,7 @@ void cFloatingNode::updateOverlapSystem()
         void* id = Instance;
         nash_Nash_movenode(cObjectInterface_getNash(), 0, id, (tBoundBox*)&nb, (tBoundBox*)&old);
     } else {
-        cMoveNode_updateOverlapSystem(((char*)this));
+        cMoveNode::updateOverlapSystem();
     }
 }
 #endif
@@ -103,7 +100,6 @@ INCLUDE_ASM("object/floatingnode", cFloatingNode_restoreOverlapSystem);
 
 extern "C" void* cObjectInterface_getNash();
 extern "C" void nash_Nash_movenode(void* world, int type, void* id, tBoundBox* box, tBoundBox* old);
-extern "C" void cMoveNode_restoreOverlapSystem(void* self);
 
 /**
  * Puts a floating object back into the Nash space hash with its instance's own bounding box and frees its
@@ -133,7 +129,7 @@ void cFloatingNode::restoreOverlapSystem()
         nash_Nash_movenode(cObjectInterface_getNash(), 0, id, &nb, &old);
         purgeInfo();
     } else {
-        cMoveNode_restoreOverlapSystem(this);
+        cMoveNode::restoreOverlapSystem();
     }
 }
 #endif
@@ -325,7 +321,6 @@ struct sV4_F790 {
 
 extern sV4_F790 t4vect_XAxis_F790[] __asm__("t4vect_XAxis");
 extern sV4_F790 t4vect_YAxis_F790[] __asm__("t4vect_YAxis");
-extern "C" void cMoveNode_updateIntersectInfo(void* self, void* a);
 
 // PORT: PS2-only VU0 inline asm (a - b).
 static inline sV4_F790 vu0Sub_F790(const sV4_F790& a, const sV4_F790& b)
@@ -494,7 +489,7 @@ static inline sV4_F790 vu0Cross_F790(const sV4_F790& a, const sV4_F790& b)
  */
 extern "C" void cFloatingNode_updateIntersectInfo(cFloatingNode* self, sV4_F790* intInfo)
 {
-    cMoveNode_updateIntersectInfo((self), intInfo);
+    self->cMoveNode::updateIntersectInfo(*(tIntersectInfo*)intInfo);
     sV4_F790* transform = (sV4_F790*)self->getRootTransform();
     cFloatingNodeState* base = (cFloatingNodeState*)&self->ZSpring;
     sV4_F790 arm = vu0Sub_F790(intInfo[0], pos_F790(transform));
@@ -549,7 +544,6 @@ bool cFloatingNode::updateNode()
 //100%
 INCLUDE_ASM("object/floatingnode", cFloatingNode_writeToReplayFrame);
 #ifdef SKIP_ASM
-extern "C" void cMoveNode_writeToReplayFrame(void* self, void* stream);
 
 /**
  * Writes a floating node's state to a replay frame: the cMoveNode part, whether it has an info block, and the
@@ -560,7 +554,7 @@ extern "C" void cMoveNode_writeToReplayFrame(void* self, void* stream);
 void cFloatingNode::writeToReplayFrame(cBxReplayFrame* stream)
 {
     int has;
-    cMoveNode_writeToReplayFrame(this, stream);
+    cMoveNode::writeToReplayFrame(stream);
     has = ((void*)Info) != 0;
     stream->write((const char*)&has, 4);
     stream->write((const char*)&ZSpring, 72);
@@ -570,7 +564,6 @@ void cFloatingNode::writeToReplayFrame(cBxReplayFrame* stream)
 //100%
 INCLUDE_ASM("object/floatingnode", cInstanceNode_cInstanceNode1);
 #ifdef SKIP_ASM
-extern "C" void cInstanceNode_setActiveNode(void* self, void* node);
 extern "C" void cObjectInterface_addToFocusBox(void* node);
 
 /**
@@ -587,7 +580,7 @@ extern "C" void cObjectInterface_addToFocusBox(void* node);
 cInstanceNode::cInstanceNode(int bucket, tObjNodeType type, tInstanceRecord* node) : cSortObjNode(bucket, type)
 {
     Instance = node;
-    cInstanceNode_setActiveNode(this, node);
+    setActiveNode(node);
     if ((node->m_iFlags & 0x100) == 0) {
         if (type != ATYPE_DEAD && type != ATYPE_HIDE && type != ATYPE_DEADFADE) {
             cObjectInterface_addToFocusBox(node);

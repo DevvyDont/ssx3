@@ -167,11 +167,6 @@ extern "C" cComputer::tCruiseLogicFn cComputer_mCruiseLogic[4] = {
 };
 #endif /* RETAIL_VTABLES */
 
-extern "C" float cComputer_calcTurn_0680(void*, t4Vector*) __asm__("cComputer_calcTurn");
-extern "C" int cComputer_checkForSpeedZone_0680(void*, float*, int*) __asm__("cComputer_checkForSpeedZone");
-extern "C" int cComputer_checkForBoardPress_0680(void*, int*) __asm__("cComputer_checkForBoardPress");
-extern "C" void cComputer_setupRecklessCrouch_0680(void*, void*) __asm__("cComputer_setupRecklessCrouch");
-extern "C" void cComputer_setupCrouch_0680(void*, void*) __asm__("cComputer_setupCrouch");
 extern "C" int cComputer_checkForJumpEvent_0680(char* self, float* speed, int* below, int* o3, int* o4, int* o5, int* o6) __asm__("cComputer_checkForJumpEvent");
 extern "C" int cComputer_checkForTargets_0680(char* self, int* out) __asm__("cComputer_checkForTargets");
 
@@ -198,8 +193,8 @@ void cComputer::followPathCruise(tCruiseCmd* cruiseCmd)
     int y;
     int below, toPipe, toRail, isSpin, isFlip;
     int z;
-    cruiseCmd->CruiseTurn = (int)(cComputer_calcTurn_0680(this, &targetPos) * 31.0f);
-    if (cComputer_checkForSpeedZone_0680(this, &mDesiredSpeed, &x)) {
+    cruiseCmd->CruiseTurn = (int)(calcTurn(&targetPos) * 31.0f);
+    if (checkForSpeedZone(&mDesiredSpeed, &x)) {
         float sp = mDesiredSpeed;
         float len = Vec4Length(mVelocity);
         if (sp + 138.8889f < len) {
@@ -207,11 +202,11 @@ void cComputer::followPathCruise(tCruiseCmd* cruiseCmd)
                 cruiseCmd->CruiseBrake = 0x1F;
         } else if (len < sp - 138.8889f) {
             if (x)
-                cComputer_setupRecklessCrouch_0680(this, cruiseCmd);
+                setupRecklessCrouch(cruiseCmd);
             else
-                cComputer_setupCrouch_0680(this, cruiseCmd);
+                setupCrouch(cruiseCmd);
         }
-    } else if (cComputer_checkForBoardPress_0680(this, &y)) {
+    } else if (checkForBoardPress(&y)) {
         float turnSign = 1.0f;
         if (y)
             turnSign = -1.0f;
@@ -232,7 +227,7 @@ void cComputer::followPathCruise(tCruiseCmd* cruiseCmd)
         cRider* rider = this;
         if (rider->BoostPowerBar >= 0.9f && rider->mUberTimer > 0.0f && mRiderDifficulty > 50.0f)
             cruiseCmd->BoostHeld = 1;
-        cComputer_setupCrouch_0680(this, cruiseCmd);
+        setupCrouch(cruiseCmd);
     }
     // Retail reaches mDesiredSpeed and mTargetID below through the cComputerState base at +0xDF0.
     cComputerState* state = (cComputerState*)&mDesiredSpeed;
@@ -258,8 +253,6 @@ void cComputer::followPathCruise(tCruiseCmd* cruiseCmd)
 INCLUDE_ASM("ai/cmpturn", cComputer_jumpSetupCruise);
 #ifdef SKIP_ASM
 
-extern "C" void cComputer_setupPrewindState_09E0(char*, int, int, int, int) __asm__("cComputer_setupPrewindState");
-extern "C" float cComputer_calcTurn_09E0(void*, t4Vector*) __asm__("cComputer_calcTurn");
 extern "C" void cComputer_followPathCruise(void*, void*);
 
 /**
@@ -279,16 +272,16 @@ void cComputer::jumpSetupCruise(tCruiseCmd* cmd)
     if (!checkForJumpEvent((float*)(&mDesiredSpeed), &below, &toPipe, &toRail, &isSpin, &isFlip)) {
         cruiseLogic = cComputer_mCruiseLogic[1];
         mCruiseLogicID = 1;
-        cComputer_followPathCruise(((char*)this), cmd);
+        followPathCruise(cmd);
         return;
     }
     t4Vector targetPos = calculateTargetPos();
-    float steer = cComputer_calcTurn_09E0(((char*)this), &targetPos);
+    float steer = calcTurn(&targetPos);
     cmd->CruiseTurn = (int)(steer * 31.0f);
     cRider* rider = this;
     float len = Vec4Length(*(&rider->mVelocity));
     if (below && rider->PathDistXY < 10000.0f && AbsF(steer) < 1.0f) {
-        cComputer_setupPrewindState_09E0(((char*)this), isSpin, isFlip, toRail, toPipe);
+        setupPrewindState(isSpin, isFlip, toRail, toPipe);
         cmd->JumpPressed = 1;
         cmd->JumpHeld = 1;
         return;
@@ -309,9 +302,6 @@ INCLUDE_ASM("ai/cmpturn", cComputer_attackTargetCruise);
 
 // cComputer from mDesiredSpeed on, the way retail reads mTargetID (0x80 past &mDesiredSpeed; probably EA's
 // cComputerState base, which the flat ai/computer.h does not model).
-extern "C" float cComputer_calcTurn_0B90(void*, t4Vector*) __asm__("cComputer_calcTurn");
-extern "C" void cComputer_setupRecklessCrouch_0B90(void*, void*) __asm__("cComputer_setupRecklessCrouch");
-extern "C" void cComputer_setupCrouch_0B90(void*, void*) __asm__("cComputer_setupCrouch");
 extern "C" int cComputer_checkForJumpEvent_0B90(char* self, float* speed, int* below, int* o3, int* o4, int* o5, int* o6) __asm__("cComputer_checkForJumpEvent");
 extern "C" int cComputer_checkForTargets_0B90(char* self, int* out) __asm__("cComputer_checkForTargets");
 
@@ -360,7 +350,7 @@ void cComputer::attackTargetCruise(tCruiseCmd* cmd)
     float steer;
     if (absAng > behindAng) {
         t4Vector pathPos = calculateTargetPos();
-        steer = cComputer_calcTurn_0B90(((char*)this), &pathPos);
+        steer = calcTurn(&pathPos);
         if (Rec_0B90(this)->mDistance > 200.0f && hisSpd < mySpd)
             cmd->CruiseBrake = 0x1F;
     } else {
@@ -368,15 +358,15 @@ void cComputer::attackTargetCruise(tCruiseCmd* cmd)
         t4Vector aimPos = Vec4AddNoClobber(*tgt->getPosition(), Vec4ScaleNoClobber(tgtDir, 300.0f));
         if (absAng < wideAng) {
             if (absAng < narrowAng)
-                cComputer_setupRecklessCrouch_0B90(((char*)this), cmd);
+                setupRecklessCrouch(cmd);
             else
-                cComputer_setupCrouch_0B90(((char*)this), cmd);
+                setupCrouch(cmd);
         } else if (mySpd < hisSpd) {
-            cComputer_setupCrouch_0B90(((char*)this), cmd);
+            setupCrouch(cmd);
         } else if (hisSpd < mySpd) {
             cmd->CruiseBrake = 0x1F;
         }
-        steer = cComputer_calcTurn_0B90(((char*)this), &aimPos);
+        steer = calcTurn(&aimPos);
     }
     cmd->CruiseTurn = (int)(steer * 31.0f);
     z = 1;
@@ -402,13 +392,9 @@ INCLUDE_ASM("ai/cmpturn", cComputer_avoidTargetCruise);
 
 // cComputer from mDesiredSpeed on, the way retail reads mTargetID (0x80 past &mDesiredSpeed; probably EA's
 // cComputerState base, which the flat ai/computer.h does not model).
-extern "C" float cComputer_calcTurn_0F88(void*, t4Vector*) __asm__("cComputer_calcTurn");
-extern "C" void cComputer_setupRecklessCrouch_0F88(void*, void*) __asm__("cComputer_setupRecklessCrouch");
-extern "C" void cComputer_setupCrouch_0F88(void*, void*) __asm__("cComputer_setupCrouch");
 extern "C" int cComputer_checkForJumpEvent_0F88(char* self, float* speed, int* below, int* o3, int* o4, int* o5, int* o6) __asm__("cComputer_checkForJumpEvent");
 extern "C" int cComputer_checkForTargets_0F88(char* self, int* out) __asm__("cComputer_checkForTargets");
 extern "C" float func_0031C228(float);
-extern "C" void cRider_checkAIPathSwitch(void*, int);
 
 static inline float Floor_0F88(float x)
 {
@@ -450,11 +436,11 @@ void cComputer::avoidTargetCruise(tCruiseCmd* cmd)
     float steer = 0.0f;
     if (AbsF(ang) > deg2rad(90.0f)) {
         t4Vector targetPos = calculateTargetPos();
-        steer = cComputer_calcTurn_0F88(((char*)this), &targetPos);
+        steer = calcTurn(&targetPos);
         if (mySpd < hisSpd)
-            cComputer_setupRecklessCrouch_0F88(((char*)this), cmd);
+            setupRecklessCrouch(cmd);
         else
-            cComputer_setupCrouch_0F88(((char*)this), cmd);
+            setupCrouch(cmd);
     } else {
         float targetDist = Rec_0F88(this)->mDistance;
         float lim;
@@ -467,14 +453,14 @@ void cComputer::avoidTargetCruise(tCruiseCmd* cmd)
         }
         if (AbsF(ang) > lim || mySpd <= hisSpd) {
             t4Vector targetPos = calculateTargetPos();
-            steer = cComputer_calcTurn_0F88(((char*)this), &targetPos);
-            cComputer_setupCrouch_0F88(((char*)this), cmd);
+            steer = calcTurn(&targetPos);
+            setupCrouch(cmd);
         } else if (tgt->isComputer()) {
             if (tgt->AIPath == AIPath)
-                cRider_checkAIPathSwitch((char*)static_cast<cRider*>(this), 0);
+                checkAIPathSwitch(0);
             t4Vector targetPos = calculateTargetPos();
-            steer = cComputer_calcTurn_0F88(((char*)this), &targetPos);
-            cComputer_setupCrouch_0F88(((char*)this), cmd);
+            steer = calcTurn(&targetPos);
+            setupCrouch(cmd);
         }
     }
     cmd->CruiseTurn = (int)(steer * 31.0f);

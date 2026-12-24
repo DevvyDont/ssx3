@@ -4,13 +4,12 @@
 #include "fe/festateselectmp.h"
 #include "ui/uithing.h"
 #include "fe/festatempcircuit.h"
+#include "ui/uiscreen.h"
 
 //100%
 INCLUDE_ASM("fe/festateselectmp", cFEStateSelectMultiplayerMode_onCreateScreen);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
-extern "C" void cUIScreen_playFrame(void* screen, int a1, int a2);
 
 /**
  * Builds the select-multiplayer-mode screen: adds "86sel_multi" to the state and plays its frame 0.
@@ -19,11 +18,11 @@ extern "C" void cUIScreen_playFrame(void* screen, int a1, int a2);
  */
 void cFEStateSelectMultiplayerMode::onCreateScreen()
 {
-    void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("86sel_multi"), 0);
-    mpScreen = (cUIScreen*)screen;
+    cUIEngine* engine = mpEngine;
+    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("86sel_multi"), 0);
+    mpScreen = screen;
     if (screen != 0) {
-        cUIScreen_playFrame(screen, 0, 0);
+        screen->playFrame(0, 0);
     }
 }
 #endif
@@ -57,7 +56,6 @@ void cFEStateSelectMultiplayerMode::onWidgetCreate(cUIThing* item)
 //100%
 INCLUDE_ASM("fe/festateselectmp", cFEStateSelectMultiplayerMode_onWidgetEvent);
 #ifdef SKIP_ASM
-extern "C" void cUIStateStack_push(void* list, void* item);
 
 /**
  * Handles the select-multiplayer-mode screen's widget events by moving to the next or previous state.
@@ -79,7 +77,7 @@ void cFEStateSelectMultiplayerMode::onWidgetEvent(cUIThing* item, unsigned int m
         cUICustomInterface* obj = mpEngine->mpCustom;
         void* nextState = obj->getNextState((cUIState*)this, item->mMiscData);
         if (nextState != 0) {
-            cUIStateStack_push(&mpEngine->mStateStack, nextState);
+            mpEngine->mStateStack.push((cUIState*)nextState);
         }
         break;
     }
@@ -87,7 +85,7 @@ void cFEStateSelectMultiplayerMode::onWidgetEvent(cUIThing* item, unsigned int m
         cUICustomInterface* obj = mpEngine->mpCustom;
         void* nextState = obj->getPrevState((cUIState*)this, item->mMiscData);
         if (nextState != 0) {
-            cUIStateStack_push(&mpEngine->mStateStack, nextState);
+            mpEngine->mStateStack.push((cUIState*)nextState);
         }
         break;
     }

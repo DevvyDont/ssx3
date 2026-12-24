@@ -5,6 +5,11 @@
 #include "be/beintplayer.h"
 #include "main/ssxapp.h"
 #include "pc_hook.h"
+#include "be/be.h"
+#include "be/beintbagt.h"
+#include "be/beintmission.h"
+#include "be/beintscore.h"
+#include "be/beintstat.h"
 #if !RETAIL_VTABLES
 // Host build: the game's tagged operator new (cMemMan_alloc) for the new-expressions below; the PS2 build calls the
 // constructors by their C names.
@@ -73,8 +78,6 @@ char* cBESaveInterface::getReplayBuffer()
 //100%
 INCLUDE_ASM("be/beintsavefile", cBESaveInterface_getGameReplayBuffer);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-extern "C" int cBE_getDataSize(void* be);
 extern char* cBESaveInterface_replayBuffer;
 
 /**
@@ -86,7 +89,7 @@ extern char* cBESaveInterface_replayBuffer;
  */
 char* cBESaveInterface::getGameReplayBuffer()
 {
-    return cBESaveInterface_replayBuffer + cBE_getDataSize(cBE_getBE());
+    return cBESaveInterface_replayBuffer + cBE::getBE()->getDataSize();
 }
 #endif
 
@@ -132,8 +135,6 @@ void cBESaveInterface::releaseReplayBuffer()
 //100%
 INCLUDE_ASM("be/beintsavefile", cBESaveInterface_generateSaveGame);
 #ifdef SKIP_ASM
-// PORT: the unit defines cBESaveInterface_releaseBuffer(void); this caller passes self in $a0.
-void cBESaveInterface_releaseBuffer_s(void* self) __asm__("cBESaveInterface_releaseBuffer");
 extern "C" void* func_0041605C(void* dst, const void* src, int n);
 extern "C" int MEM_crc16(void* buf, int n, int seed);
 extern void* cBESaveInterface_buffer;
@@ -160,7 +161,7 @@ void* cBESaveInterface::generateSaveGame()
     if (PC_HOOK_HANDLED(career_save, -1, &pcSave)) // PC: an online career segment: the player's own (pc/ctm)
         return pcSave;
     int size = this->getSaveGameSize();
-    cBESaveInterface_releaseBuffer_s(this);
+    releaseBuffer();
     cBESaveInterface_buffer = operator_new_tag(size, "save file buffer", 0x100, 0);
     char* cursor = (char*)cBESaveInterface_buffer;
     *(sSaveHdr_2758*)cursor = cBELibrary_optionDB;
@@ -201,20 +202,12 @@ INCLUDE_ASM("be/beintsavefile", cBESaveInterface_generateSaveProfile);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
-// PORT: the unit defines cBESaveInterface_releaseBuffer_2950(void); this caller passes self in $a0.
-void cBESaveInterface_releaseBuffer_2950(void* self) __asm__("cBESaveInterface_releaseBuffer");
 
 extern "C" int MEM_crc16(void* buf, int n, int seed);
 
 extern void* cBESaveInterface_buffer;
 
 
-extern "C" int cBESaveInterface_getSaveProfileSize_2950() __asm__("cBESaveInterface_getSaveProfileSize");
-cBEInterface* cBENewPlayerInterface_getThis_2950() __asm__("cBENewPlayerInterface_getThis__Fv");
-cBEInterface* cBEBAGTInterface_getThis_2950() __asm__("cBEBAGTInterface_getThis__Fv");
-cBEInterface* cBEMissionInterface_getThis_2950() __asm__("cBEMissionInterface_getThis__Fv");
-cBEInterface* cBEScoreInterface_getThis_2950() __asm__("cBEScoreInterface_getThis__Fv");
-cBEInterface* cBEStatInterface_getThis_2950() __asm__("cBEStatInterface_getThis");
 extern "C" char* strncpy(char* dst, const char* src, unsigned int n);
 struct sProfSub_2950 { char pad[0xF88]; };
 struct sProfile_2950 { sProfSub_2950 sub[10]; };
@@ -241,8 +234,8 @@ void* cBESaveInterface::generateSaveProfile(int idx)
     if (PC_HOOK_HANDLED(career_save, idx, &pcSave)) // PC: an online career segment: the player's own (pc/ctm)
         return pcSave;
     cBEInterface* iface;
-    int size = cBESaveInterface_getSaveProfileSize_2950();
-    cBESaveInterface_releaseBuffer_2950(this);
+    int size = cBESaveInterface::getSaveProfileSize();
+    releaseBuffer();
     cBESaveInterface_buffer = new ("save file buffer", 0x100, 0) char[size];
     char* dataPtr = (char*)cBESaveInterface_buffer;
     strncpy(dataPtr, cBELibrary_playerDB[idx].strUserName, 0xC);
@@ -250,15 +243,15 @@ void* cBESaveInterface::generateSaveProfile(int idx)
     *(sProfile_2950*)dataPtr = cBELibrary_profileLib_2950[idx];
     dataPtr += sizeof(sProfile_2950);
     *dataPtr++ = D_00535B31_2950[idx].f;
-    iface = cBENewPlayerInterface_getThis_2950();
+    iface = (cBEInterface*)cBENewPlayerInterface::getThis();
     iface->discard();
-    iface = cBEBAGTInterface_getThis_2950();
+    iface = (cBEInterface*)cBEBAGTInterface::getThis();
     iface->discard();
-    iface = cBEMissionInterface_getThis_2950();
+    iface = (cBEInterface*)cBEMissionInterface::getThis();
     iface->discard();
-    iface = cBEScoreInterface_getThis_2950();
+    iface = (cBEInterface*)cBEScoreInterface::getThis();
     iface->discard();
-    iface = cBEStatInterface_getThis_2950();
+    iface = (cBEInterface*)cBEStatInterface::getThis();
     iface->discard();
     int crc = MEM_crc16(cBESaveInterface_buffer, size - 4, 64490);
     __builtin_memcpy(dataPtr, &crc, 4);
@@ -287,8 +280,6 @@ int cBESaveInterface::getSaveProfileSize()
 INCLUDE_ASM("be/beintsavefile", cBESaveInterface_loadSaveGame);
 #ifdef SKIP_ASM
 cBEInterface* cBEOptionInterface_getThis();
-cBEInterface* cBEScoreInterface_getThis() __asm__("cBEScoreInterface_getThis__Fv");
-cBEInterface* cBENewPlayerInterface_getThis() __asm__("cBENewPlayerInterface_getThis__Fv");
 
 /**
  * Loads a game save written by cBESaveInterface_generateSaveGame, after checking its CRC.
@@ -322,14 +313,14 @@ bool cBESaveInterface::loadSaveGame(char* buf)
     iface->discard();
     func_0041605C(cBELibrary_highScores, cursor, 2600);
     cursor += 0xA28;
-    iface = cBEScoreInterface_getThis();
+    iface = (cBEInterface*)cBEScoreInterface::getThis();
     iface->discard();
     sSaveBits6_2758 bits = *(sSaveBits6_2758*)cursor;
     for (int i = 0; i < 6; i++) {
         cBELibrary_playerDB[i].iUseDualShock = bits.e[i].a;
         cBELibrary_playerDB[i].cControlMap = bits.e[i].b;
     }
-    iface = cBENewPlayerInterface_getThis();
+    iface = (cBEInterface*)cBENewPlayerInterface::getThis();
     iface->discard();
     SSXApp->initLocale();
     SSXApp->activateBEOptions();
@@ -341,8 +332,6 @@ bool cBESaveInterface::loadSaveGame(char* buf)
 INCLUDE_ASM("be/beintsavefile", cBESaveInterface_loadSaveProfile);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-cBEInterface* cBEStatInterface_getThis_2DE0() __asm__("cBEStatInterface_getThis");
-cBEInterface* cBEBAGTInterface_getThis_2DE0() __asm__("cBEBAGTInterface_getThis__Fv");
 extern "C" char* strncpy(char* dst, const char* src, unsigned int n);
 extern "C" void cBECharProfileDB_restoreVisibleFlags(void* p);
 struct sProfSub_2DE0 { char pad[0x288]; int keep; char pad28C[0xF88 - 0x28C]; };
@@ -369,7 +358,7 @@ bool cBESaveInterface::loadSaveProfile(char* buf, int idx)
     PC_HOOK(race_save_load, this); // PC: the boot's profiles first, for online races (pc/net/race.cpp)
     if (PC_HOOK_HANDLED(career_load, idx)) // PC: never in an online career segment (pc/ctm)
         return false;
-    int size = cBESaveInterface_getSaveProfileSize() - 4;
+    int size = cBESaveInterface::getSaveProfileSize() - 4;
     int crc = MEM_crc16(buf, size, 64490);
     int stored = 0;
     __builtin_memcpy(&stored, buf + size, 4);
@@ -386,9 +375,9 @@ bool cBESaveInterface::loadSaveProfile(char* buf, int idx)
     cBELibrary_profileLib_2DE0[idx] = *(sProfile_2DE0*)cursor;
     cursor += sizeof(sProfile_2DE0);
     D_00535B31[idx].f = *cursor;
-    cBENewPlayerInterface_getThis()->discard();
-    cBEStatInterface_getThis_2DE0()->discard();
-    cBEBAGTInterface_getThis_2DE0()->discard();
+    ((cBEInterface*)cBENewPlayerInterface::getThis())->discard();
+    ((cBEInterface*)cBEStatInterface::getThis())->discard();
+    ((cBEInterface*)cBEBAGTInterface::getThis())->discard();
     for (int i = 0; i < 10; i++) {
         cBELibrary_profileLib_2DE0[idx].sub[i].keep = keep[i];
         cBECharProfileDB_restoreVisibleFlags(&cBELibrary_profileLib_2DE0[idx].sub[i]);

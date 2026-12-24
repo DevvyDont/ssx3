@@ -18,11 +18,6 @@ INCLUDE_ASM("visualfx/boardsparkfx", cBoardSparkFX_cBoardSparkFX);
 #ifdef SKIP_ASM
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern "C" void tParticleEmitter_randomize(void* self);
-extern "C" void tParticleEmitter_setSize(void* self, float a, float b, float c);
-extern "C" void tParticleEmitter_setLife(void* self, float a, float b);
-extern "C" void tParticleEmitter_stopMotion(void* self);
-extern "C" void tParticleEmitter_setTime(void* self, float val);
 extern "C" void memset(void* dst, int c, int n);
 extern "C" void cBoardSparkFX_reset(cBoardSparkFX* self);
 
@@ -31,7 +26,6 @@ struct sBsVec4 {
     sBsVec4() {}
 };
 
-extern "C" void tParticleEmitter_init(void* sys, int w, int h, float x, float y, float s, sBsVec4* v);
 
 struct sBsIds {
     short id[2];
@@ -78,17 +72,17 @@ cBoardSparkFX::cBoardSparkFX()
     mEmitter = new ("mEmitter", 0, 0) cDynamicColourEmitter;
     mEmitterData = (tParticleData*)cMemMan_alloc(216, "mEmitterData", 0, 0);
     mSparkEmitter = new ("Board Spark Emitter", 0, 0) tParticleEmitter;
-    tParticleEmitter_randomize(((void*)mSparkEmitter));
+    mSparkEmitter->randomize();
     sBsVec4 force;
     force.x = zeroF;
     force.y = zeroF;
     force.z = -3000.0f;
     force.w = zeroF;
-    tParticleEmitter_init(((void*)mSparkEmitter), 0x1E, 8, 0.4f, 0.012f, 1.5f, &force);
-    tParticleEmitter_setSize(((void*)mSparkEmitter), 7.5f, zeroF, 7.5f);
-    tParticleEmitter_setLife(((void*)mSparkEmitter), 0.1f, 0.194f);
-    tParticleEmitter_stopMotion(((void*)mSparkEmitter));
-    tParticleEmitter_setTime(((void*)mSparkEmitter), zeroF);
+    mSparkEmitter->init(0x1E, 8, 0.4f, 0.012f, 1.5f, (t4Vector*)&force);
+    mSparkEmitter->setSize(7.5f, zeroF, 7.5f);
+    mSparkEmitter->setLife(0.1f, 0.194f);
+    mSparkEmitter->stopMotion();
+    mSparkEmitter->setTime(zeroF);
     mEmitterData->NumParticles = 1;
     mEmitterData->NumBlur = 0;
     mEmitterData->Duration = -1.0f;
@@ -264,11 +258,6 @@ extern int D_004A3AFC;
 // cRenderStateMan_m_state: the lens/surface table, 8 rows of 0xF0 bytes (config size 0x780); sEnt_ABC8 views a row from its +0x28 field
 extern char cRenderStateMan_m_state[];
 
-extern "C" void tParticleEmitter_stepContinous(void* self, float val);
-extern "C" void cDynamicColourEmitter_update(void* em, void* pos, void* d, void* vel, int alive, float dt);
-extern "C" void tParticleEmitter_setColour(void* self, sV4_ABC8* a, sV4_ABC8* b, sV4_ABC8* c, sV4_ABC8* d, float t);
-extern "C" void tParticleEmitter_setVelocity1(void* self, sV4_ABC8* a, sV4_ABC8* b, sV4_ABC8* c, sV4_ABC8* d);
-extern "C" void tParticleEmitter_setPlane(void* self, sV4_ABC8* a, sV4_ABC8* b, sV4_ABC8* c);
 
 // PORT: PS2-only VU0 inline asm (vector times scalar).
 static inline sV4_ABC8 Scale_ABC8(const sV4_ABC8& v, float s)
@@ -457,7 +446,7 @@ extern "C" void cBoardSparkFX_update(sSparkFx_ABC8* self)
     cRider* rider = RIDER_ABC8(self);
     float dt = 1.0f / (float)cAppMan_TheAppMan->TimerHz;
     tSurfData* surfaceData = &SSXApp->Game->SurfPropCache->SurfData[rider->mSurfaceType];
-    tParticleEmitter_stepContinous(self->gfx, dt);
+    ((tParticleEmitter*)self->gfx)->stepContinous(dt);
     if (self->active) {
         cDynamicColourEmitter* em = self->emitter;
         em->setupEmitter((tParticleData*)self->params, em->m_emitter.SeedX0);
@@ -507,10 +496,10 @@ extern "C" void cBoardSparkFX_update(sSparkFx_ABC8* self)
                                 Scale_ABC8(sideways, Rand_ABC8() * 2.0f));
         float chance = MIN_ABC8(bspeed / kph2cps(60.0f) * 0.1f, maxChance);
         bool active = Rand_ABC8() < chance;
-        cDynamicColourEmitter_update(
-                self->emitter, &particlePosition, &particleVelocity, &groundColour, active, 1.0f / 60.0f);
+        self->emitter->update((t4Vector*)&particlePosition, (t4Vector*)&particleVelocity, (t4Vector*)&groundColour,
+                              active, 1.0f / 60.0f);
     } else {
-        cDynamicColourEmitter_update(self->emitter, &particlePosition, 0, 0, 0, 1.0f / 60.0f);
+        self->emitter->update((t4Vector*)&particlePosition, 0, 0, 0, 1.0f / 60.0f);
     }
     if (self->f70) {
         cRider* riderObj = RIDER_ABC8(self);
@@ -523,14 +512,16 @@ extern "C" void cBoardSparkFX_update(sSparkFx_ABC8* self)
             b.x = 255.0f; b.y = 0.0f; b.z = 255.0f; b.w = 102.0f;
             c.x = 0.0f; c.y = 0.0f; c.z = 0.0f; c.w = 0.0f;
             d.x = 0.0f; d.y = 0.0f; d.z = 0.0f; d.w = 0.0f;
-            tParticleEmitter_setColour(self->gfx, &a, &b, &c, &d, 0.194f);
+            ((tParticleEmitter*)self->gfx)->setColour(
+                    (t4Vector*)&a, (t4Vector*)&b, (t4Vector*)&c, (t4Vector*)&d, 0.194f);
         } else {
             sV4_ABC8 a, b, c, d;
             a.x = 77.0f; a.y = 77.0f; a.z = 255.0f; a.w = 153.0f;
             b.x = 255.0f; b.y = 51.0f; b.z = 51.0f; b.w = 102.0f;
             c.x = 0.0f; c.y = 0.0f; c.z = 0.0f; c.w = 0.0f;
             d.x = 0.0f; d.y = 0.0f; d.z = 0.0f; d.w = 0.0f;
-            tParticleEmitter_setColour(self->gfx, &a, &b, &c, &d, 0.194f);
+            ((tParticleEmitter*)self->gfx)->setColour(
+                    (t4Vector*)&a, (t4Vector*)&b, (t4Vector*)&c, (t4Vector*)&d, 0.194f);
         }
         {
             sV4_ABC8 a, b, c, d;
@@ -538,16 +529,17 @@ extern "C" void cBoardSparkFX_update(sSparkFx_ABC8* self)
             b.x = 600.0f; b.y = 0.0f; b.z = 0.0f; b.w = 0.0f;
             c.x = 0.0f; c.y = 600.0f; c.z = 0.0f; c.w = 0.0f;
             d.x = 0.0f; d.y = 0.0f; d.z = 600.0f; d.w = 0.0f;
-            tParticleEmitter_setVelocity1(self->gfx, &a, &b, &c, &d);
+            ((tParticleEmitter*)self->gfx)->setVelocity1((const t4Vector*)&a, (const t4Vector*)&b,
+                                                         (const t4Vector*)&c, (const t4Vector*)&d);
         }
         if (isRailSlide) {
             sV4_ABC8 a = Scale_ABC8(side, 10.0f);
             sV4_ABC8 b = Scale_ABC8(front, 10.0f);
-            tParticleEmitter_setPlane(self->gfx, &particlePosition, &a, &b);
+            ((tParticleEmitter*)self->gfx)->setPlane((t4Vector*)&particlePosition, (t4Vector*)&a, (t4Vector*)&b);
         } else {
             sV4_ABC8 a = Scale_ABC8(side, 15.0f);
             sV4_ABC8 b = Scale_ABC8(front, 90.0f);
-            tParticleEmitter_setPlane(self->gfx, &particlePosition, &a, &b);
+            ((tParticleEmitter*)self->gfx)->setPlane((t4Vector*)&particlePosition, (t4Vector*)&a, (t4Vector*)&b);
         }
     }
     if (self->f74 && 0.7f < Rand_ABC8()) {
@@ -565,7 +557,6 @@ extern "C" void cBoardSparkFX_update(sSparkFx_ABC8* self)
 //100%
 INCLUDE_ASM("visualfx/boardsparkfx", cBoardSparkFX_render);
 #ifdef SKIP_ASM
-extern "C" void cDynamicColourEmitter_render(void* self, int a1);
 
 
 struct sVec4_B478 {
@@ -603,7 +594,7 @@ void cBoardSparkFX::render()
 {
     cDynamicColourEmitter* gfx = mEmitter;
     if (gfx->m_enabledCount > 0) {
-        cDynamicColourEmitter_render(gfx, 7);
+        gfx->render(7);
     }
     if (mRenderSparks != 0) {
         push_B478(GrMan);

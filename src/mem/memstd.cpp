@@ -1754,7 +1754,7 @@ extern "C" void cMoviePlayer_SetSSXREALDefaults();
  */
 cMoviePlayer::cMoviePlayer()
 {
-    cMoviePlayer_SetSSXREALDefaults();
+    cMoviePlayer::SetSSXREALDefaults();
     m_PlayOp.SetDefaults();
     m_fSpeed = m_PlayOp.fPlaySpeed;
     m_pPlayer = 0;
@@ -1797,14 +1797,13 @@ void cMoviePlayer::init1(const char* videoFile)
     purge();
     info.SetDefaults();
     info.sVideoFileName = videoFile;
-    cMoviePlayer_init(this, &info);
+    init(&info);
 }
 #endif
 
 //100%
 INCLUDE_ASM("mem/memstd", cMoviePlayer_init);
 #ifdef SKIP_ASM
-extern "C" void* RCMP_AV_PLAYER_AV_PLAYER1(void* mem, const char* videoFile, int a2, char* name, int a4, int a5, int a6);
 extern "C" void* RCMP_AV_PLAYER_AV_PLAYER(void* mem, const char* videoFile, int a2, int a3, int a4);
 
 
@@ -1835,10 +1834,10 @@ int cMoviePlayer::init(tMoviePlayOptions* cfg)
     m_fSpeed = m_PlayOp.fPlaySpeed;
     char* name = (char*)m_PlayOp.sAudioFileName;
     if (name != 0 && *name != 0) {
-        void* mem = RCMP_rcmp_sys.AllocMemFunc("", 0x78, 0, 0, RCMP_rcmp_sys.m_DefaultMemDir);
-        m_pPlayer = (RCMP_AV_PLAYER*)RCMP_AV_PLAYER_AV_PLAYER1(mem, m_PlayOp.sVideoFileName, 0x60000,
-                                                         (char*)m_PlayOp.sAudioFileName, 0x20000, optionSet,
-                                                         soundOff);
+        RCMP_AV_PLAYER* mem = (RCMP_AV_PLAYER*)RCMP_rcmp_sys.AllocMemFunc("", 0x78, 0, 0,
+                                                                          RCMP_rcmp_sys.m_DefaultMemDir);
+        m_pPlayer = (RCMP_AV_PLAYER*)mem->AV_PLAYER1((char*)m_PlayOp.sVideoFileName, 0x60000,
+                                                     (char*)m_PlayOp.sAudioFileName, 0x20000, optionSet, soundOff);
     } else {
         void* mem = RCMP_rcmp_sys.AllocMemFunc("", 0x78, 0, 0, RCMP_rcmp_sys.m_DefaultMemDir);
         m_pPlayer = (RCMP_AV_PLAYER*)RCMP_AV_PLAYER_AV_PLAYER(mem, m_PlayOp.sVideoFileName, 0x80000, optionSet, soundOff);
@@ -1850,7 +1849,6 @@ int cMoviePlayer::init(tMoviePlayOptions* cfg)
 //100%
 INCLUDE_ASM("mem/memstd", cMoviePlayer_purge);
 #ifdef SKIP_ASM
-extern "C" void RCMP_DECODER_ReleaseFrame(void*, void*);
 extern "C" void RCMP_AV_PLAYER__AV_PLAYER(void* p, int flags);
 extern int cMoviePlayer_m_isPlaying;
 
@@ -1871,7 +1869,7 @@ void cMoviePlayer::purge()
         cGraphicsMan_TheGraphicsMan->FlushRenderer();
     }
     if (moviePlayer->mbNewFrame != 0 && moviePlayer->mpCurrFrame != 0) {
-        RCMP_DECODER_ReleaseFrame(moviePlayer->m_pPlayer->mpDecoder, moviePlayer->mpCurrFrame);
+        moviePlayer->m_pPlayer->mpDecoder->ReleaseFrame((RCMP_FRAME*)moviePlayer->mpCurrFrame);
     }
     RCMP_VIDEO_DRIVER* videoDriver = moviePlayer->m_pVd;
     if (videoDriver != 0) {
@@ -1896,10 +1894,8 @@ void cMoviePlayer::purge()
 INCLUDE_ASM("mem/memstd", cMoviePlayer_startPlay);
 #ifdef SKIP_ASM
 extern int cMoviePlayer_m_isPlaying;
-extern "C" void* RCMP_AV_PLAYER_GetFirstFrame(void* p, int a, int b);
 extern "C" RCMP_VIDEO_DRIVER* SSX_VD_create(RCMP_DECODER* framesDecoder, RCMP_FRAME* firstFrame,
                                             cPS2GraphicsMan* graphicsMan, int drawLayer);
-int RCMP_AV_PLAYER_UnPause_i(void*) __asm__("RCMP_AV_PLAYER_UnPause__FPv");
 
 /**
  * Starts playback: fetches the first frame (RCMP_AV_PLAYER_GetFirstFrame(decoder, 1, 33)) into +0xC and sets the new-frame flag
@@ -1914,12 +1910,12 @@ void cMoviePlayer::startPlay()
     mbMovieFinished = 0;
     mbReDraw = 0;
     mpCurrFrame = 0;
-    mpCurrFrame = RCMP_AV_PLAYER_GetFirstFrame(m_pPlayer, 1, 33);
+    mpCurrFrame = m_pPlayer->GetFirstFrame(1, 33);
     mbNewFrame = 1;
     m_pPlayer->Pause();
     m_pVd = SSX_VD_create(m_pPlayer->mpDecoder, (RCMP_FRAME*)mpCurrFrame, cGraphicsMan_TheGraphicsMan,
                           m_PlayOp.iDrawLayer);
-    RCMP_AV_PLAYER_UnPause_i(m_pPlayer);
+    m_pPlayer->UnPause();
     cMoviePlayer_m_isPlaying++;
 }
 #endif
@@ -1927,9 +1923,6 @@ void cMoviePlayer::startPlay()
 //100%
 INCLUDE_ASM("mem/memstd", cMoviePlayer_syncPlay);
 #ifdef SKIP_ASM
-extern "C" void* RCMP_AV_PLAYER_GetFrame(void* p, float f);
-extern "C" bool RCMP_AV_PLAYER_IsTimeForDecode(void* p);
-extern "C" int RCMP_AV_PLAYER_IsAudioFinished(void* p);
 extern "C" void SYNCTASK_run(int);
 extern "C" void THREAD_yield(int);
 
@@ -1958,17 +1951,16 @@ void cMoviePlayer::syncPlay()
             cGraphicsMan_TheGraphicsMan->DrawFrame();
             SYNCTASK_run(0);
             THREAD_yield(0);
-            if (RCMP_AV_PLAYER_IsTimeForDecode(((char*)moviePlayer->m_pPlayer)) != 0) {
+            if (moviePlayer->m_pPlayer->IsTimeForDecode() != 0) {
                 moviePlayer->m_pVd->CompleteDraw();
-                moviePlayer->mpCurrFrame = RCMP_AV_PLAYER_GetFrame(((char*)moviePlayer->m_pPlayer),
-                                                                moviePlayer->m_pPlayer->mGoalFrame);
+                moviePlayer->mpCurrFrame = moviePlayer->m_pPlayer->GetFrame(moviePlayer->m_pPlayer->mGoalFrame);
                 moviePlayer->mbReDraw = 0;
             } else {
                 moviePlayer->mbReDraw = 1;
             }
             if (moviePlayer->mpCurrFrame == 0) {
                 moviePlayer->mbReDraw = 1;
-                moviePlayer->mbMovieFinished = RCMP_AV_PLAYER_IsAudioFinished(((char*)moviePlayer->m_pPlayer));
+                moviePlayer->mbMovieFinished = moviePlayer->m_pPlayer->IsAudioFinished();
             }
         } while (moviePlayer->mbMovieFinished == 0);
         moviePlayer->mbNewFrame = 0;
@@ -2029,9 +2021,6 @@ void cMoviePlayer::asyncRender(int force)
 //100%
 INCLUDE_ASM("mem/memstd", cMoviePlayer_asyncUpdate);
 #ifdef SKIP_ASM
-extern "C" bool RCMP_AV_PLAYER_IsTimeForDecode(void* p);
-extern "C" void* RCMP_AV_PLAYER_GetFrame(void* p, float f);
-extern "C" int RCMP_AV_PLAYER_IsAudioFinished(void* p);
 
 /**
  * Movie player step: decodes the next frame when it is due and notices when the movie has finished.
@@ -2043,10 +2032,10 @@ extern "C" int RCMP_AV_PLAYER_IsAudioFinished(void* p);
  */
 void cMoviePlayer::asyncUpdate()
 {
-    if (mbNewFrame == 0 && RCMP_AV_PLAYER_IsTimeForDecode(m_pPlayer) != 0) {
+    if (mbNewFrame == 0 && m_pPlayer->IsTimeForDecode() != 0) {
         m_pVd->CompleteDraw();
         RCMP_AV_PLAYER* player = m_pPlayer;
-        mpCurrFrame = RCMP_AV_PLAYER_GetFrame(player, player->mGoalFrame);
+        mpCurrFrame = player->GetFrame(player->mGoalFrame);
         mbNewFrame = 1;
         mbReDraw = 0;
     } else {
@@ -2055,7 +2044,7 @@ void cMoviePlayer::asyncUpdate()
     if (mpCurrFrame == 0 && mbMovieFinished == 0) {
         mbNewFrame = 0;
         mbReDraw = 1;
-        mbMovieFinished = RCMP_AV_PLAYER_IsAudioFinished(m_pPlayer);
+        mbMovieFinished = m_pPlayer->IsAudioFinished();
     }
 }
 #endif
@@ -2063,7 +2052,6 @@ void cMoviePlayer::asyncUpdate()
 //100%
 INCLUDE_ASM("mem/memstd", cMoviePlayer_asyncPause);
 #ifdef SKIP_ASM
-int RCMP_AV_PLAYER_Pause(void*) __asm__("RCMP_AV_PLAYER_Pause__FPv");
 
 /**
  * Pauses the movie: when a decoder (+0x38) and a driver (+0x3C) exist and it is neither finished (+0x0) nor already
@@ -2071,10 +2059,10 @@ int RCMP_AV_PLAYER_Pause(void*) __asm__("RCMP_AV_PLAYER_Pause__FPv");
  */
 void cMoviePlayer::asyncPause()
 {
-    void* handle = m_pPlayer;
+    RCMP_AV_PLAYER* handle = m_pPlayer;
     if (handle != 0 && m_pVd != 0 && mbMovieFinished == 0
         && mbPaused == 0) {
-        RCMP_AV_PLAYER_Pause(handle);
+        handle->Pause();
         mbPaused = 1;
     }
 }
@@ -2083,7 +2071,6 @@ void cMoviePlayer::asyncPause()
 //100%
 INCLUDE_ASM("mem/memstd", cMoviePlayer_asyncResume);
 #ifdef SKIP_ASM
-void RCMP_AV_PLAYER_UnPause(void*) __asm__("RCMP_AV_PLAYER_UnPause__FPv");
 
 /**
  * Resumes a paused movie: when a decoder (+0x38) and a driver (+0x3C) exist, it has not finished (+0x0) and it is
@@ -2091,10 +2078,10 @@ void RCMP_AV_PLAYER_UnPause(void*) __asm__("RCMP_AV_PLAYER_UnPause__FPv");
  */
 void cMoviePlayer::asyncResume()
 {
-    void* handle = m_pPlayer;
+    RCMP_AV_PLAYER* handle = m_pPlayer;
     if (handle != 0 && m_pVd != 0 && mbMovieFinished == 0
         && mbPaused != 0) {
-        RCMP_AV_PLAYER_UnPause(handle);
+        handle->UnPause();
         mbPaused = 0;
     }
 }
@@ -2304,8 +2291,6 @@ struct sMemAlloc_4410 {
 extern sMemAlloc_4410 RCMP_rcmp_sys_4410 __asm__("RCMP_rcmp_sys");
 extern float D_004A2EB0[];
 extern "C" int SSX_VD_floorLog2(int x);
-// PORT: the project names this cPS2GraphicsMan_setTextureFilter__FPv (one arg); this caller passes six.
-void cPS2GraphicsMan_setTextureFilter_6(void* ctx, int id, int a, int b, int c, int d) __asm__("cPS2GraphicsMan_setTextureFilter__FPv");
 
 // PORT: the unit declares cGraphicsMan_TheGraphicsMan with other types; view bound by asm label
 
@@ -2321,7 +2306,7 @@ struct sTile_4410 {
         h = height;
         cPS2GraphicsMan* g = cGraphicsMan_TheGraphicsMan;
         tex = g->AddTexture1(pixels, "VIDTEX", w, h, 0, 0, 0, 0, 0, 0, -1);
-        cPS2GraphicsMan_setTextureFilter_6(g, tex, 0, 0, 0, 0);
+        g->setTextureFilter(tex, 0, 0, 0, 0);
     }
 };
 
@@ -2420,7 +2405,7 @@ SSX_VD_PS2_SINGLE_BUFFERD::~SSX_VD_PS2_SINGLE_BUFFERD()
     }
     mppTiles = 0;
     if (mpCurrentFrame != 0) {
-        RCMP_DECODER_ReleaseFrame(m_pdecoder, mpCurrentFrame);
+        m_pdecoder->ReleaseFrame(mpCurrentFrame);
         mpCurrentFrame = 0;
     }
 }
@@ -2618,7 +2603,6 @@ void SSX_VD_PS2_SINGLE_BUFFERD::ReDraw()
 //100%
 INCLUDE_ASM("mem/memstd", SSX_VD_PS2_SINGLE_BUFFERD_CompleteDraw);
 #ifdef SKIP_ASM
-extern "C" void RCMP_DECODER_ReleaseFrame(void*, void*);
 
 /**
  * Finishes the frame: waits until the renderer is idle (graphics manager slot 18, cPS2GraphicsMan_IsRenderIdle), then
@@ -2634,7 +2618,7 @@ void SSX_VD_PS2_SINGLE_BUFFERD::CompleteDraw()
     } while (rend->IsRenderIdle() == 0);
     void* resource = mpCurrentFrame;
     if (resource != 0) {
-        RCMP_DECODER_ReleaseFrame(m_pdecoder, resource);
+        m_pdecoder->ReleaseFrame((RCMP_FRAME*)resource);
         mpCurrentFrame = 0;
     }
 }

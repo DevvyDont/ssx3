@@ -18,6 +18,9 @@
 #include "ai/rideranim.h"
 #include "visualfx/boltonfx.h"
 #include "visualfx/attachedemitterfx.h"
+#include "be/be.h"
+#include "be/beintbolt.h"
+#include "fe/feboltfilemanager.h"
 
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align).
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
@@ -25,7 +28,6 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
 //100%
 INCLUDE_ASM("fe/feridermanager", cFERider_initBoneMap);
 #ifdef SKIP_ASM
-extern "C" int cAnimModel_getBoneSkelIndex(void* self, int idx, const char* name);
 
 /**
  * Looks up the front-end rider model's bone indices by name: head, hips, the limbs, and the board root and
@@ -33,20 +35,20 @@ extern "C" int cAnimModel_getBoneSkelIndex(void* self, int idx, const char* name
  */
 void cFERider::initBoneMap()
 {
-    mBoneMap[0] = cAnimModel_getBoneSkelIndex(mpAnimModel, 0, "head");
-    mBoneMap[1] = cAnimModel_getBoneSkelIndex(mpAnimModel, 0, "hips");
-    mBoneMap[2] = cAnimModel_getBoneSkelIndex(mpAnimModel, 0, "handleft");
-    mBoneMap[3] = cAnimModel_getBoneSkelIndex(mpAnimModel, 0, "forearmleft");
-    mBoneMap[4] = cAnimModel_getBoneSkelIndex(mpAnimModel, 0, "thighleft");
-    mBoneMap[5] = cAnimModel_getBoneSkelIndex(mpAnimModel, 0, "shinleft");
-    mBoneMap[6] = cAnimModel_getBoneSkelIndex(mpAnimModel, 0, "footleft");
-    mBoneMap[7] = cAnimModel_getBoneSkelIndex(mpAnimModel, 0, "handright");
-    mBoneMap[8] = cAnimModel_getBoneSkelIndex(mpAnimModel, 0, "forearmright");
-    mBoneMap[9] = cAnimModel_getBoneSkelIndex(mpAnimModel, 0, "thighright");
-    mBoneMap[10] = cAnimModel_getBoneSkelIndex(mpAnimModel, 0, "shinright");
-    mBoneMap[11] = cAnimModel_getBoneSkelIndex(mpAnimModel, 0, "footright");
-    mBoneMap[12] = cAnimModel_getBoneSkelIndex(mpAnimModel, 1, "board_rootg");
-    mBoneMap[13] = cAnimModel_getBoneSkelIndex(mpAnimModel, 1, "board_childg");
+    mBoneMap[0] = mpAnimModel->getBoneSkelIndex(0, "head");
+    mBoneMap[1] = mpAnimModel->getBoneSkelIndex(0, "hips");
+    mBoneMap[2] = mpAnimModel->getBoneSkelIndex(0, "handleft");
+    mBoneMap[3] = mpAnimModel->getBoneSkelIndex(0, "forearmleft");
+    mBoneMap[4] = mpAnimModel->getBoneSkelIndex(0, "thighleft");
+    mBoneMap[5] = mpAnimModel->getBoneSkelIndex(0, "shinleft");
+    mBoneMap[6] = mpAnimModel->getBoneSkelIndex(0, "footleft");
+    mBoneMap[7] = mpAnimModel->getBoneSkelIndex(0, "handright");
+    mBoneMap[8] = mpAnimModel->getBoneSkelIndex(0, "forearmright");
+    mBoneMap[9] = mpAnimModel->getBoneSkelIndex(0, "thighright");
+    mBoneMap[10] = mpAnimModel->getBoneSkelIndex(0, "shinright");
+    mBoneMap[11] = mpAnimModel->getBoneSkelIndex(0, "footright");
+    mBoneMap[12] = mpAnimModel->getBoneSkelIndex(1, "board_rootg");
+    mBoneMap[13] = mpAnimModel->getBoneSkelIndex(1, "board_childg");
 }
 #endif
 
@@ -58,12 +60,7 @@ extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 void* cBEBoltInterface_getBoltDB_noarg() __asm__("cBEBoltInterface_getBoltDB__FPv");
 extern "C" void* cBEBoltInterface_getCharProfile(void* self, int a1, int a2);
-extern "C" void* cBEBoltDB_getCharBolts(void* db, int g);
-int cBEBoltDB_getNumCharBolts(void* db, int g) __asm__("cBEBoltDB_getNumCharBolts__FPvi");
-extern "C" int cBEBoltInterface_buildBoltModelFileName(void* iface, int a1, int a2, void* ent, char* buf);
 extern "C" int cFEBoltFileManager_requestFile(void* mgr, int bank, char* buf, int a3, int a4, int a5);
-extern "C" int cBoltFileIndexManager_getPartTextureFile(void* self, int a1, int a2);
-extern "C" void cBoltFileIndexManager_setPartTextureFile(void* self, int bit, int a2, int val);
 extern void* cBoltFileIndexManager_instance;
 
 struct sBoneEntE7F0 {
@@ -93,21 +90,23 @@ static inline tBEProfileBolt* getItemK19E7F0(cBECharProfileDB* list, int i)
 void cFERider::queueLoadExtraTextures()
 {
     char* mgr = SSXApp->RealFE->mBoltFileManager;
-    void* iface = cBE_getInterface_Fv(cBE_getBE(), 9);
-    void* db = cBEBoltInterface_getBoltDB_noarg();
-    cBECharProfileDB* list = (cBECharProfileDB*)cBEBoltInterface_getCharProfile(iface, mProfileIndex, mCharID);
-    sBoneEntE7F0* partEntry = (sBoneEntE7F0*)cBEBoltDB_getCharBolts(db, mCharID);
-    int n = cBEBoltDB_getNumCharBolts(db, mCharID);
+    cBEBoltInterface* iface = (cBEBoltInterface*)cBE::getBE()->getInterface(9);
+    cBEBoltDB* db = (cBEBoltDB*)cBEBoltInterface::getBoltDB();
+    cBECharProfileDB* list = (cBECharProfileDB*)iface->getCharProfile(mProfileIndex, mCharID);
+    sBoneEntE7F0* partEntry = (sBoneEntE7F0*)db->getCharBolts(mCharID);
+    int n = db->getNumCharBolts(mCharID);
     mDoneLoadingTextures = 0;
     int i;
     for (i = 0; i < n; i++, partEntry++) {
         if (partEntry->type == 6) {
             tBEProfileBolt* it = getItemK19E7F0(list, list->mpBoltsMap[partEntry->slot]);
-            if (cBoltFileIndexManager_getPartTextureFile(cBoltFileIndexManager_instance, mProfileIndex, it->id) < 0) {
+            if (((cBoltFileIndexManager*)cBoltFileIndexManager_instance)->getPartTextureFile(
+                    mProfileIndex, it->id) < 0) {
                 char buf[0x100];
-                if (cBEBoltInterface_buildBoltModelFileName(iface, mProfileIndex, mCharID, partEntry, buf)) {
+                if (iface->buildBoltModelFileName(mProfileIndex, mCharID, (tBEBoltDef*)partEntry, buf)) {
                     int fileSlot = cFEBoltFileManager_requestFile(mgr, mCharID, buf, 11, 1, 1);
-                    cBoltFileIndexManager_setPartTextureFile(cBoltFileIndexManager_instance, mProfileIndex, it->id, fileSlot);
+                    ((cBoltFileIndexManager*)cBoltFileIndexManager_instance)->setPartTextureFile(
+                            mProfileIndex, it->id, fileSlot);
                 }
             }
         }
@@ -138,7 +137,7 @@ extern "C" void* cBEBoltInterface_getCharProfile(void* self, int a1, int a2);
  */
 bool cFERider::init(int profileIndex, int charID, int loadAll)
 {
-    void* iface = cBE_getInterface_Fv(cBE_getBE(), 9);
+    cBEBoltInterface* iface = (cBEBoltInterface*)cBE::getBE()->getInterface(9);
     if (mCharID == charID && mLoadAll == loadAll) {
         return true;
     }
@@ -163,7 +162,7 @@ bool cFERider::init(int profileIndex, int charID, int loadAll)
     mpAnimModel = new ("AnimModel", 0, 0) cAnimModel;
     mpAnimModel->init(100, 15);
     mpAttachedEmitterFX->setModel(mpAnimModel);
-    cBECharProfileDB* list = (cBECharProfileDB*)cBEBoltInterface_getCharProfile(iface, profileIndex, charID);
+    cBECharProfileDB* list = (cBECharProfileDB*)iface->getCharProfile(profileIndex, charID);
     loadModels(list, 0, mLoadAll, 1);
     if (mLoadAll != 0) {
         queueLoadExtraTextures();
@@ -230,9 +229,7 @@ extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void* cBEBoltInterface_getCharProfile(void* self, int a1, int a2);
 extern "C" int cBoltFileIndexManager_getModelPartFile(void* self, int a1, int a2);
-extern "C" int cBoltFileIndexManager_getPartTextureFile(void* self, int a1, int a2);
 extern "C" void cBoltFileIndexManager_setModelPartFile(void* self, int bit, int a2, int val);
-extern "C" void cBoltFileIndexManager_setPartTextureFile(void* self, int bit, int a2, int val);
 extern "C" void cFEBoltFileManager_releaseFile(void* self, int bank, int i);
 extern void* cBoltFileIndexManager_instance;
 
@@ -252,21 +249,24 @@ void cFERider::cancelAllFiles()
         return;
     if (self[0] < 0)
         return;
-    void* iface = cBE_getInterface_Fv(cBE_getBE(), 9);
-    char* mgr = SSXApp->RealFE->mBoltFileManager;
-    cBECharProfileDB* list = (cBECharProfileDB*)cBEBoltInterface_getCharProfile(iface, self[1], self[0]);
+    cBEBoltInterface* iface = (cBEBoltInterface*)cBE::getBE()->getInterface(9);
+    cFEBoltFileManager* mgr = (cFEBoltFileManager*)SSXApp->RealFE->mBoltFileManager;
+    cBECharProfileDB* list = (cBECharProfileDB*)iface->getCharProfile(self[1], self[0]);
     int n = list->mNumBolts;
     int i;
     for (i = 0; i < n; i++) {
-        int fileSlot = cBoltFileIndexManager_getPartTextureFile(cBoltFileIndexManager_instance, self[1], list->mBolts[i].id);
+        int fileSlot = ((cBoltFileIndexManager*)cBoltFileIndexManager_instance)->getPartTextureFile(self[1],
+                list->mBolts[i].id);
         if (fileSlot >= 0) {
-            cFEBoltFileManager_releaseFile(mgr, self[0], fileSlot);
-            cBoltFileIndexManager_setPartTextureFile(cBoltFileIndexManager_instance, self[1], list->mBolts[i].id, -1);
+            mgr->releaseFile(self[0], fileSlot);
+            ((cBoltFileIndexManager*)cBoltFileIndexManager_instance)->setPartTextureFile(
+                    self[1], list->mBolts[i].id, -1);
         }
-        fileSlot = cBoltFileIndexManager_getModelPartFile(cBoltFileIndexManager_instance, self[1], list->mBolts[i].id);
+        fileSlot = ((cBoltFileIndexManager*)cBoltFileIndexManager_instance)->getModelPartFile(self[1],
+                list->mBolts[i].id);
         if (fileSlot >= 0) {
-            cFEBoltFileManager_releaseFile(mgr, self[0], fileSlot);
-            cBoltFileIndexManager_setModelPartFile(cBoltFileIndexManager_instance, self[1], list->mBolts[i].id, -1);
+            mgr->releaseFile(self[0], fileSlot);
+            ((cBoltFileIndexManager*)cBoltFileIndexManager_instance)->setModelPartFile(self[1], list->mBolts[i].id, -1);
         }
     }
 }
@@ -275,11 +275,7 @@ void cFERider::cancelAllFiles()
 //100%
 INCLUDE_ASM("fe/feridermanager", cFERider_compileModel);
 #ifdef SKIP_ASM
-extern "C" void cGraphicsMan_SetTextureRefs(void* self, int count, void* src);
 extern "C" void cAnimModel_compile(void* self, int a1);
-extern "C" void cRiderAnim_linkToFERider(void* anim, void* rider);
-extern "C" void cRiderAnimBase_play(void* self, int anim, int flags, float blend);
-extern "C" void cRiderAnimBase_setupAnimation(void* self, int a1);
 
 // tPose with the original's empty constructor (the pose pair below is an array of it; retail still runs the empty
 // array-constructor loop) and an assignment from a plain tPose.
@@ -292,7 +288,6 @@ struct tPoseCtor : public tPose {
     }
 };
 extern tPose tPose_Identity;
-extern "C" void cAnimModel_transform(void* model, void* pose);
 
 
 /**
@@ -308,17 +303,17 @@ void cFERider::compileModel()
 {
     mCompiledModel = 1;
     GrMan->InitTextureFiles(0, 0);
-    cGraphicsMan_SetTextureRefs(GrMan, mNumTextureRefs, ((char*)&mTextureRefs[0]));
+    GrMan->SetTextureRefs(mNumTextureRefs, &mTextureRefs[0]);
     cAnimModel_compile(mpAnimModel, 1);
     cRiderAnim* anim = new ("RiderAnim", 0, 0) cRiderAnim;
     mpRiderAnim = anim;
-    cRiderAnim_linkToFERider(anim, (this));
-    cRiderAnimBase_play(mpRiderAnim, 434, 0, -1.0f);
-    cRiderAnimBase_setupAnimation(mpRiderAnim, 0);
+    anim->linkToFERider((this));
+    mpRiderAnim->play(434, 0, -1.0f);
+    mpRiderAnim->setupAnimation(0);
     tPoseCtor identityPose[2];
     identityPose[1] = tPose_Identity;
     identityPose[0] = tPose_Identity;
-    cAnimModel_transform(mpAnimModel, identityPose);
+    mpAnimModel->transform((sAnimModelBone*)identityPose);
     initBoneMap();
 }
 #endif
@@ -334,12 +329,6 @@ struct sMtx_EE88 {
     float m[40];
 } __attribute__((aligned(16)));
 
-extern "C" void cIrradiance_Clear(sMtx_EE88* m);
-extern "C" void* cIrradianceDataBase_Get1(char* tbl, char* name);
-extern "C" void cIrradiance_addTinted(sMtx_EE88* m, void* a, char* b, float s);
-extern "C" void cIrradiance_addSunTerm(sMtx_EE88* m, t4Vector* v, float s);
-extern "C" void cAnimModel_render(void* model, int a, int b, int c);
-extern "C" void cAttachedEmitterFX_render(void* p);
 
 struct sModel_EE88 {
     char pad0[0x2C];
@@ -369,7 +358,7 @@ void cFERider::render()
         return;
     if (self->mRiderIsPosed == 0)
         return;
-    cIrradiance_Clear(&worldMatrix);
+    cIrradiance::Clear((t4Vector*)&worldMatrix);
     int charId = self->mCharID;
     if (self->mUberIrradiance != 0) {
         switch (charId) {
@@ -388,53 +377,64 @@ void cFERider::render()
     }
     switch (charId) {
     case kCHAR_MOBY:
-        cIrradiance_addTinted(&worldMatrix, cIrradianceDataBase_Get1(cIrradianceDataBase_TheDataBase, "moby"),
-                              cIrradiance_kv4White, 1.0f);
+        cIrradiance::addTinted((t4Vector*)&worldMatrix,
+                               (t4Vector*)((cIrradianceDataBase*)cIrradianceDataBase_TheDataBase)->Get1("moby"),
+                               (t4Vector*)cIrradiance_kv4White, 1.0f);
         break;
     case kCHAR_KAORI:
-        cIrradiance_addTinted(&worldMatrix, cIrradianceDataBase_Get1(cIrradianceDataBase_TheDataBase, "kaori"),
-                              cIrradiance_kv4White, 1.0f);
+        cIrradiance::addTinted((t4Vector*)&worldMatrix,
+                               (t4Vector*)((cIrradianceDataBase*)cIrradianceDataBase_TheDataBase)->Get1("kaori"),
+                               (t4Vector*)cIrradiance_kv4White, 1.0f);
         break;
     case kCHAR_ALLEGRA:
-        cIrradiance_addTinted(&worldMatrix, cIrradianceDataBase_Get1(cIrradianceDataBase_TheDataBase, "allegra"),
-                              cIrradiance_kv4White, 1.0f);
+        cIrradiance::addTinted((t4Vector*)&worldMatrix,
+                               (t4Vector*)((cIrradianceDataBase*)cIrradianceDataBase_TheDataBase)->Get1("allegra"),
+                               (t4Vector*)cIrradiance_kv4White, 1.0f);
         break;
     case kCHAR_MAC:
-        cIrradiance_addTinted(&worldMatrix, cIrradianceDataBase_Get1(cIrradianceDataBase_TheDataBase, "mac"),
-                              cIrradiance_kv4White, 1.0f);
+        cIrradiance::addTinted((t4Vector*)&worldMatrix,
+                               (t4Vector*)((cIrradianceDataBase*)cIrradianceDataBase_TheDataBase)->Get1("mac"),
+                               (t4Vector*)cIrradiance_kv4White, 1.0f);
         break;
     case kCHAR_ZOE:
-        cIrradiance_addTinted(&worldMatrix, cIrradianceDataBase_Get1(cIrradianceDataBase_TheDataBase, "zoe"),
-                              cIrradiance_kv4White, 1.0f);
+        cIrradiance::addTinted((t4Vector*)&worldMatrix,
+                               (t4Vector*)((cIrradianceDataBase*)cIrradianceDataBase_TheDataBase)->Get1("zoe"),
+                               (t4Vector*)cIrradiance_kv4White, 1.0f);
         break;
     case kCHAR_GRIFF:
-        cIrradiance_addTinted(&worldMatrix, cIrradianceDataBase_Get1(cIrradianceDataBase_TheDataBase, "griff"),
-                              cIrradiance_kv4White, 1.0f);
+        cIrradiance::addTinted((t4Vector*)&worldMatrix,
+                               (t4Vector*)((cIrradianceDataBase*)cIrradianceDataBase_TheDataBase)->Get1("griff"),
+                               (t4Vector*)cIrradiance_kv4White, 1.0f);
         break;
     case kCHAR_ELISE:
-        cIrradiance_addTinted(&worldMatrix, cIrradianceDataBase_Get1(cIrradianceDataBase_TheDataBase, "elise"),
-                              cIrradiance_kv4White, 1.0f);
+        cIrradiance::addTinted((t4Vector*)&worldMatrix,
+                               (t4Vector*)((cIrradianceDataBase*)cIrradianceDataBase_TheDataBase)->Get1("elise"),
+                               (t4Vector*)cIrradiance_kv4White, 1.0f);
         break;
     case kCHAR_NATE:
-        cIrradiance_addTinted(&worldMatrix, cIrradianceDataBase_Get1(cIrradianceDataBase_TheDataBase, "nate"),
-                              cIrradiance_kv4White, 1.0f);
+        cIrradiance::addTinted((t4Vector*)&worldMatrix,
+                               (t4Vector*)((cIrradianceDataBase*)cIrradianceDataBase_TheDataBase)->Get1("nate"),
+                               (t4Vector*)cIrradiance_kv4White, 1.0f);
         break;
     case kCHAR_PSYMON:
-        cIrradiance_addTinted(&worldMatrix, cIrradianceDataBase_Get1(cIrradianceDataBase_TheDataBase, "psymon"),
-                              cIrradiance_kv4White, 1.0f);
+        cIrradiance::addTinted((t4Vector*)&worldMatrix,
+                               (t4Vector*)((cIrradianceDataBase*)cIrradianceDataBase_TheDataBase)->Get1("psymon"),
+                               (t4Vector*)cIrradiance_kv4White, 1.0f);
         break;
     case kCHAR_VIGGO:
-        cIrradiance_addTinted(&worldMatrix, cIrradianceDataBase_Get1(cIrradianceDataBase_TheDataBase, "viggo"),
-                              cIrradiance_kv4White, 1.0f);
+        cIrradiance::addTinted((t4Vector*)&worldMatrix,
+                               (t4Vector*)((cIrradianceDataBase*)cIrradianceDataBase_TheDataBase)->Get1("viggo"),
+                               (t4Vector*)cIrradiance_kv4White, 1.0f);
         break;
     default:
-        cIrradiance_addTinted(&worldMatrix, cIrradianceDataBase_Get1(cIrradianceDataBase_TheDataBase, "fe_map"),
-                              cIrradiance_kv4White, 1.0f);
+        cIrradiance::addTinted((t4Vector*)&worldMatrix,
+                               (t4Vector*)((cIrradianceDataBase*)cIrradianceDataBase_TheDataBase)->Get1("fe_map"),
+                               (t4Vector*)cIrradiance_kv4White, 1.0f);
         break;
     }
-    int idx = cAnimModel_getBoneSkelIndex(((sModel_EE88*)self->mpAnimModel), 0, "hips");
+    int idx = self->mpAnimModel->getBoneSkelIndex(0, "hips");
     pos = ((sModel_EE88*)self->mpAnimModel)->bones[idx * 2];
-    cIrradiance_addSunTerm(&worldMatrix, &pos, 1.0f);
+    cIrradiance::addSunTerm((t4Vector*)&worldMatrix, &pos, 1.0f);
     {
         cPS2GraphicsMan* ps2GraphicsMan = GrMan;
         ps2GraphicsMan->SetIrradiance(*(const tIrradianceInfo*)&worldMatrix, 1);
@@ -443,8 +443,8 @@ void cFERider::render()
     unsigned int old = (unsigned int)(*fl & 0x3E0) >> 5;
     if (self->mDrawLayer >= 0)
         *fl = (*fl & ~0x3E0) | ((self->mDrawLayer << 5) & 0x3E0);
-    cAnimModel_render(((sModel_EE88*)self->mpAnimModel), 0, 0, 0);
-    cAttachedEmitterFX_render(self->mpAttachedEmitterFX);
+    self->mpAnimModel->render(0, 0, 0);
+    self->mpAttachedEmitterFX->render();
     fl = (int*)(&GrMan->m_pCurrentDrawState->m_bitGroups[2]);
     *fl = (*fl & ~0x3E0) | (old << 5);
 }
@@ -457,8 +457,6 @@ extern "C" int cFERider_isDoneLoadingModels(int* self);
 extern "C" int cFERider_isDoneLoadingTextures(cFERider* self);
 extern "C" void cFERider_updateAnimModelParts(cFERider* self);
 extern "C" void cFERider_updateModelPose(cFERider* self);
-extern "C" void cRiderAnimBase_updateAnimation(void* anim, int a1, float blend);
-extern "C" void cRiderAnimBase_expireAnimation(void* anim);
 extern "C" void cAttachedEmitterFX_update(void* p);
 
 
@@ -506,8 +504,8 @@ void cFERider::update()
     }
     if (self->mVisible != 0) {
         if (((void*)self->mpRiderAnim) != 0) {
-            cRiderAnimBase_updateAnimation(((void*)self->mpRiderAnim), 0, 1.0f);
-            cRiderAnimBase_expireAnimation(((void*)self->mpRiderAnim));
+            self->mpRiderAnim->updateAnimation(0, 1.0f);
+            self->mpRiderAnim->expireAnimation();
         }
         self->updateModelPose();
         cAttachedEmitterFX_update(self->mpAttachedEmitterFX);
@@ -521,8 +519,6 @@ INCLUDE_ASM("fe/feridermanager", cFERider_updateModelPose);
 #ifdef SKIP_ASM
 extern t4Vector t4vect_Origin;
 extern t4Vector tquat_Identity; // a tQuaternion; cAnimModel::localRot holds them as t4Vector
-extern "C" void cAnimModel_transform(void* model, void* pose);
-extern "C" void cAnimModel_buildSkelMatrices(void* model);
 
 /**
  * Rebuilds the front-end rider's skeleton from its rider and board transforms and marks the pose built
@@ -538,8 +534,8 @@ void cFERider::updateModelPose()
     if (mAnimateBoard != 0) {
         poses[0] = mPose;
         poses[1] = mPose;
-        cAnimModel_transform(mpAnimModel, poses);
-        cAnimModel_buildSkelMatrices(mpAnimModel);
+        mpAnimModel->transform((sAnimModelBone*)poses);
+        mpAnimModel->buildSkelMatrices();
     } else {
         poses[0] = mPose;
         poses[1] = mBoardPose;
@@ -547,8 +543,8 @@ void cFERider::updateModelPose()
         mpAnimModel->localRot[mBoneMap[12]] = tquat_Identity;
         mpAnimModel->localPos[mBoneMap[13]] = t4vect_Origin;
         mpAnimModel->localRot[mBoneMap[13]] = tquat_Identity;
-        cAnimModel_transform(mpAnimModel, poses);
-        cAnimModel_buildSkelMatrices(mpAnimModel);
+        mpAnimModel->transform((sAnimModelBone*)poses);
+        mpAnimModel->buildSkelMatrices();
     }
     mRiderIsPosed = 1;
 }
@@ -745,7 +741,6 @@ void cFERider::setBoneQuaternion(int boneID, const t4Vector& rotation)
 //100%
 INCLUDE_ASM("fe/feridermanager", cFERider_getAnimID);
 #ifdef SKIP_ASM
-extern "C" void cRiderAnimBase_getCurrentAnimID__FPvi(cRiderAnim*, int);
 
 /**
  * Asks the front-end rider's animation (+0xC) for its current animation id (cRiderAnimBase_getCurrentAnimID with 2).
@@ -753,13 +748,12 @@ extern "C" void cRiderAnimBase_getCurrentAnimID__FPvi(cRiderAnim*, int);
  */
 void cFERider::getAnimID()
 {
-    cRiderAnimBase_getCurrentAnimID__FPvi((mpRiderAnim), 2);
+    mpRiderAnim->getCurrentAnimID(2);
 }
 #endif
 //100%
 INCLUDE_ASM("fe/feridermanager", cFERider_getAnimPercent);
 #ifdef SKIP_ASM
-extern "C" float cRiderAnimBase_getCurrentAnimFramePercent(cRiderAnim*, int);
 
 /**
  * Returns how far the front-end rider's current animation has played (cRiderAnimBase_getCurrentAnimFramePercent on its animation +0xC, sequencer
@@ -771,7 +765,7 @@ extern "C" float cRiderAnimBase_getCurrentAnimFramePercent(cRiderAnim*, int);
  */
 void cFERider::getAnimPercent()
 {
-    cRiderAnimBase_getCurrentAnimFramePercent((mpRiderAnim), 2);
+    mpRiderAnim->getCurrentAnimFramePercent(2);
 }
 #endif
 
@@ -783,8 +777,6 @@ extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 void* cBEBoltInterface_getBoltDB_noarg() __asm__("cBEBoltInterface_getBoltDB__FPv");
 extern "C" void* cBEBoltInterface_getCharProfile(void* self, int a1, int a2);
-extern "C" void cAnimModel_disableAllParts(void* model);
-extern "C" void cAnimModel_setModelPartVariant(void* model, int i, int param);
 
 
 static inline tBEBoltDef* getEntK19F780(cBEBoltDB* db, int i)
@@ -803,18 +795,18 @@ static inline tBEBoltDef* getEntK19F780(cBEBoltDB* db, int i)
  */
 void cFERider::updateAnimModelParts()
 {
-    void* iface = cBE_getInterface_Fv(cBE_getBE(), 9);
-    cBEBoltDB* db = (cBEBoltDB*)cBEBoltInterface_getBoltDB_noarg();
-    cBECharProfileDB* list = (cBECharProfileDB*)cBEBoltInterface_getCharProfile(iface, (this)->mProfileIndex, (this)->mCharID);
+    cBEBoltInterface* iface = (cBEBoltInterface*)cBE::getBE()->getInterface(9);
+    cBEBoltDB* db = (cBEBoltDB*)cBEBoltInterface::getBoltDB();
+    cBECharProfileDB* list = (cBECharProfileDB*)iface->getCharProfile((this)->mProfileIndex, (this)->mCharID);
     int n = list->mNumBolts;
     tBEProfileBolt* it = ((&list->mBolts[0]));
-    cAnimModel_disableAllParts(mpAnimModel);
+    mpAnimModel->disableAllParts();
     int i;
     for (i = 0; i < n; i++) {
         if (it[i].flags & 0x10) {
             tBEBoltDef* partEntry = getEntK19F780(db, db->findBoltIndex((this)->mCharID, it[i].id));
             if (partEntry->modelPart >= 0)
-                cAnimModel_setModelPartVariant(mpAnimModel, partEntry->modelPart, partEntry->variant);
+                mpAnimModel->setModelPartVariant(partEntry->modelPart, partEntry->variant);
         }
     }
     mpBoltOnFX->BoltOnsHaveBeenUpdated();
@@ -905,10 +897,6 @@ extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 void* cBEBoltInterface_getBoltDB_noarg() __asm__("cBEBoltInterface_getBoltDB__FPv");
 extern "C" void* cBEBoltInterface_getCharProfile(void* self, int a1, int a2);
-extern "C" void* cBEBoltDB_getCharBolts(void* db, int g);
-int cBEBoltDB_getNumCharBolts(void* db, int g) __asm__("cBEBoltDB_getNumCharBolts__FPvi");
-extern "C" int cBoltFileIndexManager_getPartTextureFile(void* self, int a1, int a2);
-extern "C" void cBoltFileIndexManager_setPartTextureFile(void* self, int bit, int a2, int val);
 extern "C" void cFEBoltFileManager_releaseFile(void* self, int bank, int i);
 extern void* cBoltFileIndexManager_instance;
 
@@ -939,26 +927,27 @@ static inline tBEProfileBolt* getItemK19FA78(cBECharProfileDB* list, int i)
  */
 void cFERider::releasePartTextures(cBECharProfileDB* list)
 {
-    void* iface = cBE_getInterface_Fv(cBE_getBE(), 9);
-    void* db = cBEBoltInterface_getBoltDB_noarg();
-    char* mgr = SSXApp->RealFE->mBoltFileManager;
+    cBEBoltInterface* iface = (cBEBoltInterface*)cBE::getBE()->getInterface(9);
+    cBEBoltDB* db = (cBEBoltDB*)cBEBoltInterface::getBoltDB();
+    cFEBoltFileManager* mgr = (cFEBoltFileManager*)SSXApp->RealFE->mBoltFileManager;
     if (mProfileIndex < 0)
         return;
     if (mCharID < 0)
         return;
     if (list == 0)
-        list = (cBECharProfileDB*)cBEBoltInterface_getCharProfile(iface, mProfileIndex, mCharID);
+        list = (cBECharProfileDB*)iface->getCharProfile(mProfileIndex, mCharID);
     int flag = 1;
-    int n = cBEBoltDB_getNumCharBolts(db, mCharID);
-    sBoneEntFA78* partEntry = (sBoneEntFA78*)cBEBoltDB_getCharBolts(db, mCharID);
+    int n = db->getNumCharBolts(mCharID);
+    sBoneEntFA78* partEntry = (sBoneEntFA78*)db->getCharBolts(mCharID);
     int i;
     for (i = 0; i < n; i++, partEntry++) {
         tBEProfileBolt* it = getItemK19FA78(list, list->mpBoltsMap[partEntry->slot]);
-        int fileSlot = cBoltFileIndexManager_getPartTextureFile(cBoltFileIndexManager_instance, mProfileIndex, it->id);
+        int fileSlot = ((cBoltFileIndexManager*)cBoltFileIndexManager_instance)->getPartTextureFile(
+                mProfileIndex, it->id);
         if (fileSlot >= 0) {
             if (partEntry->type != 6) {
-                cFEBoltFileManager_releaseFile(mgr, mCharID, fileSlot);
-                cBoltFileIndexManager_setPartTextureFile(cBoltFileIndexManager_instance, mProfileIndex, it->id, -1);
+                mgr->releaseFile(mCharID, fileSlot);
+                ((cBoltFileIndexManager*)cBoltFileIndexManager_instance)->setPartTextureFile(mProfileIndex, it->id, -1);
             } else {
                 flag = 0;
             }
@@ -975,13 +964,7 @@ extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind); bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 void* cBEBoltInterface_getBoltDB_noarg() __asm__("cBEBoltInterface_getBoltDB__FPv");
-extern "C" void* cBEBoltDB_getCharBolts(void* db, int g);
-int cBEBoltDB_getNumCharBolts(void* db, int g) __asm__("cBEBoltDB_getNumCharBolts__FPvi");
-extern "C" int cBEBoltInterface_buildBoltModelFileName(void* iface, int a1, int a2, void* ent, char* buf);
 extern "C" int cFEBoltFileManager_requestFile(void* mgr, int bank, char* buf, int a3, int a4, int a5);
-extern "C" int cBoltFileIndexManager_getPartTextureFile(void* self, int a1, int a2);
-extern "C" void cBoltFileIndexManager_setPartTextureFile(void* self, int bit, int a2, int val);
-extern "C" void cFEBoltFileManager_startDeferredPartTextureLoads(void* mgr, int bank);
 extern void* cBoltFileIndexManager_instance;
 
 struct sBoneEntFBE0 {
@@ -1013,28 +996,29 @@ static inline tBEProfileBolt* getItemK19FBE0(cBECharProfileDB* list, int i)
  */
 void cFERider::loadTextures(cBECharProfileDB* list, int ignored, int keepLoaded)
 {
-    void* iface = cBE_getInterface_Fv(cBE_getBE(), 9);
-    void* db = cBEBoltInterface_getBoltDB_noarg();
-    char* mgr = SSXApp->RealFE->mBoltFileManager;
+    cBEBoltInterface* iface = (cBEBoltInterface*)cBE::getBE()->getInterface(9);
+    cBEBoltDB* db = (cBEBoltDB*)cBEBoltInterface::getBoltDB();
+    cFEBoltFileManager* mgr = (cFEBoltFileManager*)SSXApp->RealFE->mBoltFileManager;
     this->releasePartTextures((cBECharProfileDB*)list);
     mDoneLoadingTextures = 0;
     mDoneUpdatingModelParts = 0;
-    int n = cBEBoltDB_getNumCharBolts(db, mCharID);
-    sBoneEntFBE0* partEntry = (sBoneEntFBE0*)cBEBoltDB_getCharBolts(db, mCharID);
+    int n = db->getNumCharBolts(mCharID);
+    sBoneEntFBE0* partEntry = (sBoneEntFBE0*)db->getCharBolts(mCharID);
     int i;
     for (i = 0; i < n; i++, partEntry++) {
         tBEProfileBolt* it = getItemK19FBE0(list, list->mpBoltsMap[partEntry->slot]);
-        if (cBoltFileIndexManager_getPartTextureFile(cBoltFileIndexManager_instance, mProfileIndex, it->id) < 0) {
+        if (((cBoltFileIndexManager*)cBoltFileIndexManager_instance)->getPartTextureFile(mProfileIndex, it->id) < 0) {
             if (it->flags & 0x10) {
                 char buf[0x100];
-                if (cBEBoltInterface_buildBoltModelFileName(iface, mProfileIndex, mCharID, partEntry, buf)) {
+                if (iface->buildBoltModelFileName(mProfileIndex, mCharID, (tBEBoltDef*)partEntry, buf)) {
                     int fileSlot = cFEBoltFileManager_requestFile(mgr, mCharID, buf, 11, keepLoaded, 1);
-                    cBoltFileIndexManager_setPartTextureFile(cBoltFileIndexManager_instance, mProfileIndex, it->id, fileSlot);
+                    ((cBoltFileIndexManager*)cBoltFileIndexManager_instance)->setPartTextureFile(
+                            mProfileIndex, it->id, fileSlot);
                 }
             }
         }
     }
-    cFEBoltFileManager_startDeferredPartTextureLoads(mgr, mCharID);
+    mgr->startDeferredPartTextureLoads(mCharID);
 }
 #endif
 
@@ -1045,8 +1029,6 @@ extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind); bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void* cBEBoltInterface_getCharProfile(void* self, int a1, int a2);
-extern "C" int cBoltFileIndexManager_getPartTextureFile(void* self, int a1, int a2);
-extern "C" void cBoltFileIndexManager_setPartTextureFile(void* self, int bit, int a2, int val);
 extern "C" void cFEBoltFileManager_releaseFile(void* self, int bank, int i);
 extern "C" int cFEBoltFileManager_isFileLoaded(void* mgr, int bank, int i);
 extern "C" void* cFEBoltFileManager_getFileDataValue(void* mgr, int bank, int i);
@@ -1068,15 +1050,16 @@ int cFERider::isDoneLoadingTextures()
         return 1;
     }
     int ok = 1;
-    void* iface = cBE_getInterface_Fv(cBE_getBE(), 9);
-    cBECharProfileDB* list = (cBECharProfileDB*)cBEBoltInterface_getCharProfile(iface, mProfileIndex, mCharID);
+    cBEBoltInterface* iface = (cBEBoltInterface*)cBE::getBE()->getInterface(9);
+    cBECharProfileDB* list = (cBECharProfileDB*)iface->getCharProfile(mProfileIndex, mCharID);
     int n = list->mNumBolts;
-    char* mgr = SSXApp->RealFE->mBoltFileManager;
+    cFEBoltFileManager* mgr = (cFEBoltFileManager*)SSXApp->RealFE->mBoltFileManager;
     for (int i = 0; i < n; i++) {
         tBEProfileBolt* it = &list->mBolts[i];
-        int fileSlot = cBoltFileIndexManager_getPartTextureFile(cBoltFileIndexManager_instance, mProfileIndex, it->id);
+        int fileSlot = ((cBoltFileIndexManager*)cBoltFileIndexManager_instance)->getPartTextureFile(
+                mProfileIndex, it->id);
         if (fileSlot >= 0) {
-            if (cFEBoltFileManager_isFileLoaded(mgr, mCharID, fileSlot) == 0) {
+            if (mgr->isFileLoaded(mCharID, fileSlot) == 0) {
                 ok = 0;
             }
         }
@@ -1086,16 +1069,17 @@ int cFERider::isDoneLoadingTextures()
         MEM_fill(used, 0, sizeof(used));
         for (int i = 0; i < n; i++) {
             tBEProfileBolt* it = &list->mBolts[i];
-            int fileSlot = cBoltFileIndexManager_getPartTextureFile(cBoltFileIndexManager_instance, mProfileIndex, it->id);
+            int fileSlot = ((cBoltFileIndexManager*)cBoltFileIndexManager_instance)->getPartTextureFile(
+                    mProfileIndex, it->id);
             if (fileSlot >= 0) {
-                if (cFEBoltFileManager_getFileDataValue(mgr, mCharID, fileSlot) && used[fileSlot] == 0) {
-                    SHAPEFILE* pkg = (SHAPEFILE*)cFEBoltFileManager_getFileDataValue(mgr, mCharID, fileSlot);
+                if (mgr->getFileDataValue(mCharID, fileSlot) && used[fileSlot] == 0) {
+                    SHAPEFILE* pkg = (SHAPEFILE*)mgr->getFileDataValue(mCharID, fileSlot);
                     int fl = it->flags & 0x10;
                     addTextureFile(pkg, fl != 0);
                 }
                 used[fileSlot] = 1;
-                cFEBoltFileManager_releaseFile(mgr, mCharID, fileSlot);
-                cBoltFileIndexManager_setPartTextureFile(cBoltFileIndexManager_instance, mProfileIndex, it->id, -1);
+                mgr->releaseFile(mCharID, fileSlot);
+                ((cBoltFileIndexManager*)cBoltFileIndexManager_instance)->setPartTextureFile(mProfileIndex, it->id, -1);
             }
         }
     }
@@ -1111,7 +1095,6 @@ extern "C" int cBoltFileIndexManager_getModelPartFile(void* self, int a1, int a2
 extern "C" void cBoltFileIndexManager_setModelPartFile(void* self, int bit, int a2, int val);
 extern "C" int cFEBoltFileManager_requestFile(void* mgr, int bank, char* buf, int a3, int a4, int a5);
 extern "C" void cFEBoltFileManager_releaseFile(void* self, int bank, int i);
-extern "C" void cFEBoltFileManager_startDeferredModelPartLoads(void* mgr, int bank);
 extern void* cBoltFileIndexManager_instance;
 
 
@@ -1138,30 +1121,35 @@ static inline tBEBoltDef* getEntK19FF00(cBEBoltDB* db, int i)
 void cFERider::loadModels(cBECharProfileDB* list, tBEProfileBolt* prev, int force, int keepLoaded)
 {
     int n = list->mNumBolts;
-    cBEBoltDB* db = (cBEBoltDB*)cBEBoltInterface_getBoltDB_noarg();
-    char* mgr = SSXApp->RealFE->mBoltFileManager;
+    cBEBoltDB* db = (cBEBoltDB*)cBEBoltInterface::getBoltDB();
+    cFEBoltFileManager* mgr = (cFEBoltFileManager*)SSXApp->RealFE->mBoltFileManager;
     for (int i = 0; i < n; i++) {
         tBEProfileBolt* it = &list->mBolts[i];
         if (force == 0 && (it->flags & 0x10) == 0) {
-            if (cBoltFileIndexManager_getModelPartFile(cBoltFileIndexManager_instance, mProfileIndex, it->id) >= 0) {
-                cFEBoltFileManager_releaseFile(mgr, mCharID, cBoltFileIndexManager_getModelPartFile(cBoltFileIndexManager_instance, mProfileIndex, it->id));
-                cBoltFileIndexManager_setModelPartFile(cBoltFileIndexManager_instance, mProfileIndex, it->id, -1);
+            if (((cBoltFileIndexManager*)cBoltFileIndexManager_instance)->getModelPartFile(
+                    mProfileIndex, it->id) >= 0) {
+                mgr->releaseFile(mCharID,
+                                 ((cBoltFileIndexManager*)cBoltFileIndexManager_instance)->getModelPartFile(
+                        mProfileIndex, it->id));
+                ((cBoltFileIndexManager*)cBoltFileIndexManager_instance)->setModelPartFile(mProfileIndex, it->id, -1);
             }
         }
     }
     for (int i = 0; i < n; i++) {
         tBEProfileBolt* it = &list->mBolts[i];
-        if (cBoltFileIndexManager_getModelPartFile(cBoltFileIndexManager_instance, mProfileIndex, it->id) < 0) {
+        if (((cBoltFileIndexManager*)cBoltFileIndexManager_instance)->getModelPartFile(mProfileIndex, it->id) < 0) {
             if (force || ((it->flags & 0x10) && (prev == 0 || (prev->flags & 0x10) == 0))) {
                 tBEBoltDef* partEntry = getEntK19FF00(db, db->findBoltIndex(mCharID, it->id));
                 if (partEntry->modelPartFile) {
                     int fileSlot = cFEBoltFileManager_requestFile(mgr, mCharID, partEntry->modelPartFile, 8,
                                                                   keepLoaded, 1);
-                    cBoltFileIndexManager_setModelPartFile(cBoltFileIndexManager_instance, mProfileIndex, it->id, fileSlot);
+                    ((cBoltFileIndexManager*)cBoltFileIndexManager_instance)->setModelPartFile(
+                            mProfileIndex, it->id, fileSlot);
                     mDoneLoadingModels = 0;
                     mCompiledModel = 0;
                 } else {
-                    cBoltFileIndexManager_setModelPartFile(cBoltFileIndexManager_instance, mProfileIndex, it->id, -1);
+                    ((cBoltFileIndexManager*)cBoltFileIndexManager_instance)->setModelPartFile(
+                            mProfileIndex, it->id, -1);
                 }
             }
             if (prev) {
@@ -1169,7 +1157,7 @@ void cFERider::loadModels(cBECharProfileDB* list, tBEProfileBolt* prev, int forc
             }
         }
     }
-    cFEBoltFileManager_startDeferredModelPartLoads(mgr, mCharID);
+    mgr->startDeferredModelPartLoads(mCharID);
 }
 #endif
 
@@ -1296,8 +1284,6 @@ extern "C" int cFERider_isDoneLoadingModels(int* self)
 INCLUDE_ASM("fe/feridermanager", cFERider_speak);
 #ifdef SKIP_ASM
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern "C" void cSSXAudio_SpeakCharacterSelect(void* mgr, int id);
-extern "C" void cSSXAudio_SpeakCustomize(void* mgr, int id);
 
 /**
  * Plays the front-end rider's pending speech line and clears the request.
@@ -1308,10 +1294,10 @@ extern "C" void cSSXAudio_SpeakCustomize(void* mgr, int id);
 void cFERider::speak()
 {
     if (mCustomized != 0) {
-        cSSXAudio_SpeakCustomize(cAudioInterface_bxAudio(), *(int*)this);
+        cAudioInterface_bxAudio()->SpeakCustomize(*(int*)this);
         mCustomized = 0;
     } else if (mSelected != 0) {
-        cSSXAudio_SpeakCharacterSelect(cAudioInterface_bxAudio(), *(int*)this);
+        cAudioInterface_bxAudio()->SpeakCharacterSelect(*(int*)this);
         mSelected = 0;
     }
 }
@@ -1391,7 +1377,6 @@ void cFERiderManager::purge()
 //100%
 INCLUDE_ASM("fe/feridermanager", cFERiderManager_setHumanCharacter);
 #ifdef SKIP_ASM
-extern "C" void cFERider_setCharID(void* slot, int a1, int a2);
 
 /**
  * Sets the character of front-end rider @p idx (cFERider_setCharID on that rider).
@@ -1402,7 +1387,7 @@ extern "C" void cFERider_setCharID(void* slot, int a1, int a2);
  */
 void cFERiderManager::setHumanCharacter(int idx, int charId, int loadAll)
 {
-    cFERider_setCharID(&mHumans[idx], charId, loadAll);
+    mHumans[idx].setCharID(charId, loadAll);
 }
 #endif
 
@@ -1454,7 +1439,6 @@ int cFERiderManager::isHumanVisible(int index)
 //100%
 INCLUDE_ASM("fe/feridermanager", cFERiderManager_setHumanVisible);
 #ifdef SKIP_ASM
-extern "C" void cFERider_setVisible(void* slot, int v);
 
 /**
  * Shows or hides front-end rider @p i (cFERider_setVisible on that rider).
@@ -1464,7 +1448,7 @@ extern "C" void cFERider_setVisible(void* slot, int v);
  */
 void cFERiderManager::setHumanVisible(int i, int visible)
 {
-    cFERider_setVisible(&mHumans[i], visible);
+    mHumans[i].setVisible(visible);
 }
 #endif
 

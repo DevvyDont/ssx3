@@ -105,7 +105,6 @@ INCLUDE_ASM("bx/ps2main", main);
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern "C" void __main(void); // __main
 extern "C" void systemInit(void);
-extern "C" int cAppMan_run(void* self, cExecutionMan* exec, int argc, char** argv);
 
 // PORT: bound to "main" by asm label so gcc doesn't emit its own __main call;
 // the target calls __main (__main) explicitly. Off-PS2 this is plain main().
@@ -126,7 +125,7 @@ int main_impl(int argc, char** argv)
     __main();
     systemInit();
     cExecutionMan* exec = new ("PS2ExecutionMan", 0, 0) cPS2ExecutionMan;
-    return cAppMan_run(cAppMan_TheAppMan, exec, argc, argv);
+    return cAppMan_TheAppMan->run(exec, argc, argv);
 }
 #endif
 

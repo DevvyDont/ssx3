@@ -72,7 +72,6 @@ INCLUDE_ASM("be/beintaggression", cBEAggressionInterface_getState);
 int cBELibrary_getProfileIndex(int);
 int cBELibrary_getCharacterID(int);
 void* cBENewRaceInterface_getThis();
-extern "C" int cBENewRaceInterface_getRival(void* race);
 
 extern cBECharProfileDB cBELibrary_profileLib[][10];
 
@@ -93,7 +92,7 @@ int cBEAggressionInterface::getState(int targetRider, int rider)
     int profile = cBELibrary_getProfileIndex(rider);
     int ca = cBELibrary_getCharacterID(targetRider);
     int cb = cBELibrary_getCharacterID(rider);
-    if (cBENewRaceInterface_getRival(cBENewRaceInterface_getThis()) == ca)
+    if (((cBENewRaceInterface*)cBENewRaceInterface_getThis())->getRival() == ca)
         return 2;
     return cBELibrary_profileLib[profile][cb].mRelations[ca].aggState;
 }
@@ -105,7 +104,6 @@ INCLUDE_ASM("be/beintaggression", cBEAggressionInterface_getAggression);
 int cBELibrary_getProfileIndex(int);
 int cBELibrary_getCharacterID(int);
 void* cBENewRaceInterface_getThis();
-extern "C" int cBENewRaceInterface_getRival(void* race);
 
 extern cBECharProfileDB cBELibrary_profileLib[][10];
 
@@ -125,7 +123,7 @@ int cBEAggressionInterface::getAggression(int targetRider, int rider)
     int profile = cBELibrary_getProfileIndex(rider);
     int ca = cBELibrary_getCharacterID(targetRider);
     int cb = cBELibrary_getCharacterID(rider);
-    if (cBENewRaceInterface_getRival(cBENewRaceInterface_getThis()) == ca)
+    if (((cBENewRaceInterface*)cBENewRaceInterface_getThis())->getRival() == ca)
         return 3;
     return cBELibrary_profileLib[profile][cb].mRelations[ca].aggLevel;
 }

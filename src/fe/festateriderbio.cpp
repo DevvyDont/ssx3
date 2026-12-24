@@ -14,6 +14,10 @@
 #include "ui/uithing.h"
 #include "fe/festateubertrick.h"
 #include "main/ssxapp.h"
+#include "be/be.h"
+#include "be/beintreward.h"
+#include "fe/fecustom.h"
+#include "ui/uiscreen.h"
 #if !RETAIL_VTABLES
 // Host build: the game's tagged operator new (cMemMan_alloc) for the new-expressions below; the PS2 build calls the
 // constructors by their C names.
@@ -24,18 +28,8 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
 INCLUDE_ASM("fe/festateriderbio", cFEStateRiderDetail_onCreateScreen);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
-extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern "C" void cFEStateCharSetup_updateWidget(void* self);
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-int cBENewPlayerInterface_getPlayerCharID(void* self, int index) __asm__("cBENewPlayerInterface_getPlayerCharID__FPvi");
-extern "C" void cFERiderManager_setHumanVisible(void* self, int a1, int a2);
-extern "C" void cFERiderManager_setHumanCharacter(void* self, int idx, int a2, int a3);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern "C" void cSSXAudio_SetFrontEndMusicMode(void* self, int a1);
-extern "C" int cBERewardInterface_getNumOwnedCheatChars(void* self, int a1, int a2);
 
 
 /**
@@ -47,21 +41,21 @@ extern "C" int cBERewardInterface_getNumOwnedCheatChars(void* self, int a1, int 
  */
 void cFEStateRiderDetail::onCreateScreen()
 {
-    void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("154rider_details"), 0);
-    mpScreen = (cUIScreen*)screen;
+    cUIEngine* engine = mpEngine;
+    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("154rider_details"), 0);
+    mpScreen = screen;
     if (screen != 0) {
-        cUIScreen_playFrame(screen, 0, 0);
+        screen->playFrame(0, 0);
     }
     cFEStateCharSetup_updateWidget(this);
-    cBENewPlayerInterface* pi = (cBENewPlayerInterface*)cBE_getInterface_Fv(cBE_getBE(), 1);
-    int charID = cBENewPlayerInterface_getPlayerCharID(pi, mUserNum);
+    cBENewPlayerInterface* pi = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
+    int charID = pi->getPlayerCharID(mUserNum);
     pi->discard();
-    cFERiderManager_setHumanVisible(&SSXApp->RealFE->mRiderManager, mUserNum, 0);
-    cFERiderManager_setHumanCharacter(&SSXApp->RealFE->mRiderManager, mUserNum, charID, 0);
-    cSSXAudio_SetFrontEndMusicMode(cAudioInterface_bxAudio(), 1);
+    SSXApp->RealFE->mRiderManager.setHumanVisible(mUserNum, 0);
+    SSXApp->RealFE->mRiderManager.setHumanCharacter(mUserNum, charID, 0);
+    cAudioInterface_bxAudio()->SetFrontEndMusicMode(1);
     mbCheatCharEnable = 1;
-    if (cBERewardInterface_getNumOwnedCheatChars(cBE_getInterface_Fv(cBE_getBE(), 13), mUserNum, charID) == 0) {
+    if (((cBERewardInterface*)cBE::getBE()->getInterface(13))->getNumOwnedCheatChars(mUserNum, charID) == 0) {
         mbCheatCharEnable = 0;
     }
 }
@@ -117,7 +111,7 @@ extern "C" void DisableTextWidget(void* obj);
 void cFEStateRiderDetail::onPreRender2D()
 {
     if (mbCheatCharEnable == 0) {
-        void* obj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("Option_2"));
+        void* obj = mpScreen->getObjectByHashName(GetHashValue32("Option_2"));
         if (obj != 0) {
             DisableTextWidget(obj);
         }
@@ -125,7 +119,6 @@ void cFEStateRiderDetail::onPreRender2D()
 }
 #endif
 
-extern "C" void* cUIState_onRender2D(void* self);
 
 //100%
 INCLUDE_ASM("fe/festateriderbio", cFEStateRiderDetail_onRender2D__FPv);
@@ -135,14 +128,13 @@ INCLUDE_ASM("fe/festateriderbio", cFEStateRiderDetail_onRender2D__FPv);
  */
 void cFEStateRiderDetail::onRender2D()
 {
-    cUIState_onRender2D(this);
+    cUIState::onRender2D();
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/festateriderbio", cFEStateRiderDetail_onUpdate);
 #ifdef SKIP_ASM
-extern "C" void cUIState_onUpdate(void*);
 extern "C" void cFEStateCharSetup_updateCharacter3DPos(void*);
 
 /**
@@ -154,7 +146,7 @@ extern "C" void cFEStateCharSetup_updateCharacter3DPos(void*);
  */
 void cFEStateRiderDetail::onUpdate()
 {
-    cUIState_onUpdate(this);
+    cUIState::onUpdate();
     cFEStateCharSetup_updateCharacter3DPos(this);
 }
 #endif
@@ -163,11 +155,6 @@ void cFEStateRiderDetail::onUpdate()
 INCLUDE_ASM("fe/festateriderbio", cFEStateRiderDetail_onPopupEvent);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void cBENewPlayerInterface_setPlayerName(void* self, int a1, const char* name);
-extern "C" void cBENewPlayerInterface_setPlayerCheatCharID(void* self, int a1, int a2);
 extern "C" void cFEStateCharSetup_show3DCharacter(void* self, int a1);
 extern "C" unsigned int strlen(const char* s);
 
@@ -186,19 +173,19 @@ static inline int Is_001835F8(int id, char* s) { return id == GetHashValue32(s);
  */
 void cFEStateRiderDetail::onPopupEvent(cUIState* item, unsigned int msg)
 {
-    cBEInterface* pi = cBE_getInterface_Fv(cBE_getBE(), 1);
+    cBENewPlayerInterface* pi = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
     if (msg == cUIState::kONPOPUPDESTROY) {
         if (Is_001835F8(item->mHashName, "131cheat_char")) {
             int cheatCharId = ((cFEStateCheatCharSelect*)item)->mCheatCharID;
             if (((cFEStateCheatCharSelect*)item)->mDone != 0) {
-                cBEInterface* pi2 = cBE_getInterface_Fv(cBE_getBE(), 1);
-                cBENewPlayerInterface_setPlayerCheatCharID(pi2, mUserNum, cheatCharId);
+                cBENewPlayerInterface* pi2 = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
+                pi2->setPlayerCheatCharID(mUserNum, cheatCharId);
                 pi2->submit();
             }
         } else if (item->mHashName == 0) {
             char* name = ((cKeyboardPopup*)item)->mszEditString;
             if (((cKeyboardPopup*)item)->mbAcceptText != 0 && strlen(name) != 0) {
-                cBENewPlayerInterface_setPlayerName(pi, mUserNum, name);
+                pi->setPlayerName(mUserNum, name);
                 pi->submit();
             }
         }
@@ -210,25 +197,11 @@ void cFEStateRiderDetail::onPopupEvent(cUIState* item, unsigned int msg)
 //100%
 INCLUDE_ASM("fe/festateriderbio", cFEStateRiderDetail_onWidgetEvent);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-int cBENewPlayerInterface_getPlayerCharID(void* self, int index) __asm__("cBENewPlayerInterface_getPlayerCharID__FPvi");
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern "C" void cUIStateStack_pushSpecial(void* stack, void* state, int a2, int a3);
-extern "C" char* cBENewPlayerInterface_getPlayerName(void* iface, int rider);
-extern "C" int cBERewardInterface_getNumOwnedCheatChars(void* self, int a1, int a2);
 extern "C" void* cFEStateCheatCharSelect_cFEStateCheatCharSelect(void* mem, void* engine, void* owner, int rider, int cid);
 extern "C" void cFEStateCharSetup_show3DCharacter(void* self, int a1);
 extern "C" void* cFEStateOptions_cFEStateOptions1(void* mem, void* engine, int a2);
-extern "C" unsigned char cFECustom_getPlayerCtrlMask(void* self, int a1);
 extern "C" void* cKeyboardPopup_cKeyboardPopup(void* self, void* engine, void* owner, int a3, unsigned char a4);
-extern "C" void cKeyboardPopup_setInputText(void* self, const char* str);
-extern "C" void cKeyboardPopup_setMaxCharacters(void* self, int v);
-extern "C" void cKeyboardPopup_setIncludeKey(void* self, int i, int v, int mode);
-extern "C" void cKeyboardPopup_setDisableShiftNumbers(void* self, int v);
-extern "C" void cUIStateStack_pushPopup(void* stack, void* state);
-extern "C" void cUIStateStack_push(void* stack, void* state);
 
 /**
  * Handles the rider-details options: edit the name, pick a cheat character, other screens, back and options.
@@ -254,27 +227,26 @@ void cFEStateRiderDetail::onWidgetEvent(cUIThing* item, unsigned int msg)
             cKeyboardPopup* w = new ("cKeyboardPopup", 0x100, 0) cKeyboardPopup(mpEngine, this, 0, 0xF);
 #endif /* RETAIL_VTABLES */
             w->miCurrentKey = 55;
-            cKeyboardPopup_setMaxCharacters(w, 8);
-            cKeyboardPopup_setIncludeKey(w, 75, 1, 2);
+            w->setMaxCharacters(8);
+            w->setIncludeKey(75, 1, 2);
             w->mbDisableForFirst = 1;
-            cKeyboardPopup_setDisableShiftNumbers(w, 1);
-            cKeyboardPopup_setIncludeKey(w, 0xE, 0, 2);
-            cKeyboardPopup_setIncludeKey(w, 39, 0, 2);
-            cKeyboardPopup_setIncludeKey(w, 40, 0, 2);
-            cKeyboardPopup_setIncludeKey(w, 52, 0, 2);
-            cKeyboardPopup_setIncludeKey(w, 26, 0, 2);
-            cKeyboardPopup_setIncludeKey(w, 25, 0, 2);
-            cKeyboardPopup_setIncludeKey(w, 53, 0, 2);
-            cKeyboardPopup_setIncludeKey(w, 0x40, 0, 2);
-            cKeyboardPopup_setIncludeKey(w, 65, 0, 2);
-            cKeyboardPopup_setIncludeKey(w, 66, 0, 2);
-            cUIStateStack_pushPopup(&mpEngine->mStateStack, w);
-            cKeyboardPopup_setInputText(w, cBENewPlayerInterface_getPlayerName(cBE_getInterface_Fv(cBE_getBE(), 1),
-                    mUserNum));
+            w->setDisableShiftNumbers(1);
+            w->setIncludeKey(0xE, 0, 2);
+            w->setIncludeKey(39, 0, 2);
+            w->setIncludeKey(40, 0, 2);
+            w->setIncludeKey(52, 0, 2);
+            w->setIncludeKey(26, 0, 2);
+            w->setIncludeKey(25, 0, 2);
+            w->setIncludeKey(53, 0, 2);
+            w->setIncludeKey(0x40, 0, 2);
+            w->setIncludeKey(65, 0, 2);
+            w->setIncludeKey(66, 0, 2);
+            mpEngine->mStateStack.pushPopup(w);
+            w->setInputText(((cBENewPlayerInterface*)cBE::getBE()->getInterface(1))->getPlayerName(mUserNum));
             cFEStateCharSetup_show3DCharacter(((char*)this), 0);
         } else if (sub == 6) {
-            int cid = cBENewPlayerInterface_getPlayerCharID(cBE_getInterface_Fv(cBE_getBE(), 1), mUserNum);
-            if (cBERewardInterface_getNumOwnedCheatChars(cBE_getInterface_Fv(cBE_getBE(), 13), mUserNum, cid) > 0) {
+            int cid = ((cBENewPlayerInterface*)cBE::getBE()->getInterface(1))->getPlayerCharID(mUserNum);
+            if (((cBERewardInterface*)cBE::getBE()->getInterface(13))->getNumOwnedCheatChars(mUserNum, cid) > 0) {
 #if RETAIL_VTABLES
                 cFEStateCheatCharSelect* w = (cFEStateCheatCharSelect*)cFEStateCheatCharSelect_cFEStateCheatCharSelect(
                     cMemMan_alloc(484, "cFEStateCheatCharSelect", 0, 0), mpEngine, ((char*)this),
@@ -283,15 +255,15 @@ void cFEStateRiderDetail::onWidgetEvent(cUIThing* item, unsigned int msg)
                 cFEStateCheatCharSelect* w = new ("cFEStateCheatCharSelect", 0, 0)
                     cFEStateCheatCharSelect(mpEngine, this, mUserNum, cid);
 #endif /* RETAIL_VTABLES */
-                w->mCtrlBits = cFECustom_getPlayerCtrlMask((void*)mpEngine->mpCustom, mUserNum);
-                cUIStateStack_pushPopup(&mpEngine->mStateStack, w);
+                w->mCtrlBits = ((cFECustom*)mpEngine->mpCustom)->getPlayerCtrlMask(mUserNum);
+                mpEngine->mStateStack.pushPopup(w);
                 cFEStateCharSetup_show3DCharacter(((char*)this), 0);
             }
         } else {
             cUICustomInterface* obj = mpEngine->mpCustom;
             void* nextState = obj->getNextState((cUIState*)this, sub);
             if (nextState != 0) {
-                cUIStateStack_push(&mpEngine->mStateStack, nextState);
+                mpEngine->mStateStack.push((cUIState*)nextState);
             }
         }
         cFEStateCharSetup_show3DCharacter(((char*)this), 0);
@@ -301,7 +273,7 @@ void cFEStateRiderDetail::onWidgetEvent(cUIThing* item, unsigned int msg)
         cUICustomInterface* obj = mpEngine->mpCustom;
         void* nextState = obj->getPrevState((cUIState*)this, item->mMiscData);
         if (nextState != 0) {
-            cUIStateStack_push(&mpEngine->mStateStack, nextState);
+            mpEngine->mStateStack.push((cUIState*)nextState);
             cFEStateCharSetup_show3DCharacter(((char*)this), 0);
         }
         break;
@@ -314,7 +286,7 @@ void cFEStateRiderDetail::onWidgetEvent(cUIThing* item, unsigned int msg)
         cUIState* w = new ("FEOptions", 0x100, 0) cFEStateOptions(mpEngine, 1);
 #endif /* RETAIL_VTABLES */
         w->mAttrState = (w->mAttrState & ~0x3F00) | 0x100; // tAttrState mMode (bits 8-13) = 1
-        cUIStateStack_pushSpecial(&mpEngine->mStateStack, w, 0, 0);
+        mpEngine->mStateStack.pushSpecial(w, 0, 0);
         break;
     }
     }
@@ -324,7 +296,6 @@ void cFEStateRiderDetail::onWidgetEvent(cUIThing* item, unsigned int msg)
 //100%
 INCLUDE_ASM("fe/festateriderbio", cFEStateUberTrick_cFEStateUberTrick);
 #ifdef SKIP_ASM
-extern "C" unsigned char cFECustom_getPlayerCtrlMask(void* self, int a1);
 
 /**
  * Constructs the uber-trick store state for a user (allocated as "cFEStateUberTrick", 0x60 bytes).
@@ -342,7 +313,7 @@ cFEStateUberTrick::cFEStateUberTrick(cUIEngine* engine, signed char userNum) : c
     signed char idx = userNum;
     mHashName = 18;
     mUserNum = idx;
-    mCtrlBits = cFECustom_getPlayerCtrlMask((void*)mpEngine->mpCustom, idx);
+    mCtrlBits = ((cFECustom*)mpEngine->mpCustom)->getPlayerCtrlMask(idx);
     mpMainMenu = 0;
     mpTrickMenu = 0;
     mbModelVisible = 0;
@@ -364,19 +335,19 @@ extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
  */
 void cFEStateUberTrick::activateMainMenu()
 {
-    cUIThing* hiliteRight = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("hilite right"));
+    cUIThing* hiliteRight = mpScreen->getObjectByHashName(GetHashValue32("hilite right"));
     if (hiliteRight != 0) {
         hiliteRight->setVisible(0);
     }
-    cUIThing* hiliteLeft = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("hilite left"));
+    cUIThing* hiliteLeft = mpScreen->getObjectByHashName(GetHashValue32("hilite left"));
     if (hiliteLeft != 0) {
         hiliteLeft->setVisible(1);
     }
-    cUIThing* helpChoose = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("helptext_choose"));
+    cUIThing* helpChoose = mpScreen->getObjectByHashName(GetHashValue32("helptext_choose"));
     if (helpChoose != 0) {
         helpChoose->setVisible(1);
     }
-    cUIThing* helpCustom = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("helptext_custom"));
+    cUIThing* helpCustom = mpScreen->getObjectByHashName(GetHashValue32("helptext_custom"));
     if (helpCustom != 0) {
         helpCustom->setVisible(0);
     }
@@ -398,19 +369,19 @@ extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
  */
 void cFEStateUberTrick::activateTrickMenu()
 {
-    cUIThing* hiliteRight = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("hilite right"));
+    cUIThing* hiliteRight = mpScreen->getObjectByHashName(GetHashValue32("hilite right"));
     if (hiliteRight != 0) {
         hiliteRight->setVisible(1);
     }
-    cUIThing* hiliteLeft = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("hilite left"));
+    cUIThing* hiliteLeft = mpScreen->getObjectByHashName(GetHashValue32("hilite left"));
     if (hiliteLeft != 0) {
         hiliteLeft->setVisible(0);
     }
-    cUIThing* helpChoose = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("helptext_choose"));
+    cUIThing* helpChoose = mpScreen->getObjectByHashName(GetHashValue32("helptext_choose"));
     if (helpChoose != 0) {
         helpChoose->setVisible(0);
     }
-    cUIThing* helpCustom = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("helptext_custom"));
+    cUIThing* helpCustom = mpScreen->getObjectByHashName(GetHashValue32("helptext_custom"));
     if (helpCustom != 0) {
         helpCustom->setVisible(1);
     }

@@ -4,7 +4,6 @@
 #include "placementnew.h"
 
 extern "C" void __12cBezierCache(void* self);
-extern "C" void cPS2BezierMan_Init(void* self);
 extern void* cPS2BezierMan_vtbl[16];
 
 //100%
@@ -37,7 +36,7 @@ void* cPS2BezierMan_cPS2BezierMan(void* vself)
     VPTR_OF(cBezierMan, self) = (void**)cPS2BezierMan_vtbl;
     __12cBezierCache(&self->mPatchCache);
     new ((char*)self + 0x8) sBezSlot_8AE0[2];
-    cPS2BezierMan_Init(self);
+    self->cPS2BezierMan::Init();
     return ((void*)self);
 }
 #else

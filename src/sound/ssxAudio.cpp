@@ -27,6 +27,11 @@
 #include "main/gameviewman.h"
 #include "camera/camera.h"
 #include "worldpainter/regiontypes.h"
+#include "be/be.h"
+#include "be/beintplayer.h"
+#include "be/beintreward.h"
+#include "be/beintstat.h"
+#include "sound/fileparser.h"
 #if !RETAIL_VTABLES
 // Host build: the game's tagged operator new (cMemMan_alloc) for SSXAUDIO_Init's new-expression; the PS2 build calls
 // the constructor by its C name.
@@ -91,17 +96,12 @@ extern "C" void* operator_new__FUi(unsigned int size, const char* tag, int flags
 extern "C" void cSSXAudio_SetPreset(cSSXAudio* self, int mode);
 extern "C" void cSSXAudio_ReadPlayListNames(cSSXAudio* self);
 extern "C" void cSSXAudio_SelectPlayList(cSSXAudio* self, const char* name);
-void cSSXAudio_LoadMixes_4C68(void* self) __asm__("cSSXAudio_LoadMixes");
-extern "C" void cSSXAudio_InitAttachedSounds(void* self);
 extern "C" void SNDSYS_adduserdataclient(void (*cb)(void*));
 extern "C" void cSSXAudio_HandleUserChunk(void* msg);
-extern "C" void cSSXAudio_ResetLift(void* self);
-extern "C" void cSSXAudio_ResetEventResult(void* self, int flag);
 extern "C" void cSSXAudio_OpenSpeechLanguage(char* self, int restart);
 extern "C" void SPCH_Init(void* self);
 extern "C" void* cSSXAudio_GetCurrAppliedVolumePtr(cSSXAudio* self, int a1, int a2);
 extern "C" void cSpeechSys_CreateInstance(void* self, int a, int b, char* name, int c, int d, int e);
-extern "C" void cSSXAudio_LoadLoadingScreenBank(void* self);
 extern void* cSSXAudio_cMusicSys_vtbl[];
 extern void* cSSXAudio_vtbl[];
 extern void* cSSXAudio_cSpeechSys_vtbl[];
@@ -287,8 +287,8 @@ extern "C" char* cSSXAudio_cSSXAudio(cSSXAudio* self, int inchrg, int maxBanks, 
     self->SetPreset(0);
     self->ReadPlayListNames();
     self->SelectPlayList(A_4C68->m60A4);
-    cSSXAudio_LoadMixes_4C68(self);
-    cSSXAudio_InitAttachedSounds(self);
+    self->LoadMixes();
+    self->InitAttachedSounds();
     SNDSYS_adduserdataclient(cSSXAudio_HandleUserChunk);
     self->mSFXPaused = 0;
     self->mAudioPaused = 0;
@@ -302,14 +302,14 @@ extern "C" char* cSSXAudio_cSSXAudio(cSSXAudio* self, int inchrg, int maxBanks, 
     self->mUberSecPreviousValue[1] = 0;
     for (int i = 0; i < 3; i++)
         A_4C68->m6030[i] = -1;
-    cSSXAudio_ResetLift(self);
+    self->ResetLift();
     for (int i = 0; i < 23; i++)
         A_4C68->m579C[i] = 0;
-    cSSXAudio_ResetEventResult(self, 1);
+    self->ResetEventResult(1);
     cSSXAudio_OpenSpeechLanguage(S_4C68, 0);
     SPCH_Init(A_4C68->m5560);
     cSpeechSys_CreateInstance(A_4C68->m5560, 0, 0, "CHAR", (int)self->GetCurrAppliedVolumePtr(4, 0), 1, -1);
-    cSSXAudio_LoadLoadingScreenBank(self);
+    self->LoadLoadingScreenBank();
     return S_4C68;
 }
 #else
@@ -441,9 +441,7 @@ INCLUDE_ASM("sound/ssxAudio", _$_9cSSXAudio);
 void cMemMan_free(void*);
 void operator_delete(int*);
 extern "C" void cSSXAudio_HandleUserChunk(void* msg);
-extern "C" void cSSXAudio_UnloadLoadingScreenBank(void* self);
 extern "C" void SNDSYS_removeuserdataclient(void (*cb)(void*));
-extern "C" void cSpeechSys_Shutdown(void* p);
 extern "C" void FILESYS_delbigsync(void* h, int a);
 extern "C" void cController__cController(void* self, int flags) __asm__("_$_11cController");
 extern "C" void cStreamSys__cStreamSys(void* self, int flags) __asm__("_$_10cStreamSys");
@@ -518,9 +516,9 @@ extern "C" void cSSXAudio_destroy(cSSXAudio* self, int flags)
         *(sSaVtbl7_285210**)(BM_285210 + 0x1D4) = &vtbl3;
         vtbl3.e[1].delta = cSSXAudio_cBankManager_vtbl_285210.e[1].delta + delta2;
     }
-    cSSXAudio_UnloadLoadingScreenBank(self);
+    self->UnloadLoadingScreenBank();
     SNDSYS_removeuserdataclient(cSSXAudio_HandleUserChunk);
-    cSpeechSys_Shutdown(speechSys);
+    ((cSpeechSys*)speechSys)->Shutdown();
     if (self->mLanguageBigFile)
         FILESYS_delbigsync(self->mLanguageBigFile, 100);
     if (self->mPlayHistory.Array)
@@ -561,7 +559,6 @@ cSSXAudio::~cSSXAudio()
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_SetMode);
 #ifdef SKIP_ASM
 // PORT: the target leaves value in $a1 for this call; bind a 2-arg form.
-extern "C" int cSoundSys_SetMode_2(void* bank, int a1) __asm__("cSoundSys_SetMode");
 
 /**
  * Switches the sound system's output mode and remembers the mode when the switch succeeds.
@@ -573,7 +570,7 @@ extern "C" int cSoundSys_SetMode_2(void* bank, int a1) __asm__("cSoundSys_SetMod
  */
 int cSSXAudio::SetMode(int value)
 {
-    int retVal = cSoundSys_SetMode_2(static_cast<cSoundSys*>(this), value);
+    int retVal = cSoundSys::SetMode(value);
     if (retVal == keSOUNDMANAGER_SETMODE_SUCCESS) {
         mAudioMode = value;
     }
@@ -584,15 +581,9 @@ int cSSXAudio::SetMode(int value)
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_PlayPositional);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void* cBankMonitor_BANKMONITOR_Create(void* sub, int id, int vol, int a3);
 extern "C" int cSSXAudio_GetClosestCamera(cSSXAudio* self, int id);
 extern "C" int cSSXAudio_ReplayMode(cSSXAudio* self);
-extern "C" void cSndPlayOpts_OPTS_Radius(void* self, float a, float b);
-extern "C" int cStreamSys_STREAM_Queue(void* self, int i, int a, const char* b, int c);
 int cStreamSys_STREAM_GetInstance(void* self, int a1) __asm__("cStreamSys_STREAM_GetInstance__FPvi");
-extern "C" void cBankMonitorInstance_SetStream(void* self, int a, const char* name, int b);
 extern "C" void* memset(void* dst, int c, int n);
 
 // cSndPlayOpts::OPTS_Open's push, inlined (On Tour cBankSys::SFX_Begin): a new play-option level with the defaults.
@@ -652,8 +643,7 @@ int cSSXAudio::PlayPositional(int streamIndex, const char* fileName, int fileOff
                               int userInfo, float radius, int isHuman, int viewport)
 {
     cSSXAudio* self = this;
-    int voiceHandle = cStreamSys_STREAM_Queue(static_cast<cStreamSys*>(this), streamIndex, holdTime, fileName,
-                                              fileOffset);
+    int voiceHandle = STREAM_Queue(streamIndex, holdTime, fileName, fileOffset);
     if (voiceHandle < 0) {
         return voiceHandle;
     }
@@ -661,13 +651,12 @@ int cSSXAudio::PlayPositional(int streamIndex, const char* fileName, int fileOff
     PC_HOOK(snd_speaker, &isHuman, viewport); // PC: online, another machine's human speaks as an AI rider (pc/net)
     if (radius <= 0.0f) {
         if (isHuman != 0) {
-            cSndPlayOpts_OPTS_Radius(static_cast<cBankMonitor*>(this), 29.997713f,
-                                     -1.0f);
+            OPTS_Radius(29.997713f, -1.0f);
         } else {
-            cSndPlayOpts_OPTS_Radius(static_cast<cBankMonitor*>(this), 100.0f, -1.0f);
+            OPTS_Radius(100.0f, -1.0f);
         }
     } else {
-        cSndPlayOpts_OPTS_Radius(static_cast<cBankMonitor*>(this), radius, -1.0f);
+        OPTS_Radius(radius, -1.0f);
     }
     mPtr[mInst] = (void*)userInfo;
     if (position != 0) {
@@ -676,16 +665,14 @@ int cSSXAudio::PlayPositional(int streamIndex, const char* fileName, int fileOff
         int closestView = cSSXAudio_GetClosestCamera(self, position);
         streamSys.mViewport[streamSys.mInst] = closestView;
     }
-    if (cBE_getInterface_Fv(cBE_getBE(), 0) != 0 && cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_MULTIPLAYER
+    if (cBE::getBE()->getInterface(0) != 0 && cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_MULTIPLAYER
         && isHuman != 0 && self->ReplayMode() == 0) {
         mTwoPlayerPan[mInst] = 1;
         mTwoPlayerSide[mInst] = viewport;
     }
-    void* bm = cBankMonitor_BANKMONITOR_Create(static_cast<cBankMonitor*>(this), voiceHandle,
-                                              0x7F, 3);
+    cBankMonitorInstance* bm = BANKMONITOR_Create(voiceHandle, 0x7F, 3);
     if (bm != 0) {
-        cBankMonitorInstance_SetStream(bm, cStreamSys_STREAM_GetInstance(static_cast<cStreamSys*>(this), streamIndex),
-                                       fileName, fileOffset);
+        bm->SetStream(cStreamSys_STREAM_GetInstance(static_cast<cStreamSys*>(this), streamIndex), fileName, fileOffset);
     }
     mInst--;
     return voiceHandle;
@@ -832,26 +819,12 @@ extern int cPauseState_Flags;
 extern "C" int PlayThunder();
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern "C" void cSSXAudio_PlayThunder(void* p, float f);
-extern "C" void cController_Update(void* self, float dt);
-extern "C" int cStreamSys_STREAM_Playing(void* p, int idx);
 extern "C" void cSSXAudio_UpdateDuck(cSSXAudio* self);
 extern "C" void cSSXAudio_UpdateMix(cSSXAudio* self);
-extern "C" void cSSXAudio_UpdateAirTimeVolume(void* self);
-extern "C" void cSSXAudio_UpdateMusicRamp(void* self);
-extern "C" void cSSXAudio_PlayHistoryUpdate(void* self);
-extern "C" void cSSXAudio_UpdateLift(void* self);
-extern "C" void cSSXAudio_UpdateAttachedSounds(void* self);
-extern "C" void cSSXAudio_HandleMusicRequest(void* self);
-extern "C" void cSSXAudio_UpdateTrackBanks(void* self);
-extern "C" void cSSXAudio_UpdateBoostBar(void* self);
-extern "C" void cSSXAudio_UpdateLandedUber(void* self);
-extern "C" void cSSXAudio_UpdateTimedEvent(void* self);
-extern "C" void cSSXAudio_UpdateTone(void* self);
 extern "C" void cSSXAudio_ApplyRMSData(cSSXAudio* self);
 extern "C" void cSSXAudio_DuckToStream(cSSXAudio* self, int a1, float f0, float f1);
 extern "C" cSSXApp* cAudioInterface_getApp();
 extern "C" cGame* cAudioInterface_getGame();
-extern "C" void cSSXAudio_ResetLift(void* self);
 extern "C" void cSSXAudio_ResumeAudio(cSSXAudio* self);
 
 /**
@@ -874,35 +847,35 @@ void cSSXAudio::Update(float dt)
     PC_HOOK(snd_update, this); // PC: a monster trick's speech faded out (pc/monstertricks.cpp)
     if (::PlayThunder() != 0)
         cSSXAudio_PlayThunder(cAudioInterface_bxAudio(), 0.0f);
-    cController_Update(((char*)this), dt);
+    cController::Update(dt);
     int st = mDuckStream;
     if (st != kNoDuckStream) {
         if (mDuckedStreamHasStarted == 0) {
-            if (cStreamSys_STREAM_Playing(static_cast<cStreamSys*>(this), st) != 0)
+            if (STREAM_Playing(st) != 0)
                 mDuckedStreamHasStarted = 1;
-        } else if (cStreamSys_STREAM_Playing(static_cast<cStreamSys*>(this), st) == 0) {
+        } else if (STREAM_Playing(st) == 0) {
             DuckToStream(kNoDuckStream, 0.5f, 1.0f);
         }
     }
     UpdateDuck();
     UpdateMix();
     if (cAudioInterface_getApp()->Game != 0) {
-        cSSXAudio_UpdateAirTimeVolume(((char*)this));
+        UpdateAirTimeVolume();
         if (mAudioUpdateState == INGAME_UPDATE) {
             if (mAudioPaused == 0)
-                cSSXAudio_UpdateMusicRamp(((char*)this));
-            cSSXAudio_PlayHistoryUpdate(((char*)this));
+                UpdateMusicRamp();
+            PlayHistoryUpdate();
             if (cAudioInterface_getGame()->mCurrentStateID == kGFSM_Riding)
-                cSSXAudio_UpdateLift(((char*)this));
+                UpdateLift();
             else
-                cSSXAudio_ResetLift(((char*)this));
-            cSSXAudio_UpdateAttachedSounds(((char*)this));
-            cSSXAudio_HandleMusicRequest(((char*)this));
-            cSSXAudio_UpdateTrackBanks(((char*)this));
-            cSSXAudio_UpdateBoostBar(((char*)this));
-            cSSXAudio_UpdateLandedUber(((char*)this));
-            cSSXAudio_UpdateTimedEvent(((char*)this));
-            cSSXAudio_UpdateTone(((char*)this));
+                ResetLift();
+            UpdateAttachedSounds();
+            HandleMusicRequest();
+            UpdateTrackBanks();
+            UpdateBoostBar();
+            UpdateLandedUber();
+            UpdateTimedEvent();
+            UpdateTone();
             if (mAudioPaused != 0 && !(cPauseState_Flags & 2))
                 ResumeAudio();
         }
@@ -973,7 +946,6 @@ cRider* cSSXAudio::GetFocusRider(int which)
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_BANKMONITOR_DestroyAll);
 #ifdef SKIP_ASM
-extern "C" void cCrowdSys_RemoveAllObjects(void*);
 
 /**
  * Destroys every bank monitor instance: first the crowd voices (cCrowdSys_RemoveAllObjects), then the base cBankMonitor's
@@ -983,7 +955,7 @@ extern "C" void cCrowdSys_RemoveAllObjects(void*);
  */
 void cSSXAudio::BANKMONITOR_DestroyAll()
 {
-    cCrowdSys_RemoveAllObjects(this);
+    RemoveAllObjects();
     cBankMonitor::BANKMONITOR_DestroyAll();
 }
 #endif
@@ -1019,7 +991,6 @@ extern "C" int strcasecmp(const char* a, const char* b);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" char* strcpy(char* dst, const char* src);
 extern "C" void cBankManager_BANK_SyncLoad(void* p, int a1, char* msg, int a3);
-extern "C" void cMusicSys_SetSongTag(void* mon, int id);
 extern "C" void _$_10FileParser(void* self, int flags);
 extern char* str_H_H;
 
@@ -1068,7 +1039,7 @@ void cSSXAudio::FrontEndLoad()
             if (strcasecmp(k, "MAIN") == 0) {
                 FileParser_AssignString_r(&parser, "MAIN", val);
                 sprintf(msg, "%s%s%s", "data/", name, val);
-                cBankManager_BANK_SyncLoad(static_cast<cBankManager*>(this), 0, msg, 0);
+                BANK_SyncLoad(0, msg, 0);
             }
         }
     }
@@ -1081,7 +1052,7 @@ void cSSXAudio::FrontEndLoad()
 #else
     mon->PlaySong("charsel", 0xC, GetCurrAppliedVolumePtr(1, 0), 1);
 #endif /* RETAIL_VTABLES */
-    cMusicSys_SetSongTag(mon, 301);
+    mon->SetSongTag(301);
     mFrontEndMusicMode = 10;
     mFrontEndRadioModeID = mRadioModeID;
     ResumeAudio();
@@ -1104,9 +1075,6 @@ void cSSXAudio::FrontEndFadeSong()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_FrontEndPurge);
 #ifdef SKIP_ASM
-extern "C" void cMusicSys_StopSong(void*);
-extern "C" void cMusicSys_FadeOut(void*, float);
-extern "C" void cMonitor_MONITOR_DestroyAll(void*);
 
 /**
  * Releases the front end's audio before leaving it: stops or fades the streams and purges bank slot 0.
@@ -1119,12 +1087,12 @@ extern "C" void cMonitor_MONITOR_DestroyAll(void*);
 void cSSXAudio::FrontEndPurge()
 {
     if (mRadioModeID == kRADIOMODE_MOUNTAIN || mFrontEndRadioModeID == kRADIOMODE_MOUNTAIN) {
-        cMusicSys_StopSong((char*)static_cast<cMusicSys*>(this));
+        cMusicSys::StopSong();
     } else {
-        cMusicSys_FadeOut((char*)static_cast<cMusicSys*>(this), 1.0f);
+        FadeOut(1.0f);
     }
     SetAudioUpdateState(DEFAULT_UPDATE);
-    cMonitor_MONITOR_DestroyAll(static_cast<cBankMonitor*>(this));
+    MONITOR_DestroyAll();
     cBankManager* bankManager = this;
     bankManager->BANKMONITOR_DestroyAll();
     cBankManager& banks = *static_cast<cStreamSys*>(this);
@@ -1136,12 +1104,9 @@ void cSSXAudio::FrontEndPurge()
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_InGameLoad);
 #ifdef SKIP_ASM
 struct cAsyncSys;
-// PORT: cAsyncSys_ASYNCSYS_Init__FP9cAsyncSysUi is called with a third argument here; bound by asm label.
-void cAsyncSys_Init3(cAsyncSys* self, unsigned int a1, int a2) __asm__("cAsyncSys_ASYNCSYS_Init__FP9cAsyncSysUi");
 extern "C" int strcmp(const void* a, const void* b);
 extern "C" char* FileParser_FindNextSection(void* self);
 extern "C" void cBankManager_BANK_AllocMem(void* p, int pool, int size, int a3, int a4);
-extern "C" void cCrowdSys_Init(void* self, char* name, char* ext, int mode, int a4);
 extern "C" void cSSXAudio_LoadGruntBanks(void* self, int a1);
 extern char* str_H;
 extern char str_empty_j[];
@@ -1167,7 +1132,7 @@ void cSSXAudio::InGameLoad()
     char msg[0x70];
     __builtin_memcpy(ext, "WORLD", 6);
     InitSoundLevels(eGameAudioState_Mountain);
-    cAsyncSys_Init3((cAsyncSys*)static_cast<cBankManager*>(this), 0, 0);
+    ASYNCSYS_Init(0, 0);
     mUsedBank[0] = str_empty_j[0];
     mNextUsedBank = 0;
     FileParser_FileParser_r(&parser, str_H_H, 0x100);
@@ -1223,18 +1188,18 @@ void cSSXAudio::InGameLoad()
                 } else if (strcasecmp(k, "LAND") == 0) {
                     FileParser_AssignString_r(&parser, "LAND", val);
                     sprintf(msg, "%s%s%s", "data/", name, val);
-                    cBankManager_BANK_SyncLoad(static_cast<cBankManager*>(this), 10, msg, 0);
+                    BANK_SyncLoad(10, msg, 0);
                 }
             }
         }
     }
     cBankManager_BANK_AllocMem(static_cast<cBankManager*>(this), 3, 0x19000, 0, 0);
-    cBankManager_BANK_AllocMem(static_cast<cBankManager*>(this), 12, 0x6A400, 0, 0);
-    cBE_getInterface_Fv(cBE_getBE(), 0);
+    BANK_AllocMem(12, 0x6A400, 0, 0);
+    cBE::getBE()->getInterface(0);
     if (cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_MULTIPLAYER) {
-        cCrowdSys_Init(((char*)this), str_H, ext, 2, 5);
+        Init(str_H, ext, 2, 5);
     } else {
-        cCrowdSys_Init(((char*)this), str_H, ext, 1, 5);
+        Init(str_H, ext, 1, 5);
     }
     cSSXAudio_LoadGruntBanks(((char*)this), 0);
     mRaceMusicOn = 1;
@@ -1246,22 +1211,9 @@ void cSSXAudio::InGameLoad()
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_InGameInit);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void* cBE_getBE();
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" char* cAudioInterface_getAI();
 extern "C" void* cRider_getIdentity(void*);
-extern "C" int64_t cBERewardInterface_getPlayList(void* self, int a1, int a2);
-extern "C" int cBERewardInterface_getRadioMode(void* self, int a1, int a2);
-extern "C" void cSSXAudio_SetRadioMode(void* self, int a1);
-extern "C" void cSSXAudio_SetRadioPlayList(void* self, tSongMaskS key);
-extern "C" int cMusicSys_GetSongTag(void*);
-extern "C" void cSSXAudio_PickRandomSong(void* self);
-extern "C" void cSSXAudio_StartLocationMusic(void* self, int a1, int a2, int a3, int a4);
-extern "C" void cSSXAudio_ResetLift(void* self);
-extern "C" int cBENewPlayerInterface_isFirstTimeOnTrack(void* self, int index, int bit);
-void cSSXAudio_ResetLastMusicState_C7B0(void* p) __asm__("cSSXAudio_ResetLastMusicState__FPv");
 extern "C" void cSSXAudio_StartEvent(cSSXAudio* self);
-extern "C" void cSSXAudio_ScheduleDJOpening(void* self);
 WPR_DECLARE(sound)
 
 static inline int sa_state_867E8()
@@ -1283,24 +1235,24 @@ static inline int sa_state_867E8()
  */
 void cSSXAudio::InGameInit()
 {
-    void* be = cBE_getInterface_Fv(cBE_getBE(), 13);
+    cBERewardInterface* be = (cBERewardInterface*)cBE::getBE()->getInterface(13);
     cAI* ai = (cAI*)cAudioInterface_getAI();
     void* rider = cRider_getIdentity(ai->Riders[0]);
-    tSongMaskS radioPlaylist = cBERewardInterface_getPlayList(be, 0, (int)rider);
+    tSongMaskS radioPlaylist = be->getPlayList(0, (int)rider);
     PC_HOOK(music_playlist_load, &radioPlaylist); // PC: the song packs' ticked songs (pc/packmusic.cpp)
-    cSSXAudio_SetRadioMode(((char*)this), cBERewardInterface_getRadioMode(be, 0, (int)rider));
-    cSSXAudio_SetRadioPlayList(((char*)this), radioPlaylist);
+    SetRadioMode(be->getRadioMode(0, (int)rider));
+    SetRadioPlayList(radioPlaylist);
     cMusicSys* musicSys = this;
-    if (mSongPlaying == 0 || cMusicSys_GetSongTag(musicSys) != kSONGTAG_PkTrans) {
-        cSSXAudio_PickRandomSong(((char*)this));
-        cBE_getInterface_Fv(cBE_getBE(), 0);
+    if (mSongPlaying == 0 || musicSys->GetSongTag() != kSONGTAG_PkTrans) {
+        PickRandomSong();
+        cBE::getBE()->getInterface(0);
         if (sa_state_867E8() == kGAMEPATH_WORLDCIRCUIT) {
-            cSSXAudio_StartLocationMusic(((char*)this), 0, 0, kPEAKBIT_FromLocation, 0);
+            StartLocationMusic(0, 0, kPEAKBIT_FromLocation, 0);
         } else {
-            cSSXAudio_StartLocationMusic(((char*)this), 36, 0, kPEAKBIT_FromLocation, 0);
+            StartLocationMusic(36, 0, kPEAKBIT_FromLocation, 0);
         }
     }
-    cSSXAudio_ResetLift(((char*)this));
+    ResetLift();
     const tWorldPainterRegionType* pa = &kWPR_MusicTrigger_sound;
     const tWorldPainterRegionType* pb = &kWPR_Ambience_sound;
     const tWorldPainterRegionType* pc = &kWPR_Mix_sound;
@@ -1321,35 +1273,28 @@ void cSSXAudio::InGameInit()
     mpMixQuery[1] = secondMixQuery;
     DuckToStream(kNoDuckStream, 0.5f, 1.0f);
     mMusicRampState = kMUSICRAMP_Idle;
-    cBE_getInterface_Fv(cBE_getBE(), 0);
+    cBE::getBE()->getInterface(0);
     if (sa_state_867E8() == kGAMEPATH_WORLDCIRCUIT) {
         int i = 0;
         int* firstTimeFlag = (int*)(&mFirstTimeOnTrack[0]);
         do {
-            void* iface = cBE_getInterface_Fv(cBE_getBE(), 1);
+            cBENewPlayerInterface* iface = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
             cRider* playerRider = ((cAI*)cAudioInterface_getAI())->Riders[0];
-            *firstTimeFlag = cBENewPlayerInterface_isFirstTimeOnTrack(iface, playerRider->getAIIndex(), i);
+            *firstTimeFlag = iface->isFirstTimeOnTrack(playerRider->getAIIndex(), i);
             i++;
             firstTimeFlag++;
         } while (i < kMAX_LOCATIONS);
     }
-    cSSXAudio_ResetLastMusicState_C7B0(((char*)this));
+    ResetLastMusicState();
     StartEvent();
-    cSSXAudio_ScheduleDJOpening(((char*)this));
+    ScheduleDJOpening();
 }
 #endif
 
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_InGameDeInit);
 #ifdef SKIP_ASM
-extern "C" void cMusicSys_StopSong(void*);
-extern "C" void cSSXAudio_StopTone(void* self, float v);
-extern "C" void cSSXAudio_ClearPendingLines(void*);
-extern "C" void cSSXAudio_StopAllRiderSounds(void* self);
-extern "C" void cSSXAudio_ResetAttachedSounds(void* self);
 extern "C" void cSSXAudio_MixVolume(cSSXAudio* self, int id);
-extern "C" void cMonitor_MONITOR_DestroyAll(void*);
-extern "C" void cSpeechSys_PurgeInstance(void*, int);
 
 // Deletes a world-painter query (its virtual destructor) and clears the pointer.
 static inline void DeleteQuery(tWorldPainterQuery*& query)
@@ -1370,31 +1315,29 @@ void cSSXAudio::InGameDeInit()
 {
     ResumeAudio();
     SetAudioUpdateState(DEFAULT_UPDATE);
-    cMusicSys_StopSong((char*)static_cast<cMusicSys*>(this));
-    cSSXAudio_StopTone(this, 0.0f);
-    cSSXAudio_ClearPendingLines(this);
-    cSSXAudio_StopAllRiderSounds(this);
+    cMusicSys::StopSong();
+    StopTone(0.0f);
+    ClearPendingLines();
+    StopAllRiderSounds();
     DeleteQuery(mpMusicTriggerQuery[0]);
     DeleteQuery(mpMusicTriggerQuery[1]);
     DeleteQuery(mpAmbienceQuery[0]);
     DeleteQuery(mpAmbienceQuery[1]);
     DeleteQuery(mpMixQuery[0]);
     DeleteQuery(mpMixQuery[1]);
-    cSSXAudio_ResetAttachedSounds(this);
+    ResetAttachedSounds();
     MixVolume(0);
-    cMonitor_MONITOR_DestroyAll(static_cast<cBankMonitor*>(this));
+    MONITOR_DestroyAll();
     cBankManager* bankManager = this;
     bankManager->BANKMONITOR_DestroyAll();
-    cSpeechSys_PurgeInstance((char*)static_cast<cSpeechSys*>(this), 0);
+    PurgeInstance(0);
 }
 #endif
 
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_InGamePurge);
 #ifdef SKIP_ASM
-extern "C" void cCrowdSys_Shutdown(void*);
 extern "C" void cAsyncSys_DoCancel(cAsyncSys*, int);
-extern "C" void cSSXAudio_UnloadGruntBanks(void*);
 
 /**
  * Returns the audio system's bank manager: the virtual base of its cStreamSys (on the PS2 the pointer word that
@@ -1418,7 +1361,7 @@ static inline cBankManager& bankManagerOf(cSSXAudio& audio)
 void cSSXAudio::InGamePurge()
 {
     int i;
-    cCrowdSys_Shutdown(this);
+    cCrowdSys::Shutdown();
     bankManagerOf(*this).DoCancel(1);
     for (i = 0; i < 17; i++) {
         if (i != kLoadingLoopBank) {
@@ -1428,7 +1371,7 @@ void cSSXAudio::InGamePurge()
     bankManagerOf(*this).BANK_DeallocMem(3);
     bankManagerOf(*this).BANK_DeallocMem(12);
     bankManagerOf(*this).ASYNCSYS_DeInit();
-    cSSXAudio_UnloadGruntBanks(this);
+    UnloadGruntBanks();
 }
 #endif
 
@@ -1461,7 +1404,6 @@ void cSSXAudio::AttachAudioBank(unsigned int id, int on)
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_UnAttachAudioBank);
 #ifdef SKIP_ASM
-extern "C" void cSSXAudio_StopTone(void* self, float v);
 
 /**
  * Unloads one of the two track sound banks, given the handle it was loaded with.
@@ -1485,7 +1427,7 @@ void cSSXAudio::UnAttachAudioBank(unsigned int handle)
         if (id) id = cfg[8].mBankHandle; else id = -1;
         bm.BANKMONITOR_StopBank(id, 0.0f);
     } else {
-        cSSXAudio_StopTone(this, 0.0f);
+        StopTone(0.0f);
         cBankManager* mgr = this;
         cBankInstance* cfg = mgr->mBank;
         cBankMonitor& bm = *mgr;
@@ -1505,12 +1447,7 @@ void cSSXAudio::UnAttachAudioBank(unsigned int handle)
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_StartEvent);
 #ifdef SKIP_ASM
-extern "C" void cSSXAudio_BeginAllRiderSound(void* self);
 extern "C" cGame* cAudioInterface_getGame();
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void cSSXAudio_SpeakPALine8379(void* self);
 
 /**
  * Starts the in-game audio of an event: update state INGAME_UPDATE, world triggers reset, all rider sounds, and the
@@ -1525,16 +1462,16 @@ void cSSXAudio::StartEvent()
 {
     SetAudioUpdateState(INGAME_UPDATE);
     gWorldTriggerManager->ResetStates();
-    cSSXAudio_BeginAllRiderSound(this);
+    BeginAllRiderSound();
     mGruntCycle = cAudioInterface_getGame()->AI->AITick;
-    cBE_getInterface_Fv(cBE_getBE(), 0);
+    cBE::getBE()->getInterface(0);
     int mode = cBENewRaceInterface_newRace.cGamePath;
     if (mode == kGAMEPATH_SINGLEEVENT) {
         goto load;
     }
     if (mode == kGAMEPATH_MULTIPLAYER) {
     load:
-        cSSXAudio_SpeakPALine8379(this);
+        SpeakPALine8379();
     }
 }
 #endif
@@ -1542,19 +1479,9 @@ void cSSXAudio::StartEvent()
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_OnFinishEvent);
 #ifdef SKIP_ASM
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void cCrowdSys_PlayTrickCheer(void* p, int a1, int id);
-extern "C" void cSSXAudio_WipeoutSlideEnd(void* self, cRider* rider);
-extern "C" void cSSXAudio_WipeoutTumbleEnd(void* self, cRider* rider);
-extern "C" void cSSXAudio_EndUberSpin(void* self, cRider* rider);
-extern "C" int cSSXAudio_IsMusicRadioMode(void* self);
 extern "C" int cSSXAudio_IsRaceEvent(void* self);
-extern "C" int cAI_isRaceFinished(void* p);
 extern "C" char* cAudioInterface_getAI();
 extern "C" void cSSXAudio_SpeakPARiderPlace(void* self, void* rider);
-extern "C" void cSSXAudio_SpeakPAPlace(void* self, void* rider, int a2, int a3);
-extern "C" void cSSXAudio_RecordHeatResult(void* self);
 
 static inline int sa_state6EA0()
 {
@@ -1578,19 +1505,19 @@ void cSSXAudio::OnFinishEvent(cRider* rider)
 {
     if (rider != GetFocusRider(rider->mViewIndex))
         return;
-    cCrowdSys_PlayTrickCheer((char*)gSSXAudio, 2, ReplayMode() ? 0 : rider->mViewIndex);
+    gSSXAudio->PlayTrickCheer(2, ReplayMode() ? 0 : rider->mViewIndex);
     int flag = 1;
-    cSSXAudio_WipeoutSlideEnd(((char*)this), rider);
-    cSSXAudio_WipeoutTumbleEnd(((char*)this), rider);
-    cSSXAudio_EndUberSpin(((char*)this), rider);
+    WipeoutSlideEnd(rider);
+    WipeoutTumbleEnd(rider);
+    EndUberSpin(rider);
     cGameModeMan* cfg = SSXApp->GameModeMan;
     int nextHeat = cfg->iNextHeat;
     int heatNum = cfg->iHeatNum;
     PC_HOOK(music_heats, &heatNum, &nextHeat); // PC: online, a match's heats (pc/net/match.cpp)
-    cBE_getInterface_Fv(cBE_getBE(), 0);
+    cBE::getBE()->getInterface(0);
     int mode = cBENewRaceInterface_newRace.cGameMode;
     if ((mode == kGAMEMODE_BIGAIR || mode == kGAMEMODE_HALFPIPE) && heatNum < nextHeat) {
-        if (cSSXAudio_IsMusicRadioMode(((char*)this))) {
+        if (IsMusicRadioMode()) {
             cMusicSys* mon = this;
             SetMusicState(36);
             flag = 0;
@@ -1599,27 +1526,27 @@ void cSSXAudio::OnFinishEvent(cRider* rider)
     }
     PC_HOOK(music_finish, this, &flag); // PC: online, the song held, not ended (pc/net/match.cpp)
     if (flag) {
-        if (cSSXAudio_IsMusicRadioMode(((char*)this))) {
+        if (IsMusicRadioMode()) {
             cMusicSys* mon = this;
             SetMusicState(10);
         }
     }
-    cBE_getInterface_Fv(cBE_getBE(), 0);
+    cBE::getBE()->getInterface(0);
     if (rider->mDidNotFinish == 0) {
         if (cSSXAudio_IsRaceEvent(((char*)this)))
             cSSXAudio_SpeakPARiderPlace(((char*)this), ((char*)rider));
         else if (sa_state6EA0() == kGAMEPATH_MULTIPLAYER) {
-            if (cAI_isRaceFinished(cAudioInterface_getAI()))
+            if (((cAI*)cAudioInterface_getAI())->isRaceFinished())
                 cSSXAudio_SpeakPARiderPlace(((char*)this), ((char*)rider));
             else
-                cSSXAudio_SpeakPAPlace(((char*)this), ((char*)rider), 0, -1);
+                SpeakPAPlace(rider, 0, -1);
         } else if (heatNum < 3)
-            cSSXAudio_SpeakPAPlace(((char*)this), ((char*)rider), 0, -1);
+            SpeakPAPlace(rider, 0, -1);
         else
-            cSSXAudio_SpeakPARiderPlace(((char*)this), ((char*)rider));
+            SpeakPARiderPlace(rider);
     }
     if (sa_state6EA0() == kGAMEPATH_WORLDCIRCUIT)
-        cSSXAudio_RecordHeatResult(((char*)this));
+        RecordHeatResult();
 }
 #endif
 
@@ -1627,9 +1554,6 @@ void cSSXAudio::OnFinishEvent(cRider* rider)
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_RestartEvent);
 #ifdef SKIP_ASM
 extern "C" void cSSXAudio_ResetAudioVariables(cSSXAudio* self);
-extern "C" int cSSXAudio_IsFreeride(void* self);
-extern "C" int cSSXAudio_PlayHistoryExists(void* self, int a, int b);
-extern "C" void cSSXAudio_PlayHistoryAdd(void* self, int a, int b, int c, int d, int e);
 
 /**
  * Resets the audio for a restarted event and records a (0, 0) play-history entry if none exists.
@@ -1639,8 +1563,8 @@ extern "C" void cSSXAudio_PlayHistoryAdd(void* self, int a, int b, int c, int d,
 void cSSXAudio::RestartEvent()
 {
     ResetAudioVariables();
-    if (cSSXAudio_IsFreeride(this) == 0 && cSSXAudio_PlayHistoryExists(this, 0, 0) == 0) {
-        cSSXAudio_PlayHistoryAdd(this, 0, 0, kPlayHistoryNoTimeout, 0, 0);
+    if (IsFreeride() == 0 && PlayHistoryExists(0, 0) == 0) {
+        PlayHistoryAdd(0, 0, kPlayHistoryNoTimeout, 0, 0);
     }
 }
 #endif
@@ -1648,11 +1572,6 @@ void cSSXAudio::RestartEvent()
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_PartialRestart);
 #ifdef SKIP_ASM
-extern "C" int cSSXAudio_IsFreeride(void* self);
-extern "C" int cSSXAudio_PlayHistoryExists(void* self, int a, int b);
-extern "C" void cSSXAudio_PlayHistoryAdd(void* self, int a, int b, int c, int d, int e);
-extern "C" int cSSXAudio_IsBigAirEvent(void* self);
-extern "C" int cSSXAudio_IsHalfpipeEvent(void* self);
 
 /**
  * Resets the audio for a partial restart (cSSXAudio_ResetAudioVariables), and in game modes of cSSXAudio_IsBigAirEvent / cSSXAudio_IsHalfpipeEvent marks
@@ -1664,11 +1583,11 @@ extern "C" int cSSXAudio_IsHalfpipeEvent(void* self);
 void cSSXAudio::PartialRestart()
 {
     ResetAudioVariables();
-    if (cSSXAudio_IsBigAirEvent(this) != 0 || cSSXAudio_IsHalfpipeEvent(this) != 0) {
-        if (cSSXAudio_IsFreeride(this) == 0
+    if (IsBigAirEvent() != 0 || IsHalfpipeEvent() != 0) {
+        if (IsFreeride() == 0
             && mGateDropHeat >= SSXApp->GameModeMan->iNextHeat
-            && cSSXAudio_PlayHistoryExists(this, 0, 0) == 0) {
-            cSSXAudio_PlayHistoryAdd(this, 0, 0, kPlayHistoryNoTimeout, 0, 0);
+            && PlayHistoryExists(0, 0) == 0) {
+            PlayHistoryAdd(0, 0, kPlayHistoryNoTimeout, 0, 0);
         }
     }
 }
@@ -1677,12 +1596,7 @@ void cSSXAudio::PartialRestart()
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_ResetAudioVariables);
 #ifdef SKIP_ASM
-extern "C" void cSSXAudio_ResetLift(void* self);
-extern "C" void cSSXAudio_EndUberSpin(void* self, cRider* rider);
 extern "C" char* cAudioInterface_getAI();
-extern "C" void cSSXAudio_WipeoutSlideEnd(void* self, cRider* rider);
-extern "C" void cSSXAudio_WipeoutTumbleEnd(void* self, cRider* rider);
-extern "C" void cBankMonitor_BANKMONITOR_StopHandle(void* p, int idx, int a2, float v);
 
 /**
  * Resets the in-game audio state: lift, uber spin, ducking, world triggers, every rider's wipeout loops and the turbo.
@@ -1696,20 +1610,19 @@ extern "C" void cBankMonitor_BANKMONITOR_StopHandle(void* p, int idx, int a2, fl
 void cSSXAudio::ResetAudioVariables()
 {
     int i = 0;
-    cSSXAudio_ResetLift(this);
-    cSSXAudio_EndUberSpin(this, 0);
+    ResetLift();
+    EndUberSpin(0);
     DuckToStream(kNoDuckStream, 0.5f, 1.0f);
     gWorldTriggerManager->ResetStates();
     int n = ((cAI*)cAudioInterface_getAI())->NumberOfRidersAllocated;
     for (; i < n; i++) {
-        cSSXAudio_WipeoutSlideEnd(this, ((cAI*)cAudioInterface_getAI())->Riders[i]);
-        cSSXAudio_WipeoutTumbleEnd(this, ((cAI*)cAudioInterface_getAI())->Riders[i]);
+        WipeoutSlideEnd(((cAI*)cAudioInterface_getAI())->Riders[i]);
+        WipeoutTumbleEnd(((cAI*)cAudioInterface_getAI())->Riders[i]);
     }
     mCurTrickPower[0] = 0.0f;
     mCurTrickPower[1] = 0.0f;
     if (mTurboRef > 0) {
-        cBankMonitor_BANKMONITOR_StopHandle(static_cast<cBankMonitor*>(this), mTurboHandle, 1,
-                                            mCurTrickPower[0]);
+        BANKMONITOR_StopHandle(mTurboHandle, 1, mCurTrickPower[0]);
         mTurboRef = 0;
     }
 }
@@ -1718,11 +1631,6 @@ void cSSXAudio::ResetAudioVariables()
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_StartEventWithNoStartGate);
 #ifdef SKIP_ASM
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void cSSXAudio_PickRandomSong(void* self);
-extern "C" void cSSXAudio_StartLocationMusic(void* self, int a1, int a2, int a3, int a4);
-extern "C" void cSSXAudio_SpeakDJChoiceLine(void* self, int a1, int a2);
 
 
 /**
@@ -1738,23 +1646,23 @@ extern "C" void cSSXAudio_SpeakDJChoiceLine(void* self, int a1, int a2);
 void cSSXAudio::StartEventWithNoStartGate()
 {
     mGruntCycle = cAudioInterface_getGame()->AI->AITick;
-    cBE_getInterface_Fv(cBE_getBE(), 0);
+    cBE::getBE()->getInterface(0);
     int mode = cBENewRaceInterface_newRace.cGameMode;
     if (mode != kGAMEMODE_TIMECHALLENGE && mode != kGAMEMODE_PNTSCHALLENGE) return;
     cMusicSys* mon = this;
     if (mSongPlaying != 0) {
         SetMusicState(0);
     } else {
-        cSSXAudio_PickRandomSong(this);
-        cSSXAudio_StartLocationMusic(this, 0, 0, kPEAKBIT_FromLocation, 0);
+        PickRandomSong();
+        StartLocationMusic(0, 0, kPEAKBIT_FromLocation, 0);
     }
-    if (cSSXAudio_PlayHistoryExists(this, 0, 0) != 0) return;
+    if (PlayHistoryExists(0, 0) != 0) return;
     int gameEvent = cBENewRaceInterface_newRace.cGameEvent;
     if (gameEvent == kGAMEEVENT_RIVALTIME || gameEvent == kGAMEEVENT_RIVALPOINTS) {
         if (cBENewRaceInterface_newRace.cGamePath != kGAMEPATH_MULTIPLAYER) {
             mRiderRemarkPending = 1;
         } else {
-            cSSXAudio_SpeakDJChoiceLine(this, 0, 0);
+            SpeakDJChoiceLine(0, 0);
             static_cast<cSpeechSys*>(this)->StartNextSpeech(0);
         }
     }
@@ -1965,7 +1873,6 @@ extern float gEliseScaling;
 extern float gRocoScaling;
 extern float gPsymonScaling;
 extern float gDeiterScaling;
-extern "C" void cMusicSys_UpdateSong(void* mon);
 extern "C" void SNDmastervol(signed char vol);
 
 
@@ -1996,7 +1903,7 @@ void cSSXAudio::SetCurrVolume(int ch, float volume)
     case keVolumeControl_Music:
         currVolume->setVolume = volume;
         currVolume->curVolume = volume * gMusicScaling;
-        cMusicSys_UpdateSong(static_cast<cMusicSys*>(this));
+        UpdateSong();
         break;
     case keVolumeControl_DJ:
         currVolume->setVolume = volume;
@@ -2042,7 +1949,7 @@ void cSSXAudio::SetCurrVolume(int ch, float volume)
         SNDmastervol((int)(currVolume->appliedVolume * 127.0f));
         break;
     case keVolumeControl_Music:
-        cMusicSys_UpdateSong(static_cast<cMusicSys*>(this));
+        UpdateSong();
         break;
     case keVolumeControl_Character:
         self->mCharacterVolume[0] = currVolume->appliedVolume * gMobyScaling;
@@ -3139,7 +3046,6 @@ void cSSXAudio::DelayMonitorTriggers()
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_HandleDelayMonitorTriggers);
 #ifdef SKIP_ASM
-extern "C" void cWorldTriggerManager_MonitorTriggers(cWorldTriggerManager* self, int enable, int delay);
 
 /**
  * Monitor callback: re-enables the world triggers (cWorldTriggerManager_MonitorTriggers(gWorldTriggerManager, 1, 0)); returns 1.
@@ -3150,7 +3056,7 @@ extern "C" void cWorldTriggerManager_MonitorTriggers(cWorldTriggerManager* self,
  */
 int cSSXAudio::HandleDelayMonitorTriggers(cMonitorInstance*)
 {
-    cWorldTriggerManager_MonitorTriggers(gWorldTriggerManager, 1, 0);
+    gWorldTriggerManager->MonitorTriggers(1, 0);
     return 1;
 }
 #endif
@@ -3178,7 +3084,7 @@ void cSSXAudio::ReadPlayListNames()
         __10FileParserPCci(parser, str_x_H, 0x100);
         mNumPlayLists = 0;
         while (mNumPlayLists < 20) {
-            char* section = FileParser_FindNextSection(parser);
+            char* section = ((FileParser*)parser)->FindNextSection();
             if (section == 0) {
                 break;
             }
@@ -3197,15 +3103,10 @@ INCLUDE_ASM("sound/ssxAudio", cSSXAudio_SelectPlayList);
 #ifdef SKIP_ASM
 extern "C" void __10FileParserPCci(void* self, char* name, int size);
 extern "C" void _$_10FileParser(void* self, int flags);
-extern "C" int FileParser_FindPartialSection(void* self, const char* section);
-extern "C" void FileParser_SkipSectionNames(void* self);
 extern "C" int FileParser_IsEOF(void* self);
 extern "C" char* FileParser_GetName(void* self);
-extern "C" void FileParser_AssignString(void* self, const char* key, char* out);
 extern "C" int strcasecmp(const char* a, const char* b);
 extern "C" int strcmp(const void* a, const void* b);
-extern "C" void cMusicSys_ClearActiveSongs(void* self);
-extern "C" void cMusicSys_AddActiveSongByName(void* self, const char* name);
 void func_002B4060(void* self);
 extern char* str_x_H;
 
@@ -3223,15 +3124,15 @@ void cSSXAudio::SelectPlayList(const char* name)
 {
     char parser[2064];
     char buf[0x40];
-    cMusicSys_ClearActiveSongs((char*)static_cast<cMusicSys*>(this));
+    ClearActiveSongs();
     __10FileParserPCci(parser, str_x_H, 0x100);
-    if (FileParser_FindPartialSection(parser, name) != 0) {
-        FileParser_SkipSectionNames(parser);
-        while (FileParser_IsEOF(parser) == 0) {
-            char* key = FileParser_GetName(parser);
+    if (((FileParser*)parser)->FindPartialSection((char*)name) != 0) {
+        ((FileParser*)parser)->SkipSectionNames();
+        while (((FileParser*)parser)->IsEOF() == 0) {
+            char* key = ((FileParser*)parser)->GetName();
             if (strcasecmp("SONG", key) == 0) {
-                FileParser_AssignString(parser, "SONG", buf);
-                cMusicSys_AddActiveSongByName((char*)static_cast<cMusicSys*>(this), buf);
+                ((FileParser*)parser)->AssignString("SONG", buf);
+                AddActiveSongByName(buf);
             }
         }
     }
@@ -3283,7 +3184,6 @@ void cSSXAudio::HandleStreamChunk()
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_ApplyRMSData);
 #ifdef SKIP_ASM
-extern "C" int cSSXAudio_GetLastSpeechVolumeID(void* self, int a1);
 extern "C" void cSSXAudio_DuckByRMS(cSSXAudio* self, float v);
 
 
@@ -3310,7 +3210,7 @@ void cSSXAudio::ApplyRMSData()
                 if (val > 0) {
                     int lowThreshold, midThreshold, highThreshold;
                     float vb, va;
-                    switch (cSSXAudio_GetLastSpeechVolumeID(((char*)this), 0)) {
+                    switch (GetLastSpeechVolumeID(0)) {
                     case keVolumeControl_DJ:
                         lowThreshold = 0;
                         midThreshold = 0;
@@ -3406,7 +3306,6 @@ void cSSXAudio::CancelRMSData()
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_UpdateAudioWorldPainter);
 #ifdef SKIP_ASM
-extern "C" int cSSXAudio_IsMusicRadioMode(void* self);
 extern "C" int cSSXAudio_NeedWPAmbience(cSSXAudio* self);
 extern "C" void cSSXAudio_ReactToWPAmbienceEvent(cSSXAudio* self, cRider* rider, tWPInGameData* obj);
 extern "C" void cSSXAudio_ReactToWPMixEvent(cSSXAudio* self, cRider* rider, tWPInGameData* obj);
@@ -3431,7 +3330,7 @@ void cSSXAudio::UpdateAudioWorldPainter(cRider* rider)
     {
         pos = *rider->getPosition();
     }
-    if (cSSXAudio_IsMusicRadioMode(this) != 0) {
+    if (IsMusicRadioMode() != 0) {
         float k = -99999.0f;
         tWorldPainterQuery* musicQuery = mpMusicTriggerQuery[idx];
         func_0028D988(rider, (tWPInGameData*)musicQuery->queryPosition(pos.x, pos.y, k));
@@ -3463,10 +3362,6 @@ bool cSSXAudio::NeedWPAmbience()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_ReactToWPAmbienceEvent);
 #ifdef SKIP_ASM
-extern "C" void cSSXAudio_StartLocationMusic(void* self, int a1, int a2, int a3, int a4);
-extern "C" int cMusicSys_GetSongTag(void* monitor);
-// cSSXAudio_GetFocusRider returns a rider pointer here (the unit declares it int).
-void* cSSXAudio_GetFocusRider_p(void* self, int which) __asm__("cSSXAudio_GetFocusRider");
 
 
 /**
@@ -3482,17 +3377,17 @@ void* cSSXAudio_GetFocusRider_p(void* self, int which) __asm__("cSSXAudio_GetFoc
  */
 void cSSXAudio::ReactToWPAmbienceEvent(cRider* rider, tWPInGameData* obj)
 {
-    if (((void*)rider) != cSSXAudio_GetFocusRider_p(this, -1)) return;
+    if (((void*)rider) != GetFocusRider(-1)) return;
     if (((void*)obj) == 0) return;
     int id = obj->BankID();
     if (id == -1) return;
     if (id == 0x1F) {
-        if (cMusicSys_GetSongTag((char*)static_cast<cMusicSys*>(this)) != kSONGTAG_Peak1Amb) {
-            cSSXAudio_StartLocationMusic(this, 0, 0, kPEAKBIT_Peak1, 0);
+        if (GetSongTag() != kSONGTAG_Peak1Amb) {
+            StartLocationMusic(0, 0, kPEAKBIT_Peak1, 0);
         }
     } else if (id == 0x20) {
-        if (cMusicSys_GetSongTag((char*)static_cast<cMusicSys*>(this)) != kSONGTAG_Peak2Amb) {
-            cSSXAudio_StartLocationMusic(this, 0, 0, kPEAKBIT_Peak2, 0);
+        if (GetSongTag() != kSONGTAG_Peak2Amb) {
+            StartLocationMusic(0, 0, kPEAKBIT_Peak2, 0);
         }
     } else if (id != 33) {
         SetMusicState(id);
@@ -3532,9 +3427,6 @@ void cSSXAudio::RiderDeleted(cRider* rider)
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_PlayAniTag);
 #ifdef SKIP_ASM
-extern "C" void cSSXAudio_BindingsOff(void* a0, void* a1);
-extern "C" void cSSXAudio_BindingsOn(void* a0, void* a1);
-extern "C" void cSSXAudio_UndoBindings(void* a0, void* a1);
 
 /**
  * Plays an animation's sound tag: kANITAG_BindingsOff cSSXAudio_BindingsOff, kANITAG_BindingsOn cSSXAudio_BindingsOn,
@@ -3546,11 +3438,11 @@ extern "C" void cSSXAudio_UndoBindings(void* a0, void* a1);
 void cSSXAudio::PlayAniTag(cRider* rider, int type)
 {
     if (type == kANITAG_BindingsOff) {
-        cSSXAudio_BindingsOff(this, rider);
+        BindingsOff(rider);
     } else if (type == kANITAG_BindingsOn) {
-        cSSXAudio_BindingsOn(this, rider);
+        BindingsOn(rider);
     } else if (type == kANITAG_UndoBindings) {
-        cSSXAudio_UndoBindings(this, rider);
+        UndoBindings(rider);
     }
 }
 #endif
@@ -3558,8 +3450,6 @@ void cSSXAudio::PlayAniTag(cRider* rider, int type)
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_PauseAudio);
 #ifdef SKIP_ASM
-extern "C" void cSSXAudio_PauseSFX(void* self);
-extern "C" void cMusicSys_PauseSong(void*);
 
 /**
  * Pauses the sound effects (PauseSFX) and the stream part at +0x118, unless the audio is already paused.
@@ -3567,8 +3457,8 @@ extern "C" void cMusicSys_PauseSong(void*);
 void cSSXAudio::PauseAudio()
 {
     if (mAudioPaused == 0) {
-        cSSXAudio_PauseSFX(this);
-        cMusicSys_PauseSong((char*)static_cast<cMusicSys*>(this));
+        PauseSFX();
+        PauseSong();
         mAudioPaused = 1;
     }
 }
@@ -3577,10 +3467,6 @@ void cSSXAudio::PauseAudio()
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_ResumeAudio);
 #ifdef SKIP_ASM
-extern "C" void cMusicSys_ResumeSong(void*);
-extern "C" void cSSXAudio_ResumeSFX(void*);
-extern "C" void cSpeechSys_PurgeInstance(void*, int);
-extern "C" void cSSXAudio_ClearPendingLines(void*);
 
 /**
  * Resumes paused audio: the music (cMusicSys_ResumeSong) and the effects (cSSXAudio_ResumeSFX), clearing mAudioPaused.
@@ -3592,12 +3478,12 @@ extern "C" void cSSXAudio_ClearPendingLines(void*);
 void cSSXAudio::ResumeAudio()
 {
     if (mAudioPaused != 0) {
-        cMusicSys_ResumeSong((char*)static_cast<cMusicSys*>(this));
-        cSSXAudio_ResumeSFX(this);
+        ResumeSong();
+        ResumeSFX();
         mAudioPaused = 0;
         if (mStopSpeechOnResume != 0) {
-            cSpeechSys_PurgeInstance((char*)static_cast<cSpeechSys*>(this), 0);
-            cSSXAudio_ClearPendingLines(this);
+            PurgeInstance(0);
+            ClearPendingLines();
             mStopSpeechOnResume = 0;
         }
     }
@@ -3607,10 +3493,6 @@ void cSSXAudio::ResumeAudio()
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_GetCharacterLevel);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" int cBEStatInterface_getStatLevel(void* iface, int id);
 
 /**
  * Returns a rider's character level from its stat level: below 4 gives 0, below 8 gives 1, else 2.
@@ -3623,8 +3505,8 @@ extern "C" int cBEStatInterface_getStatLevel(void* iface, int id);
  */
 int cSSXAudio::GetCharacterLevel(cRider* src)
 {
-    void* iface = cBE_getInterface_Fv(cBE_getBE(), 3);
-    int n = cBEStatInterface_getStatLevel(iface, src->getAIIndex());
+    cBEStatInterface* iface = (cBEStatInterface*)cBE::getBE()->getInterface(3);
+    int n = iface->getStatLevel(src->getAIIndex());
     if (n < 4) {
         return 0;
     }
@@ -3755,7 +3637,6 @@ INCLUDE_ASM("sound/ssxAudio", cAsyncSys_DoCancel);
 #ifdef SKIP_ASM
 extern "C" int ASYNCFILE_cancel(int h);
 extern "C" int ASYNCFILE_release(int h, int a, int b);
-extern "C" void cAsyncSys_ASYNCSYS_StartLoad(void* self);
 
 
 /**
@@ -3845,7 +3726,7 @@ void cAsyncSys::DoCancel(int flush)
         asyncSys->mMemType.Tail = asyncSys->mMemType.Head;
         asyncSys->mMainMemFlags.Tail = asyncSys->mMainMemFlags.Head;
     }
-    cAsyncSys_ASYNCSYS_StartLoad(this);
+    ASYNCSYS_StartLoad();
 }
 #endif
 

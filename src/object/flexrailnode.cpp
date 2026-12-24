@@ -26,7 +26,6 @@ INCLUDE_ASM("object/flexrailnode", cFlexRailNode_addSpaceHash);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cObjectInterface_getNash();
 extern "C" void nash_Nash_findkey(nash_CellKey* out, void* box);
-extern "C" void nash_Octant_addnode(nash_Octant* cell, int type, cFlexRailSpaceNode* node, nash_CellKey* key);
 
 /**
  * Registers a flex rail in the Nash rail-space octree through a new space node.
@@ -47,7 +46,7 @@ void cFlexRailNode::addSpaceHash()
     nash_Octant* cellX = key.x < 0 ? cell + 4 : cell;
     nash_Octant* cellXY = key.y < 0 ? cellX + 2 : cellX;
     nash_Octant* cellXYZ = key.z < 0 ? cellXY + 1 : cellXY;
-    nash_Octant_addnode(cellXYZ, 2, node, &key);
+    cellXYZ->addnode(2, (nash_Node*)node, &key);
 }
 #endif
 
@@ -57,7 +56,6 @@ INCLUDE_ASM("object/flexrailnode", cFlexRailNode_remSpaceHash);
 void operator_delete(int*);
 
 
-extern "C" void nash_Cell_remnode(nash_Cell* oct, int type, cFlexRailSpaceNode* node, nash_CellKey* key, nash_Octant* cell);
 
 static inline int octEmpty_8C48(nash_Cell* o)
 {
@@ -93,7 +91,7 @@ void cFlexRailNode::remSpaceHash()
     nash_Octant* cellXY = key.y < 0 ? cellX + 2 : cellX;
     nash_Octant* cellXYZ = key.z < 0 ? cellXY + 1 : cellXY;
     nash_Octant* octant = cellXYZ;
-    nash_Cell_remnode(octant->rootcell, 2, node, &key, octant);
+    octant->rootcell->remnode(2, (nash_Node*)node, &key, (const nash_CellKey*)octant);
     if (octEmpty_8C48(octant->rootcell)) {
         operator_delete((int*)(octant->rootcell));
         octant->rootcell = 0;
@@ -566,7 +564,6 @@ void cFloatRailNode::updateNodes()
 //100%
 INCLUDE_ASM("object/flexrailnode", cFloatRailNode_writeToReplayFrame);
 #ifdef SKIP_ASM
-extern "C" void cFlexRailNode_writeToReplayFrame(void* self, void* stream);
 
 /**
  * Writes a float rail to a replay frame.
@@ -578,7 +575,7 @@ extern "C" void cFlexRailNode_writeToReplayFrame(void* self, void* stream);
  */
 void cFloatRailNode::writeToReplayFrame(cBxReplayFrame* stream)
 {
-    cFlexRailNode_writeToReplayFrame(this, stream);
+    cFlexRailNode::writeToReplayFrame(stream);
     stream->write((const char*)&LSpring, 0xC);
     stream->write((const char*)Nodes, NumNodes * 80);
 }
@@ -1025,7 +1022,6 @@ void cSpringRailNode::updateNodes()
 //100%
 INCLUDE_ASM("object/flexrailnode", cSpringRailNode_writeToReplayFrame);
 #ifdef SKIP_ASM
-extern "C" void cFlexRailNode_writeToReplayFrame(void* self, void* stream);
 
 /**
  * Writes a spring rail to a replay frame.
@@ -1037,7 +1033,7 @@ extern "C" void cFlexRailNode_writeToReplayFrame(void* self, void* stream);
  */
 void cSpringRailNode::writeToReplayFrame(cBxReplayFrame* stream)
 {
-    cFlexRailNode_writeToReplayFrame(this, stream);
+    cFlexRailNode::writeToReplayFrame(stream);
     stream->write((const char*)&ASpring, 0xC);
     stream->write((const char*)Nodes, NumNodes * 0x60);
 }
@@ -1112,7 +1108,6 @@ INCLUDE_ASM("object/flexrailnode", cFlagNode_cFlagNode1);
 extern "C" void* cObjectInterface_getFlagManager(void);
 
 extern "C" tFlagState* tFlagState_tFlagState(tFlagState* out, void* src);
-extern "C" void cFlagManager_AddFlag(void* mgr, tInstanceRecord* node, tFlagState* desc);
 
 /**
  * Constructs a flag node (node type 10) and registers the flag with the flag manager.
@@ -1130,7 +1125,7 @@ cFlagNode::cFlagNode(int bucket, tInstanceRecord* node, void* src) : cInstanceNo
     tFlagState desc;
     node->m_iFlags = (node->m_iFlags & 0xFFFFFFFD) | 4;
     tFlagState_tFlagState(&desc, src);
-    cFlagManager_AddFlag(cObjectInterface_getFlagManager(), node, &desc);
+    ((cFlagManager*)cObjectInterface_getFlagManager())->AddFlag(node, &desc);
 }
 #endif
 
@@ -1156,7 +1151,6 @@ cFlagNode::cFlagNode(int bucket, cBxReplayFrame* stream) : cInstanceNode(bucket,
 INCLUDE_ASM("object/flexrailnode", _$_9cFlagNode);
 #ifdef SKIP_ASM
 extern "C" void* cObjectInterface_getFlagManager(void);
-extern "C" void cFlagManager_RemoveFlag(void* set, void* arg);
 
 /**
  * Destroys a flag node: removes its flag from the flag manager (cFlagManager_RemoveFlag); the cInstanceNode part does
@@ -1164,7 +1158,7 @@ extern "C" void cFlagManager_RemoveFlag(void* set, void* arg);
  */
 cFlagNode::~cFlagNode()
 {
-    cFlagManager_RemoveFlag(cObjectInterface_getFlagManager(), Instance);
+    ((cFlagManager*)cObjectInterface_getFlagManager())->RemoveFlag(Instance);
 }
 #endif
 
@@ -1277,7 +1271,6 @@ bool cFlagSet::SameKind(void* data, tInstanceRecord* ctx)
 //100%
 INCLUDE_ASM("object/flexrailnode", cFlagSet_AddFlag);
 #ifdef SKIP_ASM
-extern "C" void cFlagSet_CreateMesh(void* self, void* mesh);
 
 
 /**
@@ -1295,7 +1288,7 @@ void cFlagSet::AddFlag(tFlagState* def, tInstanceRecord* mesh)
     if (mCurrentNumInstances == 0) {
         mFlagData = *def;
         mModelID = mesh->m_Model->m_RID;
-        cFlagSet_CreateMesh(this, mesh);
+        CreateMesh(mesh);
     }
     mInstances[mCurrentNumInstances] = mesh;
     mCurrentNumInstances++;
@@ -1307,7 +1300,6 @@ INCLUDE_ASM("object/flexrailnode", cFlagSet_RemoveFlag);
 #ifdef SKIP_ASM
 
 
-extern "C" void cFlagSet_PurgeMesh(void* self);
 
 /**
  * Removes a flag instance from a flag set, purging the mesh when the set empties.
@@ -1332,7 +1324,7 @@ bool cFlagSet::RemoveFlag(tInstanceRecord* rider)
             mInstances[i] = mInstances[mCurrentNumInstances - 1];
             mInstances[mCurrentNumInstances - 1] = 0;
             if (--mCurrentNumInstances == 0) {
-                cFlagSet_PurgeMesh(this);
+                PurgeMesh();
             }
             return true;
         }

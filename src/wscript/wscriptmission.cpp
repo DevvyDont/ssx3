@@ -7,26 +7,19 @@
 #include "ui/uiicon.h"
 #include "vtable.h"
 #include "fe/festateubertrick.h"
+#include "be/be.h"
+#include "be/beintecon.h"
+#include "ui/uiscreen.h"
 
 //100%
 INCLUDE_ASM("wscript/wscriptmission", cFEStateUberTrick_updateTrickMenu);
 #ifdef SKIP_ASM
 struct cUIText;
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 int GetHashValue32(const char*) __asm__("GetHashValue32__FPc");
-extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
 extern "C" tBEUber* cBEBAGTInterface_getUberVariants(void* iface, int player, int slot, void* out);
-extern "C" int cBEBAGTInterface_chooseUberVar(void* iface, int player, int slot, int a3);
-extern "C" int cBEBAGTInterface_isUberOffered(void* iface, int player, int slot, int idx);
-extern "C" int cBEBAGTInterface_isUberForSale(void* iface, int player, int slot, int idx);
 extern "C" const char* gGetGrabName(unsigned short id);
 extern "C" int cUITextureBank_getElementByHashname(void* self, int id);
 extern "C" void fitThingToTexture(void* obj, int colour, float a);
-extern "C" void cUIText_getTextExtent(void* obj, void* out);
-extern "C" void cUIThing_getAbsPosition(void* obj, void* out);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 
 extern t3Vector t3vect_Zero;
@@ -48,7 +41,7 @@ static inline int lookup_3DE0(char* self, char* name)
 
 static inline char* getObj_3DE0(void* screen, char* name)
 {
-    return (char*)cUIScreen_getObjectByHashName(screen, GetHashValue32(name));
+    return (char*)((cUIScreen*)screen)->getObjectByHashName(GetHashValue32(name));
 }
 
 // colours a gate tab (a cUIIcon) and gives it its colour as the highlight: the icon shows texture element c
@@ -78,13 +71,13 @@ static inline void setTab_3DE0(cUIThing* t, int c)
  */
 void cFEStateUberTrick::updateTrickMenu()
 {
-    void* screen = mScreens.first();
+    cUIScreen* screen = (cUIScreen*)mScreens.first();
     char* labels[9];
     char* marks[9];
     for (int i = 0; i < 9; i++) {
         char name[0x10];
         sprintf(name, "Trick%02d", i);
-        cUIThing* uiObj = (cUIThing*)cUIScreen_getObjectByHashName(screen, GetHashValue32(name));
+        cUIThing* uiObj = (cUIThing*)screen->getObjectByHashName(GetHashValue32(name));
         char** lp = &labels[i];
         if (((char*)uiObj) != 0) {
             *lp = ((char*)uiObj);
@@ -95,7 +88,7 @@ void cFEStateUberTrick::updateTrickMenu()
             *lp = 0;
         }
         sprintf(name, "ck%02d", i);
-        uiObj = (cUIThing*)cUIScreen_getObjectByHashName(screen, GetHashValue32(name));
+        uiObj = (cUIThing*)screen->getObjectByHashName(GetHashValue32(name));
         char** mp = &marks[i];
         if (((char*)uiObj) != 0) {
             *mp = ((char*)uiObj);
@@ -113,14 +106,14 @@ void cFEStateUberTrick::updateTrickMenu()
     if (rider != 0)
         slot = *(signed char*)(rider + 0x18);
     int shown = 0;
-    void* iface = cBE_getInterface_Fv(cBE_getBE(), 6);
+    cBEBAGTInterface* iface = (cBEBAGTInterface*)cBE::getBE()->getInterface(6);
     sGateEntry_3DE0* tbl = (sGateEntry_3DE0*)cBEBAGTInterface_getUberVariants(iface, mUserNum, slot, &count);
-    cur = cBEBAGTInterface_chooseUberVar(iface, mUserNum, slot, 1);
+    cur = iface->chooseUberVar(mUserNum, slot, 1);
     for (int j = 0; j < count; j++) {
-        if (cBEBAGTInterface_isUberOffered(iface, mUserNum, slot, j)) {
+        if (iface->isUberOffered(mUserNum, slot, j)) {
             cUIThing* uiObj = (cUIThing*)labels[shown];
             if (((char*)uiObj) != 0) {
-                cUIText_setAsciiString((cUIText*)uiObj, gGetGrabName(tbl[j].name));
+                ((cUIText*)uiObj)->setAsciiString(gGetGrabName(tbl[j].name));
                 uiObj->setVisible(1);
                 uiObj->setStatic(0);
                 uiObj->mMiscData = j;
@@ -128,7 +121,7 @@ void cFEStateUberTrick::updateTrickMenu()
             uiObj = (cUIThing*)marks[shown];
             if (((char*)uiObj) != 0) {
                 uiObj->setVisible(1);
-                if (cBEBAGTInterface_isUberForSale(iface, mUserNum, slot, j))
+                if (iface->isUberForSale(mUserNum, slot, j))
                     setHighlight_3DE0(uiObj, (int)mpDollarSign);
                 else if (cur == j)
                     setHighlight_3DE0(uiObj, (int)mpCheckmark);
@@ -176,14 +169,14 @@ void cFEStateUberTrick::updateTrickMenu()
     setTab_3DE0(instBtn2, iconSquare);
     char* w0 = getObj_3DE0(screen, "inst0");
     cUIThing* w1 = (cUIThing*)getObj_3DE0(screen, "inst1");
-    char* w2 = getObj_3DE0(screen, "inst2");
-    cUIText_getTextExtent(w0, &textSize0);
+    cUIText* w2 = (cUIText*)getObj_3DE0(screen, "inst2");
+    ((cUIText*)w0)->getTextExtent(&textSize0);
     textSize0.x += gap;
-    cUIText_getTextExtent(w1, &textSize1);
-    cUIText_getTextExtent(w2, &textSize2);
+    ((cUIText*)w1)->getTextExtent(&textSize1);
+    w2->getTextExtent(&textSize2);
     textSize2.x += gap;
-    cUIThing_getAbsPosition(w0, &instPos0);
-    cUIThing_getAbsPosition(w2, &instPos2);
+    ((cUIThing*)w0)->getAbsPosition(&instPos0);
+    ((cUIThing*)w2)->getAbsPosition(&instPos2);
     btnPos0 = *(t3Vector*)&instBtn0->mPosition;
     btnPos1 = *(t3Vector*)&instBtn1->mPosition;
     btnPos2 = *(t3Vector*)&instBtn2->mPosition;
@@ -234,15 +227,9 @@ struct sWSMPlayer4520 {
 };
 
 
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 int cBENewPlayerInterface_getPlayerCharID(void* self, int index) __asm__("cBENewPlayerInterface_getPlayerCharID__FPvi");
 int GetHashValue32(const char*) __asm__("GetHashValue32__FPc");
-extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
 extern "C" tBEUber* cBEBAGTInterface_getUberVariants(void* iface, int player, int slot, void* out);
-extern "C" int cBEEconInterface_getMoney(void* iface, int player, int charID);
 extern "C" const char* getDollarString(int id);
 
 /**
@@ -262,17 +249,17 @@ void cFEStateUberTrick::updateTrickMenuEntry()
     signed char categoryIndex = ((sWSMPlayer4520*)mpMainMenu)->rider->slot;
     signed char trickIndex = ((sWSMPlayer4520*)mpTrickMenu)->rider->slot;
     char buf[16];
-    tBEUber* tbl = cBEBAGTInterface_getUberVariants(cBE_getInterface_Fv(cBE_getBE(), 6), mUserNum, categoryIndex, buf);
-    void* screen = mScreens.first();
-    cUIText* costText = (cUIText*)cUIScreen_getObjectByHashName(screen, GetHashValue32("cost_num"));
+    tBEUber* tbl = cBEBAGTInterface_getUberVariants(cBE::getBE()->getInterface(6), mUserNum, categoryIndex, buf);
+    cUIScreen* screen = (cUIScreen*)mScreens.first();
+    cUIText* costText = (cUIText*)screen->getObjectByHashName(GetHashValue32("cost_num"));
     if (costText != 0) {
-        cUIText_setAsciiString(costText, getDollarString(tbl[trickIndex].cost));
+        costText->setAsciiString(getDollarString(tbl[trickIndex].cost));
     }
-    cUIText* moneyText = (cUIText*)cUIScreen_getObjectByHashName(screen, GetHashValue32("have_num"));
+    cUIText* moneyText = (cUIText*)screen->getObjectByHashName(GetHashValue32("have_num"));
     if (moneyText != 0) {
-        signed char cid = cBENewPlayerInterface_getPlayerCharID(cBE_getInterface_Fv(cBE_getBE(), 1), mUserNum);
-        cUIText_setAsciiString(moneyText, getDollarString(cBEEconInterface_getMoney(cBE_getInterface_Fv(cBE_getBE(),
-                11), mUserNum, cid)));
+        signed char cid = cBENewPlayerInterface_getPlayerCharID(cBE::getBE()->getInterface(1), mUserNum);
+        moneyText->setAsciiString(
+                getDollarString(((cBEEconInterface*)cBE::getBE()->getInterface(11))->getMoney(mUserNum, cid)));
     }
 }
 #endif

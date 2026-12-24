@@ -995,7 +995,7 @@ extern "C" void dma_copyToScratchpad(unsigned int madr, int sadr, int qwc, int f
  */
 int cPS2ScratchPad::claimAndLoadBuffer(unsigned int addr, int size, int flags)
 {
-    int slot = cPS2ScratchPad_claimBuffer(this, addr, size, 0);
+    int slot = claimBuffer(addr, size, 0);
     dma_copyToScratchpad(addr, slot, size >> 4, flags);
     return slot;
 }
@@ -1005,8 +1005,6 @@ int cPS2ScratchPad::claimAndLoadBuffer(unsigned int addr, int size, int flags)
 INCLUDE_ASM("render/lightman", cPS2ScratchPad_flushCurrentBuffer);
 #ifdef SKIP_ASM
 
-// PORT: cPS2ScratchPad_flushBuffer takes (self, size, flags) and returns the buffer address.
-unsigned int cPS2ScratchPad_flushBuffer_f560(cPS2ScratchPad* self, int size, int flags) __asm__("cPS2ScratchPad_flushBuffer");
 
 /**
  * Flushes the ring's current buffer with the size recorded for it (cPS2ScratchPad_flushBuffer).
@@ -1016,7 +1014,7 @@ unsigned int cPS2ScratchPad_flushBuffer_f560(cPS2ScratchPad* self, int size, int
  */
 unsigned int cPS2ScratchPad::flushCurrentBuffer(int flags)
 {
-    return cPS2ScratchPad_flushBuffer_f560(this, mBlockQwc[mDMABlock] << 4, flags);
+    return flushBuffer(mBlockQwc[mDMABlock] << 4, flags);
 }
 #endif
 
@@ -1674,7 +1672,6 @@ extern "C" void func_003905E8(void* self, int idx, int* mark);
 // PORT: cPS2ScratchPad_flushBufferTo is declared void in this unit, but it returns its tail call's
 // value and this caller uses it; bind an int-returning view to the same symbol.
 extern "C" int cPS2ScratchPad_flushBufferTo_r(void* self, int end, int arg) __asm__("cPS2ScratchPad_flushBufferTo");
-extern "C" void cTextureMan_appendFixedPacketRef(void* self, void* pkt);
 
 /**
  * Queues the screen-tint full-screen pass for view @p idx on the scratchpad DMA ring.
@@ -1700,11 +1697,11 @@ void cPS2GraphicsMan::queueScreenTintPass(int idx, void* pkt, int* addr)
     if (tint[0] == 1.0f && tint[1] == 1.0f && tint[2] == 1.0f && tint[3] == 0.0f && tint[4] == 0.0f && tint[5] == 0.0f) {
         return;
     }
-    void* ring = SPRMan;
-    int mark = cPS2ScratchPad_claimBuffer(ring, *addr, -1, 0);
+    cPS2ScratchPad* ring = (cPS2ScratchPad*)SPRMan;
+    int mark = ring->claimBuffer(*addr, -1, 0);
     func_003905E8(this, idx, &mark);
     *addr = cPS2ScratchPad_flushBufferTo_r(ring, mark, 4);
-    cTextureMan_appendFixedPacketRef(mTexMan, pkt);
+    mTexMan->appendFixedPacketRef((ulong**)pkt);
 }
 #endif
 
@@ -2282,7 +2279,6 @@ cFont::cFont(const char* name, int flags)
 //100%
 INCLUDE_ASM("render/lightman", _$_5cFont);
 #ifdef SKIP_ASM
-extern "C" void cFont_purge(void* self);
 
 /**
  * Destroys a font: calls cFont_purge and frees the object when bit 0 of g++'s delete flag is set.
@@ -2291,7 +2287,7 @@ extern "C" void cFont_purge(void* self);
  */
 cFont::~cFont()
 {
-    cFont_purge(this);
+    purge();
 }
 #endif
 
@@ -2300,7 +2296,6 @@ INCLUDE_ASM("render/lightman", cFont_loadFont);
 #ifdef SKIP_ASM
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" void* FILE_load(const char* name, int flags);
-extern "C" void cFont_linkFont(void* self, void* data, int flags);
 void cMemMan_free(void*);
 
 /**
@@ -2320,7 +2315,7 @@ void cFont::loadFont(const char* name, int flags)
 
     sprintf((char*)&FontName, "font:%24s", name);
     data = FILE_load(name, flags ^ 0x100);
-    cFont_linkFont(this, data, flags);
+    linkFont(data, flags);
     if (data != 0) {
         cMemMan_free(data);
     }

@@ -19,6 +19,7 @@
 #include "sound/musicsys.h"
 #include "sound/streamsys.h"
 #include "sound/bankmanager.h"
+#include "sound/fileparser.h"
 
 // The cSoundSys-in-cMonitor vtable (only this unit stores it: cMonitor's constructor and destructor); here rather than
 // in sound/bankmonitor.h, which would put an undefined reference to it in every includer.
@@ -70,7 +71,6 @@ cBankMonitor::~cBankMonitor()
 //100%
 INCLUDE_ASM("sound/bankmonitor", cBankMonitor_FindFreeInstance);
 #ifdef SKIP_ASM
-extern "C" int cBankMonitorInstance_IsFree(void*);
 
 /**
  * Finds a free bank-sound instance, skipping some free ones.
@@ -81,7 +81,7 @@ extern "C" int cBankMonitorInstance_IsFree(void*);
 int cBankMonitor::FindFreeInstance(int n)
 {
     for (int i = 0; i < 64; i++) {
-        if (cBankMonitorInstance_IsFree(&mBankMonitorInstance[i]) != 0) {
+        if (mBankMonitorInstance[i].IsFree() != 0) {
             if (--n == 0) {
                 return i;
             }
@@ -197,7 +197,6 @@ cBankMonitorInstance* cBankMonitor::BANKMONITOR_Create(int id, int vol, int kind
 //100%
 INCLUDE_ASM("sound/bankmonitor", cBankMonitor_BANKMONITOR_Pause);
 #ifdef SKIP_ASM
-extern "C" void cBankMonitorInstance_Pause(void*);
 
 /**
  * Pauses every bank-sound instance and marks the monitor paused (+0x8E8).
@@ -206,7 +205,7 @@ void cBankMonitor::BANKMONITOR_Pause()
 {
     mBankMonitorPaused = 1;
     for (int i = 0; i < 64; i++) {
-        cBankMonitorInstance_Pause(&mBankMonitorInstance[i]);
+        mBankMonitorInstance[i].Pause();
     }
 }
 #endif
@@ -214,7 +213,6 @@ void cBankMonitor::BANKMONITOR_Pause()
 //100%
 INCLUDE_ASM("sound/bankmonitor", cBankMonitor_BANKMONITOR_Resume);
 #ifdef SKIP_ASM
-extern "C" void cBankMonitorInstance_Resume(void*);
 
 /**
  * Resumes every bank-sound instance and clears the monitor's paused flag (+0x8E8).
@@ -222,7 +220,7 @@ extern "C" void cBankMonitorInstance_Resume(void*);
 void cBankMonitor::BANKMONITOR_Resume()
 {
     for (int i = 0; i < 64; i++) {
-        cBankMonitorInstance_Resume(&mBankMonitorInstance[i]);
+        mBankMonitorInstance[i].Resume();
     }
     mBankMonitorPaused = 0;
 }
@@ -232,7 +230,6 @@ void cBankMonitor::BANKMONITOR_Resume()
 INCLUDE_ASM("sound/bankmonitor", cBankMonitor_BANKMONITOR_FadeOut);
 #ifdef SKIP_ASM
 extern "C" void* cBankMonitor_BANKMONITOR_GetHandle(cBankMonitor* self, int idx, int a2);
-extern "C" void cBankMonitorInstance_Fade(void* voice, int a, int b, float v);
 
 /**
  * Fades out one playing bank sound: cBankMonitorInstance::Fade(@p FadeTime, -1, 0) on the voice that
@@ -244,9 +241,9 @@ extern "C" void cBankMonitorInstance_Fade(void* voice, int a, int b, float v);
  */
 void cBankMonitor::BANKMONITOR_FadeOut(int idx, int type, float FadeTime)
 {
-    void* voice = BANKMONITOR_GetHandle(idx, type);
+    cBankMonitorInstance* voice = BANKMONITOR_GetHandle(idx, type);
     if (voice != 0) {
-        cBankMonitorInstance_Fade(voice, -1, 0, FadeTime);
+        voice->Fade(-1, 0, FadeTime);
     }
 }
 #endif
@@ -254,7 +251,6 @@ void cBankMonitor::BANKMONITOR_FadeOut(int idx, int type, float FadeTime)
 //100%
 INCLUDE_ASM("sound/bankmonitor", cBankMonitor_BANKMONITOR_Destroy);
 #ifdef SKIP_ASM
-extern "C" void cBankMonitorInstance_Reset(void*);
 
 /**
  * Destroys one bank-sound instance (cBankMonitorInstance_Reset).
@@ -263,7 +259,7 @@ extern "C" void cBankMonitorInstance_Reset(void*);
  */
 void cBankMonitor::BANKMONITOR_Destroy(int i)
 {
-    cBankMonitorInstance_Reset(&mBankMonitorInstance[i]);
+    mBankMonitorInstance[i].Reset();
 }
 #endif
 
@@ -288,7 +284,6 @@ void cBankMonitor::BANKMONITOR_DestroyAll()
 //100%
 INCLUDE_ASM("sound/bankmonitor", cBankMonitor_BANKMONITOR_DestroyAll1);
 #ifdef SKIP_ASM
-extern "C" void cBankMonitorInstance_Reset(void*);
 
 static inline int callbackMatches(cBankMonitorInstance* e, tSndCallback k)
 {
@@ -310,7 +305,7 @@ void cBankMonitor::BANKMONITOR_DestroyAll1(tSndCallback key)
 {
     for (int i = 0; i < 64; i++) {
         if (callbackMatches(&mBankMonitorInstance[i], key)) {
-            cBankMonitorInstance_Reset(&mBankMonitorInstance[i]);
+            mBankMonitorInstance[i].Reset();
         }
     }
 }
@@ -328,7 +323,7 @@ void cBankMonitor::BANKMONITOR_DestroyAllWithPtr(void* Ptr)
 {
     for (int i = 0; i < 64; i++) {
         if (mBankMonitorInstance[i].mPtr == Ptr) {
-            cBankMonitorInstance_Reset(&mBankMonitorInstance[i]);
+            mBankMonitorInstance[i].Reset();
         }
     }
 }
@@ -348,7 +343,7 @@ INCLUDE_ASM("sound/bankmonitor", cBankMonitor_BANKMONITOR_GetHandle);
 cBankMonitorInstance* cBankMonitor::BANKMONITOR_GetHandle(int idx, int key)
 {
     for (int i = 0; i < 64; i++) {
-        if (cBankMonitorInstance_IsFree(&mBankMonitorInstance[i]) == 0
+        if (mBankMonitorInstance[i].IsFree() == 0
             && mBankMonitorInstance[i].mMonitorType == key
             && mBankMonitorInstance[i].mHandle == idx) {
             return &mBankMonitorInstance[i];
@@ -361,8 +356,6 @@ cBankMonitorInstance* cBankMonitor::BANKMONITOR_GetHandle(int idx, int key)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/bankmonitor", cBankMonitor_BANKMONITOR_StopHandle);
 #ifdef SKIP_ASM
-extern "C" void cBankMonitorInstance_Reset(void*);
-extern "C" void cBankMonitorInstance_Fade(void* voice, int a, int b, float v);
 
 /**
  * Stops the bank sound with a given handle and type, at once or with a fade.
@@ -375,12 +368,12 @@ extern "C" void cBankMonitorInstance_Fade(void* voice, int a, int b, float v);
  */
 void cBankMonitor::BANKMONITOR_StopHandle(int idx, int type, float FadeTime)
 {
-    void* voice = BANKMONITOR_GetHandle(idx, type);
+    cBankMonitorInstance* voice = BANKMONITOR_GetHandle(idx, type);
     if (voice != 0) {
         if (FadeTime != 0.0f) {
-            cBankMonitorInstance_Fade(voice, -1, 1, FadeTime);
+            voice->Fade(-1, 1, FadeTime);
         } else {
-            cBankMonitorInstance_Reset(voice);
+            voice->Reset();
         }
     }
 }
@@ -389,15 +382,13 @@ void cBankMonitor::BANKMONITOR_StopHandle(int idx, int type, float FadeTime)
 //100%
 INCLUDE_ASM("sound/bankmonitor", cBankMonitor_BANKMONITOR_StopBank);
 #ifdef SKIP_ASM
-extern "C" int cBankMonitorInstance_IsFree(void*);
-extern "C" void cBankMonitorInstance_Reset(void*);
 // PORT: same ABI as the unit's cBankMonitorInstance_Fade(void*, int, int, float); the float is
 // the 2nd parameter in the original, which orders the argument moves.
 // The host passes the arguments in the definition's order.
 #ifdef HOST
 static inline void cBankMonitorInstance_Fade_f(void* voice, float v, int a, int b)
 {
-    cBankMonitorInstance_Fade(voice, a, b, v);
+    ((cBankMonitorInstance*)voice)->Fade(a, b, v);
 }
 #else
 void cBankMonitorInstance_Fade_f(void* voice, float v, int a, int b) __asm__("cBankMonitorInstance_Fade");
@@ -415,14 +406,14 @@ void cBankMonitorInstance_Fade_f(void* voice, float v, int a, int b) __asm__("cB
 void cBankMonitor::BANKMONITOR_StopBank(int id, float FadeTime)
 {
     for (int i = 0; i < 64; i++) {
-        if (cBankMonitorInstance_IsFree(&mBankMonitorInstance[i]) == 0) {
+        if (mBankMonitorInstance[i].IsFree() == 0) {
             // PORT: pointer arithmetic through int
             cBankMonitorInstance* instance = (cBankMonitorInstance*)(i * 0xC0 + (int)mBankMonitorInstance);
             if (instance->mMonitorType == MONITOR_BANK && instance->mRestartInfo.bank.mBank == id) {
                 if (FadeTime != 0.0f) {
                     cBankMonitorInstance_Fade_f(instance, FadeTime, -1, 1);
                 } else {
-                    cBankMonitorInstance_Reset(instance);
+                    instance->Reset();
                 }
             }
         }
@@ -433,7 +424,6 @@ void cBankMonitor::BANKMONITOR_StopBank(int id, float FadeTime)
 //100%
 INCLUDE_ASM("sound/bankmonitor", cBankMonitor_BANKMONITOR_Active);
 #ifdef SKIP_ASM
-extern "C" int cBankMonitorInstance_IsFree(void*);
 
 
 /**
@@ -445,7 +435,7 @@ int cBankMonitor::BANKMONITOR_Active()
 {
     int count = 0;
     for (int i = 0; i < 64; i++) {
-        if (cBankMonitorInstance_IsFree(&mBankMonitorInstance[i]) == 0) {
+        if (mBankMonitorInstance[i].IsFree() == 0) {
             // PORT: pointer arithmetic through int
             cBankMonitorInstance* instance = (cBankMonitorInstance*)(i * 0xC0 + (int)mBankMonitorInstance);
             if (instance->mActive != 0) {
@@ -459,7 +449,6 @@ int cBankMonitor::BANKMONITOR_Active()
 //100%
 INCLUDE_ASM("sound/bankmonitor", cBankMonitor_BANKMONITOR_Used);
 #ifdef SKIP_ASM
-extern "C" int cBankMonitorInstance_IsFree(void*);
 
 /**
  * Counts the bank monitor's busy instances (of 64): those cBankMonitorInstance::IsFree reports in use.
@@ -470,7 +459,7 @@ int cBankMonitor::BANKMONITOR_Used()
 {
     int count = 0;
     for (int i = 0; i < 64; i++) {
-        if (cBankMonitorInstance_IsFree(&mBankMonitorInstance[i]) == 0) {
+        if (mBankMonitorInstance[i].IsFree() == 0) {
             count++;
         }
     }
@@ -619,7 +608,7 @@ INCLUDE_ASM("sound/bankmonitor", cMonitorInstance_Enable__FPv);
  */
 void cMonitorInstance::Enable()
 {
-    ((cMonitorInstance*)this)->mEnabled = 1;
+    this->mEnabled = 1;
 }
 #endif
 
@@ -2842,8 +2831,6 @@ extern "C" void* BIG_locate(void* big, char* name);
 extern "C" int BIG_count(void* big);
 extern "C" void SPCH_registerBank(void* h, int a);
 char* BIG_locateentryz_2AFD40(void* big, char* name, int index, int* offset, int* size) __asm__("BIG_locateentryz");
-extern "C" void cSpeechInstance_AddBank_l(cSpeechInstance* self, const char* bankPath, const char* shortName, void* headerData)
-    __asm__("cSpeechInstance_AddBank");
 
 /**
  * Loads one speech event file set for a cSpeechInstance: a headers .big with its banks, or a plain events file.
@@ -2913,7 +2900,7 @@ bool cSpeechInstance::LoadEventFile(int isHeaders, char* name, int instIndex, in
                 int j = len - 4;
                 while (path[j] != '\\' && j >= 0)
                     j--;
-                cSpeechInstance_AddBank_l(this, path, path + j + 1, entryData);
+                AddBank(path, path + j + 1, entryData);
             }
         }
     } else {
@@ -2934,11 +2921,7 @@ INCLUDE_ASM("sound/bankmonitor", cSpeechInstance_ReadConfig);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" void __10FileParserPCci(void* parser, void* src, int n);
 extern "C" void _$_10FileParser(void* parser, int flags);
-extern "C" void FileParser_SkipSectionNames(void* parser);
 extern "C" int FileParser_FindPartialSection(void* parser, int file);
-extern "C" char* FileParser_GetName(void* parser);
-extern "C" int FileParser_IsEOF(void* parser);
-extern "C" int FileParser_AssignString(void* parser, const char* key, char* out);
 extern "C" int strcasecmp(const char* a, const char* b);
 extern void* cSpeechInstance_configFilePath;
 extern "C" void cSpeechInstance_AddBank(cSpeechInstance* self, const char* bankPath, const char* shortName, void* headerData);
@@ -2966,18 +2949,18 @@ void cSpeechInstance::ReadConfig(int instanceIndex, int section, int loadLangHea
     __10FileParserPCci(parser, cSpeechInstance_configFilePath, 0x100);
     if (FileParser_FindPartialSection(parser, section) != 0)
     {
-        FileParser_SkipSectionNames(parser);
-        while (FileParser_IsEOF(parser) == 0)
+        ((FileParser*)parser)->SkipSectionNames();
+        while (((FileParser*)parser)->IsEOF() == 0)
         {
-            char* key = FileParser_GetName(parser);
+            char* key = ((FileParser*)parser)->GetName();
             if (strcasecmp("BIGFILE", key) == 0)
             {
-                FileParser_AssignString(parser, "BIGFILE", bigFileName);
+                ((FileParser*)parser)->AssignString("BIGFILE", bigFileName);
                 cSpeechSys_instance->STREAM_SetBigFile(mStreamId, bigFileName);
             }
             if (strcasecmp("BASEPATH", key) == 0)
             {
-                FileParser_AssignString(parser, "BASEPATH", mBasePath);
+                ((FileParser*)parser)->AssignString("BASEPATH", mBasePath);
                 sprintf(value, "%sheaders.big", mBasePath);
                 if (LoadEventFile(1, value, instanceIndex, section) == 0)
                     break;
@@ -2990,7 +2973,7 @@ void cSpeechInstance::ReadConfig(int instanceIndex, int section, int loadLangHea
             }
             if (strcasecmp("BANK", key) == 0)
             {
-                FileParser_AssignString(parser, "BANK", value);
+                ((FileParser*)parser)->AssignString("BANK", value);
                 sprintf(path, "%s%s", mBasePath, name);
                 AddBank(path, name, 0);
             }
@@ -3003,9 +2986,6 @@ void cSpeechInstance::ReadConfig(int instanceIndex, int section, int loadLangHea
 //100%
 INCLUDE_ASM("sound/bankmonitor", cSpeechInstance_CanTakeSpeech);
 #ifdef SKIP_ASM
-extern "C" int cStreamSys_STREAM_Requests(void* self, int i);
-extern "C" float cStreamSys_STREAM_TimeRemaining(void* self, int i);
-extern "C" int cStreamSys_STREAM_Playing(void* self, int i);
 
 /**
  * Returns whether a speech instance's stream can take a new speech: idle, or playing with under 500 left.
@@ -3116,7 +3096,6 @@ INCLUDE_ASM("sound/bankmonitor", cSpeechInstance_PlayEvent);
 // A bank list (cSpeechInstance::cSpeechInstance ctor / cSpeechInstance::~cSpeechInstance dtor): its voices and up to 500 loaded streams.
 extern "C" int cSpeechSys_ApplyRequest_c(void* sys, int a, int b) __asm__("cSpeechSys_ApplyRequest");
 extern "C" int SPCH_GetBankLanguage(const char* name);
-extern "C" void cStreamSys_STREAM_SetVolControl(void* self, int i, float* val);
 
 
 // A speech driver event (names ours, from use): cSpeechInstance_PlayEvent matches bankId against its banks' driver ids, passes
@@ -3199,7 +3178,7 @@ extern "C" int cSpeechInstance_PlayEvent_impl(cSpeechInstance* self, sBmArgs_04D
         float* w = speechBase->UpdateSpeechVolume(self->mIndex, volumeId, self->mUserInfo);
         if (w != 0) {
             cStreamSys& speechStreams = *cSpeechSys_instance;
-            cStreamSys_STREAM_SetVolControl(&speechStreams, self->mStreamId, w);
+            speechStreams.STREAM_SetVolControl(self->mStreamId, w);
         }
         cSpeechSys* speechSystem = cSpeechSys_instance;
         return speechSystem->PlayPositional(self->mStreamId, buf, speechEvent->fileOffset, self->mPosition,
@@ -3424,9 +3403,9 @@ extern "C" void cSpeechSys_AgeRequests(cSpeechSys*);
 void cSpeechSys::Update()
 {
     for (int i = 0; i < 2; i++) {
-        void* instance = mSpeechInstance[i];
+        cSpeechInstance* instance = mSpeechInstance[i];
         if (instance != 0) {
-            ((cSpeechInstance*)instance)->Update(i);
+            instance->Update(i);
         }
     }
     AgeRequests();
@@ -3438,7 +3417,6 @@ INCLUDE_ASM("sound/bankmonitor", SPCH_Init);
 #ifdef SKIP_ASM
 extern "C" int SPCH_getBufferSize(int a, int b, int c);
 // cSoundSys::SndRand() is a member function: this caller passes the shared cSoundSys as its this pointer.
-int cSoundSys_SndRand_a(cSoundSys* soundSys) __asm__("cSoundSys_SndRand");
 extern "C" void bxLogPrint(const char* fmt, ...);
 extern "C" void SPCH_initDriver(void* fn, int seed, int buf);
 extern "C" int SPCH_getTableListSize(int n);
@@ -3462,7 +3440,7 @@ extern "C" void SPCH_Init(cSpeechSys* self)
 {
     int buf = SPCH_getBufferSize(22050, 0x10, 1);
     cSoundSys& soundSys = *self;
-    int seed = cSoundSys_SndRand_a(&soundSys);
+    int seed = soundSys.SndRand();
     bxLogPrint(str_SPCH_Init_rNum_pct_d, seed);
     SPCH_initDriver((void*)SPCH_StartSpeechCallback, seed, buf);
     int n = SPCH_getTableListSize(500);
@@ -3510,9 +3488,9 @@ INCLUDE_ASM("sound/bankmonitor", cSpeechSys_CanTakeSpeech);
  */
 int cSpeechSys::CanTakeSpeech(int i)
 {
-    void* instance = mSpeechInstance[i];
+    cSpeechInstance* instance = mSpeechInstance[i];
     if (instance != 0) {
-        return ((cSpeechInstance*)instance)->CanTakeSpeech();
+        return instance->CanTakeSpeech();
     }
     return 0;
 }
@@ -3551,9 +3529,9 @@ INCLUDE_ASM("sound/bankmonitor", cSpeechSys_ReloadInstanceConfig);
  */
 void cSpeechSys::ReloadInstanceConfig(int i, int section)
 {
-    void* instance = mSpeechInstance[i];
+    cSpeechInstance* instance = mSpeechInstance[i];
     if (instance != 0) {
-        ((cSpeechInstance*)instance)->ReadConfig(i, section, 0);
+        instance->ReadConfig(i, section, 0);
     }
 }
 #endif
@@ -3621,9 +3599,9 @@ INCLUDE_ASM("sound/bankmonitor", cSpeechSys_SetHoldTime);
  */
 void cSpeechSys::SetHoldTime(int i, int holdValue)
 {
-    void* instance = mSpeechInstance[i];
+    cSpeechInstance* instance = mSpeechInstance[i];
     if (instance != 0) {
-        ((cSpeechInstance*)instance)->SetHoldTime(holdValue);
+        instance->SetHoldTime(holdValue);
     }
 }
 #endif
@@ -3703,9 +3681,9 @@ INCLUDE_ASM("sound/bankmonitor", cSpeechSys_PurgeInstance);
  */
 void cSpeechSys::PurgeInstance(int i)
 {
-    void* instance = mSpeechInstance[i];
+    cSpeechInstance* instance = mSpeechInstance[i];
     if (instance != 0) {
-        ((cSpeechInstance*)instance)->Purge();
+        instance->Purge();
     }
 }
 #endif
@@ -3767,9 +3745,6 @@ int cSpeechSys::ReleaseHoldCallback(cMonitorInstance* msg)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/bankmonitor", cSpeechSys_ApplyVolumeCallback);
 #ifdef SKIP_ASM
-extern "C" int cStreamSys_STREAM_GetCurrActiveSampleHandle(void* self, int i);
-extern "C" void cStreamSys_STREAM_SetVolControl(void* self, int i, float* val);
-extern "C" int cSpeechSys_ReleaseHoldCallback_pp(void* self, void* msg) __asm__("cSpeechSys_ReleaseHoldCallback");
 
 /**
  * Monitor callback after a speech started on a busy stream: applies its volume once the speech is current.
@@ -3787,7 +3762,7 @@ int cSpeechSys::ApplyVolumeCallback(cMonitorInstance* msg)
 {
     cSpeechInstance* ent = (cSpeechInstance*)msg->mPtr;
     int channel = cSpeechSys_instance->GetStreamId(ent->mIndex);
-    if (cStreamSys_STREAM_GetCurrActiveSampleHandle(static_cast<cStreamSys*>(this), channel) != msg->mData1) {
+    if (STREAM_GetCurrActiveSampleHandle(channel) != msg->mData1) {
         cBankMonitor& speechMonitor = *cSpeechSys_instance;
         speechMonitor.MONITOR_Create(200, &cSpeechSys::PollStreamCallback, msg->mPtr, msg->mData1, msg->mData2, 0, 0);
         return 1;
@@ -3796,16 +3771,15 @@ int cSpeechSys::ApplyVolumeCallback(cMonitorInstance* msg)
     if (slot != -1) {
         float* speechVolume = UpdateSpeechVolume(ent->mIndex, slot, ent->mUserInfo);
         if (speechVolume != 0) {
-            cStreamSys_STREAM_SetVolControl(static_cast<cStreamSys*>(this), ent->mStreamId, speechVolume);
+            STREAM_SetVolControl(ent->mStreamId, speechVolume);
         }
     }
-    return cSpeechSys_ReleaseHoldCallback_pp(this, msg);
+    return ReleaseHoldCallback(msg);
 }
 #endif
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/bankmonitor", cSpeechSys_PollStreamCallback);
 #ifdef SKIP_ASM
-extern "C" int cStreamSys_STREAM_GetCurrActiveSampleHandle(void* self, int i);
 
 /**
  * Monitor callback polling a busy speech stream until the queued speech can be handled by cSpeechSys_ApplyVolumeCallback.
@@ -3822,16 +3796,16 @@ extern "C" int cStreamSys_STREAM_GetCurrActiveSampleHandle(void* self, int i);
 int cSpeechSys::PollStreamCallback(cMonitorInstance* msg)
 {
     cSpeechInstance* ent = (cSpeechInstance*)((char*)msg->mPtr);
-    if (cStreamSys_STREAM_Requests(static_cast<cStreamSys*>(this), ent->mStreamId) - 1 > 0) {
-        if (cStreamSys_STREAM_Playing(static_cast<cStreamSys*>(this), ent->mStreamId) != 0) {
-            float remainingMs = cStreamSys_STREAM_TimeRemaining(static_cast<cStreamSys*>(this), ent->mStreamId);
+    if (STREAM_Requests(ent->mStreamId) - 1 > 0) {
+        if (STREAM_Playing(ent->mStreamId) != 0) {
+            float remainingMs = STREAM_TimeRemaining(ent->mStreamId);
             cBankMonitor& speechMonitor = *cSpeechSys_instance;
             speechMonitor.MONITOR_Create((int)remainingMs, &cSpeechSys::ApplyVolumeCallback, ent, msg->mData1,
                                          msg->mData2, 0, 0);
             return 1;
         }
         int channel = cSpeechSys_instance->GetStreamId(ent->mIndex);
-        if (cStreamSys_STREAM_GetCurrActiveSampleHandle(static_cast<cStreamSys*>(this), channel) != msg->mData1) {
+        if (STREAM_GetCurrActiveSampleHandle(channel) != msg->mData1) {
             return 0;
         }
         return ApplyVolumeCallback(msg);
@@ -4071,7 +4045,6 @@ int cSpeechSys::StartNextSpeech(int channel)
 //100%
 INCLUDE_ASM("sound/bankmonitor", cMusicSys_OpenStream);
 #ifdef SKIP_ASM
-extern "C" void cStreamSys_STREAM_CreateInstance1(void* self, int idx, int heap, char* mem, int size, int n, int m);
 
 /**
  * Opens cStreamSys stream 2 with the given play options and memory; returns cStreamSys_STREAM_GetHandle's value for it.
@@ -4122,7 +4095,7 @@ int cMusicSys::OpenStream(SNDPLAYOPTS* entry, int n, int maxChunks, char* mem, i
         *level = *entry;
     }
     cStreamSys& musicStreams = *gMusicSys;
-    cStreamSys_STREAM_CreateInstance1(&musicStreams, 2, 0, mem, size, n, maxChunks);
+    musicStreams.STREAM_CreateInstance1(2, 0, mem, size, n, maxChunks);
     gMusicSys->mInst--;
     return gMusicSys->STREAM_GetHandle(2);
 }
@@ -4684,8 +4657,6 @@ int cSongInstance::GetStreamHandle()
 //100%
 INCLUDE_ASM("sound/bankmonitor", cSongInstance_GetRandomLoopBank);
 #ifdef SKIP_ASM
-// PORT: cSoundSys_SndRand is defined () but this caller passes the monitor.
-unsigned int cSoundSys_SndRand_p(void* p) __asm__("cSoundSys_SndRand");
 
 /**
  * Returns a random loop-bank index for the song: cSoundSys_SndRand() modulo its config's mNumBankData.
@@ -4696,7 +4667,7 @@ unsigned int cSoundSys_SndRand_p(void* p) __asm__("cSoundSys_SndRand");
  */
 int cSongInstance::GetRandomLoopBank()
 {
-    return cSoundSys_SndRand_p(SoundSys) % (unsigned int)mpConfig->mNumBankData;
+    return SoundSys->SndRand() % (unsigned int)mpConfig->mNumBankData;
 }
 #endif
 
@@ -4713,7 +4684,7 @@ INCLUDE_ASM("sound/bankmonitor", cSongInstance_GetRandomPhraseStart);
 int cSongInstance::GetRandomPhraseStart()
 {
     cSongConfiguration* config;
-    unsigned int randVal = cSoundSys_SndRand_p(SoundSys);
+    unsigned int randVal = SoundSys->SndRand();
     config = mpConfig;
     return (randVal % (unsigned int)(config->mPhrasesPerBank - 1)) * config->mPhraseAlign;
 }
@@ -4751,8 +4722,8 @@ extern "C" int SNDSTRM_status(int h, void* out);
  */
 int cSongInstance::GetStreamStatus(void* out)
 {
-    return ((cSongInstance*)this)->GetStreamHandle() < 0 ? -1 : SNDSTRM_status(
-            ((cSongInstance*)this)->GetStreamHandle(), out);
+    return this->GetStreamHandle() < 0 ? -1 : SNDSTRM_status(
+            this->GetStreamHandle(), out);
 }
 #endif
 
@@ -4779,7 +4750,7 @@ struct sBmInfo {
 void cSongInstance::GetRequestStatus(void* requestStatus)
 {
     sBmInfo info;
-    cSongInstance_GetStreamStatus(this, &info);
+    GetStreamStatus(&info);
     SNDSTRM_requeststatus(info.handle, requestStatus);
 }
 #endif
@@ -4906,7 +4877,6 @@ int cSongInstance::GetCurrentBeat()
 //100%
 INCLUDE_ASM("sound/bankmonitor", cSongInstance_IsLoopBankReady);
 #ifdef SKIP_ASM
-extern "C" int cBankManager_BANK_Handle(void*, int);
 extern "C" int SNDbankinuse(int);
 
 /**
@@ -4926,7 +4896,7 @@ bool cSongInstance::IsLoopBankReady(cBankManager* other)
         SNDSYS_entercritical();
         bool notReady = other->mBank[slot].mBankStatus != USED;
         if (!notReady) {
-            ok = SNDbankinuse(cBankManager_BANK_Handle(other, slot)) == true;
+            ok = SNDbankinuse(other->BANK_Handle(slot)) == true;
         }
         SNDSYS_leavecritical();
         if (ok == 0) {
@@ -5030,10 +5000,6 @@ extern const sSndVtbl7 cMusicSys_cBankManager_vtbl_v __asm__("cMusicSys_cBankMan
 extern void* cMusicSys_musicInfPath;
 extern char str_BPM[];
 extern "C" void* FileParser_FileParser_p(void* parser, void* src, int n) __asm__("__10FileParserPCci");
-extern "C" int FileParser_FindSection(void* parser, const char* name);
-extern "C" char* FileParser_FindNextSection(void* parser);
-extern "C" int FileParser_AssignInt(void* parser, const char* key, int* out);
-extern "C" int FileParser_AssignFloat(void* parser, const char* key, float* out);
 
 #if RETAIL_VTABLES
 struct sLoc28C0 {
@@ -5137,17 +5103,17 @@ extern "C" char* cMusicSys_cMusicSys(cMusicSys* self, int inchrg, int maxBanks, 
     sLoc28C0 musicInf;
     FileParser_FileParser_p(musicInf.parser, cMusicSys_musicInfPath, 0x100);
     *(int*)(musicInf.parser + 8) = *(int*)(musicInf.parser + 4);
-    if (FileParser_FindSection(musicInf.parser, "GLOBAL") != 0) {
-        while (FileParser_IsEOF(musicInf.parser) == 0) {
-            FileParser_GetName(musicInf.parser);
-            FileParser_AssignString(musicInf.parser, "BASEPATH", self->mBasePath);
+    if (((FileParser*)musicInf.parser)->FindSection("GLOBAL") != 0) {
+        while (((FileParser*)musicInf.parser)->IsEOF() == 0) {
+            ((FileParser*)musicInf.parser)->GetName();
+            ((FileParser*)musicInf.parser)->AssignString("BASEPATH", self->mBasePath);
         }
     }
     *(int*)(musicInf.parser + 8) = *(int*)(musicInf.parser + 4);
     self->mNumSongs = 0;
     self->mNumFESongs = 0;
     while (self->mNumSongs < 0x40) {
-        char* tok = FileParser_FindNextSection(musicInf.parser);
+        char* tok = ((FileParser*)musicInf.parser)->FindNextSection();
         if (tok == 0)
             break;
         if (strcasecmp(tok, "GLOBAL") == 0)
@@ -5160,83 +5126,83 @@ extern "C" char* cMusicSys_cMusicSys(cMusicSys* self, int inchrg, int maxBanks, 
         strcpy(self->mSongName[self->mNumSongs], tok);
         cSongConfiguration* songConfig = new ("cSongConfiguration", 0, 0) cSongConfiguration;
         self->mSongConfig[self->mNumSongs] = songConfig;
-        while (FileParser_IsEOF(musicInf.parser) == 0) {
-            char* key = FileParser_GetName(musicInf.parser);
+        while (((FileParser*)musicInf.parser)->IsEOF() == 0) {
+            char* key = ((FileParser*)musicInf.parser)->GetName();
             if (strcasecmp(key, "TITLE") == 0) {
-                FileParser_AssignString(musicInf.parser, "TITLE", self->mDisplaySongName[self->mNumSongs]);
+                ((FileParser*)musicInf.parser)->AssignString("TITLE", self->mDisplaySongName[self->mNumSongs]);
             } else if (strcasecmp(key, "ARTIST") == 0) {
-                FileParser_AssignString(musicInf.parser, "ARTIST", self->mDisplaySongArtist[self->mNumSongs]);
+                ((FileParser*)musicInf.parser)->AssignString("ARTIST", self->mDisplaySongArtist[self->mNumSongs]);
             } else if (strcasecmp(key, "ALBUM") == 0) {
-                FileParser_AssignString(musicInf.parser, "ALBUM", self->mDisplaySongAlbum[self->mNumSongs]);
+                ((FileParser*)musicInf.parser)->AssignString("ALBUM", self->mDisplaySongAlbum[self->mNumSongs]);
             } else if (strcasecmp(key, "ADDTOFE") == 0) {
-                FileParser_AssignInt(musicInf.parser, "ADDTOFE", &musicInf.iA);
+                ((FileParser*)musicInf.parser)->AssignInt("ADDTOFE", &musicInf.iA);
                 if (musicInf.iA == true)
                     self->mNumFESongs += 1;
             } else if (strcasecmp(key, "CATEGORY") == 0) {
-                FileParser_AssignInt(musicInf.parser, "CATEGORY", &musicInf.iB);
+                ((FileParser*)musicInf.parser)->AssignInt("CATEGORY", &musicInf.iB);
                 if (musicInf.iB < 5)
                     (self)->mCategory[(self)->mNumSongs][musicInf.iB] = 1;
             } else if (strcasecmp(key, "PATHDATA") == 0) {
-                FileParser_AssignString(musicInf.parser, "PATHDATA", musicInf.buf);
+                ((FileParser*)musicInf.parser)->AssignString("PATHDATA", musicInf.buf);
                 strcpy(self->mSongConfig[self->mNumSongs]->mPathData, musicInf.buf);
             } else if (strcasecmp(key, "MUSDATA") == 0) {
-                FileParser_AssignString(musicInf.parser, "MUSDATA", musicInf.buf);
+                ((FileParser*)musicInf.parser)->AssignString("MUSDATA", musicInf.buf);
                 strcpy(self->mSongConfig[self->mNumSongs]->mMusData, musicInf.buf);
             } else if (strcasecmp(key, "LOOPDATA") == 0) {
-                FileParser_AssignString(musicInf.parser, "LOOPDATA", musicInf.buf);
+                ((FileParser*)musicInf.parser)->AssignString("LOOPDATA", musicInf.buf);
                 strcpy(self->mSongConfig[self->mNumSongs]->mBankData[self->mSongConfig[self->mNumSongs]->mNumBankData],
                        musicInf.buf);
                 self->mSongConfig[self->mNumSongs]->mNumBankData++;
             } else if (strcasecmp(key, "BeatsPerMeasure") == 0) {
-                FileParser_AssignInt(musicInf.parser, "BeatsPerMeasure", &musicInf.iC);
+                ((FileParser*)musicInf.parser)->AssignInt("BeatsPerMeasure", &musicInf.iC);
                 self->mSongConfig[self->mNumSongs]->mBeatsPerMeasure = musicInf.iC;
             } else if (strcasecmp(key, "MeasuresPerBar") == 0) {
-                FileParser_AssignInt(musicInf.parser, "MeasuresPerBar", &musicInf.iC);
+                ((FileParser*)musicInf.parser)->AssignInt("MeasuresPerBar", &musicInf.iC);
                 self->mSongConfig[self->mNumSongs]->mMeasuresPerBar = musicInf.iC;
             } else if (strcasecmp(key, "PhrasesPerBank") == 0) {
-                FileParser_AssignInt(musicInf.parser, "PhrasesPerBank", &musicInf.iC);
+                ((FileParser*)musicInf.parser)->AssignInt("PhrasesPerBank", &musicInf.iC);
                 self->mSongConfig[self->mNumSongs]->mPhrasesPerBank = musicInf.iC;
             } else if (strcasecmp(key, "BeatsPerPhrase") == 0) {
-                FileParser_AssignInt(musicInf.parser, "BeatsPerPhrase", &musicInf.iC);
+                ((FileParser*)musicInf.parser)->AssignInt("BeatsPerPhrase", &musicInf.iC);
                 self->mSongConfig[self->mNumSongs]->mBeatsPerPhrase = musicInf.iC;
             } else if (strcasecmp(key, "PhraseAlign") == 0) {
-                FileParser_AssignInt(musicInf.parser, "PhraseAlign", &musicInf.iC);
+                ((FileParser*)musicInf.parser)->AssignInt("PhraseAlign", &musicInf.iC);
                 self->mSongConfig[self->mNumSongs]->mPhraseAlign = musicInf.iC;
             } else if (strcasecmp(key, "DelayCount") == 0) {
-                FileParser_AssignInt(musicInf.parser, "DelayCount", &musicInf.iC);
+                ((FileParser*)musicInf.parser)->AssignInt("DelayCount", &musicInf.iC);
                 self->mSongConfig[self->mNumSongs]->mDelayCount = musicInf.iC;
             } else if (strcasecmp(key, "DelayFeedback") == 0) {
-                FileParser_AssignInt(musicInf.parser, "DelayFeedback", &musicInf.iC);
+                ((FileParser*)musicInf.parser)->AssignInt("DelayFeedback", &musicInf.iC);
                 self->mSongConfig[self->mNumSongs]->mDelayFeedback = musicInf.iC;
             } else if (strcasecmp(key, "DelayTime") == 0) {
-                FileParser_AssignInt(musicInf.parser, "DelayTime", &musicInf.iC);
+                ((FileParser*)musicInf.parser)->AssignInt("DelayTime", &musicInf.iC);
                 self->mSongConfig[self->mNumSongs]->mDelayTime = musicInf.iC;
             } else if (strcasecmp(key, "DelayLevel") == 0) {
-                FileParser_AssignInt(musicInf.parser, "DelayLevel", &musicInf.iC);
+                ((FileParser*)musicInf.parser)->AssignInt("DelayLevel", &musicInf.iC);
                 self->mSongConfig[self->mNumSongs]->mDelayLevel = musicInf.iC;
             } else if (strcasecmp(key, "Pathlevel") == 0) {
-                FileParser_AssignInt(musicInf.parser, "Pathlevel", &musicInf.iC);
+                ((FileParser*)musicInf.parser)->AssignInt("Pathlevel", &musicInf.iC);
                 self->mSongConfig[self->mNumSongs]->mPathlevel = musicInf.iC;
             } else if (strcasecmp(key, "Asynclevel") == 0) {
-                FileParser_AssignInt(musicInf.parser, "Asynclevel", &musicInf.iC);
+                ((FileParser*)musicInf.parser)->AssignInt("Asynclevel", &musicInf.iC);
                 self->mSongConfig[self->mNumSongs]->mAsynclevel = musicInf.iC;
             } else if (strcasecmp(key, str_BPM) == 0) {
-                FileParser_AssignFloat(musicInf.parser, str_BPM, &musicInf.fD);
+                ((FileParser*)musicInf.parser)->AssignFloat(str_BPM, &musicInf.fD);
                 self->mSongConfig[self->mNumSongs]->mBPM = musicInf.fD;
             } else if (strcasecmp(key, "SEDVALUE") == 0) {
-                FileParser_AssignInt(musicInf.parser, "SEDVALUE", &musicInf.iC);
+                ((FileParser*)musicInf.parser)->AssignInt("SEDVALUE", &musicInf.iC);
                 self->mSongConfig[self->mNumSongs]->mSedValue = musicInf.iC;
             } else if (strcasecmp(key, "LOWPASS") == 0) {
-                FileParser_AssignInt(musicInf.parser, "LOWPASS", &musicInf.iC);
+                ((FileParser*)musicInf.parser)->AssignInt("LOWPASS", &musicInf.iC);
                 self->mSongConfig[self->mNumSongs]->mLowPass = musicInf.iC;
             } else if (strcasecmp(key, "DUCKTOLOOPS") == 0) {
-                FileParser_AssignInt(musicInf.parser, "DUCKTOLOOPS", &musicInf.iC);
+                ((FileParser*)musicInf.parser)->AssignInt("DUCKTOLOOPS", &musicInf.iC);
                 self->mSongConfig[self->mNumSongs]->mDuckToLoops = musicInf.iC;
             } else if (strcasecmp(key, "PREVIEW") == 0) {
-                FileParser_AssignInt(musicInf.parser, "PREVIEW", &musicInf.iC);
+                ((FileParser*)musicInf.parser)->AssignInt("PREVIEW", &musicInf.iC);
                 self->mSongConfig[self->mNumSongs]->mPreview = musicInf.iC;
             } else if (strcasecmp(key, "SONGBIG") == 0) {
-                FileParser_AssignInt(musicInf.parser, "SONGBIG", &musicInf.iC);
+                ((FileParser*)musicInf.parser)->AssignInt("SONGBIG", &musicInf.iC);
                 self->mSongConfig[self->mNumSongs]->mSongBig = musicInf.iC;
             }
         }
@@ -5555,15 +5521,15 @@ void cMusicSys::StartSong(const char* songName, int bankIndex, int syncLoad)
         mCurrentSongNum = idx;
         name = (int)songName;
         base = (int)static_cast<cBankMonitor*>(this);
-        mSongInstance = (cSongInstance*)cSongInstance_Create((int)mBasePath, name, (int)mSongConfig[idx],
-                                                            base, baseVol, (int)pf, bankIndex, syncLoad);
+        mSongInstance = (cSongInstance*)cSongInstance::Create((int)mBasePath, name, (int)mSongConfig[idx], base,
+                                                              baseVol, (int)pf, bankIndex, syncLoad);
     } else {
         int k = mCurrentSongNum;
         name = (int)mSongName[k];
         songConfig = (int)mSongConfig[k];
         base = (int)static_cast<cBankMonitor*>(this);
-        mSongInstance = (cSongInstance*)cSongInstance_Create((int)mBasePath, name, songConfig, base, baseVol,
-                                                            (int)pf, bankIndex, syncLoad);
+        mSongInstance = (cSongInstance*)cSongInstance::Create((int)mBasePath, name, songConfig, base, baseVol,
+                                                              (int)pf, bankIndex, syncLoad);
     }
     LoadRandomLoopBank();
     mMusicState = -1;
@@ -5580,9 +5546,9 @@ INCLUDE_ASM("sound/bankmonitor", cMusicSys_PauseSong);
  */
 void cMusicSys::PauseSong()
 {
-    void* curSong = mSongInstance;
+    cSongInstance* curSong = mSongInstance;
     if (curSong != 0) {
-        ((cSongInstance*)curSong)->Pause();
+        curSong->Pause();
     }
 }
 #endif
@@ -5595,9 +5561,9 @@ INCLUDE_ASM("sound/bankmonitor", cMusicSys_ResumeSong);
  */
 void cMusicSys::ResumeSong()
 {
-    void* curSong = mSongInstance;
+    cSongInstance* curSong = mSongInstance;
     if (curSong != 0) {
-        ((cSongInstance*)curSong)->Resume();
+        curSong->Resume();
     }
 }
 #endif
@@ -5606,8 +5572,6 @@ void cMusicSys::ResumeSong()
 INCLUDE_ASM("sound/bankmonitor", cMusicSys_StopSong);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void cAsyncSys_ASYNCSYS_Cancel(void* self, int i);
-extern "C" void cBankManager_BANK_UnLoad(void* self, int i);
 
 /**
  * Stops the current song: cancels its callbacks, unloads its overlay bank and destroys it.
@@ -5623,8 +5587,8 @@ void cMusicSys::StopSong()
     static_cast<cBankMonitor*>(this)->MONITOR_DestroyAll1((tMonitorCallback)&cMusicSys::OverlayBeatCallback);
     static_cast<cBankMonitor*>(this)->MONITOR_DestroyAll1((tMonitorCallback)&cMusicSys::CheckLoopBankCallback);
     if (mSongInstance != 0) {
-        cAsyncSys_ASYNCSYS_Cancel(static_cast<cBankManager*>(this), mSongInstance->mBankIndex);
-        cBankManager_BANK_UnLoad(static_cast<cBankManager*>(this), mSongInstance->mBankIndex);
+        ASYNCSYS_Cancel(mSongInstance->mBankIndex);
+        BANK_UnLoad(mSongInstance->mBankIndex);
     }
     ResumeSong();
     mSongPlaying = 0;
@@ -5644,9 +5608,9 @@ INCLUDE_ASM("sound/bankmonitor", cMusicSys_SendMusicEvent);
 void cMusicSys::SendMusicEvent(int musicEvent)
 {
     if (mSongPlaying != 0) {
-        void* curSong = mSongInstance;
+        cSongInstance* curSong = mSongInstance;
         if (curSong != 0) {
-            ((cSongInstance*)curSong)->SendMusicEvent(musicEvent, 0);
+            curSong->SendMusicEvent(musicEvent, 0);
         }
     }
 }
@@ -5762,9 +5726,9 @@ INCLUDE_ASM("sound/bankmonitor", cMusicSys_SetLowPass);
 void cMusicSys::SetLowPass(int cutoff)
 {
     if (mSongPlaying != 0) {
-        void* curSong = mSongInstance;
+        cSongInstance* curSong = mSongInstance;
         if (curSong != 0) {
-            ((cSongInstance*)curSong)->SetLowPass(cutoff);
+            curSong->SetLowPass(cutoff);
         }
     }
 }
@@ -5781,9 +5745,9 @@ INCLUDE_ASM("sound/bankmonitor", cMusicSys_SetOverlayLevel);
 void cMusicSys::SetOverlayLevel(signed char levelPercent)
 {
     if (mSongPlaying != 0) {
-        void* curSong = mSongInstance;
+        cSongInstance* curSong = mSongInstance;
         if (curSong != 0) {
-            ((cSongInstance*)curSong)->SetOverlayLevel(levelPercent);
+            curSong->SetOverlayLevel(levelPercent);
         }
     }
 }
@@ -5800,9 +5764,9 @@ INCLUDE_ASM("sound/bankmonitor", cMusicSys_FadeOut);
 void cMusicSys::FadeOut(float fadeTime)
 {
     if (mSongPlaying != 0) {
-        void* curSong = mSongInstance;
+        cSongInstance* curSong = mSongInstance;
         if (curSong != 0) {
-            ((cSongInstance*)curSong)->FadeOut(fadeTime);
+            curSong->FadeOut(fadeTime);
         }
     }
 }
@@ -6139,11 +6103,11 @@ extern "C" void cMusicSys_StartOverlay(void*);
  */
 void cMusicSys::UpdateSong()
 {
-    void* curSong = mSongInstance;
+    cSongInstance* curSong = mSongInstance;
     if (curSong != 0) {
-        ((cSongInstance*)curSong)->Update(0);
+        curSong->Update(0);
         if (mSongInstance->mOverlayRequested != 0) {
-            cMusicSys_StartOverlay(this);
+            StartOverlay();
         }
     }
 }
@@ -6153,7 +6117,6 @@ void cMusicSys::UpdateSong()
 INCLUDE_ASM("sound/bankmonitor", cMusicSys_LoadRandomLoopBank);
 #ifdef SKIP_ASM
 extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern "C" void cBankManager_BANK_AsyncLoad(void* self, int i, void* id, int a3);
 
 
 /**
@@ -6172,7 +6135,7 @@ void cMusicSys::LoadRandomLoopBank()
             int n = songInstance->GetRandomLoopBank();
             cSongInstance* currentSong = mSongInstance;
             sprintf(buf, "%s%s", currentSong->mPath, currentSong->mpConfig->mBankData[n]);
-            cBankManager_BANK_AsyncLoad(static_cast<cBankManager*>(this), bank, buf, 0x100);
+            BANK_AsyncLoad(bank, buf, 0x100);
             mSongInstance->mLoopBankState = 1;
         }
     }
@@ -6398,7 +6361,6 @@ bool cMusicSys::WaitLoopBankCallback()
 //100%
 INCLUDE_ASM("sound/bankmonitor", cMusicSys_CheckLoopBankCallback);
 #ifdef SKIP_ASM
-extern "C" int cBankManager_BANK_Handle(void*, int);
 extern "C" int SNDbankinuse(int);
 
 /**
@@ -6416,7 +6378,7 @@ bool cMusicSys::CheckLoopBankCallback()
     SNDSYS_entercritical();
     bool notReady = other.mBank[slot].mBankStatus != USED;
     if (!notReady) {
-        ok = SNDbankinuse(cBankManager_BANK_Handle(&other, slot)) == true;
+        ok = SNDbankinuse(other.BANK_Handle(slot)) == true;
     }
     SNDSYS_leavecritical();
     if (ok == 0) {
@@ -6430,7 +6392,6 @@ bool cMusicSys::CheckLoopBankCallback()
 //100%
 INCLUDE_ASM("sound/bankmonitor", cSongInstance_GetDuckToLoops__FPv);
 #ifdef SKIP_ASM
-int cSongInstance_GetDuckToLoops(void* vself) __asm__("cSongInstance_GetDuckToLoops__FPv");
 
 /**
  * Returns a song's mDuckToLoops (from its cSongConfiguration).
@@ -6454,9 +6415,9 @@ INCLUDE_ASM("sound/bankmonitor", cMusicSys_GetDuckToLoops);
 int cMusicSys::GetDuckToLoops()
 {
     if (mSongPlaying != 0) {
-        void* curSong = mSongInstance;
+        cSongInstance* curSong = mSongInstance;
         if (curSong != 0) {
-            return cSongInstance_GetDuckToLoops(curSong);
+            return curSong->GetDuckToLoops();
         }
     }
     return 1;

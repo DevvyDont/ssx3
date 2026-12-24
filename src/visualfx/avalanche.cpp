@@ -20,6 +20,9 @@
 #include "main/gameviewman.h"
 #include "camera/camera.h"
 #include "placementnew.h"
+#include "be/be.h"
+#include "be/beintnewrace.h"
+#include "visualfx/renderstateman.h"
 
 #if !RETAIL_VTABLES
 // The 64 active avalanche nodes (cAvalanche_m_activeNodes) in host storage. tActiveAvalancheNode has its own host
@@ -535,7 +538,6 @@ extern "C" t4VectorCtor cAvalanche_getColour(tInstanceRecord* inst)
 INCLUDE_ASM("visualfx/avalanche", _$_10cAvalanche);
 #ifdef SKIP_ASM
 extern tActiveAvalancheNode cAvalanche_m_activeNodes[64];
-extern "C" void cDynamicColourEmitter_purge(void* p, int flags);
 
 /**
  * Destroys the avalanche effect: resets it and purges the 64 active nodes' colour emitters (m_emitter); the inline
@@ -546,7 +548,7 @@ cAvalanche::~cAvalanche()
     reset();
     int i;
     for (i = 0; i < 64; i++) {
-        cDynamicColourEmitter_purge(&cAvalanche_m_activeNodes[i].m_emitter, 1);
+        cAvalanche_m_activeNodes[i].m_emitter.purge(1);
     }
 }
 #endif
@@ -782,10 +784,10 @@ bool tActiveAvalancheNode::update(float currTime)
         t4Vector* colour = &m_colour;
         if (nodeData->m_baseType != tAvalancheNode::kBase_Permanent && nodeData->m_hasEmitter != 0) {
             void* org = &t4vect_Zero_7CA8;
-            void* em = &m_emitter;
+            cDynamicColourEmitter* em = &m_emitter;
             m_emitter.m_emitter.Cr0.w = m_emitterAlphaScale;
             int alive = currTime < nodeData->m_life;
-            cDynamicColourEmitter_update(em, pos, org, colour, alive, 1.0f / 60.0f);
+            em->update(pos, (t4Vector*)org, colour, alive, 1.0f / 60.0f);
         }
         return true;
     }
@@ -798,7 +800,6 @@ bool tActiveAvalancheNode::update(float currTime)
 //100%
 INCLUDE_ASM("visualfx/avalanche", tActiveAvalancheNode_end);
 #ifdef SKIP_ASM
-extern "C" void cDynamicColourEmitter_reset(void* self);
 
 
 /**
@@ -821,7 +822,7 @@ void tActiveAvalancheNode::end(int force)
         }
         m_node->m_activeNode = 0;
         m_node = 0;
-        cDynamicColourEmitter_reset(&m_emitter);
+        m_emitter.reset();
     }
 }
 #endif
@@ -911,9 +912,7 @@ struct sAvFloatDef_7EF8 {
 extern sAvFloatDef_7EF8 tActiveAvalanche_update_data;
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cAnimObjectNode_cAnimObjectNode1(void* self, int a, int type, void* b, void* c);
-extern "C" bool tActiveAvalancheNode_update_7EF8(void* node, float t) __asm__("tActiveAvalancheNode_update");
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern "C" void tActiveAvalanche_end_7EF8(void* self) __asm__("tActiveAvalanche_end");
 void cSSXAudio_AvalancheGroundHit_7EF8(void* snd, const t4Vector& pos) __asm__("cSSXAudio_AvalancheGroundHit__FPv");
 
 static inline unsigned short soundFrame_7EF8(const tActiveAvalanche* a)
@@ -948,7 +947,7 @@ void tActiveAvalanche::update()
     m_currTime += cAvalanche_m_UpdateTimeStep;
     int i = 0;
     for (tActiveAvalancheNode* n = m_activeNodeList; n != 0; n = n->m_next, i++) {
-        bool ok = tActiveAvalancheNode_update_7EF8(n, m_currTime);
+        bool ok = n->update(m_currTime);
         alive = ok | alive;
         if (!ok) {
             m_activeNodeArray[i] = 0;
@@ -976,7 +975,7 @@ void tActiveAvalanche::update()
         m_nextGroundCollision++;
     }
     if (!alive) {
-        tActiveAvalanche_end_7EF8(this);
+        end();
     }
 }
 #endif
@@ -986,7 +985,6 @@ INCLUDE_ASM("visualfx/avalanche", tActiveAvalanche_end);
 #ifdef SKIP_ASM
 void cMemMan_free(void*);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern "C" void cSSXAudio_Avalanche(void* self, int a1);
 
 /**
  * Stops an active avalanche and releases what it holds.
@@ -1008,7 +1006,7 @@ void tActiveAvalanche::end()
             n = (tActiveAvalancheNode*)n->m_next;
         }
         *(int*)this = 0;
-        cSSXAudio_Avalanche(cAudioInterface_bxAudio(), 0);
+        cAudioInterface_bxAudio()->Avalanche(0);
         cDangerMan* dangerMan = SSXApp->Game->AI->DangerMan;
         if (dangerMan->mNumActiveAvalanche != 0) {
             dangerMan->mNumActiveAvalanche = dangerMan->mNumActiveAvalanche - 1;
@@ -1091,11 +1089,6 @@ INCLUDE_ASM("visualfx/avalanche", cAvalanche_SaveData1);
 #ifdef SKIP_ASM
 extern tAvalanche* cAvalanche_m_avalancheList;
 extern int cAvalanche_m_Save;
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" int cBENewRaceInterface_getLocationID(void* iface);
-extern "C" char* cBENewRaceInterface_getLocationFile(void* iface, int i);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" int FILESYS_opensync(char* name, int mode, int prio, int* fd);
 extern "C" void FILESYS_closesync(int fd, int prio);
@@ -1120,9 +1113,9 @@ extern "C" void cAvalanche_SaveData1(int direct, char* name)
         return;
     }
     int off = 0;
-    void* iface = cBE_getInterface_Fv(cBE_getBE(), 0);
+    cBENewRaceInterface* iface = (cBENewRaceInterface*)cBE::getBE()->getInterface(0);
     char buf[0x100];
-    sprintf(buf, "%s.%s", cBENewRaceInterface_getLocationFile(iface, cBENewRaceInterface_getLocationID(iface)), name);
+    sprintf(buf, "%s.%s", (char*)iface->getLocationFile(iface->getLocationID()), name);
     int fd;
     if (FILESYS_opensync(buf, 38, 100, &fd)) {
         tAvalanche* avalanche;
@@ -1140,35 +1133,31 @@ extern "C" void cAvalanche_SaveData1(int direct, char* name)
             }
         }
         int magic = cAvalanche::kFileMagic;
-        cAvalanche_writeData(direct, fd, 0, (char*)&magic, 4, 1);
-        cAvalanche_writeData(direct, fd, 4, (char*)&off, 4, 1);
+        cAvalanche::writeData(direct, fd, 0, (char*)&magic, 4, 1);
+        cAvalanche::writeData(direct, fd, 4, (char*)&off, 4, 1);
         off = 8;
         for (avalanche = cAvalanche_m_avalancheList; avalanche != 0; avalanche = avalanche->m_next) {
             unsigned short header;
             for (tAvalancheNode* node = (avalanche->m_nodeList); node != 0; node = node->m_next) {
                 header = 48879;
-                off += cAvalanche_writeData(direct, fd, off, (char*)&header, 2, 1);
+                off += cAvalanche::writeData(direct, fd, off, (char*)&header, 2, 1);
                 header = (int)node->m_life * 10 + 0xC;
-                off += cAvalanche_writeData(direct, fd, off, (char*)&header, 2, 1);
-                off += cAvalanche_writeData(direct, fd, off, (char*)((float*)&node->m_start), 4, 3);
-                off += cAvalanche_writeData(1, fd, off, ((char*)node->m_history), 10, (int)node->m_life);
+                off += cAvalanche::writeData(direct, fd, off, (char*)&header, 2, 1);
+                off += cAvalanche::writeData(direct, fd, off, (char*)((float*)&node->m_start), 4, 3);
+                off += cAvalanche::writeData(1, fd, off, ((char*)node->m_history), 10, (int)node->m_life);
             }
             header = avalanche->m_numCollisions;
-            off += cAvalanche_writeData(direct, fd, off, (char*)&header, 2, 1);
+            off += cAvalanche::writeData(direct, fd, off, (char*)&header, 2, 1);
             header = avalanche->m_numGroundCollisions;
-            off += cAvalanche_writeData(direct, fd, off, (char*)&header, 2, 1);
+            off += cAvalanche::writeData(direct, fd, off, (char*)&header, 2, 1);
             int k;
             for (k = 0; k < avalanche->m_numCollisions; k++) {
-                off += cAvalanche_writeData(direct, fd, off, (char*)&avalanche->m_collisions[k].m_time,
-                                            4, 1);
-                off += cAvalanche_writeData(direct, fd, off,
-                                            (char*)&avalanche->m_collisions[k].m_inst->m_RID, 4, 1);
+                off += cAvalanche::writeData(direct, fd, off, (char*)&avalanche->m_collisions[k].m_time, 4, 1);
+                off += cAvalanche::writeData(direct, fd, off, (char*)&avalanche->m_collisions[k].m_inst->m_RID, 4, 1);
             }
             for (k = 0; k < avalanche->m_numGroundCollisions; k++) {
-                off += cAvalanche_writeData(direct, fd, off,
-                                            (char*)&avalanche->m_groundCollisions[k].m_nodeId, 2, 1);
-                off += cAvalanche_writeData(direct, fd, off,
-                                            (char*)&avalanche->m_groundCollisions[k].m_time, 2, 1);
+                off += cAvalanche::writeData(direct, fd, off, (char*)&avalanche->m_groundCollisions[k].m_nodeId, 2, 1);
+                off += cAvalanche::writeData(direct, fd, off, (char*)&avalanche->m_groundCollisions[k].m_time, 2, 1);
             }
         }
         FILESYS_closesync(fd, 100);
@@ -1199,14 +1188,14 @@ extern "C" void cAvalanche_resolveDataPointers(void);
  */
 void cAvalanche::LoadData()
 {
-    void* iface = cBE_getInterface_Fv(cBE_getBE(), 0);
+    cBENewRaceInterface* iface = (cBENewRaceInterface*)cBE::getBE()->getInterface(0);
     char buf[0x100];
-    sprintf(buf, "%s.%s", cBENewRaceInterface_getLocationFile(iface, cBENewRaceInterface_getLocationID(iface)), "sav");
+    sprintf(buf, "%s.%s", (char*)iface->getLocationFile(iface->getLocationID()), "sav");
     cAvalanche_m_resolved = 0;
     cAvalanche_m_badCookie = 1;
     int fd;
     if (FILESYS_opensync(buf, 1, 100, &fd)) {
-        cAvalanche_end();
+        cAvalanche::end();
         if (cAvalanche_m_filedata != 0 && cAvalanche_m_fileDataDeleteable != 0) {
             cMemMan_free(cAvalanche_m_filedata);
         }
@@ -1232,7 +1221,7 @@ void cAvalanche::LoadData()
         }
     }
     cAvalanche_m_Load = 0;
-    cAvalanche_resolveDataPointers();
+    cAvalanche::resolveDataPointers();
 }
 #endif
 
@@ -1269,13 +1258,13 @@ void cAvalanche::update()
 {
     if (cAvalanche_m_Enable != 0) {
         if (cAvalanche_m_Recalc != 0) {
-            cAvalanche_calculate();
+            cAvalanche::calculate();
             cAvalanche_m_Recalc = 0;
             cAvalanche_m_badCookie = 0;
         }
-        cAvalanche_resolveDataPointers();
+        cAvalanche::resolveDataPointers();
         if (cAvalanche_m_Trigger != 0) {
-            cAvalanche_triggerAvalanche(cAvalanche_m_AvalancheId);
+            cAvalanche::triggerAvalanche(cAvalanche_m_AvalancheId);
             if (cAvalanche_m_Trigger < 0) {
                 cAvalanche_m_Trigger = 0;
             }
@@ -1443,7 +1432,6 @@ void tActiveAvalancheNode::renderLines()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("visualfx/avalanche", tActiveAvalanche_render);
 #ifdef SKIP_ASM
-extern "C" void cDynamicColourEmitter_render(void* p, int a);
 extern int cAvalanche_m_RenderEmitters;
 extern int cAvalanche_m_RenderLines;
 
@@ -1477,7 +1465,7 @@ void tActiveAvalanche::render()
             if (i < cAvalanche_m_RenderLines)
                 n->renderLines();
             if (cAvalanche_m_RenderEmitters && n->m_node->m_hasEmitter)
-                cDynamicColourEmitter_render(&n->m_emitter, 7);
+                n->m_emitter.render(7);
         }
     }
     if (cAvalanche_m_RenderLines == 0)
@@ -1720,12 +1708,12 @@ extern tAvalanche* cAvalanche_m_avalancheList;
  */
 void cAvalanche::calculate()
 {
-    cAvalanche_end();
+    cAvalanche::end();
     for (tAvalanche* avalanche = cAvalanche_m_avalancheList; avalanche != 0; avalanche = avalanche->m_next) {
         avalanche->calculate();
     }
-    cAvalanche_SaveData();
-    cAvalanche_LoadData();
+    cAvalanche::SaveData();
+    cAvalanche::LoadData();
 }
 #endif
 
@@ -1761,12 +1749,7 @@ void tAvalanche::addGroundCollision(int time, tAvalancheNode* stop)
 //100%
 INCLUDE_ASM("visualfx/avalanche", cAvalanche_triggerAvalanche);
 #ifdef SKIP_ASM
-extern "C" float cRenderStateMan_SnowFlakeColourR(int a);
-extern "C" float cRenderStateMan_SnowFlakeColourG(int a);
-extern "C" float cRenderStateMan_SnowFlakeColourB(int a);
-extern "C" void cBaseClass_DynamicEmitter_setupEmitter(void* self, void* node, float k);
 
-extern "C" void cSSXAudio_Avalanche(void* self, int a1);
 extern tAvalanche* cAvalanche_m_avalancheList;
 
 extern t4Matrix t4mat_Identity_D97A8 __asm__("t4mat_Identity");
@@ -1788,7 +1771,7 @@ extern tActiveAvalanche D_slots_D97A8[] __asm__("cAvalanche_m_activeAvalanches")
  */
 int cAvalanche::triggerAvalanche(int id)
 {
-    cAvalanche_resolveDataPointers();
+    cAvalanche::resolveDataPointers();
     for (tAvalanche* avalanche = cAvalanche_m_avalancheList; avalanche != 0; avalanche = avalanche->m_next) {
         if (avalanche->m_id != id)
             continue;
@@ -1827,12 +1810,12 @@ int cAvalanche::triggerAvalanche(int id)
                         act->m_colour = t4VectorCtor(1.0f, 1.0f, 1.0f, 1.0f);
                         act->calculateScale(0.0f);
                         if (n->m_hasEmitter) {
-                            cDynamicColourEmitter_reset(((char*)&act->m_emitter));
-                            cBaseClass_DynamicEmitter_setupEmitter(((char*)&act->m_emitter), n, 2.0f);
+                            act->m_emitter.reset();
+                            act->m_emitter.setupEmitter((tParticleData*)n, 2.0f);
                             act->m_emitter.m_IsAvalanche = 1;
-                            float flakeRed = cRenderStateMan_SnowFlakeColourR(0);
-                            float gg = cRenderStateMan_SnowFlakeColourG(0);
-                            float flakeBlue = cRenderStateMan_SnowFlakeColourB(0);
+                            float flakeRed = cRenderStateMan::SnowFlakeColourR(0);
+                            float gg = cRenderStateMan::SnowFlakeColourG(0);
+                            float flakeBlue = cRenderStateMan::SnowFlakeColourB(0);
                             act->m_emitter.m_emitter.C0 = t4VectorCtor(flakeRed, gg, flakeBlue, 0.0f);
                         }
                         break;
@@ -1849,7 +1832,7 @@ int cAvalanche::triggerAvalanche(int id)
                 }
             }
             slot->buildArray();
-            cSSXAudio_Avalanche(cAudioInterface_bxAudio(), 1);
+            cAudioInterface_bxAudio()->Avalanche(1);
             (SSXApp->Game->AI->DangerMan->mNumActiveAvalanche)++;
             return slot - D_slots_D97A8;
         }
@@ -1917,7 +1900,7 @@ extern int cAvalanche_m_resolved;
  */
 void cAvalanche::reset()
 {
-    cAvalanche_end();
+    cAvalanche::end();
     tAvalanche* avalanche = cAvalanche_m_avalancheList;
     while (avalanche != 0) {
         tAvalanche* cur = avalanche;
@@ -2058,7 +2041,7 @@ void cAvalanche::readFromReplayFrame(cBxReplayFrame* stream)
     }
     for (i = 0; i < 16; i++) {
         if (buf.ids[i] >= 0) {
-            int n = cAvalanche_triggerAvalanche(buf.ids[i]);
+            int n = cAvalanche::triggerAvalanche(buf.ids[i]);
             if (n >= 0) {
                 tActiveAvalanche* slot = &slots_RR()[n];
                 slot->m_currTime = buf.times[i];
@@ -2119,7 +2102,7 @@ extern "C" void cAvalanche_resolve(void* data)
         cAvalanche_m_badCookie = 1;
     } else {
         cAvalanche_m_badCookie = 0;
-        cAvalanche_resolveDataPointers();
+        cAvalanche::resolveDataPointers();
     }
 }
 #endif

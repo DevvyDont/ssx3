@@ -148,7 +148,6 @@ void cDebounceNode::expire(int check)
 //100%
 INCLUDE_ASM("object/debouncenode", cDebounceNode_writeToReplayFrame);
 #ifdef SKIP_ASM
-extern "C" void cMoveNode_writeToReplayFrame(void* self, void* stream);
 
 /**
  * Writes a debounce node's state to a replay frame.
@@ -160,7 +159,7 @@ extern "C" void cMoveNode_writeToReplayFrame(void* self, void* stream);
  */
 void cDebounceNode::writeToReplayFrame(cBxReplayFrame* stream)
 {
-    cMoveNode_writeToReplayFrame(this, stream);
+    cMoveNode::writeToReplayFrame(stream);
     stream->write((const char*)&Life, 4);
     stream->write((const char*)&Type, 4);
 }
@@ -492,7 +491,6 @@ void cConveyorNode::render()
 //100%
 INCLUDE_ASM("object/debouncenode", cConveyorNode_writeToReplayFrame);
 #ifdef SKIP_ASM
-extern "C" void cInstanceNode_writeToReplayFrame(void* self, void* stream);
 
 /**
  * Writes the conveyor node to a replay frame.
@@ -504,7 +502,7 @@ extern "C" void cInstanceNode_writeToReplayFrame(void* self, void* stream);
  */
 void cConveyorNode::writeToReplayFrame(cBxReplayFrame* stream)
 {
-    cInstanceNode_writeToReplayFrame(this, stream);
+    cInstanceNode::writeToReplayFrame(stream);
     stream->write((const char*)&Vel, 44);
 }
 #endif
@@ -649,7 +647,6 @@ void cCounterNode::signal(int msg, float level)
 //100%
 INCLUDE_ASM("object/debouncenode", cCounterNode_writeToReplayFrame);
 #ifdef SKIP_ASM
-extern "C" void cInstanceNode_writeToReplayFrame(void* self, void* stream);
 
 /**
  * Writes a counter node's state to a replay frame.
@@ -661,7 +658,7 @@ extern "C" void cInstanceNode_writeToReplayFrame(void* self, void* stream);
  */
 void cCounterNode::writeToReplayFrame(cBxReplayFrame* stream)
 {
-    cInstanceNode_writeToReplayFrame(this, stream);
+    cInstanceNode::writeToReplayFrame(stream);
     stream->write((const char*)&Count, 0x8);
 }
 #endif
@@ -1068,7 +1065,6 @@ INCLUDE_ASM("object/debouncenode", tCrowdBlock3d_buildAnimation);
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator new[](unsigned int size, const char* tag, unsigned int flags, int d) __asm__("operator_new__FUi");
 extern "C" cWorld* cObjectInterface_getWorld();
-extern "C" void cAnimFrame_setAnimRecord(void* self, void* src);
 extern "C" void MEM_fill(void* p, int v, int n);
 
 struct sDbPad_43A8 {
@@ -1196,7 +1192,7 @@ extern "C" void tCrowdBlock3d_buildAnimation_impl(sDbOwner_43A8* self)
     int k = 0;
     for (i = 0; i < self->def->m_iNumMeshes; i++, entry++) {
         if (((void*)entry->m_MeshAnim) != 0) {
-            cAnimFrame_setAnimRecord(&self->meshes[k++], ((void*)entry->m_MeshAnim));
+            self->meshes[k++].setAnimRecord((float*)entry->m_MeshAnim);
         }
     }
     for (i = 0; i < self->nActive; i++) {

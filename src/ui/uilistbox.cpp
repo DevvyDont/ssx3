@@ -289,9 +289,6 @@ void cUIListBox::setCallbackListBox(int count)
 INCLUDE_ASM("ui/uilistbox", cUIMenu_setFocus);
 #ifdef SKIP_ASM
 struct cUIThing;
-extern "C" void cUIScreen_playFrame(void* self, unsigned short frame, int flag);
-extern "C" void cUIMenu_setSelectedByIndex(void* menu, unsigned char idx);
-extern "C" unsigned char cUIMenu_findFirstHighlightable(void* self, int a1);
 
 
 /**
@@ -307,21 +304,21 @@ void cUIMenu::setFocus(int on)
     mAttr.mFocused = on != 0;
     if (on) {
         if (mStoredIndex != cUIMenu::kNoItem) {
-            cUIMenu_setSelectedByIndex(((char*)this), mStoredIndex);
+            setSelectedByIndex(mStoredIndex);
             return;
         }
         cUIThing* cur = mpSelected;
         if (((char*)cur) == 0) {
-            unsigned char idx = cUIMenu_findFirstHighlightable(((char*)this), 0);
+            unsigned char idx = findFirstHighlightable(0);
             if (idx == cUIMenu::kNoItem)
                 idx = 0;
-            cUIMenu_setSelectedByIndex(((char*)this), idx);
+            setSelectedByIndex(idx);
         } else if (!cur->mAttr.isFocused()) {
             unsigned short ev = cur->getKeyframerEvent(0);
             if (ev != cUIScreen::kNoFrame) {
-                void* scr = mpSelected->mpScreen;
+                cUIScreen* scr = mpSelected->mpScreen;
                 if (scr != 0) {
-                    cUIScreen_playFrame(scr, ev, 1);
+                    scr->playFrame(ev, 1);
                 }
             }
             cUIThing* selected = mpSelected;
@@ -334,9 +331,9 @@ void cUIMenu::setFocus(int on)
         if (((char*)cur) != 0) {
             unsigned short ev = cur->getKeyframerEvent(1);
             if (ev != cUIScreen::kNoFrame) {
-                void* scr = mpSelected->mpScreen;
+                cUIScreen* scr = mpSelected->mpScreen;
                 if (scr != 0) {
-                    cUIScreen_playFrame(scr, ev, 1);
+                    scr->playFrame(ev, 1);
                 }
             }
             cUIThing* selected = mpSelected;
@@ -398,7 +395,6 @@ void cUIMenu::setInputMap(char value)
 //100%
 INCLUDE_ASM("ui/uilistbox", cUIMenu_getNext);
 #ifdef SKIP_ASM
-extern "C" void* cList_getByIndex(void* list, unsigned char i);
 
 /**
  * Finds the next selectable item after the current one, wrapping to the start when the menu wraps (mAttr bit
@@ -418,7 +414,7 @@ unsigned char cUIMenu::getNext()
                 cUIState* owner = mpScreen->mpState;
                 if (owner->onWidgetMenu(this, 1, i) != 0) return i;
             } else {
-                cUIThing* item = (cUIThing*)cList_getByIndex((char*)&mList, i);
+                cUIThing* item = (cUIThing*)mList.getByIndex(i);
                 bool isStatic = item->mAttr.mStatic;
                 if (!isStatic) return i;
             }
@@ -436,7 +432,6 @@ unsigned char cUIMenu::getNext()
 //100%
 INCLUDE_ASM("ui/uilistbox", cUIMenu_getPrev);
 #ifdef SKIP_ASM
-extern "C" void* cList_getByIndex(void* list, unsigned char i);
 
 /**
  * Finds the selectable item before the current one (mScrollItemCurrent), wrapping to the last when mWrap is set.
@@ -459,7 +454,7 @@ unsigned char cUIMenu::getPrev()
                     return i;
                 }
             } else {
-                cUIThing* item = (cUIThing*)cList_getByIndex((char*)&mList, i);
+                cUIThing* item = (cUIThing*)mList.getByIndex(i);
                 bool isStatic = item->mAttr.mStatic;
                 if (!isStatic) {
                     return i;

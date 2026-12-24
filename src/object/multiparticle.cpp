@@ -20,6 +20,7 @@
 #include "world/worldcache.h"
 #include "world/world.h"
 #include "units.h"
+#include "render/particle.h"
 #if !RETAIL_VTABLES
 // Host build: the classes constructed and the game's tagged operator new (cMemMan_alloc) for the new-expressions
 // below; the PS2 build calls the constructors by their C names.
@@ -32,7 +33,6 @@ INCLUDE_ASM("object/multiparticle", cMultiParticle_setupMultiParticle);
 #ifdef SKIP_ASM
 extern "C" void* cMemMan_alloc(unsigned int size, const char* tag, int flags, int d);
 extern "C" cStaticEmitter* cStaticEmitter_cStaticEmitter(void* p);
-extern "C" void cStaticEmitter_setupEmitter(cStaticEmitter* sys, t4Matrix* transform, tParticleData* particleData);
 extern t4Matrix t4mat_Identity;
 
 // PORT: array new bound to the tagged allocator
@@ -63,14 +63,13 @@ void cMultiParticle::setupMultiParticle()
     for (int i = 0; i < MaxInst; i++) {
         InstIds[i] = tResourceID::Invalid();
     }
-    cStaticEmitter_setupEmitter(Emitter, &t4mat_Identity, Particle);
+    Emitter->setupEmitter(&t4mat_Identity, Particle);
 }
 #endif
 
 //100%
 INCLUDE_ASM("object/multiparticle", cMultiParticle_update);
 #ifdef SKIP_ASM
-extern "C" void cStaticEmitter_update(void* self, float dt);
 
 /**
  * Advances the multi-particle's static emitter by one 1/60-second frame.
@@ -79,7 +78,7 @@ extern "C" void cStaticEmitter_update(void* self, float dt);
  */
 void cMultiParticle::update()
 {
-    cStaticEmitter_update(Emitter, 1.0f / 60.0f);
+    Emitter->update(1.0f / 60.0f);
 }
 #endif
 
@@ -237,7 +236,6 @@ INCLUDE_ASM("object/multiparticle", cMultiParticle_writeToReplayFrame);
 #ifdef SKIP_ASM
 
 
-extern "C" void cStaticEmitter_writeToReplayFrame(void* desc, void* stream);
 
 /**
  * Writes a multi-particle effect to a replay frame: its counts, particle data, emitter, offset, bound box and
@@ -254,7 +252,7 @@ void cMultiParticle::writeToReplayFrame(cBxReplayFrame* stream)
     stream->write((const char*)this, 4);
     stream->write((const char*)&NumInst, 4);
     stream->write((const char*)Particle, 216);
-    cStaticEmitter_writeToReplayFrame(Emitter, stream);
+    Emitter->writeToReplayFrame(stream);
     stream->write((const char*)&Offset, 0x10);
     stream->write((const char*)&BoundBox, 0x20);
     if (NumInst > 0) {
@@ -451,7 +449,6 @@ struct sMpRoot_8780 {
 extern "C" cWorld* cObjectInterface_getWorld();
 extern "C" char* cObjectInterface_getNash(void);
 extern "C" void nash_Nash_findkey(void* out, const void* box);
-extern "C" void nash_Cell_remnode(void* node, int idx, void* item, const void* target, const void* cur);
 void operator_delete(int*);
 
 static inline void* refToPtr_8780(unsigned int p)
@@ -496,7 +493,7 @@ static inline void remove_8780(char* vw, void* item, const tBoundBox* box)
     sMpCell_8780 c;
     nash_Nash_findkey(&c, box);
     sMpRoot_8780* r = findRoot_8780(((char*)w), c.x, c.y, c.z);
-    nash_Cell_remnode(r->node, 2, item, &c, &r->cell);
+    ((nash_Cell*)r->node)->remnode(2, (nash_Node*)item, (const nash_CellKey*)&c, (const nash_CellKey*)&r->cell);
     if (r->node->empty()) {
         operator_delete((int*)r->node);
         r->node = 0;
@@ -548,7 +545,6 @@ struct sMpRoot_8998 {
 extern "C" cWorld* cObjectInterface_getWorld();
 extern "C" char* cObjectInterface_getNash(void);
 extern "C" void nash_Nash_findkey(void* out, const void* box);
-extern "C" void nash_Octant_addnode(void* root, int idx, void* item, const void* target);
 
 static inline void* refToPtr_8998(unsigned int p)
 {
@@ -589,7 +585,7 @@ static inline void insert_8998(char* w, void* item, const tBoundBox* box)
 {
     sMpCell_8998 c;
     nash_Nash_findkey(&c, box);
-    nash_Octant_addnode(findRoot_8998(w, c.x, c.y, c.z), 2, item, &c);
+    ((nash_Octant*)findRoot_8998(w, c.x, c.y, c.z))->addnode(2, (nash_Node*)item, (nash_CellKey*)&c);
 }
 
 /**
@@ -682,7 +678,6 @@ found:
 INCLUDE_ASM("object/multiparticle", cRailManNode_writeToReplayFrame);
 #ifdef SKIP_ASM
 
-extern "C" void cSortObjNode_writeToReplayFrame(void* self, void* stream);
 
 /**
  * Writes a rail-manager node's state to a replay frame.
@@ -694,7 +689,7 @@ extern "C" void cSortObjNode_writeToReplayFrame(void* self, void* stream);
  */
 void cRailManNode::writeToReplayFrame(cBxReplayFrame* stream)
 {
-    cSortObjNode_writeToReplayFrame(this, stream);
+    cSortObjNode::writeToReplayFrame(stream);
     stream->write((const char*)&RailInfo, 0x200);
 }
 #endif
@@ -1020,7 +1015,6 @@ INCLUDE_ASM("object/multiparticle", cAnimComboNode_cacheFrame);
 #ifdef SKIP_ASM
 
 
-extern "C" void cMeshAnimFrame_transform(cMeshAnimFrame* item, t4Matrix* mtx);
 
 /**
  * Caches a combo node's animation frame and applies its combo transforms to every animated mesh.
@@ -1048,7 +1042,7 @@ void cAnimComboNode::cacheFrame()
     tMeshHeirarchyRecord* meshPart = model->m_MeshHeirarchy;
     for (int i = 0; i < model->m_iNumMeshes; i++, meshPart++) {
         if (meshPart->m_MeshAnim->m_NumChannels != 0) {
-            cMeshAnimFrame_transform(&AnimFrames[n], &ComboXform[n]);
+            AnimFrames[n].transform(&ComboXform[n]);
             n++;
         }
     }
@@ -1188,8 +1182,6 @@ void cAnimDeltaNode::writeToReplayFrame(cBxReplayFrame* stream)
 //100%
 INCLUDE_ASM("object/multiparticle", cSplineModifier_cSplineModifier1);
 #ifdef SKIP_ASM
-extern "C" void cSpline_init(void* ref, int id);
-extern "C" void cSplineModifier_setSpeed(void* self, float v);
 float AIrandf(float lo, float hi);
 
 /**
@@ -1217,8 +1209,8 @@ cSplineModifier::cSplineModifier(tAddSplineData* desc)
     HeadTweak = deg2rad(desc->Heading);
     Force = desc->Force * 100.0f;
     ForceTime = desc->ForceTime;
-    cSpline_init(&Spline, (int)desc->SplineId);
-    cSplineModifier_setSpeed(this, desc->Speed);
+    Spline.init((int)desc->SplineId);
+    setSpeed(desc->Speed);
     if (desc->Speed >= 0.0f) {
         OffsetDistance = 0.0f;
     } else {

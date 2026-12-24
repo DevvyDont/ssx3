@@ -12,6 +12,11 @@
 #include "ui/uiengine.h"
 #include "main/ssxapp.h"
 #include "util/localefile.h"
+#include "be/be.h"
+#include "be/beintplayer.h"
+#include "be/beintreward.h"
+#include "fe/fecustom.h"
+#include "ui/uiscreen.h"
 
 //100%
 INCLUDE_ASM("util/locale", cFELocale_addFile);
@@ -19,7 +24,6 @@ INCLUDE_ASM("util/locale", cFELocale_addFile);
 // PORT: cMemMan_alloc is probably the game's overloaded operator new(size, tag, flags, align). Calling it as
 // operator new gives gcc's malloc-like (REG_NOALIAS) aliasing that the target shows. On PC use a real operator new.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern "C" void cLocaleFile_loadFile(void* file, const char* name, signed char lang);
 extern const char* gLocaleFilenames[];
 extern signed char cFELocale_fileLanguageTable[];
 
@@ -42,7 +46,7 @@ void cFELocale::addFile(int lang)
             file->mLanguage = -1;
             file->mpStringTableData = 0;
             file->mpHashTableHeader = 0;
-            cLocaleFile_loadFile(file, gLocaleFilenames[i], cFELocale_fileLanguageTable[i]);
+            file->loadFile(gLocaleFilenames[i], cFELocale_fileLanguageTable[i]);
         }
     }
 }
@@ -85,7 +89,6 @@ extern "C" void func_00195A98(void) {
 //100%
 INCLUDE_ASM("util/locale", cFELocale_setLanguage);
 #ifdef SKIP_ASM
-extern "C" void cFELocale_deleteAllFiles(void* self);
 extern "C" void cFELocale_loadFE(cFELocale* self);
 extern "C" void cFELocale_loadOV(cFELocale* self);
 
@@ -106,7 +109,7 @@ void cFELocale::setLanguage(signed char lang)
         mLanguage = lang;
         int flags = *(signed char*)&mAttrLocale;
         if ((flags & 1) == 0) {
-            cFELocale_deleteAllFiles(this);
+            deleteAllFiles();
             int langIndex = -1;
             switch (lang) {
             case kOPTLANG_English:
@@ -370,14 +373,6 @@ unsigned short* cFELocale::getStringByIndex(unsigned int stringIndex)
 //100%
 INCLUDE_ASM("util/locale", cFEStateAudioOptions_cFEStateAudioOptions);
 #ifdef SKIP_ASM
-extern "C" unsigned char cFECustom_getPlayerCtrlMask(void* self, signed char a1);
-extern "C" void* cUITextureBank_getElementByHashname(void* self, int id);
-extern "C" int cBERewardInterface_getRadioMode(void* self, int a1, int a2);
-extern "C" int cBERewardInterface_getNumSongsInPlayList(void* self, int a1, int a2);
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-int cBENewPlayerInterface_getPlayerCharID(void* self, int index) __asm__("cBENewPlayerInterface_getPlayerCharID__FPvi");
 int GetHashValue32(const char*) __asm__("GetHashValue32__FPc");
 
 /**
@@ -396,9 +391,9 @@ cFEStateAudioOptions::cFEStateAudioOptions(cUIEngine* engine, signed char idx, i
 {
     mHashName = 0x10;
     mUserNum = idx;
-    void* feCustom = (void*)mpEngine->mpCustom;
+    cFECustom* feCustom = (cFECustom*)mpEngine->mpCustom;
     if (feCustom != 0) {
-        mCtrlBits = cFECustom_getPlayerCtrlMask(feCustom, idx);
+        mCtrlBits = feCustom->getPlayerCtrlMask(idx);
     }
     mpHelpText = 0;
     mpEditRequestOption = 0;
@@ -410,14 +405,14 @@ cFEStateAudioOptions::cFEStateAudioOptions(cUIEngine* engine, signed char idx, i
     mInStore = inStore;
     cUIEngine* engineObj = mpEngine;
     int hash = GetHashValue32("checkbox");
-    mpCheckBox = (cTextureElement*)cUITextureBank_getElementByHashname(&engineObj->mTextureBank, hash);
+    mpCheckBox = (cTextureElement*)engineObj->mTextureBank.getElementByHashname(hash);
     cUIEngine* engineObj2 = mpEngine;
     int emptyBoxHash = GetHashValue32("empty box");
-    mpEmptyBox = (cTextureElement*)cUITextureBank_getElementByHashname(&engineObj2->mTextureBank, emptyBoxHash);
-    mCharID = cBENewPlayerInterface_getPlayerCharID(cBE_getInterface_Fv(cBE_getBE(), 1), mUserNum);
-    void* ri = cBE_getInterface_Fv(cBE_getBE(), 13);
-    mRadioMode = cBERewardInterface_getRadioMode(ri, mUserNum, mCharID);
-    mCreatedRequestList = cBERewardInterface_getNumSongsInPlayList(ri, mUserNum, mCharID) > 0;
+    mpEmptyBox = (cTextureElement*)engineObj2->mTextureBank.getElementByHashname(emptyBoxHash);
+    mCharID = ((cBENewPlayerInterface*)cBE::getBE()->getInterface(1))->getPlayerCharID(mUserNum);
+    cBERewardInterface* ri = (cBERewardInterface*)cBE::getBE()->getInterface(13);
+    mRadioMode = ri->getRadioMode(mUserNum, mCharID);
+    mCreatedRequestList = ri->getNumSongsInPlayList(mUserNum, mCharID) > 0;
     PC_HOOK(music_playlist_created, &mCreatedRequestList); // PC: the packs' ticked songs count (pc/packmusic.cpp)
 }
 #endif
@@ -426,11 +421,7 @@ cFEStateAudioOptions::cFEStateAudioOptions(cUIEngine* engine, signed char idx, i
 INCLUDE_ASM("util/locale", cFEStateAudioOptions_onCreateScreen);
 #ifdef SKIP_ASM
 int GetHashValue32(const char*) __asm__("GetHashValue32__FPc");
-extern "C" cUIState* cUIStateStack_findState(void* list, int hash);
-extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
-extern "C" void cUIScreen_playFrame(void* screen, int a1, int a2);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern "C" void cSSXAudio_SetFrontEndMusicMode(void* self, int a1);
 
 /**
  * Opens the audio options screen: the PDA version ("142audio_pda") in game, otherwise "140audio".
@@ -444,19 +435,19 @@ void cFEStateAudioOptions::onCreateScreen()
     char* name;
     if ((void*)SSXApp->Game != 0) {
         name = "142audio_pda";
-        cUIState* obj = cUIStateStack_findState(&mpEngine->mStateStack, GetHashValue32("hud"));
+        cUIState* obj = (cUIState*)mpEngine->mStateStack.findState(GetHashValue32("hud"));
         if (obj != 0) {
             obj->handleEvent(3, 0);
         }
     } else {
         name = "140audio";
-        cSSXAudio_SetFrontEndMusicMode(cAudioInterface_bxAudio(), 4);
+        cAudioInterface_bxAudio()->SetFrontEndMusicMode(4);
     }
-    void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32(name), 0);
-    mpScreen = (cUIScreen*)screen;
+    cUIEngine* engine = mpEngine;
+    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32(name), 0);
+    mpScreen = screen;
     if (screen != 0) {
-        cUIScreen_playFrame(screen, 0, 0);
+        screen->playFrame(0, 0);
     }
 }
 #endif
@@ -466,7 +457,6 @@ INCLUDE_ASM("util/locale", cFEStateAudioOptions_onDestroyScreen);
 #ifdef SKIP_ASM
 int GetHashValue32(const char*) __asm__("GetHashValue32__FPc");
 
-extern "C" cUIState* cUIStateStack_findState(void* list, int hash);
 
 /**
  * Closes the audio options screen; in game it first tells the "hud" state handleEvent(4, 0).
@@ -474,7 +464,7 @@ extern "C" cUIState* cUIStateStack_findState(void* list, int hash);
 void cFEStateAudioOptions::onDestroyScreen()
 {
     if ((void*)SSXApp->Game != 0) {
-        cUIState* obj = cUIStateStack_findState(&mpEngine->mStateStack, GetHashValue32("hud"));
+        cUIState* obj = (cUIState*)mpEngine->mStateStack.findState(GetHashValue32("hud"));
         if (obj != 0) {
             obj->handleEvent(4, 0);
         }

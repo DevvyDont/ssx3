@@ -2,6 +2,8 @@
 #include "be/beinterface.h"
 #include "be/beintcharacter.h"
 #include "be/beintnewrace.h"
+#include "be/be.h"
+#include "be/belibrary.h"
 
 signed char cBELibrary_getCharacterID(int index);
 
@@ -49,9 +51,6 @@ INCLUDE_ASM("be/beintcharacter", cBECharacterInterface_getScale);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 signed char cBELibrary_getCharacterID(int index);
-extern "C" int cBELibrary_getCheatCharacterID(int riderIndex);
-extern "C" void* cBE_getBE();
-cBEInterface* cBE_getInterface_EFA8(void* be, int kind) __asm__("cBE_getInterface__Fv");
 int cBENewPlayerInterface_isMissionMan(int riderIndex);
 
 struct sCharScaleEntry_EFA8 {
@@ -76,8 +75,8 @@ extern sCharScaleEntry_EFA8 cBELibrary_characterDB_EFA8[] __asm__("cBELibrary_ch
 float cBECharacterInterface::getScale(int riderIndex)
 {
     int charID = cBELibrary_getCharacterID(riderIndex);
-    int cheat = cBELibrary_getCheatCharacterID(riderIndex);
-    cBE_getInterface_EFA8(cBE_getBE(), 0);
+    int cheat = cBELibrary::getCheatCharacterID(riderIndex);
+    cBE::getBE()->getInterface(0);
     if (cheat != 0 && (cBENewRaceInterface_newRace.cGamePath != 0 || riderIndex != 0)) {
         switch (cheat) {
         case 10:

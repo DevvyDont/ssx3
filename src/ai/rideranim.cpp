@@ -68,23 +68,8 @@ INCLUDE_ASM("ai/rideranim", cRiderAnim_updateRule);
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" tAIAnimPlayAttr* cAIAnimEventMap_getAnimPlayAttr(int id);
 // PORT: the handlers are defined later in the unit with mixed parameter/return types; bind uniform views by asm label
-extern "C" int f_001048C0_36A0(void* self, void* x, void* anim, float dt) __asm__("cRiderAnim_onUpdateFWD");
-extern "C" int f_00104940_36A0(void* self, void* x, void* anim, float dt) __asm__("cRiderAnim_onUpdateHOLD_LAST");
-extern "C" int f_001049C0_36A0(void* self, void* x, void* anim, float dt) __asm__("cRiderAnim_onUpdateCYCLE");
-extern "C" int f_00104110_36A0(void* self, void* x, void* anim, float dt) __asm__("cRiderAnim_onUpdateASYNC_CRUISE3");
-extern "C" int f_00104178_36A0(void* self, void* x, void* anim, float dt) __asm__("cRiderAnim_onUpdateASYNC_CRUISE5");
-extern "C" int f_00104238_36A0(void* self, void* x, void* anim, float dt) __asm__("cRiderAnim_onUpdateASYNC_RAIL");
-extern "C" int f_001042A8_36A0(void* self, void* x, void* anim, float dt) __asm__("cRiderAnim_onUpdateASYNC_BRAKE");
-extern "C" int f_00104358_36A0(void* self, void* x, void* anim, float dt) __asm__("cRiderAnim_onUpdateASYNC_PREWIND");
 extern "C" int f_001045D8_36A0(void* self, void* x, void* anim, float dt) __asm__("cRiderAnim_onUpdateASYNC_GATEROCK");
-extern "C" int f_00104660_36A0(void* self, void* x, void* anim, float dt) __asm__("cRiderAnim_onUpdateASYNC_HANDPLANT");
-extern "C" int f_001042E0_36A0(void* self, void* x, void* anim, float dt) __asm__("cRiderAnim_onUpdateASYNC_UBERGRIND");
-extern "C" int f_001043F8_36A0(void* self, void* x, void* anim, float dt) __asm__("cRiderAnim_onUpdateASYNC_AIR_ADJ");
 extern "C" int f_001045B8_36A0(void* self, void* x, void* anim, float dt) __asm__("cRiderAnim_onUpdateASYNC_AIR_CYC");
-extern "C" int f_001047F0_36A0(void* self, void* x, void* anim, float dt) __asm__("cRiderAnim_onUpdateASYNC_BP_PIVOT");
-extern "C" int f_00104728_36A0(void* self, void* x, void* anim, float dt) __asm__("cRiderAnim_onUpdateASYNC_BP_INTO");
-extern "C" int f_001046B0_36A0(void* self, void* x, void* anim, float dt) __asm__("cRiderAnim_onUpdateASYNC_BP_BAL");
-extern "C" void cRiderAnim_checkForSoundEvents_36A0(void* self, void* anim) __asm__("cRiderAnim_checkForSoundEvents");
 
 /**
  * Runs the per-frame update rule of the animation playing in one of the rider's sequencers.
@@ -105,52 +90,52 @@ void cRiderAnim::updateRule(cAnimSequencer* x, cAnimSequence* anim, float dt)
     int done = 0;
     switch (cAIAnimEventMap_getAnimPlayAttr(anim->SequenceID)->UpdateRule) {
     case kAAU_FWD:
-        done = f_001048C0_36A0(((char*)this), x, anim, dt);
+        done = onUpdateFWD(x, anim, dt);
         break;
     case kAAU_HOLD_LAST:
-        done = f_00104940_36A0(((char*)this), x, anim, dt);
+        done = onUpdateHOLD_LAST(x, anim, dt);
         break;
     case kAAU_CYCLE:
-        done = f_001049C0_36A0(((char*)this), x, anim, dt);
+        done = onUpdateCYCLE(x, anim, dt);
         break;
     case kAAU_ASYNC_CRUISE3:
-        done = f_00104110_36A0(((char*)this), x, anim, dt);
+        done = onUpdateASYNC_CRUISE3(x, (int*)anim, dt);
         break;
     case kAAU_ASYNC_CRUISE5:
-        done = f_00104178_36A0(((char*)this), x, anim, dt);
+        done = onUpdateASYNC_CRUISE5(x, (int*)anim, dt);
         break;
     case kAAU_ASYNC_RAIL:
-        done = f_00104238_36A0(((char*)this), x, anim, dt);
+        done = onUpdateASYNC_RAIL(x, anim, dt);
         break;
     case kAAU_ASYNC_BRAKE:
-        done = f_001042A8_36A0(((char*)this), x, anim, dt);
+        done = onUpdateASYNC_BRAKE(x, anim, dt);
         break;
     case kAAU_ASYNC_PREWIND:
-        done = f_00104358_36A0(((char*)this), x, anim, dt);
+        done = onUpdateASYNC_PREWIND(x, anim, dt);
         break;
     case kAAU_ASYNC_GATEROCK:
         done = f_001045D8_36A0(((char*)this), x, anim, dt);
         break;
     case kAAU_ASYNC_HANDPLANT:
-        done = f_00104660_36A0(((char*)this), x, anim, dt);
+        done = onUpdateASYNC_HANDPLANT(x, (int*)anim, dt);
         break;
     case kAAU_ASYNC_UBERGRIND:
-        done = f_001042E0_36A0(((char*)this), x, anim, dt);
+        done = onUpdateASYNC_UBERGRIND(x, (int*)anim, dt);
         break;
     case kAAU_ASYNC_AIR_ADJ:
-        done = f_001043F8_36A0(((char*)this), x, anim, dt);
+        done = onUpdateASYNC_AIR_ADJ(x, anim, dt);
         break;
     case kAAU_ASYNC_AIR_CYC:
         done = f_001045B8_36A0(((char*)this), x, anim, dt);
         break;
     case kAAU_ASYNC_BP_PIVOT:
-        done = f_001047F0_36A0(((char*)this), x, anim, dt);
+        done = onUpdateASYNC_BP_PIVOT(x, anim, dt);
         break;
     case kAAU_ASYNC_BP_INTO:
-        done = f_00104728_36A0(((char*)this), x, anim, dt);
+        done = onUpdateASYNC_BP_INTO(x, anim, dt);
         break;
     case kAAU_ASYNC_BP_BAL:
-        done = f_001046B0_36A0(((char*)this), x, anim, dt);
+        done = onUpdateASYNC_BP_BAL(x, (int*)anim, dt);
         break;
     }
     if (done == 0) {
@@ -161,7 +146,7 @@ void cRiderAnim::updateRule(cAnimSequencer* x, cAnimSequence* anim, float dt)
                 ok = rider->mIsLocal != 0;
             }
             if (ok) {
-                cRiderAnim_checkForSoundEvents_36A0(((char*)this), anim);
+                checkForSoundEvents(anim);
             }
         }
     }
@@ -174,16 +159,8 @@ INCLUDE_ASM("ai/rideranim", cRiderAnim_expireRule);
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" tAIAnimPlayAttr* cAIAnimEventMap_getAnimPlayAttr(int id);
 extern "C" int cRiderAnim_onExpireNOP_3918(void* self, void* ev, void* data) __asm__("cRiderAnim_onExpireNOP");
-extern "C" int cRiderAnim_onExpireINTO_AIR_3918(void* self, void* ev, void* data) __asm__("cRiderAnim_onExpireINTO_AIR");
-extern "C" int cRiderAnim_onExpireINTO_SPIN_CYC_3918(void* self, void* ev, void* data) __asm__("cRiderAnim_onExpireINTO_SPIN_CYC");
-extern "C" int cRiderAnim_onExpireINTO_CRUISE_3918(void* self, void* ev, void* data) __asm__("cRiderAnim_onExpireINTO_CRUISE");
-extern "C" int cRiderAnim_onExpireBLENDTO_CRUISE_3918(void* self, void* ev, void* data) __asm__("cRiderAnim_onExpireBLENDTO_CRUISE");
 extern "C" int cRiderAnim_onExpireBLENDTO_AIR_3918(void* self, void* ev, void* data) __asm__("cRiderAnim_onExpireBLENDTO_AIR");
-extern "C" int cRiderAnim_onExpireBLENDTO_RAIL_3918(void* self, void* ev, void* data) __asm__("cRiderAnim_onExpireBLENDTO_RAIL");
-extern "C" int cRiderAnim_onExpireINTO_FL_STAND_3918(void* self, void* ev, void* data) __asm__("cRiderAnim_onExpireINTO_FL_STAND");
-extern "C" int cRiderAnim_onExpireINTO_RSFS_3918(void* self, void* ev, void* data) __asm__("cRiderAnim_onExpireINTO_RSFS");
 extern "C" int cRiderAnim_onExpireINTO_PRESS_3918(void* self, void* ev, void* data) __asm__("cRiderAnim_onExpireINTO_PRESS");
-extern "C" int cRiderAnim_onExpireBLENDTO_GEAR_CYC_3918(void* self, void* ev, void* data) __asm__("cRiderAnim_onExpireBLENDTO_GEAR_CYC");
 
 
 
@@ -210,34 +187,34 @@ void cRiderAnim::expireRule(cAnimSequencer* ev, cAnimSequence* data)
         CurrentAnimID[idx] = cRiderAnim_onExpireNOP_3918((this), ev, data);
         break;
     case kAAE_INTO_AIR:
-        CurrentAnimID[idx] = cRiderAnim_onExpireINTO_AIR_3918((this), ev, data);
+        CurrentAnimID[idx] = onExpireINTO_AIR(ev, data);
         break;
     case kAAE_INTO_SPIN_CYC:
-        CurrentAnimID[idx] = cRiderAnim_onExpireINTO_SPIN_CYC_3918((this), ev, data);
+        CurrentAnimID[idx] = onExpireINTO_SPIN_CYC(ev, (int*)data);
         break;
     case kAAE_INTO_CRUISE:
-        CurrentAnimID[idx] = cRiderAnim_onExpireINTO_CRUISE_3918((this), ev, data);
+        CurrentAnimID[idx] = onExpireINTO_CRUISE(ev, data);
         break;
     case kAAE_BLENDTO_CRUISE:
-        CurrentAnimID[idx] = cRiderAnim_onExpireBLENDTO_CRUISE_3918((this), ev, data);
+        CurrentAnimID[idx] = onExpireBLENDTO_CRUISE(ev, data);
         break;
     case kAAE_BLENDTO_AIR:
         CurrentAnimID[idx] = cRiderAnim_onExpireBLENDTO_AIR_3918((this), ev, data);
         break;
     case kAAE_BLENDTO_RAIL:
-        CurrentAnimID[idx] = cRiderAnim_onExpireBLENDTO_RAIL_3918((this), ev, data);
+        CurrentAnimID[idx] = onExpireBLENDTO_RAIL(ev, data);
         break;
     case kAAE_INTO_FL_STAND:
-        CurrentAnimID[idx] = cRiderAnim_onExpireINTO_FL_STAND_3918((this), ev, data);
+        CurrentAnimID[idx] = onExpireINTO_FL_STAND(ev, data);
         break;
     case kAAE_INTO_RSFS:
-        CurrentAnimID[idx] = cRiderAnim_onExpireINTO_RSFS_3918((this), ev, data);
+        CurrentAnimID[idx] = onExpireINTO_RSFS(ev, data);
         break;
     case kAAE_INTO_PRESS:
         CurrentAnimID[idx] = cRiderAnim_onExpireINTO_PRESS_3918((this), ev, data);
         break;
     case kAAE_BLENDTO_GEAR_CYC:
-        CurrentAnimID[idx] = cRiderAnim_onExpireBLENDTO_GEAR_CYC_3918((this), ev, data);
+        CurrentAnimID[idx] = onExpireBLENDTO_GEAR_CYC(ev, data);
         break;
     }
 }
@@ -270,9 +247,6 @@ struct sBankTab_3AA0 {
 };
 
 extern sBankTab_3AA0* cAnimDataBase_TheAnimDataBase;
-extern "C" int tEventFlags_isSet1(void*, int);
-extern "C" int tEventFlags_isJustChanged(void*, int);
-extern "C" void tEventFlags_clear1(void*, int);
 extern "C" void cRiderAnim_triggerAnimSound(cRiderAnim*, int);
 
 /**
@@ -290,13 +264,13 @@ void cRiderAnim::checkForSoundEvents(cAnimSequence* sequence)
     int n = cAnimDataBase_TheAnimDataBase->banks[sequence->SubAnims[0].AnimID & 0xFF]->ents[sequence->SubAnims[0].AnimID >> 8].count;
     for (int i = 0; i < n; i++) {
         int ok = 0;
-        if (tEventFlags_isSet1(((char*)&sequence->Events), i) && tEventFlags_isJustChanged(((char*)&sequence->Events), i))
+        if (sequence->Events.isSet1(i) && sequence->Events.isJustChanged(i))
             ok = 1;
         if (ok) {
             sBank_3AA0* animBank = cAnimDataBase_TheAnimDataBase->banks[sequence->SubAnims[0].AnimID & 0xFF];
             unsigned short soundEvent = animBank->recs[animBank->ents[sequence->SubAnims[0].AnimID >> 8].first + i].b;
             if (soundEvent & 0x8000) {
-                tEventFlags_clear1(((char*)&sequence->Events), i);
+                sequence->Events.clear1(i);
                 triggerAnimSound(soundEvent & 0x7FFF);
             }
         }
@@ -310,10 +284,6 @@ INCLUDE_ASM("ai/rideranim", cRiderAnim_updatePosNegSlider);
 // The rider-anim helpers below read the map as *(GameAnimMap + gad): the subscript GameAnimMap[gad] swaps the addu
 // operands against retail.
 extern cGameAnimMap* cGameAnimMap_TheGameAnimMap;
-extern "C" void cAnimSequence_setSubAnim(void*, int, int);
-extern "C" void cAnimSequence_setSubAnimTime(void*, int, float);
-extern "C" bool cAnimSequence_updateWeight(void*, float);
-extern "C" void cAnimSequencer_expire(void*, void*);
 /**
  * Shows one of two animations at the point a signed weight selects, then advances the sequence's blend.
  *
@@ -333,14 +303,14 @@ extern "C" void cAnimSequencer_expire(void*, void*);
 bool cRiderAnim::updatePosNegSlider(void* x, cAnimSequence* anim, int posAnim, int negAnim, float dt, float weight)
 {
     if (weight < 0.0f) {
-        cAnimSequence_setSubAnim(anim, 0, *(cGameAnimMap_TheGameAnimMap->GameAnimMap + negAnim));
-        cAnimSequence_setSubAnimTime(anim, 0, -weight * anim->SubAnims[0].TotalTime);
+        anim->setSubAnim(0, *(cGameAnimMap_TheGameAnimMap->GameAnimMap + negAnim));
+        anim->setSubAnimTime(0, -weight * anim->SubAnims[0].TotalTime);
     } else {
-        cAnimSequence_setSubAnim(anim, 0, *(cGameAnimMap_TheGameAnimMap->GameAnimMap + posAnim));
-        cAnimSequence_setSubAnimTime(anim, 0, weight * anim->SubAnims[0].TotalTime);
+        anim->setSubAnim(0, *(cGameAnimMap_TheGameAnimMap->GameAnimMap + posAnim));
+        anim->setSubAnimTime(0, weight * anim->SubAnims[0].TotalTime);
     }
-    if (cAnimSequence_updateWeight(anim, dt * (1.0f / 60.0f)) != 0) {
-        cAnimSequencer_expire(x, anim);
+    if (anim->updateWeight(dt * (1.0f / 60.0f)) != 0) {
+        ((cAnimSequencer*)x)->expire(anim);
         return true;
     }
     return false;
@@ -351,13 +321,6 @@ bool cRiderAnim::updatePosNegSlider(void* x, cAnimSequence* anim, int posAnim, i
 INCLUDE_ASM("ai/rideranim", cRiderAnim_update3Cycle);
 #ifdef SKIP_ASM
 extern cGameAnimMap* cGameAnimMap_TheGameAnimMap;
-extern "C" void cAnimSequence_setSubAnimType(void*, int, int);
-extern "C" void cAnimSequence_updateSubAnim(void*, int, float);
-extern "C" void cAnimSequence_setSubAnim(void*, int, int);
-extern "C" void cAnimSequence_setSubAnimTime(void*, int, float);
-extern "C" void cAnimSequence_setSubAnimWeight(void*, int, float);
-extern "C" bool cAnimSequence_updateWeight(void*, float);
-extern "C" void cAnimSequencer_expire(void*, void*);
 
 /**
  * Blends a centre animation cycle with its negative or positive variant by a signed weight.
@@ -379,22 +342,21 @@ extern "C" void cAnimSequencer_expire(void*, void*);
  */
 bool cRiderAnim::update3Cycle(void* x, cAnimSequence* anim, int negAnim, int cenAnim, float dt, float w, int posAnim)
 {
-    cAnimSequence_setSubAnim(anim, 0, *(cGameAnimMap_TheGameAnimMap->GameAnimMap + cenAnim));
+    anim->setSubAnim(0, *(cGameAnimMap_TheGameAnimMap->GameAnimMap + cenAnim));
     if (0.0f < w) {
-        cAnimSequence_setSubAnim(anim, 1, *(cGameAnimMap_TheGameAnimMap->GameAnimMap + posAnim));
+        anim->setSubAnim(1, *(cGameAnimMap_TheGameAnimMap->GameAnimMap + posAnim));
     } else {
         w = -w;
-        cAnimSequence_setSubAnim(anim, 1, *(cGameAnimMap_TheGameAnimMap->GameAnimMap + negAnim));
+        anim->setSubAnim(1, *(cGameAnimMap_TheGameAnimMap->GameAnimMap + negAnim));
     }
-    cAnimSequence_setSubAnimWeight(anim, 0, 1.0f - w);
-    cAnimSequence_setSubAnimWeight(anim, 1, w);
-    cAnimSequence_setSubAnimType(anim, 0, 1);
+    anim->setSubAnimWeight(0, 1.0f - w);
+    anim->setSubAnimWeight(1, w);
+    anim->setSubAnimType(0, 1);
     float stepTime = dt * (1.0f / 60.0f);
-    cAnimSequence_updateSubAnim(anim, 0, stepTime);
-    cAnimSequence_setSubAnimTime(anim, 1,
-                                 anim->SubAnims[0].Time / anim->SubAnims[0].TotalTime * anim->SubAnims[1].TotalTime);
-    if (cAnimSequence_updateWeight(anim, stepTime)) {
-        cAnimSequencer_expire(x, anim);
+    anim->updateSubAnim(0, stepTime);
+    anim->setSubAnimTime(1, anim->SubAnims[0].Time / anim->SubAnims[0].TotalTime * anim->SubAnims[1].TotalTime);
+    if (anim->updateWeight(stepTime)) {
+        ((cAnimSequencer*)x)->expire(anim);
         return true;
     }
     return false;
@@ -405,13 +367,6 @@ bool cRiderAnim::update3Cycle(void* x, cAnimSequence* anim, int negAnim, int cen
 INCLUDE_ASM("ai/rideranim", cRiderAnim_update5Cycle);
 #ifdef SKIP_ASM
 extern cGameAnimMap* cGameAnimMap_TheGameAnimMap;
-extern "C" void cAnimSequence_setSubAnimType(void*, int, int);
-extern "C" void cAnimSequence_updateSubAnim(void*, int, float);
-extern "C" void cAnimSequence_setSubAnim(void*, int, int);
-extern "C" void cAnimSequence_setSubAnimTime(void*, int, float);
-extern "C" void cAnimSequence_setSubAnimWeight(void*, int, float);
-extern "C" bool cAnimSequence_updateWeight(void*, float);
-extern "C" void cAnimSequencer_expire(void*, void*);
 
 /**
  * Blends two neighbouring animation cycles out of five, chosen by a signed weight.
@@ -458,19 +413,18 @@ bool cRiderAnim::update5Cycle(void* x, cAnimSequence* anim, int negEndAnim, int 
     }
     if (*(cGameAnimMap_TheGameAnimMap->GameAnimMap + from) != anim->SubAnims[0].AnimID) {
         float frameFraction = anim->SubAnims[0].Time / anim->SubAnims[0].TotalTime;
-        cAnimSequence_setSubAnim(anim, 0, *(cGameAnimMap_TheGameAnimMap->GameAnimMap + from));
-        cAnimSequence_setSubAnimTime(anim, 0, anim->SubAnims[0].TotalTime * frameFraction);
+        anim->setSubAnim(0, *(cGameAnimMap_TheGameAnimMap->GameAnimMap + from));
+        anim->setSubAnimTime(0, anim->SubAnims[0].TotalTime * frameFraction);
     }
-    cAnimSequence_setSubAnim(anim, 1, *(cGameAnimMap_TheGameAnimMap->GameAnimMap + to));
-    cAnimSequence_setSubAnimWeight(anim, 0, w);
-    cAnimSequence_setSubAnimWeight(anim, 1, 1.0f - w);
-    cAnimSequence_setSubAnimType(anim, 0, 1);
+    anim->setSubAnim(1, *(cGameAnimMap_TheGameAnimMap->GameAnimMap + to));
+    anim->setSubAnimWeight(0, w);
+    anim->setSubAnimWeight(1, 1.0f - w);
+    anim->setSubAnimType(0, 1);
     float stepTime = dt * (1.0f / 60.0f);
-    cAnimSequence_updateSubAnim(anim, 0, stepTime);
-    cAnimSequence_setSubAnimTime(anim, 1,
-                                 anim->SubAnims[0].Time / anim->SubAnims[0].TotalTime * anim->SubAnims[1].TotalTime);
-    if (cAnimSequence_updateWeight(anim, stepTime)) {
-        cAnimSequencer_expire(x, anim);
+    anim->updateSubAnim(0, stepTime);
+    anim->setSubAnimTime(1, anim->SubAnims[0].Time / anim->SubAnims[0].TotalTime * anim->SubAnims[1].TotalTime);
+    if (anim->updateWeight(stepTime)) {
+        ((cAnimSequencer*)x)->expire(anim);
         return true;
     }
     return false;
@@ -481,12 +435,6 @@ bool cRiderAnim::update5Cycle(void* x, cAnimSequence* anim, int negEndAnim, int 
 INCLUDE_ASM("ai/rideranim", cRiderAnim_updateIntoCycle);
 #ifdef SKIP_ASM
 extern cGameAnimMap* cGameAnimMap_TheGameAnimMap;
-extern "C" void cAnimSequence_setSubAnimType(void*, int, int);
-extern "C" void cAnimSequence_updateSubAnim(void*, int, float);
-extern "C" void cAnimSequence_setSubAnim(void*, int, int);
-extern "C" void cAnimSequence_setSubAnimTime(void*, int, float);
-extern "C" bool cAnimSequence_updateWeight(void*, float);
-extern "C" void cAnimSequencer_expire(void*, void*);
 
 /**
  * Plays an animation once and then switches the sequence to a looping one.
@@ -505,18 +453,18 @@ extern "C" void cAnimSequencer_expire(void*, void*);
 bool cRiderAnim::updateIntoCycle(void* x, cAnimSequence* anim, int intoAnim, float dt, int cycleAnim)
 {
     if (anim->SubAnims[0].AnimID == *(cGameAnimMap_TheGameAnimMap->GameAnimMap + intoAnim)) {
-        cAnimSequence_setSubAnimType(anim, 0, 0);
-        cAnimSequence_updateSubAnim(anim, 0, dt * (1.0f / 60.0f));
+        anim->setSubAnimType(0, 0);
+        anim->updateSubAnim(0, dt * (1.0f / 60.0f));
         if (anim->SubAnims[0].Time >= anim->SubAnims[0].TotalTime) {
-            cAnimSequence_setSubAnim(anim, 0, *(cGameAnimMap_TheGameAnimMap->GameAnimMap + cycleAnim));
-            cAnimSequence_setSubAnimType(anim, 0, 1);
-            cAnimSequence_setSubAnimTime(anim, 0, 0.0f);
+            anim->setSubAnim(0, *(cGameAnimMap_TheGameAnimMap->GameAnimMap + cycleAnim));
+            anim->setSubAnimType(0, 1);
+            anim->setSubAnimTime(0, 0.0f);
         }
     } else {
-        cAnimSequence_updateSubAnim(anim, 0, dt * (1.0f / 60.0f));
+        anim->updateSubAnim(0, dt * (1.0f / 60.0f));
     }
-    if (cAnimSequence_updateWeight(anim, dt * (1.0f / 60.0f))) {
-        cAnimSequencer_expire(x, anim);
+    if (anim->updateWeight(dt * (1.0f / 60.0f))) {
+        ((cAnimSequencer*)x)->expire(anim);
         return true;
     }
     return false;
@@ -526,8 +474,6 @@ bool cRiderAnim::updateIntoCycle(void* x, cAnimSequence* anim, int intoAnim, flo
 //100%
 INCLUDE_ASM("ai/rideranim", cRiderAnim_onUpdateASYNC_CRUISE3);
 #ifdef SKIP_ASM
-extern "C" int cRiderAnim_update3Cycle_4110(void*, void*, int*, int, int, float, float, int)
-    __asm__("cRiderAnim_update3Cycle");
 
 /**
  * Update rule 3 of cRiderAnim_updateRule: a three-way cruise blend.
@@ -552,12 +498,12 @@ int cRiderAnim::onUpdateASYNC_CRUISE3(void *sequencer, int *sequence, float delt
         var_f13 = -var_f13;
     }
     if (*sequence == kAID_CruiseCrouchSlow) {
-        return cRiderAnim_update3Cycle_4110(this, sequencer, sequence, 17, 0xF, deltaTime, var_f13, 0x10);
+        return update3Cycle(sequencer, (cAnimSequence*)sequence, 17, 0xF, deltaTime, var_f13, 0x10);
     }
     if (*sequence == kAID_CruiseAirCrouch) {
-        return cRiderAnim_update3Cycle_4110(this, sequencer, sequence, 26, 23, deltaTime, var_f13, 25);
+        return update3Cycle(sequencer, (cAnimSequence*)sequence, 26, 23, deltaTime, var_f13, 25);
     }
-    return cRiderAnim_update3Cycle_4110(this, sequencer, sequence, 26, 0x18, deltaTime, var_f13, 25);
+    return update3Cycle(sequencer, (cAnimSequence*)sequence, 26, 0x18, deltaTime, var_f13, 25);
 }
 #endif
 
@@ -681,7 +627,6 @@ bool cRiderAnim::onUpdateASYNC_BRAKE(void* sequencer, cAnimSequence* sequence, f
 //100%
 INCLUDE_ASM("ai/rideranim", cRiderAnim_onUpdateASYNC_UBERGRIND);
 #ifdef SKIP_ASM
-extern "C" int cRiderAnim_updatePosNegSlider_42E0(void *, void *, int *, int, int, float, float) __asm__("cRiderAnim_updatePosNegSlider");
 
 /**
  * Update rule 10 of cRiderAnim_updateRule: a positive / negative slider.
@@ -699,18 +644,15 @@ int cRiderAnim::onUpdateASYNC_UBERGRIND(void *sequencer, int *sequence, float de
 {
     int x = *sequence;
     if (x == kAID_RSFSGrind1Bal) {
-        return cRiderAnim_updatePosNegSlider_42E0(this, sequencer, sequence, 362, 363, deltaTime,
-                Rider->mSlewed[6].cur);
+        return updatePosNegSlider(sequencer, (cAnimSequence*)sequence, 362, 363, deltaTime, Rider->mSlewed[6].cur);
     }
     if (x == kAID_RSFSGrind2Bal) {
-        return cRiderAnim_updatePosNegSlider_42E0(this, sequencer, sequence, 371, 372, deltaTime,
-                Rider->mSlewed[6].cur);
+        return updatePosNegSlider(sequencer, (cAnimSequence*)sequence, 371, 372, deltaTime, Rider->mSlewed[6].cur);
     }
     if (x == kAID_RSFSGrind3Bal) {
-        return cRiderAnim_updatePosNegSlider_42E0(this, sequencer, sequence, 380, 381, deltaTime,
-                Rider->mSlewed[6].cur);
+        return updatePosNegSlider(sequencer, (cAnimSequence*)sequence, 380, 381, deltaTime, Rider->mSlewed[6].cur);
     }
-    return cRiderAnim_updatePosNegSlider_42E0(this, sequencer, sequence, 389, 390, deltaTime, Rider->mSlewed[6].cur);
+    return updatePosNegSlider(sequencer, (cAnimSequence*)sequence, 389, 390, deltaTime, Rider->mSlewed[6].cur);
 }
 #endif
 
@@ -734,9 +676,9 @@ bool cRiderAnim::onUpdateASYNC_PREWIND(void* x, cAnimSequence* anim, float dt)
     float absSlew15 = AbsF(rider->mSlewed[15].cur);
     float absSlew16 = AbsF(rider->mSlewed[16].cur);
     float framePercent = (absSlew16 < absSlew15) ? absSlew15 : absSlew16;
-    cAnimSequence_setSubAnimTime(anim, 0, framePercent * anim->SubAnims[0].TotalTime);
-    if (cAnimSequence_updateWeight(anim, dt * (1.0f / 60.0f)) != 0) {
-        cAnimSequencer_expire(x, anim);
+    anim->setSubAnimTime(0, framePercent * anim->SubAnims[0].TotalTime);
+    if (anim->updateWeight(dt * (1.0f / 60.0f)) != 0) {
+        ((cAnimSequencer*)x)->expire(anim);
         return true;
     }
     return false;
@@ -778,21 +720,21 @@ bool cRiderAnim::onUpdateASYNC_AIR_ADJ(void* x, cAnimSequence* anim, float dt)
     case kAID_IntoAirAdjBwd: slot = 167; break;
     case kAID_IntoAirAdjBwdL: slot = 169; break;
     }
-    cAnimSequence_setSubAnim(anim, 1, *(cGameAnimMap_TheGameAnimMap->GameAnimMap + slot));
-    cAnimSequence_setSubAnimType(anim, 1, 1);
+    anim->setSubAnim(1, *(cGameAnimMap_TheGameAnimMap->GameAnimMap + slot));
+    anim->setSubAnimType(1, 1);
     cRider* rider = Rider;
     float absSlew14 = AbsF(rider->mSlewed[14].cur);
     float absSlew13 = AbsF(rider->mSlewed[13].cur);
     float framePercent = (absSlew13 < absSlew14) ? absSlew14 : absSlew13;
     framePercent = clamp_43F8(framePercent, 0.0f, 1.0f);
     float w = framePercent * 0.75f + 0.25f;
-    cAnimSequence_setSubAnimWeight(anim, 0, 1.0f - w);
-    cAnimSequence_setSubAnimWeight(anim, 1, w);
-    cAnimSequence_setSubAnimTime(anim, 0, framePercent * anim->SubAnims[0].TotalTime);
+    anim->setSubAnimWeight(0, 1.0f - w);
+    anim->setSubAnimWeight(1, w);
+    anim->setSubAnimTime(0, framePercent * anim->SubAnims[0].TotalTime);
     float stepTime = dt * (1.0f / 60.0f);
-    cAnimSequence_updateSubAnim(anim, 1, stepTime);
-    if (cAnimSequence_updateWeight(anim, stepTime)) {
-        cAnimSequencer_expire(x, anim);
+    anim->updateSubAnim(1, stepTime);
+    if (anim->updateWeight(stepTime)) {
+        ((cAnimSequencer*)x)->expire(anim);
         return true;
     }
     return false;
@@ -834,10 +776,9 @@ INCLUDE_ASM("ai/rideranim", cRiderAnim_onUpdateASYNC_GATEROCK);
  */
 bool cRiderAnim::onUpdateASYNC_GATEROCK(void* x, cAnimSequence* anim, float dt)
 {
-    cAnimSequence_setSubAnimTime(anim, 0,
-            anim->SubAnims[0].TotalTime * Rider->mRiderHandler->GateAnticipate);
-    if (cAnimSequence_updateWeight(anim, dt * (1.0f / 60.0f)) != 0) {
-        cAnimSequencer_expire(x, anim);
+    anim->setSubAnimTime(0, anim->SubAnims[0].TotalTime * Rider->mRiderHandler->GateAnticipate);
+    if (anim->updateWeight(dt * (1.0f / 60.0f)) != 0) {
+        ((cAnimSequencer*)x)->expire(anim);
         return true;
     }
     return false;
@@ -847,7 +788,6 @@ bool cRiderAnim::onUpdateASYNC_GATEROCK(void* x, cAnimSequence* anim, float dt)
 //100%
 INCLUDE_ASM("ai/rideranim", cRiderAnim_onUpdateASYNC_HANDPLANT);
 #ifdef SKIP_ASM
-extern "C" int cRiderAnim_updatePosNegSlider_4660(void *, void *, int *, int, int, float, float) __asm__("cRiderAnim_updatePosNegSlider");
 
 /**
  * Update rule 9 of cRiderAnim_updateRule: a positive / negative slider for handplants.
@@ -865,9 +805,9 @@ int cRiderAnim::onUpdateASYNC_HANDPLANT(void *sequencer, int *sequence, float de
     float w = Rider->mSlewed[7].cur;
 
     if (*sequence == kAID_HPHS_Balance) {
-        return cRiderAnim_updatePosNegSlider_4660(this, sequencer, sequence, 353, 352, deltaTime, w);
+        return updatePosNegSlider(sequencer, (cAnimSequence*)sequence, 353, 352, deltaTime, w);
     }
-    return cRiderAnim_updatePosNegSlider_4660(this, sequencer, sequence, 347, 346, deltaTime, w);
+    return updatePosNegSlider(sequencer, (cAnimSequence*)sequence, 347, 346, deltaTime, w);
 }
 #endif
 
@@ -934,9 +874,9 @@ bool cRiderAnim::onUpdateASYNC_BP_INTO(void* x, cAnimSequence* anim, float dt)
     } else {
         framePercent = Rider->mSlewed[10].cur;
     }
-    cAnimSequence_setSubAnimTime(anim, 0, framePercent * anim->SubAnims[0].TotalTime);
-    if (cAnimSequence_updateWeight(anim, dt * (1.0f / 60.0f)) != 0) {
-        cAnimSequencer_expire(x, anim);
+    anim->setSubAnimTime(0, framePercent * anim->SubAnims[0].TotalTime);
+    if (anim->updateWeight(dt * (1.0f / 60.0f)) != 0) {
+        ((cAnimSequencer*)x)->expire(anim);
         return true;
     }
     return false;
@@ -973,9 +913,9 @@ bool cRiderAnim::onUpdateASYNC_BP_PIVOT(void* x, cAnimSequence* anim, float dt)
     } else {
         framePercent = AbsF(Rider->mSlewed[12].cur);
     }
-    cAnimSequence_setSubAnimTime(anim, 0, clamp_47F0(framePercent, 0.0f, 1.0f) * anim->SubAnims[0].TotalTime);
-    if (cAnimSequence_updateWeight(anim, dt * (1.0f / 60.0f)) != 0) {
-        cAnimSequencer_expire(x, anim);
+    anim->setSubAnimTime(0, clamp_47F0(framePercent, 0.0f, 1.0f) * anim->SubAnims[0].TotalTime);
+    if (anim->updateWeight(dt * (1.0f / 60.0f)) != 0) {
+        ((cAnimSequencer*)x)->expire(anim);
         return true;
     }
     return false;
@@ -985,7 +925,6 @@ bool cRiderAnim::onUpdateASYNC_BP_PIVOT(void* x, cAnimSequence* anim, float dt)
 //100%
 INCLUDE_ASM("ai/rideranim", cRiderAnim_onUpdateFWD);
 #ifdef SKIP_ASM
-extern "C" int cAnimSequence_updateSubAnim_48C0(void*, int, float) __asm__("cAnimSequence_updateSubAnim");
 /**
  * Update rule 0 of cRiderAnim_updateRule: advances the animation.
  *
@@ -1002,15 +941,15 @@ bool cRiderAnim::onUpdateFWD(void* x, void* anim, float dt)
 {
     float stepTime = dt * (1.0f / 60.0f);
     int done;
-    if (cAnimSequence_updateSubAnim_48C0(anim, 0, stepTime) != 0) {
+    if (((cAnimSequence*)anim)->updateSubAnim(0, stepTime) != 0) {
         done = 1;
     } else {
-        done = cAnimSequence_updateWeight(anim, stepTime);
+        done = ((cAnimSequence*)anim)->updateWeight(stepTime);
     }
     if (done == 0) {
         return false;
     }
-    cAnimSequencer_expire(x, anim);
+    ((cAnimSequencer*)x)->expire((cAnimSequence*)anim);
     return true;
 }
 #endif
@@ -1018,7 +957,6 @@ bool cRiderAnim::onUpdateFWD(void* x, void* anim, float dt)
 //100%
 INCLUDE_ASM("ai/rideranim", cRiderAnim_onUpdateHOLD_LAST);
 #ifdef SKIP_ASM
-extern "C" int cAnimSequence_updateSubAnim_4940(void*, int, float) __asm__("cAnimSequence_updateSubAnim");
 /**
  * Update rule 1 of cRiderAnim_updateRule: advances the animation (the same code as cRiderAnim_onUpdateFWD).
  *
@@ -1034,15 +972,15 @@ bool cRiderAnim::onUpdateHOLD_LAST(void* x, void* anim, float dt)
 {
     float stepTime = dt * (1.0f / 60.0f);
     int done;
-    if (cAnimSequence_updateSubAnim_4940(anim, 0, stepTime) != 0) {
+    if (((cAnimSequence*)anim)->updateSubAnim(0, stepTime) != 0) {
         done = 1;
     } else {
-        done = cAnimSequence_updateWeight(anim, stepTime);
+        done = ((cAnimSequence*)anim)->updateWeight(stepTime);
     }
     if (done == 0) {
         return false;
     }
-    cAnimSequencer_expire(x, anim);
+    ((cAnimSequencer*)x)->expire((cAnimSequence*)anim);
     return true;
 }
 #endif
@@ -1050,7 +988,6 @@ bool cRiderAnim::onUpdateHOLD_LAST(void* x, void* anim, float dt)
 //100%
 INCLUDE_ASM("ai/rideranim", cRiderAnim_onUpdateCYCLE);
 #ifdef SKIP_ASM
-extern "C" int cAnimSequence_updateSubAnim_49C0(void*, int, float) __asm__("cAnimSequence_updateSubAnim");
 /**
  * Update rule 2 of cRiderAnim_updateRule: advances the animation (the same code as cRiderAnim_onUpdateFWD).
  *
@@ -1066,15 +1003,15 @@ bool cRiderAnim::onUpdateCYCLE(void* x, void* anim, float dt)
 {
     float stepTime = dt * (1.0f / 60.0f);
     int done;
-    if (cAnimSequence_updateSubAnim_49C0(anim, 0, stepTime) != 0) {
+    if (((cAnimSequence*)anim)->updateSubAnim(0, stepTime) != 0) {
         done = 1;
     } else {
-        done = cAnimSequence_updateWeight(anim, stepTime);
+        done = ((cAnimSequence*)anim)->updateWeight(stepTime);
     }
     if (done == 0) {
         return false;
     }
-    cAnimSequencer_expire(x, anim);
+    ((cAnimSequencer*)x)->expire((cAnimSequence*)anim);
     return true;
 }
 #endif
@@ -1099,7 +1036,6 @@ int cRiderAnim::onExpireINTO_AIR(cAnimSequencer* sequencer, cAnimSequence* seque
 INCLUDE_ASM("ai/rideranim", cRiderAnim_onExpireINTO_SPIN_CYC);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" int cRiderAnimBase_playInto_4A60(void*, void*, int*, int) __asm__("cRiderAnimBase_playInto");
 
 /**
  * Expire rule 2 of cRiderAnim_expireRule: plays the follow-on animation matching the expired one.
@@ -1118,21 +1054,21 @@ int cRiderAnim::onExpireINTO_SPIN_CYC(void* sequencer, int* sequence)
 {
     switch (*sequence) {
     case kAID_IntoFlipBwd: case kAID_RSFSIntoFlipBwd:
-        return cRiderAnimBase_playInto_4A60(this, sequencer, sequence, kAID_FlipBwdCycle);
+        return playInto((cAnimSequencer*)sequencer, (cAnimSequence*)sequence, kAID_FlipBwdCycle);
     case kAID_IntoFlipFwd: case kAID_RSBSIntoFlipBwd: case kAID_RSBSIntoFlipFwd: case kAID_RSFSIntoFlipFwd:
-        return cRiderAnimBase_playInto_4A60(this, sequencer, sequence, kAID_FlipFwdCycle);
+        return playInto((cAnimSequencer*)sequencer, (cAnimSequence*)sequence, kAID_FlipFwdCycle);
     case kAID_IntoSpinBS: case kAID_RSBSIntoSpinBS: case kAID_RSFSIntoSpinBS:
-        return cRiderAnimBase_playInto_4A60(this, sequencer, sequence, kAID_SpinBSCycle);
+        return playInto((cAnimSequencer*)sequencer, (cAnimSequence*)sequence, kAID_SpinBSCycle);
     case kAID_IntoSpinFS: case kAID_RSBSIntoSpinFS: case kAID_RSFSIntoSpinFS:
-        return cRiderAnimBase_playInto_4A60(this, sequencer, sequence, kAID_SpinFSCycle);
+        return playInto((cAnimSequencer*)sequencer, (cAnimSequence*)sequence, kAID_SpinFSCycle);
     case kAID_IntoMistyBS:
-        return cRiderAnimBase_playInto_4A60(this, sequencer, sequence, kAID_MistyBSCycle);
+        return playInto((cAnimSequencer*)sequencer, (cAnimSequence*)sequence, kAID_MistyBSCycle);
     case kAID_IntoMistyFS:
-        return cRiderAnimBase_playInto_4A60(this, sequencer, sequence, kAID_MistyFSCycle);
+        return playInto((cAnimSequencer*)sequencer, (cAnimSequence*)sequence, kAID_MistyFSCycle);
     case kAID_IntoRodeoBS:
-        return cRiderAnimBase_playInto_4A60(this, sequencer, sequence, kAID_RodeoBSCycle);
+        return playInto((cAnimSequencer*)sequencer, (cAnimSequence*)sequence, kAID_RodeoBSCycle);
     case kAID_IntoRodeoFS:
-        return cRiderAnimBase_playInto_4A60(this, sequencer, sequence, kAID_RodeoFSCycle);
+        return playInto((cAnimSequencer*)sequencer, (cAnimSequence*)sequence, kAID_RodeoFSCycle);
     }
     return kAID_Invalid;
 }
@@ -1309,7 +1245,7 @@ INCLUDE_ASM("ai/rideranim", cRiderAnim_onExpireNOP);
  * @return 438, the value cRiderAnim_onExpireINTO_SPIN_CYC also returns when it plays nothing
  */
 extern "C" int cRiderAnim_onExpireNOP(int riderAnim, void* sequencer, void* sequence) {
-    cAnimSequencer_expire(sequencer, sequence);
+    ((cAnimSequencer*)sequencer)->expire((cAnimSequence*)sequence);
     return 438;
 }
 #endif
@@ -1415,7 +1351,6 @@ void cRiderAnim::linkToFERider(cFERider* feRider)
 //100%
 INCLUDE_ASM("ai/rideranim", cRiderAnim_writeToReplayFrame);
 #ifdef SKIP_ASM
-extern "C" void cAnimSequencer_writeToReplayFrame(void*, cBxReplayFrame*);
 /**
  * Writes the rider animation state into a replay frame.
  *
@@ -1429,7 +1364,7 @@ void cRiderAnim::writeToReplayFrame(cBxReplayFrame* stream)
 {
     stream->write((const char*)static_cast<cRiderAnimState*>(this), sizeof(cRiderAnimState));
     for (int i = 0; i < 6; i++) {
-        cAnimSequencer_writeToReplayFrame(&Sequencer[i], stream);
+        Sequencer[i].writeToReplayFrame(stream);
     }
 }
 #endif
@@ -1437,8 +1372,6 @@ void cRiderAnim::writeToReplayFrame(cBxReplayFrame* stream)
 //100%
 INCLUDE_ASM("ai/rideranim", cRiderAnim_readFromReplayFrame);
 #ifdef SKIP_ASM
-extern "C" void cAnimSequencer_expireAll(void*);
-extern "C" void cAnimSequencer_readFromReplayFrame(void*, cBxReplayFrame*);
 /**
  * Restores the rider animation state from a replay frame.
  *
@@ -1452,8 +1385,8 @@ void cRiderAnim::readFromReplayFrame(cBxReplayFrame* stream)
 {
     stream->read((char*)static_cast<cRiderAnimState*>(this), sizeof(cRiderAnimState));
     for (int i = 0; i < 6; i++) {
-        cAnimSequencer_expireAll(&Sequencer[i]);
-        cAnimSequencer_readFromReplayFrame(&Sequencer[i], stream);
+        Sequencer[i].expireAll();
+        Sequencer[i].readFromReplayFrame(stream);
     }
 }
 #endif

@@ -9,6 +9,8 @@
 #include "main/game.h"
 #include "main/ssxapp.h"
 #include "util/cfm_sav.h"
+#include "be/be.h"
+#include "be/beintmission.h"
 
 //100%
 INCLUDE_ASM("path/pathsys", cPathSys_loadTrackPaths);
@@ -244,10 +246,6 @@ struct sPathNearList {
     sPathNearEntry* entries;    // 0x4
 };
 
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" int cBEMissionInterface_isSessionPoint(void* self, int value, int id);
 
 static inline float pathLen(const sPathVec3& v)
 {
@@ -272,8 +270,8 @@ extern "C" int cPathSys_getNearestSessionPoint(sPathNearList* list, sPathVec3* p
     int bestId = -1;
     for (i = 0; i < list->count; i++) {
         if (list->entries[i].type == kPATH_START_Session && list->entries[i].id != 0) {
-            if (cBEMissionInterface_isSessionPoint(cBE_getInterface_Fv(cBE_getBE(), 10), list->entries[i].id,
-                              SSXApp->Game->SectionMan->mBELocationID) != 0) {
+            if (((cBEMissionInterface*)cBE::getBE()->getInterface(10))->isSessionPoint(list->entries[i].id,
+                    SSXApp->Game->SectionMan->mBELocationID) != 0) {
                 sPathVec3 difference = list->entries[i].pos - *pos;
                 float dist = pathLen(difference);
                 if (dist < best) {

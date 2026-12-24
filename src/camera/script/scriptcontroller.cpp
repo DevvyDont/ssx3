@@ -90,7 +90,6 @@ cScriptCameraController::~cScriptCameraController()
 //100%
 INCLUDE_ASM("camera/script/scriptcontroller", cScriptCameraController_addCamera);
 #ifdef SKIP_ASM
-int cScriptPlayerEntity_GetType(void* self) __asm__("cScriptPlayerEntity_GetType__FPv");
 extern "C" cScriptAlgorithm* cScriptManualAlgorithm_cScriptManualAlgorithm(cScriptManualAlgorithm* self);
 extern "C" cScriptAlgorithm* cScriptPointAlgorithm_cScriptPointAlgorithm(cScriptPointAlgorithm* self);
 extern "C" cScriptAlgorithm* cScriptTargetAlgorithm_cScriptTargetAlgorithm(cScriptTargetAlgorithm* self);
@@ -109,7 +108,7 @@ extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, in
 void cScriptCameraController::addCamera(cScriptObjCamera* cam)
 {
     cScriptAlgorithm* ctl;
-    switch (cScriptPlayerEntity_GetType(cam->mpCameraEntity->mpEntity))
+    switch (cam->mpCameraEntity->mpEntity->GetType())
     {
     case kScriptCam_Manual:
 #if RETAIL_VTABLES
@@ -186,7 +185,6 @@ void cScriptCameraController::removeCamera(cScriptObjCamera* algo)
 //100%
 INCLUDE_ASM("camera/script/scriptcontroller", cScriptCameraController_addAlgorithm);
 #ifdef SKIP_ASM
-extern "C" void cCameraAlgoList_insert(void*, void*, int, float);
 
 /**
  * Adds a camera algorithm to the script controller's list with a full (1.0) blend.
@@ -198,7 +196,7 @@ extern "C" void cCameraAlgoList_insert(void*, void*, int, float);
  */
 void cScriptCameraController::addAlgorithm(void* algo, int deleteAlgorithmOnDestruction)
 {
-    cCameraAlgoList_insert(AlgorithmList, algo, deleteAlgorithmOnDestruction, 1.0f);
+    AlgorithmList->insert((cCameraAlgorithm*)algo, deleteAlgorithmOnDestruction, 1.0f);
 }
 #endif
 
@@ -206,7 +204,6 @@ void cScriptCameraController::addAlgorithm(void* algo, int deleteAlgorithmOnDest
 INCLUDE_ASM("camera/script/scriptcontroller", cScriptCameraController_update);
 #ifdef SKIP_ASM
 // The list nodes hold the algorithm as a cCameraAlgorithm*; reach cScriptAlgorithm_getScriptObj through this alias.
-cScriptObjCamera* cScriptAlgorithm_getScriptObj_K2(void* self) __asm__("cScriptAlgorithm_getScriptObj__FPv");
 
 /**
  * Updates the blend weight of each script camera algorithm and runs it.
@@ -218,7 +215,7 @@ void cScriptCameraController::update()
 {
     cCameraAlgoListNode* n = AlgorithmList->Head;
     while (n != 0) {
-        float progress = cScriptAlgorithm_getScriptObj_K2(n->Algorithm)->mWeight;
+        float progress = ((cScriptAlgorithm*)n->Algorithm)->getScriptObj()->mWeight;
         float progressSq = progress * progress;
         float smoothed = progressSq * 3.0f - progressSq * 2.0f * progress;
         n->Weight = progress;
@@ -342,8 +339,6 @@ INCLUDE_ASM("camera/script/scriptcontroller", cScriptManualAlgorithm_update);
 float* GetSSXCameraManualHeader(void* cam) __asm__("GetSSXCameraManualHeader__FPv");
 extern "C" void GetSSXCameraManualFrame(void* cam, void* out);
 extern "C" float func_0031C228(float x);
-extern "C" void cCameraJitterer_updatePositionalJitter(void* self, float v);
-extern "C" void cCameraJitterer_updateRollJitter(void* self, float v);
 
 static inline t4VectorCtor mtxMulVec_169570(char* m, const t4Vector& v)
 {
@@ -462,8 +457,8 @@ void cScriptManualAlgorithm::update()
     self->Heading = Atan2_169570(delta.y, delta.x);
     float horizontalLen = Length_169570(t2Vector(delta.x, delta.y));
     self->Pitch = Atan2_169570(delta.z, horizontalLen);
-    cCameraJitterer_updatePositionalJitter(&Jitterer, self->FrameInfo.jitterFocus);
-    cCameraJitterer_updateRollJitter(&Jitterer, self->FrameInfo.jitterRoll);
+    Jitterer.updatePositionalJitter(self->FrameInfo.jitterFocus);
+    Jitterer.updateRollJitter(self->FrameInfo.jitterRoll);
 }
 #endif
 
@@ -479,8 +474,6 @@ extern t4Vector t4vect_YAxis_9828 __asm__("t4vect_YAxis");
 extern t4Vector t4vect_ZAxis_9828 __asm__("t4vect_ZAxis");
 extern "C" void fSinCos(float* s, float* c, float angle);
 extern "C" tPose tPose_tPose_9828(t4Matrix* m) __asm__("tPose_tPose");
-extern "C" t4Vector cCameraJitterer_getPositionalJitter_9828(char* p, float a, float b) __asm__("cCameraJitterer_getPositionalJitter");
-extern "C" float cCameraJitterer_getRollJitter(void* self);
 
 // PORT: PS2-only VU0 inline asm (4x4 matrix multiply, dst = a * b).
 static inline void vu0MulMtx_9828(t4Matrix* dst, const t4Matrix* a, const t4Matrix* b)
@@ -593,8 +586,8 @@ tPose cScriptManualAlgorithm::getPose()
     t4Matrix mat;
     Mat4CopySetReorderVolatile(&mat, &t4mat_Identity_9828);
     Mat4TranslateLocalSetReorderVolatile(&mat, Vec4Add(*(&Position),
-                                 cCameraJitterer_getPositionalJitter_9828((char*)&Jitterer, Heading, Pitch)));
-    RotAxis_9828(&mat, t4vect_XAxis_9828, Roll + cCameraJitterer_getRollJitter(&Jitterer));
+                                 Jitterer.getPositionalJitter(Heading, Pitch)));
+    RotAxis_9828(&mat, t4vect_XAxis_9828, Roll + Jitterer.getRollJitter());
     RotAxis_9828(&mat, t4vect_YAxis_9828, -Pitch);
     RotAxis_9828(&mat, t4vect_ZAxis_9828, Heading);
     return tPose_tPose_9828(&mat);
@@ -657,8 +650,6 @@ INCLUDE_ASM("camera/script/scriptcontroller", cScriptPointAlgorithm_update);
 float* GetSSXCameraTargetHeader(void* cam) __asm__("GetSSXCameraTargetHeader__FPv");
 extern "C" void GetSSXCameraTargetFrame(void* cam, void* out);
 extern "C" void fSinCos(float* s, float* c, float angle);
-extern "C" void cCameraJitterer_updatePositionalJitter(void* self, float v);
-extern "C" void cCameraJitterer_updateRollJitter(void* self, float v);
 
 static inline t4VectorCtor mtxMulVec_169DB0(char* m, const t4Vector& v)
 {
@@ -785,8 +776,8 @@ void cScriptPointAlgorithm::update()
     fSinCos(&sinPitch, &cosPitch, self->Pitch);
     t4VectorCtor look(cosPitch * cosHead, cosPitch * sinHead, sinPitch, 0.0f);
     self->Position = Sub_169DB0(self->Target, Scale_169DB0(look, self->FrameInfo.targetDistance));
-    cCameraJitterer_updatePositionalJitter(&Jitterer, self->FrameInfo.jitterFocus);
-    cCameraJitterer_updateRollJitter(&Jitterer, self->FrameInfo.jitterRoll);
+    Jitterer.updatePositionalJitter(self->FrameInfo.jitterFocus);
+    Jitterer.updateRollJitter(self->FrameInfo.jitterRoll);
 }
 #endif
 
@@ -802,8 +793,6 @@ extern t4Vector t4vect_YAxis_9F88 __asm__("t4vect_YAxis");
 extern t4Vector t4vect_ZAxis_9F88 __asm__("t4vect_ZAxis");
 extern "C" void fSinCos(float* s, float* c, float angle);
 extern "C" tPose tPose_tPose_9F88(t4Matrix* m) __asm__("tPose_tPose");
-extern "C" t4Vector cCameraJitterer_getPositionalJitter_9F88(char* p, float a, float b) __asm__("cCameraJitterer_getPositionalJitter");
-extern "C" float cCameraJitterer_getRollJitter(void* self);
 
 // PORT: PS2-only VU0 inline asm (4x4 matrix multiply, dst = a * b).
 static inline void vu0MulMtx_9F88(t4Matrix* dst, const t4Matrix* a, const t4Matrix* b)
@@ -916,8 +905,8 @@ tPose cScriptPointAlgorithm::getPose()
     t4Matrix mat;
     Mat4CopySetReorderVolatile(&mat, &t4mat_Identity_9F88);
     Mat4TranslateLocalSetReorderVolatile(&mat, Vec4Add(*(&Position),
-                                 cCameraJitterer_getPositionalJitter_9F88((char*)&Jitterer, Heading, Pitch)));
-    RotAxis_9F88(&mat, t4vect_XAxis_9F88, Roll + cCameraJitterer_getRollJitter(&Jitterer));
+                                 Jitterer.getPositionalJitter(Heading, Pitch)));
+    RotAxis_9F88(&mat, t4vect_XAxis_9F88, Roll + Jitterer.getRollJitter());
     RotAxis_9F88(&mat, t4vect_YAxis_9F88, -Pitch);
     RotAxis_9F88(&mat, t4vect_ZAxis_9F88, Heading);
     return tPose_tPose_9F88(&mat);
@@ -978,11 +967,8 @@ INCLUDE_ASM("camera/script/scriptcontroller", cScriptTargetAlgorithm_update);
 #ifdef SKIP_ASM
 // PORT: PS2-only VU0 inline asm; needs a C fallback off-PS2.
 float* GetSSXCameraSubjectHeader(void* cam) __asm__("GetSSXCameraSubjectHeader__FPv");
-extern "C" cRider* cSSXScriptEngine_GetSubjectRider(void* self, int subject, cScriptPlayerMain* player);
 extern "C" void GetSSXCameraSubjectFrame(void* cam, void* out);
 extern "C" float func_0031C228(float x);
-extern "C" void cCameraJitterer_updatePositionalJitter(void* self, float v);
-extern "C" void cCameraJitterer_updateRollJitter(void* self, float v);
 
 struct sVec4_16A510 {
     float x, y, z, w;
@@ -1167,23 +1153,22 @@ void cScriptTargetAlgorithm::update()
     char* cam = (char*)ScriptObj->mpCameraEntity->mpEntity;
     float* header = GetSSXCameraSubjectHeader(cam);
     char* baseTransform = (char*)&ScriptObj->mBaseTransform;
-    char* rider = (char*)cSSXScriptEngine_GetSubjectRider(ScriptEngine, ((signed char*)header)[34],
-            *(cScriptPlayerMain**)(cam + 8));
+    cRider* rider = (cRider*)ScriptEngine->GetSubjectRider(((signed char*)header)[34], *(cScriptPlayerMain**)(cam + 8));
     if (rider == 0) {
-        rider = (char*)SSXApp->Game->AI->Riders[0];
+        rider = SSXApp->Game->AI->Riders[0];
     }
     self->Near = header[0];
     self->Far = header[1];
     GetSSXCameraSubjectFrame(cam, &self->FrameInfo);
-    cBeing& being = *(cRider*)rider;
-    sVec4_16A510 rot = vec_16A510(((cRider*)rider)->mAnimModel->ScaleVect);
+    cBeing& being = *rider;
+    sVec4_16A510 rot = vec_16A510(rider->mAnimModel->ScaleVect);
     self->View = deg2rad(self->FrameInfo.fov);
     self->Roll = deg2rad(self->FrameInfo.roll) + ScriptObj->mBaseRotX;
     (*(sVec4_16A510*)&self->Position) = sVec4_16A510(self->FrameInfo.posX, self->FrameInfo.posY, self->FrameInfo.posZ,
                                                      (*(sVec4_16A510*)&self->Position).w);
     (*(sVec4_16A510*)&self->Position) = mtxMulVec_16A510(baseTransform, (*(sVec4_16A510*)&self->Position));
     sVec4_16A510* rp = (sVec4_16A510*)being.getPosition();
-    cRider* subject = (cRider*)rider;
+    cRider* subject = rider;
     (*(sVec4_16A510*)&self->Target) = Add_16A510(Add_16A510(*rp, Scale_16A510(vec_16A510(subject->mMatrix.row[1]),
                                                               self->FrameInfo.targetLeadDistance * rot.y)),
                                Scale_16A510(vec_16A510(subject->mMatrix.row[2]),
@@ -1192,8 +1177,8 @@ void cScriptTargetAlgorithm::update()
     self->Heading = Atan2_16A510(look.y, look.x);
     float horizontalLen = Length_16A510(sVec2_16A510(look.x, look.y));
     self->Pitch = Atan2_16A510(look.z, horizontalLen);
-    cCameraJitterer_updatePositionalJitter(&Jitterer, self->FrameInfo.jitterFocus);
-    cCameraJitterer_updateRollJitter(&Jitterer, self->FrameInfo.jitterRoll);
+    Jitterer.updatePositionalJitter(self->FrameInfo.jitterFocus);
+    Jitterer.updateRollJitter(self->FrameInfo.jitterRoll);
 }
 #endif
 
@@ -1209,8 +1194,6 @@ extern t4Vector t4vect_YAxis_A868 __asm__("t4vect_YAxis");
 extern t4Vector t4vect_ZAxis_A868 __asm__("t4vect_ZAxis");
 extern "C" void fSinCos(float* s, float* c, float angle);
 extern "C" tPose tPose_tPose_A868(t4Matrix* m) __asm__("tPose_tPose");
-extern "C" t4Vector cCameraJitterer_getPositionalJitter_A868(char* p, float a, float b) __asm__("cCameraJitterer_getPositionalJitter");
-extern "C" float cCameraJitterer_getRollJitter(void* self);
 
 // PORT: PS2-only VU0 inline asm (4x4 matrix multiply, dst = a * b).
 static inline void vu0MulMtx_A868(t4Matrix* dst, const t4Matrix* a, const t4Matrix* b)
@@ -1323,8 +1306,8 @@ tPose cScriptTargetAlgorithm::getPose()
     t4Matrix mat;
     Mat4CopySetReorderVolatile(&mat, &t4mat_Identity_A868);
     Mat4TranslateLocalSetReorderVolatile(&mat, Vec4Add(*(&Position),
-                                 cCameraJitterer_getPositionalJitter_A868((char*)&Jitterer, Heading, Pitch)));
-    RotAxis_A868(&mat, t4vect_XAxis_A868, Roll + cCameraJitterer_getRollJitter(&Jitterer));
+                                 Jitterer.getPositionalJitter(Heading, Pitch)));
+    RotAxis_A868(&mat, t4vect_XAxis_A868, Roll + Jitterer.getRollJitter());
     RotAxis_A868(&mat, t4vect_YAxis_A868, -Pitch);
     RotAxis_A868(&mat, t4vect_ZAxis_A868, Heading);
     return tPose_tPose_A868(&mat);
@@ -1356,12 +1339,9 @@ INCLUDE_ASM("camera/script/scriptcontroller", cScriptRelativeAlgorithm_snap);
 #ifdef SKIP_ASM
 // PORT: PS2-only VU0 inline asm; needs a C fallback off-PS2.
 tSSXHeaderCameraAlgorithmic* GetSSXCameraAlgorithmicHeader(void* cam) __asm__("GetSSXCameraAlgorithmicHeader__FPv");
-extern "C" cRider* cSSXScriptEngine_GetSubjectRider(void* self, int subject, cScriptPlayerMain* player);
 extern "C" void GetSSXCameraAlgorithmicFrame(void* cam, void* out);
 extern "C" void fSinCos(float* s, float* c, float angle);
 extern "C" float func_0031C228(float x);
-extern "C" void cCameraJitterer_updatePositionalJitter(void* self, float v);
-extern "C" void cCameraJitterer_updateRollJitter(void* self, float v);
 
 static inline t4VectorCtor mtxMulVec_16AD98(char* m, const t4Vector& v)
 {
@@ -1533,7 +1513,7 @@ void cScriptRelativeAlgorithm::snap(int)
     self->Far = header->farPlane;
     self->View = deg2rad(self->FrameInfo.fov);
     self->Roll = deg2rad(self->FrameInfo.roll) + ScriptObj->mBaseRotX;
-    cRider* rider = cSSXScriptEngine_GetSubjectRider(ScriptEngine, header->subject, cam->mpOwner);
+    cRider* rider = (cRider*)ScriptEngine->GetSubjectRider(header->subject, cam->mpOwner);
     if (rider == 0) {
         rider = SSXApp->Game->AI->Riders[0];
     }
@@ -1567,8 +1547,8 @@ void cScriptRelativeAlgorithm::snap(int)
     fSinCos(&sinPitch, &cosPitch, pitchAngle);
     t4VectorCtor look(cosPitch * cosHead, cosPitch * sinHead, -sinPitch, 0.0f);
     self->Position = Sub_16AD98(self->Target, Scale_16AD98(look, k));
-    cCameraJitterer_updatePositionalJitter(&Jitterer, self->FrameInfo.jitterFocus);
-    cCameraJitterer_updateRollJitter(&Jitterer, self->FrameInfo.jitterRoll);
+    Jitterer.updatePositionalJitter(self->FrameInfo.jitterFocus);
+    Jitterer.updateRollJitter(self->FrameInfo.jitterRoll);
 }
 #endif
 
@@ -1787,7 +1767,7 @@ void cScriptRelativeAlgorithm::update()
     cScriptRelativeAlgorithm* self = this;
     cScriptPlayerEntity* cam = ScriptObj->mpCameraEntity->mpEntity;
     tSSXHeaderCameraAlgorithmic* header = GetSSXCameraAlgorithmicHeader(cam);
-    cRider* rider = cSSXScriptEngine_GetSubjectRider(ScriptEngine, header->subject, cam->mpOwner);
+    cRider* rider = (cRider*)ScriptEngine->GetSubjectRider(header->subject, cam->mpOwner);
     if (rider == 0) {
         rider = SSXApp->Game->AI->Riders[0];
     }
@@ -1841,8 +1821,8 @@ void cScriptRelativeAlgorithm::update()
     self->Heading = Atan2_B180(toTarget.y, toTarget.x);
     float horizontalLen = Length_B180(t2Vector(toTarget.x, toTarget.y));
     self->Pitch = Atan2_B180(toTarget.z, horizontalLen);
-    cCameraJitterer_updatePositionalJitter(&Jitterer, self->FrameInfo.jitterFocus);
-    cCameraJitterer_updateRollJitter(&Jitterer, self->FrameInfo.jitterRoll);
+    Jitterer.updatePositionalJitter(self->FrameInfo.jitterFocus);
+    Jitterer.updateRollJitter(self->FrameInfo.jitterRoll);
 }
 #endif
 
@@ -1860,8 +1840,6 @@ extern t4Vector t4vect_YAxis_B7B8 __asm__("t4vect_YAxis");
 extern t4Vector t4vect_ZAxis_B7B8 __asm__("t4vect_ZAxis");
 extern "C" void fSinCos(float* s, float* c, float angle);
 extern "C" tPose tPose_tPose_B7B8(sM_B7B8* m) __asm__("tPose_tPose");
-extern "C" t4Vector cCameraJitterer_getPositionalJitter_B7B8(char* p, float a, float b) __asm__("cCameraJitterer_getPositionalJitter");
-extern "C" float cCameraJitterer_getRollJitter(void* self);
 
 // PORT: PS2-only VU0 inline asm (64-byte matrix copy).
 static inline void vu0CopyMtx_B7B8(sM_B7B8* dst, const sM_B7B8* src)
@@ -2025,8 +2003,8 @@ tPose cScriptRelativeAlgorithm::getPose()
     sM_B7B8 mat;
     vu0CopyMtx_B7B8(&mat, &t4mat_Identity_B7B8);
     vu0TransMtx_B7B8(&mat, Vec4Add(Position,
-            cCameraJitterer_getPositionalJitter_B7B8((char*)&Jitterer, Heading, Pitch)));
-    RotAxis_B7B8(&mat, t4vect_XAxis_B7B8, Roll + cCameraJitterer_getRollJitter(&Jitterer));
+            Jitterer.getPositionalJitter(Heading, Pitch)));
+    RotAxis_B7B8(&mat, t4vect_XAxis_B7B8, Roll + Jitterer.getRollJitter());
     RotAxis_B7B8(&mat, t4vect_YAxis_B7B8, -Pitch);
     RotAxis_B7B8(&mat, t4vect_ZAxis_B7B8, Heading);
     return tPose_tPose_B7B8(&mat);

@@ -160,7 +160,6 @@ struct InstanceCompare {
 };
 
 extern t4Vector kRiderBoxOffset;
-extern "C" void FocusQuery_addcell_1B60(sFocusList* list, const nash_Cell* node, int recurse) __asm__("FocusQuery_addcell");
 extern "C" void MEM_copy(void* dst, void* src, int size);
 extern "C" void mergesort(tFocusRec** first, tFocusRec** last, tFocusRec** out, const InstanceCompare& cmp);
 extern "C" void cWScriptMan_downFocusScript(int, tFocusRec*);
@@ -201,7 +200,7 @@ struct FocusCallbackInline {
         }
     found:
         int leaf = key.level < 14;
-        FocusQuery_addcell_1B60(list, &cell, leaf);
+        ((FocusQuery*)list)->addcell((nash_Cell*)&cell, leaf);
         if (leaf) {
             return;
         }

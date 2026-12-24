@@ -24,6 +24,11 @@
 #include "world/worldcache.h"
 #include "render/graphicsman.h"
 #include "render/ps2lightman.h"
+#include "ai/ai.h"
+#include "be/be.h"
+#include "render/occlusionman.h"
+#include "sound/icepick/worldsound.h"
+#include "worldpainter/worldpainterman.h"
 
 //100%
 INCLUDE_ASM("world/worldview", cWorldView_getNumSections__FP10cWorldView);
@@ -171,7 +176,6 @@ bool cWorldView::unloadSection(unsigned int idx)
 //100%
 INCLUDE_ASM("world/worldview", cWorldView_activateSection);
 #ifdef SKIP_ASM
-extern "C" void cWorldCache_activateSectionPatches(void* world, unsigned int i);
 /**
  * Activates a loaded world section.
  *
@@ -187,7 +191,7 @@ bool cWorldView::activateSection(unsigned int i)
         int st = mp_SectionState[i].state;
         if (st == kSection_Loaded) {
             mp_SectionState[i].state = kSection_Active;
-            cWorldCache_activateSectionPatches(mp_WorldCache, i);
+            mp_WorldCache->activateSectionPatches(i);
             return true;
         } else if (st == kSection_Active) {
             return true;
@@ -267,7 +271,6 @@ int cWorldView::getNumHull()
 //100%
 INCLUDE_ASM("world/worldview", cWorldView_isBoxValid);
 #ifdef SKIP_ASM
-extern "C" bool cWorldCache_isPageLoaded(void* self, int a1);
 
 /**
  * Returns whether every hull page that @p box touches is loaded.
@@ -286,11 +289,11 @@ int cWorldView::isBoxValid(t4Vector* box)
     int off = cur->m_BSP.m_iGlobalHull;
     off *= 68;
     if (*(unsigned short*)(off + (int)mp_Hulls) != 0) {
-        if (cWorldCache_isPageLoaded(mp_WorldCache, cur->m_BSP.m_iGlobalHull) == 0)
+        if (mp_WorldCache->isPageLoaded(cur->m_BSP.m_iGlobalHull) == 0)
             return 0;
     }
     ok = 1;
-    for (i = 0; i < ((cWorldView*)this)->mp_Hdr->m_uiNumSections; i++) {
+    for (i = 0; i < this->mp_Hdr->m_uiNumSections; i++) {
         if (mp_SectionState[i].state == kSection_Active)
             recursiveIsValid(mp_Section[i].m_BSP.m_pRoot, box, &ok);
     }
@@ -300,7 +303,6 @@ int cWorldView::isBoxValid(t4Vector* box)
 //100%
 INCLUDE_ASM("world/worldview", cWorldView_recursiveIsValid);
 #ifdef SKIP_ASM
-extern "C" bool cWorldCache_isPageLoaded(void* self, int a1);
 
 
 struct sSecInfo_9BB8 {
@@ -337,7 +339,7 @@ void cWorldView::recursiveIsValid(tBxBSPNode* sec, t4Vector* box, int* ok)
     if (!overlap_9BB8(box, sec))
         return;
     if (((sSecInfo_9BB8*)sec->m_pHull) != 0) {
-        if (cWorldCache_isPageLoaded(mp_WorldCache, ((sSecInfo_9BB8*)sec->m_pHull)->id) == 0) {
+        if (mp_WorldCache->isPageLoaded(((sSecInfo_9BB8*)sec->m_pHull)->id) == 0) {
             *ok = 0;
             return;
         }
@@ -498,8 +500,6 @@ float cWorldView::getDistanceToBox(const t4Vector& pos, const t4Vector& boxMin, 
 INCLUDE_ASM("world/worldview", cWorldView_recursiveTreeFocus);
 #ifdef SKIP_ASM
 extern "C" float cWorldView_getDistanceToBox(void* self, void* pos, void* bmin, void* bmax);
-extern "C" bool cWorldCache_isPageLoaded(void* self, int a1);
-extern "C" void cWorldCache_touchPage(void* self, int i, float f);
 
 
 static inline int overlap_A028(const t4Vector* c, const tBxBSPNode* s)
@@ -538,14 +538,14 @@ void cWorldView::recursiveTreeFocus(tBxBSPNode* sec_, int cam, int loaded)
         float w;
         if (dist < 0.0f) {
             w = 0.8f;
-            if (cWorldCache_isPageLoaded(mp_WorldCache, sec_->m_pHull->m_uiHullIndex) == 0)
+            if (mp_WorldCache->isPageLoaded(sec_->m_pHull->m_uiHullIndex) == 0)
                 safeRadius = 0.0f;
         } else {
             if (m_StreamFocus[cam].m_fLoadRadius < dist)
                 return;
             w = (1.0f - dist / m_StreamFocus[cam].m_fLoadRadius) * 0.8f;
             if (dist < safeRadius) {
-                if (cWorldCache_isPageLoaded(mp_WorldCache, sec_->m_pHull->m_uiHullIndex) == 0)
+                if (mp_WorldCache->isPageLoaded(sec_->m_pHull->m_uiHullIndex) == 0)
                     safeRadius = dist;
             }
         }
@@ -553,7 +553,7 @@ void cWorldView::recursiveTreeFocus(tBxBSPNode* sec_, int cam, int loaded)
             m_StreamFocus[cam].m_fSafeRadius = safeRadius;
         if (safeRadius < m_StreamFocus[cam].m_fSafeTestRadius)
             m_StreamFocus[cam].m_fSafeTestRadius = safeRadius;
-        cWorldCache_touchPage(mp_WorldCache, sec_->m_pHull->m_uiHullIndex, w);
+        mp_WorldCache->touchPage(sec_->m_pHull->m_uiHullIndex, w);
     }
     if (sec_->m_pInChild != 0) {
         if (Vec4Dot((*(t4Vector*)&sec_->m_v4SplitPlaneIn), m_StreamFocus[cam].m_FocusBox.MinPoint) < 0.0f)
@@ -1035,7 +1035,6 @@ int cChunkResolve::resolveSpline(tSplineRecord* list)
 INCLUDE_ASM("world/worldview", cChunkResolve_resolveCollideModel);
 #ifdef SKIP_ASM
 extern "C" void SphereTree_init(void* self);
-extern "C" int bxSphereTree_Load(void* self, char* data, unsigned int RID);
 
 
 
@@ -1082,7 +1081,7 @@ int cChunkResolve::resolveCollideModel(unsigned int RID, tCollideModelRecord* pC
         }
         char* data = pCollideModel->m_pColData;
         for (int i = 0; i < modelList->NumMesh; i++) {
-            data += bxSphereTree_Load(&modelList->MeshTree[i], data, RID);
+            data += modelList->MeshTree[i].Load(data, RID);
         }
     } else if (pCollideModel->m_usMethod == CR_Polygon) {
         tSphTreeList* modelList = ((tSphTreeList*)pCollideModel->m_pPolyModelList);
@@ -1315,23 +1314,16 @@ struct sBox_AE68 {
 
 // nash_Nash_findkey is declared again further down with the removal helper's types; bind this one by symbol.
 void nash_Nash_findkey_AE68(sHashKey_AE68* out, sBox_AE68* box) __asm__("nash_Nash_findkey");
-extern "C" void nash_Octant_addnode(sHashCell_AE68* cell, int type, void* node, sHashKey_AE68* key);
 extern "C" void* getOcclusionMan();
-extern "C" void cOcclusionMan_addVisCurtain(void* self, void* obj);
 // PORT: the unit declares this later returning void*; bind this char* view by symbol.
 char* cAudioInterface_getGame_AE68() __asm__("cAudioInterface_getGame");
 extern "C" void cWorldSound_InitWorldAudioFile(void* self, void* obj, unsigned int arg);
 extern char* SSXApp_AE68 __asm__("SSXApp");
 extern "C" bool cAI_swaploadInjectedPathFile(void* self, int a, unsigned int b, void* obj);
 void cMemMan_free(void* p);
-extern "C" void cWorldPainterMan_load1(void* self, int a, void* obj);
 extern "C" void cWScriptCache_load1(void* self, int a, void* obj);
 extern "C" void* getGame();
-extern "C" void cGame_loadWScriptManSection(void* self, int a);
 void gCamTriggerMan_resolve(void* a, int b);
-extern "C" void cSSXScriptEngine_AttachAnchorDataTable(void* self, int a, void* obj);
-extern "C" void* cBE_getBE();
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 void cBEMissionInterface_addStreamData_AE68(void* self, int a, void* p, int v) __asm__("cBEMissionInterface_addStreamData__FPv");
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern "C" void cSSXAudio_AttachAudioBank(void* self, unsigned int arg, void* obj);
@@ -1356,8 +1348,8 @@ static inline void insert_AE68(void* self, int type, char* obj, int off)
     nash_Nash_findkey_AE68(&k, &b);
     sHashCell_AE68* c1 = k.x < 0 ? r + 4 : r;
     sHashCell_AE68* c2 = k.y < 0 ? c1 + 2 : c1;
-    sHashCell_AE68* c3 = k.z < 0 ? c2 + 1 : c2;
-    nash_Octant_addnode(c3, type, obj, &k);
+    nash_Octant* c3 = (nash_Octant*)(k.z < 0 ? c2 + 1 : c2);
+    c3->addnode(type, (nash_Node*)obj, (nash_CellKey*)&k);
 }
 
 
@@ -1442,30 +1434,30 @@ void* cPS2ChunkResolve::resolve(int msg, unsigned int RID, char* obj)
         break;
     case kBxStreamData_WorldPainter:
         if (cWorld_m_pTheWorld) {
-            cWorldPainterMan_load1((char**)cWorld_m_pTheWorld->m_pWorldPainterMan, RID & 0xFF, obj);
+            cWorld_m_pTheWorld->m_pWorldPainterMan->load1(RID & 0xFF, (tWPHeader*)obj);
         }
         break;
     case kBxStreamData_ColdSpell:
         if (cWorld_m_pTheWorld) {
             int sectionIdx = RID & 0xFF;
             cWScriptCache_load1((char**)cWorld_m_pTheWorld->m_pWScriptCache, sectionIdx, obj);
-            cGame_loadWScriptManSection(getGame(), sectionIdx);
+            ((cGame*)getGame())->loadWScriptManSection(sectionIdx);
         }
         break;
     case kBxStreamData_NISTable:
-        cSSXScriptEngine_AttachAnchorDataTable(ScriptEngine, RID & 0xFF, obj);
+        ScriptEngine->AttachAnchorDataTable(RID & 0xFF, (unsigned int*)obj);
         break;
     case kBxStreamData_AudioBank:
         cSSXAudio_AttachAudioBank(cAudioInterface_bxAudio(), RID, obj);
         break;
     case kBxStreamData_Mission:
-        cBEMissionInterface_addStreamData_AE68(cBE_getInterface_Fv(cBE_getBE(), 10), RID & 0xFF, obj + 4, *(int*)obj);
+        cBEMissionInterface_addStreamData_AE68(cBE::getBE()->getInterface(10), RID & 0xFF, obj + 4, *(int*)obj);
         break;
     case kBxStreamData_Radar:
         setRadarCourseData(obj);
         break;
     case kBxStreamData_VisCurtain:
-        cOcclusionMan_addVisCurtain(getOcclusionMan(), obj);
+        ((cOcclusionMan*)getOcclusionMan())->addVisCurtain((tVisCurtainRecord*)obj);
         break;
     case kBxStreamData_AIPath:
         if (!cAI_swaploadInjectedPathFile(*(void**)(*(char**)(SSXApp_AE68 + 0x84) + 0xC), RID & 0xFF, RID >> 8, obj)) {
@@ -1485,24 +1477,16 @@ void* cPS2ChunkResolve::resolve(int msg, unsigned int RID, char* obj)
 //100%
 INCLUDE_ASM("world/worldview", cPS2ChunkResolve_unresolve);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 void operator_delete(int*);
-extern "C" void cAI_removeInjectedFile(void* p, unsigned char id);
 // PORT: cBEMissionInterface_remStreamData__FPv is called with a second (byte) argument here.
 void cBEMissionInterface_remStreamData_2(void* iface, unsigned char id) __asm__("cBEMissionInterface_remStreamData__FPv");
 extern "C" void gCamTriggerMan_unresolve(unsigned int param);
 extern "C" void clearRadarCourseData(void* data);
-extern "C" void cOcclusionMan_removeVisCurtain(void* p, void* data);
-extern "C" void cSSXScriptEngine_DetachAnchorDataTable(void* p, unsigned char id);
 extern "C" void cSSXAudio_UnAttachAudioBank(void* p, unsigned int param, void* data);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern "C" cGame* cAudioInterface_getGame();
 extern "C" void cWorldSound_PurgeWorldAudioFile(void* p, void* data, unsigned int param);
 extern "C" void cWorldPainterSection_unload(void* entry);
-extern "C" void cAvalanche_reset();
-extern "C" void nash_Cell_remnode(void* node, int idx, void* item, const void* target, const void* cur);
 extern "C" void nash_Nash_findkey(void* out, const void* box);
 extern "C" void* getOcclusionMan();
 
@@ -1559,7 +1543,7 @@ static inline void update_B498(char* w, int idx, void* item, const sWVBox_B498* 
     sWVCell_B498 c;
     nash_Nash_findkey(&c, box);
     sWVRoot_B498* r = findRoot_B498(w, c.x, c.y, c.z);
-    nash_Cell_remnode(r->node, idx, item, &c, &r->cell);
+    ((nash_Cell*)r->node)->remnode(idx, (nash_Node*)item, (const nash_CellKey*)&c, (const nash_CellKey*)&r->cell);
     if (r->node->empty()) {
         operator_delete((int*)r->node);
         r->node = 0;
@@ -1658,26 +1642,26 @@ void* cPS2ChunkResolve::unresolve(unsigned int msg, unsigned int resourceId, cha
         }
         break;
     case kBxStreamData_NISTable:
-        cSSXScriptEngine_DetachAnchorDataTable(ScriptEngine, resourceId);
+        ScriptEngine->DetachAnchorDataTable((unsigned char)resourceId);
         break;
     case kBxStreamData_AudioBank:
         cSSXAudio_UnAttachAudioBank(cAudioInterface_bxAudio(), resourceId, data);
         break;
     case kBxStreamData_Mission:
-        cBEMissionInterface_remStreamData_2(cBE_getInterface_Fv(cBE_getBE(), 10), resourceId);
+        cBEMissionInterface_remStreamData_2(cBE::getBE()->getInterface(10), resourceId);
         break;
     case kBxStreamData_Radar:
         clearRadarCourseData(data);
         break;
     case kBxStreamData_VisCurtain:
-        cOcclusionMan_removeVisCurtain(getOcclusionMan(), data);
+        ((cOcclusionMan*)getOcclusionMan())->removeVisCurtain((tVisCurtainRecord*)data);
         break;
     case kBxStreamData_AIPath:
         data = 0;
-        cAI_removeInjectedFile(SSXApp->Game->AI, resourceId);
+        SSXApp->Game->AI->removeInjectedFile((unsigned char)resourceId);
         break;
     case kBxStreamData_Avalanche:
-        cAvalanche_reset();
+        cAvalanche::reset();
         break;
     }
     return data;
@@ -1756,7 +1740,7 @@ extern "C" void cPS2ChunkResolve_fixupModelMeshes(void* self, void* a1);
 int cPS2ChunkResolve::resolveModelDma(tModelRecord* model)
 {
     *(int*)&model->m_pDmaData += (int)model;
-    cPS2ChunkResolve_fixupModelMeshes(this, model);
+    fixupModelMeshes(model);
     return 1;
 }
 #endif
@@ -1782,7 +1766,7 @@ int cPS2ChunkResolve::fixupModelMeshes(tModelRecord* list)
     int i;
     for (i = 0; i < n; i++, entry++) {
         if (((void*)entry->m_Mesh) != 0) {
-            cPS2ChunkResolve_fixupMesh(this, ((void*)entry->m_Mesh), list);
+            fixupMesh(entry->m_Mesh, list);
         }
     }
     return 1;
@@ -1807,7 +1791,7 @@ int cPS2ChunkResolve::fixupMesh(void* vitem, void* list)
     void** childPtr = (void**)item->m_pContexts;
     int i;
     for (i = 0; i < item->m_iNumContexts; i++, childPtr++) {
-        cPS2ChunkResolve_patchSubMeshChain(this, *childPtr, list, i);
+        patchSubMeshChain((char*)(*childPtr), (char*)list, i);
     }
     return 1;
 }
@@ -2200,7 +2184,6 @@ void* cPS2ChunkResolve::patchInstanceChain(tInstanceRecord* instance, tModelReco
 //100%
 INCLUDE_ASM("world/worldview", __13cWScriptCacheP6cWorld);
 #ifdef SKIP_ASM
-extern "C" void cWScriptCache_init(void* self, int a1);
 
 /**
  * Constructs the world-script cache for a world, sized for one section to start with.
@@ -2211,7 +2194,7 @@ cWScriptCache::cWScriptCache(cWorld* world)
 {
     mpWorld = world;
     mpCache = 0;
-    cWScriptCache_init(this, 1);
+    init(1);
 }
 #endif
 

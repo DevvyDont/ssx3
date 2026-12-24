@@ -13,6 +13,12 @@
 #include "main/ssxapp.h"
 #include "ui/uimenu.h"
 #include "placementnew.h"
+#include "be/be.h"
+#include "be/beintecon.h"
+#include "be/beintplayer.h"
+#include "be/beintreward.h"
+#include "fe/fecustom.h"
+#include "ui/uiscreen.h"
 
 //100%
 INCLUDE_ASM("fe/festateaudiooptions", cFEStateAudioOptions_onWidgetCreate);
@@ -111,17 +117,10 @@ INCLUDE_ASM("fe/festateaudiooptions", cFEStateAudioOptions_onWidgetEvent);
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct cUIText;
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern "C" cUIText* cUIScreen_getObjectByHashName(void* self, int hash);
-extern "C" void cBERewardInterface_setRadioMode(void* iface, int player, int a2, int a3);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern "C" void cSSXAudio_SetRadioMode(void* audio, int a1);
 extern "C" void* cFEStateRequestLine_cFEStateRequestLine(cFEStateRequestLine* p, cUIEngine* a1, signed char idx,
         int a3);
-extern "C" void cUIStateStack_pop(void* stack, int a1);
 
 static inline int online_AOWE()
 {
@@ -142,9 +141,9 @@ static inline void setText_AOWE(cUIText* t, char* str)
 
 static inline void applyMode_AOWE(cFEStateAudioOptions* state)
 {
-    cBERewardInterface_setRadioMode(cBE_getInterface_Fv(cBE_getBE(), 0xD), state->mUserNum, state->mCharID,
-            state->mRadioMode);
-    cSSXAudio_SetRadioMode(cAudioInterface_bxAudio(), state->mRadioMode);
+    ((cBERewardInterface*)cBE::getBE()->getInterface(0xD))->setRadioMode(
+            state->mUserNum, state->mCharID, state->mRadioMode);
+    cAudioInterface_bxAudio()->SetRadioMode(state->mRadioMode);
 }
 
 /**
@@ -198,7 +197,7 @@ void cFEStateAudioOptions::onWidgetEvent(cUIThing* w, unsigned int event)
     case cUIState::kONPREV:
         applyMode_AOWE(this);
         if (online_AOWE()) {
-            cUIStateStack_pop(&mpEngine->mStateStack, 1);
+            mpEngine->mStateStack.pop(1);
         } else {
             cUIState* nextState = mpEngine->mpCustom->getPrevState(this, w->mMiscData);
             if (nextState != 0)
@@ -206,7 +205,7 @@ void cFEStateAudioOptions::onWidgetEvent(cUIThing* w, unsigned int event)
         }
         break;
     case cUIState::kONGAINFOCUS: {
-        cUIText* text = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("helptext"));
+        cUIText* text = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("helptext"));
         if (text == 0)
             return;
         bool isOnline = false;
@@ -301,19 +300,10 @@ int cFEStateAudioOptions::onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsig
 INCLUDE_ASM("fe/festateaudiooptions", cFEStateRequestLine_cFEStateRequestLine);
 #ifdef SKIP_ASM
 extern "C" void* cUIState_cUIState(void* self);
-extern "C" unsigned char cFECustom_getPlayerCtrlMask(void* self, signed char a1);
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-int cBENewPlayerInterface_getPlayerCharID(void* self, int index) __asm__("cBENewPlayerInterface_getPlayerCharID__FPvi");
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void MEM_fill(void* p, int c, int n);
 extern "C" int cUITextureBank_getElementByHashname(void* list, int hash);
-extern "C" int cBEEconInterface_getMoney(void* iface, int idx, int ch);
-extern "C" int64_t cBERewardInterface_getOwnedSongList(void* iface, int idx, int ch);
-extern "C" int64_t cBERewardInterface_getPlayList(void* iface, int idx, int ch);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern "C" void cFEStateRequestLine_generatePlayList(void* self);
 extern void* cFEStateRequestLine_vtbl[];
 
 static inline cTextureElement* Find_196B90(cUIEngine* mgr, int hash)
@@ -349,7 +339,7 @@ extern "C" void* cFEStateRequestLine_cFEStateRequestLine(cFEStateRequestLine* re
     VPTR_OF(cListNode, self) = cFEStateRequestLine_vtbl;
     self->mUserNum = idx;
     if (self->mpEngine->mpCustom != 0)
-        self->mCtrlBits = cFECustom_getPlayerCtrlMask(self->mpEngine->mpCustom, idx);
+        self->mCtrlBits = ((cFECustom*)self->mpEngine->mpCustom)->getPlayerCtrlMask(idx);
     MEM_fill(self->mSongOrder, 0, 0x100);
     self->mNumSongs = 0;
     self->mFirstVisibleSong = 0;
@@ -389,15 +379,15 @@ extern "C" void* cFEStateRequestLine_cFEStateRequestLine(cFEStateRequestLine* re
         cUIEngine* mgr = self->mpEngine;
         self->mpDollarSign = Find_196B90(mgr, GetHashValue32("yell_dollar sign"));
     }
-    self->mCharID = cBENewPlayerInterface_getPlayerCharID(cBE_getInterface_Fv(cBE_getBE(), 1), self->mUserNum);
-    self->mMoney = cBEEconInterface_getMoney(cBE_getInterface_Fv(cBE_getBE(), 11), self->mUserNum, self->mCharID);
-    void* ifc = cBE_getInterface_Fv(cBE_getBE(), 13);
-    self->mOwnedSong = cBERewardInterface_getOwnedSongList(ifc, self->mUserNum, self->mCharID);
+    self->mCharID = ((cBENewPlayerInterface*)cBE::getBE()->getInterface(1))->getPlayerCharID(self->mUserNum);
+    self->mMoney = ((cBEEconInterface*)cBE::getBE()->getInterface(11))->getMoney(self->mUserNum, self->mCharID);
+    cBERewardInterface* ifc = (cBERewardInterface*)cBE::getBE()->getInterface(13);
+    self->mOwnedSong = ifc->getOwnedSongList(self->mUserNum, self->mCharID);
     PC_HOOK(music_owned_songs, &self->mOwnedSong); // PC: the packs' songs owned, in the store too (pc/packmusic.cpp)
-    self->mPlaylist = cBERewardInterface_getPlayList(ifc, self->mUserNum, self->mCharID);
+    self->mPlaylist = ifc->getPlayList(self->mUserNum, self->mCharID);
     PC_HOOK(music_playlist_load, &self->mPlaylist); // PC: the song packs' ticked songs (pc/packmusic.cpp)
     self->mNumSongs = cAudioInterface_bxAudio()->mNumFESongs;
-    cFEStateRequestLine_generatePlayList(self);
+    self->generatePlayList();
     PC_HOOK(music_list_order, self->mSongOrder, self->mNumSongs); // PC: packs' songs after SSX 3's (pc/packmusic.cpp)
     return self;
 }
@@ -421,7 +411,7 @@ cFEStateRequestLine::cFEStateRequestLine(cUIEngine* engine, signed char userNum,
     mHashName = 17;
     mUserNum = userNum;
     if (mpEngine->mpCustom != 0)
-        mCtrlBits = cFECustom_getPlayerCtrlMask(mpEngine->mpCustom, userNum);
+        mCtrlBits = ((cFECustom*)mpEngine->mpCustom)->getPlayerCtrlMask(userNum);
     MEM_fill(mSongOrder, 0, sizeof(mSongOrder));
     mNumSongs = 0;
     mFirstVisibleSong = 0;
@@ -452,12 +442,12 @@ cFEStateRequestLine::cFEStateRequestLine(cUIEngine* engine, signed char userNum,
     mpCheckBox = Find_196B90(mpEngine, GetHashValue32("checkbox"));
     mpEmptyBox = Find_196B90(mpEngine, GetHashValue32("empty box"));
     mpDollarSign = Find_196B90(mpEngine, GetHashValue32("yell_dollar sign"));
-    mCharID = cBENewPlayerInterface_getPlayerCharID(cBE_getInterface_Fv(cBE_getBE(), 1), mUserNum);
-    mMoney = cBEEconInterface_getMoney(cBE_getInterface_Fv(cBE_getBE(), 11), mUserNum, mCharID);
-    void* ifc = cBE_getInterface_Fv(cBE_getBE(), 13);
-    mOwnedSong = cBERewardInterface_getOwnedSongList(ifc, mUserNum, mCharID);
+    mCharID = ((cBENewPlayerInterface*)cBE::getBE()->getInterface(1))->getPlayerCharID(mUserNum);
+    mMoney = ((cBEEconInterface*)cBE::getBE()->getInterface(11))->getMoney(mUserNum, mCharID);
+    cBERewardInterface* ifc = (cBERewardInterface*)cBE::getBE()->getInterface(13);
+    mOwnedSong = ifc->getOwnedSongList(mUserNum, mCharID);
     PC_HOOK(music_owned_songs, &mOwnedSong); // PC: the packs' songs owned, in the store too (pc/packmusic.cpp)
-    mPlaylist = cBERewardInterface_getPlayList(ifc, mUserNum, mCharID);
+    mPlaylist = ifc->getPlayList(mUserNum, mCharID);
     PC_HOOK(music_playlist_load, &mPlaylist); // PC: the song packs' ticked songs (pc/packmusic.cpp)
     mNumSongs = cAudioInterface_bxAudio()->mNumFESongs;
     generatePlayList();
@@ -487,10 +477,6 @@ extern "C" void* cFEStateRequestLine_cFEStateRequestLine(cFEStateRequestLine* re
 INCLUDE_ASM("fe/festateaudiooptions", cFEStateRequestLine_onCreateScreen);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
-extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
-extern "C" void cUIMenu_setScrollableMenu(void* self, int a1);
-extern "C" void* cUIStateStack_findState(void* self, int id);
 
 
 /**
@@ -504,18 +490,18 @@ void cFEStateRequestLine::onCreateScreen()
     char* name = "16radio";
     if ((void*)SSXApp->Game != 0) {
         name = "143radio_pda";
-        void* list = (char*)&mpEngine->mStateStack;
-        cUIState* obj = (cUIState*)((char*)cUIStateStack_findState(list, GetHashValue32("hud")));
+        cUIStateStack* list = &mpEngine->mStateStack;
+        cUIState* obj = (cUIState*)((char*)list->findState(GetHashValue32("hud")));
         if (((char*)obj) != 0) {
             obj->handleEvent(3, 0);
         }
     }
-    void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32(name), 0);
+    cUIEngine* engine = mpEngine;
+    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32(name), 0);
     if (screen != 0) {
-        cUIScreen_playFrame(screen, 0, 0);
+        screen->playFrame(0, 0);
     }
-    cUIMenu_setScrollableMenu(mpRadioMenu, *(unsigned char*)&mNumSongs);
+    mpRadioMenu->setScrollableMenu(*(unsigned char*)&mNumSongs);
 }
 #endif
 
@@ -524,7 +510,6 @@ INCLUDE_ASM("fe/festateaudiooptions", cFEStateRequestLine_onDestroyScreen);
 #ifdef SKIP_ASM
 
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* cUIStateStack_findState(void* self, int id);
 
 /**
  * Destroys the request-line screen, first telling the in-game HUD to come back (4) when a game is running.
@@ -532,7 +517,7 @@ extern "C" void* cUIStateStack_findState(void* self, int id);
 void cFEStateRequestLine::onDestroyScreen()
 {
     if ((int)SSXApp->Game != 0) {
-        cUIState* obj = (cUIState*)cUIStateStack_findState(&mpEngine->mStateStack, GetHashValue32("hud"));
+        cUIState* obj = (cUIState*)mpEngine->mStateStack.findState(GetHashValue32("hud"));
         if (((void*)obj) != 0) {
             obj->handleEvent(4, 0);
         }
@@ -545,10 +530,6 @@ void cFEStateRequestLine::onDestroyScreen()
 //100%
 INCLUDE_ASM("fe/festateaudiooptions", cFEStateRequestLine_onGainFocus);
 #ifdef SKIP_ASM
-extern "C" void cFEStateRequestLine_updatePlayList(void* self);
-extern "C" void cFEStateRequestLine_updateCurrentlyPlaying(void* self);
-extern "C" void cFEStateRequestLine_updateButtonsText(void* self, int a1);
-extern "C" void cFEStateRequestLine_updateHelpText(void* self, int a1);
 
 /**
  * Gives the request-line state focus and redraws its play list from the top.
@@ -562,19 +543,16 @@ void cFEStateRequestLine::onGainFocus(cUIState* pPrevState)
 {
     cFEState::onGainFocus(pPrevState);
     mFirstVisibleSong = 0;
-    cFEStateRequestLine_updatePlayList(this);
-    cFEStateRequestLine_updateCurrentlyPlaying(this);
-    cFEStateRequestLine_updateButtonsText(this, 0);
-    cFEStateRequestLine_updateHelpText(this, 0);
+    updatePlayList();
+    updateCurrentlyPlaying();
+    updateButtonsText(0);
+    updateHelpText(0);
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/festateaudiooptions", cFEStateRequestLine_onGainTransition);
 #ifdef SKIP_ASM
-extern "C" void cFEStateRequestLine_updatePlayListArrows(void* self);
-extern "C" void cFEStateRequestLine_updateButtonsText(void* self, int a1);
-extern "C" void cFEStateRequestLine_updateHelpText(void* self, int a1);
 
 /**
  * Refreshes the request line's list arrows, button texts and help text when its gain transition starts.
@@ -587,9 +565,9 @@ extern "C" void cFEStateRequestLine_updateHelpText(void* self, int a1);
 bool cFEStateRequestLine::onGainTransition(int bFirstTime)
 {
     if (bFirstTime != 0) {
-        cFEStateRequestLine_updatePlayListArrows(this);
-        cFEStateRequestLine_updateButtonsText(this, 0);
-        cFEStateRequestLine_updateHelpText(this, 0);
+        updatePlayListArrows();
+        updateButtonsText(0);
+        updateHelpText(0);
     }
     return false;
 }

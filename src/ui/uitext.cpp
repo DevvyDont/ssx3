@@ -16,16 +16,12 @@
 #include "render/ps2graphicsman.h"
 #include "vtable.h"
 #include "ui/uitext.h"
+#include "ui/uiscrollbar.h"
 
 //100%
 INCLUDE_ASM("ui/uitext", cUIText_render2D);
 #ifdef SKIP_ASM
-extern "C" void* cUIText_getFont(void* self);
-extern "C" float cFont_charAdvance(void* font, int ch);
 // The unit declares these with the string as int; bind pointer-typed views.
-extern "C" float cFont_textExtent1_s(void* font, unsigned short* str, void* out, int flags, float sx, float sy) __asm__("cFont_textExtent1");
-extern "C" void cFont_text1_s(void* font, float x, float y, unsigned short* str) __asm__("cFont_text1");
-extern "C" void cUIThing_applyPivot(void* self, void* pos, void* size);
 extern "C" void usprintf(unsigned short* dst, unsigned short* fmt, unsigned short* str);
 extern "C" int USTR_length(unsigned short* s);
 void cMemMan_free(void*);
@@ -87,11 +83,11 @@ void cUIText::render2D(float x, float y)
     }
     cUILocaleInterface* ov = mpScreen->mpState->mpEngine->mpLocaleInterface;
     if (ov != 0 && localeTextNumChar(ov)) {
-        cFont* font = (cFont*)cUIText_getFont(this);
+        cFont* font = (cFont*)getFont();
         if (font == 0) {
             return;
         }
-        int n = (int)(mSize.x / (cFont_charAdvance(font, 'W') * mScale.x));
+        int n = (int)(mSize.x / (font->charAdvance('W') * mScale.x));
         int i = 0;
         if (n < 0x400) {
             for (i = 0; i < n; i++) {
@@ -103,7 +99,7 @@ void cUIText::render2D(float x, float y)
     if (mpString == 0) {
         return;
     }
-    cFont* font = (cFont*)cUIText_getFont(this);
+    cFont* font = (cFont*)getFont();
     if (font == 0) {
         return;
     }
@@ -143,27 +139,27 @@ void cUIText::render2D(float x, float y)
             unsigned short* buf = (unsigned short*)operator_new_tag((USTR_length(str) + 5) * 2, "UITEXTTEMP", 0x100, 0);
             usprintf(buf, str_pct_s_d, str);
             tRect textBounds;
-            cFont_textExtent1_s(font, buf, &textBounds, 0, textScale.x, textScale.y);
+            font->textExtent1(buf, &textBounds, 0, textScale.x, textScale.y);
             sV3_05E8 size(textBounds.W, mScale.y * ((float)font->MaxCharHeight * font->BaseScale.y),
                     0.0f);
             sV3_05E8 drawPos = pos;
-            cUIThing_applyPivot(this, &drawPos, &size);
+            applyPivot((t3Vector*)&drawPos, (const t3Vector*)&size);
             pos.y += (float)font->MaxCharHeight * font->BaseScale.y * textScale.y + 3.0f;
-            cFont_text1_s(font, drawPos.x, drawPos.y, buf);
+            font->text1(drawPos.x, drawPos.y, buf);
             if (buf != 0) {
                 cMemMan_free(buf);
             }
             return;
         }
         tRect textBounds;
-        cFont_textExtent1_s(font, str, &textBounds, 0, textScale.x, textScale.y);
+        font->textExtent1(str, &textBounds, 0, textScale.x, textScale.y);
         i++;
         sV3_05E8 size(textBounds.W, mScale.y * ((float)font->MaxCharHeight * font->BaseScale.y),
                 0.0f);
         sV3_05E8 drawPos = pos;
-        cUIThing_applyPivot(this, &drawPos, &size);
+        applyPivot((t3Vector*)&drawPos, (const t3Vector*)&size);
         pos.y += (float)font->MaxCharHeight * font->BaseScale.y * textScale.y + 3.0f;
-        cFont_text1_s(font, drawPos.x, drawPos.y, str);
+        font->text1(drawPos.x, drawPos.y, str);
     } while (i < mNumLines);
 }
 #endif
@@ -316,8 +312,6 @@ void cUIText::setAsciiStringPrivate(const char* str)
 //100%
 INCLUDE_ASM("ui/uitext", cUIText_setUnicodeStringWrap);
 #ifdef SKIP_ASM
-extern "C" void* cUIText_getFont(void* self);
-extern "C" float cFont_charAdvance1(void* font, unsigned short ch);
 extern "C" int USTR_length(unsigned short* s);
 extern "C" void USTR_copy(unsigned short* dst, unsigned short* src);
 void cMemMan_free(void*);
@@ -337,7 +331,7 @@ extern unsigned short gUSTRBackSlash;
 void cUIText::setUnicodeStringWrap(unsigned short* str)
 {
     setCached(1);
-    void* font = cUIText_getFont(this);
+    cFont* font = getFont();
     if (font == 0) {
         return;
     }
@@ -353,7 +347,7 @@ void cUIText::setUnicodeStringWrap(unsigned short* str)
             w = 0.0f;
             i += 2;
         } else {
-            w += cFont_charAdvance1(font, buf[i]) * mScale.x;
+            w += font->charAdvance1(buf[i]) * mScale.x;
             if (buf[i] == ' ') {
                 last = i;
             }
@@ -418,7 +412,7 @@ void cUIText::setUnicodeStringPrivate(const unsigned short* str)
         mStringSize = len + 1;
         mpString = (unsigned short*)operator_new_tag((len + 1) * 2, "UITextUStr", 0x100, 0);
         USTR_copy(mpString, (unsigned short*)str);
-        int n = cUIText_getNumTextLines(((char*)this));
+        int n = getNumTextLines();
         mNumLines = n;
         if (n >= 2) {
             unsigned short** lines = (unsigned short**)operator_new_tag(n * 4, "UITextLine", 0x100, 0);
@@ -468,7 +462,6 @@ void cUIText::setUnicodeStringByID(int id)
 //100%
 INCLUDE_ASM("ui/uitext", cUIText_getTextExtent);
 #ifdef SKIP_ASM
-extern "C" void* cUIText_getFont(void* self);
 
 extern t3Vector t3vect_Zero;
 
@@ -488,11 +481,11 @@ void cUIText::getTextExtent(t3Vector* out)
     if (mpString == 0 || !mAttr.isCached()) {
         updateLocale();
     }
-    void* font = cUIText_getFont(this);
+    cFont* font = getFont();
     unsigned short* str = mpString;
     if (str != 0 && font != 0) {
         tRect textRect;
-        cFont_textExtent1_s(font, str, &textRect, 0, mScale.x, mScale.y);
+        font->textExtent1(str, &textRect, 0, mScale.x, mScale.y);
         out->x = textRect.W;
         out->y = textRect.H;
     } else {
@@ -586,7 +579,6 @@ cUITextScroll::cUITextScroll(cUIScreen* pState, cUIThing* pParent) : cUIThing(pS
 INCLUDE_ASM("ui/uitext", cUITextScroll_setUIData);
 #ifdef SKIP_ASM
 // PORT: called with only self here (the unit declares two arguments).
-void cUITextScroll_clearBuffer_1(void* self) __asm__("cUITextScroll_clearBuffer");
 extern "C" void cUITextScroll_addUnicodeStringByID(cUITextScroll* self, int id);
 
 // A tARGB with EA's constructors (ours has none): mShadowColour is a tARGB ([O]).
@@ -611,7 +603,7 @@ void cUITextScroll::setUIData(tUIBaseObject* pObj)
     mAttrTextScroll.mFont = data->mFontID & 3;
     setShadow(data->mTextFlags & 1);
     if (((int)data->mStringID) != 0) {
-        cUITextScroll_clearBuffer_1(this);
+        clearBuffer();
         addUnicodeStringByID(((int)data->mStringID));
     }
     if (mAttrTextScroll.hasShadow()) {
@@ -755,9 +747,7 @@ bool cUITextScroll::onInput(const cUIInput* input)
 INCLUDE_ASM("ui/uitext", cUITextScroll_render2D);
 #ifdef SKIP_ASM
 extern "C" float cFont_textExtent1(void* font, int str, void* out, int flags, float sx, float sy);
-extern "C" void cUIThing_applyPivot(void* self, void* pos, void* size);
 extern "C" void cFont_text1(void* font, float x, float y, int str);
-extern "C" void cUIScrollBar_setValues(void* sb, int top, int rows, int count);
 
 struct sV3_1588 {
     float x, y, z;
@@ -826,12 +816,12 @@ void cUITextScroll::render2D(float x, float y)
         sV3_1588 size(textBounds.W, mScale.y * ((float)font->MaxCharHeight * font->BaseScale.y),
                 0.0f);
         sV3_1588 drawPos = pos;
-        cUIThing_applyPivot(this, &drawPos, &size);
+        applyPivot((t3Vector*)&drawPos, (const t3Vector*)&size);
         pos.y += lineH;
         cFont_text1(font, drawPos.x, drawPos.y + mPixelOffset, str);
     } while (i < rows);
     if (((void*)mpScrollBar) != 0) {
-        cUIScrollBar_setValues(((void*)mpScrollBar), mLinesOffset, rows, mLineSize);
+        ((cUIScrollBar*)mpScrollBar)->setValues(mLinesOffset, rows, mLineSize);
     }
 }
 #endif
@@ -944,7 +934,7 @@ void cUITextScroll::addAsciiString(char* str)
             w = 0.0f;
             start = i;
         } else {
-            w += cFont_charAdvance1(font, buf[i]) * mScale.x;
+            w += font->charAdvance1(buf[i]) * mScale.x;
             if (buf[i] == ' ') {
                 last = i;
             }
@@ -1009,7 +999,7 @@ INCLUDE_ASM("ui/uitext", cUITextScroll_setAsciiString);
  */
 void cUITextScroll::setAsciiString(char* str)
 {
-    cUITextScroll_clearBuffer_1(this);
+    clearBuffer();
     mStringID = (unsigned int)0;
     setCached(1);
     setUnicode(0);
@@ -1071,7 +1061,7 @@ void cUITextScroll::addUnicodeStringWrap(void* vstr)
             w = 0.0f;
             start = i;
         } else {
-            w += cFont_charAdvance1(font, buf[i]) * mScale.x;
+            w += font->charAdvance1(buf[i]) * mScale.x;
             if (buf[i] == ' ') {
                 last = i;
             }

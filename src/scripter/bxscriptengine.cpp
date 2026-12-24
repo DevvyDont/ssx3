@@ -57,7 +57,6 @@ void cBXScriptEngine::SetupBXEngine(int scriptDatabaseSize, int maxUniqueAnimPla
 //100%
 INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_PurgeBXEngine);
 #ifdef SKIP_ASM
-extern "C" void cScriptDatabaseObject_RemoveObjectAll(void* self);
 void cMemMan_free(void*);
 
 /**
@@ -72,7 +71,7 @@ void cBXScriptEngine::PurgeBXEngine()
     if (mpScriptDatabase != 0) {
         StopScriptAll();
         ReleaseRequestAll();
-        cScriptDatabaseObject_RemoveObjectAll(this);
+        RemoveObjectAll();
         if (mpScriptDatabase != 0) {
             cMemMan_free(mpScriptDatabase);
         }
@@ -93,7 +92,6 @@ void cBXScriptEngine::PurgeBXEngine()
 INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_Update);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void cInSeq_UpdateFrame(cInSeq* inSeq);
 
 
 
@@ -109,7 +107,7 @@ static inline void slotNop_2820B0(void* self, void* slot) {}
 void cBXScriptEngine::Update()
 {
     int i;
-    cInSeq_UpdateFrame(mpInSeq);
+    mpInSeq->UpdateFrame();
     for (i = 0; i < 16; i++) {
         tScriptRequestInfo* request = &((&mScriptRequests[0]))[i];
         if (request->requestType == keScriptRequestType_Unused) {
@@ -178,11 +176,7 @@ void* cBXScriptEngine::DetachScript(int scriptIndex)
 //100%
 INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_RequestAnimationScript);
 #ifdef SKIP_ASM
-extern "C" int cInSeq_ReadyPlayer(cInSeq* inSeq, const char* pScriptData);
-extern "C" cScriptPlayerMain* cInSeq_GetPlayer(cInSeq* inSeq, int playerID);
 // cScriptPlayerMain::SetUserData (unit replay/replaycache, declared (void*, int) there), bound to its retail symbol.
-void* cScriptPlayerMain_SetUserData(cScriptPlayerMain* player, void* pUserData)
-    __asm__("cScriptPlayerMain_SetUserData__FPvi");
 
 
 
@@ -219,10 +213,10 @@ int cBXScriptEngine::RequestAnimationScript(int scriptIndex, void* pUserData)
     } else {
         request->data.animFields.animScriptIndex = scriptIndex;
         request->state = keScriptRequestState_Ready;
-        int playerID = cInSeq_ReadyPlayer(mpInSeq, scriptState->pScriptData);
-        cScriptPlayerMain* player = cInSeq_GetPlayer(mpInSeq, playerID);
+        int playerID = mpInSeq->ReadyPlayer((void*)scriptState->pScriptData);
+        cScriptPlayerMain* player = (cScriptPlayerMain*)mpInSeq->GetPlayer(playerID);
         request->pPlayer = player;
-        cScriptPlayerMain_SetUserData(player, request);
+        player->SetUserData(request);
         scriptState->numLocks++;
     }
     request->pUserData = pUserData;
@@ -233,7 +227,6 @@ int cBXScriptEngine::RequestAnimationScript(int scriptIndex, void* pUserData)
 //100%
 INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_PlayScript);
 #ifdef SKIP_ASM
-extern "C" void cInSeq_Play(cInSeq* inSeq, int playerID, int loop);
 
 /**
  * Starts playing a ready script request and returns its state.
@@ -260,7 +253,7 @@ eScriptRequestState cBXScriptEngine::PlayScript(int requestHandle, int autoRecyc
     request->purgeAfterPlay = autoRecycle;
     if (request->requestType == keScriptRequestType_Animation) {
         request->state = keScriptRequestState_PlayPending;
-        cInSeq_Play(mpInSeq, request->pPlayer->mID, loop);
+        mpInSeq->Play(request->pPlayer->mID, loop);
     }
     return request->state;
 }
@@ -269,7 +262,6 @@ eScriptRequestState cBXScriptEngine::PlayScript(int requestHandle, int autoRecyc
 //100%
 INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_StopScript);
 #ifdef SKIP_ASM
-extern "C" void cInSeq_Stop(cInSeq* inSeq, int playerID);
 
 /**
  * Stops a script request's InSeq player if it is running.
@@ -286,7 +278,7 @@ void cBXScriptEngine::StopScript(int requestHandle)
     tScriptRequestInfo* request = GetRequest(requestHandle);
     cScriptPlayerMain* player = request->pPlayer;
     if (player != 0 && player->mPlayState != 0 && request->requestType == keScriptRequestType_Animation) {
-        cInSeq_Stop(mpInSeq, player->mID);
+        mpInSeq->Stop(player->mID);
     }
 }
 #endif
@@ -335,7 +327,6 @@ void cBXScriptEngine::ReleaseRequestAll()
 //100%
 INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_ForcePlayUpdate);
 #ifdef SKIP_ASM
-extern "C" void cScriptPlayerMain_UpdateFrame(cScriptPlayerMain* player);
 
 /**
  * Forces an immediate frame update of a playing script request.
@@ -355,7 +346,7 @@ bool cBXScriptEngine::ForcePlayUpdate(int requestHandle)
     }
     eScriptRequestState state = request->state;
     if (state == keScriptRequestState_PlayPending || state == keScriptRequestState_Playing) {
-        cScriptPlayerMain_UpdateFrame(request->pPlayer);
+        request->pPlayer->UpdateFrame();
         return true;
     }
     return false;
@@ -434,7 +425,6 @@ void* cBXScriptEngine::SetRequestUserData(int requestHandle, void* pUserData)
 INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_ReleaseRequest);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void cInSeq_RecyclePlayer(cInSeq* inSeq, int playerID);
 
 /**
  * Releases a script request: stops it, unbinds and recycles its player, drops its script lock, and frees the record.
@@ -479,8 +469,8 @@ eScriptRequestState cBXScriptEngine::ReleaseRequest(int requestHandle)
     }
     OnReleaseRequest(requestHandle, request->pUserData);
     if (request->pPlayer != 0) {
-        cScriptPlayerMain_SetUserData(request->pPlayer, 0);
-        cInSeq_RecyclePlayer(mpInSeq, request->pPlayer->mID);
+        request->pPlayer->SetUserData(0);
+        mpInSeq->RecyclePlayer(request->pPlayer->mID);
     }
     if (request->data.animFields.animScriptIndex >= 0) {
         tBXScriptState* scriptState = mpScriptDatabase + request->data.animFields.animScriptIndex;
@@ -497,32 +487,29 @@ eScriptRequestState cBXScriptEngine::ReleaseRequest(int requestHandle)
 //100%
 INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_PauseAll);
 #ifdef SKIP_ASM
-extern "C" void cInSeq_PauseAll(cInSeq* inSeq);
 
 /**
  * Pauses every InSeq script player: cInSeq_PauseAll on mpInSeq.
  */
 void cBXScriptEngine::PauseAll() {
-    cInSeq_PauseAll(mpInSeq);
+    mpInSeq->PauseAll();
 }
 #endif
 //100%
 INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_ResumeAll);
 #ifdef SKIP_ASM
-extern "C" void cInSeq_ResumeAll(cInSeq* inSeq);
 
 /**
  * Resumes every InSeq script player: cInSeq_ResumeAll on mpInSeq.
  */
 void cBXScriptEngine::ResumeAll() {
-    cInSeq_ResumeAll(mpInSeq);
+    mpInSeq->ResumeAll();
 }
 #endif
 
 //100%
 INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_PauseScript);
 #ifdef SKIP_ASM
-extern "C" void cScriptPlayerMain_Pause(void* self);
 
 /**
  * Pauses script request @p requestHandle.
@@ -535,7 +522,7 @@ extern "C" void cScriptPlayerMain_Pause(void* self);
 void cBXScriptEngine::PauseScript(int requestHandle)
 {
     tScriptRequestInfo* request = &mScriptRequests[requestHandle];
-    cScriptPlayerMain_Pause(request->pPlayer);
+    request->pPlayer->Pause();
     if (request->pPlayer->mNumPaused > 0) {
         request->state = keScriptRequestState_Paused;
     }
@@ -545,7 +532,6 @@ void cBXScriptEngine::PauseScript(int requestHandle)
 //100%
 INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_ResumeScript);
 #ifdef SKIP_ASM
-extern "C" void cScriptPlayerMain_Resume(void* self);
 
 /**
  * Resumes script request @p requestHandle.
@@ -559,7 +545,7 @@ extern "C" void cScriptPlayerMain_Resume(void* self);
 void cBXScriptEngine::ResumeScript(int requestHandle)
 {
     tScriptRequestInfo* request = &mScriptRequests[requestHandle];
-    cScriptPlayerMain_Resume(request->pPlayer);
+    request->pPlayer->Resume();
     if (request->state == keScriptRequestState_Paused) {
         cScriptPlayerMain* player = request->pPlayer;
         if (player->mNumPaused <= 0) {
@@ -717,10 +703,10 @@ void cBXScriptEngine::UpdatePendingRequestState(tScriptRequestInfo* pRequest)
     request->loadingScriptIndex = -1;
     request->state = keScriptRequestState_Ready;
     request->loadPending = 0;
-    int playerID = cInSeq_ReadyPlayer(mpInSeq, scriptState->pScriptData);
-    cScriptPlayerMain* player = cInSeq_GetPlayer(mpInSeq, playerID);
+    int playerID = mpInSeq->ReadyPlayer((void*)scriptState->pScriptData);
+    cScriptPlayerMain* player = (cScriptPlayerMain*)mpInSeq->GetPlayer(playerID);
     request->pPlayer = player;
-    cScriptPlayerMain_SetUserData(player, request);
+    player->SetUserData(request);
     if (request->playSpeedRequest > 0.0f) {
         request->pPlayer->SetPlaySpeed(request->playSpeedRequest);
         request->playSpeedRequest = 0.0f;
@@ -822,7 +808,7 @@ void cBXScriptEngine::OnInSeqRemoteScriptPlayerReady(cScriptPlayerMain* pPlayer)
     request->state = keScriptRequestState_Ready;
     request->data.animFields.animScriptIndex = -1;
     request->pPlayer = pPlayer;
-    cScriptPlayerMain_SetUserData(pPlayer, request);
+    pPlayer->SetUserData(request);
 }
 #endif
 
@@ -928,7 +914,7 @@ INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_GetRequestPlayerByPlayerI
  */
 cScriptPlayerMain* cBXScriptEngine::GetRequestPlayerByPlayerID(int playerID)
 {
-    return cInSeq_GetPlayer(mpInSeq, playerID);
+    return (cScriptPlayerMain*)mpInSeq->GetPlayer(playerID);
 }
 #endif
 
@@ -1219,7 +1205,6 @@ bool cScriptEntity::IsPlaying()
 //100%
 INCLUDE_ASM("scripter/bxscriptengine", cScriptEntity_DetachEntity);
 #ifdef SKIP_ASM
-extern "C" void cScriptPlayerEntity_SetEntityComm(cScriptPlayerEntity* entity, cScriptEntity* comm);
 
 /**
  * Cuts the bound InSeq player entity (mpEntity) off from this script entity: cScriptPlayerEntity_SetEntityComm(entity,
@@ -1231,7 +1216,7 @@ void cScriptEntity::DetachEntity()
 {
     cScriptPlayerEntity* entity = mpEntity;
     if (entity != 0) {
-        cScriptPlayerEntity_SetEntityComm(entity, 0);
+        entity->SetEntityComm(0);
     }
 }
 #endif
@@ -1239,8 +1224,6 @@ void cScriptEntity::DetachEntity()
 //100%
 INCLUDE_ASM("scripter/bxscriptengine", cScriptEntity_OnInSeqLock);
 #ifdef SKIP_ASM
-extern "C" void* cScriptDatabaseObject_GetDatabaseObject(void);
-extern "C" void cScriptDatabaseObject_MarkEntityAsUsed(void* database, cScriptEntity* entity, int playerID);
 
 /**
  * Locks this script entity to InSeq player entity @p pEntity.
@@ -1255,14 +1238,13 @@ extern "C" void cScriptDatabaseObject_MarkEntityAsUsed(void* database, cScriptEn
 void cScriptEntity::OnInSeqLock(cScriptPlayerEntity* pEntity, int type)
 {
     mpEntity = pEntity;
-    cScriptDatabaseObject_MarkEntityAsUsed(cScriptDatabaseObject_GetDatabaseObject(), this, pEntity->mpOwner->mID);
+    cScriptDatabaseObject::GetDatabaseObject()->MarkEntityAsUsed(this, pEntity->mpOwner->mID);
 }
 #endif
 
 //100%
 INCLUDE_ASM("scripter/bxscriptengine", cScriptEntity_OnInSeqRelease);
 #ifdef SKIP_ASM
-extern "C" void cScriptDatabaseObject_MarkEntityAsFree(void* database, cScriptEntity* entity);
 
 /**
  * Releases this script entity's InSeq lock: unregisters it from the script database object
@@ -1273,7 +1255,7 @@ extern "C" void cScriptDatabaseObject_MarkEntityAsFree(void* database, cScriptEn
  */
 void cScriptEntity::OnInSeqRelease(cScriptPlayerEntity* pEntity, int type)
 {
-    cScriptDatabaseObject_MarkEntityAsFree(cScriptDatabaseObject_GetDatabaseObject(), this);
+    cScriptDatabaseObject::GetDatabaseObject()->MarkEntityAsFree(this);
     mpEntity = 0;
 }
 #endif
@@ -1290,7 +1272,7 @@ void cScriptEntity::PauseEntityScript()
 {
     cScriptPlayerEntity* entity = mpEntity;
     if (entity != 0) {
-        cScriptPlayerMain_Pause(entity->mpOwner);
+        entity->mpOwner->Pause();
     }
 }
 #endif
@@ -1307,7 +1289,7 @@ void cScriptEntity::ResumeEntityScript()
 {
     cScriptPlayerEntity* entity = mpEntity;
     if (entity != 0) {
-        cScriptPlayerMain_Resume(entity->mpOwner);
+        entity->mpOwner->Resume();
     }
 }
 #endif
@@ -1333,7 +1315,6 @@ cScriptEntityCamera::cScriptEntityCamera() : mSubType(9), mpCamManager(0)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("scripter/bxscriptengine", cScriptEntityCamera_OnInSeqLock);
 #ifdef SKIP_ASM
-int cScriptPlayerEntity_GetType(void* self) __asm__("cScriptPlayerEntity_GetType__FPv");
 tSSXHeaderCameraManual* GetSSXCameraManualHeader(void* self) __asm__("GetSSXCameraManualHeader__FPv");
 tSSXHeaderCameraTarget* GetSSXCameraTargetHeader(void* self) __asm__("GetSSXCameraTargetHeader__FPv");
 tSSXHeaderCameraSubject* GetSSXCameraSubjectHeader(void* self) __asm__("GetSSXCameraSubjectHeader__FPv");
@@ -1354,7 +1335,7 @@ tSSXHeaderCameraAlgorithmic* GetSSXCameraAlgorithmicHeader(void* self) __asm__("
 void cScriptEntityCamera::OnInSeqLock(cScriptPlayerEntity* pEntity, int type)
 {
     cScriptEntity::OnInSeqLock(pEntity, type);
-    switch (cScriptPlayerEntity_GetType(pEntity)) {
+    switch (pEntity->GetType()) {
     case keSSXEntityType_CameraManual:
         mSubType = GetSSXCameraManualHeader(pEntity)->subType;
         break;
@@ -1476,7 +1457,7 @@ INCLUDE_ASM("scripter/bxscriptengine", cScriptObject_InitScriptObject);
  */
 void cScriptObject::InitScriptObject()
 {
-    cScriptDatabaseObject* database = (cScriptDatabaseObject*)cScriptDatabaseObject_GetDatabaseObject();
+    cScriptDatabaseObject* database = (cScriptDatabaseObject*)cScriptDatabaseObject::GetDatabaseObject();
     mObjID = database->AddObject(this);
 }
 #endif
@@ -1493,7 +1474,7 @@ INCLUDE_ASM("scripter/bxscriptengine", cScriptObject_DeInitScriptObject);
  */
 void cScriptObject::DeInitScriptObject()
 {
-    cScriptDatabaseObject* database = (cScriptDatabaseObject*)cScriptDatabaseObject_GetDatabaseObject();
+    cScriptDatabaseObject* database = (cScriptDatabaseObject*)cScriptDatabaseObject::GetDatabaseObject();
     database->RemoveObject(mObjID);
     mObjID = kScriptObjectID_None;
 }

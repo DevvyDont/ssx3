@@ -10,24 +10,24 @@
 #include "ui/uitext.h"
 #include "ui/uiicon.h"
 #include "main/ssxapp.h"
+#include "input/input.h"
+#include "ui/uiscreen.h"
 
 //100%
 INCLUDE_ASM("fe/festatenethelppopup", cFEStateNetHelpPopup_onCreateScreen);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
-extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 
 /**
  * Creates the online help popup's screen ("help_popup") and plays its first frame.
  */
 void cFEStateNetHelpPopup::onCreateScreen()
 {
-    void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("help_popup"), 0);
-    mpScreen = (cUIScreen*)screen;
+    cUIEngine* engine = mpEngine;
+    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("help_popup"), 0);
+    mpScreen = screen;
     if (screen != 0) {
-        cUIScreen_playFrame(screen, 0, 0);
+        screen->playFrame(0, 0);
     }
 }
 #endif
@@ -61,8 +61,6 @@ int cFEStateNetHelpPopup::handleEvent(int msg, void* msgParam)
 //100%
 INCLUDE_ASM("fe/festatenethelppopup", cFEStateNetHelpPopup_onUpdate);
 #ifdef SKIP_ASM
-extern "C" float cInput_getValue(void* self, int id);
-extern "C" void cUIStateStack_pop(void*, int);
 
 /**
  * Closes the help popup once neither controller holds input 0x99, probably the help button that opened it.
@@ -74,12 +72,12 @@ void cFEStateNetHelpPopup::onUpdate()
     for (i = 0; i < 2; i++) {
         int** input = (int**)SSXApp->Inputs[i];
         int ok = *input != 0 && **input != 0;
-        if (ok && cInput_getValue(input, 153) != 0.0f) {
+        if (ok && ((cInput*)input)->getValue(153) != 0.0f) {
             found = 1;
         }
     }
     if (found == 0) {
-        cUIStateStack_pop(&mpEngine->mStateStack, 1);
+        mpEngine->mStateStack.pop(1);
     }
 }
 #endif
@@ -166,7 +164,6 @@ void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm
 void cMemMan_free(void* p);
 extern "C" int USTR_length(unsigned short* s);
 extern "C" void strcat1(unsigned short* dst, unsigned short* src);
-extern "C" void cUIText_setUnicodeStringWrap(void* text, unsigned short* str);
 
 
 
@@ -205,7 +202,7 @@ void cFEStateNetHelpPopup::createAndSetDescriptionString()
             strcat1(buf, strs[i]);
         }
     }
-    cUIText_setUnicodeStringWrap(mpDescription, buf);
+    mpDescription->setUnicodeStringWrap(buf);
     if (buf != 0) {
         cMemMan_free(buf);
     }
@@ -271,7 +268,6 @@ bool cFEStateNetHelpPopup::onGainTransition(int bFirstTime)
 //100%
 INCLUDE_ASM("fe/festatenethelppopup", cFEStateNetHelpPopup_onWidgetEvent);
 #ifdef SKIP_ASM
-extern "C" void cUIStateStack_pop(void*, int);
 
 /**
  * Closes the help popup on widget event kONPREV.
@@ -282,7 +278,7 @@ extern "C" void cUIStateStack_pop(void*, int);
 void cFEStateNetHelpPopup::onWidgetEvent(cUIThing* pWidget, unsigned int msg)
 {
     if (msg == cUIState::kONPREV) {
-        cUIStateStack_pop(&mpEngine->mStateStack, 1);
+        mpEngine->mStateStack.pop(1);
     }
 }
 #endif
@@ -444,7 +440,6 @@ cSpaceMenuItem* cSpaceMenuItem_cSpaceMenuItem(cSpaceMenuItem* self, void* text)
 extern "C" void* cTextMenuItem_cTextMenuItem(void* self, void* a1, const char* name);
 extern "C" void* cCommandMenuItem_cCommandMenuItem2(void* self, int a1, void* a2, int a3);
 extern "C" void* cPopMenuItem_cPopMenuItem(void* self, void* text);
-extern "C" void cMenu_addItem(void* menu, void* item, int index);
 extern "C" char* strncat(char* dst, const char* src, int n);
 extern void* AccountDetailsMenu_vtbl[];
 extern char str_Create_Account[];
@@ -486,12 +481,12 @@ extern "C" void* AccountDetailsMenu_AccountDetailsMenu(AccountDetailsMenu* self,
     cTextMenuItem_cTextMenuItem(&self->mPasswordItem, str_Password, str_empty_d);
     cCommandMenuItem_cCommandMenuItem2(&self->mActionItem, 0, actionLabel, 0);
     cPopMenuItem_cPopMenuItem(&self->mCancelItem, str_Cancel);
-    cMenu_addItem(self, &self->mTitleItem, -1);
-    cMenu_addItem(self, &self->mSpaceItem, -1);
-    cMenu_addItem(self, &self->mLoginNameItem, -1);
-    cMenu_addItem(self, &self->mPasswordItem, -1);
-    cMenu_addItem(self, &self->mActionItem, -1);
-    cMenu_addItem(self, &self->mCancelItem, -1);
+    self->addItem(&self->mTitleItem, -1);
+    self->addItem(&self->mSpaceItem, -1);
+    self->addItem(&self->mLoginNameItem, -1);
+    self->addItem(&self->mPasswordItem, -1);
+    self->addItem(&self->mActionItem, -1);
+    self->addItem(&self->mCancelItem, -1);
     copyName_1DA648((char*)&self->mLoginNameItem.Text[0], SSXApp->UserName.Str);
     copyName_1DA648((char*)&self->mPasswordItem.Text[0], SSXApp->Password.Str);
     return ((void*)self);
@@ -533,7 +528,6 @@ cSpaceMenuItem* cSpaceMenuItem_cSpaceMenuItem(cSpaceMenuItem* self, void* text)
 extern "C" void* cTextMenuItem_cTextMenuItem(void* self, void* a1, const char* name);
 extern "C" void* cCommandMenuItem_cCommandMenuItem2(void* self, int a1, void* a2, int a3);
 extern "C" void* cPopMenuItem_cPopMenuItem(void* self, void* text);
-extern "C" void cMenu_addItem(void* menu, void* item, int index);
 extern "C" char* strncat(char* dst, const char* src, int n);
 extern void* AccountDetailsMenu1_vtbl[];
 // g++'s name for ~AccountLoginMenu (fe/debuglobbymenus.h): retail's destructor of the OnLogin menu,
@@ -576,12 +570,12 @@ void* AccountDetailsMenu::AccountDetailsMenu1(void* vinfo, void* actionLabel)
     cTextMenuItem_cTextMenuItem(&mPasswordItem, str_Password, str_empty_d);
     cCommandMenuItem_cCommandMenuItem2(&mActionItem, 0, actionLabel, 0);
     cPopMenuItem_cPopMenuItem(&mCancelItem, str_Cancel);
-    cMenu_addItem(this, &mTitleItem, -1);
-    cMenu_addItem(this, &mSpaceItem, -1);
-    cMenu_addItem(this, &mLoginNameItem, -1);
-    cMenu_addItem(this, &mPasswordItem, -1);
-    cMenu_addItem(this, &mActionItem, -1);
-    cMenu_addItem(this, &mCancelItem, -1);
+    addItem(&mTitleItem, -1);
+    addItem(&mSpaceItem, -1);
+    addItem(&mLoginNameItem, -1);
+    addItem(&mPasswordItem, -1);
+    addItem(&mActionItem, -1);
+    addItem(&mCancelItem, -1);
     copyName_1DA7E8((char*)&mLoginNameItem.Text[0], SSXApp->UserName.Str);
     copyName_1DA7E8((char*)&mPasswordItem.Text[0], SSXApp->Password.Str);
     return ((void*)this);
@@ -614,7 +608,6 @@ cSpaceMenuItem* cSpaceMenuItem_cSpaceMenuItem(cSpaceMenuItem* self, void* text)
     __asm__("cSpaceMenuItem_cSpaceMenuItem__FP14cSpaceMenuItemPv");
 extern "C" void* cSubMenuItem_cSubMenuItem(void* self, void* a1, void* a2);
 extern "C" void* AccountDetailsMenu_AccountDetailsMenu(AccountDetailsMenu* self, void* a1, void* a2);
-extern "C" void cMenu_addItem(void* menu, void* item, int index);
 extern void* AccountMenu_vtbl[];
 extern char str_Create_Account[];
 extern char str_Login[];
@@ -643,10 +636,10 @@ extern "C" void* AccountMenu_AccountMenu(AccountMenu* self, void* createOwner, v
     cSpaceMenuItem_cSpaceMenuItem((cSpaceMenuItem*)(&self->mSpaceItem), (void*)10);
     cSubMenuItem_cSubMenuItem(&self->mCreateAccountItem, &self->mCreateAccountMenu, str_Create_Account);
     cSubMenuItem_cSubMenuItem(&self->mLoginItem, &self->mLoginMenu, str_Login);
-    cMenu_addItem(self, &self->mTitleItem, -1);
-    cMenu_addItem(self, &self->mSpaceItem, -1);
-    cMenu_addItem(self, &self->mCreateAccountItem, -1);
-    cMenu_addItem(self, &self->mLoginItem, -1);
+    self->addItem(&self->mTitleItem, -1);
+    self->addItem(&self->mSpaceItem, -1);
+    self->addItem(&self->mCreateAccountItem, -1);
+    self->addItem(&self->mLoginItem, -1);
     return ((void*)self);
 }
 #else

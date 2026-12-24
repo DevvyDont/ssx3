@@ -14,14 +14,12 @@
 #include "ui/uithing.h"
 #include "fe/festatecredits.h"
 #include "render/ps2graphicsman.h"
+#include "ui/uiscreen.h"
 
 //100%
 INCLUDE_ASM("fe/festatecredits", cFEStateCredits_onCreateScreen);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
-extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
-extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 
 
 /**
@@ -32,21 +30,21 @@ extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
  */
 void cFEStateCredits::onCreateScreen()
 {
-    void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("26credits"), 0);
-    mpScreen = (cUIScreen*)screen;
+    cUIEngine* engine = mpEngine;
+    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("26credits"), 0);
+    mpScreen = screen;
     if (screen != 0) {
-        cUIScreen_playFrame(screen, 0, 0);
+        screen->playFrame(0, 0);
     }
-    cUIMenu* menu = (cUIMenu*)((char*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("Menu0000")));
+    cUIMenu* menu = (cUIMenu*)((char*)mpScreen->getObjectByHashName(GetHashValue32("Menu0000")));
     if (((char*)menu) != 0)
         *(int*)&menu->mAttrMenu |= 8;
-    cUIThing* bitmap = (cUIThing*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("Bitmap0000"));
+    cUIThing* bitmap = (cUIThing*)mpScreen->getObjectByHashName(GetHashValue32("Bitmap0000"));
     mpDolbyIcon = (cUIIcon*)bitmap;
     if (((char*)bitmap) != 0) {
         bitmap->setVisible(0);
     }
-    bitmap = (cUIThing*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("Bitmap0001"));
+    bitmap = (cUIThing*)mpScreen->getObjectByHashName(GetHashValue32("Bitmap0001"));
     mpDolbyIcon = (cUIIcon*)bitmap;
     if (((char*)bitmap) != 0) {
         bitmap->setVisible(0);
@@ -58,8 +56,6 @@ void cFEStateCredits::onCreateScreen()
 INCLUDE_ASM("fe/festatecredits", cFEStateCredits_onGainFocus);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-extern "C" void cUITextScroll_addUnicodeStringByID(void* self, int id);
 extern "C" void cFEState_onGainFocus(cFEState* self, cUIState* a1);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 
@@ -76,7 +72,7 @@ void cFEStateCredits::onGainFocus(cUIState* pPrevState)
 {
     // "TextScroll" is the credits' text scroll (cUITextScroll_addUnicodeStringByID below)
     cUITextScroll* textScroll =
-        static_cast<cUITextScroll*>(cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("TextScroll")));
+        static_cast<cUITextScroll*>(mpScreen->getObjectByHashName(GetHashValue32("TextScroll")));
     mpTextScroll = textScroll;
     if (textScroll != 0)
     {
@@ -90,47 +86,47 @@ void cFEStateCredits::onGainFocus(cUIState* pPrevState)
         for (i = 0; i < 7; i++)
         {
             sprintf(buf, "kT_CREDITS%03d", i);
-            cUITextScroll_addUnicodeStringByID(mpTextScroll, GetHashValue32(buf));
+            mpTextScroll->addUnicodeStringByID(GetHashValue32(buf));
         }
-        cUITextScroll_addUnicodeStringByID(mpTextScroll, GetHashValue32("kT_CREDITS006a"));
-        cUITextScroll_addUnicodeStringByID(mpTextScroll, GetHashValue32("kT_CREDITS006b"));
+        mpTextScroll->addUnicodeStringByID(GetHashValue32("kT_CREDITS006a"));
+        mpTextScroll->addUnicodeStringByID(GetHashValue32("kT_CREDITS006b"));
         for (i = 7; i < 47; i++)
         {
             sprintf(buf, "kT_CREDITS%03d", i);
-            cUITextScroll_addUnicodeStringByID(mpTextScroll, GetHashValue32(buf));
+            mpTextScroll->addUnicodeStringByID(GetHashValue32(buf));
         }
         for (i = 49; i < 75; i++)
         {
             sprintf(buf, "kT_CREDITS%03d", i);
-            cUITextScroll_addUnicodeStringByID(mpTextScroll, GetHashValue32(buf));
+            mpTextScroll->addUnicodeStringByID(GetHashValue32(buf));
         }
-        cUITextScroll_addUnicodeStringByID(mpTextScroll, GetHashValue32("kT_CREDITS074a"));
+        mpTextScroll->addUnicodeStringByID(GetHashValue32("kT_CREDITS074a"));
         for (i = 75; i < 81; i++)
         {
             sprintf(buf, "kT_CREDITS%03d", i);
-            cUITextScroll_addUnicodeStringByID(mpTextScroll, GetHashValue32(buf));
+            mpTextScroll->addUnicodeStringByID(GetHashValue32(buf));
         }
-        cUITextScroll_addUnicodeStringByID(mpTextScroll, GetHashValue32("kT_CREDITS087"));
-        cUITextScroll_addUnicodeStringByID(mpTextScroll, GetHashValue32("kT_CREDITS088"));
+        mpTextScroll->addUnicodeStringByID(GetHashValue32("kT_CREDITS087"));
+        mpTextScroll->addUnicodeStringByID(GetHashValue32("kT_CREDITS088"));
         for (i = 90; i < 146; i++)
         {
             sprintf(buf, "kT_CREDITS%03d", i);
-            cUITextScroll_addUnicodeStringByID(mpTextScroll, GetHashValue32(buf));
+            mpTextScroll->addUnicodeStringByID(GetHashValue32(buf));
         }
-        cUITextScroll_addUnicodeStringByID(mpTextScroll, GetHashValue32("kT_CREDITS147"));
-        cUITextScroll_addUnicodeStringByID(mpTextScroll, GetHashValue32("kT_CREDITS148"));
+        mpTextScroll->addUnicodeStringByID(GetHashValue32("kT_CREDITS147"));
+        mpTextScroll->addUnicodeStringByID(GetHashValue32("kT_CREDITS148"));
         sprintf(buf, "kT_CREDITS%03d", 150);
-        cUITextScroll_addUnicodeStringByID(mpTextScroll, GetHashValue32(buf));
+        mpTextScroll->addUnicodeStringByID(GetHashValue32(buf));
         sprintf(buf, "kT_CREDITS%03d", 151);
-        cUITextScroll_addUnicodeStringByID(mpTextScroll, GetHashValue32(buf));
+        mpTextScroll->addUnicodeStringByID(GetHashValue32(buf));
         sprintf(buf, "kT_CREDITS%03d", 152);
-        cUITextScroll_addUnicodeStringByID(mpTextScroll, GetHashValue32(buf));
+        mpTextScroll->addUnicodeStringByID(GetHashValue32(buf));
         sprintf(buf, "kT_CREDITS%03d", 153);
-        cUITextScroll_addUnicodeStringByID(mpTextScroll, GetHashValue32(buf));
+        mpTextScroll->addUnicodeStringByID(GetHashValue32(buf));
         for (i = 154; i < 168; i++)
         {
             sprintf(buf, "kT_CREDITS%03d", i);
-            cUITextScroll_addUnicodeStringByID(mpTextScroll, GetHashValue32(buf));
+            mpTextScroll->addUnicodeStringByID(GetHashValue32(buf));
         }
     }
     ((cFEState*)this)->cFEState::onGainFocus(pPrevState);
@@ -140,10 +136,6 @@ void cFEStateCredits::onGainFocus(cUIState* pPrevState)
 //100%
 INCLUDE_ASM("fe/festatecredits", cFEStateCredits_onRender2D);
 #ifdef SKIP_ASM
-extern "C" void cFont_text1(void* self, float x, float y, void* m);
-extern "C" float cFont_textExtent1(void* f_, const unsigned short* s, void* r_, int mono, float sx, float sy);
-extern "C" void* cUIState_onRender2D(void* self);
-extern "C" char* cUITextScroll_getFont(void* self);
 extern "C" unsigned short* cUITextScroll_getStringByIndex(void* self, int idx);
 
 
@@ -162,7 +154,7 @@ static inline void DrawText_185F40(char* vfont, unsigned short* s, float x, floa
     cFont* font = (cFont*)vfont;
     font->Scale.x = font->BaseScale.x * sc.x;
     font->Scale.y = font->BaseScale.y * sc.y;
-    cFont_text1(font, x, y, s);
+    font->text1(x, y, s);
     font->Scale = font->BaseScale;
 }
 
@@ -183,7 +175,7 @@ void cFEStateCredits::onRender2D()
         t3Vector size = *(&textScroll->mScale);
         tARGB box;
         ((cUIThing*)textScroll)->getSize((t3Vector*)&box);
-        cFont* font = (cFont*)cUITextScroll_getFont(mpTextScroll);
+        cFont* font = (cFont*)mpTextScroll->getFont();
         if (((char*)font) != 0)
         {
             float lineH = (float)font->MaxCharHeight * font->BaseScale.y;
@@ -244,7 +236,7 @@ void cFEStateCredits::onRender2D()
                             sz.y -= 0.1f;
                         }
                         tRect textRect;
-                        cFont_textExtent1(font, line, &textRect, 0, sz.x, sz.y);
+                        font->textExtent1(line, &textRect, 0, sz.x, sz.y);
                         newPos.x = (640.0f - textRect.W) * 0.5f;
                         DrawText_185F40(((char*)font), line, newPos.x, newPos.y, sz);
                     }
@@ -264,14 +256,13 @@ void cFEStateCredits::onRender2D()
                 mPixelOffset = -total;
         }
     }
-    cUIState_onRender2D(((char*)this));
+    cUIState::onRender2D();
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/festatecredits", cFEStateCredits_onUpdate);
 #ifdef SKIP_ASM
-extern "C" void* cUIState_onUpdate(void* self);
 
 /**
  * Scrolls the credits by one step, then runs the base UI state update.
@@ -282,7 +273,7 @@ extern "C" void* cUIState_onUpdate(void* self);
 void cFEStateCredits::onUpdate()
 {
     mPixelOffset += mPixelDelta;
-    cUIState_onUpdate(this);
+    cUIState::onUpdate();
 }
 #endif
 
@@ -346,7 +337,6 @@ int cFEStateCredits::onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigned i
 //100%
 INCLUDE_ASM("fe/festatecredits", cFEStateCredits_onWidgetEvent);
 #ifdef SKIP_ASM
-extern "C" void cUIStateStack_push(void* list, void* item);
 
 /**
  * Leaves the credits on back, pushing the custom interface's getPrevState state for data 0x24.
@@ -360,7 +350,7 @@ void cFEStateCredits::onWidgetEvent(cUIThing* item, unsigned int msg)
         cUICustomInterface* obj = mpEngine->mpCustom;
         void* nextState = obj->getPrevState((cUIState*)this, 36);
         if (nextState != 0) {
-            cUIStateStack_push(&mpEngine->mStateStack, nextState);
+            mpEngine->mStateStack.push((cUIState*)nextState);
         }
     }
 }
@@ -370,10 +360,7 @@ void cFEStateCredits::onWidgetEvent(cUIThing* item, unsigned int msg)
 INCLUDE_ASM("fe/festatecredits", cFEState_onGainFocus);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-extern "C" void cUIMenu_setSelectedByIndex(void* menu, unsigned char idx);
 extern "C" signed char cFEFlowState_getValue(void* self, int a1);
-extern "C" void cUIState_onGainFocus(void* self, void* a1);
 // NOTE: placeholder for the object at $gp+0x1D90 (no symbol in the target)
 struct sFlowState_865A8 {
     signed char count;
@@ -391,14 +378,14 @@ extern sFlowState_865A8 gFlowState;
  */
 void cFEState::onGainFocus(cUIState* pPrevState)
 {
-    void* screen = mScreens.first();
+    cUIScreen* screen = (cUIScreen*)mScreens.first();
     if (screen != 0) {
-        void* menu = cUIScreen_getObjectByHashName(screen, GetHashValue32("Menu"));
+        cUIMenu* menu = (cUIMenu*)screen->getObjectByHashName(GetHashValue32("Menu"));
         if (menu != 0) {
-            cUIMenu_setSelectedByIndex(menu, cFEFlowState_getValue(&gFlowState, *(signed char*)&mHashName));
+            menu->setSelectedByIndex(cFEFlowState_getValue(&gFlowState, *(signed char*)&mHashName));
         }
     }
-    cUIState_onGainFocus(this, pPrevState);
+    cUIState::onGainFocus(pPrevState);
 }
 #endif
 
@@ -406,7 +393,6 @@ void cFEState::onGainFocus(cUIState* pPrevState)
 INCLUDE_ASM("fe/festatecredits", cFEState_onLoseFocus);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void cFEFlowState_setValue(void* self, int a1, int a2);
 // NOTE: placeholder for the object at $gp+0x1D90 (no symbol in the target)
 extern sFlowState_865A8 gFlowState;
@@ -419,9 +405,9 @@ extern sFlowState_865A8 gFlowState;
  */
 void cFEState::onLoseFocus(cUIState*)
 {
-    void* screen = mScreens.first();
+    cUIScreen* screen = (cUIScreen*)mScreens.first();
     if (screen != 0) {
-        cUIMenu* obj = (cUIMenu*)cUIScreen_getObjectByHashName(screen, GetHashValue32("Menu"));
+        cUIMenu* obj = (cUIMenu*)screen->getObjectByHashName(GetHashValue32("Menu"));
         if (((void*)obj) != 0) {
             cFEFlowState_setValue(&gFlowState, *(signed char*)&mHashName, (signed char)obj->mScrollItemCurrent);
         }
@@ -432,7 +418,6 @@ void cFEState::onLoseFocus(cUIState*)
 //100%
 INCLUDE_ASM("fe/festatecredits", cFEStateEventSelect_cFEStateEventSelect1);
 #ifdef SKIP_ASM
-extern "C" void cUITemplate_MAP_init(void* self);
 
 /**
  * Constructs the event-select state with an engine, as built by the state factory (cFECustom_getNextState).
@@ -447,7 +432,7 @@ extern "C" void cUITemplate_MAP_init(void* self);
 cFEStateEventSelect::cFEStateEventSelect(cUIEngine* engine) : cFEState(engine)
 {
     mHashName = 19;
-    cUITemplate_MAP_init((char*)&mMap);
+    mMap.init();
 }
 #endif
 

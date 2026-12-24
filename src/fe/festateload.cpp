@@ -9,15 +9,14 @@
 #include "main/ssxapp.h"
 #include "fe/festatetransition.h"
 #include "pc_hook.h"
+#include "ui/uiinput.h"
+#include "ui/uiscreen.h"
 
 //100%
 INCLUDE_ASM("fe/festateload", cFEStateEventSelect_onCreateScreen);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern unsigned int cUITemplate_MAP_mMapStyle;
-extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
-extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
-extern "C" void cUITemplate_MAP_onCreateScreen(void* tmpl, void* screen, void* owner);
 
 /**
  * Creates the event-select screens "Map" and "femap_template" and sets up the map template.
@@ -27,20 +26,20 @@ extern "C" void cUITemplate_MAP_onCreateScreen(void* tmpl, void* screen, void* o
  */
 void cFEStateEventSelect::onCreateScreen()
 {
-    void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("Map"), 0);
-    mpScreen = (cUIScreen*)screen;
+    cUIEngine* engine = mpEngine;
+    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("Map"), 0);
+    mpScreen = screen;
     if (screen != 0) {
-        cUIScreen_playFrame(screen, 0, 0);
+        screen->playFrame(0, 0);
     }
-    engine = (void*)mpEngine;
-    screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("femap_template"), 0);
+    engine = mpEngine;
+    screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("femap_template"), 0);
     if (screen != 0) {
-        cUIScreen_playFrame(screen, 0, 0);
+        screen->playFrame(0, 0);
     }
     void* main = mpScreen;
     cUITemplate_MAP_mMapStyle = 0;
-    cUITemplate_MAP_onCreateScreen((char*)&mMap, main, this);
+    mMap.onCreateScreen(main, this);
 }
 #endif
 
@@ -80,7 +79,6 @@ bool cFEStateEventSelect::onGainTransition(int on)
 INCLUDE_ASM("fe/festateload", cFEStateEventSelect_onGainFocus);
 #ifdef SKIP_ASM
 extern "C" void* cUIState_onGainFocus(void* self);
-extern "C" void cUITemplate_MAP_onGainFocus(void* tmpl);
 
 /**
  * Gives focus to the event select state: runs cUIState_onGainFocus(), then the map template's (+0x48) handler.
@@ -88,14 +86,13 @@ extern "C" void cUITemplate_MAP_onGainFocus(void* tmpl);
 void cFEStateEventSelect::onGainFocus(cUIState*)
 {
     cUIState_onGainFocus(this);
-    cUITemplate_MAP_onGainFocus((char*)&mMap);
+    mMap.onGainFocus();
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/festateload", cFEStateEventSelect_onDestroyScreen);
 #ifdef SKIP_ASM
-extern "C" void cUITemplate_MAP_onDestroyScreen(void* tmpl);
 
 /**
  * Destroys the event select state's screens, then tears down its map template (+0x48).
@@ -107,7 +104,7 @@ void cFEStateEventSelect::onDestroyScreen()
 {
     // retail calls cUIState::onDestroyScreen directly (not virtually)
     cUIState::onDestroyScreen();
-    cUITemplate_MAP_onDestroyScreen((char*)&mMap);
+    mMap.onDestroyScreen();
 }
 #endif
 
@@ -116,11 +113,7 @@ INCLUDE_ASM("fe/festateload", cFEStateEventSelect_onWidgetEvent);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIScreen;
-int cUIScreen_getFrameByLabel(cUIScreen* self, int hash) __asm__("cUIScreen_getFrameByLabel__FP9cUIScreeni");
-extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern "C" int cUITemplate_MAP_onWidgetEvent(void* tmpl, void* obj, int msg);
-extern "C" void cUIStateStack_pop(void* list, int a1);
-extern "C" void cUIStateStack_push(void* list, void* item);
 extern int cFEStateNet_fePath;
 
 static inline int IsQuick1867A8() { return cFEStateNet_fePath == 1; }
@@ -128,9 +121,9 @@ static inline int IsQuick1867A8() { return cFEStateNet_fePath == 1; }
 static inline void PlayIntro1867A8(void* vself)
 {
     cFEStateEventSelect* self = (cFEStateEventSelect*)vself;
-    int f = cUIScreen_getFrameByLabel(self->mpScreen, GetHashValue32("TransitionOut"));
+    int f = self->mpScreen->getFrameByLabel(GetHashValue32("TransitionOut"));
     if (f != 0xFFFF) {
-        cUIScreen_playFrame(self->mpScreen, f, 1);
+        self->mpScreen->playFrame(f, 1);
     }
 }
 
@@ -144,7 +137,7 @@ static inline void Opened1867A8(void* vself, void* item)
             c->handleEvent(1, 0);
         }
         PlayIntro1867A8(self);
-        cUIStateStack_push(&self->mpEngine->mStateStack, item);
+        self->mpEngine->mStateStack.push((cUIState*)item);
     }
 }
 
@@ -169,7 +162,7 @@ void cFEStateEventSelect::onWidgetEvent(cUIThing* obj, unsigned int msg)
         if (cUITemplate_MAP_onWidgetEvent((char*)&mMap, obj, cUIState::kONNEXT) == 1) {
             if (IsQuick1867A8()) {
                 PlayIntro1867A8(this);
-                cUIStateStack_pop(&mpEngine->mStateStack, 1);
+                mpEngine->mStateStack.pop(1);
             } else {
                 cUICustomInterface* feCustom = mpEngine->mpCustom;
                 Opened1867A8(this, feCustom->getNextState(this, obj->mMiscData));
@@ -179,7 +172,7 @@ void cFEStateEventSelect::onWidgetEvent(cUIThing* obj, unsigned int msg)
         if (cUITemplate_MAP_onWidgetEvent((char*)&mMap, obj, cUIState::kONPREV) == 1) {
             if (IsQuick1867A8()) {
                 PlayIntro1867A8(this);
-                cUIStateStack_pop(&mpEngine->mStateStack, 1);
+                mpEngine->mStateStack.pop(1);
             } else {
                 cUICustomInterface* feCustom = mpEngine->mpCustom;
                 Opened1867A8(this, feCustom->getPrevState(this, obj->mMiscData));
@@ -231,7 +224,6 @@ bool cFEStateEventSelect::onInputBegin(cUIInput* input)
 //100%
 INCLUDE_ASM("fe/festateload", cFEStateEventSelect_onInputAlways);
 #ifdef SKIP_ASM
-extern "C" void cUITemplate_MAP_onInputAlways(void* self, cUIInput* pInput);
 
 /**
  * Passes the always-on input to the map template (+0x48), then to cUIState's handler.
@@ -240,7 +232,7 @@ extern "C" void cUITemplate_MAP_onInputAlways(void* self, cUIInput* pInput);
  */
 void cFEStateEventSelect::onInputAlways(cUIInput* pInput)
 {
-    cUITemplate_MAP_onInputAlways((char*)&mMap, pInput);
+    mMap.onInputAlways(pInput);
     cUIState::onInputAlways(pInput);
 }
 #endif
@@ -248,8 +240,6 @@ void cFEStateEventSelect::onInputAlways(cUIInput* pInput)
 //100%
 INCLUDE_ASM("fe/festateload", cFEStateEventSelect_onUpdate);
 #ifdef SKIP_ASM
-extern "C" void* cUIState_onUpdate(void* self);
-extern "C" void cUITemplate_MAP_onUpdate(void* tmpl);
 
 /**
  * Per-frame update of the event select screen: the base UI state update, then the map template's.
@@ -258,15 +248,14 @@ extern "C" void cUITemplate_MAP_onUpdate(void* tmpl);
  */
 void cFEStateEventSelect::onUpdate()
 {
-    cUIState_onUpdate(this);
-    cUITemplate_MAP_onUpdate((char*)&mMap);
+    cUIState::onUpdate();
+    mMap.onUpdate();
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/festateload", cFEStateMemCard_cFEStateMemCard1);
 #ifdef SKIP_ASM
-extern "C" void* cSSXApp_getMCManager(void* p);
 // cFEStateMemCard_mInstance holds the active load state (the unit declares it as int elsewhere).
 extern void* cFEStateMemCard_mInstance_K186A08 __asm__("cFEStateMemCard_mInstance");
 extern int cFEStateMemCard_mProfileFile;
@@ -311,7 +300,7 @@ cFEStateMemCard::cFEStateMemCard(cUIEngine* engine) : cFEMemCard(engine, 2)
     mPopupType = 26;
     mMissingSavedFileTypeFlags = -1;
     mCard1MissingSavedFileTypeFlags = -1;
-    cMCOverlayManager* mc = (cMCOverlayManager*)cSSXApp_getMCManager(SSXApp);
+    cMCOverlayManager* mc = (cMCOverlayManager*)SSXApp->getMCManager();
     mc->mRetryToInit = one;
     mc->mPollForNoCard = one;
     mc->mPollForUnformatted = one;

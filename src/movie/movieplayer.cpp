@@ -11,6 +11,9 @@
 #include "util/bxmemcard.h"
 #include "util/locale.h"
 #include "placementnew.h"
+#include "be/be.h"
+#include "be/beintplayer.h"
+#include "be/beintsavefile.h"
 
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cMCOverlayManager_cMCOverlayManager(cMCOverlayManager* self);
@@ -143,16 +146,10 @@ bool cMCOverlayManager::hasCardStatusCriticalError()
 //100%
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_readSetFileType);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-int cBESaveInterface_getSaveGameSize_r() __asm__("cBESaveInterface_getSaveGameSize__FPv");
-extern "C" int cBESaveInterface_getSaveProfileSize();
 extern "C" void* cMCOverlayManager_SetAction(cMCOverlayManager* self, int mode);
 extern "C" void strcpy3(void*, void*);
 // PORT: callers pass more args than the unit's declarations of these take.
 extern "C" void cMCOverlayManager_getFileName_r(void* self, int mode, void* buf, int size) __asm__("cMCOverlayManager_getFileName");
-extern "C" void cMCOverlayManager_getProductCode_r(void* buf, int size) __asm__("cMCOverlayManager_getProductCode");
 extern "C" void sprintf1_v(void* dst, void* fmt, ...) __asm__("sprintf1");
 extern char str_pct_s_pct_s_e[];
 
@@ -183,19 +180,19 @@ void cMCOverlayManager::readSetFileType(int mode)
         memCard->SetDataSize(0x80000);
     } else if (fileType == kMCFileType_Profile) {
         mMaxFiles = 6;
-        cBE_getInterface_Fv(cBE_getBE(), 5);
-        int fileSize = cBESaveInterface_getSaveProfileSize();
+        cBE::getBE()->getInterface(5);
+        int fileSize = cBESaveInterface::getSaveProfileSize();
         cMemCard* memCard = mpMemCard;
         memCard->SetDataSize(fileSize);
     } else {
         mMaxFiles = 1;
-        cBE_getInterface_Fv(cBE_getBE(), 5);
-        int fileSize = cBESaveInterface_getSaveGameSize_r();
+        cBE::getBE()->getInterface(5);
+        int fileSize = cBESaveInterface::getSaveGameSize();
         cMemCard* memCard = mpMemCard;
         memCard->SetDataSize(fileSize);
     }
     strcpy3(fmt, str_pct_s_pct_s_e);
-    cMCOverlayManager_getProductCode_r(desc, 0x200);
+    cMCOverlayManager::getProductCode(desc, 0x200);
     cMCOverlayManager_getFileName_r(this, mFileType, name, 0x100);
     sprintf1_v(&mMatch[0], fmt, desc, name);
 }
@@ -258,15 +255,9 @@ void cMCOverlayManager::readSetSize(int size)
 //100%
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_writeSetFileType);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-int cBESaveInterface_getSaveGameSize_r() __asm__("cBESaveInterface_getSaveGameSize__FPv");
-extern "C" int cBESaveInterface_getSaveProfileSize();
 extern "C" void strcpy3(void*, void*);
 // PORT: callers pass more args than the unit's declarations of these take.
 extern "C" void cMCOverlayManager_getFileName_r(void* self, int mode, void* buf, int size) __asm__("cMCOverlayManager_getFileName");
-extern "C" void cMCOverlayManager_getProductCode_r(void* buf, int size) __asm__("cMCOverlayManager_getProductCode");
 extern "C" void sprintf1_v(void* dst, void* fmt, ...) __asm__("sprintf1");
 extern char str_pct_s_pct_s_e[];
 
@@ -296,19 +287,19 @@ void cMCOverlayManager::writeSetFileType(int mode, int profileId)
         memCard->SetDataSize(0x80000);
     } else if (fileType == kMCFileType_Profile) {
         mMaxFiles = 6;
-        cBE_getInterface_Fv(cBE_getBE(), 5);
-        int fileSize = cBESaveInterface_getSaveProfileSize();
+        cBE::getBE()->getInterface(5);
+        int fileSize = cBESaveInterface::getSaveProfileSize();
         cMemCard* memCard = mpMemCard;
         memCard->SetDataSize(fileSize);
     } else {
         mMaxFiles = 1;
-        cBE_getInterface_Fv(cBE_getBE(), 5);
-        int fileSize = cBESaveInterface_getSaveGameSize_r();
+        cBE::getBE()->getInterface(5);
+        int fileSize = cBESaveInterface::getSaveGameSize();
         cMemCard* memCard = mpMemCard;
         memCard->SetDataSize(fileSize);
     }
     strcpy3(fmt, str_pct_s_pct_s_e);
-    cMCOverlayManager_getProductCode_r(desc, 0x200);
+    cMCOverlayManager::getProductCode(desc, 0x200);
     cMCOverlayManager_getFileName_r(this, mFileType, name, 0x100);
     sprintf1_v(&mMatch[0], fmt, desc, name);
 }
@@ -399,13 +390,9 @@ void cMCOverlayManager::GetTitleString(int n, char* dst)
 //100%
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_setTitleString);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 // PORT: callers pass more args than the unit's declarations of these take.
 extern "C" void sprintf1_v(void* dst, void* fmt, ...) __asm__("sprintf1");
 extern "C" void* strcpy1(void* dst, void* src);
-extern "C" void* cBENewPlayerInterface_getPlayerName(void* iface, int id);
 int GetHashValue32(const char* s) __asm__("GetHashValue32__FPc");
 extern char str_SSX_3_pct_s[];
 
@@ -444,8 +431,8 @@ void cMCOverlayManager::setTitleString(int n)
         break;
     }
     case kMCFileType_Profile: {
-        void* iface = cBE_getInterface_Fv(cBE_getBE(), 1);
-        strcpy3(name, cBENewPlayerInterface_getPlayerName(iface, mSaveProfileID));
+        cBENewPlayerInterface* iface = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
+        strcpy3(name, iface->getPlayerName(mSaveProfileID));
         sprintf1_v(out, fmt, name);
         break;
     }
@@ -1337,7 +1324,7 @@ void cMCOverlayManager::CheckForCard(int flag)
         if (manager->mpMemCard->IsInvalid1() != 0 || manager->mpMemCard->IsDamaged1() != 0 || manager->mpMemCard->IsWrongDevice() != 0) {
             manager->SetState(kMCOverlay_CardInvalid);
         } else {
-            int ok = ((cMCOverlayManager*)manager)->mState != kMCOverlay_NoCardsError;
+            int ok = manager->mState != kMCOverlay_NoCardsError;
             if (ok) {
                 manager->SetState(kMCOverlay_NoCardsError);
             }
@@ -1347,7 +1334,7 @@ void cMCOverlayManager::CheckForCard(int flag)
             if (flag != 0) {
                 manager->SetState(kMCOverlay_ReadingCard);
             }
-        } else if (((cMCOverlayManager*)manager)->mSave != 0) {
+        } else if (manager->mSave != 0) {
             manager->SetState(kMCOverlay_Save);
         } else {
             manager->SetState(kMCOverlay_Load);
@@ -1462,7 +1449,6 @@ void cMCOverlayManager::UpdateCardInvalid()
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_UpdateReadingCard);
 #ifdef SKIP_ASM
 // PORT: the target calls cMCOverlayManager_GatherDeviceInfo as a void function here (the unit defines it returning void*).
-void cMCOverlayManager_GatherDeviceInfo_v(void* self) __asm__("cMCOverlayManager_GatherDeviceInfo__FPv");
 
 /**
  * Waits while the card is being read, then picks the next state from the device status and the pending
@@ -1512,7 +1498,7 @@ void cMCOverlayManager::UpdateReadingCard()
             TriggerPollNoCardError();
             return;
         }
-        cMCOverlayManager_GatherDeviceInfo_v(this);
+        GatherDeviceInfo();
         SetState(7);
         return;
     }
@@ -1536,7 +1522,7 @@ void cMCOverlayManager::UpdateReadingCard()
             return;
         }
     fail:
-        cMCOverlayManager_GatherDeviceInfo_v(this);
+        GatherDeviceInfo();
         SetState(29);
     }
 }
@@ -2713,7 +2699,7 @@ INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_UpdateCardUnusable__FPv);
  */
 void* cMCOverlayManager::UpdateCardUnusable()
 {
-    return ((cMCOverlayManager*)this)->ReturnToDevSelectScreen();
+    return this->ReturnToDevSelectScreen();
 }
 #endif
 
@@ -2931,17 +2917,11 @@ void cMCOverlayManager::ReadFailed()
 //100%
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_SettingsWriteStart);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" int cBESaveInterface_generateSaveGame(void* iface);
-int cBESaveInterface_getSaveGameSize_r() __asm__("cBESaveInterface_getSaveGameSize__FPv");
 extern "C" void strcpy3(void*, void*);
 // PORT: callers pass more args than the unit's declarations of these take.
 extern "C" void cMCOverlayManager_getFileName_r(void* self, int mode, void* buf, int size) __asm__("cMCOverlayManager_getFileName");
-extern "C" void cMCOverlayManager_getProductCode_r(void* buf, int size) __asm__("cMCOverlayManager_getProductCode");
 extern "C" void sprintf1_v(void* dst, void* fmt, ...) __asm__("sprintf1");
-extern "C" void cMCOverlayManager_WriteFile_r(void* self, char* text, int a, int b) __asm__("cMCOverlayManager_WriteFile");
 extern int cMCOverlayManager_mSaveInProgress;
 extern char str_pct_s_pct_spct_04d_b[];
 
@@ -2957,13 +2937,13 @@ void cMCOverlayManager::SettingsWriteStart()
     char desc[0x200];
     char fmt[0x200];
     cMCOverlayManager_mSaveInProgress = 1;
-    int saveData = cBESaveInterface_generateSaveGame(cBE_getInterface_Fv(cBE_getBE(), 5));
-    int saveSize = cBESaveInterface_getSaveGameSize_r();
+    int saveData = cBESaveInterface_generateSaveGame(cBE::getBE()->getInterface(5));
+    int saveSize = cBESaveInterface::getSaveGameSize();
     strcpy3(fmt, str_pct_s_pct_spct_04d_b);
     cMCOverlayManager_getFileName_r(this, 2, name, 130);
-    cMCOverlayManager_getProductCode_r(desc, 0x200);
+    cMCOverlayManager::getProductCode(desc, 0x200);
     sprintf1_v(text, fmt, desc, name, mFileCursor + 1);
-    cMCOverlayManager_WriteFile_r(this, text, saveData, saveSize);
+    WriteFile((unsigned short*)text, saveData, saveSize);
 }
 #endif
 
@@ -3568,7 +3548,7 @@ INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_GatherDeviceInfo__FPv);
  */
 void cMCOverlayManager::GatherDeviceInfo()
 {
-    cMCOverlayManager_GatherDeviceInfo1(this, mCurrCheckDevice);
+    GatherDeviceInfo1(mCurrCheckDevice);
 }
 #endif
 

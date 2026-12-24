@@ -19,7 +19,6 @@ INCLUDE_ASM("object/animnode", cAnimNode_setAnimMeshCache);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator new[](unsigned int size, const char* tag, unsigned int flags, int d) __asm__("operator_new__FUi");
-extern "C" void cAnimFrame_setAnimRecord(void* self, void* src);
 
 
 
@@ -56,7 +55,7 @@ void cAnimNode::setAnimMeshCache()
     int k = 0;
     for (i = 0; i < def->m_iNumMeshes; i++, entry++) {
         if (((void*)entry->m_MeshAnim) != 0) {
-            cAnimFrame_setAnimRecord(&AnimFrames[k++], ((void*)entry->m_MeshAnim));
+            AnimFrames[k++].setAnimRecord((float*)entry->m_MeshAnim);
         }
     }
 }
@@ -180,7 +179,6 @@ struct t4VectorXYZW : t4Vector {
 
 extern t4Vector t4vect_Zero;
 extern "C" void fSinCos(float* s, float* c, float angle);
-extern "C" void cAnimFrame_getDeriv(void* node, t4Vector* pos, t4Vector* rot, float t);
 
 // PORT: PS2-only VU0 inline asm (4x4 matrix * vector).
 static inline t4VectorXYZW vu0MulMat_E798(const t4Matrix* m, const t4Vector& v)
@@ -324,7 +322,7 @@ void cAnimNode::updateMeshVelocity()
         float animSpeed = getAnimSpeed();
         t4VectorXYZW pos;
         t4VectorXYZW rotv;
-        cAnimFrame_getDeriv(node, &pos, &rotv, CacheTime);
+        node->getDeriv(&pos, &rotv, CacheTime);
         t4VectorXYZW rot;
         rot = t4VectorXYZW(-node->Vals[3], -node->Vals[4], -node->Vals[5], 0.0f);
         Vec4ScaleInPlace(pos, animSpeed * (float)cAppMan_TheAppMan->TimerHz);

@@ -45,7 +45,6 @@ INCLUDE_ASM("object/movenode", cMoveNode_cMoveNode);
 #ifdef SKIP_ASM
 
 struct cMoveNode;
-extern "C" void tModifierBlock_readFromReplayFrame(void* block, void* stream);
 
 // PORT: the unit declares cMoveNode_cMoveNode(void*) (1 arg) for its callers; the body reads a1/a2
 // (forwarded to cInstanceNode_cInstanceNode), so the 3-arg body is bound by asm label.
@@ -71,7 +70,7 @@ cMoveNode::cMoveNode(int bucket, cBxReplayFrame* stream) : cInstanceNode(bucket,
     stream->read((char*)&flag, 4);
     if (flag) {
         addModifierBlock();
-        tModifierBlock_readFromReplayFrame(ModifierBlock, stream);
+        ModifierBlock->readFromReplayFrame(stream);
     }
     cMoveNode::setupOverlapSystem();
     Flags |= 1;
@@ -143,7 +142,6 @@ void cMoveNode::addModifierBlock()
 INCLUDE_ASM("object/movenode", cMoveNode_addTransformModifier);
 #ifdef SKIP_ASM
 
-extern "C" void tModifierBlock_remTransformModifier(void* block);
 
 /**
  * Makes a transform modifier the node's root transform, replacing (deleting) any earlier one.
@@ -160,7 +158,7 @@ void cMoveNode::addTransformModifier(cTransformModifier* mod)
     if (((void*)ModifierBlock) == 0) {
         addModifierBlock();
     } else {
-        tModifierBlock_remTransformModifier(((void*)ModifierBlock));
+        ModifierBlock->remTransformModifier();
     }
     *(void**)ModifierBlock = ((void*)mod);
     setupOverlapSystem();
@@ -172,7 +170,6 @@ void cMoveNode::addTransformModifier(cTransformModifier* mod)
 //100%
 INCLUDE_ASM("object/movenode", cMoveNode_addUVScrollModifier);
 #ifdef SKIP_ASM
-extern "C" void tModifierBlock_remUVScrollModifier(void* block);
 
 /**
  * Gives the node a UV-scroll modifier, replacing any it had.
@@ -187,7 +184,7 @@ void cMoveNode::addUVScrollModifier(cUVScrollModifier* modifier)
     if (((void*)ModifierBlock) == 0) {
         addModifierBlock();
     } else {
-        tModifierBlock_remUVScrollModifier(((void*)ModifierBlock));
+        ModifierBlock->remUVScrollModifier();
     }
     ModifierBlock->UVScroll = (cUVScrollModifier*)((void*)modifier);
 }
@@ -196,7 +193,6 @@ void cMoveNode::addUVScrollModifier(cUVScrollModifier* modifier)
 //100%
 INCLUDE_ASM("object/movenode", cMoveNode_addTexFlipModifier);
 #ifdef SKIP_ASM
-extern "C" void tModifierBlock_remTexFlipModifier(void* block);
 
 /**
  * Gives the node a texture-flip modifier, replacing any it had.
@@ -211,7 +207,7 @@ void cMoveNode::addTexFlipModifier(cTexFlipModifier* modifier)
     if (((void*)ModifierBlock) == 0) {
         addModifierBlock();
     } else {
-        tModifierBlock_remTexFlipModifier(((void*)ModifierBlock));
+        ModifierBlock->remTexFlipModifier();
     }
     ModifierBlock->TexFlip = (cTexFlipModifier*)((void*)modifier);
 }
@@ -220,7 +216,6 @@ void cMoveNode::addTexFlipModifier(cTexFlipModifier* modifier)
 //100%
 INCLUDE_ASM("object/movenode", cMoveNode_addPhysicsModifier);
 #ifdef SKIP_ASM
-extern "C" void tModifierBlock_remPhysicsModifier(void* block);
 
 /**
  * Gives the node a physics modifier, replacing any it had.
@@ -235,7 +230,7 @@ void cMoveNode::addPhysicsModifier(cPhysicsModifier* modifier)
     if (((void*)ModifierBlock) == 0) {
         addModifierBlock();
     } else {
-        tModifierBlock_remPhysicsModifier(((void*)ModifierBlock));
+        ModifierBlock->remPhysicsModifier();
     }
     ModifierBlock->Physics = (cPhysicsModifier*)((void*)modifier);
 }
@@ -281,8 +276,6 @@ void cMoveNode::addRailModifier(cRailModifier* item)
 //100%
 INCLUDE_ASM("object/movenode", cMoveNode_preUpdateModifierBlock);
 #ifdef SKIP_ASM
-extern "C" void tModifierBlock_preUpdate(void* block);
-extern "C" int tModifierBlock_isRootTransformDirty(void* block);
 
 /**
  * Runs the modifier block's pre-update and marks the node for update when its root transform asks for it.
@@ -290,8 +283,8 @@ extern "C" int tModifierBlock_isRootTransformDirty(void* block);
 void cMoveNode::preUpdateModifierBlock()
 {
     if (((void*)ModifierBlock) != 0) {
-        tModifierBlock_preUpdate(((void*)ModifierBlock));
-        if (tModifierBlock_isRootTransformDirty(((void*)ModifierBlock)) != 0) {
+        ModifierBlock->preUpdate();
+        if (ModifierBlock->isRootTransformDirty() != 0) {
             Flags |= 1;
         }
     }
@@ -301,7 +294,6 @@ void cMoveNode::preUpdateModifierBlock()
 //100%
 INCLUDE_ASM("object/movenode", cMoveNode_postUpdateModifierBlock);
 #ifdef SKIP_ASM
-extern "C" void tModifierBlock_postUpdate(void*);
 
 /**
  * Runs tModifierBlock_postUpdate() on the node's modifier block (+0x1C), when it has one.
@@ -309,7 +301,7 @@ extern "C" void tModifierBlock_postUpdate(void*);
 void cMoveNode::postUpdateModifierBlock()
 {
     if (((void*)ModifierBlock) != 0) {
-        tModifierBlock_postUpdate(((void*)ModifierBlock));
+        ModifierBlock->postUpdate();
     }
 }
 #endif
@@ -318,7 +310,6 @@ void cMoveNode::postUpdateModifierBlock()
 INCLUDE_ASM("object/movenode", cMoveNode_onCollide);
 #ifdef SKIP_ASM
 extern "C" int cObjectInterface_getAIIndex(cBeing* being);
-void cInstanceNode_runCollideScript(void*, int, int, int) __asm__("cInstanceNode_runCollideScript__FPviii");
 
 /**
  * Handles a collision with the node: the root transform reacts first, then the collision is passed on at most
@@ -355,7 +346,7 @@ void cMoveNode::onCollide(const tCollideInfo* tc, const tIntersectInfo* ti, cBei
     }
     if (Debounce <= 0) {
         Debounce = cAppMan_TheAppMan->TimerHz / 2;
-        cInstanceNode_runCollideScript(this, (int)tc, (int)ti, (int)pBeing);
+        runCollideScript((int)tc, (int)ti, (int)pBeing);
     }
 }
 #endif
@@ -655,7 +646,6 @@ void cMoveNode::addParticle(tParticleData* desc)
 INCLUDE_ASM("object/movenode", cMoveNode_addDynamicParticle);
 #ifdef SKIP_ASM
 void operator_delete(int* ptr);
-extern "C" void* cDynamicParticleModifier_cDynamicParticleModifier1(void* mem, void* desc, void* inst, int index, void* a4);
 
 /**
  * Adds a particle effect tied to one of the node's meshes ("DynamicParticleModifier"); a bad mesh index frees
@@ -671,8 +661,9 @@ void cMoveNode::addDynamicParticle(void* desc, int index, t4Vector* offset)
         operator_delete((int*)desc);
         return;
     }
-    addEffectModifier(cDynamicParticleModifier_cDynamicParticleModifier1(cMemMan_alloc(624,
-            "DynamicParticleModifier", 0x20000000, 0), desc, Instance, index, offset));
+    addEffectModifier(((cDynamicParticleModifier*)cMemMan_alloc(624,
+            "DynamicParticleModifier", 0x20000000, 0))->cDynamicParticleModifier1(
+                    (tParticleData*)desc, Instance, index, offset));
 }
 #endif
 
@@ -698,7 +689,6 @@ void cMoveNode::addRoller(void* rdata, void* ii, void* ci)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("object/movenode", cMoveNode_addRail);
 #ifdef SKIP_ASM
-extern "C" int tModifierBlock_findRail(void* self, int id);
 extern "C" void* cRailModifier_cRailModifier(void* mem, void* desc, void* owner);
 
 /**
@@ -709,8 +699,8 @@ extern "C" void* cRailModifier_cRailModifier(void* mem, void* desc, void* owner)
  */
 void cMoveNode::addRail(tAddRailData* desc)
 {
-    void* block = ((void*)ModifierBlock);
-    if (block != 0 && tModifierBlock_findRail(block, (int)desc->SplineId) != 0) {
+    tModifierBlock* block = ModifierBlock;
+    if (block != 0 && block->findRail((int)desc->SplineId) != 0) {
         return;
     }
     addRailModifier((cRailModifier*)cRailModifier_cRailModifier(cMemMan_alloc(144, "RailModifier", 0x20000000, 0),
@@ -777,7 +767,6 @@ void cMoveNode::transferFromOld(cInstanceNode* srcv)
 //100%
 INCLUDE_ASM("object/movenode", cMoveNode_transferEffectModifier);
 #ifdef SKIP_ASM
-extern "C" void tModifierBlock_transferEffectModifier(void* block, void* other);
 
 /**
  * Moves another node's effect links into this node's modifier block, creating the block when needed.
@@ -792,7 +781,7 @@ void cMoveNode::transferEffectModifier(cMoveNode* other)
         if (((void*)ModifierBlock) == 0) {
             addModifierBlock();
         }
-        tModifierBlock_transferEffectModifier(((void*)ModifierBlock), &other->ModifierBlock->Effect);
+        ModifierBlock->transferEffectModifier(&other->ModifierBlock->Effect);
     }
 }
 #endif
@@ -894,8 +883,6 @@ const t4Matrix* cMoveNode::getRootTransform1(tInstanceRecord* inst)
 INCLUDE_ASM("object/movenode", cMoveNode_update);
 #ifdef SKIP_ASM
 int cInstanceNode_runOnLoseFocusScript(void* self) __asm__("cInstanceNode_runOnLoseFocusScript__FPv");
-extern "C" int tModifierBlock_isComplete(void* block);
-extern "C" void tModifierBlock_clearComplete(void* block);
 
 
 /**
@@ -921,8 +908,8 @@ void cMoveNode::update()
     self->preUpdateModifierBlock();
     if (updateNode() != 0) {
         self->postUpdateModifierBlock();
-        if (((void*)self->ModifierBlock) != 0 && tModifierBlock_isComplete(((void*)self->ModifierBlock)) != 0) {
-            tModifierBlock_clearComplete(((void*)self->ModifierBlock));
+        if (((void*)self->ModifierBlock) != 0 && self->ModifierBlock->isComplete() != 0) {
+            self->ModifierBlock->clearComplete();
             expire(1);
         }
     }
@@ -979,9 +966,7 @@ struct sMnGfxVt_6298 {
 
 typedef int (*MnCullFn_6298)(void*, const t4Vector*, const t4Vector*, const t4Matrix&);
 
-extern "C" void tModifierBlock_render(void* self);
 extern "C" bool cObjectInterface_isSphereOccluded(void* v);
-extern "C" void* cUVScrollModifier_getTextureMat(void* self, void* m);
 
 
 static inline int HasRot_6298(sMnMod_6298* m)
@@ -998,7 +983,7 @@ static inline void* Mat_6298(void* rot, t4Matrix* m)
 {
     void* r;
     if (rot) {
-        r = cUVScrollModifier_getTextureMat(rot, m);
+        r = ((cUVScrollModifier*)rot)->getTextureMat(m);
     } else {
         r = 0;
     }
@@ -1076,7 +1061,7 @@ void cMoveNode::render()
 #ifdef HOST
         if (!jamFlight)                         // PC: one in flight to the shown rider: no halo at its home
 #endif /* HOST */
-        tModifierBlock_render(((sMnMod_6298*)ModifierBlock));
+        ModifierBlock->render();
         cTransformModifier* modOwner = ModifierBlock->RootTransform;
         if (modOwner) {
             if (modOwner->getTransformType() == cTransformModifier::kTransform_AvaSpline) {
@@ -1200,10 +1185,7 @@ void cMoveNode::renderModel(const t4Matrix* tex, int flags)
 INCLUDE_ASM("object/movenode", cMoveNode_setupOverlapSystem);
 #ifdef SKIP_ASM
 struct tModifierBlock;
-extern "C" void cInstanceNode_getBoundBoxInfo(void* self, void* box, float* radius);
 // PORT: these take the box / radius as a second argument; the symbols are mangled with one parameter.
-void tModifierBlock_setBoundBox_K(tModifierBlock* mb, void* box) __asm__("tModifierBlock_setBoundBox__FP14tModifierBlock");
-void tModifierBlock_setRadius_K(tModifierBlock* mb, float r) __asm__("tModifierBlock_setRadius__FP14tModifierBlock");
 
 
 /**
@@ -1226,9 +1208,9 @@ void cMoveNode::setupOverlapSystem()
     if (n) {
         tBoundBox box;
         float radius;
-        cInstanceNode_getBoundBoxInfo(((char*)this), &box, &radius);
-        tModifierBlock_setBoundBox_K(ModifierBlock, &box);
-        tModifierBlock_setRadius_K(ModifierBlock, radius);
+        getBoundBoxInfo(&box, &radius);
+        ModifierBlock->setBoundBox(&box);
+        ModifierBlock->setRadius(radius);
     }
 }
 #endif
@@ -1239,10 +1221,8 @@ INCLUDE_ASM("object/movenode", cMoveNode_restoreOverlapSystem);
 #include "common.h"
 #include "replay/bxreplayframe.h"
 struct tModifierBlock;
-void tModifierBlock_setBoundBox_K(tModifierBlock* mb, void* box) __asm__("tModifierBlock_setBoundBox__FP14tModifierBlock");
 
 
-extern "C" tBoundBox* tModifierBlock_getBoundBox_67E0(void* mb) __asm__("tModifierBlock_getBoundBox");
 extern "C" void* cObjectInterface_getNash(void);
 extern "C" void nash_Nash_movenode_67E0(void* mgr, int a, void* obj, tBoundBox* box, tBoundBox* old) __asm__("nash_Nash_movenode");
 
@@ -1261,7 +1241,7 @@ void cMoveNode::restoreOverlapSystem()
     if (transformModifier == 0)
         return;
     tBoundBox box;
-    tBoundBox old = *tModifierBlock_getBoundBox_67E0(ModifierBlock);
+    tBoundBox old = *ModifierBlock->getBoundBox();
     tInstanceRecord* n = Instance;
     t4Vector corner;
     corner.x = n->m_fvMin.m[0];
@@ -1273,7 +1253,7 @@ void cMoveNode::restoreOverlapSystem()
     corner.y = n->m_fvMax.m[1];
     corner.z = n->m_fvMax.m[2];
     box.MaxPoint = corner;
-    tModifierBlock_setBoundBox_K(ModifierBlock, &box);
+    ModifierBlock->setBoundBox(&box);
     void* obj = Instance;
     nash_Nash_movenode_67E0(cObjectInterface_getNash(), 0, obj, &box, &old);
 }
@@ -1283,8 +1263,6 @@ void cMoveNode::restoreOverlapSystem()
 INCLUDE_ASM("object/movenode", cMoveNode_updateOverlapSystem);
 #ifdef SKIP_ASM
 
-extern "C" tBoundBox* tModifierBlock_getBoundBox_68B0(void* mb) __asm__("tModifierBlock_getBoundBox");
-extern "C" float tModifierBlock_getRadius(void* mb);
 extern "C" void* cObjectInterface_getNash(void);
 extern "C" void nash_Nash_movenode(void* mgr, int a, void* obj, tBoundBox* box, tBoundBox* old);
 
@@ -1313,8 +1291,8 @@ void cMoveNode::updateOverlapSystem()
     if (transformModifier == 0)
         return;
     tBoundBox box;
-    tBoundBox old = *tModifierBlock_getBoundBox_68B0(ModifierBlock);
-    float radius = tModifierBlock_getRadius(ModifierBlock);
+    tBoundBox old = *ModifierBlock->getBoundBox();
+    float radius = ModifierBlock->getRadius();
     t4Vector rv;
     rv.w = 0.0f;
     rv.x = radius;
@@ -1325,7 +1303,7 @@ void cMoveNode::updateOverlapSystem()
     box.MinPoint = corner;
     Vec4AddOutCopy(corner, pos_68B0(this), rv);
     box.MaxPoint = corner;
-    tModifierBlock_setBoundBox_K(ModifierBlock, &box);
+    ModifierBlock->setBoundBox(&box);
     void* obj = Instance;
     nash_Nash_movenode(cObjectInterface_getNash(), 0, obj, &box, &old);
     updateOverlap_68B0(transformModifier);
@@ -1335,7 +1313,6 @@ void cMoveNode::updateOverlapSystem()
 //100%
 INCLUDE_ASM("object/movenode", cMoveNode_hasBoundBox);
 #ifdef SKIP_ASM
-extern "C" const tBoundBox* tModifierBlock_getBoundBox(void*);
 
 /**
  * Tells whether the node's modifier block provides a bounding box.
@@ -1345,7 +1322,7 @@ extern "C" const tBoundBox* tModifierBlock_getBoundBox(void*);
 bool cMoveNode::hasBoundBox()
 {
     if (((void*)ModifierBlock) != 0) {
-        return tModifierBlock_getBoundBox(((void*)ModifierBlock)) != 0;
+        return ModifierBlock->getBoundBox() != 0;
     }
     return false;
 }
@@ -1354,7 +1331,6 @@ bool cMoveNode::hasBoundBox()
 //100%
 INCLUDE_ASM("object/movenode", cMoveNode_getBoundBox);
 #ifdef SKIP_ASM
-extern "C" const tBoundBox* tModifierBlock_getBoundBox(void*);
 
 /**
  * Returns the bounding box of the node's modifier block.
@@ -1364,7 +1340,7 @@ extern "C" const tBoundBox* tModifierBlock_getBoundBox(void*);
 const tBoundBox* cMoveNode::getBoundBox() const
 {
     if (((void*)ModifierBlock) != 0) {
-        return tModifierBlock_getBoundBox(((void*)ModifierBlock));
+        return ModifierBlock->getBoundBox();
     }
     return 0;
 }
@@ -1476,8 +1452,6 @@ void cMoveNode::signal(int id, float value)
 INCLUDE_ASM("object/movenode", cMoveNode_writeToReplayFrame);
 #ifdef SKIP_ASM
 
-extern "C" void cInstanceNode_writeToReplayFrame(void* self, void* stream);
-extern "C" void tModifierBlock_writeToReplayFrame(void* block, void* stream);
 
 /**
  * Writes a moving node to a replay frame: the instance-node part, debounce, fade, transfer flag and its
@@ -1487,7 +1461,7 @@ extern "C" void tModifierBlock_writeToReplayFrame(void* block, void* stream);
  */
 void cMoveNode::writeToReplayFrame(cBxReplayFrame* stream)
 {
-    cInstanceNode_writeToReplayFrame(this, stream);
+    cInstanceNode::writeToReplayFrame(stream);
     stream->write((const char*)&Debounce, 4);
     stream->write((const char*)&Fade, 4);
     stream->write((const char*)&TransferHack, 4);
@@ -1495,7 +1469,7 @@ void cMoveNode::writeToReplayFrame(cBxReplayFrame* stream)
     stream->write((const char*)&flag, 4);
     tModifierBlock* block = ModifierBlock;
     if (block != 0) {
-        tModifierBlock_writeToReplayFrame(block, stream);
+        block->writeToReplayFrame(stream);
     }
 }
 #endif
@@ -2318,7 +2292,6 @@ void cMultiParticleMan::addInst(int particleIndex, int instId)
 }
 #endif
 
-extern "C" void cMultiParticle_remInst(cMultiParticle* particle, int instId);
 
 //100%
 INCLUDE_ASM("object/movenode", cMultiParticleMan_remInst__FPvii);
@@ -2332,7 +2305,7 @@ INCLUDE_ASM("object/movenode", cMultiParticleMan_remInst__FPvii);
  */
 void cMultiParticleMan::remInst(int particleIndex, int instId)
 {
-    cMultiParticle_remInst(Particles[particleIndex], instId);
+    Particles[particleIndex]->remInst(instId);
 }
 #endif
 
@@ -2381,7 +2354,6 @@ void cMultiParticleMan::unloadSection(void* sectionId)
 //100%
 INCLUDE_ASM("object/movenode", cMultiParticleMan_update);
 #ifdef SKIP_ASM
-extern "C" void cMultiParticle_update(void* p);
 
 /**
  * Updates every multi-particle system the manager holds.
@@ -2394,7 +2366,7 @@ void cMultiParticleMan::update()
     int i;
     for (i = 0; i < 4; i++) {
         if (Particles[i] != 0) {
-            cMultiParticle_update(Particles[i]);
+            Particles[i]->update();
         }
     }
 }
@@ -2403,7 +2375,6 @@ void cMultiParticleMan::update()
 //100%
 INCLUDE_ASM("object/movenode", cMultiParticleMan_render);
 #ifdef SKIP_ASM
-extern "C" void cMultiParticle_render(void* p);
 
 /**
  * Renders each of the manager's four multi-particle slots that holds an object.
@@ -2413,7 +2384,7 @@ void cMultiParticleMan::render()
     int i;
     for (i = 0; i < 4; i++) {
         if (Particles[i] != 0) {
-            cMultiParticle_render(Particles[i]);
+            Particles[i]->render();
         }
     }
 }
@@ -2422,7 +2393,6 @@ void cMultiParticleMan::render()
 //100%
 INCLUDE_ASM("object/movenode", cMultiParticleMan_writeToReplayFrame);
 #ifdef SKIP_ASM
-extern "C" void cMultiParticle_writeToReplayFrame(void* obj, void* stream);
 
 /**
  * Writes the multi-particle manager's four slots to a replay frame, each as a present flag and then its data.
@@ -2436,7 +2406,7 @@ void cMultiParticleMan::writeToReplayFrame(cBxReplayFrame* stream)
         int has = Particles[i] != 0;
         stream->write((const char*)&has, 4);
         if (has) {
-            cMultiParticle_writeToReplayFrame(Particles[i], stream);
+            Particles[i]->writeToReplayFrame(stream);
         }
     }
 }
@@ -2493,7 +2463,6 @@ struct sQuad_7DD8 {
 
 
 extern "C" void MEM_copy(void* dst, const void* src, int n);
-extern "C" void cMultiParticle_setupMultiParticle(void* self);
 
 /**
  * Constructs a multi-particle system for up to a given number of instances.
@@ -2513,7 +2482,7 @@ cMultiParticle::cMultiParticle(void* particleData, int maxInst)
     tParticleData* buf = (tParticleData*)cMemMan_alloc(216, "Particle", 0x20000000, 0);
     self->Particle = buf;
     MEM_copy(buf, particleData, 216);
-    cMultiParticle_setupMultiParticle(self);
+    self->setupMultiParticle();
     cStaticEmitter* emitter = self->Emitter;
     *(sQuad_7DD8*)&self->BoundBox = *(sQuad_7DD8*)&emitter->BoundBox.MinPoint;
     *(sQuad_7DD8*)&self->BoundBox.MaxPoint = *(sQuad_7DD8*)&emitter->BoundBox.MaxPoint;
@@ -2548,7 +2517,7 @@ cMultiParticle* cMultiParticle::cMultiParticle1(cBxReplayFrame* stream)
     tParticleData* buf = (tParticleData*)cMemMan_alloc(216, "Particle", 0x20000000, 0);
     self->Particle = buf;
     read_357E80(stream, buf, 216);
-    cMultiParticle_setupMultiParticle(self);
+    self->setupMultiParticle();
     self->Emitter->readFromReplayFrame(stream);
     read_357E80(stream, (sQuad_7DD8*)&self->Offset, 0x10);
     read_357E80(stream, ab, 0x20);

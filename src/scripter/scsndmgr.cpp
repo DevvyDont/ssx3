@@ -7,6 +7,7 @@
 #include "main/game.h"
 #include "main/ssxapp.h"
 #include "movie/movieplayer.h"
+#include "visualfx/cutscenetransitionman.h"
 
 //100%
 INCLUDE_ASM("scripter/scsndmgr", cScriptSoundBankManager_cScriptSoundBankManager);
@@ -247,8 +248,6 @@ extern "C" void cVidEngine__cVidEngine(cVidEngine* self, int flags)
 INCLUDE_ASM("scripter/scsndmgr", cVidEngine_ResetVideoEngine);
 #ifdef SKIP_ASM
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern "C" void cSSXAudio_ResumeSFX(void* p);
-extern "C" void cCutSceneTransitionMan_ForceToCutSceneMode(void* p);
 extern int cPauseState_StackIdx;
 extern int cPauseState_Flags;
 extern int cPauseState_Stack[];
@@ -269,11 +268,11 @@ void cVidEngine::ResetVideoEngine()
         delete mpPlayer;
         if (mIsPlaying != 0) {
             cPauseState_Flags = cPauseState_FlagsTable[cPauseState_Stack[--cPauseState_StackIdx]];
-            cSSXAudio_ResumeSFX(cAudioInterface_bxAudio());
+            cAudioInterface_bxAudio()->ResumeSFX();
             GrMan->SetTVDisplayFormat(mSavedDisplayFormat);
             if (mRestoreCutSceneMode != 0) {
                 mRestoreCutSceneMode = 0;
-                cCutSceneTransitionMan_ForceToCutSceneMode(SSXApp->Game->CutSceneTransitionMan);
+                SSXApp->Game->CutSceneTransitionMan->ForceToCutSceneMode();
             }
         }
     }

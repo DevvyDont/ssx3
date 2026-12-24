@@ -6,14 +6,13 @@
 #include "ui/uiengine.h"
 #include "fe/festatempcircuit.h"
 #include "ui/uiscreen.h"
+#include "be/be.h"
+#include "be/beintplayer.h"
 
 //100%
 INCLUDE_ASM("fe/ovstatemission", cFEStateMPCircuit_onCreateScreen);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
-extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-extern "C" void cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 // PORT: cFEStateMPCircuit_initCircuitList__FPv is called with (self, obj) here; bind the 2-arg form to that symbol.
 void cFEStateMPCircuit_initCircuitList_2(void* self, void* obj) __asm__("cFEStateMPCircuit_initCircuitList__FPv");
 
@@ -24,13 +23,13 @@ void cFEStateMPCircuit_initCircuitList_2(void* self, void* obj) __asm__("cFEStat
  */
 void cFEStateMPCircuit::onCreateScreen()
 {
-    void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("108cct_select"), 0);
-    mpScreen = (cUIScreen*)screen;
+    cUIEngine* engine = mpEngine;
+    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("108cct_select"), 0);
+    mpScreen = screen;
     if (screen != 0) {
-        cUIScreen_playFrame(screen, 0, 0);
+        screen->playFrame(0, 0);
     }
-    cUIThing* obj = (cUIThing*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("ListBox"));
+    cUIThing* obj = (cUIThing*)mpScreen->getObjectByHashName(GetHashValue32("ListBox"));
     if (((void*)obj) != 0) {
         obj->mAttr.mOrientation = cUIThing::kORIENTATION_HORIZONTAL;
         obj->mAttr.mWrap = true;
@@ -55,8 +54,6 @@ INCLUDE_ASM("fe/ovstatemission", cFEStateMPCircuit_onGainFocus);
 #ifdef SKIP_ASM
 struct cUIScreen;
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-extern "C" void cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern "C" char* cUIListBox_getCurrentAsciiText(void* self);
 
 /**
@@ -68,11 +65,11 @@ extern "C" char* cUIListBox_getCurrentAsciiText(void* self);
  */
 void cFEStateMPCircuit::onGainFocus(cUIState* pPreSt)
 {
-    void* obj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("ListBox"));
+    void* obj = mpScreen->getObjectByHashName(GetHashValue32("ListBox"));
     if (obj != 0) {
         int frame = mpScreen->getFrameByLabel(GetHashValue32(cUIListBox_getCurrentAsciiText(obj)));
         if (frame != cUIScreen::kNoFrame) {
-            cUIScreen_playFrame(mpScreen, frame, 1);
+            mpScreen->playFrame(frame, 1);
         }
     }
     updateWidget();
@@ -85,9 +82,7 @@ INCLUDE_ASM("fe/ovstatemission", cFEStateMPCircuit_onWidgetEvent);
 #ifdef SKIP_ASM
 struct cUIScreen;
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern "C" char* cUIListBox_getCurrentAsciiText(void* self);
-extern "C" void cUIStateStack_push(void* list, void* item);
 
 
 /**
@@ -107,7 +102,7 @@ void cFEStateMPCircuit::onWidgetEvent(cUIThing* item, unsigned int msg)
         cUICustomInterface* obj = (cUICustomInterface*)((void*)mpEngine->mpCustom);
         void* nextState = obj->getNextState((cUIState*)this, item->mMiscData);
         if (nextState != 0) {
-            cUIStateStack_push(&mpEngine->mStateStack, nextState);
+            mpEngine->mStateStack.push((cUIState*)nextState);
         }
         break;
     }
@@ -115,14 +110,14 @@ void cFEStateMPCircuit::onWidgetEvent(cUIThing* item, unsigned int msg)
         cUICustomInterface* obj = (cUICustomInterface*)((void*)mpEngine->mpCustom);
         void* nextState = obj->getPrevState((cUIState*)this, item->mMiscData);
         if (nextState != 0) {
-            cUIStateStack_push(&mpEngine->mStateStack, nextState);
+            mpEngine->mStateStack.push((cUIState*)nextState);
         }
         break;
     }
     case cUIState::kONCHANGE: {
         int frame = mpScreen->getFrameByLabel(GetHashValue32(cUIListBox_getCurrentAsciiText(item)));
         if (frame != cUIScreen::kNoFrame) {
-            cUIScreen_playFrame(mpScreen, frame, 1);
+            mpScreen->playFrame(frame, 1);
         }
         this->updateWidget();
         break;
@@ -174,11 +169,6 @@ int cFEStateMPCircuit::getCircuitEvent() {
 //100%
 INCLUDE_ASM("fe/ovstatemission", cFEStateMPCircuit_getTopUnlockedPeakNum);
 #ifdef SKIP_ASM
-extern "C" int cBENewPlayerInterface_isPeakLocked1(void*, int, int);
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" int cBENewPlayerInterface_getHumanRider(void*, int);
 
 /**
  * Returns the highest count, over the two human riders, of peaks 1 and 2 that carry the peak flag
@@ -195,13 +185,13 @@ unsigned int cFEStateMPCircuit::getTopUnlockedPeakNum()
 {
     signed char i;
     unsigned char best = 0;
-    void* iface = cBE_getInterface_Fv(cBE_getBE(), 1);
+    cBENewPlayerInterface* iface = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
     for (i = 0; i < 2; i++) {
-        int rider = cBENewPlayerInterface_getHumanRider(iface, i != 0);
+        int rider = iface->getHumanRider(i != 0);
         unsigned char cnt = 0;
         signed char j;
         for (j = 1; j < 3; j++) {
-            cnt += cBENewPlayerInterface_isPeakLocked1(iface, rider, j);
+            cnt += iface->isPeakLocked1(rider, j);
         }
         if (best < cnt) {
             best = cnt;
@@ -277,7 +267,6 @@ void cFEAsyncManager::Init()
 //100%
 INCLUDE_ASM("fe/ovstatemission", cFEAsyncManager_UnloadAll);
 #ifdef SKIP_ASM
-extern "C" void cFEAsyncManager_UnloadFEAsyncFile(void* mgr, int slot);
 
 /**
  * Unloads all five front-end async file slots (cFEAsyncManager_UnloadFEAsyncFile on 0-4).
@@ -288,7 +277,7 @@ extern "C" void cFEAsyncManager_UnloadFEAsyncFile(void* mgr, int slot);
 void cFEAsyncManager::UnloadAll()
 {
     for (int i = 0; i < 5; i++) {
-        cFEAsyncManager_UnloadFEAsyncFile(this, i);
+        UnloadFEAsyncFile(i);
     }
 }
 #endif

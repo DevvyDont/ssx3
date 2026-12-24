@@ -8,14 +8,12 @@
 #include "ui/uiprogress.h"
 #include "ui/uipair.h"
 #include "ui/uimenu.h"
+#include "ui/uiscrollbar.h"
 
 //100%
 INCLUDE_ASM("ui/uimenu", cUIMenu_setSelected);
 #ifdef SKIP_ASM
 struct cUIThing;
-unsigned short cUIThing_getKeyframerEvent(cUIThing* self, int x) __asm__("cUIThing_getKeyframerEvent__FP8cUIThingi");
-extern "C" void cUIScreen_playFrame(void* self, unsigned short frame, int flag);
-void cUIScreen_jumpToFrame(void* self, unsigned short frame) __asm__("cUIScreen_jumpToFrame__FPvUs");
 
 /**
  * Moves the menu's selection to a widget: unfocuses the old one (its "lose" animation event), focuses the new
@@ -34,9 +32,9 @@ void cUIMenu::setSelected(cUIThing* item, int play)
     if (((char*)cur) != 0 && cur->mAttr.isFocused()) {
         unsigned short ev = cur->getKeyframerEvent(1);
         if (ev != cUIScreen::kNoFrame) {
-            void* scr = mpSelected->mpScreen;
+            cUIScreen* scr = mpSelected->mpScreen;
             if (scr != 0) {
-                cUIScreen_playFrame(scr, ev, 1);
+                scr->playFrame(ev, 1);
             }
         }
         cUIThing* oldSelected = mpSelected;
@@ -49,12 +47,12 @@ void cUIMenu::setSelected(cUIThing* item, int play)
     newSelected->setFocus(1);
     unsigned short ev2 = mpSelected->getKeyframerEvent(0);
     if (ev2 != cUIScreen::kNoFrame) {
-        void* scr = mpSelected->mpScreen;
+        cUIScreen* scr = mpSelected->mpScreen;
         if (scr != 0) {
             if (play) {
-                cUIScreen_playFrame(scr, ev2, 1);
+                scr->playFrame(ev2, 1);
             } else {
-                cUIScreen_jumpToFrame(scr, ev2);
+                scr->jumpToFrame(ev2);
             }
         }
     }
@@ -65,7 +63,6 @@ void cUIMenu::setSelected(cUIThing* item, int play)
 INCLUDE_ASM("ui/uimenu", cUIMenu_onInputChangeItem);
 #ifdef SKIP_ASM
 // PORT: called with an int index here (the unit declares an unsigned char parameter).
-void* cList_getByIndex_i_AE98(void* list, int i) __asm__("cList_getByIndex");
 
 
 /**
@@ -96,7 +93,7 @@ bool cUIMenu::onInputChangeItem(unsigned char OldScrollItemCurrent)
             mpScreen->mpState->onWidgetMenu(this, 3, mScrollItemOffset);
             mpScreen->mpState->onWidgetMenu(this, 4, mScrollItemOffset);
         }
-        char* pNextSelected = (char*)cList_getByIndex_i_AE98(&mList, MenuEntryIndex);
+        char* pNextSelected = (char*)mList.getByIndex(MenuEntryIndex);
         setSelected((cUIThing*)pNextSelected, *(int*)&mAttrMenu & 1);
         mpScreen->mpState->onWidgetMenu(this, 5, mScrollItemOffset);
         return true;
@@ -108,12 +105,7 @@ bool cUIMenu::onInputChangeItem(unsigned char OldScrollItemCurrent)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ui/uimenu", cUIMenu_onInput);
 #ifdef SKIP_ASM
-extern "C" void* cList_getByIndex_i(void*, int) __asm__("cList_getByIndex");
-void* cUIThing_getEngine(void* self) __asm__("cUIThing_getEngine__FPv");
-extern "C" int cUIThing_getSound(void* self, int a);
 extern cUISoundInterface gUISoundNull;
-extern "C" unsigned char cUIMenu_getNext(void* self);
-extern "C" unsigned char cUIMenu_getPrev(void* self);
 
 
 // tAttrMenu::mDisableDirSound. The PS2 build reads it as bit 3 of the word at 0x90 (lw, as EA's inline
@@ -131,9 +123,9 @@ static inline void playEvent_B000(cUIThing* thing, int which)
 {
     unsigned short ev = thing->getKeyframerEvent(which);
     if (ev != cUIScreen::kNoFrame) {
-        void* scr = thing->mpScreen;
+        cUIScreen* scr = thing->mpScreen;
         if (scr != 0) {
-            cUIScreen_playFrame(scr, ev, 1);
+            scr->playFrame(ev, 1);
         }
     }
 }
@@ -171,103 +163,103 @@ bool cUIMenu::onInput(const cUIInput* in)
         (in->getState(mInputMap[1]) && mAttr.isVertical())) {
         unsigned short ev;
         if (in->getState(mInputMap[3]) && mAttr.isHorizontal()) {
-            ev = cUIThing_getKeyframerEvent((cUIThing*)this, 9);
+            ev = getKeyframerEvent(9);
         } else {
-            ev = cUIThing_getKeyframerEvent((cUIThing*)this, 7);
+            ev = getKeyframerEvent(7);
         }
         if (ev != cUIScreen::kNoFrame) {
-            void* scr = mpScreen;
+            cUIScreen* scr = mpScreen;
             if (scr != 0) {
-                cUIScreen_playFrame(scr, ev, 1);
+                scr->playFrame(ev, 1);
             }
         }
-        mScrollItemCurrent = cUIMenu_getNext(((char*)this));
+        mScrollItemCurrent = getNext();
         int moved = onInputChangeItem(old);
         if (!disableDirSound_B000(this)) {
             if (moved) {
                 result = 1;
             } else {
-                result = cUIThing_getSound(mpSelected, 0);
+                result = mpSelected->getSound(0);
             }
         }
     } else if ((in->getState(mInputMap[2]) && mAttr.isHorizontal()) ||
                (in->getState(mInputMap[0]) && mAttr.isVertical())) {
         unsigned short ev;
         if (in->getState(mInputMap[2]) && mAttr.isHorizontal()) {
-            ev = cUIThing_getKeyframerEvent((cUIThing*)this, 8);
+            ev = getKeyframerEvent(8);
         } else {
-            ev = cUIThing_getKeyframerEvent((cUIThing*)this, 6);
+            ev = getKeyframerEvent(6);
         }
         if (ev != cUIScreen::kNoFrame) {
-            void* scr = mpScreen;
+            cUIScreen* scr = mpScreen;
             if (scr != 0) {
-                cUIScreen_playFrame(scr, ev, 1);
+                scr->playFrame(ev, 1);
             }
         }
-        mScrollItemCurrent = cUIMenu_getPrev(((char*)this));
+        mScrollItemCurrent = getPrev();
         int moved = onInputChangeItem(old);
         if (!disableDirSound_B000(this)) {
             if (moved) {
                 result = 1;
             } else {
-                result = cUIThing_getSound(mpSelected, 0);
+                result = mpSelected->getSound(0);
             }
         }
     } else if (in->isNext()) {
-        cUIThing* item = (cUIThing*)cList_getByIndex_i(&mList, mScrollItemCurrent - mScrollItemOffset);
+        cUIThing* item = (cUIThing*)mList.getByIndex(mScrollItemCurrent - mScrollItemOffset);
         mpScreen->mpState->onWidgetEvent(item, cUIState::kONNEXT);
         moveResult = mpScreen->mpState->onWidgetMenu(this, 6, mScrollItemCurrent - mScrollItemOffset);
         if (moveResult & 0x100) {
             playEvent_B000(item, 2);
         }
         if (moveResult & 1) {
-            result = cUIThing_getSound(mpSelected, 1);
+            result = mpSelected->getSound(1);
         } else if (moveResult & 0x10) {
-            result = cUIThing_getSound(mpSelected, 0);
+            result = mpSelected->getSound(0);
         }
     } else if (in->isPrevious()) {
-        cUIThing* item = (cUIThing*)cList_getByIndex_i(&mList, mScrollItemCurrent - mScrollItemOffset);
+        cUIThing* item = (cUIThing*)mList.getByIndex(mScrollItemCurrent - mScrollItemOffset);
         mpScreen->mpState->onWidgetEvent(item, cUIState::kONPREV);
         moveResult = mpScreen->mpState->onWidgetMenu(this, 7, mScrollItemCurrent - mScrollItemOffset);
         if (moveResult & 0x100) {
             playEvent_B000(item, 3);
         }
         if (moveResult & 1) {
-            result = cUIThing_getSound(mpSelected, 1);
+            result = mpSelected->getSound(1);
         } else if (moveResult & 0x10) {
-            result = cUIThing_getSound(mpSelected, 0);
+            result = mpSelected->getSound(0);
         }
     } else if (in->isMisc()) {
-        cUIThing* item = (cUIThing*)cList_getByIndex_i(&mList, mScrollItemCurrent - mScrollItemOffset);
+        cUIThing* item = (cUIThing*)mList.getByIndex(mScrollItemCurrent - mScrollItemOffset);
         mpScreen->mpState->onWidgetEvent(item, cUIState::kONMISC);
         moveResult = mpScreen->mpState->onWidgetMenu(this, 9, mScrollItemCurrent - mScrollItemOffset);
         if (moveResult & 0x100) {
             playEvent_B000(item, 5);
         }
         if (moveResult & 1) {
-            result = cUIThing_getSound(mpSelected, 1);
+            result = mpSelected->getSound(1);
         } else if (moveResult & 0x10) {
-            result = cUIThing_getSound(mpSelected, 0);
+            result = mpSelected->getSound(0);
         }
     } else if (in->isOption()) {
-        cUIThing* item = (cUIThing*)cList_getByIndex_i(&mList, mScrollItemCurrent - mScrollItemOffset);
+        cUIThing* item = (cUIThing*)mList.getByIndex(mScrollItemCurrent - mScrollItemOffset);
         mpScreen->mpState->onWidgetEvent(item, cUIState::kONOPTION);
         moveResult = mpScreen->mpState->onWidgetMenu(this, 8, mScrollItemCurrent - mScrollItemOffset);
         if (moveResult & 0x100) {
             playEvent_B000(item, 4);
         }
         if (moveResult & 1) {
-            result = cUIThing_getSound(mpSelected, 1);
+            result = mpSelected->getSound(1);
         } else if (moveResult & 0x10) {
-            result = cUIThing_getSound(mpSelected, 0);
+            result = mpSelected->getSound(0);
         }
     } else if (in->isSelect()) {
-        cUIThing* item = (cUIThing*)cList_getByIndex_i(&mList, mScrollItemCurrent - mScrollItemOffset);
+        cUIThing* item = (cUIThing*)mList.getByIndex(mScrollItemCurrent - mScrollItemOffset);
         mpScreen->mpState->onWidgetEvent(item, cUIState::kONSELECT);
     } else {
         return false;
     }
-    cUIEngine* owner = (cUIEngine*)((char*)cUIThing_getEngine(((char*)this)));
+    cUIEngine* owner = (cUIEngine*)((char*)getEngine());
     cUISoundInterface* listener = owner->mpSound;
     if (listener == 0) {
         listener = &gUISoundNull;
@@ -283,8 +275,6 @@ bool cUIMenu::onInput(const cUIInput* in)
 INCLUDE_ASM("ui/uimenu", cUIMenu_render2D);
 #ifdef SKIP_ASM
 struct cListNode;
-int cListNode_isSentinel(cListNode*) __asm__("cListNode_isSentinel__FP9cListNode");
-extern "C" void cUIScrollBar_setValues(void* p, unsigned char a, unsigned char b, unsigned char c);
 
 /**
  * Draws the menu's scroll bar and its visible child widgets at the menu's position plus the given offset.
@@ -294,9 +284,9 @@ extern "C" void cUIScrollBar_setValues(void* p, unsigned char a, unsigned char b
  */
 void cUIMenu::render2D(float x, float y)
 {
-    void* scrollBar = mpScrollBar;
+    cUIScrollBar* scrollBar = mpScrollBar;
     if (scrollBar != 0) {
-        cUIScrollBar_setValues(scrollBar, mScrollItemOffset, mScrollItemNumVisible, mScrollItemNum);
+        scrollBar->setValues(mScrollItemOffset, mScrollItemNumVisible, mScrollItemNum);
     }
     cUIThing* n = (cUIThing*)mList.first();
     if (((void*)n) != 0) {
@@ -305,7 +295,7 @@ void cUIMenu::render2D(float x, float y)
                 n->render2D(mPosition.x + x, mPosition.y + y);
             }
             n = (cUIThing*)((void*)n->mpNext);
-        } while (!cListNode_isSentinel((cListNode*)n));
+        } while (!n->isSentinel());
     }
 }
 #endif
@@ -313,7 +303,6 @@ void cUIMenu::render2D(float x, float y)
 //100%
 INCLUDE_ASM("ui/uimenu", cUIMenu_setScrollableMenu);
 #ifdef SKIP_ASM
-extern "C" char cList_size(void*);
 
 /**
  * Makes the menu scroll over @p NumItems items with as many visible rows as it has widgets, starting at the
@@ -326,7 +315,7 @@ void cUIMenu::setScrollableMenu(unsigned char NumItems)
     mScrollItemCurrent = 0;
     mScrollItemNum = NumItems;
     mAttrMenu.mScrollMenu = true;
-    mScrollItemNumVisible = cList_size((char*)&mList);
+    mScrollItemNumVisible = mList.size();
     mScrollItemOffset = 0;
 }
 #endif
@@ -350,7 +339,6 @@ void cUIMenu::setScrollBar(cUIScrollBar* scrollBar)
 //100%
 INCLUDE_ASM("ui/uimenu", cUIMenu_findFirstHighlightable);
 #ifdef SKIP_ASM
-extern "C" void* cList_getByIndex(void* list, unsigned char i);
 
 /**
  * Finds the first menu item, from a start index, that can be highlighted.
@@ -365,7 +353,7 @@ unsigned char cUIMenu::findFirstHighlightable(unsigned char start)
 {
     unsigned char i = start == kNoItem ? 0 : start;
     for (; i < mScrollItemNum; i++) {
-        cUIThing* item = (cUIThing*)cList_getByIndex((char*)&mList, i);
+        cUIThing* item = (cUIThing*)mList.getByIndex(i);
         if (mAttrMenu.mScrollMenu) {
             cUIState* mgr = mpScreen->mpState;
             if (mgr->onWidgetMenu(this, 1, i)) {
@@ -385,7 +373,6 @@ unsigned char cUIMenu::findFirstHighlightable(unsigned char start)
 //100%
 INCLUDE_ASM("ui/uimenu", cUIMenu_reverseFindFirstHighlightable);
 #ifdef SKIP_ASM
-extern "C" void* cList_getByIndex_i(void*, int) __asm__("cList_getByIndex");
 
 /**
  * Finds the last selectable item at or before @p idx (clamped to mScrollItemNum - 1), searching down to 0.
@@ -408,7 +395,7 @@ unsigned char cUIMenu::reverseFindFirstHighlightable(unsigned char idx)
     }
     i = idx;
     for (; i >= 0; i--) {
-        item = (cUIThing*)cList_getByIndex_i(&mList, i);
+        item = (cUIThing*)mList.getByIndex(i);
         if (mAttrMenu.mScrollMenu) {
             if (mpScreen->mpState->onWidgetMenu(this, 1, i)) {
                 return i;
@@ -425,7 +412,6 @@ unsigned char cUIMenu::reverseFindFirstHighlightable(unsigned char idx)
 INCLUDE_ASM("ui/uimenu", cUIMenu_setSelectedByIndex);
 #ifdef SKIP_ASM
 // PORT: called with an int index here (the unit declares an unsigned char parameter).
-void* cList_getByIndex_i(void* list, int i) __asm__("cList_getByIndex");
 
 
 /**
@@ -452,7 +438,7 @@ void cUIMenu::setSelectedByIndex(unsigned char idx)
         mpScreen->mpState->onWidgetMenu(this, 2, mScrollItemOffset);
         mpScreen->mpState->onWidgetMenu(this, 4, mScrollItemOffset);
     }
-    setSelected((cUIThing*)cList_getByIndex_i(&mList, idx - mScrollItemOffset), 1);
+    setSelected((cUIThing*)mList.getByIndex(idx - mScrollItemOffset), 1);
 }
 #endif
 
@@ -519,8 +505,6 @@ void cUIPair::setVisible(int on)
 INCLUDE_ASM("ui/uimenu", cUIPair_setFocus);
 #ifdef SKIP_ASM
 struct cUIThing;
-unsigned short cUIThing_getKeyframerEvent(cUIThing* self, int x) __asm__("cUIThing_getKeyframerEvent__FP8cUIThingi");
-extern "C" void cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 
 /**
  * Gives or removes focus on a widget pair: the label follows, the second widget plays its gain or lose event.
@@ -536,16 +520,16 @@ void cUIPair::setFocus(int on)
     if (((char*)entry) != 0) {
         entry->setFocus(on);
     }
-    char* widget = (char*)mpWidget;
+    cUIThing* widget = mpWidget;
     if (widget == 0) {
         return;
     }
     if (on) {
-        unsigned short ev = cUIThing_getKeyframerEvent((cUIThing*)widget, 0);
+        unsigned short ev = widget->getKeyframerEvent(0);
         if (ev != cUIScreen::kNoFrame) {
-            void* scr = mpWidget->mpScreen;
+            cUIScreen* scr = mpWidget->mpScreen;
             if (scr != 0) {
-                cUIScreen_playFrame(scr, ev, 1);
+                scr->playFrame(ev, 1);
             }
         }
         cUIThing* widgetObj = mpWidget;
@@ -553,11 +537,11 @@ void cUIPair::setFocus(int on)
         cUIState* screenState = mpScreen->mpState;
         screenState->onWidgetEvent(mpWidget, cUIState::kONGAINFOCUS);
     } else {
-        unsigned short ev = cUIThing_getKeyframerEvent((cUIThing*)widget, 1);
+        unsigned short ev = widget->getKeyframerEvent(1);
         if (ev != cUIScreen::kNoFrame) {
-            void* scr = mpWidget->mpScreen;
+            cUIScreen* scr = mpWidget->mpScreen;
             if (scr != 0) {
-                cUIScreen_playFrame(scr, ev, 1);
+                scr->playFrame(ev, 1);
             }
         }
         cUIThing* widgetObj = mpWidget;
@@ -653,10 +637,6 @@ void cUIPair::destroyPair()
 INCLUDE_ASM("ui/uimenu", cUIPair_onInput);
 #ifdef SKIP_ASM
 struct cUIThing;
-unsigned short cUIThing_getKeyframerEvent(cUIThing* self, int x) __asm__("cUIThing_getKeyframerEvent__FP8cUIThingi");
-extern "C" void cUIScreen_playFrame(void* self, unsigned short frame, int flag);
-void* cUIThing_getEngine(void* self) __asm__("cUIThing_getEngine__FPv");
-extern "C" int cUIThing_getSound(void* self, int a);
 extern cUISoundInterface gUISoundNull;
 
 /**
@@ -670,7 +650,7 @@ bool cUIPair::onInput(const cUIInput* in)
 {
     int result = 0;
     cUISoundInterface* listener = &gUISoundNull;
-    cUIEngine* owner = (cUIEngine*)((char*)cUIThing_getEngine(((char*)this)));
+    cUIEngine* owner = (cUIEngine*)((char*)getEngine());
     if (owner->mpSound != 0) {
         listener = owner->mpSound;
     }
@@ -679,15 +659,15 @@ bool cUIPair::onInput(const cUIInput* in)
         mpScreen->mpState->onWidgetEvent(this, cUIState::kONNEXT);
         moveResult = mpScreen->mpState->onWidgetPair(this, 0);
         if (moveResult & 0x100) {
-            unsigned short ev = cUIThing_getKeyframerEvent((cUIThing*)this, 2);
+            unsigned short ev = getKeyframerEvent(2);
             if (ev != cUIScreen::kNoFrame) {
-                cUIScreen_playFrame(mpScreen, ev, 1);
+                mpScreen->playFrame(ev, 1);
             }
         }
         if (moveResult & 1) {
-            result = cUIThing_getSound(((char*)this), 1);
+            result = getSound(1);
         } else if (moveResult & 0x10) {
-            result = cUIThing_getSound(((char*)this), 0);
+            result = getSound(0);
         }
         if (listener != 0) {
             listener->playSound(result);
@@ -696,15 +676,15 @@ bool cUIPair::onInput(const cUIInput* in)
         mpScreen->mpState->onWidgetEvent(this, cUIState::kONPREV);
         moveResult = mpScreen->mpState->onWidgetPair(this, 1);
         if (moveResult & 0x100) {
-            unsigned short ev = cUIThing_getKeyframerEvent((cUIThing*)this, 3);
+            unsigned short ev = getKeyframerEvent(3);
             if (ev != cUIScreen::kNoFrame) {
-                cUIScreen_playFrame(mpScreen, ev, 1);
+                mpScreen->playFrame(ev, 1);
             }
         }
         if (moveResult & 1) {
-            result = cUIThing_getSound(((char*)this), 1);
+            result = getSound(1);
         } else if (moveResult & 0x10) {
-            result = cUIThing_getSound(((char*)this), 0);
+            result = getSound(0);
         }
         if (listener != 0) {
             listener->playSound(result);
@@ -748,7 +728,6 @@ void cUIPair::render2D(float x, float y)
 //100%
 INCLUDE_ASM("ui/uimenu", cUIPair_update);
 #ifdef SKIP_ASM
-extern "C" void cUIThing_update(void* self, unsigned short ev);
 
 /**
  * Updates the pair's animation for a frame, then both of its widgets.
@@ -757,7 +736,7 @@ extern "C" void cUIThing_update(void* self, unsigned short ev);
  */
 void cUIPair::update(unsigned short ev)
 {
-    cUIThing_update(this, ev);
+    cUIThing::update(ev);
     cUIThing* entry = mpEntry;
     if (entry != 0) {
         entry->update(ev);
@@ -827,8 +806,6 @@ void cUIProgress::render2D(float x, float y)
 //100%
 INCLUDE_ASM("ui/uimenu", cUIProgress_update);
 #ifdef SKIP_ASM
-extern "C" void cUIAnimation_updateThing(void* anim, void* thing, unsigned char flags, unsigned short ev);
-extern "C" void cUIAnimation_updateFrame(void* anim, unsigned char flags);
 
 /**
  * Updates the progress bar's own animation for a frame, then its two widgets.
@@ -838,8 +815,8 @@ extern "C" void cUIAnimation_updateFrame(void* anim, unsigned char flags);
 void cUIProgress::update(unsigned short ev)
 {
     if (mpAnim != 0) {
-        cUIAnimation_updateThing(mpAnim, this, mAnimPlaybackStatus, ev);
-        cUIAnimation_updateFrame(mpAnim, mAnimPlaybackStatus);
+        mpAnim->updateThing(this, mAnimPlaybackStatus, ev);
+        mpAnim->updateFrame(mAnimPlaybackStatus);
     }
     cUIThing* knob = mpObjKnob;
     if (knob != 0) {

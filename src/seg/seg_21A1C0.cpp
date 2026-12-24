@@ -8,9 +8,7 @@ INCLUDE_ASM("seg/seg_21A1C0", cBXString_vprintf);
 #ifdef SKIP_ASM
 extern "C" long strtol(const char* s, char** end, int base);
 extern "C" int strlen(const char* s);
-extern "C" void cBXString_getBuffer(cBXString* self, int len);
 extern "C" int vsprintf(char* buf, const char* fmt, va_list ap);
-extern "C" void cBXString_releaseBuffer(cBXString* self, int len);
 
 #define MAX_91C0(a, b) (((a) > (b)) ? (a) : (b))
 #define MIN_91C0(a, b) (((a) < (b)) ? (a) : (b))
@@ -130,9 +128,9 @@ void cBXString::vprintf(const char* fmt, va_list args)
         maxLen += itemLen;
     }
     va_end(ap);
-    cBXString_getBuffer(self, maxLen);
+    self->getBuffer(maxLen);
     vsprintf(self->Str, fmt, args);
-    cBXString_releaseBuffer(self, -1);
+    self->releaseBuffer(-1);
 }
 #endif
 
@@ -162,7 +160,6 @@ extern "C" void cBXString_printf(void* str, const char* fmt, ...)
 //100%
 INCLUDE_ASM("seg/seg_21A1C0", cBXString_trimRight);
 #ifdef SKIP_ASM
-extern "C" void cBXString_copyBeforeWrite(void* self);
 extern unsigned char _ctype_[];
 
 /**
@@ -174,7 +171,7 @@ extern unsigned char _ctype_[];
 // Strips trailing white space (_ctype_ + 1 is the ctype table, bit 8 = space).
 void cBXString::trimRight()
 {
-    cBXString_copyBeforeWrite(this);
+    copyBeforeWrite();
     char* end = 0;
     char* scanPos;
     for (scanPos = Str; *scanPos != 0; scanPos++) {
@@ -193,7 +190,6 @@ void cBXString::trimRight()
 //100%
 INCLUDE_ASM("seg/seg_21A1C0", cBXString_trimLeft);
 #ifdef SKIP_ASM
-extern "C" void cBXString_copyBeforeWrite(void* self);
 extern "C" void* func_0041610C(void* dst, const void* src, int n);
 extern unsigned char _ctype_[];
 
@@ -207,7 +203,7 @@ extern unsigned char _ctype_[];
 // Strips leading white space.
 void cBXString::trimLeft()
 {
-    cBXString_copyBeforeWrite(this);
+    copyBeforeWrite();
     char* textStart = Str;
     while ((_ctype_ + 1)[(int)*textStart] & 8)
         textStart++;
@@ -550,7 +546,6 @@ extern "C" void bxIop_installPowerOffHandler(void)
 //100%
 INCLUDE_ASM("seg/seg_21A1C0", cMemMan_totalUnused);
 #ifdef SKIP_ASM
-extern "C" mallinfo cDynamicMemMan_dlmallinfo(void* ms);
 extern "C" void MUTEX_lock(void* mutex);
 extern "C" void MUTEX_unlock(void* mutex);
 extern void* cMemMan_m_mutex[16];
@@ -569,7 +564,7 @@ extern unsigned int cMemMan_m_heapSize;
 extern "C" int cMemMan_totalUnused(void)
 {
     MUTEX_lock(cMemMan_m_mutex);
-    mallinfo mi = cDynamicMemMan_dlmallinfo(TheDynamicMemMan);
+    mallinfo mi = ((cDynamicMemMan*)TheDynamicMemMan)->dlmallinfo();
     int freeBytes = cMemMan_m_heapSize - mi.uordblks;
     MUTEX_unlock(cMemMan_m_mutex);
     return freeBytes;

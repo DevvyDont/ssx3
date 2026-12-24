@@ -71,7 +71,6 @@ cFE::cFE()
 //100%
 INCLUDE_ASM("fe/festatecharequip", _$_3cFE);
 #ifdef SKIP_ASM
-extern "C" void cGraphicsMan_PurgeTextures(void* p);
 extern "C" void cFXLoader__cFXLoader(void* p, int flags);
 extern "C" void _$_18cFEBoltFileManager(void* p, int flags);
 
@@ -86,7 +85,7 @@ extern "C" void _$_18cFEBoltFileManager(void* p, int flags);
 cFE::~cFE()
 {
     delete mpUI;
-    cGraphicsMan_PurgeTextures(GrMan);
+    GrMan->PurgeTextures();
     if (mFXLoader != 0) {
         cFXLoader__cFXLoader(mFXLoader, 3);
     }
@@ -131,7 +130,6 @@ cFELocale::~cFELocale()
 //100%
 INCLUDE_ASM("fe/festatecharequip", cFELocale_deleteAllFiles);
 #ifdef SKIP_ASM
-extern "C" void cFELocale_deleteFile(void* self, int i);
 
 /**
  * Deletes all 20 string files of the front-end locale (cFELocale_deleteFile for each index).
@@ -140,7 +138,7 @@ void cFELocale::deleteAllFiles()
 {
     signed char i;
     for (i = 0; i < 20; i++) {
-        cFELocale_deleteFile(this, i);
+        deleteFile(i);
     }
 }
 #endif

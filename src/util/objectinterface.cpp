@@ -9,6 +9,7 @@
 #include "main/ssxapp.h"
 #include "vu0prog.h"
 #include "units.h"
+#include "visualfx/avalanche.h"
 
 
 
@@ -27,7 +28,6 @@ void* cObjectInterface_getInstanceMan()
 #endif
 
 struct tInstanceRecord;
-extern "C" void cAvalanche_getTransform(tInstanceRecord* record, t4Matrix* out);
 
 //100%
 INCLUDE_ASM("util/objectinterface", cObjectInterface_getAvaSplineTransform__FPv);
@@ -44,7 +44,7 @@ void cObjectInterface_getAvaSplineTransform(tInstanceRecord* record, t4Matrix* o
  */
 void cObjectInterface_getAvaSplineTransform(tInstanceRecord* record, t4Matrix* out)
 {
-    cAvalanche_getTransform(record, out);
+    cAvalanche::getTransform(record, out);
 }
 #endif
 

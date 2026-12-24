@@ -35,6 +35,10 @@
 #include "animation/rideranimbase.h"
 #include "visualfx/renderstateman.h"
 #include "visualfx/attachedemitterfx.h"
+#include "ai/rideranim.h"
+#include "be/be.h"
+#include "visualfx/splashfx.h"
+#include "worldpainter/worldpainterman.h"
 
 //100%
 INCLUDE_ASM("visualfx/boardwakefx", cBoardWakeFX_cBoardWakeFX);
@@ -187,7 +191,6 @@ struct sWakeParamsD0B8 {
 };
 
 extern "C" void cBoardWakeFX_createSeg_D0B8(void* self, void* surf, t4Vector* pos) __asm__("cBoardWakeFX_createSeg");
-extern "C" void cBoardWakeFX_fillCurrentSeg_D0B8(void* self, t4Vector* pos, t4Vector* fwd, float width) __asm__("cBoardWakeFX_fillCurrentSeg");
 
 #define WAKE_MIN_D0B8(a, b) ((a) < (b) ? (a) : (b))
 #define WAKE_MAX_D0B8(a, b) ((a) >= (b) ? (a) : (b))
@@ -319,16 +322,16 @@ done:
                     cBoardWakeFX_createSeg_D0B8(this, surf, &pos);
                     mLastWakePos = pos;
                 }
-                cBoardWakeFX_fillCurrentSeg_D0B8(this, &pos, &fwd, width);
+                fillCurrentSeg(&pos, &fwd, width);
             } else {
                 mWakeParams.mAlpha = 0.0f;
                 mWasSpraying = 0;
-                cBoardWakeFX_fillCurrentSeg_D0B8(this, &pos, &fwd, mWakeParams.mAlpha);
+                fillCurrentSeg(&pos, &fwd, mWakeParams.mAlpha);
             }
         } else {
             mWakeParams.mAlpha = 0.0f;
             mWasSpraying = 0;
-            cBoardWakeFX_fillCurrentSeg_D0B8(this, &pos, &fwd, mWakeParams.mAlpha);
+            fillCurrentSeg(&pos, &fwd, mWakeParams.mAlpha);
         }
     } else if (ok) {
         mWakeParams.mSpeed = 0.0f;
@@ -341,10 +344,10 @@ done:
         mLeanPositive = width < lean;
         mWakeParams.mAlpha = width;
         cBoardWakeFX_createSeg_D0B8(this, surf, &pos);
-        cBoardWakeFX_fillCurrentSeg_D0B8(this, &pos, &fwd, width);
+        fillCurrentSeg(&pos, &fwd, width);
         mWakeParams.mAlpha = curParams.grip;
         cBoardWakeFX_createSeg_D0B8(this, surf, &pos);
-        cBoardWakeFX_fillCurrentSeg_D0B8(this, &pos, &fwd, width);
+        fillCurrentSeg(&pos, &fwd, width);
         mWasSpraying = 1;
     }
 }
@@ -2189,7 +2192,6 @@ void cDynamicSprayFX::reinitEmitters()
 //100%
 INCLUDE_ASM("visualfx/boardwakefx", cDynamicSprayFX_lookUpBones);
 #ifdef SKIP_ASM
-extern "C" int cAnimModel_getBoneSkelIndex(void* self, int idx, const char* name);
 
 /**
  * Looks up the 30 rider bones the spray effect uses and marks the table as filled (mBoneIndiciesValid = 1).
@@ -2201,36 +2203,36 @@ extern "C" int cAnimModel_getBoneSkelIndex(void* self, int idx, const char* name
  */
 void cDynamicSprayFX::lookUpBones()
 {
-    mBoneIndicies[0] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, "shinleft");
-    mBoneIndicies[1] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, "footleft");
-    mBoneIndicies[2] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, "shinright");
-    mBoneIndicies[3] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, "footright");
-    mBoneIndicies[4] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, "thighleft");
-    mBoneIndicies[5] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, "thighright");
-    mBoneIndicies[6] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, "hips");
-    mBoneIndicies[7] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, "lowerspine");
-    mBoneIndicies[8] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, "middlespine");
-    mBoneIndicies[9] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, "upperspine");
-    mBoneIndicies[10] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, "neck");
-    mBoneIndicies[11] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, "clavicleleft");
-    mBoneIndicies[12] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, "handright");
-    mBoneIndicies[13] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, "bicepleft");
-    mBoneIndicies[14] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, "biceptwistleft");
-    mBoneIndicies[15] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, "shinleft");
-    mBoneIndicies[16] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, "footleft");
-    mBoneIndicies[17] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, "shinright");
-    mBoneIndicies[18] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, "footright");
-    mBoneIndicies[19] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, "thighleft");
-    mBoneIndicies[20] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, "thighright");
-    mBoneIndicies[21] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, "hips");
-    mBoneIndicies[22] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, "lowerspine");
-    mBoneIndicies[23] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, "middlespine");
-    mBoneIndicies[24] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, "forearmleft");
-    mBoneIndicies[25] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, "handleft");
-    mBoneIndicies[26] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, "clavicleright");
-    mBoneIndicies[27] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, "bicepright");
-    mBoneIndicies[28] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, "biceptwistright");
-    mBoneIndicies[29] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, "forearmright");
+    mBoneIndicies[0] = mAnimModel->getBoneSkelIndex(0, "shinleft");
+    mBoneIndicies[1] = mAnimModel->getBoneSkelIndex(0, "footleft");
+    mBoneIndicies[2] = mAnimModel->getBoneSkelIndex(0, "shinright");
+    mBoneIndicies[3] = mAnimModel->getBoneSkelIndex(0, "footright");
+    mBoneIndicies[4] = mAnimModel->getBoneSkelIndex(0, "thighleft");
+    mBoneIndicies[5] = mAnimModel->getBoneSkelIndex(0, "thighright");
+    mBoneIndicies[6] = mAnimModel->getBoneSkelIndex(0, "hips");
+    mBoneIndicies[7] = mAnimModel->getBoneSkelIndex(0, "lowerspine");
+    mBoneIndicies[8] = mAnimModel->getBoneSkelIndex(0, "middlespine");
+    mBoneIndicies[9] = mAnimModel->getBoneSkelIndex(0, "upperspine");
+    mBoneIndicies[10] = mAnimModel->getBoneSkelIndex(0, "neck");
+    mBoneIndicies[11] = mAnimModel->getBoneSkelIndex(0, "clavicleleft");
+    mBoneIndicies[12] = mAnimModel->getBoneSkelIndex(0, "handright");
+    mBoneIndicies[13] = mAnimModel->getBoneSkelIndex(0, "bicepleft");
+    mBoneIndicies[14] = mAnimModel->getBoneSkelIndex(0, "biceptwistleft");
+    mBoneIndicies[15] = mAnimModel->getBoneSkelIndex(0, "shinleft");
+    mBoneIndicies[16] = mAnimModel->getBoneSkelIndex(0, "footleft");
+    mBoneIndicies[17] = mAnimModel->getBoneSkelIndex(0, "shinright");
+    mBoneIndicies[18] = mAnimModel->getBoneSkelIndex(0, "footright");
+    mBoneIndicies[19] = mAnimModel->getBoneSkelIndex(0, "thighleft");
+    mBoneIndicies[20] = mAnimModel->getBoneSkelIndex(0, "thighright");
+    mBoneIndicies[21] = mAnimModel->getBoneSkelIndex(0, "hips");
+    mBoneIndicies[22] = mAnimModel->getBoneSkelIndex(0, "lowerspine");
+    mBoneIndicies[23] = mAnimModel->getBoneSkelIndex(0, "middlespine");
+    mBoneIndicies[24] = mAnimModel->getBoneSkelIndex(0, "forearmleft");
+    mBoneIndicies[25] = mAnimModel->getBoneSkelIndex(0, "handleft");
+    mBoneIndicies[26] = mAnimModel->getBoneSkelIndex(0, "clavicleright");
+    mBoneIndicies[27] = mAnimModel->getBoneSkelIndex(0, "bicepright");
+    mBoneIndicies[28] = mAnimModel->getBoneSkelIndex(0, "biceptwistright");
+    mBoneIndicies[29] = mAnimModel->getBoneSkelIndex(0, "forearmright");
     int i;
     for (i = 0; i < 30; i++) {
     }
@@ -2241,8 +2243,6 @@ void cDynamicSprayFX::lookUpBones()
 //100%
 INCLUDE_ASM("visualfx/boardwakefx", cDynamicSprayFX_update);
 #ifdef SKIP_ASM
-int cRiderAnimBase_getCurrentAnimID(void*, int) __asm__("cRiderAnimBase_getCurrentAnimID__FPvi");
-extern "C" void cDynamicSprayFX_reinitEmitters_F920(void*) __asm__("cDynamicSprayFX_reinitEmitters");
 extern "C" void func_002E02B8_F920(void*) __asm__("func_002E02B8");
 
 static inline t4Vector wakeRowF920(cRider* o, int k)
@@ -2274,7 +2274,7 @@ static inline t4Vector wakeRowF920(cRider* o, int k)
 void cDynamicSprayFX::update()
 {
     if (mbReinitEmitters != 0) {
-        cDynamicSprayFX_reinitEmitters_F920(this);
+        reinitEmitters();
     }
     if (mBoneIndiciesValid == 0) {
         lookUpBones();
@@ -2282,7 +2282,7 @@ void cDynamicSprayFX::update()
     mLeanSide = 0.0f;
     cRider* obj = this;
     if (obj->PressMode != 0) {
-        int animId = cRiderAnimBase_getCurrentAnimID(obj->mRiderAnim, 2);
+        int animId = obj->mRiderAnim->getCurrentAnimID(2);
         if ((animId >= kAID_NoseChangeFakie && animId <= kAID_NoseBalance) || animId == kAID_TailPivotL ||
             animId == kAID_TailPivotR) {
             mLeanSide = IsRidingFakie ? -1.0f : 1.0f;
@@ -2668,9 +2668,9 @@ void cDynamicSprayFX::updateBoardSpray()
             Vec4Add(Vec4Scale(*riderVel, mSprayData[0].velocityScale),
                     Vec4Scale(mGroundNormal, mSprayData[0].normalScale)),
             Vec4Scale(Vec4Scale(mGroundNormal, mSprayData[0].normalSpeedScale), mAbsSpeed));
-        cDynamicColourEmitter_update(em, &pos, &vel, &mColour, 1, 1.0f / 60.0f);
+        em->update(&pos, &vel, &mColour, 1, 1.0f / 60.0f);
     } else {
-        cDynamicColourEmitter_update(em, &mBoardPos, 0, 0, 0, 1.0f / 60.0f);
+        em->update(&mBoardPos, 0, 0, 0, 1.0f / 60.0f);
     }
 }
 #endif
@@ -2705,8 +2705,6 @@ void cDynamicSprayFX::initHeadPuff()
 INCLUDE_ASM("visualfx/boardwakefx", cDynamicSprayFX_updateHeadPuff);
 #ifdef SKIP_ASM
 extern "C" void cDynamicColourEmitter_update(void* em, void* pos, void* d, void* vel, int alive, float dt);
-extern "C" int cRiderAnimBase_getCurrentAnimCategory(void* self, int i);
-extern "C" float cRenderStateMan_Temperature(int i);
 
 struct sVec1120 {
     float x, y, z, w;
@@ -2871,11 +2869,11 @@ void cDynamicSprayFX::updateHeadPuff()
     sVec1120 pos = wakeMulMat1120(&mat, sVec1120(back, 0.0f, up, one));
     if (kph2cps(40.0f) < mAbsSpeed) {
         mHeadPuffAccum = 0.0f;
-        cDynamicColourEmitter_update(em, &pos, 0, 0, 0, 1.0f / 60.0f);
+        em->update((t4Vector*)&pos, 0, 0, 0, 1.0f / 60.0f);
         return;
     } else {
         float target = 0.0f;
-        if (cRiderAnimBase_getCurrentAnimCategory(mRiderAnim, 2) == kANCAT_WRecover) {
+        if (mRiderAnim->getCurrentAnimCategory(2) == kANCAT_WRecover) {
             target = 1.0f;
         }
         if (mHeadPuffGlow <= target) {
@@ -2894,7 +2892,7 @@ void cDynamicSprayFX::updateHeadPuff()
             }
         }
         cBeing& being = *this;
-        float stateValue = cRenderStateMan_Temperature(being.getAIIndex());
+        float stateValue = cRenderStateMan::Temperature(being.getAIIndex());
         float zero = 0.0f;
         float one2 = 1.0f;
         float puffAlpha =
@@ -2924,16 +2922,16 @@ void cDynamicSprayFX::updateHeadPuff()
                     wakeScale1120(wakeScale1120(*(sVec1120*)&mGroundNormal, mSprayData[4].normalSpeedScale),
                                   mAbsSpeed));
                 wakeAddEq1120(vel, wakeMulMat1120(&mat, sVec1120(zero, zero, 150.0f, one2)));
-                cDynamicColourEmitter_update(em, &pos, &vel, pcol, 1, dt);
+                em->update((t4Vector*)&pos, (t4Vector*)&vel, (t4Vector*)pcol, 1, dt);
                 return;
             }
         }
     }
-    cDynamicColourEmitter_update(em, &pos, 0, 0, 0, 1.0f / 60.0f);
+    em->update((t4Vector*)&pos, 0, 0, 0, 1.0f / 60.0f);
     return;
 off:
     mHeadPuffAccum = 0.0f;
-    cDynamicColourEmitter_update(em, &pos, 0, 0, 0, 1.0f / 60.0f);
+    em->update((t4Vector*)&pos, 0, 0, 0, 1.0f / 60.0f);
 }
 #endif
 
@@ -3046,8 +3044,8 @@ void cDynamicSprayFX::updateBurst()
         }
         t4Vector col = mColour;
         col.w = mBurstAlpha;
-        cDynamicColourEmitter_update(&mEmitters[emitterIdx], &pos, &vel, &col, 1, 1.0f / 60.0f);
-        cDynamicColourEmitter_update(&mEmitters[otherIdx], &mBurstPos, 0, 0, 0, 1.0f / 60.0f);
+        mEmitters[emitterIdx].update(&pos, &vel, &col, 1, 1.0f / 60.0f);
+        mEmitters[otherIdx].update(&mBurstPos, 0, 0, 0, 1.0f / 60.0f);
         if (mBurstStrength < kph2cps(3.0f)) {
             mBurstStrength = 0.0f;
         } else {
@@ -3058,8 +3056,8 @@ void cDynamicSprayFX::updateBurst()
             mBurstStrength = mBurstStrength * decay;
         }
     } else {
-        cDynamicColourEmitter_update(&mEmitters[6], &mBoardPos, 0, 0, 0, 1.0f / 60.0f);
-        cDynamicColourEmitter_update(&mEmitters[5], &mBoardPos, 0, 0, 0, 1.0f / 60.0f);
+        mEmitters[6].update(&mBoardPos, 0, 0, 0, 1.0f / 60.0f);
+        mEmitters[5].update(&mBoardPos, 0, 0, 0, 1.0f / 60.0f);
         mBurstStrength = 0.0f;
     }
 }
@@ -3145,9 +3143,9 @@ void cDynamicSprayFX::updateSkidSpray()
                             Vec4Scale(mGroundNormal, mSprayData[7].normalScale)),
                     Vec4Scale(Vec4Scale(mGroundNormal, mSprayData[7].normalSpeedScale), mAbsSpeed)),
             w);
-        cDynamicColourEmitter_update(em, &pos, &vel, &mColour, 1, 1.0f / 60.0f);
+        em->update(&pos, &vel, &mColour, 1, 1.0f / 60.0f);
     } else {
-        cDynamicColourEmitter_update(em, &mBoardPos, 0, 0, 0, 1.0f / 60.0f);
+        em->update(&mBoardPos, 0, 0, 0, 1.0f / 60.0f);
     }
 }
 #endif
@@ -3214,9 +3212,9 @@ void cDynamicSprayFX::updatePowderTrail()
                     Vec4Scale(mBoardUp, mSprayData[8].normalScale)),
             Vec4Scale(Vec4Scale(mBoardUp, mSprayData[8].normalSpeedScale), mAbsSpeed));
         scatterEmitPosition(&pos);
-        cDynamicColourEmitter_update(em, &pos, &vel, &col, 1, 1.0f / 60.0f);
+        em->update(&pos, &vel, &col, 1, 1.0f / 60.0f);
     } else {
-        cDynamicColourEmitter_update(em, &mBoardPos, 0, 0, 0, 1.0f / 60.0f);
+        em->update(&mBoardPos, 0, 0, 0, 1.0f / 60.0f);
     }
 }
 #endif
@@ -3272,7 +3270,7 @@ void cDynamicSprayFX::updateBodyShed()
         pos = ((t4Vector*)&((t4Matrix*)((char*)boneMats + (k << 6)))->row[0])[3];
         Vec4ScaleOut(scaledVel, obj->mVelocity, mSprayData[9].velocityScale);
         vel = scaledVel;
-        cDynamicColourEmitter_update(em, &pos, &vel, &col, 1, dt);
+        em->update(&pos, &vel, &col, 1, dt);
         mShedBone++;
         if (mShedBone >= 30) {
             mShedBone = 0;
@@ -3285,7 +3283,7 @@ void cDynamicSprayFX::updateBodyShed()
         int k = obj->mBoneHips;
         t4Matrix* boneMats = obj->mAnimModel->SkelMatrices;
         t4Vector pos = ((t4Vector*)&((t4Matrix*)((char*)boneMats + (k << 6)))->row[0])[3];
-        cDynamicColourEmitter_update(em, &pos, 0, 0, 0, 1.0f / 60.0f);
+        em->update(&pos, 0, 0, 0, 1.0f / 60.0f);
     }
 }
 #endif
@@ -3340,7 +3338,6 @@ void cDynamicSprayFX::recordBurst(t4Vector* pos, t4Vector* dir, int surfaceType,
 //100%
 INCLUDE_ASM("visualfx/boardwakefx", cDynamicSprayFX_render);
 #ifdef SKIP_ASM
-extern "C" void cDynamicColourEmitter_render(void* self, int mode);
 
 
 /**
@@ -3357,7 +3354,7 @@ void cDynamicSprayFX::render()
         for (i = 0; i < 10; i++) {
             cDynamicColourEmitter* w = &mEmitters[i];
             if (w->m_enabled != 0 && w->m_enabledCount > 0) {
-                cDynamicColourEmitter_render(w, 7);
+                w->render(7);
             }
         }
     }
@@ -4314,8 +4311,6 @@ void cPlayerIndicatorFX::update()
 //100%
 INCLUDE_ASM("visualfx/boardwakefx", cPlayerIndicatorFX_render);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 
 struct sVtx_3AF8 {
     float s, t, q, pad;
@@ -4440,12 +4435,12 @@ static inline int ShouldDraw_3AF8(cPlayerIndicatorFX* self)
                 vis = (int)views->m_uiCurrentView != self->mViewIndex;
             }
         }
-        cBE_getInterface_Fv(SSXApp->BE, 7);
+        SSXApp->BE->getInterface(7);
         if (cBENetworkInterface_networkOpt.bIsNetworkGame != 0) {
             vis = self->mIsLocal == 0;
         }
     } else if (!self->isHuman()) {
-        cBE_getInterface_Fv(cBE_getBE(), 0);
+        cBE::getBE()->getInterface(0);
         if ((unsigned int)(cBENewRaceInterface_newRace.cGameEvent - 4) < 2) {
             int mode = SSXApp->Game->SectionMan->mBELocationID;
             if ((unsigned int)(mode - 14) < 3) vis = 1;
@@ -4736,18 +4731,13 @@ extern "C" void cTransitionMan_StartTransition(void* self, int initiator, cTrans
  */
 void cTransitionMan::StartTransitionIn(int initiator, cTransitionObj* transitionIn, float inTime, float holdTime)
 {
-    cTransitionMan_StartTransition(this, initiator, transitionIn, 0, inTime, holdTime, 0.0f, 0, 0);
+    StartTransition(initiator, transitionIn, 0, inTime, holdTime, 0.0f, 0, 0);
 }
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("visualfx/boardwakefx", cTransitionMan_StartTransitionOut);
 #ifdef SKIP_ASM
-// PORT: the unit declares cTransitionMan_StartTransition as void; this caller returns its result.
-extern "C" bool cTransitionMan_StartTransition_i(void* self, int initiator, cTransitionObj* transitionIn,
-        cTransitionObj* transitionOut, float inTime, float holdTime, float outTime, int useScreenGrab,
-        float* externalTimePercentage)
-    __asm__("cTransitionMan_StartTransition");
 
 /**
  * Starts the out part of a screen transition, or adds it to the transition already running.
@@ -4763,7 +4753,7 @@ extern "C" bool cTransitionMan_StartTransition_i(void* self, int initiator, cTra
 int cTransitionMan::StartTransitionOut(int initiator, cTransitionObj* transition, float outTime)
 {
     if (mbPlayingTransition == 0) {
-        return cTransitionMan_StartTransition_i(this, initiator, 0, transition, 0.0f, 0.0f, outTime, 0, 0);
+        return StartTransition(initiator, 0, transition, 0.0f, 0.0f, outTime, 0, 0);
     }
     mTransitionOut = transition;
     mfOutTime = outTime;
@@ -4792,8 +4782,7 @@ extern "C" void cTransitionMan_StartTransition(void* self, int initiator, cTrans
 void cTransitionMan::StartTransitionScreenGrab(int initiator, cTransitionObj* transition, float* externalTimePercentage,
                                                float transitionTime)
 {
-    cTransitionMan_StartTransition(this, initiator, 0, transition, 0.0f, 0.0f, transitionTime, 1,
-            externalTimePercentage);
+    StartTransition(initiator, 0, transition, 0.0f, 0.0f, transitionTime, 1, externalTimePercentage);
 }
 #endif
 
@@ -4922,7 +4911,6 @@ void cTransitionMan::update()
 INCLUDE_ASM("visualfx/boardwakefx", cTransitionMan_render);
 #ifdef SKIP_ASM
 extern "C" void FigureOutTransitionUVs(void);
-void cWorldPainterMan_reset_47E8() __asm__("cWorldPainterMan_reset__FPv");
 
 
 
@@ -4989,7 +4977,7 @@ void cTransitionMan::render()
     }
     float clamped = wakeClampE058(alpha, 0.0f, 1.0f);
     if (clamped >= 0.93f) {
-        cWorldPainterMan_reset_47E8();
+        cWorldPainterMan::reset();
     }
     PC_HOOK(transition_alpha, this, &clamped); // PC: the online pre-race's start shown (pc/net/prerace.cpp)
     (ctx->m_pCurrentDrawState)[1] = (ctx->m_pCurrentDrawState)[0];
@@ -5025,7 +5013,6 @@ void cTransitionMan::render()
 INCLUDE_ASM("visualfx/boardwakefx", cTransitionMan_OnStartObjectUse);
 #ifdef SKIP_ASM
 
-extern "C" cTransitionObj* cSSXScriptEngine_MakeTransitionObject(void* tbl, int mode, int id);
 extern "C" void cTransitionMan_StartTransition(void* self, int initiator, cTransitionObj* transitionIn,
         cTransitionObj* transitionOut, float inTime, float holdTime, float outTime, int useScreenGrab,
         float* externalTimePercentage);
@@ -5045,14 +5032,13 @@ void cTransitionMan::OnStartObjectUse(int playerID)
     tScriptObjTransitionInfo* transitionInfo = (&mInfo);
     cScriptObjTransition::OnStartObjectUse(playerID);
     if (mInfo.transition != keScriptTransition_CrossFade) {
-        cTransitionObj* transitionIn = cSSXScriptEngine_MakeTransitionObject(ScriptEngine, mInfo.transition,
+        cTransitionObj* transitionIn = (cTransitionObj*)ScriptEngine->MakeTransitionObject(mInfo.transition,
                 mInfo.transitionColour);
-        cTransitionObj* transitionOut = cSSXScriptEngine_MakeTransitionObject(ScriptEngine, mInfo.transition,
+        cTransitionObj* transitionOut = (cTransitionObj*)ScriptEngine->MakeTransitionObject(mInfo.transition,
                 mInfo.transitionColour);
-        cTransitionMan_StartTransition(this, 2, transitionIn, transitionOut, mInfo.outTime, mInfo.holdTime,
-                mInfo.inTime, 0, 0);
+        StartTransition(2, transitionIn, transitionOut, mInfo.outTime, mInfo.holdTime, mInfo.inTime, 0, 0);
     } else {
-        StartTransitionScreenGrab(2, cSSXScriptEngine_MakeTransitionObject(ScriptEngine, 7, mInfo.transitionColour), 0,
+        StartTransitionScreenGrab(2, (cTransitionObj*)ScriptEngine->MakeTransitionObject(7, mInfo.transitionColour), 0,
                 mInfo.outTime);
     }
     mfCurrentTime = transitionInfo->currTime;
@@ -5865,23 +5851,6 @@ extern float cSnowfallToggles_m_SnowFluffItensity;
 extern float cSnowfallToggles_m_SnowFluffWindIntensity;
 extern tARGB cSnowfallToggles_m_SnowFlakeColour;  // [O] static tARGB cSnowfallToggles::m_SnowFlakeColour
 extern tARGB cSnowfallToggles_m_SnowFluffColour;  // [O] static tARGB cSnowfallToggles::m_SnowFluffColour
-extern "C" float cRenderStateMan_SnowIntensity(int i);
-extern "C" float cRenderStateMan_WindIntensity(int i);
-extern "C" float cRenderStateMan_SnowFluffItensity(int i);
-extern "C" float cRenderStateMan_SnowFluffWindIntensity(int i);
-extern "C" float cRenderStateMan_FlakeSize(int i);
-extern "C" float cRenderStateMan_WindRotation(int i);
-extern "C" float cRenderStateMan_SnowFlurries(int i);
-extern "C" float cRenderStateMan_SnowGravityMultiplier(int i);
-extern "C" float cRenderStateMan_SnowFlakeColourA(int i);
-extern "C" float cRenderStateMan_SnowFlakeColourR(int i);
-extern "C" float cRenderStateMan_SnowFlakeColourG(int i);
-extern "C" float cRenderStateMan_SnowFlakeColourB(int i);
-extern "C" float cRenderStateMan_SnowFluffColourA(int i);
-extern "C" float cRenderStateMan_SnowFluffColourR(int i);
-extern "C" float cRenderStateMan_SnowFluffColourG(int i);
-extern "C" float cRenderStateMan_SnowFluffColourB(int i);
-extern "C" void cSplashManager_ReportSnowfall(void* obj, float v);
 
 
 /**
@@ -5920,24 +5889,24 @@ void cSnowFall::update()
             params[i].mFluffColourB = fluffColour->B;
         } else {
             int k = (i == 0) ? 6 : 7;
-            params[i].mFlakeRatio = cRenderStateMan_SnowIntensity(k);
-            params[i].mFlakeWindRatio = cRenderStateMan_WindIntensity(k);
-            params[i].mFluffRatio = cRenderStateMan_SnowFluffItensity(k);
-            params[i].mFluffWindRatio = cRenderStateMan_SnowFluffWindIntensity(k);
-            params[i].mFlakeSize = cRenderStateMan_FlakeSize(k);
-            params[i].mWindRotation = cRenderStateMan_WindRotation(k);
-            params[i].mSnowFlurries = cRenderStateMan_SnowFlurries(k);
-            params[i].mGravityMultiplier = cRenderStateMan_SnowGravityMultiplier(k);
-            params[i].mFlakeColourA = cRenderStateMan_SnowFlakeColourA(k);
-            params[i].mFlakeColourR = cRenderStateMan_SnowFlakeColourR(k);
-            params[i].mFlakeColourG = cRenderStateMan_SnowFlakeColourG(k);
-            params[i].mFlakeColourB = cRenderStateMan_SnowFlakeColourB(k);
-            params[i].mFluffColourA = cRenderStateMan_SnowFluffColourA(k);
-            params[i].mFluffColourR = cRenderStateMan_SnowFluffColourR(k);
-            params[i].mFluffColourG = cRenderStateMan_SnowFluffColourG(k);
-            params[i].mFluffColourB = cRenderStateMan_SnowFluffColourB(k);
+            params[i].mFlakeRatio = cRenderStateMan::SnowIntensity(k);
+            params[i].mFlakeWindRatio = cRenderStateMan::WindIntensity(k);
+            params[i].mFluffRatio = cRenderStateMan::SnowFluffItensity(k);
+            params[i].mFluffWindRatio = cRenderStateMan::SnowFluffWindIntensity(k);
+            params[i].mFlakeSize = cRenderStateMan::FlakeSize(k);
+            params[i].mWindRotation = cRenderStateMan::WindRotation(k);
+            params[i].mSnowFlurries = cRenderStateMan::SnowFlurries(k);
+            params[i].mGravityMultiplier = cRenderStateMan::SnowGravityMultiplier(k);
+            params[i].mFlakeColourA = cRenderStateMan::SnowFlakeColourA(k);
+            params[i].mFlakeColourR = cRenderStateMan::SnowFlakeColourR(k);
+            params[i].mFlakeColourG = cRenderStateMan::SnowFlakeColourG(k);
+            params[i].mFlakeColourB = cRenderStateMan::SnowFlakeColourB(k);
+            params[i].mFluffColourA = cRenderStateMan::SnowFluffColourA(k);
+            params[i].mFluffColourR = cRenderStateMan::SnowFluffColourR(k);
+            params[i].mFluffColourG = cRenderStateMan::SnowFluffColourG(k);
+            params[i].mFluffColourB = cRenderStateMan::SnowFluffColourB(k);
         }
-        cSplashManager_ReportSnowfall(SSXApp->Game->getSplashManager(i), params[i].mFlakeRatio);
+        SSXApp->Game->getSplashManager(i)->ReportSnowfall(params[i].mFlakeRatio);
     }
     int j;
     for (j = 0; j < 12; j++) {
@@ -6038,7 +6007,6 @@ void cSnowFall::render()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("visualfx/boardwakefx", cSnowFall_readFromReplayFrame);
 #ifdef SKIP_ASM
-void cSnowBox_resetWind(void*) __asm__("cSnowBox_resetWind__FPv");
 
 /**
  * Resets every snow box (cSnowBox_resetWind); despite the name it reads no replay data (it takes no frame).
@@ -6050,7 +6018,7 @@ void cSnowFall::readFromReplayFrame(cBxReplayFrame*)
     void** snowBoxes = (void**)(&mSnowBoxes[0]);
     for (i = 0; i < 12; i++) {
         if (snowBoxes[i] != 0) {
-            cSnowBox_resetWind(snowBoxes[i]);
+            ((cSnowBox*)snowBoxes[i])->resetWind();
         }
     }
 }
@@ -6098,7 +6066,7 @@ cSpeedBoostFX::~cSpeedBoostFX()
     if (mStreamBuf != 0) cMemMan_free(mStreamBuf);
 #ifndef HOST
     // The PS2 renderer's screen fade (cPS2GraphicsMan's own, no cGraphicsMan slot); a host renderer has none yet.
-    cPS2GraphicsMan_setScreenFade(GrMan_boardwakefx, 0.0f);
+    ((cPS2GraphicsMan*)GrMan_boardwakefx)->setScreenFade(0.0f);
 #endif /* !HOST */
 }
 
@@ -6151,8 +6119,6 @@ extern int cPowerUpFXToggles_m_EnableSpeedBoostStreamers;
 extern int cPowerUpFXToggles_m_TestSpeedBoostRibbon;
 extern int cPowerUpFXToggles_m_TestRedRibbon;
 extern int cPowerUpFXToggles_m_TestOrangeRibbon;
-extern "C" void cSpeedBoostFX_UpdateSpeedBoostTrail_66B8(cSpeedBoostFX* self)
-    __asm__("cSpeedBoostFX_UpdateSpeedBoostTrail");
 
 static inline float Clamp_66B8(float v, float lo, float hi)
 {
@@ -6291,7 +6257,7 @@ void cSpeedBoostFX::update()
         t4Vector pos = mMatrix.row[0];
         Trail_66B8(this, pos, on, k, speed);
     }
-    cSpeedBoostFX_UpdateSpeedBoostTrail_66B8(this);
+    UpdateSpeedBoostTrail();
 }
 #endif
 
@@ -6302,7 +6268,6 @@ INCLUDE_ASM("visualfx/boardwakefx", cSpeedBoostFX_UpdateSpeedBoostTrail);
 
 
 
-int cRiderAnimBase_getCurrentAnimID(void*, int) __asm__("cRiderAnimBase_getCurrentAnimID__FPvi");
 
 #define WAKE_MAX_E6C08(a, b) ((a) > (b) ? (a) : (b))
 
@@ -6365,7 +6330,7 @@ void cSpeedBoostFX::UpdateSpeedBoostTrail()
             t4Vector tailPos = Vec4Add(Vec4Sub(boardPos, Vec4Scale(boardFwd, 75.0f)), Vec4Scale(boardSide, 17.5f));
             float lean = 0.0f;
             if (PressMode != 0) {
-                int curID = cRiderAnimBase_getCurrentAnimID(mRiderAnim, 2);
+                int curID = mRiderAnim->getCurrentAnimID(2);
                 if ((curID >= kAID_NoseChangeFakie && curID <= kAID_NoseBalance) || curID == kAID_TailPivotL ||
                     curID == kAID_TailPivotR) {
                     lean = 1.0f;
@@ -6440,8 +6405,6 @@ void cSpeedBoostFX::UpdateSpeedBoostTrail()
 INCLUDE_ASM("visualfx/boardwakefx", cSpeedBoostFX_render);
 #ifdef SKIP_ASM
 extern int cPowerUpFXToggles_m_EnableSpeedBoostFX;
-extern "C" void* cPS2GraphicsMan_beginTriStripPacket(void* gfx, int n);
-extern "C" void cPS2GraphicsMan_endTriStripPacket(void* gfx);
 
 
 // The x, y, z of a vertex position from a trail corner (On Tour t4Vector = t3Vector form).
@@ -6622,7 +6585,7 @@ void cSpeedBoostFX::render()
         tBxVertex* verts = strip;
 #else
         cPS2GraphicsMan* gfx = cGraphicsMan_TheGraphicsMan;
-        tBxVertex* verts = (tBxVertex*)cPS2GraphicsMan_beginTriStripPacket(gfx, mSpeedBoostTrailNumSegs * 2);
+        tBxVertex* verts = (tBxVertex*)gfx->beginTriStripPacket(mSpeedBoostTrailNumSegs * 2);
 #endif /* HOST */
         float len = MinOf(mTrailLength, mSpeedBoostTrailCurrentLength);
         float acc = 0.0f;
@@ -6650,7 +6613,7 @@ void cSpeedBoostFX::render()
 #ifdef HOST
         GrMan->RenderTriStrip(vertIdx, verts, 0);
 #else
-        cPS2GraphicsMan_endTriStripPacket(gfx);
+        gfx->endTriStripPacket();
 #endif /* HOST */
     }
     ((cGfx_DAB8*)GrMan_boardwakefx)->stateTop--;

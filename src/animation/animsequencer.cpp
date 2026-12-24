@@ -612,10 +612,10 @@ INCLUDE_ASM("animation/animsequencer", cAnimSequencer_playAndHold);
  */
 void* cAnimSequencer::playAndHold(int sequenceID, int anim, float val)
 {
-    void* node = newSequence(sequenceID);
-    ((cAnimSequence*)node)->setSubAnim(0, anim);
-    ((cAnimSequence*)node)->setSubAnimTime(0, val);
-    ((cAnimSequence*)node)->setSubAnimType(0, 0);
+    cAnimSequence* node = (cAnimSequence*)newSequence(sequenceID);
+    node->setSubAnim(0, anim);
+    node->setSubAnimTime(0, val);
+    node->setSubAnimType(0, 0);
     return node;
 }
 #endif
@@ -636,10 +636,10 @@ INCLUDE_ASM("animation/animsequencer", cAnimSequencer_playAndLoop);
  */
 void* cAnimSequencer::playAndLoop(int sequenceID, int anim, float val)
 {
-    void* node = newSequence(sequenceID);
-    ((cAnimSequence*)node)->setSubAnim(0, anim);
-    ((cAnimSequence*)node)->setSubAnimTime(0, val);
-    ((cAnimSequence*)node)->setSubAnimType(0, 1);
+    cAnimSequence* node = (cAnimSequence*)newSequence(sequenceID);
+    node->setSubAnim(0, anim);
+    node->setSubAnimTime(0, val);
+    node->setSubAnimType(0, 1);
     return node;
 }
 #endif
@@ -1066,7 +1066,6 @@ char* cMdfArchive::getModelPartPtr(const char* name)
 INCLUDE_ASM("animation/animsequencer", cMdfArchive_getModelPart);
 #ifdef SKIP_ASM
 extern "C" int strcasecmp(const char* a, const char* b);
-extern "C" void* cMdfArchive_getModelPartByIndex(void* self, int index);
 
 struct sMdfHeader {
     int pad0;
@@ -1088,7 +1087,7 @@ void* cMdfArchive::getModelPart(const char* name)
     for (int i = 0; i < ((sMdfHeader*)ArchiveHeader)->count; i++)
     {
         if (strcasecmp(name, ModelHeaders[i].mName) == 0)
-            return cMdfArchive_getModelPartByIndex(this, i);
+            return getModelPartByIndex(i);
     }
     return 0;
 }

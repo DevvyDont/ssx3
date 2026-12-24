@@ -315,7 +315,7 @@ void cCubicSplineInterpolant::SpewGraphPoints()
     for (float firstPassT = start; firstPassT <= end; firstPassT += step) {
     }
     for (float sampleT = start; sampleT <= end; sampleT += step) {
-        cCubicSplineInterpolant_evaluate(this, sampleT);
+        evaluate(sampleT);
     }
 }
 #endif
@@ -411,8 +411,6 @@ INCLUDE_ASM("bx/cubicspline", cDynamicMemMan_sYSMALLOc);
 extern "C" void* cDynamicMemMan_dlmorecore(cDynamicMemMan* self, int64_t incr);
 extern "C" void* cDynamicMemMan_dlmalloc(cDynamicMemMan* ms, unsigned int bytes);
 extern "C" void cDynamicMemMan_malloc_consolidate(cDynamicMemMan* ms, malloc_state* av);
-// PORT: the unit declares cDynamicMemMan_dlfree(void*); the body really takes (ms, mem).
-extern "C" void cDynamicMemMan_dlfree_E2D8(void* ms, void* mem) __asm__("cDynamicMemMan_dlfree");
 extern "C" int* __errno();
 
 
@@ -530,7 +528,7 @@ void* cDynamicMemMan::sYSMALLOc(unsigned int nb, malloc_state* av)
                     if (old_size >= 16) {
                         unsigned int tt = av->trim_threshold;
                         av->trim_threshold = 0xFFFFFFFF;
-                        cDynamicMemMan_dlfree_E2D8(this, &old_top->fd);
+                        dlfree(&old_top->fd);
                         av->trim_threshold = tt;
                     }
                 }
@@ -1123,7 +1121,7 @@ void* cDynamicMemMan::dlrealloc(void* oldmem, unsigned int bytes)
                     }
                 }
             }
-            cDynamicMemMan_dlfree_E2D8(this, oldmem);
+            dlfree(oldmem);
             return (char*)&newp->fd;
         }
     }
@@ -1138,7 +1136,7 @@ split:
         newp->size = (newp->size & 1) | nb;
         remainder->size = remainder_size | 1;
         ((malloc_chunk*)((char*)remainder + remainder_size))->size |= 1;
-        cDynamicMemMan_dlfree_E2D8(this, &remainder->fd);
+        dlfree(&remainder->fd);
     }
     return (char*)&newp->fd;
 
@@ -1152,8 +1150,6 @@ nomem:
 INCLUDE_ASM("bx/cubicspline", cDynamicMemMan_dlmemalign);
 #ifdef SKIP_ASM
 // dlmalloc 2.7 mEMALIGn()
-// PORT: the unit declares cDynamicMemMan_dlfree(void*); the body really takes (ms, mem).
-extern "C" void cDynamicMemMan_dlfree_F2C8(void* ms, void* mem) __asm__("cDynamicMemMan_dlfree");
 extern "C" int* __errno();
 
 
@@ -1222,7 +1218,7 @@ extern "C" void* cDynamicMemMan_dlmemalign_memalign(void* ms, unsigned int align
         newp->size = newsize | 1;
         ((malloc_chunk*)((char*)newp + newsize))->size |= 1;
         ((malloc_chunk*)((int)rawMem - 8))->size = (((malloc_chunk*)((int)rawMem - 8))->size & 1) | leadsize;
-        cDynamicMemMan_dlfree_F2C8(ms, &memChunk->fd);
+        ((cDynamicMemMan*)ms)->dlfree(&memChunk->fd);
         memChunk = newp;
     }
     if (!(memChunk->size & 2)) {
@@ -1232,7 +1228,7 @@ extern "C" void* cDynamicMemMan_dlmemalign_memalign(void* ms, unsigned int align
             remainder = (malloc_chunk*)((char*)memChunk + nb);
             remainder->size = remainder_size | 1;
             memChunk->size = (memChunk->size & 1) | nb;
-            cDynamicMemMan_dlfree_F2C8(ms, &remainder->fd);
+            ((cDynamicMemMan*)ms)->dlfree(&remainder->fd);
         }
     }
     return (char*)&memChunk->fd;
@@ -1243,8 +1239,6 @@ extern "C" void* cDynamicMemMan_dlmemalign_memalign(void* ms, unsigned int align
 INCLUDE_ASM("bx/cubicspline", cDynamicMemMan_dlmemalignhdr);
 #ifdef SKIP_ASM
 // dlmalloc 2.7 mEMALIGn() variant: aligns the address mem + offset instead of mem
-// PORT: the unit declares cDynamicMemMan_dlfree(void*); the body really takes (ms, mem).
-extern "C" void cDynamicMemMan_dlfree_F4E8(void* ms, void* mem) __asm__("cDynamicMemMan_dlfree");
 extern "C" int* __errno();
 
 
@@ -1314,7 +1308,7 @@ extern "C" void* cDynamicMemMan_dlmemalignhdr_memalign(void* ms, unsigned int al
         newp->size = newsize | 1;
         ((malloc_chunk*)((char*)newp + newsize))->size |= 1;
         ((malloc_chunk*)((int)rawMem - 8))->size = (((malloc_chunk*)((int)rawMem - 8))->size & 1) | leadsize;
-        cDynamicMemMan_dlfree_F4E8(ms, &memChunk->fd);
+        ((cDynamicMemMan*)ms)->dlfree(&memChunk->fd);
         memChunk = newp;
     }
     if (!(memChunk->size & 2)) {
@@ -1324,7 +1318,7 @@ extern "C" void* cDynamicMemMan_dlmemalignhdr_memalign(void* ms, unsigned int al
             remainder = (malloc_chunk*)((char*)memChunk + nb);
             remainder->size = remainder_size | 1;
             memChunk->size = (memChunk->size & 1) | nb;
-            cDynamicMemMan_dlfree_F4E8(ms, &remainder->fd);
+            ((cDynamicMemMan*)ms)->dlfree(&remainder->fd);
         }
     }
     return (char*)&memChunk->fd;
@@ -1388,8 +1382,6 @@ void* cDynamicMemMan::dlcalloc(unsigned int n, unsigned int elem_size)
 //100%
 INCLUDE_ASM("bx/cubicspline", cDynamicMemMan_dlcfree);
 #ifdef SKIP_ASM
-// PORT: the unit declares cDynamicMemMan_dlfree(void*); the body really takes (ms, mem).
-extern "C" void cDynamicMemMan_dlfree_F7F0(void* ms, void* mem) __asm__("cDynamicMemMan_dlfree");
 
 /**
  * Frees an allocation through cDynamicMemMan_dlfree.
@@ -1398,7 +1390,7 @@ extern "C" void cDynamicMemMan_dlfree_F7F0(void* ms, void* mem) __asm__("cDynami
  */
 void cDynamicMemMan::dlcfree(void* mem)
 {
-    cDynamicMemMan_dlfree_F7F0(this, mem);
+    dlfree(mem);
 }
 #endif
 //100%

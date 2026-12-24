@@ -30,6 +30,7 @@
 #include "placementnew.h"
 #include "units.h"
 #include "util/cfm_sav.h"
+#include "be/be.h"
 
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", get_camaction);
@@ -2069,7 +2070,7 @@ void cBoundedAlgorithm::snap(int subjectId)
     PitchOffset = act2->PitchOffset;
     View = act2->FieldOfView;
     LeadDistance = act2->LeadDistance;
-    cTriggerAlgorithm_snap(((char*)this), subjectId);
+    cTriggerAlgorithm::snap(subjectId);
     {
         BoundAction->BoundObj->limitPoint(&Position);
     }
@@ -2124,8 +2125,6 @@ INCLUDE_ASM("camera/trigger/cameratriggerfactory", nash_privy_QueryHelper_helpX)
 // Camera-trigger octree query (REF crates/ssx3-game/src/game/camera/trigger/cameratriggerfactory.rs,
 // "CollectOctreeTriggersInBox"): adds the node's triggers, then visits the eight children whose
 // cell (grown by 0.2) overlaps the box; children wholly inside take the plain subtree walk.
-extern "C" cActiveTriggerNode* cActiveTriggerList_find(cActiveTriggerList* list, tCameraTrigger* trigger);
-extern "C" void cActiveTriggerList_add(cActiveTriggerList* list, tCameraTrigger* trigger);
 extern "C" void descend(nash_Cell* node, CameraCollisionCallback* ctx);
 
 // The camera collision callback on one cell's typed list (descend's loop): flags or adds each trigger whose volume
@@ -2146,11 +2145,11 @@ static inline void WalkList_4848(cCTNode* e, CameraCollisionCallback* ctx)
 #else
             if (volume->containsPoint(rider.getPosition())) {
 #endif /* RETAIL_VTABLES */
-                cActiveTriggerNode* f = cActiveTriggerList_find(ctx->ActiveTriggerList, trig);
+                cActiveTriggerNode* f = ctx->ActiveTriggerList->find(trig);
                 if (f) {
                     f->IsActiveFlag = 1;
                 } else {
-                    cActiveTriggerList_add(ctx->ActiveTriggerList, trig);
+                    ctx->ActiveTriggerList->add(trig);
                 }
             }
         }
@@ -2974,8 +2973,6 @@ void cCTActionSpline::purge()
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", descend);
 #ifdef SKIP_ASM
-extern "C" cActiveTriggerNode* cActiveTriggerList_find(cActiveTriggerList* list, tCameraTrigger* trigger);
-extern "C" void cActiveTriggerList_add(cActiveTriggerList* list, tCameraTrigger* trigger);
 
 /**
  * Runs the camera-trigger collision callback on an octree cell and, recursively, on all its children.
@@ -3006,11 +3003,11 @@ extern "C" void descend(nash_Cell* node, CameraCollisionCallback* ctx)
 #else
             if (volume->containsPoint(rider.getPosition())) {
 #endif /* RETAIL_VTABLES */
-                cActiveTriggerNode* existing = cActiveTriggerList_find(ctx->ActiveTriggerList, trig);
+                cActiveTriggerNode* existing = ctx->ActiveTriggerList->find(trig);
                 if (existing) {
                     existing->IsActiveFlag = 1;
                 } else {
-                    cActiveTriggerList_add(ctx->ActiveTriggerList, trig);
+                    ctx->ActiveTriggerList->add(trig);
                 }
             }
         }
@@ -3120,24 +3117,10 @@ void cDEFAULT_2ChaseAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* 
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", cDEFAULT_2ChaseAlgorithm_update);
 #ifdef SKIP_ASM
-extern "C" void cLookAtChaseAlgorithm_setupChaseData(void* self, cChaseSetup* out, float a, float b, float c, float d,
-                              float e, float f, float g, float h);
-extern "C" void cLookAtChaseAlgorithm_setupHandplantBlend(void* self, void* info);
-extern "C" void cLookAtChaseAlgorithm_setupHalfPipeCam(void* self, void* info);
-extern "C" void cLookAtChaseAlgorithm_updateCamTarget(void* self, void* info);
-extern "C" void cLookAtChaseAlgorithm_setupCamDirection(void* self, void* info);
 extern "C" void cLookAtChaseAlgorithm_updateFollowDistance(void* self, void* info, float a, float b, float c, float d, float e, float f, float g);
-extern "C" void cLookAtChaseAlgorithm_updateDropWithSpeed(void* self, void* info, float a, float b, float c, float d, float e);
-extern "C" void cLookAtChaseAlgorithm_updateFOVWithSpeed(void* self, void* info, float a, float b, float c, float d);
-extern "C" void cLookAtChaseAlgorithm_updateCamTargetLate(void* self, void* info, float a, float b, float c, float d, float e);
-extern "C" void cLookAtChaseAlgorithm_updateAirCam(void* self, void* info, float a, float b, float c, float d);
-extern "C" void cLookAtChaseAlgorithm_updateHalfPipeCam(void* self, void* info, float a);
-extern "C" void cLookAtChaseAlgorithm_updateRailCam(void* self, void* info, float a, float b);
 // PORT: the camera.cpp definition takes 7 floats; this caller passes an 8th in $f19.
 extern "C" void cLookAtChaseAlgorithm_updateHandplant(void* self, void* info, float a, float b, float c, float d, float e, float f,
                               float g, float h);
-extern "C" void cLookAtChaseAlgorithm_updateViewCam(void* self, void* info, float a, float b, float c, float d);
-extern "C" void cLookAtChaseAlgorithm_updateSlowSpeedCam(void* self, void* info, float a, float b, float c);
 
 
 /**
@@ -3151,41 +3134,31 @@ extern "C" void cLookAtChaseAlgorithm_updateSlowSpeedCam(void* self, void* info,
 void cDEFAULT_2ChaseAlgorithm::update()
 {
     cChaseSetup info;
-    cLookAtChaseAlgorithm_setupChaseData(((char*)this), (cChaseSetup*)&info, 0.27136135f, 0.9f,
-            0.29420722f,
-                  0.851393f, 0.85f, 0.97f, 0.1f,
-                  0.6f);
-    cLookAtChaseAlgorithm_setupHandplantBlend(((char*)this), &info);
-    cLookAtChaseAlgorithm_setupHalfPipeCam(((char*)this), &info);
-    cLookAtChaseAlgorithm_updateCamTarget(((char*)this), &info);
-    cLookAtChaseAlgorithm_setupCamDirection(((char*)this), &info);
+    setupChaseData(&info, 0.27136135f, 0.9f, 0.29420722f, 0.851393f, 0.85f, 0.97f, 0.1f, 0.6f);
+    setupHandplantBlend(&info);
+    setupHalfPipeCam(&info);
+    updateCamTarget(&info);
+    setupCamDirection(&info);
     cLookAtChaseAlgorithm_updateFollowDistance(((char*)this), &info, 222.84578f, 5.916395f,
             76.68663f, 5.25f,
                   1.7668397f, 0.92397803f, 0.907415f);
-    cLookAtChaseAlgorithm_updateDropWithSpeed(((char*)this), &info, 5.748742f, 27.034973f,
-            8.82035f, 7.998478f,
-                  0.97839177f);
-    cLookAtChaseAlgorithm_updateFOVWithSpeed(((char*)this), &info, 0.0f, 0.9651794f, 1.0f, 0.95f);
+    updateDropWithSpeed(&info, 5.748742f, 27.034973f, 8.82035f, 7.998478f, 0.97839177f);
+    updateFOVWithSpeed(&info, 0.0f, 0.9651794f, 1.0f, 0.95f);
     cLookAtChaseAlgorithm_updateHandplant(((char*)this), &info, 348.6411f, 66.33822f,
             162.29973f, 2.0036807f, 0.0f,
                   0.98f, 0.96f, 0.45526078f);
-    cLookAtChaseAlgorithm_updateCamTargetLate(((char*)this), &info, 57.041004f, 1.5521312f,
-            10.378138f, 10.066483f,
-                  0.9241908f);
-    cLookAtChaseAlgorithm_updateAirCam(((char*)this), &info, 1.840967f, 2.494721f,
-            0.09493582f, 0.854659f);
-    cLookAtChaseAlgorithm_updateHalfPipeCam(((char*)this), &info, 1.5269116f);
-    cLookAtChaseAlgorithm_updateRailCam(((char*)this), &info, 120.85977f, 0.9706982f);
-    cLookAtChaseAlgorithm_updateViewCam(((char*)this), &info, 600.0f, 300.0f, 100.0f, 0.98f);
-    cLookAtChaseAlgorithm_updateSlowSpeedCam(((char*)this), &info, 15.0f, 1.5f, 1.5f);
+    updateCamTargetLate(&info, 57.041004f, 1.5521312f, 10.378138f, 10.066483f, 0.9241908f);
+    updateAirCam(&info, 1.840967f, 2.494721f, 0.09493582f, 0.854659f);
+    updateHalfPipeCam(&info, 1.5269116f);
+    updateRailCam(&info, 120.85977f, 0.9706982f);
+    updateViewCam(&info, 600.0f, 300.0f, 100.0f, 0.98f);
+    updateSlowSpeedCam(&info, 15.0f, 1.5f, 1.5f);
 }
 #endif
 
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", cDEFAULT_2ChaseAlgorithm_snap);
 #ifdef SKIP_ASM
-extern "C" void cLookAtChaseAlgorithm_snap(void* self, int id);
-extern "C" void cLookAtChaseAlgorithm_setupInitialCamDir(void* self, float a, float b);
 
 /**
  * Snaps the DEFAULT_2 chase camera when @p id is the followed rider's subject id.
@@ -3198,8 +3171,8 @@ extern "C" void cLookAtChaseAlgorithm_setupInitialCamDir(void* self, float a, fl
 void cDEFAULT_2ChaseAlgorithm::snap(int id)
 {
     if (id == Target->Rider->getAIIndex()) {
-        cLookAtChaseAlgorithm_snap(this, id);
-        cLookAtChaseAlgorithm_setupInitialCamDir(this, 559.744f, 300.0f);
+        cLookAtChaseAlgorithm::snap(id);
+        setupInitialCamDir(559.744f, 300.0f);
         update();
     }
 }
@@ -3283,24 +3256,10 @@ void cDEFAULT_3ChaseAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* 
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", cDEFAULT_3ChaseAlgorithm_update);
 #ifdef SKIP_ASM
-extern "C" void cLookAtChaseAlgorithm_setupChaseData(void* self, cChaseSetup* out, float a, float b, float c, float d,
-                              float e, float f, float g, float h);
-extern "C" void cLookAtChaseAlgorithm_setupHandplantBlend(void* self, void* info);
-extern "C" void cLookAtChaseAlgorithm_setupHalfPipeCam(void* self, void* info);
-extern "C" void cLookAtChaseAlgorithm_updateCamTarget(void* self, void* info);
-extern "C" void cLookAtChaseAlgorithm_setupCamDirection(void* self, void* info);
 extern "C" void cLookAtChaseAlgorithm_updateFollowDistance(void* self, void* info, float a, float b, float c, float d, float e, float f, float g);
-extern "C" void cLookAtChaseAlgorithm_updateDropWithSpeed(void* self, void* info, float a, float b, float c, float d, float e);
-extern "C" void cLookAtChaseAlgorithm_updateFOVWithSpeed(void* self, void* info, float a, float b, float c, float d);
-extern "C" void cLookAtChaseAlgorithm_updateCamTargetLate(void* self, void* info, float a, float b, float c, float d, float e);
-extern "C" void cLookAtChaseAlgorithm_updateAirCam(void* self, void* info, float a, float b, float c, float d);
-extern "C" void cLookAtChaseAlgorithm_updateHalfPipeCam(void* self, void* info, float a);
-extern "C" void cLookAtChaseAlgorithm_updateRailCam(void* self, void* info, float a, float b);
 // PORT: the camera.cpp definition takes 7 floats; this caller passes an 8th in $f19.
 extern "C" void cLookAtChaseAlgorithm_updateHandplant(void* self, void* info, float a, float b, float c, float d, float e, float f,
                               float g, float h);
-extern "C" void cLookAtChaseAlgorithm_updateViewCam(void* self, void* info, float a, float b, float c, float d);
-extern "C" void cLookAtChaseAlgorithm_updateSlowSpeedCam(void* self, void* info, float a, float b, float c);
 
 
 /**
@@ -3313,41 +3272,31 @@ extern "C" void cLookAtChaseAlgorithm_updateSlowSpeedCam(void* self, void* info,
 void cDEFAULT_3ChaseAlgorithm::update()
 {
     cChaseSetup info;
-    cLookAtChaseAlgorithm_setupChaseData(((char*)this), (cChaseSetup*)&info, 0.27136135f, 0.9f,
-            0.29420722f,
-                  0.851393f, 0.85f, 0.97f, 0.1f,
-                  0.6f);
-    cLookAtChaseAlgorithm_setupHandplantBlend(((char*)this), &info);
-    cLookAtChaseAlgorithm_setupHalfPipeCam(((char*)this), &info);
-    cLookAtChaseAlgorithm_updateCamTarget(((char*)this), &info);
-    cLookAtChaseAlgorithm_setupCamDirection(((char*)this), &info);
+    setupChaseData(&info, 0.27136135f, 0.9f, 0.29420722f, 0.851393f, 0.85f, 0.97f, 0.1f, 0.6f);
+    setupHandplantBlend(&info);
+    setupHalfPipeCam(&info);
+    updateCamTarget(&info);
+    setupCamDirection(&info);
     cLookAtChaseAlgorithm_updateFollowDistance(((char*)this), &info, 300.92493f, 11.549837f,
             76.68663f, 10.755208f,
                   1.7668397f, 0.92397803f, 0.907415f);
-    cLookAtChaseAlgorithm_updateDropWithSpeed(((char*)this), &info, 11.678784f, 31.225603f,
-            11.392387f, 9.33469f,
-                  0.97839177f);
-    cLookAtChaseAlgorithm_updateFOVWithSpeed(((char*)this), &info, 0.0f, 0.9599078f, 1.0f, 0.95f);
+    updateDropWithSpeed(&info, 11.678784f, 31.225603f, 11.392387f, 9.33469f, 0.97839177f);
+    updateFOVWithSpeed(&info, 0.0f, 0.9599078f, 1.0f, 0.95f);
     cLookAtChaseAlgorithm_updateHandplant(((char*)this), &info, 348.6411f, 66.33822f,
             162.29973f, 2.0036807f, 0.0f,
                   0.98f, 0.96f, 0.45526078f);
-    cLookAtChaseAlgorithm_updateCamTargetLate(((char*)this), &info, 31.102573f, 0.37469128f,
-            12.332657f, 10.589058f,
-                  0.9241908f);
-    cLookAtChaseAlgorithm_updateAirCam(((char*)this), &info, 1.8110173f, 2.494721f,
-            0.1364145f, 0.8536683f);
-    cLookAtChaseAlgorithm_updateHalfPipeCam(((char*)this), &info, 1.5269116f);
-    cLookAtChaseAlgorithm_updateRailCam(((char*)this), &info, 146.389f, 0.9706982f);
-    cLookAtChaseAlgorithm_updateViewCam(((char*)this), &info, 600.0f, 300.0f, 100.0f, 0.98f);
-    cLookAtChaseAlgorithm_updateSlowSpeedCam(((char*)this), &info, 15.0f, 1.5f, 1.5f);
+    updateCamTargetLate(&info, 31.102573f, 0.37469128f, 12.332657f, 10.589058f, 0.9241908f);
+    updateAirCam(&info, 1.8110173f, 2.494721f, 0.1364145f, 0.8536683f);
+    updateHalfPipeCam(&info, 1.5269116f);
+    updateRailCam(&info, 146.389f, 0.9706982f);
+    updateViewCam(&info, 600.0f, 300.0f, 100.0f, 0.98f);
+    updateSlowSpeedCam(&info, 15.0f, 1.5f, 1.5f);
 }
 #endif
 
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", cDEFAULT_3ChaseAlgorithm_snap);
 #ifdef SKIP_ASM
-extern "C" void cLookAtChaseAlgorithm_snap(void* self, int id);
-extern "C" void cLookAtChaseAlgorithm_setupInitialCamDir(void* self, float a, float b);
 /**
  * Snaps the DEFAULT_3 chase camera when @p id is the followed rider's subject id.
  *
@@ -3359,8 +3308,8 @@ extern "C" void cLookAtChaseAlgorithm_setupInitialCamDir(void* self, float a, fl
 void cDEFAULT_3ChaseAlgorithm::snap(int id)
 {
     if (id == Target->Rider->getAIIndex()) {
-        cLookAtChaseAlgorithm_snap(this, id);
-        cLookAtChaseAlgorithm_setupInitialCamDir(this, 559.744f, 300.0f);
+        cLookAtChaseAlgorithm::snap(id);
+        setupInitialCamDir(559.744f, 300.0f);
         update();
     }
 }
@@ -3428,24 +3377,10 @@ void cDEFAULT_4ChaseAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* 
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", cDEFAULT_4ChaseAlgorithm_update);
 #ifdef SKIP_ASM
-extern "C" void cLookAtChaseAlgorithm_setupChaseData(void* self, cChaseSetup* out, float a, float b, float c, float d,
-                              float e, float f, float g, float h);
-extern "C" void cLookAtChaseAlgorithm_setupHandplantBlend(void* self, void* info);
-extern "C" void cLookAtChaseAlgorithm_setupHalfPipeCam(void* self, void* info);
-extern "C" void cLookAtChaseAlgorithm_updateCamTarget(void* self, void* info);
-extern "C" void cLookAtChaseAlgorithm_setupCamDirection(void* self, void* info);
 extern "C" void cLookAtChaseAlgorithm_updateFollowDistance(void* self, void* info, float a, float b, float c, float d, float e, float f, float g);
-extern "C" void cLookAtChaseAlgorithm_updateDropWithSpeed(void* self, void* info, float a, float b, float c, float d, float e);
-extern "C" void cLookAtChaseAlgorithm_updateFOVWithSpeed(void* self, void* info, float a, float b, float c, float d);
-extern "C" void cLookAtChaseAlgorithm_updateCamTargetLate(void* self, void* info, float a, float b, float c, float d, float e);
-extern "C" void cLookAtChaseAlgorithm_updateAirCam(void* self, void* info, float a, float b, float c, float d);
-extern "C" void cLookAtChaseAlgorithm_updateHalfPipeCam(void* self, void* info, float a);
-extern "C" void cLookAtChaseAlgorithm_updateRailCam(void* self, void* info, float a, float b);
 // PORT: the camera.cpp definition takes 7 floats; this caller passes an 8th in $f19.
 extern "C" void cLookAtChaseAlgorithm_updateHandplant(void* self, void* info, float a, float b, float c, float d, float e, float f,
                               float g, float h);
-extern "C" void cLookAtChaseAlgorithm_updateViewCam(void* self, void* info, float a, float b, float c, float d);
-extern "C" void cLookAtChaseAlgorithm_updateSlowSpeedCam(void* self, void* info, float a, float b, float c);
 
 
 /**
@@ -3458,41 +3393,31 @@ extern "C" void cLookAtChaseAlgorithm_updateSlowSpeedCam(void* self, void* info,
 void cDEFAULT_4ChaseAlgorithm::update()
 {
     cChaseSetup info;
-    cLookAtChaseAlgorithm_setupChaseData(((char*)this), (cChaseSetup*)&info, 0.27136135f, 0.9f,
-            0.29420722f,
-                  0.851393f, 0.85f, 0.97f, 0.1f,
-                  0.6f);
-    cLookAtChaseAlgorithm_setupHandplantBlend(((char*)this), &info);
-    cLookAtChaseAlgorithm_setupHalfPipeCam(((char*)this), &info);
-    cLookAtChaseAlgorithm_updateCamTarget(((char*)this), &info);
-    cLookAtChaseAlgorithm_setupCamDirection(((char*)this), &info);
+    setupChaseData(&info, 0.27136135f, 0.9f, 0.29420722f, 0.851393f, 0.85f, 0.97f, 0.1f, 0.6f);
+    setupHandplantBlend(&info);
+    setupHalfPipeCam(&info);
+    updateCamTarget(&info);
+    setupCamDirection(&info);
     cLookAtChaseAlgorithm_updateFollowDistance(((char*)this), &info, 505.79816f, 11.549837f,
             76.68663f, 11.381945f,
                   1.7668397f, 0.92397803f, 0.907415f);
-    cLookAtChaseAlgorithm_updateDropWithSpeed(((char*)this), &info, 13.021197f, 98.84776f,
-            12.293619f, 13.058301f,
-                  0.97839177f);
-    cLookAtChaseAlgorithm_updateFOVWithSpeed(((char*)this), &info, 0.0f, 0.965348f, 1.0f, 0.95f);
+    updateDropWithSpeed(&info, 13.021197f, 98.84776f, 12.293619f, 13.058301f, 0.97839177f);
+    updateFOVWithSpeed(&info, 0.0f, 0.965348f, 1.0f, 0.95f);
     cLookAtChaseAlgorithm_updateHandplant(((char*)this), &info, 348.6411f, 66.33822f,
             162.29973f, 2.0036807f, 0.0f,
                   0.98f, 0.96f, 0.45526078f);
-    cLookAtChaseAlgorithm_updateCamTargetLate(((char*)this), &info, 50.02703f, 2.5781052f,
-            13.977444f, 10.748768f,
-                  0.9241908f);
-    cLookAtChaseAlgorithm_updateAirCam(((char*)this), &info, 1.8786271f, 2.494721f,
-            0.10213389f, 0.85999113f);
-    cLookAtChaseAlgorithm_updateHalfPipeCam(((char*)this), &info, 1.5269116f);
-    cLookAtChaseAlgorithm_updateRailCam(((char*)this), &info, 167.94658f, 0.9706982f);
-    cLookAtChaseAlgorithm_updateViewCam(((char*)this), &info, 600.0f, 300.0f, 100.0f, 0.98f);
-    cLookAtChaseAlgorithm_updateSlowSpeedCam(((char*)this), &info, 15.0f, 1.5f, 1.5f);
+    updateCamTargetLate(&info, 50.02703f, 2.5781052f, 13.977444f, 10.748768f, 0.9241908f);
+    updateAirCam(&info, 1.8786271f, 2.494721f, 0.10213389f, 0.85999113f);
+    updateHalfPipeCam(&info, 1.5269116f);
+    updateRailCam(&info, 167.94658f, 0.9706982f);
+    updateViewCam(&info, 600.0f, 300.0f, 100.0f, 0.98f);
+    updateSlowSpeedCam(&info, 15.0f, 1.5f, 1.5f);
 }
 #endif
 
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", cDEFAULT_4ChaseAlgorithm_snap);
 #ifdef SKIP_ASM
-extern "C" void cLookAtChaseAlgorithm_snap(void* self, int id);
-extern "C" void cLookAtChaseAlgorithm_setupInitialCamDir(void* self, float a, float b);
 /**
  * Snaps the DEFAULT_4 chase camera when @p id is the followed rider's subject id.
  *
@@ -3504,8 +3429,8 @@ extern "C" void cLookAtChaseAlgorithm_setupInitialCamDir(void* self, float a, fl
 void cDEFAULT_4ChaseAlgorithm::snap(int id)
 {
     if (id == Target->Rider->getAIIndex()) {
-        cLookAtChaseAlgorithm_snap(this, id);
-        cLookAtChaseAlgorithm_setupInitialCamDir(this, 559.744f, 300.0f);
+        cLookAtChaseAlgorithm::snap(id);
+        setupInitialCamDir(559.744f, 300.0f);
         update();
     }
 }
@@ -3514,20 +3439,7 @@ void cDEFAULT_4ChaseAlgorithm::snap(int id)
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", cDirectionChaseAlgorithm_update);
 #ifdef SKIP_ASM
-extern "C" void cLookAtChaseAlgorithm_setupChaseData(void* self, cChaseSetup* out, float a, float b, float c, float d,
-                              float e, float f, float g, float h);
-extern "C" void cLookAtChaseAlgorithm_setupHandplantBlend(void* self, void* info);
-extern "C" void cLookAtChaseAlgorithm_setupHalfPipeCam(void* self, void* info);
-extern "C" void cLookAtChaseAlgorithm_updateCamTarget(void* self, void* info);
-extern "C" void cLookAtChaseAlgorithm_setupCamDirection(void* self, void* info);
 extern "C" void cLookAtChaseAlgorithm_updateFollowDistance(void* self, void* info, float a, float b, float c, float d, float e, float f, float g);
-extern "C" void cLookAtChaseAlgorithm_updateDropWithSpeed(void* self, void* info, float a, float b, float c, float d, float e);
-extern "C" void cLookAtChaseAlgorithm_updateFOVWithSpeed(void* self, void* info, float a, float b, float c, float d);
-extern "C" void cLookAtChaseAlgorithm_updateCamTargetLate(void* self, void* info, float a, float b, float c, float d, float e);
-extern "C" void cLookAtChaseAlgorithm_updateAirCam(void* self, void* info, float a, float b, float c, float d);
-extern "C" void cLookAtChaseAlgorithm_updateHalfPipeCam(void* self, void* info, float a);
-extern "C" void cLookAtChaseAlgorithm_updateRailCam(void* self, void* info, float a, float b);
-extern "C" void cLookAtChaseAlgorithm_updateRotation(void* self, float ang);
 
 
 /**
@@ -3542,28 +3454,21 @@ extern "C" void cLookAtChaseAlgorithm_updateRotation(void* self, float ang);
 void cDirectionChaseAlgorithm::update()
 {
     cChaseSetup info;
-    cLookAtChaseAlgorithm_setupChaseData(((char*)this), (cChaseSetup*)&info, 0.27136135f, 0.9f,
-            0.29420722f,
-                  0.851393f, 0.85f, 0.97f, 0.1f,
-                  0.6f);
-    cLookAtChaseAlgorithm_setupHandplantBlend(((char*)this), &info);
-    cLookAtChaseAlgorithm_setupHalfPipeCam(((char*)this), &info);
-    cLookAtChaseAlgorithm_updateCamTarget(((char*)this), &info);
-    cLookAtChaseAlgorithm_setupCamDirection(((char*)this), &info);
+    setupChaseData(&info, 0.27136135f, 0.9f, 0.29420722f, 0.851393f, 0.85f, 0.97f, 0.1f, 0.6f);
+    setupHandplantBlend(&info);
+    setupHalfPipeCam(&info);
+    updateCamTarget(&info);
+    setupCamDirection(&info);
     cLookAtChaseAlgorithm_updateFollowDistance(((char*)this), &info, 356.42517f, 0.0f, 76.68663f,
             0.0f, 1.6834967f,
                   0.92397803f, 0.907415f);
-    cLookAtChaseAlgorithm_updateDropWithSpeed(((char*)this), &info, 0.0f, -168.60406f, 0.0f, 0.0f,
-            0.97839177f);
-    cLookAtChaseAlgorithm_updateFOVWithSpeed(((char*)this), &info, 0.0f, 0.970975f, 1.0f, 0.95f);
-    cLookAtChaseAlgorithm_updateCamTargetLate(((char*)this), &info, -0.24752352f, 0.00860355f,
-            0.12915412f,
-                  0.22476253f, 0.9241908f);
-    cLookAtChaseAlgorithm_updateAirCam(((char*)this), &info, 1.8786271f, 2.494721f,
-            0.19890091f, 0.86729145f);
-    cLookAtChaseAlgorithm_updateHalfPipeCam(((char*)this), &info, 1.5269116f);
-    cLookAtChaseAlgorithm_updateRailCam(((char*)this), &info, 0.0f, 0.9706982f);
-    cLookAtChaseAlgorithm_updateRotation(((char*)this), Angle);
+    updateDropWithSpeed(&info, 0.0f, -168.60406f, 0.0f, 0.0f, 0.97839177f);
+    updateFOVWithSpeed(&info, 0.0f, 0.970975f, 1.0f, 0.95f);
+    updateCamTargetLate(&info, -0.24752352f, 0.00860355f, 0.12915412f, 0.22476253f, 0.9241908f);
+    updateAirCam(&info, 1.8786271f, 2.494721f, 0.19890091f, 0.86729145f);
+    updateHalfPipeCam(&info, 1.5269116f);
+    updateRailCam(&info, 0.0f, 0.9706982f);
+    updateRotation(Angle);
 }
 #endif
 
@@ -3632,8 +3537,6 @@ void cDirectionChaseAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* 
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", cDirectionChaseAlgorithm_snap);
 #ifdef SKIP_ASM
-extern "C" void cLookAtChaseAlgorithm_snap(void* self, int id);
-extern "C" void cLookAtChaseAlgorithm_setupInitialCamDir(void* self, float a, float b);
 /**
  * Snaps the direction chase camera when @p id is the followed rider's subject id.
  *
@@ -3645,8 +3548,8 @@ extern "C" void cLookAtChaseAlgorithm_setupInitialCamDir(void* self, float a, fl
 void cDirectionChaseAlgorithm::snap(int id)
 {
     if (id == Target->Rider->getAIIndex()) {
-        cLookAtChaseAlgorithm_snap(this, id);
-        cLookAtChaseAlgorithm_setupInitialCamDir(this, 559.744f, 300.0f);
+        cLookAtChaseAlgorithm::snap(id);
+        setupInitialCamDir(559.744f, 300.0f);
         update();
     }
 }
@@ -3813,9 +3716,7 @@ INCLUDE_ASM("camera/trigger/cameratriggerfactory", cSPOKEChaseAlgorithm_getDesir
 extern t4Vector t4vect_ZAxis_7FC0 __asm__("t4vect_ZAxis");
 
 // (prototype from their definition at line 4013)
-extern "C" t4Vector cSPOKEChaseAlgorithm_getRiderPosition_7FC0(void* self) __asm__("cSPOKEChaseAlgorithm_getRiderPosition");
 
-int cRider_getMotionState_7FC0(void*) __asm__("cRider_getMotionState__FPv");
 
 // PORT: PS2-only VU0 inline asm (vector *= 1/len).
 static inline void ctDivEq_7FC0(t4Vector& v, float len)
@@ -3856,7 +3757,7 @@ static inline void ctDivEq_7FC0(t4Vector& v, float len)
 t4Vector cSPOKEChaseAlgorithm::getDesiredPosition(const t4Vector& in)
 {
     t4Vector dir;
-    if (cRider_getMotionState_7FC0(Target->Rider) == MS_Handplant)
+    if (Target->Rider->getMotionState() == MS_Handplant)
         dir = Target->getHandplantSplineTangent();
     else
         dir = in;
@@ -3873,7 +3774,7 @@ t4Vector cSPOKEChaseAlgorithm::getDesiredPosition(const t4Vector& in)
     else
         ctDivEq_7FC0(lookDir, len);
     LastLookDir = lookDir;
-    t4Vector desiredPos = Vec4Sub(Vec4Add(cSPOKEChaseAlgorithm_getRiderPosition_7FC0(this),
+    t4Vector desiredPos = Vec4Sub(Vec4Add(getRiderPosition(),
                                           Vec4ScaleOffsettable(&t4vect_ZAxis_7FC0, 30.0f)),
                                   Vec4Scale(lookDir, 250.0f));
     return desiredPos;
@@ -3906,12 +3807,8 @@ struct sCamInfo {
     int f64;                    // 0x64
 };
 
-extern "C" void cLookAtChaseAlgorithm_setupChaseData_8208(void* self, sCamInfo* out, float a, float b, float c, float d,
-                              float e, float f, float g, float h) __asm__("cLookAtChaseAlgorithm_setupChaseData");
 
 
-extern "C" t4Vector f_177FC0_8208(void* self, const t4Vector& v) __asm__("cSPOKEChaseAlgorithm_getDesiredPosition");
-extern "C" t4Vector f_177EF8_8208(void* self) __asm__("cSPOKEChaseAlgorithm_getRiderPosition");
 
 /**
  * Runs one frame of the SPOKE camera: eases the eye toward getDesiredPosition and aims 37 units above the followed
@@ -3924,10 +3821,7 @@ extern "C" t4Vector f_177EF8_8208(void* self) __asm__("cSPOKEChaseAlgorithm_getR
 void cSPOKEChaseAlgorithm::update()
 {
     sCamInfo info;
-    cLookAtChaseAlgorithm_setupChaseData_8208(this, &info, 0.27136135f, 0.9f,
-            0.29420722f,
-                  0.851393f, 0.85f, 0.97f, 0.1f,
-                  0.6f);
+    setupChaseData((cChaseSetup*)&info, 0.27136135f, 0.9f, 0.29420722f, 0.851393f, 0.85f, 0.97f, 0.1f, 0.6f);
     View = 0.7853982f;
     t4Vector scratchVec = Vec4Sub(CamTargetPos, Position);
     float len = Vec4Length(scratchVec);
@@ -3948,10 +3842,10 @@ void cSPOKEChaseAlgorithm::update()
     {
         t4Vector keptEye = Vec4Scale(Position, keepWeight);
         float newWeight = 1.0f - keepWeight;
-        Vec4AddOutCopy(scratchVec, keptEye, Vec4Scale(f_177FC0_8208(this, info.dir), newWeight));
+        Vec4AddOutCopy(scratchVec, keptEye, Vec4Scale(getDesiredPosition(info.dir), newWeight));
         Position = scratchVec;
     }
-    Vec4AddOutCopy(scratchVec, f_177EF8_8208(this), Vec4ScaleOffsettable(&t4vect_ZAxis_8208, 37.0f));
+    Vec4AddOutCopy(scratchVec, getRiderPosition(), Vec4ScaleOffsettable(&t4vect_ZAxis_8208, 37.0f));
     CamTargetPos = scratchVec;
 }
 #endif
@@ -3968,7 +3862,6 @@ INCLUDE_ASM("camera/trigger/cameratriggerfactory", cSPOKEChaseAlgorithm_snap);
 
 extern t4Vector t4vect_ZAxis_83E0 __asm__("t4vect_ZAxis");
 
-extern "C" void cLookAtChaseAlgorithm_snap(void* self, int id);
 
 
 /**
@@ -3991,7 +3884,7 @@ void cSPOKEChaseAlgorithm::snap(int id)
         Position = getDesiredPosition(subject->getVelocity());
         CamTargetPos = Vec4Add(getRiderPosition(),
                                Vec4ScaleOffsettable(&t4vect_ZAxis_83E0, 37.0f));
-        cLookAtChaseAlgorithm_snap(this, id);
+        cLookAtChaseAlgorithm::snap(id);
         setupInitialCamDir(559.744f, 300.0f);
         update();
     }
@@ -4118,8 +4011,6 @@ INCLUDE_ASM("camera/trigger/cameratriggerfactory", cSUPERPIPEChaseAlgorithm_upda
 extern t4Vector t4vect_XAxis;
 
 // The per-frame camera input record (0x70 bytes) that cLookAtChaseAlgorithm_setupChaseData_87E0 (camera/camera) fills from the target.
-extern "C" void cLookAtChaseAlgorithm_setupChaseData_87E0(void* self, sCamInfo* out, float a, float b, float c, float d,
-                              float e, float f, float g, float h) __asm__("cLookAtChaseAlgorithm_setupChaseData");
 
 /**
  * Runs one frame of the SUPERPIPE camera: eye on the pipe's axis, aimed just below the rider, at most 600 away.
@@ -4131,10 +4022,7 @@ extern "C" void cLookAtChaseAlgorithm_setupChaseData_87E0(void* self, sCamInfo* 
 void cSUPERPIPEChaseAlgorithm::update()
 {
     sCamInfo info;
-    cLookAtChaseAlgorithm_setupChaseData_87E0(((char*)this), &info, 0.27136135f, 0.9f,
-            0.29420722f,
-                  0.851393f, 0.85f, 0.97f, 0.1f,
-                  0.6f);
+    setupChaseData((cChaseSetup*)&info, 0.27136135f, 0.9f, 0.29420722f, 0.851393f, 0.85f, 0.97f, 0.1f, 0.6f);
     View = 0.7853982f;
     Position = getIdealPosition();
     CamTargetPos = getIdealTargetPos();
@@ -4152,8 +4040,6 @@ void cSUPERPIPEChaseAlgorithm::update()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", cSUPERPIPEChaseAlgorithm_snap);
 #ifdef SKIP_ASM
-extern "C" void cLookAtChaseAlgorithm_snap(void* self, int id);
-extern "C" void cLookAtChaseAlgorithm_setupInitialCamDir(void* self, float a, float b);
 
 
 extern "C" t4Vector cSUPERPIPEChaseAlgorithm_getIdealPosition(void* self);
@@ -4172,10 +4058,10 @@ extern "C" t4Vector cSUPERPIPEChaseAlgorithm_getIdealTargetPos(void* self);
 void cSUPERPIPEChaseAlgorithm::snap(int id)
 {
     if (id == Target->Rider->getAIIndex()) {
-        *(&Position) = cSUPERPIPEChaseAlgorithm_getIdealPosition(this);
-        *(&CamTargetPos) = cSUPERPIPEChaseAlgorithm_getIdealTargetPos(this);
-        cLookAtChaseAlgorithm_snap(this, id);
-        cLookAtChaseAlgorithm_setupInitialCamDir(this, 559.744f, 300.0f);
+        *(&Position) = getIdealPosition();
+        *(&CamTargetPos) = getIdealTargetPos();
+        cLookAtChaseAlgorithm::snap(id);
+        setupInitialCamDir(559.744f, 300.0f);
         update();
     }
 }
@@ -4264,8 +4150,6 @@ extern "C" void fSinCos(float* s, float* c, float angle);
 
 
 extern t4Vector t4vect_ZAxis;
-extern "C" void cLookAtChaseAlgorithm_setupChaseData(void* self, cChaseSetup* out, float a, float b, float c, float d,
-                              float e, float f, float g, float h);
 
 static inline float wrap_00178BB0(float x)
 {
@@ -4295,10 +4179,7 @@ static inline t4Vector AxisAngle_00178BB0(const t4Vector& axis, float angle)
 void cPOST_RACE_1ChaseAlgorithm::update()
 {
     cChaseSetup info;
-    cLookAtChaseAlgorithm_setupChaseData(((char*)this), &info, 0.27136135f, 0.9f,
-            0.29420722f,
-                  0.851393f, 0.85f, 0.97f, 0.1f,
-                  0.6f);
+    setupChaseData(&info, 0.27136135f, 0.9f, 0.29420722f, 0.851393f, 0.85f, 0.97f, 0.1f, 0.6f);
     (AgeInFrames)++;
     AgeInFrames %= 1100;
     float ang = wrap_00178BB0((float)AgeInFrames * 0.0009090909f * 6.2831855f);
@@ -4325,8 +4206,6 @@ void cPOST_RACE_1ChaseAlgorithm::update()
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", cPOST_RACE_1ChaseAlgorithm_snap);
 #ifdef SKIP_ASM
-extern "C" void cLookAtChaseAlgorithm_snap(void* self, int id);
-extern "C" void cLookAtChaseAlgorithm_setupInitialCamDir(void* self, float a, float b);
 
 /**
  * Snaps the post-race chase camera when @p id is the followed rider's subject id.
@@ -4340,8 +4219,8 @@ void cPOST_RACE_1ChaseAlgorithm::snap(int id)
 {
     if (id == Target->Rider->getAIIndex())
     {
-        cLookAtChaseAlgorithm_snap(this, id);
-        cLookAtChaseAlgorithm_setupInitialCamDir(this, 100.0f, 100.0f);
+        cLookAtChaseAlgorithm::snap(id);
+        setupInitialCamDir(100.0f, 100.0f);
         update();
     }
 }
@@ -4480,10 +4359,6 @@ void func_00179FA8(void* self)
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", cTrackFileMan_testWCBAMStartLocation);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" int cBENewRaceInterface_getLocationType(void* iface, int id);
 
 /**
  * Tells whether a location can be a World Championship backcountry (WC BAM) start location.
@@ -4496,7 +4371,7 @@ extern "C" int cBENewRaceInterface_getLocationType(void* iface, int id);
  */
 bool cTrackFileMan::testWCBAMStartLocation(int id)
 {
-    if (cBENewRaceInterface_getLocationType(cBE_getInterface_Fv(cBE_getBE(), 0), id) == kLOCATIONTYPE_HUB) {
+    if (((cBENewRaceInterface*)cBE::getBE()->getInterface(0))->getLocationType(id) == kLOCATIONTYPE_HUB) {
         return true;
     }
     if (id >= 0xE && id <= 0x10) {
@@ -4561,9 +4436,6 @@ int cTrackFileMan::getPrevWCBAMStartLocation(int i)
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", cTrackFileMan_legalTrackMode);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void* cBE_getBE();
-cBEInterface* cBE_getInterface_A158(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" int cBENewRaceInterface_getLocationType(void* iface, int id);
 
 // PORT: the unit also declares this with a pointer third argument; defined under an asm label with its real type
 /**
@@ -4599,7 +4471,7 @@ bool cTrackFileMan::legalTrackMode(int idx, int kind)
             if (locationId >= 14 && locationId < 17) return true;
             break;
         case kGAMEMODE_FREERIDE:
-            if (!cBENewRaceInterface_getLocationType(cBE_getInterface_A158(cBE_getBE(), 0), locationId)) return true;
+            if (!((cBENewRaceInterface*)cBE::getBE()->getInterface(0))->getLocationType(locationId)) return true;
             break;
         }
     }
@@ -4669,8 +4541,6 @@ INCLUDE_ASM("camera/trigger/cameratriggerfactory", cTrackFileMan_scanTrackIndex)
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 extern "C" void* FILE_loadsizez(const char* name, int* size, int align);
 extern "C" void* MEM_free(void* self);
-// PORT: alias; the unit defines cTrackFileMan_checkLocation later with a typed self (cTrackFileMan*).
-extern "C" int cTrackFileMan_checkLocation_17A378(void* selfp, char* name, char* tag) __asm__("cTrackFileMan_checkLocation");
 extern "C" char* strcpy(char* d, const char* s);
 
 
@@ -4745,7 +4615,7 @@ void cTrackFileMan::scanTrackIndex(const char* file)
         if (stop == start)
             continue;
         cBXString str(start, stop - start);
-        if (cTrackFileMan_checkLocation_17A378(self, str.Str, str.Str)) {
+        if (self->checkLocation(str.Str, str.Str)) {
             strcpy(((&self->LocationInfo[0]))[self->NumLocations].File, str.Str);
             strcpy(((&self->LocationInfo[0]))[self->NumLocations].BigFile, str.Str);
             ((&self->LocationInfo[0]))[self->NumLocations].locationID = 22;
@@ -4769,13 +4639,6 @@ struct sCamName {
 };
 
 extern "C" void* MEM_fill(void* dst, int v, int n);
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_17A638(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" char* cBENewRaceInterface_getLocationFile(void* iface, int id);
-extern "C" int cTrackFileMan_checkLocation1_A638(void* self, int n, void* names, char* tag) __asm__("cTrackFileMan_checkLocation1");
-extern "C" bool cTrackFileMan_testWCBAMStartLocation_A638(void* self,
-        int id) __asm__("cTrackFileMan_testWCBAMStartLocation");
 extern "C" char* strcpy(char* d, const char* s);
 extern char* str_BAM_b[];
 
@@ -4795,21 +4658,21 @@ void cTrackFileMan::scanLocations()
     NumBAMLocations = 0;
     NumWCBAMStartLocations = 0;
     MEM_fill(((&LocationInfo[0])), 0, 35840);
-    void* iface = cBE_getInterface_17A638(cBE_getBE(), 0);
+    cBENewRaceInterface* iface = (cBENewRaceInterface*)cBE::getBE()->getInterface(0);
     for (i = 0; i < 22; i++)
-        names[i].name = cBENewRaceInterface_getLocationFile(iface, i);
-    if (cTrackFileMan_checkLocation1_A638((this), 22, names, (char*)str_BAM_b)) {
+        names[i].name = (char*)iface->getLocationFile(i);
+    if (checkLocation1(22, names, (char*)str_BAM_b)) {
         int j;
         for (j = 0; j < 22 && NumLocations < 0x100; j++) {
             if (names[j].ok) {
                 int* ip = &((&LocationInfo[0]))[0].locationID;
                 int* ap = &((&LocationInfo[0]))[0].bIsBAM;
-                strcpy(((&LocationInfo[0]))[NumLocations].File, cBENewRaceInterface_getLocationFile(iface, j));
+                strcpy(((&LocationInfo[0]))[NumLocations].File, (char*)iface->getLocationFile(j));
                 *(char**)&LocationInfo[NumLocations].BigFile[0] = str_BAM_b[0];
                 ip[NumLocations * 35] = j;
                 ap[NumLocations * 35] = 1;
                 NumBAMLocations++;
-                if (cTrackFileMan_testWCBAMStartLocation_A638((this), ip[NumLocations * 35])) {
+                if (testWCBAMStartLocation(ip[NumLocations * 35])) {
                     (&LocationInfo[0].bIsWCBAMStart)[NumLocations * 35] = 1;
                     NumWCBAMStartLocations++;
                 }

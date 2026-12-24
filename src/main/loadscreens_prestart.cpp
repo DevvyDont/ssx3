@@ -13,6 +13,8 @@
 #include "fe/feinput.h"
 #include "util/locale.h"
 #include "pc_hook.h"
+#include "be/be.h"
+#include "be/beintplayer.h"
 #if !RETAIL_VTABLES
 // Host build: the classes constructed for the new-expressions below; the PS2 build calls the constructors by their
 // C names.
@@ -28,8 +30,6 @@ struct tRGBInit : tRGB {
 //100%
 INCLUDE_ASM("main/loadscreens_prestart", cPreStartScreen_update);
 #ifdef SKIP_ASM
-extern "C" int cPadCache_numButtons(cPadCache* pads, int port);
-extern "C" float* cPadCache_buttonValues(cPadCache* pads, int port);
 extern cPadCache* PadCache;
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 
@@ -63,8 +63,8 @@ void cPreStartScreen::update()
     progressivetimer += 1.0f / 60.0f;
     if (PadCache->NumPadDevices > 0) {
         progressivetimer += 0.15f;
-        if (cPadCache_numButtons(PadCache, 0) >= 11) {
-            if (cPadCache_buttonValues(PadCache, 0)[8] != 0.0f && cPadCache_buttonValues(PadCache, 0)[10] != 0.0f) {
+        if (PadCache->numButtons(0) >= 11) {
+            if (((float*)PadCache->buttonValues(0))[8] != 0.0f && ((float*)PadCache->buttonValues(0))[10] != 0.0f) {
                 nextscreen->progressive = 1;
             }
         }
@@ -75,7 +75,6 @@ void cPreStartScreen::update()
 //100%
 INCLUDE_ASM("main/loadscreens_prestart", cPreStartScreen_render);
 #ifdef SKIP_ASM
-extern "C" void cLoadIndicator_render(void* a);
 
 /**
  * Renders the pre-start screen: clears to black and draws the load indicator once the renderer is ready.
@@ -92,7 +91,7 @@ bool cPreStartScreen::render()
         return false;
     }
     GrMan->SetScreenClearColour(tRGBInit(0.0f, 0.0f, 0.0f));
-    cLoadIndicator_render(SSXApp->LoadIndicator);
+    SSXApp->LoadIndicator->render();
     GrMan->DrawFrame();
     return true;
 }
@@ -179,7 +178,6 @@ void cInitLoadScreen::update()
 //100%
 INCLUDE_ASM("main/loadscreens_prestart", cInitLoadScreen_render);
 #ifdef SKIP_ASM
-extern "C" void cLoadIndicator_render(void* a);
 
 /**
  * Renders the initial load screen: clears to black and draws the load indicator once the renderer is ready.
@@ -195,7 +193,7 @@ bool cInitLoadScreen::render()
         return false;
     }
     GrMan->SetScreenClearColour(tRGBInit(0.0f, 0.0f, 0.0f));
-    cLoadIndicator_render(SSXApp->LoadIndicator);
+    SSXApp->LoadIndicator->render();
     GrMan->DrawFrame();
     return true;
 }
@@ -332,7 +330,6 @@ bool cPreFELoadScreen::loseFocus()
 //100%
 INCLUDE_ASM("main/loadscreens_prestart", cPreGameLoadScreen_render);
 #ifdef SKIP_ASM
-extern "C" void cLoadIndicator_render(void* a);
 
 /**
  * Renders the pre-game load screen: clears to black and draws the load indicator once the renderer is ready.
@@ -348,7 +345,7 @@ bool cPreGameLoadScreen::render()
         return false;
     }
     GrMan->SetScreenClearColour(tRGBInit(0.0f, 0.0f, 0.0f));
-    cLoadIndicator_render(SSXApp->LoadIndicator);
+    SSXApp->LoadIndicator->render();
     GrMan->DrawFrame();
     return true;
 }
@@ -357,7 +354,6 @@ bool cPreGameLoadScreen::render()
 //100%
 INCLUDE_ASM("main/loadscreens_prestart", cPreFELoadScreen_render);
 #ifdef SKIP_ASM
-extern "C" void cLoadIndicator_render(void* a);
 
 /**
  * Renders the pre-front-end load screen: clears to black and draws the load indicator once the renderer is ready.
@@ -374,7 +370,7 @@ bool cPreFELoadScreen::render()
     }
     GrMan->SetScreenClearColour(tRGBInit(0.0f, 0.0f, 0.0f));
     if (!PC_HOOK_HANDLED(fe_preload_2d, this))  // PC: after an online race, pc/ui's results instead (pc/hub)
-        cLoadIndicator_render(SSXApp->LoadIndicator);
+        SSXApp->LoadIndicator->render();
     GrMan->DrawFrame();
     return true;
 }
@@ -491,10 +487,8 @@ INCLUDE_ASM("main/loadscreens_prestart", cStartScreen_load);
 #ifdef SKIP_ASM
 // malloc-like allocation (gcc treats operator new results as unaliased)
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern "C" int cUIEngine_loadFile(void* ui, const char* name);
 extern "C" void* cFEStateMemCard_cFEStateMemCard1(void* p, void* ui);
 extern "C" void* cUIState_cUIState(void* self, void* engine);
-extern "C" void cUIStateStack_push(void* list, void* item);
 extern void* cFEInput_vtbl[];
 extern void* cFEStateProgressive_vtbl[];
 
@@ -514,7 +508,7 @@ void cStartScreen::load()
     GrMan->InitTextures(0x100);
     cUIEngine* ui = new ("UIEngine", 0x100, 0) cUIEngine;
     mpUI = ui;
-    cUIEngine_loadFile(ui, "data/ui/su");
+    ui->loadFile("data/ui/su");
     mpUI->mpLocaleInterface = SSXApp->FELocale;
 #if RETAIL_VTABLES
     cFEInput* input = (cFEInput*)operator new(0x1C, "GLUIInput", 0x100, 0);
@@ -536,7 +530,7 @@ void cStartScreen::load()
 #else
         void* item = new ("cFEStateMemCard", 0, 0) cFEStateMemCard(mpUI);
 #endif /* RETAIL_VTABLES */
-        cUIStateStack_push(&mpUI->mStateStack, item);
+        mpUI->mStateStack.push((cUIState*)item);
     } else if (mode == eStartScreen_Progressive) {
 #if RETAIL_VTABLES
         cUIState* progressiveState = (cUIState*)operator new(72, "cFEStateProgressive", 0, 0);
@@ -545,7 +539,7 @@ void cStartScreen::load()
 #else
         cUIState* progressiveState = new ("cFEStateProgressive", 0, 0) cFEStateProgressive(mpUI);
 #endif /* RETAIL_VTABLES */
-        cUIStateStack_push(&mpUI->mStateStack, progressiveState);
+        mpUI->mStateStack.push(progressiveState);
     }
 }
 #endif
@@ -556,7 +550,6 @@ INCLUDE_ASM("main/loadscreens_prestart", cStartScreen_gainFocus);
 extern int cDepthFog_m_Enable;
 extern int cScreenTint_m_Enable;
 extern int cLightGlow_m_Enable;
-extern "C" void cGraphicsMan_UploadTextures(void* g);
 
 
 // Clearing through a pointer keeps the stores ahead of the reload of GrMan.
@@ -574,7 +567,7 @@ static inline void clear_2C98(int* p)
  */
 void cStartScreen::gainFocus()
 {
-    cGraphicsMan_UploadTextures(GrMan);
+    GrMan->UploadTextures();
     DisplayTicks = 0;
     clear_2C98(&cDepthFog_m_Enable);
     clear_2C98(&cScreenTint_m_Enable);
@@ -603,7 +596,6 @@ bool cStartScreen::loseFocus()
 //100%
 INCLUDE_ASM("main/loadscreens_prestart", cStartScreen_update);
 #ifdef SKIP_ASM
-extern "C" void cUIEngine_update(void*);
 
 /**
  * Updates the start screen: runs the load-screen update (cLoadScreen::update), updates the UI engine (cUIEngine_update
@@ -614,7 +606,7 @@ extern "C" void cUIEngine_update(void*);
 void cStartScreen::update()
 {
     cLoadScreen::update();
-    cUIEngine_update(mpUI);
+    mpUI->update();
     (DisplayTicks)++;
 }
 #endif
@@ -622,7 +614,6 @@ void cStartScreen::update()
 //100%
 INCLUDE_ASM("main/loadscreens_prestart", cStartScreen_purge);
 #ifdef SKIP_ASM
-extern "C" void cGraphicsMan_PurgeTextures(void* world);
 
 /**
  * Purges the start screen: flushes the renderer, destroys the UI engine and purges textures.
@@ -635,14 +626,13 @@ void cStartScreen::purge()
     GrMan->FlushRenderer();
     delete mpUI;
     mpUI = 0;
-    cGraphicsMan_PurgeTextures(GrMan);
+    GrMan->PurgeTextures();
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/loadscreens_prestart", cStartScreen_render);
 #ifdef SKIP_ASM
-extern "C" void cUIEngine_render2D(void* obj);
 
 /**
  * Renders the start screen once the renderer is ready: the UI engine unless the fade covers the screen, then the frame.
@@ -659,7 +649,7 @@ bool cStartScreen::render()
         return false;
     }
     if (!drawFade()) {
-        cUIEngine_render2D(mpUI);
+        mpUI->render2D();
     }
     GrMan->DrawFrame();
     return true;
@@ -669,14 +659,9 @@ bool cStartScreen::render()
 //100%
 INCLUDE_ASM("main/loadscreens_prestart", cGameLoadScreen_load);
 #ifdef SKIP_ASM
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void* cBE_getBE();
 // malloc-like allocation (gcc treats operator new results as unaliased)
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern "C" int cUIEngine_loadFile(void* ui, const char* name);
 extern "C" void* cUIState_cUIState(void* self, void* engine);
-extern "C" void cUIStateStack_push(void* list, void* item);
 // PORT: cGameLoadScreen_loadTexture takes (self) but this caller passes (self, 0).
 extern "C" void cGameLoadScreen_loadTexture_2E20(void* self, int a1) __asm__("cGameLoadScreen_loadTexture");
 extern int gInLodge;
@@ -748,10 +733,10 @@ void cGameLoadScreen::load()
 {
     cPS2GraphicsMan* w = GrMan;
     w->InitTextures(0x100);
-    cBE_getInterface_Fv(cBE_getBE(), 0);
+    cBE::getBE()->getInterface(0);
     cUIEngine* ui = new ("UIEngine", 0x100, 0) cUIEngine;
     mpUI = ui;
-    cUIEngine_loadFile(ui, "data/ui/gl");
+    ui->loadFile("data/ui/gl");
     mpUI->mpFontInterface = SSXApp->Fonts;
     mpUI->mpLocaleInterface = (cUILocaleInterface*)SSXApp->FELocale;
 #if RETAIL_VTABLES
@@ -817,20 +802,15 @@ done:
         cGameLoadScreen_loadTexture_2E20(this, 0);
     }
 #endif /* RETAIL_VTABLES */
-    cUIStateStack_push(&mpUI->mStateStack, item);
+    mpUI->mStateStack.push((cUIState*)item);
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/loadscreens_prestart", cGameLoadScreen_loadTexture);
 #ifdef SKIP_ASM
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void* cBE_getBE();
-int cBENewPlayerInterface_getPlayerCharID(void* self, int idx) __asm__("cBENewPlayerInterface_getPlayerCharID__FPvi");
 #include "bx/bigfile.h"
 void cMemMan_free(void*);
-extern "C" int cBENewRaceInterface_getLocationID(void* self);
 extern "C" char* FILE_loadpackz(const char* name, int flags);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern char* cFELoadScreen_riderNameTable[];
@@ -859,13 +839,13 @@ void cGameLoadScreen::loadTexture()
     char name[0x70];
     if (PC_HOOK_HANDLED(game_load_pictures, this))  // PC: online, pc/ui's loading screen shows its own (pc/hub)
         return;
-    void* plr = cBE_getInterface_Fv(cBE_getBE(), 1);
-    void* fe = cBE_getInterface_Fv(cBE_getBE(), 0);
+    cBENewPlayerInterface* plr = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
+    cBENewRaceInterface* fe = (cBENewRaceInterface*)cBE::getBE()->getInterface(0);
     if (cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_MULTIPLAYER) {
         cBigFile bf("data/ui/charpic.big", 0x100);
         int* slot = (int*)(&mTexID[0]);
         for (int i = 0; i < 2; i++) {
-            sprintf(name, "|%s%s.ssh", cFELoadScreen_riderNameTable[cBENewPlayerInterface_getPlayerCharID(plr, i != 0)],
+            sprintf(name, "|%s%s.ssh", cFELoadScreen_riderNameTable[plr->getPlayerCharID(i != 0)],
                     cFELoadScreen_smallFlatSuffix);
             char* data = FILE_loadpackz(name, 0x3000100);
             *slot = loadTex_3048(data, "CharaPics");
@@ -875,7 +855,7 @@ void cGameLoadScreen::loadTexture()
         }
     } else {
         cBigFile bf("data/ui/courspic.big", 0x100);
-        signed char n = cBENewRaceInterface_getLocationID(fe);
+        signed char n = fe->getLocationID();
         if (n > 16)
             n = 0;
         sprintf(name, "|%s.ssh", str_at_plus_J[n]);
@@ -891,10 +871,7 @@ void cGameLoadScreen::loadTexture()
 INCLUDE_ASM("main/loadscreens_prestart", cGameLoadScreen_gainFocus);
 #ifdef SKIP_ASM
 extern int cDepthFog_m_Enable;
-extern "C" void cGraphicsMan_UploadTextures(void* g);
-extern "C" void cSSXApp_startGameLoad(void* self);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern "C" void cSSXAudio_StartLoadingLoop(void* snd);
 
 
 /**
@@ -906,13 +883,13 @@ extern "C" void cSSXAudio_StartLoadingLoop(void* snd);
  */
 void cGameLoadScreen::gainFocus()
 {
-    cGraphicsMan_UploadTextures(GrMan);
-    cSSXApp_startGameLoad(SSXApp);
+    GrMan->UploadTextures();
+    SSXApp->startGameLoad();
     // Storing through a pointer keeps the store ahead of the reload of GrMan.
     int* fogEnable = &cDepthFog_m_Enable;
     *fogEnable = 0;
     GrMan->SetScreenClearColour(tRGBInit(0.0f, 0.0f, 0.0f));
-    cSSXAudio_StartLoadingLoop(cAudioInterface_bxAudio());
+    cAudioInterface_bxAudio()->StartLoadingLoop();
 }
 #endif
 
@@ -939,9 +916,7 @@ bool cGameLoadScreen::loseFocus()
 //100%
 INCLUDE_ASM("main/loadscreens_prestart", cGameLoadScreen_purge);
 #ifdef SKIP_ASM
-extern "C" void cGraphicsMan_PurgeTextures(void* world);
 extern "C" cSSXAudio* cAudioInterface_bxAudio(void);
-extern "C" void cSSXAudio_StopLoadingLoop(void* self, float v);
 
 /**
  * Purges the game load screen: flushes the renderer, destroys the UI engine, removes its two textures and purges
@@ -963,15 +938,14 @@ void cGameLoadScreen::purge()
             GrMan->RemoveTexture(textureId);
         }
     }
-    cGraphicsMan_PurgeTextures(GrMan);
-    cSSXAudio_StopLoadingLoop(cAudioInterface_bxAudio(), 1.0f);
+    GrMan->PurgeTextures();
+    cAudioInterface_bxAudio()->StopLoadingLoop(1.0f);
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/loadscreens_prestart", cGameLoadScreen_render);
 #ifdef SKIP_ASM
-extern "C" void cUIEngine_render2D(void* obj);
 
 /**
  * Renders the game load screen once the renderer is ready: the UI engine unless the fade covers the screen, then the
@@ -989,7 +963,7 @@ bool cGameLoadScreen::render()
     }
     if (!drawFade()) {
         if (!PC_HOOK_HANDLED(game_load_2d, this))   // PC: online, pc/ui's loading screen instead (pc/hub/hubload.cpp)
-            cUIEngine_render2D(mpUI);
+            mpUI->render2D();
     }
     GrMan->DrawFrame();
     return true;
@@ -999,7 +973,6 @@ bool cGameLoadScreen::render()
 //100%
 INCLUDE_ASM("main/loadscreens_prestart", cGameLoadScreen_update);
 #ifdef SKIP_ASM
-extern "C" void cUIEngine_update(void*);
 
 /**
  * Updates the game load screen: updates the UI engine (cUIEngine_update on +0xC), then runs the load-screen update
@@ -1009,7 +982,7 @@ extern "C" void cUIEngine_update(void*);
  */
 void cGameLoadScreen::update()
 {
-    cUIEngine_update(mpUI);
+    mpUI->update();
     cLoadScreen::update();
 }
 #endif

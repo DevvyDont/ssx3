@@ -3,6 +3,7 @@
 #include "ui/uithing.h"
 #include "ui/uistatestack.h"
 #include "ui/uistate.h"
+#include "ui/uiscreen.h"
 
 //100%
 INCLUDE_ASM("ui/uistate", cUIState_hideObjSafe);
@@ -10,9 +11,7 @@ INCLUDE_ASM("ui/uistate", cUIState_hideObjSafe);
 struct cList;
 struct cListNode;
 cListNode* cList_first(cList*) __asm__("cList_first__FP5cList");
-int cListNode_isSentinel(cListNode*) __asm__("cListNode_isSentinel__FP9cListNode");
 int GetHashValue32(const char*) __asm__("GetHashValue32__FPc");
-extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 
 
 /**
@@ -28,13 +27,13 @@ void cUIState::hideObjSafe(char* name)
     cListNode* n = mScreens.first();
     if (n != 0) {
         do {
-            cUIThing* obj = (cUIThing*)cUIScreen_getObjectByHashName(n, GetHashValue32(name));
+            cUIThing* obj = (cUIThing*)((cUIScreen*)n)->getObjectByHashName(GetHashValue32(name));
             if (((void*)obj) != 0) {
                 obj->setVisible(0);
                 return;
             }
             n = n->mpNext;
-        } while (!cListNode_isSentinel(n));
+        } while (!n->isSentinel());
     }
 }
 #endif
@@ -43,9 +42,7 @@ void cUIState::hideObjSafe(char* name)
 INCLUDE_ASM("ui/uistate", cUIState_showObjSafe);
 #ifdef SKIP_ASM
 struct cListNode;
-int cListNode_isSentinel(cListNode*) __asm__("cListNode_isSentinel__FP9cListNode");
 int GetHashValue32(const char*) __asm__("GetHashValue32__FPc");
-extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 
 
 /**
@@ -61,13 +58,13 @@ void cUIState::showObjSafe(char* name)
     cListNode* n = mScreens.first();
     if (n != 0) {
         do {
-            cUIThing* obj = (cUIThing*)cUIScreen_getObjectByHashName(n, GetHashValue32(name));
+            cUIThing* obj = (cUIThing*)((cUIScreen*)n)->getObjectByHashName(GetHashValue32(name));
             if (((void*)obj) != 0) {
                 obj->setVisible(1);
                 return;
             }
             n = n->mpNext;
-        } while (!cListNode_isSentinel(n));
+        } while (!n->isSentinel());
     }
 }
 #endif
@@ -75,7 +72,6 @@ void cUIState::showObjSafe(char* name)
 //100%
 INCLUDE_ASM("ui/uistate", _$_13cUIStateStack);
 #ifdef SKIP_ASM
-extern "C" void cUIStateStack_destroyStates(void* self);
 extern "C" void cList_destroyList(void*);
 extern "C" void cListNode_destroyListNode(void* self);
 void operator_delete(int*);
@@ -95,17 +91,17 @@ extern "C" void cUIStateStack__cUIStateStack(cUIStateStack* self, int flags) __a
 #if RETAIL_VTABLES
 extern "C" void cUIStateStack__cUIStateStack(cUIStateStack* self, int flags)
 {
-    cUIStateStack_destroyStates(self);
+    self->destroyStates();
     VPTR_OF(cList, &self->mExplicitStack) = cList_vtbl;
-    cList_destroyList((char*)&self->mExplicitStack);
+    self->mExplicitStack.destroyList();
     VPTR_OF(cListNode, &self->mExplicitStack.mEnd) = cListNode_vtbl;
-    cListNode_destroyListNode(&self->mExplicitStack.mEnd);
+    self->mExplicitStack.mEnd.destroyListNode();
     VPTR_OF(cListNode, &self->mExplicitStack.mStart) = cListNode_vtbl;
     cListNode_destroyListNode((char*)&self->mExplicitStack);
     VPTR_OF(cList, &self->mStack) = cList_vtbl;
     cList_destroyList(self);
     VPTR_OF(cListNode, &self->mStack.mEnd) = cListNode_vtbl;
-    cListNode_destroyListNode(&self->mStack.mEnd);
+    self->mStack.mEnd.destroyListNode();
     VPTR_OF(cListNode, &self->mStack.mStart) = cListNode_vtbl;
     cListNode_destroyListNode(self);
     if (flags & 1) {
@@ -157,7 +153,7 @@ bool cUIStateStack::enableState(signed char id)
                 return true;
             }
             state = (cUIState*)state->mpNext;
-        } while (!cListNode_isSentinel(state));
+        } while (!state->isSentinel());
     }
     return false;
 }
@@ -167,7 +163,6 @@ bool cUIStateStack::enableState(signed char id)
 INCLUDE_ASM("ui/uistate", cUIStateStack_checkForState);
 #ifdef SKIP_ASM
 struct cListNode;
-int cListNode_isSentinel(cListNode*) __asm__("cListNode_isSentinel__FP9cListNode");
 
 /**
  * Returns whether a state stack holds a non-explicit state of mode @p id.
@@ -186,7 +181,7 @@ bool cUIStateStack::checkForState(signed char id)
                 return true;
             }
             state = (cUIState*)state->mpNext;
-        } while (!cListNode_isSentinel(state));
+        } while (!state->isSentinel());
     }
     return false;
 }
@@ -209,7 +204,7 @@ void cUIStateStack::render2D()
                 n->onRender2D();
             }
             n = (cUIState*)n->mpNext;
-        } while (!cListNode_isSentinel((cListNode*)n));
+        } while (!n->isSentinel());
     }
     n = (cUIState*)mExplicitStack.first();
     if (((char*)n) != 0) {
@@ -218,7 +213,7 @@ void cUIStateStack::render2D()
                 n->onRender2D();
             }
             n = (cUIState*)n->mpNext;
-        } while (!cListNode_isSentinel((cListNode*)n));
+        } while (!n->isSentinel());
     }
 }
 #endif
@@ -240,10 +235,6 @@ void cUIStateStack::render3D()
 INCLUDE_ASM("ui/uistate", cUIStateStack_updateLoop);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-extern "C" void cUIState_updateScreens(void* self);
-extern "C" void cUIStateStack_setVisibleToChain(void* self, void* st, int a2, int a3);
-extern "C" void cListNode_removeFromList(void* self);
-extern "C" void* cUIStateStack_getCurrentState(void* self);
 
 /**
  * Runs one pass of the UI state life cycle over the enabled states of a state stack's main list.
@@ -268,7 +259,7 @@ int cUIStateStack::updateLoop()
     int any = 0;
     cUIState* n = (cUIState*)cList_first((cList*)this);
     if (n != 0) {
-        while (!cListNode_isSentinel((cListNode*)n)) {
+        while (!n->isSentinel()) {
             cUIState* next = (cUIState*)n->mpNext;
             if ((n->mAttrState >> 5) & 1) {
                 switch ((signed char)n->mAttrBits.mMode) {
@@ -276,11 +267,11 @@ int cUIStateStack::updateLoop()
                     any = 1;
                     n->onCreateScreen();
                     n->mAttrBits.mMode = cUIState::kGAINTRANSITION;
-                    cUIState_updateScreens(n);
+                    n->updateScreens();
                     if (n->mAttrState & 1) {
                         cUIState* parent = n->mpParentState;
                         if (parent != 0) {
-                            cUIStateStack_setVisibleToChain(this, parent, 1, 1);
+                            setVisibleToChain(parent, 1, 1);
                             parent->onPopupEvent(n, cUIState::kONPOPUPCREATE);
                         }
                     }
@@ -289,7 +280,7 @@ int cUIStateStack::updateLoop()
                         n->mAttrBits.mMode = cUIState::kGAINFOCUS;
                     }
                     n->mAttrBits.mFirstTime = 0;
-                    cUIState_updateScreens(n);
+                    n->updateScreens();
                     break;
                 case cUIState::kGAINFOCUS:
                     if ((n->mAttrState >> 4) & 1) {
@@ -298,18 +289,18 @@ int cUIStateStack::updateLoop()
                     }
                     n->onGainFocus(0);
                     n->mAttrBits.mMode = cUIState::kUPDATE;
-                    cUIState_updateScreens(n);
+                    n->updateScreens();
                     break;
                 case cUIState::kUPDATE:
                     n->onUpdate();
-                    cUIState_updateScreens(n);
+                    n->updateScreens();
                     break;
                 case cUIState::kLOSETRANSITION:
                     if (n->onLoseTransition()) {
                         n->mAttrBits.mMode = cUIState::kLOSEFOCUS;
                     }
                     n->mAttrBits.mFirstTime = 1;
-                    cUIState_updateScreens(n);
+                    n->updateScreens();
                     break;
                 case cUIState::kLOSEFOCUS: {
                     int top;
@@ -320,7 +311,7 @@ int cUIStateStack::updateLoop()
                     n->mAttrBits.mMode = cUIState::kNOFOCUS;
                     n->mAttrBits.mEnabled = 0;
                     if ((n->mAttrState >> 7) & 1) {
-                        cListNode_removeFromList(n);
+                        n->removeFromList();
                     }
                     top = n->mAttrState & 1;
                     if (top) {
@@ -341,19 +332,19 @@ int cUIStateStack::updateLoop()
                                 parent->onPopupEvent(n, cUIState::kONPOPUPDESTROY);
                             }
                         } else if (parent != 0) {
-                            cUIStateStack_setVisibleToChain(this, parent, 0, 1);
+                            setVisibleToChain(parent, 0, 1);
                         }
                     }
                     if (n != 0) {
                         if ((n->mAttrState >> 7) & 1) {
-                            cListNode_removeFromList(n);
+                            n->removeFromList();
                             delete n;
                         } else {
                             n->mAttrBits.mVisible = 0;
                         }
                     }
                     if (top == 0 || found != 0) {
-                        if (cUIStateStack_getCurrentState(this) == 0 && !enableState(cUIState::kPENDINGNEXT)) {
+                        if (getCurrentState() == 0 && !enableState(cUIState::kPENDINGNEXT)) {
                             enableState(cUIState::kNOFOCUS);
                         }
                     }
@@ -374,7 +365,6 @@ int cUIStateStack::updateLoop()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ui/uistate", cUIStateStack_update);
 #ifdef SKIP_ASM
-extern "C" void cUIState_updateScreens(void* self);
 
 
 /**
@@ -395,9 +385,9 @@ void cUIStateStack::update()
             if ((((cUIState*)n)->mAttrState >> 5) & 1) {
                 ((cUIState*)n)->onUpdate();
             }
-            cUIState_updateScreens(n);
+            ((cUIState*)n)->updateScreens();
             n = n->mpNext;
-        } while (!cListNode_isSentinel(n));
+        } while (!n->isSentinel());
     }
 }
 #endif

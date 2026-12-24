@@ -56,7 +56,6 @@ struct cNullMenuItem;
 struct cSpaceMenuItem;
 
 void cMenu_cMenu(void*) __asm__("cMenu_cMenu__FPv");
-extern "C" void cMenu_addItem(void *, char*, int);
 extern "C" void cCommandMenuItem_cCommandMenuItem2(char*, int, const char*, int);
 void cNullMenuItem_cNullMenuItem(cNullMenuItem* self, void* label)
     __asm__("cNullMenuItem_cNullMenuItem__FP13cNullMenuItemPv");
@@ -102,12 +101,12 @@ extern "C" char* ChallengeResponseMenu_ChallengeResponseMenu(ChallengeResponseMe
     cSpaceMenuItem_cSpaceMenuItem((cSpaceMenuItem*)item3, (void*)0xE);
     cCommandMenuItem_cCommandMenuItem2(item4, ChallengeResponseMenu::kItem_Accept, "Accept", 0);
     cCommandMenuItem_cCommandMenuItem2(item5, ChallengeResponseMenu::kItem_Decline, "Decline", 0);
-    cMenu_addItem(self, item0, -1);
-    cMenu_addItem(self, item1, -1);
-    cMenu_addItem(self, item2, -1);
-    cMenu_addItem(self, item3, -1);
-    cMenu_addItem(self, item4, -1);
-    cMenu_addItem(self, item5, -1);
+    self->addItem((cMenuItem*)item0, -1);
+    self->addItem((cMenuItem*)item1, -1);
+    self->addItem((cMenuItem*)item2, -1);
+    self->addItem((cMenuItem*)item3, -1);
+    self->addItem((cMenuItem*)item4, -1);
+    self->addItem((cMenuItem*)item5, -1);
     return ((char*)self);
 }
 #else
@@ -159,7 +158,6 @@ AbortMenu::AbortMenu(cDebugLobbyScreen* const& screen) : mScreen(screen), mAbort
 //100%
 INCLUDE_ASM("main/all_in_one_main", DeletePersonaMenu_setpersonas);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem_activate(void* item, int enable);
 
 // Separate inline accessor: its own `i * 0x24` (not CSE'd with the call's address).
 static inline void setPersonaCaption(cCommandMenuItem* item, const char* name)
@@ -185,12 +183,12 @@ void DeletePersonaMenu::setpersonas(LobbyMan *src)
     while (i < src->mNumPersonas - 1) {
         next = i + 1;
         setPersonaCaption(&mPersonaItems[i], (src->mPersonas + next)->Str);
-        cMenuItem_activate(&mPersonaItems[i], 1);
+        mPersonaItems[i].activate(1);
         (mPersonaItems + i)->ID = next;
         i = next;
     }
     while (i < 4) {
-        cMenuItem_activate(&mPersonaItems[i], 0);
+        mPersonaItems[i].activate(0);
         i++;
     }
 }
@@ -202,7 +200,6 @@ INCLUDE_ASM("main/all_in_one_main", PersonaMenu_setpersonas);
 
 
 
-extern "C" void cMenuItem_activate(void* item, int enable);
 extern "C" void DeletePersonaMenu_setpersonas(void* sub, LobbyMan* src);
 
 /**
@@ -224,15 +221,15 @@ void PersonaMenu::setpersonas(LobbyMan* src)
         const char* name = src->mPersonas[i].Str;
         cCommandMenuItem* it = &((&mPersonaItems[0]))[i];
         it->Caption = name;
-        cMenuItem_activate(it, 1);
+        it->activate(1);
         it->ID = i;
     }
     for (; i < 4; i++) {
-        cMenuItem_activate(&((&mPersonaItems[0]))[i], 0);
+        ((&mPersonaItems[0]))[i].activate(0);
     }
-    DeletePersonaMenu_setpersonas(((char*)&mDeletePersonaMenu), src);
-    cMenuItem_activate(((char*)&mDeletePersonaItem), src->mNumPersonas >= 2);
-    cMenuItem_activate(((char*)&mCreatePersonaItem), src->mNumPersonas < 4);
+    mDeletePersonaMenu.setpersonas(src);
+    mDeletePersonaItem.activate(src->mNumPersonas >= 2);
+    mCreatePersonaItem.activate(src->mNumPersonas < 4);
 }
 #endif
 
@@ -241,9 +238,6 @@ INCLUDE_ASM("main/all_in_one_main", LobbyMenu_updaterooms);
 #ifdef SKIP_ASM
 
 
-extern "C" int LobbyMan_getnumrooms(void* src);
-extern "C" void* LobbyMan_getRoomNameAt(void* src, int i);
-extern "C" void cMenuItem_activate(void* item, int enable);
 extern char str_Receiving_Room_List[];
 
 /**
@@ -260,21 +254,21 @@ extern char str_Receiving_Room_List[];
 void LobbyMenu::updaterooms(LobbyMan* src)
 {
     int i = 0;
-    int n = LobbyMan_getnumrooms(src);
+    int n = src->getnumrooms();
     for (; i < n; i++) {
         cCommandMenuItem* it = &((&mRoomItems[0]))[i];
-        it->Caption = (const char*)LobbyMan_getRoomNameAt(src, i);
-        cMenuItem_activate(it, 1);
+        it->Caption = (const char*)src->getRoomNameAt(i);
+        it->activate(1);
         it->ID = i;
     }
     if (i == 0) {
         mRoomItems[0].Caption = str_Receiving_Room_List;
         i = 1;
-        cMenuItem_activate(&((&mRoomItems[0]))[0], 1);
+        ((&mRoomItems[0]))[0].activate(1);
         ((&mRoomItems[0]))[0].ID = -1;
     }
     for (; i < 12; i++) {
-        cMenuItem_activate(&((&mRoomItems[0]))[i], 0);
+        ((&mRoomItems[0]))[i].activate(0);
     }
 }
 #endif
@@ -284,9 +278,6 @@ INCLUDE_ASM("main/all_in_one_main", RoomMenu_updateusers);
 #ifdef SKIP_ASM
 
 
-extern "C" int LobbyMan_getNumUsers(void* src);
-extern "C" void* LobbyMan_getUserName(void* src, int i, int flags);
-extern "C" void cMenuItem_activate(void* item, int enable);
 extern char str_No_users_in_room[];
 
 /**
@@ -303,21 +294,21 @@ extern char str_No_users_in_room[];
 void RoomMenu::updateusers(LobbyMan* src)
 {
     int i = 0;
-    int n = LobbyMan_getNumUsers(src);
+    int n = src->getNumUsers();
     for (; i < n; i++) {
         cCommandMenuItem* it = &((&mUserItems[0]))[i];
-        it->Caption = (const char*)LobbyMan_getUserName(src, i, 0);
-        cMenuItem_activate(it, 1);
+        it->Caption = (const char*)src->getUserName(i, 0);
+        it->activate(1);
         it->ID = i;
     }
     if (i == 0) {
         mUserItems[0].Caption = str_No_users_in_room;
         i = 1;
-        cMenuItem_activate(&((&mUserItems[0]))[0], 1);
+        ((&mUserItems[0]))[0].activate(1);
         ((&mUserItems[0]))[0].ID = kItem_NoUsers;
     }
     for (; i < 24; i++) {
-        cMenuItem_activate(&((&mUserItems[0]))[i], 0);
+        ((&mUserItems[0]))[i].activate(0);
     }
 }
 #endif
@@ -536,7 +527,6 @@ void tFEPrivateMessageVector::insertAux(cPrivateMessage** pos, cPrivateMessage* 
 //100%
 INCLUDE_ASM("main/all_in_one_main", AbortMenu_onCommand);
 #ifdef SKIP_ASM
-extern "C" void cDebugLobbyScreen_abortChallenge(cDebugLobbyScreen* screen);
 
 /**
  * Handles the debug "Abort" menu's command: hands control back to the debug front end via cDebugLobbyScreen_abortChallenge.
@@ -548,7 +538,7 @@ extern "C" void cDebugLobbyScreen_abortChallenge(cDebugLobbyScreen* screen);
  */
 int AbortMenu::onCommand(cMenuItem*, int)
 {
-    cDebugLobbyScreen_abortChallenge(mScreen);
+    mScreen->abortChallenge();
     return 0;
 }
 #endif
@@ -556,8 +546,6 @@ int AbortMenu::onCommand(cMenuItem*, int)
 //100%
 INCLUDE_ASM("main/all_in_one_main", ChallengeResponseMenu_onCommand);
 #ifdef SKIP_ASM
-extern "C" void cDebugLobbyScreen_acceptChallenge(cDebugLobbyScreen* screen);
-extern "C" void cDebugLobbyScreen_declineChallenge(cDebugLobbyScreen* screen);
 
 /**
  * Handles the debug challenge menu's commands: Accept or Decline.
@@ -576,9 +564,9 @@ int ChallengeResponseMenu::onCommand(cMenuItem* item, int)
 
     temp_3 = item->ID;
     if (temp_3 == kItem_Accept) {
-        cDebugLobbyScreen_acceptChallenge(mAcceptScreen);
+        mAcceptScreen->acceptChallenge();
     } else if (temp_3 == kItem_Decline) {
-        cDebugLobbyScreen_declineChallenge(mDeclineScreen);
+        mDeclineScreen->declineChallenge();
     }
     return 0;
 }
@@ -610,7 +598,6 @@ int ChatMenu::onCommand(cMenuItem* item, int)
 INCLUDE_ASM("main/all_in_one_main", RoomMenu_onCommand);
 #ifdef SKIP_ASM
 extern "C" void cDebugLobbyScreen_selectOccupant_BB48(cDebugLobbyScreen* screen, int user) __asm__("cDebugLobbyScreen_selectOccupant");
-extern "C" void cDebugLobbyScreen_openChatMenu_BB48(cDebugLobbyScreen* screen) __asm__("cDebugLobbyScreen_openChatMenu");
 
 /**
  * Handles the debug "Room Occupants" menu's commands.
@@ -626,7 +613,7 @@ int RoomMenu::onCommand(cMenuItem* item, int)
 {
     int itemValue = item->ID;
     if (itemValue == kItem_Chat) {
-        cDebugLobbyScreen_openChatMenu_BB48(mChatScreen);
+        mChatScreen->openChatMenu();
     } else if (itemValue != kItem_NoUsers) {
         cDebugLobbyScreen_selectOccupant_BB48(mSelectUserScreen, itemValue);
     }
@@ -637,7 +624,6 @@ int RoomMenu::onCommand(cMenuItem* item, int)
 //100%
 INCLUDE_ASM("main/all_in_one_main", LobbyMenu_onCommand);
 #ifdef SKIP_ASM
-extern "C" void cDebugLobbyScreen_joinRoom(cDebugLobbyScreen* screen, int room);
 
 /**
  * Handles the debug "Select Room" menu's command: joins the chosen room.
@@ -655,7 +641,7 @@ int LobbyMenu::onCommand(cMenuItem* item, int)
 
     temp_5 = item->ID;
     if (temp_5 >= 0) {
-        cDebugLobbyScreen_joinRoom(mScreen, temp_5);
+        mScreen->joinRoom(temp_5);
     }
     return 0;
 }
@@ -664,7 +650,6 @@ int LobbyMenu::onCommand(cMenuItem* item, int)
 //100%
 INCLUDE_ASM("main/all_in_one_main", PersonaMenu_onCommand);
 #ifdef SKIP_ASM
-extern "C" void cDebugLobbyScreen_selectPersona(cDebugLobbyScreen* screen, int persona);
 
 /**
  * Handles the debug "Select Persona" menu's command: selects the chosen persona.
@@ -678,7 +663,7 @@ extern "C" void cDebugLobbyScreen_selectPersona(cDebugLobbyScreen* screen, int p
  */
 int PersonaMenu::onCommand(cMenuItem* item, int)
 {
-    cDebugLobbyScreen_selectPersona(mScreen, item->ID);
+    mScreen->selectPersona(item->ID);
     return 0;
 }
 #endif
@@ -707,7 +692,6 @@ int CreatePersonaMenu::onCommand(cMenuItem*, int)
 //100%
 INCLUDE_ASM("main/all_in_one_main", DeletePersonaMenu_onCommand);
 #ifdef SKIP_ASM
-extern "C" void cDebugLobbyScreen_deletePersona(cDebugLobbyScreen* screen, int persona);
 
 /**
  * Handles the debug "Delete Persona" menu's command: deletes the chosen persona.
@@ -721,7 +705,7 @@ extern "C" void cDebugLobbyScreen_deletePersona(cDebugLobbyScreen* screen, int p
  */
 int DeletePersonaMenu::onCommand(cMenuItem* item, int)
 {
-    cDebugLobbyScreen_deletePersona(mScreen, item->ID);
+    mScreen->deletePersona(item->ID);
     return 0;
 }
 #endif
@@ -729,8 +713,6 @@ int DeletePersonaMenu::onCommand(cMenuItem* item, int)
 //100%
 INCLUDE_ASM("main/all_in_one_main", AccountDetailsMenu_onCommand);
 #ifdef SKIP_ASM
-extern "C" void cDebugLobbyScreen_createAccount_BC38(cDebugLobbyScreen* screen, char* name, char* password)
-    __asm__("cDebugLobbyScreen_createAccount");
 
 /**
  * Handles the debug "Create Account" menu's command: creates an account with the typed name and password.
@@ -745,7 +727,7 @@ extern "C" void cDebugLobbyScreen_createAccount_BC38(cDebugLobbyScreen* screen, 
  */
 int AccountDetailsMenu::onCommand(cMenuItem*, int)
 {
-    cDebugLobbyScreen_createAccount_BC38(mScreen, (char*)&mLoginNameItem.Text[0], (char*)&mPasswordItem.Text[0]);
+    mScreen->createAccount(&mLoginNameItem.Text[0], &mPasswordItem.Text[0]);
     return 0;
 }
 #endif
@@ -753,8 +735,6 @@ int AccountDetailsMenu::onCommand(cMenuItem*, int)
 //100%
 INCLUDE_ASM("main/all_in_one_main", AccountDetailsMenu_onCommand1);
 #ifdef SKIP_ASM
-extern "C" void cDebugLobbyScreen_login_BC68(cDebugLobbyScreen* screen, char* name, char* password)
-    __asm__("cDebugLobbyScreen_login");
 
 /**
  * Handles the debug "Login" menu's command: logs in with the typed name and password.
@@ -769,7 +749,7 @@ extern "C" void cDebugLobbyScreen_login_BC68(cDebugLobbyScreen* screen, char* na
  */
 int AccountLoginMenu::onCommand(cMenuItem*, int)
 {
-    cDebugLobbyScreen_login_BC68(mScreen, (char*)&mLoginNameItem.Text[0], (char*)&mPasswordItem.Text[0]);
+    mScreen->login(&mLoginNameItem.Text[0], &mPasswordItem.Text[0]);
     return 0;
 }
 #endif
@@ -1361,7 +1341,6 @@ extern "C" void cUILocaleInterface__cUILocaleInterface(cUILocaleInterface* self,
 //100%
 INCLUDE_ASM("main/all_in_one_main", cUILocaleInterface_setDisplayMode);
 #ifdef SKIP_ASM
-extern "C" void cUILocaleInterface_setTextNumCharFlag_CC08(void*, int) __asm__("cUILocaleInterface_setTextNumCharFlag");
 
 /**
  * Sets the locale's display mode (the byte at +0x0) and turns the text-num-char flag on for kDisplayNumChar.
@@ -1377,7 +1356,7 @@ extern "C" void cUILocaleInterface_setTextNumCharFlag_CC08(void*, int) __asm__("
 void cUILocaleInterface::setDisplayMode(signed char mode)
 {
     mDisplayMode = mode;
-    cUILocaleInterface_setTextNumCharFlag_CC08(this, mode == cUILocaleInterface::kDisplayNumChar);
+    setTextNumCharFlag(mode == cUILocaleInterface::kDisplayNumChar);
 }
 #endif
 
@@ -3387,7 +3366,6 @@ int cScreenPopup::isShowing()
 //100%
 INCLUDE_ASM("main/all_in_one_main", cUIStateBuyPopup_cUIStateBuyPopup1);
 #ifdef SKIP_ASM
-extern "C" void cBuyPopupInfo_clear_DC48(void *) __asm__("cBuyPopupInfo_clear");
 
 /**
  * Constructs a buy popup with no engine and no parent (the default constructor).
@@ -3397,7 +3375,7 @@ extern "C" void cBuyPopupInfo_clear_DC48(void *) __asm__("cBuyPopupInfo_clear");
  */
 cUIStateBuyPopup::cUIStateBuyPopup() : cFEState(0, 0)
 {
-    cBuyPopupInfo_clear_DC48((char*)&mInfo);
+    mInfo.clear();
 }
 #endif
 
@@ -4505,7 +4483,6 @@ cFEStateCredits::cFEStateCredits() : cFEState(0)
 //100%
 INCLUDE_ASM("main/all_in_one_main", cFEStateEventSelect_cFEStateEventSelect);
 #ifdef SKIP_ASM
-extern "C" void cUITemplate_MAP_init_E4E8(void *) __asm__("cUITemplate_MAP_init");
 
 /**
  * Constructs the event select state with no engine.
@@ -4515,7 +4492,7 @@ extern "C" void cUITemplate_MAP_init_E4E8(void *) __asm__("cUITemplate_MAP_init"
  */
 cFEStateEventSelect::cFEStateEventSelect() : cFEState(0)
 {
-    cUITemplate_MAP_init_E4E8((char*)&mMap);
+    mMap.init();
 }
 #endif
 
@@ -4964,9 +4941,6 @@ cFEPopupOptionReset::~cFEPopupOptionReset()
 INCLUDE_ASM("main/all_in_one_main", cFEPopupOptionReset_onCreateScreen);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" cUIScreen* cUIEngine_addScreenByHashName_EA20(cUIEngine* engine, void* state, int hashName, int flags)
-    __asm__("cUIEngine_addScreenByHashName");
-extern "C" void cUIScreen_playFrame_EA20(cUIScreen* screen, int frame, int flags) __asm__("cUIScreen_playFrame");
 
 /**
  * Opens the options-reset popup's screen: looks up the screen "111resetopts" and starts it from frame 0.
@@ -4978,10 +4952,10 @@ void cFEPopupOptionReset::onCreateScreen()
 {
     int hashName = GetHashValue32("111resetopts");
     mHashName = hashName;
-    cUIScreen* screen = cUIEngine_addScreenByHashName_EA20(mpEngine, this, hashName, 0);
+    cUIScreen* screen = (cUIScreen*)mpEngine->addScreenByHashName(this, hashName, 0);
     mpScreen = screen;
     if (screen != 0) {
-        cUIScreen_playFrame_EA20(screen, 0, 0);
+        screen->playFrame(0, 0);
     }
 }
 #endif
@@ -5016,7 +4990,6 @@ int cFEPopupOptionReset::onWidgetMenu(cUIMenu* menu, unsigned int key, unsigned 
 INCLUDE_ASM("main/all_in_one_main", cFEPopupOptionReset_onWidgetEvent);
 #ifdef SKIP_ASM
 int GetHashValue32(const char*) __asm__("GetHashValue32__FPc");
-extern "C" void cUIStateStack_pop(cUIStateStack* stack, int count);
 
 /**
  * Handles a button press on the options-reset popup: "yes" accepts, "no" declines, and either closes the popup.
@@ -5035,12 +5008,12 @@ void cFEPopupOptionReset::onWidgetEvent(cUIThing* widget, unsigned int event)
             int yesCheckHash = widget->mHashName;
             if (yesCheckHash == GetHashValue32("yes")) {
                 mAccept = 1;
-                cUIStateStack_pop(&mpEngine->mStateStack, 1);
+                mpEngine->mStateStack.pop(1);
             } else {
                 int noCheckHash = widget->mHashName;
                 if (noCheckHash == GetHashValue32("no")) {
                     mAccept = 0;
-                    cUIStateStack_pop(&mpEngine->mStateStack, 1);
+                    mpEngine->mStateStack.pop(1);
                 }
             }
         }

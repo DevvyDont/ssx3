@@ -7,6 +7,8 @@
 #include "world/patchrecord.h"
 #include "render/ps2bezierman.h"
 #include "render/ps2graphicsman.h"
+#include "render/bxps2deferman.h"
+#include "render/ps2scratchpad.h"
 
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 void* cPS2BezierMan_cPS2BezierMan(void* self);
@@ -119,7 +121,6 @@ void cPS2BezierMan::Purge()
 }
 #endif
 
-extern "C" void* cBezierCache_clearRecords(void*);
 
 //100%
 INCLUDE_ASM("render/bezierman", cPS2BezierMan_Reset__FPv);
@@ -132,7 +133,7 @@ INCLUDE_ASM("render/bezierman", cPS2BezierMan_Reset__FPv);
  */
 void cPS2BezierMan::Reset()
 {
-    cBezierCache_clearRecords(&mPatchCache);
+    mPatchCache.clearRecords();
 }
 #endif
 
@@ -511,14 +512,9 @@ extern sM4_B370 t4mat_Identity_B370 __asm__("t4mat_Identity");
 extern sM4_B370 cPS2BezierMan_shineBaseMatrix;
 extern char* str_at_HP[];
 extern "C" void cPS2GraphicsMan_computeMatrices_B370(void* gm) __asm__("cPS2GraphicsMan_computeMatrices");
-extern "C" void cBezierCache_markPatchesUsed(void* cache, int n, void* list, int lod, int view);
-extern "C" void cBezierCache_markMixedPatchesUsed(void* cache, int n, void* list, int lod, int view);
-extern "C" void cBezierCache_ageRecords(void* cache);
-extern "C" int cBezierCache_cachePatch(void* cache, void* obj, int lod, int view, int normals);
 extern "C" int cPS2DeferManager_Find_B370(void* dm, void* st, int hash) __asm__("cPS2DeferManager_Find");
 extern "C" sBucket_B370* cPS2DeferManager_Find1(void* dm, int state, int key, int hash, int matrix);
 extern "C" int sDrawState_makeSortKey_B370(int state, int key) __asm__("sDrawState_makeSortKey");
-extern "C" void tDeferBucket_appendPacket_B370(void* bucket, int start, int end) __asm__("tDeferBucket_appendPacket");
 
 typedef sM4_B370* (*tGetMat_B370)(void*);
 
@@ -640,12 +636,12 @@ static inline void Render_B370(cPS2BezierMan* self)
     gm->top->f4 = (gm->top->f4 & 0xFFF00FFF) | 0x14000;
     gm->top->f4 = (gm->top->f4 & ~0x7C) | 4;
     gm->top->f4 = (gm->top->f4 & ~0xF80) | 0x400;
-    cBezierCache_markPatchesUsed(&self->mPatchCache, self->mNum4x4Patches, self->m4x4Patches, 0, viewIdx);
-    cBezierCache_markPatchesUsed(&self->mPatchCache, self->mNum6x6Patches, self->m6x6Patches, 1, viewIdx);
-    cBezierCache_markPatchesUsed(&self->mPatchCache, self->mNum8x8Patches, self->m8x8Patches, 2, viewIdx);
-    cBezierCache_markMixedPatchesUsed(&self->mPatchCache, self->mNumMixedPatches, self->mMixedPatches, 2, viewIdx);
+    self->mPatchCache.markPatchesUsed(self->mNum4x4Patches, self->m4x4Patches, 0, viewIdx);
+    self->mPatchCache.markPatchesUsed(self->mNum6x6Patches, self->m6x6Patches, 1, viewIdx);
+    self->mPatchCache.markPatchesUsed(self->mNum8x8Patches, self->m8x8Patches, 2, viewIdx);
+    self->mPatchCache.markMixedPatchesUsed(self->mNumMixedPatches, self->mMixedPatches, 2, viewIdx);
     if (viewIdx == 0) {
-        cBezierCache_ageRecords(&self->mPatchCache);
+        self->mPatchCache.ageRecords();
     }
     gm->top->f0 = (gm->top->f0 & ~0x3C0) | 0x40;
     gm->top->fC &= 0xC0000000;
@@ -656,8 +652,7 @@ static inline void Render_B370(cPS2BezierMan* self)
         tBezierPatchEntry* e = &self->m8x8Patches[i];
         tPatchRecord* obj = (tPatchRecord*)e->mpPatch;
         if (e->mCacheRecord < 0) {
-            e->mCacheRecord = cBezierCache_cachePatch(&self->mPatchCache, obj, 2, viewIdx,
-                                                       (obj->m_iFlags & 0x600000) != 0);
+            e->mCacheRecord = self->mPatchCache.cachePatch(obj, 2, viewIdx, (obj->m_iFlags & 0x600000) != 0);
             if (e->mCacheRecord >= 0) {
                 self->buildVifCachePacket(2, e->mCacheRecord);
             }
@@ -668,8 +663,7 @@ static inline void Render_B370(cPS2BezierMan* self)
         tBezierPatchEntry* e = &self->m6x6Patches[i];
         tPatchRecord* obj = (tPatchRecord*)e->mpPatch;
         if (e->mCacheRecord < 0) {
-            e->mCacheRecord = cBezierCache_cachePatch(&self->mPatchCache, obj, 1, viewIdx,
-                                                       (obj->m_iFlags & 0x600000) != 0);
+            e->mCacheRecord = self->mPatchCache.cachePatch(obj, 1, viewIdx, (obj->m_iFlags & 0x600000) != 0);
             if (e->mCacheRecord >= 0) {
                 self->buildVifCachePacket(1, e->mCacheRecord);
             }
@@ -680,7 +674,7 @@ static inline void Render_B370(cPS2BezierMan* self)
         tBezierPatchEntry* e = &self->m4x4Patches[i];
         tPatchRecord* obj = (tPatchRecord*)e->mpPatch;
         if (e->mCacheRecord < 0) {
-            e->mCacheRecord = cBezierCache_cachePatch(&self->mPatchCache, obj, 0, viewIdx, 0);
+            e->mCacheRecord = self->mPatchCache.cachePatch(obj, 0, viewIdx, 0);
             if (e->mCacheRecord >= 0) {
                 self->buildVifCachePacket(0, e->mCacheRecord);
             }
@@ -693,8 +687,7 @@ static inline void Render_B370(cPS2BezierMan* self)
         tBezierMixedPatchEntry* e = &self->mMixedPatches[i];
         tPatchRecord* obj = (tPatchRecord*)e->mpPatch;
         if (e->mCacheRecord < 0) {
-            e->mCacheRecord = cBezierCache_cachePatch(&self->mPatchCache, obj, 2, viewIdx,
-                                                       (obj->m_iFlags & 0x600000) != 0);
+            e->mCacheRecord = self->mPatchCache.cachePatch(obj, 2, viewIdx, (obj->m_iFlags & 0x600000) != 0);
             if (e->mCacheRecord >= 0) {
                 self->buildVifCachePacket(2, e->mCacheRecord);
             }
@@ -707,7 +700,7 @@ static inline void Render_B370(cPS2BezierMan* self)
         SetTexture_B370(gm, 1, self->mDeferredPatches[0].mTextures[1]);
         gm->top->f0 &= ~0xC;
         gm->top->f0 |= 0x30;
-        sBucket_B370* cur = GetBucket_B370(dm, base, key, matrix);
+        tDeferBucket* cur = (tDeferBucket*)GetBucket_B370(dm, base, key, matrix);
         unsigned int start = *cursor;
         ulong* p = (ulong*)(start | 0x30000000);
         int j;
@@ -717,13 +710,13 @@ static inline void Render_B370(cPS2BezierMan* self)
             if (k2 != key) {
                 unsigned int end = (unsigned int)p & 0x0FFFFFFF;
                 *cursor = end;
-                tDeferBucket_appendPacket_B370(cur, start, end);
+                cur->appendPacket(start, end);
                 *cursor += 0x10;
                 start = *cursor;
                 p = (ulong*)(start | 0x30000000);
                 SetTexture_B370(gm, 0, d->mTextures[0]);
                 SetTexture_B370(gm, 1, d->mTextures[1]);
-                cur = GetBucket_B370(dm, base, k2, matrix);
+                cur = (tDeferBucket*)GetBucket_B370(dm, base, k2, matrix);
                 key = k2;
             }
             p[0] = ((ulong)d->mVifAddr << 32) | 0x50000000;
@@ -738,7 +731,7 @@ static inline void Render_B370(cPS2BezierMan* self)
         }
         unsigned int end = (unsigned int)p & 0x0FFFFFFF;
         *cursor = end;
-        tDeferBucket_appendPacket_B370(cur, start, end);
+        cur->appendPacket(start, end);
         *cursor += 0x10;
     }
     gm->top--;
@@ -1541,7 +1534,6 @@ extern void* SPRMan;
 extern cPS2GraphicsMan* cGraphicsMan_TheGraphicsMan_D690 __asm__("cGraphicsMan_TheGraphicsMan");
 extern char D_1460[];
 extern "C" char* cPS2ScratchPad_claimBuffer(void* self, unsigned int addr, int size, int flags);
-extern "C" unsigned int cPS2ScratchPad_flushBufferTo(void* self, char* end, int arg);
 
 static inline void CopyQuads_D690(char** pp, sQuad_D690* src, int n)
 {
@@ -1603,7 +1595,7 @@ void cPS2BezierMan::addSnowSparklePass(void* obj, tBezierPatchEntry* patch, unsi
     ((int64_t*)packetCursor)[0] = (int64_t)(((unsigned int)D_1460 >> 3) | 0x14000000) << 32;
     ((int64_t*)packetCursor)[1] = (int64_t)0x11000000 << 32;
     packetCursor += 0x10;
-    unsigned int next = cPS2ScratchPad_flushBufferTo(SPRMan, packetCursor, 4);
+    unsigned int next = ((cPS2ScratchPad*)SPRMan)->flushBufferTo(packetCursor, 4);
     *handle = next;
     sRing_D690* ring = ((sRing_D690*)gfx->mpDeferMan);
     sDrawState* rs = (gfx->m_pCurrentDrawState);
@@ -1626,7 +1618,6 @@ INCLUDE_ASM("render/bezierman", cPS2BezierMan_drawSnowSparkles);
 #ifdef SKIP_ASM
 extern int cRenderToggles_m_DisableSparkles;
 extern cPS2GraphicsMan* cGraphicsMan_TheGraphicsMan_D968 __asm__("cGraphicsMan_TheGraphicsMan");
-extern "C" void cPS2GraphicsMan_computeMatrices(cPS2GraphicsMan* ctx);
 extern "C" void* scratchpad_loadSpareArea(void* obj, int a1, int a2);
 
 /**
@@ -1657,7 +1648,7 @@ void cPS2BezierMan::drawSnowSparkles(unsigned int* packetHandle)
     ctx->m_pCurrentDrawState->m_bitGroups[1] = (((int)ctx->m_pCurrentDrawState->m_bitGroups[1]) & 0xFFF00FFF) | 0x5C000;
     ctx->m_pCurrentDrawState->m_bitGroups[1] = (((int)ctx->m_pCurrentDrawState->m_bitGroups[1]) & 0xFFBFFFFF) | 0x400000;
     if (ctx->mMatricesValid == 0) {
-        cPS2GraphicsMan_computeMatrices(ctx);
+        ctx->computeMatrices();
     }
     ctx->m_pCurrentDrawState->m_bitGroups[0] = (((int)ctx->m_pCurrentDrawState->m_bitGroups[0]) & ~0x3C0) | 0x100;
     ctx->m_pCurrentDrawState->m_bitGroups[3] = ((int)ctx->m_pCurrentDrawState->m_bitGroups[3]) & 0xC0000000;

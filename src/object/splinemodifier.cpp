@@ -27,7 +27,6 @@
 INCLUDE_ASM("object/splinemodifier", cSplineModifier_cSplineModifier);
 #ifdef SKIP_ASM
 extern t4Vector t4vect_Zero;
-extern "C" void cSpline_readFromReplayFrame(cSpline* self, cBxReplayFrame* stream);
 
 /**
  * Rebuilds a spline modifier from a replay frame: reads its 0x50-byte state and its spline, then resets the
@@ -47,7 +46,7 @@ cSplineModifier::cSplineModifier(cBxReplayFrame* stream)
     Spline.SegIndex = 0;
     Spline.Length = 0;
     stream->read((char*)&BoundBox, 80);
-    cSpline_readFromReplayFrame(follower, stream);
+    follower->readFromReplayFrame(stream);
     *(&Dir) = t4vect_Zero;
     *(&DDir) = t4vect_Zero;
     RootTransformDirty = true;
@@ -153,7 +152,6 @@ INCLUDE_ASM("object/splinemodifier", cSplineModifier_updateRootTransform);
 
 extern "C" float func_0031C228(float);
 extern "C" void fSinCos(float* s, float* c, float angle);
-extern "C" void cSpline_getPos(void* follow, float t, void* pos, void* vel, void* acc);
 
 
 
@@ -195,7 +193,7 @@ void cSplineModifier::updateRootTransform()
     float rx = 0.0f;
     float ry = 0.0f;
     float rz = 0.0f;
-    cSpline_getPos(((char*)&Spline), OffsetDistance, &Pos, &Dir, &DDir);
+    Spline.getPos(OffsetDistance, &Pos, &Dir, &DDir);
     X2 = Dir.x * Dir.x;
     Y2 = Dir.y * Dir.y;
     t4Vector n = Vec4Normalize(Dir);
@@ -369,7 +367,6 @@ void cSplineModifier::signal(int msg, float value)
 //100%
 INCLUDE_ASM("object/splinemodifier", cSplineModifier_writeToReplayFrame);
 #ifdef SKIP_ASM
-extern "C" void cSpline_writeToReplayFrame(cSpline* self, cBxReplayFrame* stream);
 
 /**
  * Writes a spline modifier to a replay frame: its 0x50-byte state (+0x10), then its spline (+0xD8).
@@ -379,7 +376,7 @@ extern "C" void cSpline_writeToReplayFrame(cSpline* self, cBxReplayFrame* stream
 void cSplineModifier::writeToReplayFrame(cBxReplayFrame* stream)
 {
     stream->write((char*)&BoundBox, 80);
-    cSpline_writeToReplayFrame(&Spline, stream);
+    Spline.writeToReplayFrame(stream);
 }
 #endif
 
@@ -390,7 +387,6 @@ INCLUDE_ASM("object/splinemodifier", cMultiSplineModifier_cMultiSplineModifier);
 struct tARGBInit : tARGB {
     tARGBInit(float a, float r, float g, float b) { A = a; R = r; G = g; B = b; }
 };
-extern "C" void cSpline_init(void* ref, int id);
 extern "C" void cMultiSplineModifier_setSpeed(cMultiSplineModifier* self, float v);
 extern "C" void cMultiSplineModifier_allocInstances(cMultiSplineModifier* self);
 extern "C" void cMultiSplineModifier_allocNodes(cMultiSplineModifier* self);
@@ -422,7 +418,7 @@ cMultiSplineModifier::cMultiSplineModifier(tAddMultiSplineData* desc, tInstanceR
     NumModels = desc->NumModels;
     OrientType = desc->Orient;
     HeadTweak = deg2rad(desc->Heading);
-    cSpline_init(&Spline, (int)desc->SplineId);
+    Spline.init((int)desc->SplineId);
     setSpeed(desc->Speed);
     if (desc->Speed >= 0.0f) {
         OffsetDistance = 0.0f;
@@ -475,7 +471,7 @@ cMultiSplineModifier::cMultiSplineModifier(cBxReplayFrame* stream)
     Spline.SegIndex = 0;
     Spline.Length = 0;
     stream->read((char*)&NumModels, 52);
-    cSpline_readFromReplayFrame(follower, stream);
+    follower->readFromReplayFrame(stream);
     Instance = stream->readReplayInstance();
     allocNodes();
     unsigned int id = 0xFFFFFFFF;
@@ -658,7 +654,7 @@ INCLUDE_ASM("object/splinemodifier", cMultiSplineModifier_updateRootTransform__F
  */
 void cMultiSplineModifier::updateRootTransform()
 {
-    ((cMultiSplineModifier*)this)->updateNodes();
+    this->updateNodes();
 }
 #endif
 
@@ -675,7 +671,6 @@ struct sSmCell { int level; int x, y, z; };
 
 extern "C" void nash_Nash_findkey(void* out, const void* box);
 
-extern "C" void nash_Octant_addnode(void* root, int idx, void* item, const void* target);
 
 // An overlap-octree node: 2x2x2 children and three item lists.
 struct sSmNode {
@@ -736,7 +731,6 @@ struct sSub_A5F8 {
 };
 
 
-extern "C" void cInstanceNode_getBoundBoxInfo(void* self, void* box, float* radius);
 extern "C" void* cObjectInterface_getNash();
 
 static inline t4Vector instPos_A5F8(cMultiSplineModifier* self, int i)
@@ -749,7 +743,7 @@ static inline void insert_A5F8(char* w, void* item, const void* box)
 {
     sSmCell c;
     nash_Nash_findkey(&c, box);
-    nash_Octant_addnode(findRoot(w, c.x, c.y, c.z), 0, item, &c);
+    ((nash_Octant*)findRoot(w, c.x, c.y, c.z))->addnode(0, (nash_Node*)item, (nash_CellKey*)&c);
 }
 
 /**
@@ -764,7 +758,7 @@ void cMultiSplineModifier::setupOverlapSystem()
 {
     cMultiSplineModifier* self = this;
     char bound[0x20];
-    cInstanceNode_getBoundBoxInfo((char*)self->Instance->m_pActiveNode, bound, &(*(sSub_A5F8*)&self->NumModels).radius);
+    self->Instance->m_pActiveNode->getBoundBoxInfo((tBoundBox*)bound, &(*(sSub_A5F8*)&self->NumModels).radius);
     sSub_A5F8* sub = (sSub_A5F8*)&self->NumModels;
     for (int i = 1; i < (*(sSub_A5F8*)&self->NumModels).count; i++) {
         t4Vector ext;
@@ -794,8 +788,6 @@ extern "C" void* cObjectInterface_getNash();
 
 
 extern "C" void nash_Nash_findkey_A780(nash_CellKey* out, void* box) __asm__("nash_Nash_findkey");
-extern "C" void nash_Cell_remnode_A780(nash_Cell* oct, int type, void* node, nash_CellKey* key,
-                                   nash_Octant* cell) __asm__("nash_Cell_remnode");
 
 static inline int octEmpty_A780(nash_Cell* o)
 {
@@ -839,7 +831,7 @@ void cMultiSplineModifier::restoreOverlapSystem()
         nash_Octant* cellXY = key.y < 0 ? cellX + 2 : cellX;
         nash_Octant* cellXYZ = key.z < 0 ? cellXY + 1 : cellXY;
         nash_Octant* octant = cellXYZ;
-        nash_Cell_remnode_A780(octant->rootcell, 0, node, &key, octant);
+        octant->rootcell->remnode(0, (nash_Node*)node, &key, (const nash_CellKey*)octant);
         if (octEmpty_A780(octant->rootcell)) {
             operator_delete((int*)octant->rootcell);
             octant->rootcell = 0;
@@ -1211,7 +1203,7 @@ void* cMultiSplineModifier::updateNodes()
         float rx = 0.0f;
         float ry = rx;
         float rz = rx;
-        cSpline_getPos((char*)&self->Spline, offsets[i], &pt->Pos, &pt->Dir, &pt->DDir);
+        self->Spline.getPos(offsets[i], &pt->Pos, &pt->Dir, &pt->DDir);
         pt->X2 = pt->Dir.x * pt->Dir.x;
         pt->Y2 = pt->Dir.y * pt->Dir.y;
         if (self->OrientType == kSplineOrient_Heading || self->OrientType == kSplineOrient_HeadingPitch) {
@@ -1322,7 +1314,6 @@ INCLUDE_ASM("object/splinemodifier", cMultiSplineModifier_render);
 typedef sVEntry<int(void*, t4Vector*, t4Vector*, const t4Matrix&)> tClipBoundBoxSlot;
 
 
-extern "C" void cSpline_draw(void* a, void* b);
 
 /**
  * Draws every instance copy but the first that passes the view test, then the spline path when DrawPath is
@@ -1362,7 +1353,7 @@ void cMultiSplineModifier::render()
         }
     }
     if (DrawPath != 0) {
-        cSpline_draw(&Spline, &Colour);
+        Spline.draw(&Colour);
     }
 }
 #endif
@@ -1383,7 +1374,7 @@ INCLUDE_ASM("object/splinemodifier", cMultiSplineModifier_writeToReplayFrame);
 void cMultiSplineModifier::writeToReplayFrame(cBxReplayFrame* stream)
 {
     stream->write((const char*)&NumModels, 52);
-    cSpline_writeToReplayFrame(&Spline, stream);
+    Spline.writeToReplayFrame(stream);
     stream->writeReplayInstance((const tInstanceRecord*)Instance);
     for (int i = 0; i < NumModels; i++) {
         stream->write((const char*)&NodeInst[i]->m_RID, 4);
@@ -1465,10 +1456,7 @@ void operator_delete(int*);
 extern "C" void* cObjectInterface_getNash();
 extern "C" void* cObjectInterface_getWorld();
 extern "C" void nash_Nash_findkey(void* out, const void* box);
-extern "C" void nash_Cell_remnode(void* node, int idx, void* item, const void* target, const void* cur);
-extern "C" void nash_Octant_addnode(void* root, int idx, void* item, const void* target);
 extern char cRailModifier_vtbl[];
-extern "C" void cRailModifier_buildXform(void* self);
 extern "C" void cRailModifier_updateBoundBox(cRailModifier* self);
 
 struct sSmCell_B708 {
@@ -1509,7 +1497,7 @@ static inline void remove_B708(char* w, void* item, const tBoundBox* box)
     sSmCell_B708 c;
     nash_Nash_findkey(&c, box);
     sSmRoot_B708* r = findRoot_B708(w, c.x, c.y, c.z);
-    nash_Cell_remnode(r->node, 2, item, &c, &r->cell);
+    ((nash_Cell*)r->node)->remnode(2, (nash_Node*)item, (const nash_CellKey*)&c, (const nash_CellKey*)&r->cell);
     if (r->node->empty()) {
         operator_delete((int*)r->node);
         r->node = 0;
@@ -1520,7 +1508,7 @@ static inline void insert_B708(char* w, void* item, const tBoundBox* box)
 {
     sSmCell_B708 c;
     nash_Nash_findkey(&c, box);
-    nash_Octant_addnode(findRoot_B708(w, c.x, c.y, c.z), 2, item, &c);
+    ((nash_Octant*)findRoot_B708(w, c.x, c.y, c.z))->addnode(2, (nash_Node*)item, (nash_CellKey*)&c);
 }
 
 static inline tSplineRecord* toTrack_B708(unsigned int p)
@@ -1612,7 +1600,7 @@ extern "C" char* cRailModifier_cRailModifier(cRailModifier* self, tAddRailData* 
         Vec4SubInPlaceNoClobber((*(&(((&self->BoundBox)))->MinPoint)), margin);
         Vec4AddInPlaceNoClobber((*(&(((&self->BoundBox)))->MaxPoint)), margin);
     }
-    cRailModifier_buildXform(((char*)self));
+    self->buildXform();
     self->updateBoundBox();
     insert_B708((char*)cObjectInterface_getNash(), self->Node, box);
     tSplineRecord* track = splineRecord_B708(self->SplineId);
@@ -1755,10 +1743,7 @@ struct sSmWorld_BA88 {
 
 extern "C" void* cObjectInterface_getWorld();
 extern "C" void nash_Nash_findkey(void* out, const void* box);
-extern "C" void nash_Cell_remnode(void* node, int idx, void* item, const void* target, const void* cur);
-extern "C" void nash_Octant_addnode(void* root, int idx, void* item, const void* target);
 extern char cRailModifier_vtbl[];
-extern "C" void cRailModifier_buildXform(void* self);
 
 static inline sSmRoot_BA88* findRoot_BA88(char* w, const sSmCell_BA88& c)
 {
@@ -1775,7 +1760,7 @@ static inline void remove_BA88(char* w, void* item, const sSmBox_BA88* box)
     sSmCell_BA88 c;
     nash_Nash_findkey(&c, box);
     sSmRoot_BA88* r = findRoot_BA88(w, c);
-    nash_Cell_remnode(r->node, 2, item, &c, &r->cell);
+    ((nash_Cell*)r->node)->remnode(2, (nash_Node*)item, (const nash_CellKey*)&c, (const nash_CellKey*)&r->cell);
     if (r->node->empty()) {
         operator_delete((int*)r->node);
         r->node = 0;
@@ -1786,7 +1771,7 @@ static inline void insert_BA88(char* w, void* item, const sSmBox_BA88* box)
 {
     sSmCell_BA88 c;
     nash_Nash_findkey(&c, box);
-    nash_Octant_addnode(findRoot_BA88(w, c), 2, item, &c);
+    ((nash_Octant*)findRoot_BA88(w, c))->addnode(2, (nash_Node*)item, (nash_CellKey*)&c);
 }
 
 static inline sSmTrack_BA88* toTrack_BA88(unsigned int p)
@@ -1836,7 +1821,7 @@ char* cRailModifier::cRailModifier1(cBxReplayFrame* src)
     Prev = 0;
     src->read((char*)&BoundBox, 0x30);
     Instance = src->readReplayInstance();
-    cRailModifier_buildXform(((char*)this));
+    buildXform();
     insert_BA88((char*)cObjectInterface_getNash(), Node, (sSmBox_BA88*)(&BoundBox));
     sSmTrack_BA88* track = ((sSmRef_BA88*)(&SplineId))->get();
     sSmSeg_BA88* seg = track->first;
@@ -1951,8 +1936,6 @@ struct sSmWorld_BD70 {
 
 extern "C" void* cObjectInterface_getWorld();
 extern "C" void nash_Nash_findkey(void* out, const void* box);
-extern "C" void nash_Cell_remnode(void* node, int idx, void* item, const void* target, const void* cur);
-extern "C" void nash_Octant_addnode(void* root, int idx, void* item, const void* target);
 extern char cRailModifier_vtbl[];
 extern char cRailLink_vtbl[];
 
@@ -1971,7 +1954,7 @@ static inline void remove_BD70(char* w, void* item, const sSmBox_BD70* box)
     sSmCell_BD70 c;
     nash_Nash_findkey(&c, box);
     sSmRoot_BD70* r = findRoot_BD70(w, c);
-    nash_Cell_remnode(r->node, 2, item, &c, &r->cell);
+    ((nash_Cell*)r->node)->remnode(2, (nash_Node*)item, (const nash_CellKey*)&c, (const nash_CellKey*)&r->cell);
     if (r->node->empty()) {
         operator_delete((int*)r->node);
         r->node = 0;
@@ -1982,7 +1965,7 @@ static inline void insert_BD70(char* w, void* item, const sSmBox_BD70* box)
 {
     sSmCell_BD70 c;
     nash_Nash_findkey(&c, box);
-    nash_Octant_addnode(findRoot_BD70(w, c), 2, item, &c);
+    ((nash_Octant*)findRoot_BD70(w, c))->addnode(2, (nash_Node*)item, (nash_CellKey*)&c);
 }
 
 static inline sSmTrack_BD70* toTrack_BD70(unsigned int p)
@@ -2049,7 +2032,7 @@ extern "C" void cRailModifier__cRailModifier(cRailModifier* self, int flags)
         seg = seg->next;
     }
     VPTR_OF(cRailLink, self) = (void**)cRailLink_vtbl;
-    cRailLink_unlink((sSplineLink*)self);
+    self->unlink();
     if (flags & 1) {
         operator_delete((int*)self);
     }

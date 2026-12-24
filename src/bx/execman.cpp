@@ -4,6 +4,7 @@
 #include "input/input.h"
 #include "input/inputmap.h"
 #include "bx/appman.h"
+#include "input/inputpad.h"
 
 
 extern void* cExecutionMan_vtbl[16];
@@ -431,7 +432,6 @@ extern "C" int memlog2(int x)
 //100%
 INCLUDE_ASM("bx/execman", cInput_getValue);
 #ifdef SKIP_ASM
-extern "C" float cInputMap_getValue(cInputMap* map, cInputPad* pad, int state);
 
 /**
  * Reads the analogue value of one input state from the input's map and pad.
@@ -443,7 +443,7 @@ extern "C" float cInputMap_getValue(cInputMap* map, cInputPad* pad, int state);
  */
 float cInput::getValue(int state)
 {
-    return cInputMap_getValue(Map, Pad, state);
+    return Map->getValue(Pad, state);
 }
 #endif
 

@@ -4,6 +4,8 @@
 #include "camera/race/racecontroller.h"
 #include "camera/cameraalgolist.h"
 #include "camera/cameraalgorithms.h"
+#include "camera/camera.h"
+#include "visualfx/splashfx.h"
 //100%
 INCLUDE_ASM("camera/cameracontroller", cCameraController_cCameraController);
 #ifdef SKIP_ASM
@@ -47,8 +49,6 @@ cCameraController::~cCameraController()
 //100%
 INCLUDE_ASM("camera/cameracontroller", cCameraController_snap);
 #ifdef SKIP_ASM
-void* cCamera_snapResultAlgorithm(void* self) __asm__("cCamera_snapResultAlgorithm__FPv");
-extern "C" void cSplashManager_CameraSnapped(void* p);
 
 // PORT: the unit declares cCameraController_snap(void* self), but the body takes a
 // second argument (callers pass it in $5); the real body is bound by asm label.
@@ -68,8 +68,8 @@ void cCameraController::snap(int subjectID)
     {
         n->Algorithm->snap(subjectID);
     }
-    cCamera_snapResultAlgorithm(Camera);
-    cSplashManager_CameraSnapped(Camera);
+    Camera->snapResultAlgorithm();
+    cSplashManager::CameraSnapped(Camera);
 }
 #endif
 
@@ -82,8 +82,6 @@ struct sCamCtrlNodeB {
     sCamCtrlNodeB* next; // 0x14
 };
 
-void* cCamera_snapResultAlgorithm(void* self) __asm__("cCamera_snapResultAlgorithm__FPv");
-extern "C" void cSplashManager_CameraSnapped(void* p);
 
 /**
  * Snaps every camera algorithm in the controller's list to its current subject, then snaps the result algorithm.
@@ -98,8 +96,8 @@ void cCameraController::snapCurrent()
         cCameraAlgorithm* obj = (cCameraAlgorithm*)n->obj;
         obj->snapCurrent();
     }
-    cCamera_snapResultAlgorithm(Camera);
-    cSplashManager_CameraSnapped(Camera);
+    Camera->snapResultAlgorithm();
+    cSplashManager::CameraSnapped(Camera);
 }
 #endif
 
@@ -215,7 +213,6 @@ void cManualCameraController::snapCurrent()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("camera/cameracontroller", cManualCameraController_addAlgorithm);
 #ifdef SKIP_ASM
-extern "C" void cCameraAlgoList_insert(cCameraAlgoList* list, cCameraAlgorithm* algo, int owned, float w);
 
 /**
  * Makes an algorithm the manual controller's only one: clears the list, then inserts it with a full blend.
@@ -228,7 +225,7 @@ extern "C" void cCameraAlgoList_insert(cCameraAlgoList* list, cCameraAlgorithm* 
 void cManualCameraController::addAlgorithm(cCameraAlgorithm* algo, int deleteAlgorithmOnDestruction)
 {
     clearAlgorithms();
-    cCameraAlgoList_insert(AlgorithmList, algo, deleteAlgorithmOnDestruction, 1.0f);
+    AlgorithmList->insert(algo, deleteAlgorithmOnDestruction, 1.0f);
 }
 #endif
 

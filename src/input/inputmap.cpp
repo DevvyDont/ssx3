@@ -109,7 +109,6 @@ void cMemMan_free(void* p);
 extern "C" void MEM_copy(void* dst, void* src, int size);
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern "C" int cInputMapParser_compileStatement(void* parser, char* src, tInputOpCode* dst, int room, int a4);
 
 /**
  * Compiles one named statement of the loaded map file into the map's op-code buffer.
@@ -136,8 +135,7 @@ void cInputMap::compileMap(int idx, char* src)
         OpCodeLen = newCap;
     }
     MapOffset[idx] = OpCodeTop;
-    OpCodeTop += cInputMapParser_compileStatement(Parser, src, &OpCodeBuf[OpCodeTop],
-                                                       OpCodeLen - OpCodeTop, 5);
+    OpCodeTop += Parser->compileStatement(src, (int*)&OpCodeBuf[OpCodeTop], OpCodeLen - OpCodeTop, 5);
 }
 #endif
 
@@ -175,7 +173,6 @@ void cInputMap::purgeMapFile()
 //100%
 INCLUDE_ASM("input/inputmap", cInputMap_getValue);
 #ifdef SKIP_ASM
-extern "C" float cInputExec_execute(void* parser, void* a1, void* a2);
 
 /**
  * Evaluates one compiled map statement against a controller pad and returns its value.
@@ -189,14 +186,13 @@ extern "C" float cInputExec_execute(void* parser, void* a1, void* a2);
 float cInputMap::getValue(cInputPad* inputPad, int id)
 {
     cInputExec parser;
-    return cInputExec_execute(&parser, inputPad, &OpCodeBuf[MapOffset[id]]);
+    return parser.execute(inputPad, &OpCodeBuf[MapOffset[id]]);
 }
 #endif
 
 //100%
 INCLUDE_ASM("input/inputmap", cInputMap_getValue1);
 #ifdef SKIP_ASM
-extern "C" float cInputExec_execute(void* parser, void* a1, void* a2);
 
 
 /**
@@ -233,14 +229,13 @@ float cInputMap::getValue1(cInputPad* inputPad, int stateId, int modifier, float
     parser.Config[6] = config5;
     parser.Config[7] = config6;
     parser.Config[8] = config7;
-    return cInputExec_execute(&parser, inputPad, &OpCodeBuf[MapOffset[stateId]]);
+    return parser.execute(inputPad, &OpCodeBuf[MapOffset[stateId]]);
 }
 #endif
 
 //100%
 INCLUDE_ASM("input/inputmap", cInputMap_getState);
 #ifdef SKIP_ASM
-extern "C" float cInputExec_execute(void* parser, void* a1, void* a2);
 
 /**
  * Evaluates one compiled map statement against a controller pad and tells whether it is nonzero.
@@ -254,14 +249,13 @@ extern "C" float cInputExec_execute(void* parser, void* a1, void* a2);
 bool cInputMap::getState(cInputPad* inputPad, int id)
 {
     cInputExec parser;
-    return cInputExec_execute(&parser, inputPad, &OpCodeBuf[MapOffset[id]]) != 0.0f;
+    return parser.execute(inputPad, &OpCodeBuf[MapOffset[id]]) != 0.0f;
 }
 #endif
 
 //100%
 INCLUDE_ASM("input/inputmap", cInputMap_getState1);
 #ifdef SKIP_ASM
-extern "C" float cInputExec_execute(void* parser, void* a1, void* a2);
 
 
 /**
@@ -298,7 +292,7 @@ bool cInputMap::getState1(cInputPad* inputPad, int stateId, int modifier, float 
     parser.Config[6] = config5;
     parser.Config[7] = config6;
     parser.Config[8] = config7;
-    return cInputExec_execute(&parser, inputPad, &OpCodeBuf[MapOffset[stateId]]) != 0.0f;
+    return parser.execute(inputPad, &OpCodeBuf[MapOffset[stateId]]) != 0.0f;
 }
 #endif
 
@@ -370,7 +364,6 @@ void cInputPad::update(int n, float* vals)
 INCLUDE_ASM("input/inputmap", __15cInputMapParserPvT1);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void cInputMapParser_parseFile(void* self);
 
 
 /**
@@ -404,7 +397,7 @@ cInputMapParser::cInputMapParser(void* file, void* length)
         self->ParseNodes[j - 1].Operand1 = &self->ParseNodes[j]; // the free-list link
     }
     self->ParseNodes[0x7FF].Operand1 = 0;
-    cInputMapParser_parseFile(self);
+    self->parseFile();
 }
 #endif
 
@@ -436,7 +429,6 @@ void cInputMapParser::error(const char* fmt, ...)
 //100%
 INCLUDE_ASM("input/inputmap", cInputMapParser_skipPastSemicolon);
 #ifdef SKIP_ASM
-extern "C" void cInputMapParser_readToken(void* self);
 
 /**
  * Skips the rest of a malformed input-map statement, up to and including its semicolon.
@@ -447,9 +439,9 @@ extern "C" void cInputMapParser_readToken(void* self);
 void cInputMapParser::skipPastSemicolon()
 {
     while (CurrentToken != kTokenSemicolon && CurrentToken != kTokenEOF) {
-        cInputMapParser_readToken(this);
+        readToken();
     }
-    cInputMapParser_readToken(this);
+    readToken();
 }
 #endif
 

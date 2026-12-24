@@ -80,18 +80,9 @@ extern "C" int cOVState_REPLAY_onWidgetMenu(cOVState_REPLAY* self, int pMenu, un
 INCLUDE_ASM("fe/ovstatereplay", cOVState_REPLAY_onInputBegin);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-extern "C" void cUIState_showObjSafe(void* self, char* name);
-extern "C" void cUIState_hideObjSafe(void* self, char* name);
-extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 class cUIScreen;
 int cInput_getState(void* self, int button) __asm__("cInput_getState__FPvi");
-extern "C" void cUIStateStack_pop(void* self, int a1);
-extern "C" void cReplay_stopReplay(void* replay);
-extern "C" void cReplay_startAutoReplay(void* replay);
 extern "C" void cOVStateManager_triggerOverlay(int state);
-extern "C" void cGame_exit(void* game, int a1);
-extern "C" bool cReplay_updateInput(void* replay, int debug);
 extern int cPauseState_Flags;
 extern int cPauseState_StackIdx;
 extern int cPauseState_Stack[];
@@ -156,31 +147,31 @@ bool cOVState_REPLAY::onInputBegin(cUIInput* basePInput)
         cPauseState_Flags = cPauseState_FlagsTable[2];
         cPauseState_StackIdx = n;
         mShowPopupMenu = 1;
-        cUIMenu* obj = (cUIMenu*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("ReplayMenu"));
+        cUIMenu* obj = (cUIMenu*)mpScreen->getObjectByHashName(GetHashValue32("ReplayMenu"));
         *(int*)&obj->mAttrMenu &= ~8;
         return true;
     }
     if (mShowPopupMenu != 0 && pInput->isNext()) {
         snd->playSound(6);
-        cUIMenu* obj = (cUIMenu*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("ReplayMenu"));
+        cUIMenu* obj = (cUIMenu*)mpScreen->getObjectByHashName(GetHashValue32("ReplayMenu"));
         switch (obj->mpSelected->mMiscData) {
         case 0:
-            cReplay_stopReplay(replay_20DF38());
+            ((cReplay*)replay_20DF38())->stopReplay();
             cOVStateManager_triggerOverlay(18);
             cPauseState_Flags = cPauseState_FlagsTable[cPauseState_Stack[--cPauseState_StackIdx]];
             break;
         case 1: {
-            cUIStateStack_pop(&mpEngine->mStateStack, 1);
+            mpEngine->mStateStack.pop(1);
             unsigned short frame = mpScreen->getFrameByLabel(GetHashValue32("TransitionOut"));
             if (frame != cUIScreen::kNoFrame) {
-                cUIScreen_playFrame(mpScreen, frame, 1);
+                mpScreen->playFrame(frame, 1);
             }
-            cReplay_stopReplay(replay_20DF38());
+            ((cReplay*)replay_20DF38())->stopReplay();
             if (mLoaded == 0) {
-                cReplay_startAutoReplay(replay_20DF38());
+                ((cReplay*)replay_20DF38())->startAutoReplay();
             }
             if (*(int*)(replay_20DF38() + 0x608) != 0) {
-                cGame_exit(SSXApp_20DF38->game, 0);
+                ((cGame*)SSXApp_20DF38->game)->exit(0);
             }
             cPauseState_Flags = cPauseState_FlagsTable[cPauseState_Stack[--cPauseState_StackIdx]];
             break;
@@ -196,7 +187,7 @@ bool cOVState_REPLAY::onInputBegin(cUIInput* basePInput)
         snd->playSound(3);
         cPauseState_Flags = cPauseState_FlagsTable[cPauseState_Stack[--cPauseState_StackIdx]];
         mShowPopupMenu = 0;
-        cUIMenu* obj = (cUIMenu*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("ReplayMenu"));
+        cUIMenu* obj = (cUIMenu*)mpScreen->getObjectByHashName(GetHashValue32("ReplayMenu"));
         *(int*)&obj->mAttrMenu |= 8;
         return true;
     }
@@ -204,23 +195,23 @@ bool cOVState_REPLAY::onInputBegin(cUIInput* basePInput)
         snd->playSound(6);
         mTimeLineHidden ^= 1;
         if (mTimeLineHidden != 0) {
-            cUIState_hideObjSafe((this), "top");
-            cUIState_hideObjSafe((this), "hidetimeline");
-            cUIState_showObjSafe((this), "showtimeline");
+            hideObjSafe("top");
+            hideObjSafe("hidetimeline");
+            showObjSafe("showtimeline");
         } else {
-            cUIState_showObjSafe((this), "top");
-            cUIState_showObjSafe((this), "hidetimeline");
-            cUIState_hideObjSafe((this), "showtimeline");
+            showObjSafe("top");
+            showObjSafe("hidetimeline");
+            hideObjSafe("showtimeline");
         }
         return true;
     }
     if (pInput->isUp()) {
-        cUIMenu* obj = (cUIMenu*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("ReplayMenu"));
+        cUIMenu* obj = (cUIMenu*)mpScreen->getObjectByHashName(GetHashValue32("ReplayMenu"));
         if (((char*)obj) != 0 && mLoaded != 0 && obj->mScrollItemCurrent == 1) {
             return true;
         }
     } else if (pInput->isDown()) {
-        cUIMenu* obj = (cUIMenu*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("ReplayMenu"));
+        cUIMenu* obj = (cUIMenu*)mpScreen->getObjectByHashName(GetHashValue32("ReplayMenu"));
         if (((char*)obj) != 0 && mLoaded != 0 && obj->mScrollItemCurrent == 2) {
             return true;
         }
@@ -228,7 +219,7 @@ bool cOVState_REPLAY::onInputBegin(cUIInput* basePInput)
     if (mShowPopupMenu != 0) {
         return false;
     }
-    return cReplay_updateInput(replay_20DF38(), 0);
+    return ((cReplay*)replay_20DF38())->updateInput(0);
 }
 #endif
 
@@ -236,11 +227,7 @@ bool cOVState_REPLAY::onInputBegin(cUIInput* basePInput)
 INCLUDE_ASM("fe/ovstatereplay", cOVState_REPLAY_onUpdate);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-extern "C" void cUIState_showObjSafe(void* self, char* name);
-extern "C" void cUIState_hideObjSafe(void* self, char* name);
 extern "C" void cOVState_onUpdate(cOVState* self);
-extern "C" void cReplay_updateCameraSelect(void* p);
 extern "C" void cOVState_REPLAY_setupCameraName(cOVState_REPLAY* self);
 extern "C" void cOVState_REPLAY_setupTicker(cOVState_REPLAY* self);
 
@@ -268,27 +255,26 @@ void cOVState_REPLAY::onUpdate()
         self->mBottom_ydiff = 0;
     }
     if (self->mBottom_y == self->mMinBottom_y) {
-        cUIState_showObjSafe(self, "hidehelp");
-        cUIState_hideObjSafe(self, "showhelp");
+        self->showObjSafe("hidehelp");
+        self->hideObjSafe("showhelp");
     } else if (self->mBottom_y == self->mMaxBottom_y) {
-        cUIState_hideObjSafe(self, "hidehelp");
-        cUIState_showObjSafe(self, "showhelp");
+        self->hideObjSafe("hidehelp");
+        self->showObjSafe("showhelp");
     } else {
-        cUIState_hideObjSafe(self, "hidehelp");
-        cUIState_hideObjSafe(self, "showhelp");
+        self->hideObjSafe("hidehelp");
+        self->hideObjSafe("showhelp");
     }
-    cUIThing* obj = (cUIThing*)((char*)cUIScreen_getObjectByHashName(((void*)self->mpScreen),
-                                                                     GetHashValue32("bottom")));
+    cUIThing* obj = (cUIThing*)((char*)self->mpScreen->getObjectByHashName(GetHashValue32("bottom")));
     t3Vector bottomPos = obj->mPosition;
     bottomPos.y = (float)self->mBottom_y;
     obj->mPosition = bottomPos;
     if (self->mShowPopupMenu != 0) {
-        cUIState_showObjSafe(self, "ReplayMenuPopup");
+        self->showObjSafe("ReplayMenuPopup");
     } else {
-        cUIState_hideObjSafe(self, "ReplayMenuPopup");
+        self->hideObjSafe("ReplayMenuPopup");
     }
     if (self->mShowPopupMenu == 0) {
-        cReplay_updateCameraSelect(SSXApp->Game->Replay);
+        SSXApp->Game->Replay->updateCameraSelect();
     }
     self->setupCameraName();
     self->setupTicker();
@@ -300,11 +286,9 @@ INCLUDE_ASM("fe/ovstatereplay", cOVState_REPLAY_setupCameraName);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 struct cUIText;
-void cUIText_setAsciiString(cUIText* text, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
 extern int64_t str_Web_cam[];
 extern int64_t str_Manual_cam[];
 extern int64_t str_Near_cam[];
@@ -322,7 +306,7 @@ extern int64_t str_Far_cam[];
 void cOVState_REPLAY::setupCameraName()
 {
     int64_t buf[2];
-    cUIText* text = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("camera"));
+    cUIText* text = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("camera"));
     if (text == 0)
         return;
     unsigned int cam = (unsigned int)SSXApp->Game->Replay->CurrentReplayCamIndex;
@@ -340,7 +324,7 @@ void cOVState_REPLAY::setupCameraName()
         sprintf((char*)buf, "%d", cam + 1);
         break;
     }
-    cUIText_setAsciiString(text, (char*)buf);
+    text->setAsciiString((char*)buf);
 }
 #endif
 
@@ -348,7 +332,6 @@ void cOVState_REPLAY::setupCameraName()
 INCLUDE_ASM("fe/ovstatereplay", cOVState_REPLAY_setupTicker);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 
 /**
  * Moves the "percentcomplete" marker along the timeline to the playback position.
@@ -357,7 +340,7 @@ extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
  */
 void cOVState_REPLAY::setupTicker()
 {
-    char* obj = (char*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("percentcomplete"));
+    char* obj = (char*)mpScreen->getObjectByHashName(GetHashValue32("percentcomplete"));
     if (obj != 0) {
         t3Vector pos = *(t3Vector*)(obj + 0x44);
         cReplay* replay = SSXApp->Game->Replay;
@@ -374,7 +357,6 @@ void cOVState_REPLAY::setupTicker()
 }
 #endif
 
-extern "C" void* cUIState_onRender2D(void* self);
 
 //100%
 INCLUDE_ASM("fe/ovstatereplay", cOVState_onRender2D__FPv);
@@ -384,7 +366,7 @@ INCLUDE_ASM("fe/ovstatereplay", cOVState_onRender2D__FPv);
  */
 void cOVState::onRender2D()
 {
-    cUIState_onRender2D(this);
+    cUIState::onRender2D();
 }
 #endif
 
@@ -392,7 +374,6 @@ void cOVState::onRender2D()
 INCLUDE_ASM("fe/ovstatereplay", cOVState_onUpdate);
 #ifdef SKIP_ASM
 extern "C" void cGame_activatePauseMenu(void* game, int a);
-extern "C" void cUIState_onUpdate(void* self);
 
 /**
  * Updates the overlay state: calls cGame_activatePauseMenu(SSXApp->Game, 1), then the UI-screen update cUIState_onUpdate().
@@ -400,7 +381,7 @@ extern "C" void cUIState_onUpdate(void* self);
 void cOVState::onUpdate()
 {
     cGame_activatePauseMenu(SSXApp->Game, 1);
-    cUIState_onUpdate(this);
+    cUIState::onUpdate();
 }
 #endif
 

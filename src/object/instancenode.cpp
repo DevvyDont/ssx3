@@ -228,7 +228,6 @@ void cInstanceNode::makeThisDead()
 //100%
 INCLUDE_ASM("object/instancenode", cInstanceNode_writeToReplayFrame);
 #ifdef SKIP_ASM
-extern "C" void cSortObjNode_writeToReplayFrame(void* self, void* stream);
 
 /**
  * Writes an instance node to a replay frame: the cSortObjNode data, then the node through the stream's slot 6.
@@ -239,7 +238,7 @@ extern "C" void cSortObjNode_writeToReplayFrame(void* self, void* stream);
  */
 void cInstanceNode::writeToReplayFrame(cBxReplayFrame* stream)
 {
-    cSortObjNode_writeToReplayFrame(this, stream);
+    cSortObjNode::writeToReplayFrame(stream);
     stream->writeReplayInstance((cInstanceNode*)this);
 }
 #endif

@@ -20,6 +20,10 @@
 #include "render/graphicsman.h"
 #include "util/locale.h"
 #include "ui/uifontinterface.h"
+#include "be/be.h"
+#include "be/beintplayer.h"
+#include "fe/fecustom.h"
+#include "ui/uiscreen.h"
 #if !RETAIL_VTABLES
 #include "ai/ai.h"                 // the local players for the HUD panels (onCreateScreen's host loop)
 #include "ai/player.h"
@@ -31,15 +35,7 @@ INCLUDE_ASM("fe/ovstatehud", cOVStateHiScoreList_onCreateScreen);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
-extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
-extern "C" void* cBE_getBE();
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void cOVState_onCreateScreen(void* self);
-extern "C" void cUIState_hideObjSafe(void* self, char* name);
-extern "C" void cUIState_showObjSafe(void* self, char* name);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern "C" void cSSXAudio_MenuSound(void*, int);
 
 static inline int HasScores1E8FF0(char* hs)
 {
@@ -56,30 +52,30 @@ static inline int HasScores1E8FF0(char* hs)
 // Builds the hi-score list screen and shows/hides its panels for the current game mode.
 void cOVStateHiScoreList::onCreateScreen()
 {
-    void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("hiscorelist"), 0);
-    mpScreen = (cUIScreen*)screen;
+    cUIEngine* engine = mpEngine;
+    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("hiscorelist"), 0);
+    mpScreen = screen;
     if (screen != 0) {
-        cUIScreen_playFrame(screen, 0, 0);
+        screen->playFrame(0, 0);
     }
-    cOVState_onCreateScreen(this);
-    cBE_getInterface_Fv(cBE_getBE(), 0);
+    cOVState::onCreateScreen();
+    cBE::getBE()->getInterface(0);
     switch (cBENewRaceInterface_newRace.cGameMode) {
     case kGAMEMODE_RACE: case kGAMEMODE_TIMECHALLENGE:
-        cUIState_showObjSafe(this, "helptext02");
+        showObjSafe("helptext02");
         break;
     case kGAMEMODE_SLOPESTYLE: case kGAMEMODE_BIGAIR: case kGAMEMODE_HALFPIPE: case kGAMEMODE_FREERIDE:
     case kGAMEMODE_PNTSCHALLENGE:
     default:
-        cUIState_hideObjSafe(this, "helptext01");
+        hideObjSafe("helptext01");
         break;
     }
-    char* hs = (char*)cBE_getInterface_Fv(cBE_getBE(), 8);
+    char* hs = (char*)cBE::getBE()->getInterface(8);
     if (!HasScores1E8FF0(hs)) {
-        cUIState_hideObjSafe(this, "helptxt01");
-        cUIState_hideObjSafe(this, "helptxt02");
+        hideObjSafe("helptxt01");
+        hideObjSafe("helptxt02");
     }
-    cSSXAudio_MenuSound(cAudioInterface_bxAudio(), 0xE);
+    cAudioInterface_bxAudio()->MenuSound(0xE);
 }
 #endif
 
@@ -88,7 +84,6 @@ INCLUDE_ASM("fe/ovstatehud", cOVStateHiScoreList_onWidgetEvent);
 #ifdef SKIP_ASM
 
 
-extern "C" void cUIStateStack_push(void* list, void* item);
 
 /**
  * On Cross, pushes the front end's next state for the item with choice 1.
@@ -106,7 +101,7 @@ void cOVStateHiScoreList::onWidgetEvent(cUIThing* item, unsigned int Event)
             cUICustomInterface* factory = mpEngine->mpCustom;
             nextState = factory->getNextState(this, 1);
         }
-        cUIStateStack_push(&mpEngine->mStateStack, nextState);
+        mpEngine->mStateStack.push((cUIState*)nextState);
     }
 }
 #endif
@@ -235,7 +230,6 @@ void tHUDDef::getScale(void* outRange)
 INCLUDE_ASM("fe/ovstatehud", splitTextPictLine);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-extern "C" float cFont_textExtent1(void* self, const unsigned short* str, void* out, int n, float sx, float sy);
 extern tHUDPictureDB gTextPictDB[];
 
 /**
@@ -280,7 +274,7 @@ extern "C" void splitTextPictLine(tTextPictLine* textLine)
             *cursor = 0;
             cursor++;
             if (*segs[n].pText != 0) {
-                float w = cFont_textExtent1(font, segs[n].pText, buf, 1, font->Scale.x, font->Scale.y);
+                float w = font->textExtent1(segs[n].pText, buf, 1, font->Scale.x, font->Scale.y);
                 total += w;
                 segs[n].width = w;
             }
@@ -312,7 +306,7 @@ extern "C" void splitTextPictLine(tTextPictLine* textLine)
         }
     }
     if (*segs[n].pText != 0) {
-        float w = cFont_textExtent1(font, segs[n].pText, buf, 0, font->Scale.x, font->Scale.y);
+        float w = font->textExtent1(segs[n].pText, buf, 0, font->Scale.x, font->Scale.y);
         total += w;
         segs[n].width = w;
         n++;
@@ -380,7 +374,6 @@ extern "C" void makeTextPictLine(tTextPictLine* self, unsigned short* str, cFont
 //100%
 INCLUDE_ASM("fe/ovstatehud", drawTextPictLine);
 #ifdef SKIP_ASM
-extern void cFont_text1_95A0(void* self, float x, float y, void* m) __asm__("cFont_text1");
 
 
 
@@ -461,7 +454,7 @@ extern "C" void drawTextPictLine(tTextPictLine* self, float* pos, float* scale, 
         if (!(i & 1)) {
             unsigned short* str = entry->pText;
             if (*str != 0) {
-                cFont_text1_95A0((self->pFont), pos[0], pos[1] + lineOff, str);
+                self->pFont->text1(pos[0], pos[1] + lineOff, str);
                 float sx = scale[0];
                 pos[0] += entry->width * sx;
             }
@@ -552,13 +545,9 @@ INCLUDE_ASM("fe/ovstatehud", cOVStateHUD1P_onCreateScreen);
 
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 
-extern "C" void* cBE_getBE();
-
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 
 
-extern "C" float cFont_textExtent(void* self, const char* str, void* out, int n, float sx, float sy);
+
 
 // (prototype from their definition at line 316)
 extern "C" void makeTextPictLineAscii_reen(tTextPictLine* line, char* str, cFont* font, sVec2f* scale)
@@ -922,7 +911,7 @@ void cOVStateHUD1P::onCreateScreen()
         radarRect1.H = size.y;
         mRiderInfo[1].radar.init(&scr, &radarRect1);
     }
-    cBE_getInterface_Fv(cBE_getBE(), 4);
+    cBE::getBE()->getInterface(4);
     mpFEFont = findFont_9AD0(mpEngine->mpFontInterface, "fefont");
     mpHUDFont = findFont_9AD0(mpEngine->mpFontInterface, "hudfont");
     mpCountdownElements[3] = findElem_9AD0(mpEngine, "nm3w");
@@ -1301,7 +1290,6 @@ void cOVStateHUD1P::renderQuad(float* pos, float* size, float* scale, float* col
 INCLUDE_ASM("fe/ovstatehud", cOVStateHUD1P_renderExplodeText);
 #ifdef SKIP_ASM
 extern "C" int strlen(const char* s);
-extern "C" void cFont_text(void* self, float x, float y, const char* str);
 
 
 
@@ -1371,7 +1359,7 @@ void cOVStateHUD1P::renderExplodeText(const char* str, cFont* font, float amp, f
         if (neg) {
             ox = -ox;
         }
-        cFont_text(font, x + amp * ox, y + amp * oy, buf);
+        font->text(x + amp * ox, y + amp * oy, buf);
         tGlyph* glyph = findGlyph_1F14B0(font, buf[0]);
         x += (float)(glyph->xoffset + glyph->width) * sc.x;
     }
@@ -1433,7 +1421,6 @@ void cOVStateHUD1P::renderTime1(int hour, int minute, int sec, int secFrac, int 
 INCLUDE_ASM("fe/ovstatehud", cOVStateHUD1P_renderTime);
 #ifdef SKIP_ASM
 extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern "C" void cFont_textf(void* font, float x, float y, const char* fmt, ...);
 
 
 
@@ -1488,32 +1475,31 @@ void cOVStateHUD1P::renderTime(int hour, int minute, int sec, int secFrac, int t
     float oneW = self->mDigitOneOffsetX * scale[0];
     if (timeRenderFlags & 6) {
         if (timeRenderFlags & 2)
-            cFont_text((self->mpHUDFont), out[0], out[1], "-");
+            self->mpHUDFont->text(out[0], out[1], "-");
         else
-            cFont_text((self->mpHUDFont), out[0], out[1], "+");
+            self->mpHUDFont->text(out[0], out[1], "+");
         out[0] += self->mTimePrefixWidth;
     }
     sprintf(bufs[0], "%02d", hour);
     sprintf(bufs[1], "%02d", minute);
     sprintf(bufs[2], "%02d", sec);
-    cFont_text((self->mpHUDFont), out[0] + oneAdj_001F1840(bufs[0], oneW), out[1], bufs[0]);
+    self->mpHUDFont->text(out[0] + oneAdj_001F1840(bufs[0], oneW), out[1], bufs[0]);
     out[0] += sepW;
     for (int i = 1; i < 3; i++) {
-        cFont_text((self->mpHUDFont), out[0], out[1], ((const char*)self->mpTimeDivider));
+        self->mpHUDFont->text(out[0], out[1], self->mpTimeDivider);
         out[0] += digW;
         char* fieldText = bufs[i];
-        cFont_text((self->mpHUDFont), out[0] + oneAdj_001F1840(fieldText, oneW), out[1], fieldText);
+        self->mpHUDFont->text(out[0] + oneAdj_001F1840(fieldText, oneW), out[1], fieldText);
         out[0] += sepW;
     }
     if (timeRenderFlags & 1)
-        cFont_textf((self->mpHUDFont), out[0], out[1], ".%02d", secFrac);
+        self->mpHUDFont->textf(out[0], out[1], ".%02d", secFrac);
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/ovstatehud", cOVStateHUD1P_renderText);
 #ifdef SKIP_ASM
-extern "C" float cFont_textExtent(void* self, const char* str, void* out, int n, float sx, float sy);
 
 // A tARGB with EA's constructors (ours has none): the renderers build colour temporaries. (cFont keeps its tARGBs,
 // Color and ShadowColor, as float[4]: the same four floats.)
@@ -1569,7 +1555,7 @@ void cOVStateHUD1P::renderText(cFont* font, tHUDDef* defs, int idx, const char* 
     }
     font->Scale.x = font->BaseScale.x * escale[0];
     font->Scale.y = font->BaseScale.y * escale[1];
-    cFont_textExtent(font, str, extent, 0, font->Scale.x, font->Scale.y);
+    font->textExtent(str, extent, 0, font->Scale.x, font->Scale.y);
     int ax = (align == kPivotFromDef) ? (hudDef->pivotX) : align;
     int ay = (flags == kPivotFromDef) ? (defs[idx].pivotY) : flags;
     size[0] = extent[2];
@@ -1595,7 +1581,7 @@ void cOVStateHUD1P::renderText(cFont* font, tHUDDef* defs, int idx, const char* 
     rs->m_bitGroups[2] = (((int)rs->m_bitGroups[2]) & ~0x3E0) | ((defs[idx].layer << 5) & 0x3E0);
     font->Color = col;
     font->ShadowColor = shadowColour;
-    cFont_text(font, out[0], out[1], str);
+    font->text(out[0], out[1], str);
     font->ShadowColor = tARGBInit(1.0f, 0.0f, 0.0f, 0.0f);
     font->Scale.x = font->BaseScale.x * scale[0];
     font->Scale.y = font->BaseScale.y * scale[1];
@@ -1670,7 +1656,7 @@ void cOVStateHUD1P::renderText1(float blend, cFont* font, tHUDDef* defs, int idx
     scale[1] = 1.0f;
     font->Scale.x = font->BaseScale.x;
     font->Scale.y = font->BaseScale.y;
-    cFont_textExtent(font, str, extent, 0, font->Scale.x, font->Scale.y);
+    font->textExtent(str, extent, 0, font->Scale.x, font->Scale.y);
     tHUDDef* startDef = &defs[idx1];
     startDef->getPos(pos1);
     startDef->getScale(esc1);
@@ -1741,7 +1727,7 @@ void cOVStateHUD1P::renderText1(float blend, cFont* font, tHUDDef* defs, int idx
     float baseScaleY = font->BaseScale.y;
     font->Scale.y = baseScaleY * blendScaleY;
     font->Scale.x = baseScaleX * blendScaleX;
-    cFont_text(font, resPos[0], resPos[1], str);
+    font->text(resPos[0], resPos[1], str);
     font->Scale.x = font->BaseScale.x * scale[0];
     font->Scale.y = font->BaseScale.y * scale[1];
 }
@@ -1750,8 +1736,6 @@ void cOVStateHUD1P::renderText1(float blend, cFont* font, tHUDDef* defs, int idx
 //100%
 INCLUDE_ASM("fe/ovstatehud", cOVStateHUD1P_renderText2);
 #ifdef SKIP_ASM
-extern "C" float cFont_textExtent1(void* self, const unsigned short* str, void* out, int n, float sx, float sy);
-extern "C" void cFont_text1(void* self, float x, float y, const unsigned short* str);
 
 
 
@@ -1798,7 +1782,7 @@ void cOVStateHUD1P::renderText2(cFont* font, tHUDDef* defs, int idx, const unsig
     }
     font->Scale.x = font->BaseScale.x * escale[0];
     font->Scale.y = font->BaseScale.y * escale[1];
-    cFont_textExtent1(font, str, extent, 0, font->Scale.x, font->Scale.y);
+    font->textExtent1(str, extent, 0, font->Scale.x, font->Scale.y);
     int ax = (align == kPivotFromDef) ? (hudDef->pivotX) : align;
     int ay = (flags == kPivotFromDef) ? (defs[idx].pivotY) : flags;
     size[0] = extent[2];
@@ -1824,7 +1808,7 @@ void cOVStateHUD1P::renderText2(cFont* font, tHUDDef* defs, int idx, const unsig
     rs->m_bitGroups[2] = (((int)rs->m_bitGroups[2]) & ~0x3E0) | ((defs[idx].layer << 5) & 0x3E0);
     font->Color = col;
     font->ShadowColor = shadowColour;
-    cFont_text1(font, out[0], out[1], str);
+    font->text1(out[0], out[1], (void*)str);
     font->ShadowColor = tARGBInit(1.0f, 0.0f, 0.0f, 0.0f);
     font->Scale.x = font->BaseScale.x * scale[0];
     font->Scale.y = font->BaseScale.y * scale[1];
@@ -1884,7 +1868,7 @@ void cOVStateHUD1P::renderText3(float blend, cFont* font, tHUDDef* defs, int idx
     scale[1] = 1.0f;
     font->Scale.x = font->BaseScale.x;
     font->Scale.y = font->BaseScale.y;
-    cFont_textExtent1(font, str, extent, 0, font->Scale.x, font->Scale.y);
+    font->textExtent1(str, extent, 0, font->Scale.x, font->Scale.y);
     tHUDDef* startDef = &defs[idx1];
     startDef->getPos(pos1);
     startDef->getScale(esc1);
@@ -1955,7 +1939,7 @@ void cOVStateHUD1P::renderText3(float blend, cFont* font, tHUDDef* defs, int idx
     float baseScaleY = font->BaseScale.y;
     font->Scale.y = baseScaleY * blendScaleY;
     font->Scale.x = baseScaleX * blendScaleX;
-    cFont_text1(font, resPos[0], resPos[1], str);
+    font->text1(resPos[0], resPos[1], (void*)str);
     font->Scale.x = font->BaseScale.x * scale[0];
     font->Scale.y = font->BaseScale.y * scale[1];
 }
@@ -1964,8 +1948,6 @@ void cOVStateHUD1P::renderText3(float blend, cFont* font, tHUDDef* defs, int idx
 //100%
 INCLUDE_ASM("fe/ovstatehud", cOVStateHUD1P_renderMultiText);
 #ifdef SKIP_ASM
-extern "C" char* cFont_textSmartLimit(void* f, const char* str, char* dst, int max, float sx, float width);
-extern "C" float cFont_textExtent(void* self, const char* str, void* out, int n, float sx, float sy);
 
 
 
@@ -2017,7 +1999,7 @@ void cOVStateHUD1P::renderMultiText(cFont* font, tHUDDef* defs, int idx, const c
     sf->Scale.y = sf->BaseScale.y * escale[1];
     const char* remaining = str;
     while (remaining != 0) {
-        remaining = cFont_textSmartLimit(mpFEFont, remaining, lines[n], 50, mpFEFont->Scale.x, wrap[0]);
+        remaining = mpFEFont->textSmartLimit(remaining, lines[n], 50, mpFEFont->Scale.x, wrap[0]);
         n++;
     }
     defs[idx].getColour(col);
@@ -2037,7 +2019,7 @@ void cOVStateHUD1P::renderMultiText(cFont* font, tHUDDef* defs, int idx, const c
     int i = 0;
     if (n > 0) do {
         char* line = lines[i];
-        float w = cFont_textExtent(font, line, 0, 0, font->Scale.x, font->Scale.y);
+        float w = font->textExtent(line, 0, 0, font->Scale.x, font->Scale.y);
         float x = pos[0];
         int al = (defs[idx].pivotX);
         if (flags & 1) {
@@ -2048,7 +2030,7 @@ void cOVStateHUD1P::renderMultiText(cFont* font, tHUDDef* defs, int idx, const c
             x -= w * 0.5f;
         else if (al > 0)
             x -= w;
-        cFont_text(font, x, y, line);
+        font->text(x, y, line);
         if (rect != 0) {
             if (x < rect[0]) rect[0] = x;
             if (rect[2] < w) rect[2] = w;
@@ -2065,9 +2047,6 @@ void cOVStateHUD1P::renderMultiText(cFont* font, tHUDDef* defs, int idx, const c
 //100%
 INCLUDE_ASM("fe/ovstatehud", cOVStateHUD1P_renderMultiText1);
 #ifdef SKIP_ASM
-extern "C" unsigned short* cFont_textSmartLimit1(void* f, float sx, float width, const unsigned short* str, unsigned short* dst, int max);
-extern "C" float cFont_textExtent1(void* self, const unsigned short* str, void* out, int n, float sx, float sy);
-extern "C" void cFont_text1(void* self, float x, float y, const unsigned short* str);
 
 
 
@@ -2116,7 +2095,7 @@ void cOVStateHUD1P::renderMultiText1(cFont* font, tHUDDef* defs, int idx, const 
     sf->Scale.y = sf->BaseScale.y * escale[1];
     const unsigned short* remaining = str;
     while (remaining != 0) {
-        remaining = cFont_textSmartLimit1(mpFEFont, mpFEFont->Scale.x, wrap[0], remaining, lines[n], 50);
+        remaining = mpFEFont->textSmartLimit1(mpFEFont->Scale.x, wrap[0], remaining, lines[n], 50);
         n++;
     }
     defs[idx].getColour(col);
@@ -2136,7 +2115,7 @@ void cOVStateHUD1P::renderMultiText1(cFont* font, tHUDDef* defs, int idx, const 
     int i = 0;
     if (n > 0) do {
         unsigned short* line = lines[i];
-        float w = cFont_textExtent1(font, line, 0, 0, font->Scale.x, font->Scale.y);
+        float w = font->textExtent1(line, 0, 0, font->Scale.x, font->Scale.y);
         float x = pos[0];
         int al = (defs[idx].pivotX);
         if (flags & 1) {
@@ -2147,7 +2126,7 @@ void cOVStateHUD1P::renderMultiText1(cFont* font, tHUDDef* defs, int idx, const 
             x -= w * 0.5f;
         else if (al > 0)
             x -= w;
-        cFont_text1(font, x, y, line);
+        font->text1(x, y, line);
         if (rect != 0) {
             if (x < rect[0]) rect[0] = x;
             if (rect[2] < w) rect[2] = w;
@@ -2256,7 +2235,6 @@ INCLUDE_ASM("fe/ovstatehud", cBXLoadIndicator_Render);
 // sVEntry<void> is a raw slot). Virtual calls in this unit go through these by hand.
 
 
-extern "C" void cFont_text1(void* self, float x, float y, const unsigned short* str);
 
 struct sVec4_31E0 {
     float x, y, z, w;
@@ -2295,7 +2273,6 @@ extern sGs_31E0 sDrawState_s_defaultDrawState_31E0 __asm__("sDrawState_s_default
 extern t4Matrix t4mat_Identity;
 extern int cBXLoadIndicator_Render_initFlag;
 extern sV2_31E0 cBXLoadIndicator_Render_kDropShadowOffset;
-extern "C" float cFont_textExtent1(void* obj, const unsigned short* txt, void* a, int b, float x, float y);
 
 class cGfx_31E0 {
 public:
@@ -2411,13 +2388,13 @@ void cBXLoadIndicator::Render()
     ((sFont_001F31E0*)mpFont)->SetScale(0.7f, 0.7f);
     ((sFont_001F31E0*)mpFont)->ShadowColor = sVec4_31E0(1.0f, 0.0f, 0.0f, 0.0f);
     ((sFont_001F31E0*)mpFont)->ShadowOffset = cBXLoadIndicator_Render_kDropShadowOffset;
-    float w = cFont_textExtent1(((sFont_001F31E0*)mpFont), ((const unsigned short*)mpLoadText), 0, 0,
-            ((sFont_001F31E0*)mpFont)->Scale.x, ((sFont_001F31E0*)mpFont)->Scale.y);
+    float w = mpFont->textExtent1(mpLoadText, 0, 0, ((sFont_001F31E0*)mpFont)->Scale.x,
+                                  ((sFont_001F31E0*)mpFont)->Scale.y);
     sVec4_31E0 pos(620.0f - w,
             445.0f - (float)((sFont_001F31E0*)mpFont)->MaxCharHeight * ((sFont_001F31E0*)mpFont)->BaseScale.y * 0.35f,
             0.0f, 1.0f);
     drawStateBits(GrMan)->f8_5 = 0x1F;
-    cFont_text1(((sFont_001F31E0*)mpFont), pos.x, pos.y, ((const unsigned short*)mpLoadText));
+    mpFont->text1(pos.x, pos.y, mpLoadText);
     ((sFont_001F31E0*)mpFont)->ShadowOffset = sV2_31E0(2.0f, 2.0f);
     pos.x = pos.x - 17.0f;
     pos.y = 445.0f;
@@ -2482,11 +2459,6 @@ void cBXLoadIndicator::Hide(int bit)
 //100%
 INCLUDE_ASM("fe/ovstatehud", cFEStateLodge_cFEStateLodge);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" int cBENewPlayerInterface_getPlayerCtrlID(void* self, int a1);
-extern "C" void cFECustom_setPlayerCtrlMask(void* self, int a1, int val);
 
 /**
  * Constructs the lodge front-end state.
@@ -2501,12 +2473,12 @@ extern "C" void cFECustom_setPlayerCtrlMask(void* self, int a1, int val);
 cFEStateLodge::cFEStateLodge(cUIEngine* engine) : cFEState(engine)
 {
     mHashName = 39;
-    int idx = cBENewPlayerInterface_getPlayerCtrlID(cBE_getInterface_Fv(cBE_getBE(), 1), 0);
+    int idx = ((cBENewPlayerInterface*)cBE::getBE()->getInterface(1))->getPlayerCtrlID(0);
     mUserNum = 0;
-    void* factory = (void*)mpEngine->mpCustom;
+    cFECustom* factory = (cFECustom*)mpEngine->mpCustom;
     if (factory != 0) {
         unsigned char mask = 1 << idx;
-        cFECustom_setPlayerCtrlMask(factory, 0, mask);
+        factory->setPlayerCtrlMask(0, mask);
         mCtrlBits = mask;
     }
 }

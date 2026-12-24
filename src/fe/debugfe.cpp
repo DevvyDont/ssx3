@@ -20,6 +20,11 @@
 #include "main/ssxapp.h"
 #include "main/loadscreens.h"
 #include "render/playerlights.h"
+#include "be/be.h"
+#include "be/beintplayer.h"
+#include "input/input.h"
+#include "online/usbkeyboard.h"
+#include "online/voipman.h"
 
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align).
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
@@ -240,8 +245,6 @@ INCLUDE_ASM("fe/debugfe", cDebugMenuScreen_setGamePath);
 #ifdef SKIP_ASM
 // PORT: cBE_getInterface__Fv really takes (be, kind); bound by asm label
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void cBENewRaceInterface_setGamePath(void* iface, int idx);
-extern "C" int cBENewRaceInterface_setGameMode(void* iface, int mode);
 
 /**
  * Debug menu: switches the new race to another game path, keeping a remembered game mode per path.
@@ -254,10 +257,10 @@ extern "C" int cBENewRaceInterface_setGameMode(void* iface, int mode);
  */
 void cDebugMenuScreen::setGamePath(int idx)
 {
-    cBEInterface* iface = cBE_getInterface_Fv(SSXApp->BE, 0);
+    cBENewRaceInterface* iface = (cBENewRaceInterface*)SSXApp->BE->getInterface(0);
     LastGamePathGameMode[cBENewRaceInterface_newRace.cGamePath] = cBENewRaceInterface_newRace.cGameMode;
-    cBENewRaceInterface_setGamePath(iface, idx);
-    cBENewRaceInterface_setGameMode(iface, LastGamePathGameMode[idx]);
+    iface->setGamePath(idx);
+    iface->setGameMode(LastGamePathGameMode[idx]);
     iface->submit();
 }
 #endif
@@ -268,13 +271,9 @@ INCLUDE_ASM("fe/debugfe", connectDebugDirectLink);
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" int cCommSystem_openDSockChannel(void* comm, const char* addr, int port, int host);
 extern "C" void cCommSystem_netConnLocalAddr(void* comm, int* info);
-extern "C" int cCommSystem_isChannelConnected(void* comm, int ch);
-extern "C" void cCommSystem_update(void* comm);
 extern "C" void SYNCTASK_run(int a);
 extern "C" void THREAD_yieldticks(int n);
 extern "C" void cGameComm_construct(int ch, int host);
-extern "C" void cVoipMan_connect(void* p, int ip);
-extern "C" void cVoipMan_turnVoiceOn(void* p);
 extern void* VoipMan;
 
 struct sNetCfg_D0A8 {
@@ -302,13 +301,13 @@ extern sNetCfg_D0A8 cBENetworkInterface_networkOpt_D0A8 __asm__("cBENetworkInter
  */
 extern "C" void connectDebugDirectLink(void)
 {
-    cBE_getInterface_Fv(SSXApp->BE, 7);
+    SSXApp->BE->getInterface(7);
     if (cBENetworkInterface_networkOpt_D0A8.active == 0) {
         return;
     }
     char addr[32];
     int info[4];
-    cCommSystem_netConnLocalAddr(cCommSystem_mCommSystem, info);
+    cCommSystem_mCommSystem->netConnLocalAddr(info);
     if (info[0] == 0x0A0A3519) {
         __builtin_memcpy(addr, "10.10.53.35", 12);
     } else {
@@ -320,14 +319,14 @@ extern "C" void connectDebugDirectLink(void)
     } else {
         ch = cCommSystem_openDSockChannel(cCommSystem_mCommSystem, addr, cBENetworkInterface_networkOpt_D0A8.port, 0);
     }
-    while (cCommSystem_isChannelConnected(cCommSystem_mCommSystem, ch) == 0) {
-        cCommSystem_update(cCommSystem_mCommSystem);
+    while (cCommSystem_mCommSystem->isChannelConnected(ch) == 0) {
+        cCommSystem_mCommSystem->update();
         SYNCTASK_run(0);
         THREAD_yieldticks(1);
     }
     cGameComm_construct(ch, cBENetworkInterface_networkOpt_D0A8.host);
-    cVoipMan_connect(VoipMan, info[0]);
-    cVoipMan_turnVoiceOn(VoipMan);
+    ((cVoipMan*)VoipMan)->connect(info[0]);
+    ((cVoipMan*)VoipMan)->turnVoiceOn();
 }
 #endif
 
@@ -561,9 +560,6 @@ cDebugLobbyScreen::~cDebugLobbyScreen()
 //100%
 INCLUDE_ASM("fe/debugfe", cDebugLobbyScreen_update);
 #ifdef SKIP_ASM
-extern "C" void cCommSystem_update(void*);
-extern "C" void LobbyMan_update(void*);
-extern "C" void cMenuSys_input(void* stack);
 extern "C" void cDebugLobbyScreen_runStateMachine(cDebugLobbyScreen* self);
 
 // The menu on top of the menu system's stack, or 0 when no menu is open.
@@ -584,10 +580,10 @@ static inline cMenu* menuSysTop(cMenuSys* menuSys)
  */
 void cDebugLobbyScreen::update()
 {
-    cCommSystem_update(cCommSystem_mCommSystem);
-    LobbyMan_update(LobbyMan_mLobbyMan);
+    cCommSystem_mCommSystem->update();
+    LobbyMan_mLobbyMan->update();
     if (menuSysTop(&mMenuSys) != 0)
-        cMenuSys_input(&mMenuSys);
+        mMenuSys.input();
     this->runStateMachine();
 }
 #endif
@@ -597,17 +593,9 @@ INCLUDE_ASM("fe/debugfe", cDebugLobbyScreen_handleLobbyEvent);
 #ifdef SKIP_ASM
 extern "C" void* cBXString_operatorE1(void* self, const char* str);
 extern "C" void* cBXString_operatorE(void* self, void* other);
-extern "C" void cMenuSys_pushMenu(void* menu, void* items);
-extern "C" void cMenuSys_popMenu(void* list);
-extern "C" void LobbyMan_authenticate(void* net);
 extern "C" void cDebugLobbyScreen_showLobbyError(cDebugLobbyScreen* self, int a1);
 extern "C" void cDebugLobbyScreen_startOnlineRace(cDebugLobbyScreen* self);
-extern "C" void PersonaMenu_setpersonas(void* items, void* net);
-extern "C" int LobbyMan_getnumrooms(void* net);
-extern "C" char* LobbyMan_getRoomNameAt(void* net, int i);
-extern "C" int LobbyMan_isInRoom(void* net);
 extern "C" int strcmp(char* a, char* b);
-extern "C" void LobbyMan_joinRoomAt(void* a, int b, int c);
 void LobbyMan_sendDecline(void* a, int b) __asm__("LobbyMan_sendDecline__FPvi");
 
 
@@ -648,13 +636,13 @@ void cDebugLobbyScreen::handleLobbyEvent(online_Event* ev)
     case 277: {
         int* list = ((int*)&self->mMenuSys);
         while (*list != 0) {
-            cMenuSys_popMenu(list);
+            ((cMenuSys*)list)->popMenu();
         }
         if (SSXApp->AutoLobby != 0) {
             self->mState = initialize_network;
         } else {
             self->mState = disconnected_error;
-            cMenuSys_pushMenu(((int*)&self->mMenuSys), ((char*)&self->mContinueMenu));
+            self->mMenuSys.pushMenu(&self->mContinueMenu);
         }
         break;
     }
@@ -665,55 +653,55 @@ void cDebugLobbyScreen::handleLobbyEvent(online_Event* ev)
         if (SSXApp->AutoLobby != 0) {
             cBXString_operatorE1(&LobbyMan_mLobbyMan->mUserName, SSXApp->UserName.Str);
             cBXString_operatorE1(&LobbyMan_mLobbyMan->mPassword, SSXApp->Password.Str);
-            LobbyMan_authenticate(LobbyMan_mLobbyMan);
+            LobbyMan_mLobbyMan->authenticate();
             self->mState = wait_login_account;
         } else {
             self->mState = login_method;
-            cMenuSys_pushMenu(((int*)&self->mMenuSys), ((char*)&self->mLoginMenu));
+            self->mMenuSys.pushMenu(&self->mLoginMenu);
         }
         break;
     case 203:
         self->mState = wait_login_account;
         cBXString_operatorE1(&LobbyMan_mLobbyMan->mUserName, self->mUserName.Str);
         cBXString_operatorE1(&LobbyMan_mLobbyMan->mPassword, self->mPassword.Str);
-        LobbyMan_authenticate(LobbyMan_mLobbyMan);
+        LobbyMan_mLobbyMan->authenticate();
         break;
     case 212:
         if (SSXApp->AutoLobby != 0) {
             self->mState = wait_select_persona;
             LobbyMan_mLobbyMan->selectPersonaAt(0);
         } else {
-            PersonaMenu_setpersonas(((char*)&self->mPersonaMenu), LobbyMan_mLobbyMan);
-            cMenuSys_pushMenu(((int*)&self->mMenuSys), ((char*)&self->mPersonaMenu));
+            self->mPersonaMenu.setpersonas(LobbyMan_mLobbyMan);
+            self->mMenuSys.pushMenu(&self->mPersonaMenu);
             self->mState = select_persona;
         }
         break;
     case 218:
         if (SSXApp->AutoLobby != 0) {
             int i;
-            for (i = 0; i < LobbyMan_getnumrooms(LobbyMan_mLobbyMan); i++) {
-                if (strcmp(LobbyMan_getRoomNameAt(LobbyMan_mLobbyMan, i), "A.West") == 0) {
-                    LobbyMan_joinRoomAt(LobbyMan_mLobbyMan, i, 0);
+            for (i = 0; i < LobbyMan_mLobbyMan->getnumrooms(); i++) {
+                if (strcmp(LobbyMan_mLobbyMan->getRoomNameAt(i), "A.West") == 0) {
+                    LobbyMan_mLobbyMan->joinRoomAt(i, 0);
                     self->mState = wait_room_select;
                 }
             }
         } else {
-            cMenuSys_pushMenu(((int*)&self->mMenuSys), ((char*)&self->mRoomMenu));
+            self->mMenuSys.pushMenu(&self->mRoomMenu);
             self->mState = select_room;
         }
         break;
     case 214:
     case 216:
-        PersonaMenu_setpersonas(((char*)&self->mPersonaMenu), LobbyMan_mLobbyMan);
-        cMenuSys_pushMenu(((int*)&self->mMenuSys), ((char*)&self->mPersonaMenu));
+        self->mPersonaMenu.setpersonas(LobbyMan_mLobbyMan);
+        self->mMenuSys.pushMenu(&self->mPersonaMenu);
         self->mState = select_persona;
         break;
     case 220:
-        if (LobbyMan_isInRoom(LobbyMan_mLobbyMan) != 0) {
-            cMenuSys_pushMenu(((int*)&self->mMenuSys), ((char*)&self->mOccupantsMenu));
+        if (LobbyMan_mLobbyMan->isInRoom() != 0) {
+            self->mMenuSys.pushMenu(&self->mOccupantsMenu);
             self->mState = present_room;
         } else {
-            cMenuSys_pushMenu(((int*)&self->mMenuSys), ((char*)&self->mRoomMenu));
+            self->mMenuSys.pushMenu(&self->mRoomMenu);
             self->mState = select_room;
         }
         break;
@@ -723,9 +711,9 @@ void cDebugLobbyScreen::handleLobbyEvent(online_Event* ev)
         self->mState = 17;
         int* list = ((int*)&self->mMenuSys);
         while (*list != 0) {
-            cMenuSys_popMenu(list);
+            ((cMenuSys*)list)->popMenu();
         }
-        cMenuSys_pushMenu(((int*)&self->mMenuSys), ((char*)&self->mContinueMenu));
+        self->mMenuSys.pushMenu(&self->mContinueMenu);
         break;
     }
     case 239:
@@ -736,12 +724,12 @@ void cDebugLobbyScreen::handleLobbyEvent(online_Event* ev)
         if (self->mState == present_room) {
             int* list = ((int*)&self->mMenuSys);
             while (*list != 0) {
-                cMenuSys_popMenu(list);
+                ((cMenuSys*)list)->popMenu();
             }
             self->mState = challenge_response;
             cBXString_operatorE(&(*(int*)&self->mChallenger), (char*)ev + 8);
             (*(int*)&self->mChallengedMenu.mChallengerItem.Caption) = ((int)self->mChallenger.Str);
-            cMenuSys_pushMenu(((int*)&self->mMenuSys), ((char*)&self->mChallengedMenu));
+            self->mMenuSys.pushMenu(&self->mChallengedMenu);
         } else {
             LobbyMan_sendDecline(LobbyMan_mLobbyMan, *(int*)((char*)ev + 8));
         }
@@ -755,13 +743,11 @@ INCLUDE_ASM("fe/debugfe", cDebugLobbyScreen_showLobbyError);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" void* cBXString_operatorE1(void* self, const char* str);
-extern "C" void cMenuSys_pushMenu(void* menu, void* items);
-extern "C" void LobbyMan_authenticate(void* net);
 static inline void SetMode0017DA30(void* vself, int mode)
 {
     cDebugLobbyScreen* self = (cDebugLobbyScreen*)vself;
     self->mState = mode;
-    cMenuSys_pushMenu(&self->mMenuSys, &self->mContinueMenu);
+    self->mMenuSys.pushMenu(&self->mContinueMenu);
 }
 /**
  * Shows the error screen that fits the debug lobby screen's current step after a lobby error event.
@@ -792,7 +778,7 @@ void cDebugLobbyScreen::showLobbyError(int errorCode)
         if (SSXApp->AutoLobby != 0) {
             cBXString_operatorE1(&LobbyMan_mLobbyMan->mUserName, SSXApp->UserName.Str);
             cBXString_operatorE1(&LobbyMan_mLobbyMan->mPassword, SSXApp->Password.Str);
-            LobbyMan_authenticate(LobbyMan_mLobbyMan);
+            LobbyMan_mLobbyMan->authenticate();
         } else {
             SetMode0017DA30(this, 21);
         }
@@ -820,22 +806,11 @@ void cDebugLobbyScreen::showLobbyError(int errorCode)
 INCLUDE_ASM("fe/debugfe", cDebugLobbyScreen_runStateMachine);
 #ifdef SKIP_ASM
 extern void* VoipMan;
-extern "C" void cMenuSys_pushMenu(void* menu, void* items);
-extern "C" int cMenuSys_isActive(void* menu);
-extern "C" void cCommSystem_netConnConnect(void* comm, int a1);
-extern "C" void LobbyMan_connect(void* net, int a1);
-extern "C" void PersonaMenu_setpersonas(void* items, void* net);
-extern "C" void LobbyMenu_updaterooms(void* items, void* net);
-extern "C" void RoomMenu_updateusers(void* items, void* net);
-extern "C" void LobbyMan_joinRoomAt(void* a, int b, int c);
-extern "C" int cCommSystem_isChannelConnected(void* comm, int ch);
 extern "C" void cGameComm_construct(int ch, int host);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 cPreGameLoadScreen* cPreGameLoadScreen_cPreGameLoadScreen(void* mem)
     __asm__("cPreGameLoadScreen_cPreGameLoadScreen__FPv");
 extern "C" void cCommSystem_netConnLocalAddr(void* comm, int* info);
-extern "C" void cVoipMan_connect(void* p, int ip);
-extern "C" void cVoipMan_turnVoiceOn(void* p);
 
 
 /**
@@ -872,7 +847,7 @@ void cDebugLobbyScreen::runStateMachine()
             cCommSystem* comm = cCommSystem_mCommSystem;
             bool busy = comm->mNetConnState != kNetConn_Idle;
             if (!busy) {
-                cCommSystem_netConnConnect((char*)comm, 0);
+                comm->netConnConnect(0);
             }
             self->mState = wait_network;
             break;
@@ -880,93 +855,93 @@ void cDebugLobbyScreen::runStateMachine()
         case wait_network:
             if (cCommSystem_mCommSystem->mNetConnState != kNetConn_Starting &&
                 cCommSystem_mCommSystem->mNetConnState != kNetConn_WaitingForAddress) {
-                LobbyMan_connect(LobbyMan_mLobbyMan, 0);
+                LobbyMan_mLobbyMan->connect(0);
                 self->mState = wait_lobby_connect;
             }
             break;
         case wait_challenge_response:
-            if (cMenuSys_isActive(((int*)&self->mMenuSys)) == 0) {
-                cMenuSys_pushMenu(((int*)&self->mMenuSys), ((char*)&self->mAbortMenu));
+            if (self->mMenuSys.isActive() == 0) {
+                self->mMenuSys.pushMenu(&self->mAbortMenu);
             }
             break;
         case 17:
-            if (cMenuSys_isActive(((int*)&self->mMenuSys)) == 0) {
+            if (self->mMenuSys.isActive() == 0) {
                 self->mState = present_room;
-                cMenuSys_pushMenu(((int*)&self->mMenuSys), ((char*)&self->mOccupantsMenu));
+                self->mMenuSys.pushMenu(&self->mOccupantsMenu);
             }
             break;
         case 24:
-            if (cMenuSys_isActive(((int*)&self->mMenuSys)) == 0) {
-                cMenuSys_pushMenu(((int*)&self->mMenuSys), ((char*)&self->mOccupantsMenu));
+            if (self->mMenuSys.isActive() == 0) {
+                self->mMenuSys.pushMenu(&self->mOccupantsMenu);
                 self->mState = present_room;
             }
             break;
         case 21:
-            if (cMenuSys_isActive(((int*)&self->mMenuSys)) == 0) {
+            if (self->mMenuSys.isActive() == 0) {
                 self->mState = login_method;
-                cMenuSys_pushMenu(((int*)&self->mMenuSys), ((char*)&self->mLoginMenu));
+                self->mMenuSys.pushMenu(&self->mLoginMenu);
             }
             break;
         case 20:
-            if (cMenuSys_isActive(((int*)&self->mMenuSys)) == 0) {
+            if (self->mMenuSys.isActive() == 0) {
                 self->mState = login_method;
-                cMenuSys_pushMenu(((int*)&self->mMenuSys), ((char*)&self->mLoginMenu));
+                self->mMenuSys.pushMenu(&self->mLoginMenu);
             }
             break;
         case connection_error:
         case disconnected_error:
-            if (cMenuSys_isActive(((int*)&self->mMenuSys)) == 0) {
+            if (self->mMenuSys.isActive() == 0) {
                 self->mState = initialize_network;
             }
             break;
         case 22:
-            if (cMenuSys_isActive(((int*)&self->mMenuSys)) == 0) {
-                PersonaMenu_setpersonas(((char*)&self->mPersonaMenu), LobbyMan_mLobbyMan);
-                cMenuSys_pushMenu(((int*)&self->mMenuSys), ((char*)&self->mPersonaMenu));
+            if (self->mMenuSys.isActive() == 0) {
+                self->mPersonaMenu.setpersonas(LobbyMan_mLobbyMan);
+                self->mMenuSys.pushMenu(&self->mPersonaMenu);
                 self->mState = select_persona;
             }
             break;
         case 23:
-            if (cMenuSys_isActive(((int*)&self->mMenuSys)) == 0) {
-                cMenuSys_pushMenu(((int*)&self->mMenuSys), ((char*)&self->mRoomMenu));
+            if (self->mMenuSys.isActive() == 0) {
+                self->mMenuSys.pushMenu(&self->mRoomMenu);
                 self->mState = select_room;
             }
             break;
         case challenge_response: {
             int* menu = ((int*)&self->mMenuSys);
             if (*menu == 0) {
-                cMenuSys_pushMenu(menu, ((char*)&self->mChallengedMenu));
+                ((cMenuSys*)menu)->pushMenu(&self->mChallengedMenu);
             }
             break;
         }
         case select_persona: {
             int* menu = ((int*)&self->mMenuSys);
             if (*menu == 0) {
-                cMenuSys_pushMenu(menu, ((char*)&self->mPersonaMenu));
+                ((cMenuSys*)menu)->pushMenu(&self->mPersonaMenu);
             }
             break;
         }
         case select_room: {
             int* menu = ((int*)&self->mMenuSys);
-            char* items = ((char*)&self->mRoomMenu);
+            LobbyMenu* items = &self->mRoomMenu;
             if (*menu == 0) {
-                cMenuSys_pushMenu(menu, items);
+                ((cMenuSys*)menu)->pushMenu((cMenu*)items);
             }
-            LobbyMenu_updaterooms(items, LobbyMan_mLobbyMan);
+            items->updaterooms(LobbyMan_mLobbyMan);
             break;
         }
         case present_room:
             if (self->mMenuSys.MenuDepth == 0) {
-                LobbyMan_joinRoomAt(LobbyMan_mLobbyMan, -1, 0);
+                LobbyMan_mLobbyMan->joinRoomAt(-1, 0);
                 self->mState = wait_room_select;
             } else {
-                RoomMenu_updateusers(((char*)&self->mOccupantsMenu), LobbyMan_mLobbyMan);
+                self->mOccupantsMenu.updateusers(LobbyMan_mLobbyMan);
             }
             break;
         case login_method: {
             int* menu = ((int*)&self->mMenuSys);
             if (*menu == 0) {
-                cMenuSys_pushMenu(menu, ((char*)&self->mLoginMenu));
+                ((cMenuSys*)menu)->pushMenu(&self->mLoginMenu);
             }
             break;
         }
@@ -974,12 +949,12 @@ void cDebugLobbyScreen::runStateMachine()
             int* menu = ((int*)&self->mMenuSys);
             if (*menu == 0) {
                 self->mState = present_room;
-                cMenuSys_pushMenu(menu, ((char*)&self->mOccupantsMenu));
+                ((cMenuSys*)menu)->pushMenu(&self->mOccupantsMenu);
             }
             break;
         }
         case 16:
-            if (cCommSystem_isChannelConnected(cCommSystem_mCommSystem, self->mGameChannel) != 0) {
+            if (cCommSystem_mCommSystem->isChannelConnected(self->mGameChannel) != 0) {
                 int info[4];
                 cGameComm_construct(self->mGameChannel, LobbyMan_mLobbyMan->mIsHost);
 #if RETAIL_VTABLES
@@ -988,9 +963,9 @@ void cDebugLobbyScreen::runStateMachine()
 #else
                 SSXApp->setNextModule(new ("cPreGameLoadScreen", 0x100, 0) cPreGameLoadScreen);
 #endif /* RETAIL_VTABLES */
-                cCommSystem_netConnLocalAddr(cCommSystem_mCommSystem, info);
-                cVoipMan_connect(VoipMan, info[0]);
-                cVoipMan_turnVoiceOn(VoipMan);
+                cCommSystem_mCommSystem->netConnLocalAddr(info);
+                ((cVoipMan*)VoipMan)->connect(info[0]);
+                ((cVoipMan*)VoipMan)->turnVoiceOn();
             }
             break;
         }
@@ -1004,12 +979,6 @@ INCLUDE_ASM("fe/debugfe", cDebugLobbyScreen_startOnlineRace);
 // PORT: cBE_getInterface__Fv really takes (be, kind); bound by asm label
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void* cBE_getBE();
-extern "C" void cBENewRaceInterface_setGamePath(void* iface, int idx);
-extern "C" int cBENewRaceInterface_setGameMode(void* iface, int mode);
-extern "C" int cBENewRaceInterface_setNumberAI(void* iface, int n);
-extern "C" void cBENewPlayerInterface_setRiderCtrlID(void* iface, int rider, int ctrl);
-extern "C" void cBENewPlayerInterface_setRiderCharID(void* iface, int rider, int id);
-extern "C" void cBENewPlayerInterface_setPlayerCtrlID(void* iface, int a1, int a2);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" int cCommSystem_openDSockChannel(void* comm, const char* addr, int port, int host);
 extern int cBENewRaceInterface_bIsBamLocation;
@@ -1037,22 +1006,22 @@ extern sNetCfg_17DE70 cBENetworkInterface_networkOpt_cfg __asm__("cBENetworkInte
  */
 void cDebugLobbyScreen::startOnlineRace()
 {
-    cBEInterface* race = cBE_getInterface_Fv(cBE_getBE(), 0);
-    cBENewRaceInterface_setGamePath(race, 1);
-    cBENewRaceInterface_setGameMode(race, 4);
-    cBENewRaceInterface_setNumberAI(race, 0);
+    cBENewRaceInterface* race = (cBENewRaceInterface*)cBE::getBE()->getInterface(0);
+    race->setGamePath(1);
+    race->setGameMode(4);
+    race->setNumberAI(0);
     cBENewRaceInterface_newRace.iLocationIdx = 0;
     cBENewRaceInterface_bIsBamLocation = 1;
     race->submit();
-    cBEInterface* player = cBE_getInterface_Fv(cBE_getBE(), 1);
+    cBENewPlayerInterface* player = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
     for (int i = 2; i < 6; i++) {
-        cBENewPlayerInterface_setRiderCtrlID(player, i, -1);
-        cBENewPlayerInterface_setRiderCharID(player, i, 0);
+        player->setRiderCtrlID(i, -1);
+        player->setRiderCharID(i, 0);
     }
-    cBENewPlayerInterface_setPlayerCtrlID(player, 0, 0);
-    cBENewPlayerInterface_setPlayerCtrlID(player, 1, -1);
+    player->setPlayerCtrlID(0, 0);
+    player->setPlayerCtrlID(1, -1);
     player->submit();
-    cBEInterface* net = cBE_getInterface_Fv(SSXApp->BE, 7);
+    cBEInterface* net = SSXApp->BE->getInterface(7);
     sNetCfg_17DE70* cfg = &cBENetworkInterface_networkOpt_cfg;
     cBENetworkInterface_networkOpt_cfg.active = 1;
     cfg->host = LobbyMan_mLobbyMan->mIsHost;
@@ -1073,9 +1042,7 @@ void cDebugLobbyScreen::startOnlineRace()
 //100%
 INCLUDE_ASM("fe/debugfe", cDebugLobbyScreen_createAccount);
 #ifdef SKIP_ASM
-extern "C" void cMenuSys_popMenu(void* list);
 extern "C" void* cBXString_operatorE1(void* self, const char* str);
-extern "C" void LobbyMan_createAccount(void* mgr, void* req);
 extern char str_pleaseat_get_lost[];
 
 
@@ -1097,7 +1064,7 @@ void cDebugLobbyScreen::createAccount(const char* userName, const char* password
 {
     int* list = &mMenuSys.MenuDepth;
     while (*list != 0) {
-        cMenuSys_popMenu(list);
+        ((cMenuSys*)list)->popMenu();
     }
     cBXString_operatorE1(&mUserName, userName);
     cBXString_operatorE1(&mPassword, password);
@@ -1113,16 +1080,14 @@ void cDebugLobbyScreen::createAccount(const char* userName, const char* password
     lobbyMan->mNewAccount.mSpam[1] = 0;
     lobbyMan->mNewAccount.mSpam[0] = 0;
     lobbyMan->mNewAccount.mBornDay = 1;
-    LobbyMan_createAccount(LobbyMan_mLobbyMan, &lobbyMan->mNewAccount.mName);
+    LobbyMan_mLobbyMan->createAccount((tLobbyAccount*)&lobbyMan->mNewAccount.mName);
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/debugfe", cDebugLobbyScreen_login);
 #ifdef SKIP_ASM
-extern "C" void cMenuSys_popMenu(void* list);
 extern "C" void* cBXString_operatorE1(void* self, const char* str);
-extern "C" void LobbyMan_authenticate(void* mgr);
 
 
 /**
@@ -1139,21 +1104,20 @@ void cDebugLobbyScreen::login(const char* userName, const char* password)
 {
     int* list = &mMenuSys.MenuDepth;
     while (*list != 0) {
-        cMenuSys_popMenu(list);
+        ((cMenuSys*)list)->popMenu();
     }
     cBXString_operatorE1(&mUserName, userName);
     cBXString_operatorE1(&mPassword, password);
     mState = 0x5;
     cBXString_operatorE1(&LobbyMan_mLobbyMan->mUserName, mUserName.Str);
     cBXString_operatorE1(&LobbyMan_mLobbyMan->mPassword, mPassword.Str);
-    LobbyMan_authenticate(LobbyMan_mLobbyMan);
+    LobbyMan_mLobbyMan->authenticate();
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/debugfe", cDebugLobbyScreen_createPersona);
 #ifdef SKIP_ASM
-extern "C" void cMenuSys_popMenu(void* list);
 extern "C" void LobbyMan_createPersona(void* a, int b);
 
 /**
@@ -1168,7 +1132,7 @@ void cDebugLobbyScreen::createPersona(int persona)
 {
     int* list = &mMenuSys.MenuDepth;
     while (*list != 0) {
-        cMenuSys_popMenu(list);
+        ((cMenuSys*)list)->popMenu();
     }
     mState = 0x8;
     LobbyMan_createPersona(LobbyMan_mLobbyMan, persona);
@@ -1178,8 +1142,6 @@ void cDebugLobbyScreen::createPersona(int persona)
 //100%
 INCLUDE_ASM("fe/debugfe", cDebugLobbyScreen_deletePersona);
 #ifdef SKIP_ASM
-extern "C" void cMenuSys_popMenu(void* list);
-extern "C" void LobbyMan_deletePersona(void* a, int b);
 
 /**
  * Deletes a persona chosen in the debug "Delete Persona" menu.
@@ -1193,18 +1155,16 @@ void cDebugLobbyScreen::deletePersona(int persona)
 {
     int* list = &mMenuSys.MenuDepth;
     while (*list != 0) {
-        cMenuSys_popMenu(list);
+        ((cMenuSys*)list)->popMenu();
     }
     mState = 0x9;
-    LobbyMan_deletePersona(LobbyMan_mLobbyMan, persona);
+    LobbyMan_mLobbyMan->deletePersona(persona);
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/debugfe", cDebugLobbyScreen_selectPersona);
 #ifdef SKIP_ASM
-extern "C" void cMenuSys_popMenu(void* list);
-void LobbyMan_selectPersonaAt(void* a, int b) __asm__("LobbyMan_selectPersonaAt__FPvi");
 
 /**
  * Selects the persona chosen in the debug "Select Persona" menu.
@@ -1218,18 +1178,16 @@ void cDebugLobbyScreen::selectPersona(int persona)
 {
     int* list = &mMenuSys.MenuDepth;
     while (*list != 0) {
-        cMenuSys_popMenu(list);
+        ((cMenuSys*)list)->popMenu();
     }
     mState = 0x7;
-    LobbyMan_selectPersonaAt(LobbyMan_mLobbyMan, persona);
+    LobbyMan_mLobbyMan->selectPersonaAt(persona);
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/debugfe", cDebugLobbyScreen_joinRoom);
 #ifdef SKIP_ASM
-extern "C" void cMenuSys_popMenu(void* list);
-extern "C" void LobbyMan_joinRoomAt(void* a, int b, int c);
 
 /**
  * Joins the room chosen in the debug "Select Room" menu.
@@ -1243,17 +1201,16 @@ void cDebugLobbyScreen::joinRoom(int room)
 {
     int* list = &mMenuSys.MenuDepth;
     while (*list != 0) {
-        cMenuSys_popMenu(list);
+        ((cMenuSys*)list)->popMenu();
     }
     mState = 11;
-    LobbyMan_joinRoomAt(LobbyMan_mLobbyMan, room, 0);
+    LobbyMan_mLobbyMan->joinRoomAt(room, 0);
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/debugfe", cDebugLobbyScreen_selectOccupant);
 #ifdef SKIP_ASM
-extern "C" void cMenuSys_popMenu(void* list);
 
 /**
  * Handles picking a user in the debug "Room Occupants" menu: closes all menus and sets state 13 ("Waiting for
@@ -1267,7 +1224,7 @@ void cDebugLobbyScreen::selectOccupant()
 {
     int* list = (int*)(&mMenuSys);
     while (*list != 0) {
-        cMenuSys_popMenu(list);
+        ((cMenuSys*)list)->popMenu();
     }
     mState = 13;
 }
@@ -1276,8 +1233,6 @@ void cDebugLobbyScreen::selectOccupant()
 //100%
 INCLUDE_ASM("fe/debugfe", cDebugLobbyScreen_openChatMenu);
 #ifdef SKIP_ASM
-extern "C" void cMenuSys_popMenu(void* list);
-extern "C" void cMenuSys_pushMenu(void* list, void* item);
 
 /**
  * Opens the debug chat menu from "Room Occupants": closes all menus, sets state 14 and pushes the chat menu (+0x1534).
@@ -1286,18 +1241,16 @@ void cDebugLobbyScreen::openChatMenu()
 {
     int* list = (int*)(&mMenuSys);
     while (*list != 0) {
-        cMenuSys_popMenu(list);
+        ((cMenuSys*)list)->popMenu();
     }
     mState = 0xE;
-    cMenuSys_pushMenu(&mMenuSys, &mChatMenu);
+    mMenuSys.pushMenu(&mChatMenu);
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/debugfe", cDebugLobbyScreen_sendChatLine);
 #ifdef SKIP_ASM
-extern "C" void cMenuSys_popMenu(void* list);
-extern "C" void cMenuSys_pushMenu(void* list, void* item);
 extern "C" void LobbyMan_sendChatMessage(void* a, int b);
 
 /**
@@ -1312,9 +1265,9 @@ void cDebugLobbyScreen::sendChatLine(int messageText)
 {
     int* list = &mMenuSys.MenuDepth;
     while (*list != 0) {
-        cMenuSys_popMenu(list);
+        ((cMenuSys*)list)->popMenu();
     }
-    cMenuSys_pushMenu(&mMenuSys, &mOccupantsMenu);
+    mMenuSys.pushMenu(&mOccupantsMenu);
     mState = 0xC;
     LobbyMan_sendChatMessage(LobbyMan_mLobbyMan, messageText);
 }
@@ -1323,8 +1276,6 @@ void cDebugLobbyScreen::sendChatLine(int messageText)
 //100%
 INCLUDE_ASM("fe/debugfe", cDebugLobbyScreen_acceptChallenge);
 #ifdef SKIP_ASM
-extern "C" void cMenuSys_popMenu(void* list);
-extern "C" void LobbyMan_lockChallenge(void* a, char* b, int c);
 
 /**
  * Accepts a challenge from the debug "You've been Challenged!" menu.
@@ -1337,18 +1288,16 @@ void cDebugLobbyScreen::acceptChallenge()
 {
     int* list = &mMenuSys.MenuDepth;
     while (*list != 0) {
-        cMenuSys_popMenu(list);
+        ((cMenuSys*)list)->popMenu();
     }
     mState = 13;
-    LobbyMan_lockChallenge(LobbyMan_mLobbyMan, mChallenger.Str, 0);
+    LobbyMan_mLobbyMan->lockChallenge(mChallenger.Str, 0);
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/debugfe", cDebugLobbyScreen_declineChallenge);
 #ifdef SKIP_ASM
-extern "C" void cMenuSys_popMenu(void* list);
-extern "C" void cMenuSys_pushMenu(void* list, void* item);
 void LobbyMan_sendDecline(void* a, int b) __asm__("LobbyMan_sendDecline__FPvi");
 
 /**
@@ -1361,9 +1310,9 @@ void cDebugLobbyScreen::declineChallenge()
 {
     int* list = &mMenuSys.MenuDepth;
     while (*list != 0) {
-        cMenuSys_popMenu(list);
+        ((cMenuSys*)list)->popMenu();
     }
-    cMenuSys_pushMenu(&mMenuSys, &mOccupantsMenu);
+    mMenuSys.pushMenu(&mOccupantsMenu);
     mState = 0xC;
     LobbyMan_sendDecline(LobbyMan_mLobbyMan, (int)mChallenger.Str);
 }
@@ -1372,9 +1321,6 @@ void cDebugLobbyScreen::declineChallenge()
 //100%
 INCLUDE_ASM("fe/debugfe", cDebugLobbyScreen_abortChallenge);
 #ifdef SKIP_ASM
-extern "C" void cMenuSys_popMenu(void* list);
-extern "C" void cMenuSys_pushMenu(void* list, void* item);
-extern "C" void LobbyMan_cancelChallenge(void* a, int b, int c);
 
 /**
  * Aborts the pending challenge from the debug "Abort" menu and returns to "Room Occupants".
@@ -1387,11 +1333,11 @@ void cDebugLobbyScreen::abortChallenge()
 {
     int* list = &mMenuSys.MenuDepth;
     while (*list != 0) {
-        cMenuSys_popMenu(list);
+        ((cMenuSys*)list)->popMenu();
     }
-    cMenuSys_pushMenu(&mMenuSys, &mOccupantsMenu);
+    mMenuSys.pushMenu(&mOccupantsMenu);
     mState = 0xC;
-    LobbyMan_cancelChallenge(LobbyMan_mLobbyMan, 1, 0);
+    LobbyMan_mLobbyMan->cancelChallenge(1, 0);
 }
 #endif
 
@@ -1424,7 +1370,6 @@ extern "C" void cFont_righttext(void* self, const char* str, float x, float y);
 extern "C" void cFont_text(void* self, float x, float y, const char* str);
 extern "C" void cFont_righttextf(void* self, float x, float y, const char* fmt, ...);
 extern "C" void cFont_centertextf(void* self, float x, float y, const char* fmt, ...);
-extern "C" void cMenuSys_render(void* self);
 extern "C" void cCommSystem_netConnLocalAddr(void* comm, int* out);
 
 // The error text (LobbyMan::getErrorText) is returned by value through a hidden pointer and destroyed at the end of
@@ -1449,7 +1394,7 @@ static inline cMenu* top17E5C8(cMenuSys* menuSys)
 // constants after it are loaded again instead of being shared.
 static inline void onOff17E5C8(void* font, int on, float x, float y)
 {
-    cFont_righttext(font, on ? "Host" : "Client", x, y);
+    ((cFont*)font)->righttext(on ? "Host" : "Client", x, y);
 }
 
 static inline int isEq17E5C8(int a, int b) { return a == b; }
@@ -1480,155 +1425,155 @@ void cDebugLobbyScreen::draw()
     case wait_network:
         scale17E5C8(font, 1.5f);
         font->Color = tARGB(1.0f, 0.9f, 0.2f, 0.2f);
-        cFont_centertext(font, 320.0f, 200.0f, str_Connecting_to_network);
+        font->centertext(320.0f, 200.0f, str_Connecting_to_network);
         break;
     case wait_lobby_connect:
         scale17E5C8(font, 1.5f);
         font->Color = tARGB(1.0f, 0.9f, 0.2f, 0.2f);
-        cFont_centertext(font, 320.0f, 200.0f, str_Connecting_to_lobby);
+        font->centertext(320.0f, 200.0f, str_Connecting_to_lobby);
         break;
     case wait_create_account:
         scale17E5C8(font, 1.5f);
         font->Color = tARGB(1.0f, 0.9f, 0.2f, 0.2f);
-        cFont_centertext(font, 320.0f, 200.0f, str_Creating_account);
+        font->centertext(320.0f, 200.0f, str_Creating_account);
         break;
     case wait_login_account:
         scale17E5C8(font, 1.5f);
         font->Color = tARGB(1.0f, 0.9f, 0.2f, 0.2f);
-        cFont_centertext(font, 320.0f, 200.0f, str_Authenticating_account);
+        font->centertext(320.0f, 200.0f, str_Authenticating_account);
         break;
     case wait_create_persona:
         scale17E5C8(font, 1.5f);
         font->Color = tARGB(1.0f, 0.9f, 0.2f, 0.2f);
-        cFont_centertext(font, 320.0f, 200.0f, str_Creating_Persona);
+        font->centertext(320.0f, 200.0f, str_Creating_Persona);
         break;
     case wait_delete_persona:
         scale17E5C8(font, 1.5f);
         font->Color = tARGB(1.0f, 0.9f, 0.2f, 0.2f);
-        cFont_centertext(font, 320.0f, 200.0f, str_Deleting_Persona);
+        font->centertext(320.0f, 200.0f, str_Deleting_Persona);
         break;
     case wait_select_persona:
         scale17E5C8(font, 1.5f);
         font->Color = tARGB(1.0f, 0.9f, 0.2f, 0.2f);
-        cFont_centertext(font, 320.0f, 200.0f, str_Selecting_Persona);
+        font->centertext(320.0f, 200.0f, str_Selecting_Persona);
         break;
     case wait_room_select:
         scale17E5C8(font, 1.5f);
         font->Color = tARGB(1.0f, 0.9f, 0.2f, 0.2f);
-        cFont_centertext(font, 320.0f, 200.0f, str_Selecting_Room);
+        font->centertext(320.0f, 200.0f, str_Selecting_Room);
         break;
     case wait_challenge_response:
         scale17E5C8(font, 1.5f);
         font->Color = tARGB(1.0f, 0.9f, 0.2f, 0.2f);
-        cFont_centertext(font, 320.0f, 100.0f, str_Waiting_for_reponse);
+        font->centertext(320.0f, 100.0f, str_Waiting_for_reponse);
         break;
     case 17:
         scale17E5C8(font, 1.5f);
         font->Color = tARGB(1.0f, 0.9f, 0.2f, 0.2f);
-        cFont_centertext(font, 320.0f, 100.0f, str_Challenge_Declined);
+        font->centertext(320.0f, 100.0f, str_Challenge_Declined);
         break;
     case connection_error: {
         scale17E5C8(font, 1.5f);
         font->Color = tARGB(1.0f, 0.9f, 0.2f, 0.2f);
-        cFont_centertext(font, 320.0f, 100.0f, str_Error_Connecting);
+        font->centertext(320.0f, 100.0f, str_Error_Connecting);
         scale17E5C8(font, 0.8f);
         font->Color = tARGB(1.0f, 0.9f, 0.9f, 0.9f);
-        cFont_centertext(font, 320.0f, 150.0f, LobbyMan_mLobbyMan->getErrorText(mErrorCode).Str);
+        font->centertext(320.0f, 150.0f, LobbyMan_mLobbyMan->getErrorText(mErrorCode).Str);
         break;
     }
     case disconnected_error: {
         scale17E5C8(font, 1.5f);
         font->Color = tARGB(1.0f, 0.9f, 0.2f, 0.2f);
-        cFont_centertext(font, 320.0f, 100.0f, str_Disconnected_from_server);
+        font->centertext(320.0f, 100.0f, str_Disconnected_from_server);
         scale17E5C8(font, 0.8f);
         font->Color = tARGB(1.0f, 0.9f, 0.9f, 0.9f);
-        cFont_centertext(font, 320.0f, 150.0f, LobbyMan_mLobbyMan->getErrorText(mErrorCode).Str);
+        font->centertext(320.0f, 150.0f, LobbyMan_mLobbyMan->getErrorText(mErrorCode).Str);
         break;
     }
     case 20: {
         scale17E5C8(font, 1.5f);
         font->Color = tARGB(1.0f, 0.9f, 0.2f, 0.2f);
-        cFont_centertext(font, 320.0f, 100.0f, str_Error_Creating_Account);
+        font->centertext(320.0f, 100.0f, str_Error_Creating_Account);
         scale17E5C8(font, 0.8f);
         font->Color = tARGB(1.0f, 0.9f, 0.9f, 0.9f);
-        cFont_centertext(font, 320.0f, 150.0f, LobbyMan_mLobbyMan->getErrorText(mErrorCode).Str);
+        font->centertext(320.0f, 150.0f, LobbyMan_mLobbyMan->getErrorText(mErrorCode).Str);
         break;
     }
     case 22: {
         scale17E5C8(font, 1.5f);
         font->Color = tARGB(1.0f, 0.9f, 0.2f, 0.2f);
-        cFont_centertext(font, 320.0f, 100.0f, str_Persona_Error);
+        font->centertext(320.0f, 100.0f, str_Persona_Error);
         scale17E5C8(font, 0.8f);
         font->Color = tARGB(1.0f, 0.9f, 0.9f, 0.9f);
-        cFont_centertext(font, 320.0f, 150.0f, LobbyMan_mLobbyMan->getErrorText(mErrorCode).Str);
+        font->centertext(320.0f, 150.0f, LobbyMan_mLobbyMan->getErrorText(mErrorCode).Str);
         break;
     }
     case 21: {
         scale17E5C8(font, 1.5f);
         font->Color = tARGB(1.0f, 0.9f, 0.2f, 0.2f);
-        cFont_centertext(font, 320.0f, 100.0f, str_Error_Authenticating_Account);
+        font->centertext(320.0f, 100.0f, str_Error_Authenticating_Account);
         scale17E5C8(font, 0.8f);
         font->Color = tARGB(1.0f, 0.9f, 0.9f, 0.9f);
-        cFont_centertext(font, 320.0f, 150.0f, LobbyMan_mLobbyMan->getErrorText(mErrorCode).Str);
+        font->centertext(320.0f, 150.0f, LobbyMan_mLobbyMan->getErrorText(mErrorCode).Str);
         break;
     }
     case 23: {
         scale17E5C8(font, 1.5f);
         font->Color = tARGB(1.0f, 0.9f, 0.2f, 0.2f);
-        cFont_centertext(font, 320.0f, 100.0f, str_Error_Entering_room);
+        font->centertext(320.0f, 100.0f, str_Error_Entering_room);
         scale17E5C8(font, 0.8f);
         font->Color = tARGB(1.0f, 0.9f, 0.9f, 0.9f);
-        cFont_centertext(font, 320.0f, 150.0f, LobbyMan_mLobbyMan->getErrorText(mErrorCode).Str);
+        font->centertext(320.0f, 150.0f, LobbyMan_mLobbyMan->getErrorText(mErrorCode).Str);
         break;
     }
     case 24: {
         scale17E5C8(font, 1.5f);
         font->Color = tARGB(1.0f, 0.9f, 0.2f, 0.2f);
-        cFont_centertext(font, 320.0f, 100.0f, str_Error_Issueing_Challenge);
+        font->centertext(320.0f, 100.0f, str_Error_Issueing_Challenge);
         scale17E5C8(font, 0.8f);
         font->Color = tARGB(1.0f, 0.9f, 0.9f, 0.9f);
-        cFont_centertext(font, 320.0f, 150.0f, LobbyMan_mLobbyMan->getErrorText(mErrorCode).Str);
+        font->centertext(320.0f, 150.0f, LobbyMan_mLobbyMan->getErrorText(mErrorCode).Str);
         break;
     }
     case 16: {
         scale17E5C8(font, 1.5f);
         font->Color = tARGB(1.0f, 0.9f, 0.2f, 0.2f);
-        cFont_centertext(font, 320.0f, 100.0f, str_Play_Game);
+        font->centertext(320.0f, 100.0f, str_Play_Game);
         scale17E5C8(font, 0.7f);
         font->Color = tARGB(1.0f, 0.9f, 0.9f, 0.6f);
         float y = 200.0f;
-        cFont_text(font, 110.0f, y, "Game:");
-        cFont_righttext(font, LobbyMan_mLobbyMan->mMatch.mGameName.Str, 530.0f, y);
+        font->text(110.0f, y, "Game:");
+        font->righttext(LobbyMan_mLobbyMan->mMatch.mGameName.Str, 530.0f, y);
         y += 20.0f;
-        cFont_text(font, 110.0f, y, "Opponent:");
-        cFont_righttext(font, LobbyMan_mLobbyMan->mOpponent.Str, 530.0f, y);
+        font->text(110.0f, y, "Opponent:");
+        font->righttext(LobbyMan_mLobbyMan->mOpponent.Str, 530.0f, y);
         y += 20.0f;
-        cFont_text(font, 110.0f, y, "Host/Client:");
+        font->text(110.0f, y, "Host/Client:");
         onOff17E5C8(font, LobbyMan_mLobbyMan->mIsHost, 530.0f, y);
         y += 20.0f;
-        cFont_text(font, 110.0f, y, str_Host_Address);
+        font->text(110.0f, y, str_Host_Address);
         unsigned int ip = (unsigned int)LobbyMan_mLobbyMan->mHostAddr;
-        cFont_righttextf(font, 530.0f, y, "%d.%d.%d.%d", ip >> 24, (ip >> 16) & 0xFF, (ip >> 8) & 0xFF, ip & 0xFF);
+        font->righttextf(530.0f, y, "%d.%d.%d.%d", ip >> 24, (ip >> 16) & 0xFF, (ip >> 8) & 0xFF, ip & 0xFF);
         y += 20.0f;
-        cFont_text(font, 110.0f, y, str_Client_Address);
+        font->text(110.0f, y, str_Client_Address);
         unsigned int ip2 = (unsigned int)LobbyMan_mLobbyMan->mOppoAddr;
-        cFont_righttextf(font, 530.0f, y, "%d.%d.%d.%d", ip2 >> 24, (ip2 >> 16) & 0xFF, (ip2 >> 8) & 0xFF, ip2 & 0xFF);
+        font->righttextf(530.0f, y, "%d.%d.%d.%d", ip2 >> 24, (ip2 >> 16) & 0xFF, (ip2 >> 8) & 0xFF, ip2 & 0xFF);
         y += 20.0f;
-        cFont_text(font, 110.0f, y, "Seed:");
-        cFont_righttextf(font, 530.0f, y, "%d", LobbyMan_mLobbyMan->mSeed);
+        font->text(110.0f, y, "Seed:");
+        font->righttextf(530.0f, y, "%d", LobbyMan_mLobbyMan->mSeed);
         break;
     }
     }
     scale17E5C8(font, 0.9f);
     if (top17E5C8(&mMenuSys) != 0)
-        cMenuSys_render(&mMenuSys);
+        mMenuSys.render();
     if (isEq17E5C8(cCommSystem_mCommSystem->mNetConnState, 5)) {
         unsigned int ip;
-        cCommSystem_netConnLocalAddr(cCommSystem_mCommSystem, (int*)&ip);
+        cCommSystem_mCommSystem->netConnLocalAddr((int*)&ip);
         scale17E5C8(font, 0.8f);
         font->Color = tARGB(1.0f, 0.9f, 0.9f, 0.2f);
         unsigned int localAddr = ip;
-        cFont_centertextf(font, 320.0f, 420.0f, "%d.%d.%d.%d", localAddr >> 24, (localAddr >> 16) & 0xFF,
+        font->centertextf(320.0f, 420.0f, "%d.%d.%d.%d", localAddr >> 24, (localAddr >> 16) & 0xFF,
                           (localAddr >> 8) & 0xFF, localAddr & 0xFF);
     }
 }
@@ -1876,7 +1821,6 @@ void cDebugFE::load()
 INCLUDE_ASM("fe/debugfe", cDebugFE_gainFocus);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-extern "C" void cGraphicsMan_UploadTextures(void* p);
 extern int cDepthFog_m_Enable;
 // A tRGB with a constructor (ours has none): the clear colour is passed as a temporary.
 struct tRGBInit : tRGB {
@@ -1891,7 +1835,7 @@ struct tRGBInit : tRGB {
  */
 void cDebugFE::gainFocus()
 {
-    cGraphicsMan_UploadTextures((char*)GrMan);
+    GrMan->UploadTextures();
     cDepthFog_m_Enable = 0;
     cPS2GraphicsMan* graphicsMan = GrMan;
 #if RETAIL_VTABLES
@@ -1979,7 +1923,6 @@ void cDebugFE::update()
 INCLUDE_ASM("fe/debugfe", cDebugFE_render);
 #ifdef SKIP_ASM
 extern t4Matrix t4mat_Identity;
-extern "C" int cFadeScreen_drawFade(void* self);
 
 typedef int (*FnI_17FBF0)(void*);
 typedef void (*FnV_17FBF0)(void*);
@@ -2037,7 +1980,7 @@ bool cDebugFE::render()
 #endif /* RETAIL_VTABLES */
         return false;
     }
-    if (cFadeScreen_drawFade(((char*)this)) == 0) {
+    if (drawFade() == 0) {
         cPS2GraphicsMan* graphicsMan1 = GrMan;
 #if RETAIL_VTABLES
         sVEntry<void>* vt1 = (sVEntry<void>*)VPTR_OF(cGraphicsMan, graphicsMan1);
@@ -2582,7 +2525,6 @@ bool cFEInput::isCamRotate() const
 }
 #endif
 
-extern "C" float cInput_getValue(cInput*, int);  // On Tour: float cInput::getValue(eInputStates)
 
 //100%
 INCLUDE_ASM("fe/debugfe", cFEInput_getCamZoom__FPv);
@@ -2594,7 +2536,7 @@ INCLUDE_ASM("fe/debugfe", cFEInput_getCamZoom__FPv);
  */
 float cFEInput::getCamZoom() const
 {
-    return cInput_getValue(mpInput, 144);
+    return mpInput->getValue(144);
 }
 #endif
 
@@ -2608,7 +2550,7 @@ INCLUDE_ASM("fe/debugfe", cFEInput_getCamPan__FPv);
  */
 float cFEInput::getCamPan() const
 {
-    return cInput_getValue(mpInput, 146);
+    return mpInput->getValue(146);
 }
 #endif
 
@@ -2622,7 +2564,7 @@ INCLUDE_ASM("fe/debugfe", cFEInput_getCamRotate__FPv);
  */
 float cFEInput::getCamRotate() const
 {
-    return cInput_getValue(mpInput, 145);
+    return mpInput->getValue(145);
 }
 #endif
 
@@ -2692,7 +2634,6 @@ bool cFEInput::isActive()
 INCLUDE_ASM("fe/debugfe", cFEInput_update);
 #ifdef SKIP_ASM
 extern void* Keyboard;
-extern "C" int cUsbKeyboard_readKey(void* mgr, int a1, int* out0, int* out1);
 
 /**
  * Polls the USB keyboard for the front-end input, once per update.
@@ -2708,7 +2649,7 @@ void cFEInput::update()
     if (Keyboard != 0) {
         miAsciiKey = 0;
         miVKey = 0;
-        if (cUsbKeyboard_readKey(Keyboard, 0, &miVKey, &miAsciiKey) != 0)
+        if (((cUsbKeyboard*)Keyboard)->readKey(0, &miVKey, &miAsciiKey) != 0)
             mbKeyReady = 1;
     }
 }

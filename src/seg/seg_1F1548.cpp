@@ -28,6 +28,9 @@
 #include "worldpainter/worldpainterquery.h"
 #include "pc_hook.h"
 #include "units.h"
+#include "ai/rideranim.h"
+#include "visualfx/renderstateman.h"
+#include "worldpainter/worldpainterman.h"
 
 //100%
 INCLUDE_ASM("seg/seg_1F1548", cPS2VisualEffectsMan_cPS2VisualEffectsMan);
@@ -227,9 +230,6 @@ void cPunchFX::reset()
 //100%
 INCLUDE_ASM("seg/seg_1F1548", cPunchFX_update);
 #ifdef SKIP_ASM
-int cRiderAnimBase_getCurrentAnimID(void* self, int i) __asm__("cRiderAnimBase_getCurrentAnimID__FPvi");
-extern "C" int cRiderAnimBase_getCurrentAnimCategory(void*, int);
-extern "C" cAnimSequence* cRiderAnimBase_getCurrentAnimSequence(void*, int);
 extern "C" int tEventFlags_isSet1(void*, int);
 extern int D_004A3AFC;
 
@@ -322,11 +322,11 @@ void cPunchFX::update()
         return;
     int bone = LHandSkelIndex;
     int flag = 0;
-    int layer0Anim = cRiderAnimBase_getCurrentAnimID(mRiderAnim, 0);
-    int layer1Anim = cRiderAnimBase_getCurrentAnimID(mRiderAnim, 1);
-    if (cRiderAnimBase_getCurrentAnimCategory(mRiderAnim, 1) == kANCAT_Punch) {
-        if (tEventFlags_isSet1(&cRiderAnimBase_getCurrentAnimSequence(mRiderAnim, 1)->Events, 1) == 0) {
-            flag = tEventFlags_isSet1(&cRiderAnimBase_getCurrentAnimSequence(mRiderAnim, 1)->Events, 0)
+    int layer0Anim = mRiderAnim->getCurrentAnimID(0);
+    int layer1Anim = mRiderAnim->getCurrentAnimID(1);
+    if (mRiderAnim->getCurrentAnimCategory(1) == kANCAT_Punch) {
+        if (mRiderAnim->getCurrentAnimSequence(1)->Events.isSet1(1) == 0) {
+            flag = tEventFlags_isSet1(&mRiderAnim->getCurrentAnimSequence(1)->Events, 0)
                    != 0;
         }
     }
@@ -476,8 +476,6 @@ cAttachedDynamicEmitter::~cAttachedDynamicEmitter()
 INCLUDE_ASM("seg/seg_1F1548", cAttachedEmitterFX_loadEmitterTypes);
 #ifdef SKIP_ASM
 extern "C" void cAttachedEmitterFX_loadEmitterTypes(void);
-extern "C" void cAttachedEmitterFX_fillEmitterTypes0To9();
-extern "C" void cAttachedEmitterFX_fillEmitterTypes10To19();
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 extern "C" void* operator_new__FUi_17D0(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 extern char* cAttachedEmitterFX_mEmitterDataArray;  /* the 20 attached-emitter type records (0x110 bytes each) */
@@ -491,8 +489,8 @@ extern char* cAttachedEmitterFX_mEmitterDataArray;  /* the 20 attached-emitter t
  */
 void cAttachedEmitterFX::loadEmitterTypes() {
     cAttachedEmitterFX_mEmitterDataArray = (char*)operator_new__FUi_17D0(5440, "AttachedEmitterTypeData", 0, 0);
-    cAttachedEmitterFX_fillEmitterTypes0To9();
-    cAttachedEmitterFX_fillEmitterTypes10To19();
+    cAttachedEmitterFX::fillEmitterTypes0To9();
+    cAttachedEmitterFX::fillEmitterTypes10To19();
 }
 #endif
 
@@ -583,7 +581,7 @@ extern int cAttachedEmitterFX_mInstanceCount;
 void cAttachedEmitterFX::init()
 {
     if (cAttachedEmitterFX_mInstanceCount == 0) {
-        cAttachedEmitterFX_loadEmitterTypes();
+        cAttachedEmitterFX::loadEmitterTypes();
     }
     cAttachedEmitterFX_mInstanceCount += 1;
     for (int i = 9; i >= 0; i--)
@@ -610,7 +608,7 @@ cAttachedEmitterFX::~cAttachedEmitterFX()
     int remaining = cAttachedEmitterFX_mInstanceCount - 1;
     cAttachedEmitterFX_mInstanceCount = remaining;
     if (remaining == 0) {
-        cAttachedEmitterFX_freeEmitterTypes();
+        cAttachedEmitterFX::freeEmitterTypes();
     }
     for (int i = 0; i < 10; i++) {
         delete mEmitters[i];
@@ -1079,7 +1077,6 @@ extern "C" void cAttachedEmitterFX_update(cAttachedEmitterFX* self)
 //100%
 INCLUDE_ASM("seg/seg_1F1548", cAttachedEmitterFX_render);
 #ifdef SKIP_ASM
-extern "C" void cDynamicEmitter_render(void* obj, int level);
 
 /**
  * Renders an attached-emitter FX object's emitters with cDynamicEmitter_render.
@@ -1098,7 +1095,7 @@ void cAttachedEmitterFX::render()
                 level = (mFERider->mDrawLayer < 0) ? 22 : mFERider->mDrawLayer + 1;
             cFERider* feRider = mFERider;
             if ((mRider != 0 && mRider->mIsOnScreen != 0) || (feRider != 0 && feRider->mVisible != 0))
-                cDynamicEmitter_render(mEmitters[i], level);
+                ((cDynamicEmitter*)mEmitters[i])->render(level);
         }
     }
 }
@@ -1231,7 +1228,6 @@ void cAttachedEmitterFX::enableEmitter(int emitterIndex)
 //100%
 INCLUDE_ASM("seg/seg_1F1548", cAttachedEmitterFX_lookUpBones);
 #ifdef SKIP_ASM
-extern "C" int cAnimModel_getBoneSkelIndex(void*, int, const char*);
 
 
 /**
@@ -1244,32 +1240,32 @@ extern "C" int cAnimModel_getBoneSkelIndex(void*, int, const char*);
  */
 void cAttachedEmitterFX::lookUpBones()
 {
-    mBoneIndices[0] = cAnimModel_getBoneSkelIndex(mModel, 0, "head");
-    mBoneIndices[1] = cAnimModel_getBoneSkelIndex(mModel, 0, "neck");
-    mBoneIndices[2] = cAnimModel_getBoneSkelIndex(mModel, 0, "upperspine");
-    mBoneIndices[3] = cAnimModel_getBoneSkelIndex(mModel, 0, "middlespine");
-    mBoneIndices[4] = cAnimModel_getBoneSkelIndex(mModel, 0, "lowerspine");
-    mBoneIndices[5] = cAnimModel_getBoneSkelIndex(mModel, 0, "hips");
-    mBoneIndices[6] = cAnimModel_getBoneSkelIndex(mModel, 0, "clavicleleft");
-    mBoneIndices[7] = cAnimModel_getBoneSkelIndex(mModel, 0, "bicepleft");
-    mBoneIndices[8] = cAnimModel_getBoneSkelIndex(mModel, 0, "biceptwistleft");
-    mBoneIndices[9] = cAnimModel_getBoneSkelIndex(mModel, 0, "forearmleft");
-    mBoneIndices[10] = cAnimModel_getBoneSkelIndex(mModel, 0, "handleft");
-    mBoneIndices[11] = cAnimModel_getBoneSkelIndex(mModel, 0, "clavicleright");
-    mBoneIndices[12] = cAnimModel_getBoneSkelIndex(mModel, 0, "bicepright");
-    mBoneIndices[13] = cAnimModel_getBoneSkelIndex(mModel, 0, "biceptwistright");
-    mBoneIndices[14] = cAnimModel_getBoneSkelIndex(mModel, 0, "forearmright");
-    mBoneIndices[15] = cAnimModel_getBoneSkelIndex(mModel, 0, "handright");
-    mBoneIndices[16] = cAnimModel_getBoneSkelIndex(mModel, 0, "thighleft");
-    mBoneIndices[17] = cAnimModel_getBoneSkelIndex(mModel, 0, "shinleft");
-    mBoneIndices[18] = cAnimModel_getBoneSkelIndex(mModel, 0, "footleft");
-    mBoneIndices[19] = cAnimModel_getBoneSkelIndex(mModel, 0, "thighright");
-    mBoneIndices[20] = cAnimModel_getBoneSkelIndex(mModel, 0, "shinright");
-    mBoneIndices[21] = cAnimModel_getBoneSkelIndex(mModel, 0, "footright");
-    mBoneIndices[22] = cAnimModel_getBoneSkelIndex(mModel, 1, "board_childg");
-    mBoneIndices[23] = cAnimModel_getBoneSkelIndex(mModel, 1, "board_childg");
-    mBoneIndices[24] = cAnimModel_getBoneSkelIndex(mModel, 1, "board_childg");
-    mBoneIndices[25] = cAnimModel_getBoneSkelIndex(mModel, 1, "board_childg");
+    mBoneIndices[0] = mModel->getBoneSkelIndex(0, "head");
+    mBoneIndices[1] = mModel->getBoneSkelIndex(0, "neck");
+    mBoneIndices[2] = mModel->getBoneSkelIndex(0, "upperspine");
+    mBoneIndices[3] = mModel->getBoneSkelIndex(0, "middlespine");
+    mBoneIndices[4] = mModel->getBoneSkelIndex(0, "lowerspine");
+    mBoneIndices[5] = mModel->getBoneSkelIndex(0, "hips");
+    mBoneIndices[6] = mModel->getBoneSkelIndex(0, "clavicleleft");
+    mBoneIndices[7] = mModel->getBoneSkelIndex(0, "bicepleft");
+    mBoneIndices[8] = mModel->getBoneSkelIndex(0, "biceptwistleft");
+    mBoneIndices[9] = mModel->getBoneSkelIndex(0, "forearmleft");
+    mBoneIndices[10] = mModel->getBoneSkelIndex(0, "handleft");
+    mBoneIndices[11] = mModel->getBoneSkelIndex(0, "clavicleright");
+    mBoneIndices[12] = mModel->getBoneSkelIndex(0, "bicepright");
+    mBoneIndices[13] = mModel->getBoneSkelIndex(0, "biceptwistright");
+    mBoneIndices[14] = mModel->getBoneSkelIndex(0, "forearmright");
+    mBoneIndices[15] = mModel->getBoneSkelIndex(0, "handright");
+    mBoneIndices[16] = mModel->getBoneSkelIndex(0, "thighleft");
+    mBoneIndices[17] = mModel->getBoneSkelIndex(0, "shinleft");
+    mBoneIndices[18] = mModel->getBoneSkelIndex(0, "footleft");
+    mBoneIndices[19] = mModel->getBoneSkelIndex(0, "thighright");
+    mBoneIndices[20] = mModel->getBoneSkelIndex(0, "shinright");
+    mBoneIndices[21] = mModel->getBoneSkelIndex(0, "footright");
+    mBoneIndices[22] = mModel->getBoneSkelIndex(1, "board_childg");
+    mBoneIndices[23] = mModel->getBoneSkelIndex(1, "board_childg");
+    mBoneIndices[24] = mModel->getBoneSkelIndex(1, "board_childg");
+    mBoneIndices[25] = mModel->getBoneSkelIndex(1, "board_childg");
     for (int i = 0; i < 26; i++) {
         // NOTE: empty in retail (likely a compiled-out per-handle assert)
     }
@@ -2191,7 +2187,6 @@ extern int cSplashToggles_m_IceCrystalMinGrouping;
 extern int cSplashToggles_m_IceCrystalMaxGrouping;
 extern float cSplashToggles_m_DropMaxSize;
 unsigned int BXrand();
-extern "C" void cSplashManager_AddCrystal_3810(void*, t2Vector*, int) __asm__("cSplashManager_AddCrystal");
 extern "C" void cSplashManager_AddDrop(void*, t2Vector*, t2Vector*);
 
 // PORT: float bit-pattern random number in [0,1) (seed reused as float storage).
@@ -2230,7 +2225,7 @@ void cSplashManager::AddSplashes()
             if (k <= 0)
                 k = 1;
             n -= k;
-            cSplashManager_AddCrystal_3810(((char*)this), &pos, k);
+            AddCrystal(&pos, k);
         } else {
             t2Vector dropSize;
             dropSize.x = cSplashToggles_m_DropMaxSize;
@@ -2467,7 +2462,7 @@ INCLUDE_ASM("seg/seg_1F1548", ReportImpact);
 extern "C" void cSplashManager_ReportImpactLocal(void* self, void* impactPos, float speed);
 static inline void cSplashManager_ReportImpactLocal_4118(void* self, float speed, void* impactPos)
 {
-    cSplashManager_ReportImpactLocal(self, impactPos, speed);
+    ((cSplashManager*)self)->ReportImpactLocal((t4Vector*)impactPos, speed);
 }
 #else
 extern "C" void cSplashManager_ReportImpactLocal_4118(void *, float, void *) __asm__("cSplashManager_ReportImpactLocal");
@@ -2495,7 +2490,6 @@ extern "C" void ReportImpact(void *position, float speed) {
 //100%
 INCLUDE_ASM("seg/seg_1F1548", cSplashManager_CameraSnapped);
 #ifdef SKIP_ASM
-cSplashManager* cGame_getSplashManager_41A8(void *, int) __asm__("cGame_getSplashManager__FPvi");
 
 /**
  * Tells the splash effects that a camera snapped: resets the splash manager of each view using that camera.
@@ -2513,8 +2507,8 @@ void cSplashManager::CameraSnapped(cCamera* camera) {
         do {
             cGame* game = SSXApp->Game;
             if (camera == game->ViewMan->PlayerCamera[i]) {
-                if (cGame_getSplashManager_41A8(game, i) != 0) {
-                    cSplashManager* splashMan = cGame_getSplashManager_41A8(SSXApp->Game, i);
+                if (game->getSplashManager(i) != 0) {
+                    cSplashManager* splashMan = SSXApp->Game->getSplashManager(i);
                     splashMan->reset();
                 }
             }
@@ -2609,7 +2603,7 @@ cSunHalo::cSunHalo()
     mfOcclude = 0.0f;
     mbRequestZSample = 0;
     mbOnScreen = 0;
-    cSunHalo_InitLens(this);
+    InitLens();
 }
 #endif
 
@@ -2693,7 +2687,6 @@ void cSunHalo::InitLens()
 //100%
 INCLUDE_ASM("seg/seg_1F1548", cSunHalo_RenderLens);
 #ifdef SKIP_ASM
-extern "C" float cRenderStateMan_LensIntensity(int);
 
 
 static inline t2Vector operator-(const t2Vector& a, const t2Vector& b)
@@ -2745,7 +2738,7 @@ void cSunHalo::RenderLens()
         t2Vector pos = center + dir * mSunLens[i].mPosition;
         t2Vector uv0;
         tARGB col = *(tARGB*)mSunLens[i].mColor; // same layout: mColor is On Tour's tARGB (A, R, G, B)
-        col.A *= mfOcclude * cRenderStateMan_LensIntensity(6);
+        col.A *= mfOcclude * cRenderStateMan::LensIntensity(6);
         t2Vector uv1;
         switch (mSunLens[i].mType) {
         case 0:
@@ -2779,12 +2772,6 @@ void cSunHalo::RenderLens()
 //100%
 INCLUDE_ASM("seg/seg_1F1548", cSunHalo_Render);
 #ifdef SKIP_ASM
-extern "C" float cRenderStateMan_SunColorR(int);
-extern "C" float cRenderStateMan_SunColorG(int);
-extern "C" float cRenderStateMan_SunColorB(int);
-extern "C" float cRenderStateMan_SunIntensity(int);
-extern "C" int cRenderStateMan_SunType(int);
-extern "C" float cRenderStateMan_SunRadius(int);
 extern "C" void cSunHalo_RenderLens_4A08(cSunHalo*, tViewInfo*) __asm__("cSunHalo_RenderLens");
 extern t4Matrix t4mat_Identity;
 
@@ -2817,14 +2804,14 @@ void cSunHalo::Render(tViewInfo* viewInfo, int viewId)
     if (mbOnScreen == 0)
         return;
     int id = !viewId ? 6 : 7;
-    float sunRed = cRenderStateMan_SunColorR(id);
-    float sunGreen = cRenderStateMan_SunColorG(id);
-    float sunBlue = cRenderStateMan_SunColorB(id);
+    float sunRed = cRenderStateMan::SunColorR(id);
+    float sunGreen = cRenderStateMan::SunColorG(id);
+    float sunBlue = cRenderStateMan::SunColorB(id);
     tARGBRef col;
     col = tARGBRef(1.0f, sunRed, sunGreen, sunBlue);
-    col.A *= mfOcclude * cRenderStateMan_SunIntensity(id);
-    float size = cRenderStateMan_SunRadius(id);
-    int tex = cRenderStateMan_SunType(id);
+    col.A *= mfOcclude * cRenderStateMan::SunIntensity(id);
+    float size = cRenderStateMan::SunRadius(id);
+    int tex = cRenderStateMan::SunType(id);
     if (size == 1.0f)
         size = 320.0f;
     if (col.A <= 0.0f)
@@ -2861,7 +2848,6 @@ void cSunHalo::Render(tViewInfo* viewInfo, int viewId)
 //100%
 INCLUDE_ASM("seg/seg_1F1548", cSunHalo_Process);
 #ifdef SKIP_ASM
-extern "C" int cRenderStateMan_SunType(int);
 extern "C" float cRenderStateMan_SunPitchOffset(int);
 extern "C" float cRenderStateMan_SunYawOffset(int);
 extern "C" void fSinCos(float*, float*, float);
@@ -2956,7 +2942,7 @@ extern "C" void cSunHalo_Process(cSunHalo* self, sCam_4DB8* cam, int flag)
 {
     cPS2GraphicsMan* ps2GraphicsMan = cGraphicsMan_TheGraphicsMan;
     PC_HOOK(track_sun, self, flag);     // PC: an imported track's sun setting in the sun record (pc/tracks/sun.cpp)
-    if (cRenderStateMan_SunType(6) == -1) {
+    if (cRenderStateMan::SunType(6) == -1) {
         self->mbOnScreen = 0;
         self->mbRequestZSample = 0;
         return;
@@ -3077,7 +3063,6 @@ cWorldLightMan::cWorldLightMan(cBXNash* pNash)
 //100%
 INCLUDE_ASM("seg/seg_1F1548", _$_14cWorldLightMan);
 #ifdef SKIP_ASM
-extern "C" void cWorldLightMan_purgeLightCache(void *);
 
 /**
  * Destroys the world light manager: its world-painter query, its light cache, then itself.
@@ -3090,6 +3075,6 @@ cWorldLightMan::~cWorldLightMan()
     if (m_pWPQuery != 0) {
         delete m_pWPQuery;
     }
-    cWorldLightMan_purgeLightCache((this));
+    purgeLightCache();
 }
 #endif

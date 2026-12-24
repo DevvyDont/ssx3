@@ -19,12 +19,13 @@
 #include "intersect/worldline.h"
 #include "world/patchrecord.h"
 #include "units.h"
+#include "ai/rideranim.h"
+#include "intersect/overlaplist.h"
 
 //100%
 INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_gainFocus);
 #ifdef SKIP_ASM
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern "C" void cAirPredictor_startLaunchIntoAir(void* self, void* a, void* b, float t);
 struct cRiderSphereTree;
 cRiderSphereTree* cRiderSphereTree_cRiderSphereTree(cRiderSphereTree* self);
 
@@ -63,7 +64,7 @@ void cWipeoutMotion::gainFocus(int prev)
     else
     {
         WipeoutMotionState = kWMS_Air;
-        cAirPredictor_startLaunchIntoAir(rider->mAirPredictor, pos, &rider->mVelocity, kph2cps(120.0f));
+        rider->mAirPredictor->startLaunchIntoAir(*pos, rider->mVelocity, kph2cps(120.0f));
     }
     ForceNaturalAir = 0;
     mSpinRate = 0.0f;
@@ -105,7 +106,6 @@ void cWipeoutMotion::throwItem(t4Vector* initVel, t4Vector* initAngVel, tPose* i
 //100%
 INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_throwRider);
 #ifdef SKIP_ASM
-extern "C" void cAirPredictor_startLaunchIntoAir(void* self, void* a, void* b, float t);
 
 /**
  * Throws the rider with a given velocity and spin during a wipeout.
@@ -132,7 +132,7 @@ void cWipeoutMotion::throwRider(t4Vector* initVel, t4Vector* initAngVel)
     else
     {
         cRider* rider = this;
-        cAirPredictor_startLaunchIntoAir(rider->mAirPredictor, &rider->mPosition, &rider->mVelocity, kph2cps(120.0f));
+        rider->mAirPredictor->startLaunchIntoAir(rider->mPosition, rider->mVelocity, kph2cps(120.0f));
     }
     ForceNaturalAir = 0;
 }
@@ -286,8 +286,6 @@ void cWipeoutMotion::stepThrownBoard()
 INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_resolveThrownBoard);
 #ifdef SKIP_ASM
 extern "C" void cWipeoutMotion_updateBoardSphereTree(cWipeoutMotion* self);
-extern "C" float cBXNash_terrainIntersect1_137138(void* self, void* q, void* out, int a3) __asm__("cBXNash_terrainIntersect1");
-extern "C" void cRiderSphereTree_ApplyOffset_137138(void* tree, const t4Vector* d) __asm__("cRiderSphereTree_ApplyOffset");
 extern "C" void fSinCos(float* s, float* c, float angle);
 float AIrandf(float lo, float hi);
 extern t4Vector t4vect_Zero_137138 __asm__("t4vect_Zero");
@@ -356,13 +354,13 @@ void cWipeoutMotion::resolveThrownBoard()
     seg.MinPoint = sph.boxMin;
     seg.MaxPoint = sph.boxMax;
     self->BoardIntersectBox = seg;
-    float d = cBXNash_terrainIntersect1_137138(SSXApp->Game->BXNash, &sph, &hit, 0);
+    float d = SSXApp->Game->BXNash->terrainIntersect1(&sph, &hit, 0);
     if (d < 0.0f) {
         return;
     }
     t4Vector push = vu0Scale_137138(vu0Scale_137138(hit.Inorm, 1.1f), d);
     Vec4AddInPlace(self->mRootPoseOverridePos, push);
-    cRiderSphereTree_ApplyOffset_137138(((void*)self->BoardSphereTree), &push);
+    self->BoardSphereTree->ApplyOffset(&push);
     // The binary copies the segment back into the local before moving it (the copy is never read).
     seg = self->BoardIntersectBox;
     Vec4AddInPlace(self->BoardIntersectBox.MinPoint, push);
@@ -413,7 +411,6 @@ struct sRadii_7550 {
 };
 extern const sRadii_7550 D_00458220;
 
-extern "C" void cRiderSphereTree_Update(void* tree, int n, t4Vector* pos, float* radii, t4Vector* center, float radius);
 
 // PORT: PS2-only VU0 inline asm (non-volatile) (vector times scalar).
 static inline t4VectorCtor vu0Scale_7550(const t4Vector& v, float s)
@@ -517,15 +514,13 @@ void cWipeoutMotion::updateBoardSphereTree()
     pts[1] = vu0Add_7550(bone->pos, vu0Scale_7550(boardAxis, 30.0f));
     pts[2] = vu0Sub_7550(bone->pos, vu0Scale_7550(boardAxis, 30.0f));
     pts[3] = vu0Sub_7550(bone->pos, vu0Scale_7550(boardAxis, 70.0f));
-    cRiderSphereTree_Update(BoardSphereTree, 4, pts, radii.r, &bone->pos,
-                  mAnimModel->ScaleVect.x * 90.0f);
+    BoardSphereTree->Update(4, pts, radii.r, &bone->pos, mAnimModel->ScaleVect.x * 90.0f);
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_stepAirMotion);
 #ifdef SKIP_ASM
-extern "C" void cAirPredictor_updateFlightPath(void* ap, void* pos, void* vel, float dt);
 
 
 /**
@@ -542,7 +537,7 @@ void cWipeoutMotion::stepAirMotion()
 {
     cRider* rider = this;
     float dt = rider->mTimeScale * (1.0f / 60.0f);
-    cAirPredictor_updateFlightPath(rider->mAirPredictor, &rider->mPosition, &rider->mVelocity, dt);
+    rider->mAirPredictor->updateFlightPath(&rider->mPosition, &rider->mVelocity, dt);
     int st = mAirPredictor->SimState;
     int ok = 0;
     if (st == cAirPredictor::kSS_SimDone || st == cAirPredictor::kSS_SimCheckObjectsDone) ok = 1;
@@ -571,11 +566,9 @@ INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_resolveAirMotion);
 #ifdef SKIP_ASM
 
 
-extern "C" float cOverlapList_terrainIntersect1(void* world, void* seg, void* hit, tIntHint* hint);
 extern "C" float cWipeoutMotion_intersectGround(cWipeoutMotion* self, tIntersectInfo* hit, t4Vector* dir);
 // PORT: the project names these __FPv (one void* param); this caller passes more.
 void cAirPredictor_land_137860(void* ap, void* pos, void* vel) __asm__("cAirPredictor_land__FPv");
-void cRiderHandler_recordSprayBurst_137860(void* self, void* a, void* b, int c, float x) __asm__("cRiderHandler_recordSprayBurst__FPv");
 extern "C" void cRider_moveFromCollision(void* rider, const t4Vector& v);
 extern "C" void cRider_updateBoundBox(void* rider, int a1);
 extern "C" void cRider_checkObjectCollisions(void* rider, int a1);
@@ -609,7 +602,7 @@ void cWipeoutMotion::resolveAirMotion()
     cRider* rider = this;
     cWorldRider sph(rider->mSphereTree, !isHuman_137860(rider));
     tIntersectInfo hitB;
-    float depth = cOverlapList_terrainIntersect1(mOverlapList, &sph, &hitA, mWallHint);
+    float depth = mOverlapList->terrainIntersect1(&sph, &hitA, mWallHint);
     if (depth >= 0.0f)
     {
         float groundParam = intersectGround((tIntersectInfo*)((char*)&hitB), (t4Vector*)&hitA.Inorm);
@@ -623,7 +616,7 @@ void cWipeoutMotion::resolveAirMotion()
         if (groundParam >= 0.4f && vn <= 0.0f && height <= 10.0f)
         {
             cAirPredictor_land_137860(mAirPredictor, &mPosition, &mVelocity);
-            cRiderHandler_recordSprayBurst_137860(mRiderHandler, &hitB, &hitB.Inorm, hitB.Stype, vn);
+            mRiderHandler->recordSprayBurst(&hitB, &hitB.Inorm, hitB.Stype, vn);
             cRider* landedRider = this;
             cRiderHandler* hd = landedRider->mRiderHandler;
             hd->IsNewImpact = 1;
@@ -662,8 +655,7 @@ void cWipeoutMotion::resolveAirMotion()
                     Vec4SubInPlaceNoClobber(mVelocity, Vec4Scale(hitA.Inorm, normSpeed));
                 }
             }
-            cAirPredictor_startLaunchIntoAir(mAirPredictor, &mPosition, &mVelocity,
-                    kph2cps(120.0f));
+            mAirPredictor->startLaunchIntoAir(mPosition, mVelocity, kph2cps(120.0f));
         }
     }
     cRider_updateBoundBox(static_cast<cRider*>(this), 0);
@@ -681,8 +673,6 @@ INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_stepGroundMotion);
 struct sCurvePt_137D18 { float x, y; };
 
 
-extern "C" int cRiderAnimBase_getCurrentAnimCategory(void*, int);
-void cRiderHandler_recordSprayBurst_137D18(void* self, void* a, void* b, int c, float x) __asm__("cRiderHandler_recordSprayBurst__FPv");
 extern t4Vector t4vect_ZAxis;
 
 static inline float lerp_137D18(const sCurvePt_137D18& a, const sCurvePt_137D18& b, float x)
@@ -766,8 +756,8 @@ void cWipeoutMotion::stepGroundMotion()
     float fric = curve_137D18(mat, tl * 0.036f) * 3.0f + 1.5f;
     if (tl < kph2cps(40.0f)
         && (mUseRootPoseOverride != 0
-            || cRiderAnimBase_getCurrentAnimCategory(mRiderAnim, 2) == kANCAT_WSlide
-            || cRiderAnimBase_getCurrentAnimCategory(mRiderAnim, 2) == kANCAT_WSlideNoBoard)) {
+            || mRiderAnim->getCurrentAnimCategory(2) == kANCAT_WSlide
+            || mRiderAnim->getCurrentAnimCategory(2) == kANCAT_WSlideNoBoard)) {
         float slowBlend = 1.0f - tl * 0.00090000004f;
         slowBlend *= slowBlend;
         slowBlend *= slowBlend;
@@ -804,18 +794,17 @@ void cWipeoutMotion::stepGroundMotion()
             if (vn2 < 0.0f)
                 Vec4SubInPlaceNoClobber(mVelocity, Vec4ScaleOffsettable(hit.Inorm, vn2));
             Vec4SubInPlaceNoClobber(mPosition, Vec4ScaleOffsettable(hit.Inorm, pen + lim));
-            cRiderHandler_recordSprayBurst_137D18(mRiderHandler, &hit, &hit.Inorm, hit.Stype, spd);
+            mRiderHandler->recordSprayBurst(&hit, &hit.Inorm, hit.Stype, spd);
         } else if (pen < 0.0f) {
             float spd = Vec4Length(mVelocity);
             Vec4AddInPlaceNoClobber(mVelocity, Vec4ScaleOffsettable(mGroundNormal,
                     dt * (pen * -2700.0f / lim - Vec4Dot(mVelocity, mGroundNormal))));
-            cRiderHandler_recordSprayBurst_137D18(mRiderHandler, &hit, &hit.Inorm, hit.Stype, spd);
+            mRiderHandler->recordSprayBurst(&hit, &hit.Inorm, hit.Stype, spd);
         } else if (10.0f < pen) {
             float vn3 = Vec4Dot(mVelocity, mGroundNormal);
             if (vn3 < 0.0f)
                 Vec4SubInPlaceNoClobber(mVelocity, Vec4ScaleOffsettable(mGroundNormal, vn3));
-            cAirPredictor_startLaunchIntoAir(mAirPredictor, &mPosition, &mVelocity,
-                    kph2cps(120.0f));
+            mAirPredictor->startLaunchIntoAir(mPosition, mVelocity, kph2cps(120.0f));
             ForceNaturalAir = 1;
         }
         if (hit.Inst != 0) {
@@ -829,8 +818,7 @@ void cWipeoutMotion::stepGroundMotion()
         if (ground->IsResetSurface != 0 || (hit.Patch != 0 && (triFlags_137D18(((char*)hit.Patch)) & 2)))
             checkForReset(0, 1);
     } else {
-        cAirPredictor_startLaunchIntoAir(mAirPredictor, &mPosition, &mVelocity,
-                kph2cps(120.0f));
+        mAirPredictor->startLaunchIntoAir(mPosition, mVelocity, kph2cps(120.0f));
         ForceNaturalAir = 1;
     }
     updateOrientationImplicit();
@@ -844,7 +832,6 @@ INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_resolveGroundMotion);
 
 
 
-extern "C" float cOverlapList_terrainIntersect1(void* world, void* seg, void* hit, tIntHint* hint);
 extern "C" void cRider_moveFromCollision(void* rider, const t4Vector& v);
 extern "C" void cRider_checkObjectCollisions(void* rider, int a1);
 extern t4Vector t4vect_Zero_138640 __asm__("t4vect_Zero");
@@ -874,7 +861,7 @@ void cWipeoutMotion::resolveGroundMotion()
     cWorldRider sph(mSphereTree, true);
     sph.useRejectNormal = 1;
     sph.rejectNormal = mGroundNormal;
-    float depth = cOverlapList_terrainIntersect1(mOverlapList, &sph, &hit, mWallHint);
+    float depth = mOverlapList->terrainIntersect1(&sph, &hit, mWallHint);
     if (0.0f <= depth) {
         float dot = Vec4Dot(mGroundNormal, hit.Inorm);
         if (-0.9999f < dot) {
@@ -912,7 +899,6 @@ void cWipeoutMotion::resolveGroundMotion()
 //100%
 INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_intersectGround);
 #ifdef SKIP_ASM
-extern "C" float cOverlapList_terrainIntersect1(void* world, void* seg, void* hit, tIntHint* hint);
 
 
 /**
@@ -933,7 +919,7 @@ float cWipeoutMotion::intersectGround(tIntersectInfo* hit, t4Vector* dir)
     cWorldLine seg(Vec4SubNoClobber(*pt, Vec4Scale(*dir, 200.0f)), Vec4AddNoClobber(*pt, Vec4Scale(*dir, 200.0f)),
                    0.575f, kIntPrecision_High);
     cRider* probeRider = this;
-    float hitDist = cOverlapList_terrainIntersect1(probeRider->mOverlapList, &seg, hit, probeRider->mLineHint);
+    float hitDist = probeRider->mOverlapList->terrainIntersect1(&seg, hit, probeRider->mLineHint);
     if (hitDist >= 0.0f)
     {
         tPatchRecord* patch = hit->Patch;

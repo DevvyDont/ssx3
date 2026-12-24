@@ -15,8 +15,6 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
 //100%
 INCLUDE_ASM("scripter/videngine", cVidEngine_ReadyVideo);
 #ifdef SKIP_ASM
-extern "C" void tMoviePlayOptions_SetDefaults(void* self);
-extern "C" int cMoviePlayer_init(void* p, void* q);
 
 
 /**
@@ -35,7 +33,7 @@ bool cVidEngine::ReadyVideo(const char* pVideoFileName)
     if (mpPlayer != 0) return false;
     mpPlayer = new ("VidEnginePlayer", 0x100, 0) cMoviePlayer;
     tMoviePlayOptions params;
-    tMoviePlayOptions_SetDefaults(&params);
+    params.SetDefaults();
     //S
     params.sVideoFileName = pVideoFileName;
     params.bSoundOn = 1;
@@ -44,7 +42,7 @@ bool cVidEngine::ReadyVideo(const char* pVideoFileName)
     params.bFullScreen = 0;
     params.bPreLoad = 0;
     //E
-    if (cMoviePlayer_init(mpPlayer, &params) == 0) {
+    if (mpPlayer->init(&params) == 0) {
         delete mpPlayer;
         mpPlayer = 0;
         return false;
@@ -56,9 +54,7 @@ bool cVidEngine::ReadyVideo(const char* pVideoFileName)
 //100%
 INCLUDE_ASM("scripter/videngine", cVidEngine_PlayVideo);
 #ifdef SKIP_ASM
-extern "C" bool cMoviePlayer_asyncPlay(void*);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern "C" void cSSXAudio_PauseSFX(void*);
 extern "C" void cCutSceneTransitionMan_ForceToRegularMode(void*);
 extern int cPauseState_StackIdx;
 extern int cPauseState_Flags;
@@ -84,10 +80,10 @@ struct sVidOwner { char pad0[0x64]; sVidObj* obj; };
  */
 bool cVidEngine::PlayVideo()
 {
-    void* player = mpPlayer;
+    cMoviePlayer* player = mpPlayer;
     if (player == 0) return false;
     if (mIsPlaying != 0) return true;
-    cMoviePlayer_asyncPlay(player);
+    player->asyncPlay();
     int n = cPauseState_StackIdx + 1;
     mIsPlaying = 1;
     cPauseState_Stack[n] = 10;
@@ -107,7 +103,7 @@ bool cVidEngine::PlayVideo()
         cPS2GraphicsMan* ps2GraphicsMan = GrMan;
         ps2GraphicsMan->SetTVDisplayFormat(0);
     }
-    cSSXAudio_PauseSFX(cAudioInterface_bxAudio());
+    cAudioInterface_bxAudio()->PauseSFX();
     return true;
 }
 #endif
@@ -115,7 +111,6 @@ bool cVidEngine::PlayVideo()
 //100%
 INCLUDE_ASM("scripter/videngine", cVidEngine_UpdateVideo);
 #ifdef SKIP_ASM
-extern "C" void cMoviePlayer_asyncUpdate(void* self);
 
 /**
  * Advances the playing video by one step unless it is paused.
@@ -126,9 +121,9 @@ extern "C" void cMoviePlayer_asyncUpdate(void* self);
  */
 void cVidEngine::UpdateVideo()
 {
-    void* player = mpPlayer;
+    cMoviePlayer* player = mpPlayer;
     if (player != 0 && mIsPlaying != 0 && mNumPause == 0) {
-        cMoviePlayer_asyncUpdate(player);
+        player->asyncUpdate();
         mFrameUpdated = 1;
     }
 }
@@ -137,9 +132,6 @@ void cVidEngine::UpdateVideo()
 //100%
 INCLUDE_ASM("scripter/videngine", cVidEngine_RenderVideo);
 #ifdef SKIP_ASM
-extern "C" void cMoviePlayer_asyncRender(void* p, int a1);
-extern "C" void cMoviePlayer_asyncPause(void* self);
-extern "C" void cMoviePlayer_asyncResume(void* self);
 
 /**
  * Renders the video for this frame, holding the movie paused on frames the engine did not update.
@@ -154,14 +146,14 @@ void cVidEngine::RenderVideo()
     if (((void*)videoPlayer) != 0 && mIsPlaying != 0) {
         if (mFrameUpdated != 0) {
             if (videoPlayer->mbPaused != 0) {
-                cMoviePlayer_asyncResume(videoPlayer);
+                videoPlayer->asyncResume();
             }
         } else {
             if (videoPlayer->mbPaused == 0) {
-                cMoviePlayer_asyncPause(videoPlayer);
+                videoPlayer->asyncPause();
             }
         }
-        cMoviePlayer_asyncRender(mpPlayer, mFrameUpdated ^ 1);
+        mpPlayer->asyncRender(mFrameUpdated ^ 1);
         mFrameUpdated = 0;
     }
 }

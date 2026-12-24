@@ -21,6 +21,14 @@
 #include "main/ssxapp.h"
 #include "pc_hook.h"
 #include "units.h"
+#include "animation/rideranimbase.h"
+#include "be/be.h"
+#include "be/beintcharacter.h"
+#include "be/beintreward.h"
+#include "be/beintstat.h"
+#include "fe/fecustom.h"
+#include "ui/uiprogress.h"
+#include "ui/uiscreen.h"
 #if !RETAIL_VTABLES
 // Host build: the classes constructed and the game's tagged operator new (cMemMan_alloc) for the new-expressions
 // below; the PS2 build calls the constructors by their C names.
@@ -33,11 +41,6 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
 INCLUDE_ASM("fe/festatecharselect", cFEStateCharSelect_onCreateScreen);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
-extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
-extern "C" void cSimpleCamera_setupCamWithPosAndTarget(void* cam, t4Vector* a, t4Vector* b);
-extern "C" cFERider* cFERiderManager_getHuman1(void* self, int a1);
-extern "C" void cFERider_setVisible(void* self, int a1);
 
 /**
  * Creates the character-select screen "08sel_char" and sets up the front-end camera and rider view.
@@ -48,11 +51,11 @@ extern "C" void cFERider_setVisible(void* self, int a1);
  */
 void cFEStateCharSelect::onCreateScreen()
 {
-    void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("08sel_char"), 0);
-    mpScreen = (cUIScreen*)screen;
+    cUIEngine* engine = mpEngine;
+    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("08sel_char"), 0);
+    mpScreen = screen;
     if (screen != 0) {
-        cUIScreen_playFrame(screen, 0, 0);
+        screen->playFrame(0, 0);
     }
     cFE* cam = SSXApp->RealFE;
     t4Vector pos;
@@ -65,9 +68,9 @@ void cFEStateCharSelect::onCreateScreen()
     lookAt.y = 0.0f;
     lookAt.z = 0.0f;
     lookAt.w = 1.0f;
-    cSimpleCamera_setupCamWithPosAndTarget(&cam->mCamera, &pos, &lookAt);
+    cam->mCamera.setupCamWithPosAndTarget(&pos, &lookAt);
     cam->mCamera.View = deg2rad(25.0f);
-    cFERider_setVisible(cFERiderManager_getHuman1(&SSXApp->RealFE->mRiderManager, mUserNum), 0);
+    SSXApp->RealFE->mRiderManager.getHuman1(mUserNum)->setVisible(0);
     mbDraw3D = 1;
     mPan = -1.0f;
     mZoom = 0.0f;
@@ -78,11 +81,6 @@ void cFEStateCharSelect::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/festatecharselect", cFEStateCharSelect_onDestroyScreen);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" cFERider* cFERiderManager_getHuman1(void* self, int a1);
-extern "C" void cFERider_setVisible(void* self, int a1);
 
 /**
  * Destroys the character-select screen; off game path 0 it first resets the user's front-end rider.
@@ -92,10 +90,10 @@ extern "C" void cFERider_setVisible(void* self, int a1);
  */
 void cFEStateCharSelect::onDestroyScreen()
 {
-    cBE_getInterface_Fv(cBE_getBE(), 0);
+    cBE::getBE()->getInterface(0);
     cFE* mgr = SSXApp->RealFE;
     if (((char*)mgr) != 0 && cBENewRaceInterface_newRace.cGamePath != 0) {
-        cFERider_setVisible(cFERiderManager_getHuman1(&mgr->mRiderManager, mUserNum), 0);
+        mgr->mRiderManager.getHuman1(mUserNum)->setVisible(0);
     }
     // retail calls cUIState::onDestroyScreen directly (not virtually)
     cUIState::onDestroyScreen();
@@ -105,10 +103,6 @@ void cFEStateCharSelect::onDestroyScreen()
 //100%
 INCLUDE_ASM("fe/festatecharselect", cFEStateCharSelect_onGainTransition);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-int cBENewPlayerInterface_getPlayerCharID(void* self, int index) __asm__("cBENewPlayerInterface_getPlayerCharID__FPvi");
 extern "C" void cFEStateCharSelect_updateWidget(void* self, int index, signed char charID);
 
 /**
@@ -123,8 +117,8 @@ extern "C" void cFEStateCharSelect_updateWidget(void* self, int index, signed ch
 bool cFEStateCharSelect::onGainTransition(int on)
 {
     if (on != 0) {
-        int id = cBENewPlayerInterface_getPlayerCharID(cBE_getInterface_Fv(cBE_getBE(), 1), mUserNum);
-        cFEStateCharSelect_updateWidget(this, mUserNum, id);
+        int id = ((cBENewPlayerInterface*)cBE::getBE()->getInterface(1))->getPlayerCharID(mUserNum);
+        updateWidget(mUserNum, id);
     }
     return false;
 }
@@ -134,13 +128,6 @@ bool cFEStateCharSelect::onGainTransition(int on)
 INCLUDE_ASM("fe/festatecharselect", cFEStateCharSelect_onGainFocus);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* cBE_getBE();
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-int cBENewPlayerInterface_getPlayerCharID(void* self, int index) __asm__("cBENewPlayerInterface_getPlayerCharID__FPvi");
-extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-extern "C" void cUIMenu_setSelectedByIndex(void* menu, unsigned char idx);
-extern "C" void cFERiderManager_setHumanCharacter(void* self, int idx, int a2, int a3);
-extern "C" cFERider* cFERiderManager_getHuman1(void* self, int a1);
 extern "C" void cFEStateCharSelect_updateCharacter3DPos(cFEStateCharSelect* self);
 extern signed char cFEStateCharSelect_characterOrder[];
 
@@ -156,24 +143,23 @@ extern signed char cFEStateCharSelect_characterOrder[];
 void cFEStateCharSelect::onGainFocus(cUIState* pPrevState)
 {
     int i = 0;
-    int id = cBENewPlayerInterface_getPlayerCharID(cBE_getInterface_Fv(cBE_getBE(), 1), mUserNum);
+    int id = ((cBENewPlayerInterface*)cBE::getBE()->getInterface(1))->getPlayerCharID(mUserNum);
     for (; i < 10; i++) {
         if (cFEStateCharSelect_characterOrder[i] == id) {
-            void* menu = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("Menu"));
+            cUIMenu* menu = (cUIMenu*)mpScreen->getObjectByHashName(GetHashValue32("Menu"));
             if (menu != 0)
-                cUIMenu_setSelectedByIndex(menu, i);
+                menu->setSelectedByIndex(i);
             break;
         }
     }
-    cFERiderManager_setHumanCharacter(&SSXApp->RealFE->mRiderManager, mUserNum, cFEStateCharSelect_characterOrder[0], 0);
-    cFERider* feRider = cFERiderManager_getHuman1(&SSXApp->RealFE->mRiderManager, mUserNum);
+    SSXApp->RealFE->mRiderManager.setHumanCharacter(mUserNum, cFEStateCharSelect_characterOrder[0], 0);
+    cFERider* feRider = SSXApp->RealFE->mRiderManager.getHuman1(mUserNum);
     feRider->mAnimateBoard = 0;
     updateCharacter3DPos();
     cUIState::onGainFocus(pPrevState);
 }
 #endif
 
-extern "C" void* cUIState_onRender2D(void* self);
 
 //100%
 INCLUDE_ASM("fe/festatecharselect", cFEStateCharSelect_onRender2D__FPv);
@@ -183,7 +169,7 @@ INCLUDE_ASM("fe/festatecharselect", cFEStateCharSelect_onRender2D__FPv);
  */
 void cFEStateCharSelect::onRender2D()
 {
-    cUIState_onRender2D(this);
+    cUIState::onRender2D();
     PC_HOOK(char_select_render, this); // PC: Change rider's online frame over it (pc/hub/hubriders.cpp)
 }
 #endif
@@ -191,7 +177,6 @@ void cFEStateCharSelect::onRender2D()
 //100%
 INCLUDE_ASM("fe/festatecharselect", cFEStateCharSelect_onUpdate);
 #ifdef SKIP_ASM
-extern "C" void* cUIState_onUpdate(void* self);
 
 /**
  * Updates the character-select state: poses the front-end rider model, then runs the base UI-state update.
@@ -203,7 +188,7 @@ extern "C" void* cUIState_onUpdate(void* self);
 void cFEStateCharSelect::onUpdate()
 {
     updateCharacter3DPos();
-    cUIState_onUpdate(this);
+    cUIState::onUpdate();
 }
 #endif
 
@@ -265,13 +250,7 @@ bool cFEStateCharSelect::onInputBegin(cUIInput* pInput)
 INCLUDE_ASM("fe/festatecharselect", cFEStateCharSelect_onWidgetCreate);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 struct cUIText;
-void cUIText_setAsciiString(cUIText* text, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
-void cUIText_setUnicodeStringByID(cUIText* text, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
-extern "C" void* cBECharacterInterface_getShortNameByCharacter(void* self, int player, int index);
 extern signed char cFEStateCharSelect_characterOrder[];
 struct sCharKey_1620 { char c[2]; };
 extern sCharKey_1620 str_0[];
@@ -293,7 +272,7 @@ void cFEStateCharSelect::onWidgetCreate(cUIThing* pWidget)
         pWidget->mAttr.mWrap = true;   // tAttrThing: mOrientation off, mWrap on
         return;
     }
-    cBE_getInterface_Fv(cBE_getBE(), 0);
+    cBE::getBE()->getInterface(0);
     if (hashName == GetHashValue32("titlesel_character")
         && cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_MULTIPLAYER) {
         pWidget->setVisible(0);
@@ -303,10 +282,10 @@ void cFEStateCharSelect::onWidgetCreate(cUIThing* pWidget)
         if (cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_MULTIPLAYER) {
             switch (mUserNum) {
             case 0:
-                cUIText_setUnicodeStringByID((cUIText*)pWidget, GetHashValue32("kT_TITLEPlayer1SelectCharacter"));
+                ((cUIText*)pWidget)->setUnicodeStringByID(GetHashValue32("kT_TITLEPlayer1SelectCharacter"));
                 break;
             case 1:
-                cUIText_setUnicodeStringByID((cUIText*)pWidget, GetHashValue32("kT_TITLEPlayer2SelectCharacter"));
+                ((cUIText*)pWidget)->setUnicodeStringByID(GetHashValue32("kT_TITLEPlayer2SelectCharacter"));
                 break;
             }
             return;
@@ -318,9 +297,9 @@ void cFEStateCharSelect::onWidgetCreate(cUIThing* pWidget)
     for (int i = 0; i < 10; i++) {
         key.c[0] = '0' + i;
         if (hashName == GetHashValue32(key.c)) {
-            cUIText_setAsciiString((cUIText*)pWidget,
-                (const char*)cBECharacterInterface_getShortNameByCharacter(cBE_getInterface_Fv(cBE_getBE(), 2),
-                    cFEStateCharSelect_characterOrder[i], 0));
+            ((cUIText*)pWidget)->setAsciiString(
+                    (const char*)((cBECharacterInterface*)cBE::getBE()->getInterface(
+                    2))->getShortNameByCharacter(cFEStateCharSelect_characterOrder[i], 0));
             pWidget->setMiscData(i);
             pWidget->setVisible(0);
             return;
@@ -333,23 +312,16 @@ void cFEStateCharSelect::onWidgetCreate(cUIThing* pWidget)
 INCLUDE_ASM("fe/festatecharselect", cFEStateCharSelect_onWidgetEvent);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void* cBE_getBE();
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cFEStateOptions_cFEStateOptions1(void* mem, void* owner, int a2);
 extern "C" void* cFEStateProfileLoad_cFEStateProfileLoad(void* mem, void* owner, int a2, unsigned char a3);
-extern "C" cFERider* cFERiderManager_getHuman1(void* self, int a1);
-extern "C" void cFERider_setVisible(void* self, int a1);
 extern "C" void cFECustom_setPlayerCtrlMask(void* self, int rider, unsigned char mask);
 extern "C" void cFEStateCharSelect_updateWidget(void* self, int index, signed char charID);
-extern "C" void cBENewPlayerInterface_setPlayerCtrlID(void* iface, int rider, int idx);
-extern "C" void cBENewPlayerInterface_setPlayerCharID(void* iface, int rider, int id);
-extern "C" void cBENewPlayerInterface_setPlayerCheatCharID(void* iface, int rider, int id);
 extern signed char cFEStateCharSelect_characterOrder[];
 
 static inline char* riderSlot_17E8(cFEStateCharSelect* self)
 {
-    return (char*)cFERiderManager_getHuman1(&SSXApp->RealFE->mRiderManager, self->mUserNum);
+    return (char*)SSXApp->RealFE->mRiderManager.getHuman1(self->mUserNum);
 }
 
 
@@ -383,17 +355,17 @@ void cFEStateCharSelect::onWidgetEvent(cUIThing* pWidget, unsigned int event)
         int player = mCurrentCtrl;
         int ch = cFEStateCharSelect_characterOrder[widget->mMiscData];
         int board = mCheatCharID;
-        cBENewPlayerInterface* iface = (cBENewPlayerInterface*)cBE_getInterface_Fv(cBE_getBE(), 1);
-        cBENewPlayerInterface_setPlayerCtrlID(iface, rider, player);
-        cBENewPlayerInterface_setPlayerCharID(iface, rider, ch);
-        cBENewPlayerInterface_setPlayerCheatCharID(iface, rider, board);
+        cBENewPlayerInterface* iface = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
+        iface->setPlayerCtrlID(rider, player);
+        iface->setPlayerCharID(rider, ch);
+        iface->setPlayerCheatCharID(rider, board);
         iface->submit();
         unsigned char mask = on << mCurrentCtrl;
         cFECustom_setPlayerCtrlMask(*(void**)(char*)mpEngine, mUserNum, mask);
         cUIState* st = mpEngine->mpCustom->getNextState(this, widget->mMiscData);
         if (((void*)st) != 0)
             mpEngine->mStateStack.push(st);
-        cFERider_setVisible(riderSlot_17E8((this)), 0);
+        ((cFERider*)riderSlot_17E8((this)))->setVisible(0);
         mbDraw3D = 0;
         break;
     }
@@ -401,22 +373,22 @@ void cFEStateCharSelect::onWidgetEvent(cUIThing* pWidget, unsigned int event)
         cUIState* st = mpEngine->mpCustom->getPrevState(this, widget->mMiscData);
         if (((void*)st) != 0) {
             mpEngine->mStateStack.push(st);
-            cFERider_setVisible(riderSlot_17E8((this)), 0);
+            ((cFERider*)riderSlot_17E8((this)))->setVisible(0);
             mbDraw3D = 0;
         }
         break;
     }
     case cUIState::kONGAINFOCUS: {
         widget->setVisible(1);
-        cFEStateCharSelect_updateWidget((this), mUserNum, cFEStateCharSelect_characterOrder[widget->mMiscData]);
+        updateWidget(mUserNum, cFEStateCharSelect_characterOrder[widget->mMiscData]);
         int rider = mUserNum;
         int player = mCurrentCtrl;
         int ch = cFEStateCharSelect_characterOrder[widget->mMiscData];
         int board = mCheatCharID;
-        cBENewPlayerInterface* iface = (cBENewPlayerInterface*)cBE_getInterface_Fv(cBE_getBE(), 1);
-        cBENewPlayerInterface_setPlayerCtrlID(iface, rider, player);
-        cBENewPlayerInterface_setPlayerCharID(iface, rider, ch);
-        cBENewPlayerInterface_setPlayerCheatCharID(iface, rider, board);
+        cBENewPlayerInterface* iface = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
+        iface->setPlayerCtrlID(rider, player);
+        iface->setPlayerCharID(rider, ch);
+        iface->setPlayerCheatCharID(rider, board);
         iface->submit();
         break;
     }
@@ -427,8 +399,8 @@ void cFEStateCharSelect::onWidgetEvent(cUIThing* pWidget, unsigned int event)
     case cUIState::kONSELECT:
         break;
     case cUIState::kONOPTION: {
-        cBENewPlayerInterface* iface = (cBENewPlayerInterface*)cBE_getInterface_Fv(cBE_getBE(), 1);
-        cBENewPlayerInterface_setPlayerCtrlID(iface, mUserNum, mCurrentCtrl);
+        cBENewPlayerInterface* iface = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
+        iface->setPlayerCtrlID(mUserNum, mCurrentCtrl);
         iface->submit();
 #if RETAIL_VTABLES
         cUIState* st = (cUIState*)cFEStateOptions_cFEStateOptions1(cMemMan_alloc(84, "FEOptions", 0x100, 0),
@@ -438,13 +410,13 @@ void cFEStateCharSelect::onWidgetEvent(cUIThing* pWidget, unsigned int event)
 #endif /* RETAIL_VTABLES */
         st->mAttrState = (st->mAttrState & ~0x3F00) | 0x100;
         mpEngine->mStateStack.pushSpecial(st, 0, 0);
-        cFERider_setVisible(riderSlot_17E8((this)), 0);
+        ((cFERider*)riderSlot_17E8((this)))->setVisible(0);
         mbDraw3D = 0;
         break;
     }
     case cUIState::kONMISC: {
-        cBENewPlayerInterface* iface = (cBENewPlayerInterface*)cBE_getInterface_Fv(cBE_getBE(), 1);
-        cBENewPlayerInterface_setPlayerCtrlID(iface, mUserNum, mCurrentCtrl);
+        cBENewPlayerInterface* iface = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
+        iface->setPlayerCtrlID(mUserNum, mCurrentCtrl);
         iface->submit();
 #if RETAIL_VTABLES
         cUIState* st = (cUIState*)cFEStateProfileLoad_cFEStateProfileLoad(cMemMan_alloc(640, "cFEStateProfileLoad",
@@ -456,7 +428,7 @@ void cFEStateCharSelect::onWidgetEvent(cUIThing* pWidget, unsigned int event)
         char* top = *(char**)(char*)mpEngine;
         if (top != 0)
             *(int*)(top + 0xC) = 9;
-        cFERider_setVisible(riderSlot_17E8((this)), 0);
+        ((cFERider*)riderSlot_17E8((this)))->setVisible(0);
         mbDraw3D = 0;
         break;
     }
@@ -469,20 +441,6 @@ INCLUDE_ASM("fe/festatecharselect", cFEStateCharSelect_updateWidget);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-void cUIText_setAsciiString(cUIText* text, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
-extern "C" int cBEStatInterface_getHumanSpeed(void* iface, int a, int b);
-extern "C" int cBEStatInterface_getHumanAccel(void* iface, int a, int b);
-extern "C" int cBEStatInterface_getHumanTrick(void* iface, int a, int b);
-extern "C" int cBEStatInterface_getHumanEdging(void* iface, int a, int b);
-extern "C" int cBEStatInterface_getHumanSpin(void* iface, int a, int b);
-extern "C" int cBEStatInterface_getHumanToughness(void* iface, int a, int b);
-extern "C" int cBEStatInterface_getHumanStability(void* iface, int a, int b);
-extern "C" void cFERiderManager_setHumanCharacter(void* self, int idx, int a2, int a3);
-extern "C" void cUIProgress_setValue(void* bar, int v);
 extern "C" double fptodp(float f);
 extern "C" void* memset(void* dst, int c, int n);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
@@ -517,41 +475,41 @@ void cFEStateCharSelect::updateWidget(signed char rider, signed char charID)
     char buf[100];
     int stats[7];
     float k = 0.2f;
-    void* iface = cBE_getInterface_Fv(cBE_getBE(), 3);
-    stats[0] = cBEStatInterface_getHumanAccel(iface, rider, charID);
-    stats[1] = cBEStatInterface_getHumanEdging(iface, rider, charID);
-    stats[2] = cBEStatInterface_getHumanSpeed(iface, rider, charID);
-    stats[3] = cBEStatInterface_getHumanSpin(iface, rider, charID);
-    stats[4] = cBEStatInterface_getHumanStability(iface, rider, charID);
-    stats[5] = cBEStatInterface_getHumanToughness(iface, rider, charID);
-    stats[6] = cBEStatInterface_getHumanTrick(iface, rider, charID);
+    cBEStatInterface* iface = (cBEStatInterface*)cBE::getBE()->getInterface(3);
+    stats[0] = iface->getHumanAccel(rider, charID);
+    stats[1] = iface->getHumanEdging(rider, charID);
+    stats[2] = iface->getHumanSpeed(rider, charID);
+    stats[3] = iface->getHumanSpin(rider, charID);
+    stats[4] = iface->getHumanStability(rider, charID);
+    stats[5] = iface->getHumanToughness(rider, charID);
+    stats[6] = iface->getHumanTrick(rider, charID);
     PC_HOOK(char_select_stats, this, charID, stats); // PC: online, every rider's maximum (pc/hub/hubriders.cpp)
     int total = 0;
     for (int i = 0; i < 7; i++) {
         name.c[7] = '0' + i;
-        cUIThing* statText = (cUIThing*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(name.c));
+        cUIText* statText = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32(name.c));
         bar[0] = '0' + i;
-        char* statBar = (char*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(bar));
+        char* statBar = (char*)mpScreen->getObjectByHashName(GetHashValue32(bar));
         if (statText != 0 && statBar != 0) {
             int statValue = stats[i];
             int barValue = MaxOf(statValue, 0);
             total += statValue;
             sprintf(buf, &str_pct_1f, fptodp((float)statValue * k));
             statText->setVisible(1);
-            cUIText_setAsciiString((cUIText*)statText, buf);
+            statText->setAsciiString(buf);
             *(int*)(statBar + 0x80) = 55;
-            cUIProgress_setValue(statBar, barValue);
+            ((cUIProgress*)statBar)->setValue(barValue);
         }
     }
     total -= total % 5;
     char* ovr = "overall";
-    cUIText* avg = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("NumAttrOver"));
+    cUIText* avg = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("NumAttrOver"));
     sprintf(buf, &str_pct_1f, fptodp((float)total * 0.028571429f));
-    cUIText_setAsciiString(avg, buf);
-    char* ob = (char*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(ovr));
+    avg->setAsciiString(buf);
+    char* ob = (char*)mpScreen->getObjectByHashName(GetHashValue32(ovr));
     *(int*)(ob + 0x80) = 55;
-    cUIProgress_setValue(ob, total / 7);
-    cFERiderManager_setHumanCharacter(&SSXApp->RealFE->mRiderManager, rider, charID, 0);
+    ((cUIProgress*)ob)->setValue(total / 7);
+    SSXApp->RealFE->mRiderManager.setHumanCharacter(rider, charID, 0);
 }
 #endif
 
@@ -559,8 +517,6 @@ void cFEStateCharSelect::updateWidget(signed char rider, signed char charID)
 INCLUDE_ASM("fe/festatecharselect", cFEStateCharSelect_updateCharacter3DPos);
 #ifdef SKIP_ASM
 extern "C" void fSinCos(float* s, float* c, float angle);
-extern "C" void cRiderAnimBase_reset(void* anim);
-extern "C" void cRiderAnimBase_play(void* anim, int id, int a2, float t);
 
 struct sQuat_181EF0
 {
@@ -574,8 +530,6 @@ struct sQuat_181EF0
 extern sQuat_181EF0 t4vect_XAxis;
 extern sQuat_181EF0 t4vect_YAxis;
 extern sQuat_181EF0 t4vect_ZAxis;
-extern "C" void cFERider_setPose(void* rider, tPose* xf);
-extern "C" void cFERider_setBoardPose(void* rider, tPose* xf);
 
 // PORT: PS2-only VU0 macro-mode asm (quaternion product a * b).
 static inline sQuat_181EF0 QuatMul_181EF0(const sQuat_181EF0& a, const sQuat_181EF0& b)
@@ -628,7 +582,7 @@ static inline sQuat_181EF0 AxisAngle_181EF0(const sQuat_181EF0& axis, float angl
  */
 void cFEStateCharSelect::updateCharacter3DPos()
 {
-    cFERider* rider = cFERiderManager_getHuman1(&SSXApp->RealFE->mRiderManager, mUserNum);
+    cFERider* rider = SSXApp->RealFE->mRiderManager.getHuman1(mUserNum);
     int ok = 0;
     if (*(unsigned int*)rider < 10 && rider->mDoneLoadingTextures != 0) {
         ok = rider->mCompiledModel != 0;
@@ -655,12 +609,12 @@ void cFEStateCharSelect::updateCharacter3DPos()
         ang += 100.0f;
         ang *= deg2rad(1.0f);
         (*(sQuat_181EF0*)&xf.Q) = QuatMul_181EF0((*(sQuat_181EF0*)&xf.Q), AxisAngle_181EF0(t4vect_ZAxis, ang));
-        cFERider_setPose(rider, &xf);
+        rider->setPose(xf);
         if (mbIsFirst != 0) {
             void* anim = rider->mpRiderAnim;
             if (anim != 0) {
-                cRiderAnimBase_reset(anim);
-                cRiderAnimBase_play(anim, 434, 0, -1.0f);
+                ((cRiderAnimBase*)anim)->reset();
+                ((cRiderAnimBase*)anim)->play(434, 0, -1.0f);
             }
             rider->mAnimateBoard = 0;
             mbIsFirst = 0;
@@ -673,8 +627,8 @@ void cFEStateCharSelect::updateCharacter3DPos()
             position.w = 1.0f;
             (*(sQuat_181EF0*)&xf.P) = position;
         }
-        cFERider_setBoardPose(rider, &xf);
-        cFERider_setVisible(rider, 1);
+        rider->setBoardPose(xf);
+        rider->setVisible(1);
     }
 }
 #endif
@@ -683,14 +637,7 @@ void cFEStateCharSelect::updateCharacter3DPos()
 INCLUDE_ASM("fe/festatecharselect", cFEStateCheatCharSelect_cFEStateCheatCharSelect);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void* cBECharacterInterface_getShortNameByCharacter(void* self, int player, int index);
-extern "C" int cBERewardInterface_isCheatCharOwned(void* iface, int a1, int a2, int a3);
-extern "C" cBERewardDB* cBERewardInterface_getDB();
 extern "C" int cUITextureBank_getElementByHashname(void* self, int id);
-extern "C" unsigned char cFECustom_getPlayerCtrlMask(void* self, int a1);
 extern char* cFEStateCheatCharSelect_facePicTable[];
 
 /**
@@ -719,12 +666,12 @@ cFEStateCheatCharSelect::cFEStateCheatCharSelect(cUIEngine* engine, cUIState* ow
     cUIEngine* ui = mpEngine;
     int faceHash = GetHashValue32(cFEStateCheatCharSelect_facePicTable[slot]);
     mpCharElem[0] = (cTextureElement*)cUITextureBank_getElementByHashname(&ui->mTextureBank, faceHash);
-    void* iface = cBE_getInterface_Fv(cBE_getBE(), 13);
-    cBERewardDB* list = cBERewardInterface_getDB();
+    cBERewardInterface* iface = (cBERewardInterface*)cBE::getBE()->getInterface(13);
+    cBERewardDB* list = cBERewardInterface::getDB();
     int n = list->mNumCheatChars;
     for (int i = 0; i < n; i++) {
         tCheatCharInfo* charEntry = &(list->mpCheatChars)[i];
-        if (cBERewardInterface_isCheatCharOwned(iface, mUserNum, slot, charEntry->mCheatCharID)) {
+        if (iface->isCheatCharOwned(mUserNum, slot, charEntry->mCheatCharID)) {
             char* lbl = charEntry->mpIconName;
             mCharIDs[mNumCharacters] = charEntry->mCheatCharID;
             cUIEngine* entryEngine = mpEngine;
@@ -735,12 +682,12 @@ cFEStateCheatCharSelect::cFEStateCheatCharSelect(cUIEngine* engine, cUIState* ow
             mNumCharacters++;
         }
     }
-    mpCharNames[0] = (const char*)cBECharacterInterface_getShortNameByCharacter(cBE_getInterface_Fv(cBE_getBE(), 2),
-                                                                                 slot, 0);
+    mpCharNames[0] = (const char*)((cBECharacterInterface*)cBE::getBE()->getInterface(
+            2))->getShortNameByCharacter(slot, 0);
     for (int j = 5; j >= 0; j--)
         mpCharWidget[j] = 0;
     mDone = 0;
-    mCtrlBits = cFECustom_getPlayerCtrlMask((void*)mpEngine->mpCustom, mUserNum);
+    mCtrlBits = ((cFECustom*)mpEngine->mpCustom)->getPlayerCtrlMask(mUserNum);
 }
 #endif
 
@@ -748,19 +695,17 @@ cFEStateCheatCharSelect::cFEStateCheatCharSelect(cUIEngine* engine, cUIState* ow
 INCLUDE_ASM("fe/festatecharselect", cFEStateCheatCharSelect_onCreateScreen);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
-extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 
 /**
  * Creates the cheat-character select screen "131cheat_char" and plays its first frame.
  */
 void cFEStateCheatCharSelect::onCreateScreen()
 {
-    void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("131cheat_char"), 0);
-    mpScreen = (cUIScreen*)screen;
+    cUIEngine* engine = mpEngine;
+    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("131cheat_char"), 0);
+    mpScreen = screen;
     if (screen != 0) {
-        cUIScreen_playFrame(screen, 0, 0);
+        screen->playFrame(0, 0);
     }
 }
 #endif
@@ -771,7 +716,6 @@ INCLUDE_ASM("fe/festatecharselect", cFEStateCheatCharSelect_onWidgetCreate);
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 extern char* cFEStateCheatCharSelect_picWidgetNameTable[];
 extern t3Vector gBigSize;
-extern "C" void cUIMenu_setScrollableMenu(void* w, unsigned char n);
 
 /**
  * Binds the cheat-character select widgets: picture menu, arrows, name text and picture slots.
@@ -789,7 +733,7 @@ void cFEStateCheatCharSelect::onWidgetCreate(cUIThing* pWidget)
         mpMenu = (cUIMenu*)pWidget;
         pWidget->mMiscData = 0;
         mpMenu->mAttr.mOrientation = 0;
-        if (mNumCharacters >= 6) cUIMenu_setScrollableMenu(mpMenu, mNumCharacters);
+        if (mNumCharacters >= 6) mpMenu->setScrollableMenu(mNumCharacters);
         return;
     }
     if (hashName == GetHashValue32("arrowleft")) {
@@ -804,7 +748,7 @@ void cFEStateCheatCharSelect::onWidgetCreate(cUIThing* pWidget)
     }
     if (hashName == GetHashValue32("nametext")) {
         mpNameWidget = (cUIText*)pWidget;
-        cUIText_setAsciiString((cUIText*)pWidget, "");
+        ((cUIText*)pWidget)->setAsciiString("");
         return;
     }
     int i = 0;
@@ -834,12 +778,6 @@ void cFEStateCheatCharSelect::onWidgetCreate(cUIThing* pWidget)
 INCLUDE_ASM("fe/festatecharselect", cFEStateCheatCharSelect_onWidgetEvent);
 #ifdef SKIP_ASM
 struct cUIText;
-void cUIText_setAsciiString(cUIText* text, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void cBENewPlayerInterface_setPlayerCheatCharID(void* iface, int rider, int id);
-extern "C" void cUIStateStack_pop(void*, int);
 extern t3Vector gSmallSize;
 
 
@@ -865,12 +803,12 @@ void cFEStateCheatCharSelect::onWidgetEvent(cUIThing* menu, unsigned int msg)
     case cUIState::kONGAINFOCUS: {
         int sel = menu->mMiscData + mpMenu->mScrollItemOffset;
         menu->setSize(gBigSize);
-        cUIText_setAsciiString(mpNameWidget, mpCharNames[sel]);
+        mpNameWidget->setAsciiString(mpCharNames[sel]);
         break;
     }
     case cUIState::kONPREV:
         mCheatCharID = 0;
-        cUIStateStack_pop(&mpEngine->mStateStack, 1);
+        mpEngine->mStateStack.pop(1);
         break;
     case cUIState::kONNEXT: {
         int sel = menu->mMiscData + mpMenu->mScrollItemOffset;
@@ -878,11 +816,11 @@ void cFEStateCheatCharSelect::onWidgetEvent(cUIThing* menu, unsigned int msg)
             mCheatCharID = 0;
         else
             mCheatCharID = mCharIDs[sel];
-        cBENewPlayerInterface* pl = (cBENewPlayerInterface*)((char*)cBE_getInterface_Fv(cBE_getBE(), 1));
-        cBENewPlayerInterface_setPlayerCheatCharID(pl, mUserNum, mCheatCharID);
+        cBENewPlayerInterface* pl = (cBENewPlayerInterface*)((char*)cBE::getBE()->getInterface(1));
+        pl->setPlayerCheatCharID(mUserNum, mCheatCharID);
         pl->submit();
         mDone = 1;
-        cUIStateStack_pop(&mpEngine->mStateStack, 1);
+        mpEngine->mStateStack.pop(1);
         break;
     }
     }
@@ -948,7 +886,6 @@ void cFEStateCheatCharSelect::updateCharWidgets()
 //100%
 INCLUDE_ASM("fe/festatecharselect", cFEStateCharSetup_cFEStateCharSetup);
 #ifdef SKIP_ASM
-extern "C" unsigned char cFECustom_getPlayerCtrlMask(void* self, int a1);
 
 /**
  * Constructs the character-setup state for a user.
@@ -963,7 +900,7 @@ cFEStateCharSetup::cFEStateCharSetup(cUIEngine* engine, signed char idx) : cFESt
 {
     mHashName = 0xC;
     mUserNum = idx;
-    mCtrlBits = cFECustom_getPlayerCtrlMask((void*)mpEngine->mpCustom, idx);
+    mCtrlBits = ((cFECustom*)mpEngine->mpCustom)->getPlayerCtrlMask(idx);
     mbDraw3D = 0;
 }
 #endif

@@ -22,6 +22,9 @@
 #include "camera/camera.h"
 #include "bx/bxstring.h"
 #include "placementnew.h"
+#include "ai/focusbox.h"
+#include "be/be.h"
+#include "online/usbkeyboard.h"
 
 //100%
 INCLUDE_ASM("util/menu", cMenuItem_cMenuItem__FP9cMenuItemPv);
@@ -321,7 +324,6 @@ void* cMenuItem::getRightShift()
 //100%
 INCLUDE_ASM("util/menu", cMenuItem_textPreRender);
 #ifdef SKIP_ASM
-extern "C" float cFont_textExtent(void* self, const char* str, void* out, int n, float sx, float sy);
 
 
 static inline cFont* font_2CA4C8(cMenuItem* item)
@@ -332,7 +334,7 @@ static inline cFont* font_2CA4C8(cMenuItem* item)
 static inline float width_2CA4C8(cMenuItem* item, const char* s)
 {
     cFont* f = font_2CA4C8(item);
-    return cFont_textExtent(f, s, 0, 0, f->Scale.x, f->Scale.y);
+    return f->textExtent(s, 0, 0, f->Scale.x, f->Scale.y);
 }
 
 static inline float widthOr0_2CA4C8(cMenuItem* item, const char* s)
@@ -401,8 +403,6 @@ tRect cMenuItem::textPreRender(const char* left, const char* center, const char*
 //100%
 INCLUDE_ASM("util/menu", cMenuItem_textRender);
 #ifdef SKIP_ASM
-extern "C" void cFont_text(void* self, float x, float y, const char* str);
-extern "C" float cFont_textExtent(void* self, const char* str, void* out, int n, float sx, float sy);
 
 static inline cFont* font_2CA768(cMenuItem* item)
 {
@@ -434,17 +434,17 @@ void cMenuItem::textRender(tRect* rect, const char* left, const char* center, co
     // Same-layout cast: cFont::ShadowOffset is On Tour's t2Vector, kept as float[2] in render/font.h.
     font->ShadowOffset = sc;
     if (left) {
-        cFont_text(font_2CA768(this), rect->X + 16.0f, rect->Y + 6.0f - 1.0f, left);
+        font_2CA768(this)->text(rect->X + 16.0f, rect->Y + 6.0f - 1.0f, left);
     }
     if (center) {
         cFont* measureFont = font_2CA768(this);
-        float w = cFont_textExtent(measureFont, center, 0, 0, measureFont->Scale.x, measureFont->Scale.y);
-        cFont_text(font_2CA768(this), rect->X + (rect->W - w) * 0.5f, rect->Y + 6.0f - 1.0f, center);
+        float w = measureFont->textExtent(center, 0, 0, measureFont->Scale.x, measureFont->Scale.y);
+        font_2CA768(this)->text(rect->X + (rect->W - w) * 0.5f, rect->Y + 6.0f - 1.0f, center);
     }
     if (right) {
         cFont* measureFont = font_2CA768(this);
-        float w = cFont_textExtent(measureFont, right, 0, 0, measureFont->Scale.x, measureFont->Scale.y);
-        cFont_text(font_2CA768(this), rect->X + (rect->W - w) - 16.0f, rect->Y + 6.0f - 1.0f, right);
+        float w = measureFont->textExtent(right, 0, 0, measureFont->Scale.x, measureFont->Scale.y);
+        font_2CA768(this)->text(rect->X + (rect->W - w) - 16.0f, rect->Y + 6.0f - 1.0f, right);
     }
     font_2CA768(this)->ShadowOffset = t2Vector(0.0f, 0.0f);
 }
@@ -1378,7 +1378,6 @@ void cMenuSys::activate(int val)
 INCLUDE_ASM("util/menu", cMenuSys_input);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" int cUsbKeyboard_readKey(void* kb, int a1, int* key, int* chr);
 extern "C" void cMenuSys_popMenu(cMenuSys* p);
 extern void* Keyboard;
 
@@ -1412,7 +1411,7 @@ void cMenuSys::input()
     *key = cMenuSys::kNoKey;
     *chr = cMenuSys::kNoKey;
     Key = menuKey;
-    if (menuKey == cMenuSys::kNoKey && Keyboard != 0 && cUsbKeyboard_readKey(Keyboard, 0, key, chr) != 0) {
+    if (menuKey == cMenuSys::kNoKey && Keyboard != 0 && ((cUsbKeyboard*)Keyboard)->readKey(0, key, chr) != 0) {
         if (AsciiKey < 0x20) {
             AsciiKey = menuKey;
         }
@@ -2947,10 +2946,8 @@ INCLUDE_ASM("util/menu", cFloatMenuItem_input);
 // From peak3project's fork (github.com/peak3project/ssx3).
 
 // (prototype from their definition at line 554)
-void* cMenuItem_getLeftShift_DD78(void* self) __asm__("cMenuItem_getLeftShift__FPv");
 
 // (prototype from their definition at line 565)
-void* cMenuItem_getRightShift_DD78(void* self) __asm__("cMenuItem_getRightShift__FPv");
 
 /**
  * Handles input for a float item: left and right move the value by a fraction of its range, faster while
@@ -2994,11 +2991,11 @@ int cFloatMenuItem::input()
     }
     if (dir != 0) {
         float div = 1.0f;
-        if (cMenuItem_getLeftShift_DD78(this) != 0 && cMenuItem_getRightShift_DD78(this) != 0) {
+        if (getLeftShift() != 0 && getRightShift() != 0) {
             div = 50.0f;
-        } else if (cMenuItem_getLeftShift_DD78(this) != 0) {
+        } else if (getLeftShift() != 0) {
             div = 20.0f;
-        } else if (cMenuItem_getRightShift_DD78(this) != 0) {
+        } else if (getRightShift() != 0) {
             div = 5.0f;
         }
         int n = AccelCount;
@@ -3405,8 +3402,6 @@ tRect cTextMenuItem::preRender()
 //100%
 INCLUDE_ASM("util/menu", cTextMenuItem_render);
 #ifdef SKIP_ASM
-extern "C" void cFont_text(void* self, float x, float y, const char* str);
-extern "C" float cFont_textExtent(void* self, const char* str, void* out, int n, float sx, float sy);
 
 
 /**
@@ -3454,17 +3449,17 @@ void cTextMenuItem::render(tRect* rect)
     Menu->MenuSys->Font->ShadowOffset = t2Vector(2.0f, 2.0f);
     char* label = (char*)Caption;
     if (label) {
-        cFont_text(Menu->MenuSys->Font, rect->X + 16.0f, rect->Y + 6.0f - 1.0f, label);
+        Menu->MenuSys->Font->text(rect->X + 16.0f, rect->Y + 6.0f - 1.0f, label);
     }
     cFont* font = Menu->MenuSys->Font;
-    float w = cFont_textExtent(font, buf, 0, 0, font->Scale.x, font->Scale.y);
-    cFont_text(Menu->MenuSys->Font, rect->X + (rect->W - w) - 16.0f, rect->Y + 6.0f - 1.0f, buf);
+    float w = font->textExtent(buf, 0, 0, font->Scale.x, font->Scale.y);
+    Menu->MenuSys->Font->text(rect->X + (rect->W - w) - 16.0f, rect->Y + 6.0f - 1.0f, buf);
     if (focused) {
         font = Menu->MenuSys->Font;
-        float w1 = cFont_textExtent(font, buf + CursorPos, 0, 0, font->Scale.x, font->Scale.y);
+        float w1 = font->textExtent(buf + CursorPos, 0, 0, font->Scale.x, font->Scale.y);
         font = Menu->MenuSys->Font;
         char* next = buf + 1;
-        float w2 = cFont_textExtent(font, next + CursorPos, 0, 0, font->Scale.x, font->Scale.y);
+        float w2 = font->textExtent(next + CursorPos, 0, 0, font->Scale.x, font->Scale.y);
         float x1 = rect->X + (rect->W - w1) - 16.0f;
         float bot = rect->Y + rect->H - 6.0f;
         float x2 = rect->X + (rect->W - w2) - 16.0f;
@@ -3596,7 +3591,6 @@ int cColorMenuItem::input()
 //100%
 INCLUDE_ASM("util/menu", cColorMenuItem_preRender);
 #ifdef SKIP_ASM
-extern "C" float cFont_textExtent(void* self, const char* str, void* out, int n, float sx, float sy);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" double fptodp(float f);
 extern char* ColorNames[];
@@ -3611,7 +3605,7 @@ static inline cFont* font_2CEEE8(cColorMenuItem* item)
 static inline float textWidth_2CEEE8(cColorMenuItem* item, const char* str)
 {
     cFont* f = font_2CEEE8(item);
-    return cFont_textExtent(f, str, 0, 0, f->Scale.x, f->Scale.y);
+    return f->textExtent(str, 0, 0, f->Scale.x, f->Scale.y);
 }
 
 #define MAX_2CEEE8(a, b) ((a) > (b) ? (a) : (b))
@@ -3651,8 +3645,6 @@ extern "C" sRect_2CEEE8* cColorMenuItem_preRender(sRect_2CEEE8* ret, cColorMenuI
 //100%
 INCLUDE_ASM("util/menu", cColorMenuItem_render);
 #ifdef SKIP_ASM
-extern "C" void cFont_text(void* self, float x, float y, const char* str);
-extern "C" float cFont_textExtent(void* self, const char* str, void* out, int n, float sx, float sy);
 extern "C" double fptodp(float f);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern char* ColorNames[];
@@ -3701,15 +3693,14 @@ void cColorMenuItem::render(tRect* rect)
     Menu->MenuSys->Font->Color = textClr;
     // Same-layout cast: cFont::ShadowOffset is On Tour's t2Vector, kept as float[2] in render/font.h.
     Menu->MenuSys->Font->ShadowOffset = t2Vector(2.0f, 2.0f);
-    cFont_text(Menu->MenuSys->Font, rect->X + 16.0f, rect->Y + 6.0f - 1.0f,
-                  ColorNames[Adjust]);
+    Menu->MenuSys->Font->text(rect->X + 16.0f, rect->Y + 6.0f - 1.0f, ColorNames[Adjust]);
     char buf[0x10];
     sprintf(buf, "%.3f  %03d",
             fptodp(colorChannel(Color, Adjust)),
             (int)(colorChannel(Color, Adjust) * 255.99f));
     cFont* font = Menu->MenuSys->Font;
-    float w = cFont_textExtent(font, buf, 0, 0, font->Scale.x, font->Scale.y);
-    cFont_text(font, textX - w, rect->Y + 6.0f - 1.0f, buf);
+    float w = font->textExtent(buf, 0, 0, font->Scale.x, font->Scale.y);
+    font->text(textX - w, rect->Y + 6.0f - 1.0f, buf);
 
     tARGB rampStart = *Color;
     tARGB rampEnd = *Color;
@@ -3995,7 +3986,6 @@ void cExpandMenuItem::remAllItems()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("util/menu", cExpandMenuItem_setTitle);
 #ifdef SKIP_ASM
-void cMenu_remItem_pi(void* list, int index) __asm__("cMenu_remItem");
 
 /**
  * Replaces an expandable item's title: removes the old title (+0x14) from the sub-menu (+0x18) if it is there, stores
@@ -4007,7 +3997,7 @@ void cExpandMenuItem::setTitle(cMenuItem* item)
 {
     for (int i = 0; i < ExpandMenu.NumItems; i++) {
         if (ExpandMenu.Items[i] == Title) {
-            cMenu_remItem_pi(&ExpandMenu, i);
+            ExpandMenu.remItem(i);
             break;
         }
     }
@@ -4037,7 +4027,7 @@ extern "C" void cMenu_prevFocus(cMenu* self);
 int cExpandMenuItem::input()
 {
     cExpandMenuItem* self = this;
-    cMenu_checkFocus((cMenu*)(&self->ExpandMenu));
+    self->ExpandMenu.checkFocus();
     int prev = self->ExpandMenu.FocusItem;
     int key = self->ExpandMenu.Items[prev]->input();
     if (((cMenuItem*)self)->isLocked() != 0) {
@@ -4045,14 +4035,14 @@ int cExpandMenuItem::input()
     }
     switch (key) {
     case MIR_NextItem:
-        cMenu_nextFocus((cMenu*)(&self->ExpandMenu));
+        self->ExpandMenu.nextFocus();
         if (prev < self->ExpandMenu.FocusItem) {
             return 0;
         }
         self->ExpandMenu.setFocus(prev);
         return MIR_NextItem;
     case MIR_PrevItem:
-        cMenu_prevFocus((cMenu*)(&self->ExpandMenu));
+        self->ExpandMenu.prevFocus();
         if (self->ExpandMenu.FocusItem < prev) {
             return 0;
         }
@@ -4712,7 +4702,6 @@ int cGraphMenuItem::input()
 //100%
 INCLUDE_ASM("util/menu", cGraphMenuItem_preRender);
 #ifdef SKIP_ASM
-extern "C" float cFont_textExtent(void* self, const char* str, void* out, int n, float sx, float sy);
 
 
 static inline cFont* font_2D0D48(cGraphMenuItem* item)
@@ -4741,9 +4730,9 @@ extern "C" tRect* cGraphMenuItem_preRender(tRect* ret, cGraphMenuItem* item)
     int minHeight = focused ? 80 : 20;
     cFont* font = font_2D0D48(item);
     float lh = (float)font->MaxCharHeight * font->BaseScale.y;
-    float w = cFont_textExtent(font, (char*)item->Caption, 0, 0, font->Scale.x, font->Scale.y);
+    float w = font->textExtent(item->Caption, 0, 0, font->Scale.x, font->Scale.y);
     cFont* font2 = font_2D0D48(item);
-    float w2 = cFont_textExtent(font2, "9.999,9.999", 0, 0, font2->Scale.x, font2->Scale.y);
+    float w2 = font2->textExtent("9.999,9.999", 0, 0, font2->Scale.x, font2->Scale.y);
     if (w < w2) w = w2;
     tRect rect;
     float zero = 0.0f;
@@ -4806,7 +4795,6 @@ struct sVtxF {
     sVtxF() {}
 };
 
-extern "C" void cFont_text(void* self, float x, float y, const char* str);
 
 extern cMenuItem_textRender1_sVec3 kTextSelectedColor;
 
@@ -4881,11 +4869,11 @@ void cGraphMenuItem::render(tRect* rect)
     textColor.B = col->z;
     Menu->MenuSys->Font->Color = textColor;
     Menu->MenuSys->Font->ShadowOffset = t2Vector(2.0f, 2.0f);
-    cFont_text(Menu->MenuSys->Font, rect->X + 16.0f, rect->Y + 6.0f - 1.0f, ((char*)Caption));
+    Menu->MenuSys->Font->text(rect->X + 16.0f, rect->Y + 6.0f - 1.0f, Caption);
     if (IsEditMode && focused) {
         cBXString str = prettyFloat(((sGraphPt_D0EF8*)Points)[OnPoint].x) + ","
             + prettyFloat(((sGraphPt_D0EF8*)Points)[OnPoint].y);
-        cFont_text(Menu->MenuSys->Font, rect->X + 32.0f, rect->Y + 12.0f - 1.0f + lineH, str.Str);
+        Menu->MenuSys->Font->text(rect->X + 32.0f, rect->Y + 12.0f - 1.0f + lineH, str.Str);
     }
     float graphHeight;
     if (focused && IsEditMode) {
@@ -5285,9 +5273,6 @@ extern "C" t4Vector* cObjectInterface_getPosition(int i)
 //100%
 INCLUDE_ASM("util/menu", cObjectInterface_getPeakNumber);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" int cBENewRaceInterface_getLocationPeak1(void* iface);
 
 /**
@@ -5300,7 +5285,7 @@ extern "C" int cBENewRaceInterface_getLocationPeak1(void* iface);
  */
 extern "C" int cObjectInterface_getPeakNumber()
 {
-    return cBENewRaceInterface_getLocationPeak1(cBE_getInterface_Fv(cBE_getBE(), 0)) + 1;
+    return cBENewRaceInterface_getLocationPeak1(cBE::getBE()->getInterface(0)) + 1;
 }
 #endif
 

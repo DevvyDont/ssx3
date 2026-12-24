@@ -5,23 +5,22 @@
 #include "fe/festatetransition.h"
 #include "fe/festatetitle.h"
 #include "placementnew.h"
+#include "ui/uiengine.h"
 
 //100%
 INCLUDE_ASM("fe/festatetransition", cFEStateBackground_onCreateScreen);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
-extern "C" void cUIScreen_playFrame(void* screen, int a1, int a2);
 
 /**
  * Creates the front end's background screen ("snowanim") and plays its first frame.
  */
 void cFEStateBackground::onCreateScreen()
 {
-    void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("snowanim"), 0);
+    cUIEngine* engine = mpEngine;
+    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("snowanim"), 0);
     if (screen != 0) {
-        cUIScreen_playFrame(screen, 0, 0);
+        screen->playFrame(0, 0);
     }
 }
 #endif
@@ -30,18 +29,17 @@ void cFEStateBackground::onCreateScreen()
 INCLUDE_ASM("fe/festatetransition", cFEStateTransition_onCreateScreen);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 
 /**
  * Creates the transition state's two screens, "transition" and "whitefade".
  */
 void cFEStateTransition::onCreateScreen()
 {
-    void* engine = mpEngine;
-    void* engine2;
-    mpSnow = (cUIScreen*)cUIEngine_addScreenByHashName(engine, this, GetHashValue32("transition"), 0);
-    engine2 = (void*)mpEngine;
-    mpWhite = (cUIScreen*)cUIEngine_addScreenByHashName(engine2, this, GetHashValue32("whitefade"), 0);
+    cUIEngine* engine = mpEngine;
+    cUIEngine* engine2;
+    mpSnow = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("transition"), 0);
+    engine2 = mpEngine;
+    mpWhite = (cUIScreen*)engine2->addScreenByHashName(this, GetHashValue32("whitefade"), 0);
 }
 #endif
 
@@ -76,9 +74,7 @@ bool cFEStateTransition::onScreenEvent(cUIScreen* screen, unsigned int id)
 //100%
 INCLUDE_ASM("fe/festatetransition", cFEStateTransition_handleEvent);
 #ifdef SKIP_ASM
-extern "C" void cUIScreen_playFrame(void* screen, int a1, int a2);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern "C" void cSSXAudio_MenuSound(void*, int);
 
 /**
  * Starts one of the two transition animations on request.
@@ -95,14 +91,14 @@ int cFEStateTransition::handleEvent(int which, void*)
         cUIScreen* screen = mpSnow;
         if (screen != 0) {
             screen->mRootGroup.mAttr.mVisible = true;
-            cUIScreen_playFrame(mpSnow, 0, 0);
-            cSSXAudio_MenuSound(cAudioInterface_bxAudio(), 0xF);
+            mpSnow->playFrame(0, 0);
+            cAudioInterface_bxAudio()->MenuSound(0xF);
         }
     } else if (which == 1) {
         cUIScreen* screen = mpWhite;
         if (screen != 0) {
             screen->mRootGroup.mAttr.mVisible = true;
-            cUIScreen_playFrame(mpWhite, 0, 0);
+            mpWhite->playFrame(0, 0);
         }
     }
     return 0;

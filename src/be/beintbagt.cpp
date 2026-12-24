@@ -2,6 +2,7 @@
 #include "vtable.h"
 #include "be/beintbagt.h"
 #include "be/bedbprofile.h"
+#include "be/belibrary.h"
 #if !RETAIL_VTABLES
 // Host build: the game's tagged operator new (cMemMan_alloc) for the new-expressions below; the PS2 build calls the
 // constructors by their C names.
@@ -425,7 +426,6 @@ unsigned short cBEBAGTInterface::getTweakName(int rider, int grabIndex)
 //100%
 INCLUDE_ASM("be/beintbagt", cBEBAGTInterface_getUberAnim);
 #ifdef SKIP_ASM
-extern "C" int cBELibrary_getCheatCharacterID(int rider);
 
 struct sBagtAnim_150198
 {
@@ -456,7 +456,7 @@ extern sBagtCat_150198 kGrabDB_150198[] __asm__("kGrabDB");
  */
 int cBEBAGTInterface::getUberAnim(int rider, int idx, int second)
 {
-    int ch = cBELibrary_getCheatCharacterID(rider);
+    int ch = cBELibrary::getCheatCharacterID(rider);
     if (ch != 0)
     switch (ch)
     {
@@ -482,7 +482,6 @@ int cBEBAGTInterface::getUberAnim(int rider, int idx, int second)
 //100%
 INCLUDE_ASM("be/beintbagt", cBEBAGTInterface_getUberCycleAnim);
 #ifdef SKIP_ASM
-extern "C" int cBELibrary_getCheatCharacterID(int rider);
 
 struct sBagtAnim_1502C8
 {
@@ -513,7 +512,7 @@ extern sBagtCat_1502C8 kGrabDB_1502C8[] __asm__("kGrabDB");
  */
 int cBEBAGTInterface::getUberCycleAnim(int rider, int idx, int second)
 {
-    int ch = cBELibrary_getCheatCharacterID(rider);
+    int ch = cBELibrary::getCheatCharacterID(rider);
     if (ch != 0)
     switch (ch)
     {
@@ -539,7 +538,6 @@ int cBEBAGTInterface::getUberCycleAnim(int rider, int idx, int second)
 //100%
 INCLUDE_ASM("be/beintbagt", cBEBAGTInterface_getUberName);
 #ifdef SKIP_ASM
-extern "C" int cBELibrary_getCheatCharacterID(int rider);
 
 struct sBagtAnim_1503F8
 {
@@ -569,7 +567,7 @@ extern sBagtCat_1503F8 kGrabDB_1503F8[] __asm__("kGrabDB");
  */
 int cBEBAGTInterface::getUberName(int rider, int idx, int second)
 {
-    int ch = cBELibrary_getCheatCharacterID(rider);
+    int ch = cBELibrary::getCheatCharacterID(rider);
     if (ch != 0)
     switch (ch)
     {

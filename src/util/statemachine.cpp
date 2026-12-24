@@ -241,7 +241,6 @@ int cConsoleConfig::addSecondsToTime(int* sec, int* min, int* hour, int add)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("util/statemachine", cConsoleConfig_updateDateTime);
 #ifdef SKIP_ASM
-extern "C" int cConsoleConfig_addSecondsToTime_v(void*, int*, int*, int*, int) __asm__("cConsoleConfig_addSecondsToTime");
 
 /**
  * Advances the console clock by the whole seconds elapsed since the last advance.
@@ -261,7 +260,7 @@ void cConsoleConfig::updateDateTime()
     ticks = (now - m_iStartTick) / SSXApp->TimerHz;
     if (ticks != 0) {
         m_iStartTick = now;
-        rem = cConsoleConfig_addSecondsToTime_v(this, (int*)(&m_iSecond), (int*)(&m_iMinute), (int*)(&m_iHour), ticks);
+        rem = addSecondsToTime(&m_iSecond, &m_iMinute, &m_iHour, ticks);
         if (rem != 0) {
             addDaysToDate(&m_iDay, &m_iMonth, &m_iYear, rem);
         }

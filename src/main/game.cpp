@@ -25,6 +25,11 @@
 #include "ai/ai.h"
 #include "render/graphicsman.h"
 #include "render/playerlights.h" // tRGB (the screen clear colour)
+#include "be/be.h"
+#include "fe/bxloadindicator.h"
+#include "main/gamemode.h"
+#include "ui/uiengine.h"
+#include "util/menusys.h"
 
 extern tSectionMap cSectionMan_mSectionMap[];
 
@@ -338,8 +343,6 @@ void cGame::renderFogVolumes(FrustumIntersector* world)
 //100%
 INCLUDE_ASM("main/game", cGame_renderLightHalos);
 #ifdef SKIP_ASM
-extern "C" void cLensFxMan_AddLightHalos(void* self, void* list, int n, int mode, int a4);
-extern "C" void cLensFxMan_render(void* self, int a1);
 
 /**
  * Draws the light halos of the frustum query's two light lists (types 0 and 2) for one view through the
@@ -355,14 +358,14 @@ void cGame::renderLightHalos(FrustumIntersector* world, int ViewID)
     void* halos = (char*)&world->lighthalosinside[0];
     int n = world->numlighthalosinside;
     if (n != 0) {
-        cLensFxMan_AddLightHalos(LensFxMan, halos, n, 0, ViewID);
+        LensFxMan->AddLightHalos((tHaloRecord**)halos, n, 0, ViewID);
     }
     halos = (char*)&world->lighthaloscrossing[0];
     n = world->numlighthaloscrossing;
     if (n != 0) {
-        cLensFxMan_AddLightHalos(LensFxMan, halos, n, 2, ViewID);
+        LensFxMan->AddLightHalos((tHaloRecord**)halos, n, 2, ViewID);
     }
-    cLensFxMan_render(LensFxMan, ViewID);
+    LensFxMan->render(ViewID);
     LensFxMan->mbLocked = 0;
 }
 #endif
@@ -639,14 +642,8 @@ cSectionMan::~cSectionMan()
 //100%
 INCLUDE_ASM("main/game", cSectionMan_init);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
 struct cWorldView;
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-int cWorldView_getNumSections(cWorldView* view) __asm__("cWorldView_getNumSections__FP10cWorldView");
-extern "C" void* cWorldView_getSectionName(cWorldView* self, unsigned int i);
 extern "C" int strcmp(const void* a, const void* b);
-extern "C" void* cBENewRaceInterface_getSectionFile(void* iface, int i);
-extern "C" void cSectionMan_initEventPool(void* self);
 
 static inline cWorldView* gameWorldView_22CD40(void* self)
 {
@@ -662,7 +659,7 @@ static inline cWorldView* gameWorldView_22CD40(void* self)
  */
 void cSectionMan::init()
 {
-    void* iface = cBE_getInterface_Fv(cBE_getBE(), 0);
+    cBENewRaceInterface* iface = (cBENewRaceInterface*)cBE::getBE()->getInterface(0);
     int i;
     unsigned int j;
 
@@ -672,9 +669,9 @@ void cSectionMan::init()
     }
     cSectionMan_mSectionMap[49].iWorldSectionID = 0;
     for (i = 0; i < 50; i++) {
-        for (j = 0; j < (unsigned int)cWorldView_getNumSections(gameWorldView_22CD40(this)); j++) {
-            void* name = cBENewRaceInterface_getSectionFile(iface, i);
-            if (strcmp(name, cWorldView_getSectionName(gameWorldView_22CD40(this), j)) == 0) {
+        for (j = 0; j < (unsigned int)gameWorldView_22CD40(this)->getNumSections(); j++) {
+            void* name = iface->getSectionFile(i);
+            if (strcmp(name, gameWorldView_22CD40(this)->getSectionName(j)) == 0) {
                 cSectionMan_mSectionMap[i].iWorldSectionID = j;
             }
         }
@@ -686,7 +683,7 @@ void cSectionMan::init()
     mModeReset = 0;
     mBELocationID = 22;
     m_bStreamReady = 1;
-    cSectionMan_initEventPool(this);
+    initEventPool();
     m_iNextSkySectionID = -1;
     m_bTriggerSkySwap = 0;
     m_bSkySwapPending = 0;
@@ -802,10 +799,6 @@ struct sPair_D088 {
 };
 extern sGroup_D088 cSectionMan_mLocationMap_D088[] __asm__("cSectionMan_mLocationMap");
 extern sPair_D088 cSectionMan_mLocationModeMap_D088[] __asm__("cSectionMan_mLocationModeMap");
-extern "C" void cSectionMan_activateSection_D088(void* self, int id) __asm__("cSectionMan_activateSection");
-extern "C" void cSectionMan_activateMode_D088(void* self, int v) __asm__("cSectionMan_activateMode");
-extern "C" void cSectionMan_unloadSection_D088(void* self, int idx) __asm__("cSectionMan_unloadSection");
-extern "C" void cSectionMan_setSky(void* self, int sky);
 
 /**
  * Activates a location: unloads every section it does not use, activates its sections and sky, then its event
@@ -843,23 +836,23 @@ void cSectionMan::activate(int idx, int mode)
             found = 0;
         }
         if (found) {
-            cSectionMan_unloadSection_D088(this, i);
+            unloadSection(i);
         }
     }
     mbLocationIsActivated = 1;
     mBELocationID = idx;
     for (int k = 0; k < cSectionMan_mLocationMap_D088[idx].iNumSection; k++) {
-        cSectionMan_activateSection_D088(this, cSectionMan_mLocationMap_D088[idx].iBESectionID[k]);
+        activateSection(cSectionMan_mLocationMap_D088[idx].iBESectionID[k]);
     }
-    cSectionMan_setSky(this, idx);
+    setSky(idx);
     if (IsSection(skySection)) {
-        cSectionMan_activateSection_D088(this, skySection);
+        activateSection(skySection);
     }
     int transportSection = cSectionMan_mLocationMap_D088[idx].iBETransportSectionID;
     if (transportSection >= 0) {
-        cSectionMan_activateSection_D088(this, transportSection);
+        activateSection(transportSection);
     }
-    cSectionMan_activateMode_D088(this, sectionMode);
+    activateMode(sectionMode);
 }
 #endif
 
@@ -889,20 +882,20 @@ int cSectionMan::isLoaded(int idx)
 {
     int ok = 1;
     for (int i = 0; i < cSectionMan_mLocationMap_D278[idx].iNumSection; i++) {
-        if (((cSectionMan*)this)->isSectionLoaded(cSectionMan_mLocationMap_D278[idx].iBESectionID[i]) == 0) {
+        if (this->isSectionLoaded(cSectionMan_mLocationMap_D278[idx].iBESectionID[i]) == 0) {
             ok = 0;
             break;
         }
     }
     int skySection = cSectionMan_mLocationMap_D278[idx].iBESkySectionID;
     if (skySection >= 0 && cSectionMan_mSectionMap[skySection].iWorldSectionID >= 0) {
-        if (((cSectionMan*)this)->isSectionLoaded(skySection) == 0) {
+        if (this->isSectionLoaded(skySection) == 0) {
             ok = 0;
         }
     }
     int transportSection = cSectionMan_mLocationMap_D278[idx].iBETransportSectionID;
     if (transportSection >= 0 && cSectionMan_mSectionMap[transportSection].iWorldSectionID >= 0) {
-        if (((cSectionMan*)this)->isSectionLoaded(transportSection) == 0) {
+        if (this->isSectionLoaded(transportSection) == 0) {
             ok = 0;
         }
     }
@@ -1117,12 +1110,6 @@ void cSectionMan::activateMode(int flag)
 INCLUDE_ASM("main/game", cSectionMan_eventbegin);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void cBE_setState(int state);
-extern "C" void cAI_resetRidersStatTotals(void* p);
-extern "C" int cBENewRaceInterface_setGameMode(void* self, int mode);
-extern "C" int cBENewRaceInterface_setGameEvent(void* self, int event);
-extern "C" void cGameModeMan_initGameMode(void* self, unsigned int type);
-extern "C" void cGame_setState(void* gm, int state, int a, int b);
 
 
 static inline bool Is_22D6C8(int m, int v)
@@ -1141,44 +1128,44 @@ static inline bool Is_22D6C8(int m, int v)
  */
 void cSectionMan::eventbegin(int mode)
 {
-    cBEInterface* race = cBE_getInterface_Fv(cBE_getBE(), 0);
+    cBENewRaceInterface* race = (cBENewRaceInterface*)cBE::getBE()->getInterface(0);
     int skip = cBENewRaceInterface_newRace.cGamePath != 0
                || !Is_22D6C8(cBENewRaceInterface_newRace.cGameMode, kGAMEMODE_FREERIDE)
                || (unsigned int)(mBELocationID - 14) < 3 || mode == kSMMode_Freeride;
     if (skip) {
         return;
     }
-    cBE_setState(0);
+    cBE::setState(0);
     if (SSXApp->Game->mCurrentStateID != kGFSM_Riding) {
         return;
     }
-    cAI_resetRidersStatTotals(SSXApp->Game->AI);
+    SSXApp->Game->AI->resetRidersStatTotals();
     cSSXApp* app = SSXApp;
     app->Game->AI->EventTimerTick = 0;
     if ((unsigned int)(app->Game->SectionMan->mBELocationID - 14) < 3) {
-        cBENewRaceInterface_setGameMode(race, kGAMEMODE_FREERIDE);
-        cBENewRaceInterface_setGameEvent(race, kGAMEEVENT_FREERIDE);
+        race->setGameMode(kGAMEMODE_FREERIDE);
+        race->setGameEvent(kGAMEEVENT_FREERIDE);
     } else {
         switch (mode) {
         case kSMMode_Race:
-            cBENewRaceInterface_setGameMode(race, kGAMEMODE_RACE);
-            cBENewRaceInterface_setGameEvent(race, kGAMEEVENT_RACE);
+            race->setGameMode(kGAMEMODE_RACE);
+            race->setGameEvent(kGAMEEVENT_RACE);
             break;
         case kSMMode_SlopeStype:
-            cBENewRaceInterface_setGameMode(race, kGAMEMODE_SLOPESTYLE);
-            cBENewRaceInterface_setGameEvent(race, kGAMEEVENT_SLOPESTYLE);
+            race->setGameMode(kGAMEMODE_SLOPESTYLE);
+            race->setGameEvent(kGAMEEVENT_SLOPESTYLE);
             break;
         case kSMMode_BigAir:
-            cBENewRaceInterface_setGameMode(race, kGAMEMODE_BIGAIR);
-            cBENewRaceInterface_setGameEvent(race, kGAMEEVENT_BIGAIR);
+            race->setGameMode(kGAMEMODE_BIGAIR);
+            race->setGameEvent(kGAMEEVENT_BIGAIR);
             break;
         case kSMMode_HalfPipe:
-            cBENewRaceInterface_setGameMode(race, kGAMEMODE_HALFPIPE);
-            cBENewRaceInterface_setGameEvent(race, kGAMEEVENT_SUPERPIPE);
+            race->setGameMode(kGAMEMODE_HALFPIPE);
+            race->setGameEvent(kGAMEEVENT_SUPERPIPE);
             break;
         case kSMMode_TimeChallenge:
-            cBENewRaceInterface_setGameMode(race, kGAMEMODE_TIMECHALLENGE);
-            cBENewRaceInterface_setGameEvent(race, kGAMEEVENT_RIVALTIME);
+            race->setGameMode(kGAMEMODE_TIMECHALLENGE);
+            race->setGameEvent(kGAMEEVENT_RIVALTIME);
             break;
         case kSMMode_None:
         case kSMMode_Freeride:
@@ -1186,35 +1173,22 @@ void cSectionMan::eventbegin(int mode)
         }
     }
     race->submit();
-    cGameModeMan_initGameMode(SSXApp->GameModeMan, cBENewRaceInterface_newRace.cGameEvent);
-    cGame_setState(mpGame, kGFSM_EventStart, 1, 0);
+    SSXApp->GameModeMan->initGameMode(cBENewRaceInterface_newRace.cGameEvent);
+    mpGame->setState(kGFSM_EventStart, 1, 0);
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/game", cSectionMan_update);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
 struct cWorldView;
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-unsigned int cWorldView_getNumSections_u(cWorldView* view) __asm__("cWorldView_getNumSections__FP10cWorldView");
-int cWorldView_isSectionLoaded(cWorldView* view, int section) __asm__("cWorldView_isSectionLoaded__FP10cWorldViewi");
-extern "C" void* cBENewRaceInterface_getSectionFile(void* iface, int i);
-extern "C" int cBENewRaceInterface_getSectionType(void* iface, int i);
 extern "C" void cSectionMan_skyLoadComplete(cSectionMan* self, int v);
 extern "C" void cSectionMan_skySwap(cSectionMan* self);
 extern "C" void cSectionMan_preLoadMode(cSectionMan* self);
 extern "C" void cSectionMan_changeMode(cSectionMan* self);
 extern "C" int* cSectionMan_getNextActiveEvent(void* self, int* node);
-extern "C" void cSectionMan_removeActiveEvent(void* self, int* prev, int* node);
 extern "C" void cGame_sectionLoaded(void* game, int section);
-extern "C" void cGame_sectionUnloading(void* game, int section);
 extern "C" void cStreamMan_setBandWidthLimit(void* p, int v);
-extern "C" int cWorldView_isSectionUnLoaded(cWorldView* view, int section);
-extern "C" int cWorldView_loadSection(cWorldView* view, int section, float f);
-extern "C" int cWorldView_unloadSection(cWorldView* view, int section);
-extern "C" void cWorldView_activateSection(cWorldView* view, int section);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern int cSectionMan_mStreamBandWidthRates[];
 extern float cWorldCache_m_SectionLoadPriority[];
@@ -1246,7 +1220,7 @@ void cSectionMan::update()
         return;
     }
     int busy = 0;
-    void* iface = cBE_getInterface_Fv(cBE_getBE(), 0);
+    cBENewRaceInterface* iface = (cBENewRaceInterface*)cBE::getBE()->getInterface(0);
     int changed = 0;
     int forceOff = 0;
     int pending = 0;
@@ -1256,21 +1230,21 @@ void cSectionMan::update()
         int section = cSectionMan_mSectionMap[idx].iWorldSectionID;
         switch (cSectionMan_mSectionMap[idx].State) {
         case kSectionMap_UnLoading:
-            if (cWorldView_isSectionUnLoaded(gameWorldView_22D8D8(this), section)) {
+            if (gameWorldView_22D8D8(this)->isSectionUnLoaded(section)) {
                 cSectionMan_mSectionMap[idx].State = kSectionMap_Empty;
             } else {
                 busy = 1;
             }
             break;
         case kSectionMap_UnLoadQueue:
-            if (cWorldView_unloadSection(gameWorldView_22D8D8(this), section)) {
+            if (gameWorldView_22D8D8(this)->unloadSection(section)) {
                 cSectionMan_mSectionMap[idx].State = kSectionMap_UnLoading;
-                cGame_sectionUnloading(mpGame, section);
+                mpGame->sectionUnloading(section);
             }
             busy = 1;
             break;
         case kSectionMap_Loading:
-            if (cWorldView_isSectionLoaded(gameWorldView_22D8D8(this), section)) {
+            if (gameWorldView_22D8D8(this)->isSectionLoaded(section)) {
                 cSectionMan_mSectionMap[idx].State = kSectionMap_Loaded;
                 cGame_sectionLoaded(mpGame, section);
             } else {
@@ -1278,10 +1252,10 @@ void cSectionMan::update()
             }
             break;
         case kSectionMap_LoadingActivate:
-            if (cWorldView_isSectionLoaded(gameWorldView_22D8D8(this), section)) {
+            if (gameWorldView_22D8D8(this)->isSectionLoaded(section)) {
                 cSectionMan_mSectionMap[idx].State = kSectionMap_Active;
                 cGame_sectionLoaded(mpGame, section);
-                cWorldView_activateSection(gameWorldView_22D8D8(this), section);
+                gameWorldView_22D8D8(this)->activateSection(section);
             } else {
                 changed = 1;
                 forceOff = 1;
@@ -1295,13 +1269,13 @@ void cSectionMan::update()
             forceOff = 1;
             break;
         case kSectionMap_Loaded:
-            if (cBENewRaceInterface_getSectionType(iface, idx) == kSECTIONTYPE_SKY) {
+            if (iface->getSectionType(idx) == kSECTIONTYPE_SKY) {
                 skyLoadComplete(idx);
             }
             remove = 1;
             break;
         case kSectionMap_Active:
-            if (cBENewRaceInterface_getSectionType(iface, idx) == kSECTIONTYPE_SKY) {
+            if (iface->getSectionType(idx) == kSECTIONTYPE_SKY) {
                 skyLoadComplete(idx);
             }
             if (m_bSkySwapPending != 0) {
@@ -1314,7 +1288,7 @@ void cSectionMan::update()
             break;
         }
         if (remove) {
-            cSectionMan_removeActiveEvent(this, prev, node);
+            removeActiveEvent((tSectionManEvent*)prev, (tSectionManEvent*)node);
             node = prev;
         }
         prev = node;
@@ -1322,21 +1296,24 @@ void cSectionMan::update()
     }
     if (!busy && pending) {
         int* n = cSectionMan_getNextActiveEvent(this, 0);
-        char* fmt = cWorldView_getNumSections_u(gameWorldView_22D8D8(this)) >= 2 ? str_data_worlds_b : str_data_worlds_c;
+        char* fmt = (unsigned int)gameWorldView_22D8D8(
+                this)->getNumSections() >= 2 ? str_data_worlds_b : str_data_worlds_c;
         for (; n != 0; n = cSectionMan_getNextActiveEvent(this, n)) {
             int idx = *n;
             int section = cSectionMan_mSectionMap[idx].iWorldSectionID;
-            sprintf(buf, "%s%s", fmt, cBENewRaceInterface_getSectionFile(iface, idx));
+            sprintf(buf, "%s%s", fmt, iface->getSectionFile(idx));
             int* state = &cSectionMan_mSectionMap[idx].State;
             if (*state == kSectionMap_LoadQueue) {
-                if (cWorldView_loadSection(gameWorldView_22D8D8(this), section,
-                        cWorldCache_m_SectionLoadPriority[cSectionMan_mSectionMap[idx].Priority])) {
+                if (gameWorldView_22D8D8(
+                        this)->loadSection(section,
+                                           cWorldCache_m_SectionLoadPriority[cSectionMan_mSectionMap[idx].Priority])) {
                     changed = 1;
                     *state = kSectionMap_Loading;
                 }
             } else if (*state == kSectionMap_LoadActivateQueue) {
-                if (cWorldView_loadSection(gameWorldView_22D8D8(this), section,
-                        cWorldCache_m_SectionLoadPriority[cSectionMan_mSectionMap[idx].Priority])) {
+                if (gameWorldView_22D8D8(
+                        this)->loadSection(section,
+                                           cWorldCache_m_SectionLoadPriority[cSectionMan_mSectionMap[idx].Priority])) {
                     *state = kSectionMap_LoadingActivate;
                     changed = 1;
                     forceOff = 1;
@@ -1415,7 +1392,6 @@ void cSectionMan::skyLoadComplete(int SectionID)
 INCLUDE_ASM("main/game", cSectionMan_skySwap);
 #ifdef SKIP_ASM
 void cSkyBox_reset(void* self) __asm__("cSkyBox_reset__FPv");
-extern "C" void cSkyBox_setSection(void* self, int id);
 
 /**
  * Swaps to the pending sky once triggered: unloads the other sky sections and switches the sky object's
@@ -1441,7 +1417,7 @@ void cSectionMan::skySwap()
     cSkyBox* skyBox = mpGame->SkyBox;
     if (skyBox->m_iSectionID != id) {
         cSkyBox_reset(skyBox);
-        cSkyBox_setSection(mpGame->SkyBox, id);
+        mpGame->SkyBox->setSection(id);
     }
     m_bTriggerSkySwap = 0;
     m_bSkySwapPending = 0;
@@ -1452,10 +1428,6 @@ void cSectionMan::skySwap()
 //100%
 INCLUDE_ASM("main/game", cSectionMan_preLoadMode);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void cGame_setState(void* gm, int state, int a, int b);
 extern int cBENewRaceInterface_bIsBamLocation;
 
 /**
@@ -1464,8 +1436,8 @@ extern int cBENewRaceInterface_bIsBamLocation;
  */
 void cSectionMan::preLoadMode()
 {
-    cGame_setState(mpGame, 11, 0, 1);
-    cBEInterface* iface = cBE_getInterface_Fv(cBE_getBE(), 0);
+    mpGame->setState(11, 0, 1);
+    cBEInterface* iface = cBE::getBE()->getInterface(0);
     cBENewRaceInterface_newRace.iLocationIdx = mBELocationID;
     cBENewRaceInterface_bIsBamLocation = 1;
     iface->submit();
@@ -1492,12 +1464,7 @@ void* cSectionMan::isPreLoadModeDone()
 //100%
 INCLUDE_ASM("main/game", cSectionMan_changeMode);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" int* cBENewRaceInterface_getLocation(void* iface);
-extern "C" void cSectionMan_setSky(void* self, int sky);
-extern "C" void cGame_setState(void* gm, int state, int a, int b);
 
 /**
  * Finishes an event-mode switch: sets the location's sky, resets the AI if requested (mModeReset), notifies
@@ -1505,12 +1472,12 @@ extern "C" void cGame_setState(void* gm, int state, int a, int b);
  */
 void cSectionMan::changeMode()
 {
-    cSectionMan_setSky(this, *cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cBE_getBE(), 0)));
+    setSky(*cBENewRaceInterface_getLocation(cBE::getBE()->getInterface(0)));
     if (mModeReset != 0) {
         mModeReset = 0;
         SSXApp->Game->AI->restart(AIS_PreRace);
     }
-    cGame_setState(mpGame, 10, 0, 0);
+    mpGame->setState(10, 0, 0);
 }
 #endif
 
@@ -1586,8 +1553,6 @@ int cSectionMan::getBESectionIDFromWorldSectionID(int WorldSectionID)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("main/game", cSectionMan_gotoLocation);
 #ifdef SKIP_ASM
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 
 /**
  * Activates a location (cSectionMan_activate(.., 1)) and sets mModeReset, but only off the career path.
@@ -1599,7 +1564,7 @@ cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface_
  */
 void cSectionMan::gotoLocation(int location)
 {
-    cBE_getInterface_Fv(cBE_getBE(), 0);
+    cBE::getBE()->getInterface(0);
     if (cBENewRaceInterface_newRace.cGamePath == 0) {
         activate(location, 1);
         mModeReset = 1;

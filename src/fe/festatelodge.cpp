@@ -17,6 +17,12 @@
 #include "fe/festatebuyattrib.h"
 #include "main/ssxapp.h"
 #include "fe/fecustom.h"
+#include "be/be.h"
+#include "be/beintcharacter.h"
+#include "be/beintplayer.h"
+#include "be/beintreward.h"
+#include "be/beintstat.h"
+#include "ui/uiscreen.h"
 #if !RETAIL_VTABLES
 // Host build: placement new (for objects whose memory is allocated ahead) for the new-expressions below; the PS2
 // build calls the constructors by their C names.
@@ -28,14 +34,7 @@ INCLUDE_ASM("fe/festatelodge", cFEStateLodge_onCreateScreen);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern int gLodgeOptionUnlocked[];
-extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
-extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" int cBENewPlayerInterface_getPlayerCheatCharID(void* iface, int player);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern "C" void cSSXAudio_SetFrontEndMusicMode(void* self, int a1);
 
 /**
  * Opens the lodge screen ("28lodge"), reads the user's cheat character and disables lodge option 7.
@@ -47,15 +46,15 @@ extern "C" void cSSXAudio_SetFrontEndMusicMode(void* self, int a1);
  */
 void cFEStateLodge::onCreateScreen()
 {
-    void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("28lodge"), 0);
-    mpScreen = (cUIScreen*)screen;
+    cUIEngine* engine = mpEngine;
+    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("28lodge"), 0);
+    mpScreen = screen;
     if (screen != 0) {
-        cUIScreen_playFrame(screen, 0, 0);
+        screen->playFrame(0, 0);
     }
-    mCheatCharID = cBENewPlayerInterface_getPlayerCheatCharID(cBE_getInterface_Fv(cBE_getBE(), 1), mUserNum);
+    mCheatCharID = ((cBENewPlayerInterface*)cBE::getBE()->getInterface(1))->getPlayerCheatCharID(mUserNum);
     gLodgeOptionUnlocked[7] = 0;
-    cSSXAudio_SetFrontEndMusicMode(cAudioInterface_bxAudio(), 1);
+    cAudioInterface_bxAudio()->SetFrontEndMusicMode(1);
     bToNextState = 0;
     mPathToSaveProfile = 18;
     mbIsYesOrNo = 0;
@@ -66,12 +65,7 @@ void cFEStateLodge::onCreateScreen()
 INCLUDE_ASM("fe/festatelodge", cFEStateLodge_onWidgetCreate);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" int cBENewPlayerInterface_getLastHub(void* iface, int a1);
 struct cUIText;
-void cUIText_setUnicodeStringByID(cUIText* text, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 
 
 /**
@@ -107,18 +101,18 @@ void cFEStateLodge::onWidgetCreate(cUIThing* w)
         w->setStatic(1);
         w->setVisible(0);
     } else if (hashName == GetHashValue32("title_lodge")) {
-        int lvl = cBENewPlayerInterface_getLastHub(cBE_getInterface_Fv(cBE_getBE(), 1), 0);
+        int lvl = ((cBENewPlayerInterface*)cBE::getBE()->getInterface(1))->getLastHub(0);
         if (lvl >= 17) {
             if (lvl < 19) {
-                cUIText_setUnicodeStringByID((cUIText*)w, GetHashValue32("kT_TITLELodgePeak1"));
+                ((cUIText*)w)->setUnicodeStringByID(GetHashValue32("kT_TITLELodgePeak1"));
                 return;
             }
             if (lvl < 21) {
-                cUIText_setUnicodeStringByID((cUIText*)w, GetHashValue32("kT_TITLELodgePeak2"));
+                ((cUIText*)w)->setUnicodeStringByID(GetHashValue32("kT_TITLELodgePeak2"));
                 return;
             }
         }
-        cUIText_setUnicodeStringByID((cUIText*)w, GetHashValue32("kT_TITLELodgePeak3"));
+        ((cUIText*)w)->setUnicodeStringByID(GetHashValue32("kT_TITLELodgePeak3"));
     }
     PC_HOOK(ctm_lodge_item, this, w);
 }
@@ -127,14 +121,9 @@ void cFEStateLodge::onWidgetCreate(cUIThing* w)
 //100%
 INCLUDE_ASM("fe/festatelodge", cFEStateLodge_onWidgetEvent);
 #ifdef SKIP_ASM
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void* cBE_getBE();
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cFEPopupConfirm_cFEPopupConfirm(void* self, void* engine, void* owner, unsigned short* text, int a4, int a5, int a6, int a7, int a8);
 extern "C" void* cFEStateProfileLoad_cFEStateProfileLoad(void* self, void* engine, int a2, unsigned char mask);
-extern "C" void cUIStateStack_pushPopup(void* list, void* item);
-extern "C" void cUIStateStack_push(void* list, void* item);
 struct cUIScreen;
 int cUIScreen_getFrameByLabel(cUIScreen* screen, int hash) __asm__("cUIScreen_getFrameByLabel__FP9cUIScreeni");
 extern int gLodgeOptionUnlocked[];
@@ -168,7 +157,7 @@ void cFEStateLodge::onWidgetEvent(cUIThing* w, unsigned int event)
     if (gLodgeOptionUnlocked[w->mMiscData] == 0) {
         return;
     }
-    cBE_getInterface_Fv(cBE_getBE(), 4);
+    cBE::getBE()->getInterface(4);
     if (w->mMiscData == 0 && bToNextState == 0) {
         cFELocale* mgr = SSXApp->FELocale;
 #if RETAIL_VTABLES
@@ -184,7 +173,7 @@ void cFEStateLodge::onWidgetEvent(cUIThing* w, unsigned int event)
         void* newState = new (mem) cFEPopupConfirm(mpEngine, this, text, 0, 0, 0, 0, 0);
 #endif /* RETAIL_VTABLES */
         mPathToSaveProfile = cFEStateLodge::kPathSaveProgress;
-        cUIStateStack_pushPopup(&mpEngine->mStateStack, newState);
+        mpEngine->mStateStack.pushPopup((cUIState*)newState);
         return;
     }
     int k = w->mMiscData;
@@ -203,7 +192,7 @@ void cFEStateLodge::onWidgetEvent(cUIThing* w, unsigned int event)
         void* newState = new (mem) cFEPopupConfirm(mpEngine, this, text, 0, 0, 0, 0, 0);
 #endif /* RETAIL_VTABLES */
         mPathToSaveProfile = k;
-        cUIStateStack_pushPopup(&mpEngine->mStateStack, newState);
+        mpEngine->mStateStack.pushPopup((cUIState*)newState);
         return;
     }
     if (k == 8) {
@@ -214,14 +203,14 @@ void cFEStateLodge::onWidgetEvent(cUIThing* w, unsigned int event)
 #else
         void* newState = new (mem) cFEStateProfileLoad(mpEngine, 3, 1 << mCurrentCtrl);
 #endif /* RETAIL_VTABLES */
-        cUIStateStack_push(&mpEngine->mStateStack, newState);
+        mpEngine->mStateStack.push((cUIState*)newState);
         return;
     }
-    cUIScreen_playFrame(mpScreen, cUIScreen_getFrameByLabel(mpScreen, GetHashValue32("TransitionOut")), 1);
+    mpScreen->playFrame(cUIScreen_getFrameByLabel(mpScreen, GetHashValue32("TransitionOut")), 1);
     cUICustomInterface* obj = mpEngine->mpCustom;
     void* nextState = obj->getNextState((cUIState*)this, w->mMiscData);
     if (nextState != 0) {
-        cUIStateStack_push(&mpEngine->mStateStack, nextState);
+        mpEngine->mStateStack.push((cUIState*)nextState);
     }
 }
 #endif
@@ -261,11 +250,6 @@ INCLUDE_ASM("fe/festatelodge", cFEStateLodge_onPopupEvent);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cFEPopupConfirm_cFEPopupConfirm(void* self, void* engine, void* owner, unsigned short* text, int a4, int a5, int a6, int a7, int a8);
 extern "C" void* cFEStateProfileLoad_cFEStateProfileLoad(void* self, void* engine, int a2, unsigned char mask);
-extern "C" void cUIStateStack_pop(void* list, int a1);
-extern "C" void cUIStateStack_pushPopup(void* list, void* item);
-extern "C" void cUIStateStack_pushCheck(void* list, void* item);
-extern "C" void cUIStateStack_pushSpecial(void* list, void* item, int a2, int a3);
-extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 struct cUIScreen;
 int cUIScreen_getFrameByLabel(cUIScreen* screen, int hash) __asm__("cUIScreen_getFrameByLabel__FP9cUIScreeni");
 
@@ -292,30 +276,30 @@ void cFEStateLodge::onPopupEvent(cUIState* msg, unsigned int id)
         if (mPathToSaveProfile == cFEStateLodge::kPathQuit
             || mPathToSaveProfile == cFEStateLodge::kPathSaveProgress
             || mPathToSaveProfile == cFEStateLodge::kPathSaveBeforeQuit) {
-            cUIStateStack_pop(&mpEngine->mStateStack, 1);
+            mpEngine->mStateStack.pop(1);
         }
         break;
     case cUIState::kONSCREENPOPUPOPTION1:
         mbIsYesOrNo = 0;
-        cUIStateStack_pop(&mpEngine->mStateStack, 1);
+        mpEngine->mStateStack.pop(1);
         switch (mPathToSaveProfile) {
         case cFEStateLodge::kPathSaveProgress: {
             bToNextState = 1;
 #if RETAIL_VTABLES
             sVEntry<void(void*, void*, int)>* vt = (sVEntry<void(void*, void*, int)>*)VPTR_OF(cListNode, this);
-            vt[19].fn(vthis(this, vt[19]), cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("option_0")), 5);
+            vt[19].fn(vthis(this, vt[19]), mpScreen->getObjectByHashName(GetHashValue32("option_0")), 5);
 #else
-            onWidgetEvent(cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("option_0")), cUIState::kONNEXT);
+            onWidgetEvent(mpScreen->getObjectByHashName(GetHashValue32("option_0")), cUIState::kONNEXT);
 #endif /* RETAIL_VTABLES */
             break;
         }
         case cFEStateLodge::kPathSaveBeforeQuit: {
             bToNextState = 1;
-            cUIScreen_playFrame(mpScreen, cUIScreen_getFrameByLabel(mpScreen, GetHashValue32("TransitionOut")), 1);
+            mpScreen->playFrame(cUIScreen_getFrameByLabel(mpScreen, GetHashValue32("TransitionOut")), 1);
             cUICustomInterface* obj = mpEngine->mpCustom;
             void* nextState = obj->getNextState((cUIState*)this, 6);
             if (nextState != 0) {
-                cUIStateStack_pushCheck(&mpEngine->mStateStack, nextState);
+                mpEngine->mStateStack.pushCheck((cUIState*)nextState);
             }
             break;
         }
@@ -342,7 +326,7 @@ void cFEStateLodge::onPopupEvent(cUIState* msg, unsigned int id)
 #endif /* RETAIL_VTABLES */
             newState->mTypeOfQuit = 1;
             newState->mAttrState = (newState->mAttrState & ~0x3F00) | 0x100; // tAttrState mMode (bits 8-13) = 1
-            cUIStateStack_pushSpecial(&mpEngine->mStateStack, newState, 0, 1);
+            mpEngine->mStateStack.pushSpecial(newState, 0, 1);
             break;
         }
         case cFEStateLodge::kPathSaveBeforeQuit: {
@@ -356,7 +340,7 @@ void cFEStateLodge::onPopupEvent(cUIState* msg, unsigned int id)
 #endif /* RETAIL_VTABLES */
             newState->mTypeOfQuit = 2;
             newState->mAttrState = (newState->mAttrState & ~0x3F00) | 0x100; // tAttrState mMode (bits 8-13) = 1
-            cUIStateStack_pushSpecial(&mpEngine->mStateStack, newState, 0, 1);
+            mpEngine->mStateStack.pushSpecial(newState, 0, 1);
             break;
         }
         case cFEStateLodge::kPathQuit: {
@@ -375,7 +359,7 @@ void cFEStateLodge::onPopupEvent(cUIState* msg, unsigned int id)
             void* newState = new (mem) cFEPopupConfirm(mpEngine, this, text, 0, 0, 0, 0, 0);
 #endif /* RETAIL_VTABLES */
             mPathToSaveProfile = cFEStateLodge::kPathSaveBeforeQuit;
-            cUIStateStack_pushPopup(&mpEngine->mStateStack, newState);
+            mpEngine->mStateStack.pushPopup((cUIState*)newState);
             break;
         }
         }
@@ -387,7 +371,6 @@ void cFEStateLodge::onPopupEvent(cUIState* msg, unsigned int id)
 //100%
 INCLUDE_ASM("fe/festatelodge", cFEStateLodgeRiderDetail_cFEStateLodgeRiderDetail);
 #ifdef SKIP_ASM
-extern "C" unsigned char cFECustom_getPlayerCtrlMask(void* self, int a1);
 
 /**
  * Constructs the lodge rider-detail state: base cUIState, cFEStateLodgeRiderDetail_vtbl, state id 40, user 0.
@@ -402,7 +385,7 @@ cFEStateLodgeRiderDetail::cFEStateLodgeRiderDetail(cUIEngine* engine) : cFEState
 {
     mHashName = 40;
     mUserNum = 0;
-    mCtrlBits = cFECustom_getPlayerCtrlMask((void*)mpEngine->mpCustom, 0);
+    mCtrlBits = ((cFECustom*)mpEngine->mpCustom)->getPlayerCtrlMask(0);
 }
 #endif
 
@@ -410,14 +393,6 @@ cFEStateLodgeRiderDetail::cFEStateLodgeRiderDetail(cUIEngine* engine) : cFEState
 INCLUDE_ASM("fe/festatelodge", cFEStateLodgeRiderDetail_onCreateScreen);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
-extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-int cBENewPlayerInterface_getPlayerCharID(void* self, int player)
-    __asm__("cBENewPlayerInterface_getPlayerCharID__FPvi");
-extern "C" int cBERewardInterface_getNumOwnedCheatChars(void* self, int a1, int a2);
 
 /**
  * Opens the rider-details screen ("155rider_details_conquer") and checks for unlocked cheat characters.
@@ -427,15 +402,15 @@ extern "C" int cBERewardInterface_getNumOwnedCheatChars(void* self, int a1, int 
  */
 void cFEStateLodgeRiderDetail::onCreateScreen()
 {
-    void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("155rider_details_conquer"), 0);
-    mpScreen = (cUIScreen*)screen;
+    cUIEngine* engine = mpEngine;
+    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("155rider_details_conquer"), 0);
+    mpScreen = screen;
     if (screen != 0) {
-        cUIScreen_playFrame(screen, 0, 0);
+        screen->playFrame(0, 0);
     }
     mbCheatCharEnable = 1;
-    int charID = cBENewPlayerInterface_getPlayerCharID(cBE_getInterface_Fv(cBE_getBE(), 1), mUserNum);
-    if (cBERewardInterface_getNumOwnedCheatChars(cBE_getInterface_Fv(cBE_getBE(), 13), mUserNum, charID) == 0) {
+    int charID = ((cBENewPlayerInterface*)cBE::getBE()->getInterface(1))->getPlayerCharID(mUserNum);
+    if (((cBERewardInterface*)cBE::getBE()->getInterface(13))->getNumOwnedCheatChars(mUserNum, charID) == 0) {
         mbCheatCharEnable = 0;
     }
 }
@@ -445,11 +420,6 @@ void cFEStateLodgeRiderDetail::onCreateScreen()
 INCLUDE_ASM("fe/festatelodge", cFEStateLodgeRiderDetail_onPopupEvent);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind); bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void cBENewPlayerInterface_setPlayerName(void* self, int a1, const char* name);
-extern "C" void cBENewPlayerInterface_setPlayerCheatCharID(void* self, int a1, int a2);
 extern "C" int strlen(const char* s);
 
 
@@ -472,21 +442,21 @@ static inline int IsK1F4108(int id, char* s)
  */
 void cFEStateLodgeRiderDetail::onPopupEvent(cUIState* popup, unsigned int event)
 {
-    cBEInterface* np = cBE_getInterface_Fv(cBE_getBE(), 1);
+    cBENewPlayerInterface* np = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
     if (event != cUIState::kONPOPUPDESTROY)
         return;
     if (IsK1F4108(popup->mHashName, "131cheat_char")) {
         int cheatCharId = ((cFEStateCheatCharSelect*)popup)->mCheatCharID;
         if (((cFEStateCheatCharSelect*)popup)->mDone != 0) {
-            cBEInterface* np2 = cBE_getInterface_Fv(cBE_getBE(), 1);
-            cBENewPlayerInterface_setPlayerCheatCharID(np2, mUserNum, cheatCharId);
+            cBENewPlayerInterface* np2 = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
+            np2->setPlayerCheatCharID(mUserNum, cheatCharId);
             np2->submit();
         }
     } else if (popup->mHashName == 0) {
         if (((cKeyboardPopup*)popup)->mbAcceptText != 0) {
             char* name = ((cKeyboardPopup*)popup)->mszEditString;
             if (strlen(name) != 0) {
-                cBENewPlayerInterface_setPlayerName(np, mUserNum, name);
+                np->setPlayerName(mUserNum, name);
                 np->submit();
             }
         }
@@ -498,15 +468,9 @@ void cFEStateLodgeRiderDetail::onPopupEvent(cUIState* popup, unsigned int event)
 INCLUDE_ASM("fe/festatelodge", cFEStateLodgeRiderDetail_onWidgetCreate);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 int cBENewPlayerInterface_getRiderCharID(void* self, int riderIndex)
     __asm__("cBENewPlayerInterface_getRiderCharID__FPvi");
-extern "C" int cBENewPlayerInterface_getHumanRider(void* iface, int a1);
-extern "C" void* cBECharacterInterface_getShortNameByCharacter(void* self, int player, int index);
 struct cUIText;
-void cUIText_setAsciiString(cUIText* text, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
 
 /**
  * Numbers the rider-details options and shows the rider's name.
@@ -534,9 +498,10 @@ void cFEStateLodgeRiderDetail::onWidgetCreate(cUIThing* w)
     }     else if (hashName == GetHashValue32("Option_7")) {
         w->mMiscData = 15;
     } else if (hashName == GetHashValue32("rider name")) {
-        cBEInterface* np = cBE_getInterface_Fv(cBE_getBE(), 1);
-        signed char cid = cBENewPlayerInterface_getRiderCharID(np, cBENewPlayerInterface_getHumanRider(np, 0));
-        cUIText_setAsciiString((cUIText*)w, (const char*)cBECharacterInterface_getShortNameByCharacter(cBE_getInterface_Fv(cBE_getBE(), 2), cid, 0));
+        cBENewPlayerInterface* np = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
+        signed char cid = cBENewPlayerInterface_getRiderCharID(np, np->getHumanRider(0));
+        ((cUIText*)w)->setAsciiString(
+                (const char*)((cBECharacterInterface*)cBE::getBE()->getInterface(2))->getShortNameByCharacter(cid, 0));
     }
 }
 #endif
@@ -545,7 +510,6 @@ void cFEStateLodgeRiderDetail::onWidgetCreate(cUIThing* w)
 INCLUDE_ASM("fe/festatelodge", cFEStateLodgeRiderDetail_onPreRender2D);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void DisableTextWidget(void* obj);
 
 /**
@@ -557,7 +521,7 @@ extern "C" void DisableTextWidget(void* obj);
 void cFEStateLodgeRiderDetail::onPreRender2D()
 {
     if (mbCheatCharEnable == 0) {
-        void* obj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("Option_3"));
+        void* obj = mpScreen->getObjectByHashName(GetHashValue32("Option_3"));
         if (obj != 0) {
             DisableTextWidget(obj);
         }
@@ -597,23 +561,9 @@ int cFEStateLodgeRiderDetail::onWidgetMenu(cUIMenu* pMenu, unsigned int key, uns
 //100%
 INCLUDE_ASM("fe/festatelodge", cFEStateLodgeRiderDetail_onWidgetEvent);
 #ifdef SKIP_ASM
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void* cBE_getBE();
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cKeyboardPopup_cKeyboardPopup(void* self, void* engine, void* owner, int a3, unsigned char a4);
-extern "C" void cKeyboardPopup_setMaxCharacters(void* self, int a1);
-extern "C" void cKeyboardPopup_setIncludeKey(void* self, int key, int a2, int a3);
-extern "C" void cKeyboardPopup_setDisableShiftNumbers(void* self, int a1);
-extern "C" void cKeyboardPopup_setInputText(void* self, const char* str);
-extern "C" const char* cBENewPlayerInterface_getPlayerName(void* iface, int player);
 extern "C" void* cFEStateCheatCharSelect_cFEStateCheatCharSelect(void* self, void* engine, void* owner, int player, int charID);
-extern "C" void cUIStateStack_pushPopup(void* list, void* item);
-extern "C" void cUIStateStack_push(void* list, void* item);
-extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
-extern "C" int cBERewardInterface_getNumOwnedCheatChars(void* self, int a1, int a2);
-int cBENewPlayerInterface_getPlayerCharID(void* self, int player)
-    __asm__("cBENewPlayerInterface_getPlayerCharID__FPvi");
 struct cUIScreen;
 int cUIScreen_getFrameByLabel(cUIScreen* screen, int hash) __asm__("cUIScreen_getFrameByLabel__FP9cUIScreeni");
 extern int gLodgeOptionUnlocked[];
@@ -653,28 +603,27 @@ void cFEStateLodgeRiderDetail::onWidgetEvent(cUIThing* w, unsigned int event)
 #endif /* RETAIL_VTABLES */
             popup->mUserNum = 0;
             popup->miCurrentKey = 55;
-            cKeyboardPopup_setMaxCharacters(popup, 8);
-            cKeyboardPopup_setIncludeKey(popup, 75, 1, 2);
+            popup->setMaxCharacters(8);
+            popup->setIncludeKey(75, 1, 2);
             popup->mbDisableForFirst = 1;
-            cKeyboardPopup_setDisableShiftNumbers(popup, 1);
-            cKeyboardPopup_setIncludeKey(popup, 0xE, 0, 2);
-            cKeyboardPopup_setIncludeKey(popup, 39, 0, 2);
-            cKeyboardPopup_setIncludeKey(popup, 40, 0, 2);
-            cKeyboardPopup_setIncludeKey(popup, 52, 0, 2);
-            cKeyboardPopup_setIncludeKey(popup, 26, 0, 2);
-            cKeyboardPopup_setIncludeKey(popup, 25, 0, 2);
-            cKeyboardPopup_setIncludeKey(popup, 53, 0, 2);
-            cKeyboardPopup_setIncludeKey(popup, 0x40, 0, 2);
-            cKeyboardPopup_setIncludeKey(popup, 65, 0, 2);
-            cKeyboardPopup_setIncludeKey(popup, 66, 0, 2);
-            cUIStateStack_pushPopup(&mpEngine->mStateStack, popup);
-            cKeyboardPopup_setInputText(popup, cBENewPlayerInterface_getPlayerName(cBE_getInterface_Fv(cBE_getBE(), 1),
-                    mUserNum));
+            popup->setDisableShiftNumbers(1);
+            popup->setIncludeKey(0xE, 0, 2);
+            popup->setIncludeKey(39, 0, 2);
+            popup->setIncludeKey(40, 0, 2);
+            popup->setIncludeKey(52, 0, 2);
+            popup->setIncludeKey(26, 0, 2);
+            popup->setIncludeKey(25, 0, 2);
+            popup->setIncludeKey(53, 0, 2);
+            popup->setIncludeKey(0x40, 0, 2);
+            popup->setIncludeKey(65, 0, 2);
+            popup->setIncludeKey(66, 0, 2);
+            mpEngine->mStateStack.pushPopup(popup);
+            popup->setInputText(((cBENewPlayerInterface*)cBE::getBE()->getInterface(1))->getPlayerName(mUserNum));
             return;
         }
         if (k == 11) {
-            int id = cBENewPlayerInterface_getPlayerCharID(cBE_getInterface_Fv(cBE_getBE(), 1), mUserNum);
-            if (cBERewardInterface_getNumOwnedCheatChars(cBE_getInterface_Fv(cBE_getBE(), 13), mUserNum, id) > 0) {
+            int id = ((cBENewPlayerInterface*)cBE::getBE()->getInterface(1))->getPlayerCharID(mUserNum);
+            if (((cBERewardInterface*)cBE::getBE()->getInterface(13))->getNumOwnedCheatChars(mUserNum, id) > 0) {
                 void* mem = cMemMan_alloc(484, "cFEStateCheatCharSelect", 0, 0);
 #if RETAIL_VTABLES
                 void* popup = cFEStateCheatCharSelect_cFEStateCheatCharSelect(mem, mpEngine, ((char*)this), mUserNum,
@@ -682,15 +631,15 @@ void cFEStateLodgeRiderDetail::onWidgetEvent(cUIThing* w, unsigned int event)
 #else
                 void* popup = new (mem) cFEStateCheatCharSelect(mpEngine, this, mUserNum, id);
 #endif /* RETAIL_VTABLES */
-                cUIStateStack_pushPopup(&mpEngine->mStateStack, popup);
+                mpEngine->mStateStack.pushPopup((cUIState*)popup);
             }
             return;
         }
-        cUIScreen_playFrame(mpScreen, cUIScreen_getFrameByLabel(mpScreen, GetHashValue32("TransitionOut")), 1);
+        mpScreen->playFrame(cUIScreen_getFrameByLabel(mpScreen, GetHashValue32("TransitionOut")), 1);
         cUICustomInterface* obj = (cUICustomInterface*)((char*)mpEngine->mpCustom);
         void* nextState = obj->getNextState((cUIState*)this, w->mMiscData);
         if (nextState != 0) {
-            cUIStateStack_push(&mpEngine->mStateStack, nextState);
+            mpEngine->mStateStack.push((cUIState*)nextState);
         }
         break;
     }
@@ -698,7 +647,7 @@ void cFEStateLodgeRiderDetail::onWidgetEvent(cUIThing* w, unsigned int event)
         cUICustomInterface* obj = (cUICustomInterface*)((char*)mpEngine->mpCustom);
         void* nextState = obj->getPrevState((cUIState*)this, 0);
         if (nextState != 0) {
-            cUIStateStack_push(&mpEngine->mStateStack, nextState);
+            mpEngine->mStateStack.push((cUIState*)nextState);
         }
         break;
     }
@@ -709,10 +658,6 @@ void cFEStateLodgeRiderDetail::onWidgetEvent(cUIThing* w, unsigned int event)
 //100%
 INCLUDE_ASM("fe/festatelodge", cFEStateBuyAttrib_cFEStateBuyAttrib);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" unsigned char cFECustom_getPlayerCtrlMask_4728(void* p, int a1) __asm__("cFECustom_getPlayerCtrlMask");
-extern "C" int cBEStatInterface_getStatFromProfile_4728(void* iface, int a1, int stat) __asm__("cBEStatInterface_getStatFromProfile");
 extern "C" void MEM_fill(void* dst, int c, int n);
 extern const int cFEStateBuyAttrib_attributeOrder[];
 
@@ -732,12 +677,12 @@ cFEStateBuyAttrib::cFEStateBuyAttrib(cUIEngine* engine) : cFEState(engine)
 {
     mHashName = 41;
     mUserNum = 0;
-    mCtrlBits = cFECustom_getPlayerCtrlMask_4728((void*)mpEngine->mpCustom, 0);
-    void* iface = cBE_getInterface_Fv(cBE_getBE(), 3);
+    mCtrlBits = ((cFECustom*)mpEngine->mpCustom)->getPlayerCtrlMask(0);
+    cBEStatInterface* iface = (cBEStatInterface*)cBE::getBE()->getInterface(3);
     MEM_fill(&mPotentialExperience[0], 0, 0x1C);
     for (int i = 0; i < 7; i++) {
-        mExperience[i] = cBEStatInterface_getStatFromProfile_4728(iface, 0, cFEStateBuyAttrib_attributeOrder[i]);
-        mExperienceLevel[i] = (signed char)(cBEStatInterface_getStatFromProfile_4728(iface, 0, cFEStateBuyAttrib_attributeOrder[i]) / 5);
+        mExperience[i] = iface->getStatFromProfile(0, cFEStateBuyAttrib_attributeOrder[i]);
+        mExperienceLevel[i] = (signed char)(iface->getStatFromProfile(0, cFEStateBuyAttrib_attributeOrder[i]) / 5);
     }
 }
 #endif

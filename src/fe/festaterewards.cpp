@@ -21,6 +21,12 @@
 #include "ui/uiscreen.h"
 #include "util/locale.h"
 #include "fe/buypopupinfo.h"
+#include "be/be.h"
+#include "be/beintecon.h"
+#include "be/beintplayer.h"
+#include "be/beintreward.h"
+#include "fe/feboltfilemanager.h"
+#include "fe/fecustom.h"
 #if !RETAIL_VTABLES
 // Host build: the classes constructed for the new-expressions below; the PS2 build calls the constructors by their
 // C names.
@@ -34,8 +40,6 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryBase_onCreateScreen);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
-extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern "C" void cFEStateRewardGalleryBase_loadRewards(cFEStateRewardGalleryBase* self);
 extern "C" void cFEStateRewardGalleryBase_loadIcons(cFEStateRewardGalleryBase* self);
 struct sRewardEntry_F0B0 {
@@ -56,11 +60,11 @@ struct sRewardGallery_F0B0 {
  */
 void cFEStateRewardGalleryBase::onCreateScreen()
 {
-    void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("129 rewardgallery"), 0);
-    mpScreen = (cUIScreen*)screen;
+    cUIEngine* engine = mpEngine;
+    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("129 rewardgallery"), 0);
+    mpScreen = screen;
     if (screen != 0) {
-        cUIScreen_playFrame(screen, 0, 0);
+        screen->playFrame(0, 0);
     }
     int i;
     for (i = 0; i < 180; i++) {
@@ -78,7 +82,6 @@ void cFEStateRewardGalleryBase::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryBase_onGainFocus);
 #ifdef SKIP_ASM
-extern "C" void cUIThing_getAbsPosition(void* thing, t3Vector* out);
 
 /**
  * Prepares the reward gallery when it gains focus: measures the select bar's offset from the first grid cell and, once
@@ -95,12 +98,12 @@ void cFEStateRewardGalleryBase::onGainFocus(cUIState*)
 {
     t3Vector firstCellPos;
     t3Vector widgetPos;
-    void* widget = *(void**)&mpIcons[0];
+    cUIThing* widget = (cUIThing*)(*(void**)&mpIcons[0]);
     if (widget != 0) {
-        cUIThing_getAbsPosition(widget, &firstCellPos);
-        widget = (void*)mpHilighter;
+        widget->getAbsPosition(&firstCellPos);
+        widget = mpHilighter;
         if (widget != 0) {
-            cUIThing_getAbsPosition(widget, &widgetPos);
+            widget->getAbsPosition(&widgetPos);
             mVertHilighterOffset = widgetPos.y - firstCellPos.y;
             mHorizHilighterOffset = widgetPos.x - firstCellPos.x;
         }
@@ -122,7 +125,6 @@ INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryBase_onUpdate);
 #ifdef SKIP_ASM
 extern "C" void cFEStateRewardGalleryBase_updateRewardsLoad(cFEStateRewardGalleryBase* self);
 extern "C" void cFEStateRewardGalleryBase_updateIconsLoad(cFEStateRewardGalleryBase* self);
-extern "C" void* cUIState_onUpdate(void* self);
 
 /**
  * Runs the reward gallery's per-frame update: finishes the reward-list load, then the icon-file load, then the base
@@ -134,7 +136,7 @@ void cFEStateRewardGalleryBase::onUpdate()
 {
     updateRewardsLoad();
     updateIconsLoad();
-    cUIState_onUpdate(this);
+    cUIState::onUpdate();
 }
 #endif
 
@@ -142,7 +144,6 @@ void cFEStateRewardGalleryBase::onUpdate()
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryBase_onInputBegin);
 #ifdef SKIP_ASM
 struct cUIScreen;
-extern "C" void cUIStateStack_push(void* self, void* a1);
 
 // The engine's fallback UI sound interface (gp-relative).
 extern cUISoundInterface gUISoundNull;
@@ -197,10 +198,10 @@ bool cFEStateRewardGalleryBase::onInputBegin(cUIInput* in)
                 }
             }
         }
-        cUIScreen_playFrame(mpScreen, mpScreen->getFrameByLabel(GetHashValue32("TransitionOut")), 1);
+        mpScreen->playFrame(mpScreen->getFrameByLabel(GetHashValue32("TransitionOut")), 1);
         cUICustomInterface* mgr = mpEngine->mpCustom;
         void* backState = mgr->getPrevState((cUIState*)this, mStoreNum >= 0);
-        cUIStateStack_push(&mpEngine->mStateStack, backState);
+        mpEngine->mStateStack.push((cUIState*)backState);
         return true;
     }
     cUIIcon* cur = mpSelected;
@@ -296,9 +297,6 @@ bool cFEStateRewardGalleryBase::onInputBegin(cUIInput* in)
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryBase_onWidgetCreate);
 #ifdef SKIP_ASM
 struct cUIText;
-void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
-void cUIText_setUnicodeStringByID(cUIText* self, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
-extern "C" void* cUITextureBank_getElementByHashname(void* self, int id);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern char* cFEStateRewardGalleryBase_iconWidgetNameTable[][8];
 extern char* cFEStateRewardGalleryBase_iconBackWidgetNameTable[][8];
@@ -343,7 +341,7 @@ void cFEStateRewardGalleryBase::onWidgetCreate(cUIThing* w)
         sprintf(buf, "%d", mNumUnlockedRewards);
         mpNumRewards->setAsciiString(buf);
     } else if (hash == GetHashValue32("slash")) {
-        cUIText_setAsciiString((cUIText*)w, "/");
+        ((cUIText*)w)->setAsciiString("/");
     } else if (hash == GetHashValue32("Menu0000")) {
         mpMenu = w;
     } else if (hash == GetHashValue32("Poster icon")) {
@@ -353,7 +351,7 @@ void cFEStateRewardGalleryBase::onWidgetCreate(cUIThing* w)
                 cUIEngine* ui = mpEngine;
                 int texHash = GetHashValue32("poster icon");
                 ((cUIIcon*)w)->mpTextureElem =
-                    (const cTextureElement*)cUITextureBank_getElementByHashname(&ui->mTextureBank, texHash);
+                    (const cTextureElement*)ui->mTextureBank.getElementByHashname(texHash);
             }
             ((cUIIcon*)w)->mTextureID = -1;
             break;
@@ -362,7 +360,7 @@ void cFEStateRewardGalleryBase::onWidgetCreate(cUIThing* w)
                 cUIEngine* ui = mpEngine;
                 int texHash = GetHashValue32("trading card icon");
                 ((cUIIcon*)w)->mpTextureElem =
-                    (const cTextureElement*)cUITextureBank_getElementByHashname(&ui->mTextureBank, texHash);
+                    (const cTextureElement*)ui->mTextureBank.getElementByHashname(texHash);
             }
             ((cUIIcon*)w)->mTextureID = -1;
             break;
@@ -371,7 +369,7 @@ void cFEStateRewardGalleryBase::onWidgetCreate(cUIThing* w)
                 cUIEngine* ui = mpEngine;
                 int texHash = GetHashValue32("art icon");
                 ((cUIIcon*)w)->mpTextureElem =
-                    (const cTextureElement*)cUITextureBank_getElementByHashname(&ui->mTextureBank, texHash);
+                    (const cTextureElement*)ui->mTextureBank.getElementByHashname(texHash);
             }
             ((cUIIcon*)w)->mTextureID = -1;
             break;
@@ -380,7 +378,7 @@ void cFEStateRewardGalleryBase::onWidgetCreate(cUIThing* w)
                 cUIEngine* ui = mpEngine;
                 int texHash = GetHashValue32("video icon");
                 ((cUIIcon*)w)->mpTextureElem =
-                    (const cTextureElement*)cUITextureBank_getElementByHashname(&ui->mTextureBank, texHash);
+                    (const cTextureElement*)ui->mTextureBank.getElementByHashname(texHash);
             }
             ((cUIIcon*)w)->mTextureID = -1;
             break;
@@ -389,7 +387,7 @@ void cFEStateRewardGalleryBase::onWidgetCreate(cUIThing* w)
                 cUIEngine* ui = mpEngine;
                 int texHash = GetHashValue32("toys icon");
                 ((cUIIcon*)w)->mpTextureElem =
-                    (const cTextureElement*)cUITextureBank_getElementByHashname(&ui->mTextureBank, texHash);
+                    (const cTextureElement*)ui->mTextureBank.getElementByHashname(texHash);
             }
             ((cUIIcon*)w)->mTextureID = -1;
             break;
@@ -397,47 +395,47 @@ void cFEStateRewardGalleryBase::onWidgetCreate(cUIThing* w)
     } else if (hash == GetHashValue32("screentitle")) {
         switch (mRewardType) {
         case kRewardPoster:
-            cUIText_setUnicodeStringByID((cUIText*)w, GetHashValue32("kT_OVRCMNPosters"));
+            ((cUIText*)w)->setUnicodeStringByID(GetHashValue32("kT_OVRCMNPosters"));
             break;
         case kRewardCard:
-            cUIText_setUnicodeStringByID((cUIText*)w, GetHashValue32("kT_OVRCMNTradeCard"));
+            ((cUIText*)w)->setUnicodeStringByID(GetHashValue32("kT_OVRCMNTradeCard"));
             break;
         case kRewardArt:
-            cUIText_setUnicodeStringByID((cUIText*)w, GetHashValue32("kT_OVRCMNArt"));
+            ((cUIText*)w)->setUnicodeStringByID(GetHashValue32("kT_OVRCMNArt"));
             break;
         case kRewardVideo:
-            cUIText_setUnicodeStringByID((cUIText*)w, GetHashValue32("kT_OVRCMNVideos"));
+            ((cUIText*)w)->setUnicodeStringByID(GetHashValue32("kT_OVRCMNVideos"));
             break;
         case kRewardToy:
-            cUIText_setUnicodeStringByID((cUIText*)w, GetHashValue32("kT_OVRCMNToys"));
+            ((cUIText*)w)->setUnicodeStringByID(GetHashValue32("kT_OVRCMNToys"));
             break;
         case kRewardCheatChar:
-            cUIText_setUnicodeStringByID((cUIText*)w, GetHashValue32("kT_TITLECheatCharacter"));
+            ((cUIText*)w)->setUnicodeStringByID(GetHashValue32("kT_TITLECheatCharacter"));
             break;
         }
     } else if (hash == GetHashValue32("Page of text")) {
         mpPageNumberText = (cUIText*)w;
-        cUIText_setAsciiString((cUIText*)w, "");
+        ((cUIText*)w)->setAsciiString("");
     } else if (hash == GetHashValue32("reward name colon")) {
         int type = mRewardType;
         if (type == kRewardPoster)
-            cUIText_setUnicodeStringByID((cUIText*)w, GetHashValue32("kT_OVRCMNPosterColon"));
+            ((cUIText*)w)->setUnicodeStringByID(GetHashValue32("kT_OVRCMNPosterColon"));
         else if (type == kRewardCard)
-            cUIText_setUnicodeStringByID((cUIText*)w, GetHashValue32("kT_OVRCMNCardColon"));
+            ((cUIText*)w)->setUnicodeStringByID(GetHashValue32("kT_OVRCMNCardColon"));
         else if (type == kRewardArt)
-            cUIText_setUnicodeStringByID((cUIText*)w, GetHashValue32("kT_OVRCMNArtColon"));
+            ((cUIText*)w)->setUnicodeStringByID(GetHashValue32("kT_OVRCMNArtColon"));
         else if (type == kRewardVideo)
-            cUIText_setUnicodeStringByID((cUIText*)w, GetHashValue32("kT_OVRCMNVideoColon"));
+            ((cUIText*)w)->setUnicodeStringByID(GetHashValue32("kT_OVRCMNVideoColon"));
         else if (type == kRewardToy)
-            cUIText_setUnicodeStringByID((cUIText*)w, GetHashValue32("kT_OVRCMNToyColon"));
+            ((cUIText*)w)->setUnicodeStringByID(GetHashValue32("kT_OVRCMNToyColon"));
         else if (type == kRewardCheatChar)
-            cUIText_setUnicodeStringByID((cUIText*)w, GetHashValue32("kT_OVRCMNCheatCharColon"));
+            ((cUIText*)w)->setUnicodeStringByID(GetHashValue32("kT_OVRCMNCheatCharColon"));
     } else if (hash == GetHashValue32("reward name")) {
         mpRewardNameText = (cUIText*)w;
-        cUIText_setAsciiString((cUIText*)w, "");
+        ((cUIText*)w)->setAsciiString("");
     } else if (hash == GetHashValue32("reward cost")) {
         mpRewardCostText = (cUIText*)w;
-        cUIText_setAsciiString((cUIText*)w, "");
+        ((cUIText*)w)->setAsciiString("");
     } else if (hash == GetHashValue32("you have amount")) {
         mpAvailableCashText = (cUIText*)w;
         updateAvailableCash();
@@ -550,10 +548,7 @@ void cFEStateRewardGalleryBase::loadIcons()
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryBase_updateIconsLoad);
 #ifdef SKIP_ASM
-extern "C" void cFEBoltFileManager_releaseFile(void* self, int bank, int i);
-extern "C" bool cFEBoltFileManager_isFileLoaded(void* self, int bank, int i);
 struct sSelf001CFFF8;
-extern "C" SHAPEFILE* cFEBoltFileManager_getFileDataValue(void* self, int bank, int i);
 extern "C" void cFEStateRewardGalleryBase_allocIcons(cFEStateRewardGalleryBase* self, SHAPEFILE* data);
 
 /**
@@ -568,10 +563,10 @@ extern "C" void cFEStateRewardGalleryBase_allocIcons(cFEStateRewardGalleryBase* 
 void cFEStateRewardGalleryBase::updateIconsLoad()
 {
     if (((mLoadingState >> 3) & 1) == 0) {
-        char* mgr = SSXApp->RealFE->mBoltFileManager;
-        if (cFEBoltFileManager_isFileLoaded(mgr, mCharID, mIconsFileIndex) != 0) {
-            allocIcons(cFEBoltFileManager_getFileDataValue(mgr, mCharID, mIconsFileIndex));
-            cFEBoltFileManager_releaseFile(mgr, mCharID, mIconsFileIndex);
+        cFEBoltFileManager* mgr = (cFEBoltFileManager*)SSXApp->RealFE->mBoltFileManager;
+        if (mgr->isFileLoaded(mCharID, mIconsFileIndex) != 0) {
+            allocIcons((SHAPEFILE*)mgr->getFileDataValue(mCharID, mIconsFileIndex));
+            mgr->releaseFile(mCharID, mIconsFileIndex);
             mIconsFileIndex = -1;
             mLoadingState = (mLoadingState & ~4) | 8;
             if ((mLoadingState >> 1) & 1) {
@@ -630,7 +625,6 @@ void cFEStateRewardGalleryBase::allocIcons(SHAPEFILE* data)
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryBase_purgeIcons);
 #ifdef SKIP_ASM
-extern "C" void cFEBoltFileManager_releaseFile(void* self, int bank, int i);
 /**
  * Empties the gallery's icon table, releasing every registered icon and any icon-file slot still held.
  *
@@ -651,7 +645,7 @@ void cFEStateRewardGalleryBase::purgeIcons()
     }
     int iconSlot = mIconsFileIndex;
     if (iconSlot >= 0) {
-        cFEBoltFileManager_releaseFile(SSXApp->RealFE->mBoltFileManager, mCharID, iconSlot);
+        ((cFEBoltFileManager*)SSXApp->RealFE->mBoltFileManager)->releaseFile(mCharID, iconSlot);
         mIconsFileIndex = -1;
     }
     mLoadingState &= ~8;
@@ -661,11 +655,6 @@ void cFEStateRewardGalleryBase::purgeIcons()
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryBase_loadRewards);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" int cBERewardInterface_isRewardsLoaded(void* iface);
-extern "C" void cBERewardInterface_loadRewards(void* iface);
 
 /**
  * Starts loading the reward list, or builds it at once when the reward database is ready.
@@ -678,10 +667,10 @@ extern "C" void cBERewardInterface_loadRewards(void* iface);
  */
 void cFEStateRewardGalleryBase::loadRewards()
 {
-    void* iface = cBE_getInterface_Fv(cBE_getBE(), 13);
-    if (cBERewardInterface_isRewardsLoaded(iface) == 0) {
+    cBERewardInterface* iface = (cBERewardInterface*)cBE::getBE()->getInterface(13);
+    if (iface->isRewardsLoaded() == 0) {
         mLoadingState = (mLoadingState & ~2) | 1;
-        cBERewardInterface_loadRewards(iface);
+        iface->loadRewards();
     } else {
         mLoadingState = (mLoadingState & ~1) | 2;
         allocRewards();
@@ -693,10 +682,6 @@ void cFEStateRewardGalleryBase::loadRewards()
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryBase_updateRewardsLoad);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" int cBERewardInterface_isRewardsLoaded(void* iface);
 
 /**
  * Finishes the reward-list load once the reward database is ready, and highlights the first cell when the icons are in
@@ -711,7 +696,7 @@ extern "C" int cBERewardInterface_isRewardsLoaded(void* iface);
 void cFEStateRewardGalleryBase::updateRewardsLoad()
 {
     if (((mLoadingState >> 1) & 1) == 0) {
-        if (cBERewardInterface_isRewardsLoaded(cBE_getInterface_Fv(cBE_getBE(), 13)) != 0) {
+        if (((cBERewardInterface*)cBE::getBE()->getInterface(13))->isRewardsLoaded() != 0) {
             mLoadingState = (mLoadingState & ~1) | 2;
             allocRewards();
             mNumRows = (mNumTotalRewards + mMaxRewardColumns - 1) / mMaxRewardColumns;
@@ -728,11 +713,6 @@ void cFEStateRewardGalleryBase::updateRewardsLoad()
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryBase_buyReward);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void cBERewardInterface_buyReward(void* iface, int player, int a2, int a3, int a4, int a5);
-extern "C" int cBEEconInterface_getMoney(void* iface, int a1, int charID);
 
 /**
  * Gives the player a reward bought in the gallery, then refreshes the cash and the reward display.
@@ -747,10 +727,8 @@ extern "C" int cBEEconInterface_getMoney(void* iface, int a1, int charID);
  */
 void cFEStateRewardGalleryBase::buyReward(int rewardIndex)
 {
-    cBERewardInterface_buyReward(cBE_getInterface_Fv(cBE_getBE(), 13), mUserNum,
-                  mCharID, mRewardType, rewardIndex, 1);
-    mMoney = cBEEconInterface_getMoney(cBE_getInterface_Fv(cBE_getBE(), 11), mUserNum,
-                                                mCharID);
+    ((cBERewardInterface*)cBE::getBE()->getInterface(13))->buyReward(mUserNum, mCharID, mRewardType, rewardIndex, 1);
+    mMoney = ((cBEEconInterface*)cBE::getBE()->getInterface(11))->getMoney(mUserNum, mCharID);
     updateRewardInfo();
     updateHelpText(rewardIndex);
     updateAvailableCash();
@@ -766,7 +744,6 @@ extern "C" void* cFEStatePreviewReward_cFEStatePreviewReward(cFEStatePreviewRewa
 extern "C" void cFEStatePreviewReward_setReward(cFEStatePreviewReward* self, int kind, void* data);
 extern "C" void* cFEStateVideoPlayer_cFEStateVideoPlayer(cFEStateVideoPlayer* self, cUIEngine* engine, cUIState* owner, signed char idx);
 extern "C" void cFEStateVideoPlayer_setVideoSourceFiles(cFEStateVideoPlayer* self, const char* a, const char* b);
-extern "C" void cUIStateStack_pushPopup(void* stack, void* state);
 
 
 /**
@@ -808,7 +785,7 @@ void cFEStateRewardGalleryBase::showReward(int rIndex)
         break;
     }
     if (nextState != 0) {
-        cUIStateStack_pushPopup(&mpEngine->mStateStack, nextState);
+        mpEngine->mStateStack.pushPopup((cUIState*)nextState);
     }
 }
 #endif
@@ -819,7 +796,6 @@ INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryBase_showBuyPopup);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cUIStateBuyPopup_cUIStateBuyPopup(void* self, void* engine, void* owner, signed char idx);
 extern "C" void cBuyPopupInfo_initBuyReward(void* self, int type, const char* name, int cost, int money);
-extern "C" void cUIStateStack_pushPopup(void* stack, void* state);
 
 /**
  * Opens the buy popup for a reward: a 0x70-byte cUIStateBuyPopup holding the reward's name and cost and the player's
@@ -846,16 +822,13 @@ void cFEStateRewardGalleryBase::showBuyPopup(int rIndex)
     const char* rewardName = getRewardName(reward);
     int cost = getRewardCost(reward);
     cBuyPopupInfo_initBuyReward(popup + 0x48, mRewardType, rewardName, cost, mMoney);
-    cUIStateStack_pushPopup(&mpEngine->mStateStack, popup);
+    mpEngine->mStateStack.pushPopup((cUIState*)popup);
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryBase_isRewardOwned);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" bool cBERewardInterface_isRewardOwned1(void* iface, int a, int b, int c, int d);
 
 /**
@@ -871,7 +844,7 @@ extern "C" bool cBERewardInterface_isRewardOwned1(void* iface, int a, int b, int
  */
 bool cFEStateRewardGalleryBase::isRewardOwned(int rewardIndex)
 {
-    return cBERewardInterface_isRewardOwned1(cBE_getInterface_Fv(cBE_getBE(), 13), mUserNum,
+    return cBERewardInterface_isRewardOwned1(cBE::getBE()->getInterface(13), mUserNum,
                                              mCharID, mRewardType, rewardIndex);
 }
 #endif
@@ -967,7 +940,6 @@ void cFEStateRewardGalleryBase::updateHelpText(int idx)
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryBase_updateRow);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* cUITextureBank_getElementByHashname(void* self, int id);
 extern char gFadedColour[];
 
 
@@ -1012,11 +984,11 @@ void cFEStateRewardGalleryBase::updateRow(int row)
                 if (mStoreNum >= 0 && getRewardStoreNum((const void*)rewardItem) == mStoreNum) {
                     cUIEngine* ui = mpEngine;
                     int iconHash = GetHashValue32("dollar sign");
-                    icon = cUITextureBank_getElementByHashname(&ui->mTextureBank, iconHash);
+                    icon = ui->mTextureBank.getElementByHashname(iconHash);
                 } else {
                     cUIEngine* ui = mpEngine;
                     int iconHash = GetHashValue32("questmark");
-                    icon = cUITextureBank_getElementByHashname(&ui->mTextureBank, iconHash);
+                    icon = ui->mTextureBank.getElementByHashname(iconHash);
                 }
                 cUIIcon* cell = mpIcons[row][col];
                 cell->mpTextureElem = (const cTextureElement*)icon;
@@ -1061,9 +1033,7 @@ void cFEStateRewardGalleryBase::updateList()
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryBase_updatePageNumber);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
-extern "C" void cUIText_setUnicodeString(void* text, void* p);
 
 
 /**
@@ -1091,12 +1061,12 @@ void cFEStateRewardGalleryBase::updatePageNumber()
             int per = mMaxRewardRows;
             int pages = (mNumRows + per - 1) / per;
             sprintf1(buf, fmt, (mFirstVisibleRow + per - 1) / per + 1, pages);
-            cUIText_setUnicodeString(mpPageNumberText, buf);
-            cUIThing* buttonPrompt = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("R1_ps2"));
+            mpPageNumberText->setUnicodeString(buf);
+            cUIThing* buttonPrompt = mpScreen->getObjectByHashName(GetHashValue32("R1_ps2"));
             if (buttonPrompt != 0) {
                 buttonPrompt->setVisible(pages > 1);
             }
-            buttonPrompt = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("L1_ps2"));
+            buttonPrompt = mpScreen->getObjectByHashName(GetHashValue32("L1_ps2"));
             if (buttonPrompt != 0) {
                 buttonPrompt->setVisible(pages > 1);
             }
@@ -1214,8 +1184,8 @@ void cFEStateRewardGalleryBase::updateHighlither()
         if ((char*)mpSelected != 0) {
             t3Vector cellPos;
             t3Vector barPos;
-            cUIThing_getAbsPosition((char*)mpSelected, &cellPos);
-            cUIThing_getAbsPosition((char*)mpHilighter, &barPos);
+            mpSelected->getAbsPosition(&cellPos);
+            mpHilighter->getAbsPosition(&barPos);
             barPos.y = cellPos.y + mVertHilighterOffset;
             barPos.x = cellPos.x + mHorizHilighterOffset;
             *(&mpHilighter->mPosition) = barPos;
@@ -1340,11 +1310,6 @@ int cFEStateRewardGalleryPosters::getIconID(int i)
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryPosters_allocRewards);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-int cBERewardInterface_getTotalNumPosters(void* self) __asm__("cBERewardInterface_getTotalNumPosters__FPv");
-extern "C" cBERewardDB* cBERewardInterface_getDB();
 
 /**
  * Builds the posters gallery's reward list from the reward database.
@@ -1356,9 +1321,9 @@ extern "C" cBERewardDB* cBERewardInterface_getDB();
  */
 void cFEStateRewardGalleryPosters::allocRewards()
 {
-    int n = cBERewardInterface_getTotalNumPosters(cBE_getInterface_Fv(cBE_getBE(), 13));
+    int n = ((cBERewardInterface*)cBE::getBE()->getInterface(13))->getTotalNumPosters();
     mNumTotalRewards = 0;
-    mpDBPosters = cBERewardInterface_getDB()->mpPosters;
+    mpDBPosters = cBERewardInterface::getDB()->mpPosters;
     for (int i = 0; i < n; i++) {
         mpPosters[mNumTotalRewards++] = &mpDBPosters[i];
     }
@@ -1455,11 +1420,6 @@ int cFEStateRewardGalleryTradingCards::getIconID(int i)
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryTradingCards_allocRewards);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-int cBERewardInterface_getTotalNumTradingCards(void* self) __asm__("cBERewardInterface_getTotalNumTradingCards__FPv");
-extern "C" cBERewardDB* cBERewardInterface_getDB();
 
 /**
  * Builds the trading-card gallery's reward list from the reward database.
@@ -1471,9 +1431,9 @@ extern "C" cBERewardDB* cBERewardInterface_getDB();
  */
 void cFEStateRewardGalleryTradingCards::allocRewards()
 {
-    int n = cBERewardInterface_getTotalNumTradingCards(cBE_getInterface_Fv(cBE_getBE(), 13));
+    int n = ((cBERewardInterface*)cBE::getBE()->getInterface(13))->getTotalNumTradingCards();
     mNumTotalRewards = 0;
-    mpDBTradingCards = cBERewardInterface_getDB()->mpTradingCards;
+    mpDBTradingCards = cBERewardInterface::getDB()->mpTradingCards;
     for (int i = 0; i < n; i++) {
         mpTradingCards[mNumTotalRewards++] = &mpDBTradingCards[i];
     }
@@ -1571,11 +1531,6 @@ int cFEStateRewardGalleryConceptArts::getIconID(int i)
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryConceptArts_allocRewards);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-int cBERewardInterface_getTotalNumConceptArts(void* self) __asm__("cBERewardInterface_getTotalNumConceptArts__FPv");
-extern "C" cBERewardDB* cBERewardInterface_getDB();
 
 /**
  * Builds the art gallery's reward list from the reward database.
@@ -1587,9 +1542,9 @@ extern "C" cBERewardDB* cBERewardInterface_getDB();
  */
 void cFEStateRewardGalleryConceptArts::allocRewards()
 {
-    int n = cBERewardInterface_getTotalNumConceptArts(cBE_getInterface_Fv(cBE_getBE(), 13));
+    int n = ((cBERewardInterface*)cBE::getBE()->getInterface(13))->getTotalNumConceptArts();
     mNumTotalRewards = 0;
-    mpDBConceptArts = cBERewardInterface_getDB()->mpConceptArts;
+    mpDBConceptArts = cBERewardInterface::getDB()->mpConceptArts;
     for (int i = 0; i < n; i++) {
         mpConceptArts[mNumTotalRewards++] = &mpDBConceptArts[i];
     }
@@ -1686,11 +1641,6 @@ int cFEStateRewardGalleryVideos::getIconID(int i)
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryVideos_allocRewards);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-int cBERewardInterface_getTotalNumVideos(void* self) __asm__("cBERewardInterface_getTotalNumVideos__FPv");
-extern "C" cBERewardDB* cBERewardInterface_getDB();
 
 /**
  * Builds the video gallery's reward list from the reward database.
@@ -1703,9 +1653,9 @@ extern "C" cBERewardDB* cBERewardInterface_getDB();
  */
 void cFEStateRewardGalleryVideos::allocRewards()
 {
-    int n = cBERewardInterface_getTotalNumVideos(cBE_getInterface_Fv(cBE_getBE(), 13));
+    int n = ((cBERewardInterface*)cBE::getBE()->getInterface(13))->getTotalNumVideos();
     mNumTotalRewards = 0;
-    mpDBVideos = cBERewardInterface_getDB()->mpVideos;
+    mpDBVideos = cBERewardInterface::getDB()->mpVideos;
     for (int i = 0; i < n; i++) {
         mpVideos[mNumTotalRewards++] = &mpDBVideos[i];
     }
@@ -1801,11 +1751,6 @@ int cFEStateRewardGalleryToys::getIconID(int i)
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryToys_allocRewards);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-int cBERewardInterface_getTotalNumToys(void* self) __asm__("cBERewardInterface_getTotalNumToys__FPv");
-extern "C" cBERewardDB* cBERewardInterface_getDB();
 
 /**
  * Builds the toy gallery's reward list from the reward database.
@@ -1817,9 +1762,9 @@ extern "C" cBERewardDB* cBERewardInterface_getDB();
  */
 void cFEStateRewardGalleryToys::allocRewards()
 {
-    int n = cBERewardInterface_getTotalNumToys(cBE_getInterface_Fv(cBE_getBE(), 13));
+    int n = ((cBERewardInterface*)cBE::getBE()->getInterface(13))->getTotalNumToys();
     mNumTotalRewards = 0;
-    mpDBToys = cBERewardInterface_getDB()->mpToys;
+    mpDBToys = cBERewardInterface::getDB()->mpToys;
     for (int i = 0; i < n; i++) {
         mpToys[mNumTotalRewards++] = &mpDBToys[i];
     }
@@ -1875,11 +1820,6 @@ cFEStateRewardGalleryCheatChars::cFEStateRewardGalleryCheatChars(cUIEngine* engi
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryCheatChars_allocRewards);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-int cBERewardInterface_getTotalNumCheatChars(void* self) __asm__("cBERewardInterface_getTotalNumCheatChars__FPv");
-extern "C" cBERewardDB* cBERewardInterface_getDB();
 
 /**
  * Builds the cheat-character gallery's reward list from the reward database.
@@ -1891,9 +1831,9 @@ extern "C" cBERewardDB* cBERewardInterface_getDB();
  */
 void cFEStateRewardGalleryCheatChars::allocRewards()
 {
-    int n = cBERewardInterface_getTotalNumCheatChars(cBE_getInterface_Fv(cBE_getBE(), 13));
+    int n = ((cBERewardInterface*)cBE::getBE()->getInterface(13))->getTotalNumCheatChars();
     mNumTotalRewards = 0;
-    mpDBCheatChars = cBERewardInterface_getDB()->mpCheatChars;
+    mpDBCheatChars = cBERewardInterface::getDB()->mpCheatChars;
     for (int i = 0; i < n; i++) {
         mpCheatChars[mNumTotalRewards++] = &mpDBCheatChars[i];
     }
@@ -1949,12 +1889,6 @@ const cTextureElement* cFEStateRewardGalleryCheatChars::getTextureElement(int i)
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStatePreviewReward_cFEStatePreviewReward);
 #ifdef SKIP_ASM
-extern "C" unsigned char cFECustom_getPlayerCtrlMask(void* self, signed char a1);
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-int cBENewPlayerInterface_getPlayerCharID(void* self, int player)
-    __asm__("cBENewPlayerInterface_getPlayerCharID__FPvi");
 
 /**
  * Constructs the reward preview state (vtable cFEStatePreviewReward_vtbl, state id 0x30) for a user.
@@ -1976,14 +1910,13 @@ cFEStatePreviewReward::cFEStatePreviewReward(cUIEngine* engine, cUIState* owner,
     int i;
     mHashName = 0x30;
     mUserNum = idx;
-    mCtrlBits = cFECustom_getPlayerCtrlMask((void*)mpEngine->mpCustom, idx);
+    mCtrlBits = ((cFECustom*)mpEngine->mpCustom)->getPlayerCtrlMask(idx);
     for (i = 0; i < 3; i++) {
         mpIcon[i] = 0;
         mpGroup[i] = 0;
     }
     mpReward = 0;
-    mCharID = cBENewPlayerInterface_getPlayerCharID(cBE_getInterface_Fv(cBE_getBE(), 1),
-                                                                         mUserNum);
+    mCharID = ((cBENewPlayerInterface*)cBE::getBE()->getInterface(1))->getPlayerCharID(mUserNum);
     mRewardType = -1;
     mTextureFileIndex = -1;
     mTextureID = -1;
@@ -1995,7 +1928,6 @@ cFEStatePreviewReward::cFEStatePreviewReward(cUIEngine* engine, cUIState* owner,
 INCLUDE_ASM("fe/festaterewards", _$_21cFEStatePreviewReward);
 #ifdef SKIP_ASM
 
-extern "C" void cFEBoltFileManager_releaseFile(void* self, int bank, int i);
 
 /**
  * Destroys a reward preview: frees its texture and releases its file slot (cFEBoltFileManager_releaseFile); its
@@ -2010,7 +1942,7 @@ cFEStatePreviewReward::~cFEStatePreviewReward()
     }
     int slot = mTextureFileIndex;
     if (slot >= 0) {
-        cFEBoltFileManager_releaseFile(SSXApp->RealFE->mBoltFileManager, mCharID, slot);
+        ((cFEBoltFileManager*)SSXApp->RealFE->mBoltFileManager)->releaseFile(mCharID, slot);
     }
     mTextureFileIndex = -1;
     mTextureID = -1;
@@ -2021,22 +1953,19 @@ cFEStatePreviewReward::~cFEStatePreviewReward()
 INCLUDE_ASM("fe/festaterewards", cFEStatePreviewReward_onCreateScreen);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
-extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
-extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 
 /**
  * Creates the reward preview screen ("130rewardposter") and sets flag 8 on its "Menu" object.
  */
 void cFEStatePreviewReward::onCreateScreen()
 {
-    void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("130rewardposter"), 0);
-    mpScreen = (cUIScreen*)screen;
+    cUIEngine* engine = mpEngine;
+    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("130rewardposter"), 0);
+    mpScreen = screen;
     if (screen != 0) {
-        cUIScreen_playFrame(screen, 0, 0);
+        screen->playFrame(0, 0);
     }
-    cUIMenu* obj = (cUIMenu*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("Menu"));
+    cUIMenu* obj = (cUIMenu*)mpScreen->getObjectByHashName(GetHashValue32("Menu"));
     if (((void*)obj) != 0) {
         *(int*)&obj->mAttrMenu |= 8;
     }
@@ -2069,7 +1998,7 @@ void cFEStatePreviewReward::onWidgetCreate(cUIThing* w)
                 cUIEngine* ui = mpEngine;
                 int iconHash = GetHashValue32("poster icon");
                 ((cUIIcon*)w)->mpTextureElem =
-                    (const cTextureElement*)cUITextureBank_getElementByHashname(&ui->mTextureBank, iconHash);
+                    (const cTextureElement*)ui->mTextureBank.getElementByHashname(iconHash);
             }
             ((cUIIcon*)w)->mTextureID = -1;
             break;
@@ -2078,7 +2007,7 @@ void cFEStatePreviewReward::onWidgetCreate(cUIThing* w)
                 cUIEngine* ui = mpEngine;
                 int iconHash = GetHashValue32("trading card icon");
                 ((cUIIcon*)w)->mpTextureElem =
-                    (const cTextureElement*)cUITextureBank_getElementByHashname(&ui->mTextureBank, iconHash);
+                    (const cTextureElement*)ui->mTextureBank.getElementByHashname(iconHash);
             }
             ((cUIIcon*)w)->mTextureID = -1;
             break;
@@ -2087,7 +2016,7 @@ void cFEStatePreviewReward::onWidgetCreate(cUIThing* w)
                 cUIEngine* ui = mpEngine;
                 int iconHash = GetHashValue32("art icon");
                 ((cUIIcon*)w)->mpTextureElem =
-                    (const cTextureElement*)cUITextureBank_getElementByHashname(&ui->mTextureBank, iconHash);
+                    (const cTextureElement*)ui->mTextureBank.getElementByHashname(iconHash);
             }
             ((cUIIcon*)w)->mTextureID = -1;
             break;
@@ -2096,7 +2025,7 @@ void cFEStatePreviewReward::onWidgetCreate(cUIThing* w)
                 cUIEngine* ui = mpEngine;
                 int iconHash = GetHashValue32("toys icon");
                 ((cUIIcon*)w)->mpTextureElem =
-                    (const cTextureElement*)cUITextureBank_getElementByHashname(&ui->mTextureBank, iconHash);
+                    (const cTextureElement*)ui->mTextureBank.getElementByHashname(iconHash);
             }
             ((cUIIcon*)w)->mTextureID = -1;
             break;
@@ -2104,19 +2033,19 @@ void cFEStatePreviewReward::onWidgetCreate(cUIThing* w)
     } else if (hash == GetHashValue32("screentitle")) {
         switch (mRewardType) {
         case kRewardPoster:
-            cUIText_setUnicodeStringByID((cUIText*)w, GetHashValue32("kT_OVRCMNPosters"));
+            ((cUIText*)w)->setUnicodeStringByID(GetHashValue32("kT_OVRCMNPosters"));
             break;
         case kRewardCard:
-            cUIText_setUnicodeStringByID((cUIText*)w, GetHashValue32("kT_OVRCMNTradeCard"));
+            ((cUIText*)w)->setUnicodeStringByID(GetHashValue32("kT_OVRCMNTradeCard"));
             break;
         case kRewardArt:
-            cUIText_setUnicodeStringByID((cUIText*)w, GetHashValue32("kT_OVRCMNArt"));
+            ((cUIText*)w)->setUnicodeStringByID(GetHashValue32("kT_OVRCMNArt"));
             break;
         case kRewardVideo:
-            cUIText_setUnicodeStringByID((cUIText*)w, GetHashValue32("kT_OVRCMNVideo"));
+            ((cUIText*)w)->setUnicodeStringByID(GetHashValue32("kT_OVRCMNVideo"));
             break;
         case kRewardToy:
-            cUIText_setUnicodeStringByID((cUIText*)w, GetHashValue32("kT_OVRCMNToys"));
+            ((cUIText*)w)->setUnicodeStringByID(GetHashValue32("kT_OVRCMNToys"));
             break;
         }
     } else if (hash == GetHashValue32("reward name")) {
@@ -2127,7 +2056,7 @@ void cFEStatePreviewReward::onWidgetCreate(cUIThing* w)
         case kRewardPoster:
         case kRewardArt:
         case kRewardToy:
-            cUIText_setAsciiString((cUIText*)w, *(char**)mpReward);
+            ((cUIText*)w)->setAsciiString(*(char**)mpReward);
             break;
         case kRewardVideo:
             break;
@@ -2187,7 +2116,6 @@ int cFEStatePreviewReward::onWidgetMenu(cUIMenu* menu, unsigned int event, unsig
 INCLUDE_ASM("fe/festaterewards", cFEStatePreviewReward_onUpdate);
 #ifdef SKIP_ASM
 extern "C" void cFEStatePreviewReward_updateTextureLoad(cFEStatePreviewReward* self);
-extern "C" void* cUIState_onUpdate(void* self);
 
 /**
  * Updates the reward preview, first finishing its preview picture load while one is pending.
@@ -2201,7 +2129,7 @@ void cFEStatePreviewReward::onUpdate()
     if (mTextureFileIndex >= 0) {
         updateTextureLoad();
     }
-    cUIState_onUpdate(this);
+    cUIState::onUpdate();
 }
 #endif
 
@@ -2209,8 +2137,6 @@ void cFEStatePreviewReward::onUpdate()
 INCLUDE_ASM("fe/festaterewards", cFEStatePreviewReward_onInputBegin);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
-extern "C" void cUIStateStack_pop(void* self, int a1);
 
 /**
  * Closes the preview when the input passes its vtable slot-6 test: plays UI sound 3, hides the frames,
@@ -2236,8 +2162,8 @@ bool cFEStatePreviewReward::onInputBegin(cUIInput* obj)
             bitmap->setVisible(0);
         }
     }
-    cUIScreen_playFrame(mpScreen, mpScreen->getFrameByLabel(GetHashValue32("TransitionOut")), 1);
-    cUIStateStack_pop(&mpEngine->mStateStack, 1);
+    mpScreen->playFrame(mpScreen->getFrameByLabel(GetHashValue32("TransitionOut")), 1);
+    mpEngine->mStateStack.pop(1);
     return true;
     }
     return false;
@@ -2302,8 +2228,6 @@ void cFEStatePreviewReward::loadTexture(const char* fileName)
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStatePreviewReward_updateTextureLoad);
 #ifdef SKIP_ASM
-extern "C" bool cFEBoltFileManager_isFileLoaded(void* self, int bank, int i);
-extern "C" void cFEBoltFileManager_releaseFile(void* self, int bank, int i);
 
 /**
  * Finishes the preview picture load: registers the picture with GrMan, picks the square, horizontal or vertical frame
@@ -2319,10 +2243,10 @@ extern "C" void cFEBoltFileManager_releaseFile(void* self, int bank, int i);
  */
 void cFEStatePreviewReward::updateTextureLoad()
 {
-    char* mgr = SSXApp->RealFE->mBoltFileManager;
-    if (cFEBoltFileManager_isFileLoaded(mgr, mCharID, mTextureFileIndex) == 0)
+    cFEBoltFileManager* mgr = (cFEBoltFileManager*)SSXApp->RealFE->mBoltFileManager;
+    if (mgr->isFileLoaded(mCharID, mTextureFileIndex) == 0)
         return;
-    SHAPEFILE* data = cFEBoltFileManager_getFileDataValue(mgr, mCharID, mTextureFileIndex);
+    SHAPEFILE* data = (SHAPEFILE*)mgr->getFileDataValue(mCharID, mTextureFileIndex);
     char* shapeHeader = (char*)data + ((sDataEnt001CFFF8*)&data->tbl[0].offset)[0].off;
     short shapeWidth = *(short*)(shapeHeader + 4);
     short shapeHeight = *(short*)(shapeHeader + 6);
@@ -2336,7 +2260,7 @@ void cFEStatePreviewReward::updateTextureLoad()
     SHAPE_name(data, 0, &ent);
     ent.mName[4] = 0;
     mTextureID = GrMan->AddTexture((const SHAPE*)shapeHeader, (const char*)&ent, 0, 1, -1);
-    cFEBoltFileManager_releaseFile(mgr, mCharID, mTextureFileIndex);
+    mgr->releaseFile(mCharID, mTextureFileIndex);
     mTextureFileIndex = -1;
     cUIIcon* bitmap = mpIcon[mOrientation];
     if (bitmap != 0 && mpGroup[mOrientation] != 0) {
@@ -2350,7 +2274,6 @@ void cFEStatePreviewReward::updateTextureLoad()
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStateVideoPlayer_cFEStateVideoPlayer);
 #ifdef SKIP_ASM
-extern "C" void tMoviePlayOptions_SetDefaults(void* p);
 
 /**
  * Constructs the full-screen video player state (state id 6, vtable cFEStateVideoPlayer_vtbl) used for reward videos and bonus
@@ -2380,7 +2303,7 @@ cFEStateVideoPlayer::cFEStateVideoPlayer(cUIEngine* engine, cUIState* owner, sig
     mpMoviePlayer = 0;
     mHashName = 6;
     mInterruptible = 1;
-    tMoviePlayOptions_SetDefaults(&mOptions);
+    mOptions.SetDefaults();
     *(char**)&mOptions = title;
     mOptions.sAudioFileName = (const char*)body;
 }
@@ -2437,8 +2360,6 @@ void cFEStateVideoPlayer::onDestroyScreen()
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStateVideoPlayer_onRender2D);
 #ifdef SKIP_ASM
-extern "C" void cMoviePlayer_asyncRender(void* p, int a1);
-extern "C" void* cUIState_onRender2D(void* self);
 
 /**
  * Draws the playing movie: with a movie player (+0x248), sets the rendered flag (+0x278) and calls
@@ -2448,21 +2369,19 @@ extern "C" void* cUIState_onRender2D(void* self);
  */
 void cFEStateVideoPlayer::onRender2D()
 {
-    void* moviePlayer = mpMoviePlayer;
+    cMoviePlayer* moviePlayer = mpMoviePlayer;
     if (moviePlayer != 0) {
         mRenderOnce = 1;
-        cMoviePlayer_asyncRender(moviePlayer, 0);
+        moviePlayer->asyncRender(0);
     }
-    cUIState_onRender2D(this);
+    cUIState::onRender2D();
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStateVideoPlayer_onUpdate);
 #ifdef SKIP_ASM
-extern "C" void cMoviePlayer_asyncUpdate(void* p);
 extern "C" void cFEStateVideoPlayer_Stop(cFEStateVideoPlayer* self);
-extern "C" void* cUIState_onUpdate(void* self);
 
 /**
  * Steps the movie each frame and stops the player once the movie ends or a requested stop has been drawn.
@@ -2474,16 +2393,16 @@ extern "C" void* cUIState_onUpdate(void* self);
  */
 void cFEStateVideoPlayer::onUpdate()
 {
-    void* moviePlayer = mpMoviePlayer;
+    cMoviePlayer* moviePlayer = mpMoviePlayer;
     if (moviePlayer != 0) {
         mUpdatedOnce = 1;
-        cMoviePlayer_asyncUpdate(moviePlayer);
+        moviePlayer->asyncUpdate();
         if ((mStopPending != 0 && mRenderOnce != 0)
             || *(int*)mpMoviePlayer != 0) {
             Stop();
         }
     }
-    cUIState_onUpdate(this);
+    cUIState::onUpdate();
 }
 #endif
 
@@ -2541,8 +2460,6 @@ void cFEStateVideoPlayer::setVideoSourceFiles(const char* videoFile, const char*
 INCLUDE_ASM("fe/festaterewards", cFEStateVideoPlayer_Start);
 #ifdef SKIP_ASM
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern "C" int cMoviePlayer_init(void* p, void* q);
-extern "C" void cMoviePlayer_asyncPlay(void* p);
 
 /**
  * Starts the movie: turns the current song down, then opens and starts the movie player with the source files.
@@ -2555,8 +2472,8 @@ void cFEStateVideoPlayer::Start()
 {
     cAudioInterface_bxAudio()->PauseSong();
     mOptions.bSoundOn = 1;
-    cMoviePlayer_init(mpMoviePlayer, (char*)&mOptions);
-    cMoviePlayer_asyncPlay(mpMoviePlayer);
+    mpMoviePlayer->init(&mOptions);
+    mpMoviePlayer->asyncPlay();
     mRenderOnce = 0;
     mUpdatedOnce = 0;
 }
@@ -2566,7 +2483,6 @@ void cFEStateVideoPlayer::Start()
 INCLUDE_ASM("fe/festaterewards", cFEStateVideoPlayer_Stop);
 #ifdef SKIP_ASM
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern "C" void cUIStateStack_pop(void* self, int a1);
 
 /**
  * Stops the video player: restores the current song and closes the front state.
@@ -2579,7 +2495,7 @@ void cFEStateVideoPlayer::Stop()
 {
     cAudioInterface_bxAudio()->ResumeSong();
     mStopPending = 0;
-    cUIStateStack_pop(&mpEngine->mStateStack, 1);
+    mpEngine->mStateStack.pop(1);
 }
 #endif
 

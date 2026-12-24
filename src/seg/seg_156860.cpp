@@ -22,6 +22,8 @@
 #include "fe/fereal.h"
 #include "ui/uiengine.h"
 #include "placementnew.h"
+#include "be/be.h"
+#include "be/beintplayer.h"
 
 //100%
 INCLUDE_ASM("seg/seg_156860", cCommSystem_construct);
@@ -227,8 +229,6 @@ INCLUDE_ASM("seg/seg_156860", cCommSystem_openDSockChannel);
 #ifdef SKIP_ASM
 extern "C" void *cMemMan_alloc_5BF8(int, char *, int, int) __asm__("cMemMan_alloc");
 extern "C" void *cDSockChannel_cDSockChannel_5BF8(void *) __asm__("cDSockChannel_cDSockChannel");
-extern "C" void cDSockChannel_listen_5BF8(void *, int, int) __asm__("cDSockChannel_listen");
-extern "C" void cDSockChannel_connect_5BF8(void *, int, int) __asm__("cDSockChannel_connect");
 
 /**
  * Creates and opens a DirtySock channel in the comm system's single channel slot.
@@ -247,11 +247,12 @@ extern "C" int cCommSystem_openDSockChannel(void **slots, int addr, int port, in
     int n = port & 0xFFFF;
     for (i = 0; i < 1; i++) {
         if (slots[i] == 0) {
-            void *obj = cDSockChannel_cDSockChannel_5BF8(cMemMan_alloc_5BF8(0x20, "cDSockChannel", 0x20000000, 0));
+            cDSockChannel* obj = (cDSockChannel*)cDSockChannel_cDSockChannel_5BF8(cMemMan_alloc_5BF8(0x20,
+                    "cDSockChannel", 0x20000000, 0));
             if (isListener != 0) {
-                cDSockChannel_connect_5BF8(obj, addr, n);
+                obj->connect(addr, n);
             } else {
-                cDSockChannel_listen_5BF8(obj, addr, n);
+                obj->listen(addr, n);
             }
             slots[i] = obj;
             return i;
@@ -593,10 +594,6 @@ INCLUDE_ASM("seg/seg_156860", dnasDebug_runAuth);
 extern "C" void *cMemMan_alloc_60B0(int, char *, int, int) __asm__("cMemMan_alloc");
 extern "C" int *DNASMan_DNASMan_60B0(void *) __asm__("DNASMan_DNASMan");
 extern "C" void DNASMan__DNASMan_60B0(int *, int) __asm__("DNASMan__DNASMan");
-extern "C" void DNASMan_start_60B0(int *, int) __asm__("DNASMan_start");
-extern "C" void DNASMan_startCheck_60B0(int *) __asm__("DNASMan_startCheck");
-extern "C" void DNASMan_freeBuffers_60B0(int *) __asm__("DNASMan_freeBuffers");
-extern "C" void DNASMan_update_60B0(int *) __asm__("DNASMan_update");
 extern "C" void SYNCTASK_run_60B0(int) __asm__("SYNCTASK_run");
 extern "C" void THREAD_yieldticks_60B0(int) __asm__("THREAD_yieldticks");
 
@@ -611,19 +608,19 @@ static inline int ge3_60B0(int *o) { return *o >= 3; }
  */
 extern "C" void dnasDebug_runAuth(void) {
     int *dnasMan = DNASMan_DNASMan_60B0(cMemMan_alloc_60B0(2640, "DNASMAN", 0x20000000, 0));
-    DNASMan_start_60B0(dnasMan, 0);
+    ((DNASMan*)dnasMan)->start(0);
     while (!ge3_60B0(dnasMan)) {
-        DNASMan_update_60B0(dnasMan);
+        ((DNASMan*)dnasMan)->update();
         SYNCTASK_run_60B0(0);
         THREAD_yieldticks_60B0(1);
     }
-    DNASMan_startCheck_60B0(dnasMan);
+    ((DNASMan*)dnasMan)->startCheck();
     while ((*dnasMan ^ 5) != 0) {
-        DNASMan_update_60B0(dnasMan);
+        ((DNASMan*)dnasMan)->update();
         SYNCTASK_run_60B0(0);
         THREAD_yieldticks_60B0(1);
     }
-    DNASMan_freeBuffers_60B0(dnasMan);
+    ((DNASMan*)dnasMan)->freeBuffers();
     if (dnasMan != 0) {
         DNASMan__DNASMan_60B0(dnasMan, 3);
     }
@@ -1104,7 +1101,6 @@ bool cDSockChannel::writePacket(const void* data, int size)
 //100%
 INCLUDE_ASM("seg/seg_156860", cDSockChannel_listen);
 #ifdef SKIP_ASM
-extern "C" void cCommChannel_channelOpen__FPv_6860(void *) __asm__("cCommChannel_channelOpen__FPv");
 extern "C" NetGameUtilRefT *NetGameUtilCreate_6860() __asm__("NetGameUtilCreate");
 extern "C" int NetGameUtilConnect_6860(NetGameUtilRefT *, int, void *) __asm__("NetGameUtilConnect");
 extern "C" int sprintf_6860(char *, const char *, ...) __asm__("sprintf");
@@ -1124,7 +1120,7 @@ void cDSockChannel::listen(int addr, int port)
     int n = port & 0xFFFF;
     char buf[0x100];
     disconnect();
-    cCommChannel_channelOpen__FPv_6860(((char*)this));
+    channelOpen();
     NetGameUtilRefT *gameUtil = NetGameUtilCreate_6860();
     mGameUtil = gameUtil;
     if (gameUtil != 0) {
@@ -1138,7 +1134,6 @@ void cDSockChannel::listen(int addr, int port)
 //100%
 INCLUDE_ASM("seg/seg_156860", cDSockChannel_connect);
 #ifdef SKIP_ASM
-extern "C" void cCommChannel_channelOpen__FPv_68F8(void *) __asm__("cCommChannel_channelOpen__FPv");
 extern "C" NetGameUtilRefT *NetGameUtilCreate_68F8() __asm__("NetGameUtilCreate");
 extern "C" int NetGameUtilConnect_68F8(NetGameUtilRefT *, int, void *) __asm__("NetGameUtilConnect");
 extern "C" int sprintf_68F8(char *, const char *, ...) __asm__("sprintf");
@@ -1159,7 +1154,7 @@ void cDSockChannel::connect(int addr, int port)
     char buf[0x100];
     mError = 0;
     disconnect();
-    cCommChannel_channelOpen__FPv_68F8(((char*)this));
+    channelOpen();
     NetGameUtilRefT *gameUtil = NetGameUtilCreate_68F8();
     mGameUtil = gameUtil;
     if (gameUtil != 0) {
@@ -1390,9 +1385,6 @@ void cGameComm::destroy() {
 //100%
 INCLUDE_ASM("seg/seg_156860", __9cGameCommii);
 #ifdef SKIP_ASM
-cBEInterface* cBE_getInterface_6C78(void* be, int kind) __asm__("cBE_getInterface__Fv");
-int cBENetworkInterface_getSyncDataSize(void* iface) __asm__("cBENetworkInterface_getSyncDataSize__FPv");
-extern "C" void cGameComm_setState_6C78(void* self, int mode) __asm__("cGameComm_setState");
 extern "C" void MEM_fill_6C78(void* p, int c, int n) __asm__("MEM_fill");
 extern "C" void* PingRpc_create();
 
@@ -1418,8 +1410,8 @@ cGameComm::cGameComm(int port, int isServer)
 {
     mChannel = port;
     mServer = isServer;
-    cGameComm_setState_6C78(this, kGameComm_Init);
-    mBEBufferSize = cBENetworkInterface_getSyncDataSize(cBE_getInterface_6C78(SSXApp->BE, 7));
+    setState(kGameComm_Init);
+    mBEBufferSize = ((cBENetworkInterface*)SSXApp->BE->getInterface(7))->getSyncDataSize();
     mWaitingTimer = 30;
     mConnected = 1;
     mBEBuffer = 0;
@@ -1597,27 +1589,6 @@ void cGameComm::setState(int mode)
 INCLUDE_ASM("seg/seg_156860", cGameComm_update);
 #ifdef SKIP_ASM
 // PORT: several callees are defined later in the unit with their own parameter types; bind local views by asm label
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void cBENetworkInterface_getSyncData_70D8(void* iface, int a1,
-        char* buf) __asm__("cBENetworkInterface_getSyncData");
-extern "C" void cBENetworkInterface_setSyncData_70D8(void* iface, int a1,
-        char* buf) __asm__("cBENetworkInterface_setSyncData");
-extern "C" float cCommSystem_getLatency_70D8(cCommSystem* commSystem, int channel) __asm__("cCommSystem_getLatency");
-extern "C" void cGameComm_setState_70D8(void* self, int mode) __asm__("cGameComm_setState");
-extern "C" void cGameComm_updateTimeout_70D8(char* p) __asm__("cGameComm_updateTimeout");
-extern "C" int cGameComm_checkErrors_70D8(char* s) __asm__("cGameComm_checkErrors");
-extern "C" void cGameComm_checkActive_70D8(char* s) __asm__("cGameComm_checkActive");
-extern "C" void cGameComm_updateReadQueue_70D8(char* s) __asm__("cGameComm_updateReadQueue");
-extern "C" void cGameComm_updateWriteQueue_70D8(char* s) __asm__("cGameComm_updateWriteQueue");
-extern "C" void cGameComm_updateCmdQueue_70D8(char* s) __asm__("cGameComm_updateCmdQueue");
-extern "C" int cGameComm_asyncReadComplete_70D8(char* s) __asm__("cGameComm_asyncReadComplete");
-extern "C" void cGameComm_asyncRead_70D8(char* s, void* data, int size) __asm__("cGameComm_asyncRead");
-extern "C" void cGameComm_asyncReadUpdate_70D8(char* s) __asm__("cGameComm_asyncReadUpdate");
-extern "C" int cGameComm_asyncWriteComplete_70D8(char* s) __asm__("cGameComm_asyncWriteComplete");
-extern "C" void cGameComm_asyncWrite_70D8(char* s, void* data, int size) __asm__("cGameComm_asyncWrite");
-extern "C" void cGameComm_asyncWriteUpdate_70D8(char* s) __asm__("cGameComm_asyncWriteUpdate");
-extern "C" void cGameComm_updateMessageDisplay_70D8(void* s) __asm__("cGameComm_updateMessageDisplay");
 extern "C" int PingRpc_request_70D8(void* sock, int a1, char* tag, int n) __asm__("PingRpc_request");
 extern "C" int PingRpc_pollResponse_70D8(void* sock, char* buf, int* len, int* info) __asm__("PingRpc_pollResponse");
 extern "C" int strncmp_70D8(const char* a, const char* b, int n) __asm__("strncmp");
@@ -1688,87 +1659,87 @@ void cGameComm::update()
     if (mUnPauseTimer > 0) {
         mUnPauseTimer = mUnPauseTimer - 1;
     }
-    cGameComm_updateMessageDisplay_70D8(((char*)this));
-    cGameComm_updateTimeout_70D8(((char*)this));
-    if (cGameComm_checkErrors_70D8(((char*)this)) != 0) {
+    updateMessageDisplay();
+    updateTimeout();
+    if (checkErrors() != 0) {
         return;
     }
-    cGameComm_updateReadQueue_70D8(((char*)this));
-    cGameComm_updateWriteQueue_70D8(((char*)this));
-    cGameComm_asyncReadUpdate_70D8(((char*)this));
-    cGameComm_asyncWriteUpdate_70D8(((char*)this));
-    cGameComm_updateCmdQueue_70D8(((char*)this));
-    if (cGameComm_checkErrors_70D8(((char*)this)) != 0) {
+    updateReadQueue();
+    updateWriteQueue();
+    asyncReadUpdate();
+    asyncWriteUpdate();
+    updateCmdQueue();
+    if (checkErrors() != 0) {
         return;
     }
-    void* iface = cBE_getInterface_Fv(SSXApp->BE, 7);
+    cBENetworkInterface* iface = (cBENetworkInterface*)SSXApp->BE->getInterface(7);
     if (mServer != 0) {
         switch ((unsigned int)mState) {
         case kGameComm_Init:
-            cGameComm_setState_70D8(((char*)this), 1);
+            setState(1);
             break;
         case kGameComm_SendSettings:
-            cGameComm_asyncWrite_70D8(((char*)this), &mServerSettings, 44);
-            cGameComm_setState_70D8(((char*)this), 2);
+            asyncWrite(&mServerSettings, 44);
+            setState(2);
             break;
         case kGameComm_SendSettingsWait:
-            if (cGameComm_asyncWriteComplete_70D8(((char*)this)) != 0) {
-                cGameComm_setState_70D8(((char*)this), 3);
+            if (asyncWriteComplete() != 0) {
+                setState(3);
             }
             break;
         case kGameComm_RecvSettings:
-            cGameComm_asyncRead_70D8(((char*)this), &mClientBroadBand, 20);
-            cGameComm_setState_70D8(((char*)this), 4);
+            asyncRead(&mClientBroadBand, 20);
+            setState(4);
             break;
         case kGameComm_RecvSettingsWait:
-            if (cGameComm_asyncReadComplete_70D8(((char*)this)) != 0) {
-                cGameComm_setState_70D8(((char*)this), 5);
+            if (asyncReadComplete() != 0) {
+                setState(5);
             }
             break;
         case kGameComm_SendBE:
-            cBENetworkInterface_getSyncData_70D8(iface, 0, mBEBuffer);
-            cGameComm_asyncWrite_70D8(((char*)this), mBEBuffer, mBEBufferSize);
-            cGameComm_setState_70D8(((char*)this), 6);
+            iface->getSyncData(0, mBEBuffer);
+            asyncWrite(mBEBuffer, mBEBufferSize);
+            setState(6);
             break;
         case kGameComm_SendBEWait:
-            if (cGameComm_asyncWriteComplete_70D8(((char*)this)) != 0) {
-                cGameComm_setState_70D8(((char*)this), 7);
+            if (asyncWriteComplete() != 0) {
+                setState(7);
             }
             break;
         case kGameComm_RecvBE:
-            cGameComm_asyncRead_70D8(((char*)this), mBEBuffer, mBEBufferSize);
-            cGameComm_setState_70D8(((char*)this), 8);
+            asyncRead(mBEBuffer, mBEBufferSize);
+            setState(8);
             break;
         case kGameComm_RecvBEWait:
-            if (cGameComm_asyncReadComplete_70D8(((char*)this)) != 0) {
-                cBENetworkInterface_setSyncData_70D8(iface, 1, mBEBuffer);
-                cGameComm_setState_70D8(((char*)this), 9);
+            if (asyncReadComplete() != 0) {
+                iface->setSyncData(1, mBEBuffer);
+                setState(9);
             }
             break;
         case kGameComm_SendLatency:
-            mNetLatency[0] = cCommSystem_getLatency_70D8(cCommSystem_mCommSystem, mChannel);
-            cGameComm_asyncWrite_70D8(((char*)this), &mNetLatency[0], 4);
-            cGameComm_setState_70D8(((char*)this), 10);
+            mNetLatency[0] = cCommSystem_mCommSystem->getLatency(mChannel);
+            asyncWrite(&mNetLatency[0], 4);
+            setState(10);
             break;
         case kGameComm_SendLatencyWait:
-            if (cGameComm_asyncWriteComplete_70D8(((char*)this)) != 0) {
-                cGameComm_setState_70D8(((char*)this), 11);
+            if (asyncWriteComplete() != 0) {
+                setState(11);
             }
             break;
         case kGameComm_RecvLatency:
-            cGameComm_asyncRead_70D8(((char*)this), &mNetLatency[1], 4);
-            cGameComm_setState_70D8(((char*)this), 12);
+            asyncRead(&mNetLatency[1], 4);
+            setState(12);
             break;
         case kGameComm_RecvLatencyWait:
-            if (cGameComm_asyncReadComplete_70D8(((char*)this)) != 0) {
-                cGameComm_setState_70D8(((char*)this), 13);
+            if (asyncReadComplete() != 0) {
+                setState(13);
             }
             break;
         case kGameComm_InitGameActive:
-            cGameComm_setState_70D8(((char*)this), 14);
+            setState(14);
             break;
         case kGameComm_GameActive:
-            cGameComm_checkActive_70D8(((char*)this));
+            checkActive();
             break;
         case kGameComm_GameOver:
             break;
@@ -1776,70 +1747,70 @@ void cGameComm::update()
     } else {
         switch ((unsigned int)mState) {
         case kGameComm_Init:
-            cGameComm_setState_70D8(((char*)this), 3);
+            setState(3);
             break;
         case kGameComm_RecvSettings:
-            cGameComm_asyncRead_70D8(((char*)this), &mServerSettings, 44);
-            cGameComm_setState_70D8(((char*)this), 4);
+            asyncRead(&mServerSettings, 44);
+            setState(4);
             break;
         case kGameComm_RecvSettingsWait:
-            if (cGameComm_asyncReadComplete_70D8(((char*)this)) != 0) {
-                cGameComm_setState_70D8(((char*)this), 1);
+            if (asyncReadComplete() != 0) {
+                setState(1);
             }
             break;
         case kGameComm_SendSettings:
-            cGameComm_asyncWrite_70D8(((char*)this), &mClientBroadBand, 20);
-            cGameComm_setState_70D8(((char*)this), 2);
+            asyncWrite(&mClientBroadBand, 20);
+            setState(2);
             break;
         case kGameComm_SendSettingsWait:
-            if (cGameComm_asyncWriteComplete_70D8(((char*)this)) != 0) {
-                cGameComm_setState_70D8(((char*)this), 7);
+            if (asyncWriteComplete() != 0) {
+                setState(7);
             }
             break;
         case kGameComm_RecvBE:
-            cGameComm_asyncRead_70D8(((char*)this), mBEBuffer, mBEBufferSize);
-            cGameComm_setState_70D8(((char*)this), 8);
+            asyncRead(mBEBuffer, mBEBufferSize);
+            setState(8);
             break;
         case kGameComm_RecvBEWait:
-            if (cGameComm_asyncReadComplete_70D8(((char*)this)) != 0) {
-                cBENetworkInterface_setSyncData_70D8(iface, 0, mBEBuffer);
-                cGameComm_setState_70D8(((char*)this), 5);
+            if (asyncReadComplete() != 0) {
+                iface->setSyncData(0, mBEBuffer);
+                setState(5);
             }
             break;
         case kGameComm_SendBE:
-            cBENetworkInterface_getSyncData_70D8(iface, 1, mBEBuffer);
-            cGameComm_asyncWrite_70D8(((char*)this), mBEBuffer, mBEBufferSize);
-            cGameComm_setState_70D8(((char*)this), 6);
+            iface->getSyncData(1, mBEBuffer);
+            asyncWrite(mBEBuffer, mBEBufferSize);
+            setState(6);
             break;
         case kGameComm_SendBEWait:
-            if (cGameComm_asyncWriteComplete_70D8(((char*)this)) != 0) {
-                cGameComm_setState_70D8(((char*)this), 11);
+            if (asyncWriteComplete() != 0) {
+                setState(11);
             }
             break;
         case kGameComm_RecvLatency:
-            cGameComm_asyncRead_70D8(((char*)this), &mNetLatency[0], 4);
-            cGameComm_setState_70D8(((char*)this), 12);
+            asyncRead(&mNetLatency[0], 4);
+            setState(12);
             break;
         case kGameComm_RecvLatencyWait:
-            if (cGameComm_asyncReadComplete_70D8(((char*)this)) != 0) {
-                cGameComm_setState_70D8(((char*)this), 9);
+            if (asyncReadComplete() != 0) {
+                setState(9);
             }
             break;
         case kGameComm_SendLatency:
-            mNetLatency[1] = cCommSystem_getLatency_70D8(cCommSystem_mCommSystem, mChannel);
-            cGameComm_asyncWrite_70D8(((char*)this), &mNetLatency[1], 4);
-            cGameComm_setState_70D8(((char*)this), 10);
+            mNetLatency[1] = cCommSystem_mCommSystem->getLatency(mChannel);
+            asyncWrite(&mNetLatency[1], 4);
+            setState(10);
             break;
         case kGameComm_SendLatencyWait:
-            if (cGameComm_asyncWriteComplete_70D8(((char*)this)) != 0) {
-                cGameComm_setState_70D8(((char*)this), 13);
+            if (asyncWriteComplete() != 0) {
+                setState(13);
             }
             break;
         case kGameComm_InitGameActive:
-            cGameComm_setState_70D8(((char*)this), 14);
+            setState(14);
             break;
         case kGameComm_GameActive:
-            cGameComm_checkActive_70D8(((char*)this));
+            checkActive();
             break;
         case kGameComm_GameOver:
             break;
@@ -1933,7 +1904,6 @@ void cGameComm::updateTimeout()
 //100%
 INCLUDE_ASM("seg/seg_156860", cGameComm_checkErrors);
 #ifdef SKIP_ASM
-extern "C" int cCommSystem_getError_77C8(cCommSystem* sys, int port) __asm__("cCommSystem_getError");
 extern "C" void cGameComm_displayError(cGameComm* self);
 extern "C" void cGameComm_updateDisplayError(cGameComm* self);
 
@@ -1958,7 +1928,7 @@ bool cGameComm::checkErrors()
         displayError();
         return true;
     }
-    if (cCommSystem_getError_77C8(cCommSystem_mCommSystem, mChannel) != 0) {
+    if (cCommSystem_mCommSystem->getError(mChannel) != 0) {
         setCommError();
         displayError();
         return true;
@@ -2000,8 +1970,6 @@ bool cGameComm::checkErrors()
 //100%
 INCLUDE_ASM("seg/seg_156860", cGameComm_displayError);
 #ifdef SKIP_ASM
-extern "C" void cGameComm_updateDisplayError_78F8(void *) __asm__("cGameComm_updateDisplayError");
-extern "C" void cGameComm_updateMessageDisplay_78F8(void *) __asm__("cGameComm_updateMessageDisplay");
 extern "C" void cVoipMan_disconnect_78F8(int) __asm__("cVoipMan_disconnect");
 extern int VoipMan;
 
@@ -2030,12 +1998,12 @@ void cGameComm::displayError()
         if (VoipMan != 0) {
             cVoipMan_disconnect_78F8(VoipMan);
         }
-        cGameComm_updateMessageDisplay_78F8(((char*)this));
+        updateMessageDisplay();
         mSyncInput = 0;
         mConnected = 0;
         mError = 1;
         mDisplayError = 1;
-        cGameComm_updateDisplayError_78F8(((char*)this));
+        updateDisplayError();
     }
 }
 #endif
@@ -2043,7 +2011,6 @@ void cGameComm::displayError()
 //100%
 INCLUDE_ASM("seg/seg_156860", cGameComm_updateDisplayError);
 #ifdef SKIP_ASM
-extern "C" char *cUIStateStack_getCurrentState_79C8(char *) __asm__("cUIStateStack_getCurrentState");
 extern "C" void cOVStateManager_triggerOverlay_79C8(int) __asm__("cOVStateManager_triggerOverlay");
 extern int cPauseState_Flags;
 extern int cPauseState_StackIdx;
@@ -2063,7 +2030,7 @@ void cGameComm::updateDisplayError()
         char *uiEngine = (char*)SSXApp->Game->UI;
         char *st;
         if (uiEngine != 0 && (uiEngine += 0x18) != 0 &&
-            ((st = cUIStateStack_getCurrentState_79C8(uiEngine), st == 0) || (st[29] & 0x3F) == 5)) {
+            ((st = (char*)((cUIStateStack*)uiEngine)->getCurrentState(), st == 0) || (st[29] & 0x3F) == 5)) {
             int n = mDisplayError - 1;
             mDisplayError = n;
             if (n <= 0) {
@@ -2181,8 +2148,6 @@ INCLUDE_ASM("seg/seg_156860", cGameComm_updateReadQueue);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 
-// PORT: cGameComm_allocPacket takes no arguments; the caller passes the connection anyway.
-tGameCommPacket* cGameComm_allocPacket_7CD8(cGameComm* c) __asm__("cGameComm_allocPacket");
 void operator_delete(int* p);
 
 static inline int queueFull_7CD8(tGameCommQueue* q)
@@ -2205,7 +2170,7 @@ void cGameComm::updateReadQueue()
 {
     while (mError == 0
            && (mPacketCache != 0
-               || (mPacketCache = cGameComm_allocPacket_7CD8(this),
+               || (mPacketCache = (tGameCommPacket*)allocPacket(),
                    cCommSystem_mCommSystem->readPacket(mChannel,
                                           mPacketCache, 0xF0) != 0)
                || (operator_delete((int*)mPacketCache), mPacketCache = 0, 0))) {
@@ -2223,9 +2188,6 @@ void cGameComm::updateReadQueue()
 //100%
 INCLUDE_ASM("seg/seg_156860", cGameComm_updateWriteQueue);
 #ifdef SKIP_ASM
-extern "C" int cCommSystem_writePacket_7DC0(cCommSystem *, int, char *,
-        unsigned short) __asm__("cCommSystem_writePacket");
-extern "C" void cGameComm_freePacket_7DC0(char *, char *) __asm__("cGameComm_freePacket");
 
 /**
  * Sends the packets waiting in the write queue, oldest first, until the channel refuses one.
@@ -2245,10 +2207,9 @@ void cGameComm::updateWriteQueue()
             } else {
                 item = 0;
             }
-            if (cCommSystem_writePacket_7DC0(cCommSystem_mCommSystem, mChannel, (char *)item,
-                    item->mSize) == 0) return;
+            if (cCommSystem_mCommSystem->writePacket(mChannel, item, item->mSize) == 0) return;
             mWriteQueue.mTail = mWriteQueue.mTail + 1;
-            cGameComm_freePacket_7DC0(((char*)this), (char *)item);
+            freePacket((int*)item);
         } while (mWriteQueue.mTail != mWriteQueue.mHead);
     }
 }
@@ -2257,9 +2218,6 @@ void cGameComm::updateWriteQueue()
 //100%
 INCLUDE_ASM("seg/seg_156860", cGameComm_writePacket);
 #ifdef SKIP_ASM
-extern "C" int cCommSystem_writePacket_7E98(cCommSystem* sys, int port, tGameCommPacket* p, int size)
-    __asm__("cCommSystem_writePacket");
-extern "C" tGameCommPacket* cGameComm_allocPacket_7E98(char* self) __asm__("cGameComm_allocPacket");
 extern "C" void MEM_copy_7E98(void* dst, const void* src, int n) __asm__("MEM_copy");
 
 /**
@@ -2285,10 +2243,10 @@ bool cGameComm::writePacket(int type, const void* data, int len)
     pkt.mPlayerID = 0;
     MEM_copy_7E98(pkt.mData, data, len);
     if (mWriteQueue.mTail == mWriteQueue.mHead) {
-        if (cCommSystem_writePacket_7E98(cCommSystem_mCommSystem, mChannel, &pkt, pkt.mSize)) return true;
+        if (cCommSystem_mCommSystem->writePacket(mChannel, &pkt, pkt.mSize)) return true;
     }
     {
-        tGameCommPacket* queuedPacket = cGameComm_allocPacket_7E98(((char*)this));
+        tGameCommPacket* queuedPacket = (tGameCommPacket*)allocPacket();
         MEM_copy_7E98(queuedPacket, &pkt, pkt.mSize);
         mWriteQueue.mQueue[(mWriteQueue.mHead)++ % 32] = queuedPacket;
     }
@@ -2301,9 +2259,7 @@ INCLUDE_ASM("seg/seg_156860", cGameComm_updateCmdQueue);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 // PORT: the unit declares this as (void*, int, int, int); dst is the packet buffer
-extern "C" int cGameComm_readPacket_7F98(void* self, int ch, void* dst, int size) __asm__("cGameComm_readPacket");
 // PORT: defined later in the unit with a struct param; bind a void* view by asm label
-extern "C" void cGameComm_setUnPauseTimer_7F98(void* self) __asm__("cGameComm_setUnPauseTimer");
 
 /**
  * Handles the command packets received from the peer.
@@ -2318,7 +2274,7 @@ extern "C" void cGameComm_setUnPauseTimer_7F98(void* self) __asm__("cGameComm_se
 void cGameComm::updateCmdQueue()
 {
     tGameCmdPacket msg;
-    while (cGameComm_readPacket_7F98(this, 3, &msg, 0xC)) {
+    while (readPacket(3, &msg, 0xC)) {
         switch (msg.Cmd) {
         case 0:
             if (mGameStartGate == 0) {
@@ -2343,7 +2299,7 @@ void cGameComm::updateCmdQueue()
             if (mGameStartGate == 0) {
                 this->armLinkTimeout(1800, 0);
             } else {
-                cGameComm_setUnPauseTimer_7F98(this);
+                setUnPauseTimer();
             }
             break;
         case 3:
@@ -2523,7 +2479,6 @@ void cGameComm::asyncWrite(void* data, int size)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("seg/seg_156860", cGameComm_asyncWriteUpdate);
 #ifdef SKIP_ASM
-extern "C" int cGameComm_writePacket_82A0(void *, int, const void *, int) __asm__("cGameComm_writePacket");
 
 /**
  * Continues a large write: sends the next piece of the pending buffer as a packet of type 2.
@@ -2538,7 +2493,7 @@ void cGameComm::asyncWriteUpdate()
     if (writeData != 0 && mWriteQueue.mTail == mWriteQueue.mHead) {
         int n = mAsyncWriteSize;
         if (n >= 237) n = 236;
-        if (cGameComm_writePacket_82A0(((char*)this), 2, writeData, n) != 0) {
+        if (writePacket(2, writeData, n) != 0) {
             mAsyncWriteData += n;
             int rem = mAsyncWriteSize - n;
             mAsyncWriteSize = rem;
@@ -2632,16 +2587,9 @@ INCLUDE_ASM("seg/seg_156860", cGameComm_syncGame);
 #ifdef SKIP_ASM
 void* operator_new_8448(unsigned int size, const char* tag, int flags, int align) __asm__("operator_new__FUi");
 void cMemMan_free(void* p);
-extern "C" void cBENetworkInterface_preInitBE(void* iface);
-extern "C" void cBENetworkInterface_postInitBE(void* iface);
 extern "C" void cBERules_swap();
-extern "C" void cBENetworkInterface_getSyncData_8448(void* iface, int which, void* buf) __asm__("cBENetworkInterface_getSyncData");
-extern "C" void cBENetworkInterface_setSyncData_8448(void* iface, int which, void* buf) __asm__("cBENetworkInterface_setSyncData");
 extern "C" void MEM_fill_8448(char* p, int c, int n) __asm__("MEM_fill");
 extern "C" char* strncpy(char* dst, const char* src, unsigned int n);
-extern "C" void* cBE_getBE();
-extern "C" int cBENewPlayerInterface_getPlayerCtrlID(void* iface, int a1);
-extern "C" void cBENewPlayerInterface_setPlayerCtrlID(void* iface, int a1, int a2);
 extern "C" void GMsrand(unsigned int seed);
 extern "C" void THREAD_yieldticks(int);
 unsigned int AIrand();
@@ -2665,24 +2613,24 @@ static inline int ggDropped_8448(cGameComm* gameComm) { return gameComm->mError;
 // messages until the sync state (0xE) is reached or the link drops.
 void cGameComm::syncGame()
 {
-    void* iface = cBE_getInterface_Fv(SSXApp->BE, 7);
+    cBENetworkInterface* iface = (cBENetworkInterface*)SSXApp->BE->getInterface(7);
     mBEBuffer = (char*)operator_new_8448((unsigned int)mBEBufferSize, "bebuffer", 0x100, 0);
-    cBENetworkInterface_preInitBE(iface);
+    iface->preInitBE();
     if (cBENetworkInterface_networkOpt.bIsHost != 0) {
         MEM_fill_8448(mServerSettings.mSignature, 0, 0x10);
         strncpy(mServerSettings.mSignature, "NA_R_F004", 0xF);
         mServerSettings.mBroadBand = cCommSystem_mCommSystem->mBroadBand;
-        cBENetworkInterface_getSyncData_8448(iface, 0, mBEBuffer);
-        cBENetworkInterface_setSyncData_8448(iface, 0, mBEBuffer);
+        iface->getSyncData(0, mBEBuffer);
+        iface->setSyncData(0, mBEBuffer);
     } else {
         cBERules_swap();
         MEM_fill_8448(mClientSignature, 0, 0x10);
         strncpy(mClientSignature, "NA_R_F004", 0xF);
         mClientBroadBand = cCommSystem_mCommSystem->mBroadBand;
-        cBENetworkInterface_getSyncData_8448(iface, 1, mBEBuffer);
-        cBENetworkInterface_setSyncData_8448(iface, 1, mBEBuffer);
-        cBEInterface* ui = cBE_getInterface_Fv(cBE_getBE(), 1);
-        cBENewPlayerInterface_setPlayerCtrlID(ui, 1, cBENewPlayerInterface_getPlayerCtrlID(ui, 0));
+        iface->getSyncData(1, mBEBuffer);
+        iface->setSyncData(1, mBEBuffer);
+        cBENewPlayerInterface* ui = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
+        ui->setPlayerCtrlID(1, ui->getPlayerCtrlID(0));
         ui->submit();
     }
     AIgetseed(&mServerSettings);
@@ -2696,7 +2644,7 @@ void cGameComm::syncGame()
     mNumSamples = 3;
     mBEBuffer = 0;
     if (mError == 0) {
-        cBENetworkInterface_postInitBE(iface);
+        iface->postInitBE();
         AIsetseed(&mServerSettings);
         GMsrand(AIrand());
         cBENetworkInterface_networkOpt.fLatency = mLatency;
@@ -2714,7 +2662,6 @@ void cGameComm::syncGame()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("seg/seg_156860", cGameComm_syncWait);
 #ifdef SKIP_ASM
-void* cBE_getInterface_86B0(void*, int) __asm__("cBE_getInterface__Fv");
 extern "C" void cGameComm_writePacket(void *, int, const void *, int);
 extern "C" void THREAD_yieldticks(int);
 /**
@@ -2727,10 +2674,10 @@ extern "C" void THREAD_yieldticks(int);
 void cGameComm::syncWait()
 {
     char buf[12];
-    cBE_getInterface_86B0(SSXApp->BE, 7);
+    SSXApp->BE->getInterface(7);
     if (cBENetworkInterface_networkOpt.bIsHost != 0) {
         buf[0] = 3;
-        cGameComm_writePacket(this, 3, buf, 0xC);
+        writePacket(3, buf, 0xC);
     }
     this->armLinkTimeout(3600, 0);
     while (mSyncWaitComplete == 0 && mError == 0) {
@@ -2740,7 +2687,7 @@ void cGameComm::syncWait()
     mLinkTimeout = 0;
     if (mError == 0 && cBENetworkInterface_networkOpt.bIsHost == 0) {
         buf[0] = 3;
-        cGameComm_writePacket(this, 3, buf, 0xC);
+        writePacket(3, buf, 0xC);
     }
     mLoading = 0;
 }
@@ -2750,7 +2697,6 @@ void cGameComm::syncWait()
 INCLUDE_ASM("seg/seg_156860", cGameComm_sendPauseCmd);
 #ifdef SKIP_ASM
 extern "C" void cGameComm_writePacket(void *, int, const void *, int);
-extern void cGameComm_setUnPauseTimer_8790(void *) __asm__("cGameComm_setUnPauseTimer");
 /**
  * Tells the peer that this machine paused or unpaused, and updates the local pause bookkeeping.
  *
@@ -2786,10 +2732,10 @@ void cGameComm::sendPauseCmd(int pause)
             if (mGameStartGate == 0) {
                 this->armLinkTimeout(1800, 0);
             } else {
-                cGameComm_setUnPauseTimer_8790(this);
+                setUnPauseTimer();
             }
         }
-        cGameComm_writePacket(this, 3, buf, 0xC);
+        writePacket(3, buf, 0xC);
     }
 }
 #endif
@@ -2879,12 +2825,7 @@ void cGameComm::gameStartGate()
 //100%
 INCLUDE_ASM("seg/seg_156860", cGameComm_gameStartRace);
 #ifdef SKIP_ASM
-extern "C" void BuddyMan_createInstance_8988(void) __asm__("BuddyMan_createInstance");
 extern "C" int BuddyMan_isLoggedIn_8988(BuddyMan *) __asm__("BuddyMan_isLoggedIn");
-extern "C" void BuddyMan_reconnect_8988(BuddyMan *) __asm__("BuddyMan_reconnect");
-extern "C" void LobbyMan_disconnect_8988(LobbyMan *) __asm__("LobbyMan_disconnect");
-extern "C" void BuddyMan_setPresence_8988(BuddyMan *, int, int, const char *, const char *, const char *)
-    __asm__("BuddyMan_setPresence");
 
 /**
  * Marks the online race as started and tells the buddy server that this player is racing.
@@ -2897,17 +2838,17 @@ void cGameComm::gameStartRace()
 {
     if (mState < kGameComm_GameOver) {
         if (BuddyMan_mBuddyMan == 0) {
-            BuddyMan_createInstance_8988();
+            BuddyMan::createInstance();
         }
         if (BuddyMan_isLoggedIn_8988(BuddyMan_mBuddyMan) == 0) {
-            BuddyMan_reconnect_8988(BuddyMan_mBuddyMan);
+            BuddyMan_mBuddyMan->reconnect();
         }
         if (BuddyMan_mBuddyMan == 0) {
-            LobbyMan_disconnect_8988(LobbyMan_mLobbyMan);
+            LobbyMan_mLobbyMan->disconnect();
         }
         BuddyMan* buddyMan = BuddyMan_mBuddyMan;
         if (buddyMan != 0) {
-            BuddyMan_setPresence_8988(buddyMan, 1, 9, LobbyMan_mLobbyMan->mOpponent.Str, 0, 0);
+            buddyMan->setPresence(1, 9, LobbyMan_mLobbyMan->mOpponent.Str, 0, 0);
         }
         mRaceStartTime = SSXApp->TimerTick / SSXApp->TimerHz;
         mRaceInProgress = 1;
@@ -2919,7 +2860,6 @@ void cGameComm::gameStartRace()
 //100%
 INCLUDE_ASM("seg/seg_156860", cGameComm_gameEnded);
 #ifdef SKIP_ASM
-extern "C" void cGameComm_setState_8A48(void *, int) __asm__("cGameComm_setState");
 
 /**
  * Ends the online race: stops input sync, enters the game-over state and stamps both end times.
@@ -2934,7 +2874,7 @@ void cGameComm::gameEnded()
     mRaceInProgress = 0;
     mSyncInput = 0;
     if (mState < kGameComm_GameOver) {
-        cGameComm_setState_8A48(this, 0xF);
+        setState(0xF);
     }
     if (mLocalEndTime == 0) {
         mLocalEndTime = (int) ((int) (SSXApp->TimerTick) / (int) (SSXApp->TimerHz));
@@ -2948,15 +2888,8 @@ void cGameComm::gameEnded()
 //100%
 INCLUDE_ASM("seg/seg_156860", cGameComm_gameExit);
 #ifdef SKIP_ASM
-void* cBE_getInterface_8AE0(void*, int) __asm__("cBE_getInterface__Fv");
-extern "C" void BuddyMan_createInstance();
 extern "C" int BuddyMan_isLoggedIn(BuddyMan*);
-extern "C" void BuddyMan_reconnect(BuddyMan*);
-extern "C" void LobbyMan_disconnect(LobbyMan*);
-extern "C" void BuddyMan_setPresence(BuddyMan*, int, int, const char*, const char*, const char*);
 extern "C" void cGameComm_sendExitGame(cGameComm*);
-extern "C" void cBENetworkInterface_copyProfile(void *, int, int);
-extern "C" void* cBE_getBE();
 /**
  * Leaves the online game: resets the buddy presence, tells the peer and ends the game locally.
  *
@@ -2967,24 +2900,24 @@ extern "C" void* cBE_getBE();
 void cGameComm::gameExit()
 {
     if (BuddyMan_mBuddyMan == 0) {
-        BuddyMan_createInstance();
+        BuddyMan::createInstance();
     }
     if (BuddyMan_isLoggedIn(BuddyMan_mBuddyMan) == 0) {
-        BuddyMan_reconnect(BuddyMan_mBuddyMan);
+        BuddyMan_mBuddyMan->reconnect();
     }
     if (BuddyMan_mBuddyMan == 0) {
-        LobbyMan_disconnect(LobbyMan_mLobbyMan);
+        LobbyMan_mLobbyMan->disconnect();
     }
     BuddyMan* buddyMan = BuddyMan_mBuddyMan;
     if (buddyMan != 0) {
-        BuddyMan_setPresence(buddyMan, 1, 0, 0, 0, 0);
+        buddyMan->setPresence(1, 0, 0, 0, 0);
     }
     sendExitGame();
     gameEnded();
-    void *i = cBE_getInterface_8AE0(SSXApp->BE, 7);
+    cBENetworkInterface* i = (cBENetworkInterface*)SSXApp->BE->getInterface(7);
     if (cBENetworkInterface_networkOpt.bIsHost == 0) {
-        cBENetworkInterface_copyProfile(i, 1, 0);
-        cBEInterface *beStat = (cBEInterface*)cBE_getInterface_8AE0(cBE_getBE(), 3);
+        i->copyProfile(1, 0);
+        cBEInterface *beStat = (cBEInterface*)cBE::getBE()->getInterface(3);
         beStat->discard();
     }
 }
@@ -2993,7 +2926,6 @@ void cGameComm::gameExit()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("seg/seg_156860", cGameComm_sendExitGame);
 #ifdef SKIP_ASM
-extern "C" void cGameComm_writePacket_8BC8(void *, int, void *, int) __asm__("cGameComm_writePacket");
 
 /**
  * Tells the peer that this player has left the game: unless there is an error, sends command 5 (a 12-byte packet of
@@ -3007,7 +2939,7 @@ void cGameComm::sendExitGame()
     if (mError == 0) {
         char buf[12];
         buf[0] = 5;
-        cGameComm_writePacket_8BC8(this, 3, buf, 0xC);
+        writePacket(3, buf, 0xC);
     }
 }
 #endif
@@ -3015,7 +2947,6 @@ void cGameComm::sendExitGame()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("seg/seg_156860", cGameComm_sendUnplugCmd);
 #ifdef SKIP_ASM
-extern "C" void cGameComm_writePacket_8C00(void *, int, void *, int) __asm__("cGameComm_writePacket");
 
 /**
  * Sends command 2 to the peer and counts it locally (+0x54).
@@ -3030,7 +2961,7 @@ void cGameComm::sendUnplugCmd()
         char buf[12];
         buf[0] = 2;
         mLocalUnplugCount = mLocalUnplugCount + 1;
-        cGameComm_writePacket_8C00(this, 3, buf, 0xC);
+        writePacket(3, buf, 0xC);
     }
 }
 #endif
@@ -3052,7 +2983,7 @@ extern "C" unsigned int strlen(const char *);
 void cGameComm::sendChat(const char* message)
 {
     if ((mError == 0) && (mConnected != 0)) {
-        cGameComm_writePacket(this, 1, message, strlen(message) + 1);
+        writePacket(1, message, strlen(message) + 1);
     }
 }
 #endif
@@ -3168,7 +3099,6 @@ void cGameComm::updateMessageDisplay()
 //100%
 INCLUDE_ASM("seg/seg_156860", cGameComm_updateSyncPacket);
 #ifdef SKIP_ASM
-extern "C" int cGameComm_writePacket_8F20(void* self, int type, const void* data, int len) __asm__("cGameComm_writePacket");
 
 
 
@@ -3212,7 +3142,7 @@ void cGameComm::updateSyncPacket(int frame, int value)
         msg.AITick = frame;
         msg.CheckSum = value;
         msg.Cmd = 4;
-        cGameComm_writePacket_8F20(((char*)this), 3, &msg, 12);
+        writePacket(3, &msg, 12);
         mCheckSumSent = 1;
     }
     {
@@ -3230,12 +3160,6 @@ void cGameComm::updateSyncPacket(int frame, int value)
 //100%
 INCLUDE_ASM("seg/seg_156860", lobbyman_startRaceConnection);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_9098(void* be, int kind) __asm__("cBE_getInterface__Fv");
-int cBENewPlayerInterface_getPlayerCharID(void*, int) __asm__("cBENewPlayerInterface_getPlayerCharID__FPvi");
-extern "C" void cBENetworkInterface_setOpponentName(void* iface, const char* name);
-extern "C" void cBENetworkInterface_setMyName(void* iface, const char* name);
 extern "C" void cGameConnMan_connect(int a, int b, int c, int d, int e);
 
 /**
@@ -3256,11 +3180,11 @@ extern "C" void lobbyman_startRaceConnection(int peerSession, int ctrlId, int ca
     int peerAddr;
     if (lobbyMan->mIsHost) peerAddr = lobbyMan->mOppoAddr;
     else peerAddr = lobbyMan->mHostAddr;
-    void* pi = cBE_getInterface_9098(cBE_getBE(), 1);
-    cBEInterface* ri = cBE_getInterface_9098(SSXApp->BE, 7);
-    cBENetworkInterface_networkOpt.MyCharacterID = cBENewPlayerInterface_getPlayerCharID(pi, 0);
-    cBENetworkInterface_setOpponentName(ri, LobbyMan_mLobbyMan->mOpponent.Str);
-    cBENetworkInterface_setMyName(ri, LobbyMan_mLobbyMan->mPersona.Str);
+    cBENewPlayerInterface* pi = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
+    cBENetworkInterface* ri = (cBENetworkInterface*)SSXApp->BE->getInterface(7);
+    cBENetworkInterface_networkOpt.MyCharacterID = pi->getPlayerCharID(0);
+    ri->setOpponentName(LobbyMan_mLobbyMan->mOpponent.Str);
+    ri->setMyName(LobbyMan_mLobbyMan->mPersona.Str);
     ri->submit();
     cGameConnMan_connect(peerSession, peerAddr, lobbyMan->mIsHost, ctrlId, cancelFlag);
 }

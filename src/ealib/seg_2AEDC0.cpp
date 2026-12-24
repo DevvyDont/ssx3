@@ -599,7 +599,7 @@ INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_PLAYER_Pause__FPv);
  */
 void* RCMP_AV_PLAYER::Pause()
 {
-    return ((RCMP_AV_PLAYER*)this)->SetSpeed(0);
+    return this->SetSpeed(0);
 }
 #endif
 
@@ -615,7 +615,7 @@ INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_PLAYER_UnPause__FPv);
  */
 void* RCMP_AV_PLAYER::UnPause()
 {
-    return ((RCMP_AV_PLAYER*)this)->SetSpeed(0x1000);
+    return this->SetSpeed(0x1000);
 }
 #endif
 
@@ -1076,11 +1076,6 @@ INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_SUBTITLE_ARRAY_Init);
 #ifdef SKIP_ASM
 extern "C" void* RCMP_AV_SUBTITLE_AV_SUBTITLE(RCMP_AV_SUBTITLE*);
 extern "C" void f03A8_F0C8(void*, int) __asm__("RCMP_AV_SUBTITLE_SetPosX");
-extern "C" void f03B0_F0C8(void*, int) __asm__("RCMP_AV_SUBTITLE_SetPosY");
-extern "C" void f03B8_F0C8(void*, int) __asm__("RCMP_AV_SUBTITLE_SetWidth");
-extern "C" void f03C0_F0C8(void*, int) __asm__("RCMP_AV_SUBTITLE_SetHeight");
-extern "C" void f03C8_F0C8(void*, unsigned int) __asm__("RCMP_AV_SUBTITLE_SetStrID");
-extern "C" void f03D0_F0C8(void*, int) __asm__("RCMP_AV_SUBTITLE_SetFrameNumber");
 // g++ 2.95's array-new block for the subtitles: the element count in a 0x10-byte header, then the elements (the
 // operator delete[] of RCMP_AV_SUBTITLE reads the count back).
 struct RCMP_AV_SUBTITLE_NEWBLOCK {
@@ -1127,14 +1122,14 @@ void RCMP_AV_SUBTITLE_ARRAY::Init(unsigned int count, int posX, int posY, int wi
     mSubTitle = arr;
     mNumberOfSubtitle = count;
     if (count != 0) {
-        f03D0_F0C8(arr, 0);
+        arr->SetFrameNumber(0);
     }
     for (k = 0; k < mNumberOfSubtitle; k++) {
         f03A8_F0C8(&mSubTitle[k], posX);
-        f03B0_F0C8(&mSubTitle[k], posY);
-        f03B8_F0C8(&mSubTitle[k], width);
-        f03C0_F0C8(&mSubTitle[k], height);
-        f03C8_F0C8(&mSubTitle[k], k);
+        mSubTitle[k].SetPosY(posY);
+        mSubTitle[k].SetWidth(width);
+        mSubTitle[k].SetHeight(height);
+        mSubTitle[k].SetStrID(k);
     }
 }
 #endif

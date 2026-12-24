@@ -122,8 +122,6 @@ struct sHit_0778 {
     tWPData* data;
 };
 
-// PORT: cWorldPainterQuery_lookupRegion takes (self, list); this caller also passes the query point in $f12/$f13.
-extern "C" sHit_0778* cWorldPainterQuery_lookupRegion_q(void* self, void* list, float x, float z) __asm__("cWorldPainterQuery_lookupRegion");
 
 struct sLayer_0778 {
     char pad_0x0[0x4];
@@ -189,7 +187,7 @@ const tWPInGameData* cWorldPainterQuery::queryPosition(float x, float z, float b
             }
             break;
         }
-        sHit_0778* hit = cWorldPainterQuery_lookupRegion_q(this, cell, m_x, m_y);
+        sHit_0778* hit = (sHit_0778*)lookupRegion((cWorldPainterLayer*)cell, m_x, m_y);
         if (hit == 0) {
             break;
         }

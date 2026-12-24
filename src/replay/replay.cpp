@@ -19,6 +19,16 @@
 #include "object/animteeternode.h"
 #include "object/meshanimnode.h"
 #include "pc_hook.h"
+#include "ai/focusbox.h"
+#include "be/be.h"
+#include "main/crowdman2d.h"
+#include "main/crowdman3d.h"
+#include "main/gameviewman.h"
+#include "object/bucketman.h"
+#include "object/multiparticle.h"
+#include "replay/replaycache.h"
+#include "worldpainter/worldpainterman.h"
+#include "wscript/wscriptman.h"
 
 //100%
 INCLUDE_ASM("replay/replay", cReplay_restoreFrame);
@@ -27,22 +37,9 @@ class cStreamRB;
 class cStreamRDB;
 struct cReplayFramePtr;
 extern "C" void cBucketMan_mergeBucket(void* mgr, int bucket);
-extern "C" void cBucketMan_purgeBucket(void* mgr, int bucket);
-extern "C" void cWorld_resetMap(void* world);
-void cReplayFramePtr_readRewind(cReplayFramePtr* p) __asm__("cReplayFramePtr_readRewind__FP15cReplayFramePtr");
 void AIsetseed(void* buf);
-void cWorldPainterMan_reset_0() __asm__("cWorldPainterMan_reset__FPv");
-extern "C" void* cBE_getBE();
-extern "C" void cBE_readFromReplayFrame(void* be, void* stream);
-extern "C" void cWScriptMan_readFromReplayFrame(void* self, void* stream);
-extern "C" void cCrowdMan2d_readFromReplayFrame(void* self, void* stream);
-extern "C" void cCrowdMan3d_readFromReplayFrame(void* self, void* stream);
-extern "C" void cMultiParticleMan_readFromReplayFrame(void* self, void* stream);
 extern "C" void cReplay_restoreDeadBucket(cReplay* self, cBxReplayFrame* stream);
-extern "C" void cFocusMan_readFromReplayFrame(void* self, void* stream);
 extern "C" void cReplay_applyBucket(cReplay* self, int a);
-extern "C" void cAI_updateOverlapList(void* self);
-extern "C" void cGameViewMan_updateAll(void* self);
 extern char gBucketMan;
 extern void* cWScriptMan_TheWScriptMan;
 extern void* TheCrowdMan2d;
@@ -62,12 +59,12 @@ extern int cSortObjNode_ObjNodeNoSortIndex;
  */
 void cReplay::restoreFrame(cBxReplayFrame* stream)
 {
-    void* bm = &gBucketMan;
-    cBucketMan_mergeBucket(bm, 1);
-    cBucketMan_purgeBucket(bm, 1);
-    cBucketMan_purgeBucket(bm, 8);
-    cWorld_resetMap(cWorld_m_pTheWorld);
-    cReplayFramePtr_readRewind((cReplayFramePtr*)stream);
+    cBucketMan* bm = (cBucketMan*)(&gBucketMan);
+    bm->mergeBucket(1);
+    bm->purgeBucket(1);
+    bm->purgeBucket(8);
+    cWorld_m_pTheWorld->resetMap();
+    ((cReplayFramePtr*)stream)->readRewind();
     char buf[0x18];
     stream->read((char*)buf, 0x18);
     AIsetseed(buf);
@@ -77,21 +74,21 @@ void cReplay::restoreFrame(cBxReplayFrame* stream)
     cSortObjNode_ObjNodeSortIndex = savedValue;
     stream->read((char*)&savedValue, 4);
     cSortObjNode_ObjNodeNoSortIndex = savedValue;
-    cWorldPainterMan_reset_0();
-    cBE_readFromReplayFrame(cBE_getBE(), stream);
+    cWorldPainterMan::reset();
+    cBE::getBE()->readFromReplayFrame(stream);
     SSXApp->Game->readFromReplayFrame(stream);
     SSXApp->Game->AI->readFromReplayFrame(stream);
     cAvalanche::readFromReplayFrame(stream);
-    cWScriptMan_readFromReplayFrame(cWScriptMan_TheWScriptMan, stream);
-    cCrowdMan2d_readFromReplayFrame(TheCrowdMan2d, stream);
-    cCrowdMan3d_readFromReplayFrame(TheCrowdMan3d, stream);
-    cMultiParticleMan_readFromReplayFrame(cMultiParticleMan_TheMultiParticleMan, stream);
+    ((cWScriptMan*)cWScriptMan_TheWScriptMan)->readFromReplayFrame(stream);
+    ((cCrowdMan2d*)TheCrowdMan2d)->readFromReplayFrame(stream);
+    ((cCrowdMan3d*)TheCrowdMan3d)->readFromReplayFrame(stream);
+    ((cMultiParticleMan*)cMultiParticleMan_TheMultiParticleMan)->readFromReplayFrame(stream);
     restoreBucket(1, stream);
     restoreDeadBucket(stream);
-    cFocusMan_readFromReplayFrame(SSXApp->Game->AI->FocusMan, stream);
+    SSXApp->Game->AI->FocusMan->readFromReplayFrame(stream);
     applyBucket(1);
-    cAI_updateOverlapList(SSXApp->Game->AI);
-    cGameViewMan_updateAll(SSXApp->Game->ViewMan);
+    SSXApp->Game->AI->updateOverlapList();
+    SSXApp->Game->ViewMan->updateAll();
 }
 #endif
 
@@ -137,7 +134,6 @@ INCLUDE_ASM("replay/replay", cReplay_applyBucket);
 #ifdef SKIP_ASM
 struct cBucketMan;
 void* cBucketMan_first(cBucketMan* self, int index) __asm__("cBucketMan_first__FP10cBucketMani");
-void* cBucketMan_next(cBucketMan* self, void* node, int index) __asm__("cBucketMan_next__FP10cBucketManPvi");
 /**
  * Calls slot 3 (cMoveNode_apply for move nodes) on every node in one bucket of the global bucket manager.
  *
@@ -150,7 +146,7 @@ void cReplay::applyBucket(int bucket)
     cBucketMan* bm = (cBucketMan*)&gBucketMan;
     while (((void*)node) != 0) {
         node->apply();
-        node = (cObjNode*)cBucketMan_next(bm, node, bucket);
+        node = (cObjNode*)bm->next(node, bucket);
     }
 }
 #endif
@@ -161,7 +157,6 @@ INCLUDE_ASM("replay/replay", cReplay_restoreObject);
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" void* cMemMan_alloc(unsigned int size, const char* tag, int flags, int d);
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern "C" int cReplayFramePtr_peekObjNodeType(void* stream);
 extern "C" void* cDebounceNode_cDebounceNode_RO(void* self, int bucket, void* stream)
     __asm__("cDebounceNode_cDebounceNode");
 extern "C" void* cFlexBridgeNode_cFlexBridgeNode1_RO(void* self, int bucket, void* stream)
@@ -202,7 +197,7 @@ extern "C" cDeadFadeNode* cDeadFadeNode_cDeadFadeNode1_RO(void* self, int bucket
 // Recreates a replay object of the recorded type and links it into the bucket.
 void cReplay::restoreObject(int bucket, cBxReplayFrame* stream)
 {
-    switch (cReplayFramePtr_peekObjNodeType(stream)) {
+    switch (((cReplayFramePtr*)stream)->peekObjNodeType()) {
     case ATYPE_DEBOUNCE:
         cDebounceNode_cDebounceNode_RO(cMemMan_alloc(52, "Debounce", 0x20000000, 0), bucket, stream);
         break;
@@ -416,7 +411,6 @@ void* cReplay::findPrevFrame(int tick)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("replay/replay", cReplay_rewindFrame);
 #ifdef SKIP_ASM
-extern "C" int cReplayCache_moveTo(void* stream, unsigned int pos);
 
 
 /**
@@ -434,7 +428,7 @@ void cReplay::rewindFrame()
     self->PlaybackTick = *(int*)((char*)frame + 0x30);
     for (i = 0; i < 2; i++) {
         if (self->InputCache[i] != 0) {
-            cReplayCache_moveTo(self->InputCache[i], self->PlaybackTick);
+            self->InputCache[i]->moveTo(self->PlaybackTick);
         }
     }
     PC_HOOK(replay_caches_move, self); // PC: the online humans' own caches too (pc/net/race.cpp)

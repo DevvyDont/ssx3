@@ -25,25 +25,24 @@
 #include "render/ps2graphicsman.h"
 #include "main/ssxapp.h"
 #include "ui/uiinput.h"
+#include "animation/rideranimbase.h"
+#include "be/be.h"
+#include "be/beintbolt.h"
+#include "be/beintecon.h"
+#include "be/beintplayer.h"
+#include "fe/fecustom.h"
+#include "ui/uiscreen.h"
 
 //100%
 INCLUDE_ASM("fe/festatecharequipdetail", cFEStateCharEquip_cFEStateCharEquip);
 #ifdef SKIP_ASM
 extern "C" void* cUIState_cUIState(void* self);
-extern "C" unsigned char cFECustom_getPlayerCtrlMask(void* self, signed char a1);
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface(void* be, int kind) __asm__("cBE_getInterface__Fv");
-int cBENewPlayerInterface_getPlayerCharID(void* self, int index) __asm__("cBENewPlayerInterface_getPlayerCharID__FPvi");
 int cBELibrary_getRiderIndex(int index);
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void MEM_fill(void* dst, unsigned int value, int size);
 extern "C" int cUITextureBank_getElementByHashname(void* list, int hash);
-extern "C" void cFERiderManager_setHumanCharacter(void* mgr, int idx, int ch, int a3);
-extern "C" int cBEEconInterface_getMoney(void* iface, int idx, int ch);
-extern "C" void cBEBoltInterface_storeVisibleFlags(void* self, int a1, int a2);
-extern "C" int cBEBoltInterface_getUsedEquipPoints(void* self, int a1, int a2);
-extern "C" char* cBEBoltInterface_getBigIconFileName(void* iface, int rider);
-extern "C" int cBENewPlayerInterface_getLastHub(void* iface, int a1);
 extern "C" void cFEStateCharEquip_buildItemList(void* self, int id);
 extern "C" int cFEBoltFileManager_requestFile(void* self, int bank, void* name, int a3, int a4, int a5);
 extern const int kBolt_None_c __asm__("kBolt_None");
@@ -89,9 +88,9 @@ extern "C" void* cFEStateCharEquip_cFEStateCharEquip(cFEStateCharEquip* mem, cUI
     self->mBoardPos.w = 1.0f;
     self->mHashName = 0xE;
     self->mUserNum = team;
-    self->mCtrlBits = cFECustom_getPlayerCtrlMask(self->mpEngine->mpCustom, team);
-    void* player = cBE_getInterface(cBE_getBE(), 1);
-    self->mCharID = cBENewPlayerInterface_getPlayerCharID(player, self->mUserNum);
+    self->mCtrlBits = ((cFECustom*)self->mpEngine->mpCustom)->getPlayerCtrlMask(team);
+    cBENewPlayerInterface* player = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
+    self->mCharID = player->getPlayerCharID(self->mUserNum);
     if (inStore != 0) {
         self->mEquipMode = cFEStateCharEquip::kEquipModeStore;
     } else {
@@ -148,14 +147,15 @@ extern "C" void* cFEStateCharEquip_cFEStateCharEquip(cFEStateCharEquip* mem, cUI
         self->mpEmptyBoxElem = Find_8DB8(mgr, GetHashValue32("empty box"));
     }
     self->mpPlusElem = 0;
-    cFERiderManager_setHumanCharacter(&SSXApp->RealFE->mRiderManager, self->mUserNum, self->mCharID, 1);
-    self->mMoneyAvailable = cBEEconInterface_getMoney(cBE_getInterface(cBE_getBE(), 11), self->mUserNum, self->mCharID);
-    void* shop = cBE_getInterface(cBE_getBE(), 9);
-    cBEBoltInterface_storeVisibleFlags(shop, self->mUserNum, self->mCharID);
-    self->mCurrentPolyCount = cBEBoltInterface_getUsedEquipPoints(shop, self->mUserNum, self->mCharID);
+    SSXApp->RealFE->mRiderManager.setHumanCharacter(self->mUserNum, self->mCharID, 1);
+    self->mMoneyAvailable = ((cBEEconInterface*)cBE::getBE()->getInterface(11))->getMoney(
+            self->mUserNum, self->mCharID);
+    cBEBoltInterface* shop = (cBEBoltInterface*)cBE::getBE()->getInterface(9);
+    shop->storeVisibleFlags(self->mUserNum, self->mCharID);
+    self->mCurrentPolyCount = shop->getUsedEquipPoints(self->mUserNum, self->mCharID);
     self->mCanSwitchMode = canSwitchMode;
     if (inStore != 0 || canSwitchMode != 0) {
-        switch (cBENewPlayerInterface_getLastHub(player, cBELibrary_getRiderIndex(self->mUserNum))) {
+        switch (player->getLastHub(cBELibrary_getRiderIndex(self->mUserNum))) {
         case kLOCATION_HUB_A:
             self->mStoreNum = 1;
             break;
@@ -179,7 +179,7 @@ extern "C" void* cFEStateCharEquip_cFEStateCharEquip(cFEStateCharEquip* mem, cUI
         self->mStoreNum = -1;
     }
     cFEStateCharEquip_buildItemList(self, kBolt_None_c);
-    char* name = cBEBoltInterface_getBigIconFileName(shop, self->mCharID);
+    char* name = shop->getBigIconFileName(self->mCharID);
     self->mIconsFileIndex =
         cFEBoltFileManager_requestFile(SSXApp->RealFE->mBoltFileManager, self->mCharID, name, 9, 1, 0);
     return self;
@@ -215,9 +215,9 @@ cFEStateCharEquip::cFEStateCharEquip(cUIEngine* owner, signed char team, int inS
     mBoardPos.w = 1.0f;
     mHashName = 0xE;
     mUserNum = team;
-    mCtrlBits = cFECustom_getPlayerCtrlMask(mpEngine->mpCustom, team);
-    void* player = cBE_getInterface(cBE_getBE(), 1);
-    mCharID = cBENewPlayerInterface_getPlayerCharID(player, mUserNum);
+    mCtrlBits = ((cFECustom*)mpEngine->mpCustom)->getPlayerCtrlMask(team);
+    cBENewPlayerInterface* player = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
+    mCharID = player->getPlayerCharID(mUserNum);
     if (inStore != 0) {
         mEquipMode = kEquipModeStore;
     } else {
@@ -262,14 +262,14 @@ cFEStateCharEquip::cFEStateCharEquip(cUIEngine* owner, signed char team, int inS
     mpCheckMarkElem = Find_8DB8(mpEngine, GetHashValue32("checkbox"));
     mpEmptyBoxElem = Find_8DB8(mpEngine, GetHashValue32("empty box"));
     mpPlusElem = 0;
-    cFERiderManager_setHumanCharacter(&SSXApp->RealFE->mRiderManager, mUserNum, mCharID, 1);
-    mMoneyAvailable = cBEEconInterface_getMoney(cBE_getInterface(cBE_getBE(), 11), mUserNum, mCharID);
-    void* shop = cBE_getInterface(cBE_getBE(), 9);
-    cBEBoltInterface_storeVisibleFlags(shop, mUserNum, mCharID);
-    mCurrentPolyCount = cBEBoltInterface_getUsedEquipPoints(shop, mUserNum, mCharID);
+    SSXApp->RealFE->mRiderManager.setHumanCharacter(mUserNum, mCharID, 1);
+    mMoneyAvailable = ((cBEEconInterface*)cBE::getBE()->getInterface(11))->getMoney(mUserNum, mCharID);
+    cBEBoltInterface* shop = (cBEBoltInterface*)cBE::getBE()->getInterface(9);
+    shop->storeVisibleFlags(mUserNum, mCharID);
+    mCurrentPolyCount = shop->getUsedEquipPoints(mUserNum, mCharID);
     mCanSwitchMode = canSwitchMode;
     if (inStore != 0 || canSwitchMode != 0) {
-        switch (cBENewPlayerInterface_getLastHub(player, cBELibrary_getRiderIndex(mUserNum))) {
+        switch (player->getLastHub(cBELibrary_getRiderIndex(mUserNum))) {
         case kLOCATION_HUB_A:
             mStoreNum = 1;
             break;
@@ -293,7 +293,7 @@ cFEStateCharEquip::cFEStateCharEquip(cUIEngine* owner, signed char team, int inS
         mStoreNum = -1;
     }
     cFEStateCharEquip_buildItemList(this, kBolt_None_c);
-    char* name = cBEBoltInterface_getBigIconFileName(shop, mCharID);
+    char* name = shop->getBigIconFileName(mCharID);
     mIconsFileIndex =
         cFEBoltFileManager_requestFile(SSXApp->RealFE->mBoltFileManager, mCharID, name, 9, 1, 0);
 }
@@ -359,14 +359,9 @@ cFEStateCharEquip::~cFEStateCharEquip()
 INCLUDE_ASM("fe/festatecharequipdetail", cFEStateCharEquip_onCreateScreen);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
-extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern "C" cFERider* cFERiderManager_getHuman1(void* self, int a1);
-extern "C" void cRiderAnimBase_reset(void* self);
-extern "C" void cRiderAnimBase_play(void* self, int anim, int flags, float blend);
 extern "C" void cFEStateCharEquip_update3DPositions(cFEStateCharEquip* self);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern "C" void cSSXAudio_SetFrontEndMusicMode(void* self, int a1);
 
 /**
  * Opens the equip-gear screen ("12equ_char") and poses the user's FE rider for it.
@@ -378,27 +373,27 @@ extern "C" void cSSXAudio_SetFrontEndMusicMode(void* self, int a1);
  */
 void cFEStateCharEquip::onCreateScreen()
 {
-    void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("12equ_char"), 0);
+    cUIEngine* engine = mpEngine;
+    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("12equ_char"), 0);
     if (screen != 0) {
-        cUIScreen_playFrame(screen, 0, 0);
+        screen->playFrame(0, 0);
     }
-    cFERider* feRider = cFERiderManager_getHuman1(&SSXApp->RealFE->mRiderManager, mUserNum);
+    cFERider* feRider = SSXApp->RealFE->mRiderManager.getHuman1(mUserNum);
     feRider->mDrawLayer = 17;
     feRider->mAnimateBoard = 0;
     int ok = *(unsigned int*)feRider < 10 && feRider->mDoneLoadingTextures != 0 && feRider->mCompiledModel != 0;
     if (ok) {
         void* anim = feRider->mpRiderAnim;
         if (anim != 0) {
-            cRiderAnimBase_reset(anim);
-            cRiderAnimBase_play(anim, 434, 0, -1.0f);
+            ((cRiderAnimBase*)anim)->reset();
+            ((cRiderAnimBase*)anim)->play(434, 0, -1.0f);
         }
     }
     mZoom = 0.0f;
     mPlayerRotation = 0.0f;
     mPan = -1.0f;
     update3DPositions();
-    cSSXAudio_SetFrontEndMusicMode(cAudioInterface_bxAudio(), 2);
+    cAudioInterface_bxAudio()->SetFrontEndMusicMode(2);
 }
 #endif
 
@@ -416,7 +411,7 @@ void cFEStateCharEquip::onDestroyScreen()
 {
     cFE* mgr = SSXApp->RealFE;
     if (((char*)mgr) != 0) {
-        cFERider* feRider = cFERiderManager_getHuman1(&mgr->mRiderManager, mUserNum);
+        cFERider* feRider = mgr->mRiderManager.getHuman1(mUserNum);
         *(unsigned int*)&feRider->mDrawLayer = 0xFFFFFFFF;
     }
     // retail calls cUIState::onDestroyScreen directly (not virtually)
@@ -472,7 +467,7 @@ extern "C" void cFERider_setVisible(cFERider* rider, int a1);
  */
 void cFEStateCharEquip::onLoseFocus(cUIState*)
 {
-    cFERiderManager_getHuman1(&SSXApp->RealFE->mRiderManager, mUserNum)->setVisible(0);
+    SSXApp->RealFE->mRiderManager.getHuman1(mUserNum)->setVisible(0);
 }
 #endif
 
@@ -669,8 +664,6 @@ void cFEStateCharEquip::onPopupEvent(cUIState* widget, unsigned int msg)
 INCLUDE_ASM("fe/festatecharequipdetail", cFEStateCharEquip_onUpdate);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-extern "C" void cUIState_onUpdate(void* self);
 extern "C" bool cFEBoltFileManager_isFileLoaded(cFEBoltFileManager* self, int a1, int a2);
 extern "C" void cFEStateCharEquip_updatePreview(cFEStateCharEquip* self);
 extern "C" void cFEStateCharEquip_updatePreviewLoad(cFEStateCharEquip* self);
@@ -687,17 +680,17 @@ extern "C" cFERider* cFERiderManager_getHuman1(void* self, int a1);
  */
 void cFEStateCharEquip::onUpdate()
 {
-    cUIState_onUpdate(this);
+    cUIState::onUpdate();
     if (mIconsLoaded == 0
         && ((cFEBoltFileManager*)SSXApp->RealFE->mBoltFileManager)->isFileLoaded(mCharID,
                          mIconsFileIndex)) {
         mIconsLoaded = 1;
         this->updatePreview();
     }
-    void* screen = mScreens.first();
-    cUIThing* obj = cUIScreen_getObjectByHashName(screen, GetHashValue32("loading text"));
+    cUIScreen* screen = (cUIScreen*)mScreens.first();
+    cUIThing* obj = screen->getObjectByHashName(GetHashValue32("loading text"));
     if (obj != 0) {
-        cFERider* feRider = cFERiderManager_getHuman1(&SSXApp->RealFE->mRiderManager, mUserNum);
+        cFERider* feRider = SSXApp->RealFE->mRiderManager.getHuman1(mUserNum);
         int on = 0;
         int mode1 = mEquipMode == cFEStateCharEquip::kEquipModeStore;
         if (mode1) {
@@ -776,7 +769,6 @@ extern "C" void cFEStateCharEquip_startLargePreviewLoad(cFEStateCharEquip* self,
 extern "C" void cFEStateCharEquip_updateCharacterModel(cFEStateCharEquip* self);
 extern "C" bool cFEStateCharEquip_toggleSelectedItem(cFEStateCharEquip* self);
 extern "C" void cFEStateCharEquip_openBuyPopup(cFEStateCharEquip* self, tBEBoltDef* item);
-extern "C" int cBEBoltInterface_getUsedEquipPoints(void* self, int a1, int a2);
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" cFERider* cFERiderManager_getHuman1(void* self, int a1);
@@ -837,12 +829,12 @@ void cFEStateCharEquip::onWidgetEvent(cUIThing* w, unsigned int ev)
             this->openBuyPopup(item);
             return;
         }
-        void* iface = cBE_getInterface(cBE_getBE(), 9);
+        cBEBoltInterface* iface = (cBEBoltInterface*)cBE::getBE()->getInterface(9);
         if (cFEStateCharEquip_polyLimit < mRowPoints[w->mMiscData] + mCurrentPolyCount)
             return;
         if (!this->toggleSelectedItem())
             return;
-        mCurrentPolyCount = cBEBoltInterface_getUsedEquipPoints(iface, mUserNum, mCharID);
+        mCurrentPolyCount = iface->getUsedEquipPoints(mUserNum, mCharID);
         this->redrawRows(0, 1);
         updatePolyBar();
         updatePolyEquipPreviewBar(mRowPoints[w->mMiscData]);
@@ -857,7 +849,7 @@ void cFEStateCharEquip::onWidgetEvent(cUIThing* w, unsigned int ev)
             cFEStateCharEquip_buildItemList(this, mCategoryStack[mCurrentStackPos - 1]);
             this->redrawRows(1, 1);
         } else {
-            cFERider* feRider = cFERiderManager_getHuman1(&SSXApp->RealFE->mRiderManager, mUserNum);
+            cFERider* feRider = SSXApp->RealFE->mRiderManager.getHuman1(mUserNum);
             feRider->mSelected = 0;
             feRider->mCustomized = 1;
             cUIState* prevState = mpEngine->mpCustom->getPrevState(this, 0);
@@ -1061,7 +1053,7 @@ void cFEStateCharEquip::initInventoryPreview()
     if (((char*)widget) != 0) {
         widget->setVisible(1);
     }
-    cFERiderManager_getHuman1(&SSXApp->RealFE->mRiderManager, mUserNum)->setVisible(1);
+    SSXApp->RealFE->mRiderManager.getHuman1(mUserNum)->setVisible(1);
     mCameraState = 1;
 }
 #endif
@@ -1091,7 +1083,7 @@ void cFEStateCharEquip::initStorePreview()
     if (((char*)widget) != 0) {
         widget->setVisible(0);
     }
-    cFERiderManager_getHuman1(&SSXApp->RealFE->mRiderManager, mUserNum)->setVisible(0);
+    SSXApp->RealFE->mRiderManager.getHuman1(mUserNum)->setVisible(0);
     widget = (cUIThing*)mpMoneyGroup;
     if (((char*)widget) != 0) {
         widget->setVisible(1);
@@ -1169,9 +1161,6 @@ void cFEStateCharEquip::cancelLargePreviewLoad()
 INCLUDE_ASM("fe/festatecharequipdetail", cFEStateCharEquip_startLargePreviewLoad);
 #ifdef SKIP_ASM
 extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" char* cBEBoltInterface_getBigIconFileName(void* iface, int rider);
 extern "C" char* strrchr(const char* s, int c);
 extern "C" char* strncpy(char* dst, const char* src, int n);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
@@ -1208,7 +1197,7 @@ void cFEStateCharEquip::startLargePreviewLoad(int flag)
     else
         mLargePreviewDelay = 1;
     char* buf = mLargePreviewFileName;
-    char* fileName = cBEBoltInterface_getBigIconFileName(cBE_getInterface_Fv(cBE_getBE(), 9), mCharID);
+    char* fileName = ((cBEBoltInterface*)cBE::getBE()->getInterface(9))->getBigIconFileName(mCharID);
     char* dot = strrchr(fileName, '.');
     int len = dot - fileName - 1;
     strncpy(buf, fileName, len);
@@ -1270,7 +1259,6 @@ void cFEStateCharEquip::updatePreviewLoad()
 //100%
 INCLUDE_ASM("fe/festatecharequipdetail", cFEStateCharEquip_cancelPreviewLoad);
 #ifdef SKIP_ASM
-extern "C" void cFERider_releasePartTextures(void* a0, int a1);
 
 /**
  * Cancels the user's front-end rider's texture loads (cFERider_releasePartTextures with no item list) when the front end exists.
@@ -1281,7 +1269,7 @@ void cFEStateCharEquip::cancelPreviewLoad()
 {
     cFE* mgr = SSXApp->RealFE;
     if (((char*)mgr) != 0) {
-        cFERider_releasePartTextures(cFERiderManager_getHuman1(&mgr->mRiderManager, mUserNum), 0);
+        mgr->mRiderManager.getHuman1(mUserNum)->releasePartTextures(0);
     }
 }
 #endif
@@ -1354,7 +1342,8 @@ void cFEStateCharEquip::updateHelpText()
         else
             setText_A798(this, "kT_129HELPSaveCashItem");
     } else {
-        cBECharProfileDB* db = (cBECharProfileDB*)cBEBoltInterface_getCharProfile(cBE_getInterface(cBE_getBE(), 9), mUserNum, mCharID);
+        cBECharProfileDB* db = (cBECharProfileDB*)((cBEBoltInterface*)cBE::getBE()->getInterface(
+                9))->getCharProfile(mUserNum, mCharID);
         tBEProfileBolt* equipEntry = getEntry_A798(db, item->id);
         int idx = sel - mpMenu->mScrollItemOffset;
         if (cFEStateCharEquip_polyLimit >= mCurrentPolyCount + mRowPoints[idx]) {
@@ -1490,10 +1479,7 @@ INCLUDE_ASM("fe/festatecharequipdetail", cFEStateCharEquip_updateCharacterModel)
 #ifdef SKIP_ASM
 extern "C" cFERider* cFERiderManager_getHuman1(void* self, int a1);
 extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void* cBEBoltInterface_getCharProfile(void* self, int a1, int a2);
-extern "C" void cFERider_loadTextures(void* rider, void* item, int a2, int a3);
 
 /**
  * Requeues the user's front-end rider's textures for the character's current items (cFERider_loadTextures with 0, 1).
@@ -1502,8 +1488,10 @@ extern "C" void cFERider_loadTextures(void* rider, void* item, int a2, int a3);
  */
 void cFEStateCharEquip::updateCharacterModel()
 {
-    void* rider = cFERiderManager_getHuman1(&SSXApp->RealFE->mRiderManager, mUserNum);
-    cFERider_loadTextures(rider, cBEBoltInterface_getCharProfile(cBE_getInterface_Fv(cBE_getBE(), 9), mUserNum, mCharID), 0, 1);
+    cFERider* rider = SSXApp->RealFE->mRiderManager.getHuman1(mUserNum);
+    rider->loadTextures(
+            (cBECharProfileDB*)((cBEBoltInterface*)cBE::getBE()->getInterface(9))->getCharProfile(mUserNum, mCharID),
+                        0, 1);
 }
 #endif
 
@@ -1514,8 +1502,6 @@ extern "C" int cFEStateCharEquip_drawInventoryRows(cFEStateCharEquip* self);
 extern "C" int cFEStateCharEquip_drawStoreRows(cFEStateCharEquip* self);
 extern "C" void cFEStateCharEquip_drawInventoryRow(cFEStateCharEquip* self, int idx);
 extern "C" void cFEStateCharEquip_drawStoreRow(cFEStateCharEquip* self, int idx);
-extern "C" void* cUIText_getUnicodeString(void* item);
-extern "C" void cUIText_setUnicodeString(void* item, void* value);
 
 static inline int isMode1_19AD18(cFEStateCharEquip* self)
 {
@@ -1526,7 +1512,7 @@ static inline void copyRow_19AD18(cFEStateCharEquip* self, int dst, int src)
 {
     cUIThing* o = self->mpBoltNameWidgets[dst];
     o->setColour(self->mpBoltNameWidgets[src]->mColour);
-    cUIText_setUnicodeString(self->mpBoltNameWidgets[dst], cUIText_getUnicodeString(self->mpBoltNameWidgets[src]));
+    self->mpBoltNameWidgets[dst]->setUnicodeString(self->mpBoltNameWidgets[src]->getUnicodeString());
     o = self->mpBoltCheckWidgets[dst];
     o->setVisible(self->mpBoltCheckWidgets[src]->mAttr.isVisible());
 }
@@ -1953,8 +1939,6 @@ INCLUDE_ASM("fe/festatecharequipdetail", cFEStateCharEquip_redrawRows);
 #ifdef SKIP_ASM
 struct cUIText;
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void cUIMenu_setSelectedByIndex(void* menu, unsigned char idx);
-extern "C" void cUIMenu_setScrollableMenu(void* menu, int n);
 extern char kColourEnabled[];
 
 static inline int isMode1_B618(cFEStateCharEquip* self)
@@ -1985,9 +1969,9 @@ void cFEStateCharEquip::redrawRows(int reset, int select)
     }
     if (reset) {
         if (mNumItems == 0)
-            cUIMenu_setScrollableMenu(mpMenu, 1);
+            mpMenu->setScrollableMenu(1);
         else
-            cUIMenu_setScrollableMenu(mpMenu, (unsigned char)mNumItems);
+            mpMenu->setScrollableMenu((unsigned char)mNumItems);
     }
     int n;
     if (isMode1_B618(this))
@@ -2015,7 +1999,7 @@ void cFEStateCharEquip::redrawRows(int reset, int select)
         visibleRow = 0;
     if (select) {
         cUIMenu* scrollList = mpMenu;
-        cUIMenu_setSelectedByIndex(scrollList, scrollList->mScrollItemOffset + visibleRow);
+        scrollList->setSelectedByIndex(scrollList->mScrollItemOffset + visibleRow);
     }
 }
 #endif
@@ -2023,10 +2007,7 @@ void cFEStateCharEquip::redrawRows(int reset, int select)
 //100%
 INCLUDE_ASM("fe/festatecharequipdetail", cFEStateCharEquip_drawInventoryRow);
 #ifdef SKIP_ASM
-extern "C" int cBEBoltInterface_trySetBoltVisible(void* self, int a1, int a2, int id, int locked);
 extern "C" void* MEM_copy(void* dst, void* src, int n);
-extern "C" void cBEBoltInterface_restoreBolts(void* self, int a1, int a2, void* src);
-extern "C" int cBEBoltInterface_getUsedEquipPoints(void* self, int a1, int a2);
 
 static inline tBEProfileBolt* getEntry_19B7E0(cBECharProfileDB* p, int idx)
 {
@@ -2064,20 +2045,20 @@ void cFEStateCharEquip::drawInventoryRow(int i)
     if (item->flags & 0x20) {
         col = mpPlusElem;
     } else {
-        void* iface = cBE_getInterface(cBE_getBE(), 9);
-        cBECharProfileDB* prof = (cBECharProfileDB*)cBEBoltInterface_getCharProfile(iface, mUserNum, mCharID);
+        cBEBoltInterface* iface = (cBEBoltInterface*)cBE::getBE()->getInterface(9);
+        cBECharProfileDB* prof = (cBECharProfileDB*)iface->getCharProfile(mUserNum, mCharID);
         tBEProfileBolt* flagEntry = getEntry_19B7E0(prof, item->id);
         tBEProfileBolt save[525];
         MEM_copy(save, &prof->mBolts[0], 2100);
-        int before = cBEBoltInterface_getUsedEquipPoints(iface, mUserNum, mCharID);
-        if (cBEBoltInterface_trySetBoltVisible(iface, mUserNum, mCharID, item->id, !IsSet_19B7E0(flagEntry))) {
-            mRowPoints[i] = cBEBoltInterface_getUsedEquipPoints(iface, mUserNum, mCharID) - before;
+        int before = iface->getUsedEquipPoints(mUserNum, mCharID);
+        if (iface->trySetBoltVisible(mUserNum, mCharID, item->id, !IsSet_19B7E0(flagEntry))) {
+            mRowPoints[i] = iface->getUsedEquipPoints(mUserNum, mCharID) - before;
             if (IsSet_19B7E0(flagEntry))
                 col = mpCheckMarkElem;
             else
                 col = mpEmptyBoxElem;
         }
-        cBEBoltInterface_restoreBolts(iface, mUserNum, mCharID, save);
+        iface->restoreBolts(mUserNum, mCharID, save);
     }
     if (text) {
         if (item->flags & 0x20)
@@ -2198,7 +2179,7 @@ void cFEStateCharEquip::updateHeading(int id)
         if (id == kBolt_None) {
             mpHeading->setUnicodeStringByID(GetHashValue32("kT_FECategories"));
         } else {
-            tBEBoltDef* entry = findEntryK19BBE0((cBEBoltDB*)cBEBoltInterface_getBoltDB_noarg(), mCharID, id);
+            tBEBoltDef* entry = findEntryK19BBE0((cBEBoltDB*)cBEBoltInterface::getBoltDB(), mCharID, id);
             mpHeading->setUnicodeStringByID(GetHashValue32(entry->name));
         }
     }
@@ -2286,9 +2267,6 @@ void cFEStateCharEquip::updatePolyEquipPreviewBar(int delta)
 INCLUDE_ASM("fe/festatecharequipdetail", cFEStateCharEquip_buySelectedItem);
 #ifdef SKIP_ASM
 extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" int cBEBoltInterface_buyBolt(void* iface, int a1, int a2, int a3, int a4);
 
 /**
  * Buys the selected item: stores the result of cBEBoltInterface_buyBolt (BE interface 9, the user, the character, the item's id,
@@ -2300,8 +2278,7 @@ void cFEStateCharEquip::buySelectedItem()
 {
     int idx = mpMenu->mScrollItemCurrent;
     tBEBoltDef* item = mpItems[idx];
-    mMoneyAvailable = cBEBoltInterface_buyBolt(cBE_getInterface_Fv(cBE_getBE(), 9),
-        mUserNum, mCharID, item->id, 1);
+    mMoneyAvailable = ((cBEBoltInterface*)cBE::getBE()->getInterface(9))->buyBolt(mUserNum, mCharID, item->id, 1);
 }
 #endif
 
@@ -2309,11 +2286,7 @@ void cFEStateCharEquip::buySelectedItem()
 INCLUDE_ASM("fe/festatecharequipdetail", cFEStateCharEquip_toggleSelectedItem);
 #ifdef SKIP_ASM
 extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind); bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void* cBEBoltInterface_getCharProfile(void* self, int a1, int a2);
-extern "C" int cBEBoltInterface_trySetBoltVisible(void* self, int a1, int a2, int id, int locked);
-extern "C" void cBEBoltInterface_storeVisibleFlags(void* self, int a1, int a2);
 
 
 static inline tBEProfileBolt* getItemK19BEE8(cBECharProfileDB* l, int id)
@@ -2339,14 +2312,12 @@ bool cFEStateCharEquip::toggleSelectedItem()
     tBEBoltDef* item = mpItems[mpMenu->mScrollItemCurrent];
     if (!(item->flags & 4))
         return false;
-    void* iface = cBE_getInterface_Fv(cBE_getBE(), 9);
-    cBECharProfileDB* list = (cBECharProfileDB*)cBEBoltInterface_getCharProfile(iface, mUserNum,
-                                                              mCharID);
+    cBEBoltInterface* iface = (cBEBoltInterface*)cBE::getBE()->getInterface(9);
+    cBECharProfileDB* list = (cBECharProfileDB*)iface->getCharProfile(mUserNum, mCharID);
     tBEProfileBolt* entry = getItemK19BEE8(list, item->id);
     int mask = 4;
-    if (cBEBoltInterface_trySetBoltVisible(iface, mUserNum, mCharID, item->id,
-                      (entry->flags & mask) == 0)) {
-        cBEBoltInterface_storeVisibleFlags(iface, mUserNum, mCharID);
+    if (iface->trySetBoltVisible(mUserNum, mCharID, item->id, (entry->flags & mask) == 0)) {
+        iface->storeVisibleFlags(mUserNum, mCharID);
         return true;
     }
     return false;
@@ -4061,7 +4032,6 @@ extern "C" void* cFERider_cFERider(cFERider* self)
 INCLUDE_ASM("fe/festatecharequipdetail", _$_8cFERider);
 #ifdef SKIP_ASM
 
-extern "C" void cFERider_purge(void* self);
 
 /**
  * Destroys a front-end rider: unloads it and releases its textures.
@@ -4073,7 +4043,7 @@ extern "C" void cFERider_purge(void* self);
 cFERider::~cFERider()
 {
     tTextureRef* slot = mTextureRefs;
-    cFERider_purge(this);
+    purge();
     int i;
     int none = -1;
     for (i = 0xFF; i >= 0; i--, slot++) {

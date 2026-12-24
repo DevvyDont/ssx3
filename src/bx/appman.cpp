@@ -213,9 +213,9 @@ extern "C" void cAppMan_mainLoop(void* appMan)
             break;
         case cAppMan::kLoadFinished:
             if (self->ActiveModule->loseFocus()) {
-                cAppMan_checkHalt_v(self);
+                self->checkHalt();
                 self->ActiveModule->purge();
-                cAppMan_checkHalt_v(self);
+                self->checkHalt();
                 delete self->ActiveModule;
                 func_00319D18_2(1, 1);
                 func_00319D10_0();
@@ -224,7 +224,7 @@ extern "C" void cAppMan_mainLoop(void* appMan)
                 self->LoadingModule = 0;
                 self->ActiveModule = next;
                 next->gainFocus();
-                cAppMan_checkHalt_v(self);
+                self->checkHalt();
                 self->flush();
                 self->FrameRate = 0.0f;
                 *(volatile int*)&self->LoadState = cAppMan::kLoadIdle;
@@ -232,9 +232,9 @@ extern "C" void cAppMan_mainLoop(void* appMan)
             break;
         case cAppMan::kLoadEnd:
             if (self->ActiveModule->loseFocus()) {
-                cAppMan_checkHalt_v(self);
+                self->checkHalt();
                 self->ActiveModule->purge();
-                cAppMan_checkHalt_v(self);
+                self->checkHalt();
                 delete self->ActiveModule;
                 self->ActiveModule = 0;
                 return;
@@ -257,12 +257,12 @@ extern "C" void cAppMan_mainLoop(void* appMan)
             }
             self->Tick++;
             self->ActiveModule->update();
-            cAppMan_checkHalt_v(self);
+            self->checkHalt();
         }
     updated:
         if ((self->mLock30Fps == true && count > 1 && self->ActiveModule->render())
             || (self->mLock30Fps == 0 && count != 0 && self->ActiveModule->render())) {
-            cAppMan_checkHalt_v(self);
+            self->checkHalt();
             if (0.0f < self->FrameRate) {
                 float k = self->FrameRateDamp;
                 self->FrameRate = (1.0f - k) * self->GameRate * (float)self->TimerHz / (float)count
@@ -273,7 +273,7 @@ extern "C" void cAppMan_mainLoop(void* appMan)
             count = 0;
         } else {
             self->ExecutionMan->wait();
-            cAppMan_checkHalt_v(self);
+            self->checkHalt();
         }
     }
 }

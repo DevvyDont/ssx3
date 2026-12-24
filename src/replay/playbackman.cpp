@@ -19,6 +19,16 @@
 #include "world/instancerecord.h"
 #include "bx/bigfile.h"
 #include "pc_hook.h"
+#include "ai/focusbox.h"
+#include "be/be.h"
+#include "be/beintmission.h"
+#include "camera/camera.h"
+#include "main/crowdman2d.h"
+#include "main/crowdman3d.h"
+#include "object/bucketman.h"
+#include "object/multiparticle.h"
+#include "visualfx/avalanche.h"
+#include "wscript/wscriptman.h"
 
 //100%
 INCLUDE_ASM("replay/playbackman", __12cPlaybackMani);
@@ -138,18 +148,12 @@ void cPlaybackMan::update()
 //100%
 INCLUDE_ASM("replay/playbackman", cPlaybackMan_initLocation);
 #ifdef SKIP_ASM
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_C6E8(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void* cBE_getBE();
 extern "C" char* strcpy(char* dst, const char* src);
 extern "C" void* cMemMan_alloc(unsigned int size, const char* tag, int flags, int d);
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 extern "C" void cReplayFrame_clearFrame(cReplayFrame* self);
-extern "C" void cReplayFramePtr_setBlock(void* self, void* buf, int a2);
 extern "C" void MEM_fill(void* dst, int c, int n);
-extern "C" int cBEMissionInterface_getNumberMissions(void* iface);
-extern "C" unsigned int cBEMissionInterface_getMissionID(void* iface, int i);
 
 /**
  * Prepares the playback manager for a location: frame buffers and one playback-file entry per mission.
@@ -170,7 +174,7 @@ void cPlaybackMan::initLocation(const char* name)
     AsyncHandle = kNoAsyncHandle;
     SaveFrameData = (char*)operator_new_tag(0x14000, "SaveFrameData", 0, 0);
     SaveFramePtr.clearFrame();
-    cReplayFramePtr_setBlock(&SaveFramePtr, ((void*)SaveFrameData), 0);
+    SaveFramePtr.setBlock(SaveFrameData, 0);
     tPlaybackFrame* frame = (tPlaybackFrame*)cMemMan_alloc(0x1C22C, "CurrentFrame", 0, 0);
     CurrentFrame = frame;
     MEM_fill(frame, 0, 0x1C22C);
@@ -183,10 +187,10 @@ void cPlaybackMan::initLocation(const char* name)
         PlaybackFiles[i].PackData = 0;
         PlaybackFiles[i].Size = 0;
     }
-    void* iface = cBE_getInterface_C6E8(cBE_getBE(), 10);
-    NumPlaybackFiles = cBEMissionInterface_getNumberMissions(iface);
+    cBEMissionInterface* iface = (cBEMissionInterface*)cBE::getBE()->getInterface(10);
+    NumPlaybackFiles = iface->getNumberMissions();
     for (int j = 0; j < NumPlaybackFiles; j++)
-        PlaybackFiles[j].Id = cBEMissionInterface_getMissionID(iface, j);
+        PlaybackFiles[j].Id = iface->getMissionID(j);
 }
 #endif
 
@@ -273,7 +277,6 @@ extern "C" int sprintf(char* buf, const char* fmt, ...);
 
 extern int kPlaybackPath;
 
-extern "C" int cPlaybackMan_findFileById_C9F0(cPlaybackMan* self, int key) __asm__("cPlaybackMan_findFileById");
 
 extern "C" int ASYNCFILE_load(char* path, int flags);
 extern char* cPlaybackMan_fileNameFormat;
@@ -293,7 +296,7 @@ extern char* cPlaybackMan_fileNameFormat;
 bool cPlaybackMan::load(int key)
 {
     char path[0x100];
-    int idx = cPlaybackMan_findFileById_C9F0(this, key);
+    int idx = findFileById(key);
     if (idx >= 0) {
         if (PlaybackFiles[idx].PackData != 0)
             return true;
@@ -419,7 +422,6 @@ void cPlaybackMan::saveFrame()
 INCLUDE_ASM("replay/playbackman", cPlaybackMan_restoreFrame);
 #ifdef SKIP_ASM
 // cReplay::restoreFrame1 under its C name, taking the saved frame as an untyped pointer.
-extern "C" void cReplay_restoreFrame1_2(void* replay, void* frame) __asm__("cReplay_restoreFrame1");
 
 /**
  * Restores the replay from the playback manager's saved frame, if one was saved.
@@ -432,7 +434,7 @@ extern "C" void cReplay_restoreFrame1_2(void* replay, void* frame) __asm__("cRep
 void* cPlaybackMan::restoreFrame()
 {
     if (SaveFrame) {
-        cReplay_restoreFrame1_2(Game->Replay, (char*)&SaveFramePtr);
+        Game->Replay->restoreFrame1(&SaveFramePtr);
     }
 #ifdef HOST
     return 0; // retail returns no value here ($v0 holds SaveFrame or restoreFrame1's leftover)
@@ -443,9 +445,6 @@ void* cPlaybackMan::restoreFrame()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("replay/playbackman", cPlaybackMan_startPreview);
 #ifdef SKIP_ASM
-extern "C" void cAI_purgeMissionRiders(void*);
-extern "C" void cAI_reinitMissionRiders(void* self);
-extern "C" void cCamera_switchChaseControllerTargetRider(void* self, cRider* rider);
 void AIsetseed(void* self);
 
 /**
@@ -460,8 +459,8 @@ void AIsetseed(void* self);
 void cPlaybackMan::startPreview()
 {
     if (State == 0 && CurrentFrame->Buffer.IndexMax > 0) {
-        cAI_purgeMissionRiders(AI);
-        cAI_reinitMissionRiders(AI);
+        AI->purgeMissionRiders();
+        AI->reinitMissionRiders();
         cReplay* replay = Game->Replay;
         replay->SaveState = *(int*)replay;
         replay->setReplayState(14);
@@ -472,7 +471,7 @@ void cPlaybackMan::startPreview()
         State = 1;
         cMissionRider* x = AI->MissionRiders[0];
         cRider* targetRider = x;
-        cCamera_switchChaseControllerTargetRider(Game->ViewMan->PlayerCamera[0], targetRider);
+        Game->ViewMan->PlayerCamera[0]->switchChaseControllerTargetRider(targetRider);
     }
 }
 #endif
@@ -480,9 +479,6 @@ void cPlaybackMan::startPreview()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("replay/playbackman", cPlaybackMan_stopPreview);
 #ifdef SKIP_ASM
-extern "C" void cAI_purgeMissionRiders(void*);
-extern "C" void cAI_reinitMissionRiders(void* self);
-extern "C" void cCamera_switchChaseControllerTargetRider(void* self, cRider* rider);
 
 /**
  * Ends a preview: resets the mission riders, restores the replay state and frame, and refocuses the camera.
@@ -494,14 +490,14 @@ extern "C" void cCamera_switchChaseControllerTargetRider(void* self, cRider* rid
 void cPlaybackMan::stopPreview()
 {
     if (State == kPreview) {
-        cAI_purgeMissionRiders(AI);
-        cAI_reinitMissionRiders(AI);
+        AI->purgeMissionRiders();
+        AI->reinitMissionRiders();
         cReplay* replay = Game->Replay;
         replay->setReplayState(replay->SaveState);
         restoreFrame();
         State = 0;
         cRider* targetRider = AI->Riders[0];
-        cCamera_switchChaseControllerTargetRider(Game->ViewMan->PlayerCamera[0], targetRider);
+        Game->ViewMan->PlayerCamera[0]->switchChaseControllerTargetRider(targetRider);
     }
 }
 #endif
@@ -567,7 +563,6 @@ void cPlaybackMan::stop()
 //100%
 INCLUDE_ASM("replay/playbackman", cPlaybackMan_isPauseAI);
 #ifdef SKIP_ASM
-extern "C" void cInputPad_update(void* self, int n, float* vals);
 
 
 /**
@@ -593,7 +588,7 @@ bool cPlaybackMan::isPauseAI()
             for (int i = 0; i < n; i++)
                 vals[i] = *cursor++ * (1.0f / 255.0f);
             CurrentFrame->Buffer.Index += 1 + n;
-            cInputPad_update(InputPad, n, vals);
+            InputPad->update(n, vals);
             return false;
         } else {
             return true;
@@ -616,7 +611,7 @@ bool cPlaybackMan::isPauseAI()
             }
             CurrentFrame->Buffer.Index += 1 + n;
             CurrentFrame->Buffer.IndexMax += 1 + n;
-            cInputPad_update(InputPad, n, vals);
+            InputPad->update(n, vals);
             return false;
         } else {
             return true;
@@ -715,7 +710,7 @@ extern "C" void cReplayCache_purge(cReplayCache* self);
  */
 cReplayCache::~cReplayCache()
 {
-    ((cReplayCache*)this)->purge();
+    this->purge();
 }
 #endif
 
@@ -1136,7 +1131,6 @@ void cReplay::addReplayFrame(void* frame)
 INCLUDE_ASM("replay/playbackman", cReplay_saveReplayFrame);
 #ifdef SKIP_ASM
 
-extern "C" void* cReplay_allocReplayFrame(void* self);
 extern "C" void cReplay_saveFrame(cReplay* self, cBxReplayFrame* out);
 // PORT: cReplayFramePtr_putFrameBlock is an empty (void*) stub, but this caller passes a second
 // argument; bind the 2-arg form to the symbol.
@@ -1153,7 +1147,7 @@ void cReplayFramePtr_putFrameBlock_2(void* self, int a) __asm__("cReplayFramePtr
  */
 void* cReplay::saveReplayFrame(tReplayFrameType* src)
 {
-    cReplayFrame* out = (cReplayFrame*)cReplay_allocReplayFrame(this);
+    cReplayFrame* out = (cReplayFrame*)allocReplayFrame();
     out->FrameType = *src;
     saveFrame((cBxReplayFrame*)out);
     out->FrameStartTick = RecordTick;
@@ -1189,18 +1183,9 @@ struct sPbTime {
     int v[6];
 };
 
-int cReplayFramePtr_writeRewind(void* self) __asm__("cReplayFramePtr_writeRewind__FPv");
 void AIgetseed(void* self);
-extern "C" void* cBE_getBE();
-extern "C" void cBE_writeToReplayFrame(void* self, cBxReplayFrame* s);
-extern "C" void cAvalanche_writeToReplayFrame(cBxReplayFrame* s);
-extern "C" void cWScriptMan_writeToReplayFrame(void* self, cBxReplayFrame* s);
-extern "C" void cCrowdMan2d_writeToReplayFrame(void* self, cBxReplayFrame* s);
-extern "C" void cCrowdMan3d_writeToReplayFrame(void* self, cBxReplayFrame* s);
-extern "C" void cMultiParticleMan_writeToReplayFrame(void* self, cBxReplayFrame* s);
 extern "C" void cReplay_saveBucket(cReplay* self, cBxReplayFrame* s, int a);
 extern "C" void cReplay_saveDeadBucket(cReplay* self, cBxReplayFrame* s);
-extern "C" void cFocusMan_writeToReplayFrame(void* self, cBxReplayFrame* s);
 
 extern int cSortObjNode_ObjNodeSortIndex;
 extern int cSortObjNode_ObjNodeNoSortIndex;
@@ -1222,10 +1207,10 @@ extern void* cMultiParticleMan_TheMultiParticleMan;
  */
 void cReplay::saveFrame(cBxReplayFrame* stream)
 {
-    cBxReplayFrame* out = stream;
+    cReplayFramePtr* out = (cReplayFramePtr*)stream;
     sPbTime timeStamp;
     int id;
-    cReplayFramePtr_writeRewind(out);
+    out->writeRewind();
     AIgetseed(&timeStamp);
     out->write((const char*)&timeStamp, 0x18);
     PC_HOOK(replay_frame_save, out); // PC: a descriptor race's per-rider AIrand streams kept (pc/net/race.cpp)
@@ -1233,17 +1218,17 @@ void cReplay::saveFrame(cBxReplayFrame* stream)
     out->write((const char*)&id, 4);
     id = cSortObjNode_ObjNodeNoSortIndex;
     out->write((const char*)&id, 4);
-    cBE_writeToReplayFrame(cBE_getBE(), out);
+    cBE::getBE()->writeToReplayFrame(out);
     SSXApp->Game->writeToReplayFrame(out);
     SSXApp->Game->AI->writeToReplayFrame(out);
-    cAvalanche_writeToReplayFrame(out);
-    cWScriptMan_writeToReplayFrame(cWScriptMan_TheWScriptMan, out);
-    cCrowdMan2d_writeToReplayFrame(TheCrowdMan2d_D818, out);
-    cCrowdMan3d_writeToReplayFrame(TheCrowdMan3d, out);
-    cMultiParticleMan_writeToReplayFrame(cMultiParticleMan_TheMultiParticleMan, out);
+    cAvalanche::writeToReplayFrame(out);
+    ((cWScriptMan*)cWScriptMan_TheWScriptMan)->writeToReplayFrame(out);
+    ((cCrowdMan2d*)TheCrowdMan2d_D818)->writeToReplayFrame(out);
+    ((cCrowdMan3d*)TheCrowdMan3d)->writeToReplayFrame(out);
+    ((cMultiParticleMan*)cMultiParticleMan_TheMultiParticleMan)->writeToReplayFrame(out);
     saveBucket(out, 1);
     saveDeadBucket(out);
-    cFocusMan_writeToReplayFrame(SSXApp->Game->AI->FocusMan, out);
+    SSXApp->Game->AI->FocusMan->writeToReplayFrame(out);
 }
 #endif
 
@@ -1252,8 +1237,6 @@ INCLUDE_ASM("replay/playbackman", cReplay_saveBucket);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct cBucketMan;
-void* cBucketMan_first(cBucketMan* self, int index) __asm__("cBucketMan_first__FP10cBucketMani");
-void* cBucketMan_next(cBucketMan* self, void* node, int index) __asm__("cBucketMan_next__FP10cBucketManPvi");
 // small-data alias of the bucket manager global (its real type is declared elsewhere; see gameload.cpp)
 extern char gBucketMan;
 static inline cBucketMan* bucketMan_D988() { return (cBucketMan*)&gBucketMan; }
@@ -1269,17 +1252,19 @@ static inline cBucketMan* bucketMan_D988() { return (cBucketMan*)&gBucketMan; }
 void cReplay::saveBucket(cBxReplayFrame* data, int bucket)
 {
     int hdr[2];
-    void* node;
+    cObjNode* node;
 
     hdr[0] = 0;
     hdr[1] = 0;
-    for (node = cBucketMan_first(bucketMan_D988(), bucket); node != 0; node = cBucketMan_next(bucketMan_D988(), node, bucket)) {
+    for (node = (cObjNode*)bucketMan_D988()->first(
+            bucket); node != 0; node = (cObjNode*)bucketMan_D988()->next(node, bucket)) {
         hdr[0]++;
     }
     data->write((const char*)hdr, 8);
     if (hdr[0] > 0) {
-        for (node = cBucketMan_first(bucketMan_D988(), bucket); node != 0; node = cBucketMan_next(bucketMan_D988(), node, bucket)) {
-            ((cObjNode*)node)->writeToReplayFrame(data);
+        for (node = (cObjNode*)bucketMan_D988()->first(
+                bucket); node != 0; node = (cObjNode*)bucketMan_D988()->next(node, bucket)) {
+            node->writeToReplayFrame(data);
         }
     }
 }
@@ -1290,8 +1275,6 @@ INCLUDE_ASM("replay/playbackman", cReplay_saveDeadBucket);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct cBucketMan;
-void* cBucketMan_first(cBucketMan* self, int index) __asm__("cBucketMan_first__FP10cBucketMani");
-void* cBucketMan_next(cBucketMan* self, void* node, int index) __asm__("cBucketMan_next__FP10cBucketManPvi");
 extern char gBucketMan;
 static inline cBucketMan* bucketMan_DA88() { return (cBucketMan*)&gBucketMan; }
 /**
@@ -1303,20 +1286,22 @@ static inline cBucketMan* bucketMan_DA88() { return (cBucketMan*)&gBucketMan; }
 void cReplay::saveDeadBucket(cBxReplayFrame* data)
 {
     int hdr[2];
-    void* node;
+    cInstanceNode* node;
 
     hdr[0] = 0;
     hdr[1] = 0;
-    for (node = cBucketMan_first(bucketMan_DA88(), 8); node != 0; node = cBucketMan_next(bucketMan_DA88(), node, 8)) {
+    for (node = (cInstanceNode*)bucketMan_DA88()->first(
+            8); node != 0; node = (cInstanceNode*)bucketMan_DA88()->next(node, 8)) {
         hdr[0]++;
     }
     {
         data->write((const char*)hdr, 8);
     }
     if (hdr[0] > 0) {
-        for (node = cBucketMan_first(bucketMan_DA88(), 8); node != 0; node = cBucketMan_next(bucketMan_DA88(), node, 8)) {
+        for (node = (cInstanceNode*)bucketMan_DA88()->first(
+                8); node != 0; node = (cInstanceNode*)bucketMan_DA88()->next(node, 8)) {
             int id[1];
-            id[0] = ((cInstanceNode*)node)->Instance->m_RID;
+            id[0] = node->Instance->m_RID;
             data->write((const char*)id, 4);
         }
     }
@@ -1329,7 +1314,6 @@ INCLUDE_ASM("replay/playbackman", cReplay_restoreReplayFrame);
 // PORT: cReplayFramePtr_getFrameBlock is mangled with no parameters (__Fv) but is
 // called here with (frame, 1); bind the 2-arg form to the symbol.
 void cReplayFramePtr_getFrameBlock_2(void* frame, int n) __asm__("cReplayFramePtr_getFrameBlock__Fv");
-extern "C" void cReplay_restoreFrame1_2(void* replay, void* frame) __asm__("cReplay_restoreFrame1");
 
 /**
  * Restores the game from a saved frame: opens its block for reading (cReplayFramePtr_putFrameBlock-style getFrameBlock(1)), then
@@ -1340,7 +1324,7 @@ extern "C" void cReplay_restoreFrame1_2(void* replay, void* frame) __asm__("cRep
 void cReplay::restoreReplayFrame(void* frame)
 {
     cReplayFramePtr_getFrameBlock_2(frame, 1);
-    cReplay_restoreFrame1_2(this, frame);
+    restoreFrame1((cBxReplayFrame*)frame);
 }
 #endif
 

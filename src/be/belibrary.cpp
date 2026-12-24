@@ -9,6 +9,12 @@
 #include "be/beintoption.h"
 #include "pc_hook.h"
 #include "be/belibrary.h"
+#include "be/be.h"
+#include "be/beintbagt.h"
+#include "be/beintecon.h"
+#include "be/beintmission.h"
+#include "be/beintscore.h"
+#include "be/beintstat.h"
 #if !RETAIL_VTABLES
 // Host build: the game's tagged operator new (cMemMan_alloc) for the new-expressions below; the PS2 build calls the
 // constructors by their C names.
@@ -171,11 +177,6 @@ extern "C" void cBELibrary_writeToData(char* data)
 INCLUDE_ASM("be/belibrary", cBELibrary_readFromData);
 #ifdef SKIP_ASM
 cBEInterface* cBENewRaceInterface_getThis();
-cBEInterface* cBENewPlayerInterface_getThis() __asm__("cBENewPlayerInterface_getThis__Fv");
-cBEInterface* cBEBAGTInterface_getThis() __asm__("cBEBAGTInterface_getThis__Fv");
-cBEInterface* cBEMissionInterface_getThis() __asm__("cBEMissionInterface_getThis__Fv");
-cBEInterface* cBEScoreInterface_getThis() __asm__("cBEScoreInterface_getThis__Fv");
-extern "C" cBEInterface* cBEStatInterface_getThis(void);
 
 struct sBlk4C_14A5E0 { char d[0x4C]; };
 struct sBlkF88_14A5E0 { char d[0xF88]; };
@@ -206,7 +207,7 @@ extern "C" void cBELibrary_readFromData(char* data)
     cBENewRaceInterface_getThis()->discard();
     data += 0x4C;
     memcpy(cBELibrary_playerDB, data, sizeof(cBELibrary_playerDB));
-    cBENewPlayerInterface_getThis()->discard();
+    ((cBEInterface*)cBENewPlayerInterface::getThis())->discard();
     data += 0xA8;
     idx = cBELibrary_playerDB[0].cCharacterID;
     cBELibrary_profileLib_14A5E0[idx] = *(sBlkF88_14A5E0*)data;
@@ -219,13 +220,13 @@ extern "C" void cBELibrary_readFromData(char* data)
     D_004BA348 = *(sBlk9B50_14A5E0*)data;
     data += 0x9B50;
     (*(&cBERules_mRules)) = *(tBERuleOptionDB*)data;
-    beInterface = cBEBAGTInterface_getThis();
+    beInterface = (cBEInterface*)cBEBAGTInterface::getThis();
     beInterface->discard();
-    beInterface = cBEMissionInterface_getThis();
+    beInterface = (cBEInterface*)cBEMissionInterface::getThis();
     beInterface->discard();
-    beInterface = cBEScoreInterface_getThis();
+    beInterface = (cBEInterface*)cBEScoreInterface::getThis();
     beInterface->discard();
-    beInterface = cBEStatInterface_getThis();
+    beInterface = (cBEInterface*)cBEStatInterface::getThis();
     beInterface->discard();
 }
 #endif
@@ -251,7 +252,7 @@ extern "C" int cBELibrary_getScoreType(int a, int b);
  */
 void* cBELibrary::getHighScoreTable(int locationId, int gameEvent)
 {
-    int type = cBELibrary_getScoreType(locationId, gameEvent);
+    int type = cBELibrary::getScoreType(locationId, gameEvent);
     if (type == kNoScoreType) {
         return 0;
     }
@@ -413,7 +414,6 @@ void cBEBoltInterface::restoreBolts(int profileIndex, int characterId, void* src
 INCLUDE_ASM("be/belibrary", cBEBoltInterface_buildBoltList);
 #ifdef SKIP_ASM
 extern "C" void* cBEBoltInterface_getCharProfile(cBEBoltInterface* self, int a1, int a2);
-extern "C" void cBECharProfileDB_buildBoltList(void*, int);
 
 /**
  * Reloads a character's bolt data: cBECharProfileDB_buildBoltList on the character record (cBEBoltInterface_getCharProfile) for that character.
@@ -425,7 +425,7 @@ extern "C" void cBECharProfileDB_buildBoltList(void*, int);
  */
 void cBEBoltInterface::buildBoltList(int profileIndex, int characterId)
 {
-    cBECharProfileDB_buildBoltList(getCharProfile(profileIndex, characterId), characterId);
+    ((cBECharProfileDB*)getCharProfile(profileIndex, characterId))->buildBoltList(characterId);
 }
 #endif
 
@@ -464,8 +464,8 @@ INCLUDE_ASM("be/belibrary", cBEBoltInterface_getRiderCharProfile);
  */
 void* cBEBoltInterface::getRiderCharProfile(int rider)
 {
-    int profile = cBEBoltInterface_getProfileIndex(rider);
-    return getCharProfile(profile, cBEBoltInterface_getCharacterID(rider));
+    int profile = cBEBoltInterface::getProfileIndex(rider);
+    return getCharProfile(profile, cBEBoltInterface::getCharacterID(rider));
 }
 #endif
 
@@ -633,9 +633,6 @@ void cBEBoltInterface::restoreVisibleFlags()
 INCLUDE_ASM("be/belibrary", cBEBoltInterface_trySetBoltVisible);
 #ifdef SKIP_ASM
 extern cBECharProfileDB cBELibrary_profileLib[][10];
-extern "C" bool cBECharProfileDB_setBoltVisible(void* prof, int idx, int on);
-extern "C" int cBECharProfileDB_showDefaultBolts(void* prof);
-extern "C" bool cBECharProfileDB_reapplyBoltRules(void* prof, int* out);
 
 static inline tBEProfileBolt* getEntry_14AFB0(cBECharProfileDB* p, int idx)
 {
@@ -665,16 +662,16 @@ bool cBEBoltInterface::trySetBoltVisible(int profileIndex, int characterId, int 
     tBEProfileBolt save[525];
 
     MEM_copy(save, charRecord->mBolts, 2100);
-    if (cBECharProfileDB_setBoltVisible(charRecord, idx, on)) {
+    if (charRecord->setBoltVisible(idx, on)) {
         tBEProfileBolt* flagEntry = getEntry_14AFB0(charRecord, idx);
         if (on)
             flagEntry->flags |= 0x10;
         else
             flagEntry->flags &= ~0x10;
-        if (cBECharProfileDB_showDefaultBolts(charRecord)) {
+        if (charRecord->showDefaultBolts()) {
             int n = 0;
-            if (cBECharProfileDB_reapplyBoltRules(charRecord, &n)) {
-                if (n == 0 || cBECharProfileDB_showDefaultBolts(charRecord))
+            if (charRecord->reapplyBoltRules(&n)) {
+                if (n == 0 || charRecord->showDefaultBolts())
                     return true;
             }
         }
@@ -708,7 +705,6 @@ void cBEBoltInterface::toggleBoltVisible(int profileIndex, int characterId, int 
 //100%
 INCLUDE_ASM("be/belibrary", cBEBoltInterface_hasBoltFlags);
 #ifdef SKIP_ASM
-extern "C" void cBECharProfileDB_hasBoltFlags(void*, int, int);
 
 /**
  * Tests flags of one bolt of a character: cBECharProfileDB_hasBoltFlags(the character record (cBELibrary_profileLib + profile * 0x9B50
@@ -724,13 +720,12 @@ extern "C" void cBECharProfileDB_hasBoltFlags(void*, int, int);
  */
 void cBEBoltInterface::hasBoltFlags(int profileIndex, int characterId, int boltId, int flagMask)
 {
-    cBECharProfileDB_hasBoltFlags((char*)&cBELibrary_profileLib[profileIndex][characterId], boltId, flagMask);
+    cBELibrary_profileLib[profileIndex][characterId].hasBoltFlags(boltId, flagMask);
 }
 #endif
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("be/belibrary", cBEBoltInterface_riderHasBoltFlags);
 #ifdef SKIP_ASM
-extern "C" void cBECharProfileDB_hasBoltFlags(void*, int, int);
 
 /**
  * Tests flags of one bolt of a race rider's character: cBECharProfileDB_hasBoltFlags on the rider's character record (found with
@@ -746,7 +741,7 @@ void cBEBoltInterface::riderHasBoltFlags(int rider, int boltId, int flagMask)
 {
     int ch = 0;
     int profile = getProfileAndCharacter(rider, &ch);
-    cBECharProfileDB_hasBoltFlags((char*)&cBELibrary_profileLib[profile][ch], boltId, flagMask);
+    cBELibrary_profileLib[profile][ch].hasBoltFlags(boltId, flagMask);
 }
 #endif
 //100%
@@ -929,14 +924,7 @@ int cBEBoltInterface::getUsedEquipPoints(int profileIndex, int characterId)
 //100%
 INCLUDE_ASM("be/belibrary", cBEBoltInterface_buyBolt);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-cBEBoltDB* cBEBoltInterface_getBoltDB_0() __asm__("cBEBoltInterface_getBoltDB__FPv");
 extern "C" int cBEBoltDB_findBoltIndex(cBEBoltDB* self, int g, int key);
-extern "C" void cBECharProfileDB_setBoltBought(void* prof, int idx, int on);
-extern "C" int cBEEconInterface_reduceMoney(void* iface, int a, int b, int v);
-extern "C" int cBEEconInterface_getMoney(void* iface, int a, int b);
 
 static inline tBEBoltDef* entry_14B560(cBEBoltDB* t, int i)
 {
@@ -968,22 +956,22 @@ static inline int scale10_14B560(int v)
  */
 int cBEBoltInterface::buyBolt(int profileIndex, int characterId, int key, int flag)
 {
-    void* iface = cBE_getInterface_Fv(cBE_getBE(), 11);
-    char* charRecord = (char*)&cBELibrary_profileLib[profileIndex][characterId];
-    cBECharProfileDB_setBoltBought(charRecord, key, 1);
-    tBEBoltDef* boltDef = cBEBoltInterface_getBoltDB_0()->getCharBolts(characterId);
-    int n = cBEBoltInterface_getBoltDB_0()->getNumCharBolts(characterId);
+    cBEEconInterface* iface = (cBEEconInterface*)cBE::getBE()->getInterface(11);
+    cBECharProfileDB* charRecord = &cBELibrary_profileLib[profileIndex][characterId];
+    charRecord->setBoltBought(key, 1);
+    tBEBoltDef* boltDef = ((cBEBoltDB*)cBEBoltInterface::getBoltDB())->getCharBolts(characterId);
+    int n = ((cBEBoltDB*)cBEBoltInterface::getBoltDB())->getNumCharBolts(characterId);
     for (int j = 0; j < n; j++, boltDef++) {
         if (scale10_14B560(boltDef->price) == -key) {
-            cBECharProfileDB_setBoltBought(charRecord, boltDef->id, 1);
+            charRecord->setBoltBought(boltDef->id, 1);
         }
     }
-    cBEBoltDB* boltDB = cBEBoltInterface_getBoltDB_0();
+    cBEBoltDB* boltDB = (cBEBoltDB*)cBEBoltInterface::getBoltDB();
     boltDef = entry_14B560(boltDB, boltDB->findBoltIndex(characterId, key));
     if (flag) {
-        return cBEEconInterface_reduceMoney(iface, profileIndex, characterId, scale10_14B560(boltDef->price));
+        return iface->reduceMoney(profileIndex, characterId, scale10_14B560(boltDef->price));
     } else {
-        return cBEEconInterface_getMoney(iface, profileIndex, characterId);
+        return iface->getMoney(profileIndex, characterId);
     }
 }
 #endif
@@ -1038,7 +1026,7 @@ extern "C" int strcmp(void* a, void* b);
 int cBEBoltInterface::getVisibleModelFiles(int profile, int ch, char* out)
 {
     int cnt = 0;
-    cBEBoltDB* tables = cBEBoltInterface_getBoltDB_0();
+    cBEBoltDB* tables = (cBEBoltDB*)cBEBoltInterface::getBoltDB();
     cBECharProfileDB* prof = (cBECharProfileDB*)getCharProfile(profile, ch);
     tBEBoltDef* def = tables->getCharBolts(ch);
     int n = tables->getNumCharBolts(ch);
@@ -1079,17 +1067,14 @@ INCLUDE_ASM("be/belibrary", cBEBoltInterface_getRiderVisibleModelFiles);
  */
 int cBEBoltInterface::getRiderVisibleModelFiles(int rider, char* out)
 {
-    int profile = cBEBoltInterface_getProfileIndex(rider);
-    return getVisibleModelFiles(profile, cBEBoltInterface_getCharacterID(rider), out);
+    int profile = cBEBoltInterface::getProfileIndex(rider);
+    return getVisibleModelFiles(profile, cBEBoltInterface::getCharacterID(rider), out);
 }
 #endif
 
 //100%
 INCLUDE_ASM("be/belibrary", cBEBoltInterface_buildBoltModelFileName);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" char* strcpy(char* dst, const char* src);
 extern "C" char* strchr(const char* s, int c);
 
@@ -1117,7 +1102,7 @@ bool cBEBoltInterface::buildBoltModelFileName(int profileIndex, int characterId,
         return false;
     }
     cBEBoltDB* tbl = &cBELibrary_boltDB;
-    cBEBoltInterface* boltInterface = (cBEBoltInterface*)cBE_getInterface_Fv(cBE_getBE(), kInt_Bolt);
+    cBEBoltInterface* boltInterface = (cBEBoltInterface*)cBE::getBE()->getInterface(kInt_Bolt);
     cBECharProfileDB* prof = (cBECharProfileDB*)boltInterface->getCharProfile(profileIndex, characterId);
     strcpy(out, boltDef->modelFileName);
     char* wildcard = strchr(out, '$');
@@ -1161,8 +1146,8 @@ INCLUDE_ASM("be/belibrary", cBEBoltInterface_buildRiderBoltModelFileName);
  */
 int cBEBoltInterface::buildRiderBoltModelFileName(int rider, tBEBoltDef* def, char* out)
 {
-    int profile = cBEBoltInterface_getProfileIndex(rider);
-    return buildBoltModelFileName(profile, cBEBoltInterface_getCharacterID(rider), def, out);
+    int profile = cBEBoltInterface::getProfileIndex(rider);
+    return buildBoltModelFileName(profile, cBEBoltInterface::getCharacterID(rider), def, out);
 }
 #endif
 //100%
@@ -1193,7 +1178,7 @@ struct sBEEntry38_BC18 {
 int cBEBoltInterface::func_0014BC18(int profile, int ch, char* out)
 {
     int cnt = 0;
-    cBEBoltDB* tables = cBEBoltInterface_getBoltDB_0();
+    cBEBoltDB* tables = (cBEBoltDB*)cBEBoltInterface::getBoltDB();
     cBECharProfileDB* prof = (cBECharProfileDB*)getCharProfile(profile, ch);
     int n = tables->getNumCharBolts(ch);
     sBEEntry38_BC18* def = (sBEEntry38_BC18*)tables->getCharBolts(ch);
@@ -1763,7 +1748,7 @@ void cBEBoltDB::func_0014C7A0()
 {
     int strBytes = 0;
     int numKept = 0;
-    cBENewPlayerInterface* players = (cBENewPlayerInterface*)cBE_getInterface_Fv(cBE_getBE(), 1);
+    cBENewPlayerInterface* players = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
     int numPairs = mTotalNumCharPairs;
     int i;
     int cheatId;

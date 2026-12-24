@@ -1017,28 +1017,26 @@ int cAsyncSys::ASYNCSYS_GetCurrOperationUserHandle()
 //100%
 INCLUDE_ASM("bx/seg_1BA100", cAsyncSys_ASYNCSYS_CancelCurrent);
 #ifdef SKIP_ASM
-extern "C" void cAsyncSys_DoCancel(void*, int);
 /**
  * Cancels the async loader's current operation: cAsyncSys_DoCancel(@p asyncSys, 0).
  *
  */
 void cAsyncSys::ASYNCSYS_CancelCurrent()
 {
-    cAsyncSys_DoCancel(this, 0);
+    DoCancel(0);
 }
 #endif
 
 //100%
 INCLUDE_ASM("bx/seg_1BA100", cAsyncSys_ASYNCSYS_CancelAll);
 #ifdef SKIP_ASM
-extern "C" void cAsyncSys_DoCancel(void*, int);
 /**
  * Cancels every queued async load: cAsyncSys_DoCancel(@p asyncSys, 1).
  *
  */
 void cAsyncSys::ASYNCSYS_CancelAll()
 {
-    cAsyncSys_DoCancel(this, 1);
+    DoCancel(1);
 }
 #endif
 
@@ -1307,7 +1305,6 @@ void cBankSys::SFX_Begin2(int bank, int patch)
 INCLUDE_ASM("bx/seg_1BA100", cBankSys_SFX_Play2D);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" int cBankSys_SFX_End(void*);
 /**
  * Plays a bank patch with the default options: pushes a play-option level, sets its bank and patch, and plays it.
  *
@@ -1347,7 +1344,7 @@ int cBankSys::SFX_Play2D(int bank, int patch)
     playOpts.mCloseOnEnd[bankManager->mInst] = 1;
     mBank[mInst] = bank;
     mPatch[mInst] = patch;
-    return cBankSys_SFX_End(this);
+    return SFX_End();
 }
 #endif
 
@@ -1357,7 +1354,6 @@ INCLUDE_ASM("bx/seg_1BA100", cBankSys_SFX_Play2DVol);
 // From peak3project's fork (github.com/peak3project/ssx3).
 #define MIN_A920(a,b) ((a) < (b) ? (a) : (b))
 #define MAX_A920(a,b) ((a) < (b) ? (b) : (a))
-extern "C" int cBankSys_SFX_End(void*);
 /**
  * Plays a bank patch at a volume: pushes a play-option level, sets its bank, patch and volume, and plays it.
  *
@@ -1405,7 +1401,7 @@ void cBankSys::SFX_Play2DVol(int bank, int patch, int volume)
         volPlayOpts.mCurrent[volBankManager->mInst].vol =
             MAX_A920(MIN_A920(volPlayOpts.mBaseVol[volPlayOpts.mInst], 127), 0);
     }
-    cBankSys_SFX_End(this);
+    SFX_End();
 }
 #endif
 
@@ -1426,7 +1422,6 @@ cSongInstance* cMusicSys::MUSIC_Current()
 //100%
 INCLUDE_ASM("bx/seg_1BA100", cMusicSys_MUSIC_GetStreamHandle);
 #ifdef SKIP_ASM
-extern "C" int cSongInstance_GetStreamHandle(cSongInstance* song);
 
 /**
  * Returns the current song's stream handle: cSongInstance_GetStreamHandle(mCurrent), or -1 when there is no current song.
@@ -1441,7 +1436,7 @@ int cMusicSys::MUSIC_GetStreamHandle()
     song = mSongInstance;
     handle = -1;
     if (song != 0) {
-        handle = cSongInstance_GetStreamHandle(song);
+        handle = song->GetStreamHandle();
     }
     return handle;
 }

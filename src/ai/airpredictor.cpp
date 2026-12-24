@@ -9,6 +9,7 @@
 #include "main/game.h"
 #include "main/ssxapp.h"
 #include "replay/bxreplayframe.h"
+#include "intersect/bxnash.h"
 
 //100%
 INCLUDE_ASM("ai/airpredictor", cAirPredictor_reset);
@@ -375,7 +376,6 @@ extern sQuadR t4vect_ZAxis;
 
 
 // cAirPredictor_simOneTick is defined later in the unit (with its own vector type).
-float cAirPredictor_simOneTick_3648(char* self, t4Vector* pos, t4Vector* vel, t4Vector* outPos, t4Vector* outVel) __asm__("cAirPredictor_simOneTick");
 
 /**
  * Advances the predicted flight by @p dt and returns the rider's position and velocity along it.
@@ -427,14 +427,13 @@ void cAirPredictor::updateFlightPath(t4Vector* airPos, t4Vector* airVel, float d
     float sinceLastTick = CurAirTime - PrevTickTime + dt;
     while (sinceLastTick >= 1.0f / 60.0f) {
         sinceLastTick -= 1.0f / 60.0f;
-        cAirPredictor_simOneTick_3648(((char*)this), ((&PrevTickPos)), ((&PrevTickVel)), ((&PrevTickPos)),
-                ((&PrevTickVel)));
+        simOneTick(((&PrevTickPos)), ((&PrevTickVel)), ((&PrevTickPos)), ((&PrevTickVel)));
         PrevTickTime += 1.0f / 60.0f;
     }
     if (sinceLastTick > 0.01f) {
         t4Vector nextSimPos;
         t4Vector nextSimVel;
-        cAirPredictor_simOneTick_3648(((char*)this), ((&PrevTickPos)), ((&PrevTickVel)), &nextSimPos, &nextSimVel);
+        simOneTick(((&PrevTickPos)), ((&PrevTickVel)), &nextSimPos, &nextSimVel);
         float k = sinceLastTick * 59.999996f;
         *airPos = Vec4AddNoClobber(Vec4Scale(nextSimPos, k), Vec4Scale(*(&PrevTickPos), 1.0f - k));
         *airVel = Vec4AddNoClobber(Vec4Scale(nextSimVel, k), Vec4Scale(*(&PrevTickVel), 1.0f - k));

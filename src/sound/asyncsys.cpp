@@ -37,7 +37,6 @@ void cAsyncSys::ASYNCSYS_Init(unsigned int x, int flags)
 //100%
 INCLUDE_ASM("sound/asyncsys", cAsyncSys_ASYNCSYS_DeInit);
 #ifdef SKIP_ASM
-extern "C" void cAsyncSys_DoCancel(void* self, int a);
 extern "C" void TIMER_waitticks(int a);
 void cMemMan_free(void* p);
 
@@ -49,10 +48,10 @@ void cMemMan_free(void* p);
  */
 void cAsyncSys::ASYNCSYS_DeInit()
 {
-    cAsyncSys_DoCancel(this, 1);
+    DoCancel(1);
     while (mBusy != 0) {
         TIMER_waitticks(2);
-        cAsyncSys_DoCancel(this, 1);
+        DoCancel(1);
     }
     if (mpBuffer != 0) {
         cMemMan_free(mpBuffer);
@@ -271,7 +270,6 @@ void cAsyncSys::ASYNCSYS_QueueLoad(int bankId, const char* name, int memType, in
 INCLUDE_ASM("sound/asyncsys", cAsyncSys_ASYNCSYS_Cancel);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void cAsyncSys_DoCancel(void* self, int a);
 
 
 static inline int IsEmpty_UserHandle(cAsyncSys* s)
@@ -412,7 +410,7 @@ static inline void Push_MainMemFlags(cAsyncSys* s, int v)
 void cAsyncSys::ASYNCSYS_Cancel(int id)
 {
     if (mBusy != 0 && Peek_UserHandle(this) == id) {
-        cAsyncSys_DoCancel(this, 0);
+        DoCancel(0);
         return;
     }
     int n = (mUserHandle.Head - mUserHandle.Tail + mUserHandle.ArraySize) % mUserHandle.ArraySize;
@@ -654,7 +652,7 @@ void cAsyncSys::ASYNCSYS_Update()
         }
         case kASYNCFILE_Invalid:
         default:
-            cAsyncSys_DoCancel(this, 0);
+            DoCancel(0);
             break;
         }
         break;
@@ -746,7 +744,7 @@ void cAsyncSys::ASYNCSYS_Update()
         }
         case kASYNCFILE_Invalid:
         default:
-            cAsyncSys_DoCancel(this, 0);
+            DoCancel(0);
             break;
         }
         break;
@@ -1004,8 +1002,6 @@ cBankInstance::cBankInstance()
 INCLUDE_ASM("sound/asyncsys", _$_13cBankInstance);
 #ifdef SKIP_ASM
 extern "C" void cBankInstance_Unload(cBankInstance* self);
-extern "C" void cBankInstance_UnshareBank(void* self);
-extern "C" void cBankInstance_DeallocMem(void* self);
 
 /**
  * Destroys a sound-bank instance: unloads it (cBankInstance_Unload), then runs cBankInstance_UnshareBank and cBankInstance_DeallocMem, and frees it
@@ -1016,8 +1012,8 @@ extern "C" void cBankInstance_DeallocMem(void* self);
 cBankInstance::~cBankInstance()
 {
     Unload();
-    cBankInstance_UnshareBank(this);
-    cBankInstance_DeallocMem(this);
+    UnshareBank();
+    DeallocMem();
 }
 #endif
 #if !RETAIL_VTABLES

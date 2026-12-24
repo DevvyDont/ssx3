@@ -20,6 +20,7 @@
 #include "be/berewarddb.h"
 #include "be/beintnetwork.h"
 #include "main/ssxapp.h"
+#include "fe/feboltfilemanager.h"
 
 //100%
 INCLUDE_ASM("be/bedbreward", cBERewardDB_init);
@@ -59,8 +60,6 @@ void cBERewardDB::init(int async)
 //100%
 INCLUDE_ASM("be/bedbreward", cBERewardDB_purge);
 #ifdef SKIP_ASM
-extern "C" void cFEBoltFileManager_releaseFile(void* self, int bank, int i);
-extern "C" void cFEBoltFileManager_freeFile(void* self, int bank, int i);
 void cMemMan_free(void* p);
 
 /**
@@ -74,9 +73,9 @@ void cBERewardDB::purge()
 {
     if (mRewardFileIndex >= 0)
     {
-        char* snd = SSXApp->RealFE->mBoltFileManager;
-        cFEBoltFileManager_releaseFile(snd, 0, mRewardFileIndex);
-        cFEBoltFileManager_freeFile(snd, 0, mRewardFileIndex);
+        cFEBoltFileManager* snd = (cFEBoltFileManager*)SSXApp->RealFE->mBoltFileManager;
+        snd->releaseFile(0, mRewardFileIndex);
+        snd->freeFile(0, mRewardFileIndex);
     }
     if (mpRewardsFile != 0)
     {
@@ -107,8 +106,6 @@ void cBERewardDB::purge()
 //100%
 INCLUDE_ASM("be/bedbreward", cBERewardDB_update);
 #ifdef SKIP_ASM
-extern "C" int cFEBoltFileManager_isFileLoaded(void* self, int bank, int i);
-extern "C" void* cFEBoltFileManager_detachFileData(void* self, int bank, int i);
 
 /**
  * Finishes an asynchronous rewards-file load once the file has arrived.
@@ -121,10 +118,10 @@ extern "C" void* cFEBoltFileManager_detachFileData(void* self, int bank, int i);
 void cBERewardDB::update()
 {
     if (*((int*)this) >= 0) {
-        char* snd = SSXApp->RealFE->mBoltFileManager;
-        if (cFEBoltFileManager_isFileLoaded(snd, 0, *((int*)this)) != 0) {
-            initRewards((char*)cFEBoltFileManager_detachFileData(snd, 0, *((int*)this)));
-            cFEBoltFileManager_releaseFile(snd, 0, *((int*)this));
+        cFEBoltFileManager* snd = (cFEBoltFileManager*)SSXApp->RealFE->mBoltFileManager;
+        if (snd->isFileLoaded(0, *((int*)this)) != 0) {
+            initRewards((char*)snd->detachFileData(0, *((int*)this)));
+            snd->releaseFile(0, *((int*)this));
             *((int*)this) = -1;
         }
     }
@@ -1992,7 +1989,6 @@ cCameraAlgoList::cCameraAlgoList()
 //100%
 INCLUDE_ASM("be/bedbreward", _$_15cCameraAlgoList);
 #ifdef SKIP_ASM
-extern "C" void cCameraAlgoList_removeAll(void* self);
 
 /**
  * Destroys a camera algorithm list: frees its nodes, then the object itself when asked to.
@@ -2001,7 +1997,7 @@ extern "C" void cCameraAlgoList_removeAll(void* self);
  */
 cCameraAlgoList::~cCameraAlgoList()
 {
-    cCameraAlgoList_removeAll(this);
+    removeAll();
 }
 #endif
 

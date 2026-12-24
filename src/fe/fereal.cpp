@@ -27,6 +27,18 @@
 #include "animation/animdatabase.h"
 #include "animation/adfdatasource.h"
 #include "fe/festatebigradio.h"     // cFEStateRequestLine (its size: the host's holds 128 songs)
+#include "animation/gameanimmap.h"
+#include "be/be.h"
+#include "be/beintbolt.h"
+#include "be/beintnetwork.h"
+#include "be/beintplayer.h"
+#include "fe/feasyncmanager.h"
+#include "fe/feboltfilemanager.h"
+#include "fe/festatenet.h"
+#include "fe/festatetitle.h"
+#include "input/input.h"
+#include "online/voipman.h"
+#include "util/locale.h"
 #if !RETAIL_VTABLES
 // Host build: the classes the factories construct by name (the PS2 build calls their constructors by
 // their C names).
@@ -74,7 +86,6 @@ struct sVE0720 {
 };
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cUIState_cUIState(void* self, void* owner);
-extern "C" void cUIStateStack_pushExplicit(void* stack, void* state);
 extern sVE0720 cFEStateTransition_vtbl[];
 
 /**
@@ -99,14 +110,14 @@ cFECustom::cFECustom(cUIEngine* owner)
     mpTransitionState = (cFEStateTransition*)transition;
     if (((char*)transition) != 0) {
         cFEStateTransition_vtbl[4].fn(vthis(transition, cFEStateTransition_vtbl[4]));
-        cUIStateStack_pushExplicit(&mpEngine->mStateStack, mpTransitionState);
+        mpEngine->mStateStack.pushExplicit(mpTransitionState);
     }
 #else
     cFEStateTransition* transition = new ("cFEStateTransition", 0, 0) cFEStateTransition(mpEngine);
     mpTransitionState = transition;
     if (transition != 0) {
         transition->onCreateScreen();
-        cUIStateStack_pushExplicit(&mpEngine->mStateStack, mpTransitionState);
+        mpEngine->mStateStack.pushExplicit(mpTransitionState);
     }
 #endif /* RETAIL_VTABLES */
 }
@@ -143,8 +154,6 @@ bool cFECustom::onScreenEvent(cUIScreen* screen, unsigned int hash)
 INCLUDE_ASM("fe/fereal", cFECustom_getNextState);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-extern "C" void* cBE_getBE();
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" cUIState* cFEStateOnlineMainMenu_cFEStateOnlineMainMenu(void* self, void* owner);
 extern "C" cUIState* cFEStateCharSelect_cFEStateCharSelect(void* self, void* owner, int a);
 extern "C" cUIState* cFEStateAudioOptions_cFEStateAudioOptions(void* self, void* owner, int a, int b);
@@ -155,20 +164,14 @@ extern "C" cUIState* cFEStateOptionsSaveLoad_cFEStateOptionsSaveLoad1(void* self
 cPreGameLoadScreen* cPreGameLoadScreen_cPreGameLoadScreen(void* mem)
     __asm__("cPreGameLoadScreen_cPreGameLoadScreen__FPv");
 cPreFELoadScreen* cPreFELoadScreen_cPreFELoadScreen(void* self) __asm__("cPreFELoadScreen_cPreFELoadScreen__FPv");
-extern "C" cUIState* cFEStateTitle_cFEStateTitle1(void* self, void* owner);
 extern "C" cUIState* cFEStateLodgeRiderDetail_cFEStateLodgeRiderDetail(void* self, void* owner);
 extern "C" cUIState* cFEStateRiderDetail_cFEStateRiderDetail(void* self, void* owner, int a);
 extern "C" cUIState* cFEStateMountainRoom_cFEStateMountainRoom(void* self, void* owner, int a);
 extern "C" cUIState* cFEStatePeakRoom_cFEStatePeakRoom(void* self, void* owner, int a, int b);
 extern "C" cUIState* cFEStateRewardsRoom_cFEStateRewardsRoom(void* self, void* owner, int a, int b);
 extern "C" void cFEFlowState_setValue(void* flow, int a, int b);
-extern "C" void cFEStateNet_setFEPath(int a);
 extern "C" cUIState* cFEStateBonusMaterial_cFEStateBonusMaterial1(void* self, void* owner);
 extern "C" cUIState* cFEStateNetConfig_cFEStateNetConfig(void* self, void* owner);
-extern "C" int cBENewRaceInterface_setGameMode(void* self, int mode);
-extern "C" int cBENewRaceInterface_setGameEvent(void* self, int ev);
-extern "C" int cBENewPlayerInterface_isFirstTimeWC(void* self, int index);
-extern "C" int cBENewPlayerInterface_getLastHub(void* self, int index);
 extern "C" cUIState* cFEStateMPCircuit_cFEStateMPCircuit(void* self, void* owner);
 extern "C" cUIState* cFEStateCharEquip_cFEStateCharEquip(void* self, void* owner, int a, int b, int c);
 extern "C" cUIState* cFEStateRequestLine_cFEStateRequestLine(void* self, void* owner, int a, int b);
@@ -256,7 +259,7 @@ cUIState* cFECustom::getNextState(cUIState* pCurrentState, int pData)
         return new ("cFEStateMainMenu", 0, 0) cFEStateMainMenu(mpEngine);
 #endif /* RETAIL_VTABLES */
     case 59:
-        cFEStateNet_setFEPath(1);
+        cFEStateNet::setFEPath(1);
 #if RETAIL_VTABLES
         return cFEStateCharSelect_cFEStateCharSelect(cMemMan_alloc(144, "cFEStateCharSelect", 0, 0), mpEngine,
                                                      pCurrentState->mUserNum);
@@ -266,21 +269,21 @@ cUIState* cFECustom::getNextState(cUIState* pCurrentState, int pData)
     case 2:
         switch (pData) {
         case 11:
-            cFEStateNet_setFEPath(0);
+            cFEStateNet::setFEPath(0);
 #if RETAIL_VTABLES
             return cFEStateCharSelect_cFEStateCharSelect(cMemMan_alloc(144, "cFEStateCharSelect", 0, 0), mpEngine, 0);
 #else
             return new ("cFEStateCharSelect", 0, 0) cFEStateCharSelect(mpEngine, 0);
 #endif /* RETAIL_VTABLES */
         case 9:
-            cFEStateNet_setFEPath(0);
+            cFEStateNet::setFEPath(0);
 #if RETAIL_VTABLES
             return cFEStateCharSelect_cFEStateCharSelect(cMemMan_alloc(144, "cFEStateCharSelect", 0, 0), mpEngine, 0);
 #else
             return new ("cFEStateCharSelect", 0, 0) cFEStateCharSelect(mpEngine, 0);
 #endif /* RETAIL_VTABLES */
         case 22:
-            cFEStateNet_setFEPath(0);
+            cFEStateNet::setFEPath(0);
 #if RETAIL_VTABLES
             return cFEStateCharSelect_cFEStateCharSelect(cMemMan_alloc(144, "cFEStateCharSelect", 0, 0), mpEngine, 0);
 #else
@@ -294,7 +297,7 @@ cUIState* cFECustom::getNextState(cUIState* pCurrentState, int pData)
             return new ("cFEStateBonusMaterial", 0, 0) cFEStateBonusMaterial(mpEngine);
 #endif /* RETAIL_VTABLES */
         case 49:
-            cFEStateNet_setFEPath(1);
+            cFEStateNet::setFEPath(1);
 #if RETAIL_VTABLES
             return cFEStateNetConfig_cFEStateNetConfig(cMemMan_alloc(2332, "cFEStateNetConfig", 0, 0), mpEngine);
 #else
@@ -326,8 +329,8 @@ cUIState* cFECustom::getNextState(cUIState* pCurrentState, int pData)
 #endif /* RETAIL_VTABLES */
         {
             int one = 1;
-            cBENewRaceInterface* nr = (cBENewRaceInterface*)cBE_getInterface_Fv(cBE_getBE(), 0);
-            void* pl = cBE_getInterface_Fv(cBE_getBE(), 1);
+            cBENewRaceInterface* nr = (cBENewRaceInterface*)cBE::getBE()->getInterface(0);
+            cBENewPlayerInterface* pl = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
             cBERaceDB* beRaceDB = &(*(&cBENewRaceInterface_newRace));
             switch (beRaceDB->cGamePath) {
             case 1:
@@ -337,13 +340,13 @@ cUIState* cFECustom::getNextState(cUIState* pCurrentState, int pData)
                 return new ("cFEStateCharSetup", 0, 0) cFEStateCharSetup(mpEngine, 0);
 #endif /* RETAIL_VTABLES */
             case 0: {
-                cBENewRaceInterface_setGameMode(nr, 4);
-                cBENewRaceInterface_setGameEvent(nr, 12);
-                if (cBENewPlayerInterface_isFirstTimeWC(pl, 0)) {
+                nr->setGameMode(4);
+                nr->setGameEvent(12);
+                if (pl->isFirstTimeWC(0)) {
                     cBENewRaceInterface_bIsBamLocation = one;
                     beRaceDB->iLocationIdx = 14;
                 } else {
-                    beRaceDB->iLocationIdx = cBENewPlayerInterface_getLastHub(pl, 0);
+                    beRaceDB->iLocationIdx = pl->getLastHub(0);
                     cBENewRaceInterface_bIsBamLocation = one;
                 }
                 nr->submit();
@@ -386,7 +389,7 @@ cUIState* cFECustom::getNextState(cUIState* pCurrentState, int pData)
             if (cFEPopupSelectMultiplayerMode_selectedMode != 0 && pCurrentState->mUserNum == 1)
                 return new ("cFEStateMPCircuit", 0, 0) cFEStateMPCircuit(mpEngine);
 #endif /* RETAIL_VTABLES */
-            cBE_getInterface_Fv(cBE_getBE(), 0);
+            cBE::getBE()->getInterface(0);
             switch (cBENewRaceInterface_newRace.cGamePath) {
             case 0:
             case 1: {
@@ -474,7 +477,7 @@ cUIState* cFECustom::getNextState(cUIState* pCurrentState, int pData)
             cMemMan_alloc(sizeof(cFEStateRequestLine), "cFEStateRequestLine", 0, 0), mpEngine,
             pCurrentState->mUserNum, gInLodge);
     case 19:
-        cBE_getInterface_Fv(cBE_getBE(), 0);
+        cBE::getBE()->getInterface(0);
         switch (cBENewRaceInterface_newRace.cGamePath) {
         case 0:
         case 1:
@@ -585,7 +588,7 @@ cUIState* cFECustom::getNextState(cUIState* pCurrentState, int pData)
 #endif /* RETAIL_VTABLES */
         }
     case 8:
-        cBE_getInterface_Fv(cBE_getBE(), 0);
+        cBE::getBE()->getInterface(0);
         switch (cBENewRaceInterface_newRace.cGamePath) {
         case 0:
 #if RETAIL_VTABLES
@@ -613,12 +616,12 @@ cUIState* cFECustom::getNextState(cUIState* pCurrentState, int pData)
     case 39:
         switch (pData) {
         case 0: {
-            cBE_getInterface_Fv(cBE_getBE(), 4);
-            cBENewRaceInterface* nr = (cBENewRaceInterface*)cBE_getInterface_Fv(cBE_getBE(), 0);
-            void* pl = cBE_getInterface_Fv(cBE_getBE(), 1);
-            cBENewRaceInterface_setGameMode(nr, 4);
-            cBENewRaceInterface_setGameEvent(nr, 12);
-            cBENewRaceInterface_newRace.iLocationIdx = cBENewPlayerInterface_getLastHub(pl, 0);
+            cBE::getBE()->getInterface(4);
+            cBENewRaceInterface* nr = (cBENewRaceInterface*)cBE::getBE()->getInterface(0);
+            cBENewPlayerInterface* pl = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
+            nr->setGameMode(4);
+            nr->setGameEvent(12);
+            cBENewRaceInterface_newRace.iLocationIdx = pl->getLastHub(0);
             cBENewRaceInterface_bIsBamLocation = 1;
             nr->submit();
 #if RETAIL_VTABLES
@@ -659,8 +662,8 @@ cUIState* cFECustom::getNextState(cUIState* pCurrentState, int pData)
             break;
         case 6:
             gInLodge = 0;
-            cBE_getInterface_Fv(cBE_getBE(), 4);
-            return cFEStateTitle_cFEStateTitle1(cMemMan_alloc(76, "cFEStateTitle", 0, 0), mpEngine);
+            cBE::getBE()->getInterface(4);
+            return (cUIState*)((cFEStateTitle*)cMemMan_alloc(76, "cFEStateTitle", 0, 0))->cFEStateTitle1(mpEngine);
         }
         break;
     case 40:
@@ -783,9 +786,6 @@ cUIState* cFECustom::getNextState(cUIState* pCurrentState, int pData)
 INCLUDE_ASM("fe/fereal", cFECustom_getPrevState);
 #ifdef SKIP_ASM
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 cPreGameLoadScreen* cPreGameLoadScreen_cPreGameLoadScreen(void* mem)
     __asm__("cPreGameLoadScreen_cPreGameLoadScreen__FPv");
 extern "C" cUIState* cFEStateCharSelect_cFEStateCharSelect(void* mem, void* owner, int a2);
@@ -794,7 +794,6 @@ extern "C" cUIState* cFEStateRiderDetail_cFEStateRiderDetail(void* mem, void* ow
 extern "C" cUIState* cFEStateEventSelect_cFEStateEventSelect1(void* mem, void* owner, int a2);
 extern "C" cUIState* cFEStateOptions_cFEStateOptions1(void* mem, void* owner, int a2);
 extern "C" cUIState* cFEStateOptionsSaveLoad_cFEStateOptionsSaveLoad1(void* mem, void* owner);
-extern "C" cUIState* cFEStateTitle_cFEStateTitle1(void* self, void* owner);
 extern "C" cUIState* cFEStateMainMenu_cFEStateMainMenu1(void* mem, void* owner);
 extern "C" cUIState* cFEStateAudioOptions_cFEStateAudioOptions(void* mem, void* owner, int a2, int a3);
 extern "C" cUIState* cFEStateOnlineMainMenu_cFEStateOnlineMainMenu(void* mem, void* owner);
@@ -841,7 +840,7 @@ cUIState* cFECustom::getPrevState(cUIState* desc, int stateData)
             return new ("cFEStateOnlineMainMenu", 0, 0) cFEStateOnlineMainMenu(mpEngine);
 #endif /* RETAIL_VTABLES */
         }
-        cBE_getInterface_Fv(cBE_getBE(), 0);
+        cBE::getBE()->getInterface(0);
         switch (cBENewRaceInterface_newRace.cGamePath) {
         case 1:
 #if RETAIL_VTABLES
@@ -912,7 +911,7 @@ cUIState* cFECustom::getPrevState(cUIState* desc, int stateData)
         return new ("cFEStateAudioOptions", 0, 0) cFEStateAudioOptions(mpEngine, desc->mUserNum, gInLodge);
 #endif /* RETAIL_VTABLES */
     case 19:
-        cBE_getInterface_Fv(cBE_getBE(), 0);
+        cBE::getBE()->getInterface(0);
         switch (cBENewRaceInterface_newRace.cGamePath) {
         case 0:
         case 1:
@@ -957,7 +956,7 @@ cUIState* cFECustom::getPrevState(cUIState* desc, int stateData)
         return new ("cFEStateCharSelect", 0, 0) cFEStateCharSelect(mpEngine, desc->mUserNum);
 #endif /* RETAIL_VTABLES */
     case 8: {
-        cBE_getInterface_Fv(cBE_getBE(), 0);
+        cBE::getBE()->getInterface(0);
         int gamePath = cBENewRaceInterface_newRace.cGamePath;
         if (gamePath >= 3) {
             goto other;
@@ -1051,7 +1050,7 @@ cUIState* cFECustom::getPrevState(cUIState* desc, int stateData)
         break;
     case 2:
     case 39:
-        return cFEStateTitle_cFEStateTitle1(cMemMan_alloc(76, "cFEStateTitle", 0, 0), mpEngine);
+        return (cUIState*)((cFEStateTitle*)cMemMan_alloc(76, "cFEStateTitle", 0, 0))->cFEStateTitle1(mpEngine);
     case 40:
     case 41:
 #if RETAIL_VTABLES
@@ -1188,12 +1187,7 @@ cRealFE::~cRealFE()
 INCLUDE_ASM("fe/fereal", cRealFE_gainFocus);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-extern "C" void* cBE_getBE();
-extern "C" void cBE_newProfile(void* be, int b);
 extern "C" void* MEM_fill(void* p, int c, int n);
-extern "C" void cBE_setState(int state);
-extern "C" void cGraphicsMan_UploadTextures(void* p);
-extern "C" void cFELocale_unloadOV(void* p);
 extern "C" void cFEFlowState_setNumStates(void* flow, int n);
 extern char gFlowState;
 extern int gWeHaveToClearTheBackEnd;
@@ -1222,17 +1216,17 @@ void cRealFE::gainFocus()
     cPS2GraphicsMan* graphicsMan;
     sVEntry<tClearColourFn>* vt;
     if (gWeHaveToClearTheBackEnd != 0) {
-        cBE_newProfile(cBE_getBE(), 0);
-        cBE_newProfile(cBE_getBE(), 1);
-        cBE_newProfile(cBE_getBE(), 2);
+        cBE::getBE()->newProfile(0);
+        cBE::getBE()->newProfile(1);
+        cBE::getBE()->newProfile(2);
         MEM_fill(((char*)&cBERules_mRules), 0, 0x20);
         gWeHaveToClearTheBackEnd = 0;
     }
     mMovieSkippable = 0;
     mWaitRenderNum = 0;
-    cBE_setState(0);
-    cGraphicsMan_UploadTextures(GrMan);
-    cFELocale_unloadOV(SSXApp->FELocale);
+    cBE::setState(0);
+    GrMan->UploadTextures();
+    SSXApp->FELocale->unloadOV();
     cDepthFog_m_Enable = 0;
     cScreenTint_m_Enable = 0;
     cLightGlow_m_Enable = 0;
@@ -1256,22 +1250,10 @@ void cRealFE::gainFocus()
 //100%
 INCLUDE_ASM("fe/fereal", cRealFE_load);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-void cBEBoltInterface_loadBoltDB(void* iface) __asm__("cBEBoltInterface_loadBoltDB__FPv");
-extern "C" void cBEBoltInterface_restoreVisibleFlags(void* iface);
-extern "C" void cFELocale_loadFE(void* self);
-extern "C" void cUIEngine_loadFile(void* engine, const char* path);
-// PORT: the unit declares cRealFE_loadCharAnimations without parameters; this caller passes self.
-extern "C" void cRealFE_loadCharAnimations_1(void* self) __asm__("cRealFE_loadCharAnimations");
-extern "C" void cFEBoltFileManager_init(void* self);
-extern "C" void cFERiderManager_init(void* self);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cFECustom_cFECustom(cFECustom* self, cUIEngine* owner);
 extern "C" void* cFESound_cFESound(cFESound* self);
-extern "C" void cIrradianceDataBase_Load(void* db);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern "C" void cSSXAudio_FrontEndLoad(void* snd);
 extern char str_data_ui_fe[];
 extern char str_FEUIInput[];
 extern char str_FEUICustom[];
@@ -1314,25 +1296,25 @@ void cRealFE::load()
 {
     cAppMan_TheAppMan->LoadTimer.startload(3.5f);
     progress_1E80(20.0f);
-    void* iface = cBE_getInterface_Fv(cBE_getBE(), 9);
-    cBEBoltInterface_loadBoltDB(iface);
-    cBEBoltInterface_restoreVisibleFlags(iface);
-    cFELocale_loadFE(SSXApp->FELocale);
+    cBEBoltInterface* iface = (cBEBoltInterface*)cBE::getBE()->getInterface(9);
+    iface->loadBoltDB();
+    iface->restoreVisibleFlags();
+    SSXApp->FELocale->loadFE();
     progress_1E80(50.0f);
     {
         cPS2GraphicsMan* g = GrMan;
         g->InitTextures(0);
     }
-    sUI_1E80* ui = ((sUI_1E80*)mpUI);
+    cUIEngine* ui = mpUI;
     // Looks like a macro expansion: a local copy of the path plus the load call.
     do {
         sStr11_1E80 path = *(sStr11_1E80*)str_data_ui_fe;
-        cUIEngine_loadFile(ui, str_data_ui_fe);
+        ui->loadFile(str_data_ui_fe);
     } while (0);
     progress_1E80(75.0f);
-    cRealFE_loadCharAnimations_1(this);
-    cFEBoltFileManager_init(mBoltFileManager);
-    cFERiderManager_init(&mRiderManager);
+    loadCharAnimations();
+    ((cFEBoltFileManager*)mBoltFileManager)->init();
+    mRiderManager.init();
     cFE* cam = SSXApp->RealFE;
     t4Vector pos;
     t4Vector up;
@@ -1382,8 +1364,8 @@ void cRealFE::load()
     ((sUI_1E80*)mpUI)->f10 = feLocale;
     void* fontInterface = *(void**)(g + 0x88);
     ((sUI_1E80*)mpUI)->f8 = fontInterface;
-    cIrradianceDataBase_Load(cIrradianceDataBase_TheDataBase);
-    cSSXAudio_FrontEndLoad(cAudioInterface_bxAudio());
+    ((cIrradianceDataBase*)cIrradianceDataBase_TheDataBase)->Load();
+    cAudioInterface_bxAudio()->FrontEndLoad();
 }
 #endif
 
@@ -1427,11 +1409,7 @@ INCLUDE_ASM("fe/fereal", cRealFE_purge);
 #ifdef SKIP_ASM
 extern char cIrradianceDataBase_TheDataBase[];
 extern "C" void cRealFE_purgeCharAnimations(cRealFE* self);
-extern "C" void cFERiderManager_purge(void* p);
-extern "C" void cFEBoltFileManager_purge(void* p);
-extern "C" void cIrradianceDataBase_Purge(void* p);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern "C" void cSSXAudio_FrontEndPurge(void* p);
 
 /**
  * Unloads the front end: flushes the renderer, then frees the character animations, front-end data and audio.
@@ -1446,24 +1424,19 @@ void cRealFE::purge()
     cPS2GraphicsMan* ps2GraphicsMan = GrMan;
     ps2GraphicsMan->FlushRenderer();
     purgeCharAnimations();
-    cFERiderManager_purge(&mRiderManager);
-    cFEBoltFileManager_purge(mBoltFileManager);
-    cIrradianceDataBase_Purge(cIrradianceDataBase_TheDataBase);
+    mRiderManager.purge();
+    ((cFEBoltFileManager*)mBoltFileManager)->purge();
+    ((cIrradianceDataBase*)cIrradianceDataBase_TheDataBase)->Purge();
     cSSXApp* st = SSXApp;
     st->RealFE = 0;
     st->DebugFE = 0;
-    cSSXAudio_FrontEndPurge(cAudioInterface_bxAudio());
+    cAudioInterface_bxAudio()->FrontEndPurge();
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/fereal", cRealFE_render);
 #ifdef SKIP_ASM
-extern "C" int cFadeScreen_drawFade(void* self);
-extern "C" void cMoviePlayer_asyncRender(void* h, int a1);
-extern "C" void cUIEngine_render3D(void* ui);
-extern "C" void cFERiderManager_render(void* p);
-extern "C" void cUIEngine_render2D(void* ui);
 // The retail callers also pass a flag in the next integer register; cSSXAudio::Update does not read it.
 extern "C" void cSSXAudio_Update(void* snd, float t, int a1);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
@@ -1532,13 +1505,13 @@ bool cRealFE::render()
     if (mWaitRenderNum != 0) {
         mWaitRenderNum -= 1;
     }
-    if (cFadeScreen_drawFade(this) != 0) {
+    if (drawFade() != 0) {
         GrMan->DrawFrame();
         return true;
     }
-    void* moviePlayer = mpMoviePlayer;
+    cMoviePlayer* moviePlayer = mpMoviePlayer;
     if (moviePlayer != 0) {
-        cMoviePlayer_asyncRender(moviePlayer, 0);
+        moviePlayer->asyncRender(0);
         GrMan->DrawFrame();
         return true;
     }
@@ -1623,12 +1596,12 @@ bool cRealFE::render()
     feDrawState(GrMan)->setG12(13);
     feDrawState(GrMan)->setAlpha(21);
     feDrawState(GrMan)->setG2(5);
-    cUIEngine_render3D(mpUI);
-    cFERiderManager_render(&mRiderManager);
+    mpUI->render3D();
+    mRiderManager.render();
     GrMan->m_pCurrentDrawState--;
     GrMan->PopView();
     GrMan->PopViewport();
-    cUIEngine_render2D(mpUI);
+    mpUI->render2D();
     GrMan->DrawFrame();
     cSSXAudio_Update(cAudioInterface_bxAudio(), 0.02f, 0);
     return true;
@@ -1638,22 +1611,7 @@ bool cRealFE::render()
 //100%
 INCLUDE_ASM("fe/fereal", cRealFE_update);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void cFadeScreen_update(void* self);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern "C" void tMoviePlayOptions_SetDefaults(void* self);
-extern "C" int cMoviePlayer_init(void* p, void* q);
-extern "C" bool cMoviePlayer_asyncPlay(void* self);
-extern "C" void cMoviePlayer_asyncUpdate(void* self);
-int cSSXAudio_PlayIntroMovieWithDJ(void* self) __asm__("cSSXAudio_PlayIntroMovieWithDJ__FPv");
-void* cInput_getState(void* self, int a1) __asm__("cInput_getState__FPvi");
-extern "C" void cUIEngine_update(void* self);
-extern "C" void cFEBoltFileManager_update(void* p);
-extern "C" void cFERiderManager_update(void* p);
-extern "C" void cFEAsyncManager_Update(void* p);
-extern "C" void LobbyMan_update(void* p);
 extern int cRealFE_mMovieList;
 extern int cRealFE_currentMovie;
 extern int cRealFE_introDJAudioFile;
@@ -1683,13 +1641,13 @@ extern int EnableOnline;
 void cRealFE::update()
 {
     if (mWaitRenderNum != 0) return;
-    cFadeScreen_update(((char*)this));
+    cFadeScreen::update();
     if (mpMoviePlayer == 0) {
         if (cRealFE_mMovieList != 0) {
             mpMoviePlayer = new ("MoviePlayer", 0x100, 0) cMoviePlayer;
             cAudioInterface_bxAudio()->PauseSong();
             tMoviePlayOptions info;
-            tMoviePlayOptions_SetDefaults(&info);
+            info.SetDefaults();
             int movieBits = cRealFE_mMovieList;
             mMovieSkippable = 0;
             if (movieBits & 1) {
@@ -1701,8 +1659,9 @@ void cRealFE::update()
                 cRealFE_mMovieList = movieBits & 0xFFFFFFFD;
                 cRealFE_currentMovie = 2;
             } else if (movieBits & 4) {
-                cBE_getInterface_Fv(cBE_getBE(), 4);
-                if (((cBEOptionInterface_mOption[0] >> 22) & 7) == 0 && cSSXAudio_PlayIntroMovieWithDJ(cAudioInterface_bxAudio()) != 0) {
+                cBE::getBE()->getInterface(4);
+                if (((cBEOptionInterface_mOption[0] >> 22) & 7) == 0
+                    && cAudioInterface_bxAudio()->PlayIntroMovieWithDJ() != 0) {
                     (*(int*)&info.sAudioFileName) = cRealFE_introDJAudioFile;
                     (*(int*)&info.sVideoFileName) = cRealFE_introDJMovieFile[0];
                 } else {
@@ -1714,21 +1673,21 @@ void cRealFE::update()
                 mMovieSkippable = 1;
             }
             info.bSoundOn = 1;
-            cMoviePlayer_init(mpMoviePlayer, &info);
-            cMoviePlayer_asyncPlay(mpMoviePlayer);
+            mpMoviePlayer->init(&info);
+            mpMoviePlayer->asyncPlay();
         }
         if (mpMoviePlayer == 0) goto noh;
     }
     {
     int done = *(int*)mpMoviePlayer;
     if (done == 0) {
-        cMoviePlayer_asyncUpdate(mpMoviePlayer);
+        mpMoviePlayer->asyncUpdate();
         if (mMovieSkippable != 0) {
             for (int i = 0; i < 2; i++) {
                 void** input = (void**)SSXApp->Inputs[i];
                 int ok = *input != 0 && **(int**)input != 0;
                 if (ok) {
-                    if (cInput_getState(input, 0x70) != 0 || cInput_getState(input, 122) != 0) {
+                    if (((cInput*)input)->getState(0x70) != 0 || ((cInput*)input)->getState(122) != 0) {
                         done = 1;
                         goto out;
                     }
@@ -1750,21 +1709,21 @@ void cRealFE::update()
     }
 noh:
         if ((int)SSXApp->LoadingModule == 0) {
-            cUIEngine_update(mpUI);
+            mpUI->update();
         } else {
             IsEnding = 1;
         }
         ((cSimpleCamera*)&mCamera)->update();   // through the base: a virtual call, as retail makes it
-        cFEBoltFileManager_update(mBoltFileManager);
-        cFERiderManager_update(&mRiderManager);
+        ((cFEBoltFileManager*)mBoltFileManager)->update();
+        mRiderManager.update();
         if ((void*)SSXApp->mFEAsyncManager != 0) {
-            cFEAsyncManager_Update(SSXApp->mFEAsyncManager);
+            SSXApp->mFEAsyncManager->Update();
         }
         if (EnableOnline != 0) {
             mConnMan.update();
             mGameConnMan.update();
             if (LobbyMan_mLobbyMan != 0) {
-                LobbyMan_update(LobbyMan_mLobbyMan);
+                LobbyMan_mLobbyMan->update();
             }
         }
 }
@@ -1775,7 +1734,6 @@ INCLUDE_ASM("fe/fereal", cRealFE_loadCharAnimations);
 #ifdef SKIP_ASM
 extern "C" void FILESYS_addbigsync(char* name, int a1, int a2, void* out);
 extern "C" void FILESYS_delbigsync(void* handle, int arg);
-extern "C" void cGameAnimMap_addSource(void* self, int kind, void* list);
 // PORT: cGameAnimMap_testResolve__Fv is called with the map in $a0; bind the 1-arg form to that symbol.
 void cGameAnimMap_testResolve_p(void* map) __asm__("cGameAnimMap_testResolve__Fv");
 extern char* cRealFE_charAnimFiles[1];
@@ -1800,7 +1758,7 @@ void cRealFE::loadCharAnimations()
     for (i = 0; i < 1; i++) {
         cAdfDataSource* anim = new ("AdfDataSourceFE", 0, 0) cAdfDataSource(cRealFE_charAnimFiles[i]);
         cAnimDataBase_TheAnimDataBase_K1A2B00->anims[(unsigned char)i] = anim;
-        cGameAnimMap_addSource(cGameAnimMap_TheGameAnimMap, i, anim);
+        ((cGameAnimMap*)cGameAnimMap_TheGameAnimMap)->addSource(i, anim);
     }
     cGameAnimMap_testResolve_p(cGameAnimMap_TheGameAnimMap);
     FILESYS_delbigsync(handle, 100);
@@ -1811,8 +1769,6 @@ void cRealFE::loadCharAnimations()
 INCLUDE_ASM("fe/fereal", cRealFE_purgeCharAnimations);
 #ifdef SKIP_ASM
 extern void* cGameAnimMap_TheGameAnimMap;
-extern "C" void cGameAnimMap_remSource(void* a, void* b);
-extern "C" void cAnimDataBase_purgeChanCache(void* a);
 extern "C" void _$_14cAdfDataSource(void* a, int b);
 
 /**
@@ -1829,10 +1785,10 @@ void cRealFE::purgeCharAnimations()
         unsigned char idx = i;
         cAdfDataSource* animData = cAnimDataBase_TheAnimDataBase->DataSources[idx];
         if (animData != 0) {
-            cGameAnimMap_remSource(cGameAnimMap_TheGameAnimMap, animData);
+            ((cGameAnimMap*)cGameAnimMap_TheGameAnimMap)->remSource(animData);
             cAnimDataBase* tbl = cAnimDataBase_TheAnimDataBase;
             tbl->DataSources[idx] = 0;
-            cAnimDataBase_purgeChanCache(tbl);
+            tbl->purgeChanCache();
             _$_14cAdfDataSource(animData, 3);
         }
     }
@@ -1844,20 +1800,8 @@ INCLUDE_ASM("fe/fereal", cRealFE_loadStartState);
 #ifdef SKIP_ASM
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cUIState_cUIState(void* self, void* owner);
-extern "C" void cUIStateStack_pushExplicit(void* stack, void* state);
-extern "C" void cUIStateStack_push(void* stack, void* state);
-extern "C" cUIState* cFEStateTitle_cFEStateTitle1(void* self, void* owner);
 extern "C" cUIState* cFEStateLodge_cFEStateLodge(void* self, void* owner);
 extern "C" cUIState* cFEStateRelogin_cFEStateRelogin(void* self, void* owner);
-extern "C" void cCommSystem_closeChannel(void* a, int b);
-extern "C" void cVoipMan_turnVoiceOff(void* a);
-extern "C" void cVoipMan_disconnect(void* a);
-extern "C" void LobbyMan_connect(void* a, int b);
-extern "C" void cBENetworkInterface_restoreCharProfile(void* a, int b);
-extern "C" void cBE_newProfile(void* be, int b);
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern void* cFEStateBackground_vtbl[];
 extern int cRealFE_mStartState;
 extern int gInLodge;
@@ -1882,7 +1826,7 @@ void cRealFE::loadStartState()
     cFEStateBackground* backState = new ("cFEStateBackground", 0, 0) cFEStateBackground(mpUI);
 #endif /* RETAIL_VTABLES */
     backState->onCreateScreen();
-    cUIStateStack_pushExplicit(&mpUI->mStateStack, backState);
+    mpUI->mStateStack.pushExplicit(backState);
     switch (cRealFE_mStartState) {
     case 0: {
         gInLodge = 0;
@@ -1890,8 +1834,8 @@ void cRealFE::loadStartState()
             break;
         if (PC_HOOK_HANDLED(hub_return, mpUI)) // PC: after an online hub race, the hub (pc/hub/hubrace.cpp)
             break;
-        void* st = cFEStateTitle_cFEStateTitle1(cMemMan_alloc(76, "cFEStateTitle", 0, 0), (char*)mpUI);
-        cUIStateStack_push(&mpUI->mStateStack, st);
+        void* st = (cUIState*)((cFEStateTitle*)cMemMan_alloc(76, "cFEStateTitle", 0, 0))->cFEStateTitle1(mpUI);
+        mpUI->mStateStack.push((cUIState*)st);
         break;
     }
     case 39: {
@@ -1901,7 +1845,7 @@ void cRealFE::loadStartState()
 #else
         void* st = new ("cFEStateLodge", 0, 0) cFEStateLodge(mpUI);
 #endif /* RETAIL_VTABLES */
-        cUIStateStack_push(&mpUI->mStateStack, st);
+        mpUI->mStateStack.push((cUIState*)st);
         cRealFE_mStartState = 0;
         break;
     }
@@ -1912,14 +1856,14 @@ void cRealFE::loadStartState()
 #else
         void* st = new ("cFEStateRelogin", 0, 0) cFEStateRelogin(mpUI);
 #endif /* RETAIL_VTABLES */
-        cUIStateStack_push(&mpUI->mStateStack, st);
-        cCommSystem_closeChannel(cCommSystem_mCommSystem, cGameComm_mGameComm->mChannel);
-        cVoipMan_turnVoiceOff(VoipMan);
-        cVoipMan_disconnect(VoipMan);
-        LobbyMan_connect(LobbyMan_mLobbyMan, 1);
-        cBENetworkInterface_restoreCharProfile(cBE_getInterface_Fv(SSXApp->BE, 7), 0);
-        cBE_newProfile(cBE_getBE(), 1);
-        cBE_newProfile(cBE_getBE(), 2);
+        mpUI->mStateStack.push((cUIState*)st);
+        cCommSystem_mCommSystem->closeChannel(cGameComm_mGameComm->mChannel);
+        ((cVoipMan*)VoipMan)->turnVoiceOff();
+        ((cVoipMan*)VoipMan)->disconnect();
+        LobbyMan_mLobbyMan->connect(1);
+        ((cBENetworkInterface*)SSXApp->BE->getInterface(7))->restoreCharProfile(0);
+        cBE::getBE()->newProfile(1);
+        cBE::getBE()->newProfile(2);
         cRealFE_mStartState = 0;
         break;
     }
@@ -1946,7 +1890,6 @@ INCLUDE_ASM("fe/fereal", cFESound_playSound);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern "C" void cSSXAudio_MenuSound(void* snd, int a1);
 /**
  * Plays the front-end menu sound for a UI sound event (vtable cFESound_vtbl entry 2, playSound).
  *
@@ -1960,22 +1903,22 @@ void cFESound::playSound(int sel)
 {
     switch (sel) {
     case kMenuNavHorizontal:
-        cSSXAudio_MenuSound(cAudioInterface_bxAudio(), keMenuSoundType_FELeftRight);
+        cAudioInterface_bxAudio()->MenuSound(keMenuSoundType_FELeftRight);
         break;
     case kMenuNavVertical:
-        cSSXAudio_MenuSound(cAudioInterface_bxAudio(), keMenuSoundType_FEUpDown);
+        cAudioInterface_bxAudio()->MenuSound(keMenuSoundType_FEUpDown);
         break;
     case kMenuCancel:
-        cSSXAudio_MenuSound(cAudioInterface_bxAudio(), keMenuSoundType_FEBack);
+        cAudioInterface_bxAudio()->MenuSound(keMenuSoundType_FEBack);
         break;
     case kMenuError:
-        cSSXAudio_MenuSound(cAudioInterface_bxAudio(), keMenuSoundType_FEError);
+        cAudioInterface_bxAudio()->MenuSound(keMenuSoundType_FEError);
         break;
     case kMenuOption:
-        cSSXAudio_MenuSound(cAudioInterface_bxAudio(), keMenuSoundType_FEForward);
+        cAudioInterface_bxAudio()->MenuSound(keMenuSoundType_FEForward);
         break;
     case kMenuSelect:
-        cSSXAudio_MenuSound(cAudioInterface_bxAudio(), keMenuSoundType_FEForward);
+        cAudioInterface_bxAudio()->MenuSound(keMenuSoundType_FEForward);
         break;
     }
 }
@@ -2000,7 +1943,6 @@ INCLUDE_ASM("fe/fereal", cOVSound_playSound);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern "C" void cSSXAudio_MenuSound(void* snd, int a1);
 /**
  * Plays the overlay menu sound for a UI sound event.
  *
@@ -2014,22 +1956,22 @@ void cOVSound::playSound(int sel)
 {
     switch (sel) {
     case kMenuNavHorizontal:
-        cSSXAudio_MenuSound(cAudioInterface_bxAudio(), keMenuSoundType_IGLeftRight);
+        cAudioInterface_bxAudio()->MenuSound(keMenuSoundType_IGLeftRight);
         break;
     case kMenuNavVertical:
-        cSSXAudio_MenuSound(cAudioInterface_bxAudio(), keMenuSoundType_IGUpDown);
+        cAudioInterface_bxAudio()->MenuSound(keMenuSoundType_IGUpDown);
         break;
     case kMenuCancel:
-        cSSXAudio_MenuSound(cAudioInterface_bxAudio(), keMenuSoundType_IGBack);
+        cAudioInterface_bxAudio()->MenuSound(keMenuSoundType_IGBack);
         break;
     case kMenuError:
-        cSSXAudio_MenuSound(cAudioInterface_bxAudio(), keMenuSoundType_IGError);
+        cAudioInterface_bxAudio()->MenuSound(keMenuSoundType_IGError);
         break;
     case kMenuOption:
-        cSSXAudio_MenuSound(cAudioInterface_bxAudio(), keMenuSoundType_IGForward);
+        cAudioInterface_bxAudio()->MenuSound(keMenuSoundType_IGForward);
         break;
     case kMenuSelect:
-        cSSXAudio_MenuSound(cAudioInterface_bxAudio(), keMenuSoundType_IGForward);
+        cAudioInterface_bxAudio()->MenuSound(keMenuSoundType_IGForward);
         break;
     }
 }

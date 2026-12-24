@@ -19,7 +19,6 @@
 #include "ui/uiscreen.h"
 #include "placementnew.h"
 
-extern "C" void cListNode_removeFromList(void* self);
 
 //100%
 INCLUDE_ASM("ui/uiscreen", cUIThread_deleteThread__FPv);
@@ -29,7 +28,7 @@ INCLUDE_ASM("ui/uiscreen", cUIThread_deleteThread__FPv);
  */
 void cUIThread::deleteThread()
 {
-    cListNode_removeFromList(this);
+    removeFromList();
     delete this;
 }
 #endif
@@ -37,7 +36,6 @@ void cUIThread::deleteThread()
 //100%
 INCLUDE_ASM("ui/uiscreen", cUIScreen__cUIScreen);
 #ifdef SKIP_ASM
-extern "C" void cList_destroyList_C558(void*) __asm__("cList_destroyList");
 extern "C" void cListNode_destroyListNode(void*);
 extern "C" void cUIThing__cUIThing(void* self, int flags) __asm__("_$_8cUIThing");
 void cMemMan_free(void* p);
@@ -65,21 +63,21 @@ extern "C" void cUIScreen__cUIScreen(cUIScreen* self, int flags)
     }
     VPTR_OF(cList, &self->mRootGroup.mList) = cList_vtbl;
     VPTR_OF(cListNode, &self->mRootGroup) = cUIGroup_vtbl;
-    cList_destroyList_C558(&self->mRootGroup.mList);
+    self->mRootGroup.mList.destroyList();
     char* rootGroup = (char*)&self->mRootGroup;
     VPTR_OF(cListNode, &self->mRootGroup.mList.mEnd) = cListNode_vtbl;
-    cListNode_destroyListNode(&self->mRootGroup.mList.mEnd);
+    self->mRootGroup.mList.mEnd.destroyListNode();
     VPTR_OF(cListNode, &self->mRootGroup.mList.mStart) = cListNode_vtbl;
     cListNode_destroyListNode(&self->mRootGroup.mList);
     cUIThing__cUIThing(rootGroup, 2);
     VPTR_OF(cList, &self->mThreads) = cList_vtbl;
-    cList_destroyList_C558(&self->mThreads);
+    self->mThreads.destroyList();
     VPTR_OF(cListNode, &self->mThreads.mEnd) = cListNode_vtbl;
-    cListNode_destroyListNode(&self->mThreads.mEnd);
+    self->mThreads.mEnd.destroyListNode();
     VPTR_OF(cListNode, &self->mThreads.mStart) = cListNode_vtbl;
     cListNode_destroyListNode(&self->mThreads);
     VPTR_OF(cListNode, self) = cListNode_vtbl;
-    cListNode_destroyListNode(((char*)self));
+    self->destroyListNode();
     if (flags & 1) {
         operator_delete((int*)self);
     }
@@ -210,7 +208,6 @@ INCLUDE_ASM("ui/uiscreen", cUIScreen_getPrimaryThread);
 #ifdef SKIP_ASM
 struct cList;
 struct cListNode;
-int cListNode_isSentinel(cListNode*) __asm__("cListNode_isSentinel__FP9cListNode");
 
 /**
  * Returns the screen's primary animation thread: the first one in mThreads with mIsPrimary (bit 25 of its word
@@ -222,7 +219,7 @@ cUIThread* cUIScreen::getPrimaryThread()
 {
     cUIThread* n = (cUIThread*)mThreads.first();
     if (n != 0) {
-        for (; !cListNode_isSentinel((cListNode*)n); n = (cUIThread*)n->mpNext) {
+        for (; !n->isSentinel(); n = (cUIThread*)n->mpNext) {
             if ((*(int*)&n->mStopFrameNumber >> 25) & 1) { // mIsPrimary
                 return n;
             }
@@ -232,7 +229,6 @@ cUIThread* cUIScreen::getPrimaryThread()
 }
 #endif
 
-void cUIThread_deleteThread(void* self) __asm__("cUIThread_deleteThread__FPv");
 extern "C" void cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 
 //99.75%
@@ -247,11 +243,11 @@ INCLUDE_ASM("ui/uiscreen", cUIScreen_jumpToFrame__FPvUs);
  */
 void cUIScreen::jumpToFrame(unsigned short frame)
 {
-    void* thread = getPrimaryThread();
+    cUIThread* thread = getPrimaryThread();
     if (thread != 0) {
-        cUIThread_deleteThread(thread);
+        thread->deleteThread();
     }
-    cUIScreen_playFrame(this, frame, 0);
+    playFrame(frame, 0);
 }
 #endif
 
@@ -298,8 +294,6 @@ INCLUDE_ASM("ui/uiscreen", cUIScreen_playFrameByThread);
 #ifdef SKIP_ASM
 // Command handlers: every one is called with (self, list, cmd, thread); the unit's definitions declare only the
 // parameters each reads, so they're bound here by asm label with the full argument list.
-extern void cUIScreen_parseKeyframePause_4(void *, void *, void *, void *) __asm__("cUIScreen_parseKeyframePause");
-extern void cUIScreen_parseKeyframeJump_4(void *, void *, void *, void *) __asm__("cUIScreen_parseKeyframeJump");
 extern void cUIScreen_parseKeyframeSpawn_4(void *, void *, void *, void *) __asm__("cUIScreen_parseKeyframeSpawn");
 extern void cUIScreen_parseObjectAnim_4(void *, void *, void *, void *) __asm__("cUIScreen_parseObjectAnim");
 extern void cUIScreen_parseObjectSetPos_4(void *, void *, void *, void *) __asm__("cUIScreen_parseObjectSetPos");
@@ -309,7 +303,6 @@ extern void cUIScreen_parseEventTrigger_4(void *, void *, void *, void *) __asm_
 extern void cUIScreen_parseScreenFocusGain_4(void *, void *, void *, void *) __asm__("cUIScreen_parseScreenFocusGain");
 extern void cUIScreen_parseScreenFocusLose_4(void *, void *, void *, void *) __asm__("cUIScreen_parseScreenFocusLose");
 extern void cUIScreen_parseScreenStart_4(void *, void *, void *, void *) __asm__("cUIScreen_parseScreenStart__FPv");
-extern void cUIScreen_parseScreenEnd_4(void *, void *, void *, void *) __asm__("cUIScreen_parseScreenEnd");
 
 /**
  * Advances a thread one frame (toward its stop frame, if any) and runs the commands of the frame it was on.
@@ -350,10 +343,10 @@ void cUIScreen::playFrameByThread(cUIThread* thread)
             do {
                 switch (cmd->mTag) {
                 case tUIKCPBase::kKCP_KeyframePause:
-                    cUIScreen_parseKeyframePause_4(this, list, cmd, uiThread);
+                    parseKeyframePause(list, cmd, uiThread);
                     break;
                 case tUIKCPBase::kKCP_KeyframeJump:
-                    cUIScreen_parseKeyframeJump_4(this, list, cmd, uiThread);
+                    parseKeyframeJump(list, (tUIKCPKeyframeJump*)cmd, uiThread);
                     break;
                 case tUIKCPBase::kKCP_KeyframeSpawn:
                     cUIScreen_parseKeyframeSpawn_4(this, list, cmd, uiThread);
@@ -377,7 +370,7 @@ void cUIScreen::playFrameByThread(cUIThread* thread)
                     cUIScreen_parseScreenStart_4(this, list, cmd, uiThread);
                     break;
                 case tUIKCPBase::kKCP_ScreenEnd:
-                    cUIScreen_parseScreenEnd_4(this, list, cmd, uiThread);
+                    parseScreenEnd(list, cmd, uiThread);
                     break;
                 case tUIKCPBase::kKCP_ScreenFocusGain:
                     cUIScreen_parseScreenFocusGain_4(this, list, cmd, uiThread);
@@ -453,7 +446,7 @@ void cUIScreen::parseKeyframeSpawn(void* pFrame, tUIKCPKeyframeJump* pKCP)
     unsigned int i;
     for (i = 0; i < mpKeyframeBlock->mNumFrames; i++) {
         if (entry->mHashID == pKCP->mFrameHashName) {
-            cUIScreen_playFrame(this, entry->mFrameNumber, 1);
+            playFrame(entry->mFrameNumber, 1);
             return;
         }
         entry = (tUIFrameHeader*)((char*)entry + ((int)entry->mByteSize));
@@ -465,7 +458,6 @@ void cUIScreen::parseKeyframeSpawn(void* pFrame, tUIKCPKeyframeJump* pKCP)
 INCLUDE_ASM("ui/uiscreen", cUIScreen_parseObjectAnim);
 #ifdef SKIP_ASM
 extern "C" cUIThing* cUIScreen_getObjectByHashName(cUIScreen* self, int hash);
-extern "C" void* cUIAnimationBank_getAnimationByHashName(void* bank, int hash);
 // PORT: callers pass a 5th arg (0) that cUIThing_playAnimation never reads
 extern "C" void cUIThing_playAnimation(void* self, void* anim, unsigned char mode, unsigned short v, int x);
 
@@ -482,9 +474,7 @@ void cUIScreen::parseObjectAnim(tUIFrameHeader* pFrame, tUIKCPObjectAnimate* msg
 {
     void* obj = getObjectByHashName((int)msg->mObjectHashID);
     if (obj != 0) {
-        void* anim = cUIAnimationBank_getAnimationByHashName(
-            &mpState->mpEngine->mAnimBank,
-            (int)msg->mAnimationID);
+        void* anim = mpState->mpEngine->mAnimBank.getAnimationByHashName((int)msg->mAnimationID);
         if (anim != 0) {
             cUIThing_playAnimation(obj, anim, *(unsigned char*)&msg->mPlaybackStatus, pFrame->mFrameNumber, 0);
         }
@@ -495,7 +485,6 @@ void cUIScreen::parseObjectAnim(tUIFrameHeader* pFrame, tUIKCPObjectAnimate* msg
 //100%
 INCLUDE_ASM("ui/uiscreen", cUIScreen_parseObjectSetPos);
 #ifdef SKIP_ASM
-extern "C" void cUIThing_deleteAnimation(void* self);
 
 /**
  * Handles a keyframe command that sets one of the screen's objects' channel values directly.
@@ -510,7 +499,7 @@ void cUIScreen::parseObjectSetPos(int pFrame, int* msg)
 {
     cUIThing* obj = getObjectByHashName(msg[1]);
     if (obj != 0) {
-        cUIThing_deleteAnimation(obj);
+        obj->deleteAnimation();
         obj->setChannelDataKCP(msg[2], (short*)&msg[3]);
     }
 }
@@ -585,7 +574,6 @@ void cUIScreen::parseScreenFocusGain()
 //100%
 INCLUDE_ASM("ui/uiscreen", cUIScreen_parseScreenFocusLose);
 #ifdef SKIP_ASM
-extern "C" void cUIGroup_setFocus(void*, int);
 
 /**
  * Runs a screen focus-lose command: unfocuses the screen's root group and sets the owning state's mode to
@@ -593,7 +581,7 @@ extern "C" void cUIGroup_setFocus(void*, int);
  */
 void cUIScreen::parseScreenFocusLose()
 {
-    cUIGroup_setFocus(&mRootGroup, 0);
+    mRootGroup.setFocus(0);
     cUIState* state = mpState;
     if (state != 0) {
         state->mAttrBits.mMode = cUIState::kLOSETRANSITION;
@@ -781,7 +769,7 @@ cUIThing* cUIScreen::createObjectByStruct(tUIBaseObject* rec)
         for (unsigned int i = 0; i < data->mNumWidgets; i++, pPBW++) {
             cUIThing* child = getObjectByHashName(pPBW->mHashID);
             if (child != 0) {
-                cListNode_removeFromList(child);
+                child->removeFromList();
                 child->mpParent = created;
                 created->mList.addToEnd((cListNode*)child);
             }
@@ -822,7 +810,7 @@ cUIThing* cUIScreen::createObjectByStruct(tUIBaseObject* rec)
         for (unsigned int i = 0; i < data->mNumWidgets; i++, pPBW++) {
             cUIThing* child = getObjectByHashName(pPBW->mHashID);
             if (child != 0) {
-                cListNode_removeFromList(child);
+                child->removeFromList();
                 child->mpParent = created;
                 created->mList.addToEnd((cListNode*)child);
             }
@@ -847,7 +835,7 @@ cUIThing* cUIScreen::createObjectByStruct(tUIBaseObject* rec)
         created->setUIData(rec);
         cUIThing* child = getObjectByHashName(pPBW[0].mHashID);
         if (child != 0) {
-            cListNode_removeFromList(child);
+            child->removeFromList();
             child->mpParent = created;
             cUIThing* old = created->mpEntry;
             if (old != 0)
@@ -857,7 +845,7 @@ cUIThing* cUIScreen::createObjectByStruct(tUIBaseObject* rec)
         child = getObjectByHashName(pPBW[1].mHashID);
         if (child != 0) {
             child->mAttr.mOrientation = cUIThing::kORIENTATION_HORIZONTAL;
-            cListNode_removeFromList(child);
+            child->removeFromList();
             child->mpParent = created;
             cUIThing* old = created->mpWidget;
             if (old != 0)
@@ -885,7 +873,7 @@ cUIThing* cUIScreen::createObjectByStruct(tUIBaseObject* rec)
         {
             cUIThing* child = getObjectByHashName(data->mBackground.mHashID);
             if (child != 0) {
-                cListNode_removeFromList(child);
+                child->removeFromList();
                 child->mpParent = created;
                 created->mpObjBackground = child;
             }
@@ -893,7 +881,7 @@ cUIThing* cUIScreen::createObjectByStruct(tUIBaseObject* rec)
         {
             cUIThing* child = getObjectByHashName(data->mKnob.mHashID);
             if (child != 0) {
-                cListNode_removeFromList(child);
+                child->removeFromList();
                 child->mpParent = created;
                 created->mpObjKnob = child;
             }
@@ -925,7 +913,7 @@ cUIThing* cUIScreen::createObjectByStruct(tUIBaseObject* rec)
         {
             cUIThing* child = getObjectByHashName(data->mBackground.mHashID);
             if (child != 0) {
-                cListNode_removeFromList(child);
+                child->removeFromList();
                 child->mpParent = created;
                 created->mpObjBackground = child;
             }
@@ -933,7 +921,7 @@ cUIThing* cUIScreen::createObjectByStruct(tUIBaseObject* rec)
         {
             cUIThing* child = getObjectByHashName(data->mKnob.mHashID);
             if (child != 0) {
-                cListNode_removeFromList(child);
+                child->removeFromList();
                 child->mpParent = created;
                 created->mpObjKnob = child;
             }
@@ -960,7 +948,7 @@ cUIThing* cUIScreen::createObjectByStruct(tUIBaseObject* rec)
         {
             cUIThing* child = getObjectByHashName(data->mBackground.mHashID);
             if (child != 0) {
-                cListNode_removeFromList(child);
+                child->removeFromList();
                 child->mpParent = created;
                 created->mpObjBackground = child;
             }
@@ -968,7 +956,7 @@ cUIThing* cUIScreen::createObjectByStruct(tUIBaseObject* rec)
         {
             cUIThing* child = getObjectByHashName(data->mKnob.mHashID);
             if (child != 0) {
-                cListNode_removeFromList(child);
+                child->removeFromList();
                 child->mpParent = created;
                 created->mpObjKnob = child;
             }
@@ -997,7 +985,7 @@ cUIThing* cUIScreen::createObjectByStruct(tUIBaseObject* rec)
         for (unsigned int i = 0; i < data->mNumItems; i++, pPBW++) {
             cUIThing* child = getObjectByHashName(pPBW->mHashID);
             if (child != 0) {
-                cListNode_removeFromList(child);
+                child->removeFromList();
                 child->mpParent = created;
                 created->mList.addToEnd((cListNode*)child);
             }
@@ -1038,7 +1026,6 @@ bool cUIScreen::onInput(const cUIInput* pInput)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ui/uiscreen", cUIScreen_update);
 #ifdef SKIP_ASM
-extern "C" void cUIGroup_update(void* list, unsigned short frame);
 
 /**
  * Runs the screen's animation threads for a frame, deleting finished ones, then updates the root group.
@@ -1049,7 +1036,7 @@ void cUIScreen::update()
 {
     cUIThread* n = (cUIThread*)mThreads.first();
     if (((void*)n) != 0) {
-        while (!cListNode_isSentinel((cListNode*)n)) {
+        while (!n->isSentinel()) {
             void* next = n->mpNext;
             if (n->mLastFrameNumber != n->mCurrentFrameNumber) {
                 this->playFrameByThread(n);
@@ -1060,7 +1047,7 @@ void cUIScreen::update()
 #else
                 if (n->mIsActive == 0) {
 #endif /* RETAIL_VTABLES */
-                    cListNode_removeFromList(n);
+                    n->removeFromList();
                     delete n;
                 }
             }
@@ -1077,7 +1064,7 @@ void cUIScreen::update()
             frame = thread->mCurrentFrameNumber;
         }
     }
-    cUIGroup_update((char*)&mRootGroup, frame);
+    mRootGroup.update(frame);
 }
 #endif
 
@@ -1192,7 +1179,7 @@ void cUIScrollBar::setValues(int pos, int visible, int total)
         if (scr != 0) {
             int frameNum = scr->getFrameByLabel(GetHashValue32(name));
             if (frameNum != cUIScreen::kNoFrame)
-                cUIScreen_playFrame(scr, frameNum, 1);
+                scr->playFrame(frameNum, 1);
         }
     }
     name = mszDownAnimation;
@@ -1201,7 +1188,7 @@ void cUIScrollBar::setValues(int pos, int visible, int total)
         if (scr != 0) {
             int frameNum = scr->getFrameByLabel(GetHashValue32(name));
             if (frameNum != cUIScreen::kNoFrame)
-                cUIScreen_playFrame(scr, frameNum, 1);
+                scr->playFrame(frameNum, 1);
         }
     }
     mNumValues = total;
@@ -1355,14 +1342,14 @@ extern cUISoundInterface gUISoundNull;
  */
 bool cUISlider::onInput(const cUIInput* input)
 {
-    cUISoundInterface* customSnd = ((cUIEngine*)getEngine())->mpSound;
+    cUISoundInterface* customSnd = getEngine()->mpSound;
     cUISoundInterface* snd = &gUISoundNull;
     if (customSnd) snd = customSnd;
     if (input->isLeft()) {
         if (mValue > 0) {
             unsigned short ev = getKeyframerEvent(8);
             if (ev != cUIScreen::kNoFrame) {
-                cUIScreen_playFrame(mpScreen, ev, 1);
+                mpScreen->playFrame(ev, 1);
             }
             mValue = mValue - 1;
             cUIState* mgr = mpScreen->mpState;
@@ -1375,7 +1362,7 @@ bool cUISlider::onInput(const cUIInput* input)
         if (mValue + 1 < mNumValues) {
             unsigned short ev = getKeyframerEvent(9);
             if (ev != cUIScreen::kNoFrame) {
-                cUIScreen_playFrame(mpScreen, ev, 1);
+                mpScreen->playFrame(ev, 1);
             }
             mValue = mValue + 1;
             cUIState* mgr = mpScreen->mpState;
@@ -1553,8 +1540,6 @@ cUIState::cUIState(cUIEngine* engine, cUIState* parent)
 //100%
 INCLUDE_ASM("ui/uiscreen", _$_8cUIState);
 #ifdef SKIP_ASM
-// PORT: unit declares cList_destroyList as returning void*; called here as void (bound by asm label).
-extern "C" void cList_destroyList_v(void*) __asm__("cList_destroyList");
 extern "C" void cListNode_destroyListNode(void*);
 void operator_delete(int*);
 extern void* cUIState_vtbl[];
@@ -1575,15 +1560,15 @@ extern "C" void cUIState__cUIState(cUIState* self, int flags) __asm__("_$_8cUISt
 extern "C" void cUIState__cUIState(cUIState* self, int flags)
 {
     VPTR_OF(cListNode, self) = cUIState_vtbl;
-    cList_destroyList_v((char*)&self->mScreens);
+    self->mScreens.destroyList();
     VPTR_OF(cList, &self->mScreens) = cList_vtbl;
-    cList_destroyList_v((char*)&self->mScreens);
+    self->mScreens.destroyList();
     VPTR_OF(cListNode, &self->mScreens.mEnd) = cListNode_vtbl;
-    cListNode_destroyListNode(&self->mScreens.mEnd);
+    self->mScreens.mEnd.destroyListNode();
     VPTR_OF(cListNode, &self->mScreens.mStart) = cListNode_vtbl;
     cListNode_destroyListNode((char*)&self->mScreens);
     VPTR_OF(cListNode, self) = cListNode_vtbl;
-    cListNode_destroyListNode(self);
+    self->destroyListNode();
     if (flags & 1) {
         operator_delete((int*)self);
     }
@@ -1615,7 +1600,6 @@ extern "C" void cUIState__cUIState(cUIState* self, int flags)
 }
 #endif /* !RETAIL_VTABLES */
 
-extern "C" void* cList_destroyList(void*);
 
 //100%
 INCLUDE_ASM("ui/uiscreen", cUIState_setCtrlBitsByCtrlIndex);
@@ -1661,7 +1645,7 @@ INCLUDE_ASM("ui/uiscreen", cUIState_onDestroyScreen__FPv);
  */
 void cUIState::onDestroyScreen()
 {
-    cList_destroyList((&mScreens));
+    mScreens.destroyList();
 }
 #endif
 
@@ -1697,7 +1681,6 @@ void cUIState::onInputAlways(cUIInput*)
 INCLUDE_ASM("ui/uiscreen", cUIState_onUpdate);
 #ifdef SKIP_ASM
 struct cListNode;
-int cListNode_isSentinel(cListNode*) __asm__("cListNode_isSentinel__FP9cListNode");
 
 /**
  * Base per-frame update of a UI state: routes controller input to the state and its screens.
@@ -1725,7 +1708,7 @@ void cUIState::onUpdate()
                                 if (n->onInput(input)) break;
                             }
                             n = (cUIScreen*)n->mpNext;
-                        } while (!cListNode_isSentinel((cListNode*)n));
+                        } while (!n->isSentinel());
                     }
                 }
                 onInputAlways(input);
@@ -1758,7 +1741,6 @@ void cUIState::onMenuGainFocus(cUIGroup*obj)
 INCLUDE_ASM("ui/uiscreen", cUIState_onRender2D);
 #ifdef SKIP_ASM
 struct cListNode;
-int cListNode_isSentinel(cListNode*) __asm__("cListNode_isSentinel__FP9cListNode");
 
 
 /**
@@ -1783,7 +1765,7 @@ void cUIState::onRender2D()
 #endif /* RETAIL_VTABLES */
             }
             n = (cUIScreen*)((void*)n->mpNext);
-        } while (!cListNode_isSentinel((cListNode*)n));
+        } while (!n->isSentinel());
     }
 }
 #endif
@@ -1808,7 +1790,6 @@ void cUIState::addScreen(cListNode* node)
 INCLUDE_ASM("ui/uiscreen", cUIState_hideScreens);
 #ifdef SKIP_ASM
 struct cListNode;
-int cListNode_isSentinel(cListNode*) __asm__("cListNode_isSentinel__FP9cListNode");
 
 struct sVEntry_cUIState_hideScreens {
     short delta;
@@ -1837,7 +1818,7 @@ void cUIState::hideScreens()
 #endif /* RETAIL_VTABLES */
             }
             n = (cUIScreen*)((void*)n->mpNext);
-        } while (!cListNode_isSentinel((cListNode*)n));
+        } while (!n->isSentinel());
     }
 }
 #endif
@@ -1845,7 +1826,6 @@ void cUIState::hideScreens()
 INCLUDE_ASM("ui/uiscreen", cUIState_showScreens);
 #ifdef SKIP_ASM
 struct cListNode;
-int cListNode_isSentinel(cListNode*) __asm__("cListNode_isSentinel__FP9cListNode");
 
 struct sVEntry_cUIState_showScreens {
     short delta;
@@ -1874,7 +1854,7 @@ void cUIState::showScreens()
 #endif /* RETAIL_VTABLES */
             }
             n = (cUIScreen*)((void*)n->mpNext);
-        } while (!cListNode_isSentinel((cListNode*)n));
+        } while (!n->isSentinel());
     }
 }
 #endif
@@ -1883,7 +1863,6 @@ void cUIState::showScreens()
 INCLUDE_ASM("ui/uiscreen", cUIState_updateScreens);
 #ifdef SKIP_ASM
 struct cListNode;
-int cListNode_isSentinel(cListNode*) __asm__("cListNode_isSentinel__FP9cListNode");
 
 /**
  * Updates every screen of the UI state with cUIScreen_update(), in list order.
@@ -1895,7 +1874,7 @@ void cUIState::updateScreens()
         do {
             n->update();
             n = (cUIScreen*)((void*)n->mpNext);
-        } while (!cListNode_isSentinel((cListNode*)n));
+        } while (!n->isSentinel());
     }
 }
 #endif

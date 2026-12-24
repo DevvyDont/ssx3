@@ -6,6 +6,7 @@
 #include "bx/appman.h"
 #include "bx/execman.h"
 #include "bx/memblockman.h"
+#include "bx/dynamicmemman.h"
 
 //100%
 INCLUDE_ASM("bx/memblockman", cMemMan_initialize);
@@ -16,7 +17,6 @@ extern unsigned int cMemMan_m_heap;
 extern unsigned int cMemMan_m_heapSize;
 extern int cMemMan_m_initialized;
 extern "C" void MUTEX_create(void* mutex);
-extern "C" void cDynamicMemMan_init(void* heap, unsigned int base, unsigned int size);
 extern "C" void cMemBlockMan_initialize(void);
 
 /**
@@ -34,7 +34,7 @@ extern "C" void cMemMan_initialize(unsigned int base, unsigned int size)
     MUTEX_create(cMemMan_m_mutex);
     cMemMan_m_heap = base;
     cMemMan_m_heapSize = size;
-    cDynamicMemMan_init(TheDynamicMemMan, base, size);
+    ((cDynamicMemMan*)TheDynamicMemMan)->init(base, size);
     cMemMan_m_initialized = 1;
     cMemBlockMan_initialize();
 }
@@ -46,10 +46,6 @@ INCLUDE_ASM("bx/memblockman", cMemMan_internalAlloc);
 extern "C" void* cMemBlockMan_alloc(unsigned int size, unsigned int align);
 extern "C" void MEM_clear(void* p, unsigned int n);
 extern char TheDynamicMemMan[];
-// PORT: cDynamicMemMan_allocAlign__FPv / cDynamicMemMan_allocAlignHdr__FPv take (heap, align, size); the defining unit declares 1 arg.
-void* cDynamicMemMan_allocAlign_K2(void* heap, unsigned int align, unsigned int size) __asm__("cDynamicMemMan_allocAlign__FPv");
-void* cDynamicMemMan_allocAlignHdr_K2(void* heap, unsigned int align, unsigned int size, unsigned int offset)
-    __asm__("cDynamicMemMan_allocAlignHdr__FPv");
 
 /**
  * Allocates memory from the fixed-size block pools or the dynamic heap.
@@ -73,9 +69,9 @@ extern "C" void* cMemMan_internalAlloc(unsigned int size, unsigned int align, in
         if (align <= 15)
             align = 16;
         if (top != 0)
-            block = cDynamicMemMan_allocAlignHdr_K2(TheDynamicMemMan, align, size, top);   // retail: top stays in $a3
+            block = ((cDynamicMemMan*)TheDynamicMemMan)->allocAlignHdr(align, size, top);   // retail: top stays in $a3
         else
-            block = cDynamicMemMan_allocAlign_K2(TheDynamicMemMan, align, size);
+            block = ((cDynamicMemMan*)TheDynamicMemMan)->allocAlign(align, size);
     }
     if (block != 0 && flags < 0)
         MEM_clear(block, size);
@@ -89,8 +85,6 @@ INCLUDE_ASM("bx/memblockman", cMemMan_internalFree);
 extern "C" int cMemBlockMan_isMemBlock(void* p);
 extern "C" void cMemBlockMan_free(void* p);
 extern char TheDynamicMemMan[];
-// PORT: cDynamicMemMan_free__FPv is called with (list, item) here; bind the 2-arg form to that symbol.
-int cDynamicMemMan_free_2(void* list, void* item) __asm__("cDynamicMemMan_free__FPv");
 
 #ifdef HOST
 extern "C" int PlatPresFree(void* block);
@@ -120,7 +114,7 @@ extern "C" void cMemMan_internalFree(void* block)
         }
         else
         {
-            cDynamicMemMan_free_2(TheDynamicMemMan, block);
+            ((cDynamicMemMan*)TheDynamicMemMan)->free(block);
         }
     }
 }
@@ -130,8 +124,6 @@ extern "C" void cMemMan_internalFree(void* block)
 INCLUDE_ASM("bx/memblockman", cMemMan_internalBlockSize);
 #ifdef SKIP_ASM
 extern "C" int cMemBlockMan_blockSize(void* self);
-unsigned int cDynamicMemMan_dlmalloc_usable_size(void* list, void* item)
-    __asm__("cDynamicMemMan_dlmalloc_usable_size__FPvT0");
 extern char TheDynamicMemMan[];
 
 /**
@@ -147,7 +139,7 @@ extern "C" unsigned int cMemMan_internalBlockSize(void* self)
 {
     unsigned int size = cMemBlockMan_blockSize(self);
     if (size == 0) {
-        size = cDynamicMemMan_dlmalloc_usable_size(TheDynamicMemMan, self);
+        size = ((cDynamicMemMan*)TheDynamicMemMan)->dlmalloc_usable_size(self);
     }
     PC_HOOK(heap_guard_block_size, self, &size); // PC: a guarded block's size asked for (pc/heapguard.cpp)
     return size;
@@ -300,13 +292,6 @@ INCLUDE_ASM("bx/memblockman", cMemBlockMan_alloc);
 extern "C" void* cMemMan_internalAlloc(unsigned int size, unsigned int align, int flags, int top);
 // PORT: the pool allocators are bound with their real (pool, align) arity; the
 // symbols are named __FPv upstream.
-void* TMemContainer8_alloc_impl(void* pool, unsigned int align) __asm__("TMemContainer8_alloc__FPv");
-void* TMemContainer16_alloc_impl(void* pool, unsigned int align) __asm__("TMemContainer16_alloc__FPv");
-void* TMemContainer32_alloc_impl(void* pool, unsigned int align) __asm__("TMemContainer32_alloc__FPv");
-void* TMemContainer64_alloc_impl(void* pool, unsigned int align) __asm__("TMemContainer64_alloc__FPv");
-void* TMemContainer128_alloc_impl(void* pool, unsigned int align) __asm__("TMemContainer128_alloc__FPv");
-void* TMemContainer256_alloc_impl(void* pool, unsigned int align) __asm__("TMemContainer256_alloc__FPv");
-void* TMemContainer512_alloc_impl(void* pool, unsigned int align) __asm__("TMemContainer512_alloc__FPv");
 extern void* cMemBlockMan_m_container8;
 extern void* cMemBlockMan_m_container16;
 extern void* cMemBlockMan_m_container32;
@@ -334,19 +319,19 @@ extern "C" void* cMemBlockMan_alloc(unsigned int size, unsigned int align)
     if (cMemBlockMan_m_initialized) {
         size = size + (-(size & 3) & 3);
         if (size <= 8)
-            return TMemContainer8_alloc_impl(cMemBlockMan_m_container8, align);
+            return ((TMemContainer8*)cMemBlockMan_m_container8)->alloc(align);
         if (size <= 0x10)
-            return TMemContainer16_alloc_impl(cMemBlockMan_m_container16, align);
+            return ((TMemContainer16*)cMemBlockMan_m_container16)->alloc(align);
         if (size <= 0x20)
-            return TMemContainer32_alloc_impl(cMemBlockMan_m_container32, align);
+            return ((TMemContainer32*)cMemBlockMan_m_container32)->alloc(align);
         if (size <= 0x40)
-            return TMemContainer64_alloc_impl(cMemBlockMan_m_container64, align);
+            return ((TMemContainer64*)cMemBlockMan_m_container64)->alloc(align);
         if (size <= 0x80)
-            return TMemContainer128_alloc_impl(cMemBlockMan_m_container128, align);
+            return ((TMemContainer128*)cMemBlockMan_m_container128)->alloc(align);
         if (size <= 0x100)
-            return TMemContainer256_alloc_impl(cMemBlockMan_m_container256, align);
+            return ((TMemContainer256*)cMemBlockMan_m_container256)->alloc(align);
         if (size <= 0x200)
-            return TMemContainer512_alloc_impl(cMemBlockMan_m_container512, align);
+            return ((TMemContainer512*)cMemBlockMan_m_container512)->alloc(align);
     } else
         size = 513;
     return cMemMan_internalAlloc(size, align > 7 ? align : 8, 0, 0);
@@ -356,13 +341,6 @@ extern "C" void* cMemBlockMan_alloc(unsigned int size, unsigned int align)
 //100%
 INCLUDE_ASM("bx/memblockman", cMemBlockMan_free);
 #ifdef SKIP_ASM
-void TMemContainer8_free(void* pool, void** p) __asm__("TMemContainer8_free__FPvPPv");
-void TMemContainer16_free(void* pool, void** p) __asm__("TMemContainer16_free__FPvPPv");
-void TMemContainer32_free(void* pool, void** p) __asm__("TMemContainer32_free__FPvPPv");
-void TMemContainer64_free(void* pool, void** p) __asm__("TMemContainer64_free__FPvPPv");
-void TMemContainer128_free(void* pool, void** p) __asm__("TMemContainer128_free__FPvPPv");
-void TMemContainer256_free(void* pool, void** p) __asm__("TMemContainer256_free__FPvPPv");
-void TMemContainer512_free(void* pool, void** p) __asm__("TMemContainer512_free__FPvPPv");
 extern void* cMemBlockMan_m_container8;
 extern void* cMemBlockMan_m_container16;
 extern void* cMemBlockMan_m_container32;
@@ -388,19 +366,19 @@ inline bool inPool_319F68(void* pool, void* p)
 extern "C" void cMemBlockMan_free(void* block)
 {
     if (inPool_319F68<0x800>(cMemBlockMan_m_container8, block))
-        TMemContainer8_free(cMemBlockMan_m_container8, (void**)block);
+        ((TMemContainer8*)cMemBlockMan_m_container8)->free((void**)block);
     else if (inPool_319F68<0x2000>(cMemBlockMan_m_container16, block))
-        TMemContainer16_free(cMemBlockMan_m_container16, (void**)block);
+        ((TMemContainer16*)cMemBlockMan_m_container16)->free((void**)block);
     else if (inPool_319F68<0x6000>(cMemBlockMan_m_container32, block))
-        TMemContainer32_free(cMemBlockMan_m_container32, (void**)block);
+        ((TMemContainer32*)cMemBlockMan_m_container32)->free((void**)block);
     else if (inPool_319F68<0x32000>(cMemBlockMan_m_container64, block))
-        TMemContainer64_free(cMemBlockMan_m_container64, (void**)block);
+        ((TMemContainer64*)cMemBlockMan_m_container64)->free((void**)block);
     else if (inPool_319F68<0x25800>(cMemBlockMan_m_container128, block))
-        TMemContainer128_free(cMemBlockMan_m_container128, (void**)block);
+        ((TMemContainer128*)cMemBlockMan_m_container128)->free((void**)block);
     else if (inPool_319F68<0x20000>(cMemBlockMan_m_container256, block))
-        TMemContainer256_free(cMemBlockMan_m_container256, (void**)block);
+        ((TMemContainer256*)cMemBlockMan_m_container256)->free((void**)block);
     else if (inPool_319F68<0x20000>(cMemBlockMan_m_container512, block))
-        TMemContainer512_free(cMemBlockMan_m_container512, (void**)block);
+        ((TMemContainer512*)cMemBlockMan_m_container512)->free((void**)block);
 }
 #endif
 

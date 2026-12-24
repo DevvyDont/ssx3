@@ -1,3 +1,5 @@
+extern "C" void* cBE_getBE();
+cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 #include "ai/ridermetrix.h"            /* host: cRiderMetrix::Totals and its HUD effect slots (rider->mMetrix) */
 #include "ai/hudfx.h"                  /* host: cHUDFX */
 #include "main/gamemode.h"             /* host: cGameModeMan (SSXApp->GameModeMan) */

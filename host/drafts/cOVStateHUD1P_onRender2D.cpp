@@ -1,3 +1,5 @@
+extern "C" void* cBE_getBE();
+cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 #include "ai/ridermetrix.h"   /* host: cRiderMetrix::Totals for the point difference (pRider->mMetrix) */
 #include "ai/computer.h"      /* host: cComputer -> its cRider (the opponent in a one-player race) */
 #include "replay/replay.h"     /* host: cReplay::State (isCountdown_C3F8) */

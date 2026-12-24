@@ -19,6 +19,14 @@
 #include "ui/uimenu.h"
 #include "be/beintnewrace.h"
 #include "pc_hook.h"
+#include "be/be.h"
+#include "fe/festatenet.h"
+#include "online/buddyman.h"
+#include "online/commsystem.h"
+#include "online/gamecomm.h"
+#include "online/lobbyman.h"
+#include "online/voipman.h"
+#include "ui/uiscreen.h"
 #if !RETAIL_VTABLES
 // Host build: the classes constructed for the new-expressions below; the PS2 build calls the constructors by their
 // C names.
@@ -29,10 +37,7 @@
 INCLUDE_ASM("fe/ovstates", cFEStateTitle_onCreateScreen);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
-extern "C" void cUIScreen_playFrame(void* screen, int a1, int a2);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern "C" void cSSXAudio_SetFrontEndMusicMode(void* self, int a1);
 
 /**
  * Builds the title screen ("06title"), plays its first frame, clears its idle timer and sets the front-end
@@ -40,16 +45,16 @@ extern "C" void cSSXAudio_SetFrontEndMusicMode(void* self, int a1);
  */
 void cFEStateTitle::onCreateScreen()
 {
-    void* engine;
-    void* screen;
+    cUIEngine* engine;
+    cUIScreen* screen;
     mNumTicksIdle = 0;
-    engine = (void*)mpEngine;
-    screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("06title"), 0);
-    mpScreen = (cUIScreen*)screen;
+    engine = mpEngine;
+    screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("06title"), 0);
+    mpScreen = screen;
     if (screen != 0) {
-        cUIScreen_playFrame(screen, 0, 0);
+        screen->playFrame(0, 0);
     }
-    cSSXAudio_SetFrontEndMusicMode(cAudioInterface_bxAudio(), 0);
+    cAudioInterface_bxAudio()->SetFrontEndMusicMode(0);
 }
 #endif
 
@@ -71,11 +76,11 @@ extern int gTitleScreenDelay;
 bool cFEStateTitle::onGainTransition(int)
 {
     if (gTitleScreenDelay == 0 || --gTitleScreenDelay == 0) {
-        cUIThing* uiObj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("Menu0000"));
+        cUIThing* uiObj = mpScreen->getObjectByHashName(GetHashValue32("Menu0000"));
         if (uiObj != 0) {
             uiObj->setFocus(1);
         }
-        uiObj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("tReal"));
+        uiObj = mpScreen->getObjectByHashName(GetHashValue32("tReal"));
         if (uiObj != 0) {
             uiObj->setVisible(1);
         }
@@ -88,7 +93,6 @@ bool cFEStateTitle::onGainTransition(int)
 //100%
 INCLUDE_ASM("fe/ovstates", cFEStateTitle_onUpdate);
 #ifdef SKIP_ASM
-extern "C" void cUIState_onUpdate(void* self);
 extern int cRealFE_mMovieList;
 
 
@@ -110,7 +114,7 @@ static inline int isActive_1948A8(cInputPad* l, int j)
  */
 void cFEStateTitle::onUpdate()
 {
-    cUIState_onUpdate((this));
+    cUIState::onUpdate();
     PC_HOOK(title_update, this);
     mNumTicksIdle += 1;
     if (mNumTicksIdle > 1800) {
@@ -154,7 +158,6 @@ void cFEStateTitle::onPopupEvent(cUIState*, unsigned int)
 INCLUDE_ASM("fe/ovstates", cFEStateTitle_onWidgetCreate);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void cUIThing_setSound(void* self, int a1, int a2);
 
 /**
  * Gives the title's "tReal" item choice id 0 and silences its error sound (mSound[0] = 0).
@@ -166,7 +169,7 @@ void cFEStateTitle::onWidgetCreate(cUIThing* item)
     int id = item->mHashName;
     if (id == GetHashValue32("tReal")) {
         item->mMiscData = 0;
-        cUIThing_setSound(item, 0, 0);
+        item->setSound(0, 0);
     }
 }
 #endif
@@ -174,7 +177,6 @@ void cFEStateTitle::onWidgetCreate(cUIThing* item)
 //100%
 INCLUDE_ASM("fe/ovstates", cFEStateTitle_onWidgetEvent);
 #ifdef SKIP_ASM
-extern "C" void cUIStateStack_push(void* list, void* item);
 
 /**
  * On Cross / Start, asks the front end for the next state and pushes it.
@@ -191,7 +193,7 @@ void cFEStateTitle::onWidgetEvent(cUIThing* msg, unsigned int type)
         cUICustomInterface* obj = (cUICustomInterface*)((void*)mpEngine->mpCustom);
         void* nextState = obj->getNextState((cUIState*)this, msg->mMiscData);
         if (nextState != 0) {
-            cUIStateStack_push(&mpEngine->mStateStack, nextState);
+            mpEngine->mStateStack.push((cUIState*)nextState);
         }
     }
 }
@@ -235,14 +237,7 @@ cFEStateMainMenu::cFEStateMainMenu(cUIEngine* engine) : cFEState(engine)
 //100%
 INCLUDE_ASM("fe/ovstates", cFEStateMainMenu_onCreateScreen);
 #ifdef SKIP_ASM
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void MEM_fill(void* p, int v, int n);
-extern "C" void cVoipMan_destroyInstance();
-extern "C" void BuddyMan_destroyInstance();
-extern "C" void LobbyMan_destroyInstance();
-extern "C" void cGameComm_destroy();
-extern "C" void cCommSystem_destroy();
 
 
 /**
@@ -256,24 +251,24 @@ extern "C" void cCommSystem_destroy();
  */
 void cFEStateMainMenu::onCreateScreen()
 {
-    void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("07main_men"), 0);
-    mpScreen = (cUIScreen*)screen;
+    cUIEngine* engine = mpEngine;
+    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("07main_men"), 0);
+    mpScreen = screen;
     if (screen != 0) {
-        cUIScreen_playFrame(screen, 0, 0);
+        screen->playFrame(0, 0);
     }
     MEM_fill(((char*)&cBERules_mRules), 0, 0x20);
     mGoToNextState = 0;
     mHackCheatTotal = 0;
-    cVoipMan_destroyInstance();
-    BuddyMan_destroyInstance();
-    LobbyMan_destroyInstance();
-    cGameComm_destroy();
-    cCommSystem_destroy();
-    cBEInterface* iface = cBE_getInterface_Fv(SSXApp->BE, 7);
+    cVoipMan::destroyInstance();
+    BuddyMan::destroyInstance();
+    LobbyMan::destroyInstance();
+    cGameComm::destroy();
+    cCommSystem::destroy();
+    cBEInterface* iface = SSXApp->BE->getInterface(7);
     cBENetworkInterface_networkOpt.bIsNetworkGame = 0;
     iface->submit();
-    cSSXAudio_SetFrontEndMusicMode(cAudioInterface_bxAudio(), 1);
+    cAudioInterface_bxAudio()->SetFrontEndMusicMode(1);
     cUIInput* input = mpEngine->mpInput;
     mNumOfCtrl = 0;
     for (int i = 0; i < 2; i++) {
@@ -303,7 +298,7 @@ extern int EnableOnline;
 void cFEStateMainMenu::onPreRender2D()
 {
     // "3multi play" is the menu's text item (cUIText's setUseStaticColour)
-    cUIText* obj = static_cast<cUIText*>(cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("3multi play")));
+    cUIText* obj = static_cast<cUIText*>(mpScreen->getObjectByHashName(GetHashValue32("3multi play")));
     if (obj != 0) {
         if (mNumOfCtrl < 2) {
             DisableTextWidget(obj);
@@ -321,7 +316,7 @@ void cFEStateMainMenu::onPreRender2D()
         }
     }
     if (EnableOnline == 0 && !PC_HOOK_HANDLED(main_menu_online, this)) {   // PC: live behind `online` (pc/hub)
-        void* uiObj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("5online"));
+        void* uiObj = mpScreen->getObjectByHashName(GetHashValue32("5online"));
         if (uiObj != 0) {
             DisableTextWidget(uiObj);
         }
@@ -374,9 +369,7 @@ void cFEStateMainMenu::onWidgetCreate(cUIThing* item)
 //100%
 INCLUDE_ASM("fe/ovstates", cFEStateMainMenu_onUpdate);
 #ifdef SKIP_ASM
-extern "C" void cUIState_onUpdate(void* self);
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-extern "C" void cUIMenu_setSelectedByIndex(void* menu, int index);
 
 /**
  * Recounts the connected controllers and moves the selection off Multi Play when fewer than two remain.
@@ -388,7 +381,7 @@ extern "C" void cUIMenu_setSelectedByIndex(void* menu, int index);
 void cFEStateMainMenu::onUpdate()
 {
     int i = 0;
-    cUIState_onUpdate(this);
+    cUIState::onUpdate();
     cUIInput* input = mpEngine->mpInput;
     mNumOfCtrl = 0;
     for (; i < 2; i++) {
@@ -397,11 +390,11 @@ void cFEStateMainMenu::onUpdate()
             (mNumOfCtrl)++;
         }
     }
-    cUIMenu* menu = (cUIMenu*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("Menu"));
+    cUIMenu* menu = (cUIMenu*)mpScreen->getObjectByHashName(GetHashValue32("Menu"));
     if (menu != 0) {
         if (menu->mScrollItemCurrent == 2) {
             if (mNumOfCtrl < 2) {
-                cUIMenu_setSelectedByIndex(menu, 1);
+                menu->setSelectedByIndex(1);
             }
         }
     }
@@ -412,21 +405,13 @@ void cFEStateMainMenu::onUpdate()
 INCLUDE_ASM("fe/ovstates", cFEStateMainMenu_onWidgetEvent);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void* cBE_getBE();
-extern "C" void cFEStateNet_setFEPath(int a);
-extern "C" void cBENewRaceInterface_setGamePath(void* iface, int mode);
 extern "C" void cCommSystem_construct();
-extern "C" void LobbyMan_createInstance();
-extern "C" void BuddyMan_createInstance();
-extern "C" void cVoipMan_createInstance();
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern "C" void cUIState_cUIState1(void* self, void* engine, void* owner);
-extern "C" void cUIStateStack_pushPopup(void* stack, void* state);
 extern "C" void* cFEStateOptions_cFEStateOptions1(void* mem, void* engine, int a2);
-extern "C" void cUIStateStack_pushSpecial(void* stack, void* state, int a2, int a3);
 extern void* cFEPopupSelectMultiplayerMode_vtbl[];
 
 
@@ -469,30 +454,30 @@ void cFEStateMainMenu::onWidgetEvent(cUIThing* item_, unsigned int type)
     case cUIState::kONNEXT: {
         if (PC_HOOK_HANDLED(main_menu_select, this, item_))
             return;                         // PC: the Online row opens the online hub (pc/hub/hubpages.cpp)
-        cFEStateNet_setFEPath(0);
-        cBEInterface* iface = cBE_getInterface_Fv(cBE_getBE(), 0);
+        cFEStateNet::setFEPath(0);
+        cBENewRaceInterface* iface = (cBENewRaceInterface*)cBE::getBE()->getInterface(0);
         switch (item_->mMiscData) {
         case 11:
-            cBENewRaceInterface_setGamePath(iface, kGAMEPATH_WORLDCIRCUIT);
+            iface->setGamePath(kGAMEPATH_WORLDCIRCUIT);
             mGoToNextState = 1;
             break;
         case 9:
-            cBENewRaceInterface_setGamePath(iface, kGAMEPATH_SINGLEEVENT);
+            iface->setGamePath(kGAMEPATH_SINGLEEVENT);
             mGoToNextState = 1;
             // both arms set the flag; the leftover compare on the cheat counter is in the target too
             if (mHackCheatTotal >= 7)
                 mGoToNextState = 1;
             break;
         case 22:
-            cBENewRaceInterface_setGamePath(iface, kGAMEPATH_MULTIPLAYER);
+            iface->setGamePath(kGAMEPATH_MULTIPLAYER);
             mGoToNextState = 1;
             break;
         case 49:
-            cBENewRaceInterface_setGamePath(iface, kGAMEPATH_MULTIPLAYER);
+            iface->setGamePath(kGAMEPATH_MULTIPLAYER);
             cCommSystem_construct();
-            LobbyMan_createInstance();
-            BuddyMan_createInstance();
-            cVoipMan_createInstance();
+            LobbyMan::createInstance();
+            BuddyMan::createInstance();
+            cVoipMan::createInstance();
         case 5:
             mGoToNextState = 1;
             break;
@@ -514,7 +499,7 @@ void cFEStateMainMenu::onWidgetEvent(cUIThing* item_, unsigned int type)
                 new ("cFEPopupSelectMultiplayerMode", 0, 0) cFEPopupSelectMultiplayerMode(mpEngine, this);
             popup->mCtrlBits = 1 << mSaveCurrentCtrl;
 #endif /* RETAIL_VTABLES */
-            cUIStateStack_pushPopup(&mpEngine->mStateStack, popup);
+            mpEngine->mStateStack.pushPopup(popup);
             mpSelectMultiModeWidget = (cUIThing*)item_;
             setWidgetHidden_194EB0(((char*)this), "hl");
             setWidgetHidden_194EB0(((char*)this), "3 help multi");
@@ -525,14 +510,14 @@ void cFEStateMainMenu::onWidgetEvent(cUIThing* item_, unsigned int type)
         cUICustomInterface* obj = *(cUICustomInterface**)mpEngine;
         void* nextState = obj->getNextState((cUIState*)this, item_->mMiscData);
         if (nextState != 0)
-            cUIStateStack_push(&mpEngine->mStateStack, nextState);
+            mpEngine->mStateStack.push((cUIState*)nextState);
         break;
     }
     case cUIState::kONPREV: {
         cUICustomInterface* obj = *(cUICustomInterface**)mpEngine;
         void* nextState = obj->getPrevState((cUIState*)this, item_->mMiscData);
         if (nextState != 0)
-            cUIStateStack_push(&mpEngine->mStateStack, nextState);
+            mpEngine->mStateStack.push((cUIState*)nextState);
         break;
     }
     case cUIState::kONOPTION: {
@@ -544,7 +529,7 @@ void cFEStateMainMenu::onWidgetEvent(cUIThing* item_, unsigned int type)
             new ("FEOptions", 0x100, 0) cFEStateOptions(mpEngine, 1);
 #endif /* RETAIL_VTABLES */
         optionsState->mAttrState = (optionsState->mAttrState & ~0x3F00) | 0x100; // tAttrState::mMode = 1
-        cUIStateStack_pushSpecial(&mpEngine->mStateStack, optionsState, 0, 0);
+        mpEngine->mStateStack.pushSpecial(optionsState, 0, 0);
         break;
     }
     case cUIState::kONMISC:
@@ -587,7 +572,6 @@ INCLUDE_ASM("fe/ovstates", cFEStateMainMenu_onPopupEvent);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-extern "C" int cUIThing_playKeyframerEvent(void* self, int x);
 
 
 
@@ -623,7 +607,7 @@ void cFEStateMainMenu::onPopupEvent(cUIState* obj, unsigned int msg)
         mGoToNextState = 1;
         int savedCtrl = *(signed char*)&mSaveCurrentCtrl;
         mCurrentCtrl = savedCtrl;
-        cUIThing_playKeyframerEvent(mpSelectMultiModeWidget, 2);
+        mpSelectMultiModeWidget->playKeyframerEvent(2);
         onWidgetEvent(mpSelectMultiModeWidget, 5);
     }
     Show195328(this, "hl");

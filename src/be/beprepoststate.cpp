@@ -13,6 +13,8 @@
 #include "be/beintplayer.h"
 #include "be/beintnetwork.h"
 #include "be/beintreward.h"
+#include "be/beintmission.h"
+#include "be/beintscore.h"
 
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align).
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
@@ -46,17 +48,10 @@ INCLUDE_ASM("be/beprepoststate", cBEPostRaceState_getInterface);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 void* cBENewRaceInterface_getThis();
-void* cBENewPlayerInterface_getThis() __asm__("cBENewPlayerInterface_getThis__Fv");
-extern "C" void* cBECharacterInterface_getThis();
-extern "C" void* cBEStatInterface_getThis();
 void* cBEOptionInterface_getThis();
 void* cBESaveInterface_getThis();
 void* cBENetworkInterface_getThis();
-void* cBEScoreInterface_getThis() __asm__("cBEScoreInterface_getThis__Fv");
-extern "C" void* cBEBoltInterface_getThis();
-void* cBEBAGTInterface_getThis() __asm__("cBEBAGTInterface_getThis__Fv");
 void* cBEEconInterface_getThis();
-void* cBEMissionInterface_getThis() __asm__("cBEMissionInterface_getThis__Fv");
 void* cBEAggressionInterface_getThis();
 void* cBERewardInterface_getThis();
 /**
@@ -76,11 +71,11 @@ void* cBEPostRaceState::getInterface(int kind)
     case kInt_Newrace:
         return cBENewRaceInterface_getThis();
     case kInt_Newplayer:
-        return cBENewPlayerInterface_getThis();
+        return cBENewPlayerInterface::getThis();
     case kInt_Character:
-        return cBECharacterInterface_getThis();
+        return cBECharacterInterface::getThis();
     case kInt_Stat:
-        return cBEStatInterface_getThis();
+        return cBEStatInterface::getThis();
     case kInt_Option:
         return cBEOptionInterface_getThis();
     case kInt_Save:
@@ -88,15 +83,15 @@ void* cBEPostRaceState::getInterface(int kind)
     case kInt_Network:
         return cBENetworkInterface_getThis();
     case kInt_Score:
-        return cBEScoreInterface_getThis();
+        return cBEScoreInterface::getThis();
     case kInt_Bolt:
-        return cBEBoltInterface_getThis();
+        return cBEBoltInterface::getThis();
     case kInt_BAGT:
-        return cBEBAGTInterface_getThis();
+        return cBEBAGTInterface::getThis();
     case kInt_Economy:
         return cBEEconInterface_getThis();
     case kInt_Mission:
-        return cBEMissionInterface_getThis();
+        return cBEMissionInterface::getThis();
     case kInt_Aggression:
         return cBEAggressionInterface_getThis();
     case kInt_Reward:
@@ -184,17 +179,10 @@ INCLUDE_ASM("be/beprepoststate", cBEPreRaceState_getInterface);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 void* cBENewRaceInterface_getThis();
-void* cBENewPlayerInterface_getThis() __asm__("cBENewPlayerInterface_getThis__Fv");
-extern "C" void* cBECharacterInterface_getThis();
-extern "C" void* cBEStatInterface_getThis();
 void* cBEOptionInterface_getThis();
 void* cBESaveInterface_getThis();
 void* cBENetworkInterface_getThis();
-void* cBEScoreInterface_getThis() __asm__("cBEScoreInterface_getThis__Fv");
-extern "C" void* cBEBoltInterface_getThis();
-void* cBEBAGTInterface_getThis() __asm__("cBEBAGTInterface_getThis__Fv");
 void* cBEEconInterface_getThis();
-void* cBEMissionInterface_getThis() __asm__("cBEMissionInterface_getThis__Fv");
 void* cBEAggressionInterface_getThis();
 void* cBERewardInterface_getThis();
 /**
@@ -213,11 +201,11 @@ void* cBEPreRaceState::getInterface(int kind)
     case kInt_Newrace:
         return cBENewRaceInterface_getThis();
     case kInt_Newplayer:
-        return cBENewPlayerInterface_getThis();
+        return cBENewPlayerInterface::getThis();
     case kInt_Character:
-        return cBECharacterInterface_getThis();
+        return cBECharacterInterface::getThis();
     case kInt_Stat:
-        return cBEStatInterface_getThis();
+        return cBEStatInterface::getThis();
     case kInt_Option:
         return cBEOptionInterface_getThis();
     case kInt_Save:
@@ -225,15 +213,15 @@ void* cBEPreRaceState::getInterface(int kind)
     case kInt_Network:
         return cBENetworkInterface_getThis();
     case kInt_Score:
-        return cBEScoreInterface_getThis();
+        return cBEScoreInterface::getThis();
     case kInt_Bolt:
-        return cBEBoltInterface_getThis();
+        return cBEBoltInterface::getThis();
     case kInt_BAGT:
-        return cBEBAGTInterface_getThis();
+        return cBEBAGTInterface::getThis();
     case kInt_Economy:
         return cBEEconInterface_getThis();
     case kInt_Mission:
-        return cBEMissionInterface_getThis();
+        return cBEMissionInterface::getThis();
     case kInt_Aggression:
         return cBEAggressionInterface_getThis();
     case kInt_Reward:
@@ -299,7 +287,6 @@ void cBEPreRaceState::onEnter()
 //100%
 INCLUDE_ASM("be/beprepoststate", cBEProfileLib_init);
 #ifdef SKIP_ASM
-extern "C" void cBECharProfileDB_init(void* p, int i, int arg);
 
 /**
  * Resets all ten character profiles of a player profile.
@@ -312,7 +299,7 @@ void cBEProfileLib::init(int reload)
 {
     int i;
     for (i = 0; i < 10; i++) {
-        cBECharProfileDB_init(&charProfile[i], i, reload);
+        charProfile[i].init(i, reload);
     }
 }
 #endif

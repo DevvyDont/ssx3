@@ -32,6 +32,10 @@
 #include "ai/airpredictor.h"
 #include "ai/riderhandler.h"
 #include "object/instancenode.h"
+#include "be/be.h"
+#include "be/beintaggression.h"
+#include "be/beintplayer.h"
+#include "replay/replay.h"
 //100%
 INCLUDE_ASM("sound/soundsys", cBankSys_cBankSys);
 #ifdef SKIP_ASM
@@ -215,8 +219,6 @@ INCLUDE_ASM("sound/soundsys", cBankSys_SFX_End);
 extern "C" void SNDSYS_entercritical();
 extern "C" void SNDSYS_leavecritical();
 extern "C" int SNDBANK_play(int bank, int id, void* ch);
-extern "C" void* cBankMonitor_BANKMONITOR_Create(void* sub, int h, int vol, int mode);
-void cBankMonitorInstance_SetBank(void* self, int a1, int a2) __asm__("cBankMonitorInstance_SetBank__FPvii");
 
 
 #define SND_06B8_MIN(a, b) ((a) < (b) ? (a) : (b))
@@ -286,11 +288,9 @@ int cBankSys::SFX_End()
                     mInst]);
     SNDSYS_leavecritical();
     if (Handle >= 0 || !snd06B8CloseOnEnd(static_cast<cBankMonitor*>(this))) {
-        void* Mon = cBankMonitor_BANKMONITOR_Create(static_cast<cBankMonitor*>(this), Handle,
-                BaseVol, 1);
+        cBankMonitorInstance* Mon = BANKMONITOR_Create(Handle, BaseVol, 1);
         if (Mon != 0) {
-            cBankMonitorInstance_SetBank(Mon, snd06B8Handle((static_cast<cBankManager*>(this)), self->mBank[Inst]),
-                    self->mPatch[Inst]);
+            Mon->SetBank(snd06B8Handle((static_cast<cBankManager*>(this)), self->mBank[Inst]), self->mPatch[Inst]);
         }
         cDelayOpts* Delay = &mDelay[
                 mInst];
@@ -365,7 +365,7 @@ extern AudioTable gAudioTables[];
  */
 float AudioTable::evaluateByIndex(int i, float inputValue)
 {
-    return AudioTable_evaluate(&gAudioTables[i], inputValue);
+    return gAudioTables[i].evaluate(inputValue);
 }
 #endif
 
@@ -387,7 +387,7 @@ extern "C" float AudioTable_evaluateByIndex(int i, float v);
 int cSSXAudio::GetGruntVol(cRider* src)
 {
     t4Vector* velocity = (t4Vector*)src->getVelocity();
-    int level = (int)AudioTable_evaluateByIndex(3, Vec4LengthGpr(*velocity));
+    int level = (int)AudioTable::evaluateByIndex(3, Vec4LengthGpr(*velocity));
     if (level > 127) {
         level = 127;
     }
@@ -420,7 +420,7 @@ int cSSXAudio::SFX_Play2D(int bank, int patch)
     cSSXAudio* self = this;
     snd0018AddVoice(self, bank, patch);
     cStreamSys& streamSys = *self;
-    float* volumePtr = (float*)cSSXAudio_GetCurrAppliedVolumePtr(self, 5, 0);
+    float* volumePtr = (float*)self->GetCurrAppliedVolumePtr(5, 0);
     streamSys.mVolControl[streamSys.mInst] = volumePtr;
     return ((cBankSys*)self)->SFX_End();
 }
@@ -429,8 +429,6 @@ int cSSXAudio::SFX_Play2D(int bank, int patch)
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_SetCurTrickPower);
 #ifdef SKIP_ASM
-// cSSXAudio_GetFocusRider returns a rider pointer here (the unit declares it int).
-cRider* cSSXAudio_GetFocusRider_p(void* self, int which) __asm__("cSSXAudio_GetFocusRider");
 extern "C" int cSSXAudio_GetNumViews(void* self);
 
 /**
@@ -441,9 +439,9 @@ extern "C" int cSSXAudio_GetNumViews(void* self);
  */
 void cSSXAudio::SetCurTrickPower(cRider* rider, float value)
 {
-    if (cSSXAudio_GetFocusRider_p(this, 0) == rider) {
+    if (GetFocusRider(0) == rider) {
         mCurTrickPower[0] = value;
-    } else if (cSSXAudio_GetNumViews(this) == 2 && cSSXAudio_GetFocusRider_p(this, 1) == rider) {
+    } else if (cSSXAudio_GetNumViews(this) == 2 && GetFocusRider(1) == rider) {
         mCurTrickPower[1] = value;
     }
 }
@@ -452,8 +450,6 @@ void cSSXAudio::SetCurTrickPower(cRider* rider, float value)
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_GetTrickPowerLevel);
 #ifdef SKIP_ASM
-// cSSXAudio_GetFocusRider returns a rider pointer here (the unit declares it int).
-cRider* cSSXAudio_GetFocusRider_p(void* self, int which) __asm__("cSSXAudio_GetFocusRider");
 
 /**
  * Returns a trick-power level for a view's focus rider: 0, 1 or 2 by mCurTrickPower, or 3 when none applies.
@@ -471,7 +467,7 @@ cRider* cSSXAudio_GetFocusRider_p(void* self, int which) __asm__("cSSXAudio_GetF
 int cSSXAudio::GetTrickPowerLevel(int which, int* pitchScale, int* volumeScale)
 {
     int result = 3;
-    cRider* rider = cSSXAudio_GetFocusRider_p(this, which);
+    cRider* rider = GetFocusRider(which);
     if (rider->getMotionState() != MS_Air) {
         return 3;
     }
@@ -626,7 +622,7 @@ static inline int snd1438AddVoice(void* vself, int a, int b, int type)
     self->mBank[self->cBankSys::mInst] = a;
     self->mPatch[self->cBankSys::mInst] = b;
     cStreamSys& pp = *self;
-    float* r = (float*)cSSXAudio_GetCurrAppliedVolumePtr(self, type, 0);
+    float* r = (float*)self->GetCurrAppliedVolumePtr(type, 0);
     pp.mVolControl[pp.mInst] = r;
     return ((cBankSys*)self)->SFX_End();
 }
@@ -647,8 +643,7 @@ void cSSXAudio::PlayThunder()
     int soundFinished = SNDover(mThunderHandle) != 0;
     SNDSYS_leavecritical();
     if (!soundFinished) {
-        cBankMonitor_BANKMONITOR_StopHandle(static_cast<cBankMonitor*>(this),
-                                            mThunderHandle, 1, 0.0f);
+        BANKMONITOR_StopHandle(mThunderHandle, 1, 0.0f);
     }
     mThunderHandle = snd1438AddVoice(this, 8, 0x10, 5);
 }
@@ -728,7 +723,6 @@ INCLUDE_ASM("sound/soundsys", cSSXAudio_BeginChatter);
 extern "C" void* cSSXAudio_GetCurrAppliedVolumePtr(void* self, int a1, int a2);
 extern "C" int cSSXAudio_GetClosestCamera1(void* self, void* obj);
 extern "C" int cSSXAudio_ReplayMode(void* self);
-extern "C" void cSndPlayOpts_OPTS_Radius(void* self, float a, float b);
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 
@@ -752,7 +746,7 @@ void cSSXAudio::BeginChatter(cRider* obj)
         return;
     }
     int flag = 0;
-    cBE_getInterface_Fv(cBE_getBE(), 0);
+    cBE::getBE()->getInterface(0);
     if (cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_MULTIPLAYER) {
         flag = cSSXAudio_ReplayMode(this) == 0;
     }
@@ -789,7 +783,7 @@ void cSSXAudio::BeginChatter(cRider* obj)
             : (volumeOpts.mBaseVol[volumeOpts.mInst] < 0x7F ? (unsigned char)volumeOpts.mBaseVol[volumeOpts.mInst]
             : 0x7F);
     cStreamSys* pp = this;
-    float* volumeControl = (float*)cSSXAudio_GetCurrAppliedVolumePtr(this, 6, 0);
+    float* volumeControl = (float*)GetCurrAppliedVolumePtr(6, 0);
     pp->mVolControl[pp->mInst] = volumeControl;
     {
         cBankManager* optsManager = this;
@@ -807,10 +801,10 @@ void cSSXAudio::BeginChatter(cRider* obj)
     }
     {
         cStreamSys* pq = this;
-        int listenerView = cSSXAudio_GetClosestCamera1(this, obj);
+        int listenerView = GetClosestCamera1(obj);
         pq->mViewport[pq->mInst] = listenerView;
     }
-    cSndPlayOpts_OPTS_Radius(static_cast<cBankMonitor*>(this), 100.0f, -1.0f);
+    OPTS_Radius(100.0f, -1.0f);
     mCloseOnEnd[
             mInst] = 0;
     if (flag) {
@@ -830,7 +824,6 @@ INCLUDE_ASM("sound/soundsys", cSSXAudio_BeginGlide);
 extern "C" void* cSSXAudio_GetCurrAppliedVolumePtr(void* self, int a1, int a2);
 extern "C" int cSSXAudio_GetClosestCamera1(void* self, void* obj);
 extern "C" int cSSXAudio_ReplayMode(void* self);
-extern "C" void cSndPlayOpts_OPTS_Radius(void* self, float a, float b);
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 
@@ -883,11 +876,11 @@ void cSSXAudio::BeginGlide(cRider* obj, int n)
     bool ok = obj->mIsHuman && obj->mIsLocal;
     if (ok) {
         int flag = 0;
-        cBE_getInterface_Fv(cBE_getBE(), 0);
+        cBE::getBE()->getInterface(0);
         if (cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_MULTIPLAYER) {
             flag = cSSXAudio_ReplayMode(this) == 0;
         }
-        int boardBank = ((cSSXAudio*)this)->GetBoardBank(n);
+        int boardBank = this->GetBoardBank(n);
         int patchNum = n * 8 + 4;
         snd1C88AddVoice(this, boardBank, patchNum);
         cBankManager* volumeManager = this;
@@ -898,7 +891,7 @@ void cSSXAudio::BeginGlide(cRider* obj, int n)
                 : (volumeOpts.mBaseVol[volumeOpts.mInst] < 0x7F
                 ? (unsigned char)volumeOpts.mBaseVol[volumeOpts.mInst] : 0x7F);
         cStreamSys* pp = this;
-        float* volumeControl = (float*)cSSXAudio_GetCurrAppliedVolumePtr(this, 6, 0);
+        float* volumeControl = (float*)GetCurrAppliedVolumePtr(6, 0);
         pp->mVolControl[pp->mInst] = volumeControl;
         {
             cBankManager* optsManager = this;
@@ -916,12 +909,12 @@ void cSSXAudio::BeginGlide(cRider* obj, int n)
         }
         {
             cStreamSys* pq = this;
-            int listenerView = cSSXAudio_GetClosestCamera1(this, obj);
+            int listenerView = GetClosestCamera1(obj);
             pq->mViewport[pq->mInst] = listenerView;
         }
         mCloseOnEnd[
                 mInst] = 0;
-        cSndPlayOpts_OPTS_Radius(static_cast<cBankMonitor*>(this), 100.0f, -1.0f);
+        OPTS_Radius(100.0f, -1.0f);
         if (flag) {
             mTwoPlayerPan[
                     mInst] = 1;
@@ -930,7 +923,7 @@ void cSSXAudio::BeginGlide(cRider* obj, int n)
         }
         ((cBankSys*)this)->SFX_End();
     } else {
-        int boardBank = ((cSSXAudio*)this)->GetBoardBank(n);
+        int boardBank = this->GetBoardBank(n);
         int patchNum = n * 8 + 6;
         snd1C88AddVoice(this, boardBank, patchNum);
         cBankManager* volumeManager = this;
@@ -941,7 +934,7 @@ void cSSXAudio::BeginGlide(cRider* obj, int n)
                 : (volumeOpts.mBaseVol[volumeOpts.mInst] < 0x7F
                 ? (unsigned char)volumeOpts.mBaseVol[volumeOpts.mInst] : 0x7F);
         cStreamSys* pp = this;
-        float* volumeControl = (float*)cSSXAudio_GetCurrAppliedVolumePtr(this, 6, 0);
+        float* volumeControl = (float*)GetCurrAppliedVolumePtr(6, 0);
         pp->mVolControl[pp->mInst] = volumeControl;
         {
             cBankManager* optsManager = this;
@@ -959,7 +952,7 @@ void cSSXAudio::BeginGlide(cRider* obj, int n)
             cBankManager* optsManager = this;
             optsManager->mPtr[optsManager->mInst] = obj;
         }
-        cSndPlayOpts_OPTS_Radius(static_cast<cBankMonitor*>(this), 100.0f, -1.0f);
+        OPTS_Radius(100.0f, -1.0f);
         ((cBankSys*)this)->SFX_End();
     }
 }
@@ -971,7 +964,6 @@ INCLUDE_ASM("sound/soundsys", cSSXAudio_BeginCarve);
 extern "C" void* cSSXAudio_GetCurrAppliedVolumePtr(void* self, int a1, int a2);
 extern "C" int cSSXAudio_GetClosestCamera1(void* self, void* obj);
 extern "C" int cSSXAudio_ReplayMode(void* self);
-extern "C" void cSndPlayOpts_OPTS_Radius(void* self, float a, float b);
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 
@@ -995,11 +987,11 @@ void cSSXAudio::BeginCarve(cRider* obj, int n)
         return;
     }
     int flag = 0;
-    cBE_getInterface_Fv(cBE_getBE(), 0);
+    cBE::getBE()->getInterface(0);
     if (cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_MULTIPLAYER) {
         flag = cSSXAudio_ReplayMode(this) == 0;
     }
-    int boardBank = ((cSSXAudio*)this)->GetBoardBank(n);
+    int boardBank = this->GetBoardBank(n);
     int patchNum = n * 8 + 3;
     cBankManager& bankManager = *(cBankSys*)this;
     cBankMonitor& playOpts = bankManager;
@@ -1033,7 +1025,7 @@ void cSSXAudio::BeginCarve(cRider* obj, int n)
             : (volumeOpts.mBaseVol[volumeOpts.mInst] < 0x7F ? (unsigned char)volumeOpts.mBaseVol[volumeOpts.mInst]
             : 0x7F);
     cStreamSys* pp = this;
-    float* volumeControl = (float*)cSSXAudio_GetCurrAppliedVolumePtr(this, 6, 0);
+    float* volumeControl = (float*)GetCurrAppliedVolumePtr(6, 0);
     pp->mVolControl[pp->mInst] = volumeControl;
     {
         cBankManager* optsManager = this;
@@ -1053,10 +1045,10 @@ void cSSXAudio::BeginCarve(cRider* obj, int n)
     }
     {
         cStreamSys* pq = this;
-        int listenerView = cSSXAudio_GetClosestCamera1(this, obj);
+        int listenerView = GetClosestCamera1(obj);
         pq->mViewport[pq->mInst] = listenerView;
     }
-    cSndPlayOpts_OPTS_Radius(static_cast<cBankMonitor*>(this), 100.0f, -1.0f);
+    OPTS_Radius(100.0f, -1.0f);
     if (flag) {
         mTwoPlayerPan[
                 mInst] = 1;
@@ -1110,9 +1102,9 @@ void cSSXAudio::BeginRiderSound(cRider* rider)
     rider->LastMotionType[1] = motion;
     rider->LastSnowType[0] = n;
     rider->LastSnowType[1] = n;
-    cSSXAudio_BeginChatter(this, rider);
-    cSSXAudio_BeginGlide(this, rider, n);
-    cSSXAudio_BeginCarve(this, rider, n);
+    BeginChatter(rider);
+    BeginGlide(rider, n);
+    BeginCarve(rider, n);
 }
 #endif
 
@@ -1158,8 +1150,7 @@ void cSSXAudio::StopAllRiderSounds()
     static_cast<cBankManager*>(this)->BANKMONITOR_DestroyAll1(static_cast<tSndCallback>(&cSSXAudio::HandleCarve));
     static_cast<cBankMonitor*>(this)->MONITOR_DestroyAll1(static_cast<tMonitorCallback>(&cSSXAudio::TurboUseCheck));
     if (mTurboRef > 0) {
-        cBankMonitor_BANKMONITOR_StopHandle(static_cast<cBankMonitor*>(this),
-                                            mTurboHandle, 1, 0.0f);
+        BANKMONITOR_StopHandle(mTurboHandle, 1, 0.0f);
         mTurboRef = 0;
     }
     static_cast<cBankManager*>(this)->BANKMONITOR_DestroyAll1(
@@ -1173,9 +1164,7 @@ void cSSXAudio::StopAllRiderSounds()
 INCLUDE_ASM("sound/soundsys", cSSXAudio_HandleChatter);
 #ifdef SKIP_ASM
 extern "C" void cSSXAudio_ChatterProgram(cSSXAudio*, cRider*, int*, int*);
-extern "C" void cBankMonitorInstance_PitchUpdate(void*, int);
 extern "C" cGame* cAudioInterface_getGame();
-extern "C" int cReplay_isPauseAI(void* p);
 extern int cPauseState_Flags;
 
 /**
@@ -1207,14 +1196,14 @@ void cSSXAudio::HandleChatter(cBankMonitorInstance* obj, float)
         volume = 0;
     }
     int paused = 0;
-    if ((cPauseState_Flags & 1) || cReplay_isPauseAI(cAudioInterface_getGame()->Replay) != 0) {
+    if ((cPauseState_Flags & 1) || cAudioInterface_getGame()->Replay->isPauseAI() != 0) {
         paused = 1;
     }
     if (paused) {
         volume = 0;
     }
     obj->mBaseVol = volume;
-    cBankMonitorInstance_PitchUpdate(obj, pitchBend);
+    obj->PitchUpdate(pitchBend);
 }
 #endif
 //100% - objdiff report; single-function view differs only in a relocation name
@@ -1222,10 +1211,7 @@ INCLUDE_ASM("sound/soundsys", cSSXAudio_HandleGlide);
 #ifdef SKIP_ASM
 extern "C" int cSSXAudio_GetSurfaceProgramType(cSSXAudio* self, int id, cRider* rider);
 extern "C" void cSSXAudio_GlideProgram(cSSXAudio* self, int id, cRider* rider, int* out, int* size);
-extern "C" void cBankMonitorInstance_Reset(void*);
-extern "C" void cBankMonitorInstance_PitchUpdate(void*, int);
 extern "C" cGame* cAudioInterface_getGame();
-extern "C" int cReplay_isPauseAI(void* p);
 extern int cPauseState_Flags;
 
 /**
@@ -1260,8 +1246,8 @@ void cSSXAudio::HandleGlide(cBankMonitorInstance* obj, float)
         int id = Surface(rider);
         if (id != rider->LastSnowType[0]) {
             rider->LastSnowType[0] = id;
-            cBankMonitorInstance_Reset(obj);
-            cSSXAudio_BeginGlide(this, rider, id);
+            obj->Reset();
+            BeginGlide(rider, id);
         } else {
             GlideProgram(Surface(rider), rider, &volume, &bend);
         }
@@ -1270,24 +1256,21 @@ void cSSXAudio::HandleGlide(cBankMonitorInstance* obj, float)
         volume = 0;
     }
     int paused = 0;
-    if ((cPauseState_Flags & 1) || cReplay_isPauseAI(cAudioInterface_getGame()->Replay) != 0) {
+    if ((cPauseState_Flags & 1) || cAudioInterface_getGame()->Replay->isPauseAI() != 0) {
         paused = 1;
     }
     if (paused) {
         volume = 0;
     }
     obj->mBaseVol = volume;
-    cBankMonitorInstance_PitchUpdate(obj, bend);
+    obj->PitchUpdate(bend);
 }
 #endif
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cSSXAudio_HandleAIGlide);
 #ifdef SKIP_ASM
 extern "C" void cSSXAudio_AIGlideProgram(cSSXAudio* self, int id, cRider* rider, int* out, int* size);
-extern "C" void cBankMonitorInstance_Reset(void*);
-extern "C" void cBankMonitorInstance_PitchUpdate(void*, int);
 extern "C" cGame* cAudioInterface_getGame();
-extern "C" int cReplay_isPauseAI(void* p);
 extern int cPauseState_Flags;
 
 /**
@@ -1313,30 +1296,27 @@ void cSSXAudio::HandleAIGlide(cBankMonitorInstance* obj, float)
         int id = Surface(rider);
         if (id != rider->LastSnowType[0]) {
             rider->LastSnowType[0] = id;
-            cBankMonitorInstance_Reset(obj);
-            cSSXAudio_BeginGlide(this, rider, Surface(rider));
+            obj->Reset();
+            BeginGlide(rider, Surface(rider));
         }
         AIGlideProgram(Surface(rider), rider, &volume, &bend);
     }
     int paused = 0;
-    if ((cPauseState_Flags & 1) || cReplay_isPauseAI(cAudioInterface_getGame()->Replay) != 0) {
+    if ((cPauseState_Flags & 1) || cAudioInterface_getGame()->Replay->isPauseAI() != 0) {
         paused = 1;
     }
     if (paused) {
         volume = 0;
     }
     obj->mBaseVol = volume;
-    cBankMonitorInstance_PitchUpdate(obj, bend);
+    obj->PitchUpdate(bend);
 }
 #endif
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cSSXAudio_HandleCarve);
 #ifdef SKIP_ASM
 extern "C" void cSSXAudio_CarveProgram(cSSXAudio* self, int id, cRider* rider, int* out, int* size);
-extern "C" void cBankMonitorInstance_Reset(void*);
-extern "C" void cBankMonitorInstance_PitchUpdate(void*, int);
 extern "C" cGame* cAudioInterface_getGame();
-extern "C" int cReplay_isPauseAI(void* p);
 extern int cPauseState_Flags;
 
 /**
@@ -1364,8 +1344,8 @@ void cSSXAudio::HandleCarve(cBankMonitorInstance* obj, float)
         int id = Surface(rider);
         if (id != rider->LastSnowType[1]) {
             rider->LastSnowType[1] = id;
-            cBankMonitorInstance_Reset(obj);
-            cSSXAudio_BeginCarve(this, rider, Surface(rider));
+            obj->Reset();
+            BeginCarve(rider, Surface(rider));
         } else {
             CarveProgram(Surface(rider), rider, &volume, &bend);
         }
@@ -1374,14 +1354,14 @@ void cSSXAudio::HandleCarve(cBankMonitorInstance* obj, float)
         volume = 0;
     }
     int paused = 0;
-    if ((cPauseState_Flags & 1) || cReplay_isPauseAI(cAudioInterface_getGame()->Replay) != 0) {
+    if ((cPauseState_Flags & 1) || cAudioInterface_getGame()->Replay->isPauseAI() != 0) {
         paused = 1;
     }
     if (paused) {
         volume = 0;
     }
     obj->mBaseVol = volume;
-    cBankMonitorInstance_PitchUpdate(obj, bend);
+    obj->PitchUpdate(bend);
 }
 #endif
 //100% - objdiff report; single-function view differs only in a relocation name
@@ -1405,16 +1385,13 @@ void cSSXAudio::ChatterProgram(cRider* rider, int* out1, int* out2)
     float spd = rider->mAudioSpeed;
     AudioTable volumeCurve = cSSXAudio_chatterVolumeCurve;
     AudioTable bendCurve = cSSXAudio_chatterBendCurve;
-    *out1 = (int)AudioTable_evaluate(&volumeCurve, spd);
-    *out2 = (int)(AudioTable_evaluate(&bendCurve, spd) * 4096.0f);
+    *out1 = (int)volumeCurve.evaluate(spd);
+    *out2 = (int)(bendCurve.evaluate(spd) * 4096.0f);
 }
 #endif
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_GlideProgram);
 #ifdef SKIP_ASM
-void snd_dec_a(void*, void*, int*, int*) __asm__("cSSXAudio_HardGlideProgram");
-void snd_dec_b(void*, void*, int*, int*) __asm__("cSSXAudio_SoftGlideProgram");
-void snd_dec_c(void*, void*, int*, int*) __asm__("cSSXAudio_RailGlideProgram");
 
 /**
  * Computes a human rider's glide-loop volume and pitch bend for a surface.
@@ -1433,20 +1410,17 @@ void cSSXAudio::GlideProgram(int id, cRider* rider, int* out, int* size)
     *size = 0x1000;
     int programType = GetSurfaceProgramType(id, rider);
     if (programType == keSurfaceProgram_Hard) {
-        snd_dec_a(this, rider, out, size);
+        HardGlideProgram(rider, out, size);
     } else if (programType == keSurfaceProgram_Soft) {
-        snd_dec_b(this, rider, out, size);
+        SoftGlideProgram(rider, out, size);
     } else if (programType == keSurfaceProgram_Rail) {
-        snd_dec_c(this, rider, out, size);
+        RailGlideProgram(rider, out, size);
     }
 }
 #endif
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_AIGlideProgram);
 #ifdef SKIP_ASM
-void snd_dec_d(void*, void*, int*, int*) __asm__("cSSXAudio_AIHardGlideProgram");
-void snd_dec_e(void*, void*, int*, int*) __asm__("cSSXAudio_AISoftGlideProgram");
-void snd_dec_f(void*, void*, int*, int*) __asm__("cSSXAudio_AIRailGlideProgram");
 
 /**
  * Computes a computer rider's glide-loop volume and pitch bend for a surface, like GlideProgram().
@@ -1462,20 +1436,17 @@ void cSSXAudio::AIGlideProgram(int id, cRider* rider, int* out, int* size)
     *size = 0x1000;
     int programType = GetSurfaceProgramType(id, rider);
     if (programType == keSurfaceProgram_Hard) {
-        snd_dec_d(this, rider, out, size);
+        AIHardGlideProgram(rider, out, size);
     } else if (programType == keSurfaceProgram_Soft) {
-        snd_dec_e(this, rider, out, size);
+        AISoftGlideProgram(rider, out, size);
     } else if (programType == keSurfaceProgram_Rail) {
-        snd_dec_f(this, rider, out, size);
+        AIRailGlideProgram(rider, out, size);
     }
 }
 #endif
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_CarveProgram);
 #ifdef SKIP_ASM
-void snd_dec_g(void*, void*, int*, int*) __asm__("cSSXAudio_HardCarveProgram");
-void snd_dec_h(void*, void*, int*, int*) __asm__("cSSXAudio_SoftCarveProgram");
-void snd_dec_i(void*, void*, int*, int*) __asm__("cSSXAudio_RailCarveProgram");
 
 /**
  * Computes a rider's carve-loop volume and pitch bend for a surface, like GlideProgram().
@@ -1491,11 +1462,11 @@ void cSSXAudio::CarveProgram(int id, cRider* rider, int* out, int* size)
     *size = 0x1000;
     int programType = GetSurfaceProgramType(id, rider);
     if (programType == keSurfaceProgram_Hard) {
-        snd_dec_g(this, rider, out, size);
+        HardCarveProgram(rider, out, size);
     } else if (programType == keSurfaceProgram_Soft) {
-        snd_dec_h(this, rider, out, size);
+        SoftCarveProgram(rider, out, size);
     } else if (programType == keSurfaceProgram_Rail) {
-        snd_dec_i(this, rider, out, size);
+        RailCarveProgram(rider, out, size);
     }
 }
 #endif
@@ -1581,8 +1552,8 @@ void cSSXAudio::HardGlideProgram(cRider* rider, int* volume, int* pitch)
     AudioTable volumeCurve = cSSXAudio_hardGlideVolumeCurve;
     mLastGlide[idx] = level;
     AudioTable bendCurve = cSSXAudio_hardGlideBendCurve;
-    *volume = (int)AudioTable_evaluate(&volumeCurve, level);
-    *pitch = (int)(AudioTable_evaluate(&bendCurve, level) * 4096.0f);
+    *volume = (int)volumeCurve.evaluate(level);
+    *pitch = (int)(bendCurve.evaluate(level) * 4096.0f);
 }
 #endif
 //100% - objdiff report; single-function view differs only in a relocation name
@@ -1625,8 +1596,8 @@ void cSSXAudio::SoftGlideProgram(cRider* rider, int* volume, int* pitch)
     AudioTable volumeCurve = cSSXAudio_softGlideVolumeCurve;
     mLastGlide[idx] = level;
     AudioTable bendCurve = cSSXAudio_softGlideBendCurve;
-    *volume = (int)AudioTable_evaluate(&volumeCurve, level);
-    *pitch = (int)(AudioTable_evaluate(&bendCurve, level) * 4096.0f);
+    *volume = (int)volumeCurve.evaluate(level);
+    *pitch = (int)(bendCurve.evaluate(level) * 4096.0f);
 }
 #endif
 //100% - objdiff report; single-function view differs only in a relocation name
@@ -1669,8 +1640,8 @@ void cSSXAudio::RailGlideProgram(cRider* rider, int* volume, int* pitch)
     AudioTable volumeCurve = cSSXAudio_railGlideVolumeCurve;
     mLastGlide[idx] = level;
     AudioTable bendCurve = cSSXAudio_railGlideBendCurve;
-    *volume = (int)AudioTable_evaluate(&volumeCurve, level);
-    *pitch = (int)(AudioTable_evaluate(&bendCurve, level) * 4096.0f);
+    *volume = (int)volumeCurve.evaluate(level);
+    *pitch = (int)(bendCurve.evaluate(level) * 4096.0f);
 }
 #endif
 //100%
@@ -1758,8 +1729,8 @@ void cSSXAudio::HardCarveProgram(cRider* rider, int* volume, int* pitch)
     AudioTable volumeCurve = cSSXAudio_hardCarveVolumeCurve;
     sndLevels5990(this)[idx] = level;
     AudioTable bendCurve = cSSXAudio_hardCarveBendCurve;
-    *volume = (int)AudioTable_evaluate(&volumeCurve, level);
-    *pitch = (int)(AudioTable_evaluate(&bendCurve, pressure) * 4096.0f);
+    *volume = (int)volumeCurve.evaluate(level);
+    *pitch = (int)(bendCurve.evaluate(pressure) * 4096.0f);
     float speed = rider->mAudioSpeed;
     if (speed < 0.1f) {
         *volume = (int)((float)*volume * speed * 10.0f);
@@ -1804,8 +1775,8 @@ void cSSXAudio::SoftCarveProgram(cRider* rider, int* volume, int* pitch)
     AudioTable volCurve = cSSXAudio_softCarveVolumeCurve;
     mLastCarveEdging[idx] = level;
     AudioTable bendCurve = cSSXAudio_softCarveBendCurve;
-    *volume = (int)AudioTable_evaluate(&volCurve, level);
-    *pitch = (int)(AudioTable_evaluate(&bendCurve, pressure) * 4096.0f);
+    *volume = (int)volCurve.evaluate(level);
+    *pitch = (int)(bendCurve.evaluate(pressure) * 4096.0f);
 }
 #endif
 //100% - objdiff report; single-function view differs only in a relocation name
@@ -1841,7 +1812,7 @@ void cSSXAudio::RailCarveProgram(cRider* rider, int* volume, int* pitch)
     mLastCarveEdging[idx] = level;
     *volume = 0x7F;
     AudioTable bendCurve = cSSXAudio_railCarveBendCurve;
-    *pitch = (int)(AudioTable_evaluate(&bendCurve, pressure) * 4096.0f);
+    *pitch = (int)(bendCurve.evaluate(pressure) * 4096.0f);
     float speed = rider->mAudioSpeed;
     if (speed < 0.1f) {
         *volume = (int)((float)*volume * speed * 10.0f);
@@ -2076,8 +2047,6 @@ extern "C" void cSSXAudio_SetNeedLift(cSSXAudio* self, int i, int v);
 extern "C" void cSSXAudio_SpeakBigAir(cSSXAudio* self, cRider* rider);
 extern "C" void cCrowdSys_RequestAnticipation(cCrowdSys* self, int i);
 extern "C" int cSSXAudio_ReplayMode(void* self);
-// cSSXAudio_GetFocusRider returns a rider pointer here (the unit declares it int).
-cRider* cSSXAudio_GetFocusRider_p(void* self, int which) __asm__("cSSXAudio_GetFocusRider");
 
 
 /**
@@ -2103,7 +2072,7 @@ void cSSXAudio::LiftWithAirTime(cRider* rider)
     }
     float x = rider->mAirPredictor->TotalAirTime;
     this->SpeakBigAir((cRider*)(((char*)rider)));
-    if (cSSXAudio_ReplayMode(this) != 0) {
+    if (ReplayMode() != 0) {
         idx = 0;
     } else {
         int ok2 = rider->mIsHuman != 0 && rider->mIsLocal != 0;
@@ -2111,7 +2080,7 @@ void cSSXAudio::LiftWithAirTime(cRider* rider)
             idx = rider->mViewIndex;
         }
     }
-    if (cSSXAudio_GetFocusRider_p(this, idx) == rider && x > 2.0f) {
+    if (GetFocusRider(idx) == rider && x > 2.0f) {
         ((cCrowdSys*)this)->RequestAnticipation(idx);
     }
 }
@@ -2198,17 +2167,12 @@ void cSSXAudio::ResetLift()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cSSXAudio_Land);
 #ifdef SKIP_ASM
-// cSSXAudio_GetFocusRider returns a rider pointer here (the unit declares it int).
-cRider* cSSXAudio_GetFocusRider_p(void* self, int which) __asm__("cSSXAudio_GetFocusRider");
-extern "C" int cSSXAudio_CameraInRange(void* self, t4Vector* pos, float radius);
 extern "C" void cCrowdSys_CancelAnticipation(cCrowdSys* self, int i);
 extern "C" void cCrowdSys_PlayTrickCheer(cCrowdSys* self, int level, int i);
 extern "C" void SNDSYS_entercritical();
 extern "C" void SNDSYS_leavecritical();
 extern "C" int SNDover(int id);
 extern "C" void cBankMonitor_BANKMONITOR_StopHandle(void* p, int idx, int a2, float v);
-// cSSXAudio_Surface takes the rider here (the unit declares (void*, int)).
-int cSSXAudio_Surface_p(void* self, cRider* rider) __asm__("cSSXAudio_Surface");
 extern const AudioTable cSSXAudio_landVolumeCurve;
 
 /**
@@ -2234,7 +2198,7 @@ void cSSXAudio::Land(cRider* rider, float powerupGained)
 {
     cSSXAudio* self = this;
     int idx = -1;
-    if (cSSXAudio_ReplayMode(self) != 0) {
+    if (self->ReplayMode() != 0) {
         idx = 0;
     } else {
         int ok = rider->mIsHuman != 0 && rider->mIsLocal != 0;
@@ -2242,7 +2206,7 @@ void cSSXAudio::Land(cRider* rider, float powerupGained)
             idx = rider->mViewIndex;
         }
     }
-    if (cSSXAudio_GetFocusRider_p(self, idx) == rider) {
+    if (self->GetFocusRider(idx) == rider) {
         if (powerupGained <= 0.0f) {
             ((cCrowdSys*)self)->CancelAnticipation(idx);
         } else if (powerupGained < 0.25f) {
@@ -2254,12 +2218,12 @@ void cSSXAudio::Land(cRider* rider, float powerupGained)
         }
     }
     if (rider->isComputer() != 0 || rider->mIsLocal == 0) {
-        if (cSSXAudio_CameraInRange(self, rider->getPosition(), 100.0f) < 0) {
+        if (self->CameraInRange(rider->getPosition(), 100.0f) < 0) {
             return;
         }
     }
     AudioTable landCurve = cSSXAudio_landVolumeCurve;
-    int vol = (int)AudioTable_evaluate(&landCurve, rider->LastLandSpeed);
+    int vol = (int)landCurve.evaluate(rider->LastLandSpeed);
     if (vol > 127) {
         vol = 127;
     }
@@ -2269,21 +2233,20 @@ void cSSXAudio::Land(cRider* rider, float powerupGained)
     int patchNum;
     int local = rider->mIsHuman != 0 && rider->mIsLocal != 0;
     if (local) {
-        patchNum = cSSXAudio_Surface_p(self, rider) * 8 + 1;
+        patchNum = self->Surface(rider) * 8 + 1;
     } else {
-        patchNum = cSSXAudio_Surface_p(self, rider) * 8 + 5;
+        patchNum = self->Surface(rider) * 8 + 5;
     }
     SNDSYS_entercritical();
     int soundFinished = SNDover(self->mCharLandHandle) != 0;
     SNDSYS_leavecritical();
     if (!soundFinished) {
-        cBankMonitor_BANKMONITOR_StopHandle(static_cast<cBankMonitor*>(this),
-                self->mCharLandHandle, 1, 0.0f);
+        BANKMONITOR_StopHandle(self->mCharLandHandle, 1, 0.0f);
     }
     int flag = 0;
     int ok3 = rider->mIsHuman != 0 && rider->mIsLocal != 0;
     if (ok3) {
-        cBE_getInterface_Fv(cBE_getBE(), 0);
+        cBE::getBE()->getInterface(0);
         if (cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_MULTIPLAYER) {
             flag = cSSXAudio_ReplayMode(self) == 0;
         }
@@ -2321,16 +2284,16 @@ void cSSXAudio::Land(cRider* rider, float powerupGained)
             : (volMonitor.mBaseVol[volMonitor.mInst] < 0x7F ? (unsigned char)volMonitor.mBaseVol[volMonitor.mInst]
             : 0x7F);
     cStreamSys& pp = *self;
-    float* volumePtr = (float*)cSSXAudio_GetCurrAppliedVolumePtr(self, 6, 0);
+    float* volumePtr = (float*)self->GetCurrAppliedVolumePtr(6, 0);
     pp.mVolControl[pp.mInst] = volumePtr;
-    cSndPlayOpts_OPTS_Radius(static_cast<cBankMonitor*>(this), 30.0f, -1.0f);
+    OPTS_Radius(30.0f, -1.0f);
     {
         cBankManager& bankMgrPos = *self;
         bankMgrPos.mPosition[bankMgrPos.mInst] = &rider->mPosition;
     }
     {
         cStreamSys& pq = *self;
-        int viewport = cSSXAudio_GetClosestCamera1(self, rider);
+        int viewport = self->GetClosestCamera1(rider);
         pq.mViewport[pq.mInst] = viewport;
     }
     if (flag) {
@@ -2419,7 +2382,6 @@ void cSSXAudio::MenuSound(int cue)
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_PlayHistoryExists);
 #ifdef SKIP_ASM
-extern "C" cBankMonitorInstance* cBankMonitor_BANKMONITOR_GetHandle(void* self, int idx, int a2);
 
 static inline int ring5028Count(cSSXAudio* s)
 {
@@ -2457,8 +2419,7 @@ bool cSSXAudio::PlayHistoryExists(int Ptr, int Hull)
         if (Ptr == x && Hull == y) {
             int handle = ring5028Get(self, i + 1);
             if (handle != 0 &&
-                cBankMonitor_BANKMONITOR_GetHandle(static_cast<cBankMonitor*>(this),
-                                                   handle, 1) == 0) continue;
+                BANKMONITOR_GetHandle(handle, 1) == 0) continue;
             return true;
         }
     }
@@ -2520,8 +2481,7 @@ void cSSXAudio::PlayHistoryUpdate()
         int stop = sndRingPop_5208(self);
         int idx = sndRingPop_5208(self);
         if (handle < 0) continue;
-        if (handle != 0 && cBankMonitor_BANKMONITOR_GetHandle(static_cast<cBankMonitor*>(this),
-                                                              handle, 1) == 0) continue;
+        if (handle != 0 && BANKMONITOR_GetHandle(handle, 1) == 0) continue;
         cBankManager& mgr = *self;
         cBankMonitor& bank = mgr;
         if (mgr.mCounter < fireTime) {
@@ -2537,7 +2497,7 @@ void cSSXAudio::PlayHistoryUpdate()
             sndRingPush_5208(self, stop);
             sndRingPush_5208(self, idx);
         } else if (stop != 0) {
-            cBankMonitor_BANKMONITOR_StopHandle(&bank, handle, 1, 0.0f);
+            bank.BANKMONITOR_StopHandle(handle, 1, 0.0f);
         }
     }
 }
@@ -2585,8 +2545,7 @@ void cSSXAudio::PlayHistoryAdd(void* evt, int Handle, int Time, int Looping, int
     cSSXAudio* self = this;
     if (ring5628Full(self)) {
         ring5628Pop(self);
-        cBankMonitor_BANKMONITOR_StopHandle(static_cast<cBankMonitor*>(this),
-                                            ring5628Pop(self), 1, 0.0f);
+        BANKMONITOR_StopHandle(ring5628Pop(self), 1, 0.0f);
         ring5628Pop(self);
         ring5628Pop(self);
         ring5628Pop(self);
@@ -2698,8 +2657,7 @@ void cSSXAudio::PlayHistoryTimeout(int evt)
         int idx = ring5CC8Pop(self);
         if (evt == eventId) {
             if (stop != 0) {
-                cBankMonitor_BANKMONITOR_StopHandle(static_cast<cBankMonitor*>(this),
-                                                    handle, 1, 0.0f);
+                BANKMONITOR_StopHandle(handle, 1, 0.0f);
             }
         } else {
             ring5CC8Push(self, eventId);
@@ -2715,7 +2673,6 @@ void cSSXAudio::PlayHistoryTimeout(int evt)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cSSXAudio_CollisionSound);
 #ifdef SKIP_ASM
-extern "C" int cSSXAudio_CameraInRange(void* self, t4Vector* pos, float radius);
 // cSSXAudio_PlayHistoryExists takes the event pointer here (the unit declares (void*, int, int) later).
 bool cSSXAudio_PlayHistoryExists_p(void* self, void* evt, int idx) __asm__("cSSXAudio_PlayHistoryExists");
 extern "C" int cWorldTriggerManager_HandleCollision(void* mgr, void* evt, int id, void* rider, int vol);
@@ -2737,10 +2694,10 @@ extern "C" int cWorldTriggerManager_HandleCollision(void* mgr, void* evt, int id
 void cSSXAudio::CollisionSound(cRider* rider, tInstanceRecord* evt, int idx)
 {
     if (evt->m_pInstanceAudio == 0) return;
-    if (cSSXAudio_CameraInRange(this, rider->getPosition(), 100.0f) < 0) return;
+    if (CameraInRange(rider->getPosition(), 100.0f) < 0) return;
     if (cSSXAudio_PlayHistoryExists_p(this, evt, idx) != 0) return;
     t4Vector* hitVel = (t4Vector*)rider->getVelocity();
-    int volume = (int)AudioTable_evaluateByIndex(0, Vec4LengthGpr(*hitVel));
+    int volume = (int)AudioTable::evaluateByIndex(0, Vec4LengthGpr(*hitVel));
     if (volume > 127) volume = 127;
     if (volume < 0) volume = 0;
     int* tbl = *(int**)((char*)evt->m_pInstanceAudio + 0x10);
@@ -2761,8 +2718,6 @@ INCLUDE_ASM("sound/soundsys", cSSXAudio_Wipeout);
 extern "C" int cSSXAudio_ReplayMode(void* self);
 extern "C" void cCrowdSys_PlayFallCheer(cCrowdSys* self, int a1, int i);
 extern "C" void func_0028F108(void* self, void* rider);
-// cSSXAudio_GetFocusRider returns a rider pointer here (the unit declares it int).
-cRider* cSSXAudio_GetFocusRider_p(void* self, int which) __asm__("cSSXAudio_GetFocusRider");
 
 /**
  * Makes the crowd react to a rider's wipeout by the size of its boost loss, then calls func_0028F108.
@@ -2778,7 +2733,7 @@ cRider* cSSXAudio_GetFocusRider_p(void* self, int which) __asm__("cSSXAudio_GetF
 void cSSXAudio::Wipeout(cRider* rider, float intensity)
 {
     int idx = -1;
-    if (cSSXAudio_ReplayMode(this) != 0) {
+    if (ReplayMode() != 0) {
         idx = 0;
     } else {
         int ok = rider->mIsHuman != 0 && rider->mIsLocal != 0;
@@ -2789,7 +2744,7 @@ void cSSXAudio::Wipeout(cRider* rider, float intensity)
             PC_HOOK(snd_player_view, (struct cRider*)rider, &idx); // PC: spectating, the watched rider's view (pc/net)
         }
     }
-    cRider* focus = cSSXAudio_GetFocusRider_p(this, idx);
+    cRider* focus = GetFocusRider(idx);
     PC_HOOK(snd_focus_rider, (struct cRider**)&focus); // PC: spectating, the watched rider (pc/net)
     if (focus != rider) {
         return;
@@ -2852,8 +2807,6 @@ extern "C" {
 void* cSSXAudio_GetCurrAppliedVolumePtr(void* self, int a1, int a2);
 int cSSXAudio_GetClosestCamera1(void* self, void* obj);
 int cSSXAudio_ReplayMode(void* self);
-int cSSXAudio_CameraInRange(void* self, t4Vector* pos, float radius);
-unsigned int cSoundSys_SndRand(void* rng);
 
 }
 
@@ -2912,12 +2865,12 @@ extern AudioTable cSSXAudio_wipeoutVolumeCurve;
 void cSSXAudio::WipeoutHit(cRider* obj)
 {
     if (obj->isComputer() || obj->mIsLocal == 0) {
-        if (cSSXAudio_CameraInRange(this, obj->getPosition(), 100.0f) < 0) {
+        if (CameraInRange(obj->getPosition(), 100.0f) < 0) {
             return;
         }
     }
     struct AudioTable curve = cSSXAudio_wipeoutVolumeCurve;
-    int vol = (int)AudioTable_evaluate(&curve, obj->LastLandSpeed);
+    int vol = (int)curve.evaluate(obj->LastLandSpeed);
     int bankNum = 0;
     int patchNum;
     if (vol > 0x7F) {
@@ -2935,12 +2888,12 @@ state23:
         patchNum = 9;
     } else {
         cSoundSys& soundSys = streamBankManager(*this);
-        patchNum = (cSoundSys_SndRand(&soundSys) & 0x7FFF) * 3 / 0x7FFF + 0x30;
+        patchNum = ((unsigned int)soundSys.SndRand() & 0x7FFF) * 3 / 0x7FFF + 0x30;
     }
     int flag = 0;
     int ok = obj->mIsHuman && obj->mIsLocal;
     if (ok) {
-        cBE_getInterface_Fv(cBE_getBE(), 0);
+        cBE::getBE()->getInterface(0);
         if (cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_MULTIPLAYER) {
             flag = cSSXAudio_ReplayMode(this) == 0;
         }
@@ -2948,7 +2901,7 @@ state23:
     sfxBegin_6310(this, bankNum, patchNum);
     optsVol_6310(&streamBankManager(*this), vol);
     cStreamSys* pp = this;
-    float* volumeControl = (float*)cSSXAudio_GetCurrAppliedVolumePtr(this, 5, 0);
+    float* volumeControl = (float*)GetCurrAppliedVolumePtr(5, 0);
     pp->mVolControl[pp->mInst] = volumeControl;
     {
         cBankManager* optsManager = &streamBankManager(*this);
@@ -2956,7 +2909,7 @@ state23:
     }
     {
         cStreamSys* pq = this;
-        int listenerView = cSSXAudio_GetClosestCamera1(this, ((char*)obj));
+        int listenerView = GetClosestCamera1(obj);
         pq->mViewport[pq->mInst] = listenerView;
     }
     if (flag) {
@@ -2985,8 +2938,6 @@ INCLUDE_ASM("sound/soundsys", cSSXAudio_WipeoutSlideStart);
 extern "C" void* __15tCrowdEventData(tCrowdEventData* self);
 // cSndPlayOpts::OPTS_Callback (prototype name): sets the handler of the voice being pushed.
 // Callees declared by several functions below.
-extern "C" int cSSXAudio_CameraInRange(void* self, t4Vector* pos, float radius);
-extern "C" unsigned int cSoundSys_SndRand(void* rng);
 
 extern AudioTable cSSXAudio_wipeoutVolumeCurve;
 /**
@@ -3011,12 +2962,12 @@ void cSSXAudio::WipeoutSlideStart(cWipeoutControl* wipeoutControl)
         return;
     }
     if (wipeoutControl->isComputer() || wipeoutControl->mIsLocal == 0) {
-        if (cSSXAudio_CameraInRange(this, wipeoutControl->getPosition(), 100.0f) < 0) {
+        if (CameraInRange(wipeoutControl->getPosition(), 100.0f) < 0) {
             return;
         }
     }
     AudioTable curve = cSSXAudio_wipeoutVolumeCurve;
-    int vol = (int)AudioTable_evaluate(&curve, wipeoutControl->LastLandSpeed);
+    int vol = (int)curve.evaluate(wipeoutControl->LastLandSpeed);
     int patchNum = 51;
     if (vol > 0x7F) {
         vol = 0x7F;
@@ -3027,7 +2978,7 @@ void cSSXAudio::WipeoutSlideStart(cWipeoutControl* wipeoutControl)
     int flag = 0;
     bool ok = wipeoutControl->mIsHuman && wipeoutControl->mIsLocal;
     if (ok) {
-        cBE_getInterface_Fv(cBE_getBE(), 0);
+        cBE::getBE()->getInterface(0);
         if (cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_MULTIPLAYER) {
             flag = cSSXAudio_ReplayMode(this) == 0;
         }
@@ -3064,7 +3015,7 @@ void cSSXAudio::WipeoutSlideStart(cWipeoutControl* wipeoutControl)
             : (volumeOpts.mBaseVol[volumeOpts.mInst] < 0x7F ? (unsigned char)volumeOpts.mBaseVol[volumeOpts.mInst]
             : 0x7F);
     cStreamSys* pp = this;
-    float* volumeControl = (float*)cSSXAudio_GetCurrAppliedVolumePtr(this, 5, 0);
+    float* volumeControl = (float*)GetCurrAppliedVolumePtr(5, 0);
     pp->mVolControl[pp->mInst] = volumeControl;
     {
         cBankManager* optsManager = &streamBankManager(*this);
@@ -3072,7 +3023,7 @@ void cSSXAudio::WipeoutSlideStart(cWipeoutControl* wipeoutControl)
     }
     {
         cStreamSys* pq = this;
-        int listenerView = cSSXAudio_GetClosestCamera1(this, static_cast<cRider*>(wipeoutControl));
+        int listenerView = GetClosestCamera1(wipeoutControl);
         pq->mViewport[pq->mInst] = listenerView;
     }
     {
@@ -3144,7 +3095,6 @@ INCLUDE_ASM("sound/soundsys", cSSXAudio_WipeoutTumbleStart);
 // handle lists (tCrowdEventData::tCrowdEventData clears them; tCrowdEventData_GetRandomSample picks from one) and their timing floats.
 // cSndPlayOpts::OPTS_Callback (prototype name): sets the handler of the voice being pushed.
 // Callees declared by several functions below.
-extern "C" int cSSXAudio_CameraInRange(void* self, t4Vector* pos, float radius);
 
 extern AudioTable cSSXAudio_wipeoutVolumeCurve;
 /**
@@ -3168,12 +3118,12 @@ void cSSXAudio::WipeoutTumbleStart(cWipeoutControl* wipeoutControl)
         return;
     }
     if (wipeoutControl->isComputer() || wipeoutControl->mIsLocal == 0) {
-        if (cSSXAudio_CameraInRange(this, wipeoutControl->getPosition(), 100.0f) < 0) {
+        if (CameraInRange(wipeoutControl->getPosition(), 100.0f) < 0) {
             return;
         }
     }
     AudioTable curve = cSSXAudio_wipeoutVolumeCurve;
-    int vol = (int)AudioTable_evaluate(&curve, wipeoutControl->LastLandSpeed);
+    int vol = (int)curve.evaluate(wipeoutControl->LastLandSpeed);
     int patchNum = 52;
     if (vol > 0x7F) {
         vol = 0x7F;
@@ -3184,7 +3134,7 @@ void cSSXAudio::WipeoutTumbleStart(cWipeoutControl* wipeoutControl)
     int flag = 0;
     bool ok = wipeoutControl->mIsHuman && wipeoutControl->mIsLocal;
     if (ok) {
-        cBE_getInterface_Fv(cBE_getBE(), 0);
+        cBE::getBE()->getInterface(0);
         if (cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_MULTIPLAYER) {
             flag = cSSXAudio_ReplayMode(this) == 0;
         }
@@ -3220,7 +3170,7 @@ void cSSXAudio::WipeoutTumbleStart(cWipeoutControl* wipeoutControl)
             = (volOpts.mBaseVol[volOpts.mInst] < 0x7F && volOpts.mBaseVol[volOpts.mInst] < 0) ? 0
             : (volOpts.mBaseVol[volOpts.mInst] < 0x7F ? (unsigned char)volOpts.mBaseVol[volOpts.mInst] : 0x7F);
     cStreamSys* pp = this;
-    float* volControl = (float*)cSSXAudio_GetCurrAppliedVolumePtr(this, 5, 0);
+    float* volControl = (float*)GetCurrAppliedVolumePtr(5, 0);
     pp->mVolControl[pp->mInst] = volControl;
     {
         cBankManager* levelManager = &streamBankManager(*this);
@@ -3228,7 +3178,7 @@ void cSSXAudio::WipeoutTumbleStart(cWipeoutControl* wipeoutControl)
     }
     {
         cStreamSys* pq = this;
-        int viewIndex = cSSXAudio_GetClosestCamera1(this, static_cast<cRider*>(wipeoutControl));
+        int viewIndex = GetClosestCamera1(wipeoutControl);
         pq->mViewport[pq->mInst] = viewIndex;
     }
     {
@@ -3302,7 +3252,6 @@ extern "C" void* cSSXAudio_GetCurrAppliedVolumePtr(void* self, int a1, int a2);
 #define SND_74A0_MIN(a, b) ((a) < (b) ? (a) : (b))
 #define SND_74A0_MAX(a, b) ((a) > (b) ? (a) : (b))
 
-extern "C" void cSndPlayOpts_OPTS_Radius(void* self, float a, float b);
 extern "C" int cSSXAudio_GetClosestCamera(void* self, t4Vector* pos);
 
 static inline void snd74A0AddVoice(void* vself, int a, int b, int type)
@@ -3337,7 +3286,7 @@ static inline void snd74A0AddVoice(void* vself, int a, int b, int type)
     s2.mBaseVol[m2.mInst] = 0x7F;
     s2.mCurrent[m2.mInst].vol = SND_74A0_MAX(0, SND_74A0_MIN(s2.mBaseVol[s2.mInst], 0x7F));
     cStreamSys& pp = *self;
-    float* r = (float*)cSSXAudio_GetCurrAppliedVolumePtr(self, type, 0);
+    float* r = (float*)self->GetCurrAppliedVolumePtr(type, 0);
     pp.mVolControl[pp.mInst] = r;
 }
 
@@ -3364,7 +3313,7 @@ void cSSXAudio::WorldSound(tInstanceRecord* evt, int n)
     // PC: an imported track's world sounds are its source game's (pc/tracks/sounds.cpp)
     if (PC_HOOK_HANDLED(track_world_sound, this, evt, n)) return;
     if (n == 0) return;
-    if (n == 102 && *cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cBE_getBE(), 0)) == 0) return;
+    if (n == 102 && *cBENewRaceInterface_getLocation(cBE::getBE()->getInterface(0)) == 0) return;
     if (mLoadingLoopHandle >= 0) return;
     if (PlayHistoryExists((int)evt, 0) != 0) return;
     int pri = 80;
@@ -3391,7 +3340,7 @@ void cSSXAudio::WorldSound(tInstanceRecord* evt, int n)
     voiceMgr.mPosition[voiceMgr.mInst] = &pos;
     cBankManager& voiceMgr2 = *sys;
     voiceMgr2.mPosStatic[voiceMgr2.mInst] = 1;
-    cSndPlayOpts_OPTS_Radius(static_cast<cBankMonitor*>(this), 300.0f, -1.0f);
+    OPTS_Radius(300.0f, -1.0f);
     streamSys = static_cast<cStreamSys*>(this);
     closestCamera = cSSXAudio_GetClosestCamera(sys, &pos);
     streamSys->mViewport[streamSys->mInst] = closestCamera;
@@ -3477,7 +3426,7 @@ void cSSXAudio::AttachSound(tInstanceRecord* obj, int type, int id)
     if (type == 0)
         return;
     if (type == 102) {
-        if (*cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cBE_getBE(), 0)) == 0)
+        if (*cBENewRaceInterface_getLocation(cBE::getBE()->getInterface(0)) == 0)
             return;
     }
     if (mLoadingLoopHandle >= 0)
@@ -3488,8 +3437,7 @@ void cSSXAudio::AttachSound(tInstanceRecord* obj, int type, int id)
     for (i = 0; i < 30; i++) {
         if (AttachedSounds[i].used == true && AttachedSounds[i].inst == obj &&
             AttachedSounds[i].patch == type) {
-            cBankMonitor_BANKMONITOR_StopHandle(static_cast<cBankMonitor*>(this),
-                                                AttachedSounds[i].handle, 1, 0.0f);
+            BANKMONITOR_StopHandle(AttachedSounds[i].handle, 1, 0.0f);
             AttachedSounds[i].used = 0;
             break;
         }
@@ -3538,14 +3486,14 @@ void cSSXAudio::AttachSound(tInstanceRecord* obj, int type, int id)
     int pri = 80;
     AttachedSounds[i].patch = type;
     if (type == 201) {
-        if (*cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cAudioInterface_getBE(), 0)) == 8) {
+        if (*cBENewRaceInterface_getLocation(((cBE*)cAudioInterface_getBE())->getInterface(0)) == 8) {
             radius = 400.0f;
             pri = 50;
         }
     }
     sndPushVoice(this, curBank, curPatch);
     cStreamSys* streamSys = this;
-    float* volumePtr = (float*)cSSXAudio_GetCurrAppliedVolumePtr(this, 5, 0);
+    float* volumePtr = (float*)GetCurrAppliedVolumePtr(5, 0);
     streamSys->mVolControl[streamSys->mInst] = volumePtr;
     AttachedSounds[i].handle = snd7950Commit(this, &AttachedSounds[i].pos, radius, pri);
 }
@@ -3568,8 +3516,7 @@ void cSSXAudio::DetachSound(tInstanceRecord* inst, int patch)
         if (AttachedSounds[i].used == true &&
             AttachedSounds[i].inst == inst &&
             AttachedSounds[i].patch == patch) {
-            cBankMonitor_BANKMONITOR_StopHandle(static_cast<cBankMonitor*>(this),
-                                                AttachedSounds[i].handle, 1, 0.0f);
+            BANKMONITOR_StopHandle(AttachedSounds[i].handle, 1, 0.0f);
             AttachedSounds[i].used = 0;
         }
     }
@@ -3608,8 +3555,7 @@ void cSSXAudio::UpdateAttachedSounds()
         if (AttachedSounds[i].used != true) continue;
         cInstanceNode* node = AttachedSounds[i].inst->m_pActiveNode;
         if (node == 0) {
-            cBankMonitor_BANKMONITOR_StopHandle(static_cast<cBankMonitor*>(this),
-                                                AttachedSounds[i].handle, 1, 0.0f);
+            BANKMONITOR_StopHandle(AttachedSounds[i].handle, 1, 0.0f);
             AttachedSounds[i].used = 0;
         } else if (AttachedSounds[i].mesh == tAttachSoundStruct::kModelMesh) {
             sSsVec4FA0 pos;
@@ -3644,8 +3590,7 @@ void cSSXAudio::ResetAttachedSounds()
     int i;
     for (i = 0; i < 30; i++) {
         if (AttachedSounds[i].used == true) {
-            cBankMonitor_BANKMONITOR_StopHandle(static_cast<cBankMonitor*>(this),
-                                                AttachedSounds[i].handle, 1, 0.0f);
+            BANKMONITOR_StopHandle(AttachedSounds[i].handle, 1, 0.0f);
             AttachedSounds[i].used = 0;
         }
     }
@@ -3691,12 +3636,12 @@ static inline int snd8138AddVoice(void* vself, cRider* obj, int a, int b, int ty
     self->mBank[self->cBankSys::mInst] = a;
     self->mPatch[self->cBankSys::mInst] = b;
     cStreamSys& pp = *self;
-    float* r = (float*)cSSXAudio_GetCurrAppliedVolumePtr(self, type, 0);
+    float* r = (float*)self->GetCurrAppliedVolumePtr(type, 0);
     pp.mVolControl[pp.mInst] = r;
     cBankManager& m2 = *self;
     m2.mPosition[m2.mInst] = &obj->mPosition;
     cStreamSys& viewOpts = *self;
-    int listenerView = cSSXAudio_GetClosestCamera1(self, obj);
+    int listenerView = self->GetClosestCamera1(obj);
     viewOpts.mViewport[viewOpts.mInst] = listenerView;
     return ((cBankSys*)self)->SFX_End();
 }
@@ -3727,8 +3672,6 @@ INCLUDE_ASM("sound/soundsys", cSSXAudio_RiderCollision);
 #ifdef SKIP_ASM
 extern "C" void* cSSXAudio_GetCurrAppliedVolumePtr(void* self, int a1, int a2);
 extern "C" int cSSXAudio_GetClosestCamera1(void* self, void* obj);
-extern "C" int cSSXAudio_CameraInRange(void* self, t4Vector* pos, float radius);
-int cSSXAudio_InCameraView_8488(void* self, t4Vector* pos, float radius) __asm__("cSSXAudio_InCameraView");
 extern "C" float AudioTable_evaluateByIndex(int i, float v);
 
 
@@ -3767,11 +3710,11 @@ static inline int snd8488Add(void* vself, cRider* obj, int a, int b, int c)
     s3.mCurrent[m3.mInst].vol = (s3.mBaseVol[s3.mInst] < 0x7F && s3.mBaseVol[s3.mInst] < 0) ? 0
             : (s3.mBaseVol[s3.mInst] < 0x7F ? (unsigned char)s3.mBaseVol[s3.mInst] : 0x7F);
     cStreamSys& pp = *self;
-    float* r = (float*)cSSXAudio_GetCurrAppliedVolumePtr(self, 5, 0);
+    float* r = (float*)self->GetCurrAppliedVolumePtr(5, 0);
     pp.mVolControl[pp.mInst] = r;
     self->OPTS_Radius(100.0f, -1.0f);
     cStreamSys& viewOpts = *self;
-    int listenerView = cSSXAudio_GetClosestCamera1(self, obj);
+    int listenerView = self->GetClosestCamera1(obj);
     viewOpts.mViewport[viewOpts.mInst] = listenerView;
     cBankManager& m2 = *self;
     m2.mPosition[m2.mInst] = &obj->mPosition;
@@ -3794,8 +3737,8 @@ static inline int snd8488Add(void* vself, cRider* obj, int a, int b, int c)
  */
 void cSSXAudio::RiderCollision(cRider* rider, cRider* opponent)
 {
-    if (cSSXAudio_CameraInRange(this, rider->getPosition(), 100.0f) < 0) return;
-    if (cSSXAudio_InCameraView_8488(this, rider->getPosition(), 100.0f) == 0) return;
+    if (CameraInRange(rider->getPosition(), 100.0f) < 0) return;
+    if (InCameraView(rider->getPosition(), 100.0f) == 0) return;
     bool okA = rider->mIsHuman && rider->mIsLocal;
     if (!okA) {
         bool okB = opponent->mIsHuman && opponent->mIsLocal;
@@ -3803,7 +3746,7 @@ void cSSXAudio::RiderCollision(cRider* rider, cRider* opponent)
     }
     if (PlayHistoryExists(7, 0) != 0) return;
     t4Vector sum = Vec4Add(*rider->getVelocity(), *opponent->getVelocity());
-    int volume = (int)AudioTable_evaluateByIndex(1, (float)(int)Vec4Length(sum));
+    int volume = (int)AudioTable::evaluateByIndex(1, (float)(int)Vec4Length(sum));
     int handle = snd8488Add(this, rider, 0, 54, volume);
     PlayHistoryAdd((void*)7, handle,
                              mCounter + 50, 0, 0);
@@ -3844,11 +3787,11 @@ static inline int snd89A8AddVoice(void* vself, cRider* obj, int a, int b, int ty
     self->mBank[self->cBankSys::mInst] = a;
     self->mPatch[self->cBankSys::mInst] = b;
     cStreamSys& pp = *self;
-    float* r = (float*)cSSXAudio_GetCurrAppliedVolumePtr(self, type, 0);
+    float* r = (float*)self->GetCurrAppliedVolumePtr(type, 0);
     pp.mVolControl[pp.mInst] = r;
     self->OPTS_Radius(100.0f, -1.0f);
     cStreamSys& viewOpts = *self;
-    int listenerView = cSSXAudio_GetClosestCamera1(self, obj);
+    int listenerView = self->GetClosestCamera1(obj);
     viewOpts.mViewport[viewOpts.mInst] = listenerView;
     cBankManager& m2 = *self;
     m2.mPosition[m2.mInst] = &obj->mPosition;
@@ -3894,7 +3837,7 @@ void cSSXAudio::KnockdownSFX(cRider* obj)
         ok = !ok;
     if (ok) {
         cBankMonitor* bankMon = this;
-        bankMon->MONITOR_Create(250, &cBankSys::Play2DCallback, cSSXAudio_GetCurrAppliedVolumePtr(this, 9, 0), 0, 114,
+        bankMon->MONITOR_Create(250, &cBankSys::Play2DCallback, GetCurrAppliedVolumePtr(9, 0), 0, 114,
                                 0x7F, 0);
     }
 }
@@ -3951,7 +3894,7 @@ static inline int snd8D90Add(void* vself, int a, int b)
     self->mBank[self->cBankSys::mInst] = a;
     self->mPatch[self->cBankSys::mInst] = b;
     cStreamSys& pp = *self;
-    float* r = (float*)cSSXAudio_GetCurrAppliedVolumePtr(self, 9, 0);
+    float* r = (float*)self->GetCurrAppliedVolumePtr(9, 0);
     pp.mVolControl[pp.mInst] = r;
     return ((cBankSys*)self)->SFX_End();
 }
@@ -3984,7 +3927,7 @@ static inline void snd8D90Start(cSSXAudio* self, int a, int b)
         self->mBank[self->cBankSys::mInst] = a;
         self->mPatch[self->cBankSys::mInst] = b;
         cStreamSys& pp = *self;
-        float* r = (float*)cSSXAudio_GetCurrAppliedVolumePtr(self, 9, 0);
+        float* r = (float*)self->GetCurrAppliedVolumePtr(9, 0);
         pp.mVolControl[pp.mInst] = r;
         self->mTurboHandle = ((cBankSys*)self)->SFX_End();
     }
@@ -4006,7 +3949,7 @@ static inline void snd8D90Start(cSSXAudio* self, int a, int b)
 void cSSXAudio::TurboOn(cRider* obj, int flag)
 {
     cSSXAudio* self = this;
-    if (cSSXAudio_ReplayMode(self) != 0) return;
+    if (self->ReplayMode() != 0) return;
     bool ok = obj->mIsHuman && obj->mIsLocal;
     if (PC_HOOK_HANDLED(snd_player, (struct cRider*)obj, __func__)) // PC: spectating, the watched rider's (pc/net)
         ok = !ok;
@@ -4037,7 +3980,7 @@ extern "C" void cBankMonitor_BANKMONITOR_StopHandle(void* p, int idx, int a2, fl
  */
 void cSSXAudio::TurboOff(cRider* obj)
 {
-    if (cSSXAudio_ReplayMode(this) != 0) {
+    if (ReplayMode() != 0) {
         return;
     }
     bool ok = obj->mIsHuman && obj->mIsLocal;
@@ -4047,8 +3990,7 @@ void cSSXAudio::TurboOff(cRider* obj)
         int n = --mTurboRef;
         if (n <= 0) {
             if (n == 0) {
-                cBankMonitor_BANKMONITOR_StopHandle(static_cast<cBankMonitor*>(this),
-                                                    mTurboHandle, 1, 0.0f);
+                BANKMONITOR_StopHandle(mTurboHandle, 1, 0.0f);
             }
             mTurboRef = 0;
         }
@@ -4096,7 +4038,7 @@ static inline void AddVoice299368(cSSXAudio* self, int a, int bb, int type)
     self->mBank[self->cBankSys::mInst] = a;
     self->mPatch[self->cBankSys::mInst] = bb;
     cStreamSys& pp = *self;
-    float* r = (float*)cSSXAudio_GetCurrAppliedVolumePtr(self, type, 0);
+    float* r = (float*)self->GetCurrAppliedVolumePtr(type, 0);
     pp.mVolControl[pp.mInst] = r;
 }
 
@@ -4109,7 +4051,7 @@ static inline void AddVoice299368(cSSXAudio* self, int a, int bb, int type)
  */
 void cSSXAudio::TurboDeny(cRider* obj)
 {
-    if (cSSXAudio_ReplayMode((this)) != 0) {
+    if (ReplayMode() != 0) {
         return;
     }
     if (!IsReady299368(obj) != PC_HOOK_HANDLED(snd_player, (struct cRider*)obj, __func__)) { // PC: spectating (pc/net)
@@ -4142,7 +4084,7 @@ extern "C" void cSSXAudio_SpeakArcadeResult(cSSXAudio* self, cRider* obj, int fl
  */
 void cSSXAudio::MaxPowerEvent(cRider* obj)
 {
-    if (cSSXAudio_ReplayMode(this) != 0) {
+    if (ReplayMode() != 0) {
         return;
     }
     bool ok = obj->mIsHuman && obj->mIsLocal;
@@ -4156,7 +4098,7 @@ void cSSXAudio::MaxPowerEvent(cRider* obj)
         return;
     }
     cBankMonitor* bankMonitor = this;
-    bankMonitor->MONITOR_Create(400, &cBankSys::Play2DCallback, cSSXAudio_GetCurrAppliedVolumePtr(this, 9, 0), 0, 107,
+    bankMonitor->MONITOR_Create(400, &cBankSys::Play2DCallback, GetCurrAppliedVolumePtr(9, 0), 0, 107,
                                 0x7F, 0);
     int uberLevel = obj->mUberLevel;
     if (uberLevel == eUS_SuperUberMax) {
@@ -4215,14 +4157,13 @@ static inline int snd97B8AddVoice(void* vself, int a, int b, int type)
     s2.mBaseVol[m2.mInst] = 0x7F;
     s2.mCurrent[m2.mInst].vol = SND_97B8_MAX(0, SND_97B8_MIN(s2.mBaseVol[s2.mInst], 0x7F));
     cStreamSys& pp = *self;
-    float* r = (float*)cSSXAudio_GetCurrAppliedVolumePtr(self, type, 0);
+    float* r = (float*)self->GetCurrAppliedVolumePtr(type, 0);
     pp.mVolControl[pp.mInst] = r;
     return ((cBankSys*)self)->SFX_End();
 }
 
 extern "C" int cSSXAudio_ReplayMode(void* self);
 extern "C" cGame* cAudioInterface_getGame();
-extern "C" int cReplay_isPauseAI(void* p);
 extern int cPauseState_Flags;
 
 /**
@@ -4235,7 +4176,7 @@ extern int cPauseState_Flags;
  */
 void cSSXAudio::LoseMaxPowerEvent(cRider* obj)
 {
-    if (cSSXAudio_ReplayMode(this) != 0) {
+    if (ReplayMode() != 0) {
         return;
     }
     bool ok = obj->mIsHuman && obj->mIsLocal;
@@ -4247,7 +4188,7 @@ void cSSXAudio::LoseMaxPowerEvent(cRider* obj)
     int playBeeps = 1;
     int pos = obj->mFinishTime >= 0.0f;
     if (pos) playBeeps = 0;
-    if ((cPauseState_Flags & 1) || cReplay_isPauseAI(cAudioInterface_getGame()->Replay) != 0) playBeeps = 0;
+    if ((cPauseState_Flags & 1) || cAudioInterface_getGame()->Replay->isPauseAI() != 0) playBeeps = 0;
     if (cAudioInterface_getGame()->mCurrentStateID != kGFSM_Riding) playBeeps = 0;
     if (playBeeps) {
         snd97B8AddVoice(this, 0, 105, 9);
@@ -4289,7 +4230,7 @@ static inline int snd9B70AddVoice(void* vself, int a, int b, int type)
     self->mBank[self->cBankSys::mInst] = a;
     self->mPatch[self->cBankSys::mInst] = b;
     cStreamSys& pp = *self;
-    float* r = (float*)cSSXAudio_GetCurrAppliedVolumePtr(self, type, 0);
+    float* r = (float*)self->GetCurrAppliedVolumePtr(type, 0);
     pp.mVolControl[pp.mInst] = r;
     return ((cBankSys*)self)->SFX_End();
 }
@@ -4303,7 +4244,7 @@ extern "C" int cSSXAudio_ReplayMode(void* self);
  */
 void cSSXAudio::UberRailDeny(cRider* obj)
 {
-    if (cSSXAudio_ReplayMode(this) != 0) {
+    if (ReplayMode() != 0) {
         return;
     }
     bool ok = obj->mIsHuman && obj->mIsLocal;
@@ -4349,7 +4290,7 @@ static inline int snd9E28AddVoice(void* vself, int a, int b, int type)
     self->mBank[self->cBankSys::mInst] = a;
     self->mPatch[self->cBankSys::mInst] = b;
     cStreamSys& pp = *self;
-    float* r = (float*)cSSXAudio_GetCurrAppliedVolumePtr(self, type, 0);
+    float* r = (float*)self->GetCurrAppliedVolumePtr(type, 0);
     pp.mVolControl[pp.mInst] = r;
     return ((cBankSys*)self)->SFX_End();
 }
@@ -4360,8 +4301,6 @@ cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface_
 extern "C" bool cSSXAudio_IsRivalTimeEvent(cSSXAudio* self);
 extern "C" cGame* cAudioInterface_getGame();
 extern "C" void* cAudioInterface_getAI();
-// cSSXAudio_GetFocusRider returns a rider pointer here (the unit declares it int).
-cRider* cSSXAudio_GetFocusRider_p(void* self, int which) __asm__("cSSXAudio_GetFocusRider");
 extern "C" int cSSXAudio_ReplayMode(void* self);
 extern "C" void cSSXAudio_SpeakOvertake(void* self, void* a, void* b);
 
@@ -4381,7 +4320,7 @@ extern "C" void cSSXAudio_SpeakOvertake(void* self, void* a, void* b);
  */
 void cSSXAudio::ChangePosition(cRider* obj, cRider* pPrevPosRider, cRider* pNextPosRider, int lim, int n)
 {
-    cBE_getInterface_Fv(cBE_getBE(), 0);
+    cBE::getBE()->getInterface(0);
     if (cBENewRaceInterface_newRace.cGameMode != 0 && this->IsRivalTimeEvent() == 0) {
         return;
     }
@@ -4392,7 +4331,7 @@ void cSSXAudio::ChangePosition(cRider* obj, cRider* pPrevPosRider, cRider* pNext
     if (PC_HOOK_HANDLED(snd_player, (struct cRider*)obj, __func__)) // PC: spectating, the watched rider's (pc/net)
         ok = !ok;
     if (!ok) {
-        cRider* focus = cSSXAudio_GetFocusRider_p(this, -1);
+        cRider* focus = GetFocusRider(-1);
         PC_HOOK(snd_focus_rider, (struct cRider**)&focus); // PC: spectating, the watched rider (pc/net)
         if (focus != ((void*)obj)) {
             return;
@@ -4402,18 +4341,18 @@ void cSSXAudio::ChangePosition(cRider* obj, cRider* pPrevPosRider, cRider* pNext
     if (cnt + ((cAI*)cAudioInterface_getAI())->NumberOfComputersAllocated < 2) {
         return;
     }
-    if (n == 0 && PlayHistoryExists(1, 0) == 0 && cSSXAudio_ReplayMode(this) == 0) {
+    if (n == 0 && PlayHistoryExists(1, 0) == 0 && ReplayMode() == 0) {
         int handle = snd9E28AddVoice(this, 0, 109, 9);
         PlayHistoryAdd((void*)1, handle,
                                  mCounter + 200, 0, 0);
     }
     if (n < lim) {
         if (((void*)pPrevPosRider) != 0) {
-            cSSXAudio_SpeakOvertake(this, obj, pPrevPosRider);
+            SpeakOvertake(obj, pPrevPosRider);
         }
     } else {
         if (((void*)pNextPosRider) != 0) {
-            cSSXAudio_SpeakOvertake(this, pNextPosRider, obj);
+            SpeakOvertake(pNextPosRider, obj);
         }
     }
 }
@@ -4453,7 +4392,7 @@ static inline int sndA220AddVoice(void* vself, int a, int b, int type)
     self->mBank[self->cBankSys::mInst] = a;
     self->mPatch[self->cBankSys::mInst] = b;
     cStreamSys& pp = *self;
-    float* r = (float*)cSSXAudio_GetCurrAppliedVolumePtr(self, type, 0);
+    float* r = (float*)self->GetCurrAppliedVolumePtr(type, 0);
     pp.mVolControl[pp.mInst] = r;
     return ((cBankSys*)self)->SFX_End();
 }
@@ -4462,8 +4401,6 @@ extern "C" int cSSXAudio_ReplayMode(void* self);
 extern "C" void cSSXAudio_WipeoutSlideEnd(cSSXAudio* self, cRider* obj);
 extern "C" void cSSXAudio_WipeoutTumbleEnd(cSSXAudio* self, cRider* obj);
 extern "C" void func_0028F108(void* self, void* rider);
-// cSSXAudio_GetFocusRider returns a rider pointer here (the unit declares it int).
-cRider* cSSXAudio_GetFocusRider_p(void* self, int which) __asm__("cSSXAudio_GetFocusRider");
 
 /**
  * Resets a rider's sounds when the rider is put back on the course.
@@ -4480,7 +4417,7 @@ void cSSXAudio::PlayerResetEvent(cRider* obj)
     bool ok = obj->mIsHuman && obj->mIsLocal;
     if (PC_HOOK_HANDLED(snd_player, (struct cRider*)obj, __func__)) // PC: spectating, the watched rider's (pc/net)
         ok = !ok;
-    if (ok && cSSXAudio_ReplayMode(this) == 0) {
+    if (ok && ReplayMode() == 0) {
         sndA220AddVoice(this, 0, 123, 5);
     }
     WipeoutSlideEnd(obj);
@@ -4488,7 +4425,7 @@ void cSSXAudio::PlayerResetEvent(cRider* obj)
     if (mTurboRef > 0) {
         this->TurboOff(obj);
     }
-    void* focus = cSSXAudio_GetFocusRider_p(this, -1);
+    void* focus = GetFocusRider(-1);
     PC_HOOK(snd_focus_rider, (struct cRider**)&focus); // PC: spectating, the watched rider (pc/net)
     if (((void*)obj) == focus) {
         func_0028F108(this, obj);
@@ -4530,7 +4467,7 @@ static inline int sndA530AddVoice(void* vself, int a, int b, int type)
     self->mBank[self->cBankSys::mInst] = a;
     self->mPatch[self->cBankSys::mInst] = b;
     cStreamSys& pp = *self;
-    float* r = (float*)cSSXAudio_GetCurrAppliedVolumePtr(self, type, 0);
+    float* r = (float*)self->GetCurrAppliedVolumePtr(type, 0);
     pp.mVolControl[pp.mInst] = r;
     return ((cBankSys*)self)->SFX_End();
 }
@@ -4585,7 +4522,7 @@ static inline int sndA7D8AddVoice(void* vself, int a, int b, int type)
     self->mBank[self->cBankSys::mInst] = a;
     self->mPatch[self->cBankSys::mInst] = b;
     cStreamSys& pp = *self;
-    float* r = (float*)cSSXAudio_GetCurrAppliedVolumePtr(self, type, 0);
+    float* r = (float*)self->GetCurrAppliedVolumePtr(type, 0);
     pp.mVolControl[pp.mInst] = r;
     return ((cBankSys*)self)->SFX_End();
 }
@@ -4607,7 +4544,7 @@ extern "C" void cBankMonitor_BANKMONITOR_StopHandle(void* p, int idx, int a2, fl
  */
 void cSSXAudio::PointsEvent(cRider* obj, int n)
 {
-    if (cSSXAudio_ReplayMode(this) != 0) {
+    if (ReplayMode() != 0) {
         return;
     }
     bool ok = obj->mIsHuman && obj->mIsLocal;
@@ -4620,8 +4557,7 @@ void cSSXAudio::PointsEvent(cRider* obj, int n)
             int soundFinished = SNDover(mPointsEventHandle) != 0;
             SNDSYS_leavecritical();
             if (!soundFinished) {
-                cBankMonitor_BANKMONITOR_StopHandle(static_cast<cBankMonitor*>(this),
-                                                    mPointsEventHandle, 1, 0.0f);
+                BANKMONITOR_StopHandle(mPointsEventHandle, 1, 0.0f);
             }
             mPointsEventHandle = sndA7D8AddVoice(this, 0, 77, 9);
         }
@@ -4662,7 +4598,6 @@ extern "C" void* cSSXAudio_GetCurrAppliedVolumePtr(void* self, int a1, int a2);
 extern "C" int cSSXAudio_ReplayMode(void* self);
 extern "C" cGame* cAudioInterface_getGame();
 extern "C" void* cAudioInterface_getAI();
-extern "C" int cReplay_isPauseAI(void* p);
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern int cPauseState_Flags;
@@ -4719,7 +4654,7 @@ static inline int sndAB40Add(void* vself, int a, int b, int type)
     s2.mBaseVol[m2.mInst] = 0x7F;
     s2.mCurrent[m2.mInst].vol = SND_AB40_MAX(0, SND_AB40_MIN(s2.mBaseVol[s2.mInst], 0x7F));
     cStreamSys& pp = *self;
-    float* r = (float*)cSSXAudio_GetCurrAppliedVolumePtr(self, type, 0);
+    float* r = (float*)self->GetCurrAppliedVolumePtr(type, 0);
     pp.mVolControl[pp.mInst] = r;
     return ((cBankSys*)self)->SFX_End();
 }
@@ -4743,8 +4678,8 @@ static inline int sndAB40Add(void* vself, int a, int b, int type)
 void cSSXAudio::UpdateBoostBar()
 {
     cSSXAudio* self = this;
-    if (cSSXAudio_ReplayMode(self) != 0) return;
-    cBE_getInterface_Fv(cBE_getBE(), 0);
+    if (self->ReplayMode() != 0) return;
+    cBE::getBE()->getInterface(0);
     int n = 1;
     if (cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_MULTIPLAYER) n = 2;
     for (int i = 0; i < n; i++) {
@@ -4761,7 +4696,7 @@ void cSSXAudio::UpdateBoostBar()
         int barTenths = (int)FloorF(mp->CurDecay / mp->MaxDecay * 10.0f);
         if (self->mBoostBarPreviousValue[i] < barTenths && barTenths > 0) {
             cBankMonitor* sub = this;
-            float* volControl = (float*)cSSXAudio_GetCurrAppliedVolumePtr(self, 9, 0);
+            float* volControl = (float*)self->GetCurrAppliedVolumePtr(9, 0);
             int view = rider->mViewIndex;
             PC_HOOK(snd_player_view, (struct cRider*)rider, &view); // PC: spectating, the watched rider's view
             sub->MONITOR_Create(150, &cBankSys::Play2DCallbackWithPitchMult, volControl, 0, 101, 0x7F,
@@ -4780,7 +4715,7 @@ void cSSXAudio::UpdateBoostBar()
                     int playBeep = 1;
                     int pos = rider->mFinishTime >= 0.0f;
                     if (pos) playBeep = 0;
-                    if ((cPauseState_Flags & 1) || cReplay_isPauseAI(cAudioInterface_getGame()->Replay) != 0) playBeep = 0;
+                    if ((cPauseState_Flags & 1) || cAudioInterface_getGame()->Replay->isPauseAI() != 0) playBeep = 0;
                     if (cAudioInterface_getGame()->mCurrentStateID != kGFSM_Riding) playBeep = 0;
                     if (playBeep) {
                         sndAB40Add(self, 0, 104, 9);
@@ -4827,7 +4762,7 @@ static inline int sndB0E0AddVoice(void* vself, int a, int b, int type)
     self->mBank[self->cBankSys::mInst] = a;
     self->mPatch[self->cBankSys::mInst] = b;
     cStreamSys& pp = *self;
-    float* r = (float*)cSSXAudio_GetCurrAppliedVolumePtr(self, type, 0);
+    float* r = (float*)self->GetCurrAppliedVolumePtr(type, 0);
     pp.mVolControl[pp.mInst] = r;
     return ((cBankSys*)self)->SFX_End();
 }
@@ -4843,7 +4778,7 @@ extern "C" void cBankMonitor_BANKMONITOR_StopHandle(void* p, int idx, int a2, fl
  */
 void cSSXAudio::StartUberSpin(cRider* obj)
 {
-    if (cSSXAudio_ReplayMode(this) != 0) {
+    if (ReplayMode() != 0) {
         return;
     }
     bool ok = obj->mIsHuman && obj->mIsLocal;
@@ -4851,8 +4786,7 @@ void cSSXAudio::StartUberSpin(cRider* obj)
         ok = !ok;
     if (ok) {
         if (mUberSpinHandle != kNoUberSpinHandle) {
-            cBankMonitor_BANKMONITOR_StopHandle(static_cast<cBankMonitor*>(this),
-                                                mUberSpinHandle, 1, 0.0f);
+            BANKMONITOR_StopHandle(mUberSpinHandle, 1, 0.0f);
         }
         mUberSpinHandle = sndB0E0AddVoice(this, 0, 102, 9);
     }
@@ -4883,8 +4817,7 @@ void cSSXAudio::EndUberSpin(cRider* obj)
         }
     }
     if (mUberSpinHandle != kNoUberSpinHandle) {
-        cBankMonitor_BANKMONITOR_StopHandle(static_cast<cBankMonitor*>(this),
-                                            mUberSpinHandle, 1, 0.0f);
+        BANKMONITOR_StopHandle(mUberSpinHandle, 1, 0.0f);
         mUberSpinHandle = -1;
     }
 }
@@ -4924,7 +4857,7 @@ static inline int sndB430AddVoice(void* vself, int a, int b, int type)
     self->mBank[self->cBankSys::mInst] = a;
     self->mPatch[self->cBankSys::mInst] = b;
     cStreamSys& pp = *self;
-    float* r = (float*)cSSXAudio_GetCurrAppliedVolumePtr(self, type, 0);
+    float* r = (float*)self->GetCurrAppliedVolumePtr(type, 0);
     pp.mVolControl[pp.mInst] = r;
     return ((cBankSys*)self)->SFX_End();
 }
@@ -4943,7 +4876,7 @@ extern "C" void cSSXAudio_SpeakArcadeUberMilestone(cSSXAudio* self, cRider* obj,
  */
 void cSSXAudio::LandedUberTrick(cRider* obj, int iNum, int iPrevious)
 {
-    if (cSSXAudio_ReplayMode(this) != 0) {
+    if (ReplayMode() != 0) {
         return;
     }
     bool ok = obj->mIsHuman && obj->mIsLocal;
@@ -4967,8 +4900,6 @@ void cSSXAudio::LandedUberTrick(cRider* obj, int iNum, int iPrevious)
 INCLUDE_ASM("sound/soundsys", cSSXAudio_UpdateLandedUber);
 #ifdef SKIP_ASM
 extern "C" int cSSXAudio_ReplayMode(void* self);
-// cSSXAudio_GetFocusRider returns a rider pointer here (the unit declares it int).
-cRider* cSSXAudio_GetFocusRider_p(void* self, int which) __asm__("cSSXAudio_GetFocusRider");
 extern "C" cGame* cAudioInterface_getGame();
 
 /**
@@ -4981,9 +4912,9 @@ extern "C" cGame* cAudioInterface_getGame();
  */
 void cSSXAudio::UpdateLandedUber()
 {
-    if (cSSXAudio_ReplayMode(this) != 0) return;
+    if (ReplayMode() != 0) return;
     // PORT: cSSXAudio_GetFocusRider returns a rider pointer as int
-    cRider* localRider = cSSXAudio_GetFocusRider_p(this, -1);
+    cRider* localRider = GetFocusRider(-1);
     PC_HOOK(snd_focus_rider, (struct cRider**)&localRider); // PC: spectating, the watched rider (pc/net)
     if (localRider->mViewIndex == mUberViewIndex) {
         if (localRider->mUberLevel == eUS_SuperUberMax && mLastUberLevel != localRider->mUberLevel &&
@@ -5078,12 +5009,12 @@ static inline int sndB968AddVoice(void* vself, cRider* obj, int a, int b, int ty
     s2.mBaseVol[m2.mInst] = 0x7F;
     s2.mCurrent[m2.mInst].vol = SND_B968_MAX(0, SND_B968_MIN(s2.mBaseVol[s2.mInst], 0x7F));
     cStreamSys& pp = *self;
-    float* r = (float*)cSSXAudio_GetCurrAppliedVolumePtr(self, type, 0);
+    float* r = (float*)self->GetCurrAppliedVolumePtr(type, 0);
     pp.mVolControl[pp.mInst] = r;
     cBankManager& m3 = *self;
     m3.mPosition[m3.mInst] = &obj->mPosition;
     cStreamSys& viewOpts = *self;
-    int listenerView = cSSXAudio_GetClosestCamera1(self, obj);
+    int listenerView = self->GetClosestCamera1(obj);
     viewOpts.mViewport[viewOpts.mInst] = listenerView;
     return ((cBankSys*)self)->SFX_End();
 }
@@ -5147,12 +5078,12 @@ static inline int sndBCF8AddVoice(void* vself, cRider* obj, int a, int b, int ty
     s2.mBaseVol[m2.mInst] = 0x7F;
     s2.mCurrent[m2.mInst].vol = SND_BCF8_MAX(0, SND_BCF8_MIN(s2.mBaseVol[s2.mInst], 0x7F));
     cStreamSys& pp = *self;
-    float* r = (float*)cSSXAudio_GetCurrAppliedVolumePtr(self, type, 0);
+    float* r = (float*)self->GetCurrAppliedVolumePtr(type, 0);
     pp.mVolControl[pp.mInst] = r;
     cBankManager& m3 = *self;
     m3.mPosition[m3.mInst] = &obj->mPosition;
     cStreamSys& viewOpts = *self;
-    int listenerView = cSSXAudio_GetClosestCamera1(self, obj);
+    int listenerView = self->GetClosestCamera1(obj);
     viewOpts.mViewport[viewOpts.mInst] = listenerView;
     return ((cBankSys*)self)->SFX_End();
 }
@@ -5216,12 +5147,12 @@ static inline int sndC088AddVoice(void* vself, cRider* obj, int a, int b, int ty
     s2.mBaseVol[m2.mInst] = 0x7F;
     s2.mCurrent[m2.mInst].vol = SND_C088_MAX(0, SND_C088_MIN(s2.mBaseVol[s2.mInst], 0x7F));
     cStreamSys& pp = *self;
-    float* r = (float*)cSSXAudio_GetCurrAppliedVolumePtr(self, type, 0);
+    float* r = (float*)self->GetCurrAppliedVolumePtr(type, 0);
     pp.mVolControl[pp.mInst] = r;
     cBankManager& m3 = *self;
     m3.mPosition[m3.mInst] = &obj->mPosition;
     cStreamSys& viewOpts = *self;
-    int listenerView = cSSXAudio_GetClosestCamera1(self, obj);
+    int listenerView = self->GetClosestCamera1(obj);
     viewOpts.mViewport[viewOpts.mInst] = listenerView;
     return ((cBankSys*)self)->SFX_End();
 }
@@ -5289,17 +5220,15 @@ static inline int sndC420AddVoice(void* vself, cMusicSys* mon, int a, int b, int
     self->mBank[self->cBankSys::mInst] = a;
     self->mPatch[self->cBankSys::mInst] = b;
     cStreamSys& pp = *mon;
-    float* r = (float*)cSSXAudio_GetCurrAppliedVolumePtr(self, type, 0);
+    float* r = (float*)self->GetCurrAppliedVolumePtr(type, 0);
     pp.mVolControl[pp.mInst] = r;
     return ((cBankSys*)self)->SFX_End();
 }
 
 extern "C" int cSSXAudio_ReplayMode(void* self);
 extern "C" int cMusicSys_GetSongTag(void*);
-extern "C" void cMusicSys_FadeOut(void*, float);
 extern "C" void cSSXAudio_PickRandomSong(void* self);
 extern "C" void cSSXAudio_StartLocationMusic(void* self, int a1, int a2, int a3, int a4);
-extern "C" void cMusicSys_PauseSong(void*);
 
 /**
  * Plays a start-gate countdown beep and, on the first and last beeps, prepares the race music.
@@ -5314,27 +5243,27 @@ extern "C" void cMusicSys_PauseSong(void*);
  */
 void cSSXAudio::CountdownBeep(int mode)
 {
-    if (cSSXAudio_ReplayMode(this) != 0) {
+    if (ReplayMode() != 0) {
         return;
     }
     cMusicSys* mon = this;
     sndC420AddVoice(this, mon, 0, 78, 5);
     if (mode == 3) {
-        int st = cMusicSys_GetSongTag((char*)static_cast<cMusicSys*>(this));
+        int st = GetSongTag();
         if (st == kSONGTAG_CharTune || st == kSONGTAG_Peak1 || st == kSONGTAG_Peak2 || st == kSONGTAG_Peak3) {
             if (mRaceMusicOn != 0) {
-                cMusicSys_FadeOut((char*)static_cast<cMusicSys*>(this), 2.0f);
+                FadeOut(2.0f);
             }
         }
     }
     if (mode == 1) {
-        int st = cMusicSys_GetSongTag((char*)static_cast<cMusicSys*>(this));
+        int st = GetSongTag();
         if (mSongPlaying == 0 || st == kSONGTAG_CharTune || st == kSONGTAG_Peak1 || st == kSONGTAG_Peak2
             || st == kSONGTAG_Peak3) {
             if (mRaceMusicOn != 0) {
-                cSSXAudio_PickRandomSong(this);
-                cSSXAudio_StartLocationMusic(this, 0, 0, kPEAKBIT_FromLocation, 0);
-                cMusicSys_PauseSong((char*)static_cast<cMusicSys*>(this));
+                PickRandomSong();
+                StartLocationMusic(0, 0, kPEAKBIT_FromLocation, 0);
+                PauseSong();
             }
         }
     }
@@ -5349,8 +5278,6 @@ extern "C" int cSSXAudio_ReplayMode(void* self);
 extern "C" cGame* cAudioInterface_getGame();
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-void cMusicSys_ResumeSong_C7B0(void* p) __asm__("cMusicSys_ResumeSong");
-void cSSXAudio_ResetLastMusicState_C7B0(void* p) __asm__("cSSXAudio_ResetLastMusicState__FPv");
 extern "C" void cSSXAudio_StartDJIntro(cSSXAudio* self);
 extern "C" void cSSXAudio_SpeakPALine8387(cSSXAudio* self);
 extern "C" bool cSSXAudio_IsRaceEvent(void* self);
@@ -5389,7 +5316,7 @@ static inline int snd7B0Add(void* vself, int a, int b)
         s3.mCurrent[m3.mInst].vol = (s3.mBaseVol[s3.mInst] < 0x7F && s3.mBaseVol[s3.mInst] < 0) ? 0
                 : (s3.mBaseVol[s3.mInst] < 0x7F ? (unsigned char)s3.mBaseVol[s3.mInst] : 0x7F);
         cStreamSys& pp = *self;
-        float* r = (float*)cSSXAudio_GetCurrAppliedVolumePtr(self, 9, 0);
+        float* r = (float*)self->GetCurrAppliedVolumePtr(9, 0);
         pp.mVolControl[pp.mInst] = r;
         return ((cBankSys*)self)->SFX_End();
 }
@@ -5413,17 +5340,17 @@ void cSSXAudio::CountdownGateDrop()
 {
     cSSXAudio* self = this;
     cSSXAudio* base = (cSSXAudio*)this;
-    cMusicSys_ResumeSong_C7B0(static_cast<cMusicSys*>(this));
-    cSSXAudio_ResetLastMusicState_C7B0(this);
+    ResumeSong();
+    ResetLastMusicState();
     base->mGruntCycle = cAudioInterface_getGame()->AI->AITick;
     SFX_Play2D(0, 98);
-    if (cSSXAudio_ReplayMode(this) == 0) {
+    if (ReplayMode() == 0) {
         snd7B0Add(this, 0, 94);
     }
     if (base->mRaceMusicOn != 0) {
         base->SetMusicState(0);
     }
-    cBE_getInterface_Fv(cBE_getBE(), 0);
+    cBE::getBE()->getInterface(0);
     if (PlayHistoryExists(0, 0) == 0) {
         int gamePath = cBENewRaceInterface_newRace.cGamePath;
         if (gamePath == kGAMEPATH_SINGLEEVENT) {
@@ -5454,7 +5381,7 @@ void cSSXAudio::CountdownGateDrop()
         }
     }
     if (base->mRaceMusicOn == 0) {
-        if (cSSXAudio_ReplayMode(this) == 0) {
+        if (ReplayMode() == 0) {
             base->mRaceMusicOn = 1;
             base->SetMusicState(37);
         } else if (base->mReplaySongPlaying != 0) {
@@ -5484,7 +5411,7 @@ extern "C" int fptoui(float f);
  */
 void cSSXAudio::UpdateTimedEvent()
 {
-    if (cSSXAudio_ReplayMode(((char*)this)) != 0) {
+    if (ReplayMode() != 0) {
         return;
     }
     cGameModeMan* gameModeMan = SSXApp->GameModeMan;
@@ -5506,7 +5433,7 @@ void cSSXAudio::UpdateTimedEvent()
     }
     if (secsLeft != mLastTime && secsLeft < 11 && (secsLeft == 10 || secsLeft == 8 || secsLeft == 6 || secsLeft < 5)) {
         cBankMonitor* bankMon = this;
-        bankMon->MONITOR_Create(450, &cBankSys::Play2DCallback, cSSXAudio_GetCurrAppliedVolumePtr(((char*)this), 9, 0),
+        bankMon->MONITOR_Create(450, &cBankSys::Play2DCallback, GetCurrAppliedVolumePtr(9, 0),
                                 0, 78, 0x7F, 0);
     }
     mLastTime = secsLeft;
@@ -5516,7 +5443,6 @@ void cSSXAudio::UpdateTimedEvent()
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_PauseSFX);
 #ifdef SKIP_ASM
-extern "C" void cBankMonitor_BANKMONITOR_Pause(void*);
 
 /**
  * Pauses all sound effects in the bank monitor, once.
@@ -5526,7 +5452,7 @@ void cSSXAudio::PauseSFX()
     if (mSFXPaused == 0) {
         mSFXPaused = 1;
         mPaused = 1;
-        cBankMonitor_BANKMONITOR_Pause(static_cast<cBankMonitor*>(this));
+        BANKMONITOR_Pause();
     }
 }
 #endif
@@ -5534,8 +5460,6 @@ void cSSXAudio::PauseSFX()
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_ResumeSFX);
 #ifdef SKIP_ASM
-extern "C" void cBankMonitor_BANKMONITOR_Resume(void* self);
-extern "C" void cBankMonitor_BANKMONITOR_CameraChange(void* self);
 
 /**
  * Resumes the paused sound effects and lets the bank monitor and world triggers catch up with the camera.
@@ -5544,9 +5468,9 @@ void cSSXAudio::ResumeSFX()
 {
     if (mSFXPaused != 0) {
         mSFXPaused = 0;
-        cBankMonitor_BANKMONITOR_Resume(static_cast<cBankMonitor*>(this));
+        BANKMONITOR_Resume();
         mPaused = 0;
-        cBankMonitor_BANKMONITOR_CameraChange(static_cast<cBankMonitor*>(this));
+        BANKMONITOR_CameraChange();
         gWorldTriggerManager->TouchAllUsed();
     }
 }
@@ -5586,7 +5510,7 @@ static inline int sndCED8AddVoice(void* vself, int a, int b, int type)
     self->mBank[self->cBankSys::mInst] = a;
     self->mPatch[self->cBankSys::mInst] = b;
     cStreamSys& pp = *self;
-    float* r = (float*)cSSXAudio_GetCurrAppliedVolumePtr(self, type, 0);
+    float* r = (float*)self->GetCurrAppliedVolumePtr(type, 0);
     pp.mVolControl[pp.mInst] = r;
     return ((cBankSys*)self)->SFX_End();
 }
@@ -5645,7 +5569,6 @@ INCLUDE_ASM("sound/soundsys", cSSXAudio_UpdateTrackBanks);
 extern "C" void* cAudioInterface_getAI();
 extern "C" void cSSXAudio_StartTone(cSSXAudio* self);
 extern "C" void cSSXAudio_StopTone(cSSXAudio* self, float v);
-extern "C" void cBankMonitor_BANKMONITOR_StopBank(void* self, int id, float v);
 
 // On Tour cBankManager::BANK_Used(int): the bank slot holds a loaded bank.
 static inline int sndIsOn(cBankInstance* bank)
@@ -5677,14 +5600,14 @@ void cSSXAudio::UpdateTrackBanks()
                 cBankInstance* banks = bankMgr->mBank;
                 int id = sndIsOn(&banks[8]);
                 if (id) id = banks[8].mBankHandle; else id = -1;
-                cBankMonitor_BANKMONITOR_StopBank(&bm, id, 5.029984f);
+                bm.BANKMONITOR_StopBank(id, 5.029984f);
 
                 cBankManager* bankMgr2 = this;
                 cBankMonitor& bm2 = *bankMgr2;
                 cBankInstance* banks2 = bankMgr2->mBank;
                 int id2 = sndIsOn(&banks2[9]);
                 if (id2) id2 = banks2[9].mBankHandle; else id2 = -1;
-                cBankMonitor_BANKMONITOR_StopBank(&bm2, id2, 5.029984f);
+                bm2.BANKMONITOR_StopBank(id2, 5.029984f);
             }
         }
     }
@@ -5725,7 +5648,7 @@ static inline int sndD370AddVoice(void* vself, int a, int b)
     self->mBank[self->cBankSys::mInst] = a;
     self->mPatch[self->cBankSys::mInst] = b;
     cStreamSys& pp = *self;
-    float* r = (float*)cSSXAudio_GetCurrAppliedVolumePtr(self, 5, 0);
+    float* r = (float*)self->GetCurrAppliedVolumePtr(5, 0);
     pp.mVolControl[pp.mInst] = r;
     return ((cBankSys*)self)->SFX_End();
 }
@@ -5785,8 +5708,7 @@ void cSSXAudio::StopTone(float FadeTime)
     if (mPlayingTone != 0) {
         int idx = mToneHandle;
         if (idx >= 0) {
-            cBankMonitor_BANKMONITOR_StopHandle(static_cast<cBankMonitor*>(this),
-                                                idx, 1, FadeTime);
+            BANKMONITOR_StopHandle(idx, 1, FadeTime);
             mToneHandle = -1;
         }
         mPlayingTone = 0;
@@ -5947,7 +5869,7 @@ static inline int sndD8E0AddVoice(void* vself, int a, int b, int type)
     self->mBank[self->cBankSys::mInst] = a;
     self->mPatch[self->cBankSys::mInst] = b;
     cStreamSys& pp = *self;
-    float* r = (float*)cSSXAudio_GetCurrAppliedVolumePtr(self, type, 0);
+    float* r = (float*)self->GetCurrAppliedVolumePtr(type, 0);
     pp.mVolControl[pp.mInst] = r;
     return ((cBankSys*)self)->SFX_End();
 }
@@ -6039,7 +5961,7 @@ static inline int sndDC48AddVoice(void* vself, int a, int b, int type)
     self->mBank[self->cBankSys::mInst] = a;
     self->mPatch[self->cBankSys::mInst] = b;
     cStreamSys& pp = *self;
-    float* r = (float*)cSSXAudio_GetCurrAppliedVolumePtr(self, type, 0);
+    float* r = (float*)self->GetCurrAppliedVolumePtr(type, 0);
     pp.mVolControl[pp.mInst] = r;
     return ((cBankSys*)self)->SFX_End();
 }
@@ -6119,7 +6041,7 @@ struct sOutDEF0 {
 extern "C" tAvalanchePositionalData cAvalanche_getAvalancheDataByPosition(t3Vector position);
 static inline void cAvalanche_getAvalancheDataByPosition_c(sOutDEF0* out, t3Vector* in)
 {
-    tAvalanchePositionalData data = cAvalanche_getAvalancheDataByPosition(*in);
+    tAvalanchePositionalData data = cAvalanche::getAvalancheDataByPosition(*in);
     __builtin_memcpy(out, &data, sizeof(*out));
 }
 #else
@@ -6145,10 +6067,10 @@ void cSSXAudio::Avalanche(int on)
     if (on != 0) {
         if (++mAvalancheInstanceCount == 1) {
             int id = -1;
-            if (cSSXAudio_ReplayMode(this) != 0) {
+            if (ReplayMode() != 0) {
                 id = 0;
             }
-            cRider* rider = cSSXAudio_GetFocusRider_p(this, id);
+            cRider* rider = GetFocusRider(id);
             mpAvalancheRiderIndex = rider->getAIIndex();
             {
                 t3Vector* riderPos = (t3Vector*)rider->getPosition();
@@ -6171,7 +6093,7 @@ void cSSXAudio::Avalanche(int on)
                     : (volOpts.mBaseVol[volOpts.mInst] < 0x7F ? (unsigned char)volOpts.mBaseVol[volOpts.mInst]
                     : 0x7F);
             cStreamSys* pp = this;
-            float* volControl = (float*)cSSXAudio_GetCurrAppliedVolumePtr(this, 5, 0);
+            float* volControl = (float*)GetCurrAppliedVolumePtr(5, 0);
             pp->mVolControl[pp->mInst] = volControl;
             {
                 cBankManager* levelManager = &streamBankManager(*this);
@@ -6181,7 +6103,7 @@ void cSSXAudio::Avalanche(int on)
             ::OPTS_Callback(streamBankManager(*this), static_cast<tSndCallback>(&cSSXAudio::HandleAvalanche));
             {
                 cStreamSys* pq = this;
-                int viewIndex = cSSXAudio_GetClosestCamera1(this, rider);
+                int viewIndex = GetClosestCamera1(rider);
                 pq->mViewport[pq->mInst] = viewIndex;
             }
             streamBankManager(*this).mExternalVol[streamBankManager(*this).mInst] = 1;
@@ -6232,7 +6154,7 @@ INCLUDE_ASM("sound/soundsys", cSSXAudio_HandleAvalanche);
 static inline void cAvalanche_getAvalancheDataByPosition(tAvalanchePositionalData* out, float* pos)
 {
     t3Vector position(pos[0], pos[1], pos[2]);
-    *out = cAvalanche_getAvalancheDataByPosition(position);
+    *out = cAvalanche::getAvalancheDataByPosition(position);
 }
 #else
 extern "C" void cAvalanche_getAvalancheDataByPosition(void *, float *);
@@ -6360,7 +6282,7 @@ static inline int sndE590AddVoice(void* vself, int a, int b, int type, unsigned 
     s2.mBaseVol[m2.mInst] = 0x7F;
     s2.mCurrent[m2.mInst].vol = SND_E590_MAX(0, SND_E590_MIN(s2.mBaseVol[s2.mInst], 0x7F));
     cStreamSys& pp = *self;
-    float* r = (float*)cSSXAudio_GetCurrAppliedVolumePtr(self, type, 0);
+    float* r = (float*)self->GetCurrAppliedVolumePtr(type, 0);
     pp.mVolControl[pp.mInst] = r;
     cBankManager& m3 = *self;
     m3.mCurrent[m3.mInst].pitchmult = pitch;
@@ -6381,7 +6303,7 @@ extern "C" int cSSXAudio_ReplayMode(void* self);
  */
 void cSSXAudio::PlayWipeoutRecoverHit(cRider* obj, float x)
 {
-    if (cSSXAudio_ReplayMode(this) != 0) {
+    if (ReplayMode() != 0) {
         return;
     }
     bool ok = obj->mIsHuman && obj->mIsLocal;
@@ -6438,7 +6360,7 @@ static inline int sndE970AddVoice(void* vself, int a, int b, int type)
     s2.mBaseVol[m2.mInst] = 0x7F;
     s2.mCurrent[m2.mInst].vol = SND_E970_MAX(0, SND_E970_MIN(s2.mBaseVol[s2.mInst], 0x7F));
     cStreamSys& pp = *self;
-    float* r = (float*)cSSXAudio_GetCurrAppliedVolumePtr(self, type, 0);
+    float* r = (float*)self->GetCurrAppliedVolumePtr(type, 0);
     pp.mVolControl[pp.mInst] = r;
     return ((cBankSys*)self)->SFX_End();
 }
@@ -6452,7 +6374,7 @@ extern "C" int cSSXAudio_ReplayMode(void* self);
  */
 void cSSXAudio::PlayWipeoutRecoverFull(cRider* obj)
 {
-    if (cSSXAudio_ReplayMode(this) != 0) {
+    if (ReplayMode() != 0) {
         return;
     }
     bool ok = obj->mIsHuman && obj->mIsLocal;
@@ -6489,8 +6411,7 @@ void cSSXAudio::StopRiderLoops()
     WipeoutTumbleEnd(((cAI*)cAudioInterface_getAI())->Riders[0]);
     EndUberSpin(0);
     if (mTurboRef > 0) {
-        cBankMonitor_BANKMONITOR_StopHandle(static_cast<cBankMonitor*>(this),
-                                            mTurboHandle, 1, 0.0f);
+        BANKMONITOR_StopHandle(mTurboHandle, 1, 0.0f);
         mTurboRef = 0;
     }
 }
@@ -6503,7 +6424,6 @@ extern "C" int cSSXAudio_GetSpeechLanguage(cSSXAudio* self);
 extern "C" void* cSSXAudio_GetCurrAppliedVolumePtr(void* self, int a1, int a2);
 extern "C" int BXFILE_exists(const char* name);
 extern "C" void SPCH_Init(void* self);
-extern "C" void cSpeechSys_Shutdown(void* self);
 extern "C" void cSpeechSys_CreateInstance(void* self, int a, int b, char* name, float* volumeControl, int d, int e);
 extern "C" void FILESYS_addbigsync(const char* name, int a, int b, void** h);
 extern "C" void FILESYS_delbigsync(void* h, int a);
@@ -6535,7 +6455,7 @@ void cSSXAudio::OpenSpeechLanguage(int restart)
         return;
     }
     if (restart) {
-        cSpeechSys_Shutdown(static_cast<cSpeechSys*>(this));
+        cSpeechSys::Shutdown();
     }
     void** streamHandle = (void**)(&mLanguageBigFile);
     if (*streamHandle) {
@@ -6554,7 +6474,7 @@ void cSSXAudio::OpenSpeechLanguage(int restart)
     if (restart) {
         SPCH_Init(static_cast<cSpeechSys*>(this));
         cSpeechSys_CreateInstance(static_cast<cSpeechSys*>(this), 0, 0, "CHAR",
-                (float*)cSSXAudio_GetCurrAppliedVolumePtr(this, 4, 0), 1, -1);
+                (float*)GetCurrAppliedVolumePtr(4, 0), 1, -1);
     }
 }
 #endif
@@ -6601,7 +6521,6 @@ int cSSXAudio::GetSpeechVolumeIdentifier(int instanceIndex, const char* name)
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_UpdateSpeechVolume);
 #ifdef SKIP_ASM
-extern "C" void cSSXAudio_DuckToStream(void* self, int a1, float f0, float f1);
 
 /**
  * Returns the volume control a speech of a given class plays at, for speech instance 0 (0 for other instances).
@@ -6621,7 +6540,7 @@ float* cSSXAudio::UpdateSpeechVolume(int instanceIndex, int type, int charIndex)
 {
     if (instanceIndex == 0) {
         if (type == keVolumeControl_DJ) {
-            cSSXAudio_DuckToStream(this, 0, 0.9999025f, 0.6499994f);
+            DuckToStream(0, 0.9999025f, 0.6499994f);
         }
         if (type == kFrontEndDJVolumeClass) {
             return &mFrontEndDJVolume;
@@ -6656,7 +6575,6 @@ int cSSXAudio::GetLastSpeechVolumeID(int instanceIndex)
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_IsCharacterSpeechOn);
 #ifdef SKIP_ASM
-extern "C" float cSSXAudio_GetCurrSetVolume(void* self, int ch);
 
 /**
  * Tells whether character speech is audible: the set volume of control 4 (Character) is not 0.
@@ -6667,7 +6585,7 @@ extern "C" float cSSXAudio_GetCurrSetVolume(void* self, int ch);
  */
 bool cSSXAudio::IsCharacterSpeechOn()
 {
-    if (cSSXAudio_GetCurrSetVolume(this, 4) == 0.0f) {
+    if (GetCurrSetVolume(4) == 0.0f) {
         return false;
     }
     return true;
@@ -6678,7 +6596,6 @@ bool cSSXAudio::IsCharacterSpeechOn()
 INCLUDE_ASM("sound/soundsys", cSSXAudio_IsDJSpeechOn);
 #ifdef SKIP_ASM
 extern "C" int cSSXAudio_ReplayMode(void* self);
-extern "C" float cSSXAudio_GetCurrSetVolume(void* self, int ch);
 
 /**
  * Tells whether DJ speech may play: not replaying and the set volume of control 2 (DJ) is not 0.
@@ -6689,10 +6606,10 @@ extern "C" float cSSXAudio_GetCurrSetVolume(void* self, int ch);
  */
 bool cSSXAudio::IsDJSpeechOn()
 {
-    if (cSSXAudio_ReplayMode(this) != 0) {
+    if (ReplayMode() != 0) {
         return false;
     }
-    if (cSSXAudio_GetCurrSetVolume(this, 2) == 0.0f) {
+    if (GetCurrSetVolume(2) == 0.0f) {
         return false;
     }
     return true;
@@ -6702,7 +6619,6 @@ bool cSSXAudio::IsDJSpeechOn()
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_IsPASpeechOn);
 #ifdef SKIP_ASM
-extern "C" float cSSXAudio_GetCurrSetVolume(void* self, int ch);
 
 /**
  * Tells whether PA speech is audible: the set volume of control 3 (PA) is not 0.
@@ -6713,7 +6629,7 @@ extern "C" float cSSXAudio_GetCurrSetVolume(void* self, int ch);
  */
 bool cSSXAudio::IsPASpeechOn()
 {
-    if (cSSXAudio_GetCurrSetVolume(this, 3) == 0.0f) {
+    if (GetCurrSetVolume(3) == 0.0f) {
         return false;
     }
     return true;
@@ -6723,7 +6639,6 @@ bool cSSXAudio::IsPASpeechOn()
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_IsArcadeSpeechOn);
 #ifdef SKIP_ASM
-extern "C" float cSSXAudio_GetCurrSetVolume(void* self, int ch);
 
 /**
  * Tells whether arcade speech is audible: the set volume of control 10 (ArcadeSpeech) is not 0.
@@ -6734,7 +6649,7 @@ extern "C" float cSSXAudio_GetCurrSetVolume(void* self, int ch);
  */
 bool cSSXAudio::IsArcadeSpeechOn()
 {
-    if (cSSXAudio_GetCurrSetVolume(this, 10) == 0.0f) {
+    if (GetCurrSetVolume(10) == 0.0f) {
         return false;
     }
     return true;
@@ -6768,7 +6683,7 @@ extern sSsOpts9F198 cBEOptionInterface_mOption_ss9F198 __asm__("cBEOptionInterfa
  */
 int cSSXAudio::GetSpeechLanguage()
 {
-    cBE_getInterface_Fv(cBE_getBE(), 4);
+    cBE::getBE()->getInterface(4);
     sSsOpts9F198 optionCopy = cBEOptionInterface_mOption_ss9F198;
     unsigned languageIndex = optionCopy.bitFieldWord >> 22;
     languageIndex &= 7;
@@ -6825,7 +6740,6 @@ int cSSXAudio::GetCharacterSpeechBit(unsigned int idx, int flag)
 INCLUDE_ASM("sound/soundsys", cSSXAudio_GetRiderSpeechBit);
 #ifdef SKIP_ASM
 extern "C" int cRider_getIdentity(void*);
-extern "C" int cRider_getCheatIdentity(void*);
 
 /**
  * Returns a rider's speech-filter bit: GetCharacterSpeechBit of its identity and cheat identity.
@@ -6856,9 +6770,9 @@ INCLUDE_ASM("sound/soundsys", cSSXAudio_GetGruntCharacter);
  */
 int cSSXAudio::GetGruntCharacter(cRider* obj)
 {
-    switch (cRider_getCheatIdentity(obj)) {
+    switch (obj->getCheatIdentity()) {
     case 0:
-        return cRider_getIdentity(obj);
+        return obj->getIdentity();
     case 14:
     case 16:
     case 21:
@@ -6942,7 +6856,6 @@ INCLUDE_ASM("sound/soundsys", cSSXAudio_PlayGrunt);
 #ifdef SKIP_ASM
 extern "C" bool cSSXAudio_IsCharacterSpeaking(cSSXAudio* self, int id);
 extern "C" bool cSSXAudio_StopCharacterSpeech(cSSXAudio* self, int id);
-extern "C" unsigned int cSoundSys_SndRand(void* mon);
 extern "C" int cSSXAudio_GetClosestCamera1(void* self, void* obj);
 
 /**
@@ -6962,23 +6875,23 @@ void cSSXAudio::PlayGrunt(cRider* vrider, int length, int allowAI)
     cSSXAudio* self = this;
     cRider* rider = (cRider*)vrider;
     if (self->IsCharacterSpeechOn() == 0) return;
-    if (cSSXAudio_ReplayMode(self) != 0) return;
+    if (self->ReplayMode() != 0) return;
     int ok = rider->mIsHuman != 0 && rider->mIsLocal != 0;
     if (!ok && allowAI == 0) {
-        if (self->IsCharacterSpeaking(cRider_getIdentity(rider)) != 0) return;
+        if (self->IsCharacterSpeaking(rider->getIdentity()) != 0) return;
     }
     int past = rider->mFinishTime >= 0.0f;
     if (past) return;
     if (self->PlayHistoryExists(3, 0) != 0) return;
-    self->StopCharacterSpeech(cRider_getIdentity(rider));
+    self->StopCharacterSpeech(rider->getIdentity());
     int kind = self->GetGruntBank(rider);
     int prio;
     if (kind == 0xE) {
         if (length == keCharGruntLength_Long) {
-            prio = (cSoundSys_SndRand(static_cast<cSoundSys*>(this)) & 0x7FFF)
+            prio = ((unsigned int)SndRand() & 0x7FFF)
                    * 3 / 0x7FFF;
         } else if (length == keCharGruntLength_Short) {
-            prio = (cSoundSys_SndRand(static_cast<cSoundSys*>(this)) & 0x7FFF)
+            prio = ((unsigned int)SndRand() & 0x7FFF)
                    * 3 / 0x7FFF + 3;
         } else {
             prio = self->mGruntPatchCycle;
@@ -6995,7 +6908,7 @@ void cSSXAudio::PlayGrunt(cRider* vrider, int length, int allowAI)
     int flag = 0;
     int ok2 = rider->mIsHuman != 0 && rider->mIsLocal != 0;
     if (ok2) {
-        cBE_getInterface_Fv(cBE_getBE(), 0);
+        cBE::getBE()->getInterface(0);
         if (cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_MULTIPLAYER) {
             flag = cSSXAudio_ReplayMode(self) == 0;
         }
@@ -7013,19 +6926,19 @@ void cSSXAudio::PlayGrunt(cRider* vrider, int length, int allowAI)
                    : 0x7F);
     {
         cStreamSys& pq = *self;
-        int closestCamera = cSSXAudio_GetClosestCamera1(self, rider);
+        int closestCamera = self->GetClosestCamera1(rider);
         pq.mViewport[pq.mInst] = closestCamera;
     }
     {
         cStreamSys& pp = *self;
-        float* volumePtr = (float*)cSSXAudio_GetCurrAppliedVolumePtr(self, 4, cRider_getIdentity(rider));
+        float* volumePtr = (float*)self->GetCurrAppliedVolumePtr(4, rider->getIdentity());
         pp.mVolControl[pp.mInst] = volumePtr;
     }
     int ok3 = rider->mIsHuman != 0 && rider->mIsLocal != 0;
     if (ok3) {
-        cSndPlayOpts_OPTS_Radius(static_cast<cBankMonitor*>(this), 29.997713f, -1.0f);
+        OPTS_Radius(29.997713f, -1.0f);
     } else {
-        cSndPlayOpts_OPTS_Radius(static_cast<cBankMonitor*>(this), 100.0f, -1.0f);
+        OPTS_Radius(100.0f, -1.0f);
     }
     {
         cStreamSys& pt = *self;
@@ -7049,13 +6962,9 @@ extern "C" int cSSXAudio_IsInBackCountry(cSSXAudio* self);
 extern "C" int cSSXAudio_GetLocationPeakBit(cSSXAudio* self, unsigned int a1);
 extern "C" int* cBENewRaceInterface_getLocation(void*);
 extern "C" void* cAudioInterface_getBE();
-extern "C" int cSSXAudio_CameraInRange(void* self, t4Vector* pos, float radius);
-extern "C" int cSpeechSys_CanTakeSpeech(void* self, int i);
 extern "C" int cSpeechSys_AddRequest(void* self, int a, int b, cRider* rider, int d, int e, int refresh, float f);
 extern "C" void* SPCH_makeKey(int a, int b, int c);
 extern "C" int cRider_getIdentity(void*);
-// cSSXAudio_GetFocusRider returns a rider pointer here (the unit declares it int).
-cRider* cSSXAudio_GetFocusRider_p(void* self, int which) __asm__("cSSXAudio_GetFocusRider");
 // PORT: SPCH_postRequestHook is called with 4 args here (the unit's later declaration has 3).
 extern void (*SPCH_postRequestHook_4)(void*, int, int, int) __asm__("SPCH_postRequestHook");
 extern float cSSXAudio_speechCameraRange;
@@ -7078,32 +6987,32 @@ void cSSXAudio::SpeakBigAir(cRider* rider)
 {
     if (IsCharacterSpeechOn() == 0) return;
     if (IsInBackCountry() != 0) return;
-    if (cSSXAudio_ReplayMode(this) != 0) return;
+    if (ReplayMode() != 0) return;
     int pos = rider->mFinishTime >= 0.0f;
     if (pos) return;
     if (rider->mAirPredictor->TotalAirTime < 4.000256f) return;
     int chk = 0;
     if (rider->isComputer() != 0 || rider->mIsLocal == 0) chk = 1;
-    if (chk && cSSXAudio_GetFocusRider_p(this, -1) != rider) return;
+    if (chk && GetFocusRider(-1) != rider) return;
     float finishTime = rider->mFinishTime;
     float zero = 0.0f;
     int pos2 = finishTime >= zero;
     if (pos2) return;
     cSpeechSys* snd = this;
-    if (cSpeechSys_CanTakeSpeech(snd, 0) == 0) return;
+    if (snd->CanTakeSpeech(0) == 0) return;
     int speakerBit = GetRiderSpeechBit(rider);
-    if (cSSXAudio_CameraInRange(this, rider->getPosition(), cSSXAudio_speechCameraRange) < 0) return;
-    int sel = GetLocationPeakBit(*cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cAudioInterface_getBE(), 0)));
+    if (CameraInRange(rider->getPosition(), cSSXAudio_speechCameraRange) < 0) return;
+    int sel = GetLocationPeakBit(*cBENewRaceInterface_getLocation(((cBE*)cAudioInterface_getBE())->getInterface(0)));
     if (sel == kPEAKBIT_Peak1) {
-        if (cSpeechSys_AddRequest(snd, 0, 8324, rider, cRider_getIdentity(rider), 0, 0, zero) != 0) {
+        if (snd->AddRequest(0, 8324, rider, rider->getIdentity(), 0, 0, zero) != 0) {
             SPCH_postRequestHook_4(SPCH_makeKey(1, 0, 8324), 2, speakerBit, 3);
         }
     } else if (sel == kPEAKBIT_Peak2) {
-        if (cSpeechSys_AddRequest(snd, 0, 8323, rider, cRider_getIdentity(rider), 0, 0, zero) != 0) {
+        if (snd->AddRequest(0, 8323, rider, rider->getIdentity(), 0, 0, zero) != 0) {
             SPCH_postRequestHook_4(SPCH_makeKey(1, 0, 8323), 2, speakerBit, 3);
         }
     } else {
-        if (cSpeechSys_AddRequest(snd, 0, 8337, rider, cRider_getIdentity(rider), 0, 0, zero) != 0) {
+        if (snd->AddRequest(0, 8337, rider, rider->getIdentity(), 0, 0, zero) != 0) {
             SPCH_postRequestHook_4(SPCH_makeKey(1, 0, 8337), 2, speakerBit, 3);
         }
     }
@@ -7116,12 +7025,9 @@ INCLUDE_ASM("sound/soundsys", cSSXAudio_SpeakCheer);
 extern "C" int cSSXAudio_ReplayMode(void* self);
 extern "C" int* cBENewRaceInterface_getLocation(void*);
 extern "C" void* cAudioInterface_getBE();
-extern "C" int cSSXAudio_CameraInRange(void* self, t4Vector* pos, float radius);
 extern "C" int cSpeechSys_AddRequest(void* self, int a, int b, cRider* rider, int d, int e, int refresh, float f);
 extern "C" void* SPCH_makeKey(int a, int b, int c);
 extern "C" int cRider_getIdentity(void*);
-// cSSXAudio_GetFocusRider returns a rider pointer here (the unit declares it int).
-cRider* cSSXAudio_GetFocusRider_p(void* self, int which) __asm__("cSSXAudio_GetFocusRider");
 extern void (*SPCH_postRequestHook)(void*, int, int);
 extern float cSSXAudio_speechCameraRange;
 
@@ -7141,47 +7047,43 @@ extern float cSSXAudio_speechCameraRange;
 void cSSXAudio::SpeakCheer(cRider* rider, int alt)
 {
     if (IsCharacterSpeechOn() == 0) return;
-    if (cSSXAudio_ReplayMode(this) != 0) return;
+    if (ReplayMode() != 0) return;
     int pos = rider->mFinishTime >= 0.0f;
     if (pos) return;
     int chk = 0;
     if (rider->isComputer() != 0 || rider->mIsLocal == 0) chk = 1;
-    if (chk && cSSXAudio_GetFocusRider_p(this, -1) != rider) return;
+    if (chk && GetFocusRider(-1) != rider) return;
     int speakerBit = GetRiderSpeechBit(rider);
-    if (cSSXAudio_CameraInRange(this, rider->getPosition(), cSSXAudio_speechCameraRange) < 0) return;
+    if (CameraInRange(rider->getPosition(), cSSXAudio_speechCameraRange) < 0) return;
     if (alt != 0) {
-        int sel = GetLocationPeakBit(*cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cAudioInterface_getBE(), 0)));
+        int sel = GetLocationPeakBit(
+                *cBENewRaceInterface_getLocation(((cBE*)cAudioInterface_getBE())->getInterface(0)));
         if (sel == kPEAKBIT_Peak1) {
-            if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8336, rider, cRider_getIdentity(rider),
-                    0, 0, 0.0f) != 0) {
+            if (AddRequest(0, 8336, rider, rider->getIdentity(), 0, 0, 0.0f) != 0) {
                 SPCH_postRequestHook(SPCH_makeKey(1, 0, 8336), 1, speakerBit);
             }
         } else if (sel == kPEAKBIT_Peak2) {
-            if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8347, rider, cRider_getIdentity(rider),
-                    0, 0, 0.0f) != 0) {
+            if (AddRequest(0, 8347, rider, rider->getIdentity(), 0, 0, 0.0f) != 0) {
                 SPCH_postRequestHook(SPCH_makeKey(1, 0, 8347), 1, speakerBit);
             }
         } else {
-            if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8349, rider, cRider_getIdentity(rider),
-                    0, 0, 0.0f) != 0) {
+            if (AddRequest(0, 8349, rider, rider->getIdentity(), 0, 0, 0.0f) != 0) {
                 SPCH_postRequestHook(SPCH_makeKey(1, 0, 8349), 1, speakerBit);
             }
         }
     } else {
-        int sel = GetLocationPeakBit(*cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cAudioInterface_getBE(), 0)));
+        int sel = GetLocationPeakBit(
+                *cBENewRaceInterface_getLocation(((cBE*)cAudioInterface_getBE())->getInterface(0)));
         if (sel == kPEAKBIT_Peak1) {
-            if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8322, rider, cRider_getIdentity(rider),
-                    0, 0, 0.0f) != 0) {
+            if (AddRequest(0, 8322, rider, rider->getIdentity(), 0, 0, 0.0f) != 0) {
                 SPCH_postRequestHook(SPCH_makeKey(1, 0, 8322), 1, speakerBit);
             }
         } else if (sel == kPEAKBIT_Peak2) {
-            if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8346, rider, cRider_getIdentity(rider),
-                    0, 0, 0.0f) != 0) {
+            if (AddRequest(0, 8346, rider, rider->getIdentity(), 0, 0, 0.0f) != 0) {
                 SPCH_postRequestHook(SPCH_makeKey(1, 0, 8346), 1, speakerBit);
             }
         } else {
-            if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8348, rider, cRider_getIdentity(rider),
-                    0, 0, 0.0f) != 0) {
+            if (AddRequest(0, 8348, rider, rider->getIdentity(), 0, 0, 0.0f) != 0) {
                 SPCH_postRequestHook(SPCH_makeKey(1, 0, 8348), 1, speakerBit);
             }
         }
@@ -7196,13 +7098,9 @@ extern "C" int cSSXAudio_IsAtHub(cSSXAudio* self);
 extern "C" bool cSSXAudio_IsFreeride(cSSXAudio* self);
 extern "C" int* cBENewRaceInterface_getLocation(void*);
 extern "C" void* cAudioInterface_getBE();
-extern "C" int cSSXAudio_CameraInRange(void* self, t4Vector* pos, float radius);
-extern "C" int cSpeechSys_CanTakeSpeech(void* self, int i);
 extern "C" int cSpeechSys_AddRequest(void* self, int a, int b, cRider* rider, int d, int e, int refresh, float f);
 extern "C" void* SPCH_makeKey(int a, int b, int c);
 extern "C" int cRider_getIdentity(void*);
-// cSSXAudio_GetFocusRider returns a rider pointer here (the unit declares it int).
-cRider* cSSXAudio_GetFocusRider_p(void* self, int which) __asm__("cSSXAudio_GetFocusRider");
 // PORT: SPCH_postRequestHook is called with 4 args here (the unit's later declaration has 3).
 extern void (*SPCH_postRequestHook_4)(void*, int, int, int) __asm__("SPCH_postRequestHook");
 extern float cSSXAudio_speechCameraRange;
@@ -7222,13 +7120,13 @@ extern float cSSXAudio_speechCameraRange;
 void cSSXAudio::SpeakWipeout(cRider* rider)
 {
     if (IsCharacterSpeechOn() == 0) return;
-    if (cSSXAudio_ReplayMode(this) != 0) return;
+    if (ReplayMode() != 0) return;
     int pos = rider->mFinishTime >= 0.0f;
     if (pos) return;
     int chk = 0;
     if (rider->isComputer() != 0 || rider->mIsLocal == 0) chk = 1;
-    if (chk && cSSXAudio_GetFocusRider_p(this, -1) != rider) return;
-    if (cSpeechSys_CanTakeSpeech((char*)static_cast<cSpeechSys*>(this), 0) == 0) return;
+    if (chk && GetFocusRider(-1) != rider) return;
+    if (CanTakeSpeech(0) == 0) return;
     int speakerBit = GetRiderSpeechBit(rider);
     int mode;
     if (IsAtHub() != 0 || IsFreeride() != 0) {
@@ -7236,21 +7134,18 @@ void cSSXAudio::SpeakWipeout(cRider* rider)
     } else {
         mode = 3;
     }
-    if (cSSXAudio_CameraInRange(this, rider->getPosition(), cSSXAudio_speechCameraRange) < 0) return;
-    int sel = GetLocationPeakBit(*cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cAudioInterface_getBE(), 0)));
+    if (CameraInRange(rider->getPosition(), cSSXAudio_speechCameraRange) < 0) return;
+    int sel = GetLocationPeakBit(*cBENewRaceInterface_getLocation(((cBE*)cAudioInterface_getBE())->getInterface(0)));
     if (sel == kPEAKBIT_Peak1) {
-        if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8328, rider, cRider_getIdentity(rider), 0,
-                0, 0.0f) != 0) {
+        if (AddRequest(0, 8328, rider, rider->getIdentity(), 0, 0, 0.0f) != 0) {
             SPCH_postRequestHook_4(SPCH_makeKey(1, 0, 8328), 2, speakerBit, mode);
         }
     } else if (sel == kPEAKBIT_Peak2) {
-        if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8352, rider, cRider_getIdentity(rider), 0,
-                0, 0.0f) != 0) {
+        if (AddRequest(0, 8352, rider, rider->getIdentity(), 0, 0, 0.0f) != 0) {
             SPCH_postRequestHook_4(SPCH_makeKey(1, 0, 8352), 2, speakerBit, mode);
         }
     } else {
-        if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8353, rider, cRider_getIdentity(rider), 0,
-                0, 0.0f) != 0) {
+        if (AddRequest(0, 8353, rider, rider->getIdentity(), 0, 0, 0.0f) != 0) {
             SPCH_postRequestHook_4(SPCH_makeKey(1, 0, 8353), 2, speakerBit, mode);
         }
     }
@@ -7261,9 +7156,6 @@ void cSSXAudio::SpeakWipeout(cRider* rider)
 INCLUDE_ASM("sound/soundsys", cSSXAudio_SpeakOvertake);
 #ifdef SKIP_ASM
 extern "C" int cSSXAudio_ReplayMode(void* self);
-extern "C" int cRider_getCheatIdentity(void*);
-extern "C" int cSSXAudio_CameraInRange(void* self, t4Vector* pos, float radius);
-extern "C" int cSpeechSys_CanTakeSpeech(void* self, int i);
 // cSpeechSys::AddRequest (sound/speechsys.h) takes the float last; the retail code here sets it up before the integer
 // arguments, which this float-fifth order reproduces (on the PS2 it travels in $f12 wherever it sits). The host calls
 // the member with the arguments in its order.
@@ -7280,8 +7172,6 @@ int cSpeechSys_AddRequest_f(void* self, int a, int b, cRider* rider, int d, floa
 extern "C" void* SPCH_makeKey(int a, int b, int c);
 extern "C" int cRider_getIdentity(void*);
 extern "C" cGame* cAudioInterface_getGame();
-cRider* cSSXAudio_GetFocusRider_p(void* self, int which) __asm__("cSSXAudio_GetFocusRider");
-unsigned cSSXAudio_GetRiderRelation_0560(void* self, void* a, void* b) __asm__("cSSXAudio_GetRiderRelation");
 extern "C" void fSinCos(float* s, float* c, float angle);
 // PORT: SPCH_postRequestHook is called with 4 and 5 args here (the unit's later declaration has 3).
 extern void (*SPCH_postRequestHook_4)(void*, int, int, int) __asm__("SPCH_postRequestHook");
@@ -7313,9 +7203,9 @@ void cSSXAudio::SpeakOvertake(cRider* passer, cRider* passed)
 {
     if (IsCharacterSpeechOn() == 0) return;
     if (!sndA30Mode0560(2)) return;
-    if (cSSXAudio_ReplayMode(this) != 0) return;
-    if (cRider_getCheatIdentity(passer) != 0) return;
-    if (cRider_getCheatIdentity(passed) != 0) return;
+    if (ReplayMode() != 0) return;
+    if (passer->getCheatIdentity() != 0) return;
+    if (passed->getCheatIdentity() != 0) return;
     if (cAudioInterface_getGame()->AI->AITick - mGruntCycle < 600) return;
     int posA = passer->mFinishTime >= 0.0f;
     if (posA) return;
@@ -7325,13 +7215,13 @@ void cSSXAudio::SpeakOvertake(cRider* passer, cRider* passed)
     if (passer->isComputer() != 0 || passer->mIsLocal == 0) chkA = 1;
     int chkB = 0;
     if (passed->isComputer() != 0 || passed->mIsLocal == 0) chkB = 1;
-    void* pl = cSSXAudio_GetFocusRider_p(this, -1);
+    void* pl = GetFocusRider(-1);
     if (chkA && chkB && passer != pl && passed != pl) return;
     cSpeechSys* snd = this;
-    if (cSpeechSys_CanTakeSpeech(snd, 0) == 0) return;
-    int okA = cSSXAudio_CameraInRange(this, passer->getPosition(), cSSXAudio_speechCameraRange);
+    if (snd->CanTakeSpeech(0) == 0) return;
+    int okA = CameraInRange(passer->getPosition(), cSSXAudio_speechCameraRange);
     if (okA < 0) return;
-    int okB = cSSXAudio_CameraInRange(this, passed->getPosition(), cSSXAudio_speechCameraRange);
+    int okB = CameraInRange(passed->getPosition(), cSSXAudio_speechCameraRange);
     if (okA != okB) return;
     float headingSin, headingCos;
     fSinCos(&headingSin, &headingCos, passed->PathHeading);
@@ -7349,7 +7239,7 @@ void cSSXAudio::SpeakOvertake(cRider* passer, cRider* passed)
     int passedBit = GetRiderSubjectBit(passed);
     int rB = GetRiderSpeechBit(passed);
     if (closingSpeed >= 1341.12f) mode = 2;
-    unsigned sel = cSSXAudio_GetRiderRelation_0560(this, passer, passed);
+    unsigned sel = GetRiderRelation(passer, passed);
     if (sel == 2) {
         closingSpeed = 0.0f;
         if (cSpeechSys_AddRequest_f(snd, 0, 8321, passer, cRider_getIdentity(passer), closingSpeed, 0, 0) != 0) {
@@ -7375,12 +7265,8 @@ void cSSXAudio::SpeakOvertake(cRider* passer, cRider* passed)
 INCLUDE_ASM("sound/soundsys", cSSXAudio_SpeakRiderHit);
 #ifdef SKIP_ASM
 extern "C" int cSSXAudio_ReplayMode(void* self);
-extern "C" int cRider_getCheatIdentity(void*);
-extern "C" int cSSXAudio_CameraInRange(void* self, t4Vector* pos, float radius);
-extern "C" int cSpeechSys_CanTakeSpeech(void* self, int i);
 extern "C" void* SPCH_makeKey(int a, int b, int c);
 extern "C" int cRider_getIdentity(void*);
-cRider* cSSXAudio_GetFocusRider_p(void* self, int which) __asm__("cSSXAudio_GetFocusRider");
 // PORT: SPCH_postRequestHook is called with 4 args here (the unit's later declaration has 3).
 extern void (*SPCH_postRequestHook_4)(void*, int, int, int) __asm__("SPCH_postRequestHook");
 extern float cSSXAudio_speechCameraRange;
@@ -7410,9 +7296,9 @@ void cSSXAudio::SpeakRiderHit(cRider* attacker, cRider* victim, int isBump, int 
 {
     if (IsCharacterSpeechOn() == 0) return;
     if (!sndA30Mode(2)) return;
-    if (cSSXAudio_ReplayMode(this) != 0) return;
-    if (cRider_getCheatIdentity(attacker) != 0) return;
-    if (cRider_getCheatIdentity(victim) != 0) return;
+    if (ReplayMode() != 0) return;
+    if (attacker->getCheatIdentity() != 0) return;
+    if (victim->getCheatIdentity() != 0) return;
     int posA = attacker->mFinishTime >= 0.0f;
     if (posA) return;
     int posB = victim->mFinishTime >= 0.0f;
@@ -7421,13 +7307,13 @@ void cSSXAudio::SpeakRiderHit(cRider* attacker, cRider* victim, int isBump, int 
     if (attacker->isComputer() != 0 || attacker->mIsLocal == 0) chkA = 1;
     int chkB = 0;
     if (victim->isComputer() != 0 || victim->mIsLocal == 0) chkB = 1;
-    void* pl = cSSXAudio_GetFocusRider_p(this, -1);
+    void* pl = GetFocusRider(-1);
     if (chkA && chkB && attacker != pl && victim != pl) return;
     PlayGrunt((cRider*)victim, 0, 1);
     cSpeechSys* snd = this;
-    if (cSpeechSys_CanTakeSpeech(snd, 0) == 0) return;
-    int okB = cSSXAudio_CameraInRange(this, victim->getPosition(), cSSXAudio_speechCameraRange) >= 0;
-    int okA = cSSXAudio_CameraInRange(this, attacker->getPosition(), cSSXAudio_speechCameraRange) >= 0;
+    if (snd->CanTakeSpeech(0) == 0) return;
+    int okB = CameraInRange(victim->getPosition(), cSSXAudio_speechCameraRange) >= 0;
+    int okA = CameraInRange(attacker->getPosition(), cSSXAudio_speechCameraRange) >= 0;
     if (!okB && !okA) return;
     int rA = GetRiderSpeechBit(attacker);
     int rB = GetRiderSpeechBit(victim);
@@ -7462,12 +7348,9 @@ void cSSXAudio::SpeakRiderHit(cRider* attacker, cRider* victim, int isBump, int 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cSSXAudio_SpeakBump);
 #ifdef SKIP_ASM
-extern "C" int cSSXAudio_CameraInRange(void* self, t4Vector* pos, float radius);
-extern "C" int cSpeechSys_CanTakeSpeech(void* self, int i);
 extern "C" int cSpeechSys_AddRequest(void* self, int a, int b, cRider* rider, int d, int e, int refresh, float f);
 extern "C" void* SPCH_makeKey(int a, int b, int c);
 extern "C" int cRider_getIdentity(void*);
-cRider* cSSXAudio_GetFocusRider_p(void* self, int which) __asm__("cSSXAudio_GetFocusRider");
 extern void (*SPCH_postRequestHook)(void*, int, int);
 extern float cSSXAudio_speechCameraRange;
 
@@ -7486,23 +7369,23 @@ extern float cSSXAudio_speechCameraRange;
 void cSSXAudio::SpeakBump(cRider* rider, int play)
 {
     if (IsCharacterSpeechOn() == 0) return;
-    if (cSSXAudio_ReplayMode(this) != 0) return;
+    if (ReplayMode() != 0) return;
     int chk = 0;
     if (rider->isComputer() != 0 || rider->mIsLocal == 0) chk = 1;
-    if (chk && cSSXAudio_GetFocusRider_p(this, -1) != rider) return;
+    if (chk && GetFocusRider(-1) != rider) return;
     float finishTime = rider->mFinishTime;
     float zero = 0.0f;
     int pos = finishTime >= zero;
     if (pos) return;
     cSpeechSys* snd = this;
-    if (cSpeechSys_CanTakeSpeech(snd, 0) == 0) return;
-    if (cSSXAudio_CameraInRange(this, rider->getPosition(), cSSXAudio_speechCameraRange) < 0) return;
+    if (snd->CanTakeSpeech(0) == 0) return;
+    if (CameraInRange(rider->getPosition(), cSSXAudio_speechCameraRange) < 0) return;
     PlayGrunt((cRider*)rider, 2, 0);
     if (play == 0) return;
     int ok = rider->mIsHuman != 0 && rider->mIsLocal != 0;
     if (!ok) return;
     int speakerBit = GetRiderSpeechBit(rider);
-    if (cSpeechSys_AddRequest(snd, 0, 8311, rider, cRider_getIdentity(rider), 0, 0, zero) == 0) return;
+    if (snd->AddRequest(0, 8311, rider, rider->getIdentity(), 0, 0, zero) == 0) return;
     SPCH_postRequestHook(SPCH_makeKey(1, 0, 8311), 1, speakerBit);
 }
 #endif
@@ -7510,10 +7393,6 @@ void cSSXAudio::SpeakBump(cRider* rider, int play)
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_StopCharacterSpeech);
 #ifdef SKIP_ASM
-extern "C" int cSpeechSys_GetStreamId(void* self, int i);
-extern "C" int cStreamSys_STREAM_GetCurrActiveSampleHandle(void* self, int i);
-extern "C" cBankMonitorInstance* cBankMonitor_BANKMONITOR_GetHandle(void* self, int idx, int a2);
-extern "C" void cSpeechSys_PurgeInstance(void*, int);
 
 /**
  * Stops speech instance 0 when it is saying a line for the given character identity; returns whether nothing blocks.
@@ -7528,18 +7407,17 @@ extern "C" void cSpeechSys_PurgeInstance(void*, int);
  */
 bool cSSXAudio::StopCharacterSpeech(int id)
 {
-    int idx = cStreamSys_STREAM_GetCurrActiveSampleHandle(static_cast<cStreamSys*>(this),
-            cSpeechSys_GetStreamId((char*)static_cast<cSpeechSys*>(this), 0));
+    int idx = STREAM_GetCurrActiveSampleHandle(GetStreamId(0));
     if (idx < 0) {
         return true;
     }
     cBankMonitorInstance* voice =
-        cBankMonitor_BANKMONITOR_GetHandle(static_cast<cBankMonitor*>(this), idx, 3);
+        BANKMONITOR_GetHandle(idx, 3);
     if (voice == 0) {
         return false;
     }
     if ((int)voice->mPtr == id) {
-        cSpeechSys_PurgeInstance((char*)static_cast<cSpeechSys*>(this), 0);
+        PurgeInstance(0);
         return true;
     }
     return false;
@@ -7549,9 +7427,6 @@ bool cSSXAudio::StopCharacterSpeech(int id)
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_IsCharacterSpeaking);
 #ifdef SKIP_ASM
-extern "C" int cSpeechSys_GetStreamId(void* self, int i);
-extern "C" int cStreamSys_STREAM_GetCurrActiveSampleHandle(void* self, int i);
-extern "C" cBankMonitorInstance* cBankMonitor_BANKMONITOR_GetHandle(void* self, int idx, int a2);
 
 /**
  * Tells whether speech instance 0 is saying a line for the given character identity.
@@ -7565,13 +7440,12 @@ extern "C" cBankMonitorInstance* cBankMonitor_BANKMONITOR_GetHandle(void* self, 
  */
 bool cSSXAudio::IsCharacterSpeaking(int id)
 {
-    int idx = cStreamSys_STREAM_GetCurrActiveSampleHandle(static_cast<cStreamSys*>(this),
-            cSpeechSys_GetStreamId((char*)static_cast<cSpeechSys*>(this), 0));
+    int idx = STREAM_GetCurrActiveSampleHandle(GetStreamId(0));
     if (idx < 0) {
         return false;
     }
     cBankMonitorInstance* voice =
-        cBankMonitor_BANKMONITOR_GetHandle(static_cast<cBankMonitor*>(this), idx, 3);
+        BANKMONITOR_GetHandle(idx, 3);
     if (voice == 0) {
         return false;
     }
@@ -7582,7 +7456,6 @@ bool cSSXAudio::IsCharacterSpeaking(int id)
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_SpeakScriptEventType0);
 #ifdef SKIP_ASM
-extern "C" int cSSXAudio_CameraInRange(void* self, t4Vector* pos, float radius);
 extern "C" int cSpeechSys_AddRequest(void* self, int a, int b, cRider* rider, int d, int e, int refresh, float f);
 extern "C" void* SPCH_makeKey(int a, int b, int c);
 // PORT: SPCH_postRequestHook is called with 5 args here (the unit's later declaration has 3).
@@ -7604,13 +7477,12 @@ extern float cSSXAudio_speechCameraRange;
 void cSSXAudio::SpeakScriptEventType0(cRider* rider, cRider* subject)
 {
     if (IsCharacterSpeechOn() == 0) return;
-    if (cSSXAudio_ReplayMode(this) != 0) return;
-    cBE_getInterface_Fv(cBE_getBE(), 0);
+    if (ReplayMode() != 0) return;
+    cBE::getBE()->getInterface(0);
     if (rider == 0) rider = ((cAI*)cAudioInterface_getAI())->Riders[1];
     if (subject == 0) subject = ((cAI*)cAudioInterface_getAI())->Riders[0];
-    if (cSSXAudio_CameraInRange(this, rider->getPosition(), cSSXAudio_speechCameraRange) < 0) return;
-    if (cSpeechSys_AddRequest(static_cast<cSpeechSys*>(this), 0, 8403, rider, cRider_getIdentity(rider), 0, 0,
-            0.0f) == 0) return;
+    if (CameraInRange(rider->getPosition(), cSSXAudio_speechCameraRange) < 0) return;
+    if (AddRequest(0, 8403, rider, rider->getIdentity(), 0, 0, 0.0f) == 0) return;
     int speakerBit = GetRiderSpeechBit(rider);
     int subjectBit = GetRiderSubjectBit(subject);
     SPCH_postRequestHook_5(SPCH_makeKey(1, 0, 8403), 3, speakerBit, subjectBit, 4);
@@ -7622,7 +7494,6 @@ INCLUDE_ASM("sound/soundsys", cSSXAudio_SpeakScriptEventType1);
 #ifdef SKIP_ASM
 extern "C" int cSpeechSys_AddRequest(void* self, int a, int b, cRider* rider, int d, int e, int refresh, float f);
 extern "C" void* SPCH_makeKey(int a, int b, int c);
-extern "C" int cSSXAudio_CameraInRange(void* self, t4Vector* pos, float radius);
 // cSSXAudio_SpeakPAResult calls cSSXAudio::GetRiderSubjectBit by this C name.
 int cSSXAudio_GetRiderSubjectBit_i(void* self, void* obj) __asm__("cSSXAudio_GetRiderSubjectBit");
 // PORT: SPCH_postRequestHook is called with 4 args here (the unit's later declaration has 3).
@@ -7643,10 +7514,9 @@ extern float cSSXAudio_speechCameraRange;
 void cSSXAudio::SpeakScriptEventType1(cRider* rider, cRider* subject)
 {
     if (IsCharacterSpeechOn() == 0) return;
-    if (cSSXAudio_ReplayMode(this) != 0) return;
-    if (cSSXAudio_CameraInRange(this, rider->getPosition(), cSSXAudio_speechCameraRange) < 0) return;
-    if (cSpeechSys_AddRequest(static_cast<cSpeechSys*>(this), 0, 8404, rider, cRider_getIdentity(rider), 0, 0,
-            0.0f) == 0) return;
+    if (ReplayMode() != 0) return;
+    if (CameraInRange(rider->getPosition(), cSSXAudio_speechCameraRange) < 0) return;
+    if (AddRequest(0, 8404, rider, rider->getIdentity(), 0, 0, 0.0f) == 0) return;
     int speakerBit = GetRiderSpeechBit(rider);
     int subjectBit = GetRiderSubjectBit(subject);
     SPCH_postRequestHook_4(SPCH_makeKey(1, 0, 8404), 2, speakerBit, subjectBit);
@@ -7677,7 +7547,7 @@ int cSSXAudio::SpeakPlaceCallback(cMonitorInstance* obj)
     } else {
         rider = ((cAI*)cAudioInterface_getAI())->Riders[0];
     }
-    cSSXAudio_SpeakPlace(this, rider);
+    SpeakPlace(rider);
     return 1;
 }
 #endif
@@ -7686,8 +7556,6 @@ int cSSXAudio::SpeakPlaceCallback(cMonitorInstance* obj)
 INCLUDE_ASM("sound/soundsys", cSSXAudio_SpeakPlace);
 #ifdef SKIP_ASM
 extern "C" int cSSXAudio_GetRiderPlaceBit(void* self, cRider* rider);
-// PORT: callers pass self to cSSXAudio_IsRivalEvent (the unit's later definition takes no args).
-bool cSSXAudio_IsRivalEvent_s(void* self) __asm__("cSSXAudio_IsRivalEvent");
 
 /**
  * Requests a rider's place speech line (8377) with the place class from cSSXAudio_GetRiderPlaceBit.
@@ -7702,17 +7570,16 @@ bool cSSXAudio_IsRivalEvent_s(void* self) __asm__("cSSXAudio_IsRivalEvent");
 void cSSXAudio::SpeakPlace(cRider* rider)
 {
     if (IsCharacterSpeechOn() == 0) return;
-    if (cSSXAudio_ReplayMode(this) != 0) return;
-    if (cSSXAudio_CameraInRange(this, rider->getPosition(), cSSXAudio_speechCameraRange) < 0) return;
-    if (cSpeechSys_AddRequest(static_cast<cSpeechSys*>(this), 0, 8377, rider, cRider_getIdentity(rider), 0, 0,
-            0.0f) == 0) return;
+    if (ReplayMode() != 0) return;
+    if (CameraInRange(rider->getPosition(), cSSXAudio_speechCameraRange) < 0) return;
+    if (AddRequest(0, 8377, rider, rider->getIdentity(), 0, 0, 0.0f) == 0) return;
     int speakerBit = GetRiderSpeechBit(rider);
     int k = GetRiderPlaceBit(rider);
-    cBE_getInterface_Fv(cBE_getBE(), 0);
+    cBE::getBE()->getInterface(0);
     int placeMode;
     if (k == 1) {
         placeMode = 1;
-    } else if (cSSXAudio_IsRivalEvent_s(this) != 0) {
+    } else if (IsRivalEvent() != 0) {
         placeMode = 2;
     } else if (cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_MULTIPLAYER) {
         placeMode = 2;
@@ -7728,7 +7595,6 @@ void cSSXAudio::SpeakPlace(cRider* rider)
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_SpeakOffBalance);
 #ifdef SKIP_ASM
-extern "C" int cSpeechSys_CanTakeSpeech(void* self, int i);
 extern void (*SPCH_postRequestHook)(void*, int, int);
 
 /**
@@ -7744,14 +7610,14 @@ extern void (*SPCH_postRequestHook)(void*, int, int);
 void cSSXAudio::SpeakOffBalance(cRider* rider)
 {
     if (IsCharacterSpeechOn() == 0) return;
-    if (cSSXAudio_ReplayMode(this) != 0) return;
+    if (ReplayMode() != 0) return;
     int check = 0;
     if (rider->isComputer() != 0 || rider->mIsLocal == 0) check = 1;
-    if (check && cSSXAudio_GetFocusRider_p(this, -1) != rider) return;
+    if (check && GetFocusRider(-1) != rider) return;
     cSpeechSys* bm = this;
-    if (cSpeechSys_CanTakeSpeech(bm, 0) == 0) return;
-    if (cSSXAudio_CameraInRange(this, rider->getPosition(), cSSXAudio_speechCameraRange) < 0) return;
-    if (cSpeechSys_AddRequest(bm, 0, 8376, rider, cRider_getIdentity(rider), 0, 0, 0.0f) == 0) return;
+    if (bm->CanTakeSpeech(0) == 0) return;
+    if (CameraInRange(rider->getPosition(), cSSXAudio_speechCameraRange) < 0) return;
+    if (bm->AddRequest(0, 8376, rider, rider->getIdentity(), 0, 0, 0.0f) == 0) return;
     int speakerBit = GetRiderSpeechBit(rider);
     SPCH_postRequestHook(SPCH_makeKey(1, 0, 8376), 1, speakerBit);
 }
@@ -7763,7 +7629,6 @@ INCLUDE_ASM("sound/soundsys", cSSXAudio_SpeakCharacterSelect);
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" int cSpeechSys_CanTakeSpeech(void* self, int i);
 extern "C" int cSpeechSys_AddRequest(void* self, int a, int b, cRider* rider, int d, int e, int refresh, float f);
 extern "C" void* SPCH_makeKey(int a, int b, int c);
 extern void (*SPCH_postRequestHook)(void*, int, int);
@@ -7781,10 +7646,10 @@ void cSSXAudio::SpeakCharacterSelect(int identity)
 {
     if (IsCharacterSpeechOn() != 0) {
         cSpeechSys* bm = this;
-        if (cSpeechSys_CanTakeSpeech(bm, 0) != 0) {
-            cBE_getInterface_Fv(cBE_getBE(), 0);
+        if (bm->CanTakeSpeech(0) != 0) {
+            cBE::getBE()->getInterface(0);
             if (cBENewRaceInterface_newRace.cGamePath != 0) {
-                if (cSpeechSys_AddRequest(bm, 0, 8380, 0, identity, 0, 1, 0.0f) != 0) {
+                if (bm->AddRequest(0, 8380, 0, identity, 0, 1, 0.0f) != 0) {
                     int speakerBit = GetCharacterSpeechBit(identity, 0);
                     SPCH_postRequestHook(SPCH_makeKey(1, 0, 8380), 1, speakerBit);
                 }
@@ -7797,7 +7662,6 @@ void cSSXAudio::SpeakCharacterSelect(int identity)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cSSXAudio_SpeakCustomize);
 #ifdef SKIP_ASM
-extern "C" int cSpeechSys_CanTakeSpeech(void* self, int i);
 extern "C" int cSpeechSys_AddRequest(void* self, int a, int b, cRider* rider, int d, int e, int refresh, float f);
 extern "C" void* SPCH_makeKey(int a, int b, int c);
 extern void (*SPCH_postRequestHook)(void*, int, int);
@@ -7815,8 +7679,8 @@ void cSSXAudio::SpeakCustomize(int identity)
 {
     if (IsCharacterSpeechOn() != 0) {
         cSpeechSys* bm = this;
-        if (cSpeechSys_CanTakeSpeech(bm, 0) != 0) {
-            if (cSpeechSys_AddRequest(bm, 0, 8381, 0, identity, 0, 1, 0.0f) != 0) {
+        if (bm->CanTakeSpeech(0) != 0) {
+            if (bm->AddRequest(0, 8381, 0, identity, 0, 1, 0.0f) != 0) {
                 int speakerBit = GetCharacterSpeechBit(identity, 0);
                 SPCH_postRequestHook(SPCH_makeKey(1, 0, 8381), 1, speakerBit);
             }
@@ -7830,8 +7694,6 @@ INCLUDE_ASM("sound/soundsys", cSSXAudio_GetRiderRelation);
 #ifdef SKIP_ASM
 extern "C" void* cAudioInterface_getAI();
 void* cBEAggressionInterface_getThis();
-extern "C" int cBEAggressionInterface_getAggression(void* ag, int a, int b);
-extern "C" int cBEAggressionInterface_getState(void* ag, int a, int b);
 
 
 /**
@@ -7854,10 +7716,13 @@ int cSSXAudio::GetRiderRelation(cRider* firstRider, cRider* secondRider)
         if (okb) return 2;
     }
     int relation = 2;
-    int aggressionAB = cBEAggressionInterface_getAggression(cBEAggressionInterface_getThis(), firstRider->getAIIndex(), secondRider->getAIIndex());
-    int aggressionBA = cBEAggressionInterface_getAggression(cBEAggressionInterface_getThis(), secondRider->getAIIndex(), firstRider->getAIIndex());
+    int aggressionAB = ((cBEAggressionInterface*)cBEAggressionInterface_getThis())->getAggression(
+            firstRider->getAIIndex(), secondRider->getAIIndex());
+    int aggressionBA = ((cBEAggressionInterface*)cBEAggressionInterface_getThis())->getAggression(
+            secondRider->getAIIndex(), firstRider->getAIIndex());
     if (aggressionAB < 2 && aggressionBA < 2) {
-        int rivalState = cBEAggressionInterface_getState(cBEAggressionInterface_getThis(), firstRider->getAIIndex(), secondRider->getAIIndex());
+        int rivalState = ((cBEAggressionInterface*)cBEAggressionInterface_getThis())->getState(
+                firstRider->getAIIndex(), secondRider->getAIIndex());
         if (rivalState == 0) relation = 0;
         else if (rivalState == 1) relation = 1;
     }
@@ -7897,7 +7762,7 @@ bool cSSXAudio::PlayScriptSpeechEvent(int ev)
     if (ev == 0) {
         SpeakPAEventStart();
         if (mSongPlaying == 0) {
-            cSSXAudio_PickRandomSong(this);
+            PickRandomSong();
             static_cast<cBankMonitor*>(this)->MONITOR_Create(10, (tMonitorCallback)&cSSXAudio::PostMusicRequest, 0, 3,
                                                              1, 0, 0);
         }
@@ -7946,7 +7811,7 @@ extern "C" void cSSXAudio_SpeakPlace(void* self, cRider* rider);
 bool cSSXAudio::HandleRiderSpeechMessage(int msg, cRider* rider)
 {
     if (msg == 2) {
-        cSSXAudio_SpeakPlace(this, rider);
+        SpeakPlace(rider);
         return true;
     }
     return false;
@@ -8163,9 +8028,9 @@ int cSSXAudio::GetRiderPlaceBit(cRider* obj)
     int placeBit;
     int racePlace;
 
-    cBE_getInterface_Fv(cBE_getBE(), 0);
+    cBE::getBE()->getInterface(0);
     if (cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_MULTIPLAYER) {
-        if (cSSXAudio_IsRaceEvent(this) != 0) {
+        if (IsRaceEvent() != 0) {
             racePlace = obj->RaceRanking;
             if (racePlace == 0) {
                 placeBit = 1;
@@ -8241,8 +8106,8 @@ INCLUDE_ASM("sound/soundsys", cSSXAudio_GetRiderCharacterGroup);
  */
 int cSSXAudio::GetRiderCharacterGroup(void *obj)
 {
-    if (cRider_getCheatIdentity(obj) == 0) {
-        switch (cRider_getIdentity(obj)) {
+    if (((cRider*)obj)->getCheatIdentity() == 0) {
+        switch (((cRider*)obj)->getIdentity()) {
         case kCHAR_KAORI:
         case kCHAR_ALLEGRA:
         case kCHAR_ZOE:
@@ -8286,10 +8151,10 @@ extern void (*SPCH_postRequestHook_4)(void*, int, int, int) __asm__("SPCH_postRe
 void cSSXAudio::SpeakDJLine8392()
 {
     if (IsDJSpeechOn() != 0) {
-        if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8392, 0, 10, 0, 0, 0.0f) != 0) {
+        if (AddRequest(0, 8392, 0, 10, 0, 0, 0.0f) != 0) {
             int languageBit = GetSpeechLanguage();
             int peakBit = GetLocationPeakBit(
-                    *cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cAudioInterface_getBE(), 0)));
+                    *cBENewRaceInterface_getLocation(((cBE*)cAudioInterface_getBE())->getInterface(0)));
             SPCH_postRequestHook_4(SPCH_makeKey(1, 0, 8392), 2, languageBit, peakBit);
         }
     }
@@ -8318,10 +8183,10 @@ extern void (*SPCH_postRequestHook_4)(void*, int, int, int) __asm__("SPCH_postRe
 void cSSXAudio::SpeakDJLine8393()
 {
     if (IsDJSpeechOn() != 0) {
-        if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8393, 0, 10, 0, 0, 0.0f) != 0) {
+        if (AddRequest(0, 8393, 0, 10, 0, 0, 0.0f) != 0) {
             int languageBit = GetSpeechLanguage();
             int peakBit = GetLocationPeakBit(
-                    *cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cAudioInterface_getBE(), 0)));
+                    *cBENewRaceInterface_getLocation(((cBE*)cAudioInterface_getBE())->getInterface(0)));
             SPCH_postRequestHook_4(SPCH_makeKey(1, 0, 8393), 2, languageBit, peakBit);
         }
     }
@@ -8351,11 +8216,11 @@ extern void (*SPCH_postRequestHook_5)(void*, int, int, int, int) __asm__("SPCH_p
 void cSSXAudio::SpeakDJLine8394()
 {
     if (IsDJSpeechOn() != 0) {
-        if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8394, 0, 10, 0, 0, 0.0f) != 0) {
+        if (AddRequest(0, 8394, 0, 10, 0, 0, 0.0f) != 0) {
             int languageBit = GetSpeechLanguage();
             int riderBit = GetRiderSubjectBit(((cAI*)cAudioInterface_getAI())->Riders[0]);
             int peakBit = GetLocationPeakBit(
-                    *cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cAudioInterface_getBE(), 0)));
+                    *cBENewRaceInterface_getLocation(((cBE*)cAudioInterface_getBE())->getInterface(0)));
             SPCH_postRequestHook_5(SPCH_makeKey(1, 0, 8394), 3, languageBit, riderBit, peakBit);
         }
     }
@@ -8383,10 +8248,10 @@ extern void (*SPCH_postRequestHook_4)(void*, int, int, int) __asm__("SPCH_postRe
 void cSSXAudio::SpeakDJLine8423()
 {
     if (IsDJSpeechOn() != 0) {
-        if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8423, 0, 10, 0, 0, 0.0f) != 0) {
+        if (AddRequest(0, 8423, 0, 10, 0, 0, 0.0f) != 0) {
             int languageBit = GetSpeechLanguage();
             int peakBit = GetLocationPeakBit(
-                    *cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cAudioInterface_getBE(), 0)));
+                    *cBENewRaceInterface_getLocation(((cBE*)cAudioInterface_getBE())->getInterface(0)));
             SPCH_postRequestHook_4(SPCH_makeKey(1, 0, 8423), 2, languageBit, peakBit);
         }
     }
@@ -8414,10 +8279,10 @@ extern void (*SPCH_postRequestHook_4)(void*, int, int, int) __asm__("SPCH_postRe
 void cSSXAudio::SpeakDJLine8424()
 {
     if (IsDJSpeechOn() != 0) {
-        if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8424, 0, 10, 0, 0, 0.0f) != 0) {
+        if (AddRequest(0, 8424, 0, 10, 0, 0, 0.0f) != 0) {
             int languageBit = GetSpeechLanguage();
             int peakBit = GetLocationPeakBit(
-                    *cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cAudioInterface_getBE(), 0)));
+                    *cBENewRaceInterface_getLocation(((cBE*)cAudioInterface_getBE())->getInterface(0)));
             SPCH_postRequestHook_4(SPCH_makeKey(1, 0, 8424), 2, languageBit, peakBit);
         }
     }
@@ -8452,12 +8317,12 @@ enum { kCurrentLocation = -1 };
 void cSSXAudio::SpeakDJLine8425(int mode)
 {
     if (IsDJSpeechOn() != 0) {
-        if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8425, 0, 10, 0, 0, 0.0f) != 0) {
+        if (AddRequest(0, 8425, 0, 10, 0, 0, 0.0f) != 0) {
             int languageBit = GetSpeechLanguage();
             int peakBit;
             if (mode == kCurrentLocation) {
                 peakBit = GetLocationPeakBit(
-                        *cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cAudioInterface_getBE(), 0)));
+                        *cBENewRaceInterface_getLocation(((cBE*)cAudioInterface_getBE())->getInterface(0)));
             } else {
                 peakBit = GetLocationPeakBit(mode);
             }
@@ -8487,7 +8352,7 @@ extern void (*SPCH_postRequestHook_5)(void*, int, int, int, int) __asm__("SPCH_p
 void cSSXAudio::SpeakDJLocation(int location)
 {
     if (IsDJSpeechOn() != 0) {
-        if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8396, 0, 10, 0, 0, 0.0f) != 0) {
+        if (AddRequest(0, 8396, 0, 10, 0, 0, 0.0f) != 0) {
             int languageBit = GetSpeechLanguage();
             int locationBit = GetLocationSpeechBit(location, -1);
             SPCH_postRequestHook_5(SPCH_makeKey(1, 0, 8396), 3, languageBit, locationBit, 3);
@@ -8520,10 +8385,10 @@ extern void (*SPCH_postRequestHook_5)(void*, int, int, int, int) __asm__("SPCH_p
 void cSSXAudio::SpeakDJCurrentLocation(int subLocation)
 {
     if (IsDJSpeechOn() != 0) {
-        if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8396, 0, 10, 0, 0, 0.0f) != 0) {
+        if (AddRequest(0, 8396, 0, 10, 0, 0, 0.0f) != 0) {
             int languageBit = GetSpeechLanguage();
             int locationBit = GetLocationSpeechBit(
-                    *cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cAudioInterface_getBE(), 0)), subLocation);
+                    *cBENewRaceInterface_getLocation(((cBE*)cAudioInterface_getBE())->getInterface(0)), subLocation);
             SPCH_postRequestHook_5(SPCH_makeKey(1, 0, 8396), 3, languageBit, locationBit, 3);
         }
     }
@@ -8552,10 +8417,10 @@ extern void (*SPCH_postRequestHook_4)(void*, int, int, int) __asm__("SPCH_postRe
 void cSSXAudio::SpeakDJLine8378()
 {
     if (IsDJSpeechOn() != 0) {
-        if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8378, 0, 10, 0, 0, 0.0f) != 0) {
+        if (AddRequest(0, 8378, 0, 10, 0, 0, 0.0f) != 0) {
             int languageBit = GetSpeechLanguage();
             int peakBit = GetLocationPeakBit(
-                    *cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cAudioInterface_getBE(), 0)));
+                    *cBENewRaceInterface_getLocation(((cBE*)cAudioInterface_getBE())->getInterface(0)));
             SPCH_postRequestHook_4(SPCH_makeKey(1, 0, 8378), 2, languageBit, peakBit);
         }
     }
@@ -8565,7 +8430,6 @@ void cSSXAudio::SpeakDJLine8378()
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_SpeakDJChoiceLine);
 #ifdef SKIP_ASM
-extern "C" void cSpeechSys_PurgeInstance(void*, int);
 extern "C" int cSpeechSys_AddRequest(void* self, int a, int b, cRider* rider, int d, int e, int refresh, float f);
 extern "C" void* SPCH_makeKey(int a, int b, int c);
 // 5-argument view of the SPCH_postRequestHook callback (the unit declares a 3-argument one).
@@ -8587,8 +8451,8 @@ void cSSXAudio::SpeakDJChoiceLine(int firstChoice, int secondChoice)
 {
     if (IsDJSpeechOn() != 0) {
         cSpeechSys* bm = this;
-        cSpeechSys_PurgeInstance(bm, 0);
-        if (cSpeechSys_AddRequest(bm, 0, 8421, 0, 10, 0, 0, 0.0f) != 0) {
+        bm->PurgeInstance(0);
+        if (bm->AddRequest(0, 8421, 0, 10, 0, 0, 0.0f) != 0) {
             int languageBit = GetSpeechLanguage();
             int x = 2;
             if (firstChoice) x = 1;
@@ -8620,7 +8484,7 @@ extern void (*SPCH_postRequestHook)(void*, int, int);
 void cSSXAudio::SpeakDJLine8422()
 {
     if (IsDJSpeechOn() != 0) {
-        if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8422, 0, 10, 0, 0, 0.0f) != 0) {
+        if (AddRequest(0, 8422, 0, 10, 0, 0, 0.0f) != 0) {
             int languageBit = GetSpeechLanguage();
             SPCH_postRequestHook(SPCH_makeKey(1, 0, 8422), 1, languageBit);
         }
@@ -8650,7 +8514,7 @@ extern void (*SPCH_postRequestHook_6)(void*, int, int, int, int, int) __asm__("S
 void cSSXAudio::SpeakDJSongAnnouncement(int n)
 {
     if (IsDJSpeechOn() != 0) {
-        if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8399, 0, 10, 0, 0, 0.0f) != 0) {
+        if (AddRequest(0, 8399, 0, 10, 0, 0, 0.0f) != 0) {
             int languageBit = GetSpeechLanguage();
             int lo = 0;
             int hi = 0;
@@ -8691,11 +8555,11 @@ extern void (*SPCH_postRequestHook_5)(void*, int, int, int, int) __asm__("SPCH_p
 void cSSXAudio::SpeakDJWinner()
 {
     if (IsDJSpeechOn() != 0) {
-        if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8450, 0, 10, 0, 0, 0.0f) != 0) {
+        if (AddRequest(0, 8450, 0, 10, 0, 0, 0.0f) != 0) {
             int languageBit = GetSpeechLanguage();
             int riderBit = GetRiderSubjectBit(((cAI*)cAudioInterface_getAI())->Riders[0]);
             int peakBit = GetLocationPeakBit(
-                    *cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cAudioInterface_getBE(), 0)));
+                    *cBENewRaceInterface_getLocation(((cBE*)cAudioInterface_getBE())->getInterface(0)));
             SPCH_postRequestHook_5(SPCH_makeKey(1, 0, 8450), 3, languageBit, riderBit, peakBit);
         }
     }
@@ -8709,9 +8573,6 @@ extern "C" int cSpeechSys_AddRequest(void* self, int a, int b, cRider* rider, in
 extern "C" void* cAudioInterface_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" int cBENewRaceInterface_getRival(void*);
-// cSSXAudio_GetSubjectCharacterBit returns a value (the unit declares it void).
-int cSSXAudio_GetSubjectCharacterBit_r(void* self, int a, int b) __asm__("cSSXAudio_GetSubjectCharacterBit");
 extern "C" void* SPCH_makeKey(int a, int b, int c);
 // 4-argument view of the SPCH_postRequestHook callback (the unit declares a 3-argument one).
 extern void (*SPCH_postRequestHook_4)(void*, int, int, int) __asm__("SPCH_postRequestHook");
@@ -8726,9 +8587,10 @@ extern void (*SPCH_postRequestHook_4)(void*, int, int, int) __asm__("SPCH_postRe
 void cSSXAudio::SpeakDJRival()
 {
     if (IsDJSpeechOn() != 0) {
-        if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8459, 0, 10, 0, 0, 0.0f) != 0) {
+        if (AddRequest(0, 8459, 0, 10, 0, 0, 0.0f) != 0) {
             int languageBit = GetSpeechLanguage();
-            int rivalBit = cSSXAudio_GetSubjectCharacterBit_r(this, cBENewRaceInterface_getRival(cBE_getInterface_Fv(cAudioInterface_getBE(), 0)), 0);
+            int rivalBit = GetSubjectCharacterBit(
+                    ((cBENewRaceInterface*)((cBE*)cAudioInterface_getBE())->getInterface(0))->getRival(), 0);
             SPCH_postRequestHook_4(SPCH_makeKey(1, 0, 8459), 2, languageBit, rivalBit);
         }
     }
@@ -8757,10 +8619,10 @@ extern void (*SPCH_postRequestHook_4)(void*, int, int, int) __asm__("SPCH_postRe
 void cSSXAudio::SpeakDJLine8491()
 {
     if (IsDJSpeechOn() != 0) {
-        if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8491, 0, 10, 0, 0, 0.0f) != 0) {
+        if (AddRequest(0, 8491, 0, 10, 0, 0, 0.0f) != 0) {
             int languageBit = GetSpeechLanguage();
             int peakBit = GetLocationPeakBit(
-                    *cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cAudioInterface_getBE(), 0)));
+                    *cBENewRaceInterface_getLocation(((cBE*)cAudioInterface_getBE())->getInterface(0)));
             SPCH_postRequestHook_4(SPCH_makeKey(1, 0, 8491), 2, languageBit, peakBit);
         }
     }
@@ -8786,7 +8648,7 @@ extern void (*SPCH_postRequestHook_4)(void*, int, int, int) __asm__("SPCH_postRe
 void cSSXAudio::SpeakDJLine8492()
 {
     if (IsDJSpeechOn() != 0) {
-        if (cSpeechSys_AddRequest(static_cast<cSpeechSys*>(this), 0, 8492, 0, 10, 0, 0, 0.0f) != 0) {
+        if (AddRequest(0, 8492, 0, 10, 0, 0, 0.0f) != 0) {
             int languageBit = GetSpeechLanguage();
             int playedBefore = mLine8492Played;
             SPCH_postRequestHook_4(SPCH_makeKey(1, 0, 8492), 2, languageBit, playedBefore);
@@ -8818,10 +8680,10 @@ extern void (*SPCH_postRequestHook_4)(void*, int, int, int) __asm__("SPCH_postRe
 void cSSXAudio::SpeakDJLine8493()
 {
     if (IsDJSpeechOn() != 0) {
-        if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8493, 0, 10, 0, 0, 0.0f) != 0) {
+        if (AddRequest(0, 8493, 0, 10, 0, 0, 0.0f) != 0) {
             int languageBit = GetSpeechLanguage();
             int locationBit = GetLocationSpeechBit(
-                    *cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cAudioInterface_getBE(), 0)), -1);
+                    *cBENewRaceInterface_getLocation(((cBE*)cAudioInterface_getBE())->getInterface(0)), -1);
             SPCH_postRequestHook_4(SPCH_makeKey(1, 0, 8493), 2, languageBit, locationBit);
         }
     }
@@ -8848,7 +8710,7 @@ extern void (*SPCH_postRequestHook_4)(void*, int, int, int) __asm__("SPCH_postRe
 void cSSXAudio::SpeakDJFragsResult(int location)
 {
     if (IsDJSpeechOn() != 0) {
-        if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8494, 0, 10, 0, 0, 0.0f) != 0) {
+        if (AddRequest(0, 8494, 0, 10, 0, 0, 0.0f) != 0) {
             int languageBit = GetSpeechLanguage();
             int locationBit = GetLocationSpeechBit(location, -1);
             SPCH_postRequestHook_4(SPCH_makeKey(1, 0, 8494), 2, languageBit, locationBit);
@@ -8877,7 +8739,7 @@ extern void (*SPCH_postRequestHook_4)(void*, int, int, int) __asm__("SPCH_postRe
 void cSSXAudio::SpeakDJUberTricksResult(int location)
 {
     if (IsDJSpeechOn() != 0) {
-        if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8495, 0, 10, 0, 0, 0.0f) != 0) {
+        if (AddRequest(0, 8495, 0, 10, 0, 0, 0.0f) != 0) {
             int languageBit = GetSpeechLanguage();
             int locationBit = GetLocationSpeechBit(location, -1);
             SPCH_postRequestHook_4(SPCH_makeKey(1, 0, 8495), 2, languageBit, locationBit);
@@ -8893,12 +8755,8 @@ INCLUDE_ASM("sound/soundsys", cSSXAudio_SpeakDJBetweenEvents);
 extern "C" bool cSSXAudio_SpeakDJEventResult(cSSXAudio* self);
 extern "C" int* cBENewRaceInterface_getLocation(void*);
 extern "C" void* cAudioInterface_getBE();
-extern "C" unsigned int cSoundSys_SndRand(void* rng);
-extern "C" int cBENewPlayerInterface_getHumanRider(void* iface, int a1);
 // PORT: declared signed char elsewhere; the caller here sign-extends an int result itself.
 int cBENewPlayerInterface_getRiderCharID_i(void* self, int riderIndex) __asm__("cBENewPlayerInterface_getRiderCharID__FPvi");
-int cBERewardInterface_getTrackMedal(void* self, int a1, int ch, int a3, int track)
-    __asm__("cBERewardInterface_getTrackMedal__FPviiii");
 void cSpeechSys_StartNextSpeech(void* snd, int a1) __asm__("cSpeechSys_StartNextSpeech__FPvi");
 
 /**
@@ -8942,24 +8800,24 @@ void cSSXAudio::SpeakDJBetweenEvents(int bonus)
                 mUsedBetweenEventsPicks = (int)0;
                 left = n;
                 int track = kLOCATION_ABC1;
-                void* players = cBE_getInterface_Fv(cBE_getBE(), 1);
-                signed char ch = cBENewPlayerInterface_getRiderCharID_i(players, cBENewPlayerInterface_getHumanRider(players, 0));
+                cBENewPlayerInterface* players = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
+                signed char ch = cBENewPlayerInterface_getRiderCharID_i(players, players->getHumanRider(0));
                 int sel = GetLocationPeakBit(
-                        *cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cAudioInterface_getBE(), 0)));
+                        *cBENewRaceInterface_getLocation(((cBE*)cAudioInterface_getBE())->getInterface(0)));
                 if (sel != kPEAKBIT_Peak1) {
                     track = sel == kPEAKBIT_Peak2 ? kLOCATION_DBC2 : kLOCATION_EBC3;
                 }
-                void* rewards = cBE_getInterface_Fv(cBE_getBE(), 13);
+                cBERewardInterface* rewards = (cBERewardInterface*)cBE::getBE()->getInterface(13);
                 int gold =
-                    cBERewardInterface_getTrackMedal(rewards, 0, ch, kGAMEEVENT_RIVALTIME, track) != kMEDAL_NONE;
+                    rewards->getTrackMedal(0, ch, kGAMEEVENT_RIVALTIME, track) != kMEDAL_NONE;
                 int plat =
-                    cBERewardInterface_getTrackMedal(rewards, 0, ch, kGAMEEVENT_RIVALPOINTS, track) != kMEDAL_NONE;
+                    rewards->getTrackMedal(0, ch, kGAMEEVENT_RIVALPOINTS, track) != kMEDAL_NONE;
                 if (gold && plat) {
                     mUsedBetweenEventsPicks |= 8;
                 }
             }
             int nthUnplayed =
-                (cSoundSys_SndRand(static_cast<cSoundSys*>(this)) & 0x7FFF)
+                ((unsigned int)SndRand() & 0x7FFF)
                 * left / 0x7FFF + 1;
             int cnt = 0;
             while (cnt < nthUnplayed) {
@@ -9004,7 +8862,6 @@ void cSSXAudio::SpeakDJBetweenEvents(int bonus)
 INCLUDE_ASM("sound/soundsys", cSSXAudio_StartDJIntro);
 #ifdef SKIP_ASM
 void cSpeechSys_StartNextSpeech(void* self, int a1) __asm__("cSpeechSys_StartNextSpeech__FPvi");
-int cMusicSys_GetCurrentSongSedValue(void* self) __asm__("cMusicSys_GetCurrentSongSedValue__FPv");
 
 /**
  * Starts the DJ intro of a race: DJ line 8421 with (0, 0), then queues the song announcement.
@@ -9018,7 +8875,7 @@ void cSSXAudio::StartDJIntro()
     SpeakDJChoiceLine(0, 0);
     cSpeechSys_StartNextSpeech(static_cast<cSpeechSys*>(this), 0);
     mSongAnnouncePending = 1;
-    mSongAnnounceNum = cMusicSys_GetCurrentSongSedValue(static_cast<cMusicSys*>(this));
+    mSongAnnounceNum = GetCurrentSongSedValue();
 }
 #endif
 
@@ -9045,11 +8902,11 @@ void cSSXAudio::SpeakPAEventStart()
 {
     if (IsPASpeechOn() == 0) return;
     if (IsFreeride() != 0) return;
-    cBE_getInterface_Fv(cBE_getBE(), 0);
+    cBE::getBE()->getInterface(0);
     if (cBENewRaceInterface_newRace.cGamePath != 0) return;
     if (*(int*)SSXApp->GameModeMan < 2) {
         if (PlayHistoryExists(0, 0) != 0) return;
-        if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8384, 0, 11, 0, 0, 0.0f) == 0) return;
+        if (AddRequest(0, 8384, 0, 11, 0, 0, 0.0f) == 0) return;
         int languageBit = GetSpeechLanguage();
         SPCH_postRequestHook_4(SPCH_makeKey(1, 0, 8384), 2, languageBit, 1);
     }
@@ -9075,7 +8932,7 @@ extern void (*SPCH_postRequestHook_4)(void*, int, int, int) __asm__("SPCH_postRe
 void cSSXAudio::SpeakPALine8385()
 {
     if (IsPASpeechOn() != 0) {
-        if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8385, 0, 11, 0, 0, 0.0f) != 0) {
+        if (AddRequest(0, 8385, 0, 11, 0, 0, 0.0f) != 0) {
             int languageBit = GetSpeechLanguage();
             int riderBit = GetRiderSubjectBit(((cAI*)cAudioInterface_getAI())->Riders[0]);
             SPCH_postRequestHook_4(SPCH_makeKey(1, 0, 8385), 2, languageBit, riderBit);
@@ -9103,7 +8960,7 @@ extern void (*SPCH_postRequestHook_4)(void*, int, int, int) __asm__("SPCH_postRe
 void cSSXAudio::SpeakPALine8386()
 {
     if (IsPASpeechOn() != 0) {
-        if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8386, 0, 11, 0, 0, 0.0f) != 0) {
+        if (AddRequest(0, 8386, 0, 11, 0, 0, 0.0f) != 0) {
             int languageBit = GetSpeechLanguage();
             int riderBit = GetRiderSubjectBit(((cAI*)cAudioInterface_getAI())->Riders[0]);
             SPCH_postRequestHook_4(SPCH_makeKey(1, 0, 8386), 2, languageBit, riderBit);
@@ -9135,11 +8992,11 @@ extern void (*SPCH_postRequestHook_4)(void*, int, int, int) __asm__("SPCH_postRe
 void cSSXAudio::SpeakPALine8387()
 {
     if (IsPASpeechOn() == 0) return;
-    if (cSSXAudio_ReplayMode(this) != 0) return;
-    if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8387, 0, 11, 0, 0, 0.0f) == 0) return;
+    if (ReplayMode() != 0) return;
+    if (AddRequest(0, 8387, 0, 11, 0, 0, 0.0f) == 0) return;
     int languageBit = GetSpeechLanguage();
     int locationBit = GetLocationSpeechBit(
-            *cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cAudioInterface_getBE(), 0)), -1);
+            *cBENewRaceInterface_getLocation(((cBE*)cAudioInterface_getBE())->getInterface(0)), -1);
     SPCH_postRequestHook_4(SPCH_makeKey(1, 0, 8387), 2, languageBit, locationBit);
 }
 #endif
@@ -9157,8 +9014,6 @@ struct sSndKey8 {
 extern "C" int cMonitor_MONITOR_Create_i(void*, int, int64_t, void*, int, int, int,
         int) __asm__("cMonitor_MONITOR_Create");
 extern sSndKey8 D_004A36E8_p[] __asm__("D_004A36E8");
-extern "C" int cSSXAudio_IsRivalEvent_p(void *) __asm__("cSSXAudio_IsRivalEvent");
-extern "C" int cSSXAudio_IsPeakChallengeEvent_p(void *) __asm__("cSSXAudio_IsPeakChallengeEvent");
 
 /**
  * Requests the PA's place announcement (speech 8388) for a rider, or schedules it for the rival challenges.
@@ -9187,10 +9042,10 @@ bool cSSXAudio::SpeakPAPlace(cRider *rider, int flag, int which)
     if (IsPASpeechOn() == 0) {
         return true;
     }
-    if (cSSXAudio_ReplayMode(((char*)this)) != 0) {
+    if (ReplayMode() != 0) {
         return true;
     }
-    if (cSSXAudio_IsRivalEvent_p(((char*)this)) != 0 && rider != 0) {
+    if (IsRivalEvent() != 0 && rider != 0) {
         sSndKey8 *key = &D_004A36E8_p[0];
         cBeing& being = *rider;
         cBankMonitor* dst = this;
@@ -9203,26 +9058,26 @@ bool cSSXAudio::SpeakPAPlace(cRider *rider, int flag, int which)
 #endif /* HOST */
         return true;
     }
-    if (cSSXAudio_IsPeakChallengeEvent_p(((char*)this)) != 0) {
+    if (IsPeakChallengeEvent() != 0) {
         return true;
     }
     if (flag != 0) {
-        if (cSpeechSys_CanTakeSpeech(static_cast<cSpeechSys*>(this), 0) == 0) {
+        if (CanTakeSpeech(0) == 0) {
             return false;
         }
     }
     sel = 1;
     if (rider == 0) {
-        if (cSSXAudio_IsRaceEvent(((char*)this)) == 0) {
+        if (IsRaceEvent() == 0) {
             return true;
         }
         if (IsFreeride() != 0) {
             return true;
         }
         sel = 0;
-        rider = (cRider *)cSSXAudio_GetFocusRider_p(((char*)this), which);
+        rider = (cRider *)GetFocusRider(which);
     }
-    if (cRider_getCheatIdentity(rider) != 0) {
+    if (rider->getCheatIdentity() != 0) {
         return true;
     }
     if (cSpeechSys_AddRequest_f(static_cast<cSpeechSys*>(this), 0, 8388, 0, 11, 0.0f, 0, 0) == 0) {
@@ -9231,7 +9086,7 @@ bool cSSXAudio::SpeakPAPlace(cRider *rider, int flag, int which)
     languageBit = GetSpeechLanguage();
     riderBit = GetRiderSubjectBit(rider);
     if (sel != 0) {
-        placeBit = cSSXAudio_GetRiderPlaceBit(((char*)this), rider);
+        placeBit = GetRiderPlaceBit(rider);
     } else {
         switch ((unsigned int)rider->RaceRanking) {
         case 0:
@@ -9265,9 +9120,6 @@ bool cSSXAudio::SpeakPAPlace(cRider *rider, int flag, int which)
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_SpeakPARiderPlace);
 #ifdef SKIP_ASM
-extern "C" int cRider_getCheatIdentity(void*);
-// PORT: callers pass self to cSSXAudio_IsRivalEvent (the unit's later definition takes no args).
-bool cSSXAudio_IsRivalEvent_s(void* self) __asm__("cSSXAudio_IsRivalEvent");
 // PORT: SPCH_postRequestHook is called with 5 args here (the unit's later declaration has 3).
 extern void (*SPCH_postRequestHook_5)(void*, int, int, int, int) __asm__("SPCH_postRequestHook");
 
@@ -9284,16 +9136,16 @@ extern void (*SPCH_postRequestHook_5)(void*, int, int, int, int) __asm__("SPCH_p
 void cSSXAudio::SpeakPARiderPlace(cRider* rider)
 {
     if (IsPASpeechOn() == 0) return;
-    if (cSSXAudio_ReplayMode(this) != 0) return;
-    if (cRider_getCheatIdentity(rider) != 0) return;
-    if (cSSXAudio_IsRivalEvent_s(this) != 0) {
+    if (ReplayMode() != 0) return;
+    if (rider->getCheatIdentity() != 0) return;
+    if (IsRivalEvent() != 0) {
         cBeing& being = *rider;
         cBankMonitor* bankMonitor = this;
         bankMonitor->MONITOR_Create(1000, static_cast<tMonitorCallback>(&cSSXAudio::SpeakPlaceCallback), 0,
                                     being.getAIIndex(), 0, 0, 0);
         return;
     }
-    if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8389, 0, 11, 0, 0, 0.0f) == 0) return;
+    if (AddRequest(0, 8389, 0, 11, 0, 0, 0.0f) == 0) return;
     int languageBit = GetSpeechLanguage();
     int riderBit = GetRiderSubjectBit(rider);
     int placeBit = GetRiderPlaceBit(rider);
@@ -9385,10 +9237,10 @@ extern void (*SPCH_postRequestHook_4)(void*, int, int, int) __asm__("SPCH_postRe
 void cSSXAudio::SpeakPALine8379()
 {
     if (IsPASpeechOn() != 0) {
-        if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8379, 0, 11, 0, 0, 0.0f) != 0) {
+        if (AddRequest(0, 8379, 0, 11, 0, 0, 0.0f) != 0) {
             int languageBit = GetSpeechLanguage();
             int locationBit = GetLocationSpeechBit(
-                    *cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cAudioInterface_getBE(), 0)), -1);
+                    *cBENewRaceInterface_getLocation(((cBE*)cAudioInterface_getBE())->getInterface(0)), -1);
             SPCH_postRequestHook_4(SPCH_makeKey(1, 0, 8379), 2, languageBit, locationBit);
         }
     }
@@ -9431,8 +9283,6 @@ bool cSSXAudio::CheerOnStreamDoneCallback(cMonitorInstance* monitorInst)
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_SpeakArcadeBoost);
 #ifdef SKIP_ASM
-// cSSXAudio_GetFocusRider returns an object pointer here (the unit declares it int).
-cRider* cSSXAudio_GetFocusRider_p(void* self, int which) __asm__("cSSXAudio_GetFocusRider");
 extern "C" int cSSXAudio_ReplayMode(void* self);
 extern "C" int cSpeechSys_AddRequest(void* self, int a, int b, cRider* rider, int d, int e, int refresh, float f);
 extern "C" void* SPCH_makeKey(int a, int b, int c);
@@ -9454,11 +9304,11 @@ void cSSXAudio::SpeakArcadeBoost(cRider* obj, int eventValue)
     if (((void*)obj) == 0) return;
     int done = obj->mFinishTime >= 0.0f;
     if (done) return;
-    cRider* focus = cSSXAudio_GetFocusRider_p(this, -1);
+    cRider* focus = GetFocusRider(-1);
     PC_HOOK(snd_focus_rider, (struct cRider**)&focus); // PC: spectating, the watched rider (pc/net)
     if (((void*)obj) != focus) return;
-    if (cSSXAudio_ReplayMode(this) != 0) return;
-    if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8359, 0, 0xC, 0, 0, 0.0f) != 0) {
+    if (ReplayMode() != 0) return;
+    if (AddRequest(0, 8359, 0, 0xC, 0, 0, 0.0f) != 0) {
         SPCH_postRequestHook(SPCH_makeKey(1, 0, 8359), 1, eventValue);
     }
 }
@@ -9467,8 +9317,6 @@ void cSSXAudio::SpeakArcadeBoost(cRider* obj, int eventValue)
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_SpeakArcadeResult);
 #ifdef SKIP_ASM
-// cSSXAudio_GetFocusRider returns an object pointer here (the unit declares it int).
-cRider* cSSXAudio_GetFocusRider_p(void* self, int which) __asm__("cSSXAudio_GetFocusRider");
 extern "C" int cSSXAudio_ReplayMode(void* self);
 extern "C" int cSpeechSys_AddRequest(void* self, int a, int b, cRider* rider, int d, int e, int refresh, float f);
 extern "C" void* SPCH_makeKey(int a, int b, int c);
@@ -9494,11 +9342,11 @@ void cSSXAudio::SpeakArcadeResult(cRider* obj, int resultBit)
         int done = obj->mFinishTime >= 0.0f;
         if (done) return;
     }
-    cRider* focus = cSSXAudio_GetFocusRider_p(this, -1);
+    cRider* focus = GetFocusRider(-1);
     PC_HOOK(snd_focus_rider, (struct cRider**)&focus); // PC: spectating, the watched rider (pc/net)
     if (((void*)obj) != focus) return;
-    if (cSSXAudio_ReplayMode(this) != 0) return;
-    if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8360, 0, 0xC, 0, 0, 0.0f) != 0) {
+    if (ReplayMode() != 0) return;
+    if (AddRequest(0, 8360, 0, 0xC, 0, 0, 0.0f) != 0) {
         SPCH_postRequestHook(SPCH_makeKey(1, 0, 8360), 1, resultBit);
     }
 }
@@ -9508,8 +9356,6 @@ void cSSXAudio::SpeakArcadeResult(cRider* obj, int resultBit)
 INCLUDE_ASM("sound/soundsys", cSSXAudio_SpeakArcadeCheckpoint);
 #ifdef SKIP_ASM
 extern void (*SPCH_postRequestHook)(void*, int, int);
-// cSSXAudio_GetFocusRider returns a rider pointer here (the unit declares it int).
-cRider* cSSXAudio_GetFocusRider_p(void* self, int which) __asm__("cSSXAudio_GetFocusRider");
 
 /**
  * Raises arcade announcer event 8361 (a checkpoint reached) for a rider before the finish line.
@@ -9532,13 +9378,13 @@ void cSSXAudio::SpeakArcadeCheckpoint(cRider* rider, int n)
     int done = finishTime >= zero;
     if (done) return;
     if (n != 1) {
-        cRider* focus = cSSXAudio_GetFocusRider_p(this, -1);
+        cRider* focus = GetFocusRider(-1);
         PC_HOOK(snd_focus_rider, (struct cRider**)&focus); // PC: spectating, the watched rider (pc/net)
         if (rider != focus) return;
     }
-    if (cSSXAudio_ReplayMode(this) != 0) return;
+    if (ReplayMode() != 0) return;
     if (n == 0) return;
-    if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8361, 0, 0xC, 0, 0, zero) != 0) {
+    if (AddRequest(0, 8361, 0, 0xC, 0, 0, zero) != 0) {
         SPCH_postRequestHook(SPCH_makeKey(1, 0, 8361), 1, n);
     }
 }
@@ -9569,10 +9415,10 @@ void cSSXAudio::SpeakArcadeUberMilestone(cRider* obj, int ev)
     if (((void*)obj) == 0) return;
     int done = obj->mFinishTime >= 0.0f;
     if (done) return;
-    if (cSSXAudio_ReplayMode(this) != 0) return;
+    if (ReplayMode() != 0) return;
     // PC: subtle monster tricks: a monster trick's sting at once, on a stream of its own (pc/monstertricks.cpp)
     if (PC_HOOK_HANDLED(monster_speech, (struct cSSXAudio*)this, ev)) return;
-    if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8499, 0, 0xC, 0, 0, 0.0f) != 0) {
+    if (AddRequest(0, 8499, 0, 0xC, 0, 0, 0.0f) != 0) {
         SPCH_postRequestHook(SPCH_makeKey(1, 0, 8499), 1, ev);
         PC_HOOK(arcade_milestone, ev); // PC: a monster trick's speech, cut short (pc/monstertricks.cpp)
     }
@@ -9603,8 +9449,8 @@ void cSSXAudio::SpeakArcadeMultiplier(cRider* obj, int ev)
     if (((void*)obj) == 0) return;
     int done = obj->mFinishTime >= 0.0f;
     if (done) return;
-    if (cSSXAudio_ReplayMode(this) != 0) return;
-    if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8517, 0, 0xC, 0, 0, 0.0f) != 0) {
+    if (ReplayMode() != 0) return;
+    if (AddRequest(0, 8517, 0, 0xC, 0, 0, 0.0f) != 0) {
         SPCH_postRequestHook(SPCH_makeKey(1, 0, 8517), 1, ev);
     }
 }
@@ -9627,7 +9473,7 @@ extern "C" bool cSSXAudio_IsHubLocation(cSSXAudio* self, unsigned int a1);
  */
 int cSSXAudio::IsAtHub()
 {
-    return IsHubLocation(*cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cBE_getBE(), 0)));
+    return IsHubLocation(*cBENewRaceInterface_getLocation(cBE::getBE()->getInterface(0)));
 }
 #endif
 
@@ -9664,7 +9510,7 @@ extern "C" bool cSSXAudio_IsBackCountryLocation(cSSXAudio* self, unsigned int a1
  */
 int cSSXAudio::IsInBackCountry()
 {
-    return IsBackCountryLocation(*cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cBE_getBE(), 0)));
+    return IsBackCountryLocation(*cBENewRaceInterface_getLocation(cBE::getBE()->getInterface(0)));
 }
 #endif
 
@@ -9698,7 +9544,7 @@ cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface_
  */
 bool cSSXAudio::IsFreeride()
 {
-    cBE_getInterface_Fv(cBE_getBE(), 0);
+    cBE::getBE()->getInterface(0);
     return cBENewRaceInterface_newRace.cGameMode == kGAMEMODE_FREERIDE;
 }
 #endif
@@ -9720,7 +9566,7 @@ extern "C" bool cSSXAudio_IsRaceLocation(void* self, unsigned int a1);
  */
 bool cSSXAudio::IsRaceEvent()
 {
-    if (cSSXAudio_IsRaceLocation(this, *cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cBE_getBE(), 0))) != 0) {
+    if (IsRaceLocation(*cBENewRaceInterface_getLocation(cBE::getBE()->getInterface(0))) != 0) {
         return true;
     }
     if (cBENewRaceInterface_newRace.cGameMode == kGAMEMODE_RACE) {
@@ -9763,7 +9609,7 @@ extern "C" bool cSSXAudio_IsSlopestyleLocation(cSSXAudio* self, unsigned int a1)
  */
 int cSSXAudio::IsSlopestyleEvent()
 {
-    if (IsSlopestyleLocation(*cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cBE_getBE(), 0))) != 0) {
+    if (IsSlopestyleLocation(*cBENewRaceInterface_getLocation(cBE::getBE()->getInterface(0))) != 0) {
         return 1;
     }
     if (cBENewRaceInterface_newRace.cGameMode == kGAMEMODE_SLOPESTYLE) {
@@ -9810,7 +9656,7 @@ extern "C" bool cSSXAudio_IsBigAirLocation(void* self, unsigned int a1);
  */
 bool cSSXAudio::IsBigAirEvent()
 {
-    if (cSSXAudio_IsBigAirLocation(this, *cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cBE_getBE(), 0))) != 0) {
+    if (IsBigAirLocation(*cBENewRaceInterface_getLocation(cBE::getBE()->getInterface(0))) != 0) {
         return true;
     }
     return cBENewRaceInterface_newRace.cGameMode == kGAMEMODE_BIGAIR;
@@ -9850,7 +9696,7 @@ extern "C" bool cSSXAudio_IsHalfpipeLocation(void* self, unsigned int a1);
  */
 bool cSSXAudio::IsHalfpipeEvent()
 {
-    if (cSSXAudio_IsHalfpipeLocation(this, *cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cBE_getBE(), 0))) != 0) {
+    if (IsHalfpipeLocation(*cBENewRaceInterface_getLocation(cBE::getBE()->getInterface(0))) != 0) {
         return true;
     }
     return cBENewRaceInterface_newRace.cGameMode == kGAMEMODE_HALFPIPE;
@@ -9891,7 +9737,7 @@ cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface_
  */
 bool cSSXAudio::IsRivalEvent()
 {
-    cBE_getInterface_Fv(cBE_getBE(), 0);
+    cBE::getBE()->getInterface(0);
     switch (cBENewRaceInterface_newRace.cGameEvent) {
     case kGAMEEVENT_RIVALTIME:
         return true;
@@ -9918,7 +9764,7 @@ cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface_
  */
 bool cSSXAudio::IsRivalTimeEvent()
 {
-    cBE_getInterface_Fv(cBE_getBE(), 0);
+    cBE::getBE()->getInterface(0);
     return cBENewRaceInterface_newRace.cGameEvent == kGAMEEVENT_RIVALTIME;
 }
 #endif
@@ -9940,7 +9786,7 @@ cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface_
  */
 bool cSSXAudio::IsPeakChallengeEvent()
 {
-    cBE_getInterface_Fv(cBE_getBE(), 0);
+    cBE::getBE()->getInterface(0);
     if (cBENewRaceInterface_newRace.cGameEvent >= 6) {
         if (cBENewRaceInterface_newRace.cGameEvent <= 11) {
             return true;
@@ -9965,7 +9811,7 @@ cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface_
  */
 bool cSSXAudio::IsPeakTimeEvent()
 {
-    cBE_getInterface_Fv(cBE_getBE(), 0);
+    cBE::getBE()->getInterface(0);
     if (cBENewRaceInterface_newRace.cGameEvent >= 6) {
         if (cBENewRaceInterface_newRace.cGameEvent <= 8) {
             return true;
@@ -9990,7 +9836,7 @@ cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface_
  */
 bool cSSXAudio::IsPeakPointsEvent()
 {
-    cBE_getInterface_Fv(cBE_getBE(), 0);
+    cBE::getBE()->getInterface(0);
     if (cBENewRaceInterface_newRace.cGameEvent >= 9) {
         if (cBENewRaceInterface_newRace.cGameEvent <= 11) {
             return true;
@@ -10037,7 +9883,7 @@ void cSSXAudio::PlayPendingDJLine()
         SpeakDJLine8493();
         mPendingLocationLine = 0;
     } else if (mRiderRemarkPending != 0) {
-        cSSXAudio_SpeakScriptEventType0(((char*)this), 0, 0);
+        SpeakScriptEventType0(0, 0);
         mRiderRemarkPending = 0;
     } else if (mSongAnnouncePending != 0) {
         SpeakDJSongAnnouncement(mSongAnnounceNum);
@@ -10061,7 +9907,7 @@ void cSSXAudio::PlayPendingDJLine()
     if (mPendingPlaceLine != 0) {
         cRider* rider = ((cAI*)cAudioInterface_getAI())->Riders[mPlaceLineRider];
         if (rider != 0) {
-            cSSXAudio_SpeakPlace(this, rider);
+            SpeakPlace(rider);
         }
         mPendingPlaceLine = 0;
     }
@@ -10185,7 +10031,7 @@ void cSSXAudio::AddHeatResult(int rank, int frags, int uberTricks, int finished)
             mEventFinished = 1;
         }
         mEventResultPlace = rank;
-        mEventResultLocation = *cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cAudioInterface_getBE(), 0));
+        mEventResultLocation = *cBENewRaceInterface_getLocation(((cBE*)cAudioInterface_getBE())->getInterface(0));
     }
     mEventResultFrags += frags;
     mEventResultUberTricks += uberTricks;
@@ -10210,7 +10056,7 @@ extern "C" int* cBENewRaceInterface_getLocation(void*);
  */
 bool cSSXAudio::HasTransportTrackChanged()
 {
-    int id = *cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cBE_getBE(), 0));
+    int id = *cBENewRaceInterface_getLocation(cBE::getBE()->getInterface(0));
     int cur = mLastTransportTrack;
     if (id == cur || cur == kMAX_LOCATIONS) {
         return false;
@@ -10223,7 +10069,6 @@ bool cSSXAudio::HasTransportTrackChanged()
 INCLUDE_ASM("sound/soundsys", cSSXAudio_SpeakDJEventResult);
 #ifdef SKIP_ASM
 // bank-monitor method: returns BXrand()
-extern "C" unsigned int cSoundSys_SndRand(void* mon);
 
 /**
  * Plays the DJ's comment on the last event's result when one is pending; returns whether a line was played.
@@ -10298,7 +10143,7 @@ bool cSSXAudio::SpeakDJEventResult()
             }
         }
         int pick = -1;
-        int k = (cSoundSys_SndRand(static_cast<cSoundSys*>(this)) & 0x7FFF)
+        int k = ((unsigned int)SndRand() & 0x7FFF)
                 * n / 0x7FFF + 1;
         while (k > 0) {
             pick++;
@@ -10385,7 +10230,6 @@ int cSSXAudio::EndScriptedDJLineCallback()
 INCLUDE_ASM("sound/soundsys", cSSXAudio_ScheduleDJOpening);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" int cSSXAudio_SetLastMusicState(void* self, int a1);
 
 /**
  * Schedules the DJ's opening for the event in the world-circuit path, 2 ms later through cSSXAudio_HandleMusicChangeEvent.
@@ -10397,10 +10241,10 @@ extern "C" int cSSXAudio_SetLastMusicState(void* self, int a1);
  */
 void cSSXAudio::ScheduleDJOpening()
 {
-    cBE_getInterface_Fv(cBE_getBE(), 0);
+    cBE::getBE()->getInterface(0);
     if (mFirstTimeOnPeak == 0 && cBENewRaceInterface_newRace.cGamePath == 0) {
         if (IsAtHub() != 0) {
-            cSSXAudio_SetLastMusicState(this, 13);
+            SetLastMusicState(13);
             static_cast<cBankMonitor*>(this)->MONITOR_Create(2,
                 static_cast<tMonitorCallback>(&cSSXAudio::HandleMusicChangeEvent), 0, 2, 0, 0, 0);
         } else {
@@ -10416,7 +10260,6 @@ void cSSXAudio::ScheduleDJOpening()
 INCLUDE_ASM("sound/soundsys", cSSXAudio_StopSpeechForPkTrans);
 #ifdef SKIP_ASM
 extern "C" int cMusicSys_GetSongTag(void*);
-extern "C" void cSpeechSys_PurgeInstance(void*, int);
 
 /**
  * Stops speech instance 0 (cSpeechSys_PurgeInstance) when the current song's tag (cMusicSys_GetSongTag) is kSONGTAG_PkTrans.
@@ -10425,8 +10268,8 @@ extern "C" void cSpeechSys_PurgeInstance(void*, int);
  */
 void cSSXAudio::StopSpeechForPkTrans()
 {
-    if (cMusicSys_GetSongTag((char*)static_cast<cMusicSys*>(this)) == kSONGTAG_PkTrans) {
-        cSpeechSys_PurgeInstance((char*)static_cast<cSpeechSys*>(this), 0);
+    if (GetSongTag() == kSONGTAG_PkTrans) {
+        PurgeInstance(0);
     }
 }
 #endif
@@ -10959,7 +10802,7 @@ void cCrowdInstance_Update_c(sCrowd4E88* self)
         } else {
             int cheerVolume = best;
             if (self->state == 2) {
-                cBankMonitorInstance_PitchUpdate(voiceInst, outA);
+                ((cBankMonitorInstance*)voiceInst)->PitchUpdate(outA);
                 cheerVolume = best * outB >> 12;
             }
             voiceInst->vol = cheerVolume;
@@ -11357,7 +11200,6 @@ void cCrowdInstance::StopCheer()
 //100%
 INCLUDE_ASM("sound/soundsys", cCrowdInstance_UpdateLoopPitch);
 #ifdef SKIP_ASM
-extern "C" void cBankMonitorInstance_Reset(void*);
 extern "C" void SNDpitchbend(int, int);
 
 /**
@@ -11375,7 +11217,7 @@ extern "C" void SNDpitchbend(int, int);
 void cCrowdInstance::UpdateLoopPitch(cBankMonitorInstance* obj, float dt)
 {
     if (obj->mHandle < 0) {
-        cBankMonitorInstance_Reset(obj);
+        obj->Reset();
         return;
     }
     float timeLeft = mCheerTimeLeft;
@@ -11538,8 +11380,6 @@ extern "C" int strcasecmp(const char* a, const char* b);
 extern "C" int FileParser_IsEOF(FileParser* self);
 extern "C" bool FileParser_AssignString(FileParser* self, const char* name, char* out);
 extern "C" bool FileParser_AssignFloat(FileParser* self, const char* name, float* out);
-// FileParser_GetName returns the token buffer (the unit declares it void elsewhere).
-extern "C" const char* FileParser_GetName_s(void* self) __asm__("FileParser_GetName");
 
 /**
  * Reads the crowd entries of one crowd.inf section until the end of the file.
@@ -11556,7 +11396,7 @@ void cCrowdSys::ReadSection(void* parser)
     char val[0x200];
     char key[0x200];
     while (!((FileParser*)parser)->IsEOF()) {
-        const char* name = FileParser_GetName_s(parser);
+        const char* name = ((FileParser*)parser)->GetName();
         for (int i = 0; i < 3; i++) {
             sprintf(key, "TRICK%d", i + 1);
             if (strcasecmp(name, key) == 0) {
@@ -11794,8 +11634,7 @@ int cCrowdSys::AddObject(int ambientPatch)
         return -1;
     }
     cBankMonitor& bankMonitor = *static_cast<cBankManager*>(this);
-    int packedId = cCrowdInstance_AddObject(&crowdInstance[bankMonitor.mViewport[bankMonitor.mInst]], &bankMonitor,
-            ambientPatch);
+    int packedId = crowdInstance[bankMonitor.mViewport[bankMonitor.mInst]].AddObject(&bankMonitor, ambientPatch);
     if (packedId >= 0) {
         cBankMonitor& monitor = *static_cast<cBankManager*>(this);
         packedId = (packedId << 8) | monitor.mViewport[monitor.mInst];
@@ -12146,7 +11985,7 @@ extern "C" void FileParser_SkipSpace(void*);
 char* FileParser::GetString()
 {
     int n = 0;
-    FileParser_SkipSpace(this);
+    SkipSpace();
     ExpectToken("\"");
     if (*(signed char*)mPtr != '"') {
         char* dst = (char*)&mTempStr;
@@ -12205,8 +12044,8 @@ extern "C" int sscanf(const char* s, const char* fmt, ...);
 float FileParser::GetFloat()
 {
     float value;
-    FileParser_SkipSpace(this);
-    FileParser_GetName(this);
+    SkipSpace();
+    GetName();
     sscanf((char*)&mTempStr, "%f", &value);
     return value;
 }
@@ -12228,8 +12067,8 @@ extern "C" int sscanf(const char* s, const char* fmt, ...);
 int FileParser::GetInt()
 {
     int value;
-    FileParser_SkipSpace(this);
-    FileParser_GetName(this);
+    SkipSpace();
+    GetName();
     sscanf((char*)&mTempStr, "%d", &value);
     return value;
 }
@@ -12455,8 +12294,6 @@ INCLUDE_ASM("sound/soundsys", cMidiSys_PlayMidi);
 extern "C" void SNDSYS_entercritical();
 extern "C" void SNDSYS_leavecritical();
 extern "C" int SNDMIDI_play(void* ch, int id, int bank, int a3);
-extern "C" void* cBankMonitor_BANKMONITOR_Create(void* sub, int h, int vol, int mode);
-void cBankMonitorInstance_SetMIDI(void* self, int a1, int a2) __asm__("cBankMonitorInstance_SetMIDI__FPvii");
 
 #define SND_86B8_MIN(a, b) ((a) < (b) ? (a) : (b))
 #define SND_86B8_MAX(a, b) ((a) > (b) ? (a) : (b))
@@ -12521,9 +12358,9 @@ int cMidiSys::PlayMidi()
         SNDSYS_leavecritical();
     }
     cBankMonitor& monitor = *this;
-    void* Mon = cBankMonitor_BANKMONITOR_Create(&monitor, Handle, BaseVol, 2);
+    cBankMonitorInstance* Mon = monitor.BANKMONITOR_Create(Handle, BaseVol, 2);
     if (Mon != 0) {
-        cBankMonitorInstance_SetMIDI(Mon, (int)mMidiBanks[Inst].mpData, bank);
+        Mon->SetMIDI((int)mMidiBanks[Inst].mpData, bank);
     }
     cDelayOpts* Delay = &this->mDelay[this->mInst];
     if (Delay->mCount > 0) {
@@ -12786,7 +12623,6 @@ INCLUDE_ASM("sound/soundsys", cPS2SoundManager_AllocSoundMem);
 extern "C" void SNDSYS_setMemLimits(int a, int b);
 extern "C" int SNDSYS_getLargestUnusedMem(int* out);
 // The unit defines cPS2SoundManager_TakeUnusedNode with its own entry/pool view types; bind this unit's struct view.
-tPS2SoundMemNode* cPS2SoundManager_TakeUnusedNode_v(cPS2SoundManager* self) __asm__("cPS2SoundManager_TakeUnusedNode");
 
 /**
  * Allocates a block of sound memory and returns its handle.
@@ -12818,7 +12654,7 @@ int cPS2SoundManager::AllocSoundMem(int size)
                 return ps2SoundMemNode->index;
             }
             if (size < ps2SoundMemNode->size) {
-                tPS2SoundMemNode* n = cPS2SoundManager_TakeUnusedNode_v((this));
+                tPS2SoundMemNode* n = TakeUnusedNode();
                 int top = ps2SoundMemNode->highAddr;
                 n->state = 2;
                 n->next = -1;
@@ -12841,7 +12677,7 @@ int cPS2SoundManager::AllocSoundMem(int size)
     if (mMemLoadLimited != 0) {
         return -2;
     }
-    tPS2SoundMemNode* n = cPS2SoundManager_TakeUnusedNode_v((this));
+    tPS2SoundMemNode* n = TakeUnusedNode();
     int top = mMainMemHighAddr;
     n->state = 2;
     n->lowAddr = top - size;
@@ -12857,7 +12693,6 @@ int cPS2SoundManager::AllocSoundMem(int size)
 INCLUDE_ASM("sound/soundsys", cPS2SoundManager_DeallocSoundMem);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void cPS2SoundManager_FreeTopBlock_v(cPS2SoundManager* self, tPS2SoundMemNode* e) __asm__("cPS2SoundManager_FreeTopBlock");
 /**
  * Frees a block of sound memory allocated by cPS2SoundManager_AllocSoundMem (cPS2SoundManager_AllocSoundMem).
  *
@@ -12872,12 +12707,12 @@ void cPS2SoundManager::DeallocSoundMem(int memHandle)
     tPS2SoundMemNode* n = &((&mNodes[0]))[memHandle];
     n->state = 1;
     if (n->lowAddr == mMainMemHighAddr) {
-        cPS2SoundManager_FreeTopBlock_v((this), n);
+        FreeTopBlock(n);
         while (mFreeNodeHead >= 0) {
             tPS2SoundMemNode* ps2SoundMemNode = &((&mNodes[0]))[mFreeNodeHead];
             if (ps2SoundMemNode->lowAddr != mMainMemHighAddr) return;
             mFreeNodeHead = ps2SoundMemNode->next;
-            cPS2SoundManager_FreeTopBlock_v((this), ps2SoundMemNode);
+            FreeTopBlock(ps2SoundMemNode);
         }
     } else if (mFreeNodeHead < 0) {
         n->next = mFreeNodeHead;

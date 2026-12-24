@@ -20,29 +20,28 @@
 #include "ui/uimenu.h"
 #include "ui/uiscreen.h"
 #include "fe/ovstatemanager.h"
+#include "be/be.h"
+#include "be/beintmission.h"
 
 //100%
 INCLUDE_ASM("fe/ovstateenterlodge", cOVState_ENTERLODGE_onCreateScreen);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
-extern "C" void cUIScreen_playFrame(void* screen, int a1, int a2);
 extern "C" void cOVStateManager_addPDATemplate();
-extern "C" void cOVState_onCreateScreen(void* self);
 
 /**
  * Builds the Enter Lodge prompt ("98enterlodge"), adds the PDA template and runs the base overlay set-up.
  */
 void cOVState_ENTERLODGE::onCreateScreen()
 {
-    void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("98enterlodge"), 0);
-    mpScreen = (cUIScreen*)screen;
+    cUIEngine* engine = mpEngine;
+    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("98enterlodge"), 0);
+    mpScreen = screen;
     if (screen != 0) {
-        cUIScreen_playFrame(screen, 0, 0);
+        screen->playFrame(0, 0);
     }
     cOVStateManager_addPDATemplate();
-    cOVState_onCreateScreen(this);
+    cOVState::onCreateScreen();
 }
 #endif
 
@@ -50,8 +49,6 @@ void cOVState_ENTERLODGE::onCreateScreen()
 INCLUDE_ASM("fe/ovstateenterlodge", cOVState_ENTERLODGE_onGainFocus);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-extern "C" void cUIState_onGainFocus(void* self, void* a1);
 
 /**
  * Tags the Yes / No items with their choice ids, then runs the base focus handling.
@@ -62,19 +59,18 @@ extern "C" void cUIState_onGainFocus(void* self, void* a1);
  */
 void cOVState_ENTERLODGE::onGainFocus(cUIState* pPrevState)
 {
-    cUIThing* obj = (cUIThing*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("yes"));
+    cUIThing* obj = (cUIThing*)mpScreen->getObjectByHashName(GetHashValue32("yes"));
     if (((void*)obj) != 0) {
         obj->mMiscData = 0;
     }
-    obj = (cUIThing*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("no"));
+    obj = (cUIThing*)mpScreen->getObjectByHashName(GetHashValue32("no"));
     if (((void*)obj) != 0) {
         obj->mMiscData = 1;
     }
-    cUIState_onGainFocus(this, pPrevState);
+    cUIState::onGainFocus(pPrevState);
 }
 #endif
 
-extern "C" void* cOVState_onDestroyScreen(void*);
 
 //100%
 INCLUDE_ASM("fe/ovstateenterlodge", cOVState_ENTERLODGE_onDestroyScreen__FPv);
@@ -85,7 +81,7 @@ INCLUDE_ASM("fe/ovstateenterlodge", cOVState_ENTERLODGE_onDestroyScreen__FPv);
 void cOVState_ENTERLODGE::onDestroyScreen()
 {
     mRestoreCutSceneMode = 0;
-    cOVState_onDestroyScreen(this);
+    cOVState::onDestroyScreen();
 }
 #endif
 
@@ -118,8 +114,6 @@ int cOVState_ENTERLODGE::onWidgetMenu(cUIMenu* pMenu, unsigned int key, unsigned
 INCLUDE_ASM("fe/ovstateenterlodge", cOVState_ENTERLODGE_onWidgetEvent);
 #ifdef SKIP_ASM
 extern int cRealFE_mStartState;
-extern "C" void cGame_exit(void* game, int a);
-extern "C" void cUIStateStack_pop(void*, int);
 
 /**
  * Handles the Enter Lodge prompt: Yes leaves the race for the lodge, No or Triangle closes the prompt.
@@ -141,21 +135,21 @@ void cOVState_ENTERLODGE::onWidgetEvent(cUIThing* widget, unsigned int msg)
             switch (widget->mMiscData) {
             case 0:
                 {
-                    void* game = SSXApp->Game;
+                    cGame* game = SSXApp->Game;
                     cRealFE_mStartState = 39;
-                    cGame_exit(game, 0);
+                    game->exit(0);
                 }
                 break;
             case 1:
                 mRemovePDA = 1;
-                cUIStateStack_pop(&mpEngine->mStateStack, 1);
+                mpEngine->mStateStack.pop(1);
                 break;
             }
             break;
         case cUIState::kONPREV:
             mRemovePDA = 1;
             ((SSXApp->Game)->mCurrentState)->mOverlayDone = 1;
-            cUIStateStack_pop(&mpEngine->mStateStack, 1);
+            mpEngine->mStateStack.pop(1);
             break;
         }
     }
@@ -166,22 +160,19 @@ void cOVState_ENTERLODGE::onWidgetEvent(cUIThing* widget, unsigned int msg)
 INCLUDE_ASM("fe/ovstateenterlodge", cOVState_BIGCHALLENGE_START_onCreateScreen);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
-extern "C" void cUIScreen_playFrame(void* screen, int a1, int a2);
-extern "C" void cOVState_onCreateScreen(void* self);
 
 /**
  * Builds the Big Challenge offer screen ("63bc_start") and runs the base overlay set-up.
  */
 void cOVState_BIGCHALLENGE_START::onCreateScreen()
 {
-    void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("63bc_start"), 0);
-    mpScreen = (cUIScreen*)screen;
+    cUIEngine* engine = mpEngine;
+    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("63bc_start"), 0);
+    mpScreen = screen;
     if (screen != 0) {
-        cUIScreen_playFrame(screen, 0, 0);
+        screen->playFrame(0, 0);
     }
-    cOVState_onCreateScreen(this);
+    cOVState::onCreateScreen();
 }
 #endif
 
@@ -189,14 +180,6 @@ void cOVState_BIGCHALLENGE_START::onCreateScreen()
 INCLUDE_ASM("fe/ovstateenterlodge", cOVState_BIGCHALLENGE_START_onGainTransition);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-extern "C" void* cBEMissionInterface_getMissionName(void* iface, int id);
-extern "C" void* cBEMissionInterface_getMissionLongDesc(void* iface, int id);
-extern "C" void cUIText_setUnicodeString(void* text, void* str);
-extern "C" void cUIText_setUnicodeStringWrap(void* text, void* str);
 
 /**
  * On the first call, fills in the offered Big Challenge's name and long description.
@@ -210,14 +193,14 @@ extern "C" void cUIText_setUnicodeStringWrap(void* text, void* str);
 bool cOVState_BIGCHALLENGE_START::onGainTransition(int gained)
 {
     if (gained) {
-        void* iface = cBE_getInterface_Fv(cBE_getBE(), 10);
-        void* obj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("chalname"));
+        cBEMissionInterface* iface = (cBEMissionInterface*)cBE::getBE()->getInterface(10);
+        cUIText* obj = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("chalname"));
         if (obj) {
-            cUIText_setUnicodeString(obj, cBEMissionInterface_getMissionName(iface, mMissionId));
+            obj->setUnicodeString(iface->getMissionName(mMissionId));
         }
-        obj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("ObjText"));
+        obj = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("ObjText"));
         if (obj) {
-            cUIText_setUnicodeStringWrap(obj, cBEMissionInterface_getMissionLongDesc(iface, mMissionId));
+            obj->setUnicodeStringWrap(iface->getMissionLongDesc(mMissionId));
         }
     }
     return false;
@@ -252,7 +235,6 @@ void cOVState_BIGCHALLENGE_START::onWidgetCreate(cUIThing* item)
 INCLUDE_ASM("fe/ovstateenterlodge", cOVState_BIGCHALLENGE_START_getChallengeData);
 #ifdef SKIP_ASM
 extern void* cWScriptMan_TheWScriptMan;
-extern "C" int* tMissionMenuQueue_getNextEntry(void* list);
 
 /**
  * Picks the mission the Big Challenge start overlay offers: the next entry of the mission menu queue, or the local
@@ -263,7 +245,7 @@ extern "C" int* tMissionMenuQueue_getNextEntry(void* list);
  */
 void cOVState_BIGCHALLENGE_START::getChallengeData()
 {
-    int* queueEntry = tMissionMenuQueue_getNextEntry(&((cWScriptMan*)cWScriptMan_TheWScriptMan)->MissionMenuQueue);
+    int* queueEntry = (int*)((cWScriptMan*)cWScriptMan_TheWScriptMan)->MissionMenuQueue.getNextEntry();
     if (queueEntry != 0) {
         mMissionId = *queueEntry;
     } else {
@@ -292,11 +274,6 @@ int cOVState_BIGCHALLENGE_START::onWidgetMenu(cUIMenu* pMenu, unsigned int Event
 INCLUDE_ASM("fe/ovstateenterlodge", cOVState_BIGCHALLENGE_START_onWidgetEvent);
 #ifdef SKIP_ASM
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
-void cSSXAudio_SetBigChallengeStarting(void* self) __asm__("cSSXAudio_SetBigChallengeStarting__FPv");
-extern "C" void cWScriptMan_startLocalMission(void* self);
-extern "C" void cWScriptMan_cancelLocalMission(void* self);
-extern "C" void cWScriptMan_restartLocalMission(void* self);
-extern "C" int cWScriptMan_isLocalMissionActive(void* self);
 extern void* cWScriptMan_TheWScriptMan;
 extern int cOVStateManager_mStatus;
 extern int cPauseState_StackIdx;
@@ -329,20 +306,20 @@ void cOVState_BIGCHALLENGE_START::onWidgetEvent(cUIThing* item, unsigned int msg
     switch (msg) {
     case cUIState::kONNEXT:
         if (item->mMiscData == 0) {
-            if (cWScriptMan_isLocalMissionActive(cWScriptMan_TheWScriptMan) != 0) {
-                cWScriptMan_restartLocalMission(cWScriptMan_TheWScriptMan);
+            if (((cWScriptMan*)cWScriptMan_TheWScriptMan)->isLocalMissionActive() != 0) {
+                ((cWScriptMan*)cWScriptMan_TheWScriptMan)->restartLocalMission();
             } else {
                 ((cWScriptMan*)cWScriptMan_TheWScriptMan)->LocalMissionId = mMissionId;
-                cWScriptMan_startLocalMission(cWScriptMan_TheWScriptMan);
+                ((cWScriptMan*)cWScriptMan_TheWScriptMan)->startLocalMission();
             }
             cOVStateManager_mStatus = 3;
             cPauseState_Flags = cPauseState_FlagsTable[cPauseState_Stack[--cPauseState_StackIdx]];
-            cSSXAudio_SetBigChallengeStarting(cAudioInterface_bxAudio());
+            cAudioInterface_bxAudio()->SetBigChallengeStarting();
             break;
         }
     case cUIState::kONPREV:
         ((cWScriptMan*)cWScriptMan_TheWScriptMan)->LocalMissionId = mMissionId;
-        cWScriptMan_cancelLocalMission(cWScriptMan_TheWScriptMan);
+        ((cWScriptMan*)cWScriptMan_TheWScriptMan)->cancelLocalMission();
         cOVStateManager_mStatus = 3;
         cPauseState_Flags = cPauseState_FlagsTable[cPauseState_Stack[--cPauseState_StackIdx]];
         break;
@@ -354,9 +331,6 @@ void cOVState_BIGCHALLENGE_START::onWidgetEvent(cUIThing* item, unsigned int msg
 INCLUDE_ASM("fe/ovstateenterlodge", cOVState_BIGCHALLENGE_FAIL_onCreateScreen);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
-extern "C" void cUIScreen_playFrame(void* screen, int a1, int a2);
-extern "C" void cOVState_onCreateScreen(void* self);
 
 /**
  * Creates the Big Challenge failed overlay's screen ("90bc_fail") and starts its animation.
@@ -367,16 +341,16 @@ extern "C" void cOVState_onCreateScreen(void* self);
  */
 void cOVState_BIGCHALLENGE_FAIL::onCreateScreen()
 {
-    void* engine;
-    void* screen;
+    cUIEngine* engine;
+    cUIScreen* screen;
     mHashName = GetHashValue32("90bc_fail");
-    engine = (void*)mpEngine;
-    screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("90bc_fail"), 0);
-    mpScreen = (cUIScreen*)screen;
+    engine = mpEngine;
+    screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("90bc_fail"), 0);
+    mpScreen = screen;
     if (screen != 0) {
-        cUIScreen_playFrame(screen, 0, 0);
+        screen->playFrame(0, 0);
     }
-    cOVState_onCreateScreen(this);
+    cOVState::onCreateScreen();
 }
 #endif
 
@@ -384,7 +358,6 @@ void cOVState_BIGCHALLENGE_FAIL::onCreateScreen()
 INCLUDE_ASM("fe/ovstateenterlodge", cOVState_BIGCHALLENGE_FAIL_getChallengeData);
 #ifdef SKIP_ASM
 extern void* cWScriptMan_TheWScriptMan;
-extern "C" int* tMissionMenuQueue_getNextEntry(void* list);
 
 /**
  * Takes the Big Challenge failed overlay's mission: the next entry of the mission menu queue.
@@ -395,7 +368,7 @@ extern "C" int* tMissionMenuQueue_getNextEntry(void* list);
  */
 void cOVState_BIGCHALLENGE_FAIL::getChallengeData()
 {
-    mMissionId = *tMissionMenuQueue_getNextEntry(&((cWScriptMan*)cWScriptMan_TheWScriptMan)->MissionMenuQueue);
+    mMissionId = *(int*)((cWScriptMan*)cWScriptMan_TheWScriptMan)->MissionMenuQueue.getNextEntry();
 }
 #endif
 
@@ -452,10 +425,7 @@ int cOVState_BIGCHALLENGE_FAIL::onWidgetMenu(cUIMenu* menu, unsigned int event, 
 INCLUDE_ASM("fe/ovstateenterlodge", cOVState_BIGCHALLENGE_FAIL_onWidgetEvent);
 #ifdef SKIP_ASM
 extern "C" void cOVStateManager_triggerOverlay(int id);
-// PORT: cUIStateStack_pop returns the last node; the unit declares it void.
-void* cUIStateStack_pop_r(void* self, int a1) __asm__("cUIStateStack_pop");
 struct cUIScreen;
-int cUIScreen_getFrameByLabel(cUIScreen* screen, int hash) __asm__("cUIScreen_getFrameByLabel__FP9cUIScreeni");
 
 /**
  * Handles the Big Challenge failed overlay's buttons: retry restarts the challenge, info opens overlay 29, and anything
@@ -484,10 +454,10 @@ void cOVState_BIGCHALLENGE_FAIL::onWidgetEvent(cUIThing* item, unsigned int msg)
         int choice = item->mMiscData;
         if (choice == 0) {
             ((cWScriptMan*)cWScriptMan_TheWScriptMan)->LocalMissionId = mMissionId;
-            cWScriptMan_restartLocalMission(cWScriptMan_TheWScriptMan);
-            cUIStateStack_pop_r(&mpEngine->mStateStack, 1);
+            ((cWScriptMan*)cWScriptMan_TheWScriptMan)->restartLocalMission();
+            mpEngine->mStateStack.pop(1);
             cPauseState_Flags = cPauseState_FlagsTable[cPauseState_Stack[--cPauseState_StackIdx]];
-            cSSXAudio_SetBigChallengeStarting(cAudioInterface_bxAudio());
+            cAudioInterface_bxAudio()->SetBigChallengeStarting();
             return;
         }
         if (choice == 2) {
@@ -497,17 +467,17 @@ void cOVState_BIGCHALLENGE_FAIL::onWidgetEvent(cUIThing* item, unsigned int msg)
         break;
     }
     case cUIState::kONPREV: {
-        int frame = cUIScreen_getFrameByLabel(mpScreen, GetHashValue32("TransitionOut"));
+        int frame = mpScreen->getFrameByLabel(GetHashValue32("TransitionOut"));
         if (frame != cUIScreen::kNoFrame) {
-            cUIScreen_playFrame(mpScreen, frame & 0xFFFF, 1);
+            mpScreen->playFrame(frame & 0xFFFF, 1);
         }
         break;
     }
     default:
         return;
     }
-    cWScriptMan_cancelLocalMission(cWScriptMan_TheWScriptMan);
-    cUIStateStack_pop_r(&mpEngine->mStateStack, 1);
+    ((cWScriptMan*)cWScriptMan_TheWScriptMan)->cancelLocalMission();
+    mpEngine->mStateStack.pop(1);
     cPauseState_Flags = cPauseState_FlagsTable[cPauseState_Stack[--cPauseState_StackIdx]];
 }
 #endif
@@ -519,28 +489,15 @@ int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 // PORT: bound with an int return by asm label; the unit declares it void
 int cUIText_setAsciiString_i(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
-extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-extern "C" void cUIScreen_playFrame(void* screen, int a1, int a2);
-extern "C" void cUIState_showObjSafe(void* self, char* name);
-extern "C" void cUIState_hideObjSafe(void* self, char* name);
 extern "C" int cBENewRaceInterface_getLocationName1(void* iface);
 extern "C" char* cBEScoreInterface_getCurrentHighScore(void* iface, int i);
-extern "C" char* cBEScoreInterface_getCurrentHighScoreCharacter(void* iface, int i);
-extern "C" char* cBEScoreInterface_getCurrentHighScoreName(void* iface, int i);
 extern "C" unsigned short* getPeakChallengeEventName(int kind);
 extern "C" char* formatMinutesSeconds(char* s);
-extern "C" void cOVState_onCreateScreen(void* self);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern "C" void cSSXAudio_MenuSound(void* p, int id);
 extern "C" void strcpy1(void* str, const unsigned short* src);
 extern "C" void strcpy3(void* str, const char* s);
 // PORT: sprintf1 is a varargs formatter (dst, fmt, ...)
 extern "C" void sprintf1_1F7958(void* dst, void* fmt, ...) __asm__("sprintf1");
-extern "C" void cUIText_setUnicodeString(void* text, void* str);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern int cOVStateManager_mMiscData;
 extern char str_pct_S_Jam[];
@@ -579,21 +536,21 @@ void cOVState_TOPTIMES::onCreateScreen()
     unsigned short wfmt[0x10];
     int full;
     mIsNextScreenPending = 0;
-    void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, ((char*)this), GetHashValue32("61toptimes"), 0);
-    mpScreen = (cUIScreen*)screen;
+    cUIEngine* engine = mpEngine;
+    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("61toptimes"), 0);
+    mpScreen = screen;
     if (screen != 0) {
-        cUIScreen_playFrame(screen, 0, 0);
+        screen->playFrame(0, 0);
     }
-    engine = (void*)mpEngine;
-    screen = cUIEngine_addScreenByHashName(engine, ((char*)this), GetHashValue32("OV_darkblue"), 0);
+    engine = mpEngine;
+    screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("OV_darkblue"), 0);
     if (screen != 0) {
-        cUIScreen_playFrame(screen, 0, 0);
+        screen->playFrame(0, 0);
     }
     full = 1;
-    cOVState_onCreateScreen(((char*)this));
-    void* race = cBE_getInterface_Fv(cBE_getBE(), 0);
-    void* stats = cBE_getInterface_Fv(cBE_getBE(), 8);
+    cOVState::onCreateScreen();
+    void* race = cBE::getBE()->getInterface(0);
+    cBEScoreInterface* stats = (cBEScoreInterface*)cBE::getBE()->getInterface(8);
     int ev = cBENewRaceInterface_newRace.cGameEvent;
     int mode = cBENewRaceInterface_newRace.cGameMode;
     switch (ev) {
@@ -626,48 +583,48 @@ void cOVState_TOPTIMES::onCreateScreen()
         break;
     }
     }
-    cUIText_setUnicodeString(cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("track_xxx")), wtext);
+    ((cUIText*)mpScreen->getObjectByHashName(GetHashValue32("track_xxx")))->setUnicodeString(wtext);
     int gameMode = cBENewRaceInterface_newRace.cGameMode;
     if (gameMode == kGAMEMODE_RACE || gameMode == kGAMEMODE_TIMECHALLENGE) {
-        cUIState_showObjSafe(((char*)this), "time");
-        cUIState_hideObjSafe(((char*)this), "points");
-        cUIState_showObjSafe(((char*)this), "top5record");
-        cUIState_hideObjSafe(((char*)this), "top5scores");
-        cUIState_showObjSafe(((char*)this), "helptext01");
-        cUIState_hideObjSafe(((char*)this), "helptext02");
+        showObjSafe("time");
+        hideObjSafe("points");
+        showObjSafe("top5record");
+        hideObjSafe("top5scores");
+        showObjSafe("helptext01");
+        hideObjSafe("helptext02");
     } else {
-        cUIState_hideObjSafe(((char*)this), "time");
-        cUIState_showObjSafe(((char*)this), "points");
-        cUIState_hideObjSafe(((char*)this), "top5record");
-        cUIState_showObjSafe(((char*)this), "top5scores");
-        cUIState_hideObjSafe(((char*)this), "helptext01");
-        cUIState_showObjSafe(((char*)this), "helptext02");
+        hideObjSafe("time");
+        showObjSafe("points");
+        hideObjSafe("top5record");
+        showObjSafe("top5scores");
+        hideObjSafe("helptext01");
+        showObjSafe("helptext02");
         full = 0;
     }
-    cUIState_showObjSafe(((char*)this), "ngca");
-    cUIState_showObjSafe(((char*)this), "xba");
-    cUIState_showObjSafe(((char*)this), "ps2x");
+    showObjSafe("ngca");
+    showObjSafe("xba");
+    showObjSafe("ps2x");
     if (cOVStateManager_mMiscData != 0) {
-        cUIState_hideObjSafe(((char*)this), "helptext01");
-        cUIState_hideObjSafe(((char*)this), "helptext02");
+        hideObjSafe("helptext01");
+        hideObjSafe("helptext02");
     }
     for (int i = 1; i < 6; i++) {
         sprintf(buf, "name0%d", i);
-        cUIText* nameText = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(buf));
-        cUIText_setAsciiString_i(nameText, cBEScoreInterface_getCurrentHighScoreName(stats, i - 1));
+        cUIText* nameText = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32(buf));
+        cUIText_setAsciiString_i(nameText, (char*)stats->getCurrentHighScoreName(i - 1));
         sprintf(buf, "with0%d", i);
-        cUIText* withText = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(buf));
-        cUIText_setAsciiString_i(withText, cBEScoreInterface_getCurrentHighScoreCharacter(stats, i - 1));
+        cUIText* withText = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32(buf));
+        cUIText_setAsciiString_i(withText, (char*)stats->getCurrentHighScoreCharacter(i - 1));
         sprintf(buf, "time0%d", i);
-        cUIText* timeText = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(buf));
+        cUIText* timeText = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32(buf));
         if (full == true) {
             sprintf(line, formatMinutesSeconds(cBEScoreInterface_getCurrentHighScore(stats, i - 1)));
         } else {
             sprintf(line, "%d", cBEScoreInterface_getCurrentHighScore(stats, i - 1));
         }
-        cUIText_setAsciiString_i(timeText, line);
+        timeText->setAsciiString(line);
     }
-    cSSXAudio_MenuSound(cAudioInterface_bxAudio(), 0xE);
+    cAudioInterface_bxAudio()->MenuSound(0xE);
 }
 #endif
 
@@ -710,11 +667,6 @@ void cOVState_TOPTIMES::onWidgetCreate(cUIThing* pWidget)
 //100%
 INCLUDE_ASM("fe/ovstateenterlodge", cOVState_TOPTIMES_onGainFocus);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void cUIState_onGainFocus(void* self, void* a1);
-extern "C" void cOVState_triggerTextFade(void* self, const char* name, const char* ext);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern char D_004A2440[];
 
@@ -722,13 +674,13 @@ static inline void LoadRider1F7F08(void* self, int n)
 {
     char name[32];
     sprintf(name, D_004A2440, n);
-    cOVState_triggerTextFade(self, name, "@TextPulseWhiteOrange");
+    ((cOVState*)self)->triggerTextFade(name, "@TextPulseWhiteOrange");
     sprintf(name, "name0%d", n);
-    cOVState_triggerTextFade(self, name, "@TextPulseWhiteOrange");
+    ((cOVState*)self)->triggerTextFade(name, "@TextPulseWhiteOrange");
     sprintf(name, "with0%d", n);
-    cOVState_triggerTextFade(self, name, "@TextPulseWhiteOrange");
+    ((cOVState*)self)->triggerTextFade(name, "@TextPulseWhiteOrange");
     sprintf(name, "time0%d", n);
-    cOVState_triggerTextFade(self, name, "@TextPulseWhiteOrange");
+    ((cOVState*)self)->triggerTextFade(name, "@TextPulseWhiteOrange");
 }
 
 /**
@@ -742,9 +694,9 @@ static inline void LoadRider1F7F08(void* self, int n)
  */
 void cOVState_TOPTIMES::onGainFocus(cUIState* pPrevState)
 {
-    cUIState_onGainFocus(this, pPrevState);
-    cBEScoreInterface* prof = (cBEScoreInterface*)((char*)cBE_getInterface_Fv(cBE_getBE(), 8));
-    cBE_getInterface_Fv(cBE_getBE(), 0);
+    cUIState::onGainFocus(pPrevState);
+    cBEScoreInterface* prof = (cBEScoreInterface*)((char*)cBE::getBE()->getInterface(8));
+    cBE::getBE()->getInterface(0);
     int id = prof->mNewTrackHighScoreIndex[0];
     if (id >= 0) {
         LoadRider1F7F08(this, id + 1);

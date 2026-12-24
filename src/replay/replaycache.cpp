@@ -23,6 +23,7 @@
 #include "placementnew.h"
 #include "util/cfm_sav.h"
 #include "worldpainter/regiontypes.h"
+#include "be/be.h"
 
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align).
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
@@ -150,7 +151,6 @@ void cReplay::freeOneReplayFrame()
 INCLUDE_ASM("replay/replaycache", cReplay_freeReplayFrame);
 #ifdef SKIP_ASM
 extern "C" void cReplayFrameList_remFrame(cReplayFrameList* list, void* node);
-extern "C" void cReplayFrame_clearFrame(void* node);
 extern "C" void cReplayFrameList_addFrame(cReplayFrameList* list, void* node);
 
 /**
@@ -162,7 +162,7 @@ extern "C" void cReplayFrameList_addFrame(cReplayFrameList* list, void* node);
 void cReplay::freeReplayFrame(void* node)
 {
     cReplayFrameList_remFrame(&FrameList, node);
-    cReplayFrame_clearFrame(node);
+    ((cReplayFrame*)node)->clearFrame();
     cReplayFrameList_addFrame(&FreeFrameList, node);
 }
 #endif
@@ -207,7 +207,6 @@ int cReplay::isPauseAI()
 //100%
 INCLUDE_ASM("replay/replaycache", cReplay_rewind);
 #ifdef SKIP_ASM
-extern "C" int cReplayCache_moveTo(void* stream, unsigned int pos);
 
 /**
  * Moves playback to the start of @p frame, or of the oldest recorded frame when it is null.
@@ -229,7 +228,7 @@ void cReplay::rewind(void* frame)
     PlaybackTick = PlaybackFrame->FrameStartTick;
     for (i = 0; i < 2; i++) {
         if (InputCache[i] != 0) {
-            cReplayCache_moveTo(InputCache[i], PlaybackTick);
+            InputCache[i]->moveTo(PlaybackTick);
         }
     }
     PC_HOOK(replay_caches_move, this); // PC: the online humans' own caches too (pc/net/race.cpp)
@@ -239,7 +238,6 @@ void cReplay::rewind(void* frame)
 //100%
 INCLUDE_ASM("replay/replaycache", cReplay_lastFrame);
 #ifdef SKIP_ASM
-extern "C" int cReplayCache_moveTo(void* stream, unsigned int pos);
 
 
 /**
@@ -256,7 +254,7 @@ void cReplay::lastFrame()
     PlaybackTick = frame->FrameStartTick;
     for (i = 0; i < 2; i++) {
         if (InputCache[i] != 0) {
-            cReplayCache_moveTo(InputCache[i], PlaybackTick);
+            InputCache[i]->moveTo(PlaybackTick);
         }
     }
     PC_HOOK(replay_caches_move, this); // PC: the online humans' own caches too (pc/net/race.cpp)
@@ -266,9 +264,6 @@ void cReplay::lastFrame()
 //100%
 INCLUDE_ASM("replay/replaycache", cReplay_stepFrame);
 #ifdef SKIP_ASM
-extern "C" void cReplay_restoreReplayFrame(void* self, void* frame);
-extern "C" void cChaseCameraController_switchCamera_Chapter(void* self);
-extern "C" void cGameViewMan_updateAll(void* list);
 
 
 /**
@@ -296,11 +291,11 @@ void cReplay::stepFrame(int reset)
         PlaybackTick = PlaybackFrame->FrameStartTick;
         for (i = 0; i < 2; i++) {
             if (InputCache[i] != 0) {
-                cReplayCache_moveTo(InputCache[i], PlaybackTick);
+                InputCache[i]->moveTo(PlaybackTick);
             }
         }
         PC_HOOK(replay_caches_move, this); // PC: the online humans' own caches too (pc/net/race.cpp)
-        cReplay_restoreReplayFrame((this), PlaybackFrame);
+        restoreReplayFrame(PlaybackFrame);
         return;
     }
     if (PlaybackTick >= EndRecordTick) {
@@ -309,9 +304,9 @@ void cReplay::stepFrame(int reset)
             stepFrame(1);
             cGameViewMan* views = SSXApp->Game->ViewMan;
             cChaseCameraController* controller = views->PlayerCamera[0]->ChaseController;
-            cChaseCameraController_switchCamera_Chapter(controller);
+            controller->switchCamera_Chapter();
             controller->snapCurrent();
-            cGameViewMan_updateAll(views);
+            views->updateAll();
         } else {
             PlaybackTick = EndRecordTick;
             setReplayState(3);
@@ -453,8 +448,6 @@ void cReplay::startInstantReplay()
 //100%
 INCLUDE_ASM("replay/replaycache", cReplay_stopInstantReplay);
 #ifdef SKIP_ASM
-extern "C" void cReplay_stopReplay(void* self);
-extern "C" void cRiderMetrix_resetHUDfx(void* p);
 
 /**
  * Stops a playing instant replay: stopReplay, then resets the HUD effects of player 0's rider metrix
@@ -463,8 +456,8 @@ extern "C" void cRiderMetrix_resetHUDfx(void* p);
 void cReplay::stopInstantReplay()
 {
     if (InstantReplay != 0) {
-        cReplay_stopReplay(this);
-        cRiderMetrix_resetHUDfx(SSXApp->Game->AI->Players[0]->mMetrix);
+        stopReplay();
+        SSXApp->Game->AI->Players[0]->mMetrix->resetHUDfx();
     }
 }
 #endif
@@ -472,7 +465,6 @@ void cReplay::stopInstantReplay()
 //100%
 INCLUDE_ASM("replay/replaycache", cReplay_startAutoReplay);
 #ifdef SKIP_ASM
-void cReplay_setReplayState_cpp(void* self, int arg) __asm__("cReplay_setReplayState__FPvi");
 
 /**
  * Switches to kStartAutoReplay unless an automatic replay is already on or the state is already kStartAutoReplay.
@@ -480,12 +472,11 @@ void cReplay_setReplayState_cpp(void* self, int arg) __asm__("cReplay_setReplayS
 void cReplay::startAutoReplay()
 {
     if (AutoReplay == 0 && *(int*)this != kStartAutoReplay) {
-        cReplay_setReplayState_cpp(this, kStartAutoReplay);
+        setReplayState(kStartAutoReplay);
     }
 }
 #endif
 
-extern "C" void cReplay_stopReplay(void* self);
 
 //100%
 INCLUDE_ASM("replay/replaycache", cReplay_stopAutoReplay__FPv);
@@ -500,7 +491,7 @@ INCLUDE_ASM("replay/replaycache", cReplay_stopAutoReplay__FPv);
 void cReplay::stopAutoReplay()
 {
     if (AutoReplay != 0) {
-        cReplay_stopReplay(this);
+        stopReplay();
     }
     setReplayState(13);
 }
@@ -857,7 +848,6 @@ cReplayFrame* cReplay::compareHighlights(int i, cReplayFrame* best, int positive
 INCLUDE_ASM("replay/replaycache", cReplay_endMarkHighlight);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void cReplayHighlight_cancel(void* p);
 
 // Whether a highlight slot is marking a frame.
 static inline bool highlightIsMarking(cReplayHighlight* highlight)
@@ -896,7 +886,7 @@ void cReplay::endMarkHighlight(int playerId, const tRiderStats* stats, int posit
                 n->FrameType.Highlights &= ~(1 << playerId);
             }
         } else {
-            cReplayHighlight_cancel(&self->Highlight[playerId]);
+            self->Highlight[playerId].cancel();
         }
         self->Highlight[playerId].end();
     }
@@ -906,7 +896,6 @@ void cReplay::endMarkHighlight(int playerId, const tRiderStats* stats, int posit
 //100%
 INCLUDE_ASM("replay/replaycache", cReplay_cancelMarkHighlight);
 #ifdef SKIP_ASM
-extern "C" void cReplayHighlight_cancel(void* p);
 
 
 struct sRcSlots {
@@ -923,7 +912,7 @@ struct sRcSlots {
 void cReplay::cancelMarkHighlight(int i)
 {
     if (State == 0) {
-        cReplayHighlight_cancel(&((&Highlight[0]))[i]);
+        ((&Highlight[0]))[i].cancel();
     }
 }
 #endif
@@ -938,7 +927,7 @@ void cReplay::cancelMarkHighlights()
 {
     if (State == 0) {
         for (int i = 0; i < 2; i++) {
-            cReplayHighlight_cancel(&((&Highlight[0]))[i]);
+            ((&Highlight[0]))[i].cancel();
         }
     }
 }
@@ -990,11 +979,10 @@ INCLUDE_ASM("replay/replaycache", cReplay_purgeSave__FPv);
  */
 void* cReplay::purgeSave()
 {
-    return ((cReplay*)this)->purgeSaveSpace();
+    return this->purgeSaveSpace();
 }
 #endif
 
-extern "C" void cReplay_reset(void* self);
 
 //100%
 INCLUDE_ASM("replay/replaycache", cReplay_initLoad__FPv);
@@ -1006,7 +994,7 @@ INCLUDE_ASM("replay/replaycache", cReplay_initLoad__FPv);
  */
 void cReplay::initLoad()
 {
-    cReplay_reset(this);
+    reset();
 }
 #endif
 
@@ -1186,7 +1174,6 @@ done:
 INCLUDE_ASM("replay/replaycache", cReplay_writeHeaderStart);
 #ifdef SKIP_ASM
 extern "C" int cReplay_writeFrameCount(cReplay* self);
-extern "C" void cAI_getPodiumActorList(void* self, int* dst);
 
 
 /**
@@ -1208,7 +1195,7 @@ void cReplay::writeHeaderStart()
     int mode = app->Game->AI->NumberOfPlayersAllocated;
     hdr->Version = 0xABCD0002;
     hdr->Players = mode;
-    cAI_getPodiumActorList(app->Game->AI, hdr->PodiumActorList);
+    app->Game->AI->getPodiumActorList(hdr->PodiumActorList);
     WriteSrc = 0;
     WriteSrcSize = 0;
     WriteState = WriteState + 1;
@@ -1424,8 +1411,6 @@ void cReplay::writeInput()
 INCLUDE_ASM("replay/replaycache", cReplay_writePadStart);
 #ifdef SKIP_ASM
 extern "C" void MEM_fill(void* dst, int c, int n);
-extern "C" void* cBE_getBE();
-extern "C" int cBE_getDataSize(void* be);
 
 /**
  * Starts the padding: clears WriteTmp and sets WriteRemaining so the save fills 0x7FFF8 bytes (minus the BE data size
@@ -1434,7 +1419,7 @@ extern "C" int cBE_getDataSize(void* be);
 void cReplay::writePadStart()
 {
     MEM_fill(WriteTmp, 0, 51200);
-    int used = cBE_getDataSize(cBE_getBE()) + WriteSaveSize;
+    int used = cBE::getBE()->getDataSize() + WriteSaveSize;
     WriteRemaining = 0x7FFF8 - used;
     WriteState += 1;
 }
@@ -1494,8 +1479,6 @@ void cReplay::writeCheckSum()
 //100%
 INCLUDE_ASM("replay/replaycache", cReplay_load);
 #ifdef SKIP_ASM
-extern "C" int cReplayCache_load(void* self, char** pp);
-extern "C" int cReplayFrame_loadFrame(void* self, char** pp);
 extern "C" void cReplayFrameList_addFrame(cReplayFrameList* list, void* node);
 
 
@@ -1528,13 +1511,13 @@ bool cReplay::load(char* buf)
         FrameList.reset();
         *pp = (char*)&data[1];
         for (int i = 0; i < data->NumSaveFrames; i++) {
-            void* node = allocReplayFrame();
-            cReplayFrame_loadFrame(node, pp);
+            cReplayFrame* node = (cReplayFrame*)allocReplayFrame();
+            node->loadFrame(pp);
             cReplayFrameList_addFrame(&FrameList, node);
         }
         for (int i = 0; i < data->Players; i++) {
             if (InputCache[i] != 0) {
-                cReplayCache_load(InputCache[i], pp);
+                InputCache[i]->load(pp);
             }
         }
         State = 8;
@@ -2308,7 +2291,7 @@ int cInSeq::ReadyPlayer(void* src)
     if (mpScriptUnused != 0) {
         mpScriptUnused->pPrev = 0;
     }
-    cScriptPlayerMain_Init(((char*)&n->script), src, this, n->index);
+    n->script.Init((tInSeqScriptHeader*)src, (char*)this, n->index);
     n->pNext = mpScriptUsed;
     if (mpScriptUsed != 0) {
         mpScriptUsed->pPrev = n;
@@ -2390,7 +2373,7 @@ extern "C" void cScriptPlayerMain_Preview(cScriptPlayerMain* self, int flag);
  */
 void cInSeq::Preview(int playerID, cInSeqComm* pPreviewCommInterface)
 {
-    ((cScriptPlayerMain*)cInSeq_GetPlayer(this, playerID))->Preview(pPreviewCommInterface);
+    ((cScriptPlayerMain*)GetPlayer(playerID))->Preview(pPreviewCommInterface);
 }
 #endif
 
@@ -2446,7 +2429,7 @@ extern "C" void cScriptPlayerMain_Stop(cScriptPlayerMain* p);
  */
 void cInSeq::Stop(int playerID)
 {
-    ((cScriptPlayerMain*)cInSeq_GetPlayer(this, playerID))->Stop();
+    ((cScriptPlayerMain*)GetPlayer(playerID))->Stop();
 }
 #endif
 
@@ -2476,7 +2459,7 @@ extern "C" void cScriptPlayerMain_Pause(cScriptPlayerMain* self);
  */
 void cInSeq::Pause(int playerID)
 {
-    ((cScriptPlayerMain*)cInSeq_GetPlayer(this, playerID))->Pause();
+    ((cScriptPlayerMain*)GetPlayer(playerID))->Pause();
 }
 #endif
 //100%
@@ -2505,7 +2488,7 @@ extern "C" void cScriptPlayerMain_Resume(cScriptPlayerMain* self);
  */
 void cInSeq::Resume(int playerID)
 {
-    ((cScriptPlayerMain*)cInSeq_GetPlayer(this, playerID))->Resume();
+    ((cScriptPlayerMain*)GetPlayer(playerID))->Resume();
 }
 #endif
 //100%
@@ -2554,7 +2537,7 @@ extern "C" int cScriptPlayerMain_GetProjectID(tInSeqScriptHeader* scriptHeader);
  * @return its projectID
  */
 int cInSeq::GetScriptDataProjectID(tInSeqScriptHeader* scriptData) {
-    return cScriptPlayerMain_GetProjectID(scriptData);
+    return cScriptPlayerMain::GetProjectID_impl(scriptData);
 }
 #endif
 //100%
@@ -2570,7 +2553,7 @@ extern "C" int cScriptPlayerMain_GetDataSize(tInSeqScriptHeader* scriptHeader);
  * @return its size in bytes
  */
 int cInSeq::GetScriptDataSize(tInSeqScriptHeader* scriptData) {
-    return cScriptPlayerMain_GetDataSize(scriptData);
+    return cScriptPlayerMain::GetDataSize_impl(scriptData);
 }
 #endif
 //100%
@@ -2586,7 +2569,7 @@ extern "C" unsigned char cScriptPlayerMain_GetNumEntities(tInSeqScriptHeader* sc
  * @return its numEntities
  */
 unsigned char cInSeq::GetScriptDataNumEntities(tInSeqScriptHeader* scriptData) {
-    return cScriptPlayerMain_GetNumEntities(scriptData);
+    return cScriptPlayerMain::GetNumEntities_impl(scriptData);
 }
 #endif
 //100%
@@ -2607,7 +2590,7 @@ extern "C" char* cScriptPlayerMain_GetEntityScriptData(char* scriptData, int cou
  */
 extern "C" int cInSeq_GetScriptDataNumEntityVariations(char* scriptData, int entityIndex) {
     char* entityBlock = cScriptPlayerMain_GetEntityScriptData(scriptData, entityIndex);
-    return cScriptPlayerEntity_GetNumVariations1((tInSeqScriptEntityBlockHeader*)entityBlock);
+    return cScriptPlayerEntity::GetNumVariations1_impl((tInSeqScriptEntityBlockHeader*)entityBlock);
 }
 #endif
 
@@ -2670,7 +2653,7 @@ bool cScriptPlayerChannelBlock::Play(const char* pScriptData, cScriptPlayerEntit
     mpHeader = header;
     if (header->numKeys != 0) {
         cInSeq* heap = pOwner->mpOwner->mpManager;
-        mpBlockArray = (tBlockEntry*)cScriptHeap_AllocMem(&heap->mHeap, header->numTracks * 0x1C);
+        mpBlockArray = (tBlockEntry*)heap->mHeap.AllocMem(header->numTracks * 0x1C);
         mNextKeyIndex = 0;
         tInSeqBlockChannelHeader* base = mpHeader;
         mpNextKey = (tInSeqBlockChannelKey*)&base->keyStart;
@@ -2922,7 +2905,7 @@ bool cScriptPlayerChannelEvent::Play(const char* pScriptData, cScriptPlayerEntit
     mpHeader = header;
     if (header->numKeys != 0) {
         cInSeq* heap = pOwner->mpOwner->mpManager;
-        mpEventArray = (tEventEntry*)cScriptHeap_AllocMem(&heap->mHeap, header->maxSimultaneousEvents * 8);
+        mpEventArray = (tEventEntry*)heap->mHeap.AllocMem(header->maxSimultaneousEvents * 8);
         mNextKeyIndex = 0;
         tInSeqEventChannelHeader* base = mpHeader;
         mpNextKey = (tInSeqEventChannelKey*)&base->keyStart;
@@ -3126,7 +3109,7 @@ bool cScriptPlayerChannelObject::Play(const char* pScriptData, cScriptPlayerEnti
     mpHeader = header;
     if (header->numKeys != 0) {
         cInSeq* heap = pOwner->mpOwner->mpManager;
-        mpObjectArray = (tObjectEntry*)cScriptHeap_AllocMem(&heap->mHeap, header->numTracks * 36);
+        mpObjectArray = (tObjectEntry*)heap->mHeap.AllocMem(header->numTracks * 36);
         for (int i = 0; i < mpHeader->numTracks; i++) {
         }
         mNextKeyIndex = 0;
@@ -3483,7 +3466,7 @@ int cScriptPlayerEntity::SetupPlay()
     if (mpSystemHeader->numChannels) {
         cScriptHeap* heap = &mpOwner->mpManager->mHeap;
         mpChannelPlayers =
-            (cScriptPlayerChannel**)cScriptHeap_AllocMem(heap, mpSystemHeader->numChannels * 4);
+            (cScriptPlayerChannel**)heap->AllocMem(mpSystemHeader->numChannels * 4);
         // ORIGINAL-PTR: the channel records follow the variation header (headerSize bytes) and are dataSize bytes long
         char* channelData = (char*)(mpSystemHeader) + mpSystemHeader->headerSize;
         for (int i = 0; i < mpSystemHeader->numChannels; i++) {
@@ -4060,7 +4043,7 @@ INCLUDE_ASM("replay/replaycache", _$_17cScriptPlayerMain);
  */
 cScriptPlayerMain::~cScriptPlayerMain()
 {
-    ((cScriptPlayerMain*)this)->DeInit();
+    this->DeInit();
 }
 #endif
 
@@ -4233,7 +4216,6 @@ void cScriptPlayerMain::SetLoop(int loopScript)
 //100%
 INCLUDE_ASM("replay/replaycache", cScriptPlayerMain_Preview);
 #ifdef SKIP_ASM
-extern "C" void cScriptPlayerMain_Play1_v(void*, int) __asm__("cScriptPlayerMain_Play1");
 
 /**
  * Runs the whole script at once through a preview comm interface, then restores the player's speed and loop
@@ -4251,7 +4233,7 @@ void cScriptPlayerMain::Preview(cInSeqComm* pPreviewCommInterface)
     mpPreviewCommInterface = pPreviewCommInterface;
     mPlaySpeed = 1.0f;
     int savedIdx = mLoopScript;
-    cScriptPlayerMain_Play1_v(((char*)this), 0);
+    Play1(0);
     while (mPlayState != 0) {
         mPlaySpeed = 1.0f;
         UpdateFrame();
@@ -4390,14 +4372,14 @@ void cScriptPlayerMain::UpdateFrame()
             target = target % len;
         float ft = (float)target;
         if (self->mPlayState == keScriptPlayState_PlayPending)
-            cScriptPlayerMain_DoUpdateFrame(self);
+            self->DoUpdateFrame();
         if (ft != self->mCurrFrame)
         {
             if (ft < self->mCurrFrame)
             {
                 self->Stop();
                 self->Play();
-                cScriptPlayerMain_DoUpdateFrame(self);
+                self->DoUpdateFrame();
             }
             float one = 1.0f;
             float pos = self->mCurrFrame;
@@ -4406,11 +4388,11 @@ void cScriptPlayerMain::UpdateFrame()
             if (frac < one)
             {
                 self->mPlaySpeed = frac;
-                cScriptPlayerMain_DoUpdateFrame(self);
+                self->DoUpdateFrame();
             }
             self->mPlaySpeed = one;
             while (self->mPlayState != 0 && self->mCurrFrame < ft)
-                cScriptPlayerMain_DoUpdateFrame(self);
+                self->DoUpdateFrame();
             self->mPlaySpeed = speed;
         }
         if (self->mPlayState != 0)
@@ -4427,7 +4409,7 @@ void cScriptPlayerMain::UpdateFrame()
         {
             do
             {
-                cScriptPlayerMain_DoUpdateFrame(self);
+                self->DoUpdateFrame();
                 steps--;
                 if (self->mPlayState == 0)
                     goto skip;
@@ -4440,7 +4422,7 @@ void cScriptPlayerMain::UpdateFrame()
         need = 0;
     }
     if (need)
-        cScriptPlayerMain_DoUpdateFrame(self);
+        self->DoUpdateFrame();
 }
 #endif
 
@@ -4654,12 +4636,6 @@ INCLUDE_ASM("replay/replaycache", cScriptPlayerMain_DoUpdateFrame);
 // From peak3project's fork (github.com/peak3project/ssx3).
 // Advances playback by one step: plays tracks up to the new time, handles looping and stop/finish events.
 // Like cScriptPlayerMain_DoUpdate, it collects the tracks' "changed" results; this build never reads them.
-extern "C" void cScriptPlayerEntity_SetupPlay_4DE0(void* p) __asm__("cScriptPlayerEntity_SetupPlay");
-extern "C" int cScriptPlayerEntity_ExecutePlay_4DE0(void* p) __asm__("cScriptPlayerEntity_ExecutePlay");
-extern "C" int cScriptPlayerEntity_Restart_4DE0(void* p) __asm__("cScriptPlayerEntity_Restart");
-extern "C" int cScriptPlayerMain_DoUpdate_4DE0(void* self, float a, float b, float c) __asm__("cScriptPlayerMain_DoUpdate");
-extern "C" int cScriptPlayerMain_GetScriptLength_4DE0(void* self) __asm__("cScriptPlayerMain_GetScriptLength");
-extern "C" void cScriptPlayerMain_Stop_4DE0(void* p) __asm__("cScriptPlayerMain_Stop");
 
 
 
@@ -4690,11 +4666,11 @@ void cScriptPlayerMain::DoUpdateFrame()
         return;
     }
     int changed = 0;
-    float scriptLength = (float)cScriptPlayerMain_GetScriptLength_4DE0(this);
+    float scriptLength = (float)GetScriptLength();
     int hit = 0;
     float rem = 0.0f;
     if (mPlayState == keScriptPlayState_PlayEnding && scriptLength <= mCurrFrame) {
-        cScriptPlayerMain_Stop_4DE0(this);
+        Stop();
         return;
     }
     if ((unsigned)(mPlayState - 3) < 2) {
@@ -4712,7 +4688,7 @@ void cScriptPlayerMain::DoUpdateFrame()
             rem = fullStep - step;
         }
         mEntityUpdateInProgress = 1;
-        changed = cScriptPlayerMain_DoUpdate_4DE0(this, lim, currFrame, step);
+        changed = DoUpdate(lim, currFrame, step);
         mEntityUpdateInProgress = 0;
     } else {
         if (scriptLength == 0.0f) {
@@ -4720,11 +4696,11 @@ void cScriptPlayerMain::DoUpdateFrame()
         }
         mEntityUpdateInProgress = 1;
         for (int i = 0; i < mpSystemHeader->numEntities; i++) {
-            cScriptPlayerEntity_SetupPlay_4DE0(&mpEntityPlayers[i]);
+            mpEntityPlayers[i].SetupPlay();
         }
         for (int i = 0; i < mpSystemHeader->numEntities; i++) {
             int anyChanged = 0;
-            if (cScriptPlayerEntity_ExecutePlay_4DE0(&mpEntityPlayers[i]) != 0 || changed != 0) {
+            if (mpEntityPlayers[i].ExecutePlay() != 0 || changed != 0) {
                 anyChanged = 1;
             }
             changed = anyChanged;
@@ -4736,14 +4712,14 @@ void cScriptPlayerMain::DoUpdateFrame()
         }
     }
     if (mDoStopInEntityUpdate != 0 || mPlayState == keScriptPlayState_PlayEnding) {
-        cScriptPlayerMain_Stop_4DE0(this);
+        Stop();
         return;
     }
     if (hit != 0 && mLoopScript != 0) {
         int changed2 = 0;
         for (int i = 0; i < mpSystemHeader->numEntities; i++) {
             int anyChanged = 0;
-            if (cScriptPlayerEntity_Restart_4DE0(&mpEntityPlayers[i]) != 0 || changed2 != 0) {
+            if (mpEntityPlayers[i].Restart() != 0 || changed2 != 0) {
                 anyChanged = 1;
             }
             changed2 = anyChanged;
@@ -4754,11 +4730,11 @@ void cScriptPlayerMain::DoUpdateFrame()
         }
         if (rem != 0.0f) {
             mEntityUpdateInProgress = 1;
-            changed2 = cScriptPlayerMain_DoUpdate_4DE0(this, mCurrFrame + rem, mCurrFrame, rem);
+            changed2 = DoUpdate(mCurrFrame + rem, mCurrFrame, rem);
             mEntityUpdateInProgress = 0;
         }
         if (mDoStopInEntityUpdate != 0) {
-            cScriptPlayerMain_Stop_4DE0(this);
+            Stop();
         }
     } else {
         if (scriptLength <= mCurrFrame + mPlaySpeed) {

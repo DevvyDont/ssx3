@@ -29,6 +29,9 @@
 #include "ai/ai.h"
 #include "ai/player.h"
 #include "util/locale.h"
+#include "be/be.h"
+#include "fe/ovstatebigchallenge.h"
+#include "wscript/wscriptman.h"
 #if !RETAIL_VTABLES
 // Host build: the overlay classes the factories construct by name (the PS2 build names only their vtables).
 #include "fe/messagecenter.h"
@@ -48,12 +51,9 @@
 INCLUDE_ASM("fe/ovtemplatedialog", cPDATemplate_onCreateScreen);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
-extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 // PORT: sprintf1 is a varargs formatter (dst, fmt, ...)
 extern "C" void sprintf1_v(void* dst, int fmt, ...) __asm__("sprintf1");
-extern "C" void cUIText_setUnicodeString(void* text, char* str);
 
 static inline int Loc_PDA(int hash)
 {
@@ -76,24 +76,24 @@ static inline int div_PDA(int a, int b)
 void cPDATemplate::onCreateScreen()
 {
     mHashName = 41;
-    void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("PDATemplate"), 0);
-    mpScreen = (cUIScreen*)screen;
+    cUIEngine* engine = mpEngine;
+    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("PDATemplate"), 0);
+    mpScreen = screen;
     if (screen != 0) {
-        cUIScreen_playFrame(screen, 0, 0);
+        screen->playFrame(0, 0);
     }
-    engine = (void*)mpEngine;
-    screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("bganim1"), 0);
+    engine = mpEngine;
+    screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("bganim1"), 0);
     if (screen != 0) {
-        cUIScreen_playFrame(screen, 0, 1);
+        screen->playFrame(0, 1);
     }
-    cUIText* text = (cUIText*)((char*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("temperature")));
+    cUIText* text = (cUIText*)((char*)mpScreen->getObjectByHashName(GetHashValue32("temperature")));
     if (((char*)text) != 0) {
         int fmt = Loc_PDA(text->mStringID);
         if (fmt != 0) {
             char buf[48];
             sprintf1_v(buf, fmt, -10 - div_PDA(SSXApp->Tick, 3600) % 15, 67);
-            cUIText_setUnicodeString(text, buf);
+            text->setUnicodeString((const unsigned short*)buf);
         }
     }
 }
@@ -131,11 +131,7 @@ extern "C" int cOVStateManager_getResultsOverlay(int currentGameEvent, int curre
 //100%
 INCLUDE_ASM("fe/ovtemplatedialog", cOVStateManager_gotoOverlay);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void cOVStateManager_triggerOverlay(int state);
-extern "C" void cReplay_startAutoReplay(void* p);
 extern int cOVStateManager_mStatus;
 extern int cOVStateManager_mShowPeakPassOverlay;
 extern int cOVStateManager_mMiscData;
@@ -164,7 +160,7 @@ extern "C" void cOVStateManager_gotoOverlay(int mode)
     int busy = replayMode != 0 && replayMode < 10;
     if (busy) return;
     int state = 0;
-    cBE_getInterface_Fv(cBE_getBE(), 0);
+    cBE::getBE()->getInterface(0);
     int type = *(int*)SSXApp->GameModeMan;
     int sub = cBENewRaceInterface_newRace.cGameMode;
     int team = cBENewRaceInterface_newRace.cGamePath;
@@ -192,14 +188,14 @@ extern "C" void cOVStateManager_gotoOverlay(int mode)
         break;
     case kGFSM_PostEvent:
         PC_HOOK(freeride_overlay, &sub, &kind); // PC: a standalone free ride's results (pc/tracks/freeride.cpp)
-        cBE_getInterface_Fv(SSXApp->BE, 7);
+        SSXApp->BE->getInterface(7);
         if (sub == kGAMEMODE_FREERIDE) {
             cOVStateManager_mStatus = sub;
             return;
         }
         cOVStateManager_mStatus = 0;
-        cBEScoreInterface* scoreIface = (cBEScoreInterface*)cBE_getInterface_Fv(cBE_getBE(), 8);
-        cBERewardInterface* rewardIface = (cBERewardInterface*)cBE_getInterface_Fv(cBE_getBE(), 13);
+        cBEScoreInterface* scoreIface = (cBEScoreInterface*)cBE::getBE()->getInterface(8);
+        cBERewardInterface* rewardIface = (cBERewardInterface*)cBE::getBE()->getInterface(13);
         int any = 0;
         if (scoreIface->mNewTrackHighScoreIndex[0] >= 0 || scoreIface->mNewTrackHighScoreIndex[1] >= 0) any = 1;
         if (any) {
@@ -220,7 +216,7 @@ extern "C" void cOVStateManager_gotoOverlay(int mode)
         PC_HOOK(career_rewards, kind, type, &state); // PC: an online career's event: this rider's awards (pc/ctm)
         int z = !isKind_A8F8(kind, 6) && !isKind_A8F8(kind, 7) && !isKind_A8F8(kind, 8) && !isKind_A8F8(kind, 9) &&
                 !isKind_A8F8(kind, 10) && !isKind_A8F8(kind, 11);
-        if (z) cReplay_startAutoReplay(SSXApp->Game->Replay);
+        if (z) SSXApp->Game->Replay->startAutoReplay();
         if (cBENetworkInterface_networkOpt.bIsNetworkGame != 0) cGameComm_mGameComm->mOverlayTimeout = 36000;
         break;
     }
@@ -246,9 +242,6 @@ extern "C" void* cOVState_SAVEOPTIONS_cOVState_SAVEOPTIONS(void* self, void* mgr
 extern "C" void* cOVState_MESSAGECENTER_cOVState_MESSAGECENTER(void* self, void* mgr, int type);
 extern "C" void* cOVState_PROFILE_cOVState_PROFILE(void* self, void* mgr, int type, int a3);
 extern "C" void* cOVState_AUTOSAVE_cOVState_AUTOSAVE(void* self, void* mgr, int type);
-extern "C" void cOVState_BIGCHALLENGE_START_getChallengeData(void* self);
-extern "C" void cOVState_BIGCHALLENGE_FAIL_getChallengeData(void* self);
-extern "C" void cUITemplate_MAP_init(void* self);
 struct sDlgSlot_AB50 {
     int v[2];
     sDlgSlot_AB50() {}
@@ -626,7 +619,7 @@ extern "C" void cOVStateManager_triggerOverlay(int type)
         overlay->mDoneTransition = 0;
         overlay->mAllowPauseMenu = false;
         overlay->mRemovePDA = 0;
-        cOVState_BIGCHALLENGE_START_getChallengeData(overlay);
+        ((cOVState_BIGCHALLENGE_START*)overlay)->getChallengeData();
         result = overlay;
     }
     if (type == kOVSTATE_BIGCHALLENGE_FAIL) {
@@ -638,7 +631,7 @@ extern "C" void cOVStateManager_triggerOverlay(int type)
         overlay->mDoneTransition = 0;
         overlay->mAllowPauseMenu = false;
         overlay->mRemovePDA = 0;
-        cOVState_BIGCHALLENGE_FAIL_getChallengeData(overlay);
+        ((cOVState_BIGCHALLENGE_FAIL*)overlay)->getChallengeData();
         result = overlay;
     }
     if (type == kOVSTATE_ENTERLODGE) {
@@ -673,7 +666,7 @@ extern "C" void cOVStateManager_triggerOverlay(int type)
         overlay->mDoneTransition = 0;
         overlay->mAllowPauseMenu = false;
         overlay->mRemovePDA = 0;
-        cUITemplate_MAP_init(&overlay->mMap);
+        overlay->mMap.init();
         result = overlay;
     }
     if (type == kOVSTATE_MESSAGECENTER) {
@@ -830,16 +823,12 @@ INCLUDE_ASM("fe/ovtemplatedialog", cOVStateManager_triggerPopup);
 // PORT: cMemMan_alloc bound as operator new so gcc treats it as malloc-like.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* cUIStateStack_getCurrentState(void* stack);
 extern "C" void* cUIState_cUIState(void* self, void* mgr);
 extern "C" void* cOVState_SAVEREPLAY_cOVState_SAVEREPLAY(void* self, void* mgr, int type);
 extern "C" void* cOVState_SAVEOPTIONS_cOVState_SAVEOPTIONS(void* self, void* mgr, int type);
 extern "C" void* cOVState_MESSAGECENTER_cOVState_MESSAGECENTER(void* self, void* mgr, int type);
 extern "C" void* cOVState_PROFILE_cOVState_PROFILE(void* self, void* mgr, int type, int a3);
 extern "C" void* cOVState_AUTOSAVE_cOVState_AUTOSAVE(void* self, void* mgr, int type);
-extern "C" void cOVState_BIGCHALLENGE_START_getChallengeData(void* self);
-extern "C" void cOVState_BIGCHALLENGE_FAIL_getChallengeData(void* self);
-extern "C" void cUITemplate_MAP_init(void* self);
 struct sDlgSlot_BAB8 {
     int v[2];
     sDlgSlot_BAB8() {}
@@ -903,7 +892,7 @@ extern "C" void cOVStateManager_triggerPopup(int type)
 {
     cUIState* result = 0;
     cUIEngine* mgr = SSXApp->Game->UI;
-    int cur = (int)cUIStateStack_getCurrentState(&mgr->mStateStack);
+    int cur = (int)mgr->mStateStack.getCurrentState();
 #if RETAIL_VTABLES
     if (type == kOVSTATE_PAUSE_COMPETE) {
         cOVTemplate_PauseMenu* newOverlay = (cOVTemplate_PauseMenu*)((char*)operator new(276, "cOVStateOverlay", 0, 0));
@@ -1226,7 +1215,7 @@ extern "C" void cOVStateManager_triggerPopup(int type)
         newOverlay->mDoneTransition = 0;
         newOverlay->mAllowPauseMenu = false;
         newOverlay->mRemovePDA = 0;
-        cOVState_BIGCHALLENGE_START_getChallengeData(newOverlay);
+        ((cOVState_BIGCHALLENGE_START*)newOverlay)->getChallengeData();
         result = newOverlay;
     }
     if (type == kOVSTATE_BIGCHALLENGE_FAIL) {
@@ -1238,7 +1227,7 @@ extern "C" void cOVStateManager_triggerPopup(int type)
         newOverlay->mDoneTransition = 0;
         newOverlay->mAllowPauseMenu = false;
         newOverlay->mRemovePDA = 0;
-        cOVState_BIGCHALLENGE_FAIL_getChallengeData(newOverlay);
+        ((cOVState_BIGCHALLENGE_FAIL*)newOverlay)->getChallengeData();
         result = newOverlay;
     }
     if (type == kOVSTATE_ENTERLODGE) {
@@ -1273,7 +1262,7 @@ extern "C" void cOVStateManager_triggerPopup(int type)
         newOverlay->mDoneTransition = 0;
         newOverlay->mAllowPauseMenu = false;
         newOverlay->mRemovePDA = 0;
-        cUITemplate_MAP_init(&newOverlay->mMap);
+        newOverlay->mMap.init();
         result = newOverlay;
     }
     if (type == kOVSTATE_MESSAGECENTER) {
@@ -1425,13 +1414,7 @@ extern "C" void cOVStateManager_triggerPopup(int type)
 //100%
 INCLUDE_ASM("fe/ovtemplatedialog", cOVStateManager_triggerPauseMenu);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void cOVStateManager_triggerOverlay(int state);
-extern "C" void cGameComm_sendUnplugCmd(void* net);
-extern "C" void cGameComm_sendPauseCmd(void* net, int a1);
-extern "C" int cWScriptMan_isLocalMissionActive(void* self);
 extern void* cWScriptMan_TheWScriptMan;
 extern char cOVTemplate_PauseMenu_mSelectedMenuIndex;
 
@@ -1458,22 +1441,22 @@ static inline bool notMode4_0020CA10(signed char* g)
  */
 extern "C" void cOVStateManager_triggerPauseMenu(void)
 {
-    cBE_getInterface_Fv(cBE_getBE(), 0);
-    cBE_getInterface_Fv(SSXApp->BE, 7);
+    cBE::getBE()->getInterface(0);
+    SSXApp->BE->getInterface(7);
     if (cBENetworkInterface_networkOpt.bIsNetworkGame != 0) {
         cGameComm* net = cGameComm_mGameComm;
         if (net != 0) {
             cGame* game = SSXApp->Game;
             if (((char*)game) != 0 && game->ControllerUnplugged != 0) {
-                cGameComm_sendUnplugCmd((char*)net);
+                net->sendUnplugCmd();
             }
-            cGameComm_sendPauseCmd((char*)cGameComm_mGameComm, 1);
+            cGameComm_mGameComm->sendPauseCmd(1);
             cGameComm* n = cGameComm_mGameComm;
             n->mPauseTimeout = 3600;
             n->mOverlayTimeout = 1800;
         }
         cOVStateManager_triggerOverlay(kOVSTATE_PAUSE_ONLINE);
-    } else if (cWScriptMan_isLocalMissionActive(cWScriptMan_TheWScriptMan) != 0) {
+    } else if (((cWScriptMan*)cWScriptMan_TheWScriptMan)->isLocalMissionActive() != 0) {
         cOVStateManager_triggerOverlay(kOVSTATE_PAUSE_BIGCHAL);
     } else {
         signed char* raceDb = (signed char*)&cBENewRaceInterface_newRace;
@@ -1535,7 +1518,6 @@ extern "C" bool cOVStateManager_pauseOverlayActive(void)
 //100%
 INCLUDE_ASM("fe/ovtemplatedialog", cOVStateManager_allowPauseMenu);
 #ifdef SKIP_ASM
-extern "C" void* cUIStateStack_getCurrentState(void* stack);
 extern "C" bool cOVStateManager_pauseOverlayActive(void);
 
 /**
@@ -1551,7 +1533,7 @@ extern "C" int cOVStateManager_allowPauseMenu(void)
 {
     cUIEngine* mgr = SSXApp->Game->UI;
     if (cOVStateManager_pauseOverlayActive() == 0) {
-        cOVState* topState = (cOVState*)cUIStateStack_getCurrentState(&mgr->mStateStack);
+        cOVState* topState = (cOVState*)mgr->mStateStack.getCurrentState();
         if (topState != 0) {
             if (topState->mAttrState & 1) {
                 return 0;
@@ -1567,9 +1549,6 @@ extern "C" int cOVStateManager_allowPauseMenu(void)
 //100%
 INCLUDE_ASM("fe/ovtemplatedialog", cOVStateManager_triggerFinishOverlay);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void cOVStateManager_triggerOverlay(int state);
 extern int cOVStateManager_mStatus;
 
@@ -1585,7 +1564,7 @@ extern int cOVStateManager_mStatus;
  */
 extern "C" void cOVStateManager_triggerFinishOverlay(void)
 {
-    cBE_getInterface_Fv(cBE_getBE(), 0);
+    cBE::getBE()->getInterface(0);
     int mode = cBENewRaceInterface_newRace.cGameMode;
     int players = cBENewRaceInterface_newRace.cGamePath;
     PC_HOOK(freeride_overlay, &mode, (int*)0); // PC: a standalone free ride's finish (pc/tracks/freeride.cpp)
@@ -1605,10 +1584,7 @@ extern "C" void cOVStateManager_triggerFinishOverlay(void)
 INCLUDE_ASM("fe/ovtemplatedialog", cOVStateManager_gotoNextOverlay);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void cGame_setState(void* self, int a, int b, int refresh);
-extern "C" void cGameComm_localDisconnected(void* self, int a1);
 extern "C" void cGame_exit(void* game, int a);
-extern "C" void cReplay_startReplay(void* self, void* a1, int a2, int a3);
 extern unsigned int cUITemplate_MAP_mMapStyle;
 extern int cOVStateManager_mIsPauseDialog;
 
@@ -1629,8 +1605,8 @@ extern int cOVStateManager_mIsPauseDialog;
 extern "C" void cOVStateManager_gotoNextOverlay(void)
 {
     cOVStateManager_mStatus = kOVSTATUS_IDLE;
-    cOVState* st = (cOVState*)cUIStateStack_getCurrentState(&((SSXApp)->Game)->UI->mStateStack);
-    cBE_getInterface_Fv(cBE_getBE(), 0);
+    cOVState* st = (cOVState*)((SSXApp)->Game)->UI->mStateStack.getCurrentState();
+    cBE::getBE()->getInterface(0);
     int kind = cBENewRaceInterface_newRace.cGameEvent;
     int type = *(int*)SSXApp->GameModeMan;
     switch (st->mOVID) {
@@ -1644,7 +1620,7 @@ extern "C" void cOVStateManager_gotoNextOverlay(void)
             break;
         case 1:
             SSXApp->Game->Replay->stopAutoReplay();
-            cGame_setState(SSXApp->Game, kGFSM_NextHeat, 0, 1);
+            SSXApp->Game->setState(kGFSM_NextHeat, 0, 1);
             break;
         case 2:
             SSXApp->Game->Replay->stopAutoReplay();
@@ -1660,7 +1636,7 @@ extern "C" void cOVStateManager_gotoNextOverlay(void)
         case 6:
             SSXApp->Game->Replay->stopAutoReplay();
             cOVStateManager_triggerOverlay(kOVSTATE_REPLAY);
-            cReplay_startReplay(SSXApp->Game->Replay, 0, 0, 0);
+            SSXApp->Game->Replay->startReplay(0, 0, 0);
             break;
         case 7:
             cOVStateManager_mMiscData = 1;
@@ -1669,12 +1645,12 @@ extern "C" void cOVStateManager_gotoNextOverlay(void)
         case 8:
             if (PC_HOOK_HANDLED(net_results_leave, cOVStateManager_mMiscData)) // PC: online, to the menus (pc/net)
                 break;
-            cBE_getInterface_Fv(SSXApp->BE, 7);
+            SSXApp->BE->getInterface(7);
             if (cBENetworkInterface_networkOpt.bIsNetworkGame != 0) {
                 if (cGameComm_mGameComm != 0) {
-                    cGameComm_localDisconnected((char*)cGameComm_mGameComm, 0);
+                    cGameComm_mGameComm->localDisconnected(0);
                 }
-                cGame_exit(SSXApp->Game, 0);
+                SSXApp->Game->exit(0);
             } else {
                 cOVStateManager_triggerOverlay(kOVSTATE_QUIT);
             }
@@ -1685,7 +1661,7 @@ extern "C" void cOVStateManager_gotoNextOverlay(void)
         if (cOVStateManager_mMiscData == kOVSTATE_SAVEOPTIONS) {
             cOVStateManager_triggerOverlay(kOVSTATE_SAVEOPTIONS);
         } else {
-            cBERewardInterface* rewardIface = (cBERewardInterface*)cBE_getInterface_Fv(cBE_getBE(), 13);
+            cBERewardInterface* rewardIface = (cBERewardInterface*)cBE::getBE()->getInterface(13);
             if (rewardIface->getTotalNumUserAwards() > 0 || rewardIface->mLastEventCashReward != 0) {
                 cOVStateManager_triggerOverlay(kOVSTATE_REWARDS);
             } else {
@@ -1727,7 +1703,6 @@ extern "C" void cOVStateManager_gotoNextOverlay(void)
 INCLUDE_ASM("fe/ovtemplatedialog", cOVStateManager_update);
 #ifdef SKIP_ASM
 extern "C" void cOVStateManager_removePDATemplate(void);
-extern "C" void cUIStateStack_purgeNormalStates(void *);
 
 
 
@@ -1745,7 +1720,7 @@ extern "C" void cOVStateManager_update(void)
     cUIEngine* mgr = ((SSXApp)->Game)->UI;
     cOVState* st = 0;
     if ((char*)&mgr->mStateStack) {
-        st = (cOVState*)((char *)cUIStateStack_getCurrentState(&mgr->mStateStack));
+        st = (cOVState*)((char *)mgr->mStateStack.getCurrentState());
     }
     switch (cOVStateManager_mStatus) {
     case kOVSTATUS_IDLE:
@@ -1759,9 +1734,9 @@ extern "C" void cOVStateManager_update(void)
         (((SSXApp)->Game)->mCurrentState)->mOverlayDone = 1;
         if (((char*)st) != 0 && ((SSXApp)->Game)->mCurrentStateID == kGFSM_PreEvent) {
             if (st->mOVID == kOVSTATE_HEAT_PREEVENT) {
-                cBE_getInterface_Fv(((void*)(SSXApp)->BE), 7);
+                (SSXApp)->BE->getInterface(7);
                 if (cBENetworkInterface_networkOpt.bIsNetworkGame != 0) {
-                    cUIStateStack_purgeNormalStates(&mgr->mStateStack);
+                    mgr->mStateStack.purgeNormalStates();
                 }
             }
         }
@@ -1769,11 +1744,11 @@ extern "C" void cOVStateManager_update(void)
     case kOVSTATUS_PURGENORMAL:
         cOVStateManager_mStatus = kOVSTATUS_IDLE;
         cOVStateManager_removePDATemplate();
-        cUIStateStack_purgeNormalStates(&((SSXApp)->Game)->UI->mStateStack);
+        ((SSXApp)->Game)->UI->mStateStack.purgeNormalStates();
         break;
     case kOVSTATUS_GOTOMAP:
         cOVStateManager_mStatus = kOVSTATUS_IDLE;
-        cGame_setState(((SSXApp)->Game), kGFSM_UserSelect, 2, 0);
+        (SSXApp)->Game->setState(kGFSM_UserSelect, 2, 0);
         break;
     }
 }
@@ -1784,7 +1759,6 @@ INCLUDE_ASM("fe/ovtemplatedialog", cOVStateManager_addPDATemplate);
 #ifdef SKIP_ASM
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cUIState_cUIState(void* self, void* mgr);
-extern "C" void cUIStateStack_pushExplicit(void* stack, void* state);
 extern void* cOVStateManager_mpPDATemplate;
 extern char cPDATemplate_vtbl[];
 
@@ -1804,7 +1778,7 @@ extern "C" void cOVStateManager_addPDATemplate(void)
         cPDATemplate* pdaTemplate = new ("PDATemplate", 0x100, 0) cPDATemplate(mgr);
 #endif /* RETAIL_VTABLES */
         cOVStateManager_mpPDATemplate = pdaTemplate;
-        cUIStateStack_pushExplicit(&mgr->mStateStack, pdaTemplate);
+        mgr->mStateStack.pushExplicit(pdaTemplate);
     }
 }
 #endif
@@ -1812,7 +1786,6 @@ extern "C" void cOVStateManager_addPDATemplate(void)
 //100%
 INCLUDE_ASM("fe/ovtemplatedialog", cOVStateManager_removePDATemplate);
 #ifdef SKIP_ASM
-extern "C" void cListNode_removeFromList(void* node);
 extern void* cOVStateManager_mpPDATemplate;
 
 /**
@@ -1824,7 +1797,7 @@ extern void* cOVStateManager_mpPDATemplate;
 extern "C" void cOVStateManager_removePDATemplate(void)
 {
     if (cOVStateManager_mpPDATemplate != 0) {
-        cListNode_removeFromList(cOVStateManager_mpPDATemplate);
+        ((cListNode*)cOVStateManager_mpPDATemplate)->removeFromList();
         delete (cPDATemplate*)cOVStateManager_mpPDATemplate;
     }
     cOVStateManager_mpPDATemplate = 0;
@@ -1835,10 +1808,7 @@ extern "C" void cOVStateManager_removePDATemplate(void)
 INCLUDE_ASM("fe/ovtemplatedialog", cOVTemplate_Simple_onCreateScreen);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 struct cUIText;
-void cUIText_setUnicodeStringByID(cUIText* t, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
-extern "C" void cOVState_onCreateScreen(void* self);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern int cOVTemplate_Simple_optionLabelTable[2];
 extern char* cOVState_overlayOptionTextIDs[];
@@ -1854,17 +1824,18 @@ extern char* cOVState_overlayOptionTextIDs[];
  */
 void cOVTemplate_Simple::onCreateScreen()
 {
-    cOVState_onCreateScreen(this);
-    char* list = (char*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("overlayMenu"));
+    cOVState::onCreateScreen();
+    char* list = (char*)mpScreen->getObjectByHashName(GetHashValue32("overlayMenu"));
     *(int*)(list + 0x90) |= 8;
     for (int i = 0; i < 5; i++) {
         char buf[32];
         sprintf(buf, "overlayOpt%d", i);
-        cUIThing* optionWidget = (cUIThing*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(buf));
+        cUIThing* optionWidget = (cUIThing*)mpScreen->getObjectByHashName(GetHashValue32(buf));
         if (optionWidget != 0) {
             if (i < 1) {
                 int labelIndex = cOVTemplate_Simple_optionLabelTable[i];
-                cUIText_setUnicodeStringByID((cUIText*)optionWidget, GetHashValue32(cOVState_overlayOptionTextIDs[labelIndex]));
+                ((cUIText*)optionWidget)->setUnicodeStringByID(
+                        GetHashValue32(cOVState_overlayOptionTextIDs[labelIndex]));
                 optionWidget->mMiscData = labelIndex;
             } else {
                 optionWidget->setVisible(0);
@@ -1931,20 +1902,20 @@ INCLUDE_ASM("fe/ovtemplatedialog", cOVTemplate_Dialog_onCreateScreen);
 // Builds the generic dialog overlay: title/body texts depend on the dialog kind at 0x9C.
 void cOVTemplate_Dialog::onCreateScreen()
 {
-    void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, ((char*)this), GetHashValue32("87yndialog"), 0);
-    mpScreen = (cUIScreen*)screen;
+    cUIEngine* engine = mpEngine;
+    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("87yndialog"), 0);
+    mpScreen = screen;
     if (screen != 0) {
-        cUIScreen_playFrame(screen, 0, 0);
+        screen->playFrame(0, 0);
     }
-    cOVState_onCreateScreen(((char*)this));
-    ((cUIThing*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("yes")))->mMiscData = 0;
-    ((cUIThing*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("no")))->mMiscData = 1;
-    cUIText* text = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("title_quit"));
+    cOVState::onCreateScreen();
+    mpScreen->getObjectByHashName(GetHashValue32("yes"))->mMiscData = 0;
+    mpScreen->getObjectByHashName(GetHashValue32("no"))->mMiscData = 1;
+    cUIText* text = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("title_quit"));
     switch ((unsigned int)mDialogType) {
     case cOVTemplate_Dialog::kDialogQuit: {
         text->setUnicodeStringByID(GetHashValue32("kT_OVRCMNQuitGame"));
-        cUIThing* quitChallengeTitle = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("title_quitchallenge"));
+        cUIThing* quitChallengeTitle = mpScreen->getObjectByHashName(GetHashValue32("title_quitchallenge"));
         quitChallengeTitle->setVisible(0);
         break;
     }
@@ -1965,7 +1936,7 @@ void cOVTemplate_Dialog::onCreateScreen()
         break;
     case cOVTemplate_Dialog::kDialogSavePrompt: {
         text->setUnicodeStringByID(GetHashValue32("kT_CMNSaveBeforeQuit"));
-        cUIThing* quitChallengeTitle = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("title_quitchallenge"));
+        cUIThing* quitChallengeTitle = mpScreen->getObjectByHashName(GetHashValue32("title_quitchallenge"));
         quitChallengeTitle->setVisible(0);
         break;
     }
@@ -1981,7 +1952,6 @@ void cOVTemplate_Dialog::onCreateScreen()
 INCLUDE_ASM("fe/ovtemplatedialog", cOVTemplate_Dialog_onWidgetCreate);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void cUIMenu_setSelectedByIndex(void* menu, int idx);
 
 /**
  * Preselects the dialog's "Menu0000" menu when it is created: entry 0 for dialog type 6, entry 1 for every other type.
@@ -1997,9 +1967,9 @@ void cOVTemplate_Dialog::onWidgetCreate(cUIThing* item)
     int id = item->mHashName;
     if (id == GetHashValue32("Menu0000")) {
         if (mDialogType == cOVTemplate_Dialog::kDialogSavePrompt) {
-            cUIMenu_setSelectedByIndex(item, 0);
+            ((cUIMenu*)item)->setSelectedByIndex(0);
         } else {
-            cUIMenu_setSelectedByIndex(item, 1);
+            ((cUIMenu*)item)->setSelectedByIndex(1);
         }
     }
 }
@@ -2036,25 +2006,12 @@ INCLUDE_ASM("fe/ovtemplatedialog", cOVTemplate_Dialog_onWidgetEvent);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 struct cUIScreen;
-unsigned short cUIScreen_getFrameByLabel(cUIScreen* self, int label)
-    __asm__("cUIScreen_getFrameByLabel__FP9cUIScreeni");
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern "C" void cUIStateStack_pop(void* self, int a1);
 extern "C" void cGame_exit(void* game, int toFrontEnd);
-extern "C" void cGame_restart(void* self);
-void cReplay_stopAutoReplay(void* self) __asm__("cReplay_stopAutoReplay__FPv");
-extern "C" void cGame_setState(void* self, int a, int b, int refresh);
-extern "C" void cGameModeMan_initGameMode(void* self, int mode);
-extern "C" int cBENewRaceInterface_setGameEvent(void* self, int ev);
-extern "C" int cBENewRaceInterface_setGameMode(void* self, int mode);
-extern "C" void cBE_setState(int state);
 extern "C" void* cOVState_AUTOSAVE_cOVState_AUTOSAVE(void* self, void* a1, int a2);
 extern "C" void* cOVState_PROFILE_cOVState_PROFILE(void* self, void* a1, int a2, int a3);
-extern "C" void cWScriptMan_quitLocalMission(void* self);
-extern "C" void cAI_initFreeride(void* self);
-extern "C" void cGame_partialRestart(void* self);
 void cGameModeMan_restorePreviousHeat(void* self) __asm__("cGameModeMan_restorePreviousHeat__FPv");
-extern "C" void cGameComm_localDisconnected(void* self, int a1);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern int cOVStateManager_mIsPauseDialog;
 extern int cPauseState_StackIdx;
@@ -2069,7 +2026,7 @@ static inline char* Game_D5A8() { return ((char*)(SSXApp)->Game); }
 
 static inline void Play_20D5A8(char* self)
 {
-    int f = cUIScreen_getFrameByLabel(*(cUIScreen**)(self + 0x40), GetHashValue32("TransitionOut"));
+    int f = (*(cUIScreen**)(self + 0x40))->getFrameByLabel(GetHashValue32("TransitionOut"));
     if (f != 0xFFFF) {
         cUIScreen_playFrame(*(void**)(self + 0x40), f, 1);
     }
@@ -2096,7 +2053,7 @@ static inline void Pop_20D5A8()
  */
 void cOVTemplate_Dialog::onWidgetEvent(cUIThing* w, unsigned int ev)
 {
-    cBE_getInterface_Fv(cBE_getBE(), 0);
+    cBE::getBE()->getInterface(0);
     if (((char*)w) == 0) {
         return;
     }
@@ -2117,7 +2074,7 @@ void cOVTemplate_Dialog::onWidgetEvent(cUIThing* w, unsigned int ev)
                     if (cOVStateManager_mIsPauseDialog) {
                         Pop_20D5A8();
                     } else {
-                        cReplay_stopAutoReplay(SSXApp->Game->Replay);
+                        SSXApp->Game->Replay->stopAutoReplay();
                         cOVStateManager_mStatus = 3;
                     }
                     int location = kLOCATION_ABC1;
@@ -2126,39 +2083,39 @@ void cOVTemplate_Dialog::onWidgetEvent(cUIThing* w, unsigned int ev)
                     } else if (kind == kGAMEEVENT_TIME_PEAK3 || kind == kGAMEEVENT_POINTS_PEAK3) {
                         location = kLOCATION_EBC3;
                     }
-                    cBEInterface* iface = cBE_getInterface_Fv(SSXApp->BE, 0);
-                    void* gm = SSXApp->GameModeMan;
-                    cBE_setState(0);
-                    cBENewRaceInterface_setGameMode(iface, cBENewRaceInterface_newRace.cGameMode);
-                    cBENewRaceInterface_setGameEvent(iface, kind);
+                    cBENewRaceInterface* iface = (cBENewRaceInterface*)SSXApp->BE->getInterface(0);
+                    cGameModeMan* gm = SSXApp->GameModeMan;
+                    cBE::setState(0);
+                    iface->setGameMode(cBENewRaceInterface_newRace.cGameMode);
+                    iface->setGameEvent(kind);
                     cBENewRaceInterface_mNextLocation = location;
                     cBENewRaceInterface_newRace.iLocationIdx = location;
                     cBENewRaceInterface_bIsBamLocation = 1;
                     iface->submit();
-                    cGameModeMan_initGameMode(gm, cBENewRaceInterface_newRace.cGameEvent);
+                    gm->initGameMode(cBENewRaceInterface_newRace.cGameEvent);
                     cGame_exit(SSXApp->Game, 1);
                 } else if (cOVStateManager_mIsPauseDialog) {
                     Pop_20D5A8();
-                    cGame_restart(Game_D5A8());
+                    ((cGame*)Game_D5A8())->restart();
                 } else {
-                    cReplay_stopAutoReplay(SSXApp->Game->Replay);
+                    SSXApp->Game->Replay->stopAutoReplay();
                     cGameModeMan_restorePreviousHeat(SSXApp->GameModeMan);
-                    cGame_setState(SSXApp->Game, 13, 0, 1);
+                    SSXApp->Game->setState(13, 0, 1);
                     cOVStateManager_mStatus = 3;
                 }
                 break;
             }
             case 1: {
-                cReplay_stopAutoReplay(SSXApp->Game->Replay);
+                SSXApp->Game->Replay->stopAutoReplay();
                 mRemovePDA = 0;
-                cBE_getInterface_Fv(cBE_getBE(), 4);
+                cBE::getBE()->getInterface(4);
                 if (cGameComm_mGameComm) {
-                    cGameComm_localDisconnected((char*)cGameComm_mGameComm, 0);
+                    cGameComm_mGameComm->localDisconnected(0);
                 }
                 int any = 0;
                 int z = 0;
-                cBE_getInterface_Fv(SSXApp->BE, 7);
-                cBE_getInterface_Fv(cBE_getBE(), 0);
+                SSXApp->BE->getInterface(7);
+                cBE::getBE()->getInterface(0);
                 if (cBENewRaceInterface_newRace.cGamePath != 0) {
                     cGame_exit(SSXApp->Game, 0);
                 } else
@@ -2188,22 +2145,22 @@ void cOVTemplate_Dialog::onWidgetEvent(cUIThing* w, unsigned int ev)
                 break;
             case 3:
                 Pop_20D5A8();
-                cWScriptMan_quitLocalMission(cWScriptMan_TheWScriptMan);
+                ((cWScriptMan*)cWScriptMan_TheWScriptMan)->quitLocalMission();
                 break;
             case 4: {
-                cReplay_stopAutoReplay(SSXApp->Game->Replay);
+                SSXApp->Game->Replay->stopAutoReplay();
                 cOVStateManager_mStatus = 3;
-                cBEInterface* iface = cBE_getInterface_Fv(cBE_getBE(), 0);
-                char* missionIface = (char*)cBE_getInterface_Fv(cBE_getBE(), 10);
-                cBE_setState(0);
-                cBENewRaceInterface_setGameEvent(iface, 0xC);
-                cBENewRaceInterface_setGameMode(iface, 4);
+                cBENewRaceInterface* iface = (cBENewRaceInterface*)cBE::getBE()->getInterface(0);
+                cBEMissionInterface* missionIface = (cBEMissionInterface*)cBE::getBE()->getInterface(10);
+                cBE::setState(0);
+                iface->setGameEvent(0xC);
+                iface->setGameMode(4);
                 iface->submit();
-                cGameModeMan_initGameMode(SSXApp->GameModeMan, 0xC);
-                cAI_initFreeride(SSXApp->Game->AI);
-                ((cBEMissionInterface*)missionIface)->nextSessionID = 1;
-                cGame_setState(SSXApp->Game, 1, 1, 0);
-                cGame_partialRestart(SSXApp->Game);
+                SSXApp->GameModeMan->initGameMode(0xC);
+                SSXApp->Game->AI->initFreeride();
+                missionIface->nextSessionID = 1;
+                SSXApp->Game->setState(1, 1, 0);
+                SSXApp->Game->partialRestart();
                 SSXApp->Game->AI->Players[0]->putAtStartpoint(1, 2);
                 SSXApp->Game->AI->Players[0]->cleanupAfterPutAt(1);
                 break;
@@ -2255,7 +2212,6 @@ INCLUDE_ASM("fe/ovtemplatedialog", cOVState_QUIT_onUpdate);
 struct cUIScreen;
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
-extern "C" void cOVState_onUpdate(void* self);
 extern "C" void cUIStateStack_pop(void* self, int a1);
 
 /**
@@ -2269,16 +2225,16 @@ extern "C" void cUIStateStack_pop(void* self, int a1);
  */
 void cOVState_QUIT::onUpdate()
 {
-    cOVState_onUpdate(this);
+    cOVState::onUpdate();
     cGameComm* gameComm = cGameComm_mGameComm;
     if (gameComm != 0) {
         int ok = gameComm->mPauseTimeout == 0 || gameComm->mOverlayTimeout == 0;
         if (ok) {
             int frame = mpScreen->getFrameByLabel(GetHashValue32("TransitionOut"));
             if (frame != cUIScreen::kNoFrame) {
-                cUIScreen_playFrame(mpScreen, frame, 1);
+                mpScreen->playFrame(frame, 1);
             }
-            cUIStateStack_pop(&mpEngine->mStateStack, 1);
+            mpEngine->mStateStack.pop(1);
         }
     }
 }
@@ -2288,14 +2244,7 @@ void cOVState_QUIT::onUpdate()
 INCLUDE_ASM("fe/ovtemplatedialog", cOVState_REPLAY_onCreateScreen);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
-extern "C" void cOVState_onCreateScreen(void* self);
-extern "C" void cUIState_hideObjSafe(void* self, char* name);
-extern "C" void cUIState_showObjSafe(void* self, char* name);
-extern "C" void cOVState_REPLAY_setupCameraName(void* self);
-extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-extern "C" void cUIMenu_setSelectedByIndex(void* menu, int idx);
 
 
 /**
@@ -2309,39 +2258,39 @@ extern "C" void cUIMenu_setSelectedByIndex(void* menu, int idx);
 void cOVState_REPLAY::onCreateScreen()
 {
     mHashName = GetHashValue32("64replay");
-    void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, ((char*)this), GetHashValue32("64replay"), 0);
-    mpScreen = (cUIScreen*)screen;
+    cUIEngine* engine = mpEngine;
+    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("64replay"), 0);
+    mpScreen = screen;
     if (screen != 0) {
-        cUIScreen_playFrame(screen, 0, 0);
+        screen->playFrame(0, 0);
     }
-    cOVState_onCreateScreen(((char*)this));
+    cOVState::onCreateScreen();
     mTimeLineHidden = 0;
     mShowPopupMenu = 0;
-    cUIState_hideObjSafe(((char*)this), "ReplayMenuPopup");
-    cUIState_hideObjSafe(((char*)this), "showhelp");
+    hideObjSafe("ReplayMenuPopup");
+    hideObjSafe("showhelp");
     if (mTimeLineHidden != 0) {
-        cUIState_hideObjSafe(((char*)this), "hidetimeline");
-        cUIState_showObjSafe(((char*)this), "showtimeline");
+        hideObjSafe("hidetimeline");
+        showObjSafe("showtimeline");
     } else {
-        cUIState_showObjSafe(((char*)this), "hidetimeline");
-        cUIState_hideObjSafe(((char*)this), "showtimeline");
+        showObjSafe("hidetimeline");
+        hideObjSafe("showtimeline");
     }
     mBottom_y = 245;
     mMinBottom_y = 245;
     mMaxBottom_y = 0x1E0;
     mBottom_ydiff = 0;
-    cOVState_REPLAY_setupCameraName(((char*)this));
+    setupCameraName();
     if (SSXApp->Game->Replay->Loaded != 0) {
         mLoaded = 1;
     } else {
         mLoaded = 0;
     }
-    cUIMenu* obj = (cUIMenu*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("ReplayMenu"));
+    cUIMenu* obj = (cUIMenu*)mpScreen->getObjectByHashName(GetHashValue32("ReplayMenu"));
     *(int*)&obj->mAttrMenu |= 8;
     if (mLoaded != 0) {
-        if (obj != 0) cUIMenu_setSelectedByIndex(obj, 2);
-        cUIThing* saveReplayOption = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("option_savereplay"));
+        if (obj != 0) obj->setSelectedByIndex(2);
+        cUIThing* saveReplayOption = mpScreen->getObjectByHashName(GetHashValue32("option_savereplay"));
         if (saveReplayOption != 0) {
             saveReplayOption->setVisible(0);
             saveReplayOption->setStatic(0);

@@ -17,6 +17,7 @@
 #include "render/ps2graphicsman.h"
 #include "pc_hook.h"
 #include "units.h"
+#include "ai/rideranim.h"
 
 //100%
 INCLUDE_ASM("visualfx/boardtrailfx", cBoardTrailFX_initialize);
@@ -176,9 +177,6 @@ bool cBoardTrailFX::shouldSample(float dirDot)
 INCLUDE_ASM("visualfx/boardtrailfx", cBoardTrailFX_shouldPlow);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-int cRiderAnimBase_getCurrentAnimID(void* self, int a1) __asm__("cRiderAnimBase_getCurrentAnimID__FPvi");
-extern "C" cAnimSequence* cRiderAnimBase_getCurrentAnimSequence(void* self, int a1);
-extern "C" int tEventFlags_isSet1(void* self, int a1);
 extern float cBoardTrail_m_PackedDepthScale;
 extern float cBoardTrail_m_LooseDepthScale;
 extern float cBoardTrail_m_PowderDepthScale;
@@ -215,9 +213,9 @@ bool cBoardTrailFX::shouldPlow()
         if (!boardTrailCanDraw(this)) return false;
         if (mOnGroundNIS == 0) return false;
     }
-    if (cRiderAnimBase_getCurrentAnimID(mRiderAnim, 2) == kAID_GetGoing) {
-        if (tEventFlags_isSet1(&cRiderAnimBase_getCurrentAnimSequence(mRiderAnim, 2)->Events, 0)) {
-            if (!tEventFlags_isSet1(&cRiderAnimBase_getCurrentAnimSequence(mRiderAnim, 2)->Events, 1)) {
+    if (mRiderAnim->getCurrentAnimID(2) == kAID_GetGoing) {
+        if (mRiderAnim->getCurrentAnimSequence(2)->Events.isSet1(0)) {
+            if (!mRiderAnim->getCurrentAnimSequence(2)->Events.isSet1(1)) {
                 return false;
             }
         }
@@ -444,7 +442,7 @@ extern "C" void cBoardTrailFX_update(sBTrail_8938* self)
         float sideSign = 0.0f;
         t4Vector right = Vec4Add(pos, halfLengthVec);
         if (RIDER_8938(self)->PressMode != 0) {
-            int k = cRiderAnimBase_getCurrentAnimID(RIDER_8938(self)->mRiderAnim, 2);
+            int k = RIDER_8938(self)->mRiderAnim->getCurrentAnimID(2);
             if (k >= 23 && k <= 0x1E) {
                 sideSign = -1.0f;
                 if (RIDER_8938(self)->IsRidingFakie != 0) sideSign = 1.0f;
@@ -1054,7 +1052,6 @@ void cTrickBoostFX::reset()
 //100%
 INCLUDE_ASM("visualfx/boardtrailfx", cTrickBoostFX_update);
 #ifdef SKIP_ASM
-extern "C" void cPlayerLights_AddDirectional(void* self, void* q, void* v);
 extern int cPowerUpFXToggles_m_TestTrickBoost;
 
 struct sV4_2EADD0
@@ -1183,7 +1180,7 @@ void cTrickBoostFX::update()
         col.y = zeroF;
         col.z = 1.0f;
         col.w = zeroF;
-        cPlayerLights_AddDirectional(&fs, &col, &sz);
+        fs.AddDirectional((t4Vector*)&col, (tRGB*)&sz);
     }
     if (zeroF < speed && (static_cast<cRider*>(this))->getMotionState() == MS_Air)
     {

@@ -16,12 +16,13 @@
 #include "luno/lunotable.h"
 #include "luno/lunofunc.h"
 #include "luno/lunovm.h"
+#include "be/be.h"
+#include "replay/playbackman.h"
+#include "replay/replay.h"
 //100%
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptProcess_cWScriptProcess);
 #ifdef SKIP_ASM
 extern "C" void MEM_fill(void* dst, int value, int size);
-// PORT: cWScriptMan_getScriptCode takes (self, id) (wscriptman); the unit declares one int param.
-extern "C" int cWScriptMan_getScriptCode_2(void* self, int id) __asm__("cWScriptMan_getScriptCode");
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
@@ -51,9 +52,9 @@ cWScriptProcess::cWScriptProcess(cWScriptMan* man, int sectionId, const tWScript
     ProcessId = (unsigned int)((int)def->ProcessId);
     Local = 0;
     for (int i = 0; i < 3; i++)
-        ProcessScriptCode[i] = (char*)cWScriptMan_getScriptCode_2(Manager, def->ProcessScriptId[i]);
+        ProcessScriptCode[i] = (char*)Manager->getScriptCode(def->ProcessScriptId[i]);
     for (int j = 0; j < 10; j++)
-        EventScriptCode[j] = (char*)cWScriptMan_getScriptCode_2(Manager, def->EventScriptId[j]);
+        EventScriptCode[j] = (char*)Manager->getScriptCode(def->EventScriptId[j]);
     int n = def->NumTasks;
     NumTasks = n;
     cWScriptTask** tasks = &Tasks;
@@ -1166,7 +1167,6 @@ cWScriptMan::~cWScriptMan()
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptMan_init);
 #ifdef SKIP_ASM
 extern "C" void MEM_fill(void* dst, int value, int size);
-extern "C" void tMissionMenuQueue_init(void* p);
 extern "C" void cWScriptMan_rebuildGlobalTables(cWScriptMan* self);
 
 
@@ -1203,7 +1203,7 @@ void cWScriptMan::init()
     MissionTicksDir = -1;
     MissionHeightInstId = 0xFFFFFFFF;
     MEM_fill(&MissionTrick, 0, sizeof(MissionTrick));
-    tMissionMenuQueue_init(&MissionMenuQueue);
+    MissionMenuQueue.init();
     // Events is the tWScriptEventList (the header types it as its 0x184 bytes)
     tWScriptEventList* events = (tWScriptEventList*)Events;
     events->NumEvents = 0;
@@ -1303,9 +1303,7 @@ void* cWScriptMan::allocateGlobalTable(int i)
 //100%
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptMan_activeSection);
 #ifdef SKIP_ASM
-extern "C" int cWorld_getNumProcessScripts(void* self, int i);
 extern "C" void* cWorld_getProcessScripts(void* self, int i);
-extern "C" void cWScriptMan_addProcess(void* self, int section, void* def, int flags);
 
 struct cWScriptMan_activeSection_sDef {
     char pad[0x40];
@@ -1322,11 +1320,11 @@ struct cWScriptMan_activeSection_sDef {
  */
 void cWScriptMan::activeSection(int section)
 {
-    int n = cWorld_getNumProcessScripts(World, section);
+    int n = World->getNumProcessScripts(section);
     cWScriptMan_activeSection_sDef* defs = (cWScriptMan_activeSection_sDef*)cWorld_getProcessScripts(World, section);
     int i;
     for (i = 0; i < n; i++) {
-        cWScriptMan_addProcess(this, section, &defs[i], 0);
+        addProcess(section, (const tWScriptProcessData*)&defs[i], 0);
     }
 }
 #endif
@@ -1334,15 +1332,8 @@ void cWScriptMan::activeSection(int section)
 //100%
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptMan_setupMissions);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void cPlaybackMan_purgeLocation(void* pb);
-extern "C" int cWorld_getNumMissionScripts(void* world, int i);
 extern "C" void* cWorld_getMissionScripts(void* world, int i);
-extern "C" void cWScriptMan_addProcess1(void* self, int section, void* def, int id, int flags);
 extern "C" tBELocationDB* cBENewRaceInterface_getLocation(void* iface);
-extern "C" void cPlaybackMan_initLocation(void* pb, void* loc);
 extern "C" void cWScriptMan_updateWorld(cWScriptMan* self);
 
 static inline void* wsPlayback8C60()
@@ -1365,21 +1356,21 @@ void cWScriptMan::setupMissions()
     void* iface;
     if (PC_HOOK_HANDLED(career_missions_setup, this)) // PC: an online co-op career: both riders' (pc/ctm)
         return;
-    cPlaybackMan_purgeLocation(wsPlayback8C60());
-    iface = cBE_getInterface_Fv(cBE_getBE(), 0);
+    ((cPlaybackMan*)wsPlayback8C60())->purgeLocation();
+    iface = cBE::getBE()->getInterface(0);
     if (cBENewRaceInterface_newRace.cGameMode == kGAMEMODE_FREERIDE
         && SSXApp->Game->AI->NumberOfPlayersAllocated == 1) {
         int i = 0;
         int n = World->m_pWorldCache->m_WorldView.getNumSections();
         for (; i < n; i++) {
-            int cnt = cWorld_getNumMissionScripts(World, i);
+            int cnt = World->getNumMissionScripts(i);
             tWScriptMissionData* defs = (tWScriptMissionData*)cWorld_getMissionScripts(World, i);
             int j;
             for (j = 0; j < cnt; j++) {
-                cWScriptMan_addProcess1(this, i, &defs[j], (i << 16) + i, 0);
+                addProcess1(i, &defs[j], (i << 16) + i, 0);
             }
         }
-        cPlaybackMan_initLocation(wsPlayback8C60(), cBENewRaceInterface_getLocation(iface)->fileName);
+        ((cPlaybackMan*)wsPlayback8C60())->initLocation(cBENewRaceInterface_getLocation(iface)->fileName);
     }
     updateWorld();
 }
@@ -1389,10 +1380,7 @@ void cWScriptMan::setupMissions()
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptMan_updateWorld);
 #ifdef SKIP_ASM
 
-extern "C" int cWorld_getNumMissionScripts(void* world, int i);
 extern "C" void* cWorld_getMissionScripts(void* world, int i);
-// PORT: the unit declares cWScriptMan_getScriptCode as (int); its body takes (self, id) and returns an int.
-extern "C" int cWScriptMan_getScriptCode_2(void* self, int id) __asm__("cWScriptMan_getScriptCode");
 extern "C" void* luno_cLunoVM_cLunoVM(void* self);
 extern "C" void luno_cLunoVM_run(void* self, void* args, void* table, void* ret);
 
@@ -1409,7 +1397,7 @@ void cWScriptMan::updateWorld()
     int i = 0;
     int n = World->m_pWorldCache->m_WorldView.getNumSections();
     for (; i < n; i++) {
-        int cnt = cWorld_getNumMissionScripts(World, i);
+        int cnt = World->getNumMissionScripts(i);
         tWScriptMissionData* defs = (tWScriptMissionData*)cWorld_getMissionScripts(World, i);
         int j;
         for (j = 0; j < cnt; j++) {
@@ -1417,7 +1405,7 @@ void cWScriptMan::updateWorld()
                 continue;
             if (defs[j].ProcessId != LocalMissionId) {
                 luno_cLunoTable* table = new ("SetupLocalTable", 0x20000000, 0) luno_cLunoTable(8);
-                int scriptCode = cWScriptMan_getScriptCode_2(this, defs[j].MissionScriptId[3]);
+                int scriptCode = getScriptCode(defs[j].MissionScriptId[3]);
                 if (scriptCode != 0) {
                     luno_cLunoFunc scriptFunc;
                     luno_cLunoVar ret;
@@ -1444,7 +1432,6 @@ void cWScriptMan::updateWorld()
 //100%
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptMan_purgeMissions);
 #ifdef SKIP_ASM
-extern "C" void cProcessList_deleteAll(void*);
 
 /**
  * Deletes every world script process.
@@ -1453,9 +1440,9 @@ extern "C" void cProcessList_deleteAll(void*);
  */
 void cWScriptMan::purgeMissions()
 {
-    cProcessList_deleteAll((char*)&ActiveList);
-    cProcessList_deleteAll((char*)&AddList);
-    cProcessList_deleteAll((char*)&IdleList);
+    ActiveList.deleteAll();
+    AddList.deleteAll();
+    IdleList.deleteAll();
 }
 #endif
 
@@ -1517,7 +1504,6 @@ void cWScriptMan::unloadSection(int i)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptMan_initMissions);
 #ifdef SKIP_ASM
-extern "C" void cProcessList_deleteAll(void*);
 
 /**
  * Rebuilds the world-script processes: deletes every process, resets the manager and re-adds the processes of
@@ -1531,9 +1517,9 @@ extern "C" void cProcessList_deleteAll(void*);
 void cWScriptMan::initMissions()
 {
     int i = 0;
-    cProcessList_deleteAll((char*)&ActiveList);
-    cProcessList_deleteAll((char*)&AddList);
-    cProcessList_deleteAll((char*)&IdleList);
+    ActiveList.deleteAll();
+    AddList.deleteAll();
+    IdleList.deleteAll();
     init();
     int n = World->m_pWorldCache->m_WorldView.getNumSections();
     for (; i < n; i++) {
@@ -1552,12 +1538,8 @@ void cWScriptMan::initMissions()
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptMan_processLocalMissionCmd);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void cWScriptMan_doMissionCmd(void* self, int id, int a2, int a3);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern "C" void cSSXAudio_BigChallengeBegin(void* snd, int a1);
-extern "C" void cSSXAudio_BigChallengeFailed(void* snd, int a1);
-extern "C" void cReplay_startRace(void* p);
-extern "C" void cPlaybackMan_startPreview(void* p);
 
 /**
  * Carries out the local mission request queued by the menus, then clears it.
@@ -1581,30 +1563,30 @@ void cWScriptMan::processLocalMissionCmd()
     switch (LocalMissionCmd) {
     case kLocalMissionCmd_Start:
         updateWorld();
-        cWScriptMan_doMissionCmd(((char*)this), (int)LocalMissionCmdId, kMissionCmd_Start, 0);
+        doMissionCmd((int)LocalMissionCmdId, kMissionCmd_Start, 0);
         cSSXAudio_BigChallengeBegin(cAudioInterface_bxAudio(), (int)LocalMissionId);
-        cReplay_startRace(SSXApp->Game->Replay);
+        SSXApp->Game->Replay->startRace();
         break;
     case kLocalMissionCmd_Restart:
-        cWScriptMan_doMissionCmd(((char*)this), (int)LocalMissionCmdId, kMissionCmd_Restart, 0);
+        doMissionCmd((int)LocalMissionCmdId, kMissionCmd_Restart, 0);
         break;
     case kLocalMissionCmd_Cancel:
-        cWScriptMan_doMissionCmd(((char*)this), (int)LocalMissionCmdId, kMissionCmd_End, 0);
+        doMissionCmd((int)LocalMissionCmdId, kMissionCmd_End, 0);
         updateWorld();
-        cSSXAudio_BigChallengeFailed(cAudioInterface_bxAudio(), 1);
+        cAudioInterface_bxAudio()->BigChallengeFailed(1);
         break;
     case kLocalMissionCmd_Quit:
-        cWScriptMan_doMissionCmd(((char*)this), (int)LocalMissionCmdId, kMissionCmd_Fail, 0);
+        doMissionCmd((int)LocalMissionCmdId, kMissionCmd_Fail, 0);
         updateWorld();
-        cSSXAudio_BigChallengeFailed(cAudioInterface_bxAudio(), 1);
+        cAudioInterface_bxAudio()->BigChallengeFailed(1);
         break;
     case kLocalMissionCmd_Preview:
-        cPlaybackMan_startPreview(SSXApp->Game->PlaybackMan);
-        cWScriptMan_doMissionCmd(((char*)this), (int)LocalMissionCmdId, kMissionCmd_Start, 1);
+        SSXApp->Game->PlaybackMan->startPreview();
+        doMissionCmd((int)LocalMissionCmdId, kMissionCmd_Start, 1);
         updateWorld();
         break;
     case kLocalMissionCmd_CancelPreview:
-        cWScriptMan_doMissionCmd(((char*)this), (int)LocalMissionCmdId, kMissionCmd_End, 0);
+        doMissionCmd((int)LocalMissionCmdId, kMissionCmd_End, 0);
         updateWorld();
         break;
     }
@@ -1616,8 +1598,6 @@ void cWScriptMan::processLocalMissionCmd()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptMan_update);
 #ifdef SKIP_ASM
-extern "C" void cWScriptMan_startProcess(void* self, void* p);
-extern "C" void* cProcessList_removeHead(void* self);
 
 struct sRefSet_309270 {
     char pad_0x0[0x1C];
@@ -1670,9 +1650,9 @@ void cWScriptMan::update()
     MissionHeightEnable = 0;
     MissionTrickEnable = 0;
     void* process;
-    while ((process = cProcessList_removeHead((char*)&AddList)) != 0) {
+    while ((process = AddList.removeHead()) != 0) {
         IdleList.addProcess(process);
-        cWScriptMan_startProcess(this, process);
+        startProcess((cWScriptProcess*)process);
     }
     tWScriptEventList list = *(tWScriptEventList*)(Events);
     *(int*)(Events) = 0;

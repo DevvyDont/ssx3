@@ -17,7 +17,6 @@ INCLUDE_ASM("main/gamerender", cGameViewMan_cGameViewMan);
 #ifdef SKIP_ASM
 // PORT: cMemMan_alloc is the game's tagged operator new(size, tag, flags, d); bound by asm label.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern "C" void cCamera_setCurrentController(void* self, int mode);
 
 
 struct sCamRef22E3B8 {
@@ -60,7 +59,7 @@ extern "C" cGameViewMan22E3B8* cGameViewMan_cGameViewMan(cGameViewMan22E3B8* sel
             self->cams[i].p = new ("GameCamera", 0x20000000, 0) cCamera(i);
             cCamera* camera = self->cams[i].p;
             camera->init(0.7853982f, 30.0f, farClip, i);
-            cCamera_setCurrentController(self->cams[i].p, 2);
+            self->cams[i].p->setCurrentController(2);
         } else {
             self->cams[i].p = 0;
         }
@@ -208,7 +207,6 @@ void cGameViewMan::updateAll()
 //100%
 INCLUDE_ASM("main/gamerender", cGameViewMan_updateStreamFocus);
 #ifdef SKIP_ASM
-extern "C" void cCamera_updateStreamFocus(void* p);
 
 /**
  * Updates the streaming focus of each view's camera: cCamera_updateStreamFocus on the cameras at +0x4 for the view
@@ -223,7 +221,7 @@ void cGameViewMan::updateStreamFocus()
     }
     unsigned int i;
     for (i = 0; i < m_uiNumView; i++) {
-        cCamera_updateStreamFocus(PlayerCamera[i]);
+        PlayerCamera[i]->updateStreamFocus();
     }
 }
 #endif

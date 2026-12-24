@@ -1903,7 +1903,6 @@ cAnimDataBase::cAnimDataBase()
 INCLUDE_ASM("animation/animmodel", _$_13cAnimDataBase);
 #ifdef SKIP_ASM
 // cAnimDataBase_purgeChanCache ignores its argument (matched as (void)); the call here passes self in a0.
-extern "C" void cAnimDataBase_purgeChanCache_self(void* self) __asm__("cAnimDataBase_purgeChanCache");
 
 /**
  * Destroys the animation database: clears cAnimDataBase_TheAnimDataBase and frees the channel cache.
@@ -1914,7 +1913,7 @@ extern "C" void cAnimDataBase_purgeChanCache_self(void* self) __asm__("cAnimData
 cAnimDataBase::~cAnimDataBase()
 {
     cAnimDataBase_TheAnimDataBase = 0;
-    cAnimDataBase_purgeChanCache_self(this);
+    purgeChanCache();
 }
 #endif
 

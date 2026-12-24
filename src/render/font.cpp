@@ -1898,7 +1898,7 @@ INCLUDE_ASM("render/font", cGraphicsMan_ActiveDrawState__FPv);
  */
 const sDrawState* cGraphicsMan::ActiveDrawState()
 {
-    return &((cGraphicsMan*)this)->m_activeDrawState;
+    return &this->m_activeDrawState;
 }
 #endif
 
@@ -3861,7 +3861,7 @@ INCLUDE_ASM("render/font", cPS2GraphicsMan_GetTVDisplayFormat__FPv);
  */
 const tTVDisplayFormat* cPS2GraphicsMan::GetTVDisplayFormat()
 {
-    return &((cPS2GraphicsMan*)this)->mTVDisplayFormat;
+    return &this->mTVDisplayFormat;
 }
 #endif
 
@@ -4026,7 +4026,7 @@ INCLUDE_ASM("render/font", cPS2GraphicsMan_GetIrradiance__FPv);
  */
 void* cPS2GraphicsMan::GetIrradiance()
 {
-    return &((cPS2GraphicsMan*)this)->mIrradianceInfo;
+    return &this->mIrradianceInfo;
 }
 #endif
 
@@ -4327,7 +4327,6 @@ int cPS2GraphicsMan::GS_ID()
 //100%
 INCLUDE_ASM("render/font", cPS2GraphicsMan_updateNetMat);
 #ifdef SKIP_ASM
-extern "C" void cPS2GraphicsMan_computeMatrices(void* self);
 
 /**
  * Recomputes the combined matrices with cPS2GraphicsMan_computeMatrices when mMatricesValid is 0.
@@ -4337,7 +4336,7 @@ extern "C" void cPS2GraphicsMan_computeMatrices(void* self);
 void cPS2GraphicsMan::updateNetMat()
 {
     if (mMatricesValid == 0) {
-        cPS2GraphicsMan_computeMatrices(this);
+        computeMatrices();
     }
 }
 #endif
@@ -4741,7 +4740,7 @@ int cPS2GraphicsMan::CalcSortZ(void* vec)
 {
     int64_t sortZ;
     if (mMatricesValid == 0) {
-        cPS2GraphicsMan_computeMatrices(this);
+        computeMatrices();
     }
 #if EE_INLINE_ASM
     __asm__ __volatile__(
@@ -4900,7 +4899,6 @@ int cPS2GraphicsMan::WaitVSync()
 //100%
 INCLUDE_ASM("render/font", cPS2GraphicsMan_PageFlip);
 #ifdef SKIP_ASM
-extern "C" void cPS2GraphicsMan_flipDisplayBuffers(void* self, int arg1, int arg2);
 
 /**
  * Flips the frame: calls cPS2GraphicsMan_flipDisplayBuffers(@p self, @p arg1, 1).
@@ -4909,7 +4907,7 @@ extern "C" void cPS2GraphicsMan_flipDisplayBuffers(void* self, int arg1, int arg
  */
 void cPS2GraphicsMan::PageFlip(int arg1)
 {
-    cPS2GraphicsMan_flipDisplayBuffers(this, arg1, 1);
+    flipDisplayBuffers(arg1, 1);
 }
 #endif
 

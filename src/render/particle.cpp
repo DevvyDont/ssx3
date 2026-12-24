@@ -120,8 +120,6 @@ INCLUDE_ASM("render/particle", cBaseClass_DynamicEmitter_setupEmitter);
 #ifdef SKIP_ASM
 int BXrand();
 
-extern "C" void tParticleEmitter_init(void* sys, int count, int a2, float a, float b, float c, t4Vector* v);
-extern "C" void tParticleEmitter_setupEmitter(void* sys, void* a1, void* def, void* a3, float f);
 extern t4Matrix t4mat_Identity;
 
 extern sDrawState sDrawState_s_defaultDrawState_0DC8 __asm__("sDrawState_s_defaultDrawState");
@@ -204,9 +202,8 @@ void cBaseClass_DynamicEmitter::setupEmitter(tParticleData* def, float seed)
     force.y = def->ForceY;
     force.z = def->ForceZ;
     force.w = 0.0f;
-    tParticleEmitter_init(&m_emitter, def->NumParticles * m_numSubEmitters, def->NumBlur, life, def->BlurStep,
-                          def->Damp, &force);
-    tParticleEmitter_setupEmitter(&m_emitter, &t4mat_Identity, def, &m_boundBox, seed);
+    m_emitter.init(def->NumParticles * m_numSubEmitters, def->NumBlur, life, def->BlurStep, def->Damp, &force);
+    m_emitter.setupEmitter(&t4mat_Identity, def, &m_boundBox, seed);
     if (changed) {
         purge(0);
         Allocate();
@@ -293,7 +290,6 @@ void cBaseClass_DynamicEmitter::updateBASE(t4Vector* pos, t4Vector* vel, int rnd
 //100%
 INCLUDE_ASM("render/particle", cBaseClass_DynamicEmitter_setTime);
 #ifdef SKIP_ASM
-extern "C" void tParticleEmitter_setTime(void* p, float v);
 
 /**
  * Sets the dynamic emitter's particle time.
@@ -306,11 +302,11 @@ extern "C" void tParticleEmitter_setTime(void* p, float v);
 void cBaseClass_DynamicEmitter::setTime(float duration)
 {
     if (duration == 0.0f) {
-        tParticleEmitter_setTime(&m_emitter, 0.0f);
+        m_emitter.setTime(0.0f);
         return;
     }
     Duration = duration;
-    tParticleEmitter_setTime(&m_emitter, duration);
+    m_emitter.setTime(duration);
 }
 #endif
 
@@ -2527,7 +2523,6 @@ cPlayerShadow::cPlayerShadow()
 //100%
 INCLUDE_ASM("render/particle", _$_13cPlayerShadow);
 #ifdef SKIP_ASM
-extern "C" void cTextureMan_unlockTexture(void* mgr, int id);
 void operator_delete(int* ptr);
 
 
@@ -2545,7 +2540,7 @@ cPlayerShadow::~cPlayerShadow()
 #ifndef HOST
         // The PS2's VRAM lock is its texture manager's (cPS2GraphicsMan::mTexMan, no cGraphicsMan slot); a host
         // renderer releases the locked texture with the RemoveTexture slot below.
-        cTextureMan_unlockTexture(cGraphicsMan_TheGraphicsMan->mTexMan, tex);
+        cGraphicsMan_TheGraphicsMan->mTexMan->unlockTexture(tex);
 #endif /* !HOST */
         cPS2GraphicsMan* mgr = cGraphicsMan_TheGraphicsMan;
         mgr->RemoveTexture(mLockTexture);
@@ -2657,7 +2652,6 @@ extern "C" void RemoveDmacHandler(int, int);
 extern "C" void TerminateThread(int);
 extern "C" void DeleteThread(int);
 extern "C" void DeleteSema(int);
-extern "C" void cTextureMan_purgeAll(void*);
 void* tIntcHandlerTable_shutdown(void* self);
 void operator_delete(int* ptr);
 extern char cPS2GraphicsMan_intcHandlerTable[];
@@ -2681,7 +2675,7 @@ void cPS2GraphicsMan::Purge()
     DeleteSema(mKickSema);
     DeleteSema(mQueueMutex);
     operator_delete((int*)mpDeferMan);
-    cTextureMan_purgeAll(mTexMan);
+    mTexMan->purgeAll();
     operator_delete((int*)mTexMan);
     tIntcHandlerTable_shutdown(cPS2GraphicsMan_intcHandlerTable);
 }
@@ -2794,9 +2788,6 @@ INCLUDE_ASM("render/particle", cPS2GraphicsMan_SetDisplayMode1);
 #ifdef SKIP_ASM
 
 
-int cPS2GraphicsMan_applyDisplayMode_3764C0(void* self, unsigned int a1, unsigned int a2, unsigned int w, unsigned int h,
-                         unsigned int psm, unsigned int psm2, unsigned int zpsm, short s0, short s1, short s2,
-                         int flag) __asm__("cPS2GraphicsMan_applyDisplayMode");
 
 /**
  * Switches the display to mode @p idx of DisplayModes unless it is already CurrentDisplayMode.
@@ -2813,15 +2804,14 @@ bool cPS2GraphicsMan::SetDisplayMode1(int idx)
     if (CurrentDisplayMode == idx) {
         return true;
     }
-    cPS2GraphicsMan_applyDisplayMode_3764C0(this, ((unsigned int)(DisplayModes)[idx].mDisplayWidth),
-                         ((unsigned int)(DisplayModes)[idx].mDisplayHeight),
-                         ((unsigned int)(DisplayModes)[idx].mFrameWidth),
-                         ((unsigned int)(DisplayModes)[idx].mFrameHeight),
-                         ((unsigned int)(DisplayModes)[idx].mDisplayPSM),
-                         ((unsigned int)(DisplayModes)[idx].mFramePSM),
-                         ((unsigned int)(DisplayModes)[idx].mZBufferPSM), 0,
-                         (*(bool*)&DisplayModes[idx].mInterlace) ? 1 : 0,
-                         (*(bool*)&DisplayModes[idx].mInterlace) ? 0 : 1, DisplayModes[idx].mDTV);
+    applyDisplayMode(((unsigned int)(DisplayModes)[idx].mDisplayWidth),
+                     ((unsigned int)(DisplayModes)[idx].mDisplayHeight),
+                     ((unsigned int)(DisplayModes)[idx].mFrameWidth),
+                     ((unsigned int)(DisplayModes)[idx].mFrameHeight),
+                     ((unsigned int)(DisplayModes)[idx].mDisplayPSM), ((unsigned int)(DisplayModes)[idx].mFramePSM),
+                     ((unsigned int)(DisplayModes)[idx].mZBufferPSM), 0,
+                     (*(bool*)&DisplayModes[idx].mInterlace) ? 1 : 0, (*(bool*)&DisplayModes[idx].mInterlace) ? 0 : 1,
+                     DisplayModes[idx].mDTV);
     CurrentDisplayMode = idx;
     return true;
 }
@@ -3153,7 +3143,6 @@ static inline void SinCos_6C58(float angle, float* s, float* c) { fSinCos(s, c, 
 extern void SinCos_6C58(float angle, float* s, float* c) __asm__("fSinCos");
 #endif /* HOST */
 extern "C" float tanf(float x);
-extern "C" void cPS2GraphicsMan_setClippedScissor_6C58(void* self, float x, float y, float w, float h) __asm__("cPS2GraphicsMan_setClippedScissor");
 
 // Scales a projection pair by the active letterbox mode's factors.
 static inline void ClampScale6C58(cPS2GraphicsMan* self, float& x, float& y)
@@ -3315,7 +3304,7 @@ void cPS2GraphicsMan::SetViewportPerspective(float fov, float zNear, float zFar)
     ((float*)&(*(&mGuardOffset)).x)[1] = cy + 2047.5f;
     ((float*)&(*(&mGuardOffset)).x)[2] = zhi + viewEntry->mZBias;
     ((float*)&(*(&mGuardOffset)).x)[3] = 0.0f;
-    cPS2GraphicsMan_setClippedScissor_6C58(this, x, y, w, viewHeight);
+    setClippedScissor(x, y, w, viewHeight);
     mSortZFar = 40000.0f;
     ((float*)&(*(&mSortZScale)).x)[0] = 1023.0f;
     ((float*)&(*(&mSortZScale)).x)[1] = 0.0f;
@@ -3709,7 +3698,6 @@ extern "C" void cPS2DeferManager_buildDmaChains(void* ring, unsigned int* a, int
 extern "C" void* WaitSema(int sema);  // WaitSema (returns in $2: the call clobbers v0)
 extern "C" void SignalSema(int sema);
 extern "C" void InvalidDCache(unsigned int start, unsigned int end);
-extern "C" void cPS2DeferManager_resetFrame(void* ring);
 void func_00361F90(void* p);
 
 // old-style g++ 2.x vtable entry
@@ -3775,7 +3763,7 @@ void cPS2GraphicsMan::DrawFrame()
     InvalidDCache(gfxBase->mVifCursor, gfxBase->mVifCursor + 0xCCC80);
     InvalidDCache(gfxBase->mGifCursor, gfxBase->mGifCursor + 0x26600);
     *gfxBase->m_pCurrentDrawState = sDrawState_s_defaultDrawState_rs7A10;
-    cPS2DeferManager_resetFrame(gfxBase->mpDeferMan);
+    gfxBase->mpDeferMan->resetFrame();
     gfxBase->mTexMan->func_003673D0();
     ResetViewport_7A10(this);
     func_00361F90(cPS2GraphicsMan_intcHandlerTable);
@@ -4909,7 +4897,6 @@ struct sMdl_A610 {
 };
 
 
-extern "C" void cPS2GraphicsMan_setTextureFunction_A610(void* self, int tex, int mode) __asm__("cPS2GraphicsMan_setTextureFunction__FPv");
 
 // PORT: PS2-only VU0 inline asm (matrix * vector, clamp, depth read back from vi1).
 static inline int Depth_A610(cPS2GraphicsMan* self, t4Vector v)
@@ -5036,7 +5023,7 @@ void cPS2GraphicsMan::DrawCharModel(const tMdfModelHeader* mdfheader, const char
             SetField_A610(m_pCurrentDrawState->m_bitGroups[1], 12, 8, 20);
         }
         for (int i = 0; i < mdl->numChunks; i++) {
-            cPS2GraphicsMan_setTextureFunction_A610(this, chunk->tex, 3);
+            setTextureFunction(chunk->tex, 3);
             SetTex_A610(this, chunk->tex);
             if (!shadow) {
                 if (chunk->flags & 0x8000) {
@@ -5950,7 +5937,6 @@ extern "C" double dlog_C8C0(double) __asm__("log");
 extern "C" double dpmul(double, double);
 extern "C" double dpsub(double, double);
 extern "C" int dtoi_C8C0(double) __asm__("dptoli");
-extern "C" void cPS2GraphicsMan_setTextureFilter_C8C0(void* self, int h, int a, int b, int c, int d) __asm__("cPS2GraphicsMan_setTextureFilter__FPv");
 
 static inline int clampZ_C8C0(int v, int lo, int hi)
 {
@@ -6033,7 +6019,7 @@ int cPS2GraphicsMan::AddTexture(const SHAPE* pShp, const char* textureName, int 
         lodValue = dpmul(lodValue, 16.0);
         int k = dtoi_C8C0(lodValue);
         k = clampZ_C8C0(k, -0x7FF, -135);
-        cPS2GraphicsMan_setTextureFilter_C8C0(((char*)this), textureId, 5, 1, 0, k);
+        setTextureFilter(textureId, 5, 1, 0, k);
     }
     return textureId;
 }
@@ -6042,9 +6028,6 @@ int cPS2GraphicsMan::AddTexture(const SHAPE* pShp, const char* textureName, int 
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_AddTexture1);
 #ifdef SKIP_ASM
-extern "C" int cTextureMan_AddTexture(void* mgr, const char* pixels, const char* name, unsigned int width,
-                                      unsigned int height, unsigned int mipmapCount, int texelFormat, int clutFormat,
-                                      const char* clutData, int lockType, int copyMem, int bindId);
 
 /**
  * Creates a texture in the texture manager (cTextureMan_AddTexture on mTexMan) and marks its id in mTextureAdded.
@@ -6069,7 +6052,8 @@ int cPS2GraphicsMan::AddTexture1(const char* pixels, const char* name, unsigned 
                                  unsigned int mipmapCount, int texelFormat, int clutFormat, const char* clutData,
                                  int lockType, int copyMem, int bindId)
 {
-    int i = cTextureMan_AddTexture(mTexMan, pixels, name, width, height, mipmapCount, texelFormat, clutFormat, clutData, lockType, copyMem, bindId);
+    int i = mTexMan->AddTexture((void*)pixels, (void*)name, width, height, mipmapCount, texelFormat, clutFormat,
+                                (void*)clutData, lockType, copyMem, bindId);
     mTextureAdded[i] = 1;
     return i;
 }
@@ -6078,7 +6062,6 @@ int cPS2GraphicsMan::AddTexture1(const char* pixels, const char* name, unsigned 
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_RemoveTexture);
 #ifdef SKIP_ASM
-extern "C" void cTextureMan_RemoveTexture(void* tbl, int idx);
 
 /**
  * Removes texture @p idx from the texture manager (cTextureMan_RemoveTexture) and clears its slot in mTextureUploaded.
@@ -6087,7 +6070,7 @@ extern "C" void cTextureMan_RemoveTexture(void* tbl, int idx);
  */
 void cPS2GraphicsMan::RemoveTexture(int idx)
 {
-    cTextureMan_RemoveTexture(mTexMan, idx);
+    mTexMan->RemoveTexture(idx);
     mTextureUploaded[idx] = 0;
 }
 #endif
@@ -6183,7 +6166,6 @@ void cPS2GraphicsMan::CreateScreenGrabTexture(tScreenGrabHandle& out, unsigned i
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_RemoveScreenGrabTexture);
 #ifdef SKIP_ASM
 
-extern "C" void cTextureMan_unlockTexture(void* mgr, int id);
 
 /**
  * Releases a screen-grab texture: when the handle's texture id is not kNoScreenGrab (-1), frees it in the texture
@@ -6194,7 +6176,7 @@ extern "C" void cTextureMan_unlockTexture(void* mgr, int id);
 void cPS2GraphicsMan::RemoveScreenGrabTexture(tScreenGrabHandle& item)
 {
     if (item.mTextureId != tScreenGrabHandle::kNoScreenGrab) {
-        cTextureMan_unlockTexture(mTexMan, item.mTextureId);
+        mTexMan->unlockTexture(item.mTextureId);
         RemoveTexture(item.mTextureId);
         item.mTextureId = tScreenGrabHandle::kNoScreenGrab;
     }
@@ -6433,9 +6415,6 @@ void cPS2GraphicsMan::SetNewTextureData(int textureId, const SHAPE* objp, int co
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_SetNewTextureData1);
 #ifdef SKIP_ASM
-extern "C" void cTextureMan_SetNewTextureData(void* gm, int texId, const char* pixels, unsigned int width,
-                                              unsigned int height, unsigned int mipCount, int texelFormat,
-                                              int clutFormat, const char* clutData, int copyData);
 
 /**
  * Replaces a texture's pixels and CLUT from raw data: forwards all arguments to cTextureMan_SetNewTextureData on mTexMan.
@@ -6457,7 +6436,8 @@ void cPS2GraphicsMan::SetNewTextureData1(int texId, const char* pixels, unsigned
                                          unsigned int mipCount, int texelFormat, int clutFormat, const char* clutData,
                                          int copyData)
 {
-    cTextureMan_SetNewTextureData(mTexMan, texId, pixels, width, height, mipCount, texelFormat, clutFormat, clutData, copyData);
+    mTexMan->SetNewTextureData(texId, (void*)pixels, width, height, mipCount, texelFormat, clutFormat,
+                               (void*)clutData, copyData);
 }
 #endif
 
@@ -6468,7 +6448,6 @@ INCLUDE_ASM("render/particle", cPS2GraphicsMan_LockFrameToTexture);
 
 
 
-extern "C" void cTextureMan_LockFrameToTexture_D348(void* texset, int idx, unsigned int* buf) __asm__("cTextureMan_LockFrameToTexture");
 
 /**
  * Redirects drawing into a locked texture.
@@ -6485,7 +6464,7 @@ bool cPS2GraphicsMan::LockFrameToTexture(int idx, int)
 {
     unsigned int buf = mVifCursor;
     unsigned int packetAddr = buf | 0x30000000;
-    cTextureMan_LockFrameToTexture_D348(((void*)mTexMan), idx, &packetAddr);
+    mTexMan->LockFrameToTexture(idx, (ulong**)&packetAddr);
     unsigned int next = packetAddr & 0x0FFFFFFF;
     mVifCursor = next;
     cPS2DeferManager* ring = mpDeferMan;
@@ -6615,7 +6594,6 @@ void cPS2GraphicsMan::writeFrameRegPacket(ulong** pp, int frameMask, int mode)
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_AddLockedFrameTexture__FPv);
 #ifdef SKIP_ASM
-extern "C" int cTextureMan_AddLockedFrameTexture(cTextureMan* texMan, int width, int height, int texelFormat);
 
 /**
  * Creates a texture the frame can later be rendered into.
@@ -6630,7 +6608,7 @@ extern "C" int cTextureMan_AddLockedFrameTexture(cTextureMan* texMan, int width,
  */
 int cPS2GraphicsMan::AddLockedFrameTexture(int width, int height, int texelFormat)
 {
-    return cTextureMan_AddLockedFrameTexture(mTexMan, width, height, texelFormat);
+    return mTexMan->AddLockedFrameTexture(width, height, texelFormat);
 }
 #endif
 
@@ -7062,16 +7040,16 @@ t4Vector cPS2GraphicsMan::transformByNetMatrix(t4Vector* point)
         : "memory");
     return result;
 #else
-    char* mat = (char*)&mNetMatrix;
+    t4Matrix* mat = &mNetMatrix;
     t4Vector result;
-    result.x = ((t4Matrix*)mat)->row[0].x * point->x + ((t4Matrix*)mat)->row[1].x * point->y
-        + ((t4Matrix*)mat)->row[2].x * point->z + ((t4Matrix*)mat)->row[3].x * point->w;
-    result.y = ((t4Matrix*)mat)->row[0].y * point->x + ((t4Matrix*)mat)->row[1].y * point->y
-        + ((t4Matrix*)mat)->row[2].y * point->z + ((t4Matrix*)mat)->row[3].y * point->w;
-    result.z = ((t4Matrix*)mat)->row[0].z * point->x + ((t4Matrix*)mat)->row[1].z * point->y
-        + ((t4Matrix*)mat)->row[2].z * point->z + ((t4Matrix*)mat)->row[3].z * point->w;
-    result.w = ((t4Matrix*)mat)->row[0].w * point->x + ((t4Matrix*)mat)->row[1].w * point->y
-        + ((t4Matrix*)mat)->row[2].w * point->z + ((t4Matrix*)mat)->row[3].w * point->w;
+    result.x = mat->row[0].x * point->x + mat->row[1].x * point->y
+        + mat->row[2].x * point->z + mat->row[3].x * point->w;
+    result.y = mat->row[0].y * point->x + mat->row[1].y * point->y
+        + mat->row[2].y * point->z + mat->row[3].y * point->w;
+    result.z = mat->row[0].z * point->x + mat->row[1].z * point->y
+        + mat->row[2].z * point->z + mat->row[3].z * point->w;
+    result.w = mat->row[0].w * point->x + mat->row[1].w * point->y
+        + mat->row[2].w * point->z + mat->row[3].w * point->w;
     return result;
 #endif /* EE_INLINE_ASM */
 }
@@ -8130,7 +8108,7 @@ void cPS2GraphicsMan::RenderLineStrip(int n, const tBxVertex* verts, int)
                 edgePoints[1] = cur;
                 edgeVerts[1] = *vtx;
                 codes[1] = code;
-                cPS2GraphicsMan_clipLineSegment(((char*)this), edgeVerts, edgePoints, codes);
+                clipLineSegment((tBxVertex*)edgeVerts, (t4Vector*)edgePoints, codes);
                 lineStripPacket_beginStrip((sPartGsCtx*)&ctx, (sPartGsVtx*)&edgeVerts[0], (sPartGsPos*)&edgePoints[0]);
                 lineStripPacket_addVertex((sPartGsCtx*)&ctx, (sPartGsVtx*)vtx, (sPartGsPos*)&cur);
             } else {
@@ -8146,7 +8124,7 @@ void cPS2GraphicsMan::RenderLineStrip(int n, const tBxVertex* verts, int)
             edgePoints[1] = cur;
             edgeVerts[1] = *vtx;
             codes[1] = code;
-            cPS2GraphicsMan_clipLineSegment(((char*)this), edgeVerts, edgePoints, codes);
+            clipLineSegment((tBxVertex*)edgeVerts, (t4Vector*)edgePoints, codes);
             lineStripPacket_addVertex((sPartGsCtx*)&ctx, (sPartGsVtx*)&edgeVerts[1], (sPartGsPos*)&edgePoints[1]);
         } else if ((prevCode & code) == 0) {
             sVtx1AD0 edgeVerts[2];
@@ -8158,7 +8136,7 @@ void cPS2GraphicsMan::RenderLineStrip(int n, const tBxVertex* verts, int)
             edgePoints[1] = cur;
             edgeVerts[1] = *vtx;
             codes[1] = code;
-            if (cPS2GraphicsMan_clipLineSegment(((char*)this), edgeVerts, edgePoints, codes)) {
+            if (clipLineSegment((tBxVertex*)edgeVerts, (t4Vector*)edgePoints, codes)) {
                 lineStripPacket_beginStrip((sPartGsCtx*)&ctx, (sPartGsVtx*)&edgeVerts[0], (sPartGsPos*)&edgePoints[0]);
                 lineStripPacket_addVertex((sPartGsCtx*)&ctx, (sPartGsVtx*)&edgeVerts[1], (sPartGsPos*)&edgePoints[1]);
             }
@@ -9722,7 +9700,6 @@ INCLUDE_ASM("render/particle", cPS2GridMesh_Update3);
 
 extern "C" void cPS2GridMesh_storePosition_vt(void* self, void* dst, int idx, float* src) __asm__("cPS2GridMesh_storePosition");
 
-extern "C" void cPS2GridMesh_storeColour_col(void* self, void* dst, int idx, float* src) __asm__("cPS2GridMesh_storeColour");
 
 /**
  * Updates the mesh's positions, colours and texture coordinates; on the first call fills both buffers.
@@ -9752,10 +9729,10 @@ void cPS2GridMesh::Update(float* verts, float* colors, float* uvs)
         int idx = 0;
         for (int col = 0; col < m_iWidth; col++) {
             storeUV(strip->mUVs, idx, uvs + topIdx * 2);
-            cPS2GridMesh_storeColour_col(this, strip->mColours, idx, colors + topIdx * 4);
+            storeColour(strip->mColours, idx, colors + topIdx * 4);
             cPS2GridMesh_storePosition_vt(this, strip->mPositions, idx, verts + topIdx * 3);
             storeUV(strip->mUVs, idx + 1, uvs + bottomIdx * 2);
-            cPS2GridMesh_storeColour_col(this, strip->mColours, idx + 1, colors + bottomIdx * 4);
+            storeColour(strip->mColours, idx + 1, colors + bottomIdx * 4);
             cPS2GridMesh_storePosition_vt(this, strip->mPositions, idx + 1, verts + bottomIdx * 3);
             idx += 2;
             topIdx++;
@@ -9773,10 +9750,10 @@ void cPS2GridMesh::Update(float* verts, float* colors, float* uvs)
             int idx = 0;
             for (int col = 0; col < m_iWidth; col++) {
                 storeUV(strip->mUVs, idx, uvs + topIdx * 2);
-                cPS2GridMesh_storeColour_col(this, strip->mColours, idx, colors + topIdx * 4);
+                storeColour(strip->mColours, idx, colors + topIdx * 4);
                 cPS2GridMesh_storePosition_vt(this, strip->mPositions, idx, verts + topIdx * 3);
                 storeUV(strip->mUVs, idx + 1, uvs + bottomIdx * 2);
-                cPS2GridMesh_storeColour_col(this, strip->mColours, idx + 1, colors + bottomIdx * 4);
+                storeColour(strip->mColours, idx + 1, colors + bottomIdx * 4);
                 cPS2GridMesh_storePosition_vt(this, strip->mPositions, idx + 1, verts + bottomIdx * 3);
                 idx += 2;
                 topIdx++;
@@ -10160,9 +10137,6 @@ extern "C" void list_deleteAll(void* head)
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_UpdateFullScreenEffects);
 #ifdef SKIP_ASM
-extern "C" void cPS2GraphicsMan_copyDepthFog(void* self, int a1);
-extern "C" void cPS2GraphicsMan_copyScreenTint(void* self, int a1);
-extern "C" void cPS2GraphicsMan_copyLightGlow(void* self, int a1);
 
 /**
  * Updates the full-screen effects of a view: cPS2GraphicsMan_copyDepthFog, cPS2GraphicsMan_copyScreenTint and cPS2GraphicsMan_copyLightGlow, each with @p view.
@@ -10171,9 +10145,9 @@ extern "C" void cPS2GraphicsMan_copyLightGlow(void* self, int a1);
  */
 void cPS2GraphicsMan::UpdateFullScreenEffects(int view)
 {
-    cPS2GraphicsMan_copyDepthFog(this, view);
-    cPS2GraphicsMan_copyScreenTint(this, view);
-    cPS2GraphicsMan_copyLightGlow(this, view);
+    copyDepthFog(view);
+    copyScreenTint(view);
+    copyLightGlow(view);
 }
 #endif
 
@@ -10249,9 +10223,7 @@ void cPS2GraphicsMan::SetLensFXCallBack(void* callback, void* callbackArg)
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_ResolveCharModel);
 #ifdef SKIP_ASM
-extern "C" int cGraphicsMan_GetTextureID(void* self, const char* name);
 extern "C" int strncmp(const char* a, const char* b, int n);
-extern "C" void cGraphicsMan_AddBlendedMatrix(void* gfx, void* m);
 extern "C" int areBlendedMatricesEqual(void* m, void* slot, int a, int b, int c);
 
 struct sKey_66F0 {
@@ -10354,7 +10326,7 @@ void cPS2GraphicsMan::ResolveCharModel(tMdfModelHeader* baseInModel, char* base,
                     env = (char)envDigit - '0';
             }
         }
-        bones[i].name = cGraphicsMan_GetTextureID(this, nameRecord);
+        bones[i].name = GetTextureID(nameRecord);
         bones[i].env = env;
     }
     for (int i = 0; i < inModel->nmats; i++) {
@@ -10367,7 +10339,7 @@ void cPS2GraphicsMan::ResolveCharModel(tMdfModelHeader* baseInModel, char* base,
         (*(unsigned char**)&blendEntry->m_matrixList) = (unsigned char*)(base + (int)((unsigned char*)blendEntry->m_matrixList));
         for (int j = 0; j < blendEntry->m_iNumMatrices; j++)
             ((unsigned char*)blendEntry->m_matrixList)[j * 4 + 2] += tbl[((unsigned char*)blendEntry->m_matrixList)[j * 4 + 3]];
-        cGraphicsMan_AddBlendedMatrix(this, blendEntry);
+        AddBlendedMatrix(blendEntry);
         for (int k = 0;; k++) {
             if (k == count) {
                 slots[count].m_iNumMatrices = blendEntry->m_iNumMatrices;
@@ -11156,7 +11128,7 @@ void cPS2GraphicsMan::RenderBoardWake(tBoardWakeVertex** verts, int numSegmentsW
     MEM_fill((void*)cPS2ScratchPad_freeSpace, 0, 0x30);
     int i;
     for (i = 0; i < numSegmentsWide - 1; i++) {
-        cPS2GraphicsMan_sendWakeRibbon(this, verts, startIndex, numIndices, stripLength, i, i + 1, alphaMultiplier, alphaDelta);
+        sendWakeRibbon((tBxVertex**)verts, startIndex, numIndices, stripLength, i, i + 1, alphaMultiplier, alphaDelta);
     }
     cPS2DeferManager* ring = mpDeferMan;
     unsigned int next = mVifCursor;
@@ -11839,13 +11811,13 @@ extern t4Vector cIrradiance_kv4White;
  */
 extern "C" void cIrradiance_buildDefault(t4Vector* self, void* sunPos)
 {
-    cIrradiance_Clear(self);
+    cIrradiance::Clear(self);
     cIrradianceDataBase* lib = &cIrradianceDataBase_TheDataBase;
     if (lib->mNumItem > 0) {
-        cIrradiance_addTinted(self, (t4Vector*)lib->Get(cIrradianceDataBase_mDefaultId), &cIrradiance_kv4White, 1.0f);
+        cIrradiance::addTinted(self, (t4Vector*)lib->Get(cIrradianceDataBase_mDefaultId), &cIrradiance_kv4White, 1.0f);
     }
     if (sunPos != 0) {
-        cIrradiance_addSunTerm(self, sunPos, 1.0f);
+        cIrradiance::addSunTerm(self, sunPos, 1.0f);
     }
 }
 #endif
@@ -11886,7 +11858,6 @@ extern "C" void fSinCos(float* s, float* c, float angle);
 extern "C" float func_0031C128(float x);
 extern "C" float func_0031C228(float x);
 extern "C" void func_00389840(t4Vector* out, sMat3_9CB8* m, int a, int b);
-extern "C" void cIrradiance_addScaledW_9CB8(void* dst, t4Vector* src, float dt) __asm__("cIrradiance_addScaledW");
 
 static inline t4Vector GetPos_9CB8(const sMat_9CB8& m)
 {
@@ -12216,7 +12187,7 @@ void cIrradiance::addSunTerm(t4Vector* out, void* sunp, float scale)
     sMat_9CB8 basisRotation = Mul_9CB8(cIrradiance_addSunTerm_axisSwapMatrix, sunFrame);
     sMat3_9CB8 rotation3x3 = ToMat3_9CB8(basisRotation);
     func_00389840(prm, &rotation3x3, 3, 3);
-    cIrradiance_addScaledW_9CB8(out, prm, scale * 0.75000656f);
+    ((cIrradiance*)out)->addScaledW((cIrradiance*)prm, scale * 0.75000656f);
 }
 #endif
 
@@ -12436,7 +12407,7 @@ void cIrradiance::addWorldLight(float* point, tLightRecord* forceSrc)
             out.y = y;
             out.z = z;
         }
-        cIrradiance_addLightFromDirection(this, (float*)&n, &out);
+        addLightFromDirection((float*)&n, &out);
         break;
     case eNEWLight_Point:
         if (!testPointLightReach(point, (float*)&n, (tLightRecord*)forceSrc, &dist, &inv))
@@ -12447,7 +12418,7 @@ void cIrradiance::addWorldLight(float* point, tLightRecord* forceSrc)
         out.x = forceSrc->m_fvColor[0] * k;
         out.y = forceSrc->m_fvColor[1] * k;
         out.z = forceSrc->m_fvColor[2] * k;
-        cIrradiance_addLightFromDirection(this, (float*)&n, &out);
+        addLightFromDirection((float*)&n, &out);
         break;
     }
 }

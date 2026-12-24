@@ -1,7 +1,7 @@
 #include "common.h"
 #include "worldpainter/worldpainterman.h"
+#include "worldpainter/worldpainterquery.h"
 
-extern "C" void cWorldPainterQuery_reset(void);
 
 //100%
 INCLUDE_ASM("worldpainter/worldpainterman", cWorldPainterMan_reset__FPv);
@@ -12,7 +12,7 @@ INCLUDE_ASM("worldpainter/worldpainterman", cWorldPainterMan_reset__FPv);
  */
 void cWorldPainterMan::reset()
 {
-    cWorldPainterQuery_reset();
+    cWorldPainterQuery::reset();
 }
 #endif
 

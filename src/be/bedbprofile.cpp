@@ -2,8 +2,8 @@
 #include "be/bedbprofile.h"
 #include "be/beintnewrace.h"
 #include "be/beintreward.h"
+#include "be/belibrary.h"
 
-extern "C" int cBELibrary_getScoreType(int a, int b);
 
 //100%
 INCLUDE_ASM("be/bedbprofile", cBECharProfileDB_getScoreStats__FPvii);
@@ -21,11 +21,11 @@ INCLUDE_ASM("be/bedbprofile", cBECharProfileDB_getScoreStats__FPvii);
  */
 void* cBECharProfileDB::getScoreStats(int locID, int event)
 {
-    int type = cBELibrary_getScoreType(locID, event);
+    int type = cBELibrary::getScoreType(locID, event);
     if (type == kNoScoreType) {
         return 0;
     }
-    return &((&((cBECharProfileDB*)this)->mScoreStats[0]))[type];
+    return &((&this->mScoreStats[0]))[type];
 }
 #endif
 
@@ -110,7 +110,7 @@ static inline int IsBetter_00152460(int stat, tBETrackScore* s, unsigned int val
  */
 bool cBECharProfileDB::updateScoreStats(int locationId, int stat, unsigned int value)
 {
-    int type = cBELibrary_getScoreType(locationId, stat);
+    int type = cBELibrary::getScoreType(locationId, stat);
     if (type == kNoScoreType)
         return false;
     if (value == 0)
@@ -155,7 +155,7 @@ bool cBECharProfileDB::updateMedalStats(int ev, int mode, int place)
 {
     if (place != kMEDAL_NONE)
     {
-        int type = cBELibrary_getScoreType(ev, mode);
+        int type = cBELibrary::getScoreType(ev, mode);
         if (type != kNoScoreType)
         {
             tBETrackScore* placeStat = &mScoreStats[type];

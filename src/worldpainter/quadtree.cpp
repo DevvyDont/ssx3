@@ -3905,7 +3905,7 @@ INCLUDE_ASM("worldpainter/quadtree", cPS2MemCard_startCloseFile__FPv);
  */
 void* cPS2MemCard::startCloseFile()
 {
-    return ((cPS2MemCard*)this)->enterState(73);
+    return this->enterState(73);
 }
 #endif
 
@@ -3983,7 +3983,7 @@ INCLUDE_ASM("worldpainter/quadtree", cPS2MemCard_startFlushFile__FPv);
  */
 void* cPS2MemCard::startFlushFile()
 {
-    return ((cPS2MemCard*)this)->enterState(71);
+    return this->enterState(71);
 }
 #endif
 

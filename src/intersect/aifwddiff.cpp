@@ -83,7 +83,7 @@ void cAIFwdDiffCache::GetFwdDiff(tPatchRecord* src, tAIFwdDiff** out)
         n = n->mHashLink;
     }
     n = (mAgeQueue);
-    cAIFwdDiffCache_RemoveFromHash(this, n);
+    RemoveFromHash(n);
     n->mKey = key;
     AddToHash(n);
     mAgeQueue = n->mNext;
@@ -381,8 +381,6 @@ bool bxSphereTree::IsRiderTreeCollision(cRiderSphereTree* shape, int outPush, in
 //100%
 INCLUDE_ASM("intersect/aifwddiff", bxSphereTree_Is2SidedTriCollision);
 #ifdef SKIP_ASM
-extern "C" float SphereTree_GetRadius(void* self);
-extern "C" int SphereTree_IsTriCollision(void* self, void* a1, void* a2, void* a3, void* v, void* a5, void* a6);
 
 
 /**
@@ -408,14 +406,14 @@ int bxSphereTree::Is2SidedTriCollision(t4Vector* point1, t4Vector* point2, t4Vec
         t4Vector toCentre = Vec4SubNoClobber(*(&transCenter), *point1);
         dot = Vec4Dot(*dir, toCentre);
     }
-    if (SphereTree_GetRadius(this) < __builtin_fabsf(dot)) {
+    if (((SphereTree*)this)->GetRadius() < __builtin_fabsf(dot)) {
         return 0;
     }
     if (dot < 0.0f) {
         t4Vector nd = Vec4ScaleNoClobber(*dir, -1.0f);
-        return SphereTree_IsTriCollision(this, point1, point2, point3, &nd, overlap, loc);
+        return ((SphereTree*)this)->IsTriCollision(point1, point2, point3, &nd, overlap, loc);
     }
-    return SphereTree_IsTriCollision(this, point1, point2, point3, dir, overlap, loc);
+    return ((SphereTree*)this)->IsTriCollision(point1, point2, point3, dir, overlap, loc);
 }
 #endif
 
@@ -881,8 +879,6 @@ extern "C" void nash_Nash_findkey(nash_CellKey* key, tBoundBox* box)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("intersect/aifwddiff", nash_Nash_movenode);
 #ifdef SKIP_ASM
-extern "C" void nash_Cell_movenode_91E0(nash_Cell* node, int idx, nash_Node* item, nash_CellKey* from,
-                              nash_CellKey* to, nash_Octant* root) __asm__("nash_Cell_movenode");
 
 static inline int Equal_91E0(const nash_CellKey& a, const nash_CellKey& b)
 {
@@ -904,7 +900,7 @@ static inline void Move_91E0(nash_Octant* root, int idx, nash_Node* item, nash_C
         Remove_91E0(root, idx, item, from);
         root->addnode(idx, item, (nash_CellKey*)to);
     } else {
-        nash_Cell_movenode_91E0(root->rootcell, idx, item, (nash_CellKey*)from, (nash_CellKey*)to, root);
+        root->rootcell->movenode(idx, item, from, to, (nash_CellKey*)root);
     }
 }
 

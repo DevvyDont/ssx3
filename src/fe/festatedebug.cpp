@@ -7,17 +7,13 @@
 #include "ui/uiengine.h"
 #include "ui/uitext.h"
 #include "fe/festatecharselect.h"
+#include "fe/fecustom.h"
 
 //100%
 INCLUDE_ASM("fe/festatedebug", cScreenKeyboard_initScreenKeyboard);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 struct cUIText;
-void cUIText_setAsciiString(cUIText* self, const char* s) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
-extern "C" void cScreenKeyboard_setInputText(void* self, char* s);
-extern "C" void cScreenKeyboard_getKeyObjName(void* self, int id, char* buf);
-extern "C" void cScreenKeyboard_getCursorObjName(void* self, int id, char* buf);
 
 /**
  * Sets up an on-screen keyboard on a screen: key labels, hidden cursors and the starting text "mypro1".
@@ -30,32 +26,32 @@ extern "C" void cScreenKeyboard_getCursorObjName(void* self, int id, char* buf);
  */
 void cScreenKeyboard::initScreenKeyboard(cUIScreen* screen)
 {
-    cUIThing* textObj;
-    textObj = (cUIThing*)cUIScreen_getObjectByHashName(screen, GetHashValue32("keyboard_arrLeft"));
+    cUIText* textObj;
+    textObj = (cUIText*)screen->getObjectByHashName(GetHashValue32("keyboard_arrLeft"));
     if (textObj != 0)
     {
         textObj->setVisible(1);
-        cUIText_setAsciiString((cUIText*)textObj, "<-");
+        textObj->setAsciiString("<-");
     }
-    textObj = (cUIThing*)cUIScreen_getObjectByHashName(screen, GetHashValue32("keyboard_arrRight"));
+    textObj = (cUIText*)screen->getObjectByHashName(GetHashValue32("keyboard_arrRight"));
     if (textObj != 0)
     {
         textObj->setVisible(1);
-        cUIText_setAsciiString((cUIText*)textObj, "->");
+        textObj->setAsciiString("->");
     }
-    textObj = (cUIThing*)cUIScreen_getObjectByHashName(screen, GetHashValue32("keyboard_end"));
+    textObj = (cUIText*)screen->getObjectByHashName(GetHashValue32("keyboard_end"));
     if (textObj != 0)
     {
         textObj->setVisible(1);
-        cUIText_setAsciiString((cUIText*)textObj, "END");
+        textObj->setAsciiString("END");
     }
-    textObj = (cUIThing*)cUIScreen_getObjectByHashName(screen, GetHashValue32("cursor_arrLeft"));
+    textObj = (cUIText*)screen->getObjectByHashName(GetHashValue32("cursor_arrLeft"));
     if (textObj != 0)
         textObj->setVisible(0);
-    textObj = (cUIThing*)cUIScreen_getObjectByHashName(screen, GetHashValue32("cursor_arrRight"));
+    textObj = (cUIText*)screen->getObjectByHashName(GetHashValue32("cursor_arrRight"));
     if (textObj != 0)
         textObj->setVisible(0);
-    textObj = (cUIThing*)cUIScreen_getObjectByHashName(screen, GetHashValue32("cursor_end"));
+    textObj = (cUIText*)screen->getObjectByHashName(GetHashValue32("cursor_end"));
     if (textObj != 0)
         textObj->setVisible(0);
     char name[0x20];
@@ -64,12 +60,12 @@ void cScreenKeyboard::initScreenKeyboard(cUIScreen* screen)
     ch[0] = 'A';
     for (int i = 0; i < 26; i++)
     {
-        cScreenKeyboard_getKeyObjName(((char*)this), i + 10, name);
-        textObj = (cUIThing*)cUIScreen_getObjectByHashName(screen, GetHashValue32(name));
+        getKeyObjName(i + 10, name);
+        textObj = (cUIText*)screen->getObjectByHashName(GetHashValue32(name));
         if (textObj != 0)
-            cUIText_setAsciiString((cUIText*)textObj, ch);
-        cScreenKeyboard_getCursorObjName(((char*)this), i + 10, name);
-        textObj = (cUIThing*)cUIScreen_getObjectByHashName(screen, GetHashValue32(name));
+            textObj->setAsciiString(ch);
+        getCursorObjName(i + 10, name);
+        textObj = (cUIText*)screen->getObjectByHashName(GetHashValue32(name));
         if (textObj != 0)
             textObj->setVisible(0);
         ch[0]++;
@@ -77,23 +73,23 @@ void cScreenKeyboard::initScreenKeyboard(cUIScreen* screen)
     ch[0] = '0';
     for (int j = 0; j < 10; j++)
     {
-        cScreenKeyboard_getKeyObjName(((char*)this), j, name);
-        textObj = (cUIThing*)cUIScreen_getObjectByHashName(screen, GetHashValue32(name));
+        getKeyObjName(j, name);
+        textObj = (cUIText*)screen->getObjectByHashName(GetHashValue32(name));
         if (textObj != 0)
-            cUIText_setAsciiString((cUIText*)textObj, ch);
-        cScreenKeyboard_getCursorObjName(((char*)this), j, name);
-        textObj = (cUIThing*)cUIScreen_getObjectByHashName(screen, GetHashValue32(name));
+            textObj->setAsciiString(ch);
+        getCursorObjName(j, name);
+        textObj = (cUIText*)screen->getObjectByHashName(GetHashValue32(name));
         if (textObj != 0)
             textObj->setVisible(0);
         ch[0]++;
     }
-    textObj = (cUIThing*)cUIScreen_getObjectByHashName(screen, GetHashValue32("cursor_A"));
+    textObj = (cUIText*)screen->getObjectByHashName(GetHashValue32("cursor_A"));
     if (textObj != 0)
         textObj->setVisible(1);
-    cScreenKeyboard_setInputText(((char*)this), "mypro1");
-    textObj = (cUIThing*)cUIScreen_getObjectByHashName(screen, GetHashValue32("profilename"));
+    setInputText("mypro1");
+    textObj = (cUIText*)screen->getObjectByHashName(GetHashValue32("profilename"));
     if (textObj != 0)
-        cUIText_setAsciiString((cUIText*)textObj, mHiScoreName);
+        textObj->setAsciiString(mHiScoreName);
 }
 #endif
 
@@ -101,7 +97,6 @@ void cScreenKeyboard::initScreenKeyboard(cUIScreen* screen)
 INCLUDE_ASM("fe/festatedebug", cScreenKeyboard_onInput);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 
 /**
  * Handles one input event on the on-screen debug keyboard: moves the key cursor or presses the highlighted key, and
@@ -120,7 +115,7 @@ bool cScreenKeyboard::onInput(const cUIInput* pInput)
 {
     char buf[0x20];
     getCursorObjName(mCurrentKey, buf);
-    cUIThing* keyObject = (cUIThing*)cUIScreen_getObjectByHashName(this, GetHashValue32(buf));
+    cUIThing* keyObject = (cUIThing*)getObjectByHashName(GetHashValue32(buf));
     if (keyObject) {
         keyObject->setVisible(0);
     }
@@ -138,7 +133,7 @@ bool cScreenKeyboard::onInput(const cUIInput* pInput)
         toggleShift();
     }
     getCursorObjName(mCurrentKey, buf);
-    keyObject = (cUIThing*)cUIScreen_getObjectByHashName(this, GetHashValue32(buf));
+    keyObject = (cUIThing*)getObjectByHashName(GetHashValue32(buf));
     if (keyObject) {
         keyObject->setVisible(1);
     }
@@ -149,7 +144,6 @@ bool cScreenKeyboard::onInput(const cUIInput* pInput)
 //100%
 INCLUDE_ASM("fe/festatedebug", cFEStateCharSelect_cFEStateCharSelect);
 #ifdef SKIP_ASM
-extern "C" unsigned char cFECustom_getPlayerCtrlMask(void* self, signed char a1);
 
 /**
  * Constructs the character-select state for one rider slot: base cUIState, cFEStateCharSelect_vtbl, state id 9.
@@ -173,9 +167,9 @@ cFEStateCharSelect::cFEStateCharSelect(cUIEngine* owner, signed char count) : cF
     mUserNum = n;
     mpSelectedCharWidget = 0;
     mCheatCharID = 0;
-    void* mgr = (void*)mpEngine->mpCustom;
+    cFECustom* mgr = (cFECustom*)mpEngine->mpCustom;
     for (; i < n; i++) {
-        mask &= ~cFECustom_getPlayerCtrlMask(mgr, i);
+        mask &= ~mgr->getPlayerCtrlMask((signed char)i);
     }
     mCtrlBits = mask;
 }

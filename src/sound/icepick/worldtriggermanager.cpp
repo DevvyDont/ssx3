@@ -158,14 +158,8 @@ INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldTriggerInstance_Update);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern "C" float* cSSXAudio_GetCurrAppliedVolumePtr(void* self, int a1, int a2);
-extern "C" int cBankSys_SFX_End(void* self);
-extern "C" cRider* cSSXAudio_GetFocusRider(void* self, int which);
 extern "C" int strcmp(const void* a, const void* b);
 extern "C" int func_0029B818(void* sys, void* name, int* rec);
-extern "C" void cCrowdSys_OpenObjectOpts(void* sys);
-extern "C" int cCrowdSys_AddObject(void* sys, int a);
-extern "C" void cCrowdSys_SetObjectLoudness(void* sys, int idx, int v);
 extern "C" int cWorldTriggerInstance_CrowdTrigger(cWorldTriggerInstance* self, int idx);
 extern "C" int cWorldTriggerInstance_TriggerToPatch(cWorldTriggerInstance* self, int idx, int* type, int* a, int* b, int c, int d);
 extern "C" int cWorldTriggerInstance_SwapTriggerToString(cWorldTriggerInstance* self, int idx, char* dst);
@@ -223,7 +217,7 @@ static inline void voiceTail_4C38(cWorldTriggerInstance* t)
     cBankManager& bankManager = *cAudioInterface_bxAudio();
     optsVol_4C38(bankManager, (int)(t->m_fVolume * 127.0f));
     cStreamSys& pp = *cAudioInterface_bxAudio();
-    float* r = cSSXAudio_GetCurrAppliedVolumePtr(cAudioInterface_bxAudio(), 5, 0);
+    float* r = cAudioInterface_bxAudio()->GetCurrAppliedVolumePtr(5, 0);
     pp.mVolControl[pp.mInst] = r;
     if (t->m_bPositional != 0) {
         cStreamSys& p1 = *cAudioInterface_bxAudio();
@@ -289,7 +283,7 @@ void cWorldTriggerInstance::Update()
         }
         swapResult = -1;
         if (rec[0] == kSwapTriggerBank) {
-            if (cSSXAudio_GetFocusRider(cAudioInterface_bxAudio(), -1)->mViewIndex != m_iViewPort) {
+            if (cAudioInterface_bxAudio()->GetFocusRider(-1)->mViewIndex != m_iViewPort) {
                 Reset();
                 return;
             }
@@ -317,14 +311,14 @@ void cWorldTriggerInstance::Update()
                 }
             }
             if (m_bCrowdTrigger != 0) {
-                cCrowdSys_OpenObjectOpts(cAudioInterface_bxAudio());
+                cAudioInterface_bxAudio()->OpenObjectOpts();
                 voiceTail_4C38(this);
-                m_iAudioHandle = cCrowdSys_AddObject(cAudioInterface_bxAudio(), rec[1]);
+                m_iAudioHandle = cAudioInterface_bxAudio()->AddObject(rec[1]);
                 return;
             }
             sfxBegin_4C38(cAudioInterface_bxAudio(), rec[0], rec[1]);
             voiceTail_4C38(this);
-            m_iAudioHandle = cBankSys_SFX_End(cAudioInterface_bxAudio());
+            m_iAudioHandle = cAudioInterface_bxAudio()->SFX_End();
             return;
         }
         Reset();
@@ -337,13 +331,13 @@ void cWorldTriggerInstance::Update()
                     m_iAudioHandle, 1, 0.1f);
         sfxBegin_4C38(cAudioInterface_bxAudio(), m_iBankReference, m_iPatchReference);
         voiceTail_4C38(this);
-        m_iAudioHandle = cBankSys_SFX_End(cAudioInterface_bxAudio());
+        m_iAudioHandle = cAudioInterface_bxAudio()->SFX_End();
         return;
     }
     if (m_bCrowdTrigger != 0) {
         if (m_iAudioHandle == cWorldTriggerInstance::kAudioNone)
             return;
-        cCrowdSys_SetObjectLoudness(cAudioInterface_bxAudio(), m_iAudioHandle, (int)(m_fVolume * 127.0f));
+        cAudioInterface_bxAudio()->SetObjectLoudness(m_iAudioHandle, (int)(m_fVolume * 127.0f));
         return;
     }
     if (m_iAudioHandle == cWorldTriggerInstance::kAudioNone)
@@ -361,7 +355,6 @@ void cWorldTriggerInstance::Update()
 INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldTriggerInstance_Stop);
 #ifdef SKIP_ASM
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern "C" void cCrowdSys_RemoveObject(void* snd, int id, float t);
 extern unsigned char str_empty_j[];
 
 /**
@@ -378,7 +371,7 @@ void cWorldTriggerInstance::Stop()
 {
     if (m_bCrowdTrigger != 0) {
         if (m_iAudioHandle != kAudioNone) {
-            cCrowdSys_RemoveObject(cAudioInterface_bxAudio(), m_iAudioHandle, 0.25f);
+            cAudioInterface_bxAudio()->RemoveObject(m_iAudioHandle, 0.25f);
         }
     } else if (m_iAudioHandle != kAudioNone) {
         cAudioInterface_bxAudio()->BANKMONITOR_StopHandle(
@@ -518,7 +511,7 @@ cWorldTriggerManager::cWorldTriggerManager()
     }
     m_aWorldTriggerInstances = arr;
     m_pcTriggerInfoFile = 0;
-    cWorldTriggerManager_LoadTriggerInfo(this);
+    LoadTriggerInfo();
 }
 #endif
 
@@ -810,9 +803,6 @@ INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldTriggerManager_HandleColl
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern "C" int cWorldTriggerManager_HasAfterCollisionTrigger(cWorldTriggerManager* self, int inst);
 extern "C" void cWorldTriggerManager_AddHitObject(cWorldTriggerManager* self, int id);
-float* cSSXAudio_GetCurrAppliedVolumePtr_f(void* self, int a1, int a2) __asm__("cSSXAudio_GetCurrAppliedVolumePtr");
-extern "C" int cSSXAudio_GetClosestCamera1(void* self, void* rider);
-extern "C" int cBankSys_SFX_End(void* self);
 
 #define MIN_5F60(a, b) ((a) < (b) ? (a) : (b))
 #define MAX_5F60(a, b) ((a) < (b) ? (b) : (a))
@@ -885,7 +875,7 @@ int cWorldTriggerManager::HandleCollision(int inst, int id, cRider* rider, int v
         }
         {
             cStreamSys& pt = *cAudioInterface_bxAudio();
-            float* h = cSSXAudio_GetCurrAppliedVolumePtr_f(cAudioInterface_bxAudio(), 7, 0);
+            float* h = cAudioInterface_bxAudio()->GetCurrAppliedVolumePtr(7, 0);
             pt.mVolControl[pt.mInst] = h;
         }
         if (rider != 0)
@@ -893,12 +883,12 @@ int cWorldTriggerManager::HandleCollision(int inst, int id, cRider* rider, int v
             cBankManager& riderManager = *cAudioInterface_bxAudio();
             riderManager.mPosition[riderManager.mInst] = &rider->mPosition;
             cStreamSys& pt = *cAudioInterface_bxAudio();
-            int h = cSSXAudio_GetClosestCamera1(cAudioInterface_bxAudio(), rider);
+            int h = cAudioInterface_bxAudio()->GetClosestCamera1(rider);
             pt.mViewport[pt.mInst] = h;
             cBankManager& flagManager = *cAudioInterface_bxAudio();
             flagManager.mPosStatic[flagManager.mInst] = 1;
         }
-        return cBankSys_SFX_End(cAudioInterface_bxAudio());
+        return cAudioInterface_bxAudio()->SFX_End();
     }
     return -1;
 }
@@ -908,7 +898,6 @@ int cWorldTriggerManager::HandleCollision(int inst, int id, cRider* rider, int v
 INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldTriggerManager_TriggerToPatch);
 #ifdef SKIP_ASM
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern "C" int cSoundSys_SndRand(cSoundSys* soundSys);
 extern "C" int cWorldTriggerManager_AdvancedTriggerToPatch(cWorldTriggerManager* self, int type, int* a, int* b, int* c, int arg);
 
 /**
@@ -949,7 +938,7 @@ int cWorldTriggerManager::TriggerToPatch(int trigger, int* bank, int* patch, int
         *bank = ((tRandomTrigger*)m_aTriggerInfo[trigger].m_pTriggerTypeStruct)->m_iBank;
         cSSXAudio* audio = cAudioInterface_bxAudio();
         cSoundSys& soundSys = *audio;
-        int rnd = cSoundSys_SndRand(&soundSys);
+        int rnd = soundSys.SndRand();
         tRandomTrigger* randomData = (tRandomTrigger*)m_aTriggerInfo[trigger].m_pTriggerTypeStruct;
         int pick = (unsigned)((rnd & 0x7FFF) * randomData->m_iTotalWeight) / 0x7FFF;
         if (pick < randomData->m_aiWeight[0]) *patch = randomData->m_aiPatch[0];
@@ -968,7 +957,6 @@ int cWorldTriggerManager::TriggerToPatch(int trigger, int* bank, int* patch, int
 INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldTriggerManager_AdvancedTriggerToPatch);
 #ifdef SKIP_ASM
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern "C" int cSSXAudio_SpeakPAPlace(void* mgr, int a1, int a2, int a3);
 
 /**
  * Resolves an advanced world audio trigger: only kAUDIO_TRIGGER_PA_Trigger (77) is known, and it plays through the
@@ -992,7 +980,7 @@ int cWorldTriggerManager::AdvancedTriggerToPatch(int trigger, int* bank, int* pa
     *noAudio = 0;
     if (trigger == kAUDIO_TRIGGER_PA_Trigger) {
         *noAudio = 1;
-        found = cSSXAudio_SpeakPAPlace(cAudioInterface_bxAudio(), 0, 1, viewPort);
+        found = cAudioInterface_bxAudio()->SpeakPAPlace(0, 1, viewPort);
     }
     return found;
 }
@@ -1264,7 +1252,6 @@ bool cWorldTriggerManager::SwapTrigger(int trigger)
 //100%
 INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldTriggerManager_MonitorTriggers);
 #ifdef SKIP_ASM
-extern "C" void cSSXAudio_DelayMonitorTriggers(void* self);
 
 /**
  * Turns world trigger monitoring on or off (+0x334), or with delay asks the audio system to turn it on later.
@@ -1281,7 +1268,7 @@ void cWorldTriggerManager::MonitorTriggers(int enable, int delay)
         mMonitorTriggers = enable;
         return;
     }
-    cSSXAudio_DelayMonitorTriggers(cAudioInterface_bxAudio());
+    cAudioInterface_bxAudio()->DelayMonitorTriggers();
 }
 #endif
 
@@ -1682,7 +1669,6 @@ struct sWtRoot_7318 {
 };
 
 extern "C" void nash_Nash_findkey(void* out, const void* box);
-extern "C" void nash_Octant_addnode(void* root, int idx, void* item, const void* target);
 
 static inline void insert_7318(char* w, void* item, const tBoundBox* box)
 {
@@ -1691,8 +1677,8 @@ static inline void insert_7318(char* w, void* item, const tBoundBox* box)
     sWtRoot_7318* r = (sWtRoot_7318*)w;
     sWtRoot_7318* rx = c.x < 0 ? r + 4 : r;
     sWtRoot_7318* ry = c.y < 0 ? rx + 2 : rx;
-    sWtRoot_7318* rz = c.z < 0 ? ry + 1 : ry;
-    nash_Octant_addnode(rz, 2, item, &c);
+    nash_Octant* rz = (nash_Octant*)(c.z < 0 ? ry + 1 : ry);
+    rz->addnode(2, (nash_Node*)item, (nash_CellKey*)&c);
 }
 
 /**
@@ -1732,8 +1718,6 @@ void cWorldSound::AddInstanceToGrid(tInstanceAudio* entry)
 INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldSound_RemoveInstanceFromGrid);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-extern "C" void nash_Cell_remnode(nash_Cell* cell, int kind, tInstanceAudio* item, nash_CellKey* target,
-                                  nash_CellKey* cur);
 extern "C" void cWorldSound_RemoveInstanceFromOverlapList(cWorldSound* self, tInstanceAudio* pInst);
 void operator_delete(int* p);
 
@@ -1743,7 +1727,7 @@ static inline void GetCell_2B7410(nash_CellKey* key, tBoundBox* box)
 }
 static inline void Remove_2B7410(nash_Octant* octant, tInstanceAudio* e, nash_CellKey* key)
 {
-    nash_Cell_remnode(octant->rootcell, 2, e, key, &octant->rootkey);
+    octant->rootcell->remnode(2, (nash_Node*)e, key, &octant->rootkey);
 }
 // The octant on one axis of the key: the first for a coordinate >= 0, else the one @p step octants on.
 static inline nash_Octant* Child_2B7410(nash_Octant* octant, int coord, int step)
@@ -1805,7 +1789,6 @@ struct tWtVector4 : t4Vector {
 
 
 extern "C" cGame* cAudioInterface_getGame(void);
-extern "C" void wtq_75D0(nash_privy_QueryHelper* h, void* partial, void* inside, void* pos, void* node, void* key) __asm__("nash_privy_QueryHelper_help1");
 
 // PORT: PS2-only VU0 inline asm (vector subtract).
 static inline tWtVector4 Sub_75D0(const t4Vector& a, const t4Vector& b)
@@ -1878,21 +1861,30 @@ void cAudioOverlapList::update(const t4Vector* pos)
         const t4Vector** pp = &posPtr;
         nash_privy_QueryHelper octantQuery0, octantQuery1, octantQuery2, octantQuery3, octantQuery4, octantQuery5, octantQuery6, octantQuery7;
         nash_Octant* k;
-        if (((void*)root[0].rootcell)) wtq_75D0(&octantQuery0, pl, pl, pp, ((void*)root[0].rootcell), &root[0]);
+        if (((void*)root[0].rootcell)) octantQuery0.help1((AudioOverlapCallback*)pl, (AudioOverlapCallback*)pl,
+                                                          (PointProximityTest*)pp, root[0].rootcell,
+                                                          (nash_CellKey*)&root[0]);
         k = &root[1];
-        if (((void*)root[1].rootcell)) wtq_75D0(&octantQuery1, pl, pl, pp, ((void*)k->rootcell), k);
+        if (((void*)root[1].rootcell)) octantQuery1.help1((AudioOverlapCallback*)pl, (AudioOverlapCallback*)pl,
+                                                          (PointProximityTest*)pp, k->rootcell, (nash_CellKey*)k);
         k = &root[2];
-        if (((void*)root[2].rootcell)) wtq_75D0(&octantQuery2, pl, pl, pp, ((void*)k->rootcell), k);
+        if (((void*)root[2].rootcell)) octantQuery2.help1((AudioOverlapCallback*)pl, (AudioOverlapCallback*)pl,
+                                                          (PointProximityTest*)pp, k->rootcell, (nash_CellKey*)k);
         k = &root[3];
-        if (((void*)root[3].rootcell)) wtq_75D0(&octantQuery3, pl, pl, pp, ((void*)k->rootcell), k);
+        if (((void*)root[3].rootcell)) octantQuery3.help1((AudioOverlapCallback*)pl, (AudioOverlapCallback*)pl,
+                                                          (PointProximityTest*)pp, k->rootcell, (nash_CellKey*)k);
         k = &root[4];
-        if (((void*)root[4].rootcell)) wtq_75D0(&octantQuery4, pl, pl, pp, ((void*)k->rootcell), k);
+        if (((void*)root[4].rootcell)) octantQuery4.help1((AudioOverlapCallback*)pl, (AudioOverlapCallback*)pl,
+                                                          (PointProximityTest*)pp, k->rootcell, (nash_CellKey*)k);
         k = &root[5];
-        if (((void*)root[5].rootcell)) wtq_75D0(&octantQuery5, pl, pl, pp, ((void*)k->rootcell), k);
+        if (((void*)root[5].rootcell)) octantQuery5.help1((AudioOverlapCallback*)pl, (AudioOverlapCallback*)pl,
+                                                          (PointProximityTest*)pp, k->rootcell, (nash_CellKey*)k);
         k = &root[6];
-        if (((void*)root[6].rootcell)) wtq_75D0(&octantQuery6, pl, pl, pp, ((void*)k->rootcell), k);
+        if (((void*)root[6].rootcell)) octantQuery6.help1((AudioOverlapCallback*)pl, (AudioOverlapCallback*)pl,
+                                                          (PointProximityTest*)pp, k->rootcell, (nash_CellKey*)k);
         k = &root[7];
-        if (((void*)root[7].rootcell)) wtq_75D0(&octantQuery7, pl, pl, pp, ((void*)k->rootcell), k);
+        if (((void*)root[7].rootcell)) octantQuery7.help1((AudioOverlapCallback*)pl, (AudioOverlapCallback*)pl,
+                                                          (PointProximityTest*)pp, k->rootcell, (nash_CellKey*)k);
         lastposition = *pos;
     }
 }

@@ -36,6 +36,16 @@
 #include "main/streampause.h"
 #include "placementnew.h"
 #include "fe/festateprogressive.h"
+#include "be/be.h"
+#include "be/beintplayer.h"
+#include "input/padcache.h"
+#include "main/inputsync.h"
+#include "object/bucketman.h"
+#include "replay/playbackman.h"
+#include "replay/replay.h"
+#include "ui/uiscreen.h"
+#include "util/menusys.h"
+#include "world/world.h"
 
 //100%
 INCLUDE_ASM("main/ssxappdtor", cSSXApp__cSSXApp);
@@ -2407,8 +2417,6 @@ void cGameComm::stopSyncInput()
 //100%
 INCLUDE_ASM("main/ssxappdtor", cGame_updateStreamFocus);
 #ifdef SKIP_ASM
-extern "C" void cGameViewMan_updateStreamFocus(cGameViewMan* viewMan);
-extern "C" int cGameViewMan_isStreamReady(cGameViewMan* viewMan);
 
 /**
  * Refreshes the views' stream focus and reports whether the stream is ready.
@@ -2421,11 +2429,11 @@ extern "C" int cGameViewMan_isStreamReady(cGameViewMan* viewMan);
  */
 bool cGame::updateStreamFocus()
 {
-    cGameViewMan_updateStreamFocus(ViewMan);
+    ViewMan->updateStreamFocus();
     if (IsStreamPaused != 0) {
         return false;
     }
-    if (cGameViewMan_isStreamReady(ViewMan) == 0) {
+    if (ViewMan->isStreamReady() == 0) {
         IsStreamPaused = 1;
         m_bFlushStreamer = 1;
         return false;
@@ -2534,12 +2542,6 @@ extern "C" void func_00244A38(void) {
 //100%
 INCLUDE_ASM("main/ssxappdtor", cGame_updateStreamLoading);
 #ifdef SKIP_ASM
-extern "C" void cGameViewMan_updateAll(cGameViewMan* viewMan);
-extern "C" void cSectionMan_update(void *);
-extern "C" void cGameViewMan_updateStreamFocus(cGameViewMan* viewMan);
-extern "C" int cGameViewMan_isStreamReady(cGameViewMan* viewMan);
-extern "C" void cGame_updateState(void *);
-void cWorld_update(void *) __asm__("cWorld_update__FPv");
 extern "C" void cWorldCache_flushInActivePages(void *);
 
 /**
@@ -2557,21 +2559,21 @@ extern "C" void cWorldCache_flushInActivePages(void *);
  */
 bool cGame::updateStreamLoading()
 {
-    if ((cGameViewMan_isStreamReady(ViewMan) == 0) || (SectionMan->m_bStreamReady == 0)) {
+    if ((ViewMan->isStreamReady() == 0) || (SectionMan->m_bStreamReady == 0)) {
         *(int *)(*(char**)World + 0x3D4) = 0;
-        cWorld_update(World);
-        cGameViewMan_updateAll(ViewMan);
+        World->update();
+        ViewMan->updateAll();
         if (SectionMan->m_bStreamReady == 0) {
-            cGame_updateState(this);
-            cSectionMan_update(SectionMan);
+            updateState();
+            SectionMan->update();
         }
-        if ((IsStreamPaused == 0) && (cGameViewMan_isStreamReady(ViewMan) == 0)) {
+        if ((IsStreamPaused == 0) && (ViewMan->isStreamReady() == 0)) {
             m_bFlushStreamer = 1;
         }
         IsStreamPaused = 1;
         if (m_bFlushStreamer != 0) {
             GrMan->FlushRenderer();
-            cGameViewMan_updateStreamFocus(ViewMan);
+            ViewMan->updateStreamFocus();
             cWorldCache_flushInActivePages(*(void**)World);
             m_bFlushStreamer = 0;
         }
@@ -2580,8 +2582,8 @@ bool cGame::updateStreamLoading()
     *(int *)(*(char**)World + 0x3D4) = 1;
     IsStreamPaused = 0;
     m_bFlushStreamer = 0;
-    cWorld_update(World);
-    cSectionMan_update(SectionMan);
+    World->update();
+    SectionMan->update();
     return true;
 }
 #endif
@@ -2590,21 +2592,12 @@ INCLUDE_ASM("main/ssxappdtor", cGame_updateUI);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" void cOVStateManager_update(void);
-extern "C" int cMenuSys_isActive(void* p);
 extern "C" void cOVStateManager_triggerOverlay(int id);
 extern "C" cSSXAudio* cAudioInterface_bxAudio(void);
-extern "C" void cSSXAudio_PlayIconSound(void* snd, int a, int b, float f);
-extern "C" void cUIEngine_update(void* p);
-extern "C" void cSSXAudio_StopRiderLoops(void* snd);
-extern "C" void cMenuSys_input(void* p);
 extern "C" int cGame_activatePauseMenu(char* self, int a);
 extern "C" int cOVStateManager_allowPauseMenu(void);
-extern "C" void cPadCache_clearAllVibrations(void* p);
 extern "C" void cOVStateManager_triggerPauseMenu(void);
-extern "C" void cSSXAudio_PauseAudio(void* snd);
-extern "C" void cSSXAudio_PlayPauseSound(void* snd);
 extern "C" int cOVStateManager_pauseOverlayActive(void);
-extern "C" void cPlaybackMan_update(void* p);
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern void* PadCache;
 extern cWScriptMan* cWScriptMan_TheWScriptMan;     // [O] cWScriptMan::TheWScriptMan
@@ -2614,7 +2607,6 @@ extern int cPauseState_FlagsTable[];
 
 
 
-extern "C" tMissionMenuQueueEntry* tMissionMenuQueue_getEntry(tMissionMenuQueue* self);
 
 
 struct sStateStack_4B48 {
@@ -2659,17 +2651,17 @@ static inline bool playing_4B48(char* pb)
 bool cGame::updateUI()
 {
     cOVStateManager_update();
-    if (cMenuSys_isActive(((void*)MenuSys)) == 0) {
+    if (MenuSys->isActive() == 0) {
         cWScriptMan* sm = WScriptMan;
         tMissionMenuQueue* msgQueue = &sm->MissionMenuQueue;
         // cWScriptMan::isMenuQueueReady, inline here
         if (sm->MissionMenuQueue.Current != sm->MissionMenuQueue.Next) {
-            tMissionMenuQueueEntry* msg = tMissionMenuQueue_getEntry(msgQueue);
+            tMissionMenuQueueEntry* msg = msgQueue->getEntry();
             if (msg->Cmd == kMissionCmd_MenuStart) {
                 cOVStateManager_triggerOverlay(29);
                 cPauseState_Stack[++cPauseState_StackIdx] = 3;
                 cPauseState_Flags = cPauseState_FlagsTable[3];
-                cSSXAudio_PlayIconSound(cAudioInterface_bxAudio(), 4, 0, 1.0f);
+                cAudioInterface_bxAudio()->PlayIconSound(4, 0, 1.0f);
                 return false;
             }
             if (msg->Cmd == kMissionCmd_MenuFail) {
@@ -2679,7 +2671,7 @@ bool cGame::updateUI()
                     cOVStateManager_triggerOverlay(0x1E);
                     cPauseState_Stack[++cPauseState_StackIdx] = 3;
                     cPauseState_Flags = cPauseState_FlagsTable[3];
-                    cUIEngine_update(UI);
+                    UI->update();
                 } else {
                     cWScriptMan_TheWScriptMan->MissionMenuQueue.getNextEntry();   // popMenuQueueEntry, inline
                 }
@@ -2692,32 +2684,32 @@ bool cGame::updateUI()
         cPauseState_Stack[++cPauseState_StackIdx] = 0xC;
         cPauseState_Flags = cPauseState_FlagsTable[12];
         cOVState_MESSAGECENTER_openRequest_4B48 = 0xFFFFFFFF;
-        cSSXAudio_StopRiderLoops(cAudioInterface_bxAudio());
+        cAudioInterface_bxAudio()->StopRiderLoops();
         return false;
     }
-    if (cMenuSys_isActive(((void*)MenuSys)) != 0) {
-        cUIEngine_update(UI);
-        cMenuSys_input(((void*)MenuSys));
+    if (MenuSys->isActive() != 0) {
+        UI->update();
+        MenuSys->input();
         return false;
     }
     if (cGame_activatePauseMenu((char*)this, 0) != 0 && !racing_4B48(*((int*)Replay))
         && !playing_4B48(((char*)PlaybackMan)) && cOVStateManager_allowPauseMenu() != 0) {
-        cPadCache_clearAllVibrations(PadCache);
+        ((cPadCache*)PadCache)->clearAllVibrations();
         cOVStateManager_triggerPauseMenu();
         cPauseState_Stack[++cPauseState_StackIdx] = 2;
         cPauseState_Flags = cPauseState_FlagsTable[2];
         UI->mpInput->setPadNum(*(unsigned char*)&PauseOwner);
-        cSSXAudio_PauseAudio(cAudioInterface_bxAudio());
-        cSSXAudio_PlayPauseSound(cAudioInterface_bxAudio());
+        cAudioInterface_bxAudio()->PauseAudio();
+        cAudioInterface_bxAudio()->PlayPauseSound();
         return false;
     }
     int wasPaused = cPauseState_Flags & 1;
-    cUIEngine_update(UI);
+    UI->update();
     if (cOVStateManager_pauseOverlayActive() != 0) {
         return false;
     }
-    cPlaybackMan_update(((char*)PlaybackMan));
-    if (cMenuSys_isActive(((void*)MenuSys)) != 0) {
+    PlaybackMan->update();
+    if (MenuSys->isActive() != 0) {
         return false;
     }
     if (wasPaused && (cPauseState_Flags & 1) == 0) {
@@ -2730,21 +2722,12 @@ bool cGame::updateUI()
 INCLUDE_ASM("main/ssxappdtor", cGame_updateAI);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" int cInputSync_aiinputready(cInputSync* inputSync);
-extern "C" int cInputSync_aiupdate(cInputSync* inputSync);
-extern "C" int cReplay_isPauseAI(cReplay* replay);
-extern "C" void cReplay_update(cReplay* replay);
 extern "C" int cPlaybackMan_isPauseAI(int);
-extern "C" void cBucketMan_updateBucket(void*, int);
-extern "C" void cBucketMan_mergeBucket(void*, int);
-extern "C" void cBucketMan_applyBucket(void*, int);
 extern "C" void cWScriptMan_update(int);
 extern "C" void cCrowdMan2d_update(int);
 extern "C" void cCrowdMan3d_update(int);
 extern "C" void cMultiParticleMan_update(int);
 extern "C" void cWorldSound_TriggerWorldAudio(int, int, int);
-extern "C" void cGameViewMan_updateAll(cGameViewMan* viewMan);
-extern "C" void cGame_updateState(void*);
 extern char gBucketMan[8];
 extern int cPauseState_Flags;
 struct sList_244E60 { int pad0; int items[3]; unsigned int count; };
@@ -2763,29 +2746,29 @@ struct sList_244E60 { int pad0; int items[3]; unsigned int count; };
  */
 void cGame::updateAI()
 {
-    char* obj;
+    cBucketMan* obj;
     int skip;
-    if (InputSync == 0 || cInputSync_aiinputready(InputSync) != 0) {
+    if (InputSync == 0 || InputSync->aiinputready() != 0) {
         if (mCurrentStateID == kGFSM_Gate) {
-            obj = gBucketMan;
-            cGame_updateState(this);
-            cBucketMan_mergeBucket(obj, 1);
+            obj = (cBucketMan*)gBucketMan;
+            updateState();
+            obj->mergeBucket(1);
         } else {
-            obj = gBucketMan;
-            cGame_updateState(this);
+            obj = (cBucketMan*)gBucketMan;
+            updateState();
         }
         if ((cPauseState_Flags & 1) == 0)
-            cReplay_update(Replay);
-        if (cReplay_isPauseAI(Replay) == 0 && (cPauseState_Flags & 8) == 0) {
+            Replay->update();
+        if (Replay->isPauseAI() == 0 && (cPauseState_Flags & 8) == 0) {
             ScriptEngine->Update();
         }
     }
-    obj = gBucketMan;
+    obj = (cBucketMan*)gBucketMan;
     skip = 0;
-    if ((cPauseState_Flags & 1) != 0 || cReplay_isPauseAI(Replay) != 0)
+    if ((cPauseState_Flags & 1) != 0 || Replay->isPauseAI() != 0)
         skip = 1;
     if (skip == 0) {
-        if (InputSync == 0 || cInputSync_aiupdate(InputSync) != 0) {
+        if (InputSync == 0 || InputSync->aiupdate() != 0) {
             if (cPlaybackMan_isPauseAI((int)PlaybackMan) != 0)
                 goto setskip;
         } else {
@@ -2795,33 +2778,33 @@ void cGame::updateAI()
     }
     if (!skip) {
         if ((cPauseState_Flags & 2) == 0)
-            cBucketMan_updateBucket(obj, 1);
-        cBucketMan_updateBucket(obj, 5);
-        cBucketMan_updateBucket(obj, 6);
+            obj->updateBucket(1);
+        obj->updateBucket(5);
+        obj->updateBucket(6);
         if ((cPauseState_Flags & 2) == 0)
-            cBucketMan_applyBucket(obj, 1);
+            obj->applyBucket(1);
         AI->update();
         if ((cPauseState_Flags & 0x10) == 0)
-            cBucketMan_updateBucket(obj, 2);
+            obj->updateBucket(2);
         if ((cPauseState_Flags & 4) == 0)
-            cBucketMan_updateBucket(obj, 3);
+            obj->updateBucket(3);
         cWScriptMan_update((int)WScriptMan);
         cCrowdMan2d_update((int)CrowdMan2d);
         cCrowdMan3d_update((int)CrowdMan3d);
         cMultiParticleMan_update((int)MultiParticleMan);
-        cBucketMan_mergeBucket(obj, 1);
+        obj->mergeBucket(1);
     } else {
-        cBucketMan_updateBucket(obj, 5);
+        obj->updateBucket(5);
         if ((cPauseState_Flags & 4) == 0)
-            cBucketMan_updateBucket(obj, 3);
+            obj->updateBucket(3);
     }
-    cBucketMan_updateBucket(obj, 4);
+    obj->updateBucket(4);
     {
         int replayMode = *(int*)Replay;
         int ok = replayMode != 0 && replayMode < 10;
         int x3 = replayMode ^ 3;
         if (!ok || x3 != 0)
-            cGameViewMan_updateAll(ViewMan);
+            ViewMan->updateAll();
     }
     mUpdateTick = mUpdateTick + 1;
     {
@@ -2839,14 +2822,13 @@ void cGame::updateAI()
 //100%
 INCLUDE_ASM("main/ssxappdtor", cGame_preUpdateOnline);
 #ifdef SKIP_ASM
-extern "C" void cGameComm_update(cGameComm* gameComm);
 
 /**
  * Updates online play before the frame: cGameComm_update on cGameComm_mGameComm when one exists.
  */
 void cGame::preUpdateOnline() {
     if (cGameComm_mGameComm != 0) {
-        cGameComm_update(cGameComm_mGameComm);
+        cGameComm_mGameComm->update();
     }
 }
 #endif
@@ -2941,10 +2923,6 @@ INCLUDE_ASM("main/ssxappdtor", cFEStateProgressive_onCreateScreen);
 #ifdef SKIP_ASM
 struct cUIText;
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
-extern "C" void cUIScreen_playFrame(void* screen, int a1, int a2);
-extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-void cUIText_setAsciiString(cUIText* text, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
 extern char str_Do_you_want_to_display_the_game_in_Progr[];
 
 /**
@@ -2956,15 +2934,15 @@ extern char str_Do_you_want_to_display_the_game_in_Progr[];
  */
 void cFEStateProgressive::onCreateScreen()
 {
-    void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("supopup"), 0);
-    mpScreen = (cUIScreen*)screen;
+    cUIEngine* engine = mpEngine;
+    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("supopup"), 0);
+    mpScreen = screen;
     if (screen != 0) {
-        cUIScreen_playFrame(screen, 0, 0);
+        screen->playFrame(0, 0);
     }
-    cUIText* text = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("Title"));
+    cUIText* text = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("Title"));
     if (text != 0) {
-        cUIText_setAsciiString(text, str_Do_you_want_to_display_the_game_in_Progr);
+        text->setAsciiString(str_Do_you_want_to_display_the_game_in_Progr);
     }
 }
 #endif
@@ -3046,12 +3024,12 @@ void cFEStateProgressive::onWidgetEvent(cUIThing* pWidget, unsigned int Event)
     if (isHash_2452D8(pWidget->mHashName, "yes")) {
         cUIStateDisplayModePopup* popup =
             new ("cFEStateProgressiveVerifyPS2", 0, 0) cUIStateDisplayModePopup(mpEngine, 0);
-        cUIStateStack_push(&mpEngine->mStateStack, popup);
+        mpEngine->mStateStack.push(popup);
         cGraphicsMan_TheGraphicsMan->SetDTV(1);
     } else {
         cUIStateDisplayModePopup* popup =
             new ("cFEStateProgressiveVerifyPS2", 0, 0) cUIStateDisplayModePopup(mpEngine, 1);
-        cUIStateStack_push(&mpEngine->mStateStack, popup);
+        mpEngine->mStateStack.push(popup);
     }
 }
 #endif /* RETAIL_VTABLES */
@@ -3091,12 +3069,6 @@ cGameLoadState::~cGameLoadState()
 INCLUDE_ASM("main/ssxappdtor", cGameLoadState_onCreateScreen);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
-extern "C" void cUIScreen_playFrame(void* screen, int a1, int a2);
-extern "C" void cGameLoadState_showPlayerStats(void* self, int a1);
 
 /**
  * Creates the match / event loading screen: "102MPMatch" when newRace.cGamePath is kGAMEPATH_MULTIPLAYER, else
@@ -3108,24 +3080,24 @@ extern "C" void cGameLoadState_showPlayerStats(void* self, int a1);
  */
 void cGameLoadState::onCreateScreen()
 {
-    cBE_getInterface_Fv(cBE_getBE(), 0);
+    cBE::getBE()->getInterface(0);
     if (cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_MULTIPLAYER) {
-        void* engine = mpEngine;
-        void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("102MPMatch"), 0);
-        mpScreen = (cUIScreen*)screen;
+        cUIEngine* engine = mpEngine;
+        cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("102MPMatch"), 0);
+        mpScreen = screen;
         if (screen != 0) {
-            cUIScreen_playFrame(screen, 0, 0);
+            screen->playFrame(0, 0);
         }
     } else {
-        void* engine = mpEngine;
-        void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("99QPEvent"), 0);
-        mpScreen = (cUIScreen*)screen;
+        cUIEngine* engine = mpEngine;
+        cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("99QPEvent"), 0);
+        mpScreen = screen;
         if (screen != 0) {
-            cUIScreen_playFrame(screen, 0, 0);
+            screen->playFrame(0, 0);
         }
     }
-    cGameLoadState_showPlayerStats(this, 0);
-    cGameLoadState_showPlayerStats(this, 1);
+    showPlayerStats(0);
+    showPlayerStats(1);
 }
 #endif
 
@@ -3133,7 +3105,6 @@ void cGameLoadState::onCreateScreen()
 INCLUDE_ASM("main/ssxappdtor", cGameLoadState_onGainTransition);
 #ifdef SKIP_ASM
 extern "C" void sprintf2(char* dst, const char* fmt, ...);
-extern "C" void cUIText_setUnicodeString(void* text, void* p);
 
 /**
  * Shows the loading percentage on the match / event loading screen and optionally refreshes the player panels.
@@ -3147,15 +3118,15 @@ extern "C" void cUIText_setUnicodeString(void* text, void* p);
  */
 bool cGameLoadState::onGainTransition(int refresh)
 {
-    void* obj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("%"));
+    cUIText* obj = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("%"));
     if (obj != 0) {
         char buf[208];
         sprintf2(buf, "%3d%%", (int)cAppMan_TheAppMan->LoadTimer.loadpercent);
-        cUIText_setUnicodeString(obj, buf);
+        obj->setUnicodeString((const unsigned short*)buf);
     }
     if (refresh != 0) {
-        cGameLoadState_showPlayerStats(this, 0);
-        cGameLoadState_showPlayerStats(this, 1);
+        showPlayerStats(0);
+        showPlayerStats(1);
     }
     return false;
 }
@@ -3164,9 +3135,6 @@ bool cGameLoadState::onGainTransition(int refresh)
 //100%
 INCLUDE_ASM("main/ssxappdtor", cGameLoadState_onWidgetCreate);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 
 /**
  * Creates a widget of the match / event loading screen: widgetCreateMultiP() when newRace.cGamePath is
@@ -3178,7 +3146,7 @@ cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface_
  */
 void cGameLoadState::onWidgetCreate(cUIThing* widget)
 {
-    cBE_getInterface_Fv(cBE_getBE(), 0);
+    cBE::getBE()->getInterface(0);
     bool ok = cBENewRaceInterface_newRace.cGamePath != kGAMEPATH_MULTIPLAYER;
     if (ok) {
         widgetCreateQP(widget);
@@ -3204,8 +3172,6 @@ cGameLoadStateOutLodge::~cGameLoadStateOutLodge()
 INCLUDE_ASM("main/ssxappdtor", cGameLoadStateOutLodge_onCreateScreen);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
-extern "C" void cUIScreen_playFrame(void* screen, int a1, int a2);
 
 /**
  * Creates the leaving-the-lodge loading screen ("118loadoutlodge"): adds it to the UI engine (+0x10) with this state as
@@ -3213,11 +3179,11 @@ extern "C" void cUIScreen_playFrame(void* screen, int a1, int a2);
  */
 void cGameLoadStateOutLodge::onCreateScreen()
 {
-    void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("118loadoutlodge"), 0);
-    mpScreen = (cUIScreen*)screen;
+    cUIEngine* engine = mpEngine;
+    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("118loadoutlodge"), 0);
+    mpScreen = screen;
     if (screen != 0) {
-        cUIScreen_playFrame(screen, 0, 0);
+        screen->playFrame(0, 0);
     }
 }
 #endif
@@ -3238,7 +3204,6 @@ void cGameLoadStateOutLodge::onWidgetCreate(cUIThing*)
 INCLUDE_ASM("main/ssxappdtor", cGameLoadStateOutLodge_onGainTransition);
 #ifdef SKIP_ASM
 extern "C" void sprintf2(char* dst, const char* fmt, ...);
-extern "C" void cUIText_setUnicodeString(void* text, void* p);
 
 /**
  * Shows the loading percentage on the leaving-the-lodge loading screen.
@@ -3250,11 +3215,11 @@ extern "C" void cUIText_setUnicodeString(void* text, void* p);
  */
 bool cGameLoadStateOutLodge::onGainTransition(int)
 {
-    void* obj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("%"));
+    cUIText* obj = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("%"));
     if (obj != 0) {
         char buf[208];
         sprintf2(buf, "%3d%%", (int)cAppMan_TheAppMan->LoadTimer.loadpercent);
-        cUIText_setUnicodeString(obj, buf);
+        obj->setUnicodeString((const unsigned short*)buf);
     }
     return false;
 }
@@ -3275,10 +3240,6 @@ cGameLoadStateConquer::~cGameLoadStateConquer()
 //100%
 INCLUDE_ASM("main/ssxappdtor", cGameLoadStateConquer_onCreateScreen);
 #ifdef SKIP_ASM
-// PORT: cBE_getInterface__Fv really takes (be, kind); bound by asm label
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void* cBE_getBE();
-extern "C" int cBENewPlayerInterface_getControllerMapping(void* iface, int a1);
 
 /**
  * Creates the controller-layout loading screen ("110ctrl_load") and shows the layout player 1 uses.
@@ -3290,29 +3251,29 @@ extern "C" int cBENewPlayerInterface_getControllerMapping(void* iface, int a1);
  */
 void cGameLoadStateConquer::onCreateScreen()
 {
-    void* engine = mpEngine;
-    void* scr = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("110ctrl_load"), 0);
-    mpScreen = (cUIScreen*)scr;
+    cUIEngine* engine = mpEngine;
+    cUIScreen* scr = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("110ctrl_load"), 0);
+    mpScreen = scr;
     if (scr != 0) {
-        cUIScreen_playFrame(scr, 0, 0);
+        scr->playFrame(0, 0);
     }
     char* ctrlDefault = "CtrlPS2_default";
     char* ctrlPro = "CtrlPS2_pro";
-    int controlConfig = cBENewPlayerInterface_getControllerMapping(cBE_getInterface_Fv(cBE_getBE(), 1), 0);
+    int controlConfig = ((cBENewPlayerInterface*)cBE::getBE()->getInterface(1))->getControllerMapping(0);
     cUIThing* widget;
-    widget = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(ctrlDefault));
+    widget = mpScreen->getObjectByHashName(GetHashValue32(ctrlDefault));
     if (widget != 0) {
         widget->setVisible(controlConfig == 0);
     }
-    widget = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("default text"));
+    widget = mpScreen->getObjectByHashName(GetHashValue32("default text"));
     if (widget != 0) {
         widget->setVisible(controlConfig == 0);
     }
-    widget = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(ctrlPro));
+    widget = mpScreen->getObjectByHashName(GetHashValue32(ctrlPro));
     if (widget != 0) {
         widget->setVisible(controlConfig != 0);
     }
-    widget = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("pro text"));
+    widget = mpScreen->getObjectByHashName(GetHashValue32("pro text"));
     if (widget != 0) {
         widget->setVisible(controlConfig != 0);
     }
@@ -3335,7 +3296,6 @@ void cGameLoadStateConquer::onWidgetCreate(cUIThing*)
 INCLUDE_ASM("main/ssxappdtor", cGameLoadStateConquer_onGainTransition);
 #ifdef SKIP_ASM
 extern "C" void sprintf2(char* dst, const char* fmt, ...);
-extern "C" void cUIText_setUnicodeString(void* text, void* p);
 
 /**
  * Shows the loading percentage on the controller-layout loading screen.
@@ -3347,11 +3307,11 @@ extern "C" void cUIText_setUnicodeString(void* text, void* p);
  */
 bool cGameLoadStateConquer::onGainTransition(int)
 {
-    void* obj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("%"));
+    cUIText* obj = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("%"));
     if (obj != 0) {
         char buf[208];
         sprintf2(buf, "%3d%%", (int)cAppMan_TheAppMan->LoadTimer.loadpercent);
-        cUIText_setUnicodeString(obj, buf);
+        obj->setUnicodeString((const unsigned short*)buf);
     }
     return false;
 }

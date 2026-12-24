@@ -9,6 +9,12 @@
 #include "be/beintreward.h"
 #include "fe/feboltfilemanager.h"
 #include "pc_hook.h"
+#include "be/be.h"
+#include "be/bedbbolt.h"
+#include "be/beintbolt.h"
+#include "be/beintecon.h"
+#include "be/beintmission.h"
+#include "be/beintscore.h"
 
 #if !RETAIL_VTABLES
 // Host build: the game's tagged operator new (cMemMan_alloc) for the new-expression in getThis.
@@ -52,7 +58,6 @@ void* cBERewardInterface_getThis()
 //100%
 INCLUDE_ASM("be/beintreward", cBERewardInterface_loadRewards);
 #ifdef SKIP_ASM
-extern "C" void cBERewardDB_init(cBERewardDB* db, int flag);
 extern cBERewardDB cBELibrary_rewardDB;
 
 /**
@@ -62,7 +67,7 @@ extern cBERewardDB cBELibrary_rewardDB;
  */
 void cBERewardInterface::loadRewards()
 {
-    cBERewardDB_init(&cBELibrary_rewardDB, 1);
+    cBELibrary_rewardDB.init(1);
 }
 #endif
 
@@ -277,9 +282,6 @@ INCLUDE_ASM("be/beintreward", cBERewardInterface_getRandomUnownedPeakBolt);
 #ifdef SKIP_ASM
 extern cBECharProfileDB cBELibrary_profileLib[][10];
 struct sBELibTables;
-void* cBEBoltInterface_getBoltDB_noarg() __asm__("cBEBoltInterface_getBoltDB__FPv");
-int cBEBoltDB_getNumCharBolts(void* self, int i) __asm__("cBEBoltDB_getNumCharBolts__FPvi");
-extern "C" void* cBEBoltDB_getCharBolts(sBELibTables* self, int i);
 unsigned int BXrand();
 
 
@@ -316,9 +318,9 @@ int cBERewardInterface::getRandomUnownedPeakBolt(int profileIndex, int character
 {
     cBECharProfileDB* charRecord = &cBELibrary_profileLib[profileIndex][characterId];
     int n = 0;
-    void* lib = cBEBoltInterface_getBoltDB_noarg();
-    int count = cBEBoltDB_getNumCharBolts(lib, characterId);
-    tBEBoltDef* def = (tBEBoltDef*)cBEBoltDB_getCharBolts((sBELibTables*)lib, characterId);
+    cBEBoltDB* lib = (cBEBoltDB*)cBEBoltInterface::getBoltDB();
+    int count = lib->getNumCharBolts(characterId);
+    tBEBoltDef* def = (tBEBoltDef*)lib->getCharBolts(characterId);
     int i;
     for (i = 0; i < count; i++, def++)
     {
@@ -343,7 +345,7 @@ int cBERewardInterface::getRandomUnownedPeakBolt(int profileIndex, int character
         PC_HOOK(career_rand, profileIndex, 1); // PC: an online career's draw, from the career's own stream (pc/ctm)
         n = BXrand() % n;
         PC_HOOK(career_rand, profileIndex, 0);
-        def = (tBEBoltDef*)cBEBoltDB_getCharBolts((sBELibTables*)lib, characterId);
+        def = (tBEBoltDef*)lib->getCharBolts(characterId);
         int j;
         for (j = 0; j < count; j++, def++)
         {
@@ -403,9 +405,6 @@ INCLUDE_ASM("be/beintreward", cBERewardInterface_getRandomUnownedAwardBolt);
 #ifdef SKIP_ASM
 extern cBECharProfileDB cBELibrary_profileLib[][10];
 struct sBELibTables;
-void* cBEBoltInterface_getBoltDB_noarg() __asm__("cBEBoltInterface_getBoltDB__FPv");
-int cBEBoltDB_getNumCharBolts(void* self, int i) __asm__("cBEBoltDB_getNumCharBolts__FPvi");
-extern "C" void* cBEBoltDB_getCharBolts(sBELibTables* self, int i);
 unsigned int BXrand();
 
 // The character's state for a bolt definition (its mpBoltsMap slot in mBolts), or 0 when the map has none.
@@ -434,9 +433,9 @@ int cBERewardInterface::getRandomUnownedAwardBolt(int profileIndex, int characte
 {
     cBECharProfileDB* charRecord = &cBELibrary_profileLib[profileIndex][characterId];
     int n = 0;
-    void* lib = cBEBoltInterface_getBoltDB_noarg();
-    int count = cBEBoltDB_getNumCharBolts(lib, characterId);
-    tBEBoltDef* def = (tBEBoltDef*)cBEBoltDB_getCharBolts((sBELibTables*)lib, characterId);
+    cBEBoltDB* lib = (cBEBoltDB*)cBEBoltInterface::getBoltDB();
+    int count = lib->getNumCharBolts(characterId);
+    tBEBoltDef* def = (tBEBoltDef*)lib->getCharBolts(characterId);
     int i;
     for (i = 0; i < count; i++, def++)
     {
@@ -451,7 +450,7 @@ int cBERewardInterface::getRandomUnownedAwardBolt(int profileIndex, int characte
         PC_HOOK(career_rand, profileIndex, 1); // PC: an online career's draw, from the career's own stream (pc/ctm)
         n = BXrand() % n;
         PC_HOOK(career_rand, profileIndex, 0);
-        def = (tBEBoltDef*)cBEBoltDB_getCharBolts((sBELibTables*)lib, characterId);
+        def = (tBEBoltDef*)lib->getCharBolts(characterId);
         int j;
         for (j = 0; j < count; j++, def++)
         {
@@ -586,7 +585,7 @@ INCLUDE_ASM("be/beintreward", cBERewardInterface_getTotalNumPosters__FPv);
  */
 int cBERewardInterface::getTotalNumPosters()
 {
-    return ((cBERewardInterface*)this)->getDB()->mNumPosters;
+    return this->getDB()->mNumPosters;
 }
 #endif
 
@@ -601,7 +600,7 @@ INCLUDE_ASM("be/beintreward", cBERewardInterface_getTotalNumTradingCards__FPv);
  */
 int cBERewardInterface::getTotalNumTradingCards()
 {
-    return ((cBERewardInterface*)this)->getDB()->mNumTradingCards;
+    return this->getDB()->mNumTradingCards;
 }
 #endif
 
@@ -616,7 +615,7 @@ INCLUDE_ASM("be/beintreward", cBERewardInterface_getTotalNumConceptArts__FPv);
  */
 int cBERewardInterface::getTotalNumConceptArts()
 {
-    return ((cBERewardInterface*)this)->getDB()->mNumConceptArts;
+    return this->getDB()->mNumConceptArts;
 }
 #endif
 
@@ -631,7 +630,7 @@ INCLUDE_ASM("be/beintreward", cBERewardInterface_getTotalNumToys__FPv);
  */
 int cBERewardInterface::getTotalNumToys()
 {
-    return ((cBERewardInterface*)this)->getDB()->mNumToys;
+    return this->getDB()->mNumToys;
 }
 #endif
 
@@ -646,7 +645,7 @@ INCLUDE_ASM("be/beintreward", cBERewardInterface_getTotalNumVideos__FPv);
  */
 int cBERewardInterface::getTotalNumVideos()
 {
-    return ((cBERewardInterface*)this)->getDB()->mNumVideos;
+    return this->getDB()->mNumVideos;
 }
 #endif
 
@@ -677,7 +676,7 @@ INCLUDE_ASM("be/beintreward", cBERewardInterface_getTotalNumCheatChars__FPv);
  */
 int cBERewardInterface::getTotalNumCheatChars()
 {
-    return ((cBERewardInterface*)this)->getDB()->mNumCheatChars;
+    return this->getDB()->mNumCheatChars;
 }
 #endif
 
@@ -825,7 +824,6 @@ int cBERewardInterface::getNumOwnedRewards(int profileIndex, int characterId, in
 INCLUDE_ASM("be/beintreward", cBERewardInterface_getNumOwnedPosters);
 #ifdef SKIP_ASM
 extern cBECharProfileDB cBELibrary_profileLib[][10];
-cBERewardDB* cBERewardInterface_getDB_noargs() __asm__("cBERewardInterface_getDB");
 
 /**
  * Returns how many posters the character owns.
@@ -840,7 +838,7 @@ cBERewardDB* cBERewardInterface_getDB_noargs() __asm__("cBERewardInterface_getDB
 int cBERewardInterface::getNumOwnedPosters(int profileIndex, int characterId)
 {
     cBECharProfileDB* charRecord = &cBELibrary_profileLib[profileIndex][characterId];
-    return countOwnedRewards(cBERewardInterface_getDB_noargs()->mNumPosters,
+    return countOwnedRewards(cBERewardInterface::getDB()->mNumPosters,
             (signed char*)charRecord->mRewards.bPosters);
 }
 #endif
@@ -849,7 +847,6 @@ int cBERewardInterface::getNumOwnedPosters(int profileIndex, int characterId)
 INCLUDE_ASM("be/beintreward", cBERewardInterface_getNumOwnedTradingCards);
 #ifdef SKIP_ASM
 extern cBECharProfileDB cBELibrary_profileLib[][10];
-cBERewardDB* cBERewardInterface_getDB_noargs() __asm__("cBERewardInterface_getDB");
 
 /**
  * Returns how many trading cards the character owns.
@@ -864,7 +861,7 @@ cBERewardDB* cBERewardInterface_getDB_noargs() __asm__("cBERewardInterface_getDB
 int cBERewardInterface::getNumOwnedTradingCards(int profileIndex, int characterId)
 {
     cBECharProfileDB* charRecord = &cBELibrary_profileLib[profileIndex][characterId];
-    return countOwnedRewards(cBERewardInterface_getDB_noargs()->mNumTradingCards,
+    return countOwnedRewards(cBERewardInterface::getDB()->mNumTradingCards,
             (signed char*)charRecord->mRewards.bTradingCards);
 }
 #endif
@@ -873,7 +870,6 @@ int cBERewardInterface::getNumOwnedTradingCards(int profileIndex, int characterI
 INCLUDE_ASM("be/beintreward", cBERewardInterface_getNumOwnedConceptArts);
 #ifdef SKIP_ASM
 extern cBECharProfileDB cBELibrary_profileLib[][10];
-cBERewardDB* cBERewardInterface_getDB_noargs() __asm__("cBERewardInterface_getDB");
 
 /**
  * Returns how many concept arts the character owns.
@@ -888,7 +884,7 @@ cBERewardDB* cBERewardInterface_getDB_noargs() __asm__("cBERewardInterface_getDB
 int cBERewardInterface::getNumOwnedConceptArts(int profileIndex, int characterId)
 {
     cBECharProfileDB* charRecord = &cBELibrary_profileLib[profileIndex][characterId];
-    return countOwnedRewards(cBERewardInterface_getDB_noargs()->mNumConceptArts,
+    return countOwnedRewards(cBERewardInterface::getDB()->mNumConceptArts,
             (signed char*)charRecord->mRewards.bConceptArts);
 }
 #endif
@@ -897,7 +893,6 @@ int cBERewardInterface::getNumOwnedConceptArts(int profileIndex, int characterId
 INCLUDE_ASM("be/beintreward", cBERewardInterface_getNumOwnedToys);
 #ifdef SKIP_ASM
 extern cBECharProfileDB cBELibrary_profileLib[][10];
-cBERewardDB* cBERewardInterface_getDB_noargs() __asm__("cBERewardInterface_getDB");
 
 /**
  * Returns how many toys the character owns.
@@ -912,7 +907,7 @@ cBERewardDB* cBERewardInterface_getDB_noargs() __asm__("cBERewardInterface_getDB
 int cBERewardInterface::getNumOwnedToys(int profileIndex, int characterId)
 {
     cBECharProfileDB* charRecord = &cBELibrary_profileLib[profileIndex][characterId];
-    return countOwnedRewards(cBERewardInterface_getDB_noargs()->mNumToys, (signed char*)charRecord->mRewards.bToys);
+    return countOwnedRewards(cBERewardInterface::getDB()->mNumToys, (signed char*)charRecord->mRewards.bToys);
 }
 #endif
 
@@ -920,7 +915,6 @@ int cBERewardInterface::getNumOwnedToys(int profileIndex, int characterId)
 INCLUDE_ASM("be/beintreward", cBERewardInterface_getNumOwnedVideos);
 #ifdef SKIP_ASM
 extern cBECharProfileDB cBELibrary_profileLib[][10];
-cBERewardDB* cBERewardInterface_getDB_noargs() __asm__("cBERewardInterface_getDB");
 
 /**
  * Returns how many videos the character owns.
@@ -935,7 +929,7 @@ cBERewardDB* cBERewardInterface_getDB_noargs() __asm__("cBERewardInterface_getDB
 int cBERewardInterface::getNumOwnedVideos(int profileIndex, int characterId)
 {
     cBECharProfileDB* charRecord = &cBELibrary_profileLib[profileIndex][characterId];
-    return countOwnedRewards(cBERewardInterface_getDB_noargs()->mNumVideos, (signed char*)charRecord->mRewards.bVideos);
+    return countOwnedRewards(cBERewardInterface::getDB()->mNumVideos, (signed char*)charRecord->mRewards.bVideos);
 }
 #endif
 
@@ -964,11 +958,6 @@ int cBERewardInterface::getNumOwnedCheatChars(int profileIndex, int characterId)
 //100%
 INCLUDE_ASM("be/beintreward", cBERewardInterface_isMountainConquered);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-int cBEScoreInterface_getCurrentHighlightLevel(void* self, int i)
-    __asm__("cBEScoreInterface_getCurrentHighlightLevel__FPvi");
 extern "C" int cBERewardInterface_isPeakConquered(cBERewardInterface* self, int a, int b, int i);
 
 /**
@@ -989,10 +978,10 @@ bool cBERewardInterface::isMountainConquered(int iProfileIndex, int iCharacterID
             return false;
     }
     int total = 0;
-    void* score = cBE_getInterface_Fv(cBE_getBE(), 8);
+    cBEScoreInterface* score = (cBEScoreInterface*)cBE::getBE()->getInterface(8);
     for (int i = 0; i < 8; i++)
     {
-        total += cBEScoreInterface_getCurrentHighlightLevel(score, i);
+        total += score->getCurrentHighlightLevel(i);
     }
     PC_HOOK(career_highlights, iProfileIndex, iCharacterID, &total); // PC: a co-op partner's own highlights (pc/ctm)
     return total >= 24;
@@ -1419,14 +1408,8 @@ int cBERewardInterface::buyReward(int profileIndex, int characterId, int kind, i
 //100%
 INCLUDE_ASM("be/beintreward", cBERewardInterface_buyPoster);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" int cBEEconInterface_getMoney(void* self, int a, int b);
-extern "C" int cBEEconInterface_reduceMoney(void* self, int a, int b, int amount);
 extern "C" void cBERewardInterface_buyCheatChar(cBERewardInterface* self, int a1, int a2, int a3, int a4);
 extern cBECharProfileDB cBELibrary_profileLib[][10];
-cBERewardDB* cBERewardInterface_getDB_noargs() __asm__("cBERewardInterface_getDB");
 
 
 /**
@@ -1447,34 +1430,28 @@ cBERewardDB* cBERewardInterface_getDB_noargs() __asm__("cBERewardInterface_getDB
  */
 int cBERewardInterface::buyPoster(int profileIndex, int characterId, int bit, int give)
 {
-    void* econ = cBE_getInterface_Fv(cBE_getBE(), 11);
+    cBEEconInterface* econ = (cBEEconInterface*)cBE::getBE()->getInterface(11);
     cBECharProfileDB* charRecord = &cBELibrary_profileLib[profileIndex][characterId];
     markRewardOwned(bit, charRecord->mRewards.bPosters);
     if (give)
     {
-        tPosterInfo* poster = &cBERewardInterface_getDB_noargs()->mpPosters[bit];
+        tPosterInfo* poster = &cBERewardInterface::getDB()->mpPosters[bit];
         int amount = poster->mCost;
         if (amount > 0) amount *= 10;
-        cBEEconInterface_reduceMoney(econ, profileIndex, characterId, amount);
+        econ->reduceMoney(profileIndex, characterId, amount);
     }
     if (getNumOwnedPosters(profileIndex, characterId) == this->getTotalNumPosters())
     {
         buyCheatChar(profileIndex, characterId, 20, 0);
     }
-    return cBEEconInterface_getMoney(econ, profileIndex, characterId);
+    return econ->getMoney(profileIndex, characterId);
 }
 #endif
 
 //100%
 INCLUDE_ASM("be/beintreward", cBERewardInterface_buyTradingCard);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" int cBEEconInterface_getMoney(void* self, int a, int b);
-extern "C" int cBEEconInterface_reduceMoney(void* self, int a, int b, int amount);
 extern cBECharProfileDB cBELibrary_profileLib[][10];
-cBERewardDB* cBERewardInterface_getDB_noargs() __asm__("cBERewardInterface_getDB");
 
 
 /**
@@ -1495,34 +1472,28 @@ cBERewardDB* cBERewardInterface_getDB_noargs() __asm__("cBERewardInterface_getDB
  */
 int cBERewardInterface::buyTradingCard(int profileIndex, int characterId, int bit, int give)
 {
-    void* econ = cBE_getInterface_Fv(cBE_getBE(), 11);
+    cBEEconInterface* econ = (cBEEconInterface*)cBE::getBE()->getInterface(11);
     cBECharProfileDB* charRecord = &cBELibrary_profileLib[profileIndex][characterId];
     markRewardOwned(bit, charRecord->mRewards.bTradingCards);
     if (give)
     {
-        tTradingCardInfo* card = &cBERewardInterface_getDB_noargs()->mpTradingCards[bit];
+        tTradingCardInfo* card = &cBERewardInterface::getDB()->mpTradingCards[bit];
         int amount = card->mCost;
         if (amount > 0) amount *= 10;
-        cBEEconInterface_reduceMoney(econ, profileIndex, characterId, amount);
+        econ->reduceMoney(profileIndex, characterId, amount);
     }
     if (getNumOwnedTradingCards(profileIndex, characterId) == this->getTotalNumTradingCards())
     {
         buyCheatChar(profileIndex, characterId, 17, 0);
     }
-    return cBEEconInterface_getMoney(econ, profileIndex, characterId);
+    return econ->getMoney(profileIndex, characterId);
 }
 #endif
 
 //100%
 INCLUDE_ASM("be/beintreward", cBERewardInterface_buyConceptArt);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" int cBEEconInterface_getMoney(void* self, int a, int b);
-extern "C" int cBEEconInterface_reduceMoney(void* self, int a, int b, int amount);
 extern cBECharProfileDB cBELibrary_profileLib[][10];
-cBERewardDB* cBERewardInterface_getDB_noargs() __asm__("cBERewardInterface_getDB");
 
 
 /**
@@ -1543,34 +1514,28 @@ cBERewardDB* cBERewardInterface_getDB_noargs() __asm__("cBERewardInterface_getDB
  */
 int cBERewardInterface::buyConceptArt(int profileIndex, int characterId, int bit, int give)
 {
-    void* econ = cBE_getInterface_Fv(cBE_getBE(), 11);
+    cBEEconInterface* econ = (cBEEconInterface*)cBE::getBE()->getInterface(11);
     cBECharProfileDB* charRecord = &cBELibrary_profileLib[profileIndex][characterId];
     markRewardOwned(bit, charRecord->mRewards.bConceptArts);
     if (give)
     {
-        tConceptArtInfo* art = &cBERewardInterface_getDB_noargs()->mpConceptArts[bit];
+        tConceptArtInfo* art = &cBERewardInterface::getDB()->mpConceptArts[bit];
         int amount = art->mCost;
         if (amount > 0) amount *= 10;
-        cBEEconInterface_reduceMoney(econ, profileIndex, characterId, amount);
+        econ->reduceMoney(profileIndex, characterId, amount);
     }
     if (getNumOwnedConceptArts(profileIndex, characterId) == this->getTotalNumConceptArts())
     {
         buyCheatChar(profileIndex, characterId, 22, 0);
     }
-    return cBEEconInterface_getMoney(econ, profileIndex, characterId);
+    return econ->getMoney(profileIndex, characterId);
 }
 #endif
 
 //100%
 INCLUDE_ASM("be/beintreward", cBERewardInterface_buyToy);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" int cBEEconInterface_getMoney(void* self, int a, int b);
-extern "C" int cBEEconInterface_reduceMoney(void* self, int a, int b, int amount);
 extern cBECharProfileDB cBELibrary_profileLib[][10];
-cBERewardDB* cBERewardInterface_getDB_noargs() __asm__("cBERewardInterface_getDB");
 
 
 /**
@@ -1591,34 +1556,28 @@ cBERewardDB* cBERewardInterface_getDB_noargs() __asm__("cBERewardInterface_getDB
  */
 int cBERewardInterface::buyToy(int profileIndex, int characterId, int bit, int give)
 {
-    void* econ = cBE_getInterface_Fv(cBE_getBE(), 11);
+    cBEEconInterface* econ = (cBEEconInterface*)cBE::getBE()->getInterface(11);
     cBECharProfileDB* charRecord = &cBELibrary_profileLib[profileIndex][characterId];
     markRewardOwned(bit, charRecord->mRewards.bToys);
     if (give)
     {
-        tToyInfo* toy = &cBERewardInterface_getDB_noargs()->mpToys[bit];
+        tToyInfo* toy = &cBERewardInterface::getDB()->mpToys[bit];
         int amount = toy->mCost;
         if (amount > 0) amount *= 10;
-        cBEEconInterface_reduceMoney(econ, profileIndex, characterId, amount);
+        econ->reduceMoney(profileIndex, characterId, amount);
     }
     if (getNumOwnedToys(profileIndex, characterId) == this->getTotalNumToys())
     {
         buyCheatChar(profileIndex, characterId, 19, 0);
     }
-    return cBEEconInterface_getMoney(econ, profileIndex, characterId);
+    return econ->getMoney(profileIndex, characterId);
 }
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("be/beintreward", cBERewardInterface_buyVideo);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-cBERewardDB* cBERewardInterface_getDB_noargs() __asm__("cBERewardInterface_getDB");
 extern cBECharProfileDB cBELibrary_profileLib[][10];
-extern "C" int cBEEconInterface_getMoney(void* self, int a, int b);
-extern "C" int cBEEconInterface_reduceMoney(void* self, int a, int b, int amount);
 
 /**
  * Gives the character video @p idx, charging its price when @p award is set.
@@ -1637,30 +1596,25 @@ extern "C" int cBEEconInterface_reduceMoney(void* self, int a, int b, int amount
  */
 int cBERewardInterface::buyVideo(int profile, int characterId, int idx, int award)
 {
-    void* econ = cBE_getInterface_Fv(cBE_getBE(), 11);
+    cBEEconInterface* econ = (cBEEconInterface*)cBE::getBE()->getInterface(11);
     cBECharProfileDB* charRecord = &cBELibrary_profileLib[profile][characterId];
     markRewardOwned(idx, charRecord->mRewards.bVideos);
     if (award)
     {
-        tVideoInfo* video = &cBERewardInterface_getDB_noargs()->mpVideos[idx];
+        tVideoInfo* video = &cBERewardInterface::getDB()->mpVideos[idx];
         int amount = video->mCost;
         if (amount > 0)
             amount *= 10;
-        cBEEconInterface_reduceMoney(econ, profile, characterId, amount);
+        econ->reduceMoney(profile, characterId, amount);
     }
-    return cBEEconInterface_getMoney(econ, profile, characterId);
+    return econ->getMoney(profile, characterId);
 }
 #endif
 
 //100%
 INCLUDE_ASM("be/beintreward", cBERewardInterface_buySong);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern cBECharProfileDB cBELibrary_profileLib[][10];
-extern "C" int cBEEconInterface_getMoney(void* self, int a, int b);
-extern "C" int cBEEconInterface_reduceMoney(void* self, int a, int b, int amount);
 
 /**
  * Gives the character song @p bit, charging 5000 when @p award is set.
@@ -1679,27 +1633,21 @@ extern "C" int cBEEconInterface_reduceMoney(void* self, int a, int b, int amount
 // PORT: 64-bit ulong bit set (sd/ld).
 int cBERewardInterface::buySong(int profile, int characterId, int bit, int award)
 {
-    void* econ = cBE_getInterface_Fv(cBE_getBE(), 11);
+    cBEEconInterface* econ = (cBEEconInterface*)cBE::getBE()->getInterface(11);
     cBECharProfileDB* charRecord = &cBELibrary_profileLib[profile][characterId];
     charRecord->mRewards.iOwnedSongList |= (ulong)1 << bit;
     if (award)
     {
-        cBEEconInterface_reduceMoney(econ, profile, characterId, 5000);
+        econ->reduceMoney(profile, characterId, 5000);
     }
-    return cBEEconInterface_getMoney(econ, profile, characterId);
+    return econ->getMoney(profile, characterId);
 }
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("be/beintreward", cBERewardInterface_buyCheatChar);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-cBERewardDB* cBERewardInterface_getDB_noargs() __asm__("cBERewardInterface_getDB");
 extern cBECharProfileDB cBELibrary_profileLib[][10];
-extern "C" int cBEEconInterface_getMoney(void* self, int a, int b);
-extern "C" int cBEEconInterface_reduceMoney(void* self, int a, int b, int amount);
 
 /**
  * Gives the character cheat character @p idx, charging its price when @p award is set.
@@ -1719,18 +1667,18 @@ extern "C" int cBEEconInterface_reduceMoney(void* self, int a, int b, int amount
 int cBERewardInterface::buyCheatChar(int profile, int characterId, int idx, int award)
 {
     idx -= 10;
-    void* econ = cBE_getInterface_Fv(cBE_getBE(), 11);
+    cBEEconInterface* econ = (cBEEconInterface*)cBE::getBE()->getInterface(11);
     cBECharProfileDB* charRecord = &cBELibrary_profileLib[profile][characterId];
     markRewardOwned(idx, charRecord->mRewards.bCheatChars);
     if (award)
     {
-        tCheatCharInfo* cheatChar = &cBERewardInterface_getDB_noargs()->mpCheatChars[idx];
+        tCheatCharInfo* cheatChar = &cBERewardInterface::getDB()->mpCheatChars[idx];
         int amount = cheatChar->mCost;
         if (amount > 0)
             amount *= 10;
-        cBEEconInterface_reduceMoney(econ, profile, characterId, amount);
+        econ->reduceMoney(profile, characterId, amount);
     }
-    return cBEEconInterface_getMoney(econ, profile, characterId);
+    return econ->getMoney(profile, characterId);
 }
 #endif
 
@@ -1946,8 +1894,6 @@ int cBERewardInterface::getEarningsTarget(int peakID)
 #endif
 
 // The record of location a, event b (cBECharProfileDB.mScoreStats), or null (be/bedbprofile).
-tBETrackScore* cBECharProfileDB_getScoreStats(void* self, int a, int b)
-    __asm__("cBECharProfileDB_getScoreStats__FPvii");
 extern cBECharProfileDB cBELibrary_profileLib[][10];
 
 //100%
@@ -1991,7 +1937,7 @@ INCLUDE_ASM("be/beintreward", cBERewardInterface_getTrackMedal__FPviiii);
 signed char cBERewardInterface::getTrackMedal(int iProfileIndex, int iCharacterID, int eventID, int location)
 {
     tBETrackScore* result =
-        cBECharProfileDB_getScoreStats(&cBELibrary_profileLib[iProfileIndex][iCharacterID], location, eventID);
+        (tBETrackScore*)cBELibrary_profileLib[iProfileIndex][iCharacterID].getScoreStats(location, eventID);
     if (result == 0) {
         return -1;
     }
@@ -2018,7 +1964,7 @@ INCLUDE_ASM("be/beintreward", cBERewardInterface_getTrackHighScore);
 int cBERewardInterface::getTrackHighScore(int profileIndex, int characterId, int event, int locationId)
 {
     tBETrackScore* result =
-        cBECharProfileDB_getScoreStats(&cBELibrary_profileLib[profileIndex][characterId], locationId, event);
+        (tBETrackScore*)cBELibrary_profileLib[profileIndex][characterId].getScoreStats(locationId, event);
     if (result == 0) {
         return 0;
     }
@@ -2029,10 +1975,6 @@ int cBERewardInterface::getTrackHighScore(int profileIndex, int characterId, int
 //100%
 INCLUDE_ASM("be/beintreward", cBERewardInterface_getCollectiblesMedal);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" int cBEMissionInterface_getCurrentCollectForPeakByChar(void* iface, int a, int b, int c);
 
 /**
  * Returns the collectibles medal a character has on a peak.
@@ -2046,7 +1988,8 @@ extern "C" int cBEMissionInterface_getCurrentCollectForPeakByChar(void* iface, i
  */
 int cBERewardInterface::getCollectiblesMedal(int iProfileIndex, int iCharacterID, int kind)
 {
-    int collected = cBEMissionInterface_getCurrentCollectForPeakByChar(cBE_getInterface_Fv(cBE_getBE(), 10), iProfileIndex, iCharacterID, kind);
+    int collected = ((cBEMissionInterface*)cBE::getBE()->getInterface(
+            10))->getCurrentCollectForPeakByChar(iProfileIndex, iCharacterID, kind);
     int* thresholds = gCollectiblesMedalLevel[kind];
     for (int i = 0; i < 4; i++)
     {
@@ -2060,10 +2003,6 @@ int cBERewardInterface::getCollectiblesMedal(int iProfileIndex, int iCharacterID
 //100%
 INCLUDE_ASM("be/beintreward", cBERewardInterface_getBigChallengesMedal);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" int cBEMissionInterface_getNumberCompletedMissionsOnPeakByChar(void* iface, int a, int b, int c);
 
 /**
  * Returns the big-challenges medal a character has on a peak.
@@ -2077,7 +2016,8 @@ extern "C" int cBEMissionInterface_getNumberCompletedMissionsOnPeakByChar(void* 
  */
 int cBERewardInterface::getBigChallengesMedal(int iProfileIndex, int iCharacterID, int kind)
 {
-    int completed = cBEMissionInterface_getNumberCompletedMissionsOnPeakByChar(cBE_getInterface_Fv(cBE_getBE(), 10), iProfileIndex, iCharacterID, kind);
+    int completed = ((cBEMissionInterface*)cBE::getBE()->getInterface(
+            10))->getNumberCompletedMissionsOnPeakByChar(iProfileIndex, iCharacterID, kind);
     PC_HOOK(career_missions_done, iProfileIndex, iCharacterID, kind, &completed); // PC: a co-op partner's own (pc/ctm)
     int* thresholds = gBigChallengesMedalLevel[kind];
     for (int i = 0; i < 4; i++)
@@ -2092,11 +2032,6 @@ int cBERewardInterface::getBigChallengesMedal(int iProfileIndex, int iCharacterI
 //100%
 INCLUDE_ASM("be/beintreward", cBERewardInterface_getEarningsMedal);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-int cBEEconInterface_getTotalMoneyEarned(void* self, int a, int b)
-    __asm__("cBEEconInterface_getTotalMoneyEarned__FPvii");
 
 /**
  * Tells whether a character's total earnings reach a peak's earnings target.
@@ -2108,7 +2043,8 @@ int cBEEconInterface_getTotalMoneyEarned(void* self, int a, int b)
  */
 int cBERewardInterface::getEarningsMedal(int iProfileIndex, int iCharacterID, int medal)
 {
-    unsigned int earned = cBEEconInterface_getTotalMoneyEarned(cBE_getInterface_Fv(cBE_getBE(), 11), iProfileIndex, iCharacterID);
+    unsigned int earned = ((cBEEconInterface*)cBE::getBE()->getInterface(11))->getTotalMoneyEarned(
+            iProfileIndex, iCharacterID);
     if (earned >= gEarningsMedalLevel[medal])
         return 1;
     return -1;
@@ -2457,11 +2393,7 @@ void cBERewardInterface::awardUserTrophy(int iProfileIndex, int iCharacterID, in
 INCLUDE_ASM("be/beintreward", cBERewardInterface_calculateUserTrackMedalRewards);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void cBERewardInterface_awardUserCash1(cBERewardInterface* self, int a, int b, int c);
-extern "C" unsigned int cBEEconInterface_getCashReward(void* score, int medal, int event, int mode);
 extern "C" void setChallengeMessagePending(int group, int mode, int flag);
 extern "C" void queueForeshadowMessage(int group);
 extern "C" void flagForeshadowGroups(int group);
@@ -2474,11 +2406,8 @@ struct sProfileChar_1591E8 {
     char pad280[0xF88 - 0x280];
 };
 extern sProfileChar_1591E8 cBELibrary_profileLib_1591E8[][10] __asm__("cBELibrary_profileLib");
-extern "C" int cBECharProfileDB_updateMedalStats(sProfileChar_1591E8* pc, int event, int mode, int medal);
 
 // cBECharProfileDB::getScoreStats, called on the flags view of the record; it returns the event's score record
-tBETrackScore* cBECharProfileDB_getScoreStats_1591E8(void* self, int a,
-        int b) __asm__("cBECharProfileDB_getScoreStats__FPvii");
 
 struct sRewardReq_1591E8
 {
@@ -2524,8 +2453,8 @@ void cBERewardInterface::calculateUserTrackMedalRewards(int profile, int charID,
 {
     sProfileChar_1591E8* pc = &cBELibrary_profileLib_1591E8[profile][charID];
     int bit = -1;
-    void* score = cBE_getInterface_Fv(cBE_getBE(), 11);
-    tBETrackScore* stats = cBECharProfileDB_getScoreStats_1591E8(pc, event, mode);
+    cBEEconInterface* score = (cBEEconInterface*)cBE::getBE()->getInterface(11);
+    tBETrackScore* stats = (tBETrackScore*)((cBECharProfileDB*)pc)->getScoreStats(event, mode);
     int tier = getTrackTrophyID(mode, event);
     int group = getTrackPeakID(event);
     unsigned int money;
@@ -2536,7 +2465,7 @@ void cBERewardInterface::calculateUserTrackMedalRewards(int profile, int charID,
         group = kPEAK_2;
     else if (mode == kGAMEEVENT_TIME_PEAK3 || mode == kGAMEEVENT_POINTS_PEAK3)
         group = kPEAK_3;
-    money = cBEEconInterface_getCashReward(score, medal, event, mode);
+    money = score->getCashReward(medal, event, mode);
     switch (mode) {
     case kGAMEEVENT_RACE:
     case kGAMEEVENT_SLOPESTYLE:
@@ -2577,11 +2506,11 @@ void cBERewardInterface::calculateUserTrackMedalRewards(int profile, int charID,
     if (this->isBetterMedal(oldMedal, medal)) {
         int had = isTrophyOwned(profile, charID, group, tier);
         awardUserCash1(profile, charID, money);
-        cBECharProfileDB_updateMedalStats(pc, event, mode, medal);
+        ((cBECharProfileDB*)pc)->updateMedalStats(event, mode, medal);
         if (isTrophyOwned(profile, charID, group, tier) && !had)
             awardUserTrophy(profile, charID, group, tier);
     } else {
-        cBECharProfileDB_updateMedalStats(pc, event, mode, medal);
+        ((cBECharProfileDB*)pc)->updateMedalStats(event, mode, medal);
         money >>= 1;
         awardUserCash1(profile, charID, money);
     }
@@ -2687,12 +2616,6 @@ void cBERewardInterface::awardUserCash(int rider, int money)
 //100%
 INCLUDE_ASM("be/beintreward", cBERewardInterface_awardUserCash1);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-int cBEEconInterface_getTotalMoneyEarned(void* self, int a, int b)
-    __asm__("cBEEconInterface_getTotalMoneyEarned__FPvii");
-extern "C" void cBEEconInterface_addMoney(void* econ, int a, int b, int amount);
 extern unsigned int gNextEarningsLimit;
 extern cBEUserAwards cBELibrary_userAwards;
 
@@ -2712,16 +2635,16 @@ extern cBEUserAwards cBELibrary_userAwards;
  */
 void cBERewardInterface::awardUserCash1(int profileIndex, int characterId, int amount)
 {
-    void* econ = cBE_getInterface_Fv(cBE_getBE(), 11);
+    cBEEconInterface* econ = (cBEEconInterface*)cBE::getBE()->getInterface(11);
     cBELibrary_userAwards.mAwards.iCash += amount;
-    if (gNextEarningsLimit != 0 && (unsigned int)(cBEEconInterface_getTotalMoneyEarned(econ, profileIndex,
-            characterId) + amount) >= gNextEarningsLimit)
+    if (gNextEarningsLimit != 0
+        && (unsigned int)(econ->getTotalMoneyEarned(profileIndex, characterId) + amount) >= gNextEarningsLimit)
     {
         int before[3];
         int i;
         for (i = 0; i < 3; i++)
             before[i] = isTrophyOwned(profileIndex, characterId, i, 3);
-        cBEEconInterface_addMoney(econ, profileIndex, characterId, amount);
+        econ->addMoney(profileIndex, characterId, amount);
         gNextEarningsLimit = calculateNextEarningsLevel(profileIndex, characterId);
         for (i = 0; i < 3; i++)
         {
@@ -2731,7 +2654,7 @@ void cBERewardInterface::awardUserCash1(int profileIndex, int characterId, int a
     }
     else
     {
-        cBEEconInterface_addMoney(econ, profileIndex, characterId, amount);
+        econ->addMoney(profileIndex, characterId, amount);
     }
 }
 #endif
@@ -2739,10 +2662,6 @@ void cBERewardInterface::awardUserCash1(int profileIndex, int characterId, int a
 //100%
 INCLUDE_ASM("be/beintreward", cBERewardInterface_awardUserCollectible);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" int cBEMissionInterface_getCurrentCollectForPeak(void* self, int rider, int owner);
 int cBELibrary_getProfileIndex(int);
 int cBELibrary_getCharacterID(int);
 extern int gNextCollectiblesLimit[];
@@ -2760,7 +2679,7 @@ extern int gCollectiblesMedalLevel_2d[][4] __asm__("gCollectiblesMedalLevel");
  */
 void cBERewardInterface::awardUserCollectible(int rider, int k)
 {
-    int cur = cBEMissionInterface_getCurrentCollectForPeak(cBE_getInterface_Fv(cBE_getBE(), 10), rider, k);
+    int cur = ((cBEMissionInterface*)cBE::getBE()->getInterface(10))->getCurrentCollectForPeak(rider, k);
     int* nextLevel = &gNextCollectiblesLimit[k];
     if (*nextLevel <= 0)
         return;
@@ -2783,10 +2702,6 @@ void cBERewardInterface::awardUserCollectible(int rider, int k)
 //100%
 INCLUDE_ASM("be/beintreward", cBERewardInterface_awardUserBigChallenge);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" int cBEMissionInterface_getNumberCompletedMissionsOnPeak(void* self, int owner);
 int cBELibrary_getProfileIndex(int);
 int cBELibrary_getCharacterID(int);
 extern int gNextBigChallengesLimit[];
@@ -2807,7 +2722,7 @@ extern int gBigChallengesMedalLevel_2d[][4] __asm__("gBigChallengesMedalLevel");
  */
 void cBERewardInterface::awardUserBigChallenge(int rider, int k)
 {
-    int cur = cBEMissionInterface_getNumberCompletedMissionsOnPeak(cBE_getInterface_Fv(cBE_getBE(), 10), k);
+    int cur = ((cBEMissionInterface*)cBE::getBE()->getInterface(10))->getNumberCompletedMissionsOnPeak(k);
     PC_HOOK(career_missions_done, cBELibrary_getProfileIndex(rider), cBELibrary_getCharacterID(rider), k, &cur); // PC
     int* nextLimit = &gNextBigChallengesLimit[k];
     if (*nextLimit <= 0)
@@ -2852,7 +2767,6 @@ void cBERewardInterface::awardUser1(int rider, int bit)
 INCLUDE_ASM("be/beintreward", cBERewardInterface_awardUser);
 #ifdef SKIP_ASM
 extern "C" void cBERewardInterface_setBit(cBERewardInterface* self, int bit, unsigned char* bits);
-extern "C" void cBEBoltInterface_buyBolt(void* stats, int profile, int c, int value, int flag);
 extern "C" void queuePeakCompletedMessage(int which);
 extern "C" void queueMountainCompletedMessage();
 extern "C" void queueMountainConqueredMessage();
@@ -3000,9 +2914,9 @@ void cBERewardInterface::awardUser(int profile, int iCharacterID, int bit)
         this->buyCheatChar(profile, iCharacterID, value, 0);
     }
     if (item != kNoBoltID) {
-        void* stats = cBE_getInterface_Fv(cBE_getBE(), 9);
+        cBEBoltInterface* stats = (cBEBoltInterface*)cBE::getBE()->getInterface(9);
         rewardLog->setAward(bit, kRewardBolt, item);
-        cBEBoltInterface_buyBolt(stats, profile, iCharacterID, item, 0);
+        stats->buyBolt(profile, iCharacterID, item, 0);
     }
     if (this->isMountainConquered(profile, iCharacterID)) {
         if (!this->isAwardReceived(profile, iCharacterID, kAWARD_MOUNTAIN_CONQUERED))
@@ -3406,14 +3320,13 @@ cBERewardDB::cBERewardDB()
 //100%
 INCLUDE_ASM("be/beintreward", _$_11cBERewardDB);
 #ifdef SKIP_ASM
-extern "C" void cBERewardDB_purge(void* self);
 
 /**
  * Destroys the reward database: frees its data with cBERewardDB_purge and deletes the object when bit 0 of g++'s delete flag is set.
  */
 cBERewardDB::~cBERewardDB()
 {
-    cBERewardDB_purge(this);
+    purge();
 }
 #endif
 

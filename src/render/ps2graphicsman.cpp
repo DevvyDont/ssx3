@@ -175,7 +175,7 @@ void cPSPGraphicsMan_PurgeBindTexIDs_1(void* self) __asm__("cTextureMan_PurgeBin
 void cTextureMan::purgeAll()
 {
     int i;
-    cTextureMan_PurgeNonBindTexIDs();
+    cTextureMan::PurgeNonBindTexIDs();
     cPSPGraphicsMan_PurgeBindTexIDs_1(this);
     vramHeap_freeUnlockedBlocks(mMainHeap);
     vramHeap_freeUnlockedBlocks(mTempHeap);
@@ -226,7 +226,6 @@ int cTextureMan::allocLockedPages(int size)
 INCLUDE_ASM("render/ps2graphicsman", cTextureMan_AddTexture);
 #ifdef SKIP_ASM
 extern "C" int vramHeap_allocBlock(void* heap, int size, int idx, int other, int a4, int a5);
-extern "C" void cTextureMan_rearrangeMipLevels(void* self, void* tex);
 extern "C" void* MEM_copy(void*, void*, int);
 extern "C" char* strncpy(char* dst, const char* src, unsigned int n);
 // PORT: operator_new__FUi is the game's tagged allocator (size, tag, flags, d); bound by asm label
@@ -505,7 +504,7 @@ int cTextureMan::AddTexture(void* pixelData, void* texName, int texWidth, int te
     if (tex->mMemAlloc != 0) {
         if (tex->mFormat == GM_TEXEL_INDEX8) {
             if (*(int*)(((char*)this) + 0x6344) < tex->mVRAMSize && vramMode == GM_TEXTYPE_DYNAMIC)
-                cTextureMan_rearrangeMipLevels(this, tex);
+                rearrangeMipLevels(tex);
             else
                 tex->mTEX0 = (tex->mTEX0 & ~((ulong)0x3F << 20)) | ((ulong)27 << 20);
         }

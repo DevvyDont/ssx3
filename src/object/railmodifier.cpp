@@ -67,6 +67,7 @@
 #include "placementnew.h"
 #include "units.h"
 #include "util/cfm_sav.h"
+#include "render/ps2scratchpad.h"
 
 // R5900 128-bit GPR quadword, for functions that copy a 16-byte block via a
 // single lq/sq pair instead of word-by-word.
@@ -241,7 +242,6 @@ INCLUDE_ASM("object/railmodifier", cRailModifier_update);
 #ifdef SKIP_ASM
 
 
-extern "C" void cRailModifier_updateBoundBox(void* self);
 extern "C" void* cObjectInterface_getNash();
 extern "C" void nash_Nash_movenode(void* world, int type, void* node, tBoundBox* box, tBoundBox* old);
 
@@ -255,7 +255,7 @@ void cRailModifier::update()
 {
     tBoundBox* box = (&BoundBox);
     tBoundBox old = *(&BoundBox);
-    cRailModifier_updateBoundBox((this));
+    updateBoundBox();
     nash_Nash_movenode(cObjectInterface_getNash(), 2, Node, box, &old);
 }
 #endif
@@ -380,7 +380,6 @@ struct sRmF5_C698 {
 };
 
 extern "C" sRmWorld_C698** cObjectInterface_getWorld();
-extern "C" void cRailModifier_getInvMat_C698(void* self, sRmMat44* m) __asm__("cRailModifier_getInvMat");
 extern t4Vector t4vect_Zero_C698 __asm__("t4vect_Zero");
 extern const sRmF5_C698 D_0048E7D8;
 extern const sRmF5_C698 D_0048E7F0;
@@ -551,7 +550,7 @@ void cRailModifier::splineIntersect(t4Vector* box, t4Vector* box2, const t4Vecto
         return;
     }
     sRmMat44 mat;
-    cRailModifier_getInvMat_C698((this), &mat);
+    getInvMat((t4Matrix*)&mat);
     tSplineSegmentRecord* seg = spline->m_HeaderSeg;
     for (int i = 0; i < spline->m_iNumSegments; i++, seg = seg->m_NextSeg) {
         float tLo = 0.0f;
@@ -967,7 +966,6 @@ extern "C" void* cRollerModifier_Collision_DA70(void* self, void* a1, void* a2) 
 
 
 extern "C" tPose tPose_tPose(void* m);
-extern "C" tPose cRollerModifier_getBodyPose_DA70(void* self) __asm__("cRollerModifier_getBodyPose");
 
 struct sV4c_DA70 {
     float x, y, z, w;
@@ -1035,7 +1033,7 @@ extern "C" char* cRollerModifier_cRollerModifier(cRollerModifier* self, tAddRoll
         Vec4AddInPlaceSplit(x.P, shift);
     }
     *(&self->Pose) = x;
-    tPose y = cRollerModifier_getBodyPose_DA70(((char*)self));
+    tPose y = self->getBodyPose();
     QuatPosToMat4Volatile(&self->Transform, y.Q, y.P);
     self->updateMOI();
     cRigidBody_updateImplicit((cRigidBody*)&self->Pose);
@@ -1224,7 +1222,6 @@ void* cRigidBody_cRigidBody(void* self) __asm__("cRigidBody_cRigidBody__FPv");
 extern "C" void __10SphereTree(void* self);
 extern void* cObjectInterface_getWorld_DF70() __asm__("cObjectInterface_getWorld");
 void* cWorld_getPolyModelInfo(void* a, void* b) __asm__("cWorld_getPolyModelInfo__FPvT0");
-extern "C" void* tSphTreeList_getMeshTree(void* a, int b);
 extern "C" void SphereTree_TransformAbs(void* self, void* m, float scale);
 extern "C" void cRollerModifier_updateMOI(cRollerModifier* self);
 
@@ -1261,8 +1258,8 @@ cRollerModifier* cRollerModifier::cRollerModifier1(cBxReplayFrame* stream)
     ((cRigidBody*)(((char*)&Pose)))->readFromReplayFrame(stream);
     stream->read((char*)&mKineticEnergy, 40);
     m_pInstance = stream->readReplayInstance();
-    void* meshTree = tSphTreeList_getMeshTree(cWorld_getPolyModelInfo(cObjectInterface_getWorld_DF70(),
-            m_pInstance), 0);
+    void* meshTree = ((tSphTreeList*)cWorld_getPolyModelInfo(cObjectInterface_getWorld_DF70(),
+            m_pInstance))->getMeshTree(0);
     bxSphereTree_operatorE(((char*)&SphTree), meshTree);
     sRmSrcDF70* src = ((sRmSrcDF70*)SphTree.treeInfo);
     t4Vector off;
@@ -1281,7 +1278,7 @@ cRollerModifier* cRollerModifier::cRollerModifier1(cBxReplayFrame* stream)
     InvBodyMOI.m[6] *= 0.5f;
     InvBodyMOI.m[7] *= 0.5f;
     InvBodyMOI.m[8] *= 0.5f;
-    tPose x = cRollerModifier_getBodyPose_DA70(this);
+    tPose x = getBodyPose();
     QuatPosToMat4Volatile(&Transform, x.Q, x.P);
     SphereTree_TransformAbs(((char*)&SphTree), &Transform, 1.0f);
     updateMOI();
@@ -1308,8 +1305,8 @@ cRollerModifier::cRollerModifier(cBxReplayFrame* stream)
     body->readFromReplayFrame(stream);
     stream->read((char*)&mKineticEnergy, 40);
     m_pInstance = stream->readReplayInstance();
-    void* meshTree = tSphTreeList_getMeshTree(cWorld_getPolyModelInfo(cObjectInterface_getWorld_DF70(),
-            m_pInstance), 0);
+    void* meshTree = ((tSphTreeList*)cWorld_getPolyModelInfo(cObjectInterface_getWorld_DF70(),
+            m_pInstance))->getMeshTree(0);
     SphTree.operatorE((bxSphereTree*)meshTree);
     tSphTreeInfo* info = SphTree.treeInfo;
     t4Vector off;
@@ -1332,7 +1329,7 @@ cRollerModifier::cRollerModifier(cBxReplayFrame* stream)
     QuatPosToMat4Volatile(&Transform, x.Q, x.P);
     SphereTree_TransformAbs(&SphTree, &Transform, 1.0f);
     updateMOI();
-    cRigidBody_updateImplicit(body);
+    body->updateImplicit();
 }
 #endif /* !RETAIL_VTABLES */
 
@@ -1561,7 +1558,6 @@ struct sHitEDC8 {
     sHitEDC8() {}
 } __attribute__((aligned(16)));
 
-extern "C" float cBXNash_terrainIntersect1_EDC8(void* world, void* tree, sHitEDC8* out, void* a3) __asm__("cBXNash_terrainIntersect1");
 
 
 // The momentum of a velocity: v / InvM.
@@ -1608,7 +1604,8 @@ void cRollerModifier::collideWorld()
     sHitEDC8 hit;
     cWorldSphTree tree(&SphTree, true);
     float zeroF = 0.0f;
-    float overlap = cBXNash_terrainIntersect1_EDC8(cObjectInterface_getNash(), &tree, &hit, (char*)&RollerHint);
+    float overlap = ((cBXNash*)cObjectInterface_getNash())->terrainIntersect1(&tree, (tIntersectInfo*)&hit,
+                                                                              (tIntHint*)&RollerHint);
     overlap -= SphereTree_GetResolution((char*)&SphTree);
     if (zeroF < overlap) {
         t4Vector push = Vec4Scale(hit.normal, overlap + 2.0f);
@@ -1728,7 +1725,6 @@ struct sRailSelF218 {
     sRailOutF218 out[1];    // 0x48
 };
 
-extern void sel_F218(sRailSelF218* self, int i) __asm__("cTexFlipModifier_setTexIndex");
 extern void ms_F218(void* p, int v, int n) __asm__("MEM_fill");
 
 /**
@@ -1756,7 +1752,7 @@ void cTexFlipModifier::setupTexFlip()
             break;
         }
     }
-    sel_F218(self, self->index);
+    ((cTexFlipModifier*)self)->setTexIndex(self->index);
     ms_F218(&self->blockNumMaterials, 0, 196);
     self->blockNumMaterials = self->count;
     for (i = 0; i < self->count; i++) {
@@ -3784,7 +3780,6 @@ void cDynamicEmitter__cDynamicEmitter(void* vself, int flags)
 //100%
 INCLUDE_ASM("object/railmodifier", cEffectLink__cEffectLink);
 #ifdef SKIP_ASM
-extern "C" void cEffectLink_unlink(void* self);
 void operator_delete(int*);
 extern void* cEffectLink_vtbl[];
 
@@ -3799,7 +3794,7 @@ extern "C" void cEffectLink__cEffectLink(cEffectLink* self, int flags)
 {
 #if RETAIL_VTABLES
     VPTR_OF(cEffectLink, self) = cEffectLink_vtbl;
-    cEffectLink_unlink(self);
+    self->unlink();
 #else
     self->cEffectLink::~cEffectLink();
 #endif /* RETAIL_VTABLES */
@@ -3961,7 +3956,6 @@ int cHaloModifier::getType()
 //100%
 INCLUDE_ASM("object/railmodifier", cRailLink__cRailLink);
 #ifdef SKIP_ASM
-extern "C" void cRailLink_unlink(void* self);
 void operator_delete(int*);
 extern void* cRailLink_vtbl[];
 
@@ -3976,7 +3970,7 @@ extern void* cRailLink_vtbl[];
 extern "C" void cRailLink__cRailLink(cRailLink* self, int flags)
 {
     VPTR_OF(cRailLink, self) = cRailLink_vtbl;
-    cRailLink_unlink(self);
+    self->unlink();
     if (flags & 1) {
         operator_delete((int*)self);
     }
@@ -4270,7 +4264,6 @@ void cMoveNode::remPhysicsModifier()
 //100%
 INCLUDE_ASM("object/railmodifier", cMoveNode_remHaloModifier);
 #ifdef SKIP_ASM
-extern "C" void tModifierBlock_remHaloModifier(tModifierBlock* block);
 
 /**
  * Removes a move node's halo effects (tModifierBlock_remHaloModifier), if it has a modifier block.
@@ -4280,7 +4273,7 @@ void cMoveNode::remHaloModifier()
 {
     tModifierBlock* modBlock = ModifierBlock;
     if (modBlock != 0) {
-        tModifierBlock_remHaloModifier(modBlock);
+        modBlock->remHaloModifier();
     }
 }
 #endif
@@ -4516,7 +4509,6 @@ bool cAnimObjectNode::isComplete()
 INCLUDE_ASM("object/railmodifier", cAnimFrame_cAnimFrame1);
 #ifdef SKIP_ASM
 extern void* cAnimFrame_vtbl[];
-extern "C" void cAnimFrame_init(void*);
 
 /**
  * Constructs an empty animation frame: installs cAnimFrame_vtbl (+0x84) and resets it with cAnimFrame_init.
@@ -4527,7 +4519,7 @@ void* cAnimFrame::cAnimFrame1()
 {
 #if RETAIL_VTABLES
     VPTR_OF(cAnimFrame, this) = cAnimFrame_vtbl;
-    cAnimFrame_init(this);
+    init();
     return ((void*)this);
 #else
     return new (this) cAnimFrame;
@@ -4583,7 +4575,6 @@ INCLUDE_ASM("object/railmodifier", cMeshAnimFrame_cMeshAnimFrame1);
 #ifdef SKIP_ASM
 extern void* cAnimFrame_vtbl[];
 extern void* cMeshAnimFrame_vtbl[];
-extern "C" void cAnimFrame_init(void*);
 extern "C" void cMeshAnimFrame_init(cMeshAnimFrame*);
 
 /**
@@ -4598,7 +4589,7 @@ void* cMeshAnimFrame::cMeshAnimFrame1()
 {
 #if RETAIL_VTABLES
     VPTR_OF(cAnimFrame, this) = cAnimFrame_vtbl;
-    cAnimFrame_init(this);
+    cAnimFrame::init();
     VPTR_OF(cAnimFrame, this) = cMeshAnimFrame_vtbl;
     init();
     return ((void*)this);
@@ -4652,7 +4643,6 @@ INCLUDE_ASM("object/railmodifier", cCamAnimFrame_cCamAnimFrame1);
 #ifdef SKIP_ASM
 extern void* cAnimFrame_vtbl[];
 extern void* cCamAnimFrame_vtbl[];
-extern "C" void cAnimFrame_init(void*);
 
 /**
  * Constructs an empty camera animation frame: the cAnimFrame part (cAnimFrame_vtbl, cAnimFrame_init), then cCamAnimFrame_vtbl.
@@ -4663,7 +4653,7 @@ void* cCamAnimFrame::cCamAnimFrame1()
 {
 #if RETAIL_VTABLES
     VPTR_OF(cAnimFrame, this) = cAnimFrame_vtbl;
-    cAnimFrame_init(this);
+    init();
     VPTR_OF(cAnimFrame, this) = cCamAnimFrame_vtbl;
     return ((void*)this);
 #else
@@ -5183,7 +5173,7 @@ INCLUDE_ASM("object/railmodifier", cFloatingNode_getNodeState__FPv);
  */
 void* cFloatingNode::getNodeState()
 {
-    return &((cFloatingNode*)this)->ZSpring;
+    return &this->ZSpring;
 }
 #endif
 
@@ -5204,7 +5194,6 @@ bool cFloatingNode::hasBoundBox()
 //100%
 INCLUDE_ASM("object/railmodifier", cFloatingNode_getBoundBox);
 #ifdef SKIP_ASM
-extern "C" const tBoundBox* tModifierBlock_getBoundBox(void* p);
 
 /**
  * Returns a floating node's bounding box: its modifier block's when it has one (+0x1C), otherwise its info
@@ -5214,9 +5203,9 @@ extern "C" const tBoundBox* tModifierBlock_getBoundBox(void* p);
  */
 const tBoundBox* cFloatingNode::getBoundBox() const
 {
-    void* modBlock = ModifierBlock;
+    tModifierBlock* modBlock = ModifierBlock;
     if (modBlock != 0) {
-        return tModifierBlock_getBoundBox(modBlock);
+        return modBlock->getBoundBox();
     }
     return &Info->BoundBox;
 }
@@ -5381,7 +5370,7 @@ INCLUDE_ASM("object/railmodifier", cPositionModifier_getBoundBox__FPv);
  */
 const tBoundBox* cPositionModifier::getBoundBox() const
 {
-    return &((cPositionModifier*)this)->BoundBox;
+    return &this->BoundBox;
 }
 #endif
 
@@ -5566,7 +5555,7 @@ INCLUDE_ASM("object/railmodifier", cMagnetModifier_getBoundBox__FPv);
  */
 const tBoundBox* cMagnetModifier::getBoundBox() const
 {
-    return &((cMagnetModifier*)this)->BoundBox;
+    return &this->BoundBox;
 }
 #endif
 
@@ -5668,7 +5657,7 @@ INCLUDE_ASM("object/railmodifier", cAvaSplineModifier_getBoundBox__FPv);
  */
 const tBoundBox* cAvaSplineModifier::getBoundBox() const
 {
-    return &((cAvaSplineModifier*)this)->BoundBox;
+    return &this->BoundBox;
 }
 #endif
 
@@ -5741,7 +5730,7 @@ INCLUDE_ASM("object/railmodifier", cAvaSplineModifier_getRootTransform__FPv);
  */
 const t4Matrix* cAvaSplineModifier::getRootTransform()
 {
-    return &((cAvaSplineModifier*)this)->Transform;
+    return &this->Transform;
 }
 #endif
 
@@ -5793,7 +5782,7 @@ INCLUDE_ASM("object/railmodifier", cSplineModifier_getBoundBox__FPv);
  */
 const tBoundBox* cSplineModifier::getBoundBox() const
 {
-    return &((cSplineModifier*)this)->BoundBox;
+    return &this->BoundBox;
 }
 #endif
 
@@ -6097,7 +6086,7 @@ INCLUDE_ASM("object/railmodifier", cRollerModifier_getBoundBox__FPv);
  */
 const tBoundBox* cRollerModifier::getBoundBox() const
 {
-    return &((cRollerModifier*)this)->boundbox;
+    return &this->boundbox;
 }
 #endif
 
@@ -6139,7 +6128,7 @@ INCLUDE_ASM("object/railmodifier", cRollerModifier_getRootTransform__FPv);
  */
 const t4Matrix* cRollerModifier::getRootTransform()
 {
-    return &((cRollerModifier*)this)->Transform;
+    return &this->Transform;
 }
 #endif
 
@@ -6156,7 +6145,7 @@ INCLUDE_ASM("object/railmodifier", cRollerModifier_getRootTransform1__FPv);
  */
 const t4Matrix* cRollerModifier::getRootTransform1(tInstanceRecord*)
 {
-    return &((cRollerModifier*)this)->Transform;
+    return &this->Transform;
 }
 #endif
 
@@ -7268,7 +7257,6 @@ INCLUDE_ASM("object/railmodifier", cPS2DeferManager_bucketRecords);
 extern void* SPRMan;
 extern "C" void SyncDCache(void* begin, void* end);
 extern "C" void* cPS2ScratchPad_claimAndLoadBuffer(void* ring, void* src, int size, int flags);
-extern "C" void cPS2ScratchPad_advanceBuffer(void* ring);
 extern "C" void dma_waitToScratchpadIdle();
 extern "C" unsigned int sDrawState_makeSortKey(unsigned int* self, int key);
 
@@ -7399,7 +7387,7 @@ void cPS2DeferManager::bucketRecords()
     sRmBatch_2DE8* self = (sRmBatch_2DE8*)this;
     self->last = 0;
     SyncDCache(self->entries, (char*)&self->entries[self->count] - 1);
-    void* ring = SPRMan;
+    cPS2ScratchPad* ring = (cPS2ScratchPad*)SPRMan;
     int bytes = *(int*)((char*)ring + 0x10) << 4;
     int chunk = bytes / sizeof(tDeferSubmit);
     int nChunks = self->count / chunk;
@@ -7415,7 +7403,7 @@ void cPS2DeferManager::bucketRecords()
             addEntry_2DE8(self, drawRecord, state, key.i);
         }
         buf = next;
-        cPS2ScratchPad_advanceBuffer(ring);
+        ring->advanceBuffer();
         dma_waitToScratchpadIdle();
     }
     dma_waitToScratchpadIdle();
@@ -7426,7 +7414,7 @@ void cPS2DeferManager::bucketRecords()
         key.set(drawRecord->mDrawState.m_textureState.m_texid[0], drawRecord->mDrawState.m_textureState.m_texid[1]);
         addEntry_2DE8(self, drawRecord, state, key.i);
     }
-    cPS2ScratchPad_advanceBuffer(ring);
+    ring->advanceBuffer();
 }
 #endif
 
@@ -7439,15 +7427,9 @@ extern const int cPS2DeferManager_passSplitTypes[];
 extern "C" void cPS2DeferManager_writeDefaultState(cPS2DeferManager* self, ulong** pp);
 extern "C" void cPS2DeferManager_sortItems(cPS2DeferManager* self);
 extern "C" void resetTextureUseTable();
-extern "C" void cPS2ScratchPad_setLayout(void* ring, int mode);
-extern "C" void cTextureMan_resetBoundTextures(void* obj);
 extern "C" void vramHeap_moveLinksToScratchpad(void* self);
 extern "C" void vramHeap_moveLinksFromScratchpad(void* self);
 extern "C" void cPS2DeferManager_writeStateChange(void* self, unsigned int* state, int layer, ulong** pp);
-extern "C" void cTextureMan_ensureContextTextures(void* obj, int u, int v, int idx, ulong** pp, int* path);
-extern "C" void cPS2GraphicsMan_queueDepthFogPass(void* gs, int i, ulong** pp, int* path);
-extern "C" void cPS2GraphicsMan_queueLightGlowPass(void* gs, int i, ulong** pp, int* path);
-extern "C" void cPS2GraphicsMan_queueScreenTintPass(void* gs, int i, ulong** pp, int* path);
 
 
 struct sRmSortItem_3490 {
@@ -7514,12 +7496,12 @@ extern "C" void cPS2DeferManager_buildDmaChains(sRmBatch_3490* self, int* pktAdd
     ((cPS2DeferManager*)self)->writeDefaultState(&pkt);
     ((cPS2DeferManager*)self)->sortItems();
     resetTextureUseTable();
-    void* ring = SPRMan;
+    cPS2ScratchPad* ring = (cPS2ScratchPad*)SPRMan;
     int saved = *(int*)ring;
-    cPS2ScratchPad_setLayout(ring, 5);
+    ring->setLayout(5);
     cPS2GraphicsMan* gs = (cPS2GraphicsMan*)cGraphicsMan_TheGraphicsMan_railmodifier;
     cTextureMan* obj = gs->mTexMan;
-    cTextureMan_resetBoundTextures(obj);
+    obj->resetBoundTextures();
     vramHeap_moveLinksToScratchpad(obj->mMainHeap);
     if (self->nItems != 0) {
         int idx = 0;
@@ -7571,7 +7553,7 @@ extern "C" void cPS2DeferManager_buildDmaChains(sRmBatch_3490* self, int* pktAdd
                             prev = st;
                         }
                         int key = n->mTexKey;
-                        cTextureMan_ensureContextTextures(obj, ((short*)&key)[0], ((short*)&key)[1], idx++, &pkt, path);
+                        obj->ensureContextTextures(((short*)&key)[0], ((short*)&key)[1], idx++, &pkt, (void**)path);
                         if (n->mPacket != 0) {
                             pkt[0] = ((ulong)(unsigned int)n->mPacket << 32) | 0x50000000;
                             pkt[1] = 0;
@@ -7587,7 +7569,7 @@ extern "C" void cPS2DeferManager_buildDmaChains(sRmBatch_3490* self, int* pktAdd
             switch (split.v[pass]) {
             case 6: {
                 for (int k = 0; k < gs->mNumViews; k++)
-                    cPS2GraphicsMan_queueDepthFogPass(gs, k, &pkt, path);
+                    gs->queueDepthFogPass(k, &pkt, path);
                 self->lastTex = -1;
                 prev = 0;
                 resetState_3490(&self->state);
@@ -7609,9 +7591,9 @@ extern "C" void cPS2DeferManager_buildDmaChains(sRmBatch_3490* self, int* pktAdd
                 *out1 = (int)pkt & 0x0FFFFFFF;
                 *out2 = *path;
                 for (int k = 0; k < gs->mNumViews; k++)
-                    cPS2GraphicsMan_queueLightGlowPass(gs, k, &pkt, path);
+                    gs->queueLightGlowPass(k, &pkt, path);
                 for (int k = 0; k < gs->mNumViews; k++)
-                    cPS2GraphicsMan_queueScreenTintPass(gs, k, &pkt, path);
+                    gs->queueScreenTintPass(k, &pkt, path);
                 self->lastTex = -1;
                 prev = 0;
                 resetState_3490(&self->state);
@@ -7653,7 +7635,7 @@ extern "C" void cPS2DeferManager_buildDmaChains(sRmBatch_3490* self, int* pktAdd
     PlatSyncMemory();
 #endif /* EE_INLINE_ASM */
     vramHeap_moveLinksFromScratchpad(obj->mMainHeap);
-    cPS2ScratchPad_setLayout(ring, saved);
+    ring->setLayout(saved);
 }
 #endif
 
@@ -7791,7 +7773,6 @@ INCLUDE_ASM("object/railmodifier", cPS2DeferManager_sortItems);
 extern tDeferSortItem cPS2DeferManager_sortSwapBuffer[];
 extern void* SPRMan;
 extern "C" void* cPS2ScratchPad_claimBuffer(void* ring, unsigned int addr, int size, int flags);
-extern "C" void cPS2ScratchPad_advanceBuffer(void* ring);
 
 /**
  * Sorts the defer manager's sort items (+0x67CA8, count +0x67CA4) by key with a four-pass 8-bit radix sort.
@@ -7801,7 +7782,7 @@ extern "C" void cPS2ScratchPad_advanceBuffer(void* ring);
  */
 void cPS2DeferManager::sortItems()
 {
-    void* ring = SPRMan;
+    cPS2ScratchPad* ring = (cPS2ScratchPad*)SPRMan;
     tDeferSortItem* dst = cPS2DeferManager_sortSwapBuffer;
     int n = mNumSortItems;
     tDeferSortItem* src = ((&mSortItems[0]));
@@ -7831,7 +7812,7 @@ void cPS2DeferManager::sortItems()
         dst = src;
         src = sortedBuf;
     }
-    cPS2ScratchPad_advanceBuffer(ring);
+    ring->advanceBuffer();
 }
 #endif
 

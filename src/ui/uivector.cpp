@@ -91,7 +91,6 @@ void cUIVector::setUIData(tUIBaseObject* pUIBase)
 //100%
 INCLUDE_ASM("ui/uivector", cUIVector_setChannelData);
 #ifdef SKIP_ASM
-extern "C" void cUIThing_setChannelData(void* self, unsigned short key, float v);
 
 /**
  * Sets one animated channel of a UI vector shape.
@@ -126,7 +125,7 @@ void cUIVector::setChannelData(unsigned short key, float data)
         case cUIVector::kVertexChannel_Blue: mpVertexColour[idx].B = data; break;
         }
     } else {
-        cUIThing_setChannelData(this, key, data);
+        cUIThing::setChannelData(key, data);
     }
 }
 #endif
@@ -281,8 +280,6 @@ void cUIVector::render2D(float x, float y)
 //100%
 INCLUDE_ASM("ui/uivector", cUIVector_update);
 #ifdef SKIP_ASM
-extern "C" void cUIAnimation_updateThing(void*, void*, unsigned char, unsigned short);
-extern "C" void cUIAnimation_updateFrame(void*, unsigned char);
 
 /**
  * Advances a UI vector shape's animation, if it has one, to a frame.
@@ -291,10 +288,10 @@ extern "C" void cUIAnimation_updateFrame(void*, unsigned char);
  */
 void cUIVector::update(unsigned short ev)
 {
-    void* anim = mpAnim;
+    cUIAnimation* anim = mpAnim;
     if (anim != 0) {
-        cUIAnimation_updateThing(anim, this, mAnimPlaybackStatus, ev);
-        cUIAnimation_updateFrame(mpAnim, mAnimPlaybackStatus);
+        anim->updateThing(this, mAnimPlaybackStatus, ev);
+        mpAnim->updateFrame(mAnimPlaybackStatus);
     }
 }
 #endif
@@ -558,7 +555,6 @@ extern "C" void cListNode__cListNode(cListNode* self, int flags)
 }
 #endif
 
-extern "C" void cListNode_removeFromList(void*);
 
 //100%
 INCLUDE_ASM("ui/uivector", cListNode_prev);
@@ -621,14 +617,13 @@ INCLUDE_ASM("ui/uivector", cListNode_destroyListNode);
  */
 void cListNode::destroyListNode()
 {
-    cListNode_removeFromList(this);
+    removeFromList();
 }
 #endif
 
 //100%
 INCLUDE_ASM("ui/uivector", cList__cList);
 #ifdef SKIP_ASM
-extern "C" void* cList_destroyList(void*);
 extern void* cList_vtbl[];
 extern void* cListNode_vtbl[];
 
@@ -642,7 +637,7 @@ extern "C" void cList__cList(cList* self, int flags)
 {
 #if RETAIL_VTABLES
     VPTR_OF(cList, self) = cList_vtbl;
-    cList_destroyList(self);
+    self->destroyList();
     VPTR_OF(cListNode, &self->mEnd) = cListNode_vtbl;
     self->mEnd.destroyListNode();
     VPTR_OF(cListNode, &self->mStart) = cListNode_vtbl;
@@ -1798,7 +1793,6 @@ extern void* cUIGroup_vtbl[];
 extern void* cList_vtbl[];
 extern void* cListNode_vtbl[];
 // PORT: called here for its side effect only; declared void so the scheduling matches.
-extern "C" void cList_destroyList_v(void* p) __asm__("cList_destroyList");
 extern "C" void cListNode_destroyListNode(cListNode* p);
 // PORT: the unit declares cUIThing__cUIThing with one argument; the dtor chain passes the delete flag too.
 extern "C" void cUIThing__cUIThing_2(void* self, int flag) __asm__("_$_8cUIThing");
@@ -1813,7 +1807,7 @@ extern "C" void cUIGroup__cUIGroup(cUIGroup* self, int flag)
 #if RETAIL_VTABLES
     VPTR_OF(cListNode, self) = cUIGroup_vtbl;
     VPTR_OF(cList, &self->mList) = cList_vtbl;
-    cList_destroyList_v(&self->mList);
+    self->mList.destroyList();
     VPTR_OF(cListNode, &self->mList.mEnd) = cListNode_vtbl;
     self->mList.mEnd.destroyListNode();
     VPTR_OF(cListNode, &self->mList.mStart) = cListNode_vtbl;
@@ -1981,7 +1975,6 @@ extern void* cUIGroup_vtbl[];
 extern void* cList_vtbl[];
 extern void* cListNode_vtbl[];
 // PORT: called here for its side effect only; declared void so the scheduling matches.
-extern "C" void cList_destroyList_v(void* p) __asm__("cList_destroyList");
 extern "C" void cListNode_destroyListNode(cListNode* p);
 // PORT: the unit declares cUIThing__cUIThing with one argument; the dtor chain passes the delete flag too.
 extern "C" void cUIThing__cUIThing_2(void* self, int flag) __asm__("_$_8cUIThing");
@@ -1998,7 +1991,7 @@ extern "C" void cUIMenu__cUIMenu(cUIMenu* self, int flag)
 #if RETAIL_VTABLES
     VPTR_OF(cListNode, self) = cUIGroup_vtbl;
     VPTR_OF(cList, &self->mList) = cList_vtbl;
-    cList_destroyList_v(&self->mList);
+    self->mList.destroyList();
     VPTR_OF(cListNode, &self->mList.mEnd) = cListNode_vtbl;
     self->mList.mEnd.destroyListNode();
     VPTR_OF(cListNode, &self->mList.mStart) = cListNode_vtbl;
@@ -4343,9 +4336,6 @@ extern void* cUITextScroll_vtbl[];
 extern void* cList_vtbl[];
 extern void* cListNode_vtbl[];
 extern "C" void cListNode_destroyListNode(cListNode* self);
-extern "C" void cUITextScroll_clearBuffer(void* self);
-// PORT: the unit declares cList_destroyList as returning void*; its body (util/list) is void.
-extern "C" void cList_destroyList_v(void* self) __asm__("cList_destroyList");
 // PORT: the unit declares cUIThing__cUIThing with one parameter; the real body is a
 // destructor taking (self, flags). Bound to the same symbol with an asm label.
 extern "C" void* cUIThing__cUIThing_dtor(void* self, int flags) __asm__("_$_8cUIThing");
@@ -4360,9 +4350,9 @@ extern "C" void* cUIThing__cUIThing_dtor(void* self, int flags) __asm__("_$_8cUI
 extern "C" void cUITextScroll__cUITextScroll(cUITextScroll* self, int flags)
 {
     VPTR_OF(cListNode, self) = cUITextScroll_vtbl;
-    cUITextScroll_clearBuffer(self);
+    self->clearBuffer();
     VPTR_OF(cList, &self->mList) = cList_vtbl;
-    cList_destroyList_v((char*)&self->mList);
+    self->mList.destroyList();
     VPTR_OF(cListNode, &self->mList.mEnd) = cListNode_vtbl;
     self->mList.mEnd.destroyListNode();
     VPTR_OF(cListNode, &self->mList.mStart) = cListNode_vtbl;

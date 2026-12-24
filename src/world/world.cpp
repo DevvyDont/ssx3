@@ -15,7 +15,6 @@
 INCLUDE_ASM("world/world", cWorld_cWorld);
 #ifdef SKIP_ASM
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern "C" void SphereTree_initCache(int a, int b, int c, int d);
 
 /**
  * Constructs the world and makes it the current one (cWorld_m_pTheWorld).
@@ -31,14 +30,13 @@ cWorld::cWorld()
     m_pWorldPainterMan = new ("cWorldPainterMan", 0, 0) cWorldPainterMan;
     m_pSphTrees = 0;
     m_pPolyModels = 0;
-    SphereTree_initCache(10, 4, 2, 5);
+    SphereTree::initCache(10, 4, 2, 5);
 }
 #endif
 
 //100%
 INCLUDE_ASM("world/world", _$_6cWorld);
 #ifdef SKIP_ASM
-extern "C" void SphereTree_purgeCache(void);
 
 /**
  * Destroys the world: the graphics manager purges its mesh data, then the caches and the world painter manager are
@@ -53,7 +51,7 @@ cWorld::~cWorld()
     delete m_pWorldCache;
     delete m_pWScriptCache;
     delete m_pWorldPainterMan;
-    SphereTree_purgeCache();
+    SphereTree::purgeCache();
     cWorld_m_pTheWorld = 0;
 }
 #endif
@@ -76,8 +74,6 @@ void cWorld::init()
 INCLUDE_ASM("world/world", cWorld_resetMap);
 #ifdef SKIP_ASM
 struct cWorldView;
-int cWorldView_getNumSections(cWorldView* view) __asm__("cWorldView_getNumSections__FP10cWorldView");
-int cWorldView_isSectionLoaded(cWorldView* view, int i) __asm__("cWorldView_isSectionLoaded__FP10cWorldViewi");
 
 struct sWRMEntry {
     unsigned int lo : 8;
@@ -144,8 +140,8 @@ void cWorld::resetMap()
     sWRMWorld** self = (sWRMWorld**)this;
     unsigned int ref = 0xFFFFFFFF;
     unsigned int i;
-    for (i = 0; i < (unsigned int)cWorldView_getNumSections((cWorldView*)(*self)->view); i++) {
-        if (cWorldView_isSectionLoaded((cWorldView*)(*self)->view, i)) {
+    for (i = 0; i < (unsigned int)((cWorldView*)(*self)->view)->getNumSections(); i++) {
+        if (((cWorldView*)(*self)->view)->isSectionLoaded(i)) {
             int n = (*self)->map->sections[i].count;
             unsigned int slotIndex = i & 0xFF;
             ref = (int)ref & ~0xFF;
@@ -184,7 +180,6 @@ void cWorld::update()
 INCLUDE_ASM("world/world", isValidMap);
 #ifdef SKIP_ASM
 struct cBXString;
-extern "C" void cBXString_makeUpper(cBXString* self);
 extern "C" void* FILE_loadz(const char* name, int flags);
 extern "C" int strcmp(const void* a, const void* b);
 void cMemMan_free(void*);
@@ -223,7 +218,7 @@ extern "C" int isValidMap(const char* path, int n, tWorldSectionScan* names)
             unsigned int j;
             names[i].bFound = 0;
             cBXString upperName((char*)names[i].sectionName);
-            cBXString_makeUpper((cBXString*)&upperName);
+            upperName.makeUpper();
             for (j = 0; j < data->m_uiNumSections; j++)
             {
                 if (strcmp(data->m_pSection[j].m_sSectionName, upperName.Str) == 0)
@@ -243,10 +238,7 @@ extern "C" int isValidMap(const char* path, int n, tWorldSectionScan* names)
 //100%
 INCLUDE_ASM("world/world", cWorld_load);
 #ifdef SKIP_ASM
-extern "C" void cWorldCache_reset(void* cache);
 extern "C" void cWorldCache_init(void* cache, const char* name, int a2);
-extern "C" void cWScriptCache_init(void* cache, int n);
-extern "C" void cWorldPainterMan_init(void* p, int n);
 
 /**
  * Loads a world: resets and initialises the world cache, then sizes the script cache and the world painter
@@ -260,10 +252,10 @@ extern "C" void cWorldPainterMan_init(void* p, int n);
 void cWorld::load(const char* name, int nash)
 {
     cBXString nameStr(name);
-    cWorldCache_reset(m_pWorldCache);
+    m_pWorldCache->reset();
     cWorldCache_init(m_pWorldCache, name, nash);
-    cWScriptCache_init(m_pWScriptCache, m_pWorldCache->m_WorldView.getNumSections());
-    cWorldPainterMan_init(m_pWorldPainterMan, m_pWorldCache->m_WorldView.getNumSections());
+    m_pWScriptCache->init(m_pWorldCache->m_WorldView.getNumSections());
+    m_pWorldPainterMan->init(m_pWorldCache->m_WorldView.getNumSections());
 }
 #endif
 
@@ -475,7 +467,7 @@ INCLUDE_ASM("world/world", tPolyModelList_getMeshPolyModel__FPvi);
  */
 int tPolyModelList::getMeshPolyModel(int meshNum)
 {
-    return (int)((tPolyModelList*)this)->MeshPolyModel[meshNum];
+    return (int)this->MeshPolyModel[meshNum];
 }
 #endif
 

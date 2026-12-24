@@ -235,7 +235,6 @@ INCLUDE_ASM("world/streamman", cStreamMan_update);
 #ifdef SKIP_ASM
 
 extern "C" bool cStreamMan_processChunk(cStreamMan* self, void* a, void* b);
-extern "C" void cWorldCache_signalPageLoadComplete(void* self, int a1);
 extern "C" unsigned char* STREAM_get(void* cache);
 extern "C" void STREAM_release(void* cache, void* p);
 extern "C" int STREAM_isendofstream(void* cache);
@@ -293,7 +292,7 @@ void cStreamMan::update()
     if (STREAM_isendofstream(((void*)m_streamHandle)) == 0) {
         return;
     }
-    cWorldCache_signalPageLoadComplete(((void*)mp_WorldCache), m_ActiveHull);
+    mp_WorldCache->signalPageLoadComplete(m_ActiveHull);
     m_bActive = 0;
     m_ActiveHull = -1;
 }

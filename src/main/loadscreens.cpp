@@ -12,6 +12,12 @@
 #include "be/beintnetwork.h"
 #include "online/commsystem.h"
 #include "main/ssxapp.h"
+#include "be/be.h"
+#include "be/beintplayer.h"
+#include "input/input.h"
+#include "online/buddyman.h"
+#include "online/lobbyman.h"
+#include "online/voipman.h"
 #if !RETAIL_VTABLES
 // Host build: the classes constructed and the game's tagged operator new (cMemMan_alloc) for the new-expressions
 // below; the PS2 build calls the constructors by their C names.
@@ -192,30 +198,11 @@ INCLUDE_ASM("main/loadscreens", cDebugMenuScreen_cDebugMenuScreen);
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern int EnableOnline;
 extern int cBENewRaceInterface_bIsBamLocation;
-cBEInterface* cBE_getInterface_B1B0(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void* cBE_getBE();
 extern "C" void cTrackFileMan_scanLocations(void*);
-extern "C" void cBENewRaceInterface_setNumberHumans(void* self, int n) __asm__("cBENewRaceInterface_setNumberHumans__FPvi");
-extern "C" void cBENewRaceInterface_setGamePath(void* iface, int mode);
-extern "C" int cBENewRaceInterface_setGameMode(void* self, int mode);
-extern "C" int cBENewRaceInterface_setGameEvent(void* self, int ev);
-extern "C" void cVoipMan_destroyInstance();
-extern "C" void BuddyMan_destroyInstance();
-extern "C" void LobbyMan_destroyInstance();
-extern "C" void cCommSystem_destroy();
 extern "C" void cCommSystem_construct();
 extern "C" void cCommSystem_netConnQuery_ls(int a, const char* b) __asm__("cCommSystem_netConnQuery");
-extern "C" void LobbyMan_createInstance();
-extern "C" void BuddyMan_createInstance();
-extern "C" void cVoipMan_createInstance();
-extern "C" void cDebugMenuScreen_setGamePath(void* self, int idx);
 extern "C" int cTrackFileMan_getNextWCBAMStartLocation_ls(void* self, int i) __asm__("cTrackFileMan_getNextWCBAMStartLocation");
-extern "C" void cBENewRaceInterface_setDebugLocationFile(void* self, const char* name);
-extern "C" void cBENewPlayerInterface_setPlayerCtrlID(void* self, int a1, int a2);
-extern "C" void cBENewPlayerInterface_setPlayerCharID(void* self, int a1, int a2);
-extern "C" int cBENewPlayerInterface_getControllerMapping(void* self, int a1);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern "C" void cSSXAudio_SelectPlayList(void* snd, void* entry);
 
 
 // Load-screen entry table (see cTrackFileMan_getNextWCBAMStartLocation: `count` at 0, entries' `active` flag).
@@ -260,30 +247,30 @@ cDebugMenuScreen::cDebugMenuScreen()
 {
     cTrackFileMan_scanLocations(&(*(sLSSub_B1B0*)&TrackFileMan));
     BackgroundMan.loadImages();
-    cBEInterface* iface0 = cBE_getInterface_B1B0(cBE_getBE(), 0);
-    cBEInterface* iface7 = cBE_getInterface_B1B0(SSXApp->BE, 7);
+    cBENewRaceInterface* iface0 = (cBENewRaceInterface*)cBE::getBE()->getInterface(0);
+    cBEInterface* iface7 = SSXApp->BE->getInterface(7);
     CurrentBoard = 0;
-    *(int*)cBE_getBE() = CurrentBoard;
+    *(int*)cBE::getBE() = CurrentBoard;
     CurrentBoard = 0;
-    cBENewRaceInterface_setNumberHumans(iface0, 1);
+    iface0->setNumberHumans(1);
     for (int i = 0; i < 3; i++) {
         LastGamePathGameMode[i] = 4;
     }
-    cBENewRaceInterface_setGamePath(iface0, 0);
-    cBENewRaceInterface_setGameMode(iface0, 4);
-    cBENewRaceInterface_setGameEvent(iface0, 0xC);
+    iface0->setGamePath(0);
+    iface0->setGameMode(4);
+    iface0->setGameEvent(0xC);
     currentLocation = 0;
     cBENetworkInterface_networkOpt.bIsNetworkGame = 0;
     if (EnableOnline != 0) {
-        cVoipMan_destroyInstance();
-        BuddyMan_destroyInstance();
-        LobbyMan_destroyInstance();
-        cCommSystem_destroy();
+        cVoipMan::destroyInstance();
+        BuddyMan::destroyInstance();
+        LobbyMan::destroyInstance();
+        cCommSystem::destroy();
         cCommSystem_construct();
         cCommSystem_netConnQuery_ls((int)cCommSystem_mCommSystem, "mc0:");
-        LobbyMan_createInstance();
-        BuddyMan_createInstance();
-        cVoipMan_createInstance();
+        LobbyMan::createInstance();
+        BuddyMan::createInstance();
+        cVoipMan::createInstance();
     }
     if (lsSubLoaded_B1B0(&(*(sLSSub_B1B0*)&TrackFileMan)) != 0) {
         if ((*(sLSSub_B1B0*)&TrackFileMan).e[currentLocation].active == 0) {
@@ -291,7 +278,7 @@ cDebugMenuScreen::cDebugMenuScreen()
                 cTrackFileMan_getNextWCBAMStartLocation_ls(&(*(sLSSub_B1B0*)&TrackFileMan), currentLocation);
         }
     } else {
-        cDebugMenuScreen_setGamePath(this, 1);
+        setGamePath(1);
     }
     int idx = currentLocation;
     int kind = (*(sLSSub_B1B0*)&TrackFileMan).e[idx].kind;
@@ -301,8 +288,7 @@ cDebugMenuScreen::cDebugMenuScreen()
         cBENewRaceInterface_bIsBamLocation = 0;
     }
     if (kind == kLOCATION_DEBUG) {
-        cBENewRaceInterface_setDebugLocationFile(iface0,
-                                                 lsEntryName_B1B0(&(*(sLSSub_B1B0*)&TrackFileMan), currentLocation));
+        iface0->setDebugLocationFile(lsEntryName_B1B0(&(*(sLSSub_B1B0*)&TrackFileMan), currentLocation));
     }
     SelectedItem = cDebugMenuScreen::kTrackItem;
     cBENetworkInterface_networkOpt.fLatency = 1.0f / 60.0f;
@@ -312,14 +298,14 @@ cDebugMenuScreen::cDebugMenuScreen()
     NetworkMode = 0;
     CurrentPlaylist = 0;
     CurrentBack = -1;
-    cBEInterface* iface1 = cBE_getInterface_B1B0(cBE_getBE(), 1);
-    cBENewPlayerInterface_setPlayerCtrlID(iface1, 0, 0);
-    cBENewPlayerInterface_setPlayerCtrlID(iface1, 1, 1);
+    cBENewPlayerInterface* iface1 = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
+    iface1->setPlayerCtrlID(0, 0);
+    iface1->setPlayerCtrlID(1, 1);
     CurrentChar = 2;
-    cBENewPlayerInterface_setPlayerCharID(iface1, 0, 2);
-    CurrentMap = cBENewPlayerInterface_getControllerMapping(iface1, 0);
-    void* snd = cAudioInterface_bxAudio();
-    cSSXAudio_SelectPlayList(snd, cAudioInterface_bxAudio()->mPlayListName[CurrentPlaylist]);
+    iface1->setPlayerCharID(0, 2);
+    CurrentMap = iface1->getControllerMapping(0);
+    cSSXAudio* snd = cAudioInterface_bxAudio();
+    snd->SelectPlayList(cAudioInterface_bxAudio()->mPlayListName[CurrentPlaylist]);
     iface1->submit();
     iface0->submit();
 }
@@ -331,24 +317,17 @@ INCLUDE_ASM("main/loadscreens", cDebugMenuScreen_update);
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern int cBENewRaceInterface_bIsBamLocation;
 
-cBEInterface* cBE_getInterface_B1B0(void* be, int kind) __asm__("cBE_getInterface__Fv");
 
-extern "C" void* cBE_getBE();
 
-extern "C" void cDebugMenuScreen_setGamePath(void* self, int idx);
 
-extern "C" void cBENewRaceInterface_setDebugLocationFile(void* self, const char* name);
 
-extern "C" void cBENewPlayerInterface_setPlayerCharID(void* self, int a1, int a2);
 
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
 
-extern "C" void cSSXAudio_SelectPlayList(void* snd, void* entry);
 
 
 struct cAppMan;
 int cInput_getState(void* pad, int button) __asm__("cInput_getState__FPvi");
-extern "C" float cInput_getValue(void* pad, int axis);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 void* cPreFELoadScreen_cPreFELoadScreen(void* self) __asm__("cPreFELoadScreen_cPreFELoadScreen__FPv");
 void* cPreGameLoadScreen_cPreGameLoadScreen(void* self) __asm__("cPreGameLoadScreen_cPreGameLoadScreen__FPv");
@@ -360,22 +339,11 @@ extern "C" int cTrackFileMan_legalTrackMode(sLSSub_B1B0* s, int i, int mode);
 extern "C" int cTrackFileMan_getNextLocation(sLSSub_B1B0* s, int i, int mode);
 extern "C" int cTrackFileMan_getPrevLocation(sLSSub_B1B0* s, int i, int mode);
 extern "C" int cTrackFileMan_getNextWCBAMStartLocation_b4(sLSSub_B1B0* s, int i) __asm__("cTrackFileMan_getNextWCBAMStartLocation");
-extern "C" int cBENewRaceInterface_setGameMode_b4(void* self, int mode) __asm__("cBENewRaceInterface_setGameMode");
-extern "C" int cBENewRaceInterface_setGameEvent_b4(void* self, int ev) __asm__("cBENewRaceInterface_setGameEvent");
-extern "C" int cBENewRaceInterface_setNumberAI(void* self, int count);
-extern "C" int cBENewPlayerInterface_isFirstTimeWC(void* self, int a1);
-extern "C" void cBENewPlayerInterface_setIsFirstTimeWC(void* self, int a1, int a2);
 extern "C" void cBENewPlayerInterface_setFirstTimeOnTrack(void* self, int a1, int a2, int a3);
-extern "C" void cBENewPlayerInterface_setControllerMapping(void* self, int a1, int a2);
-extern "C" void cBackgroundMan_setActiveImage(void* bg, int idx);
 extern "C" void netConfig_launchGui();
 extern "C" void dnasDebug_runAuth();
-extern "C" void cCommSystem_netConnDisconnect(void* comm);
-extern "C" void cCommSystem_netConnConnect(void* comm, int a1);
-extern "C" void cCommSystem_update(void* comm);
 extern "C" int SYNCTASK_run(int);
 extern "C" void THREAD_yieldticks(int);
-int cBENewPlayerInterface_getPlayerCharID(void* self, int index) __asm__("cBENewPlayerInterface_getPlayerCharID__FPvi");
 extern int cCommSystem_mNumNetConn;
 
 
@@ -422,8 +390,8 @@ static inline int numSongs_B4E0()
 
 static inline void playSong_B4E0(cDebugMenuScreen* self)
 {
-    void* snd = cAudioInterface_bxAudio();
-    cSSXAudio_SelectPlayList(snd, cAudioInterface_bxAudio()->mPlayListName[self->CurrentPlaylist]);
+    cSSXAudio* snd = cAudioInterface_bxAudio();
+    snd->SelectPlayList(cAudioInterface_bxAudio()->mPlayListName[self->CurrentPlaylist]);
 }
 
 static inline int bgCount_B4E0(cBackgroundMan* bg)
@@ -470,7 +438,7 @@ void cDebugMenuScreen::update()
 #endif /* RETAIL_VTABLES */
         }
     }
-    int dir = (int)cInput_getValue(SSXApp_b4->input, 61);
+    int dir = (int)((cInput*)SSXApp_b4->input)->getValue(61);
     if (dir == kMenuKeyUp && CurrentBack == cBackgroundMan::kNoImage) {
         SelectedItem = (SelectedItem + 15 - 1) % 15;
         if (SelectedItem == kLobbyItem) {
@@ -496,7 +464,7 @@ void cDebugMenuScreen::update()
     }
     switch (SelectedItem) {
     case kGamePathItem: {
-        cBEInterface* race = cBE_getInterface_B1B0(SSXApp_b4->be, 0);
+        cBENewRaceInterface* race = (cBENewRaceInterface*)((cBE*)SSXApp_b4->be)->getInterface(0);
         cBERaceDB* beRaceDB = &(*(&cBENewRaceInterface_newRace));
         int quick = beRaceDB->cGamePath;
         if (dir == kMenuKeyRight) {
@@ -514,7 +482,7 @@ void cDebugMenuScreen::update()
                     quick = (quick + 1) % 3;
                 }
             }
-            cDebugMenuScreen_setGamePath(this, quick);
+            setGamePath(quick);
         } else if (dir == kMenuKeyLeft) {
             quick = (quick + 2) % 3;
             if (quick == 0) {
@@ -530,12 +498,12 @@ void cDebugMenuScreen::update()
                     quick = (quick + 2) % 3;
                 }
             }
-            cDebugMenuScreen_setGamePath(this, quick);
+            setGamePath(quick);
         }
         int changed = 0;
         int mode = cBENewRaceInterface_newRace.cGameMode;
         do {
-            while (!cBENewRaceInterface_setGameMode_b4(race, mode)) {
+            while (!race->setGameMode(mode)) {
                 mode = (mode + 1) % 7;
             }
             if (!cTrackFileMan_legalTrackMode(&(*(sLSSub_B1B0*)&TrackFileMan), currentLocation, mode)) {
@@ -551,15 +519,15 @@ void cDebugMenuScreen::update()
                 cBENewRaceInterface_bIsBamLocation = 0;
             }
             if (kind == kLOCATION_DEBUG) {
-                cBENewRaceInterface_setDebugLocationFile(race, lsEntryName_B1B0(&(*(sLSSub_B1B0*)&TrackFileMan),
+                race->setDebugLocationFile(lsEntryName_B1B0(&(*(sLSSub_B1B0*)&TrackFileMan),
                         currentLocation));
             }
         }
         race->submit();
         int ev = cBENewRaceInterface_newRace.cGameEvent;
-        if (!cBENewRaceInterface_setGameEvent_b4(race, ev)) {
+        if (!race->setGameEvent(ev)) {
             ev = (ev + 1) % 14;
-            while (!cBENewRaceInterface_setGameEvent_b4(race, ev)) {
+            while (!race->setGameEvent(ev)) {
                 ev = (ev + 1) % 14;
             }
             race->submit();
@@ -568,17 +536,17 @@ void cDebugMenuScreen::update()
         int maxAI = cDebugMenuScreen_getMaxAIRiders(this, cBENewRaceInterface_newRace.cGamePath,
                 cBENewRaceInterface_newRace.cGameMode, cBENewRaceInterface_newRace.cGameEvent);
         if (maxAI < numAI) {
-            cBENewRaceInterface_setNumberAI(race, maxAI);
+            race->setNumberAI(maxAI);
             race->submit();
         }
         break;
     }
     case kGameModeItem: {
-        cBEInterface* race = cBE_getInterface_B1B0(SSXApp_b4->be, 0);
+        cBENewRaceInterface* race = (cBENewRaceInterface*)((cBE*)SSXApp_b4->be)->getInterface(0);
         cBERaceDB* beRaceDB = &(*(&cBENewRaceInterface_newRace));
         if (beRaceDB->cGamePath == 0) {
-            cBENewRaceInterface_setGameMode_b4(race, 4);
-            cBENewRaceInterface_setNumberAI(race, 0);
+            race->setGameMode(4);
+            race->setNumberAI(0);
             race->submit();
             break;
         }
@@ -594,7 +562,7 @@ void cDebugMenuScreen::update()
                 } else if (dir == kMenuKeyLeft) {
                     mode = (mode + 6) % 7;
                 }
-            } while (!cBENewRaceInterface_setGameMode_b4(race, mode));
+            } while (!race->setGameMode(mode));
             if (!cTrackFileMan_legalTrackMode(&(*(sLSSub_B1B0*)&TrackFileMan), currentLocation, mode)) {
                 changed = 1;
                 currentLocation = cTrackFileMan_getNextLocation(&(*(sLSSub_B1B0*)&TrackFileMan), currentLocation, mode);
@@ -608,15 +576,15 @@ void cDebugMenuScreen::update()
                 cBENewRaceInterface_bIsBamLocation = 0;
             }
             if (kind == kLOCATION_DEBUG) {
-                cBENewRaceInterface_setDebugLocationFile(race, lsEntryName_B1B0(&(*(sLSSub_B1B0*)&TrackFileMan),
+                race->setDebugLocationFile(lsEntryName_B1B0(&(*(sLSSub_B1B0*)&TrackFileMan),
                         currentLocation));
             }
         }
         race->submit();
         int ev = cBENewRaceInterface_newRace.cGameEvent;
-        if (!cBENewRaceInterface_setGameEvent_b4(race, ev)) {
+        if (!race->setGameEvent(ev)) {
             ev = (ev + 1) % 14;
-            while (!cBENewRaceInterface_setGameEvent_b4(race, ev)) {
+            while (!race->setGameEvent(ev)) {
                 ev = (ev + 1) % 14;
             }
             race->submit();
@@ -625,18 +593,18 @@ void cDebugMenuScreen::update()
         int maxAI = cDebugMenuScreen_getMaxAIRiders(this, cBENewRaceInterface_newRace.cGamePath,
                 cBENewRaceInterface_newRace.cGameMode, cBENewRaceInterface_newRace.cGameEvent);
         if (maxAI < numAI) {
-            cBENewRaceInterface_setNumberAI(race, maxAI);
+            race->setNumberAI(maxAI);
             race->submit();
         }
         break;
     }
     case kGameEventItem: {
-        cBEInterface* race = cBE_getInterface_B1B0(SSXApp_b4->be, 0);
+        cBENewRaceInterface* race = (cBENewRaceInterface*)((cBE*)SSXApp_b4->be)->getInterface(0);
         cBERaceDB* beRaceDB = &(*(&cBENewRaceInterface_newRace));
         int ev = beRaceDB->cGameEvent;
         if (beRaceDB->cGamePath == 0) {
-            cBENewRaceInterface_setGameMode_b4(race, 4);
-            cBENewRaceInterface_setNumberAI(race, 0);
+            race->setGameMode(4);
+            race->setNumberAI(0);
         } else if (dir == kMenuKeyLeft || dir == kMenuKeyRight) {
             do {
                 if (dir == kMenuKeyRight) {
@@ -644,22 +612,22 @@ void cDebugMenuScreen::update()
                 } else if (dir == kMenuKeyLeft) {
                     ev = (ev + 13) % 14;
                 }
-            } while (!cBENewRaceInterface_setGameEvent_b4(race, ev));
+            } while (!race->setGameEvent(ev));
         }
         race->submit();
         int numAI = cBENewRaceInterface_newRace.iNumberAI;
         int maxAI = cDebugMenuScreen_getMaxAIRiders(this, cBENewRaceInterface_newRace.cGamePath,
                 cBENewRaceInterface_newRace.cGameMode, cBENewRaceInterface_newRace.cGameEvent);
         if (maxAI < numAI) {
-            cBENewRaceInterface_setNumberAI(race, maxAI);
+            race->setNumberAI(maxAI);
             race->submit();
         }
         break;
     }
     case kFirstTimeWCItem: {
-        cBE_getInterface_B1B0(SSXApp_b4->be, 0);
-        cBEInterface* player = cBE_getInterface_B1B0(SSXApp_b4->be, 1);
-        int firstTimeOnTrack = cBENewPlayerInterface_isFirstTimeWC(player, 0);
+        ((cBE*)SSXApp_b4->be)->getInterface(0);
+        cBENewPlayerInterface* player = (cBENewPlayerInterface*)((cBE*)SSXApp_b4->be)->getInterface(1);
+        int firstTimeOnTrack = player->isFirstTimeWC(0);
         if (cBENewRaceInterface_newRace.cGamePath != 0) {
             break;
         }
@@ -671,13 +639,13 @@ void cDebugMenuScreen::update()
         } else if (dir == kMenuKeyLeft) {
             firstTimeOnTrack = 0;
         }
-        cBENewPlayerInterface_setIsFirstTimeWC(player, 0, firstTimeOnTrack);
+        player->setIsFirstTimeWC(0, firstTimeOnTrack);
         cBENewPlayerInterface_setFirstTimeOnTrack(player, firstTimeOnTrack, 0, 14);
         player->submit();
         break;
     }
     case kTrackItem: {
-        cBEInterface* race = cBE_getInterface_B1B0(SSXApp_b4->be, 0);
+        cBENewRaceInterface* race = (cBENewRaceInterface*)((cBE*)SSXApp_b4->be)->getInterface(0);
         if (dir != kMenuKeyLeft && dir != kMenuKeyRight) {
             return;
         }
@@ -703,7 +671,7 @@ void cDebugMenuScreen::update()
                 if (currentLocation < 0) {
                     do {
                         mode = (mode + 1) % 7;
-                    } while (!cBENewRaceInterface_setGameMode_b4(race, mode));
+                    } while (!race->setGameMode(mode));
                 }
             } while (currentLocation < 0);
             race->submit();
@@ -716,7 +684,7 @@ void cDebugMenuScreen::update()
             cBENewRaceInterface_bIsBamLocation = 0;
         }
         if (kind == kLOCATION_DEBUG) {
-            cBENewRaceInterface_setDebugLocationFile(race, lsEntryName_B1B0(sub, currentLocation));
+            race->setDebugLocationFile(lsEntryName_B1B0(sub, currentLocation));
         }
         race->submit();
         break;
@@ -731,13 +699,13 @@ void cDebugMenuScreen::update()
         *SSXApp_b4->be = CurrentBoard;
         break;
     case kCharItem: {
-        cBEInterface* player = cBE_getInterface_B1B0(cBE_getBE(), 1);
+        cBENewPlayerInterface* player = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
         if (dir == kMenuKeyRight) {
             CurrentChar = (CurrentChar + 1) % 10;
         } else if (dir == kMenuKeyLeft) {
             CurrentChar = (CurrentChar + 9) % 10;
         }
-        cBENewPlayerInterface_setPlayerCharID(player, 0, CurrentChar);
+        player->setPlayerCharID(0, CurrentChar);
         player->submit();
         break;
     }
@@ -745,13 +713,13 @@ void cDebugMenuScreen::update()
         if (dir == kMenuKeyLeft || dir == kMenuKeyRight) {
             CurrentMap = !CurrentMap;
         }
-        cBEInterface* player = cBE_getInterface_B1B0(cBE_getBE(), 1);
-        cBENewPlayerInterface_setControllerMapping(player, 0, CurrentMap);
+        cBENewPlayerInterface* player = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
+        player->setControllerMapping(0, CurrentMap);
         player->submit();
         break;
     }
     case kNumAIRidersItem: {
-        cBEInterface* race = cBE_getInterface_B1B0(SSXApp_b4->be, 0);
+        cBENewRaceInterface* race = (cBENewRaceInterface*)((cBE*)SSXApp_b4->be)->getInterface(0);
         int numAI = cBENewRaceInterface_newRace.iNumberAI;
         int maxAI = cDebugMenuScreen_getMaxAIRiders(this, cBENewRaceInterface_newRace.cGamePath,
                 cBENewRaceInterface_newRace.cGameMode, cBENewRaceInterface_newRace.cGameEvent);
@@ -764,7 +732,7 @@ void cDebugMenuScreen::update()
             } else if (dir == kMenuKeyLeft) {
                 numAI = (cBENewRaceInterface_newRace.iNumberAI + maxAI) % (maxAI + 1);
             }
-            if (cBENewRaceInterface_setNumberAI(race, numAI)) {
+            if (race->setNumberAI(numAI)) {
                 break;
             }
             if (dir != kMenuKeyLeft && dir != kMenuKeyRight) {
@@ -780,7 +748,7 @@ void cDebugMenuScreen::update()
         } else if (dir == kMenuKeyLeft) {
             CurrentBack = (CurrentBack + bgCount_B4E0((cBackgroundMan*)((char*)&BackgroundMan)) + 1) % (bgCount_B4E0((cBackgroundMan*)((char*)&BackgroundMan)) + 1) - 1;
         }
-        cBackgroundMan_setActiveImage(((char*)&BackgroundMan), CurrentBack);
+        BackgroundMan.setActiveImage(CurrentBack);
         break;
     case kDTVItem: {
         if (dir != kMenuKeyLeft && dir != kMenuKeyRight) {
@@ -833,16 +801,16 @@ void cDebugMenuScreen::update()
         if (NetworkMode < kNetwork_Disabled) {
             NetworkMode = kNetwork_DNAS;
         }
-        cBEInterface* net = cBE_getInterface_B1B0(SSXApp_b4->be, 7);
+        cBEInterface* net = ((cBE*)SSXApp_b4->be)->getInterface(7);
         cBENetworkInterface_networkOpt.bIsNetworkGame = netOn_B4E0(NetworkMode);
         cBENetworkInterface_networkOpt.bIsHost = NetworkMode == kNetwork_Host;
         net->submit();
         if (NetworkMode != kNetwork_Disabled) {
             if (NetworkMode != kNetwork_NetGui) {
                 if (commIdle_B4E0(cCommSystem_mCommSystem)) {
-                    cCommSystem_netConnConnect(cCommSystem_mCommSystem, 0);
+                    cCommSystem_mCommSystem->netConnConnect(0);
                     while (commBusy_B4E0(cCommSystem_mCommSystem)) {
-                        cCommSystem_update(cCommSystem_mCommSystem);
+                        cCommSystem_mCommSystem->update();
                         SYNCTASK_run(0);
                         THREAD_yieldticks(1);
                     }
@@ -850,7 +818,7 @@ void cDebugMenuScreen::update()
             }
         } else {
             if (!commIdle_B4E0(cCommSystem_mCommSystem)) {
-                cCommSystem_netConnDisconnect(cCommSystem_mCommSystem);
+                cCommSystem_mCommSystem->netConnDisconnect();
             }
         }
         break;
@@ -870,9 +838,9 @@ void cDebugMenuScreen::update()
         break;
     }
     if (dir == kMenuKeyLeft || dir == kMenuKeyRight) {
-        cBEInterface* player = cBE_getInterface_B1B0(cBE_getBE(), 1);
+        cBENewPlayerInterface* player = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
         CurrentBoard = *SSXApp_b4->be;
-        CurrentChar = cBENewPlayerInterface_getPlayerCharID(player, 0);
+        CurrentChar = player->getPlayerCharID(0);
     }
 }
 #endif

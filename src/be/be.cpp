@@ -6,6 +6,7 @@
 #include "be/bestate.h"
 #include "be/beinterface.h"
 #include "replay/bxreplayframe.h"
+#include "be/beintbagt.h"
 
 //100%
 INCLUDE_ASM("be/be", cBE_getBE);
@@ -98,7 +99,6 @@ void cBE::purgeBE()
 //100%
 INCLUDE_ASM("be/be", cBE_newProfile);
 #ifdef SKIP_ASM
-extern "C" void cBEBAGTInterface_reloadProfileTricks(char c);
 
 /**
  * Starts a fresh profile in slot @p playerIndex: resets its library entry and its BAGT interface state.
@@ -113,7 +113,7 @@ void cBE::newProfile(char playerIndex)
 {
     if (cBE_library)
         cBE_library->newProfile(playerIndex);
-    cBEBAGTInterface_reloadProfileTricks(playerIndex);
+    cBEBAGTInterface::reloadProfileTricks(playerIndex);
 }
 #endif
 
@@ -141,21 +141,18 @@ void cBE::setState(int state)
 //100%
 INCLUDE_ASM("be/be", cBE_reloadData);
 #ifdef SKIP_ASM
-extern "C" void cBELibrary_debugReloadData(cBELibrary* library);
 
 /**
  * Calls cBELibrary_debugReloadData with cBE_library; that function's body is empty in this build, so this does nothing.
  */
 void cBE::reloadData() {
-    cBELibrary_debugReloadData(cBE_library);
+    cBE_library->debugReloadData();
 }
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("be/be", cBE_writeToReplayFrame);
 #ifdef SKIP_ASM
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 
 /**
  * Writes the back end's replay state to @p stream: cBE_currentState (4 bytes), then every interface's own data.
@@ -170,8 +167,8 @@ void cBE::writeToReplayFrame(cBxReplayFrame* stream)
     stream->write((const char*)&cBE_currentState, 4);
     for (int i = 0; i < 14; i++)
     {
-        if (cBE_getInterface_Fv(this, i))
-            cBE_getInterface_Fv(this, i)->writeToReplayFrame(stream);
+        if (getInterface(i))
+            getInterface(i)->writeToReplayFrame(stream);
     }
 }
 #endif
@@ -179,8 +176,6 @@ void cBE::writeToReplayFrame(cBxReplayFrame* stream)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("be/be", cBE_readFromReplayFrame);
 #ifdef SKIP_ASM
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 
 /**
  * Restores the back end from a replay frame: the current state index, then each interface's own data.
@@ -195,8 +190,8 @@ void cBE::readFromReplayFrame(cBxReplayFrame* data)
     data->read((char*)&cBE_currentState, 4);
     for (int i = 0; i < 14; i++)
     {
-        if (cBE_getInterface_Fv(this, i))
-            cBE_getInterface_Fv(this, i)->readFromReplayFrame(data);
+        if (getInterface(i))
+            getInterface(i)->readFromReplayFrame(data);
     }
 }
 #endif
@@ -221,8 +216,6 @@ int cBE::getDataSize()
 INCLUDE_ASM("be/be", cBE_writeToData);
 #ifdef SKIP_ASM
 extern "C" void cBELibrary_writeToData(void* buf);
-// PORT: cBE_getDataSize is declared () in this unit but called with the BE object here.
-int cBE_getDataSize_self(void* be) __asm__("cBE_getDataSize");
 extern "C" int MEM_crc16(void* buf, int size, int seed);
 extern "C" void* memcpy(void*, const void*, unsigned int);
 
@@ -238,8 +231,8 @@ extern "C" void* memcpy(void*, const void*, unsigned int);
 void cBE::writeToData(char* buf)
 {
     cBELibrary_writeToData(buf);
-    int crc = MEM_crc16(buf, cBE_getDataSize_self(this) - 4, 64490);
-    char* crcSlot = buf + (cBE_getDataSize_self(this) - 4);
+    int crc = MEM_crc16(buf, getDataSize() - 4, 64490);
+    char* crcSlot = buf + (getDataSize() - 4);
     memcpy(crcSlot, &crc, 4);
 }
 #endif

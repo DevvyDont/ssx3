@@ -2,6 +2,7 @@
 #include "vtable.h"
 #include "be/beintnewrace.h"
 #include "be/bedbprofile.h"
+#include "be/beintplayer.h"
 #if !RETAIL_VTABLES
 // Host build: the game's tagged operator new (cMemMan_alloc) for the new-expressions below; the PS2 build calls the
 // constructors by their C names.
@@ -414,10 +415,7 @@ bool cBENewRaceInterface::setNumberAI(int count)
 INCLUDE_ASM("be/beintnewrace", cBENewRaceInterface_setGameMode);
 #ifdef SKIP_ASM
 extern "C" bool cBENewRaceInterface_setGameEvent(cBENewRaceInterface* self, int event);
-extern "C" void cBENewPlayerInterface_resetFromMissionMan(void* self, int a1);
-extern "C" void cBENewPlayerInterface_setToMissionMan(int a0);
 int cBENewPlayerInterface_isMissionMan(int a0);
-void* cBENewPlayerInterface_getThis() __asm__("cBENewPlayerInterface_getThis__Fv");
 
 
 /**
@@ -450,16 +448,16 @@ bool cBENewRaceInterface::setGameMode(int mode)
         this->setNumberHumans(1);
         setNumberAI(0);
         this->setNumberMission(1);
-        cBEInterface* playerInterface = (cBEInterface*)cBENewPlayerInterface_getThis();
-        cBENewPlayerInterface_setToMissionMan(1);
+        cBEInterface* playerInterface = (cBEInterface*)cBENewPlayerInterface::getThis();
+        cBENewPlayerInterface::setToMissionMan(1);
         playerInterface->submit();
     } else if (cBENewRaceInterface_newRace.cGameMode == kGAMEMODE_FREERIDE) {
         this->setNumberHumans(humans);
         setNumberAI(0);
         this->setNumberMission(0);
-        cBEInterface* playerInterface = (cBEInterface*)cBENewPlayerInterface_getThis();
+        cBENewPlayerInterface* playerInterface = (cBENewPlayerInterface*)cBENewPlayerInterface::getThis();
         if (cBENewPlayerInterface_isMissionMan(1) != 0) {
-            cBENewPlayerInterface_resetFromMissionMan(playerInterface, 1);
+            playerInterface->resetFromMissionMan(1);
             playerInterface->submit();
         }
     }
@@ -858,10 +856,6 @@ int cBENewRaceInterface::getPlatinumGoal(int idx, int mode)
 //100%
 INCLUDE_ASM("be/beintnewrace", cBENewRaceInterface_getRival);
 #ifdef SKIP_ASM
-void* cBENewPlayerInterface_getThis() __asm__("cBENewPlayerInterface_getThis__Fv");
-signed char cBENewPlayerInterface_getRiderCharID(void* self, int riderIndex)
-    __asm__("cBENewPlayerInterface_getRiderCharID__FPvi");
-extern "C" int cBENewPlayerInterface_getHumanRider(void* self, int a1);
 
 /**
  * Returns the rival character of the current peak (cBENewRaceInterface_getLocationPeak of the race's location): Mac
@@ -872,8 +866,9 @@ extern "C" int cBENewPlayerInterface_getHumanRider(void* self, int a1);
  */
 int cBENewRaceInterface::getRival()
 {
-    void* players = cBENewPlayerInterface_getThis();
-    int humanChar = cBENewPlayerInterface_getRiderCharID(players, cBENewPlayerInterface_getHumanRider(cBENewPlayerInterface_getThis(), 0));
+    cBENewPlayerInterface* players = (cBENewPlayerInterface*)cBENewPlayerInterface::getThis();
+    int humanChar = players->getRiderCharID(
+            ((cBENewPlayerInterface*)cBENewPlayerInterface::getThis())->getHumanRider(0));
     switch (getLocationPeak(cBENewRaceInterface_newRace.iLocationIdx))
     {
     case kPEAK_1:

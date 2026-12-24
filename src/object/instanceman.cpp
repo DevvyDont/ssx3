@@ -1171,7 +1171,6 @@ INCLUDE_ASM("object/instanceman", cMeshAnimNode_expire);
 #ifdef SKIP_ASM
 
 int cInstanceNode_runExpireScript(void* self) __asm__("cInstanceNode_runExpireScript__FPv");
-extern "C" void cInstanceNode_makeThisDead(void* self);
 
 /**
  * Expires a mesh animation node according to its end mode (+0x6B0).
@@ -1189,7 +1188,7 @@ void cMeshAnimNode::expire(int check)
         return;
     }
     if (Type == cMeshAnimNode::kMeshAnimExpire_Dead) {
-        cInstanceNode_makeThisDead(this);
+        makeThisDead();
     }
     if (Type == cMeshAnimNode::kMeshAnimExpire_Delete && ((void*)this) != 0) {
         delete this;
@@ -1200,7 +1199,6 @@ void cMeshAnimNode::expire(int check)
 //100%
 INCLUDE_ASM("object/instanceman", cMeshAnimNode_loseFocus);
 #ifdef SKIP_ASM
-extern "C" void cInstanceNode_makeThisDead(void* self);
 
 
 /**
@@ -1218,7 +1216,7 @@ void cMeshAnimNode::loseFocus()
         Instance->m_iFlags |= 2;
         delete this;
     } else {
-        cInstanceNode_makeThisDead(this);
+        makeThisDead();
     }
 }
 #endif
@@ -1307,7 +1305,6 @@ void cMeshAnimNode::render()
 INCLUDE_ASM("object/instanceman", cMeshAnimNode_writeToReplayFrame);
 #ifdef SKIP_ASM
 
-extern "C" void cInstanceNode_writeToReplayFrame(void* self, void* stream);
 
 /**
  * Writes the mesh animation node to a replay frame: the cInstanceNode data, then 12 bytes from +0x1C.
@@ -1318,7 +1315,7 @@ extern "C" void cInstanceNode_writeToReplayFrame(void* self, void* stream);
  */
 void cMeshAnimNode::writeToReplayFrame(cBxReplayFrame* stream)
 {
-    cInstanceNode_writeToReplayFrame(this, stream);
+    cInstanceNode::writeToReplayFrame(stream);
     stream->write((const char*)&Life, 0xC);
 }
 #endif

@@ -585,7 +585,6 @@ void cFlagManager::AddFlag(tInstanceRecord* node, tFlagState* desc)
 INCLUDE_ASM("object/flagset", cFlagManager_RemoveFlag);
 #ifdef SKIP_ASM
 
-extern "C" int cFlagSet_RemoveFlag(void* elem, void* arg);
 
 /**
  * Removes a flag instance from whichever flag-manager set holds it.
@@ -599,7 +598,7 @@ void cFlagManager::RemoveFlag(tInstanceRecord* instRecord)
     int i;
     cFlagSet* elem = ((&mFlagSets[0]));
     for (i = 0; i < 15; i++, elem++) {
-        if (elem->mCurrentNumInstances != 0 && cFlagSet_RemoveFlag(elem, instRecord) != 0) {
+        if (elem->mCurrentNumInstances != 0 && elem->RemoveFlag(instRecord) != 0) {
             return;
         }
     }
@@ -1071,21 +1070,21 @@ void cFenceNode::makeNeighbour(tInstanceRecord* obj, int flag)
             if (((char*)neighbor) == 0) {
                 return;
             }
-            void* neighborNode = neighbor->m_pActiveNode;
+            cFenceNode* neighborNode = (cFenceNode*)neighbor->m_pActiveNode;
             if (neighborNode == 0) {
                 return;
             }
-            ((cFenceNode*)neighborNode)->neighbourCollide(flag, force);
+            neighborNode->neighbourCollide(flag, force);
         } else {
             tInstanceRecord* neighbor = PrevInstance;
             if (((char*)neighbor) == 0) {
                 return;
             }
-            void* neighborNode = neighbor->m_pActiveNode;
+            cFenceNode* neighborNode = (cFenceNode*)neighbor->m_pActiveNode;
             if (neighborNode == 0) {
                 return;
             }
-            ((cFenceNode*)neighborNode)->neighbourCollide(0, force);
+            neighborNode->neighbourCollide(0, force);
         }
     } else if (0.25f <= AbsF(force)) {
         void* fence = cMemMan_alloc(268, "Fence", 0x20000000, 0);
@@ -1464,7 +1463,6 @@ void cFenceNode::render()
 INCLUDE_ASM("object/flagset", cFenceNode_writeToReplayFrame);
 #ifdef SKIP_ASM
 
-extern "C" void cInstanceNode_writeToReplayFrame(void* self, void* stream);
 
 /**
  * Writes a fence node to a replay frame: the instance-node part and its 0x24-byte swing state.
@@ -1473,7 +1471,7 @@ extern "C" void cInstanceNode_writeToReplayFrame(void* self, void* stream);
  */
 void cFenceNode::writeToReplayFrame(cBxReplayFrame* stream)
 {
-    cInstanceNode_writeToReplayFrame(this, stream);
+    cInstanceNode::writeToReplayFrame(stream);
     stream->write((const char*)&FenceData, 36);
 }
 #endif
@@ -1481,7 +1479,6 @@ void cFenceNode::writeToReplayFrame(cBxReplayFrame* stream)
 //100%
 INCLUDE_ASM("object/flagset", cAnimNode_cAnimNode);
 #ifdef SKIP_ASM
-extern "C" float cAnimFrame_getStartTime(void* p);
 struct sFlagOwner_E348;
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator new[](unsigned int size, const char* tag, unsigned int flags, int d) __asm__("operator_new__FUi");
@@ -1514,7 +1511,7 @@ cAnimNode::cAnimNode(int bucket, tObjNodeType type, tInstanceRecord* pInstance, 
     setAnimMeshCache();
     float startTime = 0.0f;
     if (AnimFrames != 0) {
-        startTime = cAnimFrame_getStartTime(AnimFrames);
+        startTime = AnimFrames->getStartTime();
     }
     CurrTime = startTime;
     FrameStart = 1.0e10f;

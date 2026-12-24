@@ -483,7 +483,6 @@ INCLUDE_ASM("world/worldcache", cWorldCache_purge);
 #ifdef SKIP_ASM
 void cMemMan_free(void*);
 extern "C" void cWorldCache_resetPageMap(cWorldCache* self);
-extern "C" int cWorldView_isSectionUnLoaded(void* view, int i);
 extern "C" void cWorldCache_deactivateSectionMem(cWorldCache* self, int i);
 
 
@@ -503,7 +502,7 @@ void cWorldCache::purge()
     if (((void*)self->m_pSectionCacheTable) != 0) {
         unsigned int i;
         for (i = 0; i < (self->mp_DataHeader)->m_uiNumSections; i++) {
-            if (cWorldView_isSectionUnLoaded(((char*)&self->m_WorldView), i) == 0) {
+            if (self->m_WorldView.isSectionUnLoaded(i) == 0) {
                 self->deactivateSectionMem(i);
             }
         }
@@ -627,7 +626,6 @@ INCLUDE_ASM("world/worldcache", cWorldCache_update);
 #ifdef SKIP_ASM
 extern "C" void cWorldView_update(cWorldView* p);
 extern "C" void cWorldCache_updatePages(cWorldCache* self);
-extern "C" void cStreamMan_update(void* p);
 
 /**
  * Runs the world cache's per-frame update.
@@ -642,7 +640,7 @@ void cWorldCache::update()
         return;
     }
     updatePages();
-    cStreamMan_update((char*)&m_StreamMan);
+    m_StreamMan.update();
 }
 #endif
 
@@ -861,8 +859,6 @@ void cWorldCache::signalPageLoadComplete(int uiHullPage)
 //100%
 INCLUDE_ASM("world/worldcache", cWorldCache_updatePages);
 #ifdef SKIP_ASM
-extern "C" void* cWorldView_getHull(void* self, int i);
-extern "C" void cStreamMan_addStreamRequest(cStreamMan* self, int i, int a, int b);
 
 // PORT: g++ 2.95 new-expression; the ctor and the tagged allocator are bound to their symbols by asm label.
 struct cHullPageNew : cHullPage {
@@ -932,9 +928,9 @@ void cWorldCache::updatePages()
     cStreamMan* mgr = &m_StreamMan;
     if (m_StreamMan.m_bActive != 0)
         return;
-    tBxBSPHull* hull = (tBxBSPHull*)cWorldView_getHull(&m_WorldView, best);
+    tBxBSPHull* hull = (tBxBSPHull*)m_WorldView.getHull(best);
     m_HullPages[best].mp_Page = new ("cHullPage", 0x20000000, 0) cHullPageNew(hull);
-    cStreamMan_addStreamRequest(mgr, best, hull->m_uiNumChunk, hull->m_iStreamOffset);
+    mgr->addStreamRequest(best, hull->m_uiNumChunk, hull->m_iStreamOffset);
     m_HullPages[best].m_State = kHullPage_Loading;
 }
 #endif
@@ -1472,7 +1468,7 @@ extern "C" void cWorldCache_flushPage(cWorldCache* cache, unsigned short id);
 void cWorldView::recursiveFlushPages(tBxBSPNode* node)
 {
     if (node->m_pHull != 0) {
-        cWorldCache_flushPage(mp_WorldCache, node->m_pHull->m_uiHullIndex);
+        mp_WorldCache->flushPage(node->m_pHull->m_uiHullIndex);
     }
     if (node->m_pInChild != 0) {
         recursiveFlushPages(node->m_pInChild);
@@ -1558,7 +1554,6 @@ void cWorldView::setFocus(int id, const t4Vector& pos, float fRadius)
 //100%
 INCLUDE_ASM("world/worldcache", cWorldView_getFocus);
 #ifdef SKIP_ASM
-extern "C" void cWorldView_refreshStreamFocus(void* self, int i);
 
 /**
  * Gets a stream focus's current position and safe radius (less a 0.5 margin).
@@ -1573,7 +1568,7 @@ int cWorldView::getFocus(int i, t4Vector* outPos, float* outT)
     if (m_StreamFocus[i].m_bActive == 0) {
         return 0;
     }
-    cWorldView_refreshStreamFocus(this, i);
+    refreshStreamFocus(i);
     int valid = 1;
     *outPos = m_StreamFocus[i].m_v4LoadPos;
     float safeRadius = m_StreamFocus[i].m_fSafeRadius - 0.5f;
@@ -1588,7 +1583,6 @@ int cWorldView::getFocus(int i, t4Vector* outPos, float* outT)
 //100%
 INCLUDE_ASM("world/worldcache", cWorldView_getTestFocus);
 #ifdef SKIP_ASM
-extern "C" void cWorldView_refreshStreamFocus(void* self, int i);
 
 /**
  * Gets a stream focus's position and its test safe radius (less a 0.5 margin).
@@ -1603,7 +1597,7 @@ int cWorldView::getTestFocus(int i, t4Vector* outPos, float* outT)
     if (m_StreamFocus[i].m_bActive == 0) {
         return 0;
     }
-    cWorldView_refreshStreamFocus(this, i);
+    refreshStreamFocus(i);
     int valid = 1;
     *outPos = m_StreamFocus[i].m_v4LoadPos;
     float safeRadius = m_StreamFocus[i].m_fSafeTestRadius - 0.5f;

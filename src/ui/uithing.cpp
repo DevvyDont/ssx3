@@ -33,7 +33,6 @@ unsigned short cUIThing::getKeyframerEvent(int x)
 //100%
 INCLUDE_ASM("ui/uithing", cUIThing_playKeyframerEvent);
 #ifdef SKIP_ASM
-extern "C" void cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 
 /**
  * Plays the object's keyframer event @p idx on its screen (cUIScreen_playFrame(.., event, 1)).
@@ -47,9 +46,9 @@ extern "C" void cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 bool cUIThing::playKeyframerEvent(signed char idx)
 {
     if (mpEvents != 0 && mpEvents[idx] != cUIScreen::kNoFrame) {
-        void* scr = mpScreen;
+        cUIScreen* scr = mpScreen;
         if (scr != 0) {
-            cUIScreen_playFrame(scr, mpEvents[idx], 1);
+            scr->playFrame(mpEvents[idx], 1);
             return true;
         }
     }
@@ -60,8 +59,6 @@ bool cUIThing::playKeyframerEvent(signed char idx)
 //100%
 INCLUDE_ASM("ui/uithing", cUIThing_update);
 #ifdef SKIP_ASM
-extern "C" void cUIAnimation_updateThing(void*, void*, unsigned char, unsigned short);
-extern "C" void cUIAnimation_updateFrame(void*, unsigned char);
 
 /**
  * Advances the UI thing's current animation, if any, through cUIAnimation_updateThing() and _updateFrame().
@@ -70,10 +67,10 @@ extern "C" void cUIAnimation_updateFrame(void*, unsigned char);
  */
 void cUIThing::update(unsigned short ev)
 {
-    void* anim = mpAnim;
+    cUIAnimation* anim = mpAnim;
     if (anim != 0) {
-        cUIAnimation_updateThing(anim, this, mAnimPlaybackStatus, ev);
-        cUIAnimation_updateFrame(mpAnim, mAnimPlaybackStatus);
+        anim->updateThing(this, mAnimPlaybackStatus, ev);
+        mpAnim->updateFrame(mAnimPlaybackStatus);
     }
 }
 #endif
@@ -372,8 +369,6 @@ cFont* cUIText::getFont()
 //100%
 INCLUDE_ASM("ui/uithing", cUIText_updateLocale);
 #ifdef SKIP_ASM
-extern "C" void cUIText_setUnicodeStringWrap(void* self, unsigned short* str);
-extern "C" void cUIText_setUnicodeStringPrivate(void* self, unsigned short* str);
 
 /**
  * Reloads a text widget's localized string for the current language, wrapping it when the widget wraps.
@@ -390,9 +385,9 @@ void cUIText::updateLocale()
             unsigned short* str = loc->getStringByHash(id);
             if (str != 0) {
                 if (mAttr.isWrap() || mAttrText.isEllipses()) {
-                    cUIText_setUnicodeStringWrap(this, str);
+                    setUnicodeStringWrap(str);
                 } else {
-                    cUIText_setUnicodeStringPrivate(this, str);
+                    setUnicodeStringPrivate(str);
                 }
             }
             setCached(1);

@@ -16,6 +16,10 @@
 #include "ui/uitext.h"
 #include "ui/uiscreen.h"
 #include "ui/uimenu.h"
+#include "be/be.h"
+#include "be/beintplayer.h"
+#include "fe/festatetitle.h"
+#include "main/game.h"
 #if !RETAIL_VTABLES
 // Host build: the classes constructed and the game's tagged operator new (cMemMan_alloc) for the new-expressions
 // below; the PS2 build calls the constructors by their C names.
@@ -27,10 +31,7 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
 INCLUDE_ASM("fe/ovstateprofile", cOVState_PROFILE_onCreateScreen);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
-extern "C" void cUIScreen_playFrame(void* screen, int a1, int a2);
 extern "C" void cOVStateManager_addPDATemplate();
-extern "C" void cOVState_onCreateScreen(void* self);
 extern "C" void cOVState_PROFILE_initGeneral(cOVState_PROFILE* self);
 
 /**
@@ -40,15 +41,15 @@ extern "C" void cOVState_PROFILE_initGeneral(cOVState_PROFILE* self);
  */
 void cOVState_PROFILE::onCreateScreen()
 {
-    void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("121Profilesave_pda"), 0);
-    mpScreen = (cUIScreen*)screen;
+    cUIEngine* engine = mpEngine;
+    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("121Profilesave_pda"), 0);
+    mpScreen = screen;
     if (screen != 0) {
-        cUIScreen_playFrame(screen, 0, 0);
+        screen->playFrame(0, 0);
     }
     cOVStateManager_addPDATemplate();
     initGeneral();
-    cOVState_onCreateScreen(this);
+    cOVState::onCreateScreen();
 }
 #endif
 
@@ -83,8 +84,6 @@ void cOVState_PROFILE::displayStatus()
 INCLUDE_ASM("fe/ovstateprofile", cOVState_PROFILE_displayOff);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-extern "C" void* cSSXApp_getMCManager(void* app);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 
 
@@ -100,7 +99,7 @@ extern "C" int sprintf(char* buf, const char* fmt, ...);
 void cOVState_PROFILE::displayOff()
 {
     if (displayFileOK() != 0) {
-        if (((cMCOverlayManager*)cSSXApp_getMCManager(SSXApp))->mpMemCard->IsAvailable1() != 0) {
+        if (((cMCOverlayManager*)SSXApp->getMCManager())->mpMemCard->IsAvailable1() != 0) {
             triggerDisplayState(3);
             displayOn();
             return;
@@ -109,7 +108,7 @@ void cOVState_PROFILE::displayOff()
     for (int i = 1; i < 7; i++) {
         char buf[64];
         sprintf(buf, "player%d", i);
-        cUIText* playerButton = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(buf));
+        cUIText* playerButton = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32(buf));
         playerButton->setUseStaticColour(0);
         playerButton->setStatic(1);
     }
@@ -120,20 +119,14 @@ void cOVState_PROFILE::displayOff()
 INCLUDE_ASM("fe/ovstateprofile", cOVState_PROFILE_displayOn);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern "C" void cFEMemCard_callbackDisplayNoCards();
-extern "C" int cFEMemCard_checkNextAvailableDevice(void* self, void* mp, int dev, int a3);
 extern "C" void cMCOverlayManager_GetDeviceDisplayString(void* mp, int dev, unsigned short* buf, int len);
-extern "C" void cUIText_setUnicodeStringWrap(void* obj, unsigned short* s);
-extern "C" void cUIText_setUnicodeString(void* obj, unsigned short* s);
-extern "C" void* cSSXApp_getMCManager(void* self);
 
 extern tARGB gStaticColour;
 
 static inline cUIText* getObj_1380(cOVState_PROFILE* self, char* name)
 {
-    return (cUIText*)cUIScreen_getObjectByHashName(self->mpScreen, GetHashValue32(name));
+    return (cUIText*)self->mpScreen->getObjectByHashName(GetHashValue32(name));
 }
 
 /**
@@ -162,10 +155,10 @@ void cOVState_PROFILE::displayOn()
     cOVState_PROFILE* self = this;
     unsigned short buf[800];
     char name[0x40];
-    cMCOverlayManager* mp = (cMCOverlayManager*)cSSXApp_getMCManager(SSXApp);
+    cMCOverlayManager* mp = (cMCOverlayManager*)SSXApp->getMCManager();
     if (self->displayFileOK()) {
         if (!mp->mpMemCard->IsAvailable1()) {
-            cFEMemCard_callbackDisplayNoCards();
+            cFEMemCard::callbackDisplayNoCards();
             self->displayOff();
             return;
         }
@@ -175,19 +168,19 @@ void cOVState_PROFILE::displayOn()
     if (self->displayFileOK()) {
         cMCOverlayManager_GetDeviceDisplayString(mp, mp->mSelectedDevice, buf, 800);
         int first = 0;
-        cUIText_setUnicodeStringWrap(getObj_1380(self, "Memory card text"), buf);
+        getObj_1380(self, "Memory card text")->setUnicodeStringWrap(buf);
         self->mLastSelectedDevice = mp->mSelectedDevice;
         self->setMenuHighlight();
         cUIText* textWidget = getObj_1380(self, "1percentage");
         textWidget->mStaticColour = gStaticColour;
         mp->mpMemCard->GetStatus(buf);
-        cUIText_setUnicodeString(textWidget, buf);
+        textWidget->setUnicodeString(buf);
         textWidget->setVisible(0);
         for (int i = 1; i < 7; i++) {
             sprintf(name, "player%d", i);
             textWidget = getObj_1380(self, name);
             mp->mpMemCard->GetTitleString(i - 1, self->mTitle);
-            cUIText_setUnicodeString(textWidget, self->mTitle);
+            textWidget->setUnicodeString(self->mTitle);
             if (!mp->mpMemCard->HasFileName(i - 1) && !mp->mpMemCard->IsFileSlotDisabled(i - 1)
                 && mp->mpMemCard->IsFormatted()) {
                 if (!first) {
@@ -210,11 +203,11 @@ void cOVState_PROFILE::displayOn()
                 textWidget->setStatic(1);
             }
         }
-        if (cFEMemCard_checkNextAvailableDevice(self, mp, mp->mSelectedDevice, 1) == cFEMemCard::kNoNextDevice)
+        if (self->checkNextAvailableDevice(mp, mp->mSelectedDevice, 1) == cFEMemCard::kNoNextDevice)
             getObj_1380(self, "arrowleft")->setVisible(0);
         else
             getObj_1380(self, "arrowleft")->setVisible(1);
-        if (cFEMemCard_checkNextAvailableDevice(self, mp, mp->mSelectedDevice, 0) == cFEMemCard::kNoNextDevice)
+        if (self->checkNextAvailableDevice(mp, mp->mSelectedDevice, 0) == cFEMemCard::kNoNextDevice)
             getObj_1380(self, "arrowright")->setVisible(0);
         else
             getObj_1380(self, "arrowright")->setVisible(1);
@@ -226,7 +219,6 @@ void cOVState_PROFILE::displayOn()
 INCLUDE_ASM("fe/ovstateprofile", cOVState_PROFILE_hideActionButtons);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 
 /**
  * Hides or shows the profile overlay's action buttons ("ps2x_b", "x_save", "delete text", "ps2sq_b"), skipping the work
@@ -248,13 +240,13 @@ void cOVState_PROFILE::hideActionButtons(bool show)
     }
     if (mIsHidden != on) {
         int off = !on;
-        cUIThing* xButton = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("ps2x"));
+        cUIThing* xButton = mpScreen->getObjectByHashName(GetHashValue32("ps2x"));
         if (xButton != 0) {
             xButton->setVisible(off);
         }
-        cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("x_save"))->setVisible(off);
-        cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("delete text"))->setVisible(off);
-        cUIThing* squareButton = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("ps2sq"));
+        mpScreen->getObjectByHashName(GetHashValue32("x_save"))->setVisible(off);
+        mpScreen->getObjectByHashName(GetHashValue32("delete text"))->setVisible(off);
+        cUIThing* squareButton = mpScreen->getObjectByHashName(GetHashValue32("ps2sq"));
         if (squareButton != 0) {
             squareButton->setVisible(off);
         }
@@ -267,7 +259,6 @@ void cOVState_PROFILE::hideActionButtons(bool show)
 INCLUDE_ASM("fe/ovstateprofile", cOVState_PROFILE_hideDeleteButton);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 
 /**
  * Hides or shows the profile overlay's delete button ("delete text" and "ps2sq_b") and records whether delete is
@@ -280,8 +271,8 @@ extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
  */
 void cOVState_PROFILE::hideDeleteButton(bool on)
 {
-    cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("delete text"))->setVisible(!on);
-    cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("ps2sq"))->setVisible(!on);
+    mpScreen->getObjectByHashName(GetHashValue32("delete text"))->setVisible(!on);
+    mpScreen->getObjectByHashName(GetHashValue32("ps2sq"))->setVisible(!on);
     mDeleteButtonActive = !on;
 }
 #endif
@@ -290,7 +281,6 @@ void cOVState_PROFILE::hideDeleteButton(bool on)
 INCLUDE_ASM("fe/ovstateprofile", cOVState_PROFILE_hideMainButton);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 
 /**
  * Hides or shows the profile overlay's main (save) button ("ps2x_b" and "x_save") and records whether it is available.
@@ -304,8 +294,8 @@ extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
  */
 void cOVState_PROFILE::hideMainButton(bool loadBlocked, bool on)
 {
-    cUIThing* xButton = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("ps2x"));
-    cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("x_save"))->setVisible(!on);
+    cUIThing* xButton = mpScreen->getObjectByHashName(GetHashValue32("ps2x"));
+    mpScreen->getObjectByHashName(GetHashValue32("x_save"))->setVisible(!on);
     mMainButtonActive = !on;
     xButton->setVisible(!on);
 }
@@ -314,7 +304,6 @@ void cOVState_PROFILE::hideMainButton(bool loadBlocked, bool on)
 //100%
 INCLUDE_ASM("fe/ovstateprofile", cOVState_PROFILE_updateDone);
 #ifdef SKIP_ASM
-extern "C" void cGame_exit(void* game, int a);
 extern "C" void cUIStateStack_popToStateInclusive(void* self);
 
 /**
@@ -330,7 +319,7 @@ void cOVState_PROFILE::updateDone()
 {
     if (mIsDone == 0) {
         if (mParentOV == kOVSTATE_QUIT) {
-            cGame_exit(SSXApp->Game, 0);
+            SSXApp->Game->exit(0);
         } else {
             cUIStateStack_popToStateInclusive(&mpEngine->mStateStack);
         }
@@ -339,7 +328,6 @@ void cOVState_PROFILE::updateDone()
 }
 #endif
 
-extern "C" void* cFEMemCard_onDestroyScreen(void*);
 
 //100%
 INCLUDE_ASM("fe/ovstateprofile", cOVState_PROFILE_onDestroyScreen__FPv);
@@ -353,7 +341,7 @@ INCLUDE_ASM("fe/ovstateprofile", cOVState_PROFILE_onDestroyScreen__FPv);
  */
 void cOVState_PROFILE::onDestroyScreen()
 {
-    cFEMemCard_onDestroyScreen(this);
+    cFEMemCard::onDestroyScreen();
     mpKeyboard = 0;
 }
 #endif
@@ -361,7 +349,6 @@ void cOVState_PROFILE::onDestroyScreen()
 //100%
 INCLUDE_ASM("fe/ovstateprofile", cOVState_PROFILE_onWidgetMenu);
 #ifdef SKIP_ASM
-extern "C" void* cSSXApp_getMCManager(void* app);
 
 /**
  * Profile overlay's menu-event filter: kONNEXT and kONOPTION get 0x100 when the selected memory card is not usable,
@@ -376,7 +363,7 @@ extern "C" void* cSSXApp_getMCManager(void* app);
  */
 int cOVState_PROFILE::onWidgetMenu(cUIMenu* menu, unsigned int key, unsigned int)
 {
-    cMCOverlayManager* mgr = (cMCOverlayManager*)cSSXApp_getMCManager(SSXApp);
+    cMCOverlayManager* mgr = (cMCOverlayManager*)SSXApp->getMCManager();
     switch (key) {
     case cUIMenu::kONNEXT:
     case cUIMenu::kONOPTION:
@@ -392,28 +379,14 @@ int cOVState_PROFILE::onWidgetMenu(cUIMenu* menu, unsigned int key, unsigned int
 //100%
 INCLUDE_ASM("fe/ovstateprofile", cOVState_PROFILE_onWidgetEvent);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* cSSXApp_getMCManager(void* app);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" int strlen(const char* s);
-extern "C" void cBENewPlayerInterface_setPlayerName(void* player, int idx, char* name);
-extern "C" void* cBENewPlayerInterface_getPlayerName(void* player, int idx);
-extern "C" void cMCOverlayManager_writeSetFileType(void* app, int a1, int a2);
 extern "C" void* cKeyboardPopup_cKeyboardPopup(void* mem, void* engine, void* owner, int a3, int a4);
-extern "C" void cKeyboardPopup_setInputText(void* kb, void* name);
-extern "C" void cKeyboardPopup_setMaxCharacters(void* kb, int a1);
-extern "C" void cKeyboardPopup_setMinCharacters(void* kb, int a1);
-extern "C" void cKeyboardPopup_setIncludeKey(void* kb, int key, int a2, int a3);
-extern "C" void cKeyboardPopup_setDisableShiftNumbers(void* kb, int a1);
-extern "C" void cKeyboardPopup_setStatic(void* kb, void* text);
 extern "C" void cMCOverlayManager_SetAction(void* mp, int a1);
 extern "C" void strcpy3(void* dst, char* src);
 extern "C" void strcpy2(char* dst, void* src);
-extern "C" void cUIStateStack_pushPopup(void* list, void* item);
 
 // The localised string for @p key: FELocale's getStringByHash (slot 4) by hand, its slot read before the key is hashed.
 static inline unsigned short* GetText_K211BC8(char* key)
@@ -465,17 +438,17 @@ void cOVState_PROFILE::onWidgetEvent(cUIThing* item, unsigned int event)
         char buf[0x70];
         char fmt[0x70];
         char* name = self->mpKeyboard->mszEditString;
-        strcpy3(((cMCOverlayManager*)cSSXApp_getMCManager(SSXApp))->mNewFileName, name);
-        cBEInterface* player = cBE_getInterface_Fv(cBE_getBE(), 1);
+        strcpy3(((cMCOverlayManager*)SSXApp->getMCManager())->mNewFileName, name);
+        cBENewPlayerInterface* player = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
         if (strlen(name) != 0) {
-            cBENewPlayerInterface_setPlayerName(player, self->mPlayerIdx, name);
+            player->setPlayerName(self->mPlayerIdx, name);
         } else {
             strcpy2(fmt, GetText_K211BC8("kT_MEMPlayerName"));
             sprintf(buf, fmt, self->mPlayerIdx + 1);
-            cBENewPlayerInterface_setPlayerName(player, self->mPlayerIdx, buf);
+            player->setPlayerName(self->mPlayerIdx, buf);
         }
         player->submit();
-        cMCOverlayManager_writeSetFileType(cSSXApp_getMCManager(SSXApp), 1, self->mPlayerIdx);
+        ((cMCOverlayManager*)SSXApp->getMCManager())->writeSetFileType(1, self->mPlayerIdx);
         self->mIsProcessing = 1;
         self->mIsSavePressed = 1;
         self->mState = cFEMemCard::kSAVING;
@@ -484,7 +457,7 @@ void cOVState_PROFILE::onWidgetEvent(cUIThing* item, unsigned int event)
     case cUIState::kONNEXT: {
         if (((char*)item) == 0) break;
         if (self->mIsProcessing != 0) break;
-        cMCOverlayManager* mp = (cMCOverlayManager*)cSSXApp_getMCManager(SSXApp);
+        cMCOverlayManager* mp = (cMCOverlayManager*)SSXApp->getMCManager();
         if (self->mScreenStatus != cFEMemCard::kDISPLAY_ON) break;
         mp->mFileCursor = self->mSlot = item->mMiscData;
         if (self->mState == cFEMemCard::kCHECKING) {
@@ -498,35 +471,34 @@ void cOVState_PROFILE::onWidgetEvent(cUIThing* item, unsigned int event)
 #endif /* RETAIL_VTABLES */
                 self->mpKeyboard = kb;
                 kb->miCurrentKey = 55;
-                cKeyboardPopup_setMaxCharacters(self->mpKeyboard, 8);
-                cKeyboardPopup_setIncludeKey(self->mpKeyboard, 75, 1, 2);
+                self->mpKeyboard->setMaxCharacters(8);
+                self->mpKeyboard->setIncludeKey(75, 1, 2);
                 self->mpKeyboard->mbDisableForFirst = 1;
-                cKeyboardPopup_setDisableShiftNumbers(self->mpKeyboard, 1);
-                cKeyboardPopup_setIncludeKey(self->mpKeyboard, 0xE, 0, 2);
-                cKeyboardPopup_setIncludeKey(self->mpKeyboard, 39, 0, 2);
-                cKeyboardPopup_setIncludeKey(self->mpKeyboard, 40, 0, 2);
-                cKeyboardPopup_setIncludeKey(self->mpKeyboard, 52, 0, 2);
-                cKeyboardPopup_setIncludeKey(self->mpKeyboard, 26, 0, 2);
-                cKeyboardPopup_setIncludeKey(self->mpKeyboard, 25, 0, 2);
-                cKeyboardPopup_setIncludeKey(self->mpKeyboard, 53, 0, 2);
-                cKeyboardPopup_setIncludeKey(self->mpKeyboard, 0x40, 0, 2);
-                cKeyboardPopup_setIncludeKey(self->mpKeyboard, 65, 0, 2);
-                cKeyboardPopup_setIncludeKey(self->mpKeyboard, 66, 0, 2);
-                cKeyboardPopup_setMinCharacters(self->mpKeyboard, 1);
+                self->mpKeyboard->setDisableShiftNumbers(1);
+                self->mpKeyboard->setIncludeKey(0xE, 0, 2);
+                self->mpKeyboard->setIncludeKey(39, 0, 2);
+                self->mpKeyboard->setIncludeKey(40, 0, 2);
+                self->mpKeyboard->setIncludeKey(52, 0, 2);
+                self->mpKeyboard->setIncludeKey(26, 0, 2);
+                self->mpKeyboard->setIncludeKey(25, 0, 2);
+                self->mpKeyboard->setIncludeKey(53, 0, 2);
+                self->mpKeyboard->setIncludeKey(0x40, 0, 2);
+                self->mpKeyboard->setIncludeKey(65, 0, 2);
+                self->mpKeyboard->setIncludeKey(66, 0, 2);
+                self->mpKeyboard->setMinCharacters(1);
             }
-            cKeyboardPopup_setStatic(self->mpKeyboard, GetText_K211BC8("kT_KEYUserName"));
+            self->mpKeyboard->setStatic(GetText_K211BC8("kT_KEYUserName"));
             self->mpKeyboard->mbClearOnFirst = 1;
-            cKeyboardPopup_setInputText(
-                self->mpKeyboard,
-                cBENewPlayerInterface_getPlayerName(cBE_getInterface_Fv(cBE_getBE(), 1), self->mPlayerIdx));
-            cUIStateStack_pushPopup(&self->mpScreen->mpState->mpEngine->mStateStack, self->mpKeyboard);
+            self->mpKeyboard->setInputText(
+                    ((cBENewPlayerInterface*)cBE::getBE()->getInterface(1))->getPlayerName(self->mPlayerIdx));
+            self->mpScreen->mpState->mpEngine->mStateStack.pushPopup(self->mpKeyboard);
             self->mProcessingKeyboard = 1;
             self->mPopupType = 0;
         }
         break;
     }
     case cUIState::kONPREV: {
-        cMCOverlayManager* mp = (cMCOverlayManager*)cSSXApp_getMCManager(SSXApp);
+        cMCOverlayManager* mp = (cMCOverlayManager*)SSXApp->getMCManager();
         if (self->mIsProcessing != true) {
             int st = self->mState;
             if (st != cFEMemCard::kDONE) {
@@ -541,7 +513,7 @@ void cOVState_PROFILE::onWidgetEvent(cUIThing* item, unsigned int event)
     }
     case cUIState::kONOPTION:
         if (self->mIsProcessing != true && self->mState != cFEMemCard::kDONE) {
-            cMCOverlayManager* mp = (cMCOverlayManager*)cSSXApp_getMCManager(SSXApp);
+            cMCOverlayManager* mp = (cMCOverlayManager*)SSXApp->getMCManager();
             if (mp->mpMemCard->IsActionable(mp->mSelectedDevice) != 0) {
                 mp->mFileCursor = self->mSlot = item->mMiscData;
                 if (self->mState == cFEMemCard::kCHECKING) {
@@ -565,7 +537,6 @@ void cOVState_PROFILE::onWidgetEvent(cUIThing* item, unsigned int event)
 INCLUDE_ASM("fe/ovstateprofile", cOVState_PROFILE_initGeneral);
 #ifdef SKIP_ASM
 struct cUIText;
-void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 
 /**
@@ -580,9 +551,9 @@ void cOVState_PROFILE::initGeneral()
     int i;
     for (i = 1; i < 7; i++) {
         sprintf(buf, "%d", i);
-        cUIText_setAsciiString((cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(buf)), buf);
+        ((cUIText*)mpScreen->getObjectByHashName(GetHashValue32(buf)))->setAsciiString(buf);
         sprintf(buf, "player%d", i);
-        ((cUIThing*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(buf)))->mMiscData = i - 1;
+        mpScreen->getObjectByHashName(GetHashValue32(buf))->mMiscData = i - 1;
     }
 }
 #endif
@@ -614,31 +585,25 @@ cOVState_AUTOSAVE::cOVState_AUTOSAVE(cUIEngine* pEngine, int iParent) : cFEMemCa
 INCLUDE_ASM("fe/ovstateprofile", cOVState_AUTOSAVE_onCreateScreen);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
-extern "C" void cUIScreen_playFrame(void* screen, int a1, int a2);
-extern "C" void cOVState_onCreateScreen(void* self);
 
 /**
  * Creates the autosave overlay screen ("122Autosave") and runs the common overlay set-up.
  */
 void cOVState_AUTOSAVE::onCreateScreen()
 {
-    void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("122Autosave"), 0);
-    mpScreen = (cUIScreen*)screen;
+    cUIEngine* engine = mpEngine;
+    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("122Autosave"), 0);
+    mpScreen = screen;
     if (screen != 0) {
-        cUIScreen_playFrame(screen, 0, 0);
+        screen->playFrame(0, 0);
     }
-    cOVState_onCreateScreen(this);
+    cOVState::onCreateScreen();
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/ovstateprofile", cOVState_AUTOSAVE_onUpdate);
 #ifdef SKIP_ASM
-extern "C" void* cSSXApp_getMCManager(void* app);
-extern "C" void cMCOverlayManager_writeSetFileType(void* app, int a1, int a2);
-extern "C" void cFEMemCard_onUpdate(void* self);
 
 
 /**
@@ -654,9 +619,9 @@ extern "C" void cFEMemCard_onUpdate(void* self);
 // 0x1DC mIsSavePressed, 0x1E4 mIsCancelPressed, 0x1F0 mIsOverwriteOK.
 void cOVState_AUTOSAVE::onUpdate()
 {
-    cMCOverlayManager* pMC = (cMCOverlayManager*)cSSXApp_getMCManager(SSXApp);
+    cMCOverlayManager* pMC = (cMCOverlayManager*)SSXApp->getMCManager();
     if (mState == cFEMemCard::kCHECKING && !mIsProcessing) {
-        cMCOverlayManager_writeSetFileType(pMC, 1, 0);
+        pMC->writeSetFileType(1, 0);
         mIsProcessing = 1;
         mIsSavePressed = 1;
         mIsOverwriteOK = 1;
@@ -670,7 +635,7 @@ void cOVState_AUTOSAVE::onUpdate()
             mState = cFEMemCard::kDONE;
         }
     }
-    cFEMemCard_onUpdate(this);
+    cFEMemCard::onUpdate();
 }
 #endif
 
@@ -696,7 +661,6 @@ INCLUDE_ASM("fe/ovstateprofile", cOVState_AUTOSAVE_displayStatus);
 
 
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void cOVState_AUTOSAVE_displayOn(cOVState_AUTOSAVE* self);
 
 /**
@@ -711,7 +675,7 @@ void cOVState_AUTOSAVE::displayStatus()
     if (status != cFEMemCard::kSTART && status != cFEMemCard::kDONE) {
         displayOn();
     } else {
-        cUIThing* autosaveText = (cUIThing*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("autosave_text"));
+        cUIThing* autosaveText = (cUIThing*)mpScreen->getObjectByHashName(GetHashValue32("autosave_text"));
         autosaveText->setVisible(0);
     }
 }
@@ -720,13 +684,8 @@ void cOVState_AUTOSAVE::displayStatus()
 //100%
 INCLUDE_ASM("fe/ovstateprofile", cOVState_AUTOSAVE_displayOn);
 #ifdef SKIP_ASM
-extern "C" void* cSSXApp_getMCManager(void* app);
-extern "C" bool cMCOverlayManager_isManagerDone(void* mp);
-extern "C" void* cUIAnimationBank_getAnimationByHashName(void* bank, int hash);
 extern "C" void cUIThing_playAnimation(void* obj, void* anim, int a2, int a3, int a4);
-extern "C" void cUIThing_deleteAnimation(void* obj);
 struct cUIText;
-void cUIText_setUnicodeStringByID(cUIText* text, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 
 
 /**
@@ -738,28 +697,28 @@ void cUIText_setUnicodeStringByID(cUIText* text, int id) __asm__("cUIText_setUni
  */
 void cOVState_AUTOSAVE::displayOn()
 {
-    void* mp = cSSXApp_getMCManager(SSXApp);
+    cMCOverlayManager* mp = (cMCOverlayManager*)SSXApp->getMCManager();
     int processState = mIsProcessing;
     if (processState == mLastProcessState) {
         return;
     }
     mLastProcessState = processState;
-    void* obj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("exclam"));
+    cUIThing* obj = mpScreen->getObjectByHashName(GetHashValue32("exclam"));
     if (obj == 0) {
         return;
     }
-    if (mIsProcessing != 0 && cMCOverlayManager_isManagerDone(mp) == 0 && mState != kDONE) {
-        void* bank = &mpEngine->mAnimBank;
-        void* anim = cUIAnimationBank_getAnimationByHashName(bank, GetHashValue32("@pulsingicon"));
+    if (mIsProcessing != 0 && mp->isManagerDone() == 0 && mState != kDONE) {
+        cUIAnimationBank* bank = &mpEngine->mAnimBank;
+        void* anim = bank->getAnimationByHashName(GetHashValue32("@pulsingicon"));
         if (anim != 0) {
             cUIThing_playAnimation(obj, anim, 9, 0, 0);
         }
-        cUIThing* autosaveText = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("autosave_text"));
+        cUIText* autosaveText = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("autosave_text"));
         autosaveText->setVisible(1);
-        cUIText_setUnicodeStringByID((cUIText*)autosaveText, GetHashValue32("kT_MEMAutosaving"));
+        autosaveText->setUnicodeStringByID(GetHashValue32("kT_MEMAutosaving"));
     } else {
-        cUIThing_deleteAnimation(obj);
-        cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("autosave_text"))->setVisible(0);
+        obj->deleteAnimation();
+        mpScreen->getObjectByHashName(GetHashValue32("autosave_text"))->setVisible(0);
     }
 }
 #endif
@@ -788,19 +747,10 @@ void cOVState_AUTOSAVE::updateDone()
 INCLUDE_ASM("fe/ovstateprofile", cOVState_AUTOSAVE_onDestroyScreen);
 #ifdef SKIP_ASM
 extern int cBENewRaceInterface_bIsBamLocation;
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void cGame_exit(void* game, int a);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern "C" void* cFEStateTitle_cFEStateTitle1(void* self, void* mgr);
 extern "C" void* cFEStateLodge_cFEStateLodge(void* self, void* mgr);
 cPreGameLoadScreen* cPreGameLoadScreen_cPreGameLoadScreen(void* self)
     __asm__("cPreGameLoadScreen_cPreGameLoadScreen__FPv");
-extern "C" int cBENewRaceInterface_setGameMode(void* iface, int mode);
-extern "C" int cBENewRaceInterface_setGameEvent(void* iface, int ev);
-extern "C" int cBENewPlayerInterface_getLastHub(void* self, int index);
-extern "C" void cUIStateStack_push(void* list, void* item);
 
 
 /**
@@ -812,26 +762,26 @@ extern "C" void cUIStateStack_push(void* list, void* item);
  */
 void cOVState_AUTOSAVE::onDestroyScreen()
 {
-    cFEMemCard_onDestroyScreen(this);
+    cFEMemCard::onDestroyScreen();
     int parentScreen = mParentScreen;
     if (parentScreen == 1) {
-        cGame_exit(SSXApp->Game, 0);
+        SSXApp->Game->exit(0);
     } else if (parentScreen == 6) {
-        void* nextState = cFEStateTitle_cFEStateTitle1(cMemMan_alloc(76, "cFEStateTitle", 0, 0), mpEngine);
-        cUIStateStack_push(&mpEngine->mStateStack, nextState);
+        void* nextState = ((cFEStateTitle*)cMemMan_alloc(76, "cFEStateTitle", 0, 0))->cFEStateTitle1(mpEngine);
+        mpEngine->mStateStack.push((cUIState*)nextState);
     } else if (parentScreen == 7) {
 #if RETAIL_VTABLES
         void* nextState = cFEStateLodge_cFEStateLodge(cMemMan_alloc(88, "cFEStateLodge", 0, 0), mpEngine);
 #else
         void* nextState = new ("cFEStateLodge", 0, 0) cFEStateLodge(mpEngine);
 #endif /* RETAIL_VTABLES */
-        cUIStateStack_push(&mpEngine->mStateStack, nextState);
+        mpEngine->mStateStack.push((cUIState*)nextState);
     } else if (parentScreen == 0) {
-        cBENewRaceInterface* race = (cBENewRaceInterface*)cBE_getInterface_Fv(cBE_getBE(), 0);
-        void* player = cBE_getInterface_Fv(cBE_getBE(), 1);
-        cBENewRaceInterface_setGameMode(race, 4);
-        cBENewRaceInterface_setGameEvent(race, 0xC);
-        cBENewRaceInterface_newRace.iLocationIdx = cBENewPlayerInterface_getLastHub(player, 0);
+        cBENewRaceInterface* race = (cBENewRaceInterface*)cBE::getBE()->getInterface(0);
+        cBENewPlayerInterface* player = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
+        race->setGameMode(4);
+        race->setGameEvent(0xC);
+        cBENewRaceInterface_newRace.iLocationIdx = player->getLastHub(0);
         cBENewRaceInterface_bIsBamLocation = 1;
         race->submit();
 #if RETAIL_VTABLES

@@ -30,6 +30,9 @@
 #include "placementnew.h"
 #include "util/cfm_sav.h"
 #include "worldpainter/regiontypes.h"
+#include "be/be.h"
+#include "be/beintplayer.h"
+#include "be/beintstat.h"
 
 #ifdef SKIP_ASM
 // LobbyMan::mEventList (a std::list<online::Event*>, online/lobbyman.h): the list::insert(pos, x) every event poster
@@ -425,7 +428,6 @@ extern "C" const char* cDirtysock_tag_TagFieldFind(const char* record, const cha
 extern "C" int cDirtysock_tag_TagFieldGetString(const char* tag, char* buf, int size, const char* defval);
 extern "C" int sscanf(const char* str, const char* fmt, ...);
 extern "C" int strcmp(void*, void*);
-extern "C" char* cCommSystem_getSignature(void* comm);
 extern "C" int strcasecmp(void*, void*);
 extern "C" void BuddyMan_createInstance(void);
 extern "C" int BuddyMan_isLoggedIn(void* p);
@@ -458,7 +460,7 @@ static inline void post_9B10(LobbyMan* self, online_Event* msg)
 static inline void* Mgr_9B10()
 {
     if (BuddyMan_mBuddyMan == 0)
-        BuddyMan_createInstance();
+        BuddyMan::createInstance();
     if (BuddyMan_isLoggedIn(BuddyMan_mBuddyMan) == 0)
         BuddyMan_mBuddyMan->reconnect();
     if (BuddyMan_mBuddyMan == 0)
@@ -511,7 +513,7 @@ void LobbyMan::onchatmsg(LobbyApiMsgT* msg)
         sscanf(text, "%s %d %d %d %d %d %d %d %d %s %d %d %d %d", cmd, &locationId, &gameMode, &gameEvent, &ranked,
                &multipliers, &powerUps, &numberAI, &pointIcons, sig, &i, &j, &k, &rank);
         if (strcmp(cmd, str_challenge) == 0) {
-            if (strcmp(sig, cCommSystem_getSignature(cCommSystem_mCommSystem)) != 0) {
+            if (strcmp(sig, cCommSystem_mCommSystem->getSignature()) != 0) {
                 this->sendPrivateMessage(name, "badversion");
             } else if (((BuddyMan*)Mgr_9B10())->isBlockedByName(name) != 0) {
                 this->sendPrivateMessage(name, "ignore");
@@ -607,11 +609,6 @@ extern "C" int strcmp(void*, void*);
 extern "C" int* lobbyman_getGameConnMan();
 extern "C" void lobbyman_startRaceConnection(void* p, int a, int b);
 extern "C" unsigned int strlen(const char*);
-extern "C" void* cBE_getBE();
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" int cBENewRaceInterface_setGameMode(void* self, int mode);
-extern "C" int cBENewRaceInterface_setGameEvent(void* self, int ev);
-extern "C" void cBENewRaceInterface_setNumberAI(void* self, int n);
 extern int cBENewRaceInterface_bIsBamLocation;
 
 static inline void post_A1D0(LobbyMan* self, online_Event* msg)
@@ -678,7 +675,7 @@ void LobbyMan::onplaymsg(LobbyApiMsgT* msg)
     *(int*)this = 25;
     if (strlen(p1Text))
     {
-        cBEInterface* ri = cBE_getInterface_Fv(cBE_getBE(), 0);
+        cBENewRaceInterface* ri = (cBENewRaceInterface*)cBE::getBE()->getInterface(0);
         int mode = 0;
         switch (kind)
         {
@@ -707,16 +704,16 @@ void LobbyMan::onplaymsg(LobbyApiMsgT* msg)
             mode = 2;
             break;
         }
-        cBENewRaceInterface_setGameMode(ri, mode);
-        cBENewRaceInterface_setGameEvent(ri, kind);
+        ri->setGameMode(mode);
+        ri->setGameEvent(kind);
         cBENewRaceInterface_newRace.iLocationIdx = ev;
         cBENewRaceInterface_bIsBamLocation = 1;
-        cBE_getInterface_Fv(((void*)(SSXApp)->BE), 7);
+        (SSXApp)->BE->getInterface(7);
         if (cBENetworkInterface_networkOpt.bIsRankedGame != 0)
         {
             tBERuleOptionDB* cfg = &cBERules_mRules;
             cfg->MyRules.Flags |= 0x1C0;
-            cBENewRaceInterface_setNumberAI(ri, 0);
+            ri->setNumberAI(0);
 #if RETAIL_VTABLES
             // slot 1: submit
             sVEntryA1D0* vt = (sVEntryA1D0*)VPTR_OF(cBEInterface, ri);
@@ -1032,8 +1029,6 @@ extern "C" int BuddyMan_isLoggedIn(void* p);
 extern "C" void BuddyMan_disconnect(BuddyMan* self);
 extern "C" void LobbyMan_cancelQuickMatch(LobbyMan* self);
 extern "C" int* lobbyman_getGameConnMan();
-extern "C" bool cCommSystem_isChannelOpen(void* comm, int chan);
-extern "C" void cCommSystem_closeChannel(void* comm, int chan);
 extern "C" void SortList_update(void* p);
 extern "C" void BuddyMan_update(BuddyMan* p);
 extern "C" void dispatchLobbyEvent(void* self, void* msg);
@@ -1047,7 +1042,7 @@ static inline void post_AC50(LobbyMan* self, online_Event* msg)
 static inline void* Mgr_AC50()
 {
     if (BuddyMan_mBuddyMan == 0)
-        BuddyMan_createInstance();
+        BuddyMan::createInstance();
     if (BuddyMan_isLoggedIn(BuddyMan_mBuddyMan) == 0)
         BuddyMan_mBuddyMan->reconnect();
     if (BuddyMan_mBuddyMan == 0)
@@ -1212,8 +1207,8 @@ void LobbyMan::update()
         if (notJoined) {
             if (*lobbyman_getGameConnMan() != 0)
                 ((cGameConnMan*)lobbyman_getGameConnMan())->shutdown(0);
-            else if (cCommSystem_isChannelOpen(cCommSystem_mCommSystem, 0) != 0)
-                cCommSystem_closeChannel(cCommSystem_mCommSystem, 0);
+            else if (cCommSystem_mCommSystem->isChannelOpen(0) != 0)
+                cCommSystem_mCommSystem->closeChannel(0);
         }
         if (mLoggedIn != 0) {
             SortList_update(mpRoomList);
@@ -1276,7 +1271,6 @@ void LobbyMan::createInstance()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("dirtysock/tagsunk", LobbyMan_destroyInstance);
 #ifdef SKIP_ASM
-extern "C" void cGameComm_destroy(void);
 
 /**
  * Destroys the lobby manager singleton and the in-race comm object.
@@ -1292,7 +1286,7 @@ void LobbyMan::destroyInstance()
         LobbyMan_mLobbyMan = 0;
     }
     if (cGameComm_mGameComm != 0) {
-        cGameComm_destroy();
+        cGameComm::destroy();
     }
 }
 #endif
@@ -1727,7 +1721,6 @@ extern void* VoipMan;
 extern "C" void LobbyMan_LobbyFunctor_onauthentication_invoke();
 extern "C" int cDirtysock_tag_TagFieldSetNumber(char* buf, int size, const char* key, int value);
 extern "C" const char* NetConnMAC();
-void* cVoipMan_getVoiceStatus(void* self) __asm__("cVoipMan_getVoiceStatus__FPv");
 
 // The list copy and poster LobbyMan_onauthentication's block below uses (that block stays as it is).
 struct sMsgListNodeC610 {
@@ -1795,7 +1788,7 @@ void LobbyMan::authenticate()
     }
     caps |= 0x800;
     int i = 0;
-    void* conn = VoipMan;
+    cVoipMan* conn = (cVoipMan*)VoipMan;
 
     for (; i < 8; i++) {
         if (Keyboard->mSlots[i].mFlags & 1) {
@@ -1804,7 +1797,7 @@ void LobbyMan::authenticate()
         }
     }
     caps |= 0x100;
-    if ((int)cVoipMan_getVoiceStatus(conn) & 0x10)
+    if ((int)conn->getVoiceStatus() & 0x10)
         flags |= 0x100;
     cDirtysock_tag_TagFieldSetNumber(buf, 0x200, "HWFLAG", flags);
     int type = 211;
@@ -2447,7 +2440,7 @@ void LobbyMan::onroomselected(LobbyApiMsgT* msg)
         online_Event* event = new ("NetEvent", 0x20000000, 0) online_Event(220);
         post_D8F8(this, event);
     } else {
-        cBXString_Reset(&mRoomName);
+        mRoomName.Reset();
         online_ErrorEvent* event = new ("NetEvent", 0x20000000, 0) online_ErrorEvent(msg->mStatus);
         post_D8F8(this, event);
     }
@@ -3490,19 +3483,15 @@ extern "C" void LobbyMan_challengePlayer(void*, char*, int);
  */
 void LobbyMan::challengeUser(int idx, int matchType)
 {
-    LobbyMan_challengePlayer(this, getUserName(idx, 0), matchType);
+    challengePlayer(getUserName(idx, 0), matchType);
 }
 #endif
 
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", LobbyMan_challengePlayer);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void* cBXString_operatorE1(void* self, const char* str);
 extern int cCommSystem_getSignature_F4C0(void* comm) __asm__("cCommSystem_getSignature");
-extern "C" int cBENewRaceInterface_getLocationID(void* iface);
 // LobbyMan_sendPrivateMessage is used as void here (its v0 is only a pass-through of its last call).
 void LobbyMan_sendPrivateMessage_v(LobbyMan* self, const char* recipient, const char* text)
     __asm__("LobbyMan_sendPrivateMessage");
@@ -3530,8 +3519,8 @@ void LobbyMan::challengePlayer(const char* name, int matchType)
     mIsHost = 1;
     cBXString_operatorE1(&mOpponent, name);
     mMatchType = matchType;
-    cBE_getInterface_Fv(SSXApp->BE, 7);
-    int locationID = cBENewRaceInterface_getLocationID(cBE_getInterface_Fv(cBE_getBE(), 0));
+    SSXApp->BE->getInterface(7);
+    int locationID = ((cBENewRaceInterface*)cBE::getBE()->getInterface(0))->getLocationID();
     int flags = cBERules_mRules.MyRules.Flags;
     int event = cBENewRaceInterface_newRace.cGameMode;
     int track = cBENewRaceInterface_newRace.cGameEvent;
@@ -3875,9 +3864,7 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
 
 
 
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 
-extern "C" void* cBE_getBE();
 
 extern "C" int cDirtysock_tag_TagFieldSetNumber(char* buf, int size, const char* key, int value);
 
@@ -3895,7 +3882,6 @@ static inline void postMsg(LobbyMan* self, int type)
 
 
 extern "C" int cDirtysock_tag_TagFieldSetEpoch(char* record, int len, char* name, unsigned int epoch);
-extern "C" int cBENewRaceInterface_getLocationID(void* iface);
 // PORT: fptoui is libgcc's __fixunssfsi (float -> unsigned); called by its address name.
 extern "C" unsigned int fptoui(float f);
 extern "C" void LobbyMan_LobbyFunctor_onresultsreportresponse_invoke(void* self, void* a1, int a2);
@@ -3953,8 +3939,8 @@ void LobbyMan::reportRaceResult(int sendName, int idxA, int idxB, const tRiderSt
     char buf[0x800];
     if (mState == 0)
         return;
-    void* iface = cBE_getInterface_Fv(cBE_getBE(), 0);
-    cBE_getInterface_Fv(SSXApp->BE, 7);
+    cBENewRaceInterface* iface = (cBENewRaceInterface*)cBE::getBE()->getInterface(0);
+    SSXApp->BE->getInterface(7);
     cGameModeMan* prof = SSXApp->GameModeMan;
     int quitA = 0;
     int quitB = 0;
@@ -4055,7 +4041,7 @@ void LobbyMan::reportRaceResult(int sendName, int idxA, int idxB, const tRiderSt
     cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "DNF0", IsSet(cGameModeMan_bDidNotFinish[myIdx]));
     cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "DNF1", IsSet(cGameModeMan_bDidNotFinish[oppIdx]));
     cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "RSLTSLCK", IsSet(prof->bAreResultsLocked));
-    int locationId = cBENewRaceInterface_getLocationID(iface);
+    int locationId = iface->getLocationID();
     cDirtysock_tag_TagFieldSetNumber(buf, 0x800, "RACETRA0", locationId);
     int ranked = cBENewRaceInterface_newRace.cGameEvent;
     if (locationId >= kLOCATION_ABC1 && locationId <= kLOCATION_EBC3) {
@@ -4163,7 +4149,6 @@ void LobbyMan::reportRaceResult(int sendName, int idxA, int idxB, const tRiderSt
 INCLUDE_ASM("dirtysock/tagsunk", LobbyMan_onresultsreportresponse);
 #ifdef SKIP_ASM
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern void* online_Event_vtbl[];
 extern void* online_ErrorEvent_vtbl[];
 
@@ -4186,7 +4171,7 @@ static inline void post_0C68(tLobbyEventList* list, online_Event* msg)
  */
 void LobbyMan::onresultsreportresponse(LobbyApiMsgT* msg)
 {
-    cBE_getInterface_Fv(SSXApp->BE, 7);
+    SSXApp->BE->getInterface(7);
     if (msg->mStatus == 0 || (msg->mStatus == kLobbyErr_rank && cBENetworkInterface_networkOpt.bIsRankedGame == 0)) {
         int type = 257;
         online_Event* event = new ("NetEvent", 0x20000000, 0) online_Event(type);
@@ -4268,10 +4253,10 @@ extern "C" void cBXString_Reset(void* self);
 void LobbyMan::resetNewAccount()
 {
     cBXString_Reset((char*)&mNewAccount);
-    cBXString_Reset(&mNewAccount.mPassword);
-    cBXString_Reset(&mNewAccount.mConfirmPassword);
-    cBXString_Reset(&mNewAccount.mMail);
-    cBXString_Reset(&mNewAccount.mParentMail);
+    mNewAccount.mPassword.Reset();
+    mNewAccount.mConfirmPassword.Reset();
+    mNewAccount.mMail.Reset();
+    mNewAccount.mParentMail.Reset();
     mNewAccount.mSpam[0] = 1;
     mNewAccount.mSpam[1] = 1;
     mNewAccount.mBornMonth = 1;
@@ -4400,7 +4385,7 @@ extern "C" void BuddyMan_moveToRosterList(BuddyMan* self, int a1, int a2, void* 
 static inline void* Mgr_2610D0()
 {
     if (BuddyMan_mBuddyMan == 0)
-        BuddyMan_createInstance();
+        BuddyMan::createInstance();
     if (BuddyMan_isLoggedIn(BuddyMan_mBuddyMan) == 0)
         BuddyMan_mBuddyMan->reconnect();
     if (BuddyMan_mBuddyMan == 0)
@@ -4892,8 +4877,8 @@ extern char str_pct_02d_pct_02d_pct_02d_pct_02d_pct_02d[];
 static inline void sTagVec_00261A28_remove(char* self, char* name)
 {
     for (unsigned int i = 0; i < (unsigned int)((*(int*)(self + 0xB0) - *(int*)(self + 0xAC)) >> 2); i++) {
-        void* e = ((BuddyMan*)self)->getMessage(i);
-        if (e != 0 && strcmp(((cPrivateMessage*)e)->mSender.Str, name) == 0) {
+        cPrivateMessage* e = (cPrivateMessage*)((BuddyMan*)self)->getMessage(i);
+        if (e != 0 && strcmp(e->mSender.Str, name) == 0) {
             ((BuddyMan*)self)->removeMessageAt(i);
             return;
         }
@@ -5464,7 +5449,7 @@ INCLUDE_ASM("dirtysock/tagsunk", BuddyMan_getBuddyEntry);
  */
 void* BuddyMan::getBuddyEntry(int idx)
 {
-    void* rosterEntry = ((BuddyMan*)this)->getRosterEntry(idx);
+    void* rosterEntry = this->getRosterEntry(idx);
     if ((rosterEntry != 0) && (*(int*)((char*)rosterEntry + 0xA8) & 0x4)) {
         return rosterEntry;
     }
@@ -5485,7 +5470,7 @@ INCLUDE_ASM("dirtysock/tagsunk", BuddyMan_getBlockedEntry);
  */
 void* BuddyMan::getBlockedEntry(int idx)
 {
-    void* rosterEntry = ((BuddyMan*)this)->getRosterEntry(idx);
+    void* rosterEntry = this->getRosterEntry(idx);
     if ((rosterEntry != 0) && (*(int*)((char*)rosterEntry + 0xA8) & 0x200)) {
         return rosterEntry;
     }
@@ -5912,7 +5897,7 @@ void BuddyMan::removeTempEntry(int idx)
     if (hasChallengeFrom(nameStr.Str))
     {
         // PORT: the name is passed through an int parameter.
-        LobbyMan_sendDecline_v(LobbyMan_mLobbyMan, nameStr.Str);
+        LobbyMan_mLobbyMan->sendDecline(nameStr.Str);
         int k = findChallenge(nameStr.Str);
         vector<cChallenger*>* challengers = &mChallengers;
         // PORT: pointer arithmetic through int (retail adds the scaled index first).
@@ -5956,7 +5941,7 @@ void BuddyMan::declineChallenge(const char* name)
 {
     int idx = findChallenge(name);
     if (idx >= 0) {
-        LobbyMan_sendDecline_v(LobbyMan_mLobbyMan, name);
+        LobbyMan_mLobbyMan->sendDecline(name);
         vector<cChallenger*>* challengers = &mChallengers;
         cChallenger** pos = mChallengers._M_start + idx;
         cChallenger* obj = *pos;
@@ -6365,7 +6350,6 @@ INCLUDE_ASM("dirtysock/tagsunk", cConnMan_disconnect);
 #ifdef SKIP_ASM
 extern "C" void BuddyMan_createInstance(void);
 extern "C" int BuddyMan_isLoggedIn(void* p);
-extern "C" void cCommSystem_netConnDisconnect(void* p);
 static inline bool isState_36F0(int st)
 {
     return cCommSystem_mCommSystem->mNetConnState == st;
@@ -6386,7 +6370,7 @@ static inline bool isState_36F0(int st)
 void cConnMan::disconnect(int errorCode)
 {
     if (BuddyMan_mBuddyMan == 0)
-        BuddyMan_createInstance();
+        BuddyMan::createInstance();
     if (BuddyMan_isLoggedIn(BuddyMan_mBuddyMan) == 0)
         BuddyMan_mBuddyMan->reconnect();
     if (BuddyMan_mBuddyMan == 0)
@@ -6394,7 +6378,7 @@ void cConnMan::disconnect(int errorCode)
     BuddyMan_mBuddyMan->disconnect();
     LobbyMan_mLobbyMan->disconnect();
     if (!isState_36F0(1)) {
-        cCommSystem_netConnDisconnect(cCommSystem_mCommSystem);
+        cCommSystem_mCommSystem->netConnDisconnect();
         if (errorCode != 0) {
             LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
             online_NetErrorEvent* errorEvent = new ("NetErrorEvent", 0x20000000, 0) online_NetErrorEvent(errorCode);
@@ -6494,10 +6478,6 @@ cGameConnMan::~cGameConnMan()
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", cGameConnMan_connect);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-void cBENewRaceInterface_setNumberHumans(void* self, int n) __asm__("cBENewRaceInterface_setNumberHumans__FPvi");
-extern "C" void cBENewPlayerInterface_setPlayerCtrlID(void* self, int a1, int a2);
 extern "C" int cCommSystem_openDSockChannel(void* comm, const char* addr, unsigned short port, int a3);
 extern "C" void cVoipMan_connect(cVoipMan* self, unsigned int ip);
 extern "C" void cVoipMan_turnVoiceOn(cVoipMan* self);
@@ -6527,14 +6507,14 @@ void cGameConnMan::connect(unsigned int ip, int isHost, int ctrlId, int cancel)
     char buf[256];
     int one = 1;
     mCancel = cancel;
-    cBEInterface* playerInterface = cBE_getInterface_Fv(cBE_getBE(), 1);
-    cBEInterface* raceInterface = cBE_getInterface_Fv(cBE_getBE(), 0);
-    cBENewRaceInterface_setNumberHumans(raceInterface, 2);
+    cBENewPlayerInterface* playerInterface = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
+    cBENewRaceInterface* raceInterface = (cBENewRaceInterface*)cBE::getBE()->getInterface(0);
+    raceInterface->setNumberHumans(2);
     raceInterface->submit();
-    cBENewPlayerInterface_setPlayerCtrlID(playerInterface, 0, ctrlId);
-    cBENewPlayerInterface_setPlayerCtrlID(playerInterface, 1, 0);
+    playerInterface->setPlayerCtrlID(0, ctrlId);
+    playerInterface->setPlayerCtrlID(1, 0);
     playerInterface->submit();
-    cBEInterface* networkInterface = cBE_getInterface_Fv(SSXApp->BE, 7);
+    cBEInterface* networkInterface = SSXApp->BE->getInterface(7);
     cBENetworkInterface_networkOpt.bIsNetworkGame = one;
     cBENetworkInterface_networkOpt.fLatency = 1.0f / 60.0f;
     cBENetworkInterface_networkOpt.iPort = 3658;
@@ -6544,7 +6524,7 @@ void cGameConnMan::connect(unsigned int ip, int isHost, int ctrlId, int cancel)
     mIsHost = isHost;
     sprintf(buf, "%d.%d.%d.%d", ip >> 24, (ip >> 16) & 0xFF, (ip >> 8) & 0xFF, ip & 0xFF);
     mChannel = cCommSystem_openDSockChannel(cCommSystem_mCommSystem, buf, cBENetworkInterface_networkOpt.iPort, isHost);
-    cBE_getInterface_Fv(cBE_getBE(), 4);
+    cBE::getBE()->getInterface(4);
     if ((cBEOptionInterface_mOption[0] >> 18) & 1) {
         ((cVoipMan*)VoipMan)->connect(ip);
         ((cVoipMan*)VoipMan)->turnVoiceOn();
@@ -6562,8 +6542,6 @@ INCLUDE_ASM("dirtysock/tagsunk", cGameConnMan_shutdown);
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern void* cSetupMan_mSetupMan;
 extern void* VoipMan;
-extern "C" bool cCommSystem_isChannelOpen(void* comm, int chan);
-extern "C" void cCommSystem_closeChannel(void* comm, int chan);
 extern "C" void cSetupMan_destroyInstance(void);
 extern "C" void cVoipMan_disconnect(cVoipMan* self);
 extern "C" void cVoipMan_turnVoiceOff(cVoipMan* self);
@@ -6587,14 +6565,14 @@ static inline void post_3BA8(LobbyMan* self, online_Event* msg)
  */
 void cGameConnMan::shutdown(int reason)
 {
-    if (mState != 0 && cCommSystem_isChannelOpen(cCommSystem_mCommSystem, mChannel) != 0)
+    if (mState != 0 && cCommSystem_mCommSystem->isChannelOpen(mChannel) != 0)
     {
-        cCommSystem_closeChannel(cCommSystem_mCommSystem, mChannel);
+        cCommSystem_mCommSystem->closeChannel(mChannel);
         ((cVoipMan*)VoipMan)->turnVoiceOff();
         ((cVoipMan*)VoipMan)->disconnect();
     }
     if (cSetupMan_mSetupMan != 0)
-        cSetupMan_destroyInstance();
+        cSetupMan::destroyInstance();
     LobbyMan_mLobbyMan->leaveGame(0);
     mState = 0;
     if (reason == 1) {
@@ -6614,13 +6592,7 @@ INCLUDE_ASM("dirtysock/tagsunk", cGameConnMan_update);
 #ifdef SKIP_ASM
 cPreGameLoadScreen* cPreGameLoadScreen_cPreGameLoadScreen(void* self)
     __asm__("cPreGameLoadScreen_cPreGameLoadScreen__FPv");
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void cBENewPlayerInterface_setRiderCharID(void* iface, int rider, int ch);
 extern "C" void cGameComm_construct(int a, int b);
-extern "C" void cBENetworkInterface_backupCharProfile(void* self, int a);
-extern "C" int cCommSystem_isChannelConnected(void* comm, int chan);
-extern "C" int cCommSystem_getError(void* comm, int chan);
-extern "C" void cGameComm_destroy(void);
 extern "C" void BuddyMan_createInstance(void);
 extern "C" int BuddyMan_isLoggedIn(void* p);
 extern "C" void cSetupMan_createInstance(int a1, int a2, int a3);
@@ -6645,7 +6617,7 @@ static inline bool tsIsState_263CF0(int st)
 static inline void* Mgr_263CF0()
 {
     if (BuddyMan_mBuddyMan == 0)
-        BuddyMan_createInstance();
+        BuddyMan::createInstance();
     if (BuddyMan_isLoggedIn(BuddyMan_mBuddyMan) == 0)
         BuddyMan_mBuddyMan->reconnect();
     if (BuddyMan_mBuddyMan == 0)
@@ -6675,20 +6647,20 @@ void cGameConnMan::update()
     case 0:
         break;
     case 1:
-        if (cCommSystem_isChannelConnected(cCommSystem_mCommSystem, mChannel))
+        if (cCommSystem_mCommSystem->isChannelConnected(mChannel))
         {
             if (mCancel != 0)
             {
                 shutdown(1);
                 return;
             }
-            cBE_getInterface_Fv(SSXApp->BE, 7);
-            cSetupMan_createInstance(mChannel, mIsHost, cBENetworkInterface_networkOpt.bIsRankedGame);
+            SSXApp->BE->getInterface(7);
+            cSetupMan::createInstance(mChannel, mIsHost, cBENetworkInterface_networkOpt.bIsRankedGame);
             cSetupMan_sendRank_2(cSetupMan_mSetupMan, LobbyMan_mLobbyMan->mMatch.mChallengeMessage.Str);
             mState = 2;
             return;
         }
-        if (cCommSystem_getError(cCommSystem_mCommSystem, mChannel) || tsTimedOut_263CF0(this))
+        if (cCommSystem_mCommSystem->getError(mChannel) || tsTimedOut_263CF0(this))
         {
             shutdown(0);
             return;
@@ -6696,7 +6668,7 @@ void cGameConnMan::update()
         mTimeout = mTimeout - SSXApp->TimerPeriod;
         return;
     case 2:
-        if (cCommSystem_getError(cCommSystem_mCommSystem, mChannel))
+        if (cCommSystem_mCommSystem->getError(mChannel))
         {
             if (!tsIsState_263CF0(11))
             {
@@ -6717,17 +6689,17 @@ void cGameConnMan::update()
                 shutdown(2);
             if (go == 0)
                 return;
-            cSetupMan_destroyInstance();
+            cSetupMan::destroyInstance();
             LobbyMan_mLobbyMan->disconnect();
             cRealFE_mStartState = 52;
             ((BuddyMan*)Mgr_263CF0())->setPresence(1, 9, LobbyMan_mLobbyMan->mOpponent.Str, 0, 0);
-            void* bi7 = cBE_getInterface_Fv(SSXApp->BE, 7);
-            cBEInterface* bi1 = cBE_getInterface_Fv(SSXApp->BE, 1);
-            cBENewPlayerInterface_setRiderCharID(bi1, 0, cBENetworkInterface_networkOpt.MyCharacterID);
+            cBENetworkInterface* bi7 = (cBENetworkInterface*)SSXApp->BE->getInterface(7);
+            cBENewPlayerInterface* bi1 = (cBENewPlayerInterface*)SSXApp->BE->getInterface(1);
+            bi1->setRiderCharID(0, cBENetworkInterface_networkOpt.MyCharacterID);
             bi1->submit();
-            cBENetworkInterface_backupCharProfile(bi7, 0);
+            bi7->backupCharProfile(0);
             if (cGameComm_mGameComm != 0)
-                cGameComm_destroy();
+                cGameComm::destroy();
             cGameComm_construct(mChannel, mIsHost);
 #if RETAIL_VTABLES
             SSXApp->setNextModule(
@@ -6882,32 +6854,13 @@ extern "C" void cSetupMan_sendMessage(void* self, void* msg, int size);
 extern "C" void cSetupMan_highlightCharacter(cSetupMan* self, int a1);
 extern "C" void BuddyMan_createInstance(void);
 extern "C" int BuddyMan_isLoggedIn(void* p);
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 int cBENewPlayerInterface_getPlayerCharID(void* self, int i) __asm__("cBENewPlayerInterface_getPlayerCharID__FPvi");
 extern "C" void cSetupMan_handleOpponentConfirm(cSetupMan* self, int rider);
-extern "C" void cSetupMan_handleCharPickEcho(void* self, int a, int b);
-extern "C" void cSetupMan_handleCharConfirmEcho(void* self, int a, int b);
-extern "C" void cSetupMan_handleWithdrawEcho(void* self, int b);
-extern "C" void cSetupMan_handleHostCharPick(void* self, int a, int b, void* c);
-extern "C" void cSetupMan_handleHostCharConfirm(void* self, int a, int b);
-extern "C" void cSetupMan_handleHostWithdraw(void* self, int b);
-extern "C" void cSetupMan_handleClientBragRow(void* self, int a);
-extern "C" void cSetupMan_handleClientBragRule(void* self, int a, int b);
-extern "C" void cSetupMan_handleClientBragLock(void* self);
-extern "C" void cSetupMan_handleClientBragUnlock(void* self);
-extern "C" void cSetupMan_handleHostBragRow(void* self, int a);
-extern "C" void cSetupMan_handleBragRowMessage(void* self, int a);
-extern "C" void cSetupMan_handleHostBragRule(void* self, int a, int b);
-extern "C" void cSetupMan_handleBragRuleMessage(void* self, int a, int b);
-extern "C" void cSetupMan_handleHostBragLock(void* self, int a);
-extern "C" void cSetupMan_handleBragLockAnswer(void* self, int a);
-extern "C" void cSetupMan_handleHostBragUnlock(void* self, int a);
-extern "C" void cSetupMan_handleBragUnlockMessage(void* self, int a);
 
 static inline void* Mgr_42B8()
 {
     if (BuddyMan_mBuddyMan == 0)
-        BuddyMan_createInstance();
+        BuddyMan::createInstance();
     if (BuddyMan_isLoggedIn(BuddyMan_mBuddyMan) == 0)
         BuddyMan_mBuddyMan->reconnect();
     if (BuddyMan_mBuddyMan == 0)
@@ -6988,7 +6941,7 @@ void cSetupMan::update()
         tLobbyStats info;
         ((int*)&info.mRank)[0] = msg.a;
         (*(&LobbyMan_mLobbyMan->mOpponentStats)) = info;
-        self->highlightCharacter(cBENewPlayerInterface_getPlayerCharID(cBE_getInterface_Fv(SSXApp->BE, 1), 0));
+        self->highlightCharacter(cBENewPlayerInterface_getPlayerCharID(SSXApp->BE->getInterface(1), 0));
         return;
     }
     if (self->mIsHost != 0) {
@@ -7008,10 +6961,10 @@ void cSetupMan::update()
             }
         } else {
             switch (msg.type) {
-            case 7: cSetupMan_handleClientBragRow(self, msg.a); break;
-            case 9: cSetupMan_handleClientBragRule(self, msg.a, msg.b); break;
-            case 11: cSetupMan_handleClientBragLock(self); break;
-            case 13: cSetupMan_handleClientBragUnlock(self); break;
+            case 7: self->handleClientBragRow(msg.a); break;
+            case 9: self->handleClientBragRule(msg.a, msg.b); break;
+            case 11: self->handleClientBragLock(); break;
+            case 13: self->handleClientBragUnlock(); break;
             case 0xF8:
             case 250: {
                 self->mState = 11;
@@ -7025,12 +6978,12 @@ void cSetupMan::update()
     } else {
         if (self->mState < 7) {
             switch (msg.type) {
-            case 1: cSetupMan_handleCharPickEcho(self, msg.a, msg.b); break;
-            case 3: cSetupMan_handleCharConfirmEcho(self, msg.a, msg.b); break;
-            case 5: cSetupMan_handleWithdrawEcho(self, msg.b); break;
-            case 0: cSetupMan_handleHostCharPick(self, msg.a, msg.b, &msg.c); break;
-            case 2: cSetupMan_handleHostCharConfirm(self, msg.a, msg.b); break;
-            case 4: cSetupMan_handleHostWithdraw(self, msg.b); break;
+            case 1: self->handleCharPickEcho(msg.a, msg.b); break;
+            case 3: self->handleCharConfirmEcho(msg.a, msg.b); break;
+            case 5: self->handleWithdrawEcho(msg.b); break;
+            case 0: self->handleHostCharPick(msg.a, msg.b, &msg.c); break;
+            case 2: self->handleHostCharConfirm(msg.a, msg.b); break;
+            case 4: self->handleHostWithdraw(msg.b); break;
             case 0xF8:
             case 250: {
                 self->mState = 11;
@@ -7042,14 +6995,14 @@ void cSetupMan::update()
             }
         } else {
             switch (msg.type) {
-            case 6: cSetupMan_handleHostBragRow(self, msg.a); break;
-            case 7: cSetupMan_handleBragRowMessage(self, msg.a); break;
-            case 8: cSetupMan_handleHostBragRule(self, msg.a, msg.b); break;
-            case 9: cSetupMan_handleBragRuleMessage(self, msg.a, msg.b); break;
-            case 10: cSetupMan_handleHostBragLock(self, msg.a); break;
-            case 11: cSetupMan_handleBragLockAnswer(self, msg.a); break;
-            case 0xC: cSetupMan_handleHostBragUnlock(self, msg.a); break;
-            case 13: cSetupMan_handleBragUnlockMessage(self, msg.a); break;
+            case 6: self->handleHostBragRow(msg.a); break;
+            case 7: self->handleBragRowMessage(msg.a); break;
+            case 8: self->handleHostBragRule(msg.a, msg.b); break;
+            case 9: self->handleBragRuleMessage(msg.a, msg.b); break;
+            case 10: self->handleHostBragLock(msg.a); break;
+            case 11: self->handleBragLockAnswer(msg.a); break;
+            case 0xC: self->handleHostBragUnlock(msg.a); break;
+            case 13: self->handleBragUnlockMessage(msg.a); break;
             case 0xF8:
             case 250: {
                 self->mState = 11;
@@ -7133,7 +7086,6 @@ int cSetupMan::readMessage(void* dst, int size)
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", cSetupMan_receivePackets);
 #ifdef SKIP_ASM
-extern "C" int cCommSystem_readPacket(void* mgr, int idx, void* buf, int len);
 // PORT: cSetupMan_allocPacket is defined as f(void); this caller passes self in $a0.
 void* cSetupMan_allocPacket_self(void* self) __asm__("cSetupMan_allocPacket");
 
@@ -7153,7 +7105,7 @@ void cSetupMan::receivePackets()
     tGameCommPacket* buf;
     while (self->mPacketCache != 0
            || (buf = (tGameCommPacket*)cSetupMan_allocPacket_self(self), self->mPacketCache = buf,
-               cCommSystem_readPacket(cCommSystem_mCommSystem, self->mChannel, buf, 0xF0) != 0))
+               cCommSystem_mCommSystem->readPacket(self->mChannel, buf, 0xF0) != 0))
     {
         bool full = self->mReadQueue.mHead - self->mReadQueue.mTail >= 0x1F;
         if (full)
@@ -7169,7 +7121,6 @@ void cSetupMan::receivePackets()
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", cSetupMan_flushSendQueue);
 #ifdef SKIP_ASM
-extern "C" int cCommSystem_writePacket(void* mgr, int idx, void* buf, int len);
 
 
 
@@ -7193,7 +7144,7 @@ void cSetupMan::flushSendQueue()
             pkt = self->mWriteQueue.mQueue[head % 32];
         else
             pkt = 0;
-        if (cCommSystem_writePacket(cCommSystem_mCommSystem, self->mChannel, pkt, pkt->mSize) == 0)
+        if (cCommSystem_mCommSystem->writePacket(self->mChannel, pkt, pkt->mSize) == 0)
             return;
         self->mWriteQueue.mTail++;
         self->freePacket((int*)pkt);
@@ -7204,7 +7155,6 @@ void cSetupMan::flushSendQueue()
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", cSetupMan_sendMessage);
 #ifdef SKIP_ASM
-extern "C" int cCommSystem_writePacket(void* mgr, int idx, void* buf, int len);
 // PORT: cSetupMan_allocPacket is defined as f(void); this caller passes self in $a0.
 void* cSetupMan_allocPacket_self(void* self) __asm__("cSetupMan_allocPacket");
 
@@ -7235,7 +7185,7 @@ int cSetupMan_sendMessage_impl(void* setupMan, const void* src, int len)
     pkt.mPlayerID = 0;
     pkt.mSize = len + 4;
     MEM_copy(pkt.mData, src, len);
-    if (cCommSystem_writePacket(cCommSystem_mCommSystem, self->mChannel, &pkt, pkt.mSize) != 0)
+    if (cCommSystem_mCommSystem->writePacket(self->mChannel, &pkt, pkt.mSize) != 0)
         return 1;
     tGameCommPacket* buf = (tGameCommPacket*)cSetupMan_allocPacket_self(self);
     MEM_copy(buf, &pkt, pkt.mSize);
@@ -7275,9 +7225,6 @@ void cSetupMan::sendRank()
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", cSetupMan_applyMyCharacter);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void cBENewPlayerInterface_setPlayerCharID(void* self, int a1, int charID);
 
 /**
  * Applies this player's character choice: player 0's character in the player interface and MyCharacterID.
@@ -7289,10 +7236,10 @@ extern "C" void cBENewPlayerInterface_setPlayerCharID(void* self, int a1, int ch
  */
 void cSetupMan::applyMyCharacter(int charID)
 {
-    cBEInterface* playerInterface = cBE_getInterface_Fv(cBE_getBE(), 1);
-    cBENewPlayerInterface_setPlayerCharID(playerInterface, 0, charID);
+    cBENewPlayerInterface* playerInterface = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
+    playerInterface->setPlayerCharID(0, charID);
     playerInterface->submit();
-    cBEInterface* networkInterface = cBE_getInterface_Fv(SSXApp->BE, 7);
+    cBEInterface* networkInterface = SSXApp->BE->getInterface(7);
     cBENetworkInterface_networkOpt.MyCharacterID = charID;
     networkInterface->submit();
 }
@@ -7301,9 +7248,6 @@ void cSetupMan::applyMyCharacter(int charID)
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", cSetupMan_applyOpponentCharacter);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void cBENewPlayerInterface_setPlayerCharID(void* self, int a1, int charID);
 
 
 
@@ -7319,10 +7263,10 @@ extern "C" void cBENewPlayerInterface_setPlayerCharID(void* self, int a1, int ch
  */
 void cSetupMan::applyOpponentCharacter(int charID, const unsigned char* name)
 {
-    cBEInterface* playerIface = cBE_getInterface_Fv(cBE_getBE(), 1);
-    cBENewPlayerInterface_setPlayerCharID(playerIface, 1, charID);
+    cBENewPlayerInterface* playerIface = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
+    playerIface->setPlayerCharID(1, charID);
     playerIface->submit();
-    cBEInterface* networkIface = cBE_getInterface_Fv(SSXApp->BE, 7);
+    cBEInterface* networkIface = SSXApp->BE->getInterface(7);
     cBENetworkInterface_networkOpt.OpponentCharacterID = charID;
     if (name != 0)
         __builtin_memcpy(cBENetworkInterface_networkOpt.oppCharacterAttributes, name, 7);
@@ -7333,16 +7277,7 @@ void cSetupMan::applyOpponentCharacter(int charID, const unsigned char* name)
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", cSetupMan_sendCharacterMessage);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void cSetupMan_sendMessage(void* self, void* msg, int size);
-extern "C" int cBEStatInterface_getHumanAccel(void* iface, int a, int rider);
-extern "C" int cBEStatInterface_getHumanEdging(void* iface, int a, int rider);
-extern "C" int cBEStatInterface_getHumanSpeed(void* iface, int a, int rider);
-extern "C" int cBEStatInterface_getHumanSpin(void* iface, int a, int rider);
-extern "C" int cBEStatInterface_getHumanStability(void* iface, int a, int rider);
-extern "C" int cBEStatInterface_getHumanToughness(void* iface, int a, int rider);
-extern "C" int cBEStatInterface_getHumanTrick(void* iface, int a, int rider);
 
 struct sTagMsg264E50 {
     int type;                   // 0x0
@@ -7371,20 +7306,20 @@ void cSetupMan::sendCharacterMessage(int type, int rider, int state)
     msg.type = type;
     msg.state = state;
     msg.rider = rider;
-    void* iface = cBE_getInterface_Fv(cBE_getBE(), 3);
-    cBE_getInterface_Fv(SSXApp->BE, 7);
+    cBEStatInterface* iface = (cBEStatInterface*)cBE::getBE()->getInterface(3);
+    SSXApp->BE->getInterface(7);
     if (mRanked != 0) {
         int i;
         for (i = 0; i < 7; i++)
             msg.stats[i] = 40;
     } else {
-        msg.stats[0] = cBEStatInterface_getHumanAccel(iface, 0, rider);
-        msg.stats[1] = cBEStatInterface_getHumanEdging(iface, 0, rider);
-        msg.stats[2] = cBEStatInterface_getHumanSpeed(iface, 0, rider);
-        msg.stats[3] = cBEStatInterface_getHumanSpin(iface, 0, rider);
-        msg.stats[4] = cBEStatInterface_getHumanStability(iface, 0, rider);
-        msg.stats[5] = cBEStatInterface_getHumanToughness(iface, 0, rider);
-        msg.stats[6] = cBEStatInterface_getHumanTrick(iface, 0, rider);
+        msg.stats[0] = iface->getHumanAccel(0, rider);
+        msg.stats[1] = iface->getHumanEdging(0, rider);
+        msg.stats[2] = iface->getHumanSpeed(0, rider);
+        msg.stats[3] = iface->getHumanSpin(0, rider);
+        msg.stats[4] = iface->getHumanStability(0, rider);
+        msg.stats[5] = iface->getHumanToughness(0, rider);
+        msg.stats[6] = iface->getHumanTrick(0, rider);
     }
     cSetupMan_sendMessage(this, &msg, sizeof(msg));
 }
@@ -7913,7 +7848,6 @@ INCLUDE_ASM("dirtysock/tagsunk", cSharedLoginMan_shutdown);
 #ifdef SKIP_ASM
 extern cPS2MemCard* sharedlogin_memCard;
 extern "C" void slogin_shutdown();
-extern "C" void cMemCard_DeleteInstance(void* h);
 
 /**
  * Shuts the shared-login manager down: clears its state word, closes the network-account library and frees the card.
@@ -7924,7 +7858,7 @@ void cSharedLoginMan::shutdown()
 {
     mState = 0;
     slogin_shutdown();
-    cMemCard_DeleteInstance(sharedlogin_memCard);
+    cMemCard::DeleteInstance(sharedlogin_memCard);
 }
 #endif
 
@@ -8366,7 +8300,6 @@ extern int sharedlogin_cardOp;
 extern char sharedlogin_dirEntryName[];
 extern "C" void* MEM_fill(void* dst, int value, int size);
 extern "C" int mcReq_getPortSlot(int code, void* out);
-extern "C" void cPS2MemCard_startListDir(void* obj, void* a1);
 
 /**
  * Memory-card callback 0 of the network-account library: starts a directory search on the card.
@@ -8383,7 +8316,7 @@ extern "C" void sharedlogin_cardGetDir(void* pattern, int code)
     unsigned char portSlot[2];
     mcReq_getPortSlot(code, portSlot);
     MEM_fill(sharedlogin_dirEntryName, 0, 0x40);
-    cPS2MemCard_startListDir(sharedlogin_memCard, pattern);
+    sharedlogin_memCard->startListDir((const char*)pattern);
     sharedlogin_cardOp = 2;
 }
 #endif
@@ -8490,7 +8423,6 @@ extern cPS2MemCard* sharedlogin_memCard;
 extern int sharedlogin_cardOp;
 extern "C" int mcReq_getPortSlot(int code, void* out);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern "C" void cPS2MemCard_startOpenFile(void* obj, char* str, int a2);
 
 /**
  * Memory-card callback 5 of the network-account library: opens a file on the card.
@@ -8510,7 +8442,7 @@ extern "C" void sharedlogin_cardOpenFile(const char* dirName, const char* fileNa
     char buf[80];
     mcReq_getPortSlot(code, portSlot);
     sprintf(buf, "%s/%s", dirName, fileName);
-    cPS2MemCard_startOpenFile(sharedlogin_memCard, buf, openMode);
+    sharedlogin_memCard->startOpenFile(buf, openMode);
     sharedlogin_cardOp = 4;
 }
 #endif
@@ -8541,7 +8473,6 @@ extern cPS2MemCard* sharedlogin_memCard;
 extern int sharedlogin_cardOp;
 extern "C" int mcReq_getPortSlot(int code, void* out);
 extern "C" char* strcpy(char* dst, const char* src);
-extern "C" void cPS2MemCard_startMakeDir(void* obj, char* str, int a2);
 
 /**
  * Memory-card callback 7 of the network-account library: creates a directory on the card.
@@ -8560,7 +8491,7 @@ extern "C" void sharedlogin_cardMakeDir(const char* name, int requestValue, int 
     char buf[80];
     mcReq_getPortSlot(code, portSlot);
     strcpy(buf, name);
-    cPS2MemCard_startMakeDir(sharedlogin_memCard, buf, requestValue);
+    sharedlogin_memCard->startMakeDir(buf, requestValue);
     sharedlogin_cardOp = 11;
 }
 #endif
@@ -8572,7 +8503,6 @@ extern cPS2MemCard* sharedlogin_memCard;
 extern int sharedlogin_cardOp;
 extern "C" int mcReq_getPortSlot(int code, void* out);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern "C" void cPS2MemCard_startDeletePath(void* obj, char* str);
 
 /**
  * Memory-card callback 8 of the network-account library: deletes a file on the card.
@@ -8591,7 +8521,7 @@ extern "C" void sharedlogin_cardDeleteFile(const char* dirName, const char* file
     char buf[80];
     mcReq_getPortSlot(code, portSlot);
     sprintf(buf, "%s/%s", dirName, fileName);
-    cPS2MemCard_startDeletePath(sharedlogin_memCard, buf);
+    sharedlogin_memCard->startDeletePath(buf);
     sharedlogin_cardOp = 0xC;
 }
 #endif
@@ -8603,7 +8533,6 @@ extern cPS2MemCard* sharedlogin_memCard;
 extern int sharedlogin_cardOp;
 extern "C" int mcReq_getPortSlot(int code, void* out);
 extern "C" char* strcpy(char* dst, const char* src);
-extern "C" void cPS2MemCard_startDeletePath(void* obj, char* str);
 
 /**
  * Memory-card callback 9 of the network-account library: deletes a directory on the card.
@@ -8620,7 +8549,7 @@ extern "C" void sharedlogin_cardDeleteDir(const char* name, int code)
     char buf[80];
     mcReq_getPortSlot(code, portSlot);
     strcpy(buf, name);
-    cPS2MemCard_startDeletePath(sharedlogin_memCard, buf);
+    sharedlogin_memCard->startDeletePath(buf);
     sharedlogin_cardOp = 13;
 }
 #endif
@@ -8742,8 +8671,6 @@ INCLUDE_ASM("dirtysock/tagsunk", sharedlogin_cardPollStatus);
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" int sharedlogin_cardMapError(int err);
 extern int cPS2MemCard_mcResult;
-extern "C" int cPS2MemCard_GetLastError(void* self, int id);
-extern "C" void cPS2MemCard_getDirEntryName(void* self, int i, char* out);
 extern "C" int mcReq_filterDirEntry(char* name);
 
 /**
@@ -8780,8 +8707,8 @@ extern "C" int sharedlogin_cardPollStatus(int* status, int* out)
         return 0;
     }
     *status = 2;
-    if (cPS2MemCard_GetLastError(sharedlogin_memCard, sharedlogin_memCard->mDevice)) {
-        return sharedlogin_cardMapError(cPS2MemCard_GetLastError(sharedlogin_memCard, sharedlogin_memCard->mDevice));
+    if (sharedlogin_memCard->GetLastError(sharedlogin_memCard->mDevice)) {
+        return sharedlogin_cardMapError(sharedlogin_memCard->GetLastError(sharedlogin_memCard->mDevice));
     }
     switch (sharedlogin_cardOp) {
     case 0:
@@ -8801,7 +8728,7 @@ extern "C" int sharedlogin_cardPollStatus(int* status, int* out)
             break;
         }
         for (int i = 0; i < sharedlogin_memCard->mNumDirTable; i++) {
-            cPS2MemCard_getDirEntryName(sharedlogin_memCard, i, sharedlogin_dirEntryName);
+            sharedlogin_memCard->getDirEntryName(i, sharedlogin_dirEntryName);
             if (mcReq_filterDirEntry(sharedlogin_dirEntryName)) {
                 *out = 1;
                 return 0;
@@ -9289,8 +9216,6 @@ INCLUDE_ASM("dirtysock/tagsunk", cVoipMan_connect);
 #ifdef SKIP_ASM
 extern int cVoipMan_voiceLevel;
 extern int cBEOptionInterface_mOption[];
-extern "C" void* cBE_getBE();
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void voipRpc_connect(unsigned int peerAddr, int firstPort, int secondPort);
 extern "C" void voipRpc_setVoiceLevel(int a0, int a1);
 
@@ -9314,7 +9239,7 @@ void cVoipMan::connect(unsigned int peerAddr)
         if (cVoipMan_voiceLevel < 10) {
             turnVoiceOff();
         } else {
-            cBE_getInterface_Fv(cBE_getBE(), 4);
+            cBE::getBE()->getInterface(4);
             if ((cBEOptionInterface_mOption[0] >> 18) & 1) {
                 turnVoiceOn();
             }
@@ -9783,7 +9708,6 @@ extern "C" void func_00267468(int initialize, int priority)
 }
 #endif
 
-extern "C" void* cCommChannel_channelClose(void* self);
 
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", cCommChannel_isChannelOpen);
@@ -9833,7 +9757,7 @@ INCLUDE_ASM("dirtysock/tagsunk", cCommChannel_disconnect__FPv);
  */
 void cCommChannel::disconnect()
 {
-    cCommChannel_channelClose(this);
+    channelClose();
 }
 #endif
 

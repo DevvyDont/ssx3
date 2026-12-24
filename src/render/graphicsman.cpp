@@ -16,6 +16,7 @@
 #include "render/ps2graphicsman.h"
 #include "render/ps2gridmesh.h"
 #include "replay/bxreplayframe.h"
+#include "render/ps2scratchpad.h"
 
 // R5900 128-bit GPR quadword, for functions that copy a 16-byte block via a
 // single lq/sq pair instead of word-by-word.
@@ -656,13 +657,11 @@ extern char cPS2GraphicsMan_depthFogTableArray[];
 extern "C" void cPS2GraphicsMan_copyDepthFog(void* self, int idx);
 extern "C" void func_0036A428(void* self, void* mat, int idx);
 extern "C" char* cPS2ScratchPad_claimBuffer(void* self, unsigned int addr, int size, int flags);
-extern "C" int cPS2ScratchPad_flushBufferTo(void* self, char* end, int arg);
 extern "C" int vramHeap_allocBlock(void* self, int size, int owner, int skipB, int level, int align);
 extern "C" void cPS2GraphicsMan_writeImageUpload16x16(void* self, int x, int y, char** pp);
 extern "C" void cPS2GraphicsMan_writeZToFrameCopy(cPS2GraphicsMan* self, int idx, int a, int b, int n, char** pp);
 extern "C" void func_0036B158(void* self, int idx, int y, char** pp);
 extern "C" void vramHeap_freeBlock(void* self, int id);
-extern "C" void cTextureMan_appendFixedPacketRef(void* self, void* pkt);
 
 struct sGmEntry_AC00 {
     float x;            // 0x0
@@ -701,7 +700,7 @@ void cPS2GraphicsMan::queueDepthFogPass(int idx, void* pkt2, int* handle)
         return;
     }
     if (cDepthFog_m_OverrideWP != 0) {
-        cPS2GraphicsMan_copyDepthFog(((char*)this), idx);
+        copyDepthFog(idx);
     }
     sGmEntry_AC00* fogEntry = &((sGmOwner_AC00*)this)->entries[idx];
     if (fogEntry->w == 0.0f && fogEntry->z != 0) {
@@ -709,24 +708,24 @@ void cPS2GraphicsMan::queueDepthFogPass(int idx, void* pkt2, int* handle)
     }
     char* mat = cPS2GraphicsMan_depthFogTableArray + (idx << 10);
     func_0036A428(((char*)this), mat, idx);
-    void* dma = SPRMan;
+    cPS2ScratchPad* dma = (cPS2ScratchPad*)SPRMan;
     char* pkt = cPS2ScratchPad_claimBuffer(dma, *handle, -1, 0);
     int slot = vramHeap_allocBlock(mTexMan->mMainHeap, 0x400, 0x7FFFFFFF, 0, 0, 1);
     int* rec = (int*)(*(char**)((char*)mTexMan + 0x3F50) + slot * 0x1C);
     // PORT: the packet builder takes the matrix block's address as an int.
-    cPS2GraphicsMan_writeImageUpload16x16(((char*)this), (int)mat, *rec >> 8, &pkt);
-    *handle = cPS2ScratchPad_flushBufferTo(dma, pkt, 4);
+    writeImageUpload16x16((int)mat, *rec >> 8, &pkt);
+    *handle = dma->flushBufferTo(pkt, 4);
     pkt = cPS2ScratchPad_claimBuffer(dma, *handle, -1, 0);
     int zBufPage = mCurrentZBufferPage;
     int frameBufPage = mCurrentFrameBufferPage;
     int n = GetScreenHeight();
     writeZToFrameCopy(idx, zBufPage, frameBufPage, n * 2, &pkt);
-    *handle = cPS2ScratchPad_flushBufferTo(dma, pkt, 4);
+    *handle = dma->flushBufferTo(pkt, 4);
     pkt = cPS2ScratchPad_claimBuffer(dma, *handle, -1, 0);
     func_0036B158(((char*)this), idx, *rec >> 8, &pkt);
-    *handle = cPS2ScratchPad_flushBufferTo(dma, pkt, 4);
+    *handle = dma->flushBufferTo(pkt, 4);
     vramHeap_freeBlock(mTexMan->mMainHeap, slot);
-    cTextureMan_appendFixedPacketRef((char*)mTexMan, pkt2);
+    mTexMan->appendFixedPacketRef((ulong**)pkt2);
 }
 #endif
 
@@ -944,7 +943,7 @@ void cPS2GraphicsMan::queueOffsetBlur(int tbp, int tw, int srcU, int srcV, int u
     int vStart = (srcV << 4) + 8 + off;
     int vEnd = ((srcV + vh) << 4) + 8 - off;
     int cols = w / 32;
-    void* dma = SPRMan;
+    cPS2ScratchPad* dma = (cPS2ScratchPad*)SPRMan;
     int zbp = mCurrentZBufferPage;
     int w16 = w << 4;
     int x0;
@@ -986,7 +985,7 @@ void cPS2GraphicsMan::queueOffsetBlur(int tbp, int tw, int srcU, int srcV, int u
     gsPacket[2] = grey | ((ulong)grey << 8) | ((ulong)grey << 16) | 0x3F80000080000000;
     gsPacket[3] = 1;
     gsPacket += 4;
-    *handle = cPS2ScratchPad_flushBufferTo(dma, (char*)gsPacket, 4);
+    *handle = dma->flushBufferTo((char*)gsPacket, 4);
 
     gsPacket = (ulong*)cPS2ScratchPad_claimBuffer(dma, *handle, -1, 0);
     x1 = 0x200;
@@ -1009,7 +1008,7 @@ void cPS2GraphicsMan::queueOffsetBlur(int tbp, int tw, int srcU, int srcV, int u
     gsPacket[0] = 342;
     gsPacket[1] = 0;
     gsPacket += 2;
-    *handle = cPS2ScratchPad_flushBufferTo(dma, (char*)gsPacket, 4);
+    *handle = dma->flushBufferTo((char*)gsPacket, 4);
     if (passes < 2) {
         return;
     }
@@ -1032,7 +1031,7 @@ void cPS2GraphicsMan::queueOffsetBlur(int tbp, int tw, int srcU, int srcV, int u
         x1 = (x1 + 0x200 < w16) ? x1 + 0x200 : w16;
         gsPacket += 8;
     }
-    *handle = cPS2ScratchPad_flushBufferTo(dma, (char*)gsPacket, 4);
+    *handle = dma->flushBufferTo((char*)gsPacket, 4);
     if (passes < 3) {
         return;
     }
@@ -1055,7 +1054,7 @@ void cPS2GraphicsMan::queueOffsetBlur(int tbp, int tw, int srcU, int srcV, int u
         x1 = (x1 + 0x200 < w16) ? x1 + 0x200 : w16;
         gsPacket += 8;
     }
-    *handle = cPS2ScratchPad_flushBufferTo(dma, (char*)gsPacket, 4);
+    *handle = dma->flushBufferTo((char*)gsPacket, 4);
     if (passes < 4) {
         return;
     }
@@ -1078,7 +1077,7 @@ void cPS2GraphicsMan::queueOffsetBlur(int tbp, int tw, int srcU, int srcV, int u
         x1 = (x1 + 0x200 < w16) ? x1 + 0x200 : w16;
         gsPacket += 8;
     }
-    *handle = cPS2ScratchPad_flushBufferTo(dma, (char*)gsPacket, 4);
+    *handle = dma->flushBufferTo((char*)gsPacket, 4);
 }
 #endif
 
@@ -1109,7 +1108,7 @@ void cPS2GraphicsMan::queueGreySubtract(int x, int w, int y, int grey, int alpha
 {
     int cols = w / 32;
     int step = (w / cols) << 4;
-    void* dma = SPRMan;
+    cPS2ScratchPad* dma = (cPS2ScratchPad*)SPRMan;
     ulong* gsPacket = (ulong*)cPS2ScratchPad_claimBuffer(dma, *handle, -1, 0);
     int fbw = w / 64;
     if (fbw <= 0) fbw = 1;
@@ -1143,7 +1142,7 @@ void cPS2GraphicsMan::queueGreySubtract(int x, int w, int y, int grey, int alpha
         x1 += step;
         gsPacket += 4;
     }
-    *handle = cPS2ScratchPad_flushBufferTo(dma, (char*)gsPacket, 4);
+    *handle = dma->flushBufferTo((char*)gsPacket, 4);
 }
 #endif
 
@@ -1178,7 +1177,7 @@ void cPS2GraphicsMan::queueTextureAdd(int tbp, int tw, int th, int fbp, int x, i
 {
     int cols = w / 32;
     int step = (tw / cols) << 4;
-    void* dma = SPRMan;
+    cPS2ScratchPad* dma = (cPS2ScratchPad*)SPRMan;
     int zbp = mCurrentZBufferPage;
     ulong* gsPacket = (ulong*)cPS2ScratchPad_claimBuffer(dma, *handle, -1, 0);
     gsPacket[0] = (cols * 4 + 13) | 0x10000000;
@@ -1237,7 +1236,7 @@ void cPS2GraphicsMan::queueTextureAdd(int tbp, int tw, int th, int fbp, int x, i
         texU1 += step;
         gsPacket += 8;
     }
-    *handle = cPS2ScratchPad_flushBufferTo(dma, (char*)gsPacket, 4);
+    *handle = dma->flushBufferTo((char*)gsPacket, 4);
 }
 #endif
 
@@ -1270,7 +1269,7 @@ extern "C" void cPS2GraphicsMan_copyLightGlow(void* self, int idx);
  */
 void cPS2GraphicsMan::copyLightGlow(int idx)
 {
-    char* entry = (char*)&((sGmEntry_C740*)&((cPS2GraphicsMan*)this)->mLightGlow[0][0])[idx];
+    char* entry = (char*)&((sGmEntry_C740*)&this->mLightGlow[0][0])[idx];
     *(float*)(entry + 0x0) = cLightGlow_m_PS2MinIntensity;
     *(float*)(entry + 0x4) = cLightGlow_m_PS2ModIntensity;
     *(float*)(entry + 0x8) = cLightGlow_m_PS2CopyIntensity;
@@ -1338,7 +1337,7 @@ void cPS2GraphicsMan::queueLightGlowPass(int idx, void* pkt2, int* handle)
         return;
     }
     if (cLightGlow_m_OverrideWP != 0) {
-        cPS2GraphicsMan_copyLightGlow(((char*)this), idx);
+        copyLightGlow(idx);
     }
     sGmBloom_C790* glowParams = (sGmBloom_C790*)(&mLightGlow[0]) + idx;
     int alpha[4] = {
@@ -1366,8 +1365,8 @@ void cPS2GraphicsMan::queueLightGlowPass(int idx, void* pkt2, int* handle)
     int width = GetScreenWidth();
     int fbp32 = drawFbp << 5;
     queueOffsetBlur(fbp32, width, x0, y0, w, viewHeight, src, glowParams->v[3] * 127.5f, tw, th, 0, 1, handle);
-    cPS2GraphicsMan_queueGreySubtract(((char*)this), src, tw, th, (int)(glowParams->v[0] * 127.5f),
-                                      (int)(cLightGlow_m_PS2ModIntensity * 127.5f), handle);
+    queueGreySubtract(
+            src, tw, th, (int)(glowParams->v[0] * 127.5f), (int)(cLightGlow_m_PS2ModIntensity * 127.5f), handle);
     for (int i = 0; i < 3; i++) {
         if (alpha[i] != 0) {
             queueTextureAdd(src, tw, th, fbp32, x0, y0, w, viewHeight, alpha[i], (int)(glowParams->v[4] * 127.5f),
@@ -1398,7 +1397,7 @@ void cPS2GraphicsMan::queueLightGlowPass(int idx, void* pkt2, int* handle)
     gsPacket[7] = 0x18;
     gsPacket += 8;
     *handle = (int)gsPacket & 0x0FFFFFFF;
-    cTextureMan_appendFixedPacketRef((char*)mTexMan, pkt2);
+    mTexMan->appendFixedPacketRef((ulong**)pkt2);
 }
 #endif
 
@@ -2156,7 +2155,7 @@ void tParticleEmitter::setupEmitter(t4Matrix* transform, tParticleData* particle
                            particleData->R1A), 128.0f),
                        particleData->Life + particleData->LifeR * 0.5f);
     setTime(particleData->Duration < 0.0f ? particleData->Life + particleData->LifeR * 0.5f : 0.0f);
-    tParticleEmitter_calcBoundBox(this, boundBox);
+    calcBoundBox(boundBox);
 }
 #endif
 
@@ -2260,7 +2259,7 @@ void cStaticEmitter::update(float dt)
         return;
     }
     if (timer < 0.0f) {
-        tParticleEmitter_stepContinous(&Emitter, 1.0f / (float)cAppMan_TheAppMan->TimerHz);
+        Emitter.stepContinous(1.0f / (float)cAppMan_TheAppMan->TimerHz);
     } else {
         Emitter.step(1.0f / (float)cAppMan_TheAppMan->TimerHz);
         Duration -= 1.0f / (float)cAppMan_TheAppMan->TimerHz;
@@ -2395,7 +2394,7 @@ void cStaticEmitter::readFromReplayFrame(cBxReplayFrame* stream)
     stream->read((char*)&buf, 0xC);
     Duration = buf.a;
     Emitter.EndTime = buf.b;
-    tParticleEmitter_calcBoundBox((char*)&Emitter, (char*)&BoundBox);
+    Emitter.calcBoundBox(&BoundBox);
     m_initialized = buf.c;
 }
 #endif

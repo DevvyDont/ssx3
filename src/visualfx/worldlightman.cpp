@@ -35,6 +35,7 @@
 #include "units.h"
 #include "util/cfm_sav.h"
 #include "worldpainter/regiontypes.h"
+#include "be/be.h"
 
 //100%
 INCLUDE_ASM("visualfx/worldlightman", cWorldLightMan_initLightCache);
@@ -123,10 +124,7 @@ extern "C" tLightCacheEntry* cWorldLightMan_evictHashTableEntry(cWorldLightMan* 
 extern "C" tOverlapListNode* cWorldLightMan_evictOverlapNode(cWorldLightMan* self, int priority);
 extern "C" void cWorldLightMan_IntersectLights1(cWorldLightMan* self, void* a1, void* a2, cIrradiance* a3, int count);
 extern "C" void cInstanceNode_buildMeshMat(void* obj, int a1, t4Matrix* out);
-extern "C" void cOverlapList_gettyped(cOverlapList* list, tBoundBox* box);
 extern "C" cIrradiance* cRenderStateMan_getCustomIrradiance(void);
-extern "C" int cIrradianceDataBase_GetIDByName(void*, void*);
-extern "C" cIrradiance* cIrradianceDataBase_Get(void* self, int i);
 
 // PORT: PS2-only VU0 inline asm (vector subtract).
 static inline t4VectorXYZW Sub_5400(const t4Vector& a, const t4Vector& b)
@@ -191,10 +189,10 @@ static inline t4VectorXYZW ObjPos_5400(tInstanceRecord* obj)
 static inline cIrradiance* Resolve_5400(tWPNameField* ref)
 {
     if (ref->m_nameId[1] != tWPNameField::kResolved) {
-        ref->m_nameId[0] = cIrradianceDataBase_GetIDByName(cIrradianceDataBase_TheDataBase, ref);
+        ref->m_nameId[0] = ((cIrradianceDataBase*)cIrradianceDataBase_TheDataBase)->GetIDByName((const char*)ref);
         ref->m_nameId[1] = tWPNameField::kResolved;
     }
-    return cIrradianceDataBase_Get(cIrradianceDataBase_TheDataBase, ref->m_nameId[0]);
+    return ((cIrradianceDataBase*)cIrradianceDataBase_TheDataBase)->Get(ref->m_nameId[0]);
 }
 
 // Pushes node onto the front of hash chain heads[slot].
@@ -286,7 +284,7 @@ cIrradiance* cWorldLightMan::getRealTimeLights(tInstanceRecord* obj, int force)
         node->pos = pos;
         int rebuild = 0;
         if (node->pOverlapNode == 0 || node->pOverlapNode->RID.m_uiRID != node->RID) {
-            node->pOverlapNode = cWorldLightMan_evictOverlapNode(this, node->iTick);
+            node->pOverlapNode = evictOverlapNode(node->iTick);
             node->pOverlapNode->RID.m_uiRID = node->RID;
             rebuild = 1;
         }
@@ -305,7 +303,7 @@ cIrradiance* cWorldLightMan::getRealTimeLights(tInstanceRecord* obj, int force)
             float extent = 1000.0f;
             node->pOverlapNode->box = tBoundBoxCtor(Sub_5400(node->pos, t4VectorXYZW(extent, extent, extent, 0.0f)),
                                                     Add_5400(node->pos, t4VectorXYZW(extent, extent, extent, 0.0f)));
-            cOverlapList_gettyped(node->pOverlapNode->pOverlapList, &node->pOverlapNode->box);
+            node->pOverlapNode->pOverlapList->gettyped(&node->pOverlapNode->box);
         }
         if (reload) {
             if (cRenderStateMan_m_hasCustomIrradiance != 0) {
@@ -322,7 +320,8 @@ cIrradiance* cWorldLightMan::getRealTimeLights(tInstanceRecord* obj, int force)
                     if (*(signed char*)ref != 0) {
                         node->ObjIrradiance = *Resolve_5400(ref);
                     } else {
-                        node->ObjIrradiance = *cIrradianceDataBase_Get(cIrradianceDataBase_TheDataBase, cIrradianceDataBase_mDefaultId);
+                        node->ObjIrradiance = *((cIrradianceDataBase*)cIrradianceDataBase_TheDataBase)->Get(
+                                cIrradianceDataBase_mDefaultId);
                     }
                 }
             }
@@ -445,7 +444,6 @@ tOverlapListNode* cWorldLightMan::evictOverlapNode(int iCurrentTick)
 INCLUDE_ASM("visualfx/worldlightman", cWorldLightMan_IntersectLights1);
 #ifdef SKIP_ASM
 extern "C" void cWorldLightMan_IntersectLights(cWorldLightMan* self, void* a1, void* a2, void** out, int count);
-extern "C" void cIrradiance_addWorldLight(void* a, void* b, void* c);
 
 /**
  * Adds the strongest lights of an overlap list at a point to a light set.
@@ -466,7 +464,7 @@ void cWorldLightMan::IntersectLights1(void* pos, void* overlapList, cIrradiance*
     IntersectLights(pos, overlapList, buf, count);
     for (i = 0; i < count; i++) {
         if (buf[i] != 0) {
-            cIrradiance_addWorldLight(irradiance, pos, buf[i]);
+            irradiance->addWorldLight((float*)pos, (tLightRecord*)buf[i]);
         }
     }
 }
@@ -757,8 +755,6 @@ void* cCheatFX::resetStates()
 //100%
 INCLUDE_ASM("visualfx/worldlightman", cCheatFX_update);
 #ifdef SKIP_ASM
-// PORT: cBE_getInterface__Fv really takes (be, kind); bound by asm label
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 // PORT: called for effect only; bound by asm label so the call has no value
 void cCheatFX_resetStates_v(void* self) __asm__("cCheatFX_resetStates__FPv");
 extern "C" void cCheatFX_updateState(cCheatFX* self);
@@ -784,7 +780,7 @@ void cCheatFX::update()
         cCheatFX_m_resetStates--;
     }
     updateState();
-    cBE_getInterface_Fv(SSXApp->BE, 7);
+    SSXApp->BE->getInterface(7);
     if (cBENetworkInterface_networkOpt.bIsNetworkGame != 0) {
         m_cheatState.m_state = 0;
     }
@@ -2229,7 +2225,6 @@ int* cAvalanche::Seed() {
 //100%
 INCLUDE_ASM("visualfx/worldlightman", cAvalanche_unresolve);
 #ifdef SKIP_ASM
-extern "C" void cAvalanche_reset();
 
 /**
  * Calls cAvalanche_reset, passing its argument registers through untouched.
@@ -2237,7 +2232,7 @@ extern "C" void cAvalanche_reset();
  * Nothing in the retail code references it.
  */
 void cAvalanche::unresolve() {
-    cAvalanche_reset();
+    cAvalanche::reset();
 }
 #endif
 //100%

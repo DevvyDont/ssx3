@@ -17,6 +17,12 @@
 #include "ui/uitext.h"
 #include "placementnew.h"
 #include "units.h"
+#include "animation/rideranimbase.h"
+#include "be/be.h"
+#include "be/beintcharacter.h"
+#include "be/beintplayer.h"
+#include "fe/fecustom.h"
+#include "ui/uiscreen.h"
 #if !RETAIL_VTABLES
 // Host build: the classes constructed and the game's tagged operator new (cMemMan_alloc) for the new-expressions
 // below; the PS2 build calls the constructors by their C names.
@@ -29,24 +35,14 @@ INCLUDE_ASM("fe/festatecharsetup", cFEStateCharSetup_onCreateScreen);
 #ifdef SKIP_ASM
 struct cUIText;
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
-extern "C" void cUIScreen_playFrame(void* screen, int a1, int a2);
-extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-void cUIText_setUnicodeStringByID(cUIText* text, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 int cBENewPlayerInterface_getPlayerCharID(void* self, int index) __asm__("cBENewPlayerInterface_getPlayerCharID__FPvi");
 extern "C" void cFEStateCharSetup_updateWidget(cFEStateCharSetup* self);
-extern "C" void cFERiderManager_setHumanVisible(void* self, int i, int v);
-extern "C" void cFERiderManager_setHumanCharacter(void* self, int idx, int a2, int a3);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern "C" void cSSXAudio_SetFrontEndMusicMode(void* snd, int a);
 
 
 static inline void showIdx_182928(cFEStateCharSetup* self, char* name, int idx)
 {
-    cUIThing* o = cUIScreen_getObjectByHashName(((void*)self->mpScreen), GetHashValue32(name));
+    cUIThing* o = self->mpScreen->getObjectByHashName(GetHashValue32(name));
     if (o != 0) {
         o->setVisible(1);
         o->mMiscData = idx;
@@ -66,29 +62,29 @@ static inline void showIdx_182928(cFEStateCharSetup* self, char* name, int idx)
  */
 void cFEStateCharSetup::onCreateScreen()
 {
-    void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, (this), GetHashValue32("09set_char"), 0);
-    mpScreen = (cUIScreen*)screen;
+    cUIEngine* engine = mpEngine;
+    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName((this), GetHashValue32("09set_char"), 0);
+    mpScreen = screen;
     if (screen != 0) {
-        cUIScreen_playFrame(screen, 0, 0);
+        screen->playFrame(0, 0);
     }
     updateWidget();
-    cBEInterface* iface = cBE_getInterface_Fv(cBE_getBE(), 1);
-    int charId = cBENewPlayerInterface_getPlayerCharID(iface, mUserNum);
+    cBENewPlayerInterface* iface = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
+    int charId = iface->getPlayerCharID(mUserNum);
     iface->discard();
-    cFERiderManager_setHumanVisible(&SSXApp->RealFE->mRiderManager, mUserNum, 0);
-    cFERiderManager_setHumanCharacter(&SSXApp->RealFE->mRiderManager, mUserNum, charId, 0);
-    cSSXAudio_SetFrontEndMusicMode(cAudioInterface_bxAudio(), 1);
-    cUIText* txt = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("title"));
+    SSXApp->RealFE->mRiderManager.setHumanVisible(mUserNum, 0);
+    SSXApp->RealFE->mRiderManager.setHumanCharacter(mUserNum, charId, 0);
+    cAudioInterface_bxAudio()->SetFrontEndMusicMode(1);
+    cUIText* txt = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("title"));
     if (txt != 0) {
-        cBE_getInterface_Fv(cBE_getBE(), 0);
+        cBE::getBE()->getInterface(0);
         if (cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_MULTIPLAYER) {
             switch (mUserNum) {
             case 0:
-                cUIText_setUnicodeStringByID(txt, GetHashValue32("kT_TITLEPlayer1SetupCharacter"));
+                txt->setUnicodeStringByID(GetHashValue32("kT_TITLEPlayer1SetupCharacter"));
                 break;
             case 1:
-                cUIText_setUnicodeStringByID(txt, GetHashValue32("kT_TITLEPlayer2SetupCharacter"));
+                txt->setUnicodeStringByID(GetHashValue32("kT_TITLEPlayer2SetupCharacter"));
                 break;
             }
         }
@@ -97,7 +93,7 @@ void cFEStateCharSetup::onCreateScreen()
     showIdx_182928((this), "Option_Equip", 1);
     showIdx_182928((this), "Option_Rider", 2);
     showIdx_182928((this), "Option_Radio", 3);
-    cUIThing* gbaOption = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("Option_GBA"));
+    cUIThing* gbaOption = mpScreen->getObjectByHashName(GetHashValue32("Option_GBA"));
     if (gbaOption != 0) {
         gbaOption->setVisible(0);
         gbaOption->setStatic(1);
@@ -126,7 +122,6 @@ void cFEStateCharSetup::onDestroyScreen()
 //100%
 INCLUDE_ASM("fe/festatecharsetup", cFEStateCharSetup_onUpdate);
 #ifdef SKIP_ASM
-extern "C" void* cUIState_onUpdate(void* self);
 extern "C" void cFEStateCharSetup_updateCharacter3DPos(cFEStateCharSetup* self);
 
 /**
@@ -137,7 +132,7 @@ extern "C" void cFEStateCharSetup_updateCharacter3DPos(cFEStateCharSetup* self);
  */
 void cFEStateCharSetup::onUpdate()
 {
-    cUIState_onUpdate(this);
+    cUIState::onUpdate();
     updateCharacter3DPos();
 }
 #endif
@@ -165,8 +160,6 @@ INCLUDE_ASM("fe/festatecharsetup", cFEStateCharSetup_onWidgetEvent);
 #ifdef SKIP_ASM
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cFEStateOptions_cFEStateOptions1(void* self, void* engine, int reset);
-extern "C" void cUIStateStack_pushSpecial(void* stack, void* st, int a2, int a3);
-extern "C" void cUIStateStack_push(void* list, void* item);
 
 
 /**
@@ -191,7 +184,7 @@ void cFEStateCharSetup::onWidgetEvent(cUIThing* item, unsigned int event)
         cUICustomInterface* factory = (cUICustomInterface*)((char*)mpEngine->mpCustom);
         void* nextState = factory->getNextState((cUIState*)this, item->mMiscData);
         if (nextState != 0)
-            cUIStateStack_push(&mpEngine->mStateStack, nextState);
+            mpEngine->mStateStack.push((cUIState*)nextState);
         show3DCharacter(0);
         break;
     }
@@ -199,7 +192,7 @@ void cFEStateCharSetup::onWidgetEvent(cUIThing* item, unsigned int event)
         cUICustomInterface* factory = (cUICustomInterface*)((char*)mpEngine->mpCustom);
         void* nextState = factory->getPrevState((cUIState*)this, item->mMiscData);
         if (nextState != 0) {
-            cUIStateStack_push(&mpEngine->mStateStack, nextState);
+            mpEngine->mStateStack.push((cUIState*)nextState);
             show3DCharacter(0);
         }
         break;
@@ -212,7 +205,7 @@ void cFEStateCharSetup::onWidgetEvent(cUIThing* item, unsigned int event)
         cUIState* st = new ("FEOptions", 0x100, 0) cFEStateOptions(mpEngine, 1);
 #endif /* RETAIL_VTABLES */
         st->mAttrState = (st->mAttrState & ~0x3F00) | 0x100; // tAttrState mMode (bits 8-13) = 1
-        cUIStateStack_pushSpecial(&mpEngine->mStateStack, st, 0, 0);
+        mpEngine->mStateStack.pushSpecial(st, 0, 0);
         break;
     }
     }
@@ -224,14 +217,7 @@ INCLUDE_ASM("fe/festatecharsetup", cFEStateCharSetup_updateWidget);
 #ifdef SKIP_ASM
 struct cUIText;
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind); bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 int cBENewPlayerInterface_getPlayerCharID(void* self, int index) __asm__("cBENewPlayerInterface_getPlayerCharID__FPvi");
-extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
-extern "C" void* cBECharacterInterface_getShortNameByCharacter(void* self, int player, int index);
-extern "C" void cSimpleCamera_setupCamWithPosAndTarget(void* cam, t4Vector* a, t4Vector* b);
 
 /**
  * Shows the user's character name and sets up the front-end camera and rider for the character-setup screen.
@@ -244,9 +230,10 @@ extern "C" void cSimpleCamera_setupCamWithPosAndTarget(void* cam, t4Vector* a, t
  */
 void cFEStateCharSetup::updateWidget()
 {
-    cUIText* text = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("rider name"));
-    signed char cid = cBENewPlayerInterface_getPlayerCharID(cBE_getInterface_Fv(cBE_getBE(), 1), mUserNum);
-    cUIText_setAsciiString(text, (const char*)cBECharacterInterface_getShortNameByCharacter(cBE_getInterface_Fv(cBE_getBE(), 2), cid, 0));
+    cUIText* text = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("rider name"));
+    signed char cid = cBENewPlayerInterface_getPlayerCharID(cBE::getBE()->getInterface(1), mUserNum);
+    text->setAsciiString(
+            (const char*)((cBECharacterInterface*)cBE::getBE()->getInterface(2))->getShortNameByCharacter(cid, 0));
     cFE* cam = SSXApp->RealFE;
     t4Vector pos;
     pos.x = 0.0f;
@@ -258,7 +245,7 @@ void cFEStateCharSetup::updateWidget()
     lookAt.y = 0.0f;
     lookAt.z = 0.0f;
     lookAt.w = 1.0f;
-    cSimpleCamera_setupCamWithPosAndTarget(&cam->mCamera, &pos, &lookAt);
+    cam->mCamera.setupCamWithPosAndTarget(&pos, &lookAt);
     cam->mCamera.View = deg2rad(25.0f);
     show3DCharacter(1);
     mbIsFirst = 1;
@@ -270,11 +257,6 @@ void cFEStateCharSetup::updateWidget()
 INCLUDE_ASM("fe/festatecharsetup", cFEStateCharSetup_updateCharacter3DPos);
 #ifdef SKIP_ASM
 extern "C" void fSinCos(float* s, float* c, float angle);
-extern "C" cFERider* cFERiderManager_getHuman1(void* self, int idx);
-extern "C" void cRiderAnimBase_reset(void* anim);
-extern "C" void cRiderAnimBase_play(void* anim, int id, int a2, float t);
-extern "C" void cFERider_speak(void* rider);
-extern "C" void cFERider_setVisible(void* self, int a1);
 
 // A t4Vector with EA's constructors (ours has none): the pose position and the rotation quaternions.
 struct t4VectorXYZW : t4Vector {
@@ -337,7 +319,7 @@ static inline t4VectorXYZW AxisAngle_182EC0(const t4Vector& axis, float angle)
  */
 void cFEStateCharSetup::updateCharacter3DPos()
 {
-    cFERider* rider = cFERiderManager_getHuman1(&SSXApp->RealFE->mRiderManager, mUserNum);
+    cFERider* rider = SSXApp->RealFE->mRiderManager.getHuman1(mUserNum);
     int ok = 0;
     if (*(unsigned int*)rider < 10 && rider->mDoneLoadingTextures != 0) {
         ok = rider->mCompiledModel != 0;
@@ -374,14 +356,14 @@ void cFEStateCharSetup::updateCharacter3DPos()
         if (mbIsFirst != 0) {
             void* anim = rider->mpRiderAnim;
             if (anim != 0) {
-                cRiderAnimBase_reset(anim);
-                cRiderAnimBase_play(anim, 435, 0, -1.0f);
+                ((cRiderAnimBase*)anim)->reset();
+                ((cRiderAnimBase*)anim)->play(435, 0, -1.0f);
             }
             rider->mAnimateBoard = 0;
             mbIsFirst = 0;
-            cFERider_speak(rider);
+            rider->speak();
         }
-        cFERider_setVisible(rider, 1);
+        rider->setVisible(1);
     }
 }
 #endif
@@ -389,8 +371,6 @@ void cFEStateCharSetup::updateCharacter3DPos()
 //100%
 INCLUDE_ASM("fe/festatecharsetup", cFEStateCharSetup_show3DCharacter);
 #ifdef SKIP_ASM
-extern "C" cFERider* cFERiderManager_getHuman1(void* self, int a1);
-extern "C" void cFERider_setVisible(void* self, int a1);
 
 /**
  * Turns the character-setup screen's 3D rider on or off.
@@ -405,9 +385,9 @@ void cFEStateCharSetup::show3DCharacter(int on)
 {
     cFE* mgr = SSXApp->RealFE;
     if (((char*)mgr) != 0) {
-        void* rider = cFERiderManager_getHuman1(&mgr->mRiderManager, mUserNum);
+        cFERider* rider = mgr->mRiderManager.getHuman1(mUserNum);
         if (on == 0) {
-            cFERider_setVisible(rider, 0);
+            rider->setVisible(0);
         }
         mbDraw3D = on;
         if (on == 0) {
@@ -421,7 +401,6 @@ void cFEStateCharSetup::show3DCharacter(int on)
 INCLUDE_ASM("fe/festatecharsetup", cFEStateRiderDetail_cFEStateRiderDetail);
 #ifdef SKIP_ASM
 extern "C" void* cFEStateCharSetup_cFEStateCharSetup(void* self, void* engine, signed char idx);
-extern "C" unsigned char cFECustom_getPlayerCtrlMask(void* self, int a1);
 extern void* cFEStateRiderDetail_vtbl[];
 
 #if RETAIL_VTABLES
@@ -441,7 +420,7 @@ extern "C" void* cFEStateRiderDetail_cFEStateRiderDetail(cFEStateRiderDetail* se
     self->mHashName = 13;
     VPTR_OF(cListNode, self) = cFEStateRiderDetail_vtbl;
     self->mUserNum = idx;
-    self->mCtrlBits = cFECustom_getPlayerCtrlMask((void*)self->mpEngine->mpCustom, idx);
+    self->mCtrlBits = ((cFECustom*)self->mpEngine->mpCustom)->getPlayerCtrlMask(idx);
     self->mbDraw3D = 0;
     return ((void*)self);
 }
@@ -460,7 +439,7 @@ cFEStateRiderDetail::cFEStateRiderDetail(cUIEngine* engine, signed char idx) : c
 {
     mHashName = 13;
     mUserNum = idx;
-    mCtrlBits = cFECustom_getPlayerCtrlMask(mpEngine->mpCustom, idx);
+    mCtrlBits = ((cFECustom*)mpEngine->mpCustom)->getPlayerCtrlMask(idx);
     mbDraw3D = 0;
 }
 #endif /* RETAIL_VTABLES */

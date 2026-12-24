@@ -121,9 +121,6 @@ INCLUDE_ASM("ui/uiengine", cUIEngine_addScreenByHashName);
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern "C" void* cList_cList(void* self);
 extern "C" void tAttrScreen_tAttrScreen(void* self);
-extern "C" void cUIScreen_setData(void* self, char* data);
-extern "C" void cUIState_addScreen(void* self, void* node);
-extern "C" void cUIScreen_createAllObjects(void* self);
 // PORT: cUIThing_cUIThing really takes (self, a, b); the unit's other caller uses a 1-arg declaration.
 void* cUIThing_cUIThing_3(void* self, int a, int b) __asm__("cUIThing_cUIThing");
 extern void* cUIScreen_vtbl[];
@@ -198,9 +195,9 @@ void* cUIEngine::addScreenByHashName(cUIState* owner, unsigned int hash, void* s
         screen = new ("UIScreen", 0x100, 0) cUIScreen(owner);
 #endif /* RETAIL_VTABLES */
     }
-    cUIScreen_setData(screen, data);
-    cUIState_addScreen(owner, screen);
-    cUIScreen_createAllObjects(screen);
+    ((cUIScreen*)screen)->setData((tUIScreenHeader*)data);
+    owner->addScreen((cListNode*)screen);
+    ((cUIScreen*)screen)->createAllObjects();
     return screen;
 }
 #endif
@@ -270,7 +267,6 @@ public:
 extern cUICtx_7DF8* GrMan_7df8 __asm__("GrMan");
 extern t4Matrix t4mat_Identity;
 extern sUIRS_7DF8 sDrawState_s_defaultDrawState_7df8 __asm__("sDrawState_s_defaultDrawState");
-extern "C" void cUIStateStack_render2D(void* p);
 
 static inline void setF4_22_7DF8(sUIRS_7DF8* rs, int v) { rs->f4_22 = v; }
 static inline void setF4_23_7DF8(sUIRS_7DF8* rs, int v) { rs->f4_23 = v; }
@@ -302,7 +298,7 @@ void cUIEngine::render2D()
     setF4_12_7DF8(GrMan_7df8->top, 20);
     setF4_2_7DF8(GrMan_7df8->top, 5);
     GrMan_7df8->top->f0_2 = 3;
-    cUIStateStack_render2D((char*)&mStateStack);
+    mStateStack.render2D();
     GrMan->PopViewport();
     GrMan->PopView();
     GrMan_7df8->top--;
@@ -328,7 +324,6 @@ void cUIEngine::render3D()
 INCLUDE_ASM("ui/uiengine", cUIEngine_update);
 #ifdef SKIP_ASM
 
-extern "C" void cUIStateStack_update(void*);
 
 /**
  * Updates a UI engine: polls its input object (+0xC, virtual slot 46), then updates the state stack (cUIStateStack_update on
@@ -340,7 +335,7 @@ void cUIEngine::update()
 {
     cUIInput* obj = mpInput;
     obj->update();
-    cUIStateStack_update((char*)&mStateStack);
+    mStateStack.update();
 }
 #endif
 
@@ -621,7 +616,7 @@ void cUIFontInterface::setData(tUIFontTableHeader* hdr)
     unsigned int i = 0;
     if (hdr->mNumEntries != 0) {
         do {
-            cUIFontInterface_addFontEntry(this, i, rec + 8, *(int*)rec);
+            addFontEntry(i, rec + 8, *(int*)rec);
             i++;
             rec += *(int*)(rec + 4) + 8;
         } while (i < mpFontTableHeader->mNumEntries);
@@ -694,7 +689,6 @@ void cUIGroup::setFocus(int on)
 INCLUDE_ASM("ui/uiengine", cUIGroup_getObjectByHashName);
 #ifdef SKIP_ASM
 struct cListNode;
-int cListNode_isSentinel(cListNode*) __asm__("cListNode_isSentinel__FP9cListNode");
 
 /**
  * Finds a widget by name hash in a group: the group itself, or the first child (searched recursively) that
@@ -716,7 +710,7 @@ cUIThing* cUIGroup::getObjectByHashName(unsigned int id)
                 return found;
             }
             n = (cUIThing*)((void*)n->mpNext);
-        } while (!cListNode_isSentinel((cListNode*)n));
+        } while (!n->isSentinel());
     }
     return 0;
 }
@@ -726,7 +720,6 @@ cUIThing* cUIGroup::getObjectByHashName(unsigned int id)
 INCLUDE_ASM("ui/uiengine", cUIGroup_updateLocale);
 #ifdef SKIP_ASM
 struct cListNode;
-int cListNode_isSentinel(cListNode*) __asm__("cListNode_isSentinel__FP9cListNode");
 
 /**
  * Refreshes the localised text of every object in a UI group.
@@ -740,7 +733,7 @@ void cUIGroup::updateLocale()
         do {
             n->updateLocale();
             n = (cUIThing*)((void*)n->mpNext);
-        } while (!cListNode_isSentinel((cListNode*)n));
+        } while (!n->isSentinel());
     }
 }
 #endif
@@ -777,7 +770,7 @@ void cUIGroup::render3D(cUIRenderContext* pRenCon)
 {
     cUIThing* n = (cUIThing*)mList.first();
     if (((void*)n) != 0) {
-        while (!cListNode_isSentinel((cListNode*)n)) {
+        while (!n->isSentinel()) {
             n->render3D(pRenCon);
             n = (cUIThing*)((void*)n->mpNext);
         }
@@ -803,7 +796,7 @@ void cUIGroup::render2D(float x, float y)
                 n->render2D(mPosition.x + x, mPosition.y + y);
             }
             n = (cUIThing*)((void*)n->mpNext);
-        } while (!cListNode_isSentinel((cListNode*)n));
+        } while (!n->isSentinel());
     }
 }
 #endif
@@ -812,8 +805,6 @@ void cUIGroup::render2D(float x, float y)
 INCLUDE_ASM("ui/uiengine", cUIGroup_update);
 #ifdef SKIP_ASM
 struct cListNode;
-int cListNode_isSentinel(cListNode*) __asm__("cListNode_isSentinel__FP9cListNode");
-extern "C" void cUIThing_update(void* self, unsigned short ev);
 
 /**
  * Updates every object in a UI group for a frame, then the group itself.
@@ -826,12 +817,12 @@ void cUIGroup::update(unsigned short ev)
 {
     cUIThing* n = (cUIThing*)mList.first();
     if (((void*)n) != 0) {
-        while (!cListNode_isSentinel((cListNode*)n)) {
+        while (!n->isSentinel()) {
             n->update(ev);
             n = (cUIThing*)((void*)n->mpNext);
         }
     }
-    cUIThing_update(this, ev);
+    cUIThing::update(ev);
 }
 #endif
 
@@ -1242,7 +1233,6 @@ void cUIListBox::setUIData(tUIBaseObject* pObj)
 //100%
 INCLUDE_ASM("ui/uiengine", cUIListBox_getFont);
 #ifdef SKIP_ASM
-void* cUIThing_getEngine(void*) __asm__("cUIThing_getEngine__FPv");
 
 struct cUIListBox_getFont_sEntry {
     int a;
@@ -1258,7 +1248,7 @@ struct cUIListBox_getFont_sEntry {
  */
 int cUIListBox::getFont()
 {
-    cUIEngine* engine = (cUIEngine*)cUIThing_getEngine(this);
+    cUIEngine* engine = (cUIEngine*)getEngine();
     if (((void*)engine) != 0) {
         cUIListBox_getFont_sEntry* fonts = (cUIListBox_getFont_sEntry*)engine->mpFontInterface;
         return fonts[(*(unsigned char*)&mAttrListBox & 3) + 1].a;
@@ -1272,10 +1262,6 @@ INCLUDE_ASM("ui/uiengine", cUIListBox_onInput);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct cUIThing;
-unsigned short cUIThing_getKeyframerEvent(cUIThing* self, int x) __asm__("cUIThing_getKeyframerEvent__FP8cUIThingi");
-extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
-void* cUIThing_getEngine(void* self) __asm__("cUIThing_getEngine__FPv");
-extern "C" int cUIThing_getSound(void* self, int a);
 extern cUISoundInterface gUISoundNull;
 
 
@@ -1298,7 +1284,7 @@ bool cUIListBox::onInput(const cUIInput* in)
         return false;
     int result = 0;
     cUISoundInterface* listener = &gUISoundNull;
-    cUIEngine* owner = (cUIEngine*)((char*)cUIThing_getEngine(((char*)this)));
+    cUIEngine* owner = (cUIEngine*)((char*)getEngine());
     if (owner->mpSound != 0) {
         listener = owner->mpSound;
     }
@@ -1320,15 +1306,15 @@ bool cUIListBox::onInput(const cUIInput* in)
         else
             moveResult = mpScreen->mpState->onWidgetListBox(this, 3);
         if (moveResult & 0x100) {
-            unsigned short ev = cUIThing_getKeyframerEvent((cUIThing*)this, 8);
+            unsigned short ev = getKeyframerEvent(8);
             if (ev != cUIScreen::kNoFrame && mpScreen != 0) {
-                cUIScreen_playFrame(mpScreen, ev, 1);
+                mpScreen->playFrame(ev, 1);
             }
         }
         if (moveResult & 1) {
             result = 1;
         } else if (moveResult & 0x10) {
-            result = cUIThing_getSound(((char*)this), 0);
+            result = getSound(0);
         }
         if (listener != 0) {
             listener->playSound(result);
@@ -1351,15 +1337,15 @@ bool cUIListBox::onInput(const cUIInput* in)
         else
             moveResult = mpScreen->mpState->onWidgetListBox(this, 2);
         if (moveResult & 0x100) {
-            unsigned short ev = cUIThing_getKeyframerEvent((cUIThing*)this, 9);
+            unsigned short ev = getKeyframerEvent(9);
             if (ev != cUIScreen::kNoFrame && mpScreen != 0) {
-                cUIScreen_playFrame(mpScreen, ev, 1);
+                mpScreen->playFrame(ev, 1);
             }
         }
         if (moveResult & 1) {
             result = 1;
         } else if (moveResult & 0x10) {
-            result = cUIThing_getSound(((char*)this), 0);
+            result = getSound(0);
         }
         if (listener != 0) {
             listener->playSound(result);
@@ -1369,15 +1355,15 @@ bool cUIListBox::onInput(const cUIInput* in)
         mpScreen->mpState->onWidgetEvent(this, cUIState::kONPREV);
         moveResult = mpScreen->mpState->onWidgetListBox(this, 4);
         if (moveResult & 0x100) {
-            unsigned short ev = cUIThing_getKeyframerEvent((cUIThing*)this, 3);
+            unsigned short ev = getKeyframerEvent(3);
             if (ev != cUIScreen::kNoFrame) {
-                cUIScreen_playFrame(mpScreen, ev, 1);
+                mpScreen->playFrame(ev, 1);
             }
         }
         if (moveResult & 1) {
-            result = cUIThing_getSound(((char*)this), 1);
+            result = getSound(1);
         } else if (moveResult & 0x10) {
-            result = cUIThing_getSound(((char*)this), 0);
+            result = getSound(0);
         }
         if (listener != 0) {
             listener->playSound(result);
@@ -1481,7 +1467,6 @@ void cUIListBox::updateLocale()
 INCLUDE_ASM("ui/uiengine", cUIListBox_render2D);
 #ifdef SKIP_ASM
 extern "C" float cFont_textExtent1(void* font, int str, void* out, int flags, float sx, float sy);
-extern "C" void cUIThing_applyPivot(void* self, void* pos, void* size);
 extern "C" void cFont_text1(void* font, float x, float y, int str);
 
 struct sV3_9F00 {
@@ -1563,7 +1548,7 @@ void cUIListBox::render2D(float x, float y)
         }
         sV3_9F00 size(textRect.W, mScale.y * ((float)font->MaxCharHeight * font->BaseScale.y), 0.0f);
         sV3_9F00 position(mPosition.x + x, mPosition.y + y, 0.0f);
-        cUIThing_applyPivot((this), &position, &size);
+        applyPivot((t3Vector*)&position, (const t3Vector*)&size);
         cFont_text1(font, position.x, position.y, str);
     }
     cUILocaleInterface* loc = mpScreen->mpState->mpEngine->mpLocaleInterface;
@@ -1574,7 +1559,7 @@ void cUIListBox::render2D(float x, float y)
         sV3_9F00 position = *(sV3_9F00*)&mPosition;
         position.x += x;
         position.y += y;
-        cUIThing_applyPivot((this), &position, box);
+        applyPivot((t3Vector*)&position, (const t3Vector*)box);
         setLayer_9F00((this));
         tBxVertex verts[5];
         unsigned int i;

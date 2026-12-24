@@ -23,6 +23,9 @@
 #include "main/ssxapp.h"
 #include "object/being.h"
 #include "worldpainter/regiontypes.h"
+#include "be/bedbbolt.h"
+#include "be/beintbolt.h"
+#include "visualfx/attachedemitterfx.h"
 
 //99.23%
 INCLUDE_ASM("visualfx/lensfx", cLensFxMan_construct__Fv);
@@ -261,7 +264,6 @@ void cBoltOnFXInterface::clearEntries()
 //100%
 INCLUDE_ASM("visualfx/lensfx", _$_18cBoltOnFXInterface);
 #ifdef SKIP_ASM
-extern "C" void cAttachedEmitterFX_deleteEmitter(cAttachedEmitterFX* owner, int id);
 
 /**
  * Destroys a bolt-on effect set: releases every attached emitter it still holds, then frees the object when asked.
@@ -275,7 +277,7 @@ cBoltOnFXInterface::~cBoltOnFXInterface()
     int i;
     for (i = 0; i < 15; i++) {
         if (mEntries[i].mEmitter != tBoltOnFXEntry::kNoEmitter) {
-            cAttachedEmitterFX_deleteEmitter(mAttachedEmitterFX, mEntries[i].mEmitter);
+            mAttachedEmitterFX->deleteEmitter(mEntries[i].mEmitter);
             mEntries[i].mEmitter = tBoltOnFXEntry::kNoEmitter;
         }
     }
@@ -314,7 +316,6 @@ int cBoltOnFXInterface::findOrCreateEntry(int kind, int itemId)
 //100%
 INCLUDE_ASM("visualfx/lensfx", cBoltOnFXInterface_createEntry);
 #ifdef SKIP_ASM
-extern "C" int cAttachedEmitterFX_createEmitter(cAttachedEmitterFX* emitterFx, int typeIndex, int boneIndex);
 
 /**
  * Creates an attached emitter of a given kind on an item in the first free entry of a bolt-on effect set.
@@ -332,7 +333,7 @@ int cBoltOnFXInterface::createEntry(int x, int y)
     int i;
     for (i = 0; i < 15; i++) {
         if (self->mEntries[i].mEmitter == tBoltOnFXEntry::kNoEmitter) {
-            self->mEntries[i].mEmitter = cAttachedEmitterFX_createEmitter(self->mAttachedEmitterFX, x, y);
+            self->mEntries[i].mEmitter = self->mAttachedEmitterFX->createEmitter(x, y);
             self->mEntries[i].mItem = y;
             self->mEntries[i].mKind = x;
             return i;
@@ -345,16 +346,6 @@ int cBoltOnFXInterface::createEntry(int x, int y)
 //100%
 INCLUDE_ASM("visualfx/lensfx", cBoltOnFXInterface_rebuild);
 #ifdef SKIP_ASM
-extern "C" void* cBEBoltInterface_getThis();
-extern "C" void* cBEBoltInterface_getCharProfile(void* self, int a1, int a2);
-extern "C" void* cBEBoltInterface_getRiderCharProfile(void* self, int rider);
-void* cBEBoltInterface_getBoltDB_noarg() __asm__("cBEBoltInterface_getBoltDB__FPv");
-int cBEBoltDB_getNumCharBolts(void* self, int i) __asm__("cBEBoltDB_getNumCharBolts__FPvi");
-extern "C" void* cBEBoltDB_getCharBolts(void* self, int i);
-extern "C" int cRider_getCheatIdentity(void* self);
-extern "C" int cRider_getIdentity(void* self);
-extern "C" void* cUIStateStack_getCurrentState(void* self);
-extern "C" void cAttachedEmitterFX_deleteEmitter(cAttachedEmitterFX* owner, int id);
 
 struct sLensItem_CCB8 {
     // An unused kind or item id (name ours): [U] cBoltOnFXInterface_rebuild skips the bolt or the item slot.
@@ -388,18 +379,18 @@ void cBoltOnFXInterface::rebuild()
     for (int z = 14; z >= 0; z--) {
         used[z] = 0;
     }
-    void* lib = cBEBoltInterface_getThis();
+    cBEBoltInterface* lib = cBEBoltInterface::getThis();
     cBECharProfileDB* tbl = 0;
     int id = -1;
     cRider* rider = self->mpRider;
     if (rider != 0) {
-        tbl = (cBECharProfileDB*)cBEBoltInterface_getRiderCharProfile(lib, rider->getAIIndex());
-        id = cRider_getCheatIdentity(self->mpRider);
+        tbl = (cBECharProfileDB*)lib->getRiderCharProfile(rider->getAIIndex());
+        id = self->mpRider->getCheatIdentity();
         if (id < 10) {
-            id = cRider_getIdentity(self->mpRider);
+            id = self->mpRider->getIdentity();
         }
     } else if (self->mpCharId != 0) {
-        cUIState* st = (cUIState*)cUIStateStack_getCurrentState(&SSXApp->RealFE->mpUI->mStateStack);
+        cUIState* st = (cUIState*)SSXApp->RealFE->mpUI->mStateStack.getCurrentState();
 #ifdef HOST
         // The host's FE riders 2-5 and the hub's scene (pc/hub/hubscene.cpp) wear looks the state's user does not
         // name (its mUserNum is -1 on a page with no user): their own profile then, the cFERider's mProfileIndex
@@ -407,17 +398,17 @@ void cBoltOnFXInterface::rebuild()
         int profile = st->mUserNum;
         if (profile < 0 || self->mpCharId[1] >= 2)
             profile = self->mpCharId[1];
-        tbl = (cBECharProfileDB*)cBEBoltInterface_getCharProfile(lib, profile, *self->mpCharId);
+        tbl = (cBECharProfileDB*)lib->getCharProfile(profile, *self->mpCharId);
 #else
-        tbl = (cBECharProfileDB*)cBEBoltInterface_getCharProfile(lib, st->mUserNum, *self->mpCharId);
+        tbl = (cBECharProfileDB*)lib->getCharProfile(st->mUserNum, *self->mpCharId);
 #endif /* HOST */
         id = *self->mpCharId;
     }
-    void* lib2 = cBEBoltInterface_getBoltDB_noarg();
+    cBEBoltDB* lib2 = (cBEBoltDB*)cBEBoltInterface::getBoltDB();
     int n;
     tBoltOnFXEntry* ents = &self->mEntries[0];
-    n = cBEBoltDB_getNumCharBolts(lib2, id);
-    sLensItem_CCB8* item = (sLensItem_CCB8*)cBEBoltDB_getCharBolts(lib2, id);
+    n = lib2->getNumCharBolts(id);
+    sLensItem_CCB8* item = (sLensItem_CCB8*)lib2->getCharBolts(id);
     for (int i = 0; i < n; i++, item++) {
         int k = item->kind;
         if (k == sLensItem_CCB8::kNone) {
@@ -448,7 +439,7 @@ void cBoltOnFXInterface::rebuild()
     }
     for (int entryIdx = 0; entryIdx < 15; entryIdx++) {
         if (ents[entryIdx].mEmitter != tBoltOnFXEntry::kNoEmitter && used[entryIdx] == 0) {
-            cAttachedEmitterFX_deleteEmitter(self->mAttachedEmitterFX, ents[entryIdx].mEmitter);
+            self->mAttachedEmitterFX->deleteEmitter(ents[entryIdx].mEmitter);
             ents[entryIdx].mEmitter = tBoltOnFXEntry::kNoEmitter;
         }
     }
@@ -1087,7 +1078,6 @@ const cIrradiance& cRenderStateMan::getCustomIrradiance()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_LightIrradiance);
 #ifdef SKIP_ASM
-extern "C" tWPNameField* cRenderStateMan_LightIrradianceName(int i);
 
 /**
  * Returns the light irradiance record for a render state: the record for the name field cRenderStateMan_LightIrradianceName returns, through
@@ -1102,14 +1092,13 @@ extern "C" tWPNameField* cRenderStateMan_LightIrradianceName(int i);
  */
 const cIrradiance& cRenderStateMan::LightIrradiance(int i)
 {
-    return Irradiance(*cRenderStateMan_LightIrradianceName(i));
+    return Irradiance(*(tWPNameField*)cRenderStateMan::LightIrradianceName(i));
 }
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_ShadowIrradiance);
 #ifdef SKIP_ASM
-extern "C" tWPNameField* cRenderStateMan_ShadowIrradianceName(int i);
 
 /**
  * Returns the shadow irradiance record for a render state: the record for the name field cRenderStateMan_ShadowIrradianceName returns, through
@@ -1124,14 +1113,13 @@ extern "C" tWPNameField* cRenderStateMan_ShadowIrradianceName(int i);
  */
 const cIrradiance& cRenderStateMan::ShadowIrradiance(int i)
 {
-    return Irradiance(*cRenderStateMan_ShadowIrradianceName(i));
+    return Irradiance(*(tWPNameField*)cRenderStateMan::ShadowIrradianceName(i));
 }
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_TunnelIrradiance);
 #ifdef SKIP_ASM
-extern "C" tWPNameField* cRenderStateMan_TunnelIrradianceName(int i);
 
 /**
  * Returns the tunnel irradiance record for a render state: the record for the name field cRenderStateMan_TunnelIrradianceName returns, through
@@ -1146,14 +1134,13 @@ extern "C" tWPNameField* cRenderStateMan_TunnelIrradianceName(int i);
  */
 const cIrradiance& cRenderStateMan::TunnelIrradiance(int i)
 {
-    return Irradiance(*cRenderStateMan_TunnelIrradianceName(i));
+    return Irradiance(*(tWPNameField*)cRenderStateMan::TunnelIrradianceName(i));
 }
 #endif
 
 //100%
 INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_ObjectIrradiance);
 #ifdef SKIP_ASM
-extern "C" tWPNameField* cRenderStateMan_ObjectIrradianceName(int i);
 
 /**
  * Returns the object irradiance record for a render state: the record for the name field cRenderStateMan_ObjectIrradianceName returns, through
@@ -1169,7 +1156,7 @@ extern "C" tWPNameField* cRenderStateMan_ObjectIrradianceName(int i);
  */
 const cIrradiance& cRenderStateMan::ObjectIrradiance(int i)
 {
-    return Irradiance(*cRenderStateMan_ObjectIrradianceName(i));
+    return Irradiance(*(tWPNameField*)cRenderStateMan::ObjectIrradianceName(i));
 }
 #endif
 

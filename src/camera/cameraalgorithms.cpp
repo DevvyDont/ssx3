@@ -447,7 +447,7 @@ void cSimpleCamera::init(float x, float y, float z, int)
     poseVec.z = 0;
     Pose.Q = poseVec;
     Direction = t4vect_XAxis;
-    cSimpleCamera_updateCamMat(this);
+    updateCamMat();
 }
 #endif
 
@@ -596,8 +596,6 @@ void cCamera::snapChaseControllers()
 //100%
 INCLUDE_ASM("camera/cameraalgorithms", cCamera_onRestart);
 #ifdef SKIP_ASM
-extern "C" void cCameraTriggerMan_initOnRestart(void* self);
-extern "C" void cChaseCameraController_switchCamera_Restart(void* cam);
 
 
 /**
@@ -610,17 +608,17 @@ extern "C" void cChaseCameraController_switchCamera_Restart(void* cam);
  */
 void cCamera::onRestart()
 {
-    cCameraTriggerMan_initOnRestart(((char*)&gCamTriggerMan));
+    gCamTriggerMan.initOnRestart();
     gCamTriggerMan.setInGameTriggers();
     cGameViewMan* riders = SSXApp->Game->ViewMan;
     int n = riders->m_uiNumPlayers;
-    cChaseCameraController_switchCamera_Restart(riders->PlayerCamera[0]->ChaseController);
+    riders->PlayerCamera[0]->ChaseController->switchCamera_Restart();
     riders->PlayerCamera[0]->ChaseController->snapCurrent();
     riders->PlayerCamera[0]->LastGroundMove = 0.0f;
     riders->PlayerCamera[0]->LastSafePositionInvalid = 1;
     if (n >= 2)
     {
-        cChaseCameraController_switchCamera_Restart(riders->PlayerCamera[1]->ChaseController);
+        riders->PlayerCamera[1]->ChaseController->switchCamera_Restart();
         riders->PlayerCamera[1]->ChaseController->snapCurrent();
         riders->PlayerCamera[1]->LastGroundMove = 0.0f;
     }

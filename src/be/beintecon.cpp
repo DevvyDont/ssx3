@@ -8,6 +8,9 @@
 #include "be/bedbbolt.h"
 #include "be/beintnewrace.h"
 #include "be/beintreward.h"
+#include "be/be.h"
+#include "be/beintbolt.h"
+#include "be/beintstat.h"
 #if !RETAIL_VTABLES
 // Host build: the game's tagged operator new (cMemMan_alloc) for the new-expressions below; the PS2 build calls the
 // constructors by their C names.
@@ -250,7 +253,6 @@ bool cBEEconInterface::getPeakPass(int profileIndex, int characterId, int peak, 
 //100%
 INCLUDE_ASM("be/beintecon", cBEEconInterface_buyAttribute);
 #ifdef SKIP_ASM
-extern "C" cBEInterface* cBEStatInterface_getThis();
 /**
  * Buys one point of attribute @p attribute for character @p characterId of profile slot @p humanIndex, if affordable.
  *
@@ -304,7 +306,7 @@ bool cBEEconInterface::buyAttribute(int humanIndex, int characterId, unsigned in
         }
         cBELibrary_profileLib[humanIndex][characterId].mMoney -= cost;
         *attribLevel = (unsigned char)*attribLevel + 1;
-        cBEStatInterface_getThis()->discard();
+        ((cBEInterface*)cBEStatInterface::getThis())->discard();
         return true;
     }
 }
@@ -382,10 +384,6 @@ bool cBEEconInterface::sellAttribute(int profile, int characterId, unsigned int 
 //100%
 INCLUDE_ASM("be/beintecon", cBEEconInterface_getCashReward);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" int cBENewRaceInterface_getPeakRewardAmount(void* race, int place, int kind);
 
 struct sEconPrize_151040
 {
@@ -407,7 +405,7 @@ extern sEconPrize_151040 cBELibrary_cashPrizeTable[];
  */
 int cBEEconInterface::getCashReward(int medal, int key, int place)
 {
-    void* race = cBE_getInterface_Fv(cBE_getBE(), 0);
+    cBENewRaceInterface* race = (cBENewRaceInterface*)cBE::getBE()->getInterface(0);
     int reward = 0;
     if ((unsigned int)(place - 6) < 6)
     {
@@ -415,13 +413,13 @@ int cBEEconInterface::getCashReward(int medal, int key, int place)
         {
         case kMEDAL_PLATINUM:
         case kMEDAL_GOLD:
-            reward = cBENewRaceInterface_getPeakRewardAmount(race, place, 2);
+            reward = race->getPeakRewardAmount(place, 2);
             break;
         case kMEDAL_SILVER:
-            reward = cBENewRaceInterface_getPeakRewardAmount(race, place, 1);
+            reward = race->getPeakRewardAmount(place, 1);
             break;
         case kMEDAL_BRONZE:
-            reward = cBENewRaceInterface_getPeakRewardAmount(race, place, 0);
+            reward = race->getPeakRewardAmount(place, 0);
             break;
         }
     }
@@ -939,7 +937,6 @@ void cBECharProfileDB::setBoltBought(int id, int on)
 INCLUDE_ASM("be/beintecon", cBECharProfileDB_setBoltVisible);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-void* cBEBoltInterface_getBoltDB_1C90() __asm__("cBEBoltInterface_getBoltDB__FPv");
 extern "C" bool cBECharProfileDB_applyBoltRules(cBECharProfileDB* self, int id, int on);
 
 
@@ -985,7 +982,7 @@ static inline tBEBoltDef* getDef_151C90(cBEBoltDB* db, int i)
 bool cBECharProfileDB::setBoltVisible(int id, int on)
 {
     cBECharProfileDB* self = this;
-    cBEBoltDB* db = (cBEBoltDB*)cBEBoltInterface_getBoltDB_1C90();
+    cBEBoltDB* db = (cBEBoltDB*)cBEBoltInterface::getBoltDB();
     tBEBoltDef* def = getDef_151C90(db, db->findBoltIndex(self->mCharacterID, id));
     tBEProfileBolt* item = getItem_151C90(self, id);
     int bit1 = hasFlag_151C90(def, 1) != 0;
@@ -1038,7 +1035,6 @@ bool cBECharProfileDB::setBoltVisible(int id, int on)
 //100%
 INCLUDE_ASM("be/beintecon", cBECharProfileDB_applyBoltRules);
 #ifdef SKIP_ASM
-void* cBEBoltInterface_getBoltDB_1EF0() __asm__("cBEBoltInterface_getBoltDB__FPv");
 
 
 
@@ -1077,7 +1073,7 @@ static inline tBEBoltDef* getDef_151EF0(cBEBoltDB* db, int i)
 bool cBECharProfileDB::applyBoltRules(int id, int on)
 {
     cBECharProfileDB* self = this;
-    cBEBoltDB* db = (cBEBoltDB*)cBEBoltInterface_getBoltDB_1EF0();
+    cBEBoltDB* db = (cBEBoltDB*)cBEBoltInterface::getBoltDB();
     int n = 0;
     tBEBoltRule* link = db->getBoltRules(self->mCharacterID, id, on, &n);
     tBEProfileBolt* item = getItem_151EF0(self, id);
@@ -1118,7 +1114,6 @@ bool cBECharProfileDB::applyBoltRules(int id, int on)
 //100%
 INCLUDE_ASM("be/beintecon", cBECharProfileDB_reapplyBoltRules);
 #ifdef SKIP_ASM
-void* cBEBoltInterface_getBoltDB() __asm__("cBEBoltInterface_getBoltDB__FPv");
 
 
 
@@ -1138,7 +1133,7 @@ static inline tBEProfileBolt* getItem_001520E8(cBECharProfileDB* self, int id)
  */
 bool cBECharProfileDB::reapplyBoltRules(int* changed)
 {
-    cBEBoltDB* db = (cBEBoltDB*)cBEBoltInterface_getBoltDB();
+    cBEBoltDB* db = (cBEBoltDB*)cBEBoltInterface::getBoltDB();
     int n = db->getNumCharBolts(mCharacterID);
     tBEBoltDef* def = db->getCharBolts(mCharacterID);
     *changed = 0;
@@ -1161,7 +1156,6 @@ bool cBECharProfileDB::reapplyBoltRules(int* changed)
 //100%
 INCLUDE_ASM("be/beintecon", cBECharProfileDB_showDefaultBolts);
 #ifdef SKIP_ASM
-void* cBEBoltInterface_getBoltDB_noarg() __asm__("cBEBoltInterface_getBoltDB__FPv");
 
 
 
@@ -1185,7 +1179,7 @@ int cBECharProfileDB::showDefaultBolts()
 {
     int i = 0;
     int ok = 1;
-    cBEBoltDB* db = (cBEBoltDB*)cBEBoltInterface_getBoltDB_noarg();
+    cBEBoltDB* db = (cBEBoltDB*)cBEBoltInterface::getBoltDB();
     tBEBoltGroup* group = db->getCharGroups(mCharacterID);
     int n = db->getNumCharGroups(mCharacterID);
     for (; i < n; i++, group++)

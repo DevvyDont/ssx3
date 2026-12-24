@@ -6,27 +6,26 @@
 #include "be/beintnewrace.h"
 #include "fe/ovstaterewardslist.h"
 #include "ui/uithing.h"
+#include "be/be.h"
+#include "ui/uiscreen.h"
 
 //100%
 INCLUDE_ASM("fe/ovstaterewardslist", cOVStateRewardsList_onCreateScreen);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
-extern "C" void cUIScreen_playFrame(void* screen, int a1, int a2);
-extern "C" void cOVState_onCreateScreen(void* self);
 
 /**
  * Creates the overlay rewards-list screen "rewardslist", then runs cOVState_onCreateScreen().
  */
 void cOVStateRewardsList::onCreateScreen()
 {
-    void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("rewardslist"), 0);
-    mpScreen = (cUIScreen*)screen;
+    cUIEngine* engine = mpEngine;
+    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("rewardslist"), 0);
+    mpScreen = screen;
     if (screen != 0) {
-        cUIScreen_playFrame(screen, 0, 0);
+        screen->playFrame(0, 0);
     }
-    cOVState_onCreateScreen(this);
+    cOVState::onCreateScreen();
 }
 #endif
 
@@ -106,9 +105,6 @@ extern "C" tMapLocation getPeakMapLocation(int peak, int goalIndex, int kind)
 //100%
 INCLUDE_ASM("fe/ovstaterewardslist", cUITemplate_MAP_init);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void* cBENewRaceInterface_getLocation(void* iface);
 extern unsigned int cUITemplate_MAP_mMapStyle;
 extern int cUITemplate_MAP_mPeak;
@@ -123,7 +119,8 @@ extern int cUITemplate_MAP_mPeak;
 void cUITemplate_MAP::init()
 {
     if (cUITemplate_MAP_mMapStyle >= 2) {
-        cUITemplate_MAP_mPeak = ((const tBELocationDB*)cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cBE_getBE(), 0)))->segmentID;
+        cUITemplate_MAP_mPeak = ((const tBELocationDB*)cBENewRaceInterface_getLocation(
+                cBE::getBE()->getInterface(0)))->segmentID;
     }
 }
 #endif

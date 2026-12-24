@@ -7,6 +7,9 @@
 #include "be/beintcharacter.h"
 #include "be/beintnetwork.h"
 #include "be/beinterface.h"
+#include "be/be.h"
+#include "be/belibrary.h"
+#include "be/beprofilelib.h"
 #if !RETAIL_VTABLES
 // Host build: the game's tagged operator new (cMemMan_alloc) for the new-expressions below; the PS2 build calls the
 // constructors by their C names.
@@ -186,10 +189,6 @@ void cBENetworkInterface::getSyncData(int player, void* data) const
 //100%
 INCLUDE_ASM("be/beintnetwork", cBENetworkInterface_setSyncData);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void cBECharProfileDB_init(void* p, int i, int arg);
-extern "C" void cBEProfileLib_resetAllRelations(void* self);
 
 
 extern cBECharProfileDB cBELibrary_profileLib_E5C8[][10] __asm__("cBELibrary_profileLib");
@@ -212,20 +211,20 @@ void cBENetworkInterface::setSyncData(int player, void* data)
     cBENewRaceInterface_bIsBamLocation = in->a;
     cBENewRaceInterface_mNextLocation = in->b;
     cBELibrary_raceDB = in->hdr;
-    cBE_getInterface_Fv(cBE_getBE(), 0)->discard();
+    cBE::getBE()->getInterface(0)->discard();
     if (cBENetworkInterface_networkOpt.bIsHost == 0)
     {
         for (int i = 2; i < 6; i++)
             cBELibrary_playerDB[i] = in->chars[i];
     }
     cBELibrary_playerDB[player] = in->me;
-    cBE_getInterface_Fv(cBE_getBE(), 1)->discard();
+    cBE::getBE()->getInterface(1)->discard();
     signed char characterId = in->charID;
     if (cBENetworkInterface_networkOpt.bIsHost == 0)
         *(sNetPair_E2C8*)&cBERules_mRules.MyRules = in->pair;
     ((sNetTrip_E2C8*)&cBERules_mRules)[player] = (&in->t0)[player];
-    cBECharProfileDB_init(&cBELibrary_profileLib_E5C8[player][characterId], characterId, 1);
-    cBEProfileLib_resetAllRelations(cBELibrary_profileLib_E5C8[player]);
+    cBELibrary_profileLib_E5C8[player][characterId].init(characterId, 1);
+    ((cBEProfileLib*)cBELibrary_profileLib_E5C8[player])->resetAllRelations();
     for (int k = 0; k < 525; k++)
         ((sNetHW_E2C8*)((char*)cBELibrary_profileLib_E5C8 + 0x290 + (characterId * 0xF88 + player * 0x9B50)))[k] = in->blob[k];
     for (int k = 0; k < 26; k++)
@@ -233,7 +232,7 @@ void cBENetworkInterface::setSyncData(int player, void* data)
     *(sNetTag_E2C8*)(D_004A7887 + (characterId * 0xF88 + player * 0x9B50)) = in->tag;
     for (int k = 0; k < 85; k++)
         ((sNetKey_E2C8*)(D_004A7887 + 7 + (characterId * 0xF88 + player * 0x9B50)))[k] = in->keys[k];
-    cBE_getInterface_Fv(cBE_getBE(), 6)->discard();
+    cBE::getBE()->getInterface(6)->discard();
 }
 #endif
 
@@ -300,9 +299,6 @@ void cBENetworkInterface::preInitBE()
 INCLUDE_ASM("be/beintnetwork", cBENetworkInterface_postInitBE);
 #ifdef SKIP_ASM
 
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 // PORT: cBENetworkInterface_swapBraggingRecords is defined (void) in this unit but called with self here.
 void cBENetworkInterface_swapBraggingRecords_self(void* self) __asm__("cBENetworkInterface_swapBraggingRecords");
 
@@ -314,9 +310,9 @@ void cBENetworkInterface_swapBraggingRecords_self(void* self) __asm__("cBENetwor
  */
 void cBENetworkInterface::postInitBE()
 {
-    cBEInterface* statInterface = (cBEInterface*)cBE_getInterface_Fv(cBE_getBE(), 3);
+    cBEInterface* statInterface = (cBEInterface*)cBE::getBE()->getInterface(3);
     statInterface->discard();
-    cBEInterface* aggressionInterface = (cBEInterface*)cBE_getInterface_Fv(cBE_getBE(), 0xC);
+    cBEInterface* aggressionInterface = (cBEInterface*)cBE::getBE()->getInterface(0xC);
     aggressionInterface->discard();
     cBENetworkInterface_swapBraggingRecords_self(this);
 }
@@ -446,9 +442,9 @@ void cBENetworkInterface::restoreCharProfile(int idx)
     {
         cBELibrary_playerDB[i] = cBENetworkInterface_BackupPlayerDB[i];
     }
-    cBEInterface* playerInterface = (cBEInterface*)cBE_getInterface_Fv(cBE_getBE(), 1);
+    cBEInterface* playerInterface = (cBEInterface*)cBE::getBE()->getInterface(1);
     playerInterface->discard();
-    cBEInterface* grabTable = (cBEInterface*)cBE_getInterface_Fv(cBE_getBE(), 6);
+    cBEInterface* grabTable = (cBEInterface*)cBE::getBE()->getInterface(6);
     grabTable->discard();
 }
 #endif
@@ -506,7 +502,6 @@ void* cBECharacterInterface::getName(int rider)
 INCLUDE_ASM("be/beintnetwork", cBECharacterInterface_getShortName);
 #ifdef SKIP_ASM
 signed char cBELibrary_getCharacterID(int index);
-extern "C" signed char cBELibrary_getCheatCharacterID(int index);
 
 struct sNetEntry8_0014EE58
 {
@@ -529,7 +524,7 @@ extern tBECharacterDB cBELibrary_characterDB[];
 void* cBECharacterInterface::getShortName(int rider)
 {
     int characterId = cBELibrary_getCharacterID(rider);
-    int index = cBELibrary_getCheatCharacterID(rider);
+    int index = cBELibrary::getCheatCharacterID(rider);
     if (index >= 10 && index < 30) {
         return &D_0043FA38_0014EE58[index];
     }

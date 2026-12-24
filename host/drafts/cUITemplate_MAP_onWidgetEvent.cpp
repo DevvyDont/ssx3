@@ -1,3 +1,7 @@
+extern "C" void* cBE_getBE();
+extern "C" void* cUIScreen_getObjectByHashName(void* self, int hash);
+extern "C" void cUIState_hideObjSafe(void* self, char* name);
+extern "C" void cUIState_showObjSafe(void* self, char* name);
 #include "main/game.h"
 #include "pc_hook.h"
 // Declarations the unit gave this draft when it was scored (retyped or renamed since), bound by asm labels.

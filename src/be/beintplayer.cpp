@@ -17,6 +17,7 @@
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 #endif /* !RETAIL_VTABLES */
 #include "pc_hook.h"
+#include "be/be.h"
 extern int cBELibrary_raceDB[];
 
 
@@ -81,8 +82,6 @@ void* cBENewPlayerInterface::getThis()
 INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_submit);
 #ifdef SKIP_ASM
 extern "C" void* memcpy(void*, const void*, unsigned int);
-// PORT: cBENewPlayerInterface_ingameSubmit takes no arguments; this caller passes its own self through untouched in $a0.
-extern "C" void cBENewPlayerInterface_ingameSubmit_59B8(void* self) __asm__("cBENewPlayerInterface_ingameSubmit");
 
 /**
  * Commits the working player table cBENewPlayerInterface_tempPlayers to the library's cBELibrary_playerDB.
@@ -95,7 +94,7 @@ void cBENewPlayerInterface::submit()
     if (cBENewPlayerInterface_instance->bIsActive != 0) {
         memcpy(cBELibrary_playerDB, cBENewPlayerInterface_tempPlayers, sizeof(cBELibrary_playerDB));
     } else {
-        cBENewPlayerInterface_ingameSubmit_59B8(this);
+        ingameSubmit();
     }
 }
 #endif
@@ -239,7 +238,6 @@ INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_setFirstTimeOnTrack);
 int cBELibrary_getProfileIndex(int);
 int cBENewPlayerInterface_getPlayerID(int index);
 extern cBECharProfileDB cBELibrary_profileLib[][10];
-extern "C" void cBECharProfileDB_setLocationVisited(void* self, int bit, int on);
 
 
 /**
@@ -257,7 +255,7 @@ void cBENewPlayerInterface::setFirstTimeOnTrack(bool flag, int index, int bit)
     int profile = cBELibrary_getProfileIndex(index);
     int id = cBENewPlayerInterface_getPlayerID(index);
     int characterId = cBENewPlayerInterface_tempPlayers[id].cCharacterID;
-    cBECharProfileDB_setLocationVisited(&cBELibrary_profileLib[profile][characterId], bit, !flag);
+    cBELibrary_profileLib[profile][characterId].setLocationVisited(bit, !flag);
 }
 #endif
 
@@ -267,7 +265,6 @@ INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_hasVisitedPeakWC);
 int cBELibrary_getProfileIndex(int);
 int cBENewPlayerInterface_getPlayerID(int index);
 extern cBECharProfileDB cBELibrary_profileLib[][10];
-extern "C" int cBECharProfileDB_hasVisitedPeak(void* self, int kind);
 
 
 /**
@@ -285,7 +282,7 @@ int cBENewPlayerInterface::hasVisitedPeakWC(int index, int kind)
     int profile = cBELibrary_getProfileIndex(index);
     int id = cBENewPlayerInterface_getPlayerID(index);
     int charId = cBENewPlayerInterface_tempPlayers[id].cCharacterID;
-    return cBECharProfileDB_hasVisitedPeak(&cBELibrary_profileLib[profile][charId], kind);
+    return cBELibrary_profileLib[profile][charId].hasVisitedPeak(kind);
 }
 #endif
 
@@ -857,9 +854,6 @@ void cBENewPlayerInterface::setRiderName(int index, const char* name)
 //100%
 INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_getRiderName);
 #ifdef SKIP_ASM
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void* cBE_getBE();
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 int cBENewPlayerInterface_getPlayerID(int index);
 extern unsigned int cBEOptionInterface_mOption[];
@@ -884,7 +878,7 @@ extern char str_JUGADOR_pct_d[];
 // Returns the display name for player idx (network names in a net game, else a default "Player N").
 char* cBENewPlayerInterface::getRiderName(int idx)
 {
-    cBE_getInterface_Fv(SSXApp->BE, 7);
+    SSXApp->BE->getInterface(7);
     tBENetworkDB* net = &cBENetworkInterface_networkOpt;
     if (*(int*)net != 0 && idx < 2) {
         if (net->bIsHost != 0) {
@@ -897,7 +891,7 @@ char* cBENewPlayerInterface::getRiderName(int idx)
         return net->strMyName;
     }
     if (cBENewPlayerInterface_tempPlayers[cBENewPlayerInterface_getPlayerID(idx)].strUserName[0] == 0) {
-        cBE_getInterface_Fv(cBE_getBE(), 4);
+        cBE::getBE()->getInterface(4);
         switch ((int)((cBEOptionInterface_mOption[0] >> 22) & 7)) {
         case kOPTLANG_English:
             sprintf(cBENewPlayerInterface_tempPlayers[cBENewPlayerInterface_getPlayerID(idx)].strUserName, str_PLAYER_pct_d, idx + 1);

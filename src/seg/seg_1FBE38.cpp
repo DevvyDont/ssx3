@@ -48,6 +48,15 @@
 #include "object/floatingnode.h"
 #include "object/effectmodifier.h"
 #include "object/spring.h"
+#include "be/be.h"
+#include "be/beintecon.h"
+#include "be/beintmission.h"
+#include "camera/camera.h"
+#include "main/gamemode.h"
+#include "object/modifierblock.h"
+#include "object/multiparticle.h"
+#include "replay/replay.h"
+#include "visualfx/avalanche.h"
 #if !RETAIL_VTABLES
 // Host build: the node classes the make functions construct, and the game's tagged operator new (cMemMan_alloc).
 #include "object/flexbridgenode.h"
@@ -1667,7 +1676,6 @@ extern "C" t3Vector MakeMeshAnimFunc(int n, luno_cLunoCArg *params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", AddRollerFunc);
 #ifdef SKIP_ASM
-extern "C" void cMoveNode_addRoller_D250(void*, void*, tIntersectInfo*, tCollideInfo*) __asm__("cMoveNode_addRoller");
 extern t3Vector luno_gLunoNil_D250 __asm__("luno_gLunoNil");
 extern tAddRollerData sRollerDefaults __asm__("D_004FB628");
 extern int AddRollerFunc_initFlag;
@@ -1717,11 +1725,11 @@ extern "C" t3Vector AddRollerFunc(int n, luno_cLunoCArg *params) {
         else
             obj = instanceAtMemLoc(i);
     }
-    cInstanceNode *activeNode = obj->m_pActiveNode;
+    cMoveNode* activeNode = (cMoveNode*)obj->m_pActiveNode;
     if (activeNode) {
         if (activeNode->isMoveNode())
-            cMoveNode_addRoller_D250(activeNode, buf, cWScriptMan_TheWScriptMan->IntersectInfo,
-                                     cWScriptMan_TheWScriptMan->CollideInfo);
+            activeNode->addRoller(buf, cWScriptMan_TheWScriptMan->IntersectInfo,
+                                  cWScriptMan_TheWScriptMan->CollideInfo);
     }
     return luno_gLunoNil_D250;
 }
@@ -1898,7 +1906,6 @@ INCLUDE_ASM("seg/seg_1FBE38", AddRiderPositionFunc);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct V4_D758 { float x, y, z, w; V4_D758() {} V4_D758(float a, float b, float c, float d) : x(a), y(b), z(c), w(d) {} } __attribute__((aligned(16)));
-extern "C" void cMoveNode_addPosition_D758(void*, V4_D758*) __asm__("cMoveNode_addPosition");
 // Rider k as a cBeing (the null-checked upcast of SSXApp->Game->AI->Riders[k]).
 static inline cBeing *shape_D758(int k) {
     return SSXApp->Game->AI->Riders[k];
@@ -2034,7 +2041,7 @@ extern "C" t3Vector AddRiderPositionFunc(int n, luno_cLunoCArg *params) {
         else
             obj = instanceAtMemLoc(i);
     }
-    cInstanceNode *activeNode = obj->m_pActiveNode;
+    cMoveNode* activeNode = (cMoveNode*)obj->m_pActiveNode;
     if (activeNode) {
         if (activeNode->isMoveNode()) {
             int k = data->Being;
@@ -2043,7 +2050,7 @@ extern "C" t3Vector AddRiderPositionFunc(int n, luno_cLunoCArg *params) {
                 t4Matrix *riderTransform = shape_D758(data->Being)->getTransform();
                 vAddTo_D758(pos, mtxApply_D758(riderTransform, V4_D758(data->OffsetX, data->OffsetY, data->OffsetZ,
                         0.0f)));
-                cMoveNode_addPosition_D758(activeNode, &pos);
+                activeNode->addPosition((const t4Vector*)&pos);
             }
         }
     }
@@ -2060,7 +2067,6 @@ struct V4_D9F8 {
     float x, y, z, w;
     V4_D9F8(float a, float b, float c, float d) : x(a), y(b), z(c), w(d) {}
 } __attribute__((aligned(16)));
-extern "C" void cMoveNode_addParent_D9F8(void*, tInstanceRecord*, int, V4_D9F8*) __asm__("cMoveNode_addParent");
 static inline tInstanceRecord *refToPtr_D9F8(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_D9F8(unsigned i) { if (i == 0) return 0; return refToPtr_D9F8(i); }
 extern t3Vector luno_gLunoNil_D9F8 __asm__("luno_gLunoNil");
@@ -2162,11 +2168,11 @@ extern "C" t3Vector AddParentFunc(int n, luno_cLunoCArg *params) {
             parentInst = instanceAtMemLoc(parentRef);
         cInstanceNode *parentNode = parentInst ? parentInst->m_pActiveNode : 0;
         if (parentNode && !parentNode->isType(6)) {
-            cInstanceNode *activeNode = obj->m_pActiveNode;
+            cMoveNode* activeNode = (cMoveNode*)obj->m_pActiveNode;
             if (activeNode && activeNode->isMoveNode()) {
                 tInstanceRecord *parentRecord = parentNode->Instance;
                 V4_D9F8 offset(data->OffsetX, data->OffsetY, data->OffsetZ, 0.0f);
-                cMoveNode_addParent_D9F8(activeNode, parentRecord, data->Mesh, &offset);
+                activeNode->addParent(parentRecord, data->Mesh, (const t4Vector*)&offset);
             }
         }
     }
@@ -2183,7 +2189,6 @@ struct V4_DC60 {
     float x, y, z, w;
     V4_DC60(float a, float b, float c, float d) : x(a), y(b), z(c), w(d) {}
 } __attribute__((aligned(16)));
-extern "C" void cMoveNode_addParent_DC60(void*, tInstanceRecord*, int, V4_DC60*) __asm__("cMoveNode_addParent");
 static inline tInstanceRecord *refToPtr_DC60(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_DC60(unsigned i) { if (i == 0) return 0; return refToPtr_DC60(i); }
 extern t3Vector luno_gLunoNil_DC60 __asm__("luno_gLunoNil");
@@ -2286,11 +2291,11 @@ extern "C" t3Vector AddChildFunc(int n, luno_cLunoCArg *params) {
                 childInst = 0;
             else
                 childInst = instanceAtMemLoc(childRef);
-            cInstanceNode *childNode = childInst ? childInst->m_pActiveNode : 0;
+            cMoveNode* childNode = (cMoveNode*)(childInst ? childInst->m_pActiveNode : 0);
             if (childNode && childNode->isMoveNode()) {
                 tInstanceRecord *parentRecord = parentNode->Instance;
                 V4_DC60 offset(data->OffsetX, data->OffsetY, data->OffsetZ, 0.0f);
-                cMoveNode_addParent_DC60(childNode, parentRecord, data->Mesh, &offset);
+                childNode->addParent(parentRecord, data->Mesh, (const t4Vector*)&offset);
             }
         }
     }
@@ -2301,7 +2306,6 @@ extern "C" t3Vector AddChildFunc(int n, luno_cLunoCArg *params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", AddSplineFunc);
 #ifdef SKIP_ASM
-extern "C" void cMoveNode_addSpline1_DED0(void*, void*) __asm__("cMoveNode_addSpline1");
 static inline tInstanceRecord *refToPtr_DED0(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_DED0(unsigned i) { if (i == 0) return 0; return refToPtr_DED0(i); }
 extern t3Vector luno_gLunoNil_DED0 __asm__("luno_gLunoNil");
@@ -2368,10 +2372,10 @@ extern "C" t3Vector AddSplineFunc(int n, luno_cLunoCArg *params) {
         obj = inst;
     }
     if (~buf[1] != 0) {
-        cInstanceNode *activeNode = obj->m_pActiveNode;
+        cMoveNode* activeNode = (cMoveNode*)obj->m_pActiveNode;
         if (activeNode) {
             if (activeNode->isMoveNode())
-                cMoveNode_addSpline1_DED0(activeNode, buf);
+                activeNode->addSpline1((tAddSplineData*)buf);
         }
     }
     return luno_gLunoNil_DED0;
@@ -2381,7 +2385,6 @@ extern "C" t3Vector AddSplineFunc(int n, luno_cLunoCArg *params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", AddMultiSplineFunc);
 #ifdef SKIP_ASM
-extern "C" void cMoveNode_addSpline_E0C0(void*, void*) __asm__("cMoveNode_addSpline");
 static inline tInstanceRecord *refToPtr_E0C0(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_E0C0(unsigned i) { if (i == 0) return 0; return refToPtr_E0C0(i); }
 extern t3Vector luno_gLunoNil_E0C0 __asm__("luno_gLunoNil");
@@ -2449,10 +2452,10 @@ extern "C" t3Vector AddMultiSplineFunc(int n, luno_cLunoCArg *params) {
         obj = inst;
     }
     if (~buf[1] != 0) {
-        cInstanceNode *activeNode = obj->m_pActiveNode;
+        cMoveNode* activeNode = (cMoveNode*)obj->m_pActiveNode;
         if (activeNode) {
             if (activeNode->isMoveNode())
-                cMoveNode_addSpline_E0C0(activeNode, buf);
+                activeNode->addSpline((tAddMultiSplineData*)buf);
         }
     }
     return luno_gLunoNil_E0C0;
@@ -2462,7 +2465,6 @@ extern "C" t3Vector AddMultiSplineFunc(int n, luno_cLunoCArg *params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", AddUVScrollFunc);
 #ifdef SKIP_ASM
-extern "C" void cMoveNode_addUVScroll_E2C0(void*, void*) __asm__("cMoveNode_addUVScroll");
 extern t3Vector luno_gLunoNil_E2C0 __asm__("luno_gLunoNil");
 // World-script data that adds a UV-scroll modifier (On Tour tAddUVScrollData; same offsets): the block below fills it.
 struct tAddUVScrollData {
@@ -2560,10 +2562,10 @@ extern "C" t3Vector AddUVScrollFunc(int n, luno_cLunoCArg *params) {
         else
             obj = instanceAtMemLoc(i);
     }
-    cInstanceNode *activeNode = obj->m_pActiveNode;
+    cMoveNode* activeNode = (cMoveNode*)obj->m_pActiveNode;
     if (activeNode) {
         if (activeNode->isMoveNode())
-            cMoveNode_addUVScroll_E2C0(activeNode, buf);
+            activeNode->addUVScroll(*(const tAddUVScrollData*)buf);
     }
     return luno_gLunoNil_E2C0;
 }
@@ -2572,7 +2574,6 @@ extern "C" t3Vector AddUVScrollFunc(int n, luno_cLunoCArg *params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", AddTexFlipFunc);
 #ifdef SKIP_ASM
-extern "C" void cMoveNode_addTexFlip_E4A8(void*, void*) __asm__("cMoveNode_addTexFlip");
 extern t3Vector luno_gLunoNil_E4A8 __asm__("luno_gLunoNil");
 extern tAddTexFlipData sTexFlipDefaults __asm__("D_004FB818");
 extern int AddTexFlipFunc_initFlag;
@@ -2627,10 +2628,10 @@ extern "C" t3Vector AddTexFlipFunc(int n, luno_cLunoCArg *params) {
         else
             obj = instanceAtMemLoc(i);
     }
-    cInstanceNode *activeNode = obj->m_pActiveNode;
+    cMoveNode* activeNode = (cMoveNode*)obj->m_pActiveNode;
     if (activeNode) {
         if (activeNode->isMoveNode())
-            cMoveNode_addTexFlip_E4A8(activeNode, buf);
+            activeNode->addTexFlip(buf);
     }
     return luno_gLunoNil_E4A8;
 }
@@ -2639,7 +2640,6 @@ extern "C" t3Vector AddTexFlipFunc(int n, luno_cLunoCArg *params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", AddBoostFunc);
 #ifdef SKIP_ASM
-extern "C" void cMoveNode_addBoost_E668(void*, void*) __asm__("cMoveNode_addBoost");
 extern t3Vector luno_gLunoNil_E668 __asm__("luno_gLunoNil");
 extern tAddBoostData sAddBoostDefaults __asm__("D_004FB830");
 extern int AddBoostFunc_initFlag;
@@ -2701,10 +2701,10 @@ extern "C" t3Vector AddBoostFunc(int n, luno_cLunoCArg *params) {
         else
             obj = instanceAtMemLoc(i);
     }
-    cInstanceNode *activeNode = obj->m_pActiveNode;
+    cMoveNode* activeNode = (cMoveNode*)obj->m_pActiveNode;
     if (activeNode) {
         if (activeNode->isMoveNode())
-            cMoveNode_addBoost_E668(activeNode, buf);
+            activeNode->addBoost((tAddBoostData*)buf);
     }
     return luno_gLunoNil_E668;
 }
@@ -2720,7 +2720,6 @@ extern "C" void cParticleNode_cParticleNode1_E840(void*, int, void*, void*, int)
 void operator_delete(int*);
 extern char str_AddParticleData_E840[] __asm__("str_AddParticleData");
 extern char str_ParticleNode_E840[] __asm__("str_ParticleNode");
-extern "C" void cMoveNode_addParticle_E840(void*, void*) __asm__("cMoveNode_addParticle");
 static inline cAI *lvl_E840() { return SSXApp->Game->AI; }
 static inline int nearViewer_E840(const t4Vector &pos) {
     int notEdit = ScriptEngine->mPlayingNISList != 2;
@@ -2861,12 +2860,12 @@ extern "C" t3Vector AddParticleFunc(int n, luno_cLunoCArg *params) {
         }
         obj = inst;
     }
-    cInstanceNode *activeNode = obj->m_pActiveNode;
+    cMoveNode* activeNode = (cMoveNode*)obj->m_pActiveNode;
     if (activeNode) {
         if (activeNode->isMoveNode()) {
             t4Vector pos = activeNode->getRootTransform()->row[3];
             if (nearViewer_E840(pos)) {
-                cMoveNode_addParticle_E840(activeNode, buf);
+                activeNode->addParticle((tParticleData*)buf);
                 return luno_gLunoNil_E840;
             }
         }
@@ -2896,7 +2895,6 @@ struct V4_EE98 {
     float x, y, z, w;
     V4_EE98(float a, float b, float c, float d) : x(a), y(b), z(c), w(d) {}
 } __attribute__((aligned(16)));
-extern "C" void cMoveNode_addDynamicParticle_EE98(void*, void*, int, V4_EE98*) __asm__("cMoveNode_addDynamicParticle");
 void operator_delete(int*);
 extern char str_AddDynamicParticleData_EE98[] __asm__("str_AddDynamicParticleData");
 extern t3Vector luno_gLunoNil_EE98 __asm__("luno_gLunoNil");
@@ -3146,11 +3144,11 @@ extern "C" t3Vector AddDynamicParticleFunc(int n, luno_cLunoCArg *params) {
         else
             obj = instanceAtMemLoc(i);
     }
-    cInstanceNode *activeNode = obj->m_pActiveNode;
+    cMoveNode* activeNode = (cMoveNode*)obj->m_pActiveNode;
     if (activeNode && activeNode->isMoveNode()) {
         float one = 1.0f;
         V4_EE98 offset(data->OffsetX, data->OffsetY, data->OffsetZ, one);
-        cMoveNode_addDynamicParticle_EE98(activeNode, buf, data->Mesh, &offset);
+        activeNode->addDynamicParticle(buf, data->Mesh, (t4Vector*)&offset);
         return luno_gLunoNil_EE98;
     }
     operator_delete((int*)buf);
@@ -3161,7 +3159,6 @@ extern "C" t3Vector AddDynamicParticleFunc(int n, luno_cLunoCArg *params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", AddRailFunc);
 #ifdef SKIP_ASM
-extern "C" void cMoveNode_addRail_F1C8(void*, void*) __asm__("cMoveNode_addRail");
 extern t3Vector luno_gLunoNil_F1C8 __asm__("luno_gLunoNil");
 extern tAddRailData sRailDefaults __asm__("D_004FBA28");
 extern int AddRailFunc_initFlag;
@@ -3212,10 +3209,10 @@ extern "C" t3Vector AddRailFunc(int n, luno_cLunoCArg *params) {
         obj = inst;
     }
     if (~buf[1] != 0) {
-        cInstanceNode *activeNode = obj->m_pActiveNode;
+        cMoveNode* activeNode = (cMoveNode*)obj->m_pActiveNode;
         if (activeNode) {
             if (activeNode->isMoveNode())
-                cMoveNode_addRail_F1C8(activeNode, buf);
+                activeNode->addRail((tAddRailData*)buf);
         }
     }
     return luno_gLunoNil_F1C8;
@@ -3462,7 +3459,6 @@ extern "C" void MEM_copy(void*, void*, int);
 extern luno_cLunoVar luno_gLunoNil_F850 __asm__("luno_gLunoNil");
 
 extern int AIEventFunc_types_F850[] __asm__("AIEventFunc_types");
-extern "C" void cRider_flagEventWorld(cRider*, int, float);
 extern int D_004A563C_F850 __asm__("AIEventFunc_initFlag");
 extern tAIEventData sAIEventDefaults __asm__("D_004FBAE8");
 /**
@@ -3502,7 +3498,7 @@ extern "C" luno_cLunoVar AIEventFunc(int n, luno_cLunoCArg* params) {
         data->Being = cWScriptMan_TheWScriptMan->Being;
     cGame* game = SSXApp->Game;
     cAI* ai = game->AI;
-    cRider_flagEventWorld(ai->Riders[data->Being], data->EventId, data->Arg);
+    ai->Riders[data->Being]->flagEventWorld(data->EventId, data->Arg);
     return luno_gLunoNil_F850;
 }
 #endif
@@ -4457,7 +4453,6 @@ extern "C" void MEM_copy(void*, void*, int);
 extern luno_cLunoVar luno_gLunoNil_0E28 __asm__("luno_gLunoNil");
 
 extern int CollectPoolFunc_types_0E28[2] __asm__("CollectPoolFunc_types");
-extern "C" void cWScriptMan_collectPool(cWScriptMan*, unsigned, int);
 extern int D_004A56AC_0E28 __asm__("CollectPoolFunc_initFlag");
 extern tCollectPoolData sCollectPoolDefaults __asm__("D_004FBB68");
 /**
@@ -4492,7 +4487,7 @@ extern "C" luno_cLunoVar CollectPoolFunc(int n, luno_cLunoCArg* params) {
     }
     unsigned x = vp[0];
     if (x != kWScriptId_None)
-        cWScriptMan_collectPool(cWScriptMan_TheWScriptMan, x, vp[1]);
+        cWScriptMan_TheWScriptMan->collectPool(x, vp[1]);
     return luno_gLunoNil_0E28;
 }
 #endif
@@ -4555,7 +4550,6 @@ extern tCollectInstData sCollectInstDefaults __asm__("D_004FBB78");
 extern int D_56B0_0F50 __asm__("D_004A56B0");
 extern const int CollectInstFunc_types_0F50[] __asm__("CollectInstFunc_types");
 extern "C" void* MEM_copy_0F50(void*, void*, int) __asm__("MEM_copy");
-extern "C" void cWScriptMan_collectInst_0F50(cWScriptMan*, unsigned, unsigned*, int) __asm__("cWScriptMan_collectInst");
 /**
  * Script function (gLunoCFunctions[38]): registers up to 20 instances with a collection pool (cWScriptMan_collectInst).
  *
@@ -4631,7 +4625,7 @@ extern "C" t3Vector CollectInstFunc(int n, luno_cLunoCArg *params) {
         setArgField(&buf[idx], x, keywordType);
     }
     if (buf[0] != kWScriptId_None)
-        cWScriptMan_collectInst_0F50(cWScriptMan_TheWScriptMan, buf[0], buf + 1, 20);
+        cWScriptMan_TheWScriptMan->collectInst(buf[0], buf + 1, 20);
     return luno_gLunoNil_0F50;
 }
 #endif
@@ -4654,7 +4648,6 @@ CHECK_SIZE(tCollectData, 0xC);
 extern "C" void MEM_copy(void*, void*, int);
 int* luno_cLunoVar_castInt(void*) __asm__("luno_cLunoVar_castInt__FPv");
 extern int CollectFunc_types_1120[2] __asm__("CollectFunc_types");
-extern "C" int cWScriptMan_collect_1120(cWScriptMan*, int, unsigned, unsigned) __asm__("cWScriptMan_collect");
 extern int D_004A56B4_1120 __asm__("CollectFunc_initFlag");
 extern tCollectData sCollectDefaults __asm__("D_004FBBD0");
 static inline bool isIdle_1120(int slot) {
@@ -4707,14 +4700,14 @@ extern "C" void* CollectFunc(luno_cLunoVar* self, int n, luno_cLunoCArg* params)
                 vp[1] = cWScriptMan_TheWScriptMan->Inst->m_RID;
             unsigned instanceId = vp[1];
             unsigned itemId = vp[0];
-            cWScriptMan_collect_1120(cWScriptMan_TheWScriptMan, slot, itemId, instanceId);
+            cWScriptMan_TheWScriptMan->collect(slot, itemId, instanceId);
             self->Type = 1;
-            *luno_cLunoVar_castInt(self) = 1;
+            *(int*)self->castInt() = 1;
             return self;
         }
     }
     self->Type = 1;
-    *luno_cLunoVar_castInt(self) = 0;
+    *(int*)self->castInt() = 0;
     return self;
 }
 #endif
@@ -4739,7 +4732,6 @@ int* luno_cLunoVar_castInt(void*) __asm__("luno_cLunoVar_castInt__FPv");
 extern luno_cLunoVar luno_gLunoNil_12F0 __asm__("luno_gLunoNil");
 
 extern int MissionFunc_types_12F0[2] __asm__("MissionFunc_types");
-extern "C" int cWScriptMan_doMissionCmd_12F0(cWScriptMan*, unsigned, int, int) __asm__("cWScriptMan_doMissionCmd");
 extern int D_004A56B8_12F0 __asm__("MissionFunc_initFlag");
 extern tMissionData sMissionDefaults __asm__("D_004FBBE0");
 /**
@@ -4775,9 +4767,9 @@ extern "C" void* MissionFunc(luno_cLunoVar* self, int n, luno_cLunoCArg* params)
     }
     unsigned x = vp[0];
     if (x != kWScriptId_None) {
-        int cmdResult = cWScriptMan_doMissionCmd_12F0(cWScriptMan_TheWScriptMan, x, vp[1], -1);
+        int cmdResult = cWScriptMan_TheWScriptMan->doMissionCmd(x, vp[1], -1);
         self->Type = 1;
-        *luno_cLunoVar_castInt(self) = cmdResult;
+        *(int*)self->castInt() = cmdResult;
     } else {
         *(luno_cLunoVar*)self = luno_gLunoNil_12F0;
     }
@@ -4875,7 +4867,6 @@ extern "C" void MEM_copy(void*, void*, int);
 int* luno_cLunoVar_castInt(void*) __asm__("luno_cLunoVar_castInt__FPv");
 
 extern int CollectCountFunc_types_1560[2] __asm__("CollectCountFunc_types");
-extern "C" int cWScriptMan_collectCount(cWScriptMan*, unsigned);
 // The parameter block (On Tour tCollectCountData; same offsets) and its static defaults.
 struct tCollectCountData {
     unsigned int PoolId;            // 0x00 [O]
@@ -4919,12 +4910,12 @@ extern "C" void* CollectCountFunc(luno_cLunoVar* self, int n, luno_cLunoCArg* pa
     }
     unsigned x = vp[0];
     if (x != kWScriptId_None) {
-        int collected = cWScriptMan_collectCount(cWScriptMan_TheWScriptMan, x);
+        int collected = cWScriptMan_TheWScriptMan->collectCount(x);
         self->Type = 1;
-        *luno_cLunoVar_castInt(self) = collected;
+        *(int*)self->castInt() = collected;
     } else {
         self->Type = 1;
-        *luno_cLunoVar_castInt(self) = 0;
+        *(int*)self->castInt() = 0;
     }
     return self;
 }
@@ -4943,7 +4934,6 @@ static inline tInstanceRecord *look_1680(unsigned id) {
     return (tInstanceRecord*)(i << 2);
 }
 
-float *luno_cLunoVar_castFloat_1680(void*) __asm__("luno_cLunoVar_castFloat__FPv");
 // The parameter block (On Tour tAnimFrameData; same offsets) and its static defaults.
 struct tAnimFrameData {
     unsigned int InstId;            // 0x00 [O] tResourceID
@@ -4998,11 +4988,11 @@ extern "C" luno_cLunoVar* AnimFrameFunc(luno_cLunoVar *ret, int n, luno_cLunoCAr
         else
             animFrame = -1.0f;
         ret->Type = eLunoVar_Float;
-        *luno_cLunoVar_castFloat_1680(ret) = animFrame;
+        *(float*)ret->castFloat() = animFrame;
     } else {
         animFrame = -1.0f;
         ret->Type = eLunoVar_Float;
-        *luno_cLunoVar_castFloat_1680(ret) = animFrame;
+        *(float*)ret->castFloat() = animFrame;
     }
     return ret;
 }
@@ -5079,10 +5069,10 @@ extern "C" luno_cLunoVar* AnimDirFunc(luno_cLunoVar *ret, int n, luno_cLunoCArg 
         else
             animDir = 0;
         ret->Type = eLunoVar_Int;
-        *luno_cLunoVar_castInt(ret) = animDir;
+        *(int*)ret->castInt() = animDir;
     } else {
         ret->Type = eLunoVar_Int;
-        *luno_cLunoVar_castInt(ret) = 0;
+        *(int*)ret->castInt() = 0;
     }
     return ret;
 }
@@ -5166,10 +5156,10 @@ extern "C" luno_cLunoVar* FrameUpdateEventFunc(luno_cLunoVar *ret, int n, luno_c
         else
             eventHit = 0;
         ret->Type = eLunoVar_Int;
-        *luno_cLunoVar_castInt(ret) = eventHit;
+        *(int*)ret->castInt() = eventHit;
     } else {
         ret->Type = eLunoVar_Int;
-        *luno_cLunoVar_castInt(ret) = 0;
+        *(int*)ret->castInt() = 0;
     }
     return ret;
 }
@@ -5190,7 +5180,6 @@ extern tGotoTaskData sGotoTaskDefaults __asm__("GotoTaskFunc_init");
 extern int GotoTaskFunc_initFlag;
 extern int GotoTaskFunc_types_1B88[2] __asm__("GotoTaskFunc_types");
 extern "C" void MEM_copy(void*, void*, int);
-extern "C" void cWScriptMan_gotoTask(cWScriptMan*, int);
 int* luno_cLunoVar_castInt(void*) __asm__("luno_cLunoVar_castInt__FPv");
 
 
@@ -5224,9 +5213,9 @@ extern "C" void* GotoTaskFunc(luno_cLunoVar* self, int n, luno_cLunoCArg* params
         int k = curArg->Index;
         setArgField(&vp[k], curArg, GotoTaskFunc_types_1B88[k]);
     }
-    cWScriptMan_gotoTask(cWScriptMan_TheWScriptMan, vp[0]);
+    cWScriptMan_TheWScriptMan->gotoTask(vp[0]);
     self->Type = 1;
-    *luno_cLunoVar_castInt(self) = 0;
+    *(int*)self->castInt() = 0;
     return self;
 }
 #endif
@@ -5246,7 +5235,6 @@ extern tAdvanceToTaskData sAdvanceToTaskDefaults __asm__("AdvanceToTaskFunc_init
 extern int AdvanceToTaskFunc_initFlag;
 extern int AdvanceToTaskFunc_types_1C80[2] __asm__("AdvanceToTaskFunc_types");
 extern "C" void MEM_copy(void*, void*, int);
-extern "C" void cWScriptMan_advanceToTask(cWScriptMan*, int);
 int* luno_cLunoVar_castInt(void*) __asm__("luno_cLunoVar_castInt__FPv");
 
 
@@ -5280,9 +5268,9 @@ extern "C" void* AdvanceToTaskFunc(luno_cLunoVar* self, int n, luno_cLunoCArg* p
         int k = curArg->Index;
         setArgField(&vp[k], curArg, AdvanceToTaskFunc_types_1C80[k]);
     }
-    cWScriptMan_advanceToTask(cWScriptMan_TheWScriptMan, vp[0]);
+    cWScriptMan_TheWScriptMan->advanceToTask(vp[0]);
     self->Type = 1;
-    *luno_cLunoVar_castInt(self) = 0;
+    *(int*)self->castInt() = 0;
     return self;
 }
 #endif
@@ -5304,7 +5292,6 @@ extern int RiderInVolumeFunc_types[2];
 static inline tInstanceRecord *refToPtr_1D78(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_1D78(unsigned i) { if (i == 0) return 0; return refToPtr_1D78(i); }
 extern "C" void* MEM_copy_1D78(void*, void*, int) __asm__("MEM_copy");
-int* luno_cLunoVar_castInt_1D78(void*) __asm__("luno_cLunoVar_castInt__FPv");
 /**
  * Script function (gLunoCFunctions[65]): returns whether the script's rider has the world instance in its list of
  * visited ids.
@@ -5367,12 +5354,12 @@ extern "C" void* RiderInVolumeFunc(luno_cLunoVar* self, int n, luno_cLunoCArg *p
         cRider *rider = (cRider*)riderPart;
         if (rider->isIntersecting(obj)) {
             self->Type = found;
-            *luno_cLunoVar_castInt_1D78(self) = found;
+            *(int*)self->castInt() = found;
             goto done;
         }
     }
     self->Type = 1;
-    *luno_cLunoVar_castInt_1D78(self) = 0;
+    *(int*)self->castInt() = 0;
 done:
     return self;
 }
@@ -5437,7 +5424,6 @@ INCLUDE_ASM("seg/seg_1FBE38", SetGameModeFunc);
 extern int SetGameModeFunc_sectionModeTable_2048[] __asm__("SetGameModeFunc_sectionModeTable");
 extern "C" void cWScriptMan_failActiveLocalMission_2048(cWScriptMan*, int)
     __asm__("cWScriptMan_failActiveLocalMission");
-extern "C" void cSectionMan_eventbegin_2048(cSectionMan*, int) __asm__("cSectionMan_eventbegin");
 extern t3Vector luno_gLunoNil_2048 __asm__("luno_gLunoNil");
 // World-script data that sets a game mode (On Tour tSetGameModeData; same offsets): the block below fills it.
 struct tSetGameModeData {
@@ -5507,7 +5493,7 @@ extern "C" t3Vector SetGameModeFunc(int n, luno_cLunoCArg *params) {
         if (secondValue == 0) {
             if (mode != kSMMode_Freeride)
                 cWScriptMan_failActiveLocalMission_2048(cWScriptMan_TheWScriptMan, id);
-            cSectionMan_eventbegin_2048(w, mode);
+            w->eventbegin(mode);
         }
     }
     return luno_gLunoNil_2048;
@@ -5538,12 +5524,8 @@ extern int D_004A5730_2210 __asm__("SectionFunc_initFlag");
 extern const int SectionFunc_types_2210[] __asm__("SectionFunc_types");
 extern char* const SetGameModeFunc_sectionModeTable_2210[] __asm__("SetGameModeFunc_sectionModeTable");
 extern t3Vector luno_gLunoNil_2210 __asm__("luno_gLunoNil");
-extern "C" void* cBE_getBE_2210() __asm__("cBE_getBE");
-extern "C" cBEInterface* cBE_getInterface_2210(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" int cBENewRaceInterface_getLocationIDFromScript_2210(void* iface, int id) __asm__("cBENewRaceInterface_getLocationIDFromScript");
 extern "C" void cSectionMan_load_2210(void* self, int hash, char* name) __asm__("cSectionMan_load");
 extern "C" void cSectionMan_activate_2210(void* self, int hash, char* name) __asm__("cSectionMan_activate");
-extern "C" void cGame_setState_2210(void* self, int a, int b, int refresh) __asm__("cGame_setState");
 extern "C" void* cAudioInterface_bxAudio_2210() __asm__("cAudioInterface_bxAudio");
 extern "C" void cSSXAudio_BeginScriptedDJLine_2210(void* self) __asm__("cSSXAudio_BeginScriptedDJLine");
 
@@ -5601,12 +5583,12 @@ extern "C" t3Vector SectionFunc(int n, luno_cLunoCArg* params)
         int action = vp[1];
         int id = vp[0];
         char* name = 0;
-        void* iface = cBE_getInterface_2210(cBE_getBE_2210(), 0);
+        cBENewRaceInterface* iface = (cBENewRaceInterface*)cBE::getBE()->getInterface(0);
         cSectionMan* ui = SSXApp->Game->SectionMan;
         if ((unsigned int)sel < 8) {
             name = SetGameModeFunc_sectionModeTable_2210[sel];
         }
-        int hash = cBENewRaceInterface_getLocationIDFromScript_2210(iface, id);
+        int hash = iface->getLocationIDFromScript(id);
         if (PC_HOOK_HANDLED(freeroam_section, cur, action, hash)) // PC: per-rider locations (pc/net/freeride.cpp)
             return luno_gLunoNil_2210;
         switch ((unsigned int)action) {
@@ -5619,11 +5601,11 @@ extern "C" t3Vector SectionFunc(int n, luno_cLunoCArg* params)
             cSectionMan_activate_2210(ui, hash, name);
             break;
         case kSectionCmd_UserSelectDJ:
-            cGame_setState_2210(SSXApp->Game, kGFSM_UserSelect, 2, 0);
+            SSXApp->Game->setState(kGFSM_UserSelect, 2, 0);
             cSSXAudio_BeginScriptedDJLine_2210(cAudioInterface_bxAudio_2210());
             break;
         case kSectionCmd_UserSelect:
-            cGame_setState_2210(SSXApp->Game, kGFSM_UserSelect, 0, 0);
+            SSXApp->Game->setState(kGFSM_UserSelect, 0, 0);
             break;
         case kSectionCmd_SkySwap:
             ui->m_bTriggerSkySwap = 1;
@@ -5654,8 +5636,6 @@ extern tRemoveModifierData sRemoveModifierDefaults __asm__("D_004FBC30");
 extern int D_5734_2490 __asm__("D_004A5734");
 extern int D_3CC8_2490 __asm__("D_004A3CC8");
 extern "C" void* MEM_copy_2490(void*, void*, int) __asm__("MEM_copy");
-extern "C" void tModifierBlock_fadeEffectModifier_2490(tModifierBlock*) __asm__("tModifierBlock_fadeEffectModifier");
-extern "C" void tModifierBlock_remHaloModifier_2490(tModifierBlock*) __asm__("tModifierBlock_remHaloModifier");
 /**
  * Script function (gLunoCFunctions[69]): removes a modifier (effect fade or halo) from a moving world instance.
  *
@@ -5716,13 +5696,13 @@ extern "C" t3Vector RemoveModifierFunc(int n, luno_cLunoCArg *params) {
                 case kRemoveModifier_Effect: {
                     tModifierBlock *modBlock = moveNode->ModifierBlock;
                     if (modBlock)
-                        tModifierBlock_fadeEffectModifier_2490(modBlock);
+                        modBlock->fadeEffectModifier();
                     break;
                 }
                 case kRemoveModifier_Halo: {
                     tModifierBlock *modBlock = moveNode->ModifierBlock;
                     if (modBlock)
-                        tModifierBlock_remHaloModifier_2490(modBlock);
+                        modBlock->remHaloModifier();
                     break;
                 }
                 }
@@ -6007,7 +5987,6 @@ extern "C" void MEM_copy(void*, void*, int);
 extern luno_cLunoVar luno_gLunoNil_2AC0 __asm__("luno_gLunoNil");
 
 extern int ProcessFunc_types_2AC0[2] __asm__("ProcessFunc_types");
-extern "C" void cWScriptMan_doProcessCmd(cWScriptMan*, int, int);
 extern int D_004A5774_2AC0 __asm__("ProcessFunc_initFlag");
 extern tProcessData sProcessDefaults __asm__("D_004FBC40");
 /**
@@ -6041,7 +6020,7 @@ extern "C" luno_cLunoVar ProcessFunc(int n, luno_cLunoCArg* params) {
         int k = curArg->Index;
         setArgField(&vp[k], curArg, ProcessFunc_types_2AC0[k]);
     }
-    cWScriptMan_doProcessCmd(cWScriptMan_TheWScriptMan, vp[0], vp[1]);
+    cWScriptMan_TheWScriptMan->doProcessCmd(vp[0], vp[1]);
     return luno_gLunoNil_2AC0;
 }
 #endif
@@ -6105,7 +6084,6 @@ extern "C" void MEM_copy(void*, void*, int);
 extern luno_cLunoVar luno_gLunoNil_2CE8 __asm__("luno_gLunoNil");
 
 extern int EndProcessFunc_types_2CE8[2] __asm__("EndProcessFunc_types");
-extern "C" void cWScriptMan_doProcessCmd(cWScriptMan*, int, int);
 // The parameter block (On Tour tEndProcessData; same offsets) and its static defaults.
 struct tEndProcessData {
     unsigned int ProcessId;         // 0x00 [O]
@@ -6145,7 +6123,7 @@ extern "C" luno_cLunoVar EndProcessFunc(int n, luno_cLunoCArg* params) {
         int k = curArg->Index;
         setArgField(&vp[k], curArg, EndProcessFunc_types_2CE8[k]);
     }
-    cWScriptMan_doProcessCmd(cWScriptMan_TheWScriptMan, vp[0], 0);
+    cWScriptMan_TheWScriptMan->doProcessCmd(vp[0], 0);
     return luno_gLunoNil_2CE8;
 }
 #endif
@@ -6157,7 +6135,6 @@ extern "C" void MEM_copy(void*, void*, int);
 extern luno_cLunoVar luno_gLunoNil_2DF0 __asm__("luno_gLunoNil");
 
 extern int EndTaskFunc_types_2DF0[2] __asm__("EndTaskFunc_types");
-extern "C" void cWScriptMan_doProcessCmd(cWScriptMan*, int, int);
 // The parameter block (On Tour tEndTaskData; same offsets) and its static defaults.
 struct tEndTaskData {
     unsigned int ProcessId;         // 0x00 [O]
@@ -6197,7 +6174,7 @@ extern "C" luno_cLunoVar EndTaskFunc(int n, luno_cLunoCArg* params) {
         int k = curArg->Index;
         setArgField(&vp[k], curArg, EndTaskFunc_types_2DF0[k]);
     }
-    cWScriptMan_doProcessCmd(cWScriptMan_TheWScriptMan, vp[0], 2);
+    cWScriptMan_TheWScriptMan->doProcessCmd(vp[0], 2);
     return luno_gLunoNil_2DF0;
 }
 #endif
@@ -6219,7 +6196,6 @@ CHECK_OFFSET(tRiderActionData, null, 0x04);
 CHECK_SIZE(tRiderActionData, 0x8);
 extern tRiderActionData sRiderActionDefaults __asm__("RiderActionFunc_init");
 extern int RiderActionFunc_initFlag;
-extern "C" int cRider_getMissionInt_2EF8(cRider*, int) __asm__("cRider_getMissionInt");
 /**
  * Script function (gLunoCFunctions[50]): answers a rider-action question about the script's rider
  * (cRider_getMissionInt).
@@ -6263,29 +6239,29 @@ extern "C" void* RiderActionFunc(luno_cLunoVar* self, int n, luno_cLunoCArg* par
     cRider* rider = (cRider*)riderIface;
     int res;
     switch (vp[0]) {
-    case kRiderQuery_Wipeout: res = cRider_getMissionInt_2EF8(rider, kMQ_Wipeout); break;
-    case kRiderQuery_Reset: res = cRider_getMissionInt_2EF8(rider, kMQ_Reset); break;
-    case kRiderQuery_Air: res = cRider_getMissionInt_2EF8(rider, kMQ_Air); break;
-    case kRiderQuery_Ground: res = cRider_getMissionInt_2EF8(rider, kMQ_Ground); break;
-    case kRiderQuery_Railslide: res = cRider_getMissionInt_2EF8(rider, kMQ_Railslide); break;
-    case kRiderQuery_GrabHeld: res = cRider_getMissionInt_2EF8(rider, kMQ_GrabHeld); break;
-    case kRiderQuery_TweakHeld: res = cRider_getMissionInt_2EF8(rider, kMQ_TweakHeld); break;
-    case kRiderQuery_UberHeld: res = cRider_getMissionInt_2EF8(rider, kMQ_UberHeld); break;
-    case kRiderQuery_TotalPoints: res = cRider_getMissionInt_2EF8(rider, kMQ_TotalPoints); break;
-    case kRiderQuery_NosePress: res = cRider_getMissionInt_2EF8(rider, kMQ_NosePress); break;
-    case kRiderQuery_TailPress: res = cRider_getMissionInt_2EF8(rider, kMQ_TailPress); break;
-    case kRiderQuery_Boosting: res = cRider_getMissionInt_2EF8(rider, kMQ_Boosting); break;
-    case kRiderQuery_Stall: res = cRider_getMissionInt_2EF8(rider, kMQ_Stall); break;
-    case kRiderQuery_OffAxis: res = cRider_getMissionInt_2EF8(rider, kMQ_OffAxis); break;
-    case kRiderQuery_Inverted: res = cRider_getMissionInt_2EF8(rider, kMQ_Inverted); break;
-    case kRiderQuery_NumPerfectLanding: res = cRider_getMissionInt_2EF8(rider, kMQ_NumPerfectLanding); break;
-    case kRiderQuery_NumLastSecondLanding: res = cRider_getMissionInt_2EF8(rider, kMQ_NumLastSecondLanding); break;
-    case kRiderQuery_TotalStylePoints: res = cRider_getMissionInt_2EF8(rider, kMQ_TotalStylePoints); break;
-    case kRiderQuery_Punching: res = cRider_getMissionInt_2EF8(rider, kMQ_Punching); break;
+    case kRiderQuery_Wipeout: res = rider->getMissionInt(kMQ_Wipeout); break;
+    case kRiderQuery_Reset: res = rider->getMissionInt(kMQ_Reset); break;
+    case kRiderQuery_Air: res = rider->getMissionInt(kMQ_Air); break;
+    case kRiderQuery_Ground: res = rider->getMissionInt(kMQ_Ground); break;
+    case kRiderQuery_Railslide: res = rider->getMissionInt(kMQ_Railslide); break;
+    case kRiderQuery_GrabHeld: res = rider->getMissionInt(kMQ_GrabHeld); break;
+    case kRiderQuery_TweakHeld: res = rider->getMissionInt(kMQ_TweakHeld); break;
+    case kRiderQuery_UberHeld: res = rider->getMissionInt(kMQ_UberHeld); break;
+    case kRiderQuery_TotalPoints: res = rider->getMissionInt(kMQ_TotalPoints); break;
+    case kRiderQuery_NosePress: res = rider->getMissionInt(kMQ_NosePress); break;
+    case kRiderQuery_TailPress: res = rider->getMissionInt(kMQ_TailPress); break;
+    case kRiderQuery_Boosting: res = rider->getMissionInt(kMQ_Boosting); break;
+    case kRiderQuery_Stall: res = rider->getMissionInt(kMQ_Stall); break;
+    case kRiderQuery_OffAxis: res = rider->getMissionInt(kMQ_OffAxis); break;
+    case kRiderQuery_Inverted: res = rider->getMissionInt(kMQ_Inverted); break;
+    case kRiderQuery_NumPerfectLanding: res = rider->getMissionInt(kMQ_NumPerfectLanding); break;
+    case kRiderQuery_NumLastSecondLanding: res = rider->getMissionInt(kMQ_NumLastSecondLanding); break;
+    case kRiderQuery_TotalStylePoints: res = rider->getMissionInt(kMQ_TotalStylePoints); break;
+    case kRiderQuery_Punching: res = rider->getMissionInt(kMQ_Punching); break;
     default: res = 0; break;
     }
     self->Type = 1;
-    *luno_cLunoVar_castInt(self) = res;
+    *(int*)self->castInt() = res;
     return self;
 }
 #endif
@@ -6357,10 +6333,10 @@ extern "C" luno_cLunoVar* HasActiveObjectFunc(luno_cLunoVar *ret, int n, luno_cL
     tInstanceRecord *obj = look_3130(buf[0]);
     if (obj && obj->m_pActiveNode) {
         ret->Type = eLunoVar_Int;
-        *luno_cLunoVar_castInt(ret) = 1;
+        *(int*)ret->castInt() = 1;
     } else {
         ret->Type = eLunoVar_Int;
-        *luno_cLunoVar_castInt(ret) = 0;
+        *(int*)ret->castInt() = 0;
     }
     return ret;
 }
@@ -6448,8 +6424,6 @@ extern "C" cLunoValue* CurrentInstanceFunc(cLunoValue* ret) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", CurrentTaskFunc);
 #ifdef SKIP_ASM
-int* luno_cLunoVar_castIndex_3490(void*) __asm__("luno_cLunoVar_castIndex__FPv");
-extern "C" unsigned cWScriptProcess_getRunningTaskId_3490(cWScriptProcess*) __asm__("cWScriptProcess_getRunningTaskId");
 /**
  * Script function (gLunoCFunctions[62]): returns the id of the running task of the current script process.
  *
@@ -6463,11 +6437,11 @@ extern "C" void* CurrentTaskFunc(luno_cLunoVar* self) {
     cWScriptProcess *curProcess = cWScriptMan_TheWScriptMan->CurrentProcess;
     unsigned taskId;
     if (curProcess)
-        taskId = cWScriptProcess_getRunningTaskId_3490(curProcess);
+        taskId = curProcess->getRunningTaskId();
     else
         taskId = 0xFFFFFFFF;
     self->Type = 3;
-    *luno_cLunoVar_castIndex_3490(self) = taskId;
+    *(int*)self->castIndex() = taskId;
     return self;
 }
 #endif
@@ -6476,7 +6450,6 @@ extern "C" void* CurrentTaskFunc(luno_cLunoVar* self) {
 INCLUDE_ASM("seg/seg_1FBE38", CurrentRailFunc);
 #ifdef SKIP_ASM
 int* luno_cLunoVar_castInt(void*) __asm__("luno_cLunoVar_castInt__FPv");
-extern "C" int cRider_getMissionInt_34F8(cRider*, int) __asm__("cRider_getMissionInt");
 /**
  * Script function (gLunoCFunctions[63]): returns the rail the script's rider is grinding.
  *
@@ -6493,12 +6466,12 @@ extern "C" void* CurrentRailFunc(luno_cLunoVar* self) {
     cBeing *riderIface = riderEntry;
     cRider *rider = (cRider*)riderIface;
     unsigned splineId;
-    if (cRider_getMissionInt_34F8(rider, 4))
+    if (rider->getMissionInt(4))
         splineId = rider->mRiderHandler->SplineID.m_uiRID;
     else
         splineId = 0xFFFFFFFF;
     self->Type = 1;
-    *luno_cLunoVar_castInt(self) = splineId;
+    *(int*)self->castInt() = splineId;
     return self;
 }
 #endif
@@ -6576,7 +6549,6 @@ extern tCurrentTrickData sCurrentTrickDefaults __asm__("CurrentTrickFunc_init");
 extern int CurrentTrickFunc_initFlag;
 extern int CurrentTrickFunc_types_36B0[2] __asm__("CurrentTrickFunc_types");
 extern "C" void MEM_copy(void*, void*, int);
-extern "C" int cWScriptMan_getCurrentTrick(cWScriptMan*, int, int);
 int* luno_cLunoVar_castInt(void*) __asm__("luno_cLunoVar_castInt__FPv");
 
 
@@ -6610,9 +6582,9 @@ extern "C" void* CurrentTrickFunc(luno_cLunoVar* self, int n, luno_cLunoCArg* pa
         int k = curArg->Index;
         setArgField(&vp[k], curArg, CurrentTrickFunc_types_36B0[k]);
     }
-    int trickField = cWScriptMan_getCurrentTrick(cWScriptMan_TheWScriptMan, cWScriptMan_TheWScriptMan->Being, vp[0]);
+    int trickField = cWScriptMan_TheWScriptMan->getCurrentTrick(cWScriptMan_TheWScriptMan->Being, vp[0]);
     self->Type = 1;
-    *luno_cLunoVar_castInt(self) = trickField;
+    *(int*)self->castInt() = trickField;
     return self;
 }
 #endif
@@ -6634,7 +6606,6 @@ CHECK_SIZE(tRiderMetricData, 0x8);
 extern tRiderMetricData sRiderMetricDefaults __asm__("RiderMetricFunc_init");
 extern int RiderMetricFunc_initFlag;
 extern int RiderMetricFunc_types_37B0[2] __asm__("RiderMetricFunc_types");
-extern "C" int cRider_getMissionInt_37B0(cRider* rider, int which) __asm__("cRider_getMissionInt");
 
 
 /**
@@ -6681,29 +6652,29 @@ extern "C" void* RiderMetricFunc(luno_cLunoVar* self, int n, luno_cLunoCArg* par
     cRider* rider = (cRider*)riderPart;
     int res;
     switch (vp[0]) {
-    case kRiderQuery_Wipeout: res = cRider_getMissionInt_37B0(rider, kMQ_Wipeout); break;
-    case kRiderQuery_Reset: res = cRider_getMissionInt_37B0(rider, kMQ_Reset); break;
-    case kRiderQuery_Air: res = cRider_getMissionInt_37B0(rider, kMQ_Air); break;
-    case kRiderQuery_Ground: res = cRider_getMissionInt_37B0(rider, kMQ_Ground); break;
-    case kRiderQuery_Railslide: res = cRider_getMissionInt_37B0(rider, kMQ_Railslide); break;
-    case kRiderQuery_GrabHeld: res = cRider_getMissionInt_37B0(rider, kMQ_GrabHeld); break;
-    case kRiderQuery_TweakHeld: res = cRider_getMissionInt_37B0(rider, kMQ_TweakHeld); break;
-    case kRiderQuery_UberHeld: res = cRider_getMissionInt_37B0(rider, kMQ_UberHeld); break;
-    case kRiderQuery_TotalPoints: res = cRider_getMissionInt_37B0(rider, kMQ_TotalPoints); break;
-    case kRiderQuery_NosePress: res = cRider_getMissionInt_37B0(rider, kMQ_NosePress); break;
-    case kRiderQuery_TailPress: res = cRider_getMissionInt_37B0(rider, kMQ_TailPress); break;
-    case kRiderQuery_Boosting: res = cRider_getMissionInt_37B0(rider, kMQ_Boosting); break;
-    case kRiderQuery_Stall: res = cRider_getMissionInt_37B0(rider, kMQ_Stall); break;
-    case kRiderQuery_OffAxis: res = cRider_getMissionInt_37B0(rider, kMQ_OffAxis); break;
-    case kRiderQuery_Inverted: res = cRider_getMissionInt_37B0(rider, kMQ_Inverted); break;
-    case kRiderQuery_NumPerfectLanding: res = cRider_getMissionInt_37B0(rider, kMQ_NumPerfectLanding); break;
-    case kRiderQuery_NumLastSecondLanding: res = cRider_getMissionInt_37B0(rider, kMQ_NumLastSecondLanding); break;
-    case kRiderQuery_TotalStylePoints: res = cRider_getMissionInt_37B0(rider, kMQ_TotalStylePoints); break;
-    case kRiderQuery_Punching: res = cRider_getMissionInt_37B0(rider, kMQ_Punching); break;
+    case kRiderQuery_Wipeout: res = rider->getMissionInt(kMQ_Wipeout); break;
+    case kRiderQuery_Reset: res = rider->getMissionInt(kMQ_Reset); break;
+    case kRiderQuery_Air: res = rider->getMissionInt(kMQ_Air); break;
+    case kRiderQuery_Ground: res = rider->getMissionInt(kMQ_Ground); break;
+    case kRiderQuery_Railslide: res = rider->getMissionInt(kMQ_Railslide); break;
+    case kRiderQuery_GrabHeld: res = rider->getMissionInt(kMQ_GrabHeld); break;
+    case kRiderQuery_TweakHeld: res = rider->getMissionInt(kMQ_TweakHeld); break;
+    case kRiderQuery_UberHeld: res = rider->getMissionInt(kMQ_UberHeld); break;
+    case kRiderQuery_TotalPoints: res = rider->getMissionInt(kMQ_TotalPoints); break;
+    case kRiderQuery_NosePress: res = rider->getMissionInt(kMQ_NosePress); break;
+    case kRiderQuery_TailPress: res = rider->getMissionInt(kMQ_TailPress); break;
+    case kRiderQuery_Boosting: res = rider->getMissionInt(kMQ_Boosting); break;
+    case kRiderQuery_Stall: res = rider->getMissionInt(kMQ_Stall); break;
+    case kRiderQuery_OffAxis: res = rider->getMissionInt(kMQ_OffAxis); break;
+    case kRiderQuery_Inverted: res = rider->getMissionInt(kMQ_Inverted); break;
+    case kRiderQuery_NumPerfectLanding: res = rider->getMissionInt(kMQ_NumPerfectLanding); break;
+    case kRiderQuery_NumLastSecondLanding: res = rider->getMissionInt(kMQ_NumLastSecondLanding); break;
+    case kRiderQuery_TotalStylePoints: res = rider->getMissionInt(kMQ_TotalStylePoints); break;
+    case kRiderQuery_Punching: res = rider->getMissionInt(kMQ_Punching); break;
     default: res = 0; break;
     }
     self->Type = 1;
-    *luno_cLunoVar_castInt(self) = res;
+    *(int*)self->castInt() = res;
     return self;
 }
 #endif
@@ -6992,10 +6963,10 @@ static inline bool isIdle_3EC8(int slot) {
 extern "C" void* RiderIsHumanFunc(luno_cLunoVar* self) {
     if (isIdle_3EC8(cWScriptMan_TheWScriptMan->Being)) {
         ((luno_cLunoVar*)self)->Type = 1;
-        *luno_cLunoVar_castInt(self) = 1;
+        *(int*)self->castInt() = 1;
     } else {
         ((luno_cLunoVar*)self)->Type = 1;
-        *luno_cLunoVar_castInt(self) = 0;
+        *(int*)self->castInt() = 0;
     }
     return self;
 }
@@ -7239,7 +7210,6 @@ extern int UpdateDisplayHeightFunc_types[2];
 // out-of-line copy). Calling it at each use gives the shared copy of the pointer the target keeps (lw; move) instead of
 // one cached local.
 static inline cWScriptMan *curProcess_4320() { return cWScriptMan_TheWScriptMan; }
-void cWScriptMan_updateMissionHeight(void*, int, void*) __asm__("cWScriptMan_updateMissionHeight__FPviT0");
 /**
  * Script function (gLunoCFunctions[81]): shows the mission height display for the script's rider above a world
  * instance.
@@ -7294,7 +7264,7 @@ extern "C" cLunoValue UpdateDisplayHeightFunc(int n, luno_cLunoCArg* params) {
         obj = inst;
     }
     if (obj)
-        cWScriptMan_updateMissionHeight(curProcess_4320(), gv, obj);
+        curProcess_4320()->updateMissionHeight(gv, obj);
     return luno_gLunoNil;
 }
 #endif
@@ -7306,7 +7276,6 @@ extern "C" void MEM_copy(void*, void*, int);
 extern luno_cLunoVar luno_gLunoNil_44A8 __asm__("luno_gLunoNil");
 
 extern int PassthroughGateFunc_types_44A8[2] __asm__("PassthroughGateFunc_types");
-extern "C" void cGameModeMan_riderGateHit(cGameModeMan*, int, int);
 // The parameter block (On Tour tPassthroughGateData; same offsets) and its static defaults.
 struct tPassthroughGateData {
     int GateId;                     // 0x00 [O]
@@ -7348,7 +7317,7 @@ extern "C" luno_cLunoVar PassthroughGateFunc(int n, luno_cLunoCArg* params) {
         setArgField(&vp[k], curArg, PassthroughGateFunc_types_44A8[k]);
     }
     int beingIndex = cWScriptMan_TheWScriptMan->Being;
-    cGameModeMan_riderGateHit(SSXApp->GameModeMan, beingIndex, vp[0]);
+    SSXApp->GameModeMan->riderGateHit(beingIndex, vp[0]);
     return luno_gLunoNil_44A8;
 }
 #endif
@@ -7403,8 +7372,6 @@ extern tUpdateDisplayTrickData sDisplayTrickDefaults __asm__("D_004FBCC8");
 extern int D_580C_45B8 __asm__("D_004A580C");
 extern const int UpdateDisplayTrickFunc_types_45B8[] __asm__("UpdateDisplayTrickFunc_types");
 extern "C" void* MEM_copy_45B8(void*, void*, int) __asm__("MEM_copy");
-extern "C" void cWScriptMan_updateMissionTrick_45B8(cWScriptMan*,
-        tTrickNameDef*) __asm__("cWScriptMan_updateMissionTrick");
 /**
  * Script function (gLunoCFunctions[83]): shows the mission trick display for a trick built from script arguments.
  *
@@ -7471,7 +7438,7 @@ extern "C" t3Vector UpdateDisplayTrickFunc(int n, luno_cLunoCArg *params) {
     trick.land = buf->Land;
     trick.press = buf->Press;
     trick.monster = 0;
-    cWScriptMan_updateMissionTrick_45B8(cWScriptMan_TheWScriptMan, &trick);
+    cWScriptMan_TheWScriptMan->updateMissionTrick(&trick);
     return luno_gLunoNil_45B8;
 }
 #endif
@@ -7479,7 +7446,6 @@ extern "C" t3Vector UpdateDisplayTrickFunc(int n, luno_cLunoCArg *params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", AddFadeFunc);
 #ifdef SKIP_ASM
-float cMoveNode_addFade(void*, void*) __asm__("cMoveNode_addFade__FPvT0");
 extern t3Vector luno_gLunoNil_4980 __asm__("luno_gLunoNil");
 extern tAddFadeData sFadeDefaults __asm__("D_004FBD10");
 extern int AddFadeFunc_initFlag;
@@ -7531,11 +7497,11 @@ extern "C" t3Vector AddFadeFunc(int n, luno_cLunoCArg *params) {
         else
             obj = instanceAtMemLoc(i);
     }
-    cInstanceNode *activeNode = obj->m_pActiveNode;
+    cMoveNode* activeNode = (cMoveNode*)obj->m_pActiveNode;
     if (activeNode == 0)
         return luno_gLunoNil_4980;
     if (activeNode->isMoveNode())
-        cMoveNode_addFade(activeNode, buf);
+        activeNode->addFade(buf);
     return luno_gLunoNil_4980;
 }
 #endif
@@ -7547,7 +7513,6 @@ extern "C" void MEM_copy(void*, void*, int);
 extern luno_cLunoVar luno_gLunoNil_4B38 __asm__("luno_gLunoNil");
 
 extern int ReplayFunc_types_4B38[2] __asm__("ReplayFunc_types");
-extern "C" void cReplay_eventWScript(cReplay*, int, int);
 // The parameter block (On Tour tReplayData; same offsets) and its static defaults.
 struct tReplayData {
     int Cmd;                        // 0x00 [O]
@@ -7587,7 +7552,7 @@ extern "C" luno_cLunoVar ReplayFunc(int n, luno_cLunoCArg* params) {
         int k = curArg->Index;
         setArgField(&vp[k], curArg, ReplayFunc_types_4B38[k]);
     }
-    cReplay_eventWScript(SSXApp->Game->Replay, cWScriptMan_TheWScriptMan->Being, vp[0]);
+    SSXApp->Game->Replay->eventWScript(cWScriptMan_TheWScriptMan->Being, vp[0]);
     return luno_gLunoNil_4B38;
 }
 #endif
@@ -7674,7 +7639,6 @@ extern "C" void* RiderHeightFunc(luno_cLunoVar* self, int n, luno_cLunoCArg *par
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", AddDebounceFunc);
 #ifdef SKIP_ASM
-extern "C" void cMoveNode_addDebounce_4E38(void*, void*) __asm__("cMoveNode_addDebounce");
 extern t3Vector luno_gLunoNil_4E38 __asm__("luno_gLunoNil");
 extern tAddDebounceData sAddDebounceDefaults __asm__("D_004FBD20");
 extern int AddDebounceFunc_initFlag;
@@ -7726,11 +7690,11 @@ extern "C" t3Vector AddDebounceFunc(int n, luno_cLunoCArg *params) {
         else
             obj = instanceAtMemLoc(i);
     }
-    cInstanceNode *activeNode = obj->m_pActiveNode;
+    cMoveNode* activeNode = (cMoveNode*)obj->m_pActiveNode;
     if (activeNode == 0)
         return luno_gLunoNil_4E38;
     if (activeNode->isMoveNode())
-        cMoveNode_addDebounce_4E38(activeNode, buf);
+        activeNode->addDebounce((tAddDebounceData*)buf);
     return luno_gLunoNil_4E38;
 }
 #endif
@@ -7839,7 +7803,6 @@ extern tCameraShakeData sCameraShakeDefaults __asm__("D_004FBD40");
 extern int CameraShakeFunc_initFlag;
 extern const int CameraShakeFunc_types[];
 extern int CameraShakeFunc_shakeTypeTable[2];  // shake type per camera-shake keyword
-extern "C" void cCamera_shakeCamera(cCamera* cam, int type, float amount, float dist);
 // Translation row of a transform (by value).
 static inline t4Vector trans_50F0(const t4Matrix *m) { return m->row[3]; }
 /**
@@ -7914,7 +7877,8 @@ extern "C" cLunoValue CameraShakeFunc(int n, luno_cLunoCArg *params) {
                 cRider& rider = *game->AI->Players[i];
                 int view = rider.mViewIndex;
                 if (rider.mIsLocal)
-                    cCamera_shakeCamera(game->ViewMan->PlayerCamera[view], CameraShakeFunc_shakeTypeTable[keyword], 1.0f, dist * scale);
+                    game->ViewMan->PlayerCamera[view]->shakeCamera(
+                            CameraShakeFunc_shakeTypeTable[keyword], 1.0f, dist * scale);
             }
         } else {
             for (int i = 0; i < np; i++) {
@@ -7922,7 +7886,8 @@ extern "C" cLunoValue CameraShakeFunc(int n, luno_cLunoCArg *params) {
                     cRider& rider = *game->AI->Players[i];
                     int view = rider.mViewIndex;
                     if (rider.mIsLocal)
-                        cCamera_shakeCamera(game->ViewMan->PlayerCamera[view], CameraShakeFunc_shakeTypeTable[keyword], 1.0f, 0.0f);
+                        game->ViewMan->PlayerCamera[view]->shakeCamera(
+                                CameraShakeFunc_shakeTypeTable[keyword], 1.0f, 0.0f);
                     break;
                 }
             }
@@ -7954,7 +7919,6 @@ extern tAddMagnetData sMagnetDefaults __asm__("D_004FBD58");
 extern int D_5840_5478 __asm__("D_004A5840");
 extern const int AddMagnetFunc_types_5478[] __asm__("AddMagnetFunc_types");
 extern "C" void* MEM_copy_5478(void*, void*, int) __asm__("MEM_copy");
-extern "C" void cMoveNode_addMagnet_5478(cInstanceNode*, const t4Matrix*, float, float) __asm__("cMoveNode_addMagnet");
 /**
  * Script function (gLunoCFunctions[90]): adds a magnet modifier to a moving world instance.
  *
@@ -8005,10 +7969,10 @@ extern "C" t3Vector AddMagnetFunc(int n, luno_cLunoCArg *params) {
             obj = instanceAtMemLoc(i);
     }
     if (obj) {
-        cInstanceNode *activeNode = obj->m_pActiveNode;
+        cMoveNode* activeNode = (cMoveNode*)obj->m_pActiveNode;
         if (activeNode) {
             if (activeNode->isMoveNode())
-                cMoveNode_addMagnet_5478(activeNode, activeNode->getRootTransform(), buf->Radius, buf->Speed);
+                activeNode->addMagnet((t4Matrix*)activeNode->getRootTransform(), buf->Radius, buf->Speed);
         }
     }
     return luno_gLunoNil_5478;
@@ -8084,7 +8048,6 @@ extern tAddHaloData sHaloDefaults __asm__("D_004FBD68");
 extern int D_5854_57C0 __asm__("D_004A5854");
 extern const int AddHaloFunc_types_57C0[] __asm__("AddHaloFunc_types");
 extern "C" void* MEM_copy_57C0(void*, void*, int) __asm__("MEM_copy");
-extern "C" void cMoveNode_addHalo_57C0(void*, void*) __asm__("cMoveNode_addHalo");
 /**
  * Script function (gLunoCFunctions[97]): adds a halo modifier to a moving world instance.
  *
@@ -8141,10 +8104,10 @@ extern "C" t3Vector AddHaloFunc(int n, luno_cLunoCArg *params) {
             obj = instanceAtMemLoc(i);
     }
     if (obj) {
-        cInstanceNode *activeNode = obj->m_pActiveNode;
+        cMoveNode* activeNode = (cMoveNode*)obj->m_pActiveNode;
         if (activeNode) {
             if (activeNode->isMoveNode())
-                cMoveNode_addHalo_57C0(activeNode, buf);
+                activeNode->addHalo(buf);
         }
     }
     return luno_gLunoNil_57C0;
@@ -8281,7 +8244,6 @@ extern "C" void MEM_copy(void*, void*, int);
 extern luno_cLunoVar luno_gLunoNil_5C88 __asm__("luno_gLunoNil");
 
 extern int TriggerMiniAvalancheFunc_types_5C88[2] __asm__("TriggerMiniAvalancheFunc_types");
-extern "C" int cAvalanche_triggerAvalanche(int);
 extern int cAvalanche_m_badCookie_5C88 __asm__("cAvalanche_m_badCookie");
 // The parameter block (tTriggerMiniAvalancheData, names ours, shaped as the others) and its static defaults.
 struct tTriggerMiniAvalancheData {
@@ -8324,7 +8286,7 @@ extern "C" luno_cLunoVar TriggerMiniAvalancheFunc(int n, luno_cLunoCArg* params)
     }
     int avalancheId = vp[0];
     if (cAvalanche_m_badCookie_5C88 == 0)
-        cAvalanche_triggerAvalanche(avalancheId);
+        cAvalanche::triggerAvalanche(avalancheId);
     return luno_gLunoNil_5C88;
 }
 #endif
@@ -8417,8 +8379,6 @@ extern tAddParticleData sAvalancheEmitterDefaults __asm__("D_004FBE58");
 extern int D_587C_5F40 __asm__("D_004A587C");
 extern const int SetAvalancheEmitterDataFunc_types_5F40[] __asm__("SetAvalancheEmitterDataFunc_types");
 extern "C" void* MEM_copy_5F40(void*, void*, int) __asm__("MEM_copy");
-extern "C" void cAvalanche_setAvalancheNodeEmitterData_5F40(tInstanceRecord*, tAddParticleData*)
-    __asm__("cAvalanche_setAvalancheNodeEmitterData");
 static inline tInstanceRecord *refToPtr_5F40(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_5F40(unsigned i) { if (i == 0) return 0; return refToPtr_5F40(i); }
 /**
@@ -8521,7 +8481,7 @@ extern "C" t3Vector SetAvalancheEmitterDataFunc(int n, luno_cLunoCArg *params) {
             obj = 0;
         else
             obj = conv_5F40(section->m_pCacheTable[3].m_pDataTag[id >> 8].m_bfuiMemLoc);
-        cAvalanche_setAvalancheNodeEmitterData_5F40(obj, buf);
+        cAvalanche::setAvalancheNodeEmitterData(obj, buf);
     }
     return luno_gLunoNil_5F40;
 }
@@ -8638,7 +8598,6 @@ extern luno_cLunoVar luno_gLunoNil_6300 __asm__("luno_gLunoNil");
 
 extern int MessageCenterFunc_types_6300[2] __asm__("MessageCenterFunc_types");
 extern "C" void requestMessageCenter(int, int);
-extern "C" void* cBE_getInterface_6300(cBE*, int) __asm__("cBE_getInterface__Fv");
 extern int D_004A588C_6300 __asm__("MessageCenterFunc_initFlag");
 extern tMessageCenterData sMessageCenterDefaults __asm__("D_004FBF38");
 /**
@@ -8674,7 +8633,7 @@ extern "C" luno_cLunoVar MessageCenterFunc(int n, luno_cLunoCArg* params) {
     }
     int x = vp[0];
     int y = vp[1];
-    cBE_getInterface_6300(SSXApp->BE, 7);
+    SSXApp->BE->getInterface(7);
     if (cBENetworkInterface_networkOpt.bIsNetworkGame == 0)
         requestMessageCenter(x, y);
     return luno_gLunoNil_6300;
@@ -9198,8 +9157,6 @@ extern "C" t3Vector MultiParticleFunc(int n, luno_cLunoCArg *params) {
 INCLUDE_ASM("seg/seg_1FBE38", MultiParticleInstFunc);
 #ifdef SKIP_ASM
 extern void *cMultiParticleMan_TheMultiParticleMan_6CB0 __asm__("cMultiParticleMan_TheMultiParticleMan");
-void cMultiParticleMan_addInst(void*, int, int) __asm__("cMultiParticleMan_addInst__FPvii");
-void cMultiParticleMan_remInst(void*, int, int) __asm__("cMultiParticleMan_remInst__FPvii");
 extern t3Vector luno_gLunoNil_6CB0 __asm__("luno_gLunoNil");
 // World-script data that adds or removes a multi-particle instance (On Tour tMultiParticleInstData; same offsets): the
 // block below fills it.
@@ -9271,9 +9228,9 @@ extern "C" t3Vector MultiParticleInstFunc(int n, luno_cLunoCArg *params) {
     }
     if (obj) {
         if (data->Cmd == 0)
-            cMultiParticleMan_addInst(cMultiParticleMan_TheMultiParticleMan_6CB0, data->Id, obj->m_RID);
+            ((cMultiParticleMan*)cMultiParticleMan_TheMultiParticleMan_6CB0)->addInst(data->Id, obj->m_RID);
         else
-            cMultiParticleMan_remInst(cMultiParticleMan_TheMultiParticleMan_6CB0, data->Id, obj->m_RID);
+            ((cMultiParticleMan*)cMultiParticleMan_TheMultiParticleMan_6CB0)->remInst(data->Id, obj->m_RID);
     }
     return luno_gLunoNil_6CB0;
 }
@@ -9282,7 +9239,6 @@ extern "C" t3Vector MultiParticleInstFunc(int n, luno_cLunoCArg *params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", CheckGateFunc);
 #ifdef SKIP_ASM
-extern "C" int cWScriptMan_checkGate_6E68(cWScriptMan*, int, int, int) __asm__("cWScriptMan_checkGate");
 extern "C" void *cAudioInterface_bxAudio_6E68() __asm__("cAudioInterface_bxAudio");
 extern "C" void cSSXAudio_WorldSound_6E68(void*, void*, int) __asm__("cSSXAudio_WorldSound");
 int *luno_cLunoVar_castInt(void*) __asm__("luno_cLunoVar_castInt__FPv");
@@ -9346,7 +9302,7 @@ extern "C" luno_cLunoVar* CheckGateFunc(luno_cLunoVar *ret, int n, luno_cLunoCAr
     }
     int gateId = data->InstId2;
     int nextGateId = data->InstId3;
-    int gateResult = cWScriptMan_checkGate_6E68(cWScriptMan_TheWScriptMan, data->InstId1, gateId, nextGateId);
+    int gateResult = cWScriptMan_TheWScriptMan->checkGate(data->InstId1, gateId, nextGateId);
     if (gateResult == kGate_Passed) {
         unsigned id = data->InstId2;
         char *obj;
@@ -9362,7 +9318,7 @@ extern "C" luno_cLunoVar* CheckGateFunc(luno_cLunoVar *ret, int n, luno_cLunoCAr
             cSSXAudio_WorldSound_6E68(cAudioInterface_bxAudio_6E68(), obj, 92);
     }
     ret->Type = eLunoVar_Int;
-    *luno_cLunoVar_castInt(ret) = gateResult;
+    *(int*)ret->castInt() = gateResult;
     return ret;
 }
 #endif
@@ -9422,7 +9378,7 @@ extern "C" void* ShowMessageIconFunc(luno_cLunoVar* self, int n, luno_cLunoCArg*
     }
     bool iconShown = canOpenMessageCenter(vp[0], vp[1]) != 0;
     self->Type = 1;
-    *luno_cLunoVar_castInt(self) = iconShown;
+    *(int*)self->castInt() = iconShown;
     return self;
 }
 #endif
@@ -9465,14 +9421,13 @@ cWScriptMission::~cWScriptMission()
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", cWScriptMission_processStart);
 #ifdef SKIP_ASM
-float cRider_flagEventMissionStart_71F0(void*) __asm__("cRider_flagEventMissionStart__FPv");
 /**
  * Starts a mission: shows HUD effect 0x1A for one second on the manager's rider (cRider_flagEventMissionStart), then
  * runs the base process start.
  */
 void cWScriptMission::processStart()
 {
-    cRider_flagEventMissionStart_71F0(SSXApp->Game->AI->Riders[Manager->Being]);
+    SSXApp->Game->AI->Riders[Manager->Being]->flagEventMissionStart();
     cWScriptProcess::processStart();   // qualified: not a virtual call
 }
 #endif
@@ -9480,7 +9435,6 @@ void cWScriptMission::processStart()
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", cWScriptMission_processComplete);
 #ifdef SKIP_ASM
-int cWScriptMan_isProcessActive_7240(void*, void*) __asm__("cWScriptMan_isProcessActive__FPvT0");
 extern "C" void *cAudioInterface_bxAudio_7240(void) __asm__("cAudioInterface_bxAudio");
 extern "C" void cSSXAudio_BigChallengeComplete_7240(void*) __asm__("cSSXAudio_BigChallengeComplete");
 /**
@@ -9489,7 +9443,7 @@ extern "C" void cSSXAudio_BigChallengeComplete_7240(void*) __asm__("cSSXAudio_Bi
  */
 void cWScriptMission::processComplete()
 {
-    if (cWScriptMan_isProcessActive_7240(Manager, this)) {
+    if (Manager->isProcessActive(this)) {
         processEnd();
         missionPass();
         cSSXAudio_BigChallengeComplete_7240(cAudioInterface_bxAudio_7240());
@@ -9517,24 +9471,8 @@ void cWScriptMission::missionRestart()
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", cWScriptMission_missionPass);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" int cBEMissionInterface_isMissionCompleted(void* missions, int id);
-extern "C" void cBEMissionInterface_setIsCompleted(void* missions, int id, int done);
-extern "C" int cBEMissionInterface_getDiffLevel(void* missions, int id);
-extern "C" int cBEEconInterface_getMissionCash(void* econ, int reward);
 extern "C" int cBENewRaceInterface_getLocationPeak1(void* iface);
-extern "C" void cRider_flagEventMissionSuccess(void* rider, int player, int money);
-extern "C" unsigned int cBEMissionInterface_getNextMissionID(void* missions, int id);
-extern "C" void cBEMissionInterface_setIsShowIcon(void* missions, int id, int active);
 extern "C" void cWScriptMan_runScriptCode(cWScriptMan*, void *, char* scriptCode);
-extern "C" int cBEMissionInterface_isMissionLocked(void* missions, int id);
-extern "C" void cBEMissionInterface_setIsLocked(void* missions, int id, int a);
-extern "C" void cBEMissionInterface_setIsReady(void* missions, int id, int a);
-extern "C" void cWScriptMan_updateWorld(cWScriptMan* man);
-extern "C" void cReplay_reset(void* replay);
-extern "C" void cReplay_startRace(void* replay);
 
 /**
  * Handles a passed mission: records it and pays the reward, unlocks the next mission and runs the pass script.
@@ -9558,33 +9496,33 @@ void cWScriptMission::missionPass()
     int money = 0;
     if (PC_HOOK_HANDLED(career_mission_end, this, 1)) // PC: an online co-op career: credited to both (pc/ctm)
         return;
-    void* missions = cBE_getInterface_Fv(cBE_getBE(), 10);
-    if (cBEMissionInterface_isMissionCompleted(missions, (int)ProcessId) == 0) {
-        cBEMissionInterface_setIsCompleted(missions, (int)ProcessId, 1);
-        int reward = cBEMissionInterface_getDiffLevel(missions, (int)ProcessId);
-        money = cBEEconInterface_getMissionCash(cBE_getInterface_Fv(cBE_getBE(), 11), reward);
+    cBEMissionInterface* missions = (cBEMissionInterface*)cBE::getBE()->getInterface(10);
+    if (missions->isMissionCompleted((int)ProcessId) == 0) {
+        missions->setIsCompleted((int)ProcessId, 1);
+        int reward = missions->getDiffLevel((int)ProcessId);
+        money = ((cBEEconInterface*)cBE::getBE()->getInterface(11))->getMissionCash(reward);
     }
-    int pl = cBENewRaceInterface_getLocationPeak1(cBE_getInterface_Fv(cBE_getBE(), 0));
+    int pl = cBENewRaceInterface_getLocationPeak1(cBE::getBE()->getInterface(0));
     cAI* ai = SSXApp->Game->AI;
-    cRider_flagEventMissionSuccess(ai->Riders[Manager->Being], pl, money);
-    unsigned int next = cBEMissionInterface_getNextMissionID(missions, (int)ProcessId);
+    ai->Riders[Manager->Being]->flagEventMissionSuccess(pl, money);
+    unsigned int next = missions->getNextMissionID((int)ProcessId);
     if (next != kWScriptId_None) {
-        cBEMissionInterface_setIsShowIcon(missions, (int)ProcessId, 0);
+        missions->setIsShowIcon((int)ProcessId, 0);
         if (MissionScriptCode[1] != 0) {
             cWScriptMan_runScriptCode(Manager, this, MissionScriptCode[1]);
         }
-        if (cBEMissionInterface_isMissionLocked(missions, next) != 0) {
-            cBEMissionInterface_setIsLocked(missions, next, 0);
-            cBEMissionInterface_setIsReady(missions, next, 1);
-            cBEMissionInterface_setIsShowIcon(missions, next, 1);
+        if (missions->isMissionLocked(next) != 0) {
+            missions->setIsLocked(next, 0);
+            missions->setIsReady(next, 1);
+            missions->setIsShowIcon(next, 1);
         }
     } else if (MissionScriptCode[1] != 0) {
         cWScriptMan_runScriptCode(Manager, this, MissionScriptCode[1]);
     }
-    cWScriptMan_updateWorld(Manager);
+    Manager->updateWorld();
     Manager->processPass(this);
-    cReplay_reset(SSXApp->Game->Replay);
-    cReplay_startRace(SSXApp->Game->Replay);
+    SSXApp->Game->Replay->reset();
+    SSXApp->Game->Replay->startRace();
 }
 #endif
 

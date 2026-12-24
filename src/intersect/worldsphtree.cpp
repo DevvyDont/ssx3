@@ -30,6 +30,9 @@
 #include "placementnew.h"
 #include "units.h"
 #include "util/cfm_sav.h"
+#include "object/animframe.h"
+#include "object/flexrailnode.h"
+#include "object/railmodifier.h"
 #if !RETAIL_VTABLES
 #include "intersect/aifwddiff.h"
 #endif /* !RETAIL_VTABLES */
@@ -38,7 +41,6 @@
 INCLUDE_ASM("intersect/worldsphtree", cWorldSphTree_cWorldSphTree);
 #ifdef SKIP_ASM
 extern "C" void* __10SphereTree(void* p);
-extern "C" float SphereTree_GetRadius(void* self);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 
 
@@ -65,7 +67,7 @@ cWorldSphTree::cWorldSphTree(bxSphereTree* ast, bool isLow)
     origSt = ast;
     st = ast;
     t4Vector center = ast->transCenter;
-    float radius = SphereTree_GetRadius(ast);
+    float radius = ((SphereTree*)ast)->GetRadius();
     t4Vector corner;
     boxCenter = center;
     corner.x = center.x + radius;
@@ -101,7 +103,6 @@ cWorldSphTree::~cWorldSphTree()
 INCLUDE_ASM("intersect/worldsphtree", cWorldSphTree_IsInBoxTransformed);
 #ifdef SKIP_ASM
 
-extern "C" float SphereTree_GetRadius(void* self);
 
 /**
  * Tells whether the current sphere tree's root sphere (centre at tree + 0x80) can touch an axis-aligned box.
@@ -115,9 +116,9 @@ extern "C" float SphereTree_GetRadius(void* self);
 bool cWorldSphTree::IsInBoxTransformed(const t3Vector& lo, const t3Vector& hi) const
 {
     t4Vector ext;
-    float rx = SphereTree_GetRadius(st);
-    float ry = SphereTree_GetRadius(st);
-    float rz = SphereTree_GetRadius(st);
+    float rx = ((SphereTree*)st)->GetRadius();
+    float ry = ((SphereTree*)st)->GetRadius();
+    float rz = ((SphereTree*)st)->GetRadius();
     ext.x = rx;
     ext.y = ry;
     ext.z = rz;
@@ -143,7 +144,6 @@ bool cWorldSphTree::IsInBoxTransformed(const t3Vector& lo, const t3Vector& hi) c
 //100%
 INCLUDE_ASM("intersect/worldsphtree", cWorldSphTree_GetIdealParam);
 #ifdef SKIP_ASM
-extern "C" float SphereTree_GetRadius(void* self);
 
 /**
  * Returns the wrapper's ideal query parameter: twice the wrapped sphere tree's radius, or -1.
@@ -156,7 +156,7 @@ float cWorldSphTree::GetIdealParam() const
 {
     float idealParam;
     if (mPrecision != kIntPrecision_Low) {
-        idealParam = SphereTree_GetRadius(st) * 2.0f;
+        idealParam = ((SphereTree*)st)->GetRadius() * 2.0f;
     } else {
         idealParam = -1.0f;
     }
@@ -168,7 +168,6 @@ float cWorldSphTree::GetIdealParam() const
 INCLUDE_ASM("intersect/worldsphtree", cWorldSphTree_Transform);
 #ifdef SKIP_ASM
 extern "C" void* bxSphereTree_operatorE(void* self, void* src);
-extern "C" void SphereTree_TransformRel(void* p, const t4Matrix* mat, float f);
 
 /**
  * Transforms the sphere tree into a model's space using its working copy.
@@ -183,7 +182,7 @@ void cWorldSphTree::Transform(const t4Matrix& mat, float scale)
 {
     bxSphereTree_operatorE(localTree, st);
     st = localTree;
-    SphereTree_TransformRel(st, &mat, scale);
+    ((SphereTree*)st)->TransformRel((t4Vector*)&mat, scale);
     isTransformed = 1;
 }
 #endif
@@ -205,9 +204,6 @@ void cWorldSphTree::UnTransform()
 INCLUDE_ASM("intersect/worldsphtree", cWorldSphTree_IsTriInt);
 #ifdef SKIP_ASM
 
-extern "C" bool SphereTree_IsTriCollision(void* tree, const t4Vector* point1, const t4Vector* point2,
-                                          const t4Vector* point3, const t4Vector* uNorm, t4Vector* overlap,
-                                          t4Vector* loc);
 
 /**
  * Collides the sphere tree with a triangle and returns the push-out direction and depth.
@@ -228,7 +224,8 @@ bool cWorldSphTree::IsTriInt(const t4Vector& vertA, const t4Vector& vertB, const
                              t4Vector& ipos, t4Vector& outDir, float& outLen) const
 {
     t4Vector hitDir;
-    bool hit = SphereTree_IsTriCollision(st, &vertA, &vertB, &vertC, &n, &hitDir, &ipos);
+    bool hit = ((SphereTree*)st)->IsTriCollision((t4Vector*)&vertA, (t4Vector*)&vertB, (t4Vector*)&vertC,
+                                                 (t4Vector*)&n, &hitDir, &ipos);
     if (hit) {
         float len = Vec4LengthGpr(hitDir);
         outLen = len;
@@ -279,8 +276,6 @@ INCLUDE_ASM("intersect/worldsphtree", cWorldSphTree_IsSphTreeInt);
 #ifdef SKIP_ASM
 
 
-extern "C" int SphereTree_IsTreeCollision(void* self, bxSphereTree* other, t4Vector* outPush,
-                                          tIntersectInfo* outContact);
 
 /**
  * Collides another sphere tree with this one's current tree and normalises the hit's push-out vector.
@@ -291,7 +286,7 @@ extern "C" int SphereTree_IsTreeCollision(void* self, bxSphereTree* other, t4Vec
  */
 int cWorldSphTree::IsSphTreeInt(bxSphereTree* tree, tIntersectInfo* hit, int) const
 {
-    if (SphereTree_IsTreeCollision(st, tree, &hit->Inorm, hit) != 0) {
+    if (((SphereTree*)st)->IsTreeCollision((SphereTree*)tree, &hit->Inorm, (t4Vector*)hit) != 0) {
         float len = Vec4Length(hit->Inorm);
         hit->Iparam = len;
         Vec4DivInPlace(hit->Inorm, len);
@@ -306,8 +301,6 @@ INCLUDE_ASM("intersect/worldsphtree", cWorldSphTree_IsBoxInt);
 #ifdef SKIP_ASM
 
 
-extern "C" int SphereTree_IsBoxCollision(void* self, const t3Vector* boxMin, const t3Vector* boxMax, t4Vector* outPos,
-                                         tIntersectInfo* outNormal);
 
 /**
  * Collides the current sphere tree with an axis-aligned box and normalises the hit's push-out vector.
@@ -319,7 +312,7 @@ extern "C" int SphereTree_IsBoxCollision(void* self, const t3Vector* boxMin, con
  */
 int cWorldSphTree::IsBoxInt(const t3Vector& bMin, const t3Vector& bMax, tIntersectInfo* hit, int) const
 {
-    if (SphereTree_IsBoxCollision(st, &bMin, &bMax, &hit->Inorm, hit) != 0) {
+    if (((SphereTree*)st)->IsBoxCollision((t3Vector*)&bMin, (t3Vector*)&bMax, &hit->Inorm, (t4Vector*)hit) != 0) {
         float len = Vec4Length(hit->Inorm);
         hit->Iparam = len;
         Vec4DivInPlace(hit->Inorm, len);
@@ -398,7 +391,6 @@ void OverlapInstancesCallback::operatorCall(nash_Cell* tree)
 INCLUDE_ASM("intersect/worldsphtree", cOverlapList_getinstances);
 #ifdef SKIP_ASM
 extern "C" void nash_Cell_descend(nash_Cell* node, OverlapInstancesCallback* ctx);
-extern "C" int nash_CellKey_proximitytest(void* cell, void* box);
 extern "C" void nash_privy_QueryHelper_helpX1(char* flag, OverlapInstancesCallback* ctx, OverlapInstancesCallback* ctx2, void* box, nash_Cell* tree, void* cell);
 
 
@@ -422,7 +414,7 @@ static inline void queryCell_330BA8(cBXNash* nash, int i, void* box, OverlapInst
     if (nash->octant[i >> 2][(i >> 1) & 1][i & 1].rootcell != 0) {
         nash_Cell* tree = cell->rootcell;
         char* flag = &flags[i];
-        int r = nash_CellKey_proximitytest(cell, box);
+        int r = ((nash_CellKey*)cell)->proximitytest((tBoundBox*)box);
         if (r == 0) {
             collect_330BA8(tree, ctx);
         } else if (r == 2) {
@@ -505,7 +497,7 @@ static inline int queryCell_331450(cBXNash* nash, int i, void* box, OverlapInsta
     if (nash->octant[i >> 2][(i >> 1) & 1][i & 1].rootcell != 0) {
         tree = cell->rootcell;
         flag = (char*)&tag;
-        r = nash_CellKey_proximitytest(cell, box);
+        r = ((nash_CellKey*)cell)->proximitytest((tBoundBox*)box);
         if (r == 0) {
             collect_331450(tree, ctx);
         } else if (r == 2) {
@@ -616,7 +608,7 @@ static inline void queryCell_331E90(cBXNash* nash, int i, tBoundBox* box, Overla
         sTree_331E90* tree = (sTree_331E90*)cell->rootcell;
         sTag_331E90 tag;
         char* flag = (char*)&tag;
-        int r = nash_CellKey_proximitytest(cell, box);
+        int r = ((nash_CellKey*)cell)->proximitytest(box);
         if (r == 0) {
             collect_331E90(tree, ctx);
         } else if (r == 2) {
@@ -742,7 +734,7 @@ static inline void queryCell_332DB8(cBXNash* nash, int i, tBoundBox* box, Overla
         sTree_332DB8* tree = (sTree_332DB8*)cell->rootcell;
         sTag_332DB8 tag;
         char* flag = (char*)&tag;
-        int r = nash_CellKey_proximitytest(cell, box);
+        int r = ((nash_CellKey*)cell)->proximitytest(box);
         if (r == 0) {
             collect_332DB8(tree, ctx);
         } else if (r == 2) {
@@ -1079,12 +1071,6 @@ int cOverlapList::staticObjectIntersect(cWorldIntersectType* query, tIntersectIn
 //100%
 INCLUDE_ASM("intersect/worldsphtree", cOverlapList_splineIntersect);
 #ifdef SKIP_ASM
-extern "C" void cRailModifier_splineIntersect(void* a0, tBoundBox* box, tBoundBox* box2, t4Vector* pos, int mask,
-        int* cnt,
-                                              float* dist, tIntersectInfo* intInfo);
-extern "C" void cFlexRailNode_splineIntersect(void* a0, tBoundBox* box, tBoundBox* box2, t4Vector* pos, int mask,
-        int* cnt,
-                                              float* dist, tIntersectInfo* intInfo);
 extern "C" void intersect_staticSplineSegmentIntersect(void* obj, tBoundBox* box, t4Vector* pos, int* cnt, float* dist,
                                                        tIntersectInfo* intInfo);
 
@@ -1123,11 +1109,11 @@ int cOverlapList::splineIntersect(t4Vector* pos, tIntersectInfo* intInfo, int ma
         cTypedSpaceNode* spaceNode = (cTypedSpaceNode*)typed[i];
         int type = spaceNode->type;
         if (type == kSNT_Rail) {
-            cRailModifier_splineIntersect(((cRailSpaceNode*)spaceNode)->Rail, &box, &box, pos, mask, &cnt, &dist,
-                                          intInfo);
+            ((cRailSpaceNode*)spaceNode)->Rail->splineIntersect(
+                    (t4Vector*)&box, (t4Vector*)&box, pos, mask, &cnt, &dist, intInfo);
         } else if (type == kSNT_FlexRail) {
-            cFlexRailNode_splineIntersect(((cFlexRailSpaceNode*)spaceNode)->FlexNode, &box, &box, pos, mask, &cnt,
-                                          &dist, intInfo);
+            ((cFlexRailSpaceNode*)spaceNode)->FlexNode->splineIntersect((const t4Vector*)&box, (const t4Vector*)&box,
+                                                                        pos, mask, &cnt, &dist, intInfo);
         } else if (type == kSNT_SplineSegment) {
             if (((tSplineSegmentRecord*)spaceNode)->m_Parent->m_iFlags & mask) {
                 intersect_staticSplineSegmentIntersect(spaceNode, &box, pos, &cnt, &dist, intInfo);
@@ -1253,7 +1239,6 @@ typedef int (*Mesh_4888)(void*, void*, sWsHit_4888*, int);
 
 void* cWorld_getSphereTreeInfo_4888(void* self, void* a1) __asm__("cWorld_getSphereTreeInfo__FPvT0");
 void* cWorld_getPolyModelInfo_4888(void* self, void* a1) __asm__("cWorld_getPolyModelInfo__FPvT0");
-extern "C" bxSphereTree* tSphTreeList_getMeshTree(void* self, int a1);
 void* tPolyModelList_getMeshPolyModel_4888(void* self, int a1) __asm__("tPolyModelList_getMeshPolyModel__FPvi");
 // PORT: callers pass the hit capacity as a fifth argument the function never reads.
 extern "C" int cWorldIntersectType_IsMeshInt_cap(void* self, void* mesh, int flag, sWsHit_4888* out, int cap) __asm__("cWorldIntersectType_IsMeshInt");
@@ -1593,7 +1578,8 @@ extern "C" int func_4888(cWorldIntersectType* intersectType, tInstanceRecord* no
                                                   AsT3Vector_4888(bone->m_Mesh->m_fvMax))) {
 #endif /* RETAIL_VTABLES */
                 if (type == CR_SphereTree) {
-                    tri = tSphTreeList_getMeshTree(cWorld_getPolyModelInfo_4888(cWorld_m_pTheWorld, node), k);
+                    tri = (bxSphereTree*)((tSphTreeList*)cWorld_getPolyModelInfo_4888(cWorld_m_pTheWorld,
+                            node))->getMeshTree(k);
 #if RETAIL_VTABLES
                     inum = ((Mesh_4888)((sWsVtSlot*)VPTR_AT(intersectType, 80))[6].fn)(vthis(intersectType, ((sWsVtSlot*)VPTR_AT(intersectType, 80))[6]), tri, ii, 64);
 #else
@@ -2200,7 +2186,7 @@ static inline void queryCell_335D78(cBXNash* nash, int i, tBoundBox* box, Terrai
         nash_Cell* tree = cell->rootcell;
         nash_privy_QueryHelper helper;
         char* flag = (char*)&helper;
-        int r = nash_CellKey_proximitytest(cell, box);
+        int r = ((nash_CellKey*)cell)->proximitytest(box);
         if (r == 0) {
             collect_335D78(tree, ctx);
         } else if (r == 2) {
@@ -2534,7 +2520,7 @@ static inline void queryCell_336F30(cBXNash* nash, int i, tBoundBox* box, Static
         nash_Cell* tree = cell->rootcell;
         nash_privy_QueryHelper helper;
         char* flag = (char*)&helper;
-        int r = nash_CellKey_proximitytest(cell, box);
+        int r = ((nash_CellKey*)cell)->proximitytest(box);
         if (r == 0) {
             collect_336F30(tree, ctx);
         } else if (r == 2) {
@@ -2655,14 +2641,13 @@ static inline void collect_337A48(nash_Cell* tree, SplineCallback* q)
     for (cTypedSpaceNode* o = (cTypedSpaceNode*)tree->nodesinside[2].head; o != 0; o = (cTypedSpaceNode*)o->next) {
         int type = o->type;
         if (type == 2) {
-            cRailModifier_splineIntersect(((cRailSpaceNode*)o)->Rail, ((tBoundBox*)q->box), ((tBoundBox*)q->box),
-                                          ((t4Vector*)q->intersectpos), ((int)q->splinefiltermask), q->hit,
-                                          q->intersectdist, q->intersectinfo);
+            ((cRailSpaceNode*)o)->Rail->splineIntersect((t4Vector*)q->box, (t4Vector*)q->box, q->intersectpos,
+                                                        ((int)q->splinefiltermask), q->hit, q->intersectdist,
+                                                        q->intersectinfo);
         } else if (type == 3) {
-            cFlexRailNode_splineIntersect(((cFlexRailSpaceNode*)o)->FlexNode, ((tBoundBox*)q->box),
-                                          ((tBoundBox*)q->box), ((t4Vector*)q->intersectpos),
-                                          ((int)q->splinefiltermask), q->hit, q->intersectdist,
-                                          q->intersectinfo);
+            ((cFlexRailSpaceNode*)o)->FlexNode->splineIntersect((const t4Vector*)q->box, (const t4Vector*)q->box,
+                                                                q->intersectpos, ((int)q->splinefiltermask), q->hit,
+                                                                q->intersectdist, q->intersectinfo);
         } else if (type == 1) {
             if (((tSplineSegmentRecord*)o)->m_Parent->m_iFlags & ((int)q->splinefiltermask)) {
                 intersect_staticSplineSegmentIntersect(o, ((tBoundBox*)q->box), ((t4Vector*)q->intersectpos), q->hit,
@@ -2688,7 +2673,7 @@ static inline void queryCell_337A48(cBXNash* nash, int i, tBoundBox* box, Spline
         nash_Cell* tree = cell->rootcell;
         nash_privy_QueryHelper helper;
         char* flag = (char*)&helper;
-        int r = nash_CellKey_proximitytest(cell, box);
+        int r = ((nash_CellKey*)cell)->proximitytest(box);
         if (r == 0) {
             collect_337A48(tree, q);
         } else if (r == 2) {
@@ -3248,8 +3233,6 @@ struct sObjNode_33B748 {
 
 
 
-// PORT: alias; the unit defines nash_Cell_descend3 later with its own struct types.
-extern "C" void nash_Cell_descend3_33B748(nash_Cell* self, OverlapEverythingCallback* ctx) __asm__("nash_Cell_descend3");
 
 static inline void add_33B748(sSub_33B748* s, void* p)
 {
@@ -3288,14 +3271,14 @@ static inline void visit_33B748(nash_Cell* self, OverlapEverythingCallback* ctx)
 static inline void collect_33B748(nash_Cell* self, OverlapEverythingCallback* ctx)
 {
     visit_33B748(self, ctx);
-    if (self->children[0][0][0]) nash_Cell_descend3_33B748(self->children[0][0][0], ctx);
-    if (self->children[0][0][1]) nash_Cell_descend3_33B748(self->children[0][0][1], ctx);
-    if (self->children[0][1][0]) nash_Cell_descend3_33B748(self->children[0][1][0], ctx);
-    if (self->children[0][1][1]) nash_Cell_descend3_33B748(self->children[0][1][1], ctx);
-    if (self->children[1][0][0]) nash_Cell_descend3_33B748(self->children[1][0][0], ctx);
-    if (self->children[1][0][1]) nash_Cell_descend3_33B748(self->children[1][0][1], ctx);
-    if (self->children[1][1][0]) nash_Cell_descend3_33B748(self->children[1][1][0], ctx);
-    if (self->children[1][1][1]) nash_Cell_descend3_33B748(self->children[1][1][1], ctx);
+    if (self->children[0][0][0]) self->children[0][0][0]->descend3(ctx);
+    if (self->children[0][0][1]) self->children[0][0][1]->descend3(ctx);
+    if (self->children[0][1][0]) self->children[0][1][0]->descend3(ctx);
+    if (self->children[0][1][1]) self->children[0][1][1]->descend3(ctx);
+    if (self->children[1][0][0]) self->children[1][0][0]->descend3(ctx);
+    if (self->children[1][0][1]) self->children[1][0][1]->descend3(ctx);
+    if (self->children[1][1][0]) self->children[1][1][0]->descend3(ctx);
+    if (self->children[1][1][1]) self->children[1][1][1]->descend3(ctx);
 }
 
 /**
@@ -3869,21 +3852,19 @@ INCLUDE_ASM("intersect/worldsphtree", nash_privy_QueryHelper_helpX7);
 
 
 
-// PORT: alias; the unit defines nash_Cell_descend6 later with its own struct types.
-extern "C" void nash_Cell_descend6_33ED60(nash_Cell* tree, SplineCallback* q) __asm__("nash_Cell_descend6");
 
 static inline void objs_33ED60(cTypedSpaceNode* o, SplineCallback* q)
 {
     for (; o != 0; o = (cTypedSpaceNode*)o->next) {
         int type = o->type;
         if (type == kSNT_Rail) {
-            cRailModifier_splineIntersect(((cRailSpaceNode*)o)->Rail, ((tBoundBox*)q->box), ((tBoundBox*)q->box),
-                                          ((t4Vector*)q->intersectpos), ((int)q->splinefiltermask), q->hit,
-                                          q->intersectdist, q->intersectinfo);
+            ((cRailSpaceNode*)o)->Rail->splineIntersect((t4Vector*)q->box, (t4Vector*)q->box, q->intersectpos,
+                                                        ((int)q->splinefiltermask), q->hit, q->intersectdist,
+                                                        q->intersectinfo);
         } else if (type == kSNT_FlexRail) {
-            cFlexRailNode_splineIntersect(((cFlexRailSpaceNode*)o)->FlexNode, ((tBoundBox*)q->box),
-                                          ((tBoundBox*)q->box), ((t4Vector*)q->intersectpos),
-                                          ((int)q->splinefiltermask), q->hit, q->intersectdist, q->intersectinfo);
+            ((cFlexRailSpaceNode*)o)->FlexNode->splineIntersect((const t4Vector*)q->box, (const t4Vector*)q->box,
+                                                                q->intersectpos, ((int)q->splinefiltermask), q->hit,
+                                                                q->intersectdist, q->intersectinfo);
         } else if (type == kSNT_SplineSegment) {
             if (((tSplineSegmentRecord*)o)->m_Parent->m_iFlags & ((int)q->splinefiltermask)) {
                 intersect_staticSplineSegmentIntersect(o, ((tBoundBox*)q->box), ((t4Vector*)q->intersectpos), q->hit,
@@ -3896,14 +3877,14 @@ static inline void objs_33ED60(cTypedSpaceNode* o, SplineCallback* q)
 static inline void collect_33ED60(nash_Cell* node, SplineCallback* q)
 {
     objs_33ED60((cTypedSpaceNode*)node->nodesinside[2].head, q);
-    if (node->children[0][0][0] != 0) nash_Cell_descend6_33ED60(node->children[0][0][0], q);
-    if (node->children[0][0][1] != 0) nash_Cell_descend6_33ED60(node->children[0][0][1], q);
-    if (node->children[0][1][0] != 0) nash_Cell_descend6_33ED60(node->children[0][1][0], q);
-    if (node->children[0][1][1] != 0) nash_Cell_descend6_33ED60(node->children[0][1][1], q);
-    if (node->children[1][0][0] != 0) nash_Cell_descend6_33ED60(node->children[1][0][0], q);
-    if (node->children[1][0][1] != 0) nash_Cell_descend6_33ED60(node->children[1][0][1], q);
-    if (node->children[1][1][0] != 0) nash_Cell_descend6_33ED60(node->children[1][1][0], q);
-    if (node->children[1][1][1] != 0) nash_Cell_descend6_33ED60(node->children[1][1][1], q);
+    if (node->children[0][0][0] != 0) node->children[0][0][0]->descend6(q);
+    if (node->children[0][0][1] != 0) node->children[0][0][1]->descend6(q);
+    if (node->children[0][1][0] != 0) node->children[0][1][0]->descend6(q);
+    if (node->children[0][1][1] != 0) node->children[0][1][1]->descend6(q);
+    if (node->children[1][0][0] != 0) node->children[1][0][0]->descend6(q);
+    if (node->children[1][0][1] != 0) node->children[1][0][1]->descend6(q);
+    if (node->children[1][1][0] != 0) node->children[1][1][0]->descend6(q);
+    if (node->children[1][1][1] != 0) node->children[1][1][1]->descend6(q);
 }
 
 /**
@@ -4472,15 +4453,19 @@ void nash_Cell::descend6(SplineCallback* splineQuery)
          typedNode = (cTypedSpaceNode*)typedNode->next) {
         int type = typedNode->type;
         if (type == kSNT_Rail) {
-            cRailModifier_splineIntersect(((cRailSpaceNode*)typedNode)->Rail, ((tBoundBox*)splineQuery->box),
-                                          ((tBoundBox*)splineQuery->box), ((t4Vector*)splineQuery->intersectpos),
-                                          ((int)splineQuery->splinefiltermask), splineQuery->hit,
-                                          splineQuery->intersectdist, splineQuery->intersectinfo);
+            ((cRailSpaceNode*)typedNode)->Rail->splineIntersect((t4Vector*)splineQuery->box,
+                                                                (t4Vector*)splineQuery->box,
+                                                                splineQuery->intersectpos,
+                                                                ((int)splineQuery->splinefiltermask),
+                                                                splineQuery->hit, splineQuery->intersectdist,
+                                                                splineQuery->intersectinfo);
         } else if (type == kSNT_FlexRail) {
-            cFlexRailNode_splineIntersect(((cFlexRailSpaceNode*)typedNode)->FlexNode, ((tBoundBox*)splineQuery->box),
-                                          ((tBoundBox*)splineQuery->box), ((t4Vector*)splineQuery->intersectpos),
-                                          ((int)splineQuery->splinefiltermask), splineQuery->hit,
-                                          splineQuery->intersectdist, splineQuery->intersectinfo);
+            ((cFlexRailSpaceNode*)typedNode)->FlexNode->splineIntersect((const t4Vector*)splineQuery->box,
+                                                                        (const t4Vector*)splineQuery->box,
+                                                                        splineQuery->intersectpos,
+                                                                        ((int)splineQuery->splinefiltermask),
+                                                                        splineQuery->hit, splineQuery->intersectdist,
+                                                                        splineQuery->intersectinfo);
         } else if (type == kSNT_SplineSegment) {
             if (((tSplineSegmentRecord*)typedNode)->m_Parent->m_iFlags & ((int)splineQuery->splinefiltermask)) {
                 intersect_staticSplineSegmentIntersect(typedNode, ((tBoundBox*)splineQuery->box),
@@ -4832,7 +4817,6 @@ void cBoostNode::signal(int msg, float)
 INCLUDE_ASM("intersect/worldsphtree", cBoostNode_writeToReplayFrame);
 #ifdef SKIP_ASM
 
-extern "C" void cInstanceNode_writeToReplayFrame(void* self, void* stream);
 
 /**
  * Writes a boost node's state to a replay frame.
@@ -4844,7 +4828,7 @@ extern "C" void cInstanceNode_writeToReplayFrame(void* self, void* stream);
  */
 void cBoostNode::writeToReplayFrame(cBxReplayFrame* stream)
 {
-    cInstanceNode_writeToReplayFrame(this, stream);
+    cInstanceNode::writeToReplayFrame(stream);
     stream->write((char*)&Boost, 0x30);
 }
 #endif
@@ -4852,7 +4836,6 @@ void cBoostNode::writeToReplayFrame(cBxReplayFrame* stream)
 //100%
 INCLUDE_ASM("intersect/worldsphtree", cAnimObjectNode_cAnimObjectNode1);
 #ifdef SKIP_ASM
-extern "C" float cAnimFrame_getStartTime(void* inst);
 float AIrandf(float lo, float hi);
 float AIrangernd(float a, float b);
 
@@ -4906,7 +4889,7 @@ cAnimObjectNode::cAnimObjectNode(int bucket, tObjNodeType nodeType, tInstanceRec
     float frameTime = 0.0f;
     char* info = (char*)obj->m_Model;
     if (AnimFrames != 0) {
-        frameTime = cAnimFrame_getStartTime(AnimFrames);
+        frameTime = AnimFrames->getStartTime();
     }
     AnimType = def->Type;
     setRate_1AA0(&FromTime, def->FromTime, frameTime);
@@ -5272,7 +5255,6 @@ void cAnimObjectNode::writeToReplayFrame(cBxReplayFrame* stream)
 //100%
 INCLUDE_ASM("intersect/worldsphtree", cAnimTeeterNode_cAnimTeeterNode1);
 #ifdef SKIP_ASM
-extern "C" float cAnimFrame_getStartTime(void* inst);
 
 
 struct sFloat_003421A0 {
@@ -5326,7 +5308,7 @@ cAnimTeeterNode::cAnimTeeterNode(int bucket, tInstanceRecord* obj, const tMakeAn
     float animStart = 0.0f;
     char* info = (char*)obj->m_Model;
     if (AnimFrames != 0) {
-        animStart = cAnimFrame_getStartTime(AnimFrames);
+        animStart = AnimFrames->getStartTime();
     }
     setRate_003421A0((sFloat_003421A0*)&FromTime, def->FromTime, animStart);
     setRateMax_003421A0((sFloat_003421A0*)&ToTime, def->ToTime, info);
@@ -5757,7 +5739,6 @@ void cBoostModifier::signal(int msg, float)
 //100%
 INCLUDE_ASM("intersect/worldsphtree", cBoostModifier_writeToReplayFrame);
 #ifdef SKIP_ASM
-extern "C" void cPhysicsModifier_writeToReplayFrame(void* self, void* stream);
 /**
  * Writes the boost modifier to a replay frame: the physics-modifier part, the 0x30-byte boost state and the
  * instance.
@@ -5769,7 +5750,7 @@ extern "C" void cPhysicsModifier_writeToReplayFrame(void* self, void* stream);
  */
 void cBoostModifier::writeToReplayFrame(cBxReplayFrame* stream)
 {
-    cPhysicsModifier_writeToReplayFrame(this, stream);
+    cPhysicsModifier::writeToReplayFrame(stream);
     stream->write((const char*)&Boost, 0x30);
     stream->writeReplayInstance((const tInstanceRecord*)Instance);
 }
@@ -5778,7 +5759,6 @@ void cBoostModifier::writeToReplayFrame(cBxReplayFrame* stream)
 //100%
 INCLUDE_ASM("intersect/worldsphtree", cDebounceNode_cDebounceNode1);
 #ifdef SKIP_ASM
-extern "C" void cMoveNode_transferFromOld(void* self, void* a1);
 
 
 
@@ -5805,7 +5785,7 @@ cDebounceNode::cDebounceNode(int bucket, tInstanceRecord* instance, tMakeDebounc
 {
     Life = (int)(def->Time * (float)cAppMan_TheAppMan->TimerHz);
     Type = def->Type;
-    cMoveNode_transferFromOld(this, oldNode);
+    transferFromOld((cInstanceNode*)oldNode);
     if (def->Visible == tMakeDebounceData::kVisible_Hide) {
         Instance->m_iFlags &= 0xFFFFFFF0;
     } else if (def->Visible == tMakeDebounceData::kVisible_Show) {

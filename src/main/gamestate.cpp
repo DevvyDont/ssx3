@@ -39,24 +39,20 @@
 #include "placementnew.h"
 #endif /* !RETAIL_VTABLES */
 #include "pc_hook.h"
+#include "be/be.h"
+#include "be/beintplayer.h"
+#include "be/beintreward.h"
+#include "fe/bxloadindicator.h"
+#include "visualfx/cutscenetransitionman.h"
+#include "wscript/wscriptman.h"
 
 //100%
 INCLUDE_ASM("main/gamestate", cGFGateState_gainFocus);
 #ifdef SKIP_ASM
-extern "C" void cAI_setAIState(void*, int);
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void cBE_setState(int state);
-extern "C" void cUIStateStack_purgeNormalStates(void* list);
-extern "C" void cGameState_gotoNextState(void* self);
-extern "C" void cReplay_reset(void* p);
 extern "C" cSSXAudio* cAudioInterface_bxAudio(void);
-extern "C" void cGameComm_gameStartGate(void* p);
-extern "C" void cGame_resetWorld(void* self);
-extern "C" void cReplay_startRace(void* p);
-void cSSXAudio_CountdownStart(void* p) __asm__("cSSXAudio_CountdownStart__FPv");
-extern "C" void cSSXAudio_CountdownBeep(void* p, int a1);
 extern "C" void cGFGateState_runScript(cGFGateState* self, int a1);
 int GetHashValue32(const char* s) __asm__("GetHashValue32__FPc");
 extern cGame* cGameState_mpGame;
@@ -72,29 +68,29 @@ void cGFGateState::gainFocus(int)
 {
     cGameState_mpGame->AI->ComputerActorsActive = 0;
     if (cGameComm_mGameComm != 0) {
-        cGameComm_gameStartGate((char*)cGameComm_mGameComm);
+        cGameComm_mGameComm->gameStartGate();
     }
-    cBE_setState(0);
-    cBE_getInterface_Fv(SSXApp->BE, 7);
+    cBE::setState(0);
+    SSXApp->BE->getInterface(7);
     if (cBENetworkInterface_networkOpt.bIsNetworkGame != 0) {
-        cGame_resetWorld(cGameState_mpGame);
+        cGameState_mpGame->resetWorld();
     }
-    cReplay_reset(cGameState_mpGame->Replay);
-    cReplay_startRace(cGameState_mpGame->Replay);
-    cBE_getInterface_Fv(cBE_getBE(), 0);
+    cGameState_mpGame->Replay->reset();
+    cGameState_mpGame->Replay->startRace();
+    cBE::getBE()->getInterface(0);
     int mode = cBENewRaceInterface_newRace.cGameMode;
     // PC: a sit-down start's countdown in a mode with no gate (pc/sitstart.cpp)
     if (mode >= 4 && mode <= 6 && !PC_HOOK_HANDLED(gate_countdown, mode)) {
         PC_HOOK(freeride_start, mode); // PC: a standalone free ride's run starts (pc/tracks/freeride.cpp)
-        cGameState_gotoNextState(this);
+        gotoNextState();
         return;
     }
-    cAI_setAIState(cGameState_mpGame->AI, 4);
-    cSSXAudio_CountdownStart(cAudioInterface_bxAudio());
+    cGameState_mpGame->AI->setAIState(4);
+    cAudioInterface_bxAudio()->CountdownStart();
     if (!PC_HOOK_HANDLED(countdown_beep, 3)) // PC: a drop-in start's gate has no first beep (pc/net/dropin.cpp)
-        cSSXAudio_CountdownBeep(cAudioInterface_bxAudio(), 3);
+        cAudioInterface_bxAudio()->CountdownBeep(3);
     runScript(GetHashValue32("StartlightBegin"));
-    cUIStateStack_purgeNormalStates(&cGameState_mpGame->UI->mStateStack);
+    cGameState_mpGame->UI->mStateStack.purgeNormalStates();
 }
 #endif
 
@@ -105,9 +101,6 @@ extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" int* cBENewRaceInterface_getLocation(void* iface);
-extern "C" int cSectionMan_getWorldSectionIDFromBELocationID(void* world, int id);
-extern "C" int cWScriptMan_isFunc(void* mgr, int id, int a);
-extern "C" void cWScriptMan_runFunc(void* mgr, int id, int a);
 extern void* cWScriptMan_TheWScriptMan;
 
 /**
@@ -120,11 +113,11 @@ extern void* cWScriptMan_TheWScriptMan;
  */
 void cGFGateState::runScript(int hashID)
 {
-    void* iface = cBE_getInterface_Fv(cBE_getBE(), 0);
-    void* world = SSXApp->Game->SectionMan;
-    int id = cSectionMan_getWorldSectionIDFromBELocationID(world, *cBENewRaceInterface_getLocation(iface));
-    if (cWScriptMan_isFunc(cWScriptMan_TheWScriptMan, id, hashID) != 0) {
-        cWScriptMan_runFunc(cWScriptMan_TheWScriptMan, id, hashID);
+    void* iface = cBE::getBE()->getInterface(0);
+    cSectionMan* world = SSXApp->Game->SectionMan;
+    int id = world->getWorldSectionIDFromBELocationID(*cBENewRaceInterface_getLocation(iface));
+    if (((cWScriptMan*)cWScriptMan_TheWScriptMan)->isFunc(id, hashID) != 0) {
+        ((cWScriptMan*)cWScriptMan_TheWScriptMan)->runFunc(id, hashID);
     }
 }
 #endif
@@ -136,13 +129,7 @@ extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" int cReplay_isPauseAI(void* p);
-extern "C" cUIState* cUIStateStack_findState(void* list, int hash);
 extern "C" cSSXAudio* cAudioInterface_bxAudio(void);
-extern "C" void cSSXAudio_CountdownGateDrop(void* p);
-void cSSXAudio_SetJumpCountdown(void* self, int val) __asm__("cSSXAudio_SetJumpCountdown__FPvi");
-extern "C" void cGameState_gotoNextState(void* self);
-extern "C" void cSSXAudio_CountdownBeep(void* p, int secs);
 extern cGame* cGameState_mpGame;
 
 
@@ -155,27 +142,27 @@ extern cGame* cGameState_mpGame;
  */
 void cGFGateState::update()
 {
-    if (cReplay_isPauseAI(cGameState_mpGame->Replay) != 0) {
+    if (cGameState_mpGame->Replay->isPauseAI() != 0) {
         return;
     }
-    cBE_getInterface_Fv(cBE_getBE(), 0);
+    cBE::getBE()->getInterface(0);
     if (cBENewRaceInterface_newRace.cGameMode == kGAMEMODE_FREERIDE) {
         return;
     }
     if (cGameState_mpGame->AI->CountdownTicksLeft <= 0) {
         runScript(GetHashValue32("StartgateOpen"));
-        cUIState* obj = cUIStateStack_findState(&cGameState_mpGame->UI->mStateStack, GetHashValue32("hud"));
+        cUIState* obj = (cUIState*)cGameState_mpGame->UI->mStateStack.findState(GetHashValue32("hud"));
         if (obj != 0) {
             obj->handleEvent(6, 0);
         }
-        cSSXAudio_CountdownGateDrop(cAudioInterface_bxAudio());
-        cSSXAudio_SetJumpCountdown(cAudioInterface_bxAudio(), 0x78);
-        cGameState_gotoNextState(this);
+        cAudioInterface_bxAudio()->CountdownGateDrop();
+        cAudioInterface_bxAudio()->SetJumpCountdown(0x78);
+        gotoNextState();
     }
     int frames = cGameState_mpGame->AI->CountdownTicksLeft;
     float secs = frames / 60;
     if (frames % 60 == 0) {
-        cSSXAudio_CountdownBeep(cAudioInterface_bxAudio(), (int)FloorF(secs));
+        cAudioInterface_bxAudio()->CountdownBeep((int)FloorF(secs));
     }
 }
 #endif
@@ -213,12 +200,9 @@ void cGFGateState::readFromReplayFrame(cBxReplayFrame* stream)
 //100%
 INCLUDE_ASM("main/gamestate", cGFRidingState_gainFocus);
 #ifdef SKIP_ASM
-extern "C" void cAI_setAIState(void*, int);
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void cBE_setState(int state);
-extern "C" void cUIStateStack_purgeNormalStates(void* list);
 extern cGame* cGameState_mpGame;
 
 /**
@@ -231,19 +215,19 @@ extern cGame* cGameState_mpGame;
  */
 void cGFRidingState::gainFocus(int)
 {
-    cAI_setAIState(cGameState_mpGame->AI, 5);
-    cBE_getInterface_Fv(cBE_getBE(), 0);
+    cGameState_mpGame->AI->setAIState(5);
+    cBE::getBE()->getInterface(0);
     if (cBENewRaceInterface_newRace.cGameMode != kGAMEMODE_FREERIDE) {
         cGame* game = cGameState_mpGame;
         game->AI->ComputerRidersActive = 1;
         game->AI->ComputerActorsActive = 0;
     }
-    cBE_setState(1);
+    cBE::setState(1);
     cGame* gs = cGameState_mpGame;
     int n = gs->Replay->State;
     int ok = n != 0 && n < 10;
     if (!ok) {
-        cUIStateStack_purgeNormalStates(&gs->UI->mStateStack);
+        gs->UI->mStateStack.purgeNormalStates();
     }
 }
 #endif
@@ -303,14 +287,6 @@ INCLUDE_ASM("main/gamestate", cGFTrackStartState_preloadInit);
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void cReplay_reset(void* p);
-extern "C" void cSSXScriptEngine_PurgeTrack(void* a);
-extern "C" void cSSXScriptEngine_ResetNISList(void* a, int b);
-extern "C" void cSSXScriptEngine_AsyncLoadTrack(void* a);
-extern "C" void cAI_prepareToPurgeComputerRiders(void* self);
-extern "C" void cAI_prepareToPurgeComputerActors(void* self);
-extern "C" int cBENewPlayerInterface_isFirstTimeOnTrack(void* self, int index, int bit);
-extern "C" void cSSXScriptEngine_AppendStartSequence(void* a, int b);
 extern "C" cSSXAudio* cAudioInterface_bxAudio(void);
 extern cGame* cGameState_mpGame;
 
@@ -325,21 +301,21 @@ extern cGame* cGameState_mpGame;
 void cGFTrackStartState::preloadInit()
 {
     mPreLoadTicks = 0;
-    cReplay_reset(cGameState_mpGame->Replay);
-    cSSXScriptEngine_ResetNISList(ScriptEngine, 0);
-    cSSXScriptEngine_PurgeTrack(ScriptEngine);
-    cSSXScriptEngine_AsyncLoadTrack(ScriptEngine);
-    cBE_getInterface_Fv(cBE_getBE(), 0);
+    cGameState_mpGame->Replay->reset();
+    ScriptEngine->ResetNISList(0);
+    ScriptEngine->PurgeTrack();
+    ScriptEngine->AsyncLoadTrack();
+    cBE::getBE()->getInterface(0);
     mPlayFirstTimeBCVideo = 0;
     int gamePath = cBENewRaceInterface_newRace.cGamePath;
-    cAI_prepareToPurgeComputerRiders(cGameState_mpGame->AI);
-    cAI_prepareToPurgeComputerActors(cGameState_mpGame->AI);
+    cGameState_mpGame->AI->prepareToPurgeComputerRiders();
+    cGameState_mpGame->AI->prepareToPurgeComputerActors();
     if (gamePath == 0) {
         int locationId = SSXApp->Game->SectionMan->mBELocationID;
         if (locationId >= 14 && locationId <= 16) {
-            void* iface = cBE_getInterface_Fv(cBE_getBE(), 1);
+            cBENewPlayerInterface* iface = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
             cRider& rider = *cGameState_mpGame->AI->Players[0];
-            if (cBENewPlayerInterface_isFirstTimeOnTrack(iface, rider.getAIIndex(), locationId) != 0) {
+            if (iface->isFirstTimeOnTrack(rider.getAIIndex(), locationId) != 0) {
                 cSSXAudio* audio = cAudioInterface_bxAudio();
                 audio->mPeakIntroDone = 0;
                 audio->mFirstTimeOnPeak = 1;
@@ -348,7 +324,7 @@ void cGFTrackStartState::preloadInit()
             }
         }
     } else {
-        cSSXScriptEngine_AppendStartSequence(ScriptEngine, 0);
+        ScriptEngine->AppendStartSequence(0);
     }
     PC_HOOK(track_intro, &mPlayFirstTimeBCVideo); // PC: online, the backcountry's helicopter opening (pc/net/intro.cpp)
     mPreLoadState = 0;
@@ -618,8 +594,6 @@ extern "C" void cGFTrackStartState_preloadUpdate(cGFTrackStartState* self)
 //100%
 INCLUDE_ASM("main/gamestate", cGFTrackStartState_preloadCancel);
 #ifdef SKIP_ASM
-extern "C" void cSSXScriptEngine_PurgeTrack(void* a);
-extern "C" void cSSXScriptEngine_ResetNISList(void* a, int b);
 
 /**
  * Cancels the track-start preload: purges the script engine's track and marks the preload as finished.
@@ -629,8 +603,8 @@ extern "C" void cSSXScriptEngine_ResetNISList(void* a, int b);
  */
 void cGFTrackStartState::preloadCancel()
 {
-    cSSXScriptEngine_PurgeTrack(ScriptEngine);
-    cSSXScriptEngine_ResetNISList(ScriptEngine, 1);
+    ScriptEngine->PurgeTrack();
+    ScriptEngine->ResetNISList(1);
     mPreLoadState = kPreLoad_Done;
 }
 #endif
@@ -655,19 +629,7 @@ INCLUDE_ASM("main/gamestate", cGFTrackStartState_gainFocus);
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void* cBE_getBE();
-extern "C" void cBE_setState(int state);
-extern "C" void cAI_setAIState(void*, int);
-extern "C" int cSSXScriptEngine_IsInTransportSequence(void* a);
-extern "C" void cBERewardInterface_clearUserAwards(void* iface);
-extern "C" void cWScriptMan_initMissions(void* a);
-extern "C" void cWScriptMan_runGlobalScripts(void* a);
-extern "C" int cBENewRaceInterface_getLocationID(void* race);
-extern "C" int cBENewRaceInterface_getLocationType(void* race, int a);
-extern "C" void cBENewPlayerInterface_setLastHub(void* player, int a, int b);
-extern "C" void cBXLoadIndicator_Hide(void* hud, int a);
-extern "C" int cSSXScriptEngine_PlayNISList(void* self, int i, int a, int b);
 extern "C" cSSXAudio* cAudioInterface_bxAudio(void);
-extern "C" void cSSXAudio_StopSpeechForPkTrans(void* p);
 extern cGame* cGameState_mpGame;
 extern void* cWScriptMan_TheWScriptMan;
 
@@ -691,10 +653,10 @@ static inline int isMode2_2355C0(cSSXScriptEngine* s)
 void cGFTrackStartState::gainFocus(int)
 {
     mCheckTransportEnd = 0;
-    if (cSSXScriptEngine_IsInTransportSequence(ScriptEngine))
+    if (ScriptEngine->IsInTransportSequence())
         mCheckTransportEnd = 1;
-    void* race = cBE_getInterface_Fv(cBE_getBE(), 0);
-    cBERewardInterface_clearUserAwards(cBE_getInterface_Fv(cBE_getBE(), 13));
+    cBENewRaceInterface* race = (cBENewRaceInterface*)cBE::getBE()->getInterface(0);
+    ((cBERewardInterface*)cBE::getBE()->getInterface(13))->clearUserAwards();
     cBERaceDB* beRaceDB = &(*(&cBENewRaceInterface_newRace));
     int flag = beRaceDB->cGamePath;
     int mode = beRaceDB->cGameMode;
@@ -707,39 +669,36 @@ void cGFTrackStartState::gainFocus(int)
     }
     PC_HOOK(freeroam_track_start, &mNextState, &mStartupFlag); // PC: a course's free ride starts as the backcountry's
     if (mode == kGAMEMODE_FREERIDE)
-        cAI_setAIState(cGameState_mpGame->AI, 3);
-    cBE_setState(0);
-    cWScriptMan_initMissions(cWScriptMan_TheWScriptMan);
-    cWScriptMan_runGlobalScripts(cWScriptMan_TheWScriptMan);
-    if (cBENewRaceInterface_getLocationType(race, cBENewRaceInterface_getLocationID(race)) == kLOCATIONTYPE_HUB) {
-        cBEInterface* player = cBE_getInterface_Fv(cBE_getBE(), 1);
-        cBENewPlayerInterface_setLastHub(player, 0, cBENewRaceInterface_getLocationID(race));
+        cGameState_mpGame->AI->setAIState(3);
+    cBE::setState(0);
+    ((cWScriptMan*)cWScriptMan_TheWScriptMan)->initMissions();
+    ((cWScriptMan*)cWScriptMan_TheWScriptMan)->runGlobalScripts();
+    if (race->getLocationType(race->getLocationID()) == kLOCATIONTYPE_HUB) {
+        cBENewPlayerInterface* player = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
+        player->setLastHub(0, race->getLocationID());
         player->submit();
     }
     cGameState_mpGame->AI->ComputerRidersActive = mode != kGAMEMODE_FREERIDE;
-    cBXLoadIndicator_Hide(SSXApp->Game->LoadIndicator, 0);
+    SSXApp->Game->LoadIndicator->Hide(0);
     if (flag) {
         mNextState = 1;
         mStartupFlag = 0;
         if (isMode2_2355C0(ScriptEngine)) {
-            cSSXScriptEngine_PlayNISList(ScriptEngine, 1, 0, 1);
+            ScriptEngine->PlayNISList(1, 0, 1);
             if (isMode2_2355C0(ScriptEngine))
-                cSSXScriptEngine_PlayNISList(ScriptEngine, 0, 0, 1);
+                ScriptEngine->PlayNISList(0, 0, 1);
         }
     } else if (mPlayFirstTimeBCVideo) {
-        cSSXScriptEngine_PlayNISList(ScriptEngine, 1, 1, 0);
+        ScriptEngine->PlayNISList(1, 1, 0);
     }
     cAudioInterface_bxAudio()->ResumeSong();
-    cSSXAudio_StopSpeechForPkTrans(cAudioInterface_bxAudio());
+    cAudioInterface_bxAudio()->StopSpeechForPkTrans();
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/gamestate", cGFTrackStartState_update);
 #ifdef SKIP_ASM
-extern "C" int cSSXScriptEngine_IsInTransportSequence(void* a);
-extern "C" int cSSXScriptEngine_GetNISListPlayState(void* a, int b);
-extern "C" void cGameState_gotoNextState(void* self);
 
 /**
  * Waits for the track-start NIS to finish, then moves the game to its next state.
@@ -750,12 +709,12 @@ extern "C" void cGameState_gotoNextState(void* self);
  */
 void cGFTrackStartState::update()
 {
-    if (mCheckTransportEnd != 0 && cSSXScriptEngine_IsInTransportSequence(ScriptEngine) == 0) {
+    if (mCheckTransportEnd != 0 && ScriptEngine->IsInTransportSequence() == 0) {
         SSXApp->Game->SectionMan->m_bTriggerSkySwap = 1;
         mCheckTransportEnd = 0;
     }
-    if (cSSXScriptEngine_GetNISListPlayState(ScriptEngine, 1) == 0) {
-        cGameState_gotoNextState(this);
+    if (ScriptEngine->GetNISListPlayState(1) == 0) {
+        gotoNextState();
     }
 }
 #endif
@@ -763,12 +722,6 @@ void cGFTrackStartState::update()
 //100%
 INCLUDE_ASM("main/gamestate", cGFTrackStartState_loseFocus);
 #ifdef SKIP_ASM
-extern "C" void cWScriptMan_purgeMissions(void* a);
-extern "C" void cWScriptMan_setupMissions(void* a);
-extern "C" void cReplay_reset(void* p);
-extern "C" void cReplay_startRace(void* p);
-extern "C" void cBENewPlayerInterface_setFirstTimeOnTrack(void* iface, int a1, int a2, int a3);
-extern "C" void cGameModeMan_riderCheckpointHit(void* gm, int a1, int a2);
 
 static inline int otherSide_235868(cCamera* camera)
 {
@@ -783,17 +736,17 @@ static inline int otherSide_235868(cCamera* camera)
  */
 void cGFTrackStartState::loseFocus()
 {
-    cWScriptMan_purgeMissions(cWScriptMan_TheWScriptMan);
-    cWScriptMan_setupMissions(cWScriptMan_TheWScriptMan);
-    void* race = cBE_getInterface_Fv(cBE_getBE(), 0);
-    cReplay_reset(cGameState_mpGame->Replay);
-    cReplay_startRace(cGameState_mpGame->Replay);
+    ((cWScriptMan*)cWScriptMan_TheWScriptMan)->purgeMissions();
+    ((cWScriptMan*)cWScriptMan_TheWScriptMan)->setupMissions();
+    void* race = cBE::getBE()->getInterface(0);
+    cGameState_mpGame->Replay->reset();
+    cGameState_mpGame->Replay->startRace();
     mPlayFirstTimeBCVideo = 0;
     cBERaceDB* beRaceDB = &(*(&cBENewRaceInterface_newRace));
     // PC: an imported track's visited bit stays out of the save (pc/tracks)
     if (beRaceDB->cGamePath == 0 && !PC_HOOK_HANDLED(track_save, 3, *cBENewRaceInterface_getLocation(race))) {
-        void* player = cBE_getInterface_Fv(cBE_getBE(), 1);
-        cBENewPlayerInterface_setFirstTimeOnTrack(player, 0, 0, *cBENewRaceInterface_getLocation(race));
+        cBENewPlayerInterface* player = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
+        player->setFirstTimeOnTrack(0, 0, *cBENewRaceInterface_getLocation(race));
     }
     int gameMode = beRaceDB->cGameMode;
     if (gameMode == kGAMEMODE_TIMECHALLENGE) {
@@ -801,7 +754,7 @@ void cGFTrackStartState::loseFocus()
     }
     if (gameMode == kGAMEMODE_PNTSCHALLENGE) {
     restart:
-        cGameModeMan_riderCheckpointHit(SSXApp->GameModeMan, 0, 0);
+        SSXApp->GameModeMan->riderCheckpointHit(0, 0);
     }
     cGame* game = SSXApp->Game;
     cGameViewMan* x = game->ViewMan;
@@ -858,18 +811,8 @@ INCLUDE_ASM("main/gamestate", cGFNextHeatState_gainFocus);
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void* cBE_getBE();
-extern "C" void cBE_setState(int state);
-extern "C" void cWScriptMan_failActiveLocalMission(void* self);
-extern "C" void cGame_partialRestart(void* self);
-extern "C" void cAI_prepareToPurgeComputerRiders(void* self);
-extern "C" void cAI_prepareToPurgeComputerActors(void* self);
-extern "C" void cSSXScriptEngine_ResetNISList(void* a, int b);
-extern "C" void cSSXScriptEngine_AppendStartSequence(void* a, int b);
 // PORT: cSSXScriptEngine_ReadyNISList returns tNISList_ReadyList's result (ssxscriptengine defines it void).
 extern "C" int cSSXScriptEngine_ReadyNISList(void* self, int i);
-extern "C" void cSSXScriptEngine_PlayTransportSequence(void* a, int b, int c);
-extern "C" void cBXLoadIndicator_Show(void* a, int b);
-extern "C" void cGameModeMan_restartHeat(void* gm);
 extern "C" int cBENewRaceInterface_setNumberAI(void* self, int count);
 extern "C" void cBENewPlayerInterface_setRiderCharID(void* player, int i, int id);
 extern "C" void cBENewPlayerInterface_setRiderCheatCharID(void* player, int i, int v);
@@ -885,13 +828,13 @@ extern void* cWScriptMan_TheWScriptMan;
  */
 void cGFNextHeatState::gainFocus(int)
 {
-    cBE_setState(0);
-    cWScriptMan_failActiveLocalMission(cWScriptMan_TheWScriptMan);
-    cBEInterface* race = cBE_getInterface_Fv(cBE_getBE(), 0);
-    cBEInterface* player = cBE_getInterface_Fv(cBE_getBE(), 1);
+    cBE::setState(0);
+    ((cWScriptMan*)cWScriptMan_TheWScriptMan)->failActiveLocalMission();
+    cBENewRaceInterface* race = (cBENewRaceInterface*)cBE::getBE()->getInterface(0);
+    cBENewPlayerInterface* player = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
     cGameModeMan* gm = SSXApp->GameModeMan;
-    cGameModeMan_restartHeat(gm);
-    cGame_partialRestart(SSXApp->Game);
+    gm->restartHeat();
+    SSXApp->Game->partialRestart();
     cBERaceDB* beRaceDB = &(*(&cBENewRaceInterface_newRace));
     int gameMode = beRaceDB->cGameMode;
     if (gameMode == kGAMEMODE_TIMECHALLENGE)
@@ -906,31 +849,31 @@ void cGFNextHeatState::gainFocus(int)
     int n = gm->iNumberAI - gm->iSimAI;
     int base = cGameState_mpGame->AI->NumberOfPlayersAllocated;
     int i = 0;
-    cBENewRaceInterface_setNumberAI(race, n);
+    race->setNumberAI(n);
     {
         race->submit();
     }
     for (; i < n; i++) {
-        cBENewPlayerInterface_setRiderCharID(player, i + base, gm->iCharacters[base + i]);
-        cBENewPlayerInterface_setRiderCheatCharID(player, i + base, gm->iCheatCharacters[base + i]);
+        player->setRiderCharID(i + base, gm->iCharacters[base + i]);
+        player->setRiderCheatCharID(i + base, gm->iCheatCharacters[base + i]);
     }
     {
         player->submit();
     }
-    cAI_prepareToPurgeComputerRiders(SSXApp->Game->AI);
+    SSXApp->Game->AI->prepareToPurgeComputerRiders();
     if (n >= 2)
-        cAI_prepareToPurgeComputerActors(SSXApp->Game->AI);
+        SSXApp->Game->AI->prepareToPurgeComputerActors();
     PlayTransport = 0;
     cBERaceDB* raceDB = &(*(&cBENewRaceInterface_newRace));
     if (raceDB->cGameMode == 0) {
-        void* sc = ScriptEngine;
+        cSSXScriptEngine* sc = ScriptEngine;
         PlayTransport = 1;
-        cSSXScriptEngine_PlayTransportSequence(sc, 1, 0);
+        sc->PlayTransportSequence(1, 0);
     }
-    cSSXScriptEngine_ResetNISList(ScriptEngine, 0);
-    cSSXScriptEngine_AppendStartSequence(ScriptEngine, gm->bIsLastHeat ? 3 : 2);
-    cSSXScriptEngine_ReadyNISList(ScriptEngine, 0);
-    cBXLoadIndicator_Show(SSXApp->Game->LoadIndicator, 3);
+    ScriptEngine->ResetNISList(0);
+    ScriptEngine->AppendStartSequence(gm->bIsLastHeat ? 3 : 2);
+    ScriptEngine->ReadyNISList(0);
+    SSXApp->Game->LoadIndicator->Show(3);
     WaitTicks = 0;
     CurrentNextHeatState = 0;
 }
@@ -952,13 +895,7 @@ extern "C" int cAI_isAILoadedAndReady(void* p);
 void cAI_resolveRace(void* p);
 extern "C" void cAI_loadRiders(void* p);
 extern "C" t4Vector cRider_getEventStartPos(void* rider);
-extern "C" void cWorldView_setFocus(void* cache, int idx, const t4Vector* pos, float radius);
-extern "C" int cWorldView_getTestFocus(void* cache, int idx, t4Vector* pos, float* dist);
 extern "C" int cSSXScriptEngine_GetNISListState(void* p, int a);
-extern "C" int cSSXScriptEngine_IsActiveNISInTransition(void* p);
-extern "C" void cSSXScriptEngine_EndTransportSequence(void* p);
-extern "C" void cGameState_gotoNextState(void* self);
-void* cGame_getTransitionMan(void* self, int id) __asm__("cGame_getTransitionMan__FPvi");
 extern cGame* cGameState_mpGame;
 
 /**
@@ -971,58 +908,58 @@ extern cGame* cGameState_mpGame;
 void cGFNextHeatState::update()
 {
     WaitTicks += 1;
-    cBE_getInterface_Fv(cBE_getBE(), 0);
+    cBE::getBE()->getInterface(0);
     cGame* game = SSXApp->Game;
     int state = CurrentNextHeatState;
     cWorld* world = game->World;
     int idx = game->ViewMan->PlayerCamera[0]->StreamFocusID == 0;
     switch (state) {
     case NH_PURGING:
-        if (cAI_isReadyToPurgeComputerRiders(game->AI)) {
-            cAI_cleanupAfterRace(SSXApp->Game->AI);
+        if (game->AI->isReadyToPurgeComputerRiders()) {
+            SSXApp->Game->AI->cleanupAfterRace();
             if (cBENewRaceInterface_newRace.iNumberAI >= 2)
-                cAI_cleanupActors(SSXApp->Game->AI);
-            cAI_initAIRiders(SSXApp->Game->AI);
+                SSXApp->Game->AI->cleanupActors();
+            SSXApp->Game->AI->initAIRiders();
             CurrentNextHeatState = NH_LOADINGAI;
         }
         break;
     case NH_LOADINGAI:
-        if (cAI_isAILoadedAndReady(game->AI)) {
+        if (game->AI->isAILoadedAndReady()) {
             cAI_resolveRace(SSXApp->Game->AI);
             cGameState_mpGame->AI->ComputerRidersActive = 1;
             world->m_pWorldCache->m_WorldView.m_StreamFocus[idx].m_bActive = 1;
             cRider& rider = *SSXApp->Game->AI->Players[0];
             t4Vector pos = cRider_getEventStartPos(&rider);
-            cWorldView_setFocus(&world->m_pWorldCache->m_WorldView, idx, (const t4Vector*)&pos, 45000.0f);
+            world->m_pWorldCache->m_WorldView.setFocus(idx, pos, 45000.0f);
             CurrentNextHeatState = NH_READY;
         } else {
-            cAI_loadRiders(SSXApp->Game->AI);
+            SSXApp->Game->AI->loadRiders();
         }
         break;
     case NH_READY:
         if (PlayTransport != 0) {
             t4Vector focusPos;
             float dist;
-            cWorldView_getTestFocus(&world->m_pWorldCache->m_WorldView, idx, (t4Vector*)&focusPos, &dist);
+            world->m_pWorldCache->m_WorldView.getTestFocus(idx, &focusPos, &dist);
             if (dist < 20000.0f)
                 break;
             if (WaitTicks < 120)
                 break;
-            if (cSSXScriptEngine_GetNISListState(ScriptEngine, keNISList_Main) == keNISListState_Loading)
+            if (ScriptEngine->GetNISListState(keNISList_Main) == keNISListState_Loading)
                 break;
-            cTransitionMan* transitionMan = (cTransitionMan*)cGame_getTransitionMan(SSXApp->Game, 0);
-            if (cSSXScriptEngine_IsActiveNISInTransition(ScriptEngine) != 0)
+            cTransitionMan* transitionMan = (cTransitionMan*)SSXApp->Game->getTransitionMan(0);
+            if (ScriptEngine->IsActiveNISInTransition() != 0)
                 break;
             if (transitionMan->IsTransitionPending() != 0)
                 break;
             if (transitionMan->mbPlayingTransition != 0)
                 break;
-            cSSXScriptEngine_EndTransportSequence(ScriptEngine);
+            ScriptEngine->EndTransportSequence();
         }
         CurrentNextHeatState = NH_DONE;
         break;
     case NH_DONE:
-        cGameState_gotoNextState(this);
+        gotoNextState();
         break;
     }
 }
@@ -1031,7 +968,6 @@ void cGFNextHeatState::update()
 //100%
 INCLUDE_ASM("main/gamestate", cGFNextHeatState_loseFocus);
 #ifdef SKIP_ASM
-extern "C" void cBXLoadIndicator_Hide(void* hud, int a);
 
 /**
  * Hides the game's load indicator when the next-heat state loses focus.
@@ -1040,7 +976,7 @@ extern "C" void cBXLoadIndicator_Hide(void* hud, int a);
  */
 void cGFNextHeatState::loseFocus()
 {
-    cBXLoadIndicator_Hide(SSXApp->Game->LoadIndicator, 3);
+    SSXApp->Game->LoadIndicator->Hide(3);
 }
 #endif
 
@@ -1087,14 +1023,10 @@ void cGFNextHeatState::readFromReplayFrame(cBxReplayFrame* stream)
 //100%
 INCLUDE_ASM("main/gamestate", cGFSessionTeleportState_gainFocus);
 #ifdef SKIP_ASM
-extern "C" void cWScriptMan_failActiveLocalMission(void* self);
 extern "C" void cGameModeMan_initGameMode(void* gm, int mode);
-extern "C" void cGame_partialRestart(void* self);
 // cTransitionObj's constructor: the white fade is built by hand, as retail fills its colour after the allocation,
 // straight into the constructor's argument (EA's inline tARGB(a, r, g, b), which our tARGB lacks).
 void* cTransitionObj_cTransitionObj(void* self) __asm__("cTransitionObj_cTransitionObj__FPv");
-extern "C" void cTransitionMan_StartTransition(void* self, int initiator, int transitionIn, void* transitionOut,
-        float inTime, float holdTime, float outTime, int useScreenGrab, int externalTimePercentage);
 extern void* cFade_TObj_vtbl[];
 
 
@@ -1104,15 +1036,15 @@ extern void* cFade_TObj_vtbl[];
  */
 void cGFSessionTeleportState::gainFocus(int)
 {
-    void* gm = SSXApp->GameModeMan;
-    cWScriptMan_failActiveLocalMission(cWScriptMan_TheWScriptMan);
+    cGameModeMan* gm = SSXApp->GameModeMan;
+    ((cWScriptMan*)cWScriptMan_TheWScriptMan)->failActiveLocalMission();
     float one = 1.0f;
-    cGameModeMan_initGameMode(gm, 0xC);
-    cBEMissionInterface* iface = (cBEMissionInterface*)cBE_getInterface_Fv(cBE_getBE(), 10);
-    cGame_partialRestart(SSXApp->Game);
+    gm->initGameMode(0xC);
+    cBEMissionInterface* iface = (cBEMissionInterface*)cBE::getBE()->getInterface(10);
+    SSXApp->Game->partialRestart();
     SSXApp->Game->AI->Players[0]->putAtStartpoint(iface->nextSessionID, 2);
     SSXApp->Game->AI->Players[0]->cleanupAfterPutAt(1);
-    void* transitionMan = SSXApp->Game->getTransitionMan(0);
+    cTransitionMan* transitionMan = SSXApp->Game->getTransitionMan(0);
     cFade_TObj* fade = (cFade_TObj*)cTransitionObj::operator new(sizeof(cFade_TObj));
     tARGB colour;
     colour.A = one;
@@ -1126,14 +1058,13 @@ void cGFSessionTeleportState::gainFocus(int)
 #else
     ::new (fade) cFade_TObj(colour);
 #endif /* RETAIL_VTABLES */
-    cTransitionMan_StartTransition(transitionMan, 1, 0, fade, 0.0f, 0.0f, one, 0, 0);
+    transitionMan->StartTransition(1, 0, fade, 0.0f, 0.0f, one, 0, 0);
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/gamestate", cGFSessionTeleportState_update);
 #ifdef SKIP_ASM
-extern "C" void cGame_setState(void* self, int a, int b, int refresh);
 
 /**
  * Updates the session-teleport state with one fixed call on the game object.
@@ -1143,7 +1074,7 @@ extern "C" void cGame_setState(void* self, int a, int b, int refresh);
  */
 void cGFSessionTeleportState::update()
 {
-    cGame_setState(SSXApp->Game, 1, 0, 0);
+    SSXApp->Game->setState(1, 0, 0);
 }
 #endif
 
@@ -1200,14 +1131,10 @@ INCLUDE_ASM("main/gamestate", cGFUserSelectState_gainFocus);
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void* cBE_getBE();
-extern "C" void cAI_setAIState(void*, int);
 extern "C" int* cBENewRaceInterface_getLocation(void* iface);
-extern "C" void cGame_partialRestart(void* self);
-extern "C" void cWScriptMan_failActiveLocalMission(void* self);
 extern "C" void cSSXScriptEngine_AddToNISListByScriptCategory(void* self, int i, int a, int b, int c, int d, int f, int g);
 // PORT: cSSXScriptEngine_ReadyNISList returns tNISList_ReadyList's result (ssxscriptengine defines it void).
 extern "C" int cSSXScriptEngine_ReadyNISList(void* self, int i);
-extern "C" int cSSXScriptEngine_PlayNISList(void* self, int i, int a, int b);
 extern cGame* cGameState_mpGame;
 extern void* cWScriptMan_TheWScriptMan;
 extern int cBENewRaceInterface_mNextLocation;
@@ -1226,9 +1153,9 @@ static inline int isOne_6250(int m)
  */
 void cGFUserSelectState::gainFocus(int mode)
 {
-    cWScriptMan_failActiveLocalMission(cWScriptMan_TheWScriptMan);
-    void* iface = cBE_getInterface_Fv(cBE_getBE(), 0);
-    cAI_setAIState(cGameState_mpGame->AI, 3);
+    ((cWScriptMan*)cWScriptMan_TheWScriptMan)->failActiveLocalMission();
+    void* iface = cBE::getBE()->getInterface(0);
+    cGameState_mpGame->AI->setAIState(3);
     cGameState_mpGame->AI->Players[0]->BoostPowerBar = 0.0f;
     mNextLocation = 23;
     mCurrState = US_WAITSTARTNIS;
@@ -1237,27 +1164,24 @@ void cGFUserSelectState::gainFocus(int mode)
     mWaitingForOverlay = 0;
     if (mode == keUserSelectMode_TransportPauseMenu) {
         mOverlayDone = mode;
-        cBE_getInterface_Fv(cBE_getBE(), 0);
+        cBE::getBE()->getInterface(0);
         mNextLocation = cBENewRaceInterface_mNextLocation;
     }
     if (mNextLocation == *cBENewRaceInterface_getLocation(iface))
-        cGame_partialRestart(SSXApp->Game);
+        SSXApp->Game->partialRestart();
     int curMode = mMode;
     if (curMode == keUserSelectMode_Lodge) {
-        cSSXScriptEngine_AddToNISListByScriptCategory(ScriptEngine, 1,
-                                                      keSSXScriptCategory_wclodgearrive, 3, 0, -1, -1, -1);
-        cSSXScriptEngine_AddToNISListByScriptCategory(ScriptEngine, 1,
-                                                      keSSXScriptCategory_wclodgeleave, 1, 0, -1, -1, -1);
-        cSSXScriptEngine_ReadyNISList(ScriptEngine, 1);
-        cSSXScriptEngine_PlayNISList(ScriptEngine, 1, 1, 0);
+        ScriptEngine->AddToNISListByScriptCategory(1, keSSXScriptCategory_wclodgearrive, 3, 0, -1, -1, -1);
+        ScriptEngine->AddToNISListByScriptCategory(1, keSSXScriptCategory_wclodgeleave, 1, 0, -1, -1, -1);
+        ScriptEngine->ReadyNISList(1);
+        ScriptEngine->PlayNISList(1, 1, 0);
     } else if (curMode >= 0) {
         if (curMode < keUserSelectMode_Num) {
             if (!isOne_6250(curMode))
-                cSSXScriptEngine_AddToNISListByScriptCategory(ScriptEngine, 1, keSSXScriptCategory_wctransportstart, 3,
-                                                              0, -1, -1, -1);
+                ScriptEngine->AddToNISListByScriptCategory(1, keSSXScriptCategory_wctransportstart, 3, 0, -1, -1, -1);
             cSSXScriptEngine_ReadyNISList(ScriptEngine, 1);
             SSXApp->Game->AI->Players[0]->initAlways();
-            cSSXScriptEngine_PlayNISList(ScriptEngine, 1, mMode == keUserSelectMode_Transport, 0);
+            ScriptEngine->PlayNISList(1, mMode == keUserSelectMode_Transport, 0);
         }
     }
 }
@@ -1270,14 +1194,7 @@ INCLUDE_ASM("main/gamestate", cGFUserSelectState_update);
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void* cBE_getBE();
 extern "C" int* cBENewRaceInterface_getLocation(void* iface);
-extern "C" void cBXLoadIndicator_Show(void* a, int b);
 extern "C" void cOVStateManager_triggerOverlay(int state);
-extern "C" void cSectionMan_load(void* self, int a, int b);
-extern "C" void cGame_setState(void* self, int a, int b, int refresh);
-extern "C" void cGameState_gotoNextState(void* self);
-extern "C" int cSSXScriptEngine_GetNISListScriptCategory(void* self, int a, int b);
-extern "C" int cSSXScriptEngine_GetNISListPlayState(void* a, int b);
-extern "C" void cSSXScriptEngine_PlayTransportSequence(void* a, int b, int c);
 extern int cUITemplate_MAP_mMapStyle;
 extern int cPauseState_StackIdx;
 extern int cPauseState_Flags;
@@ -1324,7 +1241,7 @@ void cGFUserSelectState::update()
     int ns;
     switch (mCurrState) {
     case US_WAITSTARTNIS: {
-        int nisListInfo = cSSXScriptEngine_GetNISListPlayState(ScriptEngine, 1);
+        int nisListInfo = ScriptEngine->GetNISListPlayState(1);
         if (!(nisListInfo == keNISListStatePlay_GoingToNext || nisListInfo == keNISListStatePlay_GoingToStop
               || nisListInfo == keNISListStatePlay_Stopped))
             return;
@@ -1335,7 +1252,7 @@ void cGFUserSelectState::update()
             mOverlayDone = 0;
         } else if (curMode == keUserSelectMode_Transport) {
             int flag = 0;
-            if (atLeast_6418(*cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cBE_getBE(), 0))))
+            if (atLeast_6418(*cBENewRaceInterface_getLocation(cBE::getBE()->getInterface(0))))
                 flag = one && cBENewRaceInterface_newRace.cGameMode == kGAMEMODE_FREERIDE;
             if (flag)
                 cUITemplate_MAP_mMapStyle = 3;
@@ -1362,26 +1279,26 @@ void cGFUserSelectState::update()
             break;
         }
         {
-            int curLocation = *cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cBE_getBE(), 0));
+            int curLocation = *cBENewRaceInterface_getLocation(cBE::getBE()->getInterface(0));
             int destLocation = mNextLocation;
             int curInBackcountry = (unsigned)(curLocation - 0xE) < 3;
             int destInBackcountry = (unsigned)(destLocation - 0xE) < 3;
             if (destLocation == curLocation && !destInBackcountry) {
                 mCurrState = US_WAITEND;
-                ((cBEMissionInterface*)cBE_getInterface_Fv(cBE_getBE(), 10))->nextSessionID = one;
-                cGame_setState(SSXApp->Game, 0xF, 0, 0);
+                ((cBEMissionInterface*)cBE::getBE()->getInterface(10))->nextSessionID = one;
+                SSXApp->Game->setState(0xF, 0, 0);
                 return;
             }
             if (destInBackcountry && cBENewRaceInterface_newRace.cGamePath == 0)
                 mOverlayDone = 0;
-            cSSXScriptEngine_PlayTransportSequence(ScriptEngine, !destInBackcountry && !curInBackcountry, 1);
+            ScriptEngine->PlayTransportSequence(!destInBackcountry && !curInBackcountry, 1);
             ns = US_WAITLEAVE;
         }
         break;
     }
     case US_WAITLEAVE:
         if (mMode != keUserSelectMode_Lodge) {
-            int nisListInfo = cSSXScriptEngine_GetNISListScriptCategory(ScriptEngine, 1, 0);
+            int nisListInfo = ScriptEngine->GetNISListScriptCategory(1, 0);
             if (nisListInfo == keSSXScriptCategory_wctransportheliintransitloop
                 || nisListInfo == keSSXScriptCategory_wctransportgondolaintransitloop) {
                 if (mOverlayDone == 0) {
@@ -1393,16 +1310,16 @@ void cGFUserSelectState::update()
                 }
                 mWaitingForOverlay = 0;
                 ((cSectionMan*)(void*)SSXApp->Game->SectionMan)->mWaitTransport = one;
-                cSectionMan_load(SSXApp->Game->SectionMan, mNextLocation, 7);
+                SSXApp->Game->SectionMan->load(mNextLocation, 7);
                 ns = US_WAITEND;
                 break;
             }
             if (nisListInfo == keSSXScriptCategory_wctransportheliintransitstart
                 || nisListInfo == keSSXScriptCategory_wctransportgondolaintransitstart)
-                cBXLoadIndicator_Show(SSXApp->Game->LoadIndicator, 0);
+                SSXApp->Game->LoadIndicator->Show(0);
             return;
         }
-        cGameState_gotoNextState(this);
+        gotoNextState();
         ns = US_WAITEND;
         break;
     default:
@@ -1474,9 +1391,6 @@ INCLUDE_ASM("main/gamestate", cGFSectionLoadState_gainFocus);
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void cBE_setState(int state);
-extern "C" void cReplay_reset(void* p);
-extern "C" void cBENewPlayerInterface_setIsFirstTimeWC(void* iface, int i, int a);
 extern cGame* cGameState_mpGame;
 
 /**
@@ -1488,14 +1402,14 @@ extern cGame* cGameState_mpGame;
  */
 void cGFSectionLoadState::gainFocus(int)
 {
-    cBE_setState(0);
-    cReplay_reset(cGameState_mpGame->Replay);
-    cBE_getInterface_Fv(cBE_getBE(), 0);
+    cBE::setState(0);
+    cGameState_mpGame->Replay->reset();
+    cBE::getBE()->getInterface(0);
     if (cBENewRaceInterface_newRace.cGamePath == 0) {
         int i = 0;
-        void* iface = cBE_getInterface_Fv(cBE_getBE(), 1);
+        cBENewPlayerInterface* iface = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
         for (; i < cBENewRaceInterface_newRace.iNumberRiders; i++) {
-            cBENewPlayerInterface_setIsFirstTimeWC(iface, i, 0);
+            iface->setIsFirstTimeWC(i, 0);
         }
     }
     mSubState = 0;
@@ -1507,12 +1421,6 @@ INCLUDE_ASM("main/gamestate", cGFSectionLoadState_update);
 #ifdef SKIP_ASM
 
 
-extern "C" int cSectionMan_isLoaded(void* self, int idx);
-extern "C" void cSectionMan_activate(void* self, int idx, int mode);
-extern "C" void cWorldView_setFocus(void* cache, int idx, const t4Vector* pos, float radius);
-extern "C" int cWorldView_getTestFocus(void* cache, int idx, t4Vector* pos, float* dist);
-extern "C" int cSSXScriptEngine_IsActiveNISInTransition(void* p);
-extern "C" void cSSXScriptEngine_EndTransportSequence(void* p);
 
 /**
  * Steps the section-load game state while the section manager waits for a transport.
@@ -1537,18 +1445,18 @@ void cGFSectionLoadState::update()
     int idx = appGame->ViewMan->PlayerCamera[0]->StreamFocusID == 0;
     switch (state) {
     case kSectionLoad_WaitSection:
-        if (cSectionMan_isLoaded(sectionMan, sectionMan->mBELocationID) != 0) {
+        if (sectionMan->isLoaded(sectionMan->mBELocationID) != 0) {
             cPlayer* aiPlayer = SSXApp->Game->AI->Players[0];
             t4Vector pos = aiPlayer->GetNISEndPosition();
             world->m_pWorldCache->m_WorldView.m_StreamFocus[idx].m_bActive = 1;
-            cWorldView_setFocus(&world->m_pWorldCache->m_WorldView, idx, &pos, 45000.0f);
+            world->m_pWorldCache->m_WorldView.setFocus(idx, pos, 45000.0f);
             mSubState = kSectionLoad_WaitTransport;
         }
         break;
     case kSectionLoad_WaitTransport: {
         t4Vector focusPos;
         float dist;
-        cWorldView_getTestFocus(&world->m_pWorldCache->m_WorldView, idx, &focusPos, &dist);
+        world->m_pWorldCache->m_WorldView.getTestFocus(idx, &focusPos, &dist);
         if (dist < 20000.0f) {
             break;
         }
@@ -1559,12 +1467,12 @@ void cGFSectionLoadState::update()
         if (transitionMan->mbPlayingTransition != 0) {
             break;
         }
-        if (cSSXScriptEngine_IsActiveNISInTransition(ScriptEngine) != 0) {
+        if (ScriptEngine->IsActiveNISInTransition() != 0) {
             break;
         }
-        cSSXScriptEngine_EndTransportSequence(ScriptEngine);
+        ScriptEngine->EndTransportSequence();
         sectionMan->mWaitTransport = 0;
-        cSectionMan_activate(sectionMan, sectionMan->mBELocationID, 7);
+        sectionMan->activate(sectionMan->mBELocationID, 7);
         mSubState = kSectionLoad_Done;
         break;
     }
@@ -1664,8 +1572,6 @@ void cGFTransportWaitState::readFromReplayFrame(cBxReplayFrame* stream)
 //100%
 INCLUDE_ASM("main/gamestate", cGFPreEventState_gainFocus);
 #ifdef SKIP_ASM
-extern "C" void cBE_setState(int state);
-extern "C" void cCutSceneTransitionMan_ForceToRegularMode(void* p);
 extern "C" void cOVStateManager_gotoOverlay(int mode);
 struct sMgr_6BB0 {
     char pad0[0x64];
@@ -1693,22 +1599,21 @@ void cGFPreEventState::gainFocus(int)
 {
     mOverlayDone = 0;
     if (cGameComm_mGameComm != 0 && cGameComm_mGameComm->mError != 0) {
-        cCutSceneTransitionMan_ForceToRegularMode(SSXApp_s->mgr->world);
-        cBE_setState(0);
+        ((cCutSceneTransitionMan*)SSXApp_s->mgr->world)->ForceToRegularMode();
+        cBE::setState(0);
         return;
     }
     cOVStateManager_gotoOverlay(2);
     cPauseState_Stack[++cPauseState_StackIdx] = 1;
     cPauseState_Flags = cPauseState_FlagsTable[1];
-    cCutSceneTransitionMan_ForceToRegularMode(SSXApp_s->mgr->world);
-    cBE_setState(0);
+    ((cCutSceneTransitionMan*)SSXApp_s->mgr->world)->ForceToRegularMode();
+    cBE::setState(0);
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/gamestate", cGFPreEventState_update);
 #ifdef SKIP_ASM
-extern "C" void cGameState_gotoNextState(void* self);
 
 /**
  * Steps the pre-event game state: moves to the next state once the overlay is done (+0x8 is 1), unless the online
@@ -1720,7 +1625,7 @@ void cGFPreEventState::update()
 {
     if (cGameComm_mGameComm == 0 || cGameComm_mGameComm->mError == 0) {
         if (mOverlayDone == true) {
-            cGameState_gotoNextState(this);
+            gotoNextState();
         }
     }
 }
@@ -1754,9 +1659,7 @@ INCLUDE_ASM("main/gamestate", cGFPreEventState_ResetGameState);
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void cSSXScriptEngine_ResetNISList(void* a, int b);
 extern "C" cSSXAudio* cAudioInterface_bxAudio(void);
-extern "C" void cSSXAudio_ResetAudioVariables(void* mgr);
 extern cGame* cGameState_mpGame;
 
 static inline int isMode4_236CD8()
@@ -1773,13 +1676,13 @@ static inline int isMode4_236CD8()
  */
 void cGFPreEventState::ResetGameState()
 {
-    cSSXScriptEngine_ResetNISList(ScriptEngine, 0);
-    cBE_getInterface_Fv(cBE_getBE(), 0);
+    ScriptEngine->ResetNISList(0);
+    cBE::getBE()->getInterface(0);
     if (!isMode4_236CD8()) {
         cGameState_mpGame->AI->restart(AIS_PreRace);
         cGameState_mpGame->AI->ComputerRidersActive = 1;
     }
-    cSSXAudio_ResetAudioVariables(cAudioInterface_bxAudio());
+    cAudioInterface_bxAudio()->ResetAudioVariables();
 }
 #endif
 
@@ -1819,8 +1722,6 @@ INCLUDE_ASM("main/gamestate", cGFPostEventState_gainFocus);
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void cBENewPlayerInterface_setIsFirstTimeWC(void* iface, int i, int a);
-extern "C" void cSSXScriptEngine_ResetNISList(void* a, int b);
 extern "C" void cOVStateManager_gotoOverlay(int a);
 
 /**
@@ -1833,15 +1734,15 @@ extern "C" void cOVStateManager_gotoOverlay(int a);
  */
 void cGFPostEventState::gainFocus(int)
 {
-    cBE_getInterface_Fv(cBE_getBE(), 0);
+    cBE::getBE()->getInterface(0);
     if (cBENewRaceInterface_newRace.cGamePath == 0) {
         int i = 0;
-        void* iface = cBE_getInterface_Fv(cBE_getBE(), 1);
+        cBENewPlayerInterface* iface = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
         for (; i < cBENewRaceInterface_newRace.iNumberRiders; i++) {
-            cBENewPlayerInterface_setIsFirstTimeWC(iface, i, 0);
+            iface->setIsFirstTimeWC(i, 0);
         }
     }
-    cSSXScriptEngine_ResetNISList(ScriptEngine, 0);
+    ScriptEngine->ResetNISList(0);
     mOverlayDone = 0;
     cOVStateManager_gotoOverlay(7);
 }
@@ -1850,7 +1751,6 @@ void cGFPostEventState::gainFocus(int)
 //100%
 INCLUDE_ASM("main/gamestate", cGFPostEventState_update);
 #ifdef SKIP_ASM
-extern "C" void cGame_setState(void* self, int a, int b, int refresh);
 
 /**
  * Steps the post-event game state: once the overlay is done (+0x8 is 1) sets the game's state to 14 with
@@ -1861,7 +1761,7 @@ extern "C" void cGame_setState(void* self, int a, int b, int refresh);
 void cGFPostEventState::update()
 {
     if (mOverlayDone == true) {
-        cGame_setState(SSXApp->Game, 0xE, 2, 0);
+        SSXApp->Game->setState(0xE, 2, 0);
     }
 }
 #endif
@@ -1869,7 +1769,6 @@ void cGFPostEventState::update()
 //100%
 INCLUDE_ASM("main/gamestate", cGFPostEventState_loseFocus);
 #ifdef SKIP_ASM
-extern "C" void cUIStateStack_purgeNormalStates(void* list);
 extern cGame* cGameState_mpGame;
 
 /**
@@ -1880,7 +1779,7 @@ extern cGame* cGameState_mpGame;
  */
 void cGFPostEventState::loseFocus()
 {
-    cUIStateStack_purgeNormalStates(&cGameState_mpGame->UI->mStateStack);
+    cGameState_mpGame->UI->mStateStack.purgeNormalStates();
 }
 #endif
 
@@ -1918,7 +1817,6 @@ void cGFPostEventState::readFromReplayFrame(cBxReplayFrame* stream)
 INCLUDE_ASM("main/gamestate", cGFPodiumState_gainFocus);
 #ifdef SKIP_ASM
 extern "C" cSSXAudio* cAudioInterface_bxAudio(void);
-extern "C" void cSSXAudio_PlayCharTune(void* mgr);
 
 /**
  * Enters the podium state: calls cSSXAudio_PlayCharTune() on the audio object and turns the AI's computer actors on.
@@ -1928,7 +1826,7 @@ extern "C" void cSSXAudio_PlayCharTune(void* mgr);
  */
 void cGFPodiumState::gainFocus(int)
 {
-    cSSXAudio_PlayCharTune(cAudioInterface_bxAudio());
+    cAudioInterface_bxAudio()->PlayCharTune();
     SSXApp->Game->AI->ComputerActorsActive = 1;
 }
 #endif
@@ -1936,8 +1834,6 @@ void cGFPodiumState::gainFocus(int)
 //100%
 INCLUDE_ASM("main/gamestate", cGFPodiumState_update);
 #ifdef SKIP_ASM
-extern "C" int cSSXScriptEngine_GetNISListPlayState(void* a, int b);
-extern "C" void cGameState_gotoNextState(void* self);
 
 /**
  * Waits for the podium NIS to end, then moves the game to its next state.
@@ -1947,10 +1843,10 @@ extern "C" void cGameState_gotoNextState(void* self);
  */
 void cGFPodiumState::update()
 {
-    int playState = cSSXScriptEngine_GetNISListPlayState(ScriptEngine, 0);
+    int playState = ScriptEngine->GetNISListPlayState(0);
     int busy = playState != keNISListStatePlay_Stopped && playState != keNISListStatePlay_GoingToStop;
     if (!busy) {
-        cGameState_gotoNextState(this);
+        gotoNextState();
     }
 }
 #endif
@@ -2001,9 +1897,6 @@ void cGFPodiumState::readFromReplayFrame(cBxReplayFrame* stream)
 //100%
 INCLUDE_ASM("main/gamestate", cGFReplayStartState_gainFocus);
 #ifdef SKIP_ASM
-extern "C" void cWScriptMan_initMissions(void* a);
-extern "C" void cWScriptMan_runGlobalScripts(void* a);
-extern "C" void cBXLoadIndicator_Hide(void* hud, int a);
 extern "C" void cOVStateManager_triggerOverlay(int state);
 extern void* cWScriptMan_TheWScriptMan;
 
@@ -2013,9 +1906,9 @@ extern void* cWScriptMan_TheWScriptMan;
  */
 void cGFReplayStartState::gainFocus(int)
 {
-    cWScriptMan_initMissions(cWScriptMan_TheWScriptMan);
-    cWScriptMan_runGlobalScripts(cWScriptMan_TheWScriptMan);
-    cBXLoadIndicator_Hide(SSXApp->Game->LoadIndicator, 0);
+    ((cWScriptMan*)cWScriptMan_TheWScriptMan)->initMissions();
+    ((cWScriptMan*)cWScriptMan_TheWScriptMan)->runGlobalScripts();
+    SSXApp->Game->LoadIndicator->Hide(0);
     cOVStateManager_triggerOverlay(17);
 }
 #endif
@@ -2034,8 +1927,6 @@ void cGFReplayStartState::update()
 //100%
 INCLUDE_ASM("main/gamestate", cGFReplayStartState_loseFocus);
 #ifdef SKIP_ASM
-extern "C" void cWScriptMan_purgeMissions(void* a);
-extern "C" void cWScriptMan_setupMissions(void* a);
 extern void* cWScriptMan_TheWScriptMan;
 
 /**
@@ -2045,8 +1936,8 @@ extern void* cWScriptMan_TheWScriptMan;
  */
 void cGFReplayStartState::loseFocus()
 {
-    cWScriptMan_purgeMissions(cWScriptMan_TheWScriptMan);
-    cWScriptMan_setupMissions(cWScriptMan_TheWScriptMan);
+    ((cWScriptMan*)cWScriptMan_TheWScriptMan)->purgeMissions();
+    ((cWScriptMan*)cWScriptMan_TheWScriptMan)->setupMissions();
 }
 #endif
 
@@ -2334,7 +2225,6 @@ bool cInputSync::aiinputready()
 //100%
 INCLUDE_ASM("main/gamestate", cInputSync_aiupdate);
 #ifdef SKIP_ASM
-extern "C" void cInputPad_update(void* target, int a, void* data);
 
 /**
  * Feeds the synced pads their next received input sample, once every player's input for the frame is there.
@@ -2357,7 +2247,7 @@ bool cInputSync::aiupdate()
     for (i = 0; i < numsyncedpads; i++) {
         cInputSync_SyncedPad* syncedPad = &((&syncedpads[0]))[i];
         cInputSync_PadSample* inputSample = &(syncedPad->samples)[syncedPad->readpos % latency];
-        cInputPad_update(((void*)syncedPad->destinationpad), inputSample->NumButtons, ((char*)&inputSample->Buttons[0]));
+        syncedPad->destinationpad->update(inputSample->NumButtons, &inputSample->Buttons[0]);
         syncedPad->readpos++;
     }
     return true;
@@ -2368,7 +2258,6 @@ bool cInputSync::aiupdate()
 INCLUDE_ASM("main/gamestate", cInputSync_sendClientInput);
 #ifdef SKIP_ASM
 extern "C" int cInputSync_compressinput(cInputSync* self, cInputSync_PadSample* src, cInputSync_CompressedSample* dst);
-extern "C" void cGameComm_writePacket(void* mgr, int a, char* buf, int len);
 
 /**
  * Sends one local pad sample: compresses it, decompresses it back into @p src, and posts it on the network when the
@@ -2387,7 +2276,7 @@ void cInputSync::sendClientInput(cInputSync_PadSample* src)
     cGameComm* gameComm = cGameComm_mGameComm;
     int ok = gameComm->mSyncInput != 0 && gameComm->mError == 0 && gameComm->mConnected != 0;
     if (ok) {
-        cGameComm_writePacket((char*)cGameComm_mGameComm, 0, buf, len);
+        cGameComm_mGameComm->writePacket(0, buf, len);
     }
 }
 #endif

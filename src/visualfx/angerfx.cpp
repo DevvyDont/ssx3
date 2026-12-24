@@ -13,6 +13,7 @@
 #include "main/game.h"
 #include "main/ssxapp.h"
 #include "ai/rider.h"
+#include "be/beintaggression.h"
 
 //100%
 INCLUDE_ASM("visualfx/angerfx", cAngerFX_cAngerFX);
@@ -113,7 +114,6 @@ void cAngerFX::clearViewState()
 INCLUDE_ASM("visualfx/angerfx", cAngerFX_update);
 #ifdef SKIP_ASM
 void* cBEAggressionInterface_getThis();
-extern "C" int cBEAggressionInterface_getAggression(void* self, int a, int b);
 extern float D_00488EA0[];
 extern float D_00488F48[];
 extern float D_00488FF0[];
@@ -204,7 +204,7 @@ extern "C" void cAngerFX_update(sAnger_2D4C08* self)
     }
     for (unsigned int i = 0; i < players_2D4C08()->count; i++) {
         cGame* game = SSXApp->Game;
-        char* other = (char*)game->ViewMan->PlayerCamera[i]->ChaseController->Target->Rider;
+        cRider* other = game->ViewMan->PlayerCamera[i]->ChaseController->Target->Rider;
         if (other == 0) {
             continue;
         }
@@ -219,9 +219,9 @@ extern "C" void cAngerFX_update(sAnger_2D4C08* self)
             st->level = 0;
             return;
         }
-        void* aggr = cBEAggressionInterface_getThis();
+        cBEAggressionInterface* aggr = (cBEAggressionInterface*)cBEAggressionInterface_getThis();
         int riderAIIndex = RIDER_2D4C08(self)->getAIIndex();
-        int lvl = cBEAggressionInterface_getAggression(aggr, riderAIIndex, ((cRider*)other)->getAIIndex());
+        int lvl = aggr->getAggression(riderAIIndex, other->getAIIndex());
         int old = st->anger;
         st->anger = lvl;
         if (lvl >= 4) {

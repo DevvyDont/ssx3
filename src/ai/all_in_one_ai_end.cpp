@@ -39,7 +39,6 @@ INCLUDE_ASM("ai/all_in_one_ai_end", FocusCallback_operatorCall);
 
 
 
-extern "C" void FocusQuery_addcell(void* a, nash_Cell* node, int leaf);
 
 /**
  * Walks a focus octree node and its children, calling FocusQuery_addcell for every cell that overlaps one of the boxes.
@@ -74,7 +73,7 @@ void FocusCallback::operatorCall(nash_Cell* node, nash_CellKey* key)
         i++;
     } while (!ok);
     int leaf = key->level < 14;
-    FocusQuery_addcell(((void*)query), node, leaf);
+    query->addcell(node, leaf);
     if (leaf) {
         return;
     }

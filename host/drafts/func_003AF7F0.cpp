@@ -1,3 +1,8 @@
+extern "C" void f03B0_F0C8(void*, int) __asm__("RCMP_AV_SUBTITLE_SetPosY");
+extern "C" void f03B8_F0C8(void*, int) __asm__("RCMP_AV_SUBTITLE_SetWidth");
+extern "C" void f03C0_F0C8(void*, int) __asm__("RCMP_AV_SUBTITLE_SetHeight");
+extern "C" void f03C8_F0C8(void*, unsigned int) __asm__("RCMP_AV_SUBTITLE_SetStrID");
+extern "C" void f03D0_F0C8(void*, int) __asm__("RCMP_AV_SUBTITLE_SetFrameNumber");
 // The unit's allocator view and constructor declaration when this draft was scored (retired there onto
 // RCMP_RCMP_SYSTEM / RCMP_AV_SUBTITLE since), copied as they were.
 struct sAlloc_F0C8 {

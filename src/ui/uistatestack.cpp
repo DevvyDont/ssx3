@@ -380,7 +380,6 @@ INCLUDE_ASM("ui/uistatestack", cUIStateStack_purgeNormalStates);
 struct cList;
 struct cListNode;
 void* cList_first(cList*) __asm__("cList_first__FP5cList");
-int cListNode_isSentinel(cListNode*) __asm__("cListNode_isSentinel__FP9cListNode");
 
 static inline void setEnabled(cUIState* state, int v) { state->mAttrBits.mEnabled = v; }
 
@@ -395,7 +394,7 @@ void cUIStateStack::purgeNormalStates()
 {
     cUIState* n = (cUIState*)cList_first(((cList*)this));
     if (n != 0) {
-        while (!cListNode_isSentinel(n)) {
+        while (!n->isSentinel()) {
             cUIState* next = (cUIState*)n->mpNext;
             setMode(n, 7);
             setPendingDelete(n, 1);
@@ -411,13 +410,12 @@ INCLUDE_ASM("ui/uistatestack", cUIStateStack_destroyStates);
 #ifdef SKIP_ASM
 struct cList;
 struct cListNode;
-int cListNode_isSentinel(cListNode*) __asm__("cListNode_isSentinel__FP9cListNode");
 
 static inline void cUIStateStack_destroyStates_purge(cList* list)
 {
     cUIState* n = (cUIState*)list->first();
     if (((char*)n) != 0) {
-        while (!cListNode_isSentinel((cListNode*)n)) {
+        while (!n->isSentinel()) {
             char* next = (char*)n->mpNext;
             if (((n->mAttrState >> 6) & 1) == 0) {
                 n->onDestroyScreen();
@@ -445,7 +443,6 @@ void cUIStateStack::destroyStates()
 INCLUDE_ASM("ui/uistatestack", cUIStateStack_findState);
 #ifdef SKIP_ASM
 struct cListNode;
-int cListNode_isSentinel(cListNode*) __asm__("cListNode_isSentinel__FP9cListNode");
 
 /**
  * Finds a state by its hash name, searching the state stack and then the explicit-state list (+0x1C).
@@ -457,7 +454,7 @@ void* cUIStateStack::findState(int id)
 {
     cUIState* n = (cUIState*)cList_first((cList*)this);
     if (((char*)n) != 0) {
-        while (!cListNode_isSentinel((cListNode*)n)) {
+        while (!n->isSentinel()) {
             if (n->mHashName == id) {
                 return ((char*)n);
             }
@@ -466,7 +463,7 @@ void* cUIStateStack::findState(int id)
     }
     n = (cUIState*)mExplicitStack.first();
     if (((char*)n) != 0) {
-        while (!cListNode_isSentinel((cListNode*)n)) {
+        while (!n->isSentinel()) {
             if (n->mHashName == id) {
                 return ((char*)n);
             }
@@ -483,7 +480,6 @@ INCLUDE_ASM("ui/uistatestack", cUIStateStack_getCurrentState);
 struct cList;
 void* cList_first(cList*) __asm__("cList_first__FP5cList");
 struct cListNode;
-int cListNode_isSentinel(cListNode*) __asm__("cListNode_isSentinel__FP9cListNode");
 
 /**
  * Returns the current state: the first state on the stack whose enabled bit (bit 5 of mAttrState) is set.
@@ -494,7 +490,7 @@ void* cUIStateStack::getCurrentState()
 {
     cUIState* n = (cUIState*)cList_first((cList*)this);
     if (((void*)n) != 0) {
-        while (!cListNode_isSentinel((cListNode*)n)) {
+        while (!n->isSentinel()) {
             if ((n->mAttrState >> 5) & 1) {
                 return ((void*)n);
             }
@@ -669,7 +665,6 @@ cUIThing::~cUIThing()
 INCLUDE_ASM("ui/uistatestack", cUIThing_playAnimation);
 #ifdef SKIP_ASM
 extern "C" void cUIThing_deleteAnimation(cUIThing* self);
-extern "C" void cUIAnimation_start(void* self, int mode, unsigned short v);
 
 /**
  * Starts an animation on the UI thing, deleting the previous animation when it is a different one.
@@ -688,7 +683,7 @@ void cUIThing::playAnimation(void* anim, unsigned char mode, unsigned short fram
     }
     mAnimPlaybackStatus = mode;
     mpAnim = (cUIAnimation*)anim;
-    cUIAnimation_start(anim, mAnimPlaybackStatus, frameNum);
+    ((cUIAnimation*)anim)->start(mAnimPlaybackStatus, frameNum);
 }
 #endif
 
@@ -713,7 +708,6 @@ void cUIThing::deleteAnimation()
 //100%
 INCLUDE_ASM("ui/uistatestack", cUIThing_setFrameByPercent);
 #ifdef SKIP_ASM
-extern "C" int cUIAnimation_getNumFrames(void* obj);
 
 /**
  * Sets a UI thing's animation frame (+0xA of mpAnim) to its frame count times @p fraction, truncated.
@@ -724,9 +718,9 @@ extern "C" int cUIAnimation_getNumFrames(void* obj);
  */
 void cUIThing::setFrameByPercent(float fraction)
 {
-    void* obj = mpAnim;
+    cUIAnimation* obj = mpAnim;
     if (obj != 0) {
-        float frame = (float)cUIAnimation_getNumFrames(obj) * fraction;
+        float frame = (float)obj->getNumFrames() * fraction;
         mpAnim->mFrameNum = (short)frame;
     }
 }

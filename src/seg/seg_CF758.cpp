@@ -8,20 +8,19 @@
 #include "be/beintreward.h"
 #include "util/locale.h"
 #include "fe/festaterewards.h"
+#include "be/be.h"
+#include "be/beintecon.h"
+#include "be/beintmission.h"
+#include "fe/fecustom.h"
+#include "ui/uitext.h"
 //100%
 INCLUDE_ASM("seg/seg_CF758", setChallengeName);
 #ifdef SKIP_ASM
 struct cUIText;
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* cBE_getBE();
-cBEInterface* cBE_getInterface_CE758(void* be, int kind) __asm__("cBE_getInterface__Fv");
-void cUIText_setAsciiString(cUIText* text, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
-void cUIText_setUnicodeStringByID(cUIText* text, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
-extern "C" const char* cBENewRaceInterface_getLocationName(void* iface, int track);
 extern "C" void strcpy3(void* dst, void* src);
 // PORT: sprintf1 is a varargs formatter (dst, fmt, ...)
 extern "C" void sprintf1_CE758(void* dst, void* fmt, ...) __asm__("sprintf1");
-extern "C" void cUIText_setUnicodeString(cUIText* text, void* str);
 
 struct sReq_CE758
 {
@@ -70,18 +69,18 @@ static inline unsigned short* Loc_CE758(char* key)
 extern "C" void setChallengeName(cUIText* text, int peak, int kind, int idx)
 {
     if (kind == kTROPHY_EARNINGS) {
-        cUIText_setUnicodeStringByID(text, GetHashValue32("kT_OVRCMNEarnings"));
+        text->setUnicodeStringByID(GetHashValue32("kT_OVRCMNEarnings"));
         return;
     }
     if (kind == kTROPHY_EXPLORE) {
         if (idx == 0) {
-            cUIText_setUnicodeStringByID(text, GetHashValue32("kT_OVRCMNCollectibles"));
+            text->setUnicodeStringByID(GetHashValue32("kT_OVRCMNCollectibles"));
         } else {
-            cUIText_setUnicodeStringByID(text, GetHashValue32("kT_TITLEBigChallenges"));
+            text->setUnicodeStringByID(GetHashValue32("kT_TITLEBigChallenges"));
         }
         return;
     }
-    void* iface = cBE_getInterface_CE758(cBE_getBE(), 0);
+    cBENewRaceInterface* iface = (cBENewRaceInterface*)cBE::getBE()->getInterface(0);
     int type = gMedalsInfo_CE758[peak][kind][idx].type;
     int track = gMedalsInfo_CE758[peak][kind][idx].track;
     if (type == kGAMEEVENT_RIVALTIME) {
@@ -95,29 +94,29 @@ extern "C" void setChallengeName(cUIText* text, int peak, int kind, int idx)
             strcpy3(fmt, str_Throne_pct_s);
         }
         sprintf1_CE758(buf, fmt, Loc_CE758("kT_cmnRaceCaps"));
-        cUIText_setUnicodeString(text, buf);
+        text->setUnicodeString(buf);
     } else if (type == kGAMEEVENT_RIVALPOINTS) {
         if (peak == kPEAK_1) {
-            cUIText_setAsciiString(text, str_Happiness_Jam);
+            text->setAsciiString(str_Happiness_Jam);
         } else if (peak == kPEAK_2) {
-            cUIText_setAsciiString(text, str_Ruthless_Jam);
+            text->setAsciiString(str_Ruthless_Jam);
         } else if (peak == kPEAK_3) {
-            cUIText_setAsciiString(text, str_Throne_Jam);
+            text->setAsciiString(str_Throne_Jam);
         }
     } else if (type == kGAMEEVENT_TIME_PEAK1) {
-        cUIText_setUnicodeStringByID(text, GetHashValue32("kT_EventPk1Race"));
+        text->setUnicodeStringByID(GetHashValue32("kT_EventPk1Race"));
     } else if (type == kGAMEEVENT_TIME_PEAK2) {
-        cUIText_setUnicodeStringByID(text, GetHashValue32("kT_EventPk2Race"));
+        text->setUnicodeStringByID(GetHashValue32("kT_EventPk2Race"));
     } else if (type == kGAMEEVENT_TIME_PEAK3) {
-        cUIText_setUnicodeStringByID(text, GetHashValue32("kT_EventAllPeakRace"));
+        text->setUnicodeStringByID(GetHashValue32("kT_EventAllPeakRace"));
     } else if (type == kGAMEEVENT_POINTS_PEAK1) {
-        cUIText_setUnicodeStringByID(text, GetHashValue32("kT_EventPk1Jam"));
+        text->setUnicodeStringByID(GetHashValue32("kT_EventPk1Jam"));
     } else if (type == kGAMEEVENT_POINTS_PEAK2) {
-        cUIText_setUnicodeStringByID(text, GetHashValue32("kT_EventPk2Jam"));
+        text->setUnicodeStringByID(GetHashValue32("kT_EventPk2Jam"));
     } else if (type == kGAMEEVENT_POINTS_PEAK3) {
-        cUIText_setUnicodeStringByID(text, GetHashValue32("kT_EventAllPeakJam"));
+        text->setUnicodeStringByID(GetHashValue32("kT_EventAllPeakJam"));
     } else {
-        cUIText_setAsciiString(text, cBENewRaceInterface_getLocationName(iface, track));
+        text->setAsciiString((const char*)iface->getLocationName(track));
     }
 }
 #endif
@@ -126,18 +125,11 @@ extern "C" void setChallengeName(cUIText* text, int peak, int kind, int idx)
 INCLUDE_ASM("seg/seg_CF758", setChallengeStats);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-int cBEEconInterface_getTotalMoneyEarned(void* econ, int a, int b)
-    __asm__("cBEEconInterface_getTotalMoneyEarned__FPvii");
 extern "C" const char* getDollarString_price(int price) __asm__("getDollarString");
 extern "C" void sprintf2(void* buf, const char* fmt, ...);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 // PORT: SN soft-float float->double helper called by name
 extern "C" double fptodp(float f);
-extern "C" int cBEMissionInterface_getTotalCollectForPeak(void* iface, int peak);
-extern "C" int cBEMissionInterface_getCurrentCollectForPeak1(void* iface, int a, int b, int peak);
-extern "C" int cBEMissionInterface_getNumberMissionsOnPeak(void* iface, int peak);
-extern "C" int cBEMissionInterface_getNumberCompletedMissionsOnPeakByChar(void* iface, int a, int b, int peak);
-extern "C" unsigned int cBERewardInterface_getTrackHighScore(void* self, int b, int c, int d, int e);
 
 static inline unsigned int udiv_CE758(unsigned int a, unsigned int b)
 {
@@ -167,54 +159,54 @@ extern "C" void setChallengeStats(cUIText* text, int profileIndex, int character
 {
     unsigned short buf[100];
     char num[200];
-    void* reward = cBE_getInterface_CE758(cBE_getBE(), 13);
+    cBERewardInterface* reward = (cBERewardInterface*)cBE::getBE()->getInterface(13);
     if (kind == 3) {
-        int money = cBEEconInterface_getTotalMoneyEarned(cBE_getInterface_CE758(cBE_getBE(), 11), profileIndex, characterID);
+        int money = ((cBEEconInterface*)cBE::getBE()->getInterface(11))->getTotalMoneyEarned(profileIndex, characterID);
         unsigned short* fmt = Loc_CE758("kT_CMNYouEarnedNum");
         sprintf2(num, "%S", getDollarString_price(money));
         if (fmt != 0) {
             sprintf1_CE758(buf, fmt, num);
-            cUIText_setUnicodeString(text, buf);
+            text->setUnicodeString(buf);
         }
     } else if (kind == 2) {
-        void* iface = cBE_getInterface_CE758(cBE_getBE(), 10);
+        cBEMissionInterface* iface = (cBEMissionInterface*)cBE::getBE()->getInterface(10);
         if (idx == 0) {
-            int total = cBEMissionInterface_getTotalCollectForPeak(iface, peak);
-            int current = cBEMissionInterface_getCurrentCollectForPeak1(iface, profileIndex, characterID, peak);
+            int total = iface->getTotalCollectForPeak(peak);
+            int current = iface->getCurrentCollectForPeak1(profileIndex, characterID, peak);
             unsigned short* fmt = Loc_CE758("kT_CMNColllectNum");
             if (fmt != 0) {
                 sprintf1_CE758(buf, fmt, current, total);
-                cUIText_setUnicodeString(text, buf);
+                text->setUnicodeString(buf);
             }
         } else {
-            int total = cBEMissionInterface_getNumberMissionsOnPeak(iface, peak);
-            int current = cBEMissionInterface_getNumberCompletedMissionsOnPeakByChar(iface, profileIndex, characterID, peak);
+            int total = iface->getNumberMissionsOnPeak(peak);
+            int current = iface->getNumberCompletedMissionsOnPeakByChar(profileIndex, characterID, peak);
             unsigned short* fmt = Loc_CE758("kT_CMNChalCompNum");
             if (fmt != 0) {
                 sprintf1_CE758(buf, fmt, current, total);
-                cUIText_setUnicodeString(text, buf);
+                text->setUnicodeString(buf);
             }
         }
     } else if (kind == 0) {
         int track = gMedalsInfo_CE758[peak][kind][idx].track;
         int type = gMedalsInfo_CE758[peak][kind][idx].type;
-        unsigned int time = cBERewardInterface_getTrackHighScore(reward, profileIndex, characterID, type, track);
+        unsigned int time = reward->getTrackHighScore(profileIndex, characterID, type, track);
         unsigned int min = udiv_CE758(time, 60);
         unsigned int sec = umod_CE758(time, 60);
         sprintf(num, "%02.0f:%02.0f", fptodp((float)(int)min), fptodp((float)(int)sec));
         unsigned short* fmt = Loc_CE758("kT_OVRCMNYourBestTime");
         if (fmt != 0) {
             sprintf1_CE758(buf, fmt, num);
-            cUIText_setUnicodeString(text, buf);
+            text->setUnicodeString(buf);
         }
     } else if (kind == 1) {
         int track = gMedalsInfo_CE758[peak][kind][idx].track;
         int type = gMedalsInfo_CE758[peak][kind][idx].type;
-        int current = cBERewardInterface_getTrackHighScore(reward, profileIndex, characterID, type, track);
+        int current = reward->getTrackHighScore(profileIndex, characterID, type, track);
         unsigned short* fmt = Loc_CE758("kT_OVRCMNYourBestScore");
         if (fmt != 0) {
             sprintf1_CE758(buf, fmt, current);
-            cUIText_setUnicodeString(text, buf);
+            text->setUnicodeString(buf);
         }
     }
 }
@@ -223,13 +215,6 @@ extern "C" void setChallengeStats(cUIText* text, int profileIndex, int character
 //100%
 INCLUDE_ASM("seg/seg_CF758", getChallengeMedal);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-cBEInterface* cBE_getInterface_ED90(void* be, int kind) __asm__("cBE_getInterface__Fv");
-signed char cBERewardInterface_getTrackMedal(void* self, int a, int b, int track, int kind)
-    __asm__("cBERewardInterface_getTrackMedal__FPviiii");
-extern "C" int cBERewardInterface_getEarningsMedal(void* self, int a, int b, int kind);
-extern "C" int cBERewardInterface_getCollectiblesMedal(void* self, int a, int b, int kind);
-extern "C" int cBERewardInterface_getBigChallengesMedal(void* self, int a, int b, int kind);
 struct sReq_ED90
 {
     signed char track;
@@ -256,25 +241,25 @@ extern sReq_ED90 gMedalsInfo_ED90[][4][5] __asm__("gMedalsInfo");
  */
 extern "C" int getChallengeMedal(int profileIndex, int charId, int peakNum, int trophyType, int challengeIndex)
 {
-    void* rewardIface = cBE_getInterface_ED90(cBE_getBE(), 13);
+    cBERewardInterface* rewardIface = (cBERewardInterface*)cBE::getBE()->getInterface(13);
     if (trophyType == 2)
     {
         if (challengeIndex == 0)
         {
-            return cBERewardInterface_getCollectiblesMedal(rewardIface, profileIndex, charId, peakNum);
+            return rewardIface->getCollectiblesMedal(profileIndex, charId, peakNum);
         }
-        return cBERewardInterface_getBigChallengesMedal(rewardIface, profileIndex, charId, peakNum);
+        return rewardIface->getBigChallengesMedal(profileIndex, charId, peakNum);
     }
     int medal;
     if (trophyType != 3)
     {
         int kind = gMedalsInfo_ED90[peakNum][trophyType][challengeIndex].kind;
         int track = gMedalsInfo_ED90[peakNum][trophyType][challengeIndex].track;
-        medal = cBERewardInterface_getTrackMedal(rewardIface, profileIndex, charId, track, kind);
+        medal = rewardIface->getTrackMedal(profileIndex, charId, track, kind);
     }
     else
     {
-        medal = cBERewardInterface_getEarningsMedal(rewardIface, profileIndex, charId, peakNum);
+        medal = rewardIface->getEarningsMedal(profileIndex, charId, peakNum);
     }
     return medal;
 }
@@ -284,12 +269,7 @@ extern "C" int getChallengeMedal(int profileIndex, int charId, int peakNum, int 
 INCLUDE_ASM("seg/seg_CF758", cFEStateRewardGalleryBase_cFEStateRewardGalleryBase);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" signed char cFECustom_getPlayerCtrlMask(void* mgr, int player);
-signed char cBENewPlayerInterface_getPlayerCharID(void* self, int index)
-    __asm__("cBENewPlayerInterface_getPlayerCharID__FPvi");
 int cBELibrary_getRiderIndex(int flag);
-extern "C" int cBENewPlayerInterface_getLastHub(void* self, int index);
-extern "C" int cBEEconInterface_getMoney(void* self, int a, int b);
 
 /**
  * Constructs the reward gallery base state for a player.
@@ -315,7 +295,7 @@ cFEStateRewardGalleryBase::cFEStateRewardGalleryBase(cUIEngine* engine, signed c
     int j;
     mHashName = 47;
     mUserNum = player;
-    mCtrlBits = cFECustom_getPlayerCtrlMask((void*)mpEngine->mpCustom, player);
+    mCtrlBits = ((cFECustom*)mpEngine->mpCustom)->getPlayerCtrlMask(player);
     mRewardType = rewardType;
     mMaxRewardRows = 4;
     mMaxRewardColumns = 8;
@@ -345,10 +325,10 @@ cFEStateRewardGalleryBase::cFEStateRewardGalleryBase(cUIEngine* engine, signed c
             mpIconBacks[i][j] = 0;
         }
     }
-    cBEInterface* iface = cBE_getInterface_ED90(cBE_getBE(), 1);
-    mCharID = cBENewPlayerInterface_getPlayerCharID(iface, mUserNum);
+    cBENewPlayerInterface* iface = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
+    mCharID = iface->getPlayerCharID(mUserNum);
     if (inStore != 0) {
-        switch (cBENewPlayerInterface_getLastHub(iface, cBELibrary_getRiderIndex(mUserNum))) {
+        switch (iface->getLastHub(cBELibrary_getRiderIndex(mUserNum))) {
         case kLOCATION_HUB_A: mStoreNum = 1; break;
         case kLOCATION_HUB_B: mStoreNum = 1; break;
         case kLOCATION_HUB_C: mStoreNum = 2; break;
@@ -360,6 +340,6 @@ cFEStateRewardGalleryBase::cFEStateRewardGalleryBase(cUIEngine* engine, signed c
         mStoreNum = -1;
     }
     iface->discard();
-    mMoney = cBEEconInterface_getMoney(cBE_getInterface_ED90(cBE_getBE(), 11), mUserNum, mCharID);
+    mMoney = ((cBEEconInterface*)cBE::getBE()->getInterface(11))->getMoney(mUserNum, mCharID);
 }
 #endif

@@ -25,6 +25,9 @@
 #include "fe/screenpopup.h"
 #include "main/ssxapp.h"
 #include "pc_hook.h"
+#include "be/be.h"
+#include "be/beintoption.h"
+#include "fe/fecustom.h"
 #if !RETAIL_VTABLES
 // Host build: placement new (for objects whose memory is allocated ahead) and the game's tagged operator new
 // (cMemMan_alloc) for the new-expressions below; the PS2 build calls the constructors by their C names.
@@ -120,8 +123,6 @@ cScreenPopup::~cScreenPopup()
 INCLUDE_ASM("fe/fepopup", cScreenPopup_onCreateScreen);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
-extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 
 /**
  * Creates the popup's "popup" screen and starts it at frame 0.
@@ -131,12 +132,12 @@ extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag)
  */
 void cScreenPopup::onCreateScreen()
 {
-    void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("popup"), 0);
-    mpScreen = (cUIScreen*)screen;
+    cUIEngine* engine = mpEngine;
+    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("popup"), 0);
+    mpScreen = screen;
     if (screen != 0) {
         mbShowing = 1;
-        cUIScreen_playFrame(screen, 0, 0);
+        screen->playFrame(0, 0);
     }
 }
 #endif
@@ -194,7 +195,6 @@ INCLUDE_ASM("fe/fepopup", cScreenPopup_onGainTransition);
 #ifdef SKIP_ASM
 struct cUIScreen;
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-int cUIScreen_getFrameByLabel(cUIScreen* screen, int hash) __asm__("cUIScreen_getFrameByLabel__FP9cUIScreeni");
 extern "C" void cScreenPopup_initScreenPopup(cScreenPopup* self, cPopupInfo* p);
 extern "C" void cScreenPopup_scaleBackground(cScreenPopup* self, t3Vector* color);
 
@@ -222,7 +222,7 @@ bool cScreenPopup::onGainTransition(int first)
         scaleBackground(&bgScale);
         if (meBackgroundType == ePopupBackground_Blue)
             SetTextObjectsAlpha(0.0f);
-        int startFrame = cUIScreen_getFrameByLabel(mpScreen, GetHashValue32("Start"));
+        int startFrame = mpScreen->getFrameByLabel(GetHashValue32("Start"));
         if (startFrame != cUIScreen::kNoFrame)
             miStartFrame = startFrame;
         else
@@ -348,9 +348,9 @@ void cScreenPopup::SetTextObjectsAlpha(float fAlpha)
     SetAlpha_5F20(mpPostText, fAlpha);
     SetAlpha_5F20(mpTitleText, fAlpha);
     SetAlpha_5F20(mpTextBoxPair, fAlpha);
-    SetAlpha_5F20(cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("ngca")), fAlpha);
-    SetAlpha_5F20(cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("xba")), fAlpha);
-    SetAlpha_5F20(cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("ps2x")), fAlpha);
+    SetAlpha_5F20(mpScreen->getObjectByHashName(GetHashValue32("ngca")), fAlpha);
+    SetAlpha_5F20(mpScreen->getObjectByHashName(GetHashValue32("xba")), fAlpha);
+    SetAlpha_5F20(mpScreen->getObjectByHashName(GetHashValue32("ps2x")), fAlpha);
     for (int i = 0; i < 5; i++) {
         SetAlpha_5F20(mpOptions[i], fAlpha);
     }
@@ -366,7 +366,7 @@ extern "C" int sprintf(char* buf, const char* fmt, ...);
 
 static inline cUIThing* find_6260(cScreenPopup* self, char* name)
 {
-    return cUIScreen_getObjectByHashName(self->mpScreen, GetHashValue32(name));
+    return self->mpScreen->getObjectByHashName(GetHashValue32(name));
 }
 
 
@@ -918,7 +918,6 @@ void cScreenPopup::FillOptions(cPopupInfo* infop)
 //100%
 INCLUDE_ASM("fe/fepopup", cScreenPopup_setPrivateDefaultOption);
 #ifdef SKIP_ASM
-extern "C" void cUIMenu_setSelectedByIndex(void* menu, unsigned char idx);
 
 /**
  * Selects the menu entry one past an option index, clamped to the valid range.
@@ -945,7 +944,7 @@ void cScreenPopup::setPrivateDefaultOption(cUIMenu* menu, int idx, int max)
     } else if (idx > max) {
         idx = max;
     }
-    cUIMenu_setSelectedByIndex(menu, idx);
+    menu->setSelectedByIndex(idx);
 }
 #endif
 
@@ -1160,8 +1159,6 @@ float cScreenPopup::centerOffset()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/fepopup", cScreenPopup_centerPopup);
 #ifdef SKIP_ASM
-void cScreenPopup_determineAndSetScaling_7C20(void* self, t3Vector v) __asm__("cScreenPopup_determineAndSetScaling");
-void cScreenPopup_resizeBackground_7C20(void* self, t3Vector v, float a, float b) __asm__("cScreenPopup_resizeBackground");
 
 /**
  * Lays the popup out centred on screen.
@@ -1175,8 +1172,8 @@ void cScreenPopup::centerPopup()
 {
     float x = centerOffset() + mvOffset.x;
     float y = mvOffset.y;
-    cScreenPopup_determineAndSetScaling_7C20(this, mvCurSize);
-    cScreenPopup_resizeBackground_7C20(this, mvCurSize, mvOffset.x, y);
+    determineAndSetScaling(mvCurSize);
+    resizeBackground(mvCurSize, mvOffset.x, y);
     cUIThing* widget = mpMenu;
     if (widget != 0) {
         t3Vector widgetPos = widget->mPosition;
@@ -1360,8 +1357,6 @@ void cScreenPopup::setTextString1(cBXString& dst, const tPopupElement* info)
 INCLUDE_ASM("fe/fepopup", cScreenPopup_setTextString);
 #ifdef SKIP_ASM
 struct cUIText;
-extern "C" char* cUIText_getAsciiString(cUIText* text);
-extern "C" unsigned short* cUIText_getUnicodeString(cUIText* text);
 extern "C" int USTR_length(const unsigned short* s);
 extern "C" char* strcpy2(char* dst, const unsigned short* src);
 extern "C" void* cBXString_operatorE1(void* self, const char* str);
@@ -1380,12 +1375,12 @@ void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __a
  */
 void cScreenPopup::setTextString(void* dst, cUIText* text)
 {
-    char* ascii = cUIText_getAsciiString(text);
+    char* ascii = (char*)text->getAsciiString();
     if (ascii != 0) {
         cBXString_operatorE1(dst, ascii);
         return;
     }
-    unsigned short* unicode = cUIText_getUnicodeString(text);
+    unsigned short* unicode = (unsigned short*)text->getUnicodeString();
     if (unicode != 0) {
         char* buf = (char*)operator_new_tag(USTR_length(unicode) + 1, "ScreenPopuponWidgetEvent", 0x100, 0);
         strcpy2(buf, unicode);
@@ -1403,9 +1398,6 @@ void cScreenPopup::setTextString(void* dst, cUIText* text)
 INCLUDE_ASM("fe/fepopup", cScreenPopup_getStringSize);
 #ifdef SKIP_ASM
 struct cUIText;
-extern "C" void* cUIText_getFont(void* self);
-extern "C" float cFont_textExtent(void* self, const char* str, void* out, int n, float sx, float sy);
-extern "C" float cFont_textExtent1(void* self, const char* str, void* out, int n, float sx, float sy);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern char str_String_pct_08x[];
 
@@ -1425,7 +1417,7 @@ extern char str_String_pct_08x[];
 void cScreenPopup::getStringSize(cUIText* text, const tPopupElement* info, tRect* out)
 {
     t3Vector textScale = text->mScale;
-    cFont* scaledFont = (cFont*)cUIText_getFont(text);
+    cFont* scaledFont = (cFont*)text->getFont();
     float sx = scaledFont->BaseScale.x * textScale.x;
     float sy = scaledFont->BaseScale.y * textScale.y;
     scaledFont->Scale.x = sx;
@@ -1433,24 +1425,24 @@ void cScreenPopup::getStringSize(cUIText* text, const tPopupElement* info, tRect
     cFont* measureFont;
     switch (info->eType) {
     case ePopupStringType_Unicode:
-        measureFont = (cFont*)cUIText_getFont(text);
-        cFont_textExtent1(measureFont, (const char*)info->pustr, out, 0, measureFont->Scale.x, measureFont->Scale.y);
+        measureFont = (cFont*)text->getFont();
+        measureFont->textExtent1(info->pustr, out, 0, measureFont->Scale.x, measureFont->Scale.y);
         break;
     case ePopupStringType_Ascii:
-        measureFont = (cFont*)cUIText_getFont(text);
-        cFont_textExtent(measureFont, info->psz, out, 0, measureFont->Scale.x, measureFont->Scale.y);
+        measureFont = (cFont*)text->getFont();
+        measureFont->textExtent(info->psz, out, 0, measureFont->Scale.x, measureFont->Scale.y);
         break;
     case ePopupStringType_ID: {
         cFELocale* feLocale = SSXApp->FELocale;
         char* str = (char*)feLocale->getStringByHash(info->ui);
         if (str) {
-            measureFont = (cFont*)cUIText_getFont(text);
-            cFont_textExtent1(measureFont, str, out, 0, measureFont->Scale.x, measureFont->Scale.y);
+            measureFont = (cFont*)text->getFont();
+            measureFont->textExtent1((const unsigned short*)str, out, 0, measureFont->Scale.x, measureFont->Scale.y);
         } else {
             char buf[0x40];
             sprintf(buf, str_String_pct_08x, info->ui);
-            measureFont = (cFont*)cUIText_getFont(text);
-            cFont_textExtent(measureFont, buf, out, 0, measureFont->Scale.x, measureFont->Scale.y);
+            measureFont = (cFont*)text->getFont();
+            measureFont->textExtent(buf, out, 0, measureFont->Scale.x, measureFont->Scale.y);
         }
         break;
     }
@@ -1465,8 +1457,6 @@ void cScreenPopup::getStringSize(cUIText* text, const tPopupElement* info, tRect
 //100%
 INCLUDE_ASM("fe/fepopup", cScreenPopup_getStringSize1);
 #ifdef SKIP_ASM
-extern "C" void* cUIText_getFont(void* self);
-extern "C" float cFont_textExtent(void* self, const char* str, void* out, int n, float sx, float sy);
 
 /**
  * Measures an ascii string as a text widget would draw it, including the line height.
@@ -1482,14 +1472,14 @@ extern "C" float cFont_textExtent(void* self, const char* str, void* out, int n,
 void cScreenPopup::getStringSize1(cUIText* text, const char* str, tRect* out)
 {
     t3Vector scale = text->mScale;
-    cFont* font = (cFont*)cUIText_getFont(text);
+    cFont* font = (cFont*)text->getFont();
     float sx = font->BaseScale.x * scale.x;
     float sy = font->BaseScale.y * scale.y;
     font->Scale.x = sx;
     font->Scale.y = sy;
-    font = (cFont*)cUIText_getFont(text);
-    cFont_textExtent(font, str, out, 0, font->Scale.x, font->Scale.y);
-    font = (cFont*)cUIText_getFont(text);
+    font = (cFont*)text->getFont();
+    font->textExtent(str, out, 0, font->Scale.x, font->Scale.y);
+    font = (cFont*)text->getFont();
     out->H = scale.y * ((float)font->MaxCharHeight * font->BaseScale.y);
 }
 #endif
@@ -1497,8 +1487,6 @@ void cScreenPopup::getStringSize1(cUIText* text, const char* str, tRect* out)
 //100%
 INCLUDE_ASM("fe/fepopup", cScreenPopup_getStringSize2);
 #ifdef SKIP_ASM
-extern "C" void* cUIText_getFont(void* self);
-extern "C" float cFont_textExtent1(void* self, const char* str, void* out, int n, float sx, float sy);
 
 /**
  * Measures a unicode string as a text widget would draw it, including the line height.
@@ -1513,14 +1501,14 @@ extern "C" float cFont_textExtent1(void* self, const char* str, void* out, int n
 void cScreenPopup::getStringSize2(cUIText* text, const char* str, tRect* out)
 {
     t3Vector scale = text->mScale;
-    cFont* font = (cFont*)cUIText_getFont(text);
+    cFont* font = (cFont*)text->getFont();
     float sx = font->BaseScale.x * scale.x;
     float sy = font->BaseScale.y * scale.y;
     font->Scale.x = sx;
     font->Scale.y = sy;
-    font = (cFont*)cUIText_getFont(text);
-    cFont_textExtent1(font, str, out, 0, font->Scale.x, font->Scale.y);
-    font = (cFont*)cUIText_getFont(text);
+    font = (cFont*)text->getFont();
+    font->textExtent1((const unsigned short*)str, out, 0, font->Scale.x, font->Scale.y);
+    font = (cFont*)text->getFont();
     out->H = scale.y * ((float)font->MaxCharHeight * font->BaseScale.y);
 }
 #endif
@@ -2005,8 +1993,6 @@ void cScreenPopup::getMessageLineWrapSize1(const tPopupElement* msg, t3Vector* o
 //100%
 INCLUDE_ASM("fe/fepopup", cScreenPopup_getMessageLineWrapSize2);
 #ifdef SKIP_ASM
-extern "C" void* cUIText_getFont(void* self);
-extern "C" float cFont_charAdvance1(void* font, int c);
 extern "C" int USTR_length(const unsigned short* s);
 extern "C" void USTR_copy(unsigned short* dst, const unsigned short* src);
 void cMemMan_free(void* ptr);
@@ -2030,7 +2016,7 @@ void cScreenPopup::getMessageLineWrapSize2(cUIText* text, const unsigned short* 
     const unsigned short* str = strp;
     float* out = (float*)outp;
     text->mAttr.mWrap = true;
-    void* font = cUIText_getFont(text);
+    cFont* font = text->getFont();
     if (font == 0)
         return;
     int i = 0;
@@ -2048,7 +2034,7 @@ void cScreenPopup::getMessageLineWrapSize2(cUIText* text, const unsigned short* 
             w = 0.0f;
             i += 2;
         } else {
-            float cw = cFont_charAdvance1(font, buf[i]) * textScale.x;
+            float cw = font->charAdvance1(buf[i]) * textScale.x;
             w += cw;
             if (size.x < w) {
                 done = 1;
@@ -2069,8 +2055,6 @@ void cScreenPopup::getMessageLineWrapSize2(cUIText* text, const unsigned short* 
 INCLUDE_ASM("fe/fepopup", cScreenPopup_getMessageLineWrapSize);
 #ifdef SKIP_ASM
 // cScreenPopup::getMessageLineWrapSize(cUIText*, const char*, t3Vector&) (On Tour signature and locals).
-extern "C" void* cUIText_getFont(void* self);
-extern "C" float cFont_charAdvance(void* font, int c);  // cFont::charAdvance(char) const
 extern "C" int strlen(const char* s);
 extern "C" char* strcpy(char* dst, const char* src);
 void cMemMan_free(void* ptr);
@@ -2092,7 +2076,7 @@ void cScreenPopup::getMessageLineWrapSize(cUIText* pText, const char* pString, t
 {
     t3Vector& vSize = *(t3Vector*)pvSize;
     pText->mAttr.mWrap = true;
-    void* pFont = cUIText_getFont(pText);
+    cFont* pFont = pText->getFont();
     if (pFont == 0)
         return;
     int length = strlen(pString);
@@ -2115,7 +2099,7 @@ void cScreenPopup::getMessageLineWrapSize(cUIText* pText, const char* pString, t
             Pixels = 0.0f;
             j++;
         } else {
-            float advance = cFont_charAdvance(pFont, pTempString[j]) * vScale.x;
+            float advance = pFont->charAdvance(pTempString[j]) * vScale.x;
             Pixels += advance;
             if (vTextSize.x < Pixels) {
                 bFound = true;
@@ -2195,11 +2179,8 @@ void cScreenPopup::getTextBoxWrapSize(const tPopupElement* info, t3Vector* out, 
 INCLUDE_ASM("fe/fepopup", cScreenPopup_getTextBoxWrapSize1);
 #ifdef SKIP_ASM
 struct cUIText;
-extern "C" void* cUIText_getFont(void* self);
-extern "C" float cFont_charAdvance1(void* font, int c);
 extern "C" int USTR_length(const unsigned short* s);
 extern "C" void USTR_copy(unsigned short* dst, const unsigned short* src);
-extern "C" void cUIText_setUnicodeString(cUIText* text, void* p);
 void cMemMan_free(void* ptr);
 void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 extern char gUSTRBackSlash1;
@@ -2219,7 +2200,7 @@ extern char gUSTRBackSlash1;
 void cScreenPopup::getTextBoxWrapSize1(cUIText* text, const unsigned short* str, t3Vector* out)
 {
     text->mAttr.mWrap = true;
-    void* font = cUIText_getFont(text);
+    cFont* font = text->getFont();
     if (font == 0)
         return;
     int last = -1;
@@ -2242,7 +2223,7 @@ void cScreenPopup::getTextBoxWrapSize1(cUIText* text, const unsigned short* str,
                 w = 0.0f;
                 last = -1;
             } else {
-                float cw = cFont_charAdvance1(font, buf[i]) * textScale.x;
+                float cw = font->charAdvance1(buf[i]) * textScale.x;
                 if (buf[i] == ' ')
                     last = i;
                 w += cw;
@@ -2257,7 +2238,7 @@ void cScreenPopup::getTextBoxWrapSize1(cUIText* text, const unsigned short* str,
         }
     }
     getTextBoxSize1(text, buf, out);
-    cUIText_setUnicodeString(text, buf);
+    text->setUnicodeString(buf);
     if (buf != 0)
         cMemMan_free(buf);
 }
@@ -2442,7 +2423,6 @@ int cScreenPopup::getCurrentlySelected()
 INCLUDE_ASM("fe/fepopup", cScreenPopup_onWidgetMenu);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" char* cList_getByIndex(void* list, int idx);
 
 static inline void SetColour1CA180(cUIThing* obj, void* colour)
 {
@@ -2467,7 +2447,7 @@ int cScreenPopup::onWidgetMenu(cUIMenu* menu, unsigned int msg, unsigned int)
     case cUIMenu::kSCROLLCHANGE: {
         int sel = menu->mScrollItemCurrent;
         for (int i = 0; i < menu->mScrollItemNum; i++) {
-            cUIThing* obj = (cUIThing*)cList_getByIndex(&menu->mList, i);
+            cUIThing* obj = (cUIThing*)menu->mList.getByIndex(i);
             if (obj == mpTextBoxPair) {
                 obj = mpStaticBox;
             }
@@ -2635,7 +2615,6 @@ int cScreenPopup::handleEvent(int msg, void* pParam)
 INCLUDE_ASM("fe/fepopup", cScreenPopup_onUpdate);
 #ifdef SKIP_ASM
 
-extern "C" void cUIState_onUpdate(void*);
 
 /**
  * Updates the popup, first updating its parent state when the popup passes updates through.
@@ -2649,11 +2628,10 @@ void cScreenPopup::onUpdate()
         cUIState* obj = mpParentState;
         obj->onUpdate();
     }
-    cUIState_onUpdate(this);
+    cUIState::onUpdate();
 }
 #endif
 
-extern "C" void* cUIState_onRender2D(void* self);
 
 //100%
 INCLUDE_ASM("fe/fepopup", cScreenPopup_onRender2D__FPv);
@@ -2663,7 +2641,7 @@ INCLUDE_ASM("fe/fepopup", cScreenPopup_onRender2D__FPv);
  */
 void cScreenPopup::onRender2D()
 {
-    cUIState_onRender2D(this);
+    cUIState::onRender2D();
 }
 #endif
 
@@ -2673,8 +2651,6 @@ INCLUDE_ASM("fe/fepopup", cScreenPopup_onPopupEvent);
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" void cKeyboardPopup_setInputText(cKeyboardPopup* popup, const char* a1);
 extern "C" void cKeyboardPopup_setStatic2(cKeyboardPopup* popup, const char* a1);
-// PORT: the unit declares cUIStateStack_pop as void; it returns a value this caller ignores.
-extern "C" int cUIStateStack_pop_i(void* self, int a1) __asm__("cUIStateStack_pop");
 
 
 /**
@@ -2700,15 +2676,15 @@ void cScreenPopup::onPopupEvent(cUIState* child, unsigned int msg)
         }
         break;
     case cUIState::kONSCREENPOPUPOPTION0:
-        cUIStateStack_pop_i(&mpEngine->mStateStack, 1);
+        mpEngine->mStateStack.pop(1);
         miConfimationReturnCode = miActiveConfirmation + cUIState::kONSCREENPOPUPOPTION0;
         break;
     case cUIState::kONSCREENPOPUPOPTION1: case cUIState::kONSCREENPOPUPPREV:
         miConfimationReturnCode = cScreenPopup::kNoConfirmationResult;
-        cUIStateStack_pop_i(&mpEngine->mStateStack, 1);
+        mpEngine->mStateStack.pop(1);
         break;
     case cUIState::kONSCREENPOPUPOPTION2: case cUIState::kONSCREENPOPUPOPTION3: case cUIState::kONSCREENPOPUPOPTION4:
-        cUIStateStack_pop_i(&mpEngine->mStateStack, 1);
+        mpEngine->mStateStack.pop(1);
         break;
     case cUIState::kONPOPUPDESTROY:
         if (((void*)child) == (void*)mpKeyboard) {
@@ -2730,8 +2706,6 @@ void cScreenPopup::onPopupEvent(cUIState* child, unsigned int msg)
 INCLUDE_ASM("fe/fepopup", cScreenPopup_checkAndFixTextEntry);
 #ifdef SKIP_ASM
 struct cUIText;
-extern "C" void* cUIText_getFont(void* self);
-extern "C" float cFont_textExtent(void* self, const char* str, void* out, int n, float sx, float sy);
 extern "C" char* strcat(char* dst, const char* src);
 extern "C" int strlen(const char* s);
 extern "C" char* strcpy(char* dst, const char* src);
@@ -2740,8 +2714,8 @@ void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm
 
 static inline void measure_A6A0(cUIText* text, const char* s, float* out)
 {
-    cFont* f = (cFont*)cUIText_getFont(text);
-    cFont_textExtent(f, s, out, 0, f->Scale.x, f->Scale.y);
+    cFont* f = (cFont*)text->getFont();
+    f->textExtent(s, out, 0, f->Scale.x, f->Scale.y);
 }
 
 /**
@@ -2762,7 +2736,7 @@ void cScreenPopup::checkAndFixTextEntry(cUIText* text, const char* str)
     float ext[4];
     float dots[4];
     text->getSize(&size);
-    cFont* font = (cFont*)cUIText_getFont(text);
+    cFont* font = (cFont*)text->getFont();
     float sx = font->BaseScale.x * scale.x;
     float sy = font->BaseScale.y * scale.y;
     font->Scale.x = sx;
@@ -2964,7 +2938,6 @@ void cBuyPopupInfo::initBuyBolt(int boltName, int cost, int money)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/fepopup", cUIStateBuyPopup_cUIStateBuyPopup);
 #ifdef SKIP_ASM
-extern "C" unsigned char cFECustom_getPlayerCtrlMask(void* self, signed char a1);
 
 /**
  * Constructs the buy-confirmation popup state for one user.
@@ -2982,9 +2955,9 @@ cUIStateBuyPopup::cUIStateBuyPopup(cUIEngine* engine, cUIState* owner, signed ch
     mInfo.clear();
     mUserNum = idx;
     mHashName = 7;
-    void* custom = (void*)mpEngine->mpCustom;
+    cFECustom* custom = (cFECustom*)mpEngine->mpCustom;
     if (custom != 0) {
-        mCtrlBits = cFECustom_getPlayerCtrlMask(custom, idx);
+        mCtrlBits = custom->getPlayerCtrlMask(idx);
     }
     mInfo.clear();
 }
@@ -2994,19 +2967,17 @@ cUIStateBuyPopup::cUIStateBuyPopup(cUIEngine* engine, cUIState* owner, signed ch
 INCLUDE_ASM("fe/fepopup", cUIStateBuyPopup_onCreateScreen);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
-extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 
 /**
  * Creates the buy popup's screen "139buy_popup" and plays its first frame.
  */
 void cUIStateBuyPopup::onCreateScreen()
 {
-    void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("139buy_popup"), 0);
-    mpScreen = (cUIScreen*)screen;
+    cUIEngine* engine = mpEngine;
+    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("139buy_popup"), 0);
+    mpScreen = screen;
     if (screen != 0) {
-        cUIScreen_playFrame(screen, 0, 0);
+        screen->playFrame(0, 0);
     }
 }
 #endif
@@ -3016,7 +2987,6 @@ INCLUDE_ASM("fe/fepopup", cUIStateBuyPopup_onWidgetCreate);
 #ifdef SKIP_ASM
 struct cUIText;
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void cUIText_setUnicodeString(cUIText* text, void* p);
 extern "C" char* getDollarString(int value);  // [O] char* getDollarString(int value)
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 
@@ -3038,7 +3008,7 @@ void cUIStateBuyPopup::onWidgetCreate(cUIThing* widget)
         if (type == ePopupStringType_Ascii)
             text->setAsciiString(mInfo.mItemType.psz);
         else if (type == ePopupStringType_Unicode)
-            cUIText_setUnicodeString(text, (void*)mInfo.mItemType.pustr);
+            text->setUnicodeString(mInfo.mItemType.pustr);
         else if (type == ePopupStringType_ID)
             text->setUnicodeStringByID(mInfo.mItemType.ui);
     } else if (id == GetHashValue32("item name")) {
@@ -3046,7 +3016,7 @@ void cUIStateBuyPopup::onWidgetCreate(cUIThing* widget)
         if (type == ePopupStringType_Ascii)
             text->setAsciiString(mInfo.mItemName.psz);
         else if (type == ePopupStringType_Unicode)
-            cUIText_setUnicodeString(text, (void*)mInfo.mItemName.pustr);
+            text->setUnicodeString(mInfo.mItemName.pustr);
         else if (type == ePopupStringType_ID)
             text->setUnicodeStringByID(mInfo.mItemName.ui);
     } else if (id == GetHashValue32("question")) {
@@ -3054,7 +3024,7 @@ void cUIStateBuyPopup::onWidgetCreate(cUIThing* widget)
         if (type == ePopupStringType_Ascii)
             text->setAsciiString(mInfo.mQuestion.psz);
         else if (type == ePopupStringType_Unicode)
-            cUIText_setUnicodeString(text, (void*)mInfo.mQuestion.pustr);
+            text->setUnicodeString(mInfo.mQuestion.pustr);
         else if (type == ePopupStringType_ID)
             text->setUnicodeStringByID(mInfo.mQuestion.ui);
     } else if (id == GetHashValue32("cost_answer")) {
@@ -3072,10 +3042,10 @@ void cUIStateBuyPopup::onWidgetCreate(cUIThing* widget)
         }
     } else if (id == GetHashValue32("group credit")) {
         if (mInfo.mCreditsLeft <= 0)
-            ((cUIThing*)widget)->setVisible(0);
+            widget->setVisible(0);
     } else if (id == GetHashValue32("group cash")) {
         if (mInfo.mCreditsLeft > 0)
-            ((cUIThing*)widget)->setVisible(0);
+            widget->setVisible(0);
     }
 }
 #endif
@@ -3196,7 +3166,6 @@ void cUIStateBuyPopup::initBuyAttributes(int pAttrName, int cost, int money)
 //100%
 INCLUDE_ASM("fe/fepopup", cKeyboardPopup_cKeyboardPopup);
 #ifdef SKIP_ASM
-extern "C" void cBXString_Reset(void* self);
 extern "C" void cKeyboardPopup_fillSelectableKeys(cKeyboardPopup* self);
 extern void* Keyboard;
 
@@ -3233,7 +3202,7 @@ cKeyboardPopup::cKeyboardPopup(cUIEngine* engine, cUIState* owner, int Password,
     mbDisableForFirst = 0;
     miMaxCharacters = 0x3F;
     miCurrentKey = 29;
-    cBXString_Reset(&mszStatic);
+    mszStatic.Reset();
     cUsbKeyboard* bx = (cUsbKeyboard*)Keyboard;
     meSkipState = 2;
     miLastKey = 43;
@@ -3276,8 +3245,6 @@ cKeyboardPopup::~cKeyboardPopup()
 INCLUDE_ASM("fe/fepopup", cKeyboardPopup_onCreateScreen);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
-extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 
 /**
  * Creates the on-screen keyboard's "Fullkeyboard" screen and starts it at frame 0.
@@ -3286,11 +3253,11 @@ extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag)
  */
 void cKeyboardPopup::onCreateScreen()
 {
-    void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("Fullkeyboard"), 0);
-    mpScreen = (cUIScreen*)screen;
+    cUIEngine* engine = mpEngine;
+    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("Fullkeyboard"), 0);
+    mpScreen = screen;
     if (screen != 0) {
-        cUIScreen_playFrame(screen, 0, 0);
+        screen->playFrame(0, 0);
     }
 }
 #endif
@@ -3299,8 +3266,6 @@ void cKeyboardPopup::onCreateScreen()
 INCLUDE_ASM("fe/fepopup", cKeyboardPopup_onUpdate);
 #ifdef SKIP_ASM
 
-extern "C" void cUIState_onUpdate(void*);
-extern "C" void cUIStateStack_pop(void* self, int a1);
 
 /**
  * Updates the on-screen keyboard and closes it when the online overlay timeout runs out in a game.
@@ -3312,10 +3277,10 @@ extern "C" void cUIStateStack_pop(void* self, int a1);
  */
 void cKeyboardPopup::onUpdate()
 {
-    cUIState_onUpdate(this);
+    cUIState::onUpdate();
     PC_HOOK(keyboard_update, this);
     if (cGameComm_mGameComm != 0 && cGameComm_mGameComm->mOverlayTimeout == 0 && SSXApp->Game != 0) {
-        cUIStateStack_pop(&mpEngine->mStateStack, 1);
+        mpEngine->mStateStack.pop(1);
     }
     if (mbCallParentsUpdate != 0) {
         cUIState* obj = mpParentState;
@@ -3329,7 +3294,6 @@ void cKeyboardPopup::onUpdate()
 //100%
 INCLUDE_ASM("fe/fepopup", cKeyboardPopup_onWidgetEvent);
 #ifdef SKIP_ASM
-extern "C" void cUIStateStack_pop(void* self, int a1);
 
 /**
  * Closes the keyboard on widget events kONNEXT and kONPREV by popping the top state of the engine's stack.
@@ -3342,7 +3306,7 @@ void cKeyboardPopup::onWidgetEvent(cUIThing* pWidget, unsigned int Event)
     switch (Event) {
     case cUIState::kONNEXT:
     case cUIState::kONPREV:
-        cUIStateStack_pop(&mpEngine->mStateStack, 1);
+        mpEngine->mStateStack.pop(1);
         break;
     }
 }
@@ -3464,8 +3428,6 @@ void cKeyboardPopup::setInputText(const char* str)
 //100%
 INCLUDE_ASM("fe/fepopup", cKeyboardPopup_kbMoveLeft);
 #ifdef SKIP_ASM
-// PORT: cKeyboardPopup_allowSelection's third parameter is an int* out-param; the unit declares it (void*, int, int).
-int cKeyboardPopup_allowSelection_out(void* self, int idx, int* out) __asm__("cKeyboardPopup_allowSelection");
 extern signed char cKeyboardPopup_m_KeyValues[];
 
 /**
@@ -3514,7 +3476,7 @@ void cKeyboardPopup::kbMoveLeft(int bControllerInput)
     while (cKeyboardPopup_m_KeyValues[miCurrentKey] == '*')
         miCurrentKey -= 1;
     int val;
-    if (cKeyboardPopup_allowSelection_out(this, miCurrentKey, &val)) {
+    if (allowSelection(miCurrentKey, &val)) {
         meSkipState = eKeyStateType_Both;
     } else {
         kbMoveLeft(0);
@@ -3527,8 +3489,6 @@ void cKeyboardPopup::kbMoveLeft(int bControllerInput)
 //100%
 INCLUDE_ASM("fe/fepopup", cKeyboardPopup_kbMoveRight);
 #ifdef SKIP_ASM
-// PORT: cKeyboardPopup_allowSelection's third parameter is an int* out-param; the unit declares it (void*, int, int).
-int cKeyboardPopup_allowSelection_out(void* self, int idx, int* out) __asm__("cKeyboardPopup_allowSelection");
 extern signed char cKeyboardPopup_m_KeyValues[];
 
 /**
@@ -3564,7 +3524,7 @@ void cKeyboardPopup::kbMoveRight(int bControllerInput)
             int skipState = meSkipState;
             if (skipState == eKeyStateType_Both || (flag && skipState == eKeyStateType_Reg)
                 || (!flag && skipState == eKeyStateType_Reg)) {
-                if (cKeyboardPopup_allowSelection_out(this, old, 0)) {
+                if (allowSelection(old, 0)) {
                     // the do/while(0) wrapper (a compiled-out macro block) is needed to match register allocation
                     do {
                         miCurrentKey = old;
@@ -3584,7 +3544,7 @@ void cKeyboardPopup::kbMoveRight(int bControllerInput)
     while (cKeyboardPopup_m_KeyValues[miCurrentKey] == '*')
         miCurrentKey += 1;
     int val;
-    if (cKeyboardPopup_allowSelection_out(this, miCurrentKey, &val)) {
+    if (allowSelection(miCurrentKey, &val)) {
         meSkipState = eKeyStateType_Both;
     } else {
         kbMoveRight(0);
@@ -3597,8 +3557,6 @@ void cKeyboardPopup::kbMoveRight(int bControllerInput)
 //100%
 INCLUDE_ASM("fe/fepopup", cKeyboardPopup_kbMoveUp);
 #ifdef SKIP_ASM
-// PORT: cKeyboardPopup_allowSelection's third parameter is an int* out-param; the unit declares it (void*, int, int).
-int cKeyboardPopup_allowSelection_out(void* self, int idx, int* out) __asm__("cKeyboardPopup_allowSelection");
 extern signed char cKeyboardPopup_m_KeyValues[];
 extern "C" bool cKeyboardPopup_handleMovementUpFromQuickKeyRow(cKeyboardPopup* self, int a1);
 extern "C" bool cKeyboardPopup_handleMovementUpFromNumberRow(cKeyboardPopup* self, int a1);
@@ -3638,7 +3596,7 @@ void cKeyboardPopup::kbMoveUp(int bControllerInput)
             int skipState = meSkipState;
             if (skipState == eKeyStateType_Both || (flag && skipState == eKeyStateType_Reg)
                 || (!flag && skipState == eKeyStateType_Reg)) {
-                if (cKeyboardPopup_allowSelection_out(this, old, 0)) {
+                if (allowSelection(old, 0)) {
                     miCurrentKey = old;
                     return;
                 }
@@ -3666,7 +3624,7 @@ void cKeyboardPopup::kbMoveUp(int bControllerInput)
     while (cKeyboardPopup_m_KeyValues[miCurrentKey] == '*')
         miCurrentKey -= 1;
     int val;
-    if (cKeyboardPopup_allowSelection_out(this, miCurrentKey, &val)) {
+    if (allowSelection(miCurrentKey, &val)) {
         meSkipState = eKeyStateType_Both;
     } else {
         kbMoveUp(0);
@@ -3679,8 +3637,6 @@ void cKeyboardPopup::kbMoveUp(int bControllerInput)
 //100%
 INCLUDE_ASM("fe/fepopup", cKeyboardPopup_kbMoveDown);
 #ifdef SKIP_ASM
-// PORT: cKeyboardPopup_allowSelection's third parameter is an int* out-param; the unit declares it (void*, int, int).
-int cKeyboardPopup_allowSelection_out(void* self, int idx, int* out) __asm__("cKeyboardPopup_allowSelection");
 extern signed char cKeyboardPopup_m_KeyValues[];
 extern "C" bool cKeyboardPopup_handleMovementDownFromQuickKeyRow(cKeyboardPopup* self, int a1);
 extern "C" bool cKeyboardPopup_handleMovementDownFromLast(cKeyboardPopup* self, int a1);
@@ -3720,7 +3676,7 @@ void cKeyboardPopup::kbMoveDown(int bControllerInput)
             int skipState = meSkipState;
             if (skipState == eKeyStateType_Both || (flag && skipState == eKeyStateType_Reg)
                 || (!flag && skipState == eKeyStateType_Reg)) {
-                if (cKeyboardPopup_allowSelection_out(this, old, 0)) {
+                if (allowSelection(old, 0)) {
                     miCurrentKey = old;
                     return;
                 }
@@ -3746,7 +3702,7 @@ void cKeyboardPopup::kbMoveDown(int bControllerInput)
     while (cKeyboardPopup_m_KeyValues[miCurrentKey] == '*')
         miCurrentKey += 1;
     int val;
-    if (cKeyboardPopup_allowSelection_out(this, miCurrentKey, &val)) {
+    if (allowSelection(miCurrentKey, &val)) {
         meSkipState = eKeyStateType_Both;
     } else {
         kbMoveDown(0);
@@ -3759,8 +3715,6 @@ void cKeyboardPopup::kbMoveDown(int bControllerInput)
 //100%
 INCLUDE_ASM("fe/fepopup", cKeyboardPopup_handleMovementUpFromQuickKeyRow);
 #ifdef SKIP_ASM
-// PORT: cKeyboardPopup_allowSelection's third parameter is an int* out-param; the unit declares it (void*, int, int).
-int cKeyboardPopup_allowSelection_out(void* self, int idx, int* out) __asm__("cKeyboardPopup_allowSelection");
 extern "C" void cKeyboardPopup_skipRowToBottom(cKeyboardPopup* self, int a1);
 
 /**
@@ -3779,7 +3733,7 @@ bool cKeyboardPopup::handleMovementUpFromQuickKeyRow(int bUseReg)
     int val;
     int state = miCurrentKey;
     if (state >= eKeyboard_Q2 && state <= eKeyboard_Q5) {
-        if (cKeyboardPopup_allowSelection_out(this, eKeyboard_SPACE, &val)) {
+        if (allowSelection(eKeyboard_SPACE, &val)) {
             miCurrentKey = eKeyboard_SPACE;
         } else {
             if (val) {
@@ -3789,7 +3743,7 @@ bool cKeyboardPopup::handleMovementUpFromQuickKeyRow(int bUseReg)
         }
         return true;
     } else if (state >= eKeyboard_Q6 && state <= eKeyboard_Q7) {
-        if (cKeyboardPopup_allowSelection_out(this, eKeyboard_LARROW, &val)) {
+        if (allowSelection(eKeyboard_LARROW, &val)) {
             miCurrentKey = eKeyboard_LARROW;
         } else {
             if (val) {
@@ -3799,7 +3753,7 @@ bool cKeyboardPopup::handleMovementUpFromQuickKeyRow(int bUseReg)
         }
         return true;
     } else if (state >= eKeyboard_Q8 && state <= eKeyboard_Q9) {
-        if (cKeyboardPopup_allowSelection_out(this, eKeyboard_DARROW, &val)) {
+        if (allowSelection(eKeyboard_DARROW, &val)) {
             miCurrentKey = eKeyboard_DARROW;
         } else {
             if (val) {
@@ -3816,8 +3770,6 @@ bool cKeyboardPopup::handleMovementUpFromQuickKeyRow(int bUseReg)
 //100%
 INCLUDE_ASM("fe/fepopup", cKeyboardPopup_handleMovementDownFromQuickKeyRow);
 #ifdef SKIP_ASM
-// PORT: cKeyboardPopup_allowSelection's third parameter is an int* out-param; the unit declares it (void*, int, int).
-int cKeyboardPopup_allowSelection_out(void* self, int idx, int* out) __asm__("cKeyboardPopup_allowSelection");
 extern "C" void cKeyboardPopup_moveDownRows(cKeyboardPopup* self);
 
 /**
@@ -3832,7 +3784,7 @@ bool cKeyboardPopup::handleMovementDownFromQuickKeyRow(int bUseReg)
     int val;
     int state = miCurrentKey;
     if (state == eKeyboard_Q1) {
-        if (cKeyboardPopup_allowSelection_out(this, eKeyboard_2, &val)) {
+        if (allowSelection(eKeyboard_2, &val)) {
             miCurrentKey = eKeyboard_2;
         } else {
             if (val) {
@@ -3842,7 +3794,7 @@ bool cKeyboardPopup::handleMovementDownFromQuickKeyRow(int bUseReg)
         }
         return true;
     } else if (state == eKeyboard_Q2) {
-        if (cKeyboardPopup_allowSelection_out(this, eKeyboard_4, &val)) {
+        if (allowSelection(eKeyboard_4, &val)) {
             miCurrentKey = eKeyboard_4;
         } else {
             if (val) {
@@ -3859,8 +3811,6 @@ bool cKeyboardPopup::handleMovementDownFromQuickKeyRow(int bUseReg)
 //100%
 INCLUDE_ASM("fe/fepopup", cKeyboardPopup_handleMovementDownFromLast);
 #ifdef SKIP_ASM
-// PORT: cKeyboardPopup_allowSelection's third parameter is an int* out-param; the unit declares it (void*, int, int).
-int cKeyboardPopup_allowSelection_out(void* self, int idx, int* out) __asm__("cKeyboardPopup_allowSelection");
 extern "C" void cKeyboardPopup_skipRowToTop(cKeyboardPopup* self);
 
 /**
@@ -3879,9 +3829,9 @@ bool cKeyboardPopup::handleMovementDownFromLast(int bUseReg)
     int otherCaseAllowed;
     int state = miCurrentKey;
     if (state == eKeyboard_LARROW) {
-        if (cKeyboardPopup_allowSelection_out(this, eKeyboard_ESC, &val)) {
+        if (allowSelection(eKeyboard_ESC, &val)) {
             miCurrentKey = eKeyboard_Q6;
-        } else if (cKeyboardPopup_allowSelection_out(this, eKeyboard_9, &val)) {
+        } else if (allowSelection(eKeyboard_9, &val)) {
             miCurrentKey = eKeyboard_9;
         } else {
             if (val) {
@@ -3891,7 +3841,7 @@ bool cKeyboardPopup::handleMovementDownFromLast(int bUseReg)
         }
         return true;
     } else if (state == eKeyboard_SPACE) {
-        if (cKeyboardPopup_allowSelection_out(this, eKeyboard_5, &otherCaseAllowed)) {
+        if (allowSelection(eKeyboard_5, &otherCaseAllowed)) {
             miCurrentKey = eKeyboard_5;
         } else {
             if (otherCaseAllowed) {
@@ -3908,8 +3858,6 @@ bool cKeyboardPopup::handleMovementDownFromLast(int bUseReg)
 //100%
 INCLUDE_ASM("fe/fepopup", cKeyboardPopup_handleMovementUpFromNumberRow);
 #ifdef SKIP_ASM
-// PORT: cKeyboardPopup_allowSelection's third parameter is an int* out-param; the unit declares it (void*, int, int).
-int cKeyboardPopup_allowSelection_out(void* self, int idx, int* out) __asm__("cKeyboardPopup_allowSelection");
 
 /**
  * Moves up from the number row (keys 14-27) to the quick keys or onto the bottom row's wide keys.
@@ -3925,7 +3873,7 @@ int cKeyboardPopup_allowSelection_out(void* self, int idx, int* out) __asm__("cK
 bool cKeyboardPopup::handleMovementUpFromNumberRow(int bUseReg)
 {
     int val;
-    int allowed = cKeyboardPopup_allowSelection_out(this, eKeyboard_ESC, 0);
+    int allowed = allowSelection(eKeyboard_ESC, 0);
     int state = miCurrentKey;
     if (allowed) {
         if (state >= eKeyboard_2 && state <= eKeyboard_3) {
@@ -3938,7 +3886,7 @@ bool cKeyboardPopup::handleMovementUpFromNumberRow(int bUseReg)
         return false;
     }
     if (state >= eKeyboard_1 && state <= eKeyboard_8) {
-        if (cKeyboardPopup_allowSelection_out(this, eKeyboard_SPACE, &val)) {
+        if (allowSelection(eKeyboard_SPACE, &val)) {
             miCurrentKey = eKeyboard_SPACE;
         } else {
             if (val) {
@@ -3952,7 +3900,7 @@ bool cKeyboardPopup::handleMovementUpFromNumberRow(int bUseReg)
         }
         return true;
     } else if (state == eKeyboard_9) {
-        if (cKeyboardPopup_allowSelection_out(this, eKeyboard_LARROW, &val)) {
+        if (allowSelection(eKeyboard_LARROW, &val)) {
             miCurrentKey = eKeyboard_LARROW;
         } else {
             if (val) {
@@ -3962,7 +3910,7 @@ bool cKeyboardPopup::handleMovementUpFromNumberRow(int bUseReg)
         }
         return true;
     } else if (state == eKeyboard_EQUALS) {
-        if (cKeyboardPopup_allowSelection_out(this, eKeyboard_RARROW, &val)) {
+        if (allowSelection(eKeyboard_RARROW, &val)) {
             miCurrentKey = eKeyboard_RARROW;
         } else {
             if (val) {
@@ -3972,7 +3920,7 @@ bool cKeyboardPopup::handleMovementUpFromNumberRow(int bUseReg)
         }
         return true;
     } else if (state >= eKeyboard_0 && state <= eKeyboard_MINUS) {
-        if (cKeyboardPopup_allowSelection_out(this, eKeyboard_DARROW, &val)) {
+        if (allowSelection(eKeyboard_DARROW, &val)) {
             miCurrentKey = eKeyboard_DARROW;
         } else {
             if (val) {
@@ -3989,8 +3937,6 @@ bool cKeyboardPopup::handleMovementUpFromNumberRow(int bUseReg)
 //100%
 INCLUDE_ASM("fe/fepopup", cKeyboardPopup_handleMovementUpFromLast);
 #ifdef SKIP_ASM
-// PORT: cKeyboardPopup_allowSelection's third parameter is an int* out-param; the unit declares it (void*, int, int).
-int cKeyboardPopup_allowSelection_out(void* self, int idx, int* out) __asm__("cKeyboardPopup_allowSelection");
 extern "C" void cKeyboardPopup_moveUpRows(cKeyboardPopup* self);
 
 /**
@@ -4005,7 +3951,7 @@ bool cKeyboardPopup::handleMovementUpFromLast(int bUseReg)
     int val;
     int state = miCurrentKey;
     if (state == eKeyboard_LARROW) {
-        if (cKeyboardPopup_allowSelection_out(this, eKeyboard_FORWARDSLASH, &val)) {
+        if (allowSelection(eKeyboard_FORWARDSLASH, &val)) {
             miCurrentKey = eKeyboard_FORWARDSLASH;
         } else {
             if (val) {
@@ -4015,7 +3961,7 @@ bool cKeyboardPopup::handleMovementUpFromLast(int bUseReg)
         }
         return true;
     } else if (state == eKeyboard_DARROW) {
-        if (cKeyboardPopup_allowSelection_out(this, eKeyboard_FORWARDSLASH, &val)) {
+        if (allowSelection(eKeyboard_FORWARDSLASH, &val)) {
             miCurrentKey = eKeyboard_FORWARDSLASH;
         } else {
             if (val) {
@@ -4032,8 +3978,6 @@ bool cKeyboardPopup::handleMovementUpFromLast(int bUseReg)
 //100%
 INCLUDE_ASM("fe/fepopup", cKeyboardPopup_handleMovementDownToLast);
 #ifdef SKIP_ASM
-// PORT: cKeyboardPopup_allowSelection's third parameter is an int* out-param; the unit declares it (void*, int, int).
-int cKeyboardPopup_allowSelection_out(void* self, int idx, int* out) __asm__("cKeyboardPopup_allowSelection");
 
 /**
  * Moves down from the row above the last one onto the space (eKeyboard_SPACE) or arrow-left (eKeyboard_LARROW) key.
@@ -4049,7 +3993,7 @@ bool cKeyboardPopup::handleMovementDownToLast(int bUseReg)
     int val;
     int state = miCurrentKey;
     if (state == eKeyboard_Z) {
-        if (cKeyboardPopup_allowSelection_out(this, eKeyboard_SPACE, &val)) {
+        if (allowSelection(eKeyboard_SPACE, &val)) {
             miCurrentKey = eKeyboard_SPACE;
         } else {
             if (val) {
@@ -4059,7 +4003,7 @@ bool cKeyboardPopup::handleMovementDownToLast(int bUseReg)
         }
         return true;
     } else if (state >= eKeyboard_X && state <= eKeyboard_PERIOD) {
-        if (cKeyboardPopup_allowSelection_out(this, eKeyboard_SPACE, &val)) {
+        if (allowSelection(eKeyboard_SPACE, &val)) {
             miCurrentKey = eKeyboard_SPACE;
         } else {
             if (val) {
@@ -4069,7 +4013,7 @@ bool cKeyboardPopup::handleMovementDownToLast(int bUseReg)
         }
         return true;
     } else if (state == eKeyboard_FORWARDSLASH) {
-        if (cKeyboardPopup_allowSelection_out(this, eKeyboard_LARROW, &val)) {
+        if (allowSelection(eKeyboard_LARROW, &val)) {
             miCurrentKey = eKeyboard_LARROW;
         } else {
             if (val) {
@@ -4175,10 +4119,6 @@ extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" bool cKeyboardPopup_getObjName(cKeyboardPopup* self, int key, char* out, int a3);
 extern "C" void cKeyboardPopup_AddCharacterEdit(cKeyboardPopup* self);
 extern "C" void cKeyboardPopup_handleQuickKeyPress(cKeyboardPopup* self, int digit);
-// PORT: cKeyboardPopup_allowSelection's third parameter is an int* out-param; the unit declares it (void*, int, int).
-int cKeyboardPopup_allowSelection_out(void* self, int idx, int* out) __asm__("cKeyboardPopup_allowSelection");
-// cUIStateStack_pop returns its last list node in $v0; the unit declares it void.
-void* cUIStateStack_pop_r(void* self, int a1) __asm__("cUIStateStack_pop");
 
 
 /**
@@ -4210,7 +4150,7 @@ void cKeyboardPopup::pressKey(int flag)
         }
     }
     moved = 0;
-    if (flag == 0 && cKeyboardPopup_allowSelection_out(this, miCurrentKey, 0) != 0) {
+    if (flag == 0 && allowSelection(miCurrentKey, 0) != 0) {
         switch (miCurrentKey) {
         case eKeyboard_BACKSPACE: {
             int len = strlen(mszEditString);
@@ -4276,16 +4216,16 @@ void cKeyboardPopup::pressKey(int flag)
         }
         case eKeyboard_ENTER:
             if (mbPopOnEnd != 0)
-                cUIStateStack_pop_r(&mpEngine->mStateStack, 1);
+                mpEngine->mStateStack.pop(1);
             mbAcceptText = 1;
             mpParentState->onWidgetEvent(0, cUIState::kONKEYBOARDEND);
             break;
         case eKeyboard_SPACE:
-            if (cKeyboardPopup_allowSelection_out(this, eKeyboard_SPACE, 0) != 0)
+            if (allowSelection(eKeyboard_SPACE, 0) != 0)
                 AddCharacterEdit();
             break;
         case eKeyboard_ESC:
-            cUIStateStack_pop_r(&mpEngine->mStateStack, 1);
+            mpEngine->mStateStack.pop(1);
             mpParentState->onWidgetEvent(0, cUIState::kONKEYBOARDCANCEL);
             break;
         case eKeyboard_Q1:
@@ -4320,7 +4260,7 @@ void cKeyboardPopup::pressKey(int flag)
     if (redo) {
         char name[32];
         getObjName(eKeyboard_CLEAR, name, 1);
-        cUIThing* keyObj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(name));
+        cUIThing* keyObj = mpScreen->getObjectByHashName(GetHashValue32(name));
         if (keyObj != 0) {
             // PORT: takes the address of a temporary (accepted by g++ 2.95); use a named local elsewhere.
             keyObj->setColour(tARGB(0.3f, 0.0f, 0.0f, 0.0f));
@@ -4459,7 +4399,7 @@ extern "C" void cKeyboardPopup_updateCursor(cKeyboardPopup* self);
 void cKeyboardPopup::updateEdit(int bDropFromRight)
 {
     updateViewable(bDropFromRight);
-    cUIText* text = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("EnterValue"));
+    cUIText* text = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("EnterValue"));
     if (text != 0) {
         if (mbPassword != 0) {
             setPasswordText((char*)&mszViewableString);
@@ -4487,7 +4427,7 @@ struct cFont_CC8D8 {
     float ScaleX, ScaleY;
     float textExtent(const char* str, tRect_CC8D8* rect, bool add)
     {
-        return cFont_textExtent(this, str, rect, add, ScaleX, ScaleY);
+        return ((cFont*)this)->textExtent(str, rect, add, ScaleX, ScaleY);
     }
 };
 
@@ -4510,13 +4450,13 @@ void cKeyboardPopup::updateViewable(int bDropFromRight)
     if (strlen(mszEditString) != 0) {
         float fAllowableLength;
         cUIText* pText =
-            (cUIText*)cUIScreen_getObjectByHashName(((void*)mpScreen), GetHashValue32("EnterValue"));
+            (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("EnterValue"));
         tRect_CC8D8 rectString;
         int iCutLength = miViewableEndIndex - miViewableStartIndex;
         strncpy(mszViewableString, mszEditString + miViewableStartIndex, iCutLength);
         mszViewableString[iCutLength] = 0;
         setScale(pText);
-        ((cFont_CC8D8*)cUIText_getFont(pText))->textExtent(mszViewableString, &rectString, false);
+        ((cFont_CC8D8*)pText->getFont())->textExtent(mszViewableString, &rectString, false);
         fAllowableLength = mvSizeEnter.x;
         if (miCursorPos == strlen(mszEditString)) {
             fAllowableLength -= mvSizeCursor.x;
@@ -4536,7 +4476,7 @@ void cKeyboardPopup::updateViewable(int bDropFromRight)
             strncpy(mszViewableString, mszEditString + miViewableStartIndex, iCutLength);
             mszViewableString[iCutLength] = 0;
             setScale(pText);
-            ((cFont_CC8D8*)cUIText_getFont(pText))->textExtent(mszViewableString, &rectString, false);
+            ((cFont_CC8D8*)pText->getFont())->textExtent(mszViewableString, &rectString, false);
         }
         while (rectString.w < mvSizeEnter.x - mvSizeCursor.x) {
             if (miViewableEndIndex >= miMaxCharacters)
@@ -4545,14 +4485,14 @@ void cKeyboardPopup::updateViewable(int bDropFromRight)
             strncpy(mszViewableString, mszEditString + miViewableStartIndex, iCutLength);
             mszViewableString[iCutLength] = 0;
             setScale(pText);
-            ((cFont_CC8D8*)cUIText_getFont(pText))->textExtent(mszViewableString, &rectString, false);
+            ((cFont_CC8D8*)pText->getFont())->textExtent(mszViewableString, &rectString, false);
         }
     } else {
         mszViewableString[0] = 0;
     }
-    pCursor = cUIScreen_getObjectByHashName(((void*)mpScreen), GetHashValue32("ExtendCursorLeft"));
+    pCursor = mpScreen->getObjectByHashName(GetHashValue32("ExtendCursorLeft"));
     pCursor->setVisible(miViewableStartIndex != 0);
-    pCursor = cUIScreen_getObjectByHashName(((void*)mpScreen), GetHashValue32("ExtendCursorRight"));
+    pCursor = mpScreen->getObjectByHashName(GetHashValue32("ExtendCursorRight"));
     if (strlen(mszEditString) != 0) {
 #if RETAIL_VTABLES
         // the vtable call written out: a plain pCursor->setVisible() computes the slot's address once, retail
@@ -4576,7 +4516,7 @@ struct sRect_CC30 {
     float x, y, w, h;
     void Measure(cFont* f, const char* str, int flag)
     {
-        cFont_textExtent(f, str, this, flag, f->Scale.x, f->Scale.y);
+        f->textExtent(str, this, flag, f->Scale.x, f->Scale.y);
     }
 };
 extern "C" char* strncpy(char* dst, const char* src, int n);
@@ -4592,8 +4532,8 @@ void cKeyboardPopup::updateCursor()
 {
     t3Vector pos;
 
-    cUIText* text = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("EnterValue"));
-    cUIThing* uiObj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("EnterValue"));
+    cUIText* text = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("EnterValue"));
+    cUIThing* uiObj = mpScreen->getObjectByHashName(GetHashValue32("EnterValue"));
     if (uiObj != 0) {
         uiObj->getSize(&mvSizeEnter);
         mvPosEnter = uiObj->mPosition;
@@ -4612,11 +4552,11 @@ void cKeyboardPopup::updateCursor()
             ch[0] = cursorChar;
         }
         setScale(text);
-        cFont* font = (cFont*)cUIText_getFont(text);
+        cFont* font = (cFont*)text->getFont();
         size.Measure(font, ch, ch[0] == ' ');
         pos.x = size.w;
     }
-    uiObj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("CharacterCursor"));
+    uiObj = mpScreen->getObjectByHashName(GetHashValue32("CharacterCursor"));
     uiObj->setSize(pos);
     char buf[0x40];
     if (mbPassword != 0) {
@@ -4627,7 +4567,7 @@ void cKeyboardPopup::updateCursor()
     }
     buf[miCursorPos - miViewableStartIndex] = 0;
     setScale(text);
-    cFont* font = (cFont*)cUIText_getFont(text);
+    cFont* font = (cFont*)text->getFont();
     sRect_CC30 size;
     size.Measure(font, buf, 1);
     t3Vector cursorPos = mvPosCursor;
@@ -4682,7 +4622,7 @@ void cKeyboardPopup::setStatic2(const char* str)
         cBXString_operatorE1(&mszStatic, str);
         return;
     }
-    cUIText* text = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("StaticValue"));
+    cUIText* text = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("StaticValue"));
     if (text != 0) {
         text->setAsciiString(str);
     }
@@ -4695,7 +4635,6 @@ INCLUDE_ASM("fe/fepopup", cKeyboardPopup_setStatic);
 struct cUIText;
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-extern "C" void cUIText_setUnicodeString(cUIText* text, void* p);
 void cMemMan_free(void* ptr);
 extern "C" int USTR_length(const unsigned short* s);
 extern "C" void USTR_copy(unsigned short* dst, const unsigned short* src);
@@ -4723,9 +4662,9 @@ void cKeyboardPopup::setStatic(unsigned short* str)
         mpustrStatic = copy;
         USTR_copy(copy, str);
     } else {
-        cUIText* text = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("StaticValue"));
+        cUIText* text = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("StaticValue"));
         if (text != 0) {
-            cUIText_setUnicodeString(text, str);
+            text->setUnicodeString(str);
         }
     }
 }
@@ -4750,7 +4689,7 @@ void cKeyboardPopup::setStatic1(int id)
     if (mpScreen == 0) {
         muiStatic = (unsigned int)id;
     } else {
-        cUIText* text = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("StaticValue"));
+        cUIText* text = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("StaticValue"));
         if (text != 0) {
             text->setUnicodeStringByID(id);
         }
@@ -4885,10 +4824,7 @@ INCLUDE_ASM("fe/fepopup", cKeyboardPopup_onGainTransition);
 #ifdef SKIP_ASM
 struct cUIScreen;
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-int cUIScreen_getFrameByLabel(cUIScreen* screen, int hash) __asm__("cUIScreen_getFrameByLabel__FP9cUIScreeni");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
-extern "C" void cBXString_Reset(void* self);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 void cMemMan_free(void* ptr);
 extern void* Keyboard;
@@ -4955,33 +4891,33 @@ bool cKeyboardPopup::onGainTransition(int first)
         if (oc != 0) {
             oc->setVisible(showRegular);
         }
-        int frameNum = cUIScreen_getFrameByLabel(mpScreen, GetHashValue32(buf));
+        int frameNum = mpScreen->getFrameByLabel(GetHashValue32(buf));
         if (frameNum != cUIScreen::kNoFrame) {
-            cUIScreen_playFrame(mpScreen, frameNum, 1);
+            mpScreen->playFrame(frameNum, 1);
         }
-        cUIThing* charCursor = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("CharacterCursor"));
+        cUIThing* charCursor = mpScreen->getObjectByHashName(GetHashValue32("CharacterCursor"));
         if (charCursor != 0) {
             charCursor->getSize(&mvSizeCursor);
             mvPosCursor = charCursor->mPosition;
         }
-        cUIThing* enterValue = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("EnterValue"));
+        cUIThing* enterValue = mpScreen->getObjectByHashName(GetHashValue32("EnterValue"));
         if (enterValue != 0) {
             enterValue->getSize(&mvSizeEnter);
             mvPosEnter = enterValue->mPosition;
             mvPosCursor.y = mvSizeEnter.y + mvPosEnter.y;
         }
-        cUIThing* nameBar = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("Name bar"));
+        cUIThing* nameBar = mpScreen->getObjectByHashName(GetHashValue32("Name bar"));
         if (nameBar != 0) {
             t3Vector nameBarPos = nameBar->mPosition;
             mvPosEnter.x += nameBarPos.x;
             mvPosEnter.y += nameBarPos.y;
             mvPosEnter.z += nameBarPos.z;
         }
-        cUIThing* extendCursorLeft = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("ExtendCursorLeft"));
+        cUIThing* extendCursorLeft = mpScreen->getObjectByHashName(GetHashValue32("ExtendCursorLeft"));
         if (extendCursorLeft != 0) {
             extendCursorLeft->setVisible(0);
         }
-        cUIThing* extendCursorRight = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("ExtendCursorRight"));
+        cUIThing* extendCursorRight = mpScreen->getObjectByHashName(GetHashValue32("ExtendCursorRight"));
         if (extendCursorRight != 0) {
             extendCursorRight->setVisible(0);
         }
@@ -5001,7 +4937,7 @@ bool cKeyboardPopup::onGainTransition(int first)
             cBXString* str = &mszStatic;
             if (str->getData()->DataLength != 0) {
                 setStatic2(str->Str);
-                cBXString_Reset(str);
+                str->Reset();
             } else {
                 setStatic2("");
             }
@@ -5046,7 +4982,7 @@ void cKeyboardPopup::redrawScreen()
         if (!getObjName(i, name, 0)) {
             continue;
         }
-        cUIText* text = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(name));
+        cUIText* text = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32(name));
         if (cKeyboardPopup_m_KeyValues[i] == '@' || cKeyboardPopup_m_KeyValues[i] == ' ') {
             SetNameForKey(text, i);
         } else {
@@ -5076,7 +5012,7 @@ void cKeyboardPopup::redrawScreen()
             }
         }
         getObjName(i, name, 1);
-        cUIThing* uiObj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(name));
+        cUIThing* uiObj = mpScreen->getObjectByHashName(GetHashValue32(name));
         if (uiObj != 0) {
             if (meType == eKeyboardType_Compact) {
                 if (i >= 0 && i < 0xE) {
@@ -5095,7 +5031,7 @@ void cKeyboardPopup::redrawScreen()
         }
     }
     getObjName(miCurrentKey, name, 1);
-    cUIThing* uiObj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(name));
+    cUIThing* uiObj = mpScreen->getObjectByHashName(GetHashValue32(name));
     if (uiObj != 0) {
         uiObj->setColour(*(const tARGB*)gtSelectedKey);
     }
@@ -5196,9 +5132,7 @@ INCLUDE_ASM("fe/fepopup", cKeyboardPopup_onInputBegin);
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-extern "C" bool cKeyboardPopup_updateToAscii_b(void* self, int value) __asm__("cKeyboardPopup_updateToAscii");
 extern "C" void* cFEStateNetHelpPopup_cFEStateNetHelpPopup(void* mem, void* engine, void* owner);
-extern "C" void cUIStateStack_pop(void* self, int a1);
 extern int cFEStateNet_fePath;
 
 extern cUISoundInterface gUISoundNull;
@@ -5233,7 +5167,7 @@ bool cKeyboardPopup::onInputBegin(cUIInput* ev)
         int sound = 1;
         getObjName(miCurrentKey, name, 1);
         {
-            cUIThing* textObj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(name));
+            cUIThing* textObj = mpScreen->getObjectByHashName(GetHashValue32(name));
             if (textObj != 0) {
                 textObj->setColour(tARGB(0.3f, 0.0f, 0.0f, 0.0f));
             }
@@ -5280,7 +5214,7 @@ bool cKeyboardPopup::onInputBegin(cUIInput* ev)
         } else if (ev->isPrevious()) {
             changed = 1;
             sound = 6;
-            cUIStateStack_pop(&mpEngine->mStateStack, 1);
+            mpEngine->mStateStack.pop(1);
             cUIState* parent = mpParentState;
             parent->onWidgetEvent(0, cUIState::kONKEYBOARDCANCEL);
         } else if (ev->isRShift1()) {
@@ -5345,7 +5279,7 @@ bool cKeyboardPopup::onInputBegin(cUIInput* ev)
                 default:
                     if (ev->getAsciiKey() >= 0x20) {
                         char asciiChar = ev->getAsciiKey();
-                        fail = !cKeyboardPopup_updateToAscii_b(this, asciiChar);
+                        fail = !updateToAscii(asciiChar);
                         if (!fail) {
                             if (allowSelection(miCurrentKey, 0)) {
                                 if (asciiChar == '`') AddAsciiEdit('~');
@@ -5366,7 +5300,7 @@ bool cKeyboardPopup::onInputBegin(cUIInput* ev)
         }
         getObjName(miCurrentKey, name, 1);
         {
-            cUIThing* textObj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(name));
+            cUIThing* textObj = mpScreen->getObjectByHashName(GetHashValue32(name));
             if (textObj != 0) {
                 textObj->setColour(tARGB(1.0f, 0.0f, 0.0f, 0.0f));
             }
@@ -5481,7 +5415,6 @@ void cKeyboardPopup::setIncludeQuickKeyRow(int included)
 INCLUDE_ASM("fe/fepopup", cKeyboardPopup_setScale);
 #ifdef SKIP_ASM
 
-extern "C" void* cUIText_getFont(void* self);
 
 /**
  * Sets a text object's font to its current scale: the font's base size times the text's scale.
@@ -5491,7 +5424,7 @@ extern "C" void* cUIText_getFont(void* self);
 void cKeyboardPopup::setScale(cUIText* obj)
 {
     t3Vector objScale = obj->mScale;
-    cFont* font = (cFont*)cUIText_getFont(obj);
+    cFont* font = (cFont*)obj->getFont();
     float x = font->BaseScale.x * objScale.x;
     float y = font->BaseScale.y * objScale.y;
     font->Scale.x = x;
@@ -5557,12 +5490,6 @@ int cKeyboardPopup::allowSelection(int idx, int* out)
 //100%
 INCLUDE_ASM("fe/fepopup", cKeyboardPopup_handleQuickKeyPress);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind); bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" char* cBEOptionInterface_getQuickKeyMessage(void* self, int i);
-int cBEOptionInterface_getDefaultQuickKeyMessageHashValue(void* self, int value)
-    __asm__("cBEOptionInterface_getDefaultQuickKeyMessageHashValue__FPvi");
 extern "C" void USTR_strcpyW(char* dst, void* src);
 extern "C" char* strcat(char* dst, const char* src);
 extern "C" char* strcpy(char* dst, const char* src);
@@ -5582,15 +5509,15 @@ void cKeyboardPopup::handleQuickKeyPress(int key)
 {
     char buf[0x40];
     int room = miMaxCharacters - strlen((char*)&mszEditString);
-    void* opt = cBE_getInterface_Fv(cBE_getBE(), 4);
-    char* msg = cBEOptionInterface_getQuickKeyMessage(opt, key);
+    cBEOptionInterface* opt = (cBEOptionInterface*)cBE::getBE()->getInterface(4);
+    char* msg = opt->getQuickKeyMessage(key);
     if (msg == 0) {
 #if RETAIL_VTABLES
         cFELocale* locale = SSXApp->FELocale;
         sVEntry<void*(void*, int)>* vt = (sVEntry<void*(void*, int)>*)VPTR_OF(cUILocaleInterface, locale);
-        void* str = vt[4].fn(vthis(locale, vt[4]), cBEOptionInterface_getDefaultQuickKeyMessageHashValue(opt, key));
+        void* str = vt[4].fn(vthis(locale, vt[4]), opt->getDefaultQuickKeyMessageHashValue(key));
 #else
-        int hash = cBEOptionInterface_getDefaultQuickKeyMessageHashValue(opt, key);
+        int hash = opt->getDefaultQuickKeyMessageHashValue(key);
         void* str = SSXApp->FELocale->getStringByHash(hash);
 #endif /* RETAIL_VTABLES */
         if (str)

@@ -5,6 +5,7 @@
 #include "vtable.h"
 #include "visualfx/fog.h"
 #include "render/ps2graphicsman.h"
+#include "render/ps2scratchpad.h"
 
 //100%
 INCLUDE_ASM("seg/seg_1DCD10", cFXLoader_cFXLoader);
@@ -599,8 +600,6 @@ extern sDma_C7B0* SPRMan_C7B0 __asm__("SPRMan");
 extern sGfx_C7B0* cGraphicsMan_TheGraphicsMan_C7B0 __asm__("cGraphicsMan_TheGraphicsMan");
 extern "C" ulong* cPS2ScratchPad_claimBuffer_C7B0(sDma_C7B0* dma, unsigned int buf, int a2, int a3)
     __asm__("cPS2ScratchPad_claimBuffer");
-extern "C" unsigned int cPS2ScratchPad_flushBufferTo_C7B0(sDma_C7B0* dma, ulong* p, int a2)
-    __asm__("cPS2ScratchPad_flushBufferTo");
 
 static inline int FBits_C7B0(float f) { return *(int*)&f; }
 
@@ -677,7 +676,7 @@ void cPS2FogParticleMan::platformrender()
             packet += 5;
         }
         if (oddCount) *packet++ = 0;
-        unsigned int next = cPS2ScratchPad_flushBufferTo_C7B0(SPRMan_C7B0, packet, 4);
+        unsigned int next = ((cPS2ScratchPad*)SPRMan_C7B0)->flushBufferTo((char*)packet, 4);
         sRing_C7B0* ring = graphicsMan->ring;
         sDrawState* rs = graphicsMan->top;
         if (ring->count < 2600) {

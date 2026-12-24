@@ -555,7 +555,6 @@ int cFlexBridgeNode::intersect(cWorldIntersectType& tester, tIntersectInfo* out,
 //100%
 INCLUDE_ASM("object/flexbridgenode", cFlexBridgeNode_update);
 #ifdef SKIP_ASM
-extern "C" void cSpring_update(void*);
 extern "C" void cFlexBridgeNode_updateGrid(cFlexBridgeNode*);
 
 /**
@@ -565,7 +564,7 @@ extern "C" void cFlexBridgeNode_updateGrid(cFlexBridgeNode*);
  */
 void cFlexBridgeNode::update()
 {
-    cSpring_update((char*)&Mesh);
+    Mesh.update();
     updateGrid();
 }
 #endif
@@ -738,8 +737,6 @@ void cFlexBridgeNode::render()
 INCLUDE_ASM("object/flexbridgenode", cFlexBridgeNode_writeToReplayFrame);
 #ifdef SKIP_ASM
 
-extern "C" void cInstanceNode_writeToReplayFrame(void* self, void* stream);
-extern "C" void cSpring_writeToReplayFrame(void* p, void* stream);
 
 /**
  * Writes a flexible bridge to a replay frame: the cInstanceNode data, its spring mesh, then 0x30 bytes from
@@ -752,8 +749,8 @@ extern "C" void cSpring_writeToReplayFrame(void* p, void* stream);
  */
 void cFlexBridgeNode::writeToReplayFrame(cBxReplayFrame* stream)
 {
-    cInstanceNode_writeToReplayFrame(this, stream);
-    cSpring_writeToReplayFrame((char*)&Mesh, stream);
+    cInstanceNode::writeToReplayFrame(stream);
+    Mesh.writeToReplayFrame(stream);
     stream->write((const char*)&BottomLeftOffset, 0x30);
 }
 #endif
@@ -1295,7 +1292,6 @@ void cFlexRailNode::splineIntersect(const t4Vector* minBpos, const t4Vector* max
 INCLUDE_ASM("object/flexbridgenode", cFlexRailNode_writeToReplayFrame);
 #ifdef SKIP_ASM
 
-extern "C" void cInstanceNode_writeToReplayFrame(void* self, void* stream);
 
 /**
  * Writes the flex-rail base of a float or spring rail to a replay frame.
@@ -1307,7 +1303,7 @@ extern "C" void cInstanceNode_writeToReplayFrame(void* self, void* stream);
  */
 void cFlexRailNode::writeToReplayFrame(cBxReplayFrame* stream)
 {
-    cInstanceNode_writeToReplayFrame(this, stream);
+    cInstanceNode::writeToReplayFrame(stream);
     stream->write((const char*)&NumNodes, 0x30);
 }
 #endif

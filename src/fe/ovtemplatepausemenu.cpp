@@ -13,6 +13,7 @@
 #include "ui/uimenu.h"
 #include "ui/uitext.h"
 #include "pc_hook.h"
+#include "be/be.h"
 #if !RETAIL_VTABLES
 // Host build: the classes constructed and the game's tagged operator new (cMemMan_alloc) for the new-expressions
 // below; the PS2 build calls the constructors by their C names.
@@ -31,27 +32,17 @@ struct cUIText;
 
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 
-extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 
-extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 
-void cUIText_setUnicodeStringByID(cUIText* self, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 
-extern "C" int cGame_canUserActivatePauseMenu(void* game);
 
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
 
 
 extern unsigned char cOVTemplate_PauseMenu_mSelectedMenuIndex;
 
-extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void cOVStateManager_addPDATemplate();
-extern "C" void cOVState_onCreateScreen(void* self);
 extern "C" void* memset(void* dst, int c, int n);
-void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
-extern "C" void cUIMenu_setSelectedByIndex(void* menu, int idx);
-extern "C" void cSSXAudio_PauseAudio(void* audio);
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern char* str_H_J[];
 
 
@@ -69,14 +60,14 @@ void cOVTemplate_PauseMenu::onCreateScreen()
     cOVTemplate_PauseMenu* self = this;
     char name[2];
     self->mHashName = GetHashValue32("cOVTemplate_PauseMenu");
-    void* engine = ((void*)self->mpEngine);
-    void* screen = cUIEngine_addScreenByHashName(engine, self, GetHashValue32("31paus_freeride"), 0);
-    self->mpPauseScreen = (cUIScreen*)screen;
+    cUIEngine* engine = self->mpEngine;
+    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(self, GetHashValue32("31paus_freeride"), 0);
+    self->mpPauseScreen = screen;
     if (screen != 0) {
-        cUIScreen_playFrame(screen, 0, 0);
+        screen->playFrame(0, 0);
     }
     cOVStateManager_addPDATemplate();
-    cOVState_onCreateScreen(self);
+    self->cOVState::onCreateScreen();
     // PC: an imported track's pause menu has no Transport or Map (pc/tracks)
     PC_HOOK(track_pause_menu, self->mPauseMenuOptions, &self->mPauseMenuNumOptions);
     // PC: online, the 2003 network game's rows: Return, Options, Quit (pc/net/pause.cpp)
@@ -84,15 +75,15 @@ void cOVTemplate_PauseMenu::onCreateScreen()
     memset(name, 0, 2);
     for (int i = 0; i < 8; i++) {
         name[0] = '0' + i;
-        cUIThing* textObj = cUIScreen_getObjectByHashName(((void*)self->mpPauseScreen), GetHashValue32(name));
+        cUIThing* textObj = self->mpPauseScreen->getObjectByHashName(GetHashValue32(name));
         if (textObj != 0) {
             if (i < self->mPauseMenuNumOptions) {
                 int nameHash = GetHashValue32(str_H_J[self->mPauseMenuOptions[i]]);
                 cUILocaleInterface* mgr = self->mpEngine->mpLocaleInterface;
                 if (mgr->getStringByHash(nameHash) != 0) {
-                    cUIText_setUnicodeStringByID((cUIText*)textObj, nameHash);
+                    ((cUIText*)textObj)->setUnicodeStringByID(nameHash);
                 } else {
-                    cUIText_setAsciiString((cUIText*)textObj, str_H_J[self->mPauseMenuOptions[i]]);
+                    ((cUIText*)textObj)->setAsciiString(str_H_J[self->mPauseMenuOptions[i]]);
                 }
                 textObj->mMiscData = self->mPauseMenuOptions[i];
             } else {
@@ -114,10 +105,10 @@ void cOVTemplate_PauseMenu::onCreateScreen()
     if (SSXApp->Game->mCurrentStateID == kGFSM_SectionLoad) {
         self->mPauseOptionUnlocked[6] = 0;
     }
-    cBE_getInterface_Fv(SSXApp->BE, 7);
+    SSXApp->BE->getInterface(7);
     if (cBENetworkInterface_networkOpt.bIsNetworkGame == 0) {
-        void* game = SSXApp->Game;
-        if (cGame_canUserActivatePauseMenu(game) == 0 || SSXApp->Game->ControllerUnplugged != 0) {
+        cGame* game = SSXApp->Game;
+        if (game->canUserActivatePauseMenu() == 0 || SSXApp->Game->ControllerUnplugged != 0) {
             for (i = 0; i < 14; i++) {
                 self->mPauseOptionUnlocked[i] = 0;
                 if (i == 1) {
@@ -126,12 +117,12 @@ void cOVTemplate_PauseMenu::onCreateScreen()
             }
         }
     }
-    void* menu = cUIScreen_getObjectByHashName(((void*)self->mpPauseScreen), GetHashValue32("Menu"));
+    cUIMenu* menu = (cUIMenu*)self->mpPauseScreen->getObjectByHashName(GetHashValue32("Menu"));
     if (menu != 0) {
-        cUIMenu_setSelectedByIndex(menu, cOVTemplate_PauseMenu_mSelectedMenuIndex);
+        menu->setSelectedByIndex(cOVTemplate_PauseMenu_mSelectedMenuIndex);
     }
     if (!PC_HOOK_HANDLED(pause_live, SSXApp->Game)) // PC: online, the race's sound plays on (pc/net/pause.cpp)
-        cSSXAudio_PauseAudio(cAudioInterface_bxAudio());
+        cAudioInterface_bxAudio()->PauseAudio();
 }
 #endif
 
@@ -139,7 +130,6 @@ void cOVTemplate_PauseMenu::onCreateScreen()
 INCLUDE_ASM("fe/ovtemplatepausemenu", cOVTemplate_PauseMenu_onGainTransition);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern char* gMenuItemIcons[];
 extern char str_pct_s_group[];
@@ -157,7 +147,7 @@ bool cOVTemplate_PauseMenu::onGainTransition(int)
         mMoveIcons = 0;
         for (int i = 0; i < 14; i++) {
             sprintf(buf, str_pct_s_group, gMenuItemIcons[i]);
-            cUIThing* obj = cUIScreen_getObjectByHashName(mpPauseScreen, GetHashValue32(buf));
+            cUIThing* obj = mpPauseScreen->getObjectByHashName(GetHashValue32(buf));
             if (obj != 0) {
                 obj->setVisible(0);
             }
@@ -165,7 +155,7 @@ bool cOVTemplate_PauseMenu::onGainTransition(int)
         for (int i = 0; i < 8; i++) {
             if (i < mPauseMenuNumOptions) {
                 sprintf(buf, str_pct_s_group, gMenuItemIcons[mPauseMenuOptions[i]]);
-                cUIThing* obj = cUIScreen_getObjectByHashName(mpPauseScreen, GetHashValue32(buf));
+                cUIThing* obj = mpPauseScreen->getObjectByHashName(GetHashValue32(buf));
                 if (obj != 0) {
                     obj->setVisible(1);
                     t3Vector itemPos;
@@ -185,7 +175,6 @@ bool cOVTemplate_PauseMenu::onGainTransition(int)
 INCLUDE_ASM("fe/ovtemplatepausemenu", cOVTemplate_PauseMenu_onGainFocus);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern unsigned char cOVTemplate_PauseMenu_mSelectedMenuIndex;
 extern tARGB cOVTemplate_PauseMenu_selectedLockedColour;
@@ -206,7 +195,7 @@ void cOVTemplate_PauseMenu::onGainFocus(cUIState* pPrevState)
     char* flags = (char*)&mPauseOptionUnlocked;
     int i = 0;
     while (i < 8 && (sprintf(buf, "%d", i),
-                     obj = cUIScreen_getObjectByHashName(mpPauseScreen, GetHashValue32(buf)),
+                     obj = mpPauseScreen->getObjectByHashName(GetHashValue32(buf)),
                      i < mPauseMenuNumOptions)) {
         if (obj != 0) {
             if (i == cOVTemplate_PauseMenu_mSelectedMenuIndex) {
@@ -245,15 +234,9 @@ void cOVTemplate_PauseMenu::onLoseFocus(cUIState*)
 INCLUDE_ASM("fe/ovtemplatepausemenu", cOVTemplate_PauseMenu_onUpdate);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 class cUIScreen;
 extern "C" int countUnreadMessages(void);
-extern "C" void cOVState_onUpdate(void* self);
-extern "C" void cGameComm_sendPauseCmd(void* self, int a1);
 extern "C" void cOVStateManager_removePDATemplate(void);
-// cUIStateStack_pop returns its last list node in $v0; the unit declares it void.
-void* cUIStateStack_pop_r(void* self, int a1) __asm__("cUIStateStack_pop");
 extern int cPauseState_Flags;
 extern int cPauseState_StackIdx;
 extern int cPauseState_Stack[];
@@ -284,7 +267,7 @@ void cOVTemplate_PauseMenu::onUpdate()
             mNewMailAlpha = 0.0f;
             mNewMailAlphaDiff = -mNewMailAlphaDiff;
         }
-        cUIThing* uiObj = cUIScreen_getObjectByHashName(mpPauseScreen, GetHashValue32("NewMail"));
+        cUIThing* uiObj = mpPauseScreen->getObjectByHashName(GetHashValue32("NewMail"));
         if (uiObj != 0)
         {
             tARGB color = uiObj->mColour;
@@ -292,7 +275,7 @@ void cOVTemplate_PauseMenu::onUpdate()
             uiObj->setColour(color);
         }
     }
-    cOVState_onUpdate(this);
+    cOVState::onUpdate();
     cGameComm* gameComm = cGameComm_mGameComm;
     if (gameComm == 0)
         return;
@@ -301,20 +284,19 @@ void cOVTemplate_PauseMenu::onUpdate()
         go = 1;
     if (!go)
         return;
-    cGameComm_sendPauseCmd((char*)cGameComm_mGameComm, 0);
+    cGameComm_mGameComm->sendPauseCmd(0);
     cGameComm* comm = cGameComm_mGameComm;
     comm->mPauseTimeout = -1;
     comm->mOverlayTimeout = -1;
     int frame = mpPauseScreen->getFrameByLabel(GetHashValue32("trans_out"));
-    cUIScreen_playFrame(mpPauseScreen, frame, 1);
+    mpPauseScreen->playFrame(frame, 1);
     mScreenExiting = 1;
     cOVStateManager_removePDATemplate();
-    cUIStateStack_pop_r(&mpEngine->mStateStack, 1);
+    mpEngine->mStateStack.pop(1);
     cPauseState_Flags = cPauseState_FlagsTable[cPauseState_Stack[--cPauseState_StackIdx]];
 }
 #endif
 
-extern "C" void* cOVState_onDestroyScreen(void*);
 
 //100%
 INCLUDE_ASM("fe/ovtemplatepausemenu", cOVTemplate_PauseMenu_onDestroyScreen__FPv);
@@ -328,7 +310,7 @@ INCLUDE_ASM("fe/ovtemplatepausemenu", cOVTemplate_PauseMenu_onDestroyScreen__FPv
 void cOVTemplate_PauseMenu::onDestroyScreen()
 {
     mpThread = 0;
-    cOVState_onDestroyScreen(this);
+    cOVState::onDestroyScreen();
 }
 #endif
 
@@ -361,19 +343,11 @@ INCLUDE_ASM("fe/ovtemplatepausemenu", cOVTemplate_PauseMenu_onWidgetEvent);
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct cUIText;
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
-void cUIText_setUnicodeStringByID(cUIText* self, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern "C" void cUIStateStack_pushSpecial(void* stack, void* state, int a2, int a3);
-extern "C" void cGameComm_sendPauseCmd(void* self, int a1);
 extern "C" void cOVStateManager_removePDATemplate(void);
-// cUIStateStack_pop returns its last list node in $v0; the unit declares it void.
-void* cUIStateStack_pop_r(void* self, int a1) __asm__("cUIStateStack_pop");
 extern "C" void cOVStateManager_triggerOverlay(int cmd);
 extern "C" void* cFEStateAudioOptions_cFEStateAudioOptions(void* mem, void* owner, int a2, int a3);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern "C" void cSSXAudio_ResumeAudio(void* audio);
 extern "C" void cOVTemplate_PauseMenu_setPDAIconColor(cOVTemplate_PauseMenu* self, int idx, int on);
 extern int cPauseState_Flags;
 extern int cPauseState_StackIdx;
@@ -393,7 +367,7 @@ extern cUISoundInterface gUISoundNull;
 static inline void stopReplay_PMWE()
 {
     if (cGameComm_mGameComm != 0) {
-        cGameComm_sendPauseCmd((char*)cGameComm_mGameComm, 0);
+        cGameComm_mGameComm->sendPauseCmd(0);
         cGameComm* gameComm = cGameComm_mGameComm;
         gameComm->mPauseTimeout = -1;
         gameComm->mOverlayTimeout = -1;
@@ -422,7 +396,7 @@ void cOVTemplate_PauseMenu::onWidgetEvent(cUIThing* pWidget, unsigned int event)
         cUISoundInterface* snd = &gUISoundNull;
         if (mpEngine->mpSound != 0)
             snd = mpEngine->mpSound;
-        cUIMenu* menu = static_cast<cUIMenu*>(cUIScreen_getObjectByHashName(mpPauseScreen, GetHashValue32("Menu")));
+        cUIMenu* menu = static_cast<cUIMenu*>(mpPauseScreen->getObjectByHashName(GetHashValue32("Menu")));
         if (mPauseOptionUnlocked[pWidget->mMiscData] == 0) {
             snd->playSound(4);
             return;
@@ -430,15 +404,15 @@ void cOVTemplate_PauseMenu::onWidgetEvent(cUIThing* pWidget, unsigned int event)
         snd->playSound(6);
         cOVTemplate_PauseMenu_mSelectedMenuIndex = menu->mScrollItemCurrent;
         int frame = mpPauseScreen->getFrameByLabel(GetHashValue32("trans_out"));
-        cUIScreen_playFrame(mpPauseScreen, frame, 1);
+        mpPauseScreen->playFrame(frame, 1);
         mScreenExiting = 1;
         switch (pWidget->mMiscData) {
         case 1:
             stopReplay_PMWE();
             cOVStateManager_removePDATemplate();
-            cUIStateStack_pop_r(&mpEngine->mStateStack, 1);
+            mpEngine->mStateStack.pop(1);
             cPauseState_Flags = cPauseState_FlagsTable[cPauseState_Stack[--cPauseState_StackIdx]];
-            cSSXAudio_ResumeAudio(cAudioInterface_bxAudio());
+            cAudioInterface_bxAudio()->ResumeAudio();
             break;
         case 2:
             cOVStateManager_mIsPauseDialog = 1;
@@ -456,7 +430,7 @@ void cOVTemplate_PauseMenu::onWidgetEvent(cUIThing* pWidget, unsigned int event)
             char* popup = (char*)new ("cFEStateAudioOptions", 0, 0) cFEStateAudioOptions(owner, 0, 0);
 #endif /* RETAIL_VTABLES */
             *(int*)(popup + 0x1C) = (*(int*)(popup + 0x1C) & ~0x3F00) | 0x100;
-            cUIStateStack_pushSpecial(&owner->mStateStack, popup, 0, 0);
+            owner->mStateStack.pushSpecial((cUIState*)popup, 0, 0);
             break;
         }
         case 5:
@@ -494,8 +468,8 @@ void cOVTemplate_PauseMenu::onWidgetEvent(cUIThing* pWidget, unsigned int event)
         stopReplay_PMWE();
         cOVStateManager_removePDATemplate();
         cPauseState_Flags = cPauseState_FlagsTable[cPauseState_Stack[--cPauseState_StackIdx]];
-        cUIStateStack_pop_r(&mpEngine->mStateStack, 1);
-        cSSXAudio_ResumeAudio(cAudioInterface_bxAudio());
+        mpEngine->mStateStack.pop(1);
+        cAudioInterface_bxAudio()->ResumeAudio();
         break;
     case cUIState::kONGAINFOCUS: {
         if (mScreenExiting == 0) {
@@ -506,9 +480,9 @@ void cOVTemplate_PauseMenu::onWidgetEvent(cUIThing* pWidget, unsigned int event)
             if (mScreenExiting == 0)
                 setPDAIconColor(pWidget->mMiscData, 1);
         }
-        cUIText* text = (cUIText*)cUIScreen_getObjectByHashName(mpPauseScreen, GetHashValue32("help0"));
+        cUIText* text = (cUIText*)mpPauseScreen->getObjectByHashName(GetHashValue32("help0"));
         if (text != 0) {
-            cUIText_setUnicodeStringByID(text, GetHashValue32(str_H_J_b[pWidget->mMiscData]));
+            text->setUnicodeStringByID(GetHashValue32(str_H_J_b[pWidget->mMiscData]));
             // PC: online, Quit's and End match's help lines say what they do (pc/net/pause.cpp)
             PC_HOOK(pause_menu_help, text, pWidget->mMiscData);
         }
@@ -552,7 +526,6 @@ INCLUDE_ASM("fe/ovtemplatepausemenu", cOVTemplate_PauseMenu_setPDAIconColor);
 #ifdef SKIP_ASM
 struct cUIScreen;
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern char* gMenuItemIcons[];
 
@@ -570,7 +543,7 @@ void cOVTemplate_PauseMenu::setPDAIconColor(int idx, int on)
         sprintf(buf, "%s_S", gMenuItemIcons[idx]);
         unsigned short frame = mpPauseScreen->getFrameByLabel(GetHashValue32(buf));
         if (frame != cUIScreen::kNoFrame && mpThread == 0) {
-            mpThread = (cUIThread*)cUIScreen_playFrame(mpPauseScreen, frame, 1);
+            mpThread = (cUIThread*)mpPauseScreen->playFrame(frame, 1);
         }
     } else {
         sprintf(buf, "%s_R", gMenuItemIcons[idx]);
@@ -717,7 +690,6 @@ void cOVState_PAUSE_QUICKPLAY::onCreateScreen()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/ovtemplatepausemenu", cOVState_PAUSE_ONLINE_onCreateScreen);
 #ifdef SKIP_ASM
-extern "C" int cGame_canUserActivatePauseMenu(void* game);
 extern int gOnlinePauseMenu[];
 extern int gSystemInitiatedPauseMenu[2];
 
@@ -732,7 +704,7 @@ void cOVState_PAUSE_ONLINE::onCreateScreen()
 {
     int* items = gOnlinePauseMenu;
     mPauseMenuNumOptions = 3;
-    if (cGame_canUserActivatePauseMenu(SSXApp->Game) == 0) {
+    if (SSXApp->Game->canUserActivatePauseMenu() == 0) {
         items = gSystemInitiatedPauseMenu;
         mPauseMenuNumOptions = 2;
     }

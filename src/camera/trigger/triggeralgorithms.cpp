@@ -186,7 +186,6 @@ INCLUDE_ASM("camera/trigger/triggeralgorithms", cCameraTriggerMan_init);
 #ifdef SKIP_ASM
 struct cCameraTriggerList;
 struct cCameraTriggerStack;
-void cCameraTriggerList_init(cCameraTriggerList* self) __asm__("cCameraTriggerList_init__FP18cCameraTriggerList");
 void cCameraTriggerStack_init(cCameraTriggerStack* self) __asm__("cCameraTriggerStack_init__FP19cCameraTriggerStack");
 extern "C" void cCamera_resetChaseControllerSwitches(void);
 
@@ -198,7 +197,7 @@ extern "C" void cCamera_resetChaseControllerSwitches(void);
  */
 void cCameraTriggerMan::init()
 {
-    cCameraTriggerList_init((cCameraTriggerList*)this);
+    ((cCameraTriggerList*)this)->init();
     cActiveTriggerList_purge((cActiveTriggerList*)&ActiveTriggerList);
     ActiveTriggerList[1].purge();
     cCameraTriggerStack_init((cCameraTriggerStack*)&CameraTriggerStack);

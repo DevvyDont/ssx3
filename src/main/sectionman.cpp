@@ -1,6 +1,7 @@
 #include "common.h"
 #include "main/sectionman.h"
 #include "be/beintnewrace.h"
+#include "render/irradiance.h"
 
 //100%
 INCLUDE_ASM("main/sectionman", cSectionMan_setSky);
@@ -8,7 +9,6 @@ INCLUDE_ASM("main/sectionman", cSectionMan_setSky);
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern char cIrradianceDataBase_TheDataBase[];
 extern int cIrradianceDataBase_mDefaultId;
-extern "C" int cIrradianceDataBase_GetIDByName(void* self, const char* name);
 
 /**
  * Selects the particle-library lighting entry for a location.
@@ -28,19 +28,19 @@ void cSectionMan::setSky(int sky)
     case kLOCATION_BRA2:
     case kLOCATION_BHP1:
     case kLOCATION_HUB_B:
-        cIrradianceDataBase_mDefaultId = cIrradianceDataBase_GetIDByName(cIrradianceDataBase_TheDataBase, "BPBR1");
+        cIrradianceDataBase_mDefaultId = ((cIrradianceDataBase*)cIrradianceDataBase_TheDataBase)->GetIDByName("BPBR1");
         break;
     case kLOCATION_CRA3:
     case kLOCATION_CBA2:
     case kLOCATION_CHP2:
     case kLOCATION_HUB_C:
-        cIrradianceDataBase_mDefaultId = cIrradianceDataBase_GetIDByName(cIrradianceDataBase_TheDataBase, "CPBR1");
+        cIrradianceDataBase_mDefaultId = ((cIrradianceDataBase*)cIrradianceDataBase_TheDataBase)->GetIDByName("CPBR1");
         break;
     case kLOCATION_DRA4:
     case kLOCATION_DSS2:
     case kLOCATION_DBC2:
     case kLOCATION_HUB_D:
-        cIrradianceDataBase_mDefaultId = cIrradianceDataBase_GetIDByName(cIrradianceDataBase_TheDataBase, "DPBR1");
+        cIrradianceDataBase_mDefaultId = ((cIrradianceDataBase*)cIrradianceDataBase_TheDataBase)->GetIDByName("DPBR1");
         break;
     case kLOCATION_ERA5:
     case kLOCATION_ESS3:
@@ -48,7 +48,7 @@ void cSectionMan::setSky(int sky)
     case kLOCATION_EHP3:
     case kLOCATION_EBC3:
     case kLOCATION_HUB_E:
-        cIrradianceDataBase_mDefaultId = cIrradianceDataBase_GetIDByName(cIrradianceDataBase_TheDataBase, "EPBR1");
+        cIrradianceDataBase_mDefaultId = ((cIrradianceDataBase*)cIrradianceDataBase_TheDataBase)->GetIDByName("EPBR1");
         break;
     case kLOCATION_ARA1:
     case kLOCATION_ASS1:
@@ -56,7 +56,7 @@ void cSectionMan::setSky(int sky)
     case kLOCATION_ABC1:
     case kLOCATION_HUB_A:
     default:
-        cIrradianceDataBase_mDefaultId = cIrradianceDataBase_GetIDByName(cIrradianceDataBase_TheDataBase, "APBR1");
+        cIrradianceDataBase_mDefaultId = ((cIrradianceDataBase*)cIrradianceDataBase_TheDataBase)->GetIDByName("APBR1");
         break;
     }
 }

@@ -297,7 +297,7 @@ int cStreamInstance::GetRequestStatus(int requestStatus, int* out)
     int buf[4];
     int* status = out ? out : buf;
     int result;
-    cStreamInstance_GetStatus(this, status);
+    GetStatus(status);
     SNDSYS_entercritical();
     result = SNDSTRM_requeststatus(status[1], requestStatus);
     SNDSYS_leavecritical();
@@ -382,7 +382,7 @@ struct cStreamInstance_IsBufferFilled_sStatus {
 bool cStreamInstance::IsBufferFilled(int minVal)
 {
     cStreamInstance_IsBufferFilled_sStatus st;
-    cStreamInstance_GetStatus(this, &st);
+    GetStatus(&st);
     return st.b >= minVal;
 }
 #endif
@@ -445,7 +445,7 @@ extern "C" void SNDSTRM_modifyhold(int, int);
 void cStreamInstance::ReleaseHold()
 {
     int buf[2];
-    cStreamInstance_GetStatus(this, buf);
+    GetStatus(buf);
     SNDSTRM_modifyhold(buf[1], 0);
 }
 #endif
@@ -453,8 +453,6 @@ void cStreamInstance::ReleaseHold()
 //100%
 INCLUDE_ASM("sound/streamsys", cStreamInstance_GetCurrActiveSampleHandle);
 #ifdef SKIP_ASM
-// cStreamInstance_GetStatus returns the status (the unit declares it void); the int return keeps $2 free as the target has it.
-int cStreamInstance_GetStatus_st(void* self, int* out) __asm__("cStreamInstance_GetStatus");
 
 /**
  * Returns the stream's current request handle, or -1 when the stream has no request (status word 0 is 0).
@@ -470,7 +468,7 @@ int cStreamInstance::GetCurrActiveSampleHandle()
 #else
     int st[2];
 #endif /* HOST */
-    cStreamInstance_GetStatus_st(this, st);
+    GetStatus(st);
     if (st[0] == 0) {
         return -1;
     }
@@ -630,7 +628,7 @@ INCLUDE_ASM("sound/streamsys", cStreamInstance_Requests);
 int cStreamInstance::Requests()
 {
     int buf[4];
-    cStreamInstance_GetStatus(this, buf);
+    GetStatus(buf);
     return buf[0];
 }
 #endif
@@ -750,8 +748,8 @@ extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, in
 void cStreamSys::STREAM_CreateInstance1(int idx, int heap, char* mem, int size, int n, int maxChunks)
 {
     cStreamInstance** slot = (cStreamInstance**)((idx << 2) + (int)mStreamInstance);
-    void* obj = cMemMan_alloc(132, "StreamBuffer", heap, 0);
-    *slot = ((cStreamInstance*)obj)->cStreamInstance1((cSndPlayOpts*)static_cast<cBankMonitor*>(this),
+    cStreamInstance* obj = (cStreamInstance*)cMemMan_alloc(132, "StreamBuffer", heap, 0);
+    *slot = obj->cStreamInstance1((cSndPlayOpts*)static_cast<cBankMonitor*>(this),
                                              mem, size, n, maxChunks);
 }
 #endif
@@ -1465,7 +1463,6 @@ void cMonitorInstance::Update(cController* monitor)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/streamsys", cController_MONITOR_Update);
 #ifdef SKIP_ASM
-extern "C" void cMonitor_MONITOR_Update(void* bm);
 
 /**
  * Updates the monitors unless paused: cMonitor_MONITOR_Update and then each of the 48 monitor instances
@@ -1478,7 +1475,7 @@ void cController::MONITOR_Update()
     cBankManager* bankManager = this;
     cBankMonitor& bm = *bankManager;
     if (bankManager->mPaused == 0) {
-        cMonitor_MONITOR_Update(&bm);
+        bm.cMonitor::MONITOR_Update();
         for (int i = 0; i < 48; i++) {
             mMonitorInstance[i].Update(this);
         }
@@ -1489,7 +1486,6 @@ void cController::MONITOR_Update()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/streamsys", cController_Update);
 #ifdef SKIP_ASM
-extern "C" void cAsyncSys_ASYNCSYS_Update(void* snd);
 
 /**
  * Updates the sound controller each frame: async loads, crowd, bank monitor, music, speech and streams.
@@ -1502,7 +1498,7 @@ extern "C" void cAsyncSys_ASYNCSYS_Update(void* snd);
 void cController::Update(float frameTime)
 {
     cMusicSys* sys = this;
-    cAsyncSys_ASYNCSYS_Update(static_cast<cBankManager*>(this));
+    ASYNCSYS_Update();
     cCrowdSys::Update();
     cBankManager* bankMan = this;
     bankMan->BANKMONITOR_Update(frameTime);

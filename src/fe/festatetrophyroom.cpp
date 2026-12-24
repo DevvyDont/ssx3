@@ -26,6 +26,13 @@
 #include "ui/uimenu.h"
 #include "fe/festateoptionssound.h"
 #include "sound/soundsys.h"
+#include "be/be.h"
+#include "be/beintplayer.h"
+#include "be/beintsavefile.h"
+#include "fe/feboltfilemanager.h"
+#include "fe/fecustom.h"
+#include "replay/replay.h"
+#include "ui/uiscreen.h"
 #if !RETAIL_VTABLES
 // Host build: the classes constructed and the game's tagged operator new (cMemMan_alloc) for the new-expressions
 // below; the PS2 build calls the constructors by their C names.
@@ -38,19 +45,17 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
 INCLUDE_ASM("fe/festatetrophyroom", cFEStateTrophyRoom_onCreateScreen);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
-extern "C" void cUIScreen_playFrame(void* screen, int a1, int a2);
 
 /**
  * Opens the trophy-room screen ("127trophyroom"), keeps it at 0x40 and plays its frame 0.
  */
 void cFEStateTrophyRoom::onCreateScreen()
 {
-    void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("127trophyroom"), 0);
-    mpScreen = (cUIScreen*)screen;
+    cUIEngine* engine = mpEngine;
+    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("127trophyroom"), 0);
+    mpScreen = screen;
     if (screen != 0) {
-        cUIScreen_playFrame(screen, 0, 0);
+        screen->playFrame(0, 0);
     }
 }
 #endif
@@ -72,14 +77,8 @@ void cFEStateTrophyRoom::onGainFocus(cUIState*)
 //100%
 INCLUDE_ASM("fe/festatetrophyroom", cFEStateTrophyRoom_onWidgetCreate);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 struct cUIText;
-void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
-void cUIText_setUnicodeStringByID(cUIText* self, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
-extern "C" const tTrophyInfo* cBERewardInterface_getTrophy(void* self, int a1, int a2);
 extern "C" int countPeakEvents(int a, int b);
 extern "C" void cFEStateTrophyRoom_updateBigArt(cFEStateTrophyRoom* self, int index);
 extern "C" void setChallengeName(void* text, int a1, int a2, int idx);
@@ -126,7 +125,7 @@ void cFEStateTrophyRoom::onWidgetCreate(cUIThing* w)
             id = GetHashValue32("kT_TITLEFSTrophy");
             break;
         }
-        cUIText_setUnicodeStringByID((cUIText*)w, id);
+        ((cUIText*)w)->setUnicodeStringByID(id);
         return;
     }
     for (int i = 0; i < 6; i++) {
@@ -137,8 +136,9 @@ void cFEStateTrophyRoom::onWidgetCreate(cUIThing* w)
                 w->setVisible(0);
                 w->setStatic(1);
             } else if (i == 0) {
-                cUIText_setAsciiString((cUIText*)w, cBERewardInterface_getTrophy(cBE_getInterface_Fv(cBE_getBE(), 13),
-                                       mPeakNum, mTrophyType)->mNameStringID);
+                ((cUIText*)w)->setAsciiString(
+                        ((const tTrophyInfo*)((cBERewardInterface*)cBE::getBE()->getInterface(
+                        13))->getTrophy(mPeakNum, mTrophyType))->mNameStringID);
             } else {
                 setChallengeName(w, mPeakNum, mTrophyType, i - 1);
             }
@@ -181,7 +181,6 @@ int cFEStateTrophyRoom::onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigne
 //100%
 INCLUDE_ASM("fe/festatetrophyroom", cFEStateTrophyRoom_onWidgetEvent);
 #ifdef SKIP_ASM
-extern "C" void cUIStateStack_push(void* list, void* item);
 extern "C" void cFEStateTrophyRoom_updateStats(cFEStateTrophyRoom* self, int index);
 
 /**
@@ -208,7 +207,7 @@ void cFEStateTrophyRoom::onWidgetEvent(cUIThing* item, unsigned int msg)
         cUICustomInterface* obj = mpEngine->mpCustom;
         void* nextState = obj->getPrevState((cUIState*)this, mPeakNum);
         if (nextState != 0) {
-            cUIStateStack_push(&mpEngine->mStateStack, nextState);
+            mpEngine->mStateStack.push((cUIState*)nextState);
         }
         break;
     }
@@ -225,7 +224,6 @@ void cFEStateTrophyRoom::onWidgetEvent(cUIThing* item, unsigned int msg)
 INCLUDE_ASM("fe/festatetrophyroom", cFEStateTrophyRoom_onUpdate);
 #ifdef SKIP_ASM
 extern "C" void cFEStateTrophyRoom_updateTexturesLoad(cFEStateTrophyRoom* self);
-extern "C" void* cUIState_onUpdate(void* self);
 
 /**
  * Updates the trophy room, first finishing any of its pending trophy picture loads.
@@ -239,17 +237,13 @@ void cFEStateTrophyRoom::onUpdate()
     if (mNumLoadingFiles > 0) {
         updateTexturesLoad();
     }
-    cUIState_onUpdate(this);
+    cUIState::onUpdate();
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/festatetrophyroom", cFEStateTrophyRoom_updateBigArt);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" int cBERewardInterface_isTrophyOwned(void* self, int rider, int a, int b, int c);
 extern "C" int getChallengeMedal(int rider, int a, int b, int c, int index);
 
 /**
@@ -272,9 +266,8 @@ void cFEStateTrophyRoom::updateBigArt(int index)
     textureId = -1;
     {
         if (index == 0) {
-            if (cBERewardInterface_isTrophyOwned(cBE_getInterface_Fv(cBE_getBE(), 13), mUserNum,
-                              mCharID, mPeakNum,
-                              mTrophyType) != 0) {
+            if (((cBERewardInterface*)cBE::getBE()->getInterface(13))->isTrophyOwned(mUserNum, mCharID, mPeakNum,
+                    mTrophyType) != 0) {
                 textureId = mTextureIDs[0];
             }
         } else {
@@ -330,11 +323,6 @@ void cFEStateTrophyRoom::updateStats(int index)
 //100%
 INCLUDE_ASM("fe/festatetrophyroom", cFEStateTrophyRoom_loadTextures);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" const tTrophyInfo* cBERewardInterface_getTrophy(void* self, int a1, int a2);
-extern "C" const tMedalInfo* cBERewardInterface_getMedal(void* self, int a1, int a2);
 extern "C" int cFEBoltFileManager_requestFile(void* self, int bank, const char* name, int a3, int a4, int a5);
 
 /**
@@ -347,13 +335,13 @@ extern "C" int cFEBoltFileManager_requestFile(void* self, int bank, const char* 
  */
 void cFEStateTrophyRoom::loadTextures()
 {
-    void* pi = cBE_getInterface_Fv(cBE_getBE(), 13);
+    cBERewardInterface* pi = (cBERewardInterface*)cBE::getBE()->getInterface(13);
     void* snd = SSXApp->RealFE->mBoltFileManager;
     mTextureFileIndex[0] = cFEBoltFileManager_requestFile(snd, mCharID,
-        cBERewardInterface_getTrophy(pi, mPeakNum, mTrophyType)->mpTextureFileName, 10, 1, 0);
+        ((const tTrophyInfo*)pi->getTrophy(mPeakNum, mTrophyType))->mpTextureFileName, 10, 1, 0);
     mNumLoadingFiles = 1;
     for (int i = 0; i < 4; i++) {
-        const char* name = cBERewardInterface_getMedal(pi, mTrophyType, i)->mpTextureFileName;
+        const char* name = ((const tMedalInfo*)pi->getMedal(mTrophyType, i))->mpTextureFileName;
         if (name != 0) {
             mTextureFileIndex[i + 1] = cFEBoltFileManager_requestFile(snd, mCharID, name, 10, 1, 0);
             mNumLoadingFiles++;
@@ -365,9 +353,6 @@ void cFEStateTrophyRoom::loadTextures()
 //100%
 INCLUDE_ASM("fe/festatetrophyroom", cFEStateTrophyRoom_updateTexturesLoad);
 #ifdef SKIP_ASM
-extern "C" bool cFEBoltFileManager_isFileLoaded(void* self, int bank, int i);
-extern "C" char* cFEBoltFileManager_getFileDataValue(void* self, int bank, int i);
-extern "C" void cFEBoltFileManager_releaseFile(void* self, int bank, int i);
 
 
 /**
@@ -383,16 +368,16 @@ extern "C" void cFEBoltFileManager_releaseFile(void* self, int bank, int i);
 void cFEStateTrophyRoom::updateTexturesLoad()
 {
     cFEStateTrophyRoom* self = this;
-    char* mgr = SSXApp->RealFE->mBoltFileManager;
+    cFEBoltFileManager* mgr = (cFEBoltFileManager*)SSXApp->RealFE->mBoltFileManager;
     int i;
     for (i = 0; i < 5; i++) {
-        if (self->mTextureFileIndex[i] >= 0 && cFEBoltFileManager_isFileLoaded(mgr, self->mCharID, self->mTextureFileIndex[i]) != 0) {
-            SHAPEFILE* fileData = (SHAPEFILE*)cFEBoltFileManager_getFileDataValue(mgr, self->mCharID, self->mTextureFileIndex[i]);
+        if (self->mTextureFileIndex[i] >= 0 && mgr->isFileLoaded(self->mCharID, self->mTextureFileIndex[i]) != 0) {
+            SHAPEFILE* fileData = (SHAPEFILE*)mgr->getFileDataValue(self->mCharID, self->mTextureFileIndex[i]);
             // ORIGINAL-PTR: a shape file's table holds each shape's byte offset from the start of the file
             // (a file blob)
             const SHAPE* shape = (const SHAPE*)((char*)fileData + fileData->tbl[0].offset);
             self->mTextureIDs[i] = GrMan->AddTexture(shape, "trph", 0, 1, -1);
-            cFEBoltFileManager_releaseFile(mgr, self->mCharID, self->mTextureFileIndex[i]);
+            mgr->releaseFile(self->mCharID, self->mTextureFileIndex[i]);
             self->mTextureFileIndex[i] = -1;
             self->mNumLoadingFiles--;
             self->updateBigArt(self->mCurSelection);
@@ -404,7 +389,6 @@ void cFEStateTrophyRoom::updateTexturesLoad()
 //100%
 INCLUDE_ASM("fe/festatetrophyroom", cFEStateTrophyRoom_purgeTextures);
 #ifdef SKIP_ASM
-extern "C" void cFEBoltFileManager_releaseFile(void* self, int bank, int i);
 
 /**
  * Releases the trophy room's five images.
@@ -415,7 +399,7 @@ extern "C" void cFEBoltFileManager_releaseFile(void* self, int bank, int i);
  */
 void cFEStateTrophyRoom::purgeTextures()
 {
-    char* mgr = SSXApp->RealFE->mBoltFileManager;
+    cFEBoltFileManager* mgr = (cFEBoltFileManager*)SSXApp->RealFE->mBoltFileManager;
     int i;
     for (i = 0; i < 5; i++) {
         if (mTextureIDs[i] >= 0) {
@@ -423,7 +407,7 @@ void cFEStateTrophyRoom::purgeTextures()
         }
         mTextureIDs[i] = -1;
         if (mTextureFileIndex[i] >= 0) {
-            cFEBoltFileManager_releaseFile(mgr, mCharID, mTextureFileIndex[i]);
+            mgr->releaseFile(mCharID, mTextureFileIndex[i]);
         }
         mTextureFileIndex[i] = -1;
     }
@@ -433,11 +417,6 @@ void cFEStateTrophyRoom::purgeTextures()
 //100%
 INCLUDE_ASM("fe/festatetrophyroom", cFEStateRewardsRoom_cFEStateRewardsRoom);
 #ifdef SKIP_ASM
-extern "C" unsigned char cFECustom_getPlayerCtrlMask(void* self, signed char a1);
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-int cBENewPlayerInterface_getPlayerCharID(void* self, int index) __asm__("cBENewPlayerInterface_getPlayerCharID__FPvi");
 
 /**
  * Constructs the rewards-room state for a user (allocated as "cFEStateRewardsRoom", 80 bytes).
@@ -455,9 +434,9 @@ cFEStateRewardsRoom::cFEStateRewardsRoom(cUIEngine* engine, signed char idx, int
 {
     mHashName = 46;
     mUserNum = idx;
-    mCtrlBits = cFECustom_getPlayerCtrlMask((void*)mpEngine->mpCustom, idx);
+    mCtrlBits = ((cFECustom*)mpEngine->mpCustom)->getPlayerCtrlMask(idx);
     mInStore = inStore;
-    mCharID = cBENewPlayerInterface_getPlayerCharID(cBE_getInterface_Fv(cBE_getBE(), 1), mUserNum);
+    mCharID = ((cBENewPlayerInterface*)cBE::getBE()->getInterface(1))->getPlayerCharID(mUserNum);
 }
 #endif
 
@@ -465,23 +444,20 @@ cFEStateRewardsRoom::cFEStateRewardsRoom(cUIEngine* engine, signed char idx, int
 INCLUDE_ASM("fe/festatetrophyroom", cFEStateRewardsRoom_onCreateScreen);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
-extern "C" void cUIScreen_playFrame(void* screen, int a1, int a2);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern "C" void cSSXAudio_SetFrontEndMusicMode(void* self, int a1);
 
 /**
  * Opens the rewards-room screen ("128rewardsroom") and switches the front-end sound-bank mode to 6.
  */
 void cFEStateRewardsRoom::onCreateScreen()
 {
-    void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("128rewardsroom"), 0);
-    mpScreen = (cUIScreen*)screen;
+    cUIEngine* engine = mpEngine;
+    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("128rewardsroom"), 0);
+    mpScreen = screen;
     if (screen != 0) {
-        cUIScreen_playFrame(screen, 0, 0);
+        screen->playFrame(0, 0);
     }
-    cSSXAudio_SetFrontEndMusicMode(cAudioInterface_bxAudio(), 6);
+    cAudioInterface_bxAudio()->SetFrontEndMusicMode(6);
 }
 #endif
 
@@ -534,7 +510,6 @@ void cFEStateRewardsRoom::onWidgetCreate(cUIThing* w)
 //100%
 INCLUDE_ASM("fe/festatetrophyroom", cFEStateRewardsRoom_onWidgetEvent);
 #ifdef SKIP_ASM
-extern "C" void cUIStateStack_push(void* list, void* item);
 
 /**
  * Opens the chosen reward category's screen on accept and goes back on back.
@@ -556,14 +531,14 @@ void cFEStateRewardsRoom::onWidgetEvent(cUIThing* item, unsigned int msg)
     case cUIState::kONNEXT: {
         cUICustomInterface* obj = (cUICustomInterface*)((void*)mpEngine->mpCustom);
         void* nextState = obj->getNextState((cUIState*)this, item->mMiscData);
-        cUIStateStack_push(&mpEngine->mStateStack, nextState);
+        mpEngine->mStateStack.push((cUIState*)nextState);
         break;
     }
     case cUIState::kONPREV: {
         cUICustomInterface* obj = (cUICustomInterface*)((void*)mpEngine->mpCustom);
         void* nextState = obj->getPrevState((cUIState*)this, item->mMiscData);
         if (nextState != 0) {
-            cUIStateStack_push(&mpEngine->mStateStack, nextState);
+            mpEngine->mStateStack.push((cUIState*)nextState);
         }
         break;
     }
@@ -602,13 +577,8 @@ int cFEStateRewardsRoom::onWidgetMenu(cUIMenu* pMenu, unsigned int key, unsigned
 //100%
 INCLUDE_ASM("fe/festatetrophyroom", cFEStateRewardsRoom_setRewardsWidgetText);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 struct cUIText;
 extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern "C" int cBERewardInterface_getTotalNumRewards(void* iface, int index);
-extern "C" int cBERewardInterface_getNumOwnedRewards(void* iface, int rider, int a, int index);
 
 /**
  * Sets a rewards-room text to "<got> / <total>" for one kind of reward.
@@ -622,9 +592,9 @@ extern "C" int cBERewardInterface_getNumOwnedRewards(void* iface, int rider, int
 void cFEStateRewardsRoom::setRewardsWidgetText(int index, cUIText* text)
 {
     char buf[256];
-    void* iface = cBE_getInterface_Fv(cBE_getBE(), 13);
-    int total = cBERewardInterface_getTotalNumRewards(iface, index);
-    int got = cBERewardInterface_getNumOwnedRewards(iface, mUserNum, mCharID, index);
+    cBERewardInterface* iface = (cBERewardInterface*)cBE::getBE()->getInterface(13);
+    int total = iface->getTotalNumRewards(index);
+    int got = iface->getNumOwnedRewards(mUserNum, mCharID, index);
     sprintf(buf, "%d / %d", got, total);
     text->setAsciiString(buf);
 }
@@ -648,8 +618,6 @@ cFEStateRelogin::cFEStateRelogin(cUIEngine* pEngine) : cFEStateLogin(pEngine)
 INCLUDE_ASM("fe/festatetrophyroom", cFEStateRelogin_onCreateScreen);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
-extern "C" void cUIScreen_playFrame(void* screen, int a1, int a2);
 
 /**
  * Creates the relogin screen: adds the "248lobby_reconnect" screen to the engine (+0x10) with
@@ -657,11 +625,11 @@ extern "C" void cUIScreen_playFrame(void* screen, int a1, int a2);
  */
 void cFEStateRelogin::onCreateScreen()
 {
-    void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("248lobby_reconnect"), 0);
-    mpScreen = (cUIScreen*)screen;
+    cUIEngine* engine = mpEngine;
+    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("248lobby_reconnect"), 0);
+    mpScreen = screen;
     if (screen != 0) {
-        cUIScreen_playFrame(screen, 0, 0);
+        screen->playFrame(0, 0);
     }
 }
 #endif
@@ -692,12 +660,7 @@ void cFEStateRelogin::onWidgetCreate(cUIThing* pWidget)
 INCLUDE_ASM("fe/festatetrophyroom", cFEStateRelogin_onNetEvent);
 #ifdef SKIP_ASM
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void cFEStateNet_pushState(void* self, void* obj);
 extern "C" void* cFEStateOnlineMainMenu_cFEStateOnlineMainMenu(void* mem, cUIEngine* a1);
-extern "C" void LobbyMan_authenticate(void* mgr);
-extern "C" void* LobbyMan_selectPersona(void*, char*);
 
 /**
  * Handles lobby events on the reconnect screen: logs in again, re-selects the persona and returns to the online main
@@ -717,21 +680,21 @@ int cFEStateRelogin::onNetEvent(int msg, void* data)
 {
     switch (msg) {
     case kNetEvent_LobbyConnect:
-        LobbyMan_authenticate(LobbyMan_mLobbyMan);
+        LobbyMan_mLobbyMan->authenticate();
         break;
     case kNetEvent_Authentication:
-        LobbyMan_selectPersona(LobbyMan_mLobbyMan, (LobbyMan_mLobbyMan->mPersona.Str));
+        LobbyMan_mLobbyMan->selectPersona((LobbyMan_mLobbyMan->mPersona.Str));
         break;
     case 257:
 #if RETAIL_VTABLES
-        cFEStateNet_pushState(this, cFEStateOnlineMainMenu_cFEStateOnlineMainMenu(cMemMan_alloc(1744,
+        pushState((cUIState*)cFEStateOnlineMainMenu_cFEStateOnlineMainMenu(cMemMan_alloc(1744,
                 "cFEStateOnlineMainMenu", 0, 0), mpEngine));
 #else
-        cFEStateNet_pushState(this, new ("cFEStateOnlineMainMenu", 0, 0) cFEStateOnlineMainMenu(mpEngine));
+        pushState(new ("cFEStateOnlineMainMenu", 0, 0) cFEStateOnlineMainMenu(mpEngine));
 #endif /* RETAIL_VTABLES */
         break;
     case 273: {
-        cBE_getInterface_Fv(SSXApp->BE, 7);
+        SSXApp->BE->getInterface(7);
         tBENetworkDB* netOpt = &cBENetworkInterface_networkOpt;
         LobbyMan_mLobbyMan->reportRaceResult(netOpt->bIsRankedGame, netOpt->bIsHost == 0, netOpt->bIsHost != 0,
                                              &netOpt->MyStats, &netOpt->OpponentStats);
@@ -770,10 +733,8 @@ INCLUDE_ASM("fe/festatetrophyroom", cFEStateRelogin_onVerifyPopupEvent);
 #ifdef SKIP_ASM
 extern "C" int cUIStateStack_popToState(void* p);
 extern "C" void* lobbyman_getConnMan();
-extern "C" void cConnMan_disconnect(void* p, int a1);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cFEStateNetConfig_cFEStateNetConfig(void* mem, void* owner);
-extern "C" void cFEStateNet_pushState(void* self, void* obj);
 
 /**
  * Handles the reconnect screen's popup: on its first option or back it gives up and opens the network configuration.
@@ -794,12 +755,12 @@ void cFEStateRelogin::onVerifyPopupEvent(void* item, int msg)
         cUIStateStack_popToState(&mpEngine->mStateStack);
         cUIState* state = (cUIState*)mpEngine->mStateStack.getCurrentState();
         state->mAttrState |= 0x80;
-        cConnMan_disconnect(lobbyman_getConnMan(), 0);
+        ((cConnMan*)lobbyman_getConnMan())->disconnect(0);
 #if RETAIL_VTABLES
-        cFEStateNet_pushState(this,
-                cFEStateNetConfig_cFEStateNetConfig(cMemMan_alloc(2332, "cFEStateNetConfig", 0, 0), mpEngine));
+        pushState((cUIState*)cFEStateNetConfig_cFEStateNetConfig(cMemMan_alloc(2332, "cFEStateNetConfig", 0, 0),
+                                                                 mpEngine));
 #else
-        cFEStateNet_pushState(this, new ("cFEStateNetConfig", 0, 0) cFEStateNetConfig(mpEngine));
+        pushState(new ("cFEStateNetConfig", 0, 0) cFEStateNetConfig(mpEngine));
 #endif /* RETAIL_VTABLES */
     } else {
         cFEStateNet::onPopupEvent((cUIState*)item, msg);
@@ -892,18 +853,7 @@ int cFEMemCard::onWidgetMenu(cUIMenu* menu, unsigned int key, unsigned int)
 //100%
 INCLUDE_ASM("fe/festatetrophyroom", cFEMemCard_initFEMemCard);
 #ifdef SKIP_ASM
-extern "C" void* cSSXApp_getMCManager(void* app);
-extern "C" void* cBE_getBE();
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-int cBESaveInterface_getSaveGameSize_r() __asm__("cBESaveInterface_getSaveGameSize__FPv");
-extern "C" int cBESaveInterface_getSaveProfileSize();
-// PORT: cMCOverlayManager_writeSetSize__FPv really takes a second argument.
-void cMCOverlayManager_writeSetSize_2(void* app, int n) __asm__("cMCOverlayManager_writeSetSize__FPv");
-extern "C" void cMCOverlayManager_readSetSize(void* app, int n);
-extern "C" void cMCOverlayManager_readSetFileType(void* app, int mode);
-extern "C" void cMCOverlayManager_ManagerGainState(void* app);
 extern "C" void cMCOverlayManager_getFileName(void* app, int a, char* buf, int n);
-extern "C" void cMCOverlayManager_getProductCode(char* buf, int n);
 extern "C" void strcpy3(char* buf, char* s);
 extern "C" void sprintf1(void* dst, char* a, char* b, char* c);
 // PORT: callback function addresses taken through asm-label views (their real prototypes vary).
@@ -973,11 +923,11 @@ extern char cFEMemCard_callbackCardChanged_a5488[] __asm__("cFEMemCard_callbackC
  */
 void cFEMemCard::initFEMemCard(int mode)
 {
-    void* gapp = SSXApp;
+    cSSXApp* gapp = SSXApp;
     cFEMemCard_mInstance = this;
     mState = 0;
     mScreenStatus = 0;
-    cMCOverlayManager* app = (cMCOverlayManager*)cSSXApp_getMCManager(gapp);
+    cMCOverlayManager* app = (cMCOverlayManager*)gapp->getMCManager();
     app->callbackWriteStart = (void (*)())cFEMemCard_writeStart_a5488;
     app->callbackReadStart = (void (*)())cFEMemCard_readStart_a5488;
     app->callbackWriteEnd = (void (*)())cFEMemCard_writeDone_a5488;
@@ -1053,34 +1003,34 @@ void cFEMemCard::initFEMemCard(int mode)
     mpReadBuffer = 0;
     mIsReplayAlloc = 0;
     mLastLoadFileName[0] = 0;
-    cMCOverlayManager_ManagerGainState(app);
-    cBE_getInterface_Fv(cBE_getBE(), 5);
+    app->ManagerGainState();
+    cBE::getBE()->getInterface(5);
     if (mType == kTYPE_GAMEOPTIONS)
     {
-        int n = cBESaveInterface_getSaveGameSize_r();
-        cMCOverlayManager_writeSetSize_2(app, n);
-        cMCOverlayManager_readSetSize(app, n);
-        cMCOverlayManager_readSetFileType(app, 2);
+        int n = cBESaveInterface::getSaveGameSize();
+        app->writeSetSize(n);
+        app->readSetSize(n);
+        app->readSetFileType(2);
     }
     else if (mType == kTYPE_REPLAY)
     {
-        cMCOverlayManager_writeSetSize_2(app, 0x80000);
-        cMCOverlayManager_readSetSize(app, 0x80000);
-        cMCOverlayManager_readSetFileType(app, 0);
+        app->writeSetSize(0x80000);
+        app->readSetSize(0x80000);
+        app->readSetFileType(0);
     }
     else
     {
-        int n = cBESaveInterface_getSaveProfileSize();
-        cMCOverlayManager_writeSetSize_2(app, n);
-        cMCOverlayManager_readSetSize(app, n);
-        cMCOverlayManager_readSetFileType(app, 1);
+        int n = cBESaveInterface::getSaveProfileSize();
+        app->writeSetSize(n);
+        app->readSetSize(n);
+        app->readSetFileType(1);
     }
     char saveType[0x200];
     char productCode[0x200];
     char format[0x200];
     cMCOverlayManager_getFileName(app, app->mFileType, saveType, 0x100);
     strcpy3(format, "%s-%s*");
-    cMCOverlayManager_getProductCode(productCode, 0x100);
+    cMCOverlayManager::getProductCode(productCode, 0x100);
     sprintf1(&mFileName[0], format, productCode, saveType);
 }
 #endif
@@ -1088,17 +1038,7 @@ void cFEMemCard::initFEMemCard(int mode)
 //100%
 INCLUDE_ASM("fe/festatetrophyroom", cFEMemCard_onDestroyScreen);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 void cMemMan_free(void* p);
-extern "C" void cBESaveInterface_releaseBuffer(void* iface);
-extern "C" void cBESaveInterface_releaseReplayBuffer(void* iface);
-extern "C" void cOVState_onDestroyScreen(void* self);
-extern "C" void* cSSXApp_getMCManager(void* app);
-extern "C" void cMCOverlayManager_purge(void* self);
-extern "C" void cMCOverlayManager_ManagerLoseState(void* self);
-extern "C" void cMCOverlayManager_cleanUp(void* self);
 
 /**
  * Memory card screen teardown: releases the save buffers and shuts the memory card manager down.
@@ -1111,20 +1051,20 @@ extern "C" void cMCOverlayManager_cleanUp(void* self);
  */
 void cFEMemCard::onDestroyScreen()
 {
-    void* iface = cBE_getInterface_Fv(cBE_getBE(), 5);
+    cBESaveInterface* iface = (cBESaveInterface*)cBE::getBE()->getInterface(5);
     if (mType == cFEMemCard::kTYPE_REPLAY && mBufferState == cFEMemCard::keBufferState_ReplayExternal
         && mIsLoadDoneOK == 0) {
-        cBESaveInterface_releaseReplayBuffer(iface);
+        iface->releaseReplayBuffer();
         mpStartReadBuffer = 0;
         mpReadBuffer = 0;
         mBufferState = 0;
     }
-    cBESaveInterface_releaseBuffer(iface);
-    cMCOverlayManager* app = (cMCOverlayManager*)((char*)cSSXApp_getMCManager(SSXApp));
+    iface->releaseBuffer();
+    cMCOverlayManager* app = (cMCOverlayManager*)((char*)SSXApp->getMCManager());
     if ((int)app->mpMemCard != 0) {
-        cMCOverlayManager_cleanUp(app);
-        cMCOverlayManager_ManagerLoseState(app);
-        cMCOverlayManager_purge(app);
+        app->cleanUp();
+        app->ManagerLoseState();
+        app->purge();
     }
     if (mBufferState == cFEMemCard::keBufferState_Valid) {
         mBufferState = 0;
@@ -1134,29 +1074,18 @@ void cFEMemCard::onDestroyScreen()
         mpStartReadBuffer = 0;
         mpReadBuffer = 0;
     }
-    cOVState_onDestroyScreen(this);
+    cOVState::onDestroyScreen();
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/festatetrophyroom", cFEMemCard_writeStart);
 #ifdef SKIP_ASM
-extern "C" void* cSSXApp_getMCManager(void* app);
-extern "C" void* cBE_getBE();
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void cMCOverlayManager_SettingsWriteStart(void* app);
-extern "C" void cReplay_initSave(void* p);
-extern "C" int cBE_getDataSize(void* be);
-extern "C" void cFEMemCard_createReadBuffer_59A0(void* self, int size) __asm__("cFEMemCard_createReadBuffer");
-extern "C" void cBE_writeToData(void* be, char* a);
 extern "C" int cBESaveInterface_generateSaveProfile(void* iface, int a);
-extern "C" int cBESaveInterface_getSaveProfileSize();
 extern "C" void cMCOverlayManager_getFileName(void* app, int a, char* buf, int n);
-extern "C" void cMCOverlayManager_getProductCode(char* buf, int n);
 // PORT: the unit declares strcpy3 as void; it returns dst (bound by asm label so the call is a call_value).
 extern "C" unsigned short* strcpy3_59A0(char* buf, const char* s) __asm__("strcpy3");
 extern "C" void sprintf1_59A0(char* dst, char* fmt, char* a, char* b, int n) __asm__("sprintf1");
-extern "C" void cMCOverlayManager_WriteFile(void* app, char* name, int a, int b);
 extern "C" void cMCOverlayManager_GetMessage(void* app, char* buf, int n);
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 void cMemMan_free(void* p);
@@ -1179,32 +1108,32 @@ void cFEMemCard::writeStart()
     char slot[0x200];
     char fmt1[0x200];
     char fmt2[0x200];
-    cMCOverlayManager* app = (cMCOverlayManager*)cSSXApp_getMCManager(SSXApp);
+    cMCOverlayManager* app = (cMCOverlayManager*)SSXApp->getMCManager();
     int mode = cFEMemCard_mInstance->mType;
     if (mode == cFEMemCard::kTYPE_GAMEOPTIONS) {
-        cMCOverlayManager_SettingsWriteStart(app);
+        app->SettingsWriteStart();
     } else if (mode == cFEMemCard::kTYPE_REPLAY) {
-        void* replay = SSXApp->Game->Replay;
+        cReplay* replay = SSXApp->Game->Replay;
         cFEMemCard_mInstance->mIsReplayAlloc = mode;
-        cReplay_initSave(replay);
-        int size = cBE_getDataSize(cBE_getBE());
-        cFEMemCard_createReadBuffer_59A0(cFEMemCard_mInstance, size);
-        cBE_writeToData(cBE_getBE(), cFEMemCard_mInstance->mpStartReadBuffer);
+        replay->initSave();
+        int size = cBE::getBE()->getDataSize();
+        cFEMemCard_mInstance->createReadBuffer(size);
+        cBE::getBE()->writeToData(cFEMemCard_mInstance->mpStartReadBuffer);
         cMCOverlayManager_getFileName(app, 0, name, 65);
         strcpy3_59A0(fmt1, "%s-%s%04d");
-        cMCOverlayManager_getProductCode(slot, 0x100);
+        cMCOverlayManager::getProductCode(slot, 0x100);
         sprintf1_59A0(title, fmt1, slot, name, app->mFileCursor + 1);
-        cMCOverlayManager_WriteFile(app, title, (int)cFEMemCard_mInstance->mpStartReadBuffer, size);
+        app->WriteFile((unsigned short*)title, (int)cFEMemCard_mInstance->mpStartReadBuffer, size);
     } else {
-        cMCOverlayManager* app2 = (cMCOverlayManager*)cSSXApp_getMCManager(SSXApp);
-        void* iface = cBE_getInterface_Fv(cBE_getBE(), 5);
+        cMCOverlayManager* app2 = (cMCOverlayManager*)SSXApp->getMCManager();
+        void* iface = cBE::getBE()->getInterface(5);
         int profileData = cBESaveInterface_generateSaveProfile(iface, cFEMemCard_mInstance->mPlayerIdx);
-        int profileSize = cBESaveInterface_getSaveProfileSize();
+        int profileSize = cBESaveInterface::getSaveProfileSize();
         cMCOverlayManager_getFileName(app2, 1, name, 65);
         strcpy3_59A0(fmt2, "%s-%s%04d");
-        cMCOverlayManager_getProductCode(slot, 0x100);
+        cMCOverlayManager::getProductCode(slot, 0x100);
         sprintf1_59A0(title, fmt2, slot, name, app2->mFileCursor + 1);
-        cMCOverlayManager_WriteFile(app2, title, profileData, profileSize);
+        app2->WriteFile((unsigned short*)title, profileData, profileSize);
     }
     cFEMemCard* fe = cFEMemCard_mInstance;
     if (fe->mIsStatusPopupOn == 0 && fe->mAutoSaveOn == 0) {
@@ -1224,13 +1153,6 @@ void cFEMemCard::writeStart()
 INCLUDE_ASM("fe/festatetrophyroom", cFEMemCard_callbackReadUpdate);
 #ifdef SKIP_ASM
 extern int gWeHaveToClearTheBackEnd;
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void cBESaveInterface_releaseReplayBuffer(void* iface);
-extern "C" void* cSSXApp_getMCManager(void* app);
-extern "C" int cBE_getDataSize(void* be);
-void cBE_readFromData(void* self, int a1) __asm__("cBE_readFromData__FPvi");
 extern "C" void cMCOverlayManager_ReadData(void* self, char* a, int n);
 extern "C" int MEM_crc16(void* buf, int size, int seed);
 extern "C" void* memcpy(void*, const void*, unsigned int);
@@ -1256,26 +1178,26 @@ bool cFEMemCard::callbackReadUpdate(int size)
     if (memCard->mLoadBEData != 0) {
         memCard->mLoadBEData = 0;
         char* base = memCard->mpReadBuffer;
-        int crc = MEM_crc16(memCard->mpReadBuffer, cBE_getDataSize(cBE_getBE()) - 4, 64490);
-        cFEMemCard_mInstance->mpReadBuffer += cBE_getDataSize(cBE_getBE()) - 4;
+        int crc = MEM_crc16(memCard->mpReadBuffer, cBE::getBE()->getDataSize() - 4, 64490);
+        cFEMemCard_mInstance->mpReadBuffer += cBE::getBE()->getDataSize() - 4;
         int stored = 0;
         memcpy(&stored, cFEMemCard_mInstance->mpReadBuffer, 4);
         cFEMemCard_mInstance->mpReadBuffer += 4;
         if (crc != stored) {
-            cBESaveInterface_releaseReplayBuffer(cBE_getInterface_Fv(cBE_getBE(), 5));
+            ((cBESaveInterface*)cBE::getBE()->getInterface(5))->releaseReplayBuffer();
             cFEMemCard_mInstance->mpStartReadBuffer = 0;
             cFEMemCard_mInstance->mpReadBuffer = 0;
             cFEMemCard_mInstance->mBufferState = 0;
             return false;
         }
         gWeHaveToClearTheBackEnd = mode;
-        cBE_readFromData(cBE_getBE(), (int)base);
+        cBE::getBE()->readFromData((int)base);
     }
     if (size > 0) {
         if (size > 0x4000) {
             size = 0x4000;
         }
-        cMCOverlayManager_ReadData(cSSXApp_getMCManager(SSXApp), cFEMemCard_mInstance->mpReadBuffer, size);
+        cMCOverlayManager_ReadData(SSXApp->getMCManager(), cFEMemCard_mInstance->mpReadBuffer, size);
         cFEMemCard_mInstance->mpReadBuffer += size;
     }
     return true;
@@ -1285,9 +1207,6 @@ bool cFEMemCard::callbackReadUpdate(int size)
 //100%
 INCLUDE_ASM("fe/festatetrophyroom", cFEMemCard_callbackWriteUpdate);
 #ifdef SKIP_ASM
-extern "C" void* cSSXApp_getMCManager(void* app);
-extern "C" int cReplay_getSaveData(void* self, int* a, int* b);
-extern "C" void cMCOverlayManager_WriteData(void* self, int a, int b);
 
 
 /**
@@ -1304,9 +1223,9 @@ bool cFEMemCard::callbackWriteUpdate(int key)
 {
     int out;
     if ((cFEMemCard_mInstance)->mType == cFEMemCard::kTYPE_REPLAY) {
-        void* mcManager = cSSXApp_getMCManager(SSXApp);
-        if (cReplay_getSaveData(SSXApp->Game->Replay, &out, &key) != 0) {
-            cMCOverlayManager_WriteData(mcManager, out, key);
+        cMCOverlayManager* mcManager = (cMCOverlayManager*)SSXApp->getMCManager();
+        if (SSXApp->Game->Replay->getSaveData((char**)&out, &key) != 0) {
+            mcManager->WriteData(out, key);
             return true;
         }
         return false;
@@ -1318,20 +1237,12 @@ bool cFEMemCard::callbackWriteUpdate(int key)
 //100%
 INCLUDE_ASM("fe/festatetrophyroom", cFEMemCard_readStart);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void* cSSXApp_getMCManager(void* app);
-extern "C" int cBE_getDataSize(void* be);
-int cBESaveInterface_getSaveGameSize_r() __asm__("cBESaveInterface_getSaveGameSize__FPv");
-extern "C" int cBESaveInterface_getSaveProfileSize();
 extern "C" void cMCOverlayManager_readFile(void* self, int a, char* b, int c);
 
 
 // PORT: cFEMemCard_mInstance holds the trophy room state pointer.
 extern cFEMemCard* cFEMemCard_mInstance_tr5 __asm__("cFEMemCard_mInstance");
 extern "C" int cBESaveInterface_getReplayBuffer(void* iface);
-extern "C" void cFEMemCard_createReadBuffer(cFEMemCard* self, int size);
 
 /**
  * Memory card callback: starts reading a save (settings, replay or profile) into a buffer.
@@ -1344,8 +1255,8 @@ extern "C" void cFEMemCard_createReadBuffer(cFEMemCard* self, int size);
  */
 void cFEMemCard::readStart()
 {
-    void* iface = cBE_getInterface_Fv(cBE_getBE(), 5);
-    cMCOverlayManager* app = (cMCOverlayManager*)cSSXApp_getMCManager(SSXApp);
+    void* iface = cBE::getBE()->getInterface(5);
+    cMCOverlayManager* app = (cMCOverlayManager*)SSXApp->getMCManager();
     cFEMemCard* memCard = cFEMemCard_mInstance_tr5;
     memCard->mIsLoadWait = 1;
     memCard->mIsLoadDoneOK = 0;
@@ -1353,8 +1264,8 @@ void cFEMemCard::readStart()
     int mode = memCard->mType;
     switch (mode) {
     case cFEMemCard::kTYPE_GAMEOPTIONS: {
-        int n = cBESaveInterface_getSaveGameSize_r();
-        cFEMemCard_createReadBuffer(cFEMemCard_mInstance_tr5, n);
+        int n = cBESaveInterface::getSaveGameSize();
+        cFEMemCard_mInstance_tr5->createReadBuffer(n);
         cMCOverlayManager_readFile(app, cFEMemCard_mInstance_tr5->mSlot, (cFEMemCard_mInstance_tr5->mpReadBuffer), n);
         break;
     }
@@ -1363,13 +1274,13 @@ void cFEMemCard::readStart()
         int replayBuffer = cBESaveInterface_getReplayBuffer(iface);
         cFEMemCard* memCardInst = cFEMemCard_mInstance_tr5;
         (*(int*)&memCardInst->mpStartReadBuffer) = (*(int*)&memCardInst->mpReadBuffer) = replayBuffer;
-        cMCOverlayManager_readFile(app, memCardInst->mSlot, (memCardInst->mpReadBuffer), cBE_getDataSize(cBE_getBE()));
+        cMCOverlayManager_readFile(app, memCardInst->mSlot, (memCardInst->mpReadBuffer), cBE::getBE()->getDataSize());
         cFEMemCard_mInstance_tr5->mLoadBEData = mode;
         break;
     }
     case cFEMemCard::kTYPE_PROFILE: {
-        int n = cBESaveInterface_getSaveProfileSize();
-        cFEMemCard_createReadBuffer(cFEMemCard_mInstance_tr5, n);
+        int n = cBESaveInterface::getSaveProfileSize();
+        cFEMemCard_mInstance_tr5->createReadBuffer(n);
         cMCOverlayManager_readFile(app, cFEMemCard_mInstance_tr5->mSlot, (cFEMemCard_mInstance_tr5->mpReadBuffer), n);
         break;
     }
@@ -1394,14 +1305,7 @@ void cFEMemCard::writeDone()
 INCLUDE_ASM("fe/festatetrophyroom", cFEMemCard_readDone);
 #ifdef SKIP_ASM
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern "C" int cBESaveInterface_loadSaveGame(void* self, char* buf);
-extern "C" int cBESaveInterface_loadSaveProfile(void* self, char* buf, int idx);
 extern "C" void cFEMemCard_setSoundMode(unsigned int mode);
-extern "C" void cSSXAudio_ApplyMusicVolume(void* opt, int v);
-extern "C" void cSSXAudio_SetSFXVolume(void* opt, int v);
-extern "C" void cSSXAudio_ApplySpeechVolume(void* opt, int v);
-extern "C" void cSSXAudio_SetDJSpeech(void* opt, int v);
-extern "C" void cSSXAudio_SetArcadeSFX(void* opt, int v);
 void cMemMan_free(void*);
 
 struct sSndCfg_1D5F40 {
@@ -1443,23 +1347,23 @@ static inline sSndCfg_1D5F40 Cfg_1D5F40()
  */
 bool cFEMemCard::readDone()
 {
-    void* iface = cBE_getInterface_Fv(cBE_getBE(), 5);
+    cBESaveInterface* iface = (cBESaveInterface*)cBE::getBE()->getInterface(5);
     switch ((cFEMemCard_mInstance)->mType) {
     case cFEMemCard::kTYPE_GAMEOPTIONS:
-        if (!cBESaveInterface_loadSaveGame(iface, (cFEMemCard_mInstance)->mpReadBuffer))
+        if (!iface->loadSaveGame((cFEMemCard_mInstance)->mpReadBuffer))
             return false;
         if (cAudioInterface_bxAudio() != 0) {
-            cBE_getInterface_Fv(cBE_getBE(), 4);
-            cFEMemCard_setSoundMode(Cfg_1D5F40().output);
-            cSSXAudio_ApplyMusicVolume(cAudioInterface_bxAudio(), Cfg_1D5F40().sfxVol);
-            cSSXAudio_SetSFXVolume(cAudioInterface_bxAudio(), Cfg_1D5F40().speechVol);
-            cSSXAudio_ApplySpeechVolume(cAudioInterface_bxAudio(), Cfg_1D5F40().musicVol);
-            cSSXAudio_SetDJSpeech(cAudioInterface_bxAudio(), Cfg_1D5F40().iUseDJSpeech != 0);
-            cSSXAudio_SetArcadeSFX(cAudioInterface_bxAudio(), Cfg_1D5F40().iUseArcadeSFX != 0);
+            cBE::getBE()->getInterface(4);
+            cFEMemCard::setSoundMode(Cfg_1D5F40().output);
+            cAudioInterface_bxAudio()->ApplyMusicVolume(Cfg_1D5F40().sfxVol);
+            cAudioInterface_bxAudio()->SetSFXVolume(Cfg_1D5F40().speechVol);
+            cAudioInterface_bxAudio()->ApplySpeechVolume(Cfg_1D5F40().musicVol);
+            cAudioInterface_bxAudio()->SetDJSpeech(Cfg_1D5F40().iUseDJSpeech != 0);
+            cAudioInterface_bxAudio()->SetArcadeSFX(Cfg_1D5F40().iUseArcadeSFX != 0);
         }
         break;
     case cFEMemCard::kTYPE_PROFILE:
-        if (!cBESaveInterface_loadSaveProfile(iface, (cFEMemCard_mInstance)->mpReadBuffer, (cFEMemCard_mInstance)->mPlayerIdx))
+        if (!iface->loadSaveProfile((cFEMemCard_mInstance)->mpReadBuffer, (cFEMemCard_mInstance)->mPlayerIdx))
             return false;
         break;
     case cFEMemCard::kTYPE_REPLAY:
@@ -1480,18 +1384,8 @@ bool cFEMemCard::readDone()
 INCLUDE_ASM("fe/festatetrophyroom", cFEMemCard_setSoundMode);
 #ifdef SKIP_ASM
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern "C" int cSSXAudio_GetMusicVolumeSetting(void* opt);
-extern "C" int cSSXAudio_GetSFXVolume(void* opt);
-extern "C" int cSSXAudio_GetSpeechVolumeSetting(void* opt);
-extern "C" void cSSXAudio_FrontEndPurge(void* opt);
 extern "C" void SSXAUDIO_DeInit();
 extern "C" void SSXAUDIO_Init(int lang);
-extern "C" void cSSXAudio_ApplyMusicVolume(void* opt, int v);
-extern "C" void cSSXAudio_SetSFXVolume(void* opt, int v);
-extern "C" void cSSXAudio_ApplySpeechVolume(void* opt, int v);
-extern "C" void cSSXAudio_SetDJSpeech(void* opt, int v);
-extern "C" void cSSXAudio_SetArcadeSFX(void* opt, int v);
-extern "C" void cSSXAudio_FrontEndLoad(void* opt);
 
 /**
  * Switches the audio output mode, restarting the sound system when the mode changes.
@@ -1529,21 +1423,21 @@ void cFEMemCard::setSoundMode(unsigned int mode)
     cMusicSys& musicSys = *cAudioInterface_bxAudio();
     cSoundSys& soundSys = musicSys;
     if (soundSys.SetMode(lang) == keSOUNDMANAGER_SETMODE_RESTART) {
-        float sfxVolume = cSSXAudio_GetMusicVolumeSetting(cAudioInterface_bxAudio());
-        float speechVolume = cSSXAudio_GetSFXVolume(cAudioInterface_bxAudio());
-        float musicVolume = cSSXAudio_GetSpeechVolumeSetting(cAudioInterface_bxAudio());
+        float sfxVolume = cAudioInterface_bxAudio()->GetMusicVolumeSetting();
+        float speechVolume = cAudioInterface_bxAudio()->GetSFXVolume();
+        float musicVolume = cAudioInterface_bxAudio()->GetSpeechVolumeSetting();
         int djSpeech = cAudioInterface_bxAudio()->mDJSpeech;
         int arcadeSfx = cAudioInterface_bxAudio()->mArcadeSFX;
         int savedMusicState = cAudioInterface_bxAudio()->mMusicState;
-        cSSXAudio_FrontEndPurge(cAudioInterface_bxAudio());
+        cAudioInterface_bxAudio()->FrontEndPurge();
         SSXAUDIO_DeInit();
         SSXAUDIO_Init(lang);
-        cSSXAudio_ApplyMusicVolume(cAudioInterface_bxAudio(), (int)sfxVolume);
-        cSSXAudio_SetSFXVolume(cAudioInterface_bxAudio(), (int)speechVolume);
-        cSSXAudio_ApplySpeechVolume(cAudioInterface_bxAudio(), (int)musicVolume);
-        cSSXAudio_SetDJSpeech(cAudioInterface_bxAudio(), djSpeech);
-        cSSXAudio_SetArcadeSFX(cAudioInterface_bxAudio(), arcadeSfx);
-        cSSXAudio_FrontEndLoad(cAudioInterface_bxAudio());
+        cAudioInterface_bxAudio()->ApplyMusicVolume((int)sfxVolume);
+        cAudioInterface_bxAudio()->SetSFXVolume((int)speechVolume);
+        cAudioInterface_bxAudio()->ApplySpeechVolume((int)musicVolume);
+        cAudioInterface_bxAudio()->SetDJSpeech(djSpeech);
+        cAudioInterface_bxAudio()->SetArcadeSFX(arcadeSfx);
+        cAudioInterface_bxAudio()->FrontEndLoad();
         cSSXAudio* audio = cAudioInterface_bxAudio();
         audio->SetMusicState(savedMusicState);
     }

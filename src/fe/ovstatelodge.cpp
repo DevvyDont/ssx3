@@ -22,30 +22,26 @@
 #include "ealib/shape.h"
 #include "be/beintreward.h"
 #include "be/beintnewrace.h"
+#include "be/be.h"
+#include "be/beintstat.h"
+#include "fe/feboltfilemanager.h"
+#include "fe/fecustom.h"
+#include "ui/uiscreen.h"
 
 //100%
 INCLUDE_ASM("fe/ovstatelodge", cFEStateMountainRoom_cFEStateMountainRoom);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
-extern "C" unsigned char cFECustom_getPlayerCtrlMask(void* self, int a1);
 
-extern "C" void* cBE_getBE();
 
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 
-int cBENewPlayerInterface_getPlayerCharID(void* self, int index) __asm__("cBENewPlayerInterface_getPlayerCharID__FPvi");
 
 extern "C" int cUITextureBank_getElementByHashname(void* self, int id);
 
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 
-extern "C" int cBENewPlayerInterface_isPeakLocked(void* self, int a, int b, int peak);
 int cBELibrary_getRiderIndex(int rider);
-extern "C" int cBEStatInterface_getStatLevel(void* iface, int rider);
-extern "C" char* cBERewardInterface_getPeakPass(void* self, int a1, int a2);
-extern "C" void cFEStateMountainRoom_loadPeakPass_Room(void* self) __asm__("cFEStateMountainRoom_loadPeakPass");
 
 /**
  * Constructs the lodge's mountain (trophy) room state for a player and starts loading the character's peak
@@ -65,7 +61,7 @@ cFEStateMountainRoom::cFEStateMountainRoom(cUIEngine* ui, signed char idx) : cFE
     mHashName = 43;
     cFEStateMountainRoom* room = this;
     room->mUserNum = pl;
-    mCtrlBits = cFECustom_getPlayerCtrlMask((void*)mpEngine->mpCustom, pl);
+    mCtrlBits = ((cFECustom*)mpEngine->mpCustom)->getPlayerCtrlMask(pl);
     room->mpPassGroup = 0;
     room->mpPassIcon = 0;
     room->mpHelpText = 0;
@@ -93,17 +89,17 @@ cFEStateMountainRoom::cFEStateMountainRoom(cUIEngine* ui, signed char idx) : cFE
     }
     room->mpDoneElem = 0;
     room->mpNotDoneElem = 0;
-    void* iface = cBE_getInterface_Fv(cBE_getBE(), 1);
-    room->mCharID = cBENewPlayerInterface_getPlayerCharID(iface, room->mUserNum);
+    cBENewPlayerInterface* iface = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
+    room->mCharID = iface->getPlayerCharID(room->mUserNum);
     for (int i = 0; i < 3; i++) {
-        if (cBENewPlayerInterface_isPeakLocked(iface, room->mUserNum, room->mCharID, i) == 0) {
+        if (iface->isPeakLocked(room->mUserNum, room->mCharID, i) == 0) {
             room->mPeakNum = i;
         }
     }
-    void* iface3 = cBE_getInterface_Fv(cBE_getBE(), 3);
-    room->mLevel = cBEStatInterface_getStatLevel(iface3, cBELibrary_getRiderIndex(room->mUserNum));
-    void* iface13 = cBE_getInterface_Fv(cBE_getBE(), 13);
-    char* item = cBERewardInterface_getPeakPass(iface13, room->mPeakNum, room->mCharID);
+    cBEStatInterface* iface3 = (cBEStatInterface*)cBE::getBE()->getInterface(3);
+    room->mLevel = iface3->getStatLevel(cBELibrary_getRiderIndex(room->mUserNum));
+    cBERewardInterface* iface13 = (cBERewardInterface*)cBE::getBE()->getInterface(13);
+    char* item = iface13->getPeakPass(room->mPeakNum, room->mCharID);
     room->mTextureFileIndex = -1;
     room->mFrontTextureID = -1;
     room->mpPeakPassInfo = (tPeakPassInfo*)item;
@@ -111,7 +107,7 @@ cFEStateMountainRoom::cFEStateMountainRoom(cUIEngine* ui, signed char idx) : cFE
                                                                         GetHashValue32("dot_loc arrow"));
     (*(int*)&room->mpDoneElem) = cUITextureBank_getElementByHashname((char*)&ui->mTextureBank,
                                                                      GetHashValue32("dot_visit arrow"));
-    cFEStateMountainRoom_loadPeakPass_Room(this);
+    loadPeakPass();
 }
 #endif
 
@@ -119,7 +115,6 @@ cFEStateMountainRoom::cFEStateMountainRoom(cUIEngine* ui, signed char idx) : cFE
 INCLUDE_ASM("fe/ovstatelodge", _$_20cFEStateMountainRoom);
 #ifdef SKIP_ASM
 
-extern "C" void cFEBoltFileManager_releaseFile(void* self, int bank, int i);
 
 /**
  * Destroys the mountain room: releases a pending pass-image load and frees the pass texture; its cFEState and cUIState
@@ -129,7 +124,7 @@ cFEStateMountainRoom::~cFEStateMountainRoom()
 {
     int slot = mTextureFileIndex;
     if (slot >= 0) {
-        cFEBoltFileManager_releaseFile(SSXApp->RealFE->mBoltFileManager, mCharID, slot);
+        ((cFEBoltFileManager*)SSXApp->RealFE->mBoltFileManager)->releaseFile(mCharID, slot);
         mTextureFileIndex = -1;
     }
     int id = mFrontTextureID;
@@ -144,12 +139,8 @@ cFEStateMountainRoom::~cFEStateMountainRoom()
 INCLUDE_ASM("fe/ovstatelodge", cFEStateMountainRoom_onCreateScreen);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
-extern "C" void cUIScreen_playFrame(void* screen, int a1, int a2);
-extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 struct cUIText;
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern "C" void cSSXAudio_SetFrontEndMusicMode(void* self, int a1);
 
 /**
  * Creates the mountain room screen ("125mountainroom"), labels the peak numbers 1-3, and calls
@@ -157,25 +148,25 @@ extern "C" void cSSXAudio_SetFrontEndMusicMode(void* self, int a1);
  */
 void cFEStateMountainRoom::onCreateScreen()
 {
-    void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("125mountainroom"), 0);
-    mpScreen = (cUIScreen*)screen;
+    cUIEngine* engine = mpEngine;
+    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("125mountainroom"), 0);
+    mpScreen = screen;
     if (screen != 0) {
-        cUIScreen_playFrame(screen, 0, 0);
+        screen->playFrame(0, 0);
     }
-    cUIText* textObj1 = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("Numb 1"));
+    cUIText* textObj1 = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("Numb 1"));
     if (textObj1 != 0) {
         textObj1->setAsciiString("1");
     }
-    cUIText* textObj2 = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("Numb 2"));
+    cUIText* textObj2 = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("Numb 2"));
     if (textObj2 != 0) {
         textObj2->setAsciiString("2");
     }
-    cUIText* textObj3 = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("Numb 3"));
+    cUIText* textObj3 = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("Numb 3"));
     if (textObj3 != 0) {
         textObj3->setAsciiString("3");
     }
-    cSSXAudio_SetFrontEndMusicMode(cAudioInterface_bxAudio(), 7);
+    cAudioInterface_bxAudio()->SetFrontEndMusicMode(7);
 }
 #endif
 
@@ -183,7 +174,6 @@ void cFEStateMountainRoom::onCreateScreen()
 INCLUDE_ASM("fe/ovstatelodge", cFEStateMountainRoom_onGainFocus);
 #ifdef SKIP_ASM
 // cFEState's focus handler, though cFEStateMountainRoom is declared as a plain cUIState
-extern "C" void cFEState_onGainFocus(void* self, cUIState* pPrevState);
 extern "C" void cFEStateMountainRoom_updateMarkers(cFEStateMountainRoom* self);
 
 /**
@@ -197,7 +187,7 @@ extern "C" void cFEStateMountainRoom_updateMarkers(cFEStateMountainRoom* self);
 void cFEStateMountainRoom::onGainFocus(cUIState* pPrevState)
 {
     updateMarkers();
-    cFEState_onGainFocus(this, pPrevState);
+    cFEState::onGainFocus(pPrevState);
 }
 #endif
 
@@ -206,7 +196,6 @@ INCLUDE_ASM("fe/ovstatelodge", cFEStateMountainRoom_onWidgetCreate);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
-void cUIText_setUnicodeStringByID(cUIText* self, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 // The array-initializer clear (memset) is a void libcall here.
 extern "C" void memset(void* dst, int c, int n);
 
@@ -235,7 +224,7 @@ void cFEStateMountainRoom::onWidgetCreate(cUIThing* pWidget)
 {
     int widgetHash = pWidget->mHashName;
     if (widgetHash == GetHashValue32("screentitle")) {
-        cUIText_setUnicodeStringByID((cUIText*)pWidget, GetHashValue32("kT_TITLETrophyRoom"));
+        ((cUIText*)pWidget)->setUnicodeStringByID(GetHashValue32("kT_TITLETrophyRoom"));
         return;
     }
     if (widgetHash == GetHashValue32("Group peak pass")) {
@@ -433,8 +422,6 @@ INCLUDE_ASM("fe/ovstatelodge", cFEStateMountainRoom_onWidgetEvent);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
-void cUIText_setUnicodeStringByID(cUIText* t, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
-extern "C" void cUIStateStack_push_MR(void* list, void* item) __asm__("cUIStateStack_push");
 
 
 /**
@@ -462,7 +449,7 @@ void cFEStateMountainRoom::onWidgetEvent(cUIThing* w, unsigned int msg)
         }
         cUICustomInterface* custom = mpEngine->mpCustom;
         cUIState* nextState = custom->getNextState(this, idx - 1);
-        cUIStateStack_push_MR(&mpEngine->mStateStack, nextState);
+        mpEngine->mStateStack.push(nextState);
         break;
     }
     case cUIState::kONPREV: {
@@ -471,7 +458,7 @@ void cFEStateMountainRoom::onWidgetEvent(cUIThing* w, unsigned int msg)
         if (nextState == 0) {
             break;
         }
-        cUIStateStack_push_MR(&mpEngine->mStateStack, nextState);
+        mpEngine->mStateStack.push(nextState);
         break;
     }
     case cUIState::kONGAINFOCUS: {
@@ -514,7 +501,6 @@ void cFEStateMountainRoom::onWidgetEvent(cUIThing* w, unsigned int msg)
 INCLUDE_ASM("fe/ovstatelodge", cFEStateMountainRoom_onUpdate);
 #ifdef SKIP_ASM
 extern "C" void cFEStateMountainRoom_updateTextureLoad(cFEStateMountainRoom* self);
-extern "C" void* cUIState_onUpdate(void* self);
 
 /**
  * Updates the mountain room, first finishing its picture load while one is pending.
@@ -528,7 +514,7 @@ void cFEStateMountainRoom::onUpdate()
     if (~mTextureFileIndex != 0) {
         updateTextureLoad();
     }
-    cUIState_onUpdate(this);
+    cUIState::onUpdate();
 }
 #endif
 
@@ -560,8 +546,6 @@ void cFEStateMountainRoom::loadPeakPass()
 //100%
 INCLUDE_ASM("fe/ovstatelodge", cFEStateMountainRoom_updateTextureLoad);
 #ifdef SKIP_ASM
-extern "C" bool cFEBoltFileManager_isFileLoaded(void* mgr, int bank, int i);
-extern "C" void* cFEBoltFileManager_getFileDataValue(void* mgr, int bank, int i);
 extern "C" void cFEStateMountainRoom_showPassFront(cFEStateMountainRoom* self);
 
 
@@ -585,14 +569,14 @@ static inline int isActive_31C0(cUIGroup* w)
  */
 void cFEStateMountainRoom::updateTextureLoad()
 {
-    char* mgr = SSXApp->RealFE->mBoltFileManager;
+    cFEBoltFileManager* mgr = (cFEBoltFileManager*)SSXApp->RealFE->mBoltFileManager;
     if (mpPassIcon == 0) {
         return;
     }
-    if (cFEBoltFileManager_isFileLoaded(mgr, mCharID, mTextureFileIndex) == 0) {
+    if (mgr->isFileLoaded(mCharID, mTextureFileIndex) == 0) {
         return;
     }
-    SHAPEFILE* fileData = (SHAPEFILE*)cFEBoltFileManager_getFileDataValue(mgr, mCharID, mTextureFileIndex);
+    SHAPEFILE* fileData = (SHAPEFILE*)mgr->getFileDataValue(mCharID, mTextureFileIndex);
     cPS2GraphicsMan* ps2GraphicsMan = GrMan;
     // ORIGINAL-PTR: a shape file's table holds each shape's byte offset from the start of the file (a file blob)
     int id = ps2GraphicsMan->AddTexture((const SHAPE*)((char*)fileData + fileData->tbl[0].offset), "pass", 0, 1, -1);
@@ -613,7 +597,7 @@ void cFEStateMountainRoom::updateTextureLoad()
             showPassFront();
         }
     }
-    cFEBoltFileManager_releaseFile(mgr, mCharID, mTextureFileIndex);
+    mgr->releaseFile(mCharID, mTextureFileIndex);
     mTextureFileIndex = -1;
 }
 #endif
@@ -720,11 +704,6 @@ void cFEStateMountainRoom::updateMarkers()
 //100%
 INCLUDE_ASM("fe/ovstatelodge", cFEStatePeakRoom_cFEStatePeakRoom);
 #ifdef SKIP_ASM
-extern "C" unsigned char cFECustom_getPlayerCtrlMask(void* self, int a1);
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-int cBENewPlayerInterface_getPlayerCharID(void* self, int index) __asm__("cBENewPlayerInterface_getPlayerCharID__FPvi");
 
 /**
  * Constructs the lodge's peak room state (the list of one peak's trophies) for a player.
@@ -744,8 +723,8 @@ cFEStatePeakRoom::cFEStatePeakRoom(cUIEngine* engine, signed char userNum, int p
     signed char idx = userNum;
     mHashName = 44;
     mUserNum = idx;
-    mCtrlBits = cFECustom_getPlayerCtrlMask((void*)mpEngine->mpCustom, idx);
-    mCharID = cBENewPlayerInterface_getPlayerCharID(cBE_getInterface_Fv(cBE_getBE(), 1), mUserNum);
+    mCtrlBits = ((cFECustom*)mpEngine->mpCustom)->getPlayerCtrlMask(idx);
+    mCharID = ((cBENewPlayerInterface*)cBE::getBE()->getInterface(1))->getPlayerCharID(mUserNum);
     mPeakNum = peakNum;
     for (int i = 3; i >= 0; i--) {
         mpTrophyIcons[i] = 0;
@@ -766,19 +745,17 @@ cFEStatePeakRoom::cFEStatePeakRoom(cUIEngine* engine, signed char userNum, int p
 INCLUDE_ASM("fe/ovstatelodge", cFEStatePeakRoom_onCreateScreen);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
-extern "C" void cUIScreen_playFrame(void* screen, int a1, int a2);
 
 /**
  * Creates the peak (trophy) room screen ("126peakroom") and plays its first frame.
  */
 void cFEStatePeakRoom::onCreateScreen()
 {
-    void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("126peakroom"), 0);
-    mpScreen = (cUIScreen*)screen;
+    cUIEngine* engine = mpEngine;
+    cUIScreen* screen = (cUIScreen*)engine->addScreenByHashName(this, GetHashValue32("126peakroom"), 0);
+    mpScreen = screen;
     if (screen != 0) {
-        cUIScreen_playFrame(screen, 0, 0);
+        screen->playFrame(0, 0);
     }
 }
 #endif
@@ -788,12 +765,6 @@ INCLUDE_ASM("fe/ovstatelodge", cFEStatePeakRoom_onWidgetCreate);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
-void cUIText_setUnicodeStringByID(cUIText* self, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" char* cBERewardInterface_getTrophy(void* self, int a1, int a2);
-extern "C" int cBERewardInterface_isTrophyOwned(void* self, int rider, int a, int b, int c);
 extern char* cFEStatePeakRoom_categoryWidgetNameTable[];
 extern char* cFEStatePeakRoom_trophyWidgetNameTable[];
 extern char* cFEStatePeakRoom_textModelWidgetNameTable[];
@@ -817,11 +788,11 @@ void cFEStatePeakRoom::onWidgetCreate(cUIThing* pWidget)
     if (widgetHash == GetHashValue32("screentitle")) {
         int roomMode = mPeakNum;
         if (roomMode == kPEAK_3)
-            cUIText_setUnicodeStringByID((cUIText*)pWidget, GetHashValue32("kT_Peak3name"));
+            ((cUIText*)pWidget)->setUnicodeStringByID(GetHashValue32("kT_Peak3name"));
         else if (roomMode == kPEAK_2)
-            cUIText_setUnicodeStringByID((cUIText*)pWidget, GetHashValue32("kT_Peak2name"));
+            ((cUIText*)pWidget)->setUnicodeStringByID(GetHashValue32("kT_Peak2name"));
         else
-            cUIText_setUnicodeStringByID((cUIText*)pWidget, GetHashValue32("kT_Peak1name"));
+            ((cUIText*)pWidget)->setUnicodeStringByID(GetHashValue32("kT_Peak1name"));
     }
     if (widgetHash == GetHashValue32("check")) {
         mpCheckElem = ((cUIIcon*)pWidget)->mpTextureElem;
@@ -835,12 +806,12 @@ void cFEStatePeakRoom::onWidgetCreate(cUIThing* pWidget)
         bindHidden(mpHelpText, pWidget);
         return;
     }
-    void* iface = cBE_getInterface_Fv(cBE_getBE(), 13);
+    cBERewardInterface* iface = (cBERewardInterface*)cBE::getBE()->getInterface(13);
     for (int i = 0; i < 4; i++) {
         if (widgetHash == GetHashValue32(cFEStatePeakRoom_trophyWidgetNameTable[i])) {
             mpTrophyIcons[i] = (cUIIcon*)pWidget;
-            if (cBERewardInterface_isTrophyOwned(iface, mUserNum, mCharID, mPeakNum, i)) {
-                char* info = cBERewardInterface_getTrophy(iface, mPeakNum, i);
+            if (iface->isTrophyOwned(mUserNum, mCharID, mPeakNum, i)) {
+                char* info = iface->getTrophy(mPeakNum, i);
                 cUIEngine* eng = mpEngine;
                 int hash = GetHashValue32(*(char**)(info + 8));
                 const cTextureElement* elem = eng->mTextureBank.getElementByHashname(hash);
@@ -915,13 +886,8 @@ void cFEStatePeakRoom::onGainFocus(cUIState* pPrevState)
 //100%
 INCLUDE_ASM("fe/ovstatelodge", cFEStatePeakRoom_onWidgetEvent);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" int cBERewardInterface_isTrophyOwned(void* self, int rider, int a, int b, int c);
 extern "C" void cFEStatePeakRoom_updateHelpText(cFEStatePeakRoom* self, int id);
 extern "C" void cFEStatePeakRoom_updateMedalsList(cFEStatePeakRoom* self, int id);
-extern "C" void cUIStateStack_push(void* list, void* item);
 
 
 /**
@@ -942,11 +908,11 @@ void cFEStatePeakRoom::onWidgetEvent(cUIThing* item, unsigned int key)
     }
     switch (key) {
     case cUIState::kONNEXT:
-        if (cBERewardInterface_isTrophyOwned(cBE_getInterface_Fv(cBE_getBE(), 13), mUserNum,
-                          mCharID, mPeakNum, item->mMiscData) != 0) {
+        if (((cBERewardInterface*)cBE::getBE()->getInterface(13))->isTrophyOwned(mUserNum, mCharID, mPeakNum,
+                item->mMiscData) != 0) {
             cUICustomInterface* obj = mpEngine->mpCustom;
             void* nextState = obj->getNextState((cUIState*)this, (mPeakNum << 16) | item->mMiscData);
-            cUIStateStack_push(&mpEngine->mStateStack, nextState);
+            mpEngine->mStateStack.push((cUIState*)nextState);
         }
         break;
     case cUIState::kONPREV: {
@@ -960,7 +926,7 @@ void cFEStatePeakRoom::onWidgetEvent(cUIThing* item, unsigned int key)
         cUICustomInterface* obj = mpEngine->mpCustom;
         void* nextState = obj->getPrevState((cUIState*)this, id);
         if (nextState != 0) {
-            cUIStateStack_push(&mpEngine->mStateStack, nextState);
+            mpEngine->mStateStack.push((cUIState*)nextState);
         }
         break;
     }
@@ -975,11 +941,6 @@ void cFEStatePeakRoom::onWidgetEvent(cUIThing* item, unsigned int key)
 //100%
 INCLUDE_ASM("fe/ovstatelodge", cFEStatePeakRoom_onWidgetMenu);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" int cBERewardInterface_isTrophyOwned(void* self, int rider, int a, int b, int c);
-extern "C" void* cList_getByIndex(void* list, int id);
 
 /**
  * Filters the peak room's menu events: swallows kONOPTION and kONMISC and refuses kONNEXT on a trophy not yet owned.
@@ -998,10 +959,9 @@ int cFEStatePeakRoom::onWidgetMenu(cUIMenu* item, unsigned int key, unsigned int
     case cUIMenu::kONMISC:
         return 0x100;
     case cUIMenu::kONNEXT: {
-        void* iface = cBE_getInterface_Fv(cBE_getBE(), 13);
-        cUIThing* entry = (cUIThing*)cList_getByIndex((char*)&item->mList, id);
-        if (cBERewardInterface_isTrophyOwned(iface, mUserNum, mCharID,
-                          mPeakNum, entry->mMiscData) == 0) {
+        cBERewardInterface* iface = (cBERewardInterface*)cBE::getBE()->getInterface(13);
+        cUIThing* entry = (cUIThing*)item->mList.getByIndex(id);
+        if (iface->isTrophyOwned(mUserNum, mCharID, mPeakNum, entry->mMiscData) == 0) {
             return 0x10;
         }
         break;
@@ -1015,10 +975,6 @@ int cFEStatePeakRoom::onWidgetMenu(cUIMenu* item, unsigned int key, unsigned int
 INCLUDE_ASM("fe/ovstatelodge", cFEStatePeakRoom_updateHelpText);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" int cBERewardInterface_isTrophyOwned(void* self, int rider, int a, int b, int c);
 
 /**
  * Sets the peak room's help line to select goal (trophy owned) or locked goal, and shows it.
@@ -1028,8 +984,8 @@ extern "C" int cBERewardInterface_isTrophyOwned(void* self, int rider, int a, in
 void cFEStatePeakRoom::updateHelpText(int index)
 {
     if (mpHelpText != 0) {
-        if (cBERewardInterface_isTrophyOwned(cBE_getInterface_Fv(cBE_getBE(), 13), mUserNum,
-                          mCharID, mPeakNum, index) != 0) {
+        if (((cBERewardInterface*)cBE::getBE()->getInterface(13))->isTrophyOwned(
+                mUserNum, mCharID, mPeakNum, index) != 0) {
             mpHelpText->setUnicodeStringByID(GetHashValue32("kT_HELPSelectGoal"));
         } else {
             mpHelpText->setUnicodeStringByID(GetHashValue32("kT_HELP_LockedGoal"));
@@ -1043,13 +999,9 @@ void cFEStatePeakRoom::updateHelpText(int index)
 INCLUDE_ASM("fe/ovstatelodge", cFEStatePeakRoom_updateMedalsList);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv_3F80(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" int countPeakEvents(int mountain, int peak);
 extern "C" int getChallengeMedal(int player, int charId, int mountain, int peak, int i);
 extern "C" void setChallengeName(void* text, int mountain, int peak, int i);
-extern "C" tMedalInfo* cBERewardInterface_getMedal(void* iface, int peak, int ch);
 extern "C" int cUITextureBank_getElementByHashname(void* self, int id);
 
 /**
@@ -1070,7 +1022,7 @@ void cFEStatePeakRoom::updateMedalsList(int peak)
 {
     cFEStatePeakRoom* self = this;
     int n;
-    void* iface;
+    cBERewardInterface* iface;
     int i;
     cUIIcon** icon = self->mpMedals;
     cUIIcon** box = self->mpMedalsBackground;
@@ -1087,7 +1039,7 @@ void cFEStatePeakRoom::updateMedalsList(int peak)
         self->mpMedalsCheckMark[j]->setVisible(0);
         self->mpMedalsCrossMark[j]->setVisible(0);
     }
-    iface = cBE_getInterface_Fv_3F80(cBE_getBE(), 13);
+    iface = (cBERewardInterface*)cBE::getBE()->getInterface(13);
     for (i = 0; i < n; i++) {
         int ch = getChallengeMedal(self->mUserNum, self->mCharID, self->mPeakNum, peak, i);
         setChallengeName(name[i], self->mPeakNum, peak, i);
@@ -1095,7 +1047,7 @@ void cFEStatePeakRoom::updateMedalsList(int peak)
         bar[i]->setVisible(1);
         box[i]->setVisible(1);
         if (ch != kMEDAL_NONE) {
-            tMedalInfo* medalInfo = cBERewardInterface_getMedal(iface, peak, ch);
+            tMedalInfo* medalInfo = (tMedalInfo*)iface->getMedal(peak, ch);
             cUIEngine* eng = self->mpEngine;
             int hash = GetHashValue32(medalInfo->mpIconName);
             int textureElem = cUITextureBank_getElementByHashname(&eng->mTextureBank, hash);
@@ -1114,12 +1066,6 @@ void cFEStatePeakRoom::updateMedalsList(int peak)
 //100%
 INCLUDE_ASM("fe/ovstatelodge", cFEStateTrophyRoom_cFEStateTrophyRoom);
 #ifdef SKIP_ASM
-extern "C" unsigned char cFECustom_getPlayerCtrlMask(void* self, int a1);
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-int cBENewPlayerInterface_getPlayerCharID(void* self, int index) __asm__("cBENewPlayerInterface_getPlayerCharID__FPvi");
-extern "C" void cFEStateTrophyRoom_loadTextures(void* self);
 
 /**
  * Constructs the lodge's trophy room state (one trophy and its medals) and starts loading their pictures.
@@ -1144,11 +1090,11 @@ cFEStateTrophyRoom::cFEStateTrophyRoom(cUIEngine* engine, signed char userNum, i
     signed char idx = userNum;
     mHashName = 45;
     mUserNum = idx;
-    mCtrlBits = cFECustom_getPlayerCtrlMask((void*)mpEngine->mpCustom, idx);
+    mCtrlBits = ((cFECustom*)mpEngine->mpCustom)->getPlayerCtrlMask(idx);
     cFEStateTrophyRoom* trophyRoom = this;
     trophyRoom->mpBigIcon = 0;
-    cBEInterface* pi = cBE_getInterface_Fv(cBE_getBE(), 1);
-    trophyRoom->mCharID = cBENewPlayerInterface_getPlayerCharID(pi, mUserNum);
+    cBENewPlayerInterface* pi = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
+    trophyRoom->mCharID = pi->getPlayerCharID(mUserNum);
     pi->discard();
     trophyRoom->mPeakNum = peakNum;
     trophyRoom->mTrophyType = trophyType;
@@ -1158,7 +1104,7 @@ cFEStateTrophyRoom::cFEStateTrophyRoom(cUIEngine* engine, signed char userNum, i
         trophyRoom->mTextureFileIndex[i] = -1;
     }
     trophyRoom->mCurSelection = -1;
-    cFEStateTrophyRoom_loadTextures(this);
+    loadTextures();
 }
 #endif
 

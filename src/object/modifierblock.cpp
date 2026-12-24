@@ -19,6 +19,9 @@
 #include "object/transformmodifier.h"
 #include "render/graphicsman.h"
 #include "placementnew.h"
+#include "object/rollermodifier.h"
+#include "object/texflipmodifier.h"
+#include "object/uvscrollmodifier.h"
 #if !RETAIL_VTABLES
 // Host build: the modifier classes readFromReplayFrame constructs.
 #include "object/splinemodifier.h"
@@ -105,8 +108,6 @@ extern "C" void tModifierBlock_remTexFlipModifier(tModifierBlock* self);
 extern "C" void tModifierBlock_remPhysicsModifier(tModifierBlock* self);
 extern "C" void tModifierBlock_remEffectModifier(tModifierBlock* self);
 extern "C" void tModifierBlock_remRailModifier(tModifierBlock* self, unsigned int mask);
-extern "C" void cRailLink_unlink(void* self);
-extern "C" void cEffectLink_unlink(void* self);
 void operator_delete(int* ptr);
 
 #if RETAIL_VTABLES
@@ -127,9 +128,9 @@ extern "C" void tModifierBlock__tModifierBlock(tModifierBlock* self, int flags)
     self->remEffectModifier();
     self->remRailModifier(0xFFFFFFFF);
     VPTR_OF(cRailLink, &self->Rail) = cRailLink_vtbl;
-    cRailLink_unlink(&self->Rail);
+    self->Rail.unlink();
     VPTR_OF(cEffectLink, &self->Effect) = cEffectLink_vtbl;
-    cEffectLink_unlink(&self->Effect);
+    self->Effect.unlink();
     if (flags & 1) {
         operator_delete((int*)self);
     }
@@ -253,8 +254,6 @@ INCLUDE_ASM("object/modifierblock", tModifierBlock_preUpdate);
 
 
 
-extern "C" void cUVScrollModifier_update(cUVScrollModifier* modifier);
-extern "C" void cTexFlipModifier_update(cTexFlipModifier* modifier);
 
 /**
  * Updates every modifier in the block before the instance moves, dropping a physics modifier that has gone
@@ -270,10 +269,10 @@ void tModifierBlock::preUpdate()
         node->update();
     }
     if (UVScroll != 0) {
-        cUVScrollModifier_update(UVScroll);
+        UVScroll->update();
     }
     if (TexFlip != 0) {
-        cTexFlipModifier_update(TexFlip);
+        TexFlip->update();
     }
     cPhysicsModifier* physicsModifier = Physics;
     if (physicsModifier != 0) {
@@ -429,8 +428,6 @@ INCLUDE_ASM("object/modifierblock", tModifierBlock_signal);
 
 
 
-extern "C" void cUVScrollModifier_signal(void* self, int id, float v);
-extern "C" void cTexFlipModifier_signal(void* self, int id, float v);
 
 /**
  * Passes a script signal to every modifier in the block and to each linked effect.
@@ -448,10 +445,10 @@ void tModifierBlock::signal(int id, float value)
         node->signal(id, value);
     }
     if (UVScroll != 0) {
-        cUVScrollModifier_signal(UVScroll, id, value);
+        UVScroll->signal(id, value);
     }
     if (TexFlip != 0) {
-        cTexFlipModifier_signal(TexFlip, id, value);
+        TexFlip->signal(id, value);
     }
     cPhysicsModifier* physicsModifier = Physics;
     if (physicsModifier != 0) {
@@ -702,7 +699,6 @@ void tModifierBlock::remRailModifier(unsigned int id)
 INCLUDE_ASM("object/modifierblock", tModifierBlock_transferEffectModifier);
 #ifdef SKIP_ASM
 
-extern "C" void cEffectLink_append(void* pool, void* item);
 
 /**
  * Takes over the effect modifiers of another effect list (another node's modifier block).
@@ -718,7 +714,7 @@ void tModifierBlock::transferEffectModifier(cEffectLink* list)
     while (effect != 0) {
         cEffectLink* next = effect->Next;
         effect->fadeEffect();
-        cEffectLink_append(&Effect, effect);
+        Effect.append(effect);
         effect = next;
     }
     list->Next = 0;
@@ -753,8 +749,6 @@ bool tModifierBlock::findRail(int id)
 //100%
 INCLUDE_ASM("object/modifierblock", tModifierBlock_writeToReplayFrame);
 #ifdef SKIP_ASM
-extern "C" void cTexFlipModifier_writeToReplayFrame(void* self, void* stream);
-extern "C" void cUVScrollModifier_writeToReplayFrame(void* self, void* stream);
 
 /**
  * Writes a modifier block to a replay frame: a header saying which modifiers it has, then each modifier.
@@ -813,10 +807,10 @@ void tModifierBlock::writeToReplayFrame(cBxReplayFrame* stream)
         transform->writeToReplayFrame(stream);
     }
     if (UVScroll != 0) {
-        cUVScrollModifier_writeToReplayFrame(UVScroll, stream);
+        UVScroll->writeToReplayFrame(stream);
     }
     if (TexFlip != 0) {
-        cTexFlipModifier_writeToReplayFrame(TexFlip, stream);
+        TexFlip->writeToReplayFrame(stream);
     }
     cPhysicsModifier* physicsOut = Physics;
     if (physicsOut != 0) {
@@ -845,7 +839,6 @@ extern "C" void* cSplineModifier_cSplineModifier(void* self, cReplayFramePtr* s)
 extern "C" void* cMultiSplineModifier_cMultiSplineModifier1(void* self, cReplayFramePtr* s);
 extern "C" void* cParentModifier_cParentModifier(void* self, cReplayFramePtr* s);
 extern "C" void* cPositionModifier_cPositionModifier2(void* self, cReplayFramePtr* s);
-extern "C" void* cRollerModifier_cRollerModifier1(void* self, cReplayFramePtr* s);
 extern "C" void* cMagnetModifier_cMagnetModifier1(void* self, cReplayFramePtr* s);
 extern "C" void* cAvaSplineModifier_cAvaSplineModifier1(void* self, cReplayFramePtr* s);
 extern "C" void* cUVScrollModifier_cUVScrollModifier1(void* self, cReplayFramePtr* s);
@@ -854,9 +847,6 @@ extern "C" void* cBoostModifier_cBoostModifier1(void* self, cReplayFramePtr* s);
 extern "C" void* cParticleModifier_cParticleModifier1(void* self, cReplayFramePtr* s);
 extern "C" void* cDynamicParticleModifier_cDynamicParticleModifier(void* self, cReplayFramePtr* s);
 extern "C" void* cHaloModifier_cHaloModifier1(void* self, cReplayFramePtr* s);
-extern "C" void* cRailModifier_cRailModifier1(void* self, cReplayFramePtr* s);
-extern "C" void cEffectLink_append(void* pool, void* item);
-extern "C" void cRailLink_append(void* list, void* item);
 
 /**
  * Rebuilds a modifier block from a replay frame: reads the header and re-creates every modifier it lists.
@@ -910,8 +900,8 @@ void tModifierBlock::readFromReplayFrame(cBxReplayFrame* stream)
             RootTransform = new ("PositionModifier", 0x20000000, 0) cPositionModifier(stream);
 #endif /* RETAIL_VTABLES */
         } else if (hdr.TransformType == cTransformModifier::kTransform_Roller) {
-            RootTransform = (cTransformModifier*)cRollerModifier_cRollerModifier1(cMemMan_alloc(720,
-                    "RollerModifier", 0x20000000, 0), (cReplayFramePtr*)stream);
+            RootTransform = (cTransformModifier*)((cRollerModifier*)cMemMan_alloc(720,
+                    "RollerModifier", 0x20000000, 0))->cRollerModifier1(stream);
         } else if (hdr.TransformType == cTransformModifier::kTransform_Magnet) {
 #if RETAIL_VTABLES
             RootTransform = (cTransformModifier*)cMagnetModifier_cMagnetModifier1(cMemMan_alloc(176,
@@ -978,11 +968,11 @@ void tModifierBlock::readFromReplayFrame(cBxReplayFrame* stream)
         } else {
             effect = 0;
         }
-        cEffectLink_append(&Effect, effect);
+        Effect.append((cEffectLink*)effect);
     }
     for (i = 0; i < hdr.NumRails; i++) {
-        cRailLink_append((char*)&Rail, cRailModifier_cRailModifier1(cMemMan_alloc(144, "RailModifier", 0x20000000,
-                0), (cReplayFramePtr*)stream));
+        Rail.append((cRailLink*)((cRailModifier*)cMemMan_alloc(144, "RailModifier", 0x20000000,
+                0))->cRailModifier1(stream));
     }
 }
 #endif
@@ -1242,7 +1232,6 @@ cSpring::~cSpring()
 //100%
 INCLUDE_ASM("object/modifierblock", cSpring_setupSpring);
 #ifdef SKIP_ASM
-extern "C" void cSpring_setupNodes(void* self);
 
 
 
@@ -1269,7 +1258,7 @@ void cSpring::setupSpring(tSpringData* sdata, float len)
     spring->TorqueScale = sdata->TorqueScale * 0.000001f;
     spring->Length = sdata->LengthScale;
     spring->SegLen = len / (float)(n - 1);
-    cSpring_setupNodes(this);
+    setupNodes();
 }
 #endif
 
