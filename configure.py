@@ -64,6 +64,8 @@ UNIT_CFLAGS = {
     # Every address in a register first: the virtual calls that take cCircBuffer::Peek (three functions) are plain C++ only
     # with it, and the unit's other 20 functions stay the same. Other units lose functions with it (tools/cc/README.md,
     # "The virtual calls") (2026-12-23).
+    "sound/audiointerface": "-fforce-addr",
+    "sound/bankmanager": "-fforce-addr",
     "sound/asyncsys": "-fforce-addr",
     # Library tail C units (split 2026-11-10, as in peak3project's fork): these reach .sdata/.sbss globals with lui/%lo
     # and never via $gp.

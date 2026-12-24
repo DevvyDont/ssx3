@@ -1,0 +1,2066 @@
+#include "common.h"
+#include "minmax.h"
+#include "sound/bankmonitor.h"
+#include "vtable.h"
+#include "pc_hook.h"
+#include "sound/ssxaudio.h"
+#include "sound/bankmanager.h"
+#include "sound/songinstance.h"
+#include "sound/ps2soundman.h"
+#include "be/beintnewrace.h"
+#include "be/bedbprofile.h"
+#include "main/gamemode.h"
+#include "main/ssxapp.h"
+#include "ai/ai.h"
+#include "sound/streamsys.h"
+#include "ai/rider.h"
+#include "ai/riderhandler.h"
+#include "ai/airpredictor.h"
+#include "main/game.h"
+#include "ui/uiengine.h"
+#include "ui/uistate.h"
+#include "be/be.h"
+#include "be/beintplayer.h"
+#include "be/beintoption.h"
+#include "bx/bxutil.h"
+#include "bx/memory.h"
+#include "fe/ovstate.h"
+#include "libc.h"
+#include "sound/audiointerface.h"
+
+//100%
+INCLUDE_ASM("sound/ssxMusic", cSSXAudio_SetRadioMode);
+#ifdef SKIP_ASM
+extern "C" void cSSXAudio_StartLocationMusic(cSSXAudio* self, int a1, int a2, int a3, int a4);
+extern "C" void cSSXAudio_PickRandomSong(cSSXAudio* self);
+
+struct sCfg_BF78 {
+    int flags;
+    int v[(0x288 - 4) / 4];
+};
+extern sCfg_BF78 cBEOptionInterface_mOption_BF78 __asm__("cBEOptionInterface_mOption");
+
+/**
+ * Switches the radio mode (mRadioModeID) to @p state and restarts the music when the current song no longer fits it.
+ *
+ * Does nothing when mRadioModeID already equals @p state; otherwise stores it. cSSXAudio_InGameInit passes
+ * cBERewardInterface_getRadioMode's result (eRadioModeID); the audio options menu passes its selection.
+ *
+ * kRADIOMODE_RADIO activates the songs of MusicSys.mDefaultActiveMap (cMusicSys_SetActiveSongs), re-applies the arcade SFX setting
+ * from bit 17 of cBEOptionInterface_mOption's flags (cSSXAudio_SetDJSpeech), and, in game with MusicSys.mSongPlaying
+ * set and a current song tag (cMusicSys_GetSongTag) of kSONGTAG_Peak1Amb-Peak3Amb (a peak ambience), picks a new song
+ * (cSSXAudio_PickRandomSong) and restarts with cSSXAudio_StartLocationMusic(self, 0, 0, kPEAKBIT_FromLocation, 0). kRADIOMODE_REQUESTLINE and
+ * kRADIOMODE_PLAYLIST do the same with mRadioPlayList, returning early when that is 0, when the song tag is a peak
+ * theme (kSONGTAG_Peak1-Peak3), or when the current song is still active (cMusicSys_IsCurrentSongActive) and its tag is not
+ * kSONGTAG_CharSel. kRADIOMODE_MOUNTAIN turns the arcade SFX off and, in game unless the song is already a peak
+ * ambience, calls cSSXAudio_StartLocationMusic the same way (which starts the peak ambience in this mode) and clears mInBigChallenge
+ * and mCurBigChallengeType.
+ *
+ * The option block is copied whole (0x288 bytes) to the stack just to read its flags.
+ *
+ * @param state  the new radio mode
+ */
+void cSSXAudio::SetRadioMode(int state)
+{
+    if (mRadioModeID == state)
+        return;
+    mRadioModeID = state;
+    switch (state) {
+    case kRADIOMODE_RADIO: {
+        SetActiveSongs(SONG_MASK_S64(mDefaultActiveMap));
+        cBE::getBE()->getInterface(4);
+        sCfg_BF78 cfg = cBEOptionInterface_mOption_BF78;
+        SetDJSpeech((cfg.flags >> 17) & 1);
+        if (cAudioInterface_isInGame() == 0)
+            return;
+        if (mSongPlaying == 0)
+            return;
+        if ((unsigned int)(GetSongTag() - kSONGTAG_Peak1Amb) >= 3)
+            return;
+        PickRandomSong();
+        StartLocationMusic(0, 0, -1, 0);
+        break;
+    }
+    case kRADIOMODE_REQUESTLINE:
+    case kRADIOMODE_PLAYLIST: {
+        SetActiveSongs(SONG_MASK_S64(mRadioPlayList));
+        cBE::getBE()->getInterface(4);
+        sCfg_BF78 cfg = cBEOptionInterface_mOption_BF78;
+        SetDJSpeech((cfg.flags >> 17) & 1);
+        if (SONG_MASK_S64(mRadioPlayList) == 0)
+            return;
+        if (cAudioInterface_isInGame() == 0)
+            return;
+        if (mSongPlaying == 0)
+            return;
+        int st = GetSongTag();
+        if ((unsigned int)(st - kSONGTAG_Peak1) < 3)
+            return;
+        if (static_cast<cMusicSys*>(this)->IsCurrentSongActive() != 0 && st != kSONGTAG_CharSel)
+            return;
+        PickRandomSong();
+        StartLocationMusic(0, 0, kPEAKBIT_FromLocation, 0);
+        break;
+    }
+    case kRADIOMODE_MOUNTAIN:
+        SetDJSpeech(0);
+        if (cAudioInterface_isInGame() == 0)
+            return;
+        if ((unsigned int)(GetSongTag() - kSONGTAG_Peak1Amb) < 3)
+            return;
+        StartLocationMusic(0, 0, kPEAKBIT_FromLocation, 0);
+        mInBigChallenge = 0;
+        mCurBigChallengeType = 0;
+        break;
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("sound/ssxMusic", cSSXAudio_SetRadioPlayList);
+#ifdef SKIP_ASM
+static inline void bmRestartC2D0(cSSXAudio* self)
+{
+    if (cAudioInterface_isInGame() == 0) {
+        return;
+    }
+    if (self->mSongPlaying == 0) {
+        return;
+    }
+    cMusicSys& mon = *self;
+    int st = mon.GetSongTag();
+    if ((unsigned int)(st - kSONGTAG_Peak1) < 3) {
+        return;
+    }
+    if (mon.IsCurrentSongActive() != 0 && st != kSONGTAG_CharSel) {
+        return;
+    }
+    self->PickRandomSong();
+    self->StartLocationMusic(0, 0, kPEAKBIT_FromLocation, 0);
+}
+
+/**
+ * Sets the radio playlist mask mRadioPlayList to @p key and, in the request-line and playlist radio modes, restarts the
+ * music from it.
+ *
+ * When @p key differs from mRadioPlayList it is stored, and in kRADIOMODE_REQUESTLINE and kRADIOMODE_PLAYLIST
+ * (mRadioModeID) cMusicSys_SetActiveSongs rebuilds the active songs from it. In those modes, changed or not, it then
+ * does what cSSXAudio_SetRadioMode does for those modes: in game with MusicSys.mSongPlaying set, unless the current
+ * song tag (cMusicSys_GetSongTag) is a peak theme (kSONGTAG_Peak1-Peak3) or the current song is still active
+ * (cMusicSys_IsCurrentSongActive) with a tag other than kSONGTAG_CharSel, it picks a new song
+ * (cSSXAudio_PickRandomSong) and calls cSSXAudio_StartLocationMusic(self, 0, 0, kPEAKBIT_FromLocation, 0). Called by
+ * cSSXAudio_InGameInit and cFEStateRequestLine_onWidgetEvent.
+ *
+ * @param key  the new playlist mask, one bit per song (64-bit)
+ */
+void cSSXAudio::SetRadioPlayList(tSongMaskS key)
+{
+    if (SONG_MASK_S64(mRadioPlayList) != key) {
+        SONG_MASK_S64(mRadioPlayList) = key;
+        int state = mRadioModeID;
+        if (state == kRADIOMODE_REQUESTLINE || state == kRADIOMODE_PLAYLIST) {
+            SetActiveSongs(key);
+            bmRestartC2D0(this);
+        }
+    } else {
+        int state = mRadioModeID;
+        if (state == kRADIOMODE_REQUESTLINE || state == kRADIOMODE_PLAYLIST) {
+            bmRestartC2D0(this);
+        }
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("sound/ssxMusic", cSSXAudio_PlayLoopBeat);
+#ifdef SKIP_ASM
+// The inlined SFX_Begin: push a play-option level on the shared cBankManager's cBankMonitor and record its bank /
+// patch.
+static inline void bmPush_C430(cSSXAudio* audio, int kind, int data)
+{
+    cBankManager& m = *(cBankSys*)audio;
+    cBankMonitor& st = m;
+    m.mInst++;
+    st.mCurrent[m.mInst] = m.mDefault;
+    m.mPosition[m.mInst] = 0;
+    st.mPosStatic[m.mInst] = 0;
+    st.mBaseVol[m.mInst] = st.mCurrent[m.mInst].vol;
+    st.mVolControl[m.mInst] = 0;
+#if RETAIL_VTABLES
+    memset((char*)&st + m.mInst * 8 + 0x40, 0, 8);
+#else
+    memset(&st.mCallback[m.mInst], 0, 8);
+#endif /* RETAIL_VTABLES */
+    st.mPtr[m.mInst] = 0;
+    st.mViewport[m.mInst] = 0;
+    st.mVanish[m.mInst] = 0;
+    st.mRadius[m.mInst] = 0;
+    st.mDelay[m.mInst].mCount = 0;
+    st.mDelay[m.mInst].mTime = 100;
+    st.mDelay[m.mInst].mFeedback = 90;
+    st.mDelay[m.mInst].mLevel = 50;
+    st.mExternalVol[m.mInst] = 0;
+    st.mTwoPlayerPan[m.mInst] = 0;
+    st.mTwoPlayerSide[m.mInst] = 0;
+    st.mMapToMaxVol[m.mInst] = 127;
+    st.mCloseOnEnd[m.mInst] = 1;
+    audio->mBank[audio->cBankSys::mInst] = kind;
+    audio->mPatch[audio->cBankSys::mInst] = data;
+}
+
+#define BM_MIN_C430(a, b) ((a) < (b) ? (a) : (b))
+#define BM_MAX_C430(a, b) ((a) >= (b) ? (a) : (b))
+
+/**
+ * Plays one beat of the current song's loop bank: cSSXAudio's override of cMusicSys virtual slot 1, which cMusicSys
+ * leaves pure (word 3 of cSSXAudio's cMusicSys vtable cSSXAudio_cMusicSys_vtbl).
+ *
+ * The cMusicSys timed callback cMusicSys_OverlayBeatCallback forwards to it with the cMonitorInstance that cMusicSys_ArmBeatCallback created: mPtr
+ * the cSongInstance, mData1 a random phrase start (cSongInstance_GetRandomPhraseStart), mData2 the beat index, mData3 the beat length in ms.
+ * With the song's cSongConfiguration it wraps mData2 to 0 at mBeatsPerPhrase (and plays nothing when that is <= 0),
+ * pushes a play-option level on the cBankManager (the inlined SFX_Begin: bank = the song's mBankIndex, patch = mData1 +
+ * mData2, delay defaults 100, 0, 90, 50), points the level's volume control at mOverlayLevel, scales its volume by
+ * mAsynclevel / 100 (clamped to 0..127), copies the song's delay settings in with cSongInstance::ApplyDelay and plays
+ * it with cBankSys_SFX_End. It then increments mData2 and sets mCountReset to mData3, so the monitor calls back one
+ * beat later.
+ *
+ * @param cue  the cMonitorInstance that fired
+ * @return 0
+ */
+int cSSXAudio::PlayLoopBeat(cMonitorInstance* cue)
+{
+    int* pBeat = &cue->mData2;
+    int phraseStart = cue->mData1;
+    int beatLength = cue->mData3;
+    cSongInstance* song = (cSongInstance*)cue->mPtr;
+    cSongConfiguration* config = song->mpConfig;
+    int bank = song->mBankIndex;
+    int asyncLevel = config->mAsynclevel;
+    int beatsPerPhrase = config->mBeatsPerPhrase;
+    if (cue->mData2 >= beatsPerPhrase) {
+        cue->mData2 = 0;
+        if (beatsPerPhrase <= 0)
+            goto end;
+    }
+    {
+        float vol = (float)asyncLevel;
+        int beat = cue->mData2;
+        while (beat < 0)
+            beat += beatsPerPhrase;
+        bmPush_C430(this, bank, phraseStart + beat);
+        cStreamSys& streamSys = *this;
+        streamSys.mVolControl[streamSys.mInst] = &mOverlayLevel;
+        cBankManager& bankManager = *this;
+        cBankMonitor& st2 = bankManager;
+        st2.mBaseVol[bankManager.mInst] =
+            (int)BM_MAX_C430(BM_MIN_C430(st2.mBaseVol[st2.mInst] * (vol * 0.01f), 127.0f), 0.0f);
+        st2.mCurrent[st2.mInst].vol = BM_MAX_C430(BM_MIN_C430(st2.mBaseVol[st2.mInst], 127), 0);
+        cMusicSys& music = *this;
+        mSongInstance->ApplyDelay(&music);
+        SFX_End();
+        (*pBeat)++;
+        cue->mCountReset = beatLength;
+    }
+end:
+    return 0;
+}
+#endif
+
+//100%
+INCLUDE_ASM("sound/ssxMusic", cSSXAudio_SetJumpCountdown__FPvi);
+#ifdef SKIP_ASM
+/**
+ * Sets mJumpCountdown to @p val.
+ *
+ * cSSXAudio_UpdateAirTimeVolume counts mJumpCountdown down by one per call while it is positive; no retail code reads it otherwise. The
+ * only caller (main/gamestate) passes 120.
+ *
+ * @param val  the new count
+ */
+void cSSXAudio::SetJumpCountdown(int val)
+{
+    mJumpCountdown = val;
+}
+#endif
+
+//100%
+INCLUDE_ASM("sound/ssxMusic", cSSXAudio_UpdateAirTimeVolume);
+#ifdef SKIP_ASM
+extern "C" bool cSSXAudio_IsMusicRadioMode(cSSXAudio* self);
+
+/**
+ * Updates the wind sound and the music volume for the focus rider's air time; called every frame from cSSXAudio_Update.
+ *
+ * Counts mJumpCountdown down. For the focus rider (cSSXAudio_GetFocusRider(-1)) in motion state MS_Air with its
+ * mAirPredictor's SimState kSS_SimDone or kSS_SimCheckObjectsDone, the air time is the predictor's TotalAirTime, cached
+ * in mJumpAirTime on the first frame (mJumpMaxAirTime cleared); while cSSXAudio::longAirFlag is set the cached value
+ * is reused; otherwise it is 0. mOverlayLevel is set to the music volume (cSSXAudio_GetCurrAppliedVolumePtr(self, 1,
+ * 0)), and cSSXAudio::prevLongAirFlag takes last frame's cSSXAudio::longAirFlag, which is cleared. Above 3.9995 s,
+ * when the song's mDuckToLoops (cMusicSys_GetDuckToLoops) is set, cSSXAudio_IsBigAirEvent and
+ * cSSXAudio_IsHalfpipeEvent are false and no rider event runs (cSSXAudio_GetRiderMusicEvent), the song
+ * is driven too (local play). Outside replays, above 2 s: cSSXAudio::longAirFlag = 1; mJumpMaxAirTime keeps the
+ * largest current air time (CurAirTime), and mJumpVolumeAirTime, set on the first frame, is that plus max((ApexTime -
+ * CurAirTime) / 2, 0.5). From their ratio and a volume falling with the air time (20..127) it sets mWindVolume (then
+ * scaled by the SFX volume, control 5) and, with play, the song's base volume (cMusicSys_SetBaseVolume) and overlay
+ * level (mOverlayLevel via cMusicSys_SetOverlayLevel). On the first such frame it starts the wind
+ * (cSSXAudio_BeginWind) and, with play, cMusicSys_StartOverlay true
+ * and the radio on (cSSXAudio_IsMusicRadioMode), sends music event 7 through MusicSys.mVtbl slot 3. Otherwise, after an airborne
+ * frame, it ends the wind (cSSXAudio_EndWind), sends event 8 when cMusicSys_IsOverlayArmed reports the song's mOverlayArmed set
+ * (and the radio is on) and clears it with cMusicSys_ClearOverlayArmed; then it restores base volume 127 and the overlay level.
+ */
+void cSSXAudio::UpdateAirTimeVolume()
+{
+    if (mJumpCountdown > 0)
+        mJumpCountdown--;
+    cRider* rider = GetFocusRider(-1);
+    PC_HOOK(snd_focus_rider, (struct cRider**)&rider); // PC: spectating, the watched rider's air (pc/net)
+    float airTime;
+    if (rider->getMotionState() == MS_Air) {
+        int simState = rider->mAirPredictor->SimState;
+        int air = 0;
+        if (simState == cAirPredictor::kSS_SimDone || simState == cAirPredictor::kSS_SimCheckObjectsDone)
+            air = 1;
+        if (air) {
+            if (cSSXAudio::longAirFlag == true) {
+                airTime = mJumpAirTime;
+            } else {
+                airTime = rider->mAirPredictor->TotalAirTime;
+                mJumpMaxAirTime = 0.0f;
+                mJumpAirTime = airTime;
+            }
+            goto have;
+        }
+        if (cSSXAudio::longAirFlag == true) {
+            airTime = mJumpAirTime;
+            goto have;
+        }
+    }
+    airTime = 0.0f;
+have:
+    int play = 0;
+    mOverlayLevel = *(float*)GetCurrAppliedVolumePtr(1, 0);
+    cSSXAudio::prevLongAirFlag = cSSXAudio::longAirFlag;
+    cSSXAudio::longAirFlag = 0;
+    if (3.9994986f < airTime) {
+        int duckToLoops = GetDuckToLoops();
+        if (duckToLoops == true && !IsBigAirEvent() && !IsHalfpipeEvent()) {
+            if (!GetRiderMusicEvent())
+                play = duckToLoops;
+        }
+    }
+    if (ReplayMode() == 0) {
+        if (2.0f < airTime) {
+            cSSXAudio::longAirFlag = 1;
+            float lo = rider->mAirPredictor->CurAirTime;
+            if (lo < mJumpMaxAirTime)
+                lo = mJumpMaxAirTime;
+            mJumpMaxAirTime = lo;
+            float hi;
+            if (cSSXAudio::prevLongAirFlag == 0) {
+                hi = (rider->mAirPredictor->ApexTime - rider->mAirPredictor->CurAirTime) * 0.5f;
+                if (hi < 0.5f)
+                    hi = 0.5f;
+                hi = hi + lo;
+                mJumpVolumeAirTime = hi;
+            } else {
+                hi = mJumpVolumeAirTime;
+            }
+            float vmax = 127.0f;
+            float inv = 1.0f / 127.0f;
+            float vol = MaxOf(MinOf((1.0f - airTime * 0.8425197f * 0.5f) * vmax, vmax), 20.0f);
+            if (lo < hi) {
+                float ratio = lo / hi;
+                int full = 127;
+                float rawVolume = vmax - ratio * 107.0f;
+                char clampedVolume = (int)(MaxOf(MinOf(rawVolume, vmax), 20.0f));
+                if (play) {
+                    float k = *(float*)GetCurrAppliedVolumePtr(1, 0);
+                    int volumeAboveMin = clampedVolume - 20;
+                    float musicLevel = (float)(full - volumeAboveMin) * (k * inv);
+                    mOverlayLevel = musicLevel;
+                    SetOverlayLevel((int)(musicLevel * 100.0f));
+                }
+                rawVolume = vmax - (vmax - vol) * ratio;
+                clampedVolume = (int)(MaxOf(MinOf(rawVolume, vmax), vol));
+                mWindVolume = (float)(full - clampedVolume) * inv;
+                if (play)
+                    SetBaseVolume(clampedVolume);
+            } else {
+                mWindVolume = (vmax - vol) * inv;
+                if (play) {
+                    SetBaseVolume((int)vol);
+                    float k = *(float*)GetCurrAppliedVolumePtr(1, 0);
+                    mOverlayLevel = k;
+                    SetOverlayLevel((int)(k * 100.0f));
+                }
+            }
+            mWindVolume = mWindVolume * *(float*)GetCurrAppliedVolumePtr(5, 0);
+            if (cSSXAudio::prevLongAirFlag == 0) {
+                BeginWind();
+                if (play) {
+                    cMusicSys* mon = this;
+                    if (mon->StartOverlay() && IsMusicRadioMode()) {
+                        SendMusicEvent(7);
+                    }
+                }
+            }
+            return;
+        }
+    }
+    cMusicSys* mon = this;
+    if (cSSXAudio::prevLongAirFlag == true) {
+        EndWind();
+        if (mon->IsOverlayArmed()) {
+            if (IsMusicRadioMode()) {
+                SendMusicEvent(8);
+            }
+            mon->ClearOverlayArmed();
+        }
+    }
+    mon->SetBaseVolume(0x7F);
+    mon->SetOverlayLevel((int)(mOverlayLevel * 100.0f));
+}
+#endif
+
+//100%
+INCLUDE_ASM("sound/ssxMusic", cSSXAudio_PlayPkTransSong);
+#ifdef SKIP_ASM
+struct sBmVtCD48 {
+    short delta;
+    short index;
+    void* fn;
+};
+
+typedef void (*tBmLoadCD48)(void*, void*, int, void*, int);
+
+/**
+ * Starts the "pktrans" music: cGFTrackStartState_preloadUpdate calls it while a track loads.
+ *
+ * Through MusicSys.mVtbl slot 2 (cSSXAudio's cSSXAudio_PlaySong) it starts the song "pktrans" with 12, the music volume
+ * control (cSSXAudio_GetCurrAppliedVolumePtr(self, 1, 0)) and 1; tags it 401 (cMusicSys_SetSongTag), sends music event 1 through slot 4
+ * (cSSXAudio_SetMusicState) and starts it with cMusicSys_SetVolume (passing 0x7F, which that function's declaration does not take).
+ */
+void cSSXAudio::PlayPkTransSong()
+{
+    cMusicSys* mon = this;
+    mon->PlaySong("pktrans", 0xC, GetCurrAppliedVolumePtr(1, 0), 1);
+    mon->SetSongTag(kSONGTAG_PkTrans);
+    SetMusicState(1);
+    mon->SetVolume(0x7F);
+}
+#endif
+
+//100%
+INCLUDE_ASM("sound/ssxMusic", cSSXAudio_PlayCharTune);
+#ifdef SKIP_ASM
+// From peak3project's fork (github.com/peak3project/ssx3).
+
+struct sRace_28CDF8 {
+    int mode;          // cGameModeMan::iHeatNum
+    char pad4[0x14];
+    int tracks[8];     // cGameModeMan::iCharacters (eBECharacters)
+};
+
+/**
+ * Starts the character tune for the podium (cGFPodiumState_gainFocus).
+ *
+ * Does nothing in a replay (cSSXAudio_ReplayMode), in kRADIOMODE_MOUNTAIN (mRadioModeID), unless SSXApp's GameModeMan
+ * is in the final heat (iHeatNum cGameModeMan::kFinalHeat), or when the first entry of the rank table
+ * cGameModeMan::iRanking is 3 or more. The character iCharacters[cGameModeMan::iCharRank[0]] (kCHAR_MOBY to
+ * kCHAR_VIGGO) selects music event 10, 2, 8, 1, 5, 9, 3, 7, 4 or 6; other values do nothing. It stores
+ * MusicSys.mCurrentSongNum in mSavedSongNum, starts the song "chartune" through MusicSys.mVtbl slot 2 (12, the music
+ * volume control, 0), tags it kSONGTAG_CharTune (cMusicSys_SetSongTag), sends the event through slot 4, sets the
+ * song's mHoldEvents (cMusicSys_SetHoldEvents) so that only forced events apply, and starts it with
+ * cMusicSys_SetVolume.
+ */
+void cSSXAudio::PlayCharTune()
+{
+    if (ReplayMode() != 0) {
+        return;
+    }
+    if (mRadioModeID == kRADIOMODE_MOUNTAIN) {
+        return;
+    }
+    sRace_28CDF8* race = (sRace_28CDF8*)SSXApp->GameModeMan;
+    if (race->mode != cGameModeMan::kFinalHeat) {
+        return;
+    }
+    if (cGameModeMan::iRanking[0] >= 3) {
+        return;
+    }
+    int track = -1;
+    switch (race->tracks[cGameModeMan::iCharRank[0]]) {
+    case kCHAR_MOBY: track = 10; break;
+    case kCHAR_KAORI: track = 2; break;
+    case kCHAR_ALLEGRA: track = 8; break;
+    case kCHAR_MAC: track = 1; break;
+    case kCHAR_ZOE: track = 5; break;
+    case kCHAR_GRIFF: track = 9; break;
+    case kCHAR_ELISE: track = 3; break;
+    case kCHAR_NATE: track = 7; break;
+    case kCHAR_PSYMON: track = 4; break;
+    case kCHAR_VIGGO: track = 6; break;
+    }
+    if (track < 0) {
+        return;
+    }
+    cMusicSys* mon = this;
+    mSavedSongNum = mCurrentSongNum;
+    mon->PlaySong("chartune", 0xC, GetCurrAppliedVolumePtr(1, 0), 0);
+    mon->SetSongTag(kSONGTAG_CharTune);
+    SetMusicState(track);
+    mon->SetHoldEvents(1);
+    mon->SetVolume(0x7F);
+}
+#endif
+
+//100%
+INCLUDE_ASM("sound/ssxMusic", cSSXAudio_StartLocationMusic);
+#ifdef SKIP_ASM
+extern "C" int* cBENewRaceInterface_getLocation(void*);
+extern "C" int cSSXAudio_GetFocusRider(void* self, int which);
+extern "C" void func_0028F108(void* self, int a1);
+
+
+
+static inline void bmLoad_CF98(cSSXAudio* self, char* name, int bank, int id)
+{
+    cMusicSys& mon = *self;
+    mon.PlaySong(name, 0xC, self->GetCurrAppliedVolumePtr(bank, 0), 0);
+    mon.SetSongTag(id);
+}
+
+/**
+ * Starts the music for the current radio mode and race location.
+ *
+ * Returns at once in a replay (cSSXAudio_ReplayMode) unless mReplayMusicStarted is set. Clears
+ * mPathfinderCanChangeVolume and the rider-event words at 0x623C and 0x6240 (cSSXAudio_StartRiderMusicEvent) and sets mMusicEventOwner
+ * to kNoMusicEventOwner. Songs are started through MusicSys.mVtbl slot 2 with 12, a volume control
+ * (cSSXAudio_GetCurrAppliedVolumePtr) and 0, tagged with cMusicSys_SetSongTag, and given events through slot 4.
+ *
+ * In kRADIOMODE_MOUNTAIN (mRadioModeID) it starts the ambience "Peak1Amb", "Peak2Amb" or "Peak3Amb" by @p type, or,
+ * when that is kPEAKBIT_FromLocation, by cSSXAudio_GetLocationPeakBit of the race location (kPEAKBIT_Peak1, kPEAKBIT_Peak2, anything
+ * else), on the ambient control (8) and tagged kSONGTAG_Peak1Amb-Peak3Amb; then cMusicSys_RequestOverlay, sets
+ * mPathfinderCanChangeVolume to 1 and calls cMusicSys_SetVolumeEnabled(0) and cMusicSys_SetVolume. Else, at a station (kLOCATION_HUB_A or
+ * above) with @p a2 and @p requestLine zero and cSSXAudio_IsPeakChallengeEvent false, it starts the theme "Peak1", "Peak2" or "Peak3"
+ * (by the location) on the music control, tagged kSONGTAG_Peak1-Peak3, cMusicSys_SetVolumeEnabled(1), event 12 and cMusicSys_SetVolume.
+ * Otherwise it starts the current song of the active list (null name), with MusicSys.mCurrentSongNum saved in
+ * mLastPlaylistSong and the song's SEDVALUE (cMusicSys_GetCurrentSongSedValue) in mSongAnnounceNum, cMusicSys_SetVolumeEnabled(1), event @p startEvent
+ * (36 when @p requestLine is set at a station), then func_0028F108 with the focus rider (cSSXAudio_GetFocusRider(-1)).
+ *
+ * @param startEvent  music event sent to the playlist song (callers pass 0 or 36)
+ * @param skipPeakTheme  non-zero skips the peak theme (cSSXAudio_HandleMusicRequest passes 1)
+ * @param type  peak for kRADIOMODE_MOUNTAIN (an ePeakBit), or kPEAKBIT_FromLocation to take it from the location
+ * @param requestLine  non-zero skips the peak theme and selects event 36 on the peaks; cFEStateRequestLine_onWidgetMenu passes 1
+ */
+void cSSXAudio::StartLocationMusic(int startEvent, int skipPeakTheme, int type, int requestLine)
+{
+    if (ReplayMode() != 0 && mReplayMusicStarted == 0) {
+        return;
+    }
+    mPathfinderCanChangeVolume = 0;
+    mMusicEventOwner = kNoMusicEventOwner;
+    mRiderMusicEvent = 0;
+    mNextRiderMusicEvent = 0;
+    if (mRadioModeID == kRADIOMODE_MOUNTAIN) {
+        int peakNumber = type == kPEAKBIT_FromLocation
+            ? GetLocationPeakBit(*cBENewRaceInterface_getLocation(((cBE*)cAudioInterface_getBE())->getInterface(0)))
+            : type;
+        PC_HOOK(track_music_peak, this, &peakNumber, type);
+        if (peakNumber == kPEAKBIT_Peak1) {
+            bmLoad_CF98(this, "Peak1Amb", 8, kSONGTAG_Peak1Amb);
+        } else if (peakNumber == kPEAKBIT_Peak2) {
+            bmLoad_CF98(this, "Peak2Amb", 8, kSONGTAG_Peak2Amb);
+        } else {
+            bmLoad_CF98(this, "Peak3Amb", 8, kSONGTAG_Peak3Amb);
+        }
+        cMusicSys* mon = this;
+        mon->RequestOverlay();
+        mPathfinderCanChangeVolume = 1;
+        mon->SetVolumeEnabled(0);
+        mon->SetVolume(0x7F);
+        return;
+    }
+    tBELocationDB info = *(tBELocationDB*)cBENewRaceInterface_getLocation(cBE::getBE()->getInterface(0));
+    PC_HOOK(track_music_location, &info.locationID);
+    cMusicSys* mon = this;
+    if (info.locationID >= kLOCATION_HUB_A && skipPeakTheme == 0 && requestLine == 0 && IsPeakChallengeEvent() == 0) {
+        int peakNumber = GetLocationPeakBit(
+                *cBENewRaceInterface_getLocation(((cBE*)cAudioInterface_getBE())->getInterface(0)));
+        if (peakNumber == kPEAKBIT_Peak1) {
+            bmLoad_CF98(this, "Peak1", 1, kSONGTAG_Peak1);
+        } else if (peakNumber == kPEAKBIT_Peak2) {
+            bmLoad_CF98(this, "Peak2", 1, kSONGTAG_Peak2);
+        } else {
+            bmLoad_CF98(this, "Peak3", 1, kSONGTAG_Peak3);
+        }
+        mon->SetVolumeEnabled(1);
+        SetMusicState(0xC);
+        mon->SetVolume(0x7F);
+        return;
+    }
+#if RETAIL_VTABLES
+    sBmVtCD48* vt = (sBmVtCD48*)VPTR_AT(static_cast<cMusicSys*>(this), MUSICSYS_VPTR);
+    ((tBmLoadCD48)vt[2].fn)(vthis(mon, vt[2]), 0, 0xC, GetCurrAppliedVolumePtr(1, 0), 0);
+#else
+    mon->PlaySong(0, 0xC, GetCurrAppliedVolumePtr(1, 0), 0);
+#endif /* RETAIL_VTABLES */
+    mLastPlaylistSong = mCurrentSongNum;
+    mSongAnnounceNum = mon->GetCurrentSongSedValue();
+    mon->SetVolumeEnabled(1);
+    if (requestLine != 0 && info.locationID >= 17) {
+        startEvent = 36;
+    }
+    SetMusicState(startEvent);
+    func_0028F108(this, cSSXAudio_GetFocusRider(this, -1));
+}
+#endif
+
+//100%
+INCLUDE_ASM("sound/ssxMusic", cSSXAudio_PickRandomSong);
+#ifdef SKIP_ASM
+extern "C" int cSSXAudio_GetSongCategory(cSSXAudio* self);
+
+/**
+ * Picks a new random song from the active list, avoiding the one cSSXAudio_StartLocationMusic last started.
+ *
+ * Sets MusicSys.mCurrentSongNum to a random index (cSoundSys_SndRand) scaled to mNumFESongs, then steps it 1 to 11
+ * times (random) to the next active song of the category cSSXAudio_GetSongCategory picks (NextActiveSong with the
+ * filter on). If it ends on the song saved in mLastPlaylistSong, it steps once more in that category and, if still the
+ * same, once without the filter.
+ *
+ */
+void cSSXAudio::PickRandomSong()
+{
+    unsigned int count = (unsigned int)mNumFESongs;
+    int prev = mLastPlaylistSong;
+    mCurrentSongNum = ((SndRand() & 0x7FFF) * count) / 0x7FFF;
+    int n = (((unsigned int)SndRand() & 0x7FFF) * 10) / 0x7FFF + 1;
+    int i;
+    for (i = 0; i < n; i++)
+        NextActiveSong(1, GetSongCategory());
+    cMusicSys* monitor = this;
+    if (prev == mCurrentSongNum) {
+        monitor->NextActiveSong(1, GetSongCategory());
+        if (prev == mCurrentSongNum)
+            monitor->NextActiveSong(0, 0);
+    }
+    PC_HOOK(music_pick, this);          // PC: the music order, Shuffle or Classic (pc/musicorder.cpp)
+}
+#endif
+
+//100%
+INCLUDE_ASM("sound/ssxMusic", cSSXAudio_RefreshPeakAmbience);
+#ifdef SKIP_ASM
+/**
+ * Restarts the music when the playing peak ambience does not belong to location @p id.
+ *
+ * Does nothing while mTransportTrack is kMAX_LOCATIONS (no location). Otherwise cSSXAudio_GetLocationPeakBit maps @p id to its peak
+ * (kPEAKBIT_Peak1, kPEAKBIT_Peak2, else peak 3, expecting the song tag kSONGTAG_Peak1Amb, Peak2Amb or Peak3Amb) and,
+ * when the current song tag (cMusicSys_GetSongTag) differs, calls cSSXAudio_StartLocationMusic(self, 0, 0, peak, 0). The only caller,
+ * cSSXAudio_HandleMusicEvent, passes mTransportTrack.
+ *
+ * @param id  a race location (eBELocationID)
+ */
+void cSSXAudio::RefreshPeakAmbience(int id)
+{
+    int cur;
+    int type;
+    int want;
+    if (mTransportTrack == kMAX_LOCATIONS) {
+        return;
+    }
+    cur = GetSongTag();
+    type = GetLocationPeakBit(id);
+    if (type == kPEAKBIT_Peak1) {
+        want = kSONGTAG_Peak1Amb;
+    } else if (type == kPEAKBIT_Peak2) {
+        want = kSONGTAG_Peak2Amb;
+    } else {
+        want = kSONGTAG_Peak3Amb;
+    }
+    if (want != cur) {
+        StartLocationMusic(0, 0, type, 0);
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("sound/ssxMusic", cSSXAudio_StartRiderMusicEvent);
+#ifdef SKIP_ASM
+/**
+ * Starts rider music event @p id for the rider @p obj, which then owns the rider-event slot.
+ *
+ * Does nothing during a big challenge (mInBigChallenge or mBigChallengeStarting) or when the event in mRiderMusicEvent
+ * is already @p id. With no owner (mMusicEventOwner == kNoMusicEventOwner) only the focus rider
+ * (cSSXAudio_GetFocusRider(-1)) can start one, and its AI index (getAIIndex, cRider virtual slot 7) becomes
+ * mMusicEventOwner; otherwise @p obj must have the owner's AI index. It then sends the previous event + 1 (if one was
+ * running) and @p id through MusicSys.mVtbl slot 4, stores @p id in mRiderMusicEvent and clears mNextRiderMusicEvent.
+ * Called by func_0028D988.
+ *
+ * @param id  the music event
+ * @param obj  the rider (cRider*)
+ */
+void cSSXAudio::StartRiderMusicEvent(int id, cRider* obj)
+{
+    int ok;
+    if (mInBigChallenge != 0) return;
+    if (mBigChallengeStarting != 0) return;
+    if (mRiderMusicEvent == id) return;
+    ok = 0;
+    if (mMusicEventOwner == kNoMusicEventOwner) {
+        // PORT: cSSXAudio_GetFocusRider returns an object pointer as int
+        if ((int)obj == cSSXAudio_GetFocusRider(this, -1)) {
+            ok = 1;
+            mMusicEventOwner = obj->getAIIndex();
+        }
+    } else {
+        ok = obj->getAIIndex() == mMusicEventOwner;
+    }
+    if (ok) {
+        int n = mRiderMusicEvent;
+        if (n != 0) {
+            SetMusicState(n + 1);
+        }
+        mRiderMusicEvent = id;
+        mNextRiderMusicEvent = 0;
+        {
+            SetMusicState(id);
+        }
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("sound/ssxMusic", cSSXAudio_EndRiderMusicEvent);
+#ifdef SKIP_ASM
+extern "C" void cSSXAudio_ReleaseRiderMusicEvent(void* self, void* a1);
+
+/**
+ * Ends rider music event @p id for the owning rider @p obj, or records it as the follow-up of the running one.
+ *
+ * Does nothing when mNextRiderMusicEvent already holds @p id or when @p obj is not the owner (its AI index, getAIIndex,
+ * differs from mMusicEventOwner; no owner counts as not). When the running event (mRiderMusicEvent) is @p id, @p id is
+ * stored in mNextRiderMusicEvent; otherwise cSSXAudio_ReleaseRiderMusicEvent releases the slot. Called by func_0028D988.
+ *
+ * @param id  the music event
+ * @param obj  the rider (cRider*)
+ */
+void cSSXAudio::EndRiderMusicEvent(int id, cRider* obj)
+{
+    int ok;
+    if (mNextRiderMusicEvent == id) {
+        return;
+    }
+    ok = 0;
+    if (mMusicEventOwner != kNoMusicEventOwner) {
+        ok = obj->getAIIndex() == mMusicEventOwner;
+    }
+    if (ok) {
+        if (mRiderMusicEvent == id) {
+            mNextRiderMusicEvent = id;
+            return;
+        }
+        ReleaseRiderMusicEvent(obj);
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("sound/ssxMusic", cSSXAudio_ReleaseRiderMusicEvent);
+#ifdef SKIP_ASM
+/**
+ * Releases the rider-event slot that cSSXAudio_StartRiderMusicEvent gave to a rider and ends its music event.
+ *
+ * With @p obj null, or when @p obj's AI index (getAIIndex) equals the owner mMusicEventOwner, it sets mMusicEventOwner
+ * to -1; then, if an event is running (mRiderMusicEvent), it sends that event + 1 through MusicSys.mVtbl slot 4 and
+ * clears mRiderMusicEvent and mNextRiderMusicEvent. The unit declares it void although it returns the flag.
+ *
+ * @param obj  the rider (cRider*), or null to release unconditionally
+ * @return 1 when the slot was released, else 0
+ */
+int cSSXAudio::ReleaseRiderMusicEvent(cRider* obj)
+{
+    int ok = 0;
+    if (obj == 0) {
+        ok = 1;
+        mMusicEventOwner = -1;
+    } else {
+        int none = -1;
+        if (mMusicEventOwner != none) {
+            if (obj->getAIIndex() == mMusicEventOwner) {
+                mMusicEventOwner = none;
+                ok = 1;
+            }
+        }
+    }
+    if (ok) {
+        int n = mRiderMusicEvent;
+        if (n != 0) {
+            SetMusicState(n + 1);
+            mRiderMusicEvent = 0;
+            mNextRiderMusicEvent = 0;
+        }
+    }
+    return ok;
+}
+#endif
+
+//100%
+INCLUDE_ASM("sound/ssxMusic", cSSXAudio_GetRiderMusicEvent__FPv);
+#ifdef SKIP_ASM
+/**
+ * Returns the running rider music event (the word at 0x623C that cSSXAudio_StartRiderMusicEvent sets; 0 when none).
+ *
+ * @return the event id, or 0
+ */
+int cSSXAudio::GetRiderMusicEvent()
+{
+    return mRiderMusicEvent;
+}
+#endif
+
+//100%
+INCLUDE_ASM("sound/ssxMusic", cSSXAudio_GetSongCategory);
+#ifdef SKIP_ASM
+/**
+ * Returns the song category (0-4) for the race in progress.
+ *
+ * From cBENewRaceInterface's location and game event: 0 when cSSXAudio_IsPeakTimeEvent (game events 6-8) or cSSXAudio_IsRaceLocation (location
+ * below 5) holds, 1 for cSSXAudio_IsPeakPointsEvent (events 9-11) or cSSXAudio_IsSlopestyleLocation (locations 5-7), 2 for cSSXAudio_IsBigAirLocation (8-10), 3 for
+ * cSSXAudio_IsHalfpipeLocation (11-13), else 4; the event tests come first. cSSXAudio_PickRandomSong filters songs by it (mCategory).
+ *
+ * @return the category index
+ */
+int cSSXAudio::GetSongCategory()
+{
+    int id = *cBENewRaceInterface_getLocation(cBE::getBE()->getInterface(0));
+    PC_HOOK(track_music_location, &id);
+    int result;
+    if (IsPeakTimeEvent()) {
+        result = 0;
+    } else if (IsPeakPointsEvent()) {
+        result = 1;
+    } else if (IsRaceLocation(id)) {
+        result = 0;
+    } else if (IsSlopestyleLocation(id)) {
+        result = 1;
+    } else if (IsBigAirLocation(id)) {
+        result = 2;
+    } else if (IsHalfpipeLocation(id)) {
+        result = 3;
+    } else {
+        result = 4;
+    }
+    return result;
+}
+#endif
+
+//100%
+INCLUDE_ASM("sound/ssxMusic", cSSXAudio_IsMusicRadioMode);
+#ifdef SKIP_ASM
+/**
+ * Returns whether the radio plays music: true when mRadioModeID is kRADIOMODE_RADIO, kRADIOMODE_REQUESTLINE or
+ * kRADIOMODE_PLAYLIST, false for kRADIOMODE_MOUNTAIN and above kRADIOMODE_PLAYLIST.
+ *
+ * @return true when the radio plays music
+ */
+bool cSSXAudio::IsMusicRadioMode()
+{
+    unsigned int state = (unsigned int)mRadioModeID;
+    if (state < kRADIOMODE_MOUNTAIN || state == kRADIOMODE_PLAYLIST) {
+        return true;
+    }
+    return false;
+}
+#endif
+
+//100%
+INCLUDE_ASM("sound/ssxMusic", func_0028D988);
+#ifdef SKIP_ASM
+#include "worldpainter/worldpainterquery.h"
+extern "C" cSSXAudio* cAudioInterface_bxAudio();
+extern "C" int cSSXAudio_IsPeakChallengeEvent(void* self);
+
+/**
+ * Handles the music trigger of the world-painter region a rider is in.
+ *
+ * The trigger's Type() picks the action, its Value() is the music state or event:
+ *   -1  releases the rider's music event when the last trigger started or ended one (types 1, 2), and re-arms the
+ *       triggers (mMusicTriggerReady);
+ *    0  for the focus rider only, sets the music state: 0 starts the location's music (or, with a song playing, sets
+ *       state 0), 11 / 13 / 18 change the state once (SetLastMusicState) and may switch songs, 14 to 17 queue the DJ's
+ *       line for that part of the location, 42 is sent as a music event, anything else is set as it is;
+ *    1  starts the rider music event Value(), 2 ends it.
+ * Remembers the trigger's type and value, unless type -1 released nothing. Called by cSSXAudio_UpdateAudioWorldPainter.
+ *
+ * @param rider  the rider in the region
+ * @param trigger  the region's music trigger, or null (nothing happens)
+ */
+// FAKEMATCH: `music` is set to `this` twice and never read: the second, redundant set keeps the first one, so the
+// cMusicSys address is computed before the mSongPlaying test as in retail; plain form 99.48%.
+// Byte-identical and behaves like the plain form; replace it when an honest spelling matches.
+void cSSXAudio::func_0028D988(cRider* rider, tWPInGameData* trigger)
+{
+    if (trigger == 0) {
+        return;
+    }
+    int remember = 1;
+    switch (trigger->Type()) {
+    case -1:
+        if (mLastMusicTriggerType == 1 || mLastMusicTriggerType == 2) {
+            remember = cAudioInterface_bxAudio()->ReleaseRiderMusicEvent(rider);
+        }
+        mMusicTriggerReady = 1;
+        break;
+    case 0: {
+        if (rider != GetFocusRider(-1)) {
+            return;
+        }
+        int state = trigger->Value();
+        if (state == 0) {
+            cMusicSys* music = this;
+            if (mSongPlaying == 0) {
+                StartLocationMusic(0, 0, -1, 0);
+            } else {
+                music = this;
+                SetMusicState(0);
+            }
+        } else if (state == 11) {
+            if (!cSSXAudio_IsPeakChallengeEvent(this)) {
+                if (mMusicTriggerReady != 0 && SetLastMusicState(11)) {
+                    SetMusicState(11);
+                    int force = 0; // PostMusicRequest's mData2: ask even while the old song still plays
+                    if (mDJSpeech != 0) {
+                        force = 1;
+                    }
+                    static_cast<cBankMonitor*>(this)->MONITOR_Create(
+                            2000, (tMonitorCallback)&cSSXAudio::PostMusicRequest, 0, 0, force, 0, 0);
+                    if (mLastMusicTriggerType != trigger->Type() || mLastMusicTriggerValue != trigger->Value()) {
+                        if (mPeakIntroDone == 0) {
+                            static_cast<cBankMonitor*>(this)->MONITOR_Create(
+                                    1500, static_cast<tMonitorCallback>(&cSSXAudio::HandleMusicChangeEvent), 0, 0, 0, 0,
+                                    0);
+                        } else {
+                            static_cast<cBankMonitor*>(this)->MONITOR_Create(
+                                    1500, static_cast<tMonitorCallback>(&cSSXAudio::HandleMusicChangeEvent), 0, 1, 0, 0,
+                                    0);
+                        }
+                    }
+                    mMusicTriggerReady = 0;
+                }
+            } else if (mMusicTriggerReady != 0) {
+                if (SetLastMusicState(11)) {
+                    if (mLastMusicTriggerType != trigger->Type() || mLastMusicTriggerValue != trigger->Value()) {
+                        SwitchToNextSong(0);
+                    }
+                    mMusicTriggerReady = 0;
+                }
+            }
+        } else if (state == 13) {
+            if (SetLastMusicState(13)) {
+                if ((mLastMusicTriggerType != trigger->Type() || mLastMusicTriggerValue != trigger->Value())
+                    && !cSSXAudio_IsPeakChallengeEvent(this)) {
+                    mPendingBetweenEventsLine2 = 1;
+                }
+                SetMusicState(13);
+            }
+        } else if (state == 14 || state == 15) {
+            if (SetLastMusicState(state)
+                && (mLastMusicTriggerType != trigger->Type() || mLastMusicTriggerValue != trigger->Value())
+                && !cSSXAudio_IsPeakChallengeEvent(this)) {
+                mPendingLocationPart = state;
+                mPendingLocationPartLine = 1;
+                mPendingLine8422 = 1;
+            }
+        } else if (state == 16 || state == 17) {
+            if (SetLastMusicState(state)
+                && (mLastMusicTriggerType != trigger->Type() || mLastMusicTriggerValue != trigger->Value())
+                && !cSSXAudio_IsPeakChallengeEvent(this)) {
+                mPendingLocationPart = state;
+                mPendingLocationPartLine = 1;
+                mPendingLine8422 = 1;
+            }
+        } else if (state == 18) {
+            if (IsFreeride() && !cSSXAudio_IsPeakChallengeEvent(this) && mMusicTriggerReady != 0) {
+                if (SetLastMusicState(18)) {
+                    if (mLastMusicTriggerType != trigger->Type() || mLastMusicTriggerValue != trigger->Value()) {
+                        SwitchToNextSong(0);
+                    }
+                    mMusicTriggerReady = 0;
+                }
+            }
+        } else if (state == 42) {
+            if (mLastMusicTriggerType != trigger->Type() || mLastMusicTriggerValue != trigger->Value()) {
+                SendMusicEvent(42);
+            }
+        } else {
+            SetMusicState(state);
+        }
+        break;
+    }
+    case 1:
+        StartRiderMusicEvent(trigger->Value(), rider);
+        break;
+    case 2:
+        EndRiderMusicEvent(trigger->Value(), rider);
+        break;
+    }
+    if (remember) {
+        mLastMusicTriggerType = trigger->Type();
+        mLastMusicTriggerValue = trigger->Value();
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("sound/ssxMusic", cSSXAudio_SetLastMusicState);
+#ifdef SKIP_ASM
+/**
+ * Stores @p newValue in mLastMusicState and returns whether it differed from the old value.
+ *
+ * Callers pass 11, 13 and 18; cSSXAudio_ResetLastMusicState resets the field to -1.
+ *
+ * @param newValue  the new value
+ * @return true when the value changed, else false
+ */
+bool cSSXAudio::SetLastMusicState(int newValue)
+{
+    int old = mLastMusicState;
+    mLastMusicState = newValue;
+    return old != newValue;
+}
+#endif
+
+//100%
+INCLUDE_ASM("sound/ssxMusic", cSSXAudio_ResetLastMusicState__FPv);
+#ifdef SKIP_ASM
+/**
+ * Sets mLastMusicState to -1, so that the next cSSXAudio_SetLastMusicState call reports a change.
+ */
+void cSSXAudio::ResetLastMusicState()
+{
+    mLastMusicState = -1;
+}
+#endif
+
+//100%
+INCLUDE_ASM("sound/ssxMusic", cSSXAudio_SwitchToNextSong);
+#ifdef SKIP_ASM
+// From peak3project's fork (github.com/peak3project/ssx3).
+
+/**
+ * Switches to the next song unless cSSXAudio_IsCharacterSpeaking says speech 10 is playing; otherwise retries later unless @p quiet.
+ *
+ * When cSSXAudio_IsCharacterSpeaking(self, 10) is 0: fades the song out over 2 s (cMusicSys_FadeOut) unless mDJSpeech is set, sends music
+ * event 18 through MusicSys.mVtbl slot 4, picks a new song (cSSXAudio_PickRandomSong) and adds two timed callbacks to the
+ * cBankManager's cBankMonitor (cMonitor_MONITOR_Create): cSSXAudio_PostMusicRequest after 2000 with data 1, 1 and cSSXAudio_HandleMusicChangeEvent after 1500
+ * with data 3 and the new song's SEDVALUE (cMusicSys_GetCurrentSongSedValue). Otherwise, unless @p quiet, it adds cSSXAudio_RetrySwitchToNextSong after 100,
+ * which calls this again quietly.
+ *
+ * @param quiet  non-zero: don't schedule a retry
+ * @return 1 when the switch started, else 0
+ */
+int cSSXAudio::SwitchToNextSong(int quiet)
+{
+    int ok = 0;
+    if (IsCharacterSpeaking(10) == 0) {
+        cMusicSys* mon = this;
+        if (mDJSpeech == 0) {
+            mon->FadeOut(2.0f);
+        }
+        ok = 1;
+        SetMusicState(18);
+        PickRandomSong();
+        static_cast<cBankMonitor*>(this)->MONITOR_Create(2000, (tMonitorCallback)&cSSXAudio::PostMusicRequest, 0, 1, 1,
+                                                         0, 0);
+        cBankMonitor* bankMonitor = this;
+        bankMonitor->MONITOR_Create(1500, static_cast<tMonitorCallback>(&cSSXAudio::HandleMusicChangeEvent), 0, 3,
+                                    mon->GetCurrentSongSedValue(), 0, 0);
+    } else if (quiet == 0) {
+        static_cast<cBankMonitor*>(this)->MONITOR_Create(100, (tMonitorCallback)&cSSXAudio::RetrySwitchToNextSong, 0, 0,
+                                                         0, 0, 0);
+    }
+    return ok;
+}
+#endif
+
+//100%
+INCLUDE_ASM("sound/ssxMusic", cSSXAudio_RetrySwitchToNextSong);
+#ifdef SKIP_ASM
+/**
+ * Retries cSSXAudio_SwitchToNextSong quietly: the timed callback cSSXAudio_SwitchToNextSong schedules when it cannot switch songs yet.
+ *
+ * @return true when cSSXAudio_SwitchToNextSong started the switch, else false
+ */
+bool cSSXAudio::RetrySwitchToNextSong()
+{
+    return this->SwitchToNextSong(1) != 0;
+}
+#endif
+//100%
+INCLUDE_ASM("sound/ssxMusic", cSSXAudio_PostMusicRequest);
+#ifdef SKIP_ASM
+extern "C" int cSongInstance_GetPathStatus(int);
+
+/**
+ * Timed callback that asks cSSXAudio_HandleMusicRequest to act once the old song has stopped.
+ *
+ * When there is no current song (MusicSys.mSongInstance) or cSongInstance_GetPathStatus of it returns -1, or when @p event's mData2
+ * is set, it sets mMusicRequestPending to 1 and mMusicRequest to @p event's mData1 and returns true; otherwise it
+ * returns false. cSSXAudio_SwitchToNextSong schedules it with data 1, 1.
+ *
+ * @param event  the cMonitorInstance that fired
+ * @return true when the request was posted, else false
+ */
+bool cSSXAudio::PostMusicRequest(cMonitorInstance* event)
+{
+    int obj;
+    int eventValue;
+
+    obj = (int)mSongInstance;
+    if (obj == 0 || cSongInstance_GetPathStatus(obj) == -1) {
+        mMusicRequestPending = 1;
+        mMusicRequest = event->mData1;
+        return true;
+    }
+    eventValue = event->mData2;
+    if (eventValue == true) {
+        mMusicRequestPending = eventValue;
+        mMusicRequest = event->mData1;
+        return true;
+    }
+    return false;
+}
+#endif
+
+//100%
+INCLUDE_ASM("sound/ssxMusic", cSSXAudio_HandleMusicRequest);
+#ifdef SKIP_ASM
+static inline void bmLoad_E100(cSSXAudio* self, char* bank, int n)
+{
+    cMusicSys& mon = *self;
+    mon.PlaySong(bank, 0xC, self->GetCurrAppliedVolumePtr(1, 0), 0);
+    mon.SetSongTag(n);
+}
+
+static inline void bmLoadBank_E100(cSSXAudio* self, int t)
+{
+    if (t == kPEAKBIT_Peak1) {
+        bmLoad_E100(self, "Peak1", kSONGTAG_Peak1);
+    } else if (t == kPEAKBIT_Peak2) {
+        bmLoad_E100(self, "Peak2", kSONGTAG_Peak2);
+    } else {
+        bmLoad_E100(self, "Peak3", kSONGTAG_Peak3);
+    }
+    cMusicSys& mon = *self;
+    self->SetMusicState(0xC);
+    mon.SetVolume(0x7F);
+}
+
+/**
+ * Carries out the music request that cSSXAudio_PostMusicRequest posted; called every frame from cSSXAudio_Update while
+ * mAudioUpdateState is 6.
+ *
+ * Does nothing unless mMusicRequestPending is set; it is cleared at the end. Request 0 (mMusicRequest): when the radio
+ * plays music (cSSXAudio_IsMusicRadioMode), starts the peak theme for mTransportTrack's location (resetting mTransportTrack to
+ * kMAX_LOCATIONS), or for the race location when mTransportTrack is already kMAX_LOCATIONS: "Peak1", "Peak2" or "Peak3"
+ * by cSSXAudio_GetLocationPeakBit (kPEAKBIT_Peak1, kPEAKBIT_Peak2, else peak 3), on the music control, tagged kSONGTAG_Peak1-Peak3,
+ * event 12 and cMusicSys_SetVolume. Request 2: when the radio plays music and mTransportTrack is not kMAX_LOCATIONS: at the
+ * back-country locations kLOCATION_ABC1-EBC3 (cSSXAudio_IsBackCountryLocation) a new song (cSSXAudio_PickRandomSong) and cSSXAudio_StartLocationMusic(self, 36, 1,
+ * kPEAKBIT_FromLocation, 0), otherwise the peak theme for mTransportTrack; mTransportTrack is reset to kMAX_LOCATIONS.
+ * Request 4: cSSXAudio_StartLocationMusic(self, 0, 0, kPEAKBIT_FromLocation, 0). Other requests: when the radio plays music,
+ * cSSXAudio_StartLocationMusic with event 36 for request 3, else 0.
+ */
+void cSSXAudio::HandleMusicRequest()
+{
+    if (mMusicRequestPending == 0)
+        return;
+    int st = mMusicRequest;
+    int id;
+    if (st == 0) {
+        if (IsMusicRadioMode()) {
+            int locGroup;
+            id = mTransportTrack;
+            if (id == kMAX_LOCATIONS) {
+                locGroup = GetLocationPeakBit(
+                        *cBENewRaceInterface_getLocation(((cBE*)cAudioInterface_getBE())->getInterface(0)));
+            } else {
+                locGroup = GetLocationPeakBit(id);
+                mTransportTrack = kMAX_LOCATIONS;
+            }
+            bmLoadBank_E100(this, locGroup);
+        }
+    } else if (st == 2) {
+        if (IsMusicRadioMode()) {
+            id = mTransportTrack;
+            if (id != kMAX_LOCATIONS) {
+                if (IsBackCountryLocation(id)) {
+                    PickRandomSong();
+                    StartLocationMusic(36, 1, kPEAKBIT_FromLocation, 0);
+                } else {
+                    id = mTransportTrack;
+                    bmLoadBank_E100(this, GetLocationPeakBit(id));
+                }
+                mTransportTrack = kMAX_LOCATIONS;
+            }
+        }
+    } else if (st == 4) {
+        StartLocationMusic(0, 0, kPEAKBIT_FromLocation, 0);
+    } else {
+        if (IsMusicRadioMode()) {
+            if (mMusicRequest == 3)
+                StartLocationMusic(36, 0, kPEAKBIT_FromLocation, 0);
+            else
+                StartLocationMusic(0, 0, kPEAKBIT_FromLocation, 0);
+        }
+    }
+    mMusicRequestPending = 0;
+}
+#endif
+
+//100%
+INCLUDE_ASM("sound/ssxMusic", cSSXAudio_SetMusicStateCallback);
+#ifdef SKIP_ASM
+/**
+ * Monitor callback that sets the music state to the instance's mData1 through cMusicSys's virtual slot 4.
+ *
+ * On gSSXAudio the slot is cSSXAudio_SetMusicState (cSSXAudio's override). Returns 1, so the callback runs once.
+ *
+ * @param ev  the cMonitorInstance (mData1 = the music state)
+ * @return 1
+ */
+int cSSXAudio::SetMusicStateCallback(cMonitorInstance* ev)
+{
+    SetMusicState(ev->mData1);
+    return 1;
+}
+#endif
+//100%
+INCLUDE_ASM("sound/ssxMusic", cSSXAudio_HandleMusicChangeEvent);
+#ifdef SKIP_ASM
+void cSpeechSys_StartNextSpeech(void* self, int a1) __asm__("cSpeechSys_StartNextSpeech__FPvi");
+
+struct sLocks_E548 {
+    int v[1];
+};
+
+/**
+ * Monitor callback for delayed music-change events: queues DJ speech and sets the speech-cue flags by event kind.
+ *
+ * The kind is mData1 and the argument mData2 (armed by cSSXAudio_HandleMusicEvent, cSSXAudio_RestartMusicAfterMap and
+ * others).
+ * Kinds 0, 1, 2, 3, 4 and 7 purge speech instance 0 (cSpeechSys_PurgeInstance), queue speech cue 8421 with cSSXAudio_SpeakDJChoiceLine(self, a,
+ * b) ((1, 0) for 0, 3 and 7; (1, 1) for 1; (0, 1) for 2; (0, 0) for 4) and restart speech (cSpeechSys_StartNextSpeech). Outside
+ * newRace.cGameEvent modes 6-11 (cSSXAudio_IsPeakChallengeEvent): kind 0 sets mPendingPeakLine8378 and, in a peak-1 location
+ * (cSSXAudio_GetLocationPeakBit kPEAKBIT_Peak1), mPendingLine8492 = 1, mLine8492Played = 2 and mFirstTimeOnTrack[kLOCATION_ABC1] = 0;
+ * kinds 1 and 2 set mPendingBetweenEventsLine.
+ *
+ * Kinds 3, 4 and 5 act only when mData2 (a song's SEDVALUE) is not kNoSedValue: with the peak locked
+ * (cBENewPlayerInterface_isPeakLocked1) in a peak-1 location whose mFirstTimeOnTrack entry is 1, they set
+ * mPendingLocationLine when cSSXAudio_IsRaceLocation or cSSXAudio_IsSlopestyleLocation accept the location and clear the entry; then
+ * mSongAnnouncePending = 1 and mSongAnnounceNum = mData2. Kind 7 sets mPendingPeakLine8491 and mSongAnnouncePending,
+ * stores the current song's mSedValue (cMusicSys_GetCurrentSongSedValue) in mSongAnnounceNum and clears mFirstTimeOnTrack[kLOCATION_DBC2]
+ * (a peak-2 location) or mFirstTimeOnTrack[kLOCATION_EBC3]. Other kinds do nothing.
+ *
+ * @param ev  the cMonitorInstance (mData1 = event kind, mData2 = its argument)
+ * @return 1
+ */
+int cSSXAudio::HandleMusicChangeEvent(cMonitorInstance* ev)
+{
+    int st = ev->mData1;
+    if (st == 0) {
+        cSpeechSys* mon = this;
+        mon->PurgeInstance(0);
+        SpeakDJChoiceLine(1, 0);
+        mon->StartNextSpeech(0);
+        if (IsPeakChallengeEvent() == 0) {
+            mPendingPeakLine8378 = 1;
+            int locGroup = GetLocationPeakBit(
+                    *cBENewRaceInterface_getLocation(((cBE*)cAudioInterface_getBE())->getInterface(0)));
+            if (locGroup == kPEAKBIT_Peak1) {
+                mPendingLine8492 = locGroup;
+                mLine8492Played = 2;
+                mFirstTimeOnTrack[kLOCATION_ABC1] = 0;
+            }
+        }
+    } else if (st == 1 || st == 2) {
+        PurgeInstance(0);
+        if (ev->mData1 == 2)
+            SpeakDJChoiceLine(0, 1);
+        else
+            SpeakDJChoiceLine(1, 1);
+        StartNextSpeech(0);
+        if (IsPeakChallengeEvent() == 0)
+            mPendingBetweenEventsLine = 1;
+    } else if (st == 3 || st == 5 || st == 4) {
+        if (ev->mData2 != kNoSedValue) {
+        if (ev->mData1 == 3 || ev->mData1 == 4) {
+            PurgeInstance(0);
+            if (ev->mData1 == 4)
+                SpeakDJChoiceLine(0, 0);
+            else
+                SpeakDJChoiceLine(1, 0);
+            StartNextSpeech(0);
+        }
+        if (IsPeakChallengeEvent() == 0
+            && ((cBENewPlayerInterface*)cBE::getBE()->getInterface(1))->isPeakLocked1(0, 1) != 0) {
+            int id = *cBENewRaceInterface_getLocation(((cBE*)cAudioInterface_getBE())->getInterface(0));
+            int locGroup = GetLocationPeakBit(id);
+            if (locGroup == kPEAKBIT_Peak1) {
+                int lock = ((sLocks_E548*)(&mFirstTimeOnTrack[0]))->v[id];
+                if (lock == locGroup) {
+                    if (IsRaceLocation(id) != 0 || IsSlopestyleLocation(id) != 0)
+                        mPendingLocationLine = lock;
+                    ((sLocks_E548*)(&mFirstTimeOnTrack[0]))->v[id] = 0;
+                }
+            }
+        }
+        mSongAnnouncePending = 1;
+        mSongAnnounceNum = ev->mData2;
+        }
+    } else if (st == 7) {
+        cSpeechSys* mon = this;
+        mon->PurgeInstance(0);
+        SpeakDJChoiceLine(1, 0);
+        cSpeechSys_StartNextSpeech(mon, 0);
+        mPendingPeakLine8491 = 1;
+        mSongAnnouncePending = 1;
+        mSongAnnounceNum = GetCurrentSongSedValue();
+        if (GetLocationPeakBit(*cBENewRaceInterface_getLocation(((cBE*)cAudioInterface_getBE())->getInterface(0)))
+            == kPEAKBIT_Peak2)
+            mFirstTimeOnTrack[kLOCATION_DBC2] = 0;
+        else
+            mFirstTimeOnTrack[kLOCATION_EBC3] = 0;
+    }
+    return 1;
+}
+#endif
+
+//100%
+INCLUDE_ASM("sound/ssxMusic", cSSXAudio_EndTransportMusic);
+#ifdef SKIP_ASM
+extern "C" void cSSXAudio_HandleMusicEvent(cSSXAudio* self, int id, int a2);
+
+/**
+ * Ends the transport music: when mInTransport is set (cSSXAudio_HandleMusicEvent event 20) it runs event 19 and clears it.
+ *
+ * Called with gSSXAudio by cSSXScriptEngine_ClearNISPlayListState when the playing NIS list ends.
+ */
+void cSSXAudio::EndTransportMusic()
+{
+    if (mInTransport != 0) {
+        HandleMusicEvent(19, 1);
+        mInTransport = 0;
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("sound/ssxMusic", cSSXAudio_HandleMusicEvent);
+#ifdef SKIP_ASM
+extern "C" int cSSXAudio_IsRaceEvent(void* self);
+extern "C" void cSSXAudio_WipeoutSlideEnd(void* self, int id);
+extern "C" void cSSXAudio_WipeoutTumbleEnd(void* self, int id);
+
+/**
+ * Handles a music event id: 19 and 20 end and start the transport sequence, 21-25 fade, others set the state.
+ *
+ * Id 19 with a2 set and mRaceMusicOn set: when the location qualifies (cSSXAudio_IsInBackCountry) and mFirstTimeOnPeak
+ * is 0, in a music mode accepted by cSSXAudio_IsMusicRadioMode and a newRace.cGameMode other than
+ * kGAMEMODE_TIMECHALLENGE and kGAMEMODE_PNTSCHALLENGE, it arms the event cSSXAudio_HandleMusicChangeEvent with kind 4
+ * (mBonusLineQueued clear) or 5 and the song's mSedValue, and sets music state 0. With mFirstTimeOnPeak set it fades
+ * the song out over 2 s (unless mDJSpeech), then in a peak-1 location (kPEAKBIT_Peak1) arms events 0 and 1 (3000 / 2500
+ * ms) once (cSSXAudio_SetLastMusicState(self, 11)), or else picks a new song (cSSXAudio_PickRandomSong) and arms kinds
+ * 1 and 7. Otherwise, for the stations kLOCATION_HUB_A-HUB_E (cSSXAudio_IsAtHub) without mBonusLineQueued, it queues DJ
+ * speech (cSSXAudio_SpeakDJChoiceLine(self, 0, 1)) and sets mPendingBetweenEventsLine. Clears mBonusLineQueued at the
+ * end.
+ *
+ * Id 20 with a2 set: stores the location (mTransportTrack) in mLastTransportTrack, sets mInTransport, clears the
+ * speech-cue flags (cSSXAudio_ClearPendingLines) and the three pending callbacks cSSXAudio_PostMusicRequest,
+ * cSSXAudio_HandleMusicChangeEvent and cSSXAudio_RetrySwitchToNextSong (cMonitor_MONITOR_DestroyAll1), stops the tone,
+ * cSSXAudio_WipeoutSlideEnd / cSSXAudio_WipeoutTumbleEnd on rider 0 and cSSXAudio_EndUberSpin. In a qualifying music
+ * mode it either plays the "pktrans" song (cMusicSys slot 2, tagged kSONGTAG_PkTrans, state 2 for a peak-2 location
+ * else 3, volume 127, paused) for a back-country location (kLOCATION_ABC1-EBC3) ridden for the first time
+ * (mFirstTimeOnTrack), or arms cSSXAudio_PostMusicRequest kinds 3 / 2 and may queue speech; otherwise it calls
+ * cSSXAudio_RefreshPeakAmbience(mTransportTrack) and sets state 30. Then sets mRaceMusicOn. Ids 21-25 pick a new song,
+ * fade out over 1 s and arm kind 3 after 3000 ms. Any other id (and 19 / 20 with a2 == 0) sets the music state through
+ * slot 4.
+ *
+ * The NIS script engine passes its audio events here with a2 = 0; the transport-sequence starter passes 20 and
+ * cSSXAudio_EndTransportMusic passes 19, both with 1.
+ *
+ * @param vself  the cSSXAudio
+ * @param id  the music event id (a music state for the default case)
+ * @param transportCall  nonzero to treat ids 19 and 20 as the transport end / start
+ */
+void cSSXAudio::HandleMusicEvent(int id, int transportCall)
+{
+    if (PC_HOOK_HANDLED(music_event, this, id, transportCall)) // PC: online, one song (pc/net/netglue.cpp)
+        return;
+    if (id == 19 && transportCall != 0 && mRaceMusicOn != 0) {
+        if (IsInBackCountry() != 0 && mFirstTimeOnPeak == 0) {
+            if (IsMusicRadioMode()) {
+                cBE::getBE()->getInterface(0);
+                int mode = cBENewRaceInterface_newRace.cGameMode;
+                if (mode != kGAMEMODE_TIMECHALLENGE && mode != kGAMEMODE_PNTSCHALLENGE) {
+                    if (mBonusLineQueued == 0) {
+                        cBankMonitor* monitor = this;
+                        monitor->MONITOR_Create(
+                                0, static_cast<tMonitorCallback>(&cSSXAudio::HandleMusicChangeEvent), 0, 4,
+                                GetCurrentSongSedValue(), 0, 0);
+                    } else {
+                        cBankMonitor* monitor = this;
+                        monitor->MONITOR_Create(
+                                0, static_cast<tMonitorCallback>(&cSSXAudio::HandleMusicChangeEvent), 0, 5,
+                                GetCurrentSongSedValue(), 0, 0);
+                    }
+                    SetMusicState(0);
+                }
+            }
+        } else if (mFirstTimeOnPeak != 0) {
+            if (IsMusicRadioMode()) {
+                // NOTE: the target keeps this 1 in $s1 across five calls (a named local, not a literal).
+                int wantType = kPEAKBIT_Peak1;
+                int locationGroup = GetLocationPeakBit(
+                        *cBENewRaceInterface_getLocation(((cBE*)cAudioInterface_getBE())->getInterface(0)));
+                if (mDJSpeech == 0) {
+                    FadeOut(2.0f);
+                }
+                if (locationGroup == wantType) {
+                    if (SetLastMusicState(11)) {
+                        static_cast<cBankMonitor*>(this)->MONITOR_Create(
+                                3000, (tMonitorCallback)&cSSXAudio::PostMusicRequest, 0, 0, 1, 0, 0);
+                        static_cast<cBankMonitor*>(this)->MONITOR_Create(
+                                2500, static_cast<tMonitorCallback>(&cSSXAudio::HandleMusicChangeEvent), 0, 0, 0, 0, 0);
+                    }
+                } else {
+                    ResetLastMusicState();
+                    PickRandomSong();
+                    static_cast<cBankMonitor*>(this)->MONITOR_Create(
+                            2000, (tMonitorCallback)&cSSXAudio::PostMusicRequest, 0, 1, 1, 0, 0);
+                    static_cast<cBankMonitor*>(this)->MONITOR_Create(
+                            1500, static_cast<tMonitorCallback>(&cSSXAudio::HandleMusicChangeEvent), 0, 7, 0, 0, 0);
+                }
+            }
+        } else {
+            if (IsAtHub() && mBonusLineQueued == 0) {
+                SpeakDJChoiceLine(0, 1);
+                cSpeechSys_StartNextSpeech(static_cast<cSpeechSys*>(this), 0);
+                mPendingBetweenEventsLine = 1;
+            }
+        }
+        mBonusLineQueued = 0;
+    } else if (id == 20) {
+        if (transportCall != 0) {
+            mBonusLineQueued = 0;
+            mPendingLine8492 = 0;
+            mInTransport = 1;
+            mLastTransportTrack = mTransportTrack;
+            ResetLastMusicState();
+            cMusicSys* mon = this;
+            mFirstTimeOnPeak = 0;
+            ClearPendingLines();
+            static_cast<cBankMonitor*>(this)->MONITOR_DestroyAll1((tMonitorCallback)&cSSXAudio::PostMusicRequest);
+            static_cast<cBankMonitor*>(this)->MONITOR_DestroyAll1(
+                    static_cast<tMonitorCallback>(&cSSXAudio::HandleMusicChangeEvent));
+            static_cast<cBankMonitor*>(this)->MONITOR_DestroyAll1((tMonitorCallback)&cSSXAudio::RetrySwitchToNextSong);
+            StopTone(5.029984f);
+            cSSXAudio_WipeoutSlideEnd(((char*)this), (int)((cAI*)cAudioInterface_getAI())->Riders[0]);
+            cSSXAudio_WipeoutTumbleEnd(((char*)this), (int)((cAI*)cAudioInterface_getAI())->Riders[0]);
+            EndUberSpin(0);
+            if (IsMusicRadioMode()) {
+                int flag = 1;
+                if (IsFreeride() == 0) {
+                    if (cSSXAudio_IsRaceEvent(((char*)this)) || IsSlopestyleEvent()) {
+                        if (*(int*)SSXApp->GameModeMan >= 2) {
+                            PickRandomSong();
+                            flag = 0;
+                            static_cast<cBankMonitor*>(this)->MONITOR_Create(
+                                    10, (tMonitorCallback)&cSSXAudio::PostMusicRequest, 0, 3, 1, 0, 0);
+                        }
+                    }
+                }
+                if (mTransportTrack == kMAX_LOCATIONS
+                    || IsBackCountryLocation(mTransportTrack) == 0
+                    || mFirstTimeOnTrack[mTransportTrack] != true) {
+                    if (flag && mTransportTrack != kMAX_LOCATIONS) {
+                        PickRandomSong();
+                        static_cast<cBankMonitor*>(this)->MONITOR_Create(
+                                10, (tMonitorCallback)&cSSXAudio::PostMusicRequest, 0, 2, 1, 0, 0);
+                    }
+                    if (HasTransportTrackChanged()
+                        && IsScriptedDJLinePlaying() == 0) {
+                        SpeakDJChoiceLine(0, 1);
+                        cSpeechSys_StartNextSpeech(static_cast<cSpeechSys*>(this), 0);
+                        mPendingBonusBetweenEventsLine = 1;
+                        mBonusLineQueued = 1;
+                    }
+                } else {
+                    cMusicSys* mon2 = this;
+                    if (IsScriptedDJLinePlaying() == 0) {
+                        PurgeInstance(0);
+                    }
+                    mon2->PlaySong("pktrans", 0xC, GetCurrAppliedVolumePtr(1, 0), 1);
+                    mon2->SetSongTag(kSONGTAG_PkTrans);
+                    if (GetLocationPeakBit(mTransportTrack) == kPEAKBIT_Peak2) {
+                        SetMusicState(2);
+                    } else {
+                        SetMusicState(3);
+                    }
+                    mon2->SetVolume(0x7F);
+                    mon2->PauseSong();
+                }
+            } else {
+                RefreshPeakAmbience(mTransportTrack);
+                mon->SetMusicState(30);
+            }
+            mRaceMusicOn = 1;
+        }
+    } else if (id >= 21 && id <= 25) {
+        if (IsMusicRadioMode()) {
+            PickRandomSong();
+            FadeOut(1.0f);
+            static_cast<cBankMonitor*>(this)->MONITOR_Create(
+                    3000, (tMonitorCallback)&cSSXAudio::PostMusicRequest, 0, 3, 1, 0, 0);
+        }
+    } else {
+        SetMusicState(id);
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("sound/ssxMusic", cSSXAudio_RestartLocationMusic);
+#ifdef SKIP_ASM
+// From peak3project's fork (github.com/peak3project/ssx3).
+
+/**
+ * Restarts the in-game music for the current location: clears the change state, picks a song and arms kind 2.
+ *
+ * Clears mBonusLineQueued, mPendingLine8492, the last music event (cSSXAudio_ResetLastMusicState) and mFirstTimeOnPeak, picks the next
+ * song (cSSXAudio_PickRandomSong) and arms the callback cSSXAudio_PostMusicRequest after 10 ms with data (2, 1). Called
+ * by cSSXAudio_SetTransportTrack.
+ */
+void cSSXAudio::RestartLocationMusic()
+{
+    mBonusLineQueued = 0;
+    mPendingLine8492 = 0;
+    ResetLastMusicState();
+    mFirstTimeOnPeak = 0;
+    PickRandomSong();
+    static_cast<cBankMonitor*>(this)->MONITOR_Create(10, (tMonitorCallback)&cSSXAudio::PostMusicRequest, 0, 2, 1, 0, 0);
+}
+#endif
+
+//100%
+INCLUDE_ASM("sound/ssxMusic", cSSXAudio_UpdateMusicRamp);
+#ifdef SKIP_ASM
+extern "C" int cSSXAudio_GetCharacterLevel(void* self, int rider);
+
+/**
+ * Ramps the music volume up over 800, 1000 or 1200 updates depending on the focus rider's tier (cSSXAudio_GetCharacterLevel).
+ *
+ * When the current song's tag (cMusicSys_GetSongTag) is a peak theme (kSONGTAG_Peak1-Peak3) it sets full volume
+ * (cMusicSys_SetVolume(127)). Otherwise it starts a new ramp when mMusicRampState is not kMUSICRAMP_Ramping (it then becomes
+ * kMUSICRAMP_Ramping, counter mMusicRampCounter = 0), advances the counter up to the tier's maximum and sets the volume
+ * to 127 x counter / maximum, clamped to 0..1. Called by cSSXAudio_Update.
+ */
+void cSSXAudio::UpdateMusicRamp()
+{
+    if (PC_HOOK_HANDLED(music_ramp, this)) // PC: a pack song's variants follow its game's rule (pc/packmusic.cpp)
+        return;
+    cMusicSys* mon = this;
+    int st = mon->GetSongTag();
+    if (st >= kSONGTAG_Peak1 && st <= kSONGTAG_Peak3) {
+        mon->SetVolume(0x7F);
+        return;
+    }
+    if (mMusicRampState != kMUSICRAMP_Ramping) {
+        mMusicRampState = kMUSICRAMP_Ramping;
+        mMusicRampCounter = 0;
+    }
+    int max = 800;
+    int tier = cSSXAudio_GetCharacterLevel(this, cSSXAudio_GetFocusRider(this, -1));
+    if (tier == 1) {
+        max = 1000;
+    } else if (tier == 2) {
+        max = 1200;
+    }
+    int cur = mMusicRampCounter;
+    float ratio = (float)cur / (float)max;
+    if (cur < max) {
+        mMusicRampCounter = cur + 1;
+    } else {
+        mMusicRampCounter = max;
+    }
+    ratio = MinOf(ratio, 1.0f);
+    ratio = MaxOf(ratio, 0.0f);
+    SetVolume((int)(ratio * 127.0f));
+}
+#endif
+
+INCLUDE_ASM("sound/ssxMusic", func_0028F108);
+
+//100%
+INCLUDE_ASM("sound/ssxMusic", cSSXAudio_SetFrontEndMusicMode);
+#ifdef SKIP_ASM
+// From peak3project's fork (github.com/peak3project/ssx3).
+
+/**
+ * Switches the front-end music to a mode (0-9) by setting the matching music state through cMusicSys's slot 4.
+ *
+ * Does nothing when mode equals mFrontEndMusicMode; otherwise stores it. Mode 0 maps to state 0, or 9 when the music
+ * code (cMusicSys mMusicState) is not -1; modes 1 and 3-8 map to the same state; 2 and 9 map to 2; other values set
+ * nothing. Called by the front-end states (title 0, rider and lodge screens 1, store 5, trophy room 6, ...).
+ *
+ * @param mode  the front-end music mode
+ */
+void cSSXAudio::SetFrontEndMusicMode(int mode)
+{
+    int bank;
+    if (mode == mFrontEndMusicMode) {
+        return;
+    }
+    mFrontEndMusicMode = mode;
+    switch (mode) {
+    case 0:
+        bank = (mMusicState == -1) ? 0 : 9;
+        break;
+    case 1: bank = 1; break;
+    case 3: bank = 3; break;
+    case 4: bank = 4; break;
+    case 5: bank = 5; break;
+    case 6: bank = 6; break;
+    case 7: bank = 7; break;
+    case 8: bank = 8; break;
+    case 2:
+    case 9: bank = 2; break;
+    default: bank = -1; break;
+    }
+    if (bank >= 0) {
+        SetMusicState(bank);
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("sound/ssxMusic", cSSXAudio_BeginReplayMusic);
+#ifdef SKIP_ASM
+/**
+ * Prepares the music for a replay: with no song (or the podium tune) arms a delayed change, else marks a resume.
+ *
+ * Clears mReplayMusicStarted and mReplaySongPlaying. When no song is playing (mSongPlaying 0) or the current song's tag
+ * is kSONGTAG_CharTune: in a music mode accepted by cSSXAudio_IsMusicRadioMode it restores mCurrentSongNum from mSavedSongNum for
+ * that song and arms cSSXAudio_PostMusicRequest after 10 ms with data (3, 1); then sets mReplayMusicStarted. Otherwise
+ * sets mReplaySongPlaying. Called from the replay code; cSSXAudio_EndReplayMusic undoes it.
+ */
+void cSSXAudio::BeginReplayMusic()
+{
+    cMusicSys* mon = this;
+    mReplayMusicStarted = 0;
+    mReplaySongPlaying = 0;
+    if (mSongPlaying == 0 || mon->GetSongTag() == kSONGTAG_CharTune) {
+        if (IsMusicRadioMode()) {
+            if (mon->GetSongTag() == kSONGTAG_CharTune) {
+                mCurrentSongNum = mSavedSongNum;
+            }
+            static_cast<cBankMonitor*>(this)->MONITOR_Create(10, (tMonitorCallback)&cSSXAudio::PostMusicRequest, 0, 3,
+                                                             1, 0, 0);
+        }
+        mReplayMusicStarted = 1;
+    } else {
+        mReplaySongPlaying = 1;
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("sound/ssxMusic", cSSXAudio_EndReplayMusic);
+#ifdef SKIP_ASM
+/**
+ * Ends the replay music: stops the song when cSSXAudio_BeginReplayMusic set mReplayMusicStarted, or sets music state 36 when
+ * mReplaySongPlaying.
+ *
+ * Clears both flags.
+ */
+void cSSXAudio::EndReplayMusic()
+{
+    if (mReplayMusicStarted != 0) {
+        cMusicSys::StopSong();
+    } else if (mReplaySongPlaying != 0) {
+        SetMusicState(36);
+    }
+    mReplayMusicStarted = 0;
+    mReplaySongPlaying = 0;
+}
+#endif
+
+//100%
+INCLUDE_ASM("sound/ssxMusic", cSSXAudio_SendMusicEvent);
+#ifdef SKIP_ASM
+/**
+ * cSSXAudio's override of cMusicSys virtual slot 3: calls cMusicSys_SendMusicEvent, then handles codes 10, 11 and 18.
+ *
+ * When the current song has no tag (cMusicSys_GetSongTag == kSONGTAG_None) and code is 10, 11 or 18 it calls cMusicSys's
+ * virtual slot 3 with 8 (only while cSSXAudio::prevLongAirFlag is set) and clears mSongPlaying. Slot 3 of
+ * cSSXAudio_cMusicSys_vtbl.
+ *
+ * @param code  the music state
+ */
+void cSSXAudio::SendMusicEvent(int code)
+{
+    cMusicSys* monitor = this;
+    monitor->cMusicSys::SendMusicEvent(code);
+    if (monitor->GetSongTag() == kSONGTAG_None) {
+        if ((unsigned)(code - 10) < 2 || code == 18) {
+            if (cSSXAudio::prevLongAirFlag == true) {
+                SendMusicEvent(8);
+            }
+            mSongPlaying = 0;
+        }
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("sound/ssxMusic", cSSXAudio_SetMusicState);
+#ifdef SKIP_ASM
+/**
+ * cSSXAudio's override of cMusicSys virtual slot 4: sets the music state (cMusicSys_SetMusicState), then as cSSXAudio_SendMusicEvent.
+ *
+ * When the current song has no tag (kSONGTAG_None) and code is 10, 11 or 18 it calls virtual slot 3 with 8 (only while
+ * cSSXAudio::prevLongAirFlag is set) and clears mSongPlaying. Slot 4 of cSSXAudio_cMusicSys_vtbl; the music code calls
+ * it to change state.
+ *
+ * @param code  the new music state
+ * @return cMusicSys_SetMusicState's result (whether the state changed)
+ */
+int cSSXAudio::SetMusicState(int code)
+{
+    cMusicSys* monitor = this;
+    int changed = monitor->cMusicSys::SetMusicState(code);
+    if (monitor->GetSongTag() == kSONGTAG_None) {
+        if ((unsigned)(code - 10) < 2 || code == 18) {
+            if (cSSXAudio::prevLongAirFlag == true) {
+                SendMusicEvent(8);
+            }
+            mSongPlaying = 0;
+        }
+    }
+    return changed;
+}
+#endif
+
+//100%
+INCLUDE_ASM("sound/ssxMusic", cSSXAudio_PlaySong);
+#ifdef SKIP_ASM
+/**
+ * cSSXAudio's override of cMusicSys virtual slot 2: plays the song (cMusicSys_PlaySong), then refreshes the HUD.
+ *
+ * When music volume control 1 (cSSXAudio_GetCurrAppliedVolume(self, 1, 0)) is above 0 it finds the "hud" state on the game's UI state
+ * stack (cUIStateStack_findState) and calls its virtual slot 24 with (5, 0). Slot 2 of cSSXAudio_cMusicSys_vtbl.
+ *
+ * @param songName       the song (section) name, or 0 for the current song (as cMusicSys::PlaySong)
+ * @param bankIndex      the cBankManager bank for its loop overlay
+ * @param volumeControl  the volume control
+ * @param syncLoad       nonzero to load and open the streams at once
+ */
+void cSSXAudio::PlaySong(const char* songName, int bankIndex, float* volumeControl, int syncLoad)
+{
+    cMusicSys::PlaySong(songName, bankIndex, volumeControl, syncLoad);
+    if (GetCurrAppliedVolume(1, 0) > 0.0f) {
+        cGame* game = SSXApp->Game;
+        if (game != 0) {
+            cUIEngine* ui = game->UI;
+            if (ui != 0) {
+                cUIStateStack* list = &ui->mStateStack;
+                if (list != 0) {
+                    cUIState* hud = (cUIState*)list->findState(GetHashValue32("hud"));
+                    if (hud != 0) {
+                        hud->handleEvent(5, 0);
+                    }
+                }
+            }
+        }
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("sound/ssxMusic", cSSXAudio_StopRadioSong);
+#ifdef SKIP_ASM
+/**
+ * Stops the current song (cMusicSys_StopSong) when the music mode allows music (cSSXAudio_IsMusicRadioMode).
+ */
+void cSSXAudio::StopRadioSong()
+{
+    if (IsMusicRadioMode() != 0) {
+        cMusicSys::StopSong();
+    }
+}
+#endif
+
+//100% - objdiff report; single-function view differs only in a relocation name
+INCLUDE_ASM("sound/ssxMusic", cSSXAudio_SetTransportTrack);
+#ifdef SKIP_ASM
+/**
+ * Sets the music location (mTransportTrack) and, when it is the race's current location, restarts its music.
+ *
+ * The restart is cSSXAudio_RestartLocationMusic.
+ *
+ * @param id  the location id
+ */
+void cSSXAudio::SetTransportTrack(eBELocationID id)
+{
+    mTransportTrack = id;
+    void* iface = cBE::getBE()->getInterface(0);
+    if (iface != 0) {
+        if (*cBENewRaceInterface_getLocation(iface) == mTransportTrack) {
+            RestartLocationMusic();
+        }
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("sound/ssxMusic", cSSXAudio_EnterMapScreen);
+#ifdef SKIP_ASM
+extern "C" void cSSXAudio_StartLoadingLoop(cSSXAudio* self);
+
+/**
+ * Switches the audio to the map screen: pauses the sound effects and starts the loading-screen loop at state 0.
+ *
+ * Clears unk_6088 and returns when the audio is paused (mAudioPaused) or not in game. Without mScriptedDJLine it pauses
+ * the sound effects (cSSXAudio_PauseSFX) and sets unk_6088 so cSSXAudio_LeaveMapScreen resumes them. Plays menu sound 9; outside
+ * kRADIOMODE_MOUNTAIN it fades the song out over 1 s, starts the loading-screen sound (cSSXAudio_StartLoadingLoop), sets music state
+ * 0 and full volume. Called when the map screen opens.
+ */
+void cSSXAudio::EnterMapScreen()
+{
+    mPausedSFXForMapScreen = 0;
+    if (mAudioPaused != 0) return;
+    if (cAudioInterface_isInGame() == 0) return;
+    if (mScriptedDJLine == 0) {
+        PauseSFX();
+        mPausedSFXForMapScreen = 1;
+    }
+    MenuSound(keMenuSoundType_IGForward);
+    if (mRadioModeID != kRADIOMODE_MOUNTAIN) {
+        cMusicSys* mon = this;
+        mon->FadeOut(1.0f);
+        StartLoadingLoop();
+        SetMusicState(0);
+        mon->SetVolume(0x7F);
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("sound/ssxMusic", cSSXAudio_LeaveMapScreen);
+#ifdef SKIP_ASM
+extern "C" void cSSXAudio_StopLoadingLoop(cSSXAudio* self, float v);
+
+/**
+ * Leaves the map screen: resumes the sound effects paused by cSSXAudio_EnterMapScreen and stops the loading-screen loop.
+ *
+ * When unk_6088 is set it calls cSSXAudio_ResumeSFX and clears it. When the loop is playing (mLoadingLoopHandle >= 0)
+ * it stops it with a 1 s fade (cSSXAudio_StopLoadingLoop) and, with a1 set in locations 17-21 (cSSXAudio_IsAtHub), restarts the
+ * location music (cSSXAudio_StartLocationMusic(self, 0, 0, -1, 0)).
+ *
+ * @param restartMusic  nonzero to restart the location music
+ */
+void cSSXAudio::LeaveMapScreen(int restartMusic)
+{
+    if (mPausedSFXForMapScreen != 0) {
+        ResumeSFX();
+        mPausedSFXForMapScreen = 0;
+    }
+    if (mLoadingLoopHandle >= 0) {
+        StopLoadingLoop(1.0f);
+        if (restartMusic != 0 && IsAtHub() != 0) {
+            StartLocationMusic(0, 0, -1, 0);
+        }
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("sound/ssxMusic", cSSXAudio_LoadLoadingScreenBank);
+#ifdef SKIP_ASM
+/**
+ * Loads the loading-screen sound bank ("data/audio/audio.big|data\\audio\\LoadingScreen.bnk") into bank 13.
+ *
+ * Synchronous (cBankManager_BANK_SyncLoad on the cBankManager). Called by the audio system's initialisation.
+ */
+void cSSXAudio::LoadLoadingScreenBank()
+{
+    BANK_SyncLoad(13, cSSXAudio::loadingScreenBankName, 0);
+}
+#endif
+
+//100% - objdiff report; single-function view differs only in a relocation name
+INCLUDE_ASM("sound/ssxMusic", cSSXAudio_UnloadLoadingScreenBank);
+#ifdef SKIP_ASM
+/**
+ * Stops the loading-screen sound at once (cSSXAudio_StopLoadingLoop(0)) and unloads bank 13 (cBankManager_BANK_UnLoad).
+ *
+ * Called by the audio system's shutdown.
+ */
+void cSSXAudio::UnloadLoadingScreenBank()
+{
+    StopLoadingLoop(0.0f);
+    BANK_UnLoad(0);
+}
+#endif
+
+//100%
+INCLUDE_ASM("sound/ssxMusic", cSSXAudio_StartLoadingLoop);
+#ifdef SKIP_ASM
+// The inlined SFX_Begin(kind, 0): push a play-option level on the shared cBankManager's cBankMonitor and record its
+// bank / patch.
+static inline void bmPush_F768(cSSXAudio* audio, int kind)
+{
+    cBankManager& m = *(cBankSys*)audio;
+    cBankMonitor& st = m;
+    m.mInst++;
+    st.mCurrent[m.mInst] = m.mDefault;
+    m.mPosition[m.mInst] = 0;
+    st.mPosStatic[m.mInst] = 0;
+    st.mBaseVol[m.mInst] = st.mCurrent[m.mInst].vol;
+    st.mVolControl[m.mInst] = 0;
+#if RETAIL_VTABLES
+    memset((char*)&st + m.mInst * 8 + 0x40, 0, 8);
+#else
+    memset(&st.mCallback[m.mInst], 0, 8);
+#endif /* RETAIL_VTABLES */
+    st.mPtr[m.mInst] = 0;
+    st.mViewport[m.mInst] = 0;
+    st.mVanish[m.mInst] = 0;
+    st.mRadius[m.mInst] = 0;
+    st.mDelay[m.mInst].mCount = 0;
+    st.mDelay[m.mInst].mTime = 100;
+    st.mDelay[m.mInst].mFeedback = 90;
+    st.mDelay[m.mInst].mLevel = 50;
+    st.mExternalVol[m.mInst] = 0;
+    st.mTwoPlayerPan[m.mInst] = 0;
+    st.mTwoPlayerSide[m.mInst] = 0;
+    st.mMapToMaxVol[m.mInst] = 127;
+    st.mCloseOnEnd[m.mInst] = 1;
+    audio->mBank[audio->cBankSys::mInst] = kind;
+    audio->mPatch[audio->cBankSys::mInst] = 0;
+}
+
+#define BM_MIN_F768(a, b) ((a) < (b) ? (a) : (b))
+#define BM_MAX_F768(a, b) ((a) >= (b) ? (a) : (b))
+
+/**
+ * Starts the loading-screen loop: plays patch 0 of bank 13 at full volume and keeps its handle in mLoadingLoopHandle.
+ *
+ * Opens a play-option level as cBankSys_SFX_Begin2(self, 13, 0) does, sets its base volume to 127, uses music volume
+ * control 1 (cSSXAudio_GetCurrAppliedVolumePtr(1, 0)) and plays it with cBankSys_SFX_End. Called by the load screen and cSSXAudio_EnterMapScreen;
+ * cSSXAudio_StopLoadingLoop stops it.
+ *
+ */
+void cSSXAudio::StartLoadingLoop()
+{
+    bmPush_F768(this, 13);
+    cBankManager* bankManager = this;
+    cBankMonitor& st2 = *bankManager;
+    st2.mBaseVol[bankManager->mInst] = 127;
+    st2.mCurrent[bankManager->mInst].vol = BM_MAX_F768(BM_MIN_F768(st2.mBaseVol[st2.mInst], 127), 0);
+    cStreamSys* streamSys = this;
+    streamSys->mVolControl[streamSys->mInst] =
+        (float*)GetCurrAppliedVolumePtr(1, 0);
+    mLoadingLoopHandle = SFX_End();
+}
+#endif
+
+//100%
+INCLUDE_ASM("sound/ssxMusic", cSSXAudio_StopLoadingLoop);
+#ifdef SKIP_ASM
+/**
+ * Stops the loading-screen sound started by cSSXAudio_StartLoadingLoop (cBankMonitor_BANKMONITOR_StopHandle, type 1).
+ *
+ * Does nothing when mLoadingLoopHandle is negative; clears it to -1 afterwards.
+ *
+ * @param fadeTime  the fade time (0 stops at once)
+ */
+void cSSXAudio::StopLoadingLoop(float fadeTime)
+{
+    int idx = mLoadingLoopHandle;
+    if (idx >= 0) {
+        BANKMONITOR_StopHandle(idx, 1, fadeTime);
+        mLoadingLoopHandle = -1;
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("sound/ssxMusic", cSSXAudio_RestartMusicAfterMap);
+#ifdef SKIP_ASM
+/**
+ * Restarts the in-game music after the map screen: cancels pending events, stops the song and arms a new one.
+ *
+ * Only in a music mode accepted by cSSXAudio_IsMusicRadioMode. Cancels the pending music callbacks
+ * cSSXAudio_PostMusicRequest, cSSXAudio_HandleMusicChangeEvent and cSSXAudio_RetrySwitchToNextSong
+ * (cMonitor_MONITOR_DestroyAll1). When the current song's tag is a peak theme (kSONGTAG_Peak1-Peak3) or
+ * kSONGTAG_PkTrans, or no song is playing, it records event 18 (cSSXAudio_SetLastMusicState), sets mStopSpeechOnResume,
+ * stops the song, picks the next one (cSSXAudio_PickRandomSong), starts the location music
+ * (cSSXAudio_StartLocationMusic) and arms the event cSSXAudio_HandleMusicChangeEvent after 3000 ms with kind 4 and the
+ * song's mSedValue. Called by the map state.
+ */
+void cSSXAudio::RestartMusicAfterMap()
+{
+    if (IsMusicRadioMode() == 0) {
+        return;
+    }
+    static_cast<cBankMonitor*>(this)->MONITOR_DestroyAll1((tMonitorCallback)&cSSXAudio::PostMusicRequest);
+    static_cast<cBankMonitor*>(this)->MONITOR_DestroyAll1(
+            static_cast<tMonitorCallback>(&cSSXAudio::HandleMusicChangeEvent));
+    static_cast<cBankMonitor*>(this)->MONITOR_DestroyAll1((tMonitorCallback)&cSSXAudio::RetrySwitchToNextSong);
+    int st = GetSongTag();
+    if ((unsigned int)(st - kSONGTAG_Peak1) < 3 || st == kSONGTAG_PkTrans || mSongPlaying == 0) {
+        SetLastMusicState(18);
+        mStopSpeechOnResume = 1;
+        cMusicSys::StopSong();
+        PickRandomSong();
+        StartLocationMusic(0, 0, kPEAKBIT_FromLocation, 0);
+        cBankMonitor* bankMonitor = this;
+        bankMonitor->MONITOR_Create(3000, static_cast<tMonitorCallback>(&cSSXAudio::HandleMusicChangeEvent), 0, 4,
+                                    static_cast<cMusicSys*>(this)->GetCurrentSongSedValue(), 0, 0);
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("sound/ssxMusic", cSSXAudio_StopSong__FPv);
+#ifdef SKIP_ASM
+/**
+ * Stops the current song (cMusicSys::StopSong on the music system).
+ *
+ * Called when the network-configuration screen closes.
+ */
+void cSSXAudio::StopSong()
+{
+    static_cast<cMusicSys*>(this)->StopSong();
+}
+#endif
+
+//100%
+INCLUDE_ASM("sound/ssxMusic", cSSXAudio_PlayCharSelSong);
+#ifdef SKIP_ASM
+/**
+ * Plays the "charsel" song (cMusicSys slot 2, tagged kSONGTAG_CharSel) and restores the front-end music state
+ * (mFrontEndMusicMode).
+ *
+ * Uses music volume control 1 and loads synchronously. Called when the network-configuration screen closes.
+ */
+void cSSXAudio::PlayCharSelSong()
+{
+    cMusicSys* mon = this;
+    mon->PlaySong("charsel", 0xC, GetCurrAppliedVolumePtr(1, 0), 1);
+    mon->SetSongTag(kSONGTAG_CharSel);
+    SetMusicState(mFrontEndMusicMode);
+}
+#endif

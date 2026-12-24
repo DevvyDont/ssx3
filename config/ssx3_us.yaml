@@ -315,25 +315,32 @@ segments:
       - [0x184798, cpp, scripter/videngine]
       - [0x184c20, cpp, scripter/circularbuffer]
       - [0x184e60, cpp, scripter/all_in_one_scripter]
-      - [0x185ba0, cpp, scripter/all_in_one_scripter_rest]
-
-      - [0x185bb0, cpp, sound/ssxAudio]
-
-      - [0x18b1e8, cpp, sound/asyncsys]
-
-      - [0x18c588, cpp, sound/bankmanager]
-
-      - [0x190d00, cpp, sound/soundsys]
-
-      - [0x1aa350, cpp, sound/ps2soundman]
-
+      - [0x185ba0, cpp, sound/ssxAudio]
+      - [0x18adf0, cpp, sound/asyncsys]
+      - [0x18c180, cpp, sound/audiointerface]
+      - [0x18c248, cpp, sound/bankmanager]
+      - [0x18cf78, cpp, sound/ssxMusic]
+      - [0x190d00, cpp, sound/banksys]
+      - [0x191b58, cpp, sound/ssxSFX]
+      - [0x19fd90, cpp, sound/ssxSpeech]
+      - [0x1a5ba8, cpp, sound/crowdsys]
+      - [0x1a87f8, cpp, sound/fileparser]
+      - [0x1a9140, cpp, sound/midisys]
+      - [0x1a9c20, cpp, sound/ps2soundman]
+      - [0x1aa350, cpp, sound/sndplayopts]
       - [0x1aa9d8, cpp, sound/streamsys]
-
-      - [0x1add08, cpp, sound/bankmonitor]
-
+      - [0x1ac200, cpp, sound/controller]
+      - [0x1ac9e0, cpp, sound/bankmonitor]
+      - [0x1ae848, cpp, sound/monitor]
+      - [0x1aee88, cpp, sound/soundsys]
+      - [0x1aefb0, cpp, sound/pathfinderplat]
+      - [0x1b08a8, cpp, sound/speechsys]
+      - [0x1b2780, cpp, sound/musicsys]
       - [0x1b5b08, cpp, sound/icepick/worldtriggermanager]
-
-      - [0x1ba100, cpp, bx/seg_1BA100]
+      - [0x1b7aa0, cpp, sound/icepick/worldsound]
+      - [0x1b85d0, cpp, sound/icepick/worldtrigger]
+      - [0x1b93b8, cpp, sound/all_in_one_sound]
+      - [0x1bbf08, cpp, bx/seg_1BA100]
 
       - [0x1c13a8, cpp, worldpainter/worldpainterquery]
 

@@ -1,125 +1,426 @@
 #include "common.h"
-#include "sound/bankmonitor.h"
-#include "bx/memory.h"
 #include "ealib/snd.h"
+#include "sound/bankmonitor.h"
+#include "sound/bankmanager.h"
+#include "sound/streamsys.h"
+#include "main/game.h"
+#include "sound/ps2soundman.h"
+#include "sound/crowdsys.h"
+#include "sound/ssxaudio.h"
+#include "be/beintoption.h"
+#include "be/beintnewrace.h"
+#include "scripter/ssxscriptengine.h"
+#include "main/ssxapp.h"
+#include "ai/rider.h"
+#include "ai/ai.h"
+#include "ai/riderhandler.h"
+#include "object/instancenode.h"
+#include "be/beintaggression.h"
+#include "be/beintplayer.h"
+#include "replay/replay.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "ealib/dtsenc.h"
+#include "ealib/system.h"
+#include "fe/ovstate.h"
+
+#ifdef SKIP_ASM
+void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
+#endif
 
 //100%
-INCLUDE_ASM("sound/ps2soundman", cSndPlayOpts_cSndPlayOpts);
+INCLUDE_ASM("sound/ps2soundman", cPS2SoundManager_cPS2SoundManager);
 #ifdef SKIP_ASM
 /**
- * Constructs the sound play options: a stack of option sets for the next sound to play.
+ * Constructs the PS2 sound manager.
  *
- * In charge, g++ also constructs the cSoundSys virtual base (at +0x88) with @p audioMode; not in charge, it installs
- * the adjusted stack copy of the cSoundSys vtable. It allocates one array per option ("mCurrent", "mPosStatic",
- * "mBaseVol", "mVolControl", "mPtr", "mViewport", "mVanish", "mRadius", "mDelay", "mExternalVol", "mMapToMaxVol",
- * "mCloseOnEnd", "mTwoPlayerPan", "mTwoPlayerSide"). Level 0 gets the defaults (max volume 127, close on end), which
- * are copied to the current set; the depth is back at -1. mInst is a volatile member (sound/bankmonitor.h), so every
- * use reloads it.
- *
- * @param audioMode  the audio mode passed to the cSoundSys base (On Tour audioMode)
+ * Resets the state: no mSoundHeap, driver mode mModeGroup 0, mMainMemHighAddr -1, empty unused-node and free-block
+ * lists (mUnusedNodeHead / mFreeNodeHead -1) and load limits off (mMemLoadLimited 0). The nodes are set up later by
+ * Init.
  */
-cSndPlayOpts::cSndPlayOpts(int audioMode) : cSoundSys(audioMode)
+cPS2SoundManager::cPS2SoundManager()
 {
-    mInst = -1;
-    mCurrent = (SNDPLAYOPTS*)operator_new(0x60, "mCurrent", 0, 0);
-    mPosStatic = (int*)operator_new(0x10, "mPosStatic", 0, 0);
-    mBaseVol = (int*)operator_new(0x10, "mBaseVol", 0, 0);
-    mVolControl = (float**)operator_new(0x10, "mVolControl", 0, 0);
-    mPtr = (void**)operator_new(0x10, "mPtr", 0, 0);
-    mViewport = (int*)operator_new(0x10, "mViewport", 0, 0);
-    mVanish = (float*)operator_new(0x10, "mVanish", 0, 0);
-    mRadius = (float*)operator_new(0x10, "mRadius", 0, 0);
-    mDelay = (cDelayOpts*)operator_new(0x40, "mDelay", 0, 0);
-    mExternalVol = (int*)operator_new(0x10, "mExternalVol", 0, 0);
-    mMapToMaxVol = (int*)operator_new(0x10, "mMapToMaxVol", 0, 0);
-    mCloseOnEnd = (int*)operator_new(0x10, "mCloseOnEnd", 0, 0);
-    mTwoPlayerPan = (int*)operator_new(0x10, "mTwoPlayerPan", 0, 0);
-    mTwoPlayerSide = (int*)operator_new(0x10, "mTwoPlayerSide", 0, 0);
-    mInst++;
-    mCurrent[mInst] = mDefault;
-    mPosition[mInst] = 0;
-    mPosStatic[mInst] = 0;
-    mBaseVol[mInst] = mCurrent[mInst].vol;
-    mVolControl[mInst] = 0;
-    mCallback[mInst] = 0;   // a null member-function pointer: g++ 2.95 clears the 8 bytes with memset
-    mPtr[mInst] = 0;
-    mViewport[mInst] = 0;
-    mVanish[mInst] = 0;
-    mRadius[mInst] = 0;
-    mDelay[mInst].mCount = 0;
-    mDelay[mInst].mTime = 100;
-    mDelay[mInst].mFeedback = 90;
-    mDelay[mInst].mLevel = 50;
-    mExternalVol[mInst] = 0;
-    mTwoPlayerPan[mInst] = 0;
-    mTwoPlayerSide[mInst] = 0;
-    mMapToMaxVol[mInst] = kSNDMaxVol;
-    mCloseOnEnd[mInst] = 1;
-    SNDplaysetdef((struct SNDPLAYOPTS*)(&mCurrent[mInst]));
-    mDefault = mCurrent[mInst];
-    mInst--;
+    mSoundHeap = 0;
+    mModeGroup = 0;
+    mMainMemHighAddr = -1;
+    mUnusedNodeHead = -1;
+    mMemLoadLimited = 0;
+    mFreeNodeHead = -1;
 }
 #endif
 
 //100%
-INCLUDE_ASM("sound/ps2soundman", _$_12cSndPlayOpts);
+INCLUDE_ASM("sound/ps2soundman", _$_16cPS2SoundManager);
 #ifdef SKIP_ASM
 /**
- * Destroys a sound play-option set: frees its per-level option arrays, then its virtual base and memory if asked.
- *
- * g++ points the virtual base's vtable at cSndPlayOpts_cSoundSys_vtbl (not in charge: at the stack copy with the
- * this-delta of entry 1 adjusted), runs the body, then destroys the cSoundSys virtual base (bit 1 of its flags) and
- * frees the object (bit 0). The body frees (cMemMan_free) each non-null per-level array. The cMonitor destructor calls
- * it with flags 0.
+ * Destroys the PS2 sound manager, freeing its sound heap (cMemMan_free) when it has one.
  */
-cSndPlayOpts::~cSndPlayOpts()
+cPS2SoundManager::~cPS2SoundManager()
 {
-    if (mCurrent != 0) {
-        cMemMan_free(mCurrent);
+    void* soundHeap = mSoundHeap;
+    if (soundHeap != 0) {
+        cMemMan_free(soundHeap);
     }
-    if (mPosStatic != 0) {
-        cMemMan_free(mPosStatic);
-    }
-    if (mBaseVol != 0) {
-        cMemMan_free(mBaseVol);
-    }
-    if (mVolControl != 0) {
-        cMemMan_free(mVolControl);
-    }
-    if (mPtr != 0) cMemMan_free(mPtr);
-    if (mViewport != 0) cMemMan_free(mViewport);
-    if (mVanish != 0) cMemMan_free(mVanish);
-    if (mRadius != 0) cMemMan_free(mRadius);
-    if (mDelay != 0) cMemMan_free(mDelay);
-    if (mExternalVol != 0) cMemMan_free(mExternalVol);
-    if (mMapToMaxVol != 0) cMemMan_free(mMapToMaxVol);
-    if (mCloseOnEnd != 0) cMemMan_free(mCloseOnEnd);
-    if (mTwoPlayerPan != 0) cMemMan_free(mTwoPlayerPan);
-    if (mTwoPlayerSide != 0) cMemMan_free(mTwoPlayerSide);
 }
 #endif
 
 //100%
-INCLUDE_ASM("sound/ps2soundman", cSndPlayOpts_OPTS_Radius);
+INCLUDE_ASM("sound/ps2soundman", cPS2SoundManager_Init);
 #ifdef SKIP_ASM
+// PORT: operator_new__FUi really takes (size, tag, flags, d), like cMemMan_alloc.
+extern "C" int SNDSYS_getLargestUnusedMem(int* out);
+
 /**
- * Sets the current play-option level's two 3D distances; a negative second one copies the first.
+ * Initialises the PS2 sound manager: allocates its sound heap and resets the sound-memory node list.
  *
- * Stores @p dist at +0x6C[level] and @p vanish, or @p dist when @p vanish is negative, at +0x68[level]; the level is
- * the current one (+0x1C). The audio code passes 100 for the rider loops, 30 for landings, 300 and about 30 elsewhere,
- * always with -1 for @p vanish.
+ * Allocates mSoundHeap (0x32000 bytes, tag "mSoundHeap"), calls System_VectorToReal5, applies @p mode with the virtual
+ * SetMode, registers the heap with SNDSYSI_init (flags 0x80303), then links the 32 sound-memory nodes into a free
+ * list (each with no address range and size 0; free head 31, +0x318 = -1) and records the main-memory high address from
+ * SNDSYS_getLargestUnusedMem in mMainMemHighAddr.
  *
- * @param dist  the first distance (+0x6C)
- * @param vanish  the second distance (+0x68); negative to use @p dist
+ * @param mode  the sound mode (On Tour eSOUNDDEF_MODE mode)
  */
-void cSndPlayOpts::OPTS_Radius(float dist, float vanish)
+void cPS2SoundManager::Init(int mode)
 {
-    mRadius[(int)mInst] = dist;
-    if (vanish < 0.0f) {
-        mVanish[(int)mInst] = dist;
-        return;
+    mSoundHeap = operator_new(0x32000, "mSoundHeap", 0, 0);
+    System_VectorToReal5();
+    SetMode(mode);
+    SNDSYSI_init(mSoundHeap, 0x32000, 0x80303);
+    mUnusedNodeHead = 31;
+    mFreeNodeHead = -1;
+    for (int i = 31; i >= 0; i--) {
+        mNodes[i].index = i;
+        mNodes[i].lowAddr = -1;
+        mNodes[i].highAddr = -1;
+        mNodes[i].size = 0;
+        mNodes[i].state = 0;
+        mNodes[i].next = i - 1;
     }
-    mVanish[(int)mInst] = vanish;
+    mMemLoadLimited = 0;
+    int blockAddr = 0;
+    int blockSize = SNDSYS_getLargestUnusedMem(&blockAddr);
+    mMainMemHighAddr = blockAddr + blockSize;
 }
 #endif
 
+//100%
+INCLUDE_ASM("sound/ps2soundman", cPS2SoundManager_SetMode);
+#ifdef SKIP_ASM
+/**
+ * Switches the sound driver configuration for an audio mode.
+ *
+ * Fills a driver configuration (SNDSYS_getopts defaults, then rates 36000/24000 and fixed levels) with per-mode voice
+ * and buffer counts: mode 3 (calls DTSENC_install, records mModeGroup = 2), mode 2 and modes 0/1 (record mModeGroup =
+ * 1), and applies it with SNDSYS_setopts; any other mode applies the defaults. Likely bug: the early return tests the
+ * other group's value (mode 3 returns 1 when mModeGroup is 1, modes 0-2 when it is 2), so re-applying the current
+ * setting goes through and switching between the two groups never does.
+ *
+ * @param mode  the audio mode (On Tour eSOUNDDEF_MODE mode)
+ * @return 1 when the call was refused, 2 when the configuration was applied (On Tour eSOUNDMANAGER_SETMODE)
+ */
+int cPS2SoundManager::SetMode(int mode)
+{
+    SNDSYSOPTS cfg;
+    SNDSYS_getopts((struct SNDSYSOPTS*)(&cfg));
+    cfg.set.outputrate = 36000;
+    cfg.set.outputrateiopcpu = 24000;
+    cfg.set.loadiopmodules = 0;
+    cfg.set.resamplequality = 50;
+    cfg.set.iopcpuresamplequality = 50;
+    cfg.set.maxbanks = 20;
+    switch (mode) {
+    case 3:
+        if (mModeGroup == 1) return 1;
+        cfg.set.voicesmaincpu = 0x10;
+        cfg.set.voicesiopcpu = 8;
+        cfg.set.voicesspu = 0x18;
+        cfg.set.outputchannels = 4;
+        cfg.set.numrendermodes = 3;
+        cfg.set.rendermode[0] = 40;
+        cfg.set.rendermode[1] = 288;
+        cfg.set.rendermode[2] = 36;
+        cfg.set.outputspdifmode = 2;
+        DTSENC_install();
+        mModeGroup = 2;
+        break;
+    case 2:
+        if (mModeGroup == 2) return 1;
+        cfg.set.voicesmaincpu = 0x10;
+        cfg.set.voicesiopcpu = 8;
+        cfg.set.voicesspu = 0x30;
+        cfg.set.outputspdifmode = 1;
+        cfg.set.outputchannels = 2;
+        cfg.set.numrendermodes = 6;
+        cfg.set.rendermode[0] = 72;
+        cfg.set.rendermode[1] = 320;
+        cfg.set.rendermode[2] = 68;
+        cfg.set.rendermode[3] = 40;
+        cfg.set.rendermode[4] = 288;
+        cfg.set.rendermode[5] = 36;
+        mModeGroup = 1;
+        break;
+    case 0:
+    case 1:
+        if (mModeGroup == 2) return 1;
+        cfg.set.voicesmaincpu = 0x10;
+        cfg.set.voicesiopcpu = 8;
+        cfg.set.voicesspu = 0x30;
+        cfg.set.outputspdifmode = 1;
+        cfg.set.outputchannels = 2;
+        cfg.set.numrendermodes = 3;
+        cfg.set.rendermode[0] = 40;
+        cfg.set.rendermode[1] = 288;
+        cfg.set.rendermode[2] = 36;
+        mModeGroup = 1;
+        break;
+    }
+    SNDSYS_setopts((struct SNDSYSOPTS*)(&cfg));
+    return 2;
+}
+#endif
+
+//100%
+INCLUDE_ASM("sound/ps2soundman", cPS2SoundManager_Shutdown);
+#ifdef SKIP_ASM
+/**
+ * Shuts the PS2 sound manager down and releases its sound heap.
+ *
+ * Clears the sound-memory load limits (SNDSYS_setMemLimits(-1, -1)), restores the sound library (SNDSYS_restore), frees
+ * mSoundHeap if set and zeroes it.
+ */
+void cPS2SoundManager::Shutdown()
+{
+    void* soundHeap;
+    SNDSYS_setMemLimits(-1, -1);
+    SNDSYS_restore();
+    soundHeap = mSoundHeap;
+    if (soundHeap != 0) {
+        cMemMan_free(soundHeap);
+    }
+    mSoundHeap = 0;
+}
+#endif
+
+//100% - objdiff report; single-function view differs only in a relocation name
+INCLUDE_ASM("sound/ps2soundman", cSoundManager_Construct);
+#ifdef SKIP_ASM
+/**
+ * Creates the platform sound manager: a cPS2SoundManager in 800 bytes tagged "PS2SoundManager".
+ *
+ * cSoundSys_cSoundSys calls it.
+ *
+ * @return the new cPS2SoundManager
+ */
+cSoundManager* cSoundManager::Construct()
+{
+    return new ("PS2SoundManager", 0, 0) cPS2SoundManager;
+}
+#endif
+
+//100%
+INCLUDE_ASM("sound/ps2soundman", cPS2SoundManager_AllocSoundMem);
+#ifdef SKIP_ASM
+// The unit defines cPS2SoundManager_TakeUnusedNode with its own entry/pool view types; bind this unit's struct view.
+
+/**
+ * Allocates a block of sound memory and returns its handle.
+ *
+ * First walks the free-block list (mFreeNodeHead, sorted by address): a block of exactly @p size is marked used and
+ * unlinked, a bigger one is split (a new node from cPS2SoundManager_TakeUnusedNode takes its top @p size bytes). Otherwise carves the
+ * block off the top of main sound memory: fails with -1 when SNDSYS_getLargestUnusedMem reports less free memory than @p size, with
+ * -2 while load limits are on (mMemLoadLimited), else lowers mMainMemHighAddr by @p size and tells the driver
+ * (SNDSYS_setMemLimits). No check that cPS2SoundManager_TakeUnusedNode found a node. Likely bug: an exact fit at the head of the free list is
+ * never unlinked (mFreeNodeHead keeps pointing at the now-used node, whose next is cleared), so the rest of the free
+ * list is lost and the next request of that size gets the same block again.
+ *
+ * @param size  bytes wanted
+ * @return the node index (the memory handle), -1 when out of memory, -2 while load limits are set
+ */
+int cPS2SoundManager::AllocSoundMem(int size)
+{
+    int i = mFreeNodeHead;
+    if (i >= 0) {
+        tPS2SoundMemNode* prev = 0;
+        tPS2SoundMemNode* ps2SoundMemNode = &((&mNodes[0]))[i];
+        for (;;) {
+            if (ps2SoundMemNode->size == size) {
+                ps2SoundMemNode->state = 2;
+                if (prev) {
+                    prev->next = ps2SoundMemNode->next;
+                }
+                ps2SoundMemNode->next = -1;
+                return ps2SoundMemNode->index;
+            }
+            if (size < ps2SoundMemNode->size) {
+                tPS2SoundMemNode* n = TakeUnusedNode();
+                int top = ps2SoundMemNode->highAddr;
+                n->state = 2;
+                n->next = -1;
+                n->highAddr = top;
+                n->lowAddr = top - size;
+                n->size = size;
+                ps2SoundMemNode->highAddr = top - size;
+                ps2SoundMemNode->size -= size;
+                return n->index;
+            }
+            if (ps2SoundMemNode->next < 0) break;
+            prev = ps2SoundMemNode;
+            ps2SoundMemNode = &((&mNodes[0]))[ps2SoundMemNode->next];
+        }
+    }
+    int avail = 0;
+    if (SNDSYS_getLargestUnusedMem(&avail) < size) {
+        return -1;
+    }
+    if (mMemLoadLimited != 0) {
+        return -2;
+    }
+    tPS2SoundMemNode* n = TakeUnusedNode();
+    int top = mMainMemHighAddr;
+    n->state = 2;
+    n->lowAddr = top - size;
+    n->next = -1;
+    n->highAddr = top;
+    n->size = size;
+    SNDSYS_setMemLimits(-1, mMainMemHighAddr -= size);
+    return n->index;
+}
+#endif
+
+//100%
+INCLUDE_ASM("sound/ps2soundman", cPS2SoundManager_DeallocSoundMem);
+#ifdef SKIP_ASM
+// From peak3project's fork (github.com/peak3project/ssx3).
+/**
+ * Frees a block of sound memory allocated by cPS2SoundManager_AllocSoundMem (cPS2SoundManager_AllocSoundMem).
+ *
+ * Marks node @p memHandle free. A block at mMainMemHighAddr goes back to main memory (cPS2SoundManager_FreeTopBlock), followed by every
+ * free block that now sits at the new top; any other block is inserted into the free-block list (mFreeNodeHead) in
+ * address order.
+ *
+ * @param memHandle  the memory handle (node index) AllocSoundMem returned (On Tour memHandle)
+ */
+void cPS2SoundManager::DeallocSoundMem(int memHandle)
+{
+    tPS2SoundMemNode* n = &((&mNodes[0]))[memHandle];
+    n->state = 1;
+    if (n->lowAddr == mMainMemHighAddr) {
+        FreeTopBlock(n);
+        while (mFreeNodeHead >= 0) {
+            tPS2SoundMemNode* ps2SoundMemNode = &((&mNodes[0]))[mFreeNodeHead];
+            if (ps2SoundMemNode->lowAddr != mMainMemHighAddr) return;
+            mFreeNodeHead = ps2SoundMemNode->next;
+            FreeTopBlock(ps2SoundMemNode);
+        }
+    } else if (mFreeNodeHead < 0) {
+        n->next = mFreeNodeHead;
+        mFreeNodeHead = n->index;
+    } else {
+        tPS2SoundMemNode* prev = 0;
+        tPS2SoundMemNode* freeNode = &((&mNodes[0]))[mFreeNodeHead];
+        for (;;) {
+            if (n->lowAddr < freeNode->lowAddr) {
+                if (prev) {
+                    n->next = prev->next;
+                    prev->next = n->index;
+                } else {
+                    n->next = mFreeNodeHead;
+                    mFreeNodeHead = n->index;
+                }
+                return;
+            }
+            if (freeNode->next < 0) {
+                freeNode->next = n->index;
+                n->next = -1;
+                return;
+            }
+            prev = freeNode;
+            freeNode = &((&mNodes[0]))[freeNode->next];
+        }
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("sound/ps2soundman", cPS2SoundManager_SetSoundMemLoadLimits);
+#ifdef SKIP_ASM
+/**
+ * Restricts sound-memory loading to one memory node's address range.
+ *
+ * Sets +0x31C to 1 and calls SNDSYS_setMemLimits with the node's lowAddr and highAddr.
+ *
+ * @param memHandle  index of the sound-memory node
+ */
+void cPS2SoundManager::SetSoundMemLoadLimits(int memHandle)
+{
+    mMemLoadLimited = 1;
+    tPS2SoundMemNode* ps2SoundMemNode = &((&mNodes[0]))[memHandle];
+    SNDSYS_setMemLimits(ps2SoundMemNode->lowAddr, ps2SoundMemNode->highAddr);
+}
+#endif
+
+//100%
+INCLUDE_ASM("sound/ps2soundman", cPS2SoundManager_RestoreSoundMemLoadLimits);
+#ifdef SKIP_ASM
+/**
+ * Lifts the sound-memory load limit set by cPS2SoundManager_SetSoundMemLoadLimits.
+ *
+ * Calls SNDSYS_setMemLimits(-1, mMainMemHighAddr) and clears +0x31C.
+ */
+void cPS2SoundManager::RestoreSoundMemLoadLimits()
+{
+    SNDSYS_setMemLimits(-1, mMainMemHighAddr);
+    mMemLoadLimited = 0;
+}
+#endif
+
+//100%
+INCLUDE_ASM("sound/ps2soundman", cPS2SoundManager_TakeUnusedNode);
+#ifdef SKIP_ASM
+/**
+ * Takes a node from the PS2 sound manager's chain of unused memory nodes (mUnusedNodeHead), or returns 0 when none is
+ * left.
+ *
+ * The node is unlinked (next = -1). cPS2SoundManager_AllocSoundMem uses it.
+ *
+ * @return the node (tPS2SoundMemNode), or 0
+ */
+tPS2SoundMemNode* cPS2SoundManager::TakeUnusedNode()
+{
+    int i = mUnusedNodeHead;
+    if (i < 0) {
+        return 0;
+    }
+    tPS2SoundMemNode* ps2SoundMemNode = &((&mNodes[0]))[i];
+    mUnusedNodeHead = ps2SoundMemNode->next;
+    ps2SoundMemNode->next = -1;
+    return ps2SoundMemNode;
+}
+#endif
+
+//100%
+INCLUDE_ASM("sound/ps2soundman", cPS2SoundManager_FreeTopBlock);
+#ifdef SKIP_ASM
+/**
+ * Returns the block at the top of main sound memory to the pool and puts its node back on the unused chain.
+ *
+ * mMainMemHighAddr becomes the node's highAddr; the node's lowAddr / highAddr become -1, size and state 0 (unused), and
+ * it is pushed on mUnusedNodeHead. Unless load limits are set (mMemLoadLimited), SNDSYS_setMemLimits(-1, mMainMemHighAddr)
+ * applies the new limit. cPS2SoundManager_DeallocSoundMem calls it.
+ *
+ * @param memNode  the memory node
+ */
+void cPS2SoundManager::FreeTopBlock(tPS2SoundMemNode* memNode)
+{
+    mMainMemHighAddr = memNode->highAddr;
+    memNode->lowAddr = -1;
+    memNode->highAddr = -1;
+    memNode->size = 0;
+    memNode->state = 0;
+    memNode->next = mUnusedNodeHead;
+    mUnusedNodeHead = memNode->index;
+    if (mMemLoadLimited == 0) {
+        SNDSYS_setMemLimits(-1, mMainMemHighAddr);
+    }
+}
+#endif

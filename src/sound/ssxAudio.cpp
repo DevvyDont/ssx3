@@ -1,10 +1,18 @@
+#include "common.h"
+#include "scripter/scriptobjgs.h"
+#include "scripter/scriptentitycam.h"
+#include "scripter/scriptobjevent.h"
+#include "scripter/scriptobjtransition.h"
+#include "scripter/videngine.h"
+#include "scripter/scriptobjcammgr.h"
+#include "scripter/bxscriptengine.h"
+#include "scripter/scriptobjcamera.h"
+#include "scripter/ssxscriptengine.h"
 #include "vtable.h"
 #include "pc_hook.h"
-#include "common.h"
 #include "minmax.h"
 #include "eefpu.h"
 #include "vu0.h"
-#include "be/beinterface.h"
 #include "main/gamemode.h"
 #include "world/world.h"
 #include "sound/streamsys.h"
@@ -13,7 +21,6 @@
 #include "bx/appman.h"
 #include "sound/icepick/worldtriggermanager.h"
 #include "sound/asyncsys.h"
-#include "ealib/hlafile.h"
 #include "sound/bankmonitor.h"
 #include "worldpainter/worldpainterman.h"
 #include "worldpainter/worldpainterquery.h"
@@ -36,7 +43,6 @@
 #include "bx/cubicspline.h"
 #include "bx/memnew.h"
 #include "bx/memory.h"
-#include "ealib/filesys.h"
 #include "ealib/snd.h"
 #include "ealib/spch.h"
 #include "fe/ovstate.h"
@@ -45,10 +51,22 @@
 #include "render/lightman.h"
 #include "sound/audiointerface.h"
 #include "sound/musicsys.h"
-#if !RETAIL_VTABLES
-// Host build: the game's tagged operator new (cMemMan_alloc) for SSXAUDIO_Init's new-expression; the PS2 build calls
-// the constructor by its C name.
-#endif /* !RETAIL_VTABLES */
+
+//100%
+INCLUDE_ASM("sound/ssxAudio", StreamToDuckVolumeControl);
+#ifdef SKIP_ASM
+/**
+ * Returns the volume-duck mask for a duck stream: 371 (0x173) for stream 0, otherwise 0.
+ *
+ * cSSXAudio_DuckToStream passes the result as the mask argument of cSSXAudio_DuckVolume.
+ *
+ * @param duckStream  the duck stream number
+ * @return 0x173 for stream 0, else 0
+ */
+extern "C" int StreamToDuckVolumeControl(int duckStream) {
+    return (duckStream != 0) ? 0 : 371;
+}
+#endif
 
 //100%
 INCLUDE_ASM("sound/ssxAudio", SSXAUDIO_Init);
@@ -3457,161 +3475,3 @@ int cSSXAudio::PlayIntroMovieWithDJ()
     return old;
 }
 #endif
-
-//100%
-INCLUDE_ASM("sound/ssxAudio", cAsyncSys_DoCancel);
-#ifdef SKIP_ASM
-/**
- * Cancels the current asynchronous bank load, optionally the whole queue, then starts the next one.
- *
- * Pops the front entries of the four request queues (user handle, slot, kind, flags). While a load is busy, kinds 0..2
- * cancel and release the async file and report the end through the object's vtable slot 5 (state 1 when the cancel
- * succeeded, else 2, with the slot's file name), clearing the busy flag. With @p flush set the queues are emptied.
- * Finally cAsyncSys_ASYNCSYS_StartLoad. cAsyncSys_ASYNCSYS_Cancel, cAsyncSys_ASYNCSYS_CancelCurrent,
- * cAsyncSys_ASYNCSYS_CancelAll, cAsyncSys_ASYNCSYS_DeInit, cAsyncSys_ASYNCSYS_Update and cSSXAudio_InGamePurge call it.
- *
- * @param flush  nonzero to cancel every queued request too
- */
-void cAsyncSys::DoCancel(bool flush)
-{
-    cAsyncSys* asyncSys = this;
-    int id = -1;
-    {
-        cCircBuffer* queue = &asyncSys->mUserHandle;
-        if (asyncSys->mUserHandle.Head != asyncSys->mUserHandle.Tail) {
-            int frontValue = queue->Array[queue->Tail];
-            if (++asyncSys->mUserHandle.Tail >= asyncSys->mUserHandle.ArraySize)
-                asyncSys->mUserHandle.Tail = 0;
-            id = frontValue;
-        }
-    }
-    int slot;
-    {
-        cCircBuffer* queue = &asyncSys->mFilenameIndex;
-        if (asyncSys->mFilenameIndex.Head == asyncSys->mFilenameIndex.Tail) {
-            slot = -1;
-        } else {
-            int frontValue = queue->Array[queue->Tail];
-            if (++asyncSys->mFilenameIndex.Tail >= asyncSys->mFilenameIndex.ArraySize)
-                asyncSys->mFilenameIndex.Tail = 0;
-            slot = frontValue;
-        }
-    }
-    int kind;
-    {
-        cCircBuffer* queue = &asyncSys->mMemType;
-        if (asyncSys->mMemType.Head == asyncSys->mMemType.Tail) {
-            kind = -1;
-        } else {
-            int frontValue = queue->Array[queue->Tail];
-            if (++asyncSys->mMemType.Tail >= asyncSys->mMemType.ArraySize)
-                asyncSys->mMemType.Tail = 0;
-            kind = frontValue;
-        }
-    }
-    {
-        cCircBuffer* queue = &asyncSys->mMainMemFlags;
-        if (asyncSys->mMainMemFlags.Head != asyncSys->mMainMemFlags.Tail) {
-            int frontValue = queue->Array[queue->Tail];
-            if (++asyncSys->mMainMemFlags.Tail >= asyncSys->mMainMemFlags.ArraySize)
-                asyncSys->mMainMemFlags.Tail = 0;
-        }
-    }
-    if (asyncSys->mBusy) {
-        switch (kind) {
-        case keSoundMemLocation_Dynamic:
-        case keSoundMemLocation_Sound: {
-            int cancelResult = ASYNCFILE_cancel(asyncSys->mHandle);
-            ASYNCFILE_release(asyncSys->mHandle, 0, 0);
-            asyncSys->ASYNCSYS_OnEndAsyncLoad(id, -1,
-                                              cancelResult == kASYNCFILE_Ok ? keAsyncSysEndState_Cancelled
-                                                                            : keAsyncSysEndState_Error,
-                                              asyncSys->mFilename[slot], 0, 0);
-            asyncSys->mBusy = 0;
-            break;
-        }
-        case keSoundMemLocation_Main: {
-            int cancelResult = ASYNCFILE_cancel(asyncSys->mHandle);
-            ASYNCFILE_release(asyncSys->mHandle, 0, 0);
-            asyncSys->ASYNCSYS_OnEndAsyncLoad(id, -1,
-                                              cancelResult == kASYNCFILE_Ok ? keAsyncSysEndState_Cancelled
-                                                                            : keAsyncSysEndState_Error,
-                                              asyncSys->mFilename[slot], 0, 0);
-            asyncSys->mBusy = 0;
-            break;
-        }
-        }
-    }
-    if (flush) {
-        asyncSys->mUserHandle.Tail = asyncSys->mUserHandle.Head;
-        asyncSys->mFilenameIndex.Tail = asyncSys->mFilenameIndex.Head;
-        asyncSys->mMemType.Tail = asyncSys->mMemType.Head;
-        asyncSys->mMainMemFlags.Tail = asyncSys->mMainMemFlags.Head;
-    }
-    ASYNCSYS_StartLoad();
-}
-#endif
-
-//100%
-INCLUDE_ASM("sound/ssxAudio", cAsyncSys_cAsyncSys);
-#ifdef SKIP_ASM
-/**
- * Constructs the asynchronous sound-bank loader.
- *
- * Creates four circular FIFOs of 6 entries (each a 0x18-byte "CircFIFOBuff" buffer, with zeroed read/write
- * indices), clears the other counters and stores itself in gpAsyncSys.
- */
-cAsyncSys::cAsyncSys()
-{
-    mUserHandle.ArraySize = 6;
-    mBusy = 0;
-    mFileIndex = 0;
-    mUserHandle.Head = 0;
-    mUserHandle.Tail = 0;
-    mUserHandle.Array = (int*)operator_new(0x18, "CircFIFOBuff", 0, 0);
-    mFilenameIndex.ArraySize = 6;
-    mFilenameIndex.Head = 0;
-    mFilenameIndex.Tail = 0;
-    mFilenameIndex.Array = (int*)operator_new(0x18, "CircFIFOBuff", 0, 0);
-    mMemType.ArraySize = 6;
-    mMemType.Head = 0;
-    mMemType.Tail = 0;
-    mMemType.Array = (int*)operator_new(0x18, "CircFIFOBuff", 0, 0);
-    mMainMemFlags.ArraySize = 6;
-    mMainMemFlags.Head = 0;
-    mMainMemFlags.Tail = 0;
-    mMainMemFlags.Array = (int*)operator_new(0x18, "CircFIFOBuff", 0, 0);
-    mpBuffer = 0;
-    mBufferSize = 0;
-    gpAsyncSys = this;
-}
-#endif
-
-//100%
-INCLUDE_ASM("sound/ssxAudio", _$_9cAsyncSys);
-#ifdef SKIP_ASM
-/**
- * Destroys the asynchronous sound-bank loader.
- *
- * Calls ASYNCSYS_DeInit, clears the singleton gpAsyncSys and frees the FIFO buffers at +0x1C0, +0x1B0, +0x1A0 and
- * +0x190 (the delete when bit 0 of the in-charge flags is set is g++'s).
- */
-cAsyncSys::~cAsyncSys()
-{
-    ASYNCSYS_DeInit();
-    gpAsyncSys = 0;
-    if (mMainMemFlags.Array != 0) {
-        cMemMan_free(mMainMemFlags.Array);
-    }
-    if (mMemType.Array != 0) {
-        cMemMan_free(mMemType.Array);
-    }
-    if (mFilenameIndex.Array != 0) {
-        cMemMan_free(mFilenameIndex.Array);
-    }
-    if (mUserHandle.Array != 0) {
-        cMemMan_free(mUserHandle.Array);
-    }
-}
-#endif
-

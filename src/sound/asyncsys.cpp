@@ -1,20 +1,190 @@
-#include "vtable.h"
 #include "common.h"
-#include "main/gameviewman.h"
-#include "sound/bankmanager.h"
-#include "sound/soundsys.h"
-#include "sound/ps2soundman.h"
+#include "sound/streamsys.h"
+#include "bx/appman.h"
 #include "sound/asyncsys.h"
 #include "ealib/hlafile.h"
+#include "worldpainter/worldpainterquery.h"
+#include "ai/rider.h"
+#include "be/beintnewrace.h"
 #include "sound/ssxaudio.h"
 #include "main/game.h"
 #include "main/ssxapp.h"
+#include "ai/ai.h"
+#include "ai/player.h"
+#include "camera/camera.h"
+#include "be/beintplayer.h"
+#include "be/beintstat.h"
+#include "bx/memnew.h"
 #include "bx/memory.h"
 #include "ealib/filesys.h"
-#include "ealib/mem.h"
 #include "ealib/snd.h"
-#include "ealib/timer.h"
 #include "fe/ovstate.h"
+#include "render/lightman.h"
+#include "sound/ps2soundman.h"
+#include "ealib/mem.h"
+#include "ealib/timer.h"
+
+#ifdef SKIP_ASM
+struct cAsyncSys;
+extern "C" void cAsyncSys_DoCancel(cAsyncSys*, bool);
+#endif
+
+//100%
+INCLUDE_ASM("sound/asyncsys", cAsyncSys_DoCancel);
+#ifdef SKIP_ASM
+/**
+ * Cancels the current asynchronous bank load, optionally the whole queue, then starts the next one.
+ *
+ * Pops the front entries of the four request queues (user handle, slot, kind, flags). While a load is busy, kinds 0..2
+ * cancel and release the async file and report the end through the object's vtable slot 5 (state 1 when the cancel
+ * succeeded, else 2, with the slot's file name), clearing the busy flag. With @p flush set the queues are emptied.
+ * Finally cAsyncSys_ASYNCSYS_StartLoad. cAsyncSys_ASYNCSYS_Cancel, cAsyncSys_ASYNCSYS_CancelCurrent,
+ * cAsyncSys_ASYNCSYS_CancelAll, cAsyncSys_ASYNCSYS_DeInit, cAsyncSys_ASYNCSYS_Update and cSSXAudio_InGamePurge call it.
+ *
+ * @param flush  nonzero to cancel every queued request too
+ */
+void cAsyncSys::DoCancel(bool flush)
+{
+    cAsyncSys* asyncSys = this;
+    int id = -1;
+    {
+        cCircBuffer* queue = &asyncSys->mUserHandle;
+        if (asyncSys->mUserHandle.Head != asyncSys->mUserHandle.Tail) {
+            int frontValue = queue->Array[queue->Tail];
+            if (++asyncSys->mUserHandle.Tail >= asyncSys->mUserHandle.ArraySize)
+                asyncSys->mUserHandle.Tail = 0;
+            id = frontValue;
+        }
+    }
+    int slot;
+    {
+        cCircBuffer* queue = &asyncSys->mFilenameIndex;
+        if (asyncSys->mFilenameIndex.Head == asyncSys->mFilenameIndex.Tail) {
+            slot = -1;
+        } else {
+            int frontValue = queue->Array[queue->Tail];
+            if (++asyncSys->mFilenameIndex.Tail >= asyncSys->mFilenameIndex.ArraySize)
+                asyncSys->mFilenameIndex.Tail = 0;
+            slot = frontValue;
+        }
+    }
+    int kind;
+    {
+        cCircBuffer* queue = &asyncSys->mMemType;
+        if (asyncSys->mMemType.Head == asyncSys->mMemType.Tail) {
+            kind = -1;
+        } else {
+            int frontValue = queue->Array[queue->Tail];
+            if (++asyncSys->mMemType.Tail >= asyncSys->mMemType.ArraySize)
+                asyncSys->mMemType.Tail = 0;
+            kind = frontValue;
+        }
+    }
+    {
+        cCircBuffer* queue = &asyncSys->mMainMemFlags;
+        if (asyncSys->mMainMemFlags.Head != asyncSys->mMainMemFlags.Tail) {
+            int frontValue = queue->Array[queue->Tail];
+            if (++asyncSys->mMainMemFlags.Tail >= asyncSys->mMainMemFlags.ArraySize)
+                asyncSys->mMainMemFlags.Tail = 0;
+        }
+    }
+    if (asyncSys->mBusy) {
+        switch (kind) {
+        case keSoundMemLocation_Dynamic:
+        case keSoundMemLocation_Sound: {
+            int cancelResult = ASYNCFILE_cancel(asyncSys->mHandle);
+            ASYNCFILE_release(asyncSys->mHandle, 0, 0);
+            asyncSys->ASYNCSYS_OnEndAsyncLoad(id, -1,
+                                              cancelResult == kASYNCFILE_Ok ? keAsyncSysEndState_Cancelled
+                                                                            : keAsyncSysEndState_Error,
+                                              asyncSys->mFilename[slot], 0, 0);
+            asyncSys->mBusy = 0;
+            break;
+        }
+        case keSoundMemLocation_Main: {
+            int cancelResult = ASYNCFILE_cancel(asyncSys->mHandle);
+            ASYNCFILE_release(asyncSys->mHandle, 0, 0);
+            asyncSys->ASYNCSYS_OnEndAsyncLoad(id, -1,
+                                              cancelResult == kASYNCFILE_Ok ? keAsyncSysEndState_Cancelled
+                                                                            : keAsyncSysEndState_Error,
+                                              asyncSys->mFilename[slot], 0, 0);
+            asyncSys->mBusy = 0;
+            break;
+        }
+        }
+    }
+    if (flush) {
+        asyncSys->mUserHandle.Tail = asyncSys->mUserHandle.Head;
+        asyncSys->mFilenameIndex.Tail = asyncSys->mFilenameIndex.Head;
+        asyncSys->mMemType.Tail = asyncSys->mMemType.Head;
+        asyncSys->mMainMemFlags.Tail = asyncSys->mMainMemFlags.Head;
+    }
+    ASYNCSYS_StartLoad();
+}
+#endif
+
+//100%
+INCLUDE_ASM("sound/asyncsys", cAsyncSys_cAsyncSys);
+#ifdef SKIP_ASM
+/**
+ * Constructs the asynchronous sound-bank loader.
+ *
+ * Creates four circular FIFOs of 6 entries (each a 0x18-byte "CircFIFOBuff" buffer, with zeroed read/write
+ * indices), clears the other counters and stores itself in gpAsyncSys.
+ */
+cAsyncSys::cAsyncSys()
+{
+    mUserHandle.ArraySize = 6;
+    mBusy = 0;
+    mFileIndex = 0;
+    mUserHandle.Head = 0;
+    mUserHandle.Tail = 0;
+    mUserHandle.Array = (int*)operator_new(0x18, "CircFIFOBuff", 0, 0);
+    mFilenameIndex.ArraySize = 6;
+    mFilenameIndex.Head = 0;
+    mFilenameIndex.Tail = 0;
+    mFilenameIndex.Array = (int*)operator_new(0x18, "CircFIFOBuff", 0, 0);
+    mMemType.ArraySize = 6;
+    mMemType.Head = 0;
+    mMemType.Tail = 0;
+    mMemType.Array = (int*)operator_new(0x18, "CircFIFOBuff", 0, 0);
+    mMainMemFlags.ArraySize = 6;
+    mMainMemFlags.Head = 0;
+    mMainMemFlags.Tail = 0;
+    mMainMemFlags.Array = (int*)operator_new(0x18, "CircFIFOBuff", 0, 0);
+    mpBuffer = 0;
+    mBufferSize = 0;
+    gpAsyncSys = this;
+}
+#endif
+
+//100%
+INCLUDE_ASM("sound/asyncsys", _$_9cAsyncSys);
+#ifdef SKIP_ASM
+/**
+ * Destroys the asynchronous sound-bank loader.
+ *
+ * Calls ASYNCSYS_DeInit, clears the singleton gpAsyncSys and frees the FIFO buffers at +0x1C0, +0x1B0, +0x1A0 and
+ * +0x190 (the delete when bit 0 of the in-charge flags is set is g++'s).
+ */
+cAsyncSys::~cAsyncSys()
+{
+    ASYNCSYS_DeInit();
+    gpAsyncSys = 0;
+    if (mMainMemFlags.Array != 0) {
+        cMemMan_free(mMainMemFlags.Array);
+    }
+    if (mMemType.Array != 0) {
+        cMemMan_free(mMemType.Array);
+    }
+    if (mFilenameIndex.Array != 0) {
+        cMemMan_free(mFilenameIndex.Array);
+    }
+    if (mUserHandle.Array != 0) {
+        cMemMan_free(mUserHandle.Array);
+    }
+}
+#endif
 
 //100%
 INCLUDE_ASM("sound/asyncsys", cAsyncSys_ASYNCSYS_Init__FP9cAsyncSysUi);
@@ -520,374 +690,3 @@ void cAsyncSys::ASYNCSYS_OnCurAsyncMainMemAlloc(int size)
     ASYNCSYS_OnAsyncMainMemAlloc(mUserHandle.Peek(), size, mMainMemFlags.Peek());
 }
 #endif
-
-//100%
-INCLUDE_ASM("sound/asyncsys", cAudioInterface_bxAudio);
-#ifdef SKIP_ASM
-/**
- * Returns the game's audio object.
- *
- * @return gSSXAudio (On Tour cSSXAudio*)
- */
-extern "C" cSSXAudio* cAudioInterface_bxAudio()
-{
-    return (cSSXAudio*)gSSXAudio;
-}
-#endif
-
-//100%
-INCLUDE_ASM("sound/asyncsys", cAudioInterface_isInFE);
-#ifdef SKIP_ASM
-/**
- * Tells whether the front end is running: 1 when SSXApp's RealFE or DebugFE is set, else 0.
- *
- * @return 1 in the front end, else 0
- */
-extern "C" int cAudioInterface_isInFE(void) {
-    int var_4;
-
-    var_4 = 0;
-    if (SSXApp->RealFE != 0 || SSXApp->DebugFE != 0) {
-        var_4 = 1;
-    }
-    return var_4;
-}
-#endif
-
-//100%
-INCLUDE_ASM("sound/asyncsys", cAudioInterface_isInGame);
-#ifdef SKIP_ASM
-/**
- * Says whether a game is running: SSXApp has a cGame.
- *
- * One of the audio code's static accessors (On Tour cAudioInterface): tests SSXApp->Game (+0x84). The sound code
- * (cSSXAudio_GetClosestCamera1, cSSXAudio_GetSpeechVolumeIdentifier, cSSXAudio_SetRadioMode, bmRestartC2D0, ...) uses it to skip in-game work in the front end.
- *
- * @return true if SSXApp->Game is set
- */
-extern "C" bool cAudioInterface_isInGame()
-{
-    return (void*)SSXApp->Game != 0;
-}
-#endif
-
-//100%
-INCLUDE_ASM("sound/asyncsys", cAudioInterface_getApp);
-#ifdef SKIP_ASM
-/**
- * Returns the application object SSXApp.
- *
- * @return SSXApp
- */
-extern "C" cSSXApp* cAudioInterface_getApp()
-{
-    return (cSSXApp*)(char*)SSXApp;
-}
-#endif
-
-//100%
-INCLUDE_ASM("sound/asyncsys", cAudioInterface_getGame);
-#ifdef SKIP_ASM
-/**
- * Returns the running cGame (SSXApp->Game).
- *
- * Static accessor of the audio code (On Tour cAudioInterface). Callers such as cSSXAudio_HandleGlide read game fields
- * (+0x28, +0x214) through it.
- *
- * @return SSXApp->Game (0 outside a game)
- */
-extern "C" cGame* cAudioInterface_getGame()
-{
-    return (cGame*)SSXApp->Game;
-}
-#endif
-
-//100%
-INCLUDE_ASM("sound/asyncsys", cAudioInterface_getAI);
-#ifdef SKIP_ASM
-/**
- * Returns the game's AI manager (SSXApp->Game->AI).
- *
- * Static accessor of the audio code (On Tour cAudioInterface); dereferences SSXApp->Game without a null check, so it is
- * only valid in a game. cSSXAudio_OnFinishEvent passes it to cAI_isRaceFinished.
- *
- * @return SSXApp->Game->AI
- */
-extern "C" void* cAudioInterface_getAI()
-{
-    return SSXApp->Game->AI;
-}
-#endif
-
-//100%
-INCLUDE_ASM("sound/asyncsys", cAudioInterface_getBE);
-#ifdef SKIP_ASM
-/**
- * Returns the back end, SSXApp->BE.
- *
- * @return SSXApp->BE
- */
-extern "C" void* cAudioInterface_getBE()
-{
-    return SSXApp->BE;
-}
-#endif
-
-//100%
-INCLUDE_ASM("sound/asyncsys", cAudioInterface_getNumGameView);
-#ifdef SKIP_ASM
-/**
- * Returns the number of game views: the word at +0x10 of SSXApp->Game->ViewMan.
- *
- * cSSXAudio_GetNumViews uses it when the app runs several views.
- *
- * @return the view count
- */
-extern "C" unsigned int cAudioInterface_getNumGameView()
-{
-    return SSXApp->Game->ViewMan->m_uiNumView;
-}
-#endif
-
-//100%
-INCLUDE_ASM("sound/asyncsys", cAudioInterface_getGameView);
-#ifdef SKIP_ASM
-/**
- * Returns game view @p i's camera: SSXApp->Game->ViewMan->PlayerCamera[@p i].
- *
- * cSSXAudio_GetCameraPos and cSSXAudio_GetClosestCamera1 use it.
- *
- * @param i  the view index
- * @return the view's camera
- */
-extern "C" cCamera* cAudioInterface_getGameView(int i)
-{
-    return SSXApp->Game->ViewMan->PlayerCamera[i];
-}
-#endif
-
-//100%
-INCLUDE_ASM("sound/asyncsys", cAudioInterface_getWorld);
-#ifdef SKIP_ASM
-/**
- * Returns the world, SSXApp->Game->World.
- *
- * Nothing in the program calls it.
- *
- * @return SSXApp->Game->World
- */
-extern "C" cWorld* cAudioInterface_getWorld(void) {
-    return SSXApp->Game->World;
-}
-#endif
-
-//100%
-INCLUDE_ASM("sound/asyncsys", cAudioInterface_getTimerHz__FPv);
-#ifdef SKIP_ASM
-/**
- * Returns the audio timer rate, 60.
- *
- * @return 60 (0x3C)
- */
-int cAudioInterface_getTimerHz(void* self)
-{
-    return 0x3C;
-}
-#endif
-
-//100%
-INCLUDE_ASM("sound/asyncsys", __13cBankInstance);
-#ifdef SKIP_ASM
-/**
- * Constructs an empty sound-bank instance.
- *
- * On Tour's cBankInstance layout (same offsets): mBankStatus (+0x0) 0 (EMPTY), mBankHandle (+0x4) -1, mAllocLocation
- * (+0x8) 0 (dynamic), mSoundMemHandle (+0xC) -1, mpMainMemData (+0x10) and mMainMemDataSize (+0x14) 0, no share links
- * mpNext / mpPrev (+0x18 / +0x1C) and an empty mBankFilename (+0x20). cBankManager_cBankManager builds its bank table
- * ("BankInstances") with it.
- */
-cBankInstance::cBankInstance()
-{
-    mBankStatus = 0;
-    mBankHandle = -1;
-    mAllocLocation = 0;
-    mSoundMemHandle = -1;
-    mpMainMemData = 0;
-    mMainMemDataSize = 0;
-    mpNext = 0;
-    mpPrev = 0;
-    mBankFilename[0] = 0;
-}
-#endif
-
-//100%
-INCLUDE_ASM("sound/asyncsys", _$_13cBankInstance);
-#ifdef SKIP_ASM
-extern "C" void cBankInstance_Unload(cBankInstance* self);
-
-/**
- * Destroys a sound-bank instance: unloads it (cBankInstance_Unload), then runs cBankInstance_UnshareBank and cBankInstance_DeallocMem, and frees it
- * with operator_delete when bit 0 of g++'s delete flag is set.
- *
- * _$_12cBankManager destroys its bank table with it.
- */
-cBankInstance::~cBankInstance()
-{
-    Unload();
-    UnshareBank();
-    DeallocMem();
-}
-#endif
-#if !RETAIL_VTABLES
-/**
- * Host build: retail's destructor under g++ 2.95's name, with its delete flag, for the C callers that name it
- * (cBankManager::~cBankManager).
- *
- * @param flags  g++ destructor flags; bit 0 set frees the object's memory
- */
-extern "C" void cBankInstance__cBankInstance(cBankInstance* self, int flags) __asm__("_$_13cBankInstance");
-extern "C" void cBankInstance__cBankInstance(cBankInstance* self, int flags)
-{
-    self->cBankInstance::~cBankInstance();
-    if (flags & 1) {
-        cBankInstance::operator delete(self);
-    }
-}
-#endif /* !RETAIL_VTABLES */
-
-//100%
-INCLUDE_ASM("sound/asyncsys", cBankInstance_SharedUnload);
-#ifdef SKIP_ASM
-/**
- * Unloads every other instance sharing this bank: walks the share ring through +0x18 (On Tour mpNext) back to this
- * instance and runs cBankInstance_Unload on each.
- *
- * Does nothing when the instance is not shared (+0x18 null).
- */
-void cBankInstance::SharedUnload()
-{
-    if (mpNext != 0) {
-        for (cBankInstance* node = mpNext; node != this; node = node->mpNext) {
-            node->Unload();
-        }
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("sound/asyncsys", cBankInstance_SyncLoad);
-#ifdef SKIP_ASM
-extern "C" void* FILE_loadsizez(const char* name, int* size, int align);
-extern "C" int FILE_loadatz(const char* name, void* data, int size);
-
-/**
- * Loads a sound-bank file synchronously into this bank instance and registers it with the sound library.
- *
- * First unloads the instance (cBankInstance_Unload) and the instances sharing it (cBankInstance_SharedUnload). By +0x8 (On Tour
- * mAllocLocation, an eSoundMemLocation): keSoundMemLocation_Dynamic loads the whole file with FILE_loadsizez using
- * @p align as its flags, keSoundMemLocation_Sound the same with flags 0x100, keSoundMemLocation_Main loads into the
- * instance's main memory (+0x10 mpMainMemData, +0x14 mMainMemDataSize bytes) with FILE_loadatz; a missing file returns
- * at once. For sound memory, virtual slot 6 of the
- * sound system reached through gpBankManager + 0x1D8 gets +0xC (mSoundMemHandle) first.
- *
- * SNDbankadd adds the bank and writes its handle to +0x4 (mBankHandle). Result kSNDBANKADD_Uploaded (7) keeps only the
- * header (SNDbankheadersize sizes it, SNDbankheadercopy copies it): into mpMainMemData for sound memory, otherwise into
- * a new MEM_alloc block tagged with the file name, which becomes mpMainMemData / mMainMemDataSize while the loaded file
- * is freed (MEM_free). kSNDBANKADD_Resident (8) keeps the loaded data (recorded as mpMainMemData and its size for a
- * dynamic bank). Both set +0x0 (mBankStatus) to USED; any other result frees the loaded data (unless it is the
- * instance's main memory) and sets it to EMPTY. Finally calls slot 7 of the same sound-system object and copies @p file
- * into +0x20 (mBankFilename). cBankManager_BANK_SyncLoad calls it.
- *
- * @param file  the bank file name
- * @param align  allocation flags for FILE_loadsizez when the bank is dynamic (On Tour mainMemFlag); despite the name,
- *               not an alignment
- */
-void cBankInstance::SyncLoad(char* file, int align)
-{
-    void* data = 0;
-    Unload();
-    SharedUnload();
-    int size = 0;
-    switch (mAllocLocation) {
-    case keSoundMemLocation_Dynamic:
-        data = FILE_loadsizez(file, &size, align);
-        if (data == 0) {
-            return;
-        }
-        break;
-    case keSoundMemLocation_Sound:
-        data = FILE_loadsizez(file, &size, 0x100);
-        if (data == 0) {
-            return;
-        }
-        break;
-    case keSoundMemLocation_Main:
-        if (FILE_loadatz(file, mpMainMemData, mMainMemDataSize) == 0) {
-            return;
-        }
-        size = mMainMemDataSize;
-        data = mpMainMemData;
-        break;
-    }
-    if (mAllocLocation == keSoundMemLocation_Sound) {
-        gpBankManager->pManager->SetSoundMemLoadLimits(mSoundMemHandle);
-    }
-    switch (SNDbankadd(&mBankHandle, data)) {
-    case kSNDBANKADD_Uploaded: {
-        int headerSize = SNDbankheadersize(mBankHandle);
-        if (mAllocLocation == keSoundMemLocation_Sound) {
-            SNDbankheadercopy(mpMainMemData, mBankHandle);
-        } else {
-            void* headerMem = MEM_alloc((void*)file, headerSize, 0);
-            mpMainMemData = (char*)headerMem;
-            SNDbankheadercopy(headerMem, mBankHandle);
-            MEM_free(data);
-            mMainMemDataSize = headerSize;
-        }
-        mBankStatus = USED;
-        break;
-    }
-    case kSNDBANKADD_Resident:
-        if (mAllocLocation == keSoundMemLocation_Dynamic) {
-            mpMainMemData = (char*)data;
-            mMainMemDataSize = size;
-        }
-        mBankStatus = USED;
-        break;
-    default:
-        if (mAllocLocation != keSoundMemLocation_Main) {
-            MEM_free(data);
-        }
-        mBankStatus = EMPTY;
-        break;
-    }
-    gpBankManager->pManager->RestoreSoundMemLoadLimits();
-    strcpy(mBankFilename, file);
-}
-#endif
-
-//100%
-INCLUDE_ASM("sound/asyncsys", cBankInstance_Unload);
-#ifdef SKIP_ASM
-/**
- * Unloads this sound-bank instance when it holds a bank.
- *
- * When +0x0 (On Tour mBankStatus) is USED: sets it to EMPTY, removes the bank from the sound library (SNDbankremove on
- * +0x4, mBankHandle, which becomes -1) and, for a dynamic bank (+0x8 mAllocLocation keSoundMemLocation_Dynamic),
- * frees +0x10 (mpMainMemData) with MEM_free and clears it and +0x14 (mMainMemDataSize).
- */
-void cBankInstance::Unload()
-{
-    if (mBankStatus == USED) {
-        mBankStatus = EMPTY;
-        SNDbankremove(mBankHandle);
-        mBankHandle = -1;
-        if (mAllocLocation == keSoundMemLocation_Dynamic) {
-            MEM_free(mpMainMemData);
-            mpMainMemData = 0;
-            mMainMemDataSize = 0;
-        }
-    }
-}
-#endif
-
