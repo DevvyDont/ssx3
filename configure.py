@@ -60,16 +60,7 @@ UNIT_CFLAGS = {
     "ealib/seg_2DCAE8": "-G0",
     # Built without RTTI: retail vtable headers are {delta, 0} and every cRider-derived class shares cRider's +0x6D0
     # sub-vtable D_00459B90, which g++ 2.95 only does with -fno-rtti (func_00142A50; whole unit unchanged, 2026-11-08).
-    "ai/control/handplantcontrol": "-fno-rtti",
-    "ai/all_in_one_ai": "-fno-rtti",
-    "ai/all_in_one_ai_end": "-fno-rtti",
-    "ai/cmpturn": "-fno-rtti",  # same evidence (null typeinfo in D_004585F0/D_00458710; func_00108FA8)
-    "ai/dangerman": "-fno-rtti",
-    "ai/focusbox": "-fno-rtti",  # same evidence (null typeinfo in D_004585F0/D_00458710; func_00108FA8)
-    "ai/rideranim": "-fno-rtti",  # same evidence (null typeinfo in D_004585F0/D_00458710; func_00108FA8)
-    "ai/ridercollide": "-fno-rtti",  # same evidence (null typeinfo in D_004585F0/D_00458710; func_00108FA8)
-    "ai/rider": "-fno-rtti",  # same evidence (null typeinfo in D_00458338/D_00458360/D_00459BD0; func_00125EB8)
-    "ai/computer": "-fno-rtti",  # same evidence (the cComp constructor func_0010FCD8 stores the shared D_00459B90 sub-vtable)
+    "ai/": "-fno-rtti",  # EA compiled this folder as one unit
     # Every address in a register first: the virtual calls that take cCircBuffer::Peek (three functions) are plain C++ only
     # with it, and the unit's other 20 functions stay the same. Other units lose functions with it (tools/cc/README.md,
     # "The virtual calls") (2026-12-23).
@@ -612,7 +603,7 @@ def build_stuff(linker_entries: List[LinkerEntry], skip_checksum=False, objects_
             else:
                 build(entry.object_path, entry.src_paths, "as")
         elif isinstance(seg, splat.segtypes.common.c.CommonSegC):
-            unit_flags = UNIT_CFLAGS.get(seg.name, "")
+            unit_flags = UNIT_CFLAGS.get(seg.name, UNIT_CFLAGS.get(seg.name.split("/")[0] + "/", ""))
             # .cpp sources are listed as c segments and go through the cc rule; give them the C++ flags here
             if any(str(p).endswith(".cpp") for p in entry.src_paths):
                 # a unit's own flags come last so they can override the default (-fexceptions over -fno-exceptions)

@@ -3,34 +3,774 @@
 #include "minmax.h"
 #include "eefpu.h"
 #include "vu0.h"
-#include "be/beinterface.h"
-#include "be/beintnewrace.h"
+#include "ai/rideranim.h"
 #include "ai/riderhandler.h"
-#include "vtable.h"
-#include "sound/ssxaudio.h"
+#include "animation/animsequencer.h"
 #include "bx/math3d.h"
-#include "ai/rider.h"
 #include "ai/hudfx.h"
 #include "ai/ridermetrix.h"
-#include "wscript/wscriptman.h"
+#include "ai/ai.h"
 #include "main/game.h"
 #include "main/ssxapp.h"
+#include "ai/rider.h"
+#include "units.h"
+#include "replay/replay.h"
+#include "wscript/wscriptman.h"
+#include "bx/bxutil.h"
+#include "bx/cubicspline.h"
+#include "bx/memory.h"
+#include "bx/ps2main.h"
+#include "libc.h"
+#include "be/beintnewrace.h"
+#include "sound/ssxaudio.h"
 #include "replay/bxreplayframe.h"
 #include "object/being.h"
-#include "util/surfprop.h"
-#include "units.h"
-#include "ai/ai.h"
 #include "be/be.h"
 #include "be/beintbagt.h"
 #include "be/beintecon.h"
 #include "be/beintreward.h"
 #include "be/beintstat.h"
 #include "main/gamemode.h"
-#include "bx/memory.h"
-#include "bx/ps2main.h"
 #include "fe/ovstatehud.h"
-#include "libc.h"
 #include "sound/audiointerface.h"
+
+#ifdef SKIP_ASM
+extern "C" int cAudioInterface_bxAudio_2() __asm__("cAudioInterface_bxAudio");
+static inline float Atan2_58B8(float y, float x)
+{
+    if (x == 0.0f)
+    {
+        if (y == 0.0f)
+            return y;
+        if (y >= 0.0f)
+            return 1.5707964f;
+        return -1.5707964f;
+    }
+    float a = func_0031C228(y / x);
+    if (x < 0.0f)
+    {
+        if (y > 0.0f)
+            a += 3.1415927f;
+        else
+            a -= 3.1415927f;
+    }
+    return a;
+}
+#endif
+
+//100%
+INCLUDE_ASM("ai/ridermetrix", cRider_checkForProximityAction);
+#ifdef SKIP_ASM
+// Wraps an angle into [-pi, pi).
+static inline float Wrap_5D48(float x)
+{
+    return x - FloorF(x * (1.0f / 6.2831855f) + 0.5f) * 6.2831855f;
+}
+
+static inline t4Vector GetFront_5D48(cRider* rider)
+{
+    return rider->mMatrix.row[1];
+}
+
+/**
+ * Once a second, may make the rider glance at a nearby rider (within 1000 units) that is out of view.
+ *
+ * An aggressive rival more than 60 degrees off the heading, not glanced at in the last 600 ticks, gets an
+ * upper-body
+ * look (one for behind); otherwise any rider more than 120 degrees off gets a head turn. The second random
+ * test
+ * (below 100 of 100) always passes.
+ */
+// Plays a glance animation towards a nearby rider (sRiderPair mDistance/mAngle).
+void cRider::checkForProximityAction()
+{
+    if (mRiderAnim->getCurrentAnimCategory(1) != 0) {
+        ProximityActionDelay = 0.0f;
+        return;
+    }
+    ProximityActionDelay += 1.0f / 60.0f;
+    if (ProximityActionDelay < 1.0f)
+        return;
+
+    float heading = Atan2_58B8(GetFront_5D48(this).y, GetFront_5D48(this).x);
+    int i;
+
+    if ((int)(AIrand() % 100) < 90) {
+        float glance = deg2rad(60.0f);
+        float behind = deg2rad(135.0f);
+        for (i = 0; i < 6; i++) {
+            if (mRelations[i].mValid != 0 && mRelations[i].mAggressive != 0) {
+                if (mRelations[i].LastTauntTick + 600 <= AITick()) {
+                    float diff = Wrap_5D48(mRelations[i].mAngle - heading);
+                    if (mRelations[i].mDistance < 1000.0f) {
+                        float ad = __builtin_fabsf(diff);
+                        if (ad > glance) {
+                            mRelations[i].LastTauntTick = AITick();
+                            mRiderAnim->GraftMask = mUpperBodyBoneMask;
+                            if (ad > behind) {
+                                mRiderAnim->play(319, false, -1.0f);
+                            } else {
+                                int left = diff < 0.0f;
+                                if (left == IsRidingFakie)
+                                    mRiderAnim->play(321, false, -1.0f);
+                                else
+                                    mRiderAnim->play(320, false, -1.0f);
+                            }
+                            mRiderAnim->GraftMask = -1;
+                            return;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if ((int)(AIrand() % 100) < 100) {
+        float wide = deg2rad(120.0f);
+        for (i = 0; i < 6; i++) {
+            if (mRelations[i].mValid != 0) {
+                float diff = Wrap_5D48(mRelations[i].mAngle - heading);
+                if (mRelations[i].mDistance < 1000.0f) {
+                    if (__builtin_fabsf(diff) > wide) {
+                        mRiderAnim->GraftMask = mHeadBoneMask;
+                        int left = diff < 0.0f;
+                        if (left == IsRidingFakie)
+                            mRiderAnim->play(317, false, -1.0f);
+                        else
+                            mRiderAnim->play(316, false, -1.0f);
+                        mRiderAnim->GraftMask = -1;
+                        return;
+                    }
+                }
+            }
+        }
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("ai/ridermetrix", cRider_checkForReset);
+#ifdef SKIP_ASM
+extern "C" void cSSXAudio_PlayerResetEvent(int, void *);
+
+/**
+ * Resets the rider when the reset input is pressed or an automatic reset is forced.
+ *
+ * Clears the power-up timers, records an auto-reset metric for reset kinds 1 and 4, enters the reset motion
+ * state
+ * (3) and tells the sound system and the replay.
+ *
+ * @param isResetInput  nonzero when the player pressed reset
+ * @param forceAutoReset  automatic reset kind, 0 for none (On Tour eAutoReset)
+ * @return true when the rider resets
+ */
+bool cRider::checkForReset(int isResetInput, eAutoReset forceAutoReset)
+{
+    PC_HOOK(freeroam_reset, this, &isResetInput); // PC: online Free Ride's finish-zone reset (pc/net/freeride.cpp)
+    if (isResetInput != 0 || forceAutoReset != eAR_None) {
+        mPowerUpBoostTimer = 0.0f;
+        mPowerUpTrickTimer = 0.0f;
+        if (forceAutoReset == eAR_ResetSurface || forceAutoReset == eAR_Scripted)
+            mMetrix->evAutoResetSurface();
+        mRiderHandler->IsAutoReset = (forceAutoReset != eAR_None);
+        setControlState(9);
+        setMotionState(3);
+        cSSXAudio_PlayerResetEvent(cAudioInterface_bxAudio_2(), ((char*)this));
+        SSXApp->Game->Replay->eventReset(mAIIndex);
+        return true;
+    }
+    return false;
+}
+#endif
+
+//100%
+INCLUDE_ASM("ai/ridermetrix", cRider_checkForBoardPress);
+#ifdef SKIP_ASM
+// PORT: returns a value (target keeps the state in v1 across the call)
+
+/**
+ * Starts a board press from the press input.
+ *
+ * Nothing happens when @p dir is 0, while rail-sliding sideways (RailslideMode 3 or 4), or on the ground (motion state 0)
+ * while moving backward (mVelocity . mGroundForward < 0). A positive input plays 0x18 and sets the press mode
+ * (PressMode, +0x330; On Tour PressMode) to 1, a negative one plays 0x20 and sets 2; then control state 1
+ * (cRider_setControlState__FPv).
+ *
+ * @param dir  the press input (On Tour boardPress): its sign picks the press
+ * @return true when a press started
+ */
+bool cRider::checkForBoardPress(float dir)
+{
+    int st;
+    if (dir == 0.0f) return false;
+    if (RailslideMode == kRSM_FS || RailslideMode == kRSM_BS) return false;
+    if (!getMotionState()) {
+        if (Vec4Dot(*(&mVelocity), *(&mGroundForward)) < 0.0f) return false;
+    }
+    if (dir > 0.0f) {
+        mRiderAnim->play(0x18, false, -1.0f);
+        PressMode = 1;
+    } else {
+        mRiderAnim->play(0x20, false, -1.0f);
+        PressMode = 2;
+    }
+    setControlState(1);
+    return true;
+}
+#endif
+
+//100%
+INCLUDE_ASM("ai/ridermetrix", cRider_checkForPrewind);
+#ifdef SKIP_ASM
+/**
+ * Starts a prewind (the jump wind-up) from the jump button.
+ *
+ * A press sends cheat input 1 (cCheatFX_setCheatInput on the handler's +0xD20). On a press, or while the jump is held
+ * and the timer at +0x360 (On Tour JumpHeldSec) is 0, it ends a board press (cBoardPressControl_forceExit on the
+ * handler's +0x1D0, in control state 1) and sets control state 2. Otherwise it sets the timer to 1.0.
+ *
+ * @param isJumpHeld  nonzero while the jump button is held
+ * @param isJumpPressed  nonzero on the frame the jump button is pressed
+ * @return true when the prewind started
+ */
+bool cRider::checkForPrewind(bool isJumpHeld, bool isJumpPressed)
+{
+    if (isJumpPressed != 0)
+        mRiderHandler->setCheatInput(1);
+    if ((JumpHeldSec == 0.0f && isJumpHeld != 0) || isJumpPressed != 0) {
+        if (getControlState() == CS_BoardPress)
+            mRiderHandler->forceExit();
+        setControlState(2);
+        return true;
+    }
+    JumpHeldSec = 1.0f;
+    return false;
+}
+#endif
+
+//100%
+INCLUDE_ASM("ai/ridermetrix", cRider_checkForFinishLine);
+#ifdef SKIP_ASM
+/**
+ * Puts the rider into control state 10 once the value at +0x470 is not negative (cRider_setControlState).
+ *
+ * The control updates (cCruiseControl_update, cPrewindControl_update, cBumpControl_update, cBoardPressControl_update)
+ * call it.
+ *
+ * @return true when the state was set
+ */
+bool cRider::checkForFinishLine()
+{
+    if (mFinishTime >= 0.0f) {
+        setControlState(10);
+        return true;
+    }
+    return false;
+}
+#endif
+
+//100%
+INCLUDE_ASM("ai/ridermetrix", cRider_checkForPunch);
+#ifdef SKIP_ASM
+extern "C" int tEventFlags_isJustChanged(void* p, int i);
+struct cAnimSequence;
+
+static inline t4Vector GetSide_163B0(cRider* rider)
+{
+    return rider->mMatrix.row[0];
+}
+
+static inline int seqDone_163B0(tEventFlags* p)
+{
+    return p->isSet1(2) && tEventFlags_isJustChanged(p, 2);
+}
+
+/**
+ * Starts or chains the rider's punch animations from the left and right punch inputs and aims the attack
+ * sideways.
+ *
+ * One input starts a left or right punch (by stance); both start a two-handed one; repeats chain into
+ * follow-up
+ * punches once the current one is done. The attack blend eases toward 1 while a punch plays.
+ *
+ * @param isLeft  nonzero when the left punch input is down
+ * @param isRight  nonzero when the right punch input is down
+ * @return true while a punch animation is playing
+ */
+bool cRider::checkForPunch(bool isLeft, bool isRight)
+{
+    if (mRiderAnim->getCurrentAnimCategory(1) == kANCAT_Block) {
+        if (isLeft != 0 && isRight != 0) {
+            if (seqDone_163B0(&mRiderAnim->getCurrentAnimSequence(1)->Events)) {
+                mRiderAnim->getCurrentAnimSequence(1)->TimeScale = 0.0f;
+                mRiderAnim->GraftMask = mUpperBodyBoneMask;
+                mRiderAnim->play(325, false, -1.0f);
+                float w = mRiderAnim->getCurrentAnimSequence(1)->CurrentWeight;
+                float targWeight = mRiderAnim->getCurrentAnimSequence(1)->TargetWeight;
+                float weightTimer = mRiderAnim->getCurrentAnimSequence(1)->WeightTimer;
+                cAnimSequence* baseSeq = mRiderAnim->getCurrentAnimSequence(0);
+                baseSeq->TargetWeight = w;
+                baseSeq->CurrentWeight = w;
+                if (weightTimer != 0.0f)
+                    (mRiderAnim->getCurrentAnimSequence(0))->fadeWeight(targWeight,
+                            weightTimer);
+                mRiderAnim->GraftMask = -1;
+            }
+        } else {
+            mRiderAnim->getCurrentAnimSequence(1)->TimeScale = 1.0f;
+            mRiderAnim->blendOutAll(0, 0.1f);
+        }
+    }
+    if (mRiderAnim->getCurrentAnimCategory(1) == kANCAT_Punch) {
+        int id = mRiderAnim->getCurrentAnimID(1);
+        int match = IsRidingFakie ? id == kAID_PunchTS : id == kAID_PunchHS;
+        if ((isLeft != 0 && isRight == 0 && match) || (isLeft == 0 && isRight != 0 && !match)) {
+            if (seqDone_163B0(&mRiderAnim->getCurrentAnimSequence(1)->Events)) {
+                mRiderAnim->getCurrentAnimSequence(1)->TimeScale = 0.0f;
+                mRiderAnim->GraftMask = mUpperBodyBoneMask;
+                if (id == kAID_PunchTS)
+                    mRiderAnim->play(326, false, -1.0f);
+                else
+                    mRiderAnim->play(327, false, -1.0f);
+                mRiderAnim->GraftMask = -1;
+            }
+            if (mRiderAnim->getCurrentAnimCategory(0) == kANCAT_Punch) {
+                float blendStep = mTimeScale * 0.011111112f;
+                float cur = PunchStrength;
+                float newBlend = 1.0f;
+                if (blendStep + 1.0f < cur)
+                    newBlend = cur - blendStep;
+                else if (cur < 1.0f - blendStep)
+                    newBlend = cur + blendStep;
+                PunchStrength = newBlend;
+                cAnimSequence* baseSeq = mRiderAnim->getCurrentAnimSequence(0);
+                baseSeq->CurrentWeight = baseSeq->TargetWeight = PunchStrength;
+            }
+            if (match)
+                PunchVect = Vec4Scale(GetSide_163B0(this), -1.0f);
+            else
+                PunchVect = GetSide_163B0(this);
+        } else {
+            mRiderAnim->getCurrentAnimSequence(1)->TimeScale = 1.0f;
+            mRiderAnim->blendOutAll(0, 0.1f);
+        }
+    }
+    if (isLeft != 0 && isRight != 0) {
+        if (mRiderAnim->getCurrentAnimCategory(1) == kANCAT_Punch &&
+            mRiderAnim->getCurrentAnimSequence(1)->Events.isSet1(0) != 0 &&
+            mRiderAnim->getCurrentAnimSequence(1)->Events.isSet1(1) == 0)
+            return true;
+        if (mRiderAnim->getCurrentAnimCategory(1) == kANCAT_Block &&
+            mRiderAnim->getCurrentAnimSequence(1)->Events.isSet1(1) == 0)
+            return true;
+        mRiderAnim->GraftMask = mUpperBodyBoneMask;
+        mRiderAnim->play(kAID_Block, true, -1.0f);
+        mRiderAnim->GraftMask = -1;
+        PunchStrength = 0.0f;
+    } else if (isLeft != 0 || isRight != 0) {
+        if (mRiderAnim->getCurrentAnimCategory(1) == kANCAT_Block &&
+            mRiderAnim->getCurrentAnimSequence(1)->Events.isSet1(0) != 0 &&
+            mRiderAnim->getCurrentAnimSequence(1)->Events.isSet1(1) == 0)
+            return true;
+        if (mRiderAnim->getCurrentAnimCategory(1) == kANCAT_Punch &&
+            mRiderAnim->getCurrentAnimSequence(1)->Events.isSet1(1) == 0)
+            return true;
+        int anim;
+        if (isLeft != 0) {
+            anim = IsRidingFakie ? kAID_PunchTS : kAID_PunchHS;
+            PunchVect = Vec4Scale(GetSide_163B0(this), -1.0f);
+        } else {
+            PunchVect = GetSide_163B0(this);
+            anim = IsRidingFakie ? kAID_PunchHS : kAID_PunchTS;
+        }
+        mRiderAnim->GraftMask = mUpperBodyBoneMask;
+        mRiderAnim->play(anim, true, -1.0f);
+        mRiderAnim->GraftMask = -1;
+        PunchStrength = 0.0f;
+    }
+    return mRiderAnim->getCurrentAnimCategory(
+            1) == kANCAT_Block || mRiderAnim->getCurrentAnimCategory(1) == kANCAT_Punch;
+}
+#endif
+
+/**
+ * Does nothing: an empty function that returns at once.
+ *
+ * cRider_doRailslideModeOrientation calls it with the rider as its last step; the C declares no parameters.
+ */
+extern "C" void cRider_verifyRailslideModeDEBUG(void) {
+}
+
+//100%
+INCLUDE_ASM("ai/ridermetrix", gGetGrabName);
+#ifdef SKIP_ASM
+/**
+ * Returns a grab's name text: entry @p grabIndex of the table gGrabNameTable ("", "Combo Grab ", "", "Indy ", "Method ", ...),
+ * the table gGenTrickName builds trick names from.
+ *
+ * cFEStateUberTrick_onWidgetEvent and cFEStateUberTrick_updateTrickMenu use it.
+ *
+ * @param grabIndex  the table index
+ * @return the name (as an int)
+ */
+extern "C" int gGetGrabName(int grabIndex) {
+    return gGrabNameTable[grabIndex];
+}
+#endif
+
+//100%
+INCLUDE_ASM("ai/ridermetrix", gGenTrickName);
+#ifdef SKIP_ASM
+// From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
+
+struct sTrickDesc {
+    unsigned int f0 : 3;
+    unsigned int f3 : 4;
+    unsigned int f7 : 3;
+    unsigned int f10 : 2;
+    unsigned int f12 : 4;
+    unsigned int f16 : 3;
+    unsigned int f19 : 3;
+    unsigned int f22 : 6;
+    unsigned int f28 : 4;
+    unsigned int f32 : 3;
+    unsigned int f35 : 7;
+    unsigned int f42 : 1;
+    unsigned int f43 : 7;
+    unsigned int f50 : 2;
+    unsigned int f52 : 4;
+    unsigned int f56 : 3;
+    unsigned int f59 : 5;
+};
+
+extern char* D_0043CFB0[];
+extern char* D_0043CFC8[];
+extern char* D_0043CFE0[];
+extern char* D_0043D0C0[];
+extern char* D_004A0FF0[2];
+extern char* D_0043D2B8[];
+extern char* D_0043D2D0[];
+extern char* D_0043D2E0[];
+extern char* D_0043D100[];
+extern char* D_0043D320[];
+
+/**
+ * Builds a trick's display name by joining the name pieces its descriptor's fields select from the trick-name
+ * tables.
+ *
+ * There is no check on the output's length; the third argument is unused.
+ *
+ * @param out  receives the name
+ * @param nameDef  the trick descriptor
+ */
+extern "C" void gGenTrickName(char* out, const sTrickDesc* nameDef, int)
+{
+    const char* part;
+    part = gStrTrickNameRail[nameDef->f0];
+    while (*part) *out++ = *part++;
+    part = gStrTrickNameRailspin[nameDef->f3];
+    while (*part) *out++ = *part++;
+    part = gStrTrickNameTakeoff[nameDef->f7];
+    while (*part) *out++ = *part++;
+    part = gStrTrickNameOrient[nameDef->f10];
+    while (*part) *out++ = *part++;
+    part = gStrTrickNameSpin[nameDef->f12];
+    while (*part) *out++ = *part++;
+    part = D_0043CFB0[nameDef->f16];
+    while (*part) *out++ = *part++;
+    part = D_0043CFC8[nameDef->f19];
+    while (*part) *out++ = *part++;
+    part = D_0043CFE0[nameDef->f22];
+    while (*part) *out++ = *part++;
+    part = D_0043D0C0[nameDef->f28];
+    while (*part) *out++ = *part++;
+    part = ((char**)gGrabNameTable)[nameDef->f35];
+    while (*part) *out++ = *part++;
+    part = D_004A0FF0[nameDef->f42];
+    while (*part) *out++ = *part++;
+    part = ((char**)gGrabNameTable)[nameDef->f43];
+    while (*part) *out++ = *part++;
+    part = D_0043D2B8[nameDef->f32];
+    while (*part) *out++ = *part++;
+    part = D_0043D2D0[nameDef->f50];
+    while (*part) *out++ = *part++;
+    part = D_0043D2E0[nameDef->f52];
+    while (*part) *out++ = *part++;
+    part = D_0043D100[nameDef->f56];
+    while (*part) *out++ = *part++;
+    part = D_0043D320[nameDef->f59];
+    while (*part) *out++ = *part++;
+    *out = 0;
+}
+#endif
+
+//100% - objdiff report; single-function view differs only in a relocation name
+INCLUDE_ASM("ai/ridermetrix", gGenMonsterTrickReqName);
+#ifdef SKIP_ASM
+extern "C" void MEM_fill(void* p, int c, int n);
+
+// Packed trick id (64-bit EE `long` bitfields).
+struct sTrickBits_6E10 {
+    ulong pad0 : 10;
+    ulong kind : 2;             // 10
+    ulong dir : 4;              // 12
+    ulong spin : 3;             // 16
+    ulong flip : 3;             // 19
+    ulong pad22 : 6;
+    ulong grab : 4;             // 28
+    ulong pad32 : 3;
+    ulong mod : 7;              // 35
+    ulong hasExtra : 1; // 42
+    ulong extra : 7;            // 43
+    ulong pad50 : 14;
+};
+
+union sTrickId_6E10 {
+    sTrickBits_6E10 b;
+    unsigned int w[2];
+};
+
+
+
+/**
+ * Writes the name of the monster trick that a trick requires, or an empty string when it is not in the
+ * 24-entry table.
+ *
+ * @param buf  receives the name
+ * @param trick  the trick to look up
+ * @param size  passed on to gGenTrickName (unused there)
+ */
+// Name of the monster trick required for `trick` (empty when it is not one).
+extern "C" void gGenMonsterTrickReqName(char* buf, int trick, int size)
+{
+    tMonsterTrick* req = gMonsterComboTable;
+    for (int i = 0; i < 0x18; i++, req++) {
+        if (req->id == trick) {
+            sTrickId_6E10 id;
+            MEM_fill(&id, 0, 8);
+            id.b.kind = req->reqOrient;
+            id.b.dir = req->reqSpin;
+            id.b.spin = req->reqReps;
+            id.b.flip = req->reqFlip;
+            id.b.grab = req->reqPostSpin;
+            id.b.mod = req->reqGrab;
+            id.b.extra = req->reqLateGrab;
+            if (id.w[1] & 0x3F800) {  // extra != 0
+                id.b.hasExtra = 1;
+            }
+            gGenTrickName(buf, (const sTrickDesc*)(&id), size);
+            return;
+        }
+    }
+    buf[0] = 0;
+}
+#endif
+
+//100%
+INCLUDE_ASM("ai/ridermetrix", cHUDFX_cHUDFX);
+#ifdef SKIP_ASM
+/**
+ * Sets up a HUD effect slot as empty: its ID (+0) becomes 52, the value cHUDFX_update stores when an effect expires.
+ *
+ * The cRiderMetrix HUD slots are built with it (cRiderMetrix_linkToRider).
+ *
+ * @param hudFx  the effect slot
+ * @return @p hudFx
+ */
+extern "C" int* cHUDFX_cHUDFX(int *hudFx) {
+    *hudFx = 52;
+    return hudFx;
+}
+#endif
+
+//100%
+INCLUDE_ASM("ai/ridermetrix", cHUDFX_update);
+#ifdef SKIP_ASM
+/**
+ * Ages a HUD effect slot and clears it when its display time runs out.
+ *
+ * An empty slot (ID +0x0 == 0x34) or one with no time limit (MaxDecay +0x4 == -1) is left alone. Otherwise CurDecay
+ * (+0x8) grows by 1/60 and the slot becomes empty (ID 0x34) once it reaches MaxDecay. Called for each slot by
+ * cRiderMetrix_update (the rider metrics update).
+ */
+void cHUDFX::update()
+{
+    if (ID != kHFX_Null) {
+        float lim = MaxDecay;
+        if (lim != -1.0f) {
+            float curDecay = CurDecay + 1.0f / 60.0f;
+            CurDecay = curDecay;
+            if (lim <= curDecay)
+                ID = 52;
+        }
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("ai/ridermetrix", cHUDFX_copyDispStr);
+#ifdef SKIP_ASM
+/**
+ * Copies a HUD effect's display string into it, without a length check; null gives an empty string.
+ *
+ * @param str  the string, or 0 (On Tour s)
+ */
+void cHUDFX::copyDispStr(signed char *str)
+{
+    signed char *src = str;
+    unsigned char *dst = (unsigned char*)(&DisplayStr[0]);
+    if (src != 0) {
+        while (*src != 0) {
+            *dst = *src;
+            src++;
+            dst++;
+        }
+    }
+    *dst = 0;
+}
+#endif
+
+//100%
+INCLUDE_ASM("ai/ridermetrix", cHUDFX_set);
+#ifdef SKIP_ASM
+/**
+ * Starts a HUD effect showing a string.
+ *
+ * @param id  the effect (On Tour eHUDFXID)
+ * @param displayStr  the text to show
+ * @param decayTime  how long the effect lasts (On Tour decayTime)
+ * @param data  the effect's data (On Tour data)
+ */
+void cHUDFX::set(int id, signed char *displayStr, float decayTime, int data)
+{
+    copyDispStr(displayStr);
+    ID = id;
+    MaxDecay = decayTime;
+    Data = data;
+    CurDecay = 0.0f;
+    DisplayInt = 0;
+}
+#endif
+
+//100%
+INCLUDE_ASM("ai/ridermetrix", cHUDFX_set1);
+#ifdef SKIP_ASM
+/**
+ * Starts a HUD effect showing a number, formatted with "%d" into a shared buffer.
+ *
+ * @param id  the effect (On Tour eHUDFXID)
+ * @param displayInt  the number to show; also stored with the effect
+ * @param fparg0  how long the effect lasts (On Tour decayTime)
+ * @param data  the effect's data
+ */
+// Variant of cHUDFX_set that names the entry from a number (formatted into a shared buffer).
+void cHUDFX::set1(int id, int displayInt, float fparg0, int data)
+{
+    sprintf((char*)gGenIntStr_gQuickBuf, "%d", displayInt);
+    copyDispStr(gGenIntStr_gQuickBuf);
+    DisplayInt = displayInt;
+    ID = id;
+    MaxDecay = fparg0;
+    Data = data;
+    CurDecay = 0.0f;
+}
+#endif
+
+//100%
+INCLUDE_ASM("ai/ridermetrix", cHUDFX_setAsync1);
+#ifdef SKIP_ASM
+/**
+ * Starts a HUD effect showing a text, timed by an animation position rather than a decay limit.
+ *
+ * Copies @p displayStr (cHUDFX_copyDispStr) and sets the ID (+0) to @p fxId, the data (+0xC) to @p data, the current
+ * decay (+8) to -@p fparg0, the decay limit (+4) to -1 (no limit, so cHUDFX_update leaves it) and the number (+0x14) to
+ * 0. The text counterpart of cHUDFX_setAsync; nothing in the build references it.
+ *
+ * @param fxId  the effect
+ * @param displayStr  the text to show
+ * @param data  the effect's data
+ * @param fparg0  the animation position (stored negated)
+ */
+void cHUDFX::setAsync1(int fxId, signed char *displayStr, int data, float fparg0)
+{
+    copyDispStr(displayStr);
+    ID = fxId;
+    Data = data;
+    CurDecay = -fparg0;
+    MaxDecay = -1.0f;
+    DisplayInt = 0;
+}
+#endif
+
+//100%
+INCLUDE_ASM("ai/ridermetrix", cHUDFX_setAsync);
+#ifdef SKIP_ASM
+/**
+ * Starts a HUD effect showing a number, timed by an animation position rather than a decay limit.
+ *
+ * Formats @p displayInt with "%d" into the shared buffer gGenIntStr_gQuickBuf and copies it as the text (cHUDFX_copyDispStr). Sets the
+ * number (+0x14) to @p displayInt, the ID (+0) to @p fxId, the current decay (+8) to -@p fparg0, the data (+0xC) to
+ * @p fxData and the decay limit (+4) to -1 (no limit). cRiderMetrix_updateStaticHUD, cRiderMetrix_evCollectMultiplier and
+ * cRiderMetrix_addToComboChain use it.
+ *
+ * @param hudFx  the effect slot
+ * @param fxId  the effect
+ * @param displayInt  the number to show
+ * @param fparg0  the animation position (stored negated)
+ * @param fxData  the effect's data
+ */
+// Variant of cHUDFX_setAsync1 that names the entry from a number (formatted into a shared buffer).
+void cHUDFX::setAsync(int fxId, int displayInt, float fparg0, int fxData)
+{
+    sprintf((char*)gGenIntStr_gQuickBuf, "%d", displayInt);
+    copyDispStr(gGenIntStr_gQuickBuf);
+    DisplayInt = displayInt;
+    ID = fxId;
+    CurDecay = -fparg0;
+    Data = fxData;
+    MaxDecay = -1.0f;
+}
+#endif
+
+//100%
+INCLUDE_ASM("ai/ridermetrix", __12cRiderMetrix);
+#ifdef SKIP_ASM
+/**
+ * Constructs a rider's metrics with cleared counters and a multiplier of 1.0 (+0x1C4), then resets them.
+ */
+cRiderMetrix::cRiderMetrix()
+{
+    Rider = 0;
+    HUDfx = 0;
+    NumHUDfx = 0;
+    mPointsTotalInitial = 0;
+    mPointsMultiplier = 1.0f;
+    reset();
+}
+#endif
+
+//100%
+INCLUDE_ASM("ai/ridermetrix", cRiderMetrix__cRiderMetrix);
+#ifdef SKIP_ASM
+/**
+ * Destroys a rider's metrics object: frees its HUD effect slots and, if asked, itself.
+ *
+ * Frees the HUDfx array (+0x1B0) with cMemMan_free when it was allocated, then the object with operator_delete when bit
+ * 0 of @p flags is set. Called by _$_6cRider with 3.
+ *
+ * @param metrix  the metrics object (this)
+ * @param flags  g++ destructor flags; bit 0 set frees the object's memory
+ */
+extern "C" void cRiderMetrix__cRiderMetrix(cRiderMetrix* metrix, int flags) {
+    cHUDFX* hudFx = metrix->HUDfx;
+    if (hudFx != 0) {
+        cMemMan_free(hudFx);
+    }
+    if (flags & 1) {
+        operator_delete((int*)metrix);
+    }
+}
+#endif
 
 //100%
 INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_linkToRider);
@@ -2590,129 +3330,3 @@ int cRiderMetrix::checkForMonsterTrick(tTrickNameDef& id)
     return 0;
 }
 #endif
-
-//100%
-INCLUDE_ASM("ai/ridermetrix", InitTerminalVelocityTable);
-#ifdef SKIP_ASM
-/**
- * Fills the terminal-velocity table used by cRider_updateTerminalVelocity.
- *
- * Each kTerminalVelocityTable[a][b][c][d] entry is 120 minus penalties: 5 when a == 0, 20/11/0 for b = 0/1/2,
- * 20/15/10/0 for c = 0..3 and 5 when d == 0 (cRider_updateTerminalVelocity indexes it as [speed attribute][surface][boost
- * level][tuck]).
- */
-extern "C" void InitTerminalVelocityTable(void)
-{
-    for (int speedAttrib = 0; speedAttrib < 2; speedAttrib++) {
-        for (int surface = 0; surface < 3; surface++) {
-            for (int boostLevel = 0; boostLevel < 4; boostLevel++) {
-                for (int tuck = 0; tuck < 2; tuck++) {
-                    int va = speedAttrib ? 0 : 5;
-                    int vb = surface ? (surface == 1 ? 11 : 0) : 20;
-                    int vc = boostLevel ? (boostLevel == 1 ? 15 : (boostLevel == 2 ? 10 : 0)) : 20;
-                    int vd = tuck ? 0 : 5;
-                    kTerminalVelocityTable[speedAttrib][surface][boostLevel][tuck] = 120.0f - (float)(va + vb + vc + vd);
-                }
-            }
-        }
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("ai/ridermetrix", cRider_updateTerminalVelocity);
-#ifdef SKIP_ASM
-/**
- * Recomputes the rider's top speed from snow type, tuck, boost level and the rider's speed stat.
- *
- * Interpolates kTerminalVelocityTable (filled by InitTerminalVelocityTable) by surface property and tuck amount for each
- * speed-attribute row, mixes the rows by the rider's speed attribute (cBEStatInterface_getSpeedAttrib on the stat interface), scales by
- * 27.78 and smooths it into the old value (TerminalVelocity) with 0.9 (0.97 when slowing), losing 2% when off natural
- * stance (IsRidingFakie != IsGoofyStance) without boost. In motion state 1 the limit is 3333.33. At uber level 11+
- * while boosting it never drops below mBoostMaxSpeed. The tuck amount is slewed channel 4 (mSlewed[4].cur).
- */
-// cRider::updateTerminalVelocity (On Tour name; pairing unverified, structure fits the retail asm)
-void cRider::updateTerminalVelocity()
-{
-    float speedAttribute = ((cBEStatInterface*)cBE::getBE()->getInterface(3))->getSpeedAttrib(mAIIndex, mStatsIndex);
-    // NOTE: the retail code adds and subtracts 1.0 (likely an inlined bx range helper).
-    speedAttribute = speedAttribute + 1.0f - 1.0f;
-    cGame* surfPropCache = SSXApp->Game;
-    tSurfData* snow = &surfPropCache->SurfPropCache->SurfData[mSurfaceType];
-    const int motionState = getMotionState();
-    const float surfaceProperty = (motionState == 0) ? snow->TerminalVelocity : 1.0f;
-    const bool fasterThanPacked = 0.0f < surfaceProperty;
-    const int lowSurfaceIndex = fasterThanPacked ? 1 : 0;
-    const float surfaceFactor = fasterThanPacked ? surfaceProperty : surfaceProperty + 1.0f;
-    float boostStrength = mBoostStrength;
-    int boostFactor = 0;
-    if (0.1f <= boostStrength) {
-        boostFactor = 1;
-        if (0.4f <= boostStrength) {
-            boostFactor = 3;
-            if (boostStrength < 0.8f) {
-                boostFactor = 2;
-            }
-        }
-    }
-    PC_HOOK(track_powerup_speed, this, &boostFactor);   // PC: Tricky's speed boost's top speed (pc/tracks/race.cpp)
-    const float crouchFactor = (motionState == 0) ? mSlewed[4].cur : 1.0f;
-    float speeds[2];
-    float newTerminalVelocity;
-    float historyFactor;
-    int i;
-    for (i = 0; i < 2; i++) {
-        const float lowTucLowSurface = kTerminalVelocityTable[i][lowSurfaceIndex][boostFactor][0];
-        const float hiTucLowSurface = kTerminalVelocityTable[i][lowSurfaceIndex][boostFactor][1];
-        const float lowTucHiSurface = kTerminalVelocityTable[i][lowSurfaceIndex + 1][boostFactor][0];
-        const float hiTucHiSurface = kTerminalVelocityTable[i][lowSurfaceIndex + 1][boostFactor][1];
-        const float lowTucLowSurfaceArea = (1.0f - surfaceFactor) * (1.0f - crouchFactor);
-        const float lowTucHiSurfaceArea = surfaceFactor * (1.0f - crouchFactor);
-        const float hiTucLowSurfaceArea = (1.0f - surfaceFactor) * crouchFactor;
-        const float hiTucHiSurfaceArea = surfaceFactor * crouchFactor;
-        speeds[i] = lowTucLowSurfaceArea * lowTucLowSurface + lowTucHiSurfaceArea * lowTucHiSurface
-                  + hiTucLowSurfaceArea * hiTucLowSurface + hiTucHiSurfaceArea * hiTucHiSurface;
-    }
-    if (motionState == MS_Air) {
-        newTerminalVelocity = kph2cps(120.0f);
-    } else {
-        newTerminalVelocity = kph2cps(speedAttribute * speeds[1] + (1.0f - speedAttribute) * speeds[0]);
-        ConsecutiveAirFrames = 0;
-        historyFactor = 0.9f;
-        if (IsRidingFakie != IsGoofyStance) {
-            if (mBoostStrength <= 0.0f) {
-                newTerminalVelocity *= 0.98f;
-            }
-        }
-        if (newTerminalVelocity < TerminalVelocity) {
-            historyFactor = 0.97f;
-        }
-        newTerminalVelocity = (1.0f - historyFactor) * newTerminalVelocity + historyFactor * TerminalVelocity;
-    }
-    TerminalVelocity = newTerminalVelocity;
-    if (mUberLevel >= 11 && 0.0f < mBoostStrength) {
-        TerminalVelocity = MaxOf(mBoostMaxSpeed, newTerminalVelocity);
-    }
-}
-#endif
-
-
-//100%
-INCLUDE_ASM("ai/ridermetrix", compareLoadListNames__FPv);
-#ifdef SKIP_ASM
-/**
- * Compares two load-list names without case: forwards to strcasecmp.
- *
- * The sort comparator cRider_addPartModelsToLoadList and cRider_addPartTexturesToLoadList pass to qsort. Its g++ 2.95
- * symbol says one parameter (void*), but qsort passes two and retail forwards both registers; bound by asm label.
- *
- * @param firstEntry   the first load-list entry (its FileName at offset 0)
- * @param secondEntry  the second
- * @return strcasecmp's result
- */
-int compareLoadListNames(const void* firstEntry, const void* secondEntry)
-{
-    return strcasecmp((const char*)firstEntry, (const char*)secondEntry);
-}
-#endif
-

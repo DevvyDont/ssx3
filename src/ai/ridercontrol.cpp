@@ -1,4 +1,3 @@
-#include "vtable.h"
 #include "pc_hook.h"
 #include "common.h"
 #include "minmax.h"
@@ -6,13 +5,9 @@
 #include "vu0.h"
 #include "ai/rideranim.h"
 #include "ai/riderhandler.h"
-#include "animation/animsequencer.h"
 #include "bx/math3d.h"
 #include "animation/animmodel.h"
-#include "ai/hudfx.h"
-#include "ai/ridermetrix.h"
 #include "ai/ai.h"
-#include "online/gamecomm.h"
 #include "main/game.h"
 #include "main/ssxapp.h"
 #include "ai/rider.h"
@@ -20,374 +15,9 @@
 #include "ai/airpredictor.h"
 #include "replay/replay.h"
 #include "wscript/wscriptman.h"
-#include "bx/bxutil.h"
 #include "bx/cubicspline.h"
-#include "bx/mathconst.h"
 #include "bx/memory.h"
 #include "bx/ps2main.h"
-#include "libc.h"
-
-//100%
-INCLUDE_ASM("seg/seg_14B10", cAI_setAIState);
-#ifdef SKIP_ASM
-/**
- * Changes the AI state when the requested one differs from the current one.
- *
- * Saves CurrentAIState and CurrentAIStateHandler as the previous state and handler, then calls
- * cAI_forceAIState(), which installs the new state's id, handler and name. Asking for the current state does
- * nothing.
- *
- * @param state  the new AI state (tAIState)
- */
-void cAI::setAIState(tAIState state)
-{
-    int old = CurrentAIState;
-    if (state != old) {
-        PreviousAIState = old;
-        PreviousAIStateHandler = CurrentAIStateHandler;
-        forceAIState(state);
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_14B10", cAI_forceAIState);
-#ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-
-/**
- * Sets the AI's game-flow state with its handler and name, without any change handling.
- *
- * States: 1 GameInit, 2 Freeride, 3 PreRace, 4 Countdown, 5 Race, 6 EndRace, 7 Shutdown; anything else clears
- * all three.
- *
- * @param state  the state (On Tour tAIState)
- */
-// Forces the AI into the given state: state id, its state block and its name.
-void cAI::forceAIState(int state)
-{
-    switch (state) {
-    case AIS_GameInit:
-        CurrentAIState = AIS_GameInit;
-        AIStateName = "GameInit";
-        CurrentAIStateHandler = &mGameInitHandler;
-        break;
-    case AIS_Freeride:
-        CurrentAIState = AIS_Freeride;
-        AIStateName = "Freeride";
-        CurrentAIStateHandler = &mFreerideHandler;
-        break;
-    case AIS_PreRace:
-        CurrentAIState = AIS_PreRace;
-        AIStateName = "PreRace";
-        CurrentAIStateHandler = &mPreRaceHandler;
-        break;
-    case AIS_Countdown:
-        CurrentAIState = AIS_Countdown;
-        AIStateName = "Countdown";
-        CurrentAIStateHandler = &mCountdownHandler;
-        break;
-    case AIS_Race:
-        CurrentAIState = AIS_Race;
-        AIStateName = "Race";
-        CurrentAIStateHandler = &mRaceHandler;
-        break;
-    case AIS_EndRace:
-        CurrentAIState = AIS_EndRace;
-        AIStateName = "EndRace";
-        CurrentAIStateHandler = &mEndRaceHandler;
-        break;
-    case AIS_Shutdown:
-        CurrentAIState = AIS_Shutdown;
-        AIStateName = "Shutdown";
-        CurrentAIStateHandler = &mShutdownHandler;
-        break;
-    default:
-        CurrentAIStateHandler = 0;
-        AIStateName = 0;
-        CurrentAIState = 0;
-        break;
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_14B10", cAI_AIStateUpdate);
-#ifdef SKIP_ASM
-/**
- * Runs the AI's game-flow state: on a change, the old handler's exit (OnLoseState) and the new handler's enter
- * (OnGainState), then the update (OnUpdate).
- */
-void cAI::AIStateUpdate()
-{
-    if (PreviousAIState != CurrentAIState) {
-        cAIStateHandler* prev = PreviousAIStateHandler;
-        if (prev != 0) {
-            prev->OnLoseState(*this);
-        }
-        CurrentAIStateHandler->OnGainState(*this);
-        PreviousAIStateHandler = 0;
-        PreviousAIState = CurrentAIState;
-    }
-    CurrentAIStateHandler->OnUpdate(*this);
-}
-#endif
-
-/**
- * Does nothing: the game-init state handler's enter step (slot 1, word 3, of its vtable cGameInitHandler_vtbl).
- *
- * cAI_AIStateUpdate calls it with the handler and the AI when the AI enters the game-init state.
- */
-void cGameInitHandler::OnGainState(cAI&)
-{
-}
-
-//100%
-INCLUDE_ASM("seg/seg_14B10", cGameInitHandler_OnUpdate);
-#ifdef SKIP_ASM
-/**
- * The game-init state handler's update step: moves the AI on to the freeride state (setAIState).
- *
- * Slot 3 (word 7) of the handler's vtable cGameInitHandler_vtbl; cAI_AIStateUpdate runs it every AI tick.
- *
- * @param ai  the AI
- */
-void cGameInitHandler::OnUpdate(cAI& ai)
-{
-    ai.setAIState(AIS_Freeride);
-}
-#endif
-
-/**
- * Does nothing: the game-init state handler's exit step (slot 2, word 5, of its vtable cGameInitHandler_vtbl).
- *
- * cAI_AIStateUpdate calls it with the handler and the AI when the AI leaves the game-init state.
- */
-void cGameInitHandler::OnLoseState(cAI&)
-{
-}
-
-//100%
-INCLUDE_ASM("seg/seg_14B10", cFreerideHandler_OnGainState);
-#ifdef SKIP_ASM
-/**
- * The freeride state handler's enter step: clears the AI's ComputerRidersActive (+0x14).
- *
- * Slot 1 (word 3) of the handler's vtable cFreerideHandler_vtbl; cAI_AIStateUpdate calls it when the AI enters the state.
- *
- * @param ai  the AI
- */
-void cFreerideHandler::OnGainState(cAI& ai)
-{
-    ai.ComputerRidersActive = 0;
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_14B10", cFreerideHandler_OnUpdate);
-#ifdef SKIP_ASM
-/**
- * The freeride state handler's update step: moves the AI on to the race state (setAIState).
- *
- * Slot 3 (word 7) of the handler's vtable cFreerideHandler_vtbl; cAI_AIStateUpdate runs it every AI tick.
- *
- * @param ai  the AI
- */
-void cFreerideHandler::OnUpdate(cAI& ai)
-{
-    ai.setAIState(AIS_Race);
-}
-#endif
-
-/**
- * Does nothing: the freeride state handler's exit step (slot 2, word 5, of its vtable cFreerideHandler_vtbl).
- *
- * cAI_AIStateUpdate calls it with the handler and the AI when the AI leaves the freeride state.
- */
-void cFreerideHandler::OnLoseState(cAI&)
-{
-}
-
-//100%
-INCLUDE_ASM("seg/seg_14B10", cPreRaceHandler_OnGainState);
-#ifdef SKIP_ASM
-/**
- * The pre-race state handler's enter step: clears the AI's EventTimerTick (+0xC) and the handler's mState.
- *
- * Slot 1 (word 3) of the handler's vtable cPreRaceHandler_vtbl; cAI_AIStateUpdate calls it when the AI enters the state.
- *
- * @param ai  the AI
- */
-void cPreRaceHandler::OnGainState(cAI& ai)
-{
-    ai.EventTimerTick = 0;
-    mState = 0;
-}
-#endif
-
-/**
- * Does nothing: the pre-race state handler's update step (slot 3, word 7, of its vtable cPreRaceHandler_vtbl).
- *
- * cAI_AIStateUpdate runs it every AI tick in the pre-race state.
- */
-void cPreRaceHandler::OnUpdate(cAI&)
-{
-}
-
-/**
- * Does nothing: the pre-race state handler's exit step (slot 2, word 5, of its vtable cPreRaceHandler_vtbl).
- *
- * cAI_AIStateUpdate calls it when the AI leaves the pre-race state.
- */
-void cPreRaceHandler::OnLoseState(cAI&)
-{
-}
-
-//100%
-INCLUDE_ASM("seg/seg_14B10", cCountdownHandler_OnGainState);
-#ifdef SKIP_ASM
-/**
- * Starts the race countdown: three seconds of AI ticks.
- *
- * Sets the AI's CountdownTicksLeft (+0x1C) to 180 (3 s at 60 Hz, On Tour kUpdateHz). Slot 1 of the countdown handler's
- * vtable (cCountdownHandler_vtbl), run by cAI_AIStateUpdate when the AI enters the countdown state.
- *
- * @param ai  the AI
- */
-void cCountdownHandler::OnGainState(cAI& ai)
-{
-    ai.CountdownTicksLeft = 180;
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_14B10", cCountdownHandler_OnUpdate);
-#ifdef SKIP_ASM
-/**
- * Ticks the race countdown and starts the race when it runs out.
- *
- * Decrements the AI's CountdownTicksLeft (+0x1C) while it is positive; at 0 it moves the AI on to the race
- * state. Slot 3 of the countdown handler's vtable (cCountdownHandler_vtbl), run by cAI_AIStateUpdate every AI tick.
- *
- * @param ai  the AI
- */
-void cCountdownHandler::OnUpdate(cAI& ai)
-{
-    int ticksLeft = ai.CountdownTicksLeft;
-    if (ticksLeft <= 0) {
-        ai.setAIState(AIS_Race);
-        return;
-    }
-    ai.CountdownTicksLeft = ticksLeft - 1;
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_14B10", cCountdownHandler_OnLoseState);
-#ifdef SKIP_ASM
-/**
- * Ends the race countdown state by clearing the countdown.
- *
- * Sets the AI's CountdownTicksLeft (+0x1C) to 0. Slot 2 of the countdown handler's vtable (cCountdownHandler_vtbl), run by
- * cAI_AIStateUpdate when the AI leaves the countdown state.
- *
- * @param ai  the AI
- */
-void cCountdownHandler::OnLoseState(cAI& ai)
-{
-    ai.CountdownTicksLeft = 0;
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_14B10", cRaceHandler_OnGainState);
-#ifdef SKIP_ASM
-/**
- * Tells the online game layer that the race has started.
- *
- * Calls cGameComm_gameStartRace on cGameComm_mGameComm when an online game comm exists. Slot 1 of cRaceHandler's vtable
- * (cRaceHandler_vtbl), run by cAI_AIStateUpdate when the AI enters the race state; it does not use the AI.
- */
-void cRaceHandler::OnGainState(cAI&)
-{
-    if (cGameComm_mGameComm != 0) {
-        cGameComm_mGameComm->gameStartRace();
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_14B10", cRaceHandler_OnUpdate);
-#ifdef SKIP_ASM
-/**
- * Advances the race clock and ends the race once it is finished.
- *
- * Increments the AI's EventTimerTick (+0xC). When cAI_isRaceFinished returns 1 it sets AI state 6 (end race) and the
- * game state to 5 (cGame_setState(SSXApp->Game, 5, 0, 0), On Tour cGame::setState). Slot 3 of cRaceHandler's vtable
- * (cRaceHandler_vtbl); cRaceHandler keeps the base cAIStateHandler_OnLoseState.
- *
- * @param ai  the AI
- */
-void cRaceHandler::OnUpdate(cAI& ai)
-{
-    ai.EventTimerTick = ai.EventTimerTick + 1;
-    if (ai.isRaceFinished() == true) {
-        ai.setAIState(AIS_EndRace);
-        SSXApp->Game->setState(5, 0, 0);
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_14B10", cEndRaceHandler_OnGainState);
-#ifdef SKIP_ASM
-/**
- * The end-race state handler's enter step: tells the online game layer the game has ended.
- *
- * Calls cGameComm_gameEnded on cGameComm_mGameComm when an online game comm exists. Slot 1 (word 3) of the handler's
- * vtable cEndRaceHandler_vtbl; it does not use the AI.
- */
-void cEndRaceHandler::OnGainState(cAI&)
-{
-    if (cGameComm_mGameComm != 0) {
-        cGameComm_mGameComm->gameEnded();
-    }
-}
-#endif
-
-/**
- * Does nothing: the end-race state handler's update step (slot 3, word 7, of its vtable cEndRaceHandler_vtbl).
- *
- * cAI_AIStateUpdate runs it every AI tick in the end-race state.
- */
-void cEndRaceHandler::OnUpdate(cAI&)
-{
-}
-
-/**
- * Does nothing: the end-race state handler's exit step (slot 2, word 5, of its vtable cEndRaceHandler_vtbl).
- *
- * cAI_AIStateUpdate calls it when the AI leaves the end-race state.
- */
-void cEndRaceHandler::OnLoseState(cAI&)
-{
-}
-
-//100%
-INCLUDE_ASM("seg/seg_14B10", cShutdownHandler_OnGainState);
-#ifdef SKIP_ASM
-/**
- * Shuts the AI down when its state machine enters the shutdown state.
- *
- * Calls shutdown() on the AI the state machine passes in.
- *
- * @param ai  the AI that gains the state
- */
-void cShutdownHandler::OnGainState(cAI& ai)
-{
-    ai.shutdown();
-}
-#endif
 
 /**
  * Does nothing: the shutdown state handler's update step (slot 3, word 7, of cShutdownHandler_vtbl).
@@ -408,7 +38,7 @@ void cShutdownHandler::OnLoseState(cAI&)
 }
 
 //100%
-INCLUDE_ASM("seg/seg_14B10", cRider_setupLean);
+INCLUDE_ASM("ai/ridercontrol", cRider_setupLean);
 #ifdef SKIP_ASM
 static inline float Clamp_3E80(float v, float lo, float hi)
 {
@@ -441,7 +71,7 @@ void cRider::setupLean(float desLean)
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_14B10", cRider_setupRailBalance);
+INCLUDE_ASM("ai/ridercontrol", cRider_setupRailBalance);
 #ifdef SKIP_ASM
 static inline float Clamp_3F38(float v, float lo, float hi)
 {
@@ -467,7 +97,7 @@ void cRider::setupRailBalance(float desBal)
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_14B10", cRider_setupCrouchBrake);
+INCLUDE_ASM("ai/ridercontrol", cRider_setupCrouchBrake);
 #ifdef SKIP_ASM
 static inline float Clamp_3F88(float v, float lo, float hi)
 {
@@ -533,7 +163,7 @@ void cRider::setupCrouchBrake(float desCrouch, float desBrake)
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_14B10", cRider_setupBoostWarp);
+INCLUDE_ASM("ai/ridercontrol", cRider_setupBoostWarp);
 #ifdef SKIP_ASM
 extern "C" int cAudioInterface_bxAudio();
 extern "C" void cSSXAudio_TurboOn(int mgr, char* rider, bool b);
@@ -578,7 +208,7 @@ void cRider::setupBoostWarp(bool isHeld, bool isPressed)
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_14B10", cRider_applyJumpPop);
+INCLUDE_ASM("ai/ridercontrol", cRider_applyJumpPop);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" void cReplay_eventJump(int a, int b, void* c);
@@ -1012,7 +642,7 @@ void cRider::applyJumpPop(float speedFactor)
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_14B10", cRider_isChangeFakieGround);
+INCLUDE_ASM("ai/ridercontrol", cRider_isChangeFakieGround);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct Q_4CC0 {
@@ -1100,7 +730,7 @@ extern "C" bool cRider_isChangeFakieGround(char* vrider)
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_14B10", cRider_isChangeFakieAir);
+INCLUDE_ASM("ai/ridercontrol", cRider_isChangeFakieAir);
 #ifdef SKIP_ASM
 extern "C" void cRider_updateOrientationImplicit(cRider* self);
 extern "C" void cRider_doChangeFakie(cRider* s);
@@ -1386,7 +1016,7 @@ extern "C" int cRider_isChangeFakieAir(cRider* rider)
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_14B10", cRider_doChangeFakie);
+INCLUDE_ASM("ai/ridercontrol", cRider_doChangeFakie);
 #ifdef SKIP_ASM
 struct Q_5168 {
     float x, y, z, w;
@@ -1446,7 +1076,7 @@ void cRider::doChangeFakie()
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_14B10", cRider_doRailslideModeOrientation);
+INCLUDE_ASM("ai/ridercontrol", cRider_doRailslideModeOrientation);
 #ifdef SKIP_ASM
 struct V3_5358 {
     float x, y, z;
@@ -1550,7 +1180,7 @@ void cRider::doRailslideModeOrientation()
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_14B10", cRider_undoRailslideModeOrientation);
+INCLUDE_ASM("ai/ridercontrol", cRider_undoRailslideModeOrientation);
 #ifdef SKIP_ASM
 struct Q_5640 {
     float x, y, z, w;
@@ -1629,7 +1259,7 @@ void cRider::undoRailslideModeOrientation()
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_14B10", cRider_snapAxisIncrement);
+INCLUDE_ASM("ai/ridercontrol", cRider_snapAxisIncrement);
 #ifdef SKIP_ASM
 static inline float Atan2_58B8(float y, float x)
 {
@@ -1693,7 +1323,7 @@ void cRider::snapAxisIncrement(float& y, float& x, float step, float eps)
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_14B10", cRider_getStartGateKneeOffset);
+INCLUDE_ASM("ai/ridercontrol", cRider_getStartGateKneeOffset);
 #ifdef SKIP_ASM
 extern "C" int cBE_getBE();
 extern "C" int cBE_getInterface__Fv(int, int);
@@ -1711,7 +1341,7 @@ float cRider::getStartGateKneeOffset()
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_14B10", cRider_getStartGateHorizOffset);
+INCLUDE_ASM("ai/ridercontrol", cRider_getStartGateHorizOffset);
 #ifdef SKIP_ASM
 /**
  * Returns how far the rider's start position moves forward for its character's size.
@@ -1728,7 +1358,7 @@ float cRider::getStartGateHorizOffset()
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_14B10", cRider_checkForReaction);
+INCLUDE_ASM("ai/ridercontrol", cRider_checkForReaction);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" void cSSXAudio_SpeakCheer(int snd, void* rider, int side);
@@ -1795,719 +1425,5 @@ void cRider::checkForReaction()
     }
     ReactionEventType = kREACT_None;
     ReactionEventTick = -1;
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_14B10", cRider_checkForProximityAction);
-#ifdef SKIP_ASM
-// Wraps an angle into [-pi, pi).
-static inline float Wrap_5D48(float x)
-{
-    return x - FloorF(x * (1.0f / 6.2831855f) + 0.5f) * 6.2831855f;
-}
-
-static inline t4Vector GetFront_5D48(cRider* rider)
-{
-    return rider->mMatrix.row[1];
-}
-
-/**
- * Once a second, may make the rider glance at a nearby rider (within 1000 units) that is out of view.
- *
- * An aggressive rival more than 60 degrees off the heading, not glanced at in the last 600 ticks, gets an
- * upper-body
- * look (one for behind); otherwise any rider more than 120 degrees off gets a head turn. The second random
- * test
- * (below 100 of 100) always passes.
- */
-// Plays a glance animation towards a nearby rider (sRiderPair mDistance/mAngle).
-void cRider::checkForProximityAction()
-{
-    if (mRiderAnim->getCurrentAnimCategory(1) != 0) {
-        ProximityActionDelay = 0.0f;
-        return;
-    }
-    ProximityActionDelay += 1.0f / 60.0f;
-    if (ProximityActionDelay < 1.0f)
-        return;
-
-    float heading = Atan2_58B8(GetFront_5D48(this).y, GetFront_5D48(this).x);
-    int i;
-
-    if ((int)(AIrand() % 100) < 90) {
-        float glance = deg2rad(60.0f);
-        float behind = deg2rad(135.0f);
-        for (i = 0; i < 6; i++) {
-            if (mRelations[i].mValid != 0 && mRelations[i].mAggressive != 0) {
-                if (mRelations[i].LastTauntTick + 600 <= AITick()) {
-                    float diff = Wrap_5D48(mRelations[i].mAngle - heading);
-                    if (mRelations[i].mDistance < 1000.0f) {
-                        float ad = __builtin_fabsf(diff);
-                        if (ad > glance) {
-                            mRelations[i].LastTauntTick = AITick();
-                            mRiderAnim->GraftMask = mUpperBodyBoneMask;
-                            if (ad > behind) {
-                                mRiderAnim->play(319, false, -1.0f);
-                            } else {
-                                int left = diff < 0.0f;
-                                if (left == IsRidingFakie)
-                                    mRiderAnim->play(321, false, -1.0f);
-                                else
-                                    mRiderAnim->play(320, false, -1.0f);
-                            }
-                            mRiderAnim->GraftMask = -1;
-                            return;
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    if ((int)(AIrand() % 100) < 100) {
-        float wide = deg2rad(120.0f);
-        for (i = 0; i < 6; i++) {
-            if (mRelations[i].mValid != 0) {
-                float diff = Wrap_5D48(mRelations[i].mAngle - heading);
-                if (mRelations[i].mDistance < 1000.0f) {
-                    if (__builtin_fabsf(diff) > wide) {
-                        mRiderAnim->GraftMask = mHeadBoneMask;
-                        int left = diff < 0.0f;
-                        if (left == IsRidingFakie)
-                            mRiderAnim->play(317, false, -1.0f);
-                        else
-                            mRiderAnim->play(316, false, -1.0f);
-                        mRiderAnim->GraftMask = -1;
-                        return;
-                    }
-                }
-            }
-        }
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_14B10", cRider_checkForReset);
-#ifdef SKIP_ASM
-extern "C" void cSSXAudio_PlayerResetEvent(int, void *);
-
-/**
- * Resets the rider when the reset input is pressed or an automatic reset is forced.
- *
- * Clears the power-up timers, records an auto-reset metric for reset kinds 1 and 4, enters the reset motion
- * state
- * (3) and tells the sound system and the replay.
- *
- * @param isResetInput  nonzero when the player pressed reset
- * @param forceAutoReset  automatic reset kind, 0 for none (On Tour eAutoReset)
- * @return true when the rider resets
- */
-bool cRider::checkForReset(int isResetInput, eAutoReset forceAutoReset)
-{
-    PC_HOOK(freeroam_reset, this, &isResetInput); // PC: online Free Ride's finish-zone reset (pc/net/freeride.cpp)
-    if (isResetInput != 0 || forceAutoReset != eAR_None) {
-        mPowerUpBoostTimer = 0.0f;
-        mPowerUpTrickTimer = 0.0f;
-        if (forceAutoReset == eAR_ResetSurface || forceAutoReset == eAR_Scripted)
-            mMetrix->evAutoResetSurface();
-        mRiderHandler->IsAutoReset = (forceAutoReset != eAR_None);
-        setControlState(9);
-        setMotionState(3);
-        cSSXAudio_PlayerResetEvent(cAudioInterface_bxAudio(), ((char*)this));
-        SSXApp->Game->Replay->eventReset(mAIIndex);
-        return true;
-    }
-    return false;
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_14B10", cRider_checkForBoardPress);
-#ifdef SKIP_ASM
-// PORT: returns a value (target keeps the state in v1 across the call)
-
-/**
- * Starts a board press from the press input.
- *
- * Nothing happens when @p dir is 0, while rail-sliding sideways (RailslideMode 3 or 4), or on the ground (motion state 0)
- * while moving backward (mVelocity . mGroundForward < 0). A positive input plays 0x18 and sets the press mode
- * (PressMode, +0x330; On Tour PressMode) to 1, a negative one plays 0x20 and sets 2; then control state 1
- * (cRider_setControlState__FPv).
- *
- * @param dir  the press input (On Tour boardPress): its sign picks the press
- * @return true when a press started
- */
-bool cRider::checkForBoardPress(float dir)
-{
-    int st;
-    if (dir == 0.0f) return false;
-    if (RailslideMode == kRSM_FS || RailslideMode == kRSM_BS) return false;
-    if (!getMotionState()) {
-        if (Vec4Dot(*(&mVelocity), *(&mGroundForward)) < 0.0f) return false;
-    }
-    if (dir > 0.0f) {
-        mRiderAnim->play(0x18, false, -1.0f);
-        PressMode = 1;
-    } else {
-        mRiderAnim->play(0x20, false, -1.0f);
-        PressMode = 2;
-    }
-    setControlState(1);
-    return true;
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_14B10", cRider_checkForPrewind);
-#ifdef SKIP_ASM
-/**
- * Starts a prewind (the jump wind-up) from the jump button.
- *
- * A press sends cheat input 1 (cCheatFX_setCheatInput on the handler's +0xD20). On a press, or while the jump is held
- * and the timer at +0x360 (On Tour JumpHeldSec) is 0, it ends a board press (cBoardPressControl_forceExit on the
- * handler's +0x1D0, in control state 1) and sets control state 2. Otherwise it sets the timer to 1.0.
- *
- * @param isJumpHeld  nonzero while the jump button is held
- * @param isJumpPressed  nonzero on the frame the jump button is pressed
- * @return true when the prewind started
- */
-bool cRider::checkForPrewind(bool isJumpHeld, bool isJumpPressed)
-{
-    if (isJumpPressed != 0)
-        mRiderHandler->setCheatInput(1);
-    if ((JumpHeldSec == 0.0f && isJumpHeld != 0) || isJumpPressed != 0) {
-        if (getControlState() == CS_BoardPress)
-            mRiderHandler->forceExit();
-        setControlState(2);
-        return true;
-    }
-    JumpHeldSec = 1.0f;
-    return false;
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_14B10", cRider_checkForFinishLine);
-#ifdef SKIP_ASM
-/**
- * Puts the rider into control state 10 once the value at +0x470 is not negative (cRider_setControlState).
- *
- * The control updates (cCruiseControl_update, cPrewindControl_update, cBumpControl_update, cBoardPressControl_update)
- * call it.
- *
- * @return true when the state was set
- */
-bool cRider::checkForFinishLine()
-{
-    if (mFinishTime >= 0.0f) {
-        setControlState(10);
-        return true;
-    }
-    return false;
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_14B10", cRider_checkForPunch);
-#ifdef SKIP_ASM
-extern "C" int tEventFlags_isJustChanged(void* p, int i);
-struct cAnimSequence;
-
-static inline t4Vector GetSide_163B0(cRider* rider)
-{
-    return rider->mMatrix.row[0];
-}
-
-static inline int seqDone_163B0(tEventFlags* p)
-{
-    return p->isSet1(2) && tEventFlags_isJustChanged(p, 2);
-}
-
-/**
- * Starts or chains the rider's punch animations from the left and right punch inputs and aims the attack
- * sideways.
- *
- * One input starts a left or right punch (by stance); both start a two-handed one; repeats chain into
- * follow-up
- * punches once the current one is done. The attack blend eases toward 1 while a punch plays.
- *
- * @param isLeft  nonzero when the left punch input is down
- * @param isRight  nonzero when the right punch input is down
- * @return true while a punch animation is playing
- */
-bool cRider::checkForPunch(bool isLeft, bool isRight)
-{
-    if (mRiderAnim->getCurrentAnimCategory(1) == kANCAT_Block) {
-        if (isLeft != 0 && isRight != 0) {
-            if (seqDone_163B0(&mRiderAnim->getCurrentAnimSequence(1)->Events)) {
-                mRiderAnim->getCurrentAnimSequence(1)->TimeScale = 0.0f;
-                mRiderAnim->GraftMask = mUpperBodyBoneMask;
-                mRiderAnim->play(325, false, -1.0f);
-                float w = mRiderAnim->getCurrentAnimSequence(1)->CurrentWeight;
-                float targWeight = mRiderAnim->getCurrentAnimSequence(1)->TargetWeight;
-                float weightTimer = mRiderAnim->getCurrentAnimSequence(1)->WeightTimer;
-                cAnimSequence* baseSeq = mRiderAnim->getCurrentAnimSequence(0);
-                baseSeq->TargetWeight = w;
-                baseSeq->CurrentWeight = w;
-                if (weightTimer != 0.0f)
-                    (mRiderAnim->getCurrentAnimSequence(0))->fadeWeight(targWeight,
-                            weightTimer);
-                mRiderAnim->GraftMask = -1;
-            }
-        } else {
-            mRiderAnim->getCurrentAnimSequence(1)->TimeScale = 1.0f;
-            mRiderAnim->blendOutAll(0, 0.1f);
-        }
-    }
-    if (mRiderAnim->getCurrentAnimCategory(1) == kANCAT_Punch) {
-        int id = mRiderAnim->getCurrentAnimID(1);
-        int match = IsRidingFakie ? id == kAID_PunchTS : id == kAID_PunchHS;
-        if ((isLeft != 0 && isRight == 0 && match) || (isLeft == 0 && isRight != 0 && !match)) {
-            if (seqDone_163B0(&mRiderAnim->getCurrentAnimSequence(1)->Events)) {
-                mRiderAnim->getCurrentAnimSequence(1)->TimeScale = 0.0f;
-                mRiderAnim->GraftMask = mUpperBodyBoneMask;
-                if (id == kAID_PunchTS)
-                    mRiderAnim->play(326, false, -1.0f);
-                else
-                    mRiderAnim->play(327, false, -1.0f);
-                mRiderAnim->GraftMask = -1;
-            }
-            if (mRiderAnim->getCurrentAnimCategory(0) == kANCAT_Punch) {
-                float blendStep = mTimeScale * 0.011111112f;
-                float cur = PunchStrength;
-                float newBlend = 1.0f;
-                if (blendStep + 1.0f < cur)
-                    newBlend = cur - blendStep;
-                else if (cur < 1.0f - blendStep)
-                    newBlend = cur + blendStep;
-                PunchStrength = newBlend;
-                cAnimSequence* baseSeq = mRiderAnim->getCurrentAnimSequence(0);
-                baseSeq->CurrentWeight = baseSeq->TargetWeight = PunchStrength;
-            }
-            if (match)
-                PunchVect = Vec4Scale(GetSide_163B0(this), -1.0f);
-            else
-                PunchVect = GetSide_163B0(this);
-        } else {
-            mRiderAnim->getCurrentAnimSequence(1)->TimeScale = 1.0f;
-            mRiderAnim->blendOutAll(0, 0.1f);
-        }
-    }
-    if (isLeft != 0 && isRight != 0) {
-        if (mRiderAnim->getCurrentAnimCategory(1) == kANCAT_Punch &&
-            mRiderAnim->getCurrentAnimSequence(1)->Events.isSet1(0) != 0 &&
-            mRiderAnim->getCurrentAnimSequence(1)->Events.isSet1(1) == 0)
-            return true;
-        if (mRiderAnim->getCurrentAnimCategory(1) == kANCAT_Block &&
-            mRiderAnim->getCurrentAnimSequence(1)->Events.isSet1(1) == 0)
-            return true;
-        mRiderAnim->GraftMask = mUpperBodyBoneMask;
-        mRiderAnim->play(kAID_Block, true, -1.0f);
-        mRiderAnim->GraftMask = -1;
-        PunchStrength = 0.0f;
-    } else if (isLeft != 0 || isRight != 0) {
-        if (mRiderAnim->getCurrentAnimCategory(1) == kANCAT_Block &&
-            mRiderAnim->getCurrentAnimSequence(1)->Events.isSet1(0) != 0 &&
-            mRiderAnim->getCurrentAnimSequence(1)->Events.isSet1(1) == 0)
-            return true;
-        if (mRiderAnim->getCurrentAnimCategory(1) == kANCAT_Punch &&
-            mRiderAnim->getCurrentAnimSequence(1)->Events.isSet1(1) == 0)
-            return true;
-        int anim;
-        if (isLeft != 0) {
-            anim = IsRidingFakie ? kAID_PunchTS : kAID_PunchHS;
-            PunchVect = Vec4Scale(GetSide_163B0(this), -1.0f);
-        } else {
-            PunchVect = GetSide_163B0(this);
-            anim = IsRidingFakie ? kAID_PunchHS : kAID_PunchTS;
-        }
-        mRiderAnim->GraftMask = mUpperBodyBoneMask;
-        mRiderAnim->play(anim, true, -1.0f);
-        mRiderAnim->GraftMask = -1;
-        PunchStrength = 0.0f;
-    }
-    return mRiderAnim->getCurrentAnimCategory(
-            1) == kANCAT_Block || mRiderAnim->getCurrentAnimCategory(1) == kANCAT_Punch;
-}
-#endif
-
-/**
- * Does nothing: an empty function that returns at once.
- *
- * cRider_doRailslideModeOrientation calls it with the rider as its last step; the C declares no parameters.
- */
-extern "C" void cRider_verifyRailslideModeDEBUG(void) {
-}
-
-//100%
-INCLUDE_ASM("seg/seg_14B10", gGetGrabName);
-#ifdef SKIP_ASM
-/**
- * Returns a grab's name text: entry @p grabIndex of the table gGrabNameTable ("", "Combo Grab ", "", "Indy ", "Method ", ...),
- * the table gGenTrickName builds trick names from.
- *
- * cFEStateUberTrick_onWidgetEvent and cFEStateUberTrick_updateTrickMenu use it.
- *
- * @param grabIndex  the table index
- * @return the name (as an int)
- */
-extern "C" int gGetGrabName(int grabIndex) {
-    return gGrabNameTable[grabIndex];
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_14B10", gGenTrickName);
-#ifdef SKIP_ASM
-// From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-
-struct sTrickDesc {
-    unsigned int f0 : 3;
-    unsigned int f3 : 4;
-    unsigned int f7 : 3;
-    unsigned int f10 : 2;
-    unsigned int f12 : 4;
-    unsigned int f16 : 3;
-    unsigned int f19 : 3;
-    unsigned int f22 : 6;
-    unsigned int f28 : 4;
-    unsigned int f32 : 3;
-    unsigned int f35 : 7;
-    unsigned int f42 : 1;
-    unsigned int f43 : 7;
-    unsigned int f50 : 2;
-    unsigned int f52 : 4;
-    unsigned int f56 : 3;
-    unsigned int f59 : 5;
-};
-
-extern char* D_0043CFB0[];
-extern char* D_0043CFC8[];
-extern char* D_0043CFE0[];
-extern char* D_0043D0C0[];
-extern char* D_004A0FF0[2];
-extern char* D_0043D2B8[];
-extern char* D_0043D2D0[];
-extern char* D_0043D2E0[];
-extern char* D_0043D100[];
-extern char* D_0043D320[];
-
-/**
- * Builds a trick's display name by joining the name pieces its descriptor's fields select from the trick-name
- * tables.
- *
- * There is no check on the output's length; the third argument is unused.
- *
- * @param out  receives the name
- * @param nameDef  the trick descriptor
- */
-extern "C" void gGenTrickName(char* out, const sTrickDesc* nameDef, int)
-{
-    const char* part;
-    part = gStrTrickNameRail[nameDef->f0];
-    while (*part) *out++ = *part++;
-    part = gStrTrickNameRailspin[nameDef->f3];
-    while (*part) *out++ = *part++;
-    part = gStrTrickNameTakeoff[nameDef->f7];
-    while (*part) *out++ = *part++;
-    part = gStrTrickNameOrient[nameDef->f10];
-    while (*part) *out++ = *part++;
-    part = gStrTrickNameSpin[nameDef->f12];
-    while (*part) *out++ = *part++;
-    part = D_0043CFB0[nameDef->f16];
-    while (*part) *out++ = *part++;
-    part = D_0043CFC8[nameDef->f19];
-    while (*part) *out++ = *part++;
-    part = D_0043CFE0[nameDef->f22];
-    while (*part) *out++ = *part++;
-    part = D_0043D0C0[nameDef->f28];
-    while (*part) *out++ = *part++;
-    part = ((char**)gGrabNameTable)[nameDef->f35];
-    while (*part) *out++ = *part++;
-    part = D_004A0FF0[nameDef->f42];
-    while (*part) *out++ = *part++;
-    part = ((char**)gGrabNameTable)[nameDef->f43];
-    while (*part) *out++ = *part++;
-    part = D_0043D2B8[nameDef->f32];
-    while (*part) *out++ = *part++;
-    part = D_0043D2D0[nameDef->f50];
-    while (*part) *out++ = *part++;
-    part = D_0043D2E0[nameDef->f52];
-    while (*part) *out++ = *part++;
-    part = D_0043D100[nameDef->f56];
-    while (*part) *out++ = *part++;
-    part = D_0043D320[nameDef->f59];
-    while (*part) *out++ = *part++;
-    *out = 0;
-}
-#endif
-
-//100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("seg/seg_14B10", gGenMonsterTrickReqName);
-#ifdef SKIP_ASM
-extern "C" void MEM_fill(void* p, int c, int n);
-
-// Packed trick id (64-bit EE `long` bitfields).
-struct sTrickBits_6E10 {
-    ulong pad0 : 10;
-    ulong kind : 2;             // 10
-    ulong dir : 4;              // 12
-    ulong spin : 3;             // 16
-    ulong flip : 3;             // 19
-    ulong pad22 : 6;
-    ulong grab : 4;             // 28
-    ulong pad32 : 3;
-    ulong mod : 7;              // 35
-    ulong hasExtra : 1; // 42
-    ulong extra : 7;            // 43
-    ulong pad50 : 14;
-};
-
-union sTrickId_6E10 {
-    sTrickBits_6E10 b;
-    unsigned int w[2];
-};
-
-
-
-/**
- * Writes the name of the monster trick that a trick requires, or an empty string when it is not in the
- * 24-entry table.
- *
- * @param buf  receives the name
- * @param trick  the trick to look up
- * @param size  passed on to gGenTrickName (unused there)
- */
-// Name of the monster trick required for `trick` (empty when it is not one).
-extern "C" void gGenMonsterTrickReqName(char* buf, int trick, int size)
-{
-    tMonsterTrick* req = gMonsterComboTable;
-    for (int i = 0; i < 0x18; i++, req++) {
-        if (req->id == trick) {
-            sTrickId_6E10 id;
-            MEM_fill(&id, 0, 8);
-            id.b.kind = req->reqOrient;
-            id.b.dir = req->reqSpin;
-            id.b.spin = req->reqReps;
-            id.b.flip = req->reqFlip;
-            id.b.grab = req->reqPostSpin;
-            id.b.mod = req->reqGrab;
-            id.b.extra = req->reqLateGrab;
-            if (id.w[1] & 0x3F800) {  // extra != 0
-                id.b.hasExtra = 1;
-            }
-            gGenTrickName(buf, (const sTrickDesc*)(&id), size);
-            return;
-        }
-    }
-    buf[0] = 0;
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_14B10", cHUDFX_cHUDFX);
-#ifdef SKIP_ASM
-/**
- * Sets up a HUD effect slot as empty: its ID (+0) becomes 52, the value cHUDFX_update stores when an effect expires.
- *
- * The cRiderMetrix HUD slots are built with it (cRiderMetrix_linkToRider).
- *
- * @param hudFx  the effect slot
- * @return @p hudFx
- */
-extern "C" int* cHUDFX_cHUDFX(int *hudFx) {
-    *hudFx = 52;
-    return hudFx;
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_14B10", cHUDFX_update);
-#ifdef SKIP_ASM
-/**
- * Ages a HUD effect slot and clears it when its display time runs out.
- *
- * An empty slot (ID +0x0 == 0x34) or one with no time limit (MaxDecay +0x4 == -1) is left alone. Otherwise CurDecay
- * (+0x8) grows by 1/60 and the slot becomes empty (ID 0x34) once it reaches MaxDecay. Called for each slot by
- * cRiderMetrix_update (the rider metrics update).
- */
-void cHUDFX::update()
-{
-    if (ID != kHFX_Null) {
-        float lim = MaxDecay;
-        if (lim != -1.0f) {
-            float curDecay = CurDecay + 1.0f / 60.0f;
-            CurDecay = curDecay;
-            if (lim <= curDecay)
-                ID = 52;
-        }
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_14B10", cHUDFX_copyDispStr);
-#ifdef SKIP_ASM
-/**
- * Copies a HUD effect's display string into it, without a length check; null gives an empty string.
- *
- * @param str  the string, or 0 (On Tour s)
- */
-void cHUDFX::copyDispStr(signed char *str)
-{
-    signed char *src = str;
-    unsigned char *dst = (unsigned char*)(&DisplayStr[0]);
-    if (src != 0) {
-        while (*src != 0) {
-            *dst = *src;
-            src++;
-            dst++;
-        }
-    }
-    *dst = 0;
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_14B10", cHUDFX_set);
-#ifdef SKIP_ASM
-/**
- * Starts a HUD effect showing a string.
- *
- * @param id  the effect (On Tour eHUDFXID)
- * @param displayStr  the text to show
- * @param decayTime  how long the effect lasts (On Tour decayTime)
- * @param data  the effect's data (On Tour data)
- */
-void cHUDFX::set(int id, signed char *displayStr, float decayTime, int data)
-{
-    copyDispStr(displayStr);
-    ID = id;
-    MaxDecay = decayTime;
-    Data = data;
-    CurDecay = 0.0f;
-    DisplayInt = 0;
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_14B10", cHUDFX_set1);
-#ifdef SKIP_ASM
-/**
- * Starts a HUD effect showing a number, formatted with "%d" into a shared buffer.
- *
- * @param id  the effect (On Tour eHUDFXID)
- * @param displayInt  the number to show; also stored with the effect
- * @param fparg0  how long the effect lasts (On Tour decayTime)
- * @param data  the effect's data
- */
-// Variant of cHUDFX_set that names the entry from a number (formatted into a shared buffer).
-void cHUDFX::set1(int id, int displayInt, float fparg0, int data)
-{
-    sprintf((char*)gGenIntStr_gQuickBuf, "%d", displayInt);
-    copyDispStr(gGenIntStr_gQuickBuf);
-    DisplayInt = displayInt;
-    ID = id;
-    MaxDecay = fparg0;
-    Data = data;
-    CurDecay = 0.0f;
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_14B10", cHUDFX_setAsync1);
-#ifdef SKIP_ASM
-/**
- * Starts a HUD effect showing a text, timed by an animation position rather than a decay limit.
- *
- * Copies @p displayStr (cHUDFX_copyDispStr) and sets the ID (+0) to @p fxId, the data (+0xC) to @p data, the current
- * decay (+8) to -@p fparg0, the decay limit (+4) to -1 (no limit, so cHUDFX_update leaves it) and the number (+0x14) to
- * 0. The text counterpart of cHUDFX_setAsync; nothing in the build references it.
- *
- * @param fxId  the effect
- * @param displayStr  the text to show
- * @param data  the effect's data
- * @param fparg0  the animation position (stored negated)
- */
-void cHUDFX::setAsync1(int fxId, signed char *displayStr, int data, float fparg0)
-{
-    copyDispStr(displayStr);
-    ID = fxId;
-    Data = data;
-    CurDecay = -fparg0;
-    MaxDecay = -1.0f;
-    DisplayInt = 0;
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_14B10", cHUDFX_setAsync);
-#ifdef SKIP_ASM
-/**
- * Starts a HUD effect showing a number, timed by an animation position rather than a decay limit.
- *
- * Formats @p displayInt with "%d" into the shared buffer gGenIntStr_gQuickBuf and copies it as the text (cHUDFX_copyDispStr). Sets the
- * number (+0x14) to @p displayInt, the ID (+0) to @p fxId, the current decay (+8) to -@p fparg0, the data (+0xC) to
- * @p fxData and the decay limit (+4) to -1 (no limit). cRiderMetrix_updateStaticHUD, cRiderMetrix_evCollectMultiplier and
- * cRiderMetrix_addToComboChain use it.
- *
- * @param hudFx  the effect slot
- * @param fxId  the effect
- * @param displayInt  the number to show
- * @param fparg0  the animation position (stored negated)
- * @param fxData  the effect's data
- */
-// Variant of cHUDFX_setAsync1 that names the entry from a number (formatted into a shared buffer).
-void cHUDFX::setAsync(int fxId, int displayInt, float fparg0, int fxData)
-{
-    sprintf((char*)gGenIntStr_gQuickBuf, "%d", displayInt);
-    copyDispStr(gGenIntStr_gQuickBuf);
-    DisplayInt = displayInt;
-    ID = fxId;
-    CurDecay = -fparg0;
-    Data = fxData;
-    MaxDecay = -1.0f;
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_14B10", __12cRiderMetrix);
-#ifdef SKIP_ASM
-/**
- * Constructs a rider's metrics with cleared counters and a multiplier of 1.0 (+0x1C4), then resets them.
- */
-cRiderMetrix::cRiderMetrix()
-{
-    Rider = 0;
-    HUDfx = 0;
-    NumHUDfx = 0;
-    mPointsTotalInitial = 0;
-    mPointsMultiplier = 1.0f;
-    reset();
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_14B10", cRiderMetrix__cRiderMetrix);
-#ifdef SKIP_ASM
-/**
- * Destroys a rider's metrics object: frees its HUD effect slots and, if asked, itself.
- *
- * Frees the HUDfx array (+0x1B0) with cMemMan_free when it was allocated, then the object with operator_delete when bit
- * 0 of @p flags is set. Called by _$_6cRider with 3.
- *
- * @param metrix  the metrics object (this)
- * @param flags  g++ destructor flags; bit 0 set frees the object's memory
- */
-extern "C" void cRiderMetrix__cRiderMetrix(cRiderMetrix* metrix, int flags) {
-    cHUDFX* hudFx = metrix->HUDfx;
-    if (hudFx != 0) {
-        cMemMan_free(hudFx);
-    }
-    if (flags & 1) {
-        operator_delete((int*)metrix);
-    }
 }
 #endif

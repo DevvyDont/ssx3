@@ -69,33 +69,43 @@ segments:
       - [0x1218, c, seg/ctor_1218]   # one static constructor (last .ctors entry), C built -O0
 
       - [0x1250, cpp, ai/cmpturn]
-
       - [0x2310, cpp, ai/dangerman]
-
       - [0x2a28, cpp, ai/focusbox]
-
       - [0x4578, cpp, ai/rideranim]
-
       - [0x5e70, cpp, ai/ridercollide]
-
       - [0x9c80, cpp, ai/computer]
-
-      - [0x14198, cpp, ai/airpredictor]
-
-      - [0x14b10, cpp, seg/seg_14B10]
-
-      - [0x182e0, cpp, ai/ridermetrix]
-
-      - [0x1c698, cpp, ai/rider]
-
+      - [0xf028, cpp, ai/riderevent]
+      - [0x10398, cpp, ai/aigroup]
+      - [0x10cd8, cpp, ai/riderhandler]
+      - [0x13180, cpp, ai/riderpath]
+      - [0x14138, cpp, ai/airpredictor]
+      - [0x14b10, cpp, ai/aistate]
+      - [0x14e80, cpp, ai/ridercontrol]
+      - [0x16d48, cpp, ai/ridermetrix]
+      - [0x1c2c0, cpp, ai/topspeed]
+      - [0x1c678, cpp, ai/rider]
+      - [0x26958, cpp, ai/player]
       - [0x296a0, cpp, ai/ai]
-
-      - [0x37c40, cpp, ai/motion/wipeoutmotion]
-
-      - [0x39b48, cpp, ai/control/handplantcontrol]
-
+      - [0x2ce20, cpp, ai/control/gatecontrol]
+      - [0x2d5c8, cpp, ai/control/finishlinecontrol]
+      - [0x2da30, cpp, ai/control/wipeoutcontrol]
+      - [0x2f778, cpp, ai/control/bumpcontrol]
+      - [0x2f980, cpp, ai/control/prewindcontrol]
+      - [0x30230, cpp, ai/control/resetcontrol]
+      - [0x30620, cpp, ai/control/naturalaircontrol]
+      - [0x30c60, cpp, ai/control/boardpresscontrol]
+      - [0x32608, cpp, ai/control/cruisecontrol]
+      - [0x32d08, cpp, ai/control/railslidecontrol]
+      - [0x338b0, cpp, ai/control/handplantcontrol]
+      - [0x34128, cpp, ai/control/spincontrol]
+      - [0x37268, cpp, ai/control/ubergrindcontrol]
+      - [0x37958, cpp, ai/motion/wipeoutmotion]
+      - [0x39b48, cpp, ai/motion/handplantmotion]
+      - [0x3a9e0, cpp, ai/motion/airmotion]
+      - [0x3bd20, cpp, ai/motion/railslidemotion]
+      - [0x3d650, cpp, ai/motion/groundmotion]
+      - [0x408b8, cpp, ai/all_in_one_ai_begin]
       - [0x45070, cpp, ai/all_in_one_ai]
-
       - [0x45368, cpp, ai/all_in_one_ai_end]
 
       - [0x458d8, cpp, be/beintnewrace]

@@ -1,31 +1,103 @@
 #include "common.h"
 #include "minmax.h"
 #include "vu0.h"
-#include "world/instancerecord.h"
-#include "intersect/worldrider.h"
-#include "bx/math3d.h"
-#include "object/instancenode.h"
+#include "be/beintoption.h"
+#include "camera/camera.h"
+#include "replay/playbackman.h"
+#include "visualfx/transitionman.h"
+#include "be/beintplayer.h"
 #include "ai/airpredictor.h"
-#include "vtable.h"
+#include "ai/rideranim.h"
+#include "ai/missionrider.h"
+#include "visualfx/transitionobj.h"
 #include "animation/animmodel.h"
+#include "ai/computer.h"
 #include "replay/frameptr.h"
+#include "bx/math3d.h"
 #include "ai/riderhandler.h"
+#include "sound/ssxaudio.h"
+#include "ai/ai.h"
+#include "be/beintnewrace.h"
+#include "be/beintnetwork.h"
 #include "main/game.h"
 #include "main/ssxapp.h"
 #include "ai/rider.h"
-#include "animation/rideranimbase.h"
-#include "replay/bxreplayframe.h"
-#include "object/being.h"
-#include "intersect/worldline.h"
-#include "world/patchrecord.h"
 #include "units.h"
-#include "ai/rideranim.h"
-#include "intersect/overlaplist.h"
+#include "be/beintbagt.h"
+#include "be/beintstat.h"
+#include "path/aipath.h"
+#include "path/trackpath.h"
+#include "wscript/wscriptman.h"
 #include "bx/bxutil.h"
 #include "bx/mathconst.h"
-#include "bx/memnew.h"
 #include "bx/ps2main.h"
 #include "intersect/riderspheretree.h"
+#include "visualfx/cutscenetransitionman.h"
+#include "be/beintscore.h"
+#include "world/instancerecord.h"
+#include "intersect/worldrider.h"
+#include "object/instancenode.h"
+#include "animation/rideranimbase.h"
+#include "intersect/worldline.h"
+#include "world/patchrecord.h"
+#include "intersect/overlaplist.h"
+#include "bx/memnew.h"
+
+//100%
+INCLUDE_ASM("ai/motion/wipeoutmotion", cStaticMotion_step);
+#ifdef SKIP_ASM
+/**
+ * Steps the static motion: only refreshes the rider's orientation with cRider_updateOrientationImplicit().
+ */
+void cStaticMotion::step()
+{
+    updateOrientationImplicit();
+}
+#endif
+
+//100%
+INCLUDE_ASM("ai/motion/wipeoutmotion", cStaticMotion_resolve__FPv);
+#ifdef SKIP_ASM
+/**
+ * Resolves the static motion: does nothing (empty body).
+ */
+void cStaticMotion::resolve()
+{
+}
+#endif
+
+//100%
+INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_cWipeoutMotion);
+#ifdef SKIP_ASM
+/**
+ * Constructs the wipeout motion part with no board sphere tree yet.
+ *
+ * g++ 2.95 builds the cRider virtual base first when this is the complete object and installs the
+ * cWipeoutMotion-in-cRider vtables (stack copies with the this-delta fixed up when not in charge).
+ */
+cWipeoutMotion::cWipeoutMotion()
+{
+    BoardSphereTree = 0;
+}
+#endif
+
+//100%
+INCLUDE_ASM("ai/motion/wipeoutmotion", _$_14cWipeoutMotion);
+#ifdef SKIP_ASM
+// cRiderSphereTree's destructor: the fork declares none (cWorldRider locals would run it), so it is called directly.
+
+/**
+ * Destroys the wipeout motion part: deletes its board sphere tree (flags 3: destroy and free, as `delete` does).
+ *
+ * g++ 2.95 adds the virtual-base vtable fix-ups, the cRider destructor when in charge (flag bit 1) and operator
+ * delete when deleting (flag bit 0).
+ */
+cWipeoutMotion::~cWipeoutMotion()
+{
+    if (BoardSphereTree != 0)
+        cRiderSphereTree__cRiderSphereTree(BoardSphereTree, 3);
+}
+#endif
 
 //100%
 INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_gainFocus);
@@ -958,4 +1030,3 @@ void cWipeoutMotion::readFromReplayFrame(cReplayFramePtr* obj)
     obj->read((char*)static_cast<cWipeoutMotionState*>(this), 0x40);
 }
 #endif
-

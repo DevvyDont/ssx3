@@ -1,15 +1,73 @@
+#include "vtable.h"
 #include "common.h"
 #include "vu0.h"
-#include "ai/rider.h"
-#include "intersect/worldline.h"
-#include "vtable.h"
-#include "bx/math3d.h"
-#include "ai/airpredictor.h"
-#include "replay/frameptr.h"
-#include "main/game.h"
+#include "ai/riderhandler.h"
+#include "be/beintoption.h"
+#include "animation/rideranimbase.h"
+#include "ai/rideranim.h"
+#include "sound/ssxaudio.h"
+#include "ai/computer.h"
 #include "main/ssxapp.h"
-#include "replay/bxreplayframe.h"
-#include "intersect/bxnash.h"
+#include "ai/rider.h"
+#include "main/game.h"
+#include "ai/ai.h"
+#include "object/instancenode.h"
+#include "ai/airpredictor.h"
+#include "path/aipath.h"
+#include "path/trackpath.h"
+#include "visualfx/splashfx.h"
+#include "bx/math3d.h"
+#include "replay/frameptr.h"
+#include "be/beintnewrace.h"
+#include "be/beintaggression.h"
+#include "be/beintbagt.h"
+#include "be/beintplayer.h"
+#include "be/beintstat.h"
+#include "replay/replay.h"
+#include "bx/mathconst.h"
+#include "bx/memory.h"
+#include "intersect/worldline.h"
+
+//100%
+INCLUDE_ASM("ai/airpredictor", __13cAirPredictor);
+#ifdef SKIP_ASM
+/**
+ * Constructs an air predictor: marks it unused and resets its flight state.
+ *
+ * Stores -1 at +0x30, then cAirPredictor_reset.
+ */
+cAirPredictor::cAirPredictor()
+{
+    GuessLandPatchRID = 0xFFFFFFFF;
+    reset();
+}
+#endif
+
+//100%
+INCLUDE_ASM("ai/airpredictor", _$_13cAirPredictor);
+#ifdef SKIP_ASM
+/**
+ * Destroys an air predictor; it owns nothing, so this only frees the object when asked.
+ */
+cAirPredictor::~cAirPredictor()
+{
+}
+#endif
+#if !RETAIL_VTABLES
+/**
+ * Host build: retail's destructor under g++ 2.95's name, with its delete flag, for the C callers that name it.
+ *
+ * @param flags  g++ destructor flags; bit 0 set frees the object's memory
+ */
+extern "C" void cAirPredictor__cAirPredictor(cAirPredictor* self, int flags) __asm__("_$_13cAirPredictor");
+extern "C" void cAirPredictor__cAirPredictor(cAirPredictor* self, int flags)
+{
+    self->cAirPredictor::~cAirPredictor();
+    if (flags & 1) {
+        operator_delete((int*)self);
+    }
+}
+#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("ai/airpredictor", cAirPredictor_reset);
@@ -22,9 +80,9 @@ struct sPair8 {
     int x[2];
 };
 
-extern sQuadR t4vect_ZAxis;
-extern sQuadR t4vect_Zero;
-extern sPair8 t2vect_Zero[];
+extern sQuadR t4vect_ZAxis_2 __asm__("t4vect_ZAxis");
+extern sQuadR t4vect_Zero_2 __asm__("t4vect_Zero");
+extern sPair8 t2vect_Zero_2[] __asm__("t2vect_Zero");
 
 /**
  * Clears the air predictor's flight: no landing found yet (patch -1), zero times, zero vectors and default
@@ -37,11 +95,11 @@ void cAirPredictor::reset()
     *(int*)&TotalAirTime = 0;
     *(int*)&ApexTime = 0;
     *(int*)&PrevTickTime = 0;
-    *(sQuadR*)&GuessLandNormal = t4vect_ZAxis;
-    *(sQuadR*)&GuessLandVelocity = t4vect_Zero;
+    *(sQuadR*)&GuessLandNormal = t4vect_ZAxis_2;
+    *(sQuadR*)&GuessLandVelocity = t4vect_Zero_2;
     GuessLandSurface = -1;
     GuessLandPatchRID = 0xFFFFFFFF;
-    *(sPair8*)&GuessLandPatchUV[0] = t2vect_Zero[0];
+    *(sPair8*)&GuessLandPatchUV[0] = t2vect_Zero_2[0];
 }
 #endif
 
@@ -52,7 +110,7 @@ INCLUDE_ASM("ai/airpredictor", cAirPredictor_simStep);
 #ifdef SKIP_ASM
 
 
-extern sQuadR t4vect_ZAxis;
+extern sQuadR t4vect_ZAxis_2 __asm__("t4vect_ZAxis");
 // cAirPredictor_simOneTick is defined later in the unit (with its own vector type).
 float cAirPredictor_simOneTick_3200(void* self, t4Vector* pos, t4Vector* vel, t4Vector* outPos, t4Vector* outVel) __asm__("cAirPredictor_simOneTick");
 extern "C" float cBXNash_terrainIntersect1(void* world, cWorldLine* ray, tIntersectInfo* hit, int c);
@@ -302,7 +360,7 @@ extern "C" void cAirPredictor_simStep(cAirPredictor* vself)
         *(&self->GuessLandVelocity) = vu0Add_3200(vu0Scale_3200(prevVel, hitParam), vu0Scale_3200(*(&self->CurSimVel), 1.0f - hitParam));
         if (self->SimState == 2) {
             self->SimState = 3;
-            *(sQuadR*)(&self->GuessLandNormal) = t4vect_ZAxis;
+            *(sQuadR*)(&self->GuessLandNormal) = t4vect_ZAxis_2;
             self->GuessLandSurface = 13;
         } else if (self) { // FAKEMATCH: identical arms, see header
             self->SimState = 1;
@@ -370,8 +428,8 @@ void cAirPredictor::initLaunch(const t4Vector& launchPos, const t4Vector& launch
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ai/airpredictor", cAirPredictor_updateFlightPath);
 #ifdef SKIP_ASM
-extern sQuadR t4vect_Origin;
-extern sQuadR t4vect_XAxis;
+extern sQuadR t4vect_Origin_2 __asm__("t4vect_Origin");
+extern sQuadR t4vect_XAxis_2 __asm__("t4vect_XAxis");
 
 
 // cAirPredictor_simOneTick is defined later in the unit (with its own vector type).
@@ -398,9 +456,9 @@ void cAirPredictor::updateFlightPath(float dt, t4Vector& airPos, t4Vector& airVe
     if (TotalAirTime > 60.0f) {
         if (SimState == kSS_SimCheckObjects) {
             SimState = kSS_SimCheckObjectsDone;
-            *(sQuadR*)&GuessLandPosition = t4vect_Origin;
-            *(sQuadR*)&GuessLandVelocity = t4vect_XAxis;
-            *(sQuadR*)&GuessLandNormal = t4vect_ZAxis;
+            *(sQuadR*)&GuessLandPosition = t4vect_Origin_2;
+            *(sQuadR*)&GuessLandVelocity = t4vect_XAxis_2;
+            *(sQuadR*)&GuessLandNormal = t4vect_ZAxis_2;
             GuessLandSurface = 13;
         } else {
             initLaunch(airPos, airVel);
@@ -586,4 +644,3 @@ void cAirPredictor::readFromReplayFrame(cReplayFramePtr* obj)
     obj->read((char*)this, 176);
 }
 #endif
-
