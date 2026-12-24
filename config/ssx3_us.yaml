@@ -433,13 +433,20 @@ segments:
       - [0x222428, cpp, input/inputparse]
       - [0x227a28, cpp, input/padcache]
       - [0x227cf0, cpp, input/ps2pad]
-      - [0x228810, cpp, input/inputparse_rest]
-
-      - [0x228890, cpp, intersect/aifwddiff]
-
+      - [0x228810, cpp, intersect/aifwddiff]
+      - [0x228cc8, cpp, intersect/bxtree]
+      - [0x229360, cpp, intersect/nash]
       - [0x22a910, cpp, intersect/riderspheretree]
-
+      - [0x22c460, cpp, intersect/worldinttypes]
+      - [0x22d508, cpp, intersect/tree]
+      - [0x22f100, cpp, intersect/worldline]
+      - [0x230650, cpp, intersect/worldrider]
+      - [0x230b48, cpp, intersect/worldsphere]
       - [0x2313f0, cpp, intersect/worldsphtree]
+      - [0x2319d8, cpp, intersect/overlaplist]
+      - [0x235800, cpp, intersect/intersect]
+      - [0x2410d8, cpp, intersect/all_in_one_intersect]
+      - [0x242388, cpp, intersect/worldsphtree_rest]
 
       - [0x243d10, cpp, object/debouncenode]
 
