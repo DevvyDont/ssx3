@@ -13,10 +13,6 @@
 //100%
 INCLUDE_ASM("object/objnode", cObjNode_cObjNode1);
 #ifdef SKIP_ASM
-extern "C" void cBucketMan_add(void* mgr, void* node, int bucket);
-extern char gBucketMan;
-
-
 /**
  * Constructs an object node and adds it to a render bucket.
  *
@@ -27,11 +23,9 @@ extern char gBucketMan;
  */
 cObjNode::cObjNode(int bucket)
 {
-    cBucketMan_add(&gBucketMan, this, bucket);
+    gBucketMan.add(this, bucket);
 }
 #endif
-
-extern cBucketMan gBucketMan_2 __asm__("gBucketMan");
 
 //99.94%
 INCLUDE_ASM("object/objnode", cObjNode_cObjNode__FP8cObjNodePv);
@@ -44,7 +38,7 @@ INCLUDE_ASM("object/objnode", cObjNode_cObjNode__FP8cObjNodePv);
  */
 cObjNode::cObjNode(int bucket, cBxReplayFrame* frame)
 {
-    gBucketMan_2.add(this, bucket);
+    gBucketMan.add(this, bucket);
 }
 #endif
 
@@ -58,7 +52,7 @@ INCLUDE_ASM("object/objnode", _$_8cObjNode);
 cObjNode::~cObjNode()
 {
     PC_HOOK(objnode_life, (struct cObjNode*)this, 0);
-    gBucketMan_2.remove(this);
+    gBucketMan.remove(this);
 }
 #endif
 #if !RETAIL_VTABLES

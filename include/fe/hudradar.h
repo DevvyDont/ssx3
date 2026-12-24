@@ -168,7 +168,6 @@ RETAIL_VTABLE_ALIAS("_vt$9cHUDRadar", "cHUDRadar_vtbl")
 extern int cOVStateManager_mIsPauseDialog;
 
 extern "C" float getRadarRiderLateralPos(int idx);
-extern "C" void cOVStateManager_triggerPauseMenu();
 extern "C" void resetRadarRiders();
 extern "C" void setRadarCourseData(sRadarHeader* data);
 extern "C" void setRadarRiderResetFlag(int riderIndex);

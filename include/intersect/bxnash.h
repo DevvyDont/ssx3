@@ -187,6 +187,9 @@ struct nash_Octant {
     nash_Cell* rootcell;            // 0x010 [O]; [R] cGame_load zeroes it (sCellGL ctor); [U] the queries skip octants
                                     //       whose rootcell is 0
 
+    nash_Octant() : rootcell(0) {}
+    ~nash_Octant() {}
+
     // Methods bound to their retail symbols by asm labels.
     void addnode(int idx, nash_Node* item, nash_CellKey* cell) __asm__("nash_Octant_addnode");
 };
@@ -214,6 +217,8 @@ struct cBXNash {
                                     //       cAIFwdDiffCache, purgeTheAIFwdDiffCache deletes and zeroes it;
                                     //       terrainIntersect / getGroundHeight / cOverlapList_terrainIntersect pass it
                                     //       to the patch callbacks (cAIFwdDiffCache_GetFwdDiff)
+
+    cBXNash() : deletecount(0), TheAIFwdDiffCache(0) {}
 
     // Methods bound to their retail symbols by asm labels.
     void initTheAIFwdDiffCache() __asm__("cBXNash_initTheAIFwdDiffCache");

@@ -313,7 +313,7 @@ void cSSXAudio::SetAudioUpdateState(eUpdateState State)
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_Update);
 #ifdef SKIP_ASM
-void cSSXAudio::Update(float dt)
+void cSSXAudio::Update(float dt, bool)
 {
     PC_HOOK(snd_update, this); // PC: a monster trick's speech faded out (pc/monstertricks.cpp)
     if (::PlayThunder()) {

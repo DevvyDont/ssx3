@@ -31,9 +31,9 @@ INCLUDE_ASM("util/ssxstatsman", cSSXStatsMan_construct);
  *
  * @return the new stats manager
  */
-extern "C" void* cSSXStatsMan_construct(void)
+extern "C" cSSXStatsMan* cSSXStatsMan_construct()
 {
-    return cSSXStatsMan_cSSXStatsMan(cMemMan_alloc(1, "SSXStatsMan", 0, 0));
+    return (cSSXStatsMan*)cSSXStatsMan_cSSXStatsMan(cMemMan_alloc(1, "SSXStatsMan", 0, 0));
 }
 #endif
 

@@ -250,6 +250,8 @@ void iFILE_addbigreadcallback(int opHandle, int opStatus, struct FILEBIG_def* bi
 void iFILE_delbigclosecallback(int request, int status, int userData);
 void iFILESYS_CommandCompleteCallback(int ok);
 #ifdef __cplusplus
+// (The C units pass names as ints.)
+void* FILE_load(const char* name, int memflags);
 }
 #endif
 

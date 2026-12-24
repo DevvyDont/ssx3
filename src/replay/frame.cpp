@@ -265,8 +265,7 @@ INCLUDE_ASM("replay/frame", cReplay_saveBucket);
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct cBucketMan;
 // small-data alias of the bucket manager global (its real type is declared elsewhere; see gameload.cpp)
-extern char gBucketMan;
-static inline cBucketMan* bucketMan_D988() { return (cBucketMan*)&gBucketMan; }
+static inline cBucketMan* bucketMan_D988() { return &gBucketMan; }
 
 /**
  * Writes the node count of one bucket (an 8-byte header) and then each node's saved state (its writeToReplayFrame
@@ -302,7 +301,7 @@ INCLUDE_ASM("replay/frame", cReplay_saveDeadBucket);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct cBucketMan;
-static inline cBucketMan* bucketMan_DA88() { return (cBucketMan*)&gBucketMan; }
+static inline cBucketMan* bucketMan_DA88() { return &gBucketMan; }
 /**
  * Writes the dead-object bucket (8): its node count (an 8-byte header), then each node's instance id (the
  * cInstanceNode's Instance->m_RID, 4 bytes).
@@ -377,7 +376,6 @@ struct cReplayFramePtr;
 extern "C" void cBucketMan_mergeBucket(void* mgr, int bucket);
 extern "C" void cReplay_restoreDeadBucket(cReplay* self, cBxReplayFrame* stream);
 extern "C" void cReplay_applyBucket(cReplay* self, int a);
-extern char gBucketMan;
 extern void* cWScriptMan_TheWScriptMan;
 
 /**
@@ -391,7 +389,7 @@ extern void* cWScriptMan_TheWScriptMan;
  */
 void cReplay::restoreFrame(cReplayFramePtr* stream)
 {
-    cBucketMan* bm = (cBucketMan*)(&gBucketMan);
+    cBucketMan* bm = &gBucketMan;
     bm->mergeBucket(1);
     bm->purgeBucket(1);
     bm->purgeBucket(8);
@@ -472,8 +470,8 @@ void* cBucketMan_first(cBucketMan* self, int index) __asm__("cBucketMan_first__F
 // Calls virtual slot 3 on every object in the given bucket of the global bucket manager.
 void cReplay::applyBucket(int bucket)
 {
-    cObjNode* node = (cObjNode*)cBucketMan_first((cBucketMan*)&gBucketMan, bucket);
-    cBucketMan* bm = (cBucketMan*)&gBucketMan;
+    cObjNode* node = (cObjNode*)cBucketMan_first(&gBucketMan, bucket);
+    cBucketMan* bm = &gBucketMan;
     while (((void*)node) != 0) {
         node->apply();
         node = (cObjNode*)bm->next(node, bucket);

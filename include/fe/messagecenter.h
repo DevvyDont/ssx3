@@ -200,7 +200,10 @@ struct cOVState_MESSAGECENTER : public cOVState {
     static char* squareButtonName __asm__("cOVState_MESSAGECENTER_squareButtonName");
     static int expandFoldersFlag __asm__("cOVState_MESSAGECENTER_expandFoldersFlag");
     static int openFlag __asm__("cOVState_MESSAGECENTER_openFlag");
-    static int openRequest __asm__("cOVState_MESSAGECENTER_openRequest");
+    // The message the overlay is asked to open with; the game opens it with the next tick (main/game.inl).
+    enum { kNoRequest = 0xFFFFFFFF };
+    static unsigned int openRequest __asm__("cOVState_MESSAGECENTER_openRequest");
+    static bool isOpenRequested() { return openRequest != kNoRequest; }
 };
 
 CHECK_OFFSET(cOVState_MESSAGECENTER, mpUnreadMail, 0x9C);

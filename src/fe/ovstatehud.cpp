@@ -509,7 +509,7 @@ INCLUDE_ASM("fe/ovstatehud", cOVStateHUD1P_cOVStateHUD1P);
  *
  * @param engine  the UI engine
  */
-cOVStateHUD1P::cOVStateHUD1P(cUIEngine* engine) : cUIState(engine)
+cOVStateHUD1P::cOVStateHUD1P(cUIEngine* engine, int) : cUIState(engine)
 {
     mGlow.mSourceShape = -1;
     mbHideHUD = 0;

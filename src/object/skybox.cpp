@@ -31,46 +31,12 @@
 //100%
 INCLUDE_ASM("object/skybox", cSkyBox_cSkyBox__FPv);
 #ifdef SKIP_ASM
-#if RETAIL_VTABLES
-/**
- * Constructs the sky box: no section and no sky instance yet.
- *
- * Stores cSkyBox_vtbl (+0xC), clears the list links (+0x4, +0x8), sets the section id (+0x10) to -1 and the sky
- * instance (+0x14) to 0. cGame_load allocates it (0x18 bytes, "SkyBox").
- *
- * @return the constructed sky box (self)
- */
-void* cSkyBox_cSkyBox(void* vself)
+cSkyBox::cSkyBox()
 {
-    cSkyBox* self = (cSkyBox*)vself;
-    VPTR_OF(cObjNode, self) = cSkyBox_vtbl;
-    self->m_iSectionID = -1;
-    self->Next = 0;
-    self->Prev = 0;
-    self->m_pInstanceSky = 0;
-    return ((void*)self);
+    m_iSectionID = -1;
+    m_pInstanceSky = 0;
 }
-#else
-/**
- * Constructs the sky box: no section (-1) and no sky instance yet; cObjNode's constructor clears the list links.
- */
-cSkyBox::cSkyBox() : m_iSectionID(-1), m_pInstanceSky(0)
-{
-}
-#endif /* RETAIL_VTABLES */
 #endif
-#if !RETAIL_VTABLES
-/**
- * Host build: retail's constructor under its C name, for the C caller (cGame_load's sky box).
- *
- * @param vself  the memory to build the sky box in
- * @return the sky box (@p vself)
- */
-void* cSkyBox_cSkyBox(void* vself)
-{
-    return new (vself) cSkyBox;
-}
-#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("object/skybox", _$_7cSkyBox);

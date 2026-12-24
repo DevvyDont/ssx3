@@ -363,7 +363,7 @@ INCLUDE_ASM("visualfx/lensfx", cLensFxMan_AddLightHalos);
  * @param ignored  the clip code, unused
  * @param i  the view index
  */
-void cLensFxMan::AddLightHalos(tHaloRecord** halos, int count, int ignored, int i)
+void cLensFxMan::AddLightHalos(tHaloRecord* const* halos, int count, int ignored, int i)
 {
     int n;
     for (n = 0; n < count; n++) {

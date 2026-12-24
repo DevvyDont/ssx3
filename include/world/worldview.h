@@ -175,6 +175,23 @@ CHECK_SIZE(tSectionState, 0x8);
 struct tBoundBox {
     t4Vector MinPoint;              // 0x00 [O]; [R] setFocus: pos - radius
     t4Vector MaxPoint;              // 0x10 [O]; [R] setFocus: pos + radius
+
+    // Makes the box just large enough to hold the point too.
+    void add(const t4Vector& point)
+    {
+        if (point.x < MinPoint.x)
+            MinPoint.x = point.x;
+        if (point.y < MinPoint.y)
+            MinPoint.y = point.y;
+        if (point.z < MinPoint.z)
+            MinPoint.z = point.z;
+        if (point.x > MaxPoint.x)
+            MaxPoint.x = point.x;
+        if (point.y > MaxPoint.y)
+            MaxPoint.y = point.y;
+        if (point.z > MaxPoint.z)
+            MaxPoint.z = point.z;
+    }
 };
 
 CHECK_OFFSET(tBoundBox, MinPoint, 0x00);

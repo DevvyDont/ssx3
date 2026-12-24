@@ -97,7 +97,7 @@ struct cCrowdMan3d {
                                     //       animation data and destroys the five (tCrowdBlock3d_destroy)
 
     // Methods bound to their retail symbols by asm labels.
-    void removeSectionMembers(void* sectionId) __asm__("cCrowdMan3d_removeSectionMembers");
+    void removeSectionMembers(unsigned int sectionId) __asm__("cCrowdMan3d_removeSectionMembers");
     void update() __asm__("cCrowdMan3d_update");
     void render() __asm__("cCrowdMan3d_render");
     void writeToReplayFrame(cBxReplayFrame* replayStream) __asm__("cCrowdMan3d_writeToReplayFrame");
@@ -113,7 +113,7 @@ struct cCrowdMan3d {
 CHECK_OFFSET(cCrowdMan3d, mBlocks, 0x000);
 CHECK_SIZE(cCrowdMan3d, 0x9C4);
 
-extern void* TheCrowdMan3d;
+extern cCrowdMan3d* TheCrowdMan3d;
 
 extern "C" void cCrowdMan3d_removeMember(sDebounceMgr3F38* self, unsigned int id);
 extern "C" void tCrowdBlock3d_selectVariant(sDebounce4730* self, int index);

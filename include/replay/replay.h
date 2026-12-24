@@ -299,6 +299,8 @@ struct cReplay {
     void freeReplayFrame(cReplayFrame* node) __asm__("cReplay_freeReplayFrame");
     // Playing back, in any of the ways to (kGamePlayback .. kStartAutoReplay). Name ours.
     bool isPlaying() const { return State != kGameRecording && State < kPreRace; }
+    bool isPlaybackInput() const { return State == kPlaybackInput; } // the viewer has stopped the picture
+    bool isLoaded() const { return Loaded; }
     int isPauseAI() const __asm__("cReplay_isPauseAI");
     void rewind(cReplayFrame* frame) __asm__("cReplay_rewind");
     void lastFrame() __asm__("cReplay_lastFrame");

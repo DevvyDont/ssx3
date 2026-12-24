@@ -76,7 +76,7 @@ INCLUDE_ASM("visualfx/aivisualeffectsman", cAIVisualEffectsMan_construct);
  *
  * @return the new manager
  */
-extern "C" void* cAIVisualEffectsMan_construct(void)
+extern "C" cAIVisualEffectsMan* cAIVisualEffectsMan_construct()
 {
     return new ("PS2AIVisualEffectsMan", 0, 0) cPS2AIVisualEffectsMan;
 }

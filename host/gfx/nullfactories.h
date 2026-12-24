@@ -132,7 +132,7 @@ class cNullFogParticleMan : public cFogParticleMan {
 public:
     cNullFogParticleMan() {}
     virtual ~cNullFogParticleMan() {}
-    virtual void addFogInstance(void* instances, int count, int clip);
+    virtual void addFogInstance(tParticleInstanceRecord* const* instances, int count, int clip);
     virtual void platformrender();
 };
 

@@ -43,15 +43,11 @@ struct cSkyBox : public cObjNode {
                                         //      resource set, reset 0; render skips when 0, sets bit 2 / clears bit 1 of
                                         //      the record's +0x8 flags and draws it (graphics slot 95, model +0x80)
 
-    // Methods bound to their retail symbols by asm labels.
+    cSkyBox() __asm__("cSkyBox_cSkyBox__FPv");
     virtual ~cSkyBox();   // g++'s own symbol _$_7cSkyBox (the retail label renamed)
     void setSection(int id) __asm__("cSkyBox_setSection");
     int reset() __asm__("cSkyBox_reset__FPv");
     virtual void render() __asm__("cSkyBox_render");
-#if !RETAIL_VTABLES
-    // Host build: the constructor; the PS2 build keeps retail's cSkyBox_cSkyBox__FPv as a C function.
-    cSkyBox();
-#endif
 };
 
 CHECK_OFFSET(cSkyBox, m_iSectionID, 0x10);
@@ -61,6 +57,5 @@ RETAIL_VTABLE_ALIAS("_vt$7cSkyBox", "cSkyBox_vtbl")
 
 extern void* cSkyBox_vtbl[];
 
-void* cSkyBox_cSkyBox(void* vself);
 
 #endif /* OBJECT_SKYBOX_H */

@@ -83,7 +83,7 @@ struct cMultiParticleMan {
     void addInst(int particleIndex, int instId) __asm__("cMultiParticleMan_addInst__FPvii");
     void remInst(int particleIndex, int instId) __asm__("cMultiParticleMan_remInst__FPvii");
     void reset() __asm__("cMultiParticleMan_reset");
-    void unloadSection(void* sectionId) __asm__("cMultiParticleMan_unloadSection");
+    void unloadSection(unsigned int sectionId) __asm__("cMultiParticleMan_unloadSection");
     void update() __asm__("cMultiParticleMan_update");
     void render() __asm__("cMultiParticleMan_render");
     void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cMultiParticleMan_writeToReplayFrame");
@@ -94,7 +94,7 @@ struct cMultiParticleMan {
     ~cMultiParticleMan();
     static void operator delete(void* p) { operator_delete((int*)p); }
 
-    static void* TheMultiParticleMan __asm__("cMultiParticleMan_TheMultiParticleMan");
+    static cMultiParticleMan* TheMultiParticleMan __asm__("cMultiParticleMan_TheMultiParticleMan");
 };
 
 CHECK_OFFSET(cMultiParticleMan, Particles, 0x00);

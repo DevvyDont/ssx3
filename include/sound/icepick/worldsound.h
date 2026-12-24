@@ -210,7 +210,7 @@ struct cWorldSound {
         __asm__("cWorldSound_GetAudioVolumeTriggers");
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
-    cWorldSound() __asm__("__11cWorldSound");
+    cWorldSound(bool bUnused) __asm__("__11cWorldSound");
     ~cWorldSound();
     static void operator delete(void* p) { operator_delete((int*)p); }
 };

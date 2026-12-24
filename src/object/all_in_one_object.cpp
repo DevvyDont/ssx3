@@ -1,6 +1,11 @@
+#ifdef SKIP_ASM
+// The inline functions whose copies the HEADER_INCLUDE_ASM lines ask for.
+#pragma implementation "objnode.h"
+#endif
 #include "vtable.h"
 #include "common.h"
 #include "vu0.h"
+#include "object/bucketman.h"
 #include "object/effectmodifier.h"
 #include "render/particle.h"
 #include "object/boostnode.h"
@@ -110,7 +115,6 @@ CFM_SAV_DECLARE(object)
 extern sMat_FE10 CatmullRom_m __asm__("CatmullRom");
 extern sV4_FE10 D_004FFB00_v __asm__("D_004FFB00");
 extern tARGB D_004FFB10_v __asm__("D_004FFB10");
-extern char gBucketMan;
 
 // Static initialisation of the unit's colour globals cfm_sav_*, the spline basis CatmullRom,
 // D_004FFB00/D_004FFB10 and the list gBucketMan (g++ __static_initialization_and_destruction_0).
@@ -139,18 +143,7 @@ extern "C" void __sti__all_in_one_object_cpp(int initialize, int priority)
 }
 #endif
 
-//100%
-INCLUDE_ASM("object/all_in_one_object", cObjNode_cObjNode2);
-#ifdef SKIP_ASM
-/**
- * Constructs a bare object node: Next (+0x4) and Prev (+0x8) = 0, vtable cObjNode_vtbl.
- */
-cObjNode::cObjNode()
-{
-    Next = 0;
-    Prev = 0;
-}
-#endif
+HEADER_INCLUDE_ASM("object/all_in_one_object", cObjNode_cObjNode2);
 
 //100%
 INCLUDE_ASM("object/all_in_one_object", cObjNode_update__FPv);

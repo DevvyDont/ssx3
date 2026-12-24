@@ -30,7 +30,7 @@ struct cFEInput : public cUIInput {
     cInput* mpInput;                // 0x18 [O]; [R] ctor = 0; [U] update, the camera queries
 
     // Methods bound to their retail symbols by asm labels.
-    cFEInput() __asm__("cFEInput_cFEInput");
+    cFEInput() RETAIL_CTOR_NAME("cFEInput_cFEInput");
     cInput* getInput() __asm__("cFEInput_getInput");
     virtual ~cFEInput();   // g++'s own symbol _$_8cFEInput (the retail label renamed)
     virtual bool isActive() __asm__("cFEInput_isActive");
@@ -79,6 +79,16 @@ struct cFEInput : public cUIInput {
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
     virtual bool getKeyReady() const __asm__("cFEInput_getKeyReady");
 };
+
+
+inline cFEInput::cFEInput()
+{
+    mPadNum = 0;
+    mpInput = 0;
+    mbKeyReady = 0;
+    miVKey = 0;
+    miAsciiKey = 0;
+}
 
 CHECK_OFFSET(cFEInput, mbKeyReady, 0x0C);
 CHECK_OFFSET(cFEInput, mpInput, 0x18);

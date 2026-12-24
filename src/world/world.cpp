@@ -213,7 +213,7 @@ extern "C" int isValidMap(const char* path, int n, tWorldSectionScan* names)
 //100%
 INCLUDE_ASM("world/world", cWorld_load);
 #ifdef SKIP_ASM
-extern "C" void cWorldCache_init(void* cache, const char* name, int a2);
+extern "C" void cWorldCache_init(void* cache, const char* name, cBXNash* nash);
 
 /**
  * Loads a world: resets and initialises the world cache, then sizes the script cache and the world painter
@@ -224,7 +224,7 @@ extern "C" void cWorldCache_init(void* cache, const char* name, int a2);
  * @param name  the world's base file name (On Tour base)
  * @param nash  the Nash collision grid to use (On Tour nash::Nash*)
  */
-void cWorld::load(const char* name, int nash)
+void cWorld::load(const char* name, cBXNash* nash)
 {
     cBXString nameStr(name);
     m_pWorldCache->reset();

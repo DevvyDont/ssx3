@@ -81,6 +81,7 @@
 #include "luno/lunovar.h"
 #include "main/game.h"
 #include "object/movenode.h"
+#include "replay/playbackman.h"
 #include "main/ssxapp.h"
 #include "ui/uistate.h"
 #include "world/world.h"
@@ -114,14 +115,12 @@ extern "C" int cBEMissionInterface_getDiffLevel(void* self, int id);
 extern "C" unsigned short* cBEMissionInterface_getMissionShortDesc(void* self, int id);
 extern "C" int cBEEconInterface_getMissionCash(void* econ, int level);
 extern "C" int cBENewRaceInterface_getLocationPeak1();         // (the race's location: no interface argument)
-extern "C" void* cBENewRaceInterface_getLocation();
 extern "C" void cRider_flagEventMissionSuccess(void* rider, int peak, int money);
 extern "C" void cWScriptMan_runScriptCode(void* wm, void* process, char* code);
 extern "C" void cWScriptMan_updateWorld(void* wm);
 extern "C" void cWScriptMan_addProcess1(void* self, int section, void* def, int key, bool front);
 extern "C" void cProcessList_deleteAll(void* list);
 extern "C" void cPlaybackMan_purgeLocation(void* pb);
-extern "C" void cPlaybackMan_initLocation(void* pb, void* loc);
 extern "C" void cReplay_reset(void* replay);
 extern "C" void cReplay_startRace(void* replay);
 extern "C" int PcNetSessionOn(void);                    // pc/net/netgame.cpp
@@ -1078,7 +1077,8 @@ extern "C" int PcHook_career_missions_setup(struct cWScriptMan* wm)
             cWScriptMan_addProcess1(wm, i, &defs[j], (i << 16) + i, false);
         }
     }
-    cPlaybackMan_initLocation(SSXApp->Game->PlaybackMan, ((tBELocationDB*)cBENewRaceInterface_getLocation())->fileName);
+    const cBENewRaceInterface* newRace = (cBENewRaceInterface*)Iface(kInt_Newrace);
+    SSXApp->Game->PlaybackMan->initLocation(newRace->getLocation()->fileName);
     cWScriptMan_updateWorld(wm);
     HostLog("ctm", "co-op: %d Big Challenges set up at location %d for both riders (a bank each)%s", n,
             PcCtmWorldRiderLocation(0), kept ? "; rider 1's running one kept in its bank" : "");

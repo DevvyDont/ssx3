@@ -643,7 +643,7 @@ struct cSSXAudio : cController {
     void AIRailGlideProgram(cRider* rider, int& volume, int& pitch) __asm__("cSSXAudio_AIRailGlideProgram");
     void RiderCollision(cRider* rider, cRider* opponent) __asm__("cSSXAudio_RiderCollision");
     void TurboOff(cRider* obj) __asm__("cSSXAudio_TurboOff");
-    void Update(float dt) __asm__("cSSXAudio_Update");
+    void Update(float dt, bool bUnused) __asm__("cSSXAudio_Update");
     float Volume2Float(int n) __asm__("cSSXAudio_Volume2Float");
     void resetPeakIntro() __asm__("cSSXAudio_resetPeakIntro");
     int isFirstTimeOnPeak() __asm__("cSSXAudio_isFirstTimeOnPeak");

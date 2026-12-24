@@ -122,7 +122,7 @@ CHECK_SIZE(cCrowdMan2d, 0x2720);
 
 extern int EnableOnline;
 extern void* bxIop_instance;
-extern void* TheCrowdMan2d;
+extern cCrowdMan2d* TheCrowdMan2d;
 
 extern "C" void initOnline();
 

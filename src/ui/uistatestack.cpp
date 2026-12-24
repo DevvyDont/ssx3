@@ -787,22 +787,22 @@ INCLUDE_ASM("ui/uistatestack", cUIStateStack_findState);
  * @param id  the state's hash name (mHashName, On Tour hashName)
  * @return the first state with that hash name, or 0 when there is none
  */
-void* cUIStateStack::findState(unsigned int id)
+cUIState* cUIStateStack::findState(unsigned int id)
 {
     cUIState* n = (cUIState*)cList_first_2((cList*)this);
-    if (((char*)n) != 0) {
+    if (n != 0) {
         while (!n->isSentinel()) {
             if (n->mHashName == id) {
-                return ((char*)n);
+                return n;
             }
             n = (cUIState*)n->mpNext;
         }
     }
     n = (cUIState*)mExplicitStack.first();
-    if (((char*)n) != 0) {
+    if (n != 0) {
         while (!n->isSentinel()) {
             if (n->mHashName == id) {
-                return ((char*)n);
+                return n;
             }
             n = (cUIState*)n->mpNext;
         }

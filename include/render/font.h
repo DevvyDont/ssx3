@@ -59,6 +59,10 @@ struct cFont {
     int TextureID;                  // 0x60 [O]; [U] cFont_downloadTexture
     char FontName[32];              // 0x64 [O]; [R] cFont_loadFont sprintf("font:%24s")
 
+    void setScale(float sx, float sy) { Scale.x = BaseScale.x * sx; Scale.y = BaseScale.y * sy; }
+    void setShadowOffset(const t2Vector& offset) { ShadowOffset = offset; }
+    void setColor(const tARGB& color) { Color = color; }
+
     // Methods bound to their retail symbols by asm labels.
     void linkFont(void* vdata, int flags) __asm__("cFont_linkFont");
     void purge() __asm__("cFont_purge");

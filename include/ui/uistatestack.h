@@ -38,7 +38,7 @@ struct cUIStateStack {
     void setVisibleToChain(cUIState* state, bool on, bool last) __asm__("cUIStateStack_setVisibleToChain");
     void purgeNormalStates() __asm__("cUIStateStack_purgeNormalStates");
     void destroyStates() __asm__("cUIStateStack_destroyStates");
-    void* findState(unsigned int id) __asm__("cUIStateStack_findState");
+    cUIState* findState(unsigned int id) __asm__("cUIStateStack_findState");
     void* getCurrentState() __asm__("cUIStateStack_getCurrentState");
     void* getTopState() __asm__("cUIStateStack_getTopState");
     void render3D() __asm__("cUIStateStack_render3D__FPv");

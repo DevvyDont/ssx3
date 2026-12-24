@@ -250,11 +250,11 @@ void GfxSetFogHooks(tGfxFogAddHook add, tGfxFogRenderHook render, void* ctx)
     sFogCtx = ctx;
 }
 
-void cNullFogParticleMan::addFogInstance(void* instances, int count, int clip)
+void cNullFogParticleMan::addFogInstance(tParticleInstanceRecord* const* instances, int count, int clip)
 {
     GFX_SLOT("cFogParticleMan::addFogInstance", "%p, %d, %d", instances, count, clip);
     if (sFogAdd)
-        sFogAdd(sFogCtx, this, instances, count, clip);
+        sFogAdd(sFogCtx, this, (void*)instances, count, clip);
 }
 
 void cNullFogParticleMan::platformrender()

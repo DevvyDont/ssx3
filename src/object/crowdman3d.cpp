@@ -112,7 +112,7 @@ INCLUDE_ASM("object/crowdman3d", cCrowdMan3d_removeSectionMembers);
  *
  * @param sectionId  world section id being unloaded
  */
-void cCrowdMan3d::removeSectionMembers(void* sectionId)
+void cCrowdMan3d::removeSectionMembers(unsigned int sectionId)
 {
     int i;
     for (i = 0; i < 5; i++) {

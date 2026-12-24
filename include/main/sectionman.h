@@ -172,6 +172,8 @@ struct cSectionMan {
     int m_bStreamReady;                    // 0x1D0 [O] (a bool); [R] init = 1; [U] update stores 0/1; isStreamReady()
                                            //       in cGame_update, cGame_updateStreamLoading
 
+    bool isStreamReady() { return m_bStreamReady; }
+
     // Methods bound to their retail symbols by asm labels.
     void init() __asm__("cSectionMan_init");
     void activate(int idx, eSectionManMode mode) __asm__("cSectionMan_activate");

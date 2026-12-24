@@ -52,6 +52,8 @@ CHECK_OFFSET(tFogSprite, mBottomRight, 0x10);
 CHECK_OFFSET(tFogSprite, mColour, 0x20);
 CHECK_SIZE(tFogSprite, 0x30);
 
+struct tParticleInstanceRecord;
+
 struct cFogParticleMan {
     int miNumSphere;                // 0x000 [O]; [R] ctor cFogParticleMan_cFogParticleMan zeroes it; [U] render sorts mSortKey[0..n),
                                     //       draws (slot 3) and clears it; addFogInstance appends (lw/sw, and lhu for
@@ -62,7 +64,7 @@ struct cFogParticleMan {
 
     // The virtuals, in retail slot order (cFogParticleMan_vtbl).
     virtual ~cFogParticleMan() {}
-    virtual void addFogInstance(void* instances, int count, int clip) = 0;
+    virtual void addFogInstance(tParticleInstanceRecord* const* instances, int count, int clip) = 0;
     virtual void platformrender() = 0;
 
     // Methods bound to their retail symbols by asm labels.
@@ -88,7 +90,8 @@ struct cPS2FogParticleMan : cFogParticleMan {
 
     // The cFogParticleMan virtuals it overrides (cPS2FogParticleMan_vtbl slots 1-3).
     virtual ~cPS2FogParticleMan();
-    virtual void addFogInstance(void* instances, int count, int clip) __asm__("cPS2FogParticleMan_addFogInstance");
+    virtual void addFogInstance(tParticleInstanceRecord* const* instances, int count, int clip)
+        __asm__("cPS2FogParticleMan_addFogInstance");
     virtual void platformrender() __asm__("cPS2FogParticleMan_platformrender");
 };
 

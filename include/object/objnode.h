@@ -60,10 +60,17 @@ struct cObjNode {
     virtual void readFromReplayFrame(cBxReplayFrame* data) __asm__("cObjNode_readFromReplayFrame__FPv");         // 13
 
     // Methods bound to their retail symbols by asm labels.
-    cObjNode() __asm__("cObjNode_cObjNode2");
+    cObjNode() RETAIL_CTOR_NAME("cObjNode_cObjNode2");
     cObjNode(int bucket) __asm__("cObjNode_cObjNode1");
     cObjNode(int bucket, cBxReplayFrame* frame) __asm__("cObjNode_cObjNode__FP8cObjNodePv");
 };
+
+// A node of no bucket.
+inline cObjNode::cObjNode()
+{
+    Next = 0;
+    Prev = 0;
+}
 
 CHECK_OFFSET(cObjNode, unk_00, 0x00);
 CHECK_OFFSET(cObjNode, Next, 0x04);

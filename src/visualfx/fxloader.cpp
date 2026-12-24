@@ -1,5 +1,5 @@
 #include "common.h"
-#include "visualfx/fog.h"
+#include "visualfx/fxloader.h"
 #include "render/ps2graphicsman.h"
 #include "bx/memory.h"
 
@@ -27,7 +27,8 @@ extern sFXShape_BD10 gFXShape_BD10[] __asm__("D_004891B0");
  * @param particlesOnly  non-zero to load only the particle shapes (On Tour ParticlesOnly)
  * @return @p loader
  */
-extern "C" int cFXLoader_cFXLoader(int loader, int particlesOnly) {
+cFXLoader::cFXLoader(bool particlesOnly)
+{
     int files[2];
     int texId;
     SHAPE* shape;
@@ -61,7 +62,6 @@ extern "C" int cFXLoader_cFXLoader(int loader, int particlesOnly) {
         MEM_free(files[i]);
     for (int i = 0; i < 10; i++)
         grMan->mCharSpecTexID[i] = grMan->getEffectTexMap(71 + i);
-    return loader;
 }
 #endif
 
@@ -76,7 +76,8 @@ INCLUDE_ASM("visualfx/fxloader", cFXLoader__cFXLoader);
  *
  * @param flags  g++ destructor flags; bit 0 set frees the object's memory
  */
-extern "C" void cFXLoader__cFXLoader(int *self, int flags) {
+extern "C" void cFXLoader__cFXLoader(cFXLoader* self, int flags)
+{
     cPS2GraphicsMan* grMan = cGraphicsMan_TheGraphicsMan;
     int i;
     for (i = 0; i < 81; i++) {
@@ -86,6 +87,7 @@ extern "C" void cFXLoader__cFXLoader(int *self, int flags) {
             *slot = -1;
         }
     }
-    if (flags & 1) operator_delete(self);
+    if (flags & 1)
+        operator_delete((int*)self);
 }
 #endif

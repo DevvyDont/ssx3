@@ -129,6 +129,14 @@ struct SHAPEFILE {
     SHAPETABLEENTRY tbl[1];         // 0x10 [O] num entries; [U] tbl[i].offset at 0x14 + 8 * i
 };
 
+#ifdef __cplusplus
+// [O] The file's shape @p i.
+inline SHAPE* INLINESHAPE_pointer(void* file, int i)
+{
+    return (SHAPE*)((char*)file + ((SHAPEFILE*)file)->tbl[i].offset);
+}
+#endif
+
 CHECK_OFFSET(SHAPETABLEENTRY, id, 0x0);
 CHECK_OFFSET(SHAPETABLEENTRY, offset, 0x4);
 CHECK_SIZE(SHAPETABLEENTRY, 0x8);

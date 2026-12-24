@@ -259,7 +259,7 @@ struct cOVStateHUD1P : public cUIState {
 
     // Methods bound to their retail symbols by asm labels.
     cOVStateHUD1P() __asm__("cOVStateHUD1P_cOVStateHUD1P1");
-    cOVStateHUD1P(cUIEngine* engine) __asm__("cOVStateHUD1P_cOVStateHUD1P");
+    cOVStateHUD1P(cUIEngine* engine, int unused) __asm__("cOVStateHUD1P_cOVStateHUD1P");
     void renderRank(char* obj, int* rider, int x) __asm__("cOVStateHUD1P_renderRank");
     void renderTrickLevel(char* obj, int n, int x, t2Vector* pos, t2Vector* scale, float alpha)
         __asm__("cOVStateHUD1P_renderTrickLevel");

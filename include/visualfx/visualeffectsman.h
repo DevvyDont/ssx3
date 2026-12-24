@@ -273,6 +273,7 @@ struct cDepthFog : cVisualEffect { virtual ~cDepthFog();
     static float m_NearPlane __asm__("cDepthFog_m_NearPlane");
     static float m_XBoxDensityScale __asm__("cDepthFog_m_XBoxDensityScale");
     static int m_Enable __asm__("cDepthFog_m_Enable");
+    static int& Enable() { return m_Enable; }
     static int m_Exponent __asm__("cDepthFog_m_Exponent");
     static int m_OverrideWP __asm__("cDepthFog_m_OverrideWP");
     static tARGB m_Colour __asm__("cDepthFog_m_Colour");
@@ -695,6 +696,7 @@ extern void* cTube_vtbl[];
 extern void* cVisualEffectsMan_vtbl[];
 
 extern "C" t4Matrix* cPlants_getDeformationMatrix(float* pos);
-extern "C" void* cVisualEffectsMan_construct();
+struct cVisualEffectsMan;
+extern "C" cVisualEffectsMan* cVisualEffectsMan_construct();
 
 #endif /* VISUALFX_VISUALEFFECTSMAN_H */

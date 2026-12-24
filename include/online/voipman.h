@@ -48,6 +48,6 @@ CHECK_OFFSET(cVoipMan, mConnected, 0x0);
 CHECK_OFFSET(cVoipMan, mVoiceOn, 0x4);
 CHECK_SIZE(cVoipMan, 0x8);
 
-extern void* VoipMan;
+extern cVoipMan* VoipMan;
 
 #endif /* ONLINE_VOIPMAN_H */

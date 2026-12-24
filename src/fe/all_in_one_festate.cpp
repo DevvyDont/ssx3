@@ -1,3 +1,7 @@
+#ifdef SKIP_ASM
+// The inline functions whose copies the HEADER_INCLUDE_ASM lines ask for.
+#pragma implementation "feinput.h"
+#endif
 #include "common.h"
 #include "eevarargs.h"
 #include "bx/appman.h"
@@ -1287,24 +1291,7 @@ extern "C" void AbortMenu__AbortMenu(void* object, int flags) {
 }
 #endif
 
-//100%
-INCLUDE_ASM("fe/all_in_one_festate", cFEInput_cFEInput);
-#ifdef SKIP_ASM
-/**
- * Constructs a front-end input reader: no key ready, no keys, no input device.
- *
- * Clears the pad-number byte at +0x4, stores cFEInput_vtbl at +0x8 and zeroes the words at +0xC (key ready), +0x10
- * (virtual key), +0x14 (ASCII key) and +0x18 (input device pointer). The load screens build the same object inline.
- */
-cFEInput::cFEInput()
-{
-    mPadNum = 0;
-    mpInput = 0;
-    mbKeyReady = 0;
-    miVKey = 0;
-    miAsciiKey = 0;
-}
-#endif
+HEADER_INCLUDE_ASM("fe/all_in_one_festate", cFEInput_cFEInput);
 
 //100%
 INCLUDE_ASM("fe/all_in_one_festate", _$_8cFEInput);

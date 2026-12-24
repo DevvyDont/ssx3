@@ -130,6 +130,7 @@ struct cPlaybackMan {
     void startPerform() __asm__("cPlaybackMan_startPerform");
     void stopPerform() __asm__("cPlaybackMan_stopPerform__FPv");
     void stop() __asm__("cPlaybackMan_stop");
+    bool isPreview() const { return State == kPreview; }
     bool isPauseAI() __asm__("cPlaybackMan_isPauseAI");
     int findFileById(int id) __asm__("cPlaybackMan_findFileById");
     bool setupFile(int idx) __asm__("cPlaybackMan_setupFile");

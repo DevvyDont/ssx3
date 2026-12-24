@@ -25,6 +25,9 @@ struct tRGB {
     float G;                                    // 0x4 [O]
     float B;                                    // 0x8 [O]
 
+    tRGB() {}
+    tRGB(float red, float green, float blue) { R = red; G = green; B = blue; }
+
     static char kBlack[] __asm__("tRGB_kBlack");
     static char kBlue[] __asm__("tRGB_kBlue");
     static char kGray[] __asm__("tRGB_kGray");
@@ -41,31 +44,17 @@ CHECK_OFFSET(tRGB, G, 0x4);
 CHECK_OFFSET(tRGB, B, 0x8);
 CHECK_SIZE(tRGB, 0xC);
 
-struct t4Vector;
-
-// Compile helper: EA's tRGB and t4Vector have empty default constructors ([O] On Tour), which g++ runs over the
-// two member arrays as two empty loops (retail cRiderHandler_cRiderHandler); the fork's are plain structs, so the
-// constructor runs those loops through this.
-struct sPlayerLightsElem {
-    sPlayerLightsElem() {}
-    void* operator new[](unsigned int, void* p) { return p; }
-};
-
 struct cPlayerLights {
     tRGB mExtraAmbientLight;                    // 0x00 [O]; [U] Clear zeroes it (12-byte copy), AddAmbient adds to it
     int mNumDirectionalLights;                  // 0x0C [O]; [U] Clear = 0; AddDirectional indexes with it, then ++
     tRGB mDirectionalLightColours[5];           // 0x10 [O]; [U] AddDirectional stores colour at [n] (12-byte copy)
     char pad_4C[0x4];                           // 0x4C t4Vector alignment
-    t4vect mDirectionalLightDirections[5];      // 0x50 [O]; [U] AddDirectional stores direction at [n] (sq)
+    t4Vector mDirectionalLightDirections[5];    // 0x50 [O]; [U] AddDirectional stores direction at [n] (sq)
     int mPlayerIsAdditive;                      // 0xA0 [O] bool (a word in retail); [U] Clear = 0, PlayerIsAdditive
     int mBoardIsAdditive;                       // 0xA4 [O] bool (word); [U] Clear = 0, BoardIsAdditive
     char pad_A8[0x8];                           // 0xA8 the class is 16-byte aligned
 
-    cPlayerLights()
-    {
-        new (mDirectionalLightColours) sPlayerLightsElem[5];
-        new (mDirectionalLightDirections) sPlayerLightsElem[5];
-    }
+    cPlayerLights() {}
 
     // Methods bound to their retail symbols by asm labels.
     void Clear() __asm__("cPlayerLights_Clear");

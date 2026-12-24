@@ -1,3 +1,7 @@
+#ifdef SKIP_ASM
+// The inline functions whose copies the HEADER_INCLUDE_ASM lines ask for.
+#pragma implementation "wscriptman.h"
+#endif
 #include "common.h"
 #include "world/instancerecord.h"
 #include "luno/lunovar.h"
@@ -506,48 +510,9 @@ cWScriptProcess* cWScriptMan::getCurrentProcess()
     return CurrentProcess;
 }
 #endif
-//100%
-INCLUDE_ASM("wscript/all_in_one_wscript", cWScriptMan_isMenuQueueReady);
-#ifdef SKIP_ASM
-/**
- * Returns whether the script manager's mission menu queue (+0x1C4, On Tour MissionMenuQueue) holds an entry.
- *
- * Compares the queue's two indices (+0x1C4 and +0x1C8; On Tour Current and Next), as tMissionMenuQueue's isReady
- * does. ssxappdtor inlines the same test.
- *
- * @return true when they differ
- */
-bool cWScriptMan::isMenuQueueReady()
-{
-    return (MissionMenuQueue.Current) != MissionMenuQueue.Next;
-}
-#endif
-//100%
-INCLUDE_ASM("wscript/all_in_one_wscript", cWScriptMan_popMenuQueueEntry);
-#ifdef SKIP_ASM
-/**
- * Pops the next entry from the script manager's mission menu queue (+0x1C4) with tMissionMenuQueue_getNextEntry.
- *
- * The callee's result (the entry) is left as this function's result, though the C here declares none.
- */
-void cWScriptMan::popMenuQueueEntry()
-{
-    MissionMenuQueue.getNextEntry();
-}
-#endif
-//100%
-INCLUDE_ASM("wscript/all_in_one_wscript", cWScriptMan_getMenuQueueEntry);
-#ifdef SKIP_ASM
-/**
- * Returns the current entry of the script manager's mission menu queue (+0x1C4) via tMissionMenuQueue_getEntry.
- *
- * The callee's result (the entry) is left as this function's result, though the C here declares none.
- */
-void cWScriptMan::getMenuQueueEntry()
-{
-    MissionMenuQueue.getEntry();
-}
-#endif
+HEADER_INCLUDE_ASM("wscript/all_in_one_wscript", cWScriptMan_isMenuQueueReady);
+HEADER_INCLUDE_ASM("wscript/all_in_one_wscript", cWScriptMan_popMenuQueueEntry);
+HEADER_INCLUDE_ASM("wscript/all_in_one_wscript", cWScriptMan_getMenuQueueEntry);
 //100%
 INCLUDE_ASM("wscript/all_in_one_wscript", cWScriptMan_setBeing);
 #ifdef SKIP_ASM

@@ -75,6 +75,7 @@ extern cAIVisualEffectsMan* gAIVisualEffectsMan;
 extern cVisualEffectsMan* gVisualEffectsMan;
 extern void* cAIVisualEffectsMan_vtbl[];
 
-extern "C" void* cAIVisualEffectsMan_construct();
+struct cAIVisualEffectsMan;
+extern "C" cAIVisualEffectsMan* cAIVisualEffectsMan_construct();
 
 #endif /* VISUALFX_AIVISUALEFFECTSMAN_H */

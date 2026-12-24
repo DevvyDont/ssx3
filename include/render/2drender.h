@@ -61,6 +61,8 @@ struct tRect {
     float Y;                        // 0x4 [O]; [U] top edge
     float W;                        // 0x8 [O]; [U] right = X + W
     float H;                        // 0xC [O]; [U] bottom = Y + H
+
+    tRect() {}
 };
 
 CHECK_OFFSET(tRect, X, 0x0);

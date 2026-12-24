@@ -275,6 +275,11 @@ struct cWScriptCache {
     unsigned int mNumSections;      // 0x008 [O]
     int mNumLoading;                // 0x00C [O]
 
+    bool isLoaded(unsigned int sectionId) const
+    {
+        return mpCache[sectionId].mState >= kWSCacheState_Loaded && mpCache[sectionId].mpScriptHeader != 0;
+    }
+
     // Methods bound to their retail symbols by asm labels.
     void init(int count) __asm__("cWScriptCache_init");
     void update() __asm__("cWScriptCache_update");

@@ -403,7 +403,7 @@ static inline int outcode_C190(const sCtx_C190* g, const sV4_C190& v)
  * @param count  how many
  * @param clip  nonzero to drop sprites outside the clip rectangle
  */
-void cPS2FogParticleMan::addFogInstance(void* instances, int count, int clip)
+void cPS2FogParticleMan::addFogInstance(tParticleInstanceRecord* const* instances, int count, int clip)
 {
     sObj_C190** objs = (sObj_C190**)instances;
     sCtx_C190* graphicsMan = D_C190;

@@ -75,6 +75,16 @@ struct cBucketMan {
     cBucketMan() __asm__("cBucketMan_cBucketMan__FPv");
 };
 
+// The scene's buckets (names ours, after what the game puts in them; 0, 5, 7 and 8 have no user we know).
+enum eBucket {
+    kBucket_WorldObjects = 1,       // the moving objects of the world sections, in a fixed order (sorted)
+    kBucket_Weather = 2,            // snowfall, splashes on the picture, flags
+    kBucket_Effects = 3,            // visual effects, transitions
+    kBucket_Stats = 4, kBucket_AIEffects = 6, kNumBuckets = 9
+};
+
+extern cBucketMan gBucketMan;
+
 CHECK_OFFSET(cBucketMan, NumBuckets, 0x000);
 CHECK_OFFSET(cBucketMan, Buckets, 0x004);
 CHECK_SIZE(cBucketMan, 0x008);

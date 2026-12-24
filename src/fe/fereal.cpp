@@ -353,9 +353,6 @@ void cRealFE::purge()
 //100%
 INCLUDE_ASM("fe/fereal", cRealFE_render);
 #ifdef SKIP_ASM
-// The retail callers also pass a flag in the next integer register; cSSXAudio::Update does not read it.
-extern "C" void cSSXAudio_Update(void* snd, float t, int a1);
-
 struct sFeGs {
     int w0;                         // 0x0
     unsigned int g0 : 2;            // 0x4
@@ -516,7 +513,7 @@ bool cRealFE::render()
     GrMan->PopViewport();
     mpUI->render2D();
     GrMan->DrawFrame();
-    cSSXAudio_Update(cAudioInterface_bxAudio(), 0.02f, 0);
+    cAudioInterface_bxAudio()->Update(0.02f, false);
     return true;
 }
 #endif

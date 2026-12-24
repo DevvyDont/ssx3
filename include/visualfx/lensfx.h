@@ -230,7 +230,7 @@ struct cLensFxMan {
     void AddHalo(tHaloRecord* haloRecord, int i) __asm__("cLensFxMan_AddHalo");
     // The graphics manager's per-frame lens callback (registered by the ctor with the manager as its parameter).
     static void _drawFrameCallBack(void* data) __asm__("cLensFxMan__drawFrameCallBack__FPv");
-    void AddLightHalos(tHaloRecord** halos, int count, int ignored, int i) __asm__("cLensFxMan_AddLightHalos");
+    void AddLightHalos(tHaloRecord* const* halos, int count, int ignored, int i) __asm__("cLensFxMan_AddLightHalos");
     void render(int i) __asm__("cLensFxMan_render");
     void ProcessLens(int idx) __asm__("cLensFxMan_ProcessLens");
     void SetNumViews(int numViews) __asm__("cLensFxMan_SetNumViews");

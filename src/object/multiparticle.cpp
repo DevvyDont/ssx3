@@ -45,7 +45,7 @@ INCLUDE_ASM("object/multiparticle", __17cMultiParticleMan);
 cMultiParticleMan::cMultiParticleMan()
 {
     int i;
-    cMultiParticleMan::TheMultiParticleMan = ((void*)this);
+    TheMultiParticleMan = this;
     for (i = 0; i < 4; i++) {
         Particles[i] = 0;
     }
@@ -149,7 +149,7 @@ void cMultiParticleMan::reset()
 //100%
 INCLUDE_ASM("object/multiparticle", cMultiParticleMan_unloadSection);
 #ifdef SKIP_ASM
-extern "C" void cMultiParticle_unloadSection(void* p, void* arg);
+extern "C" void cMultiParticle_unloadSection(void* p, unsigned int sectionId);
 
 /**
  * Drops a world section's instances from all four multi-particle systems.
@@ -158,7 +158,7 @@ extern "C" void cMultiParticle_unloadSection(void* p, void* arg);
  *
  * @param sectionId  world section being unloaded
  */
-void cMultiParticleMan::unloadSection(void* sectionId)
+void cMultiParticleMan::unloadSection(unsigned int sectionId)
 {
     int i;
     for (i = 0; i < 4; i++) {

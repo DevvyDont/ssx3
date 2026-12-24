@@ -18,6 +18,7 @@
 // Evidence tags: [O] On Tour's DWARF; [P] the July 2003 preview's asserts; [U] how retail code uses the field.
 
 #include "layout.h"
+#include "bx/math3d.h"
 #include "world/instancerecord.h" /* tf3Vector */
 
 struct tPatchRecord {
@@ -61,8 +62,7 @@ struct tPatchRecord {
                                     //       of cPS2GraphicsMan_CheckProjectiveTexturesHits ([O] (const t4Vector& Min,
                                     //       const t4Vector& Max)); cPS2BezierMan_addSnowSparklePass: the box diagonal (sparkle count)
     tf3Vector m_fvMax;              // 0x164 [O]; [U] cPS2BezierMan_testProjectiveTextureHits: Max; cPS2BezierMan_addSnowSparklePass
-    char unk_170[0x30];             // 0x170 no retail access checked (On Tour: m_iPatchIndex; its m_RID and m_SMap
-                                    //       are at 0x150 / 0x154 here)
+    t3Vector m_corners[4];          // 0x170 name ours; the points (0, 0), (0, 1), (1, 0), (1, 1): docs/port/TERRAIN.md
     short m_sTextures[3];           // 0x1A0 [O]; [U] cPS2BezierMan_emitUniformPatch: +0x1A0 / +0x1A2 go into the draw state's two texture
                                     //       ids (and the deferred entry's tex / tex2); cPS2BezierMan_addShinePass: +0x1A4 = the shine
                                     //       texture (mSpecTexID when negative)
@@ -87,7 +87,7 @@ CHECK_OFFSET(tPatchRecord, m_RID, 0x150);
 CHECK_OFFSET(tPatchRecord, m_SMap, 0x154);
 CHECK_OFFSET(tPatchRecord, m_fvMin, 0x158);
 CHECK_OFFSET(tPatchRecord, m_fvMax, 0x164);
-CHECK_OFFSET(tPatchRecord, unk_170, 0x170);
+CHECK_OFFSET(tPatchRecord, m_corners, 0x170);
 CHECK_OFFSET(tPatchRecord, m_sTextures, 0x1A0);
 CHECK_OFFSET(tPatchRecord, m_sCacheRecord, 0x1A6);
 CHECK_OFFSET(tPatchRecord, unk_1AC, 0x1AC);

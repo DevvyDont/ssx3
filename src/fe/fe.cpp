@@ -11,12 +11,6 @@
 //100%
 INCLUDE_ASM("fe/fe", cFE_cFE);
 #ifdef SKIP_ASM
-// Constructors bound to their unmangled symbols (g++ 2.95 ctors return this).
-class cFEObjK1956F8_1 {
-public:
-    cFEObjK1956F8_1(int a) __asm__("cFXLoader_cFXLoader");
-};
-
 /**
  * Constructs the front end: its camera, rider manager, asynchronous files, UI engine and effects loader.
  *
@@ -29,7 +23,7 @@ cFE::cFE()
     new (mBoltFileManager) cFEBoltFileManager;
     mpUI = new ("UIEngine", 0, 0) cUIEngine;
     mCamera.init(0.7853982f, 5.0f, 5000.0f, 0);
-    mFXLoader = (cFXLoader*)(new ("FXLoader FE", 0, 0) cFEObjK1956F8_1(1));
+    mFXLoader = new ("FXLoader FE", 0, 0) cFXLoader(true);
 }
 #endif
 
@@ -51,7 +45,7 @@ cFE::~cFE()
     delete mpUI;
     GrMan->PurgeTextures();
     if (mFXLoader != 0) {
-        cFXLoader__cFXLoader((int*)mFXLoader, 3);
+        cFXLoader__cFXLoader(mFXLoader, 3);
     }
     _$_18cFEBoltFileManager(mBoltFileManager, 2);
 }

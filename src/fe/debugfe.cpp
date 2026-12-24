@@ -3212,7 +3212,7 @@ bool cDebugFE::render()
         sVEntry<void>* vt3 = (sVEntry<void>*)VPTR_OF(cGraphicsMan, graphicsMan3);
         ((FnP_17FBF0)vt3[34].fn)((char*)graphicsMan3 + vt3[34].delta, &t4mat_Identity);
 #else
-        tRGB clearColour = {0.0f, 0.0f, 0.0f};
+        tRGB clearColour(0.0f, 0.0f, 0.0f);
         graphicsMan1->SetScreenClearColour(clearColour);
         cPS2GraphicsMan* graphicsMan2 = GrMan;
         graphicsMan2->SetViewportOrthographic(0.0f, 0.0f, 640.0f, 480.0f, -1.0f, 1.0f, 0, 0);

@@ -49,6 +49,11 @@ struct cUIEngine {
                                            //      elements, count (0x58..0x68, zeroed by the ctor), mpEngine (0x6C = this,
                                            //      [R]); [U] cUITextureBank_getElementByHashname(&mTextureBank, ...)
 
+    void setFontInterface(cUIFontInterface* pFontInterface) { mpFontInterface = pFontInterface; }
+    void setInput(cUIInput* pInput) { mpInput = pInput; }
+    void setLocaleInterface(cUILocaleInterface* pLocale) { mpLocaleInterface = pLocale; }
+    void setSoundInterface(cUISoundInterface* pSound) { mpSound = pSound; }
+
     // Methods bound to their retail symbols by asm labels.
     int loadFile(const char* pszFilename) __asm__("cUIEngine_loadFile");   // [O] pszFilename (bool in On Tour)
     void* addScreenByHashName(cUIState* owner, unsigned int hash, void* screen)

@@ -38,6 +38,8 @@ struct cWorld;
 // The one world (On Tour: cWorld::m_pTheWorld): cWorld_cWorld stores this, the destructor clears it.
 extern cWorld* cWorld_m_pTheWorld;
 
+struct cBXNash;
+
 struct cWorld {
     cWorldCache* m_pWorldCache;          // 0x00 [O]; [R] cWorldCache_cWorldCache(cMemMan_alloc(0x1C00, "cWorldCache"));
                                          //      [U] update/load/resetMap; ~110 functions read m_pTheWorld->m_pWorldCache
@@ -52,7 +54,7 @@ struct cWorld {
     // Methods bound to their retail symbols by asm labels.
     void init() __asm__("cWorld_init");
     void resetMap() __asm__("cWorld_resetMap");
-    void load(const char* name, int nash) __asm__("cWorld_load");
+    void load(const char* name, cBXNash* nash) __asm__("cWorld_load");
     int getWScriptHeaderId(const tInstanceRecord* obj, int i) const __asm__("cWorld_getWScriptHeaderId");
     int getNumGlobalScripts(unsigned int i) const __asm__("cWorld_getNumGlobalScripts");
     int getGlobalScripts(unsigned int i) const __asm__("cWorld_getGlobalScripts");

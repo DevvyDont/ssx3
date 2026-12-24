@@ -87,6 +87,12 @@ struct tWPNameField;
 struct cReplayFramePtr;
 // cRenderStateMan itself: [O] class cRenderStateMan (size 1, every member static). Only the methods defined as
 // members are declared here, bound to their retail symbols by asm labels; the statics stay the C globals listed above.
+// Whose render state: the world painter is asked where each rider and each camera is. [O] On Tour's enum.
+enum eRenderStateQueryId {
+    eRSPlayer0 = 0, eRSPlayer1 = 1, eRSPlayer2 = 2, eRSPlayer3 = 3, eRSPlayer4 = 4, eRSPlayer5 = 5, eRSCamera0 = 6,
+    eRSCamera1 = 7, kNumRenderStateQueryIds = 8
+};
+
 struct cRenderStateMan {
     static void calculatePatchColour(tPatchRecord* patch, float pu, float pv, tARGB& basefinalcolour,
                                      tARGB& lightmapfinalcolour) __asm__("cRenderStateMan_calculatePatchColour");

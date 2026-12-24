@@ -325,10 +325,10 @@ INCLUDE_ASM("camera/trigger/cameratriggerman", cCameraTriggerMan_loadTriggersIfN
 /**
  * Would load the camera triggers from a file when the track is not streamed; empty in this build.
  *
- * cGame_loadTrack calls it on gCamTriggerMan with the track's ".cam" file name as a second argument, which the
- * declaration leaves out. The triggers arrive through the stream instead (cCameraTriggerMan_resolve, cCameraTriggerMan_streamIn).
+ * cGame::loadTrack calls it with the track's ".cam" file. The triggers arrive through the stream instead
+ * (cCameraTriggerMan_resolve, cCameraTriggerMan_streamIn).
  */
-void cCameraTriggerMan::loadTriggersIfNotStreaming()
+void cCameraTriggerMan::loadTriggersIfNotStreaming(const char*)
 {
 }
 #endif

@@ -90,7 +90,7 @@ INCLUDE_ASM("visualfx/ps2visualeffectsman", cVisualEffectsMan_construct);
  *
  * @return the new manager
  */
-extern "C" void* cVisualEffectsMan_construct(void)
+extern "C" cVisualEffectsMan* cVisualEffectsMan_construct()
 {
     return new ("PS2VisualEffectsMan", 0, 0) cPS2VisualEffectsMan;
 }

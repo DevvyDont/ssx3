@@ -34,11 +34,11 @@
 #include "layout.h"
 #include "vtable.h"
 #include "object/objnode.h"
+#include "util/objectinterface.h"
+#include "visualfx/aivisualeffectsman.h"
+#include "visualfx/visualeffectsman.h"
 
-struct cObjNode;
-struct cAIVisualEffectsMan;
-struct cVisualEffectsMan;
-struct cSSXStatsMan;
+
 
 struct cAIVisualEffectsObjNode : public cObjNode {
     // cObjNode (object/objnode.h, 0x10): the vptr at 0x0C:
@@ -49,10 +49,7 @@ struct cAIVisualEffectsObjNode : public cObjNode {
                                                 //      slot 1 (flags 3) when non-null
 
     // Methods bound to their retail symbols by asm labels.
-#if !RETAIL_VTABLES
-    // Host build: the constructor cGame_load inlines on the PS2 (src/main/game.cpp).
-    cAIVisualEffectsObjNode();
-#endif /* !RETAIL_VTABLES */
+    cAIVisualEffectsObjNode(int bucket) : cObjNode(bucket) { AIVisualEffectsMan = cAIVisualEffectsMan_construct(); }
     virtual ~cAIVisualEffectsObjNode();   // g++'s own symbol _$_23cAIVisualEffectsObjNode (the retail label renamed)
     virtual void update() __asm__("cAIVisualEffectsObjNode_update");
     virtual void render() __asm__("cAIVisualEffectsObjNode_render");
@@ -71,10 +68,7 @@ struct cVisualEffectsObjNode : public cObjNode {
                                                 //      slot 1 (flags 3) when non-null
 
     // Methods bound to their retail symbols by asm labels.
-#if !RETAIL_VTABLES
-    // Host build: the constructor cGame_load inlines on the PS2 (src/main/game.cpp).
-    cVisualEffectsObjNode();
-#endif /* !RETAIL_VTABLES */
+    cVisualEffectsObjNode(int bucket) : cObjNode(bucket) { VisualEffectsMan = cVisualEffectsMan_construct(); }
     virtual ~cVisualEffectsObjNode();   // g++'s own symbol _$_21cVisualEffectsObjNode (the retail label renamed)
     virtual void update() __asm__("cVisualEffectsObjNode_update");
     virtual void render() __asm__("cVisualEffectsObjNode_render");
@@ -93,10 +87,7 @@ struct cSSXStatsObjNode : public cObjNode {
                                                 //      render pass it to cSSXStatsMan_update / cSSXStatsMan_render
 
     // Methods bound to their retail symbols by asm labels.
-#if !RETAIL_VTABLES
-    // Host build: the constructor cGame_load inlines on the PS2 (src/main/game.cpp).
-    cSSXStatsObjNode();
-#endif /* !RETAIL_VTABLES */
+    cSSXStatsObjNode(int bucket) : cObjNode(bucket) { SSXStatsMan = cSSXStatsMan_construct(); }
     virtual ~cSSXStatsObjNode();   // g++'s own symbol _$_16cSSXStatsObjNode (the retail label renamed)
     virtual void update() __asm__("cSSXStatsObjNode_update");
     virtual void render() __asm__("cSSXStatsObjNode_render");

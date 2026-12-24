@@ -383,7 +383,7 @@ struct cWScriptMan : public cWScriptManState {
     cWScriptProcess* getCurrentProcess() __asm__("cWScriptMan_getCurrentProcess");
     bool isMenuQueueReady() __asm__("cWScriptMan_isMenuQueueReady");
     void popMenuQueueEntry() __asm__("cWScriptMan_popMenuQueueEntry");
-    void getMenuQueueEntry() __asm__("cWScriptMan_getMenuQueueEntry");
+    tMissionMenuQueueEntry* getMenuQueueEntry() __asm__("cWScriptMan_getMenuQueueEntry");
     void init() __asm__("cWScriptMan_init");
     void purgeGlobalTables() __asm__("cWScriptMan_purgeGlobalTables");
     void rebuildGlobalTables() __asm__("cWScriptMan_rebuildGlobalTables");
@@ -404,6 +404,10 @@ struct cWScriptMan : public cWScriptManState {
 
     static cWScriptMan* TheWScriptMan __asm__("cWScriptMan_TheWScriptMan");
 };
+
+inline bool cWScriptMan::isMenuQueueReady() { return MissionMenuQueue.Current != MissionMenuQueue.Next; }
+inline tMissionMenuQueueEntry* cWScriptMan::getMenuQueueEntry() { return MissionMenuQueue.getEntry(); }
+inline void cWScriptMan::popMenuQueueEntry() { MissionMenuQueue.getNextEntry(); }
 
 CHECK_OFFSET(cWScriptMan, World, 0x28C);
 CHECK_OFFSET(cWScriptMan, LocalMissionId, 0x2A0);

@@ -68,7 +68,8 @@ extern "C" void* cObjectInterface_getCurrentCameraNum();
 extern "C" void* cObjectInterface_getFlagManager();
 extern "C" void* cObjectInterface_getNash();
 extern "C" cWorld* cObjectInterface_getWorld();
-extern "C" void* cSSXStatsMan_construct();
+struct cSSXStatsMan;
+extern "C" cSSXStatsMan* cSSXStatsMan_construct();
 extern "C" void* cSSXStatsMan_cSSXStatsMan(void* statsMan);
 void cObjectInterface_getAvaSplineTransform(tInstanceRecord* record,
                                             t4Matrix* out) __asm__("cObjectInterface_getAvaSplineTransform__FPv");

@@ -142,9 +142,9 @@ INCLUDE_ASM("be/beintnewrace", cBENewRaceInterface_getLocation);
  *
  * @return the entry in cBELibrary::locationDB
  */
-extern "C" void* cBENewRaceInterface_getLocation()
+tBELocationDB* cBENewRaceInterface::getLocation() const
 {
-    return (char*)&cBELibrary::locationDB[cBENewRaceInterface_newRace.iLocationIdx];
+    return &cBELibrary::locationDB[cBENewRaceInterface_newRace.iLocationIdx];
 }
 #endif
 

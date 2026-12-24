@@ -24,7 +24,7 @@ INCLUDE_ASM("sound/icepick/worldsound", __11cWorldSound);
  * The game load allocates it (cMemMan_alloc(592, "cWorldSound")) and passes 0 as a second argument the C declaration
  * does not take.
  */
-cWorldSound::cWorldSound()
+cWorldSound::cWorldSound(bool)
 {
     cAudioOverlapList* overlapList = ((&m_OverlapLists[0]));
     for (int i = 1; i != -1; i--, overlapList++) {
