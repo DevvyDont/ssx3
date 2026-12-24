@@ -39,12 +39,7 @@ extern "C" void* __6cInSeqPvT1Uii(void* obj, void* buf, int size, int a3, void* 
 void cBXScriptEngine::SetupBXEngine(int scriptDatabaseSize, int maxUniqueAnimPlayers, int heapSize)
 {
     mpInSeqHeap = (char*)operator_new(heapSize, "InSeqHeap", 0, 0);
-#if RETAIL_VTABLES
-    mpInSeq = (cInSeq*)__6cInSeqPvT1Uii(cMemMan_alloc(0x20, "InSeq", 0, 0),
-        mpInSeqHeap, heapSize, maxUniqueAnimPlayers, (cInSeqComm*)this);
-#else
     mpInSeq = new ("InSeq", 0, 0) cInSeq(mpInSeqHeap, heapSize, maxUniqueAnimPlayers, this);
-#endif /* RETAIL_VTABLES */
     mScriptDatabaseSize = scriptDatabaseSize;
     mpScriptDatabase = (tBXScriptState*)operator_new(scriptDatabaseSize * 8, "BXScriptDatabase", 0, 0);
     for (int i = 0; i < mScriptDatabaseSize; i++) {

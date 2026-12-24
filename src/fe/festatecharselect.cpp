@@ -35,12 +35,8 @@
 #include "libc.h"
 #include "main/all_in_one_main.h"
 #include "seg/libgcc.h"
-#if !RETAIL_VTABLES
-// Host build: the classes constructed and the game's tagged operator new (cMemMan_alloc) for the new-expressions
-// below; the PS2 build calls the constructors by their C names.
 #include "fe/festateoptions.h"
 #include "fe/festateprofile.h"
-#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("fe/festatecharselect", cFEStateCharSelect_onCreateScreen);
@@ -396,12 +392,7 @@ void cFEStateCharSelect::onWidgetEvent(cUIThing* pWidget, unsigned int event)
         cBENewPlayerInterface* iface = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
         iface->setPlayerCtrlID(mUserNum, mCurrentCtrl);
         iface->submit();
-#if RETAIL_VTABLES
-        cUIState* st = (cUIState*)cFEStateOptions_cFEStateOptions1(cMemMan_alloc(84, "FEOptions", 0x100, 0),
-                                                                   (char*)mpEngine, 1);
-#else
         cUIState* st = new ("FEOptions", 0x100, 0) cFEStateOptions(mpEngine, 1);
-#endif /* RETAIL_VTABLES */
         st->mAttrState = (st->mAttrState & ~0x3F00) | 0x100;
         mpEngine->mStateStack.pushSpecial(st, false, false);
         ((cFERider*)riderSlot_17E8((this)))->setVisible(0);
@@ -412,12 +403,7 @@ void cFEStateCharSelect::onWidgetEvent(cUIThing* pWidget, unsigned int event)
         cBENewPlayerInterface* iface = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
         iface->setPlayerCtrlID(mUserNum, mCurrentCtrl);
         iface->submit();
-#if RETAIL_VTABLES
-        cUIState* st = (cUIState*)cFEStateProfileLoad_cFEStateProfileLoad(cMemMan_alloc(640, "cFEStateProfileLoad",
-                0x100, 0), (char*)mpEngine, 2, 1 << mCurrentCtrl);
-#else
         cUIState* st = new ("cFEStateProfileLoad", 0x100, 0) cFEStateProfileLoad(mpEngine, 2, 1 << mCurrentCtrl);
-#endif /* RETAIL_VTABLES */
         mpEngine->mStateStack.push(st);
         char* top = *(char**)(char*)mpEngine;
         if (top != 0)

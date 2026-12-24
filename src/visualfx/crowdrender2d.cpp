@@ -86,13 +86,8 @@ void cCrowdRender2D_init(int* self)
         for (j = 0; j < cCrowdRender2D_mAnimTable_B6D0[i].count; j++) {
             SHAPE* shape = SHAPE_locate(self[0], cCrowdRender2D_mAnimTable_B6D0[i].names[j]);
             cCrowdRender2D_mAnimTable_B6D0[i].shapes[j] = shape;
-#if RETAIL_VTABLES
-            sVEnt_B6D0* vt = (sVEnt_B6D0*)VPTR_OF(cGraphicsMan, cGraphicsMan_TheGraphicsMan);
-            cCrowdRender2D_mAnimTable_B6D0[i].handles[j] = ((tRegister_B6D0)vt[46].fn)(vthis(cGraphicsMan_TheGraphicsMan, vt[46]), shape, cCrowdRender2D_mAnimTable_B6D0[i].names[j], 0, 0, -1);
-#else
             cCrowdRender2D_mAnimTable_B6D0[i].handles[j] =
                 cGraphicsMan_TheGraphicsMan->AddTexture(shape, cCrowdRender2D_mAnimTable_B6D0[i].names[j], 0, 0, -1);
-#endif /* RETAIL_VTABLES */
         }
     }
     SHAPE* first = cCrowdRender2D_mAnimTable_B6D0[0].shapes[0];

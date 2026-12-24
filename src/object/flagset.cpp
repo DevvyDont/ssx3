@@ -1560,15 +1560,7 @@ INCLUDE_ASM("object/flagset", cAnimNode_updateRootTransform);
 void cAnimNode::updateRootTransform()
 {
     cacheFrame();
-#if RETAIL_VTABLES
-    cMoveNode* sub = this;
-    sVEntry<void(void*, const t4Matrix*, t4Matrix*)>* vt =
-        (sVEntry<void(void*, const t4Matrix*, t4Matrix*)>*)VPTR_AT(this, ANIMNODE_VPTR);
-    void* objB = vthis(sub, vt[33]);
-    vt[33].fn(objB, getRootTransform(), AnimMats);
-#else
     makeAnimMats(getRootTransform(), AnimMats);
-#endif /* RETAIL_VTABLES */
     Flags &= ~1;
 }
 #endif

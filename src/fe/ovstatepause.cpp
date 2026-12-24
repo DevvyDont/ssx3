@@ -52,11 +52,7 @@
 #include "sound/audiointerface.h"
 #include "ui/uistatestack.h"
 #include "util/bxps2memcard.h"
-#if !RETAIL_VTABLES
-// Host build: the classes constructed and the game's tagged operator new (cMemMan_alloc) for the new-expressions
-// below; the PS2 build calls the constructors by their C names.
 #include "fe/ovstateprofile.h"
-#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("fe/ovstatepause", cOVState_PAUSE_OPTIONS_onCreateScreen);
@@ -116,13 +112,7 @@ struct sVE_PO {
 static inline unsigned short* getString_PO(char* name)
 {
     cFELocale* loc = SSXApp->FELocale;
-#if RETAIL_VTABLES
-    sVE_PO* vt = (sVE_PO*)VPTR_OF(cUILocaleInterface, loc);
-    void* thisp = vthis(loc, vt[4]);
-    return vt[4].fn(thisp, GetHashValue32(name));
-#else
     return loc->getStringByHash(GetHashValue32(name));
-#endif /* RETAIL_VTABLES */
 }
 
 static inline cUIThing* find_PO(cUIState* self, char* name)
@@ -414,13 +404,7 @@ void cOVState_PAUSE_OPTIONS::onWidgetEvent(cUIThing* obj, unsigned int msg)
     case cUIState::kONNEXT:
         if (IsId_A238(obj, "save")) {
             cUIEngine* stack = SSXApp->Game->UI;
-#if RETAIL_VTABLES
-            cUIState* st = (cUIState*)cOVState_PROFILE_cOVState_PROFILE(cMemMan_alloc(636, "Save Profile", 0x100, 0),
-                                                                        mpEngine,
-                                                                        (unsigned char)mCurrentCtrl, 42);
-#else
             cUIState* st = new ("Save Profile", 0x100, 0) cOVState_PROFILE(mpEngine, (unsigned char)mCurrentCtrl, 42);
-#endif /* RETAIL_VTABLES */
             st->mAttrState = (st->mAttrState & ~0x3F00) | 0x100;
             stack->mStateStack.pushSpecial(st, false, false);
         }
@@ -992,13 +976,7 @@ extern unsigned short str_pct_s_pct_s_k[];
 static inline unsigned short* lookupString_1FB6B8(char* name)
 {
     cFELocale* g = SSXApp->FELocale;
-#if RETAIL_VTABLES
-    sVEntry<unsigned short*(void*, int)>* vt = (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, g);
-    void* t = vthis(g, vt[4]);
-    return vt[4].fn(t, GetHashValue32(name));
-#else
     return g->getStringByHash(GetHashValue32(name));
-#endif /* RETAIL_VTABLES */
 }
 
 /**
@@ -1197,13 +1175,7 @@ INCLUDE_ASM("fe/ovstatepause", cOVState_FREESTYLE_PREEVENT_onCreateScreen);
 static inline unsigned short* lookupString_1FBD20(char* name)
 {
     cFELocale* g = SSXApp->FELocale;
-#if RETAIL_VTABLES
-    sVEntry<unsigned short*(void*, int)>* vt = (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, g);
-    void* t = vthis(g, vt[4]);
-    return vt[4].fn(t, GetHashValue32(name));
-#else
     return g->getStringByHash(GetHashValue32(name));
-#endif /* RETAIL_VTABLES */
 }
 
 static inline void* getObj_1FBD20(cUIState* self, char* name)
@@ -1462,13 +1434,7 @@ struct sVE_1FC878 { short delta; short index; unsigned short* (*fn)(void*, int);
 static inline unsigned short* lookupString_1FC878(char* name)
 {
     cFELocale* g = SSXApp->FELocale;
-#if RETAIL_VTABLES
-    sVE_1FC878* vt = (sVE_1FC878*)VPTR_OF(cUILocaleInterface, g);
-    void* t = vthis(g, vt[4]);
-    return vt[4].fn(t, GetHashValue32(name));
-#else
     return g->getStringByHash(GetHashValue32(name));
-#endif /* RETAIL_VTABLES */
 }
 
 static inline int getField_1FC878(signed char* g, int off)
@@ -1736,12 +1702,7 @@ struct sVEnt_1FD190 { short delta; short index; unsigned short* (*fn)(void*, int
 static inline unsigned short* sendHash_1FD190(char* name)
 {
     cFELocale* obj = SSXApp->FELocale;
-#if RETAIL_VTABLES
-    sVEnt_1FD190* vt = (sVEnt_1FD190*)VPTR_OF(cUILocaleInterface, obj);
-    return vt[4].fn(vthis(obj, vt[4]), GetHashValue32(name));
-#else
     return obj->getStringByHash(GetHashValue32(name));
-#endif /* RETAIL_VTABLES */
 }
 /**
  * Returns the localized name of a peak challenge event.
@@ -1807,13 +1768,7 @@ struct sVE_1FD320 { short delta; short index; unsigned short* (*fn)(void*, int);
 static inline unsigned short* lookupString_1FD320(char* name)
 {
     cFELocale* g = SSXApp->FELocale;
-#if RETAIL_VTABLES
-    sVE_1FD320* vt = (sVE_1FD320*)VPTR_OF(cUILocaleInterface, g);
-    void* t = vthis(g, vt[4]);
-    return vt[4].fn(t, GetHashValue32(name));
-#else
     return g->getStringByHash(GetHashValue32(name));
-#endif /* RETAIL_VTABLES */
 }
 
 static inline int getField_1FD320(signed char* g, int off)
@@ -2194,13 +2149,7 @@ void cOVState_SAVEREPLAY::displayStatus()
         widget->setUnicodeString(buf);
         widget->setVisible(0);
         cFELocale* localeObj = SSXApp->FELocale;
-#if RETAIL_VTABLES
-        sVE_DF40* vt = (sVE_DF40*)VPTR_OF(cUILocaleInterface, localeObj);
-        void* localeThis = vthis(localeObj, vt[4]);
-        vt[4].fn(localeThis, GetHashValue32("kT_MEMEmpty"));
-#else
         localeObj->getStringByHash(GetHashValue32("kT_MEMEmpty"));
-#endif /* RETAIL_VTABLES */
         for (int i = 1; i < 5; i++) {
             sprintf(name, str_pct_dmemory_card_b, i);
             widget = getObj_DF40(this, name);
@@ -2590,13 +2539,7 @@ void cOVState_SAVEOPTIONS::displayStatus()
         widget->setUnicodeString(buf);
         widget->setVisible(0);
         cFELocale* localeObj = SSXApp->FELocale;
-#if RETAIL_VTABLES
-        sVE_ECA0* vt = (sVE_ECA0*)VPTR_OF(cUILocaleInterface, localeObj);
-        void* localeThis = vthis(localeObj, vt[4]);
-        vt[4].fn(localeThis, GetHashValue32("kT_MEMEmpty"));
-#else
         localeObj->getStringByHash(GetHashValue32("kT_MEMEmpty"));
-#endif /* RETAIL_VTABLES */
         sprintf(name, str_pct_dmemory_card_b, 1);
         widget = getObj_ECA0(this, name);
         mp->mpMemCard->GetTitleString(0, (unsigned short*)&mTitle);
@@ -2929,23 +2872,7 @@ extern char* D_00441CE8[];  // the award types' heading string names, by type
 extern char* D_00441C68[];  // the 32 award categories' string names
 
 // The localized string of a string name (SSXApp->FELocale's getStringByHash, slot 4).
-#if RETAIL_VTABLES
-struct sVE_F7B8 {
-    short delta;
-    short index;
-    unsigned short* (*fn)(void*, int);
-};
-// NOTE: a macro, not an inline function: retail evaluates the name after it has loaded the locale and its slot.
-#define LOCALIZE_F7B8(name)                                                \
-    ({                                                                     \
-        cFELocale* locale = SSXApp->FELocale;                              \
-        sVE_F7B8* vt = (sVE_F7B8*)VPTR_OF(cUILocaleInterface, locale);     \
-        void* self = vthis(locale, vt[4]);                                 \
-        vt[4].fn(self, GetHashValue32(name));                              \
-    })
-#else
 #define LOCALIZE_F7B8(name) SSXApp->FELocale->getStringByHash(GetHashValue32(name))
-#endif /* RETAIL_VTABLES */
 
 /**
  * Writes one row of the reward list into @p pText, or counts the rows.
@@ -3168,13 +3095,7 @@ struct sVE_1FFF78 { short delta; short index; unsigned short* (*fn)(void*, int);
 static inline unsigned short* lookupString_1FFF78(char* name)
 {
     cFELocale* g = SSXApp->FELocale;
-#if RETAIL_VTABLES
-    sVE_1FFF78* vt = (sVE_1FFF78*)VPTR_OF(cUILocaleInterface, g);
-    void* t = vthis(g, vt[4]);
-    return vt[4].fn(t, GetHashValue32(name));
-#else
     return g->getStringByHash(GetHashValue32(name));
-#endif /* RETAIL_VTABLES */
 }
 
 /**

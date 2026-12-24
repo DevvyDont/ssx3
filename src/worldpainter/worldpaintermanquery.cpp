@@ -29,12 +29,7 @@ INCLUDE_ASM("worldpainter/worldpaintermanquery", cWorldPainterMan_getQuery__FPvP
  */
 tWorldPainterQuery* cWorldPainterMan::getQuery(const tWorldPainterRegionType& type)
 {
-#if RETAIL_VTABLES
-    void* mem = cMemMan_alloc(0x18, "WorldPainterQuery", 0, 0);
-    return cWorldPainterQuery_cWorldPainterQuery(mem, type);
-#else
     return new ("WorldPainterQuery", 0, 0) cWorldPainterQuery(type);
-#endif /* RETAIL_VTABLES */
 }
 #endif
 
@@ -145,11 +140,7 @@ INCLUDE_ASM("worldpainter/worldpaintermanquery", tWorldPainterQuery__tWorldPaint
  */
 extern "C" void tWorldPainterQuery__tWorldPainterQuery(tWorldPainterQuery* self, int flags)
 {
-#if RETAIL_VTABLES
-    VPTR_OF(tWorldPainterQuery, self) = tWorldPainterQuery_vtbl;
-#else
     self->tWorldPainterQuery::~tWorldPainterQuery();
-#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete((int*)self);
     }

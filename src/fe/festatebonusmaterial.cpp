@@ -7,11 +7,7 @@
 #include "ui/uiscreen.h"
 #include "bx/bxutil.h"
 #include "bx/memnew.h"
-#if !RETAIL_VTABLES
-// Host build: the classes constructed and the game's tagged operator new (cMemMan_alloc) for the new-expressions
-// below; the PS2 build calls the constructors by their C names.
 #include "fe/festatevideoplayer.h"
-#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("fe/festatebonusmaterial", cFEStateBonusMaterial_onCreateScreen);
@@ -114,14 +110,7 @@ void cFEStateBonusMaterial::onWidgetEvent(cUIThing* item, unsigned int event)
     case cUIState::kONSELECT:
         break;
     case cUIState::kONNEXT: {
-#if RETAIL_VTABLES
-        cFEStateVideoPlayer* popup = (cFEStateVideoPlayer*)cFEStateVideoPlayer_cFEStateVideoPlayer(cMemMan_alloc(640,
-                "cFEStateVideoPlayer", 0, 0),
-                mpEngine, this,
-                                mUserNum);
-#else
         cFEStateVideoPlayer* popup = new ("cFEStateVideoPlayer", 0, 0) cFEStateVideoPlayer(mpEngine, this, mUserNum);
-#endif /* RETAIL_VTABLES */
         popup->setVideoSourceFiles(cFEStateBonusMaterial::videoFiles[item->mMiscData], 0);
         mpEngine->mStateStack.pushPopup((cUIState*)popup);
         break;

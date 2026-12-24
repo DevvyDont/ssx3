@@ -602,15 +602,7 @@ static inline void walk_D320(void* vvnode, CameraCollisionCallback* ctx)
             tCameraTrigger* trig = e->Trigger;
             cBeing& rider = *ctx->rider;
             cCTVolume* volume = trig->Volume;
-#if RETAIL_VTABLES
-            // containsPoint (slot 7) by hand: retail reads the vtable entry before the rider's getPosition() call
-            sVEntry<int(void*, t4Vector*)>* volumeVt = (sVEntry<int(void*, t4Vector*)>*)VPTR_OF(cCTObject, volume);
-            void* volumeThis = vthis(volume, volumeVt[7]);
-            t4Vector* riderPos = rider.getPosition();
-            if (volumeVt[7].fn(volumeThis, riderPos)) {
-#else
             if (volume->containsPoint(*rider.getPosition())) {
-#endif /* RETAIL_VTABLES */
                 cActiveTriggerNode* f = ctx->ActiveTriggerList->find(trig);
                 if (f) {
                     f->IsActiveFlag = 1;

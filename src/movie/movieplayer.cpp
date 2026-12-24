@@ -360,13 +360,7 @@ void cMCOverlayManager::GetTitleString(int n, char* dst)
         break;
     case kMCFileType_Settings: {
         cFELocale* loc = SSXApp->FELocale;
-#if RETAIL_VTABLES
-        sVEntry<void*(void*, int)>* vt = (sVEntry<void*(void*, int)>*)VPTR_OF(cUILocaleInterface, loc);
-        void* thisp = vthis(loc, vt[4]);
-        strcpy1(dst, vt[4].fn(thisp, GetHashValue32("kT_OVGameOptions")));
-#else
         strcpy1(dst, loc->getStringByHash(GetHashValue32("kT_OVGameOptions")));
-#endif /* RETAIL_VTABLES */
         break;
     }
     case kMCFileType_Profile:
@@ -408,13 +402,7 @@ void cMCOverlayManager::setTitleString(int n)
     switch (mFileType) {
     case kMCFileType_Replay: {
         cFELocale* loc = SSXApp->FELocale;
-#if RETAIL_VTABLES
-        sVEntry<void*(void*, int)>* vt = (sVEntry<void*(void*, int)>*)VPTR_OF(cUILocaleInterface, loc);
-        void* thisp = vthis(loc, vt[4]);
-        sprintf1_v(title, fmt, vt[4].fn(thisp, GetHashValue32("kT_MEMFileNameReplay")));
-#else
         sprintf1_v(title, fmt, loc->getStringByHash(GetHashValue32("kT_MEMFileNameReplay")));
-#endif /* RETAIL_VTABLES */
         sprintf1_v(out, title, n);
         break;
     }
@@ -426,13 +414,7 @@ void cMCOverlayManager::setTitleString(int n)
     }
     default: {
         cFELocale* loc = SSXApp->FELocale;
-#if RETAIL_VTABLES
-        sVEntry<void*(void*, int)>* vt = (sVEntry<void*(void*, int)>*)VPTR_OF(cUILocaleInterface, loc);
-        void* thisp = vthis(loc, vt[4]);
-        strcpy1(title, vt[4].fn(thisp, GetHashValue32("kT_OVGameOptions")));
-#else
         strcpy1(title, loc->getStringByHash(GetHashValue32("kT_OVGameOptions")));
-#endif /* RETAIL_VTABLES */
         sprintf1_v(out, fmt, title);
         break;
     }
@@ -3085,13 +3067,7 @@ struct sLocVEntry_241710 {
 static inline unsigned short* Loc_241710(char* key)
 {
     cFELocale* loc = SSXApp->FELocale;
-#if RETAIL_VTABLES
-    sLocVEntry_241710* vt = (sLocVEntry_241710*)VPTR_OF(cUILocaleInterface, loc);
-    void* thisp = vthis(loc, vt[4]);
-    return vt[4].fn(thisp, GetHashValue32(key));
-#else
     return loc->getStringByHash(GetHashValue32(key));
-#endif /* RETAIL_VTABLES */
 }
 
 /**
@@ -3414,12 +3390,7 @@ struct sVEntry_00241E18 {
 static inline unsigned short* Loc_00241E18(char* key)
 {
     cFELocale* obj = SSXApp->FELocale;
-#if RETAIL_VTABLES
-    sVEntry_00241E18* vt = (sVEntry_00241E18*)VPTR_OF(cUILocaleInterface, obj);
-    return vt[4].fn(vthis(obj, vt[4]), GetHashValue32(key));
-#else
     return obj->getStringByHash(GetHashValue32(key));
-#endif /* RETAIL_VTABLES */
 }
 
 static inline void SetText_00241E18(void* out, char* key, void* arg)

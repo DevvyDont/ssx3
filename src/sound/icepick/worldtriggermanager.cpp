@@ -41,12 +41,7 @@ INCLUDE_ASM("sound/icepick/worldtriggermanager", WORLDTRIGGERMANAGER_Init__Fv);
 void WORLDTRIGGERMANAGER_Init()
 {
     if (gWorldTriggerManager == 0) {
-#if RETAIL_VTABLES
-        void* mem = cMemMan_alloc(836, "WorldTriggerManager", 0, 0);
-        gWorldTriggerManager = (cWorldTriggerManager*)(__20cWorldTriggerManager((cWorldTriggerManager*)mem));
-#else
         gWorldTriggerManager = new ("WorldTriggerManager", 0, 0) cWorldTriggerManager;
-#endif /* RETAIL_VTABLES */
     }
 }
 #endif

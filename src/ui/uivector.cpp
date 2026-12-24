@@ -415,11 +415,7 @@ extern "C" void __sti__all_in_one_ui_cpp(int initialize, int priority)
     if (priority == DEFAULT_INIT_PRIORITY) {
         if (initialize != 0) {
         CFM_SAV_CONSTRUCT(ui);
-#if RETAIL_VTABLES
-            cUISoundInterface_cUISoundInterface(&gUISoundNull);
-#else
             new (&gUISoundNull) cUISoundInterface;
-#endif /* RETAIL_VTABLES */
             new (&kDefaultShadowOffset) t2Vector(2.0f, 2.0f);
         } else {
 #if RETAIL_VTABLES
@@ -484,11 +480,7 @@ INCLUDE_ASM("ui/uivector", cListOperator__cListOperator);
  */
 extern "C" void cListOperator__cListOperator(cListOperator* self, int flags)
 {
-#if RETAIL_VTABLES
-    *(void***)self = cListOperator_vtbl;
-#else
     self->cListOperator::~cListOperator();
-#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete(((int*)self));
     }
@@ -530,12 +522,7 @@ extern "C" void cListNode_destroyListNode(cListNode* self);
  */
 extern "C" void cListNode__cListNode(cListNode* self, int flags)
 {
-#if RETAIL_VTABLES
-    VPTR_OF(cListNode, self) = cListNode_vtbl;
-    self->destroyListNode();
-#else
     self->cListNode::~cListNode();
-#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete(((int*)self));
     }
@@ -619,16 +606,7 @@ INCLUDE_ASM("ui/uivector", cList__cList);
  */
 extern "C" void cList__cList(cList* self, int flags)
 {
-#if RETAIL_VTABLES
-    VPTR_OF(cList, self) = cList_vtbl;
-    self->destroyList();
-    VPTR_OF(cListNode, &self->mEnd) = cListNode_vtbl;
-    self->mEnd.destroyListNode();
-    VPTR_OF(cListNode, &self->mStart) = cListNode_vtbl;
-    ((cListNode*)self)->destroyListNode();
-#else
     self->cList::~cList();
-#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete((int*)self);
     }
@@ -1284,11 +1262,7 @@ INCLUDE_ASM("ui/uivector", cListOpOnInput__cListOpOnInput);
  */
 extern "C" void cListOpOnInput__cListOpOnInput(cListOpOnInput* self, int flags)
 {
-#if RETAIL_VTABLES
-    *(void***)self = cListOperator_vtbl;
-#else
     self->cListOpOnInput::~cListOpOnInput();
-#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete(((int*)self));
     }
@@ -1326,11 +1300,7 @@ INCLUDE_ASM("ui/uivector", cListOpSetFocus__cListOpSetFocus);
  */
 extern "C" void cListOpSetFocus__cListOpSetFocus(cListOpSetFocus* self, int flags)
 {
-#if RETAIL_VTABLES
-    *(void***)self = cListOperator_vtbl;
-#else
     self->cListOpSetFocus::~cListOpSetFocus();
-#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete(((int*)self));
     }
@@ -1370,11 +1340,7 @@ INCLUDE_ASM("ui/uivector", cUISoundInterface__cUISoundInterface1);
  */
 extern "C" void cUISoundInterface__cUISoundInterface1(cUISoundInterface* self, int flags)
 {
-#if RETAIL_VTABLES
-    *(void***)self = cUISoundInterface_vtbl;
-#else
     self->cUISoundInterface::~cUISoundInterface();
-#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete(((int*)self));
     }
@@ -1703,14 +1669,7 @@ extern void* cUIGroup_vtbl_view[] __asm__("cUIGroup_vtbl");
  */
 void* cUIGroup::cUIGroup1()
 {
-#if RETAIL_VTABLES
-    cUIThing_cUIThing(((char*)this), 0, 0);
-    VPTR_OF(cListNode, this) = cUIGroup_vtbl_view;
-    cList_cList(&mList);
-    return ((char*)this);
-#else
     return new (this) cUIGroup;
-#endif /* RETAIL_VTABLES */
 }
 #endif
 //100%
@@ -1724,15 +1683,6 @@ extern "C" void* cUIThing_cUIThing_self(void* self) __asm__("cUIThing_cUIThing")
  *
  * @return @p self
  */
-#if RETAIL_VTABLES
-extern "C" void* cUIGroup_cUIGroup(cUIGroup* self)
-{
-    cUIThing_cUIThing_self(((char*)self));
-    VPTR_OF(cListNode, self) = cUIGroup_vtbl_view;
-    cList_cList(&self->mList);
-    return ((char*)self);
-}
-#else
 /**
  * Builds a group in @p self with cUIGroup's inline constructor (retail's out-of-line copy of it, whose screen and
  * parent arguments pass straight through to cUIThing's constructor).
@@ -1745,7 +1695,6 @@ extern "C" void* cUIGroup_cUIGroup(cUIGroup* self, cUIScreen* pScreen, cUIThing*
 {
     return new (self) cUIGroup(pScreen, pParent);
 }
-#endif /* RETAIL_VTABLES */
 #endif
 
 //100%

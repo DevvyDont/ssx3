@@ -76,73 +76,6 @@ int* cGameModeMan::getGM()
     if (cGameModeMan_instance == 0) {
         cGameModeMan_instance = (cGameModeMan*)((int*)cMemMan_alloc(160, "GameModeMan", 0, 0));
         memset(cGameModeMan::aHandler, 0, 40);
-#if RETAIL_VTABLES
-        if (cGameModeMan::aHandler[0] == 0) {
-            cGameModeMan::aHandler[0] = (cGameModeHandler*)new ("GM Handler", 0, 0) sGMMode_7C(cGMBigAirHandler_vtbl);
-            if (cGameModeMan::aHandler[0] == 0) {
-                cGameModeMan::aHandler[0] = (cGameModeHandler*)new ("GM Handler", 0,
-                                                                   0) sGMMode_7C(cGMBigAirHandler_vtbl);
-                if (cGameModeMan::aHandler[0] == 0) {
-                    cGameModeMan::aHandler[0] = (cGameModeHandler*)new ("GM Handler", 0,
-                                                                       0) sGMMode_7C(cGMBigAirHandler_vtbl);
-                }
-            }
-        }
-        if (cGameModeMan::aHandler[1] == 0) {
-            cGameModeMan::aHandler[1] = (cGameModeHandler*)new ("GM Handler", 0, 0) sGMMode_D0(cGMRaceHandler_vtbl);
-        }
-        if (cGameModeMan::aHandler[2] == 0) {
-            cGameModeMan::aHandler[2] = (cGameModeHandler*)new ("GM Handler", 0, 0) sGMMode_4(cGMFreerideHandler_vtbl);
-        }
-        if (cGameModeMan::aHandler[5] == 0) {
-            cGameModeMan::aHandler[5] = (cGameModeHandler*)new ("GM Handler", 0, 0) sGMMode_4(cGMRivalTimeHandler_vtbl);
-        }
-        if (cGameModeMan::aHandler[4] == 0) {
-            cGameModeMan::aHandler[4] = (cGameModeHandler*)new ("GM Handler", 0, 0) sGMMode_C(cGMTimeHandler_vtbl);
-            if (cGameModeMan::aHandler[4] == 0) {
-                cGameModeMan::aHandler[4] = (cGameModeHandler*)new ("GM Handler", 0, 0) sGMMode_C(cGMTimeHandler_vtbl);
-                if (cGameModeMan::aHandler[4] == 0) {
-                    cGameModeMan::aHandler[4] = (cGameModeHandler*)new ("GM Handler", 0,
-                                                                       0) sGMMode_C(cGMTimeHandler_vtbl);
-                }
-            }
-        }
-        if (cGameModeMan::aHandler[6] == 0) {
-            cGameModeMan::aHandler[6] = (cGameModeHandler*)new ("GM Handler", 0,
-                                                                0) sGMMode_4(cGMRivalPointHandler_vtbl);
-        }
-        if (cGameModeMan::aHandler[7] == 0) {
-            cGameModeMan::aHandler[7] = (cGameModeHandler*)new ("GM Handler", 0, 0) sGMMode_C(cGMPointHandler_vtbl);
-            if (cGameModeMan::aHandler[7] == 0) {
-                cGameModeMan::aHandler[7] = (cGameModeHandler*)new ("GM Handler", 0, 0) sGMMode_C(cGMPointHandler_vtbl);
-                if (cGameModeMan::aHandler[7] == 0) {
-                    cGameModeMan::aHandler[7] = (cGameModeHandler*)new ("GM Handler", 0,
-                                                                       0) sGMMode_C(cGMPointHandler_vtbl);
-                }
-            }
-        }
-        if (cGameModeMan::aHandler[8] == 0) {
-            cGameModeMan::aHandler[8] = (cGameModeHandler*)new ("GM Handler", 0, 0) sGMMode_2C(cGMMPRaceHandler_vtbl);
-        }
-        if (cGameModeMan::aHandler[9] == 0) {
-            cGameModeMan::aHandler[9] = (cGameModeHandler*)new ("GM Handler", 0, 0) sGMMode_8(cGMMPSlopeHandler_vtbl);
-            if (cGameModeMan::aHandler[9] == 0) {
-                cGameModeMan::aHandler[9] = (cGameModeHandler*)new ("GM Handler", 0,
-                                                                   0) sGMMode_8(cGMMPSlopeHandler_vtbl);
-                if (cGameModeMan::aHandler[9] == 0) {
-                    cGameModeMan::aHandler[9] = (cGameModeHandler*)new ("GM Handler", 0,
-                                                                       0) sGMMode_8(cGMMPSlopeHandler_vtbl);
-                }
-            }
-        }
-        if (cGameModeMan::aHandler[5] == 0) {
-            cGameModeMan::aHandler[5] = (cGameModeHandler*)new ("GM Handler", 0, 0) sGMMode_4(cGMRivalTimeHandler_vtbl);
-        }
-        if (cGameModeMan::aHandler[6] == 0) {
-            cGameModeMan::aHandler[6] = (cGameModeHandler*)new ("GM Handler", 0,
-                                                                0) sGMMode_4(cGMRivalPointHandler_vtbl);
-        }
-#else
         if (cGameModeMan::aHandler[0] == 0) {
             cGameModeMan::aHandler[0] = new ("GM Handler", 0, 0) cGMBigAirHandler;
             if (cGameModeMan::aHandler[0] == 0) {
@@ -200,7 +133,6 @@ int* cGameModeMan::getGM()
         if (cGameModeMan::aHandler[6] == 0) {
             cGameModeMan::aHandler[6] = new ("GM Handler", 0, 0) cGMRivalPointHandler;
         }
-#endif /* RETAIL_VTABLES */
         cGameModeMan* gm = cGameModeMan_instance;
         cGameModeHandler_pManager = (cGameModeMan*)gm;
         gm->iCurrentGameEvent = -1;

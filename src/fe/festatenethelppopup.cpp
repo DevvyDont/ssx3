@@ -444,44 +444,6 @@ static inline void copyName_1DA648(char* dst, const char* src)
     strncat(dst, src, 0xF);
 }
 
-#if RETAIL_VTABLES
-/**
- * Constructs the debug "Create Account" menu: a title, a spacer, "Login Name" and "Password" entries pre-filled from
- * SSXApp, an action item and "Cancel".
- *
- * Runs cMenu_cMenu(), stores vtable AccountDetailsMenu_vtbl (onCommand AccountDetailsMenu_onCommand, which creates the account) and the owner from
- * @p vinfo at +0x130, and builds the items in place: the "Create Account" title (cNullMenuItem), a spacer of 10, two
- * text entries (cTextMenuItem_cTextMenuItem()) labelled "Login Name" (+0x168) and "Password" (+0x194), an action item labelled @p actionLabel
- * (cCommandMenuItem_cCommandMenuItem2(), +0x1C0) and a "Cancel" item (cPopMenuItem_cPopMenuItem(), +0x1E4), adding all six in that order. The entries'
- * text buffers (+0x180, +0x1AC) get up to 15 characters of SSXApp's UserName and Password. AccountDetailsMenu_AccountDetailsMenu1 is the same
- * menu with the Login vtable; AccountMenu_AccountMenu embeds both.
- *
- * @param vinfo  a holder whose first word (the debug front end) is stored at +0x130
- * @param actionLabel  the action item's label
- * @return @p self
- */
-extern "C" void* AccountDetailsMenu_AccountDetailsMenu(AccountDetailsMenu* self, void* vinfo, void* actionLabel)
-{
-    cMenu_cMenu(self);
-    VPTR_OF(cMenu, self) = AccountDetailsMenu_vtbl;
-    self->mScreen = (cDebugLobbyScreen*)(*(int*)vinfo);
-    cNullMenuItem_cNullMenuItem((cNullMenuItem*)(&self->mTitleItem), str_Create_Account);
-    cSpaceMenuItem_cSpaceMenuItem((cSpaceMenuItem*)(&self->mSpaceItem), (void*)10);
-    cTextMenuItem_cTextMenuItem(&self->mLoginNameItem, str_Login_Name, str_empty_d);
-    cTextMenuItem_cTextMenuItem(&self->mPasswordItem, str_Password, str_empty_d);
-    cCommandMenuItem_cCommandMenuItem2(&self->mActionItem, 0, actionLabel, 0);
-    cPopMenuItem_cPopMenuItem(&self->mCancelItem, str_Cancel);
-    self->addItem(&self->mTitleItem, -1);
-    self->addItem(&self->mSpaceItem, -1);
-    self->addItem(&self->mLoginNameItem, -1);
-    self->addItem(&self->mPasswordItem, -1);
-    self->addItem(&self->mActionItem, -1);
-    self->addItem(&self->mCancelItem, -1);
-    copyName_1DA648((char*)&self->mLoginNameItem.Text[0], SSXApp->UserName.Str);
-    copyName_1DA648((char*)&self->mPasswordItem.Text[0], SSXApp->Password.Str);
-    return ((void*)self);
-}
-#else
 /**
  * Constructs the debug "Create Account" menu: a title, a spacer, "Login Name" and "Password" entries pre-filled with
  * up to 15 characters of SSXApp's UserName and Password, the action item labelled @p actionLabel and "Cancel".
@@ -502,7 +464,6 @@ AccountDetailsMenu::AccountDetailsMenu(cDebugLobbyScreen* const& screen, const c
     copyName_1DA648(mLoginNameItem.Text, SSXApp->UserName.Str);
     copyName_1DA648(mPasswordItem.Text, SSXApp->Password.Str);
 }
-#endif /* RETAIL_VTABLES */
 #endif
 
 //100%
@@ -581,36 +542,6 @@ extern "C" void* AccountDetailsMenu_AccountDetailsMenu(AccountDetailsMenu* self,
 extern char str_Login[];
 extern char str_Login_Method[];
 
-#if RETAIL_VTABLES
-/**
- * Constructs the debug "Login Method" menu with "Create Account" and "Login" sub-menus.
- *
- * Runs cMenu_cMenu(), stores vtable AccountMenu_vtbl, builds the Create Account menu (AccountDetailsMenu_AccountDetailsMenu()) at +0x130 and the
- * Login menu (AccountDetailsMenu_AccountDetailsMenu1()) at +0x32C, labelling their action items "Create Account" and "Login", then adds the
- * "Login Method" title, a spacer of 10 and two cSubMenuItems opening those menus. cDebugLobbyScreen_cDebugLobbyScreen() builds it at +0x70 of
- * the debug front end.
- *
- * @param createOwner  owner holder passed to the Create Account menu
- * @param loginOwner  owner holder passed to the Login menu
- * @return @p self
- */
-extern "C" void* AccountMenu_AccountMenu(AccountMenu* self, void* createOwner, void* loginOwner)
-{
-    cMenu_cMenu(self);
-    VPTR_OF(cMenu, self) = AccountMenu_vtbl;
-    AccountDetailsMenu_AccountDetailsMenu((AccountDetailsMenu*)(&self->mCreateAccountMenu), createOwner, str_Create_Account);
-    self->mLoginMenu.AccountDetailsMenu1(loginOwner, str_Login);
-    cNullMenuItem_cNullMenuItem((cNullMenuItem*)(&self->mTitleItem), str_Login_Method);
-    cSpaceMenuItem_cSpaceMenuItem((cSpaceMenuItem*)(&self->mSpaceItem), (void*)10);
-    cSubMenuItem_cSubMenuItem(&self->mCreateAccountItem, &self->mCreateAccountMenu, str_Create_Account);
-    cSubMenuItem_cSubMenuItem(&self->mLoginItem, &self->mLoginMenu, str_Login);
-    self->addItem(&self->mTitleItem, -1);
-    self->addItem(&self->mSpaceItem, -1);
-    self->addItem(&self->mCreateAccountItem, -1);
-    self->addItem(&self->mLoginItem, -1);
-    return ((void*)self);
-}
-#else
 /**
  * Constructs the debug "Login Method" menu: the Create Account menu and the Login menu (their action items labelled
  * "Create Account" and "Login"), then the "Login Method" title, a spacer of 10 and two sub-menu items opening those
@@ -629,7 +560,6 @@ AccountMenu::AccountMenu(cDebugLobbyScreen* const& createScreen, cDebugLobbyScre
     addItem(&mCreateAccountItem, -1);
     addItem(&mLoginItem, -1);
 }
-#endif /* RETAIL_VTABLES */
 #endif
 
 //100%

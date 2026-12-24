@@ -142,13 +142,7 @@ bool cOVState_MAP::onGainTransition(bool on)
             if (i < n) {
                 mbSessionUnlocked[i] = 1;
                 cFELocale* locale = SSXApp->FELocale;
-#if RETAIL_VTABLES
-                // getStringByHash (slot 4) by hand, as in cOVState_MAP_setupPopup.
-                tLocaleGetStringSlot* vt = (tLocaleGetStringSlot*)VPTR_OF(cUILocaleInterface, locale);
-                unsigned short* str = vt[4].fn(vthis(locale, vt[4]), GetHashValue32("kT_MAPSessionPt"));
-#else
                 unsigned short* str = locale->getStringByHash(GetHashValue32("kT_MAPSessionPt"));
-#endif /* RETAIL_VTABLES */
                 if (str == 0) {
                     continue;
                 }
@@ -446,14 +440,7 @@ void cOVState_MAP::setupPopup()
             menu->setVisible(1);
         }
         cFELocale* locale = SSXApp->FELocale;
-#if RETAIL_VTABLES
-        // getStringByHash (slot 4) by hand: the virtual call form keeps &vt[4] in a register (retail: both loads off
-        // the vptr).
-        tLocaleGetStringSlot* vt = (tLocaleGetStringSlot*)VPTR_OF(cUILocaleInterface, locale);
-        unsigned short* str = vt[4].fn(vthis(locale, vt[4]), GetHashValue32("kT_MAPSessionPt"));
-#else
         unsigned short* str = locale->getStringByHash(GetHashValue32("kT_MAPSessionPt"));
-#endif /* RETAIL_VTABLES */
         if (str != 0) {
             sprintf2(text, "%s: %d", str, n + 1);
             cUIText* label = (cUIText*)mpMapScreen->getObjectByHashName(GetHashValue32("PopupTitle"));

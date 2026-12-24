@@ -1875,14 +1875,7 @@ bool cSpline::isVisible()
     box[1].z = spline->m_fvMax.m[2];
     box[1].w = 1.0f;
     cPS2GraphicsMan* gfx = cGraphicsMan_TheGraphicsMan;
-#if RETAIL_VTABLES
-    sVEntry<void>* vt = (sVEntry<void>*)VPTR_OF(cGraphicsMan, gfx);
-    void* clipThis = vthis(gfx, vt[93]);
-    int res = ((tClipBoundBoxFn*)vt[93].fn)(clipThis, &box[0], &box[1],
-                                             gfx->GetNetMatrix());
-#else
     int res = gfx->ClipBoundBox(box[0], box[1], gfx->GetNetMatrix());
-#endif /* RETAIL_VTABLES */
     return res != GM_CLIPCODE_OUTSIDE;
 }
 #endif

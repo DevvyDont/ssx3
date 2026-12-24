@@ -67,11 +67,8 @@
 #include "render/lightman.h"
 #include "sound/audiointerface.h"
 #include "wscript/wscriptfunc.h"
-#if !RETAIL_VTABLES
-// Host build: the node classes the make functions construct, and the game's tagged operator new (cMemMan_alloc).
 #include "object/flexbridgenode.h"
 #include "object/particlenode.h"
-#endif /* !RETAIL_VTABLES */
 
 // The script functions' command and type arguments (names ours, from what each function does with the value; the On
 // Tour parameter blocks (tExpireData, tRailData, ...) type them int). Evidence: [U] the function each is used in.
@@ -1868,11 +1865,7 @@ extern "C" t3Vector MakeParticleFunc(int n, luno_cLunoCArg *params) {
     }
     if (data->LifeR > data->Life)
         data->LifeR = data->Life;
-#if RETAIL_VTABLES
-    cParticleNode_cParticleNode1_D420(cMemMan_alloc(44, str_ParticleNode_D420, 0x20000000, 0), 1, obj, buf, 0);
-#else
     new (str_ParticleNode_D420, 0x20000000, 0) cParticleNode(1, obj, data, 0);
-#endif /* RETAIL_VTABLES */
     return luno_gLunoNil_D420;
 }
 #endif
@@ -2846,11 +2839,7 @@ extern "C" t3Vector AddParticleFunc(int n, luno_cLunoCArg *params) {
     } else {
         t4Vector pos = *(t4Vector*)obj->m_fmTransform.m[3];
         if (nearViewer_E840(pos)) {
-#if RETAIL_VTABLES
-            cParticleNode_cParticleNode1_E840(cMemMan_alloc(44, str_ParticleNode_E840, 0x20000000, 0), 1, obj, buf, 0);
-#else
             new (str_ParticleNode_E840, 0x20000000, 0) cParticleNode(1, obj, data, 0);
-#endif /* RETAIL_VTABLES */
             return luno_gLunoNil_E840;
         }
     }

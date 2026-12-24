@@ -373,8 +373,7 @@ INCLUDE_ASM("main/game", cGame_renderVideo);
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 // FAKEMATCH: the save / zero / restore of cDepthFog_m_Enable through a pointer local `p` (keeps the store ahead of the
-// GrMan reload), and `pfn`, a pointer to vtable slot 23's fn field taken before the arguments; plain form 97.19%
-// (97.20% / 99.99% without each alone). Byte-identical and behaves like the plain form; landed marked under
+// GrMan reload); plain form 97.20%. Byte-identical and behaves like the plain form; landed marked under
 // the 2026-11-14 ruling (portable, behaviour-preserving steering only); replace it when an honest spelling matches.
 struct sV2_C830 {
     float x, y;
@@ -412,7 +411,7 @@ public:
     virtual void DrawFrame();
     virtual void PushViewport();
     virtual void PopViewport();
-    virtual void v22(float, float, float, float, int);
+    virtual void SetViewportWindow(float, float, float, float, int);
     virtual void SetViewportWindow1(void*, int);
     virtual void SetViewportPerspective(float, float, float);
     virtual void SetViewportOrthographic(float, float, float, float, int, int, float, float);
@@ -444,13 +443,6 @@ static inline void setDrawStateBits(cPS2GraphicsMan* graphicsMan, int word, int 
     state->m_bitGroups[word] = (state->m_bitGroups[word] & ~mask) | ((value << shift) & mask);
 }
 #endif /* !RETAIL_VTABLES */
-
-struct sVE_C830 {
-    short delta;
-    short index;
-    void (*fn)(void*, float, float, float, float, int);
-};
-
 
 struct sView_C830 {
     float x, y, w, h;
@@ -550,12 +542,8 @@ extern "C" void cGame_renderVideo(cGame* self)
     } while (i < ((sViews_C830*)self->ViewMan)->count);
     }
 #if RETAIL_VTABLES
-    {
-        sVE_C830* vt = (sVE_C830*)VPTR_OF(cGraphicsMan, GrMan);
-        char* thisp = (char*)GrMan + vt[23].delta;
-        void (**pfn)(void*, float, float, float, float, int) = &vt[23].fn;
-        (*pfn)(thisp, 0.0f, 0.0f, (float)((cGfx_C830*)GrMan)->GetScreenWidth(), (float)((cGfx_C830*)GrMan)->GetScreenHeight(), 1);
-    }
+    ((cGfx_C830*)GrMan)->SetViewportWindow(0.0f, 0.0f, (float)((cGfx_C830*)GrMan)->GetScreenWidth(),
+                                           (float)((cGfx_C830*)GrMan)->GetScreenHeight(), 1);
     ((cGfx_C830*)GrMan)->SetViewportOrthographic(0.0f, 0.0f, 640.0f, 480.0f, 0, 0, 0.0f, 1.0f);
     ((cGfx_C830*)GrMan)->SetView(&t4mat_Identity);
 #else

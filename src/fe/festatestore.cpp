@@ -588,14 +588,7 @@ void cFEStateUberTrick::onWidgetEvent(cUIThing* item, unsigned int msg)
                 cBE::getBE()->getInterface(0);
                 if (pi->isUberOffered(mUserNum, ai, bi) && !pi->isUberForSale(mUserNum, ai, bi)) {
                     pi->setSuperUberVar(mUserNum, ai, bi);
-#if RETAIL_VTABLES
-                    // submit (slot 1) by hand, through an int-returning slot: the void virtual call allocates
-                    // other registers
-                    sVEntry<int(void*)>* vt = (sVEntry<int(void*)>*)VPTR_OF(cBEInterface, pi);
-                    vt[1].fn(vthis(pi, vt[1]));
-#else
                     pi->submit();
-#endif /* RETAIL_VTABLES */
                     updateTrickMenu();
                 } else if (cBENewRaceInterface_newRace.cGamePath != 0) {
                     PlaySound_185268(this, 4);
@@ -608,14 +601,8 @@ void cFEStateUberTrick::onWidgetEvent(cUIThing* item, unsigned int msg)
                     tBEUber* tbl = cBEBAGTInterface_getUberVariants(pi, mUserNum, ai, &n);
                     int trick = gGetGrabName(tbl[bi].id);
                     if (points >= tbl[bi].cost) {
-#if RETAIL_VTABLES
-                        cUIStateBuyPopup* popup = (cUIStateBuyPopup*)cUIStateBuyPopup_cUIStateBuyPopup(
-                                cMemMan_alloc(0x70, "UITRICKBUY", 0x100, 0),
-                                mpEngine, ((char*)this), mUserNum);
-#else
                         cUIStateBuyPopup* popup = new ("UITRICKBUY", 0x100, 0) cUIStateBuyPopup(
                                 mpEngine, this, mUserNum);
-#endif /* RETAIL_VTABLES */
                         popup->initBuyTrick(trick, tbl[bi].cost, points);
                         mpEngine->mStateStack.pushPopup((cUIState*)popup);
                     } else {

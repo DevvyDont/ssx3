@@ -523,12 +523,7 @@ void cFEStateProfileLoad::updateDone()
             cBENewRaceInterface::bIsBamLocation = 1;
             cBENewRaceInterface_newRace.iLocationIdx = x;
             race->submit();
-#if RETAIL_VTABLES
-            SSXApp->setNextModule(
-                cPreGameLoadScreen_cPreGameLoadScreen(cMemMan_alloc(8, "cPreGameLoadScreen", 0x100, 0)));
-#else
             SSXApp->setNextModule(new ("cPreGameLoadScreen", 0x100, 0) cPreGameLoadScreen);
-#endif /* RETAIL_VTABLES */
         } else if (sel == cFEStateProfileLoad::kQuitToTitle) {
             gInLodge = 0;
             void* st = ((cFEStateTitle*)cMemMan_alloc(76, "cFEStateTitle", 0, 0))->cFEStateTitle1(mpEngine);
@@ -601,14 +596,7 @@ extern "C" void cMCOverlayManager_SetAction(void* mp, int a1);
 static inline unsigned short* GetText_K18FD90(char* key)
 {
     cFELocale* db = SSXApp->FELocale;
-#if RETAIL_VTABLES
-    // slot 4: getStringByHash (the virtual call through cFELocale* adds an addiu for &vt[4])
-    sVEntry<unsigned short*(void*, unsigned int)>* vt =
-        (sVEntry<unsigned short*(void*, unsigned int)>*)VPTR_OF(cUILocaleInterface, db);
-    return vt[4].fn(vthis(db, vt[4]), GetHashValue32(key));
-#else
     return db->getStringByHash(GetHashValue32(key));
-#endif /* RETAIL_VTABLES */
 }
 
 /**
@@ -676,14 +664,8 @@ void cFEStateProfileLoad::onWidgetEvent(cUIThing* item, unsigned int event)
         case cFEStateProfileLoad::kScreenActionSave:
             if (self->mState == cFEMemCard::kCHECKING && self->mMainButtonActive != 0) {
                 if (((char*)self->mpKeyboard) == 0) {
-#if RETAIL_VTABLES
-                    cKeyboardPopup* kb = (cKeyboardPopup*)cKeyboardPopup_cKeyboardPopup(
-                        cMemMan_alloc(1092, "Keyboard", 0x100, 0), ((void*)self->mpEngine), this, 0,
-                        self->mCtrlBits);
-#else
                     cKeyboardPopup* kb = new ("Keyboard", 0x100, 0)
                         cKeyboardPopup(self->mpEngine, this, 0, self->mCtrlBits);
-#endif /* RETAIL_VTABLES */
                     self->mpKeyboard = kb;
                     kb->miCurrentKey = 55;
                     self->mpKeyboard->setMaxCharacters(8);

@@ -101,13 +101,7 @@ void cAnimNode::calcPosition(tInstanceRecord* inst, int mesh, t4Vector& pos)
 {
     cMoveNode* obj = this;
     if (inst == Instance) {
-#if RETAIL_VTABLES
-        sVEntry<const t4Matrix*(void*, int)>* vt =
-            (sVEntry<const t4Matrix*(void*, int)>*)VPTR_AT(this, ANIMNODE_VPTR);
-        t4Vector position = vt[29].fn(vthis(obj, vt[29]), mesh)->row[3];
-#else
         t4Vector position = getAnimMat(mesh)->row[3];
-#endif /* RETAIL_VTABLES */
         pos = position;
         return;
     }

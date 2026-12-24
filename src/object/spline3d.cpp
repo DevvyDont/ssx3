@@ -145,16 +145,9 @@ struct sVEnt_5638 {
 bool cSplineSegment::isVisible() const
 {
     cPS2GraphicsMan* w = cGraphicsMan_TheGraphicsMan;
-#if RETAIL_VTABLES
-    sVEnt_5638* vt = (sVEnt_5638*)VPTR_OF(cGraphicsMan, w);
-    return vt[93].fn(vthis(w, vt[93]), t4VectorXYZW(m_fvMin.m[0], m_fvMin.m[1], m_fvMin.m[2], 1.0f),
-                  t4VectorXYZW(m_fvMax.m[0], m_fvMax.m[1], m_fvMax.m[2], 1.0f),
-                  w->GetNetMatrix()) != GM_CLIPCODE_OUTSIDE;
-#else
     return w->ClipBoundBox(t4VectorXYZW(m_fvMin.m[0], m_fvMin.m[1], m_fvMin.m[2], 1.0f),
                            t4VectorXYZW(m_fvMax.m[0], m_fvMax.m[1], m_fvMax.m[2], 1.0f),
                            w->GetNetMatrix()) != GM_CLIPCODE_OUTSIDE;
-#endif /* RETAIL_VTABLES */
 }
 #endif
 

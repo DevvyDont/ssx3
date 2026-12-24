@@ -233,11 +233,7 @@ INCLUDE_ASM("main/streampause", func_002438B0);
  */
 extern "C" void func_002438B0(cAppModule* self, int flags)
 {
-#if RETAIL_VTABLES
-    VPTR_OF(cAppModule, self) = cAppModule_vtbl;
-#else
     self->cAppModule::~cAppModule();
-#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete((int*)self);
     }

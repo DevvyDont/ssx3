@@ -944,12 +944,7 @@ void cDebugLobbyScreen::runStateMachine()
             if (cCommSystem_mCommSystem->isChannelConnected(self->mGameChannel) != 0) {
                 int info[4];
                 cGameComm_construct(self->mGameChannel, LobbyMan_mLobbyMan->mIsHost);
-#if RETAIL_VTABLES
-                SSXApp->setNextModule(
-                    cPreGameLoadScreen_cPreGameLoadScreen(cMemMan_alloc(8, "cPreGameLoadScreen", 0x100, 0)));
-#else
                 SSXApp->setNextModule(new ("cPreGameLoadScreen", 0x100, 0) cPreGameLoadScreen);
-#endif /* RETAIL_VTABLES */
                 cCommSystem_mCommSystem->netConnLocalAddr(info);
                 ((cVoipMan*)VoipMan)->connect(info[0]);
                 ((cVoipMan*)VoipMan)->turnVoiceOn();
@@ -1753,15 +1748,8 @@ void cDebugFE::load()
     for (int i = 0; i < 2; i++) {
         Screens[i] = 0;
     }
-#if RETAIL_VTABLES
-    ActiveScreen = Screens[0] =
-        (cDebugScreen*)cDebugMenuScreen_cDebugMenuScreen(cMemMan_alloc(35912, "DebugMenu", 0, 0));
-    Screens[1] =
-        (cDebugScreen*)cDebugLobbyScreen_cDebugLobbyScreen((cDebugLobbyScreen*)cMemMan_alloc(7192, "LobbyMenu", 0, 0));
-#else
     ActiveScreen = Screens[0] = new ("DebugMenu", 0, 0) cDebugMenuScreen;
     Screens[1] = new ("LobbyMenu", 0, 0) cDebugLobbyScreen;
-#endif /* RETAIL_VTABLES */
     if (SSXApp->AutoLobby) {
         ActiveScreen = Screens[1];
     } else {
@@ -1922,12 +1910,7 @@ static inline void setC5_17FBF0(sRS_17FBF0* r, int v) { r->c5 = v; }
 bool cDebugFE::render()
 {
     cPS2GraphicsMan* ps2GraphicsMan = GrMan;
-#if RETAIL_VTABLES
-    sVEntry<void>* vt = (sVEntry<void>*)VPTR_OF(cGraphicsMan, ps2GraphicsMan);
-    if (!((FnI_17FBF0)vt[17].fn)((char*)ps2GraphicsMan + vt[17].delta)) {
-#else
     if (!ps2GraphicsMan->IsRenderReady()) {
-#endif /* RETAIL_VTABLES */
         return false;
     }
     if (drawFade() == 0) {
@@ -1968,12 +1951,7 @@ bool cDebugFE::render()
         ActiveScreen->draw();
     }
     cPS2GraphicsMan* graphicsMan5 = GrMan;
-#if RETAIL_VTABLES
-    sVEntry<void>* vt5 = (sVEntry<void>*)VPTR_OF(cGraphicsMan, graphicsMan5);
-    ((FnV_17FBF0)vt5[20].fn)((char*)graphicsMan5 + vt5[20].delta);
-#else
     graphicsMan5->DrawFrame();
-#endif /* RETAIL_VTABLES */
     return true;
 }
 #endif

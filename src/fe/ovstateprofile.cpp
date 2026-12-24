@@ -28,11 +28,7 @@
 #include "main/all_in_one_main.h"
 #include "ui/uistatestack.h"
 #include "util/bxps2memcard.h"
-#if !RETAIL_VTABLES
-// Host build: the classes constructed and the game's tagged operator new (cMemMan_alloc) for the new-expressions
-// below; the PS2 build calls the constructors by their C names.
 #include "fe/festatelodge.h"
-#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("fe/ovstateprofile", cOVState_PROFILE_onCreateScreen);
@@ -375,13 +371,7 @@ extern "C" void cMCOverlayManager_SetAction(void* mp, int a1);
 static inline unsigned short* GetText_K211BC8(char* key)
 {
     cFELocale* db = SSXApp->FELocale;
-#if RETAIL_VTABLES
-    sVEntry<unsigned short*(void*, int)>* vt =
-        (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, db);
-    return vt[4].fn(vthis(db, vt[4]), GetHashValue32(key));
-#else
     return db->getStringByHash(GetHashValue32(key));
-#endif /* RETAIL_VTABLES */
 }
 
 /**
@@ -445,13 +435,8 @@ void cOVState_PROFILE::onWidgetEvent(cUIThing* item, unsigned int event)
         mp->mFileCursor = self->mSlot = item->mMiscData;
         if (self->mState == cFEMemCard::kCHECKING) {
             if (self->mpKeyboard == 0) {
-#if RETAIL_VTABLES
-                cKeyboardPopup* kb = (cKeyboardPopup*)cKeyboardPopup_cKeyboardPopup(
-                    cMemMan_alloc(1092, "Keyboard", 0x100, 0), ((void*)self->mpEngine), this, 0, self->mCtrlBits);
-#else
                 cKeyboardPopup* kb = new ("Keyboard", 0x100, 0)
                     cKeyboardPopup(self->mpEngine, this, 0, self->mCtrlBits);
-#endif /* RETAIL_VTABLES */
                 self->mpKeyboard = kb;
                 kb->miCurrentKey = 55;
                 self->mpKeyboard->setMaxCharacters(8);
@@ -741,11 +726,7 @@ void cOVState_AUTOSAVE::onDestroyScreen()
         void* nextState = ((cFEStateTitle*)cMemMan_alloc(76, "cFEStateTitle", 0, 0))->cFEStateTitle1(mpEngine);
         mpEngine->mStateStack.push((cUIState*)nextState);
     } else if (parentScreen == 7) {
-#if RETAIL_VTABLES
-        void* nextState = cFEStateLodge_cFEStateLodge(cMemMan_alloc(88, "cFEStateLodge", 0, 0), mpEngine);
-#else
         void* nextState = new ("cFEStateLodge", 0, 0) cFEStateLodge(mpEngine);
-#endif /* RETAIL_VTABLES */
         mpEngine->mStateStack.push((cUIState*)nextState);
     } else if (parentScreen == 0) {
         cBENewRaceInterface* race = (cBENewRaceInterface*)cBE::getBE()->getInterface(0);
@@ -755,11 +736,7 @@ void cOVState_AUTOSAVE::onDestroyScreen()
         cBENewRaceInterface_newRace.iLocationIdx = player->getLastHub(0);
         cBENewRaceInterface::bIsBamLocation = 1;
         race->submit();
-#if RETAIL_VTABLES
-        SSXApp->setNextModule(cPreGameLoadScreen_cPreGameLoadScreen(cMemMan_alloc(8, "cPreGameLoadScreen", 0x100, 0)));
-#else
         SSXApp->setNextModule(new ("cPreGameLoadScreen", 0x100, 0) cPreGameLoadScreen);
-#endif /* RETAIL_VTABLES */
     }
 }
 #endif

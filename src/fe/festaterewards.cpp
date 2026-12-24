@@ -34,11 +34,7 @@
 #include "libc.h"
 #include "main/all_in_one_main.h"
 #include "sound/audiointerface.h"
-#if !RETAIL_VTABLES
-// Host build: the classes constructed for the new-expressions below; the PS2 build calls the constructors by their
-// C names.
 #include "movie/movieplayer.h"
-#endif /* !RETAIL_VTABLES */
 
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align).
 
@@ -756,23 +752,11 @@ void cFEStateRewardGalleryBase::showReward(int rIndex)
     case kRewardCard:
     case kRewardArt:
     case kRewardToy:
-#if RETAIL_VTABLES
-        nextState = cFEStatePreviewReward_cFEStatePreviewReward((cFEStatePreviewReward*)cMemMan_alloc(0x78,
-                "cFEStatePreviewReward", 0, 0), mpEngine, (cUIState*)this,
-                          mUserNum);
-#else
         nextState = new ("cFEStatePreviewReward", 0, 0) cFEStatePreviewReward(mpEngine, (cUIState*)this, mUserNum);
-#endif /* RETAIL_VTABLES */
         ((cFEStatePreviewReward*)nextState)->setReward(mRewardType, data);
         break;
     case kRewardVideo:
-#if RETAIL_VTABLES
-        nextState = cFEStateVideoPlayer_cFEStateVideoPlayer((cFEStateVideoPlayer*)cMemMan_alloc(640,
-                "cFEStateVideoPlayer", 0, 0), mpEngine, (cUIState*)this,
-                          mUserNum);
-#else
         nextState = new ("cFEStateVideoPlayer", 0, 0) cFEStateVideoPlayer(mpEngine, (cUIState*)this, mUserNum);
-#endif /* RETAIL_VTABLES */
         ((cFEStateVideoPlayer*)nextState)->setVideoSourceFiles(((const tVideoInfo*)data)->mpVideoFileName, 0);
         break;
     }
@@ -804,13 +788,7 @@ void cBuyPopupInfo_initBuyReward_view(void* self, int type, const char* name, in
 void cFEStateRewardGalleryBase::showBuyPopup(int rIndex)
 {
     const void* reward = getReward(rIndex);
-#if RETAIL_VTABLES
-    char* popup = (char*)cUIStateBuyPopup_cUIStateBuyPopup(cMemMan_alloc(0x70, "cUIStateBuyPopup", 0, 0), mpEngine,
-            this,
-                                       mUserNum);
-#else
     char* popup = (char*)new ("cUIStateBuyPopup", 0, 0) cUIStateBuyPopup(mpEngine, this, mUserNum);
-#endif /* RETAIL_VTABLES */
     const char* rewardName = getRewardName(reward);
     int cost = getRewardCost(reward);
     cBuyPopupInfo_initBuyReward_view(popup + 0x48, mRewardType, rewardName, cost, mMoney);
@@ -1031,15 +1009,7 @@ void cFEStateRewardGalleryBase::updatePageNumber()
         return;
     cUILocaleInterface* locale = mpScreen->mpState->mpEngine->mpLocaleInterface;
     if (locale != 0) {
-#if RETAIL_VTABLES
-        // getStringByHash (slot 4), called by hand
-        sVEntry<unsigned short*(void*, int)>* vt =
-            (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, locale);
-        void* thisp = vthis(locale, vt[4]);
-        unsigned short* fmt = vt[4].fn(thisp, GetHashValue32("kT_OVRCMNPageOf"));
-#else
         unsigned short* fmt = locale->getStringByHash(GetHashValue32("kT_OVRCMNPageOf"));
-#endif /* RETAIL_VTABLES */
         if (fmt != 0) {
             unsigned short buf[100];
             int per = mMaxRewardRows;

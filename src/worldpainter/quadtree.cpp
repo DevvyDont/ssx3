@@ -2594,13 +2594,7 @@ void cPS2MemCard::GetStatus(int idx, unsigned short* dst)
     case 0: {
         int freeClusters = MaxOf(GetFreeSpace1(idx), 0);
         cFELocale* obj = SSXApp->FELocale;
-#if RETAIL_VTABLES
-        cPS2MemCard_GetStatus_sVEntry* vt = (cPS2MemCard_GetStatus_sVEntry*)VPTR_OF(cUILocaleInterface, obj);
-        void* thisp = vthis(obj, vt[4]);
-        sprintf1(dst, vt[4].fn(thisp, GetHashValue32("kT_MEMFreePS2")), freeClusters);
-#else
         sprintf1(dst, obj->getStringByHash(GetHashValue32("kT_MEMFreePS2")), freeClusters);
-#endif /* RETAIL_VTABLES */
         break;
     }
     default:
@@ -3150,13 +3144,7 @@ INCLUDE_ASM("worldpainter/quadtree", cPS2MemCard_GetTitleString);
 static inline unsigned short* qtLoc6128(char* key)
 {
     cFELocale* obj = SSXApp->FELocale;
-#if RETAIL_VTABLES
-    cPS2MemCard_GetStatus_sVEntry* vt = (cPS2MemCard_GetStatus_sVEntry*)VPTR_OF(cUILocaleInterface, obj);
-    void* thisp = vthis(obj, vt[4]);
-    return vt[4].fn(thisp, GetHashValue32(key));
-#else
     return obj->getStringByHash(GetHashValue32(key));
-#endif /* RETAIL_VTABLES */
 }
 
 /**
@@ -3304,13 +3292,7 @@ void cPS2MemCard::GetDeviceName(int device, unsigned short* dst, int dstLen)
     if (device < 2) {
         if (device >= 0) {
             cFELocale* obj = SSXApp->FELocale;
-#if RETAIL_VTABLES
-            cPS2MemCard_GetDeviceName_sVEntry* vt = (cPS2MemCard_GetDeviceName_sVEntry*)VPTR_OF(cUILocaleInterface, obj);
-            void* thisp = vthis(obj, vt[4]);
-            sprintf1(dst, vt[4].fn(thisp, GetHashValue32("kT_MEMMemDevicePS2")), num);
-#else
             sprintf1(dst, obj->getStringByHash(GetHashValue32("kT_MEMMemDevicePS2")), num);
-#endif /* RETAIL_VTABLES */
         }
     }
 }

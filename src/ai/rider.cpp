@@ -92,12 +92,8 @@
 #include "sound/audiointerface.h"
 #include "sound/crowdsys.h"
 #include "visualfx/splashfx.h"
-#if !RETAIL_VTABLES
-// Host build: the classes constructed and placement new (for objects whose memory is allocated ahead) for the
-// new-expressions below; the PS2 build calls the constructors by their C names.
 #include "render/playershadow.h"
 #include "placementnew.h"
-#endif /* !RETAIL_VTABLES */
 
 // R5900 128-bit GPR quadword, for functions that copy a 16-byte block via a
 // single lq/sq pair instead of word-by-word.
@@ -178,11 +174,7 @@ cRider::cRider()
         mSoundHandles[i] = -1;
     }
     int invalidHandle = -1;
-#if RETAIL_VTABLES
-    mShadow = cPlayerShadow_cPlayerShadow(cMemMan_alloc(416, "BoaderShadow", 0, 0));
-#else
     mShadow = new ("BoaderShadow", 0, 0) cPlayerShadow;
-#endif /* RETAIL_VTABLES */
     TestSurfaceType = invalidHandle;
     mShadowRendered = 0;
     mIsOnScreen = 0;
@@ -337,11 +329,7 @@ INCLUDE_ASM("ai/rider", cRider_addRiderMetrix__FP6cRider);
 void cRider::addRiderMetrix()
 {
     void* mem = cMemMan_alloc(460, "RiderMetrix", 0, 0);
-#if RETAIL_VTABLES
-    cRiderMetrix* metrix = (cRiderMetrix*)__12cRiderMetrix(mem);
-#else
     cRiderMetrix* metrix = new (mem) cRiderMetrix;
-#endif /* RETAIL_VTABLES */
     mMetrix = metrix;
     metrix->linkToRider(this);
 }
@@ -1479,13 +1467,7 @@ void cRider::cleanupAfterPutAt(bool notify)
     if (notify != 0)
     {
         cCameraController* ctrl = SSXApp->Game->ViewMan->PlayerCamera[0]->Controller;
-#if RETAIL_VTABLES
-        sVEntry<void(void*, int)>* vtB = (sVEntry<void(void*, int)>*)VPTR_OF(cCameraController, ctrl); // slot 3: snap
-        void* objB = vthis(ctrl, vtB[3]);
-        vtB[3].fn(objB, getAIIndex());
-#else
         ctrl->snap(getAIIndex());
-#endif /* RETAIL_VTABLES */
     }
     PC_HOOK(career_event_rider, this, 1); // PC: a co-op career: the placed rider's own bank (pc/ctm/coopmission.cpp)
     ((cWScriptMan*)cWScriptMan_TheWScriptMan)->eventReset();
@@ -5021,13 +5003,7 @@ void cRider::transport(const t4Matrix& mat)
     setControlState(0);
     cancelRiderTransitions();
     cCameraController* ctrl = SSXApp->Game->ViewMan->PlayerCamera[0]->Controller;
-#if RETAIL_VTABLES
-    sVEntry<void(void*, int)>* vtB = (sVEntry<void(void*, int)>*)VPTR_OF(cCameraController, ctrl); // slot 3: snap
-    void* objB = vthis(ctrl, vtB[3]);
-    vtB[3].fn(objB, getAIIndex());
-#else
     ctrl->snap(getAIIndex());
-#endif /* RETAIL_VTABLES */
     float len = Vec4Length(*(sVec4*)&mVelocity);
     SetPath_3210(this, &pos, &dir);
     mVelocity = Scale_3210(sVec4(*(sVec4*)&mMatrix.row[1]), len);

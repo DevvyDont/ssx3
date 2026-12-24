@@ -1614,12 +1614,7 @@ extern "C" void* cKeyboardPopup_cKeyboardPopup(void* mem, void* engine, void* ow
  */
 void cOVState_PRIVATEMESSAGE::createKeyboard(int textObj, int password, int miscData, int maxChars)
 {
-#if RETAIL_VTABLES
-    void* keyboard = cKeyboardPopup_cKeyboardPopup(cMemMan_alloc(1092, "cKeyboardPopup", 0x100, 0), mpEngine, this,
-                                                   password, 0xF);
-#else
     void* keyboard = new ("cKeyboardPopup", 0x100, 0) cKeyboardPopup(mpEngine, this, password, 0xF);
-#endif /* RETAIL_VTABLES */
     mpKeyboard = (cKeyboardPopup*)keyboard;
     mpScreen->mpState->mpEngine->mStateStack.pushPopup((cUIState*)keyboard);
     mpKeyboard->miMiscData = miscData;

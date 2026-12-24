@@ -24,12 +24,8 @@
 #include "bx/memnew.h"
 #include "fe/festatenetaccount.h"
 #include "libc.h"
-#if !RETAIL_VTABLES
-// Host build: the classes constructed and the game's tagged operator new (cMemMan_alloc) for the new-expressions
-// below; the PS2 build calls the constructors by their C names.
 #include "fe/festatechatroom.h"
 #include "fe/festateonlinemainmenu.h"
-#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("fe/festatebigradio", cFEStateBraggingRights_onCreateScreen);
@@ -323,11 +319,7 @@ static inline int isOn00193568()
 // first test's load, which retail does not).
 static inline int isFirstConfirmed_3568(cFEStateBraggingRights* self)
 {
-#if RETAIL_VTABLES
-    return *(int*)((char*)self + 0x6F8);
-#else
     return self->mMenuCtrl[0].mbConfirmed;
-#endif /* RETAIL_VTABLES */
 }
 
 /**
@@ -829,19 +821,9 @@ int cFEStateBraggingRights::onNetEvent(int msg, void* baseData)
         break;
     case 268:
         if (LobbyMan_getRoomName_41B0(LobbyMan_mLobbyMan)) {
-#if RETAIL_VTABLES
-            pushState((cUIState*)cFEStateChatRoom_cFEStateChatRoom_41B0(cMemMan_alloc(1852,
-                    "cFEStateChatRoom", 0, 0), mpEngine));
-#else
             pushState(new ("cFEStateChatRoom", 0, 0) cFEStateChatRoom(mpEngine));
-#endif /* RETAIL_VTABLES */
         } else {
-#if RETAIL_VTABLES
-            pushState((cUIState*)cFEStateOnlineMainMenu_cFEStateOnlineMainMenu_41B0(cMemMan_alloc(1744,
-                    "cFEStateOnlineMainMenu", 0, 0), mpEngine));
-#else
             pushState(new ("cFEStateOnlineMainMenu", 0, 0) cFEStateOnlineMainMenu(mpEngine));
-#endif /* RETAIL_VTABLES */
         }
         break;
     case 254: {

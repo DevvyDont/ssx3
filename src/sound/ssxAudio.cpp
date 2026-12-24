@@ -66,12 +66,7 @@ extern "C" char* cSSXAudio_cSSXAudio(cSSXAudio* mem, int a1, int a2, int a3, int
 extern "C" void SSXAUDIO_Init(int mode)
 {
     if (gSSXAudio == 0) {
-#if RETAIL_VTABLES
-        gSSXAudio = (cSSXAudio*)(cSSXAudio_cSSXAudio((cSSXAudio*)cMemMan_alloc(30592, "SSXAudioSystem", 0x80000400, 0),
-                                                     1, 0x1C, 3, mode));
-#else
         gSSXAudio = new ("SSXAudioSystem", 0x80000400, 0) cSSXAudio(28, 3, mode);
-#endif /* RETAIL_VTABLES */
     }
     gSSXAudio->MONITOR_BeginMonitoring();
 }
@@ -1025,13 +1020,7 @@ void cSSXAudio::FrontEndLoad()
     }
     DuckToStream(kNoDuckStream, 0.5f, 1.0f);
     cMusicSys* mon = this;
-#if RETAIL_VTABLES
-    sSaVt5FB0* vt = (sSaVt5FB0*)VPTR_AT(this, SSXAUDIO_MUSICSYS_VPTR);
-    void* thisp = vthis(mon, vt[2]);
-    vt[2].fn(thisp, "charsel", 0xC, GetCurrAppliedVolumePtr(1, 0), 1);
-#else
     mon->PlaySong("charsel", 0xC, GetCurrAppliedVolumePtr(1, 0), 1);
-#endif /* RETAIL_VTABLES */
     mon->SetSongTag(301);
     mFrontEndMusicMode = 10;
     mFrontEndRadioModeID = mRadioModeID;
@@ -3568,43 +3557,6 @@ void cAsyncSys::DoCancel(bool flush)
 //100%
 INCLUDE_ASM("sound/ssxAudio", cAsyncSys_cAsyncSys);
 #ifdef SKIP_ASM
-#if RETAIL_VTABLES
-/**
- * Constructs the asynchronous sound-bank loader.
- *
- * Creates four circular FIFOs of 6 entries (each a 0x18-byte "CircFIFOBuff" buffer at +0x190, +0x1A0, +0x1B0, +0x1C0
- * with zeroed read/write indices), clears the other counters, installs the vtable cAsyncSys_vtbl at +0x1D4 and stores
- * itself in gpAsyncSys.
- *
- * @return this
- */
-extern "C" void* cAsyncSys_cAsyncSys(cAsyncSys* self)
-{
-    self->mUserHandle.ArraySize = 6;
-    self->mBusy = 0;
-    self->mFileIndex = 0;
-    self->mUserHandle.Head = 0;
-    self->mUserHandle.Tail = 0;
-    VPTR_OF(cAsyncSys, self) = (void**)cAsyncSys_vtbl;
-    self->mUserHandle.Array = (int*)operator_new(0x18, "CircFIFOBuff", 0, 0);
-    self->mFilenameIndex.ArraySize = 6;
-    self->mFilenameIndex.Head = 0;
-    self->mFilenameIndex.Tail = 0;
-    self->mFilenameIndex.Array = (int*)operator_new(0x18, "CircFIFOBuff", 0, 0);
-    self->mMemType.ArraySize = 6;
-    self->mMemType.Head = 0;
-    self->mMemType.Tail = 0;
-    self->mMemType.Array = (int*)operator_new(0x18, "CircFIFOBuff", 0, 0);
-    self->mMainMemFlags.ArraySize = 6;
-    self->mMainMemFlags.Head = 0;
-    self->mMainMemFlags.Tail = 0;
-    self->mMainMemFlags.Array = (int*)operator_new(0x18, "CircFIFOBuff", 0, 0);
-    self->mpBuffer = 0;
-    self->mBufferSize = 0;
-    gpAsyncSys = ((void*)self);
-    return ((void*)self);
-}
-#else
 /**
  * Constructs the asynchronous sound-bank loader.
  *
@@ -3635,7 +3587,6 @@ cAsyncSys::cAsyncSys()
     mBufferSize = 0;
     gpAsyncSys = this;
 }
-#endif /* RETAIL_VTABLES */
 #endif
 
 //100%

@@ -112,36 +112,16 @@ void cScriptCameraController::addCamera(cScriptObjCamera* cam)
     switch (cam->mpCameraEntity->mpEntity->GetType())
     {
     case kScriptCam_Manual:
-#if RETAIL_VTABLES
-        ctl = cScriptManualAlgorithm_cScriptManualAlgorithm(
-                (cScriptManualAlgorithm*)cMemMan_alloc(176, "Manual Script Camera Algo", 0x20000000, 0));
-#else
         ctl = new ("Manual Script Camera Algo", 0x20000000, 0) cScriptManualAlgorithm;
-#endif /* RETAIL_VTABLES */
         break;
     case kScriptCam_Target:
-#if RETAIL_VTABLES
-        ctl = cScriptPointAlgorithm_cScriptPointAlgorithm(
-                (cScriptPointAlgorithm*)cMemMan_alloc(176, "Target Script Camera Algo", 0x20000000, 0));
-#else
         ctl = new ("Target Script Camera Algo", 0x20000000, 0) cScriptPointAlgorithm;
-#endif /* RETAIL_VTABLES */
         break;
     case kScriptCam_Subject:
-#if RETAIL_VTABLES
-        ctl = cScriptTargetAlgorithm_cScriptTargetAlgorithm(
-                (cScriptTargetAlgorithm*)cMemMan_alloc(160, "Subject Script Camera Algo", 0x20000000, 0));
-#else
         ctl = new ("Subject Script Camera Algo", 0x20000000, 0) cScriptTargetAlgorithm;
-#endif /* RETAIL_VTABLES */
         break;
     case kScriptCam_Algorithmic:
-#if RETAIL_VTABLES
-        ctl = cScriptRelativeAlgorithm_cScriptRelativeAlgorithm(
-                (cScriptRelativeAlgorithm*)cMemMan_alloc(160, "Algorithmic Script Camera Algo", 0x20000000, 0));
-#else
         ctl = new ("Algorithmic Script Camera Algo", 0x20000000, 0) cScriptRelativeAlgorithm;
-#endif /* RETAIL_VTABLES */
         break;
     default:
         return;

@@ -6050,12 +6050,7 @@ INCLUDE_ASM("camera/camera", cLookAtChaseAlgorithm_snapCurrent);
  */
 void cLookAtChaseAlgorithm::snapCurrent()
 {
-#if RETAIL_VTABLES
-    sVEntry<void*(void*, int)>* vt = (sVEntry<void*(void*, int)>*)VPTR_OF(cCameraAlgorithm, this);
-    vt[3].fn(vthis(this, vt[3]), Target->Rider->getAIIndex());
-#else
     snap(Target->Rider->getAIIndex());
-#endif /* RETAIL_VTABLES */
 }
 #endif
 
@@ -6326,11 +6321,7 @@ INCLUDE_ASM("camera/camera", cCameraAlgorithm__cCameraAlgorithm);
 // deleting destructor: reset the vtable, free when bit 0 of flags is set
 extern "C" void cCameraAlgorithm__cCameraAlgorithm(cCameraAlgorithm* self, int flags)
 {
-#if RETAIL_VTABLES
-    VPTR_OF(cCameraAlgorithm, self) = cCameraAlgorithm_vtbl;
-#else
     self->cCameraAlgorithm::~cCameraAlgorithm();
-#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete((int*)self);
     }
@@ -6474,11 +6465,7 @@ INCLUDE_ASM("camera/camera", cBasicCameraAlgorithm__cBasicCameraAlgorithm);
 // deleting destructor: reset the vtable, free when bit 0 of flags is set
 extern "C" void cBasicCameraAlgorithm__cBasicCameraAlgorithm(cBasicCameraAlgorithm* self, int flags)
 {
-#if RETAIL_VTABLES
-    VPTR_OF(cCameraAlgorithm, self) = cCameraAlgorithm_vtbl;
-#else
     self->cBasicCameraAlgorithm::~cBasicCameraAlgorithm();
-#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete((int*)self);
     }
@@ -6601,11 +6588,7 @@ INCLUDE_ASM("camera/camera", cChaseAlgorithm__cChaseAlgorithm);
 // deleting destructor: reset the vtable, free when bit 0 of flags is set
 extern "C" void cChaseAlgorithm__cChaseAlgorithm(cChaseAlgorithm* self, int flags)
 {
-#if RETAIL_VTABLES
-    VPTR_OF(cCameraAlgorithm, self) = cCameraAlgorithm_vtbl;
-#else
     self->cChaseAlgorithm::~cChaseAlgorithm();
-#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete((int*)self);
     }
@@ -6838,11 +6821,7 @@ INCLUDE_ASM("camera/camera", cSimpleCamera__cSimpleCamera);
 // deleting destructor: reset the vtable, free when bit 0 of flags is set
 extern "C" void cSimpleCamera__cSimpleCamera(cSimpleCamera* self, int flags)
 {
-#if RETAIL_VTABLES
-    VPTR_AT(self, SIMPLECAMERA_VPTR) = cSimpleCamera_vtbl;
-#else
     self->cSimpleCamera::~cSimpleCamera();
-#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete((int*)self);
     }

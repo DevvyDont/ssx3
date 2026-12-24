@@ -8,10 +8,8 @@
 #include "sound/songinstance.h"
 #include "sound/speechinstance.h"
 #include "sound/soundsys.h"
-#if !RETAIL_VTABLES
 #include "sound/fileparser.h"   // host build: cMusicSys's constructor reads music.inf with a FileParser
 #include "ai/rider.h"           // host build: cSpeechSys::ApplyRequest reads the request's rider
-#endif /* !RETAIL_VTABLES */
 #include "sound/ps2soundman.h"
 #include "sound/bankmonitor.h"
 #include "sound/pathfinderplat.h"
@@ -746,67 +744,6 @@ cMonitor::cMonitor(int audioMode) : cSoundSys(audioMode), cSndPlayOpts(audioMode
 //100%
 INCLUDE_ASM("sound/bankmonitor", _$_8cMonitor);
 #ifdef SKIP_ASM
-#if RETAIL_VTABLES
-void SNDSYS_remove100hzclient_view(void (*client)()) __asm__("SNDSYS_remove100hzclient");
-extern "C" void _$_12cSndPlayOpts(void* self, int flags);
-extern "C" void cSoundSys__cSoundSys(cSoundSys* self, int flags) __asm__("_$_9cSoundSys");
-
-struct sBmVEntryDAC8 {
-    short delta;
-    short index;
-    void* fn;
-};
-struct sBmVtblDAC8 {
-    sBmVEntryDAC8 e[4];
-} __attribute__((aligned(8)));
-extern const sBmVtblDAC8 cMonitor_cSoundSys_vtbl_DAC8 __asm__("cMonitor_cSoundSys_vtbl");
-
-
-
-/**
- * Destroys the sound monitor: removes its timer callback (cMonitor_Tick100Hz), clears gMonitor and destroys its 48
- * instances and its play-options part.
- *
- * With bit 1 of @p flags it also destroys the cSoundSys virtual base.
- *
- * @param flags  g++ destructor flags: bit 1 destroys the virtual base, bit 0 frees the object
- */
-// PORT: hand-written g++ 2.95 destructor: retail computes the end of mMonitorInstance before the vtable stores,
-// which g++'s own ~cMonitor() does not.
-extern "C" void cMonitor_destroy(cMonitor* self, int flags) __asm__("_$_8cMonitor");
-extern "C" void cMonitor_destroy(cMonitor* self, int flags)
-{
-    cMonitorInstance* end = ((&self->mMonitorInstance[0])) + 48;
-    // PORT: g++ 2.95's virtual-base pointer (this + 0) read by hand: the conversion to cSoundSys adds a null check.
-    cSoundSys** vbase = (cSoundSys**)self;
-    VPTR_AT(self, sizeof(cMonitor) - sizeof(cSoundSys) - sizeof(void**)) = cMonitor_vtbl;
-    VPTR_OF(cSoundSys, *vbase) = (void**)(&cMonitor_cSoundSys_vtbl_DAC8);
-    if (flags == 0) {
-        // PORT: g++ 2.95 virtual-base this-adjust fix-up (copied vtable on the stack), written out by hand.
-        sBmVtblDAC8 vt = cMonitor_cSoundSys_vtbl_DAC8;
-        VPTR_OF(cSoundSys, *vbase) = (void**)(&vt);
-        char* base = (char*)*vbase - 0x8DC;
-        int thisAdjust = (char*)self - base;
-        vt.e[1].delta = cMonitor_cSoundSys_vtbl_DAC8.e[1].delta + thisAdjust;
-    }
-    SNDSYS_remove100hzclient_view(cMonitor_Tick100Hz);
-    gMonitor = 0;
-    if (((&self->mMonitorInstance[0])) != 0) {
-        cMonitorInstance* monitorInstance = end;
-        while (((&self->mMonitorInstance[0])) != monitorInstance) {
-            monitorInstance--;
-            _$_16cMonitorInstance((cMonitorInstance*)((int*)monitorInstance), 0);
-        }
-    }
-    _$_12cSndPlayOpts(((cBankMonitor*)self), 0);
-    if (flags & 2) {
-        cSoundSys__cSoundSys(*vbase, 0);
-    }
-    if (flags & 1) {
-        operator_delete((int*)self);
-    }
-}
-#else
 void SNDSYS_remove100hzclient_view(void (*client)()) __asm__("SNDSYS_remove100hzclient");
 
 /**
@@ -820,7 +757,6 @@ cMonitor::~cMonitor()
     SNDSYS_remove100hzclient_view(cMonitor_Tick100Hz);
     gMonitor = 0;
 }
-#endif /* RETAIL_VTABLES */
 #endif
 
 
@@ -2516,11 +2452,7 @@ void* cSpeechBank_Create(const char* name, const char* shortName, void* data)
         }
         data = FILE_load(buf, 0);
     }
-#if RETAIL_VTABLES
-    cSpeechBank* obj = (cSpeechBank*)cSpeechBank_cSpeechBank(cMemMan_alloc(76, "SpeechBank", 0, 0));
-#else
     cSpeechBank* obj = new ("SpeechBank", 0, 0) cSpeechBank;
-#endif /* RETAIL_VTABLES */
     obj->mOwnsData = owned;
     obj->mpData = data;
     obj->mBankId = SPCH_addTable((unsigned char*)data);

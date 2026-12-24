@@ -42,11 +42,7 @@
 #include "main/all_in_one_main.h"
 #include "seg/libgcc.h"
 #include "util/bxps2memcard.h"
-#if !RETAIL_VTABLES
-// Host build: placement new (for objects whose memory is allocated ahead) and the game's tagged operator new
-// (cMemMan_alloc) for the new-expressions below; the PS2 build calls the constructors by their C names.
 #include "placementnew.h"
-#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("fe/fepopup", cScreenPopup_cScreenPopup);
@@ -2251,12 +2247,7 @@ extern "C" void* cScreenPopup_cScreenPopup(cScreenPopup* mem, cUIEngine* engine,
  */
 void cScreenPopup::createConfirmationPopup(int idx)
 {
-#if RETAIL_VTABLES
-    cScreenPopup* popup = (cScreenPopup*)cScreenPopup_cScreenPopup((cScreenPopup*)cMemMan_alloc(864,
-            "Confirmation Popup", 0x100, 0), mpEngine, (cUIState*)this);
-#else
     cScreenPopup* popup = new ("Confirmation Popup", 0x100, 0) cScreenPopup(mpEngine, (cUIState*)this);
-#endif /* RETAIL_VTABLES */
     mpConfirmPopup = (cScreenPopup*)popup;
     cPopupInfo* info = &popup->info;
     popup->info.meType = 2;
@@ -2462,12 +2453,7 @@ void cScreenPopup::onWidgetEvent(cUIThing* id, unsigned int ev)
                 break;
             }
             void* mem = cMemMan_alloc(1092, "cKeyboardPopup", 0x100, 0);
-#if RETAIL_VTABLES
-            mpKeyboard = (cKeyboardPopup*)cKeyboardPopup_cKeyboardPopup((cKeyboardPopup*)mem, mpEngine,
-                    (cUIState*)(((char*)this)), 0, 0xF);
-#else
             mpKeyboard = new (mem) cKeyboardPopup(mpEngine, this, 0, 0xF);
-#endif /* RETAIL_VTABLES */
             mpKeyboard->setMaxCharacters(miMaxChars);
             mpScreen->mpState->mpEngine->mStateStack.pushPopup(mpKeyboard);
             if (mpStaticBox != 0) {
@@ -4375,15 +4361,7 @@ void cKeyboardPopup::updateViewable(bool bDropFromRight)
     pCursor->setVisible(miViewableStartIndex != 0);
     pCursor = mpScreen->getObjectByHashName(GetHashValue32("ExtendCursorRight"));
     if ((int)strlen(mszEditString) != 0) {
-#if RETAIL_VTABLES
-        // the vtable call written out: a plain pCursor->setVisible() computes the slot's address once, retail
-        // loads its delta and function separately
-        sVEntry<void(void*, int)>* vt = (sVEntry<void(void*, int)>*)VPTR_OF(cListNode, pCursor);
-        void* thisp = vthis(pCursor, vt[9]);
-        vt[9].fn(thisp, miViewableEndIndex < (unsigned int)strlen(mszEditString)); // 9: setVisible
-#else
         pCursor->setVisible(miViewableEndIndex < (unsigned int)strlen(mszEditString));
-#endif /* RETAIL_VTABLES */
     } else {
         pCursor->setVisible(0);
     }
@@ -5039,13 +5017,8 @@ bool cKeyboardPopup::onInputBegin(cUIInput* ev)
             if (isOnK1CDB98()) {
                 if (SSXApp->Game == 0) {
                     changed = 1;
-#if RETAIL_VTABLES
-                    cFEStateNetHelpPopup* popup = (cFEStateNetHelpPopup*)cFEStateNetHelpPopup_cFEStateNetHelpPopup(
-                        cMemMan_alloc(320, "cFEStateNetHelpPopup", 0x100, 0), mpEngine, this);
-#else
                     cFEStateNetHelpPopup* popup = new ("cFEStateNetHelpPopup", 0x100, 0)
                         cFEStateNetHelpPopup(mpEngine, this);
-#endif /* RETAIL_VTABLES */
                     popup->setNumHelpOptions(6);
                     popup->muiScreenName = GetHashValue32("kT_HELPKeyboard");
                     popup->setDescription(0, GetHashValue32("kT_HELPKeyboardMessage"));
@@ -5350,14 +5323,7 @@ void cKeyboardPopup::handleQuickKeyPress(int key)
     cBEOptionInterface* opt = (cBEOptionInterface*)cBE::getBE()->getInterface(4);
     char* msg = opt->getQuickKeyMessage(key);
     if (msg == 0) {
-#if RETAIL_VTABLES
-        cFELocale* locale = SSXApp->FELocale;
-        sVEntry<void*(void*, int)>* vt = (sVEntry<void*(void*, int)>*)VPTR_OF(cUILocaleInterface, locale);
-        void* str = vt[4].fn(vthis(locale, vt[4]), opt->getDefaultQuickKeyMessageHashValue(key));
-#else
-        int hash = opt->getDefaultQuickKeyMessageHashValue(key);
-        void* str = SSXApp->FELocale->getStringByHash(hash);
-#endif /* RETAIL_VTABLES */
+        void* str = SSXApp->FELocale->getStringByHash(opt->getDefaultQuickKeyMessageHashValue(key));
         if (str)
             USTR_strcpyW(buf, (unsigned short*)str);
         else

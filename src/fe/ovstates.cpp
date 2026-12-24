@@ -33,11 +33,7 @@
 #include "fe/festatebigradio.h"
 #include "main/crowdman2d.h"
 #include "sound/audiointerface.h"
-#if !RETAIL_VTABLES
-// Host build: the classes constructed for the new-expressions below; the PS2 build calls the constructors by their
-// C names.
 #include "fe/festateoptions.h"
-#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("fe/ovstates", cFEStateTitle_onCreateScreen);
@@ -505,13 +501,8 @@ void cFEStateMainMenu::onWidgetEvent(cUIThing* item_, unsigned int type)
         break;
     }
     case cUIState::kONOPTION: {
-#if RETAIL_VTABLES
-        cUIState* optionsState =
-            (cUIState*)cFEStateOptions_cFEStateOptions1(cMemMan_alloc(84, "FEOptions", 0x100, 0), mpEngine, 1);
-#else
         cUIState* optionsState =
             new ("FEOptions", 0x100, 0) cFEStateOptions(mpEngine, 1);
-#endif /* RETAIL_VTABLES */
         optionsState->mAttrState = (optionsState->mAttrState & ~0x3F00) | 0x100; // tAttrState::mMode = 1
         mpEngine->mStateStack.pushSpecial(optionsState, false, false);
         break;

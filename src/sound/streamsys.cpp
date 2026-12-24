@@ -1,9 +1,7 @@
 #include "common.h"
 #include "eefpu.h"
 #include "sound/bankmanager.h"
-#if !RETAIL_VTABLES
 #include "placementnew.h"   // host build: STREAM_CreateInstance's new-expression
-#endif /* !RETAIL_VTABLES */
 #include "vtable.h"
 #include "sound/controller.h"
 #include "sound/bankmonitor.h"
@@ -691,12 +689,7 @@ void cStreamSys::STREAM_CreateInstance(int idx, int heap, int extra)
 {
     cStreamInstance** slot = (cStreamInstance**)((idx << 2) + (int)mStreamInstance);
     void* mem = cMemMan_alloc(132, "StreamBuffer", heap, 0);
-#if RETAIL_VTABLES
-    *slot = __15cStreamInstanceP12cSndPlayOptsii((cStreamInstance*)mem, (cSndPlayOpts*)static_cast<cBankMonitor*>(this),
-                                            heap, extra);
-#else
     *slot = new (mem) cStreamInstance(this, heap, extra);
-#endif /* RETAIL_VTABLES */
 }
 #endif
 

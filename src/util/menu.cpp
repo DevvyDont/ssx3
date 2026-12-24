@@ -960,13 +960,7 @@ typedef sVEntry<tMenuDrawBoxFn> sMenuDrawBoxEntry;
  */
 void cMenu::drawBox1(tRect* rect, bool on)
 {
-#if RETAIL_VTABLES
-    sMenuDrawBoxEntry* vt = (sMenuDrawBoxEntry*)VPTR_OF(cMenu, this);
-    tMenuDrawBoxFn** drawBoxFn = &vt[8].fn;
-    (*drawBoxFn)(vthis(this, vt[8]), rect, on ? &kBoxSelectedColor : &kBoxUnselectedColor);
-#else
     drawBox(*rect, *(on ? &kBoxSelectedColor : &kBoxUnselectedColor));
-#endif /* RETAIL_VTABLES */
 }
 #endif
 
@@ -3381,13 +3375,7 @@ void cTextMenuItem::render(tRect* rect)
     }
     {
         cMenu* menu = Menu;
-#if RETAIL_VTABLES
-        sMenuDrawBoxEntry* vt = (sMenuDrawBoxEntry*)VPTR_OF(cMenu, menu);
-        tMenuDrawBoxFn** drawBoxFn = &vt[8].fn;
-        (*drawBoxFn)(vthis(menu, vt[8]), rect, focused ? &kBoxSelectedColor : &kBoxUnselectedColor);
-#else
         menu->drawBox(*rect, *(focused ? &kBoxSelectedColor : &kBoxUnselectedColor));
-#endif /* RETAIL_VTABLES */
     }
     cMenuItem_textRender1_sVec3* col =
         ((void*)this) == Menu->getFocusItem() ? &kTextSelectedColor : &kTextUnselectedColor;
@@ -3617,12 +3605,7 @@ void cColorMenuItem::render(tRect* rect)
     {
         // Through the entry: a virtual call would keep &entry live across getFocusItem (retail keeps the vptr).
         cMenu* menu = Menu;
-#if RETAIL_VTABLES
-        sVEntry<void(void*, tRect*, int)>* vt = (sVEntry<void(void*, tRect*, int)>*)VPTR_OF(cMenu, menu);
-        vt[9].fn(vthis(menu, vt[9]), rect, this == menu->getFocusItem());
-#else
         menu->drawBox1(rect, this == menu->getFocusItem());
-#endif /* RETAIL_VTABLES */
     }
     float barX = rect->X + rect->W - 16.0f - 80.0f;
     float textX = barX - 16.0f;

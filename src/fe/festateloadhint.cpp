@@ -366,11 +366,7 @@ INCLUDE_ASM("fe/festateloadhint", cStreamPause__cStreamPause);
  */
 extern "C" void cStreamPause__cStreamPause(cStreamPause* self, int flags)
 {
-#if RETAIL_VTABLES
-    VPTR_OF(cStreamPause, self) = cStreamPause_vtbl;
-#else
     self->cStreamPause::~cStreamPause();
-#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete((int*)self);
     }
@@ -571,13 +567,7 @@ struct sVEntry_246278 {
 
 static inline unsigned short* Loc_246278(char* key)
 {
-#if RETAIL_VTABLES
-    cFELocale* obj = SSXApp->FELocale;
-    sVEntry_246278* vt = (sVEntry_246278*)VPTR_OF(cUILocaleInterface, obj);
-    return vt[4].fn(vthis(obj, vt[4]), GetHashValue32(key));
-#else
     return SSXApp->FELocale->getStringByHash(GetHashValue32(key));
-#endif /* RETAIL_VTABLES */
 }
 
 static inline void Fmt_246278(char* buf, char* fmt, char* key, void* iface)
@@ -680,13 +670,7 @@ struct sVEnt_2464E8 {
 
 static inline unsigned short* Loc_2464E8(char* key)
 {
-#if RETAIL_VTABLES
-    cFELocale* o = SSXApp->FELocale;
-    sVEnt_2464E8* vt = (sVEnt_2464E8*)VPTR_OF(cUILocaleInterface, o);
-    return vt[4].fn(vthis(o, vt[4]), GetHashValue32(key));
-#else
     return SSXApp->FELocale->getStringByHash(GetHashValue32(key));
-#endif /* RETAIL_VTABLES */
 }
 
 static inline bool IsId_2464E8(cUIThing* pWidget, char* key)
@@ -964,13 +948,7 @@ void cGameLoadState::showPlayerStats(char player)
             if (label != 0 && bar != 0) {
                 int statValue = stats[i];
                 int level = statValue / 5;
-#if RETAIL_VTABLES
-                cFELocale* locale = SSXApp->FELocale;
-                sVEntry_6CF8<void*(void*, int)>* vt = (sVEntry_6CF8<void*(void*, int)>*)VPTR_OF(cUILocaleInterface, locale);
-                sprintf1(text, (unsigned short*)vt[4].fn(vthis(locale, vt[4]), GetHashValue32("kT_CMNLvNum")), level);
-#else
                 sprintf1(text, SSXApp->FELocale->getStringByHash(GetHashValue32("kT_CMNLvNum")), level);
-#endif /* RETAIL_VTABLES */
                 label->setVisible(1);
                 label->setUnicodeString(text);
                 *(int*)(bar + 0x80) = 55;
@@ -1098,13 +1076,7 @@ void cFELoadState::InitwidgetMultiP(char player)
         }
         unsigned short fmtw[50];
         unsigned short text[100];
-#if RETAIL_VTABLES
-        cFELocale* o = SSXApp->FELocale;
-        sVEntry<void*(void*, int)>* vt = (sVEntry<void*(void*, int)>*)VPTR_OF(cUILocaleInterface, o);
-        strcpy1(fmtw, vt[4].fn(vthis(o, vt[4]), GetHashValue32("kT_OVRCMNLevelNum")));
-#else
         strcpy1(fmtw, SSXApp->FELocale->getStringByHash(GetHashValue32("kT_OVRCMNLevelNum")));
-#endif /* RETAIL_VTABLES */
         sprintf1(text, fmtw, rank);
         obj->setUnicodeString(text);
     }
@@ -1214,13 +1186,7 @@ void cFELoadState::widgetCreateQP(cUIThing* widget)
         strcpy3(text, (char*)(const char*)iface2->getShortName(iface1->getHumanRider(false)));
         ((cUIText*)widget)->setUnicodeString(text);
     } else if (wHash_7AB0(widget) == GetHashValue32("results_ranking")) {
-#if RETAIL_VTABLES
-        cFELocale* locale = SSXApp->FELocale;
-        sVEnt_7AB0* vt = (sVEnt_7AB0*)VPTR_OF(cUILocaleInterface, locale);
-        strcpy1(fmtw, vt[4].fn(vthis(locale, vt[4]), GetHashValue32("kT_OVRCMNLevelNum")));
-#else
         strcpy1(fmtw, SSXApp->FELocale->getStringByHash(GetHashValue32("kT_OVRCMNLevelNum")));
-#endif /* RETAIL_VTABLES */
         sprintf1(text, fmtw, iface3->getStatLevel(iface1->getHumanRider(false)));
         ((cUIText*)widget)->setUnicodeString(text);
     } else if (wHash_7AB0(widget) == GetHashValue32("results_knockdown")) {

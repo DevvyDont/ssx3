@@ -384,11 +384,7 @@ INCLUDE_ASM("main/ssxappdtor", cFadeScreen__cFadeScreen);
  */
 extern "C" void cFadeScreen__cFadeScreen(cFadeScreen* self, int flags)
 {
-#if RETAIL_VTABLES
-    VPTR_OF(cAppModule, self) = (void**)cAppModule_vtbl;
-#else
     self->cFadeScreen::~cFadeScreen();
-#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete(((int*)self));
     }
@@ -444,14 +440,7 @@ INCLUDE_ASM("main/ssxappdtor", cInitLoadScreen_cInitLoadScreen);
  * @return @p self
  */
 extern "C" void *cInitLoadScreen_cInitLoadScreen(cInitLoadScreen* self) {
-#if RETAIL_VTABLES
-    VPTR_OF(cAppModule, self) = (void**)cInitLoadScreen_vtbl;
-    self->progressive = 0;
-    self->ending = 0;
-    return ((void*)self);
-#else
     return new (self) cInitLoadScreen;
-#endif /* RETAIL_VTABLES */
 }
 #endif
 //100%
@@ -484,11 +473,7 @@ INCLUDE_ASM("main/ssxappdtor", cLoadScreen__cLoadScreen);
  */
 extern "C" void cLoadScreen__cLoadScreen(cLoadScreen* self, int flags)
 {
-#if RETAIL_VTABLES
-    VPTR_OF(cAppModule, self) = (void**)cAppModule_vtbl;
-#else
     self->cLoadScreen::~cLoadScreen();
-#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete(((int*)self));
     }
@@ -573,16 +558,7 @@ INCLUDE_ASM("main/ssxappdtor", cGameLoadScreen_cGameLoadScreen);
  * @return @p self
  */
 extern "C" void *cGameLoadScreen_cGameLoadScreen(cGameLoadScreen* self) {
-#if RETAIL_VTABLES
-    cFadeScreen_cFadeScreen(self);
-    self->mpUI = 0;
-    VPTR_OF(cAppModule, self) = (void**)cGameLoadScreen_vtbl;
-    self->mTexID[0] = 0;
-    self->mTexID[1] = 0;
-    return ((void*)self);
-#else
     return new (self) cGameLoadScreen;
-#endif /* RETAIL_VTABLES */
 }
 #endif
 //100%
@@ -625,16 +601,7 @@ INCLUDE_ASM("main/ssxappdtor", cFELoadScreen_cFELoadScreen);
  * @return @p self
  */
 extern "C" void *cFELoadScreen_cFELoadScreen(cFELoadScreen* self) {
-#if RETAIL_VTABLES
-    cFadeScreen_cFadeScreen(self);
-    self->mpUI = 0;
-    VPTR_OF(cAppModule, self) = (void**)cFELoadScreen_vtbl;
-    self->mTexID[0] = 0;
-    self->mTexID[1] = 0;
-    return ((void*)self);
-#else
     return new (self) cFELoadScreen;
-#endif /* RETAIL_VTABLES */
 }
 #endif
 //100%
@@ -666,11 +633,7 @@ INCLUDE_ASM("main/ssxappdtor", cGameState__cGameState);
  */
 extern "C" void cGameState__cGameState(cGameState* self, int flags)
 {
-#if RETAIL_VTABLES
-    VPTR_OF(cGameState, self) = (void**)cGameState_vtbl;
-#else
     self->cGameState::~cGameState();
-#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete(((int*)self));
     }
@@ -1771,11 +1734,7 @@ INCLUDE_ASM("main/ssxappdtor", cGameModeHandler_cGameModeHandler);
  * @return @p handler
  */
 extern "C" int **cGameModeHandler_cGameModeHandler(int **handler) {
-#if RETAIL_VTABLES
-    *handler = (int*)&cGameModeHandler_vtbl;
-#else
     new (handler) cGameModeHandler;
-#endif /* RETAIL_VTABLES */
     return handler;
 }
 #endif
@@ -1793,11 +1752,7 @@ INCLUDE_ASM("main/ssxappdtor", cGameModeHandler__cGameModeHandler);
  */
 extern "C" void cGameModeHandler__cGameModeHandler(cGameModeHandler* self, int flags)
 {
-#if RETAIL_VTABLES
-    *(void**)self = cGameModeHandler_vtbl;
-#else
     self->cGameModeHandler::~cGameModeHandler();
-#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete(((int*)self));
     }
@@ -2059,11 +2014,7 @@ INCLUDE_ASM("main/ssxappdtor", cGMDebugHandler__cGMDebugHandler);
  */
 extern "C" void cGMDebugHandler__cGMDebugHandler(int* self, int flags)
 {
-#if RETAIL_VTABLES
-    *(void**)self = cGameModeHandler_vtbl;
-#else
     ((cGameModeHandler*)self)->cGameModeHandler::~cGameModeHandler();
-#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete(self);
     }
@@ -2944,25 +2895,6 @@ static inline sUIObj_2452D8* newUIObj_2452D8(void* owner, char flag)
  * @param msg  the widget event message (ignored when null)
  * @param type  the event type (only cUIState::kONNEXT is handled)
  */
-#if RETAIL_VTABLES
-extern "C" void cFEStateProgressive_onWidgetEvent(cUIState* self, char* msg, int type)
-{
-    if (msg == 0) {
-        return;
-    }
-    if (type != cUIState::kONNEXT) {
-        return;
-    }
-    if (isHash_2452D8(*(int*)(msg + 0x38), "yes")) {
-        sUIObj_2452D8* newState = newUIObj_2452D8(self, 0);
-        cUIStateStack_push(&self->mpEngine->mStateStack, newState);
-        cGraphicsMan_TheGraphicsMan->SetDTV(1);
-    } else {
-        sUIObj_2452D8* newState = newUIObj_2452D8(self, 1);
-        cUIStateStack_push(&self->mpEngine->mStateStack, newState);
-    }
-}
-#else
 /**
  * Handles the progressive-scan question's answer: pushes a display-mode popup on the UI state stack, set to
  * progressive for "yes" (which also switches the display, SetDTV(1)) and to interlaced otherwise.
@@ -2986,7 +2918,6 @@ void cFEStateProgressive::onWidgetEvent(cUIThing* pWidget, unsigned int Event)
         mpEngine->mStateStack.push(popup);
     }
 }
-#endif /* RETAIL_VTABLES */
 #endif
 
 //100%

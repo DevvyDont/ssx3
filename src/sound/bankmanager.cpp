@@ -1057,12 +1057,7 @@ typedef void (*tBmLoadCD48)(void*, void*, int, void*, int);
 void cSSXAudio::PlayPkTransSong()
 {
     cMusicSys* mon = this;
-#if RETAIL_VTABLES
-    sBmVtCD48* vt = (sBmVtCD48*)VPTR_AT(static_cast<cMusicSys*>(this), MUSICSYS_VPTR);
-    ((tBmLoadCD48)vt[2].fn)(vthis(mon, vt[2]), str_pktrans, 0xC, GetCurrAppliedVolumePtr(1, 0), 1);
-#else
     mon->PlaySong(str_pktrans, 0xC, GetCurrAppliedVolumePtr(1, 0), 1);
-#endif /* RETAIL_VTABLES */
     mon->SetSongTag(kSONGTAG_PkTrans);
     SetMusicState(1);
     mon->SetVolume(0x7F);
@@ -1126,12 +1121,7 @@ void cSSXAudio::PlayCharTune()
     }
     cMusicSys* mon = this;
     mSavedSongNum = mCurrentSongNum;
-#if RETAIL_VTABLES
-    sBmVtCD48* vt = (sBmVtCD48*)VPTR_AT(static_cast<cMusicSys*>(this), MUSICSYS_VPTR);
-    ((tBmLoadCD48)vt[2].fn)(vthis(mon, vt[2]), str_chartune, 0xC, GetCurrAppliedVolumePtr(1, 0), 0);
-#else
     mon->PlaySong(str_chartune, 0xC, GetCurrAppliedVolumePtr(1, 0), 0);
-#endif /* RETAIL_VTABLES */
     mon->SetSongTag(kSONGTAG_CharTune);
     SetMusicState(track);
     mon->SetHoldEvents(1);
@@ -1152,12 +1142,7 @@ extern "C" int cSSXAudio_IsPeakChallengeEvent(void* self);
 static inline void bmLoad_CF98(cSSXAudio* self, char* name, int bank, int id)
 {
     cMusicSys& mon = *self;
-#if RETAIL_VTABLES
-    sBmVtCD48* vt = (sBmVtCD48*)VPTR_AT(self, SSXAUDIO_MUSICSYS_VPTR);
-    ((tBmLoadCD48)vt[2].fn)(vthis(&mon, vt[2]), name, 0xC, self->GetCurrAppliedVolumePtr(bank, 0), 0);
-#else
     mon.PlaySong(name, 0xC, self->GetCurrAppliedVolumePtr(bank, 0), 0);
-#endif /* RETAIL_VTABLES */
     mon.SetSongTag(id);
 }
 
@@ -1779,12 +1764,7 @@ typedef void (*tBmLoadE100)(void*, void*, int, void*, int);
 static inline void bmLoad_E100(cSSXAudio* self, char* bank, int n)
 {
     cMusicSys& mon = *self;
-#if RETAIL_VTABLES
-    sBmVtE100* vt = (sBmVtE100*)VPTR_AT(self, SSXAUDIO_MUSICSYS_VPTR);
-    ((tBmLoadE100)vt[2].fn)(vthis(&mon, vt[2]), bank, 0xC, self->GetCurrAppliedVolumePtr(1, 0), 0);
-#else
     mon.PlaySong(bank, 0xC, self->GetCurrAppliedVolumePtr(1, 0), 0);
-#endif /* RETAIL_VTABLES */
     mon.SetSongTag(n);
 }
 
@@ -2154,13 +2134,7 @@ void cSSXAudio::HandleMusicEvent(int id, int transportCall)
                     if (IsScriptedDJLinePlaying() == 0) {
                         PurgeInstance(0);
                     }
-#if RETAIL_VTABLES
-                    sBmVtE8C0* vt = (sBmVtE8C0*)VPTR_AT(static_cast<cMusicSys*>(this), MUSICSYS_VPTR);
-                    ((tBmLoadE8C0)vt[2].fn)(vthis(mon2, vt[2]), str_pktrans, 0xC,
-                                            GetCurrAppliedVolumePtr(1, 0), 1);
-#else
                     mon2->PlaySong(str_pktrans, 0xC, GetCurrAppliedVolumePtr(1, 0), 1);
-#endif /* RETAIL_VTABLES */
                     mon2->SetSongTag(kSONGTAG_PkTrans);
                     if (GetLocationPeakBit(mTransportTrack) == kPEAKBIT_Peak2) {
                         SetMusicState(2);
@@ -2172,14 +2146,7 @@ void cSSXAudio::HandleMusicEvent(int id, int transportCall)
                 }
             } else {
                 RefreshPeakAmbience(mTransportTrack);
-                // SetMusicState(0x1E) by hand: as the real call (through mon or this) g++ allocates this branch's
-                // registers differently from retail; the other SetMusicState calls here are real.
-#if RETAIL_VTABLES
-                sBmVtE8C0* vt = (sBmVtE8C0*)VPTR_AT(static_cast<cMusicSys*>(this), MUSICSYS_VPTR);
-                ((tBmSetE8C0)vt[4].fn)(vthis(mon, vt[4]), 0x1E);
-#else
                 mon->SetMusicState(30);
-#endif /* RETAIL_VTABLES */
             }
             mRaceMusicOn = 1;
         }
@@ -2735,12 +2702,7 @@ typedef void (*tBmLoadFC58)(void*, void*, int, void*, int);
 void cSSXAudio::PlayCharSelSong()
 {
     cMusicSys* mon = this;
-#if RETAIL_VTABLES
-    sBmVtFC58* vt = (sBmVtFC58*)VPTR_AT(static_cast<cMusicSys*>(this), MUSICSYS_VPTR);
-    ((tBmLoadFC58)vt[2].fn)(vthis(mon, vt[2]), str_charsel, 0xC, GetCurrAppliedVolumePtr(1, 0), 1);
-#else
     mon->PlaySong(str_charsel, 0xC, GetCurrAppliedVolumePtr(1, 0), 1);
-#endif /* RETAIL_VTABLES */
     mon->SetSongTag(kSONGTAG_CharSel);
     SetMusicState(mFrontEndMusicMode);
 }

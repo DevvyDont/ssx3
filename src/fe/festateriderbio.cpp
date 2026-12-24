@@ -214,12 +214,7 @@ void cFEStateRiderDetail::onWidgetEvent(cUIThing* item, unsigned int msg)
     case cUIState::kONNEXT: {
         int sub = item->mMiscData;
         if (sub == 8) {
-#if RETAIL_VTABLES
-            cKeyboardPopup* w = (cKeyboardPopup*)cKeyboardPopup_cKeyboardPopup(
-                cMemMan_alloc(1092, "cKeyboardPopup", 0x100, 0), mpEngine, ((char*)this), 0, 0xF);
-#else
             cKeyboardPopup* w = new ("cKeyboardPopup", 0x100, 0) cKeyboardPopup(mpEngine, this, 0, 0xF);
-#endif /* RETAIL_VTABLES */
             w->miCurrentKey = 55;
             w->setMaxCharacters(8);
             w->setIncludeKey(75, 1, eKeyStateType_Both);
@@ -241,14 +236,8 @@ void cFEStateRiderDetail::onWidgetEvent(cUIThing* item, unsigned int msg)
         } else if (sub == 6) {
             int cid = ((cBENewPlayerInterface*)cBE::getBE()->getInterface(1))->getPlayerCharID(mUserNum);
             if (((cBERewardInterface*)cBE::getBE()->getInterface(13))->getNumOwnedCheatChars(mUserNum, cid) > 0) {
-#if RETAIL_VTABLES
-                cFEStateCheatCharSelect* w = (cFEStateCheatCharSelect*)cFEStateCheatCharSelect_cFEStateCheatCharSelect(
-                    cMemMan_alloc(484, "cFEStateCheatCharSelect", 0, 0), mpEngine, ((char*)this),
-                    mUserNum, cid);
-#else
                 cFEStateCheatCharSelect* w = new ("cFEStateCheatCharSelect", 0, 0)
                     cFEStateCheatCharSelect(mpEngine, this, mUserNum, cid);
-#endif /* RETAIL_VTABLES */
                 w->mCtrlBits = ((cFECustom*)mpEngine->mpCustom)->getPlayerCtrlMask(mUserNum);
                 mpEngine->mStateStack.pushPopup(w);
                 cFEStateCharSetup_show3DCharacter(((char*)this), 0);
@@ -273,12 +262,7 @@ void cFEStateRiderDetail::onWidgetEvent(cUIThing* item, unsigned int msg)
         break;
     }
     case cUIState::kONOPTION: {
-#if RETAIL_VTABLES
-        cUIState* w = (cUIState*)cFEStateOptions_cFEStateOptions1(cMemMan_alloc(84, "FEOptions", 0x100, 0), mpEngine,
-                                                                  1);
-#else
         cUIState* w = new ("FEOptions", 0x100, 0) cFEStateOptions(mpEngine, 1);
-#endif /* RETAIL_VTABLES */
         w->mAttrState = (w->mAttrState & ~0x3F00) | 0x100; // tAttrState mMode (bits 8-13) = 1
         mpEngine->mStateStack.pushSpecial(w, false, false);
         break;

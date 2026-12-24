@@ -86,27 +86,6 @@ extern "C" void cUIStateStack__cUIStateStack(cUIStateStack* self, int flags) __a
  *
  * @param flags  g++ destructor flags; bit 0 frees the object
  */
-#if RETAIL_VTABLES
-extern "C" void cUIStateStack__cUIStateStack(cUIStateStack* self, int flags)
-{
-    self->destroyStates();
-    VPTR_OF(cList, &self->mExplicitStack) = cList_vtbl;
-    self->mExplicitStack.destroyList();
-    VPTR_OF(cListNode, &self->mExplicitStack.mEnd) = cListNode_vtbl;
-    self->mExplicitStack.mEnd.destroyListNode();
-    VPTR_OF(cListNode, &self->mExplicitStack.mStart) = cListNode_vtbl;
-    cListNode_destroyListNode((char*)&self->mExplicitStack);
-    VPTR_OF(cList, &self->mStack) = cList_vtbl;
-    cList_destroyList(self);
-    VPTR_OF(cListNode, &self->mStack.mEnd) = cListNode_vtbl;
-    self->mStack.mEnd.destroyListNode();
-    VPTR_OF(cListNode, &self->mStack.mStart) = cListNode_vtbl;
-    cListNode_destroyListNode(self);
-    if (flags & 1) {
-        operator_delete((int*)self);
-    }
-}
-#else
 /**
  * Destroys a UI state stack: destroys its states (destroyStates); the explicit stack and the main stack lists are
  * then destroyed by their own destructors.
@@ -115,7 +94,6 @@ cUIStateStack::~cUIStateStack()
 {
     destroyStates();
 }
-#endif /* RETAIL_VTABLES */
 #endif
 
 //100%

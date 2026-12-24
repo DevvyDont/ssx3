@@ -704,13 +704,7 @@ void LobbyMan::onplaymsg(LobbyApiMsgT* msg)
             tBERuleOptionDB* cfg = &cBERules_mRules;
             cfg->MyRules.Flags |= 0x1C0;
             ri->setNumberAI(0);
-#if RETAIL_VTABLES
-            // slot 1: submit
-            sVEntryA1D0* vt = (sVEntryA1D0*)VPTR_OF(cBEInterface, ri);
-            vt[1].fn(vthis(ri, vt[1]));
-#else
             ri->submit();
-#endif /* RETAIL_VTABLES */
         }
     }
     int type = 239;
@@ -1111,18 +1105,9 @@ void LobbyMan::update()
             } else if (state == 3) {
                 if (ev == 0x400) {
                     char* downReason = LobbyApi_getText(mpLobbyApi, 'down');
-#if RETAIL_VTABLES
-                    int* event = (int*)operator new(0x10, "NetEvent", 0x20000000, 0);
-                    event[0] = 258;
-                    event[2] = 'down';
-                    *(void***)((char*)event + 0x4) = online_ServerDownEvent_vtbl;
-                    cBXString_cBXString2((char*)event + 0xC, downReason);
-                    post_AC50(this, (online_Event*)event);
-#else
                     online_ServerDownEvent* event =
                         new ("NetEvent", 0x20000000, 0) online_ServerDownEvent(downReason);
                     post_AC50(this, event);
-#endif /* RETAIL_VTABLES */
                     disconnect();
                 } else if (expired_AC50(this)) {
                     disconnect();
@@ -6509,12 +6494,7 @@ void cGameConnMan::update()
             if (cGameComm_mGameComm != 0)
                 cGameComm::destroy();
             cGameComm_construct(mChannel, mIsHost);
-#if RETAIL_VTABLES
-            SSXApp->setNextModule(
-                cPreGameLoadScreen_cPreGameLoadScreen(cMemMan_alloc(8, "cPreGameLoadScreen", 0x100, 0)));
-#else
             SSXApp->setNextModule(new ("cPreGameLoadScreen", 0x100, 0) cPreGameLoadScreen);
-#endif /* RETAIL_VTABLES */
             mState = 0;
         }
         return;
@@ -8807,11 +8787,7 @@ void* cVoipMan_cVoipMan(void* self) __asm__("cVoipMan_cVoipMan__FPv");
  */
 void cVoipMan::createInstance()
 {
-#if RETAIL_VTABLES
-    VoipMan = cVoipMan_cVoipMan(cMemMan_alloc(8, "cVoipMan", 0x20000000, 0));
-#else
     VoipMan = new ("cVoipMan", 0x20000000, 0) cVoipMan;
-#endif /* RETAIL_VTABLES */
 }
 #endif
 
@@ -9516,11 +9492,7 @@ extern "C" void online_Event__Event(online_Event* self, int flags) __asm__("_$_Q
  */
 extern "C" void online_Event__Event(online_Event* self, int flags)
 {
-#if RETAIL_VTABLES
-    VPTR_OF(online_Event, self) = online_Event_vtbl;
-#else
     self->online::Event::~Event();
-#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete((int*)self);
     }
@@ -9558,11 +9530,7 @@ extern "C" void online_ErrorEvent__ErrorEvent(online_ErrorEvent* self, int flags
  */
 extern "C" void online_ErrorEvent__ErrorEvent(online_ErrorEvent* self, int flags)
 {
-#if RETAIL_VTABLES
-    VPTR_OF(online_Event, self) = online_Event_vtbl;
-#else
     self->online::ErrorEvent::~ErrorEvent();
-#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete((int*)self);
     }
@@ -9857,18 +9825,6 @@ INCLUDE_ASM("dirtysock/tagsunk", func_002683F0);
  *
  * @return the new event
  */
-#if RETAIL_VTABLES
-extern "C" void* func_002683F0(void* self)
-{
-    int* eventCopy = (int*)cMemMan_alloc(0x10, "NetEvent", 0x20000000, 0);
-    const char* message = *(const char**)((char*)self + 0xC);
-    eventCopy[2] = 'down';
-    *(void***)((char*)eventCopy + 0x4) = online_ServerDownEvent_vtbl;
-    eventCopy[0] = 258;
-    cBXString_cBXString2((char*)eventCopy + 0xC, message);
-    return eventCopy;
-}
-#else
 /**
  * Returns a heap copy of this server-down event: a new one tagged "NetEvent" with the same text (the code 'down' comes
  * from the constructor).
@@ -9879,7 +9835,6 @@ online_Event* online::ServerDownEvent::clone() const
 {
     return new ("NetEvent", 0x20000000, 0) online_ServerDownEvent(mText.Str);
 }
-#endif /* RETAIL_VTABLES */
 #endif
 
 //100%

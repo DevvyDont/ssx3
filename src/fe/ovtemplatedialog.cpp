@@ -46,14 +46,11 @@
 #include "fe/uitemplatemap.h"
 #include "libc.h"
 #include "main/ssxappdtor.h"
-#if !RETAIL_VTABLES
-// Host build: the overlay classes the factories construct by name (the PS2 build names only their vtables).
 #include "fe/messagecenter.h"
 #include "fe/ovstateautosave.h"
 #include "fe/ovstateprofile.h"
 #include "fe/ovstatesaveoptions.h"
 #include "fe/ovstatesavereplay.h"
-#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("fe/ovtemplatedialog", cPDATemplate_onCreateScreen);
@@ -1998,12 +1995,7 @@ void cOVTemplate_Dialog::onWidgetEvent(cUIThing* w, unsigned int ev)
                 chk:
                 if (any) {
                     cUIEngine* ui = SSXApp->Game->UI;
-#if RETAIL_VTABLES
-                    cUIState* st = (cUIState*)cOVState_AUTOSAVE_cOVState_AUTOSAVE(
-                        cMemMan_alloc(564, "Save Profile", 0x100, 0), mpEngine, 1);
-#else
                     cUIState* st = new ("Save Profile", 0x100, 0) cOVState_AUTOSAVE(mpEngine, 1);
-#endif /* RETAIL_VTABLES */
                     st->mAttrState = (st->mAttrState & ~0x3F00) | 0x100;
                     ui->mStateStack.pushSpecial(st, false, false);
                 } else {
@@ -2048,14 +2040,7 @@ void cOVTemplate_Dialog::onWidgetEvent(cUIThing* w, unsigned int ev)
             case 6: {
                 mRemovePDA = 0;
                 cUIEngine* ui = SSXApp->Game->UI;
-#if RETAIL_VTABLES
-                cUIState* st =
-                    (cUIState*)cOVState_PROFILE_cOVState_PROFILE(cMemMan_alloc(636, "Save Profile", 0x100, 0),
-                                                                 mpEngine, (unsigned char)mCurrentCtrl,
-                                                                 0x18);
-#else
                 cUIState* st = new ("Save Profile", 0x100, 0) cOVState_PROFILE(mpEngine, mCurrentCtrl, 0x18);
-#endif /* RETAIL_VTABLES */
                 st->mAttrState = (st->mAttrState & ~0x3F00) | 0x100;
                 ui->mStateStack.pushSpecial(st, false, false);
                 break;

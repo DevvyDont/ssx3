@@ -224,13 +224,7 @@ void cFEStateBuyAttrib::onWidgetEvent(cUIThing* obj, unsigned int msg)
     switch (msg) {
     case cUIState::kONNEXT:
         if (mBank >= mTotalCost && mTotalCost > 0) {
-#if RETAIL_VTABLES
-            cUIStateBuyPopup* pPopup = (cUIStateBuyPopup*)cUIStateBuyPopup_cUIStateBuyPopup(cMemMan_alloc(0x70,
-                    "UITRICKBUY", 0x100, 0), mpEngine,
-                                                             ((char*)this), mUserNum);
-#else
             cUIStateBuyPopup* pPopup = new ("UITRICKBUY", 0x100, 0) cUIStateBuyPopup(mpEngine, this, mUserNum);
-#endif /* RETAIL_VTABLES */
             pPopup->initBuyAttributes(0, mTotalCost, mBank);
             mpEngine->mStateStack.pushPopup((cUIState*)pPopup);
         } else {

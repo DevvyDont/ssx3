@@ -1296,15 +1296,8 @@ void cMultiSplineModifier::render()
     cInstanceNode* model = Instance->m_pActiveNode;
     cPS2GraphicsMan* w = cGraphicsMan_TheGraphicsMan;
     for (int i = 1; i < NumModels; i++) {
-#if RETAIL_VTABLES
-        tClipBoundBoxSlot* vt = (tClipBoundBoxSlot*)VPTR_OF(cGraphicsMan, w);
-        void* thisp = vthis(w, vt[93]);
-        tMultiNode* box = &Nodes[i];
-        int hit = vt[93].fn(thisp, &box->BoundBox.MinPoint, &box->BoundBox.MaxPoint, w->GetNetMatrix());
-#else
         tMultiNode* box = &Nodes[i];
         int hit = w->ClipBoundBox(box->BoundBox.MinPoint, box->BoundBox.MaxPoint, w->GetNetMatrix());
-#endif /* RETAIL_VTABLES */
         if (hit != GM_CLIPCODE_OUTSIDE) {
             model->makeAnimMats((const t4Matrix*)&NodeInst[i]->m_fmTransform, AnimMats);
             if (hit != GM_CLIPCODE_INSIDE) {

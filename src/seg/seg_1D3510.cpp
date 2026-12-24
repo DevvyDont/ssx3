@@ -275,11 +275,7 @@ INCLUDE_ASM("seg/seg_1D3510", cMemCard__cMemCard);
  * @param flags  g++ destructor flags; bit 0 set frees the object's memory
  */
 extern "C" void cMemCard__cMemCard(cMemCard* self, int flags) {
-#if RETAIL_VTABLES
-    VPTR_OF(cMemCard, self) = cMemCard_vtbl;
-#else
     self->cMemCard::~cMemCard();
-#endif /* RETAIL_VTABLES */
     if (flags & 1) operator_delete((int*)self);
 }
 #endif
@@ -1748,11 +1744,7 @@ INCLUDE_ASM("seg/seg_1D3510", cConsoleConfig__cConsoleConfig);
  * @param flags  bit 0: free the memory
  */
 extern "C" void cConsoleConfig__cConsoleConfig(cConsoleConfig* self, int flags) {
-#if RETAIL_VTABLES
-    VPTR_OF(cConsoleConfig, self) = cConsoleConfig_vtbl;
-#else
     self->cConsoleConfig::~cConsoleConfig();
-#endif /* RETAIL_VTABLES */
     if (flags & 1) operator_delete((int*)self);
 }
 #endif

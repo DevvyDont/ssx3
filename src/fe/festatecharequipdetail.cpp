@@ -488,12 +488,7 @@ INCLUDE_ASM("fe/festatecharequipdetail", cFEStateCharEquip_onWidgetCreate);
 // keeps the rows' addresses differently (loop induction variables) from retail.
 static inline void hideRow_FE(cUIThing* row)
 {
-#if RETAIL_VTABLES
-    sVEntry<void(void*, int)>* vt = (sVEntry<void(void*, int)>*)VPTR_OF(cListNode, row);
-    vt[9].fn(vthis(row, vt[9]), 0);
-#else
     row->setVisible(0);
-#endif /* RETAIL_VTABLES */
 }
 
 static inline bool inStore_FE(cFEStateCharEquip* state)
@@ -2582,12 +2577,7 @@ extern "C" void cBuyPopupInfo_initBuyBolt(cBuyPopupInfo* self, const char* boltN
  */
 void cFEStateCharEquip::openBuyPopup(tBEBoltDef* item)
 {
-#if RETAIL_VTABLES
-    cUIStateBuyPopup* popup = (cUIStateBuyPopup*)cUIStateBuyPopup_cUIStateBuyPopup(
-        cMemMan_alloc(0x70, "cUIStateBuyPopup", 0, 0), mpEngine, this, mUserNum);
-#else
     cUIStateBuyPopup* popup = new ("cUIStateBuyPopup", 0, 0) cUIStateBuyPopup(mpEngine, this, mUserNum);
-#endif /* RETAIL_VTABLES */
     int price = item->price;
     const char* name = item->name;
     if (price > 0) {

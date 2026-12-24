@@ -3507,11 +3507,7 @@ INCLUDE_ASM("fe/fepopupmisc", cUISoundInterface__cUISoundInterface);
  */
 extern "C" void cUISoundInterface__cUISoundInterface(cUISoundInterface* self, int flags)
 {
-#if RETAIL_VTABLES
-    *(void***)self = cUISoundInterface_vtbl;
-#else
     self->cUISoundInterface::~cUISoundInterface();
-#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete((int*)self);
     }
@@ -3581,11 +3577,7 @@ INCLUDE_ASM("fe/fepopupmisc", cUICustomInterface__cUICustomInterface);
  */
 extern "C" void cUICustomInterface__cUICustomInterface(cUICustomInterface* self, int flags)
 {
-#if RETAIL_VTABLES
-    VPTR_OF(cUICustomInterface, self) = cUICustomInterface_vtbl;
-#else
     self->cUICustomInterface::~cUICustomInterface();
-#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete((int*)self);
     }
@@ -3655,11 +3647,7 @@ INCLUDE_ASM("fe/fepopupmisc", cUIInput__cUIInput);
  */
 extern "C" void cUIInput__cUIInput(cUIInput* self, int flags)
 {
-#if RETAIL_VTABLES
-    VPTR_OF(cUIInput, self) = cUIInput_vtbl;
-#else
     self->cUIInput::~cUIInput();
-#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete((int*)self);
     }
@@ -6635,23 +6623,13 @@ void cOVState_MESSAGECENTER::showMessageCounts()
     unsigned short buf[0x38];
     if (mpTotalMessagesLabel != 0) {
         cFELocale* locale = SSXApp->FELocale;
-#if RETAIL_VTABLES
-        sVEntry<unsigned short*(void*, int)>* vt = (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, locale);
-        unsigned short* fmt = vt[4].fn(vthis(locale, vt[4]), GetHashValue32("kT_OVRCMNTotalMsg"));
-#else
         unsigned short* fmt = locale->getStringByHash(GetHashValue32("kT_OVRCMNTotalMsg"));
-#endif /* RETAIL_VTABLES */
         sprintf1(buf, fmt, getMessageCount_noarg());
         mpTotalMessagesLabel->setUnicodeString(buf);
     }
     if (mpUnreadMessagesLabel != 0) {
         cFELocale* locale = SSXApp->FELocale;
-#if RETAIL_VTABLES
-        sVEntry<unsigned short*(void*, int)>* vt = (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, locale);
-        unsigned short* fmt = vt[4].fn(vthis(locale, vt[4]), GetHashValue32("kT_OVRCMNUnread"));
-#else
         unsigned short* fmt = locale->getStringByHash(GetHashValue32("kT_OVRCMNUnread"));
-#endif /* RETAIL_VTABLES */
         sprintf1(buf, fmt, countUnreadMessages());
         mpUnreadMessagesLabel->setUnicodeString(buf);
     }
@@ -6968,13 +6946,7 @@ extern "C" void* cOVState_ViewPopup_cOVState_ViewPopup(cOVState_ViewPopup* self,
  */
 void cOVState_MESSAGECENTER::openViewPopup(int messageIndex, int messageNumber)
 {
-#if RETAIL_VTABLES
-    void* item = cOVState_ViewPopup_cOVState_ViewPopup(
-            (cOVState_ViewPopup*)cMemMan_alloc(0x70, "cOVState_ViewPopup", 0, 0), mpEngine, this, messageIndex,
-            messageNumber);
-#else
     void* item = new ("cOVState_ViewPopup", 0, 0) cOVState_ViewPopup(mpEngine, this, messageIndex, messageNumber);
-#endif /* RETAIL_VTABLES */
     mpMessageScreen->mpState->mpEngine->mStateStack.pushPopup((cUIState*)item);
 }
 #endif
@@ -7162,13 +7134,7 @@ void cOVState_ViewPopup::fillMessage()
         if (groupEntry->type == kMessageGroupFAQ) {
             unsigned short buf[0x18];
             cFELocale* mgr = SSXApp->FELocale;
-#if RETAIL_VTABLES
-            sVEntry<unsigned short*(void*, int)>* vt =
-                (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, mgr);
-            unsigned short* fmt = vt[4].fn(vthis(mgr, vt[4]), GetHashValue32("kT_MSGFAQNumber"));
-#else
             unsigned short* fmt = mgr->getStringByHash(GetHashValue32("kT_MSGFAQNumber"));
-#endif /* RETAIL_VTABLES */
             sprintf1(buf, fmt, getMessagePositionInCategory(miMessage));
             mpNumber->setUnicodeString(buf);
         } else {
@@ -7489,32 +7455,17 @@ void cOVState_HEAT_STANDINGS::onCreateScreen()
     switch (event) {
     case 1: {
         cFELocale* object = SSXApp->FELocale;
-#if RETAIL_VTABLES
-        sVEntry<unsigned short*(void*, int)>* vt = (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, object);
-        fmt = vt[4].fn(vthis(object, vt[4]), GetHashValue32("kT_cmnSlopeCaps"));
-#else
         fmt = object->getStringByHash(GetHashValue32("kT_cmnSlopeCaps"));
-#endif /* RETAIL_VTABLES */
         break;
     }
     case 2: {
         cFELocale* object = SSXApp->FELocale;
-#if RETAIL_VTABLES
-        sVEntry<unsigned short*(void*, int)>* vt = (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, object);
-        fmt = vt[4].fn(vthis(object, vt[4]), GetHashValue32("kT_cmnBigAirCaps"));
-#else
         fmt = object->getStringByHash(GetHashValue32("kT_cmnBigAirCaps"));
-#endif /* RETAIL_VTABLES */
         break;
     }
     case 3: {
         cFELocale* object = SSXApp->FELocale;
-#if RETAIL_VTABLES
-        sVEntry<unsigned short*(void*, int)>* vt = (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, object);
-        fmt = vt[4].fn(vthis(object, vt[4]), GetHashValue32("kT_cmnPipeCaps"));
-#else
         fmt = object->getStringByHash(GetHashValue32("kT_cmnPipeCaps"));
-#endif /* RETAIL_VTABLES */
         break;
     }
     }
@@ -7818,12 +7769,7 @@ extern char str_pct_s_Jam_b[];
 static inline unsigned short* Loc1E6718(char* name)
 {
     cFELocale* obj = SSXApp->FELocale;
-#if RETAIL_VTABLES
-    sVEntry<unsigned short*(void*, int)>* vt = (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, obj);
-    return vt[4].fn(vthis(obj, vt[4]), GetHashValue32(name));
-#else
     return obj->getStringByHash(GetHashValue32(name));
-#endif /* RETAIL_VTABLES */
 }
 
 /**
@@ -8663,12 +8609,7 @@ void cOVState_BASSSP_QUAL_FINISHOV::onCreateScreen()
     }
     screenWidget = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("pointstotal"));
     cFELocale* loc = SSXApp->FELocale;
-#if RETAIL_VTABLES
-    sVEntry<unsigned short*(void*, int)>* vt = (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, loc);
-    strcpy1(fmt, vt[4].fn(vthis(loc, vt[4]), GetHashValue32("kT_OVRCMNPointstotal")));
-#else
     strcpy1(fmt, loc->getStringByHash(GetHashValue32("kT_OVRCMNPointstotal")));
-#endif /* RETAIL_VTABLES */
     sprintf1(text, fmt, cGameModeMan::uiFinalScores[pl]);
     screenWidget->setUnicodeString(text);
     screenWidget = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("new_record"));

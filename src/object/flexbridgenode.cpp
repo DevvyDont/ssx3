@@ -691,16 +691,7 @@ void cFlexBridgeNode::render()
     }
     cPS2GraphicsMan* ctx = cGraphicsMan_TheGraphicsMan;
     {
-#if RETAIL_VTABLES
-        tClipBoundBoxSlot* vt = (tClipBoundBoxSlot*)VPTR_OF(cGraphicsMan, ctx);
-        void* thisp = vthis(ctx, vt[93]);
-        t4Vector* lo = &BoundBox.MinPoint;
-        t4Vector* hi = &BoundBox.MaxPoint;
-        t4Matrix viewMatrix = ctx->GetNetMatrix();
-        if (vt[93].fn(thisp, lo, hi, &viewMatrix) == GM_CLIPCODE_OUTSIDE) {
-#else
         if (ctx->ClipBoundBox(BoundBox.MinPoint, BoundBox.MaxPoint, ctx->GetNetMatrix()) == GM_CLIPCODE_OUTSIDE) {
-#endif /* RETAIL_VTABLES */
             return;
         }
     }
@@ -881,13 +872,7 @@ extern float cFlexRailNode_render_t[8][4];
 void cFlexRailNode::render()
 {
     cPS2GraphicsMan* ctx = cGraphicsMan_TheGraphicsMan;
-#if RETAIL_VTABLES
-    tClipBoundBoxRefSlot* vt = (tClipBoundBoxRefSlot*)VPTR_OF(cGraphicsMan, ctx);
-    if (vt[93].fn(vthis(ctx, vt[93]), &BoundBox.MinPoint, &BoundBox.MaxPoint, ctx->GetNetMatrix())
-        == GM_CLIPCODE_OUTSIDE) return;
-#else
     if (ctx->ClipBoundBox(BoundBox.MinPoint, BoundBox.MaxPoint, ctx->GetNetMatrix()) == GM_CLIPCODE_OUTSIDE) return;
-#endif /* RETAIL_VTABLES */
     if (cFlexRailNode_render_initFlag == 0) {
         cFlexRailNode_render_t[0][0] = 0.0f;
         cFlexRailNode_render_t[0][1] = 0.0f;

@@ -132,16 +132,7 @@ extern "C" void* cRiderAnimBase_cRiderAnimBase(void* self);
  */
 extern "C" void* cRiderAnim_cRiderAnim(cRiderAnim* self)
 {
-#if RETAIL_VTABLES
-    cRiderAnimBase_cRiderAnimBase(((char*)self));
-    self->Rider = 0;
-    // the vptr follows AnimModel: the word before the last (0x5C is tail padding), so VPTR_OF does not apply
-    VPTR_AT(self, sizeof(cRiderAnimBase) - 2 * sizeof(void**)) = cRiderAnim_vtbl;
-    self->FERider = 0;
-    return ((char*)self);
-#else
     return new (self) cRiderAnim;
-#endif /* RETAIL_VTABLES */
 }
 #endif
 

@@ -70,6 +70,10 @@ UNIT_CFLAGS = {
     "ai/ridercollide": "-fno-rtti",  # same evidence (null typeinfo in D_004585F0/D_00458710; func_00108FA8)
     "ai/rider": "-fno-rtti",  # same evidence (null typeinfo in D_00458338/D_00458360/D_00459BD0; func_00125EB8)
     "ai/computer": "-fno-rtti",  # same evidence (the cComp constructor func_0010FCD8 stores the shared D_00459B90 sub-vtable)
+    # Every address in a register first: the virtual calls that take cCircBuffer::Peek (three functions) are plain C++ only
+    # with it, and the unit's other 20 functions stay the same. Other units lose functions with it (tools/cc/README.md,
+    # "The virtual calls") (2026-12-23).
+    "sound/asyncsys": "-fforce-addr",
     # Library tail C units (split 2026-11-10, as in peak3project's fork): these reach .sdata/.sbss globals with lui/%lo
     # and never via $gp.
     "seg/seg_2F0F40": "-G0",

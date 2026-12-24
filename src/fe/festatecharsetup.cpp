@@ -28,11 +28,7 @@
 #include "bx/memnew.h"
 #include "bx/ps2main.h"
 #include "sound/audiointerface.h"
-#if !RETAIL_VTABLES
-// Host build: the classes constructed and the game's tagged operator new (cMemMan_alloc) for the new-expressions
-// below; the PS2 build calls the constructors by their C names.
 #include "fe/festateoptions.h"
-#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("fe/festatecharsetup", cFEStateCharSetup_onCreateScreen);
@@ -199,12 +195,7 @@ void cFEStateCharSetup::onWidgetEvent(cUIThing* item, unsigned int event)
         break;
     }
     case cUIState::kONOPTION: {
-#if RETAIL_VTABLES
-        cUIState* st = (cUIState*)cFEStateOptions_cFEStateOptions1(cMemMan_alloc(84, "FEOptions", 0x100, 0), mpEngine,
-                                                                   1);
-#else
         cUIState* st = new ("FEOptions", 0x100, 0) cFEStateOptions(mpEngine, 1);
-#endif /* RETAIL_VTABLES */
         st->mAttrState = (st->mAttrState & ~0x3F00) | 0x100; // tAttrState mMode (bits 8-13) = 1
         mpEngine->mStateStack.pushSpecial(st, false, false);
         break;

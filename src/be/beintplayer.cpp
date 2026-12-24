@@ -10,11 +10,7 @@
 #include "be/beintoption.h"
 #include "main/ssxapp.h"
 #include "util/locale.h"
-#if !RETAIL_VTABLES
-// Host build: placement new (for objects whose memory is allocated ahead) and the game's tagged operator new
-// (cMemMan_alloc) for the new-expressions below; the PS2 build calls the constructors by their C names.
 #include "placementnew.h"
-#endif /* !RETAIL_VTABLES */
 #include "pc_hook.h"
 #include "be/be.h"
 #include "bx/bxutil.h"
@@ -70,11 +66,7 @@ void* cBENewPlayerInterface::getThis()
 {
     if (cBENewPlayerInterface_instance == 0) {
         void* mem = cMemMan_alloc(0x10, "BENewPlayerInt", 0, 0);
-#if RETAIL_VTABLES
-        cBENewPlayerInterface_instance = (cBENewPlayerInterface*)(cBENewPlayerInterface_cBENewPlayerInterface((cBENewPlayerInterfaceCtor*)mem));
-#else
         cBENewPlayerInterface_instance = (cBENewPlayerInterface*)(new (mem) cBENewPlayerInterface);
-#endif /* RETAIL_VTABLES */
     }
     return cBENewPlayerInterface_instance;
 }
@@ -882,12 +874,7 @@ char* cBENewPlayerInterface::getPlayerName(int idx) const
     {
         unsigned short buf[104];
         cFELocale* db = SSXApp->FELocale;
-#if RETAIL_VTABLES
-        sVEntry<unsigned short*(void*, int)>* vt = (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, db);
-        sprintf1(buf, vt[4].fn(vthis(db, vt[4]), GetHashValue32("kT_MEMPlayerName")), idx + 1);
-#else
         sprintf1(buf, db->getStringByHash(GetHashValue32("kT_MEMPlayerName")), idx + 1);
-#endif /* RETAIL_VTABLES */
         strcpy2(name, buf);
     }
     return name;

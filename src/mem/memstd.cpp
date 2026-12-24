@@ -2570,11 +2570,7 @@ INCLUDE_ASM("mem/memstd", VIDEO_DRIVER__VIDEO_DRIVER);
  */
 extern "C" void VIDEO_DRIVER__VIDEO_DRIVER(RCMP_VIDEO_DRIVER* self, int flags)
 {
-#if RETAIL_VTABLES
-    VPTR_OF(RCMP_VIDEO_DRIVER, self) = RCMP_VIDEO_DRIVER_vtbl;
-#else
     self->RCMP::VIDEO_DRIVER::~VIDEO_DRIVER();
-#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete((int*)self);
     }

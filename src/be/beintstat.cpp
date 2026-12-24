@@ -519,12 +519,7 @@ void cBELibrary::newProfile(char idx)
     playerEntry->iUseDualShock = 1;
     playerEntry->cCharacterID = 4;
     cFELocale* locale = SSXApp->FELocale;
-#if RETAIL_VTABLES
-    sVEntry_149A88* vt = (sVEntry_149A88*)VPTR_OF(cUILocaleInterface, locale);
-    strcpy2(buf, vt[4].fn(vthis(locale, vt[4]), GetHashValue32("kT_MEMPlayerName")));
-#else
     strcpy2(buf, locale->getStringByHash(GetHashValue32("kT_MEMPlayerName")));
-#endif /* RETAIL_VTABLES */
     sprintf(playerEntry->strUserName, buf, idx + 1);
     ((cBEProfileLib*)cBELibrary::profileLib[idx])->init(1);
     ((cBENewPlayerInterface*)cBENewPlayerInterface::getThis())->discard();

@@ -744,15 +744,7 @@ static inline void setupVertBar_9AD0(tBarConfig* b, const float& h)
 // Localised string by name from the game's text table (SSXApp + 0x8C; vptr at 0x4, slot 4 = lookup by hash).
 static inline unsigned short* getLocString_9AD0(char* id)
 {
-#if RETAIL_VTABLES
-    cFELocale* o = SSXApp->FELocale;
-    sVEntry<unsigned short*(void*, int)>* vt = (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, o);
-    void* oThis = vthis(o, vt[4]);
-    int h = GetHashValue32(id);
-    return vt[4].fn(oThis, h);
-#else
     return SSXApp->FELocale->getStringByHash(GetHashValue32(id));
-#endif /* RETAIL_VTABLES */
 }
 
 /**
@@ -2125,17 +2117,7 @@ INCLUDE_ASM("fe/ovstatehud", cBXLoadIndicator_Init);
  */
 void cBXLoadIndicator::Init()
 {
-#if RETAIL_VTABLES
-    cFELocale* locale = SSXApp->FELocale;
-    // getStringByHash (slot 4) by hand: retail reads the slot before it hashes the key.
-    sVEntry<unsigned short*(void*, int)>* vt =
-        (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, locale);
-    void* adj = vthis(locale, vt[4]);
-    int loadingHash = GetHashValue32("kT_ovrcmnloading");
-    mpLoadText = vt[4].fn(adj, loadingHash);
-#else
     mpLoadText = SSXApp->FELocale->getStringByHash(GetHashValue32("kT_ovrcmnloading"));
-#endif /* RETAIL_VTABLES */
     cUIFontInterface* fonts = SSXApp->Game->UI->mpFontInterface;
     mpFont = fonts->getFontByHashName(GetHashValue32("fefont"));
     mLoadIndicators = 0;
@@ -2327,16 +2309,7 @@ void cBXLoadIndicator::Render()
     drawStateBits(GrMan)->f4_12 = 20;
     drawStateBits(GrMan)->f4_2 = 5;
     GrMan->SetView1(t4mat_Identity);
-#if RETAIL_VTABLES
-    {
-        sVEntry<void(void*, float, float, float, float, int)>* vt = (sVEntry<void (void*, float, float, float, float, int)>*)VPTR_OF(cGraphicsMan, GrMan);
-        char* thisp = (char*)GrMan + vt[23].delta;
-        void (**pfn)(void*, float, float, float, float, int) = &vt[23].fn;
-        (*pfn)(thisp, 0.0f, 0.0f, (float)GrMan->GetScreenWidth(), (float)GrMan->GetScreenHeight(), 1);
-    }
-#else
     GrMan->SetViewportWindow(0.0f, 0.0f, (float)GrMan->GetScreenWidth(), (float)GrMan->GetScreenHeight(), 1);
-#endif /* RETAIL_VTABLES */
     GrMan->SetViewportOrthographic(0.0f, 0.0f, 640.0f, 480.0f, 0.0f, 1.0f, 1, 0);
     ((sFont_001F31E0*)mpFont)->Color = sVec4_31E0(1.0f, 1.0f, 1.0f, 0.0f);
     ((sFont_001F31E0*)mpFont)->SetScale(0.7f, 0.7f);

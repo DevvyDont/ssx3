@@ -3654,34 +3654,6 @@ struct sScrEngine_CDD0 {
 };
 
 
-#if RETAIL_VTABLES
-/**
- * Constructs the script database: installs cScriptDatabaseObject_vtbl (+0x2A8), makes it the current database
- * (cScriptDatabaseObject::mpDatabaseObject), clears the 20 object slots (mpObjectDatabase) and sets the 30 entity
- * records (mEntityDatabase, 0x14 each) to no entity, object -1, player -1, relation 0, reserved player -1.
- *
- * @param self_  the script database (the base of the script engine)
- * @return @p self_
- */
-extern "C" void* cScriptDatabaseObject_cScriptDatabaseObject(cScriptDatabaseObject* self_)
-{
-    sScrEngine_CDD0* self = (sScrEngine_CDD0*)self_;
-    int i;
-    self->vtbl = cScriptDatabaseObject_vtbl;
-    cScriptDatabaseObject::mpDatabaseObject = self_;
-    for (i = 19; i >= 0; i--) {
-        self->vars[i] = 0;
-    }
-    for (i = 0; i < 30; i++) {
-        self->slots[i].a = 0;
-        self->slots[i].b = -1;
-        self->slots[i].c = -1;
-        self->slots[i].d = 0;
-        self->slots[i].e = -1;
-    }
-    return self;
-}
-#else
 /**
  * Constructs the script database and makes it the current one (cScriptDatabaseObject::mpDatabaseObject): no objects,
  * and every entity record empty (no entity, object or player, relation none, not reserved).
@@ -3700,7 +3672,6 @@ cScriptDatabaseObject::cScriptDatabaseObject()
         mEntityDatabase[i].reservedPlayerID = -1;
     }
 }
-#endif /* RETAIL_VTABLES */
 #endif
 
 //100%

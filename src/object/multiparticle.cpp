@@ -26,11 +26,7 @@
 #include "bx/memnew.h"
 #include "bx/memory.h"
 #include "util/objectinterface.h"
-#if !RETAIL_VTABLES
-// Host build: the classes constructed and the game's tagged operator new (cMemMan_alloc) for the new-expressions
-// below; the PS2 build calls the constructors by their C names.
 #include "render/particle.h"
-#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("object/multiparticle", cMultiParticle_setupMultiParticle);
@@ -57,11 +53,7 @@ void cMultiParticle::setupMultiParticle()
 {
     sMPRef** slot = &(*(sMPRef**)&InstIds);
     *slot = new ("InstIds", 0x20000000, 0) sMPRef[MaxInst];
-#if RETAIL_VTABLES
-    Emitter = cStaticEmitter_cStaticEmitter(cMemMan_alloc(400, "Emitter", 0x20000000, 0));
-#else
     Emitter = new ("Emitter", 0x20000000, 0) cStaticEmitter;
-#endif /* RETAIL_VTABLES */
     for (int i = 0; i < MaxInst; i++) {
         InstIds[i] = tResourceID::Invalid();
     }

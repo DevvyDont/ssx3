@@ -7,11 +7,7 @@
 #include "be/beintnewrace.h"
 #include "be/beintreward.h"
 #include "be/beintcharacter.h"
-#if !RETAIL_VTABLES
-// Host build: placement new (for objects whose memory is allocated ahead) for the new-expressions below; the PS2
-// build calls the constructors by their C names.
 #include "placementnew.h"
-#endif /* !RETAIL_VTABLES */
 #include "pc_hook.h"
 #include "be/be.h"
 #include "be/beintplayer.h"
@@ -45,11 +41,7 @@ void* cBEScoreInterface::getThis()
 {
     if (cBEScoreInterface_instance == 0) {
         void* mem = cMemMan_alloc(560, "BEScoreInt", 0, 0);
-#if RETAIL_VTABLES
-        cBEScoreInterface* scoreIface = (cBEScoreInterface*)cBEScoreInterface_cBEScoreInterface_impl(mem);
-#else
         cBEScoreInterface* scoreIface = new (mem) cBEScoreInterface;
-#endif /* RETAIL_VTABLES */
         cBEScoreInterface_instance = (cBEScoreInterface*)(scoreIface);
         scoreIface->bIsActive = 0;
         scoreIface->bNewHighScore[0] = 0;

@@ -3278,11 +3278,7 @@ INCLUDE_ASM("object/railmodifier", cTransformModifier__cTransformModifier);
  */
 extern "C" void cTransformModifier__cTransformModifier(cTransformModifier* self, int flags)
 {
-#if RETAIL_VTABLES
-    *(void***)self = cTransformModifier_vtbl;
-#else
     self->cTransformModifier::~cTransformModifier();
-#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete((int*)self);
     }
@@ -3631,13 +3627,7 @@ INCLUDE_ASM("object/railmodifier", cPhysicsModifier_cPhysicsModifier1);
  */
 void * cPhysicsModifier::cPhysicsModifier1()
 {
-#if RETAIL_VTABLES
-    VPTR_OF(cPhysicsModifier, this) = cPhysicsModifier_vtbl;
-    Active = 1;
-    return ((void*)this);
-#else
     return new (this) cPhysicsModifier;
-#endif /* RETAIL_VTABLES */
 }
 #endif
 
@@ -3651,11 +3641,7 @@ INCLUDE_ASM("object/railmodifier", cPhysicsModifier__cPhysicsModifier);
  */
 extern "C" void cPhysicsModifier__cPhysicsModifier(cPhysicsModifier* self, int flags)
 {
-#if RETAIL_VTABLES
-    VPTR_OF(cPhysicsModifier, self) = cPhysicsModifier_vtbl;
-#else
     self->cPhysicsModifier::~cPhysicsModifier();
-#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete((int*)self);
     }
@@ -3744,12 +3730,7 @@ INCLUDE_ASM("object/railmodifier", cEffectLink__cEffectLink);
  */
 extern "C" void cEffectLink__cEffectLink(cEffectLink* self, int flags)
 {
-#if RETAIL_VTABLES
-    VPTR_OF(cEffectLink, self) = cEffectLink_vtbl;
-    self->unlink();
-#else
     self->cEffectLink::~cEffectLink();
-#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete((int*)self);
     }
@@ -4360,12 +4341,7 @@ const t4Matrix* cAnimNode::getAnimMat(int i)
 {
     cMoveNode* obj = this;
     if (Flags & 1) {
-#if RETAIL_VTABLES
-        sVEntry<void(void*)>* vt = (sVEntry<void(void*)>*)VPTR_AT(this, ANIMNODE_VPTR);
-        vt[51].fn(vthis(obj, vt[51]));
-#else
         obj->updateRootTransform();
-#endif /* RETAIL_VTABLES */
     }
     return &AnimMats[i];
 }
@@ -4458,13 +4434,7 @@ INCLUDE_ASM("object/railmodifier", cAnimFrame_cAnimFrame1);
  */
 void* cAnimFrame::cAnimFrame1()
 {
-#if RETAIL_VTABLES
-    VPTR_OF(cAnimFrame, this) = cAnimFrame_vtbl;
-    init();
-    return ((void*)this);
-#else
     return new (this) cAnimFrame;
-#endif /* RETAIL_VTABLES */
 }
 #endif
 
@@ -4478,11 +4448,7 @@ INCLUDE_ASM("object/railmodifier", cAnimFrame__cAnimFrame);
  */
 extern "C" void cAnimFrame__cAnimFrame(cAnimFrame* self, int flags)
 {
-#if RETAIL_VTABLES
-    VPTR_OF(cAnimFrame, self) = cAnimFrame_vtbl;
-#else
     self->cAnimFrame::~cAnimFrame();
-#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete((int*)self);
     }
@@ -4522,15 +4488,7 @@ extern "C" void cMeshAnimFrame_init(cMeshAnimFrame*);
  */
 void* cMeshAnimFrame::cMeshAnimFrame1()
 {
-#if RETAIL_VTABLES
-    VPTR_OF(cAnimFrame, this) = cAnimFrame_vtbl;
-    cAnimFrame::init();
-    VPTR_OF(cAnimFrame, this) = cMeshAnimFrame_vtbl;
-    init();
-    return ((void*)this);
-#else
     return new (this) cMeshAnimFrame;
-#endif /* RETAIL_VTABLES */
 }
 #endif
 
@@ -4581,14 +4539,7 @@ INCLUDE_ASM("object/railmodifier", cCamAnimFrame_cCamAnimFrame1);
  */
 void* cCamAnimFrame::cCamAnimFrame1()
 {
-#if RETAIL_VTABLES
-    VPTR_OF(cAnimFrame, this) = cAnimFrame_vtbl;
-    init();
-    VPTR_OF(cAnimFrame, this) = cCamAnimFrame_vtbl;
-    return ((void*)this);
-#else
     return new (this) cCamAnimFrame;
-#endif /* RETAIL_VTABLES */
 }
 #endif
 
@@ -5202,17 +5153,7 @@ INCLUDE_ASM("object/railmodifier", cFloatingNode_updateRootTransform);
  */
 void cFloatingNode::updateRootTransform()
 {
-#if RETAIL_VTABLES
-    // makeAnimMats (slot 33) and getRootTransform (slot 24) by hand: retail adjusts this for makeAnimMats before it
-    // calls getRootTransform.
-    sVEntry<void(void*, const t4Matrix*, t4Matrix*)>* vt =
-        (sVEntry<void(void*, const t4Matrix*, t4Matrix*)>*)VPTR_OF(cObjNode, this);
-    void* obj = vthis(this, vt[33]);
-    const t4Matrix* transform = getRootTransform();
-    vt[33].fn(obj, transform, AnimMats);
-#else
     makeAnimMats(getRootTransform(), AnimMats);
-#endif /* RETAIL_VTABLES */
     Flags &= ~1;
 }
 #endif
@@ -5228,11 +5169,7 @@ INCLUDE_ASM("object/railmodifier", cPositionModifier__cPositionModifier);
  */
 extern "C" void cPositionModifier__cPositionModifier(cPositionModifier* self, int flags)
 {
-#if RETAIL_VTABLES
-    *(void***)self = cTransformModifier_vtbl;
-#else
     self->cPositionModifier::~cPositionModifier();
-#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete((int*)self);
     }

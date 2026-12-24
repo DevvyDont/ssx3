@@ -1577,12 +1577,7 @@ INCLUDE_ASM("camera/trigger/cameratriggerfactory", cTriggerAlgorithm_snapCurrent
  */
 void cTriggerAlgorithm::snapCurrent()
 {
-#if RETAIL_VTABLES
-    sVEntry<void*(void*, int)>* vt = (sVEntry<void*(void*, int)>*)VPTR_OF(cCameraAlgorithm, this);
-    vt[3].fn(vthis(this, vt[3]), Target->Rider->getAIIndex());
-#else
     snap(Target->Rider->getAIIndex());
-#endif /* RETAIL_VTABLES */
 }
 #endif
 
@@ -2016,12 +2011,7 @@ INCLUDE_ASM("camera/trigger/cameratriggerfactory", cBoundedAlgorithm_snapCurrent
  */
 void cBoundedAlgorithm::snapCurrent()
 {
-#if RETAIL_VTABLES
-    sVEntry<void*(void*, int)>* vt = (sVEntry<void*(void*, int)>*)VPTR_OF(cCameraAlgorithm, this);
-    vt[3].fn(vthis(this, vt[3]), Target->Rider->getAIIndex());
-#else
     snap(Target->Rider->getAIIndex());
-#endif /* RETAIL_VTABLES */
 }
 #endif
 
@@ -2058,15 +2048,7 @@ static inline void WalkList_4848(cCTNode* e, CameraCollisionCallback* ctx)
             tCameraTrigger* trig = e->Trigger;
             cBeing& rider = *ctx->rider;
             cCTVolume* volume = trig->Volume;
-#if RETAIL_VTABLES
-            // containsPoint (slot 7) by hand: retail reads the vtable entry before the rider's getPosition() call
-            sVEntry<int(void*, t4Vector*)>* volumeVt = (sVEntry<int(void*, t4Vector*)>*)VPTR_OF(cCTObject, volume);
-            void* volumeThis = vthis(volume, volumeVt[7]);
-            t4Vector* riderPos = rider.getPosition();
-            if (volumeVt[7].fn(volumeThis, riderPos)) {
-#else
             if (volume->containsPoint(*rider.getPosition())) {
-#endif /* RETAIL_VTABLES */
                 cActiveTriggerNode* f = ctx->ActiveTriggerList->find(trig);
                 if (f) {
                     f->IsActiveFlag = 1;
@@ -2295,11 +2277,7 @@ INCLUDE_ASM("camera/trigger/cameratriggerfactory", cCameraAlgorithm__cCameraAlgo
  */
 extern "C" void cCameraAlgorithm__cCameraAlgorithm1(cCameraAlgorithm* self, int flags)
 {
-#if RETAIL_VTABLES
-    VPTR_OF(cCameraAlgorithm, self) = cCameraAlgorithm_vtbl;
-#else
     self->cCameraAlgorithm::~cCameraAlgorithm();
-#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete((int*)self);
     }
@@ -2436,11 +2414,7 @@ INCLUDE_ASM("camera/trigger/cameratriggerfactory", cScriptAlgorithm__cScriptAlgo
 // deleting destructor: reset the vtable, free when bit 0 of flags is set
 extern "C" void cScriptAlgorithm__cScriptAlgorithm(cScriptAlgorithm* self, int flags)
 {
-#if RETAIL_VTABLES
-    VPTR_OF(cCameraAlgorithm, self) = cCameraAlgorithm_vtbl;
-#else
     self->cScriptAlgorithm::~cScriptAlgorithm();
-#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete((int*)self);
     }
@@ -2907,15 +2881,7 @@ extern "C" void descend(nash_Cell* node, CameraCollisionCallback* ctx)
             tCameraTrigger* trig = entry->Trigger;
             cBeing& rider = *ctx->rider;
             cCTVolume* volume = trig->Volume;
-#if RETAIL_VTABLES
-            // containsPoint (slot 7) by hand: retail reads the vtable entry before the rider's getPosition() call
-            sVEntry<int(void*, t4Vector*)>* volumeVt = (sVEntry<int(void*, t4Vector*)>*)VPTR_OF(cCTObject, volume);
-            void* volumeThis = vthis(volume, volumeVt[7]);
-            t4Vector* riderPos = rider.getPosition();
-            if (volumeVt[7].fn(volumeThis, riderPos)) {
-#else
             if (volume->containsPoint(*rider.getPosition())) {
-#endif /* RETAIL_VTABLES */
                 cActiveTriggerNode* existing = ctx->ActiveTriggerList->find(trig);
                 if (existing) {
                     existing->IsActiveFlag = 1;

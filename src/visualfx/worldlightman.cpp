@@ -1566,11 +1566,7 @@ extern void* cVisualEffect_vtbl_view[] __asm__("cVisualEffect_vtbl");
  */
 extern "C" void cVisualEffect__cVisualEffect(cVisualEffect* self, int flags)
 {
-#if RETAIL_VTABLES
-    *(void***)self = cVisualEffect_vtbl_view;
-#else
     self->cVisualEffect::~cVisualEffect();
-#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete((int*)self);
     }
@@ -1627,13 +1623,7 @@ INCLUDE_ASM("visualfx/worldlightman", cAvalanche_cAvalanche);
  */
 extern "C" void* cAvalanche_cAvalanche(cAvalanche* self)
 {
-#if RETAIL_VTABLES
-    VPTR_AT(self, 0) = cAvalanche_vtbl;
-    self->cAvalanche::init();
-    return ((void*)self);
-#else
     return new (self) cAvalanche;
-#endif /* RETAIL_VTABLES */
 }
 #endif
 //100%
@@ -2298,11 +2288,7 @@ INCLUDE_ASM("visualfx/worldlightman", cFogParticleMan__cFogParticleMan);
  */
 extern "C" void cFogParticleMan__cFogParticleMan(cFogParticleMan* self, int flags)
 {
-#if RETAIL_VTABLES
-    VPTR_OF(cFogParticleMan, self) = cFogParticleMan_vtbl;
-#else
     self->cFogParticleMan::~cFogParticleMan();
-#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete((int*)self);
     }
@@ -2465,11 +2451,7 @@ INCLUDE_ASM("visualfx/worldlightman", cTransitionObj__cTransitionObj);
  */
 extern "C" void cTransitionObj__cTransitionObj(void* self, int flags)
 {
-#if RETAIL_VTABLES
-    *(void***)self = cTransitionObj_vtbl;
-#else
     ((cTransitionObj*)self)->cTransitionObj::~cTransitionObj();
-#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         cTransitionObj_operator_delete(self);
     }
@@ -2489,11 +2471,7 @@ INCLUDE_ASM("visualfx/worldlightman", cFade_TObj__cFade_TObj);
  */
 extern "C" void cFade_TObj__cFade_TObj(cFade_TObj* self, int flags)
 {
-#if RETAIL_VTABLES
-    *(void***)self = cTransitionObj_vtbl;
-#else
     self->cFade_TObj::~cFade_TObj();
-#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         cTransitionObj_operator_delete(self);
     }
@@ -2540,11 +2518,7 @@ INCLUDE_ASM("visualfx/worldlightman", cWipe_TObj__cWipe_TObj);
  */
 extern "C" void cWipe_TObj__cWipe_TObj(cWipe_TObj* self, int flags)
 {
-#if RETAIL_VTABLES
-    *(void***)self = cTransitionObj_vtbl;
-#else
     self->cWipe_TObj::~cWipe_TObj();
-#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         cTransitionObj_operator_delete(self);
     }
@@ -2565,11 +2539,7 @@ INCLUDE_ASM("visualfx/worldlightman", cCircle_TObj__cCircle_TObj);
  */
 extern "C" void cCircle_TObj__cCircle_TObj(cCircle_TObj* self, int flags)
 {
-#if RETAIL_VTABLES
-    *(void***)self = cTransitionObj_vtbl;
-#else
     self->cCircle_TObj::~cCircle_TObj();
-#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         cTransitionObj_operator_delete(self);
     }
@@ -2763,11 +2733,7 @@ INCLUDE_ASM("visualfx/worldlightman", cVisualEffectsMan__cVisualEffectsMan);
  */
 extern "C" void cVisualEffectsMan__cVisualEffectsMan(cVisualEffectsMan* self, int flags)
 {
-#if RETAIL_VTABLES
-    VPTR_OF(cVisualEffectsMan, self) = cVisualEffectsMan_vtbl;
-#else
     self->cVisualEffectsMan::~cVisualEffectsMan();
-#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete((int*)self);
     }
@@ -2786,11 +2752,7 @@ INCLUDE_ASM("visualfx/worldlightman", cAIVisualEffectsMan__cAIVisualEffectsMan);
  */
 extern "C" void cAIVisualEffectsMan__cAIVisualEffectsMan(cAIVisualEffectsMan* self, int flags)
 {
-#if RETAIL_VTABLES
-    VPTR_OF(cAIVisualEffectsMan, self) = cAIVisualEffectsMan_vtbl;
-#else
     self->cAIVisualEffectsMan::~cAIVisualEffectsMan();
-#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete((int*)self);
     }

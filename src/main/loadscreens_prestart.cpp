@@ -23,11 +23,7 @@
 #include "libc.h"
 #include "sound/audiointerface.h"
 #include "visualfx/visualeffectsman.h"
-#if !RETAIL_VTABLES
-// Host build: the classes constructed for the new-expressions below; the PS2 build calls the constructors by their
-// C names.
 #include "fe/festatememcard.h"
-#endif /* !RETAIL_VTABLES */
 
 // A tRGB built from its three components (the clear colour the render slots pass to SetScreenClearColour).
 struct tRGBInit : tRGB {
@@ -518,20 +514,10 @@ void cStartScreen::load()
     mpUI->mpFontInterface = SSXApp->Fonts;
     int mode = meStartScreen_type;
     if (mode == eStartScreen_Legal) {
-#if RETAIL_VTABLES
-        void* item = cFEStateMemCard_cFEStateMemCard1(operator new(584, "cFEStateMemCard", 0, 0), mpUI);
-#else
         void* item = new ("cFEStateMemCard", 0, 0) cFEStateMemCard(mpUI);
-#endif /* RETAIL_VTABLES */
         mpUI->mStateStack.push((cUIState*)item);
     } else if (mode == eStartScreen_Progressive) {
-#if RETAIL_VTABLES
-        cUIState* progressiveState = (cUIState*)operator new(72, "cFEStateProgressive", 0, 0);
-        cUIState_cUIState(progressiveState, mpUI);
-        VPTR_OF(cListNode, progressiveState) = cFEStateProgressive_vtbl;
-#else
         cUIState* progressiveState = new ("cFEStateProgressive", 0, 0) cFEStateProgressive(mpUI);
-#endif /* RETAIL_VTABLES */
         mpUI->mStateStack.push(progressiveState);
     }
 }

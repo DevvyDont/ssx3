@@ -47,12 +47,8 @@
 #include "main/all_in_one_main.h"
 #include "main/game.h"
 #include "sound/audiointerface.h"
-#if !RETAIL_VTABLES
-// Host build: the classes constructed and placement new (for objects whose memory is allocated ahead) for the
-// new-expressions below; the PS2 build calls the constructors by their C names.
 #include "fe/keyboardpopup.h"
 #include "placementnew.h"
-#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("fe/festateoptions", cFEStateOptions_onCreateScreen);
@@ -148,12 +144,7 @@ void cFEStateOptions::onWidgetEvent(cUIThing* widget, unsigned int event)
             break;                          // PC: entry "1" opens Graphics Options (pc/options.cpp)
         if (Is_00188980(widget->mHashName, "6")) {
             void* mem = cMemMan_alloc(1092, "cKeyboardPopup", 0x100, 0);
-#if RETAIL_VTABLES
-            cKeyboardPopup* pop = (cKeyboardPopup*)cKeyboardPopup_cKeyboardPopup(
-                    mem, (char*)mpEngine, (this), 0, mCtrlBits);
-#else
             cKeyboardPopup* pop = new (mem) cKeyboardPopup(mpEngine, this, 0, mCtrlBits);
-#endif /* RETAIL_VTABLES */
             mpKeyboard = pop;
             pop->setInputText("");
             mpKeyboard->setStatic2("");
@@ -571,14 +562,7 @@ void cFEStateOptionsGame::onPopupEvent(cUIState* popup, unsigned int event)
                 gameOptions->iVtDelta = vtOffset;
             } else {
                 cPS2GraphicsMan* ps2GraphicsMan = GrMan;
-#if RETAIL_VTABLES
-                sVEntry<void(void*, int, int)>* vt = (sVEntry<void(void*, int, int)>*)VPTR_OF(cGraphicsMan, ps2GraphicsMan);
-                char* thisp = (char*)ps2GraphicsMan + vt[12].delta;
-                void (**pf)(void*, int, int) = &vt[12].fn;
-                (*pf)(thisp, Cfg_189610().iHzDelta, Cfg_189610().iVtDelta);
-#else
                 ps2GraphicsMan->SetScreenOffset(Cfg_189610().iHzDelta, Cfg_189610().iVtDelta);
-#endif /* RETAIL_VTABLES */
             }
         } else if (popup->mHashName == cFEPopupVideoCalibration::kStateID) {
             if (popup->getData(2)) {
@@ -757,13 +741,7 @@ void cFEStateOptionsGame::onWidgetEvent(cUIThing* widget, unsigned int event)
                 cFEStateOptionsGame::listBoxNameTable[((signed char*)&mLanguageSlot)[0]])) {
             cBEOptionInterface_mOption_189980.iLanguage = ((cUIListBox*)widget)->getCurrentEntryData();
             cFELocale* locale = SSXApp->FELocale;
-#if RETAIL_VTABLES
-            sVE_189980b* vt = (sVE_189980b*)VPTR_OF(cUILocaleInterface, locale);
-            void* thisp = vthis(locale, vt[3]);
-            vt[3].fn(thisp, ((cUIListBox*)widget)->getCurrentEntryData());
-#else
             locale->setLanguage(((cUIListBox*)widget)->getCurrentEntryData());
-#endif /* RETAIL_VTABLES */
             Refresh_189980((this));
             cAudioInterface_bxAudio()->OpenSpeechLanguage(1);
         }
@@ -835,12 +813,7 @@ void cFEStateOptionsGame::updateWidget()
         if (w != 0) {
             w->setCurrentEntryByIndex(Cfg_189D60().iLanguage);
             cFELocale* locale = SSXApp->FELocale;
-#if RETAIL_VTABLES
-            sVEntry<void(void*, char)>* vt = (sVEntry<void(void*, char)>*)VPTR_OF(cUILocaleInterface, locale);
-            vt[3].fn(vthis(locale, vt[3]), w->getCurrentEntryData());
-#else
             locale->setLanguage(w->getCurrentEntryData());
-#endif /* RETAIL_VTABLES */
 #if RETAIL_VTABLES
             cUIScreen* scr = self->mpScreen;
             sVE_189D60a* vt2 = *(sVE_189D60a**)((char*)scr + 0x48);
@@ -862,14 +835,7 @@ void cFEStateOptionsGame::updateWidget()
             w->setCurrentEntryByIndex(Cfg_189D60().iUseWidescreen);
     }
     cPS2GraphicsMan* ps2GraphicsMan = GrMan;
-#if RETAIL_VTABLES
-    sVE_189D60c* vt = (sVE_189D60c*)VPTR_OF(cGraphicsMan, ps2GraphicsMan);
-    char* thisp = (char*)ps2GraphicsMan + vt[12].delta;
-    void (**pf)(void*, int, int) = &vt[12].fn;
-    (*pf)(thisp, Cfg_189D60().iHzDelta, Cfg_189D60().iVtDelta);
-#else
     ps2GraphicsMan->SetScreenOffset(Cfg_189D60().iHzDelta, Cfg_189D60().iVtDelta);
-#endif /* RETAIL_VTABLES */
     SSXApp->activateBEOptions();
 }
 #endif
@@ -1614,12 +1580,7 @@ void cFEStateOptionsHUD::updateWidget()
         int i;
         for (i = 0; i < 3; i++) {
             name.s[0] = '1' + i;
-#if RETAIL_VTABLES
-            sVEntry<cUIThing*(void*, int)>* vt = *(sVEntry<cUIThing*(void*, int)>**)((char*)menu + 8);
-            cUIThing* item = vt[14].fn(vthis(menu, vt[14]), GetHashValue32(name.s));
-#else
             cUIThing* item = menu->getObjectByHashName(GetHashValue32(name.s));
-#endif /* RETAIL_VTABLES */
             if (((char*)item) != 0) {
                 item->mMiscData = i;
                 if (i == optMode_C478(cBEOptionInterface_mOption_C478)) {
@@ -2286,19 +2247,9 @@ void cFEStateOptionsSaveLoad::onWidgetEvent(cUIThing* widget, unsigned int event
         if (widgetId == 3) {
             mSaveLoadCurrentCtrl = mCurrentCtrl;
             cFELocale* mgr = SSXApp->FELocale;
-#if RETAIL_VTABLES
-            sVEntry<unsigned short*(void*, int)>* vt = (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, mgr);
-            unsigned short* text = vt[4].fn(vthis(mgr, vt[4]), GetHashValue32("kT_HELPCreateNewFilePrompt"));
-#else
             unsigned short* text = mgr->getStringByHash(GetHashValue32("kT_HELPCreateNewFilePrompt"));
-#endif /* RETAIL_VTABLES */
             char* mem = (char*)operator new(3068, "cFEPopupConfirm", 0x100, 0);
-#if RETAIL_VTABLES
-            cFEPopupConfirm* confirmPopup = (cFEPopupConfirm*)cFEPopupConfirm_cFEPopupConfirm(
-                mem, mpEngine, ((char*)this), text, 0, 0, 0, 0, 0);
-#else
             cFEPopupConfirm* confirmPopup = new (mem) cFEPopupConfirm(mpEngine, this, text, 0, 0, 0, 0, 0);
-#endif /* RETAIL_VTABLES */
             confirmPopup->setDefaultButton(1);
             confirmPopup->miMiscData = 0;
             mpEngine->mStateStack.pushPopup(confirmPopup);
@@ -2380,13 +2331,7 @@ static inline cUIText* getObj_DD60(cUIState* self, char* name)
 static inline unsigned short* getString_DD60(char* name)
 {
     cFELocale* loc = SSXApp->FELocale;
-#if RETAIL_VTABLES
-    sVE_DD60* vt = (sVE_DD60*)VPTR_OF(cUILocaleInterface, loc);
-    void* thisp = vthis(loc, vt[4]);
-    return vt[4].fn(thisp, GetHashValue32(name));
-#else
     return loc->getStringByHash(GetHashValue32(name));
-#endif /* RETAIL_VTABLES */
 }
 
 /**
@@ -2731,28 +2676,6 @@ INCLUDE_ASM("fe/festateoptions", cFEStateOptionsDeviceSelect_displayStatus);
 #ifdef SKIP_ASM
 extern "C" void cMCOverlayManager_GetDeviceDisplayString(void* mgr, int dev, unsigned short* buf, int n);
 
-// Virtual calls on the manager's memory card (cMCOverlayManager::mpMemCard, a cMemCard), slot n: 14 GetTitleString,
-// 54 IsActionable, 55 IsFormatted, 66 IsFileSlotDisabled, 67 HasFileName. Written as real cMemCard calls, each one
-// moves an instruction in cFEStateOptionsDeviceSelect_displayStatus's loop setup, so its loop keeps these entry calls.
-#if RETAIL_VTABLES
-#define DEVS_18E510(mc, n, a, b) ((*(sVEntry<void(void*, int, unsigned short*)>**)(mc)->mpMemCard)[n].fn( \
-    vthis((mc)->mpMemCard, (*(sVEntry<void(void*, int, unsigned short*)>**)(mc)->mpMemCard)[n]), a, b))
-#define DEV0_18E510(mc, n) ((*(sVEntry<int(void*)>**)(mc)->mpMemCard)[n].fn( \
-    vthis((mc)->mpMemCard, (*(sVEntry<int(void*)>**)(mc)->mpMemCard)[n])))
-#define DEVI_18E510(mc, n, a) ((*(sVEntry<int(void*, int)>**)(mc)->mpMemCard)[n].fn( \
-    vthis((mc)->mpMemCard, (*(sVEntry<int(void*, int)>**)(mc)->mpMemCard)[n]), a))
-#else
-// The host names each slot's cMemCard method (DEV_<slot>_18E510).
-#define DEVS_18E510(mc, n, a, b) DEV_##n##_18E510(mc, a, b)
-#define DEV0_18E510(mc, n) DEV_##n##_18E510(mc)
-#define DEVI_18E510(mc, n, a) DEV_##n##_18E510(mc, a)
-#define DEV_14_18E510(mc, a, b) (mc)->mpMemCard->GetTitleString(a, b)
-#define DEV_54_18E510(mc, a) (mc)->mpMemCard->IsActionable(a)
-#define DEV_55_18E510(mc) (mc)->mpMemCard->IsFormatted()
-#define DEV_66_18E510(mc, a) (mc)->mpMemCard->IsFileSlotDisabled(a)
-#define DEV_67_18E510(mc, a) (mc)->mpMemCard->HasFileName(a)
-#endif /* RETAIL_VTABLES */
-
 
 /**
  * Refreshes the device select screen's memory-card panel: the device label, the slot entries and the device arrows.
@@ -2801,10 +2724,10 @@ void cFEStateOptionsDeviceSelect::displayStatus()
             char strObj[60];
             sprintf(strObj, str_pct_dmemory_card, i);
             pText = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32(strObj));
-            DEVS_18E510(pMC, 14, i - 1, text);
+            pMC->mpMemCard->GetTitleString(i - 1, text);
             pText->setUnicodeString(text);
-            if (DEVI_18E510(pMC, 67, i - 1) == 0 && DEVI_18E510(pMC, 66, i - 1) == 0
-                && DEV0_18E510(pMC, 55) != 0) {
+            if (pMC->mpMemCard->HasFileName(i - 1) == 0 && pMC->mpMemCard->IsFileSlotDisabled(i - 1) == 0
+                && pMC->mpMemCard->IsFormatted() != 0) {
                 if (mType == cFEMemCard::kTYPE_REPLAY) {
                     pText->setUseStaticColour(1);
                     pText->setStatic(1);
@@ -2816,8 +2739,8 @@ void cFEStateOptionsDeviceSelect::displayStatus()
                     pText->setUseStaticColour(1);
                     pText->setStatic(1);
                 }
-            } else if (DEVI_18E510(pMC, 54, pMC->mSelectedDevice) != 0) {
-                if (DEVI_18E510(pMC, 66, i - 1) != 0) {
+            } else if (pMC->mpMemCard->IsActionable(pMC->mSelectedDevice) != 0) {
+                if (pMC->mpMemCard->IsFileSlotDisabled(i - 1) != 0) {
                     pText->setStatic(1);
                     pText->setUseStaticColour(1);
                 } else {

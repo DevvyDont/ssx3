@@ -906,11 +906,7 @@ INCLUDE_ASM("main/all_in_one_main", cAppModule__cAppModule);
  * @param flags  g++ destructor flags; bit 0 set frees the object's memory
  */
 extern "C" void cAppModule__cAppModule(cAppModule* self, int flags) {
-#if RETAIL_VTABLES
-    VPTR_OF(cAppModule, self) = cAppModule_vtbl;
-#else
     self->cAppModule::~cAppModule();
-#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete((int*)self);
     }
@@ -942,11 +938,7 @@ INCLUDE_ASM("main/all_in_one_main", cDebugScreen__cDebugScreen);
  * @param flags  g++ destructor flags; bit 0 set frees the object's memory
  */
 extern "C" void cDebugScreen__cDebugScreen(cDebugScreen* self, int flags) {
-#if RETAIL_VTABLES
-    VPTR_OF(cDebugScreen, self) = cDebugScreen_vtbl;
-#else
     self->cDebugScreen::~cDebugScreen();
-#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete((int*)self);
     }
@@ -1100,11 +1092,7 @@ INCLUDE_ASM("main/all_in_one_main", cFECamera__cFECamera);
  * @param flags  g++ destructor flags; bit 0 set frees the object's memory
  */
 extern "C" void cFECamera__cFECamera(cFECamera* self, int flags) {
-#if RETAIL_VTABLES
-    VPTR_AT(self, SIMPLECAMERA_VPTR) = cSimpleCamera_vtbl;
-#else
     self->cFECamera::~cFECamera();
-#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete((int*)self);
     }
@@ -1272,11 +1260,7 @@ INCLUDE_ASM("main/all_in_one_main", cUILocaleInterface__cUILocaleInterface);
  * @param flags  g++ destructor flags; bit 0 set frees the object's memory
  */
 extern "C" void cUILocaleInterface__cUILocaleInterface(cUILocaleInterface* self, int flags) {
-#if RETAIL_VTABLES
-    VPTR_OF(cUILocaleInterface, self) = cUILocaleInterface_vtbl;
-#else
     self->cUILocaleInterface::~cUILocaleInterface();
-#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete((int*)self);
     }
@@ -1525,12 +1509,7 @@ extern "C" void cBackgroundMan__cBackgroundMan_CD00(void *, int) __asm__("_$_14c
  * @param flags  g++ destructor flags; bit 0 set frees the object's memory
  */
 extern "C" void cDebugMenuScreen__cDebugMenuScreen(cDebugMenuScreen* self, int flags) {
-#if RETAIL_VTABLES
-    cBackgroundMan__cBackgroundMan_CD00(&self->BackgroundMan, 2);
-    VPTR_OF(cDebugScreen, self) = cDebugScreen_vtbl;
-#else
     self->cDebugMenuScreen::~cDebugMenuScreen();
-#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete((int *)self);
     }
@@ -2213,13 +2192,7 @@ extern "C" void cUIState_cUIState_D6A8(void*, int) __asm__("cUIState_cUIState");
  * @return @p self
  */
 extern "C" void* cFEState_cFEState(cFEState* self) {
-#if RETAIL_VTABLES
-    cUIState_cUIState_D6A8(self, 0);
-    VPTR_OF(cListNode, self) = cFEState_vtbl;
-    return ((void*)self);
-#else
     return new (self) cFEState;
-#endif /* RETAIL_VTABLES */
 }
 #endif
 
@@ -2238,13 +2211,7 @@ extern "C" void cUIState_cUIState_D6E0(void*) __asm__("cUIState_cUIState");
  * @return @p self
  */
 extern "C" void* cFEState_cFEState1(cFEState* self, cUIEngine* engine) {
-#if RETAIL_VTABLES
-    cUIState_cUIState_D6E0(self);
-    VPTR_OF(cListNode, self) = cFEState_vtbl;
-    return ((void*)self);
-#else
     return new (self) cFEState(engine);
-#endif /* RETAIL_VTABLES */
 }
 #endif
 
@@ -2264,13 +2231,7 @@ extern "C" void cUIState_cUIState1_D718(void*) __asm__("cUIState_cUIState1");
  * @return @p self
  */
 extern "C" void* cFEState_cFEState2(cFEState* self, cUIEngine* engine, cUIState* parent) {
-#if RETAIL_VTABLES
-    cUIState_cUIState1_D718(self);
-    VPTR_OF(cListNode, self) = cFEState_vtbl;
-    return ((void*)self);
-#else
     return new (self) cFEState(engine, parent);
-#endif /* RETAIL_VTABLES */
 }
 #endif
 

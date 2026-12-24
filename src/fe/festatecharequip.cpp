@@ -24,32 +24,6 @@ public:
     cFEObjK1956F8_1(int a) __asm__("cFXLoader_cFXLoader");
 };
 
-#if RETAIL_VTABLES
-/**
- * Constructs the front end: its camera, rider manager, asynchronous files, UI engine and effects loader.
- *
- * Runs the base constructor cFadeScreen_cFadeScreen, stores the vtable cFE_vtbl, builds the camera at +0x10 (vtable
- * at +0xA0) and sets it up with cSimpleCamera_init (pi/4, 5, 5000), the rider manager at +0xB0 (On Tour
- * mRiderManager) and the object at +0x1A70, and allocates the UI engine ("UIEngine", +0xC) and an effects
- * loader ("FXLoader FE", +0xB5AA0). A C function: as cFE::cFE(), g++ would build the rider manager (a member with a
- * constructor) before the camera.
- *
- * @return @p self
- */
-extern "C" void* cFE_cFE(cFE* self)
-{
-    cFadeScreen_cFadeScreen(self);
-    VPTR_OF(cAppModule, self) = cFE_vtbl;
-    cSimpleCamera_cSimpleCamera(&self->mCamera);
-    VPTR_AT(&self->mCamera, SIMPLECAMERA_VPTR) = cFECamera_vtbl;
-    __15cFERiderManager(&self->mRiderManager);
-    __18cFEBoltFileManager(self->mBoltFileManager);
-    self->mpUI = new ("UIEngine", 0, 0) cUIEngine;
-    self->mCamera.init(0.7853982f, 5.0f, 5000.0f, 0);
-    self->mFXLoader = (cFXLoader*)(new ("FXLoader FE", 0, 0) cFEObjK1956F8_1(1));
-    return ((void*)self);
-}
-#else
 /**
  * Constructs the front end: its camera, rider manager, asynchronous files, UI engine and effects loader.
  *
@@ -64,7 +38,6 @@ cFE::cFE()
     mCamera.init(0.7853982f, 5.0f, 5000.0f, 0);
     mFXLoader = (cFXLoader*)(new ("FXLoader FE", 0, 0) cFEObjK1956F8_1(1));
 }
-#endif /* RETAIL_VTABLES */
 #endif
 
 //100%

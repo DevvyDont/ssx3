@@ -1416,12 +1416,7 @@ extern "C" int func_4888(cWorldIntersectType* intersectType, tInstanceRecord* no
 {
     if (node->m_pActiveNode != 0) {
         if (node->m_pActiveNode->hasIntersect()) {
-#if RETAIL_VTABLES
-            sWsVtSlot* vt2 = ((sWsVtSlot*)VPTR_OF(cObjNode, node->m_pActiveNode));
-            return ((Query_4888)vt2[39].fn)(vthis(node->m_pActiveNode, vt2[39]), intersectType, buf, cap, mode);
-#else
             return node->m_pActiveNode->intersect(*intersectType, buf, cap, mode);
-#endif /* RETAIL_VTABLES */
         }
     }
     int type = ((sWsInstDef_4888*)node->m_pCollideRecord)->type;
@@ -1435,19 +1430,9 @@ extern "C" int func_4888(cWorldIntersectType* intersectType, tInstanceRecord* no
     if (obj != 0) {
         if (obj->hasAnimMats()) {
             useLocal = 0;
-#if RETAIL_VTABLES
-            sWsVtSlot* vt2 = ((sWsVtSlot*)VPTR_OF(cObjNode, obj));
-            boneMats = ((GetMat_4888)vt2[28].fn)(vthis(obj, vt2[28]), node);
-#else
             boneMats = obj->getInstAnimMats(node);
-#endif /* RETAIL_VTABLES */
         } else {
-#if RETAIL_VTABLES
-            sWsVtSlot* vt2 = ((sWsVtSlot*)VPTR_OF(cObjNode, obj));
-            pMat = ((GetMat_4888)vt2[25].fn)(vthis(obj, vt2[25]), node);
-#else
             pMat = obj->getRootTransform1(node);
-#endif /* RETAIL_VTABLES */
         }
     }
     tModelRecord* tbl = node->m_Model;
@@ -1539,11 +1524,7 @@ extern "C" int func_4888(cWorldIntersectType* intersectType, tInstanceRecord* no
         InvertOrtho_4888(inv);
         int inum = 0;
         bxSphereTree* tri = 0;
-#if RETAIL_VTABLES
-        ((SetXf_4888)((sWsVtSlot*)VPTR_AT(intersectType, 80))[1].fn)(vthis(intersectType, ((sWsVtSlot*)VPTR_AT(intersectType, 80))[1]), 1.0f / node->m_fScale, &inv);
-#else
         intersectType->Transform(inv, 1.0f / node->m_fScale);
-#endif /* RETAIL_VTABLES */
         if (type == CR_Box) {
 #if RETAIL_VTABLES
             inum = ((Tris_4888)((sWsVtSlot*)VPTR_AT(intersectType, 80))[7].fn)(vthis(intersectType, ((sWsVtSlot*)VPTR_AT(intersectType, 80))[7]), ((char*)bone->m_Mesh), (char*)&bone->m_Mesh->m_fvMax, ii, 64);
@@ -1561,11 +1542,7 @@ extern "C" int func_4888(cWorldIntersectType* intersectType, tInstanceRecord* no
                 if (type == CR_SphereTree) {
                     tri = (bxSphereTree*)((tSphTreeList*)cWorld_getPolyModelInfo_4888(cWorld_m_pTheWorld,
                             node))->getMeshTree(k);
-#if RETAIL_VTABLES
-                    inum = ((Mesh_4888)((sWsVtSlot*)VPTR_AT(intersectType, 80))[6].fn)(vthis(intersectType, ((sWsVtSlot*)VPTR_AT(intersectType, 80))[6]), tri, ii, 64);
-#else
                     inum = intersectType->IsSphTreeInt(tri, ii, 64);
-#endif /* RETAIL_VTABLES */
                 } else {
                     inum = cWorldIntersectType_IsMeshInt_cap(intersectType, tPolyModelList_getMeshPolyModel_4888(cWorld_getSphereTreeInfo_4888(cWorld_m_pTheWorld, node), k),
                                              bone->m_Mesh->m_iFlags & 1, ii, 64);
@@ -1573,11 +1550,7 @@ extern "C" int func_4888(cWorldIntersectType* intersectType, tInstanceRecord* no
             }
             k++;
         }
-#if RETAIL_VTABLES
-        ((Reset_4888)((sWsVtSlot*)VPTR_AT(intersectType, 80))[2].fn)(vthis(intersectType, ((sWsVtSlot*)VPTR_AT(intersectType, 80))[2]));
-#else
         intersectType->UnTransform();
-#endif /* RETAIL_VTABLES */
         for (int j = 0; j < inum; j++) {
 #ifdef HOST
             if (n >= cap) {             // the hit-array guard: retail writes past the caller's array (worldinttypes.h)
@@ -4950,12 +4923,7 @@ bool cAnimObjectNode::updateNode()
     if (!AnimComplete) {
         return true;
     }
-#if RETAIL_VTABLES
-    sVEntry<void(void*, int)>* vt = (sVEntry<void(void*, int)>*)VPTR_AT(this, ANIMOBJECTNODE_VPTR);
-    vt[34].fn(vthis(obj, vt[34]), 1);
-#else
     obj->expire(true);
-#endif /* RETAIL_VTABLES */
     return false;
 }
 #endif

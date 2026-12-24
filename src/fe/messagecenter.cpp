@@ -24,11 +24,7 @@
 #include "fe/festatecharequip.h"
 #include "libc.h"
 #include "sound/audiointerface.h"
-#if !RETAIL_VTABLES
-// Host build: the classes constructed and the game's tagged operator new (cMemMan_alloc) for the new-expressions
-// below; the PS2 build calls the constructors by their C names.
 #include "fe/festateaudiooptions.h"
-#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("fe/messagecenter", cFEStateRequestLine_onWidgetCreate);
@@ -80,12 +76,7 @@ void cFEStateRequestLine::onWidgetCreate(cUIThing* w)
         show_6F98(w, 0);
     } else if (hash == GetHashValue32("song list")) {
         cFELocale* db = SSXApp->FELocale;
-#if RETAIL_VTABLES
-        sVEntry<unsigned short*(void*, int)>* vt = (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, db);
-        unsigned short* fmt = vt[4].fn(vthis(db, vt[4]), GetHashValue32("kT_OVRCMNSongsInList"));
-#else
         unsigned short* fmt = db->getStringByHash(GetHashValue32("kT_OVRCMNSongsInList"));
-#endif /* RETAIL_VTABLES */
         int len = USTR_length(fmt) + 5;
         unsigned short* buf = (unsigned short*)operator_new(len * 2, "cFEStateRequestLine", 0x100, 0);
         sprintf1(buf, fmt, countBits_6F98(mPlaylist));
@@ -264,13 +255,8 @@ void cFEStateRequestLine::onWidgetEvent(cUIThing* item, unsigned int msg)
         if ((int)SSXApp->Game != 0) {
             self->mpEngine->mStateStack.pop(1);
         } else {
-#if RETAIL_VTABLES
-            void* nextState = cFEStateAudioOptions_cFEStateAudioOptions(
-                cMemMan_alloc(0x80, "cFEStateAudioOptions", 0, 0), self->mpEngine, self->mUserNum, self->mInStore);
-#else
             void* nextState = new ("cFEStateAudioOptions", 0, 0)
                 cFEStateAudioOptions(self->mpEngine, self->mUserNum, self->mInStore);
-#endif /* RETAIL_VTABLES */
             if (nextState != 0) {
                 self->mpEngine->mStateStack.push((cUIState*)nextState);
             }
@@ -590,12 +576,7 @@ void cFEStateRequestLine::updateCurrentlyPlaying()
         if ((int)strlen(name) != 0) {
             self->mpCurSongTitle->setVisible(1);
             cFELocale* db = SSXApp->FELocale;
-#if RETAIL_VTABLES
-            sVEntry<unsigned short*(void*, int)>* vt = (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, db);
-            unsigned short* fmt = vt[4].fn(vthis(db, vt[4]), GetHashValue32("kT_16NowPlaying"));
-#else
             unsigned short* fmt = db->getStringByHash(GetHashValue32("kT_16NowPlaying"));
-#endif /* RETAIL_VTABLES */
             int len = USTR_length(fmt) + (int)strlen(name) + 1;
             unsigned short* buf = (unsigned short*)operator_new(len * 2, "cFEStateRequestLine", 0x100, 0);
             // PORT: the format argument is a string pointer passed through an int parameter
@@ -610,12 +591,7 @@ void cFEStateRequestLine::updateCurrentlyPlaying()
         if ((int)strlen(artist) != 0) {
             self->mpCurSongArtist->setVisible(1);
             cFELocale* db = SSXApp->FELocale;
-#if RETAIL_VTABLES
-            sVEntry<unsigned short*(void*, int)>* vt = (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, db);
-            unsigned short* fmt = vt[4].fn(vthis(db, vt[4]), GetHashValue32("kT_16Artist"));
-#else
             unsigned short* fmt = db->getStringByHash(GetHashValue32("kT_16Artist"));
-#endif /* RETAIL_VTABLES */
             int len = USTR_length(fmt) + (int)strlen(artist) + 1;
             unsigned short* buf = (unsigned short*)operator_new(len * 2, "cFEStateRequestLine", 0x100, 0);
             // PORT: the format argument is a string pointer passed through an int parameter
@@ -647,12 +623,7 @@ void cFEStateRequestLine::updatePlayListCounter()
 {
     cFEStateRequestLine* self = this;
     cFELocale* db = SSXApp->FELocale;
-#if RETAIL_VTABLES
-    sVEntry<unsigned short*(void*, int)>* vt = (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, db);
-    unsigned short* fmt = vt[4].fn(vthis(db, vt[4]), GetHashValue32("kT_OVRCMNSongsInList"));
-#else
     unsigned short* fmt = db->getStringByHash(GetHashValue32("kT_OVRCMNSongsInList"));
-#endif /* RETAIL_VTABLES */
     unsigned short* buf = (unsigned short*)operator_new((USTR_length(fmt) + 5) * 2,
                                                             "disconnected_from_serverErrorString", 0x100, 0);
     int n = 0;
@@ -864,12 +835,7 @@ void cFEStateRequestLine::updateHilightedSongInfo(int idx)
     cFEStateRequestLine* self = this;
     if (self->mpArtist != 0) {
         cFELocale* db = SSXApp->FELocale;
-#if RETAIL_VTABLES
-        sVEntry<unsigned short*(void*, int)>* vt = (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, db);
-        unsigned short* fmt = vt[4].fn(vthis(db, vt[4]), GetHashValue32("kT_OVRCMNSongBy"));
-#else
         unsigned short* fmt = db->getStringByHash(GetHashValue32("kT_OVRCMNSongBy"));
-#endif /* RETAIL_VTABLES */
         char* name = (char*)self->getSongArtist(idx);
         int len = USTR_length(fmt) + (int)strlen(name) + 1;
         unsigned short* buf = (unsigned short*)operator_new(len * 2, "disconnected_from_serverErrorString", 0x100,
@@ -958,12 +924,7 @@ extern "C" void cBuyPopupInfo_initBuySongByCredit(cBuyPopupInfo* self, void* son
  */
 void cFEStateRequestLine::showBuyPopup(int idx)
 {
-#if RETAIL_VTABLES
-    cUIStateBuyPopup* popup = (cUIStateBuyPopup*)cUIStateBuyPopup_cUIStateBuyPopup(
-        cMemMan_alloc(0x70, "cUIStateBuyPopup", 0, 0), mpEngine, this, mUserNum);
-#else
     cUIStateBuyPopup* popup = new ("cUIStateBuyPopup", 0, 0) cUIStateBuyPopup(mpEngine, this, mUserNum);
-#endif /* RETAIL_VTABLES */
     int n = 0;
     for (int i = 0; i < kMaxSongs; i++) {
         n += (int)((SONG_STORE(mOwnedSong) >> i) & 1);

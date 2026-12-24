@@ -744,14 +744,7 @@ cUIThing* cUIScreen::createObjectByStruct(tUIBaseObject* rec)
         return created;
     }
     case tUIBaseObject::kUIObj_Group: {
-#if RETAIL_VTABLES
-        cUIGroup* created = (cUIGroup*)alloc_D078(sizeof(cUIGroup), "cUIGroup");
-        cUIThing_cUIThing(created, this, 0);
-        VPTR_OF(cListNode, created) = cUIGroup_vtbl_view;
-        cList_cList(&created->mList);
-#else
         cUIGroup* created = new ("cUIGroup", 0x20000000, 0) cUIGroup(this, 0);
-#endif /* RETAIL_VTABLES */
         tUIGroup* data = (tUIGroup*)rec;
         tUIPlaceWidget* pPBW = data->mWidgets;
         for (unsigned int i = 0; i < data->mNumWidgets; i++, pPBW++) {
@@ -952,11 +945,7 @@ cUIThing* cUIScreen::createObjectByStruct(tUIBaseObject* rec)
         return created;
     }
     case tUIBaseObject::kUIObj_Text: {
-#if RETAIL_VTABLES
-        cUIText* created = (cUIText*)cUIText_cUIText(alloc_D078(sizeof(cUIText), "UIText"), this, 0);
-#else
         cUIText* created = new ("UIText", 0x20000000, 0) cUIText(this, 0);
-#endif /* RETAIL_VTABLES */
         created->setUIData(rec);
         return created;
     }

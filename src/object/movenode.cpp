@@ -36,11 +36,8 @@
 #include "ealib/mem.h"
 #include "util/objectinterface.h"
 #include "visualfx/avalanche.h"
-#if !RETAIL_VTABLES
-// The host builds the spline and boost modifiers with new-expressions (cMoveNode::addSpline1, addBoost).
 #include "object/splinemodifier.h"
 #include "object/boostmodifier.h"
-#endif
 
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align).
 
@@ -323,14 +320,7 @@ void cMoveNode::onCollide(const tCollideInfo* tc, const tIntersectInfo* ti, cBei
         cTransformModifier* obj = modBlock->RootTransform;
         if (obj != 0) {
             obj->collide(tc, ti);
-#if RETAIL_VTABLES
-            // runCollide (slot 9) by hand: the virtual call keeps the slot's address instead of the vtable's
-            cTransformModifier* transform = ModifierBlock->RootTransform;
-            sVEntry<int(void*, int)>* vt = (sVEntry<int(void*, int)>*)VPTR_OF(cTransformModifier, transform);
-            if (vt[9].fn(vthis(transform, vt[9]), cObjectInterface_getAIIndex(pBeing)) == 0) {
-#else
             if (!ModifierBlock->RootTransform->runCollide(cObjectInterface_getAIIndex(pBeing))) {
-#endif /* RETAIL_VTABLES */
                 return;
             }
         }
@@ -403,12 +393,7 @@ extern "C" void* cPositionModifier_cPositionModifier(cPositionModifier* self, co
  */
 void cMoveNode::addPosition(const t4Vector& pos)
 {
-#if RETAIL_VTABLES
-    addTransformModifier((cTransformModifier*)cPositionModifier_cPositionModifier(
-        (cPositionModifier*)cMemMan_alloc(144, "PositionModifier", 0x20000000, 0), &pos));
-#else
     addTransformModifier(new ("PositionModifier", 0x20000000, 0) cPositionModifier(&pos));
-#endif /* RETAIL_VTABLES */
 }
 #endif
 
@@ -427,12 +412,7 @@ extern "C" void* cPositionModifier_cPositionModifier1(cPositionModifier* mem, t4
  */
 void cMoveNode::addPosition1(const t4Matrix& desc)
 {
-#if RETAIL_VTABLES
-    addTransformModifier((cTransformModifier*)cPositionModifier_cPositionModifier1(
-        (cPositionModifier*)cMemMan_alloc(144, "PositionModifier", 0x20000000, 0), (t4Matrix*)&desc));
-#else
     addTransformModifier(new ("PositionModifier", 0x20000000, 0) cPositionModifier(&desc));
-#endif /* RETAIL_VTABLES */
 }
 #endif
 
@@ -452,13 +432,7 @@ extern "C" void* cParentModifier_cParentModifier1(cParentModifier* self, tInstan
  */
 void cMoveNode::addParent(tInstanceRecord* parentinst, int mesh, const t4Vector& pos)
 {
-#if RETAIL_VTABLES
-    void* mem = cMemMan_alloc(176, "ParentModifier", 0x20000000, 0);
-    addTransformModifier((cTransformModifier*)cParentModifier_cParentModifier1((cParentModifier*)mem, parentinst, mesh,
-                                                                                &pos));
-#else
     addTransformModifier(new ("ParentModifier", 0x20000000, 0) cParentModifier(parentinst, mesh, &pos));
-#endif /* RETAIL_VTABLES */
 }
 #endif
 
@@ -478,13 +452,7 @@ extern "C" void* cMagnetModifier_cMagnetModifier(cMagnetModifier* self, tInstanc
  */
 void cMoveNode::addMagnet(const t4Matrix& mat, float radius, float magnetSpeed)
 {
-#if RETAIL_VTABLES
-    addTransformModifier((cTransformModifier*)cMagnetModifier_cMagnetModifier((cMagnetModifier*)cMemMan_alloc(176,
-            "MagnetModifier", 0x20000000, 0),
-                                      Instance, &mat, radius, magnetSpeed));
-#else
     addTransformModifier(new ("MagnetModifier", 0x20000000, 0) cMagnetModifier(Instance, &mat, radius, magnetSpeed));
-#endif /* RETAIL_VTABLES */
 }
 #endif
 
@@ -503,12 +471,7 @@ extern "C" void* cAvaSplineModifier_cAvaSplineModifier(cAvaSplineModifier* self,
 void cMoveNode::addAvaSpline()
 {
     if (cAvalanche::m_badCookie == 0) {
-#if RETAIL_VTABLES
-        addTransformModifier((cTransformModifier*)cAvaSplineModifier_cAvaSplineModifier(
-            (cAvaSplineModifier*)cMemMan_alloc(144, "AvaSplineModifier", 0x20000000, 0), Instance));
-#else
         addTransformModifier(new ("AvaSplineModifier", 0x20000000, 0) cAvaSplineModifier(Instance));
-#endif /* RETAIL_VTABLES */
     }
 }
 #endif
@@ -528,12 +491,7 @@ extern "C" void* cSplineModifier_cSplineModifier1(void* mem, void* desc);
  */
 void cMoveNode::addSpline1(tAddSplineData* desc)
 {
-#if RETAIL_VTABLES
-    addTransformModifier((cTransformModifier*)cSplineModifier_cSplineModifier1(cMemMan_alloc(0xF0, "SplineModifier",
-            0x20000000, 0), desc));
-#else
     addTransformModifier(new ("SplineModifier", 0x20000000, 0) cSplineModifier(desc));
-#endif /* RETAIL_VTABLES */
 }
 #endif
 
@@ -549,13 +507,7 @@ extern "C" void* cMultiSplineModifier_cMultiSplineModifier(void* mem, const void
  */
 void cMoveNode::addSpline(const tAddMultiSplineData& desc)
 {
-#if RETAIL_VTABLES
-    addTransformModifier((cTransformModifier*)cMultiSplineModifier_cMultiSplineModifier(cMemMan_alloc(88,
-            "MultiSplineModifier", 0x20000000, 0), &desc,
-                                      Instance));
-#else
     addTransformModifier(new ("MultiSplineModifier", 0x20000000, 0) cMultiSplineModifier(&desc, Instance));
-#endif /* RETAIL_VTABLES */
 }
 #endif
 
@@ -601,12 +553,7 @@ extern "C" void* cBoostModifier_cBoostModifier(void* mem, void* desc, void* owne
  */
 void cMoveNode::addBoost(tAddBoostData* desc)
 {
-#if RETAIL_VTABLES
-    addPhysicsModifier((cPhysicsModifier*)cBoostModifier_cBoostModifier(cMemMan_alloc(80, "BoostModifier",
-            0x20000000, 0), desc, Instance));
-#else
     addPhysicsModifier(new ("BoostModifier", 0x20000000, 0) cBoostModifier(desc, Instance));
-#endif /* RETAIL_VTABLES */
 }
 #endif
 
@@ -622,13 +569,7 @@ extern "C" void* cParticleModifier_cParticleModifier(void* mem, void* desc, void
  */
 void cMoveNode::addParticle(tParticleData* desc)
 {
-#if RETAIL_VTABLES
-    addEffectModifier(cParticleModifier_cParticleModifier(cMemMan_alloc(0x1F0, "ParticleModifier", 0x20000000, 0),
-            desc,
-                                                    Instance));
-#else
     addEffectModifier(new ("ParticleModifier", 0x20000000, 0) cParticleModifier(desc, Instance));
-#endif /* RETAIL_VTABLES */
 }
 #endif
 
@@ -1065,13 +1006,7 @@ void cMoveNode::render()
     if (hasBox) {
         const tBoundBox* boundBox = getBoundBox();
         PC_HOOK(jam_pickup_box, this, &boundBox);   // PC: a Jam pickup in flight: culled at its flight's place
-#if RETAIL_VTABLES
-        sMnGfxVt_6298* vt = (sMnGfxVt_6298*)VPTR_OF(cGraphicsMan, gfx);
-        char* thisp = (char*)gfx + vt[93].delta;
-        res = ((MnCullFn_6298)vt[93].fn)(thisp, &boundBox->MinPoint, &boundBox->MaxPoint, gfx->GetNetMatrix());
-#else
         res = gfx->ClipBoundBox(boundBox->MinPoint, boundBox->MaxPoint, gfx->GetNetMatrix());
-#endif /* RETAIL_VTABLES */
     } else {
 #if RETAIL_VTABLES
         sMnGfxVt_6298* vt = (sMnGfxVt_6298*)VPTR_OF(cGraphicsMan, gfx);

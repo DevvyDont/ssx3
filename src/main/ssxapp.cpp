@@ -38,9 +38,7 @@
 #include "animation/animdatabase.h"
 #include "animation/gameanimmap.h"
 #include "main/streampause.h"
-#if !RETAIL_VTABLES
 #include "camera/camera.h"      // cSimpleCamera: the host layout check of sCam_22B008
-#endif /* RETAIL_VTABLES */
 #include "main/loadscreens.h"
 #include "object/skybox.h"
 #include "render/font.h"
@@ -240,11 +238,7 @@ void cSSXApp::init(int argc, char** argv)
 #endif /* RETAIL_VTABLES */
     GrMan->UploadTextures();
     LoadIndicator = new ("LoadIndicator", 0, 0) cLoadIndicatorNew;
-#if RETAIL_VTABLES
-    setNextModule(cPreStartScreen_cPreStartScreen(cMemMan_alloc(0xC, "PreStartScreen", 0x100, 0)));
-#else
     setNextModule(new ("PreStartScreen", 0x100, 0) cPreStartScreen);
-#endif /* RETAIL_VTABLES */
     GameModeMan = (cGameModeMan*)cGameModeMan::getGM();
     cFEAsyncManager* feAsyncManager = new ("FEAsyncManager", 0, 0) cFEAsyncManager;
     mFEAsyncManager = feAsyncManager;
@@ -784,19 +778,11 @@ void cSSXApp::startFELoad()
     }
 #endif /* HOST */
     if (UseRealFE != 0) {
-#if RETAIL_VTABLES
-        cRealFE* frontEnd = cRealFE_cRealFE(cMemMan_alloc(0xB5AE0, "FEModule", 0, 0));
-#else
         cRealFE* frontEnd = new ("FEModule", 0, 0) cRealFE;
-#endif /* RETAIL_VTABLES */
         RealFE = frontEnd;
         setNextModule(frontEnd);
     } else {
-#if RETAIL_VTABLES
-        cDebugFE* frontEnd = cDebugFE_cDebugFE(cMemMan_alloc(568, "FEModule", 0, 0));
-#else
         cDebugFE* frontEnd = new ("FEModule", 0, 0) cDebugFE;
-#endif /* RETAIL_VTABLES */
         DebugFE = frontEnd;
         setNextModule(frontEnd);
     }
@@ -850,12 +836,7 @@ void cSSXApp::initload()
         FILESYS_addbigsync(cSSXApp::textureBigFileTable[i], 0, 100, &mTextureBigFile[i]);
     }
     FILESYS_addbigsync(cSSXApp::rewardsBigFileName, 0, 100, &mRewardsBigFile);
-#if RETAIL_VTABLES
-    cSSXScriptEngine* sm = (cSSXScriptEngine*)cSSXScriptEngine_cSSXScriptEngine(
-            cMemMan_alloc(2640, "ScriptEngine", 0, 0));
-#else
     cSSXScriptEngine* sm = new ("ScriptEngine", 0, 0) cSSXScriptEngine;
-#endif /* RETAIL_VTABLES */
     ScriptEngine = sm;
     sm->InitOnce();
     InputMaps[0] = loadInputMap("data/config/input.map");
@@ -920,22 +901,11 @@ static inline int optLanguage_228A78(sOptions_228A78 o)
 void cSSXApp::initLocale()
 {
     if (FELocale == 0) {
-#if RETAIL_VTABLES
-        FELocale = (cFELocale*)cFELocale_cFELocale(cMemMan_alloc(0xC0, "FELocale", 0, 0));
-#else
         FELocale = new ("FELocale", 0, 0) cFELocale;
-#endif /* RETAIL_VTABLES */
     }
     cBE::getBE()->getInterface(4);
     cFELocale* loc = FELocale;
-#if RETAIL_VTABLES
-    sVEntry<void(void*, int)>* vt = (sVEntry<void(void*, int)>*)VPTR_OF(cUILocaleInterface, loc);
-    void* thisp = vthis(loc, vt[3]); // slot 3: setLanguage
-    void (**pfn)(void*, int) = &vt[3].fn;
-    (*pfn)(thisp, optLanguage_228A78(cBEOptionInterface_mOption_228A78));
-#else
     loc->setLanguage(optLanguage_228A78(cBEOptionInterface_mOption_228A78));
-#endif /* RETAIL_VTABLES */
     FELocale->loadCommon();
 }
 #endif
@@ -995,14 +965,7 @@ void cSSXApp::activateBEOptions()
         break;
     }
     cPS2GraphicsMan* ps2GraphicsMan = cGraphicsMan_TheGraphicsMan;
-#if RETAIL_VTABLES
-    sVEntry<void(void*, int, int)>* vt = (sVEntry<void(void*, int, int)>*)VPTR_OF(cGraphicsMan, ps2GraphicsMan);
-    void* thisp = vthis(ps2GraphicsMan, vt[12]); // slot 12: SetScreenOffset
-    void (**pfn)(void*, int, int) = &vt[12].fn;
-    (*pfn)(thisp, GetOptions_228C08().iHzDelta, GetOptions_228C08().iVtDelta);
-#else
     ps2GraphicsMan->SetScreenOffset(GetOptions_228C08().iHzDelta, GetOptions_228C08().iVtDelta);
-#endif /* RETAIL_VTABLES */
 }
 #endif
 
@@ -3181,20 +3144,9 @@ bool cGame::render()
     }
     GrMan->RenderFullScreenEffects(-1);
     {
-        // cStreamPause::StreamFocusRender written out: g++ keeps the slot's address across the argument's calls,
-        // retail keeps the address of its function word.
-#if RETAIL_VTABLES
-        sVEntry<bool(void*, bool)>* vt = (sVEntry<bool(void*, bool)>*)VPTR_OF(cStreamPause, StreamPause);
-        char* thisp = (char*)StreamPause + vt[2].delta;
-        bool (**pfn)(void*, bool) = &vt[2].fn;
-        if (!(*pfn)(thisp, IsReady_22B008(this))) {
-            return true;
-        }
-#else
         if (!StreamPause->StreamFocusRender(IsReady_22B008(this))) {
             return true;
         }
-#endif /* RETAIL_VTABLES */
     }
     if (drawFade()) {
         return true;
@@ -3301,14 +3253,7 @@ bool cGame::render()
         PC_HOOK(view_sections_end, this, i); // PC: the sections view_sections hid, back (pc/net/freeride.cpp)
     }
     {
-#if RETAIL_VTABLES
-        sVEView_22B008* vt = (sVEView_22B008*)VPTR_OF(cGraphicsMan, GrMan);
-        char* thisp = (char*)GrMan + vt[23].delta;
-        void (**pfn)(void*, float, float, float, float, int) = &vt[23].fn;
-        (*pfn)(thisp, 0.0f, 0.0f, (float)GrMan->GetScreenWidth(), (float)GrMan->GetScreenHeight(), 1);
-#else
         GrMan->SetViewportWindow(0.0f, 0.0f, (float)GrMan->GetScreenWidth(), (float)GrMan->GetScreenHeight(), 1);
-#endif /* RETAIL_VTABLES */
     }
     GrMan->SetViewportOrthographic(0.0f, 0.0f, 640.0f, 480.0f, 0.0f, 1.0f, 0, 0);
     GrMan->SetView1(t4mat_Identity);

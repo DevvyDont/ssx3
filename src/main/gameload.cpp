@@ -91,15 +91,11 @@
 #include "visualfx/aivisualeffectsman.h"
 #include "visualfx/fxloader.h"
 #include "visualfx/visualeffectsman.h"
-#if !RETAIL_VTABLES
-// Host build: the classes the factories construct by name (the PS2 build calls their constructors by
-// their C names).
 #include "fe/bxloadindicator.h"
 #include "fe/fesound.h"
 #include "visualfx/cutscenetransitionman.h"
 #include "visualfx/splashfx.h"
 #include "visualfx/transitionman.h"
-#endif /* !RETAIL_VTABLES */
 
 extern "C" void cGame_load(cGame* self);
 
@@ -201,40 +197,6 @@ extern int gReplayPadNum;
 extern void* cGameState_mpGame;
 extern char gBucketMan_gl __asm__("gBucketMan");
 extern char cIrradianceDataBase_TheDataBase[];
-extern char str_Nash[];
-extern char str_DebugFont_b[];
-extern char str_data_fonts_debugfnt_sfn_b[];
-extern char str_OcclusionMan[];
-extern char str_World[];
-extern char str_WorldLightMan[];
-extern char str_WScriptMan[];
-extern char str_CrowdMan2d[];
-extern char str_CrowdMan3d[];
-extern char str_MultiParticleMan[];
-extern char str_InstancesMan[];
-extern char str_LoadIndicator[];
-extern char str_BigFile[];
-extern char str_Replay[];
-extern char str_FXLoader[];
-extern char str_InputSync[];
-extern char str_AI[];
-extern char str_PlaybackMan[];
-extern char str_GameViewMan[];
-extern char str_MenuSys[];
-extern char str_data_fonts_menu_ssh_b[];
-extern char str_menu_b[];
-extern char str_cTransitionMan[];
-extern char str_cSplashManager[];
-extern char str_cCutSceneTransitionMan[];
-extern char str_cFlagManager[];
-extern char str_SnowFall[];
-extern char str_UIEngine_b[];
-extern char str_OVUIInput[];
-extern char str_OVUISound[];
-extern char str_cOVStateHUD1P[];
-extern char str_AIVisualEffectsMan[];
-extern char str_VisualEffectsMan[];
-extern char str_SSXStatsMan[];
 extern void* cFEInput_vtbl[];
 extern void* cAIVisualEffectsObjNode_vtbl[];
 extern void* cVisualEffectsObjNode_vtbl[];
@@ -322,26 +284,17 @@ extern "C" void cGame_load(cGame* self)
     cFELocale_loadOV(SSXApp->FELocale);
     {
         cPS2GraphicsMan* ps2GraphicsMan = GrMan;
-#if RETAIL_VTABLES
-        sVEntryVoidGL* vt = (sVEntryVoidGL*)VPTR_OF(cGraphicsMan, ps2GraphicsMan);
-        vt[44].fn(vthis(ps2GraphicsMan, vt[44]), 0);
-#else
         ps2GraphicsMan->InitTextures(0);
-#endif /* RETAIL_VTABLES */
     }
     self->IsStreamPaused = 0;
     self->m_bFlushStreamer = 0;
     cSSXScriptEngine_Load(ScriptEngine);
-    sGridGL* grid = new (cMemMan_alloc(168, str_Nash, 0, 0)) sGridGL;
+    sGridGL* grid = new (cMemMan_alloc(168, "Nash", 0, 0)) sGridGL;
     *pGrid = grid;
     grid->a4 = 0;
     grid->a0 = 0;
     cBE_getInterface_Fv(cBE_getBE(), 0);
-#if RETAIL_VTABLES
-    self->DebugFont = (cFont*)__5cFontPCci(operator new(132, str_DebugFont_b, 0, 0), str_data_fonts_debugfnt_sfn_b, 0);
-#else
-    self->DebugFont = new (str_DebugFont_b, 0, 0) cFont(str_data_fonts_debugfnt_sfn_b, 0);
-#endif /* RETAIL_VTABLES */
+    self->DebugFont = new ("DebugFont", 0, 0) cFont("data/fonts/debugfnt.sfn", 0);
     if (cGameComm_mGameComm != 0)
         cGameComm_syncGame(cGameComm_mGameComm);
     cBEBoltInterface_refreshVisibleBolts(cBE_getInterface_Fv(cBE_getBE(), 9));
@@ -349,98 +302,37 @@ extern "C" void cGame_load(cGame* self)
     cBucketMan_setsortflag(bm, 1);
     cCameraTriggerMan_init(((char*)&gCamTriggerMan));
     self->StreamPause = (cStreamPause*)cStreamPause_construct();
-#if RETAIL_VTABLES
-    self->OcclusionMan = (cOcclusionMan*)cOcclusionMan_cOcclusionMan(operator new(276, str_OcclusionMan, 0x20000000, 0));
-#else
-    self->OcclusionMan = new (str_OcclusionMan, 0x20000000, 0) cOcclusionMan;
-#endif /* RETAIL_VTABLES */
-#if RETAIL_VTABLES
-    self->World = (cWorld*)cWorld_cWorld(operator new(0x18, str_World, 0, 0));
-#else
-    self->World = new (str_World, 0, 0) cWorld;
-#endif /* RETAIL_VTABLES */
-#if RETAIL_VTABLES
-    self->WorldLightMan = (cWorldLightMan*)cWorldLightMan_cWorldLightMan(operator new(12960, str_WorldLightMan, 0x20000000, 0), (sGridGL*)self->BXNash);
-#else
-    self->WorldLightMan = new (str_WorldLightMan, 0x20000000, 0) cWorldLightMan(self->BXNash);
-#endif /* RETAIL_VTABLES */
-#if RETAIL_VTABLES
-    self->WScriptMan = (cWScriptMan*)cWScriptMan_cWScriptMan(operator new(1176, str_WScriptMan, 0x20000000, 0));
-#else
-    self->WScriptMan = new (str_WScriptMan, 0x20000000, 0) cWScriptMan;
-#endif /* RETAIL_VTABLES */
-#if RETAIL_VTABLES
-    self->CrowdMan2d = (cCrowdMan2d*)__11cCrowdMan2d(operator new(10016, str_CrowdMan2d, 0x20000000, 0));
-#else
-    self->CrowdMan2d = new (str_CrowdMan2d, 0x20000000, 0) cCrowdMan2d;
-#endif /* RETAIL_VTABLES */
-#if RETAIL_VTABLES
-    self->CrowdMan3d = (cCrowdMan3d*)__11cCrowdMan3d(operator new(2500, str_CrowdMan3d, 0x20000000, 0));
-#else
-    self->CrowdMan3d = new (str_CrowdMan3d, 0x20000000, 0) cCrowdMan3d;
-#endif /* RETAIL_VTABLES */
-#if RETAIL_VTABLES
-    self->MultiParticleMan = (cMultiParticleMan*)__17cMultiParticleMan(operator new(0x10, str_MultiParticleMan, 0x20000000, 0));
-#else
-    self->MultiParticleMan = new (str_MultiParticleMan, 0x20000000, 0) cMultiParticleMan;
-#endif /* RETAIL_VTABLES */
-#if RETAIL_VTABLES
-    self->InstanceMan = (cInstanceMan*)__12cInstanceManii(operator new(0x10, str_InstancesMan, 0x20000000, 0), 0x80, 0x40);
-#else
-    self->InstanceMan = new (str_InstancesMan, 0x20000000, 0) cInstanceMan(0x80, 0x40);
-#endif /* RETAIL_VTABLES */
+    self->OcclusionMan = new ("OcclusionMan", 0x20000000, 0) cOcclusionMan;
+    self->World = new ("World", 0, 0) cWorld;
+    self->WorldLightMan = new ("WorldLightMan", 0x20000000, 0) cWorldLightMan(self->BXNash);
+    self->WScriptMan = new ("WScriptMan", 0x20000000, 0) cWScriptMan;
+    self->CrowdMan2d = new ("CrowdMan2d", 0x20000000, 0) cCrowdMan2d;
+    self->CrowdMan3d = new ("CrowdMan3d", 0x20000000, 0) cCrowdMan3d;
+    self->MultiParticleMan = new ("MultiParticleMan", 0x20000000, 0) cMultiParticleMan;
+    self->InstanceMan = new ("InstancesMan", 0x20000000, 0) cInstanceMan(0x80, 0x40);
     PC_HOOK(instance_pool, self); // PC: an imported track's spline copies get a bigger pool (pc/tracks/pools.cpp)
     cIrradianceDataBase_Load(cIrradianceDataBase_TheDataBase);
-#if RETAIL_VTABLES
-    self->LoadIndicator = (cBXLoadIndicator*)cBXLoadIndicator_cBXLoadIndicator(operator new(0x10, str_LoadIndicator, 0x20000000, 0));
-#else
-    self->LoadIndicator = new (str_LoadIndicator, 0x20000000, 0) cBXLoadIndicator;
-#endif /* RETAIL_VTABLES */
-#if RETAIL_VTABLES
-    self->mpTrackBigFile = (cBigFile*)cBigFile_cBigFile((cBigFile*)operator new(8, str_BigFile, 0, 0));
-#else
-    self->mpTrackBigFile = new (str_BigFile, 0, 0) cBigFile;
-#endif /* RETAIL_VTABLES */
+    self->LoadIndicator = new ("LoadIndicator", 0x20000000, 0) cBXLoadIndicator;
+    self->mpTrackBigFile = new ("BigFile", 0, 0) cBigFile;
     cGame_loadTrack(self);
-#if RETAIL_VTABLES
-    self->Replay = (cReplay*)__7cReplay(operator new(1672, str_Replay, 0, 0));
-#else
-    self->Replay = new (str_Replay, 0, 0) cReplay;
-#endif /* RETAIL_VTABLES */
-    self->FXLoader = (cFXLoader*)cFXLoader_cFXLoader(operator new(1, str_FXLoader, 0, 0), 0);
+    self->Replay = new ("Replay", 0, 0) cReplay;
+    self->FXLoader = (cFXLoader*)cFXLoader_cFXLoader(operator new(1, "FXLoader", 0, 0), 0);
     cBE_getInterface_Fv(SSXApp->BE, 7);
     if (cBENetworkInterface_networkOpt.bIsNetworkGame != 0) {
         float dt = SSXApp->TimerPeriod;
         int n = (int)((cBENetworkInterface_networkOpt.fLatency + (float)cGameComm_mGameComm->mNumSamples * dt) / dt) + 2;
-#if RETAIL_VTABLES
-        self->InputSync = (cInputSync*)__10cInputSyncii(operator new(68, str_InputSync, 0, 0), n, cGameComm_mGameComm->mNumSamples);
-#else
-        self->InputSync = new (str_InputSync, 0, 0) cInputSync(n, cGameComm_mGameComm->mNumSamples);
-#endif /* RETAIL_VTABLES */
+        self->InputSync = new ("InputSync", 0, 0) cInputSync(n, cGameComm_mGameComm->mNumSamples);
     } else {
         GMsrand(BXrand());
     }
     PC_HOOK(race_seed, self); // PC: a descriptor race's seeds (pc/net/race.cpp)
     {
-#if RETAIL_VTABLES
-        cAI* ai = (cAI*)cAI_cAI(operator new(208, str_AI, 0, 0));
-#else
-        cAI* ai = new (str_AI, 0, 0) cAI;
-#endif /* RETAIL_VTABLES */
+        cAI* ai = new ("AI", 0, 0) cAI;
         self->AI = (cAI*)ai;
-#if RETAIL_VTABLES
-        sVEntryVoidGL* vt = (sVEntryVoidGL*)VPTR_OF(cAI, ai);
-        vt[2].fn(vthis(ai, vt[2]));
-#else
         ai->init();
-#endif /* RETAIL_VTABLES */
     }
     cLoadTimer_setnextpercent(&cAppMan_TheAppMan->LoadTimer, 55.0f);
-#if RETAIL_VTABLES
-    self->PlaybackMan = (cPlaybackMan*)__12cPlaybackMani(operator new(0x7C, str_PlaybackMan, 0x20000000, 0), 40);
-#else
-    self->PlaybackMan = new (str_PlaybackMan, 0x20000000, 0) cPlaybackMan(40);
-#endif /* RETAIL_VTABLES */
+    self->PlaybackMan = new ("PlaybackMan", 0x20000000, 0) cPlaybackMan(40);
     cReplay_init(self->Replay);
     void* race = cBE_getInterface_Fv(SSXApp->BE, 5);
     int replay = cBESaveInterface_bDoReplay;
@@ -475,32 +367,24 @@ extern "C" void cGame_load(cGame* self)
     }
     // PC: a descriptor race has one view, as the 2003 online game (pc/net/race.cpp)
     if (cBENetworkInterface_networkOpt.bIsNetworkGame != 0 || PC_HOOK_HANDLED(race_views, self))
-        self->ViewMan = (cGameViewMan*)cGameViewMan_cGameViewMan(operator new(0x38, str_GameViewMan, 0x20000000, 0), 1);
+        self->ViewMan = (cGameViewMan*)cGameViewMan_cGameViewMan(operator new(0x38, "GameViewMan", 0x20000000, 0), 1);
     else
-        self->ViewMan = (cGameViewMan*)cGameViewMan_cGameViewMan(operator new(0x38, str_GameViewMan, 0x20000000, 0), cBENewRaceInterface_newRace.iNumberHumans);
+        self->ViewMan = (cGameViewMan*)cGameViewMan_cGameViewMan(operator new(0x38, "GameViewMan", 0x20000000, 0),
+                                                                 cBENewRaceInterface_newRace.iNumberHumans);
     if (cBENetworkInterface_networkOpt.bIsNetworkGame != 0 && cBENetworkInterface_networkOpt.bIsHost == 0) {
         cPlayer* secondPlayer = self->AI->Players[1];
         cRider* cam = secondPlayer;
         cCamera_switchChaseControllerTargetRider(self->ViewMan->PlayerCamera[0], cam);
     }
     PC_HOOK(race_camera, self); // PC: the view follows the local slot's rider (pc/net/race.cpp)
-#if RETAIL_VTABLES
-    cMenuSys* hud = (cMenuSys*)__8cMenuSys(operator new(104, str_MenuSys, 0, 0));
-#else
-    cMenuSys* hud = new (str_MenuSys, 0, 0) cMenuSys;
-#endif /* RETAIL_VTABLES */
+    cMenuSys* hud = new ("MenuSys", 0, 0) cMenuSys;
     self->MenuSys = (cMenuSys*)hud;
     hud->Font = (cFont*)((void*)self->DebugFont);
     self->MenuSys->Input = (cInput*)((void*)SSXApp->Inputs[0]);
-    char* file = FILE_load(str_data_fonts_menu_ssh_b, 0x100);
+    char* file = FILE_load("data/fonts/menu.ssh", 0x100);
     {
         cPS2GraphicsMan* ps2GraphicsMan = GrMan;
-#if RETAIL_VTABLES
-        sVEntryGL* vt = (sVEntryGL*)VPTR_OF(cGraphicsMan, ps2GraphicsMan);
-        int result = vt[46].fn(vthis(ps2GraphicsMan, vt[46]), file + *(int*)(file + 0x14), str_menu_b, 0, 1, -1);
-#else
-        int result = ps2GraphicsMan->AddTexture((const SHAPE*)(file + *(int*)(file + 0x14)), str_menu_b, 0, 1, -1);
-#endif /* RETAIL_VTABLES */
+        int result = ps2GraphicsMan->AddTexture((const SHAPE*)(file + *(int*)(file + 0x14)), "menu", 0, 1, -1);
         self->mBoxTextureID = result;
         self->MenuSys->BoxTexture = result;
     }
@@ -508,46 +392,22 @@ extern "C" void cGame_load(cGame* self)
         cMemMan_free(file);
     cLoadTimer_setnextpercent(&cAppMan_TheAppMan->LoadTimer, 93.0f);
     for (unsigned int i = 0; i < 2; i++) {
-#if RETAIL_VTABLES
-        worlds[i] = cTransitionMan_cTransitionMan(operator new(132, "cTransitionMan", 0, 0), 3, i);
-#else
         worlds[i] = new ("cTransitionMan", 0, 0) cTransitionMan(3, i);
-#endif /* RETAIL_VTABLES */
-#if RETAIL_VTABLES
-        lights[i] = cSplashManager_cSplashManager(operator new(4144, "cSplashManager", 0, 0), 2, i);
-#else
         lights[i] = new ("cSplashManager", 0, 0) cSplashManager(2, i);
-#endif /* RETAIL_VTABLES */
     }
-#if RETAIL_VTABLES
-    self->CutSceneTransitionMan = (cCutSceneTransitionMan*)cCutSceneTransitionMan_cCutSceneTransitionMan(operator new(72, str_cCutSceneTransitionMan, 0, 0), 3);
-#else
-    self->CutSceneTransitionMan = new (str_cCutSceneTransitionMan, 0, 0) cCutSceneTransitionMan(3);
-#endif /* RETAIL_VTABLES */
-#if RETAIL_VTABLES
-    self->FlagManager = (cFlagManager*)cFlagManager_cFlagManager(operator new(5912, str_cFlagManager, 0, 0), 2);
-#else
-    self->FlagManager = new (str_cFlagManager, 0, 0) cFlagManager(2);
-#endif /* RETAIL_VTABLES */
-#if RETAIL_VTABLES
-    self->SnowFall = (cSnowFall*)cSnowFall_cSnowFall(operator new(0x60, str_SnowFall, 0, 0), 2);
-#else
-    self->SnowFall = new (str_SnowFall, 0, 0) cSnowFall(2);
-#endif /* RETAIL_VTABLES */
+    self->CutSceneTransitionMan = new ("cCutSceneTransitionMan", 0, 0) cCutSceneTransitionMan(3);
+    self->FlagManager = new ("cFlagManager", 0, 0) cFlagManager(2);
+    self->SnowFall = new ("SnowFall", 0, 0) cSnowFall(2);
     self->mUpdateTick = 0;
     cSSXAudio_InGameLoad(gSSXAudio);
     cLoadTimer_setnextpercent(&cAppMan_TheAppMan->LoadTimer, 99.0f);
-#if RETAIL_VTABLES
-    sUIGL* ui = (sUIGL*)cUIEngine_cUIEngine(operator new(0x70, str_UIEngine_b, 0, 0));
-#else
-    sUIGL* ui = (sUIGL*)new (str_UIEngine_b, 0, 0) cUIEngine;
-#endif /* RETAIL_VTABLES */
+    sUIGL* ui = (sUIGL*)new ("UIEngine", 0, 0) cUIEngine;
     self->UI = (cUIEngine*)ui;
     ui->p10 = (void*)SSXApp->FELocale;
     char name[] = "data/ui/ov";     // retail copies the path to the stack and never reads the copy
     cUIEngine_loadFile((sUIGL*)self->UI, "data/ui/ov");
 #if RETAIL_VTABLES
-    sUIDataGL* data = (sUIDataGL*)operator new(0x1C, str_OVUIInput, 0, 0);
+    sUIDataGL* data = (sUIDataGL*)operator new(0x1C, "OVUIInput", 0, 0);
     data->flag = 0;
     data->vtbl = cFEInput_vtbl;
     data->f = 0;
@@ -556,18 +416,19 @@ extern "C" void cGame_load(cGame* self)
     data->e = 0;
     ((sUIGL*)self->UI)->data = data;
 #else
-    self->UI->mpInput = new (str_OVUIInput, 0, 0) cFEInput;
+    self->UI->mpInput = new ("OVUIInput", 0, 0) cFEInput;
 #endif /* RETAIL_VTABLES */
 #if RETAIL_VTABLES
-    ((sUIGL*)self->UI)->p14 = cOVSound_cOVSound(operator new(8, str_OVUISound, 0, 0));
+    ((sUIGL*)self->UI)->p14 = cOVSound_cOVSound(operator new(8, "OVUISound", 0, 0));
 #else
-    ((sUIGL*)self->UI)->p14 = new (str_OVUISound, 0, 0) cOVSound;
+    ((sUIGL*)self->UI)->p14 = new ("OVUISound", 0, 0) cOVSound;
 #endif /* RETAIL_VTABLES */
     ((sUIGL*)self->UI)->p8 = (void*)SSXApp->Fonts;
 #if RETAIL_VTABLES
-    sStateGL* st = (sStateGL*)cOVStateHUD1P_cOVStateHUD1P(operator new(3224, str_cOVStateHUD1P, 0, 0), (sUIGL*)self->UI, 0);
+    sStateGL* st = (sStateGL*)cOVStateHUD1P_cOVStateHUD1P(operator new(3224, "cOVStateHUD1P", 0, 0), (sUIGL*)self->UI,
+                                                          0);
 #else
-    cOVStateHUD1P* hudState = new (str_cOVStateHUD1P, 0, 0) cOVStateHUD1P(self->UI);
+    cOVStateHUD1P* hudState = new ("cOVStateHUD1P", 0, 0) cOVStateHUD1P(self->UI);
 #endif /* RETAIL_VTABLES */
 #if RETAIL_VTABLES
     st->mode = 5;
@@ -603,28 +464,28 @@ extern "C" void cGame_load(cGame* self)
             cGame_setState((self), 10, 0, 0);
     }
 #if RETAIL_VTABLES
-    sNamedGL* objNode = (sNamedGL*)operator new(20, str_AIVisualEffectsMan, 0, 0);
+    sNamedGL* objNode = (sNamedGL*)operator new(20, "AIVisualEffectsMan", 0, 0);
     cObjNode_cObjNode1(objNode, 6);
     objNode->vtbl = cAIVisualEffectsObjNode_vtbl;
     void* result = cAIVisualEffectsMan_construct();
     self->AIVisualEffectsMan = (cAIVisualEffectsObjNode*)objNode;
     objNode->obj = result;
-    objNode = (sNamedGL*)operator new(20, str_VisualEffectsMan, 0, 0);
+    objNode = (sNamedGL*)operator new(20, "VisualEffectsMan", 0, 0);
     cObjNode_cObjNode1(objNode, 3);
     objNode->vtbl = cVisualEffectsObjNode_vtbl;
     result = cVisualEffectsMan_construct();
     self->VisualEffectsMan = (cVisualEffectsObjNode*)objNode;
     objNode->obj = result;
-    objNode = (sNamedGL*)operator new(20, str_SSXStatsMan, 0, 0);
+    objNode = (sNamedGL*)operator new(20, "SSXStatsMan", 0, 0);
     cObjNode_cObjNode1(objNode, 4);
     objNode->vtbl = cSSXStatsObjNode_vtbl;
     result = cSSXStatsMan_construct();
     objNode->obj = result;
     self->SSXStatsMan = (cSSXStatsObjNode*)objNode;
 #else
-    self->AIVisualEffectsMan = new (str_AIVisualEffectsMan, 0, 0) cAIVisualEffectsObjNode;
-    self->VisualEffectsMan = new (str_VisualEffectsMan, 0, 0) cVisualEffectsObjNode;
-    self->SSXStatsMan = new (str_SSXStatsMan, 0, 0) cSSXStatsObjNode;
+    self->AIVisualEffectsMan = new ("AIVisualEffectsMan", 0, 0) cAIVisualEffectsObjNode;
+    self->VisualEffectsMan = new ("VisualEffectsMan", 0, 0) cVisualEffectsObjNode;
+    self->SSXStatsMan = new ("SSXStatsMan", 0, 0) cSSXStatsObjNode;
 #endif /* RETAIL_VTABLES */
 }
 #endif
@@ -709,11 +570,7 @@ void cGame::loadTrack()
     cFogParticleMan*& fogMan = FogMan;
     cWorld_load(World, name.Str, BXNash);
     SkyBox = (cSkyBox*)(cSkyBox_cSkyBox(cMemMan_alloc(0x18, "SkyBox", 0, 0)));
-#if RETAIL_VTABLES
-    SectionMan = __11cSectionMani(cMemMan_alloc(468, "SectionMan", 0, 0), ((char*)this));
-#else
     SectionMan = new ("SectionMan", 0, 0) cSectionMan(this);
-#endif /* RETAIL_VTABLES */
     tbl = new ("SurfPropCache", 0, 0) sTbl_F6B0;
     func_002C2F18(SurfPropCache);
 #if RETAIL_VTABLES
@@ -1120,17 +977,9 @@ void cGame::exit(int toFrontEnd)
         ((cVoipMan*)VoipMan)->disconnect();
     }
     if (toFrontEnd != 0) {
-#if RETAIL_VTABLES
-        SSXApp->setNextModule(cPreGameLoadScreen_cPreGameLoadScreen(cMemMan_alloc(8, "PreGameLoadScreen", 0x100, 0)));
-#else
         SSXApp->setNextModule(new ("PreGameLoadScreen", 0x100, 0) cPreGameLoadScreen);
-#endif /* RETAIL_VTABLES */
     } else {
-#if RETAIL_VTABLES
-        SSXApp->setNextModule(cPreFELoadScreen_cPreFELoadScreen(cMemMan_alloc(8, "PreFELoad", 0x100, 0)));
-#else
         SSXApp->setNextModule(new ("PreFELoad", 0x100, 0) cPreFELoadScreen);
-#endif /* RETAIL_VTABLES */
     }
 }
 #endif
@@ -2480,14 +2329,7 @@ void cLoadIndicator::render()
     drawStateBits(GrMan)->f8_5 = 0x1F;
     GrMan->SetView1(t4mat_Identity);
     {
-#if RETAIL_VTABLES
-        sVE_1FC0* vt = (sVE_1FC0*)VPTR_OF(cGraphicsMan, GrMan);
-        void* thisp = vthis(GrMan, vt[23]); // slot 23: SetViewportWindow
-        void (**pfn)(void*, float, float, float, float, int) = &vt[23].fn;
-        (*pfn)(thisp, 0.0f, 0.0f, (float)GrMan->GetScreenWidth(), (float)GrMan->GetScreenHeight(), 1);
-#else
         GrMan->SetViewportWindow(0.0f, 0.0f, (float)GrMan->GetScreenWidth(), (float)GrMan->GetScreenHeight(), 1);
-#endif /* RETAIL_VTABLES */
     }
     GrMan->SetViewportOrthographic(0.0f, 0.0f, 640.0f, 480.0f, 0.0f, 1.0f, 1, 0);
     float pulse = fCos(phase * 6.2831855f);

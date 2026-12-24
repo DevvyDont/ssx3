@@ -2262,13 +2262,7 @@ typedef sVEntry<int(void*, const t4Vector*, const t4Vector*, const t4Matrix&)> t
 void cStaticEmitter::render1()
 {
     cPS2GraphicsMan* gfx = cGraphicsMan_TheGraphicsMan;
-#if RETAIL_VTABLES
-    tClipBoundBoxSlot* vt = (tClipBoundBoxSlot*)VPTR_OF(cGraphicsMan, gfx);
-    if (vt[93].fn(vthis(gfx, vt[93]), &BoundBox.MinPoint, &BoundBox.MaxPoint,
-                  gfx->GetNetMatrix()) == GM_CLIPCODE_OUTSIDE) {
-#else
     if (gfx->ClipBoundBox(BoundBox.MinPoint, BoundBox.MaxPoint, gfx->GetNetMatrix()) == GM_CLIPCODE_OUTSIDE) {
-#endif /* RETAIL_VTABLES */
         return;
     }
     if (m_initialized == 0) {

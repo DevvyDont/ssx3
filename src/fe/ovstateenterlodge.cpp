@@ -484,12 +484,7 @@ struct sVEntry_1F7958 {
 static inline unsigned short* Loc1F7958(char* name)
 {
     cFELocale* obj = SSXApp->FELocale;
-#if RETAIL_VTABLES
-    sVEntry_1F7958* vt = (sVEntry_1F7958*)VPTR_OF(cUILocaleInterface, obj);
-    return vt[4].fn(vthis(obj, vt[4]), GetHashValue32(name));
-#else
     return obj->getStringByHash(GetHashValue32(name));
-#endif /* RETAIL_VTABLES */
 }
 
 /**

@@ -55,8 +55,9 @@ Notes:
 ## The virtual calls
 
 A virtual call whose argument calls or branches came out of V1.36 differently from the game's code. Of the 262 calls
-that were written by hand for that (`#if RETAIL_VTABLES`), 5 match as plain C++ with V1.36 and 206 with the two changes
+that were written by hand for that (`#if RETAIL_VTABLES`), 5 match as plain C++ with V1.36 and 221 with the two changes
 here.
+
 `-fforce-addr`, which puts every address in a register first, is what showed the way, but it is not what EA's compiler
 did. Measured on the 15,040 matched functions (2026-12-23):
 
@@ -66,9 +67,7 @@ did. Measured on the 15,040 matched functions (2026-12-23):
 | the flag's effect on vtable pointers and on a slot's function word only (`tools/patch_vcall.py`) | 7 |
 
 `ai/dangerman` and `ai/all_in_one_ai`, plain C++ first written for the flag, match with the second build without it.
-With the second build four of the seven match again in plainer code. The other three are loops where gcc's limit for
-moving code out of a loop is met to within an instruction or two; their units (`fe/fepopupmisc`, `fe/ovstatelodge`,
-`main/gameload`) stay on the build without it. `sound/asyncsys` is the one unit that has the whole flag:
+With the second build all seven match again, in plainer code. `sound/asyncsys` is the one unit that has the whole flag:
 all its functions match as plain C++ with it, and three of them match only with it.
 
 No other option of gcc 2.95 has the effect, and none of the SN compilers at hand does it unpatched (2.95.2 builds 273a

@@ -47,9 +47,6 @@
 #include "main/crowdman2d.h"
 #include "sound/audiointerface.h"
 #include "visualfx/visualeffectsman.h"
-#if !RETAIL_VTABLES
-// Host build: the classes the factories construct by name (the PS2 build calls their constructors by
-// their C names).
 #include "fe/festateaudiooptions.h"
 #include "fe/festatebonusmaterial.h"
 #include "fe/festatebuyattrib.h"
@@ -79,7 +76,6 @@
 #include "fe/festateruleselect.h"
 #include "fe/festatetrophyroom.h"
 #include "fe/festateubertrick.h"
-#endif /* !RETAIL_VTABLES */
 
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align).
 
@@ -239,51 +235,26 @@ cUIState* cFECustom::getNextState(cUIState* pCurrentState, int pData)
         }
         case 1:
             SSXApp->UseRealFE = 0;
-#if RETAIL_VTABLES
-            SSXApp->setNextModule(cPreFELoadScreen_cPreFELoadScreen(cMemMan_alloc(8, "cPreFELoadScreen", 0x100, 0)));
-#else
             SSXApp->setNextModule(new ("cPreFELoadScreen", 0x100, 0) cPreFELoadScreen);
-#endif /* RETAIL_VTABLES */
             return 0;
         }
     case 1:
         cFEFlowState_setValue(&gFlowState, 2, 0);
-#if RETAIL_VTABLES
-        return cFEStateMainMenu_cFEStateMainMenu1(cMemMan_alloc(88, "cFEStateMainMenu", 0, 0), mpEngine);
-#else
         return new ("cFEStateMainMenu", 0, 0) cFEStateMainMenu(mpEngine);
-#endif /* RETAIL_VTABLES */
     case 59:
         cFEStateNet::setFEPath(1);
-#if RETAIL_VTABLES
-        return cFEStateCharSelect_cFEStateCharSelect(cMemMan_alloc(144, "cFEStateCharSelect", 0, 0), mpEngine,
-                                                     pCurrentState->mUserNum);
-#else
         return new ("cFEStateCharSelect", 0, 0) cFEStateCharSelect(mpEngine, pCurrentState->mUserNum);
-#endif /* RETAIL_VTABLES */
     case 2:
         switch (pData) {
         case 11:
             cFEStateNet::setFEPath(0);
-#if RETAIL_VTABLES
-            return cFEStateCharSelect_cFEStateCharSelect(cMemMan_alloc(144, "cFEStateCharSelect", 0, 0), mpEngine, 0);
-#else
             return new ("cFEStateCharSelect", 0, 0) cFEStateCharSelect(mpEngine, 0);
-#endif /* RETAIL_VTABLES */
         case 9:
             cFEStateNet::setFEPath(0);
-#if RETAIL_VTABLES
-            return cFEStateCharSelect_cFEStateCharSelect(cMemMan_alloc(144, "cFEStateCharSelect", 0, 0), mpEngine, 0);
-#else
             return new ("cFEStateCharSelect", 0, 0) cFEStateCharSelect(mpEngine, 0);
-#endif /* RETAIL_VTABLES */
         case 22:
             cFEStateNet::setFEPath(0);
-#if RETAIL_VTABLES
-            return cFEStateCharSelect_cFEStateCharSelect(cMemMan_alloc(144, "cFEStateCharSelect", 0, 0), mpEngine, 0);
-#else
             return new ("cFEStateCharSelect", 0, 0) cFEStateCharSelect(mpEngine, 0);
-#endif /* RETAIL_VTABLES */
         case 5:
 #if RETAIL_VTABLES
             return cFEStateBonusMaterial_cFEStateBonusMaterial1(cMemMan_alloc(72, "cFEStateBonusMaterial", 0, 0),
@@ -301,27 +272,14 @@ cUIState* cFECustom::getNextState(cUIState* pCurrentState, int pData)
         }
     case 22:
         cFEPopupSelectMultiplayerMode::selectedMode = pData != 0;
-#if RETAIL_VTABLES
-        return cFEStateCharSelect_cFEStateCharSelect(cMemMan_alloc(144, "cFEStateCharSelect", 0, 0), mpEngine, 0);
-#else
         return new ("cFEStateCharSelect", 0, 0) cFEStateCharSelect(mpEngine, 0);
-#endif /* RETAIL_VTABLES */
     case 23:
-#if RETAIL_VTABLES
-        SSXApp->setNextModule(cPreGameLoadScreen_cPreGameLoadScreen(cMemMan_alloc(8, "cPreGameLoadScreen", 0x100, 0)));
-#else
         SSXApp->setNextModule(new ("cPreGameLoadScreen", 0x100, 0) cPreGameLoadScreen);
-#endif /* RETAIL_VTABLES */
         return 0;
     case 9:
     case 11:
-#if RETAIL_VTABLES
-        if (isOneGNS(cFEStateNet::fePath))
-            return cFEStateCharSetup_cFEStateCharSetup(cMemMan_alloc(80, "cFEStateCharSetup", 0, 0), mpEngine, 0);
-#else
         if (isOneGNS(cFEStateNet::fePath))
             return new ("cFEStateCharSetup", 0, 0) cFEStateCharSetup(mpEngine, 0);
-#endif /* RETAIL_VTABLES */
         {
             int one = 1;
             cBENewRaceInterface* nr = (cBENewRaceInterface*)cBE::getBE()->getInterface(0);
@@ -329,11 +287,7 @@ cUIState* cFECustom::getNextState(cUIState* pCurrentState, int pData)
             cBERaceDB* beRaceDB = &(*(&cBENewRaceInterface_newRace));
             switch (beRaceDB->cGamePath) {
             case 1:
-#if RETAIL_VTABLES
-                return cFEStateCharSetup_cFEStateCharSetup(cMemMan_alloc(80, "cFEStateCharSetup", 0, 0), mpEngine, 0);
-#else
                 return new ("cFEStateCharSetup", 0, 0) cFEStateCharSetup(mpEngine, 0);
-#endif /* RETAIL_VTABLES */
             case 0: {
                 nr->setGameMode(4);
                 nr->setGameEvent(12);
@@ -346,21 +300,11 @@ cUIState* cFECustom::getNextState(cUIState* pCurrentState, int pData)
                 }
                 nr->submit();
                 cFECustom::careerStartFlag = 1;
-#if RETAIL_VTABLES
-                SSXApp->setNextModule(
-                    cPreGameLoadScreen_cPreGameLoadScreen(cMemMan_alloc(8, "cPreGameLoadScreen", 0x100, 0)));
-#else
                 SSXApp->setNextModule(new ("cPreGameLoadScreen", 0x100, 0) cPreGameLoadScreen);
-#endif /* RETAIL_VTABLES */
                 break;
             }
             case 2:
-#if RETAIL_VTABLES
-                return cFEStateCharSetup_cFEStateCharSetup(cMemMan_alloc(80, "cFEStateCharSetup", 0, 0), mpEngine,
-                                                           pCurrentState->mUserNum);
-#else
                 return new ("cFEStateCharSetup", 0, 0) cFEStateCharSetup(mpEngine, pCurrentState->mUserNum);
-#endif /* RETAIL_VTABLES */
             default:
                 return 0;
             }
@@ -369,21 +313,10 @@ cUIState* cFECustom::getNextState(cUIState* pCurrentState, int pData)
     case 12:
         switch (pData) {
         case 0:
-#if RETAIL_VTABLES
-            if (isOneGNS(cFEStateNet::fePath))
-                return cFEStateOnlineMainMenu_cFEStateOnlineMainMenu(
-                        cMemMan_alloc(1744, "cFEStateOnlineMainMenu", 0, 0), mpEngine);
-#else
             if (isOneGNS(cFEStateNet::fePath))
                 return new ("cFEStateOnlineMainMenu", 0, 0) cFEStateOnlineMainMenu(mpEngine);
-#endif /* RETAIL_VTABLES */
-#if RETAIL_VTABLES
-            if (cFEPopupSelectMultiplayerMode::selectedMode != 0 && pCurrentState->mUserNum == 1)
-                return cFEStateMPCircuit_cFEStateMPCircuit(cMemMan_alloc(72, "cFEStateMPCircuit", 0, 0), mpEngine);
-#else
             if (cFEPopupSelectMultiplayerMode::selectedMode != 0 && pCurrentState->mUserNum == 1)
                 return new ("cFEStateMPCircuit", 0, 0) cFEStateMPCircuit(mpEngine);
-#endif /* RETAIL_VTABLES */
             cBE::getBE()->getInterface(0);
             switch (cBENewRaceInterface_newRace.cGamePath) {
             case 0:
@@ -401,21 +334,10 @@ cUIState* cFECustom::getNextState(cUIState* pCurrentState, int pData)
                 return eventSelect;
             }
             case 2:
-#if RETAIL_VTABLES
-                if (pCurrentState->mUserNum == 0)
-                    return cFEStateCharSelect_cFEStateCharSelect(cMemMan_alloc(144, "cFEStateCharSelect", 0, 0),
-                                                                 mpEngine, 1);
-#else
                 if (pCurrentState->mUserNum == 0)
                     return new ("cFEStateCharSelect", 0, 0) cFEStateCharSelect(mpEngine, 1);
-#endif /* RETAIL_VTABLES */
-#if RETAIL_VTABLES
-                if (cFEPopupSelectMultiplayerMode::selectedMode != 0)
-                    return cFEStateMPCircuit_cFEStateMPCircuit(cMemMan_alloc(72, "cFEStateMPCircuit", 0, 0), mpEngine);
-#else
                 if (cFEPopupSelectMultiplayerMode::selectedMode != 0)
                     return new ("cFEStateMPCircuit", 0, 0) cFEStateMPCircuit(mpEngine);
-#endif /* RETAIL_VTABLES */
                 cUITemplate_MAP::mPeak = 1;
                 cUITemplate_MAP::mMapStyle = 0;
                 cUITemplate_MAP::mMapFEStart = 0;
@@ -434,38 +356,18 @@ cUIState* cFECustom::getNextState(cUIState* pCurrentState, int pData)
             return cFEStateRiderDetail_cFEStateRiderDetail(cMemMan_alloc(84, "cFEStateRiderDetail", 0, 0), mpEngine,
                                                            pCurrentState->mUserNum);
         case 3:
-#if RETAIL_VTABLES
-            return cFEStateAudioOptions_cFEStateAudioOptions(cMemMan_alloc(0x80, "cFEStateAudioOptions", 0, 0),
-                                                             mpEngine, pCurrentState->mUserNum, 0);
-#else
             return new ("cFEStateAudioOptions", 0, 0) cFEStateAudioOptions(mpEngine, pCurrentState->mUserNum, 0);
-#endif /* RETAIL_VTABLES */
         case 4:
             break;
         }
     case 13:
         switch (pData) {
         case 5:
-#if RETAIL_VTABLES
-            return cFEStateRewardsRoom_cFEStateRewardsRoom(cMemMan_alloc(80, "cFEStateRewardsRoom", 0, 0), mpEngine,
-                                                           pCurrentState->mUserNum, 1);
-#else
             return new ("cFEStateRewardsRoom", 0, 0) cFEStateRewardsRoom(mpEngine, pCurrentState->mUserNum, 1);
-#endif /* RETAIL_VTABLES */
         case 7:
-#if RETAIL_VTABLES
-            return cFEStateUberTrick_cFEStateUberTrick(cMemMan_alloc(0x60, "cFEStateUberTrick", 0, 0), mpEngine,
-                                                       pCurrentState->mUserNum);
-#else
             return new ("cFEStateUberTrick", 0, 0) cFEStateUberTrick(mpEngine, pCurrentState->mUserNum);
-#endif /* RETAIL_VTABLES */
         case 9:
-#if RETAIL_VTABLES
-            return cFEStateRiderBio_cFEStateRiderBio(cMemMan_alloc(80, "cFEStateRiderBio", 0, 0), mpEngine,
-                                                     pCurrentState->mUserNum);
-#else
             return new ("cFEStateRiderBio", 0, 0) cFEStateRiderBio(mpEngine, pCurrentState->mUserNum);
-#endif /* RETAIL_VTABLES */
         }
     case 16:
         return (cUIState*)(cFEStateRequestLine_cFEStateRequestLine(
@@ -476,74 +378,29 @@ cUIState* cFECustom::getNextState(cUIState* pCurrentState, int pData)
         switch (cBENewRaceInterface_newRace.cGamePath) {
         case 0:
         case 1:
-#if RETAIL_VTABLES
-            return cFEStateRuleSelect_cFEStateRuleSelect(cMemMan_alloc(156, "cFEStateRuleSelect", 0, 0), mpEngine);
-#else
             return new ("cFEStateRuleSelect", 0, 0) cFEStateRuleSelect(mpEngine);
-#endif /* RETAIL_VTABLES */
         case 2:
-#if RETAIL_VTABLES
-            return cFEStateBraggingRights_cFEStateBraggingRights(cMemMan_alloc(1852, "cFEStateBraggingRights", 0, 0),
-                                                                 mpEngine);
-#else
             return new ("cFEStateBraggingRights", 0, 0) cFEStateBraggingRights(mpEngine);
-#endif /* RETAIL_VTABLES */
         }
-#if RETAIL_VTABLES
-        return cFEStateRuleSelect_cFEStateRuleSelect(cMemMan_alloc(156, "cFEStateRuleSelect", 0, 0), mpEngine);
-#else
         return new ("cFEStateRuleSelect", 0, 0) cFEStateRuleSelect(mpEngine);
-#endif /* RETAIL_VTABLES */
     case 24:
         switch (pData) {
         case 28:
-#if RETAIL_VTABLES
-            return cFEStateOptionsGame_cFEStateOptionsGame1(cMemMan_alloc(76, "cFEStateOptionsGame", 0, 0), mpEngine);
-#else
             return new ("cFEStateOptionsGame", 0, 0) cFEStateOptionsGame(mpEngine);
-#endif /* RETAIL_VTABLES */
         case 29:
-#if RETAIL_VTABLES
-            return cFEStateOptionsSound_cFEStateOptionsSound1(cMemMan_alloc(72, "cFEStateOptionsSound", 0, 0),
-                                                              mpEngine);
-#else
             return new ("cFEStateOptionsSound", 0, 0) cFEStateOptionsSound(mpEngine);
-#endif /* RETAIL_VTABLES */
         case 30:
-#if RETAIL_VTABLES
-            return cFEStateOptionsHUD_cFEStateOptionsHUD1(cMemMan_alloc(72, "cFEStateOptionsHUD", 0, 0), mpEngine);
-#else
             return new ("cFEStateOptionsHUD", 0, 0) cFEStateOptionsHUD(mpEngine);
-#endif /* RETAIL_VTABLES */
         case 31:
-#if RETAIL_VTABLES
-            return cFEStateOptionsController_cFEStateOptionsController1(
-                    cMemMan_alloc(84, "cFEStateOptionsController", 0, 0), mpEngine);
-#else
             return new ("cFEStateOptionsController", 0, 0) cFEStateOptionsController(mpEngine);
-#endif /* RETAIL_VTABLES */
         case 32:
             mProfileLaunchScreen = 0x18;
-#if RETAIL_VTABLES
-            return cFEStateOptionsSaveLoad_cFEStateOptionsSaveLoad1(
-                    cMemMan_alloc(76, "cFEStateOptionsSaveLoad", 0, 0), mpEngine);
-#else
             return new ("cFEStateOptionsSaveLoad", 0, 0) cFEStateOptionsSaveLoad(mpEngine);
-#endif /* RETAIL_VTABLES */
         case 36:
-#if RETAIL_VTABLES
-            return cFEStateCredits_cFEStateCredits1(cMemMan_alloc(104, "cFEOptionsCredits", 0, 0), mpEngine);
-#else
             return new ("cFEOptionsCredits", 0, 0) cFEStateCredits(mpEngine);
-#endif /* RETAIL_VTABLES */
         case 34:
             mProfileLaunchScreen = 34;
-#if RETAIL_VTABLES
-            return cFEStateOptionsDeviceSelect_cFEStateOptionsDeviceSelect1(
-                    cMemMan_alloc(572, "cFEStateOptionsDeviceSelect", 0, 0), mpEngine, 2, 1, 0);
-#else
             return new ("cFEStateOptionsDeviceSelect", 0, 0) cFEStateOptionsDeviceSelect(mpEngine, 2, 1, 0);
-#endif /* RETAIL_VTABLES */
         }
         break;
     case 32:
@@ -551,62 +408,30 @@ cUIState* cFECustom::getNextState(cUIState* pCurrentState, int pData)
     case 38:
         switch (pData) {
         case 0:
-#if RETAIL_VTABLES
-            return cFEStateOptionsDeviceSelect_cFEStateOptionsDeviceSelect1(
-                    cMemMan_alloc(572, "cFEStateOptionsDeviceSelect", 0, 0), mpEngine, 2, 1, 0);
-#else
             return new ("cFEStateOptionsDeviceSelect", 0, 0) cFEStateOptionsDeviceSelect(mpEngine, 2, 1, 0);
-#endif /* RETAIL_VTABLES */
         case 1:
-#if RETAIL_VTABLES
-            return cFEStateOptionsDeviceSelect_cFEStateOptionsDeviceSelect1(
-                    cMemMan_alloc(572, "cFEStateOptionsDeviceSelect", 0, 0), mpEngine, 1, 0, 0);
-#else
             return new ("cFEStateOptionsDeviceSelect", 0, 0) cFEStateOptionsDeviceSelect(mpEngine, 1, 0, 0);
-#endif /* RETAIL_VTABLES */
         case 2:
-#if RETAIL_VTABLES
-            return cFEStateOptionsDeviceSelect_cFEStateOptionsDeviceSelect1(
-                    cMemMan_alloc(572, "cFEStateOptionsDeviceSelect", 0, 0), mpEngine, 2, 0, 0);
-#else
             return new ("cFEStateOptionsDeviceSelect", 0, 0) cFEStateOptionsDeviceSelect(mpEngine, 2, 0, 0);
-#endif /* RETAIL_VTABLES */
         }
         {
             int hi = pData >> 8;
             int lo = pData & 0xFF;
-#if RETAIL_VTABLES
-            return cFEStateProfileLoad_cFEStateProfileLoad(cMemMan_alloc(640, "cFEStateProfileLoad", 0, 0), mpEngine,
-                                                           hi, lo);
-#else
             return new ("cFEStateProfileLoad", 0, 0) cFEStateProfileLoad(mpEngine, hi, lo);
-#endif /* RETAIL_VTABLES */
         }
     case 8:
         cBE::getBE()->getInterface(0);
         switch (cBENewRaceInterface_newRace.cGamePath) {
         case 0:
-#if RETAIL_VTABLES
-            return cFEStateCharSelect_cFEStateCharSelect(cMemMan_alloc(144, "cFEStateCharSelect", 0, 0), mpEngine, 0);
-#else
             return new ("cFEStateCharSelect", 0, 0) cFEStateCharSelect(mpEngine, 0);
-#endif /* RETAIL_VTABLES */
         case 1:
         case 2:
-#if RETAIL_VTABLES
-            return cFEStateCharSelect_cFEStateCharSelect(cMemMan_alloc(144, "cFEStateCharSelect", 0, 0), mpEngine, 0);
-#else
             return new ("cFEStateCharSelect", 0, 0) cFEStateCharSelect(mpEngine, 0);
-#endif /* RETAIL_VTABLES */
         }
         break;
     case 20:
     case 21:
-#if RETAIL_VTABLES
-        SSXApp->setNextModule(cPreGameLoadScreen_cPreGameLoadScreen(cMemMan_alloc(8, "cPreGameLoadScreen", 0x100, 0)));
-#else
         SSXApp->setNextModule(new ("cPreGameLoadScreen", 0x100, 0) cPreGameLoadScreen);
-#endif /* RETAIL_VTABLES */
         break;
     case 39:
         switch (pData) {
@@ -619,12 +444,7 @@ cUIState* cFECustom::getNextState(cUIState* pCurrentState, int pData)
             cBENewRaceInterface_newRace.iLocationIdx = pl->getLastHub(0);
             cBENewRaceInterface::bIsBamLocation = 1;
             nr->submit();
-#if RETAIL_VTABLES
-            SSXApp->setNextModule(
-                cPreGameLoadScreen_cPreGameLoadScreen(cMemMan_alloc(8, "cPreGameLoadScreen", 0x100, 0)));
-#else
             SSXApp->setNextModule(new ("cPreGameLoadScreen", 0x100, 0) cPreGameLoadScreen);
-#endif /* RETAIL_VTABLES */
             break;
         }
         case 1:
@@ -634,25 +454,11 @@ cUIState* cFECustom::getNextState(cUIState* pCurrentState, int pData)
             return cFEStateCharEquip_cFEStateCharEquip(cMemMan_alloc(2800, "cFEStateCharEquip", 0, 0), mpEngine, 0, 1,
                                                        1);
         case 3:
-#if RETAIL_VTABLES
-            return cFEStateBuyAttrib_cFEStateBuyAttrib(cMemMan_alloc(176, "cFEStateBuyAttrib", 0, 0), mpEngine);
-#else
             return new ("cFEStateBuyAttrib", 0, 0) cFEStateBuyAttrib(mpEngine);
-#endif /* RETAIL_VTABLES */
         case 4:
-#if RETAIL_VTABLES
-            return cFEStateLodgeRiderDetail_cFEStateLodgeRiderDetail(
-                    cMemMan_alloc(76, "cFEStateLodgeRiderDetail", 0, 0), mpEngine);
-#else
             return new ("cFEStateLodgeRiderDetail", 0, 0) cFEStateLodgeRiderDetail(mpEngine);
-#endif /* RETAIL_VTABLES */
         case 5:
-#if RETAIL_VTABLES
-            return cFEStateAudioOptions_cFEStateAudioOptions(cMemMan_alloc(0x80, "cFEStateAudioOptions", 0, 0),
-                                                             mpEngine, 0, 1);
-#else
             return new ("cFEStateAudioOptions", 0, 0) cFEStateAudioOptions(mpEngine, 0, 1);
-#endif /* RETAIL_VTABLES */
         case 7:
             break;
         case 6:
@@ -664,112 +470,42 @@ cUIState* cFECustom::getNextState(cUIState* pCurrentState, int pData)
     case 40:
         switch (pData) {
         case 9:
-#if RETAIL_VTABLES
-            return cFEStateRewardsRoom_cFEStateRewardsRoom(cMemMan_alloc(80, "cFEStateRewardsRoom", 0, 0), mpEngine,
-                                                           pCurrentState->mUserNum, 1);
-#else
             return new ("cFEStateRewardsRoom", 0, 0) cFEStateRewardsRoom(mpEngine, pCurrentState->mUserNum, 1);
-#endif /* RETAIL_VTABLES */
         case 10:
-#if RETAIL_VTABLES
-            return cFEStateMountainRoom_cFEStateMountainRoom(cMemMan_alloc(200, "cFEStateMountainRoom", 0, 0),
-                                                             mpEngine, pCurrentState->mUserNum);
-#else
             return new ("cFEStateMountainRoom", 0, 0) cFEStateMountainRoom(mpEngine, pCurrentState->mUserNum);
-#endif /* RETAIL_VTABLES */
         case 12:
-#if RETAIL_VTABLES
-            return cFEStateUberTrick_cFEStateUberTrick(cMemMan_alloc(0x60, "cFEStateUberTrick", 0, 0), mpEngine,
-                                                       pCurrentState->mUserNum);
-#else
             return new ("cFEStateUberTrick", 0, 0) cFEStateUberTrick(mpEngine, pCurrentState->mUserNum);
-#endif /* RETAIL_VTABLES */
         case 13:
-#if RETAIL_VTABLES
-            return cFEStateCareerStats_cFEStateCareerStats(cMemMan_alloc(0x78, "cFEStateCareerStats", 0, 0), mpEngine);
-#else
             return new ("cFEStateCareerStats", 0, 0) cFEStateCareerStats(mpEngine);
-#endif /* RETAIL_VTABLES */
         case 15:
-#if RETAIL_VTABLES
-            return cFEStateRiderBio_cFEStateRiderBio(cMemMan_alloc(80, "cFEStateRiderBio", 0, 0), mpEngine,
-                                                     pCurrentState->mUserNum);
-#else
             return new ("cFEStateRiderBio", 0, 0) cFEStateRiderBio(mpEngine, pCurrentState->mUserNum);
-#endif /* RETAIL_VTABLES */
         }
         break;
     case 43:
-#if RETAIL_VTABLES
-        return cFEStatePeakRoom_cFEStatePeakRoom(cMemMan_alloc(228, "cFEStatePeakRoom", 0, 0), mpEngine,
-                                                 pCurrentState->mUserNum, pData);
-#else
         return new ("cFEStatePeakRoom", 0, 0) cFEStatePeakRoom(mpEngine, pCurrentState->mUserNum, pData);
-#endif /* RETAIL_VTABLES */
     case 44:
-#if RETAIL_VTABLES
-        return cFEStateTrophyRoom_cFEStateTrophyRoom(cMemMan_alloc(160, "cFEStateTrophyRoom", 0, 0), mpEngine,
-                                                     pCurrentState->mUserNum, pData >> 16, pData & 0xFFFF);
-#else
         return new ("cFEStateTrophyRoom", 0, 0)
             cFEStateTrophyRoom(mpEngine, pCurrentState->mUserNum, pData >> 16, pData & 0xFFFF);
-#endif /* RETAIL_VTABLES */
     case 46:
         switch (pData) {
         case 3:
-#if RETAIL_VTABLES
-            return cFEStateRewardGalleryPosters_cFEStateRewardGalleryPosters(
-                    cMemMan_alloc(2772, "cFEStateRewardGalleryPosters", 0, 0), mpEngine, pCurrentState->mUserNum,
-                    gInLodge);
-#else
             return new ("cFEStateRewardGalleryPosters", 0, 0)
                 cFEStateRewardGalleryPosters(mpEngine, pCurrentState->mUserNum, gInLodge);
-#endif /* RETAIL_VTABLES */
         case 4:
-#if RETAIL_VTABLES
-            return cFEStateRewardGalleryTradingCards_cFEStateRewardGalleryTradingCards(
-                    cMemMan_alloc(3064, "cFEStateRewardGalleryTradingCards", 0, 0), mpEngine, pCurrentState->mUserNum,
-                    gInLodge);
-#else
             return new ("cFEStateRewardGalleryTradingCards", 0, 0)
                 cFEStateRewardGalleryTradingCards(mpEngine, pCurrentState->mUserNum, gInLodge);
-#endif /* RETAIL_VTABLES */
         case 5:
-#if RETAIL_VTABLES
-            return cFEStateRewardGalleryConceptArts_cFEStateRewardGalleryConceptArts(
-                    cMemMan_alloc(3000, "cFEStateRewardGalleryConceptArts", 0, 0), mpEngine, pCurrentState->mUserNum,
-                    gInLodge);
-#else
             return new ("cFEStateRewardGalleryConceptArts", 0, 0)
                 cFEStateRewardGalleryConceptArts(mpEngine, pCurrentState->mUserNum, gInLodge);
-#endif /* RETAIL_VTABLES */
         case 7:
-#if RETAIL_VTABLES
-            return cFEStateRewardGalleryToys_cFEStateRewardGalleryToys(
-                    cMemMan_alloc(2712, "cFEStateRewardGalleryToys", 0, 0), mpEngine, pCurrentState->mUserNum,
-                    gInLodge);
-#else
             return new ("cFEStateRewardGalleryToys", 0, 0)
                 cFEStateRewardGalleryToys(mpEngine, pCurrentState->mUserNum, gInLodge);
-#endif /* RETAIL_VTABLES */
         case 6:
-#if RETAIL_VTABLES
-            return cFEStateRewardGalleryVideos_cFEStateRewardGalleryVideos(
-                    cMemMan_alloc(2608, "cFEStateRewardGalleryVideos", 0, 0), mpEngine, pCurrentState->mUserNum,
-                    gInLodge);
-#else
             return new ("cFEStateRewardGalleryVideos", 0, 0)
                 cFEStateRewardGalleryVideos(mpEngine, pCurrentState->mUserNum, gInLodge);
-#endif /* RETAIL_VTABLES */
         case 8:
-#if RETAIL_VTABLES
-            return cFEStateRewardGalleryCheatChars_cFEStateRewardGalleryCheatChars(
-                    cMemMan_alloc(2712, "cFEStateRewardGalleryCheatChars", 0, 0), mpEngine, pCurrentState->mUserNum,
-                    gInLodge);
-#else
             return new ("cFEStateRewardGalleryCheatChars", 0, 0)
                 cFEStateRewardGalleryCheatChars(mpEngine, pCurrentState->mUserNum, gInLodge);
-#endif /* RETAIL_VTABLES */
         }
         break;
     }
@@ -809,99 +545,47 @@ cUIState* cFECustom::getPrevState(cUIState* desc, int stateData)
     switch (desc->mHashName) {
     case 9:
         if (IsMode1_1A16C0()) {
-#if RETAIL_VTABLES
-            return cFEStateOnlineMainMenu_cFEStateOnlineMainMenu(cMemMan_alloc(1744, "cFEStateOnlineMainMenu", 0, 0),
-                                                                 mpEngine);
-#else
             return new ("cFEStateOnlineMainMenu", 0, 0) cFEStateOnlineMainMenu(mpEngine);
-#endif /* RETAIL_VTABLES */
         }
         cBE::getBE()->getInterface(0);
         switch (cBENewRaceInterface_newRace.cGamePath) {
         case 1:
-#if RETAIL_VTABLES
-            return cFEStateMainMenu_cFEStateMainMenu1(cMemMan_alloc(88, "cFEStateMainMenu", 0, 0), mpEngine);
-#else
             return new ("cFEStateMainMenu", 0, 0) cFEStateMainMenu(mpEngine);
-#endif /* RETAIL_VTABLES */
         case 0:
-#if RETAIL_VTABLES
-            return cFEStateMainMenu_cFEStateMainMenu1(cMemMan_alloc(88, "cFEStateMainMenu", 0, 0), mpEngine);
-#else
             return new ("cFEStateMainMenu", 0, 0) cFEStateMainMenu(mpEngine);
-#endif /* RETAIL_VTABLES */
         case 2:
             if (desc->mUserNum == 1) {
-#if RETAIL_VTABLES
-                return cFEStateCharSetup_cFEStateCharSetup(cMemMan_alloc(80, "cFEStateCharSetup", 0, 0), mpEngine, 0);
-#else
                 return new ("cFEStateCharSetup", 0, 0) cFEStateCharSetup(mpEngine, 0);
-#endif /* RETAIL_VTABLES */
             }
-#if RETAIL_VTABLES
-            return cFEStateMainMenu_cFEStateMainMenu1(cMemMan_alloc(88, "cFEStateMainMenu", 0, 0), mpEngine);
-#else
             return new ("cFEStateMainMenu", 0, 0) cFEStateMainMenu(mpEngine);
-#endif /* RETAIL_VTABLES */
         }
         break;
     case 23:
-#if RETAIL_VTABLES
-        return cFEStateCharSelect_cFEStateCharSelect(cMemMan_alloc(144, "cFEStateCharSelect", 0, 0), mpEngine, 1);
-#else
         return new ("cFEStateCharSelect", 0, 0) cFEStateCharSelect(mpEngine, 1);
-#endif /* RETAIL_VTABLES */
     case 13:
     case 14:
     case 16:
         if (gInLodge != 0) {
-#if RETAIL_VTABLES
-            return cFEStateLodge_cFEStateLodge(cMemMan_alloc(88, "cFEStateLodge", 0, 0), mpEngine);
-#else
             return new ("cFEStateLodge", 0, 0) cFEStateLodge(mpEngine);
-#endif /* RETAIL_VTABLES */
         }
-#if RETAIL_VTABLES
-        return cFEStateCharSetup_cFEStateCharSetup(cMemMan_alloc(80, "cFEStateCharSetup", 0, 0),
-                                                   mpEngine, desc->mUserNum);
-#else
         return new ("cFEStateCharSetup", 0, 0) cFEStateCharSetup(mpEngine, desc->mUserNum);
-#endif /* RETAIL_VTABLES */
     case 15:
     case 18:
         if (gInLodge != 0) {
-#if RETAIL_VTABLES
-            return cFEStateLodgeRiderDetail_cFEStateLodgeRiderDetail(
-                cMemMan_alloc(76, "cFEStateLodgeRiderDetail", 0, 0), mpEngine);
-#else
             return new ("cFEStateLodgeRiderDetail", 0, 0) cFEStateLodgeRiderDetail(mpEngine);
-#endif /* RETAIL_VTABLES */
         }
         return cFEStateRiderDetail_cFEStateRiderDetail(cMemMan_alloc(84, "cFEStateRiderDetail", 0, 0),
                                                        mpEngine, desc->mUserNum);
     case 17:
-#if RETAIL_VTABLES
-        return cFEStateAudioOptions_cFEStateAudioOptions(cMemMan_alloc(0x80, "cFEStateAudioOptions", 0, 0),
-                                                         mpEngine, desc->mUserNum, gInLodge);
-#else
         return new ("cFEStateAudioOptions", 0, 0) cFEStateAudioOptions(mpEngine, desc->mUserNum, gInLodge);
-#endif /* RETAIL_VTABLES */
     case 19:
         cBE::getBE()->getInterface(0);
         switch (cBENewRaceInterface_newRace.cGamePath) {
         case 0:
         case 1:
-#if RETAIL_VTABLES
-            return cFEStateCharSetup_cFEStateCharSetup(cMemMan_alloc(80, "cFEStateCharSetup", 0, 0), mpEngine, 0);
-#else
             return new ("cFEStateCharSetup", 0, 0) cFEStateCharSetup(mpEngine, 0);
-#endif /* RETAIL_VTABLES */
         case 2:
-#if RETAIL_VTABLES
-            return cFEStateCharSetup_cFEStateCharSetup(cMemMan_alloc(80, "cFEStateCharSetup", 0, 0), mpEngine, 1);
-#else
             return new ("cFEStateCharSetup", 0, 0) cFEStateCharSetup(mpEngine, 1);
-#endif /* RETAIL_VTABLES */
         }
         break;
     case 20: {
@@ -925,12 +609,7 @@ cUIState* cFECustom::getPrevState(cUIState* desc, int stateData)
         return new ("cFEStateEventSelect", 0, 0) cFEStateEventSelect(mpEngine);
 #endif /* RETAIL_VTABLES */
     case 12:
-#if RETAIL_VTABLES
-        return cFEStateCharSelect_cFEStateCharSelect(cMemMan_alloc(144, "cFEStateCharSelect", 0, 0),
-                                                     mpEngine, desc->mUserNum);
-#else
         return new ("cFEStateCharSelect", 0, 0) cFEStateCharSelect(mpEngine, desc->mUserNum);
-#endif /* RETAIL_VTABLES */
     case 8: {
         cBE::getBE()->getInterface(0);
         int gamePath = cBENewRaceInterface_newRace.cGamePath;
@@ -944,34 +623,16 @@ cUIState* cFECustom::getPrevState(cUIState* desc, int stateData)
     case 5:
     case 11:
     case 22:
-#if RETAIL_VTABLES
-        return cFEStateMainMenu_cFEStateMainMenu1(cMemMan_alloc(88, "cFEStateMainMenu", 0, 0), mpEngine);
-#else
         return new ("cFEStateMainMenu", 0, 0) cFEStateMainMenu(mpEngine);
-#endif /* RETAIL_VTABLES */
     case 35:
     other: {
         int sc = mProfileLaunchScreen;
         if (sc == 24) {
-#if RETAIL_VTABLES
-            return cFEStateOptionsSaveLoad_cFEStateOptionsSaveLoad1(
-                cMemMan_alloc(76, "cFEStateOptionsSaveLoad", 0, 0), mpEngine);
-#else
             return new ("cFEStateOptionsSaveLoad", 0, 0) cFEStateOptionsSaveLoad(mpEngine);
-#endif /* RETAIL_VTABLES */
         } else if (sc == 9) {
-#if RETAIL_VTABLES
-            return cFEStateCharSelect_cFEStateCharSelect(cMemMan_alloc(144, "cFEStateCharSelect", 0, 0),
-                                                         mpEngine, desc->mUserNum);
-#else
             return new ("cFEStateCharSelect", 0, 0) cFEStateCharSelect(mpEngine, desc->mUserNum);
-#endif /* RETAIL_VTABLES */
         } else if (sc == 39) {
-#if RETAIL_VTABLES
-            return cFEStateLodge_cFEStateLodge(cMemMan_alloc(88, "cFEStateLodge", 0, 0), mpEngine);
-#else
             return new ("cFEStateLodge", 0, 0) cFEStateLodge(mpEngine);
-#endif /* RETAIL_VTABLES */
         }
         break;
     }
@@ -983,34 +644,16 @@ cUIState* cFECustom::getPrevState(cUIState* desc, int stateData)
     case 36:
     case 37:
     case 38:
-#if RETAIL_VTABLES
-        return cFEStateOptions_cFEStateOptions1(cMemMan_alloc(84, "cFEStateOptions", 0, 0), mpEngine, 0);
-#else
         return new ("cFEStateOptions", 0, 0) cFEStateOptions(mpEngine, 0);
-#endif /* RETAIL_VTABLES */
     case 33:
         switch (stateData) {
         case 0:
             if (mProfileLaunchScreen == 34) {
-#if RETAIL_VTABLES
-                return cFEStateOptions_cFEStateOptions1(cMemMan_alloc(84, "cFEStateOptions", 0, 0), mpEngine, 0);
-#else
                 return new ("cFEStateOptions", 0, 0) cFEStateOptions(mpEngine, 0);
-#endif /* RETAIL_VTABLES */
             }
-#if RETAIL_VTABLES
-            return cFEStateOptionsSaveLoad_cFEStateOptionsSaveLoad1(
-                cMemMan_alloc(76, "cFEStateOptionsSaveLoad", 0, 0), mpEngine);
-#else
             return new ("cFEStateOptionsSaveLoad", 0, 0) cFEStateOptionsSaveLoad(mpEngine);
-#endif /* RETAIL_VTABLES */
         case 1:
-#if RETAIL_VTABLES
-            SSXApp->setNextModule(cPreGameLoadScreen_cPreGameLoadScreen(
-                                      cMemMan_alloc(8, "cPreGameLoadScreen", 0x100, 0)));
-#else
             SSXApp->setNextModule(new ("cPreGameLoadScreen", 0x100, 0) cPreGameLoadScreen);
-#endif /* RETAIL_VTABLES */
             break;
         case 2:
             if (IsMode1_1A16C0()) {
@@ -1029,65 +672,26 @@ cUIState* cFECustom::getPrevState(cUIState* desc, int stateData)
         return (cUIState*)((cFEStateTitle*)cMemMan_alloc(76, "cFEStateTitle", 0, 0))->cFEStateTitle1(mpEngine);
     case 40:
     case 41:
-#if RETAIL_VTABLES
-        return cFEStateLodge_cFEStateLodge(cMemMan_alloc(88, "cFEStateLodge", 0, 0), mpEngine);
-#else
         return new ("cFEStateLodge", 0, 0) cFEStateLodge(mpEngine);
-#endif /* RETAIL_VTABLES */
     case 43:
         if (gInLodge != 0) {
-#if RETAIL_VTABLES
-            return cFEStateLodgeRiderDetail_cFEStateLodgeRiderDetail(
-                cMemMan_alloc(76, "cFEStateLodgeRiderDetail", 0, 0), mpEngine);
-#else
             return new ("cFEStateLodgeRiderDetail", 0, 0) cFEStateLodgeRiderDetail(mpEngine);
-#endif /* RETAIL_VTABLES */
         }
-#if RETAIL_VTABLES
-        return cFEStateCharSetup_cFEStateCharSetup(cMemMan_alloc(80, "cFEStateCharSetup", 0, 0),
-                                                   mpEngine, desc->mUserNum);
-#else
         return new ("cFEStateCharSetup", 0, 0) cFEStateCharSetup(mpEngine, desc->mUserNum);
-#endif /* RETAIL_VTABLES */
     case 42:
-#if RETAIL_VTABLES
-        return cFEStateLodgeRiderDetail_cFEStateLodgeRiderDetail(cMemMan_alloc(76, "cFEStateLodgeRiderDetail", 0, 0),
-                                                                 mpEngine);
-#else
         return new ("cFEStateLodgeRiderDetail", 0, 0) cFEStateLodgeRiderDetail(mpEngine);
-#endif /* RETAIL_VTABLES */
     case 46:
         if (gInLodge != 0) {
-#if RETAIL_VTABLES
-            return cFEStateLodgeRiderDetail_cFEStateLodgeRiderDetail(
-                cMemMan_alloc(76, "cFEStateLodgeRiderDetail", 0, 0), mpEngine);
-#else
             return new ("cFEStateLodgeRiderDetail", 0, 0) cFEStateLodgeRiderDetail(mpEngine);
-#endif /* RETAIL_VTABLES */
         }
         return cFEStateRiderDetail_cFEStateRiderDetail(cMemMan_alloc(84, "cFEStateRiderDetail", 0, 0),
                                                        mpEngine, desc->mUserNum);
     case 44:
-#if RETAIL_VTABLES
-        return cFEStateMountainRoom_cFEStateMountainRoom(cMemMan_alloc(200, "cFEStateMountainRoom", 0, 0),
-                                                         mpEngine, desc->mUserNum);
-#else
         return new ("cFEStateMountainRoom", 0, 0) cFEStateMountainRoom(mpEngine, desc->mUserNum);
-#endif /* RETAIL_VTABLES */
     case 45:
-#if RETAIL_VTABLES
-        return cFEStatePeakRoom_cFEStatePeakRoom(cMemMan_alloc(228, "cFEStatePeakRoom", 0, 0),
-                                                 mpEngine, desc->mUserNum, stateData);
-#else
         return new ("cFEStatePeakRoom", 0, 0) cFEStatePeakRoom(mpEngine, desc->mUserNum, stateData);
-#endif /* RETAIL_VTABLES */
     case 47:
-#if RETAIL_VTABLES
-        return cFEStateRewardsRoom_cFEStateRewardsRoom(cMemMan_alloc(80, "cFEStateRewardsRoom", 0, 0),
-                                                       mpEngine, desc->mUserNum, stateData != 0);
-#else
         return new ("cFEStateRewardsRoom", 0, 0) cFEStateRewardsRoom(mpEngine, desc->mUserNum, stateData != 0);
-#endif /* RETAIL_VTABLES */
     }
     return 0;
 }

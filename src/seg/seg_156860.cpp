@@ -2923,12 +2923,7 @@ static inline int gcNoNISPlaying_8CB0()
 static inline unsigned short* gcString_8CB0(char* name)
 {
     cFELocale* tbl = SSXApp->FELocale;
-#if RETAIL_VTABLES
-    sVEntS_8CB0* vt = (sVEntS_8CB0*)VPTR_OF(cUILocaleInterface, tbl);
-    return vt[4].fn(vthis(tbl, vt[4]), GetHashValue32(name));
-#else
     return tbl->getStringByHash(GetHashValue32(name));
-#endif /* RETAIL_VTABLES */
 }
 
 /**

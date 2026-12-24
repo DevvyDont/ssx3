@@ -91,19 +91,7 @@ extern unsigned short str_sp_b[];
  */
 extern "C" void* cOVState_cOVState(cOVState* ovState, cUIEngine* engine, tOVStateEnum id)
 {
-#if RETAIL_VTABLES
-    cUIState_cUIState_ov(ovState, engine);
-    ovState->mOVID = id;
-    ovState->mDoneTransition = 0;
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_vtbl;
-    ovState->mAllowPauseMenu = false;
-    ovState->mRemovePDA = 0;
-    unsigned short chatInit = str_sp_b[0];
-    (*(unsigned short *)ovState->mszChatBuff) = chatInit;
-    return ((void*)ovState);
-#else
     return new (ovState) cOVState(engine, id);
-#endif /* RETAIL_VTABLES */
 }
 #endif
 
@@ -239,20 +227,7 @@ INCLUDE_ASM("fe/all_in_one_fe", cOVTemplate_Dialog_cOVTemplate_Dialog);
  */
 extern "C" void *cOVTemplate_Dialog_cOVTemplate_Dialog(cOVTemplate_Dialog* ovState, cUIEngine* engine,
                                                          tOVStateEnum overlayId) {
-#if RETAIL_VTABLES
-    cUIState_cUIState(ovState);
-    ovState->mOVID = overlayId;
-    ovState->mDoneTransition = 0;
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_vtbl;
-    ovState->mAllowPauseMenu = false;
-    ovState->mRemovePDA = 0;
-    unsigned short chatInit = str_sp_b[0];
-    VPTR_OF(cListNode, ovState) = (void**)cOVTemplate_Dialog_vtbl;
-    (*(unsigned short *)ovState->mszChatBuff) = chatInit;
-    return ((void*)ovState);
-#else
     return new (ovState) cOVTemplate_Dialog(engine, overlayId);
-#endif /* RETAIL_VTABLES */
 }
 #endif
 
@@ -3125,21 +3100,7 @@ extern void *cUIState_cUIState_1558(void*) __asm__("cUIState_cUIState");
  */
 extern "C" void *cOVTemplate_PauseMenu_cOVTemplate_PauseMenu(cOVTemplate_PauseMenu* ovState, cUIEngine* engine,
                                                                tOVStateEnum overlayId) {
-#if RETAIL_VTABLES
-    cUIState_cUIState_1558(ovState);
-    ovState->mOVID = overlayId;
-    ovState->mDoneTransition = 0;
-    VPTR_OF(cListNode, ovState) = (void**)cOVState_vtbl;
-    ovState->mAllowPauseMenu = false;
-    ovState->mRemovePDA = 0;
-    unsigned short chatInit = str_sp_b[0];
-    VPTR_OF(cListNode, ovState) = (void**)cOVTemplate_PauseMenu_vtbl;
-    *(unsigned short*)ovState->mszChatBuff = chatInit;
-    ovState->mpThread = 0;
-    return ((void*)ovState);
-#else
     return new (ovState) cOVTemplate_PauseMenu(engine, overlayId);
-#endif /* RETAIL_VTABLES */
 }
 #endif
 

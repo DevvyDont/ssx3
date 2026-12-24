@@ -1128,11 +1128,7 @@ struct cTextDB_5098 {
 #define TextDB_5098 (*(cTextDB_5098**)((char*)SSXApp + 0x8C))
 
 // A macro, not an inline helper: an inline's key parameter is a pseudo that loop.c hoists out of case 0's loop.
-#if RETAIL_VTABLES
-#define Loc_5098(key) (TextDB_5098->vt[4].fn((char*)TextDB_5098 + TextDB_5098->vt[4].delta, GetHashValue32(key)))
-#else
 #define Loc_5098(key) (SSXApp->FELocale->getStringByHash(GetHashValue32(key)))
-#endif /* RETAIL_VTABLES */
 
 
 
@@ -1428,13 +1424,7 @@ struct sVEntry00204FF0 {
 
 static inline unsigned short* setPic00204FF0(char* name)
 {
-#if RETAIL_VTABLES
-    cFELocale* obj = SSXApp->FELocale;
-    sVEntry00204FF0* vt = (sVEntry00204FF0*)VPTR_OF(cUILocaleInterface, obj);
-    return vt[4].fn(vthis(obj, vt[4]), GetHashValue32(name));
-#else
     return SSXApp->FELocale->getStringByHash(GetHashValue32(name));
-#endif /* RETAIL_VTABLES */
 }
 
 /**
@@ -1495,11 +1485,7 @@ struct cUIText;
 #define TextDB_5098 (*(cTextDB_5098**)((char*)SSXApp + 0x8C))
 
 // A macro, not an inline helper: an inline's key parameter is a pseudo that loop.c hoists out of case 0's loop.
-#if RETAIL_VTABLES
-#define Loc_5098(key) (TextDB_5098->vt[4].fn((char*)TextDB_5098 + TextDB_5098->vt[4].delta, GetHashValue32(key)))
-#else
 #define Loc_5098(key) (SSXApp->FELocale->getStringByHash(GetHashValue32(key)))
-#endif /* RETAIL_VTABLES */
 
 
 // (prototype from their definition at line 1392)
@@ -2286,13 +2272,7 @@ void cUITemplate_MAP::setupLocationInfo()
                 strcpy3((unsigned short*)fmt, "%S");
                 sprintf1_v(part, fmt, (char*)race->getLocationName(desc.w[0]));
                 cFELocale* loc = SSXApp->FELocale;
-#if RETAIL_VTABLES
-                sLocVEntry_207430* vt = (sLocVEntry_207430*)VPTR_OF(cUILocaleInterface, loc);
-                void* thisp = vthis(loc, vt[4]);
-                strcpy1(pre, vt[4].fn(thisp, GetHashValue32("kT_HELPLockCompEvent")));
-#else
                 strcpy1(pre, loc->getStringByHash(GetHashValue32("kT_HELPLockCompEvent")));
-#endif /* RETAIL_VTABLES */
                 sprintf1_v(line, pre, part);
                 mapObj->setUnicodeStringWrap((unsigned short*)line);
             }
@@ -2307,13 +2287,7 @@ void cUITemplate_MAP::setupLocationInfo()
                 strcpy3((unsigned short*)fmt, str_pct_S_Jam_b);
                 sprintf1_v(part, fmt, (char*)race->getLocationName(desc.w[0]));
                 cFELocale* loc = SSXApp->FELocale;
-#if RETAIL_VTABLES
-                sLocVEntry_207430* vt = (sLocVEntry_207430*)VPTR_OF(cUILocaleInterface, loc);
-                void* thisp = vthis(loc, vt[4]);
-                strcpy1(pre, vt[4].fn(thisp, GetHashValue32("kT_HELPLockCompEvent")));
-#else
                 strcpy1(pre, loc->getStringByHash(GetHashValue32("kT_HELPLockCompEvent")));
-#endif /* RETAIL_VTABLES */
                 sprintf1_v(line, pre, part);
                 mapObj->setUnicodeStringWrap((unsigned short*)line);
             }
