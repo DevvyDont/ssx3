@@ -1,63 +1,68 @@
 #include "common.h"
-#include "main/gamemodehandler.h"
-#include "ai/ridermetrix.h"
-#include "ai/player.h"
-#include "be/beintnewrace.h"
-#include "be/beintreward.h"
 #include "main/gamemode.h"
+#include "main/gamemodehandler.h"
+#include "ai/player.h"
+#include "be/beintreward.h"
 #include "be/beintnetwork.h"
 #include "main/game.h"
 #include "main/ssxapp.h"
-#include "ai/rider.h"
 #include "ai/ai.h"
 #include "replay/frameptr.h"
 #include "pc_hook.h"
 #include "be/be.h"
-#include "be/beintplayer.h"
 #include "be/beintscore.h"
 #include "be/belibrary.h"
 #include "libc.h"
 #include "main/memcard.h"
+#include "main/updaterate.h"
 
 #ifdef SKIP_ASM
-extern int cGameModeMan_iRanking[];
-extern int cGameModeMan_iCharRank[];
+const int kDidNotFinishTime = 100 * 60 * kFrameUpdateHz; // the time of those who never finish
+const float kFirstPlaceBoost = 0.7f;                     // a start with this much boost, of a full bar
+const float kSecondPlaceBoost = 0.35f;
+
+static inline bool hasFinished(cRider* rider)
+{
+    return rider->mFinishTime >= 0.0f;
+}
+
+static inline bool isNoCourse(int locationID)
+{
+    return locationID >= kLOCATION_HUB_A;
+}
+
+static inline bool isStation(int locationID)
+{
+    return isNoCourse(locationID) && locationID < kLOCATION_DEBUG;
+}
 #endif
 
 //100%
 INCLUDE_ASM("main/gamemodehandler", cGameModeHandler_purge);
 #ifdef SKIP_ASM
-/**
- * Purges a game-mode handler: resets the game-mode manager to "no event" and clears its tables.
- *
- * Through cGameModeHandler_pManager it sets bIsEventDone to 1, iCurrModeHandler, iLocation, iNextLocation and
- * iCurrentGameEvent to -1, clears the heat numbers, AI counts, time limit, point target and flags, zeroes iCharacters
- * and iCheatCharacters, then calls the handler's own slot +0x2C (cGameModeHandler_cleanRiderRanksTime by default). It is slot +0x1C of every
- * handler vtable; cGameModeMan_initGameMode calls it on the old handler.
- */
+/** Leaves the manager with no event. */
 void cGameModeHandler::purge()
 {
-    cGameModeMan* gm = cGameModeHandler_pManager;
-    gm->bIsEventDone = 1;
-    gm->iCurrModeHandler = -1;
-    gm->iLocation = -1;
-    gm->iNextLocation = -1;
-    gm->iCurrentGameEvent = -1;
-    gm->bIsLastHeat = 0;
-    gm->iHeatNum = 0;
-    gm->iNextHeat = 0;
-    gm->iRestoreHeat = 0;
-    gm->iNumberAI = 0;
-    gm->iSimAI = 0;
-    gm->uiTimeLimit = 0;
-    gm->uiPointTarget = 0;
-    gm->unk_80 = 0;
-    gm->bIsTimedEvent = 0;
-    gm->bHasPointTarget = 0;
-    gm->unk_90 = 0;
-    gm->unk_94 = 0;
-    memset(gm->iCharacters, 0, 40);
-    memset(cGameModeHandler_pManager->iCheatCharacters, 0, 40);
+    pManager->bIsEventDone = true;
+    pManager->iCurrModeHandler = -1;
+    pManager->iLocation = -1;
+    pManager->iNextLocation = -1;
+    pManager->iCurrentGameEvent = -1;
+    pManager->bIsLastHeat = false;
+    pManager->iHeatNum = 0;
+    pManager->iNextHeat = 0;
+    pManager->iRestoreHeat = 0;
+    pManager->iNumberAI = 0;
+    pManager->iSimAI = 0;
+    pManager->uiTimeLimit = 0;
+    pManager->uiPointTarget = 0;
+    pManager->unk_80 = 0;
+    pManager->bIsTimedEvent = false;
+    pManager->bHasPointTarget = false;
+    pManager->unk_90 = 0;
+    pManager->unk_94 = 0;
+    memset(pManager->iCharacters, 0, sizeof(pManager->iCharacters));
+    memset(pManager->iCheatCharacters, 0, sizeof(pManager->iCheatCharacters));
     cleanRiderRanksTime();
 }
 #endif
@@ -65,333 +70,250 @@ void cGameModeHandler::purge()
 //100%
 INCLUDE_ASM("main/gamemodehandler", cGameModeHandler_cleanRiderRanksPoints);
 #ifdef SKIP_ASM
-/**
- * Clears the rank and score tables for a scored event.
- *
- * Fills cGameModeMan_iRanking with the byte 9, and cGameModeMan_iCharRank, the score table
- * cGameModeMan::uiFinalScores, cGameModeMan::bDidNotFinish and cGameModeMan::bGiveUp
- * with 0. It is slot +0x24 of every handler vtable. Quirk: memset with 9 makes each rank word 0x09090909, not 9.
- */
+/** Before a scored event: no points yet. (The nines go into every byte: a rank is 0x09090909 until it is known.) */
 void cGameModeHandler::cleanRiderRanksPoints()
 {
-    memset(cGameModeMan_iRanking, 9, 40);
-    memset(cGameModeMan_iCharRank, 0, 40);
-    memset(cGameModeMan::uiFinalScores, 0, 40);
-    memset(cGameModeMan::bDidNotFinish, 0, 40);
-    memset(cGameModeMan::bGiveUp, 0, 0x18);
+    memset(cGameModeMan::iRanking, 9, sizeof(cGameModeMan::iRanking));
+    memset(cGameModeMan::iCharRank, 0, sizeof(cGameModeMan::iCharRank));
+    memset(cGameModeMan::uiFinalScores, 0, sizeof(cGameModeMan::uiFinalScores));
+    memset(cGameModeMan::bDidNotFinish, 0, sizeof(cGameModeMan::bDidNotFinish));
+    memset(cGameModeMan::bGiveUp, 0, sizeof(cGameModeMan::bGiveUp));
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/gamemodehandler", cGameModeHandler_cleanRiderRanksTime);
 #ifdef SKIP_ASM
-/**
- * Clears the rank and score tables for a timed event.
- *
- * Fills cGameModeMan_iRanking and the time table cGameModeMan::uiFinalScores with the byte 9 (0x09090909 per word, a large time), and cGameModeMan_iCharRank,
- * cGameModeMan::bDidNotFinish and cGameModeMan::bGiveUp with 0. It is slot +0x2C of every handler vtable;
- * cGameModeHandler_purge calls it.
- */
+/** Before a timed event: every time is 0x09090909 ticks, later than any that is ridden. */
 void cGameModeHandler::cleanRiderRanksTime()
 {
-    memset(cGameModeMan_iRanking, 9, 40);
-    memset(cGameModeMan_iCharRank, 0, 40);
-    memset(cGameModeMan::uiFinalScores, 9, 40);
-    memset(cGameModeMan::bDidNotFinish, 0, 40);
-    memset(cGameModeMan::bGiveUp, 0, 0x18);
+    memset(cGameModeMan::iRanking, 9, sizeof(cGameModeMan::iRanking));
+    memset(cGameModeMan::iCharRank, 0, sizeof(cGameModeMan::iCharRank));
+    memset(cGameModeMan::uiFinalScores, 9, sizeof(cGameModeMan::uiFinalScores));
+    memset(cGameModeMan::bDidNotFinish, 0, sizeof(cGameModeMan::bDidNotFinish));
+    memset(cGameModeMan::bGiveUp, 0, sizeof(cGameModeMan::bGiveUp));
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/gamemodehandler", cGMBigAirHandler_init);
 #ifdef SKIP_ASM
-// PORT: buildRaceCharacterLineup is defined as (void); this caller passes self.
-extern "C" void buildRaceCharacterLineup_self(void* self) __asm__("buildRaceCharacterLineup");
-extern "C" void cGMBigAirHandler_fillScoreTable(cGMBigAirHandler* self);
-
-static inline cAI* race_238E20()
-{
-    return SSXApp->Game->AI;
-}
-
 /**
- * Starts a heat of the scored three-heat event (kHANDLER_BIGAIR, vtable cGMBigAirHandler_vtbl; the offline freestyle
- * events kGAMEEVENT_SLOPESTYLE, SUPERPIPE and BIGAIR).
- *
- * Sets the time limit from cBENewRaceInterface_getTimeLimit(race, heat) * 60 and iHeatNum from iNextHeat. Heat 1 (or 0) sets five timed AI
- * riders and, when the event was done, clears the score table (+0x4, 3 heats x 10 riders), runs slot +0x24, picks the
- * line-up (buildRaceCharacterLineup) and the AI scores (cGMBigAirHandler_fillScoreTable); it then ranks twice with sortScores (cGameModeMan_sortScores) and
- * puts the two leaders' characters in the race (AI + 0x20, + 0x24). Heat 2 ranks on heats 1 + 2; heat 3 is the last
- * heat and ranks on heat 3. When the game path (newRace.cGamePath) is not 0 it first sets up a single heat-3 event with fresh
- * line-up. It fills the init slot (+0x14), which cGameModeMan_restartHeat calls.
+ * The heats are ranked by different sums: the first alone, the second with the first, the final alone. Only the player
+ * (and one other in a single Slopestyle) really rides; the others get their scores for all heats before the first.
  */
 void cGMBigAirHandler::init()
 {
-    cBENewRaceInterface* race = (cBENewRaceInterface*)cBE::getBE()->getInterface(0);
+    cBENewRaceInterface* race = (cBENewRaceInterface*)cBE::getBE()->getInterface(kInt_Newrace);
     int i;
-    cGameModeMan* gm = cGameModeHandler_pManager;
-    int quick = cBENewRaceInterface_newRace.cGamePath;
-    gm->bHasPointTarget = 0;
-    gm->uiPointTarget = 0;
-    if (quick != 0) {
-        gm->iNumberAI = 5;
-        if (gm->iCurrentGameEvent == kGAMEEVENT_SLOPESTYLE) {
-            gm->iSimAI = 4;
-        } else {
-            gm->iSimAI = 5;
-        }
-        cGameModeMan* gameModeMan = cGameModeHandler_pManager;
-        gameModeMan->iNextLocation = -1;
-        gameModeMan->unk_90 = 0;
-        if (gameModeMan->iCurrentGameEvent == kGAMEEVENT_SLOPESTYLE) {
-            gameModeMan->unk_94 = gameModeMan->iCurrentGameEvent;
-        } else {
-            gameModeMan->unk_94 = 0;
-        }
-        memset(uiScore, 0, 0x78);
+    int gamePath = cBENewRaceInterface_newRace.cGamePath;
+    pManager->bHasPointTarget = false;
+    pManager->uiPointTarget = 0;
+    if (gamePath != kGAMEPATH_WORLDCIRCUIT) { // a single event is a final
+        pManager->iNumberAI = 5;
+        if (pManager->iCurrentGameEvent == kGAMEEVENT_SLOPESTYLE)
+            pManager->iSimAI = 4;
+        else
+            pManager->iSimAI = 5;
+        pManager->iNextLocation = -1;
+        pManager->unk_90 = 0;
+        if (pManager->iCurrentGameEvent == kGAMEEVENT_SLOPESTYLE)
+            pManager->unk_94 = 1;
+        else
+            pManager->unk_94 = 0;
+        memset(uiScore, 0, sizeof(uiScore));
         cleanRiderRanksPoints();
-        if (cGameModeHandler_pManager->bIsEventDone == true) {
-            buildRaceCharacterLineup_self(this);
-        }
-        cGameModeMan* modeMan = cGameModeHandler_pManager;
-        modeMan->iNextHeat = 3;
-        modeMan->iRestoreHeat = 3;
-        this->fillScoreTable();
+        if (pManager->bIsEventDone == true)
+            buildRaceCharacterLineup();
+        pManager->iNextHeat = cGameModeMan::kFinalHeat;
+        pManager->iRestoreHeat = cGameModeMan::kFinalHeat;
+        fillScoreTable();
     }
-    cGameModeHandler_pManager->uiTimeLimit = race->getTimeLimit(cGameModeHandler_pManager->iHeatNum) * 60;
-    cGameModeMan* modeManager = cGameModeHandler_pManager;
-    if (modeManager->iCurrentGameEvent == kGAMEEVENT_SUPERPIPE) {
-        modeManager->unk_94 = 0;
-    } else {
-        modeManager->unk_94 = 1;
-    }
-    cGameModeMan* manager = cGameModeHandler_pManager;
-    int nextHeat = manager->iNextHeat;
-    manager->iHeatNum = nextHeat;
-    switch (nextHeat) {
+    pManager->uiTimeLimit = race->getTimeLimit(pManager->iHeatNum) * kFrameUpdateHz;
+    if (pManager->iCurrentGameEvent == kGAMEEVENT_SUPERPIPE)
+        pManager->unk_94 = 0;
+    else
+        pManager->unk_94 = 1;
+    pManager->iHeatNum = pManager->iNextHeat;
+    switch (pManager->iHeatNum) {
     case 0:
-    case cGameModeMan::kHeat1: {
-        manager->iHeatNum = 1;
-        manager->iNextHeat = 1;
-        manager->iRestoreHeat = 1;
-        manager->iNumberAI = 5;
-        manager->bIsTimedEvent = 1;
-        manager->unk_90 = 0;
-        manager->bAreResultsLocked = 0;
-        manager->bIsLastHeat = 0;
-        manager->unk_80 = 0;
-        manager->iSimAI = 5;
-        manager->iNextLocation = -1;
+    case cGameModeMan::kHeat1:
+        pManager->iHeatNum = cGameModeMan::kHeat1;
+        pManager->iNextHeat = cGameModeMan::kHeat1;
+        pManager->iRestoreHeat = cGameModeMan::kHeat1;
+        pManager->iNumberAI = 5;
+        pManager->bIsTimedEvent = true;
+        pManager->unk_90 = 0;
+        pManager->bAreResultsLocked = false;
+        pManager->bIsLastHeat = false;
+        pManager->unk_80 = 0;
+        pManager->iSimAI = 5;
+        pManager->iNextLocation = -1;
         uiScore[0][0] = 0;
         uiScore[1][0] = 0;
         uiScore[2][0] = 0;
-        unsigned int* firstHeatScores = uiScore[0];
-        if (manager->bIsEventDone == true) {
-            memset(firstHeatScores, 0, 0x78);
+        if (pManager->bIsEventDone == true) {
+            memset(uiScore, 0, sizeof(uiScore));
             cleanRiderRanksPoints();
-            buildRaceCharacterLineup_self(this);
-            this->fillScoreTable();
+            buildRaceCharacterLineup();
+            fillScoreTable();
         }
+        // The two who will be best in the final are loaded for the podium.
         cGameModeMan::uiFinalScores[0] = 0;
-        for (i = 1; i < cGameModeHandler_pManager->iNumberAI + 1; i++) {
+        for (i = 1; i < pManager->iNumberAI + 1; i++)
             cGameModeMan::uiFinalScores[i] = uiScore[2][i];
-        }
-        cGameModeHandler_pManager->sortScores(cGameModeHandler_pManager->iNumberAI + 1);
-        {
-            cGameModeMan* pManager = cGameModeHandler_pManager;
-            race_238E20()->PodiumActorList[0] = pManager->iCharacters[cGameModeMan_iCharRank[0]];
-            race_238E20()->PodiumActorList[1] = pManager->iCharacters[cGameModeMan_iCharRank[1]];
-            for (i = 1; i < cGameModeHandler_pManager->iNumberAI + 1; i++) {
-                cGameModeMan::uiFinalScores[i] = firstHeatScores[i];
-            }
-        }
-        cGameModeHandler_pManager->sortScores(cGameModeHandler_pManager->iNumberAI + 1);
-        cGameModeHandler_pManager->bIsEventDone = 0;
+        pManager->sortScores(pManager->iNumberAI + 1);
+        SSXApp->Game->AI->PodiumActorList[0] = pManager->iCharacters[cGameModeMan::iCharRank[0]];
+        SSXApp->Game->AI->PodiumActorList[1] = pManager->iCharacters[cGameModeMan::iCharRank[1]];
+        for (i = 1; i < pManager->iNumberAI + 1; i++)
+            cGameModeMan::uiFinalScores[i] = uiScore[0][i];
+        pManager->sortScores(pManager->iNumberAI + 1);
+        pManager->bIsEventDone = false;
         break;
-    }
     case cGameModeMan::kHeat2:
-        manager->bAreResultsLocked = 0;
-        manager->iNextHeat = 1;
-        manager->iRestoreHeat = 1;
-        manager->bIsLastHeat = 0;
+        pManager->bAreResultsLocked = false;
+        pManager->iNextHeat = cGameModeMan::kHeat1;
+        pManager->iRestoreHeat = cGameModeMan::kHeat1;
+        pManager->bIsLastHeat = false;
         cGameModeMan::uiFinalScores[0] = 0;
-        for (i = 1; i < cGameModeHandler_pManager->iNumberAI + 1; i++) {
+        for (i = 1; i < pManager->iNumberAI + 1; i++)
             cGameModeMan::uiFinalScores[i] = uiScore[1][i] + uiScore[0][i];
-        }
-        cGameModeHandler_pManager->sortScores(cGameModeHandler_pManager->iNumberAI + 1);
+        pManager->sortScores(pManager->iNumberAI + 1);
         break;
     case cGameModeMan::kFinalHeat:
-        manager->bIsLastHeat = 1;
-        manager->iNextHeat = 3;
-        manager->iRestoreHeat = 3;
-        manager->bIsTimedEvent = 1;
-        manager->bAreResultsLocked = 0;
-        manager->bIsEventDone = 0;
+        pManager->bIsLastHeat = true;
+        pManager->iNextHeat = cGameModeMan::kFinalHeat;
+        pManager->iRestoreHeat = cGameModeMan::kFinalHeat;
+        pManager->bIsTimedEvent = true;
+        pManager->bAreResultsLocked = false;
+        pManager->bIsEventDone = false;
         cGameModeMan::uiFinalScores[0] = 0;
-        for (i = 1; i < cGameModeHandler_pManager->iNumberAI + 1; i++) {
+        for (i = 1; i < pManager->iNumberAI + 1; i++)
             cGameModeMan::uiFinalScores[i] = uiScore[2][i];
-        }
-        cGameModeHandler_pManager->sortScores(cGameModeHandler_pManager->iNumberAI + 1);
+        pManager->sortScores(pManager->iNumberAI + 1);
         break;
     }
-    PC_HOOK(freestyle_rules, cGameModeHandler_pManager); // PC: solo Freestyle, its clock (pc/tracks/freestyle.cpp)
+    PC_HOOK(freestyle_rules, pManager); // PC: solo Freestyle, its clock (pc/tracks/freestyle.cpp)
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/gamemodehandler", cGMBigAirHandler_raceFinish);
 #ifdef SKIP_ASM
-extern "C" int cAI_isRaceFinished(void* race);
-
-
-
-
-static inline cAI* Race_239230()
-{
-    return SSXApp->Game->AI;
-}
-
-static inline cRider* Rider_239230(int i)
-{
-    return Race_239230()->Riders[i];
-}
-
 /**
- * Records a rider's heat score in the scored three-heat event and, when the race is over, decides the next heat.
- *
- * Stores the rider's score (its metrics block + 0xFC + 0x9C) or 0 when it did not finish (cGameModeMan::bDidNotFinish marks that) in the
- * heat's column. Once cAI_isRaceFinished: heat 1 ranks on heats 1 + 2 and sends a top-3 rider to heat 3; heat 2 also
- * reports the result to the player interface (cBENewPlayerInterface_recordDifficultyWin for a win, cBENewPlayerInterface_recordDifficultyLoss for a loss, career only); heat 3
- * estimates unfinished riders' scores (cRider_estimateFinishScore), locks the results and ranks. Finally sets the human
- * rider's +0x2F8 to 0.7, 0.35 or 0 for first, second or other place. Slot +0x44 (raceFinish) of cGMBigAirHandler_vtbl.
- *
- * @param idx  the rider index
+ * The first three go to the final, after the first heat or after the two together; the others ride the second heat or
+ * have lost. A medal place in the final wins the event. A win gives the player a head start of boost.
  */
-void cGMBigAirHandler::raceFinish(int idx)
+void cGMBigAirHandler::raceFinish(int iRider)
 {
-    cBE::getBE()->getInterface(0);
-    cBENewPlayerInterface* player = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
-    int quick = cBENewRaceInterface_newRace.cGamePath;
-    int n = player->getHumanRider(false);
-    tRiderStats st = *(&Rider_239230(idx)->mMetrix->Totals);
-    if (Rider_239230(idx)->mDidNotFinish != 0) {
-        uiScore[cGameModeHandler_pManager->iHeatNum - 1][idx] = 0;
-        cGameModeMan::bDidNotFinish[idx] = 1;
+    cBE::getBE()->getInterface(kInt_Newrace);
+    cBENewPlayerInterface* player = (cBENewPlayerInterface*)cBE::getBE()->getInterface(kInt_Newplayer);
+    int gamePath = cBENewRaceInterface_newRace.cGamePath;
+    int humanRider = player->getHumanRider(false);
+    tRiderStats stats = SSXApp->Game->AI->getRider(iRider)->mMetrix->Totals;
+    if (SSXApp->Game->AI->getRider(iRider)->mDidNotFinish) {
+        uiScore[pManager->iHeatNum - 1][iRider] = 0;
+        cGameModeMan::bDidNotFinish[iRider] = true;
     } else {
-        uiScore[cGameModeHandler_pManager->iHeatNum - 1][idx] = st.TotalPoints;
-        cGameModeMan::bDidNotFinish[idx] = 0;
+        uiScore[pManager->iHeatNum - 1][iRider] = stats.TotalPoints;
+        cGameModeMan::bDidNotFinish[iRider] = false;
     }
-    if (Race_239230()->isRaceFinished() == 0)
+    if (!SSXApp->Game->AI->isRaceFinished())
         return;
-    cGameModeMan* gm = cGameModeHandler_pManager;
-    switch (gm->iHeatNum) {
+
+    switch (pManager->iHeatNum) {
     case cGameModeMan::kHeat1:
-        gm->iRestoreHeat = gm->iNextHeat;
-        for (int i = 0; i < cGameModeHandler_pManager->iNumberAI + 1; i++)
+        pManager->iRestoreHeat = pManager->iNextHeat;
+        for (int i = 0; i < pManager->iNumberAI + 1; i++)
             cGameModeMan::uiFinalScores[i] = uiScore[0][i] + uiScore[1][i];
-        cGameModeHandler_pManager->sortScores(cGameModeHandler_pManager->iNumberAI + 1);
-        if (cGameModeMan_iRanking[idx] < 3)
-            cGameModeHandler_pManager->iNextHeat = 3;
+        pManager->sortScores(pManager->iNumberAI + 1);
+        if (cGameModeMan::iRanking[iRider] < 3)
+            pManager->iNextHeat = cGameModeMan::kFinalHeat;
         else
-            cGameModeHandler_pManager->iNextHeat = cGameModeHandler_pManager->iHeatNum + 1;
-        for (int i = 0; i < cGameModeHandler_pManager->iNumberAI + 1; i++)
+            pManager->iNextHeat = pManager->iHeatNum + 1;
+        for (int i = 0; i < pManager->iNumberAI + 1; i++)
             cGameModeMan::uiFinalScores[i] = uiScore[0][i];
-        if (cGameModeMan_iRanking[idx] >= 3) {
-            cGameModeHandler_pManager->sortScores(cGameModeHandler_pManager->iNumberAI + 1);
-            if (cGameModeMan_iRanking[idx] >= 3) {
-                Rider_239230(idx)->ShouldCelebrateAtFinish = 0;
+        if (cGameModeMan::iRanking[iRider] >= 3) {
+            pManager->sortScores(pManager->iNumberAI + 1);
+            if (cGameModeMan::iRanking[iRider] >= 3) {
+                SSXApp->Game->AI->getRider(iRider)->ShouldCelebrateAtFinish = false;
                 break;
             }
         }
-        Rider_239230(idx)->ShouldCelebrateAtFinish = 1;
+        SSXApp->Game->AI->getRider(iRider)->ShouldCelebrateAtFinish = true;
         break;
     case cGameModeMan::kHeat2:
-        for (int i = 0; i < cGameModeHandler_pManager->iNumberAI + 1; i++)
+        for (int i = 0; i < pManager->iNumberAI + 1; i++)
             cGameModeMan::uiFinalScores[i] = uiScore[0][i] + uiScore[1][i];
-        cGameModeHandler_pManager->sortScores(cGameModeHandler_pManager->iNumberAI + 1);
-        for (int i = 0; i < cGameModeHandler_pManager->iNumberAI + 1; i++)
+        pManager->sortScores(pManager->iNumberAI + 1);
+        for (int i = 0; i < pManager->iNumberAI + 1; i++)
             cGameModeMan::uiFinalScores[i] = uiScore[1][i];
-        gm = cGameModeHandler_pManager;
-        gm->iRestoreHeat = gm->iNextHeat;
-        if (cGameModeMan_iRanking[idx] < 3) {
-            gm->iNextHeat = 3;
-            Rider_239230(idx)->ShouldCelebrateAtFinish = 1;
-            if (quick == 0 && cGameModeMan_iRanking[idx] == 0)
+        pManager->iRestoreHeat = pManager->iNextHeat;
+        if (cGameModeMan::iRanking[iRider] < 3) {
+            pManager->iNextHeat = cGameModeMan::kFinalHeat;
+            SSXApp->Game->AI->getRider(iRider)->ShouldCelebrateAtFinish = true;
+            if (gamePath == kGAMEPATH_WORLDCIRCUIT && cGameModeMan::iRanking[iRider] == cGameModeMan::kFirstPlace)
                 player->recordDifficultyWin(0);
         } else {
-            gm->iNextHeat = 1;
-            Rider_239230(idx)->ShouldCelebrateAtFinish = 0;
-            if (quick == 0)
+            pManager->iNextHeat = cGameModeMan::kHeat1;
+            SSXApp->Game->AI->getRider(iRider)->ShouldCelebrateAtFinish = false;
+            if (gamePath == kGAMEPATH_WORLDCIRCUIT)
                 player->recordDifficultyLoss(0);
         }
         break;
     case cGameModeMan::kFinalHeat: {
-        gm->bAreResultsLocked = 1;
-        int last = Race_239230()->NumberOfComputersAllocated;
+        pManager->bAreResultsLocked = true;
+        int last = SSXApp->Game->AI->getNumComputers();
         for (int i = 0; i < last + 1; i++) {
-            cRider* rider = Rider_239230(i);
-            int done = rider->mFinishTime >= 0.0f;
-            if (!done)
+            cRider* rider = SSXApp->Game->AI->getRider(i);
+            if (!hasFinished(rider))
                 uiScore[2][i] = rider->estimateFinishScore();
         }
-        for (int i = 0; i < cGameModeHandler_pManager->iNumberAI + 1; i++)
+        for (int i = 0; i < pManager->iNumberAI + 1; i++)
             cGameModeMan::uiFinalScores[i] = uiScore[2][i];
-        cGameModeHandler_pManager->sortScores(cGameModeHandler_pManager->iNumberAI + 1);
-        gm = cGameModeHandler_pManager;
+        pManager->sortScores(pManager->iNumberAI + 1);
+        cGameModeMan* gm = pManager;
         gm->iRestoreHeat = gm->iNextHeat;
-        int lost = !(cGameModeMan_iRanking[idx] < 3);
-        if (quick == 0 && !lost) {
+        bool lost = cGameModeMan::iRanking[iRider] >= 3;
+        if (gamePath == kGAMEPATH_WORLDCIRCUIT && !lost) {
             gm->iNextHeat = 0;
             gm->iRestoreHeat = 0;
         } else {
-            gm->iNextHeat = 3;
+            gm->iNextHeat = cGameModeMan::kFinalHeat;
         }
         if (lost) {
-            Rider_239230(idx)->ShouldCelebrateAtFinish = 0;
-            if (quick == 0)
+            SSXApp->Game->AI->getRider(iRider)->ShouldCelebrateAtFinish = false;
+            if (gamePath == kGAMEPATH_WORLDCIRCUIT)
                 player->recordDifficultyLoss(0);
         } else {
-            Rider_239230(idx)->ShouldCelebrateAtFinish = 1;
-            if (quick == 0)
+            SSXApp->Game->AI->getRider(iRider)->ShouldCelebrateAtFinish = true;
+            if (gamePath == kGAMEPATH_WORLDCIRCUIT)
                 player->recordDifficultyWin(0);
         }
         break;
     }
     }
-    int place = cGameModeMan_iRanking[n];
+    int place = cGameModeMan::iRanking[humanRider];
     if (place == cGameModeMan::kFirstPlace)
-        (&Race_239230()->Players[0])[0]->BoostPowerBar = 0.7f;
+        SSXApp->Game->AI->getPlayer(0)->BoostPowerBar = kFirstPlaceBoost;
     else if (place == cGameModeMan::kSecondPlace)
-        (&Race_239230()->Players[0])[0]->BoostPowerBar = 0.35f;
+        SSXApp->Game->AI->getPlayer(0)->BoostPowerBar = kSecondPlaceBoost;
     else
-        (&Race_239230()->Players[0])[0]->BoostPowerBar = 0.0f;
+        SSXApp->Game->AI->getPlayer(0)->BoostPowerBar = 0.0f;
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/gamemodehandler", cGMBigAirHandler_riderCheckpointHit);
 #ifdef SKIP_ASM
-/**
- * Handles a checkpoint in the scored three-heat event: in kGAMEEVENT_SLOPESTYLE adds @p secs seconds to the time
- * limit.
- *
- * Returns true except in kGAMEEVENT_SLOPESTYLE when the new limit is still below the race clock (AI + 0x8). Slot +0x34
- * (riderCheckpointHit) of cGMBigAirHandler_vtbl.
- *
- * @param player  the rider index (unused)
- * @param secs  seconds to add
- * @return true, or false when the extended limit has already run out
- */
-bool cGMBigAirHandler::riderCheckpointHit(int player, int secs)
+/** Slopestyle's checkpoints give time. @return false when the time was up before this one was reached. */
+bool cGMBigAirHandler::riderCheckpointHit(int iRider, int iSecsAdded)
 {
-    cGameModeMan* gameModeMan = cGameModeHandler_pManager;
-    if (gameModeMan->iCurrentGameEvent == kGAMEEVENT_SLOPESTYLE) {
-        unsigned int limit = (unsigned int)SSXApp->Game->AI->AITick;
-        unsigned int newTimeLimit = gameModeMan->uiTimeLimit + secs * 60;
-        gameModeMan->uiTimeLimit = newTimeLimit;
-        if (newTimeLimit < limit) {
+    if (pManager->iCurrentGameEvent == kGAMEEVENT_SLOPESTYLE) {
+        unsigned int now = SSXApp->Game->AI->getAITick();
+        pManager->uiTimeLimit = pManager->uiTimeLimit + iSecsAdded * kFrameUpdateHz;
+        if (pManager->uiTimeLimit < now)
             return false;
-        }
         return true;
     }
     return true;
@@ -401,92 +323,70 @@ bool cGMBigAirHandler::riderCheckpointHit(int player, int secs)
 //100%
 INCLUDE_ASM("main/gamemodehandler", buildRaceCharacterLineup);
 #ifdef SKIP_ASM
-/**
- * Builds the AI line-up: the player's character, the rival, then the other characters in random order.
- *
- * Takes the human rider's character (cBENewPlayerInterface_getRiderCharID) and the rival (cBENewRaceInterface_getRival), shuffles the
- * remaining characters 0-9 with shuffleIntArray and stores them in iCharacters (cheat characters 0, the player's from
- * cBENewPlayerInterface_getRiderCheatCharID). Off the career path (cGamePath != 0) the rival slot gets the last shuffled character instead.
- */
-extern "C" void buildRaceCharacterLineup(void)
+/** Who rides a scored event: the player, the rival (in the career) and the other characters in any order. */
+void cGMBigAirHandler::buildRaceCharacterLineup()
 {
-    int n = 0;
-    cBENewPlayerInterface* player = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
-    cBENewRaceInterface* race = (cBENewRaceInterface*)cBE::getBE()->getInterface(0);
+    int numOthers = 0;
+    cBENewPlayerInterface* player = (cBENewPlayerInterface*)cBE::getBE()->getInterface(kInt_Newplayer);
+    cBENewRaceInterface* race = (cBENewRaceInterface*)cBE::getBE()->getInterface(kInt_Newrace);
     int humanRider = player->getHumanRider(false);
-    int charA = player->getRiderCharID(humanRider);
-    int charB = race->getRival();
-    int list[10];
+    int playerChar = player->getRiderCharID(humanRider);
+    int rivalChar = race->getRival();
+    int others[cGameModeMan::kMaxRiders];
 
-    for (int i = 0; i < 10; i++) {
-        if (i != charA && i != charB) {
-            list[n] = i;
-            n++;
+    for (int i = 0; i < cGameModeMan::kMaxRiders; i++) {
+        if (i != playerChar && i != rivalChar) {
+            others[numOthers] = i;
+            numOthers++;
         }
     }
-    shuffleIntArray(list, n);
-    cGameModeHandler_pManager->iCharacters[0] = charA;
-    cGameModeHandler_pManager->iCheatCharacters[0] = player->getRiderCheatCharID(humanRider);
-    cGameModeHandler_pManager->iCharacters[1] = charB;
-    cGameModeHandler_pManager->iCheatCharacters[1] = 0;
-    for (int j = 0; j < n && j + 2 < 10; j++) {
-        cGameModeHandler_pManager->iCharacters[j + 2] = list[j];
-        cGameModeHandler_pManager->iCheatCharacters[j + 2] = 0;
+    shuffleIntArray(others, numOthers);
+    pManager->iCharacters[0] = playerChar;
+    pManager->iCheatCharacters[0] = player->getRiderCheatCharID(humanRider);
+    pManager->iCharacters[1] = rivalChar;
+    pManager->iCheatCharacters[1] = 0;
+    for (int i = 0; i < numOthers && i + 2 < cGameModeMan::kMaxRiders; i++) {
+        pManager->iCharacters[i + 2] = others[i];
+        pManager->iCheatCharacters[i + 2] = 0;
     }
-    if (cBENewRaceInterface_newRace.cGamePath != 0) {
-        cGameModeHandler_pManager->iCharacters[1] = list[n - 1];
-    }
+    if (cBENewRaceInterface_newRace.cGamePath != kGAMEPATH_WORLDCIRCUIT)
+        pManager->iCharacters[1] = others[numOthers - 1];
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/gamemodehandler", cGMBigAirHandler_fillScoreTable);
 #ifdef SKIP_ASM
-static inline int opt49_239AA0(cBERaceDB* o)
-{
-    return o->cGamePath;
-}
-
-/**
- * Fills the AI riders' scores for all three heats of the scored event.
- *
- * For the non-simulated riders it clears all three heats and ranks them 5, 4, ...; for each simulated AI rider it asks
- * the race interface (cBENewRaceInterface_getSimThreshold) for a score per heat (or repeats heat 1's when the race setting at newRace + 0x49
- * is set), then ranks everyone with sortScores (cGameModeMan_sortScores).
- */
+/** Rolls the scores of the riders who only take part on paper, all heats at once (a single event has one for all). */
 void cGMBigAirHandler::fillScoreTable()
 {
-    cBENewRaceInterface* race = (cBENewRaceInterface*)cBE::getBE()->getInterface(0);
-    cBENewPlayerInterface* player = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
-    int nB = cGameModeHandler_pManager->iSimAI;
-    int numNonSimulated = cGameModeHandler_pManager->iNumberAI - nB;
-    int k = 0;
-    for (int i = 0; i < numNonSimulated + 1; i++) {
-        cGameModeMan_iRanking[i] = 5 - i;
-        for (int j = 0; j < 3; j++) {
-            uiScore[j][i] = 0;
-        }
+    cBENewRaceInterface* race = (cBENewRaceInterface*)cBE::getBE()->getInterface(kInt_Newrace);
+    cBENewPlayerInterface* player = (cBENewPlayerInterface*)cBE::getBE()->getInterface(kInt_Newplayer);
+    int numSimulated = pManager->iSimAI;
+    int numRiding = pManager->iNumberAI - numSimulated;
+    int rider = 0;
+    for (int i = 0; i < numRiding + 1; i++) {
+        cGameModeMan::iRanking[i] = 5 - i;
+        for (int heat = 0; heat < 3; heat++)
+            uiScore[heat][i] = 0;
         cGameModeMan::uiFinalScores[i] = uiScore[0][i];
-        k++;
+        rider++;
     }
-    int nA = numNonSimulated + 1;
-    for (int simRider = 0; simRider < nB; simRider++) {
+    int firstSimulated = numRiding + 1;
+    for (int i = 0; i < numSimulated; i++) {
         for (int heat = 0; heat < 3; heat++) {
-            int repeatFirstHeat = opt49_239AA0(&cBENewRaceInterface_newRace);
-            int same = 0;
-            if (heat != 0) same = 1;
-            if (repeatFirstHeat == 0) same = 0;
-            if (same) {
-                uiScore[heat][k] = uiScore[0][k];
-            } else {
-                uiScore[heat][k] = race->getSimThreshold(heat + 1, simRider, player->getDifficultyLevel(0));
-            }
+            int gamePath = cBENewRaceInterface_newRace.cGamePath;
+            bool oneForAll = gamePath != kGAMEPATH_WORLDCIRCUIT && heat != 0;
+            if (oneForAll)
+                uiScore[heat][rider] = uiScore[0][rider];
+            else
+                uiScore[heat][rider] = race->getSimThreshold(heat + 1, i, player->getDifficultyLevel(0));
         }
-        cGameModeMan::uiFinalScores[k] = uiScore[0][k];
-        cGameModeMan_iRanking[k] = simRider;
-        k++;
+        cGameModeMan::uiFinalScores[rider] = uiScore[0][rider];
+        cGameModeMan::iRanking[rider] = i;
+        rider++;
     }
-    cGameModeHandler_pManager->sortScores(nA + nB);
+    pManager->sortScores(firstSimulated + numSimulated);
     PC_HOOK(career_coop_podium, this); // PC: co-op Freestyle: the podium's scores doubled (pc/ctm)
 }
 #endif
@@ -494,140 +394,95 @@ void cGMBigAirHandler::fillScoreTable()
 //100%
 INCLUDE_ASM("main/gamemodehandler", cGMBigAirHandler_getHeatScore);
 #ifdef SKIP_ASM
-/**
- * Returns a rider's score in one heat of the scored event, or 0 for a heat not run yet.
- *
- * Slot +0x4C (getHeatScore) of cGMBigAirHandler_vtbl; reads uiScore (heat x 10 riders).
- *
- * @param col  the rider index
- * @param row  the heat
- * @return the score, or 0 when @p row is past iHeatNum
- */
-unsigned int cGMBigAirHandler::getHeatScore(int col, int row)
+unsigned int cGMBigAirHandler::getHeatScore(int iRider, int iHeat)
 {
-    if (cGameModeHandler_pManager->iHeatNum < row) {
+    if (pManager->iHeatNum < iHeat)
         return 0;
-    }
-    return uiScore[row][col];
+    return uiScore[iHeat][iRider];
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/gamemodehandler", cGMBigAirHandler_writeToReplayFrame);
 #ifdef SKIP_ASM
-// Serialisation stream (a replay frame): write(buf, size) is its first virtual, read(buf, size) its second.
-/**
- * Saves the scored event handler's 160-byte table (+0x4) to a replay frame with the stream's write (its first virtual).
- *
- * Slot +0x54 (writeToReplayFrame) of cGMBigAirHandler_vtbl.
- *
- * @param stream  the replay stream
- */
-void cGMBigAirHandler::writeToReplayFrame(cReplayFramePtr* stream)
+/** Retail bug: 160 bytes are 40 more than the table has. */
+void cGMBigAirHandler::writeToReplayFrame(cReplayFramePtr* data)
 {
-    stream->write((char*)&uiScore[0][0], 160);
+    data->write((const char*)uiScore, 160);
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/gamemodehandler", cGMBigAirHandler_readFromReplayFrame);
 #ifdef SKIP_ASM
-/**
- * Restores the scored event handler's 160-byte table (+0x4) from a replay frame with the stream's read (its second
- * virtual).
- *
- * Slot +0x5C (readFromReplayFrame) of cGMBigAirHandler_vtbl.
- *
- * @param stream  the replay stream
- */
-// Serialisation stream (a replay frame): write(buf, size) is its first virtual, read(buf, size) its second.
-void cGMBigAirHandler::readFromReplayFrame(cReplayFramePtr* stream)
+/** Retail bug: overwrites the 40 bytes after the object. */
+void cGMBigAirHandler::readFromReplayFrame(cReplayFramePtr* data)
 {
-    stream->read((char*)&uiScore[0][0], 160);
+    data->read((char*)uiScore, 160);
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/gamemodehandler", cGMMPSlopeHandler_init);
 #ifdef SKIP_ASM
-/**
- * Starts the two-player online event of handler 9 (vtable cGMMPSlopeHandler_vtbl; online events 1-3).
- *
- * Sets a single last heat (3) with no AI, a time limit of cBENewRaceInterface_getTimeLimit(race, 3) * 60, runs slot +0x24, puts both
- * players' characters and cheat characters in the tables and clears the two per-player counters (+0x4, +0x6).
- */
+/** Two players, one heat, no others. */
 void cGMMPSlopeHandler::init()
 {
-    cBENewRaceInterface* race = (cBENewRaceInterface*)cBE::getBE()->getInterface(0);
-    cBENewPlayerInterface* player = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
-    cGameModeMan* gm = cGameModeHandler_pManager;
-    gm->unk_80 = 0;
-    gm->bIsEventDone = 0;
-    gm->unk_94 = 0;
-    gm->unk_90 = 0;
-    gm->bAreResultsLocked = 0;
-    gm->iNumberAI = 0;
-    gm->iSimAI = 0;
-    gm->bIsLastHeat = 1;
-    gm->iLocation = -1;
-    gm->iNextLocation = -1;
-    gm->iHeatNum = 3;
-    gm->iNextHeat = 3;
-    gm->iRestoreHeat = 3;
-    gm->bIsTimedEvent = 1;
-    int heatTimeLimit = race->getTimeLimit(3);
-    cGameModeMan* gm2 = cGameModeHandler_pManager;
-    gm2->uiPointTarget = 0;
-    gm2->bHasPointTarget = 0;
-    gm2->uiTimeLimit = heatTimeLimit * 60;
-    memset(gm2->iCharacters, -1, 40);
+    cBENewRaceInterface* race = (cBENewRaceInterface*)cBE::getBE()->getInterface(kInt_Newrace);
+    cBENewPlayerInterface* player = (cBENewPlayerInterface*)cBE::getBE()->getInterface(kInt_Newplayer);
+    pManager->unk_80 = 0;
+    pManager->bIsEventDone = false;
+    pManager->unk_94 = 0;
+    pManager->unk_90 = 0;
+    pManager->bAreResultsLocked = false;
+    pManager->iNumberAI = 0;
+    pManager->iSimAI = 0;
+    pManager->bIsLastHeat = true;
+    pManager->iLocation = -1;
+    pManager->iNextLocation = -1;
+    pManager->iHeatNum = cGameModeMan::kFinalHeat;
+    pManager->iNextHeat = cGameModeMan::kFinalHeat;
+    pManager->iRestoreHeat = cGameModeMan::kFinalHeat;
+    pManager->bIsTimedEvent = true;
+    pManager->uiTimeLimit = race->getTimeLimit(cGameModeMan::kFinalHeat) * kFrameUpdateHz;
+    pManager->uiPointTarget = 0;
+    pManager->bHasPointTarget = false;
+    memset(pManager->iCharacters, -1, sizeof(pManager->iCharacters));
     cleanRiderRanksPoints();
-    cGameModeHandler_pManager->iCharacters[0] = player->getPlayerCharID(0);
-    cGameModeHandler_pManager->iCharacters[1] = player->getPlayerCharID(1);
-    cGameModeHandler_pManager->iCheatCharacters[0] = player->getPlayerCheatCharID(0);
-    cGameModeHandler_pManager->iCheatCharacters[1] = player->getPlayerCheatCharID(1);
+    pManager->iCharacters[0] = player->getPlayerCharID(0);
+    pManager->iCharacters[1] = player->getPlayerCharID(1);
+    pManager->iCheatCharacters[0] = player->getPlayerCheatCharID(0);
+    pManager->iCheatCharacters[1] = player->getPlayerCheatCharID(1);
     LastCheckpointHit[0] = 0;
     LastCheckpointHit[1] = 0;
-    PC_HOOK(freestyle_multi, cGameModeHandler_pManager); // PC: a Track Packs event in Multi Play, its clock (pc/tracks)
+    PC_HOOK(freestyle_multi, pManager); // PC: a Track Packs event in Multi Play, its clock (pc/tracks)
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/gamemodehandler", cGMMPSlopeHandler_raceFinish);
 #ifdef SKIP_ASM
-/**
- * Records a rider's finish in the two-player online event of handler 9 and locks the results when the race is over.
- *
- * Stores the rider's score (or 0 and a did-not-finish mark in cGameModeMan::bDidNotFinish); when cAI_isRaceFinished, sets the event
- * done, locks the results, ranks the two riders with sortScores and clears +0x100 of a rider who did not win. Slot
- * +0x44 (raceFinish) of cGMMPSlopeHandler_vtbl.
- *
- * @param idx  the rider index
- */
-void cGMMPSlopeHandler::raceFinish(int idx)
+void cGMMPSlopeHandler::raceFinish(int iRider)
 {
-    cAI* race = Race_239230();
-    tRiderStats st = *(&race->Riders[idx]->mMetrix->Totals);
-    bool dnf = Rider_239230(idx)->mDidNotFinish != 0;
-    if (PC_HOOK_HANDLED(net_trick_finish, idx, &st.TotalPoints, dnf)) // PC: online Showoff, a rider on AUTO
-        dnf = false;                                                   // (pc/net/format.cpp)
-    if (dnf) {
-        cGameModeMan::uiFinalScores[idx] = 0;
-        cGameModeMan::bDidNotFinish[idx] = 1;
+    cAI* ai = SSXApp->Game->AI;
+    tRiderStats stats = ai->getRider(iRider)->mMetrix->Totals;
+    bool didNotFinish = SSXApp->Game->AI->getRider(iRider)->mDidNotFinish != 0;
+    if (PC_HOOK_HANDLED(net_trick_finish, iRider, &stats.TotalPoints, didNotFinish)) // PC: online Showoff, a rider on
+        didNotFinish = false;                                                        // AUTO (pc/net/format.cpp)
+    if (didNotFinish) {
+        cGameModeMan::uiFinalScores[iRider] = 0;
+        cGameModeMan::bDidNotFinish[iRider] = true;
     } else {
-        cGameModeMan::uiFinalScores[idx] = st.TotalPoints;
-        cGameModeMan::bDidNotFinish[idx] = 0;
+        cGameModeMan::uiFinalScores[iRider] = stats.TotalPoints;
+        cGameModeMan::bDidNotFinish[iRider] = false;
     }
-    bool over = cAI_isRaceFinished(race) != 0;
-    if (over) {
-        cGameModeMan* gm = cGameModeHandler_pManager;
-        gm->bIsEventDone = 1;
-        gm->bAreResultsLocked = 1;
-        gm->sortScores(2);
-        PC_HOOK(net_trick_ranked, idx); // PC: online Showoff, the places follow its result (pc/net/format.cpp)
-        if (cGameModeMan_iRanking[idx] > 0) {
-            Rider_239230(idx)->ShouldCelebrateAtFinish = 0;
-        }
+    if (ai->isRaceFinished()) {
+        pManager->bIsEventDone = true;
+        pManager->bAreResultsLocked = true;
+        pManager->sortScores(2);
+        PC_HOOK(net_trick_ranked, iRider); // PC: online Showoff, the places follow its result (pc/net/format.cpp)
+        if (cGameModeMan::iRanking[iRider] > 0)
+            SSXApp->Game->AI->getRider(iRider)->ShouldCelebrateAtFinish = false;
     }
 }
 #endif
@@ -635,39 +490,21 @@ void cGMMPSlopeHandler::raceFinish(int idx)
 //100%
 INCLUDE_ASM("main/gamemodehandler", cGMMPSlopeHandler_riderCheckpointHit);
 #ifdef SKIP_ASM
-/**
- * Counts a checkpoint for one player in the two-player event of kHANDLER_MPSLOPE.
- *
- * Increments the player's counter (LastCheckpointHit[@p player]); returns false unless it is now ahead of the other
- * player's. In kGAMEEVENT_SLOPESTYLE the leader also adds @p secs seconds to the time limit, unless the limit has
- * already passed (then false). Slot +0x34 (riderCheckpointHit) of cGMMPSlopeHandler_vtbl.
- *
- * @param player  the player (0 or 1)
- * @param secs  seconds to add
- * @return true when the player took the lead (and time was added)
- */
-bool cGMMPSlopeHandler::riderCheckpointHit(int player, int secs)
+/** Only the first of the two at a checkpoint brings time, for both. @return whether this rider was the first */
+bool cGMMPSlopeHandler::riderCheckpointHit(int iRider, int iSecsAdded)
 {
-    if (PC_HOOK_HANDLED(net_checkpoint, player, &secs)) // PC: online Jam's own clocks; 3-6 riders' counts (L2)
-        return secs != 0;                              // (pc/net/format.cpp: secs is its verdict)
-    short* score = LastCheckpointHit;
-    short* mine = &score[player];
-    short newScore = ++*mine;
+    if (PC_HOOK_HANDLED(net_checkpoint, iRider, &iSecsAdded)) // PC: online Jam's own clocks; 3-6 riders' counts (L2)
+        return iSecsAdded != 0;                               // (pc/net/format.cpp: iSecsAdded is its verdict)
+    LastCheckpointHit[iRider]++;
     int other = 0;
-    if (player == 0) {
+    if (iRider == 0)
         other = 1;
-    }
-    short* theirs = &score[other];
-    if (*theirs >= newScore) {
+    if (LastCheckpointHit[other] >= LastCheckpointHit[iRider])
         return false;
-    }
-    cGameModeMan* gameModeMan = cGameModeHandler_pManager;
-    if (gameModeMan->iCurrentGameEvent == kGAMEEVENT_SLOPESTYLE) {
-        unsigned int timeLimit = gameModeMan->uiTimeLimit;
-        if (timeLimit < (unsigned int)SSXApp->Game->AI->AITick) {
+    if (pManager->iCurrentGameEvent == kGAMEEVENT_SLOPESTYLE) {
+        if (pManager->uiTimeLimit < (unsigned int)SSXApp->Game->AI->getAITick())
             return false;
-        }
-        gameModeMan->uiTimeLimit = secs * 60 + timeLimit;
+        pManager->uiTimeLimit = iSecsAdded * kFrameUpdateHz + pManager->uiTimeLimit;
         return true;
     }
     return true;
@@ -677,152 +514,126 @@ bool cGMMPSlopeHandler::riderCheckpointHit(int player, int secs)
 //100%
 INCLUDE_ASM("main/gamemodehandler", cGMRaceHandler_init);
 #ifdef SKIP_ASM
-extern "C" void cGMRaceHandler_buildHeatLineups(cGMRaceHandler* self);
-extern "C" void cGMRaceHandler_applyHeatLineup(void* self);
-
-static inline void fillOthers_23A108(int* dst, int p)
+// The characters of the best three but the player, for the next heat.
+static inline void lineUpQualified(int* pLineup, int humanRider)
 {
     for (int i = 0; i < 3; i++) {
-        int v = cGameModeMan_iCharRank[i];
-        if (v != p) {
-            cGameModeMan* gm = cGameModeHandler_pManager;
-            int x = gm->iCheatCharacters[v];
-            if (x == 0) {
-                *dst = gm->iCharacters[v];
-            } else {
-                *dst = x;
-            }
-            dst++;
+        int rider = cGameModeMan::iCharRank[i];
+        if (rider != humanRider) {
+            int cheatChar = cGameModeHandler::pManager->iCheatCharacters[rider];
+            if (cheatChar == 0)
+                *pLineup = cGameModeHandler::pManager->iCharacters[rider];
+            else
+                *pLineup = cheatChar;
+            pLineup++;
         }
     }
 }
 
 /**
- * Starts a heat of the three-heat timed event (kHANDLER_RACE, vtable cGMRaceHandler_vtbl; offline kGAMEEVENT_RACE).
- *
- * Sets iHeatNum from iNextHeat (forced to kFinalHeat off the career path) and five AI riders. Heat 1 builds the heat
- * line-ups (cGMRaceHandler_buildHeatLineups) and applies one (cGMRaceHandler_applyHeatLineup) when the event was done, fills the time table (+0x58) with
- * 9s and runs slot +0x2C. Heat 2 and heat 3 record the player's character and the riders that survived the last heat
- * (cGameModeMan_iCharRank) in the next line-up and apply it, and reset the score and rank tables. +0x8 and +0xC
- * remember which heat set-up already ran.
+ * Starts a heat. Its riders are picked once: a heat that is ridden again keeps them. A single event is a final with
+ * the first heat's riders.
  */
 void cGMRaceHandler::init()
 {
     if (PC_HOOK_HANDLED(career_coop_heat, this)) // PC: an online co-op career Race: 2v2v2's line-ups (pc/ctm)
         return;
-    cGameModeMan* gameModeMan = cGameModeHandler_pManager;
-    gameModeMan->bAreResultsLocked = 0;
-    gameModeMan->iHeatNum = gameModeMan->iNextHeat;
-    cBENewPlayerInterface* player = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
-    cBENewRaceInterface* race = (cBENewRaceInterface*)cBE::getBE()->getInterface(0);
-    int quick = cBENewRaceInterface_newRace.cGamePath;
-    if (quick != 0 && cGameModeHandler_pManager->iHeatNum != cGameModeMan::kFinalHeat) {
-        cGameModeHandler_pManager->iHeatNum = cGameModeMan::kFinalHeat;
-        mHeat3Ready = 0;
+    pManager->bAreResultsLocked = false;
+    pManager->iHeatNum = pManager->iNextHeat;
+    cBENewPlayerInterface* player = (cBENewPlayerInterface*)cBE::getBE()->getInterface(kInt_Newplayer);
+    cBENewRaceInterface* race = (cBENewRaceInterface*)cBE::getBE()->getInterface(kInt_Newrace);
+    int gamePath = cBENewRaceInterface_newRace.cGamePath;
+    if (gamePath != kGAMEPATH_WORLDCIRCUIT && pManager->iHeatNum != cGameModeMan::kFinalHeat) {
+        pManager->iHeatNum = cGameModeMan::kFinalHeat;
+        mHeat3Ready = false;
     }
-    cGameModeMan* gm = cGameModeHandler_pManager;
-    int state = gm->iHeatNum;
-    gm->uiPointTarget = 0;
-    gm->bHasPointTarget = 0;
-    switch (state) {
+    int heat = pManager->iHeatNum;
+    pManager->uiPointTarget = 0;
+    pManager->bHasPointTarget = false;
+    switch (heat) {
     case 0:
     case cGameModeMan::kHeat1:
-        gm->bIsLastHeat = 0;
-        gm->iHeatNum = 1;
-        gm->iSimAI = 0;
-        gm->iNumberAI = 5;
-        if (gm->bIsEventDone == true) {
-            this->buildHeatLineups();
+        pManager->bIsLastHeat = false;
+        pManager->iHeatNum = cGameModeMan::kHeat1;
+        pManager->iSimAI = 0;
+        pManager->iNumberAI = 5;
+        if (pManager->bIsEventDone == true) {
+            buildHeatLineups();
             applyHeatLineup();
         }
-        memset(uiTime, 9, 0x78);
+        memset(uiTime, 9, sizeof(uiTime));
         cleanRiderRanksTime();
-        {
-            cGameModeMan* manager = cGameModeHandler_pManager;
-            manager->iNextLocation = -1;
-            manager->iNextHeat = 1;
-            manager->iRestoreHeat = 1;
-            manager->uiTimeLimit = 0;
-            manager->unk_80 = 0;
-            manager->bIsEventDone = 0;
-            manager->bIsTimedEvent = 0;
-            manager->unk_90 = 1;
-            manager->unk_94 = 0;
-        }
-        mHeat2Ready = 0;
-        mHeat3Ready = 0;
+        pManager->iNextLocation = -1;
+        pManager->iNextHeat = cGameModeMan::kHeat1;
+        pManager->iRestoreHeat = cGameModeMan::kHeat1;
+        pManager->uiTimeLimit = 0;
+        pManager->unk_80 = 0;
+        pManager->bIsEventDone = false;
+        pManager->bIsTimedEvent = false;
+        pManager->unk_90 = 1;
+        pManager->unk_94 = 0;
+        mHeat2Ready = false;
+        mHeat3Ready = false;
         break;
     case cGameModeMan::kHeat2:
-        gm->bIsLastHeat = 0;
-        gm->iNumberAI = 5;
-        gm->iSimAI = 0;
-        if (mHeat2Ready == 0) {
+        pManager->bIsLastHeat = false;
+        pManager->iNumberAI = 5;
+        pManager->iSimAI = 0;
+        if (!mHeat2Ready) {
             int humanRider = player->getHumanRider(false);
             mLineup[1][0] = player->getRiderCharID(humanRider);
-            fillOthers_23A108(&mLineup[1][1], humanRider);
+            lineUpQualified(&mLineup[1][1], humanRider);
             applyHeatLineup();
         }
-        {
-            cGameModeMan* manager = cGameModeHandler_pManager;
-            manager->iNextLocation = -1;
-            manager->iNextHeat = 2;
-            manager->iRestoreHeat = 2;
-        }
-        memset(cGameModeMan::uiFinalScores, 9, 40);
-        memset(cGameModeMan_iRanking, 0, 40);
-        memset(uiTime[1], 9, 40);
-        {
-            cGameModeMan* manager = cGameModeHandler_pManager;
-            manager->uiTimeLimit = 0;
-            manager->unk_80 = 0;
-            manager->bIsEventDone = 0;
-            manager->bIsTimedEvent = 0;
-            manager->unk_90 = 0;
-            manager->unk_94 = 0;
-        }
-        mHeat2Ready = 1;
-        mHeat3Ready = 0;
+        pManager->iNextLocation = -1;
+        pManager->iNextHeat = cGameModeMan::kHeat2;
+        pManager->iRestoreHeat = cGameModeMan::kHeat2;
+        memset(cGameModeMan::uiFinalScores, 9, sizeof(cGameModeMan::uiFinalScores));
+        memset(cGameModeMan::iRanking, 0, sizeof(cGameModeMan::iRanking));
+        memset(uiTime[1], 9, sizeof(uiTime[1]));
+        pManager->uiTimeLimit = 0;
+        pManager->unk_80 = 0;
+        pManager->bIsEventDone = false;
+        pManager->bIsTimedEvent = false;
+        pManager->unk_90 = 0;
+        pManager->unk_94 = 0;
+        mHeat2Ready = true;
+        mHeat3Ready = false;
         break;
     case cGameModeMan::kFinalHeat:
-        gm->iNumberAI = 5;
-        gm->iSimAI = 0;
-        gm->bIsLastHeat = 1;
-        if (mHeat3Ready == 0) {
-            if (quick != 0) {
-                this->buildHeatLineups();
-                cGameModeHandler_pManager->iHeatNum = 1;
+        pManager->iNumberAI = 5;
+        pManager->iSimAI = 0;
+        pManager->bIsLastHeat = true;
+        if (!mHeat3Ready) {
+            if (gamePath != kGAMEPATH_WORLDCIRCUIT) {
+                buildHeatLineups();
+                pManager->iHeatNum = cGameModeMan::kHeat1;
                 applyHeatLineup();
-                cGameModeHandler_pManager->iHeatNum = state;
-                memset(uiTime, 9, 0x78);
+                pManager->iHeatNum = heat;
+                memset(uiTime, 9, sizeof(uiTime));
                 cleanRiderRanksTime();
             } else {
                 int humanRider = player->getHumanRider(false);
                 mLineup[2][0] = player->getRiderCharID(humanRider);
                 mLineup[2][1] = race->getRival();
-                fillOthers_23A108(&mLineup[2][2], humanRider);
+                lineUpQualified(&mLineup[2][2], humanRider);
                 applyHeatLineup();
             }
         }
-        {
-            cGameModeMan* manager = cGameModeHandler_pManager;
-            manager->iNextLocation = -1;
-            manager->iNextHeat = 3;
-            manager->iRestoreHeat = 3;
-        }
-        memset(cGameModeMan::uiFinalScores, 9, 40);
-        memset(cGameModeMan_iRanking, 9, 40);
-        memset(uiTime[2], 9, 40);
-        {
-            cGameModeMan* manager = cGameModeHandler_pManager;
-            manager->uiTimeLimit = 0;
-            manager->unk_80 = 0;
-            manager->bIsEventDone = 0;
-            manager->bIsTimedEvent = 0;
-            manager->unk_90 = 0;
-            manager->unk_94 = 0;
-        }
-        mHeat3Ready = 1;
-        mHeat2Ready = 0;
+        pManager->iNextLocation = -1;
+        pManager->iNextHeat = cGameModeMan::kFinalHeat;
+        pManager->iRestoreHeat = cGameModeMan::kFinalHeat;
+        memset(cGameModeMan::uiFinalScores, 9, sizeof(cGameModeMan::uiFinalScores));
+        memset(cGameModeMan::iRanking, 9, sizeof(cGameModeMan::iRanking));
+        memset(uiTime[2], 9, sizeof(uiTime[2]));
+        pManager->uiTimeLimit = 0;
+        pManager->unk_80 = 0;
+        pManager->bIsEventDone = false;
+        pManager->bIsTimedEvent = false;
+        pManager->unk_90 = 0;
+        pManager->unk_94 = 0;
+        mHeat3Ready = true;
+        mHeat2Ready = false;
         break;
     }
 }
@@ -832,78 +643,68 @@ void cGMRaceHandler::init()
 INCLUDE_ASM("main/gamemodehandler", cGMRaceHandler_buildHeatLineups);
 #ifdef SKIP_ASM
 /**
- * Builds the timed event's heat line-ups: the player, two random characters from 10-16, then the other characters.
- *
- * Draws two distinct values with GMrand (10 + rand % 7, and 10 + rand % 6 skipping the first), lists the characters 0-9
- * other than the player's and the rival's (cBENewRaceInterface_getRival), shuffles all ten with shuffleIntArray and stores the player's
- * character and the shuffled values in the line-up rows at +0x10 .. +0x54.
+ * Deals ten characters over the three heats: the eight others and two of the seven cheat characters 10 to 16. The
+ * places of those who qualify, and the rival's in the final, stay open until then.
  */
 void cGMRaceHandler::buildHeatLineups()
 {
-    cBENewPlayerInterface* player = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
-    cBENewRaceInterface* race = (cBENewRaceInterface*)cBE::getBE()->getInterface(0);
-    int charA = player->getRiderCharID(player->getHumanRider(false));
-    int charB = race->getRival();
-    int arr[10];
-    arr[0] = GMrand() % 7 + 10;
-    unsigned int cheatRoll = GMrand() % 6;
-    arr[1] = cheatRoll + 10;
-    if (arr[1] >= arr[0]) {
-        arr[1] = cheatRoll + 11;
-    }
-    int n = 0;
+    cBENewPlayerInterface* player = (cBENewPlayerInterface*)cBE::getBE()->getInterface(kInt_Newplayer);
+    cBENewRaceInterface* race = (cBENewRaceInterface*)cBE::getBE()->getInterface(kInt_Newrace);
+    int playerChar = player->getRiderCharID(player->getHumanRider(false));
+    int rivalChar = race->getRival();
+    int others[10];
+    others[0] = GMrand() % 7 + 10;
+    others[1] = GMrand() % 6 + 10;
+    if (others[1] >= others[0])
+        others[1]++; // not the same one twice
+    int numOthers = 0;
     for (int i = 0; i < 10; i++) {
-        if (i != charA && i != charB) {
-            arr[n + 2] = i;
-            n++;
+        if (i != playerChar && i != rivalChar) {
+            others[numOthers + 2] = i;
+            numOthers++;
         }
-        if (n + 2 >= 10) {
+        if (numOthers + 2 >= 10)
             break;
-        }
     }
-    shuffleIntArray(arr, 10);
-    mLineup[0][0] = charA;
-    mLineup[0][1] = arr[0];
-    mLineup[0][2] = arr[1];
-    mLineup[0][3] = arr[2];
-    mLineup[0][4] = arr[3];
-    mLineup[0][5] = arr[4];
-    mLineup[1][3] = arr[5];
-    mLineup[1][4] = arr[6];
-    mLineup[1][5] = arr[7];
-    mLineup[2][4] = arr[8];
-    mLineup[2][5] = arr[9];
+    shuffleIntArray(others, 10);
+    mLineup[0][0] = playerChar;
+    mLineup[0][1] = others[0];
+    mLineup[0][2] = others[1];
+    mLineup[0][3] = others[2];
+    mLineup[0][4] = others[3];
+    mLineup[0][5] = others[4];
+    mLineup[1][3] = others[5];
+    mLineup[1][4] = others[6];
+    mLineup[1][5] = others[7];
+    mLineup[2][4] = others[8];
+    mLineup[2][5] = others[9];
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/gamemodehandler", cGMRaceHandler_applyHeatLineup);
 #ifdef SKIP_ASM
-/**
- * Applies the current heat's line-up row to the game-mode manager's character tables.
- *
- * For the row of heat iHeatNum - 1 (+0x10, six entries) it copies each character to iCharacters; values of 10 and above
- * go to iCheatCharacters with the player's character in iCharacters. The human rider's slot gets the player's cheat
- * character (cBENewPlayerInterface_getRiderCheatCharID).
- */
+/** Hands the heat's riders to the manager. A cheat character rides on the player's own character's files. */
 void cGMRaceHandler::applyHeatLineup()
 {
-    cBENewPlayerInterface* iface = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
-    int id = iface->getHumanRider(false);
-    int ch = iface->getRiderCharID(id);
-    int cheatChar = iface->getRiderCheatCharID(id);
-    int k = cGameModeHandler_pManager->iHeatNum - 1;
-    if (k < 0) k = 0;
+    cBENewPlayerInterface* player = (cBENewPlayerInterface*)cBE::getBE()->getInterface(kInt_Newplayer);
+    int humanRider = player->getHumanRider(false);
+    int playerChar = player->getRiderCharID(humanRider);
+    int playerCheatChar = player->getRiderCheatCharID(humanRider);
+    int heat = pManager->iHeatNum - 1;
+    if (heat < 0)
+        heat = 0;
     for (int i = 0; i < 6; i++) {
-        int charId = mLineup[k][i];
-        if (charId >= 10) {
-            cGameModeHandler_pManager->iCheatCharacters[i] = charId;
-            charId = ch;
+        int character = mLineup[heat][i];
+        if (character >= 10) {
+            pManager->iCheatCharacters[i] = character;
+            character = playerChar;
         } else {
-            cGameModeHandler_pManager->iCheatCharacters[i] = 0;
+            pManager->iCheatCharacters[i] = 0;
         }
-        cGameModeHandler_pManager->iCharacters[i] = charId;
-        if (i == id) cGameModeHandler_pManager->iCheatCharacters[i] = cheatChar;
+        pManager->iCharacters[i] = character;
+        if (i == humanRider)
+            pManager->iCheatCharacters[i] = playerCheatChar;
     }
 }
 #endif
@@ -912,135 +713,91 @@ void cGMRaceHandler::applyHeatLineup()
 INCLUDE_ASM("main/gamemodehandler", cGMRaceHandler_raceFinish);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-// g++ 2.95 vtable slot: this-pointer adjustment, index, function (F is the slot's function type).
-// Virtual calls in this unit go through these by hand.
-
-// The game-mode manager (cGameModeMan, 0xA0 bytes; cGameModeMan_getGM creates it). cGameModeMan_instance owns it and
-// D_004A2C70_A760 is the pointer the handlers read it through. iNumberAI is the prototype's name (assert
-// `iRider < (pManager->iNumberAI+1)` in cGMRaceHandler_raceFinish); mode indexes the handler table
-// cGameModeMan::aHandler.
-
-
-// Game-mode handler base (cGameModeHandler): the handlers in cGameModeMan::aHandler are its subclasses.
-// The race handler (cGMRaceHandler, vtable cGMRaceHandler_vtbl, 0xD0 bytes).
-static inline int Finished(cRider* rider)
-{
-    return rider->mFinishTime >= 0.0f;
-}
-
-
-
-
-
-
-
-
-
-
-
-
 /**
- * Records a rider's time in the timed three-heat event and, when the race is over, decides who goes on.
- *
- * Stores the finish tick (360000 for did-not-finish) in the heat's row of the table at +0x58. When the race is over and
- * the rider's state says so, estimates unfinished riders (cRider_estimateFinishTick), ranks with sortTimes
- * (cGameModeMan_sortTimes) and: a top-3 human goes to the next heat (heat 3 ends the event), otherwise repeats the heat. On the
- * career path it reports big wins and losses to the player interface (cBENewPlayerInterface_recordDifficultyWin / cBENewPlayerInterface_recordDifficultyLoss), and heat 3 locks
- * the results. Sets the human's +0x2F8 to 0.7, 0.35 or 0 by place. Slot +0x44 (raceFinish) of cGMRaceHandler_vtbl.
- *
- * @param idx  the rider index
+ * The first three of a heat go on to the next; others ride it again. The difficulty follows how clear the result was:
+ * a lead of 10, 5 or 3 seconds counts as a win, and what counts as a loss gets milder with each heat.
  */
-// cGMRaceHandler slot 7: records rider idx's heat time, ranks the heat and moves the heat state on.
-void cGMRaceHandler::raceFinish(int idx)
+void cGMRaceHandler::raceFinish(int iRider)
 {
-    if (PC_HOOK_HANDLED(career_coop_finish, this, idx)) // PC: an online co-op career Race: 2v2v2's heats (pc/ctm)
+    if (PC_HOOK_HANDLED(career_coop_finish, this, iRider)) // PC: an online co-op career Race: 2v2v2's heats (pc/ctm)
         return;
-    cBENewPlayerInterface* player = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
-    cBE::getBE()->getInterface(0);
-    int n = player->getHumanRider(false);
-    int heat = cGameModeHandler_pManager->iHeatNum - 1;
-    cAI* rc = Race_239230();
-    if (rc->isRaceFinished() == 0 || !Race_239230()->Riders[idx]->isComputer()) {
-        int tick = rc->Riders[idx]->mFinishTick;
-        if (Race_239230()->Riders[idx]->mDidNotFinish) {
-            uiTime[heat][idx] = 360000;
-            cGameModeMan::bDidNotFinish[idx] = 1;
+    cBENewPlayerInterface* player = (cBENewPlayerInterface*)cBE::getBE()->getInterface(kInt_Newplayer);
+    cBE::getBE()->getInterface(kInt_Newrace);
+    int humanRider = player->getHumanRider(false);
+    int heat = pManager->iHeatNum - 1;
+    cAI* ai = SSXApp->Game->AI;
+    if (!ai->isRaceFinished() || !SSXApp->Game->AI->getRider(iRider)->isComputer()) {
+        int finishTick = ai->getRider(iRider)->mFinishTick;
+        if (SSXApp->Game->AI->getRider(iRider)->mDidNotFinish) {
+            uiTime[heat][iRider] = kDidNotFinishTime;
+            cGameModeMan::bDidNotFinish[iRider] = true;
         } else {
-            uiTime[heat][idx] = tick;
-            cGameModeMan::bDidNotFinish[idx] = 0;
+            uiTime[heat][iRider] = finishTick;
+            cGameModeMan::bDidNotFinish[iRider] = false;
         }
     }
-    if (rc->isRaceFinished() == 0) {
+    if (!ai->isRaceFinished())
         return;
-    }
-    if (!Race_239230()->Riders[idx]->isHuman()) {
+    if (!SSXApp->Game->AI->getRider(iRider)->isHuman())
         return;
-    }
-    for (int i = 0; i < cGameModeHandler_pManager->iNumberAI + 1; i++) {
-        if (!Finished(rc->Riders[i])) {
-            uiTime[heat][i] = rc->Riders[i]->estimateFinishTick();
-        }
+
+    for (int i = 0; i < pManager->iNumberAI + 1; i++) {
+        if (!hasFinished(ai->getRider(i)))
+            uiTime[heat][i] = ai->getRider(i)->estimateFinishTick();
         cGameModeMan::uiFinalScores[i] = uiTime[heat][i];
     }
-    cGameModeHandler_pManager->sortTimes(10);
-    cGameModeMan* gm = cGameModeHandler_pManager;
-    gm->iRestoreHeat = gm->iNextHeat;
-    if (cGameModeMan_iRanking[n] < 3) {
-        gm->iNextHeat = gm->iHeatNum + 1;
-        Race_239230()->Riders[idx]->ShouldCelebrateAtFinish = 1;
-        if (gm->iHeatNum == cGameModeMan::kFinalHeat) {
-            gm->bIsEventDone = 1;
-            gm->iNextHeat = 3;
+    pManager->sortTimes(cGameModeMan::kMaxRiders);
+    pManager->iRestoreHeat = pManager->iNextHeat;
+    if (cGameModeMan::iRanking[humanRider] < 3) {
+        pManager->iNextHeat = pManager->iHeatNum + 1;
+        SSXApp->Game->AI->getRider(iRider)->ShouldCelebrateAtFinish = true;
+        if (pManager->iHeatNum == cGameModeMan::kFinalHeat) {
+            pManager->bIsEventDone = true;
+            pManager->iNextHeat = cGameModeMan::kFinalHeat;
         }
-        if (cBENewRaceInterface_newRace.cGamePath == 0) {
-            if (cGameModeMan_iRanking[n] == cGameModeMan::kFirstPlace) {
-                if ((cGameModeHandler_pManager->iHeatNum < cGameModeMan::kHeat2
-                     && cGameModeMan::uiFinalScores[1] - cGameModeMan::uiFinalScores[0] > 600) ||
-                    (cGameModeHandler_pManager->iHeatNum == cGameModeMan::kHeat2
-                     && cGameModeMan::uiFinalScores[1] - cGameModeMan::uiFinalScores[0] > 300) ||
-                    (cGameModeHandler_pManager->iHeatNum == cGameModeMan::kFinalHeat
-                     && cGameModeMan::uiFinalScores[1] - cGameModeMan::uiFinalScores[0] > 180)) {
+        if (cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_WORLDCIRCUIT) {
+            if (cGameModeMan::iRanking[humanRider] == cGameModeMan::kFirstPlace) {
+                if ((pManager->iHeatNum < cGameModeMan::kHeat2
+                     && cGameModeMan::uiFinalScores[1] - cGameModeMan::uiFinalScores[0] > 10 * kFrameUpdateHz)
+                    || (pManager->iHeatNum == cGameModeMan::kHeat2
+                        && cGameModeMan::uiFinalScores[1] - cGameModeMan::uiFinalScores[0] > 5 * kFrameUpdateHz)
+                    || (pManager->iHeatNum == cGameModeMan::kFinalHeat
+                        && cGameModeMan::uiFinalScores[1] - cGameModeMan::uiFinalScores[0] > 3 * kFrameUpdateHz))
                     player->recordDifficultyWin(1);
-                }
             }
-            if (cGameModeHandler_pManager->iHeatNum == cGameModeMan::kFinalHeat) {
-                cGameModeHandler_pManager->iNextHeat = 0;
-                cGameModeHandler_pManager->iRestoreHeat = 0;
+            if (pManager->iHeatNum == cGameModeMan::kFinalHeat) {
+                pManager->iNextHeat = 0;
+                pManager->iRestoreHeat = 0;
             }
         }
     } else {
-        gm->iNextHeat = gm->iHeatNum;
-        mHeat2Ready = 1;
-        mHeat3Ready = 1;
-        Race_239230()->Riders[idx]->ShouldCelebrateAtFinish = 0;
-        if (cBENewRaceInterface_newRace.cGamePath == 0) {
-            if (cGameModeHandler_pManager->iHeatNum < cGameModeMan::kHeat2 ||
-                (cGameModeHandler_pManager->iHeatNum == cGameModeMan::kHeat2 && cGameModeMan_iRanking[n] >= 4) ||
-                (cGameModeHandler_pManager->iHeatNum == cGameModeMan::kFinalHeat
-                 && cGameModeMan_iRanking[n] == cGameModeMan::kLastPlace)) {
+        pManager->iNextHeat = pManager->iHeatNum;
+        mHeat2Ready = true;
+        mHeat3Ready = true;
+        SSXApp->Game->AI->getRider(iRider)->ShouldCelebrateAtFinish = false;
+        if (cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_WORLDCIRCUIT) {
+            if (pManager->iHeatNum < cGameModeMan::kHeat2
+                || (pManager->iHeatNum == cGameModeMan::kHeat2 && cGameModeMan::iRanking[humanRider] >= 4)
+                || (pManager->iHeatNum == cGameModeMan::kFinalHeat
+                    && cGameModeMan::iRanking[humanRider] == cGameModeMan::kLastPlace))
                 player->recordDifficultyLoss(1);
-            }
         }
     }
-    if (cGameModeHandler_pManager->iHeatNum == cGameModeMan::kFinalHeat) {
-        cGameModeHandler_pManager->bAreResultsLocked = 1;
-    }
-    int place = cGameModeMan_iRanking[n];
+    if (pManager->iHeatNum == cGameModeMan::kFinalHeat)
+        pManager->bAreResultsLocked = true;
+    int place = cGameModeMan::iRanking[humanRider];
     if (place == cGameModeMan::kFirstPlace)
-        Race_239230()->Players[0]->BoostPowerBar = 0.7f;
+        SSXApp->Game->AI->getPlayer(0)->BoostPowerBar = kFirstPlaceBoost;
     else if (place == cGameModeMan::kSecondPlace)
-        Race_239230()->Players[0]->BoostPowerBar = 0.35f;
+        SSXApp->Game->AI->getPlayer(0)->BoostPowerBar = kSecondPlaceBoost;
     else
-        Race_239230()->Players[0]->BoostPowerBar = 0.0f;
+        SSXApp->Game->AI->getPlayer(0)->BoostPowerBar = 0.0f;
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/gamemodehandler", cGMRaceHandler_riderGateHit__FPv);
 #ifdef SKIP_ASM
-/**
- * Does nothing: slot +0x3C (riderGateHit) of the timed event handler's vtable cGMRaceHandler_vtbl.
- */
 void cGMRaceHandler::riderGateHit(int, int)
 {
 }
@@ -1049,88 +806,62 @@ void cGMRaceHandler::riderGateHit(int, int)
 //100%
 INCLUDE_ASM("main/gamemodehandler", cGMRaceHandler_writeToReplayFrame);
 #ifdef SKIP_ASM
-/**
- * Saves the whole 208-byte timed event handler to a replay frame with the stream's write (its first virtual).
- *
- * Slot +0x54 (writeToReplayFrame) of cGMRaceHandler_vtbl. Quirk: the 208 bytes start at the object itself, so its vtable pointer
- * is written too.
- *
- * @param stream  the replay stream
- */
-// Serialisation stream (a replay frame): write(buf, size) is its first virtual, read(buf, size) its second.
-void cGMRaceHandler::writeToReplayFrame(cReplayFramePtr* stream)
+/** The whole object, its vtable pointer included. */
+void cGMRaceHandler::writeToReplayFrame(cReplayFramePtr* data)
 {
-    stream->write((const char*)this, 208);
+    data->write((const char*)this, sizeof(cGMRaceHandler));
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/gamemodehandler", cGMRaceHandler_readFromReplayFrame);
 #ifdef SKIP_ASM
-/**
- * Restores the whole 208-byte timed event handler from a replay frame with the stream's read (its second virtual).
- *
- * Slot +0x5C (readFromReplayFrame) of cGMRaceHandler_vtbl. Quirk: the read covers the vtable pointer at +0x0 as well.
- *
- * @param stream  the replay stream
- */
-// Serialisation stream (a replay frame): write(buf, size) is its first virtual, read(buf, size) its second.
-void cGMRaceHandler::readFromReplayFrame(cReplayFramePtr* stream)
+void cGMRaceHandler::readFromReplayFrame(cReplayFramePtr* data)
 {
-    stream->read((char*)this, 208);
+    data->read((char*)this, sizeof(cGMRaceHandler));
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/gamemodehandler", cGMMPRaceHandler_init);
 #ifdef SKIP_ASM
-/**
- * Starts the online race of handler 8 (vtable cGMMPRaceHandler_vtbl; online event 0 and the online default).
- *
- * Sets path 2 and event 0, a single last heat (3) with four AI riders (newRace.iNumberAI when cBENetworkInterface_networkOpt
- * says it is a network game), no time limit, fills the time table (+0x4) with 9s, runs slot +0x2C and stores both
- * players' characters. When the event was done it also runs func_0023B0A8.
- */
+/** Two players against four others or, online, as many as they agreed on. */
 void cGMMPRaceHandler::init()
 {
-    int one = 1;
-    cBENewPlayerInterface* player = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
-    cGameModeMan* gm = cGameModeHandler_pManager;
-    gm->iCurrentGamePath = 2;
-    gm->unk_94 = 0;
-    gm->unk_90 = 0;
-    gm->bAreResultsLocked = 0;
-    gm->bIsLastHeat = one;
-    gm->bIsTimedEvent = 0;
-    gm->iCurrentGameEvent = 0;
-    gm->iHeatNum = 3;
-    gm->iNextHeat = 3;
-    gm->iRestoreHeat = 3;
-    gm->iNextLocation = -1;
-    gm->iNumberAI = 4;
-    SSXApp->BE->getInterface(7);
+    cBENewPlayerInterface* player = (cBENewPlayerInterface*)cBE::getBE()->getInterface(kInt_Newplayer);
+    pManager->iCurrentGamePath = kGAMEPATH_MULTIPLAYER;
+    pManager->unk_94 = 0;
+    pManager->unk_90 = 0;
+    pManager->bAreResultsLocked = false;
+    pManager->bIsLastHeat = true;
+    pManager->bIsTimedEvent = false;
+    pManager->iCurrentGameEvent = kGAMEEVENT_RACE;
+    pManager->iHeatNum = cGameModeMan::kFinalHeat;
+    pManager->iNextHeat = cGameModeMan::kFinalHeat;
+    pManager->iRestoreHeat = cGameModeMan::kFinalHeat;
+    pManager->iNextLocation = -1;
+    pManager->iNumberAI = 4;
+    SSXApp->BE->getInterface(kInt_Network);
     // PC: a descriptor race takes the network game's AI count too (pc/net/race.cpp: online N humans + 6 - N AI)
-    if (cBENetworkInterface_networkOpt.bIsNetworkGame != 0 || PC_HOOK_HANDLED(race_mp_rules, gm)) {
-        cBE::getBE()->getInterface(0);
-        cGameModeHandler_pManager->iNumberAI = cBENewRaceInterface_newRace.iNumberAI;
+    if (cBENetworkInterface_networkOpt.bIsNetworkGame || PC_HOOK_HANDLED(race_mp_rules, pManager)) {
+        cBE::getBE()->getInterface(kInt_Newrace);
+        pManager->iNumberAI = cBENewRaceInterface_newRace.iNumberAI;
     }
-    cGameModeMan* gm2 = cGameModeHandler_pManager;
-    gm2->iSimAI = 0;
-    gm2->unk_80 = 0;
-    gm2->uiTimeLimit = 0;
-    gm2->uiPointTarget = 0;
-    gm2->bHasPointTarget = 0;
-    memset(&uiTime[0], 9, 40);
+    pManager->iSimAI = 0;
+    pManager->unk_80 = 0;
+    pManager->uiTimeLimit = 0;
+    pManager->uiPointTarget = 0;
+    pManager->bHasPointTarget = false;
+    memset(uiTime, 9, sizeof(uiTime));
     cleanRiderRanksTime();
-    cGameModeHandler_pManager->iCharacters[0] = player->getPlayerCharID(0);
-    cGameModeHandler_pManager->iCharacters[1] = player->getPlayerCharID(1);
-    cGameModeHandler_pManager->iCheatCharacters[0] = player->getPlayerCheatCharID(0);
-    cGameModeHandler_pManager->iCheatCharacters[1] = player->getPlayerCheatCharID(1);
-    if (cGameModeHandler_pManager->bIsEventDone == one) {
-        func_0023B0A8(this);
-    }
-    PC_HOOK(race_lineup, cGameModeHandler_pManager); // PC: online, every rider a different character (pc/net)
-    cGameModeHandler_pManager->bIsEventDone = 0;
+    pManager->iCharacters[0] = player->getPlayerCharID(0);
+    pManager->iCharacters[1] = player->getPlayerCharID(1);
+    pManager->iCheatCharacters[0] = player->getPlayerCheatCharID(0);
+    pManager->iCheatCharacters[1] = player->getPlayerCheatCharID(1);
+    if (pManager->bIsEventDone == true)
+        buildLineup();
+    PC_HOOK(race_lineup, pManager); // PC: online, every rider a different character (pc/net)
+    pManager->bIsEventDone = false;
 }
 #endif
 
@@ -1139,52 +870,37 @@ INCLUDE_ASM("main/gamemodehandler", cGMMPRaceHandler_raceFinish);
 #ifdef SKIP_ASM
 // The riders of a multiplayer race: its AI and its two humans. The host's descriptor races seat 1-6 humans (online N2:
 // N humans + 6 - N AI), cAI::NumberOfPlayersAllocated of them; an offline split-screen race has 2 there too.
-static inline int MPRaceRiders(cAI* rc)
+static inline int MPRaceRiders(cAI* ai)
 {
 #ifdef HOST
-    return cGameModeHandler_pManager->iNumberAI + rc->NumberOfPlayersAllocated;
+    return cGameModeHandler::pManager->iNumberAI + ai->NumberOfPlayersAllocated;
 #else
-    return cGameModeHandler_pManager->iNumberAI + 2;
+    return cGameModeHandler::pManager->iNumberAI + 2;
 #endif /* HOST */
 }
 
-/**
- * Records a rider's time in the online race of handler 8 and ranks the riders when the race is over.
- *
- * While the race runs or for a human rider (not isComputer()), stores the rider's time (360000 for did-not-finish) in
- * uiTime and cGameModeMan::uiFinalScores. Once cAI_isRaceFinished, estimates the unfinished riders (cRider_estimateFinishTick), ranks
- * with sortTimes (cGameModeMan_sortTimes), clears ShouldCelebrateAtFinish of a rider placed 4th or worse and locks the
- * results. Slot +0x44 (raceFinish) of cGMMPRaceHandler_vtbl.
- *
- * @param idx  the rider index
- */
-void cGMMPRaceHandler::raceFinish(int idx)
+void cGMMPRaceHandler::raceFinish(int iRider)
 {
-    cAI* rc = SSXApp->Game->AI;
-    if (rc->isRaceFinished() == 0 || !rc->Riders[idx]->isComputer()) {
-        if (SSXApp->Game->AI->Riders[idx]->mDidNotFinish) {
-            cGameModeMan::uiFinalScores[idx] = uiTime[idx] = 360000;
-            cGameModeMan::bDidNotFinish[idx] = 1;
+    cAI* ai = SSXApp->Game->AI;
+    if (!ai->isRaceFinished() || !ai->getRider(iRider)->isComputer()) {
+        if (SSXApp->Game->AI->getRider(iRider)->mDidNotFinish) {
+            cGameModeMan::uiFinalScores[iRider] = uiTime[iRider] = kDidNotFinishTime;
+            cGameModeMan::bDidNotFinish[iRider] = true;
         } else {
-            int finishTick = rc->Riders[idx]->mFinishTick;
-            uiTime[idx] = finishTick;
-            cGameModeMan::uiFinalScores[idx] = finishTick;
-            cGameModeMan::bDidNotFinish[idx] = 0;
+            cGameModeMan::uiFinalScores[iRider] = uiTime[iRider] = ai->getRider(iRider)->mFinishTick;
+            cGameModeMan::bDidNotFinish[iRider] = false;
         }
     }
-    if (rc->isRaceFinished()) {
-        for (int i = 0; i < MPRaceRiders(rc); i++) {
-            int finished = rc->Riders[i]->mFinishTime >= 0.0f;
-            if (!finished && i != idx) {
-                uiTime[i] = rc->Riders[i]->estimateFinishTick();
-            }
+    if (ai->isRaceFinished()) {
+        for (int i = 0; i < MPRaceRiders(ai); i++) {
+            if (!hasFinished(ai->getRider(i)) && i != iRider)
+                uiTime[i] = ai->getRider(i)->estimateFinishTick();
             cGameModeMan::uiFinalScores[i] = uiTime[i];
         }
-        cGameModeHandler_pManager->sortTimes(10);
-        if (cGameModeMan_iRanking[idx] >= 3) {
-            SSXApp->Game->AI->Riders[idx]->ShouldCelebrateAtFinish = 0;
-        }
-        cGameModeHandler_pManager->bAreResultsLocked = 1;
+        pManager->sortTimes(cGameModeMan::kMaxRiders);
+        if (cGameModeMan::iRanking[iRider] >= 3)
+            SSXApp->Game->AI->getRider(iRider)->ShouldCelebrateAtFinish = false;
+        pManager->bAreResultsLocked = true;
     }
 }
 #endif
@@ -1192,69 +908,41 @@ void cGMMPRaceHandler::raceFinish(int idx)
 //100%
 INCLUDE_ASM("main/gamemodehandler", cGMMPRaceHandler_writeToReplayFrame);
 #ifdef SKIP_ASM
-/**
- * Saves the online race handler's first 44 bytes (from +0x0, vtable pointer included) to a replay frame with the
- * stream's write (its first virtual).
- *
- * Slot +0x54 (writeToReplayFrame) of cGMMPRaceHandler_vtbl.
- *
- * @param stream  the replay stream
- */
-// Serialisation stream (a replay frame): write(buf, size) is its first virtual, read(buf, size) its second.
-void cGMMPRaceHandler::writeToReplayFrame(cReplayFramePtr* stream)
+/** The whole object, its vtable pointer included. */
+void cGMMPRaceHandler::writeToReplayFrame(cReplayFramePtr* data)
 {
-    stream->write((const char*)this, 44);
+    data->write((const char*)this, sizeof(cGMMPRaceHandler));
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/gamemodehandler", cGMMPRaceHandler_readFromReplayFrame);
 #ifdef SKIP_ASM
-/**
- * Restores the online race handler's first 44 bytes (from +0x0, vtable pointer included) from a replay frame with the
- * stream's read (its second virtual).
- *
- * Slot +0x5C (readFromReplayFrame) of cGMMPRaceHandler_vtbl.
- *
- * @param stream  the replay stream
- */
-// Serialisation stream (a replay frame): write(buf, size) is its first virtual, read(buf, size) its second.
-void cGMMPRaceHandler::readFromReplayFrame(cReplayFramePtr* stream)
+void cGMMPRaceHandler::readFromReplayFrame(cReplayFramePtr* data)
 {
-    stream->read((char*)this, 44);
+    data->read((char*)this, sizeof(cGMMPRaceHandler));
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/gamemodehandler", func_0023B0A8);
 #ifdef SKIP_ASM
-/**
- * Gives the online race's AI riders random characters.
- *
- * Shuffles the characters 0-9 (shuffleIntArray) and fills iCharacters[2..9] with them in that order, leaving out the
- * two players' (iCharacters[0] and [1]); their cheat characters are 0. Called by cGMMPRaceHandler::init.
- *
- * @param self  the handler (unused)
- */
-extern "C" void func_0023B0A8(void* self)
+/** The other riders: the characters the two players did not take, in any order. */
+void cGMMPRaceHandler::buildLineup()
 {
-    int characters[10];
+    int characters[cGameModeMan::kMaxRiders];
     int i;
-    for (i = 0; i < 10; i++) {
+    for (i = 0; i < cGameModeMan::kMaxRiders; i++)
         characters[i] = i;
-    }
-    shuffleIntArray(characters, 10);
+    shuffleIntArray(characters, cGameModeMan::kMaxRiders);
     int slot = 2;
-    for (i = 0; i < 10; i++) {
-        int* player1 = &cGameModeHandler_pManager->iCharacters[0];
-        int* player2 = &cGameModeHandler_pManager->iCharacters[1];
-        if (characters[i] != *player1 && characters[i] != *player2) {
+    for (i = 0; i < cGameModeMan::kMaxRiders; i++) {
+        if (characters[i] != pManager->iCharacters[0] && characters[i] != pManager->iCharacters[1]) {
             int character = characters[i];
-            if (slot >= 10) {
+            if (slot >= cGameModeMan::kMaxRiders)
                 break;
-            }
-            cGameModeHandler_pManager->iCharacters[slot] = character;
-            cGameModeHandler_pManager->iCheatCharacters[slot] = 0;
+            pManager->iCharacters[slot] = character;
+            pManager->iCheatCharacters[slot] = 0;
             slot++;
         }
     }
@@ -1264,154 +952,116 @@ extern "C" void func_0023B0A8(void* self)
 //100%
 INCLUDE_ASM("main/gamemodehandler", cGMFreerideHandler_init);
 #ifdef SKIP_ASM
-/**
- * Starts a freeride (handler 2, vtable cGMFreerideHandler_vtbl; event 12): one last heat, no AI, no time limit, results locked.
- *
- * Clears iCharacters to -1 and gives the human rider its character, runs slot +0x24, sets iNextHeat and iRestoreHeat to
- * 1 and clears the time limit, point target and flags. Slot +0x14 (init) of cGMFreerideHandler_vtbl.
- */
+/** The player alone, with no end. */
 void cGMFreerideHandler::init()
 {
-    int one = 1;
-    cBENewPlayerInterface* iface = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
-    cGameModeMan* gm = cGameModeHandler_pManager;
-    gm->iHeatNum = one;
-    gm->bIsLastHeat = one;
-    gm->iNumberAI = 0;
-    gm->iSimAI = 0;
-    memset(gm->iCharacters, -1, 40);
-    int humanRider = iface->getHumanRider(false);
-    cGameModeHandler_pManager->iCharacters[humanRider] = iface->getRiderCharID(iface->getHumanRider(false));
+    cBENewPlayerInterface* player = (cBENewPlayerInterface*)cBE::getBE()->getInterface(kInt_Newplayer);
+    pManager->iHeatNum = cGameModeMan::kHeat1;
+    pManager->bIsLastHeat = true;
+    pManager->iNumberAI = 0;
+    pManager->iSimAI = 0;
+    memset(pManager->iCharacters, -1, sizeof(pManager->iCharacters));
+    pManager->iCharacters[player->getHumanRider(false)] = player->getRiderCharID(player->getHumanRider(false));
     cleanRiderRanksPoints();
-    cGameModeMan* gm2 = cGameModeHandler_pManager;
-    gm2->iNextHeat = one;
-    gm2->iRestoreHeat = one;
-    gm2->bAreResultsLocked = one;
-    gm2->uiTimeLimit = 0;
-    gm2->uiPointTarget = 0;
-    gm2->unk_80 = 0;
-    gm2->bIsEventDone = 0;
-    gm2->bIsTimedEvent = 0;
-    gm2->bHasPointTarget = 0;
-    gm2->unk_90 = 0;
-    gm2->unk_94 = 0;
-    gm2->iNextLocation = -1;
+    pManager->iNextHeat = cGameModeMan::kHeat1;
+    pManager->iRestoreHeat = cGameModeMan::kHeat1;
+    pManager->bAreResultsLocked = true;
+    pManager->uiTimeLimit = 0;
+    pManager->uiPointTarget = 0;
+    pManager->unk_80 = 0;
+    pManager->bIsEventDone = false;
+    pManager->bIsTimedEvent = false;
+    pManager->bHasPointTarget = false;
+    pManager->unk_90 = 0;
+    pManager->unk_94 = 0;
+    pManager->iNextLocation = -1;
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/gamemodehandler", cGMTimeHandler_init);
 #ifdef SKIP_ASM
-/**
- * Starts the timed event of kHANDLER_TIME (vtable cGMTimeHandler_vtbl; kGAMEEVENT_TIME_PEAK1-3) at its location.
- *
- * kGAMEEVENT_TIME_PEAK1, 2 or 3 maps to location 14, 15 or 16 (next locations 0, 3, 4). The medal already won there
- * (cBEScoreInterface_getBestMedalOnTrack) picks the target tier (+0xA: 2 for kMEDAL_GOLD or kMEDAL_SILVER, 1 for
- * kMEDAL_BRONZE, else 0); the time limit (+0x4 and uiTimeLimit) is cBENewRaceInterface_getPeakGoal(race, event, tier) *
- * 60 and also becomes the point target. Runs slot +0x2C, gives the human its character and clears the checkpoint
- * counter (+0x8). Slot +0x14 (init) of cGMTimeHandler_vtbl.
- */
+/** A peak's time challenge. The time to beat gets shorter with the medal the player already has. */
 void cGMTimeHandler::init()
 {
-    cBENewRaceInterface* race = (cBENewRaceInterface*)cBE::getBE()->getInterface(0);
-    cBENewPlayerInterface* player = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
-    cBEScoreInterface* score = (cBEScoreInterface*)cBE::getBE()->getInterface(8);
-    cGameModeMan* gm = cGameModeHandler_pManager;
-    gm->iHeatNum = 1;
-    int mode = cBENewRaceInterface_newRace.cGameEvent;
-    gm->iNumberAI = 0;
-    gm->iCurrentGameEvent = mode;
-    gm->iSimAI = 0;
-    gm->bHasPointTarget = 0;
-    switch (mode) {
+    cBENewRaceInterface* race = (cBENewRaceInterface*)cBE::getBE()->getInterface(kInt_Newrace);
+    cBENewPlayerInterface* player = (cBENewPlayerInterface*)cBE::getBE()->getInterface(kInt_Newplayer);
+    cBEScoreInterface* score = (cBEScoreInterface*)cBE::getBE()->getInterface(kInt_Score);
+    pManager->iHeatNum = cGameModeMan::kHeat1;
+    int gameEvent = cBENewRaceInterface_newRace.cGameEvent;
+    pManager->iNumberAI = 0;
+    pManager->iCurrentGameEvent = gameEvent;
+    pManager->iSimAI = 0;
+    pManager->bHasPointTarget = false;
+    switch (gameEvent) {
     case kGAMEEVENT_TIME_PEAK1:
-        gm->iNextLocation = 0;
-        gm->iLocation = 14;
+        pManager->iNextLocation = kLOCATION_ARA1;
+        pManager->iLocation = kLOCATION_ABC1;
         break;
     case kGAMEEVENT_TIME_PEAK2:
-        gm->iLocation = 15;
-        gm->iNextLocation = 3;
+        pManager->iLocation = kLOCATION_DBC2;
+        pManager->iNextLocation = kLOCATION_DRA4;
         break;
     case kGAMEEVENT_TIME_PEAK3:
-        gm->iLocation = 16;
-        gm->iNextLocation = 4;
+        pManager->iLocation = kLOCATION_EBC3;
+        pManager->iNextLocation = kLOCATION_ERA5;
         break;
     }
-    int medalResult = score->getBestMedalOnTrack(0, cGameModeHandler_pManager->iLocation,
-                                                 cGameModeHandler_pManager->iCurrentGameEvent);
+    int medal = score->getBestMedalOnTrack(0, pManager->iLocation, pManager->iCurrentGameEvent);
     mCurrentDifficulty = 0;
-    if (medalResult == kMEDAL_GOLD || medalResult == kMEDAL_SILVER) {
+    if (medal == kMEDAL_GOLD || medal == kMEDAL_SILVER) // a platinum one counts as none, unlike in cGMPointHandler
         mCurrentDifficulty = 2;
-    } else if (medalResult == kMEDAL_BRONZE) {
+    else if (medal == kMEDAL_BRONZE)
         mCurrentDifficulty = 1;
-    }
-    int tierTime = race->getPeakGoal(cGameModeHandler_pManager->iCurrentGameEvent, mCurrentDifficulty);
-    cGameModeMan* gm2 = cGameModeHandler_pManager;
-    uiTimeToBeat = tierTime * 60;
-    gm2->bIsTimedEvent = 1;
-    gm2->uiTimeLimit = (int)uiTimeToBeat;
-    gm2->uiPointTarget = (int)uiTimeToBeat;
-    gm2->iNextHeat = 2;
-    gm2->iRestoreHeat = 2;
+    uiTimeToBeat = race->getPeakGoal(pManager->iCurrentGameEvent, mCurrentDifficulty) * kFrameUpdateHz;
+    pManager->bIsTimedEvent = true;
+    pManager->uiTimeLimit = uiTimeToBeat;
+    pManager->uiPointTarget = uiTimeToBeat;
+    pManager->iNextHeat = cGameModeMan::kHeat2;
+    pManager->iRestoreHeat = cGameModeMan::kHeat2;
     cleanRiderRanksTime();
-    memset(cGameModeHandler_pManager->iCharacters, -1, 40);
-    int humanRider = player->getHumanRider(false);
-    cGameModeHandler_pManager->iCharacters[humanRider] = player->getRiderCharID(player->getHumanRider(false));
-    cGameModeMan* gm3 = cGameModeHandler_pManager;
-    gm3->unk_80 = 0;
-    gm3->bIsEventDone = 0;
-    gm3->unk_90 = 0;
-    gm3->unk_94 = 0;
-    gm3->bIsLastHeat = 0;
-    gm3->bAreResultsLocked = 0;
+    memset(pManager->iCharacters, -1, sizeof(pManager->iCharacters));
+    pManager->iCharacters[player->getHumanRider(false)] = player->getRiderCharID(player->getHumanRider(false));
+    pManager->unk_80 = 0;
+    pManager->bIsEventDone = false;
+    pManager->unk_90 = 0;
+    pManager->unk_94 = 0;
+    pManager->bIsLastHeat = false;
+    pManager->bAreResultsLocked = false;
     uiTrackProgress = 0;
-    PC_HOOK(marathon_lineup, cGameModeHandler_pManager); // PC: a Marathon run: every rider's character (pc/net)
+    PC_HOOK(marathon_lineup, pManager); // PC: a Marathon run: every rider's character (pc/net)
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/gamemodehandler", cGMTimeHandler_raceFinish);
 #ifdef SKIP_ASM
-/**
- * Records the rider's time in the timed event of handler 4 and awards a place by the medal times.
- *
- * Copies the rider's finish tick (+0x478) to cGameModeMan::uiFinalScores; did-not-finish stores 0x57E40 and retries the heat. A time
- * above the limit (+0x4) also retries; otherwise the event is done and the rank is 0, 1 or 2 against the tier-2 and
- * tier-1 times (cBENewRaceInterface_getPeakGoal * 60). Always locks the results. Slot +0x44 (raceFinish) of cGMTimeHandler_vtbl.
- *
- * @param riderIndex  the rider index
- */
-void cGMTimeHandler::raceFinish(int riderIndex)
+/** In time, the medal goes by the times of the three difficulties; too late, the player starts again. */
+void cGMTimeHandler::raceFinish(int iRider)
 {
-    int one = 1;
-    cBENewRaceInterface* race = (cBENewRaceInterface*)cBE::getBE()->getInterface(0);
-    cSSXApp* ssxApp = SSXApp;
-    cGameModeMan* gm = cGameModeHandler_pManager;
-    unsigned int* timeSlot = &cGameModeMan::uiFinalScores[riderIndex];
-    *timeSlot = ssxApp->Game->AI->Riders[riderIndex]->mFinishTick;
-    gm->bAreResultsLocked = one;
-    cRider* rider = ssxApp->Game->AI->Riders[riderIndex];
-    if (rider->mDidNotFinish != 0) {
-        *timeSlot = 0x57E40;
-        ssxApp->Game->AI->Riders[riderIndex]->ShouldCelebrateAtFinish = 0;
-        gm->iNextHeat = one;
-        cGameModeMan::bDidNotFinish[riderIndex] = one;
-    } else if (uiTimeToBeat < *timeSlot) {
-        rider->ShouldCelebrateAtFinish = 0;
-        gm->iNextHeat = one;
-        cGameModeMan::bDidNotFinish[riderIndex] = 0;
+    cBENewRaceInterface* race = (cBENewRaceInterface*)cBE::getBE()->getInterface(kInt_Newrace);
+    cGameModeMan::uiFinalScores[iRider] = SSXApp->Game->AI->getRider(iRider)->mFinishTick;
+    pManager->bAreResultsLocked = true;
+    if (SSXApp->Game->AI->getRider(iRider)->mDidNotFinish) {
+        cGameModeMan::uiFinalScores[iRider] = kDidNotFinishTime;
+        SSXApp->Game->AI->getRider(iRider)->ShouldCelebrateAtFinish = false;
+        pManager->iNextHeat = cGameModeMan::kHeat1;
+        cGameModeMan::bDidNotFinish[iRider] = true;
+    } else if (uiTimeToBeat < cGameModeMan::uiFinalScores[iRider]) {
+        SSXApp->Game->AI->getRider(iRider)->ShouldCelebrateAtFinish = false;
+        pManager->iNextHeat = cGameModeMan::kHeat1;
+        cGameModeMan::bDidNotFinish[iRider] = false;
     } else {
-        rider->ShouldCelebrateAtFinish = one;
-        gm->bIsEventDone = one;
-        unsigned int tier2Time = race->getPeakGoal(gm->iCurrentGameEvent, 2) * 60;
-        unsigned int tier1Time = race->getPeakGoal(cGameModeHandler_pManager->iCurrentGameEvent, 1) * 60;
-        if (tier2Time >= *timeSlot) {
-            cGameModeMan_iRanking[riderIndex] = 0;
-        } else if (tier1Time >= *timeSlot) {
-            cGameModeMan_iRanking[riderIndex] = one;
-        } else {
-            cGameModeMan_iRanking[riderIndex] = 2;
-        }
+        SSXApp->Game->AI->getRider(iRider)->ShouldCelebrateAtFinish = true;
+        pManager->bIsEventDone = true;
+        unsigned int hardTime = race->getPeakGoal(pManager->iCurrentGameEvent, 2) * kFrameUpdateHz;
+        unsigned int mediumTime = race->getPeakGoal(pManager->iCurrentGameEvent, 1) * kFrameUpdateHz;
+        if (hardTime >= cGameModeMan::uiFinalScores[iRider])
+            cGameModeMan::iRanking[iRider] = 0;
+        else if (mediumTime >= cGameModeMan::uiFinalScores[iRider])
+            cGameModeMan::iRanking[iRider] = 1;
+        else
+            cGameModeMan::iRanking[iRider] = 2;
     }
 }
 #endif
@@ -1419,35 +1069,18 @@ void cGMTimeHandler::raceFinish(int riderIndex)
 //100%
 INCLUDE_ASM("main/gamemodehandler", cGMTimeHandler_riderCheckpointHit);
 #ifdef SKIP_ASM
-/**
- * Handles a checkpoint in the timed event of handler 4: at locations 17-21 subtracts that checkpoint's bonus from the
- * race clock.
- *
- * Asks cBENewRaceInterface_getPeakSplitTimePoints for the bonus of checkpoint +0x8 (then advances it) at the target tier (+0xA) and, when non-zero,
- * calls cRiderMetrix_evSplitTime on the first rider's object (+0x790) with the clock in seconds minus the bonus. Slot
- * +0x34 (riderCheckpointHit) of cGMTimeHandler_vtbl.
- *
- * @return 1
- */
+/** Shows how far ahead of the time to beat the player is at each station of the peak. */
 bool cGMTimeHandler::riderCheckpointHit(int, int)
 {
-    cBENewRaceInterface* iface = (cBENewRaceInterface*)cBE::getBE()->getInterface(0);
-    int state = iface->getLocationID();
-    int ok = 0;
-    int aboveMinLocation = state >= 17;
-    if (aboveMinLocation) {
-        ok = state;
-        ok = ok < 22;
-    }
-    if (ok) {
-        int bonus = iface->getPeakSplitTimePoints(
-                cBENewRaceInterface_newRace.cGameEvent, mCurrentDifficulty, uiTrackProgress);
-        cAI* clk = SSXApp->Game->AI;
-        int secs = (int)((float)clk->EventTimerTick * (1.0f / 60.0f));
-        if (bonus != 0) {
-            clk->Riders[0]->mMetrix->evSplitTime(secs - bonus);
-        }
-        (uiTrackProgress)++;
+    cBENewRaceInterface* race = (cBENewRaceInterface*)cBE::getBE()->getInterface(kInt_Newrace);
+    if (isStation(race->getLocationID())) {
+        int splitTime = race->getPeakSplitTimePoints(cBENewRaceInterface_newRace.cGameEvent, mCurrentDifficulty,
+                                                     uiTrackProgress);
+        cAI* ai = SSXApp->Game->AI;
+        int raceTime = ai->getRaceTimeElapsed();
+        if (splitTime != 0)
+            ai->getRider(0)->mMetrix->evSplitTime(raceTime - splitTime);
+        uiTrackProgress++;
     }
     return true;
 }
@@ -1456,244 +1089,190 @@ bool cGMTimeHandler::riderCheckpointHit(int, int)
 //100%
 INCLUDE_ASM("main/gamemodehandler", cGMRivalTimeHandler_init);
 #ifdef SKIP_ASM
-/**
- * Starts the head-to-head event of kHANDLER_RIVALTIME (vtable cGMRivalTimeHandler_vtbl; kGAMEEVENT_RIVALTIME): one last
- * heat against one AI rider.
- *
- * Runs slot +0x2C. Online (kGAMEPATH_MULTIPLAYER) both players take their characters and no AI; offline the human gets
- * its character and the next slot gets the rival (cBENewRaceInterface_getRival). Slot +0x14 (init) of
- * cGMRivalTimeHandler_vtbl.
- */
+/** A duel: the player and the rival or, with friends, the two players. */
 void cGMRivalTimeHandler::init()
 {
-    cBENewPlayerInterface* player = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
-    cBENewRaceInterface* race = (cBENewRaceInterface*)cBE::getBE()->getInterface(0);
-    int one = 1;
-    cGameModeMan* gm = cGameModeHandler_pManager;
-    gm->iHeatNum = one;
-    gm->iNumberAI = one;
-    gm->iSimAI = 0;
-    gm->iLocation = -1;
-    gm->iNextHeat = one;
-    gm->iRestoreHeat = one;
-    gm->uiTimeLimit = 0;
-    gm->uiPointTarget = 0;
-    gm->unk_80 = 0;
-    gm->bIsEventDone = 0;
-    gm->bIsTimedEvent = 0;
-    gm->bHasPointTarget = 0;
-    gm->unk_90 = 0;
-    gm->unk_94 = 0;
-    gm->iNextLocation = -1;
-    gm->bIsLastHeat = one;
-    gm->bAreResultsLocked = 0;
+    cBENewPlayerInterface* player = (cBENewPlayerInterface*)cBE::getBE()->getInterface(kInt_Newplayer);
+    cBENewRaceInterface* race = (cBENewRaceInterface*)cBE::getBE()->getInterface(kInt_Newrace);
+    pManager->iHeatNum = cGameModeMan::kHeat1;
+    pManager->iNumberAI = 1;
+    pManager->iSimAI = 0;
+    pManager->iLocation = -1;
+    pManager->iNextHeat = cGameModeMan::kHeat1;
+    pManager->iRestoreHeat = cGameModeMan::kHeat1;
+    pManager->uiTimeLimit = 0;
+    pManager->uiPointTarget = 0;
+    pManager->unk_80 = 0;
+    pManager->bIsEventDone = false;
+    pManager->bIsTimedEvent = false;
+    pManager->bHasPointTarget = false;
+    pManager->unk_90 = 0;
+    pManager->unk_94 = 0;
+    pManager->iNextLocation = -1;
+    pManager->bIsLastHeat = true;
+    pManager->bAreResultsLocked = false;
     cleanRiderRanksTime();
     if (cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_MULTIPLAYER) {
-        cGameModeHandler_pManager->iNumberAI = 0;
+        pManager->iNumberAI = 0;
         int firstHuman = player->getHumanRider(false);
         int secondHuman = player->getHumanRider(true);
-        cGameModeHandler_pManager->iCharacters[firstHuman] = player->getRiderCharID(firstHuman);
-        cGameModeHandler_pManager->iCheatCharacters[firstHuman] = player->getRiderCheatCharID(firstHuman);
-        cGameModeHandler_pManager->iCharacters[secondHuman] = player->getRiderCharID(secondHuman);
-        cGameModeHandler_pManager->iCheatCharacters[secondHuman] = player->getRiderCheatCharID(secondHuman);
+        pManager->iCharacters[firstHuman] = player->getRiderCharID(firstHuman);
+        pManager->iCheatCharacters[firstHuman] = player->getRiderCheatCharID(firstHuman);
+        pManager->iCharacters[secondHuman] = player->getRiderCharID(secondHuman);
+        pManager->iCheatCharacters[secondHuman] = player->getRiderCheatCharID(secondHuman);
     } else {
-        memset(cGameModeHandler_pManager->iCharacters, -1, 40);
-        int humanRider = player->getHumanRider(false);
-        cGameModeHandler_pManager->iCharacters[humanRider] = player->getRiderCharID(player->getHumanRider(false));
-        cGameModeHandler_pManager->iCharacters[player->getHumanRider(false) + 1] = race->getRival();
-        cGameModeHandler_pManager->iCheatCharacters[player->getHumanRider(false) + 1] = 0;
+        memset(pManager->iCharacters, -1, sizeof(pManager->iCharacters));
+        pManager->iCharacters[player->getHumanRider(false)] = player->getRiderCharID(player->getHumanRider(false));
+        pManager->iCharacters[player->getHumanRider(false) + 1] = race->getRival();
+        pManager->iCheatCharacters[player->getHumanRider(false) + 1] = 0;
     }
-    PC_HOOK(career_coop_rivals, cGameModeHandler_pManager); // PC: co-op: the rival pair, a duel (pc/ctm)
+    PC_HOOK(career_coop_rivals, pManager); // PC: co-op: the rival pair, a duel (pc/ctm)
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/gamemodehandler", cGMRivalTimeHandler_raceFinish);
 #ifdef SKIP_ASM
-/**
- * Records a rider's time in the head-to-head event of kHANDLER_RIVALTIME and decides the winner when the race is over.
- *
- * Stores the finish tick (0x57E40 for did-not-finish) while the race runs or for a human rider (not isComputer());
- * the rest runs only for a human (isHuman()) once the race is over. Online it ranks with sortTimes and returns early
- * for the faster player. Offline it estimates unfinished riders, ranks with sortTimes, and a human in first place that
- * finished ends the event (iNextHeat 0); otherwise the rider's ShouldCelebrateAtFinish is cleared. Slot +0x44
- * (raceFinish) of cGMRivalTimeHandler_vtbl.
- *
- * @param idx  the rider index
- */
-void cGMRivalTimeHandler::raceFinish(int idx)
+void cGMRivalTimeHandler::raceFinish(int iRider)
 {
-    if (SSXApp->Game->AI->isRaceFinished() == 0 ||
-        !SSXApp->Game->AI->Riders[idx]->isComputer()) {
-        cRider* rider = SSXApp->Game->AI->Riders[idx];
-        if (rider->mDidNotFinish != 0) {
-            cGameModeMan::uiFinalScores[idx] = 0x57E40;
-            cGameModeMan::bDidNotFinish[idx] = 1;
+    if (!SSXApp->Game->AI->isRaceFinished() || !SSXApp->Game->AI->getRider(iRider)->isComputer()) {
+        cRider* rider = SSXApp->Game->AI->getRider(iRider);
+        if (rider->mDidNotFinish) {
+            cGameModeMan::uiFinalScores[iRider] = kDidNotFinishTime;
+            cGameModeMan::bDidNotFinish[iRider] = true;
         } else {
-            cGameModeMan::uiFinalScores[idx] = rider->mFinishTick;
-            cGameModeMan::bDidNotFinish[idx] = 0;
+            cGameModeMan::uiFinalScores[iRider] = rider->mFinishTick;
+            cGameModeMan::bDidNotFinish[iRider] = false;
         }
     }
-    if (SSXApp->Game->AI->isRaceFinished() == 0) {
+    if (!SSXApp->Game->AI->isRaceFinished())
         return;
-    }
-    if (!SSXApp->Game->AI->Riders[idx]->isHuman()) {
+    if (!SSXApp->Game->AI->getRider(iRider)->isHuman())
         return;
-    }
-    cBE::getBE()->getInterface(0);
+
+    cBE::getBE()->getInterface(kInt_Newrace);
     if (cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_MULTIPLAYER) {
-        cGameModeHandler_pManager->sortTimes(10);
-        cGameModeHandler_pManager->bAreResultsLocked = 1;
-        int w = 1;
-        if (cGameModeMan::uiFinalScores[0] < cGameModeMan::uiFinalScores[1]) {
-            w = 0;
-        }
-        if (idx == w) {
+        pManager->sortTimes(cGameModeMan::kMaxRiders);
+        pManager->bAreResultsLocked = true;
+        int winner = 1;
+        if (cGameModeMan::uiFinalScores[0] < cGameModeMan::uiFinalScores[1])
+            winner = 0;
+        if (iRider == winner)
             return;
-        }
     } else {
-        for (int i = 0; i < cGameModeHandler_pManager->iNumberAI + 1; i++) {
-            cRider* rider = SSXApp->Game->AI->Riders[i];
-            int done = rider->mFinishTime >= 0.0f;
-            if (!done) {
+        for (int i = 0; i < pManager->iNumberAI + 1; i++) {
+            cRider* rider = SSXApp->Game->AI->getRider(i);
+            if (!hasFinished(rider))
                 cGameModeMan::uiFinalScores[i] = rider->estimateFinishTick();
-            }
         }
-        cBENewPlayerInterface* player = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
-        int n = player->getHumanRider(false);
-        cGameModeMan* gm = cGameModeHandler_pManager;
-        gm->bAreResultsLocked = 1;
-        gm->sortTimes(10);
-        if (cGameModeMan_iRanking[n] == 0 && SSXApp->Game->AI->Riders[idx]->mDidNotFinish == 0) {
-            SSXApp->Game->AI->Riders[idx]->ShouldCelebrateAtFinish = 1;
-            cGameModeMan* gm2 = cGameModeHandler_pManager;
-            gm2->bIsEventDone = 1;
-            gm2->iRestoreHeat = gm2->iNextHeat;
-            gm2->iNextHeat = 0;
+        cBENewPlayerInterface* player = (cBENewPlayerInterface*)cBE::getBE()->getInterface(kInt_Newplayer);
+        int humanRider = player->getHumanRider(false);
+        pManager->bAreResultsLocked = true;
+        pManager->sortTimes(cGameModeMan::kMaxRiders);
+        if (cGameModeMan::iRanking[humanRider] == cGameModeMan::kFirstPlace
+            && !SSXApp->Game->AI->getRider(iRider)->mDidNotFinish) {
+            SSXApp->Game->AI->getRider(iRider)->ShouldCelebrateAtFinish = true;
+            pManager->bIsEventDone = true;
+            pManager->iRestoreHeat = pManager->iNextHeat;
+            pManager->iNextHeat = 0;
             return;
         }
     }
-    SSXApp->Game->AI->Riders[idx]->ShouldCelebrateAtFinish = 0;
+    SSXApp->Game->AI->getRider(iRider)->ShouldCelebrateAtFinish = false;
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/gamemodehandler", cGMRivalPointHandler_init);
 #ifdef SKIP_ASM
-/**
- * Starts the head-to-head scored event of kHANDLER_RIVALPOINT (vtable cGMRivalPointHandler_vtbl;
- * kGAMEEVENT_RIVALPOINTS): one timed last heat against one AI rider.
- *
- * The time limit is cBENewRaceInterface_getTimeLimit(race, 1) * 60. Runs slot +0x24; online both players take their characters, offline
- * the human and the rival (cBENewRaceInterface_getRival). Slot +0x14 (init) of cGMRivalPointHandler_vtbl.
- */
+/** The same duel for points, against the clock. */
 void cGMRivalPointHandler::init()
 {
-    int one = 1;
-    cBENewPlayerInterface* player = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
-    cBENewRaceInterface* race = (cBENewRaceInterface*)cBE::getBE()->getInterface(0);
-    cGameModeMan* gm = cGameModeHandler_pManager;
-    gm->iLocation = -1;
-    gm->iRestoreHeat = one;
-    gm->iHeatNum = one;
-    gm->iNumberAI = one;
-    gm->iSimAI = 0;
-    gm->iNextHeat = one;
-    gm->iNextLocation = -1;
-    int heatTimeLimit = race->getTimeLimit(1);
-    cGameModeMan* gm2 = cGameModeHandler_pManager;
-    gm2->bAreResultsLocked = 0;
-    gm2->uiPointTarget = 0;
-    gm2->uiTimeLimit = heatTimeLimit * 60;
-    gm2->unk_80 = 0;
-    gm2->bIsEventDone = 0;
-    gm2->bIsTimedEvent = one;
-    gm2->bHasPointTarget = 0;
-    gm2->unk_90 = 0;
-    gm2->unk_94 = 0;
-    gm2->bIsLastHeat = one;
+    cBENewPlayerInterface* player = (cBENewPlayerInterface*)cBE::getBE()->getInterface(kInt_Newplayer);
+    cBENewRaceInterface* race = (cBENewRaceInterface*)cBE::getBE()->getInterface(kInt_Newrace);
+    pManager->iLocation = -1;
+    pManager->iRestoreHeat = cGameModeMan::kHeat1;
+    pManager->iHeatNum = cGameModeMan::kHeat1;
+    pManager->iNumberAI = 1;
+    pManager->iSimAI = 0;
+    pManager->iNextHeat = cGameModeMan::kHeat1;
+    pManager->iNextLocation = -1;
+    pManager->uiTimeLimit = race->getTimeLimit(cGameModeMan::kHeat1) * kFrameUpdateHz;
+    pManager->bAreResultsLocked = false;
+    pManager->uiPointTarget = 0;
+    pManager->unk_80 = 0;
+    pManager->bIsEventDone = false;
+    pManager->bIsTimedEvent = true;
+    pManager->bHasPointTarget = false;
+    pManager->unk_90 = 0;
+    pManager->unk_94 = 0;
+    pManager->bIsLastHeat = true;
     cleanRiderRanksPoints();
     if (cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_MULTIPLAYER) {
-        cGameModeHandler_pManager->iNumberAI = 0;
+        pManager->iNumberAI = 0;
         int firstHuman = player->getHumanRider(false);
         int secondHuman = player->getHumanRider(true);
-        cGameModeHandler_pManager->iCharacters[firstHuman] = player->getRiderCharID(firstHuman);
-        cGameModeHandler_pManager->iCheatCharacters[firstHuman] = player->getRiderCheatCharID(firstHuman);
-        cGameModeHandler_pManager->iCharacters[secondHuman] = player->getRiderCharID(secondHuman);
-        cGameModeHandler_pManager->iCheatCharacters[secondHuman] = player->getRiderCheatCharID(secondHuman);
+        pManager->iCharacters[firstHuman] = player->getRiderCharID(firstHuman);
+        pManager->iCheatCharacters[firstHuman] = player->getRiderCheatCharID(firstHuman);
+        pManager->iCharacters[secondHuman] = player->getRiderCharID(secondHuman);
+        pManager->iCheatCharacters[secondHuman] = player->getRiderCheatCharID(secondHuman);
     } else {
-        memset(cGameModeHandler_pManager->iCharacters, -1, 40);
-        int humanRider = player->getHumanRider(false);
-        cGameModeHandler_pManager->iCharacters[humanRider] = player->getRiderCharID(player->getHumanRider(false));
-        cGameModeHandler_pManager->iCharacters[player->getHumanRider(false) + 1] = race->getRival();
-        cGameModeHandler_pManager->iCheatCharacters[player->getHumanRider(false) + 1] = 0;
+        memset(pManager->iCharacters, -1, sizeof(pManager->iCharacters));
+        pManager->iCharacters[player->getHumanRider(false)] = player->getRiderCharID(player->getHumanRider(false));
+        pManager->iCharacters[player->getHumanRider(false) + 1] = race->getRival();
+        pManager->iCheatCharacters[player->getHumanRider(false) + 1] = 0;
     }
-    PC_HOOK(freestyle_jam, cGameModeHandler_pManager); // PC: Untracked's Freestyle, the jam's time limit (pc/tracks)
-    PC_HOOK(career_coop_rivals, cGameModeHandler_pManager); // PC: co-op: the rival pair, a duel (pc/ctm)
+    PC_HOOK(freestyle_jam, pManager); // PC: Untracked's Freestyle, the jam's time limit (pc/tracks)
+    PC_HOOK(career_coop_rivals, pManager); // PC: co-op: the rival pair, a duel (pc/ctm)
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/gamemodehandler", cGMRivalPointHandler_raceFinish);
 #ifdef SKIP_ASM
-/**
- * Records a rider's score in the head-to-head scored event of kHANDLER_RIVALPOINT and decides the winner when the race
- * is over.
- *
- * Stores the score (0 for did-not-finish). Online it ranks the two players with sortScores and clears
- * ShouldCelebrateAtFinish of the loser; offline it estimates unfinished riders' scores, ranks, and a human in first
- * place that finished ends the event (iNextHeat 0). Slot +0x44 (raceFinish) of cGMRivalPointHandler_vtbl.
- *
- * @param idx  the rider index
- */
-void cGMRivalPointHandler::raceFinish(int idx)
+void cGMRivalPointHandler::raceFinish(int iRider)
 {
-    cRider* rider = SSXApp->Game->AI->Riders[idx];
-    if (rider->mDidNotFinish != 0) {
-        cGameModeMan::uiFinalScores[idx] = 0;
-        cGameModeMan::bDidNotFinish[idx] = 1;
+    cRider* rider = SSXApp->Game->AI->getRider(iRider);
+    if (rider->mDidNotFinish) {
+        cGameModeMan::uiFinalScores[iRider] = 0;
+        cGameModeMan::bDidNotFinish[iRider] = true;
     } else {
-        tRiderStats st = *(&rider->mMetrix->Totals);
-        cGameModeMan::bDidNotFinish[idx] = 0;
-        cGameModeMan::uiFinalScores[idx] = st.TotalPoints;
+        tRiderStats stats = rider->mMetrix->Totals;
+        cGameModeMan::bDidNotFinish[iRider] = false;
+        cGameModeMan::uiFinalScores[iRider] = stats.TotalPoints;
     }
-    if (SSXApp->Game->AI->isRaceFinished() == 0) {
+    if (!SSXApp->Game->AI->isRaceFinished())
         return;
-    }
-    cBE::getBE()->getInterface(0);
+
+    cBE::getBE()->getInterface(kInt_Newrace);
     if (cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_MULTIPLAYER) {
-        cGameModeHandler_pManager->sortScores(2);
-        cGameModeHandler_pManager->bAreResultsLocked = 1;
-        int w = 1;
-        if (cGameModeMan::uiFinalScores[0] > cGameModeMan::uiFinalScores[1]) {
-            w = 0;
-        }
-        if (idx == w) {
+        pManager->sortScores(2);
+        pManager->bAreResultsLocked = true;
+        int winner = 1;
+        if (cGameModeMan::uiFinalScores[0] > cGameModeMan::uiFinalScores[1])
+            winner = 0;
+        if (iRider == winner)
             return;
-        }
-        SSXApp->Game->AI->Riders[idx]->ShouldCelebrateAtFinish = 0;
+        SSXApp->Game->AI->getRider(iRider)->ShouldCelebrateAtFinish = false;
     } else {
-        for (int i = 0; i < cGameModeHandler_pManager->iNumberAI + 1; i++) {
-            cRider* rider = SSXApp->Game->AI->Riders[i];
-            int done = rider->mFinishTime >= 0.0f;
-            if (!done) {
+        for (int i = 0; i < pManager->iNumberAI + 1; i++) {
+            cRider* rider = SSXApp->Game->AI->getRider(i);
+            if (!hasFinished(rider))
                 cGameModeMan::uiFinalScores[i] = rider->estimateFinishScore();
-            }
         }
-        cBENewPlayerInterface* player = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
-        int n = player->getHumanRider(false);
-        cGameModeMan* gm = cGameModeHandler_pManager;
-        gm->bAreResultsLocked = 1;
-        gm->sortScores(2);
-        if (cGameModeMan_iRanking[n] == 0 && SSXApp->Game->AI->Riders[idx]->mDidNotFinish == 0) {
-            SSXApp->Game->AI->Riders[idx]->ShouldCelebrateAtFinish = 1;
-            cGameModeMan* gm2 = cGameModeHandler_pManager;
-            gm2->bIsEventDone = 1;
-            gm2->iRestoreHeat = gm2->iNextHeat;
-            gm2->iNextHeat = 0;
+        cBENewPlayerInterface* player = (cBENewPlayerInterface*)cBE::getBE()->getInterface(kInt_Newplayer);
+        int humanRider = player->getHumanRider(false);
+        pManager->bAreResultsLocked = true;
+        pManager->sortScores(2);
+        if (cGameModeMan::iRanking[humanRider] == cGameModeMan::kFirstPlace
+            && !SSXApp->Game->AI->getRider(iRider)->mDidNotFinish) {
+            SSXApp->Game->AI->getRider(iRider)->ShouldCelebrateAtFinish = true;
+            pManager->bIsEventDone = true;
+            pManager->iRestoreHeat = pManager->iNextHeat;
+            pManager->iNextHeat = 0;
             return;
         }
-        SSXApp->Game->AI->Riders[idx]->ShouldCelebrateAtFinish = 0;
+        SSXApp->Game->AI->getRider(iRider)->ShouldCelebrateAtFinish = false;
     }
 }
 #endif
@@ -1701,158 +1280,107 @@ void cGMRivalPointHandler::raceFinish(int idx)
 //100%
 INCLUDE_ASM("main/gamemodehandler", cGMPointHandler_init);
 #ifdef SKIP_ASM
-/**
- * Starts the point-target event of kHANDLER_POINT (vtable cGMPointHandler_vtbl; kGAMEEVENT_POINTS_PEAK1-3) at its
- * location.
- *
- * kGAMEEVENT_POINTS_PEAK1, 2 or 3 maps to location 14, 15 or 16 (next locations 5, 6, 4). The medal already won
- * (cBEScoreInterface_getBestMedalOnTrack) picks the tier (+0xA); the point target (+0x4) is
- * cBENewRaceInterface_getPeakGoal(race, event, tier) * 100 and the time limit cBENewRaceInterface_getPeakTimeLimit(..)
- * * 60. Runs slot +0x24, gives the human its character and clears the checkpoint counter (+0x8). Slot +0x14 (init) of
- * cGMPointHandler_vtbl.
- */
+/** A peak's points challenge: the same three difficulties, in hundreds of points, and against the clock. */
 void cGMPointHandler::init()
 {
-    cBENewRaceInterface* race = (cBENewRaceInterface*)cBE::getBE()->getInterface(0);
-    cBENewPlayerInterface* player = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
-    cBEScoreInterface* score = (cBEScoreInterface*)cBE::getBE()->getInterface(8);
-    cGameModeMan* gm = cGameModeHandler_pManager;
-    gm->iHeatNum = 1;
-    int mode = cBENewRaceInterface_newRace.cGameEvent;
-    gm->iNumberAI = 0;
-    gm->iCurrentGameEvent = mode;
-    gm->iSimAI = 0;
-    switch (mode) {
+    cBENewRaceInterface* race = (cBENewRaceInterface*)cBE::getBE()->getInterface(kInt_Newrace);
+    cBENewPlayerInterface* player = (cBENewPlayerInterface*)cBE::getBE()->getInterface(kInt_Newplayer);
+    cBEScoreInterface* score = (cBEScoreInterface*)cBE::getBE()->getInterface(kInt_Score);
+    pManager->iHeatNum = cGameModeMan::kHeat1;
+    int gameEvent = cBENewRaceInterface_newRace.cGameEvent;
+    pManager->iNumberAI = 0;
+    pManager->iCurrentGameEvent = gameEvent;
+    pManager->iSimAI = 0;
+    switch (gameEvent) {
     case kGAMEEVENT_POINTS_PEAK1:
-        gm->iLocation = 14;
-        gm->iNextLocation = 5;
+        pManager->iLocation = kLOCATION_ABC1;
+        pManager->iNextLocation = kLOCATION_ASS1;
         break;
     case kGAMEEVENT_POINTS_PEAK2:
-        gm->iLocation = 15;
-        gm->iNextLocation = 6;
+        pManager->iLocation = kLOCATION_DBC2;
+        pManager->iNextLocation = kLOCATION_DSS2;
         break;
     case kGAMEEVENT_POINTS_PEAK3:
-        gm->iLocation = 16;
-        gm->iNextLocation = 4;
+        pManager->iLocation = kLOCATION_EBC3;
+        pManager->iNextLocation = kLOCATION_ERA5;
         break;
     }
-    unsigned int medalResult = (unsigned int)score->getBestMedalOnTrack(0, cGameModeHandler_pManager->iLocation,
-                                                                        cGameModeHandler_pManager->iCurrentGameEvent);
+    unsigned int medal = score->getBestMedalOnTrack(0, pManager->iLocation, pManager->iCurrentGameEvent);
     mCurrentDifficulty = 0;
-    if (medalResult < 3) {
+    if (medal < kMEDAL_BRONZE)
         mCurrentDifficulty = 2;
-    } else if (medalResult == kMEDAL_BRONZE) {
+    else if (medal == kMEDAL_BRONZE)
         mCurrentDifficulty = 1;
-    }
-    int pointTarget = race->getPeakGoal(cGameModeHandler_pManager->iCurrentGameEvent, mCurrentDifficulty) * 100;
-    cGameModeMan* gm2 = cGameModeHandler_pManager;
-    uiScoreToBeat = pointTarget;
-    gm2->uiPointTarget = pointTarget;
-    int heatTimeLimit = race->getPeakTimeLimit(gm2->iCurrentGameEvent, mCurrentDifficulty);
-    cGameModeMan* gm3 = cGameModeHandler_pManager;
-    gm3->iNextHeat = 2;
-    gm3->iRestoreHeat = 2;
-    gm3->uiTimeLimit = heatTimeLimit * 60;
+    uiScoreToBeat = race->getPeakGoal(pManager->iCurrentGameEvent, mCurrentDifficulty) * 100;
+    pManager->uiPointTarget = uiScoreToBeat;
+    pManager->uiTimeLimit = race->getPeakTimeLimit(pManager->iCurrentGameEvent, mCurrentDifficulty) * kFrameUpdateHz;
+    pManager->iNextHeat = cGameModeMan::kHeat2;
+    pManager->iRestoreHeat = cGameModeMan::kHeat2;
     cleanRiderRanksPoints();
-    memset(cGameModeHandler_pManager->iCharacters, -1, 40);
-    int humanRider = player->getHumanRider(false);
-    cGameModeHandler_pManager->iCharacters[humanRider] = player->getRiderCharID(player->getHumanRider(false));
-    cGameModeMan* gm4 = cGameModeHandler_pManager;
-    gm4->unk_80 = 0;
-    gm4->bIsEventDone = 0;
-    gm4->bIsTimedEvent = 1;
-    gm4->bHasPointTarget = 1;
-    gm4->unk_90 = 0;
-    gm4->unk_94 = 0;
-    gm4->bIsLastHeat = 0;
-    gm4->bAreResultsLocked = 0;
+    memset(pManager->iCharacters, -1, sizeof(pManager->iCharacters));
+    pManager->iCharacters[player->getHumanRider(false)] = player->getRiderCharID(player->getHumanRider(false));
+    pManager->unk_80 = 0;
+    pManager->bIsEventDone = false;
+    pManager->bIsTimedEvent = true;
+    pManager->bHasPointTarget = true;
+    pManager->unk_90 = 0;
+    pManager->unk_94 = 0;
+    pManager->bIsLastHeat = false;
+    pManager->bAreResultsLocked = false;
     uiTrackProgress = 0;
-    PC_HOOK(marathon_lineup, cGameModeHandler_pManager); // PC: a Marathon run: every rider's character (pc/net)
+    PC_HOOK(marathon_lineup, pManager); // PC: a Marathon run: every rider's character (pc/net)
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/gamemodehandler", cGMPointHandler_raceFinish);
 #ifdef SKIP_ASM
-/**
- * Records the rider's score in the point-target event of handler 7 and awards a place by the medal scores.
- *
- * Did-not-finish or a score below uiPointTarget retries the heat; otherwise the event is done and the rank is 0, 1 or 2
- * against the tier-2 and tier-1 targets (cBENewRaceInterface_getPeakGoal * 100). Always locks the results. Slot +0x44 (raceFinish) of
- * cGMPointHandler_vtbl.
- *
- * @param idx  the rider index
- */
-void cGMPointHandler::raceFinish(int idx)
+void cGMPointHandler::raceFinish(int iRider)
 {
-    cAI* ai = SSXApp->Game->AI;
-    tRiderStats st = ai->Riders[idx]->mMetrix->Totals;
-    cBENewRaceInterface* race = (cBENewRaceInterface*)cBE::getBE()->getInterface(0);
-    cRider* rider = SSXApp->Game->AI->Riders[idx];
-    if (rider->mDidNotFinish != 0) {
-        cGameModeMan::uiFinalScores[idx] = 0;
-        cGameModeHandler_pManager->iNextHeat = 1;
-        SSXApp->Game->AI->Riders[idx]->ShouldCelebrateAtFinish = 0;
-        cGameModeMan::bDidNotFinish[idx] = 1;
+    tRiderStats stats = SSXApp->Game->AI->getRider(iRider)->mMetrix->Totals;
+    cBENewRaceInterface* race = (cBENewRaceInterface*)cBE::getBE()->getInterface(kInt_Newrace);
+    if (SSXApp->Game->AI->getRider(iRider)->mDidNotFinish) {
+        cGameModeMan::uiFinalScores[iRider] = 0;
+        pManager->iNextHeat = cGameModeMan::kHeat1;
+        SSXApp->Game->AI->getRider(iRider)->ShouldCelebrateAtFinish = false;
+        cGameModeMan::bDidNotFinish[iRider] = true;
+    } else if (stats.TotalPoints < (int)pManager->uiPointTarget) {
+        SSXApp->Game->AI->getRider(iRider)->ShouldCelebrateAtFinish = false;
+        cGameModeMan::uiFinalScores[iRider] = stats.TotalPoints;
+        pManager->iNextHeat = cGameModeMan::kHeat1;
+        cGameModeMan::bDidNotFinish[iRider] = false;
     } else {
-        cGameModeMan* gm = cGameModeHandler_pManager;
-        if (st.TotalPoints < (int)gm->uiPointTarget) {
-            rider->ShouldCelebrateAtFinish = 0;
-            cGameModeMan::uiFinalScores[idx] = st.TotalPoints;
-            gm->iNextHeat = 1;
-            cGameModeMan::bDidNotFinish[idx] = 0;
-        } else {
-            int tier2Target = race->getPeakGoal(gm->iCurrentGameEvent, 2) * 100;
-            int tier1Target = race->getPeakGoal(cGameModeHandler_pManager->iCurrentGameEvent, 1) * 100;
-            cGameModeMan* gm2 = cGameModeHandler_pManager;
-            SSXApp->Game->AI->Riders[idx]->ShouldCelebrateAtFinish = 1;
-            cGameModeMan::uiFinalScores[idx] = st.TotalPoints;
-            gm2->bIsEventDone = 1;
-            if (st.TotalPoints >= tier2Target) {
-                cGameModeMan_iRanking[idx] = 0;
-            } else if (st.TotalPoints >= tier1Target) {
-                cGameModeMan_iRanking[idx] = 1;
-            } else {
-                cGameModeMan_iRanking[idx] = 2;
-            }
-        }
+        int hardScore = race->getPeakGoal(pManager->iCurrentGameEvent, 2) * 100;
+        int mediumScore = race->getPeakGoal(pManager->iCurrentGameEvent, 1) * 100;
+        SSXApp->Game->AI->getRider(iRider)->ShouldCelebrateAtFinish = true;
+        cGameModeMan::uiFinalScores[iRider] = stats.TotalPoints;
+        pManager->bIsEventDone = true;
+        if (stats.TotalPoints >= hardScore)
+            cGameModeMan::iRanking[iRider] = 0;
+        else if (stats.TotalPoints >= mediumScore)
+            cGameModeMan::iRanking[iRider] = 1;
+        else
+            cGameModeMan::iRanking[iRider] = 2;
     }
-    cGameModeHandler_pManager->bAreResultsLocked = 1;
+    pManager->bAreResultsLocked = true;
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/gamemodehandler", cGMPointHandler_riderCheckpointHit);
 #ifdef SKIP_ASM
-/**
- * Handles a checkpoint in the point-target event of handler 7: at locations 17-21 subtracts that checkpoint's bonus
- * points from the first rider's score.
- *
- * Asks cBENewRaceInterface_getPeakSplitTimePoints for the bonus of checkpoint +0x8 (then advances it) at the tier (+0xA), times 100, and calls
- * cRiderMetrix_evSplitPoints on the first rider's object (+0x790) with its score (+0x198) minus the bonus. Slot +0x34
- * (riderCheckpointHit) of cGMPointHandler_vtbl.
- *
- * @return 1
- */
+/** As cGMTimeHandler's, in points. */
 bool cGMPointHandler::riderCheckpointHit(int, int)
 {
-    cBENewRaceInterface* iface = (cBENewRaceInterface*)cBE::getBE()->getInterface(0);
-    int state = iface->getLocationID();
-    int ok = 0;
-    int aboveMinLocation = state >= 17;
-    if (aboveMinLocation) {
-        ok = state;
-        ok = ok < 22;
-    }
-    if (ok) {
-        int bonusPoints = iface->getPeakSplitTimePoints(cBENewRaceInterface_newRace.cGameEvent, mCurrentDifficulty,
-                                                        uiTrackProgress) * 100;
-        cRiderMetrix* riderMetrix = SSXApp->Game->AI->Riders[0]->mMetrix;
-        int curScore = riderMetrix->Totals.TotalPoints;
-        if (bonusPoints != 0) {
-            riderMetrix->evSplitPoints(curScore - bonusPoints);
-        }
-        (uiTrackProgress)++;
+    cBENewRaceInterface* race = (cBENewRaceInterface*)cBE::getBE()->getInterface(kInt_Newrace);
+    if (isStation(race->getLocationID())) {
+        int splitPoints = race->getPeakSplitTimePoints(cBENewRaceInterface_newRace.cGameEvent, mCurrentDifficulty,
+                                                       uiTrackProgress) * 100;
+        cRiderMetrix* metrix = SSXApp->Game->AI->getRider(0)->mMetrix;
+        int points = metrix->Totals.TotalPoints;
+        if (splitPoints != 0)
+            metrix->evSplitPoints(points - splitPoints);
+        uiTrackProgress++;
     }
     return true;
 }
@@ -1861,78 +1389,62 @@ bool cGMPointHandler::riderCheckpointHit(int, int)
 //100%
 INCLUDE_ASM("main/gamemodehandler", cGMDebugHandler_init);
 #ifdef SKIP_ASM
-/**
- * Starts a single-heat event with newRace.iNumberAI AI riders in a random line-up.
- *
- * Puts the human rider's character in its slot and fills the others from a shuffled 0-9 list (shuffleIntArray) without
- * repeating the player's character, runs slot +0x24 and clears the time limit, point target and flags. Slot +0x14 of
- * the handler vtable at cMCOverlayManager_vtbl + 0x20.
- */
-extern "C" void cGMDebugHandler_init(cGameModeHandler* self)
+/** One heat with as many others as the menu asked for. Nothing in retail creates this handler. */
+void cGMDebugHandler::init()
 {
-    cBE::getBE()->getInterface(0);
-    cBENewPlayerInterface* player = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
-    cGameModeMan* gm = cGameModeHandler_pManager;
-    gm->iHeatNum = 1;
-    gm->bIsLastHeat = 1;
-    gm->iNumberAI = cBENewRaceInterface_newRace.iNumberAI;
-    gm->iSimAI = 0;
+    cBE::getBE()->getInterface(kInt_Newrace);
+    cBENewPlayerInterface* player = (cBENewPlayerInterface*)cBE::getBE()->getInterface(kInt_Newplayer);
+    pManager->iHeatNum = cGameModeMan::kHeat1;
+    pManager->bIsLastHeat = true;
+    pManager->iNumberAI = cBENewRaceInterface_newRace.iNumberAI;
+    pManager->iSimAI = 0;
     int humanRider = player->getHumanRider(false);
-    int ch = player->getRiderCharID(humanRider);
-    int arr[10];
-    for (int i = 0; i < 10; i++) {
-        arr[i] = i;
-    }
-    shuffleIntArray(arr, 10);
-    int j = 0;
-    int* src = arr;
-    for (; j < 10; j++) {
-        if (j != humanRider) {
-            int charId = *src;
-            if (charId == ch) {
-                src++;
-                charId = *src;
+    int playerChar = player->getRiderCharID(humanRider);
+    int characters[cGameModeMan::kMaxRiders];
+    for (int i = 0; i < cGameModeMan::kMaxRiders; i++)
+        characters[i] = i;
+    shuffleIntArray(characters, cGameModeMan::kMaxRiders);
+    int next = 0;
+    for (int i = 0; i < cGameModeMan::kMaxRiders; i++) {
+        if (i != humanRider) {
+            int character = characters[next];
+            if (character == playerChar) {
+                next++;
+                character = characters[next];
             }
-            cGameModeHandler_pManager->iCharacters[j] = charId;
-            src++;
+            pManager->iCharacters[i] = character;
+            next++;
         } else {
-            cGameModeHandler_pManager->iCharacters[j] = ch;
+            pManager->iCharacters[i] = playerChar;
         }
     }
-    self->cleanRiderRanksPoints();
-    cGameModeMan* gm2 = cGameModeHandler_pManager;
-    gm2->iNextHeat = 1;
-    gm2->uiTimeLimit = 0;
-    gm2->uiPointTarget = 0;
-    gm2->unk_80 = 0;
-    gm2->bIsEventDone = 0;
-    gm2->bIsTimedEvent = 0;
-    gm2->bHasPointTarget = 0;
-    gm2->unk_90 = 0;
-    gm2->iNextLocation = -1;
-    gm2->iRestoreHeat = 1;
-    gm2->unk_94 = 0;
+    cleanRiderRanksPoints();
+    pManager->iNextHeat = cGameModeMan::kHeat1;
+    pManager->uiTimeLimit = 0;
+    pManager->uiPointTarget = 0;
+    pManager->unk_80 = 0;
+    pManager->bIsEventDone = false;
+    pManager->bIsTimedEvent = false;
+    pManager->bHasPointTarget = false;
+    pManager->unk_90 = 0;
+    pManager->iNextLocation = -1;
+    pManager->iRestoreHeat = cGameModeMan::kHeat1;
+    pManager->unk_94 = 0;
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/gamemodehandler", shuffleIntArray);
 #ifdef SKIP_ASM
-/**
- * Shuffles an int array: 25 swaps of two random entries (GMrand() % @p n each).
- *
- * @param arr  the array
- * @param n  number of entries
- */
-extern "C" void shuffleIntArray(int* arr, unsigned int n)
+/** Mixes a list of characters by swapping two at random, 25 times. */
+extern "C" void shuffleIntArray(int* values, unsigned int count)
 {
-    int i;
-    for (i = 0; i < 25; i++) {
-        unsigned int firstIndex = GMrand() % n;
-        unsigned int secondIndex = GMrand() % n;
-        int swapValue = arr[firstIndex];
-        arr[firstIndex] = arr[secondIndex];
-        arr[secondIndex] = swapValue;
+    for (int i = 0; i < 25; i++) {
+        unsigned int first = GMrand() % count;
+        unsigned int second = GMrand() % count;
+        int value = values[first];
+        values[first] = values[second];
+        values[second] = value;
     }
 }
 #endif
