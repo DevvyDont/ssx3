@@ -340,17 +340,11 @@ segments:
       - [0x1b7aa0, cpp, sound/icepick/worldsound]
       - [0x1b85d0, cpp, sound/icepick/worldtrigger]
       - [0x1b93b8, cpp, sound/all_in_one_sound]
-      - [0x1bbf08, cpp, bx/seg_1BA100]
-
-      - [0x1c13a8, cpp, worldpainter/worldpainterquery]
-
-      - [0x1c13e8, cpp, worldpainter/worldpainterman]
-
-      - [0x1c1408, cpp, worldpainter/worldpainterqueryctor]
-
-      - [0x1c1a58, cpp, worldpainter/worldpaintermanquery]
-
-      - [0x1c27d0, cpp, worldpainter/quadtree]
+      - [0x1bbf08, cpp, worldpainter/worldpainterlayer]
+      - [0x1bc100, cpp, worldpainter/worldpainterman]
+      - [0x1bd500, cpp, worldpainter/worldpainterquery]
+      - [0x1c26a8, cpp, worldpainter/quadtree]
+      - [0x1c3200, cpp, worldpainter/quadtree_rest]
 
       - [0x1c7f78, cpp, util/statemachine]
 

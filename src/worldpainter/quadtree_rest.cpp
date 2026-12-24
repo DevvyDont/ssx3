@@ -1,0 +1,3840 @@
+#include "common.h"
+#include "eevarargs.h"
+#include "minmax.h"
+#include "util/surfprop.h"
+#include "util/localefile.h"
+#include "util/bxmemcard.h"
+#include "util/bxps2memcard.h"
+#include "main/ssxapp.h"
+#include "util/locale.h"
+#include "ealib/threads.h"
+#include "bx/bxutil.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "ealib/filesys.h"
+#include "ealib/locale.h"
+#include "ealib/mem.h"
+#include "ealib/timer.h"
+#include "ealib/ustr.h"
+#include "fe/ovstate.h"
+#include "libc.h"
+#include "sce/libmc.h"
+
+#ifdef SKIP_ASM
+void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
+extern "C" void func_0041605C(void* dst, void* src, int n);
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", func_002C2200);
+#ifdef SKIP_ASM
+/**
+ * Does nothing. Nothing in retail references it.
+ */
+extern "C" void func_002C2200(void) {
+
+}
+#endif
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", func_002C2208);
+#ifdef SKIP_ASM
+/**
+ * Does nothing. Nothing in retail references it.
+ */
+extern "C" void func_002C2208(void) {
+
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cMemCard_AsciiToShiftJIS);
+#ifdef SKIP_ASM
+/**
+ * Converts an ASCII string into 16-bit Shift-JIS full-width characters, one convertAsciiCharToShiftJis call per byte, and ends @p
+ * dst with a 0.
+ *
+ * A character convertAsciiCharToShiftJis has no full-width form for becomes 0 and so ends the output early. cPS2MemCard_enterState (state 38)
+ * uses it for the save title of the icon.sys it writes.
+ *
+ * @param dst  the 16-bit output buffer
+ * @param src  the ASCII string
+ */
+void cMemCard::AsciiToShiftJIS(short* dst, const char* src)
+{
+    while (*src != 0) {
+        *dst++ = convertAsciiCharToShiftJis(*src++);
+    }
+    *dst = 0;
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cMemCard_ShiftJISToAscii);
+#ifdef SKIP_ASM
+/**
+ * Converts a 16-bit Shift-JIS string into ASCII, one convertShiftJisCharToAscii call per character, and ends @p dst with a 0.
+ *
+ * A character with no ASCII form becomes 0 in the output (the loop goes on; the string just reads shorter).
+ * cPS2MemCard_Update uses it for the save titles it reads from the cards.
+ *
+ * @param dst  the ASCII output buffer
+ * @param src  the 16-bit Shift-JIS string
+ */
+void cMemCard::ShiftJISToAscii(char* dst, const short* src)
+{
+    for (; *src != 0; src++, dst++) {
+        *dst = convertShiftJisCharToAscii(*src);
+    }
+    *dst = 0;
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cMemCard_CreateInstance);
+#ifdef SKIP_ASM
+/**
+ * Creates the memory-card driver: a new cPS2MemCard (0x1500 bytes tagged "cPS2MemCard", memory flags 0x100).
+ *
+ * @return the new card
+ */
+cMemCard* cMemCard::CreateInstance()
+{
+    return new ("cPS2MemCard", 0x100, 0) cPS2MemCard;
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cMemCard_DeleteInstance);
+#ifdef SKIP_ASM
+/**
+ * Destroys a memory card object.
+ *
+ * Deletes it through its virtual destructor; a null pointer is ignored.
+ *
+ * @param pMemCard  the memory card object to delete
+ */
+void cMemCard::DeleteInstance(cMemCard* pMemCard)
+{
+    delete pMemCard;
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", convertAsciiCharToShiftJis);
+#ifdef SKIP_ASM
+struct convertAsciiCharToShiftJis_sRange {
+    unsigned short base;
+    unsigned short first;
+};
+extern convertAsciiCharToShiftJis_sRange asciiToSjis_rangeTable[];
+
+/**
+ * Returns the Shift-JIS full-width form of a printable ASCII character, byte-swapped so the lead byte comes first in
+ * memory.
+ *
+ * Space and the punctuation ranges (0x20-0x2F, 0x3A-0x40, 0x5B-0x60, 0x7B-0x7E) come from the table asciiToSjis_punctuationTable; digits,
+ * upper-case and lower-case letters are their range's first code (asciiToSjis_rangeTable) plus the offset into the range. Any other
+ * byte (control characters, 0x7F and above) gives 0. cMemCard_AsciiToShiftJIS calls it per character.
+ *
+ * @param asciiChar  the ASCII character
+ * @return the 16-bit Shift-JIS code with its bytes swapped, or 0
+ */
+extern "C" short convertAsciiCharToShiftJis(unsigned char asciiChar)
+{
+    int off = 0;
+    int idx = 0;
+    unsigned short sjisCode;
+
+    if (asciiChar >= 0x20 && asciiChar <= 47) {
+        off = 1;
+    } else if (asciiChar >= 0x30 && asciiChar <= 57) {
+    } else if (asciiChar >= 58 && asciiChar <= 0x40) {
+        off = 11;
+    } else if (asciiChar >= 65 && asciiChar <= 90) {
+        idx = 1;
+    } else if (asciiChar >= 91 && asciiChar <= 0x60) {
+        off = 37;
+    } else if (asciiChar >= 97 && asciiChar <= 122) {
+        idx = 2;
+    } else if (asciiChar >= 123 && asciiChar <= 0x7E) {
+        off = 0x3F;
+    } else {
+        return 0;
+    }
+    if (off != 0) {
+        sjisCode = asciiToSjis_punctuationTable[(asciiChar - 0x20) + 1 - off];
+    } else {
+        sjisCode = asciiToSjis_rangeTable[idx].base + asciiChar - asciiToSjis_rangeTable[idx].first;
+    }
+    return (sjisCode << 8) | (sjisCode >> 8);
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", convertShiftJisCharToAscii);
+#ifdef SKIP_ASM
+// Shift-JIS full-width range table: {first code, ASCII of first code} per range (digits, upper, lower case).
+// The two Shift-JIS lead bytes the converter knows (names ours): 0x81 starts the full-width punctuation (looked up in
+// sjisToAscii_punctuationTable), 0x82 the full-width digits and letters (the range table).
+enum { kSJISLeadPunctuation = 0x81, kSJISLeadAlphanumeric = 0x82 };
+
+// Converts a Shift-JIS double-byte character (lead byte in the low byte) to ASCII; 0 if it has none.
+// PORT: declared earlier in the unit as char(short); defined under its own name bound to the symbol.
+/**
+ * Returns the ASCII form of a Shift-JIS full-width character whose lead byte is in the low byte (the order
+ * convertAsciiCharToShiftJis produces), or 0 when it has none.
+ *
+ * Lead byte kSJISLeadPunctuation (0x81) looks the trail byte up in sjisToAscii_punctuationTable (from trail byte 0x40);
+ * kSJISLeadAlphanumeric (0x82) covers digits (trail 0x4F-0x58), upper-case (0x60-0x79) and lower-case letters
+ * (0x81-0x9A), mapped through the range table
+ * sjisToAscii_rangeTable (its ASCII column read from &sjisToAscii_rangeTable[1]; a trail byte outside the three ranges
+ * is mapped with the digits' entry). Any other lead byte
+ * gives 0. cMemCard_ShiftJISToAscii calls it per character.
+ *
+ * @param code  the 16-bit character (lead byte low, trail byte high)
+ * @return the ASCII character, or 0
+ */
+extern "C" unsigned char convertShiftJisCharToAscii(unsigned int code)
+{
+    unsigned int hi = (code >> 8) & 0xFF;
+    int i = 0;
+    unsigned char* ascii = &sjisToAscii_rangeTable[1];
+    code &= 0xFF;
+    if (code == kSJISLeadPunctuation)
+        return sjisToAscii_punctuationTable[hi - 0x40];
+    if (code == kSJISLeadAlphanumeric) {
+        if (hi - 79 < 10)
+            i = 0;
+        else if (hi - 0x60 < 26)
+            i = 1;
+        else if ((unsigned char)(hi + 0x7F) < 26)
+            i = 2;
+        else
+            i = 0;
+        return ascii[i * 2] + (hi - sjisToAscii_rangeTable[i * 2]);
+    }
+    return 0;
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", strlen1);
+#ifdef SKIP_ASM
+/**
+ * Returns the length of a 16-bit character string (On Tour: strlen for unsigned short strings).
+ *
+ * @param str  the NUL-terminated 16-bit string
+ * @return the number of characters before the terminator
+ */
+extern "C" int strlen1(unsigned short* str)
+{
+    int n = 0;
+    while (*str++ != 0) {
+        n++;
+    }
+    return n;
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", strcpy1);
+#ifdef SKIP_ASM
+/**
+ * Copies a NUL-terminated 16-bit-character string.
+ *
+ * @param dst  destination buffer
+ * @param src  string to copy
+ * @return @p dst
+ */
+extern "C" unsigned short* strcpy1(unsigned short* dst, unsigned short* src)
+{
+    unsigned short* ret = dst;
+    while (*src != 0) {
+        *dst++ = *src++;
+    }
+    *dst = 0;
+    return ret;
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", strcpy3);
+#ifdef SKIP_ASM
+/**
+ * Copies an 8-bit string into a 16-bit one, widening each byte, and ends @p dst with a 0 (no length limit).
+ *
+ * The movie player's memory-card overlay (cMCOverlayManager) builds its text with it.
+ *
+ * @param dst  the 16-bit output buffer
+ * @param src  the 8-bit string
+ * @return @p dst
+ */
+extern "C" unsigned short* strcpy3(unsigned short* dst, char* src)
+{
+    unsigned short* ret = dst;
+    while (*src != 0) {
+        *dst++ = *src++;
+    }
+    *dst = 0;
+    return ret;
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", strcpy2);
+#ifdef SKIP_ASM
+/**
+ * Copies a 16-bit-character string into a byte string, keeping only the low byte of each character.
+ *
+ * @param dst  destination byte buffer
+ * @param src  NUL-terminated 16-bit string to copy
+ * @return @p dst
+ */
+char* strcpy2(char* dst, unsigned short* src)
+{
+    char* ret = dst;
+    while (*src != 0) {
+        *dst++ = *src++;
+    }
+    *dst = 0;
+    return ret;
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", strncpy1);
+#ifdef SKIP_ASM
+/**
+ * Copies at most @p n units of a 16-bit string and ends @p dst with a 0, so @p dst needs room for n + 1 units.
+ *
+ * @param dst  the 16-bit output buffer
+ * @param src  the 16-bit string
+ * @param n  the most units to copy
+ * @return @p dst
+ */
+extern "C" unsigned short* strncpy1(unsigned short* dst, unsigned short* src, int n)
+{
+    unsigned short* ret = dst;
+    while (*src != 0 && n > 0) {
+        *dst++ = *src++;
+        n--;
+    }
+    *dst = 0;
+    return ret;
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", strncpy2);
+#ifdef SKIP_ASM
+/**
+ * Copies at most @p n bytes of an 8-bit string into a 16-bit one, widening each byte, and ends @p dst with a 0, so
+ * @p dst needs room for n + 1 units. Nothing in retail calls it.
+ *
+ * @param dst  the 16-bit output buffer
+ * @param src  the 8-bit string
+ * @param n  the most characters to copy
+ * @return @p dst
+ */
+extern "C" unsigned short* strncpy2(unsigned short* dst, const char* src, int n)
+{
+    unsigned short* start = dst;
+    while (*src && n > 0) {
+        *dst++ = *src++;
+        n--;
+    }
+    *dst = 0;
+    return start;
+}
+#endif
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", strncpy3);
+#ifdef SKIP_ASM
+/**
+ * Copies at most @p n units of a 16-bit string into an 8-bit one, keeping only each unit's low byte, and ends @p dst
+ * with a 0, so @p dst needs room for n + 1 bytes. Nothing in retail calls it.
+ *
+ * @param dst  the 8-bit output buffer
+ * @param src  the 16-bit string
+ * @param n  the most characters to copy
+ * @return @p dst
+ */
+extern "C" unsigned char* strncpy3(unsigned char* dst, const unsigned short* src, int n)
+{
+    unsigned char* start = dst;
+    while (*src && n > 0) {
+        *dst++ = *src++;
+        n--;
+    }
+    *dst = 0;
+    return start;
+}
+#endif
+
+//100% - objdiff report; single-function view differs only in a relocation name
+INCLUDE_ASM("worldpainter/quadtree_rest", strcat1);
+#ifdef SKIP_ASM
+extern "C" unsigned short* strcpy1(unsigned short* dst, unsigned short* src);
+
+/**
+ * Appends a 16-bit string to another: finds the end of @p dst and copies @p src there with strcpy1.
+ *
+ * @param dst  the 16-bit string to extend (needs room for both)
+ * @param src  the 16-bit string to append
+ * @return strcpy1's result (the end of the original @p dst)
+ */
+extern "C" unsigned short* strcat1(unsigned short* dst, unsigned short* src)
+{
+    while (*dst != 0) {
+        dst++;
+    }
+    return strcpy1(dst, src);
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", sprintf1);
+#ifdef SKIP_ASM
+/**
+ * Formats a 16-bit-character string, like sprintf(), through USTR_vsprintf().
+ *
+ * Retail leaves USTR_vsprintf's dst+1 in $v0; no caller reads it.
+ *
+ * @param dst  destination buffer of 16-bit characters
+ * @param fmt  16-bit format string, followed by its arguments
+ */
+extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...)
+{
+    va_list ap;
+    va_start(ap, fmt);
+    USTR_vsprintf(dst, (unsigned short*)fmt, ap);
+    va_end(ap);
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", usprintf);
+#ifdef SKIP_ASM
+/**
+ * Formats a wide (16-bit) string from an 8-bit format string, like sprintf.
+ *
+ * Copies @p fmt character by character into a 1024-entry wide buffer, then formats it into @p dst with the variable
+ * arguments through USTR_vsprintf.
+ *
+ * Retail leaves USTR_vsprintf's dst+1 in $v0; no caller reads it.
+ *
+ * @param dst  the wide string to write (On Tour s)
+ * @param fmt  printf-style format, 8-bit characters
+ */
+extern "C" void usprintf(unsigned short* dst, const char* fmt, ...)
+{
+    va_list ap;
+    unsigned short buf[0x400];
+    unsigned short* bufPos;
+    int n;
+    int i;
+    bufPos = buf;
+    n = strlen(fmt);
+    for (i = 0; i < n; i++) {
+        *bufPos++ = *fmt++;
+    }
+    *bufPos = 0;
+    va_start(ap, fmt);
+    USTR_vsprintf(dst, buf, ap);
+    va_end(ap);
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", sprintf2);
+#ifdef SKIP_ASM
+/**
+ * Formats into a 16-bit string from an 8-bit format string (On Tour: sprintf for unsigned short strings).
+ *
+ * Widens @p fmt into a 1024-character buffer, then formats the variable arguments with USTR_vsprintf().
+ *
+ * Retail leaves USTR_vsprintf's dst+1 in $v0; no caller reads it.
+ *
+ * @param dst  the 16-bit destination string
+ * @param fmt  the 8-bit format string
+ */
+extern "C" void sprintf2(unsigned short* dst, const char* fmt, ...)
+{
+    va_list ap;
+    unsigned short buf[0x400];
+    unsigned short* bufPos;
+    int n;
+    int i;
+    bufPos = buf;
+    n = strlen(fmt);
+    for (i = 0; i < n; i++) {
+        *bufPos++ = *fmt++;
+    }
+    *bufPos = 0;
+    va_start(ap, fmt);
+    USTR_vsprintf(dst, buf, ap);
+    va_end(ap);
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", lowercaseString);
+#ifdef SKIP_ASM
+/**
+ * Converts the ASCII upper-case letters of a string to lower case in place.
+ *
+ * @param str  the string
+ */
+extern "C" void lowercaseString(char* str)
+{
+    while (*str != 0) {
+        if (*str >= 'A' && *str <= 'Z') {
+            *str += 'a' - 'A';
+        }
+        str++;
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", gameLink_getTick);
+#ifdef SKIP_ASM
+/**
+ * Calls TIMER_gettick, which reads the counter TIMER_ticks; the GameLink platform table set up by gameLink_initPlatformFuncs holds it
+ * at +0x58.
+ */
+extern "C" void gameLink_getTick(void) {
+    TIMER_gettick();
+}
+#endif
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", gameLink_alloc);
+#ifdef SKIP_ASM
+// PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
+
+/**
+ * Allocates a block for GameLink: operator_new__FUi(size, "GAMELINK data", 0x100 when @p zeroFlag is set else 0, 0).
+ *
+ * gameLink_initPlatformFuncs stores it in the GameLink platform table (+0x3C); gameLink_realloc and gameLink_createThread use it.
+ *
+ * @param name  unused (the tag is always "GAMELINK data")
+ * @param size  the block size in bytes
+ * @param zeroFlag  nonzero to pass the 0x100 allocation flag
+ * @return the block's address
+ */
+extern "C" void* gameLink_alloc(const char* name, int size, int zeroFlag)
+{
+    return new ("GAMELINK data", zeroFlag ? 0x100 : 0, 0) char[size];
+}
+#endif
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", gameLink_free);
+#ifdef SKIP_ASM
+// Unit declares MEM_free / gameLink_free later with void return; keep the int-returning
+// signatures under asm labels. The argument passes straight through in a0.
+extern "C" int MEM_free_ret(void* p) __asm__("MEM_free");
+extern "C" bool gameLink_free_impl(void* p) __asm__("gameLink_free");
+
+/**
+ * Frees a GameLink block with MEM_free and returns whether MEM_free returned nonzero.
+ *
+ * @param block  the block to free
+ * @return true when MEM_free returned nonzero
+ */
+extern "C" bool gameLink_free_impl(void* block)
+{
+    return MEM_free_ret(block) != 0;
+}
+#endif
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", gameLink_memcpy);
+#ifdef SKIP_ASM
+/**
+ * Copies @p n bytes with MEM_copy and returns the destination (GameLink's memory copy).
+ * Nothing in retail references it; gameLink_initPlatformFuncs stores memset in the copy slot instead.
+ *
+ * @param dst  the destination address
+ * @param src  the source address
+ * @param n  the byte count
+ * @return @p dst
+ */
+extern "C" void* gameLink_memcpy(void* dst, const void* src, int n) {
+    MEM_copy(dst, src, n);
+    return dst;
+}
+#endif
+//100% - objdiff report; single-function view differs only in a relocation name
+INCLUDE_ASM("worldpainter/quadtree_rest", gameLink_realloc);
+#ifdef SKIP_ASM
+extern "C" void* gameLink_alloc(const char* name, int size, int zeroFlag);
+extern "C" void gameLink_free(void* block);
+extern char cMemMan_m_mutex_view[] __asm__("cMemMan_m_mutex");
+
+/**
+ * Resizes a GameLink block, realloc style.
+ *
+ * A null @p block allocates a new one (gameLink_alloc); a zero @p size frees it (gameLink_free) and returns 0; otherwise
+ * cMemMan_internalResizeBlock resizes it with cMemMan_m_mutex locked.
+ *
+ * @param block  the block to resize, or 0
+ * @param name  passed to gameLink_alloc (unused there)
+ * @param size  the new size in bytes
+ * @param zeroFlag  passed to gameLink_alloc for a new block
+ * @return the block's (new) address, or 0
+ */
+extern "C" void* gameLink_realloc(void* block, const char* name, int size, int zeroFlag) {
+    if (block == 0) {
+        return gameLink_alloc(name, size, zeroFlag);
+    }
+    if (size == 0) {
+        gameLink_free(block);
+        return 0;
+    } else {
+        void* result;
+        MUTEX_lock(cMemMan_m_mutex_view);
+        result = cMemMan_internalResizeBlock(block, size);
+        MUTEX_unlock(cMemMan_m_mutex_view);
+        return result;
+    }
+}
+#endif
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", gameLink_createThread);
+#ifdef SKIP_ASM
+// From peak3project's fork (github.com/peak3project/ssx3).
+extern "C" void* gameLink_alloc_29D0(const char* name, int size, int zeroFlag) __asm__("gameLink_alloc");
+extern "C" int gameLink_free_29D0(void* block) __asm__("gameLink_free");
+extern "C" int THREAD_createparam(THREAD* thread, int entryProc, int param, void* stackAddr, int stackSize,
+                                  int priority);
+
+// A GameLink thread handle (0xC bytes; name ours): the stack gameLink_createThread allocates, then REAL's THREAD record that
+// THREAD_createparam fills.
+struct tGameLinkThread {
+    void* stack;                    // 0x0 [U] gameLink_createThread allocates it ("threadstack"); gameLink_destroyThread frees it
+    THREAD thread;                  // 0x4 [U] THREAD_createparam's record
+};
+
+CHECK_OFFSET(tGameLinkThread, stack, 0x0);
+CHECK_OFFSET(tGameLinkThread, thread, 0x4);
+CHECK_SIZE(tGameLinkThread, 0xC);
+
+// Predicate helper; keeps p[0] in one register for both tests.
+inline int gameLink_createThread_valid(void* stack)
+{
+    return stack != 0;
+}
+
+// PORT: the unit later declares gameLink_createThread() for its address use; bound by asm label
+tGameLinkThread* gameLink_createThread_impl(int threadEntry, int threadArg, int size) __asm__("gameLink_createThread");
+
+/**
+ * Creates and starts a thread for GameLink and returns its 0xC-byte handle, or 0 on failure.
+ *
+ * The handle comes from gameLink_alloc; its first word is a @p size byte stack ("threadstack"), and THREAD_createparam
+ * creates and starts the thread (CreateThread / StartThread, priority 99) with its id in the rest of the handle. When
+ * the stack or the thread cannot be made, everything allocated is freed again.
+ *
+ * @param threadEntry  the thread's entry function
+ * @param threadArg  the argument passed to the entry function
+ * @param size  the stack size in bytes
+ * @return the handle, or 0
+ */
+tGameLinkThread* gameLink_createThread_impl(int threadEntry, int threadArg, int size)
+{
+    tGameLinkThread* thread = (tGameLinkThread*)gameLink_alloc_29D0(0, sizeof(tGameLinkThread), 0);
+    thread->stack = 0;
+    thread->stack = gameLink_alloc_29D0("threadstack", size, 0);
+    if (thread->stack != 0) {
+        if (THREAD_createparam(&thread->thread, threadEntry, threadArg, thread->stack, size, 99) == 0) {
+            gameLink_free_29D0(thread->stack);
+            thread->stack = 0;
+        }
+    }
+    if (gameLink_createThread_valid(thread->stack)) {
+        return thread;
+    }
+    if (thread != 0) {
+        if (thread->stack != 0) {
+            gameLink_free_29D0(thread->stack);
+        }
+        gameLink_free_29D0(thread);
+    }
+    return 0;
+}
+#endif
+//100% - objdiff report; single-function view differs only in a relocation name
+INCLUDE_ASM("worldpainter/quadtree_rest", gameLink_destroyThread);
+#ifdef SKIP_ASM
+/**
+ * Frees a thread handle made by gameLink_createThread: frees its stack (first word) and clears it, then frees the handle itself
+ * with gameLink_free. The handle is read before it is checked for 0.
+ */
+extern "C" void gameLink_destroyThread(tGameLinkThread* self) {
+    if (self->stack != 0) {
+        gameLink_free(self->stack);
+        self->stack = 0;
+    }
+    if (self != 0) {
+        if (self->stack != 0) {
+            gameLink_free(self->stack);
+        }
+        gameLink_free(self);
+    }
+}
+#endif
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", gameLink_yield);
+#ifdef SKIP_ASM
+/**
+ * Calls THREAD_yield, which sleeps @p ms milliseconds or yields the current thread once (GameLink's yield).
+ *
+ * @param ms  milliseconds to sleep, or 0 to yield once
+ */
+extern "C" void gameLink_yield(int ms) {
+    THREAD_yield(ms);
+}
+#endif
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", gameLink_createMutex);
+#ifdef SKIP_ASM
+// The unit declares gameLink_createMutex later as void(); keep the real signature under an asm label.
+extern "C" void* gameLink_createMutex_impl(void) __asm__("gameLink_createMutex");
+
+/**
+ * Allocates a 0x10-byte block with gameLink_alloc and initialises it as a mutex with MUTEX_create (GameLink's mutex
+ * create).
+ *
+ * @return the mutex block
+ */
+extern "C" void* gameLink_createMutex_impl(void)
+{
+    void* mutex = gameLink_alloc("mutex", 0x10, 0);
+    MUTEX_create(mutex);
+    return mutex;
+}
+#endif
+//100% - objdiff report; single-function view differs only in a relocation name
+INCLUDE_ASM("worldpainter/quadtree_rest", gameLink_destroyMutex);
+#ifdef SKIP_ASM
+/**
+ * Destroys a mutex made by gameLink_createMutex: calls MUTEX_destroy (DeleteSema), then frees the block with gameLink_free.
+ *
+ * @param mutexBlock  the mutex block
+ */
+extern "C" void gameLink_destroyMutex(void* mutexBlock) {
+    MUTEX_destroy(mutexBlock);
+    gameLink_free(mutexBlock);
+}
+#endif
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", gameLink_lockMutex);
+#ifdef SKIP_ASM
+/**
+ * Locks a mutex made by gameLink_createMutex with MUTEX_lock (GameLink's mutex lock).
+ *
+ * @param mutex  the mutex block
+ */
+extern "C" void gameLink_lockMutex(void* mutex) {
+    MUTEX_lock(mutex);
+}
+#endif
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", gameLink_unlockMutex);
+#ifdef SKIP_ASM
+/**
+ * Unlocks a mutex made by gameLink_createMutex with MUTEX_unlock (GameLink's mutex unlock).
+ *
+ * @param mutex  the mutex block
+ */
+extern "C" void gameLink_unlockMutex(void* mutex) {
+    MUTEX_unlock(mutex);
+}
+#endif
+//100% - objdiff report; single-function view differs only in a relocation name
+INCLUDE_ASM("worldpainter/quadtree_rest", gameLink_initPlatformFuncs);
+#ifdef SKIP_ASM
+void strcmp_view() __asm__("strcmp");
+extern "C" void gameLink_createThread();
+extern "C" void gameLink_createMutex();
+extern void gameLink_alloc_2BD8() __asm__("gameLink_alloc");
+extern void gameLink_realloc_2BD8() __asm__("gameLink_realloc");
+extern "C" void func_0041610C();
+void memcmp_view() __asm__("memcmp");
+extern "C" void atof();
+void atoi_view() __asm__("atoi");
+void bsearch_view() __asm__("bsearch");
+void qsort_view() __asm__("qsort");
+// A GameLink platform function table (names ours, from the routine stored in each slot; word 0 is not written by the filler).
+struct tGameLinkPlatFuncs {
+    void* unk_00;                   // 0x00
+    void* pfnStrlen;                // 0x04 strlen
+    void* pfnStrcpy;                // 0x08 strcpy
+    void* pfnStrcmp;                // 0x0C strcmp
+    void* pfnAtoi;                  // 0x10 atoi
+    void* pfnAtof;                  // 0x14 atof
+    void* pfnQsort;                 // 0x18 qsort
+    void* pfnBsearch;               // 0x1C bsearch
+    void* pfnThreadCreate;          // 0x20 gameLink_createThread
+    void* pfnThreadFree;            // 0x24 gameLink_destroyThread
+    void* pfnYield;                 // 0x28 gameLink_yield
+    void* pfnMutexCreate;           // 0x2C gameLink_createMutex
+    void* pfnMutexDestroy;          // 0x30 gameLink_destroyMutex
+    void* pfnLock;                  // 0x34 gameLink_lockMutex
+    void* pfnUnlock;                // 0x38 gameLink_unlockMutex
+    void* pfnAlloc;                 // 0x3C gameLink_alloc
+    void* pfnRealloc;               // 0x40 gameLink_realloc
+    void* pfnFree;                  // 0x44 gameLink_free
+    void* pfnMemset;                // 0x48 memset
+    void* pfnMemcpy;                // 0x4C func_0041605C
+    void* pfnMemmove;               // 0x50 func_0041610C
+    void* pfnMemcmp;                // 0x54 memcmp
+    void* pfnCounter;               // 0x58 gameLink_getTick
+};
+
+CHECK_OFFSET(tGameLinkPlatFuncs, pfnStrlen, 0x04);
+CHECK_OFFSET(tGameLinkPlatFuncs, pfnStrcpy, 0x08);
+CHECK_OFFSET(tGameLinkPlatFuncs, pfnStrcmp, 0x0C);
+CHECK_OFFSET(tGameLinkPlatFuncs, pfnAtoi, 0x10);
+CHECK_OFFSET(tGameLinkPlatFuncs, pfnAtof, 0x14);
+CHECK_OFFSET(tGameLinkPlatFuncs, pfnQsort, 0x18);
+CHECK_OFFSET(tGameLinkPlatFuncs, pfnBsearch, 0x1C);
+CHECK_OFFSET(tGameLinkPlatFuncs, pfnThreadCreate, 0x20);
+CHECK_OFFSET(tGameLinkPlatFuncs, pfnThreadFree, 0x24);
+CHECK_OFFSET(tGameLinkPlatFuncs, pfnYield, 0x28);
+CHECK_OFFSET(tGameLinkPlatFuncs, pfnMutexCreate, 0x2C);
+CHECK_OFFSET(tGameLinkPlatFuncs, pfnMutexDestroy, 0x30);
+CHECK_OFFSET(tGameLinkPlatFuncs, pfnLock, 0x34);
+CHECK_OFFSET(tGameLinkPlatFuncs, pfnUnlock, 0x38);
+CHECK_OFFSET(tGameLinkPlatFuncs, pfnAlloc, 0x3C);
+CHECK_OFFSET(tGameLinkPlatFuncs, pfnRealloc, 0x40);
+CHECK_OFFSET(tGameLinkPlatFuncs, pfnFree, 0x44);
+CHECK_OFFSET(tGameLinkPlatFuncs, pfnMemset, 0x48);
+CHECK_OFFSET(tGameLinkPlatFuncs, pfnMemcpy, 0x4C);
+CHECK_OFFSET(tGameLinkPlatFuncs, pfnMemmove, 0x50);
+CHECK_OFFSET(tGameLinkPlatFuncs, pfnMemcmp, 0x54);
+CHECK_OFFSET(tGameLinkPlatFuncs, pfnCounter, 0x58);
+CHECK_SIZE(tGameLinkPlatFuncs, 0x5C);
+
+/**
+ * Fills a GameLink platform function table with the game's implementations.
+ *
+ * +0x4 strlen, +0x8 strcpy, +0xC strcmp, +0x10 atoi, +0x14 atof, +0x18 qsort, +0x1C bsearch, +0x20
+ * gameLink_createThread (thread create), +0x24 gameLink_destroyThread (thread free), +0x28 gameLink_yield (yield), +0x2C gameLink_createMutex
+ * (mutex create), +0x30 gameLink_destroyMutex (mutex destroy), +0x34 / +0x38 gameLink_lockMutex / gameLink_unlockMutex (lock, unlock),
+ * +0x3C gameLink_alloc (alloc), +0x40 gameLink_realloc (realloc), +0x44 gameLink_free (free), +0x48 memset, +0x4C
+ * func_0041605C, +0x50 func_0041610C, +0x54 memcmp and +0x58 gameLink_getTick (counter). Nothing in retail calls
+ * it.
+ */
+extern "C" void gameLink_initPlatformFuncs(tGameLinkPlatFuncs* self) {
+    self->pfnAlloc = (void*)&gameLink_alloc_2BD8;
+    self->pfnRealloc = (void*)&gameLink_realloc_2BD8;
+    self->pfnFree = (void*)&gameLink_free;
+    self->pfnMemset = (void*)&memset;
+    self->pfnMemmove = (void*)&func_0041610C;
+    self->pfnMemcmp = (void*)&memcmp_view;
+    self->pfnMemcpy = (void*)&func_0041605C;
+    self->pfnCounter = (void*)&gameLink_getTick;
+    self->pfnAtof = (void*)&atof;
+    self->pfnAtoi = (void*)&atoi_view;
+    self->pfnBsearch = (void*)&bsearch_view;
+    self->pfnQsort = (void*)&qsort_view;
+    self->pfnStrcmp = (void*)&strcmp_view;
+    self->pfnStrcpy = (void*)&strcpy;
+    self->pfnStrlen = (void*)&strlen;
+    self->pfnThreadCreate = (void*)&gameLink_createThread;
+    self->pfnThreadFree = (void*)&gameLink_destroyThread;
+    self->pfnYield = (void*)&gameLink_yield;
+    self->pfnMutexCreate = (void*)&gameLink_createMutex;
+    self->pfnMutexDestroy = (void*)&gameLink_destroyMutex;
+    self->pfnLock = (void*)&gameLink_lockMutex;
+    self->pfnUnlock = (void*)&gameLink_unlockMutex;
+}
+#endif
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", istr_alloc);
+#ifdef SKIP_ASM
+// PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
+
+/**
+ * Allocates a block for ISTR: operator_new__FUi(size, "ISTR data", 0x100 when @p zeroFlag is set else 0, 0).
+ *
+ * istr_initFuncs stores it in the ISTR function table (+0x1C); istr_realloc uses it.
+ *
+ * @param name  unused (the tag is always "ISTR data")
+ * @param size  the block size in bytes
+ * @param zeroFlag  nonzero to pass the 0x100 allocation flag
+ * @return the block's address
+ */
+extern "C" void* istr_alloc(const char* name, int size, int zeroFlag)
+{
+    return new ("ISTR data", zeroFlag ? 0x100 : 0, 0) char[size];
+}
+#endif
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", istr_free);
+#ifdef SKIP_ASM
+// Unit declares MEM_free / istr_free later with void return; keep the int-returning
+// signatures under asm labels. The argument passes straight through in a0.
+extern "C" int MEM_free_ret(void* p) __asm__("MEM_free");
+
+/**
+ * Frees an ISTR block with MEM_free and returns whether MEM_free returned nonzero.
+ *
+ * @param block  the block to free
+ * @return true when MEM_free returned nonzero
+ */
+extern "C" bool istr_free(void* block)
+{
+    return MEM_free_ret(block) != 0;
+}
+#endif
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", istr_memcpy);
+#ifdef SKIP_ASM
+/**
+ * Copies @p n bytes with MEM_copy and returns the destination (ISTR's memory copy, stored at +0x2C of the table by
+ * istr_initFuncs).
+ *
+ * @param dst  the destination address
+ * @param src  the source address
+ * @param n  the byte count
+ * @return @p dst
+ */
+extern "C" void* istr_memcpy(void* dst, const void* src, int n) {
+    MEM_copy(dst, src, n);
+    return dst;
+}
+#endif
+//100% - objdiff report; single-function view differs only in a relocation name
+INCLUDE_ASM("worldpainter/quadtree_rest", istr_realloc);
+#ifdef SKIP_ASM
+/**
+ * Resizes an ISTR block, realloc style.
+ *
+ * A null @p block allocates a new one (istr_alloc); a zero @p size frees it (istr_free) and returns 0; otherwise
+ * cMemMan_internalResizeBlock resizes it with cMemMan_m_mutex locked.
+ *
+ * @param block  the block to resize, or 0
+ * @param name  passed to istr_alloc (unused there)
+ * @param size  the new size in bytes
+ * @param zeroFlag  passed to istr_alloc for a new block
+ * @return the block's (new) address, or 0
+ */
+extern "C" void* istr_realloc(void* block, const char* name, int size, int zeroFlag) {
+    if (block == 0) {
+        return istr_alloc(name, size, zeroFlag);
+    }
+    if (size == 0) {
+        istr_free(block);
+        return 0;
+    } else {
+        void* result;
+        MUTEX_lock(cMemMan_m_mutex_view);
+        result = cMemMan_internalResizeBlock(block, size);
+        MUTEX_unlock(cMemMan_m_mutex_view);
+        return result;
+    }
+}
+#endif
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", istr_strlen16);
+#ifdef SKIP_ASM
+/**
+ * Returns the length of a 16-bit string in units, not counting the terminating 0.
+ *
+ * @param str  the 16-bit string
+ * @return the number of units before the 0
+ */
+extern "C" int istr_strlen16(unsigned short* str)
+{
+    int n = 0;
+    while (*str++) {
+        n++;
+    }
+    return n;
+}
+#endif
+//100% - objdiff report; single-function view differs only in a relocation name
+INCLUDE_ASM("worldpainter/quadtree_rest", istr_initFuncs);
+#ifdef SKIP_ASM
+// An ISTR function table (names ours, from the routine stored in each slot; word 0 is not written by the filler).
+struct tIstrFuncs {
+    void* unk_00;                   // 0x00
+    void* pfnStrcat;                // 0x04 strcat
+    void* pfnStrlen;                // 0x08 strlen
+    void* pfnStrlen16;              // 0x0C istr_strlen16
+    void* pfnSprintf;               // 0x10 sprintf
+    void* pfnStrcpy;                // 0x14 strcpy
+    void* pfnAtoi;                  // 0x18 atoi
+    void* pfnAlloc;                 // 0x1C istr_alloc
+    void* pfnRealloc;               // 0x20 istr_realloc
+    void* pfnFree;                  // 0x24 istr_free
+    void* pfnMemset;                // 0x28 memset
+    void* pfnCopy;                  // 0x2C istr_memcpy
+    void* pfnMemmove;               // 0x30 func_0041610C
+    void* pfnMemcmp;                // 0x34 memcmp
+};
+
+CHECK_OFFSET(tIstrFuncs, pfnStrcat, 0x04);
+CHECK_OFFSET(tIstrFuncs, pfnStrlen, 0x08);
+CHECK_OFFSET(tIstrFuncs, pfnStrlen16, 0x0C);
+CHECK_OFFSET(tIstrFuncs, pfnSprintf, 0x10);
+CHECK_OFFSET(tIstrFuncs, pfnStrcpy, 0x14);
+CHECK_OFFSET(tIstrFuncs, pfnAtoi, 0x18);
+CHECK_OFFSET(tIstrFuncs, pfnAlloc, 0x1C);
+CHECK_OFFSET(tIstrFuncs, pfnRealloc, 0x20);
+CHECK_OFFSET(tIstrFuncs, pfnFree, 0x24);
+CHECK_OFFSET(tIstrFuncs, pfnMemset, 0x28);
+CHECK_OFFSET(tIstrFuncs, pfnCopy, 0x2C);
+CHECK_OFFSET(tIstrFuncs, pfnMemmove, 0x30);
+CHECK_OFFSET(tIstrFuncs, pfnMemcmp, 0x34);
+CHECK_SIZE(tIstrFuncs, 0x38);
+
+/**
+ * Fills an ISTR function table with the game's implementations.
+ *
+ * +0x4 strcat, +0x8 strlen, +0xC istr_strlen16 (16-bit length), +0x10 sprintf, +0x14 strcpy, +0x18 atoi, +0x1C
+ * istr_alloc (alloc), +0x20 istr_realloc (realloc), +0x24 istr_free (free), +0x28 memset, +0x2C
+ * istr_memcpy (copy), +0x30 func_0041610C and +0x34 memcmp. Nothing in retail calls it.
+ */
+extern "C" void istr_initFuncs(tIstrFuncs* self) {
+    self->pfnAlloc = (void*)&istr_alloc;
+    self->pfnRealloc = (void*)&istr_realloc;
+    self->pfnFree = (void*)&istr_free;
+    self->pfnCopy = (void*)&istr_memcpy;
+    self->pfnMemset = (void*)&memset;
+    self->pfnMemmove = (void*)&func_0041610C;
+    self->pfnMemcmp = (void*)&memcmp_view;
+    self->pfnStrcat = (void*)&strcat;
+    self->pfnStrlen = (void*)&strlen;
+    self->pfnStrlen16 = (void*)&istr_strlen16;
+    self->pfnSprintf = (void*)&sprintf;
+    self->pfnStrcpy = (void*)&strcpy;
+    self->pfnAtoi = (void*)&atoi_view;
+}
+#endif
+
+INCLUDE_ASM("worldpainter/quadtree_rest", func_002C2F18);
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cSurfPropCache_purge__FPv);
+#ifdef SKIP_ASM
+/**
+ * Releases the surface property cache; does nothing in this build.
+ */
+void cSurfPropCache::purge()
+{
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_cPS2MemCard);
+#ifdef SKIP_ASM
+/**
+ * Constructs the PS2 memory card object: resets every field (Init, called directly).
+ *
+ * The unit is worldpainter/quadtree, but the class is util/bxps2memcard.h's.
+ */
+cPS2MemCard::cPS2MemCard()
+{
+    cPS2MemCard::Init();
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", _$_11cPS2MemCard);
+#ifdef SKIP_ASM
+/**
+ * Destroys the PS2 memory card object: finishes any pending card operation and frees the icon data.
+ *
+ * Calls CleanUp directly (waits for a pending sceMcSync and clears the operation state) and MEM_frees the icon file
+ * data (mIconFileData).
+ */
+cPS2MemCard::~cPS2MemCard()
+{
+    cPS2MemCard::CleanUp();
+    void* iconData = mIconFileData;
+    if (iconData != 0) {
+        MEM_free(iconData);
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_Init);
+#ifdef SKIP_ASM
+// From peak3project's fork (github.com/peak3project/ssx3).
+extern "C" void MEM_fill_4050(void* dst, int c, int n) __asm__("MEM_fill");
+
+/**
+ * Puts the memory-card object into its idle state.
+ *
+ * Called by the constructor and through virtual slot 2. Sets mTitleOffsLF to 0x1C, mState, mDevice and mGetInfoDevice
+ * to 0, mMaxFiles to 6, mFileDescriptor, mCurrentFileSlot and mIconFileHandle to -1, clears the remaining counters and
+ * pending flags, the static libmc result words cPS2MemCard::mcInfoType / cPS2MemCard::mcInfoFree /
+ * cPS2MemCard::mcInfoFormat (sceMcGetInfo) and cPS2MemCard::mcResult (last
+ * result), the name/path buffers, both device records (mDevices), the file slots (mFileSlots), the directory entries
+ * (mFileDirEntry, mDirTable) and mSourceIconPath.
+ */
+void cPS2MemCard::Init()
+{
+    mTitleOffsLF = 0x1C;
+    mState = 0;
+    mDevice = 0;
+    mGetInfoDevice = 0;
+    mGetInfoPending = 0;
+    unk_04C = 0;
+    cPS2MemCard::mcInfoType = 0;
+    cPS2MemCard::mcInfoFree = 0;
+    cPS2MemCard::mcResult = 0;
+    mFileDescriptor = -1;
+    mCurrentFileSlot = -1;
+    mIconFileHandle = -1;
+    mMaxFiles = 6;
+    unk_050 = 0;
+    mNumDirTable = 0;
+    mTransferSize = 0;
+    mDataSize = 0;
+    mBuffer = 0;
+    mIconFileData = 0;
+    mIconFileSize = 0;
+    mReadFailed = 0;
+    mWriteFailed = 0;
+    cPS2MemCard::mcInfoFormat = 0;
+    mScanFileSlot = 0;
+    mOpenMode = 0;
+    mSeekOrigin = 0;
+    mSeekOffset = 0;
+    mFileInfoValid = false;
+    MEM_fill_4050(mFileName, 0, 0x40);
+    MEM_fill_4050(mFilePath, 0, 0x40);
+    MEM_fill_4050(mIconFilePath, 0, 0x40);
+    MEM_fill_4050(mDirPattern, 0, 0x40);
+    for (int i = 0; i < 2; i++) {
+        mDevices[i].mType = 0;
+        mDevices[i].mFreeClusters = 0;
+        mDevices[i].mLastError = 0;
+        mDevices[i].mFormat = 0;
+        mDevices[i].mCardChanged = 0;
+    }
+    MEM_fill_4050(&mFileDirEntry, 0, 0x40);
+    MEM_fill_4050(mFileSlots, 0, 720);
+    MEM_fill_4050(mDirTable, 0, 0x1000);
+    MEM_fill_4050(mSourceIconPath, 0, 0x20);
+}
+#endif
+
+//100% - objdiff report; single-function view differs only in a relocation name
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_GetDir1);
+#ifdef SKIP_ASM
+/**
+ * Starts a directory listing from a 16-bit pattern: converts @p name to ASCII into a 1000-byte stack buffer (strcpy2)
+ * and passes it to the card's virtual slot 6 (cPS2MemCard_GetDir).
+ *
+ * @param name  the sceMcGetDir pattern (16-bit characters)
+ */
+void cPS2MemCard::GetDir1(unsigned short* name)
+{
+    char buf[1000];
+    strcpy2(buf, name);
+    GetDir(buf);
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_GetDir);
+#ifdef SKIP_ASM
+/**
+ * Starts a directory listing: copies @p name into the search pattern (mDirPattern) and calls cPS2MemCard_enterState with state
+ * 5; cPS2MemCard_Update then runs cPS2MemCard_issueGetDir (sceMcGetDir of up to 6 entries into mDirTable).
+ *
+ * @param name  the sceMcGetDir pattern (ASCII; no length check)
+ */
+void cPS2MemCard::GetDir(const char* name)
+{
+    strcpy(mDirPattern, name);
+    this->enterState(5);
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_issueGetDir);
+#ifdef SKIP_ASM
+extern "C" void* MEM_fill(void* dst, int c, int n);
+
+/**
+ * Issues the directory listing of cPS2MemCard_GetDir: clears the directory table (mDirTable, 0x1000 bytes) and calls
+ * sceMcGetDir (sceMcGetDir) on the current port (mDevice) with the pattern mDirPattern, for at most 6 entries.
+ *
+ * The result goes to cPS2MemCard::mcResult; a negative one moves to the error state 1 (cPS2MemCard_enterState),
+ * otherwise to state 6, where cPS2MemCard_Update waits for the listing. cPS2MemCard_Update calls it in state 5.
+ */
+void cPS2MemCard::issueGetDir()
+{
+    char* buf = (char*)&mDirTable[0];
+    MEM_fill(buf, 0, 0x1000);
+    int mcResult = sceMcGetDir(mDevice, 0, mDirPattern, 0, 6, buf);
+    cPS2MemCard::mcResult = mcResult;
+    if (mcResult < 0) {
+        enterState(1);
+    } else {
+        enterState(6);
+    }
+}
+#endif
+
+extern "C" void* cPS2MemCard_enterState(cPS2MemCard*, int);
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_startReadFileInfo__FPvi);
+#ifdef SKIP_ASM
+/**
+ * Starts reading the directory entry of a file slot: stores @p fileSlot in the current slot (mCurrentFileSlot) and
+ * calls cPS2MemCard_enterState with state 34; cPS2MemCard_Update then runs cPS2MemCard_issueGetFileInfo. Card vtable slot 76.
+ *
+ * @param fileSlot  the file slot index (0 .. mMaxFiles - 1; not checked)
+ * @return cPS2MemCard_enterState's return register (it returns nothing)
+ */
+void* cPS2MemCard::startReadFileInfo(int fileSlot)
+{
+    mCurrentFileSlot = fileSlot;
+    return enterState(34);
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_issueGetFileInfo);
+#ifdef SKIP_ASM
+/**
+ * Issues the single-entry directory read for the current file slot: clears mFileInfoValid, copies the slot's name
+ * (mFileSlots[mCurrentFileSlot].mFileName) into the file name (mFileName), writes "/<name>/<name>" into the path
+ * (mFilePath) and calls sceMcGetDir (sceMcGetDir) for that path with one entry into mFileDirEntry.
+ *
+ * The result goes to cPS2MemCard::mcResult; a negative one moves to the error state 1 (cPS2MemCard_enterState),
+ * otherwise to state 35. cPS2MemCard_Update calls it in state 34; cPS2MemCard_GetDataSize__FPv later reads the entry's
+ * m_fileSizeByte.
+ */
+void cPS2MemCard::issueGetFileInfo()
+{
+    char* name = mFileName;
+    mFileInfoValid = false;
+    char* path = mFilePath;
+    strcpy(name, mFileSlots[mCurrentFileSlot].mFileName);
+    sprintf(path, "/%s/%s", name, name);
+    int mcResult = sceMcGetDir(mDevice, 0, path, 0, 1, &mFileDirEntry);
+    cPS2MemCard::mcResult = mcResult;
+    if (mcResult < 0) {
+        enterState(1);
+    } else {
+        enterState(35);
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_Format__FPv);
+#ifdef SKIP_ASM
+/**
+ * Starts formatting the card in the current port.
+ *
+ * Calls cPS2MemCard_enterState with state 17; Update (cPS2MemCard_Update) then issues sceMcFormat through cPS2MemCard_issueFormat.
+ * cPS2MemCard_DidFormatFail (slot 9) reports a failure afterwards.
+ */
+void cPS2MemCard::Format()
+{
+    enterState(17);
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_issueFormat);
+#ifdef SKIP_ASM
+/**
+ * Issues the format of cPS2MemCard_Format__FPv: calls sceMcFormat (sceMcFormat) on the current port (mDevice).
+ *
+ * The result goes to cPS2MemCard::mcResult; a negative one moves to the error state 1 (cPS2MemCard_enterState),
+ * otherwise to state 18. cPS2MemCard_Update calls it in state 17.
+ */
+void cPS2MemCard::issueFormat()
+{
+    int mcResult = sceMcFormat(mDevice, 0);
+    cPS2MemCard::mcResult = mcResult;
+    if (mcResult < 0) {
+        enterState(1);
+    } else {
+        enterState(18);
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_DeleteFileSlot__FPvi);
+#ifdef SKIP_ASM
+/**
+ * Starts deleting the save in a file slot.
+ *
+ * Stores @p fileSlot in mCurrentFileSlot and calls cPS2MemCard_enterState with state 19; Update (cPS2MemCard_Update) then runs
+ * cPS2MemCard_startDeleteSave, which builds the "<name>/<name>" path from the slot and requests the sceMcDelete states.
+ *
+ * @param fileSlot  the file slot (0..mMaxFiles-1)
+ */
+void cPS2MemCard::DeleteFileSlot(int fileSlot)
+{
+    mCurrentFileSlot = fileSlot;
+    enterState(19);
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_GetDataSize__FPv);
+#ifdef SKIP_ASM
+/**
+ * Returns the size of the save file found by the last file lookup.
+ *
+ * The whole body reads mFileDirEntry.m_fileSizeByte (+0x490), filled by the single-entry sceMcGetDir of cPS2MemCard_issueGetFileInfo.
+ *
+ * @return the file size in bytes
+ */
+int cPS2MemCard::GetDataSize()
+{
+    return (int)mFileDirEntry.m_fileSizeByte;
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_SetDataSize__FPvi);
+#ifdef SKIP_ASM
+/**
+ * Sets the size of the save data the next operations expect.
+ *
+ * Stores @p val in mDataSize: Update compares it with the directory entry's m_fileSizeByte, slot 23
+ * (cPS2MemCard_SpaceRequired1) turns it into the space needed, and the raw read/write requests use it as the transfer
+ * size.
+ *
+ * @param val  the data size in bytes
+ */
+void cPS2MemCard::SetDataSize(int val)
+{
+    mDataSize = val;
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_startDeleteSave);
+#ifdef SKIP_ASM
+/**
+ * Starts deleting the save in the current file slot: clears mFileInfoValid, copies the slot's name
+ * (mFileSlots[mCurrentFileSlot].mFileName) into the file name (mFileName), writes "/<name>/<name>" into the path
+ * (mFilePath) and calls cPS2MemCard_enterState with state 54.
+ *
+ * States 54-59 then delete the data file, the icon files, icon.sys and finally the directory (sceMcDelete each).
+ * cPS2MemCard_Update calls it in state 19, which cPS2MemCard_DeleteFileSlot__FPvi requests.
+ */
+void cPS2MemCard::startDeleteSave()
+{
+    char* name = mFileName;
+    mFileInfoValid = false;
+    strcpy(name, mFileSlots[mCurrentFileSlot].mFileName);
+    sprintf(mFilePath, "/%s/%s", name, name);
+    enterState(54);
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_CheckDevice);
+#ifdef SKIP_ASM
+/**
+ * Selects a memory-card port and starts checking what is in it.
+ *
+ * Stores @p device in mDevice; when the card is not busy (virtual slot 11, cPS2MemCard_IsBusy) also stores it in
+ * mGetInfoDevice and calls cPS2MemCard_enterState with state 3, which starts a sceMcGetInfo on the port (cPS2MemCard_startGetInfo). Update
+ * (cPS2MemCard_Update) records the result in the device record.
+ *
+ * @param device  the port to use (0 or 1)
+ */
+void cPS2MemCard::CheckDevice(int device)
+{
+    mDevice = device;
+    if (IsBusy() == 0) {
+        mGetInfoDevice = device;
+        this->enterState(3);
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_ClearCardChanged);
+#ifdef SKIP_ASM
+/**
+ * Clears the current port's card-changed flag (mCardChanged of mDevices[mDevice]) and turns a last libmc result
+ * (mLastError) of kMcResChangedCard (-1) into 0. Card vtable slot 47.
+ */
+void cPS2MemCard::ClearCardChanged()
+{
+    mDevices[mDevice].mCardChanged = 0;
+    if (mDevices[mDevice].mLastError == tPS2MemCardDevice::kMcResChangedCard) {
+        mDevices[mDevice].mLastError = 0;
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_CreateFileSlot);
+#ifdef SKIP_ASM
+/**
+ * Starts creating a save directory: copies @p name into the file name (mFileName), writes "/<name>" into the path
+ * (mFilePath) and calls cPS2MemCard_enterState with state 20.
+ *
+ * cPS2MemCard_Update then, once no error is pending, runs state 36 (sceMcMkdir of the path) and the icon.sys and icon
+ * file writes that follow (states 37-51).
+ *
+ * @param name  the directory name (ASCII; no length check)
+ */
+void cPS2MemCard::CreateFileSlot(const char* name)
+{
+    char* fileName = mFileName;
+    strcpy(fileName, name);
+    sprintf(mFilePath, "/%s", fileName);
+    this->enterState(20);
+}
+#endif
+
+//100% - objdiff report; single-function view differs only in a relocation name
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_CreateFileSlot1);
+#ifdef SKIP_ASM
+// PORT: strcpy2 takes (dst, src); the unit declares it with one arg
+
+/**
+ * Starts creating a save directory from a 16-bit name: converts @p name to ASCII into the file name (mFileName,
+ * strcpy2), writes "/<name>" into the path (mFilePath) and calls cPS2MemCard_enterState with state 20, like
+ * cPS2MemCard_CreateFileSlot.
+ *
+ * @param name  the directory name (16-bit characters)
+ */
+void cPS2MemCard::CreateFileSlot1(unsigned short* name)
+{
+    char* fileName = mFileName;
+    strcpy2(fileName, name);
+    sprintf(mFilePath, "/%s", fileName);
+    this->enterState(20);
+}
+#endif
+
+//100% - objdiff report; single-function view differs only in a relocation name
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_StartFileSlotWrite1);
+#ifdef SKIP_ASM
+// PORT: strcpy2 takes (dst, src); the unit declares it with one arg
+
+/**
+ * Starts writing a save file named by a 16-bit string: converts @p wname to ASCII into the file name (mFileName,
+ * strcpy2), then does what cPS2MemCard_StartFileSlotWrite does (path "/<name>/<name>", buffer, size, state 21).
+ *
+ * @param wname  the save directory and file name (16-bit characters)
+ * @param writeBuffer  the data to write
+ * @param writeSize  the number of bytes to write
+ */
+void cPS2MemCard::StartFileSlotWrite1(unsigned short* wname, int writeBuffer, int writeSize)
+{
+    char* name = mFileName;
+    strcpy2(name, wname);
+    sprintf(mFilePath, "/%s/%s", name, name);
+    mBuffer = writeBuffer;
+    mTransferSize = writeSize;
+    this->enterState(21);
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_StartFileSlotWrite);
+#ifdef SKIP_ASM
+/**
+ * Starts writing a save file: copies @p src into the file name (mFileName), writes "/<name>/<name>" into the path
+ * (mFilePath), stores the buffer in mBuffer and the size in mTransferSize and calls cPS2MemCard_enterState with state 21.
+ *
+ * cPS2MemCard_Update then, once no error is pending, opens the path for writing (state 22, sceMcOpen mode 0x203) and
+ * writes the buffer (state 23, sceMcWrite).
+ *
+ * @param src  the save directory and file name (ASCII; no length check)
+ * @param writeBuffer  the data to write
+ * @param writeSize  the number of bytes to write
+ */
+void cPS2MemCard::StartFileSlotWrite(const char* src, int writeBuffer, int writeSize)
+{
+    char* name = mFileName;
+    strcpy(name, src);
+    sprintf(mFilePath, "/%s/%s", name, name);
+    mBuffer = writeBuffer;
+    mTransferSize = writeSize;
+    this->enterState(21);
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_StartFileSlotWrite2);
+#ifdef SKIP_ASM
+extern "C" void cPS2MemCard_getFileSlotName(cPS2MemCard* self, int a1, char* dst);
+
+/**
+ * Starts writing a save file into an existing file slot: copies the slot's name into a 64-byte stack buffer
+ * (cPS2MemCard_getFileSlotName) and passes it, @p writeBuffer and @p writeSize to the card's virtual slot 36 (cPS2MemCard_StartFileSlotWrite).
+ *
+ * @param fileSlot  the file slot index (0 .. mMaxFiles - 1; not checked)
+ * @param writeBuffer  the data to write
+ * @param writeSize  the number of bytes to write
+ */
+void cPS2MemCard::StartFileSlotWrite2(int fileSlot, int writeBuffer, int writeSize)
+{
+    char name[64];
+    this->getFileSlotName(fileSlot, name);
+    StartFileSlotWrite(name, writeBuffer, writeSize);
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_WriteData__FPvii);
+#ifdef SKIP_ASM
+/**
+ * Starts writing more data to the open save file: stores the buffer in mBuffer and the size in mTransferSize and calls
+ * cPS2MemCard_enterState with state 23, which issues sceMcWrite on mFileDescriptor. Card vtable slot 41.
+ *
+ * @param buffer  the data to write
+ * @param transferSize  the number of bytes to write
+ */
+void cPS2MemCard::WriteData(int buffer, int transferSize)
+{
+    mBuffer = buffer;
+    mTransferSize = transferSize;
+    enterState(23);
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_IsWriteWaiting);
+#ifdef SKIP_ASM
+/**
+ * Tests whether a file write is waiting for the caller.
+ *
+ * @return true when mState is kStateWriteWaiting (52)
+ */
+bool cPS2MemCard::IsWriteWaiting()
+{
+    return mState == kStateWriteWaiting;
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_SetWriteFailed__FPv);
+#ifdef SKIP_ASM
+/**
+ * Marks the current write as failed: sets mWriteFailed to 1, and cPS2MemCard_Update then abandons the write by calling
+ * cPS2MemCard_enterState with state 24, which closes the save file. On Tour's cMemCard::SetWriteFailed; card vtable slot 44.
+ */
+void cPS2MemCard::SetWriteFailed()
+{
+    mWriteFailed = 1;
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_SetWriteClose__FPv);
+#ifdef SKIP_ASM
+/**
+ * Closes the save file after writing: calls cPS2MemCard_enterState with state 24, which issues sceMcClose when mFileDescriptor
+ * is open and otherwise goes on to state 25. On Tour's cMemCard::SetWriteClose; card vtable slot 43.
+ */
+void cPS2MemCard::SetWriteClose()
+{
+    enterState(0x18);
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_startLoadFile);
+#ifdef SKIP_ASM
+/**
+ * Starts reading a save file: copies @p src into the file name (mFileName), writes "/<name>/<name>" into the path
+ * (mFilePath), stores the buffer in mBuffer and the size in mTransferSize and calls cPS2MemCard_enterState with state 27.
+ *
+ * cPS2MemCard_Update then, once no error is pending, opens the path for reading (state 28, sceMcOpen mode 1) and reads
+ * the buffer (state 29, sceMcRead); a read that returns fewer bytes than asked for ends in the error state with -10001.
+ * cPS2MemCard_StartFileSlotRead calls it with a file slot's name.
+ *
+ * @param src  the save directory and file name (ASCII; no length check)
+ * @param readBuffer  the buffer to read into
+ * @param readSize  the number of bytes to read
+ */
+void cPS2MemCard::startLoadFile(char* src, int readBuffer, int readSize)
+{
+    char* name = mFileName;
+    strcpy(name, src);
+    sprintf(mFilePath, "/%s/%s", name, name);
+    mBuffer = readBuffer;
+    mTransferSize = readSize;
+    enterState(27);
+}
+#endif
+
+//100% - objdiff report; single-function view differs only in a relocation name
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_StartFileSlotRead);
+#ifdef SKIP_ASM
+/**
+ * Starts loading the save in a file slot into a buffer.
+ *
+ * Copies the slot's directory name into a local buffer (cPS2MemCard_getFileSlotName) and hands it to cPS2MemCard_startLoadFile, which builds the
+ * "<name>/<name>" path, records the buffer and size and requests the open/read states.
+ *
+ * @param fileSlot  the file slot to read
+ * @param buffer  where the data goes
+ * @param transferSize  number of bytes to read
+ */
+void cPS2MemCard::StartFileSlotRead(int fileSlot, int buffer, int transferSize)
+{
+    char name[64];
+    this->getFileSlotName(fileSlot, name);
+    this->startLoadFile(name, buffer, transferSize);
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_ReadData__FPvii);
+#ifdef SKIP_ASM
+/**
+ * Starts reading more data from the open save file: stores the buffer in mBuffer and the size in mTransferSize and
+ * calls cPS2MemCard_enterState with state 29, which issues sceMcRead on mFileDescriptor. Card vtable slot 30.
+ *
+ * @param buffer  the buffer to read into
+ * @param transferSize  the number of bytes to read
+ */
+void cPS2MemCard::ReadData(int buffer, int transferSize)
+{
+    mBuffer = buffer;
+    mTransferSize = transferSize;
+    enterState(29);
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_IsReadWaiting);
+#ifdef SKIP_ASM
+/**
+ * Tests whether a file read is waiting for the caller.
+ *
+ * @return true when mState is kStateReadWaiting (53)
+ */
+bool cPS2MemCard::IsReadWaiting()
+{
+    return mState == kStateReadWaiting;
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_SetReadFailed__FPv);
+#ifdef SKIP_ASM
+/**
+ * Marks the current read as failed: sets mReadFailed to 1, and cPS2MemCard_Update then abandons the read by calling
+ * cPS2MemCard_enterState with state 30, which closes the save file. On Tour's cMemCard::SetReadFailed; card vtable slot 33.
+ */
+void cPS2MemCard::SetReadFailed()
+{
+    mReadFailed = 1;
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_SetReadClose__FPv);
+#ifdef SKIP_ASM
+/**
+ * Closes the save file after reading: calls cPS2MemCard_enterState with state 30, which issues sceMcClose when mFileDescriptor
+ * is open and otherwise goes on to state 31. On Tour's cMemCard::SetReadClose; card vtable slot 32.
+ */
+void cPS2MemCard::SetReadClose()
+{
+    enterState(0x1e);
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_enterState);
+#ifdef SKIP_ASM
+extern "C" int cPS2MemCard_startGetInfo(cPS2MemCard* self);
+extern "C" void cPS2MemCard_markIconSysUnreadable(cPS2MemCard* self, int a1);
+extern "C" int ASYNCFILE_load(char* path, int a1);
+
+struct sIconSys_48C0 {
+    char head[4];               // 0x000
+    unsigned short reserv1;     // 0x004
+    unsigned short offsLF;      // 0x006
+    unsigned int reserv2;       // 0x008
+    unsigned int transRate;     // 0x00C
+    int bgColor[4][4];          // 0x010
+    float lightDir[3][4];       // 0x050
+    float lightColor[3][4];     // 0x080
+    float ambient[4];           // 0x0B0
+    short title[34];            // 0x0C0
+    char fnameView[64];         // 0x104
+    char fnameCopy[64];         // 0x144
+    char fnameDel[64];          // 0x184
+    char reserve3[512];         // 0x1C4
+};
+extern sIconSys_48C0 cPS2MemCard_iconSys;
+
+static inline int slotOf_48C0(int state, int a, int b)
+{
+    return state == a ? 1 : (state == b ? 2 : 0);
+}
+
+
+/**
+ * Moves the memory-card driver to a new state and issues the libmc request that state starts.
+ *
+ * Stores @p state in mState. Each sceMc* result goes to cPS2MemCard::mcResult, and a negative result (for opens and
+ * reads a nonzero one) moves to the error state 1 by a recursive call. State 1 records the result in the current
+ * port's record (mDevices[mDevice].mLastError), frees the icon data (mIconFileData), closes an open file (then state
+ * 2) and clears the transfer fields; 3 starts sceMcGetInfo (cPS2MemCard_startGetInfo); 7 finds the next named file
+ * slot and opens its icon.sys (8), whose read (10), close (9) and directory reads of the slot's files (11-14) fill the
+ * file list (a failed read marks the slot with cPS2MemCard_markIconSysUnreadable); 22/23 open and write the save file,
+ * 28/29 open and read it, 24 and 30 close it; 36-51 create the save directory and write icon.sys (title from mTitle
+ * through cMemCard_AsciiToShiftJIS, colours and lights from cPS2MemCard::iconBgColor..cPS2MemCard::iconAmbient) and
+ * the icon files (loaded asynchronously with ASYNCFILE_load from
+ * mSourceIconPath); 54-59 delete a save's files and directory. Waiting states return without a call; any other state
+ * starts sceMcGetInfo when none is pending (mGetInfoPending clear). cPS2MemCard_Update polls sceMcSync and picks the
+ * next state.
+ *
+ * @param state  the new state
+ * @return nothing; the return register holds whatever the last call left there
+ */
+void* cPS2MemCard::enterState(int state)
+{
+    mState = state;
+    switch (state) {
+    case 1: {
+        mDevices[mDevice].mLastError = cPS2MemCard::mcResult;
+        if (mIconFileData != 0) {
+            MEM_free(mIconFileData);
+            mIconFileData = 0;
+        }
+        if (mFileDescriptor >= 0) {
+            int mcResult = sceMcClose(mFileDescriptor);
+            cPS2MemCard::mcResult = mcResult;
+            if (mcResult >= 0) {
+                enterState(2);
+            }
+            mFileDescriptor = -1;
+        }
+        mBuffer = 0;
+        mCurrentFileSlot = -1;
+        mTransferSize = 0;
+        break;
+    }
+    case 3:
+        startGetInfo();
+        break;
+    case 36: {
+        mWriteFailed = 0;
+        int mcResult = sceMcMkdir(mDevice, 0, mFilePath);
+        cPS2MemCard::mcResult = mcResult;
+        if (mcResult < 0)
+            enterState(1);
+        break;
+    }
+    case 37: {
+        char* path = mIconFilePath;
+        sprintf(path, "%s/%s", mFilePath, "icon.sys");
+        int mcResult = sceMcOpen(mDevice, 0, path, 515);
+        cPS2MemCard::mcResult = mcResult;
+        mFileDescriptor = -1;
+        if (mcResult < 0)
+            enterState(1);
+        break;
+    }
+    case 38: {
+        char* title = mTitle;
+        MEM_fill(&cPS2MemCard_iconSys, 0, 964);
+        memcpy(&cPS2MemCard_iconSys, "PS2D", 5);
+        AsciiToShiftJIS(cPS2MemCard_iconSys.title, title);
+        if (mTitleOffsLF > 0)
+            cPS2MemCard_iconSys.offsLF = mTitleOffsLF;
+        else
+            cPS2MemCard_iconSys.offsLF = (int)strlen(title) * 2;
+        cPS2MemCard_iconSys.transRate = 0x60;
+        MEM_copy(cPS2MemCard_iconSys.bgColor, cPS2MemCard::iconBgColor, 0x40);
+        MEM_copy(cPS2MemCard_iconSys.lightDir, cPS2MemCard::iconLightDir, 0x30);
+        MEM_copy(cPS2MemCard_iconSys.lightColor, cPS2MemCard::iconLightColor, 0x30);
+        MEM_copy(cPS2MemCard_iconSys.ambient, cPS2MemCard::iconAmbient, 0x10);
+        strcpy(cPS2MemCard_iconSys.fnameView, cPS2MemCard::iconFileNames[0]);
+        strcpy(cPS2MemCard_iconSys.fnameCopy, cPS2MemCard::iconFileNames[1]);
+        strcpy(cPS2MemCard_iconSys.fnameDel, cPS2MemCard::iconFileNames[2]);
+        int mcResult = sceMcWrite(mFileDescriptor, (int)&cPS2MemCard_iconSys, 964);
+        cPS2MemCard::mcResult = mcResult;
+        if (mcResult < 0)
+            enterState(1);
+        break;
+    }
+    case 39: {
+        int mcResult = sceMcClose(mFileDescriptor);
+        cPS2MemCard::mcResult = mcResult;
+        if (mcResult < 0) {
+            mFileDescriptor = -1;
+            enterState(1);
+        } else {
+            mFileDescriptor = -1;
+        }
+        break;
+    }
+    case 40: case 44: case 0x30: {
+        char path[64];
+        if (mIconFileData != 0) {
+            MEM_free(mIconFileData);
+            mIconFileData = 0;
+        }
+        int slot = slotOf_48C0(mState, 44, 0x30);
+        sprintf(path, "%s/%s", mSourceIconPath, cPS2MemCard::iconFileNames[slot]);
+        mIconFileHandle = ASYNCFILE_load(path, 0x100);
+        break;
+    }
+    case 41: case 45: case 49: {
+        int slot = slotOf_48C0(mState, 45, 49);
+        char* path = mIconFilePath;
+        sprintf(path, "/%s/%s", mFileName, cPS2MemCard::iconFileNames[slot]);
+        int mcResult = sceMcOpen(mDevice, 0, path, 515);
+        cPS2MemCard::mcResult = mcResult;
+        if (mcResult < 0) {
+            mFileDescriptor = -1;
+            enterState(1);
+        } else {
+            mFileDescriptor = -1;
+        }
+        break;
+    }
+    case 42: case 46: case 50: {
+        int mcResult = sceMcWrite(mFileDescriptor, (int)mIconFileData, mIconFileSize);
+        cPS2MemCard::mcResult = mcResult;
+        if (mcResult < 0)
+            enterState(1);
+        break;
+    }
+    case 43: case 47: case 51: {
+        if (mIconFileData != 0) {
+            MEM_free(mIconFileData);
+            mIconFileData = 0;
+        }
+        int mcResult = sceMcClose(mFileDescriptor);
+        cPS2MemCard::mcResult = mcResult;
+        if (mcResult < 0) {
+            mFileDescriptor = -1;
+            enterState(1);
+        } else {
+            mFileDescriptor = -1;
+        }
+        break;
+    }
+    case 22: {
+        int mcResult = sceMcOpen(mDevice, 0, mFilePath, 515);
+        cPS2MemCard::mcResult = mcResult;
+        if (mcResult < 0) {
+            mFileDescriptor = -1;
+            enterState(1);
+        } else {
+            mFileDescriptor = -1;
+        }
+        break;
+    }
+    case 23: {
+        int mcResult = sceMcWrite(mFileDescriptor, mBuffer, mTransferSize);
+        cPS2MemCard::mcResult = mcResult;
+        mBuffer = 0;
+        mTransferSize = 0;
+        if (mcResult < 0)
+            enterState(1);
+        break;
+    }
+    case 0x18:
+        if (mFileDescriptor >= 0) {
+            int mcResult = sceMcClose(mFileDescriptor);
+            cPS2MemCard::mcResult = mcResult;
+            if (mcResult < 0) {
+                mFileDescriptor = -1;
+                enterState(1);
+            } else {
+                mFileDescriptor = -1;
+            }
+        } else {
+            enterState(25);
+        }
+        break;
+    case 0x1C: {
+        mReadFailed = 0;
+        int mcResult = sceMcOpen(mDevice, 0, mFilePath, 1);
+        cPS2MemCard::mcResult = mcResult;
+        mFileDescriptor = -1;
+        if (mcResult != 0)
+            enterState(1);
+        break;
+    }
+    case 29: {
+        int mcResult = sceMcRead(mFileDescriptor, mBuffer, mTransferSize);
+        cPS2MemCard::mcResult = mcResult;
+        if (mcResult != 0)
+            enterState(1);
+        break;
+    }
+    case 0x1E:
+        if (mFileDescriptor >= 0) {
+            int mcResult = sceMcClose(mFileDescriptor);
+            cPS2MemCard::mcResult = mcResult;
+            if (mcResult < 0) {
+                mFileDescriptor = -1;
+                enterState(1);
+            } else {
+                mFileDescriptor = -1;
+            }
+        } else {
+            enterState(0x1F);
+        }
+        break;
+    case 54: {
+        mDevices[mDevice].mLastError = 0;
+        int mcResult = sceMcDelete(mDevice, 0, mFilePath);
+        cPS2MemCard::mcResult = mcResult;
+        if (mcResult < 0)
+            enterState(1);
+        break;
+    }
+    case 55: case 0x38: case 57: {
+        int slot = slotOf_48C0(mState, 0x38, 57);
+        char* path = mIconFilePath;
+        sprintf(path, "/%s/%s", mFileName, cPS2MemCard::iconFileNames[slot]);
+        int mcResult = sceMcDelete(mDevice, 0, path);
+        cPS2MemCard::mcResult = mcResult;
+        if (mcResult < 0)
+            enterState(1);
+        break;
+    }
+    case 58: {
+        char* path = mIconFilePath;
+        sprintf(path, "/%s/%s", mFileName, "icon.sys");
+        int mcResult = sceMcDelete(mDevice, 0, path);
+        cPS2MemCard::mcResult = mcResult;
+        if (mcResult < 0)
+            enterState(1);
+        break;
+    }
+    case 59: {
+        int mcResult = sceMcDelete(mDevice, 0, mFileName);
+        cPS2MemCard::mcResult = mcResult;
+        if (mcResult < 0)
+            enterState(1);
+        break;
+    }
+    case 7:
+        for (mScanFileSlot = 0; mScanFileSlot < mMaxFiles; mScanFileSlot++) {
+            if (HasFileName(mScanFileSlot)) {
+                sprintf(mIconFilePath, "/%s/%s", mFileSlots[mScanFileSlot].mFileName, "icon.sys");
+                enterState(8);
+                break;
+            }
+        }
+        break;
+    case 8: {
+        int mcResult = sceMcOpen(mDevice, 0, mIconFilePath, 1);
+        cPS2MemCard::mcResult = mcResult;
+        if (mcResult < 0) {
+            mFileDescriptor = -1;
+            markIconSysUnreadable(mScanFileSlot);
+            enterState(0x10);
+        } else {
+            mFileDescriptor = -1;
+        }
+        break;
+    }
+    case 10: {
+        int mcResult = sceMcRead(mFileDescriptor, (int)&cPS2MemCard_iconSys, 964);
+        cPS2MemCard::mcResult = mcResult;
+        if (mcResult < 0) {
+            markIconSysUnreadable(mScanFileSlot);
+            enterState(0xF);
+        }
+        break;
+    }
+    case 9: {
+        int mcResult = sceMcClose(mFileDescriptor);
+        cPS2MemCard::mcResult = mcResult;
+        if (mcResult < 0) {
+            enterState(0x10);
+        } else {
+            mFileDescriptor = -1;
+        }
+        break;
+    }
+    case 11: {
+        char* path = mFilePath;
+        mFileInfoValid = false;
+        tPS2MemCardDirEntry* entry = &mFileDirEntry;
+        char* name = mFileSlots[mScanFileSlot].mFileName;
+        sprintf(path, "/%s/%s", name, name);
+        MEM_fill(entry, 0, 0x40);
+        int mcResult = sceMcGetDir(mDevice, 0, path, 0, 1, entry);
+        cPS2MemCard::mcResult = mcResult;
+        if (mcResult < 0)
+            enterState(0x10);
+        break;
+    }
+    case 0xC: case 13: case 0xE: {
+        int slot = slotOf_48C0(mState, 13, 0xE);
+        char* path = mIconFilePath;
+        tPS2MemCardDirEntry* entry = &mFileDirEntry;
+        sprintf(path, "/%s/%s", mFileSlots[mScanFileSlot].mFileName, cPS2MemCard::iconFileNames[slot]);
+        MEM_fill(entry, 0, 0x40);
+        int mcResult = sceMcGetDir(mDevice, 0, path, 0, 1, entry);
+        cPS2MemCard::mcResult = mcResult;
+        if (mcResult < 0)
+            enterState(0x10);
+        break;
+    }
+    case 0xF: {
+        int mcResult = sceMcClose(mFileDescriptor);
+        cPS2MemCard::mcResult = mcResult;
+        if (mcResult < 0) {
+            mFileDescriptor = -1;
+            enterState(0x10);
+        } else {
+            mFileDescriptor = -1;
+        }
+        break;
+    }
+    case 2: case 4: case 6: case 0x10: case 18: case 21: case 25: case 27: case 0x1F:
+    case 35: case 52: case 53: case 61: case 0x40: case 66: case 68: case 70:
+    case 72: case 74: case 76: case 78:
+        break;
+    default:
+        if (mGetInfoPending == 0)
+            startGetInfo();
+        break;
+    }
+#ifdef HOST
+    return 0; // retail returns no value here ($v0 holds whatever the case left)
+#endif /* HOST */
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_startGetInfo);
+#ifdef SKIP_ASM
+/**
+ * Starts a sceMcGetInfo on the current port: clears mTransferSize and the three result words (type
+ * cPS2MemCard::mcInfoType, free clusters cPS2MemCard::mcInfoFree, format cPS2MemCard::mcInfoFormat), calls
+ * sceMcGetInfo on mDevice, stores whether the call was accepted in
+ * mGetInfoPending (the pending flag cPS2MemCard_Update polls) and sets unk_04C to 5.
+ *
+ * @return 1 when the request was issued, else 0
+ */
+int cPS2MemCard::startGetInfo()
+{
+    cPS2MemCard::mcInfoType = 0;
+    mTransferSize = 0;
+    int devicePort = mDevice;
+    cPS2MemCard::mcInfoFormat = 0;
+    cPS2MemCard::mcInfoFree = 0;
+    int syncPending = sceMcGetInfo(devicePort, 0, &cPS2MemCard::mcInfoType, &cPS2MemCard::mcInfoFree,
+                                   &cPS2MemCard::mcInfoFormat) == 0;
+    mGetInfoPending = syncPending;
+    unk_04C = 5;
+    return syncPending;
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_IsBusy);
+#ifdef SKIP_ASM
+/**
+ * Tests whether the card object is in the middle of an operation.
+ *
+ * @return true when mState is not idle (0) or a sceMcGetInfo is still pending (mGetInfoPending)
+ */
+bool cPS2MemCard::IsBusy()
+{
+    if (mState != 0 || mGetInfoPending != 0) {
+        return true;
+    }
+    return false;
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_DidFormatFail);
+#ifdef SKIP_ASM
+/**
+ * Tests whether the last card operation in the current port failed.
+ *
+ * Looks at the device record's result word (mDevices[mDevice].mLastError, the mapped sceMcSync result): -1, -3, -8, -9,
+ * -10, -10001 and -10002 count as a failure. Virtual slot 9, declared right after Format; the test itself is not
+ * specific to formatting.
+ *
+ * @return true when the last result is one of those codes
+ */
+bool cPS2MemCard::DidFormatFail()
+{
+    switch (((&mDevices[0]))[mDevice].mLastError) {
+    case -1:
+    case -3:
+    case -8:
+    case -9:
+    case -10:
+    case -10001:
+    case -10002:
+        return true;
+    }
+    return false;
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_GetLastError);
+#ifdef SKIP_ASM
+/**
+ * Returns the last libmc result of a port (mLastError of device record mDevices[@p i]) when it is one of the codes the
+ * driver knows (0, -1 .. -7, -10001, -10002), and -10 for anything else (-8, -9, -10, other negatives, positives).
+ *
+ * cPS2MemCard_Update resets the port's info (cPS2MemCard_clearDeviceInfo) on -10 or -1 and the directory data (cPS2MemCard_clearDirData) on -10
+ * or -2.
+ *
+ * @param i  the memory-card port (0 or 1)
+ * @return the result code, or -10
+ */
+int cPS2MemCard::GetLastError(int i)
+{
+    switch (mDevices[i].mLastError) {
+    case -10002:
+    case -10001:
+    case -7:
+    case -6:
+    case -5:
+    case -4:
+    case -3:
+    case -2:
+    case -1:
+    case 0:
+        return mDevices[i].mLastError;
+    case -10:
+    case -9:
+    case -8:
+    default:
+        return -10;
+    }
+}
+#endif
+
+//99.38%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_DidErrorOccur__FPv);
+#ifdef SKIP_ASM
+/**
+ * Returns whether the current port (mDevice) has an error: GetLastError for it is nonzero. Card vtable slot 73;
+ * cPS2MemCard_Update checks it before starting a create, write or read.
+ *
+ * @return true when GetLastError returns nonzero
+ */
+bool cPS2MemCard::DidErrorOccur()
+{
+    return GetLastError(mDevice) != 0;
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_clearDeviceInfo);
+#ifdef SKIP_ASM
+/**
+ * Clears the current port's card type (mType) and free-cluster count (mFreeClusters) in mDevices[mDevice].
+ */
+void cPS2MemCard::clearDeviceInfo()
+{
+    mDevices[mDevice].mType = 0;
+    mDevices[mDevice].mFreeClusters = 0;
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_clearDirData);
+#ifdef SKIP_ASM
+extern "C" void cPS2MemCard_clearFileDirEntry(cPS2MemCard* self);
+
+/**
+ * Empties the directory data: clears unk_050 and mNumDirTable, the single directory entry mFileDirEntry (0x40 bytes),
+ * the six file slots mFileSlots (720 bytes) and the directory table mDirTable (0x1000 bytes), then calls cPS2MemCard_clearFileDirEntry
+ * (which clears mFileDirEntry again).
+ */
+void cPS2MemCard::clearDirData()
+{
+    unk_050 = 0;
+    mNumDirTable = 0;
+    MEM_fill(&mFileDirEntry, 0, 0x40);
+    MEM_fill(&mFileSlots[0], 0, 720);
+    MEM_fill(&mDirTable[0], 0, 0x1000);
+    clearFileDirEntry();
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_clearFileDirEntry);
+#ifdef SKIP_ASM
+/**
+ * Clears the single directory entry mFileDirEntry (0x40 bytes).
+ */
+void cPS2MemCard::clearFileDirEntry()
+{
+    MEM_fill(&mFileDirEntry, 0, 0x40);
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_IsInvalid);
+#ifdef SKIP_ASM
+/**
+ * Returns whether the last libmc result of a port (mLastError of device record mDevices[@p device]) is
+ * kMcResNotPS2Card (-10002), the code cPS2MemCard_Update stores for a card that is not a PS2 memory card.
+ *
+ * @param device  the memory-card port (0 or 1)
+ * @return true for a non-PS2 card
+ */
+bool cPS2MemCard::IsInvalid(int device)
+{
+    return mDevices[device].mLastError == tPS2MemCardDevice::kMcResNotPS2Card;
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_GetFreeSpace1);
+#ifdef SKIP_ASM
+/**
+ * Returns the free space on the card in a port: the free-cluster count (mFreeClusters) sceMcGetInfo stored in device
+ * record mDevices[@p device].
+ *
+ * @param device  the memory-card port (0 or 1)
+ * @return the free clusters (1 KB each on a PS2 card)
+ */
+int cPS2MemCard::GetFreeSpace1(int device)
+{
+    return mDevices[device].mFreeClusters;
+}
+#endif
+
+//99.29%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_GetFreeSpace__FPv);
+#ifdef SKIP_ASM
+/**
+ * Returns the free space on the card in the current port.
+ *
+ * Calls cPS2MemCard_GetFreeSpace1 with mDevice, which returns the free-cluster count sceMcGetInfo reported
+ * (mDevices[mDevice].mFreeClusters; 1 KB clusters).
+ *
+ * @return the free space in KB
+ */
+int cPS2MemCard::GetFreeSpace()
+{
+    return GetFreeSpace1(mDevice);
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_IsAvailable);
+#ifdef SKIP_ASM
+/**
+ * Returns whether the last libmc result of a port (mLastError of device record mDevices[@p i]) is one that leaves a
+ * card usable: 0, -1 to -5, -7 or -10001. Any other code (-6, -8 .. -10, -10002, positive values) gives 0.
+ *
+ * @param i  the memory-card port (0 or 1)
+ * @return true for a usable code
+ */
+bool cPS2MemCard::IsAvailable(int i)
+{
+    switch (((&mDevices[0]))[i].mLastError) {
+    case -10001:
+    case -7:
+    case -5:
+    case -4:
+    case -3:
+    case -2:
+    case -1:
+    case 0:
+        return true;
+    }
+    return false;
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_IsFormatted);
+#ifdef SKIP_ASM
+/**
+ * Returns whether the card in a port is formatted: the format word (mFormat) sceMcGetInfo stored in device record
+ * mDevices[@p device] is nonzero. Card vtable slot 56 (cMemCard::IsFormatted1).
+ *
+ * @param device  the memory-card port (0 or 1)
+ * @return true when formatted
+ */
+bool cPS2MemCard::IsFormatted1(int device)
+{
+    return mDevices[device].mFormat != 0;
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_CardChanged);
+#ifdef SKIP_ASM
+/**
+ * Returns whether the card in a port has changed: the card-changed flag (mCardChanged) of device record mDevices[@p
+ * device], which cPS2MemCard_Update sets.
+ *
+ * @param device  the memory-card port (0 or 1)
+ * @return true when the flag is set
+ */
+bool cPS2MemCard::CardChanged(int device)
+{
+    return mDevices[device].mCardChanged != 0;
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_GetStatus);
+#ifdef SKIP_ASM
+extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
+
+/**
+ * Writes a status line for a port into a 16-bit buffer.
+ *
+ * When the port's format word (mFormat of mDevices[@p idx]) is 0 or its last result (mLastError) is not 0, the line is
+ * a single space (str_sp_d, widened by strcpy3). For a result of 0 it is the front-end locale's "kT_MEMFreePS2"
+ * string (looked up through slot 4 of SSXApp->FELocale's vtable) formatted by sprintf1 with the free clusters
+ * (cPS2MemCard_GetFreeSpace1, at least 0).
+ *
+ * @param idx  the memory-card port (0 or 1)
+ * @param dst  the 16-bit output buffer
+ */
+void cPS2MemCard::GetStatus(int idx, unsigned short* dst)
+{
+    if (mDevices[idx].mFormat == 0) {
+        strcpy3(dst, " ");
+        return;
+    }
+    switch (mDevices[idx].mLastError) {
+    case -2:
+        strcpy3(dst, " ");
+        break;
+    case 0: {
+        int freeClusters = MaxOf(GetFreeSpace1(idx), 0);
+        cFELocale* obj = SSXApp->FELocale;
+        sprintf1(dst, obj->getStringByHash(GetHashValue32("kT_MEMFreePS2")), freeClusters);
+        break;
+    }
+    default:
+        strcpy3(dst, " ");
+        break;
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_getFileSlotName);
+#ifdef SKIP_ASM
+/**
+ * Copies the name of a file slot (mFileSlots[@p fileSlot].mFileName) into @p dst with strcpy.
+ *
+ * @param fileSlot  the file slot index (0 .. mMaxFiles - 1; not checked)
+ * @param dst  the output buffer (64 bytes is enough)
+ */
+void cPS2MemCard::getFileSlotName(int fileSlot, char* dst)
+{
+    strcpy(dst, mFileSlots[fileSlot].mFileName);
+}
+#endif
+
+//99.29%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_SetTitleString__FPv);
+#ifdef SKIP_ASM
+/**
+ * Sets the save title (mTitle): converts the 16-bit string @p title to ASCII into it with strcpy2 (no length check
+ * against its 0x21 bytes). Card vtable slot 45; the memory-card overlay passes the title it formatted.
+ *
+ * @param title  the 16-bit title
+ */
+void cPS2MemCard::SetTitleString(unsigned short* title)
+{
+    strcpy2(mTitle, title);
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_SetTitleString1__FPv);
+#ifdef SKIP_ASM
+/**
+ * Does nothing (card vtable slot 46).
+ */
+void cPS2MemCard::SetTitleString1()
+{
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_HasFileName);
+#ifdef SKIP_ASM
+/**
+ * Tests whether a file slot has a directory name (holds a save).
+ *
+ * @param fileSlot  the file slot
+ * @return true when mFileSlots[@p fileSlot].mFileName is not an empty string
+ */
+bool cPS2MemCard::HasFileName(int fileSlot)
+{
+    return (int)strlen(mFileSlots[fileSlot].mFileName) != 0;
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_SetBrokenFile);
+#ifdef SKIP_ASM
+/**
+ * Marks a file slot as broken (corrupt).
+ *
+ * Sets mFileSlots[@p fileSlot].mBroken to 1; cPS2MemCard_GetTitleString then shows the slot as corrupt and
+ * cPS2MemCard_GetLastSavedFile skips it.
+ *
+ * @param fileSlot  the file slot
+ */
+void cPS2MemCard::SetBrokenFile(int fileSlot)
+{
+    mFileSlots[fileSlot].mBroken = 1;
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_markIconSysUnreadable);
+#ifdef SKIP_ASM
+/**
+ * Marks a file slot as unreadable: sets mIconSysUnreadable of mFileSlots[@p fileSlot] to 1. cPS2MemCard_enterState and
+ * cPS2MemCard_Update call it when the slot's icon.sys cannot be opened or read.
+ *
+ * @param fileSlot  the file slot index
+ */
+void cPS2MemCard::markIconSysUnreadable(int fileSlot)
+{
+    mFileSlots[fileSlot].mIconSysUnreadable = 1;
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_IsFileSlotBroken);
+#ifdef SKIP_ASM
+/**
+ * Returns whether a file slot is flagged: its mBroken (set by cPS2MemCard_SetBrokenFile) or mIconSysUnreadable (set by
+ * cPS2MemCard_markIconSysUnreadable) is nonzero. Card vtable slot 65.
+ *
+ * @param fileSlot  the file slot index (0 .. mMaxFiles - 1; not checked)
+ * @return true when either flag is set
+ */
+bool cPS2MemCard::IsFileSlotBroken(int fileSlot)
+{
+    if (mFileSlots[fileSlot].mIconSysUnreadable != 0 || mFileSlots[fileSlot].mBroken != 0) {
+        return true;
+    }
+    return false;
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_IsFileSlotDisabled);
+#ifdef SKIP_ASM
+/**
+ * Tests whether a file slot is disabled.
+ *
+ * Tests mFileSlots[@p fileSlot].mDisabled; cPS2MemCard_GetTitleString shows such a slot as kT_MEMNoFreeSpace.
+ *
+ * @param fileSlot  the file slot
+ * @return true when the flag is set
+ */
+bool cPS2MemCard::IsFileSlotDisabled(int fileSlot)
+{
+    return mFileSlots[fileSlot].mDisabled != 0;
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_Update);
+#ifdef SKIP_ASM
+// From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
+// PORT: the unit declares these later with other signatures; bound by asm label.
+extern "C" int sceMcSync_i(int a0, int* a1, int* out) __asm__("sceMcSync");
+extern "C" bool cPS2MemCard_isResultInErrorRange(cPS2MemCard* self, unsigned int a1);
+extern "C" void cPS2MemCard_issueListDir(cPS2MemCard* self);
+extern "C" void cPS2MemCard_issueOpenFile(cPS2MemCard* self);
+extern "C" void cPS2MemCard_issueCloseFile(cPS2MemCard* self);
+extern "C" void cPS2MemCard_issueSeekFile(cPS2MemCard* self);
+extern "C" void cPS2MemCard_issueFlushFile(cPS2MemCard* self);
+extern "C" void cPS2MemCard_issueReadFile(cPS2MemCard* self);
+extern "C" void cPS2MemCard_issueWriteFile(cPS2MemCard* self);
+extern "C" void cPS2MemCard_issueMakeDir(cPS2MemCard* self);
+extern "C" void cPS2MemCard_issueDeletePath(cPS2MemCard* self);
+// PORT: void-returning alias of MEM_fill (memset); the unused result changes register choice in case 6.
+extern "C" void MEM_fill_v(void* dst, int c, int n) __asm__("MEM_fill");
+
+
+/**
+ * Advances the memory-card state machine; called every frame.
+ *
+ * Empties the file slots and directory counts when the current device's format word is 0. If a sceMcGetInfo is pending
+ * (mGetInfoPending) it polls sceMcSync (sceMcSync) without waiting, maps the result (ranges of libmc codes to -10, a
+ * non- PS2 card to -10002, an unformatted one to -2, -1/-2 set the device's changed flag) and stores type, free
+ * clusters, result and format word in the device record (mDevices). Then, for a state that waits on a libmc call, polls
+ * sceMcSync the same way and moves to the next state with cPS2MemCard_enterState, or to the error state 1 on a failure; the
+ * request states (5, 17, 19, 34...) call their handlers (cPS2MemCard_issueGetDir, cPS2MemCard_issueFormat, cPS2MemCard_startDeleteSave,
+ * cPS2MemCard_issueGetFileInfo...). Also finishes the directory scan (copies names, titles and dates into the file slots) and the
+ * asynchronous icon file loads. mFileInfoValid is 1 while no call is outstanding.
+ */
+void cPS2MemCard::Update()
+{
+    if (mDevices[mDevice].mFormat == 0) {
+        unk_050 = 0;
+        mNumDirTable = 0;
+        MEM_fill(mFileSlots, 0, 720);
+    }
+    int one = 1;
+    mFileInfoValid = one;
+    if (mGetInfoPending != 0) {
+        int syncCmd;
+        cPS2MemCard::mcResult = 0;
+        syncCmd = 0;
+        if (sceMcSync_i(1, &syncCmd, &cPS2MemCard::mcResult) == 0) {
+            return;
+        }
+        int syncResult = cPS2MemCard::mcResult;
+        if (syncResult == -1) {
+            goto set;
+        }
+        if (syncResult == -2) {
+        set:
+            // mDevices[mGetInfoDevice].mCardChanged; both member spellings change the code here
+            *(int*)((char*)this + mGetInfoDevice * 0x14 + 0x18C) = one;
+            syncResult = cPS2MemCard::mcResult;
+        }
+        if ((unsigned)(syncResult + 19) < 9 || (unsigned)(syncResult + 49) < 10 || (unsigned)(syncResult + 59) < 10
+            || (unsigned)(syncResult + 79) < 10) {
+            cPS2MemCard::mcResult = -10;
+        }
+        if (this->isResultInErrorRange(cPS2MemCard::mcResult) == 0) {
+            if (cPS2MemCard::mcInfoType != 2) {
+                cPS2MemCard::mcResult = -10002;
+            } else if (cPS2MemCard::mcInfoFormat == 0) {
+                cPS2MemCard::mcResult = -2;
+            }
+        }
+        mGetInfoPending = 0;
+        mDevices[mGetInfoDevice].mLastError = cPS2MemCard::mcResult;
+        mDevices[mGetInfoDevice].mType = cPS2MemCard::mcInfoType;
+        mDevices[mGetInfoDevice].mFreeClusters = cPS2MemCard::mcInfoFree;
+        mDevices[mGetInfoDevice].mFormat = cPS2MemCard::mcInfoFormat;
+    }
+    switch (mState) {
+    case 2: case 6: case 8: case 9: case 10: case 11: case 12: case 13: case 14: case 15:
+    case 18: case 22: case 23: case 24: case 28: case 29: case 30: case 35: case 36: case 37:
+    case 38: case 39: case 41: case 42: case 43: case 45: case 46: case 47: case 49: case 50:
+    case 51: case 54: case 55: case 56: case 57: case 58: case 59: case 61: case 64: case 66:
+    case 68: case 70: case 72: case 74: case 76: case 78:
+        {
+            mFileInfoValid = false;
+            cPS2MemCard::mcResult = 0;
+            if (sceMcSync_i(1, 0, &cPS2MemCard::mcResult) == 0) {
+                return;
+            }
+            mFileInfoValid = true;
+            if (cPS2MemCard::mcResult == -1) {
+                mDevices[mDevice].mCardChanged = 1;
+            }
+            int syncResult = cPS2MemCard::mcResult;
+            if (syncResult < 0) {
+                int st = mState;
+                if (st != 36 && (unsigned)(st - 54) >= 6) {
+                    if ((unsigned)(st - 8) < 8 && syncResult != -1 && this->isResultInErrorRange(syncResult) == 0) {
+                        SetBrokenFile(mScanFileSlot);
+                        this->enterState(0x10);
+                        return;
+                    }
+                } else {
+                    if (syncResult == -4) {
+                        cPS2MemCard::mcResult = 0;
+                    }
+                }
+                if (cPS2MemCard::mcResult < 0) {
+                    if (mState == 35 || mState == 7) {
+                        this->clearFileDirEntry();
+                    }
+                    if (mState == 19) {
+                        mCurrentFileSlot = -1;
+                    }
+                    this->enterState(1);
+                    return;
+                }
+            }
+            mDevices[mDevice].mLastError = 0;
+        }
+        break;
+    }
+    if (mReadFailed != 0) {
+        mReadFailed = 0;
+        this->enterState(0x1E);
+        return;
+    }
+    if (mWriteFailed != 0) {
+        mWriteFailed = 0;
+        this->enterState(0x18);
+        return;
+    }
+    switch (mState) {
+    case 0:
+    case 1:
+    case 78:
+        break;
+    case 2:
+        cPS2MemCard::mcResult = 0;
+        if (sceMcSync_i(1, 0, &cPS2MemCard::mcResult) == 0) {
+            return;
+        }
+        if (cPS2MemCard::mcResult == -1) {
+            mDevices[mDevice].mCardChanged = 1;
+        }
+        break;
+    case 3:
+        this->enterState(4);
+        break;
+    case 5:
+        if (DidErrorOccur() == 0) {
+            this->issueGetDir();
+            return;
+        }
+        break;
+    case 34:
+        if (DidErrorOccur() == 0) {
+            this->issueGetFileInfo();
+            return;
+        }
+        break;
+    case 6:
+        {
+            int i;
+            unk_050 = mMaxFiles;
+            MEM_fill_v(mFileSlots, 0, 720);
+            for (i = 0; i < mMaxFiles; i++) {
+                unsigned char slotDigit = i + '1';
+                int j;
+                for (j = 0; j < unk_050; j++) {
+                    int n = strlen((char*)mDirTable[j].m_entryName);
+                    if (n != 0 && mDirTable[j].m_entryName[n - 1] == slotDigit) {
+                        strcpy(mFileSlots[i].mFileName, (char*)mDirTable[j].m_entryName);
+                        break;
+                    }
+                }
+            }
+            cPS2MemCard::mcResult = 0;
+            this->enterState(7);
+            return;
+        }
+    case 8:
+        mFileDescriptor = cPS2MemCard::mcResult;
+        this->enterState(10);
+        return;
+    case 10:
+        ShiftJISToAscii(mFileSlots[mScanFileSlot].mTitle, cPS2MemCard_iconSys.title);
+        this->enterState(9);
+        return;
+    case 9:
+        this->enterState(11);
+        return;
+    case 11:
+        if (mFileDirEntry.m_fileSizeByte != mDataSize) {
+            SetBrokenFile(mScanFileSlot);
+            this->enterState(0x10);
+        }
+        __builtin_memcpy(&mFileSlots[mScanFileSlot].mModifyTime, &mFileDirEntry.m_modify, 8);
+        this->enterState(12);
+        return;
+    case 12:
+    case 13:
+    case 14:
+        {
+            int k;
+            if (mState != 13) {
+                k = mState == 14 ? 2 : 0;
+            } else {
+                k = 1;
+            }
+            if (mFileDirEntry.m_fileSizeByte != cPS2MemCard::saveFileSizeTable[k]) {
+                this->markIconSysUnreadable(mScanFileSlot);
+                this->enterState(0x10);
+                return;
+            }
+        }
+        goto next;
+    case 15:
+    case 16:
+    next:
+        while (++mScanFileSlot < mMaxFiles) {
+            if (HasFileName(mScanFileSlot) != 0) {
+                goto found;
+            }
+        }
+    case 7:
+        updateDisabledSlots();
+        break;
+    case 35:
+        if (cPS2MemCard::mcResult != 1) {
+            this->clearFileDirEntry();
+        }
+        cPS2MemCard::mcResult = 0;
+        break;
+    case 17:
+        if (mDevices[mDevice].mFormat != 0) {
+            break;
+        }
+        this->issueFormat();
+        return;
+    case 19:
+        if (DidErrorOccur() != 0) {
+            break;
+        }
+        this->startDeleteSave();
+        return;
+    case 40:
+    case 44:
+    case 48:
+        if (ASYNCFILE_getstatus(mIconFileHandle) != 1) {
+            return;
+        }
+        mIconFileData = 0;
+        mIconFileSize = 0;
+        ASYNCFILE_release(mIconFileHandle, (int*)(&mIconFileData), &mIconFileSize);
+        this->enterState(mState + 1);
+        return;
+    case 22:
+    case 28:
+    case 37:
+    case 41:
+    case 45:
+    case 49:
+        mFileDescriptor = cPS2MemCard::mcResult;
+        this->enterState(mState + 1);
+        return;
+    case 20:
+        if (DidErrorOccur() != 0) {
+            break;
+        }
+        this->enterState(36);
+        return;
+    case 27:
+        if (DidErrorOccur() != 0) {
+            break;
+        }
+        this->enterState(0x1C);
+        return;
+    case 55:
+    case 56:
+        this->enterState(58);
+        return;
+    case 36:
+    case 38:
+    case 39:
+    case 42:
+    case 46:
+    case 50:
+    case 54:
+    case 57:
+    case 58:
+        this->enterState(mState + 1);
+        return;
+    case 21:
+        if (DidErrorOccur() != 0) {
+            break;
+        }
+        this->enterState(22);
+        return;
+    case 23:
+        this->enterState(52);
+        return;
+    case 29:
+        if (cPS2MemCard::mcResult != mTransferSize) {
+            cPS2MemCard::mcResult = -10001;
+            this->enterState(1);
+            return;
+        }
+        this->enterState(53);
+        return;
+    case 25:
+        mFileInfoValid = false;
+        mFileSlots[mCurrentFileSlot].mIconSysUnreadable = 0;
+        mFileSlots[mCurrentFileSlot].mBroken = 0;
+        mFileSlots[mCurrentFileSlot].mDisabled = 0;
+        strcpy(mFileSlots[mCurrentFileSlot].mFileName, mFileName);
+        strcpy(mFileSlots[mCurrentFileSlot].mTitle, mTitle);
+        break;
+    case 60:
+        if (DidErrorOccur() != 0) {
+            break;
+        }
+        this->issueListDir();
+        return;
+    case 61:
+        mNumDirTable = cPS2MemCard::mcResult;
+        break;
+    case 63:
+        if (DidErrorOccur() != 0) {
+            break;
+        }
+        this->issueOpenFile();
+        return;
+    case 73:
+        if (DidErrorOccur() != 0 || mFileDescriptor < 0) {
+            break;
+        }
+        this->issueCloseFile();
+        return;
+    case 65:
+        if (DidErrorOccur() != 0 || mFileDescriptor < 0) {
+            break;
+        }
+        this->issueSeekFile();
+        return;
+    case 71:
+        if (DidErrorOccur() != 0 || mFileDescriptor < 0) {
+            break;
+        }
+        this->issueFlushFile();
+        return;
+    case 67:
+        if (DidErrorOccur() != 0 || mFileDescriptor < 0) {
+            break;
+        }
+        this->issueReadFile();
+        return;
+    case 69:
+        if (DidErrorOccur() != 0 || mFileDescriptor < 0) {
+            break;
+        }
+        this->issueWriteFile();
+        return;
+    case 75:
+        if (DidErrorOccur() != 0) {
+            break;
+        }
+        this->issueMakeDir();
+        return;
+    case 77:
+        if (DidErrorOccur() != 0) {
+            break;
+        }
+        this->issueDeletePath();
+        return;
+    case 64:
+        {
+            int lastResult = cPS2MemCard::mcResult;
+            mState = 0;
+            mFileDescriptor = lastResult;
+        }
+        break;
+    case 74:
+        mState = 0;
+        mFileDescriptor = -1;
+        break;
+    found:
+        sprintf(mIconFilePath, "/%s/%s", mFileSlots[mScanFileSlot].mFileName, "icon.sys");
+        this->enterState(8);
+        return;
+    case 52:
+    case 53:
+        return;
+    case 66:
+    case 68:
+    case 70:
+    case 72:
+        mState = 0;
+        break;
+    }
+    if (GetLastError(mDevice) == -10 || GetLastError(mDevice) == -1) {
+        this->clearDeviceInfo();
+    }
+    if (GetLastError(mDevice) == -10 || GetLastError(mDevice) == -2) {
+        this->clearDirData();
+    }
+    if (mState != 0) {
+        this->enterState(0);
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_GetTitleString);
+#ifdef SKIP_ASM
+static inline unsigned short* qtLoc6128(char* key)
+{
+    cFELocale* obj = SSXApp->FELocale;
+    return obj->getStringByHash(GetHashValue32(key));
+}
+
+/**
+ * Builds the text the save menus show for a file slot.
+ *
+ * Picks a localized message when the slot cannot be shown: kT_MEMEmpty when slot 53 (cPS2MemCard_IsAvailable1) fails,
+ * kT_MEMUnavailable when slot 55 (cPS2MemCard_IsFormatted1) fails, kT_MEMFileCorruptPS2 when the slot's mBroken or
+ * mIconSysUnreadable flag is set, kT_MEMNoFreeSpace when mDisabled is set, kT_MEMEmpty again when the slot has no name
+ * (slot 67, cPS2MemCard_HasFileName). Otherwise widens the save title (mFileSlots[i].unk_4C from byte 6 on) with
+ * strcpy3. The text is cut to 32 characters and copied to @p dst.
+ *
+ * @param fileSlot  the file slot
+ * @param dst  the wide-character buffer that receives the text
+ */
+void cPS2MemCard::GetTitleString(int fileSlot, unsigned short* dst)
+{
+    unsigned short buf[64];
+    if (IsAvailable1() == 0) {
+        strcpy1(buf, qtLoc6128("kT_MEMEmpty"));
+    } else if (IsFormatted() == 0) {
+        strcpy1(buf, qtLoc6128("kT_MEMUnavailable"));
+    } else if (mFileSlots[fileSlot].mBroken != 0 || mFileSlots[fileSlot].mIconSysUnreadable != 0) {
+        strcpy1(buf, qtLoc6128("kT_MEMFileCorruptPS2"));
+    } else if (mFileSlots[fileSlot].mDisabled != 0) {
+        strcpy1(buf, qtLoc6128("kT_MEMNoFreeSpace"));
+    } else if (HasFileName(fileSlot) == 0) {
+        strcpy1(buf, qtLoc6128("kT_MEMEmpty"));
+    } else {
+        strcpy3(buf, &mFileSlots[fileSlot].mTitle[6]);
+    }
+    buf[32] = 0;
+    strcpy1(dst, buf);
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_updateDisabledSlots);
+#ifdef SKIP_ASM
+/**
+ * Marks the empty file slots a new save no longer fits in.
+ *
+ * Takes the free space from virtual slot 20 (cPS2MemCard_GetFreeSpace__FPv) and the space one save needs from slot 22
+ * (cPS2MemCard_SpaceRequired with mDataSize). For each of the mMaxFiles slots it clears mDisabled; for a slot without a
+ * name (slot 67, cPS2MemCard_HasFileName, returns 0) it subtracts the needed space while enough is left and otherwise
+ * sets mDisabled to 1, the flag cPS2MemCard_IsFileSlotDisabled reads. cPS2MemCard_Update calls it in state 7.
+ */
+void cPS2MemCard::updateDisabledSlots()
+{
+    int i = 0;
+    int remain = GetFreeSpace();
+    int unit = SpaceRequired(mDataSize);
+    for (; i < mMaxFiles; i++) {
+        mFileSlots[i].mDisabled = 0;
+        if (HasFileName(i) == 0) {
+            if (remain >= unit) {
+                remain -= unit;
+            } else {
+                mFileSlots[i].mDisabled = 1;
+            }
+        }
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_CleanUp);
+#ifdef SKIP_ASM
+extern "C" void sceMcSync(int a0, int a1, int* out);
+
+/**
+ * Finishes any outstanding card operation and clears the card state.
+ *
+ * When a sceMcGetInfo is pending (mGetInfoPending) it waits for it (sceMcSync, sceMcSync, blocking) and sets the
+ * current device's changed flag on a -1 result. Then clears mGetInfoPending, mDevice (back to port 0), the first four
+ * words of device record 0 (mDevices[0]: type, free clusters, result, format word), mFileInfoValid and the directory
+ * table (cPS2MemCard_clearDirData). mState is left as it is. Called by the destructor.
+ *
+ */
+void cPS2MemCard::CleanUp()
+{
+    cPS2MemCard* self = this;
+    if (self->mGetInfoPending != 0) {
+        cPS2MemCard::mcResult = 0;
+        sceMcSync(0, 0, &cPS2MemCard::mcResult);
+        if (cPS2MemCard::mcResult == -1) {
+            self->mDevices[self->mDevice].mCardChanged = 1;
+        }
+    }
+    self->mGetInfoPending = 0;
+    self->mDevice = 0;
+    self->mDevices[0].mType = 0;
+    self->mDevices[0].mFreeClusters = 0;
+    self->mDevices[0].mLastError = 0;
+    self->mDevices[0].mFormat = 0;
+    self->mFileInfoValid = false;
+    self->clearDirData();
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_isResultInErrorRange);
+#ifdef SKIP_ASM
+/**
+ * Returns whether a libmc result lies in -9999 .. -10 (as an unsigned compare of status + 9999 against 9990).
+ *
+ * cPS2MemCard_Update uses it while polling: results outside this range are taken as they are.
+ *
+ * @param status  the result code
+ * @return true for -9999 .. -10
+ */
+bool cPS2MemCard::isResultInErrorRange(unsigned int status)
+{
+    return status + 9999 < 9990;
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_GetDeviceName);
+#ifdef SKIP_ASM
+// PORT: void view of sprintf1 (defined returning int); this caller treats it as void.
+extern "C" void sprintf1_v(unsigned short* dst, const unsigned short* fmt, ...) __asm__("sprintf1");
+
+/**
+ * Writes the display name of a memory-card port.
+ *
+ * Formats the port number (@p device + 1) with "%d" and inserts it into the localized kT_MEMMemDevicePS2 string
+ * (SSXApp->FELocale's virtual slot 4). Writes nothing for a port outside 0..1.
+ *
+ * @param device  the port (0 or 1)
+ * @param dst  the wide-character buffer that receives the name
+ * @param dstLen  the buffer's length (unused here; the callers pass it)
+ */
+void cPS2MemCard::GetDeviceName(int device, unsigned short* dst, int dstLen)
+{
+    unsigned short fmt[8];
+    unsigned short num[8];
+    strcpy3(fmt, "%d");
+    sprintf1_v(num, fmt, device + 1);
+    if (device < 2) {
+        if (device >= 0) {
+            cFELocale* obj = SSXApp->FELocale;
+            sprintf1(dst, obj->getStringByHash(GetHashValue32("kT_MEMMemDevicePS2")), num);
+        }
+    }
+}
+#endif
+
+//100% - objdiff report; single-function view differs only in a relocation name
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_GetFileDate);
+#ifdef SKIP_ASM
+/**
+ * Writes a file slot's save date as text; the PS2 version has none and writes a single space.
+ *
+ * Widens str_sp_d (" ") into @p dst with strcpy3; the slot is ignored.
+ *
+ * @param fileSlot  the file slot (unused)
+ * @param dst  the wide-character buffer that receives the text
+ */
+void cPS2MemCard::GetFileDate(int fileSlot, unsigned short* dst)
+{
+    strcpy3(dst, " ");
+}
+#endif
+
+//100% - objdiff report; single-function view differs only in a relocation name
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_GetFileTime);
+#ifdef SKIP_ASM
+/**
+ * Writes a file slot's save time as text; the PS2 version has none and writes a single space.
+ *
+ * Widens str_sp_d (" ") into @p dst with strcpy3; the slot is ignored.
+ *
+ * @param fileSlot  the file slot (unused)
+ * @param dst  the wide-character buffer that receives the text
+ */
+void cPS2MemCard::GetFileTime(int fileSlot, unsigned short* dst)
+{
+    strcpy3(dst, " ");
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_GetLastSavedFile);
+#ifdef SKIP_ASM
+/**
+ * Returns the file slot holding the most recent save, or -1.
+ *
+ * Returns -1 at once when the card is not formatted (IsFormatted). Otherwise it scans the 6 file slots, skipping broken
+ * ones, ones whose icon.sys is unreadable, ones without a file name (HasFileName) and disabled ones, and keeps the slot
+ * with the latest modify time, compared by year, month, day, then seconds of the day (a tie keeps the earlier slot).
+ * Quirk: the candidate's seconds of the day add the current best slot's m_sec instead of its own.
+ *
+ * @return the slot index (0-5) of the latest save, or -1 when there is none
+ */
+int cPS2MemCard::GetLastSavedFile()
+{
+    int best = -1;
+    if (IsFormatted() == 0) {
+        return -1;
+    }
+    for (int i = 0; i < 6; i++) {
+        if (mFileSlots[i].mBroken == 0 && mFileSlots[i].mIconSysUnreadable == 0
+            && HasFileName(i) != 0 && mFileSlots[i].mDisabled == 0) {
+            if (best != -1) {
+                unsigned int ct = mFileSlots[i].mModifyTime.m_hour * 3600
+                                  + mFileSlots[i].mModifyTime.m_min * 60
+                                  + mFileSlots[best].mModifyTime.m_sec;
+                unsigned short cy = mFileSlots[i].mModifyTime.m_year;
+                unsigned char cd = mFileSlots[i].mModifyTime.m_day;
+                unsigned int bt = mFileSlots[best].mModifyTime.m_hour * 3600
+                                  + mFileSlots[best].mModifyTime.m_min * 60
+                                  + mFileSlots[best].mModifyTime.m_sec;
+                unsigned short by = mFileSlots[best].mModifyTime.m_year;
+                unsigned char bm = mFileSlots[best].mModifyTime.m_month;
+                unsigned char bd = mFileSlots[best].mModifyTime.m_day;
+                unsigned char cm = mFileSlots[i].mModifyTime.m_month;
+                if (cy < by) {
+                } else if (by < cy) {
+                    best = i;
+                } else if (cm < bm) {
+                } else if (bm < cm) {
+                    best = i;
+                } else if (cd < bd) {
+                } else if (bd < cd) {
+                    best = i;
+                } else if (ct < bt) {
+                } else if (bt < ct) {
+                    best = i;
+                }
+            } else {
+                best = i;
+            }
+        }
+    }
+    return best;
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_SetFileSlotInfo);
+#ifdef SKIP_ASM
+/**
+ * Sets the source path the save icon files are loaded from.
+ *
+ * Copies @p name into mSourceIconPath when @p flag is 0 (no length check in this build; the preview asserts it fits);
+ * the icon states build their file paths from it.
+ *
+ * @param name  the icon source path (the preview's pszInfo)
+ * @param flag  nonzero leaves the path unchanged
+ */
+void cPS2MemCard::SetFileSlotInfo(const char* name, int flag)
+{
+    if (flag == 0) {
+        strcpy((char*)&mSourceIconPath, name);
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_FileExistsError);
+#ifdef SKIP_ASM
+/**
+ * Tests whether the last card operation in the current port failed because the file exists.
+ *
+ * Compares the device record's result word (mDevices[mDevice].mLastError) with kMcResFileExists (-11).
+ *
+ * @return true when the result is kMcResFileExists
+ */
+bool cPS2MemCard::FileExistsError()
+{
+    return mDevices[mDevice].mLastError == tPS2MemCardDevice::kMcResFileExists;
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_IsEncodingCorrect__FPv);
+#ifdef SKIP_ASM
+/**
+ * Tells whether a port's card uses the right encoding: always true on PS2 (card vtable slot 57; the port is unused).
+ *
+ * @return true
+ */
+bool cPS2MemCard::IsEncodingCorrect(int)
+{
+    return true;
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_IsEncodingCorrect1__FPv);
+#ifdef SKIP_ASM
+/**
+ * Tells whether the current port's card uses the right encoding: always true on PS2 (card vtable slot 58).
+ *
+ * @return true
+ */
+bool cPS2MemCard::IsEncodingCorrect1()
+{
+    return true;
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_IsRemovable1__FPv);
+#ifdef SKIP_ASM
+/**
+ * Tells whether a port's card can be removed: always true on PS2 (card vtable slot 61, which
+ * cPS2MemCard_IsRemovable calls; the port is unused).
+ *
+ * @return true
+ */
+bool cPS2MemCard::IsRemovable(int)
+{
+    return true;
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_IsRemovable);
+#ifdef SKIP_ASM
+/**
+ * Tells whether the card in the current port (mDevice) can be removed: asks the card's virtual IsRemovable (slot 61)
+ * about it and passes the result back; cPS2MemCard's own (cPS2MemCard_IsRemovable1__FPv) always returns true. Card
+ * vtable slot 62.
+ *
+ * @return IsRemovable(mDevice)
+ */
+bool cPS2MemCard::IsRemovable1()
+{
+    return IsRemovable(mDevice);
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_GetBlockSize__FPv);
+#ifdef SKIP_ASM
+/**
+ * Returns the card's block size.
+ *
+ * @return always 0x4000
+ */
+int cPS2MemCard::GetBlockSize()
+{
+    return 0x4000;
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_GetTotalSpace__FPv);
+#ifdef SKIP_ASM
+/**
+ * Returns the card's total space; not available on PS2.
+ *
+ * @return always -1
+ */
+int cPS2MemCard::GetTotalSpace()
+{
+    return -0x1;
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_SpaceRequired);
+#ifdef SKIP_ASM
+/**
+ * Returns the card space a save of @p byteSize bytes needs: its size rounded up to 1 KB clusters plus 77 clusters for
+ * the directory and icon files.
+ *
+ * @param byteSize  the save data size in bytes
+ * @return (byteSize + 1023) / 1024 + 77
+ */
+int cPS2MemCard::SpaceRequired(int byteSize)
+{
+    return (byteSize + 0x3ff) / 0x400 + 77;
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_SpaceRequired1);
+#ifdef SKIP_ASM
+/**
+ * Asks the card's virtual SpaceRequired (slot 22, cPS2MemCard_SpaceRequired) for the space the current data size
+ * (mDataSize) needs and passes its result back. Card vtable slot 23.
+ *
+ * @return SpaceRequired(mDataSize)
+ */
+int cPS2MemCard::SpaceRequired1()
+{
+    return SpaceRequired(mDataSize);
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_IsDamaged1__FPv);
+#ifdef SKIP_ASM
+/**
+ * Tells whether a port's card is damaged: always false on PS2 (card vtable slot 50, which cPS2MemCard_IsDamaged calls;
+ * the port is unused).
+ *
+ * @return false
+ */
+bool cPS2MemCard::IsDamaged(int)
+{
+    return false;
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_IsDamaged);
+#ifdef SKIP_ASM
+/**
+ * Tells whether the card in the current port (mDevice) is damaged: asks the card's virtual IsDamaged (slot 50) about
+ * it and passes the result back; cPS2MemCard's own (cPS2MemCard_IsDamaged1__FPv) always returns false. Card vtable
+ * slot 51.
+ *
+ * @return IsDamaged(mDevice)
+ */
+bool cPS2MemCard::IsDamaged1()
+{
+    return IsDamaged(mDevice);
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_GetFreeDirEntries__FPv);
+#ifdef SKIP_ASM
+/**
+ * Returns the number of free directory entries on the card; not available on PS2.
+ *
+ * @return always -1
+ */
+int cPS2MemCard::GetFreeDirEntries()
+{
+    return -0x1;
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_selectDevice__FPvi);
+#ifdef SKIP_ASM
+/**
+ * Selects a port and checks its card: stores @p device in mDevice and mGetInfoDevice and calls cPS2MemCard_enterState with state
+ * 3, which starts a sceMcGetInfo (cPS2MemCard_startGetInfo).
+ *
+ * The network-config screen (cFEStateNetConfig) and the network-account library's card callbacks (dirtysock/tagsunk)
+ * call it.
+ *
+ * @param device  the memory-card port (0 or 1)
+ * @return cPS2MemCard_enterState's return register (it returns nothing)
+ */
+void* cPS2MemCard::selectDevice(int device)
+{
+    mDevice = device;
+    mGetInfoDevice = device;
+    return enterState(3);
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_startListDir);
+#ifdef SKIP_ASM
+/**
+ * Starts a full directory listing: clears mNumDirTable, copies @p name into the search pattern (mDirPattern) and calls
+ * cPS2MemCard_enterState with state 60; cPS2MemCard_Update then runs cPS2MemCard_issueListDir.
+ *
+ * @param name  the sceMcGetDir pattern (ASCII; no length check)
+ */
+void cPS2MemCard::startListDir(const char* name)
+{
+    mNumDirTable = 0;
+    strcpy(mDirPattern, name);
+    enterState(0x3C);
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_issueListDir);
+#ifdef SKIP_ASM
+/**
+ * Issues the listing of cPS2MemCard_startListDir: clears the directory table (mDirTable, 0x1000 bytes) and calls sceMcGetDir
+ * (sceMcGetDir) on mDevice with the pattern mDirPattern, for at most 64 entries.
+ *
+ * The result goes to cPS2MemCard::mcResult; a negative one moves to the error state 1 (cPS2MemCard_enterState),
+ * otherwise to state 61. cPS2MemCard_Update calls it in state 60.
+ */
+void cPS2MemCard::issueListDir()
+{
+    char* buf = (char*)&mDirTable[0];
+    MEM_fill(buf, 0, 0x1000);
+    int mcResult = sceMcGetDir(mDevice, 0, mDirPattern, 0, 0x40, buf);
+    cPS2MemCard::mcResult = mcResult;
+    if (mcResult < 0) {
+        enterState(1);
+    } else {
+        enterState(61);
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_getDirEntryName);
+#ifdef SKIP_ASM
+/**
+ * Copies the name (m_entryName) of directory table entry @p i (mDirTable[i]) into @p dst with strcpy.
+ *
+ * @param i  the entry index (0 .. mNumDirTable - 1; not checked)
+ * @param dst  the output buffer (32 bytes is enough)
+ */
+void cPS2MemCard::getDirEntryName(int i, char* dst)
+{
+
+    strcpy(dst, (char*)mDirTable[i].m_entryName);
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_GetNumFiles);
+#ifdef SKIP_ASM
+/**
+ * Counts the file slots that hold a save.
+ *
+ * Counts the slots below mMaxFiles whose directory name (mFileSlots[i].mFileName) is not empty. Card vtable slot 13.
+ *
+ * @return the number of named file slots
+ */
+int cPS2MemCard::GetNumFiles()
+{
+    int n = 0;
+    int i;
+    for (i = 0; i < mMaxFiles; i++) {
+        if ((int)strlen(mFileSlots[i].mFileName) != 0) {
+            n++;
+        }
+    }
+    return n;
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_startOpenFile);
+#ifdef SKIP_ASM
+/**
+ * Starts opening a file: stores the sceMcOpen mode in mOpenMode, copies @p name into the path (mFilePath) and calls
+ * cPS2MemCard_enterState with state 63; cPS2MemCard_Update then runs cPS2MemCard_issueOpenFile and, when the open completes, stores the
+ * descriptor in mFileDescriptor.
+ *
+ * @param name  the file path (ASCII; no length check)
+ * @param openMode  the sceMcOpen mode flags
+ */
+void cPS2MemCard::startOpenFile(const char* name, int openMode)
+{
+    mOpenMode = openMode;
+    strcpy(mFilePath, name);
+    enterState(0x3F);
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_issueOpenFile);
+#ifdef SKIP_ASM
+/**
+ * Issues the open of cPS2MemCard_startOpenFile: sets mFileDescriptor to -1 and calls sceMcOpen (sceMcOpen) on mDevice with the
+ * path mFilePath and the mode mOpenMode.
+ *
+ * The result goes to cPS2MemCard::mcResult; a negative one moves to the error state 1 (cPS2MemCard_enterState),
+ * otherwise to state 64. cPS2MemCard_Update calls it in state 63.
+ */
+void cPS2MemCard::issueOpenFile()
+{
+    mFileDescriptor = -1;
+    int mcResult = sceMcOpen(mDevice, 0, mFilePath, mOpenMode);
+    cPS2MemCard::mcResult = mcResult;
+    if (mcResult < 0) {
+        enterState(1);
+    } else {
+        enterState(0x40);
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_startCloseFile__FPv);
+#ifdef SKIP_ASM
+/**
+ * Starts closing the open file: calls cPS2MemCard_enterState with state 73; cPS2MemCard_Update then runs cPS2MemCard_issueCloseFile.
+ *
+ * @return cPS2MemCard_enterState's return register (it returns nothing)
+ */
+void* cPS2MemCard::startCloseFile()
+{
+    return this->enterState(73);
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_issueCloseFile);
+#ifdef SKIP_ASM
+// PORT: the unit declares cPS2MemCard_enterState as returning void*, but its body returns
+// nothing (v0 is leftover); this caller needs the void prototype.
+extern "C" void cPS2MemCard_enterState_v(void* self, int state) __asm__("cPS2MemCard_enterState");
+
+/**
+ * Issues the close of cPS2MemCard_startCloseFile: stores sceMcClose(mFileDescriptor) (sceMcClose) in
+ * cPS2MemCard::mcResult and calls cPS2MemCard_enterState with state 74, without checking the result.
+ * cPS2MemCard_Update calls it in state 73.
+ */
+void cPS2MemCard::issueCloseFile()
+{
+    cPS2MemCard::mcResult = sceMcClose(mFileDescriptor);
+    cPS2MemCard_enterState_v(this, 74);
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_startSeekFile__FPvii);
+#ifdef SKIP_ASM
+/**
+ * Starts a seek in the open file: stores the offset in mSeekOffset and the origin in mSeekOrigin and calls
+ * cPS2MemCard_enterState with state 65; cPS2MemCard_Update then runs cPS2MemCard_issueSeekFile.
+ *
+ * @param seekOffset  the offset in bytes
+ * @param seekOrigin  the sceMcSeek origin
+ * @return cPS2MemCard_enterState's return register (it returns nothing)
+ */
+void* cPS2MemCard::startSeekFile(int seekOffset, int seekOrigin)
+{
+    mSeekOffset = seekOffset;
+    mSeekOrigin = seekOrigin;
+    return enterState(65);
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_issueSeekFile);
+#ifdef SKIP_ASM
+/**
+ * Issues the seek of cPS2MemCard_startSeekFile__FPvii: calls sceMcSeek (sceMcSeek) on mFileDescriptor with mSeekOffset and
+ * mSeekOrigin.
+ *
+ * The result goes to cPS2MemCard::mcResult; a negative one moves to the error state 1 (cPS2MemCard_enterState),
+ * otherwise to state 66. cPS2MemCard_Update calls it in state 65.
+ */
+void cPS2MemCard::issueSeekFile()
+{
+    int mcResult = sceMcSeek(mFileDescriptor, mSeekOffset, mSeekOrigin);
+    cPS2MemCard::mcResult = mcResult;
+    if (mcResult < 0) {
+        enterState(1);
+    } else {
+        enterState(66);
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_startFlushFile__FPv);
+#ifdef SKIP_ASM
+/**
+ * Starts flushing the open file: calls cPS2MemCard_enterState with state 71; cPS2MemCard_Update then runs cPS2MemCard_issueFlushFile.
+ *
+ * @return cPS2MemCard_enterState's return register (it returns nothing)
+ */
+void* cPS2MemCard::startFlushFile()
+{
+    return this->enterState(71);
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_issueFlushFile);
+#ifdef SKIP_ASM
+/**
+ * Issues the flush of cPS2MemCard_startFlushFile__FPv: calls sceMcFlush (sceMcFlush) on mFileDescriptor.
+ *
+ * The result goes to cPS2MemCard::mcResult; a negative one moves to the error state 1 (cPS2MemCard_enterState),
+ * otherwise to state 72. cPS2MemCard_Update calls it in state 71.
+ */
+void cPS2MemCard::issueFlushFile()
+{
+    int mcResult = sceMcFlush(mFileDescriptor);
+    cPS2MemCard::mcResult = mcResult;
+    if (mcResult < 0) {
+        enterState(1);
+    } else {
+        enterState(72);
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_startReadFile__FPvii);
+#ifdef SKIP_ASM
+/**
+ * Starts a read from the open file: stores the buffer in mBuffer and the size in mDataSize and calls cPS2MemCard_enterState with
+ * state 67; cPS2MemCard_Update then runs cPS2MemCard_issueReadFile.
+ *
+ * @param buffer  the buffer to read into
+ * @param ioSize  the number of bytes to read
+ * @return cPS2MemCard_enterState's return register (it returns nothing)
+ */
+void* cPS2MemCard::startReadFile(int buffer, int ioSize)
+{
+    mBuffer = buffer;
+    mDataSize = ioSize;
+    return enterState(67);
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_issueReadFile);
+#ifdef SKIP_ASM
+/**
+ * Issues the read of cPS2MemCard_startReadFile__FPvii: calls sceMcRead (sceMcRead) on mFileDescriptor into mBuffer for mDataSize
+ * bytes.
+ *
+ * The result goes to cPS2MemCard::mcResult; a negative one moves to the error state 1 (cPS2MemCard_enterState),
+ * otherwise to state 68. cPS2MemCard_Update calls it in state 67.
+ */
+void cPS2MemCard::issueReadFile()
+{
+    int mcResult = sceMcRead(mFileDescriptor, mBuffer, mDataSize);
+    cPS2MemCard::mcResult = mcResult;
+    if (mcResult < 0) {
+        enterState(1);
+    } else {
+        enterState(68);
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_startWriteFile__FPvii);
+#ifdef SKIP_ASM
+/**
+ * Starts a write to the open file: stores the buffer in mBuffer and the size in mDataSize and calls cPS2MemCard_enterState with
+ * state 69; cPS2MemCard_Update then runs cPS2MemCard_issueWriteFile.
+ *
+ * @param buffer  the data to write
+ * @param ioSize  the number of bytes to write
+ * @return cPS2MemCard_enterState's return register (it returns nothing)
+ */
+void* cPS2MemCard::startWriteFile(int buffer, int ioSize)
+{
+    mBuffer = buffer;
+    mDataSize = ioSize;
+    return enterState(69);
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_issueWriteFile);
+#ifdef SKIP_ASM
+/**
+ * Issues the write of cPS2MemCard_startWriteFile__FPvii: calls sceMcWrite (sceMcWrite) on mFileDescriptor from mBuffer for
+ * mDataSize bytes.
+ *
+ * The result goes to cPS2MemCard::mcResult; a negative one moves to the error state 1 (cPS2MemCard_enterState),
+ * otherwise to state 70. cPS2MemCard_Update calls it in state 69.
+ */
+void cPS2MemCard::issueWriteFile()
+{
+    int mcResult = sceMcWrite(mFileDescriptor, mBuffer, mDataSize);
+    cPS2MemCard::mcResult = mcResult;
+    if (mcResult < 0) {
+        enterState(1);
+    } else {
+        enterState(70);
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_startMakeDir);
+#ifdef SKIP_ASM
+/**
+ * Starts creating a directory: stores @p requestValue in mTransferSize, copies @p name into the path (mFilePath) and
+ * calls cPS2MemCard_enterState with state 75; cPS2MemCard_Update then runs cPS2MemCard_issueMakeDir (sceMcMkdir). The mkdir does not use
+ * mTransferSize.
+ *
+ * @param name  the directory path (ASCII; no length check)
+ * @param requestValue  the value stored in mTransferSize
+ */
+void cPS2MemCard::startMakeDir(const char* name, int requestValue)
+{
+    mTransferSize = requestValue;
+    strcpy(mFilePath, name);
+    enterState(75);
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_issueMakeDir);
+#ifdef SKIP_ASM
+/**
+ * Issues the mkdir of cPS2MemCard_startMakeDir: calls sceMcMkdir (sceMcMkdir) on mDevice with the path mFilePath.
+ *
+ * The result goes to cPS2MemCard::mcResult; a negative one moves to the error state 1 (cPS2MemCard_enterState),
+ * otherwise to state 76. cPS2MemCard_Update calls it in state 75.
+ */
+void cPS2MemCard::issueMakeDir()
+{
+    int mcResult = sceMcMkdir(mDevice, 0, mFilePath);
+    cPS2MemCard::mcResult = mcResult;
+    if (mcResult < 0) {
+        enterState(1);
+    } else {
+        enterState(76);
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_startDeletePath);
+#ifdef SKIP_ASM
+/**
+ * Starts deleting a file or directory: copies @p name into the path (mFilePath) and calls cPS2MemCard_enterState with state 77;
+ * cPS2MemCard_Update then runs cPS2MemCard_issueDeletePath (sceMcDelete).
+ *
+ * @param name  the path (ASCII; no length check)
+ */
+void cPS2MemCard::startDeletePath(const char* name)
+{
+    strcpy(mFilePath, name);
+    enterState(77);
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cPS2MemCard_issueDeletePath);
+#ifdef SKIP_ASM
+/**
+ * Issues the delete of cPS2MemCard_startDeletePath: calls sceMcDelete (sceMcDelete) on mDevice with the path mFilePath.
+ *
+ * The result goes to cPS2MemCard::mcResult; a negative one moves to the error state 1 (cPS2MemCard_enterState),
+ * otherwise to state 78. cPS2MemCard_Update calls it in state 77.
+ */
+void cPS2MemCard::issueDeletePath()
+{
+    int mcResult = sceMcDelete(mDevice, 0, mFilePath);
+    cPS2MemCard::mcResult = mcResult;
+    if (mcResult < 0) {
+        enterState(1);
+    } else {
+        enterState(78);
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", _$_11cLocaleFile);
+#ifdef SKIP_ASM
+/**
+ * Destroys a locale file (the 0x14-byte "LocaleFile" entry cFELocale_addFile creates): frees its loaded data (+0x4)
+ * with MEM_free when set and, when bit 0 of g++'s delete flag is set, frees the object with operator_delete.
+ */
+cLocaleFile::~cLocaleFile()
+{
+    void* buffer = mpStringTableData;
+    if (buffer != 0) {
+        MEM_free(buffer);
+    }
+}
+#endif
+
+// LOCALE_getstr(const void* localefile, int stringid) (On Tour)
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cLocaleFile_getStringByIndex__FPv);
+#ifdef SKIP_ASM
+/**
+ * Returns the string at an index of the loaded locale data: LOCALE_getstr on the file data (+0x4).
+ *
+ * @param index  the string index
+ * @return LOCALE_getstr's result (the string, or 0)
+ */
+unsigned short* cLocaleFile::getStringByIndex(int index)
+{
+    return (unsigned short*)LOCALE_getstr((unsigned char*)mpStringTableData, index);
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cLocaleFile_getStringByHash);
+#ifdef SKIP_ASM
+/**
+ * Looks a string up by its hash in the locale file's sorted {hash, string} table (+0x10, +0x8 entries).
+ *
+ * Returns 0 when the file has no "LOCT" table (+0xC is 0), when the key lies outside the first and last keys, or when
+ * the binary search does not find it. The range check and the search start at entry [+0x8], one past the entries
+ * cLocaleFile_loadFile converts (likely bug, unless the table ends with a sentinel).
+ *
+ * @param key  the string's hash (GetHashValue32 of its id)
+ * @return the string, or 0
+ */
+int cLocaleFile::getStringByHash(unsigned int key)
+{
+    int lo = 0;
+    int hi = ((int)mNumEntries);
+    if (mpHashTableHeader != 0) {
+        if (mpHashTableData[hi].mHashID < key || key < mpHashTableData[0].mHashID) {
+            return 0;
+        }
+        int mid = hi >> 1;
+        while (mpHashTableData[mid].mHashID != key) {
+            if (key < mpHashTableData[mid].mHashID) {
+                hi = mid;
+            } else {
+                lo = mid;
+            }
+            int next = ((hi - lo) >> 1) + lo;
+            if (next == mid) {
+                return 0;
+            }
+            mid = next;
+        }
+        return ((int)(mpHashTableData)[mid].mID);
+    }
+    return 0;
+}
+#endif
+
+//100%
+INCLUDE_ASM("worldpainter/quadtree_rest", cLocaleFile_loadFile);
+#ifdef SKIP_ASM
+extern "C" void* FILE_load(const char* name, int flags);
+
+struct cLocaleFile_loadFile_sChunk {
+    int id;
+    int size;
+};
+
+/**
+ * Loads a locale (.loc) file into this entry.
+ *
+ * Stores @p kind (the language) at +0x0, loads the file with FILE_load into +0x4 and counts its strings with
+ * LOCALE_getstate(data, 2) into +0x8. The chunk after the first one (data + its size) must be "LOCT"; otherwise +0xC is
+ * set to 0 and the function returns. Then +0xC points at that chunk, +0x10 at the {hash, index} table after it, and
+ * each entry's index is replaced by its string pointer (cLocaleFile_getStringByIndex__FPv).
+ *
+ * @param name  the file path
+ * @param kind  the language byte stored at +0x0 (cFELocale_addFile passes the file's cFELocale_fileLanguageTable entry)
+ */
+void cLocaleFile::loadFile(const char* name, char kind)
+{
+    unsigned int i;
+    int size;
+    mLanguage = kind;
+    // ORIGINAL-PTR: variable-length records: the "LOCT" chunk sits the first chunk's size word after the file start,
+    // the table that chunk's size word after it; and On Tour's tHashEntry::mID is unsigned int, yet it receives
+    // getStringByIndex's string (unsigned short* in On Tour).
+    mpStringTableData = (char*)FILE_load(name, 0);
+    mNumEntries = LOCALE_getstate((unsigned char*)mpStringTableData, 2);
+    size = ((cLocaleFile_loadFile_sChunk*)mpStringTableData)->size;
+    mpHashTableHeader = mpStringTableData + size;
+    if (strncmp(mpHashTableHeader, "LOCT", 4) != 0) {
+        mpHashTableHeader = 0;
+        return;
+    }
+    size = ((cLocaleFile_loadFile_sChunk*)mpHashTableHeader)->size;
+    mpHashTableData = (tHashEntry*)(mpHashTableHeader + size);
+    for (i = 0; i < ((int)mNumEntries); i++) {
+        mpHashTableData[i].mID = (unsigned int)getStringByIndex(mpHashTableData[i].mID);
+    }
+}
+#endif
