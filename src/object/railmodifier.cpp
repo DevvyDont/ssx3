@@ -188,31 +188,6 @@ static inline void insert_B708(char* w, void* item, const tBoundBox* box)
     ((nash_Octant*)findRoot_B708(w, c.x, c.y, c.z))->addnode(2, (nash_Node*)item, (nash_CellKey*)&c);
 }
 
-static inline tSplineRecord* toTrack_B708(unsigned int p)
-{
-    return (tSplineRecord*)(p << 2);
-}
-
-static inline tSplineRecord* refToTrack_B708(WC_TAG_ARG v)
-{
-    unsigned int p = WC_TAG_LOC(v);
-    if (p == 0) {
-        return 0;
-    }
-    return toTrack_B708(p);
-}
-
-// The spline record a resource id names (world cache type 8), or 0 when its section is not loaded.
-static inline tSplineRecord* splineRecord_B708(const unsigned int& id)
-{
-    cWorld* world = (cWorld*)cObjectInterface_getWorld();
-    cWorldCacheTable* table = world->m_pWorldCache->m_pSectionCacheTable[id & 0xFF];
-    if (table == 0) {
-        return 0;
-    }
-    return refToTrack_B708(*(unsigned int*)&table->m_pCacheTable[8].m_pDataTag[id >> 8]);
-}
-
 static inline tBoundBox getBox_B708(const tInstanceRecord* m)
 {
     tBoundBox b;
@@ -254,7 +229,7 @@ extern "C" char* cRailModifier_cRailModifier(cRailModifier* self, tAddRailData* 
     self->Next = 0;
     self->Prev = 0;
     self->Instance = (tInstanceRecord*)model;
-    self->SplineId = desc->SplineId;
+    self->SplineId = desc->SplineId.m_uiRID;
     self->Mesh = desc->Mesh;
     cInstanceNode* modelObj = model->m_pActiveNode;
     if (modelObj->hasBoundBox() == 0) {
@@ -280,7 +255,7 @@ extern "C" char* cRailModifier_cRailModifier(cRailModifier* self, tAddRailData* 
     self->buildXform();
     self->updateBoundBox();
     insert_B708((char*)cObjectInterface_getNash(), self->Node, box);
-    tSplineRecord* track = splineRecord_B708(self->SplineId);
+    tSplineRecord* track = cObjectInterface_getWorld()->getSplineResource(self->SplineId);
     tSplineSegmentRecord* seg = track->m_HeaderSeg;
     for (int i = 0; i < track->m_iNumSegments; i++) {
         tBoundBox bounds;
@@ -315,7 +290,7 @@ cRailModifier::cRailModifier(tAddRailData* desc, tInstanceRecord* model)
     Next = 0;
     Prev = 0;
     Instance = model;
-    SplineId = desc->SplineId;
+    SplineId = desc->SplineId.m_uiRID;
     Mesh = desc->Mesh;
     cInstanceNode* modelObj = model->m_pActiveNode;
     if (modelObj->hasBoundBox() == 0) {
@@ -331,7 +306,7 @@ cRailModifier::cRailModifier(tAddRailData* desc, tInstanceRecord* model)
     buildXform();
     updateBoundBox();
     insert_B708((char*)cObjectInterface_getNash(), Node, &BoundBox);
-    tSplineRecord* track = splineRecord_B708(SplineId);
+    tSplineRecord* track = cObjectInterface_getWorld()->getSplineResource(SplineId);
     tSplineSegmentRecord* seg = track->m_HeaderSeg;
     for (int i = 0; i < track->m_iNumSegments; i++) {
         tBoundBox bounds;
@@ -406,16 +381,6 @@ struct sSmTrack_BA88 {
     int count;                      // 0x20
     sSmSeg_BA88* first;             // 0x24
 };
-struct sSmSet_BA88 {
-    char pad0[0x44];
-    unsigned int* refs;             // 0x44
-};
-struct sSmWorld_BA88 {
-    char pad0[0x8];
-    sSmSet_BA88** sets;             // 0x8
-};
-
-
 static inline sSmRoot_BA88* findRoot_BA88(char* w, const sSmCell_BA88& c)
 {
     sSmRoot_BA88* r = (sSmRoot_BA88*)w;
@@ -445,33 +410,6 @@ static inline void insert_BA88(char* w, void* item, const sSmBox_BA88* box)
     ((nash_Octant*)findRoot_BA88(w, c))->addnode(2, (nash_Node*)item, (nash_CellKey*)&c);
 }
 
-static inline sSmTrack_BA88* toTrack_BA88(unsigned int p)
-{
-    return (sSmTrack_BA88*)(p << 2);
-}
-
-static inline sSmTrack_BA88* refToTrack_BA88(WC_TAG_ARG v)
-{
-    unsigned int p = WC_TAG_LOC(v);
-    if (p == 0) {
-        return 0;
-    }
-    return toTrack_BA88(p);
-}
-
-struct sSmRef_BA88 {
-    unsigned int id;
-
-    sSmTrack_BA88* get()
-    {
-        sSmSet_BA88* set = (*(sSmWorld_BA88**)cObjectInterface_getWorld())->sets[id & 0xFF];
-        if (set == 0) {
-            return 0;
-        }
-        return refToTrack_BA88(set->refs[id >> 8]);
-    }
-};
-
 /**
  * Rebuilds a rail modifier from a replay frame and puts it back in the Nash rail-space octree in place of its
  * spline's segments.
@@ -494,7 +432,7 @@ char* cRailModifier::cRailModifier1(cBxReplayFrame* src)
     Instance = src->readReplayInstance();
     buildXform();
     insert_BA88((char*)cObjectInterface_getNash(), Node, (sSmBox_BA88*)(&BoundBox));
-    sSmTrack_BA88* track = ((sSmRef_BA88*)(&SplineId))->get();
+    sSmTrack_BA88* track = (sSmTrack_BA88*)cObjectInterface_getWorld()->getSplineResource(SplineId);
     sSmSeg_BA88* seg = track->first;
     for (int i = 0; i < track->count; i++) {
         sSmBox_BA88 segBox;
@@ -533,7 +471,7 @@ cRailModifier::cRailModifier(cBxReplayFrame* src)
     Instance = src->readReplayInstance();
     buildXform();
     insert_B708((char*)cObjectInterface_getNash(), Node, &BoundBox);
-    tSplineRecord* track = splineRecord_B708(SplineId);
+    tSplineRecord* track = cObjectInterface_getWorld()->getSplineResource(SplineId);
     tSplineSegmentRecord* seg = track->m_HeaderSeg;
     for (int i = 0; i < track->m_iNumSegments; i++) {
         tBoundBox bounds;
@@ -593,16 +531,6 @@ struct sSmTrack_BD70 {
     int count;                      // 0x20
     sSmSeg_BD70* first;             // 0x24
 };
-struct sSmSet_BD70 {
-    char pad0[0x44];
-    unsigned int* refs;             // 0x44
-};
-struct sSmWorld_BD70 {
-    char pad0[0x8];
-    sSmSet_BD70** sets;             // 0x8
-};
-
-
 static inline sSmRoot_BD70* findRoot_BD70(char* w, const sSmCell_BD70& c)
 {
     sSmRoot_BD70* r = (sSmRoot_BD70*)w;
@@ -632,33 +560,6 @@ static inline void insert_BD70(char* w, void* item, const sSmBox_BD70* box)
     ((nash_Octant*)findRoot_BD70(w, c))->addnode(2, (nash_Node*)item, (nash_CellKey*)&c);
 }
 
-static inline sSmTrack_BD70* toTrack_BD70(unsigned int p)
-{
-    return (sSmTrack_BD70*)(p << 2);
-}
-
-static inline sSmTrack_BD70* refToTrack_BD70(WC_TAG_ARG v)
-{
-    unsigned int p = WC_TAG_LOC(v);
-    if (p == 0) {
-        return 0;
-    }
-    return toTrack_BD70(p);
-}
-
-struct sSmRef_BD70 {
-    unsigned int id;
-
-    sSmTrack_BD70* get()
-    {
-        sSmSet_BD70* set = (*(sSmWorld_BD70**)cObjectInterface_getWorld())->sets[id & 0xFF];
-        if (set == 0) {
-            return 0;
-        }
-        return refToTrack_BD70(set->refs[id >> 8]);
-    }
-};
-
 #if RETAIL_VTABLES
 // cRailLink::unlink under its C name, for the hand-written destructor below.
 
@@ -678,7 +579,7 @@ extern "C" void cRailModifier__cRailModifier(cRailModifier* self, int flags)
     VPTR_OF(cRailLink, self) = (void**)cRailModifier_vtbl;
     remove_BD70((char*)cObjectInterface_getNash(), self->Node, (sSmBox_BD70*)(&self->BoundBox));
     operator_delete((int*)self->Node);
-    sSmTrack_BD70* spline = ((sSmRef_BD70*)(&self->SplineId))->get();
+    sSmTrack_BD70* spline = (sSmTrack_BD70*)cObjectInterface_getWorld()->getSplineResource(self->SplineId);
     sSmSeg_BD70* seg = spline->first;
     for (int i = 0; i < spline->count; i++) {
         sSmBox_BD70 segBox;
@@ -711,7 +612,7 @@ cRailModifier::~cRailModifier()
 {
     remove_B708((char*)cObjectInterface_getNash(), Node, &BoundBox);
     operator_delete((int*)Node);
-    tSplineRecord* spline = splineRecord_B708(SplineId);
+    tSplineRecord* spline = cObjectInterface_getWorld()->getSplineResource(SplineId);
     tSplineSegmentRecord* seg = spline->m_HeaderSeg;
     for (int i = 0; i < spline->m_iNumSegments; i++) {
         tBoundBox bounds;

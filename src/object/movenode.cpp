@@ -629,7 +629,7 @@ INCLUDE_ASM("object/movenode", cMoveNode_addRail);
 void cMoveNode::addRail(tAddRailData* desc)
 {
     tModifierBlock* block = ModifierBlock;
-    if (block != 0 && block->findRail((int)desc->SplineId) != 0) {
+    if (block != 0 && block->findRail((int)desc->SplineId.m_uiRID) != 0) {
         return;
     }
     addRailModifier((cRailModifier*)cRailModifier_cRailModifier((cRailModifier*)cMemMan_alloc(144, "RailModifier",

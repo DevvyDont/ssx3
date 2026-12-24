@@ -39,11 +39,16 @@ struct tInstanceRecord;
 // tInstanceRecord* pInst, tMakeCounterData* cdata); [U] cCounterNode_cCounterNode1 (src/object/counternode.cpp):
 // Count = StartCount as a short (lh +0x4; On Tour and the script defaults, MakeCounterFunc's sw 3, make it an int).
 struct tMakeCounterData {
-    unsigned int InstId;            // 0x00 [O] tResourceID; [U] MakeCounterFunc's instance lookup (-1: the script's
+    tResourceID InstId;             // 0x00 [O] tResourceID; [U] MakeCounterFunc's instance lookup (-1: the script's
                                     //      current instance)
     int StartCount;                 // 0x4 [O]; [U] -> Count as a short (lh); [R] MakeCounterFunc's default 3 (sw)
     WScriptNullType null;           // 0x8 [O]
-    char unk_009[0x3];              // 0x9 padding
+
+    tMakeCounterData() {}
+    tMakeCounterData(tResourceID _InstId, int _StartCount, const WScriptNullType& _null = WScriptNullType())
+        : InstId(_InstId), StartCount(_StartCount), null(_null)
+    {
+    }
 };
 
 CHECK_OFFSET(tMakeCounterData, InstId, 0x0);

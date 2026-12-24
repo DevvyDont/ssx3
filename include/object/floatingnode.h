@@ -29,7 +29,7 @@ struct cBxReplayFrame;
 // World-script data that makes a floating node (On Tour tMakeFloatingData, 0x20; same offsets): MakeFloatingFunc
 // (src/wscript/wscriptfunc.cpp) fills it, the cFloatingNode constructor (cFloatingNode_cFloatingNode) reads it.
 struct tMakeFloatingData {
-    unsigned int InstId;            // 0x00 [O] tResourceID
+    tResourceID InstId;             // 0x00 [O] tResourceID
     float LSpring;                  // 0x04 [O]
     float LDamp;                    // 0x08 [O]
     float ASpring;                  // 0x0C [O]
@@ -37,7 +37,14 @@ struct tMakeFloatingData {
     float ForceScale;               // 0x14 [O]
     float TorqueScale;              // 0x18 [O]
     WScriptNullType null;           // 0x1C [O]
-    char unk_01D[0x3];              // 0x1D padding
+
+    tMakeFloatingData() {}
+    tMakeFloatingData(tResourceID _InstId, float _LSpring, float _LDamp, float _ASpring, float _ADamp,
+                      float _ForceScale, float _TorqueScale, const WScriptNullType& _null = WScriptNullType())
+        : InstId(_InstId), LSpring(_LSpring), LDamp(_LDamp), ASpring(_ASpring), ADamp(_ADamp),
+          ForceScale(_ForceScale), TorqueScale(_TorqueScale), null(_null)
+    {
+    }
 };
 
 CHECK_OFFSET(tMakeFloatingData, InstId, 0x00);

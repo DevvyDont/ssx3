@@ -61,7 +61,7 @@ cSplineModifier::cSplineModifier(tAddSplineData* desc)
     HeadTweak = deg2rad(desc->Heading);
     Force = desc->Force * 100.0f;
     ForceTime = desc->ForceTime;
-    Spline.init((int)desc->SplineId);
+    Spline.init((int)desc->SplineId.m_uiRID);
     setSpeed(desc->Speed);
     if (desc->Speed >= 0.0f) {
         OffsetDistance = 0.0f;
@@ -449,7 +449,7 @@ cMultiSplineModifier::cMultiSplineModifier(const tAddMultiSplineData* desc, tIns
     NumModels = desc->NumModels;
     OrientType = desc->Orient;
     HeadTweak = deg2rad(desc->Heading);
-    Spline.init((int)desc->SplineId);
+    Spline.init((int)desc->SplineId.m_uiRID);
     setSpeed(desc->Speed);
     if (desc->Speed >= 0.0f) {
         OffsetDistance = 0.0f;

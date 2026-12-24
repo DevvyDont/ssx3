@@ -602,17 +602,6 @@ struct sFrBoxRail;
 void* operator new[](unsigned int size, const char* tag, unsigned int flags, int d) __asm__("operator_new__FUi");
 
 
-// tResourceID with EA's inline constructor to the invalid id (retail fills the local id array with -1 first).
-struct tRailInstId : public tResourceID {
-    tRailInstId() : tResourceID(0xFFFFFFFF) {}
-};
-
-// tFloatRailNode with EA's inline constructor: a new node's InstId starts invalid (retail's new[] runs a constructor
-// loop storing -1 at +0x40).
-struct tFloatRailNodeInit : public tFloatRailNode {
-    tFloatRailNodeInit() { InstId = 0xFFFFFFFF; }
-};
-
 /**
  * Constructs a float rail (node type 20) for a placed rail instance.
  *
@@ -631,23 +620,22 @@ cFloatRailNode::cFloatRailNode(tInstanceRecord* instRecord, tMakeFloatRailData* 
     LSpring = desc->LSpring;
     LDamp = desc->LDamp;
     ForceScale = desc->ForceScale;
-    tRailInstId refs[8];
+    tResourceID refs[8];
     int bones[8];
     int n = 0;
-    unsigned int* ids = &desc->InstId1;
+    const tResourceID* ids = &desc->InstId1;
     int* bn = &desc->Mesh1;
     for (int i = 0; i < 8; i++, ids++, bn++) {
-        unsigned int id = *ids;
-        if (id != tResourceID::kInvalidRID) {
-            refs[n].m_uiRID = id;
+        if (*ids != tResourceID::Invalid()) {
+            refs[n] = *ids;
             bones[n] = *bn;
             n++;
         }
     }
     tFloatRailNode*& nodes = Nodes;
-    nodes = new ("FloatRailNodes", 0x20000000, 0) tFloatRailNodeInit[NumNodes];
+    nodes = new ("FloatRailNodes", 0x20000000, 0) tFloatRailNode[NumNodes];
     for (int j = 0; j < NumNodes; j++) {
-        Nodes[j].InstId = refs[j].m_uiRID;
+        Nodes[j].InstId = refs[j];
         Nodes[j].Mesh = bones[j];
         Nodes[j].Vel = t4vect_Zero;
         Nodes[j].Force = t4vect_Zero;
@@ -682,7 +670,7 @@ cFloatRailNode::cFloatRailNode(int bucket, cBxReplayFrame* stream) : cFlexRailNo
 {
     stream->read((char*)&LSpring, 0xC);
     tFloatRailNode** nodes = &Nodes;
-    *nodes = new ("FloatRailNodes", 0x20000000, 0) tFloatRailNodeInit[NumNodes];
+    *nodes = new ("FloatRailNodes", 0x20000000, 0) tFloatRailNode[NumNodes];
     stream->read((char*)Nodes, NumNodes * 80);
     this->cFloatRailNode::updateMats();
     this->cFloatRailNode::updateBoundBox();
@@ -773,30 +761,13 @@ struct sFrNodeMtx {
     t4vect r[4];
 };
 
-cWorld* cObjectInterface_getWorld_view() __asm__("cObjectInterface_getWorld");
 extern "C" void cInstanceNode_buildMeshMat(void* model, int bone, sFrNodeMtx* out);
 
-static inline tInstanceRecord* refToInstance(unsigned int p)
+// The instance a resource id names.
+static inline tInstanceRecord* getRailInstance(const tResourceID& id)
 {
-    return (tInstanceRecord*)(p << 2);
+    return cObjectInterface_getWorld()->getInstanceResource(id);
 }
-
-// The instance record that resource id @p id names, or 0 when its section is not loaded or its slot is empty: the
-// section's cache table keeps each instance (type 3) as its address >> 2 (EA's inline world-cache lookup; the same
-// one as src/object/multiparticle.cpp's lookup58260).
-static inline tInstanceRecord* getRailInstance(const unsigned int& id)
-{
-    cWorldCacheTable* table = cObjectInterface_getWorld_view()->m_pWorldCache->m_pSectionCacheTable[id & 0xFF];
-    if (table == 0) {
-        return 0;
-    }
-    unsigned int p = table->m_pCacheTable[3].m_pDataTag[id >> 8].m_bfuiMemLoc;
-    if (p == 0) {
-        return 0;
-    }
-    return refToInstance(p);
-}
-
 
 /**
  * Sets a float rail node's Pos and OPos to the current position of its mesh.
@@ -1028,12 +999,6 @@ INCLUDE_ASM("object/flexrailnode", cSpringRailNode_cSpringRailNode);
 struct sFrBoxRail60;
 
 
-// tSpringRailNode with EA's inline constructor: a new node's InstId starts invalid (retail's new[] runs a constructor
-// loop storing -1 at +0x50).
-struct tSpringRailNodeInit : public tSpringRailNode {
-    tSpringRailNodeInit() { InstId = 0xFFFFFFFF; }
-};
-
 /**
  * Constructs a spring rail (node type 21) for a placed rail instance.
  *
@@ -1052,23 +1017,22 @@ cSpringRailNode::cSpringRailNode(tInstanceRecord* instRecord, tMakeSpringRailDat
     ASpring = desc->ASpring;
     ADamp = desc->ADamp;
     TorqueScale = desc->TorqueScale;
-    tRailInstId refs[8];
+    tResourceID refs[8];
     int bones[8];
     int n = 0;
-    unsigned int* ids = &desc->InstId1;
+    const tResourceID* ids = &desc->InstId1;
     int* bn = &desc->Mesh1;
     for (int i = 0; i < 8; i++, ids++, bn++) {
-        unsigned int id = *ids;
-        if (id != tResourceID::kInvalidRID) {
-            refs[n].m_uiRID = id;
+        if (*ids != tResourceID::Invalid()) {
+            refs[n] = *ids;
             bones[n] = *bn;
             n++;
         }
     }
     tSpringRailNode*& nodes = Nodes;
-    nodes = new ("SpringRailNodes", 0x20000000, 0) tSpringRailNodeInit[NumNodes];
+    nodes = new ("SpringRailNodes", 0x20000000, 0) tSpringRailNode[NumNodes];
     for (int j = 0; j < NumNodes; j++) {
-        Nodes[j].InstId = refs[j].m_uiRID;
+        Nodes[j].InstId = refs[j];
         Nodes[j].Mesh = bones[j];
         Nodes[j].W = t4vect_Zero;
         Nodes[j].T = t4vect_Zero;
@@ -1107,7 +1071,7 @@ cSpringRailNode::cSpringRailNode(int bucket, cBxReplayFrame* stream) : cFlexRail
 {
     stream->read((char*)&ASpring, 0xC);
     tSpringRailNode** nodes = &Nodes;
-    *nodes = new ("SpringRailNodes", 0x20000000, 0) tSpringRailNodeInit[NumNodes];
+    *nodes = new ("SpringRailNodes", 0x20000000, 0) tSpringRailNode[NumNodes];
     stream->read((char*)Nodes, NumNodes * 0x60);
     this->cSpringRailNode::updateMats();
     this->addSpaceHash();

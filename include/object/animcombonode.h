@@ -58,7 +58,17 @@ struct tMakeAnimComboData : public tMakeAnimObjectBase {
     float Speed2;                   // 0x30 [O]; [U] / 30 / TimerHz -> AnimSpeed2
     int Stop;                       // 0x34 [O]; [U] != 0 -> Stop, < 0 -> StopInPlace
     WScriptNullType null;           // 0x38 [O]
-    char unk_039[0x3];              // 0x39 padding
+
+    tMakeAnimComboData() {}
+    tMakeAnimComboData(tResourceID _InstId, int _Type, int _Dir, float _FromTime, float _ToTime, float _Speed,
+                       float _SpeedRange, float _StartTime, int _RandomStart, int _ForceVisible,
+                       float _FromTime2, float _ToTime2, float _Speed2, int _Stop,
+                       const WScriptNullType& _null = WScriptNullType())
+        : tMakeAnimObjectBase(_InstId, _Type, _Dir, _FromTime, _ToTime, _Speed, _SpeedRange, _StartTime,
+          _RandomStart, _ForceVisible), FromTime2(_FromTime2), ToTime2(_ToTime2), Speed2(_Speed2), Stop(_Stop),
+          null(_null)
+    {
+    }
 };
 
 CHECK_OFFSET(tMakeAnimComboData, FromTime2, 0x28);

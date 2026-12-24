@@ -273,16 +273,7 @@ INCLUDE_ASM("world/chunkresolve", cChunkResolve_resolveParticleInstance);
 int cChunkResolve::resolveParticleInstance(tParticleInstanceRecord* pInstance)
 {
     unsigned int resourceId = (unsigned int)pInstance->m_Model;
-    cWorldCacheTable* sec = mp_World->m_pWorldCache->m_pSectionCacheTable[resourceId & 0xFF];
-    void* res;
-    unsigned int i;
-    // m_pCacheTable[4]: kBxStreamData_ParticleModel
-    if (sec == 0 || (i = sec->m_pCacheTable[4].m_pDataTag[resourceId >> 8].m_bfuiMemLoc) == 0) {
-        res = 0;
-    } else {
-        res = (void*)(i << 2);
-    }
-    pInstance->m_Model = (tParticleModelRecord*)res;
+    pInstance->m_Model = mp_World->getParticleModelResource(resourceId);
     pInstance->m_pInstanceAudio = 0;
     return 1;
 }
@@ -337,16 +328,7 @@ int cChunkResolve::resolveMaterialBlocks(int n, int* data)
         unsigned int* hp = (unsigned int*)(data + 1);
         for (j = 0; j < *data; j++, hp++) {
             unsigned int materialId = *hp;
-            cWorldCacheTable* sec = mp_World->m_pWorldCache->m_pSectionCacheTable[materialId & 0xFF];
-            void* res;
-            unsigned int i;
-            // m_pCacheTable[0]: kBxStreamData_Material
-            if (sec == 0 || (i = sec->m_pCacheTable[0].m_pDataTag[materialId >> 8].m_bfuiMemLoc) == 0) {
-                res = 0;
-            } else {
-                res = (void*)(i << 2);
-            }
-            *(void**)hp = res;
+            *(tMaterialRecord**)hp = mp_World->getMaterialResource(materialId);
         }
         data += *data + 1;
     }
@@ -402,8 +384,6 @@ int cChunkResolve::resolveChannel(tChannelRecord* pChannel, int pBase)
 //100%
 INCLUDE_ASM("world/chunkresolve", cChunkResolve_resolveInstance);
 #ifdef SKIP_ASM
-static inline tModelRecord *refToPtr_A8F0(unsigned i) { return (tModelRecord*)(i << 2); }
-static inline tModelRecord *conv_A8F0(unsigned i) { if (i == 0) return 0; return refToPtr_A8F0(i); }
 /**
  * Fixes up a streamed instance record: replaces its model resource id (m_Model) with the model pointer.
  *
@@ -417,16 +397,7 @@ static inline tModelRecord *conv_A8F0(unsigned i) { if (i == 0) return 0; return
 int cChunkResolve::resolveInstance(tInstanceRecord* node)
 {
     unsigned id = (unsigned int)node->m_Model;
-    cWorldCacheTable *section = mp_World->m_pWorldCache->m_pSectionCacheTable[id & 0xFF];
-    unsigned i;
-    tModelRecord *resolved;
-    if (!section)
-        resolved = 0;
-    else {
-        i = section->m_pCacheTable[2].m_pDataTag[id >> 8].m_bfuiMemLoc; // [2]: kBxStreamData_Model
-        tModelRecord *converted = conv_A8F0(i);
-        resolved = converted;
-    }
+    tModelRecord* resolved = mp_World->getModelResource(id);
     node->m_Model = resolved;
     tMaterialBlockRecord* materialBlock = resolved->m_MaterialBlock;
     node->m_pInstanceAudio = 0;

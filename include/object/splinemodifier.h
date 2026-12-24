@@ -42,9 +42,9 @@ enum eSplineSignal { kSplineSignal_SetSpeed = 400, kSplineSignal_Start = 401, kS
 // cSplineModifier(const tAddSplineData& sdata); [U] cSplineModifier_cSplineModifier1 (src/object/splinemodifier.cpp)
 // reads every member from SplineId to ForceTime at these offsets and widths.
 struct tAddSplineData {
-    unsigned int InstId;            // 0x00 [O] tResourceID; [U] AddSplineFunc's instance lookup (-1: the script's
+    tResourceID InstId;             // 0x00 [O] tResourceID; [U] AddSplineFunc's instance lookup (-1: the script's
                                     //      current instance)
-    unsigned int SplineId;          // 0x04 [O] tResourceID; [U] cSpline_init(&Spline, SplineId)
+    tResourceID SplineId;           // 0x04 [O] tResourceID; [U] cSpline_init(&Spline, SplineId)
     int Sequence;                   // 0x08 [O]; [U] -> SequenceType
     int Orient;                     // 0x0C [O]; [U] -> OrientType
     float Speed;                    // 0x10 [O]; [U] cSplineModifier_setSpeed; its sign picks the direction
@@ -55,7 +55,16 @@ struct tAddSplineData {
     float Force;                    // 0x24 [O]; [U] -> Force (x 100)
     float ForceTime;                // 0x28 [O]; [U] -> ForceTime
     WScriptNullType null;           // 0x2C [O]
-    char unk_02D[0x3];              // 0x2D padding
+
+    tAddSplineData() {}
+    tAddSplineData(tResourceID _InstId, tResourceID _SplineId, int _Sequence, int _Orient, float _Speed,
+                   float _Heading, float _StartDistance, float _RandomDistance, int _Start, float _Force,
+                   float _ForceTime, const WScriptNullType& _null = WScriptNullType())
+        : InstId(_InstId), SplineId(_SplineId), Sequence(_Sequence), Orient(_Orient), Speed(_Speed),
+          Heading(_Heading), StartDistance(_StartDistance), RandomDistance(_RandomDistance), Start(_Start),
+          Force(_Force), ForceTime(_ForceTime), null(_null)
+    {
+    }
 };
 
 CHECK_OFFSET(tAddSplineData, InstId, 0x00);

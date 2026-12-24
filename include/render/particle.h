@@ -111,6 +111,28 @@ struct tParticleData {
     float SizeFinal;                // 0x0CC [O]; [U] setSize
     int NumFlipTextures;            // 0x0D0 [O]
     float FlipTextureRate;          // 0x0D4 [O]
+
+    tParticleData() {}
+    tParticleData(int _NumParticles, int _NumBlur, float _Duration, float _Damp, float _Size, float _Life,
+                  float _SizeR, float _LifeR, float _BlurStep, float _OffX, float _OffY, float _OffZ, float _R0X,
+                  float _R0Y, float _R0Z, float _R1X, float _R1Y, float _R1Z, float _VelX, float _VelY,
+                  float _VelZ, float _R0VX, float _R0VY, float _R0VZ, float _R1VX, float _R1VY, float _R1VZ,
+                  float _R2VX, float _R2VY, float _R2VZ, float _ForceX, float _ForceY, float _ForceZ,
+                  float _StartColA, float _StartColR, float _StartColG, float _StartColB, float _EndColA,
+                  float _EndColR, float _EndColG, float _EndColB, float _R0A, float _R0R, float _R0G, float _R0B,
+                  float _R1A, float _R1R, float _R1G, float _R1B, int _TextureId, int _BlendMode,
+                  float _SizeFinal, int _NumFlipTextures, float _FlipTextureRate)
+        : NumParticles(_NumParticles), NumBlur(_NumBlur), Duration(_Duration), Damp(_Damp), Size(_Size),
+          Life(_Life), SizeR(_SizeR), LifeR(_LifeR), BlurStep(_BlurStep), OffX(_OffX), OffY(_OffY), OffZ(_OffZ),
+          R0X(_R0X), R0Y(_R0Y), R0Z(_R0Z), R1X(_R1X), R1Y(_R1Y), R1Z(_R1Z), VelX(_VelX), VelY(_VelY),
+          VelZ(_VelZ), R0VX(_R0VX), R0VY(_R0VY), R0VZ(_R0VZ), R1VX(_R1VX), R1VY(_R1VY), R1VZ(_R1VZ), R2VX(_R2VX),
+          R2VY(_R2VY), R2VZ(_R2VZ), ForceX(_ForceX), ForceY(_ForceY), ForceZ(_ForceZ), StartColA(_StartColA),
+          StartColR(_StartColR), StartColG(_StartColG), StartColB(_StartColB), EndColA(_EndColA),
+          EndColR(_EndColR), EndColG(_EndColG), EndColB(_EndColB), R0A(_R0A), R0R(_R0R), R0G(_R0G), R0B(_R0B),
+          R1A(_R1A), R1R(_R1R), R1G(_R1G), R1B(_R1B), TextureId(_TextureId), BlendMode(_BlendMode),
+          SizeFinal(_SizeFinal), NumFlipTextures(_NumFlipTextures), FlipTextureRate(_FlipTextureRate)
+    {
+    }
 };
 
 CHECK_OFFSET(tParticleData, NumParticles, 0x000);

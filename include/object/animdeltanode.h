@@ -49,7 +49,7 @@ struct cBxReplayFrame;
 // -1, ToTime -1, Speed 30, StartTime -1) and copies them into the block the script arguments fill; [U]
 // cAnimDeltaNode_cAnimDeltaNode1 passes it to cAnimObjectNode_cAnimObjectNode1.
 struct tMakeAnimDeltaData {
-    unsigned int InstId;            // 0x00 [O] tResourceID; [R] -1 = the script's current instance
+    tResourceID InstId;             // 0x00 [O] tResourceID; [R] -1 = the script's current instance
     int Type;                       // 0x04 [O]
     int Dir;                        // 0x08 [O]
     float FromTime;                 // 0x0C [O]
@@ -60,7 +60,16 @@ struct tMakeAnimDeltaData {
     int RandomStart;                // 0x20 [O]
     int ForceVisible;               // 0x24 [O]
     WScriptNullType null;           // 0x28 [O]
-    char unk_029[0x3];              // 0x29 padding
+
+    tMakeAnimDeltaData() {}
+    tMakeAnimDeltaData(tResourceID _InstId, int _Type, int _Dir, float _FromTime, float _ToTime, float _Speed,
+                       float _SpeedRange, float _StartTime, int _RandomStart, int _ForceVisible,
+                       const WScriptNullType& _null = WScriptNullType())
+        : InstId(_InstId), Type(_Type), Dir(_Dir), FromTime(_FromTime), ToTime(_ToTime), Speed(_Speed),
+          SpeedRange(_SpeedRange), StartTime(_StartTime), RandomStart(_RandomStart), ForceVisible(_ForceVisible),
+          null(_null)
+    {
+    }
 };
 
 CHECK_OFFSET(tMakeAnimDeltaData, InstId, 0x00);

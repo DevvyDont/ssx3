@@ -47,7 +47,7 @@ struct tInstanceRecord;
 // BoostZ) into Boost (all zero: a default direction by Type). cBoostModifier's tAddBoostData (object/boostmodifier.h)
 // has the same layout.
 struct tMakeBoostData {
-    unsigned int InstId;            // 0x00 [O] tResourceID; [U] MakeBoostFunc's instance lookup (-1: the script's
+    tResourceID InstId;             // 0x00 [O] tResourceID; [U] MakeBoostFunc's instance lookup (-1: the script's
                                     //      current instance)
     int Type;                       // 0x04 [O]; [U] the ctor reads it as a short (lh) -> Type; [R] MakeBoostFunc's
                                     //      default 0 (sw)
@@ -58,7 +58,14 @@ struct tMakeBoostData {
     float BoostY;                   // 0x18 [O]; [U] ditto
     float BoostZ;                   // 0x1C [O]; [U] ditto
     WScriptNullType null;           // 0x20 [O]
-    char unk_021[0x3];              // 0x21 padding
+
+    tMakeBoostData() {}
+    tMakeBoostData(tResourceID _InstId, int _Type, float _BoostTime, float _Drag, float _MaxSpeed, float _BoostX,
+                   float _BoostY, float _BoostZ, const WScriptNullType& _null = WScriptNullType())
+        : InstId(_InstId), Type(_Type), BoostTime(_BoostTime), Drag(_Drag), MaxSpeed(_MaxSpeed), BoostX(_BoostX),
+          BoostY(_BoostY), BoostZ(_BoostZ), null(_null)
+    {
+    }
 };
 
 CHECK_OFFSET(tMakeBoostData, InstId, 0x00);

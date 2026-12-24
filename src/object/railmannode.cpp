@@ -175,32 +175,6 @@ struct sMpRoot_8780 {
 };
 extern "C" void nash_Nash_findkey(void* out, const void* box);
 
-static inline void* refToPtr_8780(unsigned int p)
-{
-    return (void*)(p << 2);
-}
-
-// The record in slot uid of a section table's type list: the tag keeps its address >> 2 (0 = not loaded).
-static inline void* lookup_8780(cWorldCacheTable* table, int type, unsigned int uid)
-{
-    unsigned int p = table->m_pCacheTable[type].m_pDataTag[uid].m_bfuiMemLoc;
-    if (p == 0) {
-        return 0;
-    }
-    return refToPtr_8780(p);
-}
-
-// The spline record @p rid names (cache type 8), or 0 when its section or record is not loaded.
-static inline tSplineRecord* splineRecord_8780(const tResourceID& rid, cWorld* world)
-{
-    unsigned int id = rid.m_uiRID;
-    cWorldCacheTable* table = world->m_pWorldCache->m_pSectionCacheTable[id & 0xFF];
-    if (table == 0) {
-        return 0;
-    }
-    return (tSplineRecord*)lookup_8780(table, 8, id >> 8);
-}
-
 static inline sMpRoot_8780* findRoot_8780(char* w, int x, int y, int z)
 {
     sMpRoot_8780* r = (sMpRoot_8780*)w;
@@ -237,7 +211,7 @@ static inline void remove_8780(char* vw, void* item, const tBoundBox* box)
 void cRailManNode::disableRail(int idx)
 {
     tResourceID ref = RailInfo[idx].RailRID;
-    tSplineRecord* spline = splineRecord_8780(ref, (cWorld*)cObjectInterface_getWorld());
+    tSplineRecord* spline = cObjectInterface_getWorld()->getSplineResource(ref);
     tSplineSegmentRecord* node = spline->m_HeaderSeg;
     for (int i = 0; i < spline->m_iNumSegments; i++) {
         tBoundBox box;
@@ -267,32 +241,6 @@ struct sMpRoot_8998 {
     void* node;
 };
 
-static inline void* refToPtr_8998(unsigned int p)
-{
-    return (void*)(p << 2);
-}
-
-// The record in slot uid of a section table's type list: the tag keeps its address >> 2 (0 = not loaded).
-static inline void* lookup_8998(cWorldCacheTable* table, int type, unsigned int uid)
-{
-    unsigned int p = table->m_pCacheTable[type].m_pDataTag[uid].m_bfuiMemLoc;
-    if (p == 0) {
-        return 0;
-    }
-    return refToPtr_8998(p);
-}
-
-// The spline record @p rid names (cache type 8), or 0 when its section or record is not loaded.
-static inline tSplineRecord* splineRecord_8998(const tResourceID& rid, cWorld* world)
-{
-    unsigned int id = rid.m_uiRID;
-    cWorldCacheTable* table = world->m_pWorldCache->m_pSectionCacheTable[id & 0xFF];
-    if (table == 0) {
-        return 0;
-    }
-    return (tSplineRecord*)lookup_8998(table, 8, id >> 8);
-}
-
 static inline sMpRoot_8998* findRoot_8998(char* w, int x, int y, int z)
 {
     sMpRoot_8998* r = (sMpRoot_8998*)w;
@@ -321,7 +269,7 @@ static inline void insert_8998(char* w, void* item, const tBoundBox* box)
 void cRailManNode::enableRail(int idx)
 {
     tResourceID ref = RailInfo[idx].RailRID;
-    tSplineRecord* spline = splineRecord_8998(ref, (cWorld*)cObjectInterface_getWorld());
+    tSplineRecord* spline = cObjectInterface_getWorld()->getSplineResource(ref);
     tSplineSegmentRecord* node = spline->m_HeaderSeg;
     for (int i = 0; i < spline->m_iNumSegments; i++) {
         tBoundBox box;

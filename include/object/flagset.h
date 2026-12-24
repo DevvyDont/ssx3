@@ -73,7 +73,7 @@ CHECK_SIZE(tFlagState, 0x058);
 // (wscript/wscriptfunc)
 // fills it, cFlagNode_cFlagNode reads it and tFlagState_tFlagState converts it.
 struct tMakeFlagData {
-    unsigned int InstId;            // 0x00 [O] tResourceID
+    tResourceID InstId;             // 0x00 [O] tResourceID
     int BaseSideHeld;               // 0x04 [O]
     int OppositeSideHeld;           // 0x08 [O]
     int PerpSideHeld;               // 0x0C [O]
@@ -100,7 +100,23 @@ struct tMakeFlagData {
     float VScroll;                  // 0x60 [O]
     int OverSaturate;               // 0x64 [O]
     WScriptNullType null;           // 0x68 [O]
-    char unk_069[0x3];              // 0x69 padding
+
+    tMakeFlagData() {}
+    tMakeFlagData(tResourceID _InstId, int _BaseSideHeld, int _OppositeSideHeld, int _PerpSideHeld,
+                  float _Speed1, float _Magnitude1, float _Frequency1, float _Speed2, float _Magnitude2,
+                  float _Frequency2, float _Speed3, float _Magnitude3, float _Frequency3, float _Speed4,
+                  float _Magnitude4, float _Frequency4, float _LowWindX, float _LowWindY, float _LowWindZ,
+                  float _HighWindX, float _HighWindY, float _HighWindZ, float _MinWindFactor, float _UScroll,
+                  float _VScroll, int _OverSaturate, const WScriptNullType& _null = WScriptNullType())
+        : InstId(_InstId), BaseSideHeld(_BaseSideHeld), OppositeSideHeld(_OppositeSideHeld),
+          PerpSideHeld(_PerpSideHeld), Speed1(_Speed1), Magnitude1(_Magnitude1), Frequency1(_Frequency1),
+          Speed2(_Speed2), Magnitude2(_Magnitude2), Frequency2(_Frequency2), Speed3(_Speed3),
+          Magnitude3(_Magnitude3), Frequency3(_Frequency3), Speed4(_Speed4), Magnitude4(_Magnitude4),
+          Frequency4(_Frequency4), LowWindX(_LowWindX), LowWindY(_LowWindY), LowWindZ(_LowWindZ),
+          HighWindX(_HighWindX), HighWindY(_HighWindY), HighWindZ(_HighWindZ), MinWindFactor(_MinWindFactor),
+          UScroll(_UScroll), VScroll(_VScroll), OverSaturate(_OverSaturate), null(_null)
+    {
+    }
 };
 
 CHECK_OFFSET(tMakeFlagData, InstId, 0x00);

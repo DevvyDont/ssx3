@@ -71,7 +71,14 @@ struct cWorld {
     static void operator delete(void* p) { operator_delete((int*)p); }
 
     static cWorld* getTheWorld() { return cWorld_m_pTheWorld; }
+    // The loaded record a resource id names, or 0 ([O] these names; the ids are taken by value).
     tInstanceRecord* getInstanceResource(tResourceID RID) { return m_pWorldCache->getInstance(RID); }
+    tMaterialRecord* getMaterialResource(tResourceID RID) { return m_pWorldCache->getMaterial(RID); }
+    tCollideModelRecord* getCollideModelResource(tResourceID RID) { return m_pWorldCache->getCollideModel(RID); }
+    tModelRecord* getModelResource(tResourceID RID) { return m_pWorldCache->getModel(RID); }
+    tParticleModelRecord* getParticleModelResource(tResourceID RID) { return m_pWorldCache->getParticleModel(RID); }
+    tPatchRecord* getPatchResource(tResourceID RID) { return m_pWorldCache->getPatch(RID); }
+    tSplineRecord* getSplineResource(tResourceID RID) { return m_pWorldCache->getSpline(RID); }
 };
 
 CHECK_OFFSET(cWorld, m_pWorldCache, 0x00);

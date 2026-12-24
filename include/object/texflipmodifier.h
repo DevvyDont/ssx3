@@ -21,14 +21,20 @@ struct tInstanceRecord;
 // (src/object/texflipmodifier.cpp) stores Type / Dir into the members of the same names, Speed / TimerHz as the rate,
 // and starts the flip at StartId (TexIndex).
 struct tAddTexFlipData {
-    unsigned int InstId;            // 0x00 [O] tResourceID; [U] AddTexFlipFunc's instance lookup (-1: the script's
+    tResourceID InstId;             // 0x00 [O] tResourceID; [U] AddTexFlipFunc's instance lookup (-1: the script's
                                     //      current instance)
     int Type;                       // 0x04 [O]; [U] -> Type
     int StartId;                    // 0x08 [O]; [U] -> TexIndex (below 0: a random start)
     int Dir;                        // 0x0C [O]; [U] -> Dir
     float Speed;                    // 0x10 [O]; [U] Speed / TimerHz -> Speed and BaseSpeed
     WScriptNullType null;           // 0x14 [O]
-    char unk_015[0x3];              // 0x15 padding
+
+    tAddTexFlipData() {}
+    tAddTexFlipData(tResourceID _InstId, int _Type, int _StartId, int _Dir, float _Speed,
+                    const WScriptNullType& _null = WScriptNullType())
+        : InstId(_InstId), Type(_Type), StartId(_StartId), Dir(_Dir), Speed(_Speed), null(_null)
+    {
+    }
 };
 
 CHECK_OFFSET(tAddTexFlipData, InstId, 0x00);

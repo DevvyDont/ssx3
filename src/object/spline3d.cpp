@@ -73,27 +73,6 @@ INCLUDE_ASM("object/spline3d", cSpline_init);
 struct cSpline;
 
 
-// A world-cache slot's record: the slot keeps its address >> 2.
-static inline tSplineRecord* refToSpline(unsigned int p)
-{
-    return (tSplineRecord*)(p << 2);
-}
-
-// The spline record that resource id @p id names (world cache type 8: a section's cache table keeps each record as
-// its address >> 2), or 0 when its section is not loaded or its slot is empty. EA's inline world-cache lookup.
-static inline tSplineRecord* splineRecord(const unsigned int& id)
-{
-    cWorldCacheTable* table = ((cWorld*)cObjectInterface_getWorld())->m_pWorldCache->m_pSectionCacheTable[id & 0xFF];
-    if (table != 0) {
-        unsigned int p = table->m_pCacheTable[8].m_pDataTag[id >> 8].m_bfuiMemLoc;
-        if (p != 0) {
-            return refToSpline(p);
-        }
-    }
-    return 0;
-}
-
-
 /**
  * Points a spline at a spline record and measures it.
  *
@@ -104,7 +83,7 @@ static inline tSplineRecord* splineRecord(const unsigned int& id)
 void cSpline::init(unsigned int id)
 {
     SplineId = id;
-    tSplineRecord* spline = splineRecord(SplineId);
+    tSplineRecord* spline = cObjectInterface_getWorld()->getSplineResource(SplineId);
     Seg = spline->m_HeaderSeg;
     SegIndex = 0;
     Length = calcLength();
@@ -165,7 +144,7 @@ INCLUDE_ASM("object/spline3d", cSpline_isVisible);
  */
 bool cSpline::isVisible()
 {
-    tSplineRecord* spline = splineRecord(SplineId);
+    tSplineRecord* spline = cObjectInterface_getWorld()->getSplineResource(SplineId);
     t4vect box[2];
     box[0].x = spline->m_fvMin.m[0];
     box[0].y = spline->m_fvMin.m[1];
@@ -363,44 +342,6 @@ void cSpline::writeToReplayFrame(cBxReplayFrame* obj)
 //100%
 INCLUDE_ASM("object/spline3d", cSpline_readFromReplayFrame);
 #ifdef SKIP_ASM
-struct sTrackNode5570 {
-    char pad_0x0[0x24];
-    tSplineSegmentRecord* node;      // 0x24
-};
-
-struct sTrackSet5570 {
-    char pad_0x0[0x44];
-    unsigned int* refs;     // 0x44, (node >> 2) << 8 | low byte
-};
-
-struct sTrackWorld5570 {
-    char pad_0x0[0x8];
-    sTrackSet5570** sets;   // 0x8
-};
-
-
-static inline sTrackNode5570* refToNode5570(unsigned int p)
-{
-    return (sTrackNode5570*)(p << 2);
-}
-
-struct sTrackRef5570 {
-    unsigned int id;
-
-    sTrackNode5570* get()
-    {
-        sTrackSet5570* set = (*(sTrackWorld5570**)cObjectInterface_getWorld())->sets[id & 0xFF];
-        if (set != 0) {
-            unsigned int p = WC_TAG_LOC(set->refs[id >> 8]);
-            if (p != 0) {
-                return refToNode5570(p);
-            }
-        }
-        return 0;
-    }
-};
-
-
 /**
  * Restores a spline follower from a replay frame: re-finds its current node by index and recomputes its
  * length.
@@ -410,7 +351,7 @@ struct sTrackRef5570 {
 void cSpline::readFromReplayFrame(cBxReplayFrame* stream)
 {
     stream->read((char*)this, 8);
-    Seg = (tSplineSegmentRecord*)(*(sTrackRef5570*)&SplineId).get()->node;
+    Seg = cObjectInterface_getWorld()->getSplineResource(SplineId)->m_HeaderSeg;
     for (int i = 0; i < SegIndex; i++) {
         Seg = Seg->m_NextSeg;
     }

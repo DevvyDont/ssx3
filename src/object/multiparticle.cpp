@@ -494,32 +494,6 @@ void cMultiParticle::remInst(unsigned int key)
 INCLUDE_ASM("object/multiparticle", cMultiParticle_render);
 #ifdef SKIP_ASM
 
-static inline void* refToPtr58260(unsigned int p)
-{
-    return (void*)(p << 2);
-}
-
-// The record in slot uid of a section table's type list: the tag keeps its address >> 2 (0 = not loaded).
-static inline void* lookup58260(cWorldCacheTable* table, int type, unsigned int uid)
-{
-    unsigned int p = table->m_pCacheTable[type].m_pDataTag[uid].m_bfuiMemLoc;
-    if (p == 0) {
-        return 0;
-    }
-    return refToPtr58260(p);
-}
-
-// The instance record @p rid names (cache type 3), or 0 when its section or record is not loaded.
-static inline tInstanceRecord* instanceRecord58260(const tResourceID& rid, cWorld* world)
-{
-    unsigned int id = rid.m_uiRID;
-    cWorldCacheTable* table = world->m_pWorldCache->m_pSectionCacheTable[id & 0xFF];
-    if (table == 0) {
-        return 0;
-    }
-    return (tInstanceRecord*)lookup58260(table, 3, id >> 8);
-}
-
 // The instance's position: the last row of its world transform (16-byte aligned in the record).
 static inline t4Vector instancePos58260(const tInstanceRecord* inst)
 {
@@ -537,7 +511,7 @@ static inline t4Vector instancePos58260(const tInstanceRecord* inst)
 void cMultiParticle::render()
 {
     for (int i = 0; i < NumInst; i++) {
-        tInstanceRecord* inst = instanceRecord58260(InstIds[i], (cWorld*)cObjectInterface_getWorld());
+        tInstanceRecord* inst = cObjectInterface_getWorld()->getInstanceResource(InstIds[i]);
         if (inst != 0) {
             tBoundBox bounds = BoundBox;
             bounds.MinPoint += instancePos58260(inst);

@@ -55,7 +55,7 @@ struct tFloatRailNode {
     t4Vector Vel;                   // 0x10 [O]
     t4Vector Pos;                   // 0x20 [O]; [U] getPosition, updateMats
     t4Vector OPos;                  // 0x30 [O]; [U] getPosition
-    unsigned int InstId;            // 0x40 [O] tResourceID; [R] the element ctor sets -1
+    tResourceID InstId;             // 0x40 [O] tResourceID; [R] the element ctor sets -1
     int Mesh;                       // 0x44 [O]; [U] getMesh returns Nodes[seg].Mesh
     char unk_048[0x8];              // 0x48 padding (16-byte aligned)
 };
@@ -74,16 +74,16 @@ CHECK_SIZE(tFloatRailNode, 0x50);
 // the members of the same names; the cFlexRailNode base ctor (src/object/flexbridgenode.cpp, view sFlexDef_347D90)
 // counts the ids that are not -1 and stores Flags as RailFlags.
 struct tMakeFloatRailData {
-    unsigned int InstId;            // 0x00 [O] tResourceID; [U] MakeFloatRailFunc's instance lookup (-1: the script's
+    tResourceID InstId;             // 0x00 [O] tResourceID; [U] MakeFloatRailFunc's instance lookup (-1: the script's
                                     //      current instance)
-    unsigned int InstId1;           // 0x04 [O] tResourceID; [U] the rail nodes' instance ids, read as an array of 8
-    unsigned int InstId2;           // 0x08 [O]
-    unsigned int InstId3;           // 0x0C [O]
-    unsigned int InstId4;           // 0x10 [O]
-    unsigned int InstId5;           // 0x14 [O]
-    unsigned int InstId6;           // 0x18 [O]
-    unsigned int InstId7;           // 0x1C [O]
-    unsigned int InstId8;           // 0x20 [O]
+    tResourceID InstId1;            // 0x04 [O] tResourceID; [U] the rail nodes' instance ids, read as an array of 8
+    tResourceID InstId2;            // 0x08 [O] tResourceID
+    tResourceID InstId3;            // 0x0C [O] tResourceID
+    tResourceID InstId4;            // 0x10 [O] tResourceID
+    tResourceID InstId5;            // 0x14 [O] tResourceID
+    tResourceID InstId6;            // 0x18 [O] tResourceID
+    tResourceID InstId7;            // 0x1C [O] tResourceID
+    tResourceID InstId8;            // 0x20 [O] tResourceID
     int Mesh1;                      // 0x24 [O]; [U] the nodes' mesh numbers, read as an array of 8
     int Mesh2;                      // 0x28 [O]
     int Mesh3;                      // 0x2C [O]
@@ -97,7 +97,19 @@ struct tMakeFloatRailData {
     float LDamp;                    // 0x4C [O]; [U] -> LDamp
     float ForceScale;               // 0x50 [O]; [U] -> ForceScale
     WScriptNullType null;           // 0x54 [O]
-    char unk_055[0x3];              // 0x55 padding
+
+    tMakeFloatRailData() {}
+    tMakeFloatRailData(tResourceID _InstId, tResourceID _InstId1, tResourceID _InstId2, tResourceID _InstId3,
+                       tResourceID _InstId4, tResourceID _InstId5, tResourceID _InstId6, tResourceID _InstId7,
+                       tResourceID _InstId8, int _Mesh1, int _Mesh2, int _Mesh3, int _Mesh4, int _Mesh5,
+                       int _Mesh6, int _Mesh7, int _Mesh8, int _Flags, float _LSpring, float _LDamp,
+                       float _ForceScale, const WScriptNullType& _null = WScriptNullType())
+        : InstId(_InstId), InstId1(_InstId1), InstId2(_InstId2), InstId3(_InstId3), InstId4(_InstId4),
+          InstId5(_InstId5), InstId6(_InstId6), InstId7(_InstId7), InstId8(_InstId8), Mesh1(_Mesh1),
+          Mesh2(_Mesh2), Mesh3(_Mesh3), Mesh4(_Mesh4), Mesh5(_Mesh5), Mesh6(_Mesh6), Mesh7(_Mesh7),
+          Mesh8(_Mesh8), Flags(_Flags), LSpring(_LSpring), LDamp(_LDamp), ForceScale(_ForceScale), null(_null)
+    {
+    }
 };
 
 CHECK_OFFSET(tMakeFloatRailData, InstId, 0x00);

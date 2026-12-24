@@ -244,7 +244,7 @@ INCLUDE_ASM("util/objectinterface", cObjectInterface_getWorld);
  *
  * @return cWorld_m_pTheWorld
  */
-extern "C" void* cObjectInterface_getWorld()
+extern "C" cWorld* cObjectInterface_getWorld()
 {
     return cWorld_m_pTheWorld;
 }

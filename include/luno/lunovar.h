@@ -19,6 +19,7 @@
 
 #include "layout.h"
 #include "bx/memory.h"
+#include "world/resourceid.h"
 
 // luno::eLunoVarType: what a cLunoVar holds ([O] On Tour's DWARF enum eLunoVarType, values below; [P] the preview's
 // asserts name eLunoVar_Int ... eLunoVar_Func). [U] retail: the world-script functions turn an int argument into a
@@ -58,6 +59,12 @@ public:
 
     // [O] the table a type-4 value holds (EA's castTable(): the handle is the Data word).
     cLunoTable& castTable() { return *(cLunoTable*)&Data; }
+
+    cLunoVar() {}                                                                                       // [O]
+    cLunoVar(int value) { Type = eLunoVar_Int; *(int*)castInt() = value; }                              // [O]
+    cLunoVar(float value) { Type = eLunoVar_Float; *(float*)castFloat() = value; }                      // [O]
+    cLunoVar(unsigned int value) { Type = eLunoVar_Index; *(unsigned int*)castIndex() = value; }        // [O]
+    cLunoVar(tResourceID value) { Type = eLunoVar_Int; *(unsigned int*)castInt() = value.m_uiRID; }     // [O]
 
     ~cLunoVar();                        // [O] g++'s own symbol _$_Q24luno8cLunoVar (luno/lunotable)
     static void operator delete(void* p) { operator_delete((int*)p); }

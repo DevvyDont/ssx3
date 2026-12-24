@@ -10,6 +10,7 @@
 #include "object/meshanimnode.h"
 #include "render/ps2graphicsman.h"
 #include "world/world.h"
+#include "util/objectinterface.h"
 #include "replay/bxreplayframe.h"
 #include "object/instancenode.h"
 #include "placementnew.h"
@@ -555,31 +556,11 @@ struct sImModel {
     float scale;          // 0x84
 };
 
-struct sImWorld3 {
-    char pad_0x0[0x8];
-    unsigned int** sets;  // 0x8
-};
-
-extern "C" sImWorld3** cObjectInterface_getWorld();
-
-static inline void* refToPtrIM(unsigned int p)
-{
-    return (void*)(p << 2);
-}
-
 struct sImRef {
     unsigned int id;
     void* get()
     {
-        unsigned int* set = (*cObjectInterface_getWorld())->sets[id & 0xFF];
-        if (set == 0) {
-            return 0;
-        }
-        unsigned int p = WC_TAG_LOC((*(unsigned int**)((char*)set + 0x1C))[id >> 8]);
-        if (p == 0) {
-            return 0;
-        }
-        return refToPtrIM(p);
+        return cObjectInterface_getWorld()->getInstanceResource(id);
     }
 };
 
@@ -831,25 +812,6 @@ cMeshAnimNode::cMeshAnimNode(int bucket, tInstanceRecord* record, tMakeMeshAnimD
 }
 #endif /* RETAIL_VTABLES */
 #endif
-#if !RETAIL_VTABLES
-/**
- * Host build: retail's constructor under its C name, for the C callers (MakeMeshAnimFunc, checkActiveNode).
- *
- * @param self  memory for the node
- * @param bucket  update bucket
- * @param record  instance record to break apart
- * @param data  mesh-anim make-data
- * @param hit  collision that caused it, or 0
- * @param old  node the instance had before, or 0
- * @return the node (@p self)
- */
-extern "C" cMeshAnimNode* cMeshAnimNode_cMeshAnimNode1(cMeshAnimNode* self, int bucket, tInstanceRecord* record,
-                                                       tMakeMeshAnimData* data, tCollideInfo* hit,
-                                                       cInstanceNode* old)
-{
-    return new (self) cMeshAnimNode(bucket, record, data, hit, old);
-}
-#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("object/meshanimnode", cMeshAnimNode_cMeshAnimNode);

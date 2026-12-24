@@ -439,30 +439,6 @@ void* cPS2ChunkResolve::unresolve(unsigned int msg, unsigned int resourceId, cha
 //100%
 INCLUDE_ASM("world/ps2chunkresolve", cPS2ChunkResolve_resolveModel);
 #ifdef SKIP_ASM
-struct cPS2ChunkResolve_resolveModel_sTab {
-    int f0;
-    unsigned int* entries;
-};
-struct cPS2ChunkResolve_resolveModel_sLib {
-    int f0;
-    int f4;
-    cPS2ChunkResolve_resolveModel_sTab** tables;
-};
-
-
-static inline unsigned int cPS2ChunkResolve_resolveModel_lookup(cPS2ChunkResolve* self, unsigned int id)
-{
-    cPS2ChunkResolve_resolveModel_sTab* t = (*((cPS2ChunkResolve_resolveModel_sLib**)self->mp_World))->tables[id & 0xFF];
-    unsigned int r;
-    unsigned int v;
-    if (t == 0 || (v = WC_TAG_LOC(t->entries[id >> 8])) == 0) {
-        r = 0;
-    } else {
-        r = v << 2;
-    }
-    return r;
-}
-
 /**
  * Fixes up a streamed model record on the PS2.
  *
@@ -482,7 +458,7 @@ int cPS2ChunkResolve::resolveModel(tModelRecord* pModel)
     tMaterialBlockRecord* block = pModel->m_MaterialBlock;
     tMaterialRecord** entry = block->GetMaterialRecordList();
     for (; i < block->m_iNumMaterials; i++, entry++) {
-        *entry = (tMaterialRecord*)cPS2ChunkResolve_resolveModel_lookup(this, (unsigned int)*entry);
+        *entry = mp_World->getMaterialResource((unsigned int)*entry);
     }
     resolveModelHeirarchy(pModel);
     this->resolveModelDma(pModel);
@@ -677,33 +653,7 @@ int cPS2ChunkResolve::patchSubMeshChain(char* obj, char* ctx, int index)
 //100%
 INCLUDE_ASM("world/ps2chunkresolve", cPS2ChunkResolve_resolveInstance);
 #ifdef SKIP_ASM
-struct cPS2ChunkResolve_resolveInstance_sRes {
-    int f0;
-    int f4;
-    int f8;
-    int fC;
-};
-struct cPS2ChunkResolve_resolveInstance_sTab {
-    int pad[5];
-    unsigned int* entries;
-};
-struct cPS2ChunkResolve_resolveInstance_sLib {
-    int f0;
-    int f4;
-    cPS2ChunkResolve_resolveInstance_sTab** tables;
-};
-
 extern "C" int cPS2ChunkResolve_resolveInstanceDma(cPS2ChunkResolve* self, tInstanceRecord* a1);
-
-static inline cPS2ChunkResolve_resolveInstance_sRes* cPS2ChunkResolve_resolveInstance_lookup(cPS2ChunkResolve* self, unsigned int id)
-{
-    cPS2ChunkResolve_resolveInstance_sTab* t = (*((cPS2ChunkResolve_resolveInstance_sLib**)self->mp_World))->tables[id & 0xFF];
-    unsigned int v;
-    if (t == 0 || (v = WC_TAG_LOC(t->entries[id >> 8])) == 0) {
-        return 0;
-    }
-    return (cPS2ChunkResolve_resolveInstance_sRes*)(v << 2);
-}
 
 /**
  * Fixes up a streamed instance record on the PS2.
@@ -718,10 +668,9 @@ static inline cPS2ChunkResolve_resolveInstance_sRes* cPS2ChunkResolve_resolveIns
 // PORT: stores pointers in int fields; not 64-bit safe.
 int cPS2ChunkResolve::resolveInstance(tInstanceRecord* pInstance)
 {
-    cPS2ChunkResolve_resolveInstance_sRes* resolved = cPS2ChunkResolve_resolveInstance_lookup(this,
-            (unsigned int)pInstance->m_Model);
-    pInstance->m_Model = (tModelRecord*)resolved;
-    pInstance->m_MaterialBlock = (tMaterialBlockRecord*)resolved->fC;
+    tModelRecord* model = mp_World->getModelResource((unsigned int)pInstance->m_Model);
+    pInstance->m_Model = model;
+    pInstance->m_MaterialBlock = model->m_MaterialBlock;
     pInstance->m_pInstanceAudio = 0;
     pInstance->m_pCollideRecord = (tCollideRecord*)(m_pDummyCollideRecord);
     int x = m_pDummyCollideRecord->InitFlags & 0xFFFF0000;

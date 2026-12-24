@@ -661,37 +661,6 @@ INCLUDE_ASM("ai/riderhandler", cRiderHandler_readFromReplayFrame);
 #include "world/worldcache.h"
 
 
-static inline tPatchRecord* idxToPatch(unsigned int i)
-{
-    return (tPatchRecord*)(i << 2);
-}
-
-// A cache tag's record: the tag keeps its address >> 2 (0 = not loaded).
-static inline tPatchRecord* tagToPatch(unsigned int memLoc)
-{
-    if (memLoc == 0) {
-        return 0;
-    }
-    return idxToPatch(memLoc);
-}
-
-// A saved resource id: EA's local starts as tResourceID::Invalid() (retail stores -1 before reading it).
-struct tSavedResourceID : public tResourceID {
-    tSavedResourceID() : tResourceID(0xFFFFFFFF) {}
-};
-
-// The patch record that resource id @p id names, or 0 when its section is not loaded or its slot is empty: a section's
-// cache table keeps each patch (type 1) as its address >> 2 (EA's inline world-cache lookup).
-static inline tPatchRecord* getPatchRecord(tResourceID& id)
-{
-    cWorldCacheTable* table = cWorld_m_pTheWorld->m_pWorldCache->m_pSectionCacheTable[id.m_uiRID & 0xFF];
-    if (table == 0) {
-        return 0;
-    }
-    return tagToPatch(table->m_pCacheTable[1].m_pDataTag[id.m_uiRID >> 8].m_bfuiMemLoc);
-}
-
-
 /**
  * Restores the rider from one replay frame, reading back what cRiderHandler_writeToReplayFrame() wrote.
  *
@@ -711,17 +680,17 @@ void cRiderHandler::readFromReplayFrame(cReplayFramePtr* data)
     this->cGroundMotion::mAirPredictor->readFromReplayFrame(data);
     this->cGroundMotion::mMetrix->readFromReplayFrame(data);
     int ids[2];
-    tSavedResourceID lineId;
+    tResourceID lineId;
     st->read((char*)&lineId, 4);
     st->read((char*)this->cGroundMotion::mLineHint, 0x10);
-    if (~lineId.m_uiRID != 0) {
-        this->cGroundMotion::mLineHint->mPatch = getPatchRecord(lineId);
+    if (lineId != tResourceID::Invalid()) {
+        this->cGroundMotion::mLineHint->mPatch = cWorld_m_pTheWorld->getPatchResource(lineId);
     }
-    tSavedResourceID wallId;
+    tResourceID wallId;
     st->read((char*)&wallId, 4);
     st->read((char*)this->cGroundMotion::mWallHint, 0x10);
-    if (~wallId.m_uiRID != 0) {
-        this->cGroundMotion::mWallHint->mPatch = getPatchRecord(wallId);
+    if (wallId != tResourceID::Invalid()) {
+        this->cGroundMotion::mWallHint->mPatch = cWorld_m_pTheWorld->getPatchResource(wallId);
     }
     st->read((char*)&MotionState, 4);
     st->read((char*)&ControlState, 4);

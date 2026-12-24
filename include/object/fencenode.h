@@ -37,7 +37,7 @@ struct cGridMesh;
 // sdl/sdr)
 // and then sets InstId to -1.
 struct tMakeFenceData {
-    unsigned int InstId;            // 0x0 [O] tResourceID; [R] ctors store 0xFFFFFFFF after the copy
+    tResourceID InstId;             // 0x0 [O] tResourceID; [R] ctors store 0xFFFFFFFF after the copy
     // A Type whose bottom row swings with the top (name ours): [U] cFenceNode::updateGrid moves both rows for it and
     // keeps the bottom row at rest for any other Type.
     enum { kFenceType_SwingBottom = 1 };
@@ -45,7 +45,13 @@ struct tMakeFenceData {
                                     //     (lw 0x20)
     float Flexibility;              // 0x8 [O]; [U] updateGrid scales the sway by it (lwc1 0x24)
     WScriptNullType null;           // 0xC [O]
-    char unk_D[0x3];                // 0xD padding
+
+    tMakeFenceData() {}
+    tMakeFenceData(tResourceID _InstId, int _Type, float _Flexibility,
+                   const WScriptNullType& _null = WScriptNullType())
+        : InstId(_InstId), Type(_Type), Flexibility(_Flexibility), null(_null)
+    {
+    }
 };
 
 CHECK_OFFSET(tMakeFenceData, InstId, 0x0);

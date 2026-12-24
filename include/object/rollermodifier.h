@@ -84,13 +84,19 @@ CHECK_SIZE(bxSphereTree, 0x140);
 // (src/object/rollermodifier.cpp)
 // stores Mass and Elast into mMass / mElast.
 struct tAddRollerData {
-    unsigned int InstId;            // 0x00 [O] tResourceID; [U] AddRollerFunc's instance lookup (-1: the script's
+    tResourceID InstId;             // 0x00 [O] tResourceID; [U] AddRollerFunc's instance lookup (-1: the script's
                                     //      current instance)
     float Mass;                     // 0x04 [O]; [U] -> mMass
     float Elast;                    // 0x08 [O]; [U] -> mElast
     float Friction;                 // 0x0C [O]; [R] AddRollerFunc's default 10 (no ctor read)
     WScriptNullType null;           // 0x10 [O]
-    char unk_011[0x3];              // 0x11 padding
+
+    tAddRollerData() {}
+    tAddRollerData(tResourceID _InstId, float _Mass, float _Elast, float _Friction,
+                   const WScriptNullType& _null = WScriptNullType())
+        : InstId(_InstId), Mass(_Mass), Elast(_Elast), Friction(_Friction), null(_null)
+    {
+    }
 };
 
 CHECK_OFFSET(tAddRollerData, InstId, 0x00);

@@ -18,6 +18,7 @@
 #include "bx/mathconst.h"
 #include "bx/memnew.h"
 #include "bx/memory.h"
+#include "world/world.h"
 #include "util/objectinterface.h"
 #include "visualfx/visualeffectsman.h"
 #include "object/splinemodifier.h"
@@ -180,28 +181,6 @@ struct sMbWorld3CF0 {
 };
 
 
-static inline void* refToPtr3CF0(unsigned int p)
-{
-    return (void*)(p << 2);
-}
-
-struct sMbModelRef3CF0 {
-    unsigned int id;
-
-    void* get(sMbWorld3CF0* w)
-    {
-        sMbModelSet3CF0* set = w->sets[id & 0xFF];
-        if (set == 0) {
-            return 0;
-        }
-        unsigned int p = WC_TAG_LOC(set->refs[id >> 8]);
-        if (p == 0) {
-            return 0;
-        }
-        return refToPtr3CF0(p);
-    }
-};
-
 /**
  * Points the sky box at a world section's sky instance.
  *
@@ -217,11 +196,9 @@ void cSkyBox::setSection(int id)
         reset();
         return;
     }
-    sMbWorld3CF0* w = *(sMbWorld3CF0**)cObjectInterface_getWorld();
-    if (w->table->entries[id].count > 0) {
-        sMbModelRef3CF0 ref;
-        ref.id = id & 0xFF;
-        m_pInstanceSky = (tInstanceRecord*)ref.get(w);
+    cWorld* world = cObjectInterface_getWorld();
+    if (((sMbWorld3CF0*)world->m_pWorldCache)->table->entries[id].count > 0) {
+        m_pInstanceSky = world->getInstanceResource(tResourceID(id & 0xFF));
     }
 }
 #endif

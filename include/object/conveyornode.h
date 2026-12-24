@@ -43,7 +43,7 @@ struct tInstanceRecord;
 // cConveyorNode(cBucketList*, tInstanceRecord*, const tMakeConveyorData*); [U] cConveyorNode_cConveyorNode (view
 // sDesc_3010) stores Vel, builds the UV scroll from (UScroll, VScroll) and copies Rotate0..7 (read as an array of 8).
 struct tMakeConveyorData {
-    unsigned int InstId;            // 0x00 [O] tResourceID; [U] MakeConveyorFunc's instance lookup (-1: the script's
+    tResourceID InstId;             // 0x00 [O] tResourceID; [U] MakeConveyorFunc's instance lookup (-1: the script's
                                     //      current instance)
     float Vel;                      // 0x04 [O]; [U] -> the node's speed (+0x1C)
     float UScroll;                  // 0x08 [O]; [U] the UV scroll's u
@@ -57,7 +57,16 @@ struct tMakeConveyorData {
     int Rotate6;                    // 0x28 [O]
     int Rotate7;                    // 0x2C [O]
     WScriptNullType null;           // 0x30 [O]
-    char unk_031[0x3];              // 0x31 padding
+
+    tMakeConveyorData() {}
+    tMakeConveyorData(tResourceID _InstId, float _Vel, float _UScroll, float _VScroll, int _Rotate0,
+                      int _Rotate1, int _Rotate2, int _Rotate3, int _Rotate4, int _Rotate5, int _Rotate6,
+                      int _Rotate7, const WScriptNullType& _null = WScriptNullType())
+        : InstId(_InstId), Vel(_Vel), UScroll(_UScroll), VScroll(_VScroll), Rotate0(_Rotate0), Rotate1(_Rotate1),
+          Rotate2(_Rotate2), Rotate3(_Rotate3), Rotate4(_Rotate4), Rotate5(_Rotate5), Rotate6(_Rotate6),
+          Rotate7(_Rotate7), null(_null)
+    {
+    }
 };
 
 CHECK_OFFSET(tMakeConveyorData, InstId, 0x00);

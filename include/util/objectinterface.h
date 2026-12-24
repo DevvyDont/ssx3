@@ -14,8 +14,11 @@
 // EA's source: d:/ssx/code/source/util/objectinterface.cpp (preview assert path). Retail code: the decomp's units
 // util/objectinterface.cpp (0x002D19B8 .. 0x002D1CDC, 20 functions) and util/objectinterface.cpp (0x002D1CE0 ..
 // 0x002D20F4, 4).
-// The functions are not declared here: the 24 units that call them declare them with conflicting types (getWorld as
-// void* / char** / sMPWorld**, getNash as void* / char*, runFrameUpdateScript taking int or a list, ...).
+
+struct cWorld;
+
+// Some are not declared here: the units that call them declare them with conflicting types (getNash as void* / char*,
+// runFrameUpdateScript taking int or a list, ...).
 
 // tCommDataBlock: a sized byte blob that the replay / comm serialisers write and read back (views group D: sStr_2478 in
 // util/commdata, Data_2868 in seg/seg_1D3510). [O] On Tour struct tCommDataBlock {unsigned int Size; char* Data;}
@@ -64,7 +67,7 @@ extern "C" void cObjectInterface_runCollideScript(int collideInfo, int intersect
 extern "C" void* cObjectInterface_getCurrentCameraNum();
 extern "C" void* cObjectInterface_getFlagManager();
 extern "C" void* cObjectInterface_getNash();
-extern "C" void* cObjectInterface_getWorld();
+extern "C" cWorld* cObjectInterface_getWorld();
 extern "C" void* cSSXStatsMan_construct();
 extern "C" void* cSSXStatsMan_cSSXStatsMan(void* statsMan);
 void cObjectInterface_getAvaSplineTransform(tInstanceRecord* record,

@@ -35,11 +35,16 @@ struct tAddHaloData;
 // addDebounce / addRail (src/object/movenode.cpp) and cRailModifier_cRailModifier (src/object/railmodifier.cpp)
 // read the members below.
 struct tAddFadeData {
-    unsigned int InstId;            // 0x00 [O] tResourceID; [U] AddFadeFunc's instance lookup (-1: the script's
+    tResourceID InstId;             // 0x00 [O] tResourceID; [U] AddFadeFunc's instance lookup (-1: the script's
                                     //      current instance)
     float Fade;                     // 0x4 [O]; [U] cMoveNode_addFade's fade value
     WScriptNullType null;           // 0x8 [O]
-    char unk_009[0x3];              // 0x9 padding
+
+    tAddFadeData() {}
+    tAddFadeData(tResourceID _InstId, float _Fade, const WScriptNullType& _null = WScriptNullType())
+        : InstId(_InstId), Fade(_Fade), null(_null)
+    {
+    }
 };
 
 CHECK_OFFSET(tAddFadeData, InstId, 0x0);
@@ -48,12 +53,17 @@ CHECK_OFFSET(tAddFadeData, null, 0x8);
 CHECK_SIZE(tAddFadeData, 0xC);
 
 struct tAddDebounceData {
-    unsigned int InstId;            // 0x00 [O] tResourceID; [U] AddDebounceFunc's instance lookup (-1: the script's
+    tResourceID InstId;             // 0x00 [O] tResourceID; [U] AddDebounceFunc's instance lookup (-1: the script's
                                     //      current instance)
     float Time;                     // 0x4 [O]; [U] cMoveNode_addDebounce passes it to the node's debounce setter
                                     //      (virtual slot 41)
     WScriptNullType null;           // 0x8 [O]
-    char unk_009[0x3];              // 0x9 padding
+
+    tAddDebounceData() {}
+    tAddDebounceData(tResourceID _InstId, float _Time, const WScriptNullType& _null = WScriptNullType())
+        : InstId(_InstId), Time(_Time), null(_null)
+    {
+    }
 };
 
 CHECK_OFFSET(tAddDebounceData, InstId, 0x0);
@@ -62,13 +72,19 @@ CHECK_OFFSET(tAddDebounceData, null, 0x8);
 CHECK_SIZE(tAddDebounceData, 0xC);
 
 struct tAddRailData {
-    unsigned int InstId;            // 0x00 [O] tResourceID; [U] AddRailFunc's instance lookup (-1: the script's
+    tResourceID InstId;             // 0x00 [O] tResourceID; [U] AddRailFunc's instance lookup (-1: the script's
                                     //      current instance)
-    unsigned int SplineId;          // 0x4 [O] tResourceID; [U] addRail: tModifierBlock_findRail(block, SplineId);
+    tResourceID SplineId;           // 0x4 [O] tResourceID; [U] addRail: tModifierBlock_findRail(block, SplineId);
                                     //      cRailModifier_cRailModifier stores it as SplineId
     int Mesh;                       // 0x8 [O]; [U] cRailModifier_cRailModifier stores it as Mesh
     WScriptNullType null;           // 0xC [O]
-    char unk_00D[0x3];              // 0xD padding
+
+    tAddRailData() {}
+    tAddRailData(tResourceID _InstId, tResourceID _SplineId, int _Mesh,
+                 const WScriptNullType& _null = WScriptNullType())
+        : InstId(_InstId), SplineId(_SplineId), Mesh(_Mesh), null(_null)
+    {
+    }
 };
 
 CHECK_OFFSET(tAddRailData, InstId, 0x0);

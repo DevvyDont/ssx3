@@ -50,7 +50,7 @@ struct tMeshVelocity;
 // the node members of the same
 // names (MaxSpeed into MaxAnimSpeed).
 struct tMakeAnimTeeterData {
-    unsigned int InstId;            // 0x00 [O] tResourceID; [U] MakeAnimTeeterFunc's instance lookup (-1: the script's
+    tResourceID InstId;             // 0x00 [O] tResourceID; [U] MakeAnimTeeterFunc's instance lookup (-1: the script's
                                     //      current instance)
     float TorqueScale;              // 0x04 [O]; [U] -> TorqueScale (x 1e-6)
     float BounceFactor;             // 0x08 [O]; [U] -> BounceFactor
@@ -62,7 +62,16 @@ struct tMakeAnimTeeterData {
     float FromTime;                 // 0x20 [O]; [U] FromTime's rate setup
     float ToTime;                   // 0x24 [O]; [U] ToTime's rate setup
     WScriptNullType null;           // 0x28 [O]
-    char unk_029[0x3];              // 0x29 padding
+
+    tMakeAnimTeeterData() {}
+    tMakeAnimTeeterData(tResourceID _InstId, float _TorqueScale, float _BounceFactor, float _MaxSpeed,
+                        float _Spring, float _PivotTime, float _Damp, int _AnimSign, float _FromTime,
+                        float _ToTime, const WScriptNullType& _null = WScriptNullType())
+        : InstId(_InstId), TorqueScale(_TorqueScale), BounceFactor(_BounceFactor), MaxSpeed(_MaxSpeed),
+          Spring(_Spring), PivotTime(_PivotTime), Damp(_Damp), AnimSign(_AnimSign), FromTime(_FromTime),
+          ToTime(_ToTime), null(_null)
+    {
+    }
 };
 
 CHECK_OFFSET(tMakeAnimTeeterData, InstId, 0x00);

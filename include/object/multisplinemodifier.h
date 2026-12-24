@@ -52,9 +52,9 @@ CHECK_SIZE(tMultiNode, 0x60);
 // cMultiSplineModifier(const tAddMultiSplineData& sdata, tInstanceRecord* inst); [U]
 // cMultiSplineModifier_cMultiSplineModifier (src/object/splinemodifier.cpp) reads every member from SplineId to NumModels at these offsets and widths.
 struct tAddMultiSplineData {
-    unsigned int InstId;            // 0x00 [O] tResourceID; [U] AddMultiSplineFunc's instance lookup (-1: the script's
+    tResourceID InstId;             // 0x00 [O] tResourceID; [U] AddMultiSplineFunc's instance lookup (-1: the script's
                                     //      current instance)
-    unsigned int SplineId;          // 0x04 [O] tResourceID; [U] cSpline_init(&Spline, SplineId)
+    tResourceID SplineId;           // 0x04 [O] tResourceID; [U] cSpline_init(&Spline, SplineId)
     int Orient;                     // 0x08 [O]; [U] -> OrientType
     float Speed;                    // 0x0C [O]; [U] cMultiSplineModifier_setSpeed; its sign picks the direction
     float Heading;                  // 0x10 [O]; [U] degrees -> HeadTweak (radians)
@@ -66,7 +66,16 @@ struct tAddMultiSplineData {
     int DrawSpline;                 // 0x28 [O]; [U] DrawPath = DrawSpline != 0
     int NumModels;                  // 0x2C [O]; [U] -> NumModels
     WScriptNullType null;           // 0x30 [O]
-    char unk_031[0x3];              // 0x31 padding
+
+    tAddMultiSplineData() {}
+    tAddMultiSplineData(tResourceID _InstId, tResourceID _SplineId, int _Orient, float _Speed, float _Heading,
+                        float _StartDistance, float _ColourA, float _ColourR, float _ColourG, float _ColourB,
+                        int _DrawSpline, int _NumModels, const WScriptNullType& _null = WScriptNullType())
+        : InstId(_InstId), SplineId(_SplineId), Orient(_Orient), Speed(_Speed), Heading(_Heading),
+          StartDistance(_StartDistance), ColourA(_ColourA), ColourR(_ColourR), ColourG(_ColourG),
+          ColourB(_ColourB), DrawSpline(_DrawSpline), NumModels(_NumModels), null(_null)
+    {
+    }
 };
 
 CHECK_OFFSET(tAddMultiSplineData, InstId, 0x00);

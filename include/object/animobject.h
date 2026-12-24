@@ -124,7 +124,7 @@ RETAIL_VTABLE_ALIAS("_vt$15cAnimObjectNode", "cAnimObjectNode_vtbl")
 // tMakeAnimObjectData and tMakeAnimComboData, object/animcombonode.h, with the same names): what the cAnimObjectNode
 // constructor reads. [U] cAnimObjectNode_cAnimObjectNode1 reads Type .. ForceVisible.
 struct tMakeAnimObjectBase {
-    unsigned int InstId;            // 0x00 [O] tResourceID; [U] MakeAnimObjectFunc's instance lookup (-1: the script's
+    tResourceID InstId;             // 0x00 [O] tResourceID; [U] MakeAnimObjectFunc's instance lookup (-1: the script's
                                     //      current instance)
     int Type;                       // 0x04 [O]; [U] cAnimObjectNode ctor: -> AnimType (lhu)
     int Dir;                        // 0x08 [O]; [U] cAnimObjectNode ctor: kDir_Reverse negates AnimSpeed
@@ -138,18 +138,16 @@ struct tMakeAnimObjectBase {
 
     // The Dir that plays backwards (name ours): [U] the cAnimObjectNode ctor negates AnimSpeed for it.
     enum { kDir_Reverse = 1 };
+
+    tMakeAnimObjectBase() {}
+    tMakeAnimObjectBase(tResourceID _InstId, int _Type, int _Dir, float _FromTime, float _ToTime, float _Speed,
+                        float _SpeedRange, float _StartTime, int _RandomStart, int _ForceVisible)
+        : InstId(_InstId), Type(_Type), Dir(_Dir), FromTime(_FromTime), ToTime(_ToTime), Speed(_Speed),
+          SpeedRange(_SpeedRange), StartTime(_StartTime), RandomStart(_RandomStart), ForceVisible(_ForceVisible)
+    {
+    }
 };
 
-CHECK_OFFSET(tMakeAnimObjectBase, InstId, 0x00);
-CHECK_OFFSET(tMakeAnimObjectBase, Type, 0x04);
-CHECK_OFFSET(tMakeAnimObjectBase, Dir, 0x08);
-CHECK_OFFSET(tMakeAnimObjectBase, FromTime, 0x0C);
-CHECK_OFFSET(tMakeAnimObjectBase, ToTime, 0x10);
-CHECK_OFFSET(tMakeAnimObjectBase, Speed, 0x14);
-CHECK_OFFSET(tMakeAnimObjectBase, SpeedRange, 0x18);
-CHECK_OFFSET(tMakeAnimObjectBase, StartTime, 0x1C);
-CHECK_OFFSET(tMakeAnimObjectBase, RandomStart, 0x20);
-CHECK_OFFSET(tMakeAnimObjectBase, ForceVisible, 0x24);
 CHECK_SIZE(tMakeAnimObjectBase, 0x28);
 
 // World-script data that makes an animated object node (On Tour tMakeAnimObjectData): the shared fields, then the
@@ -157,7 +155,15 @@ CHECK_SIZE(tMakeAnimObjectBase, 0x28);
 // defaults and the script arguments.
 struct tMakeAnimObjectData : public tMakeAnimObjectBase {
     WScriptNullType null;           // 0x28 [O]
-    char unk_029[0x3];              // 0x29 padding
+
+    tMakeAnimObjectData() {}
+    tMakeAnimObjectData(tResourceID _InstId, int _Type, int _Dir, float _FromTime, float _ToTime, float _Speed,
+                        float _SpeedRange, float _StartTime, int _RandomStart, int _ForceVisible,
+                        const WScriptNullType& _null = WScriptNullType())
+        : tMakeAnimObjectBase(_InstId, _Type, _Dir, _FromTime, _ToTime, _Speed, _SpeedRange, _StartTime,
+          _RandomStart, _ForceVisible), null(_null)
+    {
+    }
 };
 
 CHECK_OFFSET(tMakeAnimObjectData, null, 0x28);

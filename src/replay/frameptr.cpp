@@ -325,41 +325,6 @@ int cReplayFramePtr::loadBlock(char** pp, tFramePtrSave* src)
 //100%
 INCLUDE_ASM("replay/frameptr", cReplayFramePtr_readReplayInstance);
 #ifdef SKIP_ASM
-struct sRefSet_EB48 {
-    char pad_0x0[0x1C];
-    unsigned int* refs;     // 0x1C
-};
-
-struct sRefWorld_EB48 {
-    char pad_0x0[0x8];
-    sRefSet_EB48** sets;    // 0x8
-};
-
-
-
-static inline void* refToPtr_EB48(unsigned int p)
-{
-    return (void*)(p << 2);
-}
-
-static inline void* lookup_EB48(unsigned int id)
-{
-    sRefSet_EB48* set = ((sRefWorld_EB48*)cWorld_m_pTheWorld->m_pWorldCache)->sets[id & 0xFF];
-    if (set == 0) {
-        return 0;
-    }
-    unsigned int p = WC_TAG_LOC(set->refs[id >> 8]);
-    if (p == 0) {
-        return 0;
-    }
-    return refToPtr_EB48(p);
-}
-
-struct sRefH_EB48 {
-    unsigned int id;
-    sRefH_EB48() : id(0xFFFFFFFF) {}
-};
-
 /**
  * Reads a 4-byte instance id from the frame and returns the instance record it names, or 0.
  *
@@ -374,13 +339,12 @@ struct sRefH_EB48 {
 extern "C" void* cReplayFramePtr_readReplayInstance(cBxReplayFrame* stream)
 {
     void* instRecord = 0;
-    sRefH_EB48 savedId;
+    tResourceID savedId;
     stream->read((char*)&savedId, 4);
-    if (~savedId.id != 0) {
-        instRecord = SSXApp->Game->InstanceMan->getInstanceRecord(savedId.id);
+    if (savedId != tResourceID::Invalid()) {
+        instRecord = SSXApp->Game->InstanceMan->getInstanceRecord(savedId.m_uiRID);
         if (instRecord == 0) {
-            void* cachedRecord = lookup_EB48(savedId.id);
-            instRecord = cachedRecord;
+            instRecord = cWorld_m_pTheWorld->getInstanceResource(savedId);
         }
     }
     return instRecord;
@@ -390,16 +354,6 @@ extern "C" void* cReplayFramePtr_readReplayInstance(cBxReplayFrame* stream)
 //100%
 INCLUDE_ASM("replay/frameptr", cReplayFramePtr_readReplayInstance1);
 #ifdef SKIP_ASM
-struct sRefSet_EC08 {
-    char pad_0x0[0x1C];
-    unsigned int* refs;     // 0x1C
-};
-
-struct sRefWorld_EC08 {
-    char pad_0x0[0x8];
-    sRefSet_EC08** sets;    // 0x8
-};
-
 // asm-label view: cReplayFramePtr_readReplayInstance declares cWorld_m_pTheWorld with its own struct type in this unit
 
 struct sRec_EC08 {
@@ -413,24 +367,6 @@ struct sNode_EC08 {
     unsigned int flags;     // 0x8
     void* owner;            // 0xC
 };
-
-static inline void* refToPtr_EC08(unsigned int p)
-{
-    return (void*)(p << 2);
-}
-
-static inline void* lookup_EC08(unsigned int id)
-{
-    sRefSet_EC08* set = ((sRefWorld_EC08*)cWorld_m_pTheWorld->m_pWorldCache)->sets[id & 0xFF];
-    if (set == 0) {
-        return 0;
-    }
-    unsigned int p = WC_TAG_LOC(set->refs[id >> 8]);
-    if (p == 0) {
-        return 0;
-    }
-    return refToPtr_EC08(p);
-}
 
 /**
  * Reads an 8-byte instance reference (id, type) from the frame, binds the record it names to @p owner and returns it.
@@ -450,8 +386,7 @@ extern "C" void* cReplayFramePtr_readReplayInstance1(cBxReplayFrame* stream, voi
     sRec_EC08 rec;
     stream->read((char*)&rec, 8);
     if (~rec.id != 0) {
-        void* cachedRecord = lookup_EC08(rec.id);
-        instRecord = (sNode_EC08*)cachedRecord;
+        instRecord = (sNode_EC08*)cWorld_m_pTheWorld->getInstanceResource(rec.id);
         instRecord->owner = owner;
         instRecord->flags = (instRecord->flags & 0xFFFF0300) | (rec.type & 0xFCFF);
     }

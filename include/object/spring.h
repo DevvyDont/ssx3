@@ -24,6 +24,14 @@ struct tSpringData {
     float TorqueScale;              // 0x14 [O]; [U] * 1e-6 -> TorqueScale
     float LengthScale;              // 0x18 [O]; [U] -> Length
     int Width;                      // 0x1C [O]; [U] -> Width (the node count)
+
+    tSpringData() {}
+    tSpringData(float _LSpring, float _LDamp, float _ASpring, float _ADamp, float _ForceScale,
+                float _TorqueScale, float _LengthScale, int _Width)
+        : LSpring(_LSpring), LDamp(_LDamp), ASpring(_ASpring), ADamp(_ADamp), ForceScale(_ForceScale),
+          TorqueScale(_TorqueScale), LengthScale(_LengthScale), Width(_Width)
+    {
+    }
 };
 
 CHECK_OFFSET(tSpringData, LSpring, 0x00);

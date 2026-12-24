@@ -12,6 +12,7 @@
 #include "sound/ssxaudio.h"
 #include "render/ps2graphicsman.h"
 #include "world/world.h"
+#include "util/objectinterface.h"
 #include "scripter/ssxscriptengine.h"
 #include "main/ssxapp.h"
 #include "replay/bxreplayframe.h"
@@ -375,34 +376,7 @@ void cCrowdMan2d::removeQuad(int val)
 INCLUDE_ASM("main/crowdman2d", cCrowdMan2d_attachBoneToCrowdPose);
 #ifdef SKIP_ASM
 // PORT: decodes the cache's word address into a pointer ((void*)(memLoc << 2)); not 64-bit safe.
-extern "C" cWorld* cObjectInterface_getWorld(void);
 extern tMaterialRecord cCrowdMan2d_sharedPose_229820 __asm__("cCrowdMan2d_sharedPose");
-
-static inline tInstanceRecord* memLocToInstance_229820(unsigned int memLoc)
-{
-    return (tInstanceRecord*)(memLoc << 2);
-}
-
-// The instance entry @p uid of a section's cache table: its memory location (a word address), or 0 when empty.
-static inline tInstanceRecord* lookup_229820(cWorldCacheTable* table, unsigned int uid)
-{
-    unsigned int memLoc = table->m_pCacheTable[kBxStreamData_Instance].m_pDataTag[uid].m_bfuiMemLoc;
-    if (memLoc == 0) {
-        return 0;
-    }
-    return memLocToInstance_229820(memLoc);
-}
-
-// The loaded instance record behind a resource id: the section's cache table (low byte), then the instance entry (the
-// upper 24 bits), or 0 when either is missing.
-static inline tInstanceRecord* instanceOf_229820(unsigned int handle)
-{
-    cWorldCacheTable* table = cObjectInterface_getWorld()->m_pWorldCache->m_pSectionCacheTable[handle & 0xFF];
-    if (table == 0) {
-        return 0;
-    }
-    return lookup_229820(table, handle >> 8);
-}
 
 /**
  * Points one bone of a model's pose at the shared crowd record cCrowdMan2d_sharedPose.
@@ -418,7 +392,7 @@ static inline tInstanceRecord* instanceOf_229820(unsigned int handle)
 // Points bone b of part a of the model behind handle at the shared crowd pose.
 void cCrowdMan2d::attachBoneToCrowdPose(unsigned int handle, int partIndex, int boneIndex)
 {
-    tInstanceRecord* model = instanceOf_229820(handle);
+    tInstanceRecord* model = cObjectInterface_getWorld()->getInstanceResource(handle);
     if (model != 0) {
         tModelRecord* skeleton = model->m_Model;
         tMaterialRecord** dst = model->m_MaterialBlock->GetMaterialRecordList();

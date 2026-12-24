@@ -46,11 +46,16 @@ struct tInstanceRecord;
 // ctor copies the first 12 bytes of its tMakeDeadFadeData (InstId, Type, FadeTime's word) over it (ldl/ldr + sdl/sdr
 // for 8 bytes, lw/sw for the third word); [U] makeDead (wscript/wscriptfunc; also MakeDeadFunc's) switches on Type.
 struct tMakeDeadData {
-    unsigned int InstId;            // 0x0 [O] tResourceID; [R] ctors store 0xFFFFFFFF (the default id) first
+    tResourceID InstId;             // 0x0 [O] tResourceID; [R] ctors store 0xFFFFFFFF (the default id) first
     int Type;                       // 0x4 [O]; [U] makeDead (lw +0x4): 0 -> cDeadNode, 1 -> delete the node and reset
                                     //     the record flags, 3 -> cRestoreNode
     WScriptNullType null;           // 0x8 [O]
-    char unk_9[0x3];                // 0x9 padding
+
+    tMakeDeadData() {}
+    tMakeDeadData(tResourceID _InstId, int _Type, const WScriptNullType& _null = WScriptNullType())
+        : InstId(_InstId), Type(_Type), null(_null)
+    {
+    }
 };
 
 CHECK_OFFSET(tMakeDeadData, InstId, 0x0);
@@ -63,12 +68,18 @@ CHECK_SIZE(tMakeDeadData, 0xC);
 // cDeadFadeNode_cDeadFadeNode (view sDfDesc_0750) copies the first 12 bytes over Data (as a tMakeDeadData), then
 // FadeRate = update time / FadeTime and DistRate = ZVel * update time.
 struct tMakeDeadFadeData {
-    unsigned int InstId;            // 0x00 [O] tResourceID; [U] copied with Type into Data (12-byte copy)
+    tResourceID InstId;             // 0x00 [O] tResourceID; [U] copied with Type into Data (12-byte copy)
     int Type;                       // 0x04 [O]; [U] ditto (Data.Type)
     float FadeTime;                 // 0x08 [O]; [U] FadeRate = update time / FadeTime (its word also lands in Data.null)
     float ZVel;                     // 0x0C [O]; [U] DistRate = ZVel * update time
     WScriptNullType null;           // 0x10 [O]
-    char unk_011[0x3];              // 0x11 padding
+
+    tMakeDeadFadeData() {}
+    tMakeDeadFadeData(tResourceID _InstId, int _Type, float _FadeTime, float _ZVel,
+                      const WScriptNullType& _null = WScriptNullType())
+        : InstId(_InstId), Type(_Type), FadeTime(_FadeTime), ZVel(_ZVel), null(_null)
+    {
+    }
 };
 
 CHECK_OFFSET(tMakeDeadFadeData, InstId, 0x00);

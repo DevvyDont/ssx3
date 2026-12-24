@@ -39,45 +39,14 @@
 struct cChunkResolve;
 struct Nash;
 struct tInstanceRecord;
+struct tCollideModelRecord;
+struct tMaterialRecord;
+struct tModelRecord;
+struct tParticleModelRecord;
+struct tPatchRecord;
+struct tSplineRecord;
 
-// tResourceID: a world resource handle, one word: the section in the low 8 bits, the resource's index in that
-// section's tables in the high 24 (0xFF = the shared table). Invalid() is 0xFFFFFFFF.
-// Name and bitfield: [P] the preview's asserts "RID.m_bfRID.m_uiSectionID < cWorldCache::mp_DataHeader->
-// m_uiNumSections" (an inline of this header), "instId.m_bfRID.m_uiUID < (unsigned int)NumInstances",
-// "FlashInst[index] != tResourceID::Invalid()", "instanceid != tResourceID::Invalid()", and its mangled
-// ...PC11tResourceID parameters; [O] On Tour struct tResourceID : _tResourceID (0x4, an anonymous union), with
-// operator==, operator!=, tResourceID(), tResourceID(unsigned int rid), tResourceID(unsigned int sid, unsigned int uid),
-// static Invalid(). Bit order: [U] the matched HandleToModel_229910 (src/main/ssxapp.cpp) and tResourceID_352810
-// (src/object/instanceman.cpp) views read m_uiSectionID as the low byte. EA's header for it is not known; it sits here
-// because the world cache resolves it (flattened: the base's union is inline).
-// operator== / != compare the whole word ([U] cWorldLightMan's overlap-node search: one word compare against -1, the
-// view tResourceID_5A70); the word member's name is not known (m_uiRID is ours; [U] cMultiParticle_render and
-// cRailManNode_disableRail / enableRail split one loaded word into section (& 0xFF) and index (>> 8)).
-struct tResourceID {
-    union {
-        struct {
-            unsigned int m_uiSectionID : 8; // [P] asserts above; [U] the low byte (the section)
-            unsigned int m_uiUID : 24;      // [P] asserts above; [U] the high 24 bits (the index)
-        } m_bfRID;                          // 0x0 [P] "RID.m_bfRID.m_uiSectionID"
-        unsigned int m_uiRID;               // 0x0 the whole word (On Tour tResourceID(unsigned int rid) stores it)
-    };
-
-    tResourceID() {}                                    // [O]
-    tResourceID(unsigned int rid) { m_uiRID = rid; }    // [O]
-    tResourceID(unsigned int sid, unsigned int uid)     // [O]
-    {
-        m_bfRID.m_uiSectionID = sid;
-        m_bfRID.m_uiUID = uid;
-    }
-    bool operator==(const tResourceID& a) const { return m_uiRID == a.m_uiRID; } // [O]
-    bool operator!=(const tResourceID& a) const { return m_uiRID != a.m_uiRID; } // [O]
-    static const tResourceID Invalid() { return tResourceID(0xFFFFFFFF); }      // [O] [P] "tResourceID::Invalid()"
-    enum { kInvalidRID = 0xFFFFFFFF };                  // Invalid()'s word (name ours), for word compares
-};
-
-CHECK_OFFSET(tResourceID, m_bfRID, 0x0);
-CHECK_OFFSET(tResourceID, m_uiRID, 0x0);
-CHECK_SIZE(tResourceID, 0x4);
+#include "world/resourceid.h"
 
 // One pool block (On Tour tWorldMemBlock). 0x18 bytes: cWorldBlockAllocator_init's array stride.
 struct tWorldMemBlock {
@@ -406,6 +375,74 @@ struct cWorldCache {
         if (pInstance == 0)
             return 0;
         return pInstance;
+    }
+
+    tPatchRecord* getPatch(tResourceID RID) const
+    {
+        cWorldCacheTable* section = m_pSectionCacheTable[RID.m_bfRID.m_uiSectionID];
+        if (section == 0)
+            return 0;
+        tPatchRecord* pPatch = (tPatchRecord*)section->get(kBxStreamData_Patch, RID.m_bfRID.m_uiUID);
+        if (pPatch == 0)
+            return 0;
+        return pPatch;
+    }
+
+    tSplineRecord* getSpline(tResourceID RID) const
+    {
+        cWorldCacheTable* section = m_pSectionCacheTable[RID.m_bfRID.m_uiSectionID];
+        if (section == 0)
+            return 0;
+        tSplineRecord* pSpline = (tSplineRecord*)section->get(kBxStreamData_Spline, RID.m_bfRID.m_uiUID);
+        if (pSpline == 0)
+            return 0;
+        return pSpline;
+    }
+
+    tModelRecord* getModel(tResourceID RID) const
+    {
+        cWorldCacheTable* section = m_pSectionCacheTable[RID.m_bfRID.m_uiSectionID];
+        if (section == 0)
+            return 0;
+        tModelRecord* pModel = (tModelRecord*)section->get(kBxStreamData_Model, RID.m_bfRID.m_uiUID);
+        if (pModel == 0)
+            return 0;
+        return pModel;
+    }
+
+    tCollideModelRecord* getCollideModel(tResourceID RID) const
+    {
+        cWorldCacheTable* section = m_pSectionCacheTable[RID.m_bfRID.m_uiSectionID];
+        if (section == 0)
+            return 0;
+        tCollideModelRecord* pModel = (tCollideModelRecord*)section->get(kBxStreamData_CollideModel,
+                RID.m_bfRID.m_uiUID);
+        if (pModel == 0)
+            return 0;
+        return pModel;
+    }
+
+    tMaterialRecord* getMaterial(tResourceID RID) const
+    {
+        cWorldCacheTable* section = m_pSectionCacheTable[RID.m_bfRID.m_uiSectionID];
+        if (section == 0)
+            return 0;
+        tMaterialRecord* pMaterial = (tMaterialRecord*)section->get(kBxStreamData_Material, RID.m_bfRID.m_uiUID);
+        if (pMaterial == 0)
+            return 0;
+        return pMaterial;
+    }
+
+    tParticleModelRecord* getParticleModel(tResourceID RID) const
+    {
+        cWorldCacheTable* section = m_pSectionCacheTable[RID.m_bfRID.m_uiSectionID];
+        if (section == 0)
+            return 0;
+        tParticleModelRecord* pModel = (tParticleModelRecord*)section->get(kBxStreamData_ParticleModel,
+                RID.m_bfRID.m_uiUID);
+        if (pModel == 0)
+            return 0;
+        return pModel;
     }
 
     // Constructor (bound to its retail symbol) / destructor (g++ 2.95 names it _$_<n>cX).

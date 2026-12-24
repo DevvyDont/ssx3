@@ -506,37 +506,6 @@ void cWScriptMan::processLocalMissionCmd()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_update);
 #ifdef SKIP_ASM
-struct sRefSet_309270 {
-    char pad_0x0[0x1C];
-    unsigned int* refs;     // 0x1C
-};
-struct sRefWorld_309270 {
-    char pad_0x0[0x8];
-    sRefSet_309270** sets;  // 0x8
-};
-
-
-static inline void* refToPtr_309270(unsigned int p)
-{
-    return (void*)(p << 2);
-}
-
-static inline void* toObj_309270(unsigned int p)
-{
-    if (p == 0)
-        return 0;
-    return refToPtr_309270(p);
-}
-
-static inline void* lookup_309270(sRefWorld_309270* w, unsigned int id)
-{
-    sRefSet_309270* set = w->sets[id & 0xFF];
-    if (set == 0) {
-        return 0;
-    }
-    return toObj_309270(WC_TAG_LOC(set->refs[id >> 8]));
-}
-
 /**
  * Runs the world script manager for one frame.
  *
@@ -566,7 +535,7 @@ void cWScriptMan::update()
     for (int i = 0; i < list.NumEvents; i++) {
         tWScriptEvent* event = &list.Events[i];
         if ((unsigned short)event->EventId == 0)
-            Inst = (tInstanceRecord*)lookup_309270(*(sRefWorld_309270**)World, event->Collide.InstId);
+            Inst = World->getInstanceResource(event->Collide.InstId);
         char* next = *(char**)&ActiveList;
         while (next != 0) {
             cWScriptProcess* proc = (cWScriptProcess*)next;
@@ -933,29 +902,6 @@ int cWScriptMan::getScriptCode(int id) const
 //100%
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_getHeightCurr);
 #ifdef SKIP_ASM
-static inline char* cWScriptMan_getHeightCurr_toPtr(unsigned int i)
-{
-    return (char*)(i << 2);
-}
-
-static inline char* cWScriptMan_getHeightCurr_get(char* e, unsigned int h)
-{
-    unsigned int i = WC_TAG_LOC(((unsigned int*)*(char**)(e + 0x1C))[h >> 8]);
-    if (i == 0) {
-        return 0;
-    }
-    return cWScriptMan_getHeightCurr_toPtr(i);
-}
-
-static inline char* cWScriptMan_getHeightCurr_resolve(char* tbl, unsigned int h)
-{
-    char* e = ((char**)*(char**)(tbl + 0x8))[h & 0xFF];
-    if (e == 0) {
-        return 0;
-    }
-    return cWScriptMan_getHeightCurr_get(e, h);
-}
-
 /**
  * Returns the current height of the mission's rider above its height instance, or 0 when the height display is off
  * (MissionHeightEnable).
@@ -971,8 +917,7 @@ float cWScriptMan::getHeightCurr()
     if (MissionHeightEnable == 0) {
         return 0.0f;
     }
-    tInstanceRecord* node =
-        (tInstanceRecord*)cWScriptMan_getHeightCurr_resolve(*(char**)World, MissionHeightInstId);
+    tInstanceRecord* node = World->getInstanceResource(MissionHeightInstId);
     cRider* rider = SSXApp->Game->AI->Riders[MissionHeightBeing];
     t4Vector* riderPos = rider->getPosition();
     float z = riderPos->z;
@@ -2918,37 +2863,6 @@ void cWScriptMan::readReplayProcessList(cProcessList& list, cReplayFramePtr* str
 //100%
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_checkGate);
 #ifdef SKIP_ASM
-struct sRefSet_BFC0 {
-    char pad_0x0[0x1C];
-    unsigned int* refs;     // 0x1C
-};
-struct sRefWorld_BFC0 {
-    char pad_0x0[0x8];
-    sRefSet_BFC0** sets;    // 0x8
-};
-
-static inline void* refToPtr_BFC0(unsigned int p)
-{
-    return (void*)(p << 2);
-}
-
-static inline void* toObj_BFC0(unsigned int p)
-{
-    if (p == 0)
-        return 0;
-    return refToPtr_BFC0(p);
-}
-
-static inline void* lookup_BFC0(unsigned int id)
-{
-    sRefSet_BFC0* set = ((sRefWorld_BFC0*)cWorld_m_pTheWorld->m_pWorldCache)->sets[id & 0xFF];
-    if (set == 0) {
-        return 0;
-    }
-    return toObj_BFC0(WC_TAG_LOC(set->refs[id >> 8]));
-}
-
-
 static inline t4Vector pos_BFC0(void* p)
 {
     return *(t4Vector*)((char*)p + 0x40);
@@ -2978,16 +2892,13 @@ int cWScriptMan::checkGate(unsigned int id0, unsigned int id1, unsigned int id2)
     void* inst = 0;
     void* nextInst = 0;
     if (~id0 != 0) {
-        void* found = lookup_BFC0(id0);
-        prevInst = found;
+        prevInst = cWorld_m_pTheWorld->getInstanceResource(id0);
     }
     if (~id1 != 0) {
-        void* found = lookup_BFC0(id1);
-        inst = found;
+        inst = cWorld_m_pTheWorld->getInstanceResource(id1);
     }
     if (~id2 != 0) {
-        void* found = lookup_BFC0(id2);
-        nextInst = found;
+        nextInst = cWorld_m_pTheWorld->getInstanceResource(id2);
     }
     cBeing& being = *SSXApp->Game->AI->Riders[Being];
     if (being.isIntersecting((tInstanceRecord*)inst)) {
@@ -3089,39 +3000,9 @@ INCLUDE_ASM("wscript/wscriptman", cCollectPool_collectInst);
 #ifdef SKIP_ASM
 extern "C" void* cDeadNode_cDeadNode(void* mem, void* obj);
 
-struct sRefSet_C4A8 {
-    char pad_0x0[0x1C];
-    unsigned int* refs;     // 0x1C
-};
-struct sRefWorld_C4A8 {
-    char pad_0x0[0x8];
-    sRefSet_C4A8** sets;    // 0x8
-};
-
-static inline void* refToPtr_C4A8(unsigned int p)
-{
-    return (void*)(p << 2);
-}
-
-static inline void* toObj_C4A8(unsigned int p)
-{
-    if (p == 0)
-        return 0;
-    return refToPtr_C4A8(p);
-}
-
-static inline void* lookup_C4A8(unsigned int id)
-{
-    sRefSet_C4A8* set = ((sRefWorld_C4A8*)cWorld_m_pTheWorld->m_pWorldCache)->sets[id & 0xFF];
-    if (set == 0) {
-        return 0;
-    }
-    return toObj_C4A8(WC_TAG_LOC(set->refs[id >> 8]));
-}
-
 static inline void respawn_C4A8(unsigned int id)
 {
-    tInstanceRecord* obj = (tInstanceRecord*)lookup_C4A8(id);
+    tInstanceRecord* obj = cWorld_m_pTheWorld->getInstanceResource(id);
     delete obj->m_pActiveNode;
     cDeadNode_cDeadNode(cMemMan_alloc(0x1C, "DeadNode", 0x20000000, 0), obj);
 }

@@ -767,7 +767,6 @@ void cWorldCache::purgePage(unsigned int cell)
 {
     cHullPage* list = m_HullPages[cell].mp_Page;
     tResourceID resHandle;
-    resHandle.m_uiRID = tResourceID::kInvalidRID;  // starts as the invalid handle
     for (int i = ((int)list->m_uiCurrentPageEntry) - 1; i >= 0; i--) {
         resHandle.m_bfRID.m_uiSectionID = (list->m_pPageEntries)[i].m_uiSectionID;
         resHandle.m_bfRID.m_uiUID = (list->m_pPageEntries)[i].m_uiGUID;

@@ -104,29 +104,6 @@ struct sWRMWorld {
     char view[4];
 };
 
-static inline tInstanceRecord* sWRM_toPtr(unsigned int p)
-{
-    return (tInstanceRecord*)(p << 2);
-}
-
-static inline tInstanceRecord* sWRM_lookup(sWRMTable* t, unsigned int idx)
-{
-#ifdef HOST
-    unsigned int p = WC_TAG_LOC(*(unsigned int*)&t->entries[idx]);    // a far tag (world/wctag.h)
-#else
-    unsigned int p = t->entries[idx].ptr;
-#endif /* HOST */
-    if (p == 0) return 0;
-    return sWRM_toPtr(p);
-}
-
-static inline tInstanceRecord* sWRM_get(sWRMWorld* w, unsigned int id)
-{
-    sWRMTable* t = w->tables[id & 0xFF];
-    if (t == 0) return 0;
-    return sWRM_lookup(t, id >> 8);
-}
-
 /**
  * Resets the state flags of every object in the loaded world sections.
  *
@@ -149,7 +126,7 @@ void cWorld::resetMap()
             int j;
             for (j = 0; j < n; j++) {
                 ref = (ref & 0xFF) | (j << 8);
-                tInstanceRecord* mapObj = sWRM_get(*self, ref);
+                tInstanceRecord* mapObj = getInstanceResource(ref);
                 if (mapObj) {
                     int highBits = mapObj->m_iFlags & 0xFFFF0000;
                     mapObj->m_iFlags = highBits | (highBits >> 16) | 2;

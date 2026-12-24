@@ -13,6 +13,7 @@
 #include "object/debouncenode.h"
 #include "render/ps2graphicsman.h"
 #include "world/world.h"
+#include "util/objectinterface.h"
 #include "replay/bxreplayframe.h"
 #include "main/crowdman3d.h"
 #include "bx/memnew.h"
@@ -129,7 +130,6 @@ INCLUDE_ASM("object/crowdman3d", cCrowdMan3d_removeMember);
 // `id` is still referenced after the found arm when cse2 picks the canonical register for `ents[j].ref.id == id` (flow
 // deletes the cycle); plain form 92.09% (the earlier `id == ents[j].ref.id` spelling scores 96.46%). Byte-identical and behaves like the plain form; landed marked under
 // the 2026-11-14 ruling (portable, behaviour-preserving steering only); replace it when an honest spelling matches.
-extern "C" cWorld* cObjectInterface_getWorld();
 struct sDebounceState;
 extern "C" void tCrowdBlock3d_reset(sDebounceState* self);
 extern "C" void* tCrowdBlock3d_freeAnimation(void* self);
@@ -441,40 +441,12 @@ struct sDbSlot_43A8 {
     int f10;
 };
 
-static inline tInstanceRecord* refToPtr_43A8(unsigned int p)
-{
-    return (tInstanceRecord*)(p << 2);
-}
-
-struct sDbModelSet_43A8 {
-    char pad_0x0[0x1C];
-    unsigned int* refs;             // 0x1C
-
-    tInstanceRecord* lookup(unsigned int idx)
-    {
-        unsigned int p = WC_TAG_LOC(refs[idx]);
-        if (p == 0) {
-            return 0;
-        }
-        return refToPtr_43A8(p);
-    }
-};
-
-struct sDbWorld_43A8 {
-    char pad_0x0[0x8];
-    sDbModelSet_43A8** sets;        // 0x8
-};
-
 struct sDbModelRef_43A8 {
     unsigned int id;
 
     tInstanceRecord* get()
     {
-        sDbModelSet_43A8* set = (*(sDbWorld_43A8**)cObjectInterface_getWorld())->sets[id & 0xFF];
-        if (set == 0) {
-            return 0;
-        }
-        return set->lookup(id >> 8);
+        return cObjectInterface_getWorld()->getInstanceResource(id);
     }
 };
 
@@ -594,41 +566,12 @@ struct sItemList4730 {
 };
 
 
-static inline tInstanceRecord* refToPtr4730(unsigned int p)
-{
-    return (tInstanceRecord*)(p << 2);
-}
-
-struct sModelSet4730 {
-    char pad_0x0[0x1C];
-    unsigned int* refs;     // 0x1C
-
-    tInstanceRecord* lookup(unsigned int idx)
-    {
-        unsigned int p = WC_TAG_LOC(refs[idx]);
-        if (p == 0) {
-            return 0;
-        }
-        return refToPtr4730(p);
-    }
-};
-
-struct sWorld4730 {
-    char pad_0x0[0x8];
-    sModelSet4730** sets;   // 0x8
-};
-
-
 struct sModelRef4730 {
     unsigned int id;
 
     tInstanceRecord* get()
     {
-        sModelSet4730* set = (*(sWorld4730**)cObjectInterface_getWorld())->sets[id & 0xFF];
-        if (set == 0) {
-            return 0;
-        }
-        return set->lookup(id >> 8);
+        return cObjectInterface_getWorld()->getInstanceResource(id);
     }
 };
 
@@ -765,40 +708,12 @@ struct sDbInst_4AA0 {
     float scale;            // 0x84
 };
 
-static inline sDbInst_4AA0* refToPtr_4AA0(unsigned int p)
-{
-    return (sDbInst_4AA0*)(p << 2);
-}
-
-struct sDbModelSet_4AA0 {
-    char pad_0x0[0x1C];
-    unsigned int* refs;     // 0x1C
-
-    sDbInst_4AA0* lookup(unsigned int idx)
-    {
-        unsigned int p = WC_TAG_LOC(refs[idx]);
-        if (p == 0) {
-            return 0;
-        }
-        return refToPtr_4AA0(p);
-    }
-};
-
-struct sDbWorld_4AA0 {
-    char pad_0x0[0x8];
-    sDbModelSet_4AA0** sets;    // 0x8
-};
-
 struct sDbModelRef_4AA0 {
     unsigned int id;
 
     sDbInst_4AA0* get()
     {
-        sDbModelSet_4AA0* set = (*(sDbWorld_4AA0**)cObjectInterface_getWorld())->sets[id & 0xFF];
-        if (set == 0) {
-            return 0;
-        }
-        return set->lookup(id >> 8);
+        return (sDbInst_4AA0*)cObjectInterface_getWorld()->getInstanceResource(id);
     }
 };
 

@@ -294,40 +294,12 @@ void cWScriptCacheEntry::unload()
 //100%
 INCLUDE_ASM("world/wscriptcache", cWScriptCacheEntry_resolve);
 #ifdef SKIP_ASM
-struct sRef_CCD8 {
-    unsigned int idx : 8;
-    unsigned int slot : 24;
-};
-
 struct sPair_CCD8 {
     short a;
     unsigned short b;
 };
 
 
-
-static inline void* toPtr_CCD8(unsigned int v)
-{
-    return (void*)(v << 2);
-}
-
-static inline void* lookup_CCD8(char* obj, int tblOff, unsigned int slot)
-{
-    unsigned int v = WC_TAG_LOC((*(unsigned int**)(obj + tblOff))[slot]);
-    if (v == 0) {
-        return 0;
-    }
-    return toPtr_CCD8(v);
-}
-
-static inline void* resolve_CCD8(char* w, sRef_CCD8 ref, int tblOff)
-{
-    char* obj = (*(char***)(w + 0x8))[ref.idx];
-    if (obj == 0) {
-        return 0;
-    }
-    return lookup_CCD8(obj, tblOff, ref.slot);
-}
 
 /**
  * Resolves a section's script data: checks it against the world, turns its offsets into pointers and links the
@@ -381,12 +353,11 @@ void cWScriptCacheEntry::resolve(cWorld* world, unsigned int index)
                 ((int*)mpScriptHeader->CollideRecordEntryTable)[i] =
                     mpScriptHeader->CollideRecordsOff + ((int*)mpScriptHeader->CollideRecordEntryTable)[i];
             }
-            sRef_CCD8 ref;
-            *(unsigned int*)&ref = 0xFFFFFFFF;
-            ref.idx = index;
+            tResourceID ref;
+            ref.m_bfRID.m_uiSectionID = index;
             for (int i = 0; i < mpScriptHeader->NumCollideHandleTable; i++) {
-                ref.slot = i;
-                tInstanceRecord* record = (tInstanceRecord*)resolve_CCD8(*wp, ref, 0x1C);
+                ref.m_bfRID.m_uiUID = i;
+                tInstanceRecord* record = world->getInstanceResource(ref);
                 char* x = (char*)((int*)mpScriptHeader->CollideRecordEntryTable)[
                     *(unsigned short*)((char*)mpScriptHeader->CollideHandleTable + (i << 1))];
                 record->m_pCollideRecord = (tCollideRecord*)x;
@@ -394,23 +365,22 @@ void cWScriptCacheEntry::resolve(cWorld* world, unsigned int index)
                 record->m_iFlags = highBits | (highBits >> 16) | 2;
             }
             for (int i = 0; i < mpScriptHeader->NumCollideRecords; i++) {
-                char* tableEntry = ((char**)mpScriptHeader->CollideRecordEntryTable)[i];
-                int type = *(int*)tableEntry;
+                tCollideRecord* record = ((tCollideRecord**)mpScriptHeader->CollideRecordEntryTable)[i];
+                int type = record->Method;
                 if (type == CR_Polygon || type == CR_SphereTree) {
-                    *(void**)(tableEntry + 0xC) = resolve_CCD8(*wp, *(sRef_CCD8*)(tableEntry + 0xC), 100);
+                    record->CollideModel = world->getCollideModelResource(record->CollideModelRID);
                 } else {
-                    *(void**)(tableEntry + 0xC) = 0;
+                    record->CollideModel = 0;
                 }
             }
             int numSplines = mpScriptHeader->NumSplineData;
             for (int i = 0; i < numSplines; i++) {
-                char* w = *wp;
-                ref.slot = i;
-                tInstanceRecord* record = (tInstanceRecord*)resolve_CCD8(w, ref, 68);
+                ref.m_bfRID.m_uiUID = i;
+                tSplineRecord* spline = world->getSplineResource(ref);
                 sPair_CCD8 splinePair = ((sPair_CCD8*)mpScriptHeader->SplineData)[i];
-                *(int*)&record->m_fmTransform.m[1][2] = (short)splinePair.b;
+                spline->m_eSurfaceType = (short)splinePair.b;
                 unsigned int highBits = splinePair.a << 16;
-                *(unsigned int*)&record->m_fmTransform.m[0][3] = (highBits & 0xFFFF0000) | (highBits >> 16);
+                spline->m_iFlags = (highBits & 0xFFFF0000) | (highBits >> 16);
             }
             {
                 tWScriptProcessData* tableEntry = mpScriptHeader->ProcessScriptData;

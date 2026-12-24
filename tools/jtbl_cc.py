@@ -436,6 +436,102 @@ def repoint_ptmf(text: str, unit: str) -> tuple[str, list[str]]:
     return text, log
 
 
+LOCAL_STATIC = re.compile(r"(?<![\w$.])(?:_\$tmp_\d+|[A-Za-z_]\w*)\.\d+(?![\w$.])")
+LOCAL_DEF = (r"(?:^\s*\.align\s+\d+\s*\n)?(?:^\s*\.size\s+{0},(\d+)\s*\n)?^{0}:[^\n]*\n"
+             r"((?:\s*\.(?:align|word|half|byte|space|float|double|dword)\s[^\n]*\n)+)")
+
+
+@lru_cache(maxsize=None)
+def retail_words(name: str) -> bytes:
+    """The leading words of a named data symbol, from splat's data files."""
+    for f in (ROOT / "asm/data").glob("*.s"):
+        m = re.search(r"dlabel " + re.escape(name) + r"\n((?:\s+/\*[^\n]*\.word 0x[0-9A-Fa-f]+\s*\n)+)",
+                      f.read_text(errors="replace"))
+        if m:
+            return b"".join(int(w, 16).to_bytes(4, "little") for w in re.findall(r"\.word 0x([0-9A-Fa-f]+)", m.group(1)))
+    return b""
+
+
+def _references(lines) -> list[tuple[str, str, int]]:
+    """[(how, symbol, offset)] of the data that instructions name, in order: how is %hi, %lo or gp-relative."""
+    out = []
+    off = r"[ \t]*(\+[ \t]*\w+)?"
+    for line in lines:
+        m = re.search(r"%(hi|lo)\(([\w$.]+)" + off, line)
+        if m is None:
+            m = re.search(r"/\* gp_rel: \((?P<s>[\w$.]+)" + off, line) \
+                or re.match(r"\s*(?:l[bhwdq]u?|s[bhwdq]|l\.[sd]|s\.[sd]|[ls][wd]c1|la)\s+\$\w+,\s*"
+                            r"(?P<s>[A-Za-z_][\w$.]*)" + off, line)
+            if m:
+                out.append(("gp", m.group("s"), int((m.group(2) or "0").lstrip("+ \t"), 0)))
+        else:
+            out.append((m.group(1), m.group(2), int((m.group(3) or "0").lstrip("+ \t"), 0)))
+    return out
+
+
+def _same_place(name: str, offset: int, other: str) -> bool:
+    """Whether retail's symbol `other` is the byte `offset` after `name` (both named by address: D_004A5828)."""
+    a, b = (re.fullmatch(r"D_([0-9A-F]{8})", n) for n in (name, other))
+    return bool(a and b) and int(a.group(1), 16) + offset == int(b.group(1), 16)
+
+
+def repoint_statics(text: str, unit: str) -> tuple[str, list[str]]:
+    """A function's own static data (`name.123`, and the flag `_$tmp_0.124` of a constructed one) -> retail's names.
+
+    splat names retail's copy like any global (D_x, AddParentFunc_initFlag). The function's data references are paired
+    with the retail asm's one by one; a static is renamed only if every other reference is the same and each of its own
+    lands on one retail symbol. Constant data must also hold retail's bytes. The local copy is dropped."""
+    log, renamed = [], set()
+    for func, a, b in reversed(list(functions(text))):
+        body = text[a:b]
+        if not LOCAL_STATIC.search(body):
+            continue
+        p = ROOT / "asm/nonmatchings" / unit / f"{func}.s"
+        if not p.exists():
+            continue
+        ours, retail = _references(body.splitlines()), _references(p.read_text(errors="replace").splitlines())
+        names, taken, inside = {}, {}, {}
+        same = len(ours) == len(retail)
+        pairs = sorted(zip(ours, retail), key=lambda p: p[0][2] != p[1][2])     # a symbol's own start names it
+        for (how, x, at), (rhow, y, rat) in pairs:
+            if not LOCAL_STATIC.fullmatch(x):
+                continue
+            if at and not rat and _same_place(names.get(x, ""), at, y):         # splat split the object there
+                inside[f"{x}+{at}"] = y
+                same = same and how == rhow
+                continue
+            same = same and how == rhow and names.setdefault(x, y) == y and taken.setdefault(y, x) == x
+        if not same or not names:
+            log.append(f"{func}: its statics stay local ({len(ours)} references here, {len(retail)} in retail)")
+            continue
+        for x, y in names.items():
+            d = re.search(LOCAL_DEF.format(re.escape(x)), text, re.M)
+            if d is None:
+                continue
+            words = re.findall(r"\.word\s+(-?\w+)", d.group(2))
+            if words and all(re.fullmatch(r"-?\d+|0x[0-9A-Fa-f]+", w) for w in words):
+                ours_b = b"".join((int(w, 0) & 0xFFFFFFFF).to_bytes(4, "little") for w in words)
+                if retail_words(y)[:len(ours_b)] != ours_b:
+                    log.append(f"{func}: {x} holds other bytes than {y}; left local")
+                    continue
+            for part, z in inside.items():
+                if part.startswith(x + "+"):
+                    body = f"\t.extern\t{z}, 4\n" + re.sub(r"(?<![\w$.])" + re.escape(part) + r"(?!\w)",
+                                                           lambda m, z=z: z, body)
+            body = re.sub(r"(?<![\w$.])" + re.escape(x) + r"(?![\w$.])", lambda m, y=y: y, body)
+            if any(how == "gp" and s == x for how, s, _ in ours):
+                body = f"\t.extern\t{y}, {d.group(1) or 4}\n" + body
+            log.append(f"{func}: {x} -> {y}")
+            renamed.add(x)
+        text = text[:a] + body + text[b:]
+    for x in renamed:
+        rest = re.sub(LOCAL_DEF.format(re.escape(x)), "", text, flags=re.M)
+        rest = re.sub(rf"^\s*\.(?:type|local|l?comm)\s+{re.escape(x)}\b[^\n]*\n", "", rest, flags=re.M)
+        if not re.search(r"(?<![\w$.])" + re.escape(x) + r"(?![\w$.])", rest):
+            text = rest
+    return text, log
+
+
 def place_header_functions(text: str, unit: str) -> str:
     """The copies of inline functions a unit's HEADER_INCLUDE_ASM lines ask for go into .text, as in retail.
 
@@ -464,6 +560,8 @@ def repoint(text: str, unit: str, assemble, symbols=None) -> tuple[str, list[str
     log += plog
     text, mlog = repoint_ptmf(text, unit)
     log += mlog
+    text, tlog = repoint_statics(text, unit)
+    log += tlog
     if not TABLE.search(text):
         return text, log
     syms = symbols(text) if symbols else local_symbols(assemble(text, ["-Wa,-L"]))

@@ -173,7 +173,7 @@ RETAIL_VTABLE_ALIAS("_vt$24cDynamicParticleModifier", "cDynamicParticleModifier_
 // cHaloModifier(const tAddHaloData&, tInstanceRecord*); [U] cHaloModifier_cHaloModifier (view sEffSrc_6120) copies
 // Type, Mesh, Radius and Speed into the members of the same names and (ColourR, ColourG, ColourB, ColourA) into Color.
 struct tAddHaloData {
-    unsigned int InstId;            // 0x00 [O] tResourceID; [U] AddHaloFunc's instance lookup (-1: the script's
+    tResourceID InstId;             // 0x00 [O] tResourceID; [U] AddHaloFunc's instance lookup (-1: the script's
                                     //      current instance)
     int Type;                       // 0x04 [O]; [U] -> Type
     int Mesh;                       // 0x08 [O]; [U] -> Mesh
@@ -184,7 +184,14 @@ struct tAddHaloData {
     float Radius;                   // 0x1C [O]; [U] -> Radius
     int Speed;                      // 0x20 [O]; [U] -> Speed
     WScriptNullType null;           // 0x24 [O]
-    char unk_025[0x3];              // 0x25 padding
+
+    tAddHaloData() {}
+    tAddHaloData(tResourceID _InstId, int _Type, int _Mesh, float _ColourA, float _ColourR, float _ColourG,
+                 float _ColourB, float _Radius, int _Speed, const WScriptNullType& _null = WScriptNullType())
+        : InstId(_InstId), Type(_Type), Mesh(_Mesh), ColourA(_ColourA), ColourR(_ColourR), ColourG(_ColourG),
+          ColourB(_ColourB), Radius(_Radius), Speed(_Speed), null(_null)
+    {
+    }
 };
 
 CHECK_OFFSET(tAddHaloData, InstId, 0x00);

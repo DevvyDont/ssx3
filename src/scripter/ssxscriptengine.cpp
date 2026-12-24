@@ -2898,26 +2898,6 @@ struct sMat_27BB08 {
     }
 } __attribute__((aligned(16)));
 
-static inline char* IdxToPtr_27BB08(unsigned int i)
-{
-    return (char*)(i << 2);
-}
-
-static inline char* RefToPtr_27BB08(WC_TAG_ARG v)
-{
-    unsigned int i = WC_TAG_LOC(v);
-    if (i == 0)
-        return 0;
-    return IdxToPtr_27BB08(i);
-}
-
-static inline char* Bone_27BB08(char* model, unsigned int code)
-{
-    if (model == 0)
-        return 0;
-    return RefToPtr_27BB08(((unsigned int*)*(char**)(model + 0x1C))[code >> 8]);
-}
-
 /**
  * Gives the base position and rotation of a world object named in a section's anchor table.
  *
@@ -2949,8 +2929,7 @@ extern "C" void cSSXScriptEngine_FillOrientationFromObjectOrientationInfo(cSSXSc
     unsigned int code = tbl[slot];
     if (~code == 0)
         return;
-    char* model = ((char**)(char*)cWorld_m_pTheWorld->m_pWorldCache->m_pSectionCacheTable)[code & 0xFF];
-    tInstanceRecord* bone = (tInstanceRecord*)Bone_27BB08(model, code);
+    tInstanceRecord* bone = cWorld_m_pTheWorld->getInstanceResource(code);
     *pos = t4Vector(bone->m_fmTransform.m[3][0], bone->m_fmTransform.m[3][1], bone->m_fmTransform.m[3][2], 1.0f);
     *yaw = ATan2F(bone->m_fmTransform.m[0][1], bone->m_fmTransform.m[0][0]);
     *pitch = func_0031C128(bone->m_fmTransform.m[0][2]);

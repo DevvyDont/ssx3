@@ -603,40 +603,7 @@ public:
     virtual void read(void* buf, int size);
 };
 
-struct sRdbModelSet {
-    char pad_0x0[0x1C];
-    unsigned int* refs;     // 0x1C
-};
-
-struct sRdbWorld {
-    char pad_0x0[0x8];
-    sRdbModelSet** sets;    // 0x8
-};
-
 extern "C" void* cDeadNode_cDeadNode(void* self, void* model);
-
-static inline void* refToPtrRDB(unsigned int p)
-{
-    return (void*)(p << 2);
-}
-
-struct sRdbRef {
-    unsigned int id;
-    sRdbRef() : id(0xFFFFFFFF) {}
-
-    void* get()
-    {
-        sRdbModelSet* set = ((sRdbWorld*)cWorld_m_pTheWorld->m_pWorldCache)->sets[id & 0xFF];
-        if (set == 0) {
-            return 0;
-        }
-        unsigned int p = WC_TAG_LOC(set->refs[id >> 8]);
-        if (p == 0) {
-            return 0;
-        }
-        return refToPtrRDB(p);
-    }
-};
 
 /**
  * Recreates the dead (removed) objects recorded in a replay stream.
@@ -653,12 +620,12 @@ void cReplay::restoreDeadBucket(cReplayFramePtr* stream)
         int count;
         int pad;
     } hdr;
-    sRdbRef ref;
+    tResourceID ref;
     stream->read((char*)&hdr, 8);
     for (int i = 0; i < hdr.count; i++) {
         stream->read((char*)&ref, 4);
         void* mem = cMemMan_alloc(0x1C, "Dead Object", 0x20000000, 0);
-        cDeadNode_cDeadNode(mem, ref.get());
+        cDeadNode_cDeadNode(mem, cWorld_m_pTheWorld->getInstanceResource(ref));
     }
 }
 #endif
