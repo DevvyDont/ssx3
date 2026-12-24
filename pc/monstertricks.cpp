@@ -34,6 +34,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "ai/ridermetrix.h"            // gStrTrickNameMonster
 #include "fe/ovstatehud.h"
 #include "sound/speechinstance.h"
 #include "sound/speechsys.h"
@@ -47,7 +48,6 @@
 
 extern "C" unsigned long long HostMonotonicNs(void);                // host/plat/eekernel.c
 extern "C" int SPCH_GetBankLanguage(const char* name);              // sound/speechsys.cpp
-extern char* gStrTrickNameMonster[];              // ai/ridermetrix.cpp: the monster tricks' names (gGenTrickName's last piece)
 extern char str_pct_spct_spct_s_dat[];  // "%s%s%s.dat": cSpeechInstance_PlayEvent's file name
 extern char str_data_b[];               // "data/"
 

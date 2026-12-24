@@ -1,32 +1,28 @@
 #ifndef AI_HUDFX_H
 #define AI_HUDFX_H
 
-// cHUDFX: one HUD effect of a rider's metrix (cRiderMetrix::HUDfx, ai/ridermetrix.h): its ID, decay, data, the number
-// and string it shows, and its slot. Methods in seg/seg_14B10: set, update, copyDispStr.
-//
-// Size 0x9C ([R] cRiderMetrix_linkToRider allocates 44 of 0x9C; On Tour's is the same). A FLAT layout, like
-// main/game.h: member names, order and offsets are EA's, from SSX On Tour's PSP DWARF ([O]), and every retail access
-// through `this` in the methods falls on a member start (tools/gen/self_offsets.py). Enums and bools are words.
-
 #include "layout.h"
 
-// A HUD effect's id (cHUDFX::ID, and the HUDfx slot it is shown in). [O] On Tour's enum eHUDFXID, names and values,
-// for the ids whose retail use fits On Tour's names (the others are left out, unchecked). [U]
-// cRiderMetrix_updateStaticHUD shows kHFX_PotentialPoints with the trick's points, kHFX_PotentialPower against the
-// boost bar, kHFX_WipeoutRecover with the wipeout's RecoverPercent in CS_Wipeout, the style meter group
-// (kHFX_StyleMeter to kHFX_StyleMultiplier) and the eight zones (kHFX_StyleZoneR to kHFX_StyleZoneDR, picked by the
-// flip-spin input angle) only in CS_Prewind / CS_Spin; cRiderMetrix_evAddCash shows kHFX_CashOrPointsAdded and the
-// matching kHFX_Earn*Cash / kHFX_EarnCollectible popup; hasActiveHUDfx and updateStaticHUD skip kHFX_Null.
+// A HUD effect of a rider's score (cRiderMetrix::HUDfx). Below kHFX_UniqueFXNum an effect has the slot of its own
+// number; the others share the slots after those. EA's names and values.
 enum eHUDFXID {
-    kHFX_PotentialPoints = 1,
-    kHFX_PotentialPower = 5,
-    kHFX_CurrentPower = 6,
+    kHFX_TrickName = 0,
+    kHFX_PotentialPoints = 1,        // the trick in progress
+    kHFX_PotentialBonusPoints = 2,   // its bonus and style points
+    kHFX_PotentialComboPoints = 3,
+    kHFX_TrickMultiplier = 4,
+    kHFX_PotentialPower = 5,         // the boost bar with what the trick would add
+    kHFX_CurrentPower = 6,           // the boost bar
+    kHFX_TotalPoints = 7,
+    kHFX_BuildUber = 8,
+    kHFX_UberState = 9,
+    kHFX_AirUber = 10,
     kHFX_WipeoutRecover = 11,
-    kHFX_StyleMeter = 12,
-    kHFX_StylePointer = 13,
+    kHFX_StyleMeter = 12,            // the dial shown while winding up and spinning
+    kHFX_StylePointer = 13,          // the stick on it
     kHFX_StyleLabel = 14,
     kHFX_StyleMultiplier = 15,
-    kHFX_StyleZoneR = 16,
+    kHFX_StyleZoneR = 16,            // its eight directions
     kHFX_StyleZoneUR = 17,
     kHFX_StyleZoneU = 18,
     kHFX_StyleZoneUL = 19,
@@ -35,33 +31,66 @@ enum eHUDFXID {
     kHFX_StyleZoneD = 22,
     kHFX_StyleZoneDR = 23,
     kHFX_CashOrPointsAdded = 24,
+    kHFX_TotalCash = 25,
+    kHFX_MissionStart = 26,
+    kHFX_MissionSuccess = 27,
+    kHFX_EarnAirTimePoints = 28,
+    kHFX_EarnLongRailPoints = 29,
+    kHFX_EarnLongPressPoints = 30,
+    kHFX_EarnLongHandplantPoints = 31,
+    kHFX_EarnLongGrabPoints = 32,
+    kHFX_EarnWipeoutRecover = 33,
+    kHFX_UniqueFXNum = 34,
+    kHFX_EarnPoints = 35,
+    kHFX_EarnRepeatPoints = 36,
+    kHFX_LosePoints = 37,
+    kHFX_EarnComboPoints = 38,
+    kHFX_LoseComboBonusPoints = 39,
+    kHFX_LoseBonusPoints = 40,
+    kHFX_CheckpointTime = 41,
+    kHFX_SplitTime = 42,
+    kHFX_SplitPoints = 43,
+    kHFX_Frag = 44,
+    kHFX_Death = 45,
     kHFX_EarnBonusCash = 46,
     kHFX_EarnTrickPointCash = 47,
     kHFX_EarnComboCash = 48,
     kHFX_EarnCollectible = 49,
-    kHFX_Null = 52
+    kHFX_EarnMonsterTrick = 50,
+    kHFX_WrongWay = 51,
+    kHFX_Null = 52                   // a free slot
 };
 
-
+// One effect on the rider's HUD: a text or a number, for a time or with a position of its own.
 struct cHUDFX {
-    int ID;                         // 0x000 [O] eHUDFXID
-    float MaxDecay;                 // 0x004 [O]
-    float CurDecay;                 // 0x008 [O]
-    int Data;                       // 0x00C [O]
-    int AdditionalData;             // 0x010 [O]
-    int DisplayInt;                 // 0x014 [O]
-    char DisplayStr[128];           // 0x018 [O]
-    int SlotID;                     // 0x098 [O]
+    eHUDFXID ID;                    // 0x000
+    float MaxDecay;                 // 0x004 seconds it stays; -1: until it is removed
+    float CurDecay;                 // 0x008 seconds gone; for setAsync the position, negated
+    int Data;                       // 0x00C
+    int AdditionalData;             // 0x010
+    int DisplayInt;                 // 0x014
+    char DisplayStr[128];           // 0x018
+    int SlotID;                     // 0x098
 
-    float getAnimPercent() const { return CurDecay / MaxDecay; }
+    cHUDFX() __asm__("cHUDFX_cHUDFX");
 
-    // Methods bound to their retail symbols by asm labels.
+    void set(eHUDFXID id, const char* displayStr, float decayTime, int data) __asm__("cHUDFX_set");
+    void set(eHUDFXID id, int displayInt, float decayTime, int data) __asm__("cHUDFX_set1");
+    // An effect without a time of its own: the caller moves animPercent (0 to 1).
+    void setAsync(eHUDFXID id, const char* displayStr, float animPercent, int data) __asm__("cHUDFX_setAsync1");
+    void setAsync(eHUDFXID id, int displayInt, float animPercent, int data) __asm__("cHUDFX_setAsync");
+    void setAdditionalData(int additionaldata) { AdditionalData = additionaldata; }
+    void setSlotID(int slotID) { SlotID = slotID; }
     void update() __asm__("cHUDFX_update");
-    void copyDispStr(signed char *str) __asm__("cHUDFX_copyDispStr");
-    void set(int id, signed char *displayStr, float decayTime, int data) __asm__("cHUDFX_set");
-    void set1(int id, int displayInt, float fparg0, int data) __asm__("cHUDFX_set1");
-    void setAsync(int fxId, int displayInt, float fparg0, int fxData) __asm__("cHUDFX_setAsync");
-    void setAsync1(int fxId, signed char *displayStr, int data, float fparg0) __asm__("cHUDFX_setAsync1");
+    void expire() { ID = kHFX_Null; }
+
+    eHUDFXID getID() const { return ID; }
+    int getDisplayInt() const { return DisplayInt; }
+    float getAnimPercent() const { return CurDecay / MaxDecay; }
+    int getData() const { return Data; }
+    bool isExpired() const { return ID == kHFX_Null; }
+
+    void copyDispStr(const char* s) __asm__("cHUDFX_copyDispStr");
 };
 
 CHECK_OFFSET(cHUDFX, ID, 0x000);
@@ -73,7 +102,5 @@ CHECK_OFFSET(cHUDFX, DisplayInt, 0x014);
 CHECK_OFFSET(cHUDFX, DisplayStr, 0x018);
 CHECK_OFFSET(cHUDFX, SlotID, 0x098);
 CHECK_SIZE(cHUDFX, 0x9C);
-
-extern "C" int* cHUDFX_cHUDFX(int* hudFx);
 
 #endif

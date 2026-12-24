@@ -1,97 +1,103 @@
 #ifndef AI_RIDERMETRIX_H
 #define AI_RIDERMETRIX_H
 
-// cRiderMetrix: one rider's trick and score tracking (the current trick's power, air, spin, grabs and bonuses, the
-// combo chain, the trick history and the run totals) plus the rider's HUD effects. cRider_addRiderMetrix allocates
-// it (cMemMan_alloc(460, "RiderMetrix")), stores it in cRider::mMetrix and links it with cRiderMetrix_linkToRider.
-// Methods: ai/ridermetrix (the ev* trick events, earnName / earnNameAndPoints, the points getters) and ai/ridermetrix
-// (constructor, destructor). No vtable, no base class.
-//
-// Size 0x1CC [R] (the allocation; On Tour 0x1F0). A FLAT layout, like main/game.h. Member names are EA's, from SSX On
-// Tour's PSP DWARF: its cRiderMetrix derives from cRiderMetrixState (0x000-0x1AB here) and adds Rider onwards.
-// Placed by:
-//   [R] retail's constructor cRiderMetrix::cRiderMetrix and cRiderMetrix_linkToRider;
-//   [U] how retail code uses the field;
-//   [O] On Tour's member order, where the fields on both sides are placed by [R] or [U].
-// Retail differs from On Tour in two ways: On Tour's three leading bools are words here, and a trick definition
-// (tTrickNameDef) is 8 bytes, not 0xC, in TrickHistory and in tRiderStats::BestTrick. Everything else is in On Tour's
-// order and sizes.
-
-#include "layout.h"
+#include "bool32.h"
 #include "bx/memory.h"
-
+#include "layout.h"
 #include "ai/hudfx.h"
-struct cRider;
-struct sTrickDesc;
 
+class cRider;
+struct cBxReplayFrame;
 
-// One step of a hold-bonus table (On Tour struct tHoldBonusDB, 0x8; [O] the globals kBigAirBonusDB, kLongGrabBonusDB,
-// kLongPressBonusDB, kLongPlantBonusDB, kLongRailBonusDB are `const tHoldBonusDB[]` in On Tour, and retail has the same
-// five tables). cRiderMetrix_updateBonusLevelAndCalcPoints (On Tour updateBonusLevelAndCalcPoints(int& curBonusLevel,
-// float curMeasure, const tHoldBonusDB* pBonusDB, eHUDFXID)) reads entry [curBonusLevel] (view sGradeStep_119210).
-// [Staged by views group A.]
+// Where the names and offsets come from: docs/classes/ridermetrix.md.
+
+// The next step of a bonus for holding something long: the seconds (or centimetres) it takes and what it pays. A
+// negative target ends a table.
 struct tHoldBonusDB {
-    float minTarget;                // 0x0 [O]; [U] a negative value ends the table; reached when the measure is >= it;
-                                    //      shown with the HUD effect
-    float points;                   // 0x4 [O]; [U] the step's points, times mPointsMultiplier, rounded
+    float minTarget;                // 0x0
+    float points;                   // 0x4
 };
 
 CHECK_OFFSET(tHoldBonusDB, minTarget, 0x0);
 CHECK_OFFSET(tHoldBonusDB, points, 0x4);
 CHECK_SIZE(tHoldBonusDB, 0x8);
 
-// A trick's name, packed (On Tour struct tTrickNameDef: 0xC bytes of unsigned bit-fields; retail's is 8 bytes, see
-// the header comment). Built by cRiderMetrix_buildTrickName (On Tour buildTrickName(tTrickNameDef& tn, ...)), kept in
-// TrickHistory / tRiderStats::BestTrick. Only the fields cRiderMetrix_checkForMonsterTrick compares are placed
-// (view sTrickBits_11B1A8): it tests them against tMonsterTrick's req* bytes in On Tour's member order, and on a match
-// clears the name and stores the entry's id in monster. Their widths equal On Tour's except orient (On Tour 3 bits).
-// The unnamed bits hold the rest of EA's fields (On Tour: rail, railSpin, takeoff before orient; special (6 bits)
-// before postSpin; uberGrind before grab; toLate (1 bit) between grab and lateGrab; handplant, press, land after
-// lateGrab), not yet placed by a retail use. [Staged by views group A.]
-// lstruct group L2 placed the rest: cWScriptMan_getCurrentTrick(cmd) (On Tour cWScriptMan::getCurrentTrick(int being,
-// int cmd), whose switch returns field `cmd` of tTrickNameDef in member order, 12 = lateGrab asserting) has the same
-// case set in retail (12 missing) and reads cWScriptMan::TrickDef (tTrickNameDef*) through the view sScriptFlags_AF08,
-// whose bit positions agree with every field placed above (orient 10-11 ... postSpin 28-31, grab, lateGrab as its
-// "pad", monster after land). Retail widths differ from On Tour for takeoff, uberGrind and press (noted per field).
+// The grabs a trick's name knows: the plain ones, their tweaks, then the ubers (gStrTrickNameGrab's order). The first
+// grab of each kind follows its LISTHEAD, an empty name. (Values: retail's lists are two grabs longer than On Tour's.)
+enum eTrickNameGrab {
+    kTN_GRAB_NULL = 0,
+    kTN_GRAB_OVERFLOW = 1,          // "Combo Grab": more than the name has room for
+    kTN_GRAB_LISTHEAD = 2,
+    kTN_TWEAK_LISTHEAD = 18,
+    kTN_UBER_LISTHEAD = 34,
+    kTN_GRAB_Num = 85
+};
+
+enum eTrickNameHandplant {
+    kTN_HANDPLANT_NULL = 0, kTN_HANDPLANT_BAL = 1, kTN_HANDPLANT_TRANS = 2, kTN_HANDPLANT_Num = 3
+};
+
+// The other parts of a trick's name, as their word tables have them (these names are ours).
+enum eTrickNameRail {               // the first four are eRailslideMode's
+    kTN_RAIL_NULL = 0, kTN_RAIL_5050 = 1, kTN_RAIL_SWITCH_5050 = 2, kTN_RAIL_FS = 3, kTN_RAIL_BS = 4, kTN_RAIL_BONK = 5
+};
+enum eTrickNameTakeoff {
+    kTN_TAKEOFF_NULL = 0, kTN_TAKEOFF_SWITCH = 1, kTN_TAKEOFF_RAIL = 2, kTN_TAKEOFF_RAIL_SWITCH = 3,
+    kTN_TAKEOFF_LATE = 4, kTN_TAKEOFF_NOSE_PRESS = 5, kTN_TAKEOFF_TAIL_PRESS = 6
+};
+enum eTrickNameOrient { kTN_ORIENT_NULL = 0, kTN_ORIENT_FS = 1, kTN_ORIENT_BS = 2 };
+enum eTrickNameFlip {
+    kTN_FLIP_NULL = 0, kTN_FLIP_FRONT = 1, kTN_FLIP_BACK = 2, kTN_FLIP_RODEO = 3, kTN_FLIP_MISTY = 4
+};
+enum eTrickNameSpecial { kTN_SPECIAL_NULL = 0, kTN_SPECIAL_UNKNOWN = 1 }; // "???", then 53 names of their own
+enum eTrickNameLand {
+    kTN_LAND_NULL = 0, kTN_LAND_AIR = 1, kTN_LAND_FAKIE = 2, kTN_LAND_RAIL = 3, kTN_LAND_NOSE_PRESS = 4,
+    kTN_LAND_TAIL_PRESS = 5
+};
+enum eTrickNamePress {
+    kTN_PRESS_NULL = 0, kTN_PRESS_NOSE = 1, kTN_PRESS_TAIL = 2, kTN_PRESS_NOSE_SLIDE = 3, kTN_PRESS_TAIL_SLIDE = 4,
+    kTN_PRESS_NOSE_BUTTER = 5, kTN_PRESS_TAIL_BUTTER = 6, kTN_PRESS_NOSE_MUFFIN = 7, kTN_PRESS_TAIL_MUFFIN = 8,
+    kTN_PRESS_NOSE_PRESSIDENT = 9, kTN_PRESS_TAIL_PRESSIDENT = 10, kTN_PRESS_NOSE_BUDDHA = 11,
+    kTN_PRESS_TAIL_BUDDHA = 12, kTN_PRESS_BUTTER = 13, kTN_PRESS_LIKE_BUTTER = 14, kTN_PRESS_SWEET_BUTTER = 15
+};
+
+// A trick's name: which word of each table it has, 0 for none. gGenTrickName writes it out.
 struct tTrickNameDef {
-    unsigned int rail : 3;          // w0 bits 0-2 [O]; [U] cWScriptMan_getCurrentTrick case 0 (view sScriptFlags_AF08 f0)
-    unsigned int railSpin : 4;      // w0 bits 3-6 [O]; [U] getCurrentTrick case 1 (f1)
-    unsigned int takeoff : 3;       // w0 bits 7-9 [O] (4 bits in On Tour); [U] getCurrentTrick case 2 (f2, 3 bits)
-    unsigned int orient : 2;        // w0 bits 10-11 [O]; [U] checkForMonsterTrick vs tMonsterTrick::reqOrient
-    unsigned int spin : 4;          // w0 bits 12-15 [O]; [U] vs reqSpin
-    unsigned int reps : 3;          // w0 bits 16-18 [O]; [U] vs reqReps
-    unsigned int flip : 3;          // w0 bits 19-21 [O]; [U] vs reqFlip
-    unsigned int special : 6;       // w0 bits 22-27 [O] (6 bits, between flip and postSpin as in On Tour); [U]
-                                    //      cRiderMetrix_addToHistory tests it against 1 [views2 group A]
-    unsigned int postSpin : 4;      // w0 bits 28-31 [O]; [U] vs reqPostSpin
-    unsigned int uberGrind : 3;     // w1 bits 0-2 [O] (4 bits in On Tour); [U] getCurrentTrick case 9 (f9, 3 bits)
-    unsigned int grab : 7;          // w1 bits 3-9 [O]; [U] vs reqGrab
-    unsigned int toLate : 1;        // w1 bit 10 [O]; [U] getCurrentTrick case 11 (f11)
-    unsigned int lateGrab : 7;      // w1 bits 11-17 [O]; [U] vs reqLateGrab
-    unsigned int handplant : 2;     // w1 bits 18-19 [O]; [U] getCurrentTrick case 13 (f13)
-    unsigned int press : 4;         // w1 bits 20-23 [O] (5 bits in On Tour); [U] getCurrentTrick case 15 (f15, 4 bits)
-    unsigned int land : 3;          // w1 bits 24-26 [O] (in a third word there); [U] getCurrentTrick case 14 (f14)
-    unsigned int monster : 5;       // w1 bits 27-31 [O] (eTrickNameMonster, 5 bits as in On Tour); [U] checkForMonsterTrick
-                                    //      stores the matching entry's id after MEM_fill(tn, 0, 8)
+    unsigned int rail : 3;          // w0 bits 0-2, eTrickNameRail
+    unsigned int railSpin : 4;      // w0 bits 3-6, half turns on the rail
+    unsigned int takeoff : 3;       // w0 bits 7-9, eTrickNameTakeoff
+    unsigned int orient : 2;        // w0 bits 10-11, eTrickNameOrient
+    unsigned int spin : 4;          // w0 bits 12-15, half turns
+    unsigned int reps : 3;          // w0 bits 16-18, how many flips
+    unsigned int flip : 3;          // w0 bits 19-21, eTrickNameFlip
+    unsigned int special : 6;       // w0 bits 22-27, a name for the spin and flip together
+    unsigned int postSpin : 4;      // w0 bits 28-31, half turns beside the flips
+    unsigned int uberGrind : 3;     // w1 bits 0-2
+    unsigned int grab : 7;          // w1 bits 3-9, eTrickNameGrab
+    unsigned int toLate : 1;        // w1 bit 10
+    unsigned int lateGrab : 7;      // w1 bits 11-17, eTrickNameGrab
+    unsigned int handplant : 2;     // w1 bits 18-19, eTrickNameHandplant
+    unsigned int press : 4;         // w1 bits 20-23, eTrickNamePress
+    unsigned int land : 3;          // w1 bits 24-26, eTrickNameLand
+    unsigned int monster : 5;       // w1 bits 27-31, a monster trick: it stands alone
 };
 
 CHECK_SIZE(tTrickNameDef, 0x8);
 
-// A named monster trick (On Tour struct tMonsterTrick, 0x10; [O] the global gMonsterComboTable is tMonsterTrick[48]
-// in On Tour; retail's has 24 entries, the loop bound of cRiderMetrix_checkForMonsterTrick; view sTrickBonus_11B1A8).
-// [Staged by views group A.]
+// A monster trick: a combination with a name and a bonus of its own.
 struct tMonsterTrick {
-    int id;                         // 0x0 [O] eTrickNameMonster; [U] stored into tTrickNameDef::monster on a match
-    int points;                     // 0x4 [O]; [U] checkForMonsterTrick returns it (the bonus)
-    unsigned char reqOrient;        // 0x8 [O]; [U] compared with tTrickNameDef::orient
-    unsigned char reqSpin;          // 0x9 [O]; [U] vs spin
-    unsigned char reqReps;          // 0xA [O]; [U] vs reps
-    unsigned char reqFlip;          // 0xB [O]; [U] vs flip
-    unsigned char reqPostSpin;      // 0xC [O]; [U] vs postSpin
-    unsigned char reqGrab;          // 0xD [O]; [U] vs grab
-    unsigned char reqLateGrab;      // 0xE [O]; [U] vs lateGrab
-    char unk_0F[0x1];               // 0xF padding
+    int id;                         // 0x0 tTrickNameDef::monster
+    int points;                     // 0x4
+    unsigned char reqOrient;        // 0x8 what the trick's name must have
+    unsigned char reqSpin;          // 0x9
+    unsigned char reqReps;          // 0xA
+    unsigned char reqFlip;          // 0xB
+    unsigned char reqPostSpin;      // 0xC
+    unsigned char reqGrab;          // 0xD
+    unsigned char reqLateGrab;      // 0xE
 };
+
+const int kNumMonsterTricks = 24;
 
 CHECK_OFFSET(tMonsterTrick, id, 0x0);
 CHECK_OFFSET(tMonsterTrick, points, 0x4);
@@ -104,45 +110,45 @@ CHECK_OFFSET(tMonsterTrick, reqGrab, 0xD);
 CHECK_OFFSET(tMonsterTrick, reqLateGrab, 0xE);
 CHECK_SIZE(tMonsterTrick, 0x10);
 
-// A rider's run totals (On Tour tRiderStats, 0xB0 there: BestTrick is 8 bytes here).
+// A rider's totals for the run.
 struct tRiderStats {
-    int SpinDegs;                    // 0x00 [O]; [U] earnNameAndPoints adds the trick's spin
-    int FlipDegs;                    // 0x04 [O]
-    int NumGrabs;                    // 0x08 [O]
-    int NumHandplants;               // 0x0C [O]
-    int NumRails;                    // 0x10 [O]
-    int NumTricksLanded;             // 0x14 [O]
-    int NumUberTricks;               // 0x18 [O]
-    int NumSuperUberTricks;          // 0x1C [O]
-    int NumUberGrindTricks;          // 0x20 [O]
-    int NumResets;                   // 0x24 [O]; [U] evReset counts
-    int NumWipeouts;                 // 0x28 [O]; [U] evWipeout counts
-    int NumFrags;                    // 0x2C [O]
-    int NumDeaths;                   // 0x30 [O]; [U] evWipeout
-    int NumMultipliers;              // 0x34 [O]
-    int NumComboChainLinks;          // 0x38 [O]
-    int NumPerfectLandingBonus;      // 0x3C [O]
-    int NumLastSecondLandingBonus;   // 0x40 [O]
-    float AirTime;                   // 0x44 [O]
-    float GrabTime;                  // 0x48 [O]
-    float RailDist;                  // 0x4C [O]
-    float BiggestAirTime;            // 0x50 [O]
-    float BiggestGrabTime;           // 0x54 [O]
-    float BiggestRailDist;           // 0x58 [O]
-    float BiggestHandplantTime;      // 0x5C [O]
-    float MaxSpeedCPS;               // 0x60 [O]
-    float MaxAvgSpeedCPS;            // 0x64 [O]
-    float SumSpeedCPS;               // 0x68 [O]
-    float SumTick;                   // 0x6C [O]
-    int TricksAtLevel[6];            // 0x70 [O]
-    int LongestCombo;                // 0x88 [O]
-    int BestComboPoints;             // 0x8C [O]
-    int BestTrickPoints;             // 0x90 [O]; [U] earnNameAndPoints keeps the best
-    tTrickNameDef BestTrick;         // 0x94 [O] (8 bytes in retail); [U] stored with BestTrickPoints
-    int TotalPoints;                 // 0x9C [O]; [U] evAddPoints
-    int TotalStylePoints;            // 0xA0 [O]
-    int TotalPointsLostToWipeouts;   // 0xA4 [O]; [U] evWipeout
-    int TotalPointsLostToResets;     // 0xA8 [O]; [U] evReset
+    int SpinDegs;                   // 0x00
+    int FlipDegs;                   // 0x04
+    int NumGrabs;                   // 0x08
+    int NumHandplants;              // 0x0C
+    int NumRails;                   // 0x10
+    int NumTricksLanded;            // 0x14
+    int NumUberTricks;              // 0x18
+    int NumSuperUberTricks;         // 0x1C
+    int NumUberGrindTricks;         // 0x20
+    int NumResets;                  // 0x24
+    int NumWipeouts;                // 0x28
+    int NumFrags;                   // 0x2C
+    int NumDeaths;                  // 0x30
+    int NumMultipliers;             // 0x34
+    int NumComboChainLinks;         // 0x38
+    int NumPerfectLandingBonus;     // 0x3C
+    int NumLastSecondLandingBonus;  // 0x40
+    float AirTime;                  // 0x44
+    float GrabTime;                 // 0x48
+    float RailDist;                 // 0x4C
+    float BiggestAirTime;           // 0x50
+    float BiggestGrabTime;          // 0x54
+    float BiggestRailDist;          // 0x58
+    float BiggestHandplantTime;     // 0x5C
+    float MaxSpeedCPS;              // 0x60
+    float MaxAvgSpeedCPS;           // 0x64
+    float SumSpeedCPS;              // 0x68
+    float SumTick;                  // 0x6C
+    int TricksAtLevel[6];           // 0x70
+    int LongestCombo;               // 0x88
+    int BestComboPoints;            // 0x8C
+    int BestTrickPoints;            // 0x90
+    tTrickNameDef BestTrick;        // 0x94
+    int TotalPoints;                // 0x9C
+    int TotalStylePoints;           // 0xA0
+    int TotalPointsLostToWipeouts;  // 0xA4
+    int TotalPointsLostToResets;    // 0xA8
 };
 
 CHECK_OFFSET(tRiderStats, TricksAtLevel, 0x70);
@@ -150,11 +156,7 @@ CHECK_OFFSET(tRiderStats, BestTrick, 0x94);
 CHECK_OFFSET(tRiderStats, TotalPointsLostToResets, 0xA8);
 CHECK_SIZE(tRiderStats, 0xAC);
 
-struct cBxReplayFrame;
-
-// Where awarded cash comes from (cRiderMetrix_evAddCash's kind). [O] On Tour's enum eRiderMetrixCashSource (evAddCash's
-// source), names and values; [U] evAddCash shows kHFX_EarnTrickPointCash, kHFX_EarnBonusCash, kHFX_EarnComboCash and
-// kHFX_EarnCollectible for 0-3 and no popup for kRMCS_Mission.
+// Where awarded cash comes from.
 enum eRiderMetrixCashSource {
     kRMCS_TrickSuccess = 0,
     kRMCS_BonusCash = 1,
@@ -163,166 +165,207 @@ enum eRiderMetrixCashSource {
     kRMCS_Mission = 4
 };
 
-struct cRiderMetrix {
-    // cRiderMetrixState
-    int InitTrickIsFakie;            // 0x000 [O] (bool there)
-    int InitTrickIsPipe;             // 0x004 [O] (bool there)
-    int InitTrickIsLateSpin;         // 0x008 [O] (bool there); [U] evLateSpin
-    int InitTrickRailslideMode;      // 0x00C [O]
-    int InitTrickPressMode;          // 0x010 [O]
-    float CurTrickPower;             // 0x014 [O]; [U] earnName / earnNameAndPoints
-    float CurTrickPointMult;         // 0x018 [O]; [U] getCurTrickPointsWithMult
-    float CurTrickStylePower;        // 0x01C [O]; [U] getCurTrickStyleSubPoints
-    int CurTrickRailslideMode;       // 0x020 [O]
-    float CurTrickRailslideDist;     // 0x024 [O]
-    int CurTrickPressMode;           // 0x028 [O]
-    float CurTrickPressSec;          // 0x02C [O]
-    float CurTrickAirSec;            // 0x030 [O]
-    float CurTrickSpinAng;           // 0x034 [O]; [U] evLateSpin
-    float CurTrickFlipAng;           // 0x038 [O]; [U] evFlip
-    float CurGrabPowerPerTick;       // 0x03C [O]
-    float CurGrabHoldSec;            // 0x040 [O]
-    float CurTrickTotalGrabHoldSec;  // 0x044 [O]
-    float CurTrickMaxGrabHoldSec;    // 0x048 [O]
-    int CurTrickNumGrabs;            // 0x04C [O]
-    int CurTrickNumTweaks;           // 0x050 [O]
-    int CurTrickNumUbers;            // 0x054 [O]; [U] evUberGrindEnd
-    int CurTrickNumSuperUbers;       // 0x058 [O]
-    int CurTrickIsUber;              // 0x05C [O] (bool there)
-    int CurTrickGrabList[3];         // 0x060 [O] eTrickNameGrab[3]
-    float CurTrickUberGrindHoldSec;  // 0x06C [O]
-    int CurTrickUberGrind;           // 0x070 [O] eTrickNameUberGrind; [U] evTakeoff clears it
-    int CurTrickNumUberGrinds;       // 0x074 [O]; [U] evUberGrindEnd
-    float CurTrickHandplantHoldSec;  // 0x078 [O]; [U] evHandplantStart
-    int CurTrickHandplant;           // 0x07C [O] eTrickNameHandplant; [U] evHandplantStart
-    int CurTrickNumHandplants;       // 0x080 [O]; [U] evHandplantEnd
-    int CurTrickBonusPoints;         // 0x084 [O]
-    int CurTrickBigAirBonusLevel;    // 0x088 [O]
-    int CurTrickLongGrabBonusLevel;  // 0x08C [O]
-    int CurTrickLongPressBonusLevel; // 0x090 [O]
-    int CurTrickLongPlantBonusLevel; // 0x094 [O]
-    int CurTrickLongRailBonusLevel;  // 0x098 [O]
-    int NumCombos;                   // 0x09C [O]; [U] resetComboChain
-    int ComboPoints;                 // 0x0A0 [O]; [U] resetComboChain, losePoints
-    float ComboResetDelay;           // 0x0A4 [O]; [U] delayComboChainReset, cancelComboChainReset
-    tTrickNameDef TrickHistory[10];  // 0x0A8 [O] (8 bytes each in retail)
-    int TrickHistoryPtr;             // 0x0F8 [O]
-    tRiderStats Totals;              // 0x0FC [O]
-    float CurAvgSpeedCPS;            // 0x1A8 [O]
-    // cRiderMetrix
-    cRider* Rider;                   // 0x1AC [O]; [R] ctor = 0, linkToRider stores the rider
-    cHUDFX* HUDfx;                   // 0x1B0 [O]; [R] ctor = 0; linkToRider allocates 44 (0x9C each, "cHUDFX")
-    int NumHUDfx;                    // 0x1B4 [O]; [R] ctor = 0, linkToRider = 44
-    unsigned int ActiveFXListCache[2]; // 0x1B8 [O]
-    int IsActiveFXListCacheInvalid;  // 0x1C0 [O] (bool there)
-    float mPointsMultiplier;         // 0x1C4 [O]; [R] ctor = 1.0; [U] evAddPoints, getCurTrickPoints
-    int mPointsTotalInitial;         // 0x1C8 [O]; [R] ctor = 0; [U] setInitialPointsTotal
+// What is wrong with a spin (or right): the stick and the turn disagree.
+enum eStyleType {
+    keStyleType_None = 0,
+    keStyleType_Stall = 1,
+    keStyleType_OffAxis = 2,
+    keStyleType_Inverted = 3,
+    keStyleType_LateSpin = 4,
+    keStyleType_LateFlip = 5
+};
 
-    // Methods bound to their retail symbols by asm labels.
-    void addToComboChain(int points) __asm__("cRiderMetrix_addToComboChain");
-    void cancelComboChainReset() __asm__("cRiderMetrix_cancelComboChainReset");
-    void delayComboChainReset(float seconds) __asm__("cRiderMetrix_delayComboChainReset");
-    void earnComboChain() __asm__("cRiderMetrix_earnComboChain");
-    int allocHUDfx(int type) __asm__("cRiderMetrix_allocHUDfx");
-    void addGrab(int value) __asm__("cRiderMetrix_addGrab");
-    int calcTrickLevel(int points) const __asm__("cRiderMetrix_calcTrickLevel");
-    float evFinishRace() __asm__("cRiderMetrix_evFinishRace");
-    float evFrag() __asm__("cRiderMetrix_evFrag");
-    float evCollectMultiplier(float value) __asm__("cRiderMetrix_evCollectMultiplier");
-    float evCheckpoint(int timeBonusSec) __asm__("cRiderMetrix_evCheckpoint");
-    float evAddPoints(int pts) __asm__("cRiderMetrix_evAddPoints");
-    float evGrabHold(int id) __asm__("cRiderMetrix_evGrabHold");
-    float evReleaseGrab(int grabID) __asm__("cRiderMetrix_evReleaseGrab");
-    float evFlip(float x) __asm__("cRiderMetrix_evFlip");
-    float evRailSpin(float rad, int rsm) __asm__("cRiderMetrix_evRailSpin__FPvi");
-    float evPressStart(int pressMode) __asm__("cRiderMetrix_evPressStart");
-    float evPressEnd() __asm__("cRiderMetrix_evPressEnd");
-    float evPressPivot(int pressMode) __asm__("cRiderMetrix_evPressPivot");
-    float evHandplantStart(int plant) __asm__("cRiderMetrix_evHandplantStart");
-    float evHandplantEnd() __asm__("cRiderMetrix_evHandplantEnd");
-    float evLateSpin(bool isFakieInit) __asm__("cRiderMetrix_evLateSpin");
-    float evLand(bool stance, int alternate, int style, int flag) __asm__("cRiderMetrix_evLand");
-    float evMissionStart() __asm__("cRiderMetrix_evMissionStart");
-    float evMissionSuccess(int amount) __asm__("cRiderMetrix_evMissionSuccess");
-    void earnName(bool stance, bool alternate, int style, int flag) __asm__("cRiderMetrix_earnName");
-    float earnNameAndPoints(bool stance, int alternate, int style, int flag, bool takeoff)
-        __asm__("cRiderMetrix_earnNameAndPoints");
-    void linkToRider(cRider* rider) __asm__("cRiderMetrix_linkToRider");
-    int hasActiveHUDfx(int type) __asm__("cRiderMetrix_hasActiveHUDfx");
-    float getCurTrickPower() const __asm__("cRiderMetrix_getCurTrickPower__FPv");
-    int getCurTrickStyleSubPoints() const __asm__("cRiderMetrix_getCurTrickStyleSubPoints");
-    int getCurTrickPoints() const __asm__("cRiderMetrix_getCurTrickPoints");
-    int getCurTrickPointsWithMult() const __asm__("cRiderMetrix_getCurTrickPointsWithMult");
-    float evReset(bool isUserReset) __asm__("cRiderMetrix_evReset");
-    float evSplitTime(int value) __asm__("cRiderMetrix_evSplitTime");
-    float evSplitPoints(int value) __asm__("cRiderMetrix_evSplitPoints");
-    float evUberGrindStart(int grindID, int rsm) __asm__("cRiderMetrix_evUberGrindStart__FPvii");
-    float evUberGrindEnd(int rsm) __asm__("cRiderMetrix_evUberGrindEnd");
-    float evWipeout(int flag) __asm__("cRiderMetrix_evWipeout");
-    float evWipeoutRecover(bool isUserRecover) __asm__("cRiderMetrix_evWipeoutRecover");
-    float evTakeoff(bool isFakieTakeoff, bool isPipeTakeoff) __asm__("cRiderMetrix_evTakeoff");
-    cHUDFX* getHUDfx(int id) { return HUDfx ? &HUDfx[id] : 0; }
-    void resetHUDfx() __asm__("cRiderMetrix_resetHUDfx");
-    void writeToReplayFrame(cBxReplayFrame* obj) __asm__("cRiderMetrix_writeToReplayFrame");
-    void readFromReplayFrame(cBxReplayFrame* obj) __asm__("cRiderMetrix_readFromReplayFrame");
-    void setInitialPointsTotal(int pointsTotal) __asm__("cRiderMetrix_setInitialPointsTotal");
-    void reset() __asm__("cRiderMetrix_reset");
-    void resetTotals() __asm__("cRiderMetrix_resetTotals");
-    void resetComboChain() __asm__("cRiderMetrix_resetComboChain");
-    void resetCurTrick() __asm__("cRiderMetrix_resetCurTrick");
-    void removeHUDfx(int type) __asm__("cRiderMetrix_removeHUDfx");
-    void update() __asm__("cRiderMetrix_update");
-    void updateStaticHUD() __asm__("cRiderMetrix_updateStaticHUD");
-    int updateBonusLevelAndCalcPoints(int& idx, float x, const tHoldBonusDB* tbl, int type)
-        __asm__("cRiderMetrix_updateBonusLevelAndCalcPoints");
-    int losePoints() __asm__("cRiderMetrix_losePoints");
-    float evAutoResetSurface() __asm__("cRiderMetrix_evAutoResetSurface__FPv");
-    float evDangerLevelChange(int dangerLevel) __asm__("cRiderMetrix_evDangerLevelChange__FPv");
-    int addHUDfx(int hfx, const char* displayStr, float decayTime, int data) __asm__("cRiderMetrix_addHUDfx");
-    int addHUDfx1(int type, int value, int data, float duration) __asm__("cRiderMetrix_addHUDfx1");
-    float evSpin(float x) __asm__("cRiderMetrix_evSpin");
-    float evAddCash(eRiderMetrixCashSource kind, int amount) __asm__("cRiderMetrix_evAddCash");
-    void addTrick(const tTrickNameDef* id, bool repeat) __asm__("cRiderMetrix_addTrick");
-    int addToHistory(const tTrickNameDef* id_) __asm__("cRiderMetrix_addToHistory");
-    bool buildTrickName(tTrickNameDef& vid, bool stance, int alternate, int style, int flag)
-        __asm__("cRiderMetrix_buildTrickName");
-    int checkForMonsterTrick(tTrickNameDef& id) __asm__("cRiderMetrix_checkForMonsterTrick");
+// The part of cRiderMetrix a replay keeps. "InitTrick" is how the trick in progress began, "CurTrick" what it has so
+// far. A time or distance of -1 means: not doing that now.
+struct cRiderMetrixState {
+    enum { kTrickHistorySize = 10 };
 
-    // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
+    bool32 InitTrickIsFakie;         // 0x000
+    bool32 InitTrickIsPipe;          // 0x004
+    bool32 InitTrickIsLateSpin;      // 0x008
+    int InitTrickRailslideMode;      // 0x00C eRailslideMode
+    int InitTrickPressMode;          // 0x010 ePressMode
+    float CurTrickPower;             // 0x014 what it adds to the boost bar; kTrickPowerToPointsScale points each
+    float CurTrickPointMult;         // 0x018 the best multiplier collected during it
+    float CurTrickStylePower;        // 0x01C
+    int CurTrickRailslideMode;       // 0x020 eRailslideMode
+    float CurTrickRailslideDist;     // 0x024
+    int CurTrickPressMode;           // 0x028 ePressMode
+    float CurTrickPressSec;          // 0x02C
+    float CurTrickAirSec;            // 0x030
+    float CurTrickSpinAng;           // 0x034 radians
+    float CurTrickFlipAng;           // 0x038
+    float CurGrabPowerPerTick;       // 0x03C
+    float CurGrabHoldSec;            // 0x040
+    float CurTrickTotalGrabHoldSec;  // 0x044
+    float CurTrickMaxGrabHoldSec;    // 0x048
+    int CurTrickNumGrabs;            // 0x04C
+    int CurTrickNumTweaks;           // 0x050
+    int CurTrickNumUbers;            // 0x054
+    int CurTrickNumSuperUbers;       // 0x058
+    bool32 CurTrickIsUber;           // 0x05C
+    int CurTrickGrabList[3];         // 0x060 eTrickNameGrab
+    float CurTrickUberGrindHoldSec;  // 0x06C
+    int CurTrickUberGrind;           // 0x070 which of the four, 0 for none
+    int CurTrickNumUberGrinds;       // 0x074
+    float CurTrickHandplantHoldSec;  // 0x078
+    int CurTrickHandplant;           // 0x07C eTrickNameHandplant
+    int CurTrickNumHandplants;       // 0x080
+    int CurTrickBonusPoints;         // 0x084 for holding something long
+    int CurTrickBigAirBonusLevel;    // 0x088 the next entry of each bonus table
+    int CurTrickLongGrabBonusLevel;  // 0x08C
+    int CurTrickLongPressBonusLevel; // 0x090
+    int CurTrickLongPlantBonusLevel; // 0x094
+    int CurTrickLongRailBonusLevel;  // 0x098
+    int NumCombos;                   // 0x09C tricks in the combo chain
+    int ComboPoints;                 // 0x0A0
+    float ComboResetDelay;           // 0x0A4 seconds on the ground until the chain is cashed in; -1: not running
+    tTrickNameDef TrickHistory[kTrickHistorySize];  // 0x0A8 the last tricks: a repeat pays less
+    int TrickHistoryPtr;             // 0x0F8
+    tRiderStats Totals;              // 0x0FC
+    float CurAvgSpeedCPS;            // 0x1A8
+};
+
+CHECK_OFFSET(cRiderMetrixState, CurTrickPower, 0x014);
+CHECK_OFFSET(cRiderMetrixState, CurTrickGrabList, 0x060);
+CHECK_OFFSET(cRiderMetrixState, ComboResetDelay, 0x0A4);
+CHECK_OFFSET(cRiderMetrixState, TrickHistory, 0x0A8);
+CHECK_OFFSET(cRiderMetrixState, Totals, 0x0FC);
+CHECK_OFFSET(cRiderMetrixState, CurAvgSpeedCPS, 0x1A8);
+CHECK_SIZE(cRiderMetrixState, 0x1AC);
+
+// One rider's scoring: the trick in progress, the combo chain, the run's totals, and the effects that show them on the
+// rider's HUD. The controls report what the rider does through the ev functions; each returns what it is worth on the
+// boost bar.
+class cRiderMetrix : public cRiderMetrixState {
+public:
+    cRider* Rider;                      // 0x1AC
+    cHUDFX* HUDfx;                      // 0x1B0 null for a rider without a view
+    int NumHUDfx;                       // 0x1B4
+    unsigned int ActiveFXListCache[2];  // 0x1B8 a bit for each eHUDFXID on show
+    bool32 IsActiveFXListCacheInvalid;  // 0x1C0
+    float mPointsMultiplier;            // 0x1C4 all points (the half points cheat)
+    int mPointsTotalInitial;            // 0x1C8
+
     cRiderMetrix() __asm__("__12cRiderMetrix");
     ~cRiderMetrix();
     static void operator delete(void* p) { operator_delete((int*)p); }
-    static float evDangerFail() __asm__("cRiderMetrix_evDangerFail");
+    void linkToRider(cRider* rider) __asm__("cRiderMetrix_linkToRider");
+    void reset() __asm__("cRiderMetrix_reset");
+    void resetTotals() __asm__("cRiderMetrix_resetTotals");
+    void update() __asm__("cRiderMetrix_update");
+    void setInitialPointsTotal(int pointsTotal) __asm__("cRiderMetrix_setInitialPointsTotal");
+    void writeToReplayFrame(cBxReplayFrame* data) __asm__("cRiderMetrix_writeToReplayFrame");
+    void readFromReplayFrame(cBxReplayFrame* data) __asm__("cRiderMetrix_readFromReplayFrame");
+
+    cHUDFX* getHUDfx(int id) { return HUDfx ? &HUDfx[id] : 0; }
+    void resetHUDfx() __asm__("cRiderMetrix_resetHUDfx");
+    bool hasActiveHUDfx(int hudFXID) __asm__("cRiderMetrix_hasActiveHUDfx");
+
+    // rsm is an eRailslideMode, press an ePressMode.
+    float evTakeoff(bool isFakieTakeoff, bool isPipeTakeoff) __asm__("cRiderMetrix_evTakeoff");
+    float evLand(bool isFakieLand, bool isPipeLand, int rsmLand, int pressLand) __asm__("cRiderMetrix_evLand");
+    float evReset(bool isUserReset) __asm__("cRiderMetrix_evReset");
+    float evWipeout(bool isFrag) __asm__("cRiderMetrix_evWipeout");
+    float evWipeoutRecover(bool isUserRecover) __asm__("cRiderMetrix_evWipeoutRecover");
+    float evFinishRace() __asm__("cRiderMetrix_evFinishRace");
+    float evGrabHold(int grabID) __asm__("cRiderMetrix_evGrabHold");
+    float evReleaseGrab(int grabID) __asm__("cRiderMetrix_evReleaseGrab");
+    float evSpin(float rad) __asm__("cRiderMetrix_evSpin");
+    float evFlip(float rad) __asm__("cRiderMetrix_evFlip");
+    float evRailSpin(float rad, int rsm) __asm__("cRiderMetrix_evRailSpin__FPvi");
+    float evLateSpin(bool isFakieInit) __asm__("cRiderMetrix_evLateSpin");
+    float evUberGrindStart(int grindID, int rsm) __asm__("cRiderMetrix_evUberGrindStart__FPvii");
+    float evUberGrindEnd(int rsm) __asm__("cRiderMetrix_evUberGrindEnd");
+    float evHandplantStart(eTrickNameHandplant plant) __asm__("cRiderMetrix_evHandplantStart");
+    float evHandplantEnd() __asm__("cRiderMetrix_evHandplantEnd");
+    float evPressStart(int pressMode) __asm__("cRiderMetrix_evPressStart");
+    float evPressEnd() __asm__("cRiderMetrix_evPressEnd");
+    float evPressPivot(int pressMode) __asm__("cRiderMetrix_evPressPivot");
+    float evFrag() __asm__("cRiderMetrix_evFrag");
+    float evCollectMultiplier(float factor) __asm__("cRiderMetrix_evCollectMultiplier");
+    float evCheckpoint(int sec) __asm__("cRiderMetrix_evCheckpoint");
+    float evSplitTime(int sec) __asm__("cRiderMetrix_evSplitTime");
+    float evSplitPoints(int points) __asm__("cRiderMetrix_evSplitPoints");
+    float evAddPoints(int trickPoints) __asm__("cRiderMetrix_evAddPoints");
+    float evAddCash(eRiderMetrixCashSource source, int money) __asm__("cRiderMetrix_evAddCash");
+    float evAutoResetSurface() __asm__("cRiderMetrix_evAutoResetSurface__FPv");
+    float evDangerLevelChange(int newDangerLevel) __asm__("cRiderMetrix_evDangerLevelChange__FPv");
+    float evDangerFail() __asm__("cRiderMetrix_evDangerFail");
+    float evMissionStart() __asm__("cRiderMetrix_evMissionStart");
+    float evMissionSuccess(int money) __asm__("cRiderMetrix_evMissionSuccess");
+
+private:
+    void removeHUDfx(eHUDFXID hfx) __asm__("cRiderMetrix_removeHUDfx");
+    int addHUDfx(eHUDFXID hfx, const char* displayStr, float decayTime, int data) __asm__("cRiderMetrix_addHUDfx");
+    int addHUDfx(eHUDFXID hfx, int displayInt, float decayTime, int data) __asm__("cRiderMetrix_addHUDfx1");
+    int allocHUDfx(eHUDFXID hfx) __asm__("cRiderMetrix_allocHUDfx");
+    void updateStaticHUD() __asm__("cRiderMetrix_updateStaticHUD");
+
+    void resetCurTrick() __asm__("cRiderMetrix_resetCurTrick");
+    float getCurTrickPower() const __asm__("cRiderMetrix_getCurTrickPower__FPv");
+    int getCurTrickPoints() const __asm__("cRiderMetrix_getCurTrickPoints");
+    int getCurTrickPointsWithMult() const __asm__("cRiderMetrix_getCurTrickPointsWithMult");
+    int getCurTrickStyleSubPoints() const __asm__("cRiderMetrix_getCurTrickStyleSubPoints");
+    void addGrab(int grabID) __asm__("cRiderMetrix_addGrab");
+    int updateBonusLevelAndCalcPoints(int& curBonusLevel, float curMeasure, const tHoldBonusDB* pBonusDB,
+                                      eHUDFXID hfxAdvance) __asm__("cRiderMetrix_updateBonusLevelAndCalcPoints");
+    int calcTrickLevel(int trickPoints) const __asm__("cRiderMetrix_calcTrickLevel");
+
+    void earnName(bool isFakieLand, bool isPipeLand, int rsmLand, int pressLand) __asm__("cRiderMetrix_earnName");
+    float earnNameAndPoints(bool isFakieLand, bool isPipeLand, int rsmLand, int pressLand, bool isTakeoff)
+        __asm__("cRiderMetrix_earnNameAndPoints");
+    int losePoints() __asm__("cRiderMetrix_losePoints");
+    bool buildTrickName(tTrickNameDef& tn, bool isFakieLand, bool isPipeLand, int rsmLand, int pressLand)
+        __asm__("cRiderMetrix_buildTrickName");
+    int checkForMonsterTrick(tTrickNameDef& tn) __asm__("cRiderMetrix_checkForMonsterTrick");
+    void addTrick(const tTrickNameDef* td, bool isRepeat) __asm__("cRiderMetrix_addTrick");
+    int addToHistory(const tTrickNameDef* tn) __asm__("cRiderMetrix_addToHistory");
+
+    void resetComboChain() __asm__("cRiderMetrix_resetComboChain");
+    void addToComboChain(int points) __asm__("cRiderMetrix_addToComboChain");
+    void cancelComboChainReset() __asm__("cRiderMetrix_cancelComboChainReset");
+    void delayComboChainReset(float delaySec) __asm__("cRiderMetrix_delayComboChainReset");
+    void earnComboChain() __asm__("cRiderMetrix_earnComboChain");
 };
 
-CHECK_OFFSET(cRiderMetrix, CurTrickPower, 0x014);
-CHECK_OFFSET(cRiderMetrix, CurTrickGrabList, 0x060);
-CHECK_OFFSET(cRiderMetrix, ComboResetDelay, 0x0A4);
-CHECK_OFFSET(cRiderMetrix, TrickHistory, 0x0A8);
-CHECK_OFFSET(cRiderMetrix, Totals, 0x0FC);
-CHECK_OFFSET(cRiderMetrix, CurAvgSpeedCPS, 0x1A8);
 CHECK_OFFSET(cRiderMetrix, Rider, 0x1AC);
 CHECK_OFFSET(cRiderMetrix, mPointsMultiplier, 0x1C4);
 CHECK_SIZE(cRiderMetrix, 0x1CC);
 
-extern char* gStrTrickNameOrient[];
-extern char* gStrTrickNameRail[];
-extern char* gStrTrickNameRailspin[];
-extern char* gStrTrickNameSpin[];
-extern char* gStrTrickNameTakeoff[];
-extern int gStrTrickNameGrab[];
-extern signed char gGenIntStr_gQuickBuf[];
-extern tHoldBonusDB kBigAirBonusDB[];
-extern tHoldBonusDB kLongGrabBonusDB[];
-extern tHoldBonusDB kLongPlantBonusDB[];
-extern tHoldBonusDB kLongPressBonusDB[];
-extern tHoldBonusDB kLongRailBonusDB[];
-extern tMonsterTrick gMonsterComboTable[];
-extern unsigned char gKickerSpecial[][11];
-extern unsigned char gWallSpecial[][11];
+// The words of a trick's name, by tTrickNameDef's fields.
+extern const char* gStrTrickNameRail[];
+extern const char* gStrTrickNameRailspin[];
+extern const char* gStrTrickNameTakeoff[];
+extern const char* gStrTrickNameOrient[];
+extern const char* gStrTrickNameSpin[];
+extern const char* gStrTrickNameReps[];
+extern const char* gStrTrickNameFlip[];
+extern const char* gStrTrickNameSpecial[];
+extern const char* gStrTrickNamePostspin[];
+extern const char* gStrTrickNameUberGrind[];
+extern const char* gStrTrickNameGrab[];
+extern const char* gStrTrickNameTolate[2];
+extern const char* gStrTrickNameHandplant[];
+extern const char* gStrTrickNamePress[];
+extern const char* gStrTrickNameLand[];
+extern const char* gStrTrickNameMonster[];
 
-extern "C" int gGetGrabName(int grabIndex);
-extern "C" void gGenMonsterTrickReqName(char* buf, int trick, int size);
-extern "C" void gGenTrickName(char* out, const sTrickDesc* nameDef, int);
+// [half turns][flips]: tTrickNameDef::special off a kicker, and from wall to wall. BS turns count from 14 on,
+// back flips from 5.
+extern const unsigned char gKickerSpecial[][11];
+extern const unsigned char gWallSpecial[][11];
+
+extern const tHoldBonusDB kBigAirBonusDB[];
+extern const tHoldBonusDB kLongGrabBonusDB[];
+extern const tHoldBonusDB kLongPressBonusDB[];
+extern const tHoldBonusDB kLongPlantBonusDB[];
+extern const tHoldBonusDB kLongRailBonusDB[];
+extern const tMonsterTrick gMonsterComboTable[];
+extern char gGenIntStr_gQuickBuf[];
+
+const char* gGetGrabName(int grabID) __asm__("gGetGrabName");
+void gGenTrickName(char* destBuf, const tTrickNameDef* name, int bufSize) __asm__("gGenTrickName");
+void gGenMonsterTrickReqName(char* destBuf, int mt, int bufSize) __asm__("gGenMonsterTrickReqName");
 
 #endif

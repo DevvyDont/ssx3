@@ -7,6 +7,7 @@
 // Where the names and offsets come from: docs/classes/motions.md.
 
 #include "ai/rider.h"
+#include "bool32.h"
 #include "bx/math3d.h"
 #include "layout.h"
 #include "vtable.h"
@@ -27,7 +28,7 @@ struct cHandplantMotionState {  // what a replay frame keeps
     float ElapsedSec;           // 0x88
     float InitTangentSpeed;     // 0x8C the speed along the lip at the start
     int IsRailSpline;           // 0x90
-    int IsToeside;              // 0x94
+    bool32 IsToeside;           // 0x94
     char pad_98[0x8];
 };
 

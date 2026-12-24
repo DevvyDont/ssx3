@@ -1,248 +1,161 @@
 #include "common.h"
-#include "minmax.h"
-#include "eefpu.h"
-#include "vu0.h"
-#include "be/beintoption.h"
-#include "camera/camera.h"
-#include "replay/playbackman.h"
-#include "visualfx/transitionman.h"
-#include "be/beintplayer.h"
-#include "animation/animsequencer.h"
 #include "ai/airpredictor.h"
-#include "ai/controlcmd.h"
-#include "ai/rideranim.h"
-#include "ai/missionrider.h"
-#include "visualfx/transitionobj.h"
-#include "ai/computer.h"
-#include "replay/frameptr.h"
-#include "bx/math3d.h"
-#include "ai/riderhandler.h"
-#include "sound/ssxaudio.h"
-#include "ai/ai.h"
-#include "world/worldrecords.h"
-#include "be/beintnewrace.h"
-#include "be/beintnetwork.h"
-#include "main/game.h"
-#include "main/ssxapp.h"
-#include "ai/rider.h"
-#include "units.h"
-#include "be/beintbagt.h"
-#include "be/beintstat.h"
-#include "path/aipath.h"
-#include "path/trackpath.h"
-#include "wscript/wscriptman.h"
+#include "ai/control/animslider.h"
 #include "ai/control/handplantcontrol.h"
+#include "ai/controlcmd.h"
+#include "ai/control/sliders.h"
+#include "ai/rider.h"
+#include "ai/rideranim.h"
+#include "ai/riderhandler.h"
+#include "ai/ridermetrix.h"
+#include "animation/animsequencer.h"
+#include "bx/bxutil.h"
+#include "bx/math3d.h"
+#include "main/updaterate.h"
+#include "replay/frameptr.h"
 #include "sound/audiointerface.h"
-#include "visualfx/cutscenetransitionman.h"
-#include "be/beintscore.h"
+#include "sound/ssxaudio.h"
+#include "units.h"
+#include "world/worldrecords.h"
 
-#ifdef SKIP_ASM
-struct cRider;
-#endif
+const float kHandplantTooFastKPH = 80.0f;
+const float kHandplantUndoSliderRate = 3.0f * kUpdateTime;
+
+// Keeping the balance: the longer the handplant, the faster the rider falls over, and faster near the edge.
+const float kHPTimeToEasy = 0.5013384f;
+const float kHPTimeToHard = 5.000217f;
+const float kHPEasyCenterRate = 1.0f;
+const float kHPEasyEdgeRate = 1.5f;
+const float kHPHardCenterRate = 4.0f;
+const float kHPHardEdgeRate = 5.5f;
+const float kHPBalanceResponse = 3.0f;
 
 //100%
 INCLUDE_ASM("ai/control/handplantcontrol", cHandplantControl_gainFocus);
 #ifdef SKIP_ASM
-extern "C" void cHandplantControl_playHandplantAnim(cHandplantControl* self, int a1, int a2);
-
-/**
- * Starts a handplant: resets the steering channels, plays the sound and an entry anim timed to EnterSec.
- *
- * Sets the rider's handplant mode (HandplantMode) to 1 and scales the anim speed (+0x1C) so that mode's anim from
- * kHandplantAnim[mode][HandplantType] lasts EnterSec seconds while playHandplantAnim() starts it. Then clears
- * CurBalance and fades out anim layers 1 and 0 over 0.33 s.
- */
-void cHandplantControl::gainFocus()
+/** Plays the way down onto the hand, in just the time the motion takes to get there. */
+void cHandplantControl::gainFocus(eControlState prev)
 {
-    float k = 0.050000004f;
-    float blend = 0.33f;
-    cRider* rider = this;
-    rider->mSlewed[1].rate = k;
-    rider->mSlewed[1].target = 0.0f;
-    cRider* rider2 = this;
-    rider2->mSlewed[0].rate = k;
-    rider2->mSlewed[0].target = 0.0f;
-    HandplantMode = 1;
+    slideAnimLean(*this, 0.0f, kHandplantUndoSliderRate);
+    slideLean(*this, 0.0f, kHandplantUndoSliderRate);
+    HandplantMode = kHM_Enter;
     cAudioInterface_bxAudio()->HandPlantSound(this);
-    cRider* rider3 = this;
-    float enterAnimSec = rider3->mRiderAnim->getAIAnimDuration(
-            kHandplantAnim[rider3->HandplantMode][HandplantType].TypeAnim);
+    float enterAnimSec = mRiderAnim->getAIAnimDuration(kHandplantAnim[HandplantMode][HandplantType].TypeAnim);
     mRiderAnim->FrameRateFactor = enterAnimSec / EnterSec;
-    playHandplantAnim(HandplantMode, HandplantType);
+    playHandplantAnim((eHandplantMode)HandplantMode, (eHandplantType)HandplantType);
     mRiderAnim->FrameRateFactor = 1.0f;
     CurBalance = 0.0f;
-    mRiderAnim->blendOutAll(1, blend);
-    mRiderAnim->blendOutAll(0, blend);
+    mRiderAnim->blendOutAll(kSEQR_Graft, kBlendOutGraft);
+    mRiderAnim->blendOutAll(kSEQR_GraftCycle, kBlendOutGraft);
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/control/handplantcontrol", cHandplantControl_init);
 #ifdef SKIP_ASM
-/**
- * Sets up a handplant from the intersection that started it: entry time, toeside, speed and a surface flag.
- *
- * Stores @p enterSec (EnterSec) and @p flag as a 0/1 bool (HandplantType), sets IsMissedHandplant when the rider's
- * mVelocity is longer than 2222.2222 (80 kph in cm/s), and sets IsRailSpline from bit 0 of m_iFlags of the intersect
- * info's Spline, or 0 when there is none.
- *
- * @param intersectInfo  the intersect info the handplant started from (On Tour tIntersectInfo)
- * @param flag  On Tour's isToeside: the hand goes down on the toe side
- * @param enterSec  On Tour's enterSec: the handplant's entry time
- */
-void cHandplantControl::init(float enterSec, tIntersectInfo* intersectInfo, int flag)
+/** @param enterSec  how long the way to the edge takes  @param ti  the edge */
+void cHandplantControl::init(float enterSec, const tIntersectInfo& ti, bool isToeside)
 {
-    int on = 1;
     EnterSec = enterSec;
-    HandplantType = flag ? on : 0;
-    IsMissedHandplant = Vec4Length((mVelocity)) > kph2cps(80.0f);
-    bool surfaceFlag = false;
-    tSplineRecord* hitSpline = intersectInfo->Spline;
-    if (hitSpline != 0)
-        surfaceFlag = (hitSpline->m_iFlags & 1) ? on : 0;
-    IsRailSpline = surfaceFlag;
+    HandplantType = isToeside ? kHT_TS : kHT_HS;
+    IsMissedHandplant = Vec4Length(mVelocity) > kph2cps(kHandplantTooFastKPH);
+    IsRailSpline = ti.Spline && (ti.Spline->m_iFlags & 1);
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/control/handplantcontrol", cHandplantControl_update);
 #ifdef SKIP_ASM
-static inline float clamp_2A30(float x, float lo, float hi)
+void cHandplantControl::update(const tHandplantCmd& cmd)
 {
-    if (x >= lo) {
-        return MinOf(x, hi);
-    }
-    return lo;
-}
+    const int kEventLandable = 1;
 
-/**
- * Runs one frame of a handplant: the entry, the balanced hold on the wall and the exit to riding or air.
- *
- * kHM_Enter (HandplantMode) waits for the entry anim, then holds (kHM_Balance) if bit 13 is down and the plant was not
- * missed, else drops out (kHM_TransitionReflect). Holding moves CurBalance toward the balance input (bits 14-19) and
- * tilts mSlewed[8]; on release it picks exit mode kHM_ExitBalanceThrough, kHM_ExitBalanceReflect or
- * kHM_ExitBalanceCenter (rail spline). Exits switch to MS_Air and, when the anim ends or reaches event 1, to
- * CS_NaturalAir (kAID_AirCycle) or CS_Cruise (kAID_LandNormal).
- *
- * @param in  the handplant command (On Tour tHandplantCmd): button bits and the 6-bit balance value
- */
-void cHandplantControl::update(const tHandplantCmd& in)
-{
-    if (checkForReset((*(int*)&in >> 12) & 1, eAR_None) != 0) {
+    if (checkForReset(cmd.Reset, eAR_None))
         return;
-    }
-    cRider* rider = this;
-    int st = rider->HandplantMode;
-    if (st == kHM_Enter) {
-        if (rider->mRiderAnim->isCurrentAnimEndFlag(2) == 0) {
+
+    if (HandplantMode == kHM_Enter) {
+        if (!mRiderAnim->isCurrentAnimEndFlag(kSEQR_Body))
             return;
-        }
-        if (in.Handplant && IsMissedHandplant == 0) {
+        if (cmd.Handplant && !IsMissedHandplant) {
             HandplantMode = kHM_Balance;
-            flagEventBoostPowerUp(1, mMetrix->evHandplantStart(1));
+            flagEventBoostPowerUp(1, mMetrix->evHandplantStart(kTN_HANDPLANT_BAL));
         } else {
             HandplantMode = kHM_TransitionReflect;
-            flagEventBoostPowerUp(1, mMetrix->evHandplantStart(2));
+            flagEventBoostPowerUp(1, mMetrix->evHandplantStart(kTN_HANDPLANT_TRANS));
         }
-        playHandplantAnim(HandplantMode, HandplantType);
-        EnterSec = 0.0f;
+        playHandplantAnim((eHandplantMode)HandplantMode, (eHandplantType)HandplantType);
+        EnterSec = 0.0f;    // from here on: how long the rider has been balancing
         return;
     }
-    if (st == kHM_Balance) {
-        float dt = rider->mTimeScale * (1.0f / 60.0f);
+
+    if (HandplantMode == kHM_Balance) {
+        const float kHPAnimBalanceRate = 5.0f;
+        const float dt = mTimeScale * kUpdateTime;
         EnterSec += dt;
-        if (in.Handplant && __builtin_fabsf(rider->mSlewed[8].cur) < 1.0f) {
-            float desBal = in.HandplantBalance * (1.0f / 31.0f);
-            if (rider->IsRidingFakie != 0) desBal = -desBal;
-            if (HandplantType == kHT_TS) desBal = -desBal;
-            rider->mSlewed[7].target = desBal;
-            rider->mSlewed[7].rate = dt * 5.0f;
-            float k = dt * 3.0f;
-            float prevBalance = CurBalance;
-            float np;
-            if (desBal + k < prevBalance) {
-                np = prevBalance - k;
-            } else if (prevBalance < desBal - k) {
-                np = prevBalance + k;
-            } else {
-                np = desBal;
-            }
-            CurBalance = np;
-            float desTilt = np;
-            if (np < 0.0f) {
+        if (cmd.Handplant && AbsF(HandplantTilt.cur) < 1.0f) {
+            float desBal = cmd.getHandplantBalance();
+            if (IsRidingFakie)
+                desBal = -desBal;
+            if (HandplantType == kHT_TS)
+                desBal = -desBal;
+            slideHandplantBalance(*this, desBal, dt * kHPAnimBalanceRate);
+            CurBalance = rateslide(CurBalance, desBal, dt * kHPBalanceResponse);
+
+            // Without help the rider falls to the side he leans to, once the easy time is over.
+            float desTilt = CurBalance;
+            if (CurBalance < 0.0f)
                 desTilt = -1.0f;
-            } else if (np > 0.0f) {
+            else if (CurBalance > 0.0f)
                 desTilt = 1.0f;
-            } else if (EnterSec > 0.5013384f || mSlewed[8].cur != 0.0f) {
-                desTilt = 1.0f;
-                if (mSlewed[8].cur < 0.0f) desTilt = -1.0f;
-            }
-            rider = this;
-            float weight = MinOf(EnterSec * 0.19999132f, 1.0f);
-            float invWeight = 1.0f - weight;
-            float absTilt = AbsF(rider->mSlewed[8].cur);
-            rider->mSlewed[8].target = desTilt;
-            float cenRate = weight * 4.0f + invWeight;
-            float edgeRate = weight * 5.5f + invWeight * 1.5f;
-            rider->mSlewed[8].rate = (edgeRate * absTilt + cenRate * (1.0f - absTilt)) * dt;
+            else if (EnterSec > kHPTimeToEasy || HandplantTilt.cur != 0.0f)
+                desTilt = HandplantTilt.cur < 0.0f ? -1.0f : 1.0f;
+
+            float weight = MinOf(EnterSec * (1.0f / kHPTimeToHard), 1.0f);
+            float cenRate = weight * kHPHardCenterRate + (1.0f - weight) * kHPEasyCenterRate;
+            float edgeRate = weight * kHPHardEdgeRate + (1.0f - weight) * kHPEasyEdgeRate;
+            float tilt = AbsF(HandplantTilt.cur);
+            slideHandplantTilt(*this, desTilt, (edgeRate * tilt + cenRate * (1.0f - tilt)) * dt);
             return;
         }
-        if (IsRailSpline != 0 && __builtin_fabsf(mSlewed[8].cur) < 0.25f) {
+
+        if (IsRailSpline && AbsF(HandplantTilt.cur) < 0.25f)
             HandplantMode = kHM_ExitBalanceCenter;
-        } else if (mSlewed[8].cur < -0.05f) {
+        else if (HandplantTilt.cur < -0.05f)
             HandplantMode = kHM_ExitBalanceThrough;
-        } else {
+        else
             HandplantMode = kHM_ExitBalanceReflect;
-        }
         doLeanPoseAdjust(getOrientation());
         updateOrientationImplicit();
-        cRider* rider2 = this;
-        rider2->mSlewed[0].target = 0.0f;
-        rider2->mSlewed[0].cur = 0.0f;
-        rider2->mSlewed[0].rate = 0.0f;
-        cRider* rider3 = this;
-        rider3->mSlewed[2].target = 0.0f;
-        rider3->mSlewed[2].cur = 0.0f;
-        rider3->mSlewed[2].rate = 0.0f;
-        cRider* rider4 = this;
-        rider4->mSlewed[8].target = 0.0f;
-        rider4->mSlewed[8].cur = 0.0f;
-        rider4->mSlewed[8].rate = 0.0f;
-        playHandplantAnim(HandplantMode, HandplantType);
+        setLean(*this, 0.0f);
+        setTiltBwd(*this, 0.0f);
+        setHandplantTilt(*this, 0.0f);
+        playHandplantAnim((eHandplantMode)HandplantMode, (eHandplantType)HandplantType);
         return;
     }
-    if (rider->getMotionState() == MS_Handplant) {
+
+    if (getMotionState() == MS_Handplant) {
         flagEventBoostPowerUp(1, mMetrix->evHandplantEnd());
         setMotionState(MS_Air);
     }
-    if (mRiderAnim->getCurrentAnimSequence(2)->Events.isSet1(1)) {
-        if (checkRailBoardCollisions()) {
+    if (mRiderAnim->getCurrentAnimSequence(kSEQR_Body)->isEventSet(kEventLandable)) {
+        if (checkRailBoardCollisions())
             return;
-        }
         if (getMotionState() == MS_Ground) {
             mRiderAnim->play(kAID_LandNormal, false, -1.0f);
             setControlState(CS_Cruise);
             return;
         }
-    } else {
-        int motionState = getMotionState();
-        if (motionState == MS_Air) {
-            int ok = mAirPredictor->SimState == cAirPredictor::kSS_SimDone
-                || mAirPredictor->SimState == cAirPredictor::kSS_SimCheckObjectsDone;
-            if (ok) {
-                cAirPredictor* airPredictor = mAirPredictor;
-                float airTimeLeft = airPredictor->TotalAirTime - airPredictor->CurAirTime;
-                if (airTimeLeft > 0.0f) {
-                    cAnimSequence* seq = mRiderAnim->getCurrentAnimSequence(2);
-                    float animRate = (seq->SubAnims[0].TotalTime - seq->SubAnims[0].Time) / airTimeLeft;
-                    seq->TimeScale = clamp_2A30(animRate, 0.5f, 2.0f);
-                }
-            }
+    } else if (getMotionState() == MS_Air && mAirPredictor->isSimDone()) {
+        // the way out must be over when the rider comes down
+        float airTimeLeft = mAirPredictor->getAirTimeLeft();
+        if (airTimeLeft > 0.0f) {
+            cAnimSequence* seq = mRiderAnim->getCurrentAnimSequence(kSEQR_Body);
+            float animRate = (seq->SubAnims[0].TotalTime - seq->SubAnims[0].Time) / airTimeLeft;
+            seq->TimeScale = bracket(0.5f, animRate, 2.0f);
         }
     }
-    if (mRiderAnim->isCurrentAnimEndFlag(2) == 0) {
+    if (!mRiderAnim->isCurrentAnimEndFlag(kSEQR_Body))
         return;
-    }
     if (getMotionState() == MS_Air) {
         mRiderAnim->play(kAID_AirCycle, false, -1.0f);
         setControlState(CS_NaturalAir);
@@ -256,45 +169,22 @@ void cHandplantControl::update(const tHandplantCmd& in)
 //100%
 INCLUDE_ASM("ai/control/handplantcontrol", cHandplantControl_loseFocus);
 #ifdef SKIP_ASM
-/**
- * Leaves a handplant: clears the rider's handplant mode (HandplantMode) and releases the balance channel
- * mSlewed[7] (target 0, rate 0.05).
- */
-void cHandplantControl::loseFocus()
+void cHandplantControl::loseFocus(eControlState next)
 {
-    cRider* rider = this;
-    rider->HandplantMode = 0;
-    cRider* rider2 = this;
-    rider2->mSlewed[7].rate = 0.050000004f;
-    rider2->mSlewed[7].target = 0.0f;
+    HandplantMode = kHM_None;
+    slideHandplantBalance(*this, 0.0f, kHandplantUndoSliderRate);
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/control/handplantcontrol", cHandplantControl_playHandplantAnim);
 #ifdef SKIP_ASM
-// t3Vector made from the xyz of a t4Vector (taken by value).
-struct t3VectorFrom4 : t3Vector
+/** Some of the animations start with the rider the other way round: he is turned first. */
+void cHandplantControl::playHandplantAnim(eHandplantMode mode, eHandplantType type)
 {
-    t3VectorFrom4(t4Vector v) { x = v.x; y = v.y; z = v.z; }
-};
-
-/**
- * Plays the handplant anim for a mode and type from kHandplantAnim, first turning the rider round if asked.
- *
- * When the entry's IsRotate180 is set it rotates the rider 180 degrees about its up axis (mMatrix row 2),
- * refreshes the orientation and adds pi to the anim heading offset.
- *
- * @param mode  handplant mode (On Tour eHandplantMode; the rider's HandplantMode)
- * @param type  handplant type (eHandplantType: HT_HS 0, HT_TS 1)
- */
-void cHandplantControl::playHandplantAnim(int mode, int type)
-{
-    if (kHandplantAnim[mode][type].IsRotate180 != 0)
-    {
-        cRider* rider = this;
-        t4Vector newRotation = QuatMul(t4Vector(t3VectorFrom4(rider->mMatrix.row[2]), 0.0f), rider->mRotation);
-        mRotation = newRotation;
+    if (kHandplantAnim[mode][type].IsRotate180) {
+        t4Vector turned = QuatMul(t4Vector(t3Vector(getUp()), 0.0f), mRotation); // half a turn about the up axis
+        mRotation = turned;
         updateOrientationImplicit();
         mRiderAnim->changeHeadingOffset(3.1415927f);
     }
@@ -305,31 +195,17 @@ void cHandplantControl::playHandplantAnim(int mode, int type)
 //100%
 INCLUDE_ASM("ai/control/handplantcontrol", cHandplantControl_writeToReplayFrame);
 #ifdef SKIP_ASM
-/**
- * Writes the handplant state to a replay frame.
- *
- * Writes the 0x14 bytes at offset 0 (EnterSec .. HandplantType) through the frame's write virtual (slot 1).
- *
- * @param obj  replay frame to write to (On Tour cReplayFramePtr*)
- */
-void cHandplantControl::writeToReplayFrame(cReplayFramePtr* obj)
+void cHandplantControl::writeToReplayFrame(cReplayFramePtr* data)
 {
-    obj->write((const char*)static_cast<cHandplantControlState*>(this), 20);
+    data->write((const char*)static_cast<cHandplantControlState*>(this), sizeof(cHandplantControlState));
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/control/handplantcontrol", cHandplantControl_readFromReplayFrame);
 #ifdef SKIP_ASM
-/**
- * Restores the handplant state from a replay frame.
- *
- * Reads the 0x14 bytes at offset 0 (EnterSec .. HandplantType) through the frame's read virtual (slot 2).
- *
- * @param obj  replay frame to read from (On Tour cReplayFramePtr*)
- */
-void cHandplantControl::readFromReplayFrame(cReplayFramePtr* obj)
+void cHandplantControl::readFromReplayFrame(cReplayFramePtr* data)
 {
-    obj->read((char*)static_cast<cHandplantControlState*>(this), 20);
+    data->read((char*)static_cast<cHandplantControlState*>(this), sizeof(cHandplantControlState));
 }
 #endif

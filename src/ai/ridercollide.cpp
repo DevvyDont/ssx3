@@ -1127,7 +1127,7 @@ static inline float Kph_7578(float kph) { return kph / 3.6f; }
  *
  * @return true when a handplant started, else false
  */
-bool cRider::checkHandplantCollisions()
+bool cRider::checkHandplantCollisions(bool isTransThrough)
 {
     mRiderHandler->setCheatInput(2);
     if (getMotionState() == MS_Air) {
@@ -1163,7 +1163,7 @@ bool cRider::checkHandplantCollisions()
         hit.Inorm *= -1.0f;
     setControlState(CS_Void);
     mRiderHandler->cHandplantMotion::init(enterSec, hit);
-    mRiderHandler->cHandplantControl::init(enterSec, &hit, mRiderHandler->IsToeside);
+    mRiderHandler->cHandplantControl::init(enterSec, hit, mRiderHandler->IsToeside);
     setControlState(CS_Handplant);
     setMotionState(MS_Handplant);
     return true;
@@ -1286,7 +1286,7 @@ static inline t4Vector Get_7E70(char* p) { return *(t4Vector*)p; }
  * @param flag  nonzero for a punch (On Tour isPunch), 0 for a collision
  * @param speed  the signed impulse along @p n (On Tour impulse)
  */
-void cRider::doOpponentCollision(cRider* other, t4Vector* n, int flag, float speed)
+void cRider::doOpponentCollision(cRider* other, t4Vector* n, bool isPunch, float speed)
 {
     if (getControlState() == CS_FinishLine)
         return;
@@ -1353,14 +1353,14 @@ void cRider::doOpponentCollision(cRider* other, t4Vector* n, int flag, float spe
         } else {
             anim = kAID_WH_GrndFromLeft2RollRight;
         }
-        flagEventWipeout(anim, flag, 0, &info);
-        if (flag)
+        flagEventWipeout(anim, isPunch, 0, &info);
+        if (isPunch)
             flagEventPunchKnockdown(other);
         else
             flagEventBumpKnockdown(other);
     } else {
         doBump(&info, 0);
-        if (flag)
+        if (isPunch)
             flagEventPunch(other);
         else
             flagEventBump(other);

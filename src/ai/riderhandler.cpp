@@ -224,20 +224,12 @@ void cRiderHandler::resolveMotion()
 //100%
 INCLUDE_ASM("ai/riderhandler", cRiderHandler__setControlState);
 #ifdef SKIP_ASM
-/**
- * Switches the rider handler to a new control state, telling the old and the new control part.
- *
- * Calls loseControlState(@p cstate) (so the old part learns the next state), stores @p cstate in ControlState, then
- * calls gainControlState() with the previous state.
- *
- * @param cstate  the new control state (eControlState)
- */
 void cRiderHandler::_setControlState(eControlState cstate)
 {
-    loseControlState(cstate);
-    int old = ControlState;
+    loseControlState((eControlState)cstate);
+    int prev = ControlState;
     ControlState = cstate;
-    gainControlState(old);
+    gainControlState((eControlState)prev);
 }
 #endif
 
@@ -245,48 +237,32 @@ void cRiderHandler::_setControlState(eControlState cstate)
 INCLUDE_ASM("ai/riderhandler", cRiderHandler_loseControlState);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void cBoardPressControl_loseFocus(void* m, int a1);
-void cPrewindControl_loseFocus_a1(void* m, int a1) __asm__("cPrewindControl_loseFocus__FPv");
-extern "C" void cSpinControl_loseFocus(void* m, int a1);
-extern "C" void cRailslideControl_loseFocus(void* m, int a1);
-extern "C" void cWipeoutControl_loseFocus(void* m, int a1);
-extern "C" void cHandplantControl_loseFocus(void* m, int a1);
-
-/**
- * Tells the current control part (by ControlState) that it is losing focus, through its loseFocus function.
- *
- * Only cruise, board press, prewind, natural air, spin, railslide, wipeout and handplant have one; bump,
- * gate, reset, finish line, uber grind and void do nothing.
- *
- * @param a1  the control state being switched to, passed on to loseFocus (On Tour next)
- */
-// Controller-state dispatch: the second argument is passed through to the handler.
-void cRiderHandler::loseControlState(int a1)
+void cRiderHandler::loseControlState(eControlState next)
 {
     switch (ControlState) {
     case CS_Cruise:
-        this->cCruiseControl::loseFocus(a1);
+        cCruiseControl::loseFocus(next);
         break;
     case CS_BoardPress:
-        cBoardPressControl_loseFocus(static_cast<cBoardPressControl*>(this), a1);
+        cBoardPressControl::loseFocus(next);
         break;
     case CS_Prewind:
-        cPrewindControl_loseFocus_a1(static_cast<cPrewindControl*>(this), a1);
+        cPrewindControl::loseFocus(next);
         break;
     case CS_NaturalAir:
-        this->cNaturalAirControl::loseFocus(a1);
+        cNaturalAirControl::loseFocus(next);
         break;
     case CS_Spin:
-        cSpinControl_loseFocus(static_cast<cSpinControl*>(this), a1);
+        cSpinControl::loseFocus(next);
         break;
     case CS_Railslide:
-        cRailslideControl_loseFocus(static_cast<cRailslideControl*>(this), a1);
+        cRailslideControl::loseFocus(next);
         break;
     case CS_Wipeout:
-        cWipeoutControl_loseFocus(static_cast<cWipeoutControl*>(this), a1);
+        cWipeoutControl::loseFocus(next);
         break;
     case CS_Handplant:
-        cHandplantControl_loseFocus(static_cast<cHandplantControl*>(this), a1);
+        cHandplantControl::loseFocus(next);
         break;
     case CS_Bump: case CS_Gate: case CS_Reset: case CS_FinishLine: case CS_UberGrind: case CS_Void:
         break;
@@ -298,63 +274,44 @@ void cRiderHandler::loseControlState(int a1)
 INCLUDE_ASM("ai/riderhandler", cRiderHandler_gainControlState);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void cPrewindControl_gainFocus(void* p, int a1);
-extern "C" void cNaturalAirControl_gainFocus(void* p, int a1);
-extern "C" void cSpinControl_gainFocus(void* p, int a1);
-extern "C" void cGateControl_gainFocus(void* p, int a1);
-extern "C" void cRailslideControl_gainFocus(void* p, int a1);
-extern "C" void cWipeoutControl_gainFocus(void* p, int a1);
-extern "C" void cResetControl_gainFocus(void* p, int a1);
-extern "C" void cFinishLineControl_gainFocus(void* p, int a1);
-extern "C" void cHandplantControl_gainFocus(void* p, int a1);
-extern "C" void cUberGrindControl_gainFocus(void* p, int a1);
-/**
- * Tells the new current control part (by ControlState) that it has gained focus, through its gainFocus
- * function.
- *
- * Every control state but bump (CS_Bump) and void (CS_Void) has one.
- *
- * @param prev  the control state being left, passed on to gainFocus
- */
-// Forwards to the handler for the AI's current state.
-void cRiderHandler::gainControlState(int prev)
+void cRiderHandler::gainControlState(eControlState prev)
 {
     switch (ControlState) {
     case CS_Cruise:
-        static_cast<cCruiseControl*>(this)->gainFocus();
+        cCruiseControl::gainFocus(prev);
         break;
     case CS_BoardPress:
-        static_cast<cBoardPressControl*>(this)->gainFocus();
+        cBoardPressControl::gainFocus(prev);
         break;
     case CS_Prewind:
-        cPrewindControl_gainFocus(static_cast<cPrewindControl*>(this), prev);
+        cPrewindControl::gainFocus(prev);
         break;
     case CS_NaturalAir:
-        cNaturalAirControl_gainFocus(static_cast<cNaturalAirControl*>(this), prev);
+        cNaturalAirControl::gainFocus(prev);
         break;
     case CS_Spin:
-        cSpinControl_gainFocus(static_cast<cSpinControl*>(this), prev);
+        cSpinControl::gainFocus(prev);
         break;
     case CS_Gate:
-        cGateControl_gainFocus(static_cast<cGateControl*>(this), prev);
+        cGateControl::gainFocus(prev);
         break;
     case CS_Railslide:
-        cRailslideControl_gainFocus(static_cast<cRailslideControl*>(this), prev);
+        cRailslideControl::gainFocus(prev);
         break;
     case CS_Wipeout:
-        cWipeoutControl_gainFocus(static_cast<cWipeoutControl*>(this), prev);
+        cWipeoutControl::gainFocus(prev);
         break;
     case CS_Reset:
-        cResetControl_gainFocus(static_cast<cResetControl*>(this), prev);
+        cResetControl::gainFocus(prev);
         break;
     case CS_FinishLine:
-        cFinishLineControl_gainFocus(static_cast<cFinishLineControl*>(this), prev);
+        cFinishLineControl::gainFocus(prev);
         break;
     case CS_Handplant:
-        cHandplantControl_gainFocus(static_cast<cHandplantControl*>(this), prev);
+        cHandplantControl::gainFocus(prev);
         break;
     case CS_UberGrind:
-        cUberGrindControl_gainFocus(static_cast<cUberGrindControl*>(this), prev);
+        cUberGrindControl::gainFocus(prev);
         break;
     case CS_Bump:
     case CS_Void:
@@ -367,56 +324,47 @@ void cRiderHandler::gainControlState(int prev)
 INCLUDE_ASM("ai/riderhandler", cRiderHandler_updateControl);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-/**
- * Feeds this frame's control command to the current control part (by ControlState) through its update
- * function.
- *
- * States CS_Cruise .. CS_UberGrind each have one; the void state (CS_Void) does nothing.
- *
- * @param cmd  the control command (On Tour const tControlCmd&), passed on to the part's update
- */
-// Forwards to the second handler for the AI's current state.
 void cRiderHandler::updateControl(const tControlCmd& cmd)
 {
     switch (ControlState) {
     case CS_Cruise:
-        this->cCruiseControl::update(cmd.CruiseCmd);
+        cCruiseControl::update(cmd.CruiseCmd);
         break;
     case CS_BoardPress:
-        this->cBoardPressControl::update(cmd.BoardPressCmd);
+        cBoardPressControl::update(cmd.BoardPressCmd);
         break;
     case CS_Prewind:
-        this->cPrewindControl::update(cmd.PrewindCmd);
+        cPrewindControl::update(cmd.PrewindCmd);
         break;
     case CS_Bump:
-        this->cBumpControl::update(cmd.BumpCmd);
+        cBumpControl::update(cmd.BumpCmd);
         break;
     case CS_NaturalAir:
-        this->cNaturalAirControl::update(cmd.NaturalAirCmd);
+        cNaturalAirControl::update(cmd.NaturalAirCmd);
         break;
     case CS_Spin:
-        this->cSpinControl::update(cmd.SpinCmd);
+        cSpinControl::update(cmd.SpinCmd);
         break;
     case CS_Gate:
-        this->cGateControl::update(cmd.GateCmd);
+        cGateControl::update(cmd.GateCmd);
         break;
     case CS_Railslide:
-        this->cRailslideControl::update(cmd.RailslideCmd);
+        cRailslideControl::update(cmd.RailslideCmd);
         break;
     case CS_Wipeout:
-        this->cWipeoutControl::update(cmd.WipeoutCmd);
+        cWipeoutControl::update(cmd.WipeoutCmd);
         break;
     case CS_Reset:
-        this->cResetControl::update(cmd.ResetCmd);
+        cResetControl::update(cmd.ResetCmd);
         break;
     case CS_FinishLine:
-        this->cFinishLineControl::update(cmd.FinishLineCmd);
+        cFinishLineControl::update(cmd.FinishLineCmd);
         break;
     case CS_Handplant:
-        this->cHandplantControl::update(cmd.HandplantCmd);
+        cHandplantControl::update(cmd.HandplantCmd);
         break;
     case CS_UberGrind:
-        this->cUberGrindControl::update(cmd.UberGrindCmd);
+        cUberGrindControl::update(cmd.UberGrindCmd);
         break;
     case CS_Void:
         break;

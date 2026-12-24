@@ -24,7 +24,7 @@
 #include "wscript/wscriptman.h"
 #include "ai/control/handplantcontrol.h"
 #include "ai/control/spincontrol.h"
-#include "ai/control/wipeoutcontrol.h"
+#include "ai/control/finishlinecontrol.h"
 #include "ai/rider.h"
 #include "ai/ridercollide.h"
 #include "bx/cubicspline.h"

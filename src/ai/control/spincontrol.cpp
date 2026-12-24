@@ -1,69 +1,140 @@
 #include "common.h"
-#include "minmax.h"
-#include "eefpu.h"
-#include "pc_hook.h"
-#include "vu0.h"
-#include "be/beintoption.h"
-#include "camera/camera.h"
-#include "replay/playbackman.h"
-#include "visualfx/transitionman.h"
-#include "be/beintplayer.h"
 #include "ai/airpredictor.h"
+#include "ai/control/animslider.h"
+#include "ai/control/sliders.h"
+#include "ai/control/spincontrol.h"
 #include "ai/controlcmd.h"
-#include "ai/rideranim.h"
-#include "ai/missionrider.h"
-#include "visualfx/transitionobj.h"
-#include "animation/animmodel.h"
-#include "ai/computer.h"
-#include "replay/frameptr.h"
-#include "bx/math3d.h"
-#include "ai/riderhandler.h"
-#include "sound/ssxaudio.h"
-#include "ai/ai.h"
-#include "be/beintnewrace.h"
-#include "be/beintnetwork.h"
-#include "main/game.h"
-#include "main/ssxapp.h"
 #include "ai/rider.h"
-#include "units.h"
+#include "ai/rideranim.h"
+#include "ai/riderhandler.h"
+#include "ai/ridermetrix.h"
+#include "animation/animmodel.h"
 #include "be/be.h"
 #include "be/beintbagt.h"
 #include "be/beintstat.h"
-#include "path/aipath.h"
-#include "path/trackpath.h"
-#include "wscript/wscriptman.h"
-#include "ai/control/handplantcontrol.h"
-#include "ai/control/spincontrol.h"
-#include "bx/cubicspline.h"
-#include "bx/mathconst.h"
-#include "bx/ps2main.h"
+#include "bx/bxutil.h"
+#include "bx/math3d.h"
+#include "main/updaterate.h"
+#include "pc_hook.h"
+#include "replay/frameptr.h"
 #include "sound/audiointerface.h"
-#include "visualfx/cutscenetransitionman.h"
-#include "be/beintscore.h"
+#include "sound/ssxaudio.h"
+#include "units.h"
 
-#ifdef SKIP_ASM
-struct cRider;
-extern "C" int cRider_checkHandplantCollisions(void* rider, int on);
-#endif
+// Spins, flips and grabs in the air.
+//
+// A spin goes in half turns and a flip in whole ones: DesSpin and DesFlip are where it ends, CurSpin and CurFlip where
+// it is (radians; a spin to the right and a flip forward count up). Holding the stick adds another turn once the last
+// is nearly done. The stick's other use, the air adjustment, leans the rider a little (AirAdjSpin, AirAdjFlip). What
+// the body shows is the sum: TrickSpin + AirAdjSpin about the up axis, TrickFlip + AirAdjFlip about the side.
+const float kMaxSpinAngVel = 7.000385f;             // radians a second, from a full prewind
+const float kMaxLateSpinAngVel = 4.4996614f;        // from no prewind, or none to speak of
+const float kMinSpinAngVel = 2.9995594f;
+const float kStallSpinAngVel = 2.0001318f;          // with the stick held against the turn
+const float kMinOutOf0SpinAngVel = 7.500269f;       // coming out: with nothing left to turn
+const float kMinOutOf360SpinAngVel = 4.9999924f;    // and with a whole turn left
+const float kFlipAngVelFactor = 2.0f / 3.0f;        // a flip is that much slower than a spin
+const float kSpinAngVelDecay = 0.79995173f;         // each further turn is slower
+const float kTrickBoostFactor = 1.9997503f;         // the trick power-up
+const float kSPN_SpeedHi = 0.50025916f;             // what a rider's full spin attribute adds
+const float kSPN_StallHi = 0.34949553f;
+const float kAirAdjSpinAngVel = 2.9998269f;
+const float kAirAdjFlipAngVel = 3.0003655f;
+const float kAnimAirAdjRotRate = 10.0f;
+const float kPartialLateSpinLagSec = 0.2f;          // how long the stick is held before a flip joins a spin
+const float kNullFlipSpinThreshSec = 0.3f;          // how long it is let go before the turn is cut short
+const float kNullFlipSpinInputAng = 1.0e30f;        // FlipSpinInputAng with the stick let go
+const float kLandSpinoutScale = 0.750038f;
+
+/** tPose::translate, its store kept out of a delay slot as retail has it here. */
+static inline void translate(tPose& pose, const t4vect& offset)
+{
+    Vec4AddInPlaceNoReorder(pose.P, pose.Q.xform(offset));
+}
+
+/** What the rider's spin attribute is worth, 0 to 1. */
+inline float cSpinControl::getSpinAttrib() const
+{
+    return ((cBEStatInterface*)cBE::getBE()->getInterface(kInt_Stat))->getSpinAttrib(mAIIndex, mStatsIndex);
+}
+
+/** The speed a turn needs to come to an end, the slower the more is left of it. */
+static inline float getOutOfAngVel(float angLeft, float maxAngVel)
+{
+    float outOf = angLeft * (1.0f / deg2rad(360.0f));
+    float angVel = outOf * kMinOutOf360SpinAngVel + (1.0f - outOf) * kMinOutOf0SpinAngVel;
+    return MaxOf(angVel, maxAngVel);
+}
+
+/** How far the rider leans for the stick: all the way, or as he does with the stick let go. */
+static inline float getDesAirAdj(float input, const float& maxAng, const float& curAng)
+{
+    if (input < 0.0f)
+        return -maxAng;
+    if (input <= 0.0f)
+        return curAng;
+    return maxAng;
+}
+
+/** Slows a turn down over its last kSpinOutOfAng, to a fifth. */
+static inline void setOutOfAngVel(float& angVel, float angLeft, float maxAngVel)
+{
+    const float kSpinEndAbruptness = 0.8f;
+    float outOf = angLeft / kSpinOutOfAng;
+    float rate;
+    if (outOf <= 1.0f)
+        rate = maxAngVel * (outOf * kSpinEndAbruptness + (1.0f - kSpinEndAbruptness));
+    else
+        rate = maxAngVel;
+    angVel = rate;
+}
+
+/** What is left of a turn of @p turn when it has gone too far to be called off. */
+static inline float getAbortAng(float turn)
+{
+    return turn - kIntoSpinAbortAng;
+}
+
+/** One of eight animations by the angle of a spin (x, to the right) and a flip (y, forward). */
+static inline int pickAnim(float ang, int left, int fwdLeft, int fwd, int fwdRight, int bwdLeft, int bwd, int bwdRight,
+                           int right)
+{
+    if (AbsF(ang) > deg2rad(157.5f))
+        return left;
+    if (ang > deg2rad(112.5f))
+        return fwdLeft;
+    if (ang > deg2rad(67.5f))
+        return fwd;
+    if (ang > deg2rad(22.5f))
+        return fwdRight;
+    if (ang < -deg2rad(112.5f))
+        return bwdLeft;
+    if (ang < -deg2rad(67.5f))
+        return bwd;
+    if (ang < -deg2rad(22.5f))
+        return bwdRight;
+    return right;
+}
+
+/** 1, 0 or -1. */
+static inline float getSign(float a, float b)
+{
+    if (a >= b) {
+        if (a > b)
+            return 1.0f;
+        return 0.0f;
+    }
+    return -1.0f;
+}
 
 //100%
 INCLUDE_ASM("ai/control/spincontrol", cSpinControl_gainFocus);
 #ifdef SKIP_ASM
-extern "C" float cSpinControl_calcFlipAxisWeight(cSpinControl* self);
-extern "C" void cSpinControl_initDesSpin(cSpinControl* self, float a, float b);
-
-/**
- * Prepares spin control on takeoff: clears the grab, spin and flip state and starts any spin wound up before.
- *
- * Resets the angles, MaxSpinAngVel/MaxFlipAngVel to about 4.5 rad/s and FlipSpinInputAng to 1e30 (none). If
- * the prewind channels mSlewed[15]/[16] (spin, flip) are nonzero it scales the rates up from the larger one
- * and runs initDesSpin() (AirAdjState 1, SpinState 0 = into); else AirAdjState 0 and SpinState 3 (none).
- */
-void cSpinControl::gainFocus()
+/** Off the ground. A spin or flip wound up before the jump starts at once, the faster the more it was wound. */
+void cSpinControl::gainFocus(eControlState prev)
 {
-    float lo = 4.4996614f;
-    CurrentGrab = -1;
-    GrabState = 0;
+    CurrentGrab = kNoGrab;
+    GrabState = kGS_Start;
     CurFlip = 0.0f;
     CurSpin = 0.0f;
     DesFlip = 0.0f;
@@ -74,55 +145,32 @@ void cSpinControl::gainFocus()
     AirAdjFlip = 0.0f;
     TotalSpinAng = 0.0f;
     TotalFlipAng = 0.0f;
-    MaxSpinAngVel = lo;
-    MaxFlipAngVel = lo;
+    MaxSpinAngVel = kMaxLateSpinAngVel;
+    MaxFlipAngVel = kMaxLateSpinAngVel;
     FlipAxisWeight = 0.0f;
-    IsPartialLateSpin = 0;
+    IsPartialLateSpin = false;
     mSpinRate = 0.0f;
     mFlipRate = 0.0f;
     DesSpinInputSec = 0.0f;
-    FlipSpinInputAng = 1.0e30f;
-    cRider* rider = this;
+    FlipSpinInputAng = kNullFlipSpinInputAng;
     DesFlipInputSec = 0.0f;
     NullFlipSpinInputSec = 0.0f;
-    if (rider->mSlewed[15].cur != 0.0f || rider->mSlewed[16].cur != 0.0f)
-    {
-        SpinState = 0;
-        float x = rider->mSlewed[15].cur;
-        float absSpin = __builtin_fabsf(x);
-        float absFlip = __builtin_fabsf(rider->mSlewed[16].cur);
-        float power;
-        if (absFlip < absSpin)
-            power = absSpin;
-        else
-            power = absFlip;
-        if (x != 0.0f)
-        {
-            float angVel = MaxOf(power * 7.000385f, lo);
-            MaxSpinAngVel = angVel;
-            rider->mSpinRate = angVel;
-        }
-        rider = this;
-        if (rider->mSlewed[16].cur != 0.0f)
-        {
-            float angVel = MaxOf(power * 7.000385f, lo) * (2.0f / 3.0f);
-            MaxFlipAngVel = angVel;
-            rider->mFlipRate = angVel;
-        }
+    if (PrewindSpin.cur != 0.0f || PrewindFlip.cur != 0.0f) {
+        SpinState = kSS_Into;
+        float power = AbsF(PrewindFlip.cur) < AbsF(PrewindSpin.cur) ? AbsF(PrewindSpin.cur) : AbsF(PrewindFlip.cur);
+        if (PrewindSpin.cur != 0.0f)
+            mSpinRate = MaxSpinAngVel = MaxOf(power * kMaxSpinAngVel, kMaxLateSpinAngVel);
+        if (PrewindFlip.cur != 0.0f)
+            mFlipRate = MaxFlipAngVel = MaxOf(power * kMaxSpinAngVel, kMaxLateSpinAngVel) * kFlipAngVelFactor;
         FlipAxisWeight = calcFlipAxisWeight();
-        cRider* rider2 = this;
-        initDesSpin(rider2->mSlewed[16].cur, rider2->mSlewed[15].cur);
-        float spinAttrib = ((cBEStatInterface*)cBE::getBE()->getInterface(3))->getSpinAttrib(mAIIndex, mStatsIndex);
-        cRider* rider3 = this;
-        float animRate = (spinAttrib * 0.50025916f + 1.0f) * MaxOf(rider3->mFlipRate, rider3->mSpinRate) *
-                         0.1428493f;
-        rider3->mRiderAnim->getCurrentAnimSequence(2)->TimeScale = animRate;
-        AirAdjState = 1;
-    }
-    else
-    {
-        AirAdjState = 0;
-        SpinState = 3;
+        initDesSpin(PrewindFlip.cur, PrewindSpin.cur);
+        float spinAttrib = getSpinAttrib();
+        float playRate = (spinAttrib * kSPN_SpeedHi + 1.0f) * MaxOf(mFlipRate, mSpinRate) * (1.0f / kMaxSpinAngVel);
+        mRiderAnim->getCurrentAnimSequence(kSEQR_Body)->TimeScale = playRate;
+        AirAdjState = kAS_Spin;
+    } else {
+        AirAdjState = kAS_AirAdj;
+        SpinState = kSS_None;
     }
 }
 #endif
@@ -130,606 +178,399 @@ void cSpinControl::gainFocus()
 //100%
 INCLUDE_ASM("ai/control/spincontrol", cSpinControl_update);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" int cSpinControl_isGrabPlaying(cSpinControl* self, int c, bool flag);
-extern "C" int cSpinControl_checkChangeFakieAir(cSpinControl* self);
-// Max spin/flip rates: computed once by the static initialiser (__sti__all_in_one_ai_cpp) and read as
-// unchanging memory here (the reciprocal loads float above the channel stores).
-
-
-// How far the current angle may trail the target turn before a new turn can be queued.
-static inline float aiTurnLimit_133308(float turn)
+void cSpinControl::update(const tSpinCmd& cmd)
 {
-    return turn - kIntoSpinAbortAng;
-}
-
-static inline float aiTarget_133308(float in, const float& max, const float& cur)
-{
-    if (in < 0.0f) return -max;
-    if (in <= 0.0f) return cur;
-    return max;
-}
-
-static inline float aiClamp_133308(float v, float lo, float hi)
-{
-    if (v >= lo) return MinOf(v, hi);
-    return lo;
-}
-
-static inline float aiApproach_133308(float cur, float target, float step)
-{
-    if (target + step < cur) return cur - step;
-    if (cur < target - step) return cur + step;
-    return target;
-}
-
-// Fraction of the full turn rate to use: ramps down over the last tenth of the way to the target speed.
-static inline float aiTurnScale_133308(float dist, float max)
-{
-    return aiClamp_133308(dist * 10.0f / max, 0.1f, 1.0f);
-}
-
-static inline bool aiIsGrinding_133308(cRider* rider)
-{
-    int st = rider->mAirPredictor->SimState;
-    return st == 1 || st == 3;
-}
-
-static inline float aiSpeed_133308(float dist, float base)
-{
-    float t = dist * 0.15915492f;
-    float s = t * 4.9999924f + (1.0f - t) * 7.500269f;
-    return MaxOf(s, base);
-}
-
-static inline float aiSign_133308(float a, float b)
-{
-    if (a >= b)
-    {
-        if (a > b) return 1.0f;
-        return 0.0f;
-    }
-    return -1.0f;
-}
-
-static inline int aiDir8_133308(float ang, int back, int r3, int r2, int r1, int l3, int l2, int l1, int fwd)
-{
-    if (AbsF(ang) > deg2rad(157.5f)) return back;
-    if (ang > deg2rad(112.5f)) return r3;
-    if (ang > deg2rad(67.5f)) return r2;
-    if (ang > deg2rad(22.5f)) return r1;
-    if (ang < -deg2rad(112.5f)) return l3;
-    if (ang < -deg2rad(67.5f)) return l2;
-    if (ang < -deg2rad(22.5f)) return l1;
-    return fwd;
-}
-
-static inline void aiSetFalloff_133308(float& rate, float r, float sp)
-{
-    float v;
-    if (r <= 1.0f)
-        v = sp * (r * 0.8f + (1.0f - 0.8f));
-    else
-        v = sp;
-    rate = v;
-}
-
-static inline void aiSetChannel_133308(cRider* rider, int i, float rate, float target)
-{
-    rider->mSlewed[i].rate = rate;
-    rider->mSlewed[i].target = target;
-}
-
-/**
- * Runs one frame of in-air spin and grab control: turns the stick into target spins and flips, steps the
- * rotation toward them, scores it and picks the air anim.
- *
- * Leaves early on a reset (bit 12), a handplant (bit 13 while not spinning) or a rail or board collision.
- * SpinState goes none -> into (new input, snapped to 45 degrees) -> cycle (holding adds half spins and full
- * flips) -> out of; AirAdjState handles air adjust and late spin (bit 15), isGrabPlaying() the grab (byte 2,
- * tweak bit 14), and word 1 bits 18-19 the landing press (PressMode).
- *
- * @param input  the spin command (On Tour tSpinCmd): button bits, grab id and 6-bit spin and flip values
- */
-void cSpinControl::update(const tSpinCmd& input)
-{
-    if (checkForReset((*(int*)&input >> 12) & 1, eAR_None))
+    if (checkForReset(cmd.Reset, eAR_None))
         return;
-    if ((input.Handplant) && SpinState == cSpinControl::kSS_None &&
-        cRider_checkHandplantCollisions(static_cast<cRider*>(this), input.AirAdjRotFB * (1.0f / 31.0f) > 0.5f))
+    if (cmd.Handplant && SpinState == kSS_None && checkHandplantCollisions(cmd.getAirAdjRotFB() > 0.5f))
         return;
     if (checkRailBoardCollisions())
         return;
 
-    float flip = input.FlipAdjust * (1.0f / 31.0f);
-    float spin = input.SpinAdjust * (1.0f / 31.0f);
-    int trick = input.GrabID;
-    PC_HOOK(grab_id, static_cast<cRider*>(this), &trick);  // PC: a grab past kGrabDB is none (pc/net/race.cpp)
-    float flipAdj = input.AirAdjRotFB * (1.0f / 31.0f);
-    float spinAdj = input.AirAdjRotLR * (1.0f / 31.0f);
+    float flipAdj = cmd.getFlipAdjust();
+    float spinAdj = cmd.getSpinAdjust();
+    int grabID = cmd.GrabID;
+    PC_HOOK(grab_id, static_cast<cRider*>(this), &grabID); // PC: a grab past kGrabDB is none (pc/net/race.cpp)
+    float fbRotAdj = cmd.getAirAdjRotFB();
+    float lrRotAdj = cmd.getAirAdjRotLR();
 
-    if (AirAdjState == cSpinControl::kAS_AirAdj)
-    {
-        if (input.LateSpin)
-        {
-            if (spinAdj != 0.0f || flipAdj != 0.0f)
-                AirAdjState = cSpinControl::kAS_LateSpin;
+    // The left stick leans the rider in the air. With the late spin button it spins him instead, until both are let go.
+    if (AirAdjState == kAS_AirAdj) {
+        if (cmd.LateSpin) {
+            if (lrRotAdj != 0.0f || fbRotAdj != 0.0f)
+                AirAdjState = kAS_LateSpin;
         }
+    } else if (spinAdj != 0.0f || flipAdj != 0.0f) {
+        AirAdjState = kAS_AirAdj;
     }
-    else if (spin != 0.0f || flip != 0.0f)
-    {
-        AirAdjState = cSpinControl::kAS_AirAdj;
-    }
-    if (AirAdjState == cSpinControl::kAS_LateSpin)
-    {
-        if (input.LateSpin)
-            trick = cSpinControl::kNoGrab;
+    if (AirAdjState == kAS_LateSpin) {
+        if (cmd.LateSpin)
+            grabID = kNoGrab;
         else
-            AirAdjState = cSpinControl::kAS_Spin;
+            AirAdjState = kAS_Spin;
     }
-    if (AirAdjState == cSpinControl::kAS_Spin || AirAdjState == cSpinControl::kAS_LateSpin)
-    {
-        if (spinAdj == 0.0f && flipAdj == 0.0f && NullFlipSpinInputSec > 0.3f)
-            AirAdjState = cSpinControl::kAS_AirAdj;
-        if (spin == 0.0f)
-            spin = spinAdj;
-        if (flip == 0.0f)
-            flip = flipAdj;
-        spinAdj = flipAdj = 0.0f;
+    if (AirAdjState == kAS_Spin || AirAdjState == kAS_LateSpin) {
+        if (lrRotAdj == 0.0f && fbRotAdj == 0.0f && NullFlipSpinInputSec > kNullFlipSpinThreshSec)
+            AirAdjState = kAS_AirAdj;
+        if (spinAdj == 0.0f)
+            spinAdj = lrRotAdj;
+        if (flipAdj == 0.0f)
+            flipAdj = fbRotAdj;
+        lrRotAdj = fbRotAdj = 0.0f;
     }
 
-    int busy = isGrabPlaying(trick, (*(int*)&input >> 14) & 1);
-    if (!busy && AirAdjState == cSpinControl::kAS_None)
-        AirAdjState = cSpinControl::kAS_AirAdj;
+    bool isGrab = isGrabPlaying(grabID, cmd.Tweak);
+    if (!isGrab && AirAdjState == kAS_None)
+        AirAdjState = kAS_AirAdj;
 
     PressMode = kPM_None;
-    float maxFlip = kMaxAdjFlipAng;
-    int dir = input.BoardPress;
-    float flipInput;
-    switch (dir)
-    {
-    case 1:
-        flipInput = 1.0f;
-        break;
-    default:
-        flipInput = 0.0f;
-        break;
-    case -1:
-        flipInput = -1.0f;
-        break;
-    }
-    if (flipInput != 0.0f)
-    {
-        flipAdj = flipInput;
-        maxFlip = kMaxPressFlipAng;
-        if (AirAdjFlip < 0.0f || (AirAdjFlip == 0.0f && flipAdj < 0.0f))
+    float maxAdjFlip = kMaxAdjFlipAng;
+    float fbPress = cmd.getBoardPress();
+    if (fbPress != 0.0f) {
+        fbRotAdj = fbPress;
+        maxAdjFlip = kMaxPressFlipAng;
+        if (AirAdjFlip < 0.0f || (AirAdjFlip == 0.0f && fbRotAdj < 0.0f))
             PressMode = kPM_Tail;
         else
             PressMode = kPM_Nose;
     }
     setupBoostWarp(false, false);
 
-    int state0 = SpinState;
-    if (busy)
-    {
-        spinAdj = flipAdj = 0.0f;
-        if (AirAdjState == cSpinControl::kAS_AirAdj)
-            AirAdjState = cSpinControl::kAS_None;
-    }
-    else if (state0 == cSpinControl::kSS_None)
-    {
-        if (mRiderAnim->getCurrentAnimID(2) != kAID_ChangeFakieAir && !checkChangeFakieAir() &&
-            (spin != 0.0f || flip != 0.0f))
-        {
-            snapAxisIncrement(flip, spin, deg2rad(45.0f), 0.0f);
-            initDesSpin(flip, spin);
+    int prevSpinState = SpinState;
+    if (isGrab) {
+        lrRotAdj = fbRotAdj = 0.0f;
+        if (AirAdjState == kAS_AirAdj)
+            AirAdjState = kAS_None;
+    } else if (prevSpinState == kSS_None) {
+        if (mRiderAnim->getCurrentAnimID(kSEQR_Body) != kAID_ChangeFakieAir && !checkChangeFakieAir() &&
+            (spinAdj != 0.0f || flipAdj != 0.0f)) {
+            snapAxisIncrement(flipAdj, spinAdj, deg2rad(45.0f), 0.0f);
+            initDesSpin(flipAdj, spinAdj);
             TotalSpinAng = 0.0f;
             TotalFlipAng = 0.0f;
-            MaxSpinAngVel = 4.4996614f;
-            mSpinRate = 4.4996614f;
-            MaxFlipAngVel = 2.9997745f;
-            mFlipRate = 2.9997745f;
-            SpinState = cSpinControl::kSS_Into;
+            mSpinRate = MaxSpinAngVel = kMaxLateSpinAngVel;
+            mFlipRate = MaxFlipAngVel = kMaxLateSpinAngVel * kFlipAngVelFactor;
+            SpinState = kSS_Into;
             flagEventBoostPowerUp(1, mMetrix->evLateSpin(IsRidingFakie != IsGoofyStance));
         }
     }
 
-    if (SpinState == cSpinControl::kSS_Into)
-    {
-        if (DesSpin == 0.0f && DesFlip == 0.0f)
-        {
-            spin = 0.0f;
-            flip = 0.0f;
+    if (SpinState == kSS_Into) {
+        if (DesSpin == 0.0f && DesFlip == 0.0f) {
+            spinAdj = 0.0f;
+            flipAdj = 0.0f;
             if (CurSpin == 0.0f && CurFlip == 0.0f)
-                SpinState = cSpinControl::kSS_None;
-        }
-        else if (AbsF(CurSpin - DesSpin) < aiTurnLimit_133308(deg2rad(180.0f)) &&
-                 AbsF(CurFlip - DesFlip) < aiTurnLimit_133308(deg2rad(360.0f)))
-        {
-            SpinState = cSpinControl::kSS_Cycle;
-        }
-        else if (spin == 0.0f && flip == 0.0f)
-        {
+                SpinState = kSS_None;
+        } else if (AbsF(CurSpin - DesSpin) < getAbortAng(deg2rad(180.0f)) &&
+                   AbsF(CurFlip - DesFlip) < getAbortAng(deg2rad(360.0f))) {
+            SpinState = kSS_Cycle;
+        } else if (spinAdj == 0.0f && flipAdj == 0.0f) {
+            // let go at once: no spin after all
             DesSpin = 0.0f;
             DesFlip = 0.0f;
         }
-    }
-    else if (SpinState == cSpinControl::kSS_Cycle)
-    {
-        if (spin == 0.0f && flip == 0.0f)
-        {
-            NullFlipSpinInputSec += 1.0f / 60.0f;
-            float ds = DesSpin;
-            if (AbsF(ds - CurSpin) > deg2rad(180.0f))
-            {
-                if (ds < 0.0f)
-                    ds += deg2rad(180.0f);
+    } else if (SpinState == kSS_Cycle) {
+        if (spinAdj == 0.0f && flipAdj == 0.0f) {
+            // Let go: what is left ends at the nearer half turn (or whole flip).
+            NullFlipSpinInputSec += kUpdateTime;
+            float endSpin = DesSpin;
+            if (AbsF(endSpin - CurSpin) > deg2rad(180.0f)) {
+                if (endSpin < 0.0f)
+                    endSpin += deg2rad(180.0f);
                 else
-                    ds -= deg2rad(180.0f);
+                    endSpin -= deg2rad(180.0f);
             }
-            float df = DesFlip;
-            if (AbsF(df - CurFlip) > deg2rad(360.0f))
-            {
-                if (df < 0.0f)
-                    df += deg2rad(360.0f);
+            float endFlip = DesFlip;
+            if (AbsF(endFlip - CurFlip) > deg2rad(360.0f)) {
+                if (endFlip < 0.0f)
+                    endFlip += deg2rad(360.0f);
                 else
-                    df -= deg2rad(360.0f);
+                    endFlip -= deg2rad(360.0f);
             }
-            float tol = 0.0f;
-            if (NullFlipSpinInputSec > 0.3f)
-            {
-                DesSpin = ds;
-                DesFlip = df;
-                tol = kSpinOutOfAng;
+            float spinOutThreshAng = 0.0f;
+            if (NullFlipSpinInputSec > kNullFlipSpinThreshSec) {
+                DesSpin = endSpin;
+                DesFlip = endFlip;
+                spinOutThreshAng = kSpinOutOfAng;
             }
-            if (AbsF(ds - CurSpin) <= tol && AbsF(df - CurFlip) <= tol)
-                SpinState = cSpinControl::kSS_OutOf;
-        }
-        else
-        {
+            if (AbsF(endSpin - CurSpin) <= spinOutThreshAng && AbsF(endFlip - CurFlip) <= spinOutThreshAng)
+                SpinState = kSS_OutOf;
+        } else {
             NullFlipSpinInputSec = 0.0f;
-            if (spin == 0.0f)
+            if (spinAdj == 0.0f)
                 DesSpinInputSec = 0.0f;
             else
-                DesSpinInputSec += 1.0f / 60.0f;
-            if (flip == 0.0f)
+                DesSpinInputSec += kUpdateTime;
+            if (flipAdj == 0.0f)
                 DesFlipInputSec = 0.0f;
             else
-                DesFlipInputSec += 1.0f / 60.0f;
+                DesFlipInputSec += kUpdateTime;
 
-            {
-                float& des = DesSpin;
-                if (AbsF(CurSpin - des) <= kSpinOutOfAng)
-                {
-                    float th = (des == 0.0f) ? 0.2f : 0.0f;
-                    if (DesSpinInputSec > th)
-                    {
-                        float n;
-                        if (des == 0.0f)
-                        {
-                            IsPartialLateSpin = 1;
-                            n = (spin < 0.0f) ? -deg2rad(180.0f) : deg2rad(180.0f);
-                        }
-                        else
-                            n = (des < 0.0f) ? des - deg2rad(180.0f) : des + deg2rad(180.0f);
-                        des = n;
-                        if (AbsF(DesSpin) > kSpinNoDecayThresh)
-                            MaxSpinAngVel = MaxOf(MaxSpinAngVel * 0.79995173f, 2.9995594f);
+            // Still held as the turn comes round: one more, on the way it goes. A first one, joining a spin or a grab,
+            // waits for kPartialLateSpinLagSec. From the second on they get slower.
+            float& desSpin = DesSpin;
+            if (AbsF(CurSpin - desSpin) <= kSpinOutOfAng) {
+                float reqSpinSec = desSpin == 0.0f ? kPartialLateSpinLagSec : 0.0f;
+                if (DesSpinInputSec > reqSpinSec) {
+                    float nextSpin;
+                    if (desSpin == 0.0f) {
+                        IsPartialLateSpin = true;
+                        nextSpin = spinAdj < 0.0f ? -deg2rad(180.0f) : deg2rad(180.0f);
+                    } else {
+                        nextSpin = desSpin < 0.0f ? desSpin - deg2rad(180.0f) : desSpin + deg2rad(180.0f);
                     }
+                    desSpin = nextSpin;
+                    if (AbsF(DesSpin) > kSpinNoDecayThresh)
+                        MaxSpinAngVel = MaxOf(MaxSpinAngVel * kSpinAngVelDecay, kMinSpinAngVel);
                 }
             }
-            {
-                float& des = DesFlip;
-                if (AbsF(CurFlip - des) <= kSpinOutOfAng)
-                {
-                    float th = (des == 0.0f) ? 0.2f : 0.0f;
-                    if (DesFlipInputSec > th)
-                    {
-                        float n;
-                        if (des == 0.0f)
-                        {
-                            IsPartialLateSpin = 1;
-                            n = (flip < 0.0f) ? -deg2rad(360.0f) : deg2rad(360.0f);
-                        }
-                        else
-                            n = (des < 0.0f) ? des - deg2rad(360.0f) : des + deg2rad(360.0f);
-                        des = n;
-                        if (AbsF(DesFlip) > kFlipNoDecayThresh)
-                            MaxFlipAngVel = MaxOf(MaxFlipAngVel * 0.6399228f, 2.9995594f);
+            const float kFlipAngVelDecay = 0.6399228f;
+            float& desFlip = DesFlip;
+            if (AbsF(CurFlip - desFlip) <= kSpinOutOfAng) {
+                float reqFlipSec = desFlip == 0.0f ? kPartialLateSpinLagSec : 0.0f;
+                if (DesFlipInputSec > reqFlipSec) {
+                    float nextFlip;
+                    if (desFlip == 0.0f) {
+                        IsPartialLateSpin = true;
+                        nextFlip = flipAdj < 0.0f ? -deg2rad(360.0f) : deg2rad(360.0f);
+                    } else {
+                        nextFlip = desFlip < 0.0f ? desFlip - deg2rad(360.0f) : desFlip + deg2rad(360.0f);
                     }
+                    desFlip = nextFlip;
+                    if (AbsF(DesFlip) > kFlipNoDecayThresh)
+                        MaxFlipAngVel = MaxOf(MaxFlipAngVel * kFlipAngVelDecay, kMinSpinAngVel);
                 }
             }
-            if (busy)
-                IsPartialLateSpin = 1;
+            if (isGrab)
+                IsPartialLateSpin = true;
         }
-    }
-    else if (SpinState == cSpinControl::kSS_OutOf)
-    {
-        AirAdjState = cSpinControl::kAS_AirAdj;
-        spin = 0.0f;
-        flip = 0.0f;
-        if (CurSpin == DesSpin && CurFlip == DesFlip)
-        {
+    } else if (SpinState == kSS_OutOf) {
+        AirAdjState = kAS_AirAdj;
+        spinAdj = 0.0f;
+        flipAdj = 0.0f;
+        if (CurSpin == DesSpin && CurFlip == DesFlip) {
+            SpinState = kSS_None;
             CurSpin = 0.0f;
-            SpinState = cSpinControl::kSS_None;
             DesSpin = 0.0f;
             CurFlip = 0.0f;
             DesFlip = 0.0f;
-            IsPartialLateSpin = 0;
-        }
-        else if (!busy && mRiderAnim->getCurrentAnimID(2) != kAID_ChangeFakieAir)
-        {
+            IsPartialLateSpin = false;
+        } else if (!isGrab && mRiderAnim->getCurrentAnimID(kSEQR_Body) != kAID_ChangeFakieAir) {
             checkChangeFakieAir();
-        }
-        else if (DesFlip != CurFlip)
-        {
-            if ((CurFlip < 0.0f && flipAdj > 0.0f) || (CurFlip > 0.0f && flipAdj < 0.0f))
-                flipAdj = -flipAdj;
+        } else if (DesFlip != CurFlip) {
+            if ((CurFlip < 0.0f && fbRotAdj > 0.0f) || (CurFlip > 0.0f && fbRotAdj < 0.0f))
+                fbRotAdj = -fbRotAdj;
         }
     }
 
-    float invSpinAttribScale = 1.0f / (((cBEStatInterface*)cBE::getBE()->getInterface(3))->getSpinAttrib(mAIIndex,
-            mStatsIndex) * 0.34949553f + 1.0f);
-    float spinAttribScale = ((cBEStatInterface*)cBE::getBE()->getInterface(3))->getSpinAttrib(mAIIndex,
-            mStatsIndex) * 0.50025916f + 1.0f;
-    if (flip == 0.0f && spin == 0.0f)
-        FlipSpinInputAng = 1.0e30f;
+    // How fast it turns now.
+    float afStall = 1.0f / (getSpinAttrib() * kSPN_StallHi + 1.0f);
+    float afSpeed = getSpinAttrib() * kSPN_SpeedHi + 1.0f;
+    if (flipAdj == 0.0f && spinAdj == 0.0f)
+        FlipSpinInputAng = kNullFlipSpinInputAng;
     else
-        FlipSpinInputAng = ATan2F(flip, spin);
+        FlipSpinInputAng = ATan2F(flipAdj, spinAdj);
 
-    if (DesSpin == CurSpin)
-    {
+    if (DesSpin == CurSpin) {
         mSpinRate = 0.0f;
-    }
-    else if (spin * DesSpin < 0.0f)
-    {
-        mSpinRate = MinOf(MaxSpinAngVel, invSpinAttribScale * 2.0001318f);
-    }
-    else
-    {
-        if (spin != 0.0f)
-        {
+    } else if (spinAdj * DesSpin < 0.0f) {
+        mSpinRate = MinOf(MaxSpinAngVel, afStall * kStallSpinAngVel);
+    } else {
+        if (spinAdj != 0.0f) {
             mSpinRate = MaxSpinAngVel;
+        } else {
+            float angLeft = CurSpin - DesSpin;
+            float maxRate = MaxSpinAngVel;
+            if (flipAdj == 0.0f)
+                maxRate = getOutOfAngVel(AbsF(angLeft), maxRate);
+            setOutOfAngVel(mSpinRate, AbsF(angLeft), maxRate);
         }
-        else
-        {
-            float diff = CurSpin - DesSpin;
-            float sp = MaxSpinAngVel;
-            if (flip == 0.0f)
-                sp = aiSpeed_133308(AbsF(diff), sp);
-            float ratio = AbsF(diff) / kSpinOutOfAng;
-            aiSetFalloff_133308(mSpinRate, ratio, sp);
-        }
-        mSpinRate *= spinAttribScale;
+        mSpinRate *= afSpeed;
         if (mPowerUpTrickTimer > 0.0f)
-            mSpinRate *= 1.9997503f;
+            mSpinRate *= kTrickBoostFactor;
     }
 
-    if (DesFlip == CurFlip)
-    {
+    if (DesFlip == CurFlip) {
         mFlipRate = 0.0f;
-    }
-    else if (flip * DesFlip < 0.0f)
-    {
-        mFlipRate = MinOf(MaxFlipAngVel, invSpinAttribScale * 2.0001318f);
-    }
-    else
-    {
-        if (flip != 0.0f)
-        {
+    } else if (flipAdj * DesFlip < 0.0f) {
+        mFlipRate = MinOf(MaxFlipAngVel, afStall * kStallSpinAngVel);
+    } else {
+        if (flipAdj != 0.0f) {
             mFlipRate = MaxFlipAngVel;
+        } else {
+            float angLeft = CurFlip - DesFlip;
+            float maxRate = MaxFlipAngVel;
+            if (spinAdj == 0.0f)
+                maxRate = getOutOfAngVel(AbsF(angLeft), maxRate);
+            setOutOfAngVel(mFlipRate, AbsF(angLeft), maxRate);
         }
-        else
-        {
-            float diff = CurFlip - DesFlip;
-            float sp = MaxFlipAngVel;
-            if (spin == 0.0f)
-                sp = aiSpeed_133308(AbsF(diff), sp);
-            float ratio = AbsF(diff) / kSpinOutOfAng;
-            aiSetFalloff_133308(mFlipRate, ratio, sp);
-        }
-        mFlipRate *= spinAttribScale;
+        mFlipRate *= afSpeed;
         if (mPowerUpTrickTimer > 0.0f)
-            mFlipRate *= 1.9997503f;
+            mFlipRate *= kTrickBoostFactor;
     }
 
-    if (AbsF(spinAdj) < 0.2f)
-        spinAdj = 0.0f;
-    if (AbsF(flipAdj) < 0.2f)
-        flipAdj = 0.0f;
+    const float kAirAdjInputThresh = 0.2f;
+    const float kAirAdjDampFactor = 10.0f;
+    if (AbsF(lrRotAdj) < kAirAdjInputThresh)
+        lrRotAdj = 0.0f;
+    if (AbsF(fbRotAdj) < kAirAdjInputThresh)
+        fbRotAdj = 0.0f;
 
-    float spin0 = CurSpin;
-    float flip0 = CurFlip;
-
+    // Leaning the way the trick turns brings it on: that much less is left to turn.
+    float prevTotalSpin = CurSpin;
+    float prevTotalFlip = CurFlip;
     {
-        float tgt = aiTarget_133308(spinAdj, kMaxAdjSpinAng, AirAdjSpin);
-        float vel = AirAdjSpin;
-        AirAdjSpin = aiApproach_133308(vel, tgt, (AbsF(spinAdj) * 0.5f + 0.5f) *
-                                                    (aiTurnScale_133308(AbsF(tgt - vel), kMaxAdjSpinAng) *
-                                                     0.049997117f));
-        float cs = CurSpin;
-        float ds = DesSpin;
-        if (cs < ds)
-            CurSpin = MinOf(ds, cs + AirAdjSpin - vel);
-        else if (ds < cs)
-            CurSpin = MaxOf(ds, cs + AirAdjSpin - vel);
-        float old = CurSpin;
-        float n = aiApproach_133308(old, DesSpin, mSpinRate * (1.0f / 60.0f));
-        CurSpin = n;
-        TrickSpin += n - old;
+        float desLR = getDesAirAdj(lrRotAdj, kMaxAdjSpinAng, AirAdjSpin);
+        float prevAirAdjSpin = AirAdjSpin;
+        AirAdjSpin = rateslide(prevAirAdjSpin, desLR,
+                               (AbsF(lrRotAdj) * 0.5f + 0.5f) *
+                                       (bracket(0.1f, AbsF(desLR - prevAirAdjSpin) * kAirAdjDampFactor / kMaxAdjSpinAng,
+                                                1.0f) *
+                                        (kAirAdjSpinAngVel * kUpdateTime)));
+        if (CurSpin < DesSpin)
+            CurSpin = MinOf(DesSpin, CurSpin + AirAdjSpin - prevAirAdjSpin);
+        else if (DesSpin < CurSpin)
+            CurSpin = MaxOf(DesSpin, CurSpin + AirAdjSpin - prevAirAdjSpin);
+        float prevSpin = CurSpin;
+        CurSpin = rateslide(prevSpin, DesSpin, mSpinRate * kUpdateTime);
+        TrickSpin += CurSpin - prevSpin;
     }
     {
-        float tgt = aiTarget_133308(flipAdj, maxFlip, AirAdjFlip);
-        if (tgt > 0.0f)
-            tgt = MinOf(kAirAdjFwdMaxAng, tgt);
-        float vel = AirAdjFlip;
-        AirAdjFlip = aiApproach_133308(vel, tgt, (AbsF(flipAdj) * 0.5f + 0.5f) *
-                                                    (aiTurnScale_133308(AbsF(tgt - vel), kMaxAdjFlipAng) *
-                                                     0.050006095f));
-        float cf = CurFlip;
-        float df = DesFlip;
-        if (cf < df)
-            CurFlip = MinOf(df, cf + AirAdjFlip - vel);
-        else if (df < cf)
-            CurFlip = MaxOf(df, cf + AirAdjFlip - vel);
-        float old = CurFlip;
-        float n = aiApproach_133308(old, DesFlip, mFlipRate * (1.0f / 60.0f));
-        CurFlip = n;
-        TrickFlip += n - old;
+        float desFB = getDesAirAdj(fbRotAdj, maxAdjFlip, AirAdjFlip);
+        if (desFB > 0.0f)
+            desFB = MinOf(kAirAdjFwdMaxAng, desFB);
+        float prevAirAdjFlip = AirAdjFlip;
+        AirAdjFlip = rateslide(prevAirAdjFlip, desFB,
+                               (AbsF(fbRotAdj) * 0.5f + 0.5f) *
+                                       (bracket(0.1f, AbsF(desFB - prevAirAdjFlip) * kAirAdjDampFactor / kMaxAdjFlipAng,
+                                                1.0f) *
+                                        (kAirAdjFlipAngVel * kUpdateTime)));
+        if (CurFlip < DesFlip)
+            CurFlip = MinOf(DesFlip, CurFlip + AirAdjFlip - prevAirAdjFlip);
+        else if (DesFlip < CurFlip)
+            CurFlip = MaxOf(DesFlip, CurFlip + AirAdjFlip - prevAirAdjFlip);
+        float prevFlip = CurFlip;
+        CurFlip = rateslide(prevFlip, DesFlip, mFlipRate * kUpdateTime);
+        TrickFlip += CurFlip - prevFlip;
     }
-    TotalSpinAng += CurSpin - spin0;
-    TotalFlipAng += CurFlip - flip0;
+    TotalSpinAng += CurSpin - prevTotalSpin;
+    TotalFlipAng += CurFlip - prevTotalFlip;
 
-    float stanceSpin = TotalSpinAng;
-    if (IsGoofyStance)
-        stanceSpin = -stanceSpin;
-    flagEventBoostPowerUp(1, mMetrix->evSpin(stanceSpin));
+    flagEventBoostPowerUp(1, mMetrix->evSpin(IsGoofyStance ? -TotalSpinAng : TotalSpinAng));
     flagEventBoostPowerUp(1, mMetrix->evFlip(TotalFlipAng));
 
-    int cur = mRiderAnim->getCurrentAnimID(2);
-    int anim = cur;
-    aiSetChannel_133308(this, 14, 1.0f / 6.0f, AirAdjSpin * (1.0f / kMaxAdjSpinAng));
-    aiSetChannel_133308(this, 13, 1.0f / 6.0f, AirAdjFlip * (1.0f / kMaxAdjFlipAng));
+    int curID = mRiderAnim->getCurrentAnimID(kSEQR_Body);
+    int desID = curID;
+    slideAirAdjRotLR(*this, AirAdjSpin * (1.0f / kMaxAdjSpinAng), kAnimAirAdjRotRate * kUpdateTime);
+    slideAirAdjRotFB(*this, AirAdjFlip * (1.0f / kMaxAdjFlipAng), kAnimAirAdjRotRate * kUpdateTime);
 
-    if (!busy && cur != kAID_ChangeFakieAir)
-    {
-        if (AirAdjSpin != 0.0f || AirAdjFlip != 0.0f)
-        {
-            if (mRiderAnim->getCurrentAnimCategory(2) != kANCAT_IntoAir)
-            {
-                cRider* rd = this;
-                float x = rd->mSlewed[14].cur;
-                if (rd->IsRidingFakie)
-                    x = -x;
-                float ang = ATan2F(rd->mSlewed[13].cur, x);
-                anim = aiDir8_133308(ang, 297, 298, 299, 300, 304, 303, 302, 301);
+    if (!isGrab && curID != kAID_ChangeFakieAir) {
+        if (AirAdjSpin != 0.0f || AirAdjFlip != 0.0f) {
+            if (mRiderAnim->getCurrentAnimCategory(kSEQR_Body) != kANCAT_IntoAir) {
+                float ang = ATan2F(AirAdjRotFB.cur, IsRidingFakie ? -AirAdjRotLR.cur : AirAdjRotLR.cur);
+                desID = pickAnim(ang, kAID_IntoAirAdjL, kAID_IntoAirAdjFwdL, kAID_IntoAirAdjFwd, kAID_IntoAirAdjFwdR,
+                                 kAID_IntoAirAdjBwdL, kAID_IntoAirAdjBwd, kAID_IntoAirAdjBwdR, kAID_IntoAirAdjR);
             }
-        }
-        else if (state0 == cSpinControl::kSS_None
-                 && (SpinState == cSpinControl::kSS_Into || SpinState == cSpinControl::kSS_Cycle))
-        {
-            float ang;
-            if (IsRidingFakie)
-                ang = ATan2F(flip, -spin);
-            else
-                ang = ATan2F(flip, spin);
-            anim = aiDir8_133308(ang, 270, 274, 272, 273, 276, 271, 275, 269);
-            float spinAttrib = ((cBEStatInterface*)cBE::getBE()->getInterface(3))->getSpinAttrib(mAIIndex, mStatsIndex);
-            cRider* rd = this;
-            float t = (spinAttrib * 0.50025916f + 1.0f) * MaxOf(rd->mFlipRate, rd->mSpinRate) *
-                      0.1428493f;
-            rd->mRiderAnim->FrameRateFactor = t;
-        }
-        else if (SpinState == cSpinControl::kSS_Into && DesSpin == 0.0f && DesFlip == 0.0f)
-        {
-            anim = kAID_AirCycle;
-        }
-        else if (SpinState == cSpinControl::kSS_Cycle)
-        {
-            if (IsPartialLateSpin && mRiderAnim->getCurrentAnimCategory(2) == kANCAT_AirCycle &&
+        } else if (prevSpinState == kSS_None && (SpinState == kSS_Into || SpinState == kSS_Cycle)) {
+            float ang = IsRidingFakie ? ATan2F(flipAdj, -spinAdj) : ATan2F(flipAdj, spinAdj);
+            desID = pickAnim(ang, kAID_IntoSpinFS, kAID_IntoMistyFS, kAID_IntoFlipFwd, kAID_IntoMistyBS,
+                             kAID_IntoRodeoFS, kAID_IntoFlipBwd, kAID_IntoRodeoBS, kAID_IntoSpinBS);
+            float playRate =
+                    (getSpinAttrib() * kSPN_SpeedHi + 1.0f) * MaxOf(mFlipRate, mSpinRate) * (1.0f / kMaxSpinAngVel);
+            mRiderAnim->FrameRateFactor = playRate;
+        } else if (SpinState == kSS_Into && DesSpin == 0.0f && DesFlip == 0.0f) {
+            desID = kAID_AirCycle;
+        } else if (SpinState == kSS_Cycle) {
+            // A flip that joined a spin, or a spin after a grab, shows once the body is free.
+            if (IsPartialLateSpin && mRiderAnim->getCurrentAnimCategory(kSEQR_Body) == kANCAT_AirCycle &&
                 !(CurSpin == DesSpin && CurFlip == DesFlip) &&
-                (mRiderAnim->isCurrentAnimEndFlag(2) || anim == kAID_AirCycle))
-            {
-                float y = aiSign_133308(DesFlip, CurFlip);
-                float x = aiSign_133308(DesSpin, CurSpin);
-                float ang;
-                if (IsRidingFakie)
-                    ang = ATan2F(y, -x);
-                else
-                    ang = ATan2F(y, x);
-                anim = aiDir8_133308(ang, 294, 294, 293, 293, 296, 296, 295, 295);
+                (mRiderAnim->isCurrentAnimEndFlag(kSEQR_Body) || desID == kAID_AirCycle)) {
+                float flipDir = getSign(DesFlip, CurFlip);
+                float spinDir = getSign(DesSpin, CurSpin);
+                float ang = IsRidingFakie ? ATan2F(flipDir, -spinDir) : ATan2F(flipDir, spinDir);
+                desID = pickAnim(ang, kAID_MistyFSCycle, kAID_MistyFSCycle, kAID_MistyBSCycle, kAID_MistyBSCycle,
+                                 kAID_RodeoFSCycle, kAID_RodeoFSCycle, kAID_RodeoBSCycle, kAID_RodeoBSCycle);
             }
-        }
-        else if (state0 != cSpinControl::kSS_OutOf && SpinState == cSpinControl::kSS_OutOf)
-        {
-            switch (anim)
-            {
+        } else if (prevSpinState != kSS_OutOf && SpinState == kSS_OutOf) {
+            switch (desID) {
             case kAID_IntoSpinBS:
             case kAID_RSBSIntoSpinBS:
             case kAID_RSFSIntoSpinBS:
             case kAID_SpinBSCycle:
-                anim = kAID_OutOfSpinBS;
+                desID = kAID_OutOfSpinBS;
                 break;
             case kAID_IntoSpinFS:
             case kAID_RSBSIntoSpinFS:
             case kAID_RSFSIntoSpinFS:
             case kAID_SpinFSCycle:
-                anim = kAID_OutOfSpinFS;
+                desID = kAID_OutOfSpinFS;
                 break;
             case kAID_IntoFlipBwd:
             case kAID_RSFSIntoFlipBwd:
             case kAID_FlipBwdCycle:
-                anim = kAID_OutOfFlipBwd;
+                desID = kAID_OutOfFlipBwd;
                 break;
             case kAID_IntoFlipFwd:
             case kAID_RSBSIntoFlipBwd:
             case kAID_RSBSIntoFlipFwd:
             case kAID_RSFSIntoFlipFwd:
             case kAID_FlipFwdCycle:
-                anim = kAID_OutOfFlipFwd;
+                desID = kAID_OutOfFlipFwd;
                 break;
             case kAID_IntoMistyBS:
             case kAID_MistyBSCycle:
-                anim = kAID_OutOfMistyBS;
+                desID = kAID_OutOfMistyBS;
                 break;
             case kAID_IntoMistyFS:
             case kAID_MistyFSCycle:
-                anim = kAID_OutOfMistyFS;
+                desID = kAID_OutOfMistyFS;
                 break;
             case kAID_IntoRodeoBS:
             case kAID_RodeoBSCycle:
-                anim = kAID_OutOfRodeoBS;
+                desID = kAID_OutOfRodeoBS;
                 break;
             case kAID_IntoRodeoFS:
             case kAID_RodeoFSCycle:
-                anim = kAID_OutOfRodeoFS;
+                desID = kAID_OutOfRodeoFS;
                 break;
             default:
-                anim = kAID_AirCycle;
+                desID = kAID_AirCycle;
                 break;
             }
-            if (anim == cur)
+            if (desID == curID)
                 return;
-            float len = mRiderAnim->getAIAnimDuration(anim);
-            float dS = AbsF(CurSpin - DesSpin);
-            float dF = AbsF(CurFlip - DesFlip);
-            float t = dS / aiSpeed_133308(dS, MaxSpinAngVel);
-            float tF = dF / aiSpeed_133308(dF, MaxFlipAngVel);
-            if (t < tF)
-                t = tF;
+
+            // The animation ends with the trick.
+            float outOfAnimDur = mRiderAnim->getAIAnimDuration(desID);
+            float outOfSpin = AbsF(CurSpin - DesSpin);
+            float outOfFlip = AbsF(CurFlip - DesFlip);
+            float spinSec = outOfSpin / getOutOfAngVel(outOfSpin, MaxSpinAngVel);
+            float flipSec = outOfFlip / getOutOfAngVel(outOfFlip, MaxFlipAngVel);
+            if (spinSec < flipSec)
+                spinSec = flipSec;
             if (mPowerUpTrickTimer > 0.0f)
-                t *= 0.50006247f;
-            t *= 1.0f / (((cBEStatInterface*)cBE::getBE()->getInterface(3))->getSpinAttrib(mAIIndex,
-                    mStatsIndex) * 0.50025916f + 1.0f);
-            float rate = 2.0f;
-            if (t > 0.001f)
-                rate = len / t;
-            mRiderAnim->FrameRateFactor = MinOf(rate, 2.0f);
-        }
-        else
-        {
-            if (aiIsGrinding_133308(this))
-            {
-                float dur = mAirPredictor->TotalAirTime - mAirPredictor->CurAirTime;
-                float len = mRiderAnim->getAIAnimDuration(305);
-                if (anim == kAID_AirCycle && len >= dur)
-                {
-                    float ratio = 1.0f;
-                    if (dur > 0.001f)
-                        ratio = len / dur;
-                    anim = kAID_OutOfAir;
-                    mRiderAnim->FrameRateFactor = MinOf(ratio, 2.0f);
-                }
-                else if (anim == kAID_OutOfAir && len < dur)
-                {
-                    anim = kAID_AirCycle;
-                }
+                spinSec *= 1.0f / kTrickBoostFactor;
+            spinSec *= 1.0f / (getSpinAttrib() * kSPN_SpeedHi + 1.0f);
+            float playRate = 2.0f;
+            if (spinSec > 0.001f)
+                playRate = outOfAnimDur / spinSec;
+            mRiderAnim->FrameRateFactor = MinOf(playRate, 2.0f);
+        } else if (mAirPredictor->isSimDone()) {
+            float airTimeLeft = mAirPredictor->getAirTimeLeft();
+            float outOfAirAnimDur = mRiderAnim->getAIAnimDuration(kAID_OutOfAir);
+            if (desID == kAID_AirCycle && outOfAirAnimDur >= airTimeLeft) {
+                float playRate = 1.0f;
+                if (airTimeLeft > 0.001f)
+                    playRate = outOfAirAnimDur / airTimeLeft;
+                desID = kAID_OutOfAir;
+                mRiderAnim->FrameRateFactor = MinOf(playRate, 2.0f);
+            } else if (desID == kAID_OutOfAir && outOfAirAnimDur < airTimeLeft) {
+                desID = kAID_AirCycle;
             }
         }
     }
-    if (anim != cur)
-    {
-        mRiderAnim->play(anim, false, -1.0f);
+    if (desID != curID) {
+        mRiderAnim->play(desID, false, -1.0f);
         mRiderAnim->FrameRateFactor = 1.0f;
     }
 }
@@ -738,423 +579,67 @@ void cSpinControl::update(const tSpinCmd& input)
 //100%
 INCLUDE_ASM("ai/control/spincontrol", cSpinControl_loseFocus);
 #ifdef SKIP_ASM
-/**
- * Ends spin control: bakes the spin and flip into the rider's pose and leaves a bucketed spin rate behind.
- *
- * Fades out anim layer 1, clears the prewind channels mSlewed[15]/[16], relaxes [13]/[14], applies the
- * rotation to mPosition/mRotation (cSpinControl_applyFlipSpinAngle), then sets mSpinRate to 3/4 of itself bucketed to pi/2,
- * 3pi/2 or 5pi/2 (0 if not positive), negated when CurSpin > DesSpin, and clears mFlipRate.
- */
-void cSpinControl::loseFocus()
+/** Lands as he is turned; what was left of the spin turns him on over the ground. */
+void cSpinControl::loseFocus(eControlState next)
 {
-    mRiderAnim->blendOutAll(1, 0.33f);
-    cRider* rider = this;
-    rider->mSlewed[15].target = 0.0f;
-    rider->mSlewed[15].cur = 0.0f;
-    rider->mSlewed[15].rate = 0.0f;
-    cRider* rider2 = this;
-    rider2->mSlewed[16].target = 0.0f;
-    rider2->mSlewed[16].cur = 0.0f;
-    rider2->mSlewed[16].rate = 0.0f;
-    cRider* rider3 = this;
-    rider3->mSlewed[13].rate = 1.0f / 60.0f;
-    rider3->mSlewed[13].target = 0.0f;
-    cRider* rider4 = this;
-    rider4->mSlewed[14].rate = 1.0f / 60.0f;
-    rider4->mSlewed[14].target = 0.0f;
+    mRiderAnim->blendOutAll(kSEQR_Graft, kBlendOutGraft);
+    setPrewindSpin(*this, 0.0f);
+    setPrewindFlip(*this, 0.0f);
+    slideAirAdjRotFB(*this, 0.0f, kUpdateTime);
+    slideAirAdjRotLR(*this, 0.0f, kUpdateTime);
     applyFlipSpinAngle(getOrientation());
     updateOrientationImplicit();
-    mSpinRate *= 0.750038f;
-    cRider* rider5 = this;
-    float spinRate = rider5->mSpinRate;
-    if (spinRate > deg2rad(270.0f))
-        rider5->mSpinRate = deg2rad(450.0f);
-    else if (spinRate > deg2rad(180.0f))
-        rider5->mSpinRate = deg2rad(270.0f);
-    else if (spinRate > 0.0f)
-        rider5->mSpinRate = deg2rad(90.0f);
+    mSpinRate *= kLandSpinoutScale;
+    if (mSpinRate > deg2rad(270.0f))
+        mSpinRate = deg2rad(450.0f);
+    else if (mSpinRate > deg2rad(180.0f))
+        mSpinRate = deg2rad(270.0f);
+    else if (mSpinRate > 0.0f)
+        mSpinRate = deg2rad(90.0f);
     else
-        rider5->mSpinRate = 0.0f;
+        mSpinRate = 0.0f;
     mFlipRate = 0.0f;
     if (CurSpin > DesSpin)
-    {
         mSpinRate = -mSpinRate;
-    }
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/control/spincontrol", cSpinControl_applyFlipSpinAngle);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-// 16-byte vector with inline constructors (a non-POD sibling of t4Vector); stores x, y, z, w.
-struct sVec4_134DD0 : t4vect
-{
-    sVec4_134DD0() {}
-    sVec4_134DD0(float ax, float ay, float az, float aw) { x = ax; y = ay; z = az; w = aw; }
-} __attribute__((aligned(16)));
-
-// A bone transform read through sVec4_134DD0 (cAnimModel::bones entries, 0x20 bytes): position, rotation quaternion.
-struct sXf
-{
-    sVec4_134DD0 pos;
-    sVec4_134DD0 rot;
-};
-// PORT: PS2-only VU0 macro-mode asm (quaternion product a * b).
-static inline sVec4_134DD0 QuatMul_12E010_4DD0(const sVec4_134DD0& a, const sVec4_134DD0& b)
-{
-#if EE_INLINE_ASM
-    sVec4_134DD0 r;
-    __asm__(
-        "lqc2       $vf4, %1\n"
-        "lqc2       $vf5, %2\n"
-        "vmul.xyzw  $vf7, $vf4, $vf5\n"
-        "vopmula.xyz ACC, $vf4, $vf5\n"
-        "vopmsub.xyz $vf6, $vf5, $vf4\n"
-        "vmulaw.xyz ACC, $vf4, $vf5w\n"
-        "vmaddaw.xyz ACC, $vf5, $vf4w\n"
-        "vsubax.w   ACC, $vf7, $vf7x\n"
-        "vmsubay.w  ACC, $vf0, $vf7y\n"
-        "vmsubz.w   $vf8, $vf0, $vf7z\n"
-        "vmaddw.xyz $vf8, $vf6, $vf0w\n"
-        "sqc2       $vf8, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    sVec4_134DD0 r;
-    r.x = a.x * b.w + b.x * a.w + (a.y * b.z - b.y * a.z);
-    r.y = a.y * b.w + b.y * a.w + (a.z * b.x - b.z * a.x);
-    r.z = a.z * b.w + b.z * a.w + (a.x * b.y - b.x * a.y);
-    r.w = a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-// PORT: PS2-only VU0 inline asm (a - b).
-static inline sVec4_134DD0 Sub_12E010_4DD0(const sVec4_134DD0& a, const t4vect& b)
-{
-#if EE_INLINE_ASM
-    sVec4_134DD0 r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    sVec4_134DD0 r;
-    r.x = a.x - b.x;
-    r.y = a.y - b.y;
-    r.z = a.z - b.z;
-    r.w = a.w - b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-// PORT: PS2-only VU0 inline asm (v rotated by quaternion q).
-static inline sVec4_134DD0 Rot_12E010_4DD0(const sVec4_134DD0& q, const sVec4_134DD0& v)
-{
-#if EE_INLINE_ASM
-    sVec4_134DD0 r;
-    __asm__(
-        "lqc2      $vf4, %1\n"
-        "lqc2      $vf5, %2\n"
-        "vsub.w    $vf8, $vf8, $vf8\n"
-        "vopmula.xyz ACC, $vf4, $vf5\n"
-        "vopmsub.xyz $vf6, $vf5, $vf4\n"
-        "vopmula.xyz ACC, $vf4, $vf6\n"
-        "vopmsub.xyz $vf7, $vf6, $vf4\n"
-        "vmulaw.xyz ACC, $vf5, $vf0w\n"
-        "vmaddaw.xyz ACC, $vf6, $vf4w\n"
-        "vmaddaw.xyz ACC, $vf6, $vf4w\n"
-        "vmaddaw.xyz ACC, $vf7, $vf0w\n"
-        "vmaddw.xyz $vf8, $vf7, $vf0w\n"
-        "sqc2      $vf8, %0\n"
-        : "=m"(r)
-        : "m"(q), "m"(v)
-        : "memory");
-    return r;
-#else
-    sVec4_134DD0 r;
-    float diff = q.y * v.z - v.y * q.z;
-    float prod = diff * q.w;
-    float diff1 = q.x * v.y - v.x * q.y;
-    float diff2 = q.z * v.x - v.z * q.x;
-    float diff3 = q.y * diff1 - diff2 * q.z;
-    float prod1 = diff2 * q.w;
-    float diff4 = q.z * diff - diff1 * q.x;
-    float prod2 = diff1 * q.w;
-    float diff5 = q.x * diff2 - diff * q.y;
-    r.x = v.x + prod + prod + diff3 + diff3;
-    r.y = v.y + prod1 + prod1 + diff4 + diff4;
-    r.z = v.z + prod2 + prod2 + diff5 + diff5;
-    r.w = 0.0f;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline sVec4_134DD0 Scale_12E010_4DD0(const sVec4_134DD0& v, float s)
-{
-#if EE_INLINE_ASM
-    sVec4_134DD0 r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-#else
-    sVec4_134DD0 r;
-    r.x = v.x * s;
-    r.y = v.y * s;
-    r.z = v.z * s;
-    r.w = v.w * s;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (vector times scalar, constant vector through a register).
-static inline sVec4_134DD0 ScaleO_134DD0(const t4Vector& v, float s)
-{
-#if EE_INLINE_ASM
-    sVec4_134DD0 r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "o"(v), "f"(s)
-        : "memory");
-    return r;
-#else
-    sVec4_134DD0 r;
-    r.x = v.x * s;
-    r.y = v.y * s;
-    r.z = v.z * s;
-    r.w = v.w * s;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (a - b, constant b through a register).
-static inline sVec4_134DD0 SubO_134DD0(const sVec4_134DD0& a, const t4Vector& b)
-{
-#if EE_INLINE_ASM
-    sVec4_134DD0 r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "o"(b)
-        : "memory");
-    return r;
-#else
-    sVec4_134DD0 r;
-    r.x = a.x - b.x;
-    r.y = a.y - b.y;
-    r.z = a.z - b.z;
-    r.w = a.w - b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (dst += b, label before a call).
-static inline void AddToL_134DD0(sVec4_134DD0& dst, const sVec4_134DD0& b)
-{
-#if EE_INLINE_ASM
-    __asm__(
-        ".set noreorder\n"
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        ".set reorder\n"
-        : "=m"(dst)
-        : "m"(dst), "m"(b)
-        : "memory");
-#else
-    dst.x += b.x;
-    dst.y += b.y;
-    dst.z += b.z;
-    dst.w += b.w;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (normalize via rsqrt).
-static inline sVec4_134DD0 Norm_134DD0(const sVec4_134DD0& v)
-{
-#if EE_INLINE_ASM
-    sVec4_134DD0 r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vrsqrt    Q, $vf0w, $vf4x\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf5, $vf3, Q\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(v)
-        : "memory");
-    return r;
-#else
-    sVec4_134DD0 r;
-    float inv = 1.0f / __builtin_sqrtf(v.x * v.x + v.y * v.y + v.z * v.z + v.w * v.w);
-    r.x = v.x * inv;
-    r.y = v.y * inv;
-    r.z = v.z * inv;
-    r.w = v.w * inv;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// The quaternion turning by angle about axis. The PS2 build's form is g++'s named return value (r is the caller's
-// result, stored w first); other compilers return a constructed value.
-#if EE_INLINE_ASM
-static inline sVec4_134DD0 AxisAngleB_134DD0(const sVec4_134DD0& axis, float angle) return r
-{
-    float s, c;
-    fSinCos(angle * 0.5f, s, c);
-    r.w = c;
-    r.x = s * axis.x;
-    r.y = s * axis.y;
-    r.z = s * axis.z;
-}
-#else
-static inline sVec4_134DD0 AxisAngleB_134DD0(const sVec4_134DD0& axis, float angle)
-{
-    float s, c;
-    fSinCos(angle * 0.5f, s, c);
-    return sVec4_134DD0(s * axis.x, s * axis.y, s * axis.z, c);
-}
-#endif /* EE_INLINE_ASM */
-
-static inline void SetAA_134DD0(sVec4_134DD0& q, const t4Vector& axis, float angle)
-{
-    float s, c;
-    fSinCos(angle * 0.5f, s, c);
-    q.x = s * axis.x;
-    q.y = s * axis.y;
-    q.z = s * axis.z;
-    q.w = c;
-}
-
-static inline sVec4_134DD0 AxisAngle2_134DD0(const t4Vector& axis, float angle)
-{
-    sVec4_134DD0 q;
-    SetAA_134DD0(q, axis, angle);
-    return q;
-}
-
-// rot *= q (quaternion product). Declared to return the quaternion by value but has no return statement (the
-// classic forgotten return); the callers ignore the result, and that ignored by-value result is the unwritten
-// 16-byte temp the retail frame keeps during both rotations.
-static inline sVec4_134DD0 operator*=(sVec4_134DD0& a, const sVec4_134DD0& b)
-{
-    a = QuatMul_12E010_4DD0(a, b);
-#ifdef HOST
-    return a; // retail returns no value here ($v0 holds the caller's return slot, never read)
-#endif /* HOST */
-}
-
-/**
- * Rotates the rider's root pose by the current spin and flip angles, pivoting about a body bone.
- *
- * The pivot is the rider's bone offset (anim model bone table +0x24, indexed by rider +0x89C) scaled by the model's
- * scale (+0x140). The pose is moved to the pivot, turned by -(+0x20 + +0x28) about t4vect_ZAxis (spin), then by +0x24 +
- * +0x2C about an axis between t4vect_YAxis and t4vect_XAxis (flip), and moved back. The axis weight (+0x40) follows
- * cSpinControl_calcFlipAxisWeight, moving by at most |difference| / 30 per call.
- *
- * The C definition is cSpinControl_applyFlipSpinAngle with an asm label; the local operator*= declares a by-value result it never
- * returns (matching quirk, noted in the body).
- *
- * @param root  the root pose to rotate (On Tour tPose &root): position, then rotation quaternion
- */
+/** Turns the rider by his spin and flip, about his hips. */
 void cSpinControl::applyFlipSpinAngle(tPose& root)
 {
-    sXf* xf = (sXf*)&root;
-    cSpinControl* self = this;
-    cRider& rd = *self;
-    cAnimModel* trk = rd.mAnimModel;
-    sVec4_134DD0* n = (sVec4_134DD0*)((rd.mBoneHips << 4) + (int)trk->localPos);
-    float spinAngle = -(self->TrickSpin + self->AirAdjSpin);
-    float flipAngle = self->TrickFlip + self->AirAdjFlip;
-    sVec4_134DD0 pivot = SubO_134DD0(sVec4_134DD0(n->x * trk->ScaleVect.x, n->y * trk->ScaleVect.y,
-                                              n->z * trk->ScaleVect.z, n->w * trk->ScaleVect.w),
-                                 t4vect_Origin);
-    {
-        sVec4_134DD0 rotPivot = Rot_12E010_4DD0(xf->rot, pivot);
-        AddToL_134DD0(xf->pos, rotPivot);
-        xf->rot *= AxisAngle2_134DD0(t4vect_ZAxis, spinAngle);
-    }
-    float cur = self->calcFlipAxisWeight();
-    float old = self->FlipAxisWeight;
-    float delta = __builtin_fabsf(old - cur) * (1.0f / 30.0f);
-    float nv;
-    if (cur + delta < old)
-        nv = old - delta;
-    else if (old < cur - delta)
-        nv = old + delta;
-    else
-        nv = cur;
-    self->FlipAxisWeight = nv;
-    sVec4_134DD0 ax = Norm_134DD0(Sub_12E010_4DD0(ScaleO_134DD0(t4vect_YAxis, nv),
-                                             ScaleO_134DD0(t4vect_XAxis, 1.0f - self->FlipAxisWeight)));
-    {
-        sVec4_134DD0 flipQuat;
-        flipQuat = AxisAngleB_134DD0(ax, flipAngle);
-        xf->rot *= flipQuat;
-    }
-    sVec4_134DD0 w = Scale_12E010_4DD0(pivot, -1.0f);
-    sVec4_134DD0 backOffset = Rot_12E010_4DD0(xf->rot, w);
-    xf->pos += backOffset;
+    float spinAng = -(TrickSpin + AirAdjSpin);
+    float flipAng = TrickFlip + AirAdjFlip;
+    t4Vector center = mAnimModel->getBoneOffset(mBoneHips) - t4vect_Origin;
+    translate(root, center);
+    root.rotate(t4vect_ZAxis, spinAng);
+
+    float desWeight = calcFlipAxisWeight();
+    FlipAxisWeight = rateslide(FlipAxisWeight, desWeight, AbsF(FlipAxisWeight - desWeight) * (2.0f * kUpdateTime));
+    t4Vector flipAxis = Vec4Normalize(t4vect_YAxis * FlipAxisWeight - t4vect_XAxis * (1.0f - FlipAxisWeight));
+    root.rotate(flipAxis, flipAng);
+    root.translate(-center);
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/control/spincontrol", cSpinControl_calcFlipAxisWeight);
 #ifdef SKIP_ASM
-static inline float aiClamp_135180(float v, float lo, float hi)
-{
-    if (v >= lo) return MinOf(v, hi);
-    return lo;
-}
-
 /**
- * Computes the flip-axis weight (FlipAxisWeight, which tilts the flip axis in cSpinControl_applyFlipSpinAngle) from the rates.
- *
- * The weight grows with the combined rate sqrt(mSpinRate^2 + mFlipRate^2) / 7 beyond 0.3 (full at 1.0) and
- * peaks when the two rates are equal, falling to 0 for a pure spin or a pure flip.
- *
- * @return the weight, 0 to 1
+ * How far the flip's axis tilts from the rider's side toward his front: all the way for a fast spin and flip at the
+ * same speed (a cork), not at all for one of them alone.
  */
-float cSpinControl::calcFlipAxisWeight()
+float cSpinControl::calcFlipAxisWeight() const
 {
-    cRider* rider = this;
-    float x = rider->mSpinRate;
-    float y = rider->mFlipRate;
-    float ax = AbsF(x);
-    float ay = AbsF(y);
-    float mag = SqrtF(x * x + y * y) * 0.1428493f;
-    float ang = ATan2F(ay, ax);
-    float magScale = aiClamp_135180(mag - 0.3f, 0.0f, 0.7f);
-    return magScale * 1.4285715f * (1.0f - AbsF(ang - deg2rad(45.0f)) / deg2rad(45.0f));
+    const float kMagCutoff = 0.3f;
+
+    float mag = SqrtF(mSpinRate * mSpinRate + mFlipRate * mFlipRate) * (1.0f / kMaxSpinAngVel);
+    float ang = ATan2F(AbsF(mFlipRate), AbsF(mSpinRate));
+    float magScale = bracket(0.0f, mag - kMagCutoff, 1.0f - kMagCutoff) * (1.0f / (1.0f - kMagCutoff));
+    float angScale = 1.0f - AbsF(ang - deg2rad(45.0f)) / deg2rad(45.0f);
+    return magScale * angScale;
 }
 #endif
 
@@ -1162,182 +647,145 @@ float cSpinControl::calcFlipAxisWeight()
 INCLUDE_ASM("ai/control/spincontrol", cSpinControl_isGrabPlaying);
 #ifdef SKIP_ASM
 /**
- * Advances the grab state machine (GrabState) for this frame and tells whether a grab anim is on layer 2.
+ * Runs the grab. It is locked once the hand is on its way, counts while it is held, can be tweaked (with an uber
+ * running: the uber trick) and is over when it is let go; the next one starts once the body is free.
  *
- * Anims and trick ids come from BE interface 6 (cBEBAGTInterface_getGrabAnim .. cBEBAGTInterface_getUberName). A new @p trick starts its
- * grab; anim events 0 and 1 reach the held pose (scored by cRiderMetrix_evGrabHold); @p held plays the tweak, or the
- * uber variant while the uber timer runs; letting go ends the trick (cRiderMetrix_evReleaseGrab) and returns to GS_Start.
- *
- * @param trick  the grab held this frame (kNoGrab for none; On Tour grabHeld)
- * @param held  nonzero while the tweak button is held (On Tour isTweaked)
- * @return true while layer 2 plays a grab, tweak or uber anim (kANCAT_Grab .. kANCAT_Uber), otherwise false
+ * @param grabHeld  the grab held now, or kNoGrab
+ * @return true while the body plays a grab
  */
-bool cSpinControl::isGrabPlaying(int trick, bool held)
+bool cSpinControl::isGrabPlaying(int grabHeld, bool isTweaked)
 {
-    cSpinControl* self = this;
-    float speed = self->getGrabAnimSpeedScale();
-    cBEBAGTInterface* iface = (cBEBAGTInterface*)cBE::getBE()->getInterface(6);
-    int hi = self->mUberLevel >= 5;
-    int anim;
+    // what the animations flag
+    const int kEventEarlyBail = 0;
+    const int kEventHold = 1;
+    const int kEventLandable = 2;
+    const int kEventLateBail = 3;
 
-    if (self->GrabState == kGS_Start) {
-        if (trick == kNoGrab) {
-            if (self->CurrentGrab != trick) {
-                self->mRiderAnim->getCurrentAnimSequence(2)->TimeScale = -1.0f;
-                self->mRiderAnim->play(kAID_AirCycle, false, -1.0f);
-                self->CurrentGrab = trick;
+    float playRate = getGrabAnimSpeedScale();
+    cBEBAGTInterface* grabTable = (cBEBAGTInterface*)cBE::getBE()->getInterface(kInt_BAGT);
+    bool isSuperUber = mUberLevel >= eUS_SuperUberCapable;
+
+    if (GrabState == kGS_Start) {
+        if (grabHeld == kNoGrab) {
+            if (CurrentGrab != grabHeld) {
+                mRiderAnim->getCurrentAnimSequence(kSEQR_Body)->TimeScale = -1.0f;
+                mRiderAnim->play(kAID_AirCycle, false, -1.0f);
+                CurrentGrab = grabHeld;
             }
-        } else if (self->CurrentGrab != trick) {
-            self->CurrentGrab = trick;
-            if (self->mRiderAnim->getCurrentAnimCategory(2) == kANCAT_Grab) {
-                cRider* rider = this;
-                rider->mRiderAnim->play(iface->getGrabAnim(rider->mAIIndex, self->CurrentGrab), true, -1.0f);
-            } else {
-                cRider* rider = this;
-                rider->mRiderAnim->play(iface->getGrabAnim(rider->mAIIndex, self->CurrentGrab), false, -1.0f);
-            }
-            self->mRiderAnim->getCurrentAnimSequence(2)->TimeScale = speed;
-        } else if (self->mRiderAnim->getCurrentAnimSequence(2)->Events.isSet1(0)) {
-            self->GrabState = kGS_Locked;
+        } else if (CurrentGrab != grabHeld) {
+            CurrentGrab = grabHeld;
+            if (mRiderAnim->getCurrentAnimCategory(kSEQR_Body) == kANCAT_Grab)
+                mRiderAnim->play(grabTable->getGrabAnim(mAIIndex, CurrentGrab), true, -1.0f);
+            else
+                mRiderAnim->play(grabTable->getGrabAnim(mAIIndex, CurrentGrab), false, -1.0f);
+            mRiderAnim->getCurrentAnimSequence(kSEQR_Body)->TimeScale = playRate;
+        } else if (mRiderAnim->getCurrentAnimSequence(kSEQR_Body)->isEventSet(kEventEarlyBail)) {
+            GrabState = kGS_Locked;
         }
     }
-    if (self->GrabState == kGS_Locked) {
-        if (self->mRiderAnim->getCurrentAnimSequence(2)->Events.isSet1(1)) {
-            cRider* rider = this;
-            flagEventBoostPowerUp(1,
-                                  rider->mMetrix->evGrabHold(iface->getGrabName(rider->mAIIndex, self->CurrentGrab)));
-            self->mRiderAnim->getCurrentAnimSequence(2)->TimeScale = 0.0f;
-            if (iface->getGrabCycleAnim(self->mAIIndex, self->CurrentGrab) != kAID_Invalid) {
-                cRider* rider2 = this;
-                rider2->mRiderAnim->play(iface->getGrabCycleAnim(rider2->mAIIndex, self->CurrentGrab), false, -1.0f);
-                self->mRiderAnim->getCurrentAnimSequence(1)->TimeScale = speed;
+    if (GrabState == kGS_Locked) {
+        if (mRiderAnim->getCurrentAnimSequence(kSEQR_Body)->isEventSet(kEventHold)) {
+            flagEventBoostPowerUp(1, mMetrix->evGrabHold(grabTable->getGrabName(mAIIndex, CurrentGrab)));
+            mRiderAnim->getCurrentAnimSequence(kSEQR_Body)->TimeScale = 0.0f;
+            if (grabTable->getGrabCycleAnim(mAIIndex, CurrentGrab) != kAID_Invalid) {
+                mRiderAnim->play(grabTable->getGrabCycleAnim(mAIIndex, CurrentGrab), false, -1.0f);
+                mRiderAnim->getCurrentAnimSequence(kSEQR_Graft)->TimeScale = playRate;
             }
-            self->GrabState = kGS_Hold;
+            GrabState = kGS_Hold;
         }
     }
-    if (self->GrabState == kGS_Hold) {
-        if (trick != self->CurrentGrab) {
-            cRider* rider = this;
-            flagEventBoostPowerUp(
-                    1, rider->mMetrix->evReleaseGrab(iface->getGrabName(rider->mAIIndex, self->CurrentGrab)));
-            self->mRiderAnim->blendOutAll(1, 0.33f);
-            self->mRiderAnim->getCurrentAnimSequence(2)->TimeScale = speed;
-            self->GrabState = kGS_Over;
-        } else if (held != 0) {
-            self->mRiderAnim->blendOutAll(1, 0.1f);
-            self->mRiderAnim->blendOutAll(2, 0.1f);
-            if (self->mUberTimer == 0.0f || (self->mUberFlags & 1) == 0
-                || iface->getUberAnim(self->mAIIndex, self->CurrentGrab, hi) == kAID_Invalid) {
-                cRider* rider = this;
-                rider->mRiderAnim->play(iface->getTweakAnim(rider->mAIIndex, self->CurrentGrab), false, -1.0f);
-            } else {
-                cRider* rider = this;
-                rider->mRiderAnim->play(iface->getUberAnim(rider->mAIIndex, self->CurrentGrab, hi), false, -1.0f);
-            }
+    if (GrabState == kGS_Hold) {
+        if (grabHeld != CurrentGrab) {
+            flagEventBoostPowerUp(1, mMetrix->evReleaseGrab(grabTable->getGrabName(mAIIndex, CurrentGrab)));
+            mRiderAnim->blendOutAll(kSEQR_Graft, kBlendOutGraft);
+            mRiderAnim->getCurrentAnimSequence(kSEQR_Body)->TimeScale = playRate;
+            GrabState = kGS_Over;
+        } else if (isTweaked) {
+            mRiderAnim->blendOutAll(kSEQR_Graft, kBlendFast);
+            mRiderAnim->blendOutAll(kSEQR_Body, kBlendFast);
+            if (mUberTimer == 0.0f || (mUberFlags & 1) == 0 ||
+                grabTable->getUberAnim(mAIIndex, CurrentGrab, isSuperUber) == kAID_Invalid)
+                mRiderAnim->play(grabTable->getTweakAnim(mAIIndex, CurrentGrab), false, -1.0f);
+            else
+                mRiderAnim->play(grabTable->getUberAnim(mAIIndex, CurrentGrab, isSuperUber), false, -1.0f);
             cAudioInterface_bxAudio()->Tweak(this);
-            self->mRiderAnim->getCurrentAnimSequence(2)->TimeScale = speed;
-            self->GrabState = kGS_TweakLocked;
+            mRiderAnim->getCurrentAnimSequence(kSEQR_Body)->TimeScale = playRate;
+            GrabState = kGS_TweakLocked;
         }
     }
-    if (self->GrabState == kGS_TweakLocked) {
-        if (trick == self->CurrentGrab && held != 0
-            && self->mRiderAnim->getCurrentAnimSequence(2)->Events.isSet1(1)) {
-            self->mRiderAnim->getCurrentAnimSequence(2)->TimeScale = 0.0f;
-            if (self->mRiderAnim->getCurrentAnimCategory(2) == kANCAT_Tweak) {
-                cRider* rider = this;
-                flagEventBoostPowerUp(
-                        1, rider->mMetrix->evGrabHold(iface->getTweakName(rider->mAIIndex, self->CurrentGrab)));
-                if (iface->getTweakCycleAnim(self->mAIIndex, self->CurrentGrab)
-                    != kAID_Invalid) {
-                    cRider* rider2 = this;
-                    rider2->mRiderAnim->play(
-                            iface->getTweakCycleAnim(rider2->mAIIndex, self->CurrentGrab), false, -1.0f);
-                    self->mRiderAnim->getCurrentAnimSequence(1)->TimeScale = speed;
+    if (GrabState == kGS_TweakLocked) {
+        if (grabHeld == CurrentGrab && isTweaked &&
+            mRiderAnim->getCurrentAnimSequence(kSEQR_Body)->isEventSet(kEventHold)) {
+            mRiderAnim->getCurrentAnimSequence(kSEQR_Body)->TimeScale = 0.0f;
+            if (mRiderAnim->getCurrentAnimCategory(kSEQR_Body) == kANCAT_Tweak) {
+                flagEventBoostPowerUp(1, mMetrix->evGrabHold(grabTable->getTweakName(mAIIndex, CurrentGrab)));
+                if (grabTable->getTweakCycleAnim(mAIIndex, CurrentGrab) != kAID_Invalid) {
+                    mRiderAnim->play(grabTable->getTweakCycleAnim(mAIIndex, CurrentGrab), false, -1.0f);
+                    mRiderAnim->getCurrentAnimSequence(kSEQR_Graft)->TimeScale = playRate;
                 }
             } else {
-                cRider* rider = this;
-                flagEventBoostPowerUp(
-                        1, rider->mMetrix->evGrabHold(iface->getUberName(rider->mAIIndex, self->CurrentGrab, hi)));
-                if (iface->getUberCycleAnim(self->mAIIndex, self->CurrentGrab, hi)
-                    != kAID_Invalid) {
-                    cRider* rider2 = this;
-                    rider2->mRiderAnim->play(
-                            iface->getUberCycleAnim(rider2->mAIIndex, self->CurrentGrab, hi), false, -1.0f);
-                    self->mRiderAnim->getCurrentAnimSequence(1)->TimeScale = speed;
+                flagEventBoostPowerUp(1,
+                                      mMetrix->evGrabHold(grabTable->getUberName(mAIIndex, CurrentGrab, isSuperUber)));
+                if (grabTable->getUberCycleAnim(mAIIndex, CurrentGrab, isSuperUber) != kAID_Invalid) {
+                    mRiderAnim->play(grabTable->getUberCycleAnim(mAIIndex, CurrentGrab, isSuperUber), false, -1.0f);
+                    mRiderAnim->getCurrentAnimSequence(kSEQR_Graft)->TimeScale = playRate;
                 }
             }
-            self->GrabState = kGS_TweakHold;
-        } else if (self->mRiderAnim->getCurrentAnimSequence(2)->Events.isSet1(1)
-                   || self->mRiderAnim->getCurrentAnimSequence(2)->Events.isSet1(3)
-                   || self->mRiderAnim->getCurrentAnimSequence(2)->Events.isSet1(2)) {
-            if (self->mRiderAnim->getCurrentAnimCategory(2) == kANCAT_Tweak) {
-                cRider* rider = this;
-                flagEventBoostPowerUp(
-                        1, rider->mMetrix->evGrabHold(iface->getTweakName(rider->mAIIndex, self->CurrentGrab)));
-                cRider* rider2 = this;
-                flagEventBoostPowerUp(
-                        1, rider2->mMetrix->evReleaseGrab(iface->getTweakName(rider2->mAIIndex, self->CurrentGrab)));
+            GrabState = kGS_TweakHold;
+        } else if (mRiderAnim->getCurrentAnimSequence(kSEQR_Body)->isEventSet(kEventHold) ||
+                   mRiderAnim->getCurrentAnimSequence(kSEQR_Body)->isEventSet(kEventLateBail) ||
+                   mRiderAnim->getCurrentAnimSequence(kSEQR_Body)->isEventSet(kEventLandable)) {
+            // let go before the hold: it counts as held for no time
+            if (mRiderAnim->getCurrentAnimCategory(kSEQR_Body) == kANCAT_Tweak) {
+                flagEventBoostPowerUp(1, mMetrix->evGrabHold(grabTable->getTweakName(mAIIndex, CurrentGrab)));
+                flagEventBoostPowerUp(1, mMetrix->evReleaseGrab(grabTable->getTweakName(mAIIndex, CurrentGrab)));
             } else {
-                cRider* rider = this;
+                flagEventBoostPowerUp(1,
+                                      mMetrix->evGrabHold(grabTable->getUberName(mAIIndex, CurrentGrab, isSuperUber)));
                 flagEventBoostPowerUp(
-                        1, rider->mMetrix->evGrabHold(iface->getUberName(rider->mAIIndex, self->CurrentGrab, hi)));
-                cRider* rider2 = this;
-                flagEventBoostPowerUp(
-                        1, rider2->mMetrix->evReleaseGrab(iface->getUberName(rider2->mAIIndex, self->CurrentGrab, hi)));
+                        1, mMetrix->evReleaseGrab(grabTable->getUberName(mAIIndex, CurrentGrab, isSuperUber)));
             }
-            self->GrabState = kGS_Over;
+            GrabState = kGS_Over;
         }
     }
-    if (self->GrabState == kGS_TweakHold) {
-        if (trick != self->CurrentGrab || held == 0) {
-            if (self->mRiderAnim->getCurrentAnimCategory(2) == kANCAT_Tweak) {
-                cRider* rider = this;
+    if (GrabState == kGS_TweakHold) {
+        if (grabHeld != CurrentGrab || !isTweaked) {
+            if (mRiderAnim->getCurrentAnimCategory(kSEQR_Body) == kANCAT_Tweak)
+                flagEventBoostPowerUp(1, mMetrix->evReleaseGrab(grabTable->getTweakName(mAIIndex, CurrentGrab)));
+            else
                 flagEventBoostPowerUp(
-                        1, rider->mMetrix->evReleaseGrab(iface->getTweakName(rider->mAIIndex, self->CurrentGrab)));
-            } else {
-                cRider* rider = this;
-                flagEventBoostPowerUp(
-                        1, rider->mMetrix->evReleaseGrab(iface->getUberName(rider->mAIIndex, self->CurrentGrab, hi)));
-            }
-            self->mRiderAnim->blendOutAll(1, 0.33f);
-            self->mRiderAnim->getCurrentAnimSequence(2)->TimeScale = speed;
-            self->GrabState = kGS_Over;
+                        1, mMetrix->evReleaseGrab(grabTable->getUberName(mAIIndex, CurrentGrab, isSuperUber)));
+            mRiderAnim->blendOutAll(kSEQR_Graft, kBlendOutGraft);
+            mRiderAnim->getCurrentAnimSequence(kSEQR_Body)->TimeScale = playRate;
+            GrabState = kGS_Over;
         }
     }
-    anim = self->mRiderAnim->getCurrentAnimCategory(2);
-    if (self->GrabState == kGS_Over) {
-        if (anim == kANCAT_AirCycle
-            || self->mRiderAnim->getCurrentAnimSequence(2)->Events.isSet1(3)) {
-            if (anim == kANCAT_Uber && held != 0 && trick != kNoGrab
-                && iface->getUberAnim(self->mAIIndex, trick, hi) != kAID_Invalid) {
-                self->CurrentGrab = trick;
-                self->mRiderAnim->blendOutAll(1, 0.33f);
-                cRider* rider = this;
-                rider->mRiderAnim->play(iface->getUberAnim(rider->mAIIndex, self->CurrentGrab, hi), true, -1.0f);
-                self->mRiderAnim->getCurrentAnimSequence(2)->TimeScale = speed;
-                self->GrabState = kGS_TweakLocked;
+
+    int anCat = mRiderAnim->getCurrentAnimCategory(kSEQR_Body);
+    if (GrabState == kGS_Over) {
+        if (anCat == kANCAT_AirCycle || mRiderAnim->getCurrentAnimSequence(kSEQR_Body)->isEventSet(kEventLateBail)) {
+            if (anCat == kANCAT_Uber && isTweaked && grabHeld != kNoGrab &&
+                grabTable->getUberAnim(mAIIndex, grabHeld, isSuperUber) != kAID_Invalid) {
+                // from one uber trick straight into the next
+                CurrentGrab = grabHeld;
+                mRiderAnim->blendOutAll(kSEQR_Graft, kBlendOutGraft);
+                mRiderAnim->play(grabTable->getUberAnim(mAIIndex, CurrentGrab, isSuperUber), true, -1.0f);
+                mRiderAnim->getCurrentAnimSequence(kSEQR_Body)->TimeScale = playRate;
+                GrabState = kGS_TweakLocked;
             } else {
-                self->GrabState = kGS_Start;
-                self->CurrentGrab = kNoGrab;
+                GrabState = kGS_Start;
+                CurrentGrab = kNoGrab;
             }
         }
     }
-    return anim >= kANCAT_Grab && anim <= kANCAT_Uber;
+    return anCat >= kANCAT_Grab && anCat <= kANCAT_Uber;
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/control/spincontrol", cSpinControl_initDesSpin);
 #ifdef SKIP_ASM
-/**
- * Sets the target spin and flip from the input signs and folds the pending air-adjust angles into the trick.
- *
- * DesSpin becomes +-pi (half a turn) by the sign of @p spin and DesFlip +-2pi by @p flip (0 for no input);
- * AirAdjSpin/AirAdjFlip are added to CurSpin/CurFlip and TrickSpin/TrickFlip, then cleared.
- *
- * @param flip  flip input (only its sign is used)
- * @param spin  spin input (only its sign is used)
- */
+/** Starts a half spin and a whole flip the ways @p flip and @p spin point; the lean he has becomes part of them. */
 void cSpinControl::initDesSpin(float flip, float spin)
 {
     if (spin > 0.0f)
@@ -1364,32 +812,17 @@ void cSpinControl::initDesSpin(float flip, float spin)
 //100%
 INCLUDE_ASM("ai/control/spincontrol", cSpinControl_checkChangeFakieAir);
 #ifdef SKIP_ASM
-static inline float aiWrap_135BE0(float x)
-{
-    return x - FloorF(x * (1.0f / 6.2831855f) + 0.5f) * 6.2831855f;
-}
-
-/**
- * Switches the spin state to fakie when the rider changes stance in the air.
- *
- * If cRider_isChangeFakieAir (On Tour cRider::isChangeFakieAir) says the rider (+0x58) switched, the angle at +0x20
- * gets half a turn added (wrapped to -pi..pi), the values at +0x24, +0x2C, +0x18 and +0x10 are negated, and the rider's
- * animation base plays kAID_ChangeFakieAir with blend -1.
- *
- * @return true when the rider changed to fakie, else false
- */
+/** The other way round, half a turn on, forward is backward. */
 bool cSpinControl::checkChangeFakieAir()
 {
-    cSpinControl* spinCtl = (cSpinControl*)this;
-    if (cRider_isChangeFakieAir(static_cast<cRider*>(this)) != 0)
-    {
-    spinCtl->TrickSpin = aiWrap_135BE0(spinCtl->TrickSpin + 3.1415927f);
-    spinCtl->TrickFlip = -spinCtl->TrickFlip;
-    spinCtl->AirAdjFlip = -spinCtl->AirAdjFlip;
-    spinCtl->CurFlip = -spinCtl->CurFlip;
-    spinCtl->DesFlip = -spinCtl->DesFlip;
-    spinCtl->mRiderAnim->play(kAID_ChangeFakieAir, false, -1.0f);
-    return true;
+    if (isChangeFakieAir()) {
+        TrickSpin = minradian(TrickSpin + 3.1415927f);
+        TrickFlip = -TrickFlip;
+        AirAdjFlip = -AirAdjFlip;
+        CurFlip = -CurFlip;
+        DesFlip = -DesFlip;
+        mRiderAnim->play(kAID_ChangeFakieAir, false, -1.0f);
+        return true;
     }
     return false;
 }
@@ -1399,165 +832,103 @@ bool cSpinControl::checkChangeFakieAir()
 INCLUDE_ASM("ai/control/spincontrol", cSpinControl_predictSpinSec);
 #ifdef SKIP_ASM
 /**
- * Predicts the time left in the current spin and the time one more half turn would take.
+ * For the computer riders, who must be done before they land.
  *
- * Divides |CurSpin - DesSpin| (less pi when above pi) and pi by MaxSpinAngVel; both are halved while
- * mPowerUpTrickTimer runs and divided by 1 + 0.5 * a rider stat (cBEStatInterface_getSpinAttrib, BE interface 3).
- *
- * @param cur  receives the seconds left in the current spin
- * @param next  receives the seconds a further half turn would take
+ * @param cur  how long the spin takes to its end
+ * @param next  how long another half turn would take
  */
 void cSpinControl::predictSpinSec(float& cur, float& next)
 {
-    float pi = deg2rad(180.0f);
     float delSpin = AbsF(CurSpin - DesSpin);
-    if (delSpin > pi) delSpin -= pi;
+    if (delSpin > deg2rad(180.0f))
+        delSpin -= deg2rad(180.0f);
     cur = delSpin / MaxSpinAngVel;
-    next = pi / MaxSpinAngVel;
-    if (mPowerUpTrickTimer > 0.0f)
-    {
-        next *= 0.50006247f;
-        cur *= 0.50006247f;
+    next = deg2rad(180.0f) / MaxSpinAngVel;
+    if (mPowerUpTrickTimer > 0.0f) {
+        next *= 1.0f / kTrickBoostFactor;
+        cur *= 1.0f / kTrickBoostFactor;
     }
-    float airFactor = ((cBEStatInterface*)cBE::getBE()->getInterface(3))->getSpinAttrib(mAIIndex, mStatsIndex);
-    float invAirFactor = 1.0f / (airFactor * 0.50025916f + 1.0f);
-    next *= invAirFactor;
-    cur *= invAirFactor;
+    float iaf = 1.0f / (getSpinAttrib() * kSPN_SpeedHi + 1.0f);
+    next *= iaf;
+    cur *= iaf;
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/control/spincontrol", cSpinControl_predictFlipSec);
 #ifdef SKIP_ASM
-/**
- * Predicts the time left in the current flip and the time one more full flip would take.
- *
- * Divides |CurFlip - DesFlip| (less 2pi when above 2pi) and 2pi by MaxFlipAngVel; both are halved while
- * mPowerUpTrickTimer runs and divided by 1 + 0.5 * a rider stat (cBEStatInterface_getSpinAttrib, BE interface 3).
- *
- * @param cur  receives the seconds left in the current flip
- * @param next  receives the seconds a further full flip would take
- */
+/** predictSpinSec for the flip, which goes on by whole turns. */
 void cSpinControl::predictFlipSec(float& cur, float& next)
 {
-    float twopi = deg2rad(360.0f);
     float delFlip = AbsF(CurFlip - DesFlip);
-    if (delFlip > twopi) delFlip -= twopi;
+    if (delFlip > deg2rad(360.0f))
+        delFlip -= deg2rad(360.0f);
     cur = delFlip / MaxFlipAngVel;
-    next = twopi / MaxFlipAngVel;
-    if (mPowerUpTrickTimer > 0.0f)
-    {
-        next *= 0.50006247f;
-        cur *= 0.50006247f;
+    next = deg2rad(360.0f) / MaxFlipAngVel;
+    if (mPowerUpTrickTimer > 0.0f) {
+        next *= 1.0f / kTrickBoostFactor;
+        cur *= 1.0f / kTrickBoostFactor;
     }
-    float airFactor = ((cBEStatInterface*)cBE::getBE()->getInterface(3))->getSpinAttrib(mAIIndex, mStatsIndex);
-    float invAirFactor = 1.0f / (airFactor * 0.50025916f + 1.0f);
-    next *= invAirFactor;
-    cur *= invAirFactor;
+    float iaf = 1.0f / (getSpinAttrib() * kSPN_SpeedHi + 1.0f);
+    next *= iaf;
+    cur *= iaf;
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/control/spincontrol", cSpinControl_isGrabHeld);
 #ifdef SKIP_ASM
-/**
- * Tells whether the rider is holding a grab: GrabState kGS_Hold with a grab anim (kANCAT_Grab) on layer 2.
- *
- * @return 1 while the grab is held, otherwise 0
- */
-int cSpinControl::isGrabHeld() const
+bool cSpinControl::isGrabHeld() const
 {
-    int held = 0;
-    if (GrabState == kGS_Hold)
-    {
-        held = mRiderAnim->getCurrentAnimCategory(2) == kANCAT_Grab;
-    }
-    return held;
+    return GrabState == kGS_Hold && mRiderAnim->getCurrentAnimCategory(kSEQR_Body) == kANCAT_Grab;
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/control/spincontrol", cSpinControl_isTweakHeld);
 #ifdef SKIP_ASM
-/**
- * Tells whether the rider is holding a tweak: GrabState kGS_TweakHold with a tweak anim (kANCAT_Tweak) on layer 2.
- *
- * @return 1 while the tweak is held, otherwise 0
- */
-int cSpinControl::isTweakHeld() const
+bool cSpinControl::isTweakHeld() const
 {
-    int held = 0;
-    if (GrabState == kGS_TweakHold)
-    {
-        held = mRiderAnim->getCurrentAnimCategory(2) == kANCAT_Tweak;
-    }
-    return held;
+    return GrabState == kGS_TweakHold && mRiderAnim->getCurrentAnimCategory(kSEQR_Body) == kANCAT_Tweak;
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/control/spincontrol", cSpinControl_isUberHeld);
 #ifdef SKIP_ASM
-/**
- * Tells whether the rider is holding an uber trick: GrabState kGS_TweakHold with an uber anim (kANCAT_Uber) on layer 2.
- *
- * @return 1 while the uber is held, otherwise 0
- */
-int cSpinControl::isUberHeld() const
+bool cSpinControl::isUberHeld() const
 {
-    int held = 0;
-    if (GrabState == kGS_TweakHold)
-    {
-        held = mRiderAnim->getCurrentAnimCategory(2) == kANCAT_Uber;
-    }
-    return held;
+    return GrabState == kGS_TweakHold && mRiderAnim->getCurrentAnimCategory(kSEQR_Body) == kANCAT_Uber;
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/control/spincontrol", cSpinControl_getFlipSpinAng);
 #ifdef SKIP_ASM
-static inline float aiSign_135F70(float v)
-{
-    if (v >= 0.0f)
-    {
-        if (v > 0.0f) return 1.0f;
-        return 0.0f;
-    }
-    return -1.0f;
-}
-
 /**
- * Returns the direction of the current rotation as an angle from the signs of CurFlip and CurSpin.
+ * Which way the trick turns.
  *
- * @param out  set to 1 when both are 0 (no rotation), else 0 (On Tour isNull)
- * @return atan2(sign(CurFlip), sign(CurSpin)), one of eight 45-degree directions, or 0 with no rotation
+ * @param isNull  set to true if it doesn't, else to false
+ * @return one of eight directions in radians, as the stick's: 0 a spin to the right, pi / 2 a flip forward
  */
-float cSpinControl::getFlipSpinAng(int* out) const
+float cSpinControl::getFlipSpinAng(bool& isNull) const
 {
-    float y = aiSign_135F70(CurFlip);
-    float x = aiSign_135F70(CurSpin);
-    int isNull = 0;
-    if (y == 0.0f && x == 0.0f) isNull = 1;
-    *out = isNull;
-    if (isNull) return 0.0f;
-    return ATan2F(y, x);
+    float flipDir = getSign(CurFlip, 0.0f);
+    float spinDir = getSign(CurSpin, 0.0f);
+    isNull = flipDir == 0.0f && spinDir == 0.0f;
+    if (isNull)
+        return 0.0f;
+    return ATan2F(flipDir, spinDir);
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/control/spincontrol", cSpinControl_getFlipSpinInputAng);
 #ifdef SKIP_ASM
-/**
- * Returns the angle of the spin/flip stick input kept in FlipSpinInputAng.
- *
- * @param out  set to 1 when there is no input (the 1e30 marker), else 0 (On Tour isNull)
- * @return FlipSpinInputAng, or 0 with no input
- */
-float cSpinControl::getFlipSpinInputAng(int* out)
+/** Which way the stick points, as getFlipSpinAng. */
+float cSpinControl::getFlipSpinInputAng(bool& isNull) const
 {
-    int isNull = FlipSpinInputAng == 1.0e30f;
-    *out = isNull;
+    isNull = FlipSpinInputAng == kNullFlipSpinInputAng;
     if (isNull)
         return 0.0f;
     return FlipSpinInputAng;
@@ -1567,71 +938,48 @@ float cSpinControl::getFlipSpinInputAng(int* out)
 //100%
 INCLUDE_ASM("ai/control/spincontrol", cSpinControl_getInvertScale);
 #ifdef SKIP_ASM
-/**
- * Tells how upside down the flip has the rider: 0 within 90 degrees of upright, rising to 1 at 180.
- *
- * Wraps CurFlip to +-pi and returns max(|flip| / pi - 0.5, 0) * 2.
- *
- * @return the invert scale, 0 to 1
- */
+/** How far upside down the flip has the rider: 0 up to a quarter turn, 1 on his head. */
 float cSpinControl::getInvertScale() const
 {
-    float scale = __builtin_fabsf(aiWrap_135BE0(CurFlip)) * 0.31830987f - 0.5f;
+    const float kInvertThresh = 0.5f;
+
+    float scale = AbsF(minradian(CurFlip)) * (1.0f / 3.1415927f) - kInvertThresh;
     scale = MaxOf(scale, 0.0f);
-    return scale * 2.0f;
+    return scale * (1.0f / (1.0f - kInvertThresh));
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/control/spincontrol", cSpinControl_getOffAxisScale);
 #ifdef SKIP_ASM
-/**
- * Tells how sideways the spin has the rider: 0 within 22.5 degrees of forward or backward, 1 at 90.
- *
- * Wraps CurSpin to +-pi, folds it to quarter turns (|spin| * 2 / pi, mirrored above 1) and returns
- * max(q - 0.25, 0) * 4 / 3.
- *
- * @return the off-axis scale, 0 to 1
- */
+/** How far across his way the spin has the rider: 0 up to 22.5 degrees off forward or backward, 1 sideways. */
 float cSpinControl::getOffAxisScale() const
 {
-    float scale = __builtin_fabsf(aiWrap_135BE0(CurSpin)) * 0.63661975f;
+    const float kOffAxisThresh = 0.25f;
+
+    float scale = AbsF(minradian(CurSpin)) * (2.0f / 3.1415927f);
     if (scale > 1.0f)
         scale = 2.0f - scale;
-    scale = scale - 0.25f;
+    scale = scale - kOffAxisThresh;
     scale = MaxOf(scale, 0.0f);
-    return scale * 1.3333334f;
+    return scale * (1.0f / (1.0f - kOffAxisThresh));
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/control/spincontrol", cSpinControl_writeToReplayFrame);
 #ifdef SKIP_ASM
-/**
- * Writes the spin control state to a replay frame.
- *
- * Writes the 0x58 bytes at offset 0 (all of cSpinControlState) through the frame's write virtual (slot 1).
- *
- * @param obj  replay frame to write to (On Tour cReplayFramePtr*)
- */
-void cSpinControl::writeToReplayFrame(cReplayFramePtr* obj)
+void cSpinControl::writeToReplayFrame(cReplayFramePtr* data)
 {
-    obj->write((const char*)static_cast<cSpinControlState*>(this), 88);
+    data->write((const char*)static_cast<cSpinControlState*>(this), sizeof(cSpinControlState));
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/control/spincontrol", cSpinControl_readFromReplayFrame);
 #ifdef SKIP_ASM
-/**
- * Restores the spin control state from a replay frame.
- *
- * Reads the 0x58 bytes at offset 0 (all of cSpinControlState) through the frame's read virtual (slot 2).
- *
- * @param obj  replay frame to read from (On Tour cReplayFramePtr*)
- */
-void cSpinControl::readFromReplayFrame(cReplayFramePtr* obj)
+void cSpinControl::readFromReplayFrame(cReplayFramePtr* data)
 {
-    obj->read((char*)static_cast<cSpinControlState*>(this), 88);
+    data->read((char*)static_cast<cSpinControlState*>(this), sizeof(cSpinControlState));
 }
 #endif

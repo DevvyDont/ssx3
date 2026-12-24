@@ -101,7 +101,7 @@ void cHandplantMotion::init(float enterSec, const tIntersectInfo& ti)
     if (IsToeside)
         uSplineDir *= -1.0f;
     if (IsRidingFakie)
-        IsToeside ^= 1;
+        IsToeside = !IsToeside;
     rotAxis = Vec3Cross(side, uSplineDir);
     len = Vec4Length(rotAxis);
     if (0.001f < len) {

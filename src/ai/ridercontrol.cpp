@@ -1,38 +1,54 @@
-#include "pc_hook.h"
 #include "common.h"
-#include "minmax.h"
-#include "eefpu.h"
-#include "vu0.h"
+#include "ai/ai.h"
+#include "ai/airpredictor.h"
+#include "ai/control/sliders.h"
+#include "ai/rider.h"
 #include "ai/rideranim.h"
 #include "ai/riderhandler.h"
-#include "bx/math3d.h"
+#include "ai/ridermetrix.h"
 #include "animation/animmodel.h"
-#include "ai/ai.h"
+#include "be/be.h"
+#include "be/beintcharacter.h"
+#include "be/belocationid.h"
+#include "bx/bxutil.h"
+#include "bx/math3d.h"
+#include "bx/ps2main.h"
 #include "main/game.h"
 #include "main/ssxapp.h"
-#include "ai/rider.h"
-#include "units.h"
-#include "ai/airpredictor.h"
+#include "main/updaterate.h"
+#include "pc_hook.h"
 #include "replay/replay.h"
+#include "sound/audiointerface.h"
+#include "sound/ssxaudio.h"
+#include "units.h"
+#include "util/surfprop.h"
 #include "wscript/wscriptman.h"
-#include "bx/cubicspline.h"
-#include "bx/memory.h"
-#include "bx/ps2main.h"
 
-/**
- * Does nothing: the shutdown state handler's update step (slot 3, word 7, of cShutdownHandler_vtbl).
- *
- * cAI_AIStateUpdate runs it every AI tick in the shutdown state.
- */
+// What the rider's controls share: leaning, crouching and braking, the boost, the jump, and turning round to ride the
+// other way. The sliders move toward what is asked of them over the next frames.
+const float kLeanAvgRate = 12.002403f;
+const float kLeanMaxRate = 14.001209f;
+const float kLeanMaxSpeed = 694.5388f;              // 25 km/h; slower, the rider can lean only so far
+const float kLeanRatePowderDamp = 0.756134f;
+const float kRailBalanceAvgRate = 7.0f;
+const float kRailBalanceMaxRate = 8.0f;
+const float kCrouchRate = 6.000109f;
+const float kBrakeRate = 2.4997447f;
+const float kBoostPowerBarBurn = 0.09040796f;       // a full bar burns for eleven seconds
+const float kMinPopStrength = 361.20312f;           // a jump's speed, in cm/s
+const float kMaxPopStrength = 708.41425f;           // at kMaxPopStrengthSpeed (35 km/h) and faster
+const float kMaxPopStrengthSpeed = 972.18085f;
+const float kPopStrengthPerSpeed = 0.35714668f;     // from the one to the other
+const float kNaturalAirPopStrength = 0.16339834f;
+const float kMissedHalfPipePeakPenalty = 0.7999756f;
+const float kMinHopPenaltyTime = 0.53888726f;       // hopping again this soon after landing costs the most speed
+const float kMaxHopPenaltyTime = 1.3501327f;
+const float kHopPenalty = 0.69398826f;
+
 void cShutdownHandler::OnUpdate(cAI&)
 {
 }
 
-/**
- * Does nothing: the shutdown state handler's exit step (slot 2, word 5, of cShutdownHandler_vtbl).
- *
- * cAI_AIStateUpdate calls it when the AI leaves the shutdown state.
- */
 void cShutdownHandler::OnLoseState(cAI&)
 {
 }
@@ -40,169 +56,105 @@ void cShutdownHandler::OnLoseState(cAI&)
 //100%
 INCLUDE_ASM("ai/ridercontrol", cRider_setupLean);
 #ifdef SKIP_ASM
-static inline float Clamp_3E80(float v, float lo, float hi)
-{
-    return (v >= lo) ? MinOf(v, hi) : lo;
-}
-
-/**
- * Sets the target lean and how fast the lean channel slews toward it.
- *
- * Below 694.5 speed (|mVelocity|) the lean is scaled by speed / 694.5. The slew rate is |lean - current| x 12.0 clamped
- * to 0.1 .. 14.0, x 0.756 on surface types 2, 3 and 0xD (mSurfaceType; On Tour kLeanRatePowderDamp), x 1/60. Writes
- * lean channel mSlewed[0]: target (+0x1F8) and rate (+0x1F4). Called by the rider controls (cCruiseControl_update,
- * cBumpControl_update, cPrewindControl_update, ...).
- *
- * @param desLean  the desired lean (the steering input)
- */
 void cRider::setupLean(float desLean)
 {
-    float speedScale = Vec4Length(mVelocity) / 694.5388f;
+    float speedScale = Vec4Length(mVelocity) / kLeanMaxSpeed;
     if (speedScale < 1.0f)
-        desLean = desLean * speedScale;
-    float rawRate = AbsF(desLean - mSlewed[0].cur) * 12.002403f;
-    float leanRate = Clamp_3E80(rawRate, 0.1f, 14.001209f);
-    int st = mSurfaceType;
-    if (st == eST_Snow_Powder || st == eST_Snow_DeepPowder || st == eST_Impassable)
-        leanRate = leanRate * 0.756134f;
-    mSlewed[0].target = desLean;
-    mSlewed[0].rate = leanRate * (1.0f / 60.0f);
+        desLean *= speedScale;
+    float desLeanRate = bracket(0.1f, AbsF(desLean - Lean.cur) * kLeanAvgRate, kLeanMaxRate);
+    if (mSurfaceType == eST_Snow_Powder || mSurfaceType == eST_Snow_DeepPowder || mSurfaceType == eST_Impassable)
+        desLeanRate *= kLeanRatePowderDamp;
+    slideLean(*this, desLean, desLeanRate * kUpdateTime);
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/ridercontrol", cRider_setupRailBalance);
 #ifdef SKIP_ASM
-static inline float Clamp_3F38(float v, float lo, float hi)
-{
-    return (v >= lo) ? MinOf(v, hi) : lo;
-}
-
-/**
- * Sets the target rail balance and how fast it slews toward it.
- *
- * The slew rate is |balance - current| x 7 clamped to 0.1 .. 8, x 1/60. Writes mSlewed[5] (+0x22C): target (+0x234) and
- * rate (+0x230). Called by cRailslideControl_update, cUberGrindControl_update and the board-press, prewind and bump
- * controls.
- *
- * @param desBal  the desired balance (the stick input)
- */
 void cRider::setupRailBalance(float desBal)
 {
-    float rawRate = AbsF(desBal - mSlewed[5].cur) * 7.0f;
-    float desRate = Clamp_3F38(rawRate, 0.1f, 8.0f);
-    mSlewed[5].target = desBal;
-    mSlewed[5].rate = desRate * (1.0f / 60.0f);
+    float desRate = bracket(0.1f, AbsF(desBal - RailBalance.cur) * kRailBalanceAvgRate, kRailBalanceMaxRate);
+    slideRailBalance(*this, desBal, desRate * kUpdateTime);
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/ridercontrol", cRider_setupCrouchBrake);
 #ifdef SKIP_ASM
-static inline float Clamp_3F88(float v, float lo, float hi)
+/** The brake is the board across the way: it goes to the side the rider leans to. */
+static inline float getBrakeSide(const cRider& rider, float desBrake, float thresh)
 {
-    return (v >= lo) ? MinOf(v, hi) : lo;
+    if (AbsF(rider.Brake.cur) <= thresh && rider.Lean.cur < 0.0f)
+        return -desBrake;
+    if (rider.Brake.cur < -thresh && rider.Lean.cur < thresh)
+        return -desBrake;
+    return desBrake;
 }
 
-
-// Steering flips when the board points backwards: |dir| within th while tilting back, or dir < -th while tilt < th.
-static inline float flipBackwards_3F88(float b, char *vvself, float th)
-{
-    cRider* vself = (cRider*)vvself;
-    cRider* self = (cRider*)vself;
-    if (AbsF(self->mSlewed[3].cur) <= th && self->mSlewed[0].cur < 0.0f)
-        return -b;
-    if (self->mSlewed[3].cur < -th && self->mSlewed[0].cur < th)
-        return -b;
-    return b;
-}
-
-/**
- * Sets the crouch and brake channel targets, releasing one before the other engages.
- *
- * The brake is mSlewed[3] (+0x214: current, rate, target) and the crouch mSlewed[4] (+0x220). A crouch request while
- * still braking first releases the brake (target 0 at 2.5/60), and a brake request while still crouched first releases
- * the crouch (6/60). Otherwise the crouch target is @p desCrouch at rate |delta| x 6/60 (0.6/60 below a 0.1 delta); the brake
- * request is dropped while crouched or moving backward (mVelocity . mGroundForward < 0), its sign follows the board
- * direction (current brake and lean values), and its rate is clamp(|delta|, 0.1, 1) x 2.5/60.
- *
- * @param desCrouch  the desired crouch, 0..1
- * @param desBrake  the desired brake, 0..1
- */
+/** Crouches or brakes, never both: the one has to end before the other begins. No braking while sliding backwards. */
 void cRider::setupCrouchBrake(float desCrouch, float desBrake)
 {
-    if (0.0f < desCrouch && mSlewed[3].cur != 0.0f) {
-        mSlewed[3].target = 0.0f;
-        mSlewed[3].rate = 0.041662414f;
+    if (desCrouch > 0.0f && Brake.cur != 0.0f) {
+        slideBrake(*this, 0.0f, kBrakeRate * kUpdateTime);
         return;
     }
-    if (0.0f < desBrake && mSlewed[4].cur != 0.0f) {
-        mSlewed[4].target = 0.0f;
-        mSlewed[4].rate = 0.10000183f;
+    if (desBrake > 0.0f && Crouch.cur != 0.0f) {
+        slideCrouch(*this, 0.0f, kCrouchRate * kUpdateTime);
         return;
     }
-    if (0.0f < desCrouch && mSlewed[3].cur != 0.0f) {
+    if (desCrouch > 0.0f && Brake.cur != 0.0f)
         desCrouch = 0.0f;
-    }
-    float crouchDelta = AbsF(desCrouch - mSlewed[4].cur);
-    float crouchRate = (0.1f <= crouchDelta) ? crouchDelta * 0.10000183f : 0.010000183f;
-    mSlewed[4].target = desCrouch;
-    mSlewed[4].rate = crouchRate;
-    if (0.0f < desBrake) {
-        if (0.0f < mSlewed[4].cur) {
+    float crouchDelta = AbsF(desCrouch - Crouch.cur);
+    slideCrouch(*this, desCrouch, crouchDelta >= 0.1f ? crouchDelta * (kCrouchRate * kUpdateTime)
+                                               : 0.1f * (kCrouchRate * kUpdateTime));
+
+    if (desBrake > 0.0f) {
+        if (Crouch.cur > 0.0f)
             desBrake = 0.0f;
-        } else if (Vec4Dot(mVelocity, mGroundForward) < 0.0f) {
+        else if (Vec4Dot(mVelocity, mGroundForward) < 0.0f)
             desBrake = 0.0f;
-        }
     }
-    desBrake = flipBackwards_3F88(desBrake, ((char*)this), 0.1f);
-    float brakeDelta = Clamp_3F88(AbsF(desBrake - mSlewed[3].cur), 0.1f, 1.0f);
-    mSlewed[3].target = desBrake;
-    mSlewed[3].rate = brakeDelta * 0.041662414f;
+    desBrake = getBrakeSide(*this, desBrake, 0.1f);
+    slideBrake(*this, desBrake, bracket(0.1f, AbsF(desBrake - Brake.cur), 1.0f) * (kBrakeRate * kUpdateTime));
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/ridercontrol", cRider_setupBoostWarp);
 #ifdef SKIP_ASM
-extern "C" int cAudioInterface_bxAudio();
-extern "C" void cSSXAudio_TurboOn(int mgr, char* rider, bool b);
-extern "C" void cSSXAudio_TurboDeny(int mgr, char* rider);
-extern "C" void cSSXAudio_TurboOff(int mgr, char* rider);
-
 /**
- * Handles the boost button: starts, sustains or denies a boost and burns the boost bar.
+ * Boosts while the button is held and the bar lasts. How strong the boost is depends on how full the bar is when it
+ * begins: there are three strengths.
  *
- * A press sends cheat input 0 (cCheatFX_setCheatInput on the handler's +0xD20). While held with boost in the bar
- * (+0x2F8 > 0): with no boost active (mBoostStrength == 0) it sets the strength from the bar (> 2/3: 1.0, > 1/3: 0.625,
- * else 0.25) and starts the turbo sound (cSSXAudio_TurboOn, On Tour TurboOn); the bar burns 0.0015068 per tick unless
- * mPowerUpBoostTimer is running, mBoostMode is 0 or mUberLevel >= 10. A press with an empty bar plays
- * cSSXAudio_TurboDeny. In every other case an active boost is stopped (cSSXAudio_TurboOff, On Tour TurboOff) and
- * mBoostStrength cleared.
- *
- * @param isHeld  nonzero while the boost button is held
- * @param isPressed  nonzero on the frame the boost button is pressed
+ * @param isPressed  the button went down just now
  */
 void cRider::setupBoostWarp(bool isHeld, bool isPressed)
 {
-    if (isPressed) mRiderHandler->setCheatInput(0);
+    const float kBoostWarpMax = 1.0f;
+    const float kBoostWarpMin = 0.25f;
+
+    if (isPressed)
+        mRiderHandler->setCheatInput(0);
     if (isHeld) {
         if (BoostPowerBar > 0.0f) {
             if (mBoostStrength == 0.0f) {
-                float x = BoostPowerBar;
-                if (x > 2.0f / 3.0f) mBoostStrength = 1.0f;
-                else if (x > 1.0f / 3.0f) mBoostStrength = 0.625f;
-                else mBoostStrength = 0.25f;
-                cSSXAudio_TurboOn(cAudioInterface_bxAudio(), ((char*)this), isPressed);
+                if (BoostPowerBar > 2.0f / 3.0f)
+                    mBoostStrength = kBoostWarpMax;
+                else if (BoostPowerBar > 1.0f / 3.0f)
+                    mBoostStrength = (kBoostWarpMax + kBoostWarpMin) * 0.5f;
+                else
+                    mBoostStrength = kBoostWarpMin;
+                cAudioInterface_bxAudio()->TurboOn(this, isPressed);
             }
-            if (mPowerUpBoostTimer == 0.0f && mBoostMode != 0 && mUberLevel < 10) {
-                BoostPowerBar -= 0.0015067994f;
-            }
+            if (mPowerUpBoostTimer == 0.0f && mBoostMode != 0 && mUberLevel < eUS_SuperUberMax)
+                BoostPowerBar -= kBoostPowerBarBurn * kUpdateTime;
             return;
         }
-        if (isPressed) cSSXAudio_TurboDeny(cAudioInterface_bxAudio(), ((char*)this));
+        if (isPressed)
+            cAudioInterface_bxAudio()->TurboDeny(this);
     }
-    if (mBoostStrength > 0.0f) cSSXAudio_TurboOff(cAudioInterface_bxAudio(), ((char*)this));
+    if (mBoostStrength > 0.0f)
+        cAudioInterface_bxAudio()->TurboOff(this);
     mBoostStrength = 0.0f;
 }
 #endif
@@ -210,124 +162,8 @@ void cRider::setupBoostWarp(bool isHeld, bool isPressed)
 //100%
 INCLUDE_ASM("ai/ridercontrol", cRider_applyJumpPop);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void cReplay_eventJump(int a, int b, void* c);
-extern void* cWScriptMan_TheWScriptMan;
-
-// 4-float vector with a component constructor.
-struct sV4_4298 {
-    float x, y, z, w;
-    sV4_4298() {}
-    sV4_4298(float ax, float ay, float az, float aw) { x = ax; y = ay; z = az; w = aw; }
-} __attribute__((aligned(16)));
-
-extern sV4_4298 t4vect_XAxis_4298 __asm__("t4vect_XAxis");
-extern sV4_4298 t4vect_ZAxis_4298 __asm__("t4vect_ZAxis");
-
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float Len_4298(const sV4_4298& v)
-{
-#if EE_INLINE_ASM
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-#else
-    float r;
-    r = __builtin_sqrtf(v.x * v.x + v.y * v.y + v.z * v.z + v.w * v.w);
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float Dot_4298(const sV4_4298& a, const sV4_4298& b)
-{
-#if EE_INLINE_ASM
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
-    return r;
-#else
-    float r;
-    r = a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline sV4_4298 Scale_4298(const sV4_4298& v, float s)
-{
-#if EE_INLINE_ASM
-    sV4_4298 r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-#else
-    sV4_4298 r;
-    r.x = v.x * s;
-    r.y = v.y * s;
-    r.z = v.z * s;
-    r.w = v.w * s;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (in-place vector times scalar).
-static inline void ScaleEq_4298(sV4_4298& v, float s)
-{
-#if EE_INLINE_ASM
-    int t;
-    __asm__(
-        "mfc1      %1, %2\n"
-        "lqc2      $vf4, %0\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "+m"(v), "=&r"(t)
-        : "f"(s)
-        : "memory");
-#else
-    v.x *= s;
-    v.y *= s;
-    v.z *= s;
-    v.w *= s;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (in-place vector divided by scalar). Assembled in noreorder mode: retail
-// leaves the final sqc2 out of a following branch delay slot (as btAddEq in visualfx/boardtrailfx).
-static inline void DivEq_4298(sV4_4298& v, float s)
+// PORT: PS2-only VU0 inline asm: t4vect::operator/= in noreorder mode, for a store that stays out of a delay slot.
+static inline void Vec4DivInPlaceNoReorder(t4vect& v, float s)
 {
 #if EE_INLINE_ASM
     int t;
@@ -346,339 +182,151 @@ static inline void DivEq_4298(sV4_4298& v, float s)
         : "f"(s)
         : "memory");
 #else
-    float inv = 1.0f / s;
-    v.x *= inv;
-    v.y *= inv;
-    v.z *= inv;
-    v.w *= inv;
+    v /= s;
 #endif /* EE_INLINE_ASM */
 }
 
-// PORT: PS2-only VU0 inline asm (vector add).
-static inline sV4_4298 Add_4298(const sV4_4298& a, const sV4_4298& b)
+/** Whether a patch of the ground, by its flags, is the edge of a half-pipe. */
+static inline int isPatchHalfpipePeak(short flags)
 {
-#if EE_INLINE_ASM
-    sV4_4298 r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    sV4_4298 r;
-    r.x = a.x + b.x;
-    r.y = a.y + b.y;
-    r.z = a.z + b.z;
-    r.w = a.w + b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
+    return flags & 0x20;
 }
-
-// PORT: PS2-only VU0 inline asm (a += b).
-static inline void AddEq_4298(sV4_4298& a, const sV4_4298& b)
-{
-#if EE_INLINE_ASM
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(a)
-        : "m"(a), "m"(b)
-        : "memory");
-#else
-    a.x += b.x;
-    a.y += b.y;
-    a.z += b.z;
-    a.w += b.w;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline sV4_4298 Sub_4298(const sV4_4298& a, const sV4_4298& b)
-{
-#if EE_INLINE_ASM
-    sV4_4298 r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    sV4_4298 r;
-    r.x = a.x - b.x;
-    r.y = a.y - b.y;
-    r.z = a.z - b.z;
-    r.w = a.w - b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (a -= b).
-static inline void SubEq_4298(sV4_4298& a, const sV4_4298& b)
-{
-#if EE_INLINE_ASM
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(a)
-        : "m"(a), "m"(b)
-        : "memory");
-#else
-    a.x -= b.x;
-    a.y -= b.y;
-    a.z -= b.z;
-    a.w -= b.w;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (cross product, w = 0). The first operand is "o" (offsettable): a global
-// operand is then addressed through a base register (lui; addiu; lqc2 0($r)) as in retail.
-static inline sV4_4298 Cross_4298(const sV4_4298& a, const sV4_4298& b)
-{
-#if EE_INLINE_ASM
-    sV4_4298 r;
-    __asm__(
-        "lqc2      $vf4, %1\n"
-        "lqc2      $vf5, %2\n"
-        "vopmula.xyz ACC, $vf4, $vf5\n"
-        "vopmsub.xyz $vf6, $vf5, $vf4\n"
-        "vsub.w    $vf6, $vf6, $vf6\n"
-        "sqc2      $vf6, %0\n"
-        : "=m"(r)
-        : "o"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    sV4_4298 r;
-    r.x = a.y * b.z - b.y * a.z;
-    r.y = a.z * b.x - b.z * a.x;
-    r.z = a.x * b.y - b.x * a.y;
-    r.w = 0.0f;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (normalize via rsqrt).
-static inline sV4_4298 Normalize_4298(const sV4_4298& v)
-{
-#if EE_INLINE_ASM
-    sV4_4298 r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vrsqrt    Q, $vf0w, $vf4x\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf5, $vf3, Q\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(v)
-        : "memory");
-    return r;
-#else
-    sV4_4298 r;
-    float inv = 1.0f / __builtin_sqrtf(v.x * v.x + v.y * v.y + v.z * v.z + v.w * v.w);
-    r.x = v.x * inv;
-    r.y = v.y * inv;
-    r.z = v.z * inv;
-    r.w = v.w * inv;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-static inline float Clamp_4298(float v, float lo, float hi)
-{
-    return (v >= lo) ? MinOf(v, hi) : lo;
-}
-
-static inline sV4_4298 Up_4298(cRider* r) { return *(sV4_4298*)&r->mMatrix.row[2]; }
-// retail reads SurfaceFlags signed (lh)
-static inline int Flags_4298(cRider* r) { return *(short*)&r->SurfaceFlags; }
-
-#define VEL_4298 (*(sV4_4298*)&this->mVelocity)
 
 /**
- * Adds a jump's pop to the rider's mVelocity and reports the takeoff.
+ * Leaves the ground.
  *
- * A negative @p speedFactor (the resolve routines pass -1) sets the ground motion's AITickOnLoseFocus to -1 and uses a
- * fixed pop of 0.1634; otherwise the pop is speedFactor squared times a speed-dependent amount, clamped to
- * 361.2..708.4. In motion state 4 the pop goes along the up axis (mMatrix.row[2]). Otherwise it goes along
- * normalized (mGroundNormal + 0.2 * mGroundForward), unless the slope term (mGroundNormal.z between cos 50 and cos 70
- * degrees), mGroundForward.z and the vertical speed are all non-negative: then the velocity turns towards the side
- * direction (blend up to 0.95, by the side vector's z between sin 0 and sin 20 degrees) and half the pop is added. It
- * reports the jump (cReplay_eventJump, cWScriptMan_eventJump) and adds cRiderMetrix_evTakeoff's boost
- * (cRider_flagEventBoostPowerUp).
+ * A jump goes off along the ground's normal and a little forward. On a wall steeper than 50 degrees, riding up, it
+ * goes along the wall instead, so that the rider comes down where he left, and scores as a half-pipe's. A jump against
+ * the way he moves takes less of his speed the faster he is, and one right after landing costs speed.
  *
- * After that: on steep ground the part of the change that opposes the old horizontal velocity is taken back, scaled in
- * between 0.5 and 0.7 of the top speed (TerminalVelocity). The flat heading of LastGroundNormal (t4vect_XAxis when
- * zero) goes to HalfPipeNormal; when the slope LastGroundNormal.z is within 0.05 of 0 the velocity loses its heading
- * part, mPosition moves 4 along it and, without surface flag 0x20 (SurfaceFlags), the velocity is scaled by 0.8. The
- * speed is capped at TerminalVelocity and, for a nonnegative factor with mGroundMaterial outside 11-13, scaled by 0.694
- * rising to 1 over the time since the ground motion gained focus. Last it stores a side-speed value in VerticalJump
- * and whether @p speedFactor is positive in DidPop.
- *
- * @param speedFactor  the jump strength, 0 to 1, or negative for a fixed small pop
+ * @param jumpPower  how far he crouched, 0 to 1; negative without a jump (he rides over an edge)
  */
-// Applies the rider's push (speedFactor in [0, 1]; negative = no push) and the slope/heading corrections.
-void cRider::applyJumpPop(float speedFactor)
+void cRider::applyJumpPop(float jumpPower)
 {
-    int steered = 0;
-    float speed = Len_4298(VEL_4298);
-    sV4_4298 oldVel = VEL_4298;
-    float push;
-    if (speedFactor < 0.0f) {
+    bool isPipe = false;
+    float speed = Vec4Length(mVelocity);
+    const t4Vector savedVelocity = mVelocity;
+    float netPower;
+    if (jumpPower < 0.0f) {
         mRiderHandler->AITickOnLoseFocus = -1;
-        push = 0.16339834f;
+        netPower = kNaturalAirPopStrength;
     } else {
-        push = speedFactor * speedFactor;
-        push *= speed < 972.18085f ? speed * 0.35714668f + 361.20312f : 708.41425f;
-        push = Clamp_4298(push, 361.20312f, 708.41425f);
+        netPower = jumpPower * jumpPower;
+        netPower *= speed < kMaxPopStrengthSpeed
+                            ? speed * kPopStrengthPerSpeed + kMinPopStrength
+                            : kMaxPopStrength;
+        netPower = bracket(kMinPopStrength, netPower, kMaxPopStrength);
     }
-    float lo = fCos(deg2rad(50.0f));
-    float hi = fCos(deg2rad(70.0f));
+
+    const float kStartVPopCos = fCos(deg2rad(50.0f));
+    const float kFullVPopCos = fCos(deg2rad(70.0f));
     if (getMotionState() == MS_Railslide) {
-        AddEq_4298(VEL_4298, Scale_4298(Up_4298(this), push));
+        mVelocity += getUp() * netPower;
     } else {
-        float tParam = (mGroundNormal.z - lo) * (1.0f / (hi - lo));
-        sV4_4298 dir = Normalize_4298(Add_4298(*(sV4_4298*)&mGroundNormal,
-                                               Scale_4298(*(sV4_4298*)&mGroundForward, 0.2f)));
-        if (mGroundForward.z < 0.0f || tParam < 0.0f || mVelocity.z < 0.0f) {
-            AddEq_4298(VEL_4298, Scale_4298(dir, push));
+        const float kPopSlipFactor = 0.2f;
+        float slopeFactor = (mGroundNormal.z - kStartVPopCos) * (1.0f / (kFullVPopCos - kStartVPopCos));
+        t4Vector popDir = Vec4Normalize(mGroundNormal + mGroundForward * kPopSlipFactor);
+        if (mGroundForward.z < 0.0f || slopeFactor < 0.0f || mVelocity.z < 0.0f) {
+            mVelocity += popDir * netPower;
         } else {
-            sV4_4298 flat = Normalize_4298(sV4_4298(mGroundNormal.x, mGroundNormal.y, 0.0f, 0.0f));
-            sV4_4298 side = Normalize_4298(
-                Sub_4298(*(sV4_4298*)&mGroundForward,
-                         Scale_4298(flat, Dot_4298(*(sV4_4298*)&mGroundForward, flat))));
-            sV4_4298 vdir = Normalize_4298(Sub_4298(VEL_4298, Scale_4298(flat, Dot_4298(VEL_4298, flat))));
-            float sinLow = fSin(0.0f);
-            float sinHigh = fSin(deg2rad(20.0f));
-            float sideBlend = tParam * (side.z - sinLow) * (1.0f / (sinHigh - sinLow));
-            sideBlend = Clamp_4298(sideBlend, 0.0f, 0.95f);
-            steered = 1;
-            dir = Normalize_4298(Add_4298(Scale_4298(dir, 1.0f - sideBlend), Scale_4298(side, sideBlend)));
-            VEL_4298 = Add_4298(Add_4298(Scale_4298(VEL_4298, 1.0f - sideBlend), Scale_4298(vdir, sideBlend * speed)), Scale_4298(Scale_4298(dir, push), 0.5f));
+            // the way he slips and moves, without what leads out from the wall
+            t4Vector verticalNorm = Vec4Normalize(t4Vector(mGroundNormal.x, mGroundNormal.y, 0.0f, 0.0f));
+            t4Vector verticalSlip =
+                    Vec4Normalize(mGroundForward - verticalNorm * Vec4Dot(mGroundForward, verticalNorm));
+            t4Vector verticalVel = Vec4Normalize(mVelocity - verticalNorm * Vec4Dot(mVelocity, verticalNorm));
+            const float kStartVPopSlipSin = fSin(0.0f);
+            const float kFullVPopSlipSin = fSin(deg2rad(20.0f));
+            const float kWallPopFactor = 0.5f;
+            float slipFactor = slopeFactor * (verticalSlip.z - kStartVPopSlipSin) *
+                               (1.0f / (kFullVPopSlipSin - kStartVPopSlipSin));
+            slipFactor = bracket(0.0f, slipFactor, 0.95f);
+            isPipe = true;
+            popDir = Vec4Normalize(popDir * (1.0f - slipFactor) + verticalSlip * slipFactor);
+            mVelocity = mVelocity * (1.0f - slipFactor) + verticalVel * (slipFactor * speed) +
+                        popDir * netPower * kWallPopFactor;
         }
     }
-    cReplay_eventJump((int)SSXApp->Game->Replay, mAIIndex, &mMetrix->Totals);
-    ((cWScriptMan*)cWScriptMan_TheWScriptMan)->eventJump();
-    flagEventBoostPowerUp(1, mMetrix->evTakeoff(IsRidingFakie != IsGoofyStance, steered));
-    if (mGroundNormal.z > hi + 0.02f) {
-        sV4_4298 dv = Sub_4298(VEL_4298, oldVel);
-        sV4_4298 ov = oldVel;
-        ov.z = 0.0f;
-        dv.z = 0.0f;
-        if (Dot_4298(ov, dv) < 0.0f) {
-            float slowSpeed = TerminalVelocity * 0.5f;
-            float fastSpeed = TerminalVelocity * 0.7f;
-            float k;
-            if (slowSpeed <= speed) {
-                if (speed <= fastSpeed)
-                    k = (speed - slowSpeed) / (fastSpeed - slowSpeed);
-                else
-                    k = 1.0f;
-            } else {
-                k = 0.0f;
-            }
-            SubEq_4298(VEL_4298, Scale_4298(dv, k));
+    SSXApp->Game->Replay->eventJump(mAIIndex, mMetrix->Totals);
+    cWScriptMan::TheWScriptMan->eventJump();
+    flagEventBoostPowerUp(1, mMetrix->evTakeoff(IsRidingFakie != IsGoofyStance, isPipe));
+
+    // Back to the speed he had, if the jump pushed him back, and the more of it the faster he was.
+    if (mGroundNormal.z > kFullVPopCos + 0.02f) {
+        t4Vector deltaV = mVelocity - savedVelocity;
+        t4Vector savedVelocityLevel = savedVelocity;
+        savedVelocityLevel.z = 0.0f;
+        deltaV.z = 0.0f;
+        if (Vec4Dot(savedVelocityLevel, deltaV) < 0.0f) {
+            const float lowerCutoffVel = TerminalVelocity * 0.5f;
+            const float upperCutoffVel = TerminalVelocity * 0.7f;
+            const float speedFactor = rampStep(lowerCutoffVel, upperCutoffVel, speed);
+            mVelocity -= deltaV * speedFactor;
         }
     }
-    float slope = LastGroundNormal.z;
-    sV4_4298 headingDir = *(sV4_4298*)&LastGroundNormal;
-    headingDir.z = 0.0f;
-    if (AbsF(headingDir.x) > 0.0f || AbsF(headingDir.y) > 0.0f)
-        DivEq_4298(headingDir, Len_4298(headingDir));
+
+    // Off a wall that is nearly upright (a half-pipe's edge) he goes straight up, a little way off it.
+    float lgnz = LastGroundNormal.z;
+    t4Vector horizontalGroundNormal = LastGroundNormal;
+    horizontalGroundNormal.z = 0.0f;
+    if (AbsF(horizontalGroundNormal.x) > 0.0f || AbsF(horizontalGroundNormal.y) > 0.0f)
+        Vec4DivInPlaceNoReorder(horizontalGroundNormal, Vec4Length(horizontalGroundNormal));
     else
-        headingDir = t4vect_XAxis_4298;
-    *(sV4_4298*)&HalfPipeNormal = headingDir;
-    if (slope < 0.05f && slope > -0.05f) {
-        sV4_4298 lat = Scale_4298(headingDir, Dot_4298(VEL_4298, headingDir) / Dot_4298(headingDir, headingDir));
-        SubEq_4298(VEL_4298, lat);
-        AddEq_4298(*(sV4_4298*)&mPosition, Scale_4298(headingDir, 4.0f));
-        if (!(Flags_4298(this) & 0x20))
-            ScaleEq_4298(VEL_4298, 0.7999756f);
+        horizontalGroundNormal = t4vect_XAxis;
+    HalfPipeNormal = horizontalGroundNormal;
+    if (lgnz < 0.05f && lgnz > -0.05f) {
+        t4Vector perpVel = horizontalGroundNormal * (Vec4Dot(mVelocity, horizontalGroundNormal) /
+                                                     Vec4Dot(horizontalGroundNormal, horizontalGroundNormal));
+        mVelocity -= perpVel;
+        mPosition += horizontalGroundNormal * 4.0f;
+        if (!isPatchHalfpipePeak(SurfaceFlags))
+            mVelocity *= kMissedHalfPipePeakPenalty;
     }
-    float len = Len_4298(VEL_4298);
-    if (TerminalVelocity < len)
-        ScaleEq_4298(VEL_4298, TerminalVelocity / len);
-    if (speedFactor >= 0.0f && (mGroundMaterial < 11 || mGroundMaterial > 13) &&
+
+    float lenv = Vec4Length(mVelocity);
+    if (TerminalVelocity < lenv)
+        mVelocity *= TerminalVelocity / lenv;
+    if (jumpPower >= 0.0f && (mGroundMaterial < kLOCATION_BHP1 || mGroundMaterial > kLOCATION_EHP3) &&
         !PC_HOOK_HANDLED(takeoff_damping, this)) {
-        float tParam = (float)(AITick() - mRiderHandler->AITickOnGainFocus) * (1.0f / 60.0f);
-        float k;
-        if (tParam <= 0.53888726f) {
-            k = 0.69398826f;
+        float timeOnGround = (float)(AITick() - mRiderHandler->AITickOnGainFocus) * kUpdateTime;
+        float penalty;
+        if (timeOnGround <= kMinHopPenaltyTime) {
+            penalty = kHopPenalty;
         } else {
-            float rampUp = MinOf((tParam - 0.53888726f) * 1.2326726f, 1.0f);
-            k = rampUp + (1.0f - rampUp) * 0.69398826f;
+            const float blendOutTime = kMaxHopPenaltyTime - kMinHopPenaltyTime;
+            float fractionIntoBlendTime = MinOf((timeOnGround - kMinHopPenaltyTime) * (1.0f / blendOutTime), 1.0f);
+            penalty = fractionIntoBlendTime + (1.0f - fractionIntoBlendTime) * kHopPenalty;
         }
-        ScaleEq_4298(VEL_4298, k);
+        mVelocity *= penalty;
     }
-    sV4_4298 velCross = Cross_4298(t4vect_ZAxis_4298, VEL_4298);
-    float cl = Len_4298(velCross);
-    if (cl > 0.0f) {
-        ScaleEq_4298(velCross, 1.0f / cl);
-        sV4_4298 side = Cross_4298(velCross, *(sV4_4298*)&mGroundNormal);
-        VerticalJump = Dot_4298(VEL_4298, *(sV4_4298*)&mGroundNormal) * Len_4298(side);
+
+    // How much of the jump goes up, for the camera.
+    t4Vector levelLeft = Vec3Cross(t4vect_ZAxis, mVelocity);
+    float levelLeftLen = Vec4Length(levelLeft);
+    if (levelLeftLen > 0.0f) {
+        levelLeft *= 1.0f / levelLeftLen;
+        float normalTiltSin = Vec4Length(Vec3Cross(levelLeft, mGroundNormal));
+        VerticalJump = Vec4Dot(mVelocity, mGroundNormal) * normalTiltSin;
     } else {
         VerticalJump = 0.0f;
     }
-    DidPop = speedFactor > 0.0f;
+    DidPop = jumpPower > 0.0f;
 }
-
-#undef VEL_4298
 #endif
 
 //100%
 INCLUDE_ASM("ai/ridercontrol", cRider_isChangeFakieGround);
 #ifdef SKIP_ASM
-static inline t3Vector Vec3Of_4CC0(t4Vector v)
+/** Slides backwards faster than 4 km/h: half a turn about his up axis, to ride that way. */
+bool cRider::isChangeFakieGround()
 {
-    return t3Vector(v.x, v.y, v.z);
-}
-
-static inline t4Vector Make_4CC0(const t3Vector& t)
-{
-    return t4Vector(t.x, t.y, t.z, 0.0f);
-}
-
-
-/**
- * Switches the rider to fakie (or back) when it slides backward on the ground.
- *
- * Only while not braking (brake channel mSlewed[3] current == 0) and moving backward faster than 111.1 along
- * mGroundForward (+0x3A0): it turns mRotation 180 degrees about the up axis (mMatrix row 2 as a pure quaternion), re-
- * derives the orientation (cRider_updateOrientationImplicit) and flips the stance (cRider_doChangeFakie, doChangeFakie).
- *
- * @param vrider  the rider (this)
- * @return true when the rider switched
- */
-extern "C" bool cRider_isChangeFakieGround(char* vrider)
-{
-    cRider* rider = (cRider*)vrider;
-    float k = kph2cps(4.0f);
-    if (rider->mSlewed[3].cur != 0.0f) {
+    float kFakieSwitchSpeed = kph2cps(4.0f);
+    if (Brake.cur != 0.0f)
         return false;
-    }
-    float fwdSpeed = Vec4Dot(rider->mVelocity, rider->mGroundForward);
-    if (-k < fwdSpeed) {
+    if (Vec4Dot(mVelocity, mGroundForward) > -kFakieSwitchSpeed)
         return false;
-    }
-    rider->mRotation = QuatMul(Make_4CC0(Vec3Of_4CC0(rider->mMatrix.row[2])), rider->mRotation);
-    rider->updateOrientationImplicit();
-    rider->doChangeFakie();
+    mRotation = QuatMul(t4Vector(t3Vector(getUp()), 0.0f), mRotation);
+    updateOrientationImplicit();
+    doChangeFakie();
     return true;
 }
 #endif
@@ -686,464 +334,252 @@ extern "C" bool cRider_isChangeFakieGround(char* vrider)
 //100%
 INCLUDE_ASM("ai/ridercontrol", cRider_isChangeFakieAir);
 #ifdef SKIP_ASM
-extern "C" void cRider_updateOrientationImplicit(cRider* self);
-extern "C" void cRider_doChangeFakie(cRider* s);
-extern "C" void cAirPredictor_startLaunchIntoAir(cAirPredictor* ap, t4Vector* pos, t4Vector* vel, float t);
-extern float D_004A0EA8[];
+extern const float kFakieChangeAngle[];     // -0.0: any angle over 90 degrees is backwards
 
-// PORT: PS2-only VU0 inline asm (vector add-assign).
-static inline void AddEq_4DB8(t4Vector& dst, const t4Vector& b)
+/** About to land backwards: turns the rider round, about his hips. */
+bool cRider::isChangeFakieAir()
 {
-#if EE_INLINE_ASM
-    __asm__(
-        ".set push\n"
-        ".set noreorder\n"
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        ".set pop\n"
-        : "=m"(dst)
-        : "m"(dst), "m"(b)
-        : "memory");
-#else
-    dst.x += b.x;
-    dst.y += b.y;
-    dst.z += b.z;
-    dst.w += b.w;
-#endif /* EE_INLINE_ASM */
-}
+    float kFakieSwitchSpeed = kph2cps(10.0f);
+    if (!mAirPredictor->isSimDone())
+        return false;
 
-/**
- * Switches the rider's stance on landing when it comes down backward.
- *
- * Only while the air predictor's state (+0xAC) is 1 or 3. The landing normal and velocity come from the predictor
- * (+0x20, +0x10), or are unk_180 and mVelocity when the landing surface (SSXApp game SurfPropCache entry, 0xB0 bytes)
- * is type 0x12 or has +0x44 set. The landing must face up along unk_180, the forward speed (unk_170 . mVelocity) must
- * be <= 277.8 and unk_170 . normal <= 0.9, and the rider's forward direction projected on the landing plane must point
- * against the velocity (<= D_004A0EA8[0]). Then mPosition moves by twice the hip bone's horizontal offset (rotated by
- * mRotation), the orientation is re-derived (cRider_updateOrientationImplicit), the stance flips (cRider_doChangeFakie) and
- * the air predictor relaunches (cAirPredictor_startLaunchIntoAir, 3333.3).
- *
- * @param rider  the rider (this)
- * @return 1 when the rider switched, else 0
- */
-// FAKEMATCH: variable reuse: one `char* s` holds rider->mAirPredictor and then its state word (s = (char*)*(int*)(s + 0xAC);
-// compared with (char*)1 / (char*)3), so the pointer and the state share one pseudo; plain form 98.94%. Byte-identical and
-// behaves like the plain form; landed marked under the 2026-11-14 ruling (portable, behaviour-preserving steering only);
-// replace it when an honest spelling matches.
-extern "C" int cRider_isChangeFakieAir(cRider* rider)
-{
-    int ok = 0;
-    char* airState = (char*)rider->mAirPredictor;
-    airState = (char*)*(int*)(airState + 0xAC);
-    if (airState == (char*)1 || airState == (char*)3) {
-        ok = 1;
-    }
-    if (!ok) {
-        return 0;
-    }
-    char* ap = (char*)rider->mAirPredictor;
-    int n = *(int*)(ap + 0x90);
-    char* tbl = (char*)SSXApp->Game->SurfPropCache + n * 0xB0;
-    t4Vector dir;
-    t4Vector vel;
-    t4Vector up = rider->RiderRoot.row[2];
-    if (n == 18 || *(int*)(tbl + 0x44) != 0) {
-        dir = up;
-        vel = rider->mVelocity;
+    // How he is to land; on rock, or where he is put back on the track, only the way he goes now counts.
+    int surfaceType = mAirPredictor->GuessLandSurface;
+    const tSurfData* snow = &SSXApp->Game->SurfPropCache->SurfData[surfaceType];
+    t4Vector landNorm;
+    t4Vector landVel;
+    t4Vector up = RiderRoot.getZAxis();
+    if (surfaceType == eST_Rock_WipeOut || snow->IsResetSurface) {
+        landNorm = up;
+        landVel = mVelocity;
     } else {
-        dir = *(t4Vector*)(ap + 0x20);
-        vel = *(t4Vector*)(ap + 0x10);
+        landNorm = mAirPredictor->GuessLandNormal;
+        landVel = mAirPredictor->GuessLandVelocity;
     }
-    if (Vec4Dot(up, dir) < 0.0f) {
-        return 0;
-    }
-    t4Vector front = rider->RiderRoot.row[1];
-    float frontDot = Vec4Dot(front, rider->mVelocity);
-    if (frontDot > 277.77777099609375f) {
-        return 0;
-    }
-    frontDot = Vec4Dot(front, dir);
-    if (frontDot > 0.8999999761581421f) {
-        return 0;
-    }
-    t4Vector side = Vec4Normalize(front - dir * frontDot);
-    vel = Vec4Normalize(vel - dir * Vec4Dot(vel, dir));
-    if (Vec4Dot(side, vel) > D_004A0EA8[0]) {
-        return 0;
-    }
-    cAnimModel* animModel = rider->mAnimModel;
-    float* hipBone = (float*)((rider->mBoneHips << 4) + (int)animModel->localPos);
-    {
-        const t4Vector& origin = t4vect_Origin;
-        t4Vector off = t4Vector(hipBone[0] * animModel->ScaleVect.x, hipBone[1] * animModel->ScaleVect.y,
-                hipBone[2] * animModel->ScaleVect.z, hipBone[3] * animModel->ScaleVect.w) - origin;
-        off.z = 0.0f;
-        AddEq_4DB8(rider->mPosition, QuatRotate(rider->mRotation, off * 2.0f));
-    }
-    cRider_updateOrientationImplicit(rider);
-    cRider_doChangeFakie(rider);
-    cAirPredictor_startLaunchIntoAir(rider->mAirPredictor, &rider->mPosition, &rider->mVelocity, 3333.33349609375f);
-    return 1;
+    if (Vec4Dot(up, landNorm) < 0.0f)
+        return false;
+    t4Vector front = RiderRoot.getYAxis();
+    float flDot = Vec4Dot(front, mVelocity);
+    if (flDot > kFakieSwitchSpeed)
+        return false;
+    flDot = Vec4Dot(front, landNorm);
+    if (flDot > 0.9f)
+        return false;
+    t4Vector slip = Vec4Normalize(front - landNorm * flDot);
+    landVel = Vec4Normalize(landVel - landNorm * Vec4Dot(landVel, landNorm));
+    if (Vec4Dot(slip, landVel) > kFakieChangeAngle[0])
+        return false;
+
+    t4Vector hip = mAnimModel->getBoneOffset(mBoneHips) - t4vect_Origin;
+    hip.z = 0.0f;
+    Vec4AddInPlaceNoReorder(mPosition, QuatRotate(mRotation, hip * 2.0f));
+    updateOrientationImplicit();
+    doChangeFakie();
+    mAirPredictor->startLaunchIntoAir(mPosition, mVelocity, kph2cps(120.0f));
+    return true;
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/ridercontrol", cRider_doChangeFakie);
 #ifdef SKIP_ASM
-
-static inline void SetHeading_5168(cRiderAnim* a, float angle)
-{
-    a->OrientationOffset.P = t4vect_Origin;
-    a->OrientationOffset.Q = AxisAngle(t4vect_ZAxis, -angle);
-}
-
-/**
- * Flips the rider between regular and fakie.
- *
- * Toggles the fakie flag at +0x320 (IsRidingFakie; On Tour IsRidingFakie), turns the animation heading by pi
- * (cRiderAnimBase_changeHeadingOffset on mRiderAnim) and resets its heading pose (+0x30 = t4vect_Origin, +0x40 = a pi
- * turn about t4vect_ZAxis when fakie, none otherwise), copies the flag to mRiderAnim +0x18, negates mGroundForward
- * (+0x3A0) and mGroundSide (+0x3B0), and negates the current and target values of slewed channels 0 (lean), 1, 2, 3
- * (brake) and 12 (+0x280).
- *
- */
+/** Rides the other way: his left is his right now, for his animations, the way he goes and his sliders. */
 void cRider::doChangeFakie()
 {
     IsRidingFakie ^= 1;
     mRiderAnim->changeHeadingOffset(3.1415927f);
-    if (IsRidingFakie) {
-        SetHeading_5168(mRiderAnim, 3.1415927f);
-    } else {
-        SetHeading_5168(mRiderAnim, 0.0f);
-    }
+    if (IsRidingFakie)
+        mRiderAnim->setHeadingOffset(3.1415927f);
+    else
+        mRiderAnim->setHeadingOffset(0.0f);
     mRiderAnim->IsFlipped = IsRidingFakie;
-    mGroundForward = mGroundForward * -1.0f;
-    mGroundSide = mGroundSide * -1.0f;
-    mSlewed[0].cur = -mSlewed[0].cur;
-    mSlewed[0].target = -mSlewed[0].target;
-    mSlewed[3].cur = -mSlewed[3].cur;
-    mSlewed[3].target = -mSlewed[3].target;
-    mSlewed[2].cur = -mSlewed[2].cur;
-    mSlewed[2].target = -mSlewed[2].target;
-    mSlewed[1].cur = -mSlewed[1].cur;
-    mSlewed[1].target = -mSlewed[1].target;
-    mSlewed[12].cur = -mSlewed[12].cur;
-    mSlewed[12].target = -mSlewed[12].target;
+    mGroundForward = -mGroundForward;
+    mGroundSide = -mGroundSide;
+    Lean.cur = -Lean.cur;
+    Lean.target = -Lean.target;
+    Brake.cur = -Brake.cur;
+    Brake.target = -Brake.target;
+    TiltBwd.cur = -TiltBwd.cur;
+    TiltBwd.target = -TiltBwd.target;
+    AnimLean.cur = -AnimLean.cur;
+    AnimLean.target = -AnimLean.target;
+    BoardPressPivot.cur = -BoardPressPivot.cur;
+    BoardPressPivot.target = -BoardPressPivot.target;
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/ridercontrol", cRider_doRailslideModeOrientation);
 #ifdef SKIP_ASM
-struct V3_5358 {
-    float x, y, z;
-    V3_5358() {}
-    V3_5358(t4Vector v) { x = v.x; y = v.y; z = v.z; }
-};
-
-struct Q_5358 {
-    float x, y, z, w;
-    Q_5358() {}
-    Q_5358(const V3_5358& v, float aw) { x = v.x; y = v.y; z = v.z; w = aw; }
-} __attribute__((aligned(16)));
-
-// cRider::rotateOrientation reads its axis through a t4Vector*. The PS2 passes a 16-byte vector by value as the address
-// of a caller-made copy, which is what the definition reads; on the host it travels on the stack, so the host passes
-// the copy's address itself.
-#ifdef HOST
-static inline void cRider_rotateOrientation_5358(void* self, t4Vector dir, float angle)
-{
-    ((cRider*)self)->rotateOrientation(dir, angle);
-}
-#else
-extern "C" void cRider_rotateOrientation_5358(void* self, t4Vector dir,
-        float angle) __asm__("cRider_rotateOrientation");
-#endif /* HOST */
-// PORT: the unit defines cRider_verifyRailslideModeDEBUG with no parameters; this caller passes the rider.
-extern "C" void cRider_verifyRailslideModeDEBUG_5358(void* self) __asm__("cRider_verifyRailslideModeDEBUG");
-
-// PORT: PS2-only VU0 macro-mode asm (quaternion product a * b).
-static inline t4Vector QuatMul_5358(const Q_5358& a, const t4Vector& b)
-{
-#if EE_INLINE_ASM
-    t4Vector r;
-    __asm__(
-        "lqc2       $vf4, %1\n"
-        "lqc2       $vf5, %2\n"
-        "vmul.xyzw  $vf7, $vf4, $vf5\n"
-        "vopmula.xyz ACC, $vf4, $vf5\n"
-        "vopmsub.xyz $vf6, $vf5, $vf4\n"
-        "vmulaw.xyz ACC, $vf4, $vf5w\n"
-        "vmaddaw.xyz ACC, $vf5, $vf4w\n"
-        "vsubax.w   ACC, $vf7, $vf7x\n"
-        "vmsubay.w  ACC, $vf0, $vf7y\n"
-        "vmsubz.w   $vf8, $vf0, $vf7z\n"
-        "vmaddw.xyz $vf8, $vf6, $vf0w\n"
-        "sqc2       $vf8, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b));
-    return r;
-#else
-    t4Vector r;
-    r.x = a.x * b.w + b.x * a.w + (a.y * b.z - b.y * a.z);
-    r.y = a.y * b.w + b.y * a.w + (a.z * b.x - b.z * a.x);
-    r.z = a.z * b.w + b.z * a.w + (a.x * b.y - b.x * a.y);
-    r.w = a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
 /**
- * Turns the rider to suit its rail-slide style, then refreshes its orientation.
- *
- * Styles 1 and 2 need a stance: the rider half-turns when its current stance (IsRidingFakie) disagrees. Other
- * styles
- * half-turn back when needed, then turn the rider and its animation heading a quarter turn (+90 degrees for
- * style 4, else -90).
+ * Turns the rider for the way he rides the rail: along it, along it backwards, or across it. The quaternion (up, 0) is
+ * half a turn about his up axis.
  */
 void cRider::doRailslideModeOrientation()
 {
-    // Half turn about the up axis (quaternion (up, 0)) whenever the landing state disagrees with the stance flag.
-    int state = RailslideMode;
-    if (state == kRSM_Fakie) {
-        if (IsRidingFakie == 0) {
-            mRotation = QuatMul_5358(Q_5358(V3_5358(mMatrix.row[2]), 0.0f), mRotation);
+    int mode = RailslideMode;
+    if (mode == kRSM_Fakie) {
+        if (!IsRidingFakie) {
+            mRotation = QuatMul(t4Vector(t3Vector(getUp()), 0.0f), mRotation);
             updateOrientationImplicit();
             doChangeFakie();
         }
-    } else if (state == kRSM_Riding) {
-        if (IsRidingFakie != 0) {
-            mRotation = QuatMul_5358(Q_5358(V3_5358(mMatrix.row[2]), 0.0f), mRotation);
+    } else if (mode == kRSM_Riding) {
+        if (IsRidingFakie) {
+            mRotation = QuatMul(t4Vector(t3Vector(getUp()), 0.0f), mRotation);
             updateOrientationImplicit();
             doChangeFakie();
         }
     } else {
-        if (IsRidingFakie != 0) {
-            mRotation = QuatMul_5358(Q_5358(V3_5358(mMatrix.row[2]), 0.0f), mRotation);
+        if (IsRidingFakie) {
+            mRotation = QuatMul(t4Vector(t3Vector(getUp()), 0.0f), mRotation);
             updateOrientationImplicit();
             doChangeFakie();
         }
         if (RailslideMode == kRSM_BS) {
-            cRider_rotateOrientation_5358(this, mMatrix.row[2], 1.5707964f);
+            rotateOrientation(getUp(), 1.5707964f);
             mRiderAnim->changeHeadingOffset(1.5707964f);
-            SetHeading_5168(mRiderAnim, 1.5707964f);
+            mRiderAnim->setHeadingOffset(1.5707964f);
         } else {
-            cRider_rotateOrientation_5358(this, mMatrix.row[2], -1.5707964f);
+            rotateOrientation(getUp(), -1.5707964f);
             mRiderAnim->changeHeadingOffset(-1.5707964f);
-            SetHeading_5168(mRiderAnim, -1.5707964f);
+            mRiderAnim->setHeadingOffset(-1.5707964f);
         }
     }
-    cRider_verifyRailslideModeDEBUG_5358(this);
+    verifyRailslideModeDEBUG();
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/ridercontrol", cRider_undoRailslideModeOrientation);
 #ifdef SKIP_ASM
-// cRider::rotateOrientation reads its axis through a t4Vector*. The PS2 passes a 16-byte vector by value as the address
-// of a caller-made copy, which is what the definition reads; on the host it travels on the stack, so the host passes
-// the copy's address itself.
-#ifdef HOST
-extern "C" void cRider_rotateOrientation(void* self, t4Vector* dir, float angle);
-static inline void cRider_rotateOrientation(void* self, t4Vector dir, float angle)
-{
-    ((cRider*)self)->rotateOrientation(dir, angle);
-}
-#else
-extern "C" void cRider_rotateOrientation(void* self, t4Vector dir, float angle);
-#endif /* HOST */
-// PORT: the unit defines cRider_verifyRailslideModeDEBUG with no parameters; this caller passes the rider.
-extern "C" void cRider_verifyRailslideModeDEBUG_p(void* self) __asm__("cRider_verifyRailslideModeDEBUG");
-
-static inline void SetHeading_5640(cRiderAnim* a, float angle)
-{
-    a->OrientationOffset.P = t4vect_Origin;
-    a->OrientationOffset.Q = AxisAngle(t4vect_ZAxis, -angle);
-}
-
-/**
- * Undoes the sideways rail-slide orientation when the rider leaves a rail.
- *
- * Nothing to do while the rail-slide mode (RailslideMode, +0x328; On Tour RailslideMode) is 0. In the air (motion state 1)
- * modes 3 and 4 reset the animation heading, and it plays 0x11A (mode 3), 0x115 (mode 4) or 0x10C (other modes). On the
- * ground (motion state 0) modes 3 and 4 turn the rider back by +-90 degrees about the up axis (cRider_rotateOrientation
- * and cRiderAnimBase_changeHeadingOffset) and reset the heading, then it plays 5. Finally the mode is cleared and
- * cRider_verifyRailslideModeDEBUG runs (an empty stub: On Tour verifyRailslideModeDEBUG).
- */
-// Finishes a pending turn-around request (state 3 = left, 4 = right) of the rider.
+/** Off the rail: he faces the way he goes again. In the air only his animation turns back. */
 void cRider::undoRailslideModeOrientation()
 {
     if (RailslideMode == kRSM_None)
         return;
     if (getMotionState() == MS_Air) {
         if (RailslideMode == kRSM_FS || RailslideMode == kRSM_BS)
-            SetHeading_5640(mRiderAnim, 0.0f);
+            mRiderAnim->setHeadingOffset(0.0f);
         if (RailslideMode == kRSM_FS)
-            mRiderAnim->play(282, false, -1.0f);
+            mRiderAnim->play(kAID_RSFSIntoAir, false, -1.0f);
         else if (RailslideMode == kRSM_BS)
-            mRiderAnim->play(277, false, -1.0f);
+            mRiderAnim->play(kAID_RSBSIntoAir, false, -1.0f);
         else
-            mRiderAnim->play(268, false, -1.0f);
+            mRiderAnim->play(kAID_IntoAir, false, -1.0f);
     } else if (getMotionState() == MS_Ground) {
         if (RailslideMode == kRSM_FS) {
-            cRider_rotateOrientation(((char*)this), mMatrix.row[2], 1.5707964f);
+            rotateOrientation(getUp(), 1.5707964f);
             mRiderAnim->changeHeadingOffset(1.5707964f);
-            SetHeading_5640(mRiderAnim, 0.0f);
+            mRiderAnim->setHeadingOffset(0.0f);
         } else if (RailslideMode == kRSM_BS) {
-            cRider_rotateOrientation(((char*)this), mMatrix.row[2], -1.5707964f);
+            rotateOrientation(getUp(), -1.5707964f);
             mRiderAnim->changeHeadingOffset(-1.5707964f);
-            SetHeading_5640(mRiderAnim, 0.0f);
+            mRiderAnim->setHeadingOffset(0.0f);
         }
-        mRiderAnim->play(5, false, -1.0f);
+        mRiderAnim->play(kAID_CruiseFwd, false, -1.0f);
     }
-    RailslideMode = 0;
-    cRider_verifyRailslideModeDEBUG_p((char*)this);
+    RailslideMode = kRSM_None;
+    verifyRailslideModeDEBUG();
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/ridercontrol", cRider_snapAxisIncrement);
 #ifdef SKIP_ASM
-static inline float Clamp_58B8(float v, float lo, float hi)
+/** Turns a stick (y, x) to the nearest multiple of @p rad. An axis within @p deadZone of the middle counts as 0. */
+void cRider::snapAxisIncrement(float& y, float& x, float rad, float deadZone)
 {
-    return v >= lo ? MinOf(v, hi) : lo;
-}
-
-/**
- * Snaps a two-axis stick input to the nearest multiple of an angle step, keeping its length.
- *
- * Components within @p eps of 0 are zeroed first, and a zero vector is left alone. Otherwise the angle atan2(y, x) is
- * rounded to the nearest multiple of @p step and the vector rebuilt from it with the same length (fSinCos
- * sin/cos), each component clamped to -1 .. 1 and zeroed below 0.001. cPrewindControl_update and cSpinControl_update
- * call it with a pi/4 step.
- *
- * @param y  in/out: the vertical axis value
- * @param x  in/out: the horizontal axis value
- * @param step  the angle increment in radians (On Tour rad)
- * @param eps  the dead zone (On Tour deadZone)
- */
-void cRider::snapAxisIncrement(float& y, float& x, float step, float eps)
-{
-    float px, py, len, ang, steps, rounded;
-    float sc[2];
-    if (AbsF(x) <= eps) x = 0.0f;
-    if (AbsF(y) <= eps) y = 0.0f;
-    px = x;
-    py = y;
-    len = SqrtF(px * px + py * py);
-    if (len == 0.0f) return;
-    ang = ATan2F(py, px);
-    steps = ang / step;
-    if (ang < 0.0f) rounded = steps + -0.5f;
-    else rounded = steps + 0.5f;
-    sinCos(&sc[0], &sc[1], (float)(int)rounded * step);
-    x = Clamp_58B8(sc[1] * len, -1.0f, 1.0f);
-    y = Clamp_58B8(sc[0] * len, -1.0f, 1.0f);
-    if (__builtin_fabsf(x) < 0.001f) x = 0.0f;
-    if (__builtin_fabsf(y) < 0.001f) y = 0.0f;
+    if (AbsF(x) <= deadZone)
+        x = 0.0f;
+    if (AbsF(y) <= deadZone)
+        y = 0.0f;
+    float mag = SqrtF(x * x + y * y);
+    if (mag == 0.0f)
+        return;
+    float ang = ATan2F(y, x);
+    float div = ang / rad;
+    float num = ang < 0.0f ? div + -0.5f : div + 0.5f;
+    float s, c;
+    fSinCos((float)(int)num * rad, s, c);
+    x = bracket(-1.0f, c * mag, 1.0f);
+    y = bracket(-1.0f, s * mag, 1.0f);
+    if (AbsF(x) < 0.001f)
+        x = 0.0f;
+    if (AbsF(y) < 0.001f)
+        y = 0.0f;
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/ridercontrol", cRider_getStartGateKneeOffset);
 #ifdef SKIP_ASM
-extern "C" int cBE_getBE();
-extern "C" int cBE_getInterface__Fv(int, int);
-extern "C" float cBECharacterInterface_getScale(int, int);
-
-/**
- * Returns how far the rider crouches at the start gate, from its character's model scale (75 - 90 x scale).
- *
- * @return the knee offset
- */
+/** In the start gate a small rider bends his knees more than a big one. */
 float cRider::getStartGateKneeOffset()
 {
-    return (cBECharacterInterface_getScale(cBE_getInterface__Fv(cBE_getBE(), 2), (mAIIndex)) * -90.0f) + 75.0f;
+    const float myScale = ((cBECharacterInterface*)cBE::getBE()->getInterface(kInt_Character))->getScale(mAIIndex);
+    return myScale * -90.0f + 75.0f;
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/ridercontrol", cRider_getStartGateHorizOffset);
 #ifdef SKIP_ASM
-/**
- * Returns how far the rider's start position moves forward for its character's size.
- *
- * The value is the character's scale (cBECharacterInterface_getScale on BE interface 2, for the rider's +0x86C) times
- * 90, minus 90. cRider_putAtDropOffBC, cRider_initPath and cRider_DoInSeqAnimUpdate add it along the rider's front.
- *
- * @return the offset (0 at scale 1)
- */
+/** How far forward of the others a rider starts for his size: at scale 1, not at all. */
 float cRider::getStartGateHorizOffset()
 {
-    return (cBECharacterInterface_getScale(cBE_getInterface__Fv(cBE_getBE(), 2), (mAIIndex)) * 90.0f) - 90.0f;
+    const float myScale = ((cBECharacterInterface*)cBE::getBE()->getInterface(kInt_Character))->getScale(mAIIndex);
+    return myScale * 90.0f - 90.0f;
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/ridercontrol", cRider_checkForReaction);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void cSSXAudio_SpeakCheer(int snd, void* rider, int side);
+/** Plays with the upper body only. */
+static inline void playReaction(cRider& rider, int animID)
+{
+    rider.mRiderAnim->GraftMask = rider.GraftFromUpperSpine;
+    rider.mRiderAnim->play(animID, false, -1.0f);
+    rider.mRiderAnim->GraftMask = (ulong)-1;
+}
 
-/**
- * Plays a queued reaction animation (cheer or sulk) and clears the reaction.
- *
- * The pending reaction is the type at +0x358 (header ReactionEventType; On Tour ReactionEventType: 1 Pos, 2 UberPos, 3
- * EarnComboPos, 4 Neg, 5 UberOn, 6 UberOff) flagged at the AI tick at +0x354 (header ReactionEventTick; On Tour
- * ReactionEventTick). Nothing happens while channel 2's animation category is 5 or 10 or channel 1 plays anything.
- * Within 180 ticks of the flag it plays 0x13B for types 1 .. 3 (with the animation filter at +0x8C8 for that play;
- * types 1 and 2 also cue cSSXAudio_SpeakCheer), 0x13A for type 4, and 0x13E for types 5 and 6 when |mSlewed[1].cur| < 0.75 and
- * the control state is 0. The reaction is then cleared (type 0, tick -1), also when it is older than 180 ticks.
- */
+/** Shows how he likes what flagEventReaction noted, as soon as his arms are free, or not at all after 3 seconds. */
 void cRider::checkForReaction()
 {
-    if (ReactionEventType == kREACT_None) {
+    const int kReactionDecayTime = 180;
+
+    if (ReactionEventType == kREACT_None)
         return;
-    }
-    if (mRiderAnim->getCurrentAnimCategory(2) == kANCAT_Bobble) {
+    if (mRiderAnim->getCurrentAnimCategory(kSEQR_Body) == kANCAT_Bobble)
         return;
-    }
-    if (mRiderAnim->getCurrentAnimCategory(1) != 0) {
+    if (mRiderAnim->getCurrentAnimCategory(kSEQR_Graft) != kANCAT_None)
         return;
-    }
-    if (mRiderAnim->getCurrentAnimCategory(2) == kANCAT_Land) {
+    if (mRiderAnim->getCurrentAnimCategory(kSEQR_Body) == kANCAT_Land)
         return;
-    }
     int delTick = AITick() - ReactionEventTick;
-    if (delTick < 180) {
-        if (delTick < 0) {
+    if (delTick < kReactionDecayTime) {
+        if (delTick < 0)
             return;
-        }
         switch (ReactionEventType) {
         case kREACT_Pos:
-            mRiderAnim->GraftMask = GraftFromUpperSpine;
-            mRiderAnim->play(315, false, -1.0f);
-            mRiderAnim->GraftMask = -1;
-            cSSXAudio_SpeakCheer(cAudioInterface_bxAudio(), ((char*)this), 0);
+            playReaction(*this, kAID_ReactPositive);
+            cAudioInterface_bxAudio()->SpeakCheer(this, 0);
             break;
         case kREACT_UberPos:
-            mRiderAnim->GraftMask = GraftFromUpperSpine;
-            mRiderAnim->play(315, false, -1.0f);
-            mRiderAnim->GraftMask = -1;
-            cSSXAudio_SpeakCheer(cAudioInterface_bxAudio(), ((char*)this), 1);
+            playReaction(*this, kAID_ReactPositive);
+            cAudioInterface_bxAudio()->SpeakCheer(this, 1);
             break;
         case kREACT_EarnComboPos:
-            mRiderAnim->GraftMask = GraftFromUpperSpine;
-            mRiderAnim->play(315, false, -1.0f);
-            mRiderAnim->GraftMask = -1;
+            playReaction(*this, kAID_ReactPositive);
             break;
         case kREACT_Neg:
-            mRiderAnim->GraftMask = GraftFromUpperSpine;
-            mRiderAnim->play(314, false, -1.0f);
-            mRiderAnim->GraftMask = -1;
+            playReaction(*this, kAID_ReactNegative);
             break;
         case kREACT_UberOn:
         case kREACT_UberOff:
-            if (AbsF(mSlewed[1].cur) < 0.75f && getControlState() == 0) {
-                mRiderAnim->play(318, false, -1.0f);
-            }
+            if (AbsF(AnimLean.cur) < 0.75f && getControlState() == CS_Cruise)
+                mRiderAnim->play(kAID_CruiseBuckleBindings, false, -1.0f);
             break;
         }
     }

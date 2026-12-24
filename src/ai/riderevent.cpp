@@ -411,7 +411,7 @@ void cRider_flagEventBoostPowerUp_fi(void*, float, int) __asm__("cRider_flagEven
  * @param evt  the ground intersection landed on (On Tour tIntersectInfo): position, normal, surface at +0x4C
  * @param speed  the landing speed (On Tour speed)
  */
-void cRider::flagEventLand(int isPipe, int rsm, int pressMode, tIntersectInfo* evt, float speed)
+void cRider::flagEventLand(bool isPipe, int rsm, int pressMode, tIntersectInfo* evt, float speed)
 {
     cRiderMetrix* metrix = mMetrix;
     int prevNumUber = metrix->Totals.NumUberTricks;
@@ -694,7 +694,7 @@ static inline sXf_EB30 Combine_EB30(const sXf_EB30& a, const sXf_EB30& b)
  * @param surf  the surface hit (On Tour eSurfaceType surf), for the impact effect
  * @param evt  the collision (On Tour tCollideInfo): contact point/normal at +0x0/+0x20, strength at +0x30
  */
-void cRider::flagEventWipeout(int anim, int isPunch, int surf, tCollideInfo* evt)
+void cRider::flagEventWipeout(int anim, bool isPunch, int surf, tCollideInfo* evt)
 {
     vibrationBump(evt->Vel * 5.0f);
     float amt = mMetrix->evWipeout(isPunch);

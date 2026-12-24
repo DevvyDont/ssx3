@@ -163,7 +163,6 @@ INCLUDE_ASM("fe/festateubertrick", cFEStateUberTrick_updateTrickMenu);
 #ifdef SKIP_ASM
 struct cUIText;
 extern "C" tBEUber* cBEBAGTInterface_getUberVariants(void* iface, int player, int slot, void* out);
-extern "C" const char* gGetGrabName_2(unsigned short id) __asm__("gGetGrabName");
 extern "C" int cUITextureBank_getElementByHashname(void* self, int id);
 extern "C" void fitThingToTexture_2(void* obj, int colour, float a) __asm__("fitThingToTexture");
 
@@ -253,7 +252,7 @@ void cFEStateUberTrick::updateTrickMenu()
         if (iface->isUberOffered(mUserNum, slot, j)) {
             cUIThing* uiObj = (cUIThing*)labels[shown];
             if (((char*)uiObj) != 0) {
-                ((cUIText*)uiObj)->setAsciiString(gGetGrabName_2(tbl[j].name));
+                ((cUIText*)uiObj)->setAsciiString(gGetGrabName(tbl[j].name));
                 uiObj->setVisible(1);
                 uiObj->setStatic(0);
                 uiObj->mMiscData = j;
@@ -911,7 +910,7 @@ void cFEStateUberTrick::onWidgetEvent(cUIThing* item, unsigned int msg)
                     int points = ((cBEEconInterface*)cBE::getBE()->getInterface(11))->getMoney(mUserNum, charID);
                     int n;
                     tBEUber* tbl = cBEBAGTInterface_getUberVariants_2(pi, mUserNum, ai, &n);
-                    int trick = gGetGrabName(tbl[bi].id);
+                    int trick = (int)gGetGrabName(tbl[bi].id);
                     if (points >= tbl[bi].cost) {
                         cUIStateBuyPopup* popup = new ("UITRICKBUY", 0x100, 0) cUIStateBuyPopup(
                                 mpEngine, this, mUserNum);

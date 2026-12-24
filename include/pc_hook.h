@@ -457,7 +457,9 @@ PC_HOOK_DECL(freeroam_spawn, (struct cRider* rider, struct tPathStartpoint** sta
 PC_HOOK_DECL(freeroam_finish, (struct cRider* rider, int type, int* finish));
 /* Round FZ (fork issue #80): cRider::checkForReset, before its test: while online Free Ride offers @p rider the
  * finish-zone reset, the reset button's press (*isResetInput, cleared) is that reset, not the game's own. */
-PC_HOOK_DECL(freeroam_reset, (struct cRider* rider, int* isResetInput));
+#ifdef __cplusplus       // C files include this header too, and have no bool
+PC_HOOK_DECL(freeroam_reset, (struct cRider* rider, bool* isResetInput));
+#endif
 PC_HOOK_DECL_INT(freeroam_mission, (int cmd));
 PC_HOOK_DECL_INT(freeroam_paths, (int section));
 /* Round FC: freeroam_track_start (cGFTrackStartState::gainFocus, its next state chosen): the career's path rides a

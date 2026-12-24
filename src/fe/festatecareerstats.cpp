@@ -483,7 +483,7 @@ void cFEStateCareerStats::setupHighlightsList()
         if (textObj != 0) {
             MEM_fill(&trickBuf, 0, 8);
             trickBuf.id.type = cFEStateCareerStats::highlightTrickTypeTable[idx];
-            gGenTrickName(trick, (const sTrickDesc*)((sTrickId*)&trickBuf.id), 100);
+            gGenTrickName(trick, (const tTrickNameDef*)&trickBuf.id, 100);
             sprintf(text, str_pct_s_Monster_Trick, trick);
             textObj->setAsciiString(text);
         }

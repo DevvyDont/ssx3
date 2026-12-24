@@ -724,9 +724,9 @@ struct cRider : public cRiderState, public cBeing, public cScriptObjRider {
     void updateOrientationImplicit() __asm__("cRider_updateOrientationImplicit");
     void alignRiderAxis(const t4Vector& desUp, const t4Vector& desFront, float rateFactor, float maxRate)
         __asm__("cRider_alignRiderAxis");
-    void snapAxisIncrement(float& y, float& x, float step, float eps) __asm__("cRider_snapAxisIncrement");
+    void snapAxisIncrement(float& y, float& x, float rad, float deadZone) __asm__("cRider_snapAxisIncrement");
     virtual void applyBoost(const t4Vector& f) __asm__("cRider_applyBoost");
-    void applyJumpPop(float speedFactor) __asm__("cRider_applyJumpPop");
+    void applyJumpPop(float jumpPower) __asm__("cRider_applyJumpPop");
 
     // What it does.
     eMotionState getMotionState() __asm__("cRider_getMotionState__FPv");
@@ -745,6 +745,7 @@ struct cRider : public cRiderState, public cBeing, public cScriptObjRider {
     bool isChangeFakieAir() __asm__("cRider_isChangeFakieAir");
     void doRailslideModeOrientation() __asm__("cRider_doRailslideModeOrientation");
     void undoRailslideModeOrientation() __asm__("cRider_undoRailslideModeOrientation");
+    void verifyRailslideModeDEBUG() __asm__("cRider_verifyRailslideModeDEBUG");
     float getGrabAnimSpeedScale() const __asm__("cRider_getGrabAnimSpeedScale");
     int isUberGrabAllowed() __asm__("cRider_isUberGrabAllowed");
     int isUberRailAllowed() __asm__("cRider_isUberRailAllowed");
@@ -753,8 +754,8 @@ struct cRider : public cRiderState, public cBeing, public cScriptObjRider {
     // Whether it is time to start something. true: it has.
     void checkForReaction() __asm__("cRider_checkForReaction");
     void checkForProximityAction() __asm__("cRider_checkForProximityAction");
-    bool checkForReset(int isResetInput, eAutoReset forceAutoReset) __asm__("cRider_checkForReset");
-    bool checkForBoardPress(float dir) __asm__("cRider_checkForBoardPress");
+    bool checkForReset(bool isResetInput, eAutoReset forceAutoReset) __asm__("cRider_checkForReset");
+    bool checkForBoardPress(float boardPress) __asm__("cRider_checkForBoardPress");
     bool checkForPrewind(bool isJumpHeld, bool isJumpPressed) __asm__("cRider_checkForPrewind");
     bool checkForFinishLine() __asm__("cRider_checkForFinishLine");
     bool checkForPunch(bool isLeft, bool isRight) __asm__("cRider_checkForPunch");
@@ -773,9 +774,10 @@ struct cRider : public cRiderState, public cBeing, public cScriptObjRider {
     bool checkRailBodyCollisions() __asm__("cRider_checkRailBodyCollisions");
     bool isRailBoardIntersect(const t4Vector& tgt, const t4Vector& dir) __asm__("cRider_isRailBoardIntersect");
     int isRailLandSuccess(tIntersectInfo& hit) __asm__("cRider_isRailLandSuccess");
-    bool checkHandplantCollisions() __asm__("cRider_checkHandplantCollisions");
+    bool checkHandplantCollisions(bool isTransThrough) __asm__("cRider_checkHandplantCollisions");
     void checkOpponentCollisions() __asm__("cRider_checkOpponentCollisions");
-    void doOpponentCollision(cRider* other, t4Vector* n, int flag, float speed) __asm__("cRider_doOpponentCollision");
+    void doOpponentCollision(cRider* other, t4Vector* n, bool isPunch, float speed)
+        __asm__("cRider_doOpponentCollision");
     void doBump(tCollideInfo* info, int flag) __asm__("cRider_doBump");
 
     // What has happened: the points, the boost, the sounds and the replay's chapters follow from it.
@@ -788,9 +790,9 @@ struct cRider : public cRiderState, public cBeing, public cScriptObjRider {
     void flagEventPunch(cRider* attacker) __asm__("cRider_flagEventPunch");
     void flagEventPunchKnockdown(cRider* attacker) __asm__("cRider_flagEventPunchKnockdown");
     void flagEventAddPoints(int points) __asm__("cRider_flagEventAddPoints");
-    void flagEventLand(int isPipe, int rsm, int pressMode, tIntersectInfo* evt, float speed)
+    void flagEventLand(bool isPipe, int rsm, int pressMode, tIntersectInfo* evt, float speed)
         __asm__("cRider_flagEventLand");
-    void flagEventWipeout(int anim, int isPunch, int surf, tCollideInfo* evt) __asm__("cRider_flagEventWipeout");
+    void flagEventWipeout(int anim, bool isPunch, int surf, tCollideInfo* evt) __asm__("cRider_flagEventWipeout");
     void flagEventWipeoutRecover(bool isUserRecover) __asm__("cRider_flagEventWipeoutRecover");
     void flagEventReaction(eReactionType mode, float forceDelaySec) __asm__("cRider_flagEventReaction");
     void flagEventWorld(int kind, float amt) __asm__("cRider_flagEventWorld");
@@ -1106,9 +1108,7 @@ extern void* cRider_cScriptObject_vtbl[];
 extern void* cRider_vtbl[];
 
 extern "C" bool cRider_isChangeFakieGround(char* vrider);
-extern "C" int cRider_isChangeFakieAir(cRider* rider);
 extern "C" void cRider_checkObjectCollisions(cRider* self, t4Vector* norm);
-extern "C" void cRider_verifyRailslideModeDEBUG();
 extern "C" void InitTerminalVelocityTable();
 int riderLoaderCmp(const void* p0, const void* p1) __asm__("compareLoadListNames__FPv");
 

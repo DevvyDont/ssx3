@@ -56,6 +56,14 @@ struct cRiderAnim : cRiderAnimBase {
     // [R] cFERider_compileModel inlines it: the base constructor (out of line), cRiderAnim_vtbl, Rider and FERider 0.
     cRiderAnim() { Rider = 0; FERider = 0; }
 
+    // Turns every animation by angle about the vertical. (cRiderAnimBase's of this name, which retail has inline in the
+    // rider's code.)
+    void setHeadingOffset(float angle)
+    {
+        OrientationOffset.P = t4vect_Origin;
+        OrientationOffset.Q = AxisAngle(t4vect_ZAxis, -angle);
+    }
+
     // The cRiderAnimBase virtuals (cRiderAnim_vtbl slots 2-4; slot 1 is the implicit destructor, whose retail copy
     // cRiderAnim__cRiderAnim__FPv in ai/control/handplantcontrol is written as a C function).
     virtual void updateRule(cAnimSequencer* x, cAnimSequence* anim, float dt) __asm__("cRiderAnim_updateRule");

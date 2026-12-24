@@ -18881,6 +18881,7 @@ str_rel_rodata = 0x00497638;
 str_PreRace = 0x004A0E90;
 str_Race = 0x004A0E98;
 str_EndRace = 0x004A0EA0;
+kFakieChangeAngle = 0x004A0EA8;
 str_pct_d = 0x004A1070;
 str_cHUDFX = 0x004A1078;
 str_Player = 0x004A1108;

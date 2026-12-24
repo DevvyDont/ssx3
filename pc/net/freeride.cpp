@@ -1692,7 +1692,7 @@ extern "C" void PcHook_freeroam_finish(struct cRider* rider, int type, int* fini
  * @param rider         the rider
  * @param isResetInput  the button's press, cleared then
  */
-extern "C" void PcHook_freeroam_reset(struct cRider* rider, int* isResetInput)
+extern "C" void PcHook_freeroam_reset(struct cRider* rider, bool* isResetInput)
 {
     if (isResetInput && *isResetInput)
         PcCtmResetTest(rider, 1);       // (round K14's test log: SSX3_CTM_RESET_LOG)
