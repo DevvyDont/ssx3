@@ -354,7 +354,7 @@ INCLUDE_ASM("dirtysock/tagsunk", LobbyMan_onconnectionmsg);
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern "C" int* lobbyman_getGameConnMan();
+extern "C" cGameConnMan* lobbyman_getGameConnMan();
 extern "C" void cGameConnMan_shutdown(cGameConnMan* p, int arg);
 
 /**
@@ -374,8 +374,8 @@ void LobbyMan::onconnectionmsg(int* msg)
         online_Event* mp = event;
         EventList_insert(mEventList.mpHead, mp);
         mDisconnected = 1;
-        if (*lobbyman_getGameConnMan() != 0)
-            ((cGameConnMan*)lobbyman_getGameConnMan())->shutdown(2);
+        if (lobbyman_getGameConnMan()->mState != 0)
+            lobbyman_getGameConnMan()->shutdown(2);
     }
 }
 #endif
@@ -654,7 +654,7 @@ void LobbyMan::onplaymsg(LobbyApiMsgT* msg)
     if (*(int*)this != 0x18 && *(int*)this != 20)
     {
         *(int*)this = 25;
-        ((cGameConnMan*)lobbyman_getGameConnMan())->shutdown(0);
+        lobbyman_getGameConnMan()->shutdown(0);
         return;
     }
     *(int*)this = 25;
@@ -1163,8 +1163,8 @@ void LobbyMan::update()
         }
         int notJoined = *(int*)this != 25;
         if (notJoined) {
-            if (*lobbyman_getGameConnMan() != 0)
-                ((cGameConnMan*)lobbyman_getGameConnMan())->shutdown(0);
+            if (lobbyman_getGameConnMan()->mState != 0)
+                lobbyman_getGameConnMan()->shutdown(0);
             else if (cCommSystem_mCommSystem->isChannelOpen(0) != 0)
                 cCommSystem_mCommSystem->closeChannel(0);
         }
@@ -3039,8 +3039,8 @@ void LobbyMan::cancelQuickMatch()
     if (st == 0)
         return;
     if (st == 25) {
-        if (*lobbyman_getGameConnMan() != 0)
-            ((cGameConnMan*)lobbyman_getGameConnMan())->shutdown(2);
+        if (lobbyman_getGameConnMan()->mState != 0)
+            lobbyman_getGameConnMan()->shutdown(2);
     } else if (st != 1) {
         char buf[0x100];
         buf[0] = 0;
