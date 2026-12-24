@@ -107,6 +107,7 @@ extern cBERaceDB cBENewRaceInterface_newRace;
 // Evidence tags as above, plus [R] retail's getThis (allocation, bIsActive, vptr) and constructor
 // cBENewRaceInterface_cBENewRaceInterface (vptr), [U] how retail code uses the field, [O] On Tour's cBEInterface
 // (bCanSubmit, bDataChanged, bIsActive, then the vptr; On Tour's bools are 1 byte, retail's are words).
+struct tBELocationDB;
 struct cBENewRaceInterface : public cBEInterface {
     // cBEInterface (0x00-0x0F, be/beinterface.h):
     //   bIsActive: [R] getThis sets 0; [U] cBENewRaceInterface_setNewRaceActive (static: instance->bIsActive = arg);
@@ -175,6 +176,7 @@ struct cBENewRaceInterface : public cBEInterface {
     static int isDebugBAMLocation() __asm__("cBENewRaceInterface_isDebugBAMLocation");
     static void setDebugNonBAMLocation() __asm__("cBENewRaceInterface_setDebugNonBAMLocation");
     static void setNewRaceActive(bool isActive) __asm__("cBENewRaceInterface_setNewRaceActive");
+    tBELocationDB* getLocation() const __asm__("cBENewRaceInterface_getLocation");
     int getLocationID() const __asm__("cBENewRaceInterface_getLocationID");
     void* getEventName() const __asm__("cBENewRaceInterface_getEventName");
     void* getPathName() const __asm__("cBENewRaceInterface_getPathName");
