@@ -344,17 +344,17 @@ segments:
       - [0x1bc100, cpp, worldpainter/worldpainterman]
       - [0x1bd500, cpp, worldpainter/worldpainterquery]
       - [0x1c26a8, cpp, worldpainter/quadtree]
-      - [0x1c3200, cpp, worldpainter/quadtree_rest]
-
-      - [0x1c7f78, cpp, util/statemachine]
-
-      - [0x1c9348, cpp, seg/seg_1C9348]
-
+      - [0x1c3200, cpp, util/bxmemcard]
+      - [0x1c3338, cpp, util/bxps2memcard]
+      - [0x1c7d70, cpp, util/localefile]
+      - [0x1c7f78, cpp, util/consoleconfig]
+      - [0x1c86c0, cpp, util/huff]
       - [0x1cb258, cpp, util/menu]
-
-      - [0x1d2ce0, cpp, util/objectinterface]
-
-      - [0x1d3510, cpp, seg/seg_1D3510]
+      - [0x1d28b0, cpp, util/noise]
+      - [0x1d29b8, cpp, util/objectinterface]
+      - [0x1d30f8, cpp, util/ssxstatsman]
+      - [0x1d31d0, cpp, util/commdata]
+      - [0x1d3988, cpp, util/all_in_one_util]
 
       - [0x1d58f0, cpp, visualfx/angerfx]
 

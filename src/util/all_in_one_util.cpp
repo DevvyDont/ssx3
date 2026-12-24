@@ -1,7 +1,4 @@
 #include "common.h"
-#include "vtable.h"
-#include "util/objectinterface.h"
-#include "bx/math3d.h"
 #include "ui/uithing.h"
 #include "util/consoleconfig.h"
 #include "util/menu.h"
@@ -14,258 +11,11 @@
 #include "bx/memnew.h"
 #include "bx/memory.h"
 #include "fe/ovstate.h"
-#include "libc.h"
-//100%
-INCLUDE_ASM("seg/seg_1D3510", get_float);
-#ifdef SKIP_ASM
-extern "C" int get_float_2510(unsigned char **pp, float *out) __asm__("get_float");
-/**
- * Reads a little-endian 32-bit float from a byte stream and advances the cursor.
- *
- * @param pp   pointer to the read cursor, moved forward 4 bytes
- * @param out  receives the float
- * @return 4, the number of bytes read
- */
-extern "C" int get_float_2510(unsigned char **pp, float *out) {
-    unsigned char *bytes = *pp;
-    union { unsigned int u; float f; } x;
-    x.u = (bytes[3] << 24) | (bytes[2] << 16) | (bytes[1] << 8) | bytes[0];
-    *out = x.f;
-    *pp += 4;
-    return 4;
-}
-#endif
+
+INCLUDE_ASM("util/all_in_one_util", func_002D2988);
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", get_uint);
-#ifdef SKIP_ASM
-/**
- * Reads a little-endian 32-bit unsigned integer from a byte stream and advances the cursor.
- *
- * @param pp   pointer to the read cursor, moved forward 4 bytes
- * @param out  receives the value
- * @return 4, the number of bytes read
- */
-extern "C" int get_uint(unsigned char **pp, unsigned int *out) {
-    unsigned char *bytes = *pp;
-    *out = (bytes[3] << 24) | (bytes[2] << 16) | (bytes[1] << 8) | bytes[0];
-    *pp += 4;
-    return 4;
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_1D3510", get_t3Vector);
-#ifdef SKIP_ASM
-extern "C" int get_float_25A0(void*, void*) __asm__("get_float");
-/**
- * Reads a three-float vector from a comms data stream.
- *
- * @param src  the stream position
- * @param out  receives the vector
- * @return number of bytes read
- */
-extern "C" int get_t3Vector(void *src, t3Vector *out) {
-    t3Vector vec;
-    int total = 0;
-    int i;
-    float *component = &vec.x;
-    for (i = 0; i < 3; i++) {
-        total += get_float_25A0(src, component);
-        component++;
-    }
-    *out = vec;
-    return total;
-}
-#endif
-
-//100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("seg/seg_1D3510", get_t4Vector);
-#ifdef SKIP_ASM
-extern "C" int get_float(int, int);
-
-/**
- * Reads four floats from a byte stream into four consecutive floats (four get_float calls).
- *
- * @param src  the read cursor, advanced 16 bytes
- * @param out  receives the four floats
- * @return the bytes read (16)
- */
-extern "C" int get_t4Vector(int src, int out) {
-    int temp_2;
-    int outCursor;
-    int remaining;
-    int total;
-
-    outCursor = out;
-    remaining = 3;
-    total = 0;
-    do {
-        temp_2 = get_float(src, outCursor);
-        outCursor += 4;
-        remaining -= 1;
-        total += temp_2;
-    } while (remaining >= 0);
-    return total;
-}
-#endif
-
-//100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("seg/seg_1D3510", get_t4Matrix);
-#ifdef SKIP_ASM
-/**
- * Reads sixteen floats from a byte stream into sixteen consecutive floats (16 get_float calls).
- *
- * @param src  the read cursor, advanced 64 bytes
- * @param out  receives the floats
- * @return the bytes read (64)
- */
-extern "C" int get_t4Matrix(int src, int out) {
-    int temp_2;
-    int outCursor;
-    int remaining;
-    int total;
-
-    outCursor = out;
-    remaining = 0xF;
-    total = 0;
-    do {
-        temp_2 = get_float(src, outCursor);
-        outCursor += 4;
-        remaining -= 1;
-        total += temp_2;
-    } while (remaining >= 0);
-    return total;
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_1D3510", get_tQuaternion);
-#ifdef SKIP_ASM
-extern "C" int get_float_26F8(void*, void*) __asm__("get_float");
-/**
- * Reads four floats from a byte stream into a 16-byte aligned vector, the first one read going to the last component.
- *
- * The floats are read in the order w, x, y, z (four get_float calls) and stored as x, y, z, w.
- *
- * @param src  the read cursor, advanced 16 bytes
- * @param out  receives the vector
- * @return the bytes read (16)
- */
-extern "C" int get_tQuaternion(void *src, tQuaternion *out) {
-    float readW, readX, readY, readZ;
-    tQuaternion result;
-    int total;
-    total = get_float_26F8(src, &readW);
-    total += get_float_26F8(src, &readX);
-    total += get_float_26F8(src, &readY);
-    total += get_float_26F8(src, &readZ);
-    result.w = readW;
-    result.x = readX;
-    result.y = readY;
-    result.z = readZ;
-    *out = result;
-    return total;
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_1D3510", get_char);
-#ifdef SKIP_ASM
-/**
- * Reads one byte from a byte stream and advances the cursor.
- *
- * get_string and get_data read with it.
- *
- * @param cursor  the read cursor, advanced 1 byte
- * @param out  receives the byte
- * @return 1, the bytes read
- */
-extern "C" int get_char(unsigned char **cursor, unsigned char *out) {
-    *out = **cursor;
-    *cursor += 1;
-    return 1;
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_1D3510", get_string);
-#ifdef SKIP_ASM
-extern char get_string_buffer[];
-/**
- * Reads a null-terminated string from a byte stream into a newly allocated copy.
- *
- * Copies bytes into the static buffer get_string_buffer until a 0 or 1000 bytes (a string cut at 1000 is terminated at
- * byte 999), allocates that many bytes named "Comm String" (type 0x100) and copies the text there.
- *
- * @param src  pointer to the read cursor, advanced past the bytes read
- * @param out  receives the new string
- * @return the number of bytes read, including the terminator
- */
-extern "C" int get_string(unsigned char **src, char **out) {
-    int n = 0;
-    char curChar = 1;
-    do {
-        n += get_char(src, (unsigned char*)&curChar);
-        get_string_buffer[n - 1] = curChar;
-    } while (curChar != 0 && n < 1000);
-    if (n == 1000) get_string_buffer[999] = 0;
-    char *copy = (char*)operator_new(n, "Comm String", 0x100, 0);
-    *out = copy;
-    strcpy(copy, get_string_buffer);
-    return n;
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_1D3510", get_data);
-#ifdef SKIP_ASM
-extern "C" int get_uint_2868(unsigned char **, void *) __asm__("get_uint");
-/**
- * Reads a length-prefixed byte block from a comms data stream into a new "Comm Data Block".
- *
- * @param src  the stream position, advanced past the block
- * @param out  receives the new block (count and "Comm Data" bytes)
- * @return number of bytes read
- */
-extern "C" int get_data(unsigned char **src, tCommDataBlock **out) {
-    unsigned int i = 0;
-    tCommDataBlock *newData = (tCommDataBlock*)cMemMan_alloc(8, "Comm Data Block", 0x100, 0);
-    newData->Size = 0;
-    newData->Data = 0;
-    *out = newData;
-    int total = get_uint_2868(src, newData);
-    tCommDataBlock *reloaded = *out;
-    reloaded->Data = (char*)operator_new(reloaded->Size, "Comm Data", 0x100, 0);
-    tCommDataBlock *current = *out;
-    for (i = 0; i < current->Size; i++) {
-        total += get_char(src, (unsigned char*)&current->Data[i]);
-        current = *out;
-    }
-    return total;
-}
-#endif
-
-//100%
-INCLUDE_ASM("seg/seg_1D3510", func_002D2948);
-#ifdef SKIP_ASM
-/**
- * Returns its first argument.
- *
- * It is variadic: the prologue stores the other argument registers (integer and float) to the stack and nothing reads
- * them. Nothing in the build references it; func_002D4080 is the same code.
- *
- * @return @p self
- */
-extern "C" int func_002D2948(int self, ...) {
-    return self;
-}
-#endif
-
-INCLUDE_ASM("seg/seg_1D3510", func_002D2988);
-
-//100%
-INCLUDE_ASM("seg/seg_1D3510", cMemCard__cMemCard);
+INCLUDE_ASM("util/all_in_one_util", cMemCard__cMemCard);
 #ifdef SKIP_ASM
 /**
  * Destroys a memory-card object of the base class: stores the base vtable cMemCard_vtbl back and frees the object when
@@ -281,7 +31,7 @@ extern "C" void cMemCard__cMemCard(cMemCard* self, int flags) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cMemCard_IsDeviceChanged);
+INCLUDE_ASM("util/all_in_one_util", cMemCard_IsDeviceChanged);
 #ifdef SKIP_ASM
 /**
  * Tells whether a port's card changed: the base class always says true (the port is unused).
@@ -316,7 +66,7 @@ void cMemCard::SetAllDevicesChanged()
 }
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cMemCard_FileExistsError);
+INCLUDE_ASM("util/all_in_one_util", cMemCard_FileExistsError);
 #ifdef SKIP_ASM
 /**
  * Tells whether the last card operation failed because the file exists: the base class always says false.
@@ -333,7 +83,7 @@ bool cMemCard::FileExistsError()
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cPS2MemCard_GetDevice);
+INCLUDE_ASM("util/all_in_one_util", cPS2MemCard_GetDevice);
 #ifdef SKIP_ASM
 /**
  * Returns the memory-card port the card object works on.
@@ -349,7 +99,7 @@ int cPS2MemCard::GetDevice()
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cPS2MemCard_IsInvalid1);
+INCLUDE_ASM("util/all_in_one_util", cPS2MemCard_IsInvalid1);
 #ifdef SKIP_ASM
 /**
  * Tells whether the card in the current port (mDevice) is not a PS2 memory card: calls the card's virtual slot 48 (word
@@ -366,7 +116,7 @@ bool cPS2MemCard::IsInvalid1()
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cPS2MemCard_IsAvailable1);
+INCLUDE_ASM("util/all_in_one_util", cPS2MemCard_IsAvailable1);
 #ifdef SKIP_ASM
 /**
  * Tells whether the card in the current port (mDevice) is usable: calls the card's virtual slot 52 (word 105,
@@ -383,7 +133,7 @@ bool cPS2MemCard::IsAvailable1()
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cPS2MemCard_IsActionable);
+INCLUDE_ASM("util/all_in_one_util", cPS2MemCard_IsActionable);
 #ifdef SKIP_ASM
 /**
  * Tells whether the card in a port is ready for use.
@@ -403,7 +153,7 @@ bool cPS2MemCard::IsActionable(int x)
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cPS2MemCard_IsFormatted1);
+INCLUDE_ASM("util/all_in_one_util", cPS2MemCard_IsFormatted1);
 #ifdef SKIP_ASM
 /**
  * Tells whether the card in the current port (mDevice) is formatted: calls the card's virtual slot 56 (word 113,
@@ -420,7 +170,7 @@ bool cPS2MemCard::IsFormatted()
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", func_002D3920);
+INCLUDE_ASM("util/all_in_one_util", func_002D3920);
 #ifdef SKIP_ASM
 /**
  * Tells whether the current port holds the wrong kind of device: never on PS2 (word 119, slot 59 of cPS2MemCard_vtbl,
@@ -435,7 +185,7 @@ bool cPS2MemCard::IsWrongDevice()
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", func_002D3928);
+INCLUDE_ASM("util/all_in_one_util", func_002D3928);
 #ifdef SKIP_ASM
 /**
  * Tells whether a port holds the wrong kind of device: never on PS2 (word 121, slot 60 of cPS2MemCard_vtbl,
@@ -450,7 +200,7 @@ bool cPS2MemCard::IsWrongDevice1(int)
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cPS2MemCard_CardChanged1);
+INCLUDE_ASM("util/all_in_one_util", cPS2MemCard_CardChanged1);
 #ifdef SKIP_ASM
 /**
  * Tells whether the card in the current port has changed: calls CardChanged(mDevice) (cPS2MemCard_CardChanged, a direct
@@ -467,7 +217,7 @@ bool cPS2MemCard::CardChanged()
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cPS2MemCard_GetStatus1);
+INCLUDE_ASM("util/all_in_one_util", cPS2MemCard_GetStatus1);
 #ifdef SKIP_ASM
 /**
  * Writes the status line of the card in the current port: calls GetStatus(mDevice, @p outText)
@@ -484,7 +234,7 @@ void cPS2MemCard::GetStatus(unsigned short* outText)
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cPS2MemCard_GetMaxFiles);
+INCLUDE_ASM("util/all_in_one_util", cPS2MemCard_GetMaxFiles);
 #ifdef SKIP_ASM
 /**
  * Returns the number of save-file slots, mMaxFiles (6 after a reset).
@@ -500,7 +250,7 @@ int cPS2MemCard::GetMaxFiles()
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cPS2MemCard_GetMaxDevices);
+INCLUDE_ASM("util/all_in_one_util", cPS2MemCard_GetMaxDevices);
 #ifdef SKIP_ASM
 /**
  * Returns 2, the number of memory-card ports.
@@ -516,7 +266,7 @@ int cPS2MemCard::GetMaxDevices()
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cPS2MemCard_GetDeviceNameRaw);
+INCLUDE_ASM("util/all_in_one_util", cPS2MemCard_GetDeviceNameRaw);
 #ifdef SKIP_ASM
 /**
  * Passes its three arguments on to the card's GetDeviceName (slot 70, word 141, cPS2MemCard_GetDeviceName).
@@ -536,7 +286,7 @@ void cPS2MemCard::GetDeviceNameRaw(int device, unsigned short* dst, int dstLen)
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", func_002D39A8);
+INCLUDE_ASM("util/all_in_one_util", func_002D39A8);
 #ifdef SKIP_ASM
 /**
  * Tells whether the card has custom device names: no on PS2 (word 145, slot 72 of cPS2MemCard_vtbl,
@@ -551,7 +301,7 @@ bool cPS2MemCard::HasCustomDeviceName()
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cPS2MemCard_IsFileInfoValid);
+INCLUDE_ASM("util/all_in_one_util", cPS2MemCard_IsFileInfoValid);
 #ifdef SKIP_ASM
 /**
  * Returns mFileInfoValid, the outcome flag of the last card operation (cPS2MemCard_Update sets it to 0 or 1).
@@ -567,7 +317,7 @@ bool cPS2MemCard::IsFileInfoValid()
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cPS2MemCard_GetLastError1);
+INCLUDE_ASM("util/all_in_one_util", cPS2MemCard_GetLastError1);
 #ifdef SKIP_ASM
 /**
  * Returns the last libmc result of the current port: calls GetLastError(mDevice) (cPS2MemCard_GetLastError, a direct
@@ -582,7 +332,7 @@ int cPS2MemCard::GetLastError1()
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cPS2MemCard_GetState);
+INCLUDE_ASM("util/all_in_one_util", cPS2MemCard_GetState);
 #ifdef SKIP_ASM
 /**
  * Returns the memory card's state word mState (+4).
@@ -604,7 +354,7 @@ extern "C" void cPS2MemCard_UnMount(void) {
 }
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cPS2MemCard_GetNumDirTable);
+INCLUDE_ASM("util/all_in_one_util", cPS2MemCard_GetNumDirTable);
 #ifdef SKIP_ASM
 /**
  * Returns the number of directory entries read from the card, mNumDirTable (+0x54).
@@ -620,7 +370,7 @@ int cPS2MemCard::GetNumDirTable() const
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cPS2MemCard_GetResult);
+INCLUDE_ASM("util/all_in_one_util", cPS2MemCard_GetResult);
 #ifdef SKIP_ASM
 /**
  * Returns cPS2MemCard::mcResult, the static word where the memory-card code keeps the last libmc result.
@@ -643,7 +393,7 @@ extern "C" void cMenuItem_zeroValue(void) {
 }
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cMenuItem_setID);
+INCLUDE_ASM("util/all_in_one_util", cMenuItem_setID);
 #ifdef SKIP_ASM
 /**
  * Sets a menu item's ID (+8).
@@ -657,7 +407,7 @@ void cMenuItem::setID(int itemId)
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cMenuItem_getID);
+INCLUDE_ASM("util/all_in_one_util", cMenuItem_getID);
 #ifdef SKIP_ASM
 /**
  * Returns a menu item's ID (+8).
@@ -671,7 +421,7 @@ int cMenuItem::getID()
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cMenuItem_setArg);
+INCLUDE_ASM("util/all_in_one_util", cMenuItem_setArg);
 #ifdef SKIP_ASM
 /**
  * Sets a menu item's Arg word (+0xC).
@@ -685,7 +435,7 @@ void cMenuItem::setArg(void* itemArg)
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cMenuItem_getArg);
+INCLUDE_ASM("util/all_in_one_util", cMenuItem_getArg);
 #ifdef SKIP_ASM
 /**
  * Returns a menu item's Arg word (+0xC).
@@ -699,7 +449,7 @@ void* cMenuItem::getArg()
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cMenuItem_getMenu);
+INCLUDE_ASM("util/all_in_one_util", cMenuItem_getMenu);
 #ifdef SKIP_ASM
 /**
  * Returns the menu a menu item belongs to (Menu, +0; cMenu_addItem fills it).
@@ -713,7 +463,7 @@ cMenu* cMenuItem::getMenu()
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cMenu_getItem);
+INCLUDE_ASM("util/all_in_one_util", cMenu_getItem);
 #ifdef SKIP_ASM
 /**
  * Returns one of a menu's items: Items[@p itemIndex] (+0xC + 4 * index). The index is not checked.
@@ -728,7 +478,7 @@ cMenuItem* cMenu::getItem(int itemIndex)
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cMenu_getNumItems);
+INCLUDE_ASM("util/all_in_one_util", cMenu_getNumItems);
 #ifdef SKIP_ASM
 /**
  * Returns the number of items in a menu (NumItems, +0).
@@ -742,7 +492,7 @@ int cMenu::getNumItems()
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cMenu_getMenuSys);
+INCLUDE_ASM("util/all_in_one_util", cMenu_getMenuSys);
 #ifdef SKIP_ASM
 /**
  * Returns the menu system that shows a menu (MenuSys, +0x124; cMenu_onGainFocus sets it).
@@ -756,7 +506,7 @@ cMenuSys* cMenu::getMenuSys()
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cMenu_getFont);
+INCLUDE_ASM("util/all_in_one_util", cMenu_getFont);
 #ifdef SKIP_ASM
 /**
  * Returns the font of a menu's menu system: the word at +0x58 of MenuSys (+0x124).
@@ -770,7 +520,7 @@ cFont* cMenu::getFont()
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cMenuItem_getFont);
+INCLUDE_ASM("util/all_in_one_util", cMenuItem_getFont);
 #ifdef SKIP_ASM
 /**
  * Returns the font of the menu system that shows a menu item: the word at +0x58 of the MenuSys (+0x124) of the item's
@@ -785,7 +535,7 @@ cFont* cMenuItem::getFont()
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cBoolMenuItem__cBoolMenuItem);
+INCLUDE_ASM("util/all_in_one_util", cBoolMenuItem__cBoolMenuItem);
 #ifdef SKIP_ASM
 extern "C" void cMenuItem__cMenuItem(int, int) __asm__("_$_9cMenuItem");
 
@@ -803,7 +553,7 @@ extern "C" void cBoolMenuItem__cBoolMenuItem(int menuItem, int flags) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cBoolMenuItem_setValue);
+INCLUDE_ASM("util/all_in_one_util", cBoolMenuItem_setValue);
 #ifdef SKIP_ASM
 /**
  * Sets the flag an on/off menu item toggles (the flag pointer, +0x20).
@@ -817,7 +567,7 @@ void cBoolMenuItem::setValue(int* value)
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cBoolMenuItem_setCaption);
+INCLUDE_ASM("util/all_in_one_util", cBoolMenuItem_setCaption);
 #ifdef SKIP_ASM
 /**
  * Sets an on/off menu item's caption (+0x14).
@@ -831,7 +581,7 @@ void cBoolMenuItem::setCaption(const char* value)
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cEnumMenuItem__cEnumMenuItem);
+INCLUDE_ASM("util/all_in_one_util", cEnumMenuItem__cEnumMenuItem);
 #ifdef SKIP_ASM
 /**
  * Destroys a list-choice menu item: passes the object and the destructor flags on to cMenuItem__cMenuItem.
@@ -847,7 +597,7 @@ extern "C" void cEnumMenuItem__cEnumMenuItem(int menuItem, int flags) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cEnumMenuItem_setEnumTags);
+INCLUDE_ASM("util/all_in_one_util", cEnumMenuItem_setEnumTags);
 #ifdef SKIP_ASM
 /**
  * Sets the entries a list-choice menu item offers: the entry count (+0x18) and the table of {name, value} entries
@@ -864,7 +614,7 @@ void cEnumMenuItem::setEnumTags(int numTags, const tCFMEnumTag* tagTable)
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cEnumMenuItem_setEnum);
+INCLUDE_ASM("util/all_in_one_util", cEnumMenuItem_setEnum);
 #ifdef SKIP_ASM
 /**
  * Sets the int a list-choice menu item sets (the value pointer, +0x20).
@@ -878,7 +628,7 @@ void cEnumMenuItem::setEnum(int* value)
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cEnumMenuItem_setCaption);
+INCLUDE_ASM("util/all_in_one_util", cEnumMenuItem_setCaption);
 #ifdef SKIP_ASM
 /**
  * Sets a list-choice menu item's caption (+0x14).
@@ -892,7 +642,7 @@ void cEnumMenuItem::setCaption(const char* value)
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cEnumMenuItem_getCaption);
+INCLUDE_ASM("util/all_in_one_util", cEnumMenuItem_getCaption);
 #ifdef SKIP_ASM
 /**
  * Returns a list-choice menu item's caption (+0x14).
@@ -906,7 +656,7 @@ const char* cEnumMenuItem::getCaption() const
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cSubMenuItem__cSubMenuItem);
+INCLUDE_ASM("util/all_in_one_util", cSubMenuItem__cSubMenuItem);
 #ifdef SKIP_ASM
 /**
  * Destroys a sub-menu item (a menu entry that opens another menu) through the base cMenuItem destructor.
@@ -922,7 +672,7 @@ extern "C" void cSubMenuItem__cSubMenuItem(int menuItem, int flags) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cSubMenuItem_setMenu);
+INCLUDE_ASM("util/all_in_one_util", cSubMenuItem_setMenu);
 #ifdef SKIP_ASM
 /**
  * Sets the sub-menu a sub-menu item opens (+0x18).
@@ -936,7 +686,7 @@ void cSubMenuItem::setMenu(cMenu* value)
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cSubMenuItem_getSubMenu);
+INCLUDE_ASM("util/all_in_one_util", cSubMenuItem_getSubMenu);
 #ifdef SKIP_ASM
 /**
  * Returns the sub-menu a sub-menu item opens (+0x18).
@@ -950,7 +700,7 @@ cMenu* cSubMenuItem::getSubMenu()
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cPopMenuItem__cPopMenuItem);
+INCLUDE_ASM("util/all_in_one_util", cPopMenuItem__cPopMenuItem);
 #ifdef SKIP_ASM
 /**
  * Destroys a "back" menu item: passes the object and the destructor flags on to cMenuItem__cMenuItem.
@@ -966,7 +716,7 @@ extern "C" void cPopMenuItem__cPopMenuItem(int menuItem, int flags) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cPopMenuItem_setCaption);
+INCLUDE_ASM("util/all_in_one_util", cPopMenuItem_setCaption);
 #ifdef SKIP_ASM
 /**
  * Sets a "back" menu item's caption (+0x14).
@@ -980,7 +730,7 @@ void cPopMenuItem::setCaption(const char* value)
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cCommandMenuItem__cCommandMenuItem);
+INCLUDE_ASM("util/all_in_one_util", cCommandMenuItem__cCommandMenuItem);
 #ifdef SKIP_ASM
 /**
  * Destroys a command menu item: passes the object and the destructor flags on to cMenuItem__cMenuItem.
@@ -996,7 +746,7 @@ extern "C" void cCommandMenuItem__cCommandMenuItem(int menuItem, int flags) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cCommandMenuItem_setStateText);
+INCLUDE_ASM("util/all_in_one_util", cCommandMenuItem_setStateText);
 #ifdef SKIP_ASM
 /**
  * Sets a command menu item's state text (+0x18), shown next to its caption.
@@ -1010,7 +760,7 @@ void cCommandMenuItem::setStateText(const char* value)
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cCommandMenuItem_setCaption);
+INCLUDE_ASM("util/all_in_one_util", cCommandMenuItem_setCaption);
 #ifdef SKIP_ASM
 /**
  * Sets a command menu item's caption (+0x14).
@@ -1024,7 +774,7 @@ void cCommandMenuItem::setCaption(const char* value)
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cCommandMenuItem_getCaption);
+INCLUDE_ASM("util/all_in_one_util", cCommandMenuItem_getCaption);
 #ifdef SKIP_ASM
 /**
  * Returns a command menu item's caption (+0x14).
@@ -1038,7 +788,7 @@ const char* cCommandMenuItem::getCaption() const
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cCommandMenuItem_setData);
+INCLUDE_ASM("util/all_in_one_util", cCommandMenuItem_setData);
 #ifdef SKIP_ASM
 /**
  * Sets a command menu item's data word (+0x20).
@@ -1052,7 +802,7 @@ void cCommandMenuItem::setData(void* value)
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cCommandMenuItem_getData);
+INCLUDE_ASM("util/all_in_one_util", cCommandMenuItem_getData);
 #ifdef SKIP_ASM
 /**
  * Returns a command menu item's data word (+0x20).
@@ -1066,7 +816,7 @@ void* cCommandMenuItem::getData()
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cCallbackMenuItem__cCallbackMenuItem);
+INCLUDE_ASM("util/all_in_one_util", cCallbackMenuItem__cCallbackMenuItem);
 #ifdef SKIP_ASM
 /**
  * Destroys a callback menu item: passes the object and the destructor flags on to cMenuItem__cMenuItem.
@@ -1082,7 +832,7 @@ extern "C" void cCallbackMenuItem__cCallbackMenuItem(int menuItem, int flags) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cCallbackMenuItem_setCaption);
+INCLUDE_ASM("util/all_in_one_util", cCallbackMenuItem_setCaption);
 #ifdef SKIP_ASM
 /**
  * Sets a callback menu item's caption (+0x14).
@@ -1096,7 +846,7 @@ void cCallbackMenuItem::setCaption(const char* value)
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cCallbackMenuItem_getCaption);
+INCLUDE_ASM("util/all_in_one_util", cCallbackMenuItem_getCaption);
 #ifdef SKIP_ASM
 /**
  * Returns a callback menu item's caption (+0x14).
@@ -1110,7 +860,7 @@ const char* cCallbackMenuItem::getCaption() const
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cNullMenuItem__cNullMenuItem);
+INCLUDE_ASM("util/all_in_one_util", cNullMenuItem__cNullMenuItem);
 #ifdef SKIP_ASM
 /**
  * Destroys a null (empty) debug menu item: only the cMenuItem destructor, called with the same object and flags.
@@ -1124,7 +874,7 @@ extern "C" void cNullMenuItem__cNullMenuItem(int menuItem, int flags) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cNullMenuItem_setCaption);
+INCLUDE_ASM("util/all_in_one_util", cNullMenuItem_setCaption);
 #ifdef SKIP_ASM
 /**
  * Sets a text-only menu item's text (+0x14).
@@ -1138,7 +888,7 @@ void cNullMenuItem::setCaption(const char* value)
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cNullMenuItem_setStateText);
+INCLUDE_ASM("util/all_in_one_util", cNullMenuItem_setStateText);
 #ifdef SKIP_ASM
 /**
  * Stores a text pointer at +0x18 of a text-only menu item (cNullMenuItem_cNullMenuItem does not set this word).
@@ -1152,7 +902,7 @@ void cNullMenuItem::setStateText(const char* value)
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cSpaceMenuItem__cSpaceMenuItem);
+INCLUDE_ASM("util/all_in_one_util", cSpaceMenuItem__cSpaceMenuItem);
 #ifdef SKIP_ASM
 /**
  * Destroys a spacer debug menu item: only the cMenuItem destructor, called with the same object and flags.
@@ -1166,7 +916,7 @@ extern "C" void cSpaceMenuItem__cSpaceMenuItem(int menuItem, int flags) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cCharMenuItem__cCharMenuItem);
+INCLUDE_ASM("util/all_in_one_util", cCharMenuItem__cCharMenuItem);
 #ifdef SKIP_ASM
 /**
  * Destroys a signed-byte menu item: passes the object and the destructor flags on to cMenuItem__cMenuItem.
@@ -1182,7 +932,7 @@ extern "C" void cCharMenuItem__cCharMenuItem(int menuItem, int flags) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cCharMenuItem_setValue);
+INCLUDE_ASM("util/all_in_one_util", cCharMenuItem_setValue);
 #ifdef SKIP_ASM
 /**
  * Sets the signed byte a signed-byte menu item edits (the value pointer, +0x18).
@@ -1196,7 +946,7 @@ void cCharMenuItem::setValue(signed char* value)
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cCharMenuItem_setCaption);
+INCLUDE_ASM("util/all_in_one_util", cCharMenuItem_setCaption);
 #ifdef SKIP_ASM
 /**
  * Sets a signed-byte menu item's caption (+0x14).
@@ -1210,7 +960,7 @@ void cCharMenuItem::setCaption(const char* value)
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cIntMenuItem__cIntMenuItem);
+INCLUDE_ASM("util/all_in_one_util", cIntMenuItem__cIntMenuItem);
 #ifdef SKIP_ASM
 /**
  * Destroys an integer menu item through the base cMenuItem destructor.
@@ -1226,7 +976,7 @@ extern "C" void cIntMenuItem__cIntMenuItem(int menuItem, int flags) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cIntMenuItem_setValue);
+INCLUDE_ASM("util/all_in_one_util", cIntMenuItem_setValue);
 #ifdef SKIP_ASM
 /**
  * Sets the int an int menu item edits (the variable's address, +0x18).
@@ -1240,7 +990,7 @@ void cIntMenuItem::setValue(int* value)
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cIntMenuItem_setCaption);
+INCLUDE_ASM("util/all_in_one_util", cIntMenuItem_setCaption);
 #ifdef SKIP_ASM
 /**
  * Sets an int menu item's caption (+0x14).
@@ -1254,7 +1004,7 @@ void cIntMenuItem::setCaption(const char* value)
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cFloatMenuItem__cFloatMenuItem);
+INCLUDE_ASM("util/all_in_one_util", cFloatMenuItem__cFloatMenuItem);
 #ifdef SKIP_ASM
 /**
  * Destroys a float menu item through the base cMenuItem destructor.
@@ -1270,7 +1020,7 @@ extern "C" void cFloatMenuItem__cFloatMenuItem(int menuItem, int flags) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cFloatMenuItem_setValue);
+INCLUDE_ASM("util/all_in_one_util", cFloatMenuItem_setValue);
 #ifdef SKIP_ASM
 /**
  * Sets the float a float menu item edits (the variable's address, +0x18).
@@ -1284,7 +1034,7 @@ void cFloatMenuItem::setValue(float* value)
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cFloatMenuItem_setMinMax);
+INCLUDE_ASM("util/all_in_one_util", cFloatMenuItem_setMinMax);
 #ifdef SKIP_ASM
 /**
  * Sets a float menu item's range: minimum (+0x1C) and maximum (+0x20).
@@ -1300,7 +1050,7 @@ void cFloatMenuItem::setMinMax(float fparg0, float fparg1)
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cFloatMenuItem_setCaption);
+INCLUDE_ASM("util/all_in_one_util", cFloatMenuItem_setCaption);
 #ifdef SKIP_ASM
 /**
  * Sets a float menu item's caption (+0x14).
@@ -1314,7 +1064,7 @@ void cFloatMenuItem::setCaption(const char* value)
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cFloatMenuItem_setValueScale);
+INCLUDE_ASM("util/all_in_one_util", cFloatMenuItem_setValueScale);
 #ifdef SKIP_ASM
 /**
  * Sets how a float menu item shows its value: the display scale (+0x24) and offset (+0x28); the item shows scale *
@@ -1331,7 +1081,7 @@ void cFloatMenuItem::setValueScale(float fparg0, float fparg1)
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cFloatMenuItem_setValue1);
+INCLUDE_ASM("util/all_in_one_util", cFloatMenuItem_setValue1);
 #ifdef SKIP_ASM
 /**
  * Writes a new value into the float a float menu item edits (through the value pointer, +0x18).
@@ -1347,7 +1097,7 @@ void cFloatMenuItem::setValue1(float fparg0)
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cFloatMenuItem_getValue);
+INCLUDE_ASM("util/all_in_one_util", cFloatMenuItem_getValue);
 #ifdef SKIP_ASM
 /**
  * Returns a float menu item's value as displayed: scale (+0x24) * the edited float (through +0x18) + offset (+0x28).
@@ -1361,7 +1111,7 @@ float cFloatMenuItem::getValue()
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cAngleMenuItem__cAngleMenuItem);
+INCLUDE_ASM("util/all_in_one_util", cAngleMenuItem__cAngleMenuItem);
 #ifdef SKIP_ASM
 /**
  * Destroys an angle menu item through the base cMenuItem destructor.
@@ -1377,7 +1127,7 @@ extern "C" void cAngleMenuItem__cAngleMenuItem(int menuItem, int flags) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cAngleMenuItem_setValue);
+INCLUDE_ASM("util/all_in_one_util", cAngleMenuItem_setValue);
 #ifdef SKIP_ASM
 /**
  * Sets the float an angle menu item edits (the value pointer, +0x18).
@@ -1391,7 +1141,7 @@ void cAngleMenuItem::setValue(float* value)
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cAngleMenuItem_setMinMax);
+INCLUDE_ASM("util/all_in_one_util", cAngleMenuItem_setMinMax);
 #ifdef SKIP_ASM
 /**
  * Sets an angle menu item's range: minimum (+0x1C) and maximum (+0x20).
@@ -1407,7 +1157,7 @@ void cAngleMenuItem::setMinMax(float fparg0, float fparg1)
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cAngleMenuItem_setCaption);
+INCLUDE_ASM("util/all_in_one_util", cAngleMenuItem_setCaption);
 #ifdef SKIP_ASM
 /**
  * Sets an angle menu item's caption (+0x14).
@@ -1421,7 +1171,7 @@ void cAngleMenuItem::setCaption(const char* value)
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cTextMenuItem__cTextMenuItem);
+INCLUDE_ASM("util/all_in_one_util", cTextMenuItem__cTextMenuItem);
 #ifdef SKIP_ASM
 /**
  * Destroys a text-entry menu item: passes the object and the destructor flags on to cMenuItem__cMenuItem.
@@ -1437,7 +1187,7 @@ extern "C" void cTextMenuItem__cTextMenuItem(int menuItem, int flags) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cTextMenuItem_gettext);
+INCLUDE_ASM("util/all_in_one_util", cTextMenuItem_gettext);
 #ifdef SKIP_ASM
 /**
  * Returns a text-entry menu item's text: the address of its 16-byte buffer (+0x18).
@@ -1451,7 +1201,7 @@ extern "C" int cTextMenuItem_gettext(int menuItem) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cTextMenuItem_settext);
+INCLUDE_ASM("util/all_in_one_util", cTextMenuItem_settext);
 #ifdef SKIP_ASM
 extern "C" int strncat_3D48(char*, int, int) __asm__("strncat");
 /**
@@ -1470,7 +1220,7 @@ int cTextMenuItem::settext(int text)
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cColorMenuItem__cColorMenuItem);
+INCLUDE_ASM("util/all_in_one_util", cColorMenuItem__cColorMenuItem);
 #ifdef SKIP_ASM
 /**
  * Destroys a colour-channel menu item through the base cMenuItem destructor, called with the same object and flags.
@@ -1484,7 +1234,7 @@ extern "C" void cColorMenuItem__cColorMenuItem(int menuItem, int flags) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cExpandMenuItemMenu__cExpandMenuItemMenu);
+INCLUDE_ASM("util/all_in_one_util", cExpandMenuItemMenu__cExpandMenuItemMenu);
 #ifdef SKIP_ASM
 extern "C" void cMenu__cMenu(int, int) __asm__("_$_5cMenu");
 
@@ -1500,7 +1250,7 @@ extern "C" void cExpandMenuItemMenu__cExpandMenuItemMenu(int menu, int flags) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cExpandMenuItem__cExpandMenuItem);
+INCLUDE_ASM("util/all_in_one_util", cExpandMenuItem__cExpandMenuItem);
 #ifdef SKIP_ASM
 extern void cMenuItem__cMenuItem_3DB0(int, int) __asm__("_$_9cMenuItem");
 
@@ -1519,7 +1269,7 @@ extern "C" void cExpandMenuItem__cExpandMenuItem(int menuItem, int flags) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cRGBTitleMenuItem__cRGBTitleMenuItem);
+INCLUDE_ASM("util/all_in_one_util", cRGBTitleMenuItem__cRGBTitleMenuItem);
 #ifdef SKIP_ASM
 /**
  * Destroys a coloured-title debug menu item: only the cMenuItem destructor, called with the same object and flags.
@@ -1533,7 +1283,7 @@ extern "C" void cRGBTitleMenuItem__cRGBTitleMenuItem(int menuItem, int flags) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cRGBTitleMenuItem_setCaption);
+INCLUDE_ASM("util/all_in_one_util", cRGBTitleMenuItem_setCaption);
 #ifdef SKIP_ASM
 /**
  * Sets the title text of a colour editor's title row (+0x18).
@@ -1547,7 +1297,7 @@ void cRGBTitleMenuItem::setCaption(const char* value)
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cARGBMenuItem__cARGBMenuItem);
+INCLUDE_ASM("util/all_in_one_util", cARGBMenuItem__cARGBMenuItem);
 #ifdef SKIP_ASM
 extern void cMenuItem__cMenuItem_3E20(int, int) __asm__("_$_9cMenuItem");
 
@@ -1570,7 +1320,7 @@ extern "C" void cARGBMenuItem__cARGBMenuItem(int menuItem, int flags) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cARGBMenuItem_setCaption);
+INCLUDE_ASM("util/all_in_one_util", cARGBMenuItem_setCaption);
 #ifdef SKIP_ASM
 /**
  * Sets a colour editor menu item's caption: the title text (+0x18) of its embedded title row (+0x640), i.e. +0x658.
@@ -1584,7 +1334,7 @@ void cARGBMenuItem::setCaption(const char* value)
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cVectorTitleMenuItem__cVectorTitleMenuItem);
+INCLUDE_ASM("util/all_in_one_util", cVectorTitleMenuItem__cVectorTitleMenuItem);
 #ifdef SKIP_ASM
 /**
  * Destroys a vector title menu item: passes the object and the destructor flags on to cMenuItem__cMenuItem.
@@ -1600,7 +1350,7 @@ extern "C" void cVectorTitleMenuItem__cVectorTitleMenuItem(int menuItem, int fla
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cVectorTitleMenuItem_setCaption);
+INCLUDE_ASM("util/all_in_one_util", cVectorTitleMenuItem_setCaption);
 #ifdef SKIP_ASM
 /**
  * Sets a vector title menu item's caption (+0x18).
@@ -1614,7 +1364,7 @@ void cVectorTitleMenuItem::setCaption(const char* value)
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cVectorMenuItem__cVectorMenuItem);
+INCLUDE_ASM("util/all_in_one_util", cVectorMenuItem__cVectorMenuItem);
 #ifdef SKIP_ASM
 extern void cMenuItem__cMenuItem_3ED0(int, int) __asm__("_$_9cMenuItem");
 
@@ -1635,7 +1385,7 @@ extern "C" void cVectorMenuItem__cVectorMenuItem(int menuItem, int flags) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cVectorMenuItem_setCaption);
+INCLUDE_ASM("util/all_in_one_util", cVectorMenuItem_setCaption);
 #ifdef SKIP_ASM
 /**
  * Sets a vector editor menu item's caption: the caption (+0x18) of its embedded title row (+0x654), i.e. +0x66C.
@@ -1649,7 +1399,7 @@ void cVectorMenuItem::setCaption(const char* value)
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cGraphMenuItem__cGraphMenuItem);
+INCLUDE_ASM("util/all_in_one_util", cGraphMenuItem__cGraphMenuItem);
 #ifdef SKIP_ASM
 /**
  * Destroys a graph menu item: passes the object and the destructor flags on to cMenuItem__cMenuItem.
@@ -1665,7 +1415,7 @@ extern "C" void cGraphMenuItem__cGraphMenuItem(int menuItem, int flags) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cGraphMenuItem_setCaption);
+INCLUDE_ASM("util/all_in_one_util", cGraphMenuItem_setCaption);
 #ifdef SKIP_ASM
 /**
  * Sets a graph menu item's caption (+0x14).
@@ -1679,7 +1429,7 @@ void cGraphMenuItem::setCaption(const char* value)
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cErrorMenu__cErrorMenu);
+INCLUDE_ASM("util/all_in_one_util", cErrorMenu__cErrorMenu);
 #ifdef SKIP_ASM
 /**
  * Destroys an error menu.
@@ -1700,7 +1450,7 @@ extern "C" void cErrorMenu__cErrorMenu(int menu, int flags) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", _$_17cPS2ConsoleConfig);
+INCLUDE_ASM("util/all_in_one_util", _$_17cPS2ConsoleConfig);
 #ifdef SKIP_ASM
 /**
  * Destroys the PS2 console configuration object.
@@ -1714,7 +1464,7 @@ cPS2ConsoleConfig::~cPS2ConsoleConfig()
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cMenu_compareSortItems);
+INCLUDE_ASM("util/all_in_one_util", cMenu_compareSortItems);
 #ifdef SKIP_ASM
 /**
  * Compares two menu-item pointers for cMenu_sortItems: calls the comparison function in cMenu::sortCompareFunc with
@@ -1732,7 +1482,7 @@ extern "C" void cMenu_compareSortItems(int *lhsItem, int *rhsItem) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", cConsoleConfig__cConsoleConfig);
+INCLUDE_ASM("util/all_in_one_util", cConsoleConfig__cConsoleConfig);
 #ifdef SKIP_ASM
 /**
  * Destroys a console configuration object: stores the vtable cConsoleConfig_vtbl at +0x34 and frees the object when bit 0 of
@@ -1750,7 +1500,7 @@ extern "C" void cConsoleConfig__cConsoleConfig(cConsoleConfig* self, int flags) 
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("seg/seg_1D3510", func_002D4060);
+INCLUDE_ASM("util/all_in_one_util", func_002D4060);
 #ifdef SKIP_ASM
 extern "C" void func_002D2988(int, int);
 
@@ -1765,7 +1515,7 @@ extern "C" void func_002D4060(void) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", func_002D4080);
+INCLUDE_ASM("util/all_in_one_util", func_002D4080);
 #ifdef SKIP_ASM
 /**
  * Returns its first argument.
@@ -1781,7 +1531,7 @@ extern "C" int func_002D4080(int self, ...) {
 #endif
 
 //100%
-INCLUDE_ASM("seg/seg_1D3510", func_002D40C0);
+INCLUDE_ASM("util/all_in_one_util", func_002D40C0);
 #ifdef SKIP_ASM
 extern tAnimID kAnimIDInvalid_unit25;
 CFM_SAV_DECLARE(unit25)
@@ -1806,7 +1556,7 @@ extern "C" void func_002D40C0(int initialize, int priority)
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("seg/seg_1D3510", func_002D48D0);
+INCLUDE_ASM("util/all_in_one_util", func_002D48D0);
 #ifdef SKIP_ASM
 extern "C" void func_002D40C0(int, int);
 
