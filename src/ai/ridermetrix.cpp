@@ -730,25 +730,12 @@ cRiderMetrix::cRiderMetrix()
 #endif
 
 //100%
-INCLUDE_ASM("ai/ridermetrix", cRiderMetrix__cRiderMetrix);
+INCLUDE_ASM("ai/ridermetrix", _$_12cRiderMetrix);
 #ifdef SKIP_ASM
-/**
- * Destroys a rider's metrics object: frees its HUD effect slots and, if asked, itself.
- *
- * Frees the HUDfx array (+0x1B0) with cMemMan_free when it was allocated, then the object with operator_delete when bit
- * 0 of @p flags is set. Called by _$_6cRider with 3.
- *
- * @param metrix  the metrics object (this)
- * @param flags  g++ destructor flags; bit 0 set frees the object's memory
- */
-extern "C" void cRiderMetrix__cRiderMetrix(cRiderMetrix* metrix, int flags) {
-    cHUDFX* hudFx = metrix->HUDfx;
-    if (hudFx != 0) {
-        cMemMan_free(hudFx);
-    }
-    if (flags & 1) {
-        operator_delete((int*)metrix);
-    }
+cRiderMetrix::~cRiderMetrix()
+{
+    if (HUDfx != 0)
+        cMemMan_free(HUDfx);
 }
 #endif
 
@@ -2777,7 +2764,7 @@ INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_evDangerLevelChange__FPv);
  *
  * @return 0.0
  */
-float cRiderMetrix::evDangerLevelChange()
+float cRiderMetrix::evDangerLevelChange(int)
 {
     return 0.0f;
 }

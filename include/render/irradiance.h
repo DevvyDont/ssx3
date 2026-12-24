@@ -24,14 +24,16 @@ struct cIrradiance;
 struct tLightRecord;
 
 struct t4Vector;
+struct tRGB;
 struct cIrradiance {
     t4vect mVectors[10];          // 0x000 (name ours) [U] ten quadwords, scaled / tinted / added component-wise
                                     //        (x, y, z, w)
 
     // Methods bound to their retail symbols by asm labels.
-    void addLightFromDirection(const float* normal, void* dst) __asm__("cIrradiance_addLightFromDirection");
+    void addLightFromDirection(const t4vect& direction, const tRGB& colour)
+        __asm__("cIrradiance_addLightFromDirection");
     void addScaledW(cIrradiance* src, float dt) __asm__("cIrradiance_addScaledW");
-    void addWorldLight(float* point, tLightRecord* forceSrc) __asm__("cIrradiance_addWorldLight");
+    void addWorldLight(const t4Vector& point, const tLightRecord* light) __asm__("cIrradiance_addWorldLight");
     void tint(float* weights) __asm__("cIrradiance_tint");
     static t4Vector* setVectors(t4Vector* dst, float fparg0, float fparg1, float fparg2, float fparg3, float fparg4,
                                 float fparg5, float fparg6, float fparg7, float arg_sp0, float arg_sp8,
@@ -40,11 +42,12 @@ struct cIrradiance {
                                 float arg_sp60, float arg_sp68, float arg_sp70, float arg_sp78, float arg_sp80,
                                 float arg_sp88, float arg_sp90, float arg_sp98, float arg_spA0, float arg_spA8)
         __asm__("cIrradiance_setVectors");
-    static void Clear(t4Vector* vecs) __asm__("cIrradiance_Clear");
+    void Clear() __asm__("cIrradiance_Clear");
+    void addAmbient(const tRGB& colour) __asm__("addVec3InPlace");
     static void addTinted(t4Vector* dst, t4Vector* src, t4Vector* weights, float scale)
         __asm__("cIrradiance_addTinted");
     static void Scale(t4Vector* vecs, float* weights, float scale) __asm__("cIrradiance_Scale");
-    static void addSunTerm(t4Vector* out, void* sunp, float scale) __asm__("cIrradiance_addSunTerm");
+    void addSunTerm(const t4Vector& sunPos, float scale) __asm__("cIrradiance_addSunTerm");
 
     static t4Vector kv4White __asm__("cIrradiance_kv4White");
 };
@@ -83,7 +86,7 @@ CHECK_OFFSET(cIrradianceDataBase, mIrradianceArray, 0x008);
 CHECK_OFFSET(cIrradianceDataBase, mIrradianceNames, 0x00C);
 CHECK_SIZE(cIrradianceDataBase, 0x10);
 
-extern "C" void cIrradiance_buildDefault(t4Vector* self, void* sunPos);
+void cIrradiance_buildDefault(cIrradiance& self, const t4Vector* sunPos) __asm__("cIrradiance_buildDefault");
 extern "C" void func_00389308(void* self, void* dst, float w, float x, float y, float z);
 
 #endif

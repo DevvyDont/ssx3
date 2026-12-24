@@ -456,12 +456,12 @@ extern "C" void cWorldLightMan_IntersectLights(cWorldLightMan* self, void* a1, v
  */
 void cWorldLightMan::IntersectLights1(void* pos, void* overlapList, cIrradiance* irradiance, int count)
 {
-    void* buf[32];
+    tLightRecord* buf[32];
     int i;
-    IntersectLights(pos, overlapList, buf, count);
+    IntersectLights(*(const t4Vector*)pos, (cOverlapList*)overlapList, buf, count);
     for (i = 0; i < count; i++) {
         if (buf[i] != 0) {
-            irradiance->addWorldLight((float*)pos, (tLightRecord*)buf[i]);
+            irradiance->addWorldLight(*(const t4Vector*)pos, buf[i]);
         }
     }
 }
@@ -486,10 +486,8 @@ extern "C" float cWorldLightMan_GetIntensity(cWorldLightMan* a, t4Vector* b, tLi
  * @param outp  receives the lights; @p max entries
  * @param max  how many lights to keep, at most 32
  */
-void cWorldLightMan::IntersectLights(void* point, void* mgrp, void** outp, int max)
+void cWorldLightMan::IntersectLights(const t4Vector& point, cOverlapList* mgr, tLightRecord** out, int max)
 {
-    cOverlapList* mgr = (cOverlapList*)mgrp;
-    tLightRecord** out = (tLightRecord**)outp;
     float score[32];
     int count = 0;
     int i;
@@ -503,7 +501,7 @@ void cWorldLightMan::IntersectLights(void* point, void* mgrp, void** outp, int m
         // A typed space node of type kSNT_Light (6) is a tLightRecord, which begins with the node's next, prev, type.
         tLightRecord* lightRec = (tLightRecord*)mgr->typed[j];
         if (lightRec->m_iIntersect[2] == kSNT_Light) {
-            float lightScore = GetIntensity(*(t4Vector*)point, *lightRec);
+            float lightScore = GetIntensity(point, *lightRec);
             if (minScore < lightScore) {
                 int k;
                 for (k = 0; k < count && lightScore < score[k]; k++) {

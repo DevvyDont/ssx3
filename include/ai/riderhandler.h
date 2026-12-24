@@ -338,8 +338,8 @@ public:
     char pad_5C[0x4];           // 0x5C
 
     // Methods bound to their retail symbols by asm labels.
-    void loseFocus() __asm__("cSpinControl_loseFocus");
     void applyFlipSpinAngle(tPose& root) __asm__("cSpinControl_applyFlipSpinAngle");
+    void loseFocus() __asm__("cSpinControl_loseFocus");
     float calcFlipAxisWeight() __asm__("cSpinControl_calcFlipAxisWeight");
     bool isGrabPlaying(int trick, bool held) __asm__("cSpinControl_isGrabPlaying");
     void initDesSpin(float flip, float spin) __asm__("cSpinControl_initDesSpin");
@@ -1682,7 +1682,8 @@ public:
     //       cTrickBoostFX::update calls AddDirectional / BoardIsAdditive on it.
     eMotionState MotionState;               // 0xDE0 [P] _getMotionState (preview 0xDA0);
                                             //       ctor = MS_Num; [O] eMotionState
-    int ControlState;                       // 0xDE4 [P] _getControlState (preview 0xDA4); [R] cRiderHandler__getControlState;
+    // [P] _getControlState (preview 0xDA4); [R] cRiderHandler__getControlState;
+    eControlState ControlState;                       // 0xDE4
                                             //       ctor = CS_Num; [O] eControlState
     // 0xDE8: the vptr (no part has one, so g++ 2.95 puts it after the members): _vt$13cRiderHandler
     //       (cRiderHandler_vtbl); cPlayer and cComputer store their own here (cPlayer_vtbl, cComputer_vtbl).
@@ -1724,7 +1725,7 @@ public:
         __asm__("cRiderHandler_recordSprayBurst__FPv");
     // The state switches and accessors (the preview's _setMotionState / _getMotionState ... names).
     void _setMotionState(eMotionState mstate) __asm__("cRiderHandler__setMotionState");
-    void _setControlState(int cstate) __asm__("cRiderHandler__setControlState");
+    void _setControlState(eControlState cstate) __asm__("cRiderHandler__setControlState");
     const char* _getMotionStateName() __asm__("cRiderHandler__getMotionStateName");
     const char* _getControlStateName() const __asm__("cRiderHandler__getControlStateName");
     int _getMotionState() const __asm__("cRiderHandler__getMotionState");

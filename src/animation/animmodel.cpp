@@ -77,7 +77,7 @@ cAnimModel::cAnimModel()
 #endif
 
 //100%
-INCLUDE_ASM("animation/animmodel", cAnimModel__cAnimModel);
+INCLUDE_ASM("animation/animmodel", _$_10cAnimModel);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -92,80 +92,75 @@ static inline cPS2GraphicsMan* GetGfx_D540()
  *
  * Each part's LOD variants hand their model to the graphics manager's PurgeCharModel (virtual slot 112) and each
  * valid TextureRefs id goes to its RemoveTexture (slot 50) before the arrays are freed.
- *
- * @param flags  g++ destructor flags; bit 0 set frees the object's memory
  */
-extern "C" void cAnimModel__cAnimModel(cAnimModel* self, int flags)
+cAnimModel::~cAnimModel()
 {
     cPS2GraphicsMan* gfx = GetGfx_D540();
     int i;
     int j;
     int variant;
     int textureId;
-    if (self->InvDefaultMatrices != 0) {
-        cMemMan_free(self->InvDefaultMatrices);
+    if (InvDefaultMatrices != 0) {
+        cMemMan_free(InvDefaultMatrices);
     }
-    if (self->parts != 0) {
+    if (parts != 0) {
         for (int k = 0; k < 4; k++) {
-            if (self->lodInfo[k].Table != 0) {
-                cMemMan_free((void*)self->lodInfo[k].Table);
+            if (lodInfo[k].Table != 0) {
+                cMemMan_free((void*)lodInfo[k].Table);
             }
-            for (j = 0; j < self->numParts; j++) {
-                for (variant = 0; variant < self->numLodRefs; variant++) {
-                    if (self->parts[j].lods[k].refs[variant].BlendTable.Table != 0) {
-                        cMemMan_free((void*)self->parts[j].lods[k].refs[variant].BlendTable.Table);
+            for (j = 0; j < numParts; j++) {
+                for (variant = 0; variant < numLodRefs; variant++) {
+                    if (parts[j].lods[k].refs[variant].BlendTable.Table != 0) {
+                        cMemMan_free((void*)parts[j].lods[k].refs[variant].BlendTable.Table);
                     }
-                    gfx->PurgeCharModel((tMdfModelHeader*)self->parts[j].lods[k].refs[variant].part);
-                    if (self->parts[j].lods[k].refs[variant].part != 0) {
-                        cMemMan_free(self->parts[j].lods[k].refs[variant].part);
+                    gfx->PurgeCharModel((tMdfModelHeader*)parts[j].lods[k].refs[variant].part);
+                    if (parts[j].lods[k].refs[variant].part != 0) {
+                        cMemMan_free(parts[j].lods[k].refs[variant].part);
                     }
                 }
-                if (self->parts[j].lods[k].refs != 0) {
-                    cMemMan_free(self->parts[j].lods[k].refs);
+                if (parts[j].lods[k].refs != 0) {
+                    cMemMan_free(parts[j].lods[k].refs);
                 }
             }
         }
     }
-    if (self->TextureRefs != 0) {
-        for (i = 0; i < self->NumTextureRefs; i++) {
-            textureId = self->TextureRefs[i].TextureID;
+    if (TextureRefs != 0) {
+        for (i = 0; i < NumTextureRefs; i++) {
+            textureId = TextureRefs[i].TextureID;
             if (textureId >= 0) {
                 gfx->RemoveTexture(textureId);
             }
         }
     }
-    if (self->SkelMatrices != 0) {
-        cMemMan_free(self->SkelMatrices);
+    if (SkelMatrices != 0) {
+        cMemMan_free(SkelMatrices);
     }
-    if (self->SkelMatricesScaled != 0) {
-        cMemMan_free(self->SkelMatricesScaled);
+    if (SkelMatricesScaled != 0) {
+        cMemMan_free(SkelMatricesScaled);
     }
-    if (self->bones != 0) {
-        cMemMan_free(self->bones);
+    if (bones != 0) {
+        cMemMan_free(bones);
     }
-    if (self->parts != 0) {
-        cMemMan_free(self->parts);
+    if (parts != 0) {
+        cMemMan_free(parts);
     }
-    if (self->partIndex != 0) {
-        cMemMan_free(self->partIndex);
+    if (partIndex != 0) {
+        cMemMan_free(partIndex);
     }
-    if (self->MorphChannels != 0) {
-        cMemMan_free(self->MorphChannels);
+    if (MorphChannels != 0) {
+        cMemMan_free(MorphChannels);
     }
-    if (self->TextureRefs != 0) {
-        cMemMan_free(self->TextureRefs);
+    if (TextureRefs != 0) {
+        cMemMan_free(TextureRefs);
     }
-    if (self->localPos != 0) {
-        cMemMan_free(self->localPos);
+    if (localPos != 0) {
+        cMemMan_free(localPos);
     }
-    if (self->localRot != 0) {
-        cMemMan_free(self->localRot);
+    if (localRot != 0) {
+        cMemMan_free(localRot);
     }
-    if (self->boneChannelIndex != 0) {
-        cMemMan_free(self->boneChannelIndex);
-    }
-    if (flags & 1) {
-        operator_delete((int*)self);
+    if (boneChannelIndex != 0) {
+        cMemMan_free(boneChannelIndex);
     }
 }
 #endif
@@ -250,12 +245,6 @@ void cAnimModel::addModelPartLOD(int lod, char* part, int index)
 //100%
 INCLUDE_ASM("animation/animmodel", cAnimModel_addTextureFile__FPvi);
 #ifdef SKIP_ASM
-struct sAnimModelList {
-    char pad_0x00[0x60];
-    int count;     // 0x60
-    int items[1];  // 0x64
-};
-
 /**
  * Appends a texture file to the model's list: TextureFiles[NumTextureFiles++] = @p item (On Tour's count and 50-entry
  * array, here at +0x60 and +0x64, just before NumTextureRefs; no bounds check).
@@ -263,12 +252,11 @@ struct sAnimModelList {
  * cRider_loadRider calls it on the rider's mAnimModel for each 0x108-byte entry of its load list (mLoadList), passing
  * the entry's word at +0x104, then calls cAnimModel_compile.
  *
- * @param item  the texture file to add
+ * @param data  the texture file to add
  */
-void cAnimModel::addTextureFile(int item)
+void cAnimModel::addTextureFile(const void* data)
 {
-    sAnimModelList* list = (sAnimModelList*)this;
-    list->items[list->count++] = item;
+    TextureFiles[NumTextureFiles++] = (const char*)data;
 }
 #endif
 
@@ -439,14 +427,14 @@ INCLUDE_ASM("animation/animmodel", cAnimModel_isPartEnabled);
  * @return the part's lods[channel].used flag, or 0 when the id is above maxPartIndex, there is no partIndex table or
  *         the id maps to no part
  */
-int cAnimModel::isPartEnabled(int i, int channel)
+bool cAnimModel::isPartEnabled(int partID, int lod) const
 {
     int idx;
-    if (i > maxPartIndex || partIndex == 0 || (idx = partIndex[i]) < 0)
+    if (partID > maxPartIndex || partIndex == 0 || (idx = partIndex[partID]) < 0)
     {
-        return 0;
+        return false;
     }
-    return parts[idx].lods[channel].used;
+    return parts[idx].lods[lod].used;
 }
 #endif
 
@@ -1212,8 +1200,9 @@ static inline sAnimModelBone amCombine_0200(const sAnimModelBone& a, const sAnim
  *               their count)
  */
 // Rebuilds the world bones from the local pose: bone k = parent (or the next root transform) * local k.
-void cAnimModel::transform(sAnimModelBone* roots)
+void cAnimModel::transform(const tPose* poses)
 {
+    sAnimModelBone* roots = (sAnimModelBone*)poses;
     for (int i = 0; i < numParts; i++)
     {
         // PORT: pointer arithmetic through int (offset-first addu).
@@ -1589,13 +1578,13 @@ extern sAmMat_0948 cAnimModel_rendershadow_skinMatrices[];
  * each bone. With AllowVariance set, each part used at @p lod uploads the matrices for its selected variant (graphics
  * manager slot 111) and draws it
  * (slot 100); otherwise the lod's matrices from lodInfo are uploaded once and every used part's first variant is
- * drawn. Parts with id 1 or 2 are drawn with @p x, the others with @p y.
+ * drawn. Parts with id 1 or 2 are drawn with @p boardcol, the others with @p shdwcol.
  *
  * @param lod  the level of detail to draw
- * @param x  colour for parts with id 1 or 2 (On Tour const tARGB& boardcol)
- * @param y  colour for all other parts (On Tour const tARGB& shdwcol)
+ * @param boardcol  the colour of parts with id 1 or 2
+ * @param shdwcol  the colour of the others
  */
-void cAnimModel::rendershadow(int lod, int x, int y)
+void cAnimModel::rendershadow(int lod, const tARGB& boardcol, const tARGB& shdwcol)
 {
     if (cAnimModel_rendershadow_initFlag == 0) {
         new ((void*)cAnimModel_rendershadow_skinMatrices) sAmMat_0948[64];
@@ -1616,8 +1605,9 @@ void cAnimModel::rendershadow(int lod, int x, int y)
                             (const tMdfBlendedMatrix*)animModelLodRef->BlendTable.Table,
                             animModelLodRef->BlendTable.NumEntries, 0);
                     int ok = (unsigned)(parts[j].id - 1) < 2;
-                    int colour = ok ? x : y;
-                    ctx->DrawCharShadowModel((const tMdfModelHeader*)animModelLodRef->part, animModelLodRef->data, *(const tARGB*)colour);
+                    const tARGB& colour = ok ? boardcol : shdwcol;
+                    ctx->DrawCharShadowModel((const tMdfModelHeader*)animModelLodRef->part, animModelLodRef->data,
+                            colour);
                 }
             }
         }
@@ -1631,8 +1621,9 @@ void cAnimModel::rendershadow(int lod, int x, int y)
                 sAnimModelLodRef* animModelLodRef = animModelPart->lods[lod].refs;
                 if (animModelLodRef->part != 0) {
                     int ok = (unsigned)(animModelPart->id - 1) < 2;
-                    int colour = ok ? x : y;
-                    ctx->DrawCharShadowModel((const tMdfModelHeader*)animModelLodRef->part, animModelLodRef->data, *(const tARGB*)colour);
+                    const tARGB& colour = ok ? boardcol : shdwcol;
+                    ctx->DrawCharShadowModel((const tMdfModelHeader*)animModelLodRef->part, animModelLodRef->data,
+                            colour);
                 }
             }
         }
@@ -1683,18 +1674,18 @@ INCLUDE_ASM("animation/animmodel", cAnimModel_getGraftMask);
  * @param names  comma-separated bone names
  * @return the mask; unknown names add nothing
  */
-ulong cAnimModel::getGraftMask(int idx, char* names)
+ulong cAnimModel::getGraftMask(int idx, const char* names)
 {
     if (maxPartIndex < idx)
         return 0;
     int* tbl = partIndex;
     if (tbl == 0 || tbl[idx] < 0)
         return 0;
-    char* token = names;
+    const char* token = names;
     ulong mask = 0;
     sAnimModelPart* part = &parts[tbl[idx]];
     while (*token) {
-        char* tokenEnd = token;
+        const char* tokenEnd = token;
         if (*tokenEnd != 0 && *tokenEnd != ',') {
             do
                 tokenEnd++;

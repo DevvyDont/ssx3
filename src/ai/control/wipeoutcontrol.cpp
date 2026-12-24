@@ -513,17 +513,7 @@ void cWipeoutControl::updateRecover()
     cRider* rider = this;
     if (rider->mRiderHandler->WipeoutMotionState == 0)
     {
-        // rider->vibrationRumble((1 - frame percent) * 2), written out: retail keeps the table (not the slot's
-        // address, as g++ does for the virtual call) in a register across the argument's call.
-#if RETAIL_VTABLES
-        sVEntry<void(void*, float)>* vt = (sVEntry<void(void*, float)>*)VPTR_AT(rider, sizeof(cRiderState));
-        void* thisp = vthis(rider, vt[kRiderVt_vibrationRumble]);
-        float percentLeft = 1.0f - rider->mRiderAnim->getCurrentAnimFramePercent(2);
-        vt[kRiderVt_vibrationRumble].fn(thisp, percentLeft + percentLeft);
-#else
-        float percentLeft = 1.0f - rider->mRiderAnim->getCurrentAnimFramePercent(2);
-        rider->vibrationRumble(percentLeft + percentLeft);
-#endif /* RETAIL_VTABLES */
+        rider->vibrationRumble((1.0f - rider->mRiderAnim->getCurrentAnimFramePercent(2)) * 2.0f);
     }
     if (mRiderAnim->isCurrentAnimEndFlag(2) != 0)
     {

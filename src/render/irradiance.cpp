@@ -10,6 +10,7 @@
 #include "render/simpletube.h"
 #include "render/ps2gridmesh.h"
 #include "render/irradiance.h"
+#include "render/playerlights.h"
 #include "render/particle.h"
 #include "render/ps2bezierman.h"
 #include "render/ps2graphicsman.h"
@@ -125,10 +126,10 @@ INCLUDE_ASM("render/irradiance", cIrradiance_Clear);
  *
  * @param vecs  the ten vectors
  */
-void cIrradiance::Clear(t4Vector* vecs)
+void cIrradiance::Clear()
 {
     for (int i = 0; i < 10; i++) {
-        vecs[i].x = vecs[i].y = vecs[i].z = vecs[i].w = 0.0f;
+        mVectors[i].x = mVectors[i].y = mVectors[i].z = mVectors[i].w = 0.0f;
     }
 }
 #endif
@@ -179,9 +180,9 @@ INCLUDE_ASM("render/irradiance", cIrradiance_addLightFromDirection);
  * @param normal  the direction the light comes from (x, y, z)
  * @param dst  the light colour (r, g, b)
  */
-void cIrradiance::addLightFromDirection(const float* normal, void* dst)
+void cIrradiance::addLightFromDirection(const t4vect& direction, const tRGB& colour)
 {
-    func_00389308(this, dst, 1.0f, normal[0], normal[1], normal[2]);
+    func_00389308(this, (void*)&colour, 1.0f, direction.x, direction.y, direction.z);
 }
 #endif
 
@@ -196,11 +197,11 @@ INCLUDE_ASM("render/irradiance", addVec3InPlace);
  * @param dst  the three floats to add to
  * @param src  the three floats to add
  */
-extern "C" void addVec3InPlace(float* dst, float* src)
+void cIrradiance::addAmbient(const tRGB& colour)
 {
-    dst[0] += src[0];
-    dst[1] += src[1];
-    dst[2] += src[2];
+    mVectors[0].x += colour.R;
+    mVectors[0].y += colour.G;
+    mVectors[0].z += colour.B;
 }
 #endif
 
@@ -395,7 +396,6 @@ INCLUDE_ASM("render/irradiance", func_00389840);
 INCLUDE_ASM("render/irradiance", cIrradiance_buildDefault);
 #ifdef SKIP_ASM
 extern "C" cIrradiance* cIrradianceDataBase_Get(cIrradianceDataBase* self, int i);
-extern "C" void cIrradiance_addSunTerm(t4Vector* self, void* p, float s);
 
 
 /**
@@ -409,16 +409,17 @@ extern "C" void cIrradiance_addSunTerm(t4Vector* self, void* p, float s);
  *
  * @param sunPos  the sun position passed to cIrradiance_addSunTerm, or 0 for none
  */
-extern "C" void cIrradiance_buildDefault(t4Vector* self, void* sunPos)
+void cIrradiance_buildDefault(cIrradiance& self, const t4Vector* sunPos)
 {
-    cIrradiance::Clear(self);
+    self.Clear();
     cIrradianceDataBase* lib = &cIrradianceDataBase::TheDataBase;
     if (lib->mNumItem > 0) {
         cIrradiance::addTinted(
-                self, (t4Vector*)lib->Get(cIrradianceDataBase::mDefaultId), &cIrradiance::kv4White, 1.0f);
+                (t4Vector*)self.mVectors, (t4Vector*)lib->Get(cIrradianceDataBase::mDefaultId),
+                &cIrradiance::kv4White, 1.0f);
     }
     if (sunPos != 0) {
-        cIrradiance::addSunTerm(self, sunPos, 1.0f);
+        self.addSunTerm(*sunPos, 1.0f);
     }
 }
 #endif
@@ -670,9 +671,8 @@ static inline void RotateAxis_9CB8(sMat_9CB8* R, const t4Vector* axis, float ang
 // PORT: hand-written MMI 4x4 transpose (MMI_TRANSPOSE4: lq/pextlw/pextuw/pcpyld/pcpyud/sq, no gcc 2.95 pattern;
 // retail's registers differ per call site, so an operand asm) plus VU0 macro asm; a port replaces them with a plain
 // C transpose and C vector math.
-void cIrradiance::addSunTerm(t4Vector* out, void* sunp, float scale)
+void cIrradiance::addSunTerm(const t4Vector& sunPos, float scale)
 {
-    t4Vector* sun = (t4Vector*)sunp;
     t4vect prm[10];
     prm[0].w = 0.495416f;
     prm[1].w = 0.0f;
@@ -690,7 +690,7 @@ void cIrradiance::addSunTerm(t4Vector* out, void* sunp, float scale)
     MMI_TRANSPOSE4(&cam);
     eye = (*(const t4Matrix*)&cam) * eye;
     eye.w = 1.0f;
-    t4Vector sunDir = Vec4Normalize(*sun - eye);
+    t4Vector sunDir = Vec4Normalize(sunPos - eye);
     float z = sunDir.z;
     sunDir.z = 0.0f;
     float len = Vec4Length(sunDir);
@@ -724,7 +724,7 @@ void cIrradiance::addSunTerm(t4Vector* out, void* sunp, float scale)
     sMat_9CB8 basisRotation = Mul_9CB8(cIrradiance_addSunTerm_axisSwapMatrix, sunFrame);
     sMat3_9CB8 rotation3x3 = ToMat3_9CB8(basisRotation);
     func_00389840(prm, &rotation3x3, 3, 3);
-    ((cIrradiance*)out)->addScaledW((cIrradiance*)prm, scale * 0.75000656f);
+    addScaledW((cIrradiance*)prm, scale * 0.75000656f);
 }
 #endif
 
@@ -862,14 +862,14 @@ static inline float powi_38A6A8(float x, int n)
     return powgen_38A6A8(x, n);
 }
 
-static inline float fade_38A6A8(tLightRecord* s, float dist)
+static inline float fade_38A6A8(const tLightRecord* s, float dist)
 {
     if (s->m_fMaxDistance < 5000.0f || dist <= 3750.0f)
         return 1.0f;
     return 1.0f - (dist - 3750.0f) * 0.0008f;
 }
 
-static inline float curve_38A6A8(tLightRecord* s, float t)
+static inline float curve_38A6A8(const tLightRecord* s, float t)
 {
     int c = s->m_cDecayRate;
     t *= 100.0f;
@@ -904,55 +904,55 @@ static inline float clamp_38A6A8(float x, float hi)
  * cRider_SetRiderLights call it.
  *
  * @param point  the lit point
- * @param forceSrc  the world light
+ * @param light  the world light
  */
-void cIrradiance::addWorldLight(float* point, tLightRecord* forceSrc)
+void cIrradiance::addWorldLight(const t4Vector& point, const tLightRecord* light)
 {
     t4Vector n;
-    t3Vector out;
+    tRGB out;
     float dist;
     float inv;
     float planeD;
     float k;
     float fade;
 
-    switch (forceSrc->m_eLightType) {
+    switch (light->m_eLightType) {
     case eNEWLight_Directional:
         break;
     case eNEWLight_Spot:
-        if (!testSpotLightReach(point, (float*)&n, (tLightRecord*)forceSrc, &dist, &inv, &planeD))
+        if (!testSpotLightReach((float*)&point, (float*)&n, (tLightRecord*)light, &dist, &inv, &planeD))
             return;
-        if (!(planeD >= forceSrc->mSpotOuterCos))
+        if (!(planeD >= light->mSpotOuterCos))
             return;
-        fade = fade_38A6A8(forceSrc, dist);
-        k = curve_38A6A8(forceSrc, inv) * forceSrc->m_fIntensity * fade;
-        if (planeD >= forceSrc->mSpotInnerCos)
-            k *= powi_38A6A8(planeD, forceSrc->m_cDropOff);
+        fade = fade_38A6A8(light, dist);
+        k = curve_38A6A8(light, inv) * light->m_fIntensity * fade;
+        if (planeD >= light->mSpotInnerCos)
+            k *= powi_38A6A8(planeD, light->m_cDropOff);
         else {
-            k *= powi_38A6A8(forceSrc->mSpotInnerCos, forceSrc->m_cDropOff);
-            k *= (planeD - forceSrc->mSpotOuterCos) / (forceSrc->mSpotInnerCos - forceSrc->mSpotOuterCos);
+            k *= powi_38A6A8(light->mSpotInnerCos, light->m_cDropOff);
+            k *= (planeD - light->mSpotOuterCos) / (light->mSpotInnerCos - light->mSpotOuterCos);
         }
         k = clamp_38A6A8(k, 5.0f);
         {
-            float x = forceSrc->m_fvColor[0] * k;
-            float y = forceSrc->m_fvColor[1] * k;
-            float z = forceSrc->m_fvColor[2] * k;
-            out.x = x;
-            out.y = y;
-            out.z = z;
+            float x = light->m_fvColor[0] * k;
+            float y = light->m_fvColor[1] * k;
+            float z = light->m_fvColor[2] * k;
+            out.R = x;
+            out.G = y;
+            out.B = z;
         }
-        addLightFromDirection((float*)&n, &out);
+        addLightFromDirection(n, out);
         break;
     case eNEWLight_Point:
-        if (!testPointLightReach(point, (float*)&n, (tLightRecord*)forceSrc, &dist, &inv))
+        if (!testPointLightReach((float*)&point, (float*)&n, (tLightRecord*)light, &dist, &inv))
             return;
-        fade = fade_38A6A8(forceSrc, dist);
-        k = curve_38A6A8(forceSrc, inv) * forceSrc->m_fIntensity * fade;
+        fade = fade_38A6A8(light, dist);
+        k = curve_38A6A8(light, inv) * light->m_fIntensity * fade;
         k = clamp_38A6A8(k, 5.0f);
-        out.x = forceSrc->m_fvColor[0] * k;
-        out.y = forceSrc->m_fvColor[1] * k;
-        out.z = forceSrc->m_fvColor[2] * k;
-        addLightFromDirection((float*)&n, &out);
+        out.R = light->m_fvColor[0] * k;
+        out.G = light->m_fvColor[1] * k;
+        out.B = light->m_fvColor[2] * k;
+        addLightFromDirection(n, out);
         break;
     }
 }

@@ -369,17 +369,14 @@ extern "C" void cFERider_cancelAllFiles(cFERider* self);
 /**
  * Releases everything the front-end rider holds and marks it empty.
  *
- * Destroys the anim model (mpAnimModel, cAnimModel__cAnimModel with 3), the animation (mpRiderAnim), the bolt-on FX
+ * Destroys the anim model (mpAnimModel), the animation (mpRiderAnim), the bolt-on FX
  * interface (mpBoltOnFX) and the attached-emitter FX (mpAttachedEmitterFX) through their virtual destructors (slot 1,
  * flags 3), clears those pointers, cancels the rider's files (cFERider_cancelAllFiles), sets mCharID, mProfileIndex and
  * mSafeRenderCount to -1 and zeroes mVisible and mBoltPoints.
  */
 void cFERider::purge()
 {
-    void* animModel = mpAnimModel;
-    if (animModel != 0) {
-        cAnimModel__cAnimModel((cAnimModel*)animModel, 3);
-    }
+    delete mpAnimModel;
     delete mpRiderAnim;
     delete mpBoltOnFX;
     delete mpAttachedEmitterFX;
@@ -477,7 +474,7 @@ void cFERider::compileModel()
     tPoseCtor identityPose[2];
     identityPose[1] = tPose::Identity;
     identityPose[0] = tPose::Identity;
-    mpAnimModel->transform((sAnimModelBone*)identityPose);
+    mpAnimModel->transform(identityPose);
     initBoneMap();
 }
 #endif
@@ -522,7 +519,7 @@ void cFERider::render()
         return;
     if (self->mRiderIsPosed == 0)
         return;
-    cIrradiance::Clear((t4Vector*)&worldMatrix);
+    ((cIrradiance*)&worldMatrix)->Clear();
     int charId = self->mCharID;
     if (self->mUberIrradiance != 0) {
         switch (charId) {
@@ -598,7 +595,7 @@ void cFERider::render()
     }
     int idx = self->mpAnimModel->getBoneSkelIndex(0, "hips");
     pos = ((sModel_EE88*)self->mpAnimModel)->bones[idx * 2];
-    cIrradiance::addSunTerm((t4Vector*)&worldMatrix, &pos, 1.0f);
+    ((cIrradiance*)&worldMatrix)->addSunTerm(pos, 1.0f);
     {
         cPS2GraphicsMan* ps2GraphicsMan = GrMan;
         ps2GraphicsMan->SetIrradiance(*(const tIrradianceInfo*)&worldMatrix, true);
@@ -702,7 +699,7 @@ void cFERider::updateModelPose()
     if (mAnimateBoard != 0) {
         poses.rider = mPose;
         poses.board = mPose;
-        mpAnimModel->transform((sAnimModelBone*)&poses);
+        mpAnimModel->transform(&poses.rider);
         mpAnimModel->buildSkelMatrices();
     } else {
         poses.rider = mPose;
@@ -711,7 +708,7 @@ void cFERider::updateModelPose()
         mpAnimModel->localRot[mBoneMap[12]] = tquat_Identity;
         mpAnimModel->localPos[mBoneMap[13]] = t4vect_Origin;
         mpAnimModel->localRot[mBoneMap[13]] = tquat_Identity;
-        mpAnimModel->transform((sAnimModelBone*)&poses);
+        mpAnimModel->transform(&poses.rider);
         mpAnimModel->buildSkelMatrices();
     }
     mRiderIsPosed = 1;

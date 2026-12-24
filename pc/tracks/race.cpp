@@ -1929,7 +1929,7 @@ void Unwipe(cRider* r)
 {
     const t4Vector pos = r->mPosition;
     const t4Vector vel = r->mVelocity;
-    const float dir[2] = {r->mMatrix.row[1].x, r->mMatrix.row[1].y};
+    const t4Vector dir = r->mMatrix.row[1];
     r->putAt(pos, dir, -1.0f, 5);
     r->mVelocity = vel;
     r->setMotionState(MS_Air);
@@ -2731,7 +2731,7 @@ extern "C" void PcHook_track_start(cRider* rider, t4Vector* pos, t4Vector* dir)
     const float above = pos->z - rider->mPosition.z;
     const int air = above > kAirStart;
     if (air)
-        rider->putAt(*pos, &dir->x, -1.0f, 5);
+        rider->putAt(*pos, *dir, -1.0f, 5);
     if (!PcRollbackResimulating()) {
         sRace.airStarts += air;
         HostLog("tracks", "rider %d: lane start %.0f cm above the ground%s", rider->mAIIndex, above,

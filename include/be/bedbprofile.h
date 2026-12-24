@@ -40,7 +40,8 @@ CHECK_SIZE(tBEProfileCollectBits, 0xC);
 // One bolt-on (equipment item) slot. No On Tour counterpart; the type name follows the "Profile Bolts Map" tag.
 struct tBEProfileBolt {
     short id;                       // 0x000 [R] the ctor: -1 (empty); [U] cBECharProfileDB_buildBoltList copies the item definition's id
-    unsigned short flags;           // 0x002 [R] the ctor: 0; [U] 2, 4, 0x10 owned, 0x20 (cBECharProfileDB_setBoltBought / C90 / BD0)
+    enum { kFlag_Visible = 0x10 };  // the character wears it (cBECharProfileDB::setBoltVisible)
+    unsigned short flags;           // 0x002 [R] the ctor: 0; [U] 2, 4, kFlag_Visible, 0x20 (setBoltBought / C90 / BD0)
     tBEProfileBolt() : id(-1), flags(0) {}
 };
 CHECK_OFFSET(tBEProfileBolt, id, 0x0);
@@ -99,8 +100,11 @@ struct tBEBoltDef {
                                     //      the bolts file loader relocates it
     char* pictureName;              // 0x30 [U] the item's picture: cFEStateCharEquip_getIconID looks its icon up by it
                                     //      and startLargePreviewLoad builds the preview file name from it
-    int flags;                      // 0x34 [U] 0x40 hidden in NIS sequences (cRider_OnStartObjectUse / OnEndObjectUse);
+    enum { kFlag_HiddenInNIS = 0x40 };
+    int flags;                      // 0x34 [U] kFlag_HiddenInNIS (cRider_OnStartObjectUse / OnEndObjectUse);
                                     //      0x100 / 0x200 / 0x400 the item kind (beintreward)
+
+    int getModelPart() const { return modelPart; }
 };
 CHECK_OFFSET(tBEBoltDef, charID, 0x00);
 CHECK_OFFSET(tBEBoltDef, variant, 0x01);
@@ -407,6 +411,15 @@ struct cBECharProfileDB {
     void normalizeBoltFlags() __asm__("cBECharProfileDB_normalizeBoltFlags");
     short getBoltIdAt(int i) __asm__("cBECharProfileDB_getBoltIdAt");
     void setBoltBought(int id, int on) __asm__("cBECharProfileDB_setBoltBought");
+    // The character's record of a bolt; 0 for a bolt it has none of.
+    tBEProfileBolt* findBolt(int id)
+    {
+        int index = mpBoltsMap[id];
+        if (index >= 0)
+            return &mBolts[index];
+        return 0;
+    }
+    unsigned short getBoltFlags(int id) { return findBolt(id)->flags; }
     bool setBoltVisible(int id, int on) __asm__("cBECharProfileDB_setBoltVisible");
     bool applyBoltRules(int id, int on) __asm__("cBECharProfileDB_applyBoltRules");
     bool reapplyBoltRules(int* changed) __asm__("cBECharProfileDB_reapplyBoltRules");

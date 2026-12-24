@@ -63,9 +63,9 @@ INCLUDE_ASM("animation/mdfarchive", cMdfArchive_attachArchive__FPvi);
  *
  * @param data  the MDF archive in memory
  */
-void cMdfArchive::attachArchive(int data)
+void cMdfArchive::attachArchive(void* data)
 {
-    *(int*)this = data;
+    Archive = data;
     linkArchive((char*)data);
 }
 #endif
@@ -210,12 +210,12 @@ struct sMdfHeader {
  * @param name  part name to look for
  * @return the model part, or 0 if no part has that name
  */
-void* cMdfArchive::getModelPart(const char* name) const
+char* cMdfArchive::getModelPart(const char* name) const
 {
     for (int i = 0; i < ((sMdfHeader*)ArchiveHeader)->count; i++)
     {
         if (strcasecmp(name, ModelHeaders[i].mName) == 0)
-            return getModelPartByIndex(i);
+            return (char*)getModelPartByIndex(i);
     }
     return 0;
 }

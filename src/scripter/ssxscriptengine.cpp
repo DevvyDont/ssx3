@@ -1785,7 +1785,7 @@ static inline cRider* computerRider(cComputer* computer)
  * @param pPlayer  the script player whose request supplies the cast
  * @return the rider, or 0 when the subject has no rider
  */
-void* cSSXScriptEngine::GetSubjectRider(int slot, cScriptPlayerMain* pPlayer)
+cRider* cSSXScriptEngine::GetSubjectRider(int slot, cScriptPlayerMain* pPlayer)
 {
     int riderIndex;
     switch (slot) {

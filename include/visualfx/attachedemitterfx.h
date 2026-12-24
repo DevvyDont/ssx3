@@ -57,6 +57,7 @@ struct cAttachedEmitterFX {
     void lookUpBones() __asm__("cAttachedEmitterFX_lookUpBones");
     void setModel(cAnimModel* model) __asm__("cAttachedEmitterFX_setModel");
     void clearDisableSnowTrailSpray() __asm__("cAttachedEmitterFX_clearDisableSnowTrailSpray");
+    void update() __asm__("cAttachedEmitterFX_update");
     void render() __asm__("cAttachedEmitterFX_render");
     int createEmitter(int typeIndex, int boneIndex) __asm__("cAttachedEmitterFX_createEmitter");
     void deleteEmitter(int idx) __asm__("cAttachedEmitterFX_deleteEmitter");

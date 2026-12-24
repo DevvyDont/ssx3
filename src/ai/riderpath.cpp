@@ -74,7 +74,7 @@ void cRider::initPath(bool flag)
         pos.z = startPoint->Pos.z;
         pos.w = 1.0f;
         Vec4AddInPlaceSplitByValueNoReorder(pos, dir * getStartGateHorizOffset());
-        putAt(pos, (const float*)&dir, 0.0f, 5);
+        putAt(pos, dir, 0.0f, 5);
         PC_HOOK(track_start, this, &pos, &dir);
     }
     mAIPathHint->NodeID = -1;

@@ -16,6 +16,5 @@ extern "C" float fSin(float x);
 extern "C" void adjoint(void* vm);
 extern "C" void systemInit();
 extern "C" void t4mat_invert(void* mat);
-extern "C" void tquat_prerotateto(t4Vector* quat, const t4Vector* fromVec, const t4Vector* toVec);
 
 #endif // BX_PS2MAIN_H

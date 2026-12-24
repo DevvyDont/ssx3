@@ -25,6 +25,7 @@
 #include "layout.h"
 #include "vtable.h"
 #include "bx/math3d.h"
+#include "animation/gameanimmap.h"     // tAnimID
 #include "animation/animsequencer.h"   // tAnimBlendFrame (getAIAnimFrame)
 #include "bx/memman.h"                  // __builtin_delete (the destructors' delete)
 
@@ -133,9 +134,19 @@ enum tAIAnimID {
     kAID_WAR_FromRollFwd = 401, kAID_WAR_FromRollBwd = 402, kAID_WAR_FromCartFwd = 403, kAID_WAR_FromCartBwd = 404,
     kAID_WAR_FromFwdFaceDown = 405, kAID_WAR_FromBwdFaceDown = 406, kAID_WAR_FromFwdFaceUp = 407,
     kAID_WAR_FromBwdFaceUp = 408, kAID_WS_NB_FwdFaceDown = 409, kAID_WS_FwdFaceDown = 410,
+    // (names ours) the first of each secondary animation's seven, see eSecondaryAnimDir
+    kAID_HeadRel2nd = 411, kAID_TorsoRel2nd = 418, kAID_LegsRel2nd = 425,
+    kAID_ScripterBody = 432, // the body animation a script gives (cRider::DoInSeqAnimUpdate)
     // [R] the attribute table ends at 437; cRiderAnimBase_reset stores 438 in every CurrentAnimID (no anim), and
     // the grab-table lookups return it for an empty slot (cBEBAGTInterface_getUberAnim). On Tour: Num, Num + 1.
     kAID_Num = 437, kAID_Invalid = 438
+};
+
+// The way the wind blows a secondary animation, as an offset from its first id (names ours;
+// cRider::updateSecondaryAnims).
+enum eSecondaryAnimDir {
+    k2ndDir_Still = 0, k2ndDir_Up = 1, k2ndDir_Down = 2, k2ndDir_Fwd = 3, k2ndDir_Bwd = 4, k2ndDir_Right = 5,
+    k2ndDir_Left = 6
 };
 
 // An AI animation's category (tAIAnimPlayAttr::AnimCategory; On Tour enum tAIAnimCategoryID). [O] names. Retail lacks

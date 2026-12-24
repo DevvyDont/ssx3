@@ -108,6 +108,7 @@ struct sDrawState {
     void alphaTestRef(int arg) { setField(1, 12, 0xFF, arg); }
     void alphaTestMode(eGMAlphaTestMode arg) { setField(1, 20, 3, arg); }
     void depthTestMode(eGMDepthTestMode arg) { setField(1, 23, 3, arg); }
+    void depthMask(int arg) { setField(1, 22, 1, arg); }
     void drawLayer(eGMDrawLayer arg) { setField(2, 5, 0x1F, arg); }
     void alphaSortKey(int arg) { setField(2, 10, 0x7FFFF, arg); }
 
@@ -542,8 +543,15 @@ inline int cGraphicsMan::getPatchSpecularTextureId(int idx) { return m_PatchSpec
 inline int cGraphicsMan::getEffectTexMap(int id) { return _EffectTexMap[id]; }
 inline void cGraphicsMan::SetSpecID(int texId) { mSpecTexID = texId; }
 inline void cGraphicsMan::SetPatchSpecID(int texId) { mPatchSpecTexID = texId; }
+inline void cGraphicsMan::PushDrawState()
+{
+    m_pCurrentDrawState[1] = m_pCurrentDrawState[0];
+    m_pCurrentDrawState++;
+}
+inline void cGraphicsMan::PopDrawState() { m_pCurrentDrawState--; }
 inline void cGraphicsMan::SetDefaultDrawState() { *m_pCurrentDrawState = sDrawState::s_defaultDrawState; }
 inline void cGraphicsMan::SetDrawLayer(eGMDrawLayer layer) { m_pCurrentDrawState->drawLayer(layer); }
+inline void cGraphicsMan::SetDepthMask(int enable) { m_pCurrentDrawState->depthMask(enable); }
 inline void cGraphicsMan::SetBlendMode(eGMBlendMode mode, unsigned int context)
 {
     m_pCurrentDrawState->blendMode(mode, context);

@@ -18,7 +18,6 @@
 #include "wscript/wscriptfunc.h"
 #include "wscript/wscriptman.h"
 #include "render/occlusionman.h"
-#include "vu0prog.h"
 #include "units.h"
 #include "visualfx/avalanche.h"
 #include "bx/memnew.h"
@@ -524,59 +523,10 @@ extern "C" void cObjectInterface_renderSimpleLightHalo(t4Vector* obj, float* src
 //100%
 INCLUDE_ASM("util/objectinterface", cObjectInterface_isSphereOccluded);
 #ifdef SKIP_ASM
-// VU0 microprogram entry (micro-memory address 0x828)
-extern char D_828[];
-
-/**
- * Tells whether @p sphere is hidden behind one of the active occluders, using a VU0 microprogram.
- *
- * Walks the occluders of SSXApp->Game->OcclusionMan (m_iNumActive of them, enabled by m_uiVisMask; curtain i is
- * m_InView[i].pVis): for each enabled one it loads the curtain's plane and its four view-frustum planes
- * (m_fvPlaneCoeffs, m_fvVisFrustum) and @p sphere into vf1-vf6, runs the VU0 micro routine at 0x828 (vcallmsr) and
- * reads vi1, a flag that is set (true) when the sphere is wholly inside the curtain's volume (hidden). cMoveNode's
- * render skips drawing when it returns true.
- *
- * @param sphere  the bounding sphere to test (centre xyz, radius w; the instance's m_fvBSphere)
- * @return true when an occluder hides it
- */
-// PORT: PS2-only VU0 microprogram call (ctc2/vcallmsr/cfc2); other builds call Vu0SphereHiddenByCurtain
-// (include/vu0prog.h).
+// Whether an occluder in view hides the whole sphere (centre, and the radius in w): then a node isn't drawn.
 extern "C" bool cObjectInterface_isSphereOccluded(t4Vector* sphere)
 {
     cOcclusionMan* occlusionMan = SSXApp->Game->OcclusionMan;
-    int mask = occlusionMan->m_uiVisMask;
-    for (int i = 0; i < occlusionMan->m_iNumActive; i++) {
-        int bit = 1 << i;
-        if (mask & bit) {
-            tVisCurtainRecord* curtain = occlusionMan->m_InView[i].pVis;
-            int result;
-#if EE_INLINE_ASM
-            __asm__ __volatile__(
-                ".set push\n"
-                ".set noreorder\n"
-                "lqc2      $vf1, %1\n"
-                "lqc2      $vf2, %2\n"
-                "lqc2      $vf3, %3\n"
-                "lqc2      $vf4, %4\n"
-                "lqc2      $vf5, %5\n"
-                "lqc2      $vf6, %6\n"
-                "ctc2.ni   %7, $vi27\n"
-                "vnop\n"
-                "vnop\n"
-                "vcallmsr  $vi27\n"
-                "cfc2.i    %0, $vi1\n"
-                ".set pop\n"
-                : "=&r"(result)
-                : "m"(curtain->m_fvPlaneCoeffs), "m"(curtain->m_fvVisFrustum[0]), "m"(curtain->m_fvVisFrustum[1]),
-                  "m"(curtain->m_fvVisFrustum[2]), "m"(curtain->m_fvVisFrustum[3]), "m"(*sphere), "r"((int)D_828 >> 3)
-                : "memory");
-#else
-            result = Vu0SphereHiddenByCurtain(*curtain, *sphere);
-#endif /* EE_INLINE_ASM */
-            int ok = result == true;
-            if (ok) return true;
-        }
-    }
-    return false;
+    return occlusionMan->isSphereOccluded(*sphere, occlusionMan->m_uiVisMask);
 }
 #endif

@@ -142,7 +142,7 @@ extern "C" void cRenderStateMan_update(int i, float x, float y, float blend)
     float decayed = row.m_inTunnel * 0.9f;
     row.m_inTunnel = inTunnel_D490(rider) ? decayed + 0.1f : decayed;
 
-    unsigned int groundId = rider->mGroundPolyId;
+    unsigned int groundId = rider->mGroundPolyId.m_uiRID;
     if (isValidId_D490(groundId)) {
         patch = patchOf_D490(groundId);
         if (i == 0) {

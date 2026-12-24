@@ -232,7 +232,7 @@ INCLUDE_ASM("ai/riderhandler", cRiderHandler__setControlState);
  *
  * @param cstate  the new control state (eControlState)
  */
-void cRiderHandler::_setControlState(int cstate)
+void cRiderHandler::_setControlState(eControlState cstate)
 {
     loseControlState(cstate);
     int old = ControlState;

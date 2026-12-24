@@ -38,9 +38,17 @@ struct cPlayerShadow {
     int ShadowBone[6];              // 0x17C [O]
     char unk_194[0xC];              // 0x194 padding
 
+    int GetShadowLockTID() const { return mLockTexture; }
+    const t4Matrix& GetTUVProjMat() const { return mTUVProjMat; }
+    const t4Vector& GetTUVScale() const { return mTUVScale; }
+    const t4Vector& GetTUVTrans() const { return mTUVTrans; }
+
     // Methods bound to their retail symbols by asm labels.
     cPlayerShadow() __asm__("cPlayerShadow_cPlayerShadow__FPv");
     void InitBones(int head, int lHand, int rHand, int lFoot, int rFoot, int hips) __asm__("cPlayerShadow_InitBones");
+    // The projection along @p projNorm that has the bones around @p projPos in it. The last argument isn't read.
+    void CalculateShadowProjection(const t3Vector& projPos, const t3Vector& objUp, const t3Vector& projNorm,
+                                   const t4Matrix* bones, const t4Vector* unused) __asm__("func_00374D00");
     void AddShadow() __asm__("cPlayerShadow_AddShadow");
     void LockShadowTexture() __asm__("cPlayerShadow_LockShadowTexture");
 

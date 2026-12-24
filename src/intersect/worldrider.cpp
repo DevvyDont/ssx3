@@ -15,7 +15,6 @@
 inline void* operator new[](unsigned int, void* p) { return p; }
 
 cRiderSphereTree* cRiderSphereTree_cRiderSphereTree(cRiderSphereTree* self);
-extern "C" void cRiderSphereTree__cRiderSphereTree(cRiderSphereTree* self, int flags);
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
@@ -48,12 +47,10 @@ cWorldRider::cWorldRider(cRiderSphereTree* ast, bool isLow)
 INCLUDE_ASM("intersect/worldrider", _$_11cWorldRider);
 #ifdef SKIP_ASM
 /**
- * Destroys a rider collision primitive: destroys its sphere-tree copy (cRiderSphereTree's destructor with g++'s
- * member flag 2, called by hand: the fork declares none on the class).
+ * Destroys a rider collision primitive, and with it its sphere-tree copy.
  */
 cWorldRider::~cWorldRider()
 {
-    cRiderSphereTree__cRiderSphereTree(&localTree, 2);
 }
 #endif
 #if !RETAIL_VTABLES

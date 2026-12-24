@@ -717,7 +717,7 @@ void cRider::flagEventWipeout(int anim, int isPunch, int surf, tCollideInfo* evt
     }
     RailslideMode = kRSM_None;
     cRider_verifyRailslideModeDEBUG_view(this);
-    cRider_doLeanPoseAdjust(this, (sXf_LP*)(&mPosition));
+    doLeanPoseAdjust(getOrientation());
     updateOrientationImplicit();
     mSlewed[0].target = 0.0f;
     mSlewed[0].cur = 0.0f;

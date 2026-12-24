@@ -107,7 +107,7 @@ struct cRenderStateMan {
     static const cIrradiance& ObjectIrradiance(int i) __asm__("cRenderStateMan_ObjectIrradiance");
     static void purge() __asm__("cRenderStateMan_purge");
     static void init() __asm__("cRenderStateMan_init");
-    static void* getIrradiance(int index) __asm__("cRenderStateMan_getIrradiance");
+    static const cIrradiance* getIrradiance(int index) __asm__("cRenderStateMan_getIrradiance");
     static float SunPitchOffset(int i) __asm__("cRenderStateMan_SunPitchOffset");
     static float SunYawOffset(int i) __asm__("cRenderStateMan_SunYawOffset");
     static float SunColorR(int i) __asm__("cRenderStateMan_SunColorR");

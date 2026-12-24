@@ -172,10 +172,10 @@ INCLUDE_ASM("be/beintbolt", cBEBoltInterface_getRiderCharProfile);
  * @param rider  race rider slot
  * @return the character record
  */
-void* cBEBoltInterface::getRiderCharProfile(int rider)
+cBECharProfileDB* cBEBoltInterface::getRiderCharProfile(int rider)
 {
     int profile = cBEBoltInterface::getProfileIndex(rider);
-    return getCharProfile(profile, cBEBoltInterface::getCharacterID(rider));
+    return (cBECharProfileDB*)getCharProfile(profile, cBEBoltInterface::getCharacterID(rider));
 }
 #endif
 
@@ -933,7 +933,7 @@ INCLUDE_ASM("be/beintbolt", cBEBoltInterface_getBoltDB__FPv);
  *
  * @return the bolt database
  */
-void* cBEBoltInterface::getBoltDB()
+cBEBoltDB* cBEBoltInterface::getBoltDB()
 {
     return &cBELibrary_boltDB;
 }

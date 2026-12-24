@@ -734,7 +734,7 @@ struct cSSXScriptEngine : cBXScriptEngine, cVidEngine, cDataManager {
         __asm__("cSSXScriptEngine_SelectScriptFromCategory");
     void* GetAnimationBankInfo(int bank) __asm__("cSSXScriptEngine_GetAnimationBankInfo__FPv");
     void* GetSoundBankInfo(int bank) __asm__("cSSXScriptEngine_GetSoundBankInfo__FPv");
-    void* GetSubjectRider(int slot, cScriptPlayerMain* pPlayer) __asm__("cSSXScriptEngine_GetSubjectRider");
+    cRider* GetSubjectRider(int slot, cScriptPlayerMain* pPlayer) __asm__("cSSXScriptEngine_GetSubjectRider");
     void* MakeTransitionObject(int type, int mode) __asm__("cSSXScriptEngine_MakeTransitionObject");
     void PlayTransportSequence(bool online, bool intro) __asm__("cSSXScriptEngine_PlayTransportSequence");
     bool EndTransportSequence() __asm__("cSSXScriptEngine_EndTransportSequence");

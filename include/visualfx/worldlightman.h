@@ -33,6 +33,7 @@
 struct cBXNash;
 struct cOverlapList;
 struct sWorldLight;
+struct tLightRecord;
 struct tARGB;
 struct tWorldPainterQuery;
 
@@ -192,7 +193,8 @@ struct cWorldLightMan {
     tLightCacheEntry* evictHashTableEntry(int priority) __asm__("cWorldLightMan_evictHashTableEntry");
     void IntersectLights1(void* pos, void* overlapList, cIrradiance* irradiance, int count)
         __asm__("cWorldLightMan_IntersectLights1");
-    void IntersectLights(void* point, void* mgrp, void** outp, int max) __asm__("cWorldLightMan_IntersectLights");
+    void IntersectLights(const t4Vector& Point, cOverlapList* Mgr, tLightRecord** Lights, int Max)
+        __asm__("cWorldLightMan_IntersectLights");
     float GetIntensity(const t4Vector& point, const tLightRecord& lp) __asm__("cWorldLightMan_GetIntensity");
     bool CalcLightDist(
             const t4Vector* point, const tLightRecord* light, float* outDist, float* outInvDist, float* outDot)

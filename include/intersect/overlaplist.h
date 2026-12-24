@@ -48,6 +48,16 @@ struct cOverlapList {
                                     //       splineIntersect walks it; the other get* set -1
     cTypedSpaceNode* typed[512];    // 0x214 [O]; [U] gettyped / geteverything fill it; splineIntersect reads it
 
+    // Bound to a Nash grid, with no list collected yet.
+    cOverlapList(cBXNash* theNash)
+    {
+        nash = theNash;
+        deletecount = 0;
+        numinstances = 0xFFFFFFFF;
+        numpatches = 0xFFFFFFFF;
+        numtyped = 0xFFFFFFFF;
+    }
+
     // Methods bound to their retail symbols by asm labels.
     void getinstances(tBoundBox* box) __asm__("cOverlapList_getinstances");
     void gettyped(tBoundBox* box) __asm__("cOverlapList_gettyped");

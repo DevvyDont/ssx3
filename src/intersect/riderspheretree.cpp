@@ -68,18 +68,10 @@ void* cRiderSphereTree::cRiderSphereTree1(cRiderSphereTree* src)
 #endif
 
 //100%
-INCLUDE_ASM("intersect/riderspheretree", cRiderSphereTree__cRiderSphereTree);
+INCLUDE_ASM("intersect/riderspheretree", _$_16cRiderSphereTree);
 #ifdef SKIP_ASM
-/**
- * Destroys a rider sphere tree; the only work is freeing the object when asked to.
- *
- * @param flags  g++ destructor flags; bit 0 set frees the object's memory
- */
-extern "C" void cRiderSphereTree__cRiderSphereTree(cRiderSphereTree* self, int flags)
+cRiderSphereTree::~cRiderSphereTree()
 {
-    if (flags & 1) {
-        operator_delete((int*)self);
-    }
 }
 #endif
 

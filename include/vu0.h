@@ -1973,6 +1973,16 @@ static inline float Vu0Reciprocal(float s)
 
 // ---- the operators and methods of bx/math3d.h ----
 
+inline void t4vect::clear()
+{
+#if EE_INLINE_ASM
+    typedef int tQuadword __attribute__((mode(TI)));
+    *(tQuadword*)this = 0;
+#else
+    x = y = z = w = 0.0f;
+#endif /* EE_INLINE_ASM */
+}
+
 inline t4Vector t4vect::operator+(const t4vect& b) const
 {
 #if EE_INLINE_ASM
@@ -2070,10 +2080,13 @@ inline void t4vect::operator+=(const t4vect& b)
 {
 #if EE_INLINE_ASM
     __asm__(
+        ".set push\n"
+        ".set noreorder\n"
         "lqc2      $vf3, %0\n"
         "lqc2      $vf4, %1\n"
         "vadd.xyzw $vf5, $vf3, $vf4\n"
         "sqc2      $vf5, %0\n"
+        ".set pop\n"
         : "+m"(*this)
         : "m"(b)
         : "memory");
@@ -2205,7 +2218,7 @@ inline t4Vector t4Matrix::operator*(const t4vect& v) const
         "vmaddw.xyzw $vf12, $vf7, $vf8w\n"
         "sqc2      $vf12, %0\n"
         : "=m"(r)
-        : "r"(this), "m"(v)
+        : "r"(this), "o"(v)
         : "memory");
     return r;
 #else
@@ -2268,6 +2281,91 @@ inline tPose tPose::operator*(const tPose& b) const
     r.Q = Q * b.Q;
     r.P = Q.xform(b.P - t4vect_Origin) + P;
     return r;
+}
+
+inline t4Vector tQuaternion::invxform(const t4vect& v) const
+{
+#if EE_INLINE_ASM
+    t4Vector r;
+    __asm__(
+        "lqc2      $vf4, %1\n"
+        "lqc2      $vf5, %2\n"
+        "vsub.w    $vf8, $vf8, $vf8\n"
+        "vopmula.xyz ACC, $vf4, $vf5\n"
+        "vopmsub.xyz $vf6, $vf5, $vf4\n"
+        "vopmula.xyz ACC, $vf4, $vf6\n"
+        "vopmsub.xyz $vf7, $vf6, $vf4\n"
+        "vmulaw.xyz ACC, $vf5, $vf0w\n"
+        "vmsubaw.xyz ACC, $vf6, $vf4w\n"
+        "vmsubaw.xyz ACC, $vf6, $vf4w\n"
+        "vmaddaw.xyz ACC, $vf7, $vf0w\n"
+        "vmaddw.xyz $vf8, $vf7, $vf0w\n"
+        "sqc2      $vf8, %0\n"
+        : "=m"(r)
+        : "m"(*this), "m"(v)
+        : "memory");
+    return r;
+#else
+    // each product twice, as in QuatRotate
+    t4Vector qv = Vec3Cross(*this, v);
+    t4Vector qqv = Vec3Cross(*this, qv);
+    qv *= w;
+    return t4Vector(v.x - qv.x - qv.x + qqv.x + qqv.x, v.y - qv.y - qv.y + qqv.y + qqv.y,
+                    v.z - qv.z - qv.z + qqv.z + qqv.z, 0.0f);
+#endif
+}
+
+inline t4Vector tQuaternion::getXAxis() const
+{
+    return t4Vector(1.0f - (y * y + z * z) * 2.0f, (x * y + w * z) * 2.0f, (x * z - w * y) * 2.0f, 0.0f);
+}
+
+inline t4Vector tQuaternion::getYAxis() const
+{
+    return t4Vector((y * x - w * z) * 2.0f, 1.0f - (z * z + x * x) * 2.0f, (y * z + w * x) * 2.0f, 0.0f);
+}
+
+inline t4Vector tQuaternion::getZAxis() const
+{
+    return t4Vector((z * x + w * y) * 2.0f, (z * y - w * x) * 2.0f, 1.0f - (x * x + y * y) * 2.0f, 0.0f);
+}
+
+inline void tQuaternion::prerotate(const t4vect& axis, float angle)
+{
+    *this = AxisAngle(axis, angle) * *this;
+}
+
+inline void tQuaternion::prerotateto(const t4vect& from, const t4vect& to)
+{
+    tquat_prerotateto((t4Vector*)this, (const t4Vector*)&from, (const t4Vector*)&to);
+}
+
+inline void tQuaternion::getAngleAxis(float& angle, t4Vector& axis) const
+{
+    if (0.0f < w) {
+        angle = 2.0f * (1.5707964f - func_0031C128(MinOf(w, 1.0f)));
+        if (0.00001f <= angle) {
+            axis = t4Vector(x, y, z, 0.0f) / fSin(angle * 0.5f);
+            return;
+        }
+    } else {
+        angle = 2.0f * (1.5707964f - func_0031C128(-MaxOf(w, -1.0f)));
+        if (0.00001f <= angle) {
+            axis = t4Vector(x, y, z, 0.0f) / fSin(angle * -0.5f);
+            return;
+        }
+    }
+    axis = t4vect_XAxis;
+}
+
+inline t4Vector tPose::xform(const t4vect& p) const
+{
+    return Q.xform(p - t4vect_Origin) + P;
+}
+
+inline void tPose::matrix(t4Matrix& mat) const
+{
+    QuatPosToMat4Volatile(&mat, Q, P);
 }
 
 inline void t4Matrix::operator*=(const t4Matrix& b)

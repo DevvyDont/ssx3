@@ -821,23 +821,7 @@ sDrawState* cGraphicsMan::CurrentDrawState1()
     return m_pCurrentDrawState;
 }
 #endif
-//100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetDepthMask);
-#ifdef SKIP_ASM
-/**
- * Sets the depth-mask bit (bit 22 of word 1) of the current draw state (*m_pCurrentDrawState).
- *
- * Only bit 0 of @p enable is used.
- *
- * @param enable  the depth mask mode (On Tour eGMDepthMaskMode); bit 0 is stored
- */
-void cGraphicsMan::SetDepthMask(int enable)
-{
-    int *drawState = (int*)m_pCurrentDrawState;
-    int bit = (enable << 22) & 0x400000;
-    drawState[1] = (drawState[1] & ~0x400000) | bit;
-}
-#endif
+HEADER_INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetDepthMask);
 HEADER_INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetDrawLayer);
 //100%
 INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetConstantColour);
@@ -1409,34 +1393,8 @@ void cGraphicsMan::loadexecpurge()
 
 HEADER_INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetPixelTest);
 HEADER_INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetTexture);
-//100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_PushDrawState);
-#ifdef SKIP_ASM
-/**
- * Pushes the draw-state stack: copies the current draw state into the next entry and makes that entry current. No
- * overflow check.
- */
-void cGraphicsMan::PushDrawState()
-{
-    sDrawState* top = m_pCurrentDrawState;
-    top[1] = top[0];
-    m_pCurrentDrawState = m_pCurrentDrawState + 1;
-}
-#endif
-//100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_PopDrawState);
-#ifdef SKIP_ASM
-/**
- * Pops the draw-state stack: moves m_pCurrentDrawState back one sDrawState (20 bytes).
- *
- * No underflow check; the preview's version asserted that the pointer was above m_drawStateStack.
- *
- */
-void cGraphicsMan::PopDrawState()
-{
-    m_pCurrentDrawState--;
-}
-#endif
+HEADER_INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_PushDrawState);
+HEADER_INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_PopDrawState);
 //100%
 INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_DrawStateChanged);
 #ifdef SKIP_ASM

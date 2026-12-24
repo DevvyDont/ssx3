@@ -780,7 +780,7 @@ bool tActiveAvalancheNode::update(float currTime)
         tAvalancheNode* nodeData = m_node;
         t4Vector* colour = &m_colour;
         if (nodeData->m_baseType != tAvalancheNode::kBase_Permanent && nodeData->m_hasEmitter != 0) {
-            void* org = &t4vect_Zero;
+            const t4Vector* org = &t4vect_Zero;
             cDynamicColourEmitter* em = &m_emitter;
             m_emitter.m_emitter.Cr0.w = m_emitterAlphaScale;
             int alive = currTime < nodeData->m_life;

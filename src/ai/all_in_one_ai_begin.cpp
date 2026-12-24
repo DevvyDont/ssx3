@@ -249,7 +249,7 @@ INCLUDE_ASM("ai/all_in_one_ai_begin", cBeing_getVelocity__FPv);
  */
 t4Vector* cBeing::getVelocity()
 {
-    return &t4vect_Zero;
+    return (t4Vector*)&t4vect_Zero;
 }
 #endif
 
@@ -293,7 +293,7 @@ INCLUDE_ASM("ai/all_in_one_ai_begin", cBeing_getPosition__FPv);
  */
 t4Vector* cBeing::getPosition()
 {
-    return &t4vect_Zero;
+    return (t4Vector*)&t4vect_Zero;
 }
 #endif
 
@@ -887,7 +887,7 @@ INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_getPatchRID);
  */
 int cRider::getPatchRID()
 {
-    return ((int)mGroundPolyId);
+    return mGroundPolyId.m_uiRID;
 }
 #endif
 //100%

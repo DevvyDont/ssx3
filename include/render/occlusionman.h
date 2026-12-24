@@ -13,6 +13,7 @@
 #include "bx/math3d.h"                // t4Vector
 #include "world/instancerecord.h"     // tf4Vector
 #include "bx/memory.h"
+#include "eeasm.h"
 
 // An occluder plane from the world data (On Tour: tVisCurtainRecord : tVisCurtainRecord_PSP : _tPSPVisCurtainRecord,
 // 0xD0). Retail keeps the planes in cOcclusionMan's doubly linked list: [U] addVisCurtain / removeVisCurtain link them
@@ -58,6 +59,8 @@ struct cOcclusionMan {
     // Methods bound to their retail symbols by asm labels.
     void addVisCurtain(tVisCurtainRecord* curtain) __asm__("cOcclusionMan_addVisCurtain");
     void removeVisCurtain(tVisCurtainRecord* curtain) __asm__("cOcclusionMan_removeVisCurtain");
+    // Whether one of the curtains in view (those in visMask) hides the whole sphere.
+    bool isSphereOccluded(const t4Vector& sphere, unsigned int visMask);
     void updateView(const tBoundBox& bb) __asm__("cOcclusionMan_updateView");
     void updateVisPlane(const t4Vector& eyep, tVisCurtainRecord* frustumPtr) __asm__("cOcclusionMan_updateVisPlane");
 
@@ -86,6 +89,52 @@ CHECK_OFFSET(tVisCurtainRecord, m_PadBytes, 0x0C4);
 CHECK_SIZE(tVisCurtainRecord, 0xD0);
 CHECK_SIZE(tVisInView, 0x8);
 CHECK_SIZE(cOcclusionMan, 0x114);
+
+#if !EE_INLINE_ASM
+static inline bool Vu0SphereHiddenByCurtain(const tVisCurtainRecord& curtain, const t4Vector& sphere);
+#include "vu0prog.h"        // it includes this file: hence the declaration
+#else
+extern char D_828[];        // the VU0 program that tests a sphere against a curtain and its four frustum planes
+#endif
+
+inline bool cOcclusionMan::isSphereOccluded(const t4Vector& sphere, unsigned int visMask)
+{
+    int mask = visMask;
+    for (int i = 0; i < m_iNumActive; i++) {
+        int bit = 1 << i;
+        if (mask & bit) {
+            const tVisCurtainRecord* curtain = m_InView[i].pVis;
+            int hidden;
+#if EE_INLINE_ASM
+            __asm__ __volatile__(
+                ".set push\n"
+                ".set noreorder\n"
+                "lqc2      $vf1, %1\n"
+                "lqc2      $vf2, %2\n"
+                "lqc2      $vf3, %3\n"
+                "lqc2      $vf4, %4\n"
+                "lqc2      $vf5, %5\n"
+                "lqc2      $vf6, %6\n"
+                "ctc2.ni   %7, $vi27\n"
+                "vnop\n"
+                "vnop\n"
+                "vcallmsr  $vi27\n"
+                "cfc2.i    %0, $vi1\n"
+                ".set pop\n"
+                : "=&r"(hidden)
+                : "m"(curtain->m_fvPlaneCoeffs), "m"(curtain->m_fvVisFrustum[0]), "m"(curtain->m_fvVisFrustum[1]),
+                  "m"(curtain->m_fvVisFrustum[2]), "m"(curtain->m_fvVisFrustum[3]), "m"(sphere), "r"((int)D_828 >> 3)
+                : "memory");
+#else
+            hidden = Vu0SphereHiddenByCurtain(*curtain, sphere);
+#endif /* EE_INLINE_ASM */
+            int isHidden = hidden == true;      // not in the if: it shows in the code
+            if (isHidden)
+                return true;
+        }
+    }
+    return false;
+}
 
 extern "C" int cOcclusionMan__VisSortFunc(const void* lhs, const void* rhs);
 

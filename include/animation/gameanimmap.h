@@ -49,6 +49,7 @@ struct tAnimID {
     // [O] tAnimID(int s, int i); [R] the scripter unit's static init builds kAnimIDInvalid as (-1, -1) (view
     // sSlot_3E60, kAnimIDInvalid_scripter).
     tAnimID(int s, int i) { SourceID = s; AnimID = i; }
+    int word() const { return *(const int*)this; }  // the whole of it, as cRiderAnimBase and cGameAnimMap keep it
 #endif
 };
 

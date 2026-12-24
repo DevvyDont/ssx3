@@ -212,7 +212,8 @@ void Hold(cRider* r, int leave)
     float dir[2];
     Spot(r, &pos, dir);
     const int lifted = r->getMotionState() == MS_Air && r->getControlState() == CS_NaturalAir;
-    r->putAt(pos, dir, kDropHeight, kAID_AirCycle);
+    const t4Vector front(dir[0], dir[1], 0.0f, 0.0f);
+    r->putAt(pos, front, kDropHeight, kAID_AirCycle);
     if (!lifted) {
         r->setMotionState(MS_Air);
         r->setControlState(CS_NaturalAir);

@@ -48,6 +48,8 @@ struct t4vect;
 
 struct tLightRecord;                 // visualfx/worldlightman.h (0x70 bytes)
 struct tARGB;
+struct t4Matrix;
+struct t4vect;
 
 struct cLightInst {
     tLightRecord* mpRecord;          // 0x0 (ours) [U] cPS2LightMan_CreateLights stores the light's record (`obj[0] =

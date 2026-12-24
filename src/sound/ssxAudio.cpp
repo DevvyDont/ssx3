@@ -1510,7 +1510,7 @@ bool cSSXAudio::ReplayMode()
 {
     if (cAudioInterface::isInGame()) {
         if (cAudioInterface::getGame()->Replay != 0) {
-            if (cAudioInterface::getGame()->Replay->isPlaying()) {
+            if (cAudioInterface::getGame()->Replay->isPlayback()) {
                 return true;
             }
         }
@@ -2008,7 +2008,7 @@ void cSSXAudio::ReactToWPAmbienceEvent(cRider* rider, const tWPInGameData* data)
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_RiderCreated__FPv);
 #ifdef SKIP_ASM
-void cSSXAudio::RiderCreated()
+void cSSXAudio::RiderCreated(cRider* rider)
 {
 }
 #endif

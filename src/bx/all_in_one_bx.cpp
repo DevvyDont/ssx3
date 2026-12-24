@@ -81,11 +81,11 @@ extern "C" void __sti__all_in_one_bx_cpp(int init, int prio)
             new (t3vect_XAxis) sV3_0550(1.0f, 0.0f, 0.0f);
             new (t3vect_YAxis) sV3_0550(0.0f, 1.0f, 0.0f);
             new (t3vect_ZAxis) sV3_0550(0.0f, 0.0f, 1.0f);
-            new (&t4vect_Zero) t4Vector(0.0f, 0.0f, 0.0f, 0.0f);
-            new (&t4vect_Origin) t4Vector(0.0f, 0.0f, 0.0f, 1.0f);
-            new (&t4vect_XAxis) t4Vector(1.0f, 0.0f, 0.0f, 0.0f);
-            new (&t4vect_YAxis) t4Vector(0.0f, 1.0f, 0.0f, 0.0f);
-            new (&t4vect_ZAxis) t4Vector(0.0f, 0.0f, 1.0f, 0.0f);
+            new ((void*)&t4vect_Zero) t4Vector(0.0f, 0.0f, 0.0f, 0.0f);
+            new ((void*)&t4vect_Origin) t4Vector(0.0f, 0.0f, 0.0f, 1.0f);
+            new ((void*)&t4vect_XAxis) t4Vector(1.0f, 0.0f, 0.0f, 0.0f);
+            new ((void*)&t4vect_YAxis) t4Vector(0.0f, 1.0f, 0.0f, 0.0f);
+            new ((void*)&t4vect_ZAxis) t4Vector(0.0f, 0.0f, 1.0f, 0.0f);
             new (t3mat_Identity) sM33_0550();
             new (t4mat_Identity) sM44_0550(1.0f);
             new (t4mat_Zero) sM44_0550(0.0f);

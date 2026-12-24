@@ -135,7 +135,7 @@ void cResetControl::update(const tResetCmd& cmd)
         const t4Vector& dir = cPath_getPathHeading(rider->AIPath, rider->PathParam);
         if (cBE::getBE()->getInterface(0) != 0 && cBENewRaceInterface_newRace.cGameEvent == kGAMEEVENT_SUPERPIPE)
             range = 1000.0f;
-        putAt(PathPos, (const float*)&dir, range, kAID_AirCycle);
+        putAt(PathPos, dir, range, kAID_AirCycle);
         cleanupAfterPutAt(true);
         if (IsAutoReset != 0)
             flagEventBoostPowerUp(1, mMetrix->evReset(false));

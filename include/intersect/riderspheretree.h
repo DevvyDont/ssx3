@@ -11,6 +11,7 @@
 // the comment).
 
 #include "layout.h"
+#include "bx/memory.h"
 #include "bx/math3d.h"
 
 struct tPose;
@@ -47,6 +48,8 @@ struct cRiderSphereTree {
     tSphereList sphList[20];        // 0x030 [O] tSphereList[20] (0x280 bytes)
 
     // Methods bound to their retail symbols by asm labels.
+    ~cRiderSphereTree();
+    static void operator delete(void* p) { operator_delete((int*)p); }
     void* cRiderSphereTree1(cRiderSphereTree* src) __asm__("cRiderSphereTree_cRiderSphereTree1");
     void Init1(float radius) __asm__("cRiderSphereTree_Init1");
     void Init(tPose* poses, int n, const int* ids, const float* radii, int user, float radius)
@@ -75,6 +78,5 @@ CHECK_OFFSET(cRiderSphereTree, sphList, 0x030);
 CHECK_SIZE(cRiderSphereTree, 0x2B0);
 
 cRiderSphereTree* cRiderSphereTree_cRiderSphereTree(cRiderSphereTree* self);
-extern "C" void cRiderSphereTree__cRiderSphereTree(cRiderSphereTree* self, int flags);
 
 #endif

@@ -69,6 +69,9 @@ struct cBERaceDB {
                                 //      item also sets; [U] cGameModeMan::iCurrentGamePath copies it
     signed char cGameEvent;     // 0x4A [P] getGameEvent; [R] setGameEvent (was D_00535C12); [U] initGameMode's argument
     signed char cDifficultyLevel; // 0x4B [P] get/setDifficultyLevel (lb/sb 0x4B; no On Tour counterpart)
+
+    int getGameMode() const { return cGameMode; }
+    int getGamePath() const { return cGamePath; }
 };
 
 CHECK_OFFSET(cBERaceDB, playerID, 0x00);

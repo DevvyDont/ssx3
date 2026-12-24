@@ -2464,7 +2464,7 @@ INCLUDE_ASM("sound/ssxSFX", cSSXAudio_UpdateTrackBanks);
 void cSSXAudio::UpdateTrackBanks()
 {
     cRider* rider = cAudioInterface::getAI()->getRider(0);
-    int patchRID = (int)rider->mGroundPolyId;
+    int patchRID = rider->mGroundPolyId.m_uiRID;
     int onPatch = patchRID != -1;
     if (onPatch) {
         if ((patchRID & 0xFF) != (mLastPatchRID & 0xFF)) {

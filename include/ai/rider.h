@@ -2,34 +2,14 @@
 #define AI_RIDER_H
 #pragma interface
 
-// cRider: one snowboarder (player, CPU or mission rider). EA's header was ../source/ai/rider.h
-// (preview build assert path).
+// cRider: one snowboarder, a player's, the computer's or a mission's.
 //
-// cRider : cRiderState, cBeing, cScriptObjRider. cRiderState (On Tour) holds the state from 0x000 (On Tour's starts
-// with the same opponent table, tOpponentInfo Opponents[4]; retail's has 6). cBeing (object/being.h) is the primary
-// base, its vptr at 0x6C0, whose virtuals cRider overrides (rider->getAIIndex()). cScriptObjRider
-// (scripter/scriptobjrider.h: cScriptEntity, cScriptObject) is the rider's NIS script object at 0x6D0, whose
-// OnStart/OnEndObjectUse, OnInSeqKeyEvent / OnInSeqUpdate and GetAttachedRider cRider overrides. Source: the three
-// vtables the destructor (_$_6cRider) installs, [P] the preview's _vt$6cRider / $15cScriptObjRider /
-// $13cScriptObject. A real class (`#pragma interface`; the equates after it bind g++'s names to the retail tables);
-// cRider's own members follow at their retail offsets, each pinned by CHECK_OFFSET. cBeing is not at offset 0: a
-// cRider* converts to a cBeing* with a null test, so code calls the virtuals on the cRider* and reaches the vptr as
-// VPTR_AT(rider, sizeof(cRiderState)) (the other two as RIDER_SCRIPTOBJRIDER_VPTR / RIDER_SCRIPTOBJECT_VPTR).
+// It is the rider itself: where it is and how it moves (cRiderState), what the world sees of it (cBeing), its use as an
+// actor by a script (cScriptObjRider), and its model, animation, sounds and path. What it does is in its parts, which
+// share it as a virtual base: cRiderHandler's motions, controls and effects (ai/riderhandler.h), and through it
+// cPlayer, cComputer and cMissionRider. The game runs updateSplit1 .. updateSplit12 in turn, each for all riders.
 //
-// cRider is a *virtual* base of the 31 rider parts of cRiderHandler (ai/riderhandler.h: cGroundMotion,
-// cWipeoutMotion, ..., cCheatFX) and so of cPlayer (at +0xE10), cComputer (+0xF50) and cMissionRider; the preview names
-// their tables _vt$<Part>$6cRider. It is abstract (slot 20, scorePath, is pure).
-//
-// Field names come from, in order of strength:
-//   [R] a retail accessor body (e.g. cRider_getAIIndex = cRider::getAIIndex: lw v0,0x86C(a0));
-//   [P] a preview-build accessor, carried to retail by tools/layout_xlate.py ("seen" = the offset pair
-//       was observed in aligned preview/retail code; "bracketed" = between two observed pairs with the
-//       same shift) and confirmed by how retail code uses the field;
-//   [U] how the matched code uses it (comment says how);
-//   [X] andersfischernielsen/ssx3-decomp (MIT), docs/investigation/structs/rider.md: a field map of the
-//       same class built from Ghidra, live PCSX2 reads and RAM dumps, matched to ours by offset (their
-//       Rider is our cRider: every named offset agrees). Only their high/med-confidence names are used.
-// Everything else is unk_XXX. Rename only with evidence, and say which kind.
+// Names are On Tour's where it has them. Where each member's name and meaning come from: docs/classes/rider.md.
 
 #include "ai/surfacetype.h"
 #include "ai/motionstate.h"
@@ -43,12 +23,12 @@
 #include "render/irradiance.h"
 #include "intersect/worldinttypes.h"   // tIntHint
 #include "path/pathstarttype.h"
+#include "world/worldcache.h"   // tResourceID
 
 class cRiderAnim;
 struct cAirPredictor;
-struct sVec4;
-struct sXf_LP;
 struct tBoundBox;                    // world/worldview.h
+struct tLightRecord;                 // render/irradiance.h
 
 struct cAttachedEmitterFX;          // visualfx/attachedemitterfx.h
 struct cFocusBox;                   // ai/focusbox.h
@@ -57,32 +37,13 @@ class cRiderMetrix;
 class cRiderHandler;
 struct cPlayerShadow;                // render/playershadow.h
 
-// Virtual slots of cRider's primary vtable (_vt$6cRider, retail cRider_vtbl), as used by
-// `vt[k].fn(sub + vt[k].delta)` with sub = &self->mVtbl. Names from the preview vtable.
-enum {
-    kRiderVt_delete = 1,          // deleting destructor (_$_6cRider)
-    kRiderVt_getVelocity = 2,
-    kRiderVt_isIntersecting = 3,
-    kRiderVt_applyBoost = 4,      // (const t4Vector* impulse): cRider_applyBoost
-    kRiderVt_getPosition = 5,
-    kRiderVt_getTransform = 6,
-    kRiderVt_getAIIndex = 7,
-    kRiderVt_isHuman = 8,
-    kRiderVt_isComputer = 9,
-    kRiderVt_transport = 10,
-    kRiderVt_resetToPath = 11,
-    kRiderVt_vibrationReset = 16,
-    kRiderVt_vibrationBump = 17,
-    kRiderVt_vibrationRumble = 18,
-    kRiderVt_vibrationUpdate = 19
-};
-
 // A value that slides towards a target by at most `rate` a frame.
 struct cSlider {
     float cur;
     float rate;
     float target;
 
+    void Update();      // a frame's slide
     // Jumps to v and stays there.
     void Set(float v) { target = v; cur = v; rate = 0.0f; }
     // Slides toward v by newRate a frame from now on.
@@ -90,25 +51,18 @@ struct cSlider {
 };
 typedef cSlider sRiderChannel; // the old name
 
-// One per rider in the race, indexed by the *other* rider's mAIIndex (cRider_checkOpponentCollisions: rider-vs-rider contact and shove
-// timing). 6 of them fill cRider 0x000-0x0D8 exactly: a fixed 6-rider table (docs/subsystems/riders-cap.md).
-// It is On Tour's struct tOpponentInfo (0x20: IsValid, IsHuman, XYDist, Theta, CollideTick, OverlapTick, PunchTick,
-// ShouldTaunt, LastTauntTick; its two leading bools are words in retail, so retail is 0x24 with the same order).
-// [Views group A: IsHuman added at 0x4; the other On Tour names are noted per field, not applied.]
+// What a rider knows of another one (On Tour: tOpponentInfo). The three ticks: when they last ran into each other,
+// overlapped, and when this one last punched the other.
 struct sRiderPair {
-    int mValid;         // [X] tested as "active" (cRider_checkOpponentCollisions); On Tour IsValid
-    int IsHuman;        // 0x04 [O] tOpponentInfo::IsHuman (bool, a word in retail); [U] cAI_RefreshGroupAI fills it with
-                        //      that rider's isHuman(); cComputer_myOpponentIndex tests it with mValid (view
-                        //      sComputer_0010D8F8::b)
-    float mDistance;       // [X] distance to that rider, compared < 1000 (cRider_checkForProximityAction); On Tour XYDist
-    float mAngle;       // [X] bearing to that rider; minus the heading, wrapped to +-pi (cRider_checkForProximityAction); On Tour Theta
-    int CollideTick;         // a tick (cRider_checkOpponentCollisions); On Tour CollideTick
-    int OverlapTick;         // a tick (cRider_checkOpponentCollisions); On Tour OverlapTick
-    int PunchTick;         // a tick (cRider_checkOpponentCollisions); On Tour PunchTick
-    int mAggressive;         // [X] tested nonzero (cRider_checkForProximityAction); On Tour ShouldTaunt
-    int LastTauntTick;  // 0x20 [O] tOpponentInfo::LastTauntTick (after ShouldTaunt = mAggressive, as here); [U] the
-                        //      tick of the last taunt glance, compared against now - 600
-                        //      (cRider_checkForProximityAction)
+    int mValid;
+    int IsHuman;                            // 0x04
+    float mDistance;
+    float mAngle;                           // its bearing
+    int CollideTick;
+    int OverlapTick;
+    int PunchTick;
+    int mAggressive;
+    int LastTauntTick;                      // 0x20
 };
 
 CHECK_OFFSET(sRiderPair, mValid, 0x00);
@@ -133,10 +87,7 @@ struct tPathIntersectInfo;    // path/basepath.h
 struct cOverlapList;          // intersect/overlaplist.h
 struct cScriptPlayerEntity;   // inseq/scriptplayerentity.h
 
-// A path event's type (tPathEventNode::Type). [O] On Tour's enum tPathEventType, names and values. [U]
-// cRider_flagEventPathEvent finishes the race on 1 and marks a replay chapter on 11 (cReplay_eventChapter); the
-// computer's look-ahead finds 15, 16, 17 and 19 in cComputer_checkForRail, checkForJumpEvent, checkForSpeedZone and
-// checkForBoardPress.
+// What a stretch of a path is for (tPathEventNode::Type).
 enum tPathEventType {
     PE_Null = 0, PE_FinishLine = 1, PE_Lap = 2, PE_Start = 3, PE_Shortcut = 4, PE_ShortcutOut = 5, PE_NearlyDone = 6,
     PE_OutOfGate = 7, PE_Tunnel = 8, PE_HalfWayPoint = 9, PE_End = 10, PE_Chapter = 11, PE_ResetZoneStart = 12,
@@ -144,108 +95,102 @@ enum tPathEventType {
     PE_BoardPress = 19, PE_Fork = 20, PE_Num = 21
 };
 
-// One path event in range (On Tour struct tPathEventNode, size 0x10; path/basepath.h only forward-declares it). cRider
-// keeps 12 of them at 0x4DC (PathEventsCur). Layout [O]; [U] cPath_getEventsInRange copies these 16-byte entries
-// out of cPath::Events, and cRider_updateTrackPath copies count << 4 bytes.
+// A stretch of a path that means something to who comes along.
 struct tPathEventNode {
-    int Type;           // 0x0 [O] tPathEventType
-    int Arg;            // 0x4 [O]
-    float ParamStart;   // 0x8 [O]; [U] the event walks' range start
-    float ParamEnd;     // 0xC [O]; [U] the event walks' range end
+    int Type;                               // 0x0 tPathEventType
+    int Arg;                                // 0x4
+    float ParamStart;                       // 0x8 where on the path
+    float ParamEnd;                         // 0xC
 };
 
-// cRider::tLegInfo (On Tour, nested in cRider; size 0x30). [P] the preview asserts "RightLeg.ThighSkelIndex >= 0",
-// "RightLeg.CalfSkelIndex >= 0", "RightLeg.FootSkelIndex >= 0" (and the LeftLeg ones) name the members.
 struct tLegInfo {
-    int ThighSkelIndex;     // 0x00 [O] [P]
-    int CalfSkelIndex;      // 0x04 [O] [P]
-    int FootSkelIndex;      // 0x08 [O] [P]; [U] cRider_RenderShadow reads both legs' (unk_8E8 / unk_918) as bone indices
-    tPose BoardRelativePose; // 0x10 [O]; [U] cRider_updateSkeleton combines it with the board bone for cRider_doLegIK
+    int ThighSkelIndex;                     // 0x00
+    int CalfSkelIndex;                      // 0x04
+    int FootSkelIndex;                      // 0x08
+    tPose BoardRelativePose;                // 0x10 the foot on the board
 };
 
-// A ray / sphere-tree hit (On Tour struct tIntersectInfo, size 0x80; wscript/wscriptman.h only forward-declares it).
-// cRider keeps its last object hit at 0x9E0 (CollideIntersectInfo). Retail confirms Ipos / Inorm / Ivel / Inst / Mesh
-// (sContact_5398 pos / normal / vel / surf / idx in cRider_checkObjectCollisions) and u / v (copied to cRider 0xAAC /
-// 0xAB0 by cRider_SetNISGroundVectors); the rest is [O] only.
-struct tIntersectInfo {
-    t4Vector Ipos;              // 0x00 [O] [U]
-    t4Vector Inorm;             // 0x10 [O] [U]
-    t4Vector Ivel;              // 0x20 [O] [U]
-    t4Vector Iangvel;           // 0x30 [O]
-    float Iparam;               // 0x40 [O]
-    int HitType;                // 0x44 [O] tHitType
-    bxSphereTree* SphTree;      // 0x48 [O]
-    int Stype;                  // 0x4C [O] eSurfaceType
-    tInstanceRecord* Inst;      // 0x50 [O]; [P] assert "CollideIntersectInfo.Inst == 0"; [U] cRider_updateSplit10 (unk_A30)
-    tPatchRecord* Patch;        // 0x54 [O]
-    tSplineRecord* Spline;      // 0x58 [O]
-    int Mesh;                   // 0x5C [O]; [U] the triangle index (sContact_5398.idx, TriFlags_5398)
-    int Face;                   // 0x60 [O]
-    int Seg;                    // 0x64 [O]
-    float T;                    // 0x68 [O]
-    float u;                    // 0x6C [O]; [U] cRider_SetNISGroundVectors (hit f6C -> PatchUV.x)
-    float v;                    // 0x70 [O]; [U] cRider_SetNISGroundVectors (hit f70 -> PatchUV.y)
+// The rider's clothes and hair blow about in the wind: a secondary animation for the head, the torso and the legs each,
+// played by the sequencers HeadRel2nd, TorsoRel2nd and LegsRel2nd. (Names ours; On Tour's cRider has none of it.)
+struct tSecondaryAnim {
+    int IsEnabled;                          // 0x00 something is worn there that can blow about
+    tQuaternion RestRot;                    // 0x10 the inverse of the bone's rotation in the cruise pose
+    tQuaternion RestRotFakie;               // 0x20 the same, riding fakie
+};
 
-    // A patch's m_sSurfaceFlags (EA's names, [O]; there they return bool).
+// What a line or a set of spheres hit.
+struct tIntersectInfo {
+    t4Vector Ipos;                          // 0x00 where
+    t4Vector Inorm;                         // 0x10 the surface's normal there
+    t4Vector Ivel;                          // 0x20 how it moves
+    t4Vector Iangvel;                       // 0x30
+    float Iparam;                           // 0x40
+    int HitType;                            // 0x44
+    bxSphereTree* SphTree;                  // 0x48
+    int Stype;                              // 0x4C eSurfaceType
+    tInstanceRecord* Inst;                  // 0x50 what was hit: an object, a patch or a spline
+    tPatchRecord* Patch;                    // 0x54
+    tSplineRecord* Spline;                  // 0x58
+    int Mesh;                               // 0x5C the triangle
+    int Face;                               // 0x60
+    int Seg;                                // 0x64
+    float T;                                // 0x68
+    float u;                                // 0x6C where in the patch
+    float v;                                // 0x70
+
+    // A patch's m_sSurfaceFlags (On Tour's names).
     static int isPatchBoostSurface(short flags) { return flags & 0x10; }
     static int isPatchOrientableSurface(short flags) { return flags & 0x8; }
     static int isPatchResetSurface(short flags) { return flags & 0x2; }
 };
 
-// A collision response (On Tour struct tCollideInfo, size 0x40). [U] sInfo_5398 {pos, dir, normal, speed}
-// (cRider_checkObjectCollisions builds it: contact pos, normalised velocity, contact normal, closing speed).
+// How a rider ran into something.
 struct tCollideInfo {
-    t4Vector Pos;               // 0x00 [O] [U]
-    t4Vector Direct;            // 0x10 [O] [U]
-    t4Vector Reflect;           // 0x20 [O] [U]
-    float Vel;                  // 0x30 [O] [U]
+    t4Vector Pos;                           // 0x00
+    t4Vector Direct;                        // 0x10 where the rider was going
+    t4Vector Reflect;                       // 0x20 the normal of what it hit
+    float Vel;                              // 0x30 how fast they closed
 };
 
-// tIntHint (cRider's mLineHint / mWallHint): intersect/worldinttypes.h.
-
-// One snow surface's physics and effects settings (On Tour struct tSurfData, 0xB0). [Staged by views group A.]
-// cGroundMotion_getSlipForce (On Tour getSlipForce(const tSurfData* snow, float v, float gforce)) reads SlipFriction at
-// 0x90: four (x, y) points of a piecewise-linear curve (view sHpCfg_13CCF0 / sCurvePt_13CCF0 in
-// src/ai/control/handplantcontrol.cpp). Retail 0x90 is On Tour's 0x90 (On Tour's one bool, IsResetSurface, is padded
-// to a word there too), so the other members are placed at On Tour's offsets, [O] only until a retail use confirms them.
+// How one kind of ground rides and looks, by eSurfaceType.
 struct tSurfData {
-    float Gravity;                  // 0x00 [O]
-    float TerminalVelocity;         // 0x04 [O]
-    float Dig;                      // 0x08 [O]
-    float MaxLeanAngle;             // 0x0C [O]
-    float AirHeight;                // 0x10 [O]
-    float PowderDepth1G;            // 0x14 [O]
-    float PowderDepth3G;            // 0x18 [O]
-    float PowderDamping;            // 0x1C [O]
-    float AutoBoostSpeed;           // 0x20 [O]
-    float AutoBoostFactor;          // 0x24 [O]
-    float SlopeFactorHeadMult;      // 0x28 [O]
-    float BackTurnHeadMult;         // 0x2C [O]
-    float TurnKickFlare;            // 0x30 [O]
-    float TurnHeadAdjustRate;       // 0x34 [O]
-    float TurnAdjustRate;           // 0x38 [O]
-    float LandingHardness;          // 0x3C [O]
-    float MaxLandingPenetrationVel; // 0x40 [O]
-    int IsResetSurface;             // 0x44 [O] bool
-    float WakeAlpha;                // 0x48 [O]
-    float WakeSpeed;                // 0x4C [O]
-    int CloudySprayActive;          // 0x50 [O]
-    float CloudySprayMaxHeight;     // 0x54 [O]
-    int ParticleSnowTrailActive;    // 0x58 [O]
-    float SnowBuildupAmount;        // 0x5C [O]
-    int ImpactActive;               // 0x60 [O]
-    int ImpactLarge;                // 0x64 [O]
-    float ImpactMultiplier;         // 0x68 [O]
-    float RockSprayChance;          // 0x6C [O]
-    float SmallChunkySprayChanceScale; // 0x70 [O]
-    float LargeChunkySprayChanceScale; // 0x74 [O]
-    int ChunksUseWakeVelocity;      // 0x78 [O]
-    float MinChunkWakeVelocityMult; // 0x7C [O]
-    float MaxChunkWakeVelocityMult; // 0x80 [O]
-    int HasVeryTightTurnWake;       // 0x84 [O]
-    int GrindingParticles;          // 0x88 [O]
-    int GrindingSparks;             // 0x8C [O]
-    t2Vector SlipFriction[4];       // 0x90 [O] a curve (cfmGraphEval): km/h -> the share of the speed lost a second
+    float Gravity;                          // 0x00
+    float TerminalVelocity;                 // 0x04
+    float Dig;                              // 0x08
+    float MaxLeanAngle;                     // 0x0C
+    float AirHeight;                        // 0x10
+    float PowderDepth1G;                    // 0x14
+    float PowderDepth3G;                    // 0x18
+    float PowderDamping;                    // 0x1C
+    float AutoBoostSpeed;                   // 0x20
+    float AutoBoostFactor;                  // 0x24
+    float SlopeFactorHeadMult;              // 0x28
+    float BackTurnHeadMult;                 // 0x2C
+    float TurnKickFlare;                    // 0x30
+    float TurnHeadAdjustRate;               // 0x34
+    float TurnAdjustRate;                   // 0x38
+    float LandingHardness;                  // 0x3C
+    float MaxLandingPenetrationVel;         // 0x40
+    int IsResetSurface;                     // 0x44
+    float WakeAlpha;                        // 0x48
+    float WakeSpeed;                        // 0x4C
+    int CloudySprayActive;                  // 0x50
+    float CloudySprayMaxHeight;             // 0x54
+    int ParticleSnowTrailActive;            // 0x58
+    float SnowBuildupAmount;                // 0x5C
+    int ImpactActive;                       // 0x60
+    int ImpactLarge;                        // 0x64
+    float ImpactMultiplier;                 // 0x68
+    float RockSprayChance;                  // 0x6C
+    float SmallChunkySprayChanceScale;      // 0x70
+    float LargeChunkySprayChanceScale;      // 0x74
+    int ChunksUseWakeVelocity;              // 0x78
+    float MinChunkWakeVelocityMult;         // 0x7C
+    float MaxChunkWakeVelocityMult;         // 0x80
+    int HasVeryTightTurnWake;               // 0x84
+    int GrindingParticles;                  // 0x88
+    int GrindingSparks;                     // 0x8C
+    t2Vector SlipFriction[4];               // 0x90 a curve (cfmGraphEval): km/h -> the share of the speed lost a second
 };
 
 CHECK_OFFSET(tSurfData, Gravity, 0x00);
@@ -287,14 +232,13 @@ CHECK_OFFSET(tSurfData, GrindingSparks, 0x8C);
 CHECK_OFFSET(tSurfData, SlipFriction, 0x90);
 CHECK_SIZE(tSurfData, 0xB0);
 
-// One file of the rider's model / texture load list (On Tour struct tRiderLoader, 0x20C: origFileName[256],
-// FileName[256], FileOp, DataPtr, processingState). Retail's is 0x108, one name and the two words: [U] cRider_addPartModelsToLoadList /
-// cRider_addPartTexturesToLoadList strcpy the name, store -1 and 0 and qsort the entries with a 264-byte stride; cRider_loadRider polls
-// +0x100 and reads +0x104. [Staged by views2 group A.]
+// A file of the rider's model or its textures, being loaded.
 struct tRiderLoader {
-    char FileName[256];             // 0x000 [O] (On Tour's second name; retail keeps one); [U] the file to load
-    int FileOp;                     // 0x100 [O]; [U] -1 until cRider_loadRider starts the async load
-    void* DataPtr;                  // 0x104 [O]; [U] 0, then the loaded data (cRider_loadRider)
+    char FileName[256];                     // 0x000
+    int FileOp;                             // 0x100 the load under way, or -1
+    void* DataPtr;                          // 0x104
+
+    bool isLoaded() const { return FileOp < 0 && DataPtr != 0; }
 };
 
 CHECK_OFFSET(tRiderLoader, FileName, 0x000);
@@ -302,14 +246,10 @@ CHECK_OFFSET(tRiderLoader, FileOp, 0x100);
 CHECK_OFFSET(tRiderLoader, DataPtr, 0x104);
 CHECK_SIZE(tRiderLoader, 0x108);
 
-// The rider's load list (On Tour struct tRiderLoadList: tRiderLoader LoadList[40]; int MdlLoadNum; int TexLoadNum).
-// [R] cRider_loadRider: cMemMan_alloc(0x2948, "LoadList") into cRider::mLoadList, zeroes 0x2940 / 0x2944, adds the
-// model files (cRider_addPartModelsToLoadList, counting MdlLoadNum) and then the texture files after them (cRider_addPartTexturesToLoadList, counting
-// TexLoadNum). [Staged by views2 group A.]
 struct tRiderLoadList {
-    tRiderLoader LoadList[40];      // 0x0000 [O]; [U] models first, then textures
-    int MdlLoadNum;                 // 0x2940 [O]; [R] 0; [U] cRider_addPartModelsToLoadList counts the model files
-    int TexLoadNum;                 // 0x2944 [O]; [R] 0; [U] cRider_addPartTexturesToLoadList counts the texture files (after the models)
+    tRiderLoader LoadList[40];              // 0x0000 the models, then the textures
+    int MdlLoadNum;                         // 0x2940
+    int TexLoadNum;                         // 0x2944
 };
 
 CHECK_OFFSET(tRiderLoadList, LoadList, 0x0000);
@@ -317,249 +257,226 @@ CHECK_OFFSET(tRiderLoadList, MdlLoadNum, 0x2940);
 CHECK_OFFSET(tRiderLoadList, TexLoadNum, 0x2944);
 CHECK_SIZE(tRiderLoadList, 0x2948);
 
-// What the player controls (cRiderHandler::ControlState). On Tour's names; the retail game has them as strings
-// (cRiderHandler_ControlStateNames). How the rider moves: ai/motionstate.h.
+// What is in control of the rider. How it moves: ai/motionstate.h.
 enum eControlState {
     CS_Cruise = 0, CS_BoardPress = 1, CS_Prewind = 2, CS_Bump = 3, CS_NaturalAir = 4, CS_Spin = 5, CS_Gate = 6,
     CS_Railslide = 7, CS_Wipeout = 8, CS_Reset = 9, CS_FinishLine = 10, CS_Handplant = 11, CS_UberGrind = 12,
     CS_Void = 13, CS_Num = 14
 };
 
-// The enums of cRiderState's members, from On Tour's cRiderState (the member's type there).
-// mGlueStrengthLevel: [O] enum eGlueStrengthLevel, names and values; [U] cComputer_setupWarp catches up for 2 / 3 and
-// slows down for 1 / 3.
+// Whether the computer slows down for those behind and speeds up after those ahead.
 enum eGlueStrengthLevel {
     AI_GLUE_NONE = 0, AI_GLUE_SLOWDOWN = 1, AI_GLUE_SPEEDUP = 2, AI_GLUE_ALL = 3, AI_GLUE_MaxNum = 4
 };
-// mUberLevel: [O] On Tour's cRiderState::UberState, enum eUberState, names and values. [U] each landed uber trick
-// raises it by one up to 10 (cUberGrindControl_update), where mUberTimer starts; cRider drops it back to 5 when the
-// timer runs out; super-uber tricks start at 6 (ridermetrix); the cheat sets 11 (cCheatFX_update).
+// How far the rider has got with uber tricks: each one landed raises it.
 enum eUberState {
     eUS_None = 0, eUS_UberCapable = 1, eUS_Uber = 2, eUS_UberTwo = 3, eUS_UberThree = 4, eUS_SuperUberCapable = 5,
     eUS_SuperUber = 6, eUS_SuperUberTwo = 7, eUS_SuperUberThree = 8, eUS_SuperUberFour = 9, eUS_SuperUberMax = 10,
     eUS_UltraUber = 11
 };
-// mBoostMode: [O] enum eBoostMode, names and values. [U] the meter does not burn in 0 (cRider_setupBoostWarp) and gains
-// nothing in 3 (cRider_flagEventBoostPowerUp).
 enum eBoostMode { kBOOST_Unlimited = 0, kBOOST_Normal = 1, kBOOST_ExtraLeaky = 2, kBOOST_Off = 3 };
-// PissedOffType: [O] enum eBEAggLevel (On Tour's cBEAggressionInterface::getAggression returns it), names and values.
-// [U] cAI_UpdateAggression starts a chase at 4; cComputer_checkForPunching punches from 3.
 enum eBEAggLevel { kAGG_NONE = 0, kAGG_MILD = 1, kAGG_MOD = 2, kAGG_HARD = 3, kAGG_CHASE = 4, kAGG_NUMLEVELS = 5 };
-// RailslideMode: [O] enum eRailslideMode, names and values. [U] changeFakieBoardPress swaps 1 and 2 (riding, fakie);
-// 3 and 4 turn the rider 90 degrees one way or the other (cRider_flagEventWipeout).
+// How the board lies on the rail: along it either way, or across it, front or back first.
 enum eRailslideMode { kRSM_None = 0, kRSM_Riding = 1, kRSM_Fakie = 2, kRSM_FS = 3, kRSM_BS = 4, kRSM_Num = 5 };
-// ReactionEventType: [O] enum eReactionType (On Tour's cRiderState::ReactionEventType), names and values. [U]
-// cRider_checkForReaction plays the cheer for 1 .. 3 (cSSXAudio_SpeakCheer for 1 and 2), the sulk for 4 and one
-// animation for both 5 and 6, as On Tour's checkForReaction does.
+// What the rider cheers or sulks about.
 enum eReactionType {
     kREACT_None = 0, kREACT_Pos = 1, kREACT_UberPos = 2, kREACT_EarnComboPos = 3, kREACT_Neg = 4, kREACT_UberOn = 5,
     kREACT_UberOff = 6
 };
-// checkForReset's automatic-reset kind: [O] enum eAutoReset (On Tour's cRider::checkForReset(bool, eAutoReset)),
-// names and values. [U] cRider_checkForReset records the auto-reset metric (cRiderMetrix_evAutoResetSurface) for 1 and
-// 4, as On Tour's does.
+// Why the game puts the rider back on the course by itself.
 enum eAutoReset { eAR_None = 0, eAR_ResetSurface = 1, eAR_Stuck = 2, eAR_UberWipeout = 3, eAR_Scripted = 4 };
-// HandplantMode: [O] enum eHandplantMode, names and values. [U] the first index of the handplant anim table
-// (kHandplantAnim[7][2], riderhandler.h).
 enum eHandplantMode {
     kHM_None = 0, kHM_Enter = 1, kHM_Balance = 2, kHM_TransitionReflect = 3, kHM_ExitBalanceThrough = 4,
     kHM_ExitBalanceReflect = 5, kHM_ExitBalanceCenter = 6, kHM_Num = 7
 };
-// PressMode: [O] enum ePressMode, names and values (On Tour adds kPM_SkiPivot 3). [U] cRider_checkRailBoardCollisions
-// lands with kAID_NoseLand for 1 and kAID_TailLand for 2.
 enum ePressMode { kPM_None = 0, kPM_Nose = 1, kPM_Tail = 2 };
 
-// cRiderState: the first 0x6C0 bytes of a cRider, its race and motion state. [O] On Tour's cRider : cRiderState
-// (size 0x12D0 there, at +0x0), starting with tOpponentInfo Opponents[4] (here sRiderPair mRelations[6]).
+// Where a rider is, how it moves and how its race goes.
 struct cRiderState {
     cRiderState() __asm__("cRiderState_cRiderState");
     int getSurfaceType() const { return mSurfaceType; }
-    /* 0x000 */ sRiderPair mRelations[6]; // [X] [U] per other rider, by its mAIIndex (cRider_checkOpponentCollisions)
-    /* 0x0D8 */ int CheckID; // [O] cRiderState::CheckID (+0x80 there, after Opponents); [U] set to -1 just before
-                // cRiderMetrix_reset (cRider_initAlways), as On Tour's initAlways stores -1 to +0x80 there
-    /* 0x0DC */ float mRubberBandBehind; // [X] cleared on reset (cRider_initAlways); rubber-band threshold, c.lt.s in cComputer_isFarBehind, cComputer_setupWarp
-    /* 0x0E0 */ float mRubberBandAhead; // [X] cleared on reset (cRider_initAlways); rubber-band threshold, c.lt.s in cComputer_isFarAhead
-    /* 0x0E4 */ int mGlueStrengthLevel; // [O] cRiderState::mGlueStrengthLevel (+0x8C there); [U] cComputer_setupWarp: 0 = no warp, 2/3 = catch-up, 1/3 = slow-down, as On Tour's setupWarp tests rider+0x8C
-    /* 0x0E8 */ int PrevRanking; // [O] cRiderState::PrevRanking (+0x90); [R] cRider_setPreviousRanking / getPreviousRanking (On Tour setPreviousRanking: sw a1,0x90); cRider_flagEventPathCheckpoint copies RaceRanking (On Tour RaceRanking, +0x94) into it
-    /* 0x0EC */ int RaceRanking; // [O] cRiderState::RaceRanking (+0x94, after PrevRanking); [U] copied into PrevRanking; the place 0..5: cSSXAudio_SpeakPAPlace switches it to 1,2,4,8,0x10,0x200; cSSXAudio_GetRiderPlaceBit compares it 0..4
-    /* 0x0F0 */ int PissedOff; // [O] cRiderState::PissedOff (bool at +0x98 there; a word here: cleared with sw on reset, cRider_initAlways); [U] cComputer_checkForAttack tests it before comparing PissedAIIndex
-    /* 0x0F4 */ int LastPunchTick; // [O] cRiderState::LastPunchTick (+0x9C there); [U] cleared on reset; the shove check stores the AI tick here and waits 120 ticks
-    /* 0x0F8 */ int PissedAIIndex; // [O] cRiderState::PissedAIIndex (+0xA0 there); [U] set to -1 on reset; indexes the AI's riders (the opponent this rider is after)
-    /* 0x0FC */ int PissedOffType; // [O] cRiderState::PissedOffType (eBEAggLevel; +0xA4 there, right after PissedAIIndex); [U] cAI_UpdateAggression stores cBEAggressionInterface_getAggression's level here
-    /* 0x100 */ int ShouldCelebrateAtFinish; // [O] cRiderState::ShouldCelebrateAtFinish (+0xA8 there, after
-                // PissedOffType); [U] set 1 on reset (cRider_initAlways, as On Tour's stores 1 to +0xA8), cleared
-                // when the rider quits (cRider_doFinishEvent) or loses a heat (gamemode.cpp); cFinishLineControl_update
-                // picks reaction 1 when it is 1, else 4
-    /* 0x104 */ char unk_104[0xC];
-    /* 0x110 */ t4Vector mPosition; // [R] getPosition (cRider_getPosition)
-    /* 0x120 */ t4Vector mRotation; // [P] getRotation (unshifted); quaternion, normalised by updateOrientationImplicit
-    /* 0x130 */ t4Vector mRootPoseOverridePos; // [X] moved by AddEq by the wall-hit displacement (cWipeoutMotion_resolveThrownBoard)
-    /* 0x140 */ t4Vector mRootPoseOverrideRot; // [O] On Tour's BoardOrientation (tPose {P, Q}) sits where
-                // mRootPoseOverridePos / this field do (Q, the rotation quaternion; name ours, after [X]'s Pos);
-                // [U] cRider_updateSkeleton copies it into the board root bone's rotation when
-                // mUseRootPoseOverride is set
-    /* 0x150 */ int mUseRootPoseOverride; // [X]
-    /* 0x154 */ char unk_154[0xC];
-    /* 0x160 */ t4Matrix RiderRoot; // [O] cRiderState::RiderRoot (+0x100, between BoardOrientation/UseBoardOrientation and Transform, as here);
-                // [U] cRider_updateSkeleton builds it from the pose (QuatToMat at +0x160; On Tour: tPose::matrix(this+0x100));
-                // rows side/front/up/position read by cRider_reactToCollision and cRider_doOpponentCollision
-                // row[1] (front): dotted with mVelocity (rejected above 277.78) and the launch dir (cRider_isChangeFakieAir);
-                // row[2] (up): dotted with the wall / contact normal (cRider_doObjectCollision); its dot with the launch dir
-                // must be >= 0 (cRider_isChangeFakieAir)
-    /* 0x1A0 */ t4Matrix mMatrix; // [P] rows getSide/getFront/getUp (unshifted) + position; built from mRotation/mPosition
-    /* 0x1E0 */ t4Vector mVelocity; // [R] getVelocity (cRider_getVelocity); [P] setVelocity
-    // The names are On Tour's, whose cRiderState has the same 19 in this order. mSlewed is the old way to say them.
+
+    sRiderPair mRelations[6];               // 0x000 the other riders, by their mAIIndex
+    int CheckID;                            // 0x0D8 -1 from the start on; nothing reads it
+    float mRubberBandBehind;                // 0x0DC how far behind counts as far, for the computer (cm)
+    float mRubberBandAhead;                 // 0x0E0 and how far ahead
+    int mGlueStrengthLevel;                 // 0x0E4 eGlueStrengthLevel
+    int PrevRanking;                        // 0x0E8 the place at the last checkpoint
+    int RaceRanking;                        // 0x0EC the place, from 0
+    int PissedOff;                          // 0x0F0 angry with another rider
+    int LastPunchTick;                      // 0x0F4
+    int PissedAIIndex;                      // 0x0F8 with whom, -1 for nobody
+    int PissedOffType;                      // 0x0FC and how much, eBEAggLevel
+    int ShouldCelebrateAtFinish;            // 0x100
+    char unk_104[0xC];                      // 0x104
+    t4Vector mPosition;                     // 0x110 with mRotation: getOrientation()
+    t4Vector mRotation;                     // 0x120 a rotation, brought back to unit length each time it changes
+    t4Vector mRootPoseOverridePos;          // 0x130 where the board is when it has come off: getBoardOrientation()
+    t4Vector mRootPoseOverrideRot;          // 0x140
+    int mUseRootPoseOverride;               // 0x150
+    char unk_154[0xC];                      // 0x154
+    t4Matrix RiderRoot;                     // 0x160 the pose's root: mMatrix with the lean and the landing in it
+    t4Matrix mMatrix;                       // 0x1A0 mRotation and mPosition; rows: side, front, up, position
+    t4Vector mVelocity;                     // 0x1E0 cm a second
+    // By name; mSlewed is the old way to say them.
     union {
-        /* 0x1F0 */ cSlider mSlewed[19];
+        cSlider mSlewed[19];                // 0x1F0
         struct {
-            cSlider Lean;               // [0]
-            cSlider AnimLean;           // [1]
-            cSlider TiltBwd;            // [2]
-            cSlider Brake;              // [3]
-            cSlider Crouch;             // [4]
-            cSlider RailBalance;        // [5]
-            cSlider AnimRailBalance;    // [6]
-            cSlider HandplantBalance;   // [7]
-            cSlider HandplantTilt;      // [8]
-            cSlider RailBoardTolScale;  // [9]
-            cSlider BoardPressInto;     // [10]
-            cSlider BoardPressBal;      // [11]
-            cSlider BoardPressPivot;    // [12]
-            cSlider AirAdjRotFB;        // [13]
-            cSlider AirAdjRotLR;        // [14]
-            cSlider PrewindSpin;        // [15]
-            cSlider PrewindFlip;        // [16]
-            cSlider BoardAlign;         // [17]
-            cSlider KneeOffset;         // [18]
+            cSlider Lean;                   // to a side, into a turn
+            cSlider AnimLean;               // the same for the animation
+            cSlider TiltBwd;
+            cSlider Brake;
+            cSlider Crouch;
+            cSlider RailBalance;
+            cSlider AnimRailBalance;
+            cSlider HandplantBalance;
+            cSlider HandplantTilt;
+            cSlider RailBoardTolScale;      // how far off a rail the board may come down on it
+            cSlider BoardPressInto;
+            cSlider BoardPressBal;
+            cSlider BoardPressPivot;
+            cSlider AirAdjRotFB;            // turning in the air: forward and back
+            cSlider AirAdjRotLR;            // and to the sides
+            cSlider PrewindSpin;
+            cSlider PrewindFlip;
+            cSlider BoardAlign;             // how far the board is laid on the snow, or chatters on it
+            cSlider KneeOffset;             // at the start gate
         };
     };
-    /* 0x2D4 */ short SurfaceFlags; // [O]; the m_sSurfaceFlags of the patch the rider is on
-    /* 0x2D6 */ char unk_2D6[0x2];
-    /* 0x2D8 */ int mWasFlipped; // = 0x320 on reset (cRider_OnStartObjectUse)
-    /* 0x2DC */ float mSpinRate; // [X] cleared on transport (cRider_putAt)
-    /* 0x2E0 */ float mFlipRate; // [X] cleared on transport (cRider_putAt)
-    /* 0x2E4 */ float TerminalVelocity; // 4th arg of cAirPredictor_startLaunchIntoAir after a bounce (cRider_doObjectCollision)
-    /* 0x2E8 */ float mPowerUpBoostTimer; // [X] decays each frame (cRider_updateBoost)
-    /* 0x2EC */ float mPowerUpTrickTimer; // [X]
-    /* 0x2F0 */ float mUberTimer; // [X]
-    /* 0x2F4 */ int mUberLevel; // [X] a mode: 5, 10, >= 11 tested
-    /* 0x2F8 */ float BoostPowerBar;
-    /* 0x2FC */ float mBoostStrength; // [X] scales the mass (cRider_getMass)
-    /* 0x300 */ float mTimeScale; // [X] decay rate for 0x2E8-0x2F8
-    /* 0x304 */ int mBoostMode; // [X] 0..3
-    /* 0x308 */ int mAllowNaturalAir; // = 1 (ctor)
-    /* 0x30C */ float mBoostMaxSpeed; // [X] = 4000.0 (ctor)
-    /* 0x310 */ float mCheatSteerAlign; // [X] = 0.18 (ctor)
-    /* 0x314 */ float mCheatSpeedLerp; // [X] = 0.015 (ctor)
-    /* 0x318 */ float LegIK; // [O] LegIK (+0xF38); [U] the blend cRider_updateSkeleton passes to cRider_doLegIK
-    /* 0x31C */ float ChatterMag; // cleared on transport (cRider_putAt); lwc1, compared > 0.0f, scales mGroundNormal (cRider_updateSkeleton)
-    /* 0x320 */ int IsRidingFakie; // copied into mWasFlipped (cRider_OnStartObjectUse)
-    /* 0x324 */ int IsGoofyStance; // [X] = cBECharacterInterface_getIsGoofyFoot(interface 2, mAIIndex) (cRider_initAlways)
-    /* 0x328 */ int RailslideMode; // [X] landing state 1..4 from the board-vs-ground angle (cRider_checkRailBoardCollisions); 3/4 rotate the rider +-90 deg about mMatrix.row[2] (cRider_flagEventWipeout)
-    /* 0x32C */ int HandplantMode; // cleared on transport (cRider_putAt)
-    /* 0x330 */ int PressMode; // [X] landing kind: 0 handler path, 1 anim 0x1A, else anim 0x22 (cRider_checkRailBoardCollisions)
-    /* 0x334 */ char unk_334[0xC];
-    /* 0x340 */ t4Vector PunchVect; // [X] zeroed on transport; dot with the direction to another rider must be > 0 to shove (cRider_checkOpponentCollisions)
-    /* 0x350 */ float PunchStrength; // [X] shove-strength factor (cRider_checkOpponentCollisions)
-    /* 0x354 */ int ReactionEventTick; // [X] = -1 on transport (cRider_putAt)
-    /* 0x358 */ int ReactionEventType; // [X] cleared on transport (cRider_putAt)
-    /* 0x35C */ float ProximityActionDelay; // cleared on transport (cRider_putAt); += 1/60 per frame, compared < 1.0f (cRider_checkForProximityAction)
-    /* 0x360 */ float JumpHeldSec; // [O] cRiderState::JumpHeldSec (+0xF70, after ProximityActionDelay); [U] cRider_checkForPrewind tests it == 0 and sets it to 1.0 as On Tour's checkForPrewind does at +0xF70; the gainFocus of cBoardPressControl / cRailslideControl / cCruiseControl clear it
-    /* 0x364 */ unsigned int mAnimFilter; // [U] cRider_loadRider stores one bit per character (1, 4, 0x20, ...;
-                                          //   -1 otherwise), as cFERider_init does for cFERider::mAnimFilter;
-                                          //   cRiderAnim_mapAIDToGAD passes it as the anim filter (name ours)
-    /* 0x368 */ char unk_368[0x8];
-    /* 0x370 */ t4Vector mGroundNormal; // [P] getGroundNormal, preview 0x350 (+0x20 assumed); slope = atan2(|xy|, z) in cRider_updateSplit12
-    /* 0x380 */ t4Vector LastGroundNormal; // [O] LastGroundNormal; [U] copy of mGroundNormal taken before the ground probe (cRider_SetNISGroundVectors)
-    /* 0x390 */ t4Vector DampGroundNormal; // [O] DampGroundNormal; [U] reference axis for lean rotation: Cross/Dot with the bone side vector (cRider_updateSkeleton)
-    /* 0x3A0 */ t4Vector mGroundForward; // [X] Normalize(front minus its mGroundNormal component) (cRider_SetNISGroundVectors)
-    /* 0x3B0 */ t4Vector mGroundSide; // [X] Cross(mGroundNormal, unk_3A0); scaled by lean (doLeanPoseAdjust, cRider_SetNISGroundVectors)
-    /* 0x3C0 */ t4Vector HalfPipeNormal; // [O] cRiderState::HalfPipeNormal (+0xFD0, between DigDir = mGroundSide and GroundVelocity); [R] cRiderCameraTarget_getHalfPipeNormal returns &rider+0x3C0 (On Tour: cRiderState::getHalfPipeNormal)
-    /* 0x3D0 */ t4Vector GroundVelocity; // [O] GroundVelocity (after HalfPipeNormal); [U] hit.v20, or t4vect_Zero on a miss (cRider_SetNISGroundVectors)
-    /* 0x3E0 */ t4Vector mImpulse; // [X] damped by 0.98 per frame (cRider_updateSplit3)
-    /* 0x3F0 */ float mImpactAccum; // [X]
-    /* 0x3F4 */ float mImpactAccum2; // [X]
-    /* 0x3F8 */ float DigForce; // [O]; cGroundMotion::step stores the slip force here, as On Tour's does
-    /* 0x3FC */ int InTunnel; // [O] (On Tour bool, +0x100C there) [U] set/isInTunnel; RiderInTunnelFunc sets it
-    /* 0x400 */ t4Vector mBoundsMin; // [X] with 0x410: box tested against the view (cRider_renderClip)
-    /* 0x410 */ t4Vector mBoundsMax; // [X]
-    /* 0x420 */ t4Vector mBoundSphere; // [X] tested by the VU0 frustum program
-    /* 0x430 */ unsigned int mGroundPolyId; // [X] built as 0xFFFFFFFF with lui/ori (unsigned) in the ctor and cRider_SetNISGroundVectors
-    /* 0x434 */ int mGroundMaterial; // [X]
-    /* 0x438 */ int mSurfaceType; // [X] ground material from the hit, -1 mapped to 0 (cRider_SetNISGroundVectors)
-    /* 0x43C */ char unk_43C[0x14];
-    /* 0x450 */ int TestSurfaceType; // [O] cRiderState::TestSurfaceType (+0x1060, just before SnowOffset as
-                                     //     here); [R] the ctor stores -1 right after mShadow, as On Tour's ctor
-                                     //     does (sw -1 at +0x1060)
-    /* 0x454 */ float SnowOffset; // Dot(probe - hit.pos, normal): height above ground (cRider_SetNISGroundVectors)
-    /* 0x458 */ char unk_458[0x8];
-    /* 0x460 */ t4Vector mGroundContactPoint; // [X] [U] ground hit position (cRider_SetNISGroundVectors)
-    /* 0x470 */ float mFinishTime; // [P] preview 0x440 (+0x30): <0 racing, >=0 seconds past the line (isPastFinishLine)
-    /* 0x474 */ int mStartTick; // [P] getStartTick, preview 0x444 (+0x30)
-    /* 0x478 */ int mFinishTick; // [P] getFinishTick, preview 0x448 (+0x30); = now + mPenaltyTicks (cRider_doFinishEvent)
-    /* 0x47C */ int mPenaltyTicks; // [P] getPenaltyTicks, preview 0x44C (+0x30)
-    /* 0x480 */ int mDidNotFinish; // [P] getDidNotFinish, preview 0x450 (+0x30); set by cRider_quitEvent
-    /* 0x484 */ int mEndOfTheWorldTimer; // [O] cRiderState::mEndOfTheWorldTimer (+0x1094, after isDidNotFinish); [U] cComputer_getSpinCmd counts frames with > 15 s of air time in it and sets cmd bit 12 at 31, as On Tour's getSpinCmd does with rider+0x1094
-    /* 0x488 */ char unk_488[0x8];
-    /* 0x490 */ t4Vector PathPos; // [O] cRiderState::PathPos (+0x10A0); [U] the nearest AI-path point: cPath_intersectPath1's output in cRider_initPath / updateAIPath / checkAIPathSwitch / switchToResetPath (On Tour updateAIPath: intersectPath(.., this+0x10A0, this+0x10D8, ..)); the reset position (cResetControl_update)
-    /* 0x4A0 */ t4Vector IntersectPos; // [O] cRiderState::IntersectPos (+0x10B0); [U] the look-ahead path point cPath_getPathPos(AIPath, PathParam + ahead) (On Tour updateAIPath stores getPathPos at +0x10B0); cRider_setAimTarget copies it to AimTargetPos
-    /* 0x4B0 */ t4Vector AimTargetPos; // [O] cRiderState::AimTargetPos (+0x10C0); [U] cRider_setAimTarget writes it (On Tour setAimTarget)
-    /* 0x4C0 */ float PrevPathParam; // [O] (+0x10D0); [U] cRider_updateAIPath: PrevPathParam = PathParam first (On Tour: lwc1 0x10D4 / swc1 0x10D0); the low end of the path-event queries (cComputer_checkForJumpEvent etc.)
-    /* 0x4C4 */ float PathParam; // [O] (+0x10D4); [U] the AI-path position returned by cPath_intersectPath1 (cRider_updateAIPath, initPath, switchToResetPath)
-    /* 0x4C8 */ float PathDistXY; // [O] (+0x10D8); [U] cPath_intersectPath1's distance output; > 500 starts a path switch (cRider_updateAIPath, On Tour kPathStrayDist vs +0x10D8)
-    /* 0x4CC */ float PathHeading; // [O] (+0x10DC); [U] atan2 of IntersectPos - PathPos (cRider_updateAIPath; On Tour fATan2 -> swc1 0x10DC); read by cComputer_attackTargetCruise / avoidTargetCruise
-    /* 0x4D0 */ float mDistToFinish; // [X]
-    /* 0x4D4 */ float MinDistanceLeft; // [O] cRiderState::MinDistanceLeft (+0x10E4, after DistanceLeft = mDistToFinish); [U] the lowest track distance so far: cRider_checkTrackPathEvents fires checkpoints only below it and then lowers it; cRider_initPath sets it with mDistToFinish; > 0 gates the path switches (cRider_updateAIPath / updateTrackPath; On Tour updateAIPath: lwc1 0x10E4)
-    /* 0x4D8 */ float TotalPathDistance; // [O] (+0x10E8); [R] cRider_getTotalPathDistance / cRider_setTotalPathDistance (On Tour getTotalPathDistance: lwc1 0x10E8)
-    /* 0x4DC */ tPathEventNode PathEventsCur[12]; // [O] (+0x10EC, tPathEventNode[12]); [U] cRider_checkTrackPathEvents has the path's getEventsInRange fill up to 0xC entries here and stores the count at 0x59C (NumPathEventsCur = On Tour NumPathEventsCur); cRider_updateTrackPath copies count << 4 bytes
-    /* 0x59C */ int NumPathEventsCur; // [O] NumPathEventsCur, PathEventsCur's count (max 12); [U] set by cRider_checkTrackPathEvents, cleared on reset (cRider_initAlways)
-    /* 0x5A0 */ int ConsecutiveAirFrames; // cleared on reset (cRider_initAlways)
-    /* 0x5A4 */ float VerticalJump; // cleared on reset (cRider_initAlways); [U] read with lwc1 (cRider_getVerticalJump)
-    /* 0x5A8 */ bool DidPop; // cleared on reset (cRider_initAlways); [O] cCameraTarget::didPop returns it (bool)
-    /* 0x5AC */ bool RidingFlexRail; // cleared on reset (cRider_initAlways); [O] isRidingFlexRail returns it (bool)
-    /* 0x5B0 */ int DangerLevel;
-    /* 0x5B4 */ float mSmoothedHeading; // [X] smoothed slope angle (cRider_updateSplit12)
-    // The end marker of mVisitedIds (name ours): [O] the ids are instance tResourceIDs (tInstanceRecord::m_RID), and
-    // tResourceID::Invalid() is 0xFFFFFFFF; [U] the ctor fills mVisitedIds with it, cRider_isIntersecting stops at it.
+    short SurfaceFlags;                     // 0x2D4 of the patch under the rider (isPatch...Surface)
+    char unk_2D6[0x2];                      // 0x2D6
+    int mWasFlipped;                        // 0x2D8 IsRidingFakie when a script took the rider
+    float mSpinRate;                        // 0x2DC
+    float mFlipRate;                        // 0x2E0
+    float TerminalVelocity;                 // 0x2E4
+    float mPowerUpBoostTimer;               // 0x2E8 seconds left, as the next two
+    float mPowerUpTrickTimer;               // 0x2EC
+    float mUberTimer;                       // 0x2F0
+    int mUberLevel;                         // 0x2F4 eUberState
+    float BoostPowerBar;                    // 0x2F8 the boost meter, 0 to 1
+    float mBoostStrength;                   // 0x2FC how hard the rider boosts now
+    float mTimeScale;                       // 0x300 1, or less in slow motion
+    int mBoostMode;                         // 0x304 eBoostMode
+    int mAllowNaturalAir;                   // 0x308
+    float mBoostMaxSpeed;                   // 0x30C cm a second
+    float mCheatSteerAlign;                 // 0x310 a cheat: how fast the ride turns to where the board points
+    float mCheatSpeedLerp;                  // 0x314 and how fast it gets to mBoostMaxSpeed
+    float LegIK;                            // 0x318 how far the legs follow the board: 0 the animation's, 1 the board's
+    float ChatterMag;                       // 0x31C the board's chatter on rough snow
+    int IsRidingFakie;                      // 0x320
+    int IsGoofyStance;                      // 0x324
+    int RailslideMode;                      // 0x328 eRailslideMode
+    int HandplantMode;                      // 0x32C eHandplantMode
+    int PressMode;                          // 0x330 ePressMode
+    char unk_334[0xC];                      // 0x334
+    t4Vector PunchVect;                     // 0x340 where the punch goes
+    float PunchStrength;                    // 0x350
+    int ReactionEventTick;                  // 0x354 when to play the reaction, -1 for none
+    int ReactionEventType;                  // 0x358 eReactionType
+    float ProximityActionDelay;             // 0x35C seconds since the last look at another rider
+    float JumpHeldSec;                      // 0x360
+    unsigned int mAnimFilter;               // 0x364 the character's bit: which of the animations are its own
+    char unk_368[0x8];                      // 0x368
+    t4Vector mGroundNormal;                 // 0x370
+    t4Vector LastGroundNormal;              // 0x380
+    t4Vector DampGroundNormal;              // 0x390 mGroundNormal, following slowly
+    t4Vector mGroundForward;                // 0x3A0 the front, along the ground
+    t4Vector mGroundSide;                   // 0x3B0
+    t4Vector HalfPipeNormal;                // 0x3C0
+    t4Vector GroundVelocity;                // 0x3D0 of what the rider stands on
+    t4Vector mImpulse;                      // 0x3E0 what a collision pushes the rider by; dies down
+    float mImpactAccum;                     // 0x3F0 how much it has been beaten about lately; too much and it is reset
+    float mImpactAccum2;                    // 0x3F4 the same, dying down slower: for a rider in the air
+    float DigForce;                         // 0x3F8
+    int InTunnel;                           // 0x3FC
+    t4Vector mBoundsMin;                    // 0x400 with mBoundsMax: getBoundBox()
+    t4Vector mBoundsMax;                    // 0x410
+    t4Vector mBoundSphere;                  // 0x420 w is the radius
+    tResourceID mGroundPolyId;              // 0x430 the terrain patch under the rider
+    int mGroundMaterial;                    // 0x434 the number of the mountain's section, not a material (getSectionID)
+    int mSurfaceType;                       // 0x438 eSurfaceType
+    char unk_43C[0x14];                     // 0x43C
+    int TestSurfaceType;                    // 0x450
+    float SnowOffset;                       // 0x454 the height above the ground
+    char unk_458[0x8];                      // 0x458
+    t4Vector mGroundContactPoint;           // 0x460
+    float mFinishTime;                      // 0x470 below 0 while racing, then the seconds since the line
+    int mStartTick;                         // 0x474
+    int mFinishTick;                        // 0x478 with the penalty in it
+    int mPenaltyTicks;                      // 0x47C
+    int mDidNotFinish;                      // 0x480
+    int mEndOfTheWorldTimer;                // 0x484 frames with a fall ahead that never ends
+    char unk_488[0x8];                      // 0x488
+    t4Vector PathPos;                       // 0x490 the nearest point of the AI path
+    t4Vector IntersectPos;                  // 0x4A0 a point of it further on
+    t4Vector AimTargetPos;                  // 0x4B0 what the computer steers for
+    float PrevPathParam;                    // 0x4C0 PathParam a frame before
+    float PathParam;                        // 0x4C4 how far along the AI path
+    float PathDistXY;                       // 0x4C8 and how far from it
+    float PathHeading;                      // 0x4CC
+    float mDistToFinish;                    // 0x4D0
+    float MinDistanceLeft;                  // 0x4D4 the least so far: a checkpoint counts once
+    float TotalPathDistance;                // 0x4D8
+    tPathEventNode PathEventsCur[12];       // 0x4DC the track path's events the rider is in
+    int NumPathEventsCur;                   // 0x59C
+    int ConsecutiveAirFrames;               // 0x5A0
+    float VerticalJump;                     // 0x5A4
+    bool DidPop;                            // 0x5A8
+    bool RidingFlexRail;                    // 0x5AC
+    int DangerLevel;                        // 0x5B0
+    float mSmoothedHeading;                 // 0x5B4 the slope's angle, smoothed
     enum { kInvalidRID = 0xFFFFFFFF };
-    /* 0x5B8 */ unsigned int mVisitedIds[64]; // [X] [U] the instance ids of the last static-object hits, ended by
-                                    //   kInvalidRID (0xFFFFFFFF): the ctor (cRiderState_cRiderState) fills all 64,
-                                    //   cRider_objectIntersect writes them (its end marker lands in unk_6B8 when
-                                    //   all 64 hits differ), cRider_isIntersecting searches them
-    /* 0x6B8 */ char unk_6B8[0x8];
+    unsigned int mVisitedIds[64];           // 0x5B8 the objects hit last, kInvalidRID after the last one
+    char unk_6B8[0x8];                      // 0x6B8
 
-    // On Tour has these pairs as one member each: tPose Orientation, tPose BoardOrientation, tBoundBox BoundBox.
+    // On Tour has each of these pairs as one member.
     tPose& getOrientation() { return *(tPose*)&mPosition; }
     tPose& getBoardOrientation() { return *(tPose*)&mRootPoseOverridePos; }
-    tBoundBox& getBoundBox() { return *(tBoundBox*)&mBoundsMin; }
+    // Riding with the other foot forward than the rider's own.
+    bool getFakie() const { return IsRidingFakie != IsGoofyStance; }
+
     t4Vector getSide() const { return mMatrix.row[0]; }
     t4Vector getFront() const { return mMatrix.row[1]; }
     t4Vector getUp() const { return mMatrix.row[2]; }
-    t4Vector getPosedUp() const { return RiderRoot.row[2]; } // the pose's, not the ride's (name ours)
+    t4Vector getPosedUp() const { return RiderRoot.row[2]; }    // the pose's, not the ride's
+    tBoundBox& getBoundBox() { return *(tBoundBox*)&mBoundsMin; }
 
-    // Riding with the other foot forward than the rider's own ([O]).
-    bool getFakie() const { return IsRidingFakie != IsGoofyStance; }
+    // Every slider at rest: the landing tolerance's scale at 1, the others at 0.
+    void resetSliders()
+    {
+        Lean.Set(0.0f);
+        AnimLean.Set(0.0f);
+        TiltBwd.Set(0.0f);
+        Brake.Set(0.0f);
+        Crouch.Set(0.0f);
+        RailBalance.Set(0.0f);
+        AnimRailBalance.Set(0.0f);
+        HandplantBalance.Set(0.0f);
+        HandplantTilt.Set(0.0f);
+        RailBoardTolScale.Set(1.0f);
+        BoardPressInto.Set(0.0f);
+        BoardPressBal.Set(0.0f);
+        BoardPressPivot.Set(0.0f);
+        AirAdjRotFB.Set(0.0f);
+        AirAdjRotLR.Set(0.0f);
+        PrewindSpin.Set(0.0f);
+        PrewindFlip.Set(0.0f);
+        BoardAlign.Set(0.0f);
+        KneeOffset.Set(0.0f);
+    }
 };
 
 HOST_OWN_LAYOUT(cRiderState); // runtime-only (cRider's base); adjacent bools DidPop / RidingFlexRail
 CHECK_SIZE(cRiderState, 0x6C0);
 
-struct tQuaternion;
-
-struct t4Vector;
-
 union tControlCmd;
-
 struct cWorldIntersectType;
+struct tSSXFrameActor;
+struct tBEBoltDef;
 
-// mWipeoutRecoveryMode: [O] enum eWipeoutRecoveryMode, names and values. [U] cWipeoutControl_update fills the recovery
-// meter at rate 8 for 0, 17 for 1 and 34 for 2; the ctor stores 1.
 enum eWipeoutRecoveryMode { kWRM_Slower = 0, kWRM_Normal = 1, kWRM_Faster = 2 };
 
-// getMissionInt's query: [O] enum eMissionQuery, names and values (On Tour's cRider::getMissionInt(eMissionQuery)).
-// [U] retail's cRider_getMissionInt answers them the same way: 0 motion state 2 (wipeout), 1 control state 9, 2 air,
-// 3 ground, 4 rail, 5-7 grab / tweak / uber held, 8 TotalPoints, 9 / 10 PressMode 1 / 2, 11 mBoostStrength,
-// 15-17 the metrix totals NumPerfectLandingBonus, NumLastSecondLandingBonus, TotalStylePoints; 12-14 give 0.
+// What a mission can ask of a rider (getMissionInt). Stall, OffAxis and Inverted are answered with 0.
 enum eMissionQuery {
     kMQ_Wipeout = 0,
     kMQ_Reset = 1,
@@ -583,296 +500,134 @@ enum eMissionQuery {
     kMQ_Num = 19
 };
 
-struct tSSXFrameActor;
-
-struct tBEBoltDef;
-
 struct cRider : public cRiderState, public cBeing, public cScriptObjRider {
-    // 0x6C0: cBeing's vptr (cRider vtable _vt$6cRider, retail cRider_vtbl; object/being.h has the slots)
-    // 0x6C4-0x6CF: alignment padding: cScriptObjRider holds a t4Matrix, so it starts on a 16-byte boundary
-    // 0x6D0: the cScriptObjRider base (scripter/scriptobjrider.h, 0x80):
-    //   cScriptEntity: its vptr 0x6D0 (_vt$6cRider$15cScriptObjRider, retail cRider_cScriptObjRider_vtbl), mDBID,
-    //     mpEntity 0x6D8;
-    //   cScriptObject at 0x6DC: mObjType, mObjID, mInUse 0x6E4 ([U] <= 0 makes GetNISEndPosition return mPosition
-    //     unchanged), its vptr 0x6E8 (_vt$6cRider$13cScriptObject, retail cRider_cScriptObject_vtbl);
-    //   mpAnimBankInfo 0x6EC, mpSoundBankInfo 0x6F0, mBaseTransform 0x700 ([X] the start transform OnStartObjectUse's
-    //     VU0 matrix*vector uses), mBaseRotX/Y/Z 0x740-0x748 ([U] added to mScriptCurrRotX/Y/Z by OnStartObjectUse).
-    /* 0x750 */ float mAudioBraking; // [P] getAudioBraking_0_to_1 (bracketed +0x40); cRider_SetNISGroundVectors also writes it as int 0
-    /* 0x754 */ float mAudioEdging; // [P] getAudioEdging_0_to_1
-    /* 0x758 */ float mAudioPressure; // [P] getAudioPressure_0_to_1
-    /* 0x75C */ float mAudioSpeed; // [P] getAudioSpeed_0_to_1
-    /* 0x760 */ int LastMotionType[2]; // [O] (On Tour cRider, the same order); [U] [0] = cRider_getMotionState(rider) when it
-                                    //   changes (cSSXAudio_HandleAIGlide / HandleGlide), [1] written with it (cSSXAudio_BeginRiderSound)
-    /* 0x768 */ int LastSnowType[2]; // [O]; [U] [0] the surface sound id from cSSXAudio_Surface (HandleAIGlide / HandleGlide),
-                                    //   [1] HandleCarve's (9 on one cSSXAudio_GetSurfaceProgramType result)
-    /* 0x770 */ float LastLandSpeed; // fed to curve cSSXAudio_landVolumeCurve for the sound volume (cSSXAudio_Land)
-    /* 0x774 */ int mWipeoutSlideHandle; // [P] GetWipeoutSlideHandle (bracketed +0x40)
-    /* 0x778 */ int mWipeoutTumbleHandle; // [P] GetWipeoutTumbleHandle
-    /* 0x77C */ cRiderHandler* mRiderHandler; // [P] getRiderHandler (bracketed +0x40)
-    /* 0x780 */ cAnimModel* mAnimModel; // [P] getAnimModel (seen); passed to cAnimModel_addModelPartLOD
-    /* 0x784 */ cRiderAnim* mRiderAnim; // [P] getRiderAnim (seen)
-    /* 0x788 */ cAirPredictor* mAirPredictor; // [P] getAirPredictor (seen); passed to cAirPredictor_startLaunchIntoAir
-    /* 0x78C */ cFocusBox* mFocusBox; // [O]; [P] getFocusBox (seen); set by cRider_addFocusBox
-    /* 0x790 */ cRiderMetrix* mMetrix; // [P] getMetrix (seen); set by cRider_addRiderMetrix
-    /* 0x794 */ void* ActiveLights[8]; // cleared as 0x20 bytes (cRider_flushActiveLights)
-    /* 0x7B4 */ char unk_7B4[0xC];
-    /* 0x7C0 */ tIrradianceInfo PlayerIrradiance; // [O] cRider::PlayerIrradiance (tIrradianceInfo, right after
-                // ActiveLights[8] there too); [U] cRider_SetRiderLights builds it (one 0xA0-byte block),
-                // cRider_renderBody hands it to the graphics manager (slot 69)
-    /* 0x860 */ cOverlapList* mOverlapList; // [O] cRider::OverlapList (cOverlapList*); [R] ctor: new ("OverlapList")
-                                            //      cOverlapList; [U] cRider_updateSplit1 reads its deletecount (+0x4)
-    /* 0x864 */ tIntHint* mLineHint; // [O] cRider::LineHint (tIntHint*); [R] ctor: cMemMan_alloc(0x10, "Line Intersect Hint")
-    /* 0x868 */ tIntHint* mWallHint; // [O] cRider::WallHint (tIntHint*); [R] ctor: cMemMan_alloc(0x10, "Wall Intersect Hint")
-    /* 0x86C */ int mAIIndex; // [R] getAIIndex (cRider_getAIIndex); also the character/stat lookup index
-    /* 0x870 */ int mViewIndex; // [P] getViewIndex (bracketed +0x114); < 2 = has a split-screen view
-    /* 0x874 */ bool mIsHuman; // [R] isHuman (cRider_isHuman, no normalisation: a 4-byte bool); isComputer = !it
-    /* 0x878 */ int mIsActor; // [P] isActor (bracketed +0x114)
-    /* 0x87C */ int mIsLocal; // [P] isLocal (bracketed +0x114)
-    // mLoadStep once cRider_loadRider has finished (name ours). [U] cRider_initOnce calls cRider_loadRider until
-    // mLoadStep reaches 7; cRider_isLoaded, cRider_initAlways and cRider_renderClip test it.
-    enum { kLoadStepDone = 7 };
-    /* 0x880 */ int mLoadStep; // [X] init state; kLoadStepDone (7) = initialised (cRider_initOnce)
-    /* 0x884 */ int mRenderFlag; // [P] getRenderFlag (bracketed +0x114)
-    enum { kSafeRenderTickUnset = -1 }; // mSafeRenderTick's "unset" (name ours): [U] cRider_isSafeToDelete, cAI_render
-    /* 0x888 */ int mSafeRenderTick; // [P] getSafeRenderTick (bracketed +0x114); kSafeRenderTickUnset (-1) = unset
-                // (cRider_isSafeToDelete)
-    /* 0x88C */ cAttachedEmitterFX* mAttachedEmitterFX; // [X] object with its vptr at +0xA4
-    /* 0x890 */ cBoltOnFXInterface* mBoltOnFX; // [R] the ctor's new "cBoltOnFXInterface" (vptr at +0xC4)
-    /* 0x894 */ void* mLoadList; // [X] anim name table; two different views in cRider_addPartModelsToLoadList / cRider_addPartTexturesToLoadList
-    // mLOD values (names ours). [U] cRider_updateLOD picks them by the scaled depth in front of the camera (below 6, below
-    // 10, else); cDynamicSprayFX_selectEmittersForLOD runs all spray emitters at kLOD_Near, fewer at kLOD_Mid, two at kLOD_Far.
+    // The bases, cRiderState, cBeing and cScriptObjRider (ai/rider, object/being, scripter/scriptobjrider), come first.
+    float mAudioBraking;                    // 0x750 these four 0 to 1, for the sounds of the ride
+    float mAudioEdging;                     // 0x754
+    float mAudioPressure;                   // 0x758
+    float mAudioSpeed;                      // 0x75C
+    int LastMotionType[2];                  // 0x760
+    int LastSnowType[2];                    // 0x768
+    float LastLandSpeed;                    // 0x770 how loud the landing is
+    int mWipeoutSlideHandle;                // 0x774 sounds, -1 for none
+    int mWipeoutTumbleHandle;               // 0x778
+    cRiderHandler* mRiderHandler;           // 0x77C
+    cAnimModel* mAnimModel;                 // 0x780
+    cRiderAnim* mRiderAnim;                 // 0x784
+    cAirPredictor* mAirPredictor;           // 0x788
+    cFocusBox* mFocusBox;                   // 0x78C
+    cRiderMetrix* mMetrix;                  // 0x790
+    enum { kMaxActiveLights = 8 };
+    tLightRecord* ActiveLights[kMaxActiveLights];  // 0x794 the world lights that light the rider
+    char unk_7B4[0xC];                      // 0x7B4
+    tIrradianceInfo PlayerIrradiance;       // 0x7C0
+    cOverlapList* mOverlapList;             // 0x860 what is near enough to hit
+    tIntHint* mLineHint;                    // 0x864 what the last test for ground hit, to try first
+    tIntHint* mWallHint;                    // 0x868
+    int mAIIndex;                           // 0x86C the rider's number
+    int mViewIndex;                         // 0x870 the split screen's half; more than 1 for a rider without a view
+    bool mIsHuman;                          // 0x874
+    int mIsActor;                           // 0x878
+    int mIsLocal;                           // 0x87C
+    // How far loadRider has got.
+    enum eLoadStep {
+        kLoadStepNone = 0, kLoadStepListFiles = 1, kLoadStepLoadFiles = 2, kLoadStepAddTextures = 3,
+        kLoadStepFreeFiles = 4, kLoadStepCompile = 5, kLoadStepSetUp = 6, kLoadStepDone = 7
+    };
+    int mLoadStep;                          // 0x880 eLoadStep
+    int mRenderFlag;                        // 0x884
+    enum { kSafeRenderTickUnset = -1 };
+    int mSafeRenderTick;                    // 0x888
+    cAttachedEmitterFX* mAttachedEmitterFX;  // 0x88C
+    cBoltOnFXInterface* mBoltOnFX;          // 0x890
+    tRiderLoadList* mLoadList;              // 0x894 the model and texture files while they load, else 0
+    // By the rider's size on the screen.
     enum eRiderLOD { kLOD_Near = 0, kLOD_Mid = 1, kLOD_Far = 2 };
-    /* 0x898 */ int mLOD; // [U] 0-2 from camera distance (cRider_updateLOD)
-    /* 0x89C */ int mBoneHips; // [X] index into mAnimModel's 0x20-byte transform array
-    /* 0x8A0 */ int mBoneBoardRoot; // [X] same array
-    /* 0x8A4 */ int mBoneBoardChild; // [X] second bone index into mAnimModel localPos/localRot/bones, like unk_8A0 (cRider_updateSkeleton)
-    /* 0x8A8 */ int mBoneHead; // [X] bone index into mAnimModel+0x30 (0x40-byte matrices, row 3 = position) (cPlayerIndicatorFX_render, cAngerFX_render)
-    /* 0x8AC */ char unk_8AC[0x4];
-    /* 0x8B0 */ int LHandSkelIndex; // [O] cRider::LHandSkelIndex (+0x1460; On Tour's Head, MidSpine, LHand, LForearm,
-                                    //     RHand, RForearm follow BoardChild as here, minus its ski / pole indices); [U]
-                                    //     bone index: cPunchFX_update (punching hand), cBoardTrailFX_update and
-                                    //     cSpeedBoostFX_update read the bone's matrix through mAnimModel
-    /* 0x8B4 */ char unk_8B4[0x4];
-    /* 0x8B8 */ int RHandSkelIndex; // [O] cRider::RHandSkelIndex (+0x1468); [U] the other hand, same users as
-                                    //     LHandSkelIndex
-    /* 0x8BC */ char unk_8BC[0x4];
-    /* 0x8C0 */ int64_t mUpperBodyBoneMask; // [X] 64-bit; copied to mRiderAnim+0x20 before each cRiderAnimBase_play,
-                                            //     then reset to -1 (cRider_checkForPunch,
-                                            //     cRider_checkForProximityAction)
-    /* 0x8C8 */ int64_t GraftFromUpperSpine; // [O] cRider::GraftFromUpperSpine (unsigned long long, +0x1478, between
-                                             //     GraftFromLowerSpine = mUpperBodyBoneMask and GraftFromClavicles =
-                                             //     mHeadBoneMask); [U] 64-bit mask copied to mRiderAnim+0x20 before
-                                             //     cRiderAnimBase_play in cRider_checkForReaction, as On Tour's
-                                             //     checkForReaction does with +0x1478
-    /* 0x8D0 */ int64_t mHeadBoneMask; // [X] 64-bit; same use for the wide-glance anims
-                                       //     (cRider_checkForProximityAction)
-    /* 0x8D8 */ char unk_8D8[0x8];
-    /* 0x8E0 */ tLegInfo RightLeg; // [O] cRider::RightLeg (+0x1490); [P] assert "RightLeg.FootSkelIndex >= 0"; [U] cRider_updateSkeleton: cRider_doLegIK(self, &RightLeg, board * RightLeg.BoardRelativePose (+0x8F0), LegIK), as On Tour's updateSkeleton (+0x1490 / +0x14A0, LegIK +0xF38)
-                // RightLeg.FootSkelIndex: a bone index (cRider_RenderShadow)
-    /* 0x910 */ tLegInfo LeftLeg; // [O] cRider::LeftLeg (+0x14C0); [P] assert "LeftLeg.FootSkelIndex >= 0"; [U] cRider_updateSkeleton: the second cRider_doLegIK (+0x910 / +0x920), as On Tour's (+0x14C0 / +0x14D0)
-                // LeftLeg.FootSkelIndex: a bone index (cRider_RenderShadow)
-    /* 0x940 */ char unk_940[0x90];
-    /* 0x9D0 */ t4Vector mModelOffset; // [X] reset to t4vect_Zero each frame
-    /* 0x9E0 */ tIntersectInfo CollideIntersectInfo; // [O] cRider::CollideIntersectInfo (+0x1500, after ResolveOffset = mModelOffset); [P] assert "CollideIntersectInfo.Inst == 0";
-                // [U] cRider_checkObjectCollisions stores the object hit here (On Tour: assert, then this+0x1500); cRider_updateSplit10 passes it to doOnCollideScript
-    /* 0xA60 */ tCollideInfo CollideInfo; // [O] cRider::CollideInfo (+0x1580, before SphereTree = mSphereTree); [U] cRider_checkObjectCollisions stores the collision response here with the hit (On Tour: this+0x1580); cRider_updateSplit10 passes it to doOnCollideScript
-    /* 0xAA0 */ cRiderSphereTree* mSphereTree; // [P] getSphereTree (seen); [O] cRider::SphereTree (cRiderSphereTree*); [U] the motions set its sphMask (+0x28, kInAirSphereMask)
-    /* 0xAA4 */ int mShadowRendered; // [U] the shadow texture was rendered this frame (name ours): cRider_RenderShadow
-                // renders it only while clear and sets it, cRider_updateSplit1 clears it each frame and the ctor
-                // clears it; On Tour has no member between SphereTree and mBoarderShadow
-    /* 0xAA8 */ cPlayerShadow* mShadow; // [P] getShadow (seen); drawn by cRider_RenderShadow
-    /* 0xAAC */ t2Vector PatchUV; // [O]; [U] cRider_getPatchUV returns its address; the hit's u / v (cRider_SetNISGroundVectors,
-                                 //   the wipeout motion); the ctor copies t2vect_Zero
-    /* 0xAB4 */ cTrackPath* TrackPath; // [R] cRider_getTrackPath returns it; [O] cRider::TrackPath (On Tour: TrackPath,
-                                     //     AIPath, then the two intersect infos, as here); [U] the lowest track path wins
-    /* 0xAB8 */ cAIPath* AIPath;       // [R] cRider_getAIPath returns it; [O] cRider::AIPath (getAIPath -> cAIPath*);
-                                     //     [U] the AI intersects it with mAIPathHint; replay frames store its index
-    /* 0xABC */ tPathIntersectInfo* mAIPathHint; // [O] cRider::AIPathIntersect (tPathIntersectInfo*, after AIPath); [R] ctor: cMemMan_alloc(0x20, "AI path intersect info"); [U] NodeID (+0x14) = -1 before cPath_intersectPath
-    /* 0xAC0 */ tPathIntersectInfo* mTrackPathHint; // [O] cRider::TrackPathIntersect (tPathIntersectInfo*); [R] ctor: cMemMan_alloc(0x20, "Track path intersect info"); [U] NodeID (+0x14) = -1
-    /* 0xAC4 */ int mIsInNIS; // [P] IsInNIS (seen); most updates are skipped while set
-    /* 0xAC8 */ int mHasTriggeredSpeechEvents; // set when an anim event fires
-    /* 0xACC */ char unk_ACC[0x4];
-    /* 0xAD0 */ int mHiddenNIS;
-    /* 0xAD4 */ char unk_AD4[0xC];
-    /* 0xAE0 */ t4Vector mScriptCurrPosOffset; // start position (w = 1), zeroed in the ctor (cRider_OnStartObjectUse)
-    /* 0xAF0 */ float mScriptCurrRotX; // start angle, degrees * pi/180 (cRider_OnStartObjectUse)
-    /* 0xAF4 */ float mScriptCurrRotY; // start angle, degrees * pi/180 (cRider_OnStartObjectUse)
-    /* 0xAF8 */ float mScriptCurrRotZ; // start angle, degrees * pi/180 (cRider_OnStartObjectUse)
-    /* 0xAFC */ int mNISShowBoardVisualFX;
-    /* 0xB00 */ int mOnGroundNIS;
-    /* 0xB04 */ float mLastSpeed; // speed (cRider_SetNISGroundVectors), 0.0f (cRider_OnStartObjectUse)
-    /* 0xB08 */ int mSoundHandles[4]; // sound ids, -1 = none (cRider_OnEndObjectUse)
-    /* 0xB18 */ int mIsOnScreen; // [P] IsRiderOnScreen, preview 0x9F8 (+0x120 assumed); [U] frustum test result (cRider_renderClip)
-    /* 0xB1C */ int mUpdateMinAnimOnly;
-    /* 0xB20 */ int mWipeoutRecoveryMode; // = 1 (ctor); eWipeoutRecoveryMode
-    /* 0xB24 */ float mBoostMeterStart; // [X]
-    /* 0xB28 */ int mBoostSourceMask; // [X] = 31 (ctor)
-    /* 0xB2C */ int mUberFlags; // [X]
-    /* 0xB30 */ int mStartHandicap; // [X] = 0 (ctor)
-    /* 0xB34 */ int mStatsIndex; // [X] stat column for cBEStatInterface_getCollisionAttrib
+    int mLOD;                               // 0x898 eRiderLOD
+    int mBoneHips;                          // 0x89C the model's bones, by index
+    int mBoneBoardRoot;                     // 0x8A0
+    int mBoneBoardChild;                    // 0x8A4
+    int mBoneHead;                          // 0x8A8
+    int MidSpineSkelIndex;                  // 0x8AC
+    int LHandSkelIndex;                     // 0x8B0
+    int LForearmSkelIndex;                  // 0x8B4
+    int RHandSkelIndex;                     // 0x8B8
+    int RForearmSkelIndex;                  // 0x8BC
+    int64_t mUpperBodyBoneMask;             // 0x8C0 the bones an animation played over the ride moves, a bit each
+    int64_t GraftFromUpperSpine;            // 0x8C8
+    int64_t mHeadBoneMask;                  // 0x8D0
+    char unk_8D8[0x8];                      // 0x8D8
+    tLegInfo RightLeg;                      // 0x8E0
+    tLegInfo LeftLeg;                       // 0x910
+    tSecondaryAnim HeadRel2nd;              // 0x940
+    tSecondaryAnim TorsoRel2nd;             // 0x970
+    tSecondaryAnim LegsRel2nd;              // 0x9A0
+    t4Vector mModelOffset;                  // 0x9D0
+    tIntersectInfo CollideIntersectInfo;    // 0x9E0 the object the rider has run into this frame
+    tCollideInfo CollideInfo;               // 0xA60 and how
+    cRiderSphereTree* mSphereTree;          // 0xAA0
+    int mShadowRendered;                    // 0xAA4 the shadow's texture is drawn once a frame
+    cPlayerShadow* mShadow;                 // 0xAA8
+    t2Vector PatchUV;                       // 0xAAC where in the terrain patch
+    cTrackPath* TrackPath;                  // 0xAB4
+    cAIPath* AIPath;                        // 0xAB8
+    tPathIntersectInfo* mAIPathHint;        // 0xABC where the paths were met last, to search on from
+    tPathIntersectInfo* mTrackPathHint;     // 0xAC0
+    int mIsInNIS;                           // 0xAC4 a script has the rider
+    int mHasTriggeredSpeechEvents;          // 0xAC8
+    char unk_ACC[0x4];                      // 0xACC
+    int mHiddenNIS;                         // 0xAD0
+    char unk_AD4[0xC];                      // 0xAD4
+    t4Vector mScriptCurrPosOffset;          // 0xAE0 where the script's animation started from
+    float mScriptCurrRotX;                  // 0xAF0
+    float mScriptCurrRotY;                  // 0xAF4
+    float mScriptCurrRotZ;                  // 0xAF8
+    int mNISShowBoardVisualFX;              // 0xAFC
+    int mOnGroundNIS;                       // 0xB00
+    float mLastSpeed;                       // 0xB04
+    int mSoundHandles[4];                   // 0xB08 a script's sounds, -1 for none
+    int mIsOnScreen;                        // 0xB18
+    int mUpdateMinAnimOnly;                 // 0xB1C not seen, or too far off for more than the least of its animation
+    int mWipeoutRecoveryMode;               // 0xB20 eWipeoutRecoveryMode
+    float mBoostMeterStart;                 // 0xB24 the boost meter at the start
+    int mBoostSourceMask;                   // 0xB28 what fills the boost meter
+    int mUberFlags;                         // 0xB2C 1: uber grabs, 2: uber rails
+    int mStartHandicap;                     // 0xB30 seconds held at the gate
+    int mStatsIndex;                        // 0xB34 the level the stats are forced to (setForcedAttribLevel)
 
-    // Methods bound to their retail symbols by asm labels.
-    int GetWipeoutSlideHandle() __asm__("cRider_GetWipeoutSlideHandle");
-    void SetWipeoutSlideHandle(int slideHandle) __asm__("cRider_SetWipeoutSlideHandle");
-    int GetWipeoutTumbleHandle() __asm__("cRider_GetWipeoutTumbleHandle");
-    int GetRiderLOD() __asm__("cRider_GetRiderLOD");
-    int DoForceBoardVisualFXForNIS() __asm__("cRider_DoForceBoardVisualFXForNIS");
-    int IsOnGroundInNIS() __asm__("cRider_IsOnGroundInNIS");
-    int IsInNIS() __asm__("cRider_IsInNIS");
-    int IsRiderOnScreen() __asm__("cRider_IsRiderOnScreen");
-    void EulerToQuat(tQuaternion& out, float rx, float ry, float rz) __asm__("cRider_EulerToQuat");
-    void DoInSeqSoundUpdate(void* vobj, float when, float frameDelta, int flags) __asm__("cRider_DoInSeqSoundUpdate");
-    void flagEventBoostPowerUp(int mask, float amt) __asm__("cRider_flagEventBoostPowerUp");
-    void flagEventBump(cRider* attacker) __asm__("cRider_flagEventBump");
-    void flagEventBumpKnockdown(cRider* attacker) __asm__("cRider_flagEventBumpKnockdown");
-    void flagEventAddPoints(int points) __asm__("cRider_flagEventAddPoints");
-    void flagEventLand(int isPipe, int rsm, int pressMode, tIntersectInfo* evt, float speed)
-        __asm__("cRider_flagEventLand");
-    float flagEventMissionStart() __asm__("cRider_flagEventMissionStart__FPv");
-    void flagEventMissionSuccess(int peakID, int money) __asm__("cRider_flagEventMissionSuccess");
-    void flagEventAddCollectible(int peakID, int money) __asm__("cRider_flagEventAddCollectible");
-    float calculateAheadDist(int useNormalDistance) __asm__("cRider_calculateAheadDist");
-    void checkAIPathSwitch(bool keep) __asm__("cRider_checkAIPathSwitch");
-    void checkTrackPathEvents(float& pathDistXY, float& pathParam, t4Vector& pathPos)
-        __asm__("cRider_checkTrackPathEvents");
-    float getVerticalJump() __asm__("cRider_getVerticalJump");
-    struct tEventStartPos;  // a t4Vector (ai/rider.cpp)
-    tEventStartPos getEventStartPos() __asm__("cRider_getEventStartPos");
-    int didPop() __asm__("cRider_didPop");
-    float getAudioBraking_0_to_1() const __asm__("cRider_getAudioBraking_0_to_1");
-    float getAudioEdging_0_to_1() const __asm__("cRider_getAudioEdging_0_to_1");
-    float getAudioPressure_0_to_1() const __asm__("cRider_getAudioPressure_0_to_1");
-    float getAudioSpeed_0_to_1() const __asm__("cRider_getAudioSpeed_0_to_1");
-    cRiderSphereTree* getSphereTree() __asm__("cRider_getSphereTree");
-    float getHeading() __asm__("cRider_getHeading");
-    cAnimModel* getAnimModel() __asm__("cRider_getAnimModel");
-    cRiderAnim* getRiderAnim() __asm__("cRider_getRiderAnim");
-    cRiderHandler* getRiderHandler() __asm__("cRider_getRiderHandler");
-    int getPatchRID() __asm__("cRider_getPatchRID");
-    int getSectionID() __asm__("cRider_getSectionID");
-    cTrackPath* getTrackPath() __asm__("cRider_getTrackPath");
-    cAIPath* getAIPath() __asm__("cRider_getAIPath");
-    int getPreviousRanking() __asm__("cRider_getPreviousRanking");
-    int getStartTick() __asm__("cRider_getStartTick");
-    int getFinishTick() __asm__("cRider_getFinishTick");
-    int getPenaltyTicks() __asm__("cRider_getPenaltyTicks");
-    int getDidNotFinish() __asm__("cRider_getDidNotFinish");
-    int getViewIndex() const __asm__("cRider_getViewIndex");
-    int getRenderFlag() const __asm__("cRider_getRenderFlag");
-    int getSafeRenderTick() const __asm__("cRider_getSafeRenderTick");
-    cRiderMetrix* getMetrix() __asm__("cRider_getMetrix");
-    cAirPredictor* getAirPredictor() __asm__("cRider_getAirPredictor");
-    void SetWipeoutTumbleHandle(int tumbleHandle) __asm__("cRider_SetWipeoutTumbleHandle");
-    void* getFocusBox() __asm__("cRider_getFocusBox");
-    void* getShadow() const __asm__("cRider_getShadow");
-    int getBoostMode() __asm__("cRider_getBoostMode");
-    int getWipeoutRecoveryMode() __asm__("cRider_getWipeoutRecoveryMode");
-    int getLaunchDelaySecs() __asm__("cRider_getLaunchDelaySecs");
-    int getNaturalAirMode() __asm__("cRider_getNaturalAirMode");
+    // One of the (at most two) riders whose view is on the screen.
+    bool hasView() const { return (unsigned int)mViewIndex < 2; }
+    bool isPastLine() const { return mFinishTime >= 0.0f; }
+
+    cRider() __asm__("cRider_cRider");
+    virtual ~cRider();
+
+    // Setting it up. loadRider is called each frame until isLoaded.
+    void initOnce(bool LoadAsync) __asm__("cRider_initOnce");
+    void initAlways() __asm__("cRider_initAlways");
     void addFocusBox() __asm__("cRider_addFocusBox");
     void addRiderMetrix() __asm__("cRider_addRiderMetrix__FP6cRider");
-    bool isSafeToDelete() __asm__("cRider_isSafeToDelete");
-    void parsePartsFromBuf(int pData) __asm__("cRider_parsePartsFromBuf");
-    void initOnce(bool immediate) __asm__("cRider_initOnce");
+    void loadRider() __asm__("cRider_loadRider");
     bool isLoaded() __asm__("cRider_isLoaded");
-    void putAtDropOffBC() __asm__("cRider_putAtDropOffBC");
+    bool isSafeToDelete() __asm__("cRider_isSafeToDelete");
+    int collectWornParts(tBEBoltDef** list) __asm__("cRider_collectWornParts");
+    void parsePartsFromBuf(void* pData) __asm__("cRider_parsePartsFromBuf");
+    void addPartModelsToLoadList(tBEBoltDef** list, int n) __asm__("cRider_addPartModelsToLoadList");
+    void addPartTexturesToLoadList(tBEBoltDef** list, int n) __asm__("cRider_addPartTexturesToLoadList");
+
+    // Putting it somewhere.
+    void putAt(const t4Vector& pos, const t4Vector& desFront, float height, int initAnim) __asm__("cRider_putAt");
     void putAtStartpoint(int StartpointID, tPathStartType StartpointType) __asm__("cRider_putAtStartpoint");
-    void cleanupAfterPutAt(bool notify) __asm__("cRider_cleanupAfterPutAt");
-    int getMotionState() __asm__("cRider_getMotionState__FPv");
-    t4Vector getHipPosition() const __asm__("cRider_getHipPosition");    // [O]
-    t4Vector getHeadPosition() const __asm__("cRider_getHeadPosition");  // [O]
-    void getMotionStateName() __asm__("cRider_getMotionStateName");
-    int getControlState() __asm__("cRider_getControlState__FPv");
-    void getControlStateName() const __asm__("cRider_getControlStateName");
-    void getControlCmd(tControlCmd* out) __asm__("cRider_getControlCmd");
-    float getMass() const __asm__("cRider_getMass");
-    float getGrabAnimSpeedScale() const __asm__("cRider_getGrabAnimSpeedScale");
-    void initBoost() __asm__("cRider_initBoost");
-    void SetRiderLights() __asm__("cRider_SetRiderLights");
-    void renderBody() __asm__("cRider_renderBody");
-    void flushActiveLights() __asm__("cRider_flushActiveLights");
-    bool isInVertZone() __asm__("cRider_isInVertZone");
-    int estimateFinishTick() __asm__("cRider_estimateFinishTick");
-    int estimateFinishScore() __asm__("cRider_estimateFinishScore");
-    int getMissionInt(eMissionQuery query) __asm__("cRider_getMissionInt");
-    int getIdentity() const __asm__("cRider_getIdentity");
-    int getCheatIdentity() __asm__("cRider_getCheatIdentity");
-    int isGroundNormalValid() __asm__("cRider_isGroundNormalValid");
-    // The overrides of the cScriptObjRider base's slots (cScriptObject 4 / 5, cScriptEntity 3 / 4 and 6):
-    virtual void OnStartObjectUse(int playerID) __asm__("cRider_OnStartObjectUse");
-    virtual void OnEndObjectUse(int playerID) __asm__("cRider_OnEndObjectUse");
-    virtual void OnInSeqUpdate(cScriptPlayerEntity* pEntity, int type, float currFrame, float frameDelta,
-                               int eventBits) __asm__("cRider_OnInSeqUpdate");
-    virtual void OnInSeqKeyEvent(cScriptPlayerEntity* pEntity, int type, float currFrame, int eventBits)
-        __asm__("cRider_OnInSeqKeyEvent");
-    virtual cRider* GetAttachedRider() __asm__("cRider_GetAttachedRider__FPv");
-    void cancelRiderTransitions() __asm__("cRider_cancelRiderTransitions");
-    void doFinishEvent() __asm__("cRider_doFinishEvent");
-    void quitEvent() __asm__("cRider_quitEvent");
-    void flagEventReaction(eReactionType mode, float forceDelaySec) __asm__("cRider_flagEventReaction");
-    void flagEventPunch(cRider* attacker) __asm__("cRider_flagEventPunch");
-    void flagEventPunchKnockdown(cRider* attacker) __asm__("cRider_flagEventPunchKnockdown");
-    void flagEventPathCheckpoint(int* checkpoint) __asm__("cRider_flagEventPathCheckpoint");
-    void flagEventPathEvent(const tPathEventNode* pathEvent, bool isPrev, bool isCur)
-        __asm__("cRider_flagEventPathEvent");
-    void flagEventWipeout(int anim, int isPunch, int surf, tCollideInfo* evt) __asm__("cRider_flagEventWipeout");
-    void flagEventWorld(int kind, float amt) __asm__("cRider_flagEventWorld");
-    void flagEventWipeoutRecover(bool isUserRecover) __asm__("cRider_flagEventWipeoutRecover");
-    void initPath(bool flag) __asm__("cRider_initPath");
-    void updateTrackPath() __asm__("cRider_updateTrackPath");
-    void switchToResetPath() __asm__("cRider_switchToResetPath");
-    float getDistanceLeft() const __asm__("cRider_getDistanceLeft__FPv");
-    float getTotalPathDistance() const __asm__("cRider_getTotalPathDistance__FPv");
-    void setLocal(bool isLocal) __asm__("cRider_setLocal");
-    int isLocal() __asm__("cRider_isLocal");
-    int isRidingFlexRail() __asm__("cRider_isRidingFlexRail");
-    void setVelocity(const t4Vector& velocity) __asm__("cRider_setVelocity");
-    bool isOnRaceCourse() __asm__("cRider_isOnRaceCourse");
-    bool isOnHalfPipeCourse() __asm__("cRider_isOnHalfPipeCourse");
-    void setTrackPath(cTrackPath* value) __asm__("cRider_setTrackPath");
-    void setAIPath(cAIPath* value) __asm__("cRider_setAIPath");
-    void setTotalPathDistance(float fparg0) __asm__("cRider_setTotalPathDistance");
-    void setPreviousRanking(int value) __asm__("cRider_setPreviousRanking");
-    void setRaceUnfinished() __asm__("cRider_setRaceUnfinished");
-    void setFinishedRace() __asm__("cRider_setFinishedRace");
-    int isPastFinishLine() __asm__("cRider_isPastFinishLine");
-    int isFinishedRace() __asm__("cRider_isFinishedRace");
-    void setStartTick(int startTick) __asm__("cRider_setStartTick");
-    void setFinishTick(int finishTick) __asm__("cRider_setFinishTick");
-    void setPenaltyTicks(int penaltyTicks) __asm__("cRider_setPenaltyTicks");
-    void setDidNotFinish(bool didNotFinish) __asm__("cRider_setDidNotFinish");
-    void setAIIndex(int aiIndex) __asm__("cRider_setAIIndex");
-    void setViewIndex(int viewIndex) __asm__("cRider_setViewIndex");
-    void setHuman() __asm__("cRider_setHuman");
-    void setActor() __asm__("cRider_setActor");
-    int isActor() const __asm__("cRider_isActor");
-    int isLocalHuman() const __asm__("cRider_isLocalHuman");
-    void setRenderFlag(bool renderFlag) __asm__("cRider_setRenderFlag");
-    void setSafeRenderTick(int safeRenderTick) __asm__("cRider_setSafeRenderTick");
-    int isInTunnel() __asm__("cRider_isInTunnel");
-    void setInTunnel(bool value) __asm__("cRider_setInTunnel");
-    void setBoostMode(eBoostMode boostMode) __asm__("cRider_setBoostMode");
-    void setWipeoutRecoveryMode(eWipeoutRecoveryMode value) __asm__("cRider_setWipeoutRecoveryMode");
-    void setInitialBoost(float fparg0) __asm__("cRider_setInitialBoost");
-    void setBoostPowerSource(int sourceMask) __asm__("cRider_setBoostPowerSource");
-    void setLaunchDelaySecs(int handicap) __asm__("cRider_setLaunchDelaySecs");
-    void setForcedAttribLevel(int statsIndex) __asm__("cRider_setForcedAttribLevel");
-    void setNaturalAirMode(int value) __asm__("cRider_setNaturalAirMode");
-    int isUberGrabAllowed() __asm__("cRider_isUberGrabAllowed");
-    int isUberRailAllowed() __asm__("cRider_isUberRailAllowed");
-    void rotateOrientation(const t4Vector& axis, float angle) __asm__("cRider_rotateOrientation");
-    void updateOrientationImplicit() __asm__("cRider_updateOrientationImplicit");
-    void alignRiderAxis(const t4Vector& up, const t4Vector& fwd, float rate, float maxRate)
-        __asm__("cRider_alignRiderAxis");
-    void updateAnimation(float value) __asm__("cRider_updateAnimation");
-    void setMotionState(int motionState) __asm__("cRider_setMotionState__FPv");
-    void setControlState(int controlState) __asm__("cRider_setControlState__FPv");
-    void updateTimeWarp(float x) __asm__("cRider_updateTimeWarp");
-    void updateBoost() __asm__("cRider_updateBoost");
-    void updateLegIK() __asm__("cRider_updateLegIK");
-    void updateFocus() __asm__("cRider_updateFocus");
-    void updateOverlapList() __asm__("cRider_updateOverlapList");
-    void updateSplitMiscFX() __asm__("cRider_updateSplitMiscFX");
+    void putAtDropOffBC() __asm__("cRider_putAtDropOffBC");
+    void cleanupAfterPutAt(bool resetCamera) __asm__("cRider_cleanupAfterPutAt");
+    virtual void transport(const t4Matrix& mat) __asm__("cRider_transport");
+    virtual void initForMission(const t4Matrix& mat) __asm__("cRider_initForMission");
+    void resetForMission() __asm__("cRider_resetForMission");
+    t4Vector getEventStartPos() __asm__("cRider_getEventStartPos");
+    float getStartGateKneeOffset() __asm__("cRider_getStartGateKneeOffset");
+    float getStartGateHorizOffset() __asm__("cRider_getStartGateHorizOffset");
+
+    // The frame, in this order (cAI::update). updateSplitPaused instead while the game is paused.
     void updateSplitPaused() __asm__("cRider_updateSplitPaused");
     void updateSplit1() __asm__("cRider_updateSplit1");
     void updateSplit2() __asm__("cRider_updateSplit2");
@@ -886,38 +641,116 @@ struct cRider : public cRiderState, public cBeing, public cScriptObjRider {
     void updateSplit10() __asm__("cRider_updateSplit10");
     void updateSplit11() __asm__("cRider_updateSplit11");
     void updateSplit12() __asm__("cRider_updateSplit12");
+    void updateSplitMiscFX() __asm__("cRider_updateSplitMiscFX");
+
+    // Its steps.
+    void updateBoost() __asm__("cRider_updateBoost");
+    void updateOverlapList() __asm__("cRider_updateOverlapList");
+    void updateTimeWarp(float DesiredTimeWarp) __asm__("cRider_updateTimeWarp");
+    void updateAnimation(float timescale) __asm__("cRider_updateAnimation");
+    void updateLegIK() __asm__("cRider_updateLegIK");
+    void updateSkeleton() __asm__("cRider_updateSkeleton");
+    void updateSecondaryAnims() __asm__("cRider_updateLookAnims");
+    void doLegIK(tLegInfo& leg, const tPose& targetFootPose, float frac) __asm__("cRider_doLegIK");
+    void doLeanPoseAdjust(tPose& root) __asm__("cRider_doLeanPoseAdjust");
+    void updateBoundBox(t4Vector* pRiderPos) __asm__("cRider_updateBoundBox");
+    void updateFocus() __asm__("cRider_updateFocus");
+    void updateHandlerFX() __asm__("cRider_updateHandlerFX");
+    void updateDangerLevel() __asm__("cRider_updateDangerLevel");
+    void updateTerminalVelocity() __asm__("cRider_updateTerminalVelocity");
+    void updateTestSurface() __asm__("cRider_updateTestSurface__FPv");
+    void updateWind() __asm__("cRider_updateWind");
     void updateActiveLights() __asm__("cRider_updateActiveLights");
+    void updateLOD() __asm__("cRider_updateLOD");
+    bool updateFinishTest() __asm__("cRider_updateFinishTest");
+    int syncCheckSum() __asm__("cRider_syncCheckSum");
+
+    // Drawing it.
     int renderClip() __asm__("cRider_renderClip");
     int renderLights() __asm__("cRider_renderLights");
+    void renderBody() __asm__("cRider_renderBody");
     void renderShadow() __asm__("cRider_renderShadow");
+    void RenderShadow() __asm__("cRider_RenderShadow");
     void renderFX() __asm__("cRider_renderFX");
-    void updateDangerLevel() __asm__("cRider_updateDangerLevel");
-    void resetForMission() __asm__("cRider_resetForMission");
-    bool updateFinishTest() __asm__("cRider_updateFinishTest");
-    void setUbersAllowed(int uberAllowedFlags) __asm__("cRider_setUbersAllowed");
-    void updateWind() __asm__("cRider_updateWind");
-    int syncCheckSum() __asm__("cRider_syncCheckSum");
-    void updateTerminalVelocity() __asm__("cRider_updateTerminalVelocity");
-    float objectIntersect(cWorldIntersectType& sc, tIntersectInfo& out) __asm__("cRider_objectIntersect");
-    void doObjectCollision(tInstanceRecord* obj, tCollideInfo* info, tIntersectInfo* hit, float depth)
-        __asm__("cRider_doObjectCollision");
-    void updateCollideInfo() __asm__("cRider_updateCollideInfo");
-    bool checkRailBoardCollisions() __asm__("cRider_checkRailBoardCollisions");
-    bool checkHandplantCollisions() __asm__("cRider_checkHandplantCollisions");
-    void checkOpponentCollisions() __asm__("cRider_checkOpponentCollisions");
-    void doOpponentCollision(cRider* other, t4Vector* n, int flag, float speed) __asm__("cRider_doOpponentCollision");
-    void doBump(tCollideInfo* info, int flag) __asm__("cRider_doBump");
-    int isRailLandSuccess(tIntersectInfo& hit) __asm__("cRider_isRailLandSuccess");
+    void renderAttachedEmitterFX() __asm__("cRider_renderAttachedEmitterFX__FPv");
+    void SetRiderLights() __asm__("cRider_SetRiderLights");
+    void flushActiveLights() __asm__("cRider_flushActiveLights");
+    void setRenderFlag(bool renderFlag) __asm__("cRider_setRenderFlag");
+    int getRenderFlag() const __asm__("cRider_getRenderFlag");
+    void setSafeRenderTick(int safeRenderTick) __asm__("cRider_setSafeRenderTick");
+    int getSafeRenderTick() const __asm__("cRider_getSafeRenderTick");
+    int GetRiderLOD() __asm__("cRider_GetRiderLOD");
+    int IsRiderOnScreen() __asm__("cRider_IsRiderOnScreen");
+
+    // Who it is.
+    virtual int getAIIndex() const __asm__("cRider_getAIIndex__FPv");
+    void setAIIndex(int aiIndex) __asm__("cRider_setAIIndex");
+    int getViewIndex() const __asm__("cRider_getViewIndex");
+    void setViewIndex(int viewIndex) __asm__("cRider_setViewIndex");
+    virtual bool isHuman() const __asm__("cRider_isHuman__FPv");
+    void setHuman() __asm__("cRider_setHuman");
+    virtual bool isComputer() const __asm__("cRider_isComputer");
+    int isActor() const __asm__("cRider_isActor");
+    void setActor() __asm__("cRider_setActor");
+    int isLocal() __asm__("cRider_isLocal");
+    void setLocal(bool isLocal) __asm__("cRider_setLocal");
+    int isLocalHuman() const __asm__("cRider_isLocalHuman");
+    int getIdentity() const __asm__("cRider_getIdentity");
+    int getCheatIdentity() __asm__("cRider_getCheatIdentity");
+
+    // Where it is and how it moves.
+    virtual t4Vector* getPosition() __asm__("cRider_getPosition__FPv");
+    virtual t4Vector* getVelocity() __asm__("cRider_getVelocity__FPv");
+    void setVelocity(const t4Vector& velocity) __asm__("cRider_setVelocity");
+    t4Vector getHipPosition() const __asm__("cRider_getHipPosition");
+    t4Vector getHeadPosition() const __asm__("cRider_getHeadPosition");
+    float getHeading() __asm__("cRider_getHeading");
+    float getSmoothedHeading() __asm__("cRider_getSmoothedHeading");
+    float getMass() const __asm__("cRider_getMass");
+    float getVerticalJump() __asm__("cRider_getVerticalJump");
+    int didPop() __asm__("cRider_didPop");
+    int isPipeJump() __asm__("cRider_isPipeJump__FPv");
+    bool isInVertZone() __asm__("cRider_isInVertZone");
+    int isVertZoneApplicable() __asm__("cRider_isVertZoneApplicable__FPv");
+    static float getVertDangerAngleMin() __asm__("cRider_getVertDangerAngleMin");
+    int isGroundNormalValid() __asm__("cRider_isGroundNormalValid");
+    int isRidingFlexRail() __asm__("cRider_isRidingFlexRail");
+    int isInTunnel() __asm__("cRider_isInTunnel");
+    void setInTunnel(bool value) __asm__("cRider_setInTunnel");
+    int getPatchRID() __asm__("cRider_getPatchRID");
+    int getSectionID() __asm__("cRider_getSectionID");
+    void EulerToQuat(tQuaternion& quat, float heading, float pitch, float roll) __asm__("cRider_EulerToQuat");
+    void rotateOrientation(const t4Vector& axis, float angle) __asm__("cRider_rotateOrientation");
+    void updateOrientationImplicit() __asm__("cRider_updateOrientationImplicit");
+    void alignRiderAxis(const t4Vector& desUp, const t4Vector& desFront, float rateFactor, float maxRate)
+        __asm__("cRider_alignRiderAxis");
+    void snapAxisIncrement(float& y, float& x, float step, float eps) __asm__("cRider_snapAxisIncrement");
+    virtual void applyBoost(const t4Vector& f) __asm__("cRider_applyBoost");
+    void applyJumpPop(float speedFactor) __asm__("cRider_applyJumpPop");
+
+    // What it does.
+    eMotionState getMotionState() __asm__("cRider_getMotionState__FPv");
+    void setMotionState(int motionState) __asm__("cRider_setMotionState__FPv");
+    const char* getMotionStateName() const __asm__("cRider_getMotionStateName");
+    eControlState getControlState() __asm__("cRider_getControlState__FPv");
+    void setControlState(int controlState) __asm__("cRider_setControlState__FPv");
+    const char* getControlStateName() const __asm__("cRider_getControlStateName");
+    void getControlCmd(tControlCmd& cmd) __asm__("cRider_getControlCmd");
     void setupLean(float desLean) __asm__("cRider_setupLean");
     void setupRailBalance(float desBal) __asm__("cRider_setupRailBalance");
     void setupCrouchBrake(float desCrouch, float desBrake) __asm__("cRider_setupCrouchBrake");
     void setupBoostWarp(bool isHeld, bool isPressed) __asm__("cRider_setupBoostWarp");
     void doChangeFakie() __asm__("cRider_doChangeFakie");
+    bool isChangeFakieGround() __asm__("cRider_isChangeFakieGround");
+    bool isChangeFakieAir() __asm__("cRider_isChangeFakieAir");
     void doRailslideModeOrientation() __asm__("cRider_doRailslideModeOrientation");
     void undoRailslideModeOrientation() __asm__("cRider_undoRailslideModeOrientation");
-    void snapAxisIncrement(float& y, float& x, float step, float eps) __asm__("cRider_snapAxisIncrement");
-    float getStartGateKneeOffset() __asm__("cRider_getStartGateKneeOffset");
-    float getStartGateHorizOffset() __asm__("cRider_getStartGateHorizOffset");
+    float getGrabAnimSpeedScale() const __asm__("cRider_getGrabAnimSpeedScale");
+    int isUberGrabAllowed() __asm__("cRider_isUberGrabAllowed");
+    int isUberRailAllowed() __asm__("cRider_isUberRailAllowed");
+    int getMissionInt(eMissionQuery query) __asm__("cRider_getMissionInt");
+
+    // Whether it is time to start something. true: it has.
     void checkForReaction() __asm__("cRider_checkForReaction");
     void checkForProximityAction() __asm__("cRider_checkForProximityAction");
     bool checkForReset(int isResetInput, eAutoReset forceAutoReset) __asm__("cRider_checkForReset");
@@ -925,66 +758,151 @@ struct cRider : public cRiderState, public cBeing, public cScriptObjRider {
     bool checkForPrewind(bool isJumpHeld, bool isJumpPressed) __asm__("cRider_checkForPrewind");
     bool checkForFinishLine() __asm__("cRider_checkForFinishLine");
     bool checkForPunch(bool isLeft, bool isRight) __asm__("cRider_checkForPunch");
-    // retail's destructor _$_6cRider (g++'s name, which the destructors of the classes deriving from it call) stays,
-    // in the PS2 build, a C function bound to it by asm label (ai/rider.cpp: retail inlines ~cScriptObjRider and
-    // ~cBeing; the host build defines the member there); declared first, it keeps the vtable out of the units
-    // defining the overrides
-    cRider() __asm__("cRider_cRider");
-    virtual ~cRider();
+
+    // Running into things.
+    float objectIntersect(cWorldIntersectType& sc, tIntersectInfo& out) __asm__("cRider_objectIntersect");
+    virtual bool isIntersecting(tInstanceRecord* instance) const __asm__("cRider_isIntersecting");
+    void checkObjectCollisions(const t4Vector* grndNorm) __asm__("cRider_checkObjectCollisions");
+    void doObjectCollision(tInstanceRecord* obj, tCollideInfo* info, tIntersectInfo* hit, float depth)
+        __asm__("cRider_doObjectCollision");
+    void updateCollideInfo() __asm__("cRider_updateCollideInfo");
+    void reactToCollision(tCollideInfo* info, int id) __asm__("cRider_reactToCollision");
+    void turnFromCollision(const tIntersectInfo& hitInfo) __asm__("cRider_turnFromCollision");
+    void moveFromCollision(const t4Vector& offset) __asm__("cRider_moveFromCollision");
+    bool checkRailBoardCollisions() __asm__("cRider_checkRailBoardCollisions");
+    bool checkRailBodyCollisions() __asm__("cRider_checkRailBodyCollisions");
+    bool isRailBoardIntersect(const t4Vector& tgt, const t4Vector& dir) __asm__("cRider_isRailBoardIntersect");
+    int isRailLandSuccess(tIntersectInfo& hit) __asm__("cRider_isRailLandSuccess");
+    bool checkHandplantCollisions() __asm__("cRider_checkHandplantCollisions");
+    void checkOpponentCollisions() __asm__("cRider_checkOpponentCollisions");
+    void doOpponentCollision(cRider* other, t4Vector* n, int flag, float speed) __asm__("cRider_doOpponentCollision");
+    void doBump(tCollideInfo* info, int flag) __asm__("cRider_doBump");
+
+    // What has happened: the points, the boost, the sounds and the replay's chapters follow from it.
+    void flagEventBoostPowerUp(int mask, float amt) __asm__("cRider_flagEventBoostPowerUp");
     virtual void flagEventSpeedBoost(float amount) __asm__("cRider_flagEventSpeedBoost");
     virtual void flagEventTrickBoost(float amount) __asm__("cRider_flagEventTrickBoost");
     virtual void flagEventTrickMultiplier(float value) __asm__("cRider_flagEventTrickMultiplier");
-    virtual int getAIIndex() const __asm__("cRider_getAIIndex__FPv");
-    virtual void initForMission(const t4Matrix& mat) __asm__("cRider_initForMission");
-    virtual void applyBoost(const t4Vector& impulse) __asm__("cRider_applyBoost");
-    virtual bool isIntersecting(tInstanceRecord* instance) const __asm__("cRider_isIntersecting");
-    virtual bool isHuman() const __asm__("cRider_isHuman__FPv");     // cBeing slot 8
-    virtual bool isComputer() const __asm__("cRider_isComputer");    // cBeing slot 9
+    void flagEventBump(cRider* attacker) __asm__("cRider_flagEventBump");
+    void flagEventBumpKnockdown(cRider* attacker) __asm__("cRider_flagEventBumpKnockdown");
+    void flagEventPunch(cRider* attacker) __asm__("cRider_flagEventPunch");
+    void flagEventPunchKnockdown(cRider* attacker) __asm__("cRider_flagEventPunchKnockdown");
+    void flagEventAddPoints(int points) __asm__("cRider_flagEventAddPoints");
+    void flagEventLand(int isPipe, int rsm, int pressMode, tIntersectInfo* evt, float speed)
+        __asm__("cRider_flagEventLand");
+    void flagEventWipeout(int anim, int isPunch, int surf, tCollideInfo* evt) __asm__("cRider_flagEventWipeout");
+    void flagEventWipeoutRecover(bool isUserRecover) __asm__("cRider_flagEventWipeoutRecover");
+    void flagEventReaction(eReactionType mode, float forceDelaySec) __asm__("cRider_flagEventReaction");
+    void flagEventWorld(int kind, float amt) __asm__("cRider_flagEventWorld");
+    void flagEventPathCheckpoint(int* checkpoint) __asm__("cRider_flagEventPathCheckpoint");
+    void flagEventPathEvent(const tPathEventNode* pathEvent, bool isPrev, bool isCur)
+        __asm__("cRider_flagEventPathEvent");
+    float flagEventMissionStart() __asm__("cRider_flagEventMissionStart__FPv");
+    void flagEventMissionSuccess(int peakID, int money) __asm__("cRider_flagEventMissionSuccess");
+    void flagEventAddCollectible(int peakID, int money) __asm__("cRider_flagEventAddCollectible");
+
+    // The race.
+    void doFinishEvent() __asm__("cRider_doFinishEvent");
+    void quitEvent() __asm__("cRider_quitEvent");
+    void setStartTick(int startTick) __asm__("cRider_setStartTick");
+    int getStartTick() __asm__("cRider_getStartTick");
+    void setFinishTick(int finishTick) __asm__("cRider_setFinishTick");
+    int getFinishTick() __asm__("cRider_getFinishTick");
+    void setPenaltyTicks(int penaltyTicks) __asm__("cRider_setPenaltyTicks");
+    int getPenaltyTicks() __asm__("cRider_getPenaltyTicks");
+    void setDidNotFinish(bool didNotFinish) __asm__("cRider_setDidNotFinish");
+    int getDidNotFinish() __asm__("cRider_getDidNotFinish");
+    void setRaceUnfinished() __asm__("cRider_setRaceUnfinished");
+    void setFinishedRace() __asm__("cRider_setFinishedRace");
+    int isPastFinishLine() __asm__("cRider_isPastFinishLine");
+    int isFinishedRace() __asm__("cRider_isFinishedRace");
+    int estimateFinishTick() __asm__("cRider_estimateFinishTick");
+    int estimateFinishScore() __asm__("cRider_estimateFinishScore");
+    void setPreviousRanking(int value) __asm__("cRider_setPreviousRanking");
+    int getPreviousRanking() __asm__("cRider_getPreviousRanking");
+    bool isOnRaceCourse() __asm__("cRider_isOnRaceCourse");
+    bool isOnHalfPipeCourse() __asm__("cRider_isOnHalfPipeCourse");
+
+    // The paths.
+    void initPath(bool flag) __asm__("cRider_initPath");
+    void updateTrackPath() __asm__("cRider_updateTrackPath");
+    void updateAIPath() __asm__("cRider_updateAIPath");
+    void checkAIPathSwitch(bool keep) __asm__("cRider_checkAIPathSwitch");
     void checkTrackPathSwitch(bool skipCur) __asm__("cRider_checkTrackPathSwitch");
-    int isVertZoneApplicable() __asm__("cRider_isVertZoneApplicable__FPv");
-    void updateTestSurface() __asm__("cRider_updateTestSurface__FPv");
-    void initAlways() __asm__("cRider_initAlways");
-    void putAt(const t4Vector& pos, const float* dir, float drop, int anim) __asm__("cRider_putAt");
-    void updateSkeleton() __asm__("cRider_updateSkeleton");
-    void SetNISGroundVectors(void* pRiderPos) __asm__("cRider_SetNISGroundVectors");
+    void checkTrackPathEvents(float& pathDistXY, float& pathParam, t4Vector& pathPos)
+        __asm__("cRider_checkTrackPathEvents");
+    void switchToResetPath() __asm__("cRider_switchToResetPath");
+    float calculateAheadDist(int useNormalDistance) __asm__("cRider_calculateAheadDist");
+    float getDistanceLeft() const __asm__("cRider_getDistanceLeft__FPv");
+    float getTotalPathDistance() const __asm__("cRider_getTotalPathDistance__FPv");
+    void setTotalPathDistance(float fparg0) __asm__("cRider_setTotalPathDistance");
+    cTrackPath* getTrackPath() __asm__("cRider_getTrackPath");
+    void setTrackPath(cTrackPath* value) __asm__("cRider_setTrackPath");
+    cAIPath* getAIPath() __asm__("cRider_getAIPath");
+    void setAIPath(cAIPath* value) __asm__("cRider_setAIPath");
+
+    // What the race's rules set.
+    void initBoost() __asm__("cRider_initBoost");
+    void setInitialBoost(float fparg0) __asm__("cRider_setInitialBoost");
+    void setBoostMode(eBoostMode boostMode) __asm__("cRider_setBoostMode");
+    int getBoostMode() __asm__("cRider_getBoostMode");
+    void setBoostPowerSource(int sourceMask) __asm__("cRider_setBoostPowerSource");
+    void setUbersAllowed(int uberAllowedFlags) __asm__("cRider_setUbersAllowed");
+    void setWipeoutRecoveryMode(eWipeoutRecoveryMode value) __asm__("cRider_setWipeoutRecoveryMode");
+    int getWipeoutRecoveryMode() __asm__("cRider_getWipeoutRecoveryMode");
+    void setLaunchDelaySecs(int handicap) __asm__("cRider_setLaunchDelaySecs");
+    int getLaunchDelaySecs() __asm__("cRider_getLaunchDelaySecs");
+    void setNaturalAirMode(int value) __asm__("cRider_setNaturalAirMode");
+    int getNaturalAirMode() __asm__("cRider_getNaturalAirMode");
+    void setForcedAttribLevel(int statsIndex) __asm__("cRider_setForcedAttribLevel");
+
+    // Its parts.
+    cAnimModel* getAnimModel() __asm__("cRider_getAnimModel");
+    cRiderAnim* getRiderAnim() __asm__("cRider_getRiderAnim");
+    cRiderHandler* getRiderHandler() __asm__("cRider_getRiderHandler");
+    cRiderMetrix* getMetrix() __asm__("cRider_getMetrix");
+    cAirPredictor* getAirPredictor() __asm__("cRider_getAirPredictor");
+    cRiderSphereTree* getSphereTree() __asm__("cRider_getSphereTree");
+    void* getFocusBox() __asm__("cRider_getFocusBox");
+    void* getShadow() const __asm__("cRider_getShadow");
+
+    // As an actor in a script.
+    virtual void OnStartObjectUse(int playerID) __asm__("cRider_OnStartObjectUse");
+    virtual void OnEndObjectUse(int playerID) __asm__("cRider_OnEndObjectUse");
+    virtual void OnInSeqUpdate(cScriptPlayerEntity* pEntity, int type, float currFrame, float frameDelta,
+                               int eventBits) __asm__("cRider_OnInSeqUpdate");
+    virtual void OnInSeqKeyEvent(cScriptPlayerEntity* pEntity, int type, float currFrame, int eventBits)
+        __asm__("cRider_OnInSeqKeyEvent");
+    virtual cRider* GetAttachedRider() __asm__("cRider_GetAttachedRider__FPv");
     void DoInSeqAnimUpdate(tSSXFrameActor* pFrameInfo, float currFrame, float frameDelta, int eventBits)
         __asm__("cRider_DoInSeqAnimUpdate");
-    void reactToCollision(tCollideInfo* info, int id) __asm__("cRider_reactToCollision");
-    void turnFromCollision(const tIntersectInfo& hitInfo) __asm__("cRider_turnFromCollision");
-    bool checkRailBodyCollisions() __asm__("cRider_checkRailBodyCollisions");
+    void DoInSeqSoundUpdate(tSSXFrameActor* pFrameInfo, float currFrame, float frameDelta, int eventBits)
+        __asm__("cRider_DoInSeqSoundUpdate");
+    void SetNISGroundVectors(t4Vector* pRiderPos) __asm__("cRider_SetNISGroundVectors");
+    t4Vector GetNISEndPosition() __asm__("cRider_GetNISEndPosition");
+    int IsInNIS() __asm__("cRider_IsInNIS");
+    int IsOnGroundInNIS() __asm__("cRider_IsOnGroundInNIS");
+    int DoForceBoardVisualFXForNIS() __asm__("cRider_DoForceBoardVisualFXForNIS");
+    void cancelRiderTransitions() __asm__("cRider_cancelRiderTransitions");
+
+    // Its sounds.
+    int GetWipeoutSlideHandle() __asm__("cRider_GetWipeoutSlideHandle");
+    void SetWipeoutSlideHandle(int slideHandle) __asm__("cRider_SetWipeoutSlideHandle");
+    int GetWipeoutTumbleHandle() __asm__("cRider_GetWipeoutTumbleHandle");
+    void SetWipeoutTumbleHandle(int tumbleHandle) __asm__("cRider_SetWipeoutTumbleHandle");
+    float getAudioBraking_0_to_1() const __asm__("cRider_getAudioBraking_0_to_1");
+    float getAudioEdging_0_to_1() const __asm__("cRider_getAudioEdging_0_to_1");
+    float getAudioPressure_0_to_1() const __asm__("cRider_getAudioPressure_0_to_1");
+    float getAudioSpeed_0_to_1() const __asm__("cRider_getAudioSpeed_0_to_1");
+
+    // The player's controller shakes; nothing for the others.
     virtual void vibrationReset() __asm__("cRider_vibrationReset__FPv");
-    virtual void transport(const t4Matrix& mat) __asm__("cRider_transport");
-    int isPipeJump() __asm__("cRider_isPipeJump__FPv");
-    void updateAIPath() __asm__("cRider_updateAIPath");
-    virtual t4Vector* getPosition() __asm__("cRider_getPosition__FPv");
-    virtual t4Vector* getVelocity() __asm__("cRider_getVelocity__FPv");
-    // Slots 16-19, cRider's own (object/being.h: cBeing's table ends at 15): the vibration functions, empty here.
     virtual void vibrationBump(float) __asm__("cRider_vibrationBump__FPv");
     virtual void vibrationRumble(float) __asm__("cRider_vibrationRumble__FPv");
     virtual void vibrationUpdate() __asm__("cRider_vibrationUpdate__FPv");
-    // Slot 20, pure ([R] __pure_virtual in cRider_vtbl; cPlayer_scorePath__FPv returns 0, cComputer_scorePath
-    // scores the path; [O] cRider::scorePath() = 0, which retail's cComputer override gives a cAIPath* argument).
+
+    // How well a path suits the computer.
     virtual float scorePath(cAIPath* path) = 0;
-    void RenderShadow() __asm__("cRider_RenderShadow");
-    void applyJumpPop(float speedFactor) __asm__("cRider_applyJumpPop");
-    void moveFromCollision(const t4Vector& offset) __asm__("cRider_moveFromCollision");
-    bool isRailBoardIntersect(const t4Vector& tgt, const t4Vector& dir) __asm__("cRider_isRailBoardIntersect");
-    float getSmoothedHeading() __asm__("cRider_getSmoothedHeading");
-    int collectWornParts(tBEBoltDef** list) __asm__("cRider_collectWornParts");
-    void addPartModelsToLoadList(void** list, int n) __asm__("cRider_addPartModelsToLoadList");
-    void addPartTexturesToLoadList(void** list, int n) __asm__("cRider_addPartTexturesToLoadList");
-    void updateBoundBox(t4Vector* pRiderPos) __asm__("cRider_updateBoundBox");
-    void doLegIK(tLegInfo& leg, const tPose& targetFootPose, float frac) __asm__("cRider_doLegIK");
-    void doLeanPoseAdjust(tPose& root) __asm__("cRider_doLeanPoseAdjust");
-    void checkObjectCollisions(const t4Vector* grndNorm) __asm__("cRider_checkObjectCollisions");
-    bool isChangeFakieGround() __asm__("cRider_isChangeFakieGround");
-    bool isChangeFakieAir() __asm__("cRider_isChangeFakieAir");
-    void updateLookAnims() __asm__("cRider_updateLookAnims");
-    void updateHandlerFX() __asm__("cRider_updateHandlerFX");
-    void updateLOD() __asm__("cRider_updateLOD");
-    void renderAttachedEmitterFX() __asm__("cRider_renderAttachedEmitterFX__FPv");
-    t4Vector GetNISEndPosition() __asm__("cRider_GetNISEndPosition");
-    static float getVertDangerAngleMin() __asm__("cRider_getVertDangerAngleMin");
 };
 
 CHECK_OFFSET(cRiderState, CheckID, 0xD8);
@@ -1122,13 +1040,19 @@ CHECK_OFFSET(cRider, mLOD, 0x898);
 CHECK_OFFSET(cRider, mBoneHips, 0x89C);
 CHECK_OFFSET(cRider, mBoneBoardRoot, 0x8A0);
 CHECK_OFFSET(cRider, mBoneHead, 0x8A8);
+CHECK_OFFSET(cRider, MidSpineSkelIndex, 0x8AC);
 CHECK_OFFSET(cRider, LHandSkelIndex, 0x8B0);
+CHECK_OFFSET(cRider, LForearmSkelIndex, 0x8B4);
 CHECK_OFFSET(cRider, RHandSkelIndex, 0x8B8);
+CHECK_OFFSET(cRider, RForearmSkelIndex, 0x8BC);
 CHECK_OFFSET(cRider, mUpperBodyBoneMask, 0x8C0);
 CHECK_OFFSET(cRider, GraftFromUpperSpine, 0x8C8);
 CHECK_OFFSET(cRider, mHeadBoneMask, 0x8D0);
 CHECK_OFFSET(cRider, RightLeg, 0x8E0);
 CHECK_OFFSET(cRider, LeftLeg, 0x910);
+CHECK_OFFSET(cRider, HeadRel2nd, 0x940);
+CHECK_OFFSET(cRider, TorsoRel2nd, 0x970);
+CHECK_OFFSET(cRider, LegsRel2nd, 0x9A0);
 CHECK_OFFSET(cRider, mModelOffset, 0x9D0);
 CHECK_OFFSET(cRider, CollideIntersectInfo, 0x9E0);
 CHECK_OFFSET(cRider, CollideInfo, 0xA60);
@@ -1184,12 +1108,9 @@ extern void* cRider_vtbl[];
 extern "C" bool cRider_isChangeFakieGround(char* vrider);
 extern "C" int cRider_isChangeFakieAir(cRider* rider);
 extern "C" void cRider_checkObjectCollisions(cRider* self, t4Vector* norm);
-extern "C" void cRider_doLeanPoseAdjust(cRider* self, sXf_LP* xf);
-extern "C" void cRider_loadRider(void* vself);
-extern "C" void cRider_updateBoundBox(cRider* self, sVec4* pin);
 extern "C" void cRider_verifyRailslideModeDEBUG();
 extern "C" void InitTerminalVelocityTable();
-int compareLoadListNames(const void* firstEntry, const void* secondEntry) __asm__("compareLoadListNames__FPv");
+int riderLoaderCmp(const void* p0, const void* p1) __asm__("compareLoadListNames__FPv");
 
 #endif /* AI_RIDER_H */
 

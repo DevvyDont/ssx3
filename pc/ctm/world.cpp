@@ -691,7 +691,8 @@ void HoldParked()
         pos.y = sW.parkPos[k][1];
         pos.z = sW.parkPos[k][2];
         pos.w = 1.0f;
-        r->putAt(pos, sW.parkDir[k], 0.0f, kParkAnim);
+        const t4Vector dir(sW.parkDir[k][0], sW.parkDir[k][1], 0.0f, 0.0f);
+        r->putAt(pos, dir, 0.0f, kParkAnim);
     }
 }
 

@@ -357,9 +357,9 @@ INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_getIrradiance);
  * @param index  the render state (view) index
  * @return pointer to the row's irradiance block
  */
-void* cRenderStateMan::getIrradiance(int index)
+const cIrradiance* cRenderStateMan::getIrradiance(int index)
 {
-    return cRenderStateMan::m_state[index].m_irradiance;
+    return (const cIrradiance*)cRenderStateMan::m_state[index].m_irradiance;
 }
 #endif
 

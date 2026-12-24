@@ -18,6 +18,7 @@
 // order and sizes.
 
 #include "layout.h"
+#include "bx/memory.h"
 
 #include "ai/hudfx.h"
 struct cRider;
@@ -276,7 +277,7 @@ struct cRiderMetrix {
         __asm__("cRiderMetrix_updateBonusLevelAndCalcPoints");
     int losePoints() __asm__("cRiderMetrix_losePoints");
     float evAutoResetSurface() __asm__("cRiderMetrix_evAutoResetSurface__FPv");
-    float evDangerLevelChange() __asm__("cRiderMetrix_evDangerLevelChange__FPv");
+    float evDangerLevelChange(int dangerLevel) __asm__("cRiderMetrix_evDangerLevelChange__FPv");
     int addHUDfx(int hfx, const char* displayStr, float decayTime, int data) __asm__("cRiderMetrix_addHUDfx");
     int addHUDfx1(int type, int value, int data, float duration) __asm__("cRiderMetrix_addHUDfx1");
     float evSpin(float x) __asm__("cRiderMetrix_evSpin");
@@ -289,6 +290,8 @@ struct cRiderMetrix {
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     cRiderMetrix() __asm__("__12cRiderMetrix");
+    ~cRiderMetrix();
+    static void operator delete(void* p) { operator_delete((int*)p); }
     static float evDangerFail() __asm__("cRiderMetrix_evDangerFail");
 };
 
@@ -319,7 +322,6 @@ extern unsigned char gKickerSpecial[][11];
 extern unsigned char gWallSpecial[][11];
 
 extern "C" int gGetGrabName(int grabIndex);
-extern "C" void cRiderMetrix__cRiderMetrix(cRiderMetrix* metrix, int flags);
 extern "C" void gGenMonsterTrickReqName(char* buf, int trick, int size);
 extern "C" void gGenTrickName(char* out, const sTrickDesc* nameDef, int);
 

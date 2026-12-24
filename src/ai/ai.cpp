@@ -42,8 +42,6 @@
 #include "visualfx/cutscenetransitionman.h" // renderBoardTrails
 #include "visualfx/renderstateman.h"
 
-static inline cPathSys* PathSys() { return (cPathSys*)gPaths; }
-
 // Five of the riders' inline functions: cRider::setRenderFlag, setSafeRenderTick, setViewIndex and
 // setBoostMode, and cPlayer::setInput. The headers only declare them, for the copies at the end of EA's unit.
 static inline void SetRenderFlag(cRider& rider, bool renderFlag)
@@ -389,7 +387,7 @@ void cAI::loadRiders()
 {
     for (int i = 0; i < NumberOfRidersAllocated; i++) {
         if (!Riders[i]->isLoaded()) {
-            cRider_loadRider(Riders[i]);
+            Riders[i]->loadRider();
             break;
         }
     }
@@ -777,7 +775,7 @@ void cAI::teleportRiderToEnd(int rider)
                         PlayerHeading /= len;
                     else
                         PlayerHeading = Riders[j]->getFront();
-                    Riders[j]->putAt(EarlyPosition, (const float*)&PlayerHeading, 0.0f, 5);
+                    Riders[j]->putAt(EarlyPosition, PlayerHeading, 0.0f, 5);
                 }
             }
             return;
@@ -816,7 +814,7 @@ void cAI::teleportRiderToEndInPosition(int position)
                     PlayerHeading /= len;
                 else
                     PlayerHeading = Riders[j]->getFront();
-                Riders[j]->putAt(EarlyPosition, (const float*)&PlayerHeading, 0.0f, 5);
+                Riders[j]->putAt(EarlyPosition, PlayerHeading, 0.0f, 5);
             }
             return;
         }

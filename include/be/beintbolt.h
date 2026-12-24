@@ -36,6 +36,8 @@
 struct tBEProfileBolt;          // be/bedbprofile.h
 
 struct tBEBoltDef;
+struct cBEBoltDB;                // be/bedbbolt.h
+struct cBECharProfileDB;         // be/bedbprofile.h
 
 struct cBEBoltInterface;
 struct cBEBoltInterface : public cBEInterface {
@@ -52,7 +54,7 @@ struct cBEBoltInterface : public cBEInterface {
     void restoreBolts(int profileIndex, int characterId, void* src) __asm__("cBEBoltInterface_restoreBolts");
     void buildBoltList(int profileIndex, int characterId) __asm__("cBEBoltInterface_buildBoltList");
     void* getCharProfile(int profileIndex, int characterId) __asm__("cBEBoltInterface_getCharProfile");
-    void* getRiderCharProfile(int rider) __asm__("cBEBoltInterface_getRiderCharProfile");
+    cBECharProfileDB* getRiderCharProfile(int rider) __asm__("cBEBoltInterface_getRiderCharProfile");
     void* getBoltEntry(int profileIndex, int characterId, int slot) __asm__("cBEBoltInterface_getBoltEntry");
     void* getRiderBoltEntry(int rider, int slot) __asm__("cBEBoltInterface_getRiderBoltEntry");
     void* getBolts(int profileIndex, int characterId, int* out) __asm__("cBEBoltInterface_getBolts");
@@ -79,7 +81,7 @@ struct cBEBoltInterface : public cBEInterface {
         __asm__("cBEBoltInterface_buildBoltModelFileName");
     int buildRiderBoltModelFileName(int rider, tBEBoltDef* def, char* out)
         __asm__("cBEBoltInterface_buildRiderBoltModelFileName");
-    static void* getBoltDB() __asm__("cBEBoltInterface_getBoltDB__FPv");
+    static cBEBoltDB* getBoltDB() __asm__("cBEBoltInterface_getBoltDB__FPv");
     int func_0014B2F8(int characterId) __asm__("func_0014B2F8");
     int func_0014B378(int characterId, tBEBoltDef* out) __asm__("func_0014B378");
     int func_0014BC18(int profile, int ch, char* out) __asm__("func_0014BC18");

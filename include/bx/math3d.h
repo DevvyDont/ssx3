@@ -14,6 +14,7 @@
 
 #include "eefpu.h"
 #include "layout.h"
+#include "minmax.h"
 
 struct t4Vector;
 struct t4Matrix;
@@ -28,6 +29,7 @@ struct t4vect {
     t4Vector operator/(float s) const;
     t4Vector operator-() const;
     t4Vector scale(const t4vect& s) const;      // component by component
+    void clear();
     void operator+=(const t4vect& b);
     void operator-=(const t4vect& b);
     void operator*=(float s);
@@ -82,7 +84,16 @@ struct tQuaternion : t4vect {
     void setAxisAngle(const t4vect& axis, float angle);
     void rotate(const t4vect& axis, float angle);       // applied first, before this rotation
     t4Vector xform(const t4vect& v) const;
+    t4Vector invxform(const t4vect& v) const;               // xform the other way round
     tQuaternion invert() const;
+    void prerotate(const t4vect& axis, float angle);        // applied last, after this rotation
+    void prerotateto(const t4vect& from, const t4vect& to); // the turn that takes one direction to the other, last
+
+    // The directions the rotation gives the axes.
+    t4Vector getXAxis() const;
+    t4Vector getYAxis() const;
+    t4Vector getZAxis() const;
+    void getAngleAxis(float& angle, t4Vector& axis) const;
 };
 
 // The rows of an object's transform are its side, front and up directions and its position.
@@ -118,6 +129,8 @@ struct tPose {
 
     tPose invert() const;
     bool operator==(const tPose& b) const { return Q == b.Q && P == b.P; }
+    t4Vector xform(const t4vect& p) const;              // a point given in the pose's own space
+    void matrix(t4Matrix& mat) const;
     void translate(const t4vect& offset);               // by an offset given in the pose's own space
     void rotate(const t4vect& axis, float angle);       // about an axis given in the pose's own space
     tPose operator*(const tPose& b) const;      // b, given relative to this pose, in the space of this pose
@@ -132,11 +145,11 @@ CHECK_SIZE(t4Matrix, 0x40);
 CHECK_OFFSET(tPose, Q, 0x10);
 CHECK_SIZE(tPose, 0x20);
 
-extern t4Vector t4vect_Zero;
-extern t4Vector t4vect_Origin;      // (0, 0, 0, 1)
-extern t4Vector t4vect_XAxis;
-extern t4Vector t4vect_YAxis;
-extern t4Vector t4vect_ZAxis;
+extern const t4Vector t4vect_Zero;
+extern const t4Vector t4vect_Origin;      // (0, 0, 0, 1)
+extern const t4Vector t4vect_XAxis;
+extern const t4Vector t4vect_YAxis;
+extern const t4Vector t4vect_ZAxis;
 extern tQuaternion tquat_Identity;
 
 // The sine and cosine of an angle in radians. The definition (bx/math3d.cpp) takes the two results first, as sinCos;
@@ -149,6 +162,10 @@ extern "C" void fSinCos(float angle, float& sinOut, float& cosOut);
 #endif /* HOST */
 // The same through an inline function: the rotation matrices need this form for retail's code.
 inline void SinCos(float angle, float& sinOut, float& cosOut) { sinCos(&sinOut, &cosOut, angle); }
+
+extern "C" float func_0031C128(float x);        // the arcsine
+extern "C" float fSin(float x);
+extern "C" void tquat_prerotateto(t4Vector* quat, const t4Vector* from, const t4Vector* to);
 
 /** The rotation by @p angle radians about the unit vector @p axis. */
 static inline tQuaternion AxisAngle(const t4vect& axis, float angle)

@@ -194,7 +194,7 @@ void cHandplantControl::update(const tHandplantCmd& in)
         } else {
             HandplantMode = kHM_ExitBalanceReflect;
         }
-        cRider_doLeanPoseAdjust(static_cast<cRider*>(this), (sXf_LP*)(&mPosition));
+        doLeanPoseAdjust(getOrientation());
         updateOrientationImplicit();
         cRider* rider2 = this;
         rider2->mSlewed[0].target = 0.0f;

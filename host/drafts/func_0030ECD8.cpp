@@ -66,7 +66,7 @@ struct sAmBoneInfo_ECD8
 };
 
 extern void* cAnimDataBase_TheAnimDataBase_raw __asm__("cAnimDataBase_TheAnimDataBase");
-extern t4Vector t4vect_Origin;
+extern const t4Vector t4vect_Origin;
 // tPose::Identity: const, written only by the bx static initializer (func_00320550).
 // Host: under its own name (cAnimModel_compile, spliced into the same unit, declares it as an sAnimModelBone).
 extern const sAmXform_ECD8 tPose_Identity_ECD8 __asm__("tPose_Identity");

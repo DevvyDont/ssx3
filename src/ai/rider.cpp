@@ -12,6 +12,7 @@
 #include "ai/ridermetrix.h"
 #include "wscript/wscriptman.h"
 #include "main/game.h"
+#include "main/updaterate.h"
 #include "main/ssxapp.h"
 #include "object/being.h"
 #include "units.h"
@@ -73,9 +74,12 @@
 #include "visualfx/renderstateman.h"
 #include "visualfx/worldlightman.h"
 #include "path/pathstarttype.h"
+#include "path/basepath.h"
+#include "path/pathsys.h"
 #include "bx/cubicspline.h"
 #include "bx/mathconst.h"
 #include "bx/memnew.h"
+#include "bx/bxutil.h"
 #include "ealib/filesys.h"
 #include "ealib/mem.h"
 #include "ealib/refpack.h"
@@ -91,112 +95,76 @@
 #include "visualfx/splashfx.h"
 #include "placementnew.h"
 
+extern "C" void MEM_fill(void* dst, int value, int size);
+
+enum { kMaxWornParts = 52 }; // nothing checks it
+const float kDropOffHeight = 2999.9426f;
+// putAt looks for the ground from 2 m above to 70 m below.
+const float kPutAtLineTop = 200.0f;
+const float kPutAtLineBot = -7000.0f;
+const float kPutAtIdealParam = 0.9791667f;
+
 //100%
 INCLUDE_ASM("ai/rider", compareLoadListNames__FPv);
 #ifdef SKIP_ASM
-/**
- * Compares two load-list names without case: forwards to strcasecmp.
- *
- * The sort comparator cRider_addPartModelsToLoadList and cRider_addPartTexturesToLoadList pass to qsort. Its g++ 2.95
- * symbol says one parameter (void*), but qsort passes two and retail forwards both registers; bound by asm label.
- *
- * @param firstEntry   the first load-list entry (its FileName at offset 0)
- * @param secondEntry  the second
- * @return strcasecmp's result
- */
-int compareLoadListNames(const void* firstEntry, const void* secondEntry)
+// qsort's order for the load list: by file name.
+int riderLoaderCmp(const void* p0, const void* p1)
 {
-    return strcasecmp((const char*)firstEntry, (const char*)secondEntry);
+    return strcasecmp(((const tRiderLoader*)p0)->FileName, ((const tRiderLoader*)p1)->FileName);
 }
 #endif
-
-// R5900 128-bit GPR quadword, for functions that copy a 16-byte block via a
-// single lq/sq pair instead of word-by-word.
-typedef int cQuad128 __attribute__((mode(TI)));
 
 //100%
 INCLUDE_ASM("ai/rider", cRider_cRider);
 #ifdef SKIP_ASM
-// PORT: cSSXAudio_RiderCreated is declared (void*) but takes (mgr, rider).
-void cSSXAudio_RiderCreated_impl(void* mgr, void* rider) __asm__("cSSXAudio_RiderCreated__FPv");
-// PORT: memset-like; called as void here.
-extern "C" void MEM_fill_v(void* dst, int value, int size) __asm__("MEM_fill");
-
-
-
-/**
- * Constructs a rider: its bases and vtables, default fields and the helper objects it owns.
- *
- * g++ builds the bases (cRiderState clears the slewed channels and other base data; cBeing; cScriptObjRider) and
- * installs the cRider, cScriptObjRider and cScriptObject vtables. Sets mAIIndex, mViewIndex and mSafeRenderTick to
- * -1, mGroundMaterial to 0x31, mIsLocal and mRenderFlag to 1, and registers the script object
- * (cScriptObject::InitScriptObject).
- *
- * Allocates the track and AI path intersect infos, the "OverlapList" (bound to the game's Nash grid), the
- * attached-emitter and bolt-on FX, the line and wall intersect hints and the "BoaderShadow", and calls the
- * empty audio hook cSSXAudio_RiderCreated. Boost defaults: mode 1, source mask 31, uber flags 3, max speed 4000, cheat
- * steer align 0.18, cheat speed lerp 0.015.
- */
 cRider::cRider()
 {
-    unsigned int none = 0xFFFFFFFF;
-    int one = 1;
     mAIIndex = -1;
     mViewIndex = -1;
     mSafeRenderTick = -1;
     mGroundMaterial = 49;
-    mLoadStep = 0;
-    mRenderFlag = one;
+    mLoadStep = kLoadStepNone;
+    mRenderFlag = 1;
     mIsHuman = false;
     mIsActor = 0;
-    mIsLocal = one;
+    mIsLocal = 1;
     mRiderAnim = 0;
     mAnimModel = 0;
     mSphereTree = 0;
     InTunnel = 0;
-    mGroundPolyId = none;
+    mGroundPolyId = 0xFFFFFFFF;
     PatchUV = t2vect_Zero[0];
-    mTrackPathHint = (tPathIntersectInfo*)cMemMan_alloc(0x20, "Track path intersect info", 0, 0);
-    mAIPathHint = (tPathIntersectInfo*)cMemMan_alloc(0x20, "AI path intersect info", 0, 0);
-    cOverlapList* aux = new ("OverlapList", 0, 0) cOverlapList;
-    cBXNash* nash = SSXApp->Game->BXNash;  // the overlap list queries the game's Nash collision grid
-    aux->nash = nash;
-    aux->deletecount = 0;
-    aux->numinstances = none;
-    aux->numpatches = none;
-    aux->numtyped = none;
-    mOverlapList = aux;
+    mTrackPathHint = new ("Track path intersect info", 0, 0) tPathIntersectInfo;
+    mAIPathHint = new ("AI path intersect info", 0, 0) tPathIntersectInfo;
+    mOverlapList = new ("OverlapList", 0, 0) cOverlapList(SSXApp->Game->BXNash);
     mAttachedEmitterFX = new ("AttachedEmitterFX", 0, 0) cAttachedEmitterFX(this);
     mBoltOnFX = new ("cBoltOnFXInterface", 0, 0) cBoltOnFXInterface(this, mAttachedEmitterFX);
-    mLineHint = (tIntHint*)cMemMan_alloc(0x10, "Line Intersect Hint", 0, 0);
-    mWallHint = (tIntHint*)cMemMan_alloc(0x10, "Wall Intersect Hint", 0, 0);
-    MEM_fill_v(ActiveLights, 0, 0x20);
+    mLineHint = new ("Line Intersect Hint", 0, 0) tIntHint;
+    mWallHint = new ("Wall Intersect Hint", 0, 0) tIntHint;
+    MEM_fill(ActiveLights, 0, sizeof(ActiveLights));
     mFocusBox = 0;
     DangerLevel = 0;
     mIsInNIS = 0;
     mHasTriggeredSpeechEvents = 0;
     mHiddenNIS = 0;
-    *(cQuad128*)&mScriptCurrPosOffset = 0;
-    mScriptCurrRotX = 0;
-    mScriptCurrRotY = 0;
-    mScriptCurrRotZ = 0;
+    mScriptCurrPosOffset.clear();
+    mScriptCurrRotX = 0.0f;
+    mScriptCurrRotY = 0.0f;
+    mScriptCurrRotZ = 0.0f;
     mNISShowBoardVisualFX = 0;
-    mOnGroundNIS = one;
-    mLastSpeed = 0;
-    int i;
-    for (i = 3; i >= 0; i--) {
+    mOnGroundNIS = 1;
+    mLastSpeed = 0.0f;
+    for (int i = 0; i < 4; i++)
         mSoundHandles[i] = -1;
-    }
-    int invalidHandle = -1;
     mShadow = new ("BoaderShadow", 0, 0) cPlayerShadow;
-    TestSurfaceType = invalidHandle;
+    TestSurfaceType = -1;
     mShadowRendered = 0;
     mIsOnScreen = 0;
     mUpdateMinAnimOnly = 0;
     InitScriptObject();
-    mWipeoutSlideHandle = invalidHandle;
-    mWipeoutTumbleHandle = invalidHandle;
-    cSSXAudio_RiderCreated_impl(cAudioInterface_bxAudio(), this);
+    mWipeoutSlideHandle = -1;
+    mWipeoutTumbleHandle = -1;
+    cAudioInterface_bxAudio()->RiderCreated(this);
     mBoostMeterStart = 0.0f;
     mBoostMode = 1;
     mWipeoutRecoveryMode = 1;
@@ -214,323 +182,180 @@ cRider::cRider()
 //100%
 INCLUDE_ASM("ai/rider", _$_6cRider);
 #ifdef SKIP_ASM
-// PORT: cSSXAudio_RiderDeleted takes (mgr, rider); the mangled name says one void* param.
-extern "C" void cScriptObject__cScriptObject(void* p, int flags) __asm__("_$_13cScriptObject");
-extern "C" void _$_13cAirPredictor(void* p, int flags);
-extern "C" void _$_13cPlayerShadow(void* p, int flags);
-
-
 #if RETAIL_VTABLES
-/**
- * Destroys a rider: frees the helper objects it owns, then unwinds its base classes.
- *
- * Reinstalls the cRider vtables, stops the rider's sounds (cSSXAudio_RiderDeleted), deinitialises the script object
- * and deletes mRiderAnim, mAnimModel, mSphereTree, the path hints, mAirPredictor, the focus box (after taking
- * it out of the AI's focus manager), mMetrix, the overlap list, the wall and line hints, the bolt-on and
- * attached-emitter FX and mShadow. Then restores the base vtables, runs cScriptObject__cScriptObject() and
- * puts back cBeing's vtable.
- *
- * @param flags  g++ destructor flags; bit 0 set frees the rider itself
- */
-// PORT: cRider's destructor in C (retail inlines ~cScriptObjRider and ~cBeing); bound to g++'s name by asm label.
-extern "C" void cRider__cRider(cRider* self, int flags) __asm__("_$_6cRider");
-extern "C" void cRider__cRider(cRider* self, int flags)
-{
-    VPTR_AT(self, RIDER_SCRIPTOBJECT_VPTR) = cRider_cScriptObject_vtbl;
-    VPTR_AT(self, RIDER_SCRIPTOBJRIDER_VPTR) = (void**)cRider_cScriptObjRider_vtbl;
-    VPTR_AT(self, sizeof(cRiderState)) = cRider_vtbl;
-    cAudioInterface_bxAudio()->RiderDeleted(self);
-    self->DeInitScriptObject();
-    delete self->mRiderAnim;
-    void* member = self->mAnimModel;
-    if (member != 0)
-        cAnimModel__cAnimModel((cAnimModel*)member, 3);
-    member = self->mSphereTree;
-    if (member != 0)
-        cRiderSphereTree__cRiderSphereTree((cRiderSphereTree*)member, 3);
-    operator_delete((int*)self->mTrackPathHint);
-    operator_delete((int*)self->mAIPathHint);
-    member = self->mAirPredictor;
-    if (member != 0)
-        _$_13cAirPredictor(member, 3);
-    void* box = self->mFocusBox;
-    if (box != 0)
-        SSXApp->Game->AI->FocusMan->removebox((cFocusBox*)box);
-    operator_delete((int*)self->mFocusBox);
-    member = self->mMetrix;
-    if (member != 0)
-        cRiderMetrix__cRiderMetrix((cRiderMetrix*)member, 3);
-    operator_delete((int*)self->mOverlapList);
-    operator_delete((int*)self->mWallHint);
-    operator_delete((int*)self->mLineHint);
-    delete self->mBoltOnFX;
-    delete self->mAttachedEmitterFX;
-    member = self->mShadow;
-    if (member != 0)
-        _$_13cPlayerShadow(member, 3);
-    VPTR_AT(self, RIDER_SCRIPTOBJECT_VPTR) = cScriptObjRider_cScriptObject_vtbl;
-    VPTR_AT(self, RIDER_SCRIPTOBJRIDER_VPTR) = cScriptObjRider_vtbl;
-    cScriptObject& scriptObject = *self;
-    cScriptObject__cScriptObject(&scriptObject, 0);
-    VPTR_AT(self, sizeof(cRiderState)) = cBeing_vtbl;
-    if (flags & 1)
-        operator_delete((int*)self);
-}
+// EA has these in their headers; retail inlines both below.
+inline cScriptObjRider::~cScriptObjRider() {}
+inline cBeing::~cBeing() {}
 #else
-/**
- * Destroys a rider: stops its sounds (cSSXAudio_RiderDeleted), deinitialises the script object and deletes the
- * helper objects it owns: mRiderAnim, mAnimModel, mSphereTree, the path hints, mAirPredictor, the focus box (after
- * taking it out of the AI's focus manager), mMetrix, the overlap list, the wall and line hints, the bolt-on and
- * attached-emitter FX and mShadow. The base classes' destructors (cScriptObjRider, cScriptObject, cBeing) follow.
- */
+// Once, in their own files.
+#endif /* RETAIL_VTABLES */
+
 cRider::~cRider()
 {
     cAudioInterface_bxAudio()->RiderDeleted(this);
     DeInitScriptObject();
     delete mRiderAnim;
-    if (mAnimModel != 0)
-        cAnimModel__cAnimModel(mAnimModel, 3);
-    if (mSphereTree != 0)
-        cRiderSphereTree__cRiderSphereTree(mSphereTree, 3);
-    operator_delete((int*)mTrackPathHint);
-    operator_delete((int*)mAIPathHint);
+    delete mAnimModel;
+    delete mSphereTree;
+    delete mTrackPathHint;
+    delete mAIPathHint;
     delete mAirPredictor;
     if (mFocusBox != 0)
         SSXApp->Game->AI->FocusMan->removebox(mFocusBox);
-    operator_delete((int*)mFocusBox);
-    if (mMetrix != 0)
-        cRiderMetrix__cRiderMetrix(mMetrix, 3);
-    operator_delete((int*)mOverlapList);
-    operator_delete((int*)mWallHint);
-    operator_delete((int*)mLineHint);
+    delete mFocusBox;
+    delete mMetrix;
+    delete mOverlapList;
+    delete mWallHint;
+    delete mLineHint;
     delete mBoltOnFX;
     delete mAttachedEmitterFX;
-    if (mShadow != 0)
-        _$_13cPlayerShadow(mShadow, 3);
+    delete mShadow;
 }
-#endif /* RETAIL_VTABLES */
 #endif
 
 //100%
 INCLUDE_ASM("ai/rider", cRider_addFocusBox);
 #ifdef SKIP_ASM
-/**
- * Gives the rider a focus box and registers it with the AI's focus manager.
- *
- * Allocates a 16-byte "FocusBox" into mFocusBox and adds it to Game->AI->FocusMan with cFocusMan_addbox, which
- * appends to the manager's 6-entry list without a bounds check. cRider_updateFocus() keeps the box at
- * mPosition.
- */
+// Makes the world stream in around the rider (updateFocus keeps the box at its position).
 void cRider::addFocusBox()
 {
-    cFocusBox* box = (cFocusBox*)cMemMan_alloc(sizeof(cFocusBox), "FocusBox", 0, 0);
-    mFocusBox = box;
-    SSXApp->Game->AI->FocusMan->addbox(box);
+    mFocusBox = new ("FocusBox", 0, 0) cFocusBox;
+    SSXApp->Game->AI->FocusMan->addbox(mFocusBox);
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/rider", cRider_addRiderMetrix__FP6cRider);
 #ifdef SKIP_ASM
-/**
- * Creates the rider's cRiderMetrix (trick and score tracking) and links it to the rider.
- *
- * Allocates 0x1CC bytes tagged "RiderMetrix", constructs it with cRiderMetrix::cRiderMetrix(), stores it in
- * mMetrix and calls cRiderMetrix_linkToRider(metrix, self).
- */
 void cRider::addRiderMetrix()
 {
-    void* mem = cMemMan_alloc(460, "RiderMetrix", 0, 0);
-    cRiderMetrix* metrix = new (mem) cRiderMetrix;
-    mMetrix = metrix;
-    metrix->linkToRider(this);
+    mMetrix = new ("RiderMetrix", 0, 0) cRiderMetrix;
+    mMetrix->linkToRider(this);
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/rider", cRider_collectWornParts);
 #ifdef SKIP_ASM
-/**
- * Fills @p list with the BE part entries the rider wears and returns how many.
- *
- * Uses the rider's character (cBELibrary_getCharacterID with mAIIndex) and the parts DB (cBEBoltInterface_getBoltDB, entry list
- * cBEBoltDB_getCharBolts, count cBEBoltDB_getNumCharBolts; entries are 0x38 bytes). A cheat character (cBELibrary_getCheatCharacterID
- * non-zero) takes all of its own entries. Otherwise each entry's slot in the rider's BE data (cBEBoltInterface_getRiderCharProfile on
- * interface 9: map at +0x288 indexed by the entry's +4 short, slots of 4 bytes from +0x290) is taken when the slot's
- * flags have bit 0x10. Likely bug (retail too): an entry whose map value is negative gets a null slot whose flags are
- * still read (address 2). Called by cRider_parsePartsFromBuf with a 52-entry list.
- *
- * @param list  receives the entry pointers
- * @return the number of entries written
- */
+// Lists the bolt-ons the rider wears; a cheat character wears all of its own. Returns how many.
 int cRider::collectWornParts(tBEBoltDef** list)
 {
-    cRider* self = (cRider*)this;
-    int n = 0;
-    cBEBoltInterface* iface = (cBEBoltInterface*)cBE::getBE()->getInterface(9);
-    int ch = cBELibrary_getCharacterID(self->mAIIndex);
-    int other = cBELibrary::getCheatCharacterID(self->mAIIndex);
-    cBEBoltDB* db = (cBEBoltDB*)cBEBoltInterface::getBoltDB();
-    if (other != 0)
-    {
-        ch = other;
-        tBEBoltDef* part = (tBEBoltDef*)db->getCharBolts(ch);
-        int cnt = db->getNumCharBolts(ch);
-        for (int i = 0; i < cnt; i++)
-        {
-            list[n] = part;
-            n++;
-            part++;
+    int num = 0;
+    cBEBoltInterface* boltInterface = (cBEBoltInterface*)cBE::getBE()->getInterface(kInt_Bolt);
+    int charID = cBELibrary_getCharacterID(mAIIndex);
+    int cheatCharID = cBELibrary::getCheatCharacterID(mAIIndex);
+    cBEBoltDB* boltDB = cBEBoltInterface::getBoltDB();
+    if (cheatCharID != 0) {
+        charID = cheatCharID;
+        tBEBoltDef* bolt = boltDB->getCharBolts(charID);
+        int numBolts = boltDB->getNumCharBolts(charID);
+        for (int i = 0; i < numBolts; i++) {
+            list[num] = bolt;
+            num++;
+            bolt++;
+        }
+    } else {
+        cBECharProfileDB* profile = boltInterface->getRiderCharProfile(mAIIndex);
+        int numBolts = boltDB->getNumCharBolts(charID);
+        tBEBoltDef* bolt = boltDB->getCharBolts(charID);
+        for (int i = 0; i < numBolts; i++, bolt++) {
+            if (profile->findBolt(bolt->id)->flags & tBEProfileBolt::kFlag_Visible)
+                list[num++] = bolt;
         }
     }
-    else
-    {
-        cBECharProfileDB* riderData = (cBECharProfileDB*)iface->getRiderCharProfile(self->mAIIndex);
-        int cnt = db->getNumCharBolts(ch);
-        tBEBoltDef* part = (tBEBoltDef*)db->getCharBolts(ch);
-        for (int i = 0; i < cnt; i++, part++)
-        {
-            short idx = riderData->mpBoltsMap[part->id];
-            tBEProfileBolt* slot;
-            if (idx >= 0)
-                slot = &((&riderData->mBolts[0]))[idx];
-            else
-                slot = 0;
-            if (slot->flags & 0x10)
-            {
-                list[n] = part;
-                n++;
-            }
-        }
-    }
-    return n;
+    return num;
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/rider", cRider_addPartModelsToLoadList);
 #ifdef SKIP_ASM
-/**
- * Adds the animation file names of @p n parts to the rider's load list (mLoadList), skipping duplicates, and sorts it.
- *
- * Each part's name is at +0x28; empty names are skipped and a name already in the table (strcmp) is not added
- * again. New entries (0x108 bytes: the name, -1, 0) go at the end and the count (+0x2940) is incremented; there is no
- * check against the table's 40 entries. The table is then sorted with qsort and compareLoadListNames.
- *
- * @param list  the part entries
- * @param n  how many there are
- */
-void cRider::addPartModelsToLoadList(void** list, int n)
+static inline void initLoader(tRiderLoader* loader, const char* fileName)
 {
-    for (int i = 0; i < n; i++, list++)
-    {
-        char* name = *(char**)((char*)*list + 0x28);
-        tRiderLoadList* nameTable = ((tRiderLoadList*)mLoadList);
-        if (name == 0) continue;
-        if (*name == 0) continue;
+    strcpy(loader->FileName, fileName);
+    loader->FileOp = -1;
+    loader->DataPtr = 0;
+}
+
+// Adds the parts' model files to the load list, each once, and sorts them. The list holds 40; nothing checks that.
+void cRider::addPartModelsToLoadList(tBEBoltDef** list, int n)
+{
+    for (int i = 0; i < n; i++, list++) {
+        const char* fileName = (*list)->modelPartFile;
+        tRiderLoadList* loadList = mLoadList;
+        if (fileName == 0 || *fileName == 0)
+            continue;
         int j;
-        for (j = 0; j < nameTable->MdlLoadNum; j++)
-        {
-            if (strcmp(name, (const char*)(&((&nameTable->LoadList[0]))[j])) == 0) goto next;
+        for (j = 0; j < loadList->MdlLoadNum; j++) {
+            if (strcmp(fileName, loadList->LoadList[j].FileName) == 0)
+                goto next;
         }
-        {
-            tRiderLoader* entry = &((&nameTable->LoadList[0]))[nameTable->MdlLoadNum];
-            strcpy(entry->FileName, name);
-            entry->FileOp = -1;
-            entry->DataPtr = 0;
-            nameTable->MdlLoadNum++;
-        }
+        initLoader(&loadList->LoadList[loadList->MdlLoadNum], fileName);
+        loadList->MdlLoadNum++;
     next:;
     }
-    tRiderLoadList* sortTable = ((tRiderLoadList*)mLoadList);
-    qsort(sortTable, sortTable->MdlLoadNum, 264, compareLoadListNames);
+    qsort(mLoadList->LoadList, mLoadList->MdlLoadNum, sizeof(tRiderLoader), riderLoaderCmp);
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/rider", cRider_addPartTexturesToLoadList);
 #ifdef SKIP_ASM
-/**
- * Adds the texture names of @p n parts to the rider's second load list (mLoadList seen with a start index at +0x2940
- * and a count at +0x2944), skipping duplicates, and sorts that range.
- *
- * For a cheat character the name is the part's +0x2C string; otherwise cBEBoltInterface_buildBoltModelFileName on interface 9 builds it from the
- * character values cBEBoltInterface_getProfileIndex / cBEBoltInterface_getCharacterID and the part into a 256-byte buffer, skipping parts it rejects. New
- * entries go at start + count, without a bound check, and the range is sorted with qsort and compareLoadListNames.
- *
- * @param list  the part entries
- * @param n  how many there are
- */
-void cRider::addPartTexturesToLoadList(void** list, int n)
+// Adds the parts' texture files to the load list, after the models, each once, and sorts them. A cheat character's
+// parts name their file; the others' names have wildcards to fill in.
+void cRider::addPartTexturesToLoadList(tBEBoltDef** list, int n)
 {
-    cBEBoltInterface* iface = (cBEBoltInterface*)cBE::getBE()->getInterface(9);
-    int characterId = cBEBoltInterface::getCharacterID(mAIIndex);
+    cBEBoltInterface* boltInterface = (cBEBoltInterface*)cBE::getBE()->getInterface(kInt_Bolt);
+    int charID = cBEBoltInterface::getCharacterID(mAIIndex);
     if (cBELibrary::getCheatCharacterID(mAIIndex)) {
         for (int i = 0; i < n; i++) {
-            char* name = *(char**)((char*)list[i] + 0x2C);
-            tRiderLoadList* nameTable = ((tRiderLoadList*)mLoadList);
-            if (name == 0) continue;
-            if (*name == 0) continue;
+            const char* fileName = list[i]->modelFileName;
+            tRiderLoadList* loadList = mLoadList;
+            if (fileName == 0 || *fileName == 0)
+                continue;
             int j;
-            int end = nameTable->TexLoadNum + nameTable->MdlLoadNum;
-            for (j = nameTable->MdlLoadNum; j < end; j++) {
-                if (strcmp(name, (const char*)(&((&nameTable->LoadList[0]))[j])) == 0) goto next;
+            int end = loadList->TexLoadNum + loadList->MdlLoadNum;
+            for (j = loadList->MdlLoadNum; j < end; j++) {
+                if (strcmp(fileName, loadList->LoadList[j].FileName) == 0)
+                    goto next;
             }
-            {
-                tRiderLoader* entry = &((&nameTable->LoadList[0]))[end];
-                strcpy(entry->FileName, name);
-                entry->FileOp = -1;
-                entry->DataPtr = 0;
-                nameTable->TexLoadNum++;
-            }
+            initLoader(&loadList->LoadList[end], fileName);
+            loadList->TexLoadNum++;
         next:;
         }
     } else {
         int profileIndex = cBEBoltInterface::getProfileIndex(mAIIndex);
         for (int i = 0; i < n; i++) {
-            char buf[0x100];
-            if (iface->buildBoltModelFileName(profileIndex, characterId, (tBEBoltDef*)list[i], buf) == 0) continue;
-            char* name = buf;
-            tRiderLoadList* nameTable = ((tRiderLoadList*)mLoadList);
-            if (*name == 0) continue;
+            char buf[256];
+            if (boltInterface->buildBoltModelFileName(profileIndex, charID, list[i], buf) == 0)
+                continue;
+            const char* fileName = buf;
+            tRiderLoadList* loadList = mLoadList;
+            if (*fileName == 0)
+                continue;
             int j;
-            int end = nameTable->TexLoadNum + nameTable->MdlLoadNum;
-            for (j = nameTable->MdlLoadNum; j < end; j++) {
-                if (strcmp(name, (const char*)(&((&nameTable->LoadList[0]))[j])) == 0) goto next2;
+            int end = loadList->TexLoadNum + loadList->MdlLoadNum;
+            for (j = loadList->MdlLoadNum; j < end; j++) {
+                if (strcmp(fileName, loadList->LoadList[j].FileName) == 0)
+                    goto nextPart;
             }
-            {
-                tRiderLoader* entry = &((&nameTable->LoadList[0]))[end];
-                strcpy(entry->FileName, name);
-                entry->FileOp = -1;
-                entry->DataPtr = 0;
-                nameTable->TexLoadNum++;
-            }
-        next2:;
+            initLoader(&loadList->LoadList[end], fileName);
+            loadList->TexLoadNum++;
+        nextPart:;
         }
     }
-    tRiderLoadList* sortTable = ((tRiderLoadList*)mLoadList);
-    qsort(&((&sortTable->LoadList[0]))[sortTable->MdlLoadNum], sortTable->TexLoadNum, 264, compareLoadListNames);
+    qsort(&mLoadList->LoadList[mLoadList->MdlLoadNum], mLoadList->TexLoadNum, sizeof(tRiderLoader), riderLoaderCmp);
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/rider", cRider_isSafeToDelete);
 #ifdef SKIP_ASM
-/**
- * Tells whether the renderer is done with the rider, so that it can be deleted.
- *
- * mSafeRenderTick is a graphics-manager tick recorded for the rider (kSafeRenderTickUnset = never set); the rider is
- * safe once the tick that the graphics manager's virtual slot 114 returns has passed it.
- *
- * @return true when mSafeRenderTick is set and lower than the graphics manager's tick
- */
+// The renderer may still draw the rider until it is past the frame it was last drawn in.
 bool cRider::isSafeToDelete()
 {
     if (mSafeRenderTick != kSafeRenderTickUnset)
-    {
-        cPS2GraphicsMan* ps2GraphicsMan = GrMan;
-        return mSafeRenderTick < ps2GraphicsMan->getCurrentFrameCount();
-    }
+        return mSafeRenderTick < GrMan->getCurrentFrameCount();
     return false;
 }
 #endif
@@ -538,35 +363,21 @@ bool cRider::isSafeToDelete()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ai/rider", cRider_parsePartsFromBuf);
 #ifdef SKIP_ASM
-/**
- * Adds the rider's outfit model parts from an MDF archive buffer to its animation model.
- *
- * Wraps @p pData in a local cMdfArchive (cMdfArchive_attachArchive) and gets the rider's part entries
- * (cRider_collectWornParts: the equipped items of its character, or every part of a cheat character, into a 52-entry
- * list). For each entry's four LOD part names (lodPartNames), the named archive part is added to mAnimModel at that LOD
- * as variant 0. The local archive is destroyed at the end.
- *
- * @param pData  the MDF archive data, passed as an int (On Tour: pData)
- */
-void cRider::parsePartsFromBuf(int pData)
+// Adds the parts the rider wears to its model, as far as they are in this archive.
+void cRider::parsePartsFromBuf(void* pData)
 {
-    cMdfArchive arc;
-    tBEBoltDef* list[52];
-    arc.attachArchive(pData);
-    int n = this->collectWornParts(list);
-    for (int i = 0; i < n; i++)
-    {
-        tBEBoltDef* item = list[i];
-        for (int j = 0; j < 4; j++)
-        {
-            const char* name = item->lodPartNames[j];
-            if (name != 0)
-            {
-                void* part = arc.getModelPart(name);
+    cMdfArchive archive;
+    tBEBoltDef* parts[kMaxWornParts];
+    archive.attachArchive(pData);
+    int numParts = collectWornParts(parts);
+    for (int i = 0; i < numParts; i++) {
+        tBEBoltDef* bolt = parts[i];
+        for (int lod = 0; lod < 4; lod++) {
+            const char* partName = bolt->lodPartNames[lod];
+            if (partName != 0) {
+                char* part = archive.getModelPart(partName);
                 if (part != 0)
-                {
-                    mAnimModel->addModelPartLOD(j, (char*)part, 0);
-                }
+                    mAnimModel->addModelPartLOD(lod, part, 0);
             }
         }
     }
@@ -576,24 +387,15 @@ void cRider::parsePartsFromBuf(int pData)
 //100%
 INCLUDE_ASM("ai/rider", cRider_initOnce);
 #ifdef SKIP_ASM
-/**
- * Loads the rider, either with a single load step or step by step until loading completes.
- *
- * With @p immediate set it makes one cRider_loadRider() call and returns. Otherwise it keeps calling
- * cRider_loadRider(), yielding the thread for one tick after each call, until mLoadStep reaches kLoadStepDone.
- *
- * @param immediate  nonzero to make exactly one cRider_loadRider() call without waiting for mLoadStep
- */
-void cRider::initOnce(bool immediate)
+// Loads the rider: one step of it for the caller to go on with, or all of it.
+void cRider::initOnce(bool LoadAsync)
 {
-    if (immediate)
-    {
-        cRider_loadRider(this);
+    if (LoadAsync) {
+        loadRider();
         return;
     }
-    while (mLoadStep != kLoadStepDone)
-    {
-        cRider_loadRider(this);
+    while (mLoadStep != kLoadStepDone) {
+        loadRider();
         THREAD_yieldticks(1);
     }
 }
@@ -602,358 +404,270 @@ void cRider::initOnce(bool immediate)
 //100%
 INCLUDE_ASM("ai/rider", cRider_loadRider);
 #ifdef SKIP_ASM
-extern "C" int ASYNCFILE_load(void* name, int flags);
-extern "C" void unpack_C298(void* src, void* dst) __asm__("unpack");
-extern "C" void cAnimModel_compile(void* model, int allowVariance);
-// (void*): this unit does not include these classes' headers in the PS2 build.
-void cRider_updateBoundBox_view(cRider* self, int offset) __asm__("cRider_updateBoundBox");
-extern t4Vector t4vect_Origin;
-extern t4Vector t4vect_ZAxis;
-
-// A tPose with a default constructor: retail runs an (empty) array constructor over the root poses.
-struct sPoseInit_C298 : tPose {
-    sPoseInit_C298() {}
-};
-
-// One of the rider's three look controllers (cRider+0x940; doHeadLook's sLook_120378 is the same record).
-struct sLook_C298 {
-    int enabled;            // 0x00 set when one of the parts that need it is worn (cRider_loadRider)
-    char pad04[0xC];
-    t4Vector rest;          // 0x10 the bone's inverse rotation in the cruise pose
-    t4Vector restFlipped;   // 0x20 the same in the flipped (switch) stance
-};
-
-// The inverse of a pose's rotation.
-static inline t4Vector ConjugateOf_C298(const tPose& pose)
+// tQuaternion::invert and tPose::invert, but with the members set one by one: it shows in the code.
+static inline tQuaternion inverse(const tQuaternion& q)
 {
-    t4Vector r;
-    r.w = pose.Q.w;
-    r.x = pose.Q.x;
-    r.y = pose.Q.y;
-    r.z = pose.Q.z;
+    tQuaternion r;
+    r.w = q.w;
+    r.x = q.x;
+    r.y = q.y;
+    r.z = q.z;
     r.x = -r.x;
     r.y = -r.y;
     r.z = -r.z;
     return r;
 }
 
-static inline tPose InverseOf_C298(const tPose& pose)
+static inline tPose inverse(const tPose& pose)
 {
     tPose r;
-    *(t4Vector*)&r.Q = ConjugateOf_C298(pose);
-    r.P = QuatRotate(*(t4Vector*)&r.Q, pose.P - t4vect_Origin) * -1.0f + t4vect_Origin;
+    r.Q = inverse(pose.Q);
+    r.P = r.Q.xform(pose.P - t4vect_Origin) * -1.0f + t4vect_Origin;
     return r;
 }
 
-// t4Vector with an element-wise constructor.
-struct sVecInit_C298 : t4Vector {
-    sVecInit_C298(float ax, float ay, float az, float aw) { x = ax; y = ay; z = az; w = aw; }
-};
+extern "C" int ASYNCFILE_load(const char* name, int flags);
+void unpack(const void* src, void* dst) __asm__("unpack");
 
-static inline sVecInit_C298 AxisAngle_C298(const t4Vector& axis, float angle)
-{
-    float s, c;
-    fSinCos(angle * 0.5f, s, c);
-    return sVecInit_C298(s * axis.x, s * axis.y, s * axis.z, c);
-}
-
-static inline const tPose& BonePose_C298(cAnimModel* model, int bone)
-{
-    return ((tPose*)model->bones)[bone];
-}
-
-// isPartEnabled's result as a bool.
-static inline bool IsEnabled_C298(int used)
-{
-    return used != 0;
-}
-
-// Disables a part at all four levels of detail.
-static inline void DisablePart_C298(cAnimModel* model, int part)
-{
-    model->disablePart(part, -1);
-}
-
-// A load-list entry is done once its file is closed and its data is in.
-static inline bool IsLoaded_C298(tRiderLoader* loader)
-{
-    return loader->FileOp < 0 && loader->DataPtr != 0;
-}
+enum { kMaxPendingLoads = 10 };
 
 // Takes the data of a finished load and closes its file; false while it still loads.
-static inline int FinishLoad_C298(tRiderLoader* loader)
+static inline bool finishLoad(tRiderLoader* loader)
 {
     int size;
-    if (!ASYNCFILE_getstatus(loader->FileOp)) {
-        return 0;
-    }
-    ASYNCFILE_release(loader->FileOp, (int*)(&loader->DataPtr), &size);
+    if (!ASYNCFILE_getstatus(loader->FileOp))
+        return false;
+    ASYNCFILE_release(loader->FileOp, (int*)&loader->DataPtr, &size);
     loader->FileOp = -1;
-    return 1;
+    return true;
 }
 
-/**
- * Loads the rider step by step: each call runs the steps from mLoadStep on until one has to wait.
- *
- * 0: creates the air predictor and the animation model. 1: lists the model and texture files of the worn parts
- * (mLoadList). 2: loads them, up to 10 at a time; models are parsed (parsePartsFromBuf), packed textures unpacked; the
- * next step waits for the last file. 3, 5, 4: adds the textures to the model, compiles it and frees the load list.
- * 6: turns off parts 5, 6, 8, 9 and 11, creates the animation player, looks up the bones and graft masks, sets the
- * character's mAnimFilter bit and scale, takes both feet's poses relative to the board and the look references of the
- * head, middle spine and hips (cruise pose, then flipped), decides from the worn parts which of the three may look, and
- * builds the collision sphere tree. 7 (kLoadStepDone): nothing.
- *
- * On Tour: cRider::loadRider().
- *
- * @param vself  the rider
- */
-extern "C" void cRider_loadRider(void* vself)
+// Loads the rider as far as it can without waiting; mLoadStep says where to go on.
+void cRider::loadRider()
 {
-    cRider* self = (cRider*)vself;
-    switch (self->mLoadStep) {
-    case 0: {
-        self->mAirPredictor = new ("AirPredictor", 0, 0) cAirPredictor;
-        cAnimModel* model = new ("RiderModel", 0, 0) cAnimModel;
-        self->mAnimModel = model;
-        self->mAttachedEmitterFX->setModel(model);
-        self->mLoadStep = 1;
+    switch (mLoadStep) {
+    case kLoadStepNone:
+        mAirPredictor = new ("AirPredictor", 0, 0) cAirPredictor;
+        mAnimModel = new ("RiderModel", 0, 0) cAnimModel;
+        mAttachedEmitterFX->setModel(mAnimModel);
+        mLoadStep = kLoadStepListFiles;
+    case kLoadStepListFiles: {
+        tBEBoltDef* parts[kMaxWornParts];
+        int numParts = collectWornParts(parts);
+        mAnimModel->init(numParts + 1, 1);
+        tRiderLoadList* loadList = (tRiderLoadList*)cMemMan_alloc(sizeof(tRiderLoadList), "LoadList", 0x100, 0);
+        mLoadList = loadList;
+        loadList->TexLoadNum = 0;
+        loadList->MdlLoadNum = 0;
+        addPartModelsToLoadList(parts, numParts);
+        addPartTexturesToLoadList(parts, numParts);
+        mLoadStep = kLoadStepLoadFiles;
     }
-    case 1: {
-        tBEBoltDef* parts[52]; // as in parsePartsFromBuf
-        int n = self->collectWornParts(parts);
-        self->mAnimModel->init(n + 1, 1);
-        tRiderLoadList* list = (tRiderLoadList*)cMemMan_alloc(sizeof(tRiderLoadList), "LoadList", 0x100, 0);
-        self->mLoadList = list;
-        list->TexLoadNum = 0;
-        list->MdlLoadNum = 0;
-        self->addPartModelsToLoadList((void**)parts, n);
-        self->addPartTexturesToLoadList((void**)parts, n);
-        self->mLoadStep = 2;
-    }
-    case 2: {
-        tRiderLoadList* list = (tRiderLoadList*)self->mLoadList;
+    case kLoadStepLoadFiles: {
+        tRiderLoadList* loadList = mLoadList;
         int i = 0;
-        int total = list->MdlLoadNum + list->TexLoadNum;
-        int pending = 0;
-        if (total > 0) {
-            tRiderLoader* loader = list->LoadList;
+        int numFiles = loadList->MdlLoadNum + loadList->TexLoadNum;
+        int numPending = 0;
+        if (numFiles > 0) {
+            tRiderLoader* loader = loadList->LoadList;
             do {
-                if (!IsLoaded_C298(loader) && loader->FileOp >= 0) {
-                    if (!FinishLoad_C298(loader)) {
-                        pending++;
+                if (!loader->isLoaded() && loader->FileOp >= 0) {
+                    if (!finishLoad(loader)) {
+                        numPending++;
+                    } else if (i < loadList->MdlLoadNum) {
+                        parsePartsFromBuf(loader->DataPtr);
                     } else {
-                        if (i < list->MdlLoadNum) {
-                            self->parsePartsFromBuf((int)loader->DataPtr);
-                        } else {
-                            int size = unpacksizez((unsigned char*)loader->DataPtr);
-                            if (size > 0) {
-                                void* unpacked = MEM_alloc(loader, size, 0x100);
-                                unpack_C298(loader->DataPtr, unpacked);
-                                MEM_free(loader->DataPtr);
-                                loader->DataPtr = unpacked;
-                            }
+                        int size = unpacksizez((unsigned char*)loader->DataPtr);
+                        if (size > 0) {
+                            void* unpacked = MEM_alloc(loader, size, 0x100);
+                            unpack(loader->DataPtr, unpacked);
+                            MEM_free(loader->DataPtr);
+                            loader->DataPtr = unpacked;
                         }
                     }
                 }
                 i++;
                 loader++;
-            } while (i < total);
+            } while (i < numFiles);
         }
-        for (int j = 0; j < total && pending < 10; j++) {
-            tRiderLoader* next = &list->LoadList[j];
-            if (!IsLoaded_C298(next) && next->FileOp < 0) {
-                pending++;
-                next->FileOp = ASYNCFILE_load(next, 0x100);
+        for (int j = 0; j < numFiles && numPending < kMaxPendingLoads; j++) {
+            tRiderLoader* loader = &loadList->LoadList[j];
+            if (!loader->isLoaded() && loader->FileOp < 0) {
+                numPending++;
+                loader->FileOp = ASYNCFILE_load(loader->FileName, 0x100);
             }
         }
-        if (pending == 0) {
-            self->mLoadStep = 3;
-        }
+        if (numPending == 0)
+            mLoadStep = kLoadStepAddTextures;
         break;
     }
-    case 3: {
-        tRiderLoadList* list = (tRiderLoadList*)self->mLoadList;
-        int end = list->TexLoadNum + list->MdlLoadNum;
-        cAnimModel* model = self->mAnimModel;
-        for (int i = list->MdlLoadNum; i < end; i++) {
-            model->addTextureFile((int)list->LoadList[i].DataPtr);
-        }
-        self->mLoadStep = 5;
+    case kLoadStepAddTextures: {
+        tRiderLoadList* loadList = mLoadList;
+        int end = loadList->TexLoadNum + loadList->MdlLoadNum;
+        cAnimModel* model = mAnimModel;
+        for (int i = loadList->MdlLoadNum; i < end; i++)
+            model->addTextureFile(loadList->LoadList[i].DataPtr);
+        mLoadStep = kLoadStepCompile;
     }
-    case 5:
-        self->mShadow->LockShadowTexture();
-        cAnimModel_compile(self->mAnimModel, 0);
-        self->mLoadStep = 4;
-    case 4: {
-        tRiderLoadList* list = (tRiderLoadList*)self->mLoadList;
-        if (list != 0) {
-            int end = list->TexLoadNum + list->MdlLoadNum;
-            for (int i = list->MdlLoadNum; i < end; i++) {
-                MEM_free(list->LoadList[i].DataPtr);
-            }
-            operator_delete((int*)list);
+    case kLoadStepCompile:
+        mShadow->LockShadowTexture();
+        mAnimModel->compile(false);
+        mLoadStep = kLoadStepFreeFiles;
+    case kLoadStepFreeFiles: {
+        tRiderLoadList* loadList = mLoadList;
+        if (loadList != 0) {
+            int end = loadList->TexLoadNum + loadList->MdlLoadNum;
+            for (int i = loadList->MdlLoadNum; i < end; i++)
+                MEM_free(loadList->LoadList[i].DataPtr);
+            operator delete(loadList);
         }
-        self->mLoadList = 0;
-        self->mLoadStep = 6;
+        mLoadList = 0;
+        mLoadStep = kLoadStepSetUp;
         break;
     }
-    case 6: {
-        DisablePart_C298(self->mAnimModel, 5);
-        DisablePart_C298(self->mAnimModel, 6);
-        DisablePart_C298(self->mAnimModel, 8);
-        DisablePart_C298(self->mAnimModel, 9);
-        DisablePart_C298(self->mAnimModel, 11);
-        self->mAnimModel->addAnimMinPart(0);
-        self->mAnimModel->addAnimMinPart(1);
-        self->mRiderAnim = new ("RiderAnim", 0, 0) cRiderAnim;
-        self->mRiderAnim->linkToRider(self);
-        self->mBoneBoardRoot = self->mAnimModel->getBoneSkelIndex(1, "board_rootg");
-        self->mBoneBoardChild = self->mAnimModel->getBoneSkelIndex(1, "board_childg");
-        self->mBoneHips = self->mAnimModel->getBoneSkelIndex(0, "hips");
-        self->mBoneHead = self->mAnimModel->getBoneSkelIndex(0, "head");
-        *(int*)self->unk_8AC = self->mAnimModel->getBoneSkelIndex(0, "middlespine");
-        self->LHandSkelIndex = self->mAnimModel->getBoneSkelIndex(0, "handleft");
-        *(int*)self->unk_8B4 = self->mAnimModel->getBoneSkelIndex(0, "forearmleft");
-        self->RHandSkelIndex = self->mAnimModel->getBoneSkelIndex(0, "handright");
-        *(int*)self->unk_8BC = self->mAnimModel->getBoneSkelIndex(0, "forearmright");
-        self->RightLeg.ThighSkelIndex = self->mAnimModel->getBoneSkelIndex(0, "thighright");
-        self->RightLeg.CalfSkelIndex = self->mAnimModel->getBoneSkelIndex(0, "shinright");
-        self->RightLeg.FootSkelIndex = self->mAnimModel->getBoneSkelIndex(0, "footright");
-        self->LeftLeg.ThighSkelIndex = self->mAnimModel->getBoneSkelIndex(0, "thighleft");
-        self->LeftLeg.CalfSkelIndex = self->mAnimModel->getBoneSkelIndex(0, "shinleft");
-        self->LeftLeg.FootSkelIndex = self->mAnimModel->getBoneSkelIndex(0, "footleft");
-        self->mUpperBodyBoneMask = self->mAnimModel->getGraftMask(
-            0, (char*)"lowerspine,middlespine,upperspine,neck,head,clavicleleft,bicepleft,biceptwistleft,"
-                      "forearmleft,handleft,clavicleright,bicepright,biceptwistright,forearmright,handright");
-        self->GraftFromUpperSpine = self->mAnimModel->getGraftMask(
-            0, (char*)"upperspine,neck,head,clavicleleft,bicepleft,biceptwistleft,"
-                      "forearmleft,handleft,clavicleright,bicepright,biceptwistright,forearmright,handright");
-        self->mHeadBoneMask = self->mAnimModel->getGraftMask(0, (char*)"neck,head,clavicleleft,clavicleright");
-        int64_t morphMask = self->mAnimModel->getGraftMask(7, (char*)"morph");
-        self->mUpperBodyBoneMask |= morphMask;
-        self->GraftFromUpperSpine |= morphMask;
-        // one bit per character, as cFERider_init sets for the front end's riders
-        switch (cBELibrary_getCharacterID(self->mAIIndex)) {
-        case 0: self->mAnimFilter = 0x1; break;
-        case 1: self->mAnimFilter = 0x4; break;
-        case 2: self->mAnimFilter = 0x20; break;
-        case 3: self->mAnimFilter = 0x2; break;
-        case 4: self->mAnimFilter = 0x8; break;
-        case 5: self->mAnimFilter = 0x100; break;
-        case 6: self->mAnimFilter = 0x200; break;
-        case 7: self->mAnimFilter = 0x80; break;
-        case 8: self->mAnimFilter = 0x10; break;
-        case 9: self->mAnimFilter = 0x40; break;
-        default: self->mAnimFilter = 0xFFFFFFFF; break;
+    case kLoadStepSetUp: {
+        mAnimModel->disablePart(5);
+        mAnimModel->disablePart(6);
+        mAnimModel->disablePart(8);
+        mAnimModel->disablePart(9);
+        mAnimModel->disablePart(11);
+        mAnimModel->addAnimMinPart(0);
+        mAnimModel->addAnimMinPart(1);
+        mRiderAnim = new ("RiderAnim", 0, 0) cRiderAnim;
+        mRiderAnim->linkToRider(this);
+        mBoneBoardRoot = mAnimModel->getBoneSkelIndex(1, "board_rootg");
+        mBoneBoardChild = mAnimModel->getBoneSkelIndex(1, "board_childg");
+        mBoneHips = mAnimModel->getBoneSkelIndex(0, "hips");
+        mBoneHead = mAnimModel->getBoneSkelIndex(0, "head");
+        MidSpineSkelIndex = mAnimModel->getBoneSkelIndex(0, "middlespine");
+        LHandSkelIndex = mAnimModel->getBoneSkelIndex(0, "handleft");
+        LForearmSkelIndex = mAnimModel->getBoneSkelIndex(0, "forearmleft");
+        RHandSkelIndex = mAnimModel->getBoneSkelIndex(0, "handright");
+        RForearmSkelIndex = mAnimModel->getBoneSkelIndex(0, "forearmright");
+        RightLeg.ThighSkelIndex = mAnimModel->getBoneSkelIndex(0, "thighright");
+        RightLeg.CalfSkelIndex = mAnimModel->getBoneSkelIndex(0, "shinright");
+        RightLeg.FootSkelIndex = mAnimModel->getBoneSkelIndex(0, "footright");
+        LeftLeg.ThighSkelIndex = mAnimModel->getBoneSkelIndex(0, "thighleft");
+        LeftLeg.CalfSkelIndex = mAnimModel->getBoneSkelIndex(0, "shinleft");
+        LeftLeg.FootSkelIndex = mAnimModel->getBoneSkelIndex(0, "footleft");
+        mUpperBodyBoneMask = mAnimModel->getGraftMask(
+            0, "lowerspine,middlespine,upperspine,neck,head,clavicleleft,bicepleft,biceptwistleft,"
+               "forearmleft,handleft,clavicleright,bicepright,biceptwistright,forearmright,handright");
+        GraftFromUpperSpine = mAnimModel->getGraftMask(
+            0, "upperspine,neck,head,clavicleleft,bicepleft,biceptwistleft,"
+               "forearmleft,handleft,clavicleright,bicepright,biceptwistright,forearmright,handright");
+        mHeadBoneMask = mAnimModel->getGraftMask(0, "neck,head,clavicleleft,clavicleright");
+        int64_t morphMask = mAnimModel->getGraftMask(7, "morph");
+        mUpperBodyBoneMask |= morphMask;
+        GraftFromUpperSpine |= morphMask;
+        switch (cBELibrary_getCharacterID(mAIIndex)) { // as cFERider::init does for the menus' riders
+        case kCHAR_MOBY: mAnimFilter = 0x1; break;
+        case kCHAR_KAORI: mAnimFilter = 0x4; break;
+        case kCHAR_ALLEGRA: mAnimFilter = 0x20; break;
+        case kCHAR_MAC: mAnimFilter = 0x2; break;
+        case kCHAR_ZOE: mAnimFilter = 0x8; break;
+        case kCHAR_GRIFF: mAnimFilter = 0x100; break;
+        case kCHAR_ELISE: mAnimFilter = 0x200; break;
+        case kCHAR_NATE: mAnimFilter = 0x80; break;
+        case kCHAR_PSYMON: mAnimFilter = 0x10; break;
+        case kCHAR_VIGGO: mAnimFilter = 0x40; break;
+        default: mAnimFilter = 0xFFFFFFFF; break;
         }
-        float scale = ((cBECharacterInterface*)cBE::getBE()->getInterface(2))->getScale(self->mAIIndex);
-        self->mAnimModel->setScale(scale, scale);
-        self->mShadow->InitBones(self->mBoneHead, self->LHandSkelIndex, self->RHandSkelIndex,
-                                 self->LeftLeg.FootSkelIndex, self->RightLeg.FootSkelIndex, self->mBoneHips);
-        self->mRiderAnim->play(kAID_CruiseFwd, false, -1.0f);
-        self->mRiderAnim->setupAnimation(0);
-        sPoseInit_C298 roots[2];
-        int headLooks = 0;
-        *(tPose*)&roots[1] = tPose::Identity;
-        *(tPose*)&roots[0] = tPose::Identity;
-        self->mAnimModel->transform((sAnimModelBone*)roots);
-        cAnimModel* model = self->mAnimModel;
-        tPose rightFootPose = ((tPose*)model->bones)[self->RightLeg.FootSkelIndex];
-        tPose leftFootPose = ((tPose*)model->bones)[self->LeftLeg.FootSkelIndex];
-        tPose invBoardPose = InverseOf_C298(((tPose*)model->bones)[self->mBoneBoardChild]);
-        self->RightLeg.BoardRelativePose = invBoardPose * rightFootPose;
-        self->LeftLeg.BoardRelativePose = invBoardPose * leftFootPose;
-        ((sLook_C298*)self->unk_940)[0].rest =
-            ConjugateOf_C298(BonePose_C298(self->mAnimModel, self->mBoneHead));
-        ((sLook_C298*)self->unk_940)[1].rest =
-            ConjugateOf_C298(BonePose_C298(self->mAnimModel, *(int*)self->unk_8AC));
-        ((sLook_C298*)self->unk_940)[2].rest =
-            ConjugateOf_C298(BonePose_C298(self->mAnimModel, self->mBoneHips));
-        // the flipped (switch) stance: a half turn about z as the orientation offset, then the same references again
-        self->mRiderAnim->reset();
-        cRiderAnim* riderAnim = self->mRiderAnim;
+        float scale = ((cBECharacterInterface*)cBE::getBE()->getInterface(kInt_Character))->getScale(mAIIndex);
+        mAnimModel->setScale(scale, scale);
+        mShadow->InitBones(mBoneHead, LHandSkelIndex, RHandSkelIndex, LeftLeg.FootSkelIndex, RightLeg.FootSkelIndex,
+                           mBoneHips);
+
+        // Where the feet stand on the board, and which way the wind blows from, in the cruise pose.
+        mRiderAnim->play(kAID_CruiseFwd, false, -1.0f);
+        mRiderAnim->setupAnimation(0);
+        tPose roots[2];
+        int hasHeadAnim = 0;
+        roots[1] = tPose::Identity;
+        roots[0] = tPose::Identity;
+        mAnimModel->transform(roots);
+        tPose rightFootPose = mAnimModel->getSkelPose()[RightLeg.FootSkelIndex];
+        tPose leftFootPose = mAnimModel->getSkelPose()[LeftLeg.FootSkelIndex];
+        tPose invBoardPose = inverse(mAnimModel->getSkelPose()[mBoneBoardChild]);
+        RightLeg.BoardRelativePose = invBoardPose * rightFootPose;
+        LeftLeg.BoardRelativePose = invBoardPose * leftFootPose;
+        HeadRel2nd.RestRot = inverse(mAnimModel->getSkelPose(mBoneHead).Q);
+        TorsoRel2nd.RestRot = inverse(mAnimModel->getSkelPose(MidSpineSkelIndex).Q);
+        LegsRel2nd.RestRot = inverse(mAnimModel->getSkelPose(mBoneHips).Q);
+
+        // The same riding fakie, turned half way round.
+        mRiderAnim->reset();
+        cRiderAnim* riderAnim = mRiderAnim;
         riderAnim->OrientationOffset.P = t4vect_Origin;
-        *(t4Vector*)&riderAnim->OrientationOffset.Q = AxisAngle_C298(t4vect_ZAxis, -3.1415927f);
-        self->mRiderAnim->IsFlipped = 1;
-        self->mRiderAnim->play(kAID_CruiseFwd, false, -1.0f);
-        self->mRiderAnim->setupAnimation(0);
-        self->mAnimModel->transform((sAnimModelBone*)roots);
-        sLook_C298* headLook = &((sLook_C298*)self->unk_940)[0];
-        sLook_C298* spineLook = &((sLook_C298*)self->unk_940)[1];
-        sLook_C298* hipsLook = &((sLook_C298*)self->unk_940)[2];
-        ((sLook_C298*)self->unk_940)[0].restFlipped =
-            ConjugateOf_C298(BonePose_C298(self->mAnimModel, self->mBoneHead));
-        ((sLook_C298*)self->unk_940)[1].restFlipped =
-            ConjugateOf_C298(BonePose_C298(self->mAnimModel, *(int*)self->unk_8AC));
-        ((sLook_C298*)self->unk_940)[2].restFlipped =
-            ConjugateOf_C298(BonePose_C298(self->mAnimModel, self->mBoneHips));
-        if (IsEnabled_C298(self->mAnimModel->isPartEnabled(15, 0)) ||
-            IsEnabled_C298(self->mAnimModel->isPartEnabled(16, 0)) ||
-            IsEnabled_C298(self->mAnimModel->isPartEnabled(17, 0)) ||
-            IsEnabled_C298(self->mAnimModel->isPartEnabled(19, 0)) ||
-            IsEnabled_C298(self->mAnimModel->isPartEnabled(20, 0)) ||
-            IsEnabled_C298(self->mAnimModel->isPartEnabled(21, 0)) ||
-            IsEnabled_C298(self->mAnimModel->isPartEnabled(22, 0)) ||
-            IsEnabled_C298(self->mAnimModel->isPartEnabled(23, 0)) ||
-            IsEnabled_C298(self->mAnimModel->isPartEnabled(24, 0)) ||
-            IsEnabled_C298(self->mAnimModel->isPartEnabled(25, 0)) ||
-            IsEnabled_C298(self->mAnimModel->isPartEnabled(26, 0)) ||
-            IsEnabled_C298(self->mAnimModel->isPartEnabled(27, 0)) ||
-            IsEnabled_C298(self->mAnimModel->isPartEnabled(28, 0)) ||
-            IsEnabled_C298(self->mAnimModel->isPartEnabled(29, 0))) {
-            headLooks = 1;
+        riderAnim->OrientationOffset.Q = AxisAngle(t4vect_ZAxis, -3.1415927f);
+        mRiderAnim->IsFlipped = 1;
+        mRiderAnim->play(kAID_CruiseFwd, false, -1.0f);
+        mRiderAnim->setupAnimation(0);
+        mAnimModel->transform(roots);
+        tSecondaryAnim* headAnim = &HeadRel2nd;
+        tSecondaryAnim* torsoAnim = &TorsoRel2nd;
+        tSecondaryAnim* legsAnim = &LegsRel2nd;
+        HeadRel2nd.RestRotFakie = inverse(mAnimModel->getSkelPose(mBoneHead).Q);
+        TorsoRel2nd.RestRotFakie = inverse(mAnimModel->getSkelPose(MidSpineSkelIndex).Q);
+        LegsRel2nd.RestRotFakie = inverse(mAnimModel->getSkelPose(mBoneHips).Q);
+
+        // Which of the clothes the rider wears can blow about.
+        if (mAnimModel->isPartEnabled(15) || mAnimModel->isPartEnabled(16) || mAnimModel->isPartEnabled(17)
+            || mAnimModel->isPartEnabled(19) || mAnimModel->isPartEnabled(20) || mAnimModel->isPartEnabled(21)
+            || mAnimModel->isPartEnabled(22) || mAnimModel->isPartEnabled(23) || mAnimModel->isPartEnabled(24)
+            || mAnimModel->isPartEnabled(25) || mAnimModel->isPartEnabled(26) || mAnimModel->isPartEnabled(27)
+            || mAnimModel->isPartEnabled(28) || mAnimModel->isPartEnabled(29)) {
+            hasHeadAnim = 1;
         }
-        headLook->enabled = headLooks;
-        int spineLooks = 0;
-        if (IsEnabled_C298(self->mAnimModel->isPartEnabled(30, 0)) ||
-            IsEnabled_C298(self->mAnimModel->isPartEnabled(31, 0)) ||
-            IsEnabled_C298(self->mAnimModel->isPartEnabled(32, 0)) ||
-            IsEnabled_C298(self->mAnimModel->isPartEnabled(34, 0))) {
-            spineLooks = 1;
+        headAnim->IsEnabled = hasHeadAnim;
+        int hasTorsoAnim = 0;
+        if (mAnimModel->isPartEnabled(30) || mAnimModel->isPartEnabled(31) || mAnimModel->isPartEnabled(32)
+            || mAnimModel->isPartEnabled(34)) {
+            hasTorsoAnim = 1;
         }
-        spineLook->enabled = spineLooks;
-        int hipsLooks = 0;
-        if (IsEnabled_C298(self->mAnimModel->isPartEnabled(36, 0)) ||
-            IsEnabled_C298(self->mAnimModel->isPartEnabled(38, 0)) ||
-            IsEnabled_C298(self->mAnimModel->isPartEnabled(39, 0)) ||
-            IsEnabled_C298(self->mAnimModel->isPartEnabled(42, 0))) {
-            hipsLooks = 1;
+        torsoAnim->IsEnabled = hasTorsoAnim;
+        int hasLegsAnim = 0;
+        if (mAnimModel->isPartEnabled(36) || mAnimModel->isPartEnabled(38) || mAnimModel->isPartEnabled(39)
+            || mAnimModel->isPartEnabled(42)) {
+            hasLegsAnim = 1;
         }
-        hipsLook->enabled = hipsLooks;
-        cRider_updateBoundBox_view(self, 0);
-        self->mOverlapList->geteverything((tBoundBox*)&self->mBoundsMin);
-        self->updateActiveLights();
+        legsAnim->IsEnabled = hasLegsAnim;
+
+        updateBoundBox(0);
+        mOverlapList->geteverything(&getBoundBox());
+        updateActiveLights();
+
+        // The spheres the rider collides with, around its bones.
         int sphBone[10];
         float sphRad[10];
-        sphBone[0] = self->mAnimModel->getBoneSkelIndex(0, "lowerspine");
+        sphBone[0] = mAnimModel->getBoneSkelIndex(0, "lowerspine");
         sphRad[0] = 25.0f;
-        sphBone[1] = self->mAnimModel->getBoneSkelIndex(0, "head");
+        sphBone[1] = mAnimModel->getBoneSkelIndex(0, "head");
         sphRad[1] = 20.0f;
-        sphBone[2] = self->mAnimModel->getBoneSkelIndex(0, "bicepleft");
+        sphBone[2] = mAnimModel->getBoneSkelIndex(0, "bicepleft");
         sphRad[2] = 15.0f;
-        sphBone[3] = self->mAnimModel->getBoneSkelIndex(0, "forearmleft");
+        sphBone[3] = mAnimModel->getBoneSkelIndex(0, "forearmleft");
         sphRad[3] = 15.0f;
-        sphBone[4] = self->mAnimModel->getBoneSkelIndex(0, "bicepright");
+        sphBone[4] = mAnimModel->getBoneSkelIndex(0, "bicepright");
         sphRad[4] = 15.0f;
-        sphBone[5] = self->mAnimModel->getBoneSkelIndex(0, "forearmright");
+        sphBone[5] = mAnimModel->getBoneSkelIndex(0, "forearmright");
         sphRad[5] = 15.0f;
-        sphBone[6] = self->mAnimModel->getBoneSkelIndex(0, "thighleft");
+        sphBone[6] = mAnimModel->getBoneSkelIndex(0, "thighleft");
         sphRad[6] = 25.0f;
-        sphBone[7] = self->mAnimModel->getBoneSkelIndex(0, "shinleft");
+        sphBone[7] = mAnimModel->getBoneSkelIndex(0, "shinleft");
         sphRad[7] = 20.0f;
-        sphBone[8] = self->mAnimModel->getBoneSkelIndex(0, "thighright");
+        sphBone[8] = mAnimModel->getBoneSkelIndex(0, "thighright");
         sphRad[8] = 25.0f;
-        sphBone[9] = self->mAnimModel->getBoneSkelIndex(0, "shinright");
+        sphBone[9] = mAnimModel->getBoneSkelIndex(0, "shinright");
         sphRad[9] = 20.0f;
-        cRiderSphereTree* tree = cRiderSphereTree_cRiderSphereTree(
-            (cRiderSphereTree*)cMemMan_alloc(0x2B0, "RiderSphereTree", 0, 0));
-        self->mSphereTree = tree;
-        tree->Init((tPose*)self->mAnimModel->bones, 10, sphBone, sphRad, sphBone[0], scale * 92.0f);
-        self->mLoadStep = cRider::kLoadStepDone;
-        self->initAlways();
+        mSphereTree = cRiderSphereTree_cRiderSphereTree(
+            (cRiderSphereTree*)cMemMan_alloc(sizeof(cRiderSphereTree), "RiderSphereTree", 0, 0));
+        mSphereTree->Init(mAnimModel->getSkelPose(), 10, sphBone, sphRad, sphBone[0], scale * 92.0f);
+        mLoadStep = kLoadStepDone;
+        initAlways();
         break;
     }
-    case 7:
+    case kLoadStepDone:
         break;
     }
 }
@@ -962,462 +676,253 @@ extern "C" void cRider_loadRider(void* vself)
 //100%
 INCLUDE_ASM("ai/rider", cRider_initAlways);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-// cRiderMetrix_reset (cRiderMetrix reset) takes only the metrix; its $5 is left over from the store above.
-extern "C" int* cBENewRaceInterface_getLocation(void* iface);
-extern "C" void cRider_putAtDropOffBC(cRider* self);
-extern "C" void cRider_putAtStartpoint(cRider* self, int a1, int a2);
-extern "C" void cRider_cleanupAfterPutAt(cRider* self, bool notify);
-extern "C" void cRider_initBoost(cRider* self);
-extern "C" void cRider_cancelRiderTransitions(cRider* self);
-
-
-/**
- * Resets a loaded rider for a new run: stance, path, start position, timers and per-race state.
- *
- * Does nothing until the rider is loaded (mLoadStep == kLoadStepDone). Sets the handler's motion/control state words
- * (+0xDE0 = MS_Static, +0xDE4 = CS_Void), clears the rubber-band values, resets the metrix and anim base, sets
- * IsGoofyStance from cBECharacterInterface_getIsGoofyFoot (On Tour getIsGoofyFoot) and calls cRider_initPath
- * (initPath(true)).
- *
- * Placement: a rider flagged by cBENewPlayerInterface_isFirstTimeWC on location kLOCATION_ABC1 on the world circuit
- * (cGamePath kGAMEPATH_WORLDCIRCUIT), in game mode kGAMEMODE_FREERIDE, is put at the back-country drop-off
- * (cRider_putAtDropOffBC, MS_Air, CS_NaturalAir, takeoff scored); in kGAMEMODE_FREERIDE, kGAMEMODE_TIMECHALLENGE and
- * kGAMEMODE_PNTSCHALLENGE it goes to a start point chosen by the location (kLOCATION_HUB_A to kLOCATION_HUB_E: start
- * 0 of type 2; kLOCATION_ABC1 to kLOCATION_EBC3: its own start of type 1; else start 1 of type 2) and
- * cRider_cleanupAfterPutAt; otherwise MS_Static and CS_Gate. Off the world circuit (cGamePath non-zero) the boost is
- * initialised. Finally the finish/uber/boost timers, start tick (= AITick), penalty and overlap counts, rival fields
- * and transitions are cleared and the vibration reset (vtable slot 16) and rider FX reset run.
- */
+// Puts a loaded rider back to the start: its state, its path, its place, its timers.
 void cRider::initAlways()
 {
-    if (mLoadStep == cRider::kLoadStepDone)
-    {
-        mRiderHandler->MotionState = MS_Static;
-        mRiderHandler->ControlState = CS_Void;
-        mRubberBandBehind = 0;
-        mRubberBandAhead = 0;
-        CheckID = -1;
-        mMetrix->reset();
-        mRiderAnim->reset();
-        IsGoofyStance = ((cBECharacterInterface*)cBE::getBE()->getInterface(2))->getIsGoofyFoot(mAIIndex);
-        initPath(true);
-        void* iface = cBE::getBE()->getInterface(0);
-        // PORT: the gotos reproduce the shared compare chain (mode 4, 5, 6) that two different entry conditions fall
-        //       into.
-        if (((cBENewPlayerInterface*)cBE::getBE()->getInterface(1))->isFirstTimeWC(mAIIndex) != 0
-            && cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_WORLDCIRCUIT
-            && *cBENewRaceInterface_getLocation(iface) == kLOCATION_ABC1)
-        {
-            if (cBENewRaceInterface_newRace.cGameMode == kGAMEMODE_FREERIDE)
-            {
-                putAtDropOffBC();
-                setMotionState(MS_Air);
-                setControlState(CS_NaturalAir);
-                mMetrix->evTakeoff(false, false);
-                goto done;
-            }
-            goto m5;
+    if (mLoadStep != kLoadStepDone)
+        return;
+    mRiderHandler->MotionState = MS_Static;
+    mRiderHandler->ControlState = CS_Void;
+    mRubberBandBehind = 0;
+    mRubberBandAhead = 0;
+    CheckID = -1;
+    mMetrix->reset();
+    mRiderAnim->reset();
+    IsGoofyStance = ((cBECharacterInterface*)cBE::getBE()->getInterface(kInt_Character))->getIsGoofyFoot(mAIIndex);
+    initPath(true);
+
+    cBENewRaceInterface* raceInterface = (cBENewRaceInterface*)cBE::getBE()->getInterface(kInt_Newrace);
+    if (((cBENewPlayerInterface*)cBE::getBE()->getInterface(kInt_Newplayer))->isFirstTimeWC(mAIIndex)
+        && cBENewRaceInterface_newRace.getGamePath() == kGAMEPATH_WORLDCIRCUIT
+        && raceInterface->getLocation()->locationID == kLOCATION_ABC1
+        && cBENewRaceInterface_newRace.cGameMode == kGAMEMODE_FREERIDE) {
+        // a new career starts with a drop from the helicopter
+        putAtDropOffBC();
+        setMotionState(MS_Air);
+        setControlState(CS_NaturalAir);
+        mMetrix->evTakeoff(false, false);
+    } else if (cBENewRaceInterface_newRace.cGameMode == kGAMEMODE_FREERIDE
+               || cBENewRaceInterface_newRace.getGameMode() == kGAMEMODE_TIMECHALLENGE
+               || cBENewRaceInterface_newRace.getGameMode() == kGAMEMODE_PNTSCHALLENGE) {
+        switch (raceInterface->getLocation()->locationID) {
+        case kLOCATION_HUB_A:
+        case kLOCATION_HUB_B:
+        case kLOCATION_HUB_C:
+        case kLOCATION_HUB_D:
+        case kLOCATION_HUB_E:
+            putAtStartpoint(0, kPATH_START_Session);
+            cleanupAfterPutAt(false);
+            break;
+        case kLOCATION_ABC1:
+        case kLOCATION_DBC2:
+        case kLOCATION_EBC3:
+            putAtStartpoint(mAIIndex, kPATH_START_Default);
+            cleanupAfterPutAt(false);
+            break;
+        default:
+            putAtStartpoint(1, kPATH_START_Session);
+            cleanupAfterPutAt(false);
+            break;
         }
-        if (cBENewRaceInterface_newRace.cGameMode == kGAMEMODE_FREERIDE)
-            goto bb;
-    m5:
-        if (cBENewRaceInterface_newRace.cGameMode == kGAMEMODE_TIMECHALLENGE)
-            goto bb;
-        if (cBENewRaceInterface_newRace.cGameMode == kGAMEMODE_PNTSCHALLENGE)
-        {
-        bb:
-            int location = *cBENewRaceInterface_getLocation(iface);
-            switch (location)
-            {
-            case kLOCATION_HUB_A:
-            case kLOCATION_HUB_B:
-            case kLOCATION_HUB_C:
-            case kLOCATION_HUB_D:
-            case kLOCATION_HUB_E:
-                putAtStartpoint(0, kPATH_START_Session);
-                cleanupAfterPutAt(false);
-                break;
-            case kLOCATION_ABC1:
-            case kLOCATION_DBC2:
-            case kLOCATION_EBC3:
-                putAtStartpoint(mAIIndex, kPATH_START_Default);
-                cleanupAfterPutAt(false);
-                break;
-            default:
-                putAtStartpoint(1, kPATH_START_Session);
-                cleanupAfterPutAt(false);
-                break;
-            }
-        }
-        else
-        {
-            setMotionState(MS_Static);
-            setControlState(CS_Gate);
-        }
-    done:
-        if (cBENewRaceInterface_newRace.cGamePath != 0)
-            initBoost();
-        mFinishTime = -1.0f;
-        InTunnel = 0;
-        mUberTimer = 0;
-        mUberLevel = 0;
-        mDidNotFinish = 0;
-        mStartTick = SSXApp->Game->AI->AITick;
-        mFinishTick = 0;
-        mPenaltyTicks = 0;
-        NumPathEventsCur = 0;
-        mPowerUpBoostTimer = 0;
-        mPowerUpTrickTimer = 0;
-        ConsecutiveAirFrames = 0;
-        vibrationReset();
-        mRiderHandler->resetRiderFX();
-        VerticalJump = 0;
-        DidPop = false;
-        RidingFlexRail = false;
-        PissedOff = 0;
-        LastPunchTick = 0;
-        PissedAIIndex = -1;
-        ShouldCelebrateAtFinish = 1;
-        cancelRiderTransitions();
-        DangerLevel = 0;
-        PC_HOOK(rider_reset, this); // PC: a drop-in start holds the rider in the air (pc/net/dropin.cpp)
+    } else {
+        setMotionState(MS_Static);
+        setControlState(CS_Gate);
     }
+
+    if (cBENewRaceInterface_newRace.getGamePath() != kGAMEPATH_WORLDCIRCUIT)
+        initBoost();
+    mFinishTime = -1.0f;
+    InTunnel = 0;
+    mUberTimer = 0;
+    mUberLevel = eUS_None;
+    mDidNotFinish = 0;
+    mStartTick = SSXApp->Game->AI->AITick;
+    mFinishTick = 0;
+    mPenaltyTicks = 0;
+    NumPathEventsCur = 0;
+    mPowerUpBoostTimer = 0;
+    mPowerUpTrickTimer = 0;
+    ConsecutiveAirFrames = 0;
+    vibrationReset();
+    mRiderHandler->resetRiderFX();
+    VerticalJump = 0;
+    DidPop = false;
+    RidingFlexRail = false;
+    PissedOff = 0;
+    LastPunchTick = 0;
+    PissedAIIndex = -1;
+    ShouldCelebrateAtFinish = 1;
+    cancelRiderTransitions();
+    DangerLevel = 0;
+    PC_HOOK(rider_reset, this); // PC: a drop-in start holds the rider in the air (pc/net/dropin.cpp)
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/rider", cRider_isLoaded);
 #ifdef SKIP_ASM
-/**
- * Tells whether the rider has finished loading (mLoadStep reached kLoadStepDone).
- *
- * @return true when mLoadStep is kLoadStepDone
- */
 bool cRider::isLoaded()
 {
-    int loadStep = mLoadStep;
-    if (loadStep == kLoadStepDone)
+    if (mLoadStep == kLoadStepDone) // EA tests it twice, once for each of two states that became one
         return true;
-    return loadStep == kLoadStepDone;
+    return mLoadStep == kLoadStepDone;
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/rider", cRider_putAt);
 #ifdef SKIP_ASM
-// Places the rider at pos facing dir (xy), optionally dropping it onto the ground below
-// (drop >= 0: probe from 200 above to 7000 below), and resets its motion state and animation.
-extern "C" void cRider_updateOrientationImplicit(cRider* self);
-extern "C" void cRiderAnimBase_play(void* self, int anim, bool flags, float blend);
-extern "C" void cRider_updateAnimation(cRider* self, float value);
-extern "C" void cRider_updateSkeleton(void* self);
-extern "C" void cRider_updateActiveLights(cRider*);
-
-// The unit declares these later with their own vector types; bind them by asm label.
-extern const t4Vector t4vect_ZAxis_D660 __asm__("t4vect_ZAxis");
-
-
-
-
-
-// A tQuaternion with EA's inline constructors; the 4-float one stores w, then y, x, z (that order reproduces the
-// retail store schedule). Same layout as t4Vector: mRotation and the pose quaternions are t4Vectors holding a
-// quaternion, written through an sQuatW cast.
-struct sQuatW : tQuaternion {
-    sQuatW() {}
-    sQuatW(float ax, float ay, float az, float aw) { w = aw; y = ay; x = ax; z = az; }
-} __attribute__((aligned(16)));
-
-// Non-POD by-value vector (user copy ctor => passed by invisible reference).
-struct sVecP_D660 {
-    float x, y, z, w;
-    sVecP_D660(const t4Vector& v) { *(t4Vector*)this = v; }
-    sVecP_D660(const sVecP_D660& v) { *(t4Vector*)this = *(const t4Vector*)&v; }
-} __attribute__((aligned(16)));
-
-static inline sQuatW AxisAngle_D660(const t4Vector& axis, float angle)
+// setAxisAngle, but with y before x: it shows in the code.
+static inline void setUpright(tQuaternion& rot, const t4vect& up, float angle)
 {
     float s, c;
     fSinCos(angle * 0.5f, s, c);
-    return sQuatW(s * axis.x, s * axis.y, s * axis.z, c);
-}
-
-static inline sQuatW AxisAngleL_D660(const t4Vector& axis, float angle)
-{
-    float s, c;
-    fSinCos(angle * 0.5f, s, c);
-    sQuatW q;
+    tQuaternion q;
     q.w = c;
-    q.x = s * axis.x;
-    q.y = s * axis.y;
-    q.z = s * axis.z;
-    return q;
+    q.y = s * up.y;
+    q.x = s * up.x;
+    q.z = s * up.z;
+    rot = q;
 }
 
-static inline float DotV_D660(t4Vector a, const t4Vector& b)
+// Puts the rider down somewhere, at rest, facing @p desFront (its x and y count). With a @p height of 0 or more it
+// stands that high above the ground there, on the slope; with a negative one it hangs upright at @p pos.
+void cRider::putAt(const t4Vector& pos, const t4Vector& desFront, float height, int initAnim)
 {
-    return Vec4Dot(a, b);
-}
-
-static inline t4Vector SubV_D660(sVecP_D660 a, const t4Vector& b)
-{
-    return (*(t4Vector*)&a) - b;
-}
-
-static inline void ClearCache_D660(char* vc)
-{
-    tIntHint* c = (tIntHint*)vc;
-    c->mPatch = 0;
-    *(short*)&c->mU = 0;
-    *(short*)&c->mV = 0;
-    c->mFirstTri = 0;
-    c->mPrecision = 0;
-}
-
-static inline void InitChannel_D660(cRider* self, int i, float v, float z)
-{
-    self->mSlewed[i].target = v;
-    self->mSlewed[i].cur = v;
-    self->mSlewed[i].rate = z;
-}
-
-// PORT: the unit declares cRider_putAt(void*, sVec4_0011DE60*, ..., int, float) later; bind the cRider* view by asm
-// label.
-// drop is declared before anim: the order of the parameter copies follows it (ABI-identical: f12 and a3 either way).
-/**
- * Places the rider at a position facing a direction, optionally on the ground below, and resets its motion and
- * animation.
- *
- * Clears the line/wall hints, faces the rider along atan2(@p dir) and, when @p drop >= 0, casts a terrain ray from 200
- * above to 7000 below @p pos (cWorldLine_cWorldLine/cBXNash_terrainIntersect1) and stands the rider @p drop above the hit, tilted to the
- * hit normal. Then resets the ground frame, velocity, impulse, the 19 smoothed channels (channel 9 to 1), spin/flip
- * rates, boost, rail/press state, attack and HUD message, sets the stance from IsGoofyStance (anim heading turned half
- * a turn when switched), plays @p anim, sets up and runs the animation and skeleton (cRiderAnimBase_setupAnimation,
- * cRider_updateAnimation, cRider_updateSkeleton, cAnimModel_buildSkelMatrices), updates the bounds, overlap list and lights,
- * setRadarRiderResetFlag(mAIIndex), resets vibration, and resets the camera of a rider with a view (mViewIndex < 2).
- *
- * The C definition is cRider_putAt with an asm label.
- *
- * @param pos  where to put the rider
- * @param dir  the direction to face (On Tour desFront; only x and y are used)
- * @param drop  On Tour height: when >= 0, drop onto the ground below and stand this far above it
- * @param anim  the AI animation to start (On Tour tAIAnimID initAnim)
- */
-void cRider::putAt(const t4Vector& pos, const float* dir, float drop, int anim)
-{
-    ClearCache_D660((char*)mLineHint);
-    ClearCache_D660((char*)mWallHint);
-    t4Vector placePos = pos;
-    t4Vector n = t4vect_ZAxis_D660;
-    float angle = ATan2F(dir[1], dir[0]);
-    mVisitedIds[0] = 0xFFFFFFFF;
-    if (drop >= 0.0f)
-    {
-        t4Vector lo = pos + t4vect_ZAxis_D660 * -7000.0f;
-        t4Vector hi = pos + t4vect_ZAxis_D660 * 200.0f;
-        tIntersectInfo hit;
-        cWorldLine ray(lo, hi, 0.9791667f, kIntPrecision_High);
-        if (SSXApp->Game->BXNash->terrainIntersect1(ray, hit, 0) >= 0.0f)
-        {
-            placePos = hit.Ipos;
-            n = hit.Inorm;
+    mLineHint->Clear();
+    mWallHint->Clear();
+    t4Vector ipos = pos;
+    t4Vector inorm = t4vect_ZAxis;
+    float heading = ATan2F(desFront.y, desFront.x);
+    mVisitedIds[0] = kInvalidRID;
+    if (height >= 0.0f) {
+        t4Vector p0 = pos + kPutAtLineBot * t4vect_ZAxis;
+        t4Vector p1 = pos + kPutAtLineTop * t4vect_ZAxis;
+        tIntersectInfo ti;
+        cWorldLine w(p0, p1, kPutAtIdealParam, kIntPrecision_High);
+        if (SSXApp->Game->BXNash->terrainIntersect1(w, ti, 0) >= 0.0f) {
+            ipos = ti.Ipos;
+            inorm = ti.Inorm;
         }
-        placePos += t4vect_ZAxis_D660 * drop;
+        ipos += height * t4vect_ZAxis;
     }
-    mPosition = placePos;
-    *(sQuatW*)&mRotation = AxisAngle_D660(t4vect_ZAxis_D660, angle - 1.5707964f);
+    mPosition = ipos;
+    setUpright(getOrientation().Q, t4vect_ZAxis, heading - 1.5707964f);
     mUseRootPoseOverride = 0;
-    t4Vector axis = Vec3Cross(t4vect_ZAxis_D660, n);
-    float len = Vec4Length(axis);
-    if (len > 0.001f)
-    {
-        axis /= len;
-        sQuatW tiltRot = AxisAngleL_D660(axis, func_0031C128(MinOf(len, 1.0f)));
-        mRotation = QuatMul(tiltRot, mRotation);
+    t4Vector axis = Vec3Cross(t4vect_ZAxis, inorm);
+    float sinangle = Vec4Length(axis);
+    if (sinangle > 0.001f) {
+        axis /= sinangle;
+        tQuaternion rot;
+        rot.setAxisAngle(axis, ASinF(MinOf(sinangle, 1.0f)));
+        getOrientation().Q = rot * getOrientation().Q;
     }
     updateOrientationImplicit();
-    mGroundNormal = n;
+    mGroundNormal = inorm;
     GroundVelocity = t4vect_Zero;
-    mGroundForward = Vec4Normalize(SubV_D660(mMatrix.getYAxis(),
-            mGroundNormal * DotV_D660(mMatrix.getYAxis(), mGroundNormal)));
+    mGroundForward = Vec4Normalize(getFront() - mGroundNormal * Vec4Dot(getFront(), mGroundNormal));
     mGroundSide = Vec3Cross(mGroundNormal, mGroundForward);
     mVelocity = t4vect_Zero;
     mGroundContactPoint = mPosition;
-    mSurfaceType = 0;
+    mSurfaceType = eST_Default;
     SnowOffset = 0.0f;
     mImpulse = t4vect_Zero;
     mImpactAccum = 0.0f;
     mImpactAccum2 = 0.0f;
-    InitChannel_D660(this, 0, 0.0f, 0.0f);
-    InitChannel_D660(this, 1, 0.0f, 0.0f);
-    InitChannel_D660(this, 2, 0.0f, 0.0f);
-    InitChannel_D660(this, 3, 0.0f, 0.0f);
-    InitChannel_D660(this, 4, 0.0f, 0.0f);
-    InitChannel_D660(this, 5, 0.0f, 0.0f);
-    InitChannel_D660(this, 6, 0.0f, 0.0f);
-    InitChannel_D660(this, 7, 0.0f, 0.0f);
-    InitChannel_D660(this, 8, 0.0f, 0.0f);
-    InitChannel_D660(this, 9, 1.0f, 0.0f);
-    InitChannel_D660(this, 10, 0.0f, 0.0f);
-    InitChannel_D660(this, 11, 0.0f, 0.0f);
-    InitChannel_D660(this, 12, 0.0f, 0.0f);
-    InitChannel_D660(this, 13, 0.0f, 0.0f);
-    InitChannel_D660(this, 14, 0.0f, 0.0f);
-    InitChannel_D660(this, 15, 0.0f, 0.0f);
-    InitChannel_D660(this, 16, 0.0f, 0.0f);
-    InitChannel_D660(this, 17, 0.0f, 0.0f);
-    InitChannel_D660(this, 18, 0.0f, 0.0f);
+    resetSliders();
     mSpinRate = 0.0f;
     mFlipRate = 0.0f;
     mBoostStrength = 0.0f;
     mTimeScale = 1.0f;
     LegIK = 1.0f;
     ChatterMag = 0.0f;
-    RailslideMode = 0;
-    HandplantMode = 0;
-    PressMode = 0;
+    RailslideMode = kRSM_None;
+    HandplantMode = kHM_None;
+    PressMode = kPM_None;
     PunchVect = t4vect_Zero;
     PunchStrength = 0.0f;
     ReactionEventTick = -1;
-    ReactionEventType = 0;
+    ReactionEventType = kREACT_None;
     ProximityActionDelay = 0.0f;
     IsRidingFakie = IsGoofyStance;
     mRiderAnim->reset();
     mRiderAnim->IsFlipped = IsRidingFakie;
-    float yaw = 0.0f;
-    if (IsRidingFakie != 0)
-        yaw = 3.1415927f;
+    float angle = 0.0f;
+    if (IsRidingFakie)
+        angle = 3.1415927f;
     cRiderAnim* riderAnim = mRiderAnim;
     riderAnim->OrientationOffset.P = t4vect_Origin;
-    *(sQuatW*)&riderAnim->OrientationOffset.Q = AxisAngle_D660(t4vect_ZAxis_D660, -yaw);
-    mRiderAnim->play(anim, false, -1.0f);
+    riderAnim->OrientationOffset.Q = AxisAngle(t4vect_ZAxis, -angle);
+    mRiderAnim->play(initAnim, false, -1.0f);
     mRiderAnim->setupAnimation(0);
     updateAnimation(1.0f);
     updateSkeleton();
     mAnimModel->buildSkelMatrices();
-    cRider_updateBoundBox_view(this, 0);
-    mOverlapList->geteverything((tBoundBox*)&mBoundsMin);
+    updateBoundBox(0);
+    mOverlapList->geteverything(&getBoundBox());
     updateActiveLights();
     setRadarRiderResetFlag(mAIIndex);
     vibrationReset();
-    if ((unsigned int)mViewIndex < 2)
-    {
-        cGameViewMan* views = SSXApp->Game->ViewMan;
-        if (views != 0)
-        {
-            views->PlayerCamera[mViewIndex]->ChaseController->snapCurrent();
-        }
-    }
+    if (hasView() && SSXApp->Game->ViewMan != 0)
+        SSXApp->Game->ViewMan->PlayerCamera[mViewIndex]->ChaseController->snapCurrent();
 }
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ai/rider", cRider_putAtDropOffBC);
 #ifdef SKIP_ASM
-extern "C" void* cPathSys_getStartpoint(void*, int, int);
-
-
-
-/**
- * Places the rider at its backcountry drop-off point.
- *
- * Gets startpoint type 2 for the rider's mAIIndex from PathSys (cPathSys_getStartpoint, On Tour cPathSys::getStartpoint),
- * moves the point forward along its direction (floats 5-7) by cRider_getStartGateHorizOffset(self), and calls cRider::putAt
- * (cRider_putAt) with that position and direction, anim id 0x11F and 2999.94.
- */
+// Drops the rider into the backcountry, 30 m above the ground.
 void cRider::putAtDropOffBC()
 {
-    float* startPoint = (float*)cPathSys_getStartpoint(gPaths, 2, mAIIndex);
-    PC_HOOK(freeroam_spawn, this, (struct tPathStartpoint**)&startPoint); // PC: the free ride's start row
+    tPathStartpoint* startPoint = PathSys()->getStartpoint(kPATH_START_Session, mAIIndex);
+    PC_HOOK(freeroam_spawn, this, &startPoint); // PC: the free ride's start row
     t4Vector dir;
     t4Vector pos;
-    dir.x = startPoint[5];
-    dir.y = startPoint[6];
-    dir.z = startPoint[7];
+    dir.x = startPoint->Dir.x;
+    dir.y = startPoint->Dir.y;
+    dir.z = startPoint->Dir.z;
     dir.w = 0.0f;
-    pos.x = startPoint[2];
-    pos.y = startPoint[3];
-    pos.z = startPoint[4];
+    pos.x = startPoint->Pos.x;
+    pos.y = startPoint->Pos.y;
+    pos.z = startPoint->Pos.z;
     pos.w = 1.0f;
     Vec4AddInPlaceSplitByValueNoReorder(pos, dir * getStartGateHorizOffset());
-    putAt(pos, (const float*)&dir, 2999.9426f, 287);
+    putAt(pos, dir, kDropOffHeight, kAID_AirCycle);
 }
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ai/rider", cRider_putAtStartpoint);
 #ifdef SKIP_ASM
-/**
- * Puts the rider on the ground at a path start point, facing the point's direction.
- *
- * Looks the point up in the start-point list gPaths (cPathSys_getStartpoint falls back to the list's first entry
- * when nothing matches), ends the current trick and combo in mMetrix (cRiderMetrix_evReset), sets control state
- * CS_Cruise and motion state MS_Ground, then places the rider with cRider_putAt (anim 5, height 0, so it is
- * dropped onto the ground).
- *
- * @param StartpointID  id of the start point (the rider resets pass 0, 1 or the rider's mAIIndex)
- * @param StartpointType  start-point type (On Tour: tPathStartType); 1 and 2 are used
- */
+// Puts the rider on the ground at a start point, riding.
 void cRider::putAtStartpoint(int StartpointID, tPathStartType StartpointType)
 {
-    float* startPoint = (float*)cPathSys_getStartpoint(gPaths, StartpointType, StartpointID);
-    PC_HOOK(freeroam_spawn, this, (struct tPathStartpoint**)&startPoint); // PC: the free ride's start row
-    t4Vector pos;
-    t4Vector dir;
-    float px = startPoint[2];
-    float py = startPoint[3];
-    float pz = startPoint[4];
-    pos.x = px;
-    pos.y = py;
-    pos.z = pz;
-    pos.w = 1.0f;
-    float dx = startPoint[5];
-    float dy = startPoint[6];
-    float dz = startPoint[7];
-    dir.x = dx;
-    dir.y = dy;
-    dir.z = dz;
-    dir.w = 1.0f;
+    tPathStartpoint* startPoint = PathSys()->getStartpoint(StartpointType, StartpointID);
+    PC_HOOK(freeroam_spawn, this, &startPoint); // PC: the free ride's start row
+    t4Vector pos(startPoint->Pos.x, startPoint->Pos.y, startPoint->Pos.z, 1.0f);
+    t4Vector dir(startPoint->Dir.x, startPoint->Dir.y, startPoint->Dir.z, 1.0f);
     mMetrix->evReset(true);
-    setControlState(0);
-    setMotionState(0);
-    putAt(pos, (const float*)&dir, 0.0f, 5);
+    setControlState(CS_Cruise);
+    setMotionState(MS_Ground);
+    putAt(pos, dir, 0.0f, kAID_CruiseFwd);
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/rider", cRider_cleanupAfterPutAt);
 #ifdef SKIP_ASM
-extern void* cWScriptMan_TheWScriptMan;
-
-
-
-/**
- * Finishes a placement: gives the rider a starting speed along its heading and resets its FX.
- *
- * Clears word +0x90 of the rider animation's sequence 2, sets mVelocity to the front axis times 833.33 with
- * no z part and resets the handler's FX. With @p notify set it then calls virtual slot 3 of view 0's current
- * camera controller with the rider's AI index, probably to reset the camera. Last, it queues world-script op
- * 0x70005 (cWScriptMan_eventReset).
- *
- * @param notify  nonzero to notify view 0's camera controller (On Tour: resetCamera)
- */
-void cRider::cleanupAfterPutAt(bool notify)
+// Sends the rider off at 30 km/h along its heading once it has been put somewhere.
+void cRider::cleanupAfterPutAt(bool resetCamera)
 {
-    t4Vector forwardAxis = mMatrix.row[1];
-    mRiderAnim->getCurrentAnimSequence(2)->TimeScale = 0;
-    t4Vector launchVelocity = forwardAxis * kph2cps(30.0f);
-    mVelocity = launchVelocity;
+    t4Vector front = getFront();
+    mRiderAnim->getCurrentAnimSequence(kSEQR_Body)->TimeScale = 0;
+    mVelocity = front * kph2cps(30.0f);
     mVelocity.z = 0.0f;
     mRiderHandler->resetRiderFX();
-    if (notify != 0)
-    {
-        cCameraController* ctrl = SSXApp->Game->ViewMan->PlayerCamera[0]->Controller;
-        ctrl->snap(getAIIndex());
-    }
+    if (resetCamera)
+        SSXApp->Game->ViewMan->PlayerCamera[0]->Controller->snap(getAIIndex());
     PC_HOOK(career_event_rider, this, 1); // PC: a co-op career: the placed rider's own bank (pc/ctm/coopmission.cpp)
-    ((cWScriptMan*)cWScriptMan_TheWScriptMan)->eventReset();
+    cWScriptMan::TheWScriptMan->eventReset();
     PC_HOOK(career_event_rider, this, 0);
 }
 #endif
@@ -1425,17 +930,9 @@ void cRider::cleanupAfterPutAt(bool notify)
 //100%
 INCLUDE_ASM("ai/rider", cRider_rotateOrientation);
 #ifdef SKIP_ASM
-/**
- * Rotates the rider's orientation by an angle about an axis and rebuilds its matrix.
- *
- * Pre-multiplies mRotation by the axis-angle quaternion, then calls cRider_updateOrientationImplicit().
- *
- * @param axis  rotation axis (a unit vector)
- * @param angle  rotation angle in radians
- */
 void cRider::rotateOrientation(const t4Vector& axis, float angle)
 {
-    mRotation = QuatMul(AxisAngle(axis, angle), mRotation);
+    getOrientation().Q = AxisAngle(axis, angle) * getOrientation().Q;
     updateOrientationImplicit();
 }
 #endif
@@ -1443,14 +940,8 @@ void cRider::rotateOrientation(const t4Vector& axis, float angle)
 //100%
 INCLUDE_ASM("ai/rider", cRider_updateOrientationImplicit);
 #ifdef SKIP_ASM
-/**
- * Normalises the rider's orientation quaternion and rebuilds its matrix from it.
- *
- * VU0 macro-mode code: scales mRotation to unit length in place, writes the rotation it describes into rows 0-2
- * of mMatrix (w components cleared) and copies mPosition into row 3.
- */
-// PORT: PS2-only VU0 macro-mode asm. Normalises the orientation quaternion mRotation
-// (0x120), then builds mMatrix (0x1A0) from it (rows 0-2) and mPosition (0x110, row 3).
+// Brings the rotation back to unit length and makes the matrix from it and the position.
+// PORT: PS2-only VU0 asm; Vec4NormalizeInPlace and QuatPosToMat4Volatile in one block.
 void cRider::updateOrientationImplicit()
 {
 #if EE_INLINE_ASM
@@ -1505,8 +996,8 @@ void cRider::updateOrientationImplicit()
         : "r"(static_cast<cRiderState*>(this)), "r"(&mMatrix)
         : "memory");
 #else
-    mRotation = Vec4Normalize(mRotation);
-    QuatPosToMat4Volatile(&mMatrix, mRotation, mPosition);
+    Vec4NormalizeInPlace(getOrientation().Q);
+    QuatPosToMat4Volatile(&mMatrix, getOrientation().Q, mPosition);
 #endif /* EE_INLINE_ASM */
 }
 #endif
@@ -1514,89 +1005,56 @@ void cRider::updateOrientationImplicit()
 //100%
 INCLUDE_ASM("ai/rider", cRider_updateBoundBox);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-
-// 16-byte vectors with inline constructors (non-POD siblings of t4Vector). The classes differ only in the order
-// their 4-float constructor stores the components; that order decides the float-register allocation of every
-// caller (merging them changes code), so they are kept apart.
-// sVec4 stores x, y, z, w.
-struct sVec4 : t4Vector {
-    sVec4() {}
-    sVec4(float ax, float ay, float az, float aw)
-    {
-        x = ax;
-        y = ay;
-        z = az;
-        w = aw;
-    }
-} __attribute__((aligned(16)));
-
-static inline void SetMin_E150(float& m, float v)
+static inline void setMin(float& m, float v)
 {
     if (v < m)
         m = v;
 }
 
-static inline void SetMax_E150(float& m, float v)
+static inline void setMax(float& m, float v)
 {
     if (v > m)
         m = v;
 }
 
-// Grows the box to contain c.
-static inline void Grow_E150(tBoundBox& b, const t4Vector& c)
+static inline void growBoundBox(tBoundBox& box, const t4Vector& point)
 {
-    SetMin_E150(b.MinPoint.x, c.x);
-    SetMin_E150(b.MinPoint.y, c.y);
-    SetMin_E150(b.MinPoint.z, c.z);
-    SetMax_E150(b.MaxPoint.x, c.x);
-    SetMax_E150(b.MaxPoint.y, c.y);
-    SetMax_E150(b.MaxPoint.z, c.z);
+    setMin(box.MinPoint.x, point.x);
+    setMin(box.MinPoint.y, point.y);
+    setMin(box.MinPoint.z, point.z);
+    setMax(box.MaxPoint.x, point.x);
+    setMax(box.MaxPoint.y, point.y);
+    setMax(box.MaxPoint.z, point.z);
 }
 
-extern "C" void cRider_updateBoundBox_impl(cRider* self, t4Vector* pin) __asm__("cRider_updateBoundBox");
-/**
- * Recomputes the rider's bounding box and bounding sphere around a position.
- *
- * The box (mBoundsMin, mBoundsMax) is grown over the eight corners at +-150 along the front axis, +-100 along
- * the side axis and +250 or -50 along the up axis; mBoundSphere is the position with radius 250.
- *
- * @param pin  centre to use, or 0 for mPosition (On Tour: pRiderPos)
- */
-extern "C" void cRider_updateBoundBox_impl(cRider* self, t4Vector* pin)
+// Boxes the rider in, 1.5 m to the front and back, 1 m to the sides, 2.5 m up and 0.5 m down, around @p pRiderPos or
+// where it is.
+void cRider::updateBoundBox(t4Vector* pRiderPos)
 {
-    t4Vector up = self->mMatrix.row[2];
-    t4Vector side = self->mMatrix.row[0];
-    t4Vector front = self->mMatrix.row[1];
-    t4Vector* basePos = pin ? pin : (t4Vector*)&self->mPosition;
-    self->mBoundsMin = self->mBoundsMax = *basePos;
-    Grow_E150(*(tBoundBox*)&self->mBoundsMin, *basePos + front * 150.0f + side * 100.0f + up * 250.0f);
-    Grow_E150(*(tBoundBox*)&self->mBoundsMin, *basePos + front * 150.0f + side * 100.0f - up * 50.0f);
-    Grow_E150(*(tBoundBox*)&self->mBoundsMin, *basePos + front * 150.0f - side * 100.0f + up * 250.0f);
-    Grow_E150(*(tBoundBox*)&self->mBoundsMin, *basePos + front * 150.0f - side * 100.0f - up * 50.0f);
-    Grow_E150(*(tBoundBox*)&self->mBoundsMin, *basePos - front * 150.0f + side * 100.0f + up * 250.0f);
-    Grow_E150(*(tBoundBox*)&self->mBoundsMin, *basePos - front * 150.0f + side * 100.0f - up * 50.0f);
-    Grow_E150(*(tBoundBox*)&self->mBoundsMin, *basePos - front * 150.0f - side * 100.0f + up * 250.0f);
-    Grow_E150(*(tBoundBox*)&self->mBoundsMin, *basePos - front * 150.0f - side * 100.0f - up * 50.0f);
-    self->mBoundSphere = *basePos;
-    self->mBoundSphere.w = 250.0f;
+    t4Vector up = getUp();
+    t4Vector side = getSide();
+    t4Vector front = getFront();
+    t4Vector* pos = pRiderPos ? pRiderPos : &mPosition;
+    mBoundsMin = mBoundsMax = *pos;
+    growBoundBox(getBoundBox(), *pos + front * 150.0f + side * 100.0f + up * 250.0f);
+    growBoundBox(getBoundBox(), *pos + front * 150.0f + side * 100.0f - up * 50.0f);
+    growBoundBox(getBoundBox(), *pos + front * 150.0f - side * 100.0f + up * 250.0f);
+    growBoundBox(getBoundBox(), *pos + front * 150.0f - side * 100.0f - up * 50.0f);
+    growBoundBox(getBoundBox(), *pos - front * 150.0f + side * 100.0f + up * 250.0f);
+    growBoundBox(getBoundBox(), *pos - front * 150.0f + side * 100.0f - up * 50.0f);
+    growBoundBox(getBoundBox(), *pos - front * 150.0f - side * 100.0f + up * 250.0f);
+    growBoundBox(getBoundBox(), *pos - front * 150.0f - side * 100.0f - up * 50.0f);
+    mBoundSphere = *pos;
+    mBoundSphere.w = 250.0f;
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/rider", cRider_updateAnimation);
 #ifdef SKIP_ASM
-/**
- * Advances the rider's animation by one step.
- *
- * Calls cRiderAnimBase_updateAnimation(mRiderAnim, mUpdateMinAnimOnly, @p value), which steps every node of the
- * animation's six sequencers, then cRiderAnimBase_expireAnimation(mRiderAnim).
- *
- * @param value  animation time step (On Tour: timescale; callers pass 1.0 or mTimeScale)
- */
-void cRider::updateAnimation(float value)
+void cRider::updateAnimation(float timescale)
 {
-    mRiderAnim->updateAnimation(value, mUpdateMinAnimOnly);
+    mRiderAnim->updateAnimation(timescale, mUpdateMinAnimOnly);
     mRiderAnim->expireAnimation();
 }
 #endif
@@ -1604,430 +1062,60 @@ void cRider::updateAnimation(float value)
 //100%
 INCLUDE_ASM("ai/rider", cRider_updateSkeleton);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-
-// 16-byte vectors with inline constructors (non-POD siblings of t4Vector). The classes differ only in the order
-// their 4-float constructor stores the components; that order decides the float-register allocation of every
-// caller (merging them changes code), so they are kept apart.
-// sVec4 stores x, y, z, w.
-// sVec4W stores w first, then x, y, z.
-struct sVec4W : t4Vector {
-    sVec4W() {}
-    sVec4W(float ax, float ay, float az, float aw)
-    {
-        w = aw;
-        x = ax;
-        y = ay;
-        z = az;
-    }
-} __attribute__((aligned(16)));
-extern "C" void cRider_doLegIK(void* self, void* obj, void* xf, float t);
-
-// A bone transform with sVec4W members: the same layout as sAnimModelBone (pos 0x00, rot 0x10), so the bones are
-// viewed through it.
-struct sXf_EB98 {
-    sVec4W pos;
-    sVec4W rot;
-};
-
-
-// PORT: PS2-only VU0 inline asm (vector * scalar).
-static inline sVec4W Scale_EB98(const t4Vector& v, float s)
-{
-#if EE_INLINE_ASM
-    sVec4W r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "o"(v), "f"(s)
-        : "memory");
-    return r;
-#else
-    sVec4W r;
-    r.x = v.x * s;
-    r.y = v.y * s;
-    r.z = v.z * s;
-    r.w = v.w * s;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (vector add).
-static inline sVec4W Add_EB98(const sVec4W& a, const sVec4W& b)
-{
-#if EE_INLINE_ASM
-    sVec4W r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    sVec4W r;
-    r.x = a.x + b.x;
-    r.y = a.y + b.y;
-    r.z = a.z + b.z;
-    r.w = a.w + b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// vector += vector through VU0. Declared to return the vector by value (as if for chaining) but there is no return
-// statement: g++ 2.95 accepts it, every caller ignores the result, and the ignored by-value result is the unwritten
-// 16-byte call temp the retail frame (and the July 2003 prototype's) has at 0x70.
-static inline sVec4W operator+=(sVec4W& a, const sVec4W& b)
-{
-#if EE_INLINE_ASM
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(a)
-        : "m"(a), "m"(b)
-        : "memory");
-#ifdef HOST
-    return a; // retail returns no value here ($v0 holds the caller's return slot, never read)
-#endif /* HOST */
-#else
-    a.x += b.x;
-    a.y += b.y;
-    a.z += b.z;
-    a.w += b.w;
-    return a; // retail returns no value here ($v0 holds the caller's return slot, never read)
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline sVec4W Sub_EB98(const sVec4W& a, const t4Vector& b)
-{
-#if EE_INLINE_ASM
-    sVec4W r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "o"(b)
-        : "memory");
-    return r;
-#else
-    sVec4W r;
-    r.x = a.x - b.x;
-    r.y = a.y - b.y;
-    r.z = a.z - b.z;
-    r.w = a.w - b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (cross product, w = 0).
-static inline sVec4W Cross_EB98(const sVec4W& a, const sVec4W& b)
-{
-#if EE_INLINE_ASM
-    sVec4W r;
-    __asm__(
-        "lqc2      $vf4, %1\n"
-        "lqc2      $vf5, %2\n"
-        "vopmula.xyz ACC, $vf4, $vf5\n"
-        "vopmsub.xyz $vf6, $vf5, $vf4\n"
-        "vsub.w    $vf6, $vf6, $vf6\n"
-        "sqc2      $vf6, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    sVec4W r;
-    r.x = a.y * b.z - b.y * a.z;
-    r.y = a.z * b.x - b.z * a.x;
-    r.z = a.x * b.y - b.x * a.y;
-    r.w = 0.0f;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (v /= s, then the 4-component dot product of a and b).
-static inline float DivDot_EB98(sVec4W& v, float s, const sVec4W& a, const sVec4W& b)
-{
-#if EE_INLINE_ASM
-    float r;
-    int t, u;
-    __asm__(
-        "mfc1      %3, %6\n"
-        "qmtc2.ni  %3, $vf3\n"
-        "vdiv      Q, $vf0w, $vf3x\n"
-        "lqc2      $vf4, %4\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf5, $vf4, Q\n"
-        "sqc2      $vf5, %0\n"
-        "lqc2      $vf3, %7\n"
-        "lqc2      $vf5, %8\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %2, $vf4\n"
-        "mtc1      %2, %1\n"
-        : "=m"(v), "=f"(r), "=&r"(t), "=&r"(u)
-        : "m"(v), "m"(v), "f"(s), "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    float inv = 1.0f / s;
-    v.x *= inv;
-    v.y *= inv;
-    v.z *= inv;
-    v.w *= inv;
-    return a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 macro-mode asm (quaternion product a * b).
-static inline sVec4W QuatMul_EB98(const sVec4W& a, const sVec4W& b)
-{
-#if EE_INLINE_ASM
-    sVec4W r;
-    __asm__(
-        "lqc2       $vf4, %1\n"
-        "lqc2       $vf5, %2\n"
-        "vmul.xyzw  $vf7, $vf4, $vf5\n"
-        "vopmula.xyz ACC, $vf4, $vf5\n"
-        "vopmsub.xyz $vf6, $vf5, $vf4\n"
-        "vmulaw.xyz ACC, $vf4, $vf5w\n"
-        "vmaddaw.xyz ACC, $vf5, $vf4w\n"
-        "vsubax.w   ACC, $vf7, $vf7x\n"
-        "vmsubay.w  ACC, $vf0, $vf7y\n"
-        "vmsubz.w   $vf8, $vf0, $vf7z\n"
-        "vmaddw.xyz $vf8, $vf6, $vf0w\n"
-        "sqc2       $vf8, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    sVec4W r;
-    r.x = a.x * b.w + b.x * a.w + (a.y * b.z - b.y * a.z);
-    r.y = a.y * b.w + b.y * a.w + (a.z * b.x - b.z * a.x);
-    r.z = a.z * b.w + b.z * a.w + (a.x * b.y - b.x * a.y);
-    r.w = a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (v rotated by quaternion q).
-static inline sVec4W Rot_EB98(const sVec4W& q, const sVec4W& v)
-{
-#if EE_INLINE_ASM
-    sVec4W r;
-    __asm__(
-        "lqc2      $vf4, %1\n"
-        "lqc2      $vf5, %2\n"
-        "vsub.w    $vf8, $vf8, $vf8\n"
-        "vopmula.xyz ACC, $vf4, $vf5\n"
-        "vopmsub.xyz $vf6, $vf5, $vf4\n"
-        "vopmula.xyz ACC, $vf4, $vf6\n"
-        "vopmsub.xyz $vf7, $vf6, $vf4\n"
-        "vmulaw.xyz ACC, $vf5, $vf0w\n"
-        "vmaddaw.xyz ACC, $vf6, $vf4w\n"
-        "vmaddaw.xyz ACC, $vf6, $vf4w\n"
-        "vmaddaw.xyz ACC, $vf7, $vf0w\n"
-        "vmaddw.xyz $vf8, $vf7, $vf0w\n"
-        "sqc2      $vf8, %0\n"
-        : "=m"(r)
-        : "m"(q), "m"(v)
-        : "memory");
-    return r;
-#else
-    sVec4W r;
-    float diff = q.y * v.z - v.y * q.z;
-    float prod = diff * q.w;
-    float diff1 = q.x * v.y - v.x * q.y;
-    float diff2 = q.z * v.x - v.z * q.x;
-    float diff3 = q.y * diff1 - diff2 * q.z;
-    float prod1 = diff2 * q.w;
-    float diff4 = q.z * diff - diff1 * q.x;
-    float prod2 = diff1 * q.w;
-    float diff5 = q.x * diff2 - diff * q.y;
-    r.x = v.x + prod + prod + diff3 + diff3;
-    r.y = v.y + prod1 + prod1 + diff4 + diff4;
-    r.z = v.z + prod2 + prod2 + diff5 + diff5;
-    r.w = 0.0f;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 macro-mode asm (quaternion + position to a 4x4 matrix).
-static inline void QuatToMat_EB98(void* dst, const sVec4W* q, const sVec4W* p)
-{
-#if EE_INLINE_ASM
-    __asm__ __volatile__(
-        "lqc2       $vf4, 0(%1)\n"
-        "lqc2       $vf3, 0(%2)\n"
-        "vaddw.xyz  $vf1, $vf0, $vf0w\n"
-        "vadd.xyz   $vf5, $vf4, $vf4\n"
-        "vsub.w     $vf10, $vf10, $vf10\n"
-        "vsub.w     $vf11, $vf11, $vf11\n"
-        "vsub.w     $vf12, $vf12, $vf12\n"
-        "vmul.xyz   $vf6, $vf5, $vf4\n"
-        "vmulw.xyz  $vf7, $vf5, $vf4w\n"
-        "vopmula.xyz ACC, $vf5, $vf4\n"
-        "vmadd.xyz  $vf8, $vf0, $vf0\n"
-        "vsubay.x   ACC, $vf1, $vf6y\n"
-        "vmsubz.x   $vf10, $vf1, $vf6z\n"
-        "vsubaz.y   ACC, $vf1, $vf6z\n"
-        "vmsubx.y   $vf11, $vf1, $vf6x\n"
-        "vsubax.z   ACC, $vf1, $vf6x\n"
-        "vmsuby.z   $vf12, $vf1, $vf6y\n"
-        "vaddaz.y   ACC, $vf0, $vf8z\n"
-        "vmaddz.y   $vf10, $vf1, $vf7z\n"
-        "vaddax.z   ACC, $vf0, $vf8x\n"
-        "vmaddx.z   $vf11, $vf1, $vf7x\n"
-        "vaddax.y   ACC, $vf0, $vf8x\n"
-        "vmsubx.y   $vf12, $vf1, $vf7x\n"
-        "vadday.z   ACC, $vf0, $vf8y\n"
-        "vmsuby.z   $vf10, $vf1, $vf7y\n"
-        "vaddaz.x   ACC, $vf0, $vf8z\n"
-        "vmsubz.x   $vf11, $vf1, $vf7z\n"
-        "vadday.x   ACC, $vf0, $vf8y\n"
-        "vmaddy.x   $vf12, $vf1, $vf7y\n"
-        "sqc2       $vf3, 0x30(%0)\n"
-        "sqc2       $vf10, 0x0(%0)\n"
-        "sqc2       $vf11, 0x10(%0)\n"
-        "sqc2       $vf12, 0x20(%0)\n"
-        :
-        : "r"(dst), "r"(q), "r"(p)
-        : "memory");
-#else
-    QuatPosToMat4Volatile(dst, *q, *p);
-#endif /* EE_INLINE_ASM */
-}
-
-static inline sVec4W AxisAngle_EB98(const sVec4W& axis, float angle)
-{
-    float s, c;
-    fSinCos(angle * 0.5f, s, c);
-    return sVec4W(s * axis.x, s * axis.y, s * axis.z, c);
-}
-
-static inline float Min_EB98(float a, float b)
-{
-    return MinOf(a, b);
-}
-
-// Child transform = parent transform a composed with local transform b.
-static inline sXf_EB98 Combine_EB98(const sXf_EB98& a, const sXf_EB98& b)
-{
-    sXf_EB98 r;
-    r.rot = QuatMul_EB98(a.rot, b.rot);
-    r.pos = Add_EB98(Rot_EB98(a.rot, Sub_EB98(b.pos, t4vect_Origin)), a.pos);
-    return r;
-}
-
-/**
- * Poses the rider's skeleton from its position and rotation plus spin, flip, lean, board tilt and leg adjustments.
- *
- * The root pose is mPosition/mRotation; in control state 5 (cRider_getControlState) the spin control (handler +0x230) adds the
- * flip/spin rotation (cSpinControl_applyFlipSpinAngle), then cRider_doLeanPoseAdjust leans it. Unless wiping out (state 13) channel 18
- * raises the body along its up axis. With mUseRootPoseOverride the board bones are reset and the board root takes the
- * override pose. cAnimModel_transform poses the bones from the body and board roots.
- *
- * Channel 17 then tilts the board-root bone toward the axis at +0x390 (and lifts it along mGroundNormal by unk_31C),
- * re-deriving the board child bone; unless wiping out, LegIK drives cRider_doLegIK (per-leg adjustment) for the two
- * leg records at +0x8E0/+0x910. Finally the rider matrix (+0x160) is rebuilt from the pose and cRider_updateCollideInfo runs.
- *
- * The C definition is cRider_updateSkeleton with an asm label.
- */
+// Poses the rider and its board: the animation's bones, then what the sliders and the ground do to them.
 void cRider::updateSkeleton()
 {
-    sXf_EB98 xf;
-    xf.pos = *(sVec4W*)&mPosition;
-    xf.rot = *(sVec4W*)&mRotation;
-    if (getControlState() == CS_Spin) {
-        cSpinControl& spin = *mRiderHandler;
-        spin.applyFlipSpinAngle(*(tPose*)&xf);
-    }
-    cRider_doLeanPoseAdjust(this, (sXf_LP*)(&xf));
-    sXf_EB98 ab[2];
-    ab[1] = xf;
-    ab[0] = xf;
-    if (getControlState() != CS_Void && mSlewed[18].cur != 0.0f)
-    {
-        sVec4W liftOffset = Scale_EB98(t4vect_ZAxis, mSlewed[18].cur);
-        ab[0].pos += Rot_EB98(ab[0].rot, liftOffset);
-    }
-    if (mUseRootPoseOverride != 0)
-    {
+    tPose root = getOrientation();
+    if (getControlState() == CS_Spin)
+        mRiderHandler->applyFlipSpinAngle(root);
+    doLeanPoseAdjust(root);
+
+    tPose roots[2]; // the body's and the board's
+    roots[1] = root;
+    roots[0] = root;
+    if (getControlState() != CS_Void && KneeOffset.cur != 0.0f)
+        roots[0].translate(t4vect_ZAxis * KneeOffset.cur);
+    if (mUseRootPoseOverride) {
         mAnimModel->localPos[mBoneBoardRoot] = t4vect_Origin;
         mAnimModel->localRot[mBoneBoardRoot] = tquat_Identity;
         mAnimModel->localPos[mBoneBoardChild] = t4vect_Origin;
         mAnimModel->localRot[mBoneBoardChild] = tquat_Identity;
-        ab[1].pos = *(sVec4W*)&mRootPoseOverridePos;
-        ab[1].rot = *(sVec4W*)&mRootPoseOverrideRot;
+        roots[1] = getBoardOrientation();
     }
-    mAnimModel->transform((sAnimModelBone*)ab);
-    if (mSlewed[17].cur != 0.0f)
-    {
-        sXf_EB98* boardRoot = (sXf_EB98*)&mAnimModel->bones[mBoneBoardRoot];
-        float qx = boardRoot->rot.x, qy = boardRoot->rot.y, qz = boardRoot->rot.z, qw = boardRoot->rot.w;
-        sVec4W ax;
-        ax.w = 0.0f;
-        ax.x = 1.0f - 2.0f * (qy * qy + qz * qz);
-        ax.y = 2.0f * (qx * qy + qw * qz);
-        ax.z = 2.0f * (qx * qz - qw * qy);
-        sVec4W tiltAxis = Cross_EB98(*(sVec4W*)&DampGroundNormal, ax);
-        float len = Vec4Length(tiltAxis);
-        if (len > 1.0e-8f)
-        {
-            float tiltDot = DivDot_EB98(tiltAxis, len, *(sVec4W*)&DampGroundNormal, ax);
-            float sinTilt = Min_EB98(len, 1.0f);
-            sVec4W tiltRot;
-            if (tiltDot < 0.0f)
-                tiltRot = AxisAngle_EB98(tiltAxis, (func_0031C128(sinTilt) - 1.5707964f) * mSlewed[17].cur);
+    mAnimModel->transform(roots);
+
+    // Lay the board flat on the snow, or have it chatter on it.
+    if (BoardAlign.cur != 0.0f) {
+        tPose* boardRoot = &mAnimModel->getSkelPose()[mBoneBoardRoot];
+        t4Vector boardUp = boardRoot->Q.getXAxis();
+        t4Vector axis = Vec3Cross(DampGroundNormal, boardUp);
+        float sinangle = Vec4Length(axis);
+        if (sinangle > 1.0e-8f) {
+            axis /= sinangle;
+            float cosangle = Vec4Dot(DampGroundNormal, boardUp);
+            sinangle = MinOf(sinangle, 1.0f);
+            tQuaternion rot;
+            if (cosangle < 0.0f)
+                rot.setAxisAngle(axis, (ASinF(sinangle) - 1.5707964f) * BoardAlign.cur);
             else
-                tiltRot = AxisAngle_EB98(tiltAxis, (1.5707964f - func_0031C128(sinTilt)) * mSlewed[17].cur);
-            boardRoot->rot = QuatMul_EB98(tiltRot, boardRoot->rot);
+                rot.setAxisAngle(axis, (1.5707964f - ASinF(sinangle)) * BoardAlign.cur);
+            boardRoot->Q = rot * boardRoot->Q;
         }
         if (0.0f < ChatterMag)
-            Vec4AddInPlaceSplit(boardRoot->pos, Scale_EB98(Scale_EB98(*(sVec4W*)&mGroundNormal, ChatterMag),
-                                                           mSlewed[17].cur));
-        {
-            cAnimModel* am = mAnimModel;
-            sXf_EB98 local;
-            local.pos = sVec4W(am->localPos[mBoneBoardChild].x * am->ScaleVect.x,
-                    am->localPos[mBoneBoardChild].y * am->ScaleVect.y,
-                    am->localPos[mBoneBoardChild].z * am->ScaleVect.z,
-                    am->localPos[mBoneBoardChild].w * am->ScaleVect.w);
-            sVec4W* lr = (sVec4W*)&am->localRot[mBoneBoardChild];
-            local.rot = *lr;
-            sXf_EB98* bn = (sXf_EB98*)&am->bones[mBoneBoardChild];
-            *bn = Combine_EB98(*boardRoot, local);
-        }
+            boardRoot->P += mGroundNormal * ChatterMag * BoardAlign.cur;
+        tPose boardChild;
+        boardChild.P = mAnimModel->getBoneOffset(mBoneBoardChild);
+        boardChild.Q = mAnimModel->getBoneQuaternion(mBoneBoardChild);
+        mAnimModel->getSkelPose(mBoneBoardChild) = *boardRoot * boardChild;
     }
-    if (getControlState() != CS_Void && LegIK != 0.0f)
-    {
-        sXf_EB98* bb = (sXf_EB98*)&mAnimModel->bones[mBoneBoardChild];
-        {
-            sXf_EB98 xx = Combine_EB98(*bb, *(sXf_EB98*)&RightLeg.BoardRelativePose);
-            cRider_doLegIK(this, &RightLeg, &xx, LegIK);
-        }
-        {
-            sXf_EB98 xx = Combine_EB98(*bb, *(sXf_EB98*)&LeftLeg.BoardRelativePose);
-            cRider_doLegIK(this, &LeftLeg, &xx, LegIK);
-        }
+
+    // Put the feet back on the board.
+    if (getControlState() != CS_Void && LegIK != 0.0f) {
+        const tPose& board = mAnimModel->getSkelPose()[mBoneBoardChild];
+        doLegIK(RightLeg, board * RightLeg.BoardRelativePose, LegIK);
+        doLegIK(LeftLeg, board * LeftLeg.BoardRelativePose, LegIK);
     }
-    QuatToMat_EB98(&RiderRoot, &xf.rot, &xf.pos);
+    root.matrix(RiderRoot);
     updateCollideInfo();
 }
 #endif
@@ -2035,310 +1123,53 @@ void cRider::updateSkeleton()
 //100%
 INCLUDE_ASM("ai/rider", cRider_doLegIK);
 #ifdef SKIP_ASM
-// Two-bone IK: moves bone chain[2] (end effector) toward target (blended by blend), then bends the
-// chain[1] joint and swings the chain[0] root so the end reaches it. Uses the unit's sVec4W / sXf_EB98
-// helpers (cRider_updateSkeleton, this function's caller).
-extern "C" sVec4W tquat_slerp(const sVec4W& a, const sVec4W& b, float t);
+extern "C" tQuaternion tquat_slerp(const tQuaternion& from, const tQuaternion& to, float t);
 
-// PORT: PS2-only VU0 inline asm (normalize via rsqrt).
-static inline sVec4W Normalize_F3D8(const sVec4W& v)
+// Bends a leg so that its foot comes to where @p targetFootPose has it, or @p frac of the way there.
+void cRider::doLegIK(tLegInfo& leg, const tPose& targetFootPose, float frac)
 {
-#if EE_INLINE_ASM
-    sVec4W r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vrsqrt    Q, $vf0w, $vf4x\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf5, $vf3, Q\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(v)
-        : "memory");
-    return r;
-#else
-    sVec4W r;
-    float inv = 1.0f / __builtin_sqrtf(v.x * v.x + v.y * v.y + v.z * v.z + v.w * v.w);
-    r.x = v.x * inv;
-    r.y = v.y * inv;
-    r.z = v.z * inv;
-    r.w = v.w * inv;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-static inline float Clamp_F3D8(float v, float lo, float hi)
-{
-    return lo <= v ? MinOf(v, hi) : lo;
-}
-
-// Point v of transform x's local space, in x's parent space.
-static inline sVec4W XformPoint_F3D8(const sXf_EB98& x, const t4Vector& v)
-{
-    return Add_EB98(Rot_EB98(x.rot, Sub_EB98(*(const sVec4W*)&v, t4vect_Origin)), x.pos);
-}
-
-extern "C" void cRider_doLegIK_impl(cRider* self, int* chain, sXf_EB98* target, float blend) __asm__("cRider_doLegIK");
-/**
- * Bends one of the rider's legs so its foot reaches a target transform (two-bone IK).
- *
- * @p chain holds the leg's three bone indices (On Tour tLegInfo): [0] the root (hip), [1] the middle joint (knee), [2]
- * the end (foot). The end bone is set to @p target when @p blend is 1.0f, otherwise moved toward it: position lerp,
- * rotation through tquat_slerp (a quaternion slerp). The two segment lengths are the x of the middle and end bones'
- * local offsets scaled by the model's ScaleVect (its length scale).
- *
- * The knee angle follows from the law of cosines (func_0031C128 is an arcsine; its argument is clamped to [-1, 1]); the
- * middle bone's local transform is the upper length along x with a rotation about Z. The root is then turned about the
- * cross product of the bent leg's direction and the root-to-target direction, by the arcsine of that cross product's
- * length (skipped below 1e-5), and the middle bone is rebuilt from the turned root. cRider_updateSkeleton calls it for
- * the legs at +0x8E0 and +0x910 with blend LegIK.
- *
- * @param chain  the leg's bone indices: root, middle joint, end
- * @param target  the transform (position, rotation) the end bone should take
- * @param blend  how far to move the end bone to @p target; 1.0f snaps it
- */
-extern "C" void cRider_doLegIK_impl(cRider* self, int* chain, sXf_EB98* target, float blend)
-{
-    sXf_EB98* end = (sXf_EB98*)&self->mAnimModel->bones[chain[2]];
-    if (blend == 1.0f) {
-        *end = *target;
+    tPose* foot = &mAnimModel->getSkelPose()[leg.FootSkelIndex];
+    if (frac == 1.0f) {
+        *foot = targetFootPose;
     } else {
-        end->pos = Add_EB98(end->pos, Scale_EB98(Sub_EB98(target->pos, end->pos), blend));
-        end->rot = tquat_slerp(end->rot, target->rot, blend);
+        foot->P = foot->P + (targetFootPose.P - foot->P) * frac;
+        foot->Q = tquat_slerp(foot->Q, targetFootPose.Q, frac);
     }
-    cAnimModel* am = self->mAnimModel;
-    sAnimModelBone* bones = am->bones;
-    float upperLen = sVec4W(am->localPos[chain[1]].x * am->ScaleVect.x, am->localPos[chain[1]].y * am->ScaleVect.y,
-                     am->localPos[chain[1]].z * am->ScaleVect.z, am->localPos[chain[1]].w * am->ScaleVect.w).x;
-    sXf_EB98* mid = (sXf_EB98*)&bones[chain[1]];
-    float lowerLen = sVec4W(am->localPos[chain[2]].x * am->ScaleVect.x, am->localPos[chain[2]].y * am->ScaleVect.y,
-                     am->localPos[chain[2]].z * am->ScaleVect.z, am->localPos[chain[2]].w * am->ScaleVect.w).x;
-    sXf_EB98* root = (sXf_EB98*)&bones[chain[0]];
-    sVec4W rootToEnd = Sub_EB98(end->pos, root->pos);
-    float ang = func_0031C128(Clamp_F3D8((Vec4Dot(rootToEnd, rootToEnd) - upperLen * upperLen - lowerLen * lowerLen)
-                                         * 0.5f / (upperLen * lowerLen), -1.0f, 1.0f));
-    sXf_EB98 local;
-    // x-first t4Vector here (the store order shows it); local.pos itself is an sVec4W.
-    (t4Vector&)local.pos = t4Vector(upperLen, 0.0f, 0.0f, 1.0f);
-    local.rot = AxisAngle_EB98(*(sVec4W*)&t4vect_ZAxis, ang - 1.5707964f);
-    sXf_EB98 kneeXf = Combine_EB98(*root, local);
-    sVec4W dir = Sub_EB98(XformPoint_F3D8(kneeXf, t4Vector(lowerLen, 0.0f, 0.0f, 1.0f)), root->pos);
-    sVec4W axis = Cross_EB98(Normalize_F3D8(dir), Normalize_F3D8(rootToEnd));
-    float len = Vec4Length(axis);
-    if (len > 0.00001f) {
-        axis /= len;
-        sVec4W alignRot;
-        alignRot = AxisAngle_EB98(axis, func_0031C128(len));
-        root->rot = QuatMul_EB98(alignRot, root->rot);
+    tPose* calf = &mAnimModel->getSkelPose()[leg.CalfSkelIndex];
+    tPose* thigh = &mAnimModel->getSkelPose()[leg.ThighSkelIndex];
+    float thighLen = mAnimModel->getBoneOffset(leg.CalfSkelIndex).x;
+    float calfLen = mAnimModel->getBoneOffset(leg.FootSkelIndex).x;
+
+    // The knee's angle, by the law of cosines.
+    t4Vector toFoot = foot->P - thigh->P;
+    float kneeAngle = ASinF(bracket(-1.0f, (Vec4Dot(toFoot, toFoot) - thighLen * thighLen - calfLen * calfLen) * 0.5f
+                                               / (thighLen * calfLen), 1.0f));
+    tPose calfRel;
+    calfRel.P = t4Vector(thighLen, 0.0f, 0.0f, 1.0f);
+    calfRel.Q.setAxisAngle(t4vect_ZAxis, kneeAngle - 1.5707964f);
+
+    // Swing the thigh so that the foot points the right way.
+    tPose bentCalf = *thigh * calfRel;
+    t4Vector dir = bentCalf.xform(t4Vector(calfLen, 0.0f, 0.0f, 1.0f)) - thigh->P;
+    t4Vector axis = Vec3Cross(Vec4Normalize(dir), Vec4Normalize(toFoot));
+    float sinangle = Vec4Length(axis);
+    if (sinangle > 0.00001f) {
+        axis /= sinangle;
+        tQuaternion rot;
+        rot.setAxisAngle(axis, ASinF(sinangle));
+        thigh->Q = rot * thigh->Q;
     }
-    *mid = Combine_EB98(*root, local);
+    *calf = *thigh * calfRel;
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/rider", cRider_doLeanPoseAdjust);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-
-// sVec4XW stores x, w, y, z.
-struct sVec4XW : t4Vector {
-    sVec4XW() {}
-    sVec4XW(float ax, float ay, float az, float aw) { x = ax; w = aw; y = ay; z = az; }
-} __attribute__((aligned(16)));
-
-struct sXf_LP {
-    sVec4XW pos;
-    sVec4XW rot;
-};
-
-
-// PORT: PS2-only VU0 macro-mode asm (quaternion product a * b).
-static inline sVec4XW QuatMul_LP(const sVec4XW& a, const sVec4XW& b)
+// @p v less twice the size of @p zone, but never past 0.
+static inline float takeDeadZone(float v, float zone)
 {
-#if EE_INLINE_ASM
-    sVec4XW r;
-    __asm__(
-        "lqc2       $vf4, %1\n"
-        "lqc2       $vf5, %2\n"
-        "vmul.xyzw  $vf7, $vf4, $vf5\n"
-        "vopmula.xyz ACC, $vf4, $vf5\n"
-        "vopmsub.xyz $vf6, $vf5, $vf4\n"
-        "vmulaw.xyz ACC, $vf4, $vf5w\n"
-        "vmaddaw.xyz ACC, $vf5, $vf4w\n"
-        "vsubax.w   ACC, $vf7, $vf7x\n"
-        "vmsubay.w  ACC, $vf0, $vf7y\n"
-        "vmsubz.w   $vf8, $vf0, $vf7z\n"
-        "vmaddw.xyz $vf8, $vf6, $vf0w\n"
-        "sqc2       $vf8, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    sVec4XW r;
-    r.x = a.x * b.w + b.x * a.w + (a.y * b.z - b.y * a.z);
-    r.y = a.y * b.w + b.y * a.w + (a.z * b.x - b.z * a.x);
-    r.z = a.z * b.w + b.z * a.w + (a.x * b.y - b.x * a.y);
-    r.w = a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (a - b, constant b through a register).
-static inline sVec4XW SubO_LP(const sVec4XW& a, const t4Vector& b)
-{
-#if EE_INLINE_ASM
-    sVec4XW r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "o"(b)
-        : "memory");
-    return r;
-#else
-    sVec4XW r;
-    r.x = a.x - b.x;
-    r.y = a.y - b.y;
-    r.z = a.z - b.z;
-    r.w = a.w - b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (v rotated by quaternion q).
-static inline sVec4XW Rot_LP(const sVec4XW& q, const sVec4XW& v)
-{
-#if EE_INLINE_ASM
-    sVec4XW r;
-    __asm__(
-        "lqc2      $vf4, %1\n"
-        "lqc2      $vf5, %2\n"
-        "vsub.w    $vf8, $vf8, $vf8\n"
-        "vopmula.xyz ACC, $vf4, $vf5\n"
-        "vopmsub.xyz $vf6, $vf5, $vf4\n"
-        "vopmula.xyz ACC, $vf4, $vf6\n"
-        "vopmsub.xyz $vf7, $vf6, $vf4\n"
-        "vmulaw.xyz ACC, $vf5, $vf0w\n"
-        "vmaddaw.xyz ACC, $vf6, $vf4w\n"
-        "vmaddaw.xyz ACC, $vf6, $vf4w\n"
-        "vmaddaw.xyz ACC, $vf7, $vf0w\n"
-        "vmaddw.xyz $vf8, $vf7, $vf0w\n"
-        "sqc2      $vf8, %0\n"
-        : "=m"(r)
-        : "m"(q), "m"(v)
-        : "memory");
-    return r;
-#else
-    sVec4XW r;
-    float diff = q.y * v.z - v.y * q.z;
-    float prod = diff * q.w;
-    float diff1 = q.x * v.y - v.x * q.y;
-    float diff2 = q.z * v.x - v.z * q.x;
-    float diff3 = q.y * diff1 - diff2 * q.z;
-    float prod1 = diff2 * q.w;
-    float diff4 = q.z * diff - diff1 * q.x;
-    float prod2 = diff1 * q.w;
-    float diff5 = q.x * diff2 - diff * q.y;
-    r.x = v.x + prod + prod + diff3 + diff3;
-    r.y = v.y + prod1 + prod1 + diff4 + diff4;
-    r.z = v.z + prod2 + prod2 + diff5 + diff5;
-    r.w = 0.0f;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline sVec4XW Scale_LP(const sVec4XW& v, float s)
-{
-#if EE_INLINE_ASM
-    sVec4XW r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-#else
-    sVec4XW r;
-    r.x = v.x * s;
-    r.y = v.y * s;
-    r.z = v.z * s;
-    r.w = v.w * s;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (dst += b, label keeps the store out of a following jal delay slot).
-static inline void AddToL_LP(sVec4XW& dst, const sVec4XW& b)
-{
-#if EE_INLINE_ASM
-    __asm__(
-        ".set noreorder\n"
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        ".set reorder\n"
-        : "=m"(dst)
-        : "m"(dst), "m"(b)
-        : "memory");
-#else
-    dst.x += b.x;
-    dst.y += b.y;
-    dst.z += b.z;
-    dst.w += b.w;
-#endif /* EE_INLINE_ASM */
-}
-
-static inline void SetAA_LP(sVec4XW& q, const t4Vector& axis, float angle)
-{
-    float s, c;
-    fSinCos(angle * 0.5f, s, c);
-    q.x = s * axis.x;
-    q.w = c;
-    q.y = s * axis.y;
-    q.z = s * axis.z;
-}
-
-static inline sVec4XW AxisAngle_LP(const t4Vector& axis, float angle)
-{
-    sVec4XW q;
-    SetAA_LP(q, axis, angle);
-    return q;
-}
-
-static inline void QuatMulTo_LP(sVec4XW& a, sVec4XW b)
-{
-    a = QuatMul_LP(a, b);
-}
-
-// rot *= q (quaternion product). Declared to return the quaternion by value but has no return statement (the
-// classic forgotten return); the caller ignores the result, and that ignored by-value result is the unwritten
-// 16-byte temp the retail frame keeps during the first lean rotation. The other two sites use QuatMulTo_LP.
-static inline sVec4XW operator*=(sVec4XW& a, const sVec4XW& b)
-{
-    a = QuatMul_LP(a, b);
-#ifdef HOST
-    // clang compiles flowing off the end of a value-returning function to a trap (ud2); g++ 2.95 just returns
-    return a;
-#endif /* HOST */
-}
-
-static inline float deadzone_LP(float v, float k)
-{
-    float d = AbsF(v) - (AbsF(k) + AbsF(k));
+    float d = AbsF(v) - (AbsF(zone) + AbsF(zone));
     if (d < 0.0f)
         d = 0.0f;
     else if (v < 0.0f)
@@ -2346,60 +1177,29 @@ static inline float deadzone_LP(float v, float k)
     return d;
 }
 
-static inline void LeanAbout_LP(cRider* self, sXf_LP* xf, float a, float b, float ka, float kb)
+// Leans the rider over the board, less so while it brakes.
+void cRider::doLeanPoseAdjust(tPose& root)
 {
-    cAnimModel* trk = self->mAnimModel;
-    sVec4XW* n = (sVec4XW*)((self->mBoneBoardRoot << 4) + (int)trk->localPos);
-    sVec4XW d = SubO_LP(sVec4XW(n->x * trk->ScaleVect.x, n->y * trk->ScaleVect.y,
-                            n->z * trk->ScaleVect.z, n->w * trk->ScaleVect.w),
-                      t4vect_Origin);
-    {
-        sVec4XW v = Rot_LP(xf->rot, d);
-        AddToL_LP(xf->pos, v);
-        xf->rot *= AxisAngle_LP(t4vect_XAxis, a * ka);
+    float tilt = takeDeadZone(TiltBwd.cur, Brake.cur);
+    float lean = takeDeadZone(Lean.cur, Brake.cur);
+    if (lean != 0.0f || tilt != 0.0f) {
+        float maxTilt = deg2rad(30.0f);
+        float maxLean = deg2rad(45.0f);
+        t4Vector toBoard = mAnimModel->getBoneOffset(mBoneBoardRoot) - t4vect_Origin;
+        root.translate(toBoard);
+        root.rotate(t4vect_XAxis, tilt * maxTilt);
+        root.rotate(t4vect_YAxis, lean * maxLean);
+        root.translate(toBoard * -1.0f);
     }
-    QuatMulTo_LP(xf->rot, AxisAngle_LP(t4vect_YAxis, b * kb));
-    sVec4XW w = Scale_LP(d, -1.0f);
-    sVec4XW u = Rot_LP(xf->rot, w);
-    xf->pos += u;
-}
-
-/**
- * Tilts the rider's root pose for its lean inputs.
- *
- * Takes slewed channels 2 and 0, each less a dead zone of twice |channel 3|; when either is nonzero the pose
- * is rotated about the board root bone (mBoneBoardRoot) by channel 2 x 30 degrees about X and channel 0 x 45
- * degrees about Y. A nonzero channel 8 adds channel 8 x 45 degrees about X, and the position moves along
- * mGroundSide by channel 0 x 45 x the model's length scale (mAnimModel->ScaleVect.x).
- *
- * @param xf  the root pose to adjust, position and rotation quaternion (On Tour: tPose & root)
- */
-extern "C" void cRider_doLeanPoseAdjust(cRider* self, sXf_LP* xf)
-{
-    float leanAboutX = deadzone_LP(self->mSlewed[2].cur, self->mSlewed[3].cur);
-    float leanAboutY = deadzone_LP(self->mSlewed[0].cur, self->mSlewed[3].cur);
-    if (leanAboutY != 0.0f || leanAboutX != 0.0f)
-        LeanAbout_LP(self, xf, leanAboutX, leanAboutY, deg2rad(30.0f), deg2rad(45.0f));
-    float k = self->mSlewed[8].cur;
-    if (k != 0.0f) {
-        QuatMulTo_LP(xf->rot, AxisAngle_LP(t4vect_XAxis, k * deg2rad(45.0f)));
-    }
-    sVec4XW sideShift = Scale_LP(*(sVec4XW*)&self->mGroundSide,
-                                 self->mAnimModel->ScaleVect.x * (self->mSlewed[0].cur * 45.0f));
-    xf->pos += sideShift;
+    if (HandplantTilt.cur != 0.0f)
+        root.rotate(t4vect_XAxis, HandplantTilt.cur * deg2rad(45.0f));
+    root.P += mGroundSide * (mAnimModel->ScaleVect.x * (Lean.cur * 45.0f));
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/rider", cRider_setMotionState__FPv);
 #ifdef SKIP_ASM
-/**
- * Forwards a motion-state change to the rider's handler.
- *
- * Calls cRiderHandler__setMotionState() on mRiderHandler.
- *
- * @param motionState  the new motion state
- */
 void cRider::setMotionState(int motionState)
 {
     mRiderHandler->_setMotionState((eMotionState)motionState);
@@ -2409,14 +1209,7 @@ void cRider::setMotionState(int motionState)
 //100%
 INCLUDE_ASM("ai/rider", cRider_getMotionState__FPv);
 #ifdef SKIP_ASM
-/**
- * Returns the rider's motion state: its mRiderHandler's MotionState (+0xDE0).
- *
- * 0 ground, 1 air, 2 wipeout, 3 static, 4 railslide, 5 handplant (On Tour's eMotionState).
- *
- * @return the motion state
- */
-int cRider::getMotionState()
+eMotionState cRider::getMotionState()
 {
     return mRiderHandler->MotionState;
 }
@@ -2425,46 +1218,25 @@ int cRider::getMotionState()
 //100%
 INCLUDE_ASM("ai/rider", cRider_getMotionStateName);
 #ifdef SKIP_ASM
-/**
- * Returns the name of the rider's motion state: cRiderHandler__getMotionStateName on mRiderHandler.
- *
- * The C body has no return, but the callee's string pointer is left in v0.
- *
- */
-void cRider::getMotionStateName()
+const char* cRider::getMotionStateName() const
 {
-    mRiderHandler->_getMotionStateName();
+    return mRiderHandler->_getMotionStateName();
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/rider", cRider_setControlState__FPv);
 #ifdef SKIP_ASM
-/**
- * Switches the rider's control state (cruise, air, wipeout, ...) through its rider handler.
- *
- * A thin wrapper: cRiderHandler__setControlState(mRiderHandler, @p controlState).
- *
- * @param controlState  the new control state
- */
 void cRider::setControlState(int controlState)
 {
-    mRiderHandler->_setControlState(controlState);
+    mRiderHandler->_setControlState((eControlState)controlState);
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/rider", cRider_getControlState__FPv);
 #ifdef SKIP_ASM
-/**
- * Returns the rider's control state: its mRiderHandler's ControlState (+0xDE4).
- *
- * 0 cruise, 1 board press, 2 prewind, 3 bump, 4 natural air, 5 spin, 6 gate, 7 railslide, 8 wipeout, 9 reset, 10 finish
- * line, 11 handplant, 12 uber grind, 13 void (On Tour's eControlState).
- *
- * @return the control state
- */
-int cRider::getControlState()
+eControlState cRider::getControlState()
 {
     return mRiderHandler->ControlState;
 }
@@ -2473,46 +1245,26 @@ int cRider::getControlState()
 //100%
 INCLUDE_ASM("ai/rider", cRider_getControlStateName);
 #ifdef SKIP_ASM
-/**
- * Returns the name of the rider's control state: cRiderHandler__getControlStateName on mRiderHandler.
- *
- * The C body has no return, but the callee's string pointer is left in v0.
- *
- */
-void cRider::getControlStateName() const
+const char* cRider::getControlStateName() const
 {
-    mRiderHandler->_getControlStateName();
+    return mRiderHandler->_getControlStateName();
 }
 #endif
 //100%
 INCLUDE_ASM("ai/rider", cRider_getControlCmd);
 #ifdef SKIP_ASM
-/**
- * Fetches the rider's current control command from its rider handler (slot 1 of the handler's vtable at +0xDE8).
- *
- * @param out  receives the command (On Tour tControlCmd& i_Cmd)
- */
-// Forwards its second argument to vtable slot 1 of the rider handler.
-void cRider::getControlCmd(tControlCmd* out)
+void cRider::getControlCmd(tControlCmd& cmd)
 {
-    mRiderHandler->getControlCmd(*out);
+    mRiderHandler->getControlCmd(cmd);
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/rider", cRider_getHipPosition);
 #ifdef SKIP_ASM
-/**
- * Returns the position of the rider's hip bone (mBoneHips) in its animation model.
- *
- * @return the hip bone's position
- */
 t4Vector cRider::getHipPosition() const
 {
-    cAnimModel* animModel = mAnimModel;
-    int i = mBoneHips;
-    sAnimModelBone* animModelBone = animModel->bones;
-    return animModelBone[i].pos;
+    return mAnimModel->bones[mBoneHips].pos;
 }
 #endif
 
@@ -2520,36 +1272,21 @@ t4Vector cRider::getHipPosition() const
 //100%
 INCLUDE_ASM("ai/rider", cRider_getHeadPosition);
 #ifdef SKIP_ASM
-/**
- * Returns the position of the rider's head bone (mBoneHead in mAnimModel's bone array).
- *
- * @return the head bone's position
- */
 t4Vector cRider::getHeadPosition() const
 {
-    cAnimModel* animModel = mAnimModel;
-    int i = mBoneHead;
-    sAnimModelBone* animModelBone = animModel->bones;
-    return animModelBone[i].pos;
+    return mAnimModel->bones[mBoneHead].pos;
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/rider", cRider_getMass);
 #ifdef SKIP_ASM
-/**
- * Computes the rider's mass from character weight, collision toughness and boost strength.
- *
- * mass = weight * (1 + 1.5 * toughness) * (1 + 10 * mBoostStrength), where weight comes from the BE character
- * interface for mAIIndex and toughness is the BE stat interface's collision attribute for mAIIndex and
- * mStatsIndex (the 1.5 is 1.5003352 in the binary).
- *
- * @return the rider's mass
- */
+// The rider's mass in a collision: a tough rider counts for up to 2.5 times its weight, a boosting one for up to 11.
 float cRider::getMass() const
 {
-    int weight = ((cBECharacterInterface*)cBE::getBE()->getInterface(2))->getWeight(mAIIndex);
-    float toughness = ((cBEStatInterface*)cBE::getBE()->getInterface(3))->getCollisionAttrib(mAIIndex, mStatsIndex);
+    int weight = ((cBECharacterInterface*)cBE::getBE()->getInterface(kInt_Character))->getWeight(mAIIndex);
+    float toughness = ((cBEStatInterface*)cBE::getBE()->getInterface(kInt_Stat))->getCollisionAttrib(mAIIndex,
+                                                                                                     mStatsIndex);
 
     return (float)weight * (toughness * 1.5003352f + 1.0f) * (mBoostStrength * 10.0f + 1.0f);
 }
@@ -2560,78 +1297,51 @@ float cRider::getMass() const
 //100%
 INCLUDE_ASM("ai/rider", cRider_getGrabAnimSpeedScale);
 #ifdef SKIP_ASM
-/**
- * Returns the speed factor for the rider's grab animations, from a character stat.
- *
- * The stat is cBEStatInterface_getTrickAttrib(BE interface 3, mAIIndex, mStatsIndex).
- *
- * @return the stat x 0.29988 + 1
- */
 float cRider::getGrabAnimSpeedScale() const
 {
-    cBEStatInterface* iface = (cBEStatInterface*)cBE::getBE()->getInterface(3);
-    return iface->getTrickAttrib(mAIIndex, mStatsIndex) * 0.29988325f + 1.0f;
+    cBEStatInterface* statInterface = (cBEStatInterface*)cBE::getBE()->getInterface(kInt_Stat);
+    return statInterface->getTrickAttrib(mAIIndex, mStatsIndex) * 0.29988325f + 1.0f;
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/rider", cRider_updateTimeWarp);
 #ifdef SKIP_ASM
-/**
- * Moves the rider's time scale (mTimeScale) toward a target by at most 1/1200 per call.
- *
- * @param x  desired time scale (On Tour: DesiredTimeWarp)
- */
-void cRider::updateTimeWarp(float x)
+// Takes 20 s to go from no time to the whole.
+void cRider::updateTimeWarp(float DesiredTimeWarp)
 {
-    float cur = mTimeScale;
-    if (x + 0.0008333334f < cur)
-        x = cur - 0.0008333334f;
-    else if (cur < x - 0.0008333334f)
-        x = cur + 0.0008333334f;
-    mTimeScale = x;
+    mTimeScale = rateslide(mTimeScale, DesiredTimeWarp, 0.05f * kUpdateTime);
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/rider", cRider_updateBoost);
 #ifdef SKIP_ASM
-static inline float decay_1200D0(float v, float step)
+// rateslide towards 0.
+static inline float rateDecay(float val, float step)
 {
-    if (step < v) {
-        return v - step;
-    }
-    if (v < -step) {
-        return v + step;
-    }
+    if (step < val)
+        return val - step;
+    if (val < -step)
+        return val + step;
     return 0.0f;
 }
 
-/**
- * Runs the rider's per-frame boost meter, power-up and uber timers.
- *
- * With step = mTimeScale / 60: mPowerUpBoostTimer decays, and mPowerUpTrickTimer too unless it is in its last
- * frame while airborne. mUberTimer cannot run out while airborne or in CS_UberGrind (it is held at 1/60);
- * otherwise it decays, and reaching 0 calls cRider_flagEventReaction(self, 6, 0).
- *
- * At uber level eUS_SuperUberMax the boost meter (unk_2F8) stays full until the timer runs out, then the level drops to
- * eUS_SuperUberCapable with a 20 s timer. Otherwise mBoostMode sets the meter: kBOOST_Unlimited full, kBOOST_Normal and
- * kBOOST_ExtraLeaky drain by step x 0.005 or step x 0.024 except in CS_Gate. The isComputer virtual is also called and
- * its result ignored.
- */
+// Runs down the boost meter and the power-ups' and the uber's timers. An uber doesn't end in the air or on an uber
+// grind: its last frame is held until then.
 void cRider::updateBoost()
 {
-    float step = mTimeScale * (1.0f / 60.0f);
-    mPowerUpBoostTimer = decay_1200D0(mPowerUpBoostTimer, step);
-    if (1.0f / 60.0f < mPowerUpTrickTimer || getMotionState() != MS_Air) {
-        mPowerUpTrickTimer = decay_1200D0(mPowerUpTrickTimer, step);
+    float step = mTimeScale * kUpdateTime;
+    mPowerUpBoostTimer = rateDecay(mPowerUpBoostTimer, step);
+    if (kUpdateTime < mPowerUpTrickTimer || getMotionState() != MS_Air) {
+        mPowerUpTrickTimer = rateDecay(mPowerUpTrickTimer, step);
     }
     isComputer();
     if ((getMotionState() == MS_Air || getControlState() == CS_UberGrind) && 0.0f < mUberTimer
-        && mUberTimer <= 1.0f / 60.0f) {
-        mUberTimer = 1.0f / 60.0f;
+        && mUberTimer <= kUpdateTime) {
+        mUberTimer = kUpdateTime;
     } else if (0.0f < mUberTimer) {
-        mUberTimer = decay_1200D0(mUberTimer, step);
+        mUberTimer = rateDecay(mUberTimer, step);
         if (mUberTimer == 0.0f) {
             flagEventReaction(kREACT_UberOff, 0.0f);
         }
@@ -2649,12 +1359,12 @@ void cRider::updateBoost()
             break;
         case kBOOST_Normal:
             if (getControlState() != CS_Gate) {
-                BoostPowerBar = decay_1200D0(BoostPowerBar, step * 0.005f);
+                BoostPowerBar = rateDecay(BoostPowerBar, step * 0.005f);
             }
             break;
         case kBOOST_ExtraLeaky:
             if (getControlState() != CS_Gate) {
-                BoostPowerBar = decay_1200D0(BoostPowerBar, step * 0.02398611f);
+                BoostPowerBar = rateDecay(BoostPowerBar, step * 0.02398611f);
             }
             break;
         }
@@ -2665,123 +1375,65 @@ void cRider::updateBoost()
 //100%
 INCLUDE_ASM("ai/rider", cRider_updateLookAnims);
 #ifdef SKIP_ASM
-// One head/upper-body look controller (three of them from cRider+0x940).
-struct sLook_120378 {
-    int enabled;
-    char pad04[0xC];
-    t4Vector rest;      // 0x10 offset quaternion (IsRidingFakie == 0)
-    t4Vector restAlt;   // 0x20 offset quaternion (IsRidingFakie != 0)
-};
-
-int cRiderAnimBase_getCurrentAnimID(void*, int) __asm__("cRiderAnimBase_getCurrentAnimID__FPvi");
-
-// Rotation-matrix rows of a unit quaternion.
-static inline t4Vector Front_120378(const t4Vector& q)
-{
-    return t4Vector(1.0f - (q.y * q.y + q.z * q.z) * 2.0f, (q.x * q.y + q.w * q.z) * 2.0f,
-            (q.x * q.z - q.w * q.y) * 2.0f, 0.0f);
-}
-
-static inline t4Vector Side_120378(const t4Vector& q)
-{
-    return t4Vector((q.y * q.x - q.w * q.z) * 2.0f, 1.0f - (q.z * q.z + q.x * q.x) * 2.0f,
-            (q.y * q.z + q.w * q.x) * 2.0f, 0.0f);
-}
-
-static inline t4Vector Up_120378(const t4Vector& q)
-{
-    return t4Vector((q.x * q.z + q.w * q.y) * 2.0f, (q.z * q.y - q.w * q.x) * 2.0f, 1.0f
-            - (q.x * q.x + q.y * q.y) * 2.0f, 0.0f);
-}
-
-static inline float Clamp_120378(float v, float lo, float hi)
-{
-    if (v >= lo) {
-        return MinOf(v, hi);
-    }
-    return lo;
-}
-
-// Picks the look anim (base + 0..6) for one controller from where v points in the bone's frame.
-#define LOOK_120378(layer, bone, look, base)                                                        \
-    if ((look)->enabled) {                                                                          \
-        int cur = cRiderAnimBase_getCurrentAnimID(self->mRiderAnim, layer);                                           \
-        int anim;                                                                                   \
-        if (still) {                                                                                \
-            anim = (base);                                                                          \
+// Blows one of the secondary animations towards where the wind points in its bone's frame. A macro: retail's three
+// copies don't come out of an inline function.
+#define UPDATE_SECONDARY_ANIM(anim, sequencer, bone, firstAnimID)                                   \
+    if (anim.IsEnabled) {                                                                           \
+        int currAnimID = mRiderAnim->getCurrentAnimID(sequencer);                                   \
+        int animID;                                                                                 \
+        if (isStill) {                                                                              \
+            animID = firstAnimID + k2ndDir_Still;                                                   \
         } else {                                                                                    \
-            if (self->IsRidingFakie) {                                                                    \
-                q = QuatMul(*(t4Vector*)((char*)self->mAnimModel->bones + ((bone) << 5) + 0x10), (look)->restAlt); \
+            if (IsRidingFakie)                                                                      \
+                rot = mAnimModel->getSkelPose(bone).Q * anim.RestRotFakie;                          \
+            else                                                                                    \
+                rot = mAnimModel->getSkelPose(bone).Q * anim.RestRot;                               \
+            float fwd = Vec4Dot(wind, rot.getXAxis());                                              \
+            float up = Vec4Dot(wind, rot.getZAxis());                                               \
+            if (upLimit < AbsF(up) && AbsF(fwd) < AbsF(up)) {                                       \
+                if (0.0f < up)                                                                      \
+                    animID = firstAnimID + k2ndDir_Up;                                              \
+                else                                                                                \
+                    animID = firstAnimID + k2ndDir_Down;                                            \
+            } else if (fwdLimit < AbsF(fwd)) {                                                      \
+                if (fwd < 0.0f)                                                                     \
+                    animID = firstAnimID + k2ndDir_Bwd;                                             \
+                else                                                                                \
+                    animID = firstAnimID + k2ndDir_Fwd;                                             \
             } else {                                                                                \
-                q = QuatMul(*(t4Vector*)((char*)self->mAnimModel->bones + ((bone) << 5) + 0x10), (look)->rest); \
-            }                                                                                       \
-            float fwd = Vec4Dot(v, Front_120378(q));                                             \
-            float up = Vec4Dot(v, Up_120378(q));                                                 \
-            if (upLimit < AbsF(up) && AbsF(fwd) < AbsF(up)) {                     \
-                if (0.0f < up) {                                                                    \
-                    anim = (base) + 1;                                                              \
-                } else {                                                                            \
-                    anim = (base) + 2;                                                              \
-                }                                                                                   \
-            } else if (sideLimit < AbsF(fwd)) {                                               \
-                if (fwd < 0.0f) {                                                                   \
-                    anim = (base) + 4;                                                              \
-                } else {                                                                            \
-                    anim = (base) + 3;                                                              \
-                }                                                                                   \
-            } else {                                                                                \
-                anim = (base) + 5;                                                                  \
-                if (Vec4Dot(v, Side_120378(q)) < 0.0f) {                                         \
-                    anim = (base) + 6;                                                              \
-                }                                                                                   \
+                animID = firstAnimID + k2ndDir_Right;                                               \
+                if (Vec4Dot(wind, rot.getYAxis()) < 0.0f)                                           \
+                    animID = firstAnimID + k2ndDir_Left;                                            \
             }                                                                                       \
         }                                                                                           \
-        if (anim != cur) {                                                                          \
-            cRiderAnimBase_play(self->mRiderAnim, anim, 0, -1.0f);                                  \
-        }                                                                                           \
+        if (animID != currAnimID)                                                                   \
+            mRiderAnim->play(animID, false, -1.0f);                                                 \
     }
 
-/**
- * Drives the rider's three look animations (head, upper body, hips) from its velocity relative to the ground.
- *
- * The relative velocity is mVelocity - GroundVelocity. Layers 3-5's current sequences get a playback rate of speed / 1666.7,
- * clamped to 0.5-2 (sequence + 0x90). Every 6th AI tick, on the tick equal to mAIIndex, each enabled look controller
- * (rider + 0x940, 0x970, 0x9A0: an enabled word and two offset quaternions, the second used when IsRidingFakie) picks
- * an animation from its base (411, 418, 425): base when the rider is nearly still (speed 138.9 or less, except in
- * control state 11, which also adds 1000 upward), base + 1 / + 2 for a mostly up / down direction above 888.9, base + 3
- * / + 4 for forward / back above 416.7, else base + 5 or + 6 by side, measured in the bone's frame (mBoneHead, the bone
- * at +0x8AC, mBoneHips). A different animation is started with cRiderAnimBase_play. Called by cRider_updateSplit4.
- *
- * @param vself  the cRider
- */
-// Sets the look-layer anim speed from the rider's speed and (on its frame) picks the head/body look anims.
-void cRider::updateLookAnims()
+// Has the wind blow the rider's hair and clothes about: faster the faster it goes, a new direction every sixth tick.
+void cRider::updateSecondaryAnims()
 {
-    cRider* self = (cRider*)this;
-    float sideLimit = kph2cps(15.0f);
+    float fwdLimit = kph2cps(15.0f);
     float upLimit = kph2cps(32.0f);
-    t4Vector v = self->mVelocity - self->GroundVelocity;
-    float speed = Vec4Length(v);
-    float rate = Clamp_120378(speed / kph2cps(60.0f), 0.5f, 2.0f);
-    if (self->mRiderAnim->getCurrentAnimSequence(3)) {
-        self->mRiderAnim->getCurrentAnimSequence(3)->TimeScale = rate;
-    }
-    if (self->mRiderAnim->getCurrentAnimSequence(4)) {
-        self->mRiderAnim->getCurrentAnimSequence(4)->TimeScale = rate;
-    }
-    if (self->mRiderAnim->getCurrentAnimSequence(5)) {
-        self->mRiderAnim->getCurrentAnimSequence(5)->TimeScale = rate;
-    }
-    if (AITick() % 6 == self->mAIIndex) {
-        int still = speed <= kph2cps(5.0f);
-        if (self->getControlState() == CS_Handplant) {
-            still = 0;
-            v += t4Vector(0.0f, 0.0f, 1000.0f, 0.0f);
+    t4Vector wind = mVelocity - GroundVelocity;
+    float speed = Vec4Length(wind);
+    float timeScale = bracket(0.5f, speed / kph2cps(60.0f), 2.0f);
+    if (mRiderAnim->getCurrentAnimSequence(kSEQR_HeadRel2nd))
+        mRiderAnim->getCurrentAnimSequence(kSEQR_HeadRel2nd)->TimeScale = timeScale;
+    if (mRiderAnim->getCurrentAnimSequence(kSEQR_TorsoRel2nd))
+        mRiderAnim->getCurrentAnimSequence(kSEQR_TorsoRel2nd)->TimeScale = timeScale;
+    if (mRiderAnim->getCurrentAnimSequence(kSEQR_LegsRel2nd))
+        mRiderAnim->getCurrentAnimSequence(kSEQR_LegsRel2nd)->TimeScale = timeScale;
+    if (AITick() % 6 == mAIIndex) {
+        bool isStill = speed <= kph2cps(5.0f);
+        if (getControlState() == CS_Handplant) { // upside down, everything hangs
+            isStill = false;
+            wind += t4Vector(0.0f, 0.0f, 1000.0f, 0.0f);
         }
-        t4Vector q;
-        LOOK_120378(3, self->mBoneHead, (sLook_120378*)((char*)self + 2368), 411)
-        LOOK_120378(4, *(int*)((char*)self + 2220), (sLook_120378*)((char*)self + 2416), 418)
-        LOOK_120378(5, self->mBoneHips, (sLook_120378*)((char*)self + 2464), 425)
+        tQuaternion rot;
+        UPDATE_SECONDARY_ANIM(HeadRel2nd, kSEQR_HeadRel2nd, mBoneHead, kAID_HeadRel2nd)
+        UPDATE_SECONDARY_ANIM(TorsoRel2nd, kSEQR_TorsoRel2nd, MidSpineSkelIndex, kAID_TorsoRel2nd)
+        UPDATE_SECONDARY_ANIM(LegsRel2nd, kSEQR_LegsRel2nd, mBoneHips, kAID_LegsRel2nd)
     }
 }
 #endif
@@ -2789,79 +1441,46 @@ void cRider::updateLookAnims()
 //100%
 INCLUDE_ASM("ai/rider", cRider_initBoost);
 #ifdef SKIP_ASM
-/**
- * Sets the rider's starting boost meter (unk_2F8) from its boost mode.
- *
- * The meter starts at mBoostMeterStart, at 0 in boost mode kBOOST_Off, or full (1) in kBOOST_Unlimited.
- */
 void cRider::initBoost()
 {
     BoostPowerBar = mBoostMeterStart;
-    int state = mBoostMode;
-    if (state == kBOOST_Off) {
+    if (mBoostMode == kBOOST_Off)
         BoostPowerBar = 0.0f;
-    } else if (state == kBOOST_Unlimited) {
+    else if (mBoostMode == kBOOST_Unlimited)
         BoostPowerBar = 1.0f;
-    }
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/rider", cRider_updateLegIK);
 #ifdef SKIP_ASM
-static inline float riderApproach_00120D90(float v, float t, float s)
-{
-    if (v > t + s)
-        return v - s;
-    if (v < t - s)
-        return v + s;
-    return t;
-}
-
-/**
- * Fades the weight at LegIK, probably the leg-IK blend, in or out at 0.05 per frame.
- *
- * It goes toward 0 while the current animation of the rider animation's sequencer 2 (cRiderAnimBase_getCurrentAnimCategory) is
- * 0x14-0x1A, otherwise toward 1.
- */
+// The feet leave the board (the leg IK fades out) while the body plays a grab, a tweak or an uber.
 void cRider::updateLegIK()
 {
-    int animState = mRiderAnim->getCurrentAnimCategory(2);
-    if (animState >= 20 && animState <= 26)
-        LegIK = riderApproach_00120D90(LegIK, 0.0f, 0.050000004f);
+    int category = mRiderAnim->getCurrentAnimCategory(kSEQR_Body);
+    if (category >= kANCAT_Uber && category <= kANCAT_WStuckNoBoard)
+        LegIK = rateslide(LegIK, 0.0f, 3.0f * kUpdateTime);
     else
-        LegIK = riderApproach_00120D90(LegIK, 1.0f, 0.050000004f);
+        LegIK = rateslide(LegIK, 1.0f, 3.0f * kUpdateTime);
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/rider", cRider_updateFocus);
 #ifdef SKIP_ASM
-/**
- * Moves the rider's focus box to its current position.
- *
- * Copies mPosition into the first quadword of mFocusBox when there is one.
- */
 void cRider::updateFocus()
 {
-    cFocusBox* focusBox = mFocusBox;
-    if (focusBox != 0) {
-        focusBox->Position = mPosition;
-    }
+    if (mFocusBox != 0)
+        mFocusBox->Position = mPosition;
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/rider", cRider_updateOverlapList);
 #ifdef SKIP_ASM
-/**
- * Refreshes the rider's overlap list for its bounding box, then picks its active lights.
- *
- * Calls cOverlapList_geteverything(mOverlapList, &mBoundsMin) (a world sphere-tree query) and cRider_updateActiveLights().
- */
 void cRider::updateOverlapList()
 {
-    mOverlapList->geteverything((tBoundBox*)&mBoundsMin);
+    mOverlapList->geteverything(&getBoundBox());
     updateActiveLights();
 }
 #endif
@@ -2869,14 +1488,9 @@ void cRider::updateOverlapList()
 //100%
 INCLUDE_ASM("ai/rider", cRider_updateSplitMiscFX);
 #ifdef SKIP_ASM
-extern "C" void cAttachedEmitterFX_update(void*);
-
-/**
- * Updates the rider's attached-emitter FX (cAttachedEmitterFX_update) and bolt-on FX (rebuilt when dirty).
- */
 void cRider::updateSplitMiscFX()
 {
-    cAttachedEmitterFX_update(mAttachedEmitterFX);
+    mAttachedEmitterFX->update();
     mBoltOnFX->updateIfDirty();
 }
 #endif
@@ -2884,10 +1498,7 @@ void cRider::updateSplitMiscFX()
 //100%
 INCLUDE_ASM("ai/rider", cRider_updateHandlerFX);
 #ifdef SKIP_ASM
-/**
- * Updates the rider's handler FX: cRiderHandler_updateRiderFX on mRiderHandler. Nothing in the source calls it.
- *
- */
+// Nothing calls it.
 void cRider::updateHandlerFX()
 {
     mRiderHandler->updateRiderFX();
@@ -2897,17 +1508,11 @@ void cRider::updateHandlerFX()
 //100%
 INCLUDE_ASM("ai/rider", cRider_updateSplitPaused);
 #ifdef SKIP_ASM
-/**
- * Paused-game rider step (On Tour name): orientation, plus animation and skeleton outside an NIS.
- *
- * Rebuilds mMatrix (cRider_updateOrientationImplicit()); unless mIsInNIS, steps the animation with time scale
- * 1.0 and runs the skeleton update cRider_updateSkeleton.
- */
+// The one step a paused game takes: it only poses the rider.
 void cRider::updateSplitPaused()
 {
     updateOrientationImplicit();
-    if (mIsInNIS == 0)
-    {
+    if (!mIsInNIS) {
         updateAnimation(1.0f);
         updateSkeleton();
     }
@@ -2917,73 +1522,36 @@ void cRider::updateSplitPaused()
 //100%
 INCLUDE_ASM("ai/rider", cRider_updateSplit1);
 #ifdef SKIP_ASM
-extern "C" void cRider_SetNISGroundVectors(void* self, void* p);
-
-
-static inline int IsState1_120F20(void* obj)
-{
-    return *(int*)((char*)obj + 0x70) == 1;
-}
-
-/**
- * First step of the rider's frame update: overlap list, NIS ground probe and per-frame resets.
- *
- * Clears InTunnel and mShadowRendered. The overlap list and active lights are refreshed on the AI ticks
- * where AITick % 3 equals mAIIndex % 3, and on other ticks too unless the list's word +4 equals the Nash
- * grid's word +0xA0 while the playback manager's state (+0x70) is neither 1 nor 3.
- *
- * In an NIS the ground under mPosition (or the board root bone when unk_AFC is set) is probed with
- * cRider_SetNISGroundVectors. Then mModelOffset and unk_A30 are zeroed, mVisitedIds set to 0xFFFFFFFF, cRider_updateTerminalVelocity
- * called (probably On Tour's updateTerminalVelocity) and, once the rider has finished, mFinishTime advanced
- * by 1/60.
- */
+// The first of the twelve steps of a rider's update: cAI::update runs each for all riders before the next one.
+// Finds what is near the rider, every third tick for one rider or when the world has let go of something.
 void cRider::updateSplit1()
 {
     InTunnel = 0;
     mShadowRendered = 0;
-    int frameSlot = AITick() % 3;
-    if (frameSlot != mAIIndex % 3)
-    {
-        cGame* game = SSXApp->Game;
-        if (mOverlapList->deletecount == game->BXNash->deletecount)
-        {
-            cPlaybackMan* obj = game->PlaybackMan;
-            int busy = 0;
-            if (obj->isRecord() || IsState1_120F20(obj))
-                busy = 1;
-            if (busy == 0)
-                goto skip;
-        }
+    if (AITick() % 3 == mAIIndex % 3 || mOverlapList->deletecount != SSXApp->Game->BXNash->deletecount
+        || SSXApp->Game->PlaybackMan->isActive()) {
+        mOverlapList->geteverything(&getBoundBox());
+        updateActiveLights();
     }
-    mOverlapList->geteverything((tBoundBox*)&mBoundsMin);
-    updateActiveLights();
-skip:
-    if (mIsInNIS)
-    {
-        char* refPos = (char*)&mPosition;
+    if (mIsInNIS) {
+        t4Vector* riderPos = &mPosition;
         if (mNISShowBoardVisualFX)
-            refPos = (char*)&mAnimModel->bones[mBoneBoardRoot];
-        SetNISGroundVectors(refPos);
+            riderPos = &mAnimModel->bones[mBoneBoardRoot].pos;
+        SetNISGroundVectors(riderPos);
     }
     mModelOffset = t4vect_Zero;
     CollideIntersectInfo.Inst = 0;
-    mVisitedIds[0] = 0xFFFFFFFF;
+    mVisitedIds[0] = kInvalidRID;
     updateTerminalVelocity();
-    float finishTime = mFinishTime;
-    if (finishTime >= 0.0f)
-        mFinishTime = finishTime + 1.0f / 60.0f;
+    if (mFinishTime >= 0.0f)
+        mFinishTime += kUpdateTime;
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/rider", cRider_updateSplit2);
 #ifdef SKIP_ASM
-/**
- * Reads the rider's control command and feeds it to its current control state.
- *
- * Calls the handler's getControlCmd virtual (slot 1) into a 16-byte buffer, then
- * cRiderHandler_updateControl() with it.
- */
+// Asks the player or the computer what to do and does it.
 void cRider::updateSplit2()
 {
     tControlCmd cmd;
@@ -2995,34 +1563,21 @@ void cRider::updateSplit2()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ai/rider", cRider_updateSplit3);
 #ifdef SKIP_ASM
-/**
- * Damps the rider's impact values and auto-resets it after hard hits or long falls.
- *
- * Scales mImpulse by 0.98, mImpactAccum by 0.956 and mImpactAccum2 by 0.97833. Calls
- * cRider_checkForReset(self, 0, 2) when mImpactAccum exceeds 4.5, or while airborne (MS_Air, or a wipeout in
- * its air phase) when the air predictor is in state 1 or 3 with its +0x98 minus +0xA0 above 45, or
- * mImpactAccum2 exceeds 5. Then runs cRider_updateBoost() and cRider_updateLegIK().
- */
+// Lets the last impacts die down, and resets a rider who is stuck: beaten about for too long, or still in the air
+// long after it should have landed.
 void cRider::updateSplit3()
 {
     mImpulse *= 0.98f;
     mImpactAccum *= 0.956f;
     mImpactAccum2 *= 0.97833335f;
-    if (mImpactAccum > 4.5f)
-    {
-        checkForReset(0, eAR_Stuck);
-    }
-    else if (getMotionState() == MS_Air
-             || (getMotionState() == MS_Wipeout
-                 && mRiderHandler->WipeoutMotionState == cWipeoutMotion::kWMS_Air))
-    {
-        cAirPredictor* obj = mAirPredictor;
-        int ok = 0;
-        if (obj->SimState == cAirPredictor::kSS_SimDone || obj->SimState == cAirPredictor::kSS_SimCheckObjectsDone)
-            ok = 1;
-        obj = (cAirPredictor*)mAirPredictor;
-        if ((ok && obj->TotalAirTime - obj->CurAirTime > 45.0f) || mImpactAccum2 > 5.0f)
-            checkForReset(0, eAR_Stuck);
+    if (mImpactAccum > 4.5f) {
+        checkForReset(false, eAR_Stuck);
+    } else if (getMotionState() == MS_Air
+               || (getMotionState() == MS_Wipeout
+                   && mRiderHandler->WipeoutMotionState == cWipeoutMotion::kWMS_Air)) {
+        if ((mAirPredictor->isSimDone() && mAirPredictor->TotalAirTime - mAirPredictor->CurAirTime > 45.0f)
+            || mImpactAccum2 > 5.0f)
+            checkForReset(false, eAR_Stuck);
     }
     updateBoost();
     updateLegIK();
@@ -3032,49 +1587,30 @@ void cRider::updateSplit3()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ai/rider", cRider_updateSplit4);
 #ifdef SKIP_ASM
-static inline void approach_11F8(sRiderChannel* riderChannel)
-{
-    float res;
-    float target = riderChannel->target;
-    float rate = riderChannel->rate;
-    float cur = riderChannel->cur;
-    if (target + rate < cur)
-        res = cur - rate;
-    else if (cur < target - rate)
-        res = cur + rate;
-    else
-        res = target;
-    riderChannel->cur = res;
-}
+inline void cSlider::Update() { cur = rateslide(cur, target, rate); }
 
-/**
- * Runs the rider's look controllers, then moves all 19 slewed channels toward their targets.
- *
- * cRider_updateLookAnims updates the head and upper-body look controllers; each mSlewed channel then steps cur toward
- * target by at most rate.
- */
 void cRider::updateSplit4()
 {
-    this->updateLookAnims();
-    approach_11F8(&mSlewed[0]);
-    approach_11F8(&mSlewed[1]);
-    approach_11F8(&mSlewed[2]);
-    approach_11F8(&mSlewed[3]);
-    approach_11F8(&mSlewed[4]);
-    approach_11F8(&mSlewed[5]);
-    approach_11F8(&mSlewed[6]);
-    approach_11F8(&mSlewed[7]);
-    approach_11F8(&mSlewed[8]);
-    approach_11F8(&mSlewed[9]);
-    approach_11F8(&mSlewed[10]);
-    approach_11F8(&mSlewed[11]);
-    approach_11F8(&mSlewed[12]);
-    approach_11F8(&mSlewed[13]);
-    approach_11F8(&mSlewed[14]);
-    approach_11F8(&mSlewed[15]);
-    approach_11F8(&mSlewed[16]);
-    approach_11F8(&mSlewed[17]);
-    approach_11F8(&mSlewed[18]);
+    updateSecondaryAnims();
+    Lean.Update();
+    AnimLean.Update();
+    TiltBwd.Update();
+    Brake.Update();
+    Crouch.Update();
+    RailBalance.Update();
+    AnimRailBalance.Update();
+    HandplantBalance.Update();
+    HandplantTilt.Update();
+    RailBoardTolScale.Update();
+    BoardPressInto.Update();
+    BoardPressBal.Update();
+    BoardPressPivot.Update();
+    AirAdjRotFB.Update();
+    AirAdjRotLR.Update();
+    PrewindSpin.Update();
+    PrewindFlip.Update();
+    BoardAlign.Update();
+    KneeOffset.Update();
 }
 #endif
 
@@ -3082,11 +1618,6 @@ void cRider::updateSplit4()
 //100%
 INCLUDE_ASM("ai/rider", cRider_updateSplit5__FPv);
 #ifdef SKIP_ASM
-/**
- * Steps the rider's motion: cRiderHandler_stepMotion on mRiderHandler.
- *
- * cAI_update calls it for every rider.
- */
 void cRider::updateSplit5()
 {
     mRiderHandler->stepMotion();
@@ -3096,64 +1627,38 @@ void cRider::updateSplit5()
 //100%
 INCLUDE_ASM("ai/rider", cRider_updateSplit6);
 #ifdef SKIP_ASM
-/**
- * Steps the rider's animation by its time scale (mTimeScale), unless it is in an NIS.
- */
 void cRider::updateSplit6()
 {
-    if (mIsInNIS == 0)
-    {
+    if (!mIsInNIS)
         updateAnimation(mTimeScale);
-    }
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/rider", cRider_updateSplit7);
 #ifdef SKIP_ASM
-/**
- * Runs the rider's skeleton update (cRider_updateSkeleton), unless it is in an NIS.
- *
- * cRider_updateSkeleton transforms the anim model's bones (cAnimModel_transform) with the lean pose adjustment
- * (cRider_doLeanPoseAdjust).
- */
 void cRider::updateSplit7()
 {
-    if (mIsInNIS == 0)
-    {
+    if (!mIsInNIS)
         updateSkeleton();
-    }
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/rider", cRider_updateSplit8);
 #ifdef SKIP_ASM
-struct sVec4_00121750
+static inline bool isModelMoved(const cRider* rider, const t4Vector& zero)
 {
-    float x, y, z, w;
-};
-extern sVec4_00121750 t4vect_Zero_view __asm__("t4vect_Zero");
-
-static inline int VecChanged_00121750(cRider* self, const sVec4_00121750& b)
-{
-    return self->mModelOffset.x != b.x || self->mModelOffset.y != b.y
-        || self->mModelOffset.z != b.z || self->mModelOffset.w != b.w;
+    return rider->mModelOffset.x != zero.x || rider->mModelOffset.y != zero.y || rider->mModelOffset.z != zero.z
+           || rider->mModelOffset.w != zero.w;
 }
 
-/**
- * Resolves the rider's motion, then applies the frame's model offset to its animation model.
- *
- * Calls cRiderHandler_resolveMotion(); when mModelOffset is not zero, cAnimModel_applyOffset() moves the
- * bones and skeleton matrices by it.
- */
+// Moves the rider out of what it hit, and the model with it.
 void cRider::updateSplit8()
 {
     mRiderHandler->resolveMotion();
-    if (VecChanged_00121750(this, t4vect_Zero_view))
-    {
+    if (isModelMoved(this, t4vect_Zero))
         mAnimModel->applyOffset(&mModelOffset);
-    }
 }
 #endif
 
@@ -3161,11 +1666,6 @@ void cRider::updateSplit8()
 //100%
 INCLUDE_ASM("ai/rider", cRider_updateSplit9__FPv);
 #ifdef SKIP_ASM
-/**
- * Ninth slice of the rider's per-frame update: builds the skeleton matrices.
- *
- * cAnimModel_buildSkelMatrices(mAnimModel). cAI_update runs each updateSplitN over all riders in turn.
- */
 void cRider::updateSplit9()
 {
     mAnimModel->buildSkelMatrices();
@@ -3175,47 +1675,25 @@ void cRider::updateSplit9()
 //100%
 INCLUDE_ASM("ai/rider", cRider_updateSplit10);
 #ifdef SKIP_ASM
-extern "C" bool cRider_updateFinishTest(cRider* self);
-
-
-/**
- * Runs the rider's object script hook, then its path, finish, metrix and focus updates.
- *
- * When the rider collided with an instance (CollideIntersectInfo.Inst), calls its active node's onCollide with
- * CollideInfo, CollideIntersectInfo and the rider, or, without a node, the world-script manager's
- * cWScriptMan_doOnCollideScript with the same arguments. Then cRider_updateTestSurface (empty),
- * cRider_updateTrackPath (outside an NIS), cRider_updateAIPath, cRider_updateFinishTest(), the metrix update cRiderMetrix_update
- * (outside an NIS) and cRider_updateFocus().
- */
+// Tells the scripts what the rider hit, then follows it along its paths.
 void cRider::updateSplit10()
 {
-    PC_HOOK(track_rider_collide, this);     // PC: Tricky's Cracked panes (pc/tracks/hits.cpp)
-    tInstanceRecord* collideInst = CollideIntersectInfo.Inst;
-    if (((char*)collideInst) != 0)
-    {
-        cInstanceNode* node = collideInst->m_pActiveNode;
+    PC_HOOK(track_rider_collide, this); // PC: Tricky's Cracked panes (pc/tracks/hits.cpp)
+    tInstanceRecord* instance = CollideIntersectInfo.Inst;
+    if (instance != 0) {
+        cInstanceNode* node = instance->m_pActiveNode;
         if (node != 0)
-        {
-            cBeing& being = *this;
-            node->onCollide(&CollideInfo, &CollideIntersectInfo, &being);
-        }
+            node->onCollide(&CollideInfo, &CollideIntersectInfo, this);
         else
-        {
-            cBeing& being = *this;
-            ((cWScriptMan*)cWScriptMan_TheWScriptMan)->doOnCollideScript(&CollideInfo, &CollideIntersectInfo, &being);
-        }
+            cWScriptMan::TheWScriptMan->doOnCollideScript(&CollideInfo, &CollideIntersectInfo, this);
     }
-    this->updateTestSurface();
-    if (mIsInNIS == 0)
-    {
+    updateTestSurface();
+    if (!mIsInNIS)
         updateTrackPath();
-    }
     updateAIPath();
     updateFinishTest();
-    if (mIsInNIS == 0)
-    {
+    if (!mIsInNIS)
         mMetrix->update();
-    }
     updateFocus();
 }
 #endif
@@ -3223,17 +1701,11 @@ void cRider::updateSplit10()
 //100%
 INCLUDE_ASM("ai/rider", cRider_updateSplit11);
 #ifdef SKIP_ASM
-/**
- * Updates the rider's ground section and lens FX position, and clears its handler lights.
- *
- * When mGroundPolyId is valid, the BE section id of its world section (its low byte) is stored in
- * mGroundMaterial, so that field holds a section id here. Then calls cRenderStateMan_update(AI index, contact x,
- * contact y, -99999) (lens FX, unknown) and clears the handler's cPlayerLights (cPlayerLights_Clear).
- */
 void cRider::updateSplit11()
 {
-    if (~mGroundPolyId != 0)
-        mGroundMaterial = SSXApp->Game->SectionMan->getBESectionIDFromWorldSectionID((unsigned char)mGroundPolyId);
+    if (mGroundPolyId != tResourceID::Invalid())
+        mGroundMaterial = SSXApp->Game->SectionMan->getBESectionIDFromWorldSectionID(
+                mGroundPolyId.m_bfRID.m_uiSectionID);
     cRenderStateMan_update(getAIIndex(), mGroundContactPoint.x, mGroundContactPoint.y, -99999.0f);
     cPlayerLights* lights = mRiderHandler;
     lights->Clear();
@@ -3243,56 +1715,19 @@ void cRider::updateSplit11()
 //100%
 INCLUDE_ASM("ai/rider", cRider_updateSplit12);
 #ifdef SKIP_ASM
-extern "C" void cRider_updateDangerLevel(cRider* self);
-
-
-static inline float Length_121950(const t2Vector& v)
-{
-    return SqrtF(v.x * v.x + v.y * v.y);
-}
-
-static inline float Atan2_121950(float y, float x)
-{
-    if (x == 0.0f)
-    {
-        if (y == 0.0f)
-            return y;
-        float a = -1.5707964f;
-        if (y >= 0.0f)
-            a = 1.5707964f;
-        return a;
-    }
-    float a = func_0031C228(y / x);
-    if (x < 0.0f)
-    {
-        if (y > 0.0f)
-            a += 3.1415927f;
-        else
-            a -= 3.1415927f;
-    }
-    return a;
-}
-
-/**
- * Updates the rider's audio world painter and its smoothed slope angle, then its danger level.
- *
- * While the ground normal is valid, mSmoothedHeading moves 15% of the way (difference wrapped to +-pi) toward
- * the slope angle atan2(|n.xy|, n.z). Then cRider_updateDangerLevel().
- */
+// Smooths the slope of the ground: 15 % of the way a tick.
 void cRider::updateSplit12()
 {
     cAudioInterface_bxAudio()->UpdateAudioWorldPainter(this);
-    if (isGroundNormalValid())
-    {
+    if (isGroundNormalValid()) {
         t2Vector normalXY(mGroundNormal.x, mGroundNormal.y);
-        float z = mGroundNormal.z;
-        float ang = Atan2_121950(Length_121950(normalXY), z);
-        float headingDelta = ang - mSmoothedHeading;
-        if (headingDelta > 3.1415927f)
-            headingDelta -= 6.2831855f;
-        else if (headingDelta < -3.1415927f)
-            headingDelta += 6.2831855f;
-        mSmoothedHeading += headingDelta * 0.15f;
+        float slope = ATan2F(SqrtF(normalXY.x * normalXY.x + normalXY.y * normalXY.y), mGroundNormal.z);
+        float delta = slope - mSmoothedHeading;
+        if (delta > 3.1415927f)
+            delta -= 6.2831855f;
+        else if (delta < -3.1415927f)
+            delta += 6.2831855f;
+        mSmoothedHeading += delta * 0.15f;
     }
     updateDangerLevel();
 }
@@ -3301,358 +1736,99 @@ void cRider::updateSplit12()
 //100%
 INCLUDE_ASM("ai/rider", cRider_alignRiderAxis);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-
-// 16-byte vectors with inline constructors (non-POD siblings of t4Vector). The classes differ only in the order
-// their 4-float constructor stores the components; that order decides the float-register allocation of every
-// caller (merging them changes code), so they are kept apart.
-// sVec4 stores x, y, z, w.
-// sVec4W stores w first, then x, y, z.
-
-
-// PORT: PS2-only VU0 macro-mode asm (rotate v by the conjugate of quaternion q).
-static inline sVec4 QuatRot_1AA0(const sVec4W& q, const t4Vector& v)
+// invert, but compiled otherwise.
+static inline tQuaternion conjugate(const tQuaternion& q)
 {
-#if EE_INLINE_ASM
-    sVec4 r;
-    __asm__(
-        "lqc2       $vf4, %1\n"
-        "lqc2       $vf5, %2\n"
-        "vsub.w     $vf8, $vf8, $vf8\n"
-        "vopmula.xyz ACC, $vf4, $vf5\n"
-        "vopmsub.xyz $vf6, $vf5, $vf4\n"
-        "vopmula.xyz ACC, $vf4, $vf6\n"
-        "vopmsub.xyz $vf7, $vf6, $vf4\n"
-        "vmulaw.xyz ACC, $vf5, $vf0w\n"
-        "vmsubaw.xyz ACC, $vf6, $vf4w\n"
-        "vmsubaw.xyz ACC, $vf6, $vf4w\n"
-        "vmaddaw.xyz ACC, $vf7, $vf0w\n"
-        "vmaddw.xyz $vf8, $vf7, $vf0w\n"
-        "sqc2       $vf8, %0\n"
-        : "=m"(r)
-        : "m"(q), "m"(v)
-        : "memory");
+    tQuaternion r(q.w, -q.x, -q.y, -q.z);
     return r;
-#else
-    sVec4 r;
-    float diff = q.y * v.z - v.y * q.z;
-    float prod = diff * q.w;
-    float diff1 = q.x * v.y - v.x * q.y;
-    float diff2 = q.z * v.x - v.z * q.x;
-    float diff3 = q.y * diff1 - diff2 * q.z;
-    float prod1 = diff2 * q.w;
-    float diff4 = q.z * diff - diff1 * q.x;
-    float prod2 = diff1 * q.w;
-    float diff5 = q.x * diff2 - diff * q.y;
-    r.x = v.x - prod - prod + diff3 + diff3;
-    r.y = v.y - prod1 - prod1 + diff4 + diff4;
-    r.z = v.z - prod2 - prod2 + diff5 + diff5;
-    r.w = 0.0f;
-    return r;
-#endif /* EE_INLINE_ASM */
 }
 
-// PORT: PS2-only VU0 macro-mode asm (quaternion product a * b).
-static inline sVec4W QuatMul_1AA0(const t4vect& a, const t4vect& b)
+// Turns the rider towards an up and, unless it is the zero vector, a front direction: @p rateFactor of the way a
+// second, at most @p maxRate radians a second.
+void cRider::alignRiderAxis(const t4Vector& desUp, const t4Vector& desFront, float rateFactor, float maxRate)
 {
-#if EE_INLINE_ASM
-    sVec4W r;
-    __asm__(
-        "lqc2       $vf4, %1\n"
-        "lqc2       $vf5, %2\n"
-        "vmul.xyzw  $vf7, $vf4, $vf5\n"
-        "vopmula.xyz ACC, $vf4, $vf5\n"
-        "vopmsub.xyz $vf6, $vf5, $vf4\n"
-        "vmulaw.xyz ACC, $vf4, $vf5w\n"
-        "vmaddaw.xyz ACC, $vf5, $vf4w\n"
-        "vsubax.w   ACC, $vf7, $vf7x\n"
-        "vmsubay.w  ACC, $vf0, $vf7y\n"
-        "vmsubz.w   $vf8, $vf0, $vf7z\n"
-        "vmaddw.xyz $vf8, $vf6, $vf0w\n"
-        "sqc2       $vf8, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    sVec4W r;
-    r.x = a.x * b.w + b.x * a.w + (a.y * b.z - b.y * a.z);
-    r.y = a.y * b.w + b.y * a.w + (a.z * b.x - b.z * a.x);
-    r.z = a.z * b.w + b.z * a.w + (a.x * b.y - b.x * a.y);
-    r.w = a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-static inline sVec4W AxisAngle_1AA0(const t4Vector& axis, float angle)
-{
-    float s, c;
-    fSinCos(angle * 0.5f, s, c);
-    return sVec4W(s * axis.x, s * axis.y, s * axis.z, c);
-}
-
-// q = rotation(axis, angle) * q. Declared to return the quaternion by value but has no return statement (the classic
-// forgotten return); the caller ignores the result, and that ignored by-value result is the unwritten 16-byte temp the
-// retail frame keeps during the heading rotation. The final rotation below is written out instead (99.19 with this
-// helper).
-static inline sVec4W Rotate_1AA0(sVec4W& q, const t4Vector& axis, float angle)
-{
-    q = QuatMul_1AA0(AxisAngle_1AA0(axis, angle), q);
-#ifdef HOST
-    // clang compiles flowing off the end of a value-returning function to a trap (ud2); g++ 2.95 just returns
-    return q;
-#endif /* HOST */
-}
-
-static inline float Atan2_1AA0(float y, float x)
-{
-    if (x == 0.0f)
-    {
-        if (y == 0.0f)
-            return y;
-        float a = -1.5707964f;
-        if (y >= 0.0f)
-            a = 1.5707964f;
-        return a;
+    tQuaternion desRot = getOrientation().Q;
+    desRot.prerotateto(getOrientation().Q.getZAxis(), desUp);
+    if (desFront != t4vect_Zero) {
+        t4Vector front = desRot.invxform(desFront);
+        desRot.prerotate(desUp, -ATan2F(front.x, front.y));
     }
-    float a = func_0031C228(y / x);
-    if (x < 0.0f)
-    {
-        if (y > 0.0f)
-            a += 3.1415927f;
-        else
-            a -= 3.1415927f;
-    }
-    return a;
-}
-
-static inline float Acos_1AA0(float x)
-{
-    return 1.5707964f - func_0031C128(x);
-}
-
-#define ROT_1AA0 (*(sVec4W*)&self->mRotation)
-
-static inline tQuaternion Conj_1AA0(cRider* self)
-{
-    tQuaternion r(ROT_1AA0.w, -ROT_1AA0.x, -ROT_1AA0.y, -ROT_1AA0.z);
-    return r;
-}
-
-static inline int neq_1AA0(const t4Vector* a, const t4Vector& b)
-{
-    return a->x != b.x || a->y != b.y || a->z != b.z || a->w != b.w;
-}
-
-// The members below reach mRotation through this.
-#undef ROT_1AA0
-#define ROT_1AA0 (*(sVec4W*)&mRotation)
-
-/**
- * Turns the rider's orientation toward a desired up axis and heading, limited per frame.
- *
- * The target is mRotation turned so its up axis lies on @p up and, when @p fwd is not zero, turned about @p
- * up to face @p fwd. The rotation from the current orientation to the target is applied by min(maxRate, angle
- * x rate) / 60 radians about its axis (the X axis below 1e-5), then mMatrix is rebuilt.
- *
- * @param up  desired up axis (On Tour: desUp)
- * @param fwd  desired front direction, or the zero vector to keep the heading (On Tour: desFront)
- * @param rate  fraction of the remaining angle to turn per second (On Tour: rateFactor)
- * @param maxRate  turn-rate limit in radians per second
- */
-void cRider::alignRiderAxis(const t4Vector& up, const t4Vector& fwd, float rate, float maxRate)
-{
-    sVec4W targetRot = ROT_1AA0;
-    {
-        sVec4 cur(2.0f * (ROT_1AA0.z * ROT_1AA0.x + ROT_1AA0.w * ROT_1AA0.y), 2.0f * (ROT_1AA0.z * ROT_1AA0.y - ROT_1AA0.w * ROT_1AA0.x),
-                    1.0f - 2.0f * (ROT_1AA0.x * ROT_1AA0.x + ROT_1AA0.y * ROT_1AA0.y), 0.0f);
-        tquat_prerotateto(&targetRot, &cur, &up);
-    }
-    if (neq_1AA0(&fwd, t4vect_Zero)) {
-        sVec4 rotatedFwd = QuatRot_1AA0(targetRot, fwd);
-        float heading = -Atan2_1AA0(rotatedFwd.x, rotatedFwd.y);
-        Rotate_1AA0(targetRot, up, heading);
-    }
-    sVec4W deltaRot = QuatMul_1AA0(targetRot, Conj_1AA0(this));
+    tQuaternion rot = desRot * conjugate(getOrientation().Q);
     float angle;
     t4Vector axis;
-    if (0.0f < deltaRot.w) {
-        angle = 2.0f * Acos_1AA0(MinOf(deltaRot.w, 1.0f));
-        if (0.00001f <= angle) {
-            axis = sVec4(deltaRot.x, deltaRot.y, deltaRot.z, 0.0f) / fSin(angle * 0.5f);
-            goto have_axis;
-        }
-    } else {
-        angle = 2.0f * Acos_1AA0(-MaxOf(deltaRot.w, -1.0f));
-        if (0.00001f <= angle) {
-            axis = sVec4(deltaRot.x, deltaRot.y, deltaRot.z, 0.0f) / fSin(angle * -0.5f);
-            goto have_axis;
-        }
-    }
-    axis = t4vect_XAxis;
-have_axis:
-    angle = MinOf(maxRate, angle * rate) * (1.0f / 60.0f);
-    deltaRot = AxisAngle_1AA0(axis, angle);
-    ROT_1AA0 = QuatMul_1AA0(deltaRot, ROT_1AA0);
+    rot.getAngleAxis(angle, axis);
+    angle = MinOf(maxRate, angle * rateFactor) * kUpdateTime;
+    rot = AxisAngle(axis, angle);
+    getOrientation().Q = rot * getOrientation().Q;
     updateOrientationImplicit();
 }
-#undef ROT_1AA0
 #endif
 
 //100%
 INCLUDE_ASM("ai/rider", cRider_updateLOD);
 #ifdef SKIP_ASM
-// PORT: PS2-only VU0 inline asm; the PC port needs a C fallback (4x4 matrix * vector).
-static inline t4Vector mtxMulVec_121F30(t4Vector* m, t4Vector* v)
-{
-#if EE_INLINE_ASM
-    t4Vector r;
-    __asm__(
-        ".set push\n"
-        ".set noreorder\n"
-        "lqc2         $vf8, %1\n"
-        "lqc2         $vf4, 0x0(%2)\n"
-        "lqc2         $vf5, 0x10(%2)\n"
-        "lqc2         $vf6, 0x20(%2)\n"
-        "lqc2         $vf7, 0x30(%2)\n"
-        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
-        "sqc2         $vf12, %0\n"
-        ".set pop\n"
-        : "=m"(r)
-        : "m"(*v), "r"(m)
-        : "memory");
-    return r;
-#else
-    t4Vector r;
-    r.x = m->x * v->x + m[1].x * v->y + m[2].x * v->z + m[3].x * v->w;
-    r.y = m->y * v->x + m[1].y * v->y + m[2].y * v->z + m[3].y * v->w;
-    r.z = m->z * v->x + m[1].z * v->y + m[2].z * v->z + m[3].z * v->w;
-    r.w = m->w * v->x + m[1].w * v->y + m[2].w * v->z + m[3].w * v->w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-/**
- * Picks the rider's mLOD from its distance in front of the camera.
- *
- * Transforms the rider's position (virtual slot 5) by GrMan's view matrix (slot 35), scales the depth by tan(fov) (slot
- * 29) and 0.01: below 6 gives LOD 0, below 10 LOD 1, else 2. Called by cRider_renderBody.
- */
+// By how large the rider is on the screen: its distance, less so the narrower the view.
 void cRider::updateLOD()
 {
-    cPS2GraphicsMan* ps2GraphicsMan = GrMan;
-    t4Vector* viewMtx = (t4Vector*)ps2GraphicsMan->GetView();
-    t4Vector* pos = getPosition();
-    t4Vector viewPos = mtxMulVec_121F30(viewMtx, pos);
+    t4Vector viewPos = *GrMan->GetView() * *getPosition();
     float z = viewPos.z;
-    cPS2GraphicsMan* graphicsMan = GrMan;
-    float fov = graphicsMan->GetViewportFOV();
     float sinFov, cosFov;
-    fSinCos(fov, sinFov, cosFov);
+    fSinCos(GrMan->GetViewportFOV(), sinFov, cosFov);
     z = z * (sinFov / cosFov);
     z = z * 0.01f;
     if (z < 6.0f)
-    {
-        mLOD = 0;
-    }
+        mLOD = kLOD_Near;
     else
-    {
-        int lod = 2;
-        if (z < 10.0f) lod = 1;
-        mLOD = lod;
-    }
+        mLOD = z < 10.0f ? kLOD_Mid : kLOD_Far;
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/rider", setDefaultIrradiance);
 #ifdef SKIP_ASM
-// From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-// Builds a 0xA0-byte record with cIrradiance_buildDefault and passes it to virtual slot 69 of the object at GrMan.
-
-/**
- * Builds a cleared 160-byte light record (cIrradiance_buildDefault with 0) and hands it to GrMan's virtual slot 69 with 0.
- *
- * Nothing in the source calls it.
- */
+// Nothing calls it.
 extern "C" void setDefaultIrradiance()
 {
-    char rec[160];
-    cIrradiance_buildDefault((t4Vector*)rec, 0);
-    GrMan->SetIrradiance(*(const tIrradianceInfo*)rec, false);
+    tIrradianceInfo irradiance;
+    cIrradiance_buildDefault(irradiance, 0);
+    GrMan->SetIrradiance(irradiance, false);
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/rider", cRider_updateActiveLights);
 #ifdef SKIP_ASM
-/**
- * Picks the world lights that light the rider into its active-light list (unk_794).
- *
- * cWorldLightMan_IntersectLights keeps the 8 best-scoring lights of type 6 among those of the overlap list, scored from the
- * rider's hip position.
- */
+// The strongest lights at the rider, out of those near it.
 void cRider::updateActiveLights()
 {
     t4Vector hipPos = getHipPosition();
-    SSXApp->Game->WorldLightMan->IntersectLights(&hipPos, mOverlapList, ActiveLights, 8);
+    SSXApp->Game->WorldLightMan->IntersectLights(hipPos, mOverlapList, ActiveLights, kMaxActiveLights);
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/rider", cRider_SetRiderLights);
 #ifdef SKIP_ASM
-// tRGB with the constructor the light calls build their colour argument with.
-struct tRGBColour : tRGB {
-    tRGBColour(float r, float g, float b)
-    {
-        R = r;
-        G = g;
-        B = b;
-    }
-};
-extern "C" void addVec3InPlace(void* m, tRGB* v);
-
-/**
- * Builds the rider's light block (PlayerIrradiance) from its environment, active world lights and handler lights.
- *
- * Clears the 10-quadword block, copies the rider's lens-table entry (cRenderStateMan_getIrradiance) to its start, adds
- * cIrradiance_addSunTerm's term at the hip position with cRenderStateMan_RimLightIntensityOffset's value, adds each active light of unk_794
- * (cIrradiance_addWorldLight), then the handler cPlayerLights' extra ambient (addVec3InPlace) and each of its directional
- * lights (cIrradiance_addLightFromDirection).
- */
+// Adds up the light that falls on the rider: the place's, the sun's, the lights' nearby and those of its own effects.
 void cRider::SetRiderLights()
 {
-    cIrradiance::Clear((t4Vector*)&PlayerIrradiance);
-    {
-        (cIrradiance&)PlayerIrradiance = *(cIrradiance*)cRenderStateMan::getIrradiance(getAIIndex());
-    }
+    PlayerIrradiance.Clear();
+    (cIrradiance&)PlayerIrradiance = *cRenderStateMan::getIrradiance(getAIIndex());
     t4Vector hipPos = getHipPosition();
-    tIrradianceInfo* lightState = &PlayerIrradiance;
-    {
-        cIrradiance::addSunTerm((t4Vector*)lightState, &hipPos, cRenderStateMan::RimLightIntensityOffset(getAIIndex()));
-    }
-    for (int i = 0; i < 8; i++) {
-        void* light = ActiveLights[i];
-        if (light != 0)
-            PlayerIrradiance.addWorldLight((float*)&hipPos, (tLightRecord*)light);
+    PlayerIrradiance.addSunTerm(hipPos, cRenderStateMan::RimLightIntensityOffset(getAIIndex()));
+    for (int i = 0; i < kMaxActiveLights; i++) {
+        if (ActiveLights[i] != 0)
+            PlayerIrradiance.addWorldLight(hipPos, ActiveLights[i]);
     }
     cPlayerLights* playerLights = mRiderHandler;
     if (playerLights != 0) {
-        {
-            tRGBColour lightColour(playerLights->mExtraAmbientLight.R, playerLights->mExtraAmbientLight.G,
-                                   playerLights->mExtraAmbientLight.B);
-            addVec3InPlace(&PlayerIrradiance, &lightColour);
-        }
-        for (int j = 0; j < playerLights->mNumDirectionalLights; j++) {
-            t4vect* direction = &playerLights->mDirectionalLightDirections[j];
-            tRGBColour lightColour(playerLights->mDirectionalLightColours[j].R,
-                                   playerLights->mDirectionalLightColours[j].G,
-                                   playerLights->mDirectionalLightColours[j].B);
-            PlayerIrradiance.addLightFromDirection((const float*)direction, &lightColour);
+        PlayerIrradiance.addAmbient(tRGB(playerLights->mExtraAmbientLight.R, playerLights->mExtraAmbientLight.G,
+                                         playerLights->mExtraAmbientLight.B));
+        for (int i = 0; i < playerLights->mNumDirectionalLights; i++) {
+            PlayerIrradiance.addLightFromDirection(playerLights->mDirectionalLightDirections[i],
+                                                   tRGB(playerLights->mDirectionalLightColours[i].R,
+                                                        playerLights->mDirectionalLightColours[i].G,
+                                                        playerLights->mDirectionalLightColours[i].B));
         }
     }
 }
@@ -3661,99 +1837,25 @@ void cRider::SetRiderLights()
 //100%
 INCLUDE_ASM("ai/rider", cRider_renderClip);
 #ifdef SKIP_ASM
-// PORT: PS2-only VU0 microprogram call (lqc2/ctc2/vcallmsr/cfc2); other builds call Vu0SphereHiddenByCurtain
-// (include/vu0prog.h).
-extern char D_828[];
-
-struct sMat_122278 { float m[16]; };
-struct sVE_122278 {
-    short delta;
-    short index;
-    void* fn;
-};
-typedef sMat_122278 (*GetMatFn_122278)(void*);
-typedef int (*TestFn_122278)(void*, void*, void*, sMat_122278*);
-
-static inline int inFrustum_122278(t4Vector* v)
-{
-    cOcclusionMan* inst = SSXApp->Game->OcclusionMan;
-    int mask = (int)inst->m_uiVisMask;
-    for (int i = 0; i < inst->m_iNumActive; i++) {
-        int bit = 1 << i;
-        if (mask & bit) {
-            t4Vector* m = (t4Vector*)(&inst->m_InView[i].pVis->m_fvPlaneCoeffs);
-            int r;
-#if EE_INLINE_ASM
-            __asm__ __volatile__(
-                ".set push\n"
-                ".set noreorder\n"
-                "lqc2      $vf1, %1\n"
-                "lqc2      $vf2, %2\n"
-                "lqc2      $vf3, %3\n"
-                "lqc2      $vf4, %4\n"
-                "lqc2      $vf5, %5\n"
-                "lqc2      $vf6, %6\n"
-                "ctc2.ni   %7, $vi27\n"
-                "vnop\n"
-                "vnop\n"
-                "vcallmsr  $vi27\n"
-                "cfc2.i    %0, $vi1\n"
-                ".set pop\n"
-                : "=&r"(r)
-                : "m"(m[0]), "m"(m[1]), "m"(m[2]), "m"(m[3]), "m"(m[4]), "m"(*v), "r"((int)D_828 >> 3)
-                : "memory");
-#else
-            r = Vu0SphereHiddenByCurtain(*inst->m_InView[i].pVis, *v);
-#endif /* EE_INLINE_ASM */
-            int ok = r == 1;
-            if (ok)
-                return 1;
-        }
-    }
-    return 0;
-}
-
-static inline int test_122278(t4Vector* minp, t4Vector* maxp)
-{
-#if RETAIL_VTABLES
-    cPS2GraphicsMan* ps2GraphicsMan = GrMan;
-    sVE_122278* vt = (sVE_122278*)VPTR_OF(cGraphicsMan, ps2GraphicsMan);
-    char* obj = (char*)ps2GraphicsMan + vt[93].delta;
-    sMat_122278 m = ((GetMatFn_122278)vt[43].fn)((char*)ps2GraphicsMan + vt[43].delta);
-    return ((TestFn_122278)vt[93].fn)(obj, minp, maxp, &m);
-#else
-    t4Matrix m = GrMan->GetNetMatrix();
-    return GrMan->ClipBoundBox(*minp, *maxp, m);
-#endif /* RETAIL_VTABLES */
-}
-
-/**
- * Decides whether the rider is on screen this frame and stores the answer in mIsOnScreen.
- *
- * Off screen when mRenderFlag is clear, the rider is not loaded or unk_AD0 is set. Otherwise on screen unless
- * the graphics manager's box test (virtual slot 93, ClipBoundBox) puts the bounding box outside the view
- * (GM_CLIPCODE_OUTSIDE); with
- * mUseRootPoseOverride the handler's box (+0x80, +0x90) is tried too, and without it a bounding sphere hidden
- * by an occluder of the occlusion manager counts as off screen.
- *
- * @return the new mIsOnScreen: 1 on screen, 0 not
- */
+// Decides whether the rider is on screen: its box in view and no occluder in front of it; a rider whose board is
+// elsewhere also by the board's box.
 int cRider::renderClip()
 {
     if (mRenderFlag == 0 || mLoadStep != kLoadStepDone || mHiddenNIS != 0) {
         mIsOnScreen = 0;
         return 0;
     }
-    mIsOnScreen = test_122278(&mBoundsMin, &mBoundsMax) != GM_CLIPCODE_OUTSIDE;
-    if (mUseRootPoseOverride != 0) {
-        if (mIsOnScreen == 0) {
-            cRiderHandler* handler = mRiderHandler;
-            mIsOnScreen = test_122278(&handler->BoardIntersectBox.MinPoint,
-                    &handler->BoardIntersectBox.MaxPoint) != GM_CLIPCODE_OUTSIDE;
+    mIsOnScreen = GrMan->ClipBoundBox(mBoundsMin, mBoundsMax, GrMan->GetNetMatrix()) != GM_CLIPCODE_OUTSIDE;
+    if (mUseRootPoseOverride) {
+        if (!mIsOnScreen) {
+            const tBoundBox& board = mRiderHandler->BoardIntersectBox;
+            mIsOnScreen = GrMan->ClipBoundBox(board.MinPoint, board.MaxPoint, GrMan->GetNetMatrix())
+                != GM_CLIPCODE_OUTSIDE;
         }
     }
-    if (mUseRootPoseOverride == 0) {
-        if (inFrustum_122278((&mBoundSphere)))
+    if (!mUseRootPoseOverride) {
+        cOcclusionMan* occlusionMan = SSXApp->Game->OcclusionMan;
+        if (occlusionMan->isSphereOccluded(mBoundSphere, occlusionMan->m_uiVisMask))
             mIsOnScreen = 0;
     }
     return mIsOnScreen;
@@ -3763,63 +1865,34 @@ int cRider::renderClip()
 //100%
 INCLUDE_ASM("ai/rider", cRider_renderBody);
 #ifdef SKIP_ASM
-/**
- * Draws the rider's model when it is on screen, then updates the low-detail flag unk_B1C.
- *
- * Picks mLOD (cRider_updateLOD), loads the rider's lights (graphics slot 69 with PlayerIrradiance), sets bits 2-6 of the
- * draw state's word 1 to 5 and draws mAnimModel between two graphics slot-27 calls (with mPosition, then the
- * zero vector). The board and player additive flags come from the handler's cPlayerLights, or uber level 11
- * and up. When the view manager's word +0x14 is 0 or unk_B1C is set, unk_B1C becomes 1 if the rider is off
- * screen or at LOD 2.
- */
+// Draws the rider when on screen. Whether only the least of its animation is needed next is set with the first view.
 void cRider::renderBody()
 {
-    if (mIsOnScreen)
-    {
+    if (mIsOnScreen) {
         cPlayerLights* playerLights = mRiderHandler;
-        int additivePlayer = 0;
-        if (playerLights->mPlayerIsAdditive || mUberLevel >= 11)
-            additivePlayer = 1;
-        int additiveBoard = 0;
-        if (playerLights->mBoardIsAdditive || mUberLevel >= 11)
-            additiveBoard = 1;
-        this->updateLOD();
-        cPS2GraphicsMan* ps2GraphicsMan = GrMan;
-        ps2GraphicsMan->SetIrradiance(PlayerIrradiance, true);
-        cPS2GraphicsMan* graphicsMan = GrMan;
-        int* rs = (int*)graphicsMan->m_pCurrentDrawState;
-        rs[1] = (rs[1] & ~0x7C) | 0x14;
-        graphicsMan->SetViewportZBias(0.0f, mPosition);
+        bool additivePlayer = playerLights->mPlayerIsAdditive || mUberLevel >= 11;
+        bool additiveBoard = playerLights->mBoardIsAdditive || mUberLevel >= 11;
+        updateLOD();
+        GrMan->SetIrradiance(PlayerIrradiance, true);
+        GrMan->SetBlendMode(GM_SRCxSRC_ALPHA__DSTxONE_MINUS_SRC_ALPHA, 0);
+        GrMan->SetViewportZBias(0.0f, mPosition);
         PC_HOOK(rider_draw, this, 1); // PC: online Jam: the other riders drawn as ghosts (pc/net/format.cpp)
         mAnimModel->render(mLOD, additiveBoard, additivePlayer);
         PC_HOOK(rider_draw, this, 0);
-        cPS2GraphicsMan* grManReset = GrMan;
-        grManReset->SetViewportZBias(0.0f, t4vect_Zero);
+        GrMan->SetViewportZBias(0.0f, t4vect_Zero);
     }
-    if ((int)SSXApp->Game->ViewMan->m_uiCurrentView == 0 || mUpdateMinAnimOnly)
-    {
-        int* lowDetailFlag = &mUpdateMinAnimOnly;
-        int lowDetail = 0;
-        if (mIsOnScreen == 0 || mLOD == kLOD_Far)
-            lowDetail = 1;
-        *lowDetailFlag = lowDetail;
-    }
+    if (SSXApp->Game->ViewMan->m_uiCurrentView == 0 || mUpdateMinAnimOnly)
+        mUpdateMinAnimOnly = !mIsOnScreen || mLOD == kLOD_Far;
 }
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ai/rider", cRider_renderLights);
 #ifdef SKIP_ASM
-/**
- * Builds the rider's lights (cRider_SetRiderLights) when it is on screen.
- *
- * @return always 1
- */
 int cRider::renderLights()
 {
-    if (mIsOnScreen != 0) {
+    if (mIsOnScreen)
         SetRiderLights();
-    }
     return 1;
 }
 #endif
@@ -3827,17 +1900,10 @@ int cRider::renderLights()
 //100%
 INCLUDE_ASM("ai/rider", cRider_renderShadow);
 #ifdef SKIP_ASM
-extern "C" void cRider_RenderShadow(cRider* self);
-
-/**
- * Draws the rider's shadow (cRider_RenderShadow) when it is on screen.
- */
 void cRider::renderShadow()
 {
-    if (mIsOnScreen != 0)
-    {
-        this->RenderShadow();
-    }
+    if (mIsOnScreen)
+        RenderShadow();
 }
 #endif
 
@@ -3845,10 +1911,7 @@ void cRider::renderShadow()
 //100%
 INCLUDE_ASM("ai/rider", cRider_renderFX);
 #ifdef SKIP_ASM
-/**
- * Renders the rider's handler FX: cRiderHandler_renderRiderFX on mRiderHandler. Nothing in the source calls it.
- *
- */
+// Nothing calls it.
 void cRider::renderFX()
 {
     mRiderHandler->renderRiderFX();
@@ -3858,11 +1921,6 @@ void cRider::renderFX()
 //100%
 INCLUDE_ASM("ai/rider", cRider_renderAttachedEmitterFX__FPv);
 #ifdef SKIP_ASM
-/**
- * Renders the rider's attached emitter FX: cAttachedEmitterFX_render on mAttachedEmitterFX.
- *
- * cAI_render calls it for every rider last.
- */
 void cRider::renderAttachedEmitterFX()
 {
     mAttachedEmitterFX->render();
@@ -3872,12 +1930,6 @@ void cRider::renderAttachedEmitterFX()
 //100%
 INCLUDE_ASM("ai/rider", cRider_flushActiveLights);
 #ifdef SKIP_ASM
-// MEM_fill looks like memset(dst, value, size).
-extern "C" void* MEM_fill(void* dst, int value, int size);
-
-/**
- * Clears the rider's active-light list (the 8 light pointers at unk_794).
- */
 void cRider::flushActiveLights()
 {
     MEM_fill(ActiveLights, 0, sizeof(ActiveLights));
@@ -3888,114 +1940,32 @@ void cRider::flushActiveLights()
 INCLUDE_ASM("ai/rider", drawEmptyHud2DPass);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-// FAKEMATCH: an empty ASSERT macro (`ASSERT_2680(SSXApp != 0)`, `do { } while (0)`) at entry, an unused `int unused[4]`
-// (frame +0x10), and the (0, 0) store to o->f28 through the layout-identical sV2v_2680 whose by-value ctor stores y
-// before x; plain form 99.17% (99.25% / 99.94% / 99.98% without each alone). Byte-identical and behaves like the plain
-// form; landed marked under
-// the 2026-11-14 ruling (portable, behaviour-preserving steering only); replace it when an honest spelling matches.
-struct sGsState_2680 {
-    unsigned int w0;
-    unsigned int f4_0 : 2;
-    unsigned int f4_2 : 5;
-    unsigned int f4_7 : 5;
-    unsigned int f4_12 : 8;
-    unsigned int f4_20 : 2;
-    unsigned int f4_22 : 1;
-    unsigned int f4_23 : 2;
-    unsigned int f4_25 : 7;
-    unsigned int f8_0 : 5;
-    unsigned int f8_5 : 5;
-    unsigned int f8_10 : 19;
-    unsigned int f8_29 : 3;
-    unsigned int wC;
-    int f10 : 16;
-    unsigned int f10hi : 16;
-};
-
-// The graphics manager (EA name cGraphicsMan_2680, from the prototype); D_004A289C_2680 is the instance.
-class cGraphicsMan_2680 {
-public:
-    char pad[0xE84];
-    sGsState_2680* stateTop;
-    char padE88[0x10D8 - 0xE88];
-    virtual void v0(); virtual void v1(); virtual void v2(); virtual void v3();
-    virtual void v4(); virtual void v5(); virtual void v6(); virtual void v7();
-    virtual void v8(); virtual void v9(); virtual void v10(); virtual void v11();
-    virtual void v12(); virtual void v13(); virtual void v14(); virtual void v15();
-    virtual void v16(); virtual void v17(); virtual void v18(); virtual void v19();
-    virtual void PushViewport();
-    virtual void PopViewport();
-    virtual void v22(); virtual void v23(); virtual void v24();
-    virtual void SetViewportOrthographic(float, float, float, float, int, int, float, float);
-    virtual void v26(); virtual void v27(); virtual void v28(); virtual void v29();
-    virtual void PushView();
-    virtual void PopView();
-    virtual void v32();
-    virtual void SetView(void*);
-};
-
-
-
-
-extern sGsState_2680 sDrawState_s_defaultDrawState;
-extern t4Matrix t4mat_Identity;
-extern int cRenderToggles_m_DisableHUD;
-// Release build: the assert compiles to nothing (gcc still emits its loop notes).
-#define ASSERT_2680(cond) do { } while (0)
-
-
-// PORT: second vec2 temp is built by a by-value ctor.
-struct sV2v_2680 {
-    float x, y;
-    sV2v_2680(float ax, float ay) { y = ay; x = ax; }
-};
-
-
-/**
- * Opens and closes a 640x480 2D pass with the default draw state, drawing nothing, unless the HUD is disabled.
- *
- * Unless cRenderToggles_m_DisableHUD is set: copies the DebugFont object's +0x30 pair to +0x38, calls GrMan's
- * PushViewport and PushView, pushes sDrawState_s_defaultDrawState onto the draw-state stack, sets the viewport and
- * texture, two draw-state fields and the DebugFont's +0x28 pair (2, 2, then 0, 0), and ends with PopView, PopViewport and a
- * stack pop. Nothing in the source calls it.
- */
+// Sets up a 2D pass over the whole screen and draws nothing in it. Nothing calls it.
+// FAKEMATCH: the empty statement at the start and the unused array: probably what is left of an assert and of the text
+// that was drawn here.
 extern "C" void drawEmptyHud2DPass(void)
 {
-    ASSERT_2680(SSXApp != 0);
-    if (cRenderToggles_m_DisableHUD == 0) {
+    do { } while (0);
+    if (!cRenderToggles::m_DisableHUD) {
         cFont* debugFont = SSXApp->Game->DebugFont;
-        (*(t2Vector*)&debugFont->Scale[0]) = (*(t2Vector*)&debugFont->BaseScale[0]);
+        debugFont->Scale = debugFont->BaseScale;
         GrMan->PushViewport();
         GrMan->PushView();
-#if RETAIL_VTABLES
-        cPS2GraphicsMan* ps2GraphicsMan = GrMan;
-        ((cGraphicsMan_2680*)ps2GraphicsMan)->stateTop[1] = ((cGraphicsMan_2680*)ps2GraphicsMan)->stateTop[0];
-        ((cGraphicsMan_2680*)ps2GraphicsMan)->stateTop++;
-        *((cGraphicsMan_2680*)GrMan)->stateTop = sDrawState_s_defaultDrawState;
-#else
         GrMan->PushDrawState();
         GrMan->SetDefaultDrawState();
-#endif /* RETAIL_VTABLES */
-        *GrMan->m_pCurrentDrawState->m_textureState.m_texid = -1;
+        GrMan->SetTexture(-1, 0);
         GrMan->SetViewportOrthographic(0.0f, 0.0f, 640.0f, 480.0f, 0.0f, 1.0f, 0, 0);
         GrMan->SetView1(t4mat_Identity);
-#if RETAIL_VTABLES
-        ((cGraphicsMan_2680*)GrMan)->stateTop->f8_5 = 24;
-        ((cGraphicsMan_2680*)GrMan)->stateTop->f4_2 = 5;
-#else
         GrMan->SetDrawLayer(GM_DRAWLAYER_OVERLAY15);
         GrMan->SetBlendMode(GM_SRCxSRC_ALPHA__DSTxONE_MINUS_SRC_ALPHA, 0);
-#endif /* RETAIL_VTABLES */
-        (*(t2Vector*)&debugFont->ShadowOffset[0]) = t2Vector(2.0f, 2.0f);
-        *(sV2v_2680*)&(*(t2Vector*)&debugFont->ShadowOffset[0]) = sV2v_2680(0.0f, 0.0f);
+        debugFont->ShadowOffset = t2Vector(2.0f, 2.0f);
+        t2Vector none;
+        none.x = none.y = 0.0f;
+        debugFont->ShadowOffset = none;
         GrMan->PopView();
         GrMan->PopViewport();
-#if RETAIL_VTABLES
-        ((cGraphicsMan_2680*)GrMan)->stateTop--;
-#else
         GrMan->PopDrawState();
-#endif /* RETAIL_VTABLES */
-        int framePad[4]; // frame +16 (see FAKEMATCH above)
+        int unused[4];
     }
 }
 #endif
@@ -4003,195 +1973,80 @@ extern "C" void drawEmptyHud2DPass(void)
 //100%
 INCLUDE_ASM("ai/rider", cRider_RenderShadow);
 #ifdef SKIP_ASM
-struct sObj_2898 {
-    char pad0[0x110];
-    t4Matrix mat;                  // 0x110
-    t4Vector f150;                  // 0x150
-    t4Vector f160;                  // 0x160
-    void* f170;                     // 0x170
-};
+// RenderShadow's static direction of the light, straight down, and g++'s flag for it: by their retail names, so that
+// the linker finds them.
+extern t3Vector lightDir __asm__("cRider_RenderShadow_lnorm");
+extern int lightDirIsSet __asm__("D_004A4C00");
 
-struct sVEI3_2898 { short delta; short index; int (*fn)(void*, void*, const t4Vector&); };
-struct sVE4_2898 { short delta; short index; void (*fn)(void*, void*, void*, void*); };
-
-extern int D_004A4C00;
-extern t3Vector cRider_RenderShadow_lnorm;
-
-extern "C" void func_00374D00(void* obj, t3Vector* a, t3Vector* b, t3Vector* dir, t4Matrix* bones, int f);
-extern "C" void cAnimModel_rendershadow(void* model, int lod, t4Vector* a, t4Vector* b);
-
-// PORT: PS2-only VU0 inline asm (4x4 matrix copy).
-static inline void CopyMat_2898(t4Matrix* d, t4Matrix* s)
+// mats[bone].getOffset(). The shift stays: with an index the compiler adds the two the other way round.
+static inline t4Vector offsetOf(const t4Matrix* mats, int bone)
 {
-#if EE_INLINE_ASM
-    __asm__(
-        "lqc2      $vf1, 0x0(%1)\n"
-        "lqc2      $vf2, 0x10(%1)\n"
-        "lqc2      $vf3, 0x20(%1)\n"
-        "lqc2      $vf4, 0x30(%1)\n"
-        "sqc2      $vf1, 0x0(%0)\n"
-        "sqc2      $vf2, 0x10(%0)\n"
-        "sqc2      $vf3, 0x20(%0)\n"
-        "sqc2      $vf4, 0x30(%0)\n"
-        :
-        : "r"(d), "r"(s)
-        : "memory");
-#else
-    *d = *s;
-#endif /* EE_INLINE_ASM */
+    return ((const t4Matrix*)((const char*)mats + (bone << 6)))->getOffset();
 }
 
-static inline void Set3_2898(t3Vector& v, float x, float y, float z)
+static inline void set(t3Vector& v, float x, float y, float z)
 {
     v.x = x;
     v.y = y;
     v.z = z;
 }
 
-static inline cAnimModel* Model_2898(cRider* rider) { return rider->mAnimModel; }
-static inline sObj_2898* Shadow_2898(cRider* rider) { return (sObj_2898*)rider->mShadow; }
-// Translation row of bone i's 0x40-byte matrix.
-static inline t4Vector BonePos_2898(cRider* rider, int i) { return *(t4Vector*)((char*)Model_2898(rider)->SkelMatrices
-        + (i << 6) + 0x30); }
-
-static inline void* Tex_2898(sObj_2898* o) { return o->f170; }
-
-// Word @p i of a graphics manager's current draw state (sDrawState::m_bitGroups).
-static inline unsigned int& drawWord_2898(cPS2GraphicsMan* g, int i) { return g->m_pCurrentDrawState->m_bitGroups[i]; }
-
-/**
- * Renders the rider's projected shadow texture once per frame, and draws the shadow.
- *
- * On the frame's first call (mShadowRendered clear): pushes a draw state, sets up the projection (func_00374D00)
- * centred between bones unk_918 and unk_8E8, lit straight down, with the rider's up axis, renders the model's
- * shadow pass (cAnimModel_rendershadow at LOD 3; board colour grey 0.3, black on the ground; shadow colour grey 0.3)
- * through graphics slots 31, 53, 55, 101, 54 and 32, and pops the state. The shadow itself is drawn on every
- * call (cPlayerShadow_AddShadow).
- */
+// Draws the shadow's texture, once a frame, and hands the shadow to the renderer, in each view.
 void cRider::RenderShadow()
 {
-    if (mShadowRendered == 0) {
+    if (!mShadowRendered) {
         mShadowRendered = 1;
-        cPS2GraphicsMan* ps2GraphicsMan = GrMan;
-        ps2GraphicsMan->m_pCurrentDrawState[1] = ps2GraphicsMan->m_pCurrentDrawState[0];
-        ps2GraphicsMan->m_pCurrentDrawState++;
-        t3Vector center;
-        {
-            t4Vector midpoint = (BonePos_2898(this, LeftLeg.FootSkelIndex)
-                    + BonePos_2898(this, RightLeg.FootSkelIndex)) * 0.5f;
-            center.x = midpoint.x;
-            center.y = midpoint.y;
-            center.z = midpoint.z;
+        GrMan->PushDrawState();
+        t3Vector center((offsetOf(mAnimModel->getSkelMatrices(), LeftLeg.FootSkelIndex)
+                         + offsetOf(mAnimModel->getSkelMatrices(), RightLeg.FootSkelIndex)) * 0.5f);
+        if (!lightDirIsSet) {
+            set(lightDir, 0.0f, 0.0f, -1.0f);
+            lightDirIsSet = 1;
         }
-        if (D_004A4C00 == 0) {
-            Set3_2898(cRider_RenderShadow_lnorm, 0.0f, 0.0f, -1.0f);
-            D_004A4C00 = 1;
-        }
-        t3Vector objUp;
-        {
-            t4Vector upRow = mMatrix.row[2];
-            objUp.x = upRow.x;
-            objUp.y = upRow.y;
-            objUp.z = upRow.z;
-        }
-        float k = 0.3f;
-        func_00374D00(Shadow_2898(this), &center, &objUp, &cRider_RenderShadow_lnorm, Model_2898(this)->SkelMatrices,
-                0);
-        cPS2GraphicsMan* grManPushView = GrMan;
-        drawWord_2898(grManPushView, 2) = ((int)drawWord_2898(grManPushView, 2) & ~0x3E0) | 0x20;
-        drawWord_2898(grManPushView, 1) = (drawWord_2898(grManPushView, 1) & 0xFE7FFFFF) | 0x1000000;
-        drawWord_2898(grManPushView, 1) = drawWord_2898(grManPushView, 1) & 0xFFCFFFFF;
-        drawWord_2898(grManPushView, 1) = (drawWord_2898(grManPushView, 1) & 0xFFF00FFF) | 0x14000;
-        drawWord_2898(grManPushView, 1) = (drawWord_2898(grManPushView, 1) & 0xFFBFFFFF) | 0x400000;
-        drawWord_2898(grManPushView, 1) = ((int)drawWord_2898(grManPushView, 1) & ~0x7C) | 4;
-        grManPushView->PushView();
-#if RETAIL_VTABLES
-        cPS2GraphicsMan* grManLockTex = GrMan;
-        sVEntry<void(void*, void*, int)>* vt3 = (sVEntry<void(void*, void*, int)>*)VPTR_OF(cGraphicsMan, grManLockTex);
-        vt3[53].fn(vthis(grManLockTex, vt3[53]), Shadow_2898(this)->f170, 1);
-        cPS2GraphicsMan* grManClearTex = GrMan;
-        sVEI3_2898* vt4 = (sVEI3_2898*)VPTR_OF(cGraphicsMan, grManClearTex);
-        vt4[55].fn(vthis(grManClearTex, vt4[55]), Tex_2898(Shadow_2898(this)), t4Vector(0.0f, 0.0f, 0.0f, 0.0f));
-#else
-        GrMan->LockFrameToTexture(mShadow->mLockTexture, 1);
-        GrMan->ShadowClearLockTexture(mShadow->mLockTexture, tARGB(0.0f, 0.0f, 0.0f, 0.0f));
-#endif /* RETAIL_VTABLES */
-        if (getMotionState() == 0) {
-            k = 0.0f;
-        }
-        t4Matrix mat;
-        CopyMat_2898(&mat, &Shadow_2898(this)->mat);
-#if RETAIL_VTABLES
-        t4Vector tuvScale = Shadow_2898(this)->f150;
-        t4Vector tuvTrans = Shadow_2898(this)->f160;
-        cPS2GraphicsMan* grManTuvBatch = GrMan;
-        sVE4_2898* vt5 = (sVE4_2898*)VPTR_OF(cGraphicsMan, grManTuvBatch);
-        vt5[101].fn(vthis(grManTuvBatch, vt5[101]), &mat, &tuvScale, &tuvTrans);
-#else
-        GrMan->SetShadowCharMatrices(mat, mShadow->mTUVScale, mShadow->mTUVTrans);
-#endif /* RETAIL_VTABLES */
-        t4Vector boardColour;
-        boardColour.x = 1.0f;
-        boardColour.y = k;
-        boardColour.z = k;
-        boardColour.w = k;
-        t4Vector shadowColour;
-        shadowColour.x = 1.0f;
-        shadowColour.y = 0.3f;
-        shadowColour.z = 0.3f;
-        shadowColour.w = 0.3f;
-        cAnimModel_rendershadow(Model_2898(this), 3, &boardColour, &shadowColour);
-        cPS2GraphicsMan* grManRestoreLock = GrMan;
-        grManRestoreLock->RestoreFrameLock();
-        cPS2GraphicsMan* grManPopView = GrMan;
-        grManPopView->PopView();
-        cPS2GraphicsMan* grManPopState = GrMan;
-        grManPopState->m_pCurrentDrawState--;
+        t3Vector up(getUp());
+        float boardGrey = 0.3f;
+        mShadow->CalculateShadowProjection(center, up, lightDir, mAnimModel->SkelMatrices, 0);
+        GrMan->SetDrawLayer(GM_DRAWLAYER_SHADOW);
+        GrMan->SetPixelTest(GM_DEPTH_ALWAYS, GM_ATEST_NONE, 20);
+        GrMan->SetDepthMask(1);
+        GrMan->SetBlendMode(GM_SRCxONE__DSTxZERO, 0);
+        GrMan->PushView();
+        GrMan->LockFrameToTexture(mShadow->GetShadowLockTID(), 1);
+        GrMan->ShadowClearLockTexture(mShadow->GetShadowLockTID(), tARGB(0.0f, 0.0f, 0.0f, 0.0f));
+        if (getMotionState() == MS_Ground)
+            boardGrey = 0.0f;
+        t4Matrix projMat;
+        Mat4Copy(&projMat, &mShadow->GetTUVProjMat());
+        t4Vector scale = mShadow->GetTUVScale();
+        t4Vector trans = mShadow->GetTUVTrans();
+        GrMan->SetShadowCharMatrices(projMat, scale, trans);
+        tARGB boardColour(1.0f, boardGrey, boardGrey, boardGrey);
+        tARGB riderColour(1.0f, 0.3f, 0.3f, 0.3f);
+        mAnimModel->rendershadow(3, boardColour, riderColour);
+        GrMan->RestoreFrameLock();
+        GrMan->PopView();
+        GrMan->PopDrawState();
     }
-    ((cPlayerShadow*)Shadow_2898(this))->AddShadow();
+    mShadow->AddShadow();
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/rider", cRider_getEventStartPos);
 #ifdef SKIP_ASM
-// A start point's position as a point (w = 1): words 2-4 of the record (tPathStartpoint::Pos). Returning one
-// constructs it in the caller's result.
-struct cRider::tEventStartPos : t4Vector {
-    tEventStartPos(const float* startPoint)
-    {
-        x = startPoint[2];
-        y = startPoint[3];
-        z = startPoint[4];
-        w = 1.0f;
-    }
-};
-
-/**
- * Returns the rider's start position for the event.
- *
- * Looks up start point mAIIndex of type 1 in gPaths (cPathSys_getStartpoint, On Tour cPathSys::getStartpoint) and copies its
- * position (words 2-4) with w = 1.
- *
- * @return the start position
- */
-cRider::tEventStartPos cRider::getEventStartPos()
+t4Vector cRider::getEventStartPos()
 {
-    float* startPoint = (float*)cPathSys_getStartpoint(gPaths, 1, mAIIndex);
-    return tEventStartPos(startPoint);
+    tPathStartpoint* startPoint = PathSys()->getStartpoint(kPATH_START_Default, mAIIndex);
+    return t4Vector(startPoint->Pos, 1.0f);
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/rider", cRider_getVertDangerAngleMin);
 #ifdef SKIP_ASM
-/**
- * Returns 0.92508197, the limit cRider_isInVertZone compares mSmoothedHeading with (at or above it, or below its
- * negative).
- *
- * @return 0.92508197
- */
-float cRider::getVertDangerAngleMin() {
+// 53 degrees. isInVertZone has the number once more.
+float cRider::getVertDangerAngleMin()
+{
     return 0.92508197f;
 }
 #endif
@@ -4199,33 +2054,16 @@ float cRider::getVertDangerAngleMin() {
 //100%
 INCLUDE_ASM("ai/rider", cRider_isInVertZone);
 #ifdef SKIP_ASM
-/**
- * Tells whether the rider's smoothed slope angle is steep enough to count as vert.
- *
- * The limit is 0.925 rad (about 53 degrees) on either side of zero.
- *
- * @return true when mSmoothedHeading >= 0.925 or < -0.925
- */
 bool cRider::isInVertZone()
 {
-    float heading = mSmoothedHeading;
-    float k = 0.92508197f;
-    return heading >= k || heading < -k;
+    float angleMin = 0.92508197f;
+    return mSmoothedHeading >= angleMin || mSmoothedHeading < -angleMin;
 }
 #endif
-
-extern "C" int cRider_isGroundNormalValid(cRider* self);
 
 //100%
 INCLUDE_ASM("ai/rider", cRider_isVertZoneApplicable__FPv);
 #ifdef SKIP_ASM
-/**
- * Returns cRider_isGroundNormalValid for the rider.
- *
- * cRider_updateDangerLevel calls it.
- *
- * @return cRider_isGroundNormalValid's result
- */
 int cRider::isVertZoneApplicable()
 {
     return isGroundNormalValid();
@@ -4235,141 +2073,75 @@ int cRider::isVertZoneApplicable()
 //100%
 INCLUDE_ASM("ai/rider", cRider_updateDangerLevel);
 #ifdef SKIP_ASM
-float cRiderMetrix_evDangerLevelChange_2(void* self, int state) __asm__("cRiderMetrix_evDangerLevelChange__FPv");
-
-/**
- * Updates the rider's danger level (unk_5B0) from the AI's danger manager.
- *
- * Takes the manager's level for mAIIndex (cDangerMan_GetRiderDangerLevel); level 0 becomes 1 when the rider is on the ground
- * in a vert zone. A change goes to cRiderMetrix_evDangerLevelChange on mMetrix, an empty stub in retail.
- */
+// Being on a wall counts as the lowest danger there is.
 void cRider::updateDangerLevel()
 {
-    int old = DangerLevel;
-    int dangerLevel = SSXApp->Game->AI->getDangerMan()->GetRiderDangerLevel(mAIIndex);
-    DangerLevel = dangerLevel;
-    if (dangerLevel == 0)
-    {
-        if (this->isVertZoneApplicable() != 0)
-        {
-            if (isInVertZone())
-                DangerLevel = 1;
-        }
-    }
-    int cur = DangerLevel;
-    if (old != cur)
-        cRiderMetrix_evDangerLevelChange_2(mMetrix, cur);
+    int prevDangerLevel = DangerLevel;
+    DangerLevel = SSXApp->Game->AI->getDangerMan()->GetRiderDangerLevel(mAIIndex);
+    if (DangerLevel == 0 && isVertZoneApplicable() && isInVertZone())
+        DangerLevel = 1;
+    if (prevDangerLevel != DangerLevel)
+        mMetrix->evDangerLevelChange(DangerLevel);
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/rider", cRider_estimateFinishTick);
 #ifdef SKIP_ASM
-/**
- * Estimates the race-clock tick at which the rider will finish.
- *
- * The speed is the distance covered (cRider_getTotalPathDistance's float at +0x4D8, probably the course length, minus
- * mDistToFinish) over the race clock (AI EventTimerTick), but at least 30 minus the AI index per tick.
- *
- * @return the race clock plus mDistToFinish over that speed
- */
+// Assumes the rider goes on at its average speed so far, at least 18 m/s (a little less for each place further back).
 int cRider::estimateFinishTick()
 {
-    int n = SSXApp->Game->AI->EventTimerTick;
-    float rate = (getTotalPathDistance() - mDistToFinish) / (float)n;
-    if (rate < 30.0f - (float)getAIIndex())
-    {
-        rate = 30.0f - (float)getAIIndex();
-    }
-    return n + (int)(mDistToFinish / rate);
+    int now = SSXApp->Game->AI->EventTimerTick;
+    float speed = (getTotalPathDistance() - mDistToFinish) / (float)now;
+    if (speed < 30.0f - (float)getAIIndex())
+        speed = 30.0f - (float)getAIIndex();
+    return now + (int)(mDistToFinish / speed);
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/rider", cRider_estimateFinishScore);
 #ifdef SKIP_ASM
-/**
- * Projects the rider's score at the finish from its score rate so far.
- *
- * n is the metrix word at +0x198 plus 1, and the rate is n over the distance covered (at least 1).
- *
- * @return n plus the remaining distance less 1000 (at least 0) times the rate
- */
+// Assumes the rider goes on scoring at its average so far, except over the last 10 m.
 int cRider::estimateFinishScore()
 {
-    int n = mMetrix->Totals.TotalPoints + 1;
-    float distCovered = getTotalPathDistance() - mDistToFinish;
-    if (distCovered < 1.0f)
-        distCovered = 1.0f;
-    float scorePerDist = (float)n / distCovered;
+    int score = mMetrix->Totals.TotalPoints + 1;
+    float distDone = getTotalPathDistance() - mDistToFinish;
+    if (distDone < 1.0f)
+        distDone = 1.0f;
+    float scoreRate = (float)score / distDone;
     float distLeft = mDistToFinish - 1000.0f;
     if (distLeft < 0.0f)
         distLeft = 0.0f;
-    return n + (int)(distLeft * scorePerDist);
+    return score + (int)(distLeft * scoreRate);
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/rider", cRider_getMissionInt);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" int tEventFlags_isSet1(void* self, int a1);
-
-/**
- * Answers a mission query about the rider.
- *
- * @p query (eMissionQuery): kMQ_Wipeout (MS_Wipeout), kMQ_Reset (CS_Reset), kMQ_Air (MS_Air, or MS_Wipeout with the
- * wipeout motion airborne), kMQ_Ground, kMQ_Railslide, kMQ_GrabHeld / kMQ_TweakHeld / kMQ_UberHeld during a spin
- * (cSpinControl_isGrabHeld, isTweakHeld, isUberHeld on the handler's spin control at +0x230), kMQ_TotalPoints the
- * metrix's points (+0x198), kMQ_NosePress / kMQ_TailPress (PressMode kPM_Nose / kPM_Tail), kMQ_Boosting
- * (mBoostStrength non-zero), kMQ_NumPerfectLanding to kMQ_TotalStylePoints the metrix's +0x138, +0x13C and +0x19C,
- * kMQ_Punching a layer-1 anim of category kANCAT_Punch with event flag 0 set and flag 1 clear. kMQ_Stall, kMQ_OffAxis,
- * kMQ_Inverted and others return 0. The script functions RiderActionFunc,
- * RiderMetricFunc and CurrentRailFunc call it.
- *
- * @param query  the query number
- * @return the answer (a flag or a count)
- */
+// What the world scripts ask about a rider (RiderActionFunc, RiderMetricFunc, CurrentRailFunc).
 int cRider::getMissionInt(eMissionQuery query)
 {
-    int res;
     switch (query) {
     case kMQ_Wipeout:
         return getMotionState() == MS_Wipeout;
     case kMQ_Reset:
         return getControlState() == CS_Reset;
     case kMQ_Air:
-        {
-            bool ok = false;
-            if (getMotionState() == MS_Air
-                || (getMotionState() == MS_Wipeout
-                    && mRiderHandler->WipeoutMotionState == cWipeoutMotion::kWMS_Air)) {
-                ok = true;
-            }
-            return ok;
-        }
+        return getMotionState() == MS_Air
+               || (getMotionState() == MS_Wipeout
+                   && mRiderHandler->WipeoutMotionState == cWipeoutMotion::kWMS_Air);
     case kMQ_Ground:
         return getMotionState() == MS_Ground;
     case kMQ_Railslide:
         return getMotionState() == MS_Railslide;
     case kMQ_GrabHeld:
-        res = 0;
-        if (getControlState() == CS_Spin) {
-            res = mRiderHandler->isGrabHeld() != 0;
-        }
-        return res;
+        return getControlState() == CS_Spin && mRiderHandler->isGrabHeld();
     case kMQ_TweakHeld:
-        res = 0;
-        if (getControlState() == CS_Spin) {
-            res = mRiderHandler->isTweakHeld() != 0;
-        }
-        return res;
+        return getControlState() == CS_Spin && mRiderHandler->isTweakHeld();
     case kMQ_UberHeld:
-        res = 0;
-        if (getControlState() == CS_Spin) {
-            res = mRiderHandler->isUberHeld() != 0;
-        }
-        return res;
+        return getControlState() == CS_Spin && mRiderHandler->isUberHeld();
     case kMQ_NosePress:
         return PressMode == kPM_Nose;
     case kMQ_TailPress:
@@ -4385,13 +2157,9 @@ int cRider::getMissionInt(eMissionQuery query)
     case kMQ_TotalStylePoints:
         return mMetrix->Totals.TotalStylePoints;
     case kMQ_Punching:
-        res = 0;
-        if (mRiderAnim->getCurrentAnimCategory(1) == kANCAT_Punch) {
-            if (mRiderAnim->getCurrentAnimSequence(1)->Events.isSet1(0)) {
-                res = !tEventFlags_isSet1(&mRiderAnim->getCurrentAnimSequence(1)->Events, 1);
-            }
-        }
-        return res;
+        return mRiderAnim->getCurrentAnimCategory(kSEQR_Graft) == kANCAT_Punch
+               && mRiderAnim->getCurrentAnimSequence(kSEQR_Graft)->Events.isSet1(0)
+               && !mRiderAnim->getCurrentAnimSequence(kSEQR_Graft)->Events.isSet1(1);
     }
     return 0;
 }
@@ -4400,33 +2168,18 @@ int cRider::getMissionInt(eMissionQuery query)
 //100%
 INCLUDE_ASM("ai/rider", cRider_getIdentity);
 #ifdef SKIP_ASM
-/**
- * Returns the rider's character id from the BE player interface (cBENewPlayerInterface_getRiderCharID).
- *
- * @return the character id for mAIIndex
- */
 int cRider::getIdentity() const
 {
-    return ((cBENewPlayerInterface*)cBE::getBE()->getInterface(1))->getRiderCharID(mAIIndex);
+    return ((cBENewPlayerInterface*)cBE::getBE()->getInterface(kInt_Newplayer))->getRiderCharID(mAIIndex);
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/rider", cRider_getCheatIdentity);
 #ifdef SKIP_ASM
-extern "C" int cBENewPlayerInterface_getRiderCheatCharID(void* iface, int riderIndex);
-
-/**
- * Returns the cheat character chosen for this rider's player.
- *
- * Asks the new-player interface (cBE interface kind 1) through cBENewPlayerInterface_getRiderCheatCharID for the rider's mAIIndex; game mode code
- * stores the same value in iCheatCharacters.
- *
- * @return the cheat character id for the rider's player
- */
 int cRider::getCheatIdentity()
 {
-    return cBENewPlayerInterface_getRiderCheatCharID(cBE::getBE()->getInterface(1), mAIIndex);
+    return ((cBENewPlayerInterface*)cBE::getBE()->getInterface(kInt_Newplayer))->getRiderCheatCharID(mAIIndex);
 }
 #endif
 
@@ -4434,144 +2187,48 @@ int cRider::getCheatIdentity()
 //100%
 INCLUDE_ASM("ai/rider", cRider_isGroundNormalValid);
 #ifdef SKIP_ASM
-/**
- * Tells whether the rider is on the ground, so that its ground normal is meaningful.
- *
- * @return 1 in motion state MS_Ground, or MS_Wipeout with the wipeout on the ground; otherwise 0
- */
+// The ground normal is only kept up while the rider is on the ground, on its board or tumbling.
 int cRider::isGroundNormalValid()
 {
-    int grounded = 0;
-
-    if (getMotionState() == MS_Ground
-        || (getMotionState() == MS_Wipeout
-            && mRiderHandler->WipeoutMotionState == cWipeoutMotion::kWMS_Ground)) {
-        grounded = 1;
-    }
-    return grounded;
+    return getMotionState() == MS_Ground
+           || (getMotionState() == MS_Wipeout && mRiderHandler->WipeoutMotionState == cWipeoutMotion::kWMS_Ground);
 }
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ai/rider", cRider_transport);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-// g++ 2.95 vtable slot: this-pointer adjustment, index, function (F is the slot's function type;
-// sVEntry<void> is a raw slot). Virtual calls in this unit go through these by hand.
-
-
-// 16-byte vectors with inline constructors (non-POD siblings of t4Vector). The classes differ only in the order
-// their 4-float constructor stores the components; that order decides the float-register allocation of every
-// caller (merging them changes code), so they are kept apart.
-// sVec4 stores x, y, z, w.
-
-
-// PORT: PS2-only VU0 inline asm (4x4 matrix times vector).
-static inline sVec4 MatMulV_3210(const t4Matrix* m, const t4Vector& v)
-{
-#if EE_INLINE_ASM
-    sVec4 r;
-    __asm__(
-        "lqc2       $vf8, %2\n"
-        "lqc2       $vf4, 0x0(%1)\n"
-        "lqc2       $vf5, 0x10(%1)\n"
-        "lqc2       $vf6, 0x20(%1)\n"
-        "lqc2       $vf7, 0x30(%1)\n"
-        "vmulax.xyzw ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw $vf12, $vf7, $vf8w\n"
-        "sqc2       $vf12, %0\n"
-        : "=m"(r)
-        : "r"(m), "o"(v)
-        : "memory");
-    return r;
-#else
-    sVec4 r;
-    r.x = m->row[0].x * v.x + m->row[1].x * v.y + m->row[2].x * v.z + m->row[3].x * v.w;
-    r.y = m->row[0].y * v.x + m->row[1].y * v.y + m->row[2].y * v.z + m->row[3].y * v.w;
-    r.z = m->row[0].z * v.x + m->row[1].z * v.y + m->row[2].z * v.z + m->row[3].z * v.w;
-    r.w = m->row[0].w * v.x + m->row[1].w * v.y + m->row[2].w * v.z + m->row[3].w * v.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (v * s).
-static inline sVec4 Scale_3210(const sVec4& v, float s)
-{
-#if EE_INLINE_ASM
-    sVec4 r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-#else
-    sVec4 r;
-    r.x = v.x * s;
-    r.y = v.y * s;
-    r.z = v.z * s;
-    r.w = v.w * s;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-
-// Inline wrapper: the vector addresses reach cRider_putAt through inline parameters,
-// so they are not CSE'd with the if-chain's temporaries (the target recomputes sp+0x20).
-static inline void SetPath_3210(void* self, sVec4* p, sVec4* d)
-{
-    ((cRider*)self)->putAt(*p, (const float*)d, 0.0f, 5);
-}
-
-/**
- * Teleports the rider to a transform, keeping its speed, with a per-rider offset so riders do not overlap.
- *
- * The rider's replay-cache slot is reset (cReplay_eventReset). The position is the matrix's row 3 plus an offset
- * in the matrix's frame times 100: rider 0 (2, 0), 1 (1, 0), 2 (2, -2), 3 (2, 2), 4 (1, -2), 5 (2, 1); the
- * heading is the matrix's X axis. Ends the trick, sets MS_Ground and CS_Cruise, cancels camera transitions,
- * notifies view 0's camera controller (slot 3), places the rider (cRider_putAt), points the old speed along
- * the new front axis and resets the FX.
- *
- * @param mat  the target transform, row 3 = position (On Tour: const t4Matrix & mat)
- */
+// Takes the rider somewhere else at the speed it has. Each rider comes out at its own place, so that they don't
+// overlap.
 void cRider::transport(const t4Matrix& mat)
 {
     SSXApp->Game->Replay->eventReset(mAIIndex);
-    sVec4 pos = *(const sVec4*)&mat.row[3];
-    sVec4 off(0.0f, 0.0f, 0.0f, 0.0f);
+    t4Vector pos = mat.getOffset();
+    t4Vector offset(0.0f, 0.0f, 0.0f, 0.0f);
     int i = mAIIndex;
-    if (i == 0) {
-        off = sVec4(2.0f, 0.0f, 0.0f, 0.0f);
-    } else if (i == 1) {
-        off = sVec4(1.0f, 0.0f, 0.0f, 0.0f);
-    } else if (i == 2) {
-        off = sVec4(2.0f, -2.0f, 0.0f, 0.0f);
-    } else if (i == 3) {
-        off = sVec4(2.0f, 2.0f, 0.0f, 0.0f);
-    } else if (i == 4) {
-        off = sVec4(1.0f, -2.0f, 0.0f, 0.0f);
-    } else if (i == 5) {
-        off = sVec4(2.0f, 1.0f, 0.0f, 0.0f);
-    }
-    off = Scale_3210(MatMulV_3210(&mat, off), 100.0f);
-    pos += off;
-    sVec4 dir = MatMulV_3210(&mat, t4vect_XAxis);
+    if (i == 0)
+        offset = t4Vector(2.0f, 0.0f, 0.0f, 0.0f);
+    else if (i == 1)
+        offset = t4Vector(1.0f, 0.0f, 0.0f, 0.0f);
+    else if (i == 2)
+        offset = t4Vector(2.0f, -2.0f, 0.0f, 0.0f);
+    else if (i == 3)
+        offset = t4Vector(2.0f, 2.0f, 0.0f, 0.0f);
+    else if (i == 4)
+        offset = t4Vector(1.0f, -2.0f, 0.0f, 0.0f);
+    else if (i == 5)
+        offset = t4Vector(2.0f, 1.0f, 0.0f, 0.0f);
+    offset = mat * offset * 100.0f;
+    pos += offset;
+    t4Vector front = mat * t4vect_XAxis;
     mMetrix->evReset(true);
-    setMotionState(0);
-    setControlState(0);
+    setMotionState(MS_Ground);
+    setControlState(CS_Cruise);
     cancelRiderTransitions();
-    cCameraController* ctrl = SSXApp->Game->ViewMan->PlayerCamera[0]->Controller;
-    ctrl->snap(getAIIndex());
-    float len = Vec4Length(*(sVec4*)&mVelocity);
-    SetPath_3210(this, &pos, &dir);
-    mVelocity = Scale_3210(sVec4(*(sVec4*)&mMatrix.row[1]), len);
+    SSXApp->Game->ViewMan->PlayerCamera[0]->Controller->snap(getAIIndex());
+    float speed = Vec4Length(mVelocity);
+    putAt(pos, front, 0.0f, kAID_CruiseFwd);
+    mVelocity = getFront() * speed;
     mRiderHandler->resetRiderFX();
     mAttachedEmitterFX->clearDisableSnowTrailSpray();
 }
@@ -4580,287 +2237,101 @@ void cRider::transport(const t4Matrix& mat)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ai/rider", cRider_initForMission);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-// g++ 2.95 vtable slot: this-pointer adjustment, index, function (F is the slot's function type;
-// sVEntry<void> is a raw slot). Virtual calls in this unit go through these by hand.
-
-
-
-// m (16 floats, rows 0-3) times v, as Mat4MulVec. The PS2 build's form is g++'s named return value: the asm
-// stores straight into the caller's result.
-#if EE_INLINE_ASM
-static inline t4Vector MatMulV_34D0(const char* m, const t4Vector& v) return r
-{
-    __asm__(
-        "lqc2       $vf8, %2\n"
-        "lqc2       $vf4, 0x0(%1)\n"
-        "lqc2       $vf5, 0x10(%1)\n"
-        "lqc2       $vf6, 0x20(%1)\n"
-        "lqc2       $vf7, 0x30(%1)\n"
-        "vmulax.xyzw ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw $vf12, $vf7, $vf8w\n"
-        "sqc2       $vf12, %0\n"
-        : "=m"(r)
-        : "r"(m), "o"(v)
-        : "memory");
-}
-#else
-static inline t4Vector MatMulV_34D0(const char* m, const t4Vector& v)
-{
-    return *(const t4Matrix*)m * v;
-}
-#endif /* EE_INLINE_ASM */
-
-
-/**
- * Places the rider at a mission's start transform, sitting in a start gate.
- *
- * Position = the matrix's row 3, heading = its X axis. Ends the trick, sets MS_Static and CS_Void, places the
- * rider (cRider_putAt), sets the gate control's GateState to GS_Sit and switches to CS_Gate, cancels camera
- * transitions, resets the FX and, for a rider with a split-screen view, calls slot 4 of that view's chase
- * camera controller.
- *
- * @param mat  the start transform (On Tour: const t4Matrix & mat)
- */
+// Sits the rider down in a mission's start gate.
 void cRider::initForMission(const t4Matrix& mat)
 {
-    t4Vector pos;
-    t4Vector dir;
     SSXApp->Game->Replay->eventReset(mAIIndex);
-    pos = mat.getOffset();
-    dir = MatMulV_34D0(((char*)&mat), t4vect_XAxis);
+    t4Vector pos = mat.getOffset();
+    t4Vector front = mat * t4vect_XAxis;
     mMetrix->evReset(true);
-    setMotionState(3);
-    setControlState(13);
-    putAt(pos, (const float*)&dir, 0.0f, 5);
-    mRiderHandler->GateState = 2;
-    setControlState(6);
+    setMotionState(MS_Static);
+    setControlState(CS_Void);
+    putAt(pos, front, 0.0f, kAID_CruiseFwd);
+    mRiderHandler->GateState = cGateControl::kGS_Sit;
+    setControlState(CS_Gate);
     cancelRiderTransitions();
     mRiderHandler->resetRiderFX();
     mAttachedEmitterFX->clearDisableSnowTrailSpray();
-    if ((unsigned int)mViewIndex < 2) {
+    if (hasView())
         SSXApp->Game->ViewMan->PlayerCamera[mViewIndex]->ChaseController->snapCurrent();
-    }
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/rider", cRider_resetForMission);
 #ifdef SKIP_ASM
-/**
- * Starts an automatic reset for a mission rider.
- *
- * Sets the reset control's IsAutoReset, control state CS_Reset, motion state MS_Static and the gate control's
- * GateState to 0 (GS_GateRock).
- */
+// The reset control takes the rider back to the start of the mission, into the gate.
 void cRider::resetForMission()
 {
     mRiderHandler->IsAutoReset = 1;
-    setControlState(9);
-    setMotionState(3);
-    mRiderHandler->GateState = 0;
+    setControlState(CS_Reset);
+    setMotionState(MS_Static);
+    mRiderHandler->GateState = cGateControl::kGS_GateRock;
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/rider", cRider_OnStartObjectUse);
 #ifdef SKIP_ASM
-extern "C" void cRider_EulerToQuat(cRider* self, tQuaternion* out, float rx, float ry, float rz);
-
-extern sVec4 t4vect_Zero_3640 __asm__("t4vect_Zero");
-extern sVec4 t4vect_ZAxis_3640 __asm__("t4vect_ZAxis");
-
-static inline sVec4 AxisAngle_3640(const sVec4& axis, float angle)
-{
-    float s, c;
-    fSinCos(angle * 0.5f, s, c);
-    return sVec4(s * axis.x, s * axis.y, s * axis.z, c);
-}
-
-// m (16 floats, rows 0-3) times v, as Mat4MulVec. The PS2 build's form is g++'s named return value: the asm
-// stores straight into the caller's result.
-#if EE_INLINE_ASM
-static inline sVec4 MatMulV_3640(const char* m, const sVec4& v) return r
-{
-    __asm__(
-        "lqc2       $vf8, %2\n"
-        "lqc2       $vf4, 0x0(%1)\n"
-        "lqc2       $vf5, 0x10(%1)\n"
-        "lqc2       $vf6, 0x20(%1)\n"
-        "lqc2       $vf7, 0x30(%1)\n"
-        "vmulax.xyzw ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw $vf12, $vf7, $vf8w\n"
-        "sqc2       $vf12, %0\n"
-        : "=m"(r)
-        : "r"(m), "m"(v)
-        : "memory");
-}
-#else
-static inline sVec4 MatMulV_3640(const char* m, const sVec4& v)
-{
-    t4Vector r = *(const t4Matrix*)m * v;
-    return sVec4(r.x, r.y, r.z, r.w);
-}
-#endif /* EE_INLINE_ASM */
-
-// PORT: PS2-only VU0 macro-mode asm (quaternion product a * b).
-static inline sVec4 QuatMul_3640(const sVec4& a, const sVec4& b)
-{
-#if EE_INLINE_ASM
-    sVec4 r;
-    __asm__(
-        "lqc2       $vf4, %1\n"
-        "lqc2       $vf5, %2\n"
-        "vmul.xyzw  $vf7, $vf4, $vf5\n"
-        "vopmula.xyz ACC, $vf4, $vf5\n"
-        "vopmsub.xyz $vf6, $vf5, $vf4\n"
-        "vmulaw.xyz ACC, $vf4, $vf5w\n"
-        "vmaddaw.xyz ACC, $vf5, $vf4w\n"
-        "vsubax.w   ACC, $vf7, $vf7x\n"
-        "vmsubay.w  ACC, $vf0, $vf7y\n"
-        "vmsubz.w   $vf8, $vf0, $vf7z\n"
-        "vmaddw.xyz $vf8, $vf6, $vf0w\n"
-        "sqc2       $vf8, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    sVec4 r;
-    r.x = a.x * b.w + b.x * a.w + (a.y * b.z - b.y * a.z);
-    r.y = a.y * b.w + b.y * a.w + (a.z * b.x - b.z * a.x);
-    r.z = a.z * b.w + b.z * a.w + (a.x * b.y - b.x * a.y);
-    r.w = a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// resets slewed channel i to v (cur and target) with rate z
-static inline void initTrack_3640(cRider* self, int i, float v, float z)
-{
-    self->mSlewed[i].target = v;
-    self->mSlewed[i].cur = v;
-    self->mSlewed[i].rate = z;
-}
-
-
-
-static inline tBEProfileBolt* lookup_3640(cBECharProfileDB* d, int i)
-{
-    short k = d->mpBoltsMap[i];
-    if (k >= 0) {
-        return &((&d->mBolts[0]))[k];
-    }
-    return 0;
-}
-
-/**
- * Starts a scripted sequence (NIS) for the rider: leaves normal control and poses the rider from the script.
- *
- * Sets CS_Void and MS_Static, plays anim 5, sets mIsInNIS and clears the event flag and sound ids. The actor
- * header's (GetSSXActorHeader) isRidingBoard sets mNISShowBoardVisualFX (probe the ground at the board root),
- * hidden sets mHiddenNIS (rider not drawn). The entity's channels give the start position, put through
- * mBaseTransform into mPosition, and three angles in degrees that set mRotation.
- *
- * Velocity and speed are zeroed, the FX and the 19 slewed channels reset (channel 9 to 1), parts 5, 6, 8 and
- * 9 enabled and 4 and 7 disabled at LOD 0; with hideIllegalBoltOn set, the model parts of the rider's owned
- * items (bolt slot flag 0x10) whose definition has flag 0x40 are disabled at every LOD. Ends any boost
- * (cRider_setupBoostWarp(self, 0, 0)).
- *
- * @param playerID  the player that takes the object (passed on to the base)
- */
+// A script (NIS) takes the rider over: it leaves the race and goes to where the script has it.
 void cRider::OnStartObjectUse(int playerID)
 {
-    int buf[12];
+    tSSXFrameActor frameInfo;
     cScriptObjRider::OnStartObjectUse(playerID);
-    setControlState(13);
-    setMotionState(3);
+    setControlState(CS_Void);
+    setMotionState(MS_Static);
     mRiderAnim->reset();
-    mRiderAnim->play(5, false, -1.0f);
+    mRiderAnim->play(kAID_CruiseFwd, false, -1.0f);
     mIsInNIS = 1;
     mWasFlipped = IsRidingFakie;
     mHasTriggeredSpeechEvents = 0;
-    int j;
-    for (j = 3; j >= 0; j--)
-        mSoundHandles[j] = -1;
-    float zeroF;
-    float one = 1.0f;
-    tSSXHeaderActor* rec = GetSSXActorHeader(mpEntity);
-    zeroF = 0.0f;
-    mNISShowBoardVisualFX = rec->isRidingBoard != 0;
+    for (int i = 0; i < 4; i++)
+        mSoundHandles[i] = -1;
+    tSSXHeaderActor* header = GetSSXActorHeader(mpEntity);
+    mNISShowBoardVisualFX = header->isRidingBoard != 0;
     mOnGroundNIS = 1;
-    mHiddenNIS = rec->hidden != 0;
-    GetSSXActorFrame(mpEntity, (tSSXFrameActor*)buf);
-    float* fb = (float*)buf;
-    sVec4 poseVec;
-    poseVec.x = fb[6];
-    poseVec.y = fb[7];
-    poseVec.z = fb[8];
-    poseVec.w = one;
-    mScriptCurrRotX = deg2rad(fb[9]);
-    mScriptCurrRotY = deg2rad(fb[10]);
-    mScriptCurrRotZ = deg2rad(fb[11]);
-    *(sVec4*)&mScriptCurrPosOffset = poseVec;
-    poseVec = MatMulV_3640((char*)&mBaseTransform, *(sVec4*)&mScriptCurrPosOffset);
-    *(sVec4*)&mPosition = poseVec;
-    float ry = mBaseRotY;
-    float rz = mBaseRotX;
-    EulerToQuat(*(tQuaternion*)&poseVec, zeroF,
-                  mScriptCurrRotY + ry,
-                  mScriptCurrRotX + rz);
-    float rx = mBaseRotZ;
-    *(sVec4*)&mRotation = AxisAngle_3640(t4vect_ZAxis_3640, mScriptCurrRotZ + rx - 1.5707964f);
-    *(sVec4*)&mRotation = QuatMul_3640(poseVec, *(sVec4*)&mRotation);
-    this->updateOrientationImplicit();
-    *(sVec4*)&mVelocity = t4vect_Zero_3640;
-    mLastSpeed = zeroF;
+    mHiddenNIS = header->hidden != 0;
+
+    GetSSXActorFrame(mpEntity, &frameInfo);
+    mScriptCurrPosOffset = t4Vector(frameInfo.posX, frameInfo.posY, frameInfo.posZ, 1.0f);
+    mScriptCurrRotX = deg2rad(frameInfo.rotX);
+    mScriptCurrRotY = deg2rad(frameInfo.rotY);
+    mScriptCurrRotZ = deg2rad(frameInfo.rotZ);
+    mPosition = mBaseTransform * mScriptCurrPosOffset;
+    tQuaternion rot;
+    float baseRotY = mBaseRotY;
+    float baseRotX = mBaseRotX;
+    EulerToQuat(rot, 0.0f, mScriptCurrRotY + baseRotY, mScriptCurrRotX + baseRotX);
+    float baseRotZ = mBaseRotZ;
+    getOrientation().Q = AxisAngle(t4vect_ZAxis, mScriptCurrRotZ + baseRotZ - 1.5707964f);
+    getOrientation().Q = rot * getOrientation().Q;
+    updateOrientationImplicit();
+    mVelocity = t4vect_Zero;
+    mLastSpeed = 0.0f;
     mRiderHandler->resetRiderFX();
-    initTrack_3640(this, 0, zeroF, zeroF);
-    initTrack_3640(this, 1, zeroF, zeroF);
-    initTrack_3640(this, 2, zeroF, zeroF);
-    initTrack_3640(this, 3, zeroF, zeroF);
-    initTrack_3640(this, 4, zeroF, zeroF);
-    initTrack_3640(this, 5, zeroF, zeroF);
-    initTrack_3640(this, 6, zeroF, zeroF);
-    initTrack_3640(this, 7, zeroF, zeroF);
-    initTrack_3640(this, 8, zeroF, zeroF);
-    initTrack_3640(this, 9, one, zeroF);
-    initTrack_3640(this, 10, zeroF, zeroF);
-    initTrack_3640(this, 11, zeroF, zeroF);
-    initTrack_3640(this, 12, zeroF, zeroF);
-    initTrack_3640(this, 13, zeroF, zeroF);
-    initTrack_3640(this, 14, zeroF, zeroF);
-    initTrack_3640(this, 15, zeroF, zeroF);
-    initTrack_3640(this, 16, zeroF, zeroF);
-    initTrack_3640(this, 17, zeroF, zeroF);
-    initTrack_3640(this, 18, zeroF, zeroF);
+    resetSliders();
+
     mAnimModel->enablePart(5, 0);
     mAnimModel->enablePart(6, 0);
     mAnimModel->enablePart(8, 0);
     mAnimModel->enablePart(9, 0);
     mAnimModel->disablePart(4, 0);
     mAnimModel->disablePart(7, 0);
-    if (rec->hideIllegalBoltOn != 0) {
-        cBEBoltInterface* iface = (cBEBoltInterface*)cBE::getBE()->getInterface(9);
-        cBEBoltDB* tbl = (cBEBoltDB*)cBEBoltInterface::getBoltDB();
-        cBECharProfileDB* db = (cBECharProfileDB*)iface->getRiderCharProfile(mAIIndex);
-        int identity = getIdentity();
-        int n = tbl->getNumCharBolts(identity);
-        tBEBoltDef* entry = (tBEBoltDef*)tbl->getCharBolts(identity);
-        int i;
-        for (i = 0; i < n; i++, entry++) {
-            int id = entry->modelPart;
-            if (id >= 0 && (entry->flags & 0x40)) {
-                if (lookup_3640(db, entry->id)->flags & 0x10) {
-                    mAnimModel->disablePart(id, 0);
-                    mAnimModel->disablePart(id, 1);
-                    mAnimModel->disablePart(id, 2);
-                    mAnimModel->disablePart(id, 3);
-                }
+    if (header->hideIllegalBoltOn) {
+        cBEBoltInterface* boltInterface = (cBEBoltInterface*)cBE::getBE()->getInterface(kInt_Bolt);
+        cBEBoltDB* boltDB = cBEBoltInterface::getBoltDB();
+        cBECharProfileDB* profile = boltInterface->getRiderCharProfile(mAIIndex);
+        int charID = getIdentity();
+        int numBolts = boltDB->getNumCharBolts(charID);
+        tBEBoltDef* bolt = boltDB->getCharBolts(charID);
+        for (int i = 0; i < numBolts; i++, bolt++) {
+            int part = bolt->modelPart;
+            if (part >= 0 && (bolt->flags & tBEBoltDef::kFlag_HiddenInNIS)
+                && (profile->findBolt(bolt->id)->flags & tBEProfileBolt::kFlag_Visible)) {
+                mAnimModel->disablePart(part, 0);
+                mAnimModel->disablePart(part, 1);
+                mAnimModel->disablePart(part, 2);
+                mAnimModel->disablePart(part, 3);
             }
         }
     }
@@ -4871,67 +2342,27 @@ void cRider::OnStartObjectUse(int playerID)
 //100%
 INCLUDE_ASM("ai/rider", cRider_OnEndObjectUse);
 #ifdef SKIP_ASM
-static inline tBEProfileBolt* lookup_123B48(cBECharProfileDB* d, int i)
+static inline cAnimModel* modelOf(cRider* rider)
 {
-    short k = d->mpBoltsMap[i];
-    if (k >= 0) {
-        return &((&d->mBolts[0]))[k];
-    }
-    return 0;
+    return rider->mAnimModel;
 }
 
-static inline int entId_123B48(tBEBoltDef* e)
+static inline void showPart(cRider* rider, int part, int lod)
 {
-    return e->modelPart;
+    modelOf(rider)->enablePart(part, lod);
 }
 
-static inline int entOn_123B48(tBEBoltDef* e)
-{
-    return e->flags & 0x40;
-}
-
-static inline void* model_123B48(cRider* self)
-{
-    return self->mAnimModel;
-}
-
-static inline void setChan_123B48(cRider* self, int id, int ch)
-{
-    ((cAnimModel*)model_123B48(self))->enablePart(id, ch);
-}
-
-static inline int entItem_123B48(tBEBoltDef* e)
-{
-    return e->id;
-}
-
-static inline unsigned short itemFlags_123B48(cBECharProfileDB* db, tBEBoltDef* e)
-{
-    return lookup_123B48(db, entItem_123B48(e))->flags;
-}
-
-/**
- * Ends a scripted sequence (NIS) and puts the rider back into the race.
- *
- * Ends the script object's use (cScriptObjRider::OnEndObjectUse), resets the rider (cRider_initAlways), calls the
- * audio stub func_002A1BD0 if an event fired, clears the NIS flags, disables parts 5, 6, 8, 9 and 11 and re-enables 4
- * and 7 at LOD 0, re-enables the items cRider_OnStartObjectUse() hid, and stops the up to four sounds in
- * unk_B08.
- *
- * @param playerID  the player that stops using the object (passed on to the base)
- */
+// The script lets the rider go: it is set up anew and what OnStartObjectUse hid comes back.
 void cRider::OnEndObjectUse(int playerID)
 {
     cScriptObjRider::OnEndObjectUse(playerID);
     if (!PC_HOOK_HANDLED(net_podium_reset, this)) // PC: online, the podium's end: the race's rider stays (pc/net)
         initAlways();
-    if (mHasTriggeredSpeechEvents != 0) {
+    if (mHasTriggeredSpeechEvents)
         func_002A1BD0(cAudioInterface_bxAudio());
-    }
     mNISShowBoardVisualFX = 0;
     mLastSpeed = 0;
     mIsInNIS = 0;
-    int* ids = mSoundHandles;
     mHiddenNIS = 0;
     mOnGroundNIS = 1;
     mAnimModel->disablePart(5, 0);
@@ -4941,33 +2372,29 @@ void cRider::OnEndObjectUse(int playerID)
     mAnimModel->disablePart(11, 0);
     mAnimModel->enablePart(4, 0);
     mAnimModel->enablePart(7, 0);
-    if (GetSSXActorHeader(mpEntity)->hideIllegalBoltOn != 0) {
-        cBEBoltInterface* iface = (cBEBoltInterface*)cBE::getBE()->getInterface(9);
-        cBEBoltDB* tbl = (cBEBoltDB*)cBEBoltInterface::getBoltDB();
-        cBECharProfileDB* db = (cBECharProfileDB*)iface->getRiderCharProfile(mAIIndex);
-        int identity = getIdentity();
-        int n = tbl->getNumCharBolts(identity);
-        tBEBoltDef* entry = (tBEBoltDef*)tbl->getCharBolts(identity);
-        int i;
-        for (i = 0; i < n; i++, entry++) {
-            int id = entId_123B48(entry);
-            if (id >= 0 && entOn_123B48(entry)) {
-                if (itemFlags_123B48(db, entry) & 0x10) {
-                    setChan_123B48(this, id, 0);
-                    setChan_123B48(this, id, 1);
-                    setChan_123B48(this, id, 2);
-                    setChan_123B48(this, id, 3);
+    if (GetSSXActorHeader(mpEntity)->hideIllegalBoltOn) {
+        cBEBoltInterface* boltInterface = (cBEBoltInterface*)cBE::getBE()->getInterface(kInt_Bolt);
+        cBEBoltDB* boltDB = cBEBoltInterface::getBoltDB();
+        cBECharProfileDB* profile = boltInterface->getRiderCharProfile(mAIIndex);
+        int charID = getIdentity();
+        int numBolts = boltDB->getNumCharBolts(charID);
+        tBEBoltDef* bolt = boltDB->getCharBolts(charID);
+        for (int i = 0; i < numBolts; i++, bolt++) {
+            int part = bolt->getModelPart();
+            if (part >= 0 && (bolt->flags & tBEBoltDef::kFlag_HiddenInNIS)) {
+                if (profile->getBoltFlags(bolt->id) & tBEProfileBolt::kFlag_Visible) {
+                    showPart(this, part, 0);
+                    showPart(this, part, 1);
+                    showPart(this, part, 2);
+                    showPart(this, part, 3);
                 }
             }
         }
     }
-    int j;
-    for (j = 0; j < 4; j++) {
-        if (ids[j] >= 0) {
-            cAudioInterface_bxAudio()->BANKMONITOR_StopHandle(
-                    ids[j], 1, 0.0f);
-        }
-        ids[j] = -1;
+    for (int i = 0; i < 4; i++) {
+        if (mSoundHandles[i] >= 0)
+            cAudioInterface_bxAudio()->BANKMONITOR_StopHandle(mSoundHandles[i], 1, 0.0f);
+        mSoundHandles[i] = -1;
     }
 }
 #endif
@@ -4975,29 +2402,13 @@ void cRider::OnEndObjectUse(int playerID)
 //100%
 INCLUDE_ASM("ai/rider", cRider_OnInSeqUpdate);
 #ifdef SKIP_ASM
-extern "C" void cRider_DoInSeqAnimUpdate(void*, void*, float, float, int);
-extern "C" void cRider_DoInSeqSoundUpdate(cRider*, void*, float, float, int);
-
-/**
- * Per-frame update from the in-sequence script player while the rider is in an NIS.
- *
- * Reads the entity's channel values (GetSSXActorFrame) and passes them to cRider_DoInSeqAnimUpdate (animation) and
- * cRider_DoInSeqSoundUpdate (sound), probably On Tour's DoInSeqAnimUpdate and DoInSeqSoundUpdate.
- *
- * @param entity  the script player entity (On Tour: pEntity)
- * @param type  the entity type (On Tour: type); unused
- * @param currFrame  the current frame (On Tour: currFrame)
- * @param frameDelta  the frame step (On Tour: frameDelta)
- * @param flags  event bits, passed on to both updates
- */
-void cRider::OnInSeqUpdate(cScriptPlayerEntity* entity, int type, float currFrame, float frameDelta, int flags)
+void cRider::OnInSeqUpdate(cScriptPlayerEntity* pEntity, int type, float currFrame, float frameDelta, int eventBits)
 {
-    int buf[12];
-    if (mIsInNIS)
-    {
-        GetSSXActorFrame(entity, (tSSXFrameActor*)buf);
-        DoInSeqAnimUpdate((tSSXFrameActor*)buf, currFrame, frameDelta, flags);
-        DoInSeqSoundUpdate(buf, currFrame, frameDelta, flags);
+    if (mIsInNIS) {
+        tSSXFrameActor frameInfo;
+        GetSSXActorFrame(pEntity, &frameInfo);
+        DoInSeqAnimUpdate(&frameInfo, currFrame, frameDelta, eventBits);
+        DoInSeqSoundUpdate(&frameInfo, currFrame, frameDelta, eventBits);
     }
 }
 #endif
@@ -5005,45 +2416,25 @@ void cRider::OnInSeqUpdate(cScriptPlayerEntity* entity, int type, float currFram
 //100%
 INCLUDE_ASM("ai/rider", cRider_OnInSeqKeyEvent);
 #ifdef SKIP_ASM
-extern "C" int cSSXAudio_HandleSubjectSpeechEvent(void* self, int type, cRider* rider, void* otherRider);
-
-
-
-/**
- * Handles an in-sequence script's key events: sends its sound events for the rider.
- *
- * Only when @p flags has bit 0x10: reads the entity's channels (GetSSXActorFrame) and, for each event of channel
- * 2 except 0x66, sends ids below 0x64 to the audio system (cSSXAudio_HandleRiderSpeechMessage) and ids from 0x64 on, less 0x64,
- * with the event's subject rider (cSSXScriptEngine_GetSubjectRider) to cSSXAudio_HandleSubjectSpeechEvent. Each event sent sets
- * unk_AC8.
- *
- * @param entity  the script player entity (On Tour: pEntity); its mpOwner is passed to the subject lookup
- * @param type  the entity type (On Tour: type); unused
- * @param currFrame  the current frame (On Tour: currFrame); unused
- * @param flags  event bits; bit 0x10 enables the event handling
- */
-void cRider::OnInSeqKeyEvent(cScriptPlayerEntity* entity, int type, float currFrame, int flags)
+// Has the script's lines spoken: the rider's own (ids below 100) and those that need another rider as their subject.
+void cRider::OnInSeqKeyEvent(cScriptPlayerEntity* pEntity, int type, float currFrame, int eventBits)
 {
-    tSSXFrameActor info;
-    if (flags & 0x10)
-    {
-        GetSSXActorFrame(entity, &info);
-        for (int i = 0; i < info.numSpeechEvent; i++)
-        {
-            tSpeechEvent* event = &(info.pSpeechEventArray)[i];
-            int ev = event->eventID;
-            if (ev == 102) continue;
-            if (ev < 100)
-            {
-                cAudioInterface_bxAudio()->HandleRiderSpeechMessage(ev, this);
+    tSSXFrameActor frameInfo;
+    if (eventBits & 0x10) {
+        GetSSXActorFrame(pEntity, &frameInfo);
+        for (int i = 0; i < frameInfo.numSpeechEvent; i++) {
+            tSpeechEvent* event = &frameInfo.pSpeechEventArray[i];
+            int eventID = event->eventID;
+            if (eventID == 102)
+                continue;
+            if (eventID < 100) {
+                cAudioInterface_bxAudio()->HandleRiderSpeechMessage(eventID, this);
                 mHasTriggeredSpeechEvents = 1;
-            }
-            else
-            {
-                ev -= 100;
-                void* snd = cAudioInterface_bxAudio();
-                void* subjectRider = ScriptEngine->GetSubjectRider(*((signed char*)event->pCustom), entity->mpOwner);
-                cSSXAudio_HandleSubjectSpeechEvent(snd, ev, this, subjectRider);
+            } else {
+                eventID -= 100;
+                cSSXAudio* audio = cAudioInterface_bxAudio();
+                cRider* subject = ScriptEngine->GetSubjectRider(*(signed char*)event->pCustom, pEntity->mpOwner);
+                audio->HandleSubjectSpeechEvent(eventID, this, subject);
                 mHasTriggeredSpeechEvents = 1;
             }
         }
@@ -5054,53 +2445,22 @@ void cRider::OnInSeqKeyEvent(cScriptPlayerEntity* entity, int type, float currFr
 //100%
 INCLUDE_ASM("ai/rider", cRider_GetNISEndPosition);
 #ifdef SKIP_ASM
-
-
-
-
-/**
- * Returns where the rider should end up after its NIS, snapped to the ground.
- *
- * Returns mPosition unchanged when unk_6E4 <= 0. Otherwise byte 5 of the script record picks the point: 0 the
- * current position; 1 start point (type 1, id = AI index); 2 start point (2, 0); 3 by the section manager's
- * location (mBELocationID): kLOCATION_HUB_A to kLOCATION_HUB_E (2, 0), kLOCATION_ABC1 to kLOCATION_EBC3 (2, AI
- * index), others (2, 1); 4 start point (2, AI index), raised by 3000
- * after the snap. A ray from 7000 below to 200 above the point against the Nash grid snaps it to the ground
- * when it hits.
- *
- * @return the end position
- */
+// Where the script says the rider is to go on from, on the ground there, or high above it in the backcountry.
 t4Vector cRider::GetNISEndPosition()
 {
     if (mInUse <= 0)
-        return *(&mPosition);
-    float lift = 0.0f;
-    tSSXHeaderActor* rec = GetSSXActorHeader(mpEntity);
+        return mPosition;
+    float height = 0.0f;
+    tSSXHeaderActor* header = GetSSXActorHeader(mpEntity);
     t4Vector pos = mPosition;
-    switch (rec->scriptEndLocation) {
+    switch (header->scriptEndLocation) {
     case 0:
         break;
     case 1:
-        {
-            float* startPoint = (float*)cPathSys_getStartpoint(gPaths, 1, mAIIndex);
-            t4Vector startPos;
-            startPos.x = startPoint[2];
-            startPos.y = startPoint[3];
-            startPos.z = startPoint[4];
-            startPos.w = 1.0f;
-            pos = startPos;
-        }
+        pos = t4Vector(PathSys()->getStartpoint(kPATH_START_Default, mAIIndex)->Pos, 1.0f);
         break;
     case 2:
-        {
-            float* startPoint = (float*)cPathSys_getStartpoint(gPaths, 2, 0);
-            t4Vector startPos;
-            startPos.x = startPoint[2];
-            startPos.y = startPoint[3];
-            startPos.z = startPoint[4];
-            startPos.w = 1.0f;
-            pos = startPos;
-        }
+        pos = t4Vector(PathSys()->getStartpoint(kPATH_START_Session, 0)->Pos, 1.0f);
         break;
     case 3:
         switch (SSXApp->Game->SectionMan->mBELocationID) {
@@ -5109,62 +2469,30 @@ t4Vector cRider::GetNISEndPosition()
         case kLOCATION_HUB_C:
         case kLOCATION_HUB_D:
         case kLOCATION_HUB_E:
-            {
-                float* startPoint = (float*)cPathSys_getStartpoint(gPaths, 2, 0);
-                t4Vector startPos;
-                startPos.x = startPoint[2];
-                startPos.y = startPoint[3];
-                startPos.z = startPoint[4];
-                startPos.w = 1.0f;
-                pos = startPos;
-            }
+            pos = t4Vector(PathSys()->getStartpoint(kPATH_START_Session, 0)->Pos, 1.0f);
             break;
         case kLOCATION_ABC1:
         case kLOCATION_DBC2:
         case kLOCATION_EBC3:
-            {
-                float* startPoint = (float*)cPathSys_getStartpoint(gPaths, 2, mAIIndex);
-                t4Vector startPos;
-                startPos.x = startPoint[2];
-                startPos.y = startPoint[3];
-                startPos.z = startPoint[4];
-                startPos.w = 1.0f;
-                pos = startPos;
-            }
+            pos = t4Vector(PathSys()->getStartpoint(kPATH_START_Session, mAIIndex)->Pos, 1.0f);
             break;
         default:
-            {
-                float* startPoint = (float*)cPathSys_getStartpoint(gPaths, 2, 1);
-                t4Vector startPos;
-                startPos.x = startPoint[2];
-                startPos.y = startPoint[3];
-                startPos.z = startPoint[4];
-                startPos.w = 1.0f;
-                pos = startPos;
-            }
+            pos = t4Vector(PathSys()->getStartpoint(kPATH_START_Session, 1)->Pos, 1.0f);
             break;
         }
         break;
     case 4:
-        {
-            float* startPoint = (float*)cPathSys_getStartpoint(gPaths, 2, mAIIndex);
-            t4Vector startPos;
-            startPos.x = startPoint[2];
-            startPos.y = startPoint[3];
-            startPos.z = startPoint[4];
-            startPos.w = 1.0f;
-            pos = startPos;
-        }
-        lift = 2999.9426f;
+        pos = t4Vector(PathSys()->getStartpoint(kPATH_START_Session, mAIIndex)->Pos, 1.0f);
+        height = kDropOffHeight;
         break;
     }
-    t4Vector lo = pos + t4vect_ZAxis * -7000.0f;
-    t4Vector hi = pos + t4vect_ZAxis * 200.0f;
-    tIntersectInfo hit;
-    cWorldLine ray(lo, hi, 0.9791667f, kIntPrecision_High);
-    if (SSXApp->Game->BXNash->terrainIntersect1(ray, hit, 0) >= 0.0f)
-        pos = hit.Ipos;
-    pos += t4vect_ZAxis * lift;
+    t4Vector p0 = pos + kPutAtLineBot * t4vect_ZAxis;
+    t4Vector p1 = pos + kPutAtLineTop * t4vect_ZAxis;
+    tIntersectInfo ti;
+    cWorldLine w(p0, p1, kPutAtIdealParam, kIntPrecision_High);
+    if (SSXApp->Game->BXNash->terrainIntersect1(w, ti, 0) >= 0.0f)
+        pos = ti.Ipos;
+    pos += height * t4vect_ZAxis;
     return pos;
 }
 #endif
@@ -5172,109 +2500,54 @@ t4Vector cRider::GetNISEndPosition()
 //100%
 INCLUDE_ASM("ai/rider", cRider_EulerToQuat);
 #ifdef SKIP_ASM
-/**
- * Builds a quaternion from three Euler angles.
- *
- * The result is Rz(rx) Ry(ry) Rx(rz): despite the names, @p rx turns about Z (On Tour: heading) and @p rz
- * about X (On Tour: roll). The rider itself is not used.
- *
- * @param out  receives the quaternion (x, y, z, w)
- * @param rx  heading in radians, about the Z axis
- * @param ry  pitch in radians, about the Y axis
- * @param rz  roll in radians, about the X axis
- */
-void cRider::EulerToQuat(tQuaternion& out, float rx, float ry, float rz)
+// Rolls about X first, then pitches about Y, then turns about Z.
+void cRider::EulerToQuat(tQuaternion& quat, float heading, float pitch, float roll)
 {
-    tQuaternion quat;
-    float sz, cz, sy, cy, sx, cx;
-    fSinCos(rz * 0.5f, sz, cz);
-    fSinCos(ry * 0.5f, sy, cy);
-    fSinCos(rx * 0.5f, sx, cx);
-    float cc = cy * cx;
-    float ss = sy * sx;
-    quat.w = cz * cc + sz * ss;
-    quat.x = sz * cc - cz * ss;
-    quat.y = cz * sy * cx + sz * cy * sx;
-    quat.z = cz * cy * sx - sz * sy * cx;
-    out = quat;
+    tQuaternion q;
+    float sinRoll, cosRoll, sinPitch, cosPitch, sinHeading, cosHeading;
+    fSinCos(roll * 0.5f, sinRoll, cosRoll);
+    fSinCos(pitch * 0.5f, sinPitch, cosPitch);
+    fSinCos(heading * 0.5f, sinHeading, cosHeading);
+    float cc = cosPitch * cosHeading;
+    float ss = sinPitch * sinHeading;
+    q.w = cosRoll * cc + sinRoll * ss;
+    q.x = sinRoll * cc - cosRoll * ss;
+    q.y = cosRoll * sinPitch * cosHeading + sinRoll * cosPitch * sinHeading;
+    q.z = cosRoll * cosPitch * sinHeading - sinRoll * sinPitch * cosHeading;
+    quat = q;
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/rider", cRider_SetNISGroundVectors);
 #ifdef SKIP_ASM
-
-
-
-
-
-static inline float DotV_42B0(t4Vector a, const t4Vector& b)
-{
-    return Vec4Dot(a, b);
-}
-
-
-// Non-POD by-value vector (user copy ctor => passed by invisible reference, no callee copy).
-struct sVecP_42B0 {
-    float x, y, z, w;
-    sVecP_42B0(const t4vect& v) { *(t4vect*)this = v; }
-    sVecP_42B0(const sVecP_42B0& v) { *(t4Vector*)this = *(const t4Vector*)&v; }
-} __attribute__((aligned(16)));
-
-static inline t4Vector SubV_42B0(sVecP_42B0 a, const t4Vector& b)
-{
-    return (*(t4Vector*)&a) - b;
-}
-
-// PORT: the unit declares cRider_SetNISGroundVectors(void*, void*); this definition binds the cRider* view by asm
-// label.
-/**
- * Probes the ground under a position during an NIS (in-game cutscene) and sets the rider's ground vectors.
- *
- * The probe base is @p pRiderPos moved along mGroundSide by mAnimModel->ScaleVect.x * mSlewed[0].cur * 45; a line
- * from 100 below to 200 above it (along mGroundNormal) is built with cWorldLine_cWorldLine and intersected with the
- * terrain through mOverlapList (cOverlapList_terrainIntersect1). The speed is the length of the virtual getVelocity,
- * and LastGroundNormal keeps the previous mGroundNormal. A hit patch sets mGroundPolyId (the patch's m_RID),
- * PatchUV (the hit's u / v) and SurfaceFlags (the patch's m_sSurfaceFlags); otherwise mGroundPolyId becomes -1.
- *
- * On a miss (negative distance): unk_B00 = 0, mGroundNormal = the Z axis, GroundVelocity = zero, mSurfaceType and the four
- * audio values 0. On a hit: the first contact (unk_AFC set, unk_B00 clear) is reported to the rider handler
- * (cRiderHandler_recordSprayBurst with the hit point, its normal, material and the length of its third vector); then unk_B00 = 1,
- * mSurfaceType = the material (0 for -1), mGroundNormal, mGroundContactPoint and GroundVelocity come from the hit, unk_454 =
- * the probe base's height above the hit, mAudioSpeed = speed * 0.00072 (at most 1), mAudioPressure 0.3, mAudioEdging 0,
- * and mAudioBraking = (speed - unk_B04) * 0.0036 (at most 1) when the speed rose since the last call, else 0: the sign
- * looks inverted, but On Tour computes it the same way. Both cases rebuild mGroundForward (row 1 of mMatrix projected
- * onto the ground plane, normalised) and mGroundSide (normal x forward), and store the speed in unk_B04.
- *
- * @param pRiderPos  the position to probe under (mPosition, or the board root bone; see cRider_updateSplit1)
- */
-void cRider::SetNISGroundVectors(void* pRiderPos)
+// Looks for the ground under a rider that a script moves, for its spray, its tracks and its sounds.
+void cRider::SetNISGroundVectors(t4Vector* pRiderPos)
 {
     float speed = Vec4Length(*getVelocity());
-    float sideOffset = mAnimModel->ScaleVect.x * (mSlewed[0].cur * 45.0f);
-    t4Vector probeBase = *(t4Vector*)pRiderPos + *(&mGroundSide) * sideOffset;
-    t4Vector lo = probeBase + *(&mGroundNormal) * -100.0f;
-    t4Vector hi = probeBase + *(&mGroundNormal) * 200.0f;
-    tIntersectInfo hit;
-    cWorldLine ray(lo, hi, 0.5f, kIntPrecision_High);
-    float hitDist = mOverlapList->terrainIntersect1(ray, hit, 0);
-    *(&LastGroundNormal) = *(&mGroundNormal);
-    if (hitDist > 0.0f && hit.Patch != 0) {
-        mGroundPolyId = hit.Patch->m_RID;
-        PatchUV.x = hit.u;
-        PatchUV.y = hit.v;
-        SurfaceFlags = hit.Patch->m_sSurfaceFlags;
+    float leanOffset = mAnimModel->ScaleVect.x * (Lean.cur * 45.0f);
+    t4Vector pos = *pRiderPos + mGroundSide * leanOffset;
+    t4Vector p0 = pos + mGroundNormal * -100.0f;
+    t4Vector p1 = pos + mGroundNormal * 200.0f;
+    tIntersectInfo ti;
+    cWorldLine w(p0, p1, 0.5f, kIntPrecision_High);
+    float param = mOverlapList->terrainIntersect1(w, ti, 0);
+    LastGroundNormal = mGroundNormal;
+    if (param > 0.0f && ti.Patch != 0) {
+        mGroundPolyId = ti.Patch->m_RID;
+        PatchUV.x = ti.u;
+        PatchUV.y = ti.v;
+        SurfaceFlags = ti.Patch->m_sSurfaceFlags;
     } else {
-        mGroundPolyId = 0xFFFFFFFF;
+        mGroundPolyId = tResourceID::Invalid();
     }
-    if (hitDist < 0.0f) {
+    if (param < 0.0f) {
         mOnGroundNIS = 0;
-        *(&mGroundNormal) = t4vect_ZAxis;
-        *(&GroundVelocity) = t4vect_Zero;
-        *(&mGroundForward) = Vec4Normalize(SubV_42B0(*(&mMatrix.row[1]),
-                *(&mGroundNormal) * DotV_42B0(mMatrix.getYAxis(), *(&mGroundNormal))));
-        *(&mGroundSide) = Vec3Cross(*(&mGroundNormal), *(&mGroundForward));
-        mSurfaceType = 0;
+        mGroundNormal = t4vect_ZAxis;
+        GroundVelocity = t4vect_Zero;
+        mGroundForward = Vec4Normalize(getFront() - mGroundNormal * Vec4Dot(getFront(), mGroundNormal));
+        mGroundSide = Vec3Cross(mGroundNormal, mGroundForward);
+        mSurfaceType = eST_Default;
         mAudioBraking = 0.0f;
         mAudioEdging = 0.0f;
         mAudioPressure = 0.0f;
@@ -5282,31 +2555,28 @@ void cRider::SetNISGroundVectors(void* pRiderPos)
         mLastSpeed = speed;
         return;
     }
-    if (mNISShowBoardVisualFX != 0 && mOnGroundNIS == 0) {
-        mRiderHandler->recordSprayBurst(&hit, &hit.Inorm, hit.Stype, Vec4Length(hit.Ivel));
-    }
+    if (mNISShowBoardVisualFX && !mOnGroundNIS)
+        mRiderHandler->recordSprayBurst(&ti, &ti.Inorm, ti.Stype, Vec4Length(ti.Ivel));
     mOnGroundNIS = 1;
-    mSurfaceType = hit.Stype;
-    if (hit.Stype == eST_Undefined)
+    mSurfaceType = ti.Stype;
+    if (ti.Stype == eST_Undefined)
         mSurfaceType = eST_Default;
-    *(&mGroundNormal) = hit.Inorm;
-    *(&mGroundContactPoint) = hit.Ipos;
-    *(&GroundVelocity) = hit.Ivel;
-    *(&mGroundForward) = Vec4Normalize(SubV_42B0(*(&mMatrix.row[1]),
-            *(&mGroundNormal) * DotV_42B0(mMatrix.getYAxis(), *(&mGroundNormal))));
-    *(&mGroundSide) = Vec3Cross(*(&mGroundNormal), *(&mGroundForward));
-    SnowOffset = Vec4Dot(probeBase - hit.Ipos, *(&mGroundNormal));
+    mGroundNormal = ti.Inorm;
+    mGroundContactPoint = ti.Ipos;
+    GroundVelocity = ti.Ivel;
+    mGroundForward = Vec4Normalize(getFront() - mGroundNormal * Vec4Dot(getFront(), mGroundNormal));
+    mGroundSide = Vec3Cross(mGroundNormal, mGroundForward);
+    SnowOffset = Vec4Dot(pos - ti.Ipos, mGroundNormal);
+    // Retail's sign: the sound of braking comes as the rider speeds up. On Tour has the same.
     float speedDrop = mLastSpeed - speed;
     mAudioBraking = 0.0f;
     if (speedDrop < mAudioBraking) {
-        float braking = -speedDrop * 0.0036000002f;
-        mAudioBraking = braking;
-        if (1.0f < braking)
+        mAudioBraking = -speedDrop * 0.0036000002f;
+        if (1.0f < mAudioBraking)
             mAudioBraking = 1.0f;
     }
-    float speedLevel = speed * 0.00072f;
-    mAudioSpeed = speedLevel;
-    if (1.0f < speedLevel)
+    mAudioSpeed = speed * 0.00072f;
+    if (1.0f < mAudioSpeed)
         mAudioSpeed = 1.0f;
     mLastSpeed = speed;
     mAudioPressure = 0.3f;
@@ -5317,404 +2587,103 @@ void cRider::SetNISGroundVectors(void* pRiderPos)
 //100%
 INCLUDE_ASM("ai/rider", cRider_DoInSeqAnimUpdate);
 #ifdef SKIP_ASM
-// On Tour: tAnimID (bitfields SourceID:8, AnimID:24; ctor tAnimID(int s, int i)).
-struct tAnimID {
-    unsigned int SourceID : 8;
-    unsigned int AnimID : 24;
-    tAnimID(int s, int i) { AnimID = i; SourceID = s; }
-};
-
-// cRiderAnimBase::getAIAnimFrame(anim, clip, time), its clip given as this unit's tAnimID (one 32-bit word).
-extern "C" tAnimBlendFrame cRiderAnimBase_getAIAnimFrame(void* riderAnim, int anim, float time, tAnimID clip);
-extern "C" void func_0030ECD8(void* xf, void* model, void* buf, int a3);
-extern "C" void cRiderAnimBase_playFromAnimID(void* anim, int id, tAnimID animId, float t);
-extern "C" int tEventFlags_isJustChanged(void* self, int a1);
-extern "C" void cRider_updateBoundBox_4788(cRider* self, sVec4* p) __asm__("cRider_updateBoundBox");
-
-extern sVec4 t4vect_Origin_124788 __asm__("t4vect_Origin");
-
-
-// PORT: PS2-only VU0 macro-mode asm (quaternion product a * b).
-static inline sVec4 QuatMul_124788(const sVec4& a, const sVec4& b)
-{
-#if EE_INLINE_ASM
-    sVec4 r;
-    __asm__(
-        "lqc2       $vf4, %1\n"
-        "lqc2       $vf5, %2\n"
-        "vmul.xyzw  $vf7, $vf4, $vf5\n"
-        "vopmula.xyz ACC, $vf4, $vf5\n"
-        "vopmsub.xyz $vf6, $vf5, $vf4\n"
-        "vmulaw.xyz ACC, $vf4, $vf5w\n"
-        "vmaddaw.xyz ACC, $vf5, $vf4w\n"
-        "vsubax.w   ACC, $vf7, $vf7x\n"
-        "vmsubay.w  ACC, $vf0, $vf7y\n"
-        "vmsubz.w   $vf8, $vf0, $vf7z\n"
-        "vmaddw.xyz $vf8, $vf6, $vf0w\n"
-        "sqc2       $vf8, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    sVec4 r;
-    r.x = a.x * b.w + b.x * a.w + (a.y * b.z - b.y * a.z);
-    r.y = a.y * b.w + b.y * a.w + (a.z * b.x - b.z * a.x);
-    r.z = a.z * b.w + b.z * a.w + (a.x * b.y - b.x * a.y);
-    r.w = a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (a - b).
-static inline sVec4 Sub_124788(const sVec4& a, const sVec4& b)
-{
-#if EE_INLINE_ASM
-    sVec4 r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    sVec4 r;
-    r.x = a.x - b.x;
-    r.y = a.y - b.y;
-    r.z = a.z - b.z;
-    r.w = a.w - b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (a + b).
-static inline sVec4 Add_124788(const sVec4& a, const sVec4& b)
-{
-#if EE_INLINE_ASM
-    sVec4 r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    sVec4 r;
-    r.x = a.x + b.x;
-    r.y = a.y + b.y;
-    r.z = a.z + b.z;
-    r.w = a.w + b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (vector add-assign).
-static inline void AddEq_124788(sVec4& dst, sVec4 b)
-{
-#if EE_INLINE_ASM
-    __asm__(
-        ".set push\n"
-        ".set noreorder\n"
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        ".set pop\n"
-        : "=m"(dst)
-        : "m"(dst), "m"(b));
-#else
-    dst.x += b.x;
-    dst.y += b.y;
-    dst.z += b.z;
-    dst.w += b.w;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (v rotated by quaternion q).
-static inline sVec4 Rot_124788(const sVec4& q, const sVec4& v)
-{
-#if EE_INLINE_ASM
-    sVec4 r;
-    __asm__(
-        "lqc2      $vf4, %1\n"
-        "lqc2      $vf5, %2\n"
-        "vsub.w    $vf8, $vf8, $vf8\n"
-        "vopmula.xyz ACC, $vf4, $vf5\n"
-        "vopmsub.xyz $vf6, $vf5, $vf4\n"
-        "vopmula.xyz ACC, $vf4, $vf6\n"
-        "vopmsub.xyz $vf7, $vf6, $vf4\n"
-        "vmulaw.xyz ACC, $vf5, $vf0w\n"
-        "vmaddaw.xyz ACC, $vf6, $vf4w\n"
-        "vmaddaw.xyz ACC, $vf6, $vf4w\n"
-        "vmaddaw.xyz ACC, $vf7, $vf0w\n"
-        "vmaddw.xyz $vf8, $vf7, $vf0w\n"
-        "sqc2      $vf8, %0\n"
-        : "=m"(r)
-        : "m"(q), "m"(v)
-        : "memory");
-    return r;
-#else
-    sVec4 r;
-    float diff = q.y * v.z - v.y * q.z;
-    float prod = diff * q.w;
-    float diff1 = q.x * v.y - v.x * q.y;
-    float diff2 = q.z * v.x - v.z * q.x;
-    float diff3 = q.y * diff1 - diff2 * q.z;
-    float prod1 = diff2 * q.w;
-    float diff4 = q.z * diff - diff1 * q.x;
-    float prod2 = diff1 * q.w;
-    float diff5 = q.x * diff2 - diff * q.y;
-    r.x = v.x + prod + prod + diff3 + diff3;
-    r.y = v.y + prod1 + prod1 + diff4 + diff4;
-    r.z = v.z + prod2 + prod2 + diff5 + diff5;
-    r.w = 0.0f;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline sVec4 Scale_124788(const sVec4& v, float s)
-{
-#if EE_INLINE_ASM
-    sVec4 r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-#else
-    sVec4 r;
-    r.x = v.x * s;
-    r.y = v.y * s;
-    r.z = v.z * s;
-    r.w = v.w * s;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 macro-mode asm (4x4 matrix times vector).
-static inline sVec4 MatMulV_124788(const char* m, const sVec4& v)
-{
-#if EE_INLINE_ASM
-    sVec4 r;
-    __asm__(
-        "lqc2       $vf8, %2\n"
-        "lqc2       $vf4, 0x0(%1)\n"
-        "lqc2       $vf5, 0x10(%1)\n"
-        "lqc2       $vf6, 0x20(%1)\n"
-        "lqc2       $vf7, 0x30(%1)\n"
-        "vmulax.xyzw ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw $vf12, $vf7, $vf8w\n"
-        "sqc2       $vf12, %0\n"
-        : "=m"(r)
-        : "r"(m), "m"(v)
-        : "memory");
-    return r;
-#else
-    sVec4 r;
-    r.x = ((t4Matrix*)m)->row[0].x * v.x + ((t4Matrix*)m)->row[1].x * v.y + ((t4Matrix*)m)->row[2].x * v.z
-        + ((t4Matrix*)m)->row[3].x * v.w;
-    r.y = ((t4Matrix*)m)->row[0].y * v.x + ((t4Matrix*)m)->row[1].y * v.y + ((t4Matrix*)m)->row[2].y * v.z
-        + ((t4Matrix*)m)->row[3].y * v.w;
-    r.z = ((t4Matrix*)m)->row[0].z * v.x + ((t4Matrix*)m)->row[1].z * v.y + ((t4Matrix*)m)->row[2].z * v.z
-        + ((t4Matrix*)m)->row[3].z * v.w;
-    r.w = ((t4Matrix*)m)->row[0].w * v.x + ((t4Matrix*)m)->row[1].w * v.y + ((t4Matrix*)m)->row[2].w * v.z
-        + ((t4Matrix*)m)->row[3].w * v.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-static inline sVec4 Conj_124788(const tPose& p)
-{
-    sVec4 r;
-    r.w = (*(sVec4*)&p.Q).w;
-    r.x = (*(sVec4*)&p.Q).x;
-    r.y = (*(sVec4*)&p.Q).y;
-    r.z = (*(sVec4*)&p.Q).z;
-    r.x = -r.x;
-    r.y = -r.y;
-    r.z = -r.z;
-    return r;
-}
-
-static inline tPose Invert_124788(const tPose& a)
-{
-    tPose r;
-    (*(sVec4*)&r.Q) = Conj_124788(a);
-    (*(sVec4*)&r.P) = Add_124788(Scale_124788(Rot_124788((*(sVec4*)&r.Q), Sub_124788((*(sVec4*)&a.P),
-                                                                                      t4vect_Origin_124788)),
-                                              -1.0f),
-                                 t4vect_Origin_124788);
-    return r;
-}
-
-static inline tPose Combine_124788(const tPose& a, const tPose& b)
-{
-    tPose r;
-    (*(sVec4*)&r.Q) = QuatMul_124788((*(sVec4*)&a.Q), (*(sVec4*)&b.Q));
-    (*(sVec4*)&r.P) = Add_124788(Rot_124788((*(sVec4*)&a.Q), Sub_124788((*(sVec4*)&b.P), t4vect_Origin_124788)),
-                                 (*(sVec4*)&a.P));
-    return r;
-}
-
-static inline sVec4 GetFront_124788(cRider* rider)
-{
-    return *(sVec4*)&rider->mMatrix.row[1];
-}
-
-
-
-
-// The unit declares cRider_DoInSeqAnimUpdate(void*, void*, float, float, int); bind the typed definition by asm label.
-/**
- * Drives the rider from an in-game scripted sequence (NIS) frame: starts its animation and follows the scripted
- * position and angles.
- *
- * On a key event (@p eventBits bit 0) whose main anim starts at @p currFrame: maps the script anim to a game anim
- * (cScriptObjRider_ScriptAnimIDToGameAnimInfo), re-bases the rider so the anim's root starts at the hips (custom flag root), applies the start-gate
- * knee/horizontal offsets (drift), flips the heading offset when the anim's heading flag changes, and plays it from its
- * start frame at its speed (cRiderAnimBase_playFromAnimID, sequence 2). On bit 1 with no active anim it plays anim 5.
- *
- * Every call: moves the rider by the change of the script position (+0xAE0, through the script matrix) and turns it by
- * the change of the script Euler angles (+0xAF0..+0xAF8, degrees to radians), runs cRider_updateAnimation(@p
- * frameDelta) and cRider_updateSkeleton (skeleton), sets the velocity from the movement (or the board root's movement with
- * unk_AFC) per frame, toggles anim-model channel 0xB from the sequence's flags, and refreshes the bound box around the
- * hips and cRider_updateCollideInfo.
- *
- * The C definition is cRider_DoInSeqAnimUpdate with an asm label.
- *
- * @param pFrameInfo  the script actor's frame data (On Tour tSSXFrameActor)
- * @param currFrame  the sequence's current frame
- * @param frameDelta  frames advanced this update
- * @param eventBits  bit 0: key event on this frame; bit 1: the sequence ended
- */
+// Animates and moves a rider that a script has taken over. @p eventBits: 1 the script starts something on this frame,
+// 2 it ends something.
 void cRider::DoInSeqAnimUpdate(tSSXFrameActor* pFrameInfo, float currFrame, float frameDelta, int eventBits)
 {
     if (eventBits & 1) {
-        if (pFrameInfo->numMainAnim == 0) {
+        if (pFrameInfo->numMainAnim == 0)
             return;
-        }
         tMainAnim* pCurrMainAnim = pFrameInfo->pMainAnimList;
         tTagCustomMainAnim* pCurrMainAnimCustom = pCurrMainAnim->pCustom;
-        if ((float)pCurrMainAnim->data.scriptStartFrame != currFrame) {
+        if ((float)pCurrMainAnim->data.scriptStartFrame != currFrame)
             return;
-        }
-        float startTime = pCurrMainAnim->data.currObjectFrame * (1.0f / 60.0f);
+        float startTime = pCurrMainAnim->data.currObjectFrame * kUpdateTime;
         int animID;
         int sourceID;
         ScriptAnimIDToGameAnimInfo(pCurrMainAnim->data.objectID, animID, sourceID);
-        tAnimID animInfo(sourceID, animID);
-        if (pCurrMainAnimCustom->alignBody != 0) {
-            tAnimBlendFrame frame = cRiderAnimBase_getAIAnimFrame(mRiderAnim, 432, startTime, animInfo);
-            tPose animPose;
-            func_0030ECD8(&animPose, mAnimModel, &frame, 0);
-            cAnimModel* trk = mAnimModel;
-            sVec4* n = (sVec4*)((mBoneHips << 4) + (int)trk->localPos);
-            tPose node;
-            (*(sVec4*)&node.P) = sVec4(n->x * trk->ScaleVect.x, n->y * trk->ScaleVect.y,
-                                 n->z * trk->ScaleVect.z, n->w * trk->ScaleVect.w);
-            tQuaternion* rot = &mAnimModel->localRot[mBoneHips];
-            node.Q = *rot;
-            tPose y = Combine_124788(node, Invert_124788(animPose));
-            tPose* rx = (tPose*)&mPosition;
-            *rx = Combine_124788(*rx, y);
+        tAnimID gameAnimID;
+        gameAnimID.AnimID = animID;
+        gameAnimID.SourceID = sourceID;
+        if (pCurrMainAnimCustom->alignBody) {
+            // Turn and move the rider to where the animation begins with its hips where they are now.
+            tAnimBlendFrame frame = mRiderAnim->getAIAnimFrame(kAID_ScripterBody, startTime, gameAnimID.word());
+            tPose animPose = mAnimModel->getFrameRoot(frame, 0);
+            tPose hipsPose;
+            hipsPose.P = mAnimModel->getBoneOffset(mBoneHips);
+            hipsPose.Q = mAnimModel->getBoneQuaternion(mBoneHips);
+            tPose align = hipsPose * animPose.invert();
+            getOrientation() = getOrientation() * align;
             updateOrientationImplicit();
-            tPose w = Invert_124788(y);
-            mRiderAnim->changeOrientationOffset(w);
+            mRiderAnim->changeOrientationOffset(align.invert());
         }
-        if (pCurrMainAnimCustom->applySGOffsets != 0) {
+        if (pCurrMainAnimCustom->applySGOffsets) {
             float kneeOffset = getStartGateKneeOffset();
-            mSlewed[18].target = kneeOffset;
-            mSlewed[18].rate = 0;
-            mSlewed[18].cur = kneeOffset;
-            AddEq_124788(*(sVec4*)&mPosition,
-                         Scale_124788(GetFront_124788(this), getStartGateHorizOffset()));
+            KneeOffset.target = kneeOffset;
+            KneeOffset.rate = 0;
+            KneeOffset.cur = kneeOffset;
+            mPosition += getFront() * getStartGateHorizOffset();
             updateOrientationImplicit();
         }
         int isFlipped = pCurrMainAnimCustom->isFlipped != 0;
         if (isFlipped != mWasFlipped) {
             float headingOffset = 0.0f;
-            if (isFlipped) {
+            if (isFlipped)
                 headingOffset = 3.1415927f;
-            }
             mRiderAnim->changeHeadingOffset(headingOffset);
             mWasFlipped = isFlipped;
         }
-        float start = pCurrMainAnim->data.blendInFrames;
+        float blendInFrames = pCurrMainAnim->data.blendInFrames;
         mRiderAnim->FrameRateFactor = pCurrMainAnim->data.playRate;
-        cRiderAnimBase_playFromAnimID(mRiderAnim, 432, animInfo, start * (1.0f / 60.0f));
-        mRiderAnim->getCurrentAnimSequence(2)->setSubAnimTime(0, startTime);
+        mRiderAnim->playFromAnimID(kAID_ScripterBody, gameAnimID.word(), blendInFrames * kUpdateTime);
+        mRiderAnim->getCurrentAnimSequence(kSEQR_Body)->setSubAnimTime(0, startTime);
         mRiderAnim->setupAnimation(0);
         mRiderAnim->FrameRateFactor = 1.0f;
     } else if ((eventBits & 2) && pFrameInfo->numMainAnim == 0) {
-        mRiderAnim->play(5, false, -1.0f);
+        mRiderAnim->play(kAID_CruiseFwd, false, -1.0f);
     }
-    sVec4 oldStart = *(sVec4*)&mScriptCurrPosOffset;
-    *(sVec4*)&mScriptCurrPosOffset = sVec4(pFrameInfo->posX, pFrameInfo->posY, pFrameInfo->posZ, 1.0f);
-    float prevAngX = mScriptCurrRotX;
-    float prevAngY = mScriptCurrRotY;
-    float prevAngZ = mScriptCurrRotZ;
-    sVec4 oldPos = *(sVec4*)&mPosition;
+
+    // Move and turn the rider by as much as the script did since the last frame.
+    t4Vector prevPosOffset = mScriptCurrPosOffset;
+    mScriptCurrPosOffset = t4Vector(pFrameInfo->posX, pFrameInfo->posY, pFrameInfo->posZ, 1.0f);
+    float prevRotX = mScriptCurrRotX;
+    float prevRotY = mScriptCurrRotY;
+    float prevRotZ = mScriptCurrRotZ;
+    t4Vector prevPos = mPosition;
     mScriptCurrRotX = deg2rad(pFrameInfo->rotX);
     mScriptCurrRotY = deg2rad(pFrameInfo->rotY);
     mScriptCurrRotZ = deg2rad(pFrameInfo->rotZ);
-    AddEq_124788(*(sVec4*)&mPosition,
-                 MatMulV_124788((char*)&mBaseTransform,
-                                Sub_124788(*(sVec4*)&mScriptCurrPosOffset, oldStart)));
-    sVec4 delta = Sub_124788(*(sVec4*)&mPosition, oldPos);
-    *(sVec4*)&mVelocity = delta;
-    EulerToQuat(*(tQuaternion*)&delta, mScriptCurrRotZ - prevAngZ, mScriptCurrRotY - prevAngY,
-            mScriptCurrRotX - prevAngX);
-    *(sVec4*)&mRotation = QuatMul_124788(delta, *(sVec4*)&mRotation);
+    mPosition += mBaseTransform * (mScriptCurrPosOffset - prevPosOffset);
+    mVelocity = mPosition - prevPos;
+    tQuaternion deltaRot;
+    EulerToQuat(deltaRot, mScriptCurrRotZ - prevRotZ, mScriptCurrRotY - prevRotY, mScriptCurrRotX - prevRotX);
+    getOrientation().Q = deltaRot * getOrientation().Q;
     updateOrientationImplicit();
-    sVec4* bone = (sVec4*)&mAnimModel->bones[mBoneBoardRoot].pos;
-    sVec4 before = *bone;
+
+    t4Vector* boardPos = &mAnimModel->bones[mBoneBoardRoot].pos;
+    t4Vector prevBoardPos = *boardPos;
     updateAnimation(frameDelta);
     updateSkeleton();
-    if (mNISShowBoardVisualFX != 0) {
-        *(sVec4*)&mVelocity = Sub_124788(*bone, before);
-    }
+    if (mNISShowBoardVisualFX)
+        mVelocity = *boardPos - prevBoardPos;
     if (frameDelta > 0.0f) {
         mVelocity.x = mVelocity.x / frameDelta;
         mVelocity.y = mVelocity.y / frameDelta;
         mVelocity.z = mVelocity.z / frameDelta;
     }
-    tEventFlags* ch = &mRiderAnim->getCurrentAnimSequence(2)->Events;
-    int on = 0;
-    if (ch->isSet1(0) != 0) {
-        on = tEventFlags_isJustChanged(ch, 0) != 0;
-    }
-    if (on) {
+
+    tEventFlags* events = &mRiderAnim->getCurrentAnimSequence(kSEQR_Body)->Events;
+    if (events->isJustSet(0)) {
         mAnimModel->enablePart(11, 0);
-        ch->clear1(0);
-    } else {
-        int on2 = 0;
-        if (ch->isSet1(1) != 0) {
-            on2 = tEventFlags_isJustChanged(ch, 1) != 0;
-        }
-        if (on2) {
-            mAnimModel->disablePart(11, 0);
-            ch->clear1(1);
-        }
+        events->clear1(0);
+    } else if (events->isJustSet(1)) {
+        mAnimModel->disablePart(11, 0);
+        events->clear1(1);
     }
-    sAnimModelBone* hips = &mAnimModel->bones[mBoneHips];
-    sVec4 hipsPos = *(sVec4*)&hips->pos;
+
+    t4Vector hipsPos = mAnimModel->getSkelPose(mBoneHips).P;
     hipsPos.z = mPosition.z;
-    cRider_updateBoundBox_4788(this, &hipsPos);
+    updateBoundBox(&hipsPos);
     updateCollideInfo();
 }
 #endif
@@ -5722,18 +2691,11 @@ void cRider::DoInSeqAnimUpdate(tSSXFrameActor* pFrameInfo, float currFrame, floa
 //100%
 INCLUDE_ASM("ai/rider", cRider_cancelRiderTransitions);
 #ifdef SKIP_ASM
-/**
- * Cancels a camera transition in progress on the rider's view.
- *
- * When the game has a view manager and the rider a view, and Game->TransitionMan[mViewIndex] was started by a rider
- * (eTransitionInitiator_Rider), resets that transition manager with cTransitionMan_EndTransition.
- */
 void cRider::cancelRiderTransitions()
 {
-    cGame* w = SSXApp->Game;
-    if (w->ViewMan != 0 && mViewIndex >= 0)
-    {
-        if (w->getTransitionMan(mViewIndex)->mCurrentInitiator == eTransitionInitiator_Rider)
+    cGame* game = SSXApp->Game;
+    if (game->ViewMan != 0 && mViewIndex >= 0) {
+        if (game->getTransitionMan(mViewIndex)->mCurrentInitiator == eTransitionInitiator_Rider)
             SSXApp->Game->getTransitionMan(mViewIndex)->EndTransition();
     }
 }
@@ -5742,132 +2704,77 @@ void cRider::cancelRiderTransitions()
 //100%
 INCLUDE_ASM("ai/rider", cRider_applyBoost);
 #ifdef SKIP_ASM
-/**
- * Adds an impulse to the rider's velocity, relaunching its air prediction when airborne.
- *
- * In MS_Air, cAirPredictor_startLaunchIntoAir() restarts from mPosition and the new mVelocity (last argument
- * 3333.33).
- *
- * @param impulse  the velocity change (On Tour: const t4Vector & f)
- */
-void cRider::applyBoost(const t4Vector& impulse)
+void cRider::applyBoost(const t4Vector& f)
 {
-    t4Vector* velocity = (&mVelocity);
-    *velocity += impulse;
+    Vec4AddInPlaceSplitNoClobber(mVelocity, f);
     if (getMotionState() == MS_Air)
-        mAirPredictor->startLaunchIntoAir(mPosition, *velocity, kph2cps(120.0f));
+        mAirPredictor->startLaunchIntoAir(mPosition, mVelocity, kph2cps(120.0f));
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/rider", cRider_doFinishEvent);
 #ifdef SKIP_ASM
-extern "C" void cGameModeMan_raceFinish(void* self, int riderIndex, tRiderStats* stats);
-
-
-static inline void* getC0_125108()
-{
-    return SSXApp->GameModeMan;
-}
-
-/**
- * Records that the rider has finished (or did not finish) and tells the game mode, camera and audio.
- *
- * Online (cGameComm present), a human who finished sets the local or remote finished flag. Calls the metrix
- * finish (cRiderMetrix_evFinishRace), sets mFinishTick to the race clock plus mPenaltyTicks and mFinishTime to at least
- * 0, reports cGameModeMan_raceFinish(AI index, the metrix's Totals at +0xFC), switches a split-screen rider's
- * chase camera to the end-race camera and calls cSSXAudio_OnFinishEvent on the audio system. A rider who did not finish
- * also gets ShouldCelebrateAtFinish cleared.
- */
+// The rider crossed the line, or its race is over for another reason (mDidNotFinish).
 void cRider::doFinishEvent()
 {
     cGameComm* gameComm = cGameComm_mGameComm;
-    if (gameComm != 0 && mDidNotFinish == 0 && mIsHuman != 0)
-    {
-        if (mIsLocal != 0)
+    if (gameComm != 0 && !mDidNotFinish && mIsHuman) {
+        if (mIsLocal)
             gameComm->mLocalFinishedRace = 1;
         else
             gameComm->mRemoteFinishedRace = 1;
     }
     mMetrix->evFinishRace();
     mFinishTick = SSXApp->Game->AI->EventTimerTick + mPenaltyTicks;
-    if (mFinishTime < 0.0f) mFinishTime = 0.0f;
-    cGameModeMan_raceFinish(getC0_125108(), getAIIndex(), &mMetrix->Totals);
-    unsigned int k = mViewIndex;
-    if (k < 2)
-    {
-        cGameViewMan* tbl = SSXApp->Game->ViewMan;
-        tbl->PlayerCamera[k]->ChaseController->switchCamera_EndRace();
-    }
+    if (mFinishTime < 0.0f)
+        mFinishTime = 0.0f;
+    cGameModeMan* gameModeMan = SSXApp->GameModeMan;
+    gameModeMan->raceFinish(getAIIndex(), &mMetrix->Totals);
+    if (hasView())
+        SSXApp->Game->ViewMan->PlayerCamera[mViewIndex]->ChaseController->switchCamera_EndRace();
     cAudioInterface_bxAudio()->OnFinishEvent(this);
-    if (mDidNotFinish == true) ShouldCelebrateAtFinish = 0;
+    if (mDidNotFinish == true)
+        ShouldCelebrateAtFinish = 0;
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/rider", cRider_updateFinishTest);
 #ifdef SKIP_ASM
-/**
- * Checks whether a human rider has finished, applying a timed event's time limit.
- *
- * For a human who has not finished, outside game mode kGAMEMODE_FREERIDE: in a timed event (GameModeMan
- * bIsTimedEvent) with race-rule bit 9 clear, once the race clock passes uiTimeLimit (rounded down to whole seconds)
- * the rider gets mDidNotFinish, its finish event and an audio cue (cSSXAudio_SpeakArcadeResult). A rider already marked DNF gets its
- * finish event when the game state is kGFSM_Riding.
- *
- * @return true when the rider has finished (mFinishTime >= 0)
- */
+// Ends a human's race when the event's time is up. True when the rider's race is over.
 bool cRider::updateFinishTest()
 {
-    if (isHuman()) {
-        float finishTime = mFinishTime;
-        float zeroF = 0.0f;
-        int done = finishTime >= zeroF;
-        if (!done) {
-            cBE::getBE()->getInterface(0);
-            if (cBENewRaceInterface_newRace.cGameMode == kGAMEMODE_FREERIDE)
-                return mFinishTime >= zeroF;
-            cSSXApp* app = SSXApp;
-            cGameModeMan* gameModeMan = app->GameModeMan;
-            if (gameModeMan->bIsTimedEvent != 0 && ((cBERules_mRules.MyRules.Flags >> 9) & 1) == 0) {
-                int eventTicks = app->Game->AI->EventTimerTick;
-                int secs = fptoui((float)gameModeMan->uiTimeLimit * (1.0f / 60.0f));
-                PC_HOOK(net_rider_clock, this, &secs); // PC: online Jam: each rider's own clock (pc/net/format.cpp)
-                if (secs * 60 < eventTicks) {
-                    mDidNotFinish = 1;
-                    doFinishEvent();
-                    cAudioInterface_bxAudio()->SpeakArcadeResult(this, 2);
-                    goto end;
-                }
-            }
-            if (mDidNotFinish == true && SSXApp->Game->mCurrentStateID == kGFSM_Riding)
+    if (isHuman() && !isPastLine()) {
+        cBE::getBE()->getInterface(kInt_Newrace);
+        if (cBENewRaceInterface_newRace.cGameMode == kGAMEMODE_FREERIDE)
+            return isPastLine();
+        cSSXApp* app = SSXApp;
+        cGameModeMan* gameModeMan = app->GameModeMan;
+        if (gameModeMan->bIsTimedEvent && ((cBERules_mRules.MyRules.Flags >> 9) & 1) == 0) {
+            int now = app->Game->AI->EventTimerTick;
+            int secs = fptoui((float)gameModeMan->uiTimeLimit * kUpdateTime);
+            PC_HOOK(net_rider_clock, this, &secs); // PC: online Jam: each rider's own clock (pc/net/format.cpp)
+            if (secs * kFrameUpdateHz < now) {
+                mDidNotFinish = 1;
                 doFinishEvent();
+                cAudioInterface_bxAudio()->SpeakArcadeResult(this, 2);
+                return isPastLine();
+            }
         }
+        if (mDidNotFinish == true && SSXApp->Game->mCurrentStateID == kGFSM_Riding)
+            doFinishEvent();
     }
-end:
-    return mFinishTime >= 0.0f;
+    return isPastLine();
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/rider", cRider_quitEvent);
 #ifdef SKIP_ASM
-static inline bool riderHasFinished001253D0(cRider* rider)
-{
-    return rider->mFinishTime >= 0.0f;
-}
-
-/**
- * Marks a rider who quits before finishing as did-not-finish.
- *
- * Sets mDidNotFinish and the rider's entry in the per-rider table cGameModeMan::bGiveUp, which the front-end popups
- * read.
- */
 void cRider::quitEvent()
 {
-    bool finished = riderHasFinished001253D0(this);
-    if (!finished)
-    {
+    if (!isPastLine()) {
         mDidNotFinish = 1;
         cGameModeMan::bGiveUp[getAIIndex()] = 1;
     }
@@ -5877,114 +2784,41 @@ void cRider::quitEvent()
 //100%
 INCLUDE_ASM("ai/rider", cRider_DoInSeqSoundUpdate);
 #ifdef SKIP_ASM
-#define MIN_5448(a, b) ((a) < (b) ? (a) : (b))
-#define MAX_5448(a, b) ((a) < (b) ? (b) : (a))
-
-/**
- * Plays and stops the rider's sounds for an in-game scripted sequence (NIS) frame.
- *
- * First forgets any of the rider's 4 sequence sound handles (mSoundHandles) the bank monitor no longer has. On a key
- * event (bit 0 of @p flags) it walks the frame's sound list while each entry's frame equals @p when, maps
- * the script sound id (cScriptObjRider_ScriptSoundIDToGameSoundInfo), fills a new sound-play slot in the audio system with defaults, the entry's
- * volume (clamped 0..127), the volume control (cSSXAudio_GetCurrAppliedVolumePtr) and the rider's position and closest camera
- * (cSSXAudio_GetClosestCamera1), starts it (cBankSys_SFX_End) and keeps the handle in the entry's slot. At the end of the sequence
- * (bit 1) every slot no longer in the list is stopped.
- *
- * @param vobj  the script actor's frame data (a tSSXFrameActor, On Tour pFrameInfo); walks its pSoundList
- * @param when  the sequence's current frame (On Tour currFrame)
- * @param frameDelta  frames advanced (On Tour frameDelta); unused
- * @param flags  On Tour eventBits: bit 0 key event, bit 1 sequence ended
- */
-void cRider::DoInSeqSoundUpdate(void* vobj, float when, float frameDelta, int flags)
+// Plays the sounds the script has at this frame (eventBits & 1), or stops those that are no longer in its list (& 2).
+void cRider::DoInSeqSoundUpdate(tSSXFrameActor* pFrameInfo, float currFrame, float frameDelta, int eventBits)
 {
-    cRider* self = (cRider*)this;
-    tSSXFrameActor* frame = (tSSXFrameActor*)vobj;
-    int* ids = self->mSoundHandles;
-    cSSXAudio* snd = cAudioInterface_bxAudio();
+    int* handles = mSoundHandles;
+    cSSXAudio* audio = cAudioInterface_bxAudio();
     int i;
     for (i = 0; i < 4; i++) {
-        if (ids[i] >= 0) {
-            if (snd->BANKMONITOR_GetHandle(ids[i],
-                                                   1) == 0)
-                ids[i] = -1;
-        }
+        if (handles[i] >= 0 && audio->BANKMONITOR_GetHandle(handles[i], 1) == 0)
+            handles[i] = -1;
     }
-    if (flags & 1) {
-        tSound* curSound = frame->pSoundList;
-        if (curSound != 0) {
-        const t4Vector* riderPos = &self->mPosition;
-        do {
-            if ((float)curSound->data.scriptStartFrame != when)
+    if (eventBits & 1) {
+        for (tSound* sound = pFrameInfo->pSoundList; sound != 0; sound = sound->pNext) {
+            if (sound->data.scriptStartFrame != currFrame)
                 return;
-            int gameSoundIndex, type;
-            self->ScriptSoundIDToGameSoundInfo(curSound->data.objectID, gameSoundIndex, type);
-            int tp = type;
-            int ar = gameSoundIndex;
-            // the play-option push (cSndPlayOpts_OPTS_Open) inlined on the bank manager's cBankMonitor
-            cBankManager& curTrack = *(cBankSys*)snd;
-            cBankMonitor& trackSub = curTrack;
-            curTrack.mInst++;
-            trackSub.mCurrent[curTrack.mInst] = trackSub.mDefault;
-            curTrack.mPosition[curTrack.mInst] = 0;
-            trackSub.mPosStatic[curTrack.mInst] = 0;
-            trackSub.mBaseVol[curTrack.mInst] = trackSub.mCurrent[curTrack.mInst].vol;
-            trackSub.mVolControl[curTrack.mInst] = 0;
-            trackSub.mCallback[curTrack.mInst] = 0;
-            trackSub.mPtr[curTrack.mInst] = 0;
-            trackSub.mViewport[curTrack.mInst] = 0;
-            trackSub.mVanish[curTrack.mInst] = 0;
-            trackSub.mRadius[curTrack.mInst] = 0;
-            trackSub.mDelay[curTrack.mInst].mCount = 0;
-            trackSub.mDelay[curTrack.mInst].mTime = 100;
-            trackSub.mDelay[curTrack.mInst].mFeedback = 90;
-            trackSub.mDelay[curTrack.mInst].mLevel = 50;
-            trackSub.mExternalVol[curTrack.mInst] = 0;
-            trackSub.mTwoPlayerPan[curTrack.mInst] = 0;
-            trackSub.mTwoPlayerSide[curTrack.mInst] = 0;
-            trackSub.mMapToMaxVol[curTrack.mInst] = 0x7F;
-            trackSub.mCloseOnEnd[curTrack.mInst] = 1;
-            snd->mBank[snd->cBankSys::mInst] = tp;
-            snd->mPatch[snd->cBankSys::mInst] = ar;
-            {
-                cBankManager& volTrack = *snd;
-                cBankMonitor& volOpts = volTrack;
-                volOpts.mBaseVol[volTrack.mInst] = curSound->pCustom->volume;
-                volOpts.mCurrent[volTrack.mInst].vol =
-                    MAX_5448(MIN_5448(volOpts.mBaseVol[volOpts.mInst], 0x7F), 0);
-            }
-            {
-                cStreamSys& pt = *snd;
-                float* volControl = snd->GetCurrAppliedVolumePtr(4, 0);
-                pt.mVolControl[pt.mInst] = volControl;
-            }
-            {
-                cBankManager& posTrack = *snd;
-                posTrack.mPosition[posTrack.mInst] = riderPos;
-                cStreamSys& pt = *snd;
-                int camera = snd->GetClosestCamera1(self);
-                pt.mViewport[pt.mInst] = camera;
-            }
-            int handle = snd->SFX_End();
-            int& handleSlot = ids[curSound->data.trackIndex];
-            handleSlot = handle;
-            curSound = curSound->pNext;
-        } while (curSound != 0);
+            int patch, bank;
+            ScriptSoundIDToGameSoundInfo(sound->data.objectID, patch, bank);
+            audio->SFX_Begin(bank, patch);
+            audio->OPTS_Vol(sound->pCustom->volume);
+            audio->OPTS_VolControl(audio->GetCurrAppliedVolumePtr(keVolumeControl_Character, 0));
+            audio->OPTS_Position(&mPosition);
+            audio->OPTS_Viewport(audio->GetClosestCamera1(this));
+            int handle = audio->SFX_End();
+            int& slot = handles[sound->data.trackIndex];
+            slot = handle;
         }
-    } else if (flags & 2) {
-        int keep[4];
-        int on = 1;
-        for (i = 3; i >= 0; i--)
-            keep[i] = on;
-        tSound* curSound;
-        for (curSound = frame->pSoundList; curSound != 0; curSound = curSound->pNext)
-            keep[curSound->data.trackIndex] = 0;
+    } else if (eventBits & 2) {
+        int stopped[4];
+        for (i = 0; i < 4; i++)
+            stopped[i] = 1;
+        for (tSound* sound = pFrameInfo->pSoundList; sound != 0; sound = sound->pNext)
+            stopped[sound->data.trackIndex] = 0;
         for (i = 0; i < 4; i++) {
-            if (keep[i] != 0) {
-                if (ids[i] >= 0) {
-                    snd->BANKMONITOR_StopHandle(
-                                                        ids[i], 1, 0.0f);
-                    ids[i] = -1;
-                }
+            if (stopped[i] && handles[i] >= 0) {
+                audio->BANKMONITOR_StopHandle(handles[i], 1, 0.0f);
+                handles[i] = -1;
             }
         }
     }

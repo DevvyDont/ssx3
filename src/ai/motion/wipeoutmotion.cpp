@@ -62,9 +62,7 @@ INCLUDE_ASM("ai/motion/wipeoutmotion", _$_14cWipeoutMotion);
 #ifdef SKIP_ASM
 cWipeoutMotion::~cWipeoutMotion()
 {
-    // delete BoardSphereTree: the class can't have its destructor yet, cWorldRider's would run it
-    if (BoardSphereTree != 0)
-        cRiderSphereTree__cRiderSphereTree(BoardSphereTree, 3);
+    delete BoardSphereTree;
 }
 #endif
 

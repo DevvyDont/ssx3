@@ -36,7 +36,7 @@ enum tIntPrecision { kIntPrecision_Low = 0, kIntPrecision_Med = 1, kIntPrecision
 // A ray-cast cache: the patch and triangle the last line / wall test hit (On Tour struct tIntHint, size 0x10, with an
 // inline Clear()). cRider owns two (mLineHint, mWallHint), cCamera one (IntersectionHint, [O] tIntHint). [R] cRider's
 // ctor allocates each with cMemMan_alloc(0x10, "Line Intersect Hint" / "Wall Intersect Hint"); [U] cRider_putAt's
-// inline clear (ClearCache_D660 in ai/rider.cpp, On Tour tIntHint::Clear) zeroes exactly these widths: word 0x0,
+// inline Clear zeroes exactly these widths: word 0x0,
 // halves 0x4 / 0x6, words 0x8 / 0xC.
 struct tIntHint {
     const tPatchRecord* mPatch; // 0x0 [O]; [U] the clear zeroes it; cRiderHandler_writeToReplayFrame reads the patch's
@@ -45,6 +45,8 @@ struct tIntHint {
     unsigned short mV;          // 0x6 [O]; [U] the clear (sh 0x6)
     int mFirstTri;              // 0x8 [O] bool (a word in retail); [U] the clear (sw 0x8)
     int mPrecision;             // 0xC [O] tIntPrecision; [U] the clear (sw 0xC)
+
+    void Clear() { mPatch = 0; mU = 0; mV = 0; mFirstTri = 0; mPrecision = 0; }
 };
 
 CHECK_OFFSET(tIntHint, mPatch, 0x0);

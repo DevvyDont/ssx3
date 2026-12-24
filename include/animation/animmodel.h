@@ -11,9 +11,11 @@
 // comment says which function shows it. Unknown size; only the fields below are known.
 
 #include "common.h"
+#include "bx/memory.h"
 #include "layout.h"
 #include "bx/math3d.h"
 
+struct tARGB;
 struct tTextureRef;             // render/ps2graphicsman.h
 
 // A blended-matrix table (On Tour struct tBlendedMatrixTable, 0x8: NumEntries, Table): [O] On Tour's
@@ -37,7 +39,7 @@ struct sAnimModelLodRef {
 // A part's LOD slot. The 4 slots double as the part's "channels": enabling a part sets used on all 4
 // (cAnimModel_enablePart), drawing checks the slot of the requested LOD (cAnimModel_render).
 struct sAnimModelLod {
-    int used;                   // 0x0
+    bool used;                  // 0x0
     sAnimModelLodRef* refs;     // 0x4 numLodRefs entries (cAnimModel_addModelPartLOD)
 };
 
@@ -75,6 +77,8 @@ struct sAnimModelBone {
 struct t4Vector;
 
 struct cBxReplayFrame;
+
+struct tAnimBlendFrame;    // animation/animsequencer.h
 
 struct cAnimModel {
     /* 0x000 */ int MaxModelParts;          // [O] cAnimModel::MaxModelParts (init(int maxModels, int maxModelVariants));
@@ -115,34 +119,62 @@ struct cAnimModel {
                                             //     cAnimModel_disableAllParts)
     /* 0x158 */ ulong AnimMinPartsMask;              // another such mask (cAnimModel_addAnimMinPart)
 
+    t4Matrix* getSkelMatrices() const { return SkelMatrices; }
     tPose* getSkelPose() { return (tPose*)bones; }      // one for each bone
+    /** Where a bone sits from its parent, at the model's size. */
+    t4Vector getBoneOffset(int bone) const
+    {
+        return t4Vector(localPos[bone].x * ScaleVect.x, localPos[bone].y * ScaleVect.y, localPos[bone].z * ScaleVect.z,
+                        localPos[bone].w * ScaleVect.w);
+    }
+    const tQuaternion& getBoneQuaternion(int bone) const { return (const tQuaternion&)localRot[bone]; }
+    tPose& getSkelPose(int bone) { return ((tPose*)bones)[bone]; }
     const tPose& getSkelPose(int bone) const { return ((tPose*)bones)[bone]; }
-    const tQuaternion& getBoneQuaternion(int bone) const { return localRot[bone]; }
+
+    /** Where an animation has the root bone. */
+#if RETAIL_VTABLES
+    tPose getFrameRoot(const tAnimBlendFrame& frame, int partID) __asm__("func_0030ECD8");
+#else
+    // The PC's own function takes the pose to fill as a pointer (host/drafts/func_0030ECD8.cpp).
+    static void getFrameRoot(tPose* root, cAnimModel* model, const tAnimBlendFrame* frame, int partID)
+        __asm__("func_0030ECD8");
+    tPose getFrameRoot(const tAnimBlendFrame& frame, int partID)
+    {
+        tPose root;
+        getFrameRoot(&root, this, &frame, partID);
+        return root;
+    }
+#endif /* RETAIL_VTABLES */
 
     // Methods bound to their retail symbols by asm labels.
     void addModelPartLOD(int lod, char* part, int index) __asm__("cAnimModel_addModelPartLOD");
-    int isPartEnabled(int i, int channel) __asm__("cAnimModel_isPartEnabled");
+    bool isPartEnabled(int partID, int lod) const __asm__("cAnimModel_isPartEnabled");
+    bool isPartEnabled(int partID) const { return isPartEnabled(partID, 0); }
     void addAnimMinPart(int i) __asm__("cAnimModel_addAnimMinPart");
     void buildSkelMatrices() __asm__("cAnimModel_buildSkelMatrices");
     void applyOffset(t4Vector* offset) __asm__("cAnimModel_applyOffset");
     int getBoneSkelIndex(int idx, const char* name) __asm__("cAnimModel_getBoneSkelIndex");
-    ulong getGraftMask(int idx, char* names) __asm__("cAnimModel_getGraftMask");
+    ulong getGraftMask(int idx, const char* names) __asm__("cAnimModel_getGraftMask");
     void setModelPartVariant(int i, int variant) __asm__("cAnimModel_setModelPartVariant");
     void render(int lod, bool x, int y) __asm__("cAnimModel_render");
-    void rendershadow(int lod, int x, int y) __asm__("cAnimModel_rendershadow");
+    void rendershadow(int lod, const tARGB& boardcol, const tARGB& shdwcol) __asm__("cAnimModel_rendershadow");
     void readFromReplayFrame(cBxReplayFrame* data) __asm__("cAnimModel_readFromReplayFrame");
     void setScale(float lengthScale, float widthScale) __asm__("cAnimModel_setScale");
     void setSkelMatrix(int i, sAnimModelBone* animModelBone) __asm__("cAnimModel_setSkelMatrix");
-    void transform(sAnimModelBone* roots) __asm__("cAnimModel_transform");
+    void transform(const tPose* roots) __asm__("cAnimModel_transform");
     void writeToReplayFrame(cBxReplayFrame* data) __asm__("cAnimModel_writeToReplayFrame");
     void init(int count, int maxVariants) __asm__("cAnimModel_init");
-    void addTextureFile(int item) __asm__("cAnimModel_addTextureFile__FPvi");
-    void enablePart(int i, int channel) __asm__("cAnimModel_enablePart");
-    void disablePart(int i, int channel) __asm__("cAnimModel_disablePart");
+    void addTextureFile(const void* data) __asm__("cAnimModel_addTextureFile__FPvi");
+    void enablePart(int partID, int lod) __asm__("cAnimModel_enablePart");
+    void disablePart(int partID, int lod) __asm__("cAnimModel_disablePart");
+    void disablePart(int partID) { disablePart(partID, -1); }        // at every level of detail
+    void compile(bool allowVariance) __asm__("cAnimModel_compile");
     void disableAllParts() __asm__("cAnimModel_disableAllParts");
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     cAnimModel();
+    ~cAnimModel();
+    static void operator delete(void* p) { operator_delete((int*)p); }
     t4Vector transformHotSpot(int id, int index) __asm__("cAnimModel_transformHotSpot");
 };
 
@@ -188,6 +220,5 @@ typedef char check_sAnimModelPart_size[(sizeof(sAnimModelPart) == 0x58) ? 1 : -1
 typedef char check_sAnimModelBone_size[(sizeof(sAnimModelBone) == 0x20) ? 1 : -1];
 typedef char check_sAnimModelLodRef_size[(sizeof(sAnimModelLodRef) == 0x10) ? 1 : -1];
 
-extern "C" void cAnimModel__cAnimModel(cAnimModel* self, int flags);
 
 #endif

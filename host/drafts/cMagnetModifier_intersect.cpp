@@ -1,4 +1,4 @@
-extern t4Vector t4vect_Zero;
+extern const t4Vector t4vect_Zero;
 
 // NOTE: a t3Vector built from a t4Vector's xyz (On Tour's t3Vector(const t4vect&) constructor; math3d.h's t3Vector has none).
 struct t3VectorFrom4 : t3Vector {

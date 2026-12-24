@@ -67,6 +67,8 @@ struct cPathSys {
     int getTrackPathIndex(const cTrackPath* entry) const __asm__("cPathSys_getTrackPathIndex");
     int getAIPathIndex(const cAIPath* entry) const __asm__("cPathSys_getAIPathIndex");
     bool isStartpoint(tPathStartType type, int startpointId) const __asm__("cPathSys_isStartpoint");
+    // The first start point when there is none of that type with that id.
+    tPathStartpoint* getStartpoint(tPathStartType Type, int Arg) const __asm__("cPathSys_getStartpoint");
     tPathStartpoint* getStartpointByIndex(int index) __asm__("cPathSys_getStartpointByIndex");
     int loadCheckpoints(char* cursor) __asm__("cPathSys_loadCheckpoints");
     int loadStartpoints(char* cursor) __asm__("cPathSys_loadStartpoints");
@@ -109,5 +111,9 @@ CHECK_SIZE(tPathStartpoint, 0x28);
 extern int kPathStartToUID[];
 
 extern "C" void func_0026BAE8(int initialize, int priority);
+
+// The paths and start points of the world that is loaded.
+extern char gPaths[];
+inline cPathSys* PathSys() { return (cPathSys*)gPaths; }
 
 #endif

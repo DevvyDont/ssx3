@@ -82,6 +82,7 @@ struct tEventFlags {
     ulong IsJustChanged;            // 0x8 [O]; [P] isJustChanged / clear: ld/sd 0x8
 
     // Methods bound to their retail symbols by asm labels.
+    bool isJustSet(int bit) { return isSet1(bit) && isJustChanged(bit); }
     int isSet1(int bit) __asm__("tEventFlags_isSet1");
     int isJustChanged(int bit) __asm__("tEventFlags_isJustChanged");
     void clear1(int bit) __asm__("tEventFlags_clear1");
