@@ -396,19 +396,15 @@ segments:
       - [0x209228, cpp, wscript/wscripttask]
       - [0x2097d0, cpp, wscript/wscriptman]
       - [0x20d8d8, cpp, wscript/all_in_one_wscript]
-      - [0x20e4b8, cpp, wscript/wscriptman_rest]
-
-      - [0x20e8b8, cpp, animation/animmodel]
-
-      - [0x2125c8, cpp, seg/seg_2125C8]
-
-      - [0x2128d0, cpp, animation/rideranimbase]
-
-      - [0x214a10, cpp, animation/animsequencer]
-
-      - [0x215cb0, cpp, animation/mdfarchive]
-
-      - [0x2160b0, cpp, animation/gameanimmap]
+      - [0x20e4b8, cpp, animation/animmodel]
+      - [0x211f18, cpp, animation/animdatabase]
+      - [0x212220, cpp, animation/adfdatasource]
+      - [0x2125c8, cpp, animation/rideranimbase]
+      - [0x213c20, cpp, animation/dcmpmain]
+      - [0x214508, cpp, animation/animsequencer]
+      - [0x215978, cpp, animation/mdfarchive]
+      - [0x215d60, cpp, animation/gameanimmap]
+      - [0x2160f8, cpp, animation/all_in_one_animation]
 
       - [0x217898, cpp, bx/bigfile]
 

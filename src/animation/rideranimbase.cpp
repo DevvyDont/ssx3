@@ -1,15 +1,187 @@
 #include "common.h"
+#include "animation/rideranimbase.h"
+#include "bx/bxutil.h"
 #include "eefpu.h"
 #include "animation/animdatabase.h"
 #include "animation/adfdatasource.h"
 #include "bx/math3d.h"
 #include "vtable.h"
 #include "animation/animsequencer.h"
-#include "animation/rideranimbase.h"
 #include "animation/gameanimmap.h"
 #include "bx/mathconst.h"
 #include "bx/memory.h"
 #include "bx/ps2main.h"
+
+//100%
+INCLUDE_ASM("animation/rideranimbase", cAIAnimEventMap_getAnimPlayAttr);
+#ifdef SKIP_ASM
+/**
+ * Returns an animation's play attributes: its 0x1C-byte entry of cAIAnimEventMap_AnimPlayAttr (On Tour's getAnimPlayAttr; this was
+ * once named getBlendInTime). The blend-in time is the float at offset 0x18, and callers also read the entry's first
+ * four words.
+ *
+ * @param animIndex  animation index
+ * @return pointer to the entry
+ */
+extern "C" void *cAIAnimEventMap_getAnimPlayAttr(int animIndex) {
+    return &cAIAnimEventMap_AnimPlayAttr[animIndex];
+}
+#endif
+
+//100%
+INCLUDE_ASM("animation/rideranimbase", cAIAnimEventMap_initMaps);
+#ifdef SKIP_ASM
+struct Range_15E0 {
+    short start;
+    short count;
+};
+
+struct RangeTable_15E0 {
+    Range_15E0 r[0x1B6];
+};
+
+struct Groups_15E0 {
+    int v[0x1D8];
+};
+
+extern Groups_15E0 cAIAnimEventMap_groupOfEntry;
+
+// PORT: the unit declares this as void(int); defined under an asm label with its real type
+extern "C" void cAIAnimEventMap_initMaps_impl(RangeTable_15E0* t) __asm__("cAIAnimEventMap_initMaps");
+/**
+ * Builds the AI animation event map's group ranges from the static group table.
+ *
+ * Clears the counts of the 437 groups, then walks the 472 entries of cAIAnimEventMap_groupOfEntry (a group number per entry)
+ * and records, for each group, the index where its run starts and how many entries it has. A group is
+ * expected to occupy one contiguous run; the start of a group with no entries is left as it was.
+ *
+ * @param rangeTable  the map: one (start, count) pair of shorts per group
+ */
+extern "C" void cAIAnimEventMap_initMaps_impl(RangeTable_15E0* rangeTable)
+{
+    Groups_15E0 tab = cAIAnimEventMap_groupOfEntry;
+    int prev;
+    int i, j;
+    for (j = 436; j >= 0; j--) rangeTable->r[j].count = 0;
+    prev = 438;
+    for (i = 0; i < 472; i++) {
+        int group = tab.v[i];
+        if (group != prev) {
+            prev = group;
+            rangeTable->r[group].start = i;
+        }
+        rangeTable->r[prev].count++;
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("animation/rideranimbase", cAIAnimEventMap_mapAIDToGAD);
+#ifdef SKIP_ASM
+// From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
+struct sWeighted_1710 {
+    int value;
+    int weight;
+    int flags;
+};
+extern sWeighted_1710 cAIAnimEventMap_weightedVariants[];
+
+/**
+ * Picks the game animation for an AI animation id: a weighted random choice among the id's variants that pass a filter.
+ *
+ * The id's run of variants (start, count) comes from @p eventMap's range table, built by cAIAnimEventMap_initMaps; the
+ * variants are 12-byte entries of cAIAnimEventMap_weightedVariants (value, weight, flags). An id with one variant returns its value without
+ * checking the filter. Otherwise the weights of the variants whose flags contain every bit of @p mask are summed,
+ * AIrand() % total is drawn and reduced by each eligible weight in turn, and the first variant that brings it to 0 or
+ * below wins; the run's last variant is the fallback.
+ *
+ * Quirks: when no variant passes the filter the total is 0 and the modulo divides by zero; because the test is <= 0,
+ * the first eligible variant gets one draw more than its weight and the last one draw fewer (likely bug: < 0 was
+ * meant).
+ *
+ * @param eventMap  the AI animation event map (only its range table is read)
+ * @param idx  the AI animation id
+ * @param mask  the filter bits a variant must have
+ * @return the chosen variant's value (a game animation data id)
+ */
+extern "C" int cAIAnimEventMap_mapAIDToGAD(RangeTable_15E0* eventMap, int idx, int mask)
+{
+    int start = eventMap->r[idx].start;
+    int i, end, total;
+    if (eventMap->r[idx].count == 1) return cAIAnimEventMap_weightedVariants[start].value;
+    end = start + eventMap->r[idx].count;
+    total = 0;
+    for (int j = start; j < end; j++) {
+        if ((cAIAnimEventMap_weightedVariants[j].flags & mask) == mask) total += cAIAnimEventMap_weightedVariants[j].weight;
+    }
+    int roll = AIrand() % total;
+    for (i = start; i < end; i++) {
+        if ((cAIAnimEventMap_weightedVariants[i].flags & mask) == mask) {
+            roll -= cAIAnimEventMap_weightedVariants[i].weight;
+            if (roll <= 0) return cAIAnimEventMap_weightedVariants[i].value;
+        }
+    }
+    return cAIAnimEventMap_weightedVariants[end - 1].value;
+}
+#endif
+
+//100%
+INCLUDE_ASM("animation/rideranimbase", func_00311860);
+#ifdef SKIP_ASM
+extern char str_error[];
+
+/**
+ * Returns str_error.
+ *
+ * cRiderAnimBase_getAIAnimName calls it (passing the animation id, which it ignores), so every AI animation name in
+ * this build is that string.
+ *
+ * @return str_error
+ */
+extern "C" void *func_00311860(void) {
+    return str_error;
+}
+#endif
+
+//100% - objdiff report; single-function view differs only in a relocation name
+INCLUDE_ASM("animation/rideranimbase", cRiderAnimBase_initAIAnimEventMap);
+#ifdef SKIP_ASM
+extern "C" int cMemMan_alloc(int, char *, int, int);
+extern "C" void cAIAnimEventMap_initMaps(int);
+
+/**
+ * Allocates the shared AI animation event map and fills it.
+ *
+ * Allocates 0x6D4 bytes ("AIAnimEventMap"), keeps the pointer in cRiderAnimBase::AIAnimEventMap and runs
+ * cAIAnimEventMap_initMaps() on it.
+ */
+void cRiderAnimBase::initAIAnimEventMap() {
+    int temp_2;
+
+    temp_2 = cMemMan_alloc(1748, "AIAnimEventMap", 0, 0);
+    cRiderAnimBase::AIAnimEventMap = temp_2;
+    cAIAnimEventMap_initMaps(temp_2);
+}
+#endif
+
+//100%
+INCLUDE_ASM("animation/rideranimbase", cRiderAnimBase_purgeAIAnimEventMap);
+#ifdef SKIP_ASM
+extern "C" void operator_delete__FPi(int);
+
+/**
+ * Frees the shared AI animation event map and clears its pointer.
+ *
+ * Deletes cRiderAnimBase::AIAnimEventMap (operator delete) and sets it to 0; the undo of
+ * cRiderAnimBase_initAIAnimEventMap.
+ */
+void cRiderAnimBase::purgeAIAnimEventMap() {
+    operator_delete__FPi(cRiderAnimBase::AIAnimEventMap);
+    cRiderAnimBase::AIAnimEventMap = 0;
+}
+#endif
+
+extern "C" void *cAIAnimEventMap_getAnimPlayAttr(int animIndex);
 
 //100%
 INCLUDE_ASM("animation/rideranimbase", cRiderAnimBase_cRiderAnimBase);
@@ -86,8 +258,6 @@ int cRiderAnimBase::getSequencer(int slot)
 //100%
 INCLUDE_ASM("animation/rideranimbase", cRiderAnimBase_getAIAnimSequencerName);
 #ifdef SKIP_ASM
-extern "C" tAIAnimPlayAttr* cAIAnimEventMap_getAnimPlayAttr(int anim);
-
 /**
  * Returns the name of the sequencer that AI anim @p anim plays on.
  *
@@ -99,7 +269,7 @@ extern "C" tAIAnimPlayAttr* cAIAnimEventMap_getAnimPlayAttr(int anim);
  */
 int cRiderAnimBase::getAIAnimSequencerName(int anim)
 {
-    int i = cAIAnimEventMap_getAnimPlayAttr(anim)->SequencerID;
+    int i = ((tAIAnimPlayAttr*)cAIAnimEventMap_getAnimPlayAttr(anim))->SequencerID;
     return cRiderAnimBase::sequencerNames[i];
 }
 #endif
@@ -168,7 +338,7 @@ int cRiderAnimBase::getCurrentAnimCategory(int i)
     if (anim == kAID_Invalid) {
         return 0;
     }
-    return cAIAnimEventMap_getAnimPlayAttr(anim)->AnimCategory;
+    return ((tAIAnimPlayAttr*)cAIAnimEventMap_getAnimPlayAttr(anim))->AnimCategory;
 }
 #endif
 
@@ -505,15 +675,15 @@ int cRiderAnimBase::onInput(cAnimSequencer* vseq, int anim, int animid, bool isD
     cAnimSequence* node;
     if (blend == 0.0f)
         seq->expireAll();
-    if (cAIAnimEventMap_getAnimPlayAttr(anim)->UpdateRule == kAAU_CYCLE)
+    if (((tAIAnimPlayAttr*)cAIAnimEventMap_getAnimPlayAttr(anim))->UpdateRule == kAAU_CYCLE)
     {
         node = (cAnimSequence*)seq->playAndLoop(anim, animid, 0.0f);
     }
     else
     {
         node = (cAnimSequence*)seq->playAndHold(anim, animid, 0.0f);
-        if (cAIAnimEventMap_getAnimPlayAttr(anim)->UpdateRule == kAAU_FWD
-            || cAIAnimEventMap_getAnimPlayAttr(anim)->ExpireRule != kAAE_NOP)
+        if (((tAIAnimPlayAttr*)cAIAnimEventMap_getAnimPlayAttr(anim))->UpdateRule == kAAU_FWD
+            || ((tAIAnimPlayAttr*)cAIAnimEventMap_getAnimPlayAttr(anim))->ExpireRule != kAAE_NOP)
             node->addEndTrigger(0x3F);
     }
     cAnimSequence* nd = node;
@@ -522,7 +692,7 @@ int cRiderAnimBase::onInput(cAnimSequencer* vseq, int anim, int animid, bool isD
     nd->Mask = self->GraftMask;
     nd->TimeScale = self->FrameRateFactor;
     nd->CurrentWeight = nd->TargetWeight = 1.0f;
-    nd->EndFadeTime = cAIAnimEventMap_getAnimPlayAttr(anim)->BlendOutTime;
+    nd->EndFadeTime = ((tAIAnimPlayAttr*)cAIAnimEventMap_getAnimPlayAttr(anim))->BlendOutTime;
     nd->Priority = priority;
     int n = cAnimDataBase_TheAnimDataBase->DataSources[(unsigned int)animid & 0xFF]
                 ->Anims[(unsigned int)animid >> 8].mNumTags;
@@ -534,7 +704,7 @@ int cRiderAnimBase::onInput(cAnimSequencer* vseq, int anim, int animid, bool isD
     }
     if (seq->NumPlaying == 1)
     {
-        float fadeTime = cAIAnimEventMap_getAnimPlayAttr(anim)->EmptySeqrBlendInTime;
+        float fadeTime = ((tAIAnimPlayAttr*)cAIAnimEventMap_getAnimPlayAttr(anim))->EmptySeqrBlendInTime;
         if (fadeTime != 0.0f)
         {
             nd->CurrentWeight = nd->TargetWeight = 0.0f;
@@ -549,7 +719,7 @@ int cRiderAnimBase::onInput(cAnimSequencer* vseq, int anim, int animid, bool isD
             cAnimSequence* other = seq->getSequence(i);
             other->removeEndTrigger(0x3F);
             other->fadeOutAndExpire(blend);
-            int type = cAIAnimEventMap_getAnimPlayAttr(anim)->UpdateRule;
+            int type = ((tAIAnimPlayAttr*)cAIAnimEventMap_getAnimPlayAttr(anim))->UpdateRule;
             bool ok = other->SubAnims[0].AnimID == nd->SubAnims[0].AnimID
                       || (type != kAAU_FWD && type != kAAU_CYCLE && type != kAAU_HOLD_LAST);
             if (ok && other->SequenceID == nd->SequenceID && other->Mask == nd->Mask
@@ -808,12 +978,12 @@ int cRiderAnimBase::play(int anim, bool flags, float blend)
         return kAID_Invalid;
     if (blend < 0.0f)
     {
-        blend = cAIAnimEventMap_getAnimPlayAttr(anim)->BlendInTime;
+        blend = ((tAIAnimPlayAttr*)cAIAnimEventMap_getAnimPlayAttr(anim))->BlendInTime;
     }
     // GameAnimMap + gad, not GameAnimMap[gad]: the subscript puts the base first in the addu (retail: index
     // first).
     int animId = *(cGameAnimMap::TheGameAnimMap->GameAnimMap + id);
-    int slot = cAIAnimEventMap_getAnimPlayAttr(anim)->SequencerID;
+    int slot = ((tAIAnimPlayAttr*)cAIAnimEventMap_getAnimPlayAttr(anim))->SequencerID;
     return CurrentAnimID[slot] = onInput(&Sequencer[slot], anim, animId, flags,
             blend, kSequencerPriority[slot]);
 }
@@ -837,10 +1007,10 @@ INCLUDE_ASM("animation/rideranimbase", cRiderAnimBase_playFromAnimID);
  */
 void cRiderAnimBase::playFromAnimID(tAIAnimID anim, int animid, float blend)
 {
-    int slot = cAIAnimEventMap_getAnimPlayAttr(anim)->SequencerID;
+    int slot = ((tAIAnimPlayAttr*)cAIAnimEventMap_getAnimPlayAttr(anim))->SequencerID;
     if (blend < 0.0f)
     {
-        blend = cAIAnimEventMap_getAnimPlayAttr(anim)->BlendInTime;
+        blend = ((tAIAnimPlayAttr*)cAIAnimEventMap_getAnimPlayAttr(anim))->BlendInTime;
     }
     CurrentAnimID[slot] = onInput(&Sequencer[slot], anim, animid, true, blend, kSequencerPriority[slot]);
 }
@@ -958,548 +1128,3 @@ int cRiderAnimBase::playBlendIn(cAnimSequencer* sequencer, cAnimSequence* sequen
     return play(anim, false, -1.0f);
 }
 #endif
-
-//100%
-INCLUDE_ASM("animation/rideranimbase", dcmpGetFrame);
-#ifdef SKIP_ASM
-// Packed animation channel table (built by dcmpInitFrameAccessor, sampled here).
-struct sRabChannel {
-    int type;      // 0x0
-    float v4;      // 0x4
-    float v8;      // 0x8
-    float vC;      // 0xC (key index for types 6..9)
-    float v10;     // 0x10
-};
-
-struct sRabChannelSet {
-    sRabChannel* channels;   // 0x0
-    unsigned char* data4;    // 0x4: type 6 keys, u8, one row per frame
-    unsigned char* data8;    // 0x8: type 7 keys, u8, one row per 2 frames
-    unsigned char* dataC;    // 0xC: type 8 keys, u16
-    unsigned char* data10;   // 0x10: type 9 keys, float
-    unsigned char count6;    // 0x14
-    unsigned char count7;    // 0x15
-    unsigned char count8;    // 0x16
-    unsigned char count9;    // 0x17
-};
-
-/**
- * Decodes @p count compressed animation channels, starting at channel @p first, at frame index @p frameIndex into @p out.
- *
- * Each 0x14-byte channel has a type (eChanType) and four constants (v4, v8, vC, v10): eCT_Zero gives 0, eCT_Constant
- * the constant v4, eCT_Linear to eCT_Cubic a polynomial in @p frameIndex of degree 1-3, eCT_TwoLine a line t * v4 + v8
- * that continues with slope vC after t = v10. The quantized types and eCT_Raw read a key from per-frame tables (vC is
- * the key's column): eCT_QuantizeByte u8 per frame, eCT_QuantizeByte2 u8 every second frame, eCT_QuantizeShort u16 per
- * frame (all three scaled by v8 plus v4), eCT_Raw a raw float per frame. Keys are interpolated linearly to the next row
- * by the fraction of @p frameIndex (the half-frame fraction for eCT_QuantizeByte2); fractions below 0.001 count as 0,
- * and with both 0 no interpolation is done. The loop tests for the end after each channel, so @p count must be at least
- * 1.
- *
- * @param first  the first channel to decode
- * @param count  the number of channels
- * @param frameIndex  the frame index (time x 30, may be fractional)
- * @param out  receives @p count floats
- */
-extern "C" void dcmpGetFrame(sRabChannelSet* self, int first, int count, float frameIndex, float* out)
-{
-    float half = frameIndex * 0.5f;
-    int it = (int)frameIndex;
-    int ih = (int)half;
-    float frac = frameIndex - (float)it;
-    float fracHalf = half - (float)ih;
-    sRabChannel* ch = self->channels + first;
-    sRabChannel* end = ch + count;
-    unsigned char* row4 = self->data4 + it * self->count6;
-    unsigned char* row8 = self->data8 + ih * self->count7;
-    unsigned short* rowC = (unsigned short*)self->dataC + it * self->count8;
-    float* row10 = (float*)self->data10 + it * self->count9;
-    if (frac < 0.001f) {
-        frac = 0.0f;
-    }
-    if (fracHalf < 0.001f) {
-        fracHalf = 0.0f;
-    }
-    if (frac != 0.0f || fracHalf != 0.0f) {
-        unsigned char* next4 = row4 + self->count6;
-        unsigned char* next8 = row8 + self->count7;
-        unsigned short* nextC = rowC + self->count8;
-        float* next10 = row10 + self->count9;
-        for (;;) {
-            switch (ch->type) {
-            case eCT_Zero:
-                *out++ = 0.0f;
-                break;
-            case eCT_Constant:
-                *out++ = ch->v4;
-                break;
-            case eCT_Linear:
-                *out++ = frameIndex * ch->v4 + ch->v8;
-                break;
-            case eCT_Quadratic:
-                *out++ = frameIndex * (frameIndex * ch->v4 + ch->v8) + ch->vC;
-                break;
-            case eCT_Cubic:
-                *out++ = frameIndex * (frameIndex * (frameIndex * ch->v4 + ch->v8) + ch->vC) + ch->v10;
-                break;
-            case eCT_TwoLine: {
-                float split = ch->v10;
-                float a = ch->v4;
-                float intercept = ch->v8;
-                float tailSlope = ch->vC;
-                if (frameIndex <= split) {
-                    *out++ = frameIndex * a + intercept;
-                } else {
-                    *out++ = a * split + intercept + tailSlope * (frameIndex - split);
-                }
-                break;
-            }
-            case eCT_QuantizeByte: {
-                int k = *(int*)&ch->vC;
-                float a = row4[k];
-                *out++ = (a + frac * ((float)next4[k] - a)) * ch->v8 + ch->v4;
-                break;
-            }
-            case eCT_QuantizeByte2: {
-                int k = *(int*)&ch->vC;
-                float a = row8[k];
-                *out++ = (a + fracHalf * ((float)next8[k] - a)) * ch->v8 + ch->v4;
-                break;
-            }
-            case eCT_QuantizeShort: {
-                int k = *(int*)&ch->vC;
-                float a = rowC[k];
-                *out++ = (a + frac * ((float)nextC[k] - a)) * ch->v8 + ch->v4;
-                break;
-            }
-            case eCT_Raw: {
-                int k = *(int*)&ch->vC;
-                float a = row10[k];
-                *out++ = a + frac * (next10[k] - a);
-                break;
-            }
-            }
-            ch++;
-            if (ch == end) return;
-        }
-    } else {
-        for (;;) {
-            switch (ch->type) {
-            case eCT_Zero:
-                *out++ = 0.0f;
-                break;
-            case eCT_Constant:
-                *out++ = ch->v4;
-                break;
-            case eCT_Linear:
-                *out++ = frameIndex * ch->v4 + ch->v8;
-                break;
-            case eCT_Quadratic:
-                *out++ = frameIndex * (frameIndex * ch->v4 + ch->v8) + ch->vC;
-                break;
-            case eCT_Cubic:
-                *out++ = frameIndex * (frameIndex * (frameIndex * ch->v4 + ch->v8) + ch->vC) + ch->v10;
-                break;
-            case eCT_TwoLine: {
-                float split = ch->v10;
-                float a = ch->v4;
-                float intercept = ch->v8;
-                float tailSlope = ch->vC;
-                if (frameIndex <= split) {
-                    *out++ = frameIndex * a + intercept;
-                } else {
-                    *out++ = a * split + intercept + tailSlope * (frameIndex - split);
-                }
-                break;
-            }
-            case eCT_QuantizeByte:
-                *out++ = (float)row4[*(int*)&ch->vC] * ch->v8 + ch->v4;
-                break;
-            case eCT_QuantizeByte2:
-                *out++ = (float)row8[*(int*)&ch->vC] * ch->v8 + ch->v4;
-                break;
-            case eCT_QuantizeShort:
-                *out++ = (float)rowC[*(int*)&ch->vC] * ch->v8 + ch->v4;
-                break;
-            case eCT_Raw:
-                *out++ = row10[*(int*)&ch->vC];
-                break;
-            }
-            ch++;
-            if (ch == end) break;
-        }
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("animation/rideranimbase", dcmpInitFrameAccessor);
-#ifdef SKIP_ASM
-// PORT: reinterprets packed 24-bit float bits
-static inline float bitsToFloat_003130A8(int x)
-{
-    union { int i; float f; } u;
-    u.i = x;
-    return u.f;
-}
-
-#define READ24_003130A8(p, o) bitsToFloat_003130A8(((p)[o] << 8) | ((p)[(o) + 1] << 16) | ((p)[(o) + 2] << 24))
-
-static inline void setType_003130A8(sRabChannelSet* self, sRabChannel* ch, int type)
-{
-    if (type == eCT_QuantizeByte) {
-        *(int*)&ch->vC = self->count6++;
-    } else if (type == eCT_QuantizeByte2) {
-        *(int*)&ch->vC = self->count7++;
-    } else if (type == eCT_QuantizeShort) {
-        *(int*)&ch->vC = self->count8++;
-    } else if (type == eCT_Raw) {
-        *(int*)&ch->vC = self->count9++;
-    }
-    ch->type = type;
-}
-
-/**
- * Sets up a compressed-animation frame accessor from a packed channel buffer.
- *
- * Reads the channel count (first byte; 0 leaves the accessor untouched), one 4-bit type per channel (high nibble
- * first) and each channel's constants as 24-bit floats (the top three bytes; eCT_TwoLine adds a 16-bit integer).
- * Channels of the quantized types and eCT_Raw get an index within their type, and the four key streams that follow
- * are located: eCT_QuantizeByte (a byte per frame), eCT_QuantizeByte2 (half rate), eCT_QuantizeShort (16-bit,
- * padded to an even offset) and eCT_Raw (floats, after further padding).
- *
- * @param data    the packed channel buffer (On Tour: chanBuf)
- * @param frames  number of frames in the animation (On Tour: numFrames)
- */
-extern "C" void dcmpInitFrameAccessor(sRabChannelSet* self, unsigned char* data, int frames)
-{
-    unsigned char* ptr = data;
-    int numChan = *ptr;
-    ptr++;
-    if (numChan == 0) {
-        return;
-    }
-    sRabChannel* ch = self->channels;
-    self->count6 = 0;
-    self->count7 = 0;
-    self->count8 = 0;
-    self->count9 = 0;
-    sRabChannel* end = ch + numChan;
-    while (1) {
-        setType_003130A8(self, ch, *ptr >> 4);
-        if (++ch == end) break;
-        setType_003130A8(self, ch, *ptr & 0xF);
-        if (++ch == end) break;
-        ptr++;
-    }
-    ptr++;
-    ch = self->channels;
-    do {
-        switch (ch->type) {
-        case eCT_Constant:
-            ch->v4 = READ24_003130A8(ptr, 0);
-            ptr += 3;
-            break;
-        case eCT_Quadratic:
-            ch->v4 = READ24_003130A8(ptr, 0);
-            ch->v8 = READ24_003130A8(ptr, 3);
-            ch->vC = READ24_003130A8(ptr, 6);
-            ptr += 9;
-            break;
-        case eCT_Cubic:
-            ch->v4 = READ24_003130A8(ptr, 0);
-            ch->v8 = READ24_003130A8(ptr, 3);
-            ch->vC = READ24_003130A8(ptr, 6);
-            ch->v10 = READ24_003130A8(ptr, 9);
-            ptr += 12;
-            break;
-        case eCT_TwoLine:
-            ch->v4 = READ24_003130A8(ptr, 0);
-            ch->v8 = READ24_003130A8(ptr, 3);
-            ch->vC = READ24_003130A8(ptr, 6);
-            ch->v10 = (float)(ptr[9] | (ptr[10] << 8));
-            ptr += 11;
-            break;
-        case eCT_Linear:
-        case eCT_QuantizeByte:
-        case eCT_QuantizeByte2:
-        case eCT_QuantizeShort:
-            ch->v4 = READ24_003130A8(ptr, 0);
-            ch->v8 = READ24_003130A8(ptr, 3);
-            ptr += 6;
-            break;
-        }
-        ch++;
-    } while (ch != end);
-    int sizeQB = frames * self->count6;
-    int sizeQB2 = ((frames - 2) / 2 + 2) * self->count7;
-    int sizeShort = frames * self->count8 * 2;
-    int ofs = (ptr - data) + sizeQB + sizeQB2;
-    self->data4 = ptr;
-    self->data8 = ptr + sizeQB;
-    int alignPad = ofs & 1;
-    self->dataC = ptr + sizeQB + sizeQB2 + alignPad;
-    self->data10 = ptr + sizeQB + sizeQB2 + sizeShort + ((ofs + sizeShort + alignPad) & 3);
-}
-#endif
-
-//100%
-INCLUDE_ASM("animation/rideranimbase", cAnimSequence_cAnimSequence);
-#ifdef SKIP_ASM
-/**
- * Constructs an animation sequence with id @p sequenceID (SequenceID) and default state.
- *
- * The three sub-animations are marked inactive, OrientationOffset becomes tPose::Identity, the bone Mask -1, IsFlipped
- * and Priority 0, TimeScale, CurrentWeight and TargetWeight 1, and the fade timer, fade-out-expire flag, fade times,
- * trigger list, event flags, EndEvent and CheckTriggersAtCurrentFrame are cleared.
- *
- * @param sequenceID  the sequence id (the AI anim id for rider sequences)
- */
-// PORT: Mask and Events are 64-bit (sd)
-cAnimSequence::cAnimSequence(int sequenceID)
-{
-    SequenceID = sequenceID;
-    for (int i = 2; i >= 0; i--)
-    {
-        SubAnims[i].IsActive = 0;
-    }
-    OrientationOffset = tPose::Identity;
-    Mask = -1;
-    IsFlipped = 0;
-    Priority = 0;
-    TimeScale = 1.0f;
-    WeightTimer = 0.0f;
-    CurrentWeight = 1.0f;
-    TargetWeight = 1.0f;
-    IsFadeOutExpire = 0;
-    EndFadeTime = 0;
-    StartFadeTime = 0;
-    Events.IsJustChanged = 0;
-    Events.IsSet = 0;
-    Triggers = 0;
-    EndEvent = 0;
-    CheckTriggersAtCurrentFrame = 0;
-}
-#endif
-
-//100%
-INCLUDE_ASM("animation/rideranimbase", cAnimSequence_updateSubAnim);
-#ifdef SKIP_ASM
-extern "C" void cAnimSequence_checkTriggers(cAnimSequence* self, float from, float to);
-extern "C" void cAnimSequence_checkTriggersAtTime(cAnimSequence* self, float time);
-extern "C" void cAnimSequence_setEndTriggers(cAnimSequence* self);
-
-static inline void fire_003135B0(cAnimSequence* self, float from, float to)
-{
-    self->checkTriggers(from, to);
-}
-
-/**
- * Advances sub-animation @p i of the sequence by @p dt, holding or wrapping at its ends and firing its triggers.
- *
- * The step is dt x the slot's TimeScale x the sequence's TimeScale. For slot 0 only: the just-changed event bits
- * (Events.IsJustChanged) and EndEvent are cleared first, and if CheckTriggersAtCurrentFrame is set (by
- * cAnimSequence_setSubAnimTime) the triggers at the old time fire (cAnimSequence_checkTriggersAtTime) and the flag is cleared. A hold slot (type 0)
- * clamps to [0, length] and at either end sets the end triggers (cAnimSequence_setEndTriggers); a loop slot outside the range is
- * wrapped by whole lengths, the end triggers are set, and the timed triggers over the wrapped span fire
- * (cAnimSequence_checkTriggers, split at the wrap point). Triggers fire only for slot 0. Stores the new time in the slot.
- *
- * @param i  the sub-animation slot, 0-2
- * @param dt  the time step
- * @return always 0
- */
-int cAnimSequence::updateSubAnim(int i, float dt)
-{
-    float startTime = SubAnims[i].Time;
-    float len = SubAnims[i].TotalTime;
-    float newTime = startTime + SubAnims[i].TimeScale * TimeScale * dt;
-    if (i == 0) {
-        Events.IsJustChanged = 0;
-        EndEvent = 0;
-        if (CheckTriggersAtCurrentFrame != 0) {
-            checkTriggersAtTime(startTime);
-            CheckTriggersAtCurrentFrame = 0;
-        }
-    }
-    if (SubAnims[i].Type == 0) {
-        if (newTime <= 0.0f) {
-            newTime = 0.0f;
-            if (i == 0) {
-                setEndTriggers();
-            }
-        } else if (len <= newTime) {
-            newTime = len;
-            if (i == 0) {
-                setEndTriggers();
-            }
-        }
-        if (i == 0) {
-            fire_003135B0(this, startTime, newTime);
-        }
-    } else if (newTime < 0.0f || len <= newTime) {
-        int n = (int)FloorF(newTime / len);
-        newTime -= len * (float)n;
-        if (i == 0) {
-            setEndTriggers();
-            if (n >= 2) {
-                fire_003135B0(this, 0.0f, len);
-            } else if (n < -1) {
-                fire_003135B0(this, len, 0.0f);
-            } else if (n == 1) {
-                if (startTime <= newTime) {
-                    fire_003135B0(this, 0.0f, len);
-                } else {
-                    fire_003135B0(this, startTime, len);
-                    fire_003135B0(this, 0.0f, newTime);
-                }
-            } else if (n == -1) {
-                if (newTime <= startTime) {
-                    fire_003135B0(this, len, 0.0f);
-                } else {
-                    fire_003135B0(this, startTime, 0.0f);
-                    fire_003135B0(this, len, newTime);
-                }
-            }
-        }
-    } else if (i == 0) {
-        fire_003135B0(this, startTime, newTime);
-    }
-    SubAnims[i].Time = newTime;
-    return 0;
-}
-#endif
-
-//100%
-INCLUDE_ASM("animation/rideranimbase", cAnimSequence_updateWeight);
-#ifdef SKIP_ASM
-/**
- * Steps the sequence's weight fade by @p dt; returns true when the fade ends on a sequence marked to expire.
- *
- * While the fade time left (+0x9C) is nonzero the current weight (+0x94) moves linearly toward the target (+0x98): by
- * dt / time left of the remaining difference. When @p dt reaches the time left the weight snaps to the target, the
- * timer is cleared, and the result is true if the fade-out-expire flag (+0xA0, set by cAnimSequence_fadeOutAndExpire)
- * is set.
- *
- * @param dt  the time step
- * @return true when a fade-out-and-expire just finished
- */
-// Moves value toward target over the remaining time; returns true when the blend
-// finishes and notify is set.
-bool cAnimSequence::updateWeight(float dt)
-{
-    float timeLeft = WeightTimer;
-    if (timeLeft != 0.0f)
-    {
-        if (timeLeft <= dt)
-        {
-            CurrentWeight = TargetWeight;
-            WeightTimer = 0.0f;
-            if (IsFadeOutExpire != 0)
-            {
-                return true;
-            }
-        }
-        else
-        {
-            float current = CurrentWeight;
-            WeightTimer = timeLeft - dt;
-            CurrentWeight = current + (dt / timeLeft) * (TargetWeight - current);
-        }
-    }
-    return false;
-}
-#endif
-
-//100%
-INCLUDE_ASM("animation/rideranimbase", cAnimSequence_checkTriggers);
-#ifdef SKIP_ASM
-/**
- * Fires every timed trigger whose time lies in (@p from, @p to], or in [@p to, @p from) when playing backwards.
- *
- * Walks the trigger list (+0xAC) and skips end triggers. Firing sets the trigger's id bit in the event flags (+0xB0)
- * and, if it was clear, also in the just-changed flags (+0xB8). Does nothing when @p from equals @p to.
- *
- * @param from  the time before the step
- * @param to  the time after the step
- */
-// Fires every kind-0 event whose time lies in (from, to] (or [to, from) when
-// playing backwards).
-void cAnimSequence::checkTriggers(float from, float to)
-{
-    if (from == to)
-    {
-        return;
-    }
-    int forward = from <= to;
-    for (tTrigger* event = Triggers; event != 0; event = event->Next)
-    {
-        if (event->IsEndTrigger == 0)
-        {
-            float eventTime = event->TriggerTime;
-            if (forward)
-            {
-                if (!(from < eventTime && eventTime <= to))
-                    continue;
-            }
-            else
-            {
-                if (!(to <= eventTime && eventTime < from))
-                    continue;
-            }
-            ulong bit = (ulong)1 << event->ID;
-            ulong old = Events.IsSet;
-            Events.IsSet = old | bit;
-            Events.IsJustChanged |= bit & ~old;
-        }
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("animation/rideranimbase", cAnimSequence_checkTriggersAtTime);
-#ifdef SKIP_ASM
-/**
- * Fires every timed trigger whose time equals @p time exactly (used after the playback time is set directly).
- *
- * Sets each match's id bit in the event flags (+0xB0) and, if newly set, in the just-changed flags (+0xB8).
- *
- * @param time  the time to check
- */
-void cAnimSequence::checkTriggersAtTime(float time)
-{
-    for (tTrigger* event = Triggers; event != 0; event = event->Next)
-    {
-        if (event->IsEndTrigger == 0 && event->TriggerTime == time)
-        {
-            ulong bit = (ulong)1 << event->ID;
-            ulong old = Events.IsSet;
-            Events.IsSet = old | bit;
-            Events.IsJustChanged |= bit & ~old;
-        }
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("animation/rideranimbase", cAnimSequence_setEndTriggers);
-#ifdef SKIP_ASM
-/**
- * Marks the sequence ended (+0xC0 = 1) and fires every end trigger of its list (+0xAC).
- *
- * Each end trigger's id bit is set in the event flags (+0xB0) and, if newly set, in the just-changed flags (+0xB8).
- */
-void cAnimSequence::setEndTriggers()
-{
-    EndEvent = 1;
-    for (tTrigger* event = Triggers; event != 0; event = event->Next)
-    {
-        if (event->IsEndTrigger != 0)
-        {
-            ulong bit = (ulong)1 << event->ID;
-            ulong old = Events.IsSet;
-            Events.IsSet = old | bit;
-            Events.IsJustChanged |= bit & ~old;
-        }
-    }
-}
-#endif
-

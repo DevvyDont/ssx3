@@ -1,19 +1,201 @@
 #include "common.h"
+#include "bx/math3d.h"
+#include "luno/lunovar.h"
+#include "luno/lunotable.h"
+#include "sound/ssxaudio.h"
+#include "wscript/wscriptmission.h"
+#include "animation/animmodel.h"
+#include "replay/frameptr.h"
+#include "wscript/wscriptman.h"
+#include "render/ps2graphicsman.h"
+#include "be/beintnewrace.h"
+#include "main/game.h"
+#include "main/ssxapp.h"
+#include "ai/ai.h"
+#include "ai/rider.h"
+#include "object/instancenode.h"
+#include "be/beintmission.h"
+#include "replay/playbackman.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
 #include "vu0.h"
 #include "eefpu.h"
 #include "animation/mdfarchive.h"
 #include "animation/animdatabase.h"
-#include "vtable.h"
-#include "animation/adfdatasource.h"
-#include "render/ps2graphicsman.h"
-#include "animation/animmodel.h"
 #include "replay/bxreplayframe.h"
 #include "render/graphicsman.h"
 #include "animation/animsequencer.h"
 #include "bx/mathconst.h"
-#include "bx/memory.h"
 #include "ealib/mem.h"
 #include "libc.h"
+
+#ifdef SKIP_ASM
+extern "C" void MEM_fill(void* dst, int value, int size);
+#endif
+
+//100%
+INCLUDE_ASM("animation/animmodel", __10cAnimModel);
+#ifdef SKIP_ASM
+struct sWSSlot8 {
+    int a;
+    int b;
+};
+
+/**
+ * Constructs an empty animated model (cAnimModel): no parts, bones or matrices yet, and a scale of (1, 1, 1, 1).
+ *
+ * Nulls the bone matrices unk_030, unk_034 and unk_038, bones, parts, partIndex, boneChannelIndex, localPos and
+ * localRot, zeroes numParts, unk_03C, the words at +0x12C and +0x130 and the second word of each lodInfo entry, and
+ * sets unk_140 to (1, 1, 1, 1). feridermanager allocates 352 bytes tagged "AnimModel" for it, then calls
+ * cAnimModel_init with (100, 15).
+ */
+cAnimModel::cAnimModel()
+{
+    t4Vector ones;
+    InvDefaultMatrices = 0;
+    SkelMatrices = 0;
+    SkelMatricesScaled = 0;
+    ones.x = 1.0f;
+    ones.y = 1.0f;
+    ones.z = 1.0f;
+    ones.w = 1.0f;
+    ScaleVect = ones;
+    bones = 0;
+    parts = 0;
+    partIndex = 0;
+    MorphChannels = 0;
+    numParts = 0;
+    NumTextureRefs = 0;
+    TextureRefs = 0;
+    localPos = 0;
+    localRot = 0;
+    boneChannelIndex = 0;
+    for (int i = 3; i >= 0; i--) {
+        ((sWSSlot8*)(&lodInfo[0].Table))[i].a = 0;
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("animation/animmodel", cAnimModel__cAnimModel);
+#ifdef SKIP_ASM
+// From peak3project's fork (github.com/peak3project/ssx3).
+
+// render context singleton (cGraphicsMan_TheGraphicsMan) accessor
+static inline cPS2GraphicsMan* GetGfx_D540()
+{
+    return cGraphicsMan_TheGraphicsMan;
+}
+
+/**
+ * Destroys an animated model: frees every per-slot and per-group array and releases its graphics resources.
+ *
+ * Each part's LOD variants hand their model to the graphics manager's PurgeCharModel (virtual slot 112) and each
+ * valid TextureRefs id goes to its RemoveTexture (slot 50) before the arrays are freed.
+ *
+ * @param flags  g++ destructor flags; bit 0 set frees the object's memory
+ */
+extern "C" void cAnimModel__cAnimModel(cAnimModel* self, int flags)
+{
+    cPS2GraphicsMan* gfx = GetGfx_D540();
+    int i;
+    int j;
+    int variant;
+    int textureId;
+    if (self->InvDefaultMatrices != 0) {
+        cMemMan_free(self->InvDefaultMatrices);
+    }
+    if (self->parts != 0) {
+        for (int k = 0; k < 4; k++) {
+            if (self->lodInfo[k].Table != 0) {
+                cMemMan_free((void*)self->lodInfo[k].Table);
+            }
+            for (j = 0; j < self->numParts; j++) {
+                for (variant = 0; variant < self->numLodRefs; variant++) {
+                    if (self->parts[j].lods[k].refs[variant].BlendTable.Table != 0) {
+                        cMemMan_free((void*)self->parts[j].lods[k].refs[variant].BlendTable.Table);
+                    }
+                    gfx->PurgeCharModel((tMdfModelHeader*)self->parts[j].lods[k].refs[variant].part);
+                    if (self->parts[j].lods[k].refs[variant].part != 0) {
+                        cMemMan_free(self->parts[j].lods[k].refs[variant].part);
+                    }
+                }
+                if (self->parts[j].lods[k].refs != 0) {
+                    cMemMan_free(self->parts[j].lods[k].refs);
+                }
+            }
+        }
+    }
+    if (self->TextureRefs != 0) {
+        for (i = 0; i < self->NumTextureRefs; i++) {
+            textureId = self->TextureRefs[i].TextureID;
+            if (textureId >= 0) {
+                gfx->RemoveTexture(textureId);
+            }
+        }
+    }
+    if (self->SkelMatrices != 0) {
+        cMemMan_free(self->SkelMatrices);
+    }
+    if (self->SkelMatricesScaled != 0) {
+        cMemMan_free(self->SkelMatricesScaled);
+    }
+    if (self->bones != 0) {
+        cMemMan_free(self->bones);
+    }
+    if (self->parts != 0) {
+        cMemMan_free(self->parts);
+    }
+    if (self->partIndex != 0) {
+        cMemMan_free(self->partIndex);
+    }
+    if (self->MorphChannels != 0) {
+        cMemMan_free(self->MorphChannels);
+    }
+    if (self->TextureRefs != 0) {
+        cMemMan_free(self->TextureRefs);
+    }
+    if (self->localPos != 0) {
+        cMemMan_free(self->localPos);
+    }
+    if (self->localRot != 0) {
+        cMemMan_free(self->localRot);
+    }
+    if (self->boneChannelIndex != 0) {
+        cMemMan_free(self->boneChannelIndex);
+    }
+    if (flags & 1) {
+        operator_delete((int*)self);
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("animation/animmodel", cAnimModel_init);
+#ifdef SKIP_ASM
+// PORT: operator_new__FUi really takes (size, tag, flags, d), like cMemMan_alloc.
+
+
+/**
+ * Sets up an animated model's part storage: allocates @p count zeroed 0x58-byte sAnimModelPart records.
+ *
+ * Stores @p count as the part capacity (+0x0) and @p maxVariants as numLodRefs (+0x4), allocates parts (+0xC) with
+ * operator new tagged "ModelRefs", clears them with MEM_fill, and zeroes numParts (+0x8) and the word at +0x60.
+ * feridermanager calls it with (100, 15) right after cAnimModel::cAnimModel.
+ *
+ * @param count  how many parts the model can hold
+ * @param maxVariants  refs per LOD slot (numLodRefs), how many cAnimModel_addModelPartLOD allocates
+ */
+void cAnimModel::init(int count, int maxVariants)
+{
+    numLodRefs = maxVariants;
+    MaxModelParts = count;
+    parts = (sAnimModelPart*)operator_new(count * 88, "ModelRefs", 0, 0);
+    MEM_fill(parts, 0, MaxModelParts * 88);
+    numParts = 0;
+    NumTextureFiles = 0;
+}
+#endif
 
 //100%
 INCLUDE_ASM("animation/animmodel", cAnimModel_addModelPartLOD);
@@ -1831,380 +2013,3 @@ void cAnimModel::readFromReplayFrame(cBxReplayFrame* data)
     data->read((char*)bones, numBones << 5);
 }
 #endif
-
-//100%
-INCLUDE_ASM("animation/animmodel", gGenCacheBucket);
-#ifdef SKIP_ASM
-// PORT: operator_new__FUi is the game's tagged allocator (size, tag, flags, d); bound by asm label
-// as operator new[] so the new-expressions below compute their destination before the call.
-
-
-
-// Typed views of the pool tables (declared as int[] later in this unit).
-extern tCmpChanCache* gChanCache_310F18[] __asm__("gChanCache");
-extern tCmpChanCache* gChanCacheLRU_310F18[] __asm__("gChanCacheLRU");
-
-/**
- * Allocates one channel-cache bucket: 20 nodes in a circular list, each with room for n channels.
- *
- * The 0x24-byte nodes and their n x 0x14-byte element buffers are tagged "AnimChanCache"; every node starts
- * unowned. The ring is stored in gChanCache[bank] and its head (the next node to reuse) in gChanCacheLRU[bank].
- *
- * @param bank  bucket number (On Tour: partID; cAdfDataSource_getFramePartData passes a block's kind byte)
- * @param n  number of channels per node (On Tour: numChan)
- * @return the first node, which is also the new head
- */
-extern "C" tCmpChanCache* gGenCacheBucket(int bank, int n)
-{
-    gChanCache_310F18[bank] = new ("AnimChanCache", 0x20000000, 0) tCmpChanCache[20];
-    for (int i = 0; i < 20; i++)
-    {
-        gChanCache_310F18[bank][i].next = &gChanCache_310F18[bank][i] + 1;
-        gChanCache_310F18[bank][i].prev = &gChanCache_310F18[bank][i] - 1;
-        gChanCache_310F18[bank][i].animChunk = 0;
-        gChanCache_310F18[bank][i].cmpAccess.mChannels = new ("AnimChanCache", 0x20000000, 0) tCmpChannel[n];
-    }
-    gChanCache_310F18[bank][0].prev = &gChanCache_310F18[bank][19];
-    gChanCache_310F18[bank][19].next = gChanCache_310F18[bank];
-    return gChanCacheLRU_310F18[bank] = gChanCache_310F18[bank];
-}
-#endif
-
-//100%
-INCLUDE_ASM("animation/animmodel", __13cAnimDataBase);
-#ifdef SKIP_ASM
-// PORT: prototype mismatch. cAnimDataBase_initChanCache is defined later in the unit as (void), but this
-// caller passes the model in $4.
-void cAnimDataBase_initChanCache_1(void* self) __asm__("cAnimDataBase_initChanCache");
-
-/**
- * Constructs the animation database: makes it the global instance, zeroes it and clears the channel cache.
- *
- * Stores the object in cAnimDataBase_TheAnimDataBase (whose start is the bank table cScriptAnimBankManager_LinkBank() installs banks
- * into), zero-fills its 0x3FC bytes (memset) and calls cAnimDataBase_initChanCache().
- */
-cAnimDataBase::cAnimDataBase()
-{
-    cAnimDataBase_TheAnimDataBase = (cAnimDataBase*)(this);
-    memset(this, 0, 0x3FC);
-    cAnimDataBase_initChanCache_1(this);
-}
-#endif
-
-//100%
-INCLUDE_ASM("animation/animmodel", _$_13cAnimDataBase);
-#ifdef SKIP_ASM
-// cAnimDataBase_purgeChanCache ignores its argument (matched as (void)); the call here passes self in a0.
-
-/**
- * Destroys the animation database: clears cAnimDataBase_TheAnimDataBase and frees the channel cache.
- *
- * Calls cAnimDataBase_purgeChanCache (passing the object, which it ignores) and frees the object with operator_delete when bit 0 of
- * g++'s delete flag is set. Reverse of cAnimDataBase::cAnimDataBase.
- */
-cAnimDataBase::~cAnimDataBase()
-{
-    cAnimDataBase_TheAnimDataBase = 0;
-    purgeChanCache();
-}
-#endif
-
-//100%
-INCLUDE_ASM("animation/animmodel", cAnimDataBase_initChanCache);
-#ifdef SKIP_ASM
-extern int gChanCache[];
-extern int gChanCacheLRU[];
-
-/**
- * Clears the 48 bucket pointers in both tables of the animation channel cache.
- *
- * Zeroes gChanCache[i] and gChanCacheLRU[i] for i 0-47: the bucket node rings gGenCacheBucket() allocates and their
- * current nodes. It takes no parameters here, though On Tour declares it as a cAnimDataBase method.
- */
-void cAnimDataBase::initChanCache()
-{
-    for (int i = 0; i < 48; i++)
-    {
-        gChanCache[i] = 0;
-        gChanCacheLRU[i] = 0;
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("animation/animmodel", cAnimDataBase_purgeChanCache);
-#ifdef SKIP_ASM
-struct sAnimNode_311110
-{
-    unsigned char* owner;       // 0x00
-    void* data;                 // 0x04
-    char pad8[0x14];
-    sAnimNode_311110* prev;     // 0x1C
-    sAnimNode_311110* next;     // 0x20
-};
-
-// Typed views of the pool tables (declared as int[] in this unit).
-extern sAnimNode_311110* gChanCache_311110[] __asm__("gChanCache");
-extern sAnimNode_311110* gChanCacheLRU_311110[] __asm__("gChanCacheLRU");
-
-/**
- * Frees the animation channel cache: every allocated bucket of gChanCache, its nodes' data and the bucket itself.
- *
- * For each of the 48 buckets that is non-null, each of its 20 nodes (0x24 bytes) gets its owner's byte at +0x5 set to
- * 0xFF (no cached node) and its data freed with cMemMan_free; then the bucket array is freed and gChanCache[bank] and
- * gChanCacheLRU[bank] (the bucket's current node) are zeroed. Called by cAnimDataBase::~cAnimDataBase and before animation data is
- * unloaded (scripter/scanimmgr, fe/fereal, ai/ai).
- */
-void cAnimDataBase::purgeChanCache()
-{
-    for (int bank = 0; bank < 48; bank++)
-    {
-        if (gChanCache_311110[bank] != 0)
-        {
-            for (int i = 0; i < 20; i++)
-            {
-                if (gChanCache_311110[bank][i].owner != 0)
-                {
-                    gChanCache_311110[bank][i].owner[5] = 0xFF;
-                }
-                if (gChanCache_311110[bank][i].data != 0)
-                {
-                    cMemMan_free(gChanCache_311110[bank][i].data);
-                }
-            }
-            if (gChanCache_311110[bank] != 0)
-            {
-                cMemMan_free(gChanCache_311110[bank]);
-            }
-            gChanCache_311110[bank] = 0;
-            gChanCacheLRU_311110[bank] = 0;
-        }
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("animation/animmodel", cAdfDataSource_cAdfDataSource1);
-#ifdef SKIP_ASM
-/**
- * Constructs an animation data source over @p data that is already in memory.
- *
- * Clears Data (the loaded file that ~cAdfDataSource frees, so the caller keeps ownership of @p data) and populates the
- * source from @p data (populateFromData). scripter/scanimmgr uses it for banks it has loaded.
- *
- * @param data  the animation file data
- */
-cAdfDataSource::cAdfDataSource(tAdfArchive* data)
-{
-    Data = 0;
-    populateFromData(data);
-}
-#endif
-
-//100%
-INCLUDE_ASM("animation/animmodel", cAdfDataSource_cAdfDataSource);
-#ifdef SKIP_ASM
-extern "C" char* FILE_loadpack(const char* src, int flags);
-
-/**
- * Constructs an animation data source by loading file @p src.
- *
- * Loads the file with FILE_loadpack(@p src, 0), keeps the buffer in Data (freed by ~cAdfDataSource) and populates
- * the source from it (populateFromData). ai/ai and fe/fereal create their animation banks with it.
- *
- * @param src  the file name of the animation bank
- */
-cAdfDataSource::cAdfDataSource(const char* src)
-{
-    char* data = FILE_loadpack(src, 0);
-    Data = data;
-    populateFromData((tAdfArchive*)data);
-}
-#endif
-
-//100%
-INCLUDE_ASM("animation/animmodel", cAdfDataSource_populateFromData);
-#ifdef SKIP_ASM
-/**
- * Points an animation data source at the sections of a loaded animation archive.
- *
- * Stores @p data (+0x4) and its section pointers: data + 0x10 (+0x8), and data plus the offsets in header words +0x4,
- * +0x8 and +0xC (+0xC, +0x10, +0x14). The release build drops On Tour's cookie and header checks.
- *
- * @param data  the loaded animation archive
- */
-void cAdfDataSource::populateFromData(tAdfArchive* data)
-{
-    // ORIGINAL-PTR: a file blob: the loaded archive's header is followed by the animation headers and holds the byte
-    // offsets of its other sections
-    Archive = data;
-    Anims = (tAdfAnimHeader*)(data + 1);
-    Chunks = (tAdfAnimChunk*)((char*)data + data->mAnimChunkOffset);
-    Tags = (tAdfTag*)((char*)data + data->mTagOffset);
-    ChannelData = (unsigned char*)((char*)data + data->mChannelOffset);
-}
-#endif
-
-//100%
-INCLUDE_ASM("animation/animmodel", _$_14cAdfDataSource);
-#ifdef SKIP_ASM
-/**
- * Destroys an animation data source: frees its loaded file buffer (the first word) when there is one.
- *
- * Frees the object with operator_delete when bit 0 of g++'s delete flag is set; callers pass 3.
- */
-cAdfDataSource::~cAdfDataSource()
-{
-    void* data = *(void**)this;
-    if (data != 0)
-    {
-        cMemMan_free(data);
-    }
-}
-#endif
-#if !RETAIL_VTABLES
-/**
- * Host build: retail's destructor under g++ 2.95's name, with its delete flag, for the C callers that name it.
- *
- * @param flags  g++ destructor flags; bit 0 set frees the object's memory
- */
-extern "C" void cAdfDataSource__cAdfDataSource(cAdfDataSource* self, int flags) __asm__("_$_14cAdfDataSource");
-extern "C" void cAdfDataSource__cAdfDataSource(cAdfDataSource* self, int flags)
-{
-    self->cAdfDataSource::~cAdfDataSource();
-    if (flags & 1) {
-        operator_delete((int*)self);
-    }
-}
-#endif /* !RETAIL_VTABLES */
-
-//100%
-INCLUDE_ASM("animation/animmodel", cAdfDataSource_getFramePartData);
-#ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-struct sSeqAM {
-    char pad_0x0[0x4];
-    int base;                       // 0x4
-    char pad_0x8[0x2];
-    unsigned short a;               // 0xA
-    unsigned short n;               // 0xC
-    unsigned short b;               // 0xE
-    char pad_0x10[4];
-};
-struct sEntAM {
-    // slot when the chunk has no channel-cache node (name ours). [U] getFramePartData reuses the node while slot is
-    // another value and otherwise takes one, storing this in the evicted owner's slot.
-    enum { kNoSlot = 0xFF };
-
-    int off;                        // 0x0
-    unsigned char kind;             // 0x4
-    unsigned char slot;             // 0x5
-    unsigned short len;             // 0x6
-};
-struct sNodeAM {
-    sEntAM* owner;                  // 0x00
-    void* data;                     // 0x04
-    char pad_0x8[0x14];
-    sNodeAM* prev;                  // 0x1C
-    sNodeAM* next;                  // 0x20
-};
-extern sNodeAM* D_pool_AM[] __asm__("gChanCache");
-extern sNodeAM* D_head_AM[] __asm__("gChanCacheLRU");
-// gGenCacheBucket reads an int count; the retail caller passes its 64-bit chunkChans local (a byte, so the value is
-// the same). The host declares the definition's int.
-#ifdef HOST
-sNodeAM* gGenCacheBucket_AM(int kind, int n) __asm__("gGenCacheBucket");
-#else
-sNodeAM* gGenCacheBucket_AM(int kind, int64_t n) __asm__("gGenCacheBucket");
-#endif /* HOST */
-extern "C" void dcmpInitFrameAccessor(void* dst, void* src, int len);
-// dcmpGetFrame takes (first, count, frameIndex); the retail calls here set the frame index up first and pass the
-// 64-bit channel count, which this declaration keeps. The host passes the definition's order and an int count.
-#ifdef HOST
-extern "C" void dcmpGetFrame(void* node, int first, int count, float frameIndex, float* out);
-static inline void dcmpGetFrame(void* node, float frameIndex, int first, int count, float* out)
-{
-    dcmpGetFrame(node, first, count, frameIndex, out);
-}
-#else
-extern "C" void dcmpGetFrame(void* node, float frameIndex, int first, int64_t count, float* out);
-#endif /* HOST */
-
-/**
- * Decodes one animation frame's channels for a part, through a cache of unpacked channel blocks.
- *
- * The frame index is the time x 30; the animation's 0x14-byte sequence record gives the block (frames per
- * block at +0xE) and the block entry for the part. A cached block's node moves to the most-recently-used end
- * of its kind's ring; otherwise the ring's head node is taken from its previous owner (the bucket is created
- * on first use), set up with dcmpInitFrameAccessor() and claimed. dcmpGetFrame (dcmpGetFrame) then writes
- * the channels.
- *
- * @param dest  destination float buffer (On Tour: dest)
- * @param frame  the source frame: word 0 >> 8 = animation number, word 1 = time in seconds (On Tour:
- *            tAnimSourceFrame*)
- * @param part  part number (On Tour: part)
- * @param startChan  first channel to decode (On Tour: start)
- * @param numChans  number of channels, clamped to the block's channel count (On Tour: len)
- */
-void cAdfDataSource::getFramePartData(float* dest, unsigned int* frame, int part, int startChan, int64_t numChans)
-{
-    float findex = *(float*)(frame + 1) * 30.0f;
-    sSeqAM* seq = (sSeqAM*)&Anims[frame[0] >> 8];
-    float lim = (float)(seq->n - 1);
-    int idx;
-    int numChunks;
-    int chunkFrames;
-    if (lim <= findex) {
-        idx = seq->a - 1;
-        findex = lim;
-        chunkFrames = seq->b;
-        numChunks = seq->a;
-    } else {
-        idx = (int)findex / (seq->b - 1);
-        chunkFrames = seq->b;
-        numChunks = seq->a;
-    }
-    sNodeAM* node;
-    sEntAM* ent = (sEntAM*)((char*)&Chunks[seq->base] + part * numChunks * 8 + idx * 8);
-    findex = findex - (float)(idx * (chunkFrames - 1));
-    int64_t chunkChans = *(unsigned char*)(((char*)ChannelData) + ent->off);
-    int kind = ent->kind;
-    if (chunkChans < numChans) {
-        numChans = chunkChans;
-    }
-    if (ent->slot != sEntAM::kNoSlot) {
-        node = D_pool_AM[kind] + ent->slot;
-        sNodeAM** head = &D_head_AM[kind];
-        if (node == *head) {
-            *head = node->next;
-        } else if ((*head)->prev != node) {
-            node->prev->next = node->next;
-            node->next->prev = node->prev;
-            node->prev = (*head)->prev;
-            node->next = *head;
-            (*head)->prev->next = node;
-            (*head)->prev = node;
-        }
-        dcmpGetFrame((char*)node + 4, findex, startChan, numChans, dest);
-    } else {
-        int slot;
-        node = D_head_AM[kind];
-        if (node == 0) {
-            node = gGenCacheBucket_AM(kind, chunkChans);
-        } else if (node->owner != 0) {
-            slot = node->owner->slot;
-            node->owner->slot = sEntAM::kNoSlot;
-            goto have_slot;
-        }
-        slot = (node - D_pool_AM[kind]);
-have_slot:
-        ent->slot = slot;
-        node->owner = ent;
-        D_head_AM[kind] = node->next;
-        char* np = (char*)node + 4;
-        dcmpInitFrameAccessor(np, ((char*)ChannelData) + ent->off, ent->len);
-        dcmpGetFrame(np, findex, startChan, numChans, dest);
-    }
-}
-#endif
-

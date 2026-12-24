@@ -1,11 +1,243 @@
 #include "common.h"
 #include "animation/mdfarchive.h"
-#include "animation/gameanimmap.h"
-#include "animation/adfdatasource.h"
-#include "bx/bxutil.h"
+#include "bx/memnew.h"
 #include "bx/memory.h"
-#include "ealib/mem.h"
 #include "libc.h"
+#include "ealib/mem.h"
+
+//100%
+INCLUDE_ASM("animation/mdfarchive", cMdfArchive_cMdfArchive__FPv);
+#ifdef SKIP_ASM
+/**
+ * Constructs an empty MDF archive wrapper: clears the owned file (Archive).
+ *
+ * ai/rider and fe/feridermanager build a local one and attach archive data (cMdfArchive_attachArchive,
+ * cMdfArchive_attachConstArchive); it is destroyed at the end of their scope.
+ */
+cMdfArchive::cMdfArchive()
+{
+    Archive = 0;
+}
+#endif
+
+//100%
+INCLUDE_ASM("animation/mdfarchive", _$_11cMdfArchive);
+#ifdef SKIP_ASM
+/**
+ * Destroys an MDF archive wrapper: releases it with purge().
+ */
+cMdfArchive::~cMdfArchive()
+{
+    purge();
+}
+#endif
+
+//100%
+INCLUDE_ASM("animation/mdfarchive", cMdfArchive_purge);
+#ifdef SKIP_ASM
+/**
+ * Releases the archive: frees the owned file buffer (+0x0) with cMemMan_free if there is one and zeroes all four words.
+ *
+ * The four words are the owned buffer, the archive header (+0x4), the model part table (+0x8) and the data base (+0xC).
+ * Archives attached without ownership (cMdfArchive_attachConstArchive) have 0 at +0x0, so nothing is freed.
+ */
+void cMdfArchive::purge()
+{
+    if (Archive != 0) {
+        cMemMan_free(Archive);
+    }
+    Archive = 0;
+    ArchiveHeader = 0;
+    ModelHeaders = 0;
+    Data = 0;
+}
+#endif
+
+//100%
+INCLUDE_ASM("animation/mdfarchive", cMdfArchive_attachArchive__FPvi);
+#ifdef SKIP_ASM
+/**
+ * Attaches archive data that the wrapper will own: stores @p data at +0x0 (freed by cMdfArchive_purge) and links it.
+ *
+ * Linking (cMdfArchive_linkArchive) sets the header, part table and data pointers from @p data.
+ *
+ * @param data  the MDF archive in memory
+ */
+void cMdfArchive::attachArchive(int data)
+{
+    *(int*)this = data;
+    linkArchive((char*)data);
+}
+#endif
+
+//100%
+INCLUDE_ASM("animation/mdfarchive", cMdfArchive_attachConstArchive__FPv);
+#ifdef SKIP_ASM
+/**
+ * Attaches archive data without taking ownership: clears the owned pointer at +0x0 and links the archive.
+ *
+ * fe/feridermanager calls it with the archive data.
+ *
+ * @param data  the MDF archive in memory
+ */
+void cMdfArchive::attachConstArchive(char* data)
+{
+    *(int*)this = 0;
+    linkArchive(data);
+}
+#endif
+
+//100%
+INCLUDE_ASM("animation/mdfarchive", cMdfArchive_loadArchive);
+#ifdef SKIP_ASM
+extern "C" char *FILE_loadpack(int, int);
+
+/**
+ * Loads an MDF archive file into memory, owns the buffer (+0x0) and links it.
+ *
+ * Loads with FILE_loadpack(@p name, @p flags), then cMdfArchive_linkArchive sets the header, part table and data pointers.
+ *
+ * @param name  the archive's file name
+ * @param flags  memory flags for the load
+ */
+void cMdfArchive::loadArchive(int name, int flags)
+{
+    char *data = FILE_loadpack(name, flags);
+    *(char **)this = data;
+    linkArchive(data);
+}
+#endif
+
+//100%
+INCLUDE_ASM("animation/mdfarchive", cMdfArchive_linkArchive);
+#ifdef SKIP_ASM
+/**
+ * Points the wrapper at archive @p data: ArchiveHeader, ModelHeaders (the part table) and Data (the packed data base).
+ *
+ * The part table starts at @p data plus the header's mHeaderOffset; the data base at @p data plus its mBodyOffset.
+ * Called by cMdfArchive_attachArchive, cMdfArchive_attachConstArchive and cMdfArchive_loadArchive after they set the
+ * owned pointer.
+ *
+ * @param data  the MDF archive header
+ */
+void cMdfArchive::linkArchive(char* data)
+{
+    tMdfArchive* archive = (tMdfArchive*)data;
+    ArchiveHeader = archive;
+    // ORIGINAL-PTR: an MDF file blob: its header holds the byte offsets of the model header table (mHeaderOffset) and
+    // the packed data (mBodyOffset) from the start of the file.
+    ModelHeaders = (tMdfModelHeader*)(data + archive->mHeaderOffset);
+    Data = data + archive->mBodyOffset;
+}
+#endif
+
+//100%
+INCLUDE_ASM("animation/mdfarchive", cMdfArchive_getNumModelParts);
+#ifdef SKIP_ASM
+/**
+ * Returns the number of model parts in the archive (the header's short at +0x4), or 0 when no archive is linked.
+ *
+ * @return the model part count
+ */
+short cMdfArchive::getNumModelParts()
+{
+    tMdfArchive* header = ArchiveHeader;
+    if (((char*)header) != 0) {
+        return header->mNumModels;
+    }
+    return 0;
+}
+#endif
+//100%
+INCLUDE_ASM("animation/mdfarchive", cMdfArchive_findModelPart);
+#ifdef SKIP_ASM
+/**
+ * Tells whether the archive has a model part named @p name (case-insensitive).
+ *
+ * Compares @p name with each 0x60-byte entry of the part table (+0x8), for the header's part count. Unlike
+ * cMdfArchive_getNumModelParts it does not check for a missing header.
+ *
+ * @param name  the part name to look for
+ * @return true when found
+ */
+bool cMdfArchive::findModelPart(const char* name)
+{
+    int i;
+    for (i = 0; i < ArchiveHeader->mNumModels; i++) {
+        if (strcasecmp(name, (char*)&ModelHeaders[i]) == 0)
+            return true;
+    }
+    return false;
+}
+#endif
+//100%
+INCLUDE_ASM("animation/mdfarchive", cMdfArchive_getModelPartPtr);
+#ifdef SKIP_ASM
+/**
+ * Returns the archive's 0x60-byte header of the model part named @p name (case-insensitive), or 0 if none.
+ *
+ * The pointer is into the archive's part table (+0x8); unlike cMdfArchive_getModelPart nothing is copied or unpacked.
+ *
+ * @param name  the part name to look for
+ * @return the part header inside the archive, or 0
+ */
+char* cMdfArchive::getModelPartPtr(const char* name)
+{
+    int i;
+    for (i = 0; i < ArchiveHeader->mNumModels; i++) {
+        if (strcasecmp(name, (char*)&ModelHeaders[i]) == 0)
+            return (char*)&ModelHeaders[i];
+    }
+    return 0;
+}
+#endif
+
+//100%
+INCLUDE_ASM("animation/mdfarchive", cMdfArchive_getModelPart);
+#ifdef SKIP_ASM
+struct sMdfHeader {
+    int pad0;
+    short count; // 0x4
+};
+
+
+/**
+ * Finds a model part in the MDF archive by name.
+ *
+ * Compares @p name against each part's name case-insensitively (strcasecmp) and returns the first match
+ * through cMdfArchive_getModelPartByIndex().
+ *
+ * @param name  part name to look for
+ * @return the model part, or 0 if no part has that name
+ */
+void* cMdfArchive::getModelPart(const char* name) const
+{
+    for (int i = 0; i < ((sMdfHeader*)ArchiveHeader)->count; i++)
+    {
+        if (strcasecmp(name, ModelHeaders[i].mName) == 0)
+            return getModelPartByIndex(i);
+    }
+    return 0;
+}
+#endif
+
+
+//100%
+INCLUDE_ASM("animation/mdfarchive", cMdfArchive_getModelPartPtrByIndex);
+#ifdef SKIP_ASM
+/**
+ * Returns the 0x60-byte header of model part @p index inside the archive's part table (+0x8), without copying it.
+ *
+ * cMdfArchive_getModelPartByIndex returns an unpacked heap copy instead. No bounds check.
+ *
+ * @param index  the part index
+ * @return the part header inside the archive
+ */
+int cMdfArchive::getModelPartPtrByIndex(int index)
+{
+    return ((int)ModelHeaders) + (index * 0x60);
+}
+#endif
 
 //100%
 INCLUDE_ASM("animation/mdfarchive", cMdfArchive_getModelPartByIndex);
@@ -37,225 +269,5 @@ void* cMdfArchive::getModelPartByIndex(int i) const
         unpack(Data + ModelHeaders[i].mDataOffset, model + 0x60);
     }
     return model;
-}
-#endif
-
-//100%
-INCLUDE_ASM("animation/mdfarchive", gameanimcmp);
-#ifdef SKIP_ASM
-/**
- * qsort comparator that orders animation indices by their key in gameanimcmphack.
- *
- * Returns -1 when gameanimcmphack[*@p lhs] < gameanimcmphack[*@p rhs], else 1 (never 0, so equal keys are not reported as
- * equal).
- *
- * @param lhs  the first animation index (On Tour p0)
- * @param rhs  the second animation index (On Tour p1)
- * @return -1 or 1
- */
-extern "C" int gameanimcmp(int* lhs, int* rhs)
-{
-    return gameanimcmphack[*lhs] < gameanimcmphack[*rhs] ? -1 : 1;
-}
-#endif
-
-//100%
-INCLUDE_ASM("animation/mdfarchive", __12cGameAnimMap);
-#ifdef SKIP_ASM
-inline void* operator new[](unsigned int, void* p) { return p; }
-
-/**
- * Constructs the game-animation map and makes it the global cGameAnimMap::TheGameAnimMap; returns the object.
- *
- * The 518-entry member array has an empty constructor, so nothing else is written (cGameAnimMap_initMap fills it).
- * main/ssxapp allocates the 6216-byte object (tag "GameAnimMap").
- */
-cGameAnimMap::cGameAnimMap()
-{
-    new (((void*)this)) tAnimID[518];
-    cGameAnimMap::TheGameAnimMap = (cGameAnimMap*)((void*)this);
-}
-#endif
-
-//100%
-INCLUDE_ASM("animation/mdfarchive", _$_12cGameAnimMap);
-#ifdef SKIP_ASM
-// cGameAnimMap::TheGameAnimMap is declared void* earlier in the unit.
-
-/**
- * Destroys the game-animation map: clears cGameAnimMap::TheGameAnimMap and frees the object if bit 0 of g++'s delete
- * flag is set.
- */
-cGameAnimMap::~cGameAnimMap()
-{
-    cGameAnimMap::TheGameAnimMap = 0;
-}
-#endif
-
-//100%
-INCLUDE_ASM("animation/mdfarchive", cGameAnimMap_initMap);
-#ifdef SKIP_ASM
-/**
- * Builds the game-animation hash index and marks every game animation as unmapped.
- *
- * Hashes the 518 names of cGameAnimMap::GameAnimNames ("G_GATEROCK", "G_SIT_CYC", ...) with GetHashValue32() into
- * GameAnimHashes[],
- * sorts GameAnimSort[] by hash with qsort (the comparator gameanimcmp reads the hashes through gameanimcmphack, set
- * only during the sort) and fills the 518-entry GameAnimMap with -1 (memset). cGameAnimMap_lookupGAD
- * (On Tour lookupGAD) binary-searches this index.
- */
-void cGameAnimMap::initMap()
-{
-    for (int i = 0; i < 518; i++)
-    {
-        int hashValue = GetHashValue32(cGameAnimMap::GameAnimNames[i]);
-        GameAnimSort[i] = i;
-        GameAnimHashes[i] = hashValue;
-    }
-    gameanimcmphack = GameAnimHashes;
-    qsort(GameAnimSort, 518, 4, (int (*)(const void*, const void*))gameanimcmp);
-    gameanimcmphack = 0;
-    memset(GameAnimMap, -1, 2072);
-}
-#endif
-
-//100%
-INCLUDE_ASM("animation/mdfarchive", cGameAnimMap_lookupGAD);
-#ifdef SKIP_ASM
-/**
- * Returns the game-animation index whose name hash is @p hash, or -1 if none.
- *
- * Binary search over the 518 GameAnimHashes in the order (GameAnimSort) that cGameAnimMap_initMap sorted them into.
- *
- * @param hash  the name hash (GetHashValue32 of a cGameAnimMap::GameAnimNames name such as "G_GATEROCK")
- * @return the game-animation index 0-517, or -1
- */
-// Binary search for `hash`; returns its entry index, or -1.
-int cGameAnimMap::lookupGAD(unsigned int hash)
-{
-    int lo = 0;
-    int hi = 518;
-    while (lo < hi)
-    {
-        int mid = (lo + hi) / 2;
-        int idx = GameAnimSort[mid];
-        unsigned int entryHash = GameAnimHashes[idx];
-        if (hash == entryHash)
-        {
-            return idx;
-        }
-        if (hash < entryHash)
-        {
-            hi = mid;
-        }
-        else
-        {
-            lo = mid + 1;
-        }
-    }
-    return -1;
-}
-#endif
-
-//100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("animation/mdfarchive", cGameAnimMap_setMap);
-#ifdef SKIP_ASM
-/**
- * Maps the game animation with name hash @p hash to @p value, if such a game animation exists.
- *
- * Looks the hash up with cGameAnimMap_lookupGAD and stores @p value in the 518-entry GameAnimMap. Unknown hashes are
- * ignored.
- *
- * @param hash  the animation's name hash
- * @param value  the animation id to map it to (bank in the low 8 bits, index in the upper 24), or kAnimIDInvalid
- */
-void cGameAnimMap::setMap(unsigned int hash, void* value)
-{
-    int i = lookupGAD(hash);
-    if (i >= 0)
-    {
-        unsigned int& slot = GameAnimMap[i];
-        slot = (unsigned int)value;
-    }
-}
-#endif
-
-//100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("animation/mdfarchive", cGameAnimMap_addSource);
-#ifdef SKIP_ASM
-static inline void SetKind_00314F30(tAnimID* h, int v) { h->SourceID = v; }
-static inline void SetIndex_00314F30(tAnimID* h, int v) { h->AnimID = v; }
-
-// PORT: cGameAnimMap_setMap's value slot receives the tAnimID by value here.
-void cGameAnimMap_setMap_handle(cGameAnimMap* self, unsigned int hash, tAnimID value) __asm__("cGameAnimMap_setMap");
-
-/**
- * Maps every animation of an animation bank into the game-animation map.
- *
- * For each animation i of @p list (count: the archive's mNumAnims; the 0x14-byte tAdfAnimHeader entries of Anims)
- * calls cGameAnimMap_setMap with its mHashName and the tAnimID (SourceID @p kind, AnimID i).
- *
- * @param kind  the bank number stored in each id
- * @param list  the animation data source (cAdfDataSource) of the bank
- */
-void cGameAnimMap::addSource(int kind, cAdfDataSource* list)
-{
-    tAnimID handle;
-    for (int i = 0; i < list->Archive->mNumAnims; i++)
-    {
-        SetKind_00314F30(&handle, kind);
-        SetIndex_00314F30(&handle, i);
-#ifdef HOST
-        // -O2 (docs/port/O2.md): this unit defines cGameAnimMap_setMap with a void* value, and the optimiser passes
-        // a by-value record to it as the record's address. The host passes the handle's 32 bits, as the PS2's a2.
-        setMap(list->Anims[i].mHashName, *(void**)&handle);
-#else
-        cGameAnimMap_setMap_handle(this, list->Anims[i].mHashName, handle);
-#endif /* HOST */
-    }
-}
-#endif
-
-//100%
-INCLUDE_ASM("animation/mdfarchive", cGameAnimMap_remSource);
-#ifdef SKIP_ASM
-/**
- * Unmaps every animation of an animation bank: sets each of its name hashes to kAnimIDInvalid (cGameAnimMap_setMap).
- *
- * Same walk as cGameAnimMap_addSource over @p list's animation table; called before the bank is unloaded.
- *
- * @param list  the animation data source (cAdfDataSource) of the bank
- */
-void cGameAnimMap::remSource(cAdfDataSource* list)
-{
-    for (int i = 0; i < list->Archive->mNumAnims; i++)
-    {
-        this->setMap(list->Anims[i].mHashName, kAnimIDInvalid_animation);
-    }
-}
-#endif
-
-
-//100%
-INCLUDE_ASM("animation/mdfarchive", cGameAnimMap_getAnimName);
-#ifdef SKIP_ASM
-/**
- * Returns the name of the first game animation mapped to @p value, or str_error when none is.
- *
- * Linear search of the 518-entry GameAnimMap; the name comes from cGameAnimMap::GameAnimNames (e.g. "G_GATEROCK").
- *
- * @param value  the animation id to look for
- * @return the game animation's name, or str_error
- */
-char* cGameAnimMap::getAnimName(void* value)
-{
-    for (int i = 0; i < 518; i++)
-    {
-        if ((unsigned int)value == GameAnimMap[i])
-        {
-            return cGameAnimMap::GameAnimNames[i];
-        }
-    }
-    return "--error--";
 }
 #endif

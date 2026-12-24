@@ -1,15 +1,274 @@
 #include "common.h"
-#include "minmax.h"
-#include "bx/math3d.h"
+#include "eefpu.h"
 #include "animation/animdatabase.h"
-#include "vtable.h"
-#include "animation/mdfarchive.h"
+#include "bx/math3d.h"
 #include "animation/animsequencer.h"
+#include "animation/rideranimbase.h"
+#include "bx/memory.h"
+#include "minmax.h"
 #include "replay/bxreplayframe.h"
 #include "bx/memnew.h"
-#include "bx/memory.h"
-#include "libc.h"
 
+//100%
+INCLUDE_ASM("animation/animsequencer", cAnimSequence_cAnimSequence);
+#ifdef SKIP_ASM
+/**
+ * Constructs an animation sequence with id @p sequenceID (SequenceID) and default state.
+ *
+ * The three sub-animations are marked inactive, OrientationOffset becomes tPose::Identity, the bone Mask -1, IsFlipped
+ * and Priority 0, TimeScale, CurrentWeight and TargetWeight 1, and the fade timer, fade-out-expire flag, fade times,
+ * trigger list, event flags, EndEvent and CheckTriggersAtCurrentFrame are cleared.
+ *
+ * @param sequenceID  the sequence id (the AI anim id for rider sequences)
+ */
+// PORT: Mask and Events are 64-bit (sd)
+cAnimSequence::cAnimSequence(int sequenceID)
+{
+    SequenceID = sequenceID;
+    for (int i = 2; i >= 0; i--)
+    {
+        SubAnims[i].IsActive = 0;
+    }
+    OrientationOffset = tPose::Identity;
+    Mask = -1;
+    IsFlipped = 0;
+    Priority = 0;
+    TimeScale = 1.0f;
+    WeightTimer = 0.0f;
+    CurrentWeight = 1.0f;
+    TargetWeight = 1.0f;
+    IsFadeOutExpire = 0;
+    EndFadeTime = 0;
+    StartFadeTime = 0;
+    Events.IsJustChanged = 0;
+    Events.IsSet = 0;
+    Triggers = 0;
+    EndEvent = 0;
+    CheckTriggersAtCurrentFrame = 0;
+}
+#endif
+
+//100%
+INCLUDE_ASM("animation/animsequencer", cAnimSequence_updateSubAnim);
+#ifdef SKIP_ASM
+extern "C" void cAnimSequence_checkTriggers(cAnimSequence* self, float from, float to);
+extern "C" void cAnimSequence_checkTriggersAtTime(cAnimSequence* self, float time);
+extern "C" void cAnimSequence_setEndTriggers(cAnimSequence* self);
+
+static inline void fire_003135B0(cAnimSequence* self, float from, float to)
+{
+    self->checkTriggers(from, to);
+}
+
+/**
+ * Advances sub-animation @p i of the sequence by @p dt, holding or wrapping at its ends and firing its triggers.
+ *
+ * The step is dt x the slot's TimeScale x the sequence's TimeScale. For slot 0 only: the just-changed event bits
+ * (Events.IsJustChanged) and EndEvent are cleared first, and if CheckTriggersAtCurrentFrame is set (by
+ * cAnimSequence_setSubAnimTime) the triggers at the old time fire (cAnimSequence_checkTriggersAtTime) and the flag is cleared. A hold slot (type 0)
+ * clamps to [0, length] and at either end sets the end triggers (cAnimSequence_setEndTriggers); a loop slot outside the range is
+ * wrapped by whole lengths, the end triggers are set, and the timed triggers over the wrapped span fire
+ * (cAnimSequence_checkTriggers, split at the wrap point). Triggers fire only for slot 0. Stores the new time in the slot.
+ *
+ * @param i  the sub-animation slot, 0-2
+ * @param dt  the time step
+ * @return always 0
+ */
+int cAnimSequence::updateSubAnim(int i, float dt)
+{
+    float startTime = SubAnims[i].Time;
+    float len = SubAnims[i].TotalTime;
+    float newTime = startTime + SubAnims[i].TimeScale * TimeScale * dt;
+    if (i == 0) {
+        Events.IsJustChanged = 0;
+        EndEvent = 0;
+        if (CheckTriggersAtCurrentFrame != 0) {
+            checkTriggersAtTime(startTime);
+            CheckTriggersAtCurrentFrame = 0;
+        }
+    }
+    if (SubAnims[i].Type == 0) {
+        if (newTime <= 0.0f) {
+            newTime = 0.0f;
+            if (i == 0) {
+                setEndTriggers();
+            }
+        } else if (len <= newTime) {
+            newTime = len;
+            if (i == 0) {
+                setEndTriggers();
+            }
+        }
+        if (i == 0) {
+            fire_003135B0(this, startTime, newTime);
+        }
+    } else if (newTime < 0.0f || len <= newTime) {
+        int n = (int)FloorF(newTime / len);
+        newTime -= len * (float)n;
+        if (i == 0) {
+            setEndTriggers();
+            if (n >= 2) {
+                fire_003135B0(this, 0.0f, len);
+            } else if (n < -1) {
+                fire_003135B0(this, len, 0.0f);
+            } else if (n == 1) {
+                if (startTime <= newTime) {
+                    fire_003135B0(this, 0.0f, len);
+                } else {
+                    fire_003135B0(this, startTime, len);
+                    fire_003135B0(this, 0.0f, newTime);
+                }
+            } else if (n == -1) {
+                if (newTime <= startTime) {
+                    fire_003135B0(this, len, 0.0f);
+                } else {
+                    fire_003135B0(this, startTime, 0.0f);
+                    fire_003135B0(this, len, newTime);
+                }
+            }
+        }
+    } else if (i == 0) {
+        fire_003135B0(this, startTime, newTime);
+    }
+    SubAnims[i].Time = newTime;
+    return 0;
+}
+#endif
+
+//100%
+INCLUDE_ASM("animation/animsequencer", cAnimSequence_updateWeight);
+#ifdef SKIP_ASM
+/**
+ * Steps the sequence's weight fade by @p dt; returns true when the fade ends on a sequence marked to expire.
+ *
+ * While the fade time left (+0x9C) is nonzero the current weight (+0x94) moves linearly toward the target (+0x98): by
+ * dt / time left of the remaining difference. When @p dt reaches the time left the weight snaps to the target, the
+ * timer is cleared, and the result is true if the fade-out-expire flag (+0xA0, set by cAnimSequence_fadeOutAndExpire)
+ * is set.
+ *
+ * @param dt  the time step
+ * @return true when a fade-out-and-expire just finished
+ */
+// Moves value toward target over the remaining time; returns true when the blend
+// finishes and notify is set.
+bool cAnimSequence::updateWeight(float dt)
+{
+    float timeLeft = WeightTimer;
+    if (timeLeft != 0.0f)
+    {
+        if (timeLeft <= dt)
+        {
+            CurrentWeight = TargetWeight;
+            WeightTimer = 0.0f;
+            if (IsFadeOutExpire != 0)
+            {
+                return true;
+            }
+        }
+        else
+        {
+            float current = CurrentWeight;
+            WeightTimer = timeLeft - dt;
+            CurrentWeight = current + (dt / timeLeft) * (TargetWeight - current);
+        }
+    }
+    return false;
+}
+#endif
+
+//100%
+INCLUDE_ASM("animation/animsequencer", cAnimSequence_checkTriggers);
+#ifdef SKIP_ASM
+/**
+ * Fires every timed trigger whose time lies in (@p from, @p to], or in [@p to, @p from) when playing backwards.
+ *
+ * Walks the trigger list (+0xAC) and skips end triggers. Firing sets the trigger's id bit in the event flags (+0xB0)
+ * and, if it was clear, also in the just-changed flags (+0xB8). Does nothing when @p from equals @p to.
+ *
+ * @param from  the time before the step
+ * @param to  the time after the step
+ */
+// Fires every kind-0 event whose time lies in (from, to] (or [to, from) when
+// playing backwards).
+void cAnimSequence::checkTriggers(float from, float to)
+{
+    if (from == to)
+    {
+        return;
+    }
+    int forward = from <= to;
+    for (tTrigger* event = Triggers; event != 0; event = event->Next)
+    {
+        if (event->IsEndTrigger == 0)
+        {
+            float eventTime = event->TriggerTime;
+            if (forward)
+            {
+                if (!(from < eventTime && eventTime <= to))
+                    continue;
+            }
+            else
+            {
+                if (!(to <= eventTime && eventTime < from))
+                    continue;
+            }
+            ulong bit = (ulong)1 << event->ID;
+            ulong old = Events.IsSet;
+            Events.IsSet = old | bit;
+            Events.IsJustChanged |= bit & ~old;
+        }
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("animation/animsequencer", cAnimSequence_checkTriggersAtTime);
+#ifdef SKIP_ASM
+/**
+ * Fires every timed trigger whose time equals @p time exactly (used after the playback time is set directly).
+ *
+ * Sets each match's id bit in the event flags (+0xB0) and, if newly set, in the just-changed flags (+0xB8).
+ *
+ * @param time  the time to check
+ */
+void cAnimSequence::checkTriggersAtTime(float time)
+{
+    for (tTrigger* event = Triggers; event != 0; event = event->Next)
+    {
+        if (event->IsEndTrigger == 0 && event->TriggerTime == time)
+        {
+            ulong bit = (ulong)1 << event->ID;
+            ulong old = Events.IsSet;
+            Events.IsSet = old | bit;
+            Events.IsJustChanged |= bit & ~old;
+        }
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("animation/animsequencer", cAnimSequence_setEndTriggers);
+#ifdef SKIP_ASM
+/**
+ * Marks the sequence ended (+0xC0 = 1) and fires every end trigger of its list (+0xAC).
+ *
+ * Each end trigger's id bit is set in the event flags (+0xB0) and, if newly set, in the just-changed flags (+0xB8).
+ */
+void cAnimSequence::setEndTriggers()
+{
+    EndEvent = 1;
+    for (tTrigger* event = Triggers; event != 0; event = event->Next)
+    {
+        if (event->IsEndTrigger != 0)
+        {
+            ulong bit = (ulong)1 << event->ID;
+            ulong old = Events.IsSet;
+            Events.IsSet = old | bit;
+            Events.IsJustChanged |= bit & ~old;
+        }
+    }
+}
+#endif
 
 //100%
 INCLUDE_ASM("animation/animsequencer", cAnimSequence_fadeWeight__FP13cAnimSequenceff);
@@ -847,239 +1106,5 @@ void cAnimSequencer::readFromReplayFrame(cBxReplayFrame* stream)
         cAnimSequence_readFromReplayFrame(node, stream);
         appendSequence(node);
     }
-}
-#endif
-
-//100%
-INCLUDE_ASM("animation/animsequencer", cMdfArchive_cMdfArchive__FPv);
-#ifdef SKIP_ASM
-/**
- * Constructs an empty MDF archive wrapper: clears the owned file (Archive).
- *
- * ai/rider and fe/feridermanager build a local one and attach archive data (cMdfArchive_attachArchive,
- * cMdfArchive_attachConstArchive); it is destroyed at the end of their scope.
- */
-cMdfArchive::cMdfArchive()
-{
-    Archive = 0;
-}
-#endif
-
-//100%
-INCLUDE_ASM("animation/animsequencer", _$_11cMdfArchive);
-#ifdef SKIP_ASM
-/**
- * Destroys an MDF archive wrapper: releases it with purge().
- */
-cMdfArchive::~cMdfArchive()
-{
-    purge();
-}
-#endif
-
-//100%
-INCLUDE_ASM("animation/animsequencer", cMdfArchive_purge);
-#ifdef SKIP_ASM
-/**
- * Releases the archive: frees the owned file buffer (+0x0) with cMemMan_free if there is one and zeroes all four words.
- *
- * The four words are the owned buffer, the archive header (+0x4), the model part table (+0x8) and the data base (+0xC).
- * Archives attached without ownership (cMdfArchive_attachConstArchive) have 0 at +0x0, so nothing is freed.
- */
-void cMdfArchive::purge()
-{
-    if (Archive != 0) {
-        cMemMan_free(Archive);
-    }
-    Archive = 0;
-    ArchiveHeader = 0;
-    ModelHeaders = 0;
-    Data = 0;
-}
-#endif
-
-//100%
-INCLUDE_ASM("animation/animsequencer", cMdfArchive_attachArchive__FPvi);
-#ifdef SKIP_ASM
-/**
- * Attaches archive data that the wrapper will own: stores @p data at +0x0 (freed by cMdfArchive_purge) and links it.
- *
- * Linking (cMdfArchive_linkArchive) sets the header, part table and data pointers from @p data.
- *
- * @param data  the MDF archive in memory
- */
-void cMdfArchive::attachArchive(int data)
-{
-    *(int*)this = data;
-    linkArchive((char*)data);
-}
-#endif
-
-//100%
-INCLUDE_ASM("animation/animsequencer", cMdfArchive_attachConstArchive__FPv);
-#ifdef SKIP_ASM
-/**
- * Attaches archive data without taking ownership: clears the owned pointer at +0x0 and links the archive.
- *
- * fe/feridermanager calls it with the archive data.
- *
- * @param data  the MDF archive in memory
- */
-void cMdfArchive::attachConstArchive(char* data)
-{
-    *(int*)this = 0;
-    linkArchive(data);
-}
-#endif
-
-//100%
-INCLUDE_ASM("animation/animsequencer", cMdfArchive_loadArchive);
-#ifdef SKIP_ASM
-extern "C" char *FILE_loadpack(int, int);
-
-/**
- * Loads an MDF archive file into memory, owns the buffer (+0x0) and links it.
- *
- * Loads with FILE_loadpack(@p name, @p flags), then cMdfArchive_linkArchive sets the header, part table and data pointers.
- *
- * @param name  the archive's file name
- * @param flags  memory flags for the load
- */
-void cMdfArchive::loadArchive(int name, int flags)
-{
-    char *data = FILE_loadpack(name, flags);
-    *(char **)this = data;
-    linkArchive(data);
-}
-#endif
-
-//100%
-INCLUDE_ASM("animation/animsequencer", cMdfArchive_linkArchive);
-#ifdef SKIP_ASM
-/**
- * Points the wrapper at archive @p data: ArchiveHeader, ModelHeaders (the part table) and Data (the packed data base).
- *
- * The part table starts at @p data plus the header's mHeaderOffset; the data base at @p data plus its mBodyOffset.
- * Called by cMdfArchive_attachArchive, cMdfArchive_attachConstArchive and cMdfArchive_loadArchive after they set the
- * owned pointer.
- *
- * @param data  the MDF archive header
- */
-void cMdfArchive::linkArchive(char* data)
-{
-    tMdfArchive* archive = (tMdfArchive*)data;
-    ArchiveHeader = archive;
-    // ORIGINAL-PTR: an MDF file blob: its header holds the byte offsets of the model header table (mHeaderOffset) and
-    // the packed data (mBodyOffset) from the start of the file.
-    ModelHeaders = (tMdfModelHeader*)(data + archive->mHeaderOffset);
-    Data = data + archive->mBodyOffset;
-}
-#endif
-
-//100%
-INCLUDE_ASM("animation/animsequencer", cMdfArchive_getNumModelParts);
-#ifdef SKIP_ASM
-/**
- * Returns the number of model parts in the archive (the header's short at +0x4), or 0 when no archive is linked.
- *
- * @return the model part count
- */
-short cMdfArchive::getNumModelParts()
-{
-    tMdfArchive* header = ArchiveHeader;
-    if (((char*)header) != 0) {
-        return header->mNumModels;
-    }
-    return 0;
-}
-#endif
-//100%
-INCLUDE_ASM("animation/animsequencer", cMdfArchive_findModelPart);
-#ifdef SKIP_ASM
-/**
- * Tells whether the archive has a model part named @p name (case-insensitive).
- *
- * Compares @p name with each 0x60-byte entry of the part table (+0x8), for the header's part count. Unlike
- * cMdfArchive_getNumModelParts it does not check for a missing header.
- *
- * @param name  the part name to look for
- * @return true when found
- */
-bool cMdfArchive::findModelPart(const char* name)
-{
-    int i;
-    for (i = 0; i < ArchiveHeader->mNumModels; i++) {
-        if (strcasecmp(name, (char*)&ModelHeaders[i]) == 0)
-            return true;
-    }
-    return false;
-}
-#endif
-//100%
-INCLUDE_ASM("animation/animsequencer", cMdfArchive_getModelPartPtr);
-#ifdef SKIP_ASM
-/**
- * Returns the archive's 0x60-byte header of the model part named @p name (case-insensitive), or 0 if none.
- *
- * The pointer is into the archive's part table (+0x8); unlike cMdfArchive_getModelPart nothing is copied or unpacked.
- *
- * @param name  the part name to look for
- * @return the part header inside the archive, or 0
- */
-char* cMdfArchive::getModelPartPtr(const char* name)
-{
-    int i;
-    for (i = 0; i < ArchiveHeader->mNumModels; i++) {
-        if (strcasecmp(name, (char*)&ModelHeaders[i]) == 0)
-            return (char*)&ModelHeaders[i];
-    }
-    return 0;
-}
-#endif
-
-//100%
-INCLUDE_ASM("animation/animsequencer", cMdfArchive_getModelPart);
-#ifdef SKIP_ASM
-struct sMdfHeader {
-    int pad0;
-    short count; // 0x4
-};
-
-
-/**
- * Finds a model part in the MDF archive by name.
- *
- * Compares @p name against each part's name case-insensitively (strcasecmp) and returns the first match
- * through cMdfArchive_getModelPartByIndex().
- *
- * @param name  part name to look for
- * @return the model part, or 0 if no part has that name
- */
-void* cMdfArchive::getModelPart(const char* name) const
-{
-    for (int i = 0; i < ((sMdfHeader*)ArchiveHeader)->count; i++)
-    {
-        if (strcasecmp(name, ModelHeaders[i].mName) == 0)
-            return getModelPartByIndex(i);
-    }
-    return 0;
-}
-#endif
-
-
-//100%
-INCLUDE_ASM("animation/animsequencer", cMdfArchive_getModelPartPtrByIndex);
-#ifdef SKIP_ASM
-/**
- * Returns the 0x60-byte header of model part @p index inside the archive's part table (+0x8), without copying it.
- *
- * cMdfArchive_getModelPartByIndex returns an unpacked heap copy instead. No bounds check.
- *
- * @param index  the part index
- * @return the part header inside the archive
- */
-int cMdfArchive::getModelPartPtrByIndex(int index)
-{
-    return ((int)ModelHeaders) + (index * 0x60);
 }
 #endif
