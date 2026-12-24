@@ -19,12 +19,13 @@
 #include "be/beintreward.h"
 #include "fe/fecustom.h"
 #include "ui/uiscreen.h"
+#include "bx/bxutil.h"
+#include "bx/memnew.h"
+#include "sound/audiointerface.h"
 
 //100%
 INCLUDE_ASM("fe/festateaudiooptions", cFEStateAudioOptions_onWidgetCreate);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
 static inline void SetText_6540(void* vw, int text)
 {
     cUIIcon* w = (cUIIcon*)vw;
@@ -116,11 +117,6 @@ INCLUDE_ASM("fe/festateaudiooptions", cFEStateAudioOptions_onWidgetEvent);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct cUIText;
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern "C" void* cFEStateRequestLine_cFEStateRequestLine(cFEStateRequestLine* p, cUIEngine* a1, signed char idx,
-        int a3);
 
 static inline int online_AOWE()
 {
@@ -300,11 +296,8 @@ int cFEStateAudioOptions::onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsig
 INCLUDE_ASM("fe/festateaudiooptions", cFEStateRequestLine_cFEStateRequestLine);
 #ifdef SKIP_ASM
 extern "C" void* cUIState_cUIState(void* self);
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void MEM_fill(void* p, int c, int n);
 extern "C" int cUITextureBank_getElementByHashname(void* list, int hash);
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern void* cFEStateRequestLine_vtbl[];
 
 static inline cTextureElement* Find_196B90(cUIEngine* mgr, int hash)
 {
@@ -476,9 +469,6 @@ extern "C" void* cFEStateRequestLine_cFEStateRequestLine(cFEStateRequestLine* re
 //100%
 INCLUDE_ASM("fe/festateaudiooptions", cFEStateRequestLine_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
-
 /**
  * Creates the request-line screen: "16radio" in the front end, or "143radio_pda" in game with the HUD told to
  * hide (3).
@@ -508,9 +498,6 @@ void cFEStateRequestLine::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/festateaudiooptions", cFEStateRequestLine_onDestroyScreen);
 #ifdef SKIP_ASM
-
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
 /**
  * Destroys the request-line screen, first telling the in-game HUD to come back (4) when a game is running.
  */
@@ -530,7 +517,6 @@ void cFEStateRequestLine::onDestroyScreen()
 //100%
 INCLUDE_ASM("fe/festateaudiooptions", cFEStateRequestLine_onGainFocus);
 #ifdef SKIP_ASM
-
 /**
  * Gives the request-line state focus and redraws its play list from the top.
  *
@@ -553,7 +539,6 @@ void cFEStateRequestLine::onGainFocus(cUIState* pPrevState)
 //100%
 INCLUDE_ASM("fe/festateaudiooptions", cFEStateRequestLine_onGainTransition);
 #ifdef SKIP_ASM
-
 /**
  * Refreshes the request line's list arrows, button texts and help text when its gain transition starts.
  *

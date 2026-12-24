@@ -26,12 +26,16 @@
 #include "be/bedbbolt.h"
 #include "be/beintbolt.h"
 #include "visualfx/attachedemitterfx.h"
+#include "animation/animdatabase.h"
+#include "bx/memnew.h"
+#include "libc.h"
+#include "sce/eekernel.h"
+#include "sce/libgraph.h"
 
 //99.23%
 INCLUDE_ASM("visualfx/lensfx", cLensFxMan_construct__Fv);
 #ifdef SKIP_ASM
 // PORT: EA's placement form of operator new (bx/memman: the tagged cMemMan allocation).
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 
 /**
  * Creates the lens effects manager ("LensFX", 0x6820 bytes) through the PS2 constructor cPS2LensFxMan_cPS2LensFxMan.
@@ -75,10 +79,6 @@ cPS2LensFxMan::~cPS2LensFxMan()
 //100%
 INCLUDE_ASM("visualfx/lensfx", cPS2LensFxMan_sampleZBuffer);
 #ifdef SKIP_ASM
-extern "C" void FlushCache(int);
-extern "C" int sceGsSyncPath(int mode, unsigned short timeout);
-extern "C" void dma_sendGifNormal(unsigned int madr, int qwc, int flags);
-
 /**
  * Measures how much of a lens-flare halo is visible by reading the depth buffer back from the GS.
  *
@@ -264,7 +264,6 @@ void cBoltOnFXInterface::clearEntries()
 //100%
 INCLUDE_ASM("visualfx/lensfx", _$_18cBoltOnFXInterface);
 #ifdef SKIP_ASM
-
 /**
  * Destroys a bolt-on effect set: releases every attached emitter it still holds, then frees the object when asked.
  *
@@ -316,7 +315,6 @@ int cBoltOnFXInterface::findOrCreateEntry(int kind, int itemId)
 //100%
 INCLUDE_ASM("visualfx/lensfx", cBoltOnFXInterface_createEntry);
 #ifdef SKIP_ASM
-
 /**
  * Creates an attached emitter of a given kind on an item in the first free entry of a bolt-on effect set.
  *
@@ -346,7 +344,6 @@ int cBoltOnFXInterface::createEntry(int x, int y)
 //100%
 INCLUDE_ASM("visualfx/lensfx", cBoltOnFXInterface_rebuild);
 #ifdef SKIP_ASM
-
 struct sLensItem_CCB8 {
     // An unused kind or item id (name ours): [U] cBoltOnFXInterface_rebuild skips the bolt or the item slot.
     enum { kNone = -1 };
@@ -466,31 +463,28 @@ void cBoltOnFXInterface::updateIfDirty()
 //100%
 INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_purge);
 #ifdef SKIP_ASM
-extern tRenderState cRenderStateMan_m_state[];
-extern int cRenderStateMan_m_initialized;
-
 /**
  * Releases the render-state manager's world-painter queries.
  *
- * When cRenderStateMan_m_initialized is set, every non-null query object in the 9 slots of each of the 8 rows of
- * cRenderStateMan_m_state is destroyed through its virtual slot 1 (deleting destructor, flag 3). The flag is then
+ * When cRenderStateMan::m_initialized is set, every non-null query object in the 9 slots of each of the 8 rows of
+ * cRenderStateMan::m_state is destroyed through its virtual slot 1 (deleting destructor, flag 3). The flag is then
  * cleared.
  */
 void cRenderStateMan::purge()
 {
-    if (cRenderStateMan_m_initialized != 0) {
+    if (cRenderStateMan::m_initialized != 0) {
         int i;
         for (i = 0; i < 8; i++) {
             int j;
             for (j = 0; j < 9; j++) {
-                tWorldPainterQuery* queryObj = cRenderStateMan_m_state[i].m_query[j];
+                tWorldPainterQuery* queryObj = cRenderStateMan::m_state[i].m_query[j];
                 if (queryObj != 0) {
                     delete queryObj;
                 }
             }
         }
     }
-    cRenderStateMan_m_initialized = 0;
+    cRenderStateMan::m_initialized = 0;
 }
 #endif
 
@@ -501,7 +495,7 @@ struct sLensVec_ED048 {
     float x, y, z, w;
 };
 
-// A row of cRenderStateMan_m_state (tRenderState, visualfx/renderstateman.h) under its [O] member names.
+// A row of cRenderStateMan::m_state (tRenderState, visualfx/renderstateman.h) under its [O] member names.
 struct sLensRow_ED048 {
     void* m_query[9];               // 0x00
     int m_inTunnel;                 // 0x24
@@ -510,9 +504,8 @@ struct sLensRow_ED048 {
     char pad48[0xF0 - 0x48];
 };
 
-// The unit declares cRenderStateMan_m_state later as tRenderState[]; bind views to the labels.
+// The unit declares cRenderStateMan::m_state later as tRenderState[]; bind views to the labels.
 extern sLensRow_ED048 D_lensRows_ED048[] __asm__("cRenderStateMan_m_state");
-extern int cRenderStateMan_m_initialized;
 WPR_DECLARE(visualfx)
 
 static inline void lensVecOneED048(sLensVec_ED048* v)
@@ -526,10 +519,10 @@ static inline void lensVecOneED048(sLensVec_ED048* v)
 /**
  * Sets up the render-state manager's world-painter queries for a newly loaded track.
  *
- * Takes the world painter manager from the game's world (+0x8) and, for each of the 8 rows of cRenderStateMan_m_state,
+ * Takes the world painter manager from the game's world (+0x8) and, for each of the 8 rows of cRenderStateMan::m_state,
  * stores cWorldPainterMan_getQuery's result for the nine region types kWPR_Camera, kWPR_Fog, kWPR_LightGlow,
  * kWPR_ScreenTint, kWPR_SkyBox, kWPR_Sun, kWPR_Surface, kWPR_Lighting and kWPR_Weather (m_query[0..8]), clears
- * m_inTunnel and sets m_colour and m_lightMapColour to one. Then sets cRenderStateMan_m_initialized.
+ * m_inTunnel and sets m_colour and m_lightMapColour to one. Then sets cRenderStateMan::m_initialized.
  */
 void cRenderStateMan::init()
 {
@@ -558,7 +551,7 @@ void cRenderStateMan::init()
         lensVecOneED048(&D_lensRows_ED048[i].m_colour);
         lensVecOneED048(&D_lensRows_ED048[i].m_lightMapColour);
     }
-    cRenderStateMan_m_initialized = 1;
+    cRenderStateMan::m_initialized = 1;
 }
 #endif
 
@@ -584,7 +577,7 @@ static inline sLerpARGB operator+(const tARGB& a, const tARGB& b)
 /**
  * Blends a render state's two colours toward new targets: 90% of the way, or all the way when @p full is set.
  *
- * The colours are at +0x28 and +0x38 of the 0xF0-byte cRenderStateMan_m_state row. cRenderStateMan_update calls it.
+ * The colours are at +0x28 and +0x38 of the 0xF0-byte cRenderStateMan::m_state row. cRenderStateMan_update calls it.
  *
  * @param targetA  the target for the colour at +0x28
  * @param targetB  the target for the colour at +0x38
@@ -608,7 +601,6 @@ void tRenderState::blendToColour(const tARGB* targetA, const tARGB* targetB, int
 //100%
 INCLUDE_ASM("visualfx/lensfx", tRenderState_blendToColour1);
 #ifdef SKIP_ASM
-
 /**
  * Blends a render state's two colours toward new targets by @p weight.
  *
@@ -749,9 +741,6 @@ void cRenderStateMan::calculatePatchColour(tPatchRecord* patch, float pu, float 
 //100%
 INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_calculateIrradianceBlend);
 #ifdef SKIP_ASM
-extern "C" float logf(float x);
-extern "C" float expf(float x);
-
 static inline float clamp_DF00(float f, float lo, float hi)
 {
     if (f >= lo) {
@@ -786,13 +775,12 @@ float cRenderStateMan::calculateIrradianceBlend(const tARGB& colour)
 }
 #endif
 
-extern tRenderState cRenderStateMan_m_state[];
 
 //100%
 INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_getIrradiance);
 #ifdef SKIP_ASM
 /**
- * Returns the irradiance of render state @p index: the address of its row's +0x50 in cRenderStateMan_m_state.
+ * Returns the irradiance of render state @p index: the address of its row's +0x50 in cRenderStateMan::m_state.
  *
  * cRider_SetRiderLights copies it for the rider's kRiderVt_getAIIndex.
  *
@@ -801,27 +789,25 @@ INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_getIrradiance);
  */
 void* cRenderStateMan::getIrradiance(int index)
 {
-    return cRenderStateMan_m_state[index].m_irradiance;
+    return cRenderStateMan::m_state[index].m_irradiance;
 }
 #endif
 
 //100%
 INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_resolveIrradianceName);
 #ifdef SKIP_ASM
-extern cIrradianceDataBase cIrradianceDataBase_TheDataBase;
-
 /**
  * Resolves an irradiance name field in place: replaces its first word with the name's id and sets +0x4 to
  * tWPNameField::kResolved (0x123400) to mark it resolved.
  *
- * Looks the name up with cIrradianceDataBase_GetIDByName in the irradiance database cIrradianceDataBase_TheDataBase.
+ * Looks the name up with cIrradianceDataBase_GetIDByName in the irradiance database cIrradianceDataBase::TheDataBase.
  * Irradiance calls it on first use.
  *
  * @param namefield  the name field (On Tour namefield)
  */
 void cRenderStateMan::resolveIrradianceName(tWPNameField& namefield)
 {
-    namefield.m_nameId[0] = cIrradianceDataBase_TheDataBase.GetIDByName(namefield.m_name);
+    namefield.m_nameId[0] = cIrradianceDataBase::TheDataBase.GetIDByName(namefield.m_name);
     namefield.m_nameId[1] = tWPNameField::kResolved;
 }
 #endif
@@ -829,14 +815,12 @@ void cRenderStateMan::resolveIrradianceName(tWPNameField& namefield)
 //100%
 INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_Irradiance);
 #ifdef SKIP_ASM
-extern int cIrradianceDataBase_mDefaultId;
-
 /**
  * Returns the irradiance record for an irradiance name field, resolving the name on first use.
  *
  * A field not yet tagged tWPNameField::kResolved (m_nameId[1]) is resolved with resolveIrradianceName, or,
- * when its name is empty, gives the default id cIrradianceDataBase_mDefaultId. The record comes from
- * cIrradianceDataBase_Get on the irradiance database cIrradianceDataBase_TheDataBase.
+ * when its name is empty, gives the default id cIrradianceDataBase::mDefaultId. The record comes from
+ * cIrradianceDataBase_Get on the irradiance database cIrradianceDataBase::TheDataBase.
  * cRenderStateMan_getCustomIrradiance, cRenderStateMan_LightIrradiance, cRenderStateMan_ShadowIrradiance,
  * cRenderStateMan_TunnelIrradiance and cRenderStateMan_ObjectIrradiance call it.
  *
@@ -847,24 +831,22 @@ const cIrradiance& cRenderStateMan::Irradiance(tWPNameField& namefield)
 {
     if (namefield.m_nameId[1] != tWPNameField::kResolved) {
         if (namefield.m_name[0] == 0) {
-            return *cIrradianceDataBase_TheDataBase.Get(cIrradianceDataBase_mDefaultId);
+            return *cIrradianceDataBase::TheDataBase.Get(cIrradianceDataBase::mDefaultId);
         }
         resolveIrradianceName(namefield);
-        return *cIrradianceDataBase_TheDataBase.Get(namefield.m_nameId[0]);
+        return *cIrradianceDataBase::TheDataBase.Get(namefield.m_nameId[0]);
     }
-    return *cIrradianceDataBase_TheDataBase.Get(namefield.m_nameId[0]);
+    return *cIrradianceDataBase::TheDataBase.Get(namefield.m_nameId[0]);
 }
 #endif
 
 //100%
 INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_SunPitchOffset);
 #ifdef SKIP_ASM
-extern tRenderState cRenderStateMan_m_state[];
-
 /**
  * Returns the sun's pitch offset for render state @p i.
  *
- * Calls virtual slot 27 of the state's world-painter query object m_query[5] (+0x14) (cRenderStateMan_m_state[@p i],
+ * Calls virtual slot 27 of the state's world-painter query object m_query[5] (+0x14) (cRenderStateMan::m_state[@p i],
  * 0xF0-byte rows) and returns the value it points to. The sun processing cSunHalo_Process uses it.
  *
  * @param i  the render state (view) index
@@ -872,7 +854,7 @@ extern tRenderState cRenderStateMan_m_state[];
  */
 float cRenderStateMan::SunPitchOffset(int i)
 {
-    tRenderState* renderState = &cRenderStateMan_m_state[i];
+    tRenderState* renderState = &cRenderStateMan::m_state[i];
     tWPInGameData* obj = renderState->m_query[5]->m_data;
     return obj->SunPitchOffset();
 }
@@ -881,12 +863,10 @@ float cRenderStateMan::SunPitchOffset(int i)
 //100%
 INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_SunYawOffset);
 #ifdef SKIP_ASM
-extern tRenderState cRenderStateMan_m_state[];
-
 /**
  * Returns the sun's yaw offset for render state @p i.
  *
- * Calls virtual slot 28 of the state's world-painter query object m_query[5] (+0x14) (cRenderStateMan_m_state[@p i],
+ * Calls virtual slot 28 of the state's world-painter query object m_query[5] (+0x14) (cRenderStateMan::m_state[@p i],
  * 0xF0-byte rows) and returns the value it points to. The sun processing cSunHalo_Process uses it.
  *
  * @param i  the render state (view) index
@@ -894,7 +874,7 @@ extern tRenderState cRenderStateMan_m_state[];
  */
 float cRenderStateMan::SunYawOffset(int i)
 {
-    tRenderState* renderState = &cRenderStateMan_m_state[i];
+    tRenderState* renderState = &cRenderStateMan::m_state[i];
     tWPInGameData* obj = renderState->m_query[5]->m_data;
     return obj->SunYawOffset();
 }
@@ -903,12 +883,10 @@ float cRenderStateMan::SunYawOffset(int i)
 //100%
 INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_SunColorR);
 #ifdef SKIP_ASM
-extern tRenderState cRenderStateMan_m_state[];
-
 /**
  * Returns the sun colour's red for render state @p i.
  *
- * Calls virtual slot 29 of the state's world-painter query object m_query[5] (+0x14) (cRenderStateMan_m_state[@p i],
+ * Calls virtual slot 29 of the state's world-painter query object m_query[5] (+0x14) (cRenderStateMan::m_state[@p i],
  * 0xF0-byte rows) and returns the value it points to. The sun draw cSunHalo_Render uses it.
  *
  * @param i  the render state (view) index
@@ -916,7 +894,7 @@ extern tRenderState cRenderStateMan_m_state[];
  */
 float cRenderStateMan::SunColorR(int i)
 {
-    tRenderState* renderState = &cRenderStateMan_m_state[i];
+    tRenderState* renderState = &cRenderStateMan::m_state[i];
     tWPInGameData* obj = renderState->m_query[5]->m_data;
     return obj->SunColorR();
 }
@@ -925,12 +903,10 @@ float cRenderStateMan::SunColorR(int i)
 //100%
 INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_SunColorG);
 #ifdef SKIP_ASM
-extern tRenderState cRenderStateMan_m_state[];
-
 /**
  * Returns the sun colour's green for render state @p i.
  *
- * Calls virtual slot 30 of the state's world-painter query object m_query[5] (+0x14) (cRenderStateMan_m_state[@p i],
+ * Calls virtual slot 30 of the state's world-painter query object m_query[5] (+0x14) (cRenderStateMan::m_state[@p i],
  * 0xF0-byte rows) and returns the value it points to. The sun draw cSunHalo_Render uses it.
  *
  * @param i  the render state (view) index
@@ -938,7 +914,7 @@ extern tRenderState cRenderStateMan_m_state[];
  */
 float cRenderStateMan::SunColorG(int i)
 {
-    tRenderState* renderState = &cRenderStateMan_m_state[i];
+    tRenderState* renderState = &cRenderStateMan::m_state[i];
     tWPInGameData* obj = renderState->m_query[5]->m_data;
     return obj->SunColorG();
 }
@@ -947,12 +923,10 @@ float cRenderStateMan::SunColorG(int i)
 //100%
 INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_SunColorB);
 #ifdef SKIP_ASM
-extern tRenderState cRenderStateMan_m_state[];
-
 /**
  * Returns the sun colour's blue for render state @p i.
  *
- * Calls virtual slot 31 of the state's world-painter query object m_query[5] (+0x14) (cRenderStateMan_m_state[@p i],
+ * Calls virtual slot 31 of the state's world-painter query object m_query[5] (+0x14) (cRenderStateMan::m_state[@p i],
  * 0xF0-byte rows) and returns the value it points to. The sun draw cSunHalo_Render uses it.
  *
  * @param i  the render state (view) index
@@ -960,7 +934,7 @@ extern tRenderState cRenderStateMan_m_state[];
  */
 float cRenderStateMan::SunColorB(int i)
 {
-    tRenderState* renderState = &cRenderStateMan_m_state[i];
+    tRenderState* renderState = &cRenderStateMan::m_state[i];
     tWPInGameData* obj = renderState->m_query[5]->m_data;
     return obj->SunColorB();
 }
@@ -969,12 +943,10 @@ float cRenderStateMan::SunColorB(int i)
 //100%
 INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_SunIntensity);
 #ifdef SKIP_ASM
-extern tRenderState cRenderStateMan_m_state[];
-
 /**
  * Returns the sun's intensity for render state @p i.
  *
- * Calls virtual slot 32 of the state's world-painter query object m_query[5] (+0x14) (cRenderStateMan_m_state[@p i],
+ * Calls virtual slot 32 of the state's world-painter query object m_query[5] (+0x14) (cRenderStateMan::m_state[@p i],
  * 0xF0-byte rows) and returns the value it points to. The sun draw cSunHalo_Render uses it.
  *
  * @param i  the render state (view) index
@@ -982,7 +954,7 @@ extern tRenderState cRenderStateMan_m_state[];
  */
 float cRenderStateMan::SunIntensity(int i)
 {
-    tRenderState* renderState = &cRenderStateMan_m_state[i];
+    tRenderState* renderState = &cRenderStateMan::m_state[i];
     tWPInGameData* obj = renderState->m_query[5]->m_data;
     return obj->SunIntensity();
 }
@@ -991,12 +963,10 @@ float cRenderStateMan::SunIntensity(int i)
 //100%
 INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_SunType);
 #ifdef SKIP_ASM
-extern tRenderState cRenderStateMan_m_state[];
-
 /**
  * Returns the sun type for render state @p i (an integer; -1 for no sun).
  *
- * Calls virtual slot 33 of the state's world-painter query object m_query[5] (+0x14) (cRenderStateMan_m_state[@p i],
+ * Calls virtual slot 33 of the state's world-painter query object m_query[5] (+0x14) (cRenderStateMan::m_state[@p i],
  * 0xF0-byte rows) and returns the value it points to. The sun draw cSunHalo_Render uses it as a texture choice; the sun
  * processing cSunHalo_Process treats -1 for state 6 as no sun.
  *
@@ -1005,7 +975,7 @@ extern tRenderState cRenderStateMan_m_state[];
  */
 int cRenderStateMan::SunType(int i)
 {
-    tRenderState* renderState = &cRenderStateMan_m_state[i];
+    tRenderState* renderState = &cRenderStateMan::m_state[i];
     tWPInGameData* obj = renderState->m_query[5]->m_data;
     return obj->SunType();
 }
@@ -1014,12 +984,10 @@ int cRenderStateMan::SunType(int i)
 //100%
 INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_LensIntensity);
 #ifdef SKIP_ASM
-extern tRenderState cRenderStateMan_m_state[];
-
 /**
  * Returns the lens-flare intensity for render state @p i.
  *
- * Calls virtual slot 34 of the state's world-painter query object m_query[5] (+0x14) (cRenderStateMan_m_state[@p i],
+ * Calls virtual slot 34 of the state's world-painter query object m_query[5] (+0x14) (cRenderStateMan::m_state[@p i],
  * 0xF0-byte rows) and returns the value it points to. cSunHalo_RenderLens uses it.
  *
  * @param i  the render state (view) index
@@ -1027,7 +995,7 @@ extern tRenderState cRenderStateMan_m_state[];
  */
 float cRenderStateMan::LensIntensity(int i)
 {
-    tRenderState* renderState = &cRenderStateMan_m_state[i];
+    tRenderState* renderState = &cRenderStateMan::m_state[i];
     tWPInGameData* obj = renderState->m_query[5]->m_data;
     return obj->LensIntensity();
 }
@@ -1036,12 +1004,10 @@ float cRenderStateMan::LensIntensity(int i)
 //100%
 INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_SunRadius);
 #ifdef SKIP_ASM
-extern tRenderState cRenderStateMan_m_state[];
-
 /**
  * Returns the sun's radius for render state @p i.
  *
- * Calls virtual slot 35 of the state's world-painter query object m_query[5] (+0x14) (cRenderStateMan_m_state[@p i],
+ * Calls virtual slot 35 of the state's world-painter query object m_query[5] (+0x14) (cRenderStateMan::m_state[@p i],
  * 0xF0-byte rows) and returns the value it points to. The sun draw cSunHalo_Render uses it as the sprite size.
  *
  * @param i  the render state (view) index
@@ -1049,7 +1015,7 @@ extern tRenderState cRenderStateMan_m_state[];
  */
 float cRenderStateMan::SunRadius(int i)
 {
-    tRenderState* renderState = &cRenderStateMan_m_state[i];
+    tRenderState* renderState = &cRenderStateMan::m_state[i];
     tWPInGameData* obj = renderState->m_query[5]->m_data;
     return obj->SunRadius();
 }
@@ -1059,10 +1025,10 @@ float cRenderStateMan::SunRadius(int i)
 INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_getCustomIrradiance);
 #ifdef SKIP_ASM
 // $gp-relative object at gp+0x24C0 (no symbol in the target)
-extern tWPNameField cRenderStateMan_m_customIrradiance;
 
 /**
- * Returns the irradiance record for the custom irradiance name (the name field cRenderStateMan_m_customIrradiance), through cRenderStateMan_Irradiance.
+ * Returns the irradiance record for the custom irradiance name (the name field cRenderStateMan::m_customIrradiance),
+ * through cRenderStateMan_Irradiance.
  *
  * The name is the one cRenderStateMan_setCustomIrradiance sets. The world light code (cWorldLightMan_getRealTimeLights) uses the result as
  * a light target.
@@ -1071,20 +1037,19 @@ extern tWPNameField cRenderStateMan_m_customIrradiance;
  */
 const cIrradiance& cRenderStateMan::getCustomIrradiance()
 {
-    return Irradiance(cRenderStateMan_m_customIrradiance);
+    return Irradiance(cRenderStateMan::m_customIrradiance);
 }
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_LightIrradiance);
 #ifdef SKIP_ASM
-
 /**
  * Returns the light irradiance record for a render state: the record for the name field cRenderStateMan_LightIrradianceName returns, through
  * cRenderStateMan_Irradiance.
  *
  * cRenderStateMan_LightIrradianceName reads query accessor slot 37 (the light irradiance name in On Tour's accessor order), or gives the
- * custom name cRenderStateMan_m_customIrradiance while cRenderStateMan_m_hasCustomIrradiance is set.
+ * custom name cRenderStateMan::m_customIrradiance while cRenderStateMan_m_hasCustomIrradiance is set.
  * cRenderStateMan_update calls it.
  *
  * @param i  the render state (view) index
@@ -1099,13 +1064,12 @@ const cIrradiance& cRenderStateMan::LightIrradiance(int i)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_ShadowIrradiance);
 #ifdef SKIP_ASM
-
 /**
  * Returns the shadow irradiance record for a render state: the record for the name field cRenderStateMan_ShadowIrradianceName returns, through
  * cRenderStateMan_Irradiance.
  *
  * cRenderStateMan_ShadowIrradianceName reads query accessor slot 38 (the shadow irradiance name in On Tour's accessor order), or gives the
- * custom name cRenderStateMan_m_customIrradiance while cRenderStateMan_m_hasCustomIrradiance is set.
+ * custom name cRenderStateMan::m_customIrradiance while cRenderStateMan_m_hasCustomIrradiance is set.
  * cRenderStateMan_update calls it.
  *
  * @param i  the render state (view) index
@@ -1120,13 +1084,12 @@ const cIrradiance& cRenderStateMan::ShadowIrradiance(int i)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_TunnelIrradiance);
 #ifdef SKIP_ASM
-
 /**
  * Returns the tunnel irradiance record for a render state: the record for the name field cRenderStateMan_TunnelIrradianceName returns, through
  * cRenderStateMan_Irradiance.
  *
  * cRenderStateMan_TunnelIrradianceName reads query accessor slot 39 (the tunnel irradiance name in On Tour's accessor order), or gives the
- * custom name cRenderStateMan_m_customIrradiance while cRenderStateMan_m_hasCustomIrradiance is set.
+ * custom name cRenderStateMan::m_customIrradiance while cRenderStateMan_m_hasCustomIrradiance is set.
  * cRenderStateMan_update calls it.
  *
  * @param i  the render state (view) index
@@ -1141,13 +1104,12 @@ const cIrradiance& cRenderStateMan::TunnelIrradiance(int i)
 //100%
 INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_ObjectIrradiance);
 #ifdef SKIP_ASM
-
 /**
  * Returns the object irradiance record for a render state: the record for the name field cRenderStateMan_ObjectIrradianceName returns, through
  * cRenderStateMan_Irradiance.
  *
  * cRenderStateMan_ObjectIrradianceName reads query accessor slot 40 (the object irradiance name in On Tour's accessor order), or gives the
- * custom name cRenderStateMan_m_customIrradiance while cRenderStateMan_m_hasCustomIrradiance is set.
+ * custom name cRenderStateMan::m_customIrradiance while cRenderStateMan_m_hasCustomIrradiance is set.
  * Nothing in the retail code
  * references it.
  *
@@ -1163,12 +1125,10 @@ const cIrradiance& cRenderStateMan::ObjectIrradiance(int i)
 //100%
 INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_DrawDistance);
 #ifdef SKIP_ASM
-extern tRenderState cRenderStateMan_m_state[];
-
 /**
  * Returns the draw distance for render state @p i.
  *
- * Calls virtual slot 6 of the state's world-painter query object m_query[0] (+0x0) (cRenderStateMan_m_state[@p i],
+ * Calls virtual slot 6 of the state's world-painter query object m_query[0] (+0x0) (cRenderStateMan::m_state[@p i],
  * 0xF0-byte rows) and returns the value it points to. cCamera_updateCamMat clamps the far plane to it and
  * cVisualEffectsMan_commonUpdate stores it.
  *
@@ -1177,7 +1137,7 @@ extern tRenderState cRenderStateMan_m_state[];
  */
 float cRenderStateMan::DrawDistance(int i)
 {
-    tRenderState* renderState = &cRenderStateMan_m_state[i];
+    tRenderState* renderState = &cRenderStateMan::m_state[i];
     tWPInGameData* obj = renderState->m_query[0]->m_data;
     return obj->DrawDistance();
 }
@@ -1186,12 +1146,10 @@ float cRenderStateMan::DrawDistance(int i)
 //100%
 INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_SkyBoxRotation);
 #ifdef SKIP_ASM
-extern tRenderState cRenderStateMan_m_state[];
-
 /**
  * Returns the sky box rotation for render state @p i.
  *
- * Calls virtual slot 26 of the state's world-painter query object m_query[4] (+0x10) (cRenderStateMan_m_state[@p i],
+ * Calls virtual slot 26 of the state's world-painter query object m_query[4] (+0x10) (cRenderStateMan::m_state[@p i],
  * 0xF0-byte rows) and returns the value it points to. cGame_update sets cAppMan_TheAppMan +0x34 when it is above 0.9
  * for state 6.
  *
@@ -1200,7 +1158,7 @@ extern tRenderState cRenderStateMan_m_state[];
  */
 float cRenderStateMan::SkyBoxRotation(int i)
 {
-    tRenderState* renderState = &cRenderStateMan_m_state[i];
+    tRenderState* renderState = &cRenderStateMan::m_state[i];
     tWPInGameData* obj = renderState->m_query[4]->m_data;
     return obj->SkyBoxRotation();
 }
@@ -1209,22 +1167,20 @@ float cRenderStateMan::SkyBoxRotation(int i)
 //100%
 INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_SnowIntensity);
 #ifdef SKIP_ASM
-extern int cRenderStateMan_m_indoor;
-
 /**
  * Returns the snow intensity for render state @p i, reduced inside tunnels.
  *
- * Calls virtual slot 43 of the state's world-painter query object m_query[8] (+0x20) (cRenderStateMan_m_state[@p i],
+ * Calls virtual slot 43 of the state's world-painter query object m_query[8] (+0x20) (cRenderStateMan::m_state[@p i],
  * 0xF0-byte rows) and returns the value it points to. The value is scaled by (1 - the row's +0x24, On Tour m_inTunnel),
- * and is 0 while cRenderStateMan_m_indoor is set. cSnowFall_update uses it as snow parameter 0.
+ * and is 0 while cRenderStateMan::m_indoor is set. cSnowFall_update uses it as snow parameter 0.
  *
  * @param i  the render state (view) index
  * @return the value
  */
 float cRenderStateMan::SnowIntensity(int i)
 {
-    if (cRenderStateMan_m_indoor == 0) {
-        tRenderState* renderState = &cRenderStateMan_m_state[i];
+    if (cRenderStateMan::m_indoor == 0) {
+        tRenderState* renderState = &cRenderStateMan::m_state[i];
         tWPInGameData* obj = renderState->m_query[8]->m_data;
         return obj->SnowIntensity() * (1.0f - renderState->m_inTunnel);
     }
@@ -1235,12 +1191,10 @@ float cRenderStateMan::SnowIntensity(int i)
 //100%
 INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_FlakeSize);
 #ifdef SKIP_ASM
-extern tRenderState cRenderStateMan_m_state[];
-
 /**
  * Returns the snow flake size for render state @p i.
  *
- * Calls virtual slot 44 of the state's world-painter query object m_query[8] (+0x20) (cRenderStateMan_m_state[@p i],
+ * Calls virtual slot 44 of the state's world-painter query object m_query[8] (+0x20) (cRenderStateMan::m_state[@p i],
  * 0xF0-byte rows) and returns the value it points to. cSnowFall_update uses it as snow parameter 4.
  *
  * @param i  the render state (view) index
@@ -1248,7 +1202,7 @@ extern tRenderState cRenderStateMan_m_state[];
  */
 float cRenderStateMan::FlakeSize(int i)
 {
-    tRenderState* renderState = &cRenderStateMan_m_state[i];
+    tRenderState* renderState = &cRenderStateMan::m_state[i];
     tWPInGameData* obj = renderState->m_query[8]->m_data;
     return obj->FlakeSize();
 }
@@ -1257,12 +1211,10 @@ float cRenderStateMan::FlakeSize(int i)
 //100%
 INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_WindIntensity);
 #ifdef SKIP_ASM
-extern tRenderState cRenderStateMan_m_state[];
-
 /**
  * Returns the wind intensity for render state @p i, reduced inside tunnels.
  *
- * Calls virtual slot 45 of the state's world-painter query object m_query[8] (+0x20) (cRenderStateMan_m_state[@p i],
+ * Calls virtual slot 45 of the state's world-painter query object m_query[8] (+0x20) (cRenderStateMan::m_state[@p i],
  * 0xF0-byte rows) and returns the value it points to. The value is scaled by (1 - the row's +0x24). cSnowFall_update
  * uses it as snow parameter 1 (wind strength).
  *
@@ -1271,7 +1223,7 @@ extern tRenderState cRenderStateMan_m_state[];
  */
 float cRenderStateMan::WindIntensity(int i)
 {
-    tRenderState* renderState = &cRenderStateMan_m_state[i];
+    tRenderState* renderState = &cRenderStateMan::m_state[i];
     tWPInGameData* obj = renderState->m_query[8]->m_data;
     return obj->WindIntensity() * (1.0f - renderState->m_inTunnel);
 }
@@ -1280,12 +1232,10 @@ float cRenderStateMan::WindIntensity(int i)
 //100%
 INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_WindRotation);
 #ifdef SKIP_ASM
-extern tRenderState cRenderStateMan_m_state[];
-
 /**
  * Returns the wind direction angle for render state @p i, in degrees.
  *
- * Calls virtual slot 46 of the state's world-painter query object m_query[8] (+0x20) (cRenderStateMan_m_state[@p i],
+ * Calls virtual slot 46 of the state's world-painter query object m_query[8] (+0x20) (cRenderStateMan::m_state[@p i],
  * 0xF0-byte rows) and returns the value it points to. cSnowFall_update uses it as snow parameter 5 (the wind angle) and
  * cRider_updateWind reads it too.
  *
@@ -1294,7 +1244,7 @@ extern tRenderState cRenderStateMan_m_state[];
  */
 float cRenderStateMan::WindRotation(int i)
 {
-    tRenderState* renderState = &cRenderStateMan_m_state[i];
+    tRenderState* renderState = &cRenderStateMan::m_state[i];
     tWPInGameData* obj = renderState->m_query[8]->m_data;
     return obj->WindRotation();
 }
@@ -1303,12 +1253,10 @@ float cRenderStateMan::WindRotation(int i)
 //100%
 INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_SnowFlurries);
 #ifdef SKIP_ASM
-extern tRenderState cRenderStateMan_m_state[];
-
 /**
  * Returns the snow flurry amount for render state @p i.
  *
- * Calls virtual slot 49 of the state's world-painter query object m_query[8] (+0x20) (cRenderStateMan_m_state[@p i],
+ * Calls virtual slot 49 of the state's world-painter query object m_query[8] (+0x20) (cRenderStateMan::m_state[@p i],
  * 0xF0-byte rows) and returns the value it points to. cSnowFall_update uses it as snow parameter 6, the mix of random
  * flurries into the wind.
  *
@@ -1317,7 +1265,7 @@ extern tRenderState cRenderStateMan_m_state[];
  */
 float cRenderStateMan::SnowFlurries(int i)
 {
-    tRenderState* renderState = &cRenderStateMan_m_state[i];
+    tRenderState* renderState = &cRenderStateMan::m_state[i];
     tWPInGameData* obj = renderState->m_query[8]->m_data;
     return obj->SnowFlurries();
 }
@@ -1326,22 +1274,20 @@ float cRenderStateMan::SnowFlurries(int i)
 //100%
 INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_SnowFluffItensity);
 #ifdef SKIP_ASM
-extern int cRenderStateMan_m_indoor;
-
 /**
  * Returns the snow fluff intensity for render state @p i.
  *
- * Calls virtual slot 51 of the state's world-painter query object m_query[8] (+0x20) (cRenderStateMan_m_state[@p i],
- * 0xF0-byte rows) and returns the value it points to. It is 0 while cRenderStateMan_m_indoor is set. cSnowFall_update uses it as snow
- * parameter 2, the flake count of mode-1 (fluff) boxes.
+ * Calls virtual slot 51 of the state's world-painter query object m_query[8] (+0x20) (cRenderStateMan::m_state[@p i],
+ * 0xF0-byte rows) and returns the value it points to. It is 0 while cRenderStateMan::m_indoor is set. cSnowFall_update
+ * uses it as snow parameter 2, the flake count of mode-1 (fluff) boxes.
  *
  * @param i  the render state (view) index
  * @return the value
  */
 float cRenderStateMan::SnowFluffItensity(int i)
 {
-    if (cRenderStateMan_m_indoor == 0) {
-        tRenderState* renderState = &cRenderStateMan_m_state[i];
+    if (cRenderStateMan::m_indoor == 0) {
+        tRenderState* renderState = &cRenderStateMan::m_state[i];
         tWPInGameData* obj = renderState->m_query[8]->m_data;
         return obj->SnowFluffItensity();
     }
@@ -1352,12 +1298,10 @@ float cRenderStateMan::SnowFluffItensity(int i)
 //100%
 INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_SnowFluffWindIntensity);
 #ifdef SKIP_ASM
-extern tRenderState cRenderStateMan_m_state[];
-
 /**
  * Returns the snow fluff wind intensity for render state @p i.
  *
- * Calls virtual slot 52 of the state's world-painter query object m_query[8] (+0x20) (cRenderStateMan_m_state[@p i],
+ * Calls virtual slot 52 of the state's world-painter query object m_query[8] (+0x20) (cRenderStateMan::m_state[@p i],
  * 0xF0-byte rows) and returns the value it points to. cSnowFall_update uses it as snow parameter 3, the wind strength
  * of mode-1 (fluff) boxes.
  *
@@ -1366,7 +1310,7 @@ extern tRenderState cRenderStateMan_m_state[];
  */
 float cRenderStateMan::SnowFluffWindIntensity(int i)
 {
-    tRenderState* renderState = &cRenderStateMan_m_state[i];
+    tRenderState* renderState = &cRenderStateMan::m_state[i];
     tWPInGameData* obj = renderState->m_query[8]->m_data;
     return obj->SnowFluffWindIntensity();
 }
@@ -1375,12 +1319,10 @@ float cRenderStateMan::SnowFluffWindIntensity(int i)
 //100%
 INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_SnowGravityMultiplier);
 #ifdef SKIP_ASM
-extern tRenderState cRenderStateMan_m_state[];
-
 /**
  * Returns the snow gravity multiplier for render state @p i.
  *
- * Calls virtual slot 50 of the state's world-painter query object m_query[8] (+0x20) (cRenderStateMan_m_state[@p i],
+ * Calls virtual slot 50 of the state's world-painter query object m_query[8] (+0x20) (cRenderStateMan::m_state[@p i],
  * 0xF0-byte rows) and returns the value it points to. cSnowFall_update uses it as snow parameter 7, the fall-speed
  * factor.
  *
@@ -1389,7 +1331,7 @@ extern tRenderState cRenderStateMan_m_state[];
  */
 float cRenderStateMan::SnowGravityMultiplier(int i)
 {
-    tRenderState* renderState = &cRenderStateMan_m_state[i];
+    tRenderState* renderState = &cRenderStateMan::m_state[i];
     tWPInGameData* obj = renderState->m_query[8]->m_data;
     return obj->SnowGravityMultiplier();
 }
@@ -1398,12 +1340,10 @@ float cRenderStateMan::SnowGravityMultiplier(int i)
 //100%
 INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_Temperature);
 #ifdef SKIP_ASM
-extern tRenderState cRenderStateMan_m_state[];
-
 /**
  * Returns the temperature for render state @p i (accessor slot 48).
  *
- * Calls virtual slot 48 of the state's world-painter query object m_query[8] (+0x20) (cRenderStateMan_m_state[@p i],
+ * Calls virtual slot 48 of the state's world-painter query object m_query[8] (+0x20) (cRenderStateMan::m_state[@p i],
  * 0xF0-byte rows) and returns the value it points to. cDynamicSprayFX_updateHeadPuff fades the rider's head puffs out as it rises from
  * -5 to 20.
  *
@@ -1412,7 +1352,7 @@ extern tRenderState cRenderStateMan_m_state[];
  */
 float cRenderStateMan::Temperature(int i)
 {
-    tRenderState* renderState = &cRenderStateMan_m_state[i];
+    tRenderState* renderState = &cRenderStateMan::m_state[i];
     tWPInGameData* obj = renderState->m_query[8]->m_data;
     return obj->Temperature();
 }
@@ -1421,12 +1361,10 @@ float cRenderStateMan::Temperature(int i)
 //100%
 INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_LightningChance);
 #ifdef SKIP_ASM
-extern tRenderState cRenderStateMan_m_state[];
-
 /**
  * Returns the lightning chance for render state @p i.
  *
- * Calls virtual slot 53 of the state's world-painter query object m_query[8] (+0x20) (cRenderStateMan_m_state[@p i],
+ * Calls virtual slot 53 of the state's world-painter query object m_query[8] (+0x20) (cRenderStateMan::m_state[@p i],
  * 0xF0-byte rows) and returns the value it points to. cVisualEffectsMan_commonUpdate stores it in
  * cScreenTint_m_LightningChance.
  *
@@ -1435,7 +1373,7 @@ extern tRenderState cRenderStateMan_m_state[];
  */
 float cRenderStateMan::LightningChance(int i)
 {
-    tRenderState* renderState = &cRenderStateMan_m_state[i];
+    tRenderState* renderState = &cRenderStateMan::m_state[i];
     tWPInGameData* obj = renderState->m_query[8]->m_data;
     return obj->LightningChance();
 }
@@ -1444,12 +1382,10 @@ float cRenderStateMan::LightningChance(int i)
 //100%
 INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_SnowFlakeColourA);
 #ifdef SKIP_ASM
-extern tRenderState cRenderStateMan_m_state[];
-
 /**
  * Returns the snow flake colour's alpha for render state @p i.
  *
- * Calls virtual slot 54 of the state's world-painter query object m_query[8] (+0x20) (cRenderStateMan_m_state[@p i],
+ * Calls virtual slot 54 of the state's world-painter query object m_query[8] (+0x20) (cRenderStateMan::m_state[@p i],
  * 0xF0-byte rows) and returns the value it points to. cSnowFall_update uses it as the first value of the first snow
  * colour set.
  *
@@ -1458,7 +1394,7 @@ extern tRenderState cRenderStateMan_m_state[];
  */
 float cRenderStateMan::SnowFlakeColourA(int i)
 {
-    tRenderState* renderState = &cRenderStateMan_m_state[i];
+    tRenderState* renderState = &cRenderStateMan::m_state[i];
     tWPInGameData* obj = renderState->m_query[8]->m_data;
     return obj->SnowFlakeColourA();
 }

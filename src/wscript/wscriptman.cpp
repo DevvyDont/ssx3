@@ -35,12 +35,14 @@
 #include "be/beintmission.h"
 #include "replay/playbackman.h"
 #include "replay/replay.h"
+#include "bx/bxutil.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "sound/audiointerface.h"
 
 //100%
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_addProcess);
 #ifdef SKIP_ASM
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-
 /**
  * Creates a world-script process for a section's process data and adds it to one of the manager's lists.
  *
@@ -94,7 +96,6 @@ cWScriptProcess* cWScriptMan::addProcess1(unsigned int sectionId, const tWScript
 //100%
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_remProcess);
 #ifdef SKIP_ASM
-
 /**
  * Removes the world script process with ID @p id and deletes it.
  *
@@ -146,7 +147,6 @@ void cWScriptMan::removeProcess(cWScriptProcess* node)
 //100%
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_startProcess);
 #ifdef SKIP_ASM
-
 /**
  * Starts a world script process.
  *
@@ -167,7 +167,6 @@ void cWScriptMan::startProcess(cWScriptProcess* obj)
 //100%
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_stopProcess);
 #ifdef SKIP_ASM
-
 /**
  * Stops a world script process.
  *
@@ -361,7 +360,6 @@ void cWScriptMan::processPass(cWScriptProcess* node)
 //100%
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_getScriptCode);
 #ifdef SKIP_ASM
-
 static inline bool cWScriptMan_getScriptCode_valid(int id) { return id != -1; }
 
 /**
@@ -384,7 +382,6 @@ int cWScriptMan::getScriptCode(int id) const
 //100%
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_getHeightCurr);
 #ifdef SKIP_ASM
-
 static inline char* cWScriptMan_getHeightCurr_toPtr(unsigned int i)
 {
     return (char*)(i << 2);
@@ -468,9 +465,6 @@ void cWScriptMan::runScript(int* handle)
 //100%
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_runScript1);
 #ifdef SKIP_ASM
-extern "C" void* luno_cLunoVM_cLunoVM(void* self);
-extern "C" void luno_cLunoVM_run(void* self, void* args, void* table, void* ret);
-
 /**
  * Runs a world script by resource ID with @p id as the current instance (+0x290) during the run; the previous current
  * instance is restored afterwards. Otherwise as cWScriptMan_runScript.
@@ -498,7 +492,6 @@ void cWScriptMan::runScript1(int* handle, tInstanceRecord* inst)
 //100%
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_isFunc);
 #ifdef SKIP_ASM
-
 /**
  * Tells whether a world section's script table defines a given function.
  *
@@ -524,9 +517,6 @@ bool cWScriptMan::isFunc(unsigned int idx, unsigned int value) const
 //100%
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_runFunc);
 #ifdef SKIP_ASM
-extern "C" void* luno_cLunoVM_cLunoVM(void* self);
-extern "C" void luno_cLunoVM_run(void* self, void* args, void* table, void* ret);
-
 /**
  * Runs one function of a world section's script table.
  *
@@ -619,8 +609,6 @@ INCLUDE_ASM("wscript/wscriptman", cWScriptMan_doOnCollideScript);
 struct luno_cLunoVMLocal : luno_cLunoVM {
     ~luno_cLunoVMLocal() {}
 };
-extern "C" void* luno_cLunoVM_cLunoVM(void* self);
-extern "C" void luno_cLunoVM_run(void* self, void* args, void* table, void* ret);
 
 static inline bool valid_30A060(int* id) { return *id != -1; }
 
@@ -704,7 +692,6 @@ done:
 //100%
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_hasOnFocusScript);
 #ifdef SKIP_ASM
-
 /**
  * Returns whether a world instance has an on-focus script: its world script header entry kInstScript_Focus
  * (cWorld_getWScriptHeaderId on the world, +0x28C) is not tResourceID::Invalid().
@@ -721,7 +708,6 @@ bool cWScriptMan::hasOnFocusScript(tInstanceRecord* inst) const
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_doOnFocusScript);
 #ifdef SKIP_ASM
-
 /**
  * Runs a world instance's on-focus script: makes it the current instance (+0x290), runs header entry 1
  * (cWorld_getWScriptHeaderId, cWScriptMan_runScript) when it is not tResourceID::Invalid(), then clears the current
@@ -745,7 +731,6 @@ void cWScriptMan::doOnFocusScript(tInstanceRecord* inst)
 //100%
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_hasOnLoseFocusScript);
 #ifdef SKIP_ASM
-
 /**
  * Returns whether a world instance has an on-lose-focus script: its world script header entry kInstScript_LoseFocus is
  * not tResourceID::Invalid().
@@ -871,7 +856,6 @@ void cWScriptMan::downFocusScript(tInstanceRecord* obj)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_doOnLoseFocusScript);
 #ifdef SKIP_ASM
-
 /**
  * Runs a world instance's lose-focus script.
  *
@@ -897,7 +881,6 @@ void cWScriptMan::doOnLoseFocusScript(tInstanceRecord* inst)
 //100%
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_hasOnExpireScript);
 #ifdef SKIP_ASM
-
 /**
  * Returns whether a world instance has an on-expire script: its world script header entry kInstScript_Expire is not
  * tResourceID::Invalid().
@@ -914,7 +897,6 @@ bool cWScriptMan::hasOnExpireScript(tInstanceRecord* inst) const
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_doOnExpireScript);
 #ifdef SKIP_ASM
-
 /**
  * Runs a world instance's on-expire script: makes it the current instance (+0x290), runs header entry 4
  * (cWorld_getWScriptHeaderId, cWScriptMan_runScript) when it is not tResourceID::Invalid(), then clears the current
@@ -938,7 +920,6 @@ void cWScriptMan::doOnExpireScript(tInstanceRecord* inst)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_doOnInitScript);
 #ifdef SKIP_ASM
-
 /**
  * Runs a world instance's init script: makes it the current instance (+0x290), runs header entry 0
  * (cWorld_getWScriptHeaderId, cWScriptMan_runScript) when it is not tResourceID::Invalid(), then clears the current
@@ -978,7 +959,6 @@ bool cWScriptMan::hasOnFrameUpdateScript(tInstanceRecord* inst)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_doOnFrameUpdateScript);
 #ifdef SKIP_ASM
-
 /**
  * Runs a world instance's frame-update script: makes it the current instance (+0x290), runs header entry 5
  * (cWorld_getWScriptHeaderId, cWScriptMan_runScript) when it is not tResourceID::Invalid(), then clears the current
@@ -1096,8 +1076,6 @@ INCLUDE_ASM("wscript/wscriptman", cWScriptMan_doMissionCmd);
 #ifdef SKIP_ASM
 extern "C" void* cWScriptMan_getCurrentMission(cWScriptMan* self);
 extern "C" bool cWScriptMan_isLocalMissionActive(cWScriptMan* self);
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern "C" void cSSXAudio_BigChallengeBegin(void* p, unsigned int id);
 
 
 /**
@@ -1288,10 +1266,6 @@ int cWScriptMan::doMissionCmd(unsigned int id, int cmd, int ctx)
 //100%
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_runScriptCode);
 #ifdef SKIP_ASM
-extern "C" void* luno_cLunoVM_cLunoVM(void* self);
-extern "C" void luno_cLunoVM_run(void* self, void* args, void* table, void* ret);
-
-
 /**
  * Runs a piece of world-script (Luno) code for a process.
  *
@@ -1330,10 +1304,6 @@ void cWScriptMan::runScriptCode(void* obj, int data)
 //100%
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_runScriptCode1);
 #ifdef SKIP_ASM
-extern "C" void* luno_cLunoVM_cLunoVM(void* self);
-extern "C" void luno_cLunoVM_run(void* self, void* args, void* table, void* ret);
-
-
 /**
  * Runs a piece of world script code for a script task, discarding its result.
  *
@@ -1374,7 +1344,6 @@ void cWScriptMan::runScriptCode1(cWScriptTask* obj, int scriptCode)
 //100%
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_getCurrentMission);
 #ifdef SKIP_ASM
-
 /**
  * Returns the current world script process if it is a mission.
  *
@@ -1707,8 +1676,6 @@ void* cProcessList::findProcess1(unsigned int id) const
 //100%
 INCLUDE_ASM("wscript/wscriptman", cProcessList_findProcess2);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
 /**
  * Returns the process whose ID is the hash of @p name (GetHashValue32) in a process list
  * (cProcessList_findProcess1). The C declares no return value; the lookup's result is left in the return register.
@@ -1899,7 +1866,6 @@ void cWScriptMan::updateMissionTrick(const tTrickNameDef& src)
 //100%
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_startLocalMission);
 #ifdef SKIP_ASM
-
 /**
  * Requests the start of the local mission: stops the playback manager (cPlaybackMan_stop), resets the replay
  * (cReplay_reset) and queues mission command 1 (+0x2AC) for the local mission ID (+0x2A0, copied to +0x2B0).
@@ -1940,7 +1906,6 @@ bool cWScriptMan::previewLocalMission()
 //100%
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_cancelPreviewLocalMission);
 #ifdef SKIP_ASM
-
 /**
  * Cancels the local mission preview: stops and resets the playback manager (cPlaybackMan_stop, cPlaybackMan_reset) and
  * queues mission command 6 (+0x2AC) for the local mission (+0x2A0, copied to +0x2B0).
@@ -1957,7 +1922,6 @@ void cWScriptMan::cancelPreviewLocalMission()
 //100%
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_cancelLocalMission);
 #ifdef SKIP_ASM
-
 /**
  * Cancels the local (big challenge) mission and resets the rider.
  *
@@ -1981,7 +1945,6 @@ void cWScriptMan::cancelLocalMission()
 //100%
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_restartLocalMission);
 #ifdef SKIP_ASM
-
 /**
  * Restarts the local (big challenge) mission.
  *
@@ -2001,7 +1964,6 @@ void cWScriptMan::restartLocalMission()
 //100%
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_quitLocalMission);
 #ifdef SKIP_ASM
-
 /**
  * Quits the local (big challenge) mission and resets the rider.
  *
@@ -2131,7 +2093,6 @@ void cWScriptMan::collectPool(unsigned int id, int size)
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_collect);
 #ifdef SKIP_ASM
 extern "C" void cCollectPool_collect(cCollectPool* self, int id);
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern "C" int cBENewRaceInterface_getLocationPeak1(void* iface);
 
 struct sWSSlot_B9A0 {
@@ -2179,7 +2140,6 @@ struct cWScriptMan_collectCount_sEntry {
     char pad04[0x10C - 4];
 };
 
-extern "C" int cCollectPool_collectCount(void* entry);
 
 /**
  * Returns the collected count of collect pool @p id (cCollectPool_collectCount), or 0 when the manager's pool (+0x2C0)
@@ -2209,7 +2169,6 @@ struct cWScriptMan_collectInst_sEntry {
     char pad04[0x10C - 4];
 };
 
-extern "C" void cCollectPool_collectInst(void* e, unsigned int* instIds, int size);
 
 /**
  * Adds instances to collect pool @p id (cCollectPool_collectInst) when the manager's pool (+0x2C0) has that ID.
@@ -2311,7 +2270,6 @@ void cWScriptMan::writeReplayProcessList(const cProcessList& list, cReplayFrameP
 //100%
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_readFromReplayFrame);
 #ifdef SKIP_ASM
-extern "C" int cWScriptCache_getScriptBase(void* a, int id);
 class cWScriptMan_readReplayProcessList_cStream;
 extern "C" void cWScriptMan_readReplayProcessList(cWScriptMan* self, cProcessList* list, cBxReplayFrame* stream);
 
@@ -2409,7 +2367,6 @@ void cWScriptMan::readReplayProcessList(cProcessList& list, cReplayFramePtr* str
 //100%
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_checkGate);
 #ifdef SKIP_ASM
-
 struct sRefSet_BFC0 {
     char pad_0x0[0x1C];
     unsigned int* refs;     // 0x1C
@@ -2515,7 +2472,6 @@ int cWScriptMan::checkGate(unsigned int id0, unsigned int id1, unsigned int id2)
 //100%
 INCLUDE_ASM("wscript/wscriptman", cCollectPool_init);
 #ifdef SKIP_ASM
-
 /**
  * Empties a collect pool.
  *
@@ -2536,8 +2492,6 @@ void cCollectPool::init()
 //100%
 INCLUDE_ASM("wscript/wscriptman", cCollectPool_collect);
 #ifdef SKIP_ASM
-
-
 /**
  * Marks an instance of a collect pool as collected: for the pool entry i (count +0x8, IDs from +0xC) equal to @p id,
  * sets mission bit i of the pool's ID (+0x0) in the BE mission interface (cBEMissionInterface_setBit on
@@ -2563,7 +2517,6 @@ void cCollectPool::collect(int id)
 //100%
 INCLUDE_ASM("wscript/wscriptman", cCollectPool_collectCount);
 #ifdef SKIP_ASM
-
 /**
  * Returns how many instances of a collect pool are collected: cBEMissionInterface_getCurrentCollectByType for the
  * pool's ID (+0x0) on cBE_getInterface(10).
@@ -2583,7 +2536,6 @@ extern "C" int cCollectPool_collectCount(void* entry)
 //100%
 INCLUDE_ASM("wscript/wscriptman", cCollectPool_collectInst);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cDeadNode_cDeadNode(void* mem, void* obj);
 
 struct sRefSet_C4A8 {
@@ -2728,8 +2680,6 @@ void tMissionMenuQueue::init()
 //100%
 INCLUDE_ASM("wscript/wscriptman", tMissionMenuQueue_empty);
 #ifdef SKIP_ASM
-extern "C" void MEM_fill(void* dst, int value, int size);
-
 /**
  * Empties a mission menu queue: the read (+0x0) and write (+0x4) positions become 0 and the 16 entries (+0x8, 0xC0
  * bytes) are zeroed. Same body as tMissionMenuQueue_init.
@@ -3596,7 +3546,6 @@ int cWScriptMission::isMission() const
 }
 #endif
 
-extern "C" void func_0030C8D8(int, int);
 
 //100%
 INCLUDE_ASM("wscript/wscriptman", cWScriptMission_isScopeLocal);
@@ -3629,7 +3578,6 @@ void func_0030D498(void* self)
 //100%
 INCLUDE_ASM("wscript/wscriptman", __10cAnimModel);
 #ifdef SKIP_ASM
-
 struct sWSSlot8 {
     int a;
     int b;
@@ -3674,8 +3622,6 @@ cAnimModel::cAnimModel()
 INCLUDE_ASM("wscript/wscriptman", cAnimModel__cAnimModel);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-void cMemMan_free(void* p);
-void operator_delete(int* ptr);
 
 // render context singleton (cGraphicsMan_TheGraphicsMan) accessor
 static inline cPS2GraphicsMan* GetGfx_D540()
@@ -3770,8 +3716,6 @@ extern "C" void cAnimModel__cAnimModel(cAnimModel* self, int flags)
 INCLUDE_ASM("wscript/wscriptman", cAnimModel_init);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d), like cMemMan_alloc.
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern "C" void MEM_fill(void* dst, int value, int size);
 
 
 /**
@@ -3788,7 +3732,7 @@ void cAnimModel::init(int count, int maxVariants)
 {
     numLodRefs = maxVariants;
     MaxModelParts = count;
-    parts = (sAnimModelPart*)operator_new_tag(count * 88, "ModelRefs", 0, 0);
+    parts = (sAnimModelPart*)operator_new(count * 88, "ModelRefs", 0, 0);
     MEM_fill(parts, 0, MaxModelParts * 88);
     numParts = 0;
     NumTextureFiles = 0;

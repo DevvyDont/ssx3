@@ -88,6 +88,9 @@ struct cFEStateTrophyRoom : public cFEState {
         __asm__("cFEStateTrophyRoom_onWidgetMenu");
     virtual void onWidgetEvent(cUIThing* item, unsigned int msg) __asm__("cFEStateTrophyRoom_onWidgetEvent");
     virtual void onGainFocus(cUIState*) __asm__("cFEStateTrophyRoom_onGainFocus__FPv");
+
+    static char* eventWidgetNameTable[] __asm__("cFEStateTrophyRoom_eventWidgetNameTable");
+    static char* textBlockWidgetNameTable[] __asm__("cFEStateTrophyRoom_textBlockWidgetNameTable");
 };
 
 CHECK_OFFSET(cFEStateTrophyRoom, mpBigIcon, 0x048);

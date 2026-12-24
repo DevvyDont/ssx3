@@ -59,4 +59,6 @@ struct cOVState_HEAT_PREEVENT : public cOVState {
 CHECK_SIZE(cOVState_HEAT_PREEVENT, 0x9C);
 RETAIL_VTABLE_ALIAS("_vt$22cOVState_HEAT_PREEVENT", "cOVState_HEAT_PREEVENT_vtbl")
 
+extern char cOVState_HEAT_PREEVENT_vtbl[];
+
 #endif /* FE_OVSTATEHEAT_H */

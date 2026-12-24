@@ -3,12 +3,13 @@
 #include "ui/uidata.h"
 #include "ui/uithing.h"
 #include "ui/uianimation.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
 
 //100%
 INCLUDE_ASM("ui/uianimation", cUIAnimationBank_getAnimationByHashName);
 #ifdef SKIP_ASM
 // PORT: cMemMan_alloc is the game's tagged operator new(size, tag, flags, d); bound by asm label.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 
 /**
  * Finds an animation in the bank by hash name and returns a new cUIAnimation over it.
@@ -117,9 +118,6 @@ void cUIAnimationChannel::setAnimChanData(int val)
 //100%
 INCLUDE_ASM("ui/uianimation", cUIAnimation_cUIAnimation);
 #ifdef SKIP_ASM
-// PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-
 /**
  * Constructs an animation over an animation record and points one channel at each of its tracks.
  *
@@ -139,7 +137,7 @@ cUIAnimation::cUIAnimation(tUIAnimation* pAnimHeader)
     int** slot = (int**)(&mpAnimChannels);
     unsigned int n = pAnimHeader->mNumChannels;
     if (n != 0) {
-        int* block = (int*)operator_new_tag(n * 4 + 0x10, "UIAnimChan", 0x100, 0);
+        int* block = (int*)operator_new(n * 4 + 0x10, "UIAnimChan", 0x100, 0);
         block[0] = n;
         int* arr = block + 4;
         int* elem = arr;
@@ -160,8 +158,6 @@ cUIAnimation::cUIAnimation(tUIAnimation* pAnimHeader)
 //100%
 INCLUDE_ASM("ui/uianimation", _$_12cUIAnimation);
 #ifdef SKIP_ASM
-void cMemMan_free(void*);
-
 /**
  * Destroys a UI animation: frees its channel array (mpAnimChannels, allocated with new[]: its count lives 0x10
  * bytes before it).
@@ -317,7 +313,6 @@ void cUIAnimation::updateFrame(unsigned char flags)
 //100%
 INCLUDE_ASM("ui/uianimation", cUIAnimation_updateThing);
 #ifdef SKIP_ASM
-
 /**
  * Applies the animation's current frame to a UI object, once per new frame.
  *

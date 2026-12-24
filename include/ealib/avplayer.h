@@ -173,4 +173,14 @@ CHECK_OFFSET(RCMP_AV_PLAYER, mSubtitles, 0x70);
 CHECK_OFFSET(RCMP_AV_PLAYER, mCurrFrame, 0x74);
 CHECK_SIZE(RCMP_AV_PLAYER, 0x78);
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+struct RCMP_AV_AUDIO* RCMP_AV_AUDIO_AV_AUDIO(struct RCMP_AV_AUDIO* self, int sourceStream, int sourceHandle);
+void RCMP_AV_AUDIO__AV_AUDIO(struct RCMP_AV_AUDIO* self, int flags);
+void RCMP_AV_PLAYER__AV_PLAYER(struct RCMP_AV_PLAYER* self, int flags);
+#ifdef __cplusplus
+}
+#endif
+
 #endif /* EALIB_AVPLAYER_H */

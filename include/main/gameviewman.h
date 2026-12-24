@@ -19,10 +19,10 @@
 
 #include "layout.h"
 #include "render/2drender.h"   // tRect (On Tour tRect: X, Y, W, H)
+#include "bx/memory.h"
 
 struct cCamera;   // camera/camera.h (0x4B0 bytes)
 
-void operator_delete(int* p);
 
 struct cGameViewMan {
     unsigned int m_uiNumPlayers;    // 0x000 [O]; [R] ctor: the player count; [U] the ctor creates that many cameras,

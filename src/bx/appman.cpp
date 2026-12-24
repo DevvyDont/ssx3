@@ -3,12 +3,14 @@
 #include "bx/appman.h"
 #include "bx/loadtimer.h"
 #include "bx/execman.h"
+#include "bx/memblockman.h"
+#include "bx/memory.h"
+#include "ealib/threads.h"
+#include "libc.h"
 
 //100%
 INCLUDE_ASM("bx/appman", cAppMan_cAppMan);
 #ifdef SKIP_ASM
-extern void* cAppMan_vtbl[16];
-
 #if RETAIL_VTABLES
 /**
  * Constructs the application manager with its defaults and makes it the global instance (cAppMan_TheAppMan, On Tour
@@ -60,8 +62,6 @@ cAppMan::cAppMan()
 #endif /* RETAIL_VTABLES */
 #endif
 
-extern void* cAppMan_vtbl[16];
-void operator_delete(int* ptr);
 
 //99.92%
 INCLUDE_ASM("bx/appman", cAppMan__cAppMan__FPvi);
@@ -113,8 +113,6 @@ void cAppMan__cAppMan(void* vself, int flags)
 //100%
 INCLUDE_ASM("bx/appman", cAppMan_run);
 #ifdef SKIP_ASM
-extern "C" void SYNCTASK_run(int a);
-extern "C" void cAppMan_mainLoop(void* self);
 struct cAppMan;
 
 /**
@@ -510,7 +508,6 @@ void cLoadTimer::setnextpercent(float newValue)
 }
 #endif
 
-extern "C" float expf(float);
 
 //99.96%
 INCLUDE_ASM("bx/appman", cLoadTimer_update__FPv);

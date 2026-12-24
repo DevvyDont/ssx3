@@ -89,4 +89,18 @@ CHECK_OFFSET(HUFFMemStruct, ptr, 0x0);
 CHECK_OFFSET(HUFFMemStruct, len, 0x4);
 CHECK_SIZE(HUFFMemStruct, 0x8);
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+int HUFF_encode(void* src, int len, void* dst, int* opts);
+int HUFF_packfile(struct HuffEncodeContext* EC, struct HUFFMemStruct* in, struct HUFFMemStruct* out, int len, int mode);
+void HUFF_analysis(void* s, int a, int b);
+void HUFF_deltabytes(unsigned char* src, unsigned char* dst, int n);
+void HUFF_pack(struct HuffEncodeContext* vs, struct HUFFMemStruct* out, int opt);
+void HUFF_treechase(struct HuffEncodeContext* self, unsigned int i, int bits);
+void HUFF_writenum(struct HuffEncodeContext* encodeContext, struct HUFFMemStruct* out, unsigned int num);
+#ifdef __cplusplus
+}
+#endif
+
 #endif /* UTIL_HUFF_H */

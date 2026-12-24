@@ -45,6 +45,8 @@ struct cIrradiance {
         __asm__("cIrradiance_addTinted");
     static void Scale(t4Vector* vecs, float* weights, float scale) __asm__("cIrradiance_Scale");
     static void addSunTerm(t4Vector* out, void* sunp, float scale) __asm__("cIrradiance_addSunTerm");
+
+    static t4Vector kv4White __asm__("cIrradiance_kv4White");
 };
 
 CHECK_OFFSET(cIrradiance, mVectors, 0x000);
@@ -70,6 +72,9 @@ struct cIrradianceDataBase {
     cIrradiance* Get(int i) __asm__("cIrradianceDataBase_Get");
     cIrradiance* Get1(const char* name) __asm__("cIrradianceDataBase_Get1");
     int GetIDByName(const char* name) __asm__("cIrradianceDataBase_GetIDByName");
+
+    static cIrradianceDataBase TheDataBase __asm__("cIrradianceDataBase_TheDataBase");
+    static int mDefaultId __asm__("cIrradianceDataBase_mDefaultId");
 };
 
 CHECK_OFFSET(cIrradianceDataBase, mData, 0x000);
@@ -77,5 +82,8 @@ CHECK_OFFSET(cIrradianceDataBase, mNumItem, 0x004);
 CHECK_OFFSET(cIrradianceDataBase, mIrradianceArray, 0x008);
 CHECK_OFFSET(cIrradianceDataBase, mIrradianceNames, 0x00C);
 CHECK_SIZE(cIrradianceDataBase, 0x10);
+
+extern "C" void cIrradiance_buildDefault(t4Vector* self, void* sunPos);
+extern "C" void func_00389308(void* self, void* dst, float w, float x, float y, float z);
 
 #endif

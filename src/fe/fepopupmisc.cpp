@@ -80,19 +80,32 @@
 #include "be/beintecon.h"
 #include "be/beintplayer.h"
 #include "replay/replay.h"
+#include "be/beintoption.h"
+#include "bx/bxutil.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "fe/festate.h"
+#include "fe/ovstatehud.h"
+#include "fe/ovstatemanager.h"
+#include "fe/ovstatemap.h"
+#include "fe/ovstatepause.h"
+#include "fe/ovstates.h"
+#include "libc.h"
+#include "main/all_in_one_main.h"
+#include "main/ssxappdtor.h"
+#include "seg/libgcc.h"
+#include "sound/audiointerface.h"
+#include "util/bxps2memcard.h"
 #if !RETAIL_VTABLES
 // Host build: the game's tagged operator new (cMemMan_alloc) for the new-expressions below; the PS2 build calls the
 // constructors by their C names.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 #endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEPopupVideoCalibration_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 void cUIText_setUnicodeStringByID(cUIText* text, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
-extern char* cFEPopupVideoCalibration_widgetNames;
 
 /**
  * Opens the THX video-calibration popup ("156thx") on its brightness page.
@@ -107,7 +120,7 @@ void cFEPopupVideoCalibration::onCreateScreen()
     if (screen != 0) {
         screen->playFrame(0, 0);
     }
-    cUIThing* obj = mpScreen->getObjectByHashName(GetHashValue32(cFEPopupVideoCalibration_widgetNames));
+    cUIThing* obj = mpScreen->getObjectByHashName(GetHashValue32(cFEPopupVideoCalibration::widgetNames));
     if (obj != 0) {
         obj->setVisible(1);
     }
@@ -123,10 +136,9 @@ void cFEPopupVideoCalibration::onCreateScreen()
 INCLUDE_ASM("fe/fepopupmisc", cFEPopupVideoCalibration_onInputBegin);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-// cFEPopupVideoCalibration_widgetNames is an 8-byte string table; this reads its second entry.
+// cFEPopupVideoCalibration::widgetNames is an 8-byte string table; this reads its second entry.
 extern char* cFEPopupVideoCalibration_widgetNames_DEC68[2] __asm__("cFEPopupVideoCalibration_widgetNames");
 
-extern cUISoundInterface gUISoundNull;
 
 /**
  * Steps the video-calibration popup on input slot 5 (probably accept): first to the colour-bars page, then
@@ -142,7 +154,7 @@ bool cFEPopupVideoCalibration::onInputBegin(cUIInput* in)
 {
     if (in->isNext() != 0) {
         if (mImage == 0) {
-            cUIThing* obj = mpScreen->getObjectByHashName(GetHashValue32(cFEPopupVideoCalibration_widgetNames));
+            cUIThing* obj = mpScreen->getObjectByHashName(GetHashValue32(cFEPopupVideoCalibration::widgetNames));
             if (obj != 0) {
                 obj->setVisible(0);
             }
@@ -188,7 +200,6 @@ cFEPopupScreenPos::~cFEPopupScreenPos()
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEPopupScreenPos_onCreateScreen);
 #ifdef SKIP_ASM
-
 struct sOptions_EE10 {
     unsigned int flags;
     int pad_4 : 8;
@@ -258,7 +269,6 @@ INCLUDE_ASM("fe/fepopupmisc", cFEPopupScreenPos_onUpdate);
 struct cUIScreen;
 // PORT: the unit declares cUIScreen_getFrameByLabel as returning int; the frame id is an unsigned short.
 
-extern cUISoundInterface gUISoundNull;
 
 static inline void sound_F050(cFEPopupScreenPos* s, int msg)
 {
@@ -354,7 +364,6 @@ bool cFEPopupScreenPos::onLoseTransition()
 }
 #endif
 
-extern void* cFEState_vtbl[];
 
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEStateRiderBio_cFEStateRiderBio1);
@@ -628,7 +637,6 @@ int cFEStateNetQuickMessages::isChanged()
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEStateLobbyMenu_cFEStateLobbyMenu1);
 #ifdef SKIP_ASM
-
 /**
  * Constructs the lobby menu without an engine or owner: cFEStateNet_cFEStateNet(0, 0), then installs
  * cFEStateLobbyMenu_vtbl and sets mszChannelName and mszRoomName to cBXString_EmptyString.
@@ -653,7 +661,6 @@ cFEStateLobbyMenu::~cFEStateLobbyMenu()
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEStateNetCreateRoomPopup_cFEStateNetCreateRoomPopup1);
 #ifdef SKIP_ASM
-
 /**
  * Constructs the create-room popup without an engine or owner: cFEStateNet_cFEStateNet(0, 0), then installs
  * cFEStateNetCreateRoomPopup_vtbl and sets mszRoomName, mszChannelName and mszPassword to cBXString_EmptyString.
@@ -920,11 +927,8 @@ cFEStateRewardGalleryBase::cFEStateRewardGalleryBase() : cFEState(0)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEStateRewardGalleryBase__cFEStateRewardGalleryBase);
 #ifdef SKIP_ASM
-extern void* cFEStateRewardGalleryBase_vtbl[];
-extern void* cFEState_vtbl[];
 // PORT: unit declares cUIState__cUIState with one arg; the body takes (self, flags)
 extern "C" void cUIState__cUIState_dtor(void* self, int flags) __asm__("_$_8cUIState");
-void operator_delete(int* ptr);
 
 /**
  * Destroys a reward-gallery state through the base classes.
@@ -1153,7 +1157,6 @@ const char* cFEStateRewardGalleryBase::getRewardName(const void*)
 INCLUDE_ASM("fe/fepopupmisc", cFEStateRewardGalleryPosters_cFEStateRewardGalleryPosters1);
 #ifdef SKIP_ASM
 extern "C" void* cUIState_cUIState(void* self, void* engine);
-extern void* cFEStateRewardGalleryPosters_vtbl[];
 
 /**
  * Constructs the posters gallery state with no engine (the default-constructor copy).
@@ -1263,9 +1266,6 @@ const char* cFEStateRewardGalleryPosters::getRewardName(const void* other)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEStateRewardGalleryTradingCards_cFEStateRewardGalleryTradingCards1);
 #ifdef SKIP_ASM
-extern "C" void* cUIState_cUIState(void* self, void* engine);
-extern void* cFEStateRewardGalleryTradingCards_vtbl[];
-
 /**
  * Constructs the trading-card gallery state with no engine (the default-constructor copy).
  *
@@ -1374,9 +1374,6 @@ const char* cFEStateRewardGalleryTradingCards::getRewardName(const void* other)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEStateRewardGalleryConceptArts_cFEStateRewardGalleryConceptArts1);
 #ifdef SKIP_ASM
-extern "C" void* cUIState_cUIState(void* self, void* engine);
-extern void* cFEStateRewardGalleryConceptArts_vtbl[];
-
 /**
  * Constructs the concept-art gallery state with no engine (the default-constructor copy).
  *
@@ -1485,9 +1482,6 @@ const char* cFEStateRewardGalleryConceptArts::getRewardName(const void* other)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEStateRewardGalleryVideos_cFEStateRewardGalleryVideos1);
 #ifdef SKIP_ASM
-extern "C" void* cUIState_cUIState(void* self, void* engine);
-extern void* cFEStateRewardGalleryVideos_vtbl[];
-
 /**
  * Constructs the video gallery state with no engine (the default-constructor copy).
  *
@@ -1596,9 +1590,6 @@ const char* cFEStateRewardGalleryVideos::getRewardName(const void* other)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEStateRewardGalleryToys_cFEStateRewardGalleryToys1);
 #ifdef SKIP_ASM
-extern "C" void* cUIState_cUIState(void* self, void* engine);
-extern void* cFEStateRewardGalleryToys_vtbl[];
-
 /**
  * Constructs the toy gallery state with no engine (the default-constructor copy).
  *
@@ -1707,9 +1698,6 @@ const char* cFEStateRewardGalleryToys::getRewardName(const void* other)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEStateRewardGalleryCheatChars_cFEStateRewardGalleryCheatChars1);
 #ifdef SKIP_ASM
-extern "C" void* cUIState_cUIState(void* self, void* engine);
-extern void* cFEStateRewardGalleryCheatChars_vtbl[];
-
 /**
  * Constructs the cheat-character gallery state with no engine (the default-constructor copy).
  *
@@ -2177,8 +2165,6 @@ cFEPopupSelectMultiplayerMode::~cFEPopupSelectMultiplayerMode()
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEPopupSelectMultiplayerMode_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
 /**
  * Opens the multiplayer-mode popup ("86multiplayermode").
  */
@@ -2197,8 +2183,6 @@ void cFEPopupSelectMultiplayerMode::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEPopupSelectMultiplayerMode_onWidgetCreate);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
 /**
  * Sets up the multiplayer-mode popup's widgets: menu0000 becomes a wrapping two-item menu (mAttr bits 0 and 7),
  * items "0" and "1" get mMiscData 0 and 1.
@@ -2229,13 +2213,11 @@ void cFEPopupSelectMultiplayerMode::onWidgetCreate(cUIThing* item)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEPopupSelectMultiplayerMode_onWidgetEvent);
 #ifdef SKIP_ASM
-extern int cFEPopupSelectMultiplayerMode_selectedMode;
-
 /**
  * Closes the multiplayer-mode popup: select (kONNEXT) records the chosen mode, back (kONPREV) cancels.
  *
- * Select stores whether item 1 was chosen in cFEPopupSelectMultiplayerMode_selectedMode, which the front end checks when it starts the next
- * multiplayer state.
+ * Select stores whether item 1 was chosen in cFEPopupSelectMultiplayerMode::selectedMode, which the front end checks
+ * when it starts the next multiplayer state.
  *
  * @param pWidget  the widget that sent the event
  * @param Event  the widget event
@@ -2246,7 +2228,7 @@ void cFEPopupSelectMultiplayerMode::onWidgetEvent(cUIThing* pWidget, unsigned in
     case cUIState::kONNEXT: {
         cUIEngine* engine = mpEngine;
         mMultiMode = 1;
-        cFEPopupSelectMultiplayerMode_selectedMode = pWidget->mMiscData != 0;
+        cFEPopupSelectMultiplayerMode::selectedMode = pWidget->mMiscData != 0;
         engine->mStateStack.pop(1);
         break;
     }
@@ -2263,7 +2245,6 @@ void cFEPopupSelectMultiplayerMode::onWidgetEvent(cUIThing* pWidget, unsigned in
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEPopupSelectMultiplayerMode_onWidgetMenu);
 #ifdef SKIP_ASM
-
 /**
  * Handles the multiplayer-mode popup's menu events by moving the selection on scroll events.
  *
@@ -2730,7 +2711,6 @@ cFEStateMPCircuit::~cFEStateMPCircuit()
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEUseExistingAccount_cFEUseExistingAccount1);
 #ifdef SKIP_ASM
-
 /**
  * Constructs the use-existing-account state without an engine or owner: cFEStateNet_cFEStateNet(0, 0), then
  * installs cFEUseExistingAccount_vtbl, sets mszEmail to cBXString_EmptyString and clears unk_6D0 and
@@ -2818,15 +2798,14 @@ void cFEStateSelectPersona::publishPresence()
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEStateChallengePopup_cFEStateChallengePopup1);
 #ifdef SKIP_ASM
-extern int cFEStateChallengePopup_defaultEventOptions[];
-
 /**
  * Constructs the challenge popup without an engine or owner: cFEStateNet_cFEStateNet(0, 0), then installs
- * cFEStateChallengePopup_vtbl, points mpEventOptions at the default table cFEStateChallengePopup_defaultEventOptions and clears mbChallengeSent.
+ * cFEStateChallengePopup_vtbl, points mpEventOptions at the default table cFEStateChallengePopup::defaultEventOptions
+ * and clears mbChallengeSent.
  */
 cFEStateChallengePopup::cFEStateChallengePopup() : cFEStateNet(0, 0)
 {
-    mpEventOptions = cFEStateChallengePopup_defaultEventOptions;
+    mpEventOptions = cFEStateChallengePopup::defaultEventOptions;
     mbChallengeSent = 0;
 }
 #endif
@@ -2834,8 +2813,6 @@ cFEStateChallengePopup::cFEStateChallengePopup() : cFEStateNet(0, 0)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", _$_22cFEStateChallengePopup);
 #ifdef SKIP_ASM
-
-
 /**
  * Destroys the online challenge popup: tells its parent state (mpParentState, virtual slot 32) that it is going away;
  * the cFEStateNet part does the rest and frees it when asked.
@@ -2864,7 +2841,6 @@ bool cFEStateChallengePopup::onLoseTransition()
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEStateChallengeReceivedPopup_cFEStateChallengeReceivedPopup1);
 #ifdef SKIP_ASM
-
 /**
  * Constructs the challenge-received popup without an engine or owner: cFEStateNet_cFEStateNet(0, 0), then
  * installs cFEStateChallengeReceivedPopup_vtbl and sets mszChallenger to cBXString_EmptyString.
@@ -3153,7 +3129,6 @@ bool cFEStateNetAccountMem::onLoseTransition()
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEStateCreateStep1_cFEStateCreateStep11);
 #ifdef SKIP_ASM
-
 /**
  * Constructs an account-creation step-1 state with no engine (the default-constructor copy).
  *
@@ -3516,9 +3491,6 @@ bool cFEStateReadMessagePopup::onLoseTransition()
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cUISoundInterface__cUISoundInterface);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-extern void* cUISoundInterface_vtbl[];
-
 /**
  * Destroys a base UI sound interface, freeing it when asked.
  *
@@ -3593,9 +3565,6 @@ void cUILocaleInterface::setTextNumCharFlag(bool enabled)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cUICustomInterface__cUICustomInterface);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-extern void* cUICustomInterface_vtbl[];
-
 /**
  * Destroys a base UI custom interface, freeing it when asked.
  *
@@ -3673,9 +3642,6 @@ cUIState* cUICustomInterface::getPrevState(cUIState*, int)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cUIInput__cUIInput);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-extern void* cUIInput_vtbl[];
-
 /**
  * Destroys a UI input object: restores cUIInput's vtable, then frees the object when asked to.
  *
@@ -4307,7 +4273,6 @@ void cUIInput::update()
 }
 #endif
 
-extern "C" void func_001DBC98(int, int);
 
 //100%
 INCLUDE_ASM("fe/fepopupmisc", func_001E12B0__FPv);
@@ -4480,22 +4445,17 @@ extern "C" void func_001E1450(void) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/fepopupmisc", updateTimedMessages);
 #ifdef SKIP_ASM
-extern int cOVState_MESSAGECENTER_openFlag;
-extern int messageCenter_groupsInitFlag;
-extern int messageCenter_timedMessageTick;
-extern "C" void initMessageGroups(void);
-extern "C" void runTimedMessageHooks(int type);
-
 /**
  * Runs the message system's periodic check (called every frame by cGame_update).
  *
- * Skipped while the message center is open (cOVState_MESSAGECENTER_openFlag set). The first call fills in the message-group table
- * (initMessageGroups, guarded by messageCenter_groupsInitFlag). Whenever the app manager's counter at +0x1C has moved more than 600 past
- * messageCenter_timedMessageTick, calls runTimedMessageHooks(1) and stores the counter in messageCenter_timedMessageTick.
+ * Skipped while the message center is open (cOVState_MESSAGECENTER::openFlag set). The first call fills in the
+ * message-group table (initMessageGroups, guarded by messageCenter_groupsInitFlag). Whenever the app manager's counter
+ * at +0x1C has moved more than 600 past messageCenter_timedMessageTick, calls runTimedMessageHooks(1) and stores the
+ * counter in messageCenter_timedMessageTick.
  */
 extern "C" void updateTimedMessages(void)
 {
-    if (cOVState_MESSAGECENTER_openFlag == 0) {
+    if (cOVState_MESSAGECENTER::openFlag == 0) {
         if (messageCenter_groupsInitFlag == 0) {
             messageCenter_groupsInitFlag = 1;
             initMessageGroups();
@@ -4512,10 +4472,6 @@ extern "C" void updateTimedMessages(void)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", runTimedMessageHooks);
 #ifdef SKIP_ASM
-extern "C" bool isMessageFlagSet(int group);
-void func_001E1548(int group) __asm__("func_001E1548__FPv");
-
-
 /**
  * Runs the timed-delivery hook for every message group of a given type that has not been flagged yet.
  *
@@ -4555,11 +4511,6 @@ void func_001E1548(int group)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", queueRivalChallengeMessages);
 #ifdef SKIP_ASM
-extern "C" bool isMessageFlagSet(int group);
-extern "C" void queueMessage(int a, unsigned char b);
-extern "C" void setMessageFlag(int a, int b);
-unsigned int BXrand();
-
 /**
  * Flags and queues the first message of the back-country groups 1-6 after a race, when the player has not yet earned
  * them.
@@ -4671,11 +4622,6 @@ extern "C" bool isSameCharacterId(int x, int y)
 INCLUDE_ASM("fe/fepopupmisc", pickForeshadowMessage);
 #ifdef SKIP_ASM
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-void cMemMan_free(void* p);
-unsigned int BXrand();
-extern "C" bool isSameCharacterId(int kind, int arg);
-extern "C" int findMessage(int id);
 
 
 
@@ -4693,7 +4639,7 @@ extern "C" int findMessage(int id);
  */
 extern "C" int pickForeshadowMessage(sMessageGroup* messageGroup, int skipCharId)
 {
-    int* list = (int*)operator_new_tag(messageGroup->count * 4, "AddForeshadowMessage", 0x100, 0);
+    int* list = (int*)operator_new(messageGroup->count * 4, "AddForeshadowMessage", 0x100, 0);
     int n = 0;
     int i;
     for (i = messageGroup->start; i < messageGroup->count + messageGroup->start; i++) {
@@ -4713,12 +4659,6 @@ extern "C" int pickForeshadowMessage(sMessageGroup* messageGroup, int skipCharId
 //100%
 INCLUDE_ASM("fe/fepopupmisc", queueForeshadowMessage);
 #ifdef SKIP_ASM
-extern "C" bool isMessageFlagSet(int group);
-extern "C" void queueMessage(int a, unsigned char b);
-
-
-
-
 /**
  * Queues a foreshadowing message for a peak.
  *
@@ -4811,8 +4751,6 @@ extern "C" void queueForeshadowMessage(int which)
 INCLUDE_ASM("fe/fepopupmisc", setChallengeMessagePending);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" bool isMessageFlagSet(int group);
-extern "C" void setMessageFlag(int id, int a1);
 static inline int IsBusy001E1DD0()
 {
     int n = *(int*)SSXApp->Game->Replay;
@@ -4851,11 +4789,6 @@ extern "C" void setChallengeMessagePending(void* self, int kind, int alt)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", sendPendingChallengeMessages);
 #ifdef SKIP_ASM
-extern "C" bool isMessageFlagSet(int group);
-extern "C" void setMessageFlag(int a, int b);
-extern "C" void queuePointsChallengeMessage(int which, int flag);
-extern "C" void queueTimeChallengeMessage(int which, int flag);
-
 /**
  * Queues the follow-up messages flagged by setChallengeMessagePending and clears their pending flags.
  *
@@ -4918,11 +4851,6 @@ extern "C" void sendPendingChallengeMessages(void)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", queuePointsChallengeMessage);
 #ifdef SKIP_ASM
-extern "C" bool isMessageFlagSet(int group);
-extern "C" void setMessageFlag(int a, int b);
-extern "C" void queueMessage(int a, unsigned char b);
-
-
 /**
  * Queues the message of group 35, 37 or 39 for peak @p which unless that group's flag is set.
  *
@@ -4979,11 +4907,6 @@ extern "C" void queuePointsChallengeMessage(int which, int flag)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", queueTimeChallengeMessage);
 #ifdef SKIP_ASM
-extern "C" bool isMessageFlagSet(int group);
-extern "C" void setMessageFlag(int a, int b);
-extern "C" void queueMessage(int a, unsigned char b);
-
-
 /**
  * Queues the message of group 34, 36 or 38 for peak @p which unless that group's flag is set.
  *
@@ -5040,8 +4963,6 @@ extern "C" void queueTimeChallengeMessage(int which, int flag)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", flagForeshadowGroups);
 #ifdef SKIP_ASM
-extern "C" void setMessageFlag(int a, int b);
-
 /**
  * Sets the message flags of both foreshadow groups of a peak (28/29, 30/31 or 32/33), so queueForeshadowMessage sends no more.
  *
@@ -5075,10 +4996,6 @@ extern "C" void flagForeshadowGroups(int which)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", queuePeakCompletedMessage);
 #ifdef SKIP_ASM
-extern "C" bool isMessageFlagSet(int group);
-extern "C" void setMessageFlag(int a, int b);
-extern "C" void queueMessage(int a, unsigned char b);
-
 /**
  * Queues the peak-award message for peak @p which once: message 252, 253 or 254, guarded by flag 57, 58 or 59.
  *
@@ -5119,10 +5036,6 @@ extern "C" void queuePeakCompletedMessage(int which)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", queueMountainCompletedMessage);
 #ifdef SKIP_ASM
-extern "C" bool isMessageFlagSet(int group);
-extern "C" void setMessageFlag(int a, int b);
-extern "C" void queueMessage(int a, unsigned char b);
-
 /**
  * Queues message 255 once (guarded by message flag 60).
  *
@@ -5142,10 +5055,6 @@ extern "C" void queueMountainCompletedMessage(void)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", queueMountainConqueredMessage);
 #ifdef SKIP_ASM
-extern "C" bool isMessageFlagSet(int group);
-extern "C" void setMessageFlag(int a, int b);
-extern "C" void queueMessage(int a, unsigned char b);
-
 /**
  * Queues message 251 once (guarded by message flag 56).
  *
@@ -5198,11 +5107,6 @@ extern "C" void queueRivalResultMessage(int key, void* locationId, int raceResul
 //100%
 INCLUDE_ASM("fe/fepopupmisc", queueRivalTimeResultMessage);
 #ifdef SKIP_ASM
-extern "C" bool isMessageFlagSet(int group);
-extern "C" void setMessageFlag(int a, int b);
-extern "C" void queueMessage(int a, unsigned char b);
-extern "C" void removeGroupMessages(int type);
-
 // PORT: the unit declares queueRivalTimeResultMessage(void*, int); the first arg is really an int id.
 extern "C" void queueRivalTimeResultMessage_impl(int which, int flag) __asm__("queueRivalTimeResultMessage");
 /**
@@ -5295,11 +5199,6 @@ extern "C" void queueRivalTimeResultMessage_impl(int which, int flag)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", queueRivalPointsResultMessage);
 #ifdef SKIP_ASM
-extern "C" bool isMessageFlagSet(int group);
-extern "C" void setMessageFlag(int a, int b);
-extern "C" void queueMessage(int a, unsigned char b);
-extern "C" void removeGroupMessages(int type);
-
 // PORT: the unit declares queueRivalPointsResultMessage(void*, int); the first arg is really an int id.
 extern "C" void queueRivalPointsResultMessage_impl(int which, int flag) __asm__("queueRivalPointsResultMessage");
 /**
@@ -5392,13 +5291,6 @@ extern "C" void queueRivalPointsResultMessage_impl(int which, int flag)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", queueAggressionMessage);
 #ifdef SKIP_ASM
-extern "C" int getAggressionGroup(int charID);
-extern "C" bool isMessageFlagSet(int group);
-extern "C" void setMessageFlag(int a, int b);
-extern "C" void queueMessage(int a, unsigned char b);
-unsigned int BXrand();
-
-
 /**
  * Queues an aggression message about another character when the human rider's grudge against it runs high.
  *
@@ -5466,9 +5358,6 @@ extern "C" int getAggressionGroup(int x)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", countMessageRows);
 #ifdef SKIP_ASM
-extern "C" bool isMessageFlagSet(int group);
-
-
 /**
  * Counts the message-center rows taken by all message groups of one type.
  *
@@ -5515,9 +5404,6 @@ extern "C" int getMessageGroupCount(int i)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", getMessageForRow);
 #ifdef SKIP_ASM
-extern "C" bool isMessageFlagSet(int group);
-
-
 /**
  * Returns the message shown in row @p idx of the rows built from the message groups of one type.
  *
@@ -5560,8 +5446,6 @@ done:
 //100%
 INCLUDE_ASM("fe/fepopupmisc", isMessageInCategory);
 #ifdef SKIP_ASM
-
-
 /**
  * Reports whether message @p i belongs to a group of category @p category (+0xC of its messageCenter_groupTable group).
  *
@@ -5650,7 +5534,6 @@ extern "C" int getGroupMessageIndex(int i, int n)
 INCLUDE_ASM("fe/fepopupmisc", getMessageSenderName);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 
 /**
  * Returns the string hash of a message sender's name, shown in the message center's From column.
@@ -5698,13 +5581,6 @@ extern "C" int getMessageSenderName(int kind)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", queueMessage);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void removeMessageAt(int idx);
-extern "C" unsigned char pickMessageVariant(int i);
-
-
-
-
 /**
  * Adds a message to the human rider's message list as unread and notifies the HUD.
  *
@@ -5742,9 +5618,6 @@ extern "C" void queueMessage(int id, unsigned char flag)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/fepopupmisc", pickMessageVariant);
 #ifdef SKIP_ASM
-extern "C" bool isMessageInCategory(int v, int i);
-unsigned int BXrand();
-
 /**
  * Picks a random subject variant for message @p i by its group's category.
  *
@@ -5772,7 +5645,6 @@ extern "C" unsigned char pickMessageVariant(int i)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", removeMessageAt);
 #ifdef SKIP_ASM
-
 /**
  * Removes entry @p idx from the message list, moving later entries and their read bits down one place.
  *
@@ -5800,8 +5672,6 @@ extern "C" void removeMessageAt(int idx)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", removeMessage);
 #ifdef SKIP_ASM
-extern "C" void removeMessageAt(int idx);
-
 /**
  * Removes the first message-list entry holding message @p id, if any.
  *
@@ -5823,8 +5693,6 @@ extern "C" void removeMessage(int id)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", removeGroupMessages);
 #ifdef SKIP_ASM
-extern "C" void removeMessageAt(int idx);
-
 /**
  * Removes every queued message that belongs to message group @p type.
  *
@@ -5852,7 +5720,6 @@ extern "C" void removeGroupMessages(int type)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", findMessage);
 #ifdef SKIP_ASM
-
 /**
  * Returns the message-list position of message @p id.
  *
@@ -5876,7 +5743,6 @@ extern "C" int findMessage(int id)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", getMessageCount__FPv);
 #ifdef SKIP_ASM
-unsigned char getMessageCount(void* self) __asm__("getMessageCount__FPv");
 /**
  * Returns how many messages the human rider's message list holds (its count byte at +0xCC).
  *
@@ -5891,7 +5757,6 @@ unsigned char getMessageCount(void* self)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", countUnreadMessages);
 #ifdef SKIP_ASM
-
 /**
  * Counts the unread messages in the human rider's message list (entries whose read bit at +0xC8 is clear).
  *
@@ -5917,8 +5782,6 @@ extern "C" int countUnreadMessages()
 //100%
 INCLUDE_ASM("fe/fepopupmisc", findUnreadMessage);
 #ifdef SKIP_ASM
-extern "C" int getListMessageId(int idx);
-
 /**
  * Finds the first unread message in the human rider's message list.
  *
@@ -5963,13 +5826,12 @@ extern "C" int getNextMessageInGroup(int i)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", requestMessageCenter);
 #ifdef SKIP_ASM
-extern int cOVState_MESSAGECENTER_openRequest;
-
 /**
  * Asks for the message center to open, from a world script (MessageCenterFunc, when not in a network game).
  *
- * When the new race's cGamePath (newRace.cGamePath) is 0, sets cOVState_MESSAGECENTER_openRequest to 0, so the game update triggers overlay 0x22 (the
- * message center) on its next pass, and sets player 0's flag through cBENewPlayerInterface_setHelpDone(player interface, 0, 1); otherwise
+ * When the new race's cGamePath (newRace.cGamePath) is 0, sets cOVState_MESSAGECENTER::openRequest to 0, so the game
+ * update triggers overlay 0x22 (the message center) on its next pass, and sets player 0's flag through
+ * cBENewPlayerInterface_setHelpDone(player interface, 0, 1); otherwise
  * does nothing.
  */
 extern "C" void requestMessageCenter(void)
@@ -5978,7 +5840,7 @@ extern "C" void requestMessageCenter(void)
         return;
     cBE::getBE()->getInterface(0);
     if (cBENewRaceInterface_newRace.cGamePath == 0) {
-        cOVState_MESSAGECENTER_openRequest = 0;
+        cOVState_MESSAGECENTER::openRequest = 0;
         ((cBENewPlayerInterface*)cBE::getBE()->getInterface(1))->setHelpDone(0, 1);
     }
 }
@@ -5987,7 +5849,6 @@ extern "C" void requestMessageCenter(void)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", canOpenMessageCenter);
 #ifdef SKIP_ASM
-
 /**
  * Reports whether a world script may open the message center (ShowMessageIconFunc returns it to the script).
  *
@@ -6014,7 +5875,6 @@ extern "C" bool canOpenMessageCenter(void)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", getMessageListEntry);
 #ifdef SKIP_ASM
-
 /**
  * Returns the address of message-list entry @p index (the list plus 8 bytes per entry).
  *
@@ -6030,7 +5890,6 @@ extern "C" sMessageListEntry* getMessageListEntry(int index)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", getListMessageId);
 #ifdef SKIP_ASM
-
 /**
  * Returns the message index stored in message-list entry @p idx.
  *
@@ -6046,7 +5905,6 @@ extern "C" int getListMessageId(int idx)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", getListMessageVariant);
 #ifdef SKIP_ASM
-
 /**
  * Returns the variant byte stored in message-list entry @p idx.
  *
@@ -6064,20 +5922,19 @@ INCLUDE_ASM("fe/fepopupmisc", getMessageRow);
 #ifdef SKIP_ASM
 // PORT: getMessageCount is declared (void*) but never reads its argument; called here with none
 unsigned char getMessageCount_noarg() __asm__("getMessageCount__FPv");
-extern int cOVState_MESSAGECENTER_expandFoldersFlag;
 
 /**
  * Returns the message-center row that shows message @p id.
  *
  * The rows list the queued messages newest first, then the FAQ rows (type 4, built by getMessageForRow with collapsed
- * folders as one row). Returns @p id unchanged when cOVState_MESSAGECENTER_expandFoldersFlag is set.
+ * folders as one row). Returns @p id unchanged when cOVState_MESSAGECENTER::expandFoldersFlag is set.
  *
  * @param id  the message index
  * @return the row, or 0xFF when the message is not shown
  */
 extern "C" unsigned char getMessageRow(int id)
 {
-    if (cOVState_MESSAGECENTER_expandFoldersFlag != 0) {
+    if (cOVState_MESSAGECENTER::expandFoldersFlag != 0) {
         return id;
     }
     int faqRowCount = countMessageRows(4, 0);
@@ -6103,10 +5960,6 @@ extern "C" unsigned char getMessageRow(int id)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", queueEarningsMessages);
 #ifdef SKIP_ASM
-extern "C" bool isMessageFlagSet(int group);
-extern "C" void setMessageFlag(int a, int b);
-extern "C" void queueMessage(int a, unsigned char b);
-
 /**
  * Queues the earnings messages when an amount of career money would reach a peak's earnings target.
  *
@@ -6144,10 +5997,6 @@ extern "C" void queueEarningsMessages(int rider, int amt)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", queueTrophyMessages);
 #ifdef SKIP_ASM
-extern "C" bool isMessageFlagSet(int group);
-extern "C" void setMessageFlag(int a, int b);
-extern "C" void queueMessage(int a, unsigned char b);
-
 /**
  * Queues the trophy messages for the locked peaks once the human rider owns the needed trophy.
  *
@@ -6182,7 +6031,6 @@ extern "C" void queueTrophyMessages(int player)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", getMessageList);
 #ifdef SKIP_ASM
-
 /**
  * Returns the human rider's message list: cBENewPlayerInterface_getRiderMessages(player interface, 0), the character record at +0xE38.
  *
@@ -6219,7 +6067,6 @@ extern "C" bool isMessageFlagSet(int group)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", setMessageFlag);
 #ifdef SKIP_ASM
-
 /**
  * Sets or clears the human rider's message flag number @p flagIndex (cBENewPlayerInterface_setMessageGroupFlag on the player interface).
  *
@@ -6235,8 +6082,6 @@ extern "C" void setMessageFlag(int flagIndex, int enabled)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", vibratePad);
 #ifdef SKIP_ASM
-extern cPadCache* PadCache;
-
 /**
  * Sets the two vibration levels of pad @p idx from two values.
  *
@@ -6275,11 +6120,6 @@ extern "C" void vibratePad(int idx, float x, float y)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cOVState_MESSAGECENTER_cOVState_MESSAGECENTER);
 #ifdef SKIP_ASM
-extern "C" bool isMessageFlagSet(int group);
-extern "C" void setMessageFlag(int a, int b);
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern int cOVState_MESSAGECENTER_openRequest;
-
 /**
  * Constructs the in-game message center overlay: clears its widget tables and looks up its folder icons.
  *
@@ -6287,8 +6127,9 @@ extern int cOVState_MESSAGECENTER_openRequest;
  * mDoneTransition, mAllowPauseMenu and mRemovePDA and copies " " into mszChatBuff. Then the eight-row widget tables
  * (unread mail, FAQ icon, from, subject, number) and the labels, menu, buttons and arrows (not mpNoMessage) are zeroed,
  * and the "folder", "minus folder" and "questmark" textures are looked up in the engine's texture bank
- * (cUITextureBank_getElementByHashname). miMiscData becomes the opening mode: 2 when cOVState_MESSAGECENTER_openRequest
- * is -1, else 0 or 1 by whether new-player hint 7 is set (isMessageFlagSet), which it then sets (setMessageFlag(7, 1)).
+ * (cUITextureBank_getElementByHashname). miMiscData becomes the opening mode: 2 when
+ * cOVState_MESSAGECENTER::openRequest is -1, else 0 or 1 by whether new-player hint 7 is set (isMessageFlagSet), which
+ * it then sets (setMessageFlag(7, 1)).
  *
  * @param engine  the UI engine (On Tour pEngine)
  * @param id  the overlay's id (On Tour cOVState ctor tOVStateEnum id; the overlay factory passes 0x22)
@@ -6327,7 +6168,7 @@ cOVState_MESSAGECENTER::cOVState_MESSAGECENTER(cUIEngine* engine, tOVStateEnum i
         int nameHash = GetHashValue32("questmark");
         mpQuestionMarkElem = eng->mTextureBank.getElementByHashname(nameHash);
     }
-    if (~cOVState_MESSAGECENTER_openRequest != 0) {
+    if (~cOVState_MESSAGECENTER::openRequest != 0) {
         if (isMessageFlagSet(7) != 0)
             miMiscData = 0;
         else
@@ -6344,7 +6185,6 @@ INCLUDE_ASM("fe/fepopupmisc", cOVState_MESSAGECENTER_onCreateScreen);
 #ifdef SKIP_ASM
 // PORT: getMessageCount is declared (void*) but never reads its argument; called here with none
 unsigned char getMessageCount_noarg() __asm__("getMessageCount__FPv");
-extern "C" void cOVStateManager_addPDATemplate();
 extern "C" void cOVState_MESSAGECENTER_fillRows(cOVState_MESSAGECENTER*);
 extern "C" void cOVState_MESSAGECENTER_showMessageCounts(cOVState_MESSAGECENTER*);
 extern "C" void cOVState_MESSAGECENTER_updateButtons(cOVState_MESSAGECENTER*);
@@ -6356,8 +6196,9 @@ extern "C" void cOVState_MESSAGECENTER_updateScrollArrows(cOVState_MESSAGECENTER
  * Adds the "112messagecenter" screen (cUIEngine_addScreenByHashName), keeps it in mpMessageScreen and plays its first
  * frame, runs cOVState_onCreateScreen, adds the PDA template in opening modes 0 and 1 (miMiscData), zeroes
  * mScrollOffset, sizes the menu to the queued messages plus every FAQ row (cUIMenu_setScrollableMenu), refreshes the
- * rows, labels, buttons and arrows (cOVState_MESSAGECENTER_fillRows, cOVState_MESSAGECENTER_showMessageCounts, cOVState_MESSAGECENTER_updateButtons, cOVState_MESSAGECENTER_updateScrollArrows) and sets cOVState_MESSAGECENTER_openFlag
- * (message center open).
+ * rows, labels, buttons and arrows (cOVState_MESSAGECENTER_fillRows, cOVState_MESSAGECENTER_showMessageCounts,
+ * cOVState_MESSAGECENTER_updateButtons, cOVState_MESSAGECENTER_updateScrollArrows) and sets
+ * cOVState_MESSAGECENTER::openFlag (message center open).
  */
 void cOVState_MESSAGECENTER::onCreateScreen()
 {
@@ -6384,20 +6225,13 @@ void cOVState_MESSAGECENTER::onCreateScreen()
     this->showMessageCounts();
     this->updateButtons();
     this->updateScrollArrows();
-    cOVState_MESSAGECENTER_openFlag = 1;
+    cOVState_MESSAGECENTER::openFlag = 1;
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cOVState_MESSAGECENTER_onDestroyScreen);
 #ifdef SKIP_ASM
-extern "C" void setMessageFlag(int a, int b);
-extern "C" void cOVStateManager_removePDATemplate(void);
-extern int cPauseState_StackIdx;
-extern int cPauseState_Flags;
-extern int cPauseState_Stack[];
-extern int cPauseState_FlagsTable[];
-
 /**
  * Closes the message center's screen (vtable entry 5, onDestroyScreen).
  *
@@ -6424,11 +6258,6 @@ void cOVState_MESSAGECENTER::onDestroyScreen()
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cOVState_MESSAGECENTER_onWidgetCreate);
 #ifdef SKIP_ASM
-extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern char* cOVState_MESSAGECENTER_squareButtonName;
-extern char* cOVState_MESSAGECENTER_crossButtonWidgetName;
-
-
 /**
  * Binds the message center's widgets by their hashed names as the screen creates them (vtable entry 18,
  * onWidgetCreate).
@@ -6443,11 +6272,11 @@ void cOVState_MESSAGECENTER::onWidgetCreate(cUIThing* w)
 {
     char buf[32];
     int widgetHash = w->mHashName;
-    if (widgetHash == GetHashValue32(cOVState_MESSAGECENTER_squareButtonName))
+    if (widgetHash == GetHashValue32(cOVState_MESSAGECENTER::squareButtonName))
         mpButtonSquare = w;
     else if (widgetHash == GetHashValue32("btext3"))
         mpButtonText3 = w;
-    if (widgetHash == GetHashValue32(cOVState_MESSAGECENTER_crossButtonWidgetName)) {
+    if (widgetHash == GetHashValue32(cOVState_MESSAGECENTER::crossButtonWidgetName)) {
         mpButtonCross = w;
         return;
     }
@@ -6518,7 +6347,6 @@ void cOVState_MESSAGECENTER::onWidgetCreate(cUIThing* w)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/fepopupmisc", cOVState_MESSAGECENTER_onGainFocus);
 #ifdef SKIP_ASM
-extern "C" unsigned char getMessageRow(int id);
 extern "C" void cOVState_MESSAGECENTER_openViewPopup(cOVState_MESSAGECENTER* self, int a1, int a2);
 
 
@@ -6552,14 +6380,9 @@ void cOVState_MESSAGECENTER::onGainFocus(cUIState*)
 INCLUDE_ASM("fe/fepopupmisc", cOVState_MESSAGECENTER_onWidgetEvent);
 #ifdef SKIP_ASM
 struct cUIScreen;
-extern int cOVState_MESSAGECENTER_openFlag;
 
 // PORT: getMessageCount is declared (void*) but never reads its argument; called here with none
 unsigned char getMessageCount_noarg() __asm__("getMessageCount__FPv");
-// PORT: isMessageFlagSet is declared int; its result is used as a bool here
-extern "C" bool isMessageFlagSet_b(int id) __asm__("isMessageFlagSet");
-extern "C" int getListMessageId(int idx);
-extern "C" void setMessageFlag(int a, int b);
 extern "C" void cOVState_MESSAGECENTER_deleteMessage(cOVState_MESSAGECENTER* self, int idx);
 
 /**
@@ -6569,8 +6392,9 @@ extern "C" void cOVState_MESSAGECENTER_deleteMessage(cOVState_MESSAGECENTER* sel
  * on a FAQ row either toggles the folder (when the row is a folder's first message: flips the group's message flag and
  * refreshes rows, arrows and buttons) or opens the view popup. kONOPTION: clears mbMessageDeleted and, on a queued row,
  * deletes that message (cOVState_MESSAGECENTER_deleteMessage) and sets mbMessageDeleted, then refreshes the buttons. kONPREV: plays the
- * screen's "TransitionOut" frame, calls cUIStateStack_pop(mpEngine + 0x18, 1) and clears cOVState_MESSAGECENTER_openFlag. kONGAINFOCUS:
- * calls setCached(0) on the eight subject texts. Ignores a null @p widget.
+ * screen's "TransitionOut" frame, calls cUIStateStack_pop(mpEngine + 0x18, 1) and clears
+ * cOVState_MESSAGECENTER::openFlag. kONGAINFOCUS: calls setCached(0) on the eight subject texts. Ignores a null @p
+ * widget.
  *
  * @param widget  the widget (a row's From text holds its message index in mMiscData)
  * @param event   the widget event
@@ -6597,7 +6421,7 @@ void cOVState_MESSAGECENTER::onWidgetEvent(cUIThing* widget, unsigned int event)
                 sMessage* messageEntry = &messageCenter_messageTable[w];
                 sMessageGroup* groupEntry = &messageCenter_groupTable[messageEntry->groupIndex];
                 if (groupEntry->isFolder != 0 && w == groupEntry->start) {
-                    setMessageFlag(messageEntry->groupIndex, !isMessageFlagSet_b(messageEntry->groupIndex));
+                    setMessageFlag(messageEntry->groupIndex, !isMessageFlagSet(messageEntry->groupIndex));
                     this->fillRows();
                     this->updateScrollArrows();
                     this->updateButtons();
@@ -6624,7 +6448,7 @@ void cOVState_MESSAGECENTER::onWidgetEvent(cUIThing* widget, unsigned int event)
             mpMessageScreen->playFrame(outFrame, 1);
         }
         mpEngine->mStateStack.pop(1);
-        cOVState_MESSAGECENTER_openFlag = 0;
+        cOVState_MESSAGECENTER::openFlag = 0;
         break;
     }
     case cUIState::kONGAINFOCUS: {
@@ -6641,11 +6465,8 @@ void cOVState_MESSAGECENTER::onWidgetEvent(cUIThing* widget, unsigned int event)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cOVState_MESSAGECENTER_updateButtons);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 // PORT: getMessageCount is declared (void*) but never reads its argument; called here with none
 unsigned char getMessageCount_noarg() __asm__("getMessageCount__FPv");
-extern "C" int getMessageForRow(int type, int idx, int mode);
-extern "C" bool isMessageFlagSet(int group);
 extern "C" void cOVState_MESSAGECENTER_hideWidget(cOVState_MESSAGECENTER* self, cUIThing* obj);
 extern "C" void cOVState_MESSAGECENTER_showWidget(cOVState_MESSAGECENTER* self, cUIThing* obj);
 
@@ -6691,8 +6512,6 @@ void cOVState_MESSAGECENTER::updateButtons()
 INCLUDE_ASM("fe/fepopupmisc", cOVState_MESSAGECENTER_onWidgetMenu);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-extern "C" void cOVState_MESSAGECENTER_updateScrollArrows(cOVState_MESSAGECENTER* self);
-extern "C" void cOVState_MESSAGECENTER_fillRows(cOVState_MESSAGECENTER* self);
 
 /**
  * Answers the message center menu's events (vtable entry 20, onWidgetMenu).
@@ -6731,7 +6550,6 @@ int cOVState_MESSAGECENTER::onWidgetMenu(cUIMenu* widget, unsigned int event, un
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cOVState_MESSAGECENTER_onPopupEvent);
 #ifdef SKIP_ASM
-
 /**
  * Refreshes the message center when its view popup closes (vtable entry 17, onPopupEvent).
  *
@@ -6756,15 +6574,13 @@ INCLUDE_ASM("fe/fepopupmisc", cOVState_MESSAGECENTER_updateScrollArrows);
 #ifdef SKIP_ASM
 // PORT: getMessageCount is declared (void*) but never reads its argument; called here with none
 unsigned char getMessageCount_noarg() __asm__("getMessageCount__FPv");
-extern "C" int countMessageRows(int type, int all);
-extern int cOVState_MESSAGECENTER_expandFoldersFlag;
 
 
 /**
  * Shows or hides the message center's scroll arrows.
  *
  * mpArrowUp is shown while mScrollOffset is not 0; mpArrowDown while mScrollOffset + 8 is below the row count (the
- * queued messages plus the FAQ rows, every FAQ row when cOVState_MESSAGECENTER_expandFoldersFlag is set).
+ * queued messages plus the FAQ rows, every FAQ row when cOVState_MESSAGECENTER::expandFoldersFlag is set).
  */
 void cOVState_MESSAGECENTER::updateScrollArrows()
 {
@@ -6776,7 +6592,7 @@ void cOVState_MESSAGECENTER::updateScrollArrows()
         arrowWidget->setVisible(1);
     }
     int n;
-    if (cOVState_MESSAGECENTER_expandFoldersFlag != 0) {
+    if (cOVState_MESSAGECENTER::expandFoldersFlag != 0) {
         n = getMessageCount_noarg();
         n += countMessageRows(4, 1);
     } else {
@@ -6839,7 +6655,6 @@ void cOVState_MESSAGECENTER::showMessageCounts()
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cOVState_MESSAGECENTER_hideWidget);
 #ifdef SKIP_ASM
-
 /**
  * Hides a widget (vtable entry 9, setVisible, with 0); does nothing for null.
  *
@@ -6856,7 +6671,6 @@ void cOVState_MESSAGECENTER::hideWidget(cUIThing* obj)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cOVState_MESSAGECENTER_showWidget);
 #ifdef SKIP_ASM
-
 /**
  * Shows a widget (vtable entry 9, setVisible, with 1); does nothing for null.
  *
@@ -6873,13 +6687,8 @@ void cOVState_MESSAGECENTER::showWidget(cUIThing* obj)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cOVState_MESSAGECENTER_fillRows);
 #ifdef SKIP_ASM
-extern "C" int countMessageRows(int type, int all);
 // PORT: getMessageCount is declared (void*) but never reads its argument; called here with none
 unsigned char getMessageCount_noarg() __asm__("getMessageCount__FPv");
-extern "C" int getListMessageId(int idx);
-extern "C" unsigned char getListMessageVariant(int idx);
-extern "C" int getMessageForRow(int type, int idx, int mode);
-extern int cOVState_MESSAGECENTER_expandFoldersFlag;
 
 /**
  * Rebuilds the message center's eight visible rows.
@@ -6895,7 +6704,7 @@ extern int cOVState_MESSAGECENTER_expandFoldersFlag;
 void cOVState_MESSAGECENTER::fillRows()
 {
     int online;
-    if (cOVState_MESSAGECENTER_expandFoldersFlag) {
+    if (cOVState_MESSAGECENTER::expandFoldersFlag) {
         online = countMessageRows(4, 1);
     } else {
         online = countMessageRows(4, 0);
@@ -6933,7 +6742,7 @@ void cOVState_MESSAGECENTER::fillRows()
             } else if (k + online >= 0) {
                 int nk = ~k;
                 int faqMessage;
-                if (cOVState_MESSAGECENTER_expandFoldersFlag) {
+                if (cOVState_MESSAGECENTER::expandFoldersFlag) {
                     faqMessage = getMessageForRow(4, nk, 0);
                 } else {
                     faqMessage = getMessageForRow(4, nk, 1);
@@ -6959,23 +6768,19 @@ void cOVState_MESSAGECENTER::fillRows()
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cOVState_MESSAGECENTER_getFAQSubjectVariant);
 #ifdef SKIP_ASM
-extern int cOVState_MESSAGECENTER_expandFoldersFlag;
-extern "C" int getMessagePositionInCategory(int idx);
-
-
 /**
- * Returns the subject variant of a FAQ-row message when cOVState_MESSAGECENTER_expandFoldersFlag is set.
+ * Returns the subject variant of a FAQ-row message when cOVState_MESSAGECENTER::expandFoldersFlag is set.
  *
  * For a message of kind 1 (+0x8) takes its position in its category (getMessagePositionInCategory) and reduces it by the group's
  * category: 3 gives (position / 2) mod 10, 5 mod 11, 4 mod 10, 8 mod 4, others 0. Same rule as cOVState_ViewPopup_getSubjectVariant.
  *
  * @param idx  the message index
- * @return the variant, or 0xFF when cOVState_MESSAGECENTER_expandFoldersFlag is clear or the message is not of kind 1
+ * @return the variant, or 0xFF when cOVState_MESSAGECENTER::expandFoldersFlag is clear or the message is not of kind 1
  */
 int cOVState_MESSAGECENTER::getFAQSubjectVariant(int idx)
 {
     unsigned char variant = 0xFF;
-    if (cOVState_MESSAGECENTER_expandFoldersFlag == 0) {
+    if (cOVState_MESSAGECENTER::expandFoldersFlag == 0) {
         return 0xFF;
     }
     sMessage* messageEntry = &messageCenter_messageTable[idx];
@@ -7007,8 +6812,6 @@ int cOVState_MESSAGECENTER::getFAQSubjectVariant(int idx)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/fepopupmisc", cOVState_MESSAGECENTER_fillRow);
 #ifdef SKIP_ASM
-extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern "C" int getMessageSenderName(int id);
 extern "C" void cOVState_MESSAGECENTER_setRowSubject(cOVState_MESSAGECENTER* self, int slot, int id, unsigned char sub);
 
 
@@ -7097,11 +6900,8 @@ void cOVState_MESSAGECENTER::fillRow(int idx, int slot, int id, unsigned char su
 INCLUDE_ASM("fe/fepopupmisc", cOVState_MESSAGECENTER_setRowSubject);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 extern "C" unsigned char cOVState_ViewPopup_getSubjectVariant(cOVState_ViewPopup* self, int idx);
-extern "C" bool isMessageInCategory(int v, int i);
-extern "C" int sprintf(char* buf, const char* fmt, ...);
 
 
 
@@ -7148,7 +6948,6 @@ void cOVState_MESSAGECENTER::setRowSubject(int slot, int id, unsigned char lvl)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cOVState_MESSAGECENTER_openViewPopup);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cOVState_ViewPopup_cOVState_ViewPopup(cOVState_ViewPopup* self, cUIEngine* a1, cOVState_MESSAGECENTER* owner, int a3, int a4);
 
 /**
@@ -7177,8 +6976,6 @@ void cOVState_MESSAGECENTER::openViewPopup(int messageIndex, int messageNumber)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/fepopupmisc", cOVState_MESSAGECENTER_deleteMessage);
 #ifdef SKIP_ASM
-extern "C" void removeMessageAt(int idx);
-extern "C" int countMessageRows(int a0, int a1);
 // PORT: getMessageCount is declared (void*) but never reads its argument; called here with none
 unsigned char getMessageCount_noarg() __asm__("getMessageCount__FPv");
 
@@ -7239,8 +7036,6 @@ cOVState_ViewPopup::cOVState_ViewPopup(cUIEngine* engine, cOVState_MESSAGECENTER
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cOVState_ViewPopup_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
 /**
  * Opens the message view popup's "113ViewMessage" screen into mpScreen and plays its frame 0.
  */
@@ -7291,16 +7086,12 @@ bool cOVState_ViewPopup::onGainTransition(bool on)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cOVState_ViewPopup_onWidgetCreate);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern char* cOVState_MESSAGECENTER_squareButtonName;
-
-
 /**
  * Shows each of the message view's widgets as it is created and binds the ones it fills.
  *
  * Every widget is shown (setVisible, slot 9). "From", "Subject", "NumberLabel", "Number", "MV_KeepMessage", the square
- * button (cOVState_MESSAGECENTER_squareButtonName), "MV_DeleteMessage" and "MessageLine0" are stored in their members; the menu "MenuDummy" gets
- * mAttrMenu.mDisableDirSound (bit 3 of the word at 0x90).
+ * button (cOVState_MESSAGECENTER::squareButtonName), "MV_DeleteMessage" and "MessageLine0" are stored in their
+ * members; the menu "MenuDummy" gets mAttrMenu.mDisableDirSound (bit 3 of the word at 0x90).
  *
  * @param widget  the widget being created (On Tour pWidget)
  */
@@ -7318,7 +7109,7 @@ void cOVState_ViewPopup::onWidgetCreate(cUIThing* widget)
         mpNumber = (cUIText*)widget;
     } else if (nameHash == GetHashValue32("MV_KeepMessage")) {
         mpKeepMessage = (cUIText*)widget;
-    } else if (nameHash == GetHashValue32(cOVState_MESSAGECENTER_squareButtonName)) {
+    } else if (nameHash == GetHashValue32(cOVState_MESSAGECENTER::squareButtonName)) {
         mpButtonSquare = widget;
     } else if (nameHash == GetHashValue32("MV_DeleteMessage")) {
         mpDeleteMessage = widget;
@@ -7333,8 +7124,6 @@ void cOVState_ViewPopup::onWidgetCreate(cUIThing* widget)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/fepopupmisc", cOVState_ViewPopup_fillMessage);
 #ifdef SKIP_ASM
-extern "C" int getMessageSenderName(int id);
-extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" void cOVState_ViewPopup_setSubject(cOVState_ViewPopup* self, int idx);
 extern "C" void cOVState_ViewPopup_setBody(cOVState_ViewPopup* self, int idx);
 
@@ -7419,17 +7208,12 @@ void cOVState_ViewPopup::setSubject(int idx)
 INCLUDE_ASM("fe/fepopupmisc", cOVState_ViewPopup_setVariantSubject);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" int findMessage(int id);
-extern "C" unsigned char getListMessageVariant(int idx);
-extern "C" bool isMessageInCategory(int v, int i);
-extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern int cOVState_MESSAGECENTER_expandFoldersFlag;
 
 /**
  * Sets the view popup's subject to the text for a message's variant.
  *
- * The variant is cOVState_ViewPopup_getSubjectVariant's when cOVState_MESSAGECENTER_expandFoldersFlag is set, else the one stored with the queued message (getListMessageVariant of
+ * The variant is cOVState_ViewPopup_getSubjectVariant's when cOVState_MESSAGECENTER::expandFoldersFlag is set, else
+ * the one stored with the queued message (getListMessageVariant of
  * its list position). The string id is built as in cOVState_MESSAGECENTER_setRowSubject (BCFinishLoss / Win, Aggression, Foreshadow,
  * BeatThePeak) and set on mpSubject.
  *
@@ -7439,7 +7223,7 @@ void cOVState_ViewPopup::setVariantSubject(int id)
 {
     char buf[32];
     unsigned char lvl;
-    if (cOVState_MESSAGECENTER_expandFoldersFlag != 0) {
+    if (cOVState_MESSAGECENTER::expandFoldersFlag != 0) {
         lvl = getSubjectVariant(id);
     } else {
         lvl = getListMessageVariant(findMessage(id));
@@ -7469,7 +7253,6 @@ void cOVState_ViewPopup::setVariantSubject(int id)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cOVState_ViewPopup_setBody);
 #ifdef SKIP_ASM
-
 /**
  * Sets and shows the view popup's body text for messages of kind 0 or 1.
  *
@@ -7496,8 +7279,6 @@ void cOVState_ViewPopup::setBody(int idx)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/fepopupmisc", cOVState_ViewPopup_onWidgetEvent);
 #ifdef SKIP_ASM
-extern "C" void removeMessage(int id);
-
 /**
  * Handles the message view's widget events: delete the message, or close the popup.
  *
@@ -7538,9 +7319,6 @@ void cOVState_ViewPopup::onWidgetEvent(cUIThing* pWidget, unsigned int msg)
 INCLUDE_ASM("fe/fepopupmisc", cOVState_ViewPopup_showNextMessage);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-extern "C" int getNextMessageInGroup(int i);
-extern "C" int countUnreadMessages();
-extern "C" int findUnreadMessage(int* out);
 // PORT: getMessageCount is declared (void*) but called with no argument here
 unsigned char getMessageCount_noarg() __asm__("getMessageCount__FPv");
 
@@ -7613,19 +7391,18 @@ int cOVState_ViewPopup::onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigne
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cOVState_ViewPopup_getSubjectVariant);
 #ifdef SKIP_ASM
-extern int cOVState_MESSAGECENTER_expandFoldersFlag;
-
 /**
- * Returns a message's subject variant from its position in its category, when cOVState_MESSAGECENTER_expandFoldersFlag is set.
+ * Returns a message's subject variant from its position in its category, when
+ * cOVState_MESSAGECENTER::expandFoldersFlag is set.
  *
  * Category 3 gives (position / 2) mod 10, 5 mod 11, 4 mod 10, 8 mod 4, others 0 (position from getMessagePositionInCategory).
  *
  * @param idx  the message index
- * @return the variant, or 0xFF when cOVState_MESSAGECENTER_expandFoldersFlag is clear
+ * @return the variant, or 0xFF when cOVState_MESSAGECENTER::expandFoldersFlag is clear
  */
 unsigned char cOVState_ViewPopup::getSubjectVariant(int idx)
 {
-    if (cOVState_MESSAGECENTER_expandFoldersFlag == 0) {
+    if (cOVState_MESSAGECENTER::expandFoldersFlag == 0) {
         return 0xFF;
     }
     int position = getMessagePositionInCategory(idx);
@@ -7654,14 +7431,8 @@ unsigned char cOVState_ViewPopup::getSubjectVariant(int idx)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cOVState_HEAT_STANDINGS_onCreateScreen);
 #ifdef SKIP_ASM
-
 extern void* cBENewRaceInterface_getLocationName1_5B80(void* iface) __asm__("cBENewRaceInterface_getLocationName1");
-extern void strcpy3_5B80(unsigned short* dst, const char* src) __asm__("strcpy3");
 extern void sprintf2_5B80(unsigned short* dst, const unsigned short* fmt, ...) __asm__("sprintf2");
-extern int cGameModeMan_iRanking[];
-extern int cGameModeMan_bGiveUp[];
-extern int cGameModeMan_iCharRank[];
-extern char* cOVState_overlayOptionTextIDs[];
 extern unsigned short str_pct_s_pct_s_k_5B80[] __asm__("str_pct_s_pct_s_k");
 
 
@@ -7673,11 +7444,12 @@ extern unsigned short str_pct_s_pct_s_k_5B80[] __asm__("str_pct_s_pct_s_k");
  * Adds the "42freestyle_standings" screen (kept at +0x40) over "OV_darkblue", runs cOVState_onCreateScreen and fills
  * it: "track_event" reads "<location> - <Slope|Big Air|Pipe>" by the new race's cGameMode; the title is
  * kT_OVRCMNQFHeat1Stand (hiding "total") or kT_OVRCMNQFHeat2Stand by the game mode manager's heat; "heat1" reads
- * kT_OVRCMNScoreColon off the career path. Each standing row (cGameModeMan_iCharRank order) gets the rider's name (cBECharacterInterface_getShortNameByCharacter),
- * run 1 and run 2 scores and the total (cGameModeMan_getHeatScore) or DNF for a human rider who gave up
- * (cGameModeMan_bGiveUp); the player's help_current0N marker shows in heat 1 (kT_CMNHELPEarnedEnoughPoints in a final
- * qualifying round), help_advance or help_sorry in heat 2, and the five overlayOpt buttons take their option ids from
- * {1, 5, 6, 7, 8} (retail's constant D_0046E488; names cOVState_overlayOptionTextIDs, kT_OVRCMNFinalRound for a final
+ * kT_OVRCMNScoreColon off the career path. Each standing row (cGameModeMan::iCharRank order) gets the rider's name
+ * (cBECharacterInterface_getShortNameByCharacter), run 1 and run 2 scores and the total (cGameModeMan_getHeatScore) or
+ * DNF for a human rider who gave up (cGameModeMan::bGiveUp); the player's help_current0N marker shows in heat 1
+ * (kT_CMNHELPEarnedEnoughPoints in a final qualifying round), help_advance or help_sorry in heat 2, and the five
+ * overlayOpt buttons take their option ids from
+ * {1, 5, 6, 7, 8} (retail's constant D_0046E488; names cOVState::overlayOptionTextIDs, kT_OVRCMNFinalRound for a final
  * round), stored in their mMiscData.
  */
 void cOVState_HEAT_STANDINGS::onCreateScreen()
@@ -7706,7 +7478,7 @@ void cOVState_HEAT_STANDINGS::onCreateScreen()
     cGameModeMan* info = SSXApp->GameModeMan;
     int kind = info->iHeatNum;
     cUIText* uiText = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("track_event"));
-    strcpy3_5B80(title, (char*)cBENewRaceInterface_getLocationName1_5B80(iface0));
+    strcpy3(title, (char*)cBENewRaceInterface_getLocationName1_5B80(iface0));
     unsigned short* fmt = 0;
     switch (event) {
     case 1: {
@@ -7771,15 +7543,15 @@ void cOVState_HEAT_STANDINGS::onCreateScreen()
         char num2[32];
         int i;
         for (i = 1; i < info->iNumberAI + 2; i++) {
-            int idx = cGameModeMan_iCharRank[i - 1];
+            int idx = cGameModeMan::iCharRank[i - 1];
             sprintf(name, "rider_%d", i);
             int hl = 0;
             uiText = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32(name));
-            if (i - 1 == cGameModeMan_iRanking[pl0]) {
-                if (cGameModeMan_bGiveUp[pl0]) hl = 1; else hl = 0;
+            if (i - 1 == cGameModeMan::iRanking[pl0]) {
+                if (cGameModeMan::bGiveUp[pl0]) hl = 1; else hl = 0;
             } else if (cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_MULTIPLAYER
-                && i - 1 == cGameModeMan_iRanking[pl1]) {
-                if (cGameModeMan_bGiveUp[pl1]) hl = 1; else hl = 0;
+                && i - 1 == cGameModeMan::iRanking[pl1]) {
+                if (cGameModeMan::bGiveUp[pl1]) hl = 1; else hl = 0;
             }
             uiText->setAsciiString((char*)iface2->getShortNameByCharacter(info->iCharacters[idx],
                                                                           info->iCheatCharacters[idx]));
@@ -7807,7 +7579,7 @@ void cOVState_HEAT_STANDINGS::onCreateScreen()
                     int total = info->getHeatScore(idx, 0) + info->getHeatScore(idx, 1);
                     sprintf(num2, "%d", total);
                     totalText->setAsciiString(num2);
-                    if (i - 1 == cGameModeMan_iRanking[pl0] && flag) {
+                    if (i - 1 == cGameModeMan::iRanking[pl0] && flag) {
                         uiText->setAsciiString("- - -");
                     }
                 }
@@ -7820,7 +7592,7 @@ void cOVState_HEAT_STANDINGS::onCreateScreen()
         int k;
         for (k = 1; k < 7; k++) {
             sprintf(name, "help_current0%d", k);
-            int playerPlace = cGameModeMan_iRanking[iface1->getHumanRider(false)];
+            int playerPlace = cGameModeMan::iRanking[iface1->getHumanRider(false)];
             int placeMarker = playerPlace < 6 ? playerPlace : 5;
             if (kind == 1 && placeMarker + 1 == k && !any) {
                 last = k;
@@ -7844,7 +7616,7 @@ void cOVState_HEAT_STANDINGS::onCreateScreen()
         if (any) {
             ids[0] = 2;
         } else if (kind == 2) {
-            if (cGameModeMan_iRanking[iface1->getHumanRider(false)] < 3) {
+            if (cGameModeMan::iRanking[iface1->getHumanRider(false)] < 3) {
                 showObjSafe("help_advance");
             } else {
                 showObjSafe("help_sorry");
@@ -7856,7 +7628,7 @@ void cOVState_HEAT_STANDINGS::onCreateScreen()
             cUIThing* object = mpScreen->getObjectByHashName(GetHashValue32(name));
             if (object != 0) {
                 if (i < 5) {
-                    ((cUIText*)object)->setUnicodeStringByID(GetHashValue32(cOVState_overlayOptionTextIDs[ids[i]]));
+                    ((cUIText*)object)->setUnicodeStringByID(GetHashValue32(cOVState::overlayOptionTextIDs[ids[i]]));
                     if (i == 0 && ids[0] == 1 && info->iNextHeat == 3) {
                         ((cUIText*)object)->setUnicodeStringByID(GetHashValue32("kT_OVRCMNFinalRound"));
                     }
@@ -7889,9 +7661,6 @@ INCLUDE_ASM("fe/fepopupmisc", cOVState_HEAT_STANDINGS_onGainFocus);
 #ifdef SKIP_ASM
 // cUIState_onGainFocus returns nothing (ends in a void vcall); the unit's later void* declaration is a guess.
 void cUIState_onGainFocus_v(void* self) __asm__("cUIState_onGainFocus");
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern int cGameModeMan_iRanking[];
 
 /**
  * Pulses the player's standings row when the freestyle standings overlay gains focus (vtable entry 6, onGainFocus).
@@ -7910,7 +7679,7 @@ void cOVState_HEAT_STANDINGS::onGainFocus(cUIState*)
     int* heatData = (int*)SSXApp->GameModeMan;
     cBENewPlayerInterface* iface = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
     int x = *heatData;
-    int n = cGameModeMan_iRanking[iface->getHumanRider(false)] + 1;
+    int n = cGameModeMan::iRanking[iface->getHumanRider(false)] + 1;
     if (n >= 7) {
         n = 6;
     }
@@ -7925,8 +7694,6 @@ void cOVState_HEAT_STANDINGS::onGainFocus(cUIState*)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cOVState_HEAT_STANDINGS_onInputBegin);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
 /**
  * Notes the input's pad in the replay while the standings menu has its third button highlighted (vtable entry 8).
  *
@@ -7967,9 +7734,6 @@ int cOVState_HEAT_STANDINGS::onWidgetMenu(cUIMenu* widget, unsigned int event, u
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cOVState_HEAT_STANDINGS_onWidgetEvent);
 #ifdef SKIP_ASM
-extern int cOVStateManager_mStatus;
-extern int cOVStateManager_mMiscData;
-
 /**
  * Passes the chosen option of the freestyle standings overlay to the overlay manager (vtable entry 19, onWidgetEvent).
  *
@@ -7992,8 +7756,6 @@ void cOVState_HEAT_STANDINGS::onWidgetEvent(cUIThing* popup, unsigned int event)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cOVState_FINAL_STANDINGS_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
 /**
  * Creates the final standings overlay's screens (overlay 11, vtable cOVState_FINAL_STANDINGS_vtbl, entry 4 onCreateScreen).
  *
@@ -8026,7 +7788,6 @@ INCLUDE_ASM("fe/fepopupmisc", cOVState_FINAL_STANDINGS_onGainTransition);
 // Declarations shared by the functions of this unit.
 struct cUIText;
 
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 
 
 
@@ -8034,27 +7795,17 @@ int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 
 
 
-extern "C" int sprintf(char* buf, const char* fmt, ...);
-
-extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
 
 
-extern int cGameModeMan_iRanking[];
 
 
-extern "C" int fptoui(float f);
-
-extern "C" char* formatMinutesSeconds(int v);
 
 
-void cUIText_setUnicodeStringByID(cUIText* t, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 
-extern "C" unsigned short* strcpy3(void* dst, const char* s);
+
+
 extern "C" void sprintf2(void* dst, const char* fmt, ...);
 extern "C" const char* cBENewRaceInterface_getLocationName1(void* iface);
-extern int cGameModeMan_iCharRank[];
-extern char* cOVState_overlayOptionTextIDs[];
-extern int cOVState_platinumMedalFlag;
 extern char str_pct_s_Jam_b[];
 
 // The localised string for @p name (FELocale's getStringByHash).
@@ -8077,8 +7828,9 @@ static inline unsigned short* Loc1E6718(char* name)
  * results, rival challenge, final results), the Time or Score column, then up to six rider rows (two for rival
  * challenges and two-player games, the AI's rider count for races) with names and times, scores or DNF; the help text
  * (won / lost challenge, go to the semi-final, sorry, platinum / gold / silver / bronze, or the two-player winner line
- * kT_OVRCMNCongratP1); the medal icons (platinum instead of gold when cOVState_platinumMedalFlag is set) and the option buttons from
- * D_0046E648, or only option 8 in a network game. Raises "screenData" (y = 200) in two-player and challenge games.
+ * kT_OVRCMNCongratP1); the medal icons (platinum instead of gold when cOVState::platinumMedalFlag is set) and the
+ * option buttons from D_0046E648, or only option 8 in a network game. Raises "screenData" (y = 200) in two-player and
+ * challenge games.
  *
  * @return 0 (the transition is not finished)
  */
@@ -8105,7 +7857,7 @@ bool cOVState_FINAL_STANDINGS::onGainTransition(bool)
         }
         cUIText* uiText = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("track_event"));
         unsigned short name[0x38];
-        strcpy3(name, cBENewRaceInterface_getLocationName1(iface0));
+        strcpy3(name, (char*)cBENewRaceInterface_getLocationName1(iface0));
         unsigned short* str = 0;
         switch (cBENewRaceInterface_newRace.cGameMode) {
         case 0:
@@ -8177,25 +7929,26 @@ bool cOVState_FINAL_STANDINGS::onGainTransition(bool)
         char buf[48];
         char text[0x70];
         for (int i = 0; i < 6; i++) {
-            int idx = cGameModeMan_iCharRank[i];
+            int idx = cGameModeMan::iCharRank[i];
             if (i < count) {
                 sprintf(buf, "rider%d", i + 1);
                 int finished = 0;
                 uiText = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32(buf));
-                if (i == cGameModeMan_iRanking[pl0]) {
+                if (i == cGameModeMan::iRanking[pl0]) {
                     if (cGameModeMan::bDidNotFinish[pl0] != 0) {
                         finished = 1;
                     }
                 } else if (cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_MULTIPLAYER
-                    && i == cGameModeMan_iRanking[pl1]) {
+                    && i == cGameModeMan::iRanking[pl1]) {
                     if (cGameModeMan::bDidNotFinish[pl1] != 0) {
                         finished = 1;
                     }
                 }
-                if (cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_MULTIPLAYER && i == cGameModeMan_iRanking[pl0]) {
+                if (cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_MULTIPLAYER
+                    && i == cGameModeMan::iRanking[pl0]) {
                     uiText->setAsciiString(((cBENewPlayerInterface*)player)->getRiderName(pl0));
                 } else if (cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_MULTIPLAYER
-                    && i == cGameModeMan_iRanking[pl1]) {
+                    && i == cGameModeMan::iRanking[pl1]) {
                     uiText->setAsciiString(((cBENewPlayerInterface*)player)->getRiderName(pl1));
                 } else {
                     int rider = raceSetup->iCharacters[idx];
@@ -8234,13 +7987,13 @@ bool cOVState_FINAL_STANDINGS::onGainTransition(bool)
         uiText = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("helptext"));
         if (players != 2) {
             if (track == 5 || track == 6) {
-                if (cGameModeMan_iRanking[pl0] == 0) {
+                if (cGameModeMan::iRanking[pl0] == 0) {
                     uiText->setUnicodeStringByID(GetHashValue32("kT_HELPCongratWonChal"));
                 } else {
                     uiText->setUnicodeStringByID(GetHashValue32("kT_OVRHELPSorryLose"));
                 }
             } else if (track == 0 && mode < 3) {
-                if (cGameModeMan_iRanking[pl0] < 3) {
+                if (cGameModeMan::iRanking[pl0] < 3) {
                     ids[0] = 1;
                     if (mode == 1) {
                         uiText->setUnicodeStringByID(GetHashValue32("kT_OVRCongratGoToSemi"));
@@ -8252,13 +8005,13 @@ bool cOVState_FINAL_STANDINGS::onGainTransition(bool)
                 } else {
                     uiText->setUnicodeStringByID(GetHashValue32("kT_OVRCMNSorryGetThird"));
                 }
-            } else if (cOVState_platinumMedalFlag != 0) {
+            } else if (cOVState::platinumMedalFlag != 0) {
                 uiText->setUnicodeStringByID(GetHashValue32("kT_OVRCongratulationsPlatinum"));
-            } else if (cGameModeMan_iRanking[pl0] == 0) {
+            } else if (cGameModeMan::iRanking[pl0] == 0) {
                 uiText->setUnicodeStringByID(GetHashValue32("kT_OVRCongratulationsGold"));
-            } else if (cGameModeMan_iRanking[pl0] == 1) {
+            } else if (cGameModeMan::iRanking[pl0] == 1) {
                 uiText->setUnicodeStringByID(GetHashValue32("kT_OVRCongratulationsSilver"));
-            } else if (cGameModeMan_iRanking[pl0] == 2) {
+            } else if (cGameModeMan::iRanking[pl0] == 2) {
                 uiText->setUnicodeStringByID(GetHashValue32("kT_OVRCongratulationsBronze"));
             } else {
                 uiText->setUnicodeStringByID(GetHashValue32("kT_OVRHELPSorryLose"));
@@ -8271,10 +8024,10 @@ bool cOVState_FINAL_STANDINGS::onGainTransition(bool)
             if (SSXApp->Game->AI->NumberOfRidersAllocated != players || same) {
                 ((cUIThing*)uiText)->setVisible(0);
             } else {
-                if (cGameModeMan_iRanking[pl0] < cGameModeMan_iRanking[pl1]) {
-                    strcpy3(text, ((cBENewPlayerInterface*)player)->getRiderName(pl0));
+                if (cGameModeMan::iRanking[pl0] < cGameModeMan::iRanking[pl1]) {
+                    strcpy3((unsigned short*)text, ((cBENewPlayerInterface*)player)->getRiderName(pl0));
                 } else {
-                    strcpy3(text, ((cBENewPlayerInterface*)player)->getRiderName(pl1));
+                    strcpy3((unsigned short*)text, ((cBENewPlayerInterface*)player)->getRiderName(pl1));
                 }
                 unsigned short msg[200];
                 unsigned short* msgFmt = Loc1E6718("kT_OVRCMNCongratP1");
@@ -8291,13 +8044,13 @@ bool cOVState_FINAL_STANDINGS::onGainTransition(bool)
         hideObjSafe("bronze");
         int show1 = 1;
         if (cBENewRaceInterface_newRace.cGamePath != kGAMEPATH_MULTIPLAYER && (track == 5 || track == 6)
-            && cGameModeMan_iRanking[pl0] != 0) {
+            && cGameModeMan::iRanking[pl0] != 0) {
             show1 = 0;
         }
         if (pl1 != -1 && cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_MULTIPLAYER) {
             show2 = 1;
             if ((track >= 1 && track <= 3) || track == 5 || track == 6) {
-                if (cGameModeMan_iRanking[pl0] < cGameModeMan_iRanking[pl1]) {
+                if (cGameModeMan::iRanking[pl0] < cGameModeMan::iRanking[pl1]) {
                     show2 = 0;
                 } else {
                     show1 = 0;
@@ -8310,24 +8063,25 @@ bool cOVState_FINAL_STANDINGS::onGainTransition(bool)
         }
         if (mode == 3 || track == 5 || track == 6) {
             if (show1) {
-                if (cGameModeMan_iRanking[pl0] == 0) {
+                if (cGameModeMan::iRanking[pl0] == 0) {
                     showObjSafe("gold");
-                } else if (cGameModeMan_iRanking[pl0] == 1) {
+                } else if (cGameModeMan::iRanking[pl0] == 1) {
                     showObjSafe("silver");
-                } else if (cGameModeMan_iRanking[pl0] == 2) {
+                } else if (cGameModeMan::iRanking[pl0] == 2) {
                     showObjSafe("bronze");
                 }
-                if (cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_WORLDCIRCUIT && cOVState_platinumMedalFlag != 0) {
+                if (cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_WORLDCIRCUIT
+                    && cOVState::platinumMedalFlag != 0) {
                     cUIIcon* goldIcon = (cUIIcon*)mpScreen->getObjectByHashName(GetHashValue32("gold"));
                     goldIcon->setTextureByHashValue(GetHashValue32("platinum"));
                 }
             }
             if (show2) {
-                if (cGameModeMan_iRanking[pl1] == 0) {
+                if (cGameModeMan::iRanking[pl1] == 0) {
                     showObjSafe("gold");
-                } else if (cGameModeMan_iRanking[pl1] == 1) {
+                } else if (cGameModeMan::iRanking[pl1] == 1) {
                     showObjSafe("silver");
-                } else if (cGameModeMan_iRanking[pl1] == 2) {
+                } else if (cGameModeMan::iRanking[pl1] == 2) {
                     showObjSafe("bronze");
                 }
             }
@@ -8344,7 +8098,7 @@ bool cOVState_FINAL_STANDINGS::onGainTransition(bool)
                 if (cBENetworkInterface_networkOpt.bIsNetworkGame != 0 || PC_HOOK_HANDLED(net_results_menu, this)) {
                     if (i < 1) {
                         ((cUIText*)button)->setUnicodeStringByID(
-                                GetHashValue32(cOVState_overlayOptionTextIDs[netIds[i]]));
+                                GetHashValue32(cOVState::overlayOptionTextIDs[netIds[i]]));
                         button->mMiscData = netIds[i];
                     } else {
                         button->setVisible(0);
@@ -8352,7 +8106,8 @@ bool cOVState_FINAL_STANDINGS::onGainTransition(bool)
                     }
                 } else {
                     if (i < 5) {
-                        ((cUIText*)button)->setUnicodeStringByID(GetHashValue32(cOVState_overlayOptionTextIDs[ids[i]]));
+                        ((cUIText*)button)->setUnicodeStringByID(
+                                GetHashValue32(cOVState::overlayOptionTextIDs[ids[i]]));
                         if (i == 0 && ids[0] == 1 && raceSetup->iNextHeat == 3) {
                             ((cUIText*)button)->setUnicodeStringByID(GetHashValue32("kT_OVRCMNFinalRound"));
                         }
@@ -8377,8 +8132,6 @@ bool cOVState_FINAL_STANDINGS::onGainTransition(bool)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cOVState_FINAL_STANDINGS_onWidgetCreate);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
 /**
  * Preselects the second button of the final standings menu on the quick-play path (vtable entry 18, onWidgetCreate).
  *
@@ -8403,12 +8156,7 @@ void cOVState_FINAL_STANDINGS::onWidgetCreate(cUIThing* menu)
 INCLUDE_ASM("fe/fepopupmisc", cOVState_FINAL_STANDINGS_onGainFocus);
 #ifdef SKIP_ASM
 // cUIState_onGainFocus returns nothing (ends in a void vcall); the unit's later void* declaration is a guess.
-void cUIState_onGainFocus_v(void* self) __asm__("cUIState_onGainFocus");
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern int cGameModeMan_iRanking[];
 
-extern tARGB cOVState_FINAL_STANDINGS_chatSelectedColour;
 
 /**
  * Highlights the players' rows and sets up online chat when the final standings overlay gains focus (vtable entry 6).
@@ -8416,7 +8164,7 @@ extern tARGB cOVState_FINAL_STANDINGS_chatSelectedColour;
  * Runs cUIState_onGainFocus, fades the human riders' "rider%d" and "timePoints%d" entries with "@TextPulseWhiteOrange"
  * (player 1, and player 2 online; neither online in freestyle or challenge modes). In a connected network game shows
  * "ChatGroup", sets "chatText" to kT_POPUP235Chat, shows "helptexts" and prepares "textScrollChat" (chat window mode,
- * selected colour cOVState_FINAL_STANDINGS_chatSelectedColour, input map 1, hidden). Plays menu sound 0xE.
+ * selected colour cOVState_FINAL_STANDINGS::chatSelectedColour, input map 1, hidden). Plays menu sound 0xE.
  */
 void cOVState_FINAL_STANDINGS::onGainFocus(cUIState*)
 {
@@ -8438,15 +8186,15 @@ void cOVState_FINAL_STANDINGS::onGainFocus(cUIState*)
     }
     PC_HOOK(net_results_highlight, this, &first, &second); // PC: an online race's local human (pc/net/race.cpp)
     if (first) {
-        sprintf(buf, "rider%d", cGameModeMan_iRanking[player->getHumanRider(false)] + 1);
+        sprintf(buf, "rider%d", cGameModeMan::iRanking[player->getHumanRider(false)] + 1);
         triggerTextFade(buf, "@TextPulseWhiteOrange");
-        sprintf(buf, "timePoints%d", cGameModeMan_iRanking[player->getHumanRider(false)] + 1);
+        sprintf(buf, "timePoints%d", cGameModeMan::iRanking[player->getHumanRider(false)] + 1);
         triggerTextFade(buf, "@TextPulseWhiteOrange");
     }
     if (second) {
-        sprintf(buf, "rider%d", cGameModeMan_iRanking[player->getHumanRider(true)] + 1);
+        sprintf(buf, "rider%d", cGameModeMan::iRanking[player->getHumanRider(true)] + 1);
         triggerTextFade(buf, "@TextPulseWhiteOrange");
-        sprintf(buf, "timePoints%d", cGameModeMan_iRanking[player->getHumanRider(true)] + 1);
+        sprintf(buf, "timePoints%d", cGameModeMan::iRanking[player->getHumanRider(true)] + 1);
         triggerTextFade(buf, "@TextPulseWhiteOrange");
     }
     SSXApp->BE->getInterface(7);
@@ -8466,7 +8214,7 @@ void cOVState_FINAL_STANDINGS::onGainFocus(cUIState*)
         cUITextScroll* chatScroll =
             (cUITextScroll*)mpScreen->getObjectByHashName(GetHashValue32("textScrollChat"));
         chatScroll->mAttrTextScroll.mMode = 1;
-        chatScroll->mSelectedColour = cOVState_FINAL_STANDINGS_chatSelectedColour;
+        chatScroll->mSelectedColour = cOVState_FINAL_STANDINGS::chatSelectedColour;
         chatScroll->setInputMap(1);
         chatScroll->setVisible(0);
     }
@@ -8488,9 +8236,6 @@ void cOVState_FINAL_STANDINGS::onLoseFocus(cUIState*)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cOVState_FINAL_STANDINGS_onUpdate);
 #ifdef SKIP_ASM
-extern int cOVStateManager_mStatus;
-extern int cOVStateManager_mMiscData;
-
 /**
  * Updates the final standings overlay and its online chat (vtable entry 12, onUpdate).
  *
@@ -8536,9 +8281,6 @@ void cOVState_FINAL_STANDINGS::onUpdate()
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cOVState_FINAL_STANDINGS_onInputBegin);
 #ifdef SKIP_ASM
-extern "C" void cOVStateManager_triggerOverlay(int state);
-
-
 /**
  * Handles input on the final standings overlay (vtable entry 8, onInputBegin).
  *
@@ -8585,9 +8327,6 @@ int cOVState_FINAL_STANDINGS::onWidgetMenu(cUIMenu* widget, unsigned int event, 
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cOVState_FINAL_STANDINGS_onWidgetEvent);
 #ifdef SKIP_ASM
-extern int cOVStateManager_mStatus;
-extern int cOVStateManager_mMiscData;
-
 /**
  * Passes the chosen option of the final standings overlay to the overlay manager (vtable entry 19, onWidgetEvent).
  *
@@ -8610,13 +8349,6 @@ void cOVState_FINAL_STANDINGS::onWidgetEvent(cUIThing* popup, unsigned int event
 INCLUDE_ASM("fe/fepopupmisc", cOVState_RACE_FINISHOV_onCreateScreen);
 #ifdef SKIP_ASM
 struct cUIText;
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" int fptoui(float f);
-extern "C" char* formatMinutesSeconds(int v);
-extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern int cOVState_platinumMedalFlag;
-extern int cGameModeMan_iRanking[];
 
 /**
  * Builds the race finish overlay (overlay 12, vtable cOVState_RACE_FINISHOV_vtbl, entry 4 onCreateScreen).
@@ -8624,10 +8356,10 @@ extern int cGameModeMan_iRanking[];
  * Adds the "finishov" screen (kept at +0x40), runs cOVState_onCreateScreen, zeroes the timer (mElapsedTime), sets flag
  * 8 in "Menu0000"'s +0x90, hides the run labels, shows the human rider's time in "pointstotal" (frames / 60) and only
  * their "place%d". Shows the platinum, gold, silver or bronze icon by the reward interface's mLastEventMedal
- * (kMEDAL_PLATINUM .. kMEDAL_BRONZE) in a final (heat 3) or kGAMEEVENT_RIVALTIME, setting cOVState_platinumMedalFlag for platinum, and
- * "new_record" when the score interface has a new record (+0x18 or +0x1C not negative). Online, when the human rider's
- * word +0x480 is set, or for the time challenges (kGAMEEVENT_TIME_PEAK1..3) hides "screendata" and "3D_Ov"; otherwise
- * plays menu sound 0xE.
+ * (kMEDAL_PLATINUM .. kMEDAL_BRONZE) in a final (heat 3) or kGAMEEVENT_RIVALTIME, setting cOVState::platinumMedalFlag
+ * for platinum, and "new_record" when the score interface has a new record (+0x18 or +0x1C not negative). Online, when
+ * the human rider's word +0x480 is set, or for the time challenges (kGAMEEVENT_TIME_PEAK1..3) hides "screendata" and
+ * "3D_Ov"; otherwise plays menu sound 0xE.
  */
 void cOVState_RACE_FINISHOV::onCreateScreen()
 {
@@ -8652,7 +8384,7 @@ void cOVState_RACE_FINISHOV::onCreateScreen()
     int pl = iface1->getHumanRider(false);
     PC_HOOK(career_coop_rider, &pl); // PC: a co-op career's partner sees its own finish (pc/ctm)
     int mode = *modeData;
-    int sel = cGameModeMan_iRanking[pl];
+    int sel = cGameModeMan::iRanking[pl];
     hideObjSafe("firstrun");
     hideObjSafe("secondrun");
     hideObjSafe("thirdrun");
@@ -8670,10 +8402,10 @@ void cOVState_RACE_FINISHOV::onCreateScreen()
     }
     if (ifaceD->mLastEventMedal == kMEDAL_PLATINUM
         && (mode == 3 || cBENewRaceInterface_newRace.cGameEvent == kGAMEEVENT_RIVALTIME)) {
-        cOVState_platinumMedalFlag = 1;
+        cOVState::platinumMedalFlag = 1;
         showObjSafe("platinum");
     } else {
-        cOVState_platinumMedalFlag = 0;
+        cOVState::platinumMedalFlag = 0;
         hideObjSafe("platinum");
     }
     if (ifaceD->mLastEventMedal == kMEDAL_GOLD
@@ -8721,7 +8453,6 @@ void cOVState_RACE_FINISHOV::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cOVState_RACE_FINISHOV_onUpdate);
 #ifdef SKIP_ASM
-
 /**
  * Moves the race finish overlay on after a delay (vtable entry 12, onUpdate).
  *
@@ -8749,7 +8480,6 @@ void cOVState_RACE_FINISHOV::onUpdate()
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cOVState_RACE_FINISHOV_onWidgetEvent);
 #ifdef SKIP_ASM
-
 /**
  * Moves the race finish overlay on when its button is pressed while mCanContinue is set (vtable entry 19,
  * onWidgetEvent).
@@ -8828,17 +8558,17 @@ INCLUDE_ASM("fe/fepopupmisc", cOVState_BASSSP_QUAL_FINISHOV_onCreateScreen);
 #ifdef SKIP_ASM
 // Wide-string copy; returns dst.
 extern "C" unsigned short* strcpy1(unsigned short* dst, const unsigned short* src);
-extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
 
 /**
  * Builds the event finish overlay for scored runs (overlay 13, vtable cOVState_BASSSP_QUAL_FINISHOV_vtbl, entry 4 onCreateScreen).
  *
  * Like the race finish overlay: "finishov" screen, timer reset, "Menu0000" flag 8. Shows firstrun / secondrun /
  * finalrun by the game mode manager's heat (not for kGAMEMODE_PNTSCHALLENGE), the medal icon by the reward interface's
- * mLastEventMedal in a final or kGAMEEVENT_RIVALTIME / kGAMEEVENT_RIVALPOINTS (platinum also sets cOVState_platinumMedalFlag), the
- * human rider's "place%d" (or "place6" past sixth), "pointstotal" as kT_OVRCMNPointstotal with the rider's points and
- * "new_record". Hides "screendata" and "3D_Ov" online, when the human rider's word +0x480 is set, for the points
- * challenges (kGAMEEVENT_POINTS_PEAK1..3) or in a final qualifying round; plays menu sound 0xE.
+ * mLastEventMedal in a final or kGAMEEVENT_RIVALTIME / kGAMEEVENT_RIVALPOINTS (platinum also sets
+ * cOVState::platinumMedalFlag), the human rider's "place%d" (or "place6" past sixth), "pointstotal" as
+ * kT_OVRCMNPointstotal with the rider's points and "new_record". Hides "screendata" and "3D_Ov" online, when the human
+ * rider's word +0x480 is set, for the points challenges (kGAMEEVENT_POINTS_PEAK1..3) or in a final qualifying round;
+ * plays menu sound 0xE.
  */
 void cOVState_BASSSP_QUAL_FINISHOV::onCreateScreen()
 {
@@ -8884,14 +8614,14 @@ void cOVState_BASSSP_QUAL_FINISHOV::onCreateScreen()
     }
     int pl = iface1->getHumanRider(false);
     PC_HOOK(career_coop_rider, &pl); // PC: a co-op career's partner sees its own finish (pc/ctm)
-    int sel = cGameModeMan_iRanking[pl];
+    int sel = cGameModeMan::iRanking[pl];
     if (ifaceD->mLastEventMedal == kMEDAL_PLATINUM
         && (mode == 3 || cBENewRaceInterface_newRace.cGameEvent == kGAMEEVENT_RIVALTIME
             || cBENewRaceInterface_newRace.cGameEvent == kGAMEEVENT_RIVALPOINTS)) {
-        cOVState_platinumMedalFlag = 1;
+        cOVState::platinumMedalFlag = 1;
         showObjSafe("platinum");
     } else {
-        cOVState_platinumMedalFlag = 0;
+        cOVState::platinumMedalFlag = 0;
         hideObjSafe("platinum");
     }
     if (ifaceD->mLastEventMedal == kMEDAL_GOLD
@@ -8963,7 +8693,6 @@ void cOVState_BASSSP_QUAL_FINISHOV::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cOVState_BASSSP_QUAL_FINISHOV_onUpdate);
 #ifdef SKIP_ASM
-
 /**
  * Moves the event finish overlay on after a delay (vtable entry 12, onUpdate).
  *
@@ -8991,7 +8720,6 @@ void cOVState_BASSSP_QUAL_FINISHOV::onUpdate()
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cOVState_BASSSP_QUAL_FINISHOV_onWidgetEvent);
 #ifdef SKIP_ASM
-
 /**
  * Moves the event finish overlay on when its button is pressed while mCanContinue is set (vtable entry 19,
  * onWidgetEvent).
@@ -9066,15 +8794,6 @@ int cOVState_BASSSP_QUAL_FINISHOV::handleEvent(int message, void*)
 INCLUDE_ASM("fe/fepopupmisc", cOVState_PEAKCHAL_RESULTS_onCreateScreen);
 #ifdef SKIP_ASM
 struct cUIText;
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-void cUIText_setUnicodeStringByID(cUIText* text, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
-extern "C" int fptoui(float f);
-extern "C" char* formatMinutesSeconds(int v);
-extern "C" unsigned short* getPeakChallengeEventName(int kind);
-extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern int cGameModeMan_iRanking[];
-extern int cGameModeMan_bGiveUp[];
-extern char* cOVState_overlayOptionTextIDs[];
 
 /**
  * Builds the peak challenge results overlay (overlay 22, vtable cOVState_PEAKCHAL_RESULTS_vtbl, entry 4 onCreateScreen).
@@ -9142,7 +8861,7 @@ void cOVState_PEAKCHAL_RESULTS::onCreateScreen()
         }
     }
     cUIThing* screenWidget = (cUIThing*)mpScreen->getObjectByHashName(GetHashValue32("helptext"));
-    int playerPlace = cGameModeMan_iRanking[pl];
+    int playerPlace = cGameModeMan::iRanking[pl];
     if (playerPlace == 0) goto yes;
     if (playerPlace == 1) goto yes;
     if (playerPlace == 2) goto yes;
@@ -9157,7 +8876,7 @@ no:
         ((cUIText*)screenWidget)->setUnicodeStringByID(GetHashValue32("kT_HELPSorryBeatScore"));
     }
 done:
-    if (cGameModeMan_bGiveUp[pl] != 0) {
+    if (cGameModeMan::bGiveUp[pl] != 0) {
         screenWidget->setVisible(0);
     }
     {
@@ -9170,7 +8889,7 @@ done:
             if (screenWidget != 0) {
                 if (i < 3) {
                     ((cUIText*)screenWidget)->setUnicodeStringByID(
-                            GetHashValue32(cOVState_overlayOptionTextIDs[ids[i]]));
+                            GetHashValue32(cOVState::overlayOptionTextIDs[ids[i]]));
                     screenWidget->mMiscData = ids[i];
                 } else {
                     screenWidget->setVisible(0);
@@ -9228,9 +8947,6 @@ int cOVState_PEAKCHAL_RESULTS::onWidgetMenu(cUIMenu* widget, unsigned int event,
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cOVState_PEAKCHAL_RESULTS_onWidgetEvent);
 #ifdef SKIP_ASM
-extern int cOVStateManager_mStatus;
-extern int cOVStateManager_mMiscData;
-
 /**
  * Passes the chosen option of the peak challenge results overlay to the overlay manager (vtable entry 19).
  *
@@ -9253,7 +8969,6 @@ void cOVState_PEAKCHAL_RESULTS::onWidgetEvent(cUIThing* popup, unsigned int even
 INCLUDE_ASM("fe/fepopupmisc", cOVState_PEAKCHAL_RESULTS_onGainFocus);
 #ifdef SKIP_ASM
 extern "C" void* cUIState_onGainFocus(void* self);
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
 
 /**
  * Plays menu sound 0xE when the peak challenge results overlay gains focus, after cUIState_onGainFocus (vtable entry
@@ -9269,10 +8984,6 @@ void cOVState_PEAKCHAL_RESULTS::onGainFocus(cUIState*)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cOVState_TOURNAMENT_STANDINGS_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-void func_001E8FC0(void* self);
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
-
 /**
  * Creates the multiplayer standings overlay's screens (overlay 35, vtable cOVState_TOURNAMENT_STANDINGS_vtbl, entry 4 onCreateScreen).
  *
@@ -9312,9 +9023,6 @@ void func_001E8FC0(void* self)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cOVState_TOURNAMENT_STANDINGS_onWidgetEvent);
 #ifdef SKIP_ASM
-extern int cOVStateManager_mStatus;
-extern int cOVStateManager_mMiscData;
-
 /**
  * Passes the chosen option of the multiplayer standings overlay to the overlay manager (vtable entry 19).
  *

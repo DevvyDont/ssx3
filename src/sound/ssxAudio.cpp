@@ -32,16 +32,27 @@
 #include "be/beintreward.h"
 #include "be/beintstat.h"
 #include "sound/fileparser.h"
+#include "bx/bx.h"
+#include "bx/cubicspline.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "ealib/filesys.h"
+#include "ealib/snd.h"
+#include "ealib/spch.h"
+#include "fe/ovstate.h"
+#include "libc.h"
+#include "main/ssxappdtor.h"
+#include "render/lightman.h"
+#include "sound/audiointerface.h"
+#include "sound/musicsys.h"
 #if !RETAIL_VTABLES
 // Host build: the game's tagged operator new (cMemMan_alloc) for SSXAUDIO_Init's new-expression; the PS2 build calls
 // the constructor by its C name.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 #endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("sound/ssxAudio", SSXAUDIO_Init);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" char* cSSXAudio_cSSXAudio(cSSXAudio* mem, int a1, int a2, int a3, int a4);
 
 /**
@@ -69,8 +80,6 @@ extern "C" void SSXAUDIO_Init(int mode)
 //100%
 INCLUDE_ASM("sound/ssxAudio", SSXAUDIO_DeInit);
 #ifdef SKIP_ASM
-
-
 /**
  * Shuts the game audio down: deletes the music system's stream system, then clears gSSXAudio.
  *
@@ -92,19 +101,12 @@ extern "C" void* cSoundSys_cSoundSys_4C68(void* self, int heap) __asm__("cSoundS
 extern "C" void* cBankManager_cBankManager(void* self, int embedded, int count, int heap);
 extern "C" void* cStreamSys_cStreamSys(void* self, int inchrg, int banks, int count, int heap);
 extern "C" char* cController_cController(char* self, int embedded, int a2, int a3, int heap);
-extern "C" void* operator_new__FUi(unsigned int size, const char* tag, int flags, int d);
 extern "C" void cSSXAudio_SetPreset(cSSXAudio* self, int mode);
 extern "C" void cSSXAudio_ReadPlayListNames(cSSXAudio* self);
 extern "C" void cSSXAudio_SelectPlayList(cSSXAudio* self, const char* name);
-extern "C" void SNDSYS_adduserdataclient(void (*cb)(void*));
-extern "C" void cSSXAudio_HandleUserChunk(void* msg);
 extern "C" void cSSXAudio_OpenSpeechLanguage(char* self, int restart);
-extern "C" void SPCH_Init(void* self);
 extern "C" void* cSSXAudio_GetCurrAppliedVolumePtr(cSSXAudio* self, int a1, int a2);
 extern "C" void cSpeechSys_CreateInstance(void* self, int a, int b, char* name, int c, int d, int e);
-extern void* cSSXAudio_cMusicSys_vtbl[];
-extern void* cSSXAudio_vtbl[];
-extern void* cSSXAudio_cSpeechSys_vtbl[];
 
 struct sSaVEntry4C68 {
     short delta;
@@ -243,7 +245,7 @@ extern "C" char* cSSXAudio_cSSXAudio(cSSXAudio* self, int inchrg, int maxBanks, 
     self->mPlayHistory.ArraySize = 200;
     self->mPlayHistory.Head = 0;
     self->mPlayHistory.Tail = 0;
-    self->mPlayHistory.Array = (int*)operator_new__FUi(800, "CircFIFOBuff", 0, 0);
+    self->mPlayHistory.Array = (int*)operator_new(800, "CircFIFOBuff", 0, 0);
     new (S_4C68 + 0x5990) sEmpty34_4C68[30];
     self->mLastPatchRID = 0xFFFFFFFF;
     self->mToneHandle = -1;
@@ -307,13 +309,13 @@ extern "C" char* cSSXAudio_cSSXAudio(cSSXAudio* self, int inchrg, int maxBanks, 
         A_4C68->m579C[i] = 0;
     self->ResetEventResult(1);
     cSSXAudio_OpenSpeechLanguage(S_4C68, 0);
-    SPCH_Init(A_4C68->m5560);
+    SPCH_Init((cSpeechSys*)A_4C68->m5560);
     cSpeechSys_CreateInstance(A_4C68->m5560, 0, 0, "CHAR", (int)self->GetCurrAppliedVolumePtr(4, 0), 1, -1);
     self->LoadLoadingScreenBank();
     return S_4C68;
 }
 #else
-// PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
+// PORT: operator_new really takes (size, tag, flags, d); bound by asm label
 void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 
 /**
@@ -438,18 +440,12 @@ cSSXAudio::cSSXAudio(int maxBanks, int maxStreams, int audioMode)
 //100%
 INCLUDE_ASM("sound/ssxAudio", _$_9cSSXAudio);
 #ifdef SKIP_ASM
-void cMemMan_free(void*);
-void operator_delete(int*);
-extern "C" void cSSXAudio_HandleUserChunk(void* msg);
 extern "C" void SNDSYS_removeuserdataclient(void (*cb)(void*));
 extern "C" void FILESYS_delbigsync(void* h, int a);
 extern "C" void cController__cController(void* self, int flags) __asm__("_$_11cController");
 extern "C" void cStreamSys__cStreamSys(void* self, int flags) __asm__("_$_10cStreamSys");
 extern "C" void cBankManager__cBankManager(void* self, int flags) __asm__("_$_12cBankManager");
 extern "C" void cSoundSys__cSoundSys(void* self, int flags) __asm__("_$_9cSoundSys");
-extern void* cSSXAudio_cMusicSys_vtbl[];
-extern void* cSSXAudio_vtbl[];
-extern void* cSSXAudio_cSpeechSys_vtbl[];
 
 struct sSaVEntry285210 {
     short delta;
@@ -581,10 +577,8 @@ int cSSXAudio::SetMode(int value)
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_PlayPositional);
 #ifdef SKIP_ASM
-extern "C" int cSSXAudio_GetClosestCamera(cSSXAudio* self, int id);
 extern "C" int cSSXAudio_ReplayMode(cSSXAudio* self);
 int cStreamSys_STREAM_GetInstance(void* self, int a1) __asm__("cStreamSys_STREAM_GetInstance__FPvi");
-extern "C" void* memset(void* dst, int c, int n);
 
 // cSndPlayOpts::OPTS_Open's push, inlined (On Tour cBankSys::SFX_Begin): a new play-option level with the defaults.
 static inline void pushPlayOptsLevel(cBankManager* bankMgr)
@@ -683,9 +677,6 @@ int cSSXAudio::PlayPositional(int streamIndex, const char* fileName, int fileOff
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_Calc3DPos);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" cSSXApp* cAudioInterface_getApp();
-extern "C" cGame* cAudioInterface_getGame();
-extern "C" float func_0031C228(float);
 
 // A t4Vector with EA's constructors (ours has none).
 struct t4VectorInit : t4Vector {
@@ -815,16 +806,11 @@ void cSSXAudio::SetAudioUpdateState(eUpdateState State)
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_Update);
 #ifdef SKIP_ASM
-extern int cPauseState_Flags;
-extern "C" int PlayThunder();
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern "C" void cSSXAudio_PlayThunder(void* p, float f);
 extern "C" void cSSXAudio_UpdateDuck(cSSXAudio* self);
 extern "C" void cSSXAudio_UpdateMix(cSSXAudio* self);
 extern "C" void cSSXAudio_ApplyRMSData(cSSXAudio* self);
 extern "C" void cSSXAudio_DuckToStream(cSSXAudio* self, int a1, float f0, float f1);
-extern "C" cSSXApp* cAudioInterface_getApp();
-extern "C" cGame* cAudioInterface_getGame();
 extern "C" void cSSXAudio_ResumeAudio(cSSXAudio* self);
 
 /**
@@ -887,8 +873,6 @@ void cSSXAudio::Update(float dt)
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_GetFocusRider);
 #ifdef SKIP_ASM
-extern "C" char* cAudioInterface_getAI();
-
 static inline int isLocalHuman(cRider* rider)
 {
     return rider->mIsHuman && rider->mIsLocal;
@@ -946,7 +930,6 @@ cRider* cSSXAudio::GetFocusRider(int which)
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_BANKMONITOR_DestroyAll);
 #ifdef SKIP_ASM
-
 /**
  * Destroys every bank monitor instance: first the crowd voices (cCrowdSys_RemoveAllObjects), then the base cBankMonitor's
  * (cBankMonitor_BANKMONITOR_DestroyAll).
@@ -987,9 +970,6 @@ extern "C" int FileParser_FindSection(void* self, const char* section);
 extern "C" int FileParser_IsEOF(void* self);
 extern "C" char* FileParser_GetName(void* self);
 extern "C" int FileParser_AssignString_r(void* self, const char* key, char* out) __asm__("FileParser_AssignString");
-extern "C" int strcasecmp(const char* a, const char* b);
-extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern "C" char* strcpy(char* dst, const char* src);
 extern "C" void cBankManager_BANK_SyncLoad(void* p, int a1, char* msg, int a3);
 extern "C" void _$_10FileParser(void* self, int flags);
 extern char* str_H_H;
@@ -1075,7 +1055,6 @@ void cSSXAudio::FrontEndFadeSong()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_FrontEndPurge);
 #ifdef SKIP_ASM
-
 /**
  * Releases the front end's audio before leaving it: stops or fades the streams and purges bank slot 0.
  *
@@ -1104,7 +1083,6 @@ void cSSXAudio::FrontEndPurge()
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_InGameLoad);
 #ifdef SKIP_ASM
 struct cAsyncSys;
-extern "C" int strcmp(const void* a, const void* b);
 extern "C" char* FileParser_FindNextSection(void* self);
 extern "C" void cBankManager_BANK_AllocMem(void* p, int pool, int size, int a3, int a4);
 extern "C" void cSSXAudio_LoadGruntBanks(void* self, int a1);
@@ -1211,7 +1189,6 @@ void cSSXAudio::InGameLoad()
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_InGameInit);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" char* cAudioInterface_getAI();
 extern "C" void* cRider_getIdentity(void*);
 extern "C" void cSSXAudio_StartEvent(cSSXAudio* self);
 WPR_DECLARE(sound)
@@ -1404,7 +1381,6 @@ void cSSXAudio::AttachAudioBank(unsigned int id, int on)
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_UnAttachAudioBank);
 #ifdef SKIP_ASM
-
 /**
  * Unloads one of the two track sound banks, given the handle it was loaded with.
  *
@@ -1447,8 +1423,6 @@ void cSSXAudio::UnAttachAudioBank(unsigned int handle)
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_StartEvent);
 #ifdef SKIP_ASM
-extern "C" cGame* cAudioInterface_getGame();
-
 /**
  * Starts the in-game audio of an event: update state INGAME_UPDATE, world triggers reset, all rider sounds, and the
  * grunt timer.
@@ -1480,7 +1454,6 @@ void cSSXAudio::StartEvent()
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_OnFinishEvent);
 #ifdef SKIP_ASM
 extern "C" int cSSXAudio_IsRaceEvent(void* self);
-extern "C" char* cAudioInterface_getAI();
 extern "C" void cSSXAudio_SpeakPARiderPlace(void* self, void* rider);
 
 static inline int sa_state6EA0()
@@ -1572,7 +1545,6 @@ void cSSXAudio::RestartEvent()
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_PartialRestart);
 #ifdef SKIP_ASM
-
 /**
  * Resets the audio for a partial restart (cSSXAudio_ResetAudioVariables), and in game modes of cSSXAudio_IsBigAirEvent / cSSXAudio_IsHalfpipeEvent marks
  * play-history event 0.
@@ -1596,8 +1568,6 @@ void cSSXAudio::PartialRestart()
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_ResetAudioVariables);
 #ifdef SKIP_ASM
-extern "C" char* cAudioInterface_getAI();
-
 /**
  * Resets the in-game audio state: lift, uber spin, ducking, world triggers, every rider's wipeout loops and the turbo.
  *
@@ -1631,8 +1601,6 @@ void cSSXAudio::ResetAudioVariables()
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_StartEventWithNoStartGate);
 #ifdef SKIP_ASM
-
-
 /**
  * Starts the music and DJ intro of an event without a start gate (the time and points challenges).
  *
@@ -1697,7 +1665,6 @@ float cSSXAudio::Volume2Float(int n)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_ApplyMusicVolume);
 #ifdef SKIP_ASM
-
 /**
  * Applies the music volume setting (0..11, converted by Volume2Float()) to the Music, Ambient and DJ controls.
  *
@@ -1720,7 +1687,6 @@ void cSSXAudio::ApplyMusicVolume(int setting)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_SetSFXVolume);
 #ifdef SKIP_ASM
-
 /**
  * Applies the sound-effect volume setting (0..11) to the SFX, PA, Board and Collision controls.
  *
@@ -1746,7 +1712,6 @@ void cSSXAudio::SetSFXVolume(int setting)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_ApplySpeechVolume);
 #ifdef SKIP_ASM
-
 /**
  * Applies the character speech volume setting (0..11) to control 4 (Character).
  *
@@ -1853,26 +1818,6 @@ int cSSXAudio::GetSpeechVolumeSetting()
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_SetCurrVolume);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern float gSFXScaling;
-extern float gMusicScaling;
-extern float gCharSpchScaling;
-extern float gDJSpchScaling;
-extern float gPASpchScaling;
-extern float gBoardScaling;
-extern float gCollisionScaling;
-extern float gAmbientScaling;
-extern float gArcadeSFXScaling;
-extern float gArcadeSpeechScaling;
-extern float gMobyScaling;
-extern float gKaoriScaling;
-extern float gAerielScaling;
-extern float gMacScaling;
-extern float gZoeScaling;
-extern float gGrommetScaling;
-extern float gEliseScaling;
-extern float gRocoScaling;
-extern float gPsymonScaling;
-extern float gDeiterScaling;
 extern "C" void SNDmastervol(signed char vol);
 
 
@@ -2044,7 +1989,6 @@ float* cSSXAudio::GetCurrSetVolumePtr(int idx)
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_IncCurrVolume);
 #ifdef SKIP_ASM
-
 /**
  * Raises one volume control by one step (1/11) through SetCurrVolume (cSSXAudio_SetCurrVolume).
  *
@@ -2059,7 +2003,6 @@ void cSSXAudio::IncCurrVolume(int idx)
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_DecCurrVolume);
 #ifdef SKIP_ASM
-
 /**
  * Lowers one volume control by one step (1/11) through SetCurrVolume (cSSXAudio_SetCurrVolume).
  *
@@ -2075,17 +2018,6 @@ void cSSXAudio::DecCurrVolume(int idx)
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_DuckVolume);
 #ifdef SKIP_ASM
-extern float gMobyScaling;
-extern float gKaoriScaling;
-extern float gAerielScaling;
-extern float gMacScaling;
-extern float gZoeScaling;
-extern float gGrommetScaling;
-extern float gEliseScaling;
-extern float gRocoScaling;
-extern float gPsymonScaling;
-extern float gDeiterScaling;
-
 // Ducks volume control j to level v: mDuckLevel[j] = v, then its ducked and applied volumes.
 static inline void duckVolumeSet(cSSXAudio* self, int j, float v)
 {
@@ -2157,17 +2089,6 @@ void cSSXAudio::DuckVolume(unsigned int mask, float finalLevel, float time)
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_UpdateDuck);
 #ifdef SKIP_ASM
-extern float gMobyScaling;
-extern float gKaoriScaling;
-extern float gAerielScaling;
-extern float gMacScaling;
-extern float gZoeScaling;
-extern float gGrommetScaling;
-extern float gEliseScaling;
-extern float gRocoScaling;
-extern float gPsymonScaling;
-extern float gDeiterScaling;
-
 // Ducks volume control j to level v: mDuckLevel[j] = v, then its ducked and applied volumes.
 static inline void updateDuckSet(cSSXAudio* self, int j, float v)
 {
@@ -2234,8 +2155,6 @@ void cSSXAudio::UpdateDuck()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_DuckToStream);
 #ifdef SKIP_ASM
-extern "C" int StreamToDuckVolumeControl(int);
-
 /**
  * Ducks the other sounds while a stream plays, or with kNoDuckStream restores them.
  *
@@ -2271,14 +2190,7 @@ void cSSXAudio::DuckToStream(int duckStream, float fadeTime, float duckLevel)
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_LoadMixes);
 #ifdef SKIP_ASM
 // PORT: FileParser::FileParser returns a value (the unit declares it void); bound by asm label.
-extern "C" void* FileParser_FileParser_r(void* self, char* name, int size) __asm__("__10FileParserPCci");
-extern "C" void _$_10FileParser(void* self, int flags);
-extern "C" char* FileParser_FindNextSection(void* self);
-extern "C" char* FileParser_GetName(void* self);
-extern "C" int FileParser_IsEOF(void* self);
 extern "C" int FileParser_AssignInt(void* self, const char* key, int* out);
-extern "C" int strcasecmp(const char* a, const char* b);
-extern char* kpAudioMixFilename;
 
 struct sIniParser7FC8 {
     int f0;
@@ -2383,16 +2295,6 @@ float cSSXAudio::MixIntToFloat(int i, int pct)
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_MixVolume);
 #ifdef SKIP_ASM
 extern "C" void cSSXAudio_ChangeMixFinalAndStepValues(cSSXAudio* self, int i, float target, float time, bool smooth);
-extern float gMobyScaling;
-extern float gKaoriScaling;
-extern float gAerielScaling;
-extern float gMacScaling;
-extern float gZoeScaling;
-extern float gGrommetScaling;
-extern float gEliseScaling;
-extern float gRocoScaling;
-extern float gPsymonScaling;
-extern float gDeiterScaling;
 
 /**
  * Switches to one of the audio mix presets, at once or with a fade.
@@ -2471,7 +2373,6 @@ void cSSXAudio::MixVolume(int id)
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_ChangeMixFinalAndStepValues);
 #ifdef SKIP_ASM
-
 /**
  * Sets a mix control's final value and, when asked, its per-frame step to reach it in a given time (at 60 fps).
  *
@@ -2499,17 +2400,6 @@ void cSSXAudio::ChangeMixFinalAndStepValues(int i, float target, float time, boo
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_UpdateMix);
 #ifdef SKIP_ASM
-extern float gMobyScaling;
-extern float gKaoriScaling;
-extern float gAerielScaling;
-extern float gMacScaling;
-extern float gZoeScaling;
-extern float gGrommetScaling;
-extern float gEliseScaling;
-extern float gRocoScaling;
-extern float gPsymonScaling;
-extern float gDeiterScaling;
-
 /**
  * Steps the mix levels toward their final values and re-applies the volumes, while a mix is fading.
  *
@@ -2647,8 +2537,6 @@ extern "C" int cSSXAudio_GetClosestCamera(cSSXAudio* self, int id)
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_GetClosestCamera1);
 #ifdef SKIP_ASM
-extern "C" int cAudioInterface_isInGame(void);
-extern "C" int cSSXAudio_GetClosestCamera(cSSXAudio* self, int id);
 // PORT: callers pass self, but cSSXAudio_GetNumViews's body takes no arguments (the unit declares it ()).
 int cSSXAudio_GetNumViews_self(void* self) __asm__("cSSXAudio_GetNumViews");
 
@@ -2676,7 +2564,6 @@ int cSSXAudio::GetClosestCamera1(cRider* obj)
 }
 #endif
 
-extern "C" cCamera* cAudioInterface_getGameView(int);
 
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_GetCameraPos__FPvi);
@@ -2699,8 +2586,6 @@ void* cSSXAudio::GetCameraPos(int viewport)
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_ReplayMode);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" int cAudioInterface_isInGame(void);
-extern "C" cGame* cAudioInterface_getGame();
 
 /**
  * Returns whether the game is playing back a replay.
@@ -2727,7 +2612,6 @@ bool cSSXAudio::ReplayMode()
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_CameraInRange);
 #ifdef SKIP_ASM
-
 /**
  * Returns the first game view whose camera is within a distance of a position.
  *
@@ -2783,9 +2667,6 @@ bool cSSXAudio::InCameraView(const t4Vector& pos, float radius)
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_GetNumViews);
 #ifdef SKIP_ASM
-extern "C" cSSXApp* cAudioInterface_getApp();
-extern "C" int cAudioInterface_getNumGameView();
-
 /**
  * Returns the number of game views (viewports) the audio has to consider.
  *
@@ -2805,27 +2686,6 @@ extern "C" int cSSXAudio_GetNumViews()
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_InitSoundLevels);
 #ifdef SKIP_ASM
-extern float gSFXScaling;
-extern float gMusicScaling;
-extern float gCharSpchScaling;
-extern float gDJSpchScaling;
-extern float gPASpchScaling;
-extern float gBoardScaling;
-extern float gCollisionScaling;
-extern float gAmbientScaling;
-extern float gArcadeSFXScaling;
-extern float gArcadeSpeechScaling;
-extern float gMobyScaling;
-extern float gKaoriScaling;
-extern float gAerielScaling;
-extern float gMacScaling;
-extern float gZoeScaling;
-extern float gGrommetScaling;
-extern float gEliseScaling;
-extern float gRocoScaling;
-extern float gPsymonScaling;
-extern float gDeiterScaling;
-
 /**
  * Sets the fixed level scales for the front end or the mountain and reapplies every volume control.
  *
@@ -2896,7 +2756,6 @@ void cSSXAudio::InitSoundLevels(eGameAudioStates mode)
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_SetPreset);
 #ifdef SKIP_ASM
-
 /**
  * Applies a sound preset: stores it in mPreset and sets the ten volume controls and the arcade sounds for it.
  *
@@ -3046,7 +2905,6 @@ void cSSXAudio::DelayMonitorTriggers()
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_HandleDelayMonitorTriggers);
 #ifdef SKIP_ASM
-
 /**
  * Monitor callback: re-enables the world triggers (cWorldTriggerManager_MonitorTriggers(gWorldTriggerManager, 1, 0)); returns 1.
  *
@@ -3064,11 +2922,7 @@ int cSSXAudio::HandleDelayMonitorTriggers(cMonitorInstance*)
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_ReadPlayListNames);
 #ifdef SKIP_ASM
-extern "C" int BXFILE_exists(char* name);
 extern "C" void __10FileParserPCci(void* self, char* name, int size);
-extern "C" char* FileParser_FindNextSection(void* self);
-extern "C" void _$_10FileParser(void* self, int flags);
-extern "C" char* strcpy(char* dst, const char* src);
 extern char* str_x_H;
 
 /**
@@ -3101,15 +2955,6 @@ void cSSXAudio::ReadPlayListNames()
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_SelectPlayList);
 #ifdef SKIP_ASM
-extern "C" void __10FileParserPCci(void* self, char* name, int size);
-extern "C" void _$_10FileParser(void* self, int flags);
-extern "C" int FileParser_IsEOF(void* self);
-extern "C" char* FileParser_GetName(void* self);
-extern "C" int strcasecmp(const char* a, const char* b);
-extern "C" int strcmp(const void* a, const void* b);
-void func_002B4060(void* self);
-extern char* str_x_H;
-
 /**
  * Selects a play list by name: loads its SONG entries into the music system and records its index.
  *
@@ -3362,8 +3207,6 @@ bool cSSXAudio::NeedWPAmbience()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_ReactToWPAmbienceEvent);
 #ifdef SKIP_ASM
-
-
 /**
  * Reacts to a world-painter music event for the focus rider: switches the song or the music track.
  *
@@ -3427,7 +3270,6 @@ void cSSXAudio::RiderDeleted(cRider* rider)
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_PlayAniTag);
 #ifdef SKIP_ASM
-
 /**
  * Plays an animation's sound tag: kANITAG_BindingsOff cSSXAudio_BindingsOff, kANITAG_BindingsOn cSSXAudio_BindingsOn,
  * kANITAG_UndoBindings cSSXAudio_UndoBindings.
@@ -3450,7 +3292,6 @@ void cSSXAudio::PlayAniTag(cRider* rider, int type)
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_PauseAudio);
 #ifdef SKIP_ASM
-
 /**
  * Pauses the sound effects (PauseSFX) and the stream part at +0x118, unless the audio is already paused.
  */
@@ -3467,7 +3308,6 @@ void cSSXAudio::PauseAudio()
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_ResumeAudio);
 #ifdef SKIP_ASM
-
 /**
  * Resumes paused audio: the music (cMusicSys_ResumeSong) and the effects (cSSXAudio_ResumeSFX), clearing mAudioPaused.
  *
@@ -3493,7 +3333,6 @@ void cSSXAudio::ResumeAudio()
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_GetCharacterLevel);
 #ifdef SKIP_ASM
-
 /**
  * Returns a rider's character level from its stat level: below 4 gives 0, below 8 gives 1, else 2.
  *
@@ -3635,10 +3474,6 @@ int cSSXAudio::PlayIntroMovieWithDJ()
 //100%
 INCLUDE_ASM("sound/ssxAudio", cAsyncSys_DoCancel);
 #ifdef SKIP_ASM
-extern "C" int ASYNCFILE_cancel(int h);
-extern "C" int ASYNCFILE_release(int h, int a, int b);
-
-
 /**
  * Cancels the current asynchronous bank load, optionally the whole queue, then starts the next one.
  *
@@ -3733,11 +3568,6 @@ void cAsyncSys::DoCancel(bool flush)
 //100%
 INCLUDE_ASM("sound/ssxAudio", cAsyncSys_cAsyncSys);
 #ifdef SKIP_ASM
-// PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern char cAsyncSys_vtbl[];
-extern void* gpAsyncSys;
-
 #if RETAIL_VTABLES
 /**
  * Constructs the asynchronous sound-bank loader.
@@ -3756,19 +3586,19 @@ extern "C" void* cAsyncSys_cAsyncSys(cAsyncSys* self)
     self->mUserHandle.Head = 0;
     self->mUserHandle.Tail = 0;
     VPTR_OF(cAsyncSys, self) = (void**)cAsyncSys_vtbl;
-    self->mUserHandle.Array = (int*)operator_new_tag(0x18, "CircFIFOBuff", 0, 0);
+    self->mUserHandle.Array = (int*)operator_new(0x18, "CircFIFOBuff", 0, 0);
     self->mFilenameIndex.ArraySize = 6;
     self->mFilenameIndex.Head = 0;
     self->mFilenameIndex.Tail = 0;
-    self->mFilenameIndex.Array = (int*)operator_new_tag(0x18, "CircFIFOBuff", 0, 0);
+    self->mFilenameIndex.Array = (int*)operator_new(0x18, "CircFIFOBuff", 0, 0);
     self->mMemType.ArraySize = 6;
     self->mMemType.Head = 0;
     self->mMemType.Tail = 0;
-    self->mMemType.Array = (int*)operator_new_tag(0x18, "CircFIFOBuff", 0, 0);
+    self->mMemType.Array = (int*)operator_new(0x18, "CircFIFOBuff", 0, 0);
     self->mMainMemFlags.ArraySize = 6;
     self->mMainMemFlags.Head = 0;
     self->mMainMemFlags.Tail = 0;
-    self->mMainMemFlags.Array = (int*)operator_new_tag(0x18, "CircFIFOBuff", 0, 0);
+    self->mMainMemFlags.Array = (int*)operator_new(0x18, "CircFIFOBuff", 0, 0);
     self->mpBuffer = 0;
     self->mBufferSize = 0;
     gpAsyncSys = ((void*)self);
@@ -3788,19 +3618,19 @@ cAsyncSys::cAsyncSys()
     mFileIndex = 0;
     mUserHandle.Head = 0;
     mUserHandle.Tail = 0;
-    mUserHandle.Array = (int*)operator_new_tag(0x18, "CircFIFOBuff", 0, 0);
+    mUserHandle.Array = (int*)operator_new(0x18, "CircFIFOBuff", 0, 0);
     mFilenameIndex.ArraySize = 6;
     mFilenameIndex.Head = 0;
     mFilenameIndex.Tail = 0;
-    mFilenameIndex.Array = (int*)operator_new_tag(0x18, "CircFIFOBuff", 0, 0);
+    mFilenameIndex.Array = (int*)operator_new(0x18, "CircFIFOBuff", 0, 0);
     mMemType.ArraySize = 6;
     mMemType.Head = 0;
     mMemType.Tail = 0;
-    mMemType.Array = (int*)operator_new_tag(0x18, "CircFIFOBuff", 0, 0);
+    mMemType.Array = (int*)operator_new(0x18, "CircFIFOBuff", 0, 0);
     mMainMemFlags.ArraySize = 6;
     mMainMemFlags.Head = 0;
     mMainMemFlags.Tail = 0;
-    mMainMemFlags.Array = (int*)operator_new_tag(0x18, "CircFIFOBuff", 0, 0);
+    mMainMemFlags.Array = (int*)operator_new(0x18, "CircFIFOBuff", 0, 0);
     mpBuffer = 0;
     mBufferSize = 0;
     gpAsyncSys = this;
@@ -3811,9 +3641,6 @@ cAsyncSys::cAsyncSys()
 //100%
 INCLUDE_ASM("sound/ssxAudio", _$_9cAsyncSys);
 #ifdef SKIP_ASM
-void cMemMan_free(void*);
-extern void* gpAsyncSys;
-
 /**
  * Destroys the asynchronous sound-bank loader.
  *

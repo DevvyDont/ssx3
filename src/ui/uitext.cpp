@@ -17,13 +17,16 @@
 #include "vtable.h"
 #include "ui/uitext.h"
 #include "ui/uiscrollbar.h"
+#include "bx/mathconst.h"
+#include "ealib/ustr.h"
+#include "libc.h"
+#include "util/bxps2memcard.h"
 
 //100%
 INCLUDE_ASM("ui/uitext", cUIText_render2D);
 #ifdef SKIP_ASM
 // The unit declares these with the string as int; bind pointer-typed views.
 extern "C" void usprintf(unsigned short* dst, unsigned short* fmt, unsigned short* str);
-extern "C" int USTR_length(const unsigned short* s);
 void cMemMan_free(void*);
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
@@ -37,7 +40,6 @@ struct sV3_05E8 {
 };
 
 // Default drop-shadow offset ($gp-relative, 8 bytes).
-extern t2Vector kDefaultShadowOffset;
 
 
 struct sLayerBits_05E8 {
@@ -167,8 +169,6 @@ void cUIText::render2D(float x, float y)
 //100%
 INCLUDE_ASM("ui/uitext", cUIText_deleteText);
 #ifdef SKIP_ASM
-void cMemMan_free(void*);
-
 /**
  * Frees the text object's string and line table and resets its line count.
  *
@@ -192,7 +192,6 @@ void cUIText::deleteText()
 INCLUDE_ASM("ui/uitext", cUIText_getNumTextLines);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern unsigned short gUSTRBackSlash;
 /**
  * Counts the lines of a text object's string.
  *
@@ -284,8 +283,6 @@ void cUIText::setAsciiString(const char* str)
 //100%
 INCLUDE_ASM("ui/uitext", cUIText_setAsciiStringPrivate);
 #ifdef SKIP_ASM
-extern "C" int strlen(const char* s);
-void UIAsciiToUnicode(unsigned short* dst, const char* src) __asm__("UIAsciiToUnicode__FPUsPCc");
 extern "C" void cUIText_setUnicodeStringPrivate(cUIText* self, const unsigned short* str);
 
 /**
@@ -302,7 +299,7 @@ void cUIText::setAsciiStringPrivate(const char* str)
     unsigned short buf[0x200];
     setCached(true);
     setUnicode(false);
-    if (strlen(str) + 1 < 0x200) {
+    if ((int)strlen(str) + 1 < 0x200) {
         UIAsciiToUnicode(buf, str);
         setUnicodeStringPrivate(buf);
     }
@@ -312,12 +309,8 @@ void cUIText::setAsciiStringPrivate(const char* str)
 //100%
 INCLUDE_ASM("ui/uitext", cUIText_setUnicodeStringWrap);
 #ifdef SKIP_ASM
-extern "C" int USTR_length(const unsigned short* s);
 extern "C" void USTR_copy(unsigned short* dst, const unsigned short* src);
-void cMemMan_free(void*);
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern unsigned short gUSTRBackSlash;
 
 /**
  * Sets a text object's string, word-wrapped to the object's width.
@@ -387,11 +380,7 @@ void cUIText::setUnicodeString(const unsigned short* str)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ui/uitext", cUIText_setUnicodeStringPrivate);
 #ifdef SKIP_ASM
-extern "C" int USTR_length(const unsigned short* s);
-extern "C" void USTR_copy(unsigned short* dst, const unsigned short* src);
 extern "C" int cUIText_getNumTextLines(void* self);
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern unsigned short gUSTRBackSlash;
 
 /**
  * Stores a copy of a UCS-2 string in a text object and splits it into lines.
@@ -462,10 +451,6 @@ void cUIText::setUnicodeStringByID(unsigned int id)
 //100%
 INCLUDE_ASM("ui/uitext", cUIText_getTextExtent);
 #ifdef SKIP_ASM
-
-extern t3Vector t3vect_Zero;
-
-
 /**
  * Returns the size of a UI text's string at its font and scale.
  *
@@ -519,7 +504,6 @@ INCLUDE_ASM("ui/uitext", cUITextScroll_cUITextScroll);
 extern "C" void* cUIThing_cUIThing(void* self, int a1, int a2);
 extern "C" void* cList_cList(void* self);
 extern "C" void cUITextScroll_setInputMap(cUITextScroll* self, char a1);
-extern void* cUITextScroll_vtbl[];
 
 /**
  * Constructs an empty text scroll.
@@ -829,8 +813,6 @@ void cUITextScroll::render2D(float x, float y)
 //100%
 INCLUDE_ASM("ui/uitext", cUITextScroll_clearBuffer);
 #ifdef SKIP_ASM
-void cMemMan_free(void*);
-
 /**
  * Frees every text line (mpLineOffset[0 .. mLineSize - 1]) and the line array, then zeroes mpLineOffset, mLinesOffset
  * and mLineSize.
@@ -859,7 +841,6 @@ INCLUDE_ASM("ui/uitext", cUITextScroll_allocLine);
 #ifdef SKIP_ASM
 extern "C" void* func_0041605C(void* dst, const void* src, int n);
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 
 /**
  * Adds one slot to a scrolling text's line table and returns its index.
@@ -891,7 +872,6 @@ int cUITextScroll::allocLine()
 INCLUDE_ASM("ui/uitext", cUITextScroll_addAsciiString);
 #ifdef SKIP_ASM
 extern "C" void cUITextScroll_addUnicodeString(cUITextScroll* self, unsigned short* str);
-extern "C" void strcpy3(void* dst, void* src);
 
 /**
  * Appends ASCII text, word-wrapped to the box width (On Tour addAsciiString).
@@ -966,10 +946,7 @@ void cUITextScroll::addAsciiString(char* str)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ui/uitext", cUITextScroll_addUnicodeString);
 #ifdef SKIP_ASM
-extern "C" int USTR_length(const unsigned short* s);
-extern "C" void USTR_copy(unsigned short* dst, const unsigned short* src);
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 
 /**
  * Appends a copy of a UCS-2 string to a scrolling text as a new line.
@@ -1651,9 +1628,6 @@ extern "C" void cTextureElement_renderRotTiled(sSprite_2BC8* element, sRect_2BC8
 //100%
 INCLUDE_ASM("ui/uitext", cUIVector_cUIVector);
 #ifdef SKIP_ASM
-extern "C" void* cUIThing_cUIThing(void* self, int a1, int a2);
-extern void* cUIVector_vtbl[];
-
 struct cUIVector_cUIVector_s {
     char pad0[0x8];
     void** vtbl; // 0x8
@@ -1736,7 +1710,6 @@ cUIVector::~cUIVector()
 //100%
 INCLUDE_ASM("ui/uitext", cUIVector_setColour);
 #ifdef SKIP_ASM
-
 /**
  * Sets a UI vector shape's colour, also recolouring every vertex.
  *

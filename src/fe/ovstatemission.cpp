@@ -8,11 +8,12 @@
 #include "ui/uiscreen.h"
 #include "be/be.h"
 #include "be/beintplayer.h"
+#include "bx/bx.h"
+#include "bx/bxutil.h"
 
 //100%
 INCLUDE_ASM("fe/ovstatemission", cFEStateMPCircuit_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 // PORT: cFEStateMPCircuit_initCircuitList__FPv is called with (self, obj) here; bind the 2-arg form to that symbol.
 void cFEStateMPCircuit_initCircuitList_2(void* self, void* obj) __asm__("cFEStateMPCircuit_initCircuitList__FPv");
 
@@ -53,7 +54,6 @@ void cFEStateMPCircuit::onWidgetCreate(cUIThing*)
 INCLUDE_ASM("fe/ovstatemission", cFEStateMPCircuit_onGainFocus);
 #ifdef SKIP_ASM
 struct cUIScreen;
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" char* cUIListBox_getCurrentAsciiText(void* self);
 
 /**
@@ -81,8 +81,6 @@ void cFEStateMPCircuit::onGainFocus(cUIState* pPreSt)
 INCLUDE_ASM("fe/ovstatemission", cFEStateMPCircuit_onWidgetEvent);
 #ifdef SKIP_ASM
 struct cUIScreen;
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" char* cUIListBox_getCurrentAsciiText(void* self);
 
 
 /**
@@ -169,7 +167,6 @@ int cFEStateMPCircuit::getCircuitEvent() {
 //100%
 INCLUDE_ASM("fe/ovstatemission", cFEStateMPCircuit_getTopUnlockedPeakNum);
 #ifdef SKIP_ASM
-
 /**
  * Returns the highest count, over the two human riders, of peaks 1 and 2 that carry the peak flag
  * cBENewPlayerInterface_isPeakLocked1 reports.
@@ -204,7 +201,6 @@ unsigned int cFEStateMPCircuit::getTopUnlockedPeakNum()
 //100%
 INCLUDE_ASM("fe/ovstatemission", __15cFEAsyncManager);
 #ifdef SKIP_ASM
-extern "C" int BXFILE_exists(char* name);
 extern "C" void FILESYS_addbigsync(char* name, int a1, int a2, void* out);
 
 /**
@@ -221,7 +217,6 @@ cFEAsyncManager::cFEAsyncManager()
 //100%
 INCLUDE_ASM("fe/ovstatemission", _$_15cFEAsyncManager);
 #ifdef SKIP_ASM
-extern "C" int BXFILE_exists(char* name);
 extern "C" void FILESYS_delbigsync(void* handle, int arg);
 
 /**
@@ -267,7 +262,6 @@ void cFEAsyncManager::Init()
 //100%
 INCLUDE_ASM("fe/ovstatemission", cFEAsyncManager_UnloadAll);
 #ifdef SKIP_ASM
-
 /**
  * Unloads all five front-end async file slots (cFEAsyncManager_UnloadFEAsyncFile on 0-4).
  *

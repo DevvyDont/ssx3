@@ -17,9 +17,9 @@
 //   [U] how the retail methods use the field. Names marked "(our name)" describe that use; the rest are unk_.
 
 #include "layout.h"
+#include "bx/memory.h"
 
 // cSpeechBank (0x4C): one loaded speech bank header (a "<name>.hdr" file).
-void operator_delete(int* p);
 
 struct cSpeechBank {
     int mBankId;       // 0x00 (our name) [R] ctor -1; cSpeechBank_Create = SPCH_addTable(data) (the driver's bank id);
@@ -45,7 +45,6 @@ struct tSpeechEventFile {
 };
 
 // cSpeechInstance (0x904): one speech stream.
-void operator_delete(int* p);
 
 struct cSpeechInstance {
     int mIndex;                        // 0x000 (our name) [R] ctor arg 1 = the instance's index in
@@ -106,6 +105,9 @@ struct cSpeechInstance {
     cSpeechInstance(int instanceIndex, int streamId, int section, int memType, int loadLangHead, int reserved);
     ~cSpeechInstance();
     static void operator delete(void* p) { operator_delete((int*)p); }
+
+    static int mNumTotalBanks __asm__("cSpeechInstance_mNumTotalBanks");
+    static void* configFilePath __asm__("cSpeechInstance_configFilePath");
 };
 
 CHECK_OFFSET(cSpeechBank, mBankId, 0x00);
@@ -136,5 +138,7 @@ CHECK_OFFSET(cSpeechInstance, mIsHuman, 0x8F8);
 CHECK_OFFSET(cSpeechInstance, mViewport, 0x8FC);
 CHECK_OFFSET(cSpeechInstance, mReadyForSpeech, 0x900);
 CHECK_SIZE(cSpeechInstance, 0x904);
+
+extern "C" void* cSpeechBank_Create(const char* name, const char* shortName, void* data);
 
 #endif /* SOUND_SPEECHINSTANCE_H */

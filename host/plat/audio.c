@@ -58,7 +58,7 @@ void* SNDMEMI_alloc(int size);
 void SNDMEMI_free(void* block);
 void MIX_create(struct MIXCONFIG* cfg);
 void MIX_destroy(void);
-void SNDDRV_mixvoicefree(void);     // the mixer's channel-over callback (the real init's choice)
+void SNDDRV_mixvoicefree_view(void) __asm__("SNDDRV_mixvoicefree");     // the mixer's channel-over callback (the real init's choice)
 void SNDDRV_thread(void);
 int SNDDRV_vblankHandler(void);
 void SNDDRV_handleSifCommand(void* command);
@@ -1258,7 +1258,7 @@ int SNDPLATFORM_init(void)
             mc.inputchannels = set->voicesmaincpu;
             mc.outputchannels = set->outputchannels + set->outputlfe;
             mc.outputinterleaved = 0;
-            mc.chanovercallback = SNDDRV_mixvoicefree;
+            mc.chanovercallback = SNDDRV_mixvoicefree_view;
             MIX_create(&mc);
             break;
         }

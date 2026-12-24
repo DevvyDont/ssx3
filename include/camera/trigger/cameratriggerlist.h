@@ -9,6 +9,7 @@
 // ([O]); every retail access through `this` falls on a member start (tools/gen/self_offsets.py). [U] retail use.
 
 #include "layout.h"
+#include "bx/memory.h"
 
 struct tCameraTrigger;
 struct cCTVolume;               // camera/trigger/cameratriggervolumes.h
@@ -37,7 +38,6 @@ CHECK_SIZE(cCTNode, 0x10);
 // (view tCameraTrigger_K3: TriggerID 0, GameMode 3, Volume / EnterAction / ExitAction 0, SpaceNode.type 4), one per
 // Triggers[] entry; [U] cCameraTriggerMan_checkCollisions records TriggerID on the trigger stack and plays EnterAction /
 // ExitAction (doTriggerAction_D320).
-void operator_delete(int* p);
 
 struct tCameraTrigger {
     unsigned int TriggerID;         // 0x00 [O]; [R] ctor 0; [U] checkCollisions: recordEnter / recordExit key
@@ -69,7 +69,6 @@ enum eCamLoadErrorStatus {
     eCamLoadErrorInvalidActionType = 6
 };
 
-void operator_delete(int* p);
 
 struct cCameraTriggerList {
     // The trigger file version this build reads (name ours): [U] loadFromBuffer rejects any other Cookie and passes it
@@ -102,5 +101,8 @@ struct cCameraTriggerList {
 CHECK_OFFSET(cCameraTriggerList, Triggers, 0x00);
 CHECK_OFFSET(cCameraTriggerList, Cookie, 0x0C);
 CHECK_SIZE(cCameraTriggerList, 0x14);
+
+extern "C" void BracketHeadingRadians(float* angle);
+extern "C" void BracketPitchRadians(float* angle);
 
 #endif /* CAMERA_TRIGGER_CAMERATRIGGERLIST_H */

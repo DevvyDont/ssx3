@@ -30,4 +30,6 @@ CHECK_SIZE(cFEBlankPopup, 0x6D0);
 
 RETAIL_VTABLE_ALIAS("_vt$13cFEBlankPopup", "cFEBlankPopup_vtbl")
 
+extern void* cFEBlankPopup_vtbl[];
+
 #endif /* FE_FEBLANKPOPUP_H */

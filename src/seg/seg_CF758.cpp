@@ -13,12 +13,16 @@
 #include "be/beintmission.h"
 #include "fe/fecustom.h"
 #include "ui/uitext.h"
+#include "be/belibrary.h"
+#include "bx/bxutil.h"
+#include "fe/festatecharequip.h"
+#include "libc.h"
+#include "seg/libgcc.h"
+#include "util/bxps2memcard.h"
 //100%
 INCLUDE_ASM("seg/seg_CF758", setChallengeName);
 #ifdef SKIP_ASM
 struct cUIText;
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void strcpy3(void* dst, void* src);
 // PORT: sprintf1 is a varargs formatter (dst, fmt, ...)
 extern "C" void sprintf1_CE758(void* dst, void* fmt, ...) __asm__("sprintf1");
 
@@ -125,11 +129,8 @@ extern "C" void setChallengeName(cUIText* text, int peak, int kind, int idx)
 INCLUDE_ASM("seg/seg_CF758", setChallengeStats);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" const char* getDollarString_price(int price) __asm__("getDollarString");
 extern "C" void sprintf2(void* buf, const char* fmt, ...);
-extern "C" int sprintf(char* buf, const char* fmt, ...);
 // PORT: SN soft-float float->double helper called by name
-extern "C" double fptodp(float f);
 
 static inline unsigned int udiv_CE758(unsigned int a, unsigned int b)
 {
@@ -163,7 +164,7 @@ extern "C" void setChallengeStats(cUIText* text, int profileIndex, int character
     if (kind == 3) {
         int money = ((cBEEconInterface*)cBE::getBE()->getInterface(11))->getTotalMoneyEarned(profileIndex, characterID);
         unsigned short* fmt = Loc_CE758("kT_CMNYouEarnedNum");
-        sprintf2(num, "%S", getDollarString_price(money));
+        sprintf2(num, "%S", getDollarString(money));
         if (fmt != 0) {
             sprintf1_CE758(buf, fmt, num);
             text->setUnicodeString(buf);
@@ -269,7 +270,6 @@ extern "C" int getChallengeMedal(int profileIndex, int charId, int peakNum, int 
 INCLUDE_ASM("seg/seg_CF758", cFEStateRewardGalleryBase_cFEStateRewardGalleryBase);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-int cBELibrary_getRiderIndex(int flag);
 
 /**
  * Constructs the reward gallery base state for a player.

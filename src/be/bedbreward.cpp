@@ -21,6 +21,9 @@
 #include "be/beintnetwork.h"
 #include "main/ssxapp.h"
 #include "fe/feboltfilemanager.h"
+#include "be/bedbreward.h"
+#include "bx/memory.h"
+#include "fe/ovstate.h"
 
 struct cReplayFramePtr;
 
@@ -28,11 +31,10 @@ struct cReplayFramePtr;
 INCLUDE_ASM("be/bedbreward", cBERewardDB_init);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 extern "C" int BXFILE_sizez(int file);
 extern "C" void FILE_loadatz(int file, void* data, int size);
-extern "C" int cFEBoltFileManager_requestFile(void* self, int bank, int id, int a3, int a4, int a5);
-extern int gRewardsFileName;
+int cFEBoltFileManager_requestFile_view(void* self, int bank, int id, int a3, int a4,
+                                        int a5) __asm__("cFEBoltFileManager_requestFile");
 
 /**
  * Loads the reward database "data/be/rwrdps2.dat", at once or through the front end's asynchronous loader.
@@ -47,14 +49,15 @@ void cBERewardDB::init(bool async)
     if (async == 0)
     {
         int size = BXFILE_sizez(gRewardsFileName);
-        void* data = operator_new_tag(size, "Rewards File", 0, 0);
+        void* data = operator_new(size, "Rewards File", 0, 0);
         FILE_loadatz(gRewardsFileName, data, size);
         initRewards((char*)data);
         *((int*)this) = -1;
     }
     else
     {
-        *((int*)this) = cFEBoltFileManager_requestFile(SSXApp->RealFE->mBoltFileManager, 0, gRewardsFileName, 10, async, 0);
+        *((int*)this) = cFEBoltFileManager_requestFile_view(
+                SSXApp->RealFE->mBoltFileManager, 0, gRewardsFileName, 10, async, 0);
     }
 }
 #endif
@@ -62,8 +65,6 @@ void cBERewardDB::init(bool async)
 //100%
 INCLUDE_ASM("be/bedbreward", cBERewardDB_purge);
 #ifdef SKIP_ASM
-void cMemMan_free(void* p);
-
 /**
  * Releases the reward database: cancels its pending file request, frees the loaded rewards file and clears the fields.
  *
@@ -108,7 +109,6 @@ void cBERewardDB::purge()
 //100%
 INCLUDE_ASM("be/bedbreward", cBERewardDB_update);
 #ifdef SKIP_ASM
-
 /**
  * Finishes an asynchronous rewards-file load once the file has arrived.
  *
@@ -232,7 +232,6 @@ void cBEInterface::readFromReplayFrame(cReplayFramePtr*)
 //100%
 INCLUDE_ASM("be/bedbreward", cBENewRaceInterface_purgeInterface);
 #ifdef SKIP_ASM
-
 /**
  * Frees the new-race interface singleton cBENewRaceInterface_instance (a plain delete) and clears it.
  */
@@ -245,7 +244,6 @@ void cBENewRaceInterface::purgeInterface()
 //100%
 INCLUDE_ASM("be/bedbreward", cBENewRaceInterface_getNumberRiders);
 #ifdef SKIP_ASM
-
 /**
  * Returns the number of riders in the race being set up: cBENewRaceInterface_newRace.iNumberRiders.
  *
@@ -258,7 +256,6 @@ int cBENewRaceInterface::getNumberRiders() {
 //100%
 INCLUDE_ASM("be/bedbreward", cBENewRaceInterface_getNumberHumans);
 #ifdef SKIP_ASM
-
 /**
  * Returns the number of human riders in the race being set up: cBENewRaceInterface_newRace.iNumberHumans.
  *
@@ -271,7 +268,6 @@ int cBENewRaceInterface::getNumberHumans() {
 //100%
 INCLUDE_ASM("be/bedbreward", cBENewRaceInterface_getAIRiders_Num);
 #ifdef SKIP_ASM
-
 /**
  * Returns the number of AI riders in the race being set up: cBENewRaceInterface_newRace.iNumberAI.
  *
@@ -284,7 +280,6 @@ int cBENewRaceInterface::getAIRiders_Num() {
 //100%
 INCLUDE_ASM("be/bedbreward", cBENewRaceInterface_getNumberMission);
 #ifdef SKIP_ASM
-
 /**
  * Returns the number of mission riders in the race being set up: cBENewRaceInterface_newRace.iNumberMissionRiders.
  *
@@ -297,7 +292,6 @@ int cBENewRaceInterface::getNumberMission() {
 //100%
 INCLUDE_ASM("be/bedbreward", cBENewRaceInterface_setRaceTime);
 #ifdef SKIP_ASM
-
 /**
  * Sets cBENewRaceInterface_newRace.iRaceTime to @p raceTime (@p self is unused).
  *
@@ -311,7 +305,6 @@ void cBENewRaceInterface::setRaceTime(int raceTime)
 //100%
 INCLUDE_ASM("be/bedbreward", cBENewRaceInterface_getRaceTime);
 #ifdef SKIP_ASM
-
 /**
  * Returns cBENewRaceInterface_newRace.iRaceTime (set by cBENewRaceInterface_setRaceTime).
  *
@@ -324,7 +317,6 @@ int cBENewRaceInterface::getRaceTime() {
 //100%
 INCLUDE_ASM("be/bedbreward", cBENewRaceInterface_getGameMode);
 #ifdef SKIP_ASM
-
 /**
  * Returns the race's game mode: the signed byte cBENewRaceInterface_newRace.cGameMode (set by
  * cBENewRaceInterface_setGameMode).
@@ -338,7 +330,6 @@ int cBENewRaceInterface::getGameMode() {
 //100%
 INCLUDE_ASM("be/bedbreward", cBENewRaceInterface_getGameEvent);
 #ifdef SKIP_ASM
-
 /**
  * Returns the race's game event: the signed byte cBENewRaceInterface_newRace.cGameEvent (set by
  * cBENewRaceInterface_setGameEvent).
@@ -352,7 +343,6 @@ int cBENewRaceInterface::getGameEvent() {
 //100%
 INCLUDE_ASM("be/bedbreward", cBENewRaceInterface_getGamePath);
 #ifdef SKIP_ASM
-
 /**
  * Returns the race's game path: the signed byte cBENewRaceInterface_newRace.cGamePath (0, 1, 2 = online; set by
  * cBENewRaceInterface_setGamePath).
@@ -366,12 +356,12 @@ int cBENewRaceInterface::getGamePath() {
 //100%
 INCLUDE_ASM("be/bedbreward", cBENewRaceInterface_setLocationID);
 #ifdef SKIP_ASM
-extern int cBENewRaceInterface_bIsBamLocation;
-
 /**
- * Sets the race's location: cBENewRaceInterface_newRace.iLocationIdx = @p locationIndex, and sets the flag cBENewRaceInterface_bIsBamLocation to 1.
+ * Sets the race's location: cBENewRaceInterface_newRace.iLocationIdx = @p locationIndex, and sets the flag
+ * cBENewRaceInterface::bIsBamLocation to 1.
  *
- * cBENewRaceInterface_bIsBamLocation is read by cBENewRaceInterface_isDebugBAMLocation and cleared by cBENewRaceInterface_setDebugNonBAMLocation (it sits where On Tour keeps
+ * cBENewRaceInterface::bIsBamLocation is read by cBENewRaceInterface_isDebugBAMLocation and cleared by
+ * cBENewRaceInterface_setDebugNonBAMLocation (it sits where On Tour keeps
  * cBENewRaceInterface::bIsBamLocation). @p self is unused.
  *
  * @param locationIndex  the location index
@@ -379,81 +369,74 @@ extern int cBENewRaceInterface_bIsBamLocation;
 void cBENewRaceInterface::setLocationID(int locationIndex)
 {
     cBENewRaceInterface_newRace.iLocationIdx = locationIndex;
-    cBENewRaceInterface_bIsBamLocation = 1;
+    cBENewRaceInterface::bIsBamLocation = 1;
 }
 #endif
 //100%
 INCLUDE_ASM("be/bedbreward", cBENewRaceInterface_setNextLocationID);
 #ifdef SKIP_ASM
-extern int cBENewRaceInterface_mNextLocation;
-
 /**
- * Stores @p nextLocation in cBENewRaceInterface_mNextLocation (@p self is unused).
+ * Stores @p nextLocation in cBENewRaceInterface::mNextLocation (@p self is unused).
  *
  * @param nextLocation  the location to go to next
  */
 void cBENewRaceInterface::setNextLocationID(int nextLocation)
 {
-    cBENewRaceInterface_mNextLocation = nextLocation;
+    cBENewRaceInterface::mNextLocation = nextLocation;
 }
 #endif
 //100%
 INCLUDE_ASM("be/bedbreward", cBENewRaceInterface_getNextLocationID);
 #ifdef SKIP_ASM
-extern int cBENewRaceInterface_mNextLocation;
-
 /**
- * Returns cBENewRaceInterface_mNextLocation (set by cBENewRaceInterface_setNextLocationID).
+ * Returns cBENewRaceInterface::mNextLocation (set by cBENewRaceInterface_setNextLocationID).
  *
  * @return the next location
  */
 int cBENewRaceInterface::getNextLocationID() {
-    return cBENewRaceInterface_mNextLocation;
+    return cBENewRaceInterface::mNextLocation;
 }
 #endif
 //100%
 INCLUDE_ASM("be/bedbreward", cBENewRaceInterface_isDebugBAMLocation);
 #ifdef SKIP_ASM
-extern int cBENewRaceInterface_bIsBamLocation;
-
 /**
- * Returns the flag cBENewRaceInterface_bIsBamLocation: set by cBENewRaceInterface_setLocationID when a location is chosen, cleared by cBENewRaceInterface_setDebugNonBAMLocation.
+ * Returns the flag cBENewRaceInterface::bIsBamLocation: set by cBENewRaceInterface_setLocationID when a location is
+ * chosen, cleared by cBENewRaceInterface_setDebugNonBAMLocation.
  *
  * @return the flag
  */
 int cBENewRaceInterface::isDebugBAMLocation() {
-    return cBENewRaceInterface_bIsBamLocation;
+    return cBENewRaceInterface::bIsBamLocation;
 }
 #endif
 //100%
 INCLUDE_ASM("be/bedbreward", cBENewRaceInterface_setDebugNonBAMLocation);
 #ifdef SKIP_ASM
-extern int cBENewRaceInterface_bIsBamLocation;
-
 /**
- * Clears the flag cBENewRaceInterface_bIsBamLocation (see cBENewRaceInterface_setLocationID and cBENewRaceInterface_isDebugBAMLocation).
+ * Clears the flag cBENewRaceInterface::bIsBamLocation (see cBENewRaceInterface_setLocationID and
+ * cBENewRaceInterface_isDebugBAMLocation).
  */
 void cBENewRaceInterface::setDebugNonBAMLocation() {
-    cBENewRaceInterface_bIsBamLocation = 0;
+    cBENewRaceInterface::bIsBamLocation = 0;
 }
 #endif
 //100%
 INCLUDE_ASM("be/bedbreward", cBENewRaceInterface_setCmdLineTrack);
 #ifdef SKIP_ASM
 extern "C" void cBXString_operatorE1(int* string, const char* src);
-extern int cBENewRaceInterface_commandLineTrack;
 
 /**
- * Re-initialises the static string cBENewRaceInterface_commandLineTrack from @p track.
+ * Re-initialises the static string cBENewRaceInterface::commandLineTrack from @p track.
  *
- * Calls cBXString_operatorE1(&cBENewRaceInterface_commandLineTrack, @p track). The string's previous buffer is not
+ * Calls cBXString_operatorE1(&cBENewRaceInterface::commandLineTrack, @p track). The string's previous buffer is not
  * released. cBENewRaceInterface_getCmdLineTrack returns a copy. No caller is left in the retail build.
  *
  * @param track  the track name (a C string)
  */
 void cBENewRaceInterface::setCmdLineTrack(const char* track)
 {
-    cBXString_operatorE1(&cBENewRaceInterface_commandLineTrack, track);
+    cBXString_operatorE1(&cBENewRaceInterface::commandLineTrack, track);
 }
 #endif
 //100%
@@ -462,20 +445,20 @@ INCLUDE_ASM("be/bedbreward", cBENewRaceInterface_getCmdLineTrack);
 extern "C" void cBXString_cBXString1(void*, int*);
 
 /**
- * Returns a copy of the static string cBENewRaceInterface_commandLineTrack (set by cBENewRaceInterface_setCmdLineTrack): copy-constructs @p self from it.
+ * Returns a copy of the static string cBENewRaceInterface::commandLineTrack (set by
+ * cBENewRaceInterface_setCmdLineTrack): copy-constructs @p self from it.
  *
  * @return @p self, the returned cBXString
  */
 void* cBENewRaceInterface::getCmdLineTrack()
 {
-    cBXString_cBXString1(this, &cBENewRaceInterface_commandLineTrack);
+    cBXString_cBXString1(this, &cBENewRaceInterface::commandLineTrack);
     return ((void*)this);
 }
 #endif
 //100%
 INCLUDE_ASM("be/bedbreward", cBENewRaceInterface_setNewRaceActive);
 #ifdef SKIP_ASM
-
 /**
  * Sets bIsActive (+0x8) of the new-race interface singleton cBENewRaceInterface_instance to @p isActive.
  *
@@ -501,7 +484,6 @@ cBENewRaceInterface::cBENewRaceInterface()
 //100%
 INCLUDE_ASM("be/bedbreward", cBENewPlayerInterface_purgeInterface);
 #ifdef SKIP_ASM
-
 /**
  * Frees the new-player interface singleton cBENewPlayerInterface_instance (a plain delete)
  * and clears it.
@@ -515,7 +497,6 @@ void cBENewPlayerInterface::purgeInterface()
 //100%
 INCLUDE_ASM("be/bedbreward", cBENewPlayerInterface_setNewPlayerActive);
 #ifdef SKIP_ASM
-
 /**
  * Sets bIsActive (+0x8) of the new-player interface singleton cBENewPlayerInterface_instance to @p isActive.
  *
@@ -551,7 +532,6 @@ void cBEMissionInterface::discard()
 //100%
 INCLUDE_ASM("be/bedbreward", cBEMissionInterface_purgeInterface);
 #ifdef SKIP_ASM
-
 /**
  * Frees the mission interface singleton cBEMissionInterface_instance (a plain delete) and clears it.
  */
@@ -591,7 +571,6 @@ void cBEMissionInterface::setNextSessionID(unsigned int sessionID)
 //100%
 INCLUDE_ASM("be/bedbreward", cBEMissionInterface_setMissionActive);
 #ifdef SKIP_ASM
-
 /**
  * Sets bIsActive (+0x8) of the mission interface singleton cBEMissionInterface_instance to @p isActive.
  *
@@ -617,7 +596,6 @@ cBEMissionInterface::cBEMissionInterface()
 //100%
 INCLUDE_ASM("be/bedbreward", cBEOptionInterface_purgeInterface);
 #ifdef SKIP_ASM
-
 /**
  * Frees the option interface singleton cBEOptionInterface_instance (a plain delete) and clears it.
  */
@@ -648,8 +626,6 @@ extern "C" sBEOpt_BE10* cBEOptionInterface_getOptions(sBEOpt_BE10* dst)
 //100%
 INCLUDE_ASM("be/bedbreward", cBEOptionInterface_setOptions);
 #ifdef SKIP_ASM
-extern sBEOpt_BE10 cBEOptionInterface_mOption;
-
 /**
  * Replaces the option block: copies the 0x288 bytes at @p src into cBEOptionInterface_mOption (@p self is unused).
  *
@@ -663,8 +639,6 @@ extern "C" void cBEOptionInterface_setOptions(cBEOptionInterface* self, sBEOpt_B
 //100%
 INCLUDE_ASM("be/bedbreward", cBEOptionInterface_setUseMetricUnits);
 #ifdef SKIP_ASM
-extern sBEOpt_BE10 cBEOptionInterface_mOption;
-
 /**
  * Sets the metric-units option: bit 19 of the first option word (cBEOptionInterface_mOption) = @p useMetricUnits != 0.
  *
@@ -679,8 +653,6 @@ void cBEOptionInterface::setUseMetricUnits(bool useMetricUnits)
 //100%
 INCLUDE_ASM("be/bedbreward", cBEOptionInterface_setUseWidescreen);
 #ifdef SKIP_ASM
-extern sBEOpt_BE10 cBEOptionInterface_mOption;
-
 /**
  * Sets the widescreen option: bits 20-21 of the first option word (cBEOptionInterface_mOption) = @p widescreen & 3.
  *
@@ -694,8 +666,6 @@ void cBEOptionInterface::setUseWidescreen(unsigned char widescreen)
 //100%
 INCLUDE_ASM("be/bedbreward", cBEOptionInterface_setLanguage);
 #ifdef SKIP_ASM
-extern sBEOpt_BE10 cBEOptionInterface_mOption;
-
 /**
  * Sets the language option: bits 22-24 of the first option word (cBEOptionInterface_mOption) = @p language & 7.
  *
@@ -709,8 +679,6 @@ void cBEOptionInterface::setLanguage(unsigned char language)
 //100%
 INCLUDE_ASM("be/bedbreward", cBEOptionInterface_setBrightness);
 #ifdef SKIP_ASM
-extern sBEOpt_BE10 cBEOptionInterface_mOption;
-
 /**
  * Sets the brightness option: bits 25-28 of the first option word (cBEOptionInterface_mOption) = @p brightness & 0xF.
  *
@@ -724,8 +692,6 @@ void cBEOptionInterface::setBrightness(unsigned char brightness)
 //100%
 INCLUDE_ASM("be/bedbreward", cBEOptionInterface_setReplayOption);
 #ifdef SKIP_ASM
-extern sBEOpt_BE10 cBEOptionInterface_mOption;
-
 /**
  * Sets the replay option: bit 29 of the first option word (cBEOptionInterface_mOption) = @p replayOption & 1.
  *
@@ -764,8 +730,6 @@ int cBEOptionInterface::getLanguage()
 //100%
 INCLUDE_ASM("be/bedbreward", cBEOptionInterface_setSoundMode);
 #ifdef SKIP_ASM
-extern sBEOpt_BE10 cBEOptionInterface_mOption;
-
 /**
  * Sets the sound mode: bits 12-13 of the first option word (cBEOptionInterface_mOption) = @p soundMode & 3.
  *
@@ -779,8 +743,6 @@ void cBEOptionInterface::setSoundMode(unsigned char soundMode)
 //100%
 INCLUDE_ASM("be/bedbreward", cBEOptionInterface_setAudioMix);
 #ifdef SKIP_ASM
-extern sBEOpt_BE10 cBEOptionInterface_mOption;
-
 /**
  * Sets the audio mix: bits 14-15 of the first option word (cBEOptionInterface_mOption) = @p audioMix & 3.
  *
@@ -794,8 +756,6 @@ void cBEOptionInterface::setAudioMix(unsigned char audioMix)
 //100%
 INCLUDE_ASM("be/bedbreward", cBEOptionInterface_setRadioBigVolume);
 #ifdef SKIP_ASM
-extern sBEOpt_BE10 cBEOptionInterface_mOption;
-
 /**
  * Sets the music (radio) volume: bits 0-3 of the first option word (cBEOptionInterface_mOption) = @p radioVolume & 0xF.
  *
@@ -809,8 +769,6 @@ void cBEOptionInterface::setRadioBigVolume(unsigned char radioVolume)
 //100%
 INCLUDE_ASM("be/bedbreward", cBEOptionInterface_setCharacterVolume);
 #ifdef SKIP_ASM
-extern sBEOpt_BE10 cBEOptionInterface_mOption;
-
 /**
  * Sets the character (speech) volume: bits 4-7 of the first option word (cBEOptionInterface_mOption) =
  * @p charVolume & 0xF.
@@ -825,8 +783,6 @@ void cBEOptionInterface::setCharacterVolume(unsigned char charVolume)
 //100%
 INCLUDE_ASM("be/bedbreward", cBEOptionInterface_setSFXVolume);
 #ifdef SKIP_ASM
-extern sBEOpt_BE10 cBEOptionInterface_mOption;
-
 /**
  * Sets the sound-effects volume: bits 8-11 of the first option word (cBEOptionInterface_mOption) = @p sfxVolume & 0xF.
  *
@@ -840,8 +796,6 @@ void cBEOptionInterface::setSFXVolume(unsigned char sfxVolume)
 //100%
 INCLUDE_ASM("be/bedbreward", cBEOptionInterface_setUseArcadeSFX);
 #ifdef SKIP_ASM
-extern sBEOpt_BE10 cBEOptionInterface_mOption;
-
 /**
  * Sets the arcade sound-effects option: bit 16 of the first option word (cBEOptionInterface_mOption) =
  * @p useArcadeSfx != 0.
@@ -857,8 +811,6 @@ void cBEOptionInterface::setUseArcadeSFX(bool useArcadeSfx)
 //100%
 INCLUDE_ASM("be/bedbreward", cBEOptionInterface_setUseDJSpeechSFX);
 #ifdef SKIP_ASM
-extern sBEOpt_BE10 cBEOptionInterface_mOption;
-
 /**
  * Sets the DJ speech option: bit 17 of the first option word (cBEOptionInterface_mOption) = @p useDJSpeech != 0.
  *
@@ -873,8 +825,6 @@ void cBEOptionInterface::setUseDJSpeechSFX(bool useDJSpeech)
 //100%
 INCLUDE_ASM("be/bedbreward", cBEOptionInterface_setUseVOIP);
 #ifdef SKIP_ASM
-extern sBEOpt_BE10 cBEOptionInterface_mOption;
-
 /**
  * Sets the voice-chat option: bit 18 of the first option word (cBEOptionInterface_mOption) = @p useVoip != 0.
  *
@@ -997,7 +947,6 @@ int cBEOptionInterface::getUseVOIP()
 //100%
 INCLUDE_ASM("be/bedbreward", cBEOptionInterface_setQuickKeyMessage);
 #ifdef SKIP_ASM
-extern "C" char* strcpy(char*, const char*);
 extern char D_00535617[];
 
 /**
@@ -1016,8 +965,6 @@ void cBEOptionInterface::setQuickKeyMessage(int idx, const char* name)
 //100%
 INCLUDE_ASM("be/bedbreward", cBEOptionInterface_setHUDDetail);
 #ifdef SKIP_ASM
-extern sBEOpt_BE10 cBEOptionInterface_mOption;
-
 /**
  * Sets bits 30-31 of the first option word (cBEOptionInterface_mOption) to @p value (shifted left by 30, not masked).
  *
@@ -1065,7 +1012,6 @@ void cBEOptionInterface::setHzDelta(signed char horzDelta)
 //100%
 INCLUDE_ASM("be/bedbreward", cBEOptionInterface_setOptionActive);
 #ifdef SKIP_ASM
-
 /**
  * Sets bIsActive (+0x8) of the option interface singleton cBEOptionInterface_instance to @p isActive.
  *
@@ -1111,7 +1057,6 @@ extern "C" void cBERules_reset()
 //100%
 INCLUDE_ASM("be/bedbreward", cBENetworkInterface_purgeInterface);
 #ifdef SKIP_ASM
-
 /**
  * Frees the network interface singleton cBENetworkInterface_instance (a plain delete) and clears it.
  */
@@ -1124,7 +1069,6 @@ void cBENetworkInterface::purgeInterface()
 //100%
 INCLUDE_ASM("be/bedbreward", cBENetworkInterface_setIsNetworkGame);
 #ifdef SKIP_ASM
-
 /**
  * Sets cBENetworkInterface_networkOpt.bIsNetworkGame (whether the race is an online one). @p self is unused.
  *
@@ -1138,7 +1082,6 @@ void cBENetworkInterface::setIsNetworkGame(bool isNetworkGame)
 //100%
 INCLUDE_ASM("be/bedbreward", cBENetworkInterface_getIsNetworkGame);
 #ifdef SKIP_ASM
-
 /**
  * Returns cBENetworkInterface_networkOpt.bIsNetworkGame (nonzero in an online game).
  *
@@ -1151,7 +1094,6 @@ int cBENetworkInterface::getIsNetworkGame() {
 //100%
 INCLUDE_ASM("be/bedbreward", cBENetworkInterface_setIsRankedGame);
 #ifdef SKIP_ASM
-
 /**
  * Sets cBENetworkInterface_networkOpt.bIsRankedGame. @p self is unused.
  *
@@ -1165,7 +1107,6 @@ void cBENetworkInterface::setIsRankedGame(bool isRanked)
 //100%
 INCLUDE_ASM("be/bedbreward", cBENetworkInterface_getIsRankedGame);
 #ifdef SKIP_ASM
-
 /**
  * Returns whether the online game is ranked (cBENetworkInterface_networkOpt.bIsRankedGame).
  *
@@ -1178,7 +1119,6 @@ int cBENetworkInterface::getIsRankedGame() {
 //100%
 INCLUDE_ASM("be/bedbreward", cBENetworkInterface_setIsHost);
 #ifdef SKIP_ASM
-
 /**
  * Sets cBENetworkInterface_networkOpt.bIsHost: whether this console hosts the online game. @p self is
  * unused.
@@ -1193,7 +1133,6 @@ void cBENetworkInterface::setIsHost(bool isHost)
 //100%
 INCLUDE_ASM("be/bedbreward", cBENetworkInterface_getIsHost);
 #ifdef SKIP_ASM
-
 /**
  * Returns cBENetworkInterface_networkOpt.bIsHost: nonzero when this console hosts the online game.
  *
@@ -1206,7 +1145,6 @@ int cBENetworkInterface::getIsHost() {
 //100%
 INCLUDE_ASM("be/bedbreward", cBENetworkInterface_setPort);
 #ifdef SKIP_ASM
-
 /**
  * Sets cBENetworkInterface_networkOpt.iPort, the network port. @p self is unused.
  *
@@ -1220,7 +1158,6 @@ void cBENetworkInterface::setPort(int port)
 //100%
 INCLUDE_ASM("be/bedbreward", cBENetworkInterface_getPort);
 #ifdef SKIP_ASM
-
 /**
  * Returns cBENetworkInterface_networkOpt.iPort, the network port.
  *
@@ -1233,7 +1170,6 @@ int cBENetworkInterface::getPort() {
 //100%
 INCLUDE_ASM("be/bedbreward", cBENetworkInterface_setLatency);
 #ifdef SKIP_ASM
-
 /**
  * Sets cBENetworkInterface_networkOpt.fLatency, the measured network latency.
  *
@@ -1246,7 +1182,6 @@ void cBENetworkInterface::setLatency(float latency) {
 //100%
 INCLUDE_ASM("be/bedbreward", cBENetworkInterface_getLatency);
 #ifdef SKIP_ASM
-
 /**
  * Returns cBENetworkInterface_networkOpt.fLatency, the network latency.
  *
@@ -1259,7 +1194,6 @@ float cBENetworkInterface::getLatency() {
 //100%
 INCLUDE_ASM("be/bedbreward", cBENetworkInterface_setClientID);
 #ifdef SKIP_ASM
-
 /**
  * Sets cBENetworkInterface_networkOpt.iClientID. @p self is unused.
  *
@@ -1273,7 +1207,6 @@ void cBENetworkInterface::setClientID(int clientID)
 //100%
 INCLUDE_ASM("be/bedbreward", cBENetworkInterface_getClientID);
 #ifdef SKIP_ASM
-
 /**
  * Returns this console's network client id (cBENetworkInterface_networkOpt.iClientID).
  *
@@ -1286,8 +1219,6 @@ int cBENetworkInterface::getClientID() {
 //100%
 INCLUDE_ASM("be/bedbreward", cBENetworkInterface_setHostName);
 #ifdef SKIP_ASM
-extern "C" char* strcpy(char*, const char*);
-
 /**
  * Copies @p name into cBENetworkInterface_networkOpt.strHostName (cBENetworkInterface_networkOpt.strHostName, 120 bytes; strcpy, no length check).
  *
@@ -1302,7 +1233,6 @@ void cBENetworkInterface::setHostName(const char* name)
 //100%
 INCLUDE_ASM("be/bedbreward", cBENetworkInterface_getHostName);
 #ifdef SKIP_ASM
-
 /**
  * Returns the online game's host name (cBENetworkInterface_networkOpt.strHostName).
  *
@@ -1315,8 +1245,6 @@ void* cBENetworkInterface::getHostName() {
 //100%
 INCLUDE_ASM("be/bedbreward", cBENetworkInterface_setGameName);
 #ifdef SKIP_ASM
-extern "C" char* strcpy(char*, const char*);
-
 /**
  * Copies @p name into cBENetworkInterface_networkOpt.strGameName (cBENetworkInterface_networkOpt.strGameName, 120 bytes; strcpy, no length check).
  *
@@ -1331,7 +1259,6 @@ void cBENetworkInterface::setGameName(const char* name)
 //100%
 INCLUDE_ASM("be/bedbreward", cBENetworkInterface_getGameName);
 #ifdef SKIP_ASM
-
 /**
  * Returns the online game's name (cBENetworkInterface_networkOpt.strGameName).
  *
@@ -1344,8 +1271,6 @@ void* cBENetworkInterface::getGameName() {
 //100%
 INCLUDE_ASM("be/bedbreward", cBENetworkInterface_setPassword);
 #ifdef SKIP_ASM
-extern "C" char* strcpy(char*, const char*);
-
 /**
  * Copies @p name into cBENetworkInterface_networkOpt.strPassword (cBENetworkInterface_networkOpt.strPassword, 30 bytes; strcpy, no length check).
  *
@@ -1360,7 +1285,6 @@ void cBENetworkInterface::setPassword(const char* name)
 //100%
 INCLUDE_ASM("be/bedbreward", cBENetworkInterface_getPassword);
 #ifdef SKIP_ASM
-
 /**
  * Returns the online game's password (cBENetworkInterface_networkOpt.strPassword).
  *
@@ -1373,7 +1297,6 @@ void* cBENetworkInterface::getPassword() {
 //100%
 INCLUDE_ASM("be/bedbreward", cBENetworkInterface_setNetworkActive);
 #ifdef SKIP_ASM
-
 /**
  * Sets bIsActive of the network interface singleton cBENetworkInterface_instance to @p isActive.
  *
@@ -1386,7 +1309,6 @@ void cBENetworkInterface::setNetworkActive(bool isActive) {
 //100%
 INCLUDE_ASM("be/bedbreward", cBENetworkInterface_setMyCharacterID);
 #ifdef SKIP_ASM
-
 /**
  * Sets cBENetworkInterface_networkOpt.MyCharacterID: this player's character in the online race.
  * @p self is unused.
@@ -1401,7 +1323,6 @@ void cBENetworkInterface::setMyCharacterID(int characterID)
 //100%
 INCLUDE_ASM("be/bedbreward", cBENetworkInterface_getMyCharacterID);
 #ifdef SKIP_ASM
-
 /**
  * Returns this player's character id (cBENetworkInterface_networkOpt.MyCharacterID).
  *
@@ -1414,7 +1335,6 @@ int cBENetworkInterface::getMyCharacterID() {
 //100%
 INCLUDE_ASM("be/bedbreward", cBENetworkInterface_setOpponentCharacterID);
 #ifdef SKIP_ASM
-
 /**
  * Sets cBENetworkInterface_networkOpt.OpponentCharacterID: the remote player's character. @p self is
  * unused.
@@ -1429,7 +1349,6 @@ void cBENetworkInterface::setOpponentCharacterID(int characterID)
 //100%
 INCLUDE_ASM("be/bedbreward", cBENetworkInterface_getOpponentCharacterID);
 #ifdef SKIP_ASM
-
 /**
  * Returns the online opponent's character id (cBENetworkInterface_networkOpt.OpponentCharacterID).
  *
@@ -1442,7 +1361,6 @@ int cBENetworkInterface::getOpponentCharacterID() {
 //100%
 INCLUDE_ASM("be/bedbreward", cBENetworkInterface_setMyStats);
 #ifdef SKIP_ASM
-
 /**
  * Copies the 0xAC-byte rider stats at @p src into cBENetworkInterface_networkOpt.MyStats. @p self is
  * unused.
@@ -1457,7 +1375,6 @@ void cBENetworkInterface::setMyStats(const tRiderStats& src)
 //100%
 INCLUDE_ASM("be/bedbreward", cBENetworkInterface_getMyStats);
 #ifdef SKIP_ASM
-
 /**
  * Returns the address of cBENetworkInterface_networkOpt.MyStats, this player's rider stats.
  *
@@ -1470,7 +1387,6 @@ tRiderStats* cBENetworkInterface::getMyStats() {
 //100%
 INCLUDE_ASM("be/bedbreward", cBENetworkInterface_setOpponentStats);
 #ifdef SKIP_ASM
-
 /**
  * Copies the 0xAC-byte rider stats at @p src into cBENetworkInterface_networkOpt.OpponentStats. @p self
  * is unused.
@@ -1485,7 +1401,6 @@ void cBENetworkInterface::setOpponentStats(const tRiderStats& src)
 //100%
 INCLUDE_ASM("be/bedbreward", cBENetworkInterface_getOpponentStats);
 #ifdef SKIP_ASM
-
 /**
  * Returns the address of cBENetworkInterface_networkOpt.OpponentStats, the remote player's rider stats.
  *
@@ -1498,7 +1413,6 @@ tRiderStats* cBENetworkInterface::getOpponentStats() {
 //100%
 INCLUDE_ASM("be/bedbreward", cBENetworkInterface_getOpponentName);
 #ifdef SKIP_ASM
-
 /**
  * Returns the address of the 16-byte name buffer cBENetworkInterface_networkOpt.strOpponentName, the opponent's name
  * (filled by cBENetworkInterface_setOpponentName; prefixes received chat lines).
@@ -1512,7 +1426,6 @@ void* cBENetworkInterface::getOpponentName() {
 //100%
 INCLUDE_ASM("be/bedbreward", cBENetworkInterface_getMyName);
 #ifdef SKIP_ASM
-
 /**
  * Returns the address of the 16-byte name buffer cBENetworkInterface_networkOpt.strMyName, this player's online name
  * (filled by cBENetworkInterface_setMyName; prefixes our own chat lines).
@@ -1540,7 +1453,6 @@ void cBENetworkInterface::setOpponentAttributes(const unsigned char* attributes)
 //100%
 INCLUDE_ASM("be/bedbreward", cBENetworkInterface_getOpponentAttributes);
 #ifdef SKIP_ASM
-
 /**
  * Returns cBENetworkInterface_networkOpt.oppCharacterAttributes, the remote rider's 7 attribute bytes.
  *
@@ -1565,7 +1477,6 @@ int cBENetworkInterface::getRankedGameCharacterLevel() {
 //100%
 INCLUDE_ASM("be/bedbreward", cBENetworkInterface_getOverallOpponentLevel);
 #ifdef SKIP_ASM
-
 /**
  * Returns the opponent's overall level: the sum of the 7 bytes of oppCharacterAttributes divided by 35.
  *
@@ -1596,7 +1507,6 @@ cBENetworkInterface::cBENetworkInterface()
 //100%
 INCLUDE_ASM("be/bedbreward", cBEStatInterface_purgeInterface);
 #ifdef SKIP_ASM
-
 /**
  * Frees the stat interface singleton cBEStatInterface_instance (a plain delete) and clears it.
  */
@@ -1609,7 +1519,6 @@ void cBEStatInterface::purgeInterface()
 //100%
 INCLUDE_ASM("be/bedbreward", cBEStatInterface_setStatActive);
 #ifdef SKIP_ASM
-
 /**
  * Sets bIsActive (+0x8) of the stat interface singleton cBEStatInterface_instance to @p isActive.
  *
@@ -1677,7 +1586,6 @@ void cBESaveInterface::discard()
 //100%
 INCLUDE_ASM("be/bedbreward", cBEBAGTInterface_purgeInterface);
 #ifdef SKIP_ASM
-
 /**
  * Frees the BAGT (board and grab tricks) interface singleton cBEBAGTInterface_instance (a plain
  * delete) and clears it.
@@ -1691,7 +1599,6 @@ void cBEBAGTInterface::purgeInterface()
 //100%
 INCLUDE_ASM("be/bedbreward", cBEBAGTInterface_setBAGTActive);
 #ifdef SKIP_ASM
-
 /**
  * Sets bIsActive (+0x8) of the BAGT interface singleton cBEBAGTInterface_instance to @p isActive.
  *
@@ -1716,7 +1623,6 @@ cBEBAGTInterface::cBEBAGTInterface()
 //100%
 INCLUDE_ASM("be/bedbreward", cBEScoreInterface_purgeInterface);
 #ifdef SKIP_ASM
-
 /**
  * Frees the score interface singleton cBEScoreInterface_instance (a plain delete) and clears it.
  */
@@ -1784,7 +1690,6 @@ int cBEScoreInterface::GetRiderNewTrackHighScoreIndex(int profileIndex) const {
 //100%
 INCLUDE_ASM("be/bedbreward", cBEScoreInterface_setScoreActive);
 #ifdef SKIP_ASM
-
 /**
  * Sets bIsActive (+0x8) of the score interface singleton cBEScoreInterface_instance to @p isActive.
  *
@@ -1820,7 +1725,6 @@ void cBEEconInterface::discard()
 //100%
 INCLUDE_ASM("be/bedbreward", cBEAggressionInterface_purgeInterface);
 #ifdef SKIP_ASM
-
 /**
  * Frees the aggression interface singleton cBEAggressionInterface_instance (a plain delete) and
  * clears it.
@@ -1834,7 +1738,6 @@ void cBEAggressionInterface::purgeInterface()
 //100%
 INCLUDE_ASM("be/bedbreward", cBEAggressionInterface_setAggressionActive);
 #ifdef SKIP_ASM
-
 /**
  * Sets bIsActive (+0x8) of the aggression interface singleton cBEAggressionInterface_instance to @p isActive.
  *
@@ -1858,19 +1761,16 @@ cBEAggressionInterface::cBEAggressionInterface()
 //100%
 INCLUDE_ASM("be/bedbreward", cBEPreRaceState_purgeState);
 #ifdef SKIP_ASM
-extern int* cBEPreRaceState_instance;
-void operator_delete(int* ptr);
-
 /**
  * Frees the cBEPreRaceState singleton and clears its pointer.
  *
- * The object goes to operator delete without a destructor call; cBEPreRaceState_instance is set to 0 so the next
+ * The object goes to operator delete without a destructor call; cBEPreRaceState::instance is set to 0 so the next
  * cBEPreRaceState_getState() creates a new one.
  */
 void cBEPreRaceState::purgeState()
 {
-    operator_delete(cBEPreRaceState_instance);
-    cBEPreRaceState_instance = 0;
+    operator_delete((int*)cBEPreRaceState::instance);
+    cBEPreRaceState::instance = 0;
 }
 #endif
 
@@ -1888,19 +1788,16 @@ cBEPreRaceState::cBEPreRaceState()
 //100%
 INCLUDE_ASM("be/bedbreward", cBERaceState_purgeState);
 #ifdef SKIP_ASM
-extern int* cBERaceState_instance;
-void operator_delete(int* ptr);
-
 /**
  * Frees the cBERaceState singleton and clears its pointer.
  *
- * The object goes to operator delete without a destructor call; cBERaceState_instance is set to 0 so the next
+ * The object goes to operator delete without a destructor call; cBERaceState::instance is set to 0 so the next
  * cBERaceState_getState() creates a new one.
  */
 void cBERaceState::purgeState()
 {
-    operator_delete(cBERaceState_instance);
-    cBERaceState_instance = 0;
+    operator_delete((int*)cBERaceState::instance);
+    cBERaceState::instance = 0;
 }
 #endif
 
@@ -1918,19 +1815,16 @@ cBERaceState::cBERaceState()
 //100%
 INCLUDE_ASM("be/bedbreward", cBEPostRaceState_purgeState);
 #ifdef SKIP_ASM
-extern int* cBEPostRaceState_instance;
-void operator_delete(int* ptr);
-
 /**
  * Frees the cBEPostRaceState singleton and clears its pointer.
  *
- * The object goes to operator delete without a destructor call; cBEPostRaceState_instance is set to 0 so the next
+ * The object goes to operator delete without a destructor call; cBEPostRaceState::instance is set to 0 so the next
  * cBEPostRaceState_getState() creates a new one.
  */
 void cBEPostRaceState::purgeState()
 {
-    operator_delete(cBEPostRaceState_instance);
-    cBEPostRaceState_instance = 0;
+    operator_delete((int*)cBEPostRaceState::instance);
+    cBEPostRaceState::instance = 0;
 }
 #endif
 
@@ -1959,8 +1853,6 @@ void be_runStaticConstructors(void* self)
     __sti__all_in_one_be_cpp(1, 0xffff);
 }
 #endif
-
-extern "C" void __sti__all_in_one_be_cpp(int, int);
 
 //99.38%
 INCLUDE_ASM("be/bedbreward", be_runStaticDestructors__FPv);
@@ -1991,7 +1883,6 @@ cCameraAlgoList::cCameraAlgoList()
 //100%
 INCLUDE_ASM("be/bedbreward", _$_15cCameraAlgoList);
 #ifdef SKIP_ASM
-
 /**
  * Destroys a camera algorithm list: frees its nodes, then the object itself when asked to.
  *

@@ -21,6 +21,9 @@
 #include "bx/math3d.h"   // t4Vector
 
 struct cReplayFramePtr;
+struct sFocusBoxes;
+struct t4Vector;
+
 
 // A focus box (On Tour class cFocusBox, 0x10: t4Vector Position): a point around which the world streams instances in.
 // cRider owns one (cRider::mFocusBox, set by cRider_addFocusBox). [Staged by views group A.]
@@ -143,5 +146,9 @@ CHECK_OFFSET(FocusCallback, query, 0x0);
 CHECK_OFFSET(FocusCallback, boxes, 0x4);
 CHECK_OFFSET(FocusCallback, numboxes, 0x8);
 CHECK_SIZE(FocusCallback, 0xC);
+
+extern t4Vector kRiderBoxOffset;
+
+extern "C" void cFocusMan_update(sFocusBoxes* self);
 
 #endif /* AI_FOCUSBOX_H */

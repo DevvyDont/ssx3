@@ -82,4 +82,6 @@ CHECK_OFFSET(cUIIcon, mTileUV, 0x080);
 CHECK_SIZE(cUIIcon, 0x88);
 RETAIL_VTABLE_ALIAS("_vt$7cUIIcon", "cUIIcon_vtbl")
 
+extern void* cUIIcon_vtbl[];
+
 #endif /* UI_UIICON_H */

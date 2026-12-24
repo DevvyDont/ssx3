@@ -97,4 +97,6 @@ CHECK_OFFSET(tBECharacterDB, cNationality, 0x74);
 CHECK_OFFSET(tBECharacterDB, iVoiceID, 0x84);
 CHECK_SIZE(tBECharacterDB, 0x88);
 
+extern void* cBECharacterInterface_vtbl[16];
+
 #endif /* BE_BEINTCHARACTER_H */

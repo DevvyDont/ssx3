@@ -4,7 +4,6 @@
 #include "placementnew.h"
 
 extern "C" void __12cBezierCache(void* self);
-extern void* cPS2BezierMan_vtbl[16];
 
 //100%
 INCLUDE_ASM("render/ps2bezierman", cPS2BezierMan_cPS2BezierMan__FPv);

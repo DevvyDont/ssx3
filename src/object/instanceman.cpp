@@ -167,7 +167,6 @@ void cAnimFrame::readFromReplayFrame(cBxReplayFrame* sink)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("object/instanceman", cMeshAnimFrame_cMeshAnimFrame);
 #ifdef SKIP_ASM
-
 extern t4Matrix t4mat_Identity;
 
 /**
@@ -266,10 +265,6 @@ void cAnimFrame::update(float time)
 //100%
 INCLUDE_ASM("object/instanceman", cAnimFrame_getDeriv);
 #ifdef SKIP_ASM
-extern "C" sImRange* cAnimChannel_nextSegment(sImRangeTable* t, int* cur, float x);
-
-
-
 static inline bool inRange_351660(tSegmentRecord* e, float x)
 {
     return e->m_fStart <= x && x < e->m_fEnd;
@@ -370,7 +365,6 @@ void cMeshAnimFrame::update(float time)
 //100%
 INCLUDE_ASM("object/instanceman", cMeshAnimFrame_transform);
 #ifdef SKIP_ASM
-
 /**
  * Transforms a mesh animation frame's matrix by another matrix.
  *
@@ -925,7 +919,6 @@ extern "C" cMeshAnimNode* cMeshAnimNode_cMeshAnimNode1(cMeshAnimNode* self, int 
 //100%
 INCLUDE_ASM("object/instanceman", cMeshAnimNode_cMeshAnimNode);
 #ifdef SKIP_ASM
-
 inline void* operator new[](unsigned int, void* p) { return p; }
 
 
@@ -1084,8 +1077,6 @@ void cMeshAnimNode::init()
 //100%
 INCLUDE_ASM("object/instanceman", cMeshAnimNode_update);
 #ifdef SKIP_ASM
-extern "C" void fSinCos(float* s, float* c, float angle);
-
 // t4Vector built from a quaternion's (w, x, y, z), as the rotation step is. Not bx/ps2main.cpp's t4VectorWXYZ
 // (x, y, z, w): one name for both would be one inline constructor in the host program (tools/port/odr_check.py).
 struct t4VectorFromWXYZ : public t4Vector {
@@ -1169,7 +1160,6 @@ void cMeshAnimNode::update()
 //100%
 INCLUDE_ASM("object/instanceman", cMeshAnimNode_expire);
 #ifdef SKIP_ASM
-
 int cInstanceNode_runExpireScript(void* self) __asm__("cInstanceNode_runExpireScript__FPv");
 
 /**
@@ -1199,8 +1189,6 @@ void cMeshAnimNode::expire(bool check)
 //100%
 INCLUDE_ASM("object/instanceman", cMeshAnimNode_loseFocus);
 #ifdef SKIP_ASM
-
-
 /**
  * Handles a mesh animation node losing focus: deletes it or swaps it for a dead node, by its end mode (+0x6B0).
  *
@@ -1224,7 +1212,6 @@ void cMeshAnimNode::loseFocus()
 //100%
 INCLUDE_ASM("object/instanceman", cMeshAnimNode_render);
 #ifdef SKIP_ASM
-
 // t4Matrix with an empty constructor: the per-mesh matrix array runs it per element, as retail does.
 struct t4MatrixCtor : public t4Matrix {
     t4MatrixCtor() {}
@@ -1257,7 +1244,6 @@ static inline bool cacheValid_352810(cWorldCache* c, int type, tResourceID rid)
     return false;
 }
 
-extern t4Matrix t4mat_Identity;
 
 static inline void setOffset_352810(t4Matrix& m, const t4Vector& v)
 {
@@ -1304,8 +1290,6 @@ void cMeshAnimNode::render()
 //100%
 INCLUDE_ASM("object/instanceman", cMeshAnimNode_writeToReplayFrame);
 #ifdef SKIP_ASM
-
-
 /**
  * Writes the mesh animation node to a replay frame: the cInstanceNode data, then 12 bytes from +0x1C.
  *

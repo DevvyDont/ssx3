@@ -12,13 +12,15 @@
 #include "main/game.h"
 #include "main/ssxapp.h"
 #include "units.h"
+#include "bx/mathconst.h"
+#include "bx/memnew.h"
+#include "libc.h"
+#include "render/graphicsman.h"
+#include "visualfx/visualeffectsman.h"
 
 //100%
 INCLUDE_ASM("visualfx/boardsparkfx", cBoardSparkFX_cBoardSparkFX);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern "C" void memset(void* dst, int c, int n);
 extern "C" void cBoardSparkFX_reset(cBoardSparkFX* self);
 
 struct sBsVec4 {
@@ -149,7 +151,6 @@ cBoardSparkFX::cBoardSparkFX()
 INCLUDE_ASM("visualfx/boardsparkfx", _$_13cBoardSparkFX);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-#include "render/graphicsman.h"
 
 /**
  * Destroys a board spark effect's parts: the emitter (+0x20), the particle settings (+0x24) and the glow
@@ -166,9 +167,6 @@ cBoardSparkFX::~cBoardSparkFX()
 //100%
 INCLUDE_ASM("visualfx/boardsparkfx", cBoardSparkFX_reset);
 #ifdef SKIP_ASM
-extern t4Vector t4vect_Origin;
-extern sDrawState sDrawState_s_defaultDrawState;
-
 // Render-state field setters (mask, shift, value) on words 1 and 2 of a draw state's m_bitGroups, as the unit's other
 // effects write them.
 #define RS_SETA_AA78(rs, mask, shift, v) \
@@ -192,7 +190,7 @@ void cBoardSparkFX::reset()
     mRenderSparks = 0;
     mRenderSparkFlash = 0;
     mRenderChunks = 0;
-    mSparkDrawState = sDrawState_s_defaultDrawState;
+    mSparkDrawState = sDrawState::s_defaultDrawState;
     RS_SETB_AA78(mSparkDrawState, 0x3E0, 5, 7);
     RS_SETA_AA78(mSparkDrawState, 0x400000, 22, 1);
     RS_SETA_AA78(mSparkDrawState, 0x1800000, 23, 0);
@@ -202,7 +200,7 @@ void cBoardSparkFX::reset()
     RS_SETA_AA78(mSparkDrawState, 0x7C, 2, 7);
     int texA = GrMan->_EffectTexMap[22];
     mSparkDrawState.m_textureState.m_texid[0] = texA;
-    mSparkFlashDrawState = sDrawState_s_defaultDrawState;
+    mSparkFlashDrawState = sDrawState::s_defaultDrawState;
     RS_SETB_AA78(mSparkFlashDrawState, 0x3E0, 5, 7);
     RS_SETA_AA78(mSparkFlashDrawState, 0x400000, 22, 1);
     RS_SETA_AA78(mSparkFlashDrawState, 0x1800000, 23, 0);
@@ -252,8 +250,6 @@ struct sSparkFx_ABC8 {
     int f78;                    // 0x78
 };
 
-extern int cPowerUpFXToggles_m_SuperUberStateTest;
-extern int cPowerUpFXToggles_m_UberStateTest;
 extern int D_004A3AFC;
 // cRenderStateMan_m_state: the lens/surface table, 8 rows of 0xF0 bytes (config size 0x780); sEnt_ABC8 views a row from its +0x28 field
 extern char cRenderStateMan_m_state[];
@@ -505,7 +501,8 @@ extern "C" void cBoardSparkFX_update(sSparkFx_ABC8* self)
         cRider* riderObj = RIDER_ABC8(self);
         const sV4_ABC8& side = BoneRow_ABC8(riderObj, 2);
         const sV4_ABC8& front = BoneRow_ABC8(riderObj, 0);
-        bool uberState = cPowerUpFXToggles_m_SuperUberStateTest != 0 || cPowerUpFXToggles_m_UberStateTest != 0 || 0.0f < riderObj->mUberTimer;
+        bool uberState = cPowerUpFXToggles::m_SuperUberStateTest != 0 || cPowerUpFXToggles::m_UberStateTest != 0
+                || 0.0f < riderObj->mUberTimer;
         if (uberState) {
             sV4_ABC8 a, b, c, d;
             a.x = 255.0f; a.y = 0.0f; a.z = 255.0f; a.w = 153.0f;
@@ -557,8 +554,6 @@ extern "C" void cBoardSparkFX_update(sSparkFx_ABC8* self)
 //100%
 INCLUDE_ASM("visualfx/boardsparkfx", cBoardSparkFX_render);
 #ifdef SKIP_ASM
-
-
 struct sVec4_B478 {
     float x, y, z, w;
     sVec4_B478(float ax, float ay, float az, float aw) : x(ax), y(ay), z(az), w(aw) {}

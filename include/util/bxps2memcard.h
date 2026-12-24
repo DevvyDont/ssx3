@@ -356,6 +356,17 @@ struct cPS2MemCard : cMemCard {
     void startDeletePath(const char* name) __asm__("cPS2MemCard_startDeletePath");
     void issueDeletePath() __asm__("cPS2MemCard_issueDeletePath");
     static int GetResult() __asm__("cPS2MemCard_GetResult");
+
+    static char iconAmbient[] __asm__("cPS2MemCard_iconAmbient");
+    static char iconBgColor[] __asm__("cPS2MemCard_iconBgColor");
+    static char iconLightColor[] __asm__("cPS2MemCard_iconLightColor");
+    static char iconLightDir[] __asm__("cPS2MemCard_iconLightDir");
+    static char* iconFileNames[] __asm__("cPS2MemCard_iconFileNames");
+    static int mcInfoFormat __asm__("cPS2MemCard_mcInfoFormat");
+    static int mcInfoFree __asm__("cPS2MemCard_mcInfoFree");
+    static int mcInfoType __asm__("cPS2MemCard_mcInfoType");
+    static int mcResult __asm__("cPS2MemCard_mcResult");
+    static int saveFileSizeTable[] __asm__("cPS2MemCard_saveFileSizeTable");
 };
 RETAIL_VTABLE_ALIAS("_vt$11cPS2MemCard", "cPS2MemCard_vtbl")
 
@@ -397,5 +408,23 @@ CHECK_OFFSET(cPS2MemCard, mSeekOffset, 0x14E4);
 CHECK_OFFSET(cPS2MemCard, mSeekOrigin, 0x14E8);
 CHECK_OFFSET(cPS2MemCard, pad_14EC, 0x14EC);
 CHECK_SIZE(cPS2MemCard, 0x1500);
+
+extern unsigned char sjisToAscii_punctuationTable[];
+extern unsigned char sjisToAscii_rangeTable[6];
+extern unsigned short asciiToSjis_punctuationTable[];
+
+extern "C" bool istr_free(void* block);
+extern "C" char* strcpy2(char* dst, unsigned short* src);
+extern "C" int istr_strlen16(unsigned short* str);
+extern "C" int strlen1(unsigned short* str);
+extern "C" short convertAsciiCharToShiftJis(unsigned char asciiChar);
+extern "C" unsigned char convertShiftJisCharToAscii(unsigned int code);
+extern "C" unsigned short* strcat1(unsigned short* dst, unsigned short* src);
+extern "C" unsigned short* strcpy3(unsigned short* dst, char* src);
+extern "C" void gameLink_getTick();
+extern "C" void gameLink_yield(int ms);
+extern "C" void lowercaseString(char* str);
+extern "C" void* istr_alloc(const char* name, int size, int zeroFlag);
+extern "C" void* istr_realloc(void* block, const char* name, int size, int zeroFlag);
 
 #endif /* UTIL_BXPS2MEMCARD_H */

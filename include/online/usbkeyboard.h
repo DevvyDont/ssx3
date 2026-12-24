@@ -19,6 +19,7 @@
 // Names are ours (no EA member names survive); the slot count 8 is the preview's kMaxKeyboard (asserted range).
 
 #include "layout.h"
+#include "bx/memory.h"
 
 // A slot's flag word as cUsbKeyboard_update writes it: one-bit fields (names ours, after their use).
 struct tUsbKeyboardFlags {
@@ -52,7 +53,6 @@ CHECK_OFFSET(tUsbKeyboardSlot, mBits, 0x88);
 CHECK_SIZE(tUsbKeyboardFlags, 0x4);
 CHECK_SIZE(tUsbKeyboardSlot, 0x8C);
 
-void operator_delete(int* p);    // bx/memman (operator_delete__FPi)
 
 struct cUsbKeyboard {
     tUsbKeyboardSlot mSlots[8];     // 0x000 [R] ctor MEM_fill 0x460 bytes; [U] indexed by keyboard number (0..7)
@@ -70,10 +70,16 @@ struct cUsbKeyboard {
     static void operator delete(void* p) { operator_delete((int*)p); }
     static void createInstance() __asm__("cUsbKeyboard_createInstance");
     static void destroyInstance() __asm__("cUsbKeyboard_destroyInstance");
+
+    static char readerBuffers[] __asm__("cUsbKeyboard_readerBuffers");
 };
 
 CHECK_OFFSET(cUsbKeyboard, mSlots, 0x000);
 CHECK_OFFSET(cUsbKeyboard, mEnabled, 0x460);
 CHECK_SIZE(cUsbKeyboard, 0x464);
+
+extern cUsbKeyboard* Keyboard;
+
+extern "C" void usbkeyboard_setupKeyboard(int keyboard, int on);
 
 #endif /* ONLINE_USBKEYBOARD_H */

@@ -16,8 +16,8 @@
 //   [U] how the retail methods use the field.
 
 #include "layout.h"
+#include "bx/memory.h"
 
-void operator_delete(int* p);
 
 struct FileParser {
     int mFileSize;       // 0x000 [O]; [R] ctor = BXFILE_size(Filename); [U] IsEOF (FileParser_IsEOF) stops at mPtr - mBasePtr >= mFileSize

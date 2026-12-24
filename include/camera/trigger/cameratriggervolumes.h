@@ -35,7 +35,12 @@
 #include "vtable.h"
 #include "ui/uithing.h"     // t3Vector
 
+struct cCTActionBoundedCam;
+struct cCTActionSpline;
+struct cCTActionSwitchCam;
+struct sBoundObjPoint;
 struct t4Vector;
+
 struct tBoundBox;           // world/worldview.h
 struct sCtmV;               // a t4Vector with constructors (camera/trigger/cameratriggerman)
 struct t4VectorCtor;        // likewise (camera/trigger/cameratriggerman)
@@ -241,5 +246,24 @@ struct cCTSpline : cCTObject {
 
 CHECK_OFFSET(cCTSpline, Point, 0x28);
 CHECK_SIZE(cCTSpline, 0x58);
+
+extern void* cCTBoundObjBox_vtbl[];
+extern void* cCTBoundObjEllipse_vtbl[];
+extern void* cCTBoundObjLine_vtbl[];
+extern void* cCTBoundObjPoint_vtbl[];
+extern void* cCTObject_vtbl[];
+extern void* cCTVolume_vtbl[];
+extern void* cCTVolumeBox_vtbl[];
+extern void* cCTVolumeEllipse_vtbl[];
+
+extern "C" int get_camboundobj(void* reader, void** out);
+extern "C" int get_cCTActionBoundedCam(void* reader, cCTActionBoundedCam* obj);
+extern "C" int get_cCTActionSpline(void* reader, cCTActionSpline* dst);
+extern "C" int get_cCTActionSwitchCam(void* reader, cCTActionSwitchCam* dst);
+extern "C" int get_cCTBoundObjBox(void* reader, cCTBoundObj* obj);
+extern "C" int get_cCTBoundObjEllipse(void* reader, cCTBoundObjEllipse* obj);
+extern "C" int get_cCTBoundObjLine(void* reader, cCTBoundObjLine* obj);
+int get_cCTActionNone(void* reader, int* outType);
+int get_cCTBoundObjPoint(void* self, sBoundObjPoint* obj);
 
 #endif /* CAMERA_TRIGGER_CAMERATRIGGERVOLUMES_H */

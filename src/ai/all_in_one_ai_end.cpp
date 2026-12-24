@@ -35,11 +35,6 @@
 //100%
 INCLUDE_ASM("ai/all_in_one_ai_end", FocusCallback_operatorCall);
 #ifdef SKIP_ASM
-
-
-
-
-
 /**
  * Walks a focus octree node and its children, calling FocusQuery_addcell for every cell that overlaps one of the boxes.
  *
@@ -108,8 +103,6 @@ extern "C" void cRiderAnimBase__cRiderAnimBase(cRiderAnimBase* self, int flags) 
 //100%
 INCLUDE_ASM("ai/all_in_one_ai_end", cRiderAnim__cRiderAnim__FPv);
 #ifdef SKIP_ASM
-void cRiderAnim__cRiderAnim(void* vself, int flags) __asm__("cRiderAnim__cRiderAnim__FPv");
-
 /**
  * Destroys a rider animation object by handing it to the base destructor (cRiderAnimBase::~cRiderAnimBase).
  *
@@ -130,7 +123,6 @@ void cRiderAnim__cRiderAnim(void* vself, int flags)
 INCLUDE_ASM("ai/all_in_one_ai_end", cRiderAnim_cRiderAnim);
 #ifdef SKIP_ASM
 extern "C" void* cRiderAnimBase_cRiderAnimBase(void* self);
-extern void* cRiderAnim_vtbl[];
 
 /**
  * Constructs a cRiderAnim: cRiderAnimBase_cRiderAnimBase, then +0x60 and +0x64 cleared and the cRiderAnim vtable at

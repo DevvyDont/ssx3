@@ -62,4 +62,6 @@ CHECK_OFFSET(cUIGroup, mList, 0x074);
 CHECK_SIZE(cUIGroup, 0x90);
 RETAIL_VTABLE_ALIAS("_vt$8cUIGroup", "cUIGroup_vtbl")
 
+extern int cUIGroup_vtbl[];
+
 #endif /* UI_UIGROUP_H */

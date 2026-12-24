@@ -50,6 +50,14 @@ struct cFEStatePeakRoom : public cFEState {
     virtual void onWidgetEvent(cUIThing* item, unsigned int key) __asm__("cFEStatePeakRoom_onWidgetEvent");
     virtual int onWidgetMenu(cUIMenu* item, unsigned int key, unsigned int id) __asm__("cFEStatePeakRoom_onWidgetMenu");
     virtual void onGainFocus(cUIState*) __asm__("cFEStatePeakRoom_onGainFocus__FPv");
+
+    static char* categoryWidgetNameTable[] __asm__("cFEStatePeakRoom_categoryWidgetNameTable");
+    static char* checkWidgetNameTable[] __asm__("cFEStatePeakRoom_checkWidgetNameTable");
+    static char* modelWidgetNameTable[] __asm__("cFEStatePeakRoom_modelWidgetNameTable");
+    static char* noCheckWidgetNameTable[] __asm__("cFEStatePeakRoom_noCheckWidgetNameTable");
+    static char* textBlockWidgetNameTable[] __asm__("cFEStatePeakRoom_textBlockWidgetNameTable");
+    static char* textModelWidgetNameTable[] __asm__("cFEStatePeakRoom_textModelWidgetNameTable");
+    static char* trophyWidgetNameTable[] __asm__("cFEStatePeakRoom_trophyWidgetNameTable");
 };
 
 CHECK_OFFSET(cFEStatePeakRoom, mpTrophyIcons, 0x048);

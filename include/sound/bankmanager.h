@@ -41,6 +41,7 @@
 #include "vtable.h"
 #include "sound/asyncsys.h"
 #include "sound/bankmonitor.h"
+#include "bx/memory.h"
 
 // cBankInstance::mBankStatus: [O] On Tour's enum eBankStatus, names and values (the preview asserts "mBankStatus !=
 // LOADING"). [U] SyncLoad / OnEndAsyncLoad set 1 for a loaded bank, OnBeginAsyncLoad 2 while it loads, Unload 0;
@@ -49,7 +50,6 @@ enum eBankStatus { EMPTY = 0, USED = 1, LOADING = 2 };
 
 // cBankInstance (0x60 [R] operator new[](count x 0x60, "BankInstances"); [O] same size and offsets): one bank slot.
 // Its On Tour enums are kept as ints: eBankStatus (above), eSoundMemLocation (sound/asyncsys.h).
-void operator_delete(int* p);
 
 struct cBankInstance {
     int mBankStatus;            // 0x00 [O] eBankStatus; [R] ctor 0; [P] BANK_Status / BANK_Used (== 1) / BANK_Loading

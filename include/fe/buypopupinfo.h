@@ -52,4 +52,6 @@ CHECK_OFFSET(cBuyPopupInfo, mItemType, 0x14);
 CHECK_OFFSET(cBuyPopupInfo, mQuestion, 0x1C);
 CHECK_SIZE(cBuyPopupInfo, 0x24);
 
+extern "C" void cBuyPopupInfo_initBuyReward(int* desc, int kind, int rewardName, int cost, int money);
+
 #endif /* FE_BUYPOPUPINFO_H */

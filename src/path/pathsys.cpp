@@ -11,13 +11,12 @@
 #include "util/cfm_sav.h"
 #include "be/be.h"
 #include "be/beintmission.h"
+#include "bx/memory.h"
+#include "ealib/mem.h"
 
 //100%
 INCLUDE_ASM("path/pathsys", cPathSys_loadTrackPaths);
 #ifdef SKIP_ASM
-// PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-
 inline void* operator new[](unsigned int, void* p) { return p; }
 
 
@@ -36,7 +35,7 @@ int cPathSys::loadTrackPaths(char* data)
     pathREAD_tInt32(&count, data);
     data += 4;
     NumTrackPaths = count;
-    *slot = new (operator_new_tag(count * sizeof(cTrackPath), "TrackPaths", 0, 0)) cTrackPath[count];
+    *slot = new (operator_new(count * sizeof(cTrackPath), "TrackPaths", 0, 0)) cTrackPath[count];
     for (int i = 0; i < NumTrackPaths; i++) {
         data += TrackPaths[i].initPath(data);
     }
@@ -47,9 +46,6 @@ int cPathSys::loadTrackPaths(char* data)
 //100%
 INCLUDE_ASM("path/pathsys", cPathSys_loadAIPaths);
 #ifdef SKIP_ASM
-// PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-
 /**
  * Loads the AI paths ("AIPaths") from the level's path data.
  *
@@ -64,7 +60,7 @@ int cPathSys::loadAIPaths(char* data)
     pathREAD_tInt32(&count, data);
     data += 4;
     NumAIPaths = count;
-    *slot = new (operator_new_tag(count * sizeof(cAIPath), "AIPaths", 0, 0)) cAIPath[count];
+    *slot = new (operator_new(count * sizeof(cAIPath), "AIPaths", 0, 0)) cAIPath[count];
     for (int i = 0; i < NumAIPaths; i++) {
         data += AIPaths[i].initPath(data);
     }
@@ -75,10 +71,6 @@ int cPathSys::loadAIPaths(char* data)
 //100%
 INCLUDE_ASM("path/pathsys", cPathSys_getTrackPathIndex);
 #ifdef SKIP_ASM
-
-
-
-
 /**
  * Returns the index of track path @p entry in the path system's track path array (+0x14, 0x3C bytes each), or -1.
  *
@@ -288,9 +280,6 @@ extern "C" int cPathSys_getNearestSessionPoint(sPathNearList* list, sPathVec3* p
 //100%
 INCLUDE_ASM("path/pathsys", cPathSys_loadCheckpoints);
 #ifdef SKIP_ASM
-
-
-
 /**
  * Reads the path file's checkpoint table into the path system's checkpoint list (+0x18, 8 bytes each).
  *
@@ -321,11 +310,6 @@ int cPathSys::loadCheckpoints(char* cursor)
 //100%
 INCLUDE_ASM("path/pathsys", cPathSys_loadStartpoints);
 #ifdef SKIP_ASM
-
-extern int kPathStartToUID[];
-
-
-
 /**
  * Reads the path file's startpoints in place: points the startpoint array (+0x4) into the file and fills each record.
  *
@@ -375,7 +359,6 @@ int cPathSys::loadStartpoints(char* cursor)
 }
 #endif
 
-extern "C" void* MEM_copy(void*, void*, int);
 
 //100%
 INCLUDE_ASM("path/pathsys", pathREAD_t3Vector);
@@ -589,7 +572,6 @@ void func_0026C418(void* self)
 }
 #endif
 
-extern "C" void func_0026BAE8(int, int);
 
 //100%
 INCLUDE_ASM("path/pathsys", cAIPath_getPathAttributes);

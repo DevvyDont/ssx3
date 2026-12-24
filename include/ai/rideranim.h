@@ -126,4 +126,8 @@ CHECK_OFFSET(cRiderAnim, unk_068, 0x068);
 CHECK_SIZE(cRiderAnim, 0x070);
 RETAIL_VTABLE_ALIAS("_vt$10cRiderAnim", "cRiderAnim_vtbl")
 
+extern void* cRiderAnim_vtbl[];
+
+void cRiderAnim__cRiderAnim(void* vself, int flags) __asm__("cRiderAnim__cRiderAnim__FPv");
+
 #endif /* AI_RIDERANIM_H */

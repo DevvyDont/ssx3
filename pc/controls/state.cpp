@@ -60,7 +60,6 @@ typedef char PcPgMotionCheck[(int)kPgGround == (int)MS_Ground && (int)kPgAir == 
 extern "C" char* getenv(const char* name);     // <stdlib.h> clashes with common.h's ulong (as in pc/net/statehash.cpp)
 extern "C" int atoi(const char* s);
 extern "C" void exit(int status);
-extern void* PadCache;              // the game's cPadCache (input/padcache.h)
 extern int cPauseState_Flags;       // main/gameload.cpp: the pause state's flags (0: the game runs on)
 extern "C" int cOVStateManager_pauseOverlayActive(void);  // round C2: the pause menu is up (online: over the race)
 

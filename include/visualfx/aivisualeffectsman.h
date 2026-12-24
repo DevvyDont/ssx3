@@ -34,6 +34,8 @@
 #include "bx/memman.h"                  // __builtin_delete (the destructors' delete)
 
 struct cAvalanche;
+struct cVisualEffectsMan;
+
 
 struct cAIVisualEffectsMan {
     cAvalanche* m_Avalanche;            // 0x0 [O]; [R] base ctor 0; the PS2 ctor stores a new 4-byte "Avalanche"
@@ -68,5 +70,11 @@ struct cPS2AIVisualEffectsMan : cAIVisualEffectsMan {
 
 CHECK_SIZE(cPS2AIVisualEffectsMan, 0x8);
 RETAIL_VTABLE_ALIAS("_vt$22cPS2AIVisualEffectsMan", "cPS2AIVisualEffectsMan_vtbl")
+
+extern cAIVisualEffectsMan* gAIVisualEffectsMan;
+extern cVisualEffectsMan* gVisualEffectsMan;
+extern void* cAIVisualEffectsMan_vtbl[];
+
+extern "C" void* cAIVisualEffectsMan_construct();
 
 #endif /* VISUALFX_AIVISUALEFFECTSMAN_H */

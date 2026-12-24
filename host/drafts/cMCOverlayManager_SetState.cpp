@@ -1,5 +1,5 @@
 extern int cMCOverlayManager_mSaveInProgress;
-extern "C" void strcpy3(void*, void*);
+void strcpy3_view(void*, void*) __asm__("strcpy3");
 extern "C" void cMCOverlayManager_getFileName_r(void* self, int mode, void* buf, int size) __asm__("cMCOverlayManager_getFileName");
 extern "C" void cMCOverlayManager_getProductCode_r(void* buf, int size) __asm__("cMCOverlayManager_getProductCode");
 extern "C" void sprintf1_v(void* dst, void* fmt, ...) __asm__("sprintf1");
@@ -101,17 +101,17 @@ extern "C" void cMCOverlayManager_SetState(cMCOverlayManager* const self, int st
     case kMCOverlay_CreateFile:
         if (self->mFileType == kMCFileType_Replay) {
             cMCOverlayManager_getFileName_r(self, kMCFileType_Replay, name, 0x100);
-            strcpy3(fmt, str_pct_s_pct_spct_04d_b);
+            strcpy3_view(fmt, str_pct_s_pct_spct_04d_b);
             cMCOverlayManager_getProductCode_r(code, 0x100);
             sprintf1_v(self->mFileName, fmt, code, name, self->mFileCursor + 1);
         } else if (self->mFileType == kMCFileType_Settings) {
-            strcpy3(fmt, str_pct_s_pct_spct_04d_b);
+            strcpy3_view(fmt, str_pct_s_pct_spct_04d_b);
             cMCOverlayManager_getProductCode_r(name, 0x200);
             cMCOverlayManager_getFileName_r(self, kMCFileType_Settings, code, 0x200);
             sprintf1_v(self->mFileName, fmt, name, code, 1);
         } else {
             cMCOverlayManager_getFileName_r(self, kMCFileType_Profile, name, 0x100);
-            strcpy3(fmt, str_pct_s_pct_spct_04d_b);
+            strcpy3_view(fmt, str_pct_s_pct_spct_04d_b);
             cMCOverlayManager_getProductCode_r(code, 0x100);
             sprintf1_v(self->mFileName, fmt, code, name, self->mFileCursor + 1);
         }

@@ -21,19 +21,21 @@
 #include "world/world.h"
 #include "units.h"
 #include "render/particle.h"
+#include "bx/bxutil.h"
+#include "bx/mathconst.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "util/objectinterface.h"
 #if !RETAIL_VTABLES
 // Host build: the classes constructed and the game's tagged operator new (cMemMan_alloc) for the new-expressions
 // below; the PS2 build calls the constructors by their C names.
 #include "render/particle.h"
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 #endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("object/multiparticle", cMultiParticle_setupMultiParticle);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(unsigned int size, const char* tag, int flags, int d);
 extern "C" cStaticEmitter* cStaticEmitter_cStaticEmitter(void* p);
-extern t4Matrix t4mat_Identity;
 
 // PORT: array new bound to the tagged allocator
 void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
@@ -70,7 +72,6 @@ void cMultiParticle::setupMultiParticle()
 //100%
 INCLUDE_ASM("object/multiparticle", cMultiParticle_update);
 #ifdef SKIP_ASM
-
 /**
  * Advances the multi-particle's static emitter by one 1/60-second frame.
  *
@@ -85,7 +86,6 @@ void cMultiParticle::update()
 //100%
 INCLUDE_ASM("object/multiparticle", cMultiParticle_unloadSection);
 #ifdef SKIP_ASM
-
 /**
  * Drops a world section's instances from a multi-particle system.
  *
@@ -140,7 +140,6 @@ extern "C" void cMultiParticle_addInst(sParticleList* list, int item)
 //100%
 INCLUDE_ASM("object/multiparticle", cMultiParticle_remInst);
 #ifdef SKIP_ASM
-
 /**
  * Removes an instance id from a multi-particle system.
  *
@@ -173,8 +172,6 @@ void cMultiParticle::remInst(unsigned int key)
 //100%
 INCLUDE_ASM("object/multiparticle", cMultiParticle_render);
 #ifdef SKIP_ASM
-
-extern "C" cWorld* cObjectInterface_getWorld();
 extern "C" void cStaticEmitter_render(void* desc, tBoundBox* box, const t4Vector& center);
 
 static inline void* refToPtr58260(unsigned int p)
@@ -220,7 +217,7 @@ static inline t4Vector instancePos58260(const tInstanceRecord* inst)
 void cMultiParticle::render()
 {
     for (int i = 0; i < NumInst; i++) {
-        tInstanceRecord* inst = instanceRecord58260(InstIds[i], cObjectInterface_getWorld());
+        tInstanceRecord* inst = instanceRecord58260(InstIds[i], (cWorld*)cObjectInterface_getWorld());
         if (inst != 0) {
             tBoundBox bounds = BoundBox;
             Vec4AddInPlaceSplitByValue(bounds.MinPoint, instancePos58260(inst));
@@ -234,9 +231,6 @@ void cMultiParticle::render()
 //100%
 INCLUDE_ASM("object/multiparticle", cMultiParticle_writeToReplayFrame);
 #ifdef SKIP_ASM
-
-
-
 /**
  * Writes a multi-particle effect to a replay frame: its counts, particle data, emitter, offset, bound box and
  * instance ids.
@@ -317,8 +311,6 @@ cRailManNode::cRailManNode(int bucket) : cSortObjNode(bucket, ATYPE_RAILMAN)
 //100%
 INCLUDE_ASM("object/multiparticle", cRailManNode_cRailManNode);
 #ifdef SKIP_ASM
-extern void* cRailManNode_ActiveNode;
-
 /**
  * Rebuilds the rail manager node from a replay frame and disables again every rail it had disabled.
  *
@@ -346,7 +338,6 @@ cRailManNode::cRailManNode(int bucket, cBxReplayFrame* stream) : cSortObjNode(bu
 //100%
 INCLUDE_ASM("object/multiparticle", _$_12cRailManNode);
 #ifdef SKIP_ASM
-extern void* cRailManNode_ActiveNode;
 extern "C" void cRailManNode_enableRail(cRailManNode* self, int idx);
 
 /**
@@ -371,8 +362,6 @@ cRailManNode::~cRailManNode()
 //100%
 INCLUDE_ASM("object/multiparticle", cRailManNode_unloadSection);
 #ifdef SKIP_ASM
-extern void* cRailManNode_ActiveNode;
-
 #if RETAIL_VTABLES
 // The manager by its RailInfo words: the word test adds the index first (i * 4 + manager), as retail does, and the
 // section byte is read apart from it (RailInfo[i] for both shares one address).
@@ -446,10 +435,7 @@ struct sMpRoot_8780 {
     sMpCell_8780 cell;
     sMpNode_8780* node;
 };
-extern "C" cWorld* cObjectInterface_getWorld();
-extern "C" char* cObjectInterface_getNash(void);
 extern "C" void nash_Nash_findkey(void* out, const void* box);
-void operator_delete(int*);
 
 static inline void* refToPtr_8780(unsigned int p)
 {
@@ -513,7 +499,7 @@ static inline void remove_8780(char* vw, void* item, const tBoundBox* box)
 void cRailManNode::disableRail(int idx)
 {
     tResourceID ref = RailInfo[idx].RailRID;
-    tSplineRecord* spline = splineRecord_8780(ref, cObjectInterface_getWorld());
+    tSplineRecord* spline = splineRecord_8780(ref, (cWorld*)cObjectInterface_getWorld());
     tSplineSegmentRecord* node = spline->m_HeaderSeg;
     for (int i = 0; i < spline->m_iNumSegments; i++) {
         tBoundBox box;
@@ -525,7 +511,7 @@ void cRailManNode::disableRail(int idx)
         (*(&box.MaxPoint)).y = node->m_fvMax.m[1];
         (*(&box.MaxPoint)).z = node->m_fvMax.m[2];
         (*(&box.MaxPoint)).w = 1.0f;
-        remove_8780(cObjectInterface_getNash(), node, &box);
+        remove_8780((char*)cObjectInterface_getNash(), node, &box);
         node = (tSplineSegmentRecord*)node->m_NextSeg;
     }
 }
@@ -542,9 +528,6 @@ struct sMpRoot_8998 {
     sMpCell_8998 cell;
     void* node;
 };
-extern "C" cWorld* cObjectInterface_getWorld();
-extern "C" char* cObjectInterface_getNash(void);
-extern "C" void nash_Nash_findkey(void* out, const void* box);
 
 static inline void* refToPtr_8998(unsigned int p)
 {
@@ -600,7 +583,7 @@ static inline void insert_8998(char* w, void* item, const tBoundBox* box)
 void cRailManNode::enableRail(int idx)
 {
     tResourceID ref = RailInfo[idx].RailRID;
-    tSplineRecord* spline = splineRecord_8998(ref, cObjectInterface_getWorld());
+    tSplineRecord* spline = splineRecord_8998(ref, (cWorld*)cObjectInterface_getWorld());
     tSplineSegmentRecord* node = spline->m_HeaderSeg;
     for (int i = 0; i < spline->m_iNumSegments; i++) {
         tBoundBox box;
@@ -612,7 +595,7 @@ void cRailManNode::enableRail(int idx)
         (*(&box.MaxPoint)).y = node->m_fvMax.m[1];
         (*(&box.MaxPoint)).z = node->m_fvMax.m[2];
         (*(&box.MaxPoint)).w = 1.0f;
-        insert_8998(cObjectInterface_getNash(), node, &box);
+        insert_8998((char*)cObjectInterface_getNash(), node, &box);
         node = (tSplineSegmentRecord*)node->m_NextSeg;
     }
     RailInfo[idx].RailRID = tResourceID::Invalid();
@@ -622,10 +605,7 @@ void cRailManNode::enableRail(int idx)
 //100%
 INCLUDE_ASM("object/multiparticle", cRailManNode_addRail);
 #ifdef SKIP_ASM
-
-extern void* cRailManNode_ActiveNode;
 extern cRailManNode* cRailManNode_ActiveNode_mgr8B28 __asm__("cRailManNode_ActiveNode");
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 
 /**
  * Switches a rail (spline) off or back on, creating the rail manager on first use.
@@ -677,8 +657,6 @@ found:
 //100%
 INCLUDE_ASM("object/multiparticle", cRailManNode_writeToReplayFrame);
 #ifdef SKIP_ASM
-
-
 /**
  * Writes a rail-manager node's state to a replay frame.
  *
@@ -821,8 +799,6 @@ cAnimComboNode::cAnimComboNode(int bucket, cBxReplayFrame* stream) : cAnimObject
 //100%
 INCLUDE_ASM("object/multiparticle", _$_14cAnimComboNode);
 #ifdef SKIP_ASM
-void cMemMan_free(void*);
-
 /**
  * Destroys an anim combo node: frees ComboXform; the cAnimObjectNode part does the rest, and the node frees itself
  * when asked.
@@ -893,8 +869,6 @@ bool cAnimComboNode::updateNode()
 //100%
 INCLUDE_ASM("object/multiparticle", cAnimComboNode_updateIntersectInfo);
 #ifdef SKIP_ASM
-extern t4Vector t4vect_Zero;
-
 /**
  * Fills an intersection with a combo node: the plain cMoveNode result with no velocity.
  *
@@ -914,7 +888,6 @@ void cAnimComboNode::updateIntersectInfo(tIntersectInfo& out)
 //100%
 INCLUDE_ASM("object/multiparticle", cAnimComboNode_signal);
 #ifdef SKIP_ASM
-
 /**
  * Handles a signal on an anim combo node: kAnimComboSignal_Start2 starts the second time range.
  *
@@ -943,9 +916,6 @@ void cAnimComboNode::signal(int msg, float value)
 //100%
 INCLUDE_ASM("object/multiparticle", cAnimComboNode_setComboXform);
 #ifdef SKIP_ASM
-
-
-
 /**
  * Copies the current matrices of the instance's animated meshes into the ComboXform buffer (+0x84).
  *
@@ -977,7 +947,6 @@ void cAnimComboNode::setComboXform()
 //100%
 INCLUDE_ASM("object/multiparticle", cAnimComboNode_loseFocus);
 #ifdef SKIP_ASM
-
 /**
  * Passes loseFocus to the anim-combo node's embedded instance node unless the combo has finished.
  *
@@ -995,8 +964,6 @@ void cAnimComboNode::loseFocus()
 //100%
 INCLUDE_ASM("object/multiparticle", cAnimComboNode_writeToReplayFrame);
 #ifdef SKIP_ASM
-
-
 /**
  * Writes an anim combo node to a replay frame: the animated-object part (cAnimObjectNode_writeToReplayFrame on +0x18), then its 0x18-byte
  * combo block.
@@ -1013,9 +980,6 @@ void cAnimComboNode::writeToReplayFrame(cBxReplayFrame* obj)
 //100%
 INCLUDE_ASM("object/multiparticle", cAnimComboNode_cacheFrame);
 #ifdef SKIP_ASM
-
-
-
 /**
  * Caches a combo node's animation frame and applies its combo transforms to every animated mesh.
  *
@@ -1073,7 +1037,6 @@ cAnimDeltaNode::cAnimDeltaNode(int bucket, tInstanceRecord* instRecord, const tM
 //100%
 INCLUDE_ASM("object/multiparticle", cAnimDeltaNode_cAnimDeltaNode);
 #ifdef SKIP_ASM
-
 /**
  * Rebuilds an animation delta node from a replay frame: the cAnimObjectNode part, then its 4-byte Delta (On Tour
  * +0x68, here +0x6C).
@@ -1145,7 +1108,6 @@ bool cAnimDeltaNode::updateNode()
 //100%
 INCLUDE_ASM("object/multiparticle", cAnimDeltaNode_signal);
 #ifdef SKIP_ASM
-
 /**
  * Handles a signal on an anim delta node: kAnimDeltaSignal_AddDelta adds arg / 30 to Delta (+0x6C); others go to
  * cAnimObjectNode_signal.
@@ -1166,7 +1128,6 @@ void cAnimDeltaNode::signal(int id, float signalArg)
 //100%
 INCLUDE_ASM("object/multiparticle", cAnimDeltaNode_writeToReplayFrame);
 #ifdef SKIP_ASM
-
 /**
  * Writes an anim delta node to a replay frame: the animated-object part (cAnimObjectNode_writeToReplayFrame), then Delta (+0x6C).
  *
@@ -1182,8 +1143,6 @@ void cAnimDeltaNode::writeToReplayFrame(cBxReplayFrame* stream)
 //100%
 INCLUDE_ASM("object/multiparticle", cSplineModifier_cSplineModifier1);
 #ifdef SKIP_ASM
-float AIrandf(float lo, float hi);
-
 /**
  * Builds a spline modifier from script data: sets up its spline, speed, start distance and orientation.
  *

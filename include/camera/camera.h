@@ -306,4 +306,13 @@ CHECK_OFFSET(cCamera, LastSafePositionInvalid, 0x4A4);
 CHECK_SIZE(cCamera, 0x4B0);
 RETAIL_VTABLE_ALIAS("_vt$7cCamera", "cCamera_vtbl")
 
+extern float kCamShakeValues[5][4];
+extern int kCamShakeDependsOnDistance[5];
+extern int kNullNameField_camera;
+extern int kNullNameField_camera_word1;
+extern void* cRiderCameraTarget_vtbl[];
+extern void* cSimpleCamera_vtbl[];
+
+extern "C" void InitCamShakeValuesTable();
+
 #endif /* CAMERA_CAMERA_H */

@@ -6,6 +6,8 @@
 #include "visualfx/fog.h"
 #include "render/ps2graphicsman.h"
 #include "render/ps2scratchpad.h"
+#include "bx/memory.h"
+#include "libc.h"
 
 //100%
 INCLUDE_ASM("seg/seg_1DCD10", cFXLoader_cFXLoader);
@@ -72,7 +74,6 @@ extern "C" int cFXLoader_cFXLoader(int loader, int particlesOnly) {
 //100%
 INCLUDE_ASM("seg/seg_1DCD10", cFXLoader__cFXLoader);
 #ifdef SKIP_ASM
-void operator_delete(int *);
 /**
  * Destroys the effects loader: removes each effect texture it registered.
  *
@@ -112,7 +113,6 @@ cFogParticleMan::cFogParticleMan()
 //100%
 INCLUDE_ASM("seg/seg_1DCD10", cFogParticleMan_render);
 #ifdef SKIP_ASM
-extern "C" void qsort_BF98(void* base, int n, int size, int (*cmp)(tFogSortKey*, tFogSortKey*)) __asm__("qsort");
 extern "C" int cFogParticleMan__FogSortFuc(tFogSortKey* lhs, tFogSortKey* rhs);
 struct RS_BF98 {
     unsigned int w0_lo : 2;
@@ -150,7 +150,6 @@ typedef char check_Ctx_BF98_top[
     DECOMP_OFFSETOF(Ctx_BF98, top) == DECOMP_OFFSETOF(cGraphicsMan, m_pCurrentDrawState) ? 1 : -1];
 #endif /* RETAIL_VTABLES */
 extern Ctx_BF98* GrMan_seg_1DCD10 __asm__("GrMan");
-extern char cFogParticleMan_mSortKey[];
 
 static inline void Push_BF98() {
     Ctx_BF98* ctx = GrMan_seg_1DCD10;
@@ -172,15 +171,17 @@ static inline void G3_BF98(int c, int f, int g, int e, int d) {
 /**
  * Renders the frame's fog particles and empties the list.
  *
- * Does nothing while miNumSphere is 0. Otherwise sorts the first miNumSphere 8-byte sort keys at cFogParticleMan_mSortKey (On Tour
- * cFogParticleMan::mSortKey) with qsort and the comparator cFogParticleMan__FogSortFuc, pushes a copy of the graphics
- * manager's top render-state record (GrMan +0xE84) and sets several of its fields, calls virtual slot 3
- * (platformrender, cPS2FogParticleMan_platformrender in cPS2FogParticleMan), pops the state and resets miNumSphere to 0.
+ * Does nothing while miNumSphere is 0. Otherwise sorts the first miNumSphere 8-byte sort keys at
+ * cFogParticleMan::mSortKey (On Tour cFogParticleMan::mSortKey) with qsort and the comparator
+ * cFogParticleMan__FogSortFuc, pushes a copy of the graphics manager's top render-state record (GrMan +0xE84) and sets
+ * several of its fields, calls virtual slot 3 (platformrender, cPS2FogParticleMan_platformrender in
+ * cPS2FogParticleMan), pops the state and resets miNumSphere to 0.
  */
 void cFogParticleMan::render()
 {
     if (miNumSphere) {
-        qsort_BF98(cFogParticleMan_mSortKey, miNumSphere, 8, cFogParticleMan__FogSortFuc);
+        qsort(cFogParticleMan::mSortKey, miNumSphere, 8,
+              (int (*)(const void*, const void*))cFogParticleMan__FogSortFuc);
         Push_BF98();
         {
             Ctx_BF98* ctx = GrMan_seg_1DCD10;
@@ -487,10 +488,10 @@ static inline int outcode_C190(const sCtx_C190* g, const sV4_C190& v)
  * projects the centre of its bounding box (+0x68, +0x74) with the view matrix; at a depth of 25000 or more the instance
  * is skipped, beyond 18000 it fades out linearly. Each point of each part of its mesh (+0x64) is projected with view *
  * instance matrix (+0x10); points at a depth of 500 or less, or behind, are skipped, and the fade ramps in up to 2500.
- * Each remaining point gets a sort key in cFogParticleMan_mSortKey (index and depth) and a sprite in mSprites: corners from the
- * point's size (+0x18) scaled by +0x6AF0 / +0x6B04, colour alpha * 128 then the point's colour * 128. With @p clip set,
- * a sprite whose two corners lie outside the same clip edge is dropped. miNumSphere counts the sprites; nothing checks
- * it against the 256 sprites of the manager. It is word 5 (slot 2) of cPS2FogParticleMan_vtbl.
+ * Each remaining point gets a sort key in cFogParticleMan::mSortKey (index and depth) and a sprite in mSprites:
+ * corners from the point's size (+0x18) scaled by +0x6AF0 / +0x6B04, colour alpha * 128 then the point's colour * 128.
+ * With @p clip set, a sprite whose two corners lie outside the same clip edge is dropped. miNumSphere counts the
+ * sprites; nothing checks it against the 256 sprites of the manager. It is word 5 (slot 2) of cPS2FogParticleMan_vtbl.
  *
  * @param instances  the fog-sphere instances (an array of instance pointers)
  * @param count  how many
@@ -607,13 +608,13 @@ static inline int FBits_C7B0(float f) { return *(int*)&f; }
  * Draws the queued fog sprites as GS sprite primitives, far to near, in DMA chunks.
  *
  * Called through slot 3 of the cPS2FogParticleMan vtable (cPS2FogParticleMan_vtbl) by cFogParticleMan_render after it has sorted the
- * sort keys in cFogParticleMan_mSortKey. Each chunk holds at most (SPRMan buffer size - 4) * 2 / 5 - 1 sprites. For a chunk it
- * opens a packet at the graphics manager's current buffer address (+0x5A00) with cPS2ScratchPad_claimBuffer, writes a DMA cnt tag, a
- * VIF DIRECT code, a GIF tag that sets PRIM to 0x56 (textured, alpha-blended sprite) and a REGLIST GIF tag of 5
- * registers (ST, RGBAQ, XYZ2, ST, XYZ2) looped once per sprite, then five words per sprite taken in mSortKey order from
- * mSprites: ST (0,0) and (1,1) scaled by the sprite's mTopLeft.w (its 1/w, also the Q of RGBAQ), the colour from
- * mColour (alpha in mColour[0]), and the two corners from mTopLeft and mBottomRight with z scaled by 1/w. An odd sprite
- * count gets one zero filler word.
+ * sort keys in cFogParticleMan::mSortKey. Each chunk holds at most (SPRMan buffer size - 4) * 2 / 5 - 1 sprites. For a
+ * chunk it opens a packet at the graphics manager's current buffer address (+0x5A00) with cPS2ScratchPad_claimBuffer,
+ * writes a DMA cnt tag, a VIF DIRECT code, a GIF tag that sets PRIM to 0x56 (textured, alpha-blended sprite) and a
+ * REGLIST GIF tag of 5 registers (ST, RGBAQ, XYZ2, ST, XYZ2) looped once per sprite, then five words per sprite taken
+ * in mSortKey order from mSprites: ST (0,0) and (1,1) scaled by the sprite's mTopLeft.w (its 1/w, also the Q of
+ * RGBAQ), the colour from mColour (alpha in mColour[0]), and the two corners from mTopLeft and mBottomRight with z
+ * scaled by 1/w. An odd sprite count gets one zero filler word.
  *
  * cPS2ScratchPad_flushBufferTo closes the packet; when the graphics manager's render ring (+0x18F0) holds fewer than 2600 entries a
  * new 128-byte entry is appended (written through the uncached 0x30000000 alias) with a copy of the top render state
@@ -662,7 +663,7 @@ void cPS2FogParticleMan::platformrender()
         int rest = left - n;
         packet += 10;
         for (int i = start; i < start + n; i++) {
-            tFogSprite* fogSprite = &((&mSprites[0]))[((sSort_C7B0*)cFogParticleMan_mSortKey)[i].idx];
+            tFogSprite* fogSprite = &((&mSprites[0]))[((sSort_C7B0*)cFogParticleMan::mSortKey)[i].idx];
             float invW = fogSprite->mTopLeft.w;
             packet[0] = FBits_C7B0(st0[0] * invW) | ((ulong)FBits_C7B0(st0[1] * invW) << 32);
             packet[1] = (int)fogSprite->mColour[1] | ((ulong)(int)fogSprite->mColour[2] << 8) |

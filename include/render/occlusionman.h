@@ -12,6 +12,7 @@
 #include "layout.h"
 #include "bx/math3d.h"                // t4Vector
 #include "world/instancerecord.h"     // tf4Vector
+#include "bx/memory.h"
 
 // An occluder plane from the world data (On Tour: tVisCurtainRecord : tVisCurtainRecord_PSP : _tPSPVisCurtainRecord,
 // 0xD0). Retail keeps the planes in cOcclusionMan's doubly linked list: [U] addVisCurtain / removeVisCurtain link them
@@ -45,7 +46,6 @@ struct tVisInView {
 struct t4Vector;
 struct tBoundBox;
 
-void operator_delete(int* p);
 
 struct cOcclusionMan {
     tVisCurtainRecord* m_pPlanes;   // 0x000 [O]
@@ -86,5 +86,7 @@ CHECK_OFFSET(tVisCurtainRecord, m_PadBytes, 0x0C4);
 CHECK_SIZE(tVisCurtainRecord, 0xD0);
 CHECK_SIZE(tVisInView, 0x8);
 CHECK_SIZE(cOcclusionMan, 0x114);
+
+extern "C" int cOcclusionMan__VisSortFunc(const void* lhs, const void* rhs);
 
 #endif

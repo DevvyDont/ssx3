@@ -46,4 +46,6 @@ CHECK_OFFSET(cFEPopupScreenPos, mAccept, 0x050);
 CHECK_SIZE(cFEPopupScreenPos, 0x54);
 RETAIL_VTABLE_ALIAS("_vt$17cFEPopupScreenPos", "cFEPopupScreenPos_vtbl")
 
+extern void* cFEPopupScreenPos_vtbl[];
+
 #endif

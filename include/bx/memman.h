@@ -11,4 +11,17 @@
 __asm__("__builtin_delete = operator_delete__FPi");
 #endif
 
+extern char bxIop_powerOffThreadStack[];
+extern int bxIop_powerOffSema;
+extern int bxIop_powerOffThreadId;
+extern int OutputChannelMask;
+
+extern "C" int bxIop_loadModule(void* self, const char* name, int retry, int argLen, const char* args);
+extern "C" void bxIop_buildModulePath(void* self, char* out, const char* name);
+extern "C" void bxIop_getModuleDir(void* self, char* out);
+extern "C" void bxIop_initIop(void* self);
+extern "C" void bxIop_onPowerOff(int sema);
+extern "C" void bxIop_powerOffThread(int sema);
+extern "C" void bxIop_rebootWithDnasImage(void* self);
+
 #endif /* BX_MEMMAN_H */

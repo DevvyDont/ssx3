@@ -19,8 +19,10 @@
 
 #include "layout.h"
 
-struct cRider;
 struct cHUDFX;
+struct cRider;
+struct sTrickDesc;
+
 
 // One step of a hold-bonus table (On Tour struct tHoldBonusDB, 0x8; [O] the globals kBigAirBonusDB, kLongGrabBonusDB,
 // kLongPressBonusDB, kLongPlantBonusDB, kLongRailBonusDB are `const tHoldBonusDB[]` in On Tour, and retail has the same
@@ -298,5 +300,26 @@ CHECK_OFFSET(cRiderMetrix, CurAvgSpeedCPS, 0x1A8);
 CHECK_OFFSET(cRiderMetrix, Rider, 0x1AC);
 CHECK_OFFSET(cRiderMetrix, mPointsMultiplier, 0x1C4);
 CHECK_SIZE(cRiderMetrix, 0x1CC);
+
+extern char* gStrTrickNameOrient[];
+extern char* gStrTrickNameRail[];
+extern char* gStrTrickNameRailspin[];
+extern char* gStrTrickNameSpin[];
+extern char* gStrTrickNameTakeoff[];
+extern int gGrabNameTable[];
+extern signed char gGenIntStr_gQuickBuf[];
+extern tHoldBonusDB kBigAirBonusDB[];
+extern tHoldBonusDB kLongGrabBonusDB[];
+extern tHoldBonusDB kLongPlantBonusDB[];
+extern tHoldBonusDB kLongPressBonusDB[];
+extern tHoldBonusDB kLongRailBonusDB[];
+extern tMonsterTrick gMonsterComboTable[];
+extern unsigned char gKickerSpecial[][11];
+extern unsigned char gWallSpecial[][11];
+
+extern "C" int gGetGrabName(int grabIndex);
+extern "C" void cRiderMetrix__cRiderMetrix(cRiderMetrix* metrix, int flags);
+extern "C" void gGenMonsterTrickReqName(char* buf, int trick, int size);
+extern "C" void gGenTrickName(char* out, const sTrickDesc* nameDef, int);
 
 #endif

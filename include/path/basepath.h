@@ -116,4 +116,6 @@ CHECK_OFFSET(tPathIntersectInfo, Param, 0x10);
 CHECK_OFFSET(tPathIntersectInfo, NodeID, 0x14);
 CHECK_SIZE(tPathIntersectInfo, 0x20);
 
+extern int kEventTypeToUID[];
+
 #endif /* PATH_BASEPATH_H */

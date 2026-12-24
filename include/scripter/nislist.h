@@ -21,6 +21,7 @@
 #include "scripter/circularbuffer.h"
 #include "scripter/nislistid.h"
 #include "scripter/ssxscriptcategory.h"
+#include "bx/memory.h"
 
 struct cSSXScriptEngine;
 
@@ -91,8 +92,6 @@ enum eNISListStatePlay {
 
 struct cScriptPlayerMain;
 
-void operator_delete(int* p);
-void cMemMan_free(void* p);
 
 struct tNISList {
     // A ready list's start mode (mPlayOnReady, ReadyList's playOnReady). [O] On Tour's enum tNISList::ePlayOnReady,
@@ -199,5 +198,8 @@ CHECK_OFFSET(tNISList, mNumScriptsToSkipInProgress, 0x0C0);
 CHECK_OFFSET(tNISList, mNumPause, 0x0C4);
 CHECK_OFFSET(tNISList, mDoSkip, 0x0C8);
 CHECK_SIZE(tNISList, 0xCC);
+
+int tNISList_GetLength(void* vvself);
+int tNISList_IsInTransition(void* vvself);
 
 #endif /* SCRIPTER_NISLIST_H */

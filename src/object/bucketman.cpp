@@ -5,6 +5,7 @@
 #include "object/bucketman.h"
 #include "placementnew.h"
 #include "pc_hook.h"
+#include "bx/memory.h"
 
 
 //100%
@@ -12,7 +13,6 @@ INCLUDE_ASM("object/bucketman", cBucketMan_init);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator new[](unsigned int size, const char* tag, unsigned int flags, int d) __asm__("operator_new__FUi");
-extern char cObjNode_vtbl[];
 
 // A bucket as new[] builds it: tBucketHeader's storage with the constructor retail inlines, which gives each cObjNode
 // sentinel cObjNode_vtbl and clears its links. Same layout as tBucketHeader (its bytes, read through it); not derived
@@ -81,7 +81,6 @@ INCLUDE_ASM("object/bucketman", cBucketMan_purge);
 #ifdef SKIP_ASM
 extern "C" void cBucketMan_purgeBucket(cBucketMan* self, int index);
 extern "C" void cObjNode__cObjNode(void* self, int flags) __asm__("_$_8cObjNode");
-void cMemMan_free(void*);
 
 /**
  * Empties every bucket and frees the bucket array.
@@ -362,7 +361,6 @@ void* cBucketMan::addnext(cObjNode* node, int index)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("object/bucketman", cBucketMan_updateBucket);
 #ifdef SKIP_ASM
-
 /**
  * Runs the update virtual (slot 2) of every node in one bucket, reading each node's successor first so a node may
  * unlink itself.
@@ -387,7 +385,6 @@ void cBucketMan::updateBucket(int index)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("object/bucketman", cBucketMan_applyBucket);
 #ifdef SKIP_ASM
-
 /**
  * Runs the apply virtual (slot 3) of every node in one bucket, in list order.
  *
@@ -406,7 +403,6 @@ void cBucketMan::applyBucket(int index)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("object/bucketman", cBucketMan_renderBucket);
 #ifdef SKIP_ASM
-
 /**
  * Renders every node in one bucket: calls slot 4 (render) of each node from cBucketMan_first / cBucketMan_next.
  *
@@ -444,8 +440,6 @@ void cBucketMan::purgeBucket(int index)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("object/bucketman", cBucketMan_purgeBucket1);
 #ifdef SKIP_ASM
-
-
 /**
  * Deletes every node in bucket @p index whose section id equals @p key.
  *
@@ -491,7 +485,6 @@ void cBucketMan::setsortflag(int bucket)
 //100%
 INCLUDE_ASM("object/bucketman", cMoveNode_cMoveNode1);
 #ifdef SKIP_ASM
-
 /**
  * Constructs a cMoveNode for a placed instance.
  *

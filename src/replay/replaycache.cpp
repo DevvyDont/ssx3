@@ -24,9 +24,13 @@
 #include "util/cfm_sav.h"
 #include "worldpainter/regiontypes.h"
 #include "be/be.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "ealib/mem.h"
+#include "scripter/scanimmgr.h"
+#include "util/huff.h"
 
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align).
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 
 //100%
 INCLUDE_ASM("replay/replaycache", cReplay_addCache);
@@ -151,7 +155,7 @@ void cReplay::freeOneReplayFrame()
 INCLUDE_ASM("replay/replaycache", cReplay_freeReplayFrame);
 #ifdef SKIP_ASM
 extern "C" void cReplayFrameList_remFrame(cReplayFrameList* list, void* node);
-extern "C" void cReplayFrameList_addFrame(cReplayFrameList* list, void* node);
+void cReplayFrameList_addFrame_view(cReplayFrameList* list, void* node) __asm__("cReplayFrameList_addFrame");
 
 /**
  * Gives a frame back: unlinks it from FrameList (cReplayFrameList_remFrame), clears it (cReplayFrame_clearFrame) and adds it to
@@ -163,7 +167,7 @@ void cReplay::freeReplayFrame(cReplayFrame* node)
 {
     cReplayFrameList_remFrame(&FrameList, node);
     node->clearFrame();
-    cReplayFrameList_addFrame(&FreeFrameList, node);
+    cReplayFrameList_addFrame_view(&FreeFrameList, node);
 }
 #endif
 
@@ -207,7 +211,6 @@ int cReplay::isPauseAI() const
 //100%
 INCLUDE_ASM("replay/replaycache", cReplay_rewind);
 #ifdef SKIP_ASM
-
 /**
  * Moves playback to the start of @p frame, or of the oldest recorded frame when it is null.
  *
@@ -238,8 +241,6 @@ void cReplay::rewind(cReplayFrame* frame)
 //100%
 INCLUDE_ASM("replay/replaycache", cReplay_lastFrame);
 #ifdef SKIP_ASM
-
-
 /**
  * Moves the playback cursor to the newest recorded frame: clears NextFrame, PlaybackFrame = the frame containing tick
  * 100000000, PlaybackTick = its FrameStartTick, and every input cache moves there (cReplayCache_moveTo,
@@ -264,8 +265,6 @@ void cReplay::lastFrame()
 //100%
 INCLUDE_ASM("replay/replaycache", cReplay_stepFrame);
 #ifdef SKIP_ASM
-
-
 /**
  * Advances playback by one tick, or (@p reset) jumps to the frame holding PlaybackTick and restores it.
  *
@@ -320,7 +319,6 @@ void cReplay::stepFrame(bool reset)
 //100%
 INCLUDE_ASM("replay/replaycache", cReplay_purgeIdleFrames);
 #ifdef SKIP_ASM
-
 /**
  * Frees every recorded frame that carries nothing: plain frames (FrameType.Type 0) that are not marked as a highlight
  * or a chapter (bytes +0x1E and +0x1F both 0).
@@ -448,7 +446,6 @@ void cReplay::startInstantReplay()
 //100%
 INCLUDE_ASM("replay/replaycache", cReplay_stopInstantReplay);
 #ifdef SKIP_ASM
-
 /**
  * Stops a playing instant replay: stopReplay, then resets the HUD effects of player 0's rider metrix
  * (cRiderMetrix_resetHUDfx on Players[0] + 0x18, then + 0x790). Does nothing when no instant replay is playing.
@@ -465,7 +462,6 @@ void cReplay::stopInstantReplay()
 //100%
 INCLUDE_ASM("replay/replaycache", cReplay_startAutoReplay);
 #ifdef SKIP_ASM
-
 /**
  * Switches to kStartAutoReplay unless an automatic replay is already on or the state is already kStartAutoReplay.
  */
@@ -500,7 +496,6 @@ void cReplay::stopAutoReplay()
 //100%
 INCLUDE_ASM("replay/replaycache", findPlayerId);
 #ifdef SKIP_ASM
-
 // The race's AI manager (an inline call: retail reloads SSXApp->Game->AI for each use).
 static inline cAI* replayAI()
 {
@@ -541,8 +536,6 @@ extern "C" int findPlayerId(int id)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("replay/replaycache", cReplay_eventJump);
 #ifdef SKIP_ASM
-extern "C" int findPlayerId(int id);
-
 /**
  * Records a rider's jump while recording (On Tour eventJump(int rider, const tRiderStats& stats)).
  *
@@ -570,8 +563,6 @@ void cReplay::eventJump(int key, const tRiderStats& stats)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("replay/replaycache", cReplay_eventLand);
 #ifdef SKIP_ASM
-extern "C" int findPlayerId(int id);
-
 /**
  * Records a rider's landing while recording (On Tour eventLand(int rider, const tRiderStats& stats)).
  *
@@ -598,8 +589,6 @@ void cReplay::eventLand(int key, const tRiderStats& stats)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("replay/replaycache", cReplay_eventWipeout);
 #ifdef SKIP_ASM
-extern "C" int findPlayerId(int id);
-
 /**
  * Records a rider's wipeout while recording (On Tour eventWipeout(int rider, const tRiderStats& stats)).
  *
@@ -626,10 +615,8 @@ void cReplay::eventWipeout(int key, const tRiderStats& stats)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("replay/replaycache", cReplay_eventReset);
 #ifdef SKIP_ASM
-extern "C" int findPlayerId(int id);
 struct sRcSlots;
 extern "C" void cReplay_cancelMarkHighlight(cReplay* self, int i);
-extern "C" void cReplay_cancelMarkInstantReplay(cReplay* self);
 
 /**
  * Records a rider's reset during live recording: cancels that rider's marked highlight and any marked instant replay.
@@ -655,8 +642,6 @@ void cReplay::eventReset(int key)
 //100%
 INCLUDE_ASM("replay/replaycache", cReplay_eventWScript);
 #ifdef SKIP_ASM
-extern "C" int findPlayerId(int id);
-
 /**
  * Handles a world-script replay command for a rider while recording (On Tour eventWScript(int rider, int cmd)).
  *
@@ -896,8 +881,6 @@ void cReplay::endMarkHighlight(int playerId, const tRiderStats* stats, bool posi
 //100%
 INCLUDE_ASM("replay/replaycache", cReplay_cancelMarkHighlight);
 #ifdef SKIP_ASM
-
-
 struct sRcSlots {
     int state;
     char pad[0x494 - 4];
@@ -1014,30 +997,24 @@ void cReplay::purgeLoad()
 //100%
 INCLUDE_ASM("replay/replaycache", cReplay_allocSaveSpace);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-
 /**
  * Allocates the save buffers: WriteBlock, a 0x4000-byte memory-card block (cMemMan_alloc, tag str_WriteBlock
- * "WriteBlock"), and WriteTmp, a 0xC800-byte staging buffer (operator_new_tag, tag str_WriteTmp "WriteTmp").
+ * "WriteBlock"), and WriteTmp, a 0xC800-byte staging buffer (operator_new, tag str_WriteTmp "WriteTmp").
  */
 void cReplay::allocSaveSpace()
 {
     WriteBlock = (tReplayMemCardBlock*)cMemMan_alloc(0x4000, "WriteBlock", 0x20000000, 0);
-    WriteTmp = (char*)operator_new_tag(51200, "WriteTmp", 0x20000000, 0);
+    WriteTmp = (char*)operator_new(51200, "WriteTmp", 0x20000000, 0);
 }
 #endif
 
 //100%
 INCLUDE_ASM("replay/replaycache", cReplay_purgeSaveSpace);
 #ifdef SKIP_ASM
-void cMemMan_free(void* p);
-void operator_delete(int* p);
-
 /**
  * Frees the save buffers and clears WriteBlock and WriteTmp.
  *
- * WriteBlock (from cMemMan_alloc) goes to operator_delete and WriteTmp (from operator_new_tag) to cMemMan_free: each
+ * WriteBlock (from cMemMan_alloc) goes to operator_delete and WriteTmp (from operator_new) to cMemMan_free: each
  * is released by the other allocator's partner.
  *
  * @return nothing meaningful (declared void*; the unit's tail-call wrapper cReplay_purgeSave uses this declaration)
@@ -1062,8 +1039,6 @@ void* cReplay::purgeSaveSpace()
 //100%
 INCLUDE_ASM("replay/replaycache", cReplay_writeBuffered);
 #ifdef SKIP_ASM
-extern "C" void MEM_copy(void* dst, void* src, int size);
-
 /**
  * Copies as much pending save data (WriteSrc, WriteSrcSize bytes) as fits into the rest of the 0x4000-byte
  * WriteBlock, advancing WriteData, WriteSrc and WriteSize.
@@ -1270,7 +1245,6 @@ void cReplay::writeFramesStart()
 //100%
 INCLUDE_ASM("replay/replaycache", cReplay_writeFrames);
 #ifdef SKIP_ASM
-extern "C" int HUFF_encode(void* src, int size, void* dst, int* state);
 // PORT: cReplayFramePtr_getFrameBlock is mangled with no parameters (__Fv) but is
 // called with (frame, n); bind the 2-arg form to the symbol.
 void cReplayFramePtr_getFrameBlock_2(void* frame, int n) __asm__("cReplayFramePtr_getFrameBlock__Fv");
@@ -1352,10 +1326,6 @@ void cReplay::writeInputStart()
 //100%
 INCLUDE_ASM("replay/replaycache", cReplay_writeInput);
 #ifdef SKIP_ASM
-extern "C" int HUFF_encode(void* src, int size, void* dst, int* state);
-
-
-
 /**
  * Writes the next piece of the input caches to the replay save data; one call per step of cReplay_getSaveData.
  *
@@ -1462,8 +1432,6 @@ void cReplay::writeCheckSumStart()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("replay/replaycache", cReplay_writeCheckSum);
 #ifdef SKIP_ASM
-extern "C" void MEM_copy(void* dst, void* src, int size);
-
 /**
  * Queues the 8-byte WriteCheckSum (Size, CheckSum) from a copy in WriteTmp and advances WriteState. writeSetup adds
  * the copied bytes to the checksum afterwards, which does not change the bytes already copied.
@@ -1479,9 +1447,6 @@ void cReplay::writeCheckSum()
 //100%
 INCLUDE_ASM("replay/replaycache", cReplay_load);
 #ifdef SKIP_ASM
-extern "C" void cReplayFrameList_addFrame(cReplayFrameList* list, void* node);
-
-
 /**
  * Loads a saved replay from a memory-card buffer and starts playing it.
  *
@@ -1513,7 +1478,7 @@ bool cReplay::load(char* buf)
         for (int i = 0; i < data->NumSaveFrames; i++) {
             cReplayFrame* node = (cReplayFrame*)allocReplayFrame();
             node->loadFrame(pp);
-            cReplayFrameList_addFrame(&FrameList, node);
+            cReplayFrameList_addFrame_view(&FrameList, node);
         }
         for (int i = 0; i < data->Players; i++) {
             if (InputCache[i] != 0) {
@@ -1546,10 +1511,7 @@ extern "C" void* func_002718A8(void* self, ...)
 //100%
 INCLUDE_ASM("replay/replaycache", func_002718E8);
 #ifdef SKIP_ASM
-
 CFM_SAV_DECLARE(replay)
-extern int kNullNameField_replay;
-extern int kNullNameField_replay_word1;
 WPR_DECLARE(replay)
 
 /**
@@ -1577,10 +1539,6 @@ extern "C" void func_002718E8(int initialize, int priority)
 //100%
 INCLUDE_ASM("replay/replaycache", cReplayFramePtr__cReplayFramePtr);
 #ifdef SKIP_ASM
-void operator_delete(int* p);
-
-extern void* cReplayFramePtr_vtbl[];
-
 /**
  * Destroys a replay frame: restores cReplayFramePtr_vtbl and frees the object when bit 0 of @p flags is set (the
  * block itself is not freed here).
@@ -1721,10 +1679,6 @@ void cReplayFramePtr::setBlockPointer(char* block)
 //100%
 INCLUDE_ASM("replay/replaycache", cReplayFrame__cReplayFrame);
 #ifdef SKIP_ASM
-void operator_delete(int* p);
-
-extern void* cReplayFramePtr_vtbl[];
-
 /**
  * Destroys a replay frame: installs the base cReplayFramePtr_vtbl and frees the object (operator_delete) when
  * @p flags bit 0 is set.
@@ -1762,7 +1716,6 @@ void cReplayHighlight::reset()
 }
 #endif
 
-extern "C" void func_002718E8(int, int);
 
 //99.38%
 INCLUDE_ASM("replay/replaycache", func_002722C0__FPv);
@@ -1803,7 +1756,6 @@ cScriptHeap::cScriptHeap(char* pHeap, int heapSize)
 //100%
 INCLUDE_ASM("replay/replaycache", cScriptHeap_AllocMem);
 #ifdef SKIP_ASM
-
 // First-fit allocation from the heap's free list (8-byte block headers); splits a block that has room to spare.
 // PORT: the unit declares it as void*(void*, int); defined under its own name bound to the symbol.
 /**
@@ -1931,8 +1883,6 @@ void cScriptHeap::FreeMem(void* pMem)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("replay/replaycache", operator_new3);
 #ifdef SKIP_ASM
-extern int kScriptHeapPointerSize;
-
 /**
  * cScriptMemOp's operator new: allocates @p size bytes from script heap @p heap, with the heap pointer stored in front
  * so the block can be freed alone.
@@ -1956,8 +1906,6 @@ void* cScriptMemOp::operator new(unsigned int size, cScriptHeap* heap)
 //99.29%
 INCLUDE_ASM("replay/replaycache", operator_new_array__FPv);
 #ifdef SKIP_ASM
-void* operator_new_array(unsigned int size, cScriptHeap* heap) __asm__("operator_new_array__FPv");
-
 /**
  * The script heap's operator new[]: allocates script heap memory through cScriptMemOp's operator new (operator_new3).
  *
@@ -1976,8 +1924,6 @@ void* operator_new_array(unsigned int size, cScriptHeap* heap)
 //100%
 INCLUDE_ASM("replay/replaycache", operator_delete1);
 #ifdef SKIP_ASM
-extern int kScriptHeapPointerSize;
-
 /**
  * cScriptMemOp's operator delete: frees memory from its operator new (operator_new3) by stepping back over the stored
  * heap pointer and returning the block to that script heap.
@@ -1996,12 +1942,10 @@ void cScriptMemOp::operator delete(void* userBlock)
 }
 #endif
 
-extern "C" void operator_delete1(void* self);
 
 //99.29%
 INCLUDE_ASM("replay/replaycache", operator_delete_array__FPv);
 #ifdef SKIP_ASM
-void operator_delete_array(void* self) __asm__("operator_delete_array__FPv");
 /**
  * Frees script heap memory by forwarding to operator_delete1.
  *
@@ -2090,9 +2034,6 @@ cScriptPlayerChannelSpline::cScriptPlayerChannelSpline()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("replay/replaycache", cScriptPlayerChannelSpline_Play);
 #ifdef SKIP_ASM
-extern "C" float GetCubicSplineValue(float* coef, float t);
-
-
 /**
  * Starts a spline channel of an in-game script sequence at its first key and evaluates its value at frame 0.
  *
@@ -2419,7 +2360,6 @@ void cInSeq::PlayAll(int loopScript)
 //100%
 INCLUDE_ASM("replay/replaycache", cInSeq_Stop);
 #ifdef SKIP_ASM
-extern "C" void* cInSeq_GetPlayer(cInSeq* self, int a1);
 extern "C" void cScriptPlayerMain_Stop(cScriptPlayerMain* p);
 
 /**
@@ -2576,7 +2516,6 @@ unsigned char cInSeq::GetScriptDataNumEntities(tInSeqScriptHeader* scriptData) {
 INCLUDE_ASM("replay/replaycache", cInSeq_GetScriptDataNumEntityVariations);
 #ifdef SKIP_ASM
 extern "C" int cScriptPlayerEntity_GetNumVariations1(tInSeqScriptEntityBlockHeader* blockHeader);
-extern "C" char* cScriptPlayerMain_GetEntityScriptData(char* scriptData, int count);
 
 /**
  * Returns the number of variations of one entity of an InSeq script.
@@ -2698,9 +2637,6 @@ void cScriptPlayerChannelBlock::Stop()
 //100%
 INCLUDE_ASM("replay/replaycache", cScriptPlayerChannelBlock_Update);
 #ifdef SKIP_ASM
-
-
-
 /**
  * Advances a block channel to a frame: drops active keys that have ended and activates every key that has started.
  *
@@ -2879,7 +2815,6 @@ cScriptPlayerChannelEvent::~cScriptPlayerChannelEvent()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("replay/replaycache", cScriptPlayerChannelEvent_Play);
 #ifdef SKIP_ASM
-extern "C" void* cScriptHeap_AllocMem(void* heap, int size);
 extern "C" tEventEntry* cScriptPlayerChannelEvent_AddActiveKey(cScriptPlayerChannelEvent* self,
                                                                tInSeqEventChannelKey* rec);
 extern "C" void cScriptPlayerChannelEvent_LoadNextScriptKey(cScriptPlayerChannelEvent* self);
@@ -3007,8 +2942,6 @@ int cScriptPlayerChannelEvent::GetNextKeyFrame()
 //100%
 INCLUDE_ASM("replay/replaycache", cScriptPlayerChannelEvent_AddActiveKey);
 #ifdef SKIP_ASM
-
-
 /**
  * Fires an event key: fills mpEventArray[mNumActiveEvents] with the key's id and its payload (the bytes after the
  * 8-byte header, when any), and counts mNumActiveEvents up.
@@ -3085,7 +3018,6 @@ cScriptPlayerChannelObject::~cScriptPlayerChannelObject()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("replay/replaycache", cScriptPlayerChannelObject_Play);
 #ifdef SKIP_ASM
-extern "C" void* cScriptHeap_AllocMem(void* heap, int size);
 extern "C" void cScriptPlayerChannelObject_LoadNextScriptKey(cScriptPlayerChannelObject* self);
 
 /**
@@ -3156,9 +3088,6 @@ void cScriptPlayerChannelObject::Stop()
 //100%
 INCLUDE_ASM("replay/replaycache", cScriptPlayerChannelObject_Update);
 #ifdef SKIP_ASM
-
-
-
 /**
  * Advances an object channel to a frame: moves active keys on, drops ended ones and activates every key that has
  * started.
@@ -3443,7 +3372,6 @@ void cScriptPlayerEntity::SetEntityVariation(int idx)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("replay/replaycache", cScriptPlayerEntity_SetupPlay);
 #ifdef SKIP_ASM
-extern "C" void* cScriptHeap_AllocMem(void* heap, int size);
 extern "C" int cScriptPlayerMain_GetInSeqCommInterface(cScriptPlayerMain* self);
 
 /**
@@ -3969,7 +3897,6 @@ extern "C" unsigned char cScriptPlayerEntity_GetType1(tInSeqScriptEntityBlockHea
 //100%
 INCLUDE_ASM("replay/replaycache", cScriptPlayerEntity_DoFrameUpdate);
 #ifdef SKIP_ASM
-
 /**
  * Advances every channel of the entity to a frame and passes the resulting events to the entity comm
  * interface.
@@ -4053,7 +3980,6 @@ INCLUDE_ASM("replay/replaycache", cScriptPlayerMain_Init);
 // PORT: array new[] with a heap argument; same symbol as the unit's operator_new_array(void*). The heap is typed:
 // clang takes operator new[](size_t, void*) for the reserved placement form and never calls it, so the host would
 // build the array over the heap object itself.
-void* operator new[](unsigned int size, cScriptHeap* heap) __asm__("operator_new_array__FPv");
 
 
 
@@ -4216,7 +4142,6 @@ void cScriptPlayerMain::SetLoop(int loopScript)
 //100%
 INCLUDE_ASM("replay/replaycache", cScriptPlayerMain_Preview);
 #ifdef SKIP_ASM
-
 /**
  * Runs the whole script at once through a preview comm interface, then restores the player's speed and loop
  * setting.
@@ -4531,7 +4456,6 @@ unsigned char cScriptPlayerMain::GetNumEntities_impl(tInSeqScriptHeader* scriptH
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("replay/replaycache", cScriptPlayerMain_GetScriptLength);
 #ifdef SKIP_ASM
-
 /**
  * Returns the script's length in frames: the longest numFrames among its entities' current variations.
  *
@@ -4606,7 +4530,6 @@ cInSeqComm* cScriptPlayerMain::GetInSeqCommInterface()
 INCLUDE_ASM("replay/replaycache", cScriptPlayerMain_GetEntityScriptData);
 #ifdef SKIP_ASM
 // LANDING: unit declares `extern "C" int cScriptPlayerMain_GetEntityScriptData();` at line ~1887 (cInSeq_GetScriptDataNumEntityVariations caller); alias used here.
-extern "C" char* cScriptPlayerMain_GetEntityScriptData_impl(char* self, int count) __asm__("cScriptPlayerMain_GetEntityScriptData");
 
 /**
  * Returns the script data block of entity @p count of InSeq script data @p scriptData.
@@ -4618,7 +4541,7 @@ extern "C" char* cScriptPlayerMain_GetEntityScriptData_impl(char* self, int coun
  * @param count  the entity index
  * @return the entity's script data block
  */
-extern "C" char* cScriptPlayerMain_GetEntityScriptData_impl(char* scriptData, int count)
+extern "C" char* cScriptPlayerMain_GetEntityScriptData(char* scriptData, int count)
 {
     tInSeqScriptHeader* header = (tInSeqScriptHeader*)scriptData;
     char* block = scriptData + header->headerSize;

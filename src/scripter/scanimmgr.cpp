@@ -3,13 +3,12 @@
 #include "animation/animdatabase.h"
 #include "scripter/scanimmgr.h"
 #include "animation/adfdatasource.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
 
 //100%
 INCLUDE_ASM("scripter/scanimmgr", cScriptAnimBankManager_cScriptAnimBankManager);
 #ifdef SKIP_ASM
-// PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-
 /**
  * Constructs a script animation bank manager with a fixed number of empty bank slots.
  *
@@ -24,7 +23,7 @@ cScriptAnimBankManager::cScriptAnimBankManager(int flags, int count, int base)
 {
     mMemFlags = flags;
     mMaxBanks = count;
-    mpBankInfo = (tScriptAnimBankInfo*)operator_new_tag(count * sizeof(tScriptAnimBankInfo), "tScriptAnimBankInfo",
+    mpBankInfo = (tScriptAnimBankInfo*)operator_new(count * sizeof(tScriptAnimBankInfo), "tScriptAnimBankInfo",
                                                         flags, 0);
     int idx = base;
     for (int i = 0; i < mMaxBanks; i++) {
@@ -40,8 +39,6 @@ cScriptAnimBankManager::cScriptAnimBankManager(int flags, int count, int base)
 //100%
 INCLUDE_ASM("scripter/scanimmgr", _$_22cScriptAnimBankManager);
 #ifdef SKIP_ASM
-void cMemMan_free(void*);
-
 /**
  * Destroys the script animation bank manager: unlinks every bank and frees its bank table.
  */
@@ -59,9 +56,7 @@ cScriptAnimBankManager::~cScriptAnimBankManager()
 INCLUDE_ASM("scripter/scanimmgr", cScriptAnimBankManager_LinkBank);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 // PORT: cMemMan_alloc is the game's tagged operator new(size, tag, flags, d); bound by asm label.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 
 struct sScLinkEntry {
     int id;             // 0x0
@@ -117,7 +112,7 @@ int cScriptAnimBankManager::LinkBank(int id, void* data)
             }
         }
         if (bankInfo->used != 0) {
-            bankInfo->map = (int*)operator_new_tag(bankInfo->used * 4, "pTableAnimID", mMemFlags, 0);
+            bankInfo->map = (int*)operator_new(bankInfo->used * 4, "pTableAnimID", mMemFlags, 0);
             int k = 0;
             for (int i = 0; i < n; i++) {
                 if (bank->items[i].ptr != 0) {
@@ -156,9 +151,6 @@ void cScriptAnimBankManager::UnlinkBank(int id)
 //100%
 INCLUDE_ASM("scripter/scanimmgr", cScriptAnimBankManager_UnlinkBanksAll);
 #ifdef SKIP_ASM
-
-
-
 /**
  * Unlinks every bank the script anim bank manager currently has linked.
  *
@@ -181,8 +173,6 @@ void cScriptAnimBankManager::UnlinkBanksAll()
 //100%
 INCLUDE_ASM("scripter/scanimmgr", cScriptAnimBankManager_GetBankInfo);
 #ifdef SKIP_ASM
-
-
 /**
  * Returns the linked bank record (0x14 bytes: user ID, bank number, data, anim count, anim ID table) with user ID
  * @p id.
@@ -206,8 +196,6 @@ void* cScriptAnimBankManager::GetBankInfo(int id)
 //100%
 INCLUDE_ASM("scripter/scanimmgr", cScriptAnimBankManager_UnlinkBank1);
 #ifdef SKIP_ASM
-void cMemMan_free(void*);
-
 /**
  * Unlinks animation bank record @p bankInfo: removes its data source from the anim database and clears the record.
  *

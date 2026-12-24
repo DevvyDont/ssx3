@@ -8,6 +8,7 @@
 // Tour's PSP DWARF ([O]), and every retail access through `this` falls on a member start (tools/gen/self_offsets.py).
 
 #include "layout.h"
+#include "bx/memory.h"
 
 struct tMdfArchive;
 struct tMdfModelHeader;
@@ -80,7 +81,6 @@ CHECK_OFFSET(tMdfHotSpot, mOffset, 0x00);
 CHECK_OFFSET(tMdfHotSpot, mBoneId, 0x0C);
 CHECK_SIZE(tMdfHotSpot, 0x10);
 
-void operator_delete(int* p);
 
 struct cMdfArchive {
     void* Archive;                  // 0x000 [O]

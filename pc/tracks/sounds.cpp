@@ -91,7 +91,7 @@ extern "C" int SNDSYS_getLargestUnusedMem(int outAddr);
 extern "C" cSSXAudio* cAudioInterface_bxAudio(void);
 extern "C" void* cSSXAudio_GetCurrAppliedVolumePtr(void* self, int a1, int a2);
 extern "C" void cSndPlayOpts_OPTS_Radius(void* self, float a, float b);
-extern "C" int cSSXAudio_GetClosestCamera(void* self, t4Vector* pos);
+int cSSXAudio_GetClosestCamera_view(void* self, t4Vector* pos) __asm__("cSSXAudio_GetClosestCamera");
 extern "C" int cSSXAudio_GetNumViews(void);
 extern "C" void* cSSXAudio_GetCameraPos(void* self, int view) __asm__("cSSXAudio_GetCameraPos__FPvi");
 extern "C" unsigned int BXrandom[6];    // bx/bxrandom.cpp: the presentation generator (cSoundSys_SndRand draws it)
@@ -472,7 +472,7 @@ void WorldSoundNow(cSSXAudio* audio, tInstanceRecord* inst, int patch)
     static int next;
     t4Vector& p = pos[next++ % kMaxQueue];
     p = *(t4Vector*)inst->m_fmTransform.m[3];
-    int h = Play(audio, patch, &p, 0x7F, inst, sSnd.radius, cSSXAudio_GetClosestCamera(audio, &p), sSnd.history,
+    int h = Play(audio, patch, &p, 0x7F, inst, sSnd.radius, cSSXAudio_GetClosestCamera_view(audio, &p), sSnd.history,
                  sSnd.vanish);
     if (Log())
         HostLog("tracks", "sounds: world patch %d at (%.0f, %.0f, %.0f): voice %d", patch, (double)p.x,
@@ -855,7 +855,7 @@ void BoxTick(cGame* game)
                             who);
                 continue;
             }
-            int h = Play(audio, b.patch, &b.at, 0x7F, key, sSnd.radius, cSSXAudio_GetClosestCamera(audio, &b.at),
+            int h = Play(audio, b.patch, &b.at, 0x7F, key, sSnd.radius, cSSXAudio_GetClosestCamera_view(audio, &b.at),
                          sSnd.history, sSnd.vanish);
             sSnd.boxPlayed++;
             if (Log())
@@ -1140,7 +1140,7 @@ extern "C" void PcTracksSoundsAt(int patch, const float at[3])
         sSnd.skipped++;
         return;
     }
-    int h = Play(audio, patch, &p, 0x7F, (void*)key, sSnd.radius, cSSXAudio_GetClosestCamera(audio, &p), sSnd.history,
+    int h = Play(audio, patch, &p, 0x7F, (void*)key, sSnd.radius, cSSXAudio_GetClosestCamera_view(audio, &p), sSnd.history,
                  sSnd.vanish);
     sSnd.boxPlayed++;
     if (Log())

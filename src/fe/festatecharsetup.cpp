@@ -23,21 +23,23 @@
 #include "be/beintplayer.h"
 #include "fe/fecustom.h"
 #include "ui/uiscreen.h"
+#include "bx/bxutil.h"
+#include "bx/mathconst.h"
+#include "bx/memnew.h"
+#include "bx/ps2main.h"
+#include "sound/audiointerface.h"
 #if !RETAIL_VTABLES
 // Host build: the classes constructed and the game's tagged operator new (cMemMan_alloc) for the new-expressions
 // below; the PS2 build calls the constructors by their C names.
 #include "fe/festateoptions.h"
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 #endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("fe/festatecharsetup", cFEStateCharSetup_onCreateScreen);
 #ifdef SKIP_ASM
 struct cUIText;
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 int cBENewPlayerInterface_getPlayerCharID(void* self, int index) __asm__("cBENewPlayerInterface_getPlayerCharID__FPvi");
 extern "C" void cFEStateCharSetup_updateWidget(cFEStateCharSetup* self);
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
 
 
 static inline void showIdx_182928(cFEStateCharSetup* self, char* name, int idx)
@@ -158,7 +160,6 @@ int cFEStateCharSetup::onWidgetMenu(cUIMenu* menu, unsigned int event, unsigned 
 //100%
 INCLUDE_ASM("fe/festatecharsetup", cFEStateCharSetup_onWidgetEvent);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cFEStateOptions_cFEStateOptions1(void* self, void* engine, int reset);
 
 
@@ -216,8 +217,6 @@ void cFEStateCharSetup::onWidgetEvent(cUIThing* item, unsigned int event)
 INCLUDE_ASM("fe/festatecharsetup", cFEStateCharSetup_updateWidget);
 #ifdef SKIP_ASM
 struct cUIText;
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-int cBENewPlayerInterface_getPlayerCharID(void* self, int index) __asm__("cBENewPlayerInterface_getPlayerCharID__FPvi");
 
 /**
  * Shows the user's character name and sets up the front-end camera and rider for the character-setup screen.
@@ -256,17 +255,12 @@ void cFEStateCharSetup::updateWidget()
 //100%
 INCLUDE_ASM("fe/festatecharsetup", cFEStateCharSetup_updateCharacter3DPos);
 #ifdef SKIP_ASM
-extern "C" void fSinCos(float* s, float* c, float angle);
-
 // A t4Vector with EA's constructors (ours has none): the pose position and the rotation quaternions.
 struct t4VectorXYZW : t4Vector {
     t4VectorXYZW() {}
     t4VectorXYZW(float ax, float ay, float az, float aw) { x = ax; y = ay; z = az; w = aw; }
 };
 
-extern t4Vector t4vect_XAxis;
-extern t4Vector t4vect_YAxis;
-extern t4Vector t4vect_ZAxis;
 
 // PORT: PS2-only VU0 macro-mode asm (quaternion product a * b).
 static inline t4VectorXYZW QuatMul_182EC0(const t4Vector& a, const t4Vector& b)
@@ -371,7 +365,6 @@ void cFEStateCharSetup::updateCharacter3DPos()
 //100%
 INCLUDE_ASM("fe/festatecharsetup", cFEStateCharSetup_show3DCharacter);
 #ifdef SKIP_ASM
-
 /**
  * Turns the character-setup screen's 3D rider on or off.
  *
@@ -401,7 +394,6 @@ void cFEStateCharSetup::show3DCharacter(int on)
 INCLUDE_ASM("fe/festatecharsetup", cFEStateRiderDetail_cFEStateRiderDetail);
 #ifdef SKIP_ASM
 extern "C" void* cFEStateCharSetup_cFEStateCharSetup(void* self, void* engine, signed char idx);
-extern void* cFEStateRiderDetail_vtbl[];
 
 #if RETAIL_VTABLES
 /**

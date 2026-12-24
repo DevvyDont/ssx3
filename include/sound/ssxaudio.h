@@ -946,6 +946,26 @@ struct cSSXAudio : cController {
     bool IsPeakChallengeEvent() __asm__("cSSXAudio_IsPeakChallengeEvent");
     bool IsPeakTimeEvent() __asm__("cSSXAudio_IsPeakTimeEvent");
     bool IsPeakPointsEvent() __asm__("cSSXAudio_IsPeakPointsEvent");
+
+    static AudioTable chatterBendCurve __asm__("cSSXAudio_chatterBendCurve");
+    static AudioTable chatterVolumeCurve __asm__("cSSXAudio_chatterVolumeCurve");
+    static AudioTable wipeoutVolumeCurve __asm__("cSSXAudio_wipeoutVolumeCurve");
+    static const AudioTable hardCarveBendCurve __asm__("cSSXAudio_hardCarveBendCurve");
+    static const AudioTable hardCarveVolumeCurve __asm__("cSSXAudio_hardCarveVolumeCurve");
+    static const AudioTable hardGlideBendCurve __asm__("cSSXAudio_hardGlideBendCurve");
+    static const AudioTable hardGlideVolumeCurve __asm__("cSSXAudio_hardGlideVolumeCurve");
+    static const AudioTable landVolumeCurve __asm__("cSSXAudio_landVolumeCurve");
+    static const AudioTable railCarveBendCurve __asm__("cSSXAudio_railCarveBendCurve");
+    static const AudioTable railGlideBendCurve __asm__("cSSXAudio_railGlideBendCurve");
+    static const AudioTable railGlideVolumeCurve __asm__("cSSXAudio_railGlideVolumeCurve");
+    static const AudioTable softCarveBendCurve __asm__("cSSXAudio_softCarveBendCurve");
+    static const AudioTable softCarveVolumeCurve __asm__("cSSXAudio_softCarveVolumeCurve");
+    static const AudioTable softGlideBendCurve __asm__("cSSXAudio_softGlideBendCurve");
+    static const AudioTable softGlideVolumeCurve __asm__("cSSXAudio_softGlideVolumeCurve");
+    static float speechCameraRange __asm__("cSSXAudio_speechCameraRange");
+    static int longAirFlag __asm__("cSSXAudio_longAirFlag");
+    static int prevLongAirFlag __asm__("cSSXAudio_prevLongAirFlag");
+    static void* loadingScreenBankName __asm__("cSSXAudio_loadingScreenBankName");
 };
 
 CHECK_OFFSET(cSSXAudio, mLanguageBigFile, 0x5728);
@@ -1129,5 +1149,40 @@ RETAIL_VTABLE_ALIAS("_vt$9cSSXAudio$12cBankMonitor", "cSSXAudio_cBankMonitor_vtb
 
 // The one audio system, created by SSXAUDIO_Init.
 extern cSSXAudio* gSSXAudio;
+
+extern char* kpAudioMixFilename;
+extern float gAerielScaling;
+extern float gAmbientScaling;
+extern float gArcadeSFXScaling;
+extern float gArcadeSpeechScaling;
+extern float gBoardScaling;
+extern float gCharSpchScaling;
+extern float gCollisionScaling;
+extern float gDeiterScaling;
+extern float gDJSpchScaling;
+extern float gEliseScaling;
+extern float gGrommetScaling;
+extern float gKaoriScaling;
+extern float gMacScaling;
+extern float gMobyScaling;
+extern float gMusicScaling;
+extern float gPASpchScaling;
+extern float gPsymonScaling;
+extern float gRocoScaling;
+extern float gSFXScaling;
+extern float gZoeScaling;
+extern void* cSSXAudio_cMusicSys_vtbl[];
+extern void* cSSXAudio_cSpeechSys_vtbl[];
+extern void* cSSXAudio_vtbl[];
+
+extern "C" int cSSXAudio_GetClosestCamera(cSSXAudio* self, int id);
+extern "C" int cSSXAudio_GetNumViews();
+extern "C" int StreamToDuckVolumeControl(int duckStream);
+extern "C" void cSSXAudio_BigChallengeBegin(cSSXAudio* self, int mission);
+extern "C" void cSSXAudio_HandleUserChunk(void* msg);
+extern "C" void cSSXAudio_Lift(cSSXAudio* self, cRider* obj);
+extern "C" void cSSXAudio_SpeakPAResult(cSSXAudio* self);
+extern "C" void SSXAUDIO_DeInit();
+extern "C" void SSXAUDIO_Init(int mode);
 
 #endif /* SOUND_SSXAUDIO_H */

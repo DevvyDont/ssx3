@@ -23,6 +23,7 @@
 // Retail bools are 4-byte ints. Unnamed fields are unk_XXX; rename only with evidence.
 
 #include "layout.h"
+#include "bx/memory.h"
 
 // tGameComm: the handshake/race state machine, cGameComm::mState (On Tour enum tGameComm, same values; retail's
 // update cGameComm_update walks them on the server and, with each Send/Recv pair swapped, on the client).
@@ -86,7 +87,6 @@ struct tServerSettings {
                                  //      syncGame); compared with the client's (9 chars) after the handshake
 };
 
-void operator_delete(int* p);    // bx/memman (operator_delete__FPi)
 
 struct cGameComm {
     int mConnected;              // 0x000 [O]; [R] 1; [U] cleared by localDisconnected (cGameComm_localDisconnected), displayError
@@ -364,5 +364,7 @@ CHECK_SIZE(cGameComm, 0x5F0);
 
 // The one game comm (On Tour: cGameComm::mGameComm), created by cGameComm_construct.
 extern cGameComm* cGameComm_mGameComm;
+
+extern "C" void cGameComm_construct(int channel, int isServer);
 
 #endif /* ONLINE_GAMECOMM_H */

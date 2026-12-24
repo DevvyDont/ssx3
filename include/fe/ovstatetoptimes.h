@@ -64,4 +64,6 @@ CHECK_OFFSET(cOVState_TOPTIMES, mIsNextScreenPending, 0xA0);
 CHECK_SIZE(cOVState_TOPTIMES, 0xA4);
 RETAIL_VTABLE_ALIAS("_vt$17cOVState_TOPTIMES", "cOVState_TOPTIMES_vtbl")
 
+extern char cOVState_TOPTIMES_vtbl[];
+
 #endif /* FE_OVSTATETOPTIMES_H */

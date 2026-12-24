@@ -1,7 +1,8 @@
 #include "common.h"
 #include "camera/trigger/cameratriggerman.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
 
-void operator_delete(int* ptr);
 
 
 //100%
@@ -101,8 +102,6 @@ void* cActiveTriggerList::find1(tCameraTrigger* key)
 //100%
 INCLUDE_ASM("camera/trigger/triggeralgorithms", cActiveTriggerList_add);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-
 /**
  * Adds a camera trigger to the front of the active trigger list.
  *
@@ -210,8 +209,6 @@ void cCameraTriggerMan::init()
 INCLUDE_ASM("camera/trigger/triggeralgorithms", cCameraTriggerMan_initOnRestart);
 #ifdef SKIP_ASM
 struct cCameraTriggerStack;
-void cCameraTriggerStack_init(cCameraTriggerStack* self) __asm__("cCameraTriggerStack_init__FP19cCameraTriggerStack");
-extern "C" void cCamera_resetChaseControllerSwitches(void);
 
 /**
  * Resets the camera trigger state for a restart, keeping the loaded triggers.

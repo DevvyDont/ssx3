@@ -14,8 +14,12 @@
 // uses the field (src/object/debouncenode.cpp). Names are ours.
 
 #include "layout.h"
+#include "bx/memory.h"
 
+struct sDebounce4730;
+struct sDebounceMgr3F38;
 struct tModelRecord;
+
 
 // One crowd member slot (8 bytes).
 struct tCrowdMember3d {
@@ -87,7 +91,6 @@ CHECK_SIZE(tCrowdBlock3d, 0x1F4);
 
 struct cBxReplayFrame;
 
-void operator_delete(int* p);
 
 struct cCrowdMan3d {
     tCrowdBlock3d mBlocks[5];       // 0x000 [R] the ctor resets all five (tCrowdBlock3d_reset); the dtor frees each block's
@@ -109,5 +112,11 @@ struct cCrowdMan3d {
 
 CHECK_OFFSET(cCrowdMan3d, mBlocks, 0x000);
 CHECK_SIZE(cCrowdMan3d, 0x9C4);
+
+extern void* TheCrowdMan3d;
+
+extern "C" void cCrowdMan3d_removeMember(sDebounceMgr3F38* self, unsigned int id);
+extern "C" void tCrowdBlock3d_selectVariant(sDebounce4730* self, int index);
+extern "C" void tCrowdBlock3d_updateAnimation(void* elem);
 
 #endif /* MAIN_CROWDMAN3D_H */

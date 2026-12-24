@@ -220,6 +220,10 @@ struct cFELoadScreen : public cLoadScreen {
     virtual bool render() __asm__("cFELoadScreen_render");              // 7
     void loadTexture(int type) __asm__("cFELoadScreen_loadTexture");
     int getTexttureID(int index) __asm__("cFELoadScreen_getTexttureID");
+
+    static char* riderNameTable[] __asm__("cFELoadScreen_riderNameTable");
+    static int flatSuffix __asm__("cFELoadScreen_flatSuffix");
+    static int smallFlatSuffix __asm__("cFELoadScreen_smallFlatSuffix");
 };
 
 CHECK_OFFSET(cFELoadScreen, mTexID, 0x010);
@@ -309,6 +313,8 @@ struct cFELoadHintState : public cUIState {
     virtual void onCreateScreen() __asm__("cFELoadHintState_onCreateScreen");
     virtual bool onGainTransition(bool) __asm__("cFELoadHintState_onGainTransition");
     virtual void onWidgetCreate(cUIThing*) __asm__("cFELoadHintState_onWidgetCreate__FPv");
+
+    static signed char hintCounter __asm__("cFELoadHintState_hintCounter");
 };
 
 CHECK_OFFSET(cFELoadHintState, mpParentModule, 0x048);
@@ -465,5 +471,16 @@ struct cGameLoadStateConquer : public cUIState {
 
 CHECK_SIZE(cGameLoadStateConquer, 0x48);
 RETAIL_VTABLE_ALIAS("_vt$21cGameLoadStateConquer", "cGameLoadStateConquer_vtbl")
+
+extern char cFELoadScreen_vtbl[];
+extern char cGameLoadScreen_vtbl[];
+extern char cGameLoadState_vtbl[];
+extern char cGameLoadStateConquer_vtbl[];
+extern char cGameLoadStateOutLodge_vtbl[];
+extern char cInitLoadScreen_vtbl[];
+extern char cLoadScreen_vtbl[];
+extern void* cFELoadHintState_vtbl[];
+extern void* cFELoadState_vtbl[];
+extern void* cFELoadStateInLodge_vtbl[];
 
 #endif /* MAIN_LOADSCREENS_H */

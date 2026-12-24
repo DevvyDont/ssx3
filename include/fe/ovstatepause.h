@@ -44,9 +44,11 @@
 
 struct cListNode;
 struct cUIEngine;
-struct cUIState;
 struct cUIScreen;
+struct cUIState;
 struct cUIThread;
+struct tARGB;
+
 
 struct cOVTemplate_PauseMenu : public cOVState {
     // cUIState (ui/uistate.h, 0x48): the vptr at 0x008:
@@ -107,6 +109,12 @@ struct cOVTemplate_PauseMenu : public cOVState {
     virtual void onUpdate() __asm__("cOVTemplate_PauseMenu_onUpdate");
     virtual void onDestroyScreen() __asm__("cOVTemplate_PauseMenu_onDestroyScreen__FPv");
     virtual void onGainFocus(cUIState* pPrevState) __asm__("cOVTemplate_PauseMenu_onGainFocus");
+
+    static tARGB lockedColour __asm__("cOVTemplate_PauseMenu_lockedColour");
+    static tARGB regularColour __asm__("cOVTemplate_PauseMenu_regularColour");
+    static tARGB selectedColour __asm__("cOVTemplate_PauseMenu_selectedColour");
+    static tARGB selectedLockedColour __asm__("cOVTemplate_PauseMenu_selectedLockedColour");
+    static unsigned char mSelectedMenuIndex __asm__("cOVTemplate_PauseMenu_mSelectedMenuIndex");
 };
 
 CHECK_OFFSET(cOVTemplate_PauseMenu, mPauseMenuOptions, 0x9C);
@@ -271,5 +279,17 @@ CHECK_OFFSET(cOVState_PAUSE_ONLINE_ERROR, miStartPingTick, 0x9C);
 CHECK_OFFSET(cOVState_PAUSE_ONLINE_ERROR, mbShouldDisplayAuxInfo, 0xA0);
 CHECK_SIZE(cOVState_PAUSE_ONLINE_ERROR, 0xA4);
 RETAIL_VTABLE_ALIAS("_vt$27cOVState_PAUSE_ONLINE_ERROR", "cOVState_PAUSE_ONLINE_ERROR_vtbl")
+
+extern char cOVState_PAUSE_BIGCHAL_vtbl[];
+extern char cOVState_PAUSE_COMPETE_vtbl[];
+extern char cOVState_PAUSE_FREERIDE_vtbl[];
+extern char cOVState_PAUSE_ONLINE_ERROR_vtbl[];
+extern char cOVState_PAUSE_ONLINE_vtbl[];
+extern char cOVState_PAUSE_OPTIONS_vtbl[];
+extern char cOVState_PAUSE_QUICKPLAY_vtbl[];
+extern char cOVState_PAUSE_SPOKE_vtbl[];
+extern char cOVTemplate_PauseMenu_vtbl[];
+
+extern "C" unsigned short* getPeakChallengeEventName(int id);
 
 #endif /* FE_OVSTATEPAUSE_H */

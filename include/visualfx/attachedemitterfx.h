@@ -19,9 +19,11 @@
 #include "vtable.h"
 #include "bx/memman.h"          // __builtin_delete (the destructor's delete)
 
-struct cRider;
-struct cFERider;
 struct cAnimModel;
+struct cFERider;
+struct cRider;
+struct tAttachedEmitterTypeData;
+
 struct cBaseClass_DynamicEmitter;    // render/particle.h
 
 struct cAttachedEmitterFX {
@@ -67,6 +69,9 @@ struct cAttachedEmitterFX {
     static void readFromReplayFrame() __asm__("cAttachedEmitterFX_readFromReplayFrame");
     static void fillEmitterTypes0To9() __asm__("cAttachedEmitterFX_fillEmitterTypes0To9");
     static void fillEmitterTypes10To19() __asm__("cAttachedEmitterFX_fillEmitterTypes10To19");
+
+    static int mInstanceCount __asm__("cAttachedEmitterFX_mInstanceCount");
+    static tAttachedEmitterTypeData* mEmitterDataArray __asm__("cAttachedEmitterFX_mEmitterDataArray");
 };
 
 CHECK_OFFSET(cAttachedEmitterFX, mBonesLookedUp, 0x000);

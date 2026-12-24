@@ -1,5 +1,8 @@
 #include "common.h"
 #include "camera/trigger/cameratriggeractions.h"
+#include "camera/trigger/cameratriggerman.h"
+#include "camera/trigger/cameratriggervolumes.h"
+#include "camera/trigger/triggeralgorithms.h"
 
 //100%
 INCLUDE_ASM("seg/seg_6D428", readTrigger);
@@ -38,8 +41,6 @@ extern "C" int readTrigger(int cursor, char **trigger, int cookie) {
 //100%
 INCLUDE_ASM("seg/seg_6D428", readVolume);
 #ifdef SKIP_ASM
-extern "C" int get_camvolume(void* reader, void** out);
-
 /**
  * Reads a camera trigger volume as one step of readTrigger() (get_camvolume()).
  *
@@ -55,8 +56,6 @@ extern "C" int readVolume(void* reader, void** out) {
 //100%
 INCLUDE_ASM("seg/seg_6D428", readBoundObj);
 #ifdef SKIP_ASM
-extern "C" int get_camboundobj(void* reader, void** out);
-
 /**
  * Reads a camera bound object as one step of readAction() (get_camboundobj()).
  *

@@ -106,4 +106,8 @@ CHECK_OFFSET(tPathStartpoint, InitTrackPath, 0x20);
 CHECK_OFFSET(tPathStartpoint, InitAIPath, 0x24);
 CHECK_SIZE(tPathStartpoint, 0x28);
 
+extern int kPathStartToUID[];
+
+extern "C" void func_0026BAE8(int initialize, int priority);
+
 #endif

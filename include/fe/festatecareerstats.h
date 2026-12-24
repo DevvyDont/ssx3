@@ -65,6 +65,12 @@ struct cFEStateCareerStats : public cFEState {
         __asm__("cFEStateCareerStats_onWidgetMenu");
     virtual void onWidgetEvent(cUIThing* item, unsigned int msg) __asm__("cFEStateCareerStats_onWidgetEvent");
     virtual bool onInputBegin(cUIInput* w) __asm__("cFEStateCareerStats_onInputBegin");
+
+    static char* highlightTextIdTable[] __asm__("cFEStateCareerStats_highlightTextIdTable");
+    static int freestyleLocationTable[] __asm__("cFEStateCareerStats_freestyleLocationTable");
+    static int raceLocationTable[] __asm__("cFEStateCareerStats_raceLocationTable");
+    static int racePeakTable[] __asm__("cFEStateCareerStats_racePeakTable");
+    static unsigned int highlightTrickTypeTable[] __asm__("cFEStateCareerStats_highlightTrickTypeTable");
 };
 
 CHECK_OFFSET(cFEStateCareerStats, mStatsState, 0x048);

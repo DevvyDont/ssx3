@@ -59,4 +59,6 @@ public:
 CHECK_SIZE(cBeing, 0x4);
 RETAIL_VTABLE_ALIAS("_vt$6cBeing", "cBeing_vtbl")
 
+extern void* cBeing_vtbl[];
+
 #endif /* OBJECT_BEING_H */

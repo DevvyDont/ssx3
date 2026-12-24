@@ -114,6 +114,9 @@ struct cFEStateMemCard : public cFEMemCard {
     static void callbackConfirmNoFreeBlocks() __asm__("cFEStateMemCard_callbackConfirmNoFreeBlocks");
     static void startProfileRead() __asm__("cFEStateMemCard_startProfileRead");
     static void startSettingsRead() __asm__("cFEStateMemCard_startSettingsRead");
+
+    static int mProfileFile __asm__("cFEStateMemCard_mProfileFile");
+    static int mStage __asm__("cFEStateMemCard_mStage");
 };
 
 CHECK_OFFSET(cFEStateMemCard, mMissingSavedFileTypeFlags, 0x22C);

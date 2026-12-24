@@ -11,12 +11,14 @@
 #include "pc_hook.h"
 #include "world/world.h"
 #include "world/worldcache.h"
+#include "bx/memnew.h"
+#include "fe/ovstates.h"
+#include "main/ssxappdtor.h"
 
 //100%
 INCLUDE_ASM("main/gamerender", cGameViewMan_cGameViewMan);
 #ifdef SKIP_ASM
 // PORT: cMemMan_alloc is the game's tagged operator new(size, tag, flags, d); bound by asm label.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 
 
 struct sCamRef22E3B8 {
@@ -80,7 +82,6 @@ extern "C" cGameViewMan22E3B8* cGameViewMan_cGameViewMan(cGameViewMan22E3B8* sel
 //100%
 INCLUDE_ASM("main/gamerender", cGameViewMan_updateViewState);
 #ifdef SKIP_ASM
-
 /**
  * Splits or joins the screen when the game's state changes: one full-screen view, or two side-by-side halves for
  * kGFSM_Gate, kGFSM_Riding and kGFSM_Finishline.
@@ -170,7 +171,6 @@ cGameViewMan::~cGameViewMan()
 //100%
 INCLUDE_ASM("main/gamerender", cGameViewMan_snapAll);
 #ifdef SKIP_ASM
-
 /**
  * Snaps the camera of every active view through its current controller's virtual slot 4 (probably snap).
  *
@@ -189,7 +189,6 @@ void cGameViewMan::snapAll()
 //100%
 INCLUDE_ASM("main/gamerender", cGameViewMan_updateAll);
 #ifdef SKIP_ASM
-
 /**
  * Updates the camera of every active view (its virtual update).
  *
@@ -207,7 +206,6 @@ void cGameViewMan::updateAll()
 //100%
 INCLUDE_ASM("main/gamerender", cGameViewMan_updateStreamFocus);
 #ifdef SKIP_ASM
-
 /**
  * Updates the streaming focus of each view's camera: cCamera_updateStreamFocus on the cameras at +0x4 for the view
  * count at +0x10.
@@ -251,34 +249,18 @@ bool cGameViewMan::isStreamReady()
 //100%
 INCLUDE_ASM("main/gamerender", cGame_cGame);
 #ifdef SKIP_ASM
-extern char cGame_vtbl[];
-extern char cGFReplayStartState_vtbl[];
-extern char cGFPodiumState_vtbl[];
-extern char cGFPostEventState_vtbl[];
-extern char cGFPreEventState_vtbl[];
-extern char cGFSessionTeleportState_vtbl[];
-extern char cGFNextHeatState_vtbl[];
-extern char cGFRidingState_vtbl[];
-extern char cGFGateState_vtbl[];
-extern char cGFTransportWaitState_vtbl[];
-extern char cGFEndWaitState_vtbl[];
-extern char cGFEndState_vtbl[];
-extern char cGameState_vtbl[];
-extern char* cGameState_mpGame;
-extern int cPauseState_StackIdx;
 extern "C" void cFadeScreen_cFadeScreen(void* self);
 extern "C" void* cGFFinishlineState_cGFFinishlineState(void* self);
 extern "C" void cGFEventStartState_cGFEventStartState(void* self);
 extern "C" void* cGFTrackStartState_cGFTrackStartState(void* self);
 extern "C" void cGFUserSelectState_cGFUserSelectState(void* self);
 extern "C" void cGFSectionLoadState_cGFSectionLoadState(void* self);
-extern "C" void cPauseState_set(int a);
 
 static inline void Base_22E968(char* s, int off)
 {
     *(void**)(s + off + 0xC) = cGameState_vtbl;
     *(int*)(s + off + 0x0) = 0;
-    cGameState_mpGame = 0;
+    cGameState::mpGame = 0;
 }
 
 static inline void Init_22E968(char* s, int off, void* vt, int id)
@@ -295,7 +277,7 @@ static inline void Init_22E968(char* s, int off, void* vt, int id)
  * Runs the module base constructor (cFadeScreen_cFadeScreen), stores cGame's vtable, clears AI, DebugFont, UI,
  * InputSync and ViewMan, clears cPauseState_StackIdx and calls cPauseState_set(0). It then constructs the cGF* state
  * objects in mStates (gate, podium, next heat, session teleport, replay start and others); each base state
- * constructor also clears cGameState_mpGame.
+ * constructor also clears cGameState::mpGame.
  *
  * Finally PauseOwner = -1, ControllerUnplugged = 0, and both TransitionMan and SplashManager entries are
  * cleared; the other subsystems are left for cGame_load.
@@ -351,7 +333,7 @@ extern "C" char* cGame_cGame(cGame* self)
  *
  * Order: C++ constructs the member states before this body runs, so the host resets the pause stack
  * (cPauseState_StackIdx, cPauseState_set(0)) after them, where retail does it first (between the subsystem pointers
- * and the states). The state constructors only set their own fields and cGameState_mpGame, and cPauseState_set only
+ * and the states). The state constructors only set their own fields and cGameState::mpGame, and cPauseState_set only
  * the pause globals, so the order changes nothing.
  */
 cGame::cGame()

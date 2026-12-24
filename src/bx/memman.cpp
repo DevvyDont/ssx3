@@ -1,8 +1,10 @@
 #include "common.h"
 #include "pc_hook.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "ealib/threads.h"
 
 extern unsigned int newmbdefault;
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 
 //100%
 INCLUDE_ASM("bx/memman", operator_new1__Fi);
@@ -43,10 +45,6 @@ void* operator_new2(int size)
 //100%
 INCLUDE_ASM("bx/memman", cMemMan_alloc);
 #ifdef SKIP_ASM
-extern void* cMemMan_m_mutex[16];
-extern "C" void MUTEX_lock(void* mutex);
-extern "C" void MUTEX_unlock(void* mutex);
-extern "C" void* cMemMan_internalAlloc(unsigned int size, unsigned int align, int flags, int top);
 #ifdef HOST
 extern "C" void PlatAllocFill(void* block, int size, unsigned int type);
 extern "C" void* PlatPresAlloc(int size, const char* name, unsigned int type);
@@ -104,7 +102,6 @@ INCLUDE_ASM("bx/memman", operator_new__FUi);
 #ifdef SKIP_ASM
 // The game's tagged operator new: its callers pass (size, name, type, headersize) and all four reach cMemMan_alloc
 // unchanged (the retail symbol's mangling records only the size).
-void* operator_new(unsigned int size, const char* name, unsigned int type, int headersize) __asm__("operator_new__FUi");
 /**
  * Allocates memory for operator new through the memory manager.
  *
@@ -119,11 +116,6 @@ void* operator_new(unsigned int size, const char* name, unsigned int type, int h
     return cMemMan_alloc(size, name, type, headersize);
 }
 #endif
-
-extern void* cMemMan_m_mutex[16];
-extern "C" void MUTEX_lock(void* mutex);
-extern "C" void MUTEX_unlock(void* mutex);
-extern "C" void cMemMan_internalFree(void* ptr);
 
 //100%
 INCLUDE_ASM("bx/memman", operator_delete__FPi);
@@ -177,8 +169,6 @@ extern "C" void cMemMan_syncMutex(void) {
 //100%
 INCLUDE_ASM("bx/memman", cMemMan_validatePools);
 #ifdef SKIP_ASM
-extern "C" void cMemMan_validate();
-
 /**
  * Checks the memory manager's pools by calling cMemMan_validate.
  */

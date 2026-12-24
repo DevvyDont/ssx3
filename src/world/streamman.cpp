@@ -2,14 +2,14 @@
 #include "bx/appman.h"
 #include "world/streamman.h"
 #include "world/worldcache.h"
+#include "bx/memory.h"
+#include "ealib/mem.h"
+#include "ealib/stream.h"
+#include "libc.h"
 
 //100%
 INCLUDE_ASM("world/streamman", __10cStreamMan);
 #ifdef SKIP_ASM
-// PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern "C" int STREAM_overhead(int a, int b, int c);
-extern "C" void* STREAM_create(int a, int b, int c, void* buf, int size);
 extern "C" void cStreamMan_reset(cStreamMan* self);
 
 static inline int cStreamMan_min(int a, int b)
@@ -31,11 +31,11 @@ cStreamMan::cStreamMan()
     size += 0x18000;
     size += 0x50000;
     size = cStreamMan_min(0x80000, size);
-    void* buf = operator_new_tag(size, "cStreamMan CDBUFFER", 0, 0);
+    void* buf = operator_new(size, "cStreamMan CDBUFFER", 0, 0);
     m_streamBuffer = (char*)buf;
-    m_streamHandle = (int)STREAM_create(2, 1, 1, buf, size);
+    m_streamHandle = (int)STREAM_create(2, 1, 1, (char*)buf, size);
     m_streamRequest = 0;
-    m_pDecompressBuffer = (char*)operator_new_tag(0x14000, "cStreamMan DECOMPRESS", 0, 0);
+    m_pDecompressBuffer = (char*)operator_new(0x14000, "cStreamMan DECOMPRESS", 0, 0);
     reset();
 }
 #endif
@@ -43,7 +43,6 @@ cStreamMan::cStreamMan()
 //100%
 INCLUDE_ASM("world/streamman", _$_10cStreamMan);
 #ifdef SKIP_ASM
-void cMemMan_free(void*);
 extern "C" void cStreamMan_purge(cStreamMan* self);
 
 /**
@@ -69,8 +68,6 @@ cStreamMan::~cStreamMan()
 //100%
 INCLUDE_ASM("world/streamman", cStreamMan_init);
 #ifdef SKIP_ASM
-extern "C" int sprintf(char* buf, const char* fmt, ...);
-
 /**
  * Sets the streamer up for a track: stores the world cache to feed and builds the stream file name
  * "|<name>.ssb" in m_filename.
@@ -123,9 +120,6 @@ void cStreamMan::reset()
 //100%
 INCLUDE_ASM("world/streamman", cStreamMan_purge);
 #ifdef SKIP_ASM
-void cMemMan_free(void*);
-extern "C" void STREAM_destroy(int h);
-
 /**
  * Releases the streamer's EA stream and frees its disc and decompression buffers.
  *
@@ -147,8 +141,6 @@ void cStreamMan::purge()
 //100%
 INCLUDE_ASM("world/streamman", cStreamMan_addStreamRequest);
 #ifdef SKIP_ASM
-extern "C" int STREAM_queuefile(int h, void* p, int a, int tag);
-
 /**
  * Starts loading a hull page by queuing a read of the track's stream file, unless a request is already
  * active.
@@ -186,8 +178,6 @@ bool cStreamMan::addStreamRequest(unsigned int uiHullID, unsigned int uiNumHullC
 //100%
 INCLUDE_ASM("world/streamman", cStreamMan_cancelStreamRequest);
 #ifdef SKIP_ASM
-extern "C" void STREAM_cancelrequest(int, int);
-
 /**
  * Cancels the active hull stream request, if there is one, and marks the streamer idle.
  *
@@ -207,7 +197,6 @@ void cStreamMan::cancelStreamRequest()
 //100%
 INCLUDE_ASM("world/streamman", cStreamMan_setBandWidthLimit);
 #ifdef SKIP_ASM
-
 static inline int imax(int a, int b)
 {
     return a > b ? a : b;
@@ -233,11 +222,10 @@ void cStreamMan::setBandWidthLimit(int rate)
 //100%
 INCLUDE_ASM("world/streamman", cStreamMan_update);
 #ifdef SKIP_ASM
-
 extern "C" bool cStreamMan_processChunk(cStreamMan* self, void* a, void* b);
-extern "C" unsigned char* STREAM_get(void* cache);
-extern "C" void STREAM_release(void* cache, void* p);
-extern "C" int STREAM_isendofstream(void* cache);
+unsigned char* STREAM_get_view(void* cache) __asm__("STREAM_get");
+void STREAM_release_view(void* cache, void* p) __asm__("STREAM_release");
+int STREAM_isendofstream_view(void* cache) __asm__("STREAM_isendofstream");
 
 /**
  * Feeds newly streamed world data from the disc stream into the world cache.
@@ -270,7 +258,7 @@ void cStreamMan::update()
             return;
         }
     }
-    chunk = STREAM_get(((void*)m_streamHandle));
+    chunk = STREAM_get_view(((void*)m_streamHandle));
     while (chunk != 0) {
         int size;
         m_fTicksLeft = m_fTicksPerChunk;
@@ -278,7 +266,7 @@ void cStreamMan::update()
         // PORT: the payload pointer is passed as an int.
         *(void**)&m_iDecompressSizeLeft = this->decompressChunk(((int)m_pDecompressBuffer), size - 8,
                 (int)(chunk + 8));
-        STREAM_release(((void*)m_streamHandle), chunk);
+        STREAM_release_view(((void*)m_streamHandle), chunk);
         *(int*)&m_pDecompressDataLeft = ((int)m_pDecompressBuffer);
         if (processChunk(m_iDecompressSizeLeft, m_pDecompressDataLeft) == 0) {
             m_bAllocFailed = 1;
@@ -287,9 +275,9 @@ void cStreamMan::update()
         if (m_bLimitBandWidth != 0) {
             break;
         }
-        chunk = STREAM_get(((void*)m_streamHandle));
+        chunk = STREAM_get_view(((void*)m_streamHandle));
     }
-    if (STREAM_isendofstream(((void*)m_streamHandle)) == 0) {
+    if (STREAM_isendofstream_view(((void*)m_streamHandle)) == 0) {
         return;
     }
     mp_WorldCache->signalPageLoadComplete(m_ActiveHull);
@@ -325,8 +313,6 @@ INCLUDE_ASM("world/streamman", cStreamMan_processChunk);
 #ifdef SKIP_ASM
 extern "C" unsigned int cWorldCache_addBxStreamDataTest(void* cache, int group, int id, int key, int size);
 extern "C" void cWorldCache_addBxStreamDataSubmit_s(void* self, int group, int id, unsigned int key, int a4) __asm__("cWorldCache_addBxStreamDataSubmit");
-extern "C" void MEM_copy(void* dst, void* src, int size);
-extern int cStreamMan_NULLCHUNK;
 
 struct sStreamMan7238 {
     void* cache;                // 0x00
@@ -355,8 +341,8 @@ struct sStreamMan7238 {
  * resource id word; a header split across buffers is completed from m_sCarryData, m_iCarrySize bytes) and
  * cWorldCache_addBxStreamDataTest asked for a destination for page m_ActiveHull: kStreamNoRoom means no room yet and
  * false is returned (the caller, cStreamMan_update, then sets m_bAllocFailed so the next call retests first); 0 means
- * the block is skipped (an empty one is submitted as cStreamMan_NULLCHUNK). Block data is copied with MEM_copy and each
- * completed block is submitted with cWorldCache_addBxStreamDataSubmit, counting down the blocks left in the page
+ * the block is skipped (an empty one is submitted as cStreamMan::NULLCHUNK). Block data is copied with MEM_copy and
+ * each completed block is submitted with cWorldCache_addBxStreamDataSubmit, counting down the blocks left in the page
  * (m_uiNumHullChunk). Leftover bytes shorter than a header are kept for the next call; when the page's last block is
  * done the rest of the buffer is dropped.
  *
@@ -465,7 +451,8 @@ bool cStreamMan::processChunk(int& pcount_, char*& pdata_)
                 self->remaining--;
                 if (self->flagC4 != 0)
                 {
-                    cWorldCache_addBxStreamDataSubmit_s(self->cache, self->group, self->id, self->key, (int)&cStreamMan_NULLCHUNK);
+                    cWorldCache_addBxStreamDataSubmit_s(self->cache, self->group, self->id, self->key,
+                                                        (int)&cStreamMan::NULLCHUNK);
                     self->flagC4 = 0;
                 }
             }

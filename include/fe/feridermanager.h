@@ -24,10 +24,10 @@
 
 #include "layout.h"
 #include "fe/ferider.h"
+#include "bx/memory.h"
 
 struct cFERider;
 
-void operator_delete(int* p);
 
 struct cFERiderManager {
     // The host has six (kMaxHumans): the online hub's rider scene shows a lobby's six riders (pc/hub/hubscene.cpp;

@@ -176,6 +176,8 @@ struct cMusicSys : virtual cStreamSys {
     static int OpenStream(SNDPLAYOPTS* entry, int n, int maxChunks, char* mem, int size)
         __asm__("cMusicSys_OpenStream");
     static void PurgeStream() __asm__("cMusicSys_PurgeStream");
+
+    static void* musicInfPath __asm__("cMusicSys_musicInfPath");
 };
 
 CHECK_OFFSET(cMusicSys, mSongConfig, 0x0004);
@@ -216,5 +218,9 @@ RETAIL_VTABLE_ALIAS("_vt$9cMusicSys$12cBankMonitor", "cBankMonitor_vtbl")
 // The music system inside the audio system (cSSXAudio::MusicSys): its constructor stores itself here (preview
 // assert "gMusicSys->GetMPFFile() != NULL"), its destructor clears it.
 extern cMusicSys* gMusicSys;
+
+extern void* cMusicSys_vtbl[];
+
+void func_002B4060(void* self);
 
 #endif /* SOUND_MUSICSYS_H */

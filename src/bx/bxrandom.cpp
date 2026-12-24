@@ -1,9 +1,7 @@
 #include "common.h"
 #include "bx/floatbits.h"
-extern "C" void cBxPseudoRng_Seed(uint* state, uint seed);
-extern "C" uint cBxPseudoRng_NextInt(uint* state);
-void BXsrand(uint seed);
-extern const uint BXrandom[];
+#include "bx/bxutil.h"
+#include "ealib/mem.h"
 
 //100%
 //https://decomp.me/scratch/ViFdz
@@ -23,7 +21,6 @@ void BXsrand(uint seed)
 
 INCLUDE_ASM("bx/bxrandom", BXrand__Fv);
 #ifdef SKIP_ASM
-
 /**
  * Draws the next number from the game's main pseudo-random generator (BXrandom) through cBxPseudoRng_NextInt().
  *
@@ -39,8 +36,6 @@ unsigned int BXrand()
 //100%
 INCLUDE_ASM("bx/bxrandom", AIrand__Fv);
 #ifdef SKIP_ASM
-extern const uint AIrandom[];
-
 /**
  * Draws the next number from the AI's own pseudo-random generator (the state at AIrandom).
  *
@@ -95,7 +90,6 @@ float AIrangernd(float param_1, float param_2)
 }
 #endif
 
-extern "C" void MEM_copy(void*, const void*, int);
 
 //100%
 INCLUDE_ASM("bx/bxrandom", AIgetseed__FPv);
@@ -125,7 +119,6 @@ void AIsetseed(void* self)
 }
 #endif
 
-extern void* InitSeed[];
 
 //100%
 INCLUDE_ASM("bx/bxrandom", cRandom_init__FPv);

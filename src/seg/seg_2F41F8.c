@@ -4,13 +4,17 @@
 #include "seg/dirtynet.h"
 #include "seg/kbreader.h"
 #include "ui/virtualkey.h"
+#include "dirtysock/dirtydnas.h"
+#include "ealib/lobbyapi.h"
+#include "libc.h"
+#include "sce/eekernel.h"
+#include "sce/libusbkb.h"
+#include "sce/sifdev.h"
 
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", LobbyMd5_final);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern char *LobbyMd5_hexDigits;
-extern void f2220(void *) __asm__("LobbyMd5_transform");
 typedef struct { unsigned count; unsigned st[4]; unsigned char buf[64]; } sMd5;
 /**
  * Finishes an MD5 hash and writes the digest as 16 raw bytes or as 32 lower-case hex characters.
@@ -35,7 +39,7 @@ void LobbyMd5_final(sMd5 *ctx, unsigned char *out, int n) {
         i++;
         fillByte = 0;
         if (i == 0x40) {
-            f2220(ctx);
+            LobbyMd5_transform(ctx);
             i = 0;
         }
     } while (i != 0x38);
@@ -47,7 +51,7 @@ void LobbyMd5_final(sMd5 *ctx, unsigned char *out, int n) {
     ctx->buf[58] = ctx->count >> 13;
     ctx->buf[59] = ctx->count >> 21;
     ctx->buf[0x3C] = ctx->count >> 29;
-    f2220(ctx);
+    LobbyMd5_transform(ctx);
     for (i = 0; i < 16; i++) {
         if ((i & 3) == 0) w = ctx->st[i >> 2];
         if (n == 16) {
@@ -86,11 +90,9 @@ INCLUDE_ASM("seg/seg_2F41F8", LobbyCrypt_setKey);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* Globals used by several functions. */
-extern unsigned LobbyCrypt_crcTable[];
 
 extern struct sCipherState LobbyCrypt_sharedState;
 
-extern int LobbyCrypt_sharedStateKeyedFlag;
 extern unsigned char str_hello_world[];
 /**
  * Keys a CRC-mixed byte-permutation stream cipher state (0x108 bytes: 256-byte permutation, index byte at +0x100, CRC
@@ -158,7 +160,6 @@ INCLUDE_ASM("seg/seg_2F41F8", LobbyCrypt_apply);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* Globals used by several functions. */
-extern unsigned LobbyCrypt_crcTable[];
 
 /**
  * XORs @p n bytes of a buffer with the keystream of the cipher state keyed by LobbyCrypt_setKey.
@@ -192,10 +193,7 @@ void LobbyCrypt_apply(struct sCipherState *cipherState, unsigned char *buf, int 
 INCLUDE_ASM("seg/seg_2F41F8", LobbyCrypt_encodeText);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern struct sCipherState LobbyCrypt_sharedState;
 
-extern void f33B0w(struct sCipherState *, unsigned char *, int, int) __asm__("LobbyCrypt_setKey");
-extern void f3530w(struct sCipherState *, unsigned char *, int) __asm__("LobbyCrypt_apply");
 extern unsigned char str_ru_paranoid[];
 /**
  * Encrypts a text into a fixed-length printable string (the inverse of LobbyCrypt_decodeText).
@@ -219,12 +217,12 @@ int LobbyCrypt_encodeText(char *out, int n, unsigned char *in, unsigned char *ci
     unsigned char ch;
     unsigned char k;
     k = 0;
-    f33B0w(&ctx, cipherKey, cipherKeyLen, cipherRounds);
-    f33B0w(&LobbyCrypt_sharedState, cipherKey, cipherKeyLen, -cipherRounds);
-    f33B0w(&LobbyCrypt_sharedState, str_ru_paranoid, -1, -1);
+    LobbyCrypt_setKey(&ctx, cipherKey, cipherKeyLen, cipherRounds);
+    LobbyCrypt_setKey(&LobbyCrypt_sharedState, cipherKey, cipherKeyLen, -cipherRounds);
+    LobbyCrypt_setKey(&LobbyCrypt_sharedState, str_ru_paranoid, -1, -1);
     for (; n > 1; n--) {
         if (in == 0) {
-            f3530w(&LobbyCrypt_sharedState, &ch, 1);
+            LobbyCrypt_apply(&LobbyCrypt_sharedState, &ch, 1);
             ch = (ch & 0x3F) + 0x20;
         } else {
             ch = *in;
@@ -232,7 +230,7 @@ int LobbyCrypt_encodeText(char *out, int n, unsigned char *in, unsigned char *ci
             if (ch == 0) in = 0;
         }
         if ((unsigned)(ch - 0x20) > 94) ch = 0x7F;
-        f3530w(&ctx, &k, 1);
+        LobbyCrypt_apply(&ctx, &k, 1);
         *out = (ch + 0x40 + (int)(k % 0x60U)) % 0x60 + 0x20;
         out++;
     }
@@ -246,7 +244,6 @@ INCLUDE_ASM("seg/seg_2F41F8", LobbyCrypt_decodeText);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern void f33B0(void *, int, int, int) __asm__("LobbyCrypt_setKey");
-extern void f3530(void *, unsigned char *, int) __asm__("LobbyCrypt_apply");
 /**
  * Decrypts a string made by LobbyCrypt_encodeText.
  *
@@ -276,7 +273,7 @@ int LobbyCrypt_decodeText(char *out, int n, unsigned char *in, int key, int keyL
         cur = in[i];
         i++;
         if (cur == 0) break;
-        f3530(ctx, &k, 1);
+        LobbyCrypt_apply(ctx, &k, 1);
         shift = k % 96U - 0x40;
         ch = (int)(cur - shift) % 96 + 0x20;
         *out = ch;
@@ -292,7 +289,6 @@ int LobbyCrypt_decodeText(char *out, int n, unsigned char *in, int key, int keyL
 INCLUDE_ASM("seg/seg_2F41F8", _SocketLookupDone);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern char DirtyNet_lookupDoneService[];
 extern int NetLib_resolveService(char *, int, int);
 extern int f4C68g(char *, int, int, int, int, int, int, int, int, int *) __asm__("NetLib_callService");
 /**
@@ -319,8 +315,6 @@ int _SocketLookupDone(int *self) {
 INCLUDE_ASM("seg/seg_2F41F8", _SocketLookupFree);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern char DirtyNet_lookupFreeService[];
-extern int NetLib_resolveService(char *, int, int);
 extern void RpcFree(void *);
 /**
  * Frees a host-name lookup made by DirtyNet_startHostLookup (its "free" function, slot +0xC).
@@ -339,13 +333,8 @@ void _SocketLookupFree(int *self) {
 INCLUDE_ASM("seg/seg_2F41F8", DirtyNet_startHostLookup);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern char DirtyNet_lookupService[];
 extern void *RpcAlloc(int);
-extern void f6210k(int *, int, int) __asm__("memset");
-extern int NetLib_resolveService(char *, int, int);
 extern int f4C68k(char *, int, int, int, int, int, int, int, int, int *) __asm__("NetLib_callService");
-extern int _SocketLookupDone(int *);
-extern void _SocketLookupFree(int *);
 int *f39C8impl(int a, int b) __asm__("DirtyNet_startHostLookup");
 /**
  * Starts an asynchronous host-name lookup on the IOP and returns its lookup object.
@@ -363,7 +352,7 @@ int *f39C8impl(int hostName, int timeout) {
     int word;
     int *lookup = RpcAlloc(92);
     if (lookup) {
-        f6210k(lookup, 0, 92);
+        memset(lookup, 0, 92);
         word = (int)_SocketLookupDone;
         lookup[3] = (int)_SocketLookupFree;
         lookup[2] = word;
@@ -397,7 +386,6 @@ HostentT *SocketLookup(void* hostName, int timeoutMs) { return DirtyNet_startHos
 INCLUDE_ASM("seg/seg_2F41F8", DirtyNet_lookupHostBlocking);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern HostentT *DirtyNet_startHostLookup(void *hostName, int timeout);
 /**
  * Resolves a host name synchronously: starts a lookup (DirtyNet_startHostLookup), spins on its done function until it
  * is nonzero, frees it and returns the address.
@@ -426,14 +414,8 @@ int DirtyNet_lookupHostBlocking(void *hostName, int timeout) {
 INCLUDE_ASM("seg/seg_2F41F8", NetConnStartup);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int NetConn_startedFlag;
 
-extern int NetConn_moduleId;
-
-extern int NetLib_isQueueStarted(void);
 extern void f5000(int) __asm__("NetLib_startQueue");
-extern int NetLib_fetchServiceDirectory(void);
-extern int NetLib_resolveService(char *, int, int);
 extern int f4C68e(char *, int, int, int, int, int, int, int, int, int *) __asm__("NetLib_callService");
 /**
  * Starts the IOP network module ('netw'/'crea') once.
@@ -464,9 +446,7 @@ int NetConnStartup(int startupParams) {
 INCLUDE_ASM("seg/seg_2F41F8", NetConnQuery);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int NetConn_moduleId;
 
-extern int NetLib_resolveService(char *, int, int);
 extern int func_003F4C68b(char *, int, int, int, int, int, int, int, int, int *) __asm__("NetLib_callService");
 /**
  * Fetches the list of network configurations from the IOP ('netw'/'list').
@@ -528,11 +508,7 @@ int NetConnConnect(int configName) {
 INCLUDE_ASM("seg/seg_2F41F8", NetConnStatus);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int NetConn_startedFlag;
 
-extern int NetConn_moduleId;
-
-extern int NetLib_resolveService(char *, int, int);
 extern int f4C68m(char *, int, int, int, int, int, int, int, int, int *) __asm__("NetLib_callService");
 /**
  * Answers a network-status query by its four-character selector.
@@ -595,7 +571,6 @@ int NetConnStatus(int tag, int statusBuf, int statusBufSize) {
 INCLUDE_ASM("seg/seg_2F41F8", NetConnMAC);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern char NetConn_macText[];
 extern const char str_0123456789abcdefUSBD_IRX[];
 extern void f3CC0(int, unsigned char *, int) __asm__("NetConnStatus");
 /**
@@ -633,9 +608,7 @@ char *NetConnMAC(void) {
 INCLUDE_ASM("seg/seg_2F41F8", NetConnDisconnect);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int NetConn_moduleId;
 
-extern int NetLib_resolveService(char *, int, int);
 extern int NetLib_callService(char *, int, int, int, int, int, int, int, int, int);
 /**
  * Asks the IOP network module to disconnect ('netw'/'shut') and waits for it.
@@ -656,13 +629,7 @@ int NetConnDisconnect(void) {
 INCLUDE_ASM("seg/seg_2F41F8", NetConnShutdown);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int NetConn_startedFlag;
 
-extern int NetConn_moduleId;
-
-extern int NetConnDisconnect(void);
-extern int NetLib_resolveService(char *, int, int);
-extern int NetLib_callService(char *, int, int, int, int, int, int, int, int, int);
 /**
  * Shuts the IOP network module down: disconnects (NetConnDisconnect), sends 'netw'/'dest' and clears the started flag
  * NetConn_startedFlag.
@@ -756,7 +723,6 @@ INCLUDE_ASM("seg/seg_2F41F8", NetConnIdleDel);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* _NETidle: the periodic callbacks run by NetConnIdle (fn 0 = free slot). */
-extern struct sTick _NETidle[16];
 
 /**
  * Removes an idle callback registered with NetConnIdleAdd (the slot whose function and argument both match).
@@ -785,14 +751,7 @@ INCLUDE_ASM("seg/seg_2F41F8", NetConnIdle);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* _NETidle: the periodic callbacks run by NetConnIdle (fn 0 = free slot). */
-extern struct sTick _NETidle[16];
 
-extern int NetConn_startedFlag;
-
-extern int NetTick(void);
-
-extern unsigned _NetConn_uNextIdleTick;
-extern int NetLib_completeReplies(void);
 /**
  * Runs DirtySock's idle processing, at most every 5 ticks while the network connection is up.
  *
@@ -821,7 +780,6 @@ void NetConnIdle(void) {
 INCLUDE_ASM("seg/seg_2F41F8", func_003F4330);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int NetTick(void);
 /**
  * Returns the millisecond tick (NetTick).
  *
@@ -928,7 +886,7 @@ struct sSifQueue {
     char *payload;                      /* 0x4DAC: the payload area */
     char *payloadEnd;                   /* 0x4DB0 */
     int iopPayload;                     /* 0x4DB4: IOP address of the payload area */
-    int *dmaIds;                        /* 0x4DB8: sceSifSetDma id of each request's DMA */
+    int *dmaIds;                        /* 0x4DB8: sceSifSetDma_view id of each request's DMA */
     int *dmaIdsEnd;                     /* 0x4DBC */
     int iopBase;                        /* 0x4DC0: the IOP-side copy (sceSifAllocIopHeap) */
     struct sSifCb *c;                   /* 0x4DC4 */
@@ -940,10 +898,11 @@ struct sSifQueue {
     int writeOff;                       /* 0x4DDC: payload offset of the next request */
     int pos;                            /* 0x4DE0 */
     int payloadSize;                    /* 0x4DE4 */
-    int threadId;                       /* 0x4DE8: the queue thread (CreateThread; NetLib_onPollAlarm wakes it) */
+    int threadId;                       /* 0x4DE8: the queue thread (CreateThread_view; NetLib_onPollAlarm wakes it) */
     int sendAlarmId;                    /* 0x4DEC: the wake alarm NetLib_queueRequest arms for a blocking request, -1 none */
     int pollAlarmId;                    /* 0x4DF0: the alarm NetLib_onPollAlarm re-arms itself with, -1 none */
-    int intcHandlerId;                  /* 0x4DF4: the Count interrupt handler (AddIntcHandler2, NetLib_onCountInterrupt) */
+    int intcHandlerId;                  /* 0x4DF4: the Count interrupt handler (AddIntcHandler2_view,
+                                                                                NetLib_onCountInterrupt) */
     volatile unsigned last;             /* 0x4DF8: Count at the last update */
     int pad4DFC;
     volatile ulong total;               /* 0x4E00 */
@@ -1001,9 +960,7 @@ INCLUDE_ASM("seg/seg_2F41F8", NetLib_onPollAlarm);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
-extern int f4C50(int) __asm__("iWakeupThread");
 extern int f3B80(int, void *, void *) __asm__("iSetAlarm");
-void NetLib_onPollAlarm(int a, int b, struct sSifQueue *s);
 /**
  * Alarm handler that wakes the IOP queue thread when a reply has arrived, re-arming itself while requests are pending.
  *
@@ -1019,7 +976,7 @@ void NetLib_onPollAlarm(int alarmId, int alarmTime, struct sSifQueue *queue) {
     if (alarmId == queue->sendAlarmId) queue->sendAlarmId = -1;
     if (alarmId == queue->pollAlarmId) queue->pollAlarmId = -1;
     if (queue->tail != queue->head) {
-        if (queue->b[queue->tail].key == queue->a[queue->tail].key) f4C50(queue->threadId);
+        if (queue->b[queue->tail].key == queue->a[queue->tail].key) iWakeupThread(queue->threadId);
         if (queue->sendAlarmId < 0 && queue->pollAlarmId < 0) queue->pollAlarmId = f3B80(0x10, (void *)NetLib_onPollAlarm,
                 queue);
     }
@@ -1030,8 +987,7 @@ void NetLib_onPollAlarm(int alarmId, int alarmTime, struct sSifQueue *queue) {
 INCLUDE_ASM("seg/seg_2F41F8", NetLib_queueThread);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int NetLib_completeReplies(void);
-extern int SleepThread(void);
+extern int SleepThread_view(void) __asm__("SleepThread");
 extern volatile int NetLib_queueSleepingFlag;
 /**
  * Entry point of the IOP queue thread (created by NetLib_startQueue): forever processes arrived replies (NetLib_completeReplies) and
@@ -1041,7 +997,7 @@ void NetLib_queueThread(void) {
     while (1) {
         NetLib_completeReplies();
         NetLib_queueSleepingFlag = 1;
-        SleepThread();
+        SleepThread_view();
         NetLib_queueSleepingFlag = 0;
     }
 }
@@ -1060,21 +1016,15 @@ typedef struct { unsigned int data; unsigned int addr; unsigned int size; unsign
 extern struct { unsigned char b; char pad[11]; int w; } NetLib_noWaitCmdPacket;
 extern volatile int NetLib_queueSemaWaitCode;
 extern volatile int NetLib_replyWaitCode;
-extern int WaitSema(int);
-extern int SignalSema(int);
-extern int NetLib_completeReplies(void);
-extern int GetThreadId(void);
+extern int SignalSema_view(int) __asm__("SignalSema");
 extern void func_0041605C(char *, char *, int);
-extern void SyncDCache(int, int);
-extern int sceSifSetDma(sceSifDmaData *, int);
-extern int NetTick(void);
+extern void SyncDCache_view(int, int) __asm__("SyncDCache");
+extern int sceSifSetDma_view(sceSifDmaData *, int) __asm__("sceSifSetDma");
 extern void sceSifSendCmd(int, void *, int, int, int, int);
-extern int SetAlarm(int, void *, void *);
-extern int SleepThread(void);
-extern unsigned int strlen(const char *);
+extern int SetAlarm_view(int, void *, void *) __asm__("SetAlarm");
 
 /* Writes back the D-cache over [a, a + n). */
-static __inline__ void f4528_wb(int a, int n) { SyncDCache(a, a + n); }
+static __inline__ void f4528_wb(int a, int n) { SyncDCache_view(a, a + n); }
 
 /**
  * Queues a request to an IOP service and sends it over SIF DMA; optionally blocks until the reply.
@@ -1129,7 +1079,7 @@ int NetLib_queueRequest(struct sSifEnt *cl, int flags, int fno, int callArg, cha
     NetLib_queueSemaWaitCode = 0;
     if ((queue->head + 1) % queue->cnt == queue->tail) {
         while ((queue->head + 1) % queue->cnt == queue->tail) {
-            SignalSema(queue->sema);
+            SignalSema_view(queue->sema);
             NetLib_completeReplies();
             WaitSema(queue->sema);
         }
@@ -1145,7 +1095,7 @@ int NetLib_queueRequest(struct sSifEnt *cl, int flags, int fno, int callArg, cha
         avail = queue->pos - 0x40;
     }
     if (avail < size) {
-        SignalSema(queue->sema);
+        SignalSema_view(queue->sema);
         return -1;
     }
     nowait = flags & 1;
@@ -1184,23 +1134,24 @@ int NetLib_queueRequest(struct sSifEnt *cl, int flags, int fno, int callArg, cha
     dma[1].addr = queue->iopReqs + queue->head * sizeof(struct sSifReq);
     dma[1].size = 0x20;
     dma[1].mode = 0;
-    queue->dmaIds[queue->head] = dma[0].size != 0 ? sceSifSetDma(&dma[0], 2) : sceSifSetDma(&dma[1], 1);
+    queue->dmaIds[queue->head] = dma[0].size != 0 ? sceSifSetDma_view(&dma[0], 2) : sceSifSetDma_view(&dma[1], 1);
     while (queue->dmaIds[queue->head] == 0) {
         tickNow = NetTick();
         while (tickNow == NetTick()) {
         }
-        queue->dmaIds[queue->head] = dma[0].size != 0 ? sceSifSetDma(&dma[0], 2) : sceSifSetDma(&dma[1], 1);
+        queue->dmaIds[queue->head] = dma[0].size != 0 ? sceSifSetDma_view(&dma[0], 2) : sceSifSetDma_view(&dma[1], 1);
     }
     if (nowait) sceSifSendCmd(1, &NetLib_noWaitCmdPacket, NetLib_noWaitCmdPacket.b, 0, 0, 0);
     key = queue->nextKey;
     if (size > 0) queue->writeOff = off + (asize & ~0x3F);
     queue->nextKey = (queue->nextKey + 1) % queue->keyLimit;
     queue->head = (queue->head + 1) % queue->cnt;
-    SignalSema(queue->sema);
-    if (queue->sendAlarmId < 0 && fn == SIF_DONE_WAIT) queue->sendAlarmId = SetAlarm(8, (void *)NetLib_onPollAlarm, queue);
+    SignalSema_view(queue->sema);
+    if (queue->sendAlarmId < 0 && fn == SIF_DONE_WAIT) queue->sendAlarmId = SetAlarm_view(8,
+            (void *)NetLib_onPollAlarm, queue);
     if (fn == SIF_DONE_WAIT) {
         NetLib_replyWaitCode = 2;
-        SleepThread();
+        SleepThread_view();
         NetLib_replyWaitCode = 0;
     }
     return key;
@@ -1220,12 +1171,7 @@ INCLUDE_ASM("seg/seg_2F41F8", NetLib_completeReplies);
 
 /* NetLib_queue: the SIF request queue (layout from every user in this unit). Requests a[] are sent, results b[] come
    back with the same key; c[] holds the completion callback (fn 0 = none, 1 = store result and wake th). */
-extern struct sSifQueue NetLib_queue;
 
-extern volatile int NetLib_queueSemaWaitCode;
-extern int WaitSema(int);
-extern int SignalSema(int);
-extern int WakeupThread(int);
 /**
  * Completes every IOP request whose reply has arrived, in order.
  *
@@ -1249,7 +1195,7 @@ int NetLib_completeReplies(void) {
         NetLib_queueSemaWaitCode = 0;
         key = queue->b[queue->tail].key;
         if (key != queue->a[queue->tail].key) {
-            SignalSema(queue->sema);
+            SignalSema_view(queue->sema);
             return n;
         }
         th = 0;
@@ -1275,7 +1221,7 @@ int NetLib_completeReplies(void) {
             queue->pos += (queue->a[queue->tail].payloadSize + 0x3F) & ~0x3F;
         }
         queue->tail = (queue->tail + 1) % queue->cnt;
-        SignalSema(queue->sema);
+        SignalSema_view(queue->sema);
         if (th != 0) WakeupThread(th);
         n++;
     }
@@ -1320,7 +1266,6 @@ INCLUDE_ASM("seg/seg_2F41F8", NetLib_resolveService);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* NetLib_queue: the SIF request queue (layout from every user in this unit). Requests a[] are sent, results b[] come
    back with the same key; c[] holds the completion callback (fn 0 = none, 1 = store result and wake th). */
-extern struct sSifQueue NetLib_queue;
 
 int f4C98impl(struct sSifEnt *c, int k1, int k2) __asm__("NetLib_resolveService");
 /**
@@ -1369,10 +1314,8 @@ INCLUDE_ASM("seg/seg_2F41F8", NetLib_fetchServiceDirectory);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* NetLib_queue: the SIF request queue (layout from every user in this unit). Requests a[] are sent, results b[] come
    back with the same key; c[] holds the completion callback (fn 0 = none, 1 = store result and wake th). */
-extern struct sSifQueue NetLib_queue;
 
 extern int func_003F4C68d(int *, int, int, int, int, int, int, int, int, int) __asm__("NetLib_callService");
-extern int NetLib_completeReplies(void);
 /**
  * Fetches the IOP's service directory into the queue and waits until every queued request has completed.
  *
@@ -1439,14 +1382,13 @@ int NetTick(void) {
 INCLUDE_ASM("seg/seg_2F41F8", NetLib_writeBackRange);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern void SyncDCache(int, int);
 /**
  * Writes a memory range back from the data cache (SyncDCache over @p start .. @p start + @p size).
  *
  * @param start  first address
  * @param size  byte count
  */
-void NetLib_writeBackRange(int start, int size) { SyncDCache(start, start + size); }
+void NetLib_writeBackRange(int start, int size) { SyncDCache_view(start, start + size); }
 #endif
 
 //100%
@@ -1499,11 +1441,8 @@ INCLUDE_ASM("seg/seg_2F41F8", NetLib_pingIop);
 
 /* NetLib_queue: the SIF request queue (layout from every user in this unit). Requests a[] are sent, results b[] come
    back with the same key; c[] holds the completion callback (fn 0 = none, 1 = store result and wake th). */
-extern struct sSifQueue NetLib_queue;
 
 extern struct { unsigned char b; char pad[11]; int w; } NetLib_addressCmdPacket;
-extern void FlushCache(int);
-extern void sceSifSendCmd(int, void *, int, int, int, int);
 /**
  * Checks that the IOP side of the request queue answers.
  *
@@ -1543,10 +1482,7 @@ INCLUDE_ASM("seg/seg_2F41F8", NetLib_startQueue);
 #ifdef SKIP_ASM
 /* NetLib_queue: the SIF request queue (layout from every user in this unit). Requests a[] are sent, results b[] come
    back with the same key; c[] holds the completion callback (fn 0 = none, 1 = store result and wake th). */
-extern struct sSifQueue NetLib_queue;
 
-extern int NetLib_queueStartedFlag;
-extern char NetLib_queueThreadStack[];   /* the queue thread's stack (0x2000 bytes) */
 extern int _gp;   /* the linker-script $gp value (0x4A30F0, D_004A30F0); gas never addresses _gp off $gp */
 
 /* What NetLib_startQueue DMAs to the IOP buffer's first 0x40 bytes: per region, its IOP start / end and EE address. */
@@ -1574,18 +1510,12 @@ struct sThreadParam {
     unsigned int option;
 };
 
-extern void f5000_6210(void *, int, int) __asm__("memset");
 /* sceSifSendCmd (sceSifSendCmd) returns its packet id; the unit declares it void. */
 extern int f5000_61B0(int, void *, int, int, int, int) __asm__("sceSifSendCmd");
-extern int sceSifAllocIopHeap(int);
-extern int sceSifDmaStat(int);
-extern void sceSifInitCmd(void);
-extern int CreateSema(struct sSemaParam *);
-extern int CreateThread(struct sThreadParam *);
-extern int AddIntcHandler2(int, int (*)(int, void *), int, void *);
-extern int EnableIntc(int);
-extern void StartThread(int, void *);
-extern int NetLib_onCountInterrupt(int, void *);
+extern int CreateSema_view(struct sSemaParam *) __asm__("CreateSema");
+extern int CreateThread_view(struct sThreadParam *) __asm__("CreateThread");
+extern int AddIntcHandler2_view(int, int (*)(int, void *), int, void *) __asm__("AddIntcHandler2");
+extern void StartThread_view(int, void *) __asm__("StartThread");
 
 /**
  * Starts the EE-IOP request queue NetLib_queue.
@@ -1614,7 +1544,7 @@ int NetLib_startQueue(void) {
     // ORIGINAL-PTR: the queue's areas are shared with the IOP, so the EE uses them through its uncached segment
     // (address & 0x0FFFFFFF | 0x20000000, a hardware address segment); their EE addresses go to the IOP as words of
     // the header, and Sony SDK sceSifDmaData holds the DMA source address as an unsigned int
-    f5000_6210(queue, 0, 20032);
+    memset(queue, 0, 20032);
     queue->headerWord0 = 0x10;
     queue->keyLimit = 0x7FFFFFFF;
     queue->beg = (struct sSifEnt *)(((int)&queue->buf[0] & 0xFFFFFFF) | 0x20000000);
@@ -1664,7 +1594,7 @@ int NetLib_startQueue(void) {
     dma.addr = queue->iopBase;
     dma.size = 0x40;
     dma.mode = 0;
-    id = sceSifSetDma(&dma, 1);
+    id = sceSifSetDma_view(&dma, 1);
     if (id == 0) return -3;
     while (sceSifDmaStat(id) >= 0) {
     }
@@ -1672,7 +1602,7 @@ int NetLib_startQueue(void) {
     dma.addr = queue->iopReqs;
     dma.size = 0x200;
     dma.mode = 0;
-    id = sceSifSetDma(&dma, 1);
+    id = sceSifSetDma_view(&dma, 1);
     if (id == 0) return -4;
     while (sceSifDmaStat(id) >= 0) {
     }
@@ -1685,11 +1615,11 @@ int NetLib_startQueue(void) {
     queue->tail = 1;
     queue->head = 1;
     queue->payloadSize = queue->payloadEnd - queue->payload;
-    f5000_6210(&sema, 0, sizeof(sema));
+    memset(&sema, 0, sizeof(sema));
     sema.init_count = 1;
     sema.max_count = 1;
     sema.option = 0;
-    queue->sema = CreateSema(&sema);
+    queue->sema = CreateSema_view(&sema);
     queue->sendAlarmId = -1;
     queue->pollAlarmId = -1;
     tp.func = NetLib_queueThread;
@@ -1698,11 +1628,11 @@ int NetLib_startQueue(void) {
     tp.stackSize = 0x2000;
     tp.gpReg = &_gp;
     tp.option = 0;
-    queue->threadId = CreateThread(&tp);
+    queue->threadId = CreateThread_view(&tp);
     if (queue->threadId <= 0) return -5;
-    queue->intcHandlerId = AddIntcHandler2(2, NetLib_onCountInterrupt, -1, queue);
+    queue->intcHandlerId = AddIntcHandler2_view(2, NetLib_onCountInterrupt, -1, queue);
     EnableIntc(2);
-    StartThread(queue->threadId, queue);
+    StartThread_view(queue->threadId, queue);
     NetLib_queueStartedFlag = 1;
     return 0;
 }
@@ -1714,15 +1644,7 @@ INCLUDE_ASM("seg/seg_2F41F8", NetLib_stopQueue);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* NetLib_queue: the SIF request queue (layout from every user in this unit). Requests a[] are sent, results b[] come
    back with the same key; c[] holds the completion callback (fn 0 = none, 1 = store result and wake th). */
-extern struct sSifQueue NetLib_queue;
 
-extern int NetLib_queueStartedFlag;
-
-extern void ReleaseAlarm(int);
-extern void RemoveIntcHandler(int, int);
-extern void TerminateThread(int);
-extern void DeleteThread(int);
-extern void DeleteSema(int);
 /**
  * Stops the EE-IOP request queue: releases its alarms, removes the interrupt handler, terminates and deletes the queue
  * thread, deletes the semaphore and clears the started flag NetLib_queueStartedFlag.
@@ -1748,7 +1670,6 @@ int NetLib_stopQueue(void) {
 INCLUDE_ASM("seg/seg_2F41F8", NetLib_isQueueStarted);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int NetLib_queueStartedFlag;
 
 /**
  * Returns whether the EE-IOP request queue has been started (NetLib_queueStartedFlag, set by NetLib_startQueue).
@@ -1796,13 +1717,6 @@ struct sSess {
 INCLUDE_ASM("seg/seg_2F41F8", NetSession_create);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern char NetSession_createService[];
-extern void *RpcAlloc(int);
-extern void *f6210h(void *, int, int) __asm__("memset");
-extern void f5478_SyncDCache(void *, void *) __asm__("SyncDCache");
-extern void FlushCache(int);
-extern void RpcFree(void *);
-extern int NetLib_resolveService(char *, int, int);
 extern int f5478_4C68(char *, int, int, int, int, int, int, int, int, struct sSess *) __asm__("NetLib_callService");
 /**
  * Creates a network packet session on the IOP ('sess'/'crea').
@@ -1823,14 +1737,14 @@ struct sSess *NetSession_create(int size) {
 
     session = RpcAlloc(size + 156);
     if (session == 0) return 0;
-    f6210h(session, 0, 156);
+    memset(session, 0, 156);
     session->addr = (struct sSessAddr *)((int)&session->space[0x3F] & ~0x3F);
     session->recvSize = size;
     session->recvBuf = (unsigned char *)&session->addr[2];
-    f6210h(session->addr, 0, 0x20);
-    f6210h(session->recvBuf, 0, session->recvSize);
-    f5478_SyncDCache(session->addr, session->addr + 1);
-    f5478_SyncDCache(session->recvBuf, session->recvBuf + session->recvSize);
+    memset(session->addr, 0, 0x20);
+    memset(session->recvBuf, 0, session->recvSize);
+    SyncDCache(session->addr, session->addr + 1);
+    SyncDCache(session->recvBuf, session->recvBuf + session->recvSize);
     FlushCache(0);
     NetLib_resolveService(NetSession_createService, 'sess', 'crea');
     f5478_4C68(NetSession_createService, 1, 0, size, 0, 0, 0, 0, 1, session);
@@ -1846,9 +1760,6 @@ struct sSess *NetSession_create(int size) {
 INCLUDE_ASM("seg/seg_2F41F8", NetSession_destroy);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern char NetSession_destroyService[];
-extern int NetLib_resolveService(char *, int, int);
-extern void RpcFree(void *);
 /**
  * Destroys a network packet session: sends 'sess'/'dest' for its id and waits, then frees it (RpcFree).
  *
@@ -1865,10 +1776,7 @@ void NetSession_destroy(int *session) {
 INCLUDE_ASM("seg/seg_2F41F8", NetSession_connect);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern char NetSession_connectService[];
-extern int NetLib_resolveService(char *, int, int);
 extern int f5638_4C68(char *, int, int, int, struct sSessAddr *, int, int, int, int, int) __asm__("NetLib_callService");
-extern void f5638_SyncDCache(void *, void *) __asm__("SyncDCache");
 /* the address block's peer as a BSD sockaddr_in; sin_zero (8 bytes) is cleared as two words */
 typedef struct { unsigned short family; unsigned short port; int addr; int sin_zero0; int sin_zero1; } SA5638;
 /**
@@ -1900,7 +1808,7 @@ int NetSession_connect(struct sSess *self, unsigned addr, int port) {
     self->addr->peer.sa_data[3] = addrShift;
     addrShift >>= 8;
     self->addr->peer.sa_data[2] = addrShift;
-    f5638_SyncDCache(self->addr, self->addr + 1);
+    SyncDCache(self->addr, self->addr + 1);
     NetLib_resolveService(NetSession_connectService, 'sess', 'conn');
     f5638_4C68(NetSession_connectService, 0, self->id, 0, self->addr, 0x10, 0, 0, 0, 0);
     self->recvLength = 0;
@@ -1912,9 +1820,6 @@ int NetSession_connect(struct sSess *self, unsigned addr, int port) {
 INCLUDE_ASM("seg/seg_2F41F8", NetSession_disconnect);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern char NetSession_disconnectService[];
-extern int NetLib_resolveService(char *, int, int);
-extern void func_00416210b(void *, int, int) __asm__("memset");
 /**
  * Disconnects a network packet session ('sess'/'disc', not waited for), zeroes its address block (+0x4) and clears the
  * received-byte count (+0x10).
@@ -1924,7 +1829,7 @@ extern void func_00416210b(void *, int, int) __asm__("memset");
 int NetSession_disconnect(struct sSess *self) {
     NetLib_resolveService(NetSession_disconnectService, 'sess', 'disc');
     NetLib_callService(NetSession_disconnectService, 0, self->id, 0, 0, 0, 0, 0, 0, 0);
-    func_00416210b(self->addr, 0, 0x20);
+    memset(self->addr, 0, 0x20);
     self->recvLength = 0;
     return 0;
 }
@@ -1934,10 +1839,7 @@ int NetSession_disconnect(struct sSess *self) {
 INCLUDE_ASM("seg/seg_2F41F8", NetSession_getStatus);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern char NetSession_statusService[];
-extern int NetLib_resolveService(char *, int, int);
 extern int c57_4C68(char *, int, int, int, int, int, struct sSessAddr *, int, int, int) __asm__("NetLib_callService");
-int NetSession_getStatus_impl(struct sSess *self, int key) __asm__("NetSession_getStatus");
 /**
  * Returns one field of a network packet session's status.
  *
@@ -1949,7 +1851,7 @@ int NetSession_getStatus_impl(struct sSess *self, int key) __asm__("NetSession_g
  * @param key  selector ('port', 'addr', 'lprt', 'ladr', 'ibuf')
  * @return the selected value
  */
-int NetSession_getStatus_impl(struct sSess *self, int key) {
+int NetSession_getStatus(struct sSess *self, int key) {
     NetLib_resolveService(NetSession_statusService, 'sess', 'stat');
     c57_4C68(NetSession_statusService, 0, self->id, 0, 0, 0, self->addr, 0x20, 1, 0);
     if (key == 'port') {
@@ -1986,8 +1888,6 @@ INCLUDE_ASM("seg/seg_2F41F8", NetSession_send);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* The gathered payload NetSession_send sends: the 12-byte header, the data and the 0-length end of the list. */
 typedef struct { struct sSifSeg header; struct sSifSeg data; int end; } sSessSendList;
-extern char NetSession_sendService[];
-extern int NetLib_resolveService(char *, int, int);
 extern int c59_4C68(char *, int, int, int, sSessSendList *, int, int, int, int, int) __asm__("NetLib_callService");
 extern void c59_5908(int *) __asm__("NetSession_update");
 /**
@@ -2072,7 +1972,6 @@ INCLUDE_ASM("seg/seg_2F41F8", NetSession_peek);
 /* A network session (NetSession_peek / NetSession_recv read from its receive buffer f18). */
 
 extern char NetSession_peekService[];
-extern int NetLib_resolveService(char *, int, int);
 extern void a70_47D8(unsigned char *, unsigned char *) __asm__("InvalidDCache");
 extern int a70_4C68(char *, int, int, int, int, int, unsigned char *, int, int (*)(void), struct sSess *)
     __asm__("NetLib_callService");
@@ -2132,11 +2031,8 @@ extern char NetSession_recvService[];
 extern int c38_5A70(struct sSess *, int, int, int) __asm__("NetSession_peek");
 extern void c38_605C(char *, void *, int) __asm__("func_0041605C");
 extern void c38_47D8(unsigned char *, unsigned char *) __asm__("InvalidDCache");
-extern int NetLib_resolveService(char *, int, int);
 extern int c38_4C68(char *, int, int, int, int, int, unsigned char *, int, int (*)(void), struct sSess *)
     __asm__("NetLib_callService");
-extern int NetSession_onRecvDone(void);
-int NetSession_recv_impl(struct sSess *self, int a, int b, char *buf, int max) __asm__("NetSession_recv");
 /**
  * Reads and consumes the next received packet of a network packet session.
  *
@@ -2150,7 +2046,7 @@ int NetSession_recv_impl(struct sSess *self, int a, int b, char *buf, int max) _
  * @param max  data output size
  * @return the data length, or -1 when no packet is waiting
  */
-int NetSession_recv_impl(struct sSess *self, int kindOut, int argOut, char *buf, int max) {
+int NetSession_recv(struct sSess *self, int kindOut, int argOut, char *buf, int max) {
     int dataStart;
     int n = c38_5A70(self, kindOut, argOut, 0);
     if (n >= 0) {
@@ -2177,7 +2073,6 @@ int NetSession_recv_impl(struct sSess *self, int kindOut, int argOut, char *buf,
 INCLUDE_ASM("seg/seg_2F41F8", NetSession_getTick);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int NetTick(void);
 /**
  * Returns the millisecond tick (NetTick); the session argument its callers pass is ignored.
  *
@@ -2190,7 +2085,6 @@ int NetSession_getTick(void) { return NetTick(); }
 INCLUDE_ASM("seg/seg_2F41F8", kbReader_loadModules);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern unsigned int strlen(const char *);
 
 /* struct sKbRead, a USB keyboard's read buffer: seg/kbreader.h. */
 
@@ -2217,7 +2111,6 @@ struct sKb {
 extern struct sKb kbReader_state;
 
 extern char *strcpy(char *, const char *);
-extern char* strcat(char *, const char *);
 extern int fBA68(char *, int, const char *) __asm__("sceSifLoadModule");
 /**
  * Loads the USB driver modules USBD.IRX and USBKB.IRX from a directory.
@@ -2254,8 +2147,7 @@ fail:
 INCLUDE_ASM("seg/seg_2F41F8", kbReader_unloadModule);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int sceSifStopModule(int, int, int, int *);
-extern int sceSifUnloadModule(int);
+extern int sceSifUnloadModule_view(int) __asm__("sceSifUnloadModule");
 /**
  * Stops and unloads an IOP module by its id (sceSifStopModule, then sceSifUnloadModule).
  *
@@ -2268,7 +2160,7 @@ int kbReader_unloadModule(int handle, int errorValue) {
     int result = 0;
     if (handle >= 0) {
         if (sceSifStopModule(handle, 0, 0, buf) < 0) result = errorValue;
-        if (sceSifUnloadModule(handle) < 0) result = errorValue;
+        if (sceSifUnloadModule_view(handle) < 0) result = errorValue;
     }
     return result;
 }
@@ -2280,9 +2172,7 @@ INCLUDE_ASM("seg/seg_2F41F8", kbReader_startInfoQuery);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* kbReader_state: the USB keyboard state. D_00525F88 (+8) is the sceUsbKbGetInfo block and D_00526010 (+0x90) the
    max-connect word handed to sceUsbKbInit; ents[] are 0x8C-byte read buffers with a ready flag at +0x88. */
-extern struct sKb kbReader_state;
 
-extern int sceUsbKbGetInfo(void *);
 /**
  * Starts an asynchronous USB keyboard connection query.
  *
@@ -2306,9 +2196,7 @@ INCLUDE_ASM("seg/seg_2F41F8", kbReader_finishInfoQuery);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* kbReader_state: the USB keyboard state. D_00525F88 (+8) is the sceUsbKbGetInfo block and D_00526010 (+0x90) the
    max-connect word handed to sceUsbKbInit; ents[] are 0x8C-byte read buffers with a ready flag at +0x88. */
-extern struct sKb kbReader_state;
 
-extern int f810(int, int *) __asm__("sceUsbKbSync");
 /**
  * Finishes the USB keyboard connection query started by kbReader_startInfoQuery.
  *
@@ -2322,7 +2210,7 @@ int kbReader_finishInfoQuery(void) {
     int syncResult;
     int syncBusy;
     int i;
-    syncBusy = f810(1, &syncResult);
+    syncBusy = sceUsbKbSync(1, &syncResult);
     if (syncBusy != 0) return syncBusy;
     for (i = 0; i < kbReader_state.cnt; i++) {
         if (kbReader_state.prev[i] != kbReader_state.v[i]) kbReader_state.onConnect(i, kbReader_state.v[i]);
@@ -2339,7 +2227,6 @@ INCLUDE_ASM("seg/seg_2F41F8", kbReader_findFreeKeyboard);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* kbReader_state: the USB keyboard state. D_00525F88 (+8) is the sceUsbKbGetInfo block and D_00526010 (+0x90) the
    max-connect word handed to sceUsbKbInit; ents[] are 0x8C-byte read buffers with a ready flag at +0x88. */
-extern struct sKb kbReader_state;
 
 /**
  * Finds the next connected USB keyboard, starting at @p i and wrapping, whose read buffer is not holding unread data
@@ -2367,10 +2254,7 @@ INCLUDE_ASM("seg/seg_2F41F8", kbReader_startRead);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* kbReader_state: the USB keyboard state. D_00525F88 (+8) is the sceUsbKbGetInfo block and D_00526010 (+0x90) the
    max-connect word handed to sceUsbKbInit; ents[] are 0x8C-byte read buffers with a ready flag at +0x88. */
-extern struct sKb kbReader_state;
 
-extern int kbReader_findFreeKeyboard(int);
-extern int sceUsbKbRead(int, struct sKbRead *);
 /**
  * Starts reading the next USB keyboard that has room (kbReader_findFreeKeyboard from the one after the current, +0xA4).
  *
@@ -2399,9 +2283,7 @@ INCLUDE_ASM("seg/seg_2F41F8", kbReader_finishRead);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* kbReader_state: the USB keyboard state. D_00525F88 (+8) is the sceUsbKbGetInfo block and D_00526010 (+0x90) the
    max-connect word handed to sceUsbKbInit; ents[] are 0x8C-byte read buffers with a ready flag at +0x88. */
-extern struct sKb kbReader_state;
 
-extern int f810(int, int *) __asm__("sceUsbKbSync");
 /**
  * Finishes the USB keyboard read started by kbReader_startRead.
  *
@@ -2414,7 +2296,7 @@ extern int f810(int, int *) __asm__("sceUsbKbSync");
 int kbReader_finishRead(void) {
     int syncResult;
     int syncStatus;
-    syncStatus = f810(0, &syncResult);
+    syncStatus = sceUsbKbSync(0, &syncResult);
     if (syncStatus != 0) return syncStatus;
     {
         struct sKbRead *readBuf = &kbReader_state.ents[kbReader_state.cur];
@@ -2444,14 +2326,7 @@ INCLUDE_ASM("seg/seg_2F41F8", kbReader_init);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* kbReader_state: the USB keyboard state. D_00525F88 (+8) is the sceUsbKbGetInfo block and D_00526010 (+0x90) the
    max-connect word handed to sceUsbKbInit; ents[] are 0x8C-byte read buffers with a ready flag at +0x88. */
-extern struct sKb kbReader_state;
 
-extern int kbReader_loadModules(char *, char *);
-extern int f0C028(int *) __asm__("sceUsbKbInit");
-extern void f5F08(void) __asm__("kbReader_startInfoQuery");
-extern int f5F88(void) __asm__("kbReader_finishInfoQuery");
-extern void f6358(int, int) __asm__("kbReader_defaultOnConnect");
-extern int f61C8(int) __asm__("kbReader_defaultIdleHook");
 static inline struct sKb *ctl(void) { return &kbReader_state; }
 /**
  * Starts the USB keyboard reader.
@@ -2473,7 +2348,7 @@ static inline struct sKb *ctl(void) { return &kbReader_state; }
 int kbReader_init(char *name, char *str, struct sKbRead *ents, void (*onConnect)(int, int), int (*idleHook)(int)) {
     int i;
     if (kbReader_loadModules(name, str) < 0) return -1;
-    if (f0C028(&kbReader_state.cnt) == -1) return -1;
+    if (sceUsbKbInit(&kbReader_state.cnt) == -1) return -1;
     if (ctl()->cnt > 8) ctl()->cnt = 8;
     ctl()->ents = ents;
     for (i = 0; i < ctl()->cnt; i++) {
@@ -2485,10 +2360,10 @@ int kbReader_init(char *name, char *str, struct sKbRead *ents, void (*onConnect)
     kbReader_state.period = 0x3C;
     kbReader_state.tick = 0x3C;
     kbReader_state.flag = 0;
-    kbReader_state.onConnect = onConnect ? onConnect : f6358;
-    kbReader_state.idleHook = idleHook ? idleHook : f61C8;
-    f5F08();
-    while (f5F88()) ;
+    kbReader_state.onConnect = onConnect ? onConnect : kbReader_defaultOnConnect;
+    kbReader_state.idleHook = idleHook ? idleHook : kbReader_defaultIdleHook;
+    kbReader_startInfoQuery();
+    while (kbReader_finishInfoQuery()) ;
     return 0;
 }
 #endif
@@ -2499,10 +2374,7 @@ INCLUDE_ASM("seg/seg_2F41F8", kbReader_shutdown);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* kbReader_state: the USB keyboard state. D_00525F88 (+8) is the sceUsbKbGetInfo block and D_00526010 (+0x90) the
    max-connect word handed to sceUsbKbInit; ents[] are 0x8C-byte read buffers with a ready flag at +0x88. */
-extern struct sKb kbReader_state;
 
-extern int sceUsbKbEnd(void);
-extern int kbReader_unloadModule_62F8(int, int) __asm__("kbReader_unloadModule");
 /**
  * Shuts the USB keyboard reader down: ends the keyboard library (sceUsbKbEnd) and unloads USBKB.IRX and USBD.IRX
  * (kbReader_unloadModule with error values 1 and 2).
@@ -2512,8 +2384,8 @@ extern int kbReader_unloadModule_62F8(int, int) __asm__("kbReader_unloadModule")
 int kbReader_shutdown(void) {
     int unloadErrors;
     sceUsbKbEnd();
-    unloadErrors = kbReader_unloadModule_62F8(kbReader_state.fd[1], 1);
-    return unloadErrors | kbReader_unloadModule_62F8(kbReader_state.fd[0], 2);
+    unloadErrors = kbReader_unloadModule(kbReader_state.fd[1], 1);
+    return unloadErrors | kbReader_unloadModule(kbReader_state.fd[0], 2);
 }
 #endif
 
@@ -2521,7 +2393,6 @@ int kbReader_shutdown(void) {
 INCLUDE_ASM("seg/seg_2F41F8", kbReader_getMaxKeyboards);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern struct sKb kbReader_state;
 
 /**
  * Returns the number of USB keyboards the reader handles (the max-connect word kbReader_state.cnt).
@@ -2535,12 +2406,6 @@ int kbReader_getMaxKeyboards(void) { return kbReader_state.cnt; }
 INCLUDE_ASM("seg/seg_2F41F8", kbReader_defaultOnConnect);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int sceUsbKbSetLEDStatus(int, int);
-extern int sceUsbKbSetLEDMode(int, int);
-extern void sceUsbKbSync(int, int *);
-extern void sceUsbKbClearRbuf(int);
-extern void sceUsbKbSetRepeat(int, int, int);
-extern void sceUsbKbSetCodeType(int, int);
 /**
  * Default connect callback of the USB keyboard reader: sets up a keyboard that has just connected.
  *
@@ -2568,7 +2433,6 @@ void kbReader_defaultOnConnect(int keyboard, int on) {
 INCLUDE_ASM("seg/seg_2F41F8", kbReader_setQueryPeriod);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern struct sKb kbReader_state;
 /**
  * Sets how many reader updates pass between USB keyboard connection queries (kbReader_state +0xB8).
  *
@@ -2583,13 +2447,7 @@ INCLUDE_ASM("seg/seg_2F41F8", kbReader_update);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* kbReader_state: the USB keyboard state. D_00525F88 (+8) is the sceUsbKbGetInfo block and D_00526010 (+0x90) the
    max-connect word handed to sceUsbKbInit; ents[] are 0x8C-byte read buffers with a ready flag at +0x88. */
-extern struct sKb kbReader_state;
 
-extern int kbReader_finishInfoQuery(void);
-extern int kbReader_finishRead(void);
-extern void kbReader_startInfoQuery(void);
-extern void kbReader_startRead(void);
-void kbReader_update_63F0(void) __asm__("kbReader_update");
 /**
  * Runs one step of the USB keyboard reader.
  *
@@ -2598,7 +2456,7 @@ void kbReader_update_63F0(void) __asm__("kbReader_update");
  * counter (+0xB4) advances, and past the period (+0xB8) it restarts at 0 and queries the connections (kbReader_startInfoQuery),
  * else it starts reading the next keyboard (kbReader_startRead).
  */
-void kbReader_update_63F0(void) {
+void kbReader_update(void) {
     switch (kbReader_state.st) {
     case 1: kbReader_finishInfoQuery(); break;
     case 0: break;
@@ -2621,7 +2479,6 @@ INCLUDE_ASM("seg/seg_2F41F8", kbReader_takeReadBuffer);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* kbReader_state: the USB keyboard state. D_00525F88 (+8) is the sceUsbKbGetInfo block and D_00526010 (+0x90) the
    max-connect word handed to sceUsbKbInit; ents[] are 0x8C-byte read buffers with a ready flag at +0x88. */
-extern struct sKb kbReader_state;
 
 /**
  * Takes a USB keyboard's read buffer when it holds unread data.
@@ -2644,7 +2501,6 @@ INCLUDE_ASM("seg/seg_2F41F8", kbReader_isConnected);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* kbReader_state: the USB keyboard state. D_00525F88 (+8) is the sceUsbKbGetInfo block and D_00526010 (+0x90) the
    max-connect word handed to sceUsbKbInit; ents[] are 0x8C-byte read buffers with a ready flag at +0x88. */
-extern struct sKb kbReader_state;
 
 /**
  * Returns whether a USB keyboard is connected (its flag at kbReader_state +0x10).
@@ -2659,9 +2515,6 @@ int kbReader_isConnected(int keyboard) { return kbReader_state.v[keyboard] != 0;
 INCLUDE_ASM("seg/seg_2F41F8", kbReader_updateAnyConnected);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern void kbReader_update(void);
-extern int kbReader_isConnected(int);
-extern int kbReader_getMaxKeyboards(void);
 /**
  * Runs the USB keyboard reader once (kbReader_update) and returns 1 when any keyboard is connected, else 0.
  *
@@ -2703,7 +2556,6 @@ INCLUDE_ASM("seg/seg_2F41F8", kbReader_getVirtualKey);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern short kbReader_numLockKeypadTable[], kbReader_defaultKeyTable[];
-extern short *kbReader_getAltKeyMapEntry(unsigned int);
 /**
  * Translates a USB key code to its virtual-key byte (byte 1 of its key-map entry).
  *
@@ -2733,9 +2585,6 @@ void kbReader_getVirtualKey(char *out, struct sKbRead *flags, int mode, int keyC
 INCLUDE_ASM("seg/seg_2F41F8", kbReader_getKeyChar);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern unsigned char kbReader_keypadCharTable[];
-extern int f268(int, int, int, int) __asm__("sceUsbKbCnvRawCode");
-void kbReader_getKeyChar_impl(unsigned char *self, int *fl, int kb, unsigned code) __asm__("kbReader_getKeyChar");
 /**
  * Translates a USB key code to its character, stored in byte 1 of the output pair @p self.
  *
@@ -2747,13 +2596,13 @@ void kbReader_getKeyChar_impl(unsigned char *self, int *fl, int kb, unsigned cod
  * @param kb  keyboard layout passed to sceUsbKbCnvRawCode
  * @param code  USB HID key code
  */
-void kbReader_getKeyChar_impl(unsigned char *self, int *fl, int kb, unsigned code) {
+void kbReader_getKeyChar(unsigned char *self, int *fl, int kb, unsigned code) {
     unsigned keypadIndex = code - 84;
     if (keypadIndex < 0x10) {
         if (code < 89 || (fl[0] & 1)) self[1] = kbReader_keypadCharTable[keypadIndex];
         else self[1] = 0;
     } else {
-        int converted = f268(kb, fl[1], fl[0], code & 0xFFFF);
+        int converted = sceUsbKbCnvRawCode(kb, fl[1], fl[0], code & 0xFFFF);
         if (converted < 0x100) self[1] = converted;
         else self[1] = 0;
     }
@@ -2764,7 +2613,6 @@ void kbReader_getKeyChar_impl(unsigned char *self, int *fl, int kb, unsigned cod
 INCLUDE_ASM("seg/seg_2F41F8", kbReader_testModifierKey);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-int kbReader_testModifierKey_impl(unsigned flags, unsigned key, unsigned *out) __asm__("kbReader_testModifierKey");
 /**
  * Tests a modifier key, named by its Windows virtual-key code, in a USB keyboard modifier word.
  *
@@ -2777,7 +2625,7 @@ int kbReader_testModifierKey_impl(unsigned flags, unsigned key, unsigned *out) _
  * @param out  receives the masked bits when @p key is a modifier
  * @return 1 when @p key is a modifier, else 0
  */
-int kbReader_testModifierKey_impl(unsigned flags, unsigned key, unsigned *out) {
+int kbReader_testModifierKey(unsigned flags, unsigned key, unsigned *out) {
     int ok = 1;
     unsigned modifierBits = 0;
     switch (key) {
@@ -2830,9 +2678,6 @@ int kbReader_testLockKey(int lockFlags, unsigned int mode, int *out) {
 INCLUDE_ASM("seg/seg_2F41F8", kbReader_isKeyDown);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int f6700(int, int, int *) __asm__("kbReader_testModifierKey");
-extern int f67E0(int, int, int *) __asm__("kbReader_testLockKey");
-extern void f65F8(char *, struct sKbRead *, int, int) __asm__("kbReader_getVirtualKey");
 /**
  * Returns whether a virtual key is down in a USB keyboard read buffer.
  *
@@ -2850,9 +2695,9 @@ int kbReader_isKeyDown(struct sKbRead *kbdState, int mapMode, int idx, int virtK
     int res = 0;
     char buf[8];
     int key = kbdState->keycode[idx];
-    if (f6700(kbdState->mkey, virtKey, &res) == 0) {
-        if (f67E0(kbdState->led, virtKey, &res) == 0) {
-            f65F8(buf, kbdState, mapMode, key);
+    if (kbReader_testModifierKey(kbdState->mkey, virtKey, &res) == 0) {
+        if (kbReader_testLockKey(kbdState->led, virtKey, &res) == 0) {
+            kbReader_getVirtualKey(buf, kbdState, mapMode, key);
             if ((unsigned char)buf[0] == virtKey) res = 1;
         }
     }
@@ -2864,9 +2709,6 @@ int kbReader_isKeyDown(struct sKbRead *kbdState, int mapMode, int idx, int virtK
 INCLUDE_ASM("seg/seg_2F41F8", kbReader_translateKey);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern char kbReader_translatedKey;
-extern void kbReader_getVirtualKey(char *, struct sKbRead *, int, int);
-extern void kbReader_getKeyChar(char *, struct sKbRead *, int, int);
 /**
  * Translates one key code of a USB keyboard read buffer into the static pair kbReader_translatedKey: virtual-key byte
  * (kbReader_getVirtualKey) and character (kbReader_getKeyChar).
@@ -2890,9 +2732,6 @@ INCLUDE_ASM("seg/seg_2F41F8", voipRpc_call);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* SIF RPC client (voipRpc_bind binds it): voipRpc_boundFlag = bound, voipRpc_client the client data, voipRpc_sendBuffer the
    send buffer. */
-extern unsigned char voipRpc_boundFlag;
-
-extern int voipRpc_client[];
 
 struct sRpcSend { int a; int b; };
 
@@ -2933,17 +2772,7 @@ INCLUDE_ASM("seg/seg_2F41F8", voipRpc_bind);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* SIF RPC client (voipRpc_bind binds it): voipRpc_boundFlag = bound, voipRpc_client the client data, voipRpc_sendBuffer the
    send buffer. */
-extern unsigned char voipRpc_boundFlag;
 
-extern int voipRpc_client[];
-
-extern int voipRpc_statusWord[];
-
-extern int voipRpc_recvBuffer[];
-
-extern int *voipRpc_uncachedStatusWord;
-
-extern int sceSifBindRpc(int *, int, int);
 extern void func_003F6960b(int, int, int, int *, int) __asm__("voipRpc_call");
 /**
  * Binds the voice-chat SIF RPC client (server id 567, sceSifBindRpc) and registers the status word with the module.
@@ -2969,7 +2798,6 @@ INCLUDE_ASM("seg/seg_2F41F8", voipRpc_unbind);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* SIF RPC client (voipRpc_bind binds it): voipRpc_boundFlag = bound, voipRpc_client the client data, voipRpc_sendBuffer the
    send buffer. */
-extern unsigned char voipRpc_boundFlag;
 
 /**
  * Marks the voice-chat RPC client unbound (voipRpc_boundFlag = 0), which turns every later call into a no-op.
@@ -2981,7 +2809,6 @@ void voipRpc_unbind(void) { voipRpc_boundFlag = 0; }
 INCLUDE_ASM("seg/seg_2F41F8", voipRpc_connect);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int voipRpc_recvBuffer[];
 
 extern void voipRpc_call(int, int, int, int *, int);
 /**
@@ -3003,9 +2830,7 @@ void voipRpc_connect(int peerAddr, unsigned short firstPort, int secondPort)
 INCLUDE_ASM("seg/seg_2F41F8", voipRpc_disconnect);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int voipRpc_recvBuffer[];
 
-extern void voipRpc_call(int, int, int, int *, int);
 /**
  * Stops voice chat: RPC function 3.
  */
@@ -3016,9 +2841,7 @@ void voipRpc_disconnect(void) { voipRpc_call(3, 0, 0, voipRpc_recvBuffer, 0x80);
 INCLUDE_ASM("seg/seg_2F41F8", voipRpc_turnVoiceOn);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int voipRpc_recvBuffer[];
 
-extern void voipRpc_call(int, int, int, int *, int);
 /**
  * Turns the voice on: RPC function 4.
  */
@@ -3029,9 +2852,7 @@ void voipRpc_turnVoiceOn() { voipRpc_call(4, 0, 0, voipRpc_recvBuffer, 0x80); }
 INCLUDE_ASM("seg/seg_2F41F8", voipRpc_turnVoiceOff);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int voipRpc_recvBuffer[];
 
-extern void voipRpc_call(int, int, int, int *, int);
 /**
  * Turns the voice off: RPC function 5.
  */
@@ -3042,7 +2863,6 @@ void voipRpc_turnVoiceOff(void) { voipRpc_call(5, 0, 0, voipRpc_recvBuffer, 0x80
 INCLUDE_ASM("seg/seg_2F41F8", voipRpc_getStatusBit0);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int voipRpc_getStatusWord(void);
 /**
  * Returns bit 0 of the voice module's status word (voipRpc_getStatusWord).
  *
@@ -3055,9 +2875,7 @@ int voipRpc_getStatusBit0(void) { return voipRpc_getStatusWord() & 1; }
 INCLUDE_ASM("seg/seg_2F41F8", voipRpc_getVoiceLevel);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int voipRpc_recvBuffer[];
 
-extern void func_003F6960b(int, int, int, int *, int) __asm__("voipRpc_call");
 /**
  * Reads the voice level and its maximum from the voice module: RPC function 7, then the first two received words.
  *
@@ -3075,9 +2893,7 @@ void voipRpc_getVoiceLevel(int *levelOut, int *maxOut) {
 INCLUDE_ASM("seg/seg_2F41F8", voipRpc_setVoiceLevel);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int voipRpc_recvBuffer[];
 
-extern void voipRpc_call(int, int, int, int *, int);
 /**
  * Sets the voice level: RPC function 6 with the level and the maximum.
  *
@@ -3091,7 +2907,6 @@ void voipRpc_setVoiceLevel(int level, int maxLevel) { voipRpc_call(6, level, max
 INCLUDE_ASM("seg/seg_2F41F8", voipRpc_getStatusWord);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int *voipRpc_uncachedStatusWord;
 
 /**
  * Returns the voice module's status word, which the IOP writes into voipRpc_statusWord (read through the uncached pointer
@@ -3106,7 +2921,6 @@ int voipRpc_getStatusWord(void) { return *voipRpc_uncachedStatusWord; }
 INCLUDE_ASM("seg/seg_2F41F8", slogin_setStarted);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern char slogin_startedFlag;
 
 /**
  * Sets the network-account library's started flag slogin_startedFlag (slogin_init calls it first).
@@ -3120,7 +2934,6 @@ int slogin_setStarted(void) { slogin_startedFlag = 1; return 0; }
 INCLUDE_ASM("seg/seg_2F41F8", slogin_clearStarted);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern char slogin_startedFlag;
 
 /**
  * Clears the network-account library's started flag slogin_startedFlag (slogin_shutdown calls it last).
@@ -3199,8 +3012,6 @@ struct sNetAcct {
 extern struct sNetAcct *slogin_session;
 
 extern struct sNetAcct *f6728(int, int, int) __asm__("TibExtMemAlloc");
-extern unsigned f6210x(struct sNetAcct *, int, int) __asm__("memset");
-int slogin_createSession_impl(struct sNetInit *initParams) __asm__("slogin_createSession");
 /**
  * Creates the network-account session slogin_session (0x14C bytes).
  *
@@ -3212,11 +3023,11 @@ int slogin_createSession_impl(struct sNetInit *initParams) __asm__("slogin_creat
  * @param initParams  {callback table, heap}
  * @return 0
  */
-int slogin_createSession_impl(struct sNetInit *initParams) {
+int slogin_createSession(struct sNetInit *initParams) {
     struct sNetAcct *session;
     struct sNetAcct *sessionReload;
     slogin_session = f6728(initParams->heap, 332, 4);
-    f6210x(slogin_session, 0, 332);
+    memset(slogin_session, 0, 332);
     session = slogin_session;
     session->heap = initParams->heap;
     session->hdr = *initParams->callbacks;
@@ -3238,7 +3049,6 @@ INCLUDE_ASM("seg/seg_2F41F8", slogin_freeSession);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* slogin_session: the network account session (0x14C bytes, slogin_createSession). cur / saved are the current and the saved
    phase (mode + handler slots); handler slots hold untyped code addresses (callers cast them). */
-extern struct sNetAcct *slogin_session;
 
 extern int TibExtMemFree(int, char *, int, int);
 /**
@@ -3259,13 +3069,11 @@ INCLUDE_ASM("seg/seg_2F41F8", slogin_openSaveRecords);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* slogin_session: the network account session (0x14C bytes, slogin_createSession). cur / saved are the current and the saved
    phase (mode + handler slots); handler slots hold untyped code addresses (callers cast them). */
-extern struct sNetAcct *slogin_session;
 
 typedef struct { char b[0x1A]; } K6DC8;
 extern K6DC8 str_Copyright_Electronic_Arts;
 extern int fB800(void) __asm__("xorIface_get");
 extern int fC0E8(void *) __asm__("saveRec_open");
-extern int slogin_mapSaveRecordError_6DC8(int) __asm__("slogin_mapSaveRecordError");
 typedef struct { int a; int *p; struct sNetAcct *d; K6DC8 *buf; int len; int r; int v; } R6DC8;
 /**
  * Opens the save-record manager for the network-account session (saveRec_open).
@@ -3288,7 +3096,7 @@ int slogin_openSaveRecords(void) {
     req.buf = &buf;
     req.r = fB800();
     req.v = slogin_session->heap;
-    return slogin_mapSaveRecordError_6DC8(fC0E8(&req));
+    return slogin_mapSaveRecordError(fC0E8(&req));
 }
 #endif
 
@@ -3296,8 +3104,6 @@ int slogin_openSaveRecords(void) {
 INCLUDE_ASM("seg/seg_2F41F8", slogin_closeSaveRecords);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int saveRec_close(void);
-extern int slogin_mapSaveRecordError(int);
 /**
  * Closes the save-record manager (saveRec_close) and returns the error mapped by slogin_mapSaveRecordError.
  *
@@ -3312,9 +3118,7 @@ INCLUDE_ASM("seg/seg_2F41F8", slogin_startOperation);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* slogin_session: the network account session (0x14C bytes, slogin_createSession). cur / saved are the current and the saved
    phase (mode + handler slots); handler slots hold untyped code addresses (callers cast them). */
-extern struct sNetAcct *slogin_session;
 
-extern int slogin_beginOperation(int);
 /**
  * Starts a network-account operation when the session is idle (operation word +0xD0 == 4), with slogin_beginOperation.
  *
@@ -3340,7 +3144,6 @@ INCLUDE_ASM("seg/seg_2F41F8", slogin_advanceOperation);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* slogin_session: the network account session (0x14C bytes, slogin_createSession). cur / saved are the current and the saved
    phase (mode + handler slots); handler slots hold untyped code addresses (callers cast them). */
-extern struct sNetAcct *slogin_session;
 
 /**
  * Advances the running network-account operation (installed at +0xD4 by slogin_beginOperation, called by slogin_update).
@@ -3371,8 +3174,6 @@ INCLUDE_ASM("seg/seg_2F41F8", slogin_runModeStep);
 #ifdef SKIP_ASM
 /* slogin_session: the network account session (0x14C bytes, slogin_createSession). cur / saved are the current and the saved
    phase (mode + handler slots); handler slots hold untyped code addresses (callers cast them). */
-extern struct sNetAcct *slogin_session;
-extern int slogin_finishPhase(void);
 /**
  * Runs one step of the current network-account mode through its phase (+0xEC).
  *
@@ -3458,9 +3259,7 @@ INCLUDE_ASM("seg/seg_2F41F8", slogin_onCardModeError);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* slogin_session: the network account session (0x14C bytes, slogin_createSession). cur / saved are the current and the saved
    phase (mode + handler slots); handler slots hold untyped code addresses (callers cast them). */
-extern struct sNetAcct *slogin_session;
 
-extern int f7A60c(int, int) __asm__("slogin_enterCardMode");
 /**
  * Error handler of network-account modes 0..5: keeps the error in +0x148, clears it and switches to mode 7 (close the
  * save) so the operation reports the error after closing.
@@ -3473,7 +3272,7 @@ int slogin_onCardModeError(int *statusOut, int *errorInOut) {
     *statusOut = 1;
     slogin_session->pendingError = *errorInOut;
     *errorInOut = 0;
-    return f7A60c(7, 0);
+    return slogin_enterCardMode(7, 0);
 }
 #endif
 
@@ -3481,7 +3280,6 @@ int slogin_onCardModeError(int *statusOut, int *errorInOut) {
 INCLUDE_ASM("seg/seg_2F41F8", slogin_onCloseModeError);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int slogin_returnToIdle(void);
 /**
  * Error handler of network-account modes 6 and 8: returns the session to idle (slogin_returnToIdle).
  *
@@ -3496,10 +3294,7 @@ INCLUDE_ASM("seg/seg_2F41F8", slogin_enterNextCardMode);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* slogin_session: the network account session (0x14C bytes, slogin_createSession). cur / saved are the current and the saved
    phase (mode + handler slots); handler slots hold untyped code addresses (callers cast them). */
-extern struct sNetAcct *slogin_session;
 
-extern int f7A60c(int, int) __asm__("slogin_enterCardMode");
-int slogin_enterNextCardMode_impl(int *a, int *b) __asm__("slogin_enterNextCardMode");
 /**
  * Next-mode handler of network-account modes 0..5: picks the following card step of the operation.
  *
@@ -3511,7 +3306,7 @@ int slogin_enterNextCardMode_impl(int *a, int *b) __asm__("slogin_enterNextCardM
  * @param errorOut  receives the error on failure
  * @return slogin_enterCardMode's result, or 0xC
  */
-int slogin_enterNextCardMode_impl(int *statusOut, int *errorOut) {
+int slogin_enterNextCardMode(int *statusOut, int *errorOut) {
     int x; int err = 0xC;
     *statusOut = 1;
     switch (slogin_session->cur.mode) {
@@ -3523,7 +3318,7 @@ int slogin_enterNextCardMode_impl(int *statusOut, int *errorOut) {
     case 3: case 5: x = 6; break;
     default: goto fail;
     }
-    return f7A60c(x, 1);
+    return slogin_enterCardMode(x, 1);
 fail:
     *errorOut = err; *statusOut = 0; return err;
 }
@@ -3533,7 +3328,6 @@ fail:
 INCLUDE_ASM("seg/seg_2F41F8", slogin_onCloseModeDone);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int slogin_returnToIdle(void);
 /**
  * Next-mode handler of network-account modes 6 and 8: returns the session to idle and reports the operation finished.
  *
@@ -3548,9 +3342,7 @@ INCLUDE_ASM("seg/seg_2F41F8", slogin_reportKeptError);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* slogin_session: the network account session (0x14C bytes, slogin_createSession). cur / saved are the current and the saved
    phase (mode + handler slots); handler slots hold untyped code addresses (callers cast them). */
-extern struct sNetAcct *slogin_session;
 
-extern int slogin_returnToIdle(void);
 /**
  * Handler of network-account mode 7 (closing after an error): hands back the error kept in +0x148, clears it and
  * returns the session to idle.
@@ -3571,10 +3363,7 @@ INCLUDE_ASM("seg/seg_2F41F8", slogin_enterFirstMode);
 #ifdef SKIP_ASM
 /* slogin_session: the network account session (0x14C bytes, slogin_createSession). cur / saved are the current and the saved
    phase (mode + handler slots); handler slots hold untyped code addresses (callers cast them). */
-extern struct sNetAcct *slogin_session;
 
-extern int f7A60c(int, int) __asm__("slogin_enterCardMode");
-int slogin_enterFirstMode_impl(int *a, int *b) __asm__("slogin_enterFirstMode");
 /**
  * Mode-9 dispatcher of the network-account session: enters the first card mode of the operation.
  *
@@ -3586,14 +3375,14 @@ int slogin_enterFirstMode_impl(int *a, int *b) __asm__("slogin_enterFirstMode");
  * @param errorOut  receives the error on failure
  * @return slogin_enterCardMode's result, or 0xC
  */
-int slogin_enterFirstMode_impl(int *statusOut, int *errorOut) {
+int slogin_enterFirstMode(int *statusOut, int *errorOut) {
     int ret;
     if (slogin_session->cur.mode == 9) {
         *statusOut = 1;
         switch (slogin_session->st) {
-        case 0: ret = f7A60c(0, 1); break;
-        case 1: case 2: ret = f7A60c(1, 1); break;
-        case 3: ret = f7A60c(8, 1); break;
+        case 0: ret = slogin_enterCardMode(0, 1); break;
+        case 1: case 2: ret = slogin_enterCardMode(1, 1); break;
+        case 3: ret = slogin_enterCardMode(8, 1); break;
         default: ret = 0xC; *errorOut = ret; *statusOut = 0; break;
         }
     } else {
@@ -3609,11 +3398,7 @@ INCLUDE_ASM("seg/seg_2F41F8", slogin_startCreateSave);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* slogin_session: the network account session (0x14C bytes, slogin_createSession). cur / saved are the current and the saved
    phase (mode + handler slots); handler slots hold untyped code addresses (callers cast them). */
-extern struct sNetAcct *slogin_session;
 
-extern int slogin_onSaveCreated(void);
-extern int saveRec_startCreate(char *, int, int);
-extern int slogin_mapSaveRecordError_73A8(int) __asm__("slogin_mapSaveRecordError");
 /**
  * Start function of network-account mode 0: creates the "slogin" save on any port (saveRec_startCreate), with slogin_onSaveCreated
  * as completion.
@@ -3624,7 +3409,7 @@ int slogin_startCreateSave(void) {
     struct sNetAcct *session = slogin_session;
     session->cur.step.completion = slogin_onSaveCreated;
     session->cur.step.cleanup = 0;
-    return slogin_mapSaveRecordError_73A8(saveRec_startCreate("slogin", -1, 0));
+    return slogin_mapSaveRecordError(saveRec_startCreate("slogin", -1, 0));
 }
 #endif
 
@@ -3634,11 +3419,8 @@ INCLUDE_ASM("seg/seg_2F41F8", slogin_startOpenSave);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* slogin_session: the network account session (0x14C bytes, slogin_createSession). cur / saved are the current and the saved
    phase (mode + handler slots); handler slots hold untyped code addresses (callers cast them). */
-extern struct sNetAcct *slogin_session;
 
-extern int slogin_onSaveOpened_73F0(void) __asm__("slogin_onSaveOpened");
 extern int saveRec_startOpen_73F0(char *, int, int) __asm__("saveRec_startOpen");
-extern int slogin_mapSaveRecordError_73F0(int) __asm__("slogin_mapSaveRecordError");
 /**
  * Start function of network-account mode 1: opens the "slogin" save on any port (saveRec_startOpen), with slogin_onSaveOpened as
  * completion.
@@ -3647,9 +3429,9 @@ extern int slogin_mapSaveRecordError_73F0(int) __asm__("slogin_mapSaveRecordErro
  */
 int slogin_startOpenSave(void) {
     struct sNetAcct *session = slogin_session;
-    session->cur.step.completion = slogin_onSaveOpened_73F0;
+    session->cur.step.completion = slogin_onSaveOpened;
     session->cur.step.cleanup = 0;
-    return slogin_mapSaveRecordError_73F0(saveRec_startOpen_73F0("slogin", -1, 0));
+    return slogin_mapSaveRecordError(saveRec_startOpen_73F0("slogin", -1, 0));
 }
 #endif
 
@@ -3659,10 +3441,7 @@ INCLUDE_ASM("seg/seg_2F41F8", slogin_startDeleteSave);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* slogin_session: the network account session (0x14C bytes, slogin_createSession). cur / saved are the current and the saved
    phase (mode + handler slots); handler slots hold untyped code addresses (callers cast them). */
-extern struct sNetAcct *slogin_session;
 
-extern int saveRec_startDelete(char *, int, int);
-extern int slogin_mapSaveRecordError_7438(int) __asm__("slogin_mapSaveRecordError");
 /**
  * Start function of network-account mode 8: deletes the "slogin" save on any port (saveRec_startDelete), without a
  * completion.
@@ -3673,7 +3452,7 @@ int slogin_startDeleteSave(void) {
     struct sNetAcct *session = slogin_session;
     session->cur.step.completion = 0;
     session->cur.step.cleanup = 0;
-    return slogin_mapSaveRecordError_7438(saveRec_startDelete("slogin", -1, 0));
+    return slogin_mapSaveRecordError(saveRec_startDelete("slogin", -1, 0));
 }
 #endif
 
@@ -3683,7 +3462,6 @@ INCLUDE_ASM("seg/seg_2F41F8", slogin_startWriteName);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* slogin_session: the network account session (0x14C bytes, slogin_createSession). cur / saved are the current and the saved
    phase (mode + handler slots); handler slots hold untyped code addresses (callers cast them). */
-extern struct sNetAcct *slogin_session;
 
 /* A 0x11-byte name copied as a block. */
 struct sName17 { char b[17]; };
@@ -3696,9 +3474,7 @@ struct sAcctOut {
 
 extern char fn7920[] __asm__("slogin_freeNameBuffer");
 extern char fn78E0[] __asm__("slogin_onNameWritten");
-extern int saveRec_allocBuffer(char *, int, int, int);
 extern int fC548(struct sMcParams *, int, int, char *, int) __asm__("saveRec_startWriteRecord");
-extern int slogin_mapSaveRecordError_7478(int) __asm__("slogin_mapSaveRecordError");
 /**
  * Start function of network-account mode 2: writes the user name as the save's 'ACCT' record.
  *
@@ -3713,12 +3489,13 @@ int slogin_startWriteName(void) {
     struct sNetAcct *session = slogin_session;
     session->cur.step.completion = fn78E0;
     session->cur.step.cleanup = fn7920;
-    result = slogin_mapSaveRecordError_7478(saveRec_allocBuffer((char *)&session->recordBuf, session->heap, 17, 0));
+    result = slogin_mapSaveRecordError(saveRec_allocBuffer((char *)&session->recordBuf, session->heap, 17, 0));
     if (result == 0) {
         struct sNetAcct *sessionReload = slogin_session;
         struct sName17 *dst = (struct sName17 *)sessionReload->recordBuf;
         *dst = *(struct sName17 *)sessionReload->name;
-        result = slogin_mapSaveRecordError_7478(fC548(&slogin_session->params, 0x41434354, 0, slogin_session->recordBuf, 17));
+        result = slogin_mapSaveRecordError(
+                fC548(&slogin_session->params, 0x41434354, 0, slogin_session->recordBuf, 17));
     }
     return result;
 }
@@ -3730,14 +3507,10 @@ INCLUDE_ASM("seg/seg_2F41F8", slogin_startWritePassword);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* slogin_session: the network account session (0x14C bytes, slogin_createSession). cur / saved are the current and the saved
    phase (mode + handler slots); handler slots hold untyped code addresses (callers cast them). */
-extern struct sNetAcct *slogin_session;
 
 /* A 0x11-byte name copied as a block. */
 extern char fn7958[] __asm__("slogin_freePasswordBuffer");
 extern char fn7900[] __asm__("slogin_onPasswordWritten");
-extern int saveRec_allocBuffer(char *, int, int, int);
-extern int fC548(struct sMcParams *, int, int, char *, int) __asm__("saveRec_startWriteRecord");
-extern int slogin_mapSaveRecordError_7528(int) __asm__("slogin_mapSaveRecordError");
 /**
  * Start function of network-account mode 3: writes the password as the save's 'PASS' record.
  *
@@ -3750,12 +3523,13 @@ int slogin_startWritePassword(void) {
     struct sNetAcct *session = slogin_session;
     session->cur.step.completion = fn7900;
     session->cur.step.cleanup = fn7958;
-    result = slogin_mapSaveRecordError_7528(saveRec_allocBuffer((char *)&session->recordBuf, session->heap, 17, 0));
+    result = slogin_mapSaveRecordError(saveRec_allocBuffer((char *)&session->recordBuf, session->heap, 17, 0));
     if (result == 0) {
         struct sNetAcct *sessionReload = slogin_session;
         struct sName17 *dst = (struct sName17 *)sessionReload->recordBuf;
         *dst = *(struct sName17 *)sessionReload->pass;
-        result = slogin_mapSaveRecordError_7528(fC548(&slogin_session->params, 0x50415353, 0, slogin_session->recordBuf, 17));
+        result = slogin_mapSaveRecordError(
+                fC548(&slogin_session->params, 0x50415353, 0, slogin_session->recordBuf, 17));
     }
     return result;
 }
@@ -3767,13 +3541,10 @@ INCLUDE_ASM("seg/seg_2F41F8", slogin_startReadName);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* slogin_session: the network account session (0x14C bytes, slogin_createSession). cur / saved are the current and the saved
    phase (mode + handler slots); handler slots hold untyped code addresses (callers cast them). */
-extern struct sNetAcct *slogin_session;
 
 extern char fn7920[] __asm__("slogin_freeNameBuffer");
 extern char fn7840[] __asm__("slogin_onNameRead");
-extern int saveRec_allocBuffer(char *, int, int, int);
 extern int saveRec_startReadRecord(struct sMcParams *, int, int, char *, int);
-extern int slogin_mapSaveRecordError_75D8(int) __asm__("slogin_mapSaveRecordError");
 /**
  * Start function of network-account mode 4: reads the save's 'ACCT' record into a new 17-byte buffer (+0x144) with
  * saveRec_startReadRecord.
@@ -3787,10 +3558,11 @@ int slogin_startReadName(void) {
     struct sNetAcct *session = slogin_session;
     session->cur.step.completion = fn7840;
     session->cur.step.cleanup = fn7920;
-    result = slogin_mapSaveRecordError_75D8(saveRec_allocBuffer((char *)&session->recordBuf, session->heap, 17, 0));
+    result = slogin_mapSaveRecordError(saveRec_allocBuffer((char *)&session->recordBuf, session->heap, 17, 0));
     if (result == 0) {
         struct sNetAcct *sessionReload = slogin_session;
-        result = slogin_mapSaveRecordError_75D8(saveRec_startReadRecord(&sessionReload->params, 0x41434354, 0, sessionReload->recordBuf, 17));
+        result = slogin_mapSaveRecordError(saveRec_startReadRecord(&sessionReload->params, 0x41434354, 0,
+                                                                   sessionReload->recordBuf, 17));
     }
     return result;
 }
@@ -3802,13 +3574,9 @@ INCLUDE_ASM("seg/seg_2F41F8", slogin_startReadPassword);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* slogin_session: the network account session (0x14C bytes, slogin_createSession). cur / saved are the current and the saved
    phase (mode + handler slots); handler slots hold untyped code addresses (callers cast them). */
-extern struct sNetAcct *slogin_session;
 
 extern char fn7958[] __asm__("slogin_freePasswordBuffer");
 extern char fn7890[] __asm__("slogin_onPasswordRead");
-extern int saveRec_allocBuffer(char *, int, int, int);
-extern int saveRec_startReadRecord(struct sMcParams *, int, int, char *, int);
-extern int slogin_mapSaveRecordError_7658(int) __asm__("slogin_mapSaveRecordError");
 /**
  * Start function of network-account mode 5: reads the save's 'PASS' record into a new 17-byte buffer (+0x144) with
  * saveRec_startReadRecord.
@@ -3822,10 +3590,11 @@ int slogin_startReadPassword(void) {
     struct sNetAcct *session = slogin_session;
     session->cur.step.completion = fn7890;
     session->cur.step.cleanup = fn7958;
-    result = slogin_mapSaveRecordError_7658(saveRec_allocBuffer((char *)&session->recordBuf, session->heap, 17, 0));
+    result = slogin_mapSaveRecordError(saveRec_allocBuffer((char *)&session->recordBuf, session->heap, 17, 0));
     if (result == 0) {
         struct sNetAcct *sessionReload = slogin_session;
-        result = slogin_mapSaveRecordError_7658(saveRec_startReadRecord(&sessionReload->params, 0x50415353, 0, sessionReload->recordBuf, 17));
+        result = slogin_mapSaveRecordError(saveRec_startReadRecord(&sessionReload->params, 0x50415353, 0,
+                                                                   sessionReload->recordBuf, 17));
     }
     return result;
 }
@@ -3837,10 +3606,7 @@ INCLUDE_ASM("seg/seg_2F41F8", slogin_startCloseSave);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* slogin_session: the network account session (0x14C bytes, slogin_createSession). cur / saved are the current and the saved
    phase (mode + handler slots); handler slots hold untyped code addresses (callers cast them). */
-extern struct sNetAcct *slogin_session;
 
-extern int saveRec_startClose(struct sMcParams *);
-extern int slogin_mapSaveRecordError_76D8(int) __asm__("slogin_mapSaveRecordError");
 /**
  * Start function of network-account modes 6 and 7: closes the open save (saveRec_startClose with its parameters at +0x44).
  *
@@ -3850,7 +3616,7 @@ int slogin_startCloseSave(void) {
     struct sNetAcct *session = slogin_session;
     session->cur.step.completion = 0;
     session->cur.step.cleanup = 0;
-    return slogin_mapSaveRecordError_76D8(saveRec_startClose(&session->params));
+    return slogin_mapSaveRecordError(saveRec_startClose(&session->params));
 }
 #endif
 
@@ -3860,10 +3626,7 @@ INCLUDE_ASM("seg/seg_2F41F8", slogin_pollCardMode);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* slogin_session: the network account session (0x14C bytes, slogin_createSession). cur / saved are the current and the saved
    phase (mode + handler slots); handler slots hold untyped code addresses (callers cast them). */
-extern struct sNetAcct *slogin_session;
 
-extern int saveRec_update(int *, int *);
-extern int slogin_mapSaveRecordError_7708(int) __asm__("slogin_mapSaveRecordError");
 /**
  * Poll function of every network-account card mode: polls the save-record manager (saveRec_update).
  *
@@ -3880,7 +3643,7 @@ int slogin_pollCardMode(int *out) {
     st[0] = 0;
     err = out ? 0 : 7;
     if (err == 0)
-        err = slogin_mapSaveRecordError_7708(saveRec_update(st, st + 1));
+        err = slogin_mapSaveRecordError(saveRec_update(st, st + 1));
     if (err == 0) {
         pollStatus = st[0];
         *out = 0;
@@ -3930,24 +3693,20 @@ INCLUDE_ASM("seg/seg_2F41F8", slogin_onSaveCreated);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* slogin_session: the network account session (0x14C bytes, slogin_createSession). cur / saved are the current and the saved
    phase (mode + handler slots); handler slots hold untyped code addresses (callers cast them). */
-extern struct sNetAcct *slogin_session;
 
-extern int saveRec_copySaveParams(struct sMcParams *);
-extern int slogin_mapSaveRecordError_77F8(int) __asm__("slogin_mapSaveRecordError");
 /**
  * Completion of network-account mode 0: copies the save-record manager's open-save parameters (saveRec_copySaveParams) into the
  * session (+0x44).
  *
  * @return the error mapped by slogin_mapSaveRecordError
  */
-int slogin_onSaveCreated(void) { return slogin_mapSaveRecordError_77F8(saveRec_copySaveParams(&slogin_session->params)); }
+int slogin_onSaveCreated(void) { return slogin_mapSaveRecordError(saveRec_copySaveParams(&slogin_session->params)); }
 #endif
 
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", slogin_onSaveOpened);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int slogin_onSaveCreated(void);
 /**
  * Completion of network-account mode 1: the same as slogin_onSaveCreated (stores the open-save parameters).
  *
@@ -3962,10 +3721,8 @@ INCLUDE_ASM("seg/seg_2F41F8", slogin_onNameRead);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* slogin_session: the network account session (0x14C bytes, slogin_createSession). cur / saved are the current and the saved
    phase (mode + handler slots); handler slots hold untyped code addresses (callers cast them). */
-extern struct sNetAcct *slogin_session;
 
 /* A 0x11-byte name copied as a block. */
-extern int slogin_freeNameBuffer(int);
 /**
  * Completion of network-account mode 4: copies the 17 bytes read for 'ACCT' to the caller's output (+0xCC) and frees
  * the record buffer (slogin_freeNameBuffer).
@@ -3982,10 +3739,8 @@ INCLUDE_ASM("seg/seg_2F41F8", slogin_onPasswordRead);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* slogin_session: the network account session (0x14C bytes, slogin_createSession). cur / saved are the current and the saved
    phase (mode + handler slots); handler slots hold untyped code addresses (callers cast them). */
-extern struct sNetAcct *slogin_session;
 
 /* A 0x11-byte name copied as a block. */
-extern int slogin_freePasswordBuffer(int);
 /**
  * Completion of network-account mode 5: copies the 17 bytes read for 'PASS' to the caller's output + 0x11 and frees the
  * record buffer (slogin_freePasswordBuffer).
@@ -4000,7 +3755,6 @@ void slogin_onPasswordRead(void) {
 INCLUDE_ASM("seg/seg_2F41F8", slogin_onNameWritten);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int slogin_freeNameBuffer(int);
 /**
  * Completion of network-account mode 2: frees the record buffer (slogin_freeNameBuffer).
  *
@@ -4013,7 +3767,6 @@ int slogin_onNameWritten(void) { return slogin_freeNameBuffer(0); }
 INCLUDE_ASM("seg/seg_2F41F8", slogin_onPasswordWritten);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int slogin_freePasswordBuffer(int);
 /**
  * Completion of network-account mode 3: frees the record buffer (slogin_freePasswordBuffer).
  *
@@ -4028,10 +3781,8 @@ INCLUDE_ASM("seg/seg_2F41F8", slogin_freeNameBuffer);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* slogin_session: the network account session (0x14C bytes, slogin_createSession). cur / saved are the current and the saved
    phase (mode + handler slots); handler slots hold untyped code addresses (callers cast them). */
-extern struct sNetAcct *slogin_session;
 
 extern int saveRec_freeBuffer_7920(char *, int, int, int) __asm__("saveRec_freeBuffer");
-extern int slogin_mapSaveRecordError_7920(int) __asm__("slogin_mapSaveRecordError");
 /**
  * Frees the network-account record buffer (+0x144, 17 bytes) with saveRec_freeBuffer. Used for the 'ACCT' modes.
  *
@@ -4039,7 +3790,7 @@ extern int slogin_mapSaveRecordError_7920(int) __asm__("slogin_mapSaveRecordErro
  * @return the error mapped by slogin_mapSaveRecordError
  */
 int slogin_freeNameBuffer(int ignored) {
-    return slogin_mapSaveRecordError_7920(saveRec_freeBuffer_7920(slogin_session->recordBuf, slogin_session->heap, 17, 0));
+    return slogin_mapSaveRecordError(saveRec_freeBuffer_7920(slogin_session->recordBuf, slogin_session->heap, 17, 0));
 }
 #endif
 
@@ -4049,10 +3800,8 @@ INCLUDE_ASM("seg/seg_2F41F8", slogin_freePasswordBuffer);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* slogin_session: the network account session (0x14C bytes, slogin_createSession). cur / saved are the current and the saved
    phase (mode + handler slots); handler slots hold untyped code addresses (callers cast them). */
-extern struct sNetAcct *slogin_session;
 
 extern int saveRec_freeBuffer_7958(char *, int, int, int) __asm__("saveRec_freeBuffer");
-extern int slogin_mapSaveRecordError_7958(int) __asm__("slogin_mapSaveRecordError");
 /**
  * Frees the network-account record buffer (+0x144, 17 bytes) with saveRec_freeBuffer; identical to slogin_freeNameBuffer and used
  * for the 'PASS' modes.
@@ -4061,7 +3810,7 @@ extern int slogin_mapSaveRecordError_7958(int) __asm__("slogin_mapSaveRecordErro
  * @return the error mapped by slogin_mapSaveRecordError
  */
 int slogin_freePasswordBuffer(int ignored) {
-    return slogin_mapSaveRecordError_7958(saveRec_freeBuffer_7958(slogin_session->recordBuf, slogin_session->heap, 17, 0));
+    return slogin_mapSaveRecordError(saveRec_freeBuffer_7958(slogin_session->recordBuf, slogin_session->heap, 17, 0));
 }
 #endif
 
@@ -4071,11 +3820,9 @@ INCLUDE_ASM("seg/seg_2F41F8", slogin_beginOperation);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* slogin_session: the network account session (0x14C bytes, slogin_createSession). cur / saved are the current and the saved
    phase (mode + handler slots); handler slots hold untyped code addresses (callers cast them). */
-extern struct sNetAcct *slogin_session;
 
 extern char fn6EE0[] __asm__("slogin_advanceOperation");
 extern char fn7328[] __asm__("slogin_enterFirstMode");
-int f7990(unsigned a) __asm__("slogin_beginOperation");
 /**
  * Begins network-account operation @p operation.
  *
@@ -4086,7 +3833,7 @@ int f7990(unsigned a) __asm__("slogin_beginOperation");
  * @param operation  operation (0 create, 1 save, 2 load, 3 delete)
  * @return 0, or 0xF for an unknown operation
  */
-int f7990(unsigned operation) {
+int slogin_beginOperation(unsigned operation) {
     int errorCode = 0;
     unsigned i;
     slogin_session->st = operation;
@@ -4119,9 +3866,7 @@ INCLUDE_ASM("seg/seg_2F41F8", slogin_endOperation);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* slogin_session: the network account session (0x14C bytes, slogin_createSession). cur / saved are the current and the saved
    phase (mode + handler slots); handler slots hold untyped code addresses (callers cast them). */
-extern struct sNetAcct *slogin_session;
 
-extern int slogin_returnToIdle(void);
 /**
  * Ends the network-account operation: marks the session idle (operation 4), removes the operation poll and the
  * dispatcher and returns to mode 10 (slogin_returnToIdle).
@@ -4143,23 +3888,15 @@ INCLUDE_ASM("seg/seg_2F41F8", slogin_enterCardMode);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* slogin_session: the network account session (0x14C bytes, slogin_createSession). cur / saved are the current and the saved
    phase (mode + handler slots); handler slots hold untyped code addresses (callers cast them). */
-extern struct sNetAcct *slogin_session;
 
 // (prototype from their definition at line 1929)
-int slogin_onCloseModeError_7A60(void) __asm__("slogin_onCloseModeError");
 
 // (prototype from their definition at line 1917)
-int slogin_onCardModeError(int *a, int *b);
 
 // (prototype from their definition at line 1960)
-void slogin_onCloseModeDone_7A60(int *a) __asm__("slogin_onCloseModeDone");
 
 // (prototype from their definition at line 1967)
-int slogin_reportKeptError(int a, int *b);
 
-extern int slogin_runModeStep();
-extern int slogin_enterNextCardMode();
-extern int slogin_installCardFunctions(void);
 /**
  * Enters a network-account card mode.
  *
@@ -4187,7 +3924,7 @@ int slogin_enterCardMode(int mode, unsigned char copy) {
             slogin_session->cur.nextModeFn = (void *)slogin_enterNextCardMode;
             break;
         case 6: case 8:
-            slogin_session->cur.nextModeFn = (void *)slogin_onCloseModeDone_7A60;
+            slogin_session->cur.nextModeFn = (void *)slogin_onCloseModeDone;
             break;
         case 7:
             slogin_session->cur.nextModeFn = (void *)slogin_reportKeptError;
@@ -4203,7 +3940,7 @@ int slogin_enterCardMode(int mode, unsigned char copy) {
             slogin_session->cur.errorFn = (void *)slogin_onCardModeError;
             break;
         case 6: case 8:
-            slogin_session->cur.errorFn = (void *)slogin_onCloseModeError_7A60;
+            slogin_session->cur.errorFn = (void *)slogin_onCloseModeError;
             break;
         case 7:
             slogin_session->cur.errorFn = (void *)slogin_reportKeptError;
@@ -4220,9 +3957,7 @@ INCLUDE_ASM("seg/seg_2F41F8", slogin_returnToIdle);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* slogin_session: the network account session (0x14C bytes, slogin_createSession). cur / saved are the current and the saved
    phase (mode + handler slots); handler slots hold untyped code addresses (callers cast them). */
-extern struct sNetAcct *slogin_session;
 
-extern int slogin_finishPhase(void);
 /**
  * Returns the network-account session to mode 10 (idle) with no step, next-mode or error handler, and finishes the
  * phase (slogin_finishPhase).
@@ -4245,37 +3980,26 @@ INCLUDE_ASM("seg/seg_2F41F8", slogin_installCardFunctions);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* slogin_session: the network account session (0x14C bytes, slogin_createSession). cur / saved are the current and the saved
    phase (mode + handler slots); handler slots hold untyped code addresses (callers cast them). */
-extern struct sNetAcct *slogin_session;
 
 // (prototype from their definition at line 2049)
-int slogin_startWritePassword(void);
 
 // (prototype from their definition at line 1996)
-int slogin_startOpenSave(void);
 
 // (prototype from their definition at line 2114)
-int slogin_startCloseSave(void);
 
 // (prototype from their definition at line 2025)
-int slogin_startWriteName(void);
 
 // (prototype from their definition at line 2169)
-int slogin_defaultPhase2_7C00(void) __asm__("slogin_defaultPhase2");
 
 // (prototype from their definition at line 1982)
-int slogin_startCreateSave(void);
 
 // (prototype from their definition at line 2009)
-int slogin_startDeleteSave(void);
 
 // (prototype from their definition at line 2127)
-int slogin_pollCardMode(int *out);
 
 // (prototype from their definition at line 2095)
-int slogin_startReadPassword(void);
 
 // (prototype from their definition at line 2073)
-int slogin_startReadName(void);
 
 /**
  * Installs the card functions of the current network-account mode and resets its phase to 4.
@@ -4309,7 +4033,7 @@ int slogin_installCardFunctions(void) {
         if (slogin_session->cur.mode < 9) slogin_session->cur.step.poll = (void *)slogin_pollCardMode;
         else errorCode = 13;
         if (errorCode == 0) {
-            if (slogin_session->cur.mode < 9) slogin_session->cur.step.finish = (void *)slogin_defaultPhase2_7C00;
+            if (slogin_session->cur.mode < 9) slogin_session->cur.step.finish = (void *)slogin_defaultPhase2;
             else errorCode = 13;
         }
     }
@@ -4325,7 +4049,6 @@ INCLUDE_ASM("seg/seg_2F41F8", slogin_finishPhase);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* slogin_session: the network account session (0x14C bytes, slogin_createSession). cur / saved are the current and the saved
    phase (mode + handler slots); handler slots hold untyped code addresses (callers cast them). */
-extern struct sNetAcct *slogin_session;
 
 /**
  * Finishes the current network-account mode's phase: phase 5, with the start, poll and phase-2 functions, the
@@ -4359,7 +4082,6 @@ typedef struct { int size; unsigned *digest; } sDigestBlock;
 /* The CRC interface's reset / update / finish slots (as sMcIfB, names ours) */
 typedef struct { char pad[0xC]; int (*reset)(void); int (*update)(int,
         int); int (*finish)(sDigestBlock **); } sDigestIface;
-extern sDigestIface *fB5E8(void) __asm__("crcIface_get");
 /**
  * Checks the embedded save icon: its 10606 bytes must have the CRC-32 0x0836C71D.
  *
@@ -4370,7 +4092,7 @@ extern sDigestIface *fB5E8(void) __asm__("crcIface_get");
  */
 int slogin_checkIconCrc(int iconData) {
     int err = 0;
-    sDigestIface *crcIface = fB5E8();
+    sDigestIface *crcIface = crcIface_get();
     int crcStatus;
     sDigestBlock *w;
     crcStatus = crcIface->reset();
@@ -4420,9 +4142,6 @@ char *slogin_copyStringBounded(char *dst, char *src, int n) {
 INCLUDE_ASM("seg/seg_2F41F8", slogin_init);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int slogin_setStarted(void);
-extern int slogin_createSession(struct sNetInit *);
-extern int slogin_openSaveRecords(void);
 /**
  * Starts the network-account library: sets its started flag (slogin_setStarted), creates the session (slogin_createSession) and
  * opens the save-record manager (slogin_openSaveRecords).
@@ -4442,9 +4161,6 @@ void slogin_init(struct sNetInit *initParams) {
 INCLUDE_ASM("seg/seg_2F41F8", slogin_shutdown);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int slogin_closeSaveRecords(void);
-extern int slogin_freeSession(void);
-extern int slogin_clearStarted(void);
 /**
  * Stops the network-account library: closes the save-record manager (slogin_closeSaveRecords), frees the session (slogin_freeSession)
  * and clears the started flag (slogin_clearStarted). The shared-login manager (cSharedLoginMan_shutdown) calls it.
@@ -4464,13 +4180,10 @@ INCLUDE_ASM("seg/seg_2F41F8", slogin_startCreateAccount);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* slogin_session: the network account session (0x14C bytes, slogin_createSession). cur / saved are the current and the saved
    phase (mode + handler slots); handler slots hold untyped code addresses (callers cast them). */
-extern struct sNetAcct *slogin_session;
 
 // (prototype from their definition at line 1882)
-int slogin_startOperation_7F48(int a) __asm__("slogin_startOperation");
 
 extern char* f7E90(char *, int, int) __asm__("slogin_copyStringBounded");
-extern int slogin_checkIconCrc_7F48(int) __asm__("slogin_checkIconCrc");
 extern int f8258(int) __asm__("slogin_buildSaveDescription");
 /**
  * Starts creating the network-account save (operation 0) with a user name and password.
@@ -4492,10 +4205,10 @@ int slogin_startCreateAccount(int iconData, int accountBuf) {
         f7E90(slogin_session->pass, accountBuf + 17, 17);
     }
     if (err == 0) {
-        err = slogin_checkIconCrc_7F48(iconData);
+        err = slogin_checkIconCrc(iconData);
         if (err == 0) {
             err = f8258(iconData);
-            if (err == 0) err = slogin_startOperation_7F48(0);
+            if (err == 0) err = slogin_startOperation(0);
         }
     }
     return err;
@@ -4508,9 +4221,7 @@ INCLUDE_ASM("seg/seg_2F41F8", slogin_startReadAccount);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* slogin_session: the network account session (0x14C bytes, slogin_createSession). cur / saved are the current and the saved
    phase (mode + handler slots); handler slots hold untyped code addresses (callers cast them). */
-extern struct sNetAcct *slogin_session;
 
-extern int slogin_startOperation(int);
 /**
  * Starts loading the network-account save (operation 2) into a 34-byte buffer: name at +0, password at +0x11.
  *
@@ -4537,10 +4248,7 @@ INCLUDE_ASM("seg/seg_2F41F8", slogin_startSaveAccount);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* slogin_session: the network account session (0x14C bytes, slogin_createSession). cur / saved are the current and the saved
    phase (mode + handler slots); handler slots hold untyped code addresses (callers cast them). */
-extern struct sNetAcct *slogin_session;
 
-extern char *slogin_copyStringBounded_8048(char *, char *, int) __asm__("slogin_copyStringBounded");
-extern int slogin_startOperation(int);
 /**
  * Starts saving a user name and password to the network-account save (operation 1).
  *
@@ -4554,8 +4262,8 @@ int slogin_startSaveAccount(char *name) {
     if (name == 0) {
         errorCode = 7;
     } else {
-        slogin_copyStringBounded_8048(slogin_session->name, name, 17);
-        slogin_copyStringBounded_8048(slogin_session->pass, name + 0x11, 17);
+        slogin_copyStringBounded(slogin_session->name, name, 17);
+        slogin_copyStringBounded(slogin_session->pass, name + 0x11, 17);
     }
     if (errorCode == 0) errorCode = slogin_startOperation(1);
     return errorCode;
@@ -4566,7 +4274,6 @@ int slogin_startSaveAccount(char *name) {
 INCLUDE_ASM("seg/seg_2F41F8", slogin_startDeleteAccount);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int slogin_startOperation(int);
 /**
  * Starts deleting the network-account save (operation 3).
  *
@@ -4581,9 +4288,7 @@ INCLUDE_ASM("seg/seg_2F41F8", slogin_update);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* slogin_session: the network account session (0x14C bytes, slogin_createSession). cur / saved are the current and the saved
    phase (mode + handler slots); handler slots hold untyped code addresses (callers cast them). */
-extern struct sNetAcct *slogin_session;
 
-extern int slogin_endOperation(void);
 /**
  * Polls the running network-account operation.
  *
@@ -4621,7 +4326,6 @@ int slogin_update(int *out) {
 INCLUDE_ASM("seg/seg_2F41F8", slogin_mapSaveRecordError);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-int slogin_mapSaveRecordError(int a);
 /**
  * Maps a save-record manager error (card-layer errors are offset by 100) to a network-account error code.
  *
@@ -4658,7 +4362,6 @@ INCLUDE_ASM("seg/seg_2F41F8", slogin_getLastOperation);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* slogin_session: the network account session (0x14C bytes, slogin_createSession). cur / saved are the current and the saved
    phase (mode + handler slots); handler slots hold untyped code addresses (callers cast them). */
-extern struct sNetAcct *slogin_session;
 
 /**
  * Stores the last network-account operation started (+0x104) in *@p operationOut.
@@ -4675,7 +4378,6 @@ INCLUDE_ASM("seg/seg_2F41F8", slogin_getSavedMode);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* slogin_session: the network account session (0x14C bytes, slogin_createSession). cur / saved are the current and the saved
    phase (mode + handler slots); handler slots hold untyped code addresses (callers cast them). */
-extern struct sNetAcct *slogin_session;
 
 /**
  * Stores the mode kept in the saved phase block (+0x10C) in *@p modeOut.
@@ -4729,7 +4431,6 @@ typedef struct {
     int recordSize;                     /* +0x3CC: [U] slogin_buildSaveDescription stores 34, mcHook_computeNewSaveSize reads it */
 } sMcSaveParam;
 
-extern void *f8258_memset(void *, int, int) __asm__("memset");
 /* Constant data this function copies from (string literals and local array initialisers). */
 typedef struct { iconFVECTOR v[3]; } sIconLight3;
 typedef struct { iconFVECTOR v; } sIconLight1;
@@ -4737,7 +4438,6 @@ extern sIconLight3 D_00497320; /* light directions */
 extern sIconLight3 D_00497350; /* light colours */
 extern sIconLight1 D_00497380; /* ambient */
 extern char str_EA_Login[];         /* "EA Login" */
-extern void mcReq_asciiToSjis(char *src, unsigned short *dst);
 extern int saveRec_setSaveDescription(sMcSaveParam *);
 
 /**
@@ -4759,7 +4459,7 @@ int slogin_buildSaveDescription(void *port) {
     sIconLight1 ambient;
     int err = 0;
 
-    f8258_memset(bgcolor, 0, sizeof(bgcolor));
+    memset(bgcolor, 0, sizeof(bgcolor));
     bgcolor[0][2] = 0x80;
     bgcolor[1][2] = 0x80;
     lightdir = D_00497320;
@@ -4768,7 +4468,7 @@ int slogin_buildSaveDescription(void *port) {
 
     if (port == 0) err = 7;
     if (err == 0) {
-        f8258_memset(&saveDesc.icon, 0, sizeof(saveDesc.icon));
+        memset(&saveDesc.icon, 0, sizeof(saveDesc.icon));
         __builtin_memcpy(saveDesc.icon.Head, "PS2D", 5);
         mcReq_asciiToSjis(str_EA_Login, saveDesc.icon.TitleName);
         saveDesc.icon.OffsLF = 16;
@@ -4902,16 +4602,14 @@ INCLUDE_ASM("seg/seg_2F41F8", mcReq_setError);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* mcReq_current: the pending memory-card request (0x74 bytes). body is a copy of the caller's parameter block. */
-extern struct sMcReq *mcReq_current;
 
-void mcReq_setError_impl(int a) __asm__("mcReq_setError");
 /**
  * Records the memory-card request's error (mcReq_current +0x8), unless the request is already one of the cleanup
  * operations 11..13, which keep the error that caused them.
  *
  * @param errorCode  the error (0 clears it)
  */
-void mcReq_setError_impl(int errorCode) {
+void mcReq_setError(int errorCode) {
     struct sMcReq *request = mcReq_current;
     if ((unsigned)(request->op - 11) >= 3) request->error = errorCode;
 }
@@ -4922,7 +4620,6 @@ INCLUDE_ASM("seg/seg_2F41F8", mcReq_getError);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* mcReq_current: the pending memory-card request (0x74 bytes). body is a copy of the caller's parameter block. */
-extern struct sMcReq *mcReq_current;
 
 /**
  * Returns the error recorded for the memory-card request (mcReq_current +0x8, set by mcReq_setError).
@@ -4937,7 +4634,6 @@ INCLUDE_ASM("seg/seg_2F41F8", mcReq_startFlushCleanup);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* mcReq_current: the pending memory-card request (0x74 bytes). body is a copy of the caller's parameter block. */
-extern struct sMcReq *mcReq_current;
 
 /* mcReq_driver: the memory-card driver (0x42C bytes): callbacks and per-op / per-state handler tables. The callback
    names are ours, from [U] the step handlers (mcReq_stepCreate create, mcReq_stepDelete delete, the cleanups mcReq_startFlushCleanup /
@@ -5000,10 +4696,8 @@ INCLUDE_ASM("seg/seg_2F41F8", mcReq_startCloseCleanup);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* mcReq_current: the pending memory-card request (0x74 bytes). body is a copy of the caller's parameter block. */
-extern struct sMcReq *mcReq_current;
 
 /* mcReq_driver: the memory-card driver (0x42C bytes): callbacks and per-op / per-state handler tables. */
-extern struct sMcDrv *mcReq_driver;
 
 /**
  * Starts the cleanup of a failed memory-card request at the close step: operation 12, state 25, closing the file
@@ -5031,10 +4725,8 @@ INCLUDE_ASM("seg/seg_2F41F8", mcReq_startReleaseCleanup);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* mcReq_current: the pending memory-card request (0x74 bytes). body is a copy of the caller's parameter block. */
-extern struct sMcReq *mcReq_current;
 
 /* mcReq_driver: the memory-card driver (0x42C bytes): callbacks and per-op / per-state handler tables. */
-extern struct sMcDrv *mcReq_driver;
 
 /**
  * Starts the cleanup of a failed memory-card request at the last step: operation 13, state 26, releasing the card unit
@@ -5075,7 +4767,6 @@ INCLUDE_ASM("seg/seg_2F41F8", mcReq_checkUnitResult);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* mcReq_current: the pending memory-card request (0x74 bytes). body is a copy of the caller's parameter block. */
-extern struct sMcReq *mcReq_current;
 
 /**
  * Result check of memory-card request state 1 (unit check): accepts results 0, 3 and 17.
@@ -5095,7 +4786,6 @@ INCLUDE_ASM("seg/seg_2F41F8", mcReq_checkSearchResult);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* mcReq_current: the pending memory-card request (0x74 bytes). body is a copy of the caller's parameter block. */
-extern struct sMcReq *mcReq_current;
 
 /**
  * Result check of memory-card request state 2 (directory search): accepts results 0, 3, 4, 9 and 17.
@@ -5115,7 +4805,6 @@ INCLUDE_ASM("seg/seg_2F41F8", mcReq_checkTransferResult);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* mcReq_current: the pending memory-card request (0x74 bytes). body is a copy of the caller's parameter block. */
-extern struct sMcReq *mcReq_current;
 
 /**
  * Result check of the memory-card read, write and seek states (27, 28, 29 and the create steps 7 and 11): accepts
@@ -5140,7 +4829,6 @@ INCLUDE_ASM("seg/seg_2F41F8", mcReq_checkFlushResult);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* mcReq_current: the pending memory-card request (0x74 bytes). body is a copy of the caller's parameter block. */
-extern struct sMcReq *mcReq_current;
 
 /**
  * Result check of the memory-card flush states (8, 12, 16 and 24): accepts results 0, 3, 4, 9 and 17.
@@ -5161,7 +4849,6 @@ INCLUDE_ASM("seg/seg_2F41F8", mcReq_checkCloseResult);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* mcReq_current: the pending memory-card request (0x74 bytes). body is a copy of the caller's parameter block. */
-extern struct sMcReq *mcReq_current;
 
 /**
  * Result check of the memory-card close states (9, 13, 17 and 25): accepts results 0, 3, 4, 9 and 17.
@@ -5182,7 +4869,6 @@ INCLUDE_ASM("seg/seg_2F41F8", mcReq_checkReleaseResult);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* mcReq_current: the pending memory-card request (0x74 bytes). body is a copy of the caller's parameter block. */
-extern struct sMcReq *mcReq_current;
 
 /**
  * Result check of memory-card request state 26 (unit released): accepts results 0, 3, 9 and 17.
@@ -5202,7 +4888,6 @@ INCLUDE_ASM("seg/seg_2F41F8", mcReq_checkMkdirResult);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* mcReq_current: the pending memory-card request (0x74 bytes). body is a copy of the caller's parameter block. */
-extern struct sMcReq *mcReq_current;
 
 /**
  * Result check of memory-card request state 5 (directory created): accepts results 0, 3, 8, 9, 14 and 17.
@@ -5222,7 +4907,6 @@ INCLUDE_ASM("seg/seg_2F41F8", mcReq_checkOpenResult);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* mcReq_current: the pending memory-card request (0x74 bytes). body is a copy of the caller's parameter block. */
-extern struct sMcReq *mcReq_current;
 
 /**
  * Result check of the memory-card file-open states (6, 10, 14 and 22): accepts results 0, 3, 4, 9, 13 and 17.
@@ -5243,7 +4927,6 @@ INCLUDE_ASM("seg/seg_2F41F8", mcReq_checkDeleteResult);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* mcReq_current: the pending memory-card request (0x74 bytes). body is a copy of the caller's parameter block. */
-extern struct sMcReq *mcReq_current;
 
 /**
  * Result check of the memory-card file-delete states (19..21): accepts results 0, 3, 4, 5, 6, 9, 13 and 17.
@@ -5263,7 +4946,6 @@ INCLUDE_ASM("seg/seg_2F41F8", mcReq_checkRmdirResult);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* mcReq_current: the pending memory-card request (0x74 bytes). body is a copy of the caller's parameter block. */
-extern struct sMcReq *mcReq_current;
 
 /**
  * Result check of memory-card request state 18 (directory deleted): accepts results 0, 3, 4, 9, 13 and 17.
@@ -5283,7 +4965,6 @@ INCLUDE_ASM("seg/seg_2F41F8", mcReq_checkFreeSpaceResult);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* mcReq_current: the pending memory-card request (0x74 bytes). body is a copy of the caller's parameter block. */
-extern struct sMcReq *mcReq_current;
 
 /**
  * Result check of memory-card request state 3 (free space read): accepts results 0, 3 and 17.
@@ -5304,7 +4985,6 @@ INCLUDE_ASM("seg/seg_2F41F8", mcReq_checkSpaceQueryResult);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* mcReq_current: the pending memory-card request (0x74 bytes). body is a copy of the caller's parameter block. */
-extern struct sMcReq *mcReq_current;
 
 /**
  * Result check of memory-card request state 4 (second space query): accepts results 0, 3 and 17.
@@ -5324,7 +5004,6 @@ INCLUDE_ASM("seg/seg_2F41F8", mcReq_checkState23Result);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* mcReq_current: the pending memory-card request (0x74 bytes). body is a copy of the caller's parameter block. */
-extern struct sMcReq *mcReq_current;
 
 /**
  * Result check of memory-card request state 23: accepts results 0, 3, 4, 9 and 17. No request step enters state 23.
@@ -5357,13 +5036,7 @@ int mcReq_stepNoOperation(int cardResult) { return cardResult; }
 INCLUDE_ASM("seg/seg_2F41F8", mcReq_stepOpen);
 #ifdef SKIP_ASM
 /* mcReq_current: the pending memory-card request (0x74 bytes). body is a copy of the caller's parameter block. */
-extern struct sMcReq *mcReq_current;
 /* mcReq_driver: the memory-card driver (0x42C bytes): callbacks and per-op / per-state handler tables. */
-extern struct sMcDrv *mcReq_driver;
-extern void f86F0(int) __asm__("mcReq_setError");
-extern int mcReq_findNextSlot(unsigned short v, int dir);
-extern int mcReq_getError(void);
-extern int mcReq_startReleaseCleanup(int a, int *out);
 extern char *mcReq_buildSearchPattern(char *dst, sMcSaveParam *unused, char *src);
 extern void fA818(char *, char *, sMcSaveParam *, char *) __asm__("mcReq_buildSaveNames");
 /**
@@ -5422,7 +5095,7 @@ int mcReq_stepOpen(int callResult, int *out, int *pollResult) {
                 break;
             }
             if (*pollResult == 0) {
-                f86F0(4);
+                mcReq_setError(4);
                 mcReq_current->st = 26;
                 mcReq_driver->releaseUnit(mcReq_current->body.slot);
                 break;
@@ -5430,7 +5103,7 @@ int mcReq_stepOpen(int callResult, int *out, int *pollResult) {
             *out = 2;
             return 10;
         }
-        f86F0(callResult);
+        mcReq_setError(callResult);
         return mcReq_startReleaseCleanup(mcReq_current->body.slot, out);
     case 22:
         if (callResult == 0) {
@@ -5443,7 +5116,7 @@ int mcReq_stepOpen(int callResult, int *out, int *pollResult) {
             *out = 2;
             return 10;
         }
-        f86F0(callResult);
+        mcReq_setError(callResult);
         return mcReq_startReleaseCleanup(mcReq_current->body.slot, out);
     case 26:
         if (callResult == 0) {
@@ -5479,9 +5152,7 @@ int mcReq_stepOpen(int callResult, int *out, int *pollResult) {
 INCLUDE_ASM("seg/seg_2F41F8", mcReq_stepTransfer);
 #ifdef SKIP_ASM
 /* mcReq_current: the pending memory-card request (0x74 bytes). body is a copy of the caller's parameter block. */
-extern struct sMcReq *mcReq_current;
 
-extern void f86F0(int) __asm__("mcReq_setError");
 /**
  * Step handler of the memory-card seek, write and read operations (8, 9, 10).
  *
@@ -5507,7 +5178,7 @@ int mcReq_stepTransfer(int callResult, int *out, int *pollResult) {
             *out = 2;
             return 0;
         }
-        f86F0(callResult);
+        mcReq_setError(callResult);
         return mcReq_startFlushCleanup(&mcReq_current->body, out);
     case 0x1C:
     case 29:
@@ -5519,7 +5190,7 @@ int mcReq_stepTransfer(int callResult, int *out, int *pollResult) {
             *out = 2;
             return 10;
         }
-        f86F0(callResult);
+        mcReq_setError(callResult);
         return mcReq_startFlushCleanup(&mcReq_current->body, out);
     }
     *out = 2;
@@ -5531,11 +5202,8 @@ int mcReq_stepTransfer(int callResult, int *out, int *pollResult) {
 INCLUDE_ASM("seg/seg_2F41F8", mcReq_stepClose);
 #ifdef SKIP_ASM
 /* mcReq_current: the pending memory-card request (0x74 bytes). body is a copy of the caller's parameter block. */
-extern struct sMcReq *mcReq_current;
 /* mcReq_driver: the memory-card driver (0x42C bytes): callbacks and per-op / per-state handler tables. */
-extern struct sMcDrv *mcReq_driver;
 
-extern void f86F0(int) __asm__("mcReq_setError");
 /**
  * Step handler of the memory-card close operation (7): flush done (state 24) closes the file (25), close done releases
  * the unit (26), release done finishes. A failed step records the error and continues with the matching cleanup
@@ -5558,7 +5226,7 @@ int mcReq_stepClose(int callResult, int *out, int pollResult) {
             mcReq_driver->close(mcReq_current->body.port);
             break;
         }
-        f86F0(callResult);
+        mcReq_setError(callResult);
         return mcReq_startCloseCleanup(&mcReq_current->body, out);
     case 25:
         if (callResult == 0) {
@@ -5566,7 +5234,7 @@ int mcReq_stepClose(int callResult, int *out, int pollResult) {
             mcReq_driver->releaseUnit(mcReq_current->body.slot);
             break;
         }
-        f86F0(callResult);
+        mcReq_setError(callResult);
         return mcReq_startReleaseCleanup(mcReq_current->body.slot, out);
     case 26:
         if (callResult == 0) {
@@ -5587,12 +5255,9 @@ int mcReq_stepClose(int callResult, int *out, int pollResult) {
 INCLUDE_ASM("seg/seg_2F41F8", mcReq_stepCleanup);
 #ifdef SKIP_ASM
 /* mcReq_current: the pending memory-card request (0x74 bytes). body is a copy of the caller's parameter block. */
-extern struct sMcReq *mcReq_current;
 
 /* mcReq_driver: the memory-card driver (0x42C bytes): callbacks and per-op / per-state handler tables. */
-extern struct sMcDrv *mcReq_driver;
 
-extern int mcReq_getError(void);
 /**
  * Step handler of the memory-card cleanup operations (11..13): flush (state 24), then close (25), then release the unit
  * (26), and finish with the recorded error (mcReq_getError), whatever each step returned.
@@ -5630,7 +5295,6 @@ INCLUDE_ASM("seg/seg_2F41F8", mcReq_isOpen);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* mcReq_driver: the memory-card driver (0x42C bytes): callbacks and per-op / per-state handler tables. */
-extern struct sMcDrv *mcReq_driver;
 
 /**
  * Returns whether the memory-card request layer is open (its driver block mcReq_driver exists).
@@ -5644,10 +5308,8 @@ int mcReq_isOpen(void) { return mcReq_driver != 0; }
 INCLUDE_ASM("seg/seg_2F41F8", mcReq_open);
 #ifdef SKIP_ASM
 /* mcReq_current: the pending memory-card request (0x74 bytes). body is a copy of the caller's parameter block. */
-extern struct sMcReq *mcReq_current;
 
 /* mcReq_driver: the memory-card driver (0x42C bytes): callbacks and per-op / per-state handler tables. */
-extern struct sMcDrv *mcReq_driver;
 
 /* The caller's callback table (17 entries, copied slot by slot to sMcDrv 0x04..0x44, so each slot has the type and the
    name of the sMcDrv slot it fills); every entry is required. */
@@ -5671,10 +5333,7 @@ struct sMcCallbacks {
     void (*getFoundName)(char *);
 };
 
-extern int mcReq_isOpen(void);
 extern void *TibExtMemAlloc(int, int, int);
-extern int (*mcReq_opHandlerTable[])(int, int *, int *);  /* per-op handler table */
-extern int (*mcReq_stateHandlerTable[])(int, int, int);      /* per-state handler table */
 
 /* The unit's later caller declares this (int, int, int). */
 int mcReq_open_impl(int *ports, struct sMcCallbacks *cb, int heap) __asm__("mcReq_open");
@@ -5752,13 +5411,9 @@ INCLUDE_ASM("seg/seg_2F41F8", mcReq_close);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* mcReq_current: the pending memory-card request (0x74 bytes). body is a copy of the caller's parameter block. */
-extern struct sMcReq *mcReq_current;
 
 /* mcReq_driver: the memory-card driver (0x42C bytes): callbacks and per-op / per-state handler tables. */
-extern struct sMcDrv *mcReq_driver;
 
-extern int mcReq_isOpen(void);
-extern int TibExtMemFree(int, char *, int, int);
 /**
  * Closes the memory-card request layer: clears the 17 callbacks and the request, frees the request and the driver block
  * to the driver's heap and clears both pointers.
@@ -5804,7 +5459,6 @@ INCLUDE_ASM("seg/seg_2F41F8", mcReq_copyRequestBody);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* mcReq_current: the pending memory-card request (0x74 bytes). body is a copy of the caller's parameter block. */
-extern struct sMcReq *mcReq_current;
 
 /**
  * Copies the current memory-card request body (0x60 bytes: file descriptor, unit code, directory and file names, save
@@ -5825,21 +5479,10 @@ INCLUDE_ASM("seg/seg_2F41F8", mcReq_startDelete);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* mcReq_current: the pending memory-card request (0x74 bytes). body is a copy of the caller's parameter block. */
-extern struct sMcReq *mcReq_current;
 
 /* mcReq_driver: the memory-card driver (0x42C bytes): callbacks and per-op / per-state handler tables. */
-extern struct sMcDrv *mcReq_driver;
 
-extern int mcReq_isOpen(void);
-
-extern int c9698_86B8(int) __asm__("mcReq_countUnits");
-extern int c9698_8550(int) __asm__("mcReq_findLowestSlot");
-extern int c9698_8588(int) __asm__("mcReq_findHighestSlot");
-extern void c9698_86F0(int) __asm__("mcReq_setError");
 extern void c9698_B2F8(int) __asm__("mcHook_notifyBusy");
-extern unsigned c9698_6210(void *, int, int) __asm__("memset");
-extern char *strcpy(char *, const char *);
-int mcReq_startDelete(char *str, int a, int b);
 /**
  * Starts a memory-card request that deletes the save @p str.
  *
@@ -5867,20 +5510,20 @@ int mcReq_startDelete(char *str, int unitCode, int searchDir) {
         if (!(mcReq_driver->ports & unitBit)) return 11;
     }
     if (mcReq_current->op != 0) return 13;
-    c9698_6210(&mcReq_current->body, 0, 0x60);
+    memset(&mcReq_current->body, 0, 0x60);
     if (unitCode == -1) {
-        if (c9698_86B8(mcReq_driver->ports) == 1) {
-            firstUnit = c9698_8550(mcReq_driver->ports);
+        if (mcReq_countUnits(mcReq_driver->ports) == 1) {
+            firstUnit = mcReq_findLowestSlot(mcReq_driver->ports);
             request = mcReq_current;
             request->body.slot = firstUnit;
             request->op = 5;
         } else if (searchDir == 0) {
-            firstUnit = c9698_8550(mcReq_driver->ports);
+            firstUnit = mcReq_findLowestSlot(mcReq_driver->ports);
             request = mcReq_current;
             request->body.slot = firstUnit;
             request->op = 2;
         } else if (searchDir == 1) {
-            firstUnit = c9698_8588(mcReq_driver->ports);
+            firstUnit = mcReq_findHighestSlot(mcReq_driver->ports);
             request = mcReq_current;
             request->body.slot = firstUnit;
             request->op = 2;
@@ -5892,7 +5535,7 @@ int mcReq_startDelete(char *str, int unitCode, int searchDir) {
         request2->body.slot = unitCode;
         request2->op = 5;
     }
-    c9698_86F0(0);
+    mcReq_setError(0);
     strcpy(mcReq_current->body.name, str);
     mcReq_current->searchDir = searchDir;
     c9698_B2F8(1);
@@ -5906,24 +5549,12 @@ int mcReq_startDelete(char *str, int unitCode, int searchDir) {
 INCLUDE_ASM("seg/seg_2F41F8", mcReq_startCreate);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern unsigned int strlen(const char *);
 
 /* mcReq_current: the pending memory-card request (0x74 bytes). body is a copy of the caller's parameter block. */
-extern struct sMcReq *mcReq_current;
 
 /* mcReq_driver: the memory-card driver (0x42C bytes): callbacks and per-op / per-state handler tables. */
-extern struct sMcDrv *mcReq_driver;
 
-extern int mcReq_isOpen(void);
-
-extern int c9818_86B8(int) __asm__("mcReq_countUnits");
-extern int c9818_8550(int) __asm__("mcReq_findLowestSlot");
-extern int c9818_8588(int) __asm__("mcReq_findHighestSlot");
-extern void c9818_86F0(int) __asm__("mcReq_setError");
 extern void c9818_B2F8(int) __asm__("mcHook_notifyBusy");
-extern unsigned c9818_6210(void *, int, int) __asm__("memset");
-extern char *strcpy(char *, const char *);
-int mcReq_startCreate(char *str, int a, int b);
 /**
  * Starts a memory-card request that creates the save @p str (operations 1 / 4).
  *
@@ -5948,20 +5579,20 @@ int mcReq_startCreate(char *str, int unitCode, int searchDir) {
         if (!(mcReq_driver->ports & unitBit)) return 11;
     }
     if (mcReq_current->op != 0) return 13;
-    c9818_6210(&mcReq_current->body, 0, 0x60);
+    memset(&mcReq_current->body, 0, 0x60);
     if (unitCode == -1) {
-        if (c9818_86B8(mcReq_driver->ports) == 1) {
-            firstUnit = c9818_8550(mcReq_driver->ports);
+        if (mcReq_countUnits(mcReq_driver->ports) == 1) {
+            firstUnit = mcReq_findLowestSlot(mcReq_driver->ports);
             request = mcReq_current;
             request->body.slot = firstUnit;
             request->op = 4;
         } else if (searchDir == 0) {
-            firstUnit = c9818_8550(mcReq_driver->ports);
+            firstUnit = mcReq_findLowestSlot(mcReq_driver->ports);
             request2 = mcReq_current;
             request2->body.slot = firstUnit;
             request2->op = 1;
         } else if (searchDir == 1) {
-            firstUnit = c9818_8588(mcReq_driver->ports);
+            firstUnit = mcReq_findHighestSlot(mcReq_driver->ports);
             request2 = mcReq_current;
             request2->body.slot = firstUnit;
             request2->op = searchDir;
@@ -5973,7 +5604,7 @@ int mcReq_startCreate(char *str, int unitCode, int searchDir) {
         request2->body.slot = unitCode;
         request2->op = 4;
     }
-    c9818_86F0(0);
+    mcReq_setError(0);
     strcpy(mcReq_current->body.name, str);
     mcReq_current->searchDir = searchDir;
     c9818_B2F8(1);
@@ -5988,20 +5619,10 @@ INCLUDE_ASM("seg/seg_2F41F8", mcReq_startOpen);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* mcReq_current: the pending memory-card request (0x74 bytes). body is a copy of the caller's parameter block. */
-extern struct sMcReq *mcReq_current;
 
 /* mcReq_driver: the memory-card driver (0x42C bytes): callbacks and per-op / per-state handler tables. */
-extern struct sMcDrv *mcReq_driver;
 
-extern int mcReq_isOpen(void);
-
-extern int c99b8_86B8(int) __asm__("mcReq_countUnits");
-extern int c99b8_8550(int) __asm__("mcReq_findLowestSlot");
-extern int c99b8_8588(int) __asm__("mcReq_findHighestSlot");
-extern void c99b8_86F0(int) __asm__("mcReq_setError");
 extern void c99b8_B2F8(int) __asm__("mcHook_notifyBusy");
-extern unsigned c99b8_6210(void *, int, int) __asm__("memset");
-extern char *strcpy(char *, const char *);
 int mcReq_startOpen_impl(char *str, int a, int b) __asm__("mcReq_startOpen");
 /**
  * Starts a memory-card request that opens the save @p str (operations 3 / 6).
@@ -6026,20 +5647,20 @@ int mcReq_startOpen_impl(char *str, int unitCode, int searchDir) {
         if (!(mcReq_driver->ports & unitBit)) return 11;
     }
     if (mcReq_current->op != 0) return 13;
-    c99b8_6210(&mcReq_current->body, 0, 0x60);
+    memset(&mcReq_current->body, 0, 0x60);
     if (unitCode == -1) {
-        if (c99b8_86B8(mcReq_driver->ports) == 1) {
-            firstUnit = c99b8_8550(mcReq_driver->ports);
+        if (mcReq_countUnits(mcReq_driver->ports) == 1) {
+            firstUnit = mcReq_findLowestSlot(mcReq_driver->ports);
             request = mcReq_current;
             request->body.slot = firstUnit;
             request->op = 6;
         } else if (searchDir == 0) {
-            firstUnit = c99b8_8550(mcReq_driver->ports);
+            firstUnit = mcReq_findLowestSlot(mcReq_driver->ports);
             request = mcReq_current;
             request->body.slot = firstUnit;
             request->op = 3;
         } else if (searchDir == 1) {
-            firstUnit = c99b8_8588(mcReq_driver->ports);
+            firstUnit = mcReq_findHighestSlot(mcReq_driver->ports);
             request = mcReq_current;
             request->body.slot = firstUnit;
             request->op = 3;
@@ -6051,7 +5672,7 @@ int mcReq_startOpen_impl(char *str, int unitCode, int searchDir) {
         request2->body.slot = unitCode;
         request2->op = 6;
     }
-    c99b8_86F0(0);
+    mcReq_setError(0);
     strcpy(mcReq_current->body.name, str);
     mcReq_current->searchDir = searchDir;
     c99b8_B2F8(1);
@@ -6066,12 +5687,9 @@ INCLUDE_ASM("seg/seg_2F41F8", mcReq_startClose);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* mcReq_current: the pending memory-card request (0x74 bytes). body is a copy of the caller's parameter block. */
-extern struct sMcReq *mcReq_current;
 
 /* mcReq_driver: the memory-card driver (0x42C bytes): callbacks and per-op / per-state handler tables. */
-extern struct sMcDrv *mcReq_driver;
 
-extern int f9208(void) __asm__("mcReq_isOpen");
 int mcReq_startClose_impl(int *src) __asm__("mcReq_startClose");
 /**
  * Starts a memory-card request that closes an open save file (operation 7): copies the request body from @p src, enters
@@ -6081,7 +5699,7 @@ int mcReq_startClose_impl(int *src) __asm__("mcReq_startClose");
  * @return 0; 2 when the layer is not open, 0xC when @p src is 0, 13 when a request is running
  */
 int mcReq_startClose_impl(int *src) {
-    if (f9208() == 0) return 2;
+    if (mcReq_isOpen() == 0) return 2;
     if (src == 0) return 0xC;
     if (mcReq_current->op != 0) return 13;
     __builtin_memcpy(&mcReq_current->body, src, 0x60);
@@ -6097,16 +5715,9 @@ INCLUDE_ASM("seg/seg_2F41F8", mcReq_startSeek);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* mcReq_current: the pending memory-card request (0x74 bytes). body is a copy of the caller's parameter block. */
-extern struct sMcReq *mcReq_current;
 
 /* mcReq_driver: the memory-card driver (0x42C bytes): callbacks and per-op / per-state handler tables. */
-extern struct sMcDrv *mcReq_driver;
 
-extern int mcReq_isOpen(void);
-
-extern void c9c48_86F0(int) __asm__("mcReq_setError");
-extern int mcReq_getSeekBase_9C48(void) __asm__("mcReq_getSeekBase");
-int mcReq_startSeek_impl(int *src, int a, int b) __asm__("mcReq_startSeek");
 /**
  * Starts a memory-card request that seeks in an open save file (operation 8, state 27).
  *
@@ -6118,7 +5729,7 @@ int mcReq_startSeek_impl(int *src, int a, int b) __asm__("mcReq_startSeek");
  * @param origin  seek origin
  * @return 0; 2 when the layer is not open, 0xC when @p src is 0, 13 when a request is running
  */
-int mcReq_startSeek_impl(int *src, int offset, int origin) {
+int mcReq_startSeek(int *src, int offset, int origin) {
     struct sMcReq *request;
     struct sMcReq *requestAgain;
     int target;
@@ -6129,14 +5740,14 @@ int mcReq_startSeek_impl(int *src, int offset, int origin) {
     if (request->op != 0) return 13;
     request->op = 8;
     request->st = 27;
-    c9c48_86F0(0);
+    mcReq_setError(0);
     __builtin_memcpy(&mcReq_current->body, (char *)src, 0x60);
     if (origin == 0) {
-        target = offset + mcReq_getSeekBase_9C48();
+        target = offset + mcReq_getSeekBase();
         requestAgain = mcReq_current;
         driver = mcReq_driver;
         requestAgain->expected = target;
-        driver->seek(requestAgain->body.port, offset + mcReq_getSeekBase_9C48(), 0);
+        driver->seek(requestAgain->body.port, offset + mcReq_getSeekBase(), 0);
     } else {
         struct sMcReq *requestInner = mcReq_current;
         struct sMcDrv *driverInner = mcReq_driver;
@@ -6152,15 +5763,9 @@ INCLUDE_ASM("seg/seg_2F41F8", mcReq_startRead);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* mcReq_current: the pending memory-card request (0x74 bytes). body is a copy of the caller's parameter block. */
-extern struct sMcReq *mcReq_current;
 
 /* mcReq_driver: the memory-card driver (0x42C bytes): callbacks and per-op / per-state handler tables. */
-extern struct sMcDrv *mcReq_driver;
 
-extern int mcReq_isOpen(void);
-
-extern void f86F0(int) __asm__("mcReq_setError");
-int mcReq_startRead_impl(int *src, int a, int b) __asm__("mcReq_startRead");
 /**
  * Starts a memory-card request that reads from an open save file (operation 10, state 29): read callback (driver +0x2C)
  * with the descriptor, @p buffer and @p byteCount; @p byteCount is kept as the expected count.
@@ -6170,7 +5775,7 @@ int mcReq_startRead_impl(int *src, int a, int b) __asm__("mcReq_startRead");
  * @param byteCount  byte count
  * @return 0; 2 when the layer is not open, 0xC when @p src is 0, 13 when a request is running
  */
-int mcReq_startRead_impl(int *src, int buffer, int byteCount) {
+int mcReq_startRead(int *src, int buffer, int byteCount) {
     struct sMcReq *request;
     struct sMcReq *requestAgain;
     struct sMcDrv *driver;
@@ -6180,7 +5785,7 @@ int mcReq_startRead_impl(int *src, int buffer, int byteCount) {
     if (request->op != 0) return 13;
     request->op = 10;
     request->st = 29;
-    f86F0(0);
+    mcReq_setError(0);
     __builtin_memcpy(&mcReq_current->body, (char *)src, 0x60);
     requestAgain = mcReq_current;
     driver = mcReq_driver;
@@ -6195,14 +5800,9 @@ INCLUDE_ASM("seg/seg_2F41F8", mcReq_startWrite);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* mcReq_current: the pending memory-card request (0x74 bytes). body is a copy of the caller's parameter block. */
-extern struct sMcReq *mcReq_current;
 
 /* mcReq_driver: the memory-card driver (0x42C bytes): callbacks and per-op / per-state handler tables. */
-extern struct sMcDrv *mcReq_driver;
 
-extern int mcReq_isOpen(void);
-extern void f86F0(int) __asm__("mcReq_setError");
-int mcReq_startWrite_impl(int *src, void *a, int b) __asm__("mcReq_startWrite");
 /**
  * Starts a memory-card request that writes to an open save file (operation 9, state 28): write callback (driver +0x30)
  * with the descriptor, @p buffer and @p byteCount; @p byteCount is kept as the expected count.
@@ -6212,7 +5812,7 @@ int mcReq_startWrite_impl(int *src, void *a, int b) __asm__("mcReq_startWrite");
  * @param byteCount  byte count
  * @return 0; 2 when the layer is not open, 0xC when @p src is 0, 13 when a request is running
  */
-int mcReq_startWrite_impl(int *src, void *buffer, int byteCount) {
+int mcReq_startWrite(int *src, void *buffer, int byteCount) {
     struct sMcReq *request;
     struct sMcReq *requestAgain;
     struct sMcDrv *driver;
@@ -6222,7 +5822,7 @@ int mcReq_startWrite_impl(int *src, void *buffer, int byteCount) {
     if (request->op != 0) return 13;
     request->op = 9;
     request->st = 0x1C;
-    f86F0(0);
+    mcReq_setError(0);
     __builtin_memcpy(&mcReq_current->body, (char *)src, 0x60);
     requestAgain = mcReq_current;
     driver = mcReq_driver;
@@ -6237,12 +5837,8 @@ INCLUDE_ASM("seg/seg_2F41F8", mcReq_update);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* mcReq_current: the pending memory-card request (0x74 bytes). body is a copy of the caller's parameter block. */
-extern struct sMcReq *mcReq_current;
 
 /* mcReq_driver: the memory-card driver (0x42C bytes): callbacks and per-op / per-state handler tables. */
-extern struct sMcDrv *mcReq_driver;
-
-extern int mcReq_isOpen(void);
 
 extern void fB2F8w(int) __asm__("mcHook_notifyBusy");
 /**
@@ -6294,7 +5890,6 @@ int mcReq_update(int *statusOut, int *resultOut) {
 INCLUDE_ASM("seg/seg_2F41F8", mcReq_getPortSlot);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int mcReq_isOpen(void);
 extern int mcReq_splitUnitCode(unsigned int, int);
 /**
  * Decodes a memory-card unit code into its port and slot (mcReq_splitUnitCode). The game's card callbacks call it.
@@ -6317,12 +5912,9 @@ INCLUDE_ASM("seg/seg_2F41F8", mcReq_setSaveDescription);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* mcReq_driver: the memory-card driver (0x42C bytes): callbacks and per-op / per-state handler tables. */
-extern struct sMcDrv *mcReq_driver;
 
-extern int mcReq_isOpen(void);
 extern void fA6A8(char *, int *, int *) __asm__("mcReq_computeNewSaveSize");
 extern int fB308(char *) __asm__("mcHook_checkSaveDescription");
-int mcReq_setSaveDescription_impl(char *src) __asm__("mcReq_setSaveDescription");
 /**
  * Stores the save description (976 bytes: icon data pointer and size, the icon.sys block, the record size at +0x3CC) in
  * the driver block (+0x50) and computes the space a new save needs into +0x420 / +0x424 (mcReq_computeNewSaveSize).
@@ -6330,7 +5922,7 @@ int mcReq_setSaveDescription_impl(char *src) __asm__("mcReq_setSaveDescription")
  * @param src  the description
  * @return 0; 0xC when @p src is 0, 2 when the layer is not open
  */
-int mcReq_setSaveDescription_impl(char *src) {
+int mcReq_setSaveDescription(char *src) {
     if (src == 0) return 0xC;
     if (mcReq_isOpen() == 0) return 2;
     __builtin_memcpy(&mcReq_driver->saveDesc, src, 976);
@@ -6469,7 +6061,6 @@ void mcReq_computeNewSaveSize(sMcSaveParam *saveDesc, int *out, int *kind) {
 INCLUDE_ASM("seg/seg_2F41F8", mcReq_getCrcInterface);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-void mcHook_getCrcInterface(char **out);
 /**
  * Forwards to mcHook_getCrcInterface (fetch the CRC interface) with the caller's argument.
  *
@@ -6521,8 +6112,6 @@ INCLUDE_ASM("seg/seg_2F41F8", mcReq_buildSearchPattern);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern unsigned char str_star_b[];
-extern void memset(char *, int, int);
-extern void func_0041605C(char *, char *, int);
 /**
  * Builds the directory-search pattern for a save: "*" followed by the save name, in a zeroed 32-byte buffer.
  *
@@ -6546,7 +6135,6 @@ INCLUDE_ASM("seg/seg_2F41F8", mcReq_buildSaveNames);
 // From peak3project's fork (github.com/peak3project/ssx3).
 typedef struct { char b[9]; } K9;
 extern K9 str_PSCD10088;
-extern void f6210(char *, int, int) __asm__("memset");
 extern void f605C(char *, char *, int) __asm__("func_0041605C");
 void mcReq_buildSaveNames_impl(char *a, char *b, sMcSaveParam *unused, char *str) __asm__("mcReq_buildSaveNames");
 /**
@@ -6560,13 +6148,13 @@ void mcReq_buildSaveNames_impl(char *a, char *b, sMcSaveParam *unused, char *str
  */
 void mcReq_buildSaveNames_impl(char *dirName, char *fileName, sMcSaveParam *saveDesc, char *str) {
     char *nameDst;
-    f6210(dirName, 0, 0x20);
+    memset(dirName, 0, 0x20);
     *(K9 *)dirName = str_PSCD10088;
     nameDst = dirName + 9;
     f605C(nameDst, str, strlen(str));
     nameDst = fileName + 9;
     strlen(str);
-    f6210(fileName, 0, 0x20);
+    memset(fileName, 0, 0x20);
     *(K9 *)fileName = str_PSCD10088;
     f605C(nameDst, str, strlen(str));
     strlen(str);
@@ -6577,12 +6165,9 @@ void mcReq_buildSaveNames_impl(char *dirName, char *fileName, sMcSaveParam *save
 INCLUDE_ASM("seg/seg_2F41F8", mcReq_stepCreate);
 #ifdef SKIP_ASM
 /* mcReq_current: the pending memory-card request (0x74 bytes). body is a copy of the caller's parameter block. */
-extern struct sMcReq *mcReq_current;
 
 /* mcReq_driver: the memory-card driver (0x42C bytes): callbacks and per-op / per-state handler tables. */
-extern struct sMcDrv *mcReq_driver;
 
-extern void fA8F8_86F0(int) __asm__("mcReq_setError");
 extern char *fA8F8_A7A0(char *, sMcSaveParam *, char *) __asm__("mcReq_buildSearchPattern");
 
 /**
@@ -6642,7 +6227,7 @@ int mcReq_stepCreate(int callResult, int *st, int *res) {
                 break;
             }
             if (pollValue == 1) {
-                fA8F8_86F0(8);
+                mcReq_setError(8);
                 mcReq_current->st = 26;
                 mcReq_driver->releaseUnit(mcReq_current->body.slot);
                 break;
@@ -6650,7 +6235,7 @@ int mcReq_stepCreate(int callResult, int *st, int *res) {
             *st = 2;
             return 10;
         }
-        fA8F8_86F0(callResult);
+        mcReq_setError(callResult);
         return mcReq_startReleaseCleanup(mcReq_current->body.slot, st);
     case 3:
         if (callResult == 0) {
@@ -6664,12 +6249,12 @@ int mcReq_stepCreate(int callResult, int *st, int *res) {
                 mcReq_driver->queryFreeEntries(mcReq_current->body.slot);
                 break;
             }
-            fA8F8_86F0(0xE);
+            mcReq_setError(0xE);
             mcReq_current->st = 26;
             mcReq_driver->releaseUnit(mcReq_current->body.slot);
             break;
         }
-        fA8F8_86F0(callResult);
+        mcReq_setError(callResult);
         return mcReq_startReleaseCleanup(mcReq_current->body.slot, st);
     case 4:
         if (callResult == 0) {
@@ -6686,12 +6271,12 @@ int mcReq_stepCreate(int callResult, int *st, int *res) {
                                                               mcReq_current->body.slot);
                 break;
             }
-            fA8F8_86F0(0xE);
+            mcReq_setError(0xE);
             mcReq_current->st = 26;
             mcReq_driver->releaseUnit(mcReq_current->body.slot);
             break;
         }
-        fA8F8_86F0(callResult);
+        mcReq_setError(callResult);
         return mcReq_startReleaseCleanup(mcReq_current->body.slot, st);
     case 5:
         if (callResult == 0) {
@@ -6700,7 +6285,7 @@ int mcReq_stepCreate(int callResult, int *st, int *res) {
                                                                   mcReq_current->body.dir, mcReq_current->body.slot, 515);
             break;
         }
-        fA8F8_86F0(callResult);
+        mcReq_setError(callResult);
         return mcReq_startReleaseCleanup(mcReq_current->body.slot, st);
     case 0xE:
         if (callResult == 0) {
@@ -6711,10 +6296,10 @@ int mcReq_stepCreate(int callResult, int *st, int *res) {
                 mcReq_driver->flush(openResult);
                 break;
             }
-            fA8F8_86F0(0);
+            mcReq_setError(0);
             return mcReq_startFlushCleanup(&mcReq_current->body, st);
         }
-        fA8F8_86F0(callResult);
+        mcReq_setError(callResult);
         return mcReq_startFlushCleanup(&mcReq_current->body, st);
     case 0x10:
         if (callResult == 0) {
@@ -6722,7 +6307,7 @@ int mcReq_stepCreate(int callResult, int *st, int *res) {
             mcReq_driver->close(mcReq_current->body.port);
             break;
         }
-        fA8F8_86F0(callResult);
+        mcReq_setError(callResult);
         return mcReq_startCloseCleanup(&mcReq_current->body, st);
     case 17:
         if (callResult == 0) {
@@ -6730,7 +6315,7 @@ int mcReq_stepCreate(int callResult, int *st, int *res) {
             mcReq_driver->open(mcReq_current->body.dir, "view.ico", mcReq_current->body.slot, 515);
             break;
         }
-        fA8F8_86F0(callResult);
+        mcReq_setError(callResult);
         return mcReq_startReleaseCleanup(mcReq_current->body.slot, st);
     case 6:
         if (callResult == 0) {
@@ -6740,7 +6325,7 @@ int mcReq_stepCreate(int callResult, int *st, int *res) {
             mcReq_driver->write(openResult, mcReq_driver->saveDesc.port, mcReq_driver->saveDesc.id);
             break;
         }
-        fA8F8_86F0(callResult);
+        mcReq_setError(callResult);
         return mcReq_startReleaseCleanup(mcReq_current->body.slot, st);
     case 7:
         if (callResult == 0) {
@@ -6748,7 +6333,7 @@ int mcReq_stepCreate(int callResult, int *st, int *res) {
             mcReq_driver->flush(mcReq_current->body.port);
             break;
         }
-        fA8F8_86F0(callResult);
+        mcReq_setError(callResult);
         return mcReq_startFlushCleanup(&mcReq_current->body, st);
     case 8:
         if (callResult == 0) {
@@ -6756,7 +6341,7 @@ int mcReq_stepCreate(int callResult, int *st, int *res) {
             mcReq_driver->close(mcReq_current->body.port);
             break;
         }
-        fA8F8_86F0(callResult);
+        mcReq_setError(callResult);
         return mcReq_startCloseCleanup(&mcReq_current->body, st);
     case 9:
         if (callResult == 0) {
@@ -6764,7 +6349,7 @@ int mcReq_stepCreate(int callResult, int *st, int *res) {
             mcReq_driver->open(mcReq_current->body.dir, "icon.sys", mcReq_current->body.slot, 515);
             break;
         }
-        fA8F8_86F0(callResult);
+        mcReq_setError(callResult);
         return mcReq_startReleaseCleanup(mcReq_current->body.slot, st);
     case 10:
         if (callResult == 0) {
@@ -6774,7 +6359,7 @@ int mcReq_stepCreate(int callResult, int *st, int *res) {
             mcReq_driver->write(openResult, &mcReq_driver->saveDesc.icon, 964);
             break;
         }
-        fA8F8_86F0(callResult);
+        mcReq_setError(callResult);
         return mcReq_startReleaseCleanup(mcReq_current->body.slot, st);
     case 11:
         if (callResult == 0) {
@@ -6782,7 +6367,7 @@ int mcReq_stepCreate(int callResult, int *st, int *res) {
             mcReq_driver->flush(mcReq_current->body.port);
             break;
         }
-        fA8F8_86F0(callResult);
+        mcReq_setError(callResult);
         return mcReq_startFlushCleanup(&mcReq_current->body, st);
     case 0xC:
         if (callResult == 0) {
@@ -6790,7 +6375,7 @@ int mcReq_stepCreate(int callResult, int *st, int *res) {
             mcReq_driver->close(mcReq_current->body.port);
             break;
         }
-        fA8F8_86F0(callResult);
+        mcReq_setError(callResult);
         return mcReq_startCloseCleanup(&mcReq_current->body, st);
     case 13:
         if (callResult == 0) {
@@ -6798,7 +6383,7 @@ int mcReq_stepCreate(int callResult, int *st, int *res) {
             mcReq_driver->releaseUnit(mcReq_current->body.slot);
             break;
         }
-        fA8F8_86F0(callResult);
+        mcReq_setError(callResult);
         return mcReq_startReleaseCleanup(mcReq_current->body.slot, st);
     case 26:
         if (callResult == 0) {
@@ -6833,12 +6418,9 @@ int mcReq_stepCreate(int callResult, int *st, int *res) {
 INCLUDE_ASM("seg/seg_2F41F8", mcReq_stepDelete);
 #ifdef SKIP_ASM
 /* mcReq_current: the pending memory-card request (0x74 bytes). body is a copy of the caller's parameter block. */
-extern struct sMcReq *mcReq_current;
 
 /* mcReq_driver: the memory-card driver (0x42C bytes): callbacks and per-op / per-state handler tables. */
-extern struct sMcDrv *mcReq_driver;
 
-extern void fAE50_86F0(int) __asm__("mcReq_setError");
 extern char *fAE50_A7A0(char *, sMcSaveParam *, char *) __asm__("mcReq_buildSearchPattern");
 
 /**
@@ -6864,7 +6446,7 @@ int mcReq_stepDelete(int callResult, int *st, int *res) {
     *st = 1;
     switch (mcReq_current->st) {
     case 1:
-        fAE50_86F0(0);
+        mcReq_setError(0);
         if (callResult == 0) {
             fAE50_A7A0(path, &mcReq_driver->saveDesc, mcReq_current->body.name);
             mcReq_current->st = 2;
@@ -6896,32 +6478,32 @@ int mcReq_stepDelete(int callResult, int *st, int *res) {
                 break;
             }
             if (*res == 0) {
-                fAE50_86F0(4);
+                mcReq_setError(4);
                 return mcReq_startReleaseCleanup(mcReq_current->body.slot, st);
             }
             *st = 2;
             return 10;
         }
-        fAE50_86F0(callResult);
+        mcReq_setError(callResult);
         return mcReq_startReleaseCleanup(mcReq_current->body.slot, st);
     case 19:
         if (callResult == 3) {
-            if (mcReq_getError() == 0) fAE50_86F0(callResult);
+            if (mcReq_getError() == 0) mcReq_setError(callResult);
             return mcReq_startReleaseCleanup(mcReq_current->body.slot, st);
         }
         if (callResult != 4) {
-            if (mcReq_getError() == 0) fAE50_86F0(callResult);
+            if (mcReq_getError() == 0) mcReq_setError(callResult);
         }
         mcReq_current->st = 20;
         mcReq_driver->deleteFile(mcReq_current->body.dir, "view.ico", mcReq_current->body.slot);
         break;
     case 20:
         if (callResult == 3) {
-            if (mcReq_getError() == 0) fAE50_86F0(callResult);
+            if (mcReq_getError() == 0) mcReq_setError(callResult);
             return mcReq_startReleaseCleanup(mcReq_current->body.slot, st);
         }
         if (callResult != 4) {
-            if (mcReq_getError() == 0) fAE50_86F0(callResult);
+            if (mcReq_getError() == 0) mcReq_setError(callResult);
         }
         mcReq_current->st = 21;
         mcReq_driver->deleteFile(mcReq_current->body.dir,
@@ -6929,23 +6511,23 @@ int mcReq_stepDelete(int callResult, int *st, int *res) {
         break;
     case 21:
         if (callResult == 3) {
-            if (mcReq_getError() == 0) fAE50_86F0(callResult);
+            if (mcReq_getError() == 0) mcReq_setError(callResult);
             return mcReq_startReleaseCleanup(mcReq_current->body.slot, st);
         }
         if (callResult != 4) {
-            if (mcReq_getError() == 0) fAE50_86F0(callResult);
+            if (mcReq_getError() == 0) mcReq_setError(callResult);
         }
         mcReq_current->st = 18;
         mcReq_driver->deleteDir(mcReq_current->body.dir, mcReq_current->body.slot);
         break;
     case 18:
         if (callResult == 0) {
-            if (mcReq_getError() == 0) fAE50_86F0(0);
+            if (mcReq_getError() == 0) mcReq_setError(0);
             mcReq_current->st = 26;
             mcReq_driver->releaseUnit(mcReq_current->body.slot);
             break;
         }
-        if (mcReq_getError() == 0) fAE50_86F0(callResult);
+        if (mcReq_getError() == 0) mcReq_setError(callResult);
         return mcReq_startReleaseCleanup(mcReq_current->body.slot, st);
     case 26:
         if (callResult == 0) {
@@ -7013,7 +6595,6 @@ void mcHook_computeNewSaveSize(sMcSaveParam *saveDesc, int *out, int *kind) {
 INCLUDE_ASM("seg/seg_2F41F8", mcHook_getCrcInterface);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern char *crcIface_get(void);
 /**
  * Stores the CRC interface (crcIface_get, crcIface_funcTable) through @p out when it is not 0.
  *
@@ -7083,7 +6664,6 @@ unsigned int crcIface_makeTableEntry(unsigned int crc) {
 INCLUDE_ASM("seg/seg_2F41F8", crcIface_fillTable);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern unsigned int crcIface_makeTableEntry(unsigned int);
 /**
  * Fills a 256-entry CRC-32 table (crcIface_makeTableEntry for each index).
  *
@@ -7107,7 +6687,6 @@ struct sCrc { unsigned *table; int outSize; int *outDigest; unsigned crc; int he
 
 extern struct sCrc crcIface_state;
 
-extern void *TibExtMemAlloc(int, int, int);
 /**
  * Starts the CRC interface crcIface_state: allocates its 1 KB table from @p heapId, fills it, and resets the digest (all ones)
  * and the output block.
@@ -7135,9 +6714,7 @@ INCLUDE_ASM("seg/seg_2F41F8", crcIface_stop);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* crcIface_state: the CRC-32 state (crcIface_start allocates the 0x400-byte table). */
-extern struct sCrc crcIface_state;
 
-extern int TibExtMemFree(int, char *, int, int);
 /**
  * Stops the CRC interface: frees its table to the heap it came from.
  *
@@ -7157,7 +6734,6 @@ INCLUDE_ASM("seg/seg_2F41F8", crcIface_isStarted);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* crcIface_state: the CRC-32 state (crcIface_start allocates the 0x400-byte table). */
-extern struct sCrc crcIface_state;
 
 /**
  * Returns whether the CRC interface is started (its table exists). Slot 2 of the CRC interface crcIface_funcTable.
@@ -7173,7 +6749,6 @@ INCLUDE_ASM("seg/seg_2F41F8", crcIface_reset);
 // PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* crcIface_state: the CRC-32 state (crcIface_start allocates the 0x400-byte table). */
-extern struct sCrc crcIface_state;
 
 /**
  * Resets the CRC-32 digest to all ones. Slot 3 of the CRC interface.
@@ -7193,7 +6768,6 @@ INCLUDE_ASM("seg/seg_2F41F8", crcIface_update);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* crcIface_state: the CRC-32 state (crcIface_start allocates the 0x400-byte table). */
-extern struct sCrc crcIface_state;
 
 /**
  * Adds @p n bytes to the CRC-32 digest (table-driven, reflected). Slot 4 of the CRC interface.
@@ -7219,9 +6793,7 @@ INCLUDE_ASM("seg/seg_2F41F8", crcIface_finish);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* crcIface_state: the CRC-32 state (crcIface_start allocates the 0x400-byte table). */
-extern struct sCrc crcIface_state;
 
-extern int crcIface_digest;
 /**
  * Finishes the CRC-32 digest. Slot 5 of the CRC interface.
  *
@@ -7248,7 +6820,6 @@ INCLUDE_ASM("seg/seg_2F41F8", crcIface_getDigestSize);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* crcIface_state: the CRC-32 state (crcIface_start allocates the 0x400-byte table). */
-extern struct sCrc crcIface_state;
 
 /**
  * Returns the digest size of the CRC interface (4 bytes). Slot 6 of the CRC interface.
@@ -7268,7 +6839,6 @@ int crcIface_getDigestSize(int *out) {
 INCLUDE_ASM("seg/seg_2F41F8", crcIface_get);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern char crcIface_funcTable[];
 /**
  * Returns the CRC interface crcIface_funcTable: start (crcIface_start), stop, started, reset, update, finish, digest size.
  *
@@ -7281,7 +6851,6 @@ char *crcIface_get(void) { return crcIface_funcTable; }
 INCLUDE_ASM("seg/seg_2F41F8", xorIface_start);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int xorIface_cipherState;
 
 /**
  * Starts the XOR cipher interface (slot 0 of xorIface_funcTable): moves it from stopped (state 4) to started without a key (6).
@@ -7301,13 +6870,6 @@ INCLUDE_ASM("seg/seg_2F41F8", xorIface_stop);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* XOR key window (xorIface_setKey): xorIface_keyStart .. xorIface_keyEnd is the key, xorIface_keyCursor the next key byte, xorIface_cipherState
    the cipher state (4 = idle). */
-extern unsigned char *xorIface_keyStart;
-
-extern unsigned char *xorIface_keyEnd;
-
-extern unsigned char *xorIface_keyCursor;
-
-extern int xorIface_cipherState;
 
 /**
  * Stops the XOR cipher interface (slot 1): forgets the key and returns to state 4.
@@ -7327,7 +6889,6 @@ int xorIface_stop(void) {
 INCLUDE_ASM("seg/seg_2F41F8", xorIface_isStarted);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int xorIface_cipherState;
 
 /**
  * Returns whether the XOR cipher interface is started (state not 4). Slot 2.
@@ -7343,13 +6904,6 @@ INCLUDE_ASM("seg/seg_2F41F8", xorIface_setKey);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* XOR key window (xorIface_setKey): xorIface_keyStart .. xorIface_keyEnd is the key, xorIface_keyCursor the next key byte, xorIface_cipherState
    the cipher state (4 = idle). */
-extern unsigned char *xorIface_keyStart;
-
-extern unsigned char *xorIface_keyEnd;
-
-extern unsigned char *xorIface_keyCursor;
-
-extern int xorIface_cipherState;
 
 /**
  * Sets the XOR cipher key (slot 3): the key runs from @p keyBytes for @p keyLen bytes and the position restarts at its first byte
@@ -7376,13 +6930,6 @@ INCLUDE_ASM("seg/seg_2F41F8", xorIface_encrypt);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* XOR key window (xorIface_setKey): xorIface_keyStart .. xorIface_keyEnd is the key, xorIface_keyCursor the next key byte, xorIface_cipherState
    the cipher state (4 = idle). */
-extern unsigned char *xorIface_keyStart;
-
-extern unsigned char *xorIface_keyEnd;
-
-extern unsigned char *xorIface_keyCursor;
-
-extern int xorIface_cipherState;
 
 /**
  * Encrypts @p n bytes in place (slot 4): XORs each with the next key byte, wrapping to the key's start, and continues
@@ -7412,13 +6959,6 @@ INCLUDE_ASM("seg/seg_2F41F8", xorIface_decrypt);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* XOR key window (xorIface_setKey): xorIface_keyStart .. xorIface_keyEnd is the key, xorIface_keyCursor the next key byte, xorIface_cipherState
    the cipher state (4 = idle). */
-extern unsigned char *xorIface_keyStart;
-
-extern unsigned char *xorIface_keyEnd;
-
-extern unsigned char *xorIface_keyCursor;
-
-extern int xorIface_cipherState;
 
 /**
  * Decrypts @p n bytes in place (slot 5): the same XOR as xorIface_encrypt, allowed when keyed (5) or decrypting (8), and
@@ -7448,11 +6988,6 @@ INCLUDE_ASM("seg/seg_2F41F8", xorIface_rewind);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* XOR key window (xorIface_setKey): xorIface_keyStart .. xorIface_keyEnd is the key, xorIface_keyCursor the next key byte, xorIface_cipherState
    the cipher state (4 = idle). */
-extern unsigned char *xorIface_keyStart;
-
-extern unsigned char *xorIface_keyCursor;
-
-extern int xorIface_cipherState;
 
 /**
  * Rewinds the XOR cipher to the key's first byte and back to state 5 (slot 6); does nothing unless a key is set.
@@ -7472,7 +7007,6 @@ int xorIface_rewind(void) {
 INCLUDE_ASM("seg/seg_2F41F8", xorIface_get);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern char xorIface_funcTable[];
 /**
  * Returns the XOR cipher interface xorIface_funcTable: start, stop, started, set key, encrypt, decrypt, rewind.
  *
@@ -7519,14 +7053,13 @@ char *saveRec_offsetCipherError_impl(char *errorCode) {
 INCLUDE_ASM("seg/seg_2F41F8", saveRec_offsetCrcError);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-char *saveRec_offsetCrcError_impl(char *p) __asm__("saveRec_offsetCrcError");
 /**
  * Offsets a CRC interface error into the save-record manager's range: nonzero codes get 300 added.
  *
  * @param errorCode  the error (declared as a pointer)
  * @return 0, or @p errorCode + 300
  */
-char *saveRec_offsetCrcError_impl(char *errorCode) {
+char *saveRec_offsetCrcError(char *errorCode) {
     if (errorCode == 0) return 0;
     return errorCode + 300;
 }
@@ -7562,8 +7095,6 @@ void saveRec_getMemTypeAlignment(unsigned memType, int *x, int *y) {
 INCLUDE_ASM("seg/seg_2F41F8", saveRec_getBlockSize);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern void func_003FB858b(int, int *, int *) __asm__("saveRec_getMemTypeAlignment");
-int saveRec_getBlockSize(int a, int b);
 /**
  * Returns the block size of a save record: @p size plus its 12-byte header, rounded up to the type's granularity
  * (saveRec_getMemTypeAlignment, which is 1, so @p size + 12).
@@ -7577,7 +7108,7 @@ int saveRec_getBlockSize(int size, int memType) {
     unsigned y = 1;
     unsigned rawSize;
     unsigned extra;
-    func_003FB858b(memType, &x, (int *)&y);
+    saveRec_getMemTypeAlignment(memType, &x, (int *)&y);
     rawSize = size + 0xC;
     if (rawSize < y) return y;
     extra = (y - rawSize % y) % y;
@@ -7591,7 +7122,7 @@ INCLUDE_ASM("seg/seg_2F41F8", saveRec_getHeader);
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern char str_TAG_SENTINELTAG_SENTINELTAG_SENTINEL[];
 
-extern int memcmp(int, char *, int);
+extern int memcmp_view(int, char *, int) __asm__("memcmp");
 /**
  * Returns the 12-byte header in front of a save-record buffer from saveRec_allocBuffer.
  *
@@ -7602,7 +7133,7 @@ extern int memcmp(int, char *, int);
 int saveRec_getHeader(int userPtr, int checkTag) {
     int header = userPtr - 0xC;
     if (checkTag & 0xFF) {
-        if (memcmp(header, str_TAG_SENTINELTAG_SENTINELTAG_SENTINEL, 0xC) != 0) header = 0;
+        if (memcmp_view(header, str_TAG_SENTINELTAG_SENTINELTAG_SENTINEL, 0xC) != 0) header = 0;
     }
     return header;
 }
@@ -7636,7 +7167,6 @@ void saveRec_fillHeader(W3FB958 *dst, int recordKey, int recordSize, W3FB958 *re
 INCLUDE_ASM("seg/seg_2F41F8", saveRec_restoreSentinel);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern char str_TAG_SENTINELTAG_SENTINELTAG_SENTINEL[];
 
 /**
  * Writes "TAG_SENTINEL" (12 bytes) back into a save-record header area.
@@ -7767,7 +7297,6 @@ INCLUDE_ASM("seg/seg_2F41F8", saveRec_setEntryCrc);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* saveRec_session: the memory-card session (0xAC bytes, allocated by saveRec_open). params is the caller's 0x64-byte
    block; recordTable points to numRecords entries; cipher / crcIface are the two driver interfaces. */
-extern struct sMcState *saveRec_session;
 
 /**
  * Sets the CRC of the @p n-th record-table entry with key @p key.
@@ -7839,7 +7368,6 @@ INCLUDE_ASM("seg/seg_2F41F8", saveRec_computeCrc);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* saveRec_session: the memory-card session (0xAC bytes, allocated by saveRec_open). params is the caller's 0x64-byte
    block; recordTable points to numRecords entries; cipher / crcIface are the two driver interfaces. */
-extern struct sMcState *saveRec_session;
 
 extern int func_003FB840c(int) __asm__("saveRec_offsetCrcError");
 int saveRec_computeCrc_impl(int a, int b, int c) __asm__("saveRec_computeCrc");
@@ -7871,7 +7399,6 @@ INCLUDE_ASM("seg/seg_2F41F8", saveRec_computeTableCrc);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* saveRec_session: the memory-card session (0xAC bytes, allocated by saveRec_open). params is the caller's 0x64-byte
    block; recordTable points to numRecords entries; cipher / crcIface are the two driver interfaces. */
-extern struct sMcState *saveRec_session;
 
 extern int saveRec_computeCrc(void *, int, sDigestBlock **);
 /**
@@ -7898,10 +7425,8 @@ INCLUDE_ASM("seg/seg_2F41F8", saveRec_encrypt);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* saveRec_session: the memory-card session (0xAC bytes, allocated by saveRec_open). params is the caller's 0x64-byte
    block; recordTable points to numRecords entries; cipher / crcIface are the two driver interfaces. */
-extern struct sMcState *saveRec_session;
 
 extern int fB828b(int) __asm__("saveRec_offsetCipherError");
-int saveRec_encrypt_impl(int x, int y) __asm__("saveRec_encrypt");
 /**
  * Encrypts a buffer with the save cipher (+0x6C): sets the stored key (+0x64, +0x68), encrypts, rewinds. Does nothing
  * without a cipher.
@@ -7910,7 +7435,7 @@ int saveRec_encrypt_impl(int x, int y) __asm__("saveRec_encrypt");
  * @param y  byte count
  * @return 0, or the cipher error + 200
  */
-int saveRec_encrypt_impl(int x, int y) {
+int saveRec_encrypt(int x, int y) {
     int result;
     if (saveRec_session->cipher == 0) return 0;
     result = saveRec_session->cipher->setKey(saveRec_session->cipherKey, saveRec_session->cipherKeyLen);
@@ -7931,10 +7456,8 @@ INCLUDE_ASM("seg/seg_2F41F8", saveRec_decrypt);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* saveRec_session: the memory-card session (0xAC bytes, allocated by saveRec_open). params is the caller's 0x64-byte
    block; recordTable points to numRecords entries; cipher / crcIface are the two driver interfaces. */
-extern struct sMcState *saveRec_session;
 
 extern int fB828(int) __asm__("saveRec_offsetCipherError");
-int saveRec_decrypt_impl(int x, int y) __asm__("saveRec_decrypt");
 /**
  * Decrypts a buffer with the save cipher: as saveRec_encrypt with the decrypt slot.
  *
@@ -7942,7 +7465,7 @@ int saveRec_decrypt_impl(int x, int y) __asm__("saveRec_decrypt");
  * @param y  byte count
  * @return 0, or the cipher error + 200
  */
-int saveRec_decrypt_impl(int x, int y) {
+int saveRec_decrypt(int x, int y) {
     int result;
     if (saveRec_session->cipher == 0) return 0;
     result = saveRec_session->cipher->setKey(saveRec_session->cipherKey, saveRec_session->cipherKeyLen);
@@ -7963,7 +7486,6 @@ INCLUDE_ASM("seg/seg_2F41F8", saveRec_beginOpen);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* saveRec_session: the memory-card session (0xAC bytes, allocated by saveRec_open). params is the caller's 0x64-byte
    block; recordTable points to numRecords entries; cipher / crcIface are the two driver interfaces. */
-extern struct sMcState *saveRec_session;
 
 extern int mcReq_startOpen(int, int, int);
 /**
@@ -7992,9 +7514,7 @@ INCLUDE_ASM("seg/seg_2F41F8", saveRec_seekToStart);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* saveRec_session: the memory-card session (0xAC bytes, allocated by saveRec_open). params is the caller's 0x64-byte
    block; recordTable points to numRecords entries; cipher / crcIface are the two driver interfaces. */
-extern struct sMcState *saveRec_session;
 
-extern int mcReq_startSeek(struct sMcState *, int, int);
 extern int saveRec_offsetCardError(int);
 /**
  * Save-record step 9: seeks to the start of the open save file to read its record headers.
@@ -8014,11 +7534,7 @@ INCLUDE_ASM("seg/seg_2F41F8", saveRec_readNextHeader);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* saveRec_session: the memory-card session (0xAC bytes, allocated by saveRec_open). params is the caller's 0x64-byte
    block; recordTable points to numRecords entries; cipher / crcIface are the two driver interfaces. */
-extern struct sMcState *saveRec_session;
 
-extern int saveRec_getBlockSize_BDF0(int, int) __asm__("saveRec_getBlockSize");
-extern int mcReq_startRead(struct sMcState *, int, int);
-extern int saveRec_offsetCardError(int);
 /**
  * Save-record step 7: reads the next 12-byte record header of the open file into the header buffer (+0x80).
  *
@@ -8027,7 +7543,7 @@ extern int saveRec_offsetCardError(int);
 int saveRec_readNextHeader(void) {
     struct sMcState *state = saveRec_session;
     state->step = 7;
-    return saveRec_offsetCardError(mcReq_startRead(saveRec_session, state->headerBuf, saveRec_getBlockSize_BDF0(0, 1)));
+    return saveRec_offsetCardError(mcReq_startRead(saveRec_session, state->headerBuf, saveRec_getBlockSize(0, 1)));
 }
 #endif
 
@@ -8037,14 +7553,8 @@ INCLUDE_ASM("seg/seg_2F41F8", saveRec_addReadHeader);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* saveRec_session: the memory-card session (0xAC bytes, allocated by saveRec_open). params is the caller's 0x64-byte
    block; recordTable points to numRecords entries; cipher / crcIface are the two driver interfaces. */
-extern struct sMcState *saveRec_session;
 
-extern int saveRec_offsetCardError(int);
-
-extern int fBCD8(int, int) __asm__("saveRec_decrypt");
 extern void fB9D0(int, int *, int *, char *) __asm__("saveRec_splitHeader");
-extern int fBAD0(int, int, char *) __asm__("saveRec_appendTableEntry");
-extern int f9C48(struct sMcState *, int, int) __asm__("mcReq_startSeek");
 /**
  * Save-record step 11: decrypts the record header just read, adds the record to the table (saveRec_appendTableEntry) and seeks
  * past its data to the next header.
@@ -8057,14 +7567,14 @@ int saveRec_addReadHeader(void) {
     int recordKey, recordSize;
     x[1] = 0;
     saveRec_session->step = 11;
-    result = fBCD8(saveRec_session->headerBuf, 0xC);
+    result = saveRec_decrypt(saveRec_session->headerBuf, 0xC);
     if (result != 0) return result;
     fB9D0(saveRec_session->headerBuf, &x[0], &x[1], saveRec_session->recordCrc.b);
     recordSize = x[1];
     recordKey = x[0];
-    result = fBAD0(recordKey, recordSize, saveRec_session->recordCrc.b);
+    result = saveRec_appendTableEntry(recordKey, recordSize, saveRec_session->recordCrc.b);
     if (saveRec_session->nextOffset == result) return 5;
-    return saveRec_offsetCardError(f9C48(saveRec_session, saveRec_session->nextOffset, 0));
+    return saveRec_offsetCardError(mcReq_startSeek(saveRec_session, saveRec_session->nextOffset, 0));
 }
 #endif
 
@@ -8074,15 +7584,8 @@ INCLUDE_ASM("seg/seg_2F41F8", saveRec_writeRecord);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* saveRec_session: the memory-card session (0xAC bytes, allocated by saveRec_open). params is the caller's 0x64-byte
    block; recordTable points to numRecords entries; cipher / crcIface are the two driver interfaces. */
-extern struct sMcState *saveRec_session;
 
-extern int saveRec_getBlockSize_BED0(int, int) __asm__("saveRec_getBlockSize");
-
-extern int saveRec_offsetCardError(int);
-
-extern int saveRec_getHeader(int, int);
 extern void fB958(int, int, int, char *) __asm__("saveRec_fillHeader");
-extern int fBC40(int, int) __asm__("saveRec_encrypt");
 extern int f9F00(struct sMcState *, int, int) __asm__("mcReq_startWrite");
 /**
  * Save-record step 6: writes a record.
@@ -8099,11 +7602,11 @@ int saveRec_writeRecord(void) {
     header = saveRec_getHeader(saveRec_session->recordBuf, 1);
     if (header == 0) return 4;
     fB958(header, saveRec_session->recordKey, saveRec_session->recordSize, saveRec_session->recordCrc.b);
-    result = fBC40(header, 0xC);
+    result = saveRec_encrypt(header, 0xC);
     if (result != 0) return result;
-    result = fBC40(saveRec_session->recordBuf, saveRec_session->recordSize);
+    result = saveRec_encrypt(saveRec_session->recordBuf, saveRec_session->recordSize);
     if (result != 0) return result;
-    result = saveRec_getBlockSize_BED0(saveRec_session->recordSize, 2);
+    result = saveRec_getBlockSize(saveRec_session->recordSize, 2);
     return saveRec_offsetCardError(f9F00(saveRec_session, header, result));
 }
 #endif
@@ -8114,13 +7617,7 @@ INCLUDE_ASM("seg/seg_2F41F8", saveRec_readRecord);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* saveRec_session: the memory-card session (0xAC bytes, allocated by saveRec_open). params is the caller's 0x64-byte
    block; recordTable points to numRecords entries; cipher / crcIface are the two driver interfaces. */
-extern struct sMcState *saveRec_session;
 
-extern int saveRec_getHeader(int, int);
-
-extern int saveRec_getBlockSize_BF80(int, int) __asm__("saveRec_getBlockSize");
-extern int mcReq_startRead(struct sMcState *, int, int);
-extern int saveRec_offsetCardError(int);
 /**
  * Save-record step 10: reads a record's header and data into the header in front of the record buffer.
  *
@@ -8131,7 +7628,8 @@ int saveRec_readRecord(void) {
     int header;
     state->step = 10;
     header = saveRec_getHeader(state->recordBuf, 0);
-    return saveRec_offsetCardError(mcReq_startRead(saveRec_session, header, saveRec_getBlockSize_BF80(saveRec_session->recordSize, 1)));
+    return saveRec_offsetCardError(mcReq_startRead(saveRec_session, header,
+                                                   saveRec_getBlockSize(saveRec_session->recordSize, 1)));
 }
 #endif
 
@@ -8141,12 +7639,9 @@ INCLUDE_ASM("seg/seg_2F41F8", saveRec_verifyRecord);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* saveRec_session: the memory-card session (0xAC bytes, allocated by saveRec_open). params is the caller's 0x64-byte
    block; recordTable points to numRecords entries; cipher / crcIface are the two driver interfaces. */
-extern struct sMcState *saveRec_session;
 
 typedef struct { int tag; int p; } P3FBFE0;
 typedef struct { int a; int b; P3FBFE0 *p; } L3FBFE0;
-extern int saveRec_getHeader(int, int);
-extern int fBCD8(int, int) __asm__("saveRec_decrypt");
 extern void fB9D0(int, int *, int *, char *) __asm__("saveRec_splitHeader");
 extern int fBB50(int, int, P3FBFE0 **) __asm__("saveRec_computeCrc");
 extern int f5FC8(int, char *, int) __asm__("memcmp");
@@ -8161,12 +7656,12 @@ int saveRec_verifyRecord(void) {
     x.p = 0; hh = saveRec_session->recordBuf; x.b = 0;
     saveRec_session->step = err;
     header = saveRec_getHeader(hh, 0);
-    result = fBCD8(header, 0xC);
+    result = saveRec_decrypt(header, 0xC);
     if (result != 0) return result;
     fB9D0(header, &x.a, &x.b, saveRec_session->recordCrc.b);
     if (x.a != saveRec_session->recordKey) return 11;
     if (x.b != saveRec_session->recordSize) return 110;
-    result = fBCD8(saveRec_session->recordBuf, x.b);
+    result = saveRec_decrypt(saveRec_session->recordBuf, x.b);
     if (result != 0) return result;
     result = fBB50(saveRec_session->recordBuf, saveRec_session->recordSize, &x.p);
     if (result != 0) return result;
@@ -8182,7 +7677,6 @@ INCLUDE_ASM("seg/seg_2F41F8", saveRec_isOpen);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* saveRec_session: the memory-card session (0xAC bytes, allocated by saveRec_open). params is the caller's 0x64-byte
    block; recordTable points to numRecords entries; cipher / crcIface are the two driver interfaces. */
-extern struct sMcState *saveRec_session;
 
 /**
  * Returns whether the save-record manager saveRec_session is open.
@@ -8198,7 +7692,6 @@ INCLUDE_ASM("seg/seg_2F41F8", saveRec_open);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* saveRec_session: the memory-card session (0xAC bytes, allocated by saveRec_open). params is the caller's 0x64-byte
    block; recordTable points to numRecords entries; cipher / crcIface are the two driver interfaces. */
-extern struct sMcState *saveRec_session;
 
 /* the open parameters (names ours, from [U] below) */
 typedef struct {
@@ -8210,15 +7703,9 @@ typedef struct {
     struct sMcIfA *cipher;              /* 0x14: may be 0 */
     int heap;                           /* 0x18 */
 } P0E8;
-extern int saveRec_isOpen(void);
 extern int mcReq_open(int, int, int);
-extern int saveRec_offsetCardError(int);
 extern int func_003FB840c(int) __asm__("saveRec_offsetCrcError");
-extern int fB828(int) __asm__("saveRec_offsetCipherError");
 extern void *c0e8_6728(int, int, int) __asm__("TibExtMemAlloc");
-extern void c0e8_A6C8(struct sMcIfB **) __asm__("mcReq_getCrcInterface");
-extern int saveRec_allocBuffer(char *, int, int, int);
-extern void func_0041605C(char *, char *, int);
 /**
  * Opens the save-record manager.
  *
@@ -8239,7 +7726,7 @@ int saveRec_open(P0E8 *openParams) {
     if (result != 0) return saveRec_offsetCardError(result);
     saveRec_session = c0e8_6728(openParams->heap, 172, 4);
     if (saveRec_session == 0) return 6;
-    c0e8_A6C8(&saveRec_session->crcIface);
+    mcReq_getCrcInterface(&saveRec_session->crcIface);
     result = saveRec_session->crcIface->start(openParams->heap);
     if (result != 0) return func_003FB840c(result);
     saveRec_session->cipher = cb = openParams->cipher;
@@ -8273,18 +7760,15 @@ INCLUDE_ASM("seg/seg_2F41F8", saveRec_close);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* saveRec_session: the memory-card session (0xAC bytes, allocated by saveRec_open). params is the caller's 0x64-byte
    block; recordTable points to numRecords entries; cipher / crcIface are the two driver interfaces. */
-extern struct sMcState *saveRec_session;
 
 extern int saveRec_freeBuffer(int, int, int, int);
 
 // 99.47: only $2/$3 swap between D ptr and q (f6C) in blocks 3,7 (target D in $2). tried decl order sweep, q vs int v, permuter 4min nothing. Names prefixed c260_ in file to avoid clashes
-extern int saveRec_isOpen(void);
 extern void c260_B9A0(int) __asm__("saveRec_restoreSentinel");
 extern void c260_6760(int, void *, int, int) __asm__("TibExtMemFree");
 extern int c260_B828(int) __asm__("saveRec_offsetCipherError");
 extern int c260_B840(int) __asm__("saveRec_offsetCrcError");
 extern int c260_B810(int, struct sMcState *) __asm__("saveRec_offsetCardError");
-extern int c260_9530(void) __asm__("mcReq_close");
 /**
  * Closes the save-record manager: frees the header buffer, the record table and the key, stops the cipher and the CRC
  * interface, closes the request layer (mcReq_close) and frees the state.
@@ -8314,7 +7798,7 @@ int saveRec_close(void) {
     result = saveRec_session->crcIface->stop();
     if (result != 0) return c260_B840(result);
     saveRec_session->crcIface = 0;
-    result = c260_9530();
+    result = mcReq_close();
     if (result != 0) return c260_B810(result, saveRec_session);
     c260_6760(saveRec_session->heap, saveRec_session, 172, 4);
     saveRec_session = 0;
@@ -8328,10 +7812,7 @@ INCLUDE_ASM("seg/seg_2F41F8", saveRec_startCreate);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* saveRec_session: the memory-card session (0xAC bytes, allocated by saveRec_open). params is the caller's 0x64-byte
    block; recordTable points to numRecords entries; cipher / crcIface are the two driver interfaces. */
-extern struct sMcState *saveRec_session;
 
-extern int mcReq_startCreate(char *str, int a, int b);
-extern int saveRec_offsetCardError(int);
 /**
  * Starts creating a save (save-record operation 1, mcReq_startCreate).
  *
@@ -8354,10 +7835,7 @@ INCLUDE_ASM("seg/seg_2F41F8", saveRec_startDelete);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* saveRec_session: the memory-card session (0xAC bytes, allocated by saveRec_open). params is the caller's 0x64-byte
    block; recordTable points to numRecords entries; cipher / crcIface are the two driver interfaces. */
-extern struct sMcState *saveRec_session;
 
-extern int mcReq_startDelete(char *str, int a, int b);
-extern int saveRec_offsetCardError(int);
 /**
  * Starts deleting a save (save-record operation 2, mcReq_startDelete).
  *
@@ -8380,10 +7858,8 @@ INCLUDE_ASM("seg/seg_2F41F8", saveRec_startReopen);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* saveRec_session: the memory-card session (0xAC bytes, allocated by saveRec_open). params is the caller's 0x64-byte
    block; recordTable points to numRecords entries; cipher / crcIface are the two driver interfaces. */
-extern struct sMcState *saveRec_session;
 
 extern int fBD70(char *, int, int, int) __asm__("saveRec_beginOpen");
-int saveRec_startReopen_impl(struct sMcParams *a) __asm__("saveRec_startReopen");
 /**
  * Starts reopening a save from parameters kept from an earlier open (operation 5): copies them, opens the save by its
  * name (+0x48) on its unit (+0x4); when the headers have been read, the record table's CRC must equal the kept one
@@ -8392,7 +7868,7 @@ int saveRec_startReopen_impl(struct sMcParams *a) __asm__("saveRec_startReopen")
  * @param savedParams  the kept 100-byte save parameters
  * @return 0, or the request error + 100
  */
-int saveRec_startReopen_impl(struct sMcParams *savedParams) {
+int saveRec_startReopen(struct sMcParams *savedParams) {
     saveRec_session->params = *savedParams;
     return fBD70(savedParams->name, savedParams->w[1], -1, 5);
 }
@@ -8402,7 +7878,6 @@ int saveRec_startReopen_impl(struct sMcParams *savedParams) {
 INCLUDE_ASM("seg/seg_2F41F8", saveRec_startOpen);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int saveRec_beginOpen(int, int, int, int);
 /**
  * Starts opening a save and reading its record table (save-record operation 4, saveRec_beginOpen).
  *
@@ -8456,12 +7931,8 @@ INCLUDE_ASM("seg/seg_2F41F8", saveRec_startWriteRecord);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* saveRec_session: the memory-card session (0xAC bytes, allocated by saveRec_open). params is the caller's 0x64-byte
    block; recordTable points to numRecords entries; cipher / crcIface are the two driver interfaces. */
-extern struct sMcState *saveRec_session;
-
-extern int saveRec_offsetCardError(int);
 
 // (prototype from their definition at line 3805)
-struct sMcEnt *saveRec_findTableEntry(int key, int n);
 
 /* sMcParams as this function's callers pass it: 8-byte aligned (the copy into the manager uses doubleword loads). */
 typedef struct {
@@ -8470,10 +7941,6 @@ typedef struct {
     int crc;                            /* 0x60 */
 } __attribute__((aligned(8))) sMcParamsAligned;
 extern int fBB50w(int, int, sDigestBlock **) __asm__("saveRec_computeCrc");
-extern int fBAD0w(int, int, void *) __asm__("saveRec_appendTableEntry");
-extern void fBA78w(int, int, void *) __asm__("saveRec_setEntryCrc");
-extern void fBBE0w(int *) __asm__("saveRec_computeTableCrc");
-extern int f9C48w(void *, int, int) __asm__("mcReq_startSeek");
 /**
  * Starts writing a record to an open save (save-record operation 6).
  *
@@ -8506,13 +7973,13 @@ int saveRec_startWriteRecord(sMcParamsAligned *saveParams, int recordKey, int re
         saveRec_session->recordCrc = *(struct sMcKey *)digestBlock[0]->digest;
         if (k == 0) {
             writeOffset = saveRec_session->nextOffset;
-            fBAD0w(recordKey, saveRec_session->recordSize, &saveRec_session->recordCrc);
+            saveRec_appendTableEntry(recordKey, saveRec_session->recordSize, &saveRec_session->recordCrc);
         } else {
             writeOffset = k->a;
-            fBA78w(recordKey, recordIndex, &saveRec_session->recordCrc);
+            saveRec_setEntryCrc(recordKey, recordIndex, &saveRec_session->recordCrc);
         }
-        fBBE0w(&saveParams->crc);
-        return saveRec_offsetCardError(f9C48w(saveParams, writeOffset, 0));
+        saveRec_computeTableCrc(&saveParams->crc);
+        return saveRec_offsetCardError(mcReq_startSeek(saveParams, writeOffset, 0));
     }
     return status;
 }
@@ -8524,14 +7991,9 @@ INCLUDE_ASM("seg/seg_2F41F8", saveRec_startReadRecord);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* saveRec_session: the memory-card session (0xAC bytes, allocated by saveRec_open). params is the caller's 0x64-byte
    block; recordTable points to numRecords entries; cipher / crcIface are the two driver interfaces. */
-extern struct sMcState *saveRec_session;
-
-extern int saveRec_offsetCardError(int);
 
 // (prototype from their definition at line 3805)
-struct sMcEnt *saveRec_findTableEntry(int key, int n);
 
-extern int c708_9C48(void *, int, int) __asm__("mcReq_startSeek");
 int saveRec_startReadRecord_impl(struct sMcParams *src, int a, int b, int c, int d) __asm__("saveRec_startReadRecord");
 /**
  * Starts reading a record of an open save (save-record operation 8): finds the @p recordIndex-th record with key @p recordKey and seeks
@@ -8559,7 +8021,7 @@ int saveRec_startReadRecord_impl(struct sMcParams *src, int recordKey, int recor
     if (recordSize != entry->b) return 110;
     readOffset = entry->a;
     saveRec_session->readOffset = readOffset;
-    return saveRec_offsetCardError(c708_9C48(src, readOffset, 0));
+    return saveRec_offsetCardError(mcReq_startSeek(src, readOffset, 0));
 }
 #endif
 
@@ -8569,10 +8031,7 @@ INCLUDE_ASM("seg/seg_2F41F8", saveRec_countRecords);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* saveRec_session: the memory-card session (0xAC bytes, allocated by saveRec_open). params is the caller's 0x64-byte
    block; recordTable points to numRecords entries; cipher / crcIface are the two driver interfaces. */
-extern struct sMcState *saveRec_session;
 
-extern int saveRec_isOpen(void);
-int saveRec_countRecords_impl(int a, int key, int *out) __asm__("saveRec_countRecords");
 /**
  * Counts the records with key @p key in the open save.
  *
@@ -8581,7 +8040,7 @@ int saveRec_countRecords_impl(int a, int key, int *out) __asm__("saveRec_countRe
  * @param out  receives the count
  * @return 0; 2 when the manager is not open, 4 for a 0 argument
  */
-int saveRec_countRecords_impl(int saveParams, int key, int *out) {
+int saveRec_countRecords(int saveParams, int key, int *out) {
     struct sMcState *state;
     struct sMcEnt *entry, *end;
     if (!saveRec_isOpen()) return 2;
@@ -8605,10 +8064,7 @@ INCLUDE_ASM("seg/seg_2F41F8", saveRec_getRecordSize);
 /* saveRec_session: the memory-card session (0xAC bytes, allocated by saveRec_open). params is the caller's 0x64-byte
    block; recordTable points to numRecords entries; cipher / crcIface are the two driver interfaces. */
 // (prototype from their definition at line 3805)
-struct sMcEnt *saveRec_findTableEntry(int key, int n);
 
-extern int saveRec_isOpen(void);
-int saveRec_getRecordSize_impl(int a, int b, int c, int *out) __asm__("saveRec_getRecordSize");
 /**
  * Returns the size of the @p recordIndex-th record with key @p recordKey in the open save.
  *
@@ -8618,7 +8074,7 @@ int saveRec_getRecordSize_impl(int a, int b, int c, int *out) __asm__("saveRec_g
  * @param out  receives the size (0 when not found)
  * @return 0; 7 when not found, 2 when the manager is not open, 4 for a 0 argument
  */
-int saveRec_getRecordSize_impl(int saveParams, int recordKey, int recordIndex, int *out) {
+int saveRec_getRecordSize(int saveParams, int recordKey, int recordIndex, int *out) {
     int err = 0;
     struct sMcEnt *entry;
     if (!saveRec_isOpen()) return 2;
@@ -8638,16 +8094,14 @@ INCLUDE_ASM("seg/seg_2F41F8", saveRec_copySaveParams);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* saveRec_session: the memory-card session (0xAC bytes, allocated by saveRec_open). params is the caller's 0x64-byte
    block; recordTable points to numRecords entries; cipher / crcIface are the two driver interfaces. */
-extern struct sMcState *saveRec_session;
 
-int saveRec_copySaveParams_impl(struct sMcParams *dst) __asm__("saveRec_copySaveParams");
 /**
  * Copies the open save's 100-byte parameters (request body and table CRC) to @p dst.
  *
  * @param dst  destination
  * @return 0, or 4 when @p dst is 0
  */
-int saveRec_copySaveParams_impl(struct sMcParams *dst) {
+int saveRec_copySaveParams(struct sMcParams *dst) {
     if (dst == 0) return 4;
     *dst = saveRec_session->params;
     return 0;
@@ -8659,13 +8113,9 @@ INCLUDE_ASM("seg/seg_2F41F8", saveRec_update);
 #ifdef SKIP_ASM
 /* saveRec_session: the memory-card session (0xAC bytes, allocated by saveRec_open). params is the caller's 0x64-byte
    block; recordTable points to numRecords entries; cipher / crcIface are the two driver interfaces. */
-extern struct sMcState *saveRec_session;
 
-extern int saveRec_offsetCardError(int);
 extern int saveRec_offsetCipherError(int);
-extern int saveRec_decrypt(int, int);
 extern void fCA40_B9A0(int) __asm__("saveRec_restoreSentinel");
-extern int fCA40_5FC8(void *, void *, int) __asm__("memcmp");
 
 /**
  * Polls the save-record manager and runs the next step of its operation.
@@ -8765,7 +8215,7 @@ int saveRec_update(int *st, int *res) {
                 fCA40_B9A0(saveRec_session->headerBuf);
                 saveRec_computeTableCrc((struct sMcKey *)&key);
                 if (saveRec_session->operation == 5)
-                    return fCA40_5FC8(&key, &saveRec_session->params.crc, 4) != 0 ? 9 : 0;
+                    return memcmp(&key, &saveRec_session->params.crc, 4) != 0 ? 9 : 0;
                 saveRec_session->params.crc = key;
                 return 0;
             }

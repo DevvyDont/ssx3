@@ -1,14 +1,12 @@
 #include "common.h"
 #include "render/irradiance.h"
+#include "bx/memory.h"
 
 //100%
 INCLUDE_ASM("render/irradiance", cIrradianceDataBase_Load);
 #ifdef SKIP_ASM
-void cMemMan_free(void*);
 extern "C" void* FILE_load(const char* name, int flags);
 extern "C" void* func_0041605C(void* dst, const void* src, int n);
-// PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 
 /**
  * Loads the irradiance database from "data/worlds/irr.dat" into its own entry and sample arrays.
@@ -26,9 +24,9 @@ void cIrradianceDataBase::Load()
     int indexSize = n * 8;
     int sampleSize = n * 160;
     mNumItem = n;
-    mIrradianceNames = (char*)operator_new_tag(indexSize, "IrradianceNames", 0, 0);
+    mIrradianceNames = (char*)operator_new(indexSize, "IrradianceNames", 0, 0);
     char* src2 = src + indexSize;
-    mIrradianceArray = (cIrradiance*)operator_new_tag(sampleSize, "IrradianceArray", 0x2000000, 0);
+    mIrradianceArray = (cIrradiance*)operator_new(sampleSize, "IrradianceArray", 0x2000000, 0);
     func_0041605C(mIrradianceNames, src, indexSize);
     func_0041605C(mIrradianceArray, src2, sampleSize);
     if ((int*)mData != 0) {
@@ -40,8 +38,6 @@ void cIrradianceDataBase::Load()
 //100%
 INCLUDE_ASM("render/irradiance", cIrradianceDataBase_Purge);
 #ifdef SKIP_ASM
-void cMemMan_free(void*);
-
 /**
  * Frees the irradiance database's loaded arrays when it holds any items.
  *

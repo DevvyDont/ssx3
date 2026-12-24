@@ -22,6 +22,8 @@
 #include "layout.h"
 #include "ealib/snd.h"         // MIXCONFIG (SNDMIXSTATE::mc)
 
+struct P;
+
 // C units (ealib/seg_2B4578.c, ealib/seg_2DCAE8.c) name these types without the struct keyword (views group D).
 // CMTBLKDecf's typedef is in ealib/mtdecf.h (pDecoder spells `struct CMTBLKDecf`), so both headers can be included.
 #ifndef __cplusplus
@@ -722,5 +724,42 @@ CHECK_OFFSET(SNDMIXSTATE, mix, 0x1E0);
 CHECK_SIZE(SNDMIXSTATE, 0x1E4);
 
 extern struct SNDMIXSTATE sndmix; // 0x00515B40: the software mixer's state [O] (On Tour `SNDMIXSTATE sndmix`)
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+int SFILTER_ft16(struct FT16STATE* self, int n, float* src, short* dst);
+int SFILTER_timestretchinit(struct TIMESTRETCHSTATE* node, unsigned char* header, int voice);
+int SFILTER_unpackfgetframe(struct UNPACKFSTATE* node);
+int SFILTER_unpackgetframemtf(struct UNPACKMTFSTATE* node);
+int SFILTER_unpackgetframemtlf(struct UNPACKMTLFSTATE* node);
+int SFILTER_unpackgetframexaf(struct UNPACKXAFSTATE* node);
+int SFILTER_unpackgetframexalf(struct UNPACKXALFSTATE* node);
+int SFILTER_unpacklf(struct UNPACKLFSTATE* self, int n, int srcBuffer, int* dst);
+int SFILTER_unpacklfgetframe(struct UNPACKLFSTATE* node);
+int SFILTER_unpackmtf(struct UNPACKMTFSTATE* node, int count, int srcBuffer, int* buffer);
+int SFILTER_unpackmtlf(struct UNPACKMTLFSTATE* node, int count, int srcBuffer, float* buffer);
+int SFILTER_unpackpf(char* vvnode, int n, int srcBuffer, int* buf);
+int SFILTER_unpackxaf(struct UNPACKXAFSTATE* node, int count, int srcBuffer, int buffer);
+int SFILTER_unpackxalf(struct UNPACKXALFSTATE* node, int n, int srcBuffer, int* buf);
+int stretchframesneeded(struct TIMESTRETCHSTATE* stretchState, int n);
+int transferframes(struct TIMESTRETCHSTATE* stretcher, int* remaining, int* outCursor);
+void calcFIRCoeffs(struct SNDFIRSTATE* firState, int type);
+void SFILTER_add(char** head, struct SFILTERNODE* node);
+void SFILTER_echorestore(struct ECHOSTATE* effect);
+void SFILTER_ft16init(struct FT16STATE* node);
+void SFILTER_initClip(void (**node)(void));
+void SFILTER_initSOURCE(struct SRCSTATE* effect, float* buffer);
+void SFILTER_mixerrestore(struct MIXERSTATE* node);
+void SFILTER_rsfinit(struct RSFSTATE* self);
+void SFILTER_rsfsetpitch(struct RSFSTATE* node, int value);
+void SFILTER_runResonator(void* sv, int n, float* in, float* out);
+void SFILTER_setClipLevel(struct P* filter, int x);
+void SFILTER_timestretchsetratio(struct TIMESTRETCHSTATE* stretcher, int timeMult);
+void SFILTER_unpackxafrestore(struct UNPACKXAFSTATE* node);
+void SFILTER_unpackxalfrestore(struct UNPACKXALFSTATE* node);
+#ifdef __cplusplus
+}
+#endif
 
 #endif /* EALIB_SFILTER_H */

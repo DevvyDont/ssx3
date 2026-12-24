@@ -7,14 +7,14 @@
 #include "be/beintaggression.h"
 #include "replay/frameptr.h"
 #include "replay/bxreplayframe.h"
+#include "be/belibrary.h"
+#include "bx/memnew.h"
+#include "fe/ovstatehud.h"
 #if !RETAIL_VTABLES
 // Host build: the game's tagged operator new (cMemMan_alloc) for the new-expressions below; the PS2 build calls the
 // constructors by their C names.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 #endif /* !RETAIL_VTABLES */
 
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern void* cBEAggressionInterface_vtbl[16];
 
 
 //99.58%
@@ -69,17 +69,14 @@ void cBEAggressionInterface::discard()
 //100%
 INCLUDE_ASM("be/beintaggression", cBEAggressionInterface_getState);
 #ifdef SKIP_ASM
-int cBELibrary_getProfileIndex(int);
-int cBELibrary_getCharacterID(int);
 void* cBENewRaceInterface_getThis();
 
-extern cBECharProfileDB cBELibrary_profileLib[][10];
 
 /**
  * Returns how @p rider feels about @p targetRider: the state byte of @p rider's relation record for the target's
  * character, or 2 when the target is the rival of the current peak.
  *
- * The record is cBELibrary_profileLib[profile of @p rider][character of @p rider].mRelations[character of
+ * The record is cBELibrary::profileLib[profile of @p rider][character of @p rider].mRelations[character of
  * @p targetRider] (3 bytes: state, level, ticks; see cBEAggressionInterface_applyAggression). The rival comes from
  * cBENewRaceInterface_getRival on the new-race interface.
  *
@@ -94,19 +91,13 @@ int cBEAggressionInterface::getState(int targetRider, int rider)
     int cb = cBELibrary_getCharacterID(rider);
     if (((cBENewRaceInterface*)cBENewRaceInterface_getThis())->getRival() == ca)
         return 2;
-    return cBELibrary_profileLib[profile][cb].mRelations[ca].aggState;
+    return cBELibrary::profileLib[profile][cb].mRelations[ca].aggState;
 }
 #endif
 
 //100%
 INCLUDE_ASM("be/beintaggression", cBEAggressionInterface_getAggression);
 #ifdef SKIP_ASM
-int cBELibrary_getProfileIndex(int);
-int cBELibrary_getCharacterID(int);
-void* cBENewRaceInterface_getThis();
-
-extern cBECharProfileDB cBELibrary_profileLib[][10];
-
 /**
  * Returns how aggressive @p rider is toward @p targetRider: the level byte of @p rider's relation record for the
  * target's character, or 3 when the target is the rival of the current peak (cBENewRaceInterface_getRival).
@@ -125,25 +116,20 @@ int cBEAggressionInterface::getAggression(int targetRider, int rider)
     int cb = cBELibrary_getCharacterID(rider);
     if (((cBENewRaceInterface*)cBENewRaceInterface_getThis())->getRival() == ca)
         return 3;
-    return cBELibrary_profileLib[profile][cb].mRelations[ca].aggLevel;
+    return cBELibrary::profileLib[profile][cb].mRelations[ca].aggLevel;
 }
 #endif
 
 //100%
 INCLUDE_ASM("be/beintaggression", cBEAggressionInterface_applyAggression);
 #ifdef SKIP_ASM
-int cBELibrary_getProfileIndex(int);
-int cBELibrary_getCharacterID(int);
-extern "C" void queueAggressionMessage(int charID, int level);
-extern cBERaceDB cBELibrary_raceDB;
-
 /**
  * Raises one rider's aggression toward another after a bump or punch.
  *
- * The record is cBELibrary_profileLib[profile of @p iRider1][character of @p iRider1].mRelations[character of @p iRider2]: {state, level,
- * ticks}. @p event adds 1, 2, 4 or 6 ticks and the level becomes ticks / 5. When the level rises, rider 0 notifies
- * queueAggressionMessage(other character, ticks) unless cBELibrary_raceDB.cGamePath is set, and the state clamps it:
- * state 0 caps at level 2,
+ * The record is cBELibrary::profileLib[profile of @p iRider1][character of @p iRider1].mRelations[character of @p
+ * iRider2]: {state, level, ticks}. @p event adds 1, 2, 4 or 6 ticks and the level becomes ticks / 5. When the level
+ * rises, rider 0 notifies queueAggressionMessage(other character, ticks) unless cBELibrary::raceDB.cGamePath is set,
+ * and the state clamps it: state 0 caps at level 2,
  * state 1 drops back to level 2 and moves to state 3 on reaching 4, state 2 stays within 1-3 and state 3 within 1-4
  * (ticks reset to 5 x level). The lower-bound checks can only fire for a negative old level.
  *
@@ -157,9 +143,9 @@ void cBEAggressionInterface::applyAggression(int iRider1, int iRider2, eBEAggBeh
     int ca = cBELibrary_getCharacterID(iRider1);
     int cb = cBELibrary_getCharacterID(iRider2);
     int add = 0;
-    int oldLvl = cBELibrary_profileLib[profile][ca].mRelations[cb].aggLevel;
-    int pts = cBELibrary_profileLib[profile][ca].mRelations[cb].tick;
-    int st = cBELibrary_profileLib[profile][ca].mRelations[cb].aggState;
+    int oldLvl = cBELibrary::profileLib[profile][ca].mRelations[cb].aggLevel;
+    int pts = cBELibrary::profileLib[profile][ca].mRelations[cb].tick;
+    int st = cBELibrary::profileLib[profile][ca].mRelations[cb].aggState;
     switch (event) {
     case kAGG_MILDCONTACT:
         add = 1;
@@ -178,7 +164,7 @@ void cBEAggressionInterface::applyAggression(int iRider1, int iRider2, eBEAggBeh
     int lv = pts / 5;
     int lvl = lv;
     if (oldLvl < lvl) {
-        if (iRider1 == 0 && cBELibrary_raceDB.cGamePath == 0) {
+        if (iRider1 == 0 && cBELibrary::raceDB.cGamePath == 0) {
             queueAggressionMessage(cb, pts);
         }
         switch (st) {
@@ -215,9 +201,9 @@ void cBEAggressionInterface::applyAggression(int iRider1, int iRider2, eBEAggBeh
             break;
         }
     }
-    cBELibrary_profileLib[profile][ca].mRelations[cb].tick = pts;
-    cBELibrary_profileLib[profile][ca].mRelations[cb].aggLevel = lvl;
-    cBELibrary_profileLib[profile][ca].mRelations[cb].aggState = st;
+    cBELibrary::profileLib[profile][ca].mRelations[cb].tick = pts;
+    cBELibrary::profileLib[profile][ca].mRelations[cb].aggLevel = lvl;
+    cBELibrary::profileLib[profile][ca].mRelations[cb].aggState = st;
 }
 #endif
 
@@ -225,35 +211,30 @@ void cBEAggressionInterface::applyAggression(int iRider1, int iRider2, eBEAggBeh
 INCLUDE_ASM("be/beintaggression", cBEAggressionInterface_regressAggression);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-int cBELibrary_getProfileIndex(int);
-int cBELibrary_getCharacterID(int);
-extern "C" void queueAggressionMessage(int charID, int level);
-extern cBECharProfileDB cBELibrary_profileLib[][10];
 
-extern cBERaceDB cBELibrary_raceDB;
 
 /**
  * Lets every rider's aggression cool down: each relation loses 3 ticks (not below 0) and its level is recomputed.
  *
- * For each of the race's riders (cBELibrary_raceDB +0x30) and each of the 10 characters, the relation record's ticks
+ * For each of the race's riders (cBELibrary::raceDB +0x30) and each of the 10 characters, the relation record's ticks
  * become ticks - 3 and the level ticks / 5, then the state clamps them as in cBEAggressionInterface_applyAggression
  * (state 0 caps at level 2, state 1 moves to state 3 at level 4, state 2 stays within 1-3, state 3 drops to state 1 at
  * level 0 and caps at 4). Every relation is reported to queueAggressionMessage(character, ticks) unless the game-path byte
- * (cBELibrary_raceDB +0x49) is set.
+ * (cBELibrary::raceDB +0x49) is set.
  */
 // Re-clamps every player's aggression level towards the other riders to the limits of its current state.
 void cBEAggressionInterface::regressAggression()
 {
-    for (int i = 0; i < cBELibrary_raceDB.iNumberRiders; i++) {
+    for (int i = 0; i < cBELibrary::raceDB.iNumberRiders; i++) {
         int profile = cBELibrary_getProfileIndex(i);
         for (int j = 0; j < 10; j++) {
             int ca = cBELibrary_getCharacterID(i);
-            int pts = cBELibrary_profileLib[profile][ca].mRelations[j].tick - 3;
+            int pts = cBELibrary::profileLib[profile][ca].mRelations[j].tick - 3;
             if (pts < 0)
                 pts = 0;
-            int st = cBELibrary_profileLib[profile][ca].mRelations[j].aggState;
+            int st = cBELibrary::profileLib[profile][ca].mRelations[j].aggState;
             int lvl = pts / 5;
-            if (cBELibrary_raceDB.cGamePath == 0) {
+            if (cBELibrary::raceDB.cGamePath == 0) {
                 queueAggressionMessage(j, pts);
             }
             switch (st) {
@@ -289,9 +270,9 @@ void cBEAggressionInterface::regressAggression()
                 }
                 break;
             }
-            cBELibrary_profileLib[profile][ca].mRelations[j].aggState = st;
-            cBELibrary_profileLib[profile][ca].mRelations[j].tick = pts;
-            cBELibrary_profileLib[profile][ca].mRelations[j].aggLevel = lvl;
+            cBELibrary::profileLib[profile][ca].mRelations[j].aggState = st;
+            cBELibrary::profileLib[profile][ca].mRelations[j].tick = pts;
+            cBELibrary::profileLib[profile][ca].mRelations[j].aggLevel = lvl;
         }
     }
 }
@@ -300,11 +281,8 @@ void cBEAggressionInterface::regressAggression()
 //100%
 INCLUDE_ASM("be/beintaggression", cBEAggressionInterface_writeToReplayFrame);
 #ifdef SKIP_ASM
-int cBELibrary_getProfileIndex(int);
-int cBELibrary_getCharacterID(int);
-
 /**
- * Writes the aggression state to a replay stream: the rider count (cBELibrary_raceDB.iNumberRiders, 4 bytes), then
+ * Writes the aggression state to a replay stream: the rider count (cBELibrary::raceDB.iNumberRiders, 4 bytes), then
  * for each rider its profile's ten 3-byte relation records (one per character).
  *
  * Each write goes through vtable slot 1 of @p stream (the write method, as in cBEInterface_writeToReplayFrame).
@@ -314,7 +292,7 @@ int cBELibrary_getCharacterID(int);
  */
 void cBEAggressionInterface::writeToReplayFrame(cReplayFramePtr* stream)
 {
-    int n = cBELibrary_raceDB.iNumberRiders;
+    int n = cBELibrary::raceDB.iNumberRiders;
     stream->write((const char*)&n, 4);
     for (int i = 0; i < n; i++)
     {
@@ -322,7 +300,7 @@ void cBEAggressionInterface::writeToReplayFrame(cReplayFramePtr* stream)
         for (int j = 0; j < 10; j++)
         {
             int characterId = cBELibrary_getCharacterID(i);
-            stream->write((const char*)&cBELibrary_profileLib[profile][characterId].mRelations[j], 3);
+            stream->write((const char*)&cBELibrary::profileLib[profile][characterId].mRelations[j], 3);
         }
     }
 }
@@ -331,10 +309,6 @@ void cBEAggressionInterface::writeToReplayFrame(cReplayFramePtr* stream)
 //100%
 INCLUDE_ASM("be/beintaggression", cBEAggressionInterface_readFromReplayFrame);
 #ifdef SKIP_ASM
-int cBELibrary_getProfileIndex(int);
-int cBELibrary_getCharacterID(int);
-
-
 /**
  * Reads the aggression state back from a replay stream: a rider count (4 bytes), then for each of that many riders
  * its profile's ten 3-byte relation records.
@@ -353,7 +327,7 @@ void cBEAggressionInterface::readFromReplayFrame(cReplayFramePtr* stream)
         for (int j = 0; j < 10; j++)
         {
             int charId = cBELibrary_getCharacterID(i);
-            stream->read((char*)&cBELibrary_profileLib[profile][charId].mRelations[j], 3);
+            stream->read((char*)&cBELibrary::profileLib[profile][charId].mRelations[j], 3);
         }
     }
 }
@@ -363,7 +337,6 @@ void cBEAggressionInterface::readFromReplayFrame(cReplayFramePtr* stream)
 //100%
 INCLUDE_ASM("be/beintaggression", cBEState_gotoNextState);
 #ifdef SKIP_ASM
-
 /**
  * Moves the back end to the next state: calls the current state's onExit, makes this state's nextState current
  * and calls the new state's onEnter.

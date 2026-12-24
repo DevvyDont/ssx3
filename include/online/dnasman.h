@@ -106,6 +106,8 @@ struct DNASMan {
     void updateLoadProgram() __asm__("DNASMan_updateLoadProgram");
     void updateLoadConfig() __asm__("DNASMan_updateLoadConfig");
     void updateResult() __asm__("DNASMan_updateResult");
+
+    static tDNASFileKey configKey[] __asm__("DNASMan_configKey");
 };
 
 CHECK_OFFSET(DNASMan, State, 0x000);
@@ -137,5 +139,13 @@ CHECK_OFFSET(DNASMan, ErrorText1, 0x450);
 CHECK_OFFSET(DNASMan, ErrorText2, 0x650);
 CHECK_OFFSET(DNASMan, ErrorText3, 0x850);
 CHECK_SIZE(DNASMan, 0xA50);
+
+extern int dnas_overlayArchiveResult;
+extern int netConfig_launchArgs;
+
+extern "C" void dnas_addOverlayArchive();
+extern "C" void dnasDebug_runAuth();
+extern "C" void DNASMan__DNASMan(int* dnasMan, int flags);
+extern "C" void netConfig_launchGui();
 
 #endif /* ONLINE_DNASMAN_H */

@@ -1,11 +1,13 @@
 #include "common.h"
+#include "dirtysock/dirtydnas.h"
+#include "libc.h"
+#include "sce/eekernel.h"
 
 //100%
 INCLUDE_ASM("seg/seg_2FDDC8", saveRec_setSaveDescription);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int saveRec_isOpen(void);
-extern int mcReq_setSaveDescription(int);
+extern int mcReq_setSaveDescription_view(int) __asm__("mcReq_setSaveDescription");
 extern int saveRec_offsetCardError(int);
 /**
  * Hands the save description to the request layer (mcReq_setSaveDescription).
@@ -16,7 +18,7 @@ extern int saveRec_offsetCardError(int);
 int saveRec_setSaveDescription(int saveDesc) {
     int result;
     if (saveRec_isOpen()) {
-        result = saveRec_offsetCardError(mcReq_setSaveDescription(saveDesc));
+        result = saveRec_offsetCardError(mcReq_setSaveDescription_view(saveDesc));
     } else {
         result = 2;
     }
@@ -28,10 +30,7 @@ int saveRec_setSaveDescription(int saveDesc) {
 INCLUDE_ASM("seg/seg_2FDDC8", saveRec_allocBuffer);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern void saveRec_getMemTypeAlignment(int, int*, int*);
-extern int saveRec_getBlockSize(int, int);
 extern char* TibExtMemAlloc(int, int, int);
-extern void memset(char*, int, int);
 extern char str_TAG_SENTINELTAG_SENTINELTAG_SENTINEL[];
 /**
  * Allocates a save-record buffer: @p size bytes plus a 12-byte header holding "TAG_SENTINEL", zeroed.
@@ -67,8 +66,6 @@ int saveRec_allocBuffer(char** out, int allocator, int size, int memType) {
 INCLUDE_ASM("seg/seg_2FDDC8", saveRec_freeBuffer);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern void saveRec_getMemTypeAlignment(int, int*, int*);
-extern int saveRec_getBlockSize(int, int);
 extern void TibExtMemFree(int, int, int, int);
 /**
  * Frees a save-record buffer from saveRec_allocBuffer (header included).
@@ -100,7 +97,6 @@ int saveRec_freeBuffer(int userPtr, int allocator, int size, int memType) {
 INCLUDE_ASM("seg/seg_2FDDC8", saveRec_getStoredSize);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int saveRec_getBlockSize(int, int);
 /**
  * Returns the stored size of a save record: @p size plus its 12-byte header (saveRec_getBlockSize, type 2).
  *
@@ -151,10 +147,6 @@ struct sRelocCtx {
     int start;                  /* 0x4 the address of the module's "reloctable" symbol */
     int table;                  /* 0x8 the address of the game's import table (DirtyDnas_importTable) */
 };
-extern int elfModule_open(struct sElfModule*, char*, int);
-extern void elfModule_relocate(struct sElfModule*, struct sRelocCtx*);
-extern int elfModule_findSymbol(struct sElfModule*, char*);
-extern void FlushCache(int);
 /**
  * Loads the DNAS module (an ELF relocatable image read from disc) so its entry points can be called.
  *
@@ -211,7 +203,6 @@ int DirtyDnas_loadModule(char* image, int imageSize) {
 INCLUDE_ASM("seg/seg_2FDDC8", DirtyDnas_init);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern void (*DirtyDnas_relInitEntry[])(int, int);
 /**
  * Calls the DNAS module's DirtyDnasRelInit with @p initParams and 0x1020000.
  *
@@ -257,7 +248,6 @@ int DirtyDnas_exit(void) {
 INCLUDE_ASM("seg/seg_2FDDC8", DirtyDnas_run);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern void (*DirtyDnas_relInitEntry[])(int, int);
 extern int (*DirtyDnas_relUpdtEntry_a[])(int) __asm__("DirtyDnas_relUpdtEntry");
 extern int (*DirtyDnas_relExitEntry_a[])(int) __asm__("DirtyDnas_relExitEntry");
 /**
@@ -320,7 +310,6 @@ struct sShdr* elfModule_getSectionHeader(struct sElfModule* elfModule, int n) {
 INCLUDE_ASM("seg/seg_2FDDC8", elfModule_findSection);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int strcmp(const char*, const char*);
 /**
  * Finds a section of a loaded ELF image by name (through the section-name string table).
  *
@@ -374,10 +363,8 @@ INCLUDE_ASM("seg/seg_2FDDC8", elfModule_applyRelSection);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 // (prototype from their definition at line 207)
-struct sShdr* elfModule_findSection_D2F8(struct sElfModule* p, char* name) __asm__("elfModule_findSection");
 
 struct sHiEnt { unsigned int idx; unsigned int val; };
-extern int elfModule_getSymbolAddress_D2F8(struct sElfModule*, int, char*) __asm__("elfModule_getSymbolAddress");
 /**
  * Applies one REL section of a loaded ELF image to its target section, in place.
  *
@@ -397,8 +384,8 @@ void elfModule_applyRelSection(struct sElfModule* elfModule, char* targetName, c
     struct sHiEnt hi[31];
     struct sShdr* tsec;
     struct sShdr* rsec;
-    tsec = elfModule_findSection_D2F8(elfModule, targetName);
-    rsec = elfModule_findSection_D2F8(elfModule, relName);
+    tsec = elfModule_findSection(elfModule, targetName);
+    rsec = elfModule_findSection(elfModule, relName);
     if (tsec != 0 && rsec != 0) {
         unsigned int cnt = 0;
         unsigned int n = (unsigned int)rsec->size >> 3;
@@ -411,7 +398,7 @@ void elfModule_applyRelSection(struct sElfModule* elfModule, char* targetName, c
             unsigned int idx = ent[0] >> 2;
             unsigned int type = ent[1] & 0xFF;
             unsigned int val = data[idx];
-            unsigned int sym = elfModule_getSymbolAddress_D2F8(elfModule, ent[1] >> 8, symName);
+            unsigned int sym = elfModule_getSymbolAddress(elfModule, ent[1] >> 8, symName);
             if (sym >= (unsigned int)ctx->start && sym < (unsigned int)ctx->start + ctx->size) {
                 sym = *(unsigned int*)(sym - ctx->start + ctx->table);
             }
@@ -454,9 +441,7 @@ INCLUDE_ASM("seg/seg_2FDDC8", elfModule_open);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 // (prototype from their definition at line 207)
-struct sShdr* elfModule_findSection_D558(struct sElfModule* p, char* name) __asm__("elfModule_findSection");
 
-extern int elfModule_hasElfMagic_D558(int*) __asm__("elfModule_hasElfMagic");
 /**
  * Opens an ELF relocatable image as a module descriptor.
  *
@@ -474,14 +459,14 @@ int elfModule_open(struct sElfModule* elfModule, char* image, int x) {
     struct sShdr* textSec;
     struct sShdr* symtabSec;
     struct sShdr* strtabSec;
-    if (elfModule_hasElfMagic_D558(img)) {
+    if (elfModule_hasElfMagic(img)) {
         if (img[4] == 0x80001) {
             elfModule->imageSize = x;
             elfModule->image = image;
             ok = 1;
-            textSec = elfModule_findSection_D558(elfModule, ".text");
-            symtabSec = elfModule_findSection_D558(elfModule, ".symtab");
-            strtabSec = elfModule_findSection_D558(elfModule, ".strtab");
+            textSec = elfModule_findSection(elfModule, ".text");
+            symtabSec = elfModule_findSection(elfModule, ".symtab");
+            strtabSec = elfModule_findSection(elfModule, ".strtab");
             if (textSec) {
                 elfModule->text = image + textSec->offset;
                 elfModule->textSize = textSec->size;
@@ -504,7 +489,6 @@ int elfModule_open(struct sElfModule* elfModule, char* image, int x) {
 INCLUDE_ASM("seg/seg_2FDDC8", elfModule_relocate);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern void elfModule_applyRelSection(struct sElfModule*, char*, char*, struct sRelocCtx*);
 /**
  * Relocates a loaded ELF module's .text, .data and .rodata with their .rel.* sections (elfModule_applyRelSection).
  *
@@ -523,7 +507,6 @@ INCLUDE_ASM("seg/seg_2FDDC8", elfModule_getSymbolAddress);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern char* strcpy(char* d, const char* s);
-extern unsigned elfModule_getSectionBase(struct sElfModule* p, unsigned n);
 struct sSym { int name; int val; int size; unsigned char info; unsigned char other; unsigned short shndx; };
 /**
  * Returns the address of symbol @p idx of a loaded ELF module (image + section offset + value) and copies its name to
@@ -556,8 +539,6 @@ int elfModule_getSymbolAddress(struct sElfModule* elfModule, int idx, char* dst)
 INCLUDE_ASM("seg/seg_2FDDC8", elfModule_findSymbol);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int strcmp(const char*, const char*);
-extern unsigned elfModule_getSectionBase_D758(struct sElfModule* p, unsigned n) __asm__("elfModule_getSectionBase");
 /**
  * Finds a symbol of a loaded ELF module by name and returns its address (image + section offset + value).
  *
@@ -576,7 +557,7 @@ int elfModule_findSymbol(struct sElfModule* elfModule, char* name) {
                 if (strcmp(elfModule->strtab + sym->name, name) == 0) {
                     // ORIGINAL-PTR: an ELF symbol's address is an Elf32_Addr integer (System V gABI: the section's
                     // sh_offset in the image plus st_value), so the loader adds them to the image address as integers
-                    symAddr = (int)elfModule->image + elfModule_getSectionBase_D758(elfModule, sym->shndx) + sym->val;
+                    symAddr = (int)elfModule->image + elfModule_getSectionBase(elfModule, sym->shndx) + sym->val;
                     break;
                 }
                 sym++;

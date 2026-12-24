@@ -9,6 +9,9 @@
 #include "inseq/scriptplayermain.h"
 #include "scripter/bxscriptengine.h"
 #include "inseq/inseq.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "scripter/scriptdbobject.h"
 #if !RETAIL_VTABLES
 #include "scripter/scriptobjcammgr.h"     // the camera manager's class (Pause / ResumeObjScript's host calls)
 #endif /* !RETAIL_VTABLES */
@@ -17,12 +20,9 @@
 INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_SetupBXEngine);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d), like cMemMan_alloc.
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* __6cInSeqPvT1Uii(void* obj, void* buf, int size, int a3, void* out);
 #if !RETAIL_VTABLES
 // Host build: the game's tagged operator new (cMemMan_alloc) for SetupBXEngine's new-expression.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 #endif /* !RETAIL_VTABLES */
 
 /**
@@ -38,7 +38,7 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
  */
 void cBXScriptEngine::SetupBXEngine(int scriptDatabaseSize, int maxUniqueAnimPlayers, int heapSize)
 {
-    mpInSeqHeap = (char*)operator_new_tag(heapSize, "InSeqHeap", 0, 0);
+    mpInSeqHeap = (char*)operator_new(heapSize, "InSeqHeap", 0, 0);
 #if RETAIL_VTABLES
     mpInSeq = (cInSeq*)__6cInSeqPvT1Uii(cMemMan_alloc(0x20, "InSeq", 0, 0),
         mpInSeqHeap, heapSize, maxUniqueAnimPlayers, (cInSeqComm*)this);
@@ -46,7 +46,7 @@ void cBXScriptEngine::SetupBXEngine(int scriptDatabaseSize, int maxUniqueAnimPla
     mpInSeq = new ("InSeq", 0, 0) cInSeq(mpInSeqHeap, heapSize, maxUniqueAnimPlayers, this);
 #endif /* RETAIL_VTABLES */
     mScriptDatabaseSize = scriptDatabaseSize;
-    mpScriptDatabase = (tBXScriptState*)operator_new_tag(scriptDatabaseSize * 8, "BXScriptDatabase", 0, 0);
+    mpScriptDatabase = (tBXScriptState*)operator_new(scriptDatabaseSize * 8, "BXScriptDatabase", 0, 0);
     for (int i = 0; i < mScriptDatabaseSize; i++) {
         mpScriptDatabase[i].pScriptData = 0;
         mpScriptDatabase[i].numLocks = 0;
@@ -57,8 +57,6 @@ void cBXScriptEngine::SetupBXEngine(int scriptDatabaseSize, int maxUniqueAnimPla
 //100%
 INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_PurgeBXEngine);
 #ifdef SKIP_ASM
-void cMemMan_free(void*);
-
 /**
  * Tears down the BX script engine's script database, InSeq sequencer and InSeq heap.
  *
@@ -227,7 +225,6 @@ int cBXScriptEngine::RequestAnimationScript(int scriptIndex, void* pUserData)
 //100%
 INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_PlayScript);
 #ifdef SKIP_ASM
-
 /**
  * Starts playing a ready script request and returns its state.
  *
@@ -262,7 +259,6 @@ eScriptRequestState cBXScriptEngine::PlayScript(int requestHandle, bool autoRecy
 //100%
 INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_StopScript);
 #ifdef SKIP_ASM
-
 /**
  * Stops a script request's InSeq player if it is running.
  *
@@ -327,7 +323,6 @@ void cBXScriptEngine::ReleaseRequestAll()
 //100%
 INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_ForcePlayUpdate);
 #ifdef SKIP_ASM
-
 /**
  * Forces an immediate frame update of a playing script request.
  *
@@ -356,7 +351,6 @@ bool cBXScriptEngine::ForcePlayUpdate(int requestHandle)
 //100%
 INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_SetScriptPlayRate);
 #ifdef SKIP_ASM
-
 /**
  * Sets the play rate of a script request, or remembers it until the request's data arrives.
  *
@@ -487,7 +481,6 @@ eScriptRequestState cBXScriptEngine::ReleaseRequest(int requestHandle)
 //100%
 INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_PauseAll);
 #ifdef SKIP_ASM
-
 /**
  * Pauses every InSeq script player: cInSeq_PauseAll on mpInSeq.
  */
@@ -498,7 +491,6 @@ void cBXScriptEngine::PauseAll() {
 //100%
 INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_ResumeAll);
 #ifdef SKIP_ASM
-
 /**
  * Resumes every InSeq script player: cInSeq_ResumeAll on mpInSeq.
  */
@@ -510,7 +502,6 @@ void cBXScriptEngine::ResumeAll() {
 //100%
 INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_PauseScript);
 #ifdef SKIP_ASM
-
 /**
  * Pauses script request @p requestHandle.
  *
@@ -532,7 +523,6 @@ void cBXScriptEngine::PauseScript(int requestHandle)
 //100%
 INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_ResumeScript);
 #ifdef SKIP_ASM
-
 /**
  * Resumes script request @p requestHandle.
  *
@@ -680,9 +670,6 @@ void cBXScriptEngine::ResetInstVars()
 //100%
 INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_UpdatePendingRequestState);
 #ifdef SKIP_ASM
-
-
-
 /**
  * Makes a data-pending script request ready once its script data has been attached.
  *
@@ -1205,7 +1192,6 @@ bool cScriptEntity::IsPlaying()
 //100%
 INCLUDE_ASM("scripter/bxscriptengine", cScriptEntity_DetachEntity);
 #ifdef SKIP_ASM
-
 /**
  * Cuts the bound InSeq player entity (mpEntity) off from this script entity: cScriptPlayerEntity_SetEntityComm(entity,
  * 0).
@@ -1224,7 +1210,6 @@ void cScriptEntity::DetachEntity()
 //100%
 INCLUDE_ASM("scripter/bxscriptengine", cScriptEntity_OnInSeqLock);
 #ifdef SKIP_ASM
-
 /**
  * Locks this script entity to InSeq player entity @p pEntity.
  *
@@ -1245,7 +1230,6 @@ void cScriptEntity::OnInSeqLock(cScriptPlayerEntity* pEntity, int type)
 //100%
 INCLUDE_ASM("scripter/bxscriptengine", cScriptEntity_OnInSeqRelease);
 #ifdef SKIP_ASM
-
 /**
  * Releases this script entity's InSeq lock: unregisters it from the script database object
  * (cScriptDatabaseObject_MarkEntityAsFree on cScriptDatabaseObject_GetDatabaseObject()) and clears the bound entity.
@@ -1315,11 +1299,6 @@ cScriptEntityCamera::cScriptEntityCamera() : mSubType(9), mpCamManager(0)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("scripter/bxscriptengine", cScriptEntityCamera_OnInSeqLock);
 #ifdef SKIP_ASM
-tSSXHeaderCameraManual* GetSSXCameraManualHeader(void* self) __asm__("GetSSXCameraManualHeader__FPv");
-tSSXHeaderCameraTarget* GetSSXCameraTargetHeader(void* self) __asm__("GetSSXCameraTargetHeader__FPv");
-tSSXHeaderCameraSubject* GetSSXCameraSubjectHeader(void* self) __asm__("GetSSXCameraSubjectHeader__FPv");
-tSSXHeaderCameraAlgorithmic* GetSSXCameraAlgorithmicHeader(void* self) __asm__("GetSSXCameraAlgorithmicHeader__FPv");
-
 /**
  * Locks this camera script entity to InSeq player entity @p pEntity and takes its camera sub-type from the entity's
  * data.
@@ -1433,7 +1412,6 @@ cScriptObject::~cScriptObject()
  *
  * @param flags  g++ destructor flags; bit 0 set frees the object's memory
  */
-void operator_delete(int* ptr);
 extern "C" void cScriptObject__cScriptObject(cScriptObject* self, int flags) __asm__("_$_13cScriptObject");
 extern "C" void cScriptObject__cScriptObject(cScriptObject* self, int flags)
 {

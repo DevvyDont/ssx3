@@ -91,4 +91,6 @@ CHECK_OFFSET(cUIScrollBar, mPage, 0x0C8);
 CHECK_SIZE(cUIScrollBar, 0xCC);
 RETAIL_VTABLE_ALIAS("_vt$12cUIScrollBar", "cUIScrollBar_vtbl")
 
+extern void* cUIScrollBar_vtbl[];
+
 #endif /* UI_UISCROLLBAR_H */

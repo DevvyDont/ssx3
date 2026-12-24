@@ -11,6 +11,22 @@
 #include "pc_hook.h"
 #define EALIB_SMIDI_NO_GLOBAL
 #include "ealib/smidi.h"
+#include "dirtysock/tags.h"
+#include "ealib/dtsenc.h"
+#include "ealib/ealib.h"
+#include "ealib/mem.h"
+#include "ealib/mix.h"
+#include "ealib/pathlib.h"
+#include "ealib/real.h"
+#include "ealib/refpack.h"
+#include "ealib/stream.h"
+#include "ealib/system.h"
+#include "ealib/threads.h"
+#include "ealib/timer.h"
+#include "libc.h"
+#include "sce/eekernel.h"
+#include "sce/sifdev.h"
+#include "seg/libgcc.h"
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SHAPE_unpack);
 #ifdef SKIP_ASM
@@ -24,15 +40,11 @@ typedef struct SHAPE_3578 {
 #define TYPE_3578(s) (*(unsigned char *)(s))
 #define NEXT_3578(s) (((s)->w0 >> 8) ? (SHAPE_3578 *)((char *)(s) + ((s)->w0 >> 8)) : 0)
 extern void *(*SHAPE_memalloc_3578)(char *, int, int) __asm__("SHAPE_memalloc");
-extern int f_4478_3578(SHAPE_3578 *) __asm__("SHAPE_clonesize");
 extern int f_3BB0_3578(SHAPE_3578 *) __asm__("SHAPE_size");
-extern void memcpy_3578(void *, void *, int) __asm__("MEM_copy");
 // unpack returns unpackz's decoded length (int).
 extern int f_47F8_3578(void *, void *) __asm__("unpack");
 extern SHAPE_3578 *f_4690_3578(SHAPE_3578 *) __asm__("SHAPE_clone");
 extern char *f_4010_3578(SHAPE_3578 *, int, int, int) __asm__("SHAPE_getpixeladr");
-extern void f_33B0_3578(char *, char *, int, int, int) __asm__("undxtpack");
-extern void SHAPE_cloneat_3578(void *, SHAPE_3578 *) __asm__("SHAPE_cloneat");
 
 /**
  * Returns a usable copy of a SHAPE image: decompressed when packed, decoded to 32 bpp when DXT, otherwise a
@@ -68,14 +80,14 @@ SHAPE_3578 *SHAPE_unpack(SHAPE_3578 *shape) {
         return 0;
     }
     if (NEXT_3578(shape)) {
-        clonelen = f_4478_3578(NEXT_3578(shape));
+        clonelen = SHAPE_clonesize(NEXT_3578(shape));
     }
     if (TYPE_3578(shape) & 0x80) {
         hdr = *old;
         TYPE_3578(&hdr) &= 0x7F;
         size = f_3BB0_3578(&hdr);
         shape = SHAPE_memalloc_3578("unShp", size + clonelen, 0);
-        memcpy_3578(shape, old, 16);
+        MEM_copy(shape, old, 16);
         f_47F8_3578(old + 1, shape + 1);
         TYPE_3578(shape) &= 0x7F;
     } else {
@@ -104,13 +116,13 @@ SHAPE_3578 *SHAPE_unpack(SHAPE_3578 *shape) {
             TYPE_3578(&hdr) = kSHAPE_RGB32;
             size = f_3BB0_3578(&hdr);
             shape = SHAPE_memalloc_3578("undxt", size + clonelen, 0);
-            memcpy_3578(shape, old, 16);
+            MEM_copy(shape, old, 16);
             TYPE_3578(shape) = kSHAPE_RGB32;
             shape->w = w;
             shape->h = alignedHeight;
             for (i = 0, w2 = w, mipHeight = alignedHeight; i < (int)(shape->wC >> 28) + 1; i++) {
                 srcPixels = f_4010_3578(old, 0, 0, i);
-                f_33B0_3578(srcPixels, f_4010_3578(shape, 0, 0, i), w2, mipHeight, fmt);
+                undxtpack(srcPixels, f_4010_3578(shape, 0, 0, i), w2, mipHeight, fmt);
                 if (w2 >= 2) {
                     w2 >>= 1;
                 }
@@ -125,7 +137,7 @@ SHAPE_3578 *SHAPE_unpack(SHAPE_3578 *shape) {
     }
     if (clonelen) {
         shape->w0 = TYPE_3578(shape) | (size << 8);
-        SHAPE_cloneat_3578((char *)shape + size, NEXT_3578(old));
+        SHAPE_cloneat((char *)shape + size, NEXT_3578(old));
     }
     return shape;
 }
@@ -166,7 +178,6 @@ int SHAPE_cluttype(int bpp) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SHAPE_locatez);
 #ifdef SKIP_ASM
-extern char *f_3A10_3900(char *) __asm__("SHAPE_longname");
 extern void f_3D00_3900(char *, int, void *) __asm__("SHAPE_name");
 extern int f_65A8_3900(void *, int) __asm__("strcmp");
 
@@ -185,7 +196,7 @@ char *SHAPE_locatez_3900(SHAPEFILE *shpfile, int name) {
     char *shapeName;
     // ORIGINAL-PTR: a shape file blob: each shape sits at its table entry's byte offset from the file's start
     for (i = 0; i < n; i++) {
-        shapeName = f_3A10_3900((char *)shpfile + shpfile->tbl[i].offset);
+        shapeName = SHAPE_longname((char *)shpfile + shpfile->tbl[i].offset);
         if (shapeName == 0) {
             namebuf[4] = 0;
             f_3D00_3900((char *)shpfile, i, namebuf);
@@ -216,8 +227,6 @@ char *SHAPE_locate(SHAPEFILE *shpfile, int name) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SHAPE_depth);
 #ifdef SKIP_ASM
-extern unsigned char shapetypetobpp[];
-
 /**
  * Returns the bits per pixel of a shape from its type byte.
  *
@@ -234,8 +243,6 @@ unsigned char SHAPE_depth(unsigned char *shp) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SHAPE_depth1);
 #ifdef SKIP_ASM
-extern unsigned char shapetypetobpp_39F8[128] __asm__("shapetypetobpp");
-
 /**
  * Returns the bits per pixel for a shape type code.
  *
@@ -245,7 +252,7 @@ extern unsigned char shapetypetobpp_39F8[128] __asm__("shapetypetobpp");
  * @return bits per pixel, or 0 for types with no entry
  */
 unsigned char SHAPE_depth1(int shptype) {
-    return shapetypetobpp_39F8[shptype & 0x7F];
+    return shapetypetobpp[shptype & 0x7F];
 }
 #endif
 
@@ -350,8 +357,6 @@ int SHAPE_size1(int shptype, int width, int height, unsigned int mipmaps, int sw
 INCLUDE_ASM("ealib/seg_2B4578", SHAPE_size);
 #ifdef SKIP_ASM
 extern int SHAPE_size1_3BB0(unsigned char, short, short, unsigned int, int) __asm__("SHAPE_size1");
-extern int sizerefpack_3BB0(char *, int *) __asm__("sizerefpack");
-extern int strlen_3BB0(char *) __asm__("strlen");
 
 /**
  * Returns the size in bytes of one block of a shape chain, by block type.
@@ -372,7 +377,7 @@ int SHAPE_size(SHAPEIMAGE* shp) {
     unsigned int shapeType = *(unsigned char *)shp;
     switch (shapeType) {
     case kSHAPE_BLOCK_LONGNAME:
-        return strlen_3BB0((char*)&shp->width) + 5;
+        return strlen((char*)&shp->width) + 5;
     case kSHAPE_BLOCK_COMMENT:
         return *(int*)&shp->width + 8;
     case kSHAPE_BLOCK_ENTRY_TABLE:
@@ -394,7 +399,7 @@ int SHAPE_size(SHAPEIMAGE* shp) {
             } else {
                 metalData = ((char*)shp) + 0x10;
             }
-            if (sizerefpack_3BB0(metalData, &metalBinSize) != 0) {
+            if (sizerefpack(metalData, &metalBinSize) != 0) {
                 shapeSize = metalBinSize + 0x10;
             }
         } else {
@@ -608,7 +613,6 @@ int SHAPE_type(int bpp) {
 INCLUDE_ASM("ealib/seg_2B4578", SHAPE_getpixeloffset);
 #ifdef SKIP_ASM
 extern int SHAPE_depth_3E40(SHAPEIMAGE *) __asm__("SHAPE_depth");
-extern int GetSwizzledPixelOffset_3E40(int, int, int, int, int) __asm__("GetSwizzledPixelOffset");
 
 /**
  * Returns the bit offset of a pixel in a shape's image data at a mip level.
@@ -669,7 +673,7 @@ int SHAPE_getpixeloffset(SHAPEIMAGE *shp, int x, int y, int level) {
         }
         return bitOffset;
     } else if (shp->flags & 0x2000) {
-        bitOffset = GetSwizzledPixelOffset_3E40(px, py, w, height, bpp);
+        bitOffset = GetSwizzledPixelOffset(px, py, w, height, bpp);
     } else {
         bitOffset = py * ((w * bpp + 15) & ~15) + px * bpp;
     }
@@ -681,7 +685,6 @@ int SHAPE_getpixeloffset(SHAPEIMAGE *shp, int x, int y, int level) {
 INCLUDE_ASM("ealib/seg_2B4578", SHAPE_getpixeladr);
 #ifdef SKIP_ASM
 extern int SHAPE_depth_4010(SHAPEIMAGE *img) __asm__("SHAPE_depth");
-extern int GetSwizzledPixelOffset_4010(int x, int y, int w, int h, int bpp) __asm__("GetSwizzledPixelOffset");
 
 /**
  * Returns the address of a pixel in a shape's image data at a mip level.
@@ -757,7 +760,7 @@ char *SHAPE_getpixeladr(SHAPEIMAGE *img, int x, int y, int mip) {
         ofs = pos;
     } else {
         if (img->flags & 0x2000) {
-            pos = GetSwizzledPixelOffset_4010(px, py, w, height, bpp);
+            pos = GetSwizzledPixelOffset(px, py, w, height, bpp);
         } else {
             pos = py * ((w * bpp + 15) & ~15) + px * bpp;
         }
@@ -770,11 +773,6 @@ char *SHAPE_getpixeladr(SHAPEIMAGE *img, int x, int y, int mip) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", GetSwizzledPixelOffset);
 #ifdef SKIP_ASM
-extern int Pixel4Offset(int, int, int);
-extern int Pixel8Offset(int, int, int);
-extern int func_003B43C0(int, int, int);
-extern int Pixel32Offset(int, int, int);
-
 /**
  * Returns the bit offset of a texel in PS2-swizzled image data, by bits per pixel.
  *
@@ -893,9 +891,7 @@ int Pixel32Offset(int texelX, int texelY, int width) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SHAPE_setmemcallbacks);
 #ifdef SKIP_ASM
-extern int SHAPE_memalloc[];
-extern int SHAPE_memallocalign[];
-extern int SHAPE_memfree[];
+extern int SHAPE_memfree_view[] __asm__("SHAPE_memfree");
 
 /**
  * Sets the SHAPE library's memory callbacks: allocate, aligned allocate and free.
@@ -910,7 +906,7 @@ extern int SHAPE_memfree[];
 void SHAPE_setmemcallbacks(int memAlloc, int memAllocAlign, int memFree) {
     SHAPE_memalloc[0] = memAlloc;
     SHAPE_memallocalign[0] = memAllocAlign;
-    SHAPE_memfree[0] = memFree;
+    SHAPE_memfree_view[0] = memFree;
 }
 #endif
 
@@ -919,7 +915,6 @@ INCLUDE_ASM("ealib/seg_2B4578", SHAPE_clonesize);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 extern int SHAPE_size_4478(unsigned char *) __asm__("SHAPE_size");
-extern int SHAPE_isclut_4478(int) __asm__("SHAPE_isclut");
 
 /**
  * Computes how many bytes SHAPE_clone() needs to copy a shape and its attached blocks.
@@ -939,7 +934,7 @@ int SHAPE_clonesize(unsigned char *shp) {
             int n = SHAPE_size_4478(shp);
             int off;
             if (size) {
-                if (SHAPE_isclut_4478(*shp)) {
+                if (SHAPE_isclut(*shp)) {
                     int alignedSize = (size - align + 0x1F) & ~0xF;
                     int clutAlign = align - 0x10;
                     size = alignedSize + clutAlign;
@@ -960,9 +955,6 @@ int SHAPE_clonesize(unsigned char *shp) {
 INCLUDE_ASM("ealib/seg_2B4578", SHAPE_cloneat);
 #ifdef SKIP_ASM
 extern int SHAPE_size_neat(char *) __asm__("SHAPE_size");
-extern int SHAPE_isclut_neat(int) __asm__("SHAPE_isclut");
-extern void MEM_move_neat(char *, char *, int) __asm__("MEM_move");
-extern int sprintf_neat(char *, char *, ...) __asm__("sprintf");
 
 /**
  * Copies a shape and its whole block chain to new memory, realigning each block and relinking the chain.
@@ -989,7 +981,7 @@ void SHAPE_cloneat(char *dst, char *src) {
         do {
             size = SHAPE_size_neat(curShape);
             if (off != 0) {
-                if (SHAPE_isclut_neat(*(unsigned char *)curShape) != 0) {
+                if (SHAPE_isclut(*(unsigned char *)curShape) != 0) {
                     off = (((off - align) + 0x1F) & mask) + clutAlign;
                 } else {
                     off = (((off - align) + 0xF) & mask) + align;
@@ -1002,9 +994,9 @@ void SHAPE_cloneat(char *dst, char *src) {
             }
             *(int *)prev = *(unsigned char *)prev;
             if (size != 0) {
-                MEM_move_neat(prev, curShape, size);
+                MEM_move(prev, curShape, size);
                 if (*(unsigned char *)prev == kSHAPE_BLOCK_METALBIN && size >= 21) {
-                    sprintf_neat(prev + 0x10, "EAGL%d", ((SHAPE *)prev)->width);
+                    sprintf(prev + 0x10, "EAGL%d", ((SHAPE *)prev)->width);
                 }
             }
             n = *(int *)curShape >> 8;
@@ -1082,9 +1074,6 @@ int SHAPE_isclut(int shptype) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", unpackz);
 #ifdef SKIP_ASM
-int REF_decode(unsigned char *dst, unsigned char *src, int *used);
-int f_4740(unsigned char *src, unsigned char *dst) __asm__("unpackz");
-
 /**
  * Unpacks compressed data when it is in a known format; returns the unpacked size.
  *
@@ -1096,7 +1085,7 @@ int f_4740(unsigned char *src, unsigned char *dst) __asm__("unpackz");
  * @param dst  where to write the unpacked bytes
  * @return the number of bytes written, or 0
  */
-int f_4740(unsigned char *src, unsigned char *dst) {
+int unpackz(unsigned char *src, unsigned char *dst) {
     int len = 0;
     if (src[1] == 251) {
         switch (src[0] & 0xFE) {
@@ -1128,14 +1117,13 @@ INCLUDE_ASM("ealib/seg_2B4578", unpack);
  * @return unpackz's unpacked size
  */
 int unpack(unsigned char *src, unsigned char *dst) {
-    return f_4740(src, dst);
+    return unpackz(src, dst);
 }
 #endif
 
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", unpacksizez);
 #ifdef SKIP_ASM
-int f_4818(unsigned char *p) __asm__("unpacksizez");
 static __inline__ int get24_4818(unsigned char *q) { return (q[0] << 16) | (q[1] << 8) | q[2]; }
 static __inline__ int get32_4818(unsigned char *q) { return (q[0] << 24) | (q[1] << 16) | (q[2] << 8) | q[3]; }
 /**
@@ -1147,7 +1135,7 @@ static __inline__ int get32_4818(unsigned char *q) { return (q[0] << 24) | (q[1]
  * @param src  the packed data
  * @return the unpacked size in bytes, or 0
  */
-int f_4818(unsigned char *src) {
+int unpacksizez(unsigned char *src) {
     int len = 0;
     if (src[1] == 251) {
         switch (src[0] & 0xFE) {
@@ -1177,7 +1165,7 @@ INCLUDE_ASM("ealib/seg_2B4578", unpacksize);
  * @return the unpacked size in bytes, or 0
  */
 int unpacksize(unsigned char *src) {
-    return f_4818(src);
+    return unpacksizez(src);
 }
 #endif
 
@@ -1343,11 +1331,8 @@ int sizerefpack(unsigned char *packed, int *outlen) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDSYS_getopts);
 #ifdef SKIP_ASM
-extern int gotcaps;
 extern int SNDSYS_getopts_ret;
-extern int SNDPLATFORM_outputcaps_4DD8() __asm__("SNDPLATFORM_outputcaps");
 
-int SNDSYS_getopts_4DD8(SNDSYSOPTS *out) __asm__("SNDSYS_getopts");
 
 /**
  * Copies the sound system's options into a caller's buffer, setting the defaults on first use.
@@ -1360,9 +1345,9 @@ int SNDSYS_getopts_4DD8(SNDSYSOPTS *out) __asm__("SNDSYS_getopts");
  * @param out  receives the 0xD4-byte options (sndgs.sso)
  * @return SNDPLATFORM_outputcaps's result from the first call
  */
-int SNDSYS_getopts_4DD8(SNDSYSOPTS *out) {
+int SNDSYS_getopts(SNDSYSOPTS *out) {
     if (gotcaps == 0) {
-        SNDSYS_getopts_ret = SNDPLATFORM_outputcaps_4DD8();
+        SNDSYS_getopts_ret = SNDPLATFORM_outputcaps();
         gotcaps = 1;
         sndgs.sso.set.maxbanks = 0x10;
         sndgs.sso.set.sndheapthreshold = 90;
@@ -1448,7 +1433,6 @@ struct sA8E8 {
 };
 extern struct SNDSYSSET D_0050A908;     /* sndgs.sso.set */
 extern struct SNDSYSVEC D_0050A9A8;     /* sndgs.sso.vec */
-extern int SNDPLATFORM_outputset(void);
 int SNDSYS_setopts_impl(SNDSYSOPTS *p) __asm__("SNDSYS_setopts");
 /**
  * Applies sound system options: copies them in, updates the driver and saves a copy.
@@ -1478,20 +1462,10 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDSYSI_init);
 
 extern char str_SNDAUTHOR_Rgerhards_Thursday_10_51AM_Aug;
 extern void memset_5158(void *, int, int) __asm__("memset");
-void SNDMEMI_init_5158(struct sA8E8Heap *a0, int a1) __asm__("SNDMEMI_init");
-int SNDSYS_getopts_5158(SNDSYSOPTS *out) __asm__("SNDSYS_getopts");
-int SNDSYS_setopts_impl(SNDSYSOPTS *p) __asm__("SNDSYS_setopts");
-void SNDI_randomseed(int arg0);
-void SNDI_mutexalloc(void);
 void SNDSYS_entercritical(void);
 void SNDSYS_leavecritical(void);
 extern void *SNDMEMI_alloc_5158(int) __asm__("SNDMEMI_alloc");
-extern int SNDPLATFORM_init(void);
-extern void SNDPLATFORM_restore_5320() __asm__("SNDPLATFORM_restore");
-extern void SNDI_mutexfree();
-extern void func_003BC0B0(void);
 
-int SNDSYSI_init_impl(void *buf, int size, int headerVersion) __asm__("SNDSYSI_init");
 
 /**
  * Starts the EA sound system in a heap: memory, options, channel and bank tables, platform.
@@ -1512,14 +1486,14 @@ int SNDSYSI_init_impl(void *buf, int size, int headerVersion) __asm__("SNDSYSI_i
  *              not check it
  * @return 0, or a negative error
  */
-int SNDSYSI_init_impl(void *buf, int size, int headerVersion) {
+int SNDSYSI_init(void *buf, int size, int headerVersion) {
     int result;
     str_SNDAUTHOR_Rgerhards_Thursday_10_51AM_Aug = 'S';
     if (sndgs.installed != 0) return 0;
     memset_5158(buf, 0, size);
-    SNDMEMI_init_5158(buf, size);
+    SNDMEMI_init(buf, size);
     if (sndgs.voicestotal == 0) {
-        result = SNDSYS_getopts_5158(&sndgs.sso);
+        result = SNDSYS_getopts(&sndgs.sso);
         if (result < 0) return result;
         SNDSYS_setopts_impl(&sndgs.sso);
     }
@@ -1538,7 +1512,7 @@ int SNDSYSI_init_impl(void *buf, int size, int headerVersion) {
     sndgs.numserverclients = 0;
     result = SNDPLATFORM_init();
     if (result < 0) {
-        SNDPLATFORM_restore_5320();
+        SNDPLATFORM_restore();
         SNDI_mutexfree();
         sndgs.installed = 0;
         return result;
@@ -1576,16 +1550,9 @@ int SNDSYSI_init_impl(void *buf, int size, int headerVersion) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDSYS_restore);
 #ifdef SKIP_ASM
-extern int SNDSYS_isInstalled_5320() __asm__("SNDSYS_isInstalled");
-extern int SNDFX_configureBuses_5320(int, int, int, int, int) __asm__("SNDFX_configureBuses");
-extern void SNDI_freespkrtable_5320() __asm__("SNDI_freespkrtable");
-extern void SND_stopAll_5320() __asm__("SND_stopAll");
-extern void SNDPLATFORM_restore_5320() __asm__("SNDPLATFORM_restore");
 extern void SNDSYS_entercritical_5320() __asm__("SNDSYS_entercritical");
 extern void SNDMEMI_free_5320(void *) __asm__("SNDMEMI_free");
 extern void SNDSYS_leavecritical_5320() __asm__("SNDSYS_leavecritical");
-extern int SNDMEMI_restore_5320() __asm__("SNDMEMI_restore");
-extern void SNDI_mutexfree_5320() __asm__("SNDI_mutexfree");
 
 /**
  * Shuts the EA sound system down and releases its tables.
@@ -1600,24 +1567,24 @@ extern void SNDI_mutexfree_5320() __asm__("SNDI_mutexfree");
  */
 int SNDSYS_restore(void) {
     int memResult;
-    if (SNDSYS_isInstalled_5320() == 0) return -14;
-    SNDFX_configureBuses_5320(0, 0, 0, -1, -1);
+    if (SNDSYS_isInstalled() == 0) return -14;
+    SNDFX_configureBuses(0, 0, 0, -1, -1);
     if (((void (*)(void))sndgs.restorehook1)) ((void (*)(void))sndgs.restorehook1)();
     if (((void (*)(void))sndgs.restorehook2)) ((void (*)(void))sndgs.restorehook2)();
     if (((void (*)(void))sndgs.restorehook3)) ((void (*)(void))sndgs.restorehook3)();
     if (((void (*)(void))sndgs.streamrestore)) ((void (*)(void))sndgs.streamrestore)();
     if (((void (*)(void))sndgs.midirestore)) ((void (*)(void))sndgs.midirestore)();
-    SNDI_freespkrtable_5320();
-    SND_stopAll_5320();
+    SNDI_freespkrtable();
+    SND_stopAll();
     if (sndgs.bankremove) sndgs.bankremove(-1);
-    SNDPLATFORM_restore_5320();
+    SNDPLATFORM_restore();
     SNDSYS_entercritical_5320();
     SNDMEMI_free_5320(sndgs.chan);
     SNDMEMI_free_5320(sndgs.banklist);
     SNDSYS_leavecritical_5320();
-    memResult = SNDMEMI_restore_5320();
+    memResult = SNDMEMI_restore();
     sndgs.installed = 0;
-    SNDI_mutexfree_5320();
+    SNDI_mutexfree();
     return memResult;
 }
 #endif
@@ -1640,8 +1607,6 @@ signed char SNDSYS_isInstalled(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDREAL_systemtask);
 #ifdef SKIP_ASM
-extern void SNDSYS_service();
-
 /**
  * Runs the sound system's per-frame clients (a SYNCTASK body).
  *
@@ -1667,10 +1632,8 @@ void SNDREAL_abortmsg(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", System_VectorToReal5);
 #ifdef SKIP_ASM
-extern void SNDREAL_exithandler(void);
 extern void SYNCTASK_add_5478(void *, int, int) __asm__("SYNCTASK_add");
 extern void REAL_addexit_5478(void *) __asm__("REAL_addexit");
-extern int systaskadded_C464[] __asm__("systaskadded");
 
 /**
  * Hooks the EA sound system into the game's frame and timer services.
@@ -1683,9 +1646,9 @@ extern int systaskadded_C464[] __asm__("systaskadded");
  */
 int System_VectorToReal5(void) {
     sndgs.sso.vec.abortmsg = SNDREAL_abortmsg;
-    if (systaskadded_C464[0] == 0) {
+    if (systaskadded[0] == 0) {
         SYNCTASK_add_5478(SNDREAL_systemtask, 0, 1);
-        systaskadded_C464[0] = 1;
+        systaskadded[0] = 1;
     }
     REAL_addexit_5478(SNDREAL_exithandler);
     return 0;
@@ -1695,8 +1658,6 @@ int System_VectorToReal5(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDSYSI_variabletimerservice);
 #ifdef SKIP_ASM
-extern int lastTick_C468[] __asm__("lastTick");
-
 /**
  * Runs the registered notify callbacks when the change counter has moved.
  *
@@ -1707,9 +1668,9 @@ void SNDSYSI_variabletimerservice(void) {
     SNDTIMERCLIENT *n;
     SNDGLOBALSTATE *sndState = &sndgs;
 
-    if (sndState->updatetick != lastTick_C468[0]) {
+    if (sndState->updatetick != lastTick[0]) {
         n = sndState->variabletimerclients;
-        lastTick_C468[0] = sndState->updatetick;
+        lastTick[0] = sndState->updatetick;
         if (n != 0) {
             do {
                 n->func(n->arg);
@@ -1725,7 +1686,6 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDSYSI_timerservice);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
-extern void SNDSYSI_100hzserver_5540(void) __asm__("SNDSYSI_100hzserver");
 
 /**
  * Catches the 100 Hz sound server up with a timer that runs at the given rate.
@@ -1746,7 +1706,7 @@ void SNDSYSI_timerservice(unsigned timerHertz) {
         sndgs.servertick++;
         lim = sndgs.servertick * 100 / timerHertz;
         while (lim >= sndgs.audiotick) {
-            SNDSYSI_100hzserver_5540();
+            SNDSYSI_100hzserver();
         }
     }
 }
@@ -1756,13 +1716,7 @@ void SNDSYSI_timerservice(unsigned timerHertz) {
 INCLUDE_ASM("ealib/seg_2B4578", SNDSYSI_100hzserver);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern void iSNDcalcpitch(int idx);
 
-extern void iSNDserve(void);
-extern void f_89E0_55F0(int) __asm__("SNDstop");
-extern void f_A7B0_55F0(int) __asm__("func_003BA7B0");
-extern void f_25E0_55F0(int) __asm__("SNDPLATFORM_setpitch");
-extern void f_2A50_55F0(int) __asm__("SNDDRV_applyVolume");
 
 /**
  * Runs one 100 Hz sound tick: clients, then per-channel modulation, fades and envelopes.
@@ -1795,7 +1749,7 @@ void SNDSYSI_100hzserver(void) {
             }
             channel->detunepitch = 0;
             iSNDcalcpitch(i);
-            f_25E0_55F0(i);
+            SNDPLATFORM_setpitch(i);
         }
         dirty = 0;
         if (channel->pvollfo != 0) {
@@ -1817,7 +1771,7 @@ void SNDSYSI_100hzserver(void) {
                 channel->fadePer100Hz = 0;
             }
             if (channel->programmedVol < 0) {
-                f_89E0_55F0(channel->handle);
+                SNDstop(channel->handle);
                 continue;
             }
         }
@@ -1828,7 +1782,7 @@ void SNDSYSI_100hzserver(void) {
         }
         if (channel->envduration == 0) {
             if (++channel->curenvelope >= channel->numenvelopes) {
-                f_89E0_55F0(channel->handle);
+                SNDstop(channel->handle);
                 continue;
             }
             envStep = &channel->paenvelope[channel->curenvelope];
@@ -1839,9 +1793,9 @@ void SNDSYSI_100hzserver(void) {
             channel->envpertick = ((envStep->targetvol << 16) - channel->envvol) / channel->envduration;
         }
         if (dirty) {
-            f_A7B0_55F0(i);
+            func_003BA7B0(i);
             if (channel->handle >= 0) {
-                f_2A50_55F0(i);
+                SNDDRV_applyVolume(i);
             }
         }
     }
@@ -1851,8 +1805,6 @@ void SNDSYSI_100hzserver(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", DefaultMutexLockFn);
 #ifdef SKIP_ASM
-extern void SNDI_mutexlock();
-
 /**
  * Locks the sound system's mutex (default lock function).
  *
@@ -1866,8 +1818,6 @@ void DefaultMutexLockFn(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", DefaultMutexUnlockFn);
 #ifdef SKIP_ASM
-extern void SNDI_mutexunlock();
-
 /**
  * Unlocks the sound system's mutex (default unlock function).
  *
@@ -1881,8 +1831,6 @@ void DefaultMutexUnlockFn(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDSYS_entercritical);
 #ifdef SKIP_ASM
-extern void (*gMutexLockFn[])(void);
-
 extern volatile char sndgs_58A0[] __asm__("sndgs");
 /**
  * Enters the sound system's critical section.
@@ -1919,7 +1867,6 @@ void SNDSYS_leavecritical(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDSYS_add100hzclient);
 #ifdef SKIP_ASM
-
 /**
  * Adds a client to the sound system's 100 Hz client list.
  *
@@ -1941,8 +1888,6 @@ void SNDSYS_add100hzclient(void (*client)(void)) {
 INCLUDE_ASM("ealib/seg_2B4578", SNDSYS_remove100hzclient);
 #ifdef SKIP_ASM
 struct S_5948 { char pad[0x174]; char on; char p1; char p2; signed char n; char pad2[12]; int arr[8]; };
-extern void SNDSYS_entercritical();
-extern void SNDSYS_leavecritical();
 
 extern struct S_5948 D_a8e8_5948 __asm__("sndgs");
 /**
@@ -1972,7 +1917,6 @@ void SNDSYS_remove100hzclient(int client) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDSYS_adduserdataclient);
 #ifdef SKIP_ASM
-
 /**
  * Adds a callback to the sound system's user-data client list.
  *
@@ -2025,10 +1969,6 @@ void SNDSYS_removeuserdataclient(int client) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDSYS_setMemLimits);
 #ifdef SKIP_ASM
-extern void SNDSYS_entercritical();
-extern void SNDSYS_leavecritical();
-extern int SNDPLATFORM_memlimits(int, int);
-
 /**
  * Sets the address range of sound memory the driver may use.
  *
@@ -2053,8 +1993,6 @@ int SNDSYS_setMemLimits(int startAddr, int endAddr) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDSYS_getLargestUnusedMem);
 #ifdef SKIP_ASM
-extern void SNDSYS_entercritical();
-extern void SNDSYS_leavecritical();
 extern int SNDPLATFORM_memlargestunused(int);
 
 /**
@@ -2127,8 +2065,6 @@ void SNDMEMI_init(struct SNDMEMSTATE *heap, int heapSize) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDMEMI_restore);
 #ifdef SKIP_ASM
-extern int SNDMEM_gethighwater();
-
 /**
  * Releases the sound system's memory (forwards to SNDMEM_gethighwater).
  *
@@ -2145,7 +2081,6 @@ int SNDMEMI_restore(void) {
 INCLUDE_ASM("ealib/seg_2B4578", SNDMEMI_alloc);
 #ifdef SKIP_ASM
 /* SNDMEMI_alloc (EA snd library, smemman.c; On Tour's SNDMEMI_allocz minus its debug checks) */
-extern void SNDMEMI_constrain_5C60(unsigned int *pfreeaddr, int *pfreespace) __asm__("SNDMEMI_constrain");
 
 void *SNDMEMI_alloc_5C60(int size) __asm__("SNDMEMI_alloc");
 /**
@@ -2173,7 +2108,7 @@ void *SNDMEMI_alloc_5C60(int size) {
     if (sndgs.mm->nummallocs == 0) {
         freeaddr = 0;
         freespace = sndgs.mm->endaddr;
-        SNDMEMI_constrain_5C60(&freeaddr, &freespace);
+        SNDMEMI_constrain(&freeaddr, &freespace);
         if (freespace >= size) goto alloc;
         else goto fail;
     } else {
@@ -2187,7 +2122,7 @@ void *SNDMEMI_alloc_5C60(int size) {
                 freeaddr = pprevrec->addr + pprevrec->size;
                 freespace = pcurrec->addr - freeaddr;
             }
-            SNDMEMI_constrain_5C60(&freeaddr, &freespace);
+            SNDMEMI_constrain(&freeaddr, &freespace);
             if (freespace >= size) {
                 for (j = sndgs.mm->nummallocs; j < i; j++) {
                     sndgs.mm->r[j] = sndgs.mm->r[j + 1];
@@ -2198,7 +2133,7 @@ void *SNDMEMI_alloc_5C60(int size) {
         pprevrec = &sndgs.mm->r[i + 1];
         freeaddr = pprevrec->addr + pprevrec->size;
         freespace = sndgs.mm->endaddr - freeaddr;
-        SNDMEMI_constrain_5C60(&freeaddr, &freespace);
+        SNDMEMI_constrain(&freeaddr, &freespace);
         if (freespace < size) {
             goto fail;
         }
@@ -2259,8 +2194,6 @@ void SNDMEMI_free_5E98(char *address) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDPROFILE_outputlatency);
 #ifdef SKIP_ASM
-int SNDPLATFORM_outputlatency(void);
-
 /**
  * Returns the sound output latency, or 0 when the sound system is not started.
  *
@@ -2312,10 +2245,8 @@ void SNDBANKI_userdatacallback(SNDIPATCHHEADER *source, int eventArg) {
 INCLUDE_ASM("ealib/seg_2B4578", SNDbankadd);
 #ifdef SKIP_ASM
 extern void SNDbankremove_6098() __asm__("SNDbankremove");
-extern int f_6500_6098(void) __asm__("SNDBANKI_alloc");
 extern char *f_4B70_6098(int, int) __asm__("SNDPLATFORM_memalloc");
 extern int f_42D8_6098(int, char *, char *, int) __asm__("SNDPLATFORM_download");
-extern int f_42F8_6098(int) __asm__("SNDPLATFORM_downloadcomplete");
 extern int f_6788_6098(int, char *, char *, int *) __asm__("SNDBANKI_resolvePatchSamples");
 
 /**
@@ -2337,7 +2268,7 @@ int SNDbankadd(int *out, struct BANKVER5 *hdr) {
     int firstOffset;
 
     sndgs.bankremove = SNDbankremove_6098;
-    *out = f_6500_6098();
+    *out = SNDBANKI_alloc();
     ent = &sndgs.banklist[*out];
     ent->locked = 1;
     ent->phdr = hdr;
@@ -2353,7 +2284,7 @@ int SNDbankadd(int *out, struct BANKVER5 *hdr) {
             n = hdr->iopcpusize - i;
             xferHandle = f_42D8_6098(0x100, (char *)hdr + hdr->hdrsize + i, (char *)ent->iopcpudata + i,
                                      n < 4097 ? n : 0x1000);
-            while (f_42F8_6098(xferHandle) == 0) {
+            while (SNDPLATFORM_downloadcomplete(xferHandle) == 0) {
             }
         }
         firstOffset = 0;
@@ -2376,7 +2307,7 @@ fail:
             n = hdr->spusize - i;
             xferHandle = f_42D8_6098(8, (char *)hdr + hdr->hdrsize + hdr->iopcpusize + i, (char *)ent->spudata + i,
                                      n < 4097 ? n : 0x1000);
-            while (f_42F8_6098(xferHandle) == 0) {
+            while (SNDPLATFORM_downloadcomplete(xferHandle) == 0) {
             }
         }
         firstOffset = 0;
@@ -2399,12 +2330,7 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDbankremove);
 #ifdef SKIP_ASM
 extern void SNDSYS_entercritical_6300() __asm__("SNDSYS_entercritical");
 extern void SNDSYS_leavecritical_6300() __asm__("SNDSYS_leavecritical");
-extern void SNDBANKI_userdatacallback_6300(void *buf, int n) __asm__("SNDBANKI_userdatacallback");
-extern int SNDBANKI_valid_6300(int i) __asm__("SNDBANKI_valid");
-extern void SNDstop_6300(int soundHandle) __asm__("SNDstop");
-extern int SNDI_parsetimbre_6300(char **pp, void *buf) __asm__("SNDI_parsetimbre");
 extern void SNDPLATFORM_memfree_6300(int kind, void *mem) __asm__("SNDPLATFORM_memfree");
-extern char *SNDBANKI_getppatch_6300(struct BANKVER5 *bank, int i) __asm__("SNDBANKI_getppatch");
 
 /**
  * Removes a sound bank (or all banks for -1): stops its voices and frees its sample memory.
@@ -2429,7 +2355,7 @@ int SNDbankremove(int bankHandle) {
         }
         return 0;
     }
-    if (SNDBANKI_valid_6300(bankHandle) != 0) {
+    if (SNDBANKI_valid(bankHandle) != 0) {
         return -8;
     }
     SNDSYS_entercritical_6300();
@@ -2437,16 +2363,16 @@ int SNDbankremove(int bankHandle) {
     for (i = 0; i < sndgs.voicestotal; i++) {
         struct CHANPUB *channel = &sndgs.chan[i];
         if (channel->bhandle == bankHandle) {
-            SNDstop_6300(channel->handle);
+            SNDstop(channel->handle);
         }
     }
     for (i = 0; i < obj->numpatches; i++) {
-        patchData = SNDBANKI_getppatch_6300(obj, i);
+        patchData = SNDBANKI_getppatch(obj, i);
         if (patchData != 0) {
             patchData += 4;
             do {
-                moreTags = SNDI_parsetimbre_6300(&patchData, buf);
-                SNDBANKI_userdatacallback_6300(buf, 2);
+                moreTags = SNDI_parsetimbre(&patchData, buf);
+                SNDBANKI_userdatacallback(buf, 2);
             } while (moreTags != 0);
         }
     }
@@ -2493,7 +2419,6 @@ int SNDBANKI_valid(int bankHandle) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDbankheadersize);
 #ifdef SKIP_ASM
-
 /**
  * Returns the header size of a loaded bank.
  *
@@ -2512,8 +2437,6 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDbankheadercopy);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 // Passes a and slot n's old data to func_0041610C, then stores a in the slot.
-extern int SNDbankheadersize_6548(int) __asm__("SNDbankheadersize");
-extern int func_0041610C_6548(void *, void *, int) __asm__("func_0041610C");
 /**
  * Copies a bank's header to new memory and makes the bank use the copy.
  *
@@ -2526,11 +2449,11 @@ extern int func_0041610C_6548(void *, void *, int) __asm__("func_0041610C");
  */
 int SNDbankheadercopy(void *destMem, int n) {
     int result = 0;
-    int x = SNDbankheadersize_6548(n);
+    int x = SNDbankheadersize(n);
     if (x < 0) {
         result = x;
     } else {
-        func_0041610C_6548(destMem, sndgs.banklist[n].phdr, x);
+        func_0041610C(destMem, sndgs.banklist[n].phdr, x);
         sndgs.banklist[n].phdr = destMem;
     }
     return result;
@@ -2540,7 +2463,6 @@ int SNDbankheadercopy(void *destMem, int n) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDbankinuse);
 #ifdef SKIP_ASM
-extern int SNDBANKI_valid_65D0(int) __asm__("SNDBANKI_valid");
 extern int SNDover_65D0(int) __asm__("SNDover");
 /**
  * Tells whether any channel is still playing from a bank.
@@ -2554,7 +2476,7 @@ extern int SNDover_65D0(int) __asm__("SNDover");
 int SNDbankinuse(int id) {
     int found = 0;
     int i;
-    if (SNDBANKI_valid_65D0(id) != 0) return -8;
+    if (SNDBANKI_valid(id) != 0) return -8;
     SNDSYS_entercritical();
     for (i = 0; i < sndgs.voicestotal; i++) {
         struct CHANPUB *channel = &sndgs.chan[i];
@@ -2572,10 +2494,8 @@ int SNDbankinuse(int id) {
 INCLUDE_ASM("ealib/seg_2B4578", SNDBANK_readPatchHeader);
 #ifdef SKIP_ASM
 extern void SNDMEMI_free();
-extern int SNDBANKI_valid_6670(int bankHandle) __asm__("SNDBANKI_valid");
 extern void SNDI_patchtohdr_6670(struct BANKVER5 *, unsigned char *, SNDSAMPLEFORMAT *, SNDSAMPLEATTR *, int, int)
     __asm__("SNDI_patchtohdr");
-extern unsigned char *SNDBANKI_getppatch_6670(struct BANKVER5 *, int) __asm__("SNDBANKI_getppatch");
 
 /**
  * Reads a bank patch's sample format, attributes and description without keeping its data.
@@ -2596,8 +2516,8 @@ int SNDBANK_readPatchHeader(int bankHandle, int patchNum, SNDSAMPLEFORMAT* forma
     unsigned char *patch;
     int i;
     int *chanBuf;
-    if (SNDBANKI_valid_6670(bankHandle) < 0) return -8;
-    patch = SNDBANKI_getppatch_6670(sndgs.banklist[bankHandle].phdr, patchNum);
+    if (SNDBANKI_valid(bankHandle) < 0) return -8;
+    patch = SNDBANKI_getppatch(sndgs.banklist[bankHandle].phdr, patchNum);
     if (patch == 0) return -8;
     i = 0;
     SNDSYS_entercritical();
@@ -2622,8 +2542,6 @@ int SNDBANK_readPatchHeader(int bankHandle, int patchNum, SNDSAMPLEFORMAT* forma
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", SNDBANKI_resolvePatchSamples);
 #ifdef SKIP_ASM
-extern void SNDBANKI_userdatacallback_6788(void *, int) __asm__("SNDBANKI_userdatacallback");
-extern int SNDI_parsetimbre_6788(char **, void *) __asm__("SNDI_parsetimbre");
 extern void SNDPLATFORM_asyncresolvetimbre_6788(void *, int, int) __asm__("SNDPLATFORM_asyncresolvetimbre");
 
 /**
@@ -2646,10 +2564,10 @@ int SNDBANKI_resolvePatchSamples(int renderMask, char *taggedPatch, int sampleDa
 
     cursor = taggedPatch + 4;
     do {
-        moreTags = SNDI_parsetimbre_6788(&cursor, &timbre);
+        moreTags = SNDI_parsetimbre(&cursor, &timbre);
         if (timbre.rendermode & renderMask) {
             SNDPLATFORM_asyncresolvetimbre_6788(&timbre, sampleData, firstOffset);
-            SNDBANKI_userdatacallback_6788(&timbre, 0);
+            SNDBANKI_userdatacallback(&timbre, 0);
         }
     } while (moreTags != 0);
     return 0;
@@ -2659,7 +2577,6 @@ int SNDBANKI_resolvePatchSamples(int renderMask, char *taggedPatch, int sampleDa
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDBANK_play);
 #ifdef SKIP_ASM
-extern int SNDBANKI_valid_6820(int) __asm__("SNDBANKI_valid");
 extern int SNDBANKI_getppatch_6820(void *, int) __asm__("SNDBANKI_getppatch");
 extern int SNDBANKI_playpatch_6820(void *, int, int, int, int) __asm__("SNDBANKI_playpatch");
 /**
@@ -2675,7 +2592,7 @@ extern int SNDBANKI_playpatch_6820(void *, int, int, int, int) __asm__("SNDBANKI
  */
 int SNDBANK_play(int bankHandle, int patchNum, int playOpts) {
     struct BANKVER5 *ch;
-    if (SNDBANKI_valid_6820(bankHandle) < 0) return -8;
+    if (SNDBANKI_valid(bankHandle) < 0) return -8;
     ch = sndgs.banklist[bankHandle].phdr;
     if (patchNum < 0 || patchNum >= ch->numpatches) return -8;
     return SNDBANKI_playpatch_6820(ch, SNDBANKI_getppatch_6820(ch, patchNum), bankHandle, patchNum, playOpts);
@@ -2685,9 +2602,6 @@ int SNDBANK_play(int bankHandle, int patchNum, int playOpts) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDSTRMI_startstream);
 #ifdef SKIP_ASM
-extern int SNDCTRL_filteradd(int, SNDFILTERDEF *);
-extern int SNDPKTPLAY_start(int, SNDSAMPLEFORMAT *, SNDSAMPLEATTR *, SNDPLAYOPTS *);
-
 /**
  * Starts a stream's voice with its current format and header.
  *
@@ -2742,7 +2656,7 @@ int SNDSTRMI_calcdatarate(unsigned char *sampleFormat) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDSTRMI_destroyall);
 #ifdef SKIP_ASM
-extern void SNDSTRM_destroy(int);
+extern void SNDSTRM_destroy_view(int) __asm__("SNDSTRM_destroy");
 
 /**
  * Destroys every stream (SNDSTRM_destroy on each).
@@ -2757,7 +2671,7 @@ int SNDSTRMI_destroyall(void) {
     i = 0;
     if (sndgs.sso.set.maxstreams != 0) {
         do {
-            SNDSTRM_destroy(i);
+            SNDSTRM_destroy_view(i);
             i += 1;
         } while (i < (int)sndgs.sso.set.maxstreams);
     }
@@ -2792,7 +2706,6 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDSTRMI_removerequest);
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 extern SNDSTREAMCHANNEL *sndss_6A70[] __asm__("sndss");
 extern SNDSTREAMREQUEST *SNDSTRMI_getrequestptr_6A70(int) __asm__("SNDSTRMI_getrequestptr");
-extern void SNDLINKI_remove_6A70(SNDLINKLIST *, SNDSTREAMREQUEST *) __asm__("SNDLINKI_remove");
 extern void SNDLINKI_push_6A70(SNDLINKLIST *, SNDSTREAMREQUEST *) __asm__("SNDLINKI_push");
 /**
  * Retires a stream request: unlinks it from the queue and returns it to the free list.
@@ -2806,7 +2719,7 @@ extern void SNDLINKI_push_6A70(SNDLINKLIST *, SNDSTREAMREQUEST *) __asm__("SNDLI
 void SNDSTRMI_removerequest(int requestHandle) {
     SNDSTREAMCHANNEL *stream = sndss_6A70[requestHandle & 0xFF];
     SNDSTREAMREQUEST *request = SNDSTRMI_getrequestptr_6A70(requestHandle);
-    SNDLINKI_remove_6A70(&stream->allocatedrequests, request);
+    SNDLINKI_remove(&stream->allocatedrequests, request);
     SNDLINKI_push_6A70(&stream->freerequests, request);
     if (stream->parsingrequest == request) stream->parsingrequest = 0;
 }
@@ -2815,7 +2728,6 @@ void SNDSTRMI_removerequest(int requestHandle) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDSTRMI_releasecallback);
 #ifdef SKIP_ASM
-extern void STREAM_release_6AD8(int, unsigned char *) __asm__("STREAM_release");
 extern SNDSTREAMCHANNEL *sndss_6AD8[] __asm__("sndss");
 
 /**
@@ -2829,14 +2741,13 @@ extern SNDSTREAMCHANNEL *sndss_6AD8[] __asm__("sndss");
 void SNDSTRMI_releasecallback(void *samples) {
     // ORIGINAL-PTR: stream chunk data: the chunk's header pointer is stored in the word just before its samples
     unsigned char *chunkHdr = ((unsigned char **)samples)[-1];
-    STREAM_release_6AD8(sndss_6AD8[*chunkHdr]->streamhandle, chunkHdr);
+    STREAM_release(sndss_6AD8[*chunkHdr]->streamhandle, chunkHdr);
 }
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", SNDSTRMI_framescallback);
 #ifdef SKIP_ASM
-
 /**
  * Advances a stream's requests by the amount just played and retires finished ones.
  *
@@ -2907,15 +2818,9 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDSTRMI_parseheader);
 extern struct SNDSTREAMCHANNEL *sndss_6BD0[32] __asm__("sndss");
 
 // (prototype from their definition at line 2237)
-void SNDSTRMI_startstream_6BD0(struct SNDSTREAMCHANNEL *p) __asm__("SNDSTRMI_startstream");
 
 // (prototype from their definition at line 2257)
-int SNDSTRMI_calcdatarate_6BD0(unsigned char *p) __asm__("SNDSTRMI_calcdatarate");
 
-extern void SNDI_patchtohdr_6BD0(int, int *, SNDSAMPLEFORMAT *, SNDSAMPLEATTR *, SNDSAMPLEDESC *, unsigned char *)
-    __asm__("SNDI_patchtohdr");
-extern void STREAM_release_6BD0(int, int *) __asm__("STREAM_release");
-extern int memcmp(void *, void *, int);
 
 /**
  * Parses a stream header chunk ("SCHl") for the next queued request and starts or switches the stream.
@@ -2948,7 +2853,7 @@ int SNDSTRMI_parseheader(int streamSlot, int *chunk) {
         stream->parsingrequest = (SNDSTREAMREQUEST *)stream->parsingrequest->node.pnext;
     }
     n = (SNDSTREAMREQUEST *)stream->parsingrequest;
-    SNDI_patchtohdr_6BD0(0, chunk + 2, &stream->newsf, &stream->newsa, &desc, (unsigned char *)&n->isgeneric);
+    SNDI_patchtohdr(0, chunk + 2, &stream->newsf, &stream->newsa, &desc, (unsigned char *)&n->isgeneric);
     n->totalframes = desc.totalframes;
     n->continuation = 0;
     while (stream->newsa.puserdata[i] != 0) {
@@ -2962,8 +2867,8 @@ int SNDSTRMI_parseheader(int streamSlot, int *chunk) {
             sndgs.userdataclient[j](&ev);
         }
     }
-    STREAM_release_6BD0(stream->streamhandle, chunk);
-    n->avgdatarate = SNDSTRMI_calcdatarate_6BD0((unsigned char *)&stream->newsf);
+    STREAM_release(stream->streamhandle, chunk);
+    n->avgdatarate = SNDSTRMI_calcdatarate((unsigned char *)&stream->newsf);
     if (memcmp(&stream->cursf, &stream->newsf, 4) != 0 || memcmp(&stream->cursa, &stream->newsa, 104) != 0
         || stream->newsa.ptsdata[0] != 0) {
         if (stream->cursf.samplerate != 0) {
@@ -2975,7 +2880,7 @@ int SNDSTRMI_parseheader(int streamSlot, int *chunk) {
         stream->newsa.ptsdata[0] = 0;
     }
     if (stream->state != 1) {
-        SNDSTRMI_startstream_6BD0(stream);
+        SNDSTRMI_startstream(stream);
         stream->state = 1;
     }
     return 0;
@@ -3079,8 +2984,6 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDSTRMI_parsechunk);
    field names are their offsets. */
 extern struct SNDSTREAMCHANNEL *sndss_7080[32] __asm__("sndss");
 extern void SNDSTRMI_parsedata_7080(struct SNDSTREAMCHANNEL *, int *) __asm__("SNDSTRMI_parsedata");
-extern int SNDSTRMI_parseheader_7080(int streamSlot, int *chunk) __asm__("SNDSTRMI_parseheader");
-extern void STREAM_release_7080(int, int *) __asm__("STREAM_release");
 
 /**
  * Dispatches one stream chunk by its tag.
@@ -3099,10 +3002,10 @@ int SNDSTRMI_parsechunk(int streamSlot, int *chunk) {
         SNDSTRMI_parsedata_7080(stream, chunk);
         readMore = 1;
     } else if (*chunk == kSNDCHUNK_SCHl) {
-        SNDSTRMI_parseheader_7080(streamSlot, chunk);
+        SNDSTRMI_parseheader(streamSlot, chunk);
         readMore = 0;
     } else {
-        STREAM_release_7080(stream->streamhandle, chunk);
+        STREAM_release(stream->streamhandle, chunk);
         readMore = 1;
     }
     return readMore;
@@ -3115,7 +3018,6 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDSTRMI_isheld);
 // From peak3project's fork (github.com/peak3project/ssx3).
 
 extern unsigned int f_14C8_70F8(int) __asm__("STREAM_gettable");
-extern int f_14F8_70F8(int) __asm__("STREAM_state");
 /**
  * Tells whether a stream's current request is still held (not yet to be parsed).
  *
@@ -3144,12 +3046,12 @@ int SNDSTRMI_isheld(struct SNDSTREAMCHANNEL *self) {
             request->holdtime = 0;
             return 0;
         }
-        if (f_14F8_70F8(self->streamhandle) == 2) {
+        if (STREAM_state(self->streamhandle) == 2) {
             request->holdtime = 0;
             return 0;
         }
         if (self->freerequests.items > 0) return 1;
-        if (f_14F8_70F8(self->streamhandle) == 0) {
+        if (STREAM_state(self->streamhandle) == 0) {
             request->holdtime = 0;
             return 0;
         }
@@ -3167,9 +3069,6 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDSTRMI_service);
 
 extern struct SNDSTREAMCHANNEL *sndss_71D8[32] __asm__("sndss");
 extern int SNDPKTPLAY_framesoutstanding(int);
-extern int SNDPKTPLAY_stop(int);
-extern int SNDPKTPLAY_submitspace(int);
-extern int *STREAM_get(int);
 
 /**
  * Services every stream: completes format switches and parses newly read chunks.
@@ -3257,30 +3156,20 @@ extern struct SNDSTREAMCHANNEL *sndss_7450[32] __asm__("sndss");
 extern void SNDLINKI_push_7450(void *, void *) __asm__("SNDLINKI_push");
 
 // (prototype from their definition at line 2527)
-int SNDSTRMI_numcreated_7450(void) __asm__("SNDSTRMI_numcreated");
 
 // (prototype from their definition at line 2333)
 void SNDSTRMI_framescallback_7450(struct sA0A0Node *node, unsigned n, struct SNDSTREAMCHANNEL *s) __asm__("SNDSTRMI_framescallback");
 
 // (prototype from their definition at line 2280)
-int SNDSTRMI_destroyall_7450(void) __asm__("SNDSTRMI_destroyall");
 
 // (prototype from their definition at line 2324)
-void SNDSTRMI_releasecallback_7450(void *arg0) __asm__("SNDSTRMI_releasecallback");
 
 // (prototype from their definition at line 2487)
-void SNDSTRMI_service_7450(void) __asm__("SNDSTRMI_service");
 
 extern void f_6210_7450(void *, int, int) __asm__("memset");
 extern int f_6620_7450(void (*)(void *), void (*)(struct sA0A0Node *, unsigned, struct SNDSTREAMCHANNEL *), struct SNDSTREAMCHANNEL *, void *, int) __asm__("SNDPKTPLAY_create");
-extern int STREAM_create(int, int, int, void *, int);
+extern int STREAM_create_view(int, int, int, void *, int) __asm__("STREAM_create");
 extern int STREAM_buffersize(int);
-extern int SNDPKTPLAY_overhead_7450(int) __asm__("SNDPKTPLAY_overhead");
-extern void SNDLINKI_init_7450(void *) __asm__("SNDLINKI_init");
-extern int SNDPKTPLAY_destroy_7450(int) __asm__("SNDPKTPLAY_destroy");
-extern void iSNDserveraddclient_7450(void (*)(void)) __asm__("iSNDserveraddclient");
-extern int SNDSTRM_setgreedylevel_7450(int, int) __asm__("SNDSTRM_setgreedylevel");
-extern int SNDSTRM_purge_7450(int) __asm__("SNDSTRM_purge");
 
 int f_7450(SNDPLAYOPTS *src, int n, int a2, char *buf, int size, int h, int ext) __asm__("SNDSTRMI_create");
 /**
@@ -3324,24 +3213,25 @@ found:
     buf += n * 40;
     size -= 312;
     size -= n * 40;
-    k = SNDPKTPLAY_overhead_7450(maxChunks);
+    k = SNDPKTPLAY_overhead(maxChunks);
     packetMem = buf;
     buf += k;
     size -= k;
-    SNDLINKI_init_7450(&stream->allocatedrequests);
-    SNDLINKI_init_7450(&stream->freerequests);
+    SNDLINKI_init(&stream->allocatedrequests);
+    SNDLINKI_init(&stream->freerequests);
     for (i = 0; i < n; i++) {
         SNDLINKI_push_7450(&stream->freerequests, &requests[i]);
     }
-    stream->packetinstancehandle = f_6620_7450(SNDSTRMI_releasecallback_7450, SNDSTRMI_framescallback_7450, stream, packetMem, SNDPKTPLAY_overhead_7450(maxChunks));
+    stream->packetinstancehandle = f_6620_7450(SNDSTRMI_releasecallback, SNDSTRMI_framescallback_7450, stream,
+                                               packetMem, SNDPKTPLAY_overhead(maxChunks));
     if (stream->packetinstancehandle < 0) return stream->packetinstancehandle;
     if (ext) {
         stream->fromtap = 1;
         stream->streamhandle = tapStream;
     } else {
-        fileStream = STREAM_create(n + 2, 1, 1, buf, size);
+        fileStream = STREAM_create_view(n + 2, 1, 1, buf, size);
         if (fileStream == 0) {
-            SNDPKTPLAY_destroy_7450(stream->packetinstancehandle);
+            SNDPKTPLAY_destroy(stream->packetinstancehandle);
             return -9;
         }
         stream->streamhandle = fileStream;
@@ -3350,16 +3240,16 @@ found:
     stream->lastsndrequesthandle = 0;
     stream->shandle = -1;
     stream->po = *src;
-    if (SNDSTRMI_numcreated_7450() == 0) {
-        iSNDserveraddclient_7450(SNDSTRMI_service_7450);
-        sndgs.streamrestore = (void (*)(void))SNDSTRMI_destroyall_7450;
+    if (SNDSTRMI_numcreated() == 0) {
+        iSNDserveraddclient(SNDSTRMI_service);
+        sndgs.streamrestore = (void (*)(void))SNDSTRMI_destroyall;
     }
     sndss_7450[slot] = stream;
     if (ext == 0) {
-        SNDSTRM_setgreedylevel_7450(slot, STREAM_buffersize(stream->streamhandle) / 3);
+        SNDSTRM_setgreedylevel(slot, STREAM_buffersize(stream->streamhandle) / 3);
     }
     stream->newsa.ptsdata[0] = 0;
-    SNDSTRM_purge_7450(slot);
+    SNDSTRM_purge(slot);
     return slot;
 }
 #endif
@@ -3373,9 +3263,7 @@ extern int f_0C88_76E8(int, int, int, int) __asm__("STREAM_queuefile");
 extern int f_0D80_76E8(int, int, int, int) __asm__("STREAM_queuemem");
 extern SNDLINKNODE *f_62E8_76E8(SNDLINKLIST *) __asm__("SNDLINKI_pop");
 extern void f_6210_76E8(void *, int, int) __asm__("memset");
-extern void f_62B8_76E8(SNDLINKLIST *, SNDSTREAMREQUEST *) __asm__("SNDLINKI_pushtail");
 
-int SNDSTRMI_queue_76E8(int, int, int, int, int) __asm__("SNDSTRMI_queue");
 extern struct SNDSTREAMCHANNEL *SNDSTRMI_getstreamptr_76E8(int) __asm__("SNDSTRMI_getstreamptr");
 /**
  * Queues a request on a stream: a file, a block in memory, or an existing file-queue request.
@@ -3395,7 +3283,7 @@ extern struct SNDSTREAMCHANNEL *SNDSTRMI_getstreamptr_76E8(int) __asm__("SNDSTRM
  * @param queueType  the queue type
  * @return the request handle, or a negative error
  */
-int SNDSTRMI_queue_76E8(int streamHandle, int holdTime, int source, int offsetOrRequest, int queueType) {
+int SNDSTRMI_queue(int streamHandle, int holdTime, int source, int offsetOrRequest, int queueType) {
     struct SNDSTREAMCHANNEL *stream = SNDSTRMI_getstreamptr_76E8(streamHandle);
     SNDSTREAMREQUEST *request;
     int fileRequest;
@@ -3413,7 +3301,7 @@ int SNDSTRMI_queue_76E8(int streamHandle, int holdTime, int source, int offsetOr
     queueType = (int)f_62E8_76E8(&stream->freerequests);
     request = (SNDSTREAMREQUEST *)queueType;
     f_6210_76E8(request, 0, 40);
-    f_62B8_76E8(&stream->allocatedrequests, request);
+    SNDLINKI_pushtail(&stream->allocatedrequests, request);
     request->streamrequestid = fileRequest;
     stream->lastsndrequesthandle += 0x100;
     if (stream->lastsndrequesthandle < 0) stream->lastsndrequesthandle = 0;
@@ -3453,13 +3341,8 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDSTRM_destroy);
 
 
 extern struct SNDSTREAMCHANNEL *sndss_7838[32] __asm__("sndss");
-extern int SNDSTRMI_numcreated(void);
-extern int SNDSTRM_purge(int);
 extern void iSNDserverremoveclient_7838(void (*)(void)) __asm__("iSNDserverremoveclient");
-extern int SNDPKTPLAY_destroy(int);
-extern void STREAM_destroy(int);
 
-extern void SNDSTRMI_service_7838(void) __asm__("SNDSTRMI_service");
 extern struct SNDSTREAMCHANNEL *SNDSTRMI_getstreamptr_7838(int) __asm__("SNDSTRMI_getstreamptr");
 int SNDSTRM_destroy_7838(int) __asm__("SNDSTRM_destroy");
 /**
@@ -3480,7 +3363,7 @@ int SNDSTRM_destroy_7838(int streamHandle) {
     if (stream == 0) return -8;
     SNDSTRM_purge(streamHandle);
     if (SNDSTRMI_numcreated() == 1) {
-        iSNDserverremoveclient_7838(SNDSTRMI_service_7838);
+        iSNDserverremoveclient_7838(SNDSTRMI_service);
         sndgs.streamrestore = 0;
     }
     SNDPKTPLAY_destroy(stream->packetinstancehandle);
@@ -3496,8 +3379,6 @@ int SNDSTRM_destroy_7838(int streamHandle) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", SNDSTRM_queuefile);
 #ifdef SKIP_ASM
-extern int SNDSTRMI_queue(int, int, int, int, int);
-
 /**
  * Queues a file on a stream (SNDSTRMI_queue with queue type 0).
  *
@@ -3519,8 +3400,6 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDSTRM_purge);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
-extern int SNDPKTPLAY_stop(int);
-extern void f_1110_78F8(int) __asm__("STREAM_kill");
 extern void f_5E98_78F8(void *) __asm__("SNDMEMI_free");
 extern SNDLINKNODE *f_62E8_78F8(SNDLINKLIST *) __asm__("SNDLINKI_pop");
 extern void SNDLINKI_push(SNDLINKLIST*, void *);
@@ -3552,7 +3431,7 @@ int SNDSTRM_purge(int streamHandle) {
     }
     stream->shandle = -1;
     if (stream->fromtap == 0) {
-        f_1110_78F8(stream->streamhandle);
+        STREAM_kill(stream->streamhandle);
     }
     if (stream->newsa.ptsdata[0] != 0) {
         i = 0;
@@ -3611,9 +3490,6 @@ SNDSTREAMREQUEST *SNDSTRMI_getrequestptr(int requestHandle) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDSTRM_overheadtap);
 #ifdef SKIP_ASM
-extern int SNDPKTPLAY_overhead(int);
-int SNDSTRM_overheadtap_7AC8(int arg0, int arg1) __asm__("SNDSTRM_overheadtap");
-
 /**
  * Returns the memory a stream needs when it reads from an existing file STREAM.
  *
@@ -3624,7 +3500,7 @@ int SNDSTRM_overheadtap_7AC8(int arg0, int arg1) __asm__("SNDSTRM_overheadtap");
  * @param maxChunks  maximum packet-player chunks
  * @return bytes needed
  */
-int SNDSTRM_overheadtap_7AC8(int maxRequests, int maxChunks) {
+int SNDSTRM_overheadtap(int maxRequests, int maxChunks) {
     int overhead = maxRequests * 40 + 312;
     return overhead + SNDPKTPLAY_overhead(maxChunks);
 }
@@ -3633,9 +3509,6 @@ int SNDSTRM_overheadtap_7AC8(int maxRequests, int maxChunks) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", SNDSTRM_overhead);
 #ifdef SKIP_ASM
-extern int SNDSTRM_overheadtap(int maxRequests, int maxChunks);
-extern int STREAM_overhead(int, int, int);
-
 /**
  * Returns the memory a stream with its own file queue needs.
  *
@@ -3664,7 +3537,6 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDSTRM_status);
 extern unsigned int f_6C98_7B48(int) __asm__("SNDPKTPLAY_framesoutstanding");
 extern int STREAM_gettable(int);
 
-int SNDSTRM_status_impl(int, int *) __asm__("SNDSTRM_status");
 /**
  * Fills a stream's status: queued requests, current request and buffered time.
  *
@@ -3677,7 +3549,7 @@ int SNDSTRM_status_impl(int, int *) __asm__("SNDSTRM_status");
  * @param out  receives the three status words
  * @return 0, or -8 for an unknown stream
  */
-int SNDSTRM_status_impl(int streamHandle, int *out) {
+int SNDSTRM_status(int streamHandle, int *out) {
     struct SNDSTREAMCHANNEL *stream;
     SNDSTREAMREQUEST *n;
     unsigned int bufferedBytes;
@@ -3801,8 +3673,6 @@ int SNDSTRM_modifyhold(int requestHandle, int holdTime) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", SNDSTRM_queueFileRequest);
 #ifdef SKIP_ASM
-extern int SNDSTRMI_queue(int, int, int, int, int);
-
 /**
  * Queues an existing file-queue request on a stream (SNDSTRMI_queue with queue type 2).
  *
@@ -3821,8 +3691,6 @@ int SNDSTRM_queueFileRequest(int streamHandle, int holdTime, int fileRequest) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", SNDSTRM_queueMemory);
 #ifdef SKIP_ASM
-extern int SNDSTRMI_queue(int, int, int, int, int);
-
 /**
  * Queues a block of memory on a stream (SNDSTRMI_queue with queue type 1).
  *
@@ -3842,8 +3710,6 @@ int SNDSTRM_queueMemory(int streamHandle, int holdTime, int buffer, int offset) 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", SNDSTRM_createFromFileStream);
 #ifdef SKIP_ASM
-extern int SNDSTRMI_create(int, int, int, int, int, int, int);
-
 /**
  * Creates a stream that reads from an existing file STREAM (SNDSTRMI_create with fromtap set).
  *
@@ -3904,7 +3770,6 @@ extern SNDSTREAMCHANNEL *SNDSTRMI_getstreamptr_7E70(int) __asm__("SNDSTRMI_getst
 
 
 // Looks up a handle, stores the byte option at 0xEC and forwards a/10 with it.
-extern void SNDautovol_7EB0(int, int, int) __asm__("SNDautovol");
 /**
  * Fades a stream's volume to a target over a time.
  *
@@ -3920,7 +3785,7 @@ int SNDSTRM_fadeVolume(int streamHandle, int fadeTime, int targetVol) {
     SNDSTREAMCHANNEL* stream = SNDSTRMI_getstreamptr_7E70(streamHandle);
     if (stream == 0) return -8;
     stream->po.vol = targetVol;
-    SNDautovol_7EB0(stream->shandle, fadeTime / 10, targetVol);
+    SNDautovol(stream->shandle, fadeTime / 10, targetVol);
     return 0;
 }
 #endif
@@ -3930,7 +3795,6 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDSTRM_getVolume);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
-int SND_getVolume_7F18(int) __asm__("SND_getVolume");
 
 /**
  * Returns a stream's current volume.
@@ -3949,7 +3813,7 @@ int SNDSTRM_getVolume(int streamHandle) {
     if (stream == 0) {
         return -8;
     }
-    volume = SND_getVolume_7F18(stream->shandle);
+    volume = SND_getVolume(stream->shandle);
     if (volume < 0) {
         volume = stream->po.vol;
     }
@@ -3996,7 +3860,6 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDSTRM_pitchmult);
 
 /* sndss: the streams (one per stream slot, SNDSTRMI_getstreamptr looks one up). Layout from every use in this unit;
    field names are their offsets. */
-int SNDpitchmult(int, int);
 
 /**
  * Sets a stream's pitch multiplier.
@@ -4027,7 +3890,6 @@ int SNDSTRM_pitchmult(int streamHandle, int pitchMult) {
 INCLUDE_ASM("ealib/seg_2B4578", SNDSTRM_setDryLevel);
 #ifdef SKIP_ASM
 SNDSTREAMCHANNEL *SNDSTRMI_getstreamptr_SNDSTRM_setDryLevel(int streamHandle) __asm__("SNDSTRMI_getstreamptr");
-void SND_setDryLevel_SNDSTRM_setDryLevel(int, int) __asm__("SND_setDryLevel");
 
 /**
  * Sets a stream's dry level.
@@ -4047,7 +3909,7 @@ int SNDSTRM_setDryLevel(int streamHandle, int dryLevel) {
         do { } while (0);
     }
     stream->po.drylevel = dryLevel;
-    SND_setDryLevel_SNDSTRM_setDryLevel(stream->shandle, dryLevel);
+    SND_setDryLevel(stream->shandle, dryLevel);
     return 0;
 }
 #endif
@@ -4087,7 +3949,6 @@ int SNDSTRM_setFxLevel(int streamHandle, int busIndex, int fxLevel) {
 INCLUDE_ASM("ealib/seg_2B4578", SNDSTRM_setLowPass);
 #ifdef SKIP_ASM
 SNDSTREAMCHANNEL *SNDSTRMI_getstreamptr_SNDSTRM_setLowPass(int streamHandle) __asm__("SNDSTRMI_getstreamptr");
-void SND_setLowPass_SNDSTRM_setLowPass(int, int) __asm__("SND_setLowPass");
 
 /**
  * Sets a stream's low-pass cutoff.
@@ -4108,7 +3969,7 @@ int SNDSTRM_setLowPass(int streamHandle, int lowPassCutoff) {
         do { } while (0);
     }
     stream->po.lowpasscutoff = lowPassCutoff;
-    SND_setLowPass_SNDSTRM_setLowPass(stream->shandle, lowPassCutoff);
+    SND_setLowPass(stream->shandle, lowPassCutoff);
     return 0;
 }
 #endif
@@ -4117,7 +3978,6 @@ int SNDSTRM_setLowPass(int streamHandle, int lowPassCutoff) {
 INCLUDE_ASM("ealib/seg_2B4578", SNDSTRM_timemult);
 #ifdef SKIP_ASM
 SNDSTREAMCHANNEL *SNDSTRMI_getstreamptr_SNDSTRM_timemult(int streamHandle) __asm__("SNDSTRMI_getstreamptr");
-void SNDCTRL_timemult_SNDSTRM_timemult(int, int) __asm__("SNDCTRL_timemult");
 
 /**
  * Sets a stream's time multiplier.
@@ -4138,7 +3998,7 @@ int SNDSTRM_timemult(int streamHandle, int timeMult) {
         do { } while (0);
     }
     stream->po.timemult = timeMult;
-    SNDCTRL_timemult_SNDSTRM_timemult(stream->shandle, timeMult);
+    SNDCTRL_timemult(stream->shandle, timeMult);
     return 0;
 }
 #endif
@@ -4147,7 +4007,6 @@ int SNDSTRM_timemult(int streamHandle, int timeMult) {
 INCLUDE_ASM("ealib/seg_2B4578", SNDSTRM_setgreedylevel);
 #ifdef SKIP_ASM
 int *SNDSTRMI_getstreamptr_8120(int streamHandle) __asm__("SNDSTRMI_getstreamptr");
-void STREAM_setgreedylevel_8120(int, int) __asm__("STREAM_setgreedylevel");
 
 /**
  * Sets how much a stream's file queue reads ahead (forwards to STREAM_setgreedylevel).
@@ -4165,7 +4024,7 @@ int SNDSTRM_setgreedylevel(int streamHandle, int greedyLevel) {
     if (temp_2 == 0) {
         return -8;
     }
-    STREAM_setgreedylevel_8120(*temp_2, greedyLevel);
+    STREAM_setgreedylevel(*temp_2, greedyLevel);
     return 0;
 }
 #endif
@@ -4173,9 +4032,6 @@ int SNDSTRM_setgreedylevel(int streamHandle, int greedyLevel) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDmastervol);
 #ifdef SKIP_ASM
-extern void f_A7B0_8160(int) __asm__("func_003BA7B0");
-extern void f_2A50_8160(int) __asm__("SNDDRV_applyVolume");
-
 /**
  * Sets the sound system's master volume and reapplies it to every playing channel.
  *
@@ -4193,8 +4049,8 @@ int SNDmastervol(int masterVol) {
     for (i = 0; i < sndgs.voicestotal; i++) {
         channel = &sndgs.chan[i];
         if ((channel->status) == 1 && channel->handle >= 0) {
-            f_A7B0_8160(i);
-            f_2A50_8160(i);
+            func_003BA7B0(i);
+            SNDDRV_applyVolume(i);
         }
     }
     SNDSYS_leavecritical();
@@ -4254,9 +4110,6 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDFX_configureBuses);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 struct E_82B8 { short s0; short pad; int w4; int w8; };
-extern struct E_82B8 *SNDFX_getBus_82B8(int, int) __asm__("SNDFX_getBus");
-extern int SNDDRV_updateFxBus_82B8(int, int) __asm__("SNDDRV_updateFxBus");
-extern void SNDFX_setBusLevel_82B8(int, int) __asm__("SNDFX_setBusLevel");
 
 /**
  * Configures the effect buses selected by the flags and sets their level.
@@ -4282,16 +4135,16 @@ int SNDFX_configureBuses(int flags, int busLevel, int b, int c, int d) {
     base = flags & ~0x1F8;
     while (bits) {
         if (kindBit & bits) {
-            busRec = SNDFX_getBus_82B8(base, kindBit);
+            busRec = SNDFX_getBus(base, kindBit);
             busRec->s0 = b;
             busRec->w4 = c;
             busRec->w8 = d;
-            SNDDRV_updateFxBus_82B8(base, kindBit);
+            SNDDRV_updateFxBus(base, kindBit);
             bits &= ~kindBit;
         }
         kindBit <<= 1;
     }
-    SNDFX_setBusLevel_82B8(flags, b ? busLevel : 0);
+    SNDFX_setBusLevel(flags, b ? busLevel : 0);
     return 0;
 }
 #endif
@@ -4305,7 +4158,6 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDFX_setBusLevel);
    their offsets). Some fields are also reached through their own splat symbols (declared below), which the
    functions that address them directly must keep using. */
 extern void f84E0_83Ab(int, int, int, struct sA8E8Pan *) __asm__("SNDFX_setBusPan");
-extern int SND_setFxLevel(int, int, int);
 
 extern struct sA8E8 sndgs_83A0 __asm__("sndgs");
 /**
@@ -4382,9 +4234,6 @@ int SNDFX_setBusPan(int busIndex, int flags, int arg2, struct V_84E0 *panPair) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDautovol);
 #ifdef SKIP_ASM
-extern int iSNDpatchkey_8530(int, int *) __asm__("iSNDpatchkey");
-extern int SNDVOICEI_get_8530(int soundHandle) __asm__("SNDVOICEI_get");
-
 /**
  * Fades a sound's volume to a target over a number of 100 Hz ticks.
  *
@@ -4398,13 +4247,13 @@ extern int SNDVOICEI_get_8530(int soundHandle) __asm__("SNDVOICEI_get");
  * @return the channel index, or -8 for a dead handle
  */
 int SNDautovol(int soundHandle, int n, int targetVol) {
-    int chanIndex = SNDVOICEI_get_8530(soundHandle);
+    int chanIndex = SNDVOICEI_get(soundHandle);
     int setChan;
     if (chanIndex >= 0) {
         if (n <= 0) n = 1;
         setChan = -1;
         targetVol <<= 16;
-        while (iSNDpatchkey_8530(chanIndex, &setChan)) {
+        while (iSNDpatchkey(chanIndex, &setChan)) {
             CHANPUB* channel = &sndgs.chan[setChan];
             channel->fadeTargetVol = targetVol;
             channel->fadePer100Hz = (targetVol - channel->programmedVol) / n;
@@ -4418,11 +4267,6 @@ int SNDautovol(int soundHandle, int n, int targetVol) {
 INCLUDE_ASM("ealib/seg_2B4578", SNDvol);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-extern int SNDVOICEI_get_85F0(int soundHandle) __asm__("SNDVOICEI_get");
-extern int iSNDpatchkey_85F0(int, int *) __asm__("iSNDpatchkey");
-extern void func_003BA7B0_85F0(int) __asm__("func_003BA7B0");
-extern void SNDDRV_applyVolume_85F0(int) __asm__("SNDDRV_applyVolume");
-extern void SNDPLATFORM_setfxlevel_85F0(int, int) __asm__("SNDPLATFORM_setfxlevel");
 
 int SNDvol_impl(int a, int v) __asm__("SNDvol");
 /**
@@ -4442,17 +4286,17 @@ int SNDvol_impl(int soundHandle, int volume) {
     int chanIndex;
     struct CHANPUB *channel;
 
-    chanIndex = SNDVOICEI_get_85F0(soundHandle);
+    chanIndex = SNDVOICEI_get(soundHandle);
     if (chanIndex >= 0) {
         setChan = -1;
-        while (iSNDpatchkey_85F0(chanIndex, &setChan) != 0) {
+        while (iSNDpatchkey(chanIndex, &setChan) != 0) {
             channel = &sndgs.chan[setChan];
             channel->fadePer100Hz = 0;
             if (channel->programmedVol == volume << 16) return 0;
             channel->programmedVol = volume << 16;
-            func_003BA7B0_85F0(setChan);
-            SNDDRV_applyVolume_85F0(setChan);
-            if (channel->fxsend[0] > 0) SNDPLATFORM_setfxlevel_85F0(channel->voices[0], 0);
+            func_003BA7B0(setChan);
+            SNDDRV_applyVolume(setChan);
+            if (channel->fxsend[0] > 0) SNDPLATFORM_setfxlevel(channel->voices[0], 0);
         }
     }
     return chanIndex;
@@ -4462,8 +4306,6 @@ int SNDvol_impl(int soundHandle, int volume) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SND_getVolume);
 #ifdef SKIP_ASM
-extern int SNDVOICEI_get(int soundHandle);
-
 /**
  * Returns a sound's current volume.
  *
@@ -4485,9 +4327,6 @@ short SND_getVolume(int soundHandle) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SND_setDryLevel);
 #ifdef SKIP_ASM
-extern int iSNDpatchkey_8700(int, int *) __asm__("iSNDpatchkey");
-extern void SNDDRV_applyDryLevel_8700(int) __asm__("SNDDRV_applyDryLevel");
-
 /**
  * Sets a sound's dry level.
  *
@@ -4504,10 +4343,10 @@ int SND_setDryLevel(int soundHandle, int dryLevel) {
     chanIndex = SNDVOICEI_get(soundHandle);
     if (chanIndex >= 0) {
         setChan = -1;
-        while (iSNDpatchkey_8700(chanIndex, &setChan) != 0) {
+        while (iSNDpatchkey(chanIndex, &setChan) != 0) {
             
             sndgs.chan[setChan].drylevel = dryLevel;
-            SNDDRV_applyDryLevel_8700(setChan);
+            SNDDRV_applyDryLevel(setChan);
         }
     }
     return chanIndex;
@@ -4517,11 +4356,7 @@ int SND_setDryLevel(int soundHandle, int dryLevel) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDpitchmult);
 #ifdef SKIP_ASM
-extern int SNDVOICEI_get_8790(int soundHandle) __asm__("SNDVOICEI_get");
 extern void iSNDcalcpitch_8790(int, int) __asm__("iSNDcalcpitch");
-extern int iSNDpatchkey_8790(int, int *) __asm__("iSNDpatchkey");
-extern void SNDPLATFORM_setpitch_8790(int) __asm__("SNDPLATFORM_setpitch");
-int SNDpitchmult_8790(int a0, int arg1) __asm__("SNDpitchmult");
 
 /**
  * Sets a sound's pitch multiplier and recomputes its pitch.
@@ -4533,17 +4368,17 @@ int SNDpitchmult_8790(int a0, int arg1) __asm__("SNDpitchmult");
  * @param pitchMult  the pitch multiplier (0x1000 = 1.0)
  * @return the channel index, -8 for a dead handle, or 0 when unchanged
  */
-int SNDpitchmult_8790(int soundHandle, int pitchMult) {
+int SNDpitchmult(int soundHandle, int pitchMult) {
     int setChan;
     int chanIndex;
     CHANPUB *channel;
     SNDGLOBALSTATE *sndState;
     int i;
-    chanIndex = SNDVOICEI_get_8790(soundHandle);
+    chanIndex = SNDVOICEI_get(soundHandle);
     if (chanIndex >= 0) {
         setChan = -1;
         sndState = &sndgs;
-        while (iSNDpatchkey_8790(chanIndex, &setChan) != 0) {
+        while (iSNDpatchkey(chanIndex, &setChan) != 0) {
             i = setChan;
             channel = &sndState->chan[i];
             if (channel->progpitch == pitchMult) {
@@ -4551,7 +4386,7 @@ int SNDpitchmult_8790(int soundHandle, int pitchMult) {
             }
             channel->progpitch = pitchMult;
             iSNDcalcpitch_8790(i, i);
-            SNDPLATFORM_setpitch_8790(setChan);
+            SNDPLATFORM_setpitch(setChan);
         }
     }
     return chanIndex;
@@ -4561,9 +4396,6 @@ int SNDpitchmult_8790(int soundHandle, int pitchMult) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDCTRL_timemult);
 #ifdef SKIP_ASM
-extern int iSNDpatchkey_8838(int, int *) __asm__("iSNDpatchkey");
-extern void SNDPLATFORM_timemult_8838(int, int) __asm__("SNDPLATFORM_timemult");
-
 /**
  * Sets a sound's time multiplier.
  *
@@ -4581,10 +4413,10 @@ int SNDCTRL_timemult(int soundHandle, int timeMult) {
     chanIndex = SNDVOICEI_get(soundHandle);
     if (chanIndex >= 0) {
         setChan = -1;
-        while (iSNDpatchkey_8838(chanIndex, &setChan) != 0) {
+        while (iSNDpatchkey(chanIndex, &setChan) != 0) {
             int i = setChan;
             sndgs.chan[i].timemult = timeMult;
-            SNDPLATFORM_timemult_8838(i, timeMult);
+            SNDPLATFORM_timemult(i, timeMult);
         }
     }
     return 0;
@@ -4594,11 +4426,6 @@ int SNDCTRL_timemult(int soundHandle, int timeMult) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SND_setFxLevel);
 #ifdef SKIP_ASM
-extern int SNDVOICEI_get_88C8(int soundHandle) __asm__("SNDVOICEI_get");
-extern void SNDI_updateFxSend_88C8(int, int) __asm__("SNDI_updateFxSend");
-extern int iSNDpatchkey_88C8(int, int *) __asm__("iSNDpatchkey");
-extern void SNDPLATFORM_setfxlevel_88C8(int, int) __asm__("SNDPLATFORM_setfxlevel");
-
 /**
  * Sets a sound's send level to one effect bus.
  *
@@ -4613,13 +4440,13 @@ extern void SNDPLATFORM_setfxlevel_88C8(int, int) __asm__("SNDPLATFORM_setfxleve
 int SND_setFxLevel(int soundHandle, int busIndex, int fxLevel) {
     int setChan;
     int chanIndex;
-    chanIndex = SNDVOICEI_get_88C8(soundHandle);
+    chanIndex = SNDVOICEI_get(soundHandle);
     if (chanIndex >= 0) {
         setChan = -1;
-        while (iSNDpatchkey_88C8(chanIndex, &setChan) != 0) {
+        while (iSNDpatchkey(chanIndex, &setChan) != 0) {
             sndgs.chan[setChan].fxsendlevel[busIndex] = fxLevel;
-            SNDI_updateFxSend_88C8(busIndex, setChan);
-            SNDPLATFORM_setfxlevel_88C8(setChan, busIndex);
+            SNDI_updateFxSend(busIndex, setChan);
+            SNDPLATFORM_setfxlevel(setChan, busIndex);
         }
     }
     return chanIndex;
@@ -4629,9 +4456,6 @@ int SND_setFxLevel(int soundHandle, int busIndex, int fxLevel) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SND_setLowPass);
 #ifdef SKIP_ASM
-extern int iSNDpatchkey_8978(int, int *) __asm__("iSNDpatchkey");
-extern void SNDPLATFORM_lowpass_8978(int, int) __asm__("SNDPLATFORM_lowpass");
-
 /**
  * Sets a sound's low-pass cutoff on each of its voices (SNDPLATFORM_lowpass).
  *
@@ -4646,8 +4470,8 @@ int SND_setLowPass(int soundHandle, int lowPassCutoff) {
     voice = SNDVOICEI_get(soundHandle);
     if (voice >= 0) {
         setVoice = -1;
-        while (iSNDpatchkey_8978(voice, &setVoice) != 0) {
-            SNDPLATFORM_lowpass_8978(setVoice, lowPassCutoff);
+        while (iSNDpatchkey(voice, &setVoice) != 0) {
+            SNDPLATFORM_lowpass(setVoice, lowPassCutoff);
         }
     }
     return voice;
@@ -4657,10 +4481,6 @@ int SND_setLowPass(int soundHandle, int lowPassCutoff) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDstop);
 #ifdef SKIP_ASM
-int SNDVOICEI_get_89E0(int soundHandle) __asm__("SNDVOICEI_get");
-int iSNDpatchkey_89E0(int, int *) __asm__("iSNDpatchkey");
-void SNDPLATFORM_stop_89E0(int) __asm__("SNDPLATFORM_stop");
-
 /**
  * Stops a sound: every voice of its patch-key group.
  *
@@ -4675,11 +4495,11 @@ int SNDstop(int soundHandle) {
     int setVoice;
     int temp_2;
 
-    temp_2 = SNDVOICEI_get_89E0(soundHandle);
+    temp_2 = SNDVOICEI_get(soundHandle);
     if (temp_2 >= 0) {
         setVoice = -1;
-        while (iSNDpatchkey_89E0(temp_2, &setVoice) != 0) {
-            SNDPLATFORM_stop_89E0(setVoice);
+        while (iSNDpatchkey(temp_2, &setVoice) != 0) {
+            SNDPLATFORM_stop(setVoice);
         }
     }
     return temp_2;
@@ -4689,7 +4509,6 @@ int SNDstop(int soundHandle) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SND_stopAll);
 #ifdef SKIP_ASM
-extern int SNDstop_8A38(int) __asm__("SNDstop");
 extern void SNDSYS_entercritical_8A38(void) __asm__("SNDSYS_entercritical");
 extern void SNDSYS_leavecritical_8A38(void) __asm__("SNDSYS_leavecritical");
 /**
@@ -4698,7 +4517,7 @@ extern void SNDSYS_leavecritical_8A38(void) __asm__("SNDSYS_leavecritical");
 void SND_stopAll(void) {
     int i = 0;
     SNDSYS_entercritical_8A38();
-    for (; i < sndgs.voicestotal; i++) SNDstop_8A38(sndgs.chan[i].handle);
+    for (; i < sndgs.voicestotal; i++) SNDstop(sndgs.chan[i].handle);
     SNDSYS_leavecritical_8A38();
 }
 #endif
@@ -4706,8 +4525,6 @@ void SND_stopAll(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDover);
 #ifdef SKIP_ASM
-extern int SNDVOICEI_get(int soundHandle);
-
 /**
  * Tells whether a sound has ended (its handle no longer names a live channel, SNDVOICEI_get).
  *
@@ -4727,9 +4544,6 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDtimeremaining);
 /* sndgs: the sound driver's state block (layout worked out from every use in this unit; field names are
    their offsets). Some fields are also reached through their own splat symbols (declared below), which the
    functions that address them directly must keep using. */
-extern int iSNDpatchkey_8AD8(int, int *) __asm__("iSNDpatchkey");
-extern int SNDVOICEI_get_8AD8(int soundHandle) __asm__("SNDVOICEI_get");
-extern int SNDPLATFORM_getcurframe_8AD8(int) __asm__("SNDPLATFORM_getcurframe");
 /**
  * Returns how long a sound still plays, in 1/100 s.
  *
@@ -4743,17 +4557,17 @@ extern int SNDPLATFORM_getcurframe_8AD8(int) __asm__("SNDPLATFORM_getcurframe");
  */
 int SNDtimeremaining(int soundHandle) {
     int best = -7;
-    int chanIndex = SNDVOICEI_get_8AD8(soundHandle);
+    int chanIndex = SNDVOICEI_get(soundHandle);
     int setChan;
     if (chanIndex >= 0) {
         setChan = -1;
-        while (iSNDpatchkey_8AD8(chanIndex, &setChan) != 0) {
+        while (iSNDpatchkey(chanIndex, &setChan) != 0) {
             struct CHANPUB *channel = &sndgs.chan[setChan];
             int curFrame;
             if (channel->sustainend > 0) {
                 curFrame = -7;
             } else {
-                curFrame = SNDPLATFORM_getcurframe_8AD8(setChan);
+                curFrame = SNDPLATFORM_getcurframe(setChan);
             }
             if (curFrame >= 0) {
                 int remaining = (((int)channel->frames) - curFrame) * 100 / channel->samplerate;
@@ -4811,9 +4625,6 @@ int SND3dpos(int soundHandle, int azimuth, int elevation) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDCTRL_filteradd);
 #ifdef SKIP_ASM
-extern int iSNDpatchkey_8CC8(int, int *) __asm__("iSNDpatchkey");
-extern void SNDPLATFORM_filteradd_8CC8(int, SNDFILTERDEF *) __asm__("SNDPLATFORM_filteradd");
-
 /**
  * Applies a setting to each voice of a sound through SNDPLATFORM_filteradd.
  *
@@ -4830,8 +4641,8 @@ int SNDCTRL_filteradd(int soundHandle, SNDFILTERDEF *filterDesc) {
     voice = SNDVOICEI_get(soundHandle);
     if (voice >= 0) {
         setVoice = -1;
-        while (iSNDpatchkey_8CC8(voice, &setVoice) != 0) {
-            SNDPLATFORM_filteradd_8CC8(setVoice, filterDesc);
+        while (iSNDpatchkey(voice, &setVoice) != 0) {
+            SNDPLATFORM_filteradd(setVoice, filterDesc);
         }
     }
     return voice;
@@ -4841,9 +4652,6 @@ int SNDCTRL_filteradd(int soundHandle, SNDFILTERDEF *filterDesc) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDCTRL_filterremove);
 #ifdef SKIP_ASM
-extern int iSNDpatchkey_8D30(int, int *) __asm__("iSNDpatchkey");
-extern void SNDPLATFORM_filterremove_8D30(int, int) __asm__("SNDPLATFORM_filterremove");
-
 /**
  * Applies a setting to each voice of a sound through SNDPLATFORM_filterremove.
  *
@@ -4858,8 +4666,8 @@ int SNDCTRL_filterremove(int soundHandle, int priority) {
     voice = SNDVOICEI_get(soundHandle);
     if (voice >= 0) {
         setVoice = -1;
-        while (iSNDpatchkey_8D30(voice, &setVoice) != 0) {
-            SNDPLATFORM_filterremove_8D30(setVoice, priority);
+        while (iSNDpatchkey(voice, &setVoice) != 0) {
+            SNDPLATFORM_filterremove(setVoice, priority);
         }
     }
     return voice;
@@ -4940,10 +4748,8 @@ struct sA120 {
 extern struct sA120 sndms;
 extern struct sA120Voice D_0050A820[];  /* sndms.f700 */
 extern SNDMIDISTATE sndms_8DE8 __asm__("sndms");
-extern int SNDseqstop_8DE8(int) __asm__("SNDseqstop");
 extern int f_85F0_8DE8(int, int) __asm__("SNDvol");
 
-int SNDI_midiupdatefade_impl(int) __asm__("SNDI_midiupdatefade");
 /**
  * Steps a sequence's volume fade and applies it to its playing notes.
  *
@@ -4957,7 +4763,7 @@ int SNDI_midiupdatefade_impl(int) __asm__("SNDI_midiupdatefade");
  * @param id  the sequence slot
  * @return 1 when the fade stopped the sequence, else 0
  */
-int SNDI_midiupdatefade_impl(int id) {
+int SNDI_midiupdatefade(int id) {
     SNDSEQINSTANCE *seqInst = &sndms_8DE8.ssi[id];
     SNDMIDIPARTIAL *voiceSlot;
     int i;
@@ -4974,7 +4780,7 @@ int SNDI_midiupdatefade_impl(int id) {
         }
     }
     if (seqInst->progvol < 0) {
-        SNDseqstop_8DE8(seqInst->seqhandle);
+        SNDseqstop(seqInst->seqhandle);
         return 1;
     }
     i = 23;
@@ -4995,7 +4801,6 @@ int SNDI_midiupdatefade_impl(int id) {
 INCLUDE_ASM("ealib/seg_2B4578", SNDI_midiseqover);
 #ifdef SKIP_ASM
 extern SNDMIDIPARTIAL D_0050A820_8EE8[] __asm__("D_0050A820");
-extern int SNDVOICEI_get_8EE8(int) __asm__("SNDVOICEI_get");
 
 /**
  * Tells whether all of a sequence's notes have finished.
@@ -5010,7 +4815,7 @@ int SNDI_midiseqover(int seqIndex) {
     int isOver = 1;
     for (i = 0; i < 0x18; i++) {
         if (D_0050A820_8EE8[i].seqindex == seqIndex && D_0050A820_8EE8[i].shandle >= 0
-            && SNDVOICEI_get_8EE8(D_0050A820_8EE8[i].shandle) >= 0) {
+            && SNDVOICEI_get(D_0050A820_8EE8[i].shandle) >= 0) {
             isOver = 0;
             break;
         }
@@ -5107,7 +4912,6 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDI_midiparsenoteoff);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 extern SNDMIDISTATE sndms_9140 __asm__("sndms");
-extern void SNDrelease_9140(int) __asm__("SNDrelease");
 
 /**
  * Plays a MIDI note-off: releases the matching note voice.
@@ -5129,7 +4933,7 @@ void SNDI_midiparsenoteoff(int ch, int midiChannel, int keyNum) {
     for (i = 0; i < 0x18; i++, voiceSlot++) {
         if (voiceSlot->seqindex == ch && voiceSlot->channel == midiChannel && voiceSlot->key == keyNum
             && voiceSlot->velocity >= 0) {
-            SNDrelease_9140(voiceSlot->shandle);
+            SNDrelease(voiceSlot->shandle);
             voiceSlot->velocity = -1;
             return;
         }
@@ -5167,7 +4971,7 @@ struct Bits_91E0 {
     unsigned int b : 7;
 };
 extern struct G_91E0 sndms_91E0 __asm__("sndms");
-extern void SNDvol(int, unsigned int);
+extern void SNDvol_view(int, unsigned int) __asm__("SNDvol");
 extern int SNDI_pantoazimuth_91E0(int v) __asm__("SNDI_pantoazimuth");
 
 /**
@@ -5211,7 +5015,7 @@ void SNDI_midiparsecontrol(int seqIndex, struct Bits_91E0 *bits, int x, int cmd)
         seqInst->p8 = readPos + 1;
         do {
             if (voiceSlot->ch == seqIndex && voiceSlot->x == x) {
-                SNDvol(voiceSlot->h, (unsigned int)(bits->b * seqInst->f16) >> 7);
+                SNDvol_view(voiceSlot->h, (unsigned int)(bits->b * seqInst->f16) >> 7);
             }
             i--;
             voiceSlot++;
@@ -5239,7 +5043,6 @@ void SNDI_midiparsecontrol(int seqIndex, struct Bits_91E0 *bits, int x, int cmd)
 INCLUDE_ASM("ealib/seg_2B4578", SNDI_midiparsepitchbend);
 #ifdef SKIP_ASM
 extern SNDMIDISTATE D_a120_93C8 __asm__("sndms");
-extern void fC6B8_93C8(int, int) __asm__("SNDpitchbend");
 
 /**
  * Handles a MIDI pitch bend for a sequence channel.
@@ -5262,7 +5065,7 @@ void SNDI_midiparsepitchbend(int seqIndex, SNDMIDICHAN *midiChan, int channel, i
     do {
         i -= 1;
         if (partial->seqindex == seqIndex && partial->channel == channel) {
-            fC6B8_93C8(partial->shandle, midiChan->bend);
+            SNDpitchbend(partial->shandle, midiChan->bend);
         }
         partial += 1;
     } while (i >= 0);
@@ -5273,12 +5076,8 @@ void SNDI_midiparsepitchbend(int seqIndex, SNDMIDICHAN *midiChan, int channel, i
 INCLUDE_ASM("ealib/seg_2B4578", SNDI_midiprocesstick);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int f8EE8_94B0(int) __asm__("SNDI_midiseqover");
-extern void f9920_94B0(int) __asm__("SNDseqstop");
 extern void f8F78_94B0(int, SNDMIDICHAN *, int, int) __asm__("SNDI_midiparsenoteon");
-extern void f9140_94B0(int, int, int) __asm__("SNDI_midiparsenoteoff");
 extern void f91E0_94B0(int, SNDMIDICHAN *, int, int) __asm__("SNDI_midiparsecontrol");
-extern void f93C8_94B0(int, SNDMIDICHAN *, int, int) __asm__("SNDI_midiparsepitchbend");
 extern SNDMIDISTATE sndms_94B0 __asm__("sndms");
 
 /**
@@ -5306,7 +5105,7 @@ void SNDI_midiprocesstick(int seqIndex) {
     dataByte = readPos[1];
     seqInst->psongpos = readPos - 1;
     if (hi == 0xF0 && dataByte == 47) {
-        if (f8EE8_94B0(seqIndex) != 0) f9920_94B0(seqInst->seqhandle);
+        if (SNDI_midiseqover(seqIndex) != 0) SNDseqstop(seqInst->seqhandle);
         return;
     }
     if (seqInst->nextevent != 0) return;
@@ -5323,21 +5122,21 @@ void SNDI_midiprocesstick(int seqIndex) {
             f8F78_94B0(seqIndex, midiChan, lo, dataByte);
             break;
         case 0x80:
-            f9140_94B0(seqIndex, lo, dataByte);
+            SNDI_midiparsenoteoff(seqIndex, lo, dataByte);
             break;
         case 176:
             f91E0_94B0(seqIndex, midiChan, lo, dataByte);
             break;
         case 0xE0:
-            f93C8_94B0(seqIndex, midiChan, lo, dataByte);
+            SNDI_midiparsepitchbend(seqIndex, midiChan, lo, dataByte);
             break;
         case 0xC0:
             midiChan->patch = dataByte;
             break;
         case 0xF0:
             if (dataByte == 47) {
-                if (f8EE8_94B0(seqIndex) != 0) {
-                    f9920_94B0(seqInst->seqhandle);
+                if (SNDI_midiseqover(seqIndex) != 0) {
+                    SNDseqstop(seqInst->seqhandle);
                 } else {
                     ev = 1;
                     seqInst->psongpos -= 3;
@@ -5356,8 +5155,6 @@ void SNDI_midiprocesstick(int seqIndex) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", SNDI_midiserver);
 #ifdef SKIP_ASM
-extern int SNDI_midiupdatefade_96B8(int) __asm__("SNDI_midiupdatefade");
-extern void SNDI_midiprocesstick_96B8(int) __asm__("SNDI_midiprocesstick");
 extern SNDMIDISTATE sndms_96B8 __asm__("sndms");
 
 /**
@@ -5375,13 +5172,13 @@ void SNDI_midiserver(void) {
     for (i = 0; i < 16; i++) {
         seqInst = &sndms_96B8.ssi[i];
         st = seqInst->status;
-        if (st == kSNDSEQ_Playing && (seqInst->fadepertick == 0 || SNDI_midiupdatefade_96B8(i) == 0)) {
+        if (st == kSNDSEQ_Playing && (seqInst->fadepertick == 0 || SNDI_midiupdatefade(i) == 0)) {
             tickCount = seqInst->servertick;
             lim = (unsigned int)(tickCount * seqInst->tempo) / 100u;
             seqInst->servertick = tickCount + 1;
             if (lim >= seqInst->miditick && seqInst->status == st) {
                 do {
-                    SNDI_midiprocesstick_96B8(i);
+                    SNDI_midiprocesstick(i);
                     seqInst->miditick++;
                 } while (lim >= seqInst->miditick && seqInst->status == kSNDSEQ_Playing);
             }
@@ -5396,9 +5193,6 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDmidiinit);
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 extern SNDMIDIPARTIAL D_0050A820_97D8[] __asm__("D_0050A820");
 extern SNDMIDISTATE sndms_97D8 __asm__("sndms");
-extern void SNDSYS_add100hzclient_97D8(void *) __asm__("SNDSYS_add100hzclient");
-extern void SNDI_midiserver_97D8(void) __asm__("SNDI_midiserver");
-extern int SNDmidirestore_97D8(void) __asm__("SNDmidirestore");
 /**
  * Starts the MIDI sequencer: clears all sequences and note voices and adds its 100 Hz client.
  *
@@ -5422,8 +5216,8 @@ int SNDmidiinit(void) {
         seqInst->seqhandle = -1;
         seqInst->status = 0;
     }
-    SNDSYS_add100hzclient_97D8(SNDI_midiserver_97D8);
-    sndgs.midirestore = (void (*)(void))SNDmidirestore_97D8;
+    SNDSYS_add100hzclient(SNDI_midiserver);
+    sndgs.midirestore = (void (*)(void))SNDmidirestore;
     SNDSYS_leavecritical();
     return 0;
 }
@@ -5433,8 +5227,6 @@ int SNDmidiinit(void) {
 INCLUDE_ASM("ealib/seg_2B4578", SNDmidirestore);
 #ifdef SKIP_ASM
 extern void SNDSYS_remove100hzclient_9880(void (*)(void)) __asm__("SNDSYS_remove100hzclient");
-extern void SNDI_midiserver_9880(void) __asm__("SNDI_midiserver");
-extern void SNDmidistopall_9880(void) __asm__("SNDmidistopall");
 
 /**
  * Shuts the MIDI sequencer down: stops all sequences and removes its 100 Hz client.
@@ -5445,8 +5237,8 @@ extern void SNDmidistopall_9880(void) __asm__("SNDmidistopall");
  */
 int SNDmidirestore(void) {
     SNDSYS_entercritical();
-    SNDmidistopall_9880();
-    SNDSYS_remove100hzclient_9880(SNDI_midiserver_9880);
+    SNDmidistopall();
+    SNDSYS_remove100hzclient_9880(SNDI_midiserver);
     sndgs.midirestore = 0;
     SNDSYS_leavecritical();
     return 0;
@@ -5456,9 +5248,6 @@ int SNDmidirestore(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDmidistopall);
 #ifdef SKIP_ASM
-extern void SNDSYS_entercritical();
-extern void SNDSYS_leavecritical();
-extern void SNDseqstop(int);
 extern SNDMIDISTATE sndms_A120_98C0 __asm__("sndms");
 
 /**
@@ -5483,9 +5272,7 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDseqstop);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 extern SNDMIDISTATE sndms_9920 __asm__("sndms");
-extern void SNDstop_9920(int) __asm__("SNDstop");
 
-int SNDseqstop_impl(int h) __asm__("SNDseqstop");
 /**
  * Stops a sequence and its notes.
  *
@@ -5495,7 +5282,7 @@ int SNDseqstop_impl(int h) __asm__("SNDseqstop");
  * @param seqHandle  the sequence handle
  * @return 0, -1 when not active, or -8 for an invalid handle
  */
-int SNDseqstop_impl(int seqHandle) {
+int SNDseqstop(int seqHandle) {
     int ch = SNDI_midigetseqindex(seqHandle);
     SNDSEQINSTANCE *seqInst;
     SNDMIDIPARTIAL *voiceSlot;
@@ -5507,7 +5294,7 @@ int SNDseqstop_impl(int seqHandle) {
         voiceSlot = sndms_9920.smp;
         for (i = 0; i < 24; i++, voiceSlot++) {
             if (voiceSlot->seqindex == ch) {
-                if (voiceSlot->shandle >= 0) SNDstop_9920(voiceSlot->shandle);
+                if (voiceSlot->shandle >= 0) SNDstop(voiceSlot->shandle);
                 voiceSlot->channel = -1;
                 voiceSlot->key = 0;
                 voiceSlot->velocity = 0;
@@ -5595,7 +5382,6 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDMIDI_pitchmult);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 extern SNDMIDISTATE sndms_9B68 __asm__("sndms");
-extern int SNDpitchmult_9B68(int, int) __asm__("SNDpitchmult");
 
 /**
  * Sets a playing sequence's pitch multiplier.
@@ -5621,7 +5407,7 @@ int SNDMIDI_pitchmult(int seqHandle, int pitchMult) {
         seqInst->pitchmult = pitchMult;
         voiceSlot = sndms_9B68.smp;
         for (i = 23; i >= 0; i--, voiceSlot++) {
-            if (voiceSlot->seqindex == ch && voiceSlot->shandle >= 0) SNDpitchmult_9B68(voiceSlot->shandle, pitchMult);
+            if (voiceSlot->seqindex == ch && voiceSlot->shandle >= 0) SNDpitchmult(voiceSlot->shandle, pitchMult);
         }
     }
     result = 0;
@@ -5637,7 +5423,6 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDMIDI_azimuth);
 extern SNDMIDISTATE sndms_9C20 __asm__("sndms");
 extern void SND3dpos_9C20(int, unsigned short, int) __asm__("SND3dpos");
 
-int SNDMIDI_azimuth(int h, int v) __asm__("SNDMIDI_azimuth");
 
 /**
  * Sets a playing sequence's base azimuth.
@@ -5679,7 +5464,6 @@ out:
 INCLUDE_ASM("ealib/seg_2B4578", SNDseqpause);
 #ifdef SKIP_ASM
 extern signed char SNDseqstatus();
-extern void SNDstop_9D00(int) __asm__("SNDstop");
 extern SNDMIDISTATE sndms_9D00 __asm__("sndms");
 
 /**
@@ -5710,7 +5494,7 @@ int SNDseqpause(int seqHandle) {
         do {
             i--;
             if (voiceSlot->seqindex == seqIndex) {
-                if (voiceSlot->shandle >= 0) SNDstop_9D00(voiceSlot->shandle);
+                if (voiceSlot->shandle >= 0) SNDstop(voiceSlot->shandle);
             }
             voiceSlot++;
         } while (i >= 0);
@@ -5724,8 +5508,6 @@ int SNDseqpause(int seqHandle) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDseqresume);
 #ifdef SKIP_ASM
-extern void SNDSYS_entercritical();
-extern void SNDSYS_leavecritical();
 extern int SNDI_midigetseqindex(int);
 extern int SNDseqstatus_9DC8(int) __asm__("SNDseqstatus");
 extern SNDMIDISTATE sndms_9DC8 __asm__("sndms");
@@ -5764,7 +5546,6 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDseqvol);
 #ifdef SKIP_ASM
 extern SNDMIDISTATE sndms_9E48 __asm__("sndms");
 extern int SNDI_midigetseqindex_9E48(int seqHandle) __asm__("SNDI_midigetseqindex");
-extern void SNDvol(int, unsigned int);
 
 /**
  * Sets a playing sequence's volume immediately, cancelling its fade.
@@ -5798,7 +5579,7 @@ int SNDseqvol(int seqHandle, int vol) {
                     if (voiceSlot->seqindex == idx) {
                         int voiceHandle = voiceSlot->shandle;
                         if (voiceHandle >= 0) {
-                            SNDvol(voiceHandle, (unsigned int)(seqInst->smc[voiceSlot->channel].vol * vol) >> 7);
+                            SNDvol_view(voiceHandle, (unsigned int)(seqInst->smc[voiceSlot->channel].vol * vol) >> 7);
                         }
                     }
                     i -= 1;
@@ -5880,7 +5661,6 @@ signed char SNDseqstatus(int seqHandle) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDplaysetdef);
 #ifdef SKIP_ASM
-
 /**
  * Fills play options with their defaults.
  *
@@ -5912,8 +5692,6 @@ int SNDplaysetdef(struct SNDPLAYOPTS *playOpts) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDVOICEI_isreserved);
 #ifdef SKIP_ASM
-extern short sndvoicereserved[];
-
 /**
  * Tells whether a channel is already in the allocator's pick list.
  *
@@ -5942,10 +5720,7 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDVOICEI_alloc);
 /* sndgs: the sound driver's state block (layout worked out from every use in this unit; field names are
    their offsets). Some fields are also reached through their own splat symbols (declared below), which the
    functions that address them directly must keep using. */
-extern short sndvoicereserved_A0B0[] __asm__("sndvoicereserved");
 extern int SNDVOICEI_alloc_lasthandle;
-extern int f_A078_A0B0(int, int) __asm__("SNDVOICEI_isreserved");
-extern void f_89E0_A0B0(int) __asm__("SNDstop");
 
 /**
  * Allocates channels for a sound, stealing lower-priority ones when needed, and makes its handle.
@@ -5974,7 +5749,7 @@ short SNDVOICEI_alloc(int n, int tag, unsigned int *out, int lo, int hi) {
     struct CHANPUB *channel;
 
     for (i = 0; i < n; i++) {
-        sndvoicereserved_A0B0[i] = -1;
+        sndvoicereserved[i] = -1;
     }
     SNDVOICEI_alloc_lasthandle += 0x100;
     if (SNDVOICEI_alloc_lasthandle < 0) {
@@ -5985,13 +5760,13 @@ short SNDVOICEI_alloc(int n, int tag, unsigned int *out, int lo, int hi) {
         key = 0xFFFFFFFF;
         for (k = lo; k < hi; k++) {
             channel = &sndgs.chan[k];
-            if (channel->status == 0 && f_A078_A0B0(k, sel) == 0 && channel->timestamp < key) {
+            if (channel->status == 0 && SNDVOICEI_isreserved(k, sel) == 0 && channel->timestamp < key) {
                 key = channel->timestamp;
                 best = k;
             }
         }
         if (best >= 0) {
-            sndvoicereserved_A0B0[sel] = best;
+            sndvoicereserved[sel] = best;
             sel++;
         }
     }
@@ -6001,7 +5776,7 @@ short SNDVOICEI_alloc(int n, int tag, unsigned int *out, int lo, int hi) {
         if (sndgs.sso.set.stealequalpriorityvoices == 0) lim = tag - 1;
         key = 0xFFFFFFFF;
         for (k = lo; k < hi; k++) {
-            if (f_A078_A0B0(k, sel) == 0) {
+            if (SNDVOICEI_isreserved(k, sel) == 0) {
                 channel = &sndgs.chan[k];
                 if (channel->priority < 101) {
                     if (channel->priority < lim) {
@@ -6016,7 +5791,7 @@ short SNDVOICEI_alloc(int n, int tag, unsigned int *out, int lo, int hi) {
             }
         }
         if (best >= 0) {
-            sndvoicereserved_A0B0[sel] = best;
+            sndvoicereserved[sel] = best;
             sel++;
             if (sel >= n) break;
         }
@@ -6026,37 +5801,37 @@ short SNDVOICEI_alloc(int n, int tag, unsigned int *out, int lo, int hi) {
         do {
             sorted = 1;
             for (i = 0; i < sel - 1; i++) {
-                short earlierChan = sndvoicereserved_A0B0[i];
-                if (sndvoicereserved_A0B0[i + 1] < earlierChan) {
-                    sndvoicereserved_A0B0[i] = sndvoicereserved_A0B0[i + 1];
+                short earlierChan = sndvoicereserved[i];
+                if (sndvoicereserved[i + 1] < earlierChan) {
+                    sndvoicereserved[i] = sndvoicereserved[i + 1];
                     sorted = 0;
-                    sndvoicereserved_A0B0[i + 1] = earlierChan;
+                    sndvoicereserved[i + 1] = earlierChan;
                 }
             }
         } while (!sorted);
-        *out = SNDVOICEI_alloc_lasthandle | sndvoicereserved_A0B0[0];
-        result = sndvoicereserved_A0B0[0];
+        *out = SNDVOICEI_alloc_lasthandle | sndvoicereserved[0];
+        result = sndvoicereserved[0];
         for (i = 0; i < sel; i++) {
             int w;
-            channel = &sndgs.chan[sndvoicereserved_A0B0[i]];
+            channel = &sndgs.chan[sndvoicereserved[i]];
             w = channel->handle;
             if (channel->status != 0) {
                 if (w < 0) {
                     w = sndgs.chan[channel->masterchan].handle;
                 }
-                f_89E0_A0B0(w);
+                SNDstop(w);
             }
             channel->status = 1;
             channel->timestamp = sndgs.audiotick;
             channel->priority = tag;
         }
-        sndgs.chan[sndvoicereserved_A0B0[0]].handle = *out;
-        sndgs.chan[sndvoicereserved_A0B0[0]].voices[0] = sndvoicereserved_A0B0[0];
-        sndgs.chan[sndvoicereserved_A0B0[0]].masterchan = -1;
+        sndgs.chan[sndvoicereserved[0]].handle = *out;
+        sndgs.chan[sndvoicereserved[0]].voices[0] = sndvoicereserved[0];
+        sndgs.chan[sndvoicereserved[0]].masterchan = -1;
         for (i = 1; i < sel; i++) {
-            sndgs.chan[sndvoicereserved_A0B0[0]].voices[i] = sndvoicereserved_A0B0[i];
-            sndgs.chan[sndvoicereserved_A0B0[i]].handle = -1;
-            sndgs.chan[sndvoicereserved_A0B0[i]].masterchan = sndvoicereserved_A0B0[0];
+            sndgs.chan[sndvoicereserved[0]].voices[i] = sndvoicereserved[i];
+            sndgs.chan[sndvoicereserved[i]].handle = -1;
+            sndgs.chan[sndvoicereserved[i]].masterchan = sndvoicereserved[0];
         }
     }
     return result;
@@ -6130,7 +5905,6 @@ void SNDVOICEI_free(int i, unsigned char iopCpuVoices) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDVOICEI_get);
 #ifdef SKIP_ASM
-int SNDVOICEI_get_A6E8(int arg0) __asm__("SNDVOICEI_get");
 /**
  * Resolves a sound handle to its channel.
  *
@@ -6139,7 +5913,7 @@ int SNDVOICEI_get_A6E8(int arg0) __asm__("SNDVOICEI_get");
  * @param soundHandle  the sound handle
  * @return the channel index, or -8
  */
-int SNDVOICEI_get_A6E8(int soundHandle) {
+int SNDVOICEI_get(int soundHandle) {
     int chanIndex;
     CHANPUB *channel;
     SNDGLOBALSTATE *sndState;
@@ -6231,8 +6005,6 @@ void func_003BA7B0(int chanIndex) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", iSNDdetunetolinear);
 #ifdef SKIP_ASM
-extern unsigned char sndcents_A888[] __asm__("sndcents");
-
 /**
  * Converts a detune in cents to a 4.12 pitch multiplier.
  *
@@ -6256,9 +6028,9 @@ int iSNDdetunetolinear(int x) {
     if (tableIndex <= -0x100)
         tableIndex = -0xFF;
     if (tableIndex < 0)
-        scale = (scale * (sndcents_A888[tableIndex + 0x100] + 0x100)) >> 9;
+        scale = (scale * (sndcents[tableIndex + 0x100] + 0x100)) >> 9;
     else
-        scale = (scale * (sndcents_A888[tableIndex] + 0x100)) >> 8;
+        scale = (scale * (sndcents[tableIndex] + 0x100)) >> 8;
     return scale;
 }
 #endif
@@ -6271,7 +6043,6 @@ INCLUDE_ASM("ealib/seg_2B4578", iSNDcalcpitch);
 /* sndgs: the sound driver's state block (layout worked out from every use in this unit; field names are
    their offsets). Some fields are also reached through their own splat symbols (declared below), which the
    functions that address them directly must keep using. */
-extern short f_A888_A938(int) __asm__("iSNDdetunetolinear");
 
 /**
  * Recomputes a channel's pitch from detune, bend, pitch LFO and pitch multiplier.
@@ -6294,7 +6065,7 @@ void iSNDcalcpitch(int idx) {
         if (pchan->ppitchlfo != 0) {
             detune += ((pchan->ppitchlfo[pchan->curpitchlfoentry] - 0x40) * pchan->pitchlfodepth) >> 6;
         }
-        pchan->detunepitch = f_A888_A938(detune);
+        pchan->detunepitch = iSNDdetunetolinear(detune);
     }
     pitch = pchan->detunepitch;
     pchan->finalpitch = (pitch * pchan->progpitch) >> 12;
@@ -6338,9 +6109,7 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDI_parsetimbre);
 /* SNDI_parsetimbre (EA snd library, stpparse.c): PATS tag stream into stc/pstc (0x00-0x2A) and stp/pstp (0x80-0xAD) */
 extern char snddefaultenvelope_AAC0[] __asm__("D_0044C580");
 extern void memset_AAC0(void *, int, int) __asm__("memset");
-extern int SNDI_gettag_AAC0(SNDTAGINFO *psti) __asm__("SNDI_gettag");
 
-int SNDI_parsetimbre_AAC0(void **pptp, SNDIPATCHHEADER *pph) __asm__("SNDI_parsetimbre");
 /**
  * Parses one timbre of a tagged patch into a patch header.
  *
@@ -6356,7 +6125,7 @@ int SNDI_parsetimbre_AAC0(void **pptp, SNDIPATCHHEADER *pph) __asm__("SNDI_parse
  * @param pph  receives the patch header
  * @return 1 when another timbre follows, else 0
  */
-int SNDI_parsetimbre_AAC0(void **pptp, SNDIPATCHHEADER *pph) {
+int SNDI_parsetimbre(void **pptp, SNDIPATCHHEADER *pph) {
     int stc[43];
     void *pstc[43];
     int stp[46];
@@ -6436,7 +6205,7 @@ int SNDI_parsetimbre_AAC0(void **pptp, SNDIPATCHHEADER *pph) {
     stp[0x20] = 5;
     stp[0xC] = 8;
     moretags = 0;
-    while (SNDI_gettag_AAC0(&sti)) {
+    while (SNDI_gettag(&sti)) {
         if (sti.tagtype < 43) {
             stc[sti.tagtype] = sti.tagval;
             pstc[sti.tagtype] = sti.tagptr;
@@ -6544,7 +6313,6 @@ int SNDI_parsetimbre_AAC0(void **pptp, SNDIPATCHHEADER *pph) {
 INCLUDE_ASM("ealib/seg_2B4578", SNDBANKI_findfreekey);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-extern unsigned char freekey_B0C8 __asm__("freekey");
 
 /**
  * Returns a new patch key that no busy channel uses.
@@ -6556,28 +6324,19 @@ extern unsigned char freekey_B0C8 __asm__("freekey");
 unsigned char SNDBANKI_findfreekey(void) {
     int i;
 again:
-    freekey_B0C8++;
-    if (freekey_B0C8 == 0) freekey_B0C8++;
+    freekey++;
+    if (freekey == 0) freekey++;
     for (i = 0; i < sndgs.voicestotal; i++) {
-        if (sndgs.chan[i].status && sndgs.chan[i].patchkey == freekey_B0C8) goto again;
+        if (sndgs.chan[i].status && sndgs.chan[i].patchkey == freekey) goto again;
     }
-    return freekey_B0C8;
+    return freekey;
 }
 #endif
 
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDBANKI_playtimbre);
 #ifdef SKIP_ASM
-extern int f6158_B140(int *, struct SNDIPATCHHEADER *) __asm__("SNDI_validrendermode");
-extern void f0C18_B140(int, int *, int *) __asm__("SNDPLATFORM_getvoicerange");
-extern int fA0B0_B140(int, int, int *, int, int) __asm__("SNDVOICEI_alloc");
-extern int f72A0_B140(int) __asm__("randrange");
 extern int fC570_B140(int) __asm__("SNDI_pantoazimuth");
-extern unsigned int fC5C8_B140(void) __asm__("iSNDrandom");
-extern void fA938_B140(int) __asm__("iSNDcalcpitch");
-extern void fA740_B140(int, int) __asm__("SNDI_updateFxSend");
-extern void fA7B0_B140(int) __asm__("func_003BA7B0");
-extern int f3EE0_B140(struct SNDIPATCHHEADER *, int, int, int, int, int, int) __asm__("SNDPLATFORM_playtimbre");
 extern void fA550_B140(int) __asm__("SNDVOICEI_free");
 
 // Locals and statement order from On Tour's PSP debug build (SNDBANKI_playtimbre, stagpat.c).
@@ -6627,19 +6386,19 @@ int SNDBANKI_playtimbre(int bhandle, int patnum, void *psampledata, struct SNDPL
     fxlevel0 = pspo->fxlevel0;
     rendermodeindex = 0;
     while (!done) {
-        rendermode = f6158_B140(&rendermodeindex, pph);
+        rendermode = SNDI_validrendermode(&rendermodeindex, pph);
         if (!rendermode) {
             break;
         }
-        f0C18_B140(rendermode, &minvoicerange, &maxvoicerange);
-        voice = fA0B0_B140(pph->numchan, pph->priority, &handle, minvoicerange, maxvoicerange);
+        SNDPLATFORM_getvoicerange(rendermode, &minvoicerange, &maxvoicerange);
+        voice = SNDVOICEI_alloc(pph->numchan, pph->priority, &handle, minvoicerange, maxvoicerange);
         if (voice < 0) {
             continue;
         }
         pv = &sndgs.chan[voice];
         pan = pph->pan;
         if (pph->randpan) {
-            pan += f72A0_B140(pph->randpan);
+            pan += randrange(pph->randpan);
             if (pan < 0) {
                 pan = 0;
             } else if (pan > 127) {
@@ -6653,7 +6412,7 @@ int SNDBANKI_playtimbre(int bhandle, int patnum, void *psampledata, struct SNDPL
             pv->initialdetune = pv->initialdetune + masterranddetune;
         }
         if (pph->randdetune) {
-            pv->initialdetune = pv->initialdetune + f72A0_B140(pph->randdetune);
+            pv->initialdetune = pv->initialdetune + randrange(pph->randdetune);
         }
         pv->pvoltable = pph->pvoltable;
         pv->pbendtable = pph->pbendtable;
@@ -6661,7 +6420,7 @@ int SNDBANKI_playtimbre(int bhandle, int patnum, void *psampledata, struct SNDPL
         pv->fadePer100Hz = 0;
         builtinvol = pph->vol;
         if (pph->randvol) {
-            builtinvol += f72A0_B140(pph->randvol);
+            builtinvol += randrange(pph->randvol);
         }
         if (builtinvol > 127) {
             builtinvol = 127;
@@ -6689,19 +6448,19 @@ int SNDBANKI_playtimbre(int bhandle, int patnum, void *psampledata, struct SNDPL
         pv->pitchlfolength = pph->lfopitchlength;
         pv->pitchlfodepth = ((unsigned short)pph->lfopitchdepth);
         if (pph->lfovolrand) {
-            pv->curvollfoentry = fC5C8_B140() % pph->lfovolrand;
+            pv->curvollfoentry = iSNDrandom() % pph->lfovolrand;
         } else {
             pv->curvollfoentry = 0;
         }
         if (pph->lfopitchrand) {
-            pv->curpitchlfoentry = fC5C8_B140() % pph->lfopitchlength;
+            pv->curpitchlfoentry = iSNDrandom() % pph->lfopitchlength;
         } else {
             pv->curpitchlfoentry = 0;
         }
         pv->timemult = pspo->timemult;
         pv->progpitch = pspo->pitchmult;
         pv->detunepitch = 0;
-        fA938_B140(voice);
+        iSNDcalcpitch(voice);
         pv->bhandle = bhandle;
         pv->patnum = patnum;
         pv->azimuth = pv->builtinazimuth + pspo->azimuth;
@@ -6718,9 +6477,10 @@ int SNDBANKI_playtimbre(int bhandle, int patnum, void *psampledata, struct SNDPL
         pv->drylevel = ((unsigned char)pspo->drylevel);
         pv->progfxlevel[0] = ((unsigned char)pph->fxlevel0);
         pv->fxsendlevel[0] = fxlevel0;
-        fA740_B140(0, voice);
-        fA7B0_B140(voice);
-        if (f3EE0_B140(pph, (int)psampledata, voice, pspo->timemult, pspo->filteramount, pspo->lowpasscutoff,
+        SNDI_updateFxSend(0, voice);
+        func_003BA7B0(voice);
+        if (SNDPLATFORM_playtimbre(pph, (int)psampledata, voice, pspo->timemult, pspo->filteramount,
+                                   pspo->lowpasscutoff,
                        pspo->highpasscutoff) >= 0) {
             return handle;
         }
@@ -6736,16 +6496,8 @@ int SNDBANKI_playtimbre(int bhandle, int patnum, void *psampledata, struct SNDPL
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", SNDBANKI_playpatch);
 #ifdef SKIP_ASM
-extern int f_B0C8_B588(void) __asm__("SNDBANKI_findfreekey");
-extern int f_AAC0_B588(int **, struct SNDIPATCHHEADER *) __asm__("SNDI_parsetimbre");
-extern int f_72A0_B588(int) __asm__("randrange");
-extern int f_B140_B588(int, int, int *, signed char *, struct SNDIPATCHHEADER *, int, int, int) __asm__("SNDBANKI_playtimbre");
-extern void f_5F98_B588(struct SNDIPATCHHEADER *, int) __asm__("SNDBANKI_userdatacallback");
 extern int f_8AB8_B588(int) __asm__("SNDover");
-extern int f_A6E8_B588(int) __asm__("SNDVOICEI_get");
-extern void f_89E0_B588(int) __asm__("SNDstop");
 
-int SNDBANKI_playpatch_impl(int *self, int *cur, int a2, int a3, signed char *pos) __asm__("SNDBANKI_playpatch");
 /**
  * Plays a patch: starts every timbre that matches the note's key and velocity.
  *
@@ -6762,7 +6514,7 @@ int SNDBANKI_playpatch_impl(int *self, int *cur, int a2, int a3, signed char *po
  * @param pos  the play options
  * @return the last sound handle, -9 when nothing played, or -8
  */
-int SNDBANKI_playpatch_impl(int *self, int *cur, int bankHandle, int patchNum, signed char *pos) {
+int SNDBANKI_playpatch(int *self, int *cur, int bankHandle, int patchNum, signed char *pos) {
     struct SNDIPATCHHEADER rec;
     int ids[12];
     int n;
@@ -6792,22 +6544,22 @@ int SNDBANKI_playpatch_impl(int *self, int *cur, int bankHandle, int patchNum, s
     cur++;
     y = pos[2];
     x = pos[3];
-    tag = f_B0C8_B588();
+    tag = SNDBANKI_findfreekey();
     do {
-        more = f_AAC0_B588(&cur, &rec);
+        more = SNDI_parsetimbre(&cur, &rec);
         if (!first) {
             if (rec.masterranddetune) {
-                masterDetune = f_72A0_B588(rec.masterranddetune);
+                masterDetune = randrange(rec.masterranddetune);
             }
             first = 1;
         }
         if (x >= rec.velmin && x <= rec.velmax && y >= rec.keymin && y <= rec.keymax) {
-            ret = f_B140_B588(bankHandle, patchNum, self, pos, &rec, y, x, masterDetune);
+            ret = SNDBANKI_playtimbre(bankHandle, patchNum, self, pos, &rec, y, x, masterDetune);
             if (ret < 0) {
                 goto fail;
             }
             ids[n++] = ret;
-            f_5F98_B588(&rec, 1);
+            SNDBANKI_userdatacallback(&rec, 1);
         }
     } while (more);
 
@@ -6822,7 +6574,7 @@ int SNDBANKI_playpatch_impl(int *self, int *cur, int bankHandle, int patchNum, s
         goto fail;
     }
     if (n == 1) {
-        k = f_A6E8_B588(ids[0]);
+        k = SNDVOICEI_get(ids[0]);
         if (k >= 0) {
             chanEntry = (char*)&sndgs.chan[k];
             chanEntry[0x26] = 0;
@@ -6830,7 +6582,7 @@ int SNDBANKI_playpatch_impl(int *self, int *cur, int bankHandle, int patchNum, s
         }
     } else {
         for (i = 0; i < n; i++) {
-            k = f_A6E8_B588(ids[i]);
+            k = SNDVOICEI_get(ids[i]);
             if (k >= 0) {
                 chanEntry = (char*)&sndgs.chan[k];
                 chanEntry[0x26] = tag;
@@ -6842,7 +6594,7 @@ int SNDBANKI_playpatch_impl(int *self, int *cur, int bankHandle, int patchNum, s
     return ret;
 fail:
     for (i = 0; i < n; i++) {
-        f_89E0_B588(ids[i]);
+        SNDstop(ids[i]);
     }
     return ret;
 }
@@ -6853,10 +6605,7 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDI_patchtohdr);
 #ifdef SKIP_ASM
 /* PT / GSTR sound header parser */
 extern void f_6210_B820(void *, int, int) __asm__("memset");
-extern int f_7218_B820(struct SNDSAMPLEATTR *) __asm__("SND_attrsetdef");
-extern int f_7388_B820(struct SNDTAGINFO *) __asm__("SNDI_gettag");
 extern void *f_5C60_B820(int) __asm__("SNDMEMI_alloc");
-extern void f_51E8_B820(void *, void *, int) __asm__("Util_MemCpy");
 extern void f_BDA0_B820(int, unsigned char *, struct SNDSAMPLEFORMAT *, struct SNDSAMPLEATTR *, struct SNDSAMPLEDESC *)
     __asm__("SNDI_patchtohdrgen");
 
@@ -6906,13 +6655,13 @@ void SNDI_patchtohdr(char *bank, unsigned char *src, struct SNDSAMPLEFORMAT *hdr
     if (isGstr) {
         *isGstr = 0;
     }
-    f_7218_B820(out);
+    SND_attrsetdef(out);
     rec.ptag = src + 4;
     hdr->samplerate = 22050;
     hdr->channels = 1;
     hdr->samplerep = 5;
     extra->totalframes = 0;
-    while (f_7388_B820(&rec)) {
+    while (SNDI_gettag(&rec)) {
         if (rec.tagtype == 160) {
             hdr->samplerep = rec.tagval;
         } else if (rec.tagtype == 156) {
@@ -6929,27 +6678,27 @@ void SNDI_patchtohdr(char *bank, unsigned char *src, struct SNDSAMPLEFORMAT *hdr
             vals[5] = rec.tagval;
         } else if (rec.tagtype == 152) {
             out->ptsdata[0] = f_5C60_B820(rec.tagsize);
-            f_51E8_B820(out->ptsdata[0], rec.tagptr, rec.tagsize);
+            Util_MemCpy(out->ptsdata[0], rec.tagptr, rec.tagsize);
             out->tsdatasize[0] = rec.tagsize;
         } else if (rec.tagtype == 153) {
             out->ptsdata[1] = f_5C60_B820(rec.tagsize);
-            f_51E8_B820(out->ptsdata[1], rec.tagptr, rec.tagsize);
+            Util_MemCpy(out->ptsdata[1], rec.tagptr, rec.tagsize);
             out->tsdatasize[1] = rec.tagsize;
         } else if (rec.tagtype == 154) {
             out->ptsdata[2] = f_5C60_B820(rec.tagsize);
-            f_51E8_B820(out->ptsdata[2], rec.tagptr, rec.tagsize);
+            Util_MemCpy(out->ptsdata[2], rec.tagptr, rec.tagsize);
             out->tsdatasize[2] = rec.tagsize;
         } else if (rec.tagtype == 155) {
             out->ptsdata[3] = f_5C60_B820(rec.tagsize);
-            f_51E8_B820(out->ptsdata[3], rec.tagptr, rec.tagsize);
+            Util_MemCpy(out->ptsdata[3], rec.tagptr, rec.tagsize);
             out->tsdatasize[3] = rec.tagsize;
         } else if (rec.tagtype == 164) {
             out->ptsdata[4] = f_5C60_B820(rec.tagsize);
-            f_51E8_B820(out->ptsdata[4], rec.tagptr, rec.tagsize);
+            Util_MemCpy(out->ptsdata[4], rec.tagptr, rec.tagsize);
             out->tsdatasize[4] = rec.tagsize;
         } else if (rec.tagtype == 165) {
             out->ptsdata[5] = f_5C60_B820(rec.tagsize);
-            f_51E8_B820(out->ptsdata[5], rec.tagptr, rec.tagsize);
+            Util_MemCpy(out->ptsdata[5], rec.tagptr, rec.tagsize);
             out->tsdatasize[5] = rec.tagsize;
         } else if (rec.tagtype == 0x80) {
             out->platformver = rec.tagval;
@@ -7012,8 +6761,6 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDI_patchtohdrgen);
 #ifdef SKIP_ASM
 struct O_BDA0 { char pad[0x48]; int a[4]; int b[4]; };
 extern void f_6210_BDA0(void *, int, int) __asm__("memset");
-extern void f_7218_BDA0(char *) __asm__("SND_attrsetdef");
-extern int f_7388_BDA0(struct SNDTAGINFO *) __asm__("SNDI_gettag");
 extern unsigned short D_0050ABC8_BDA0[][6] __asm__("D_0050ABC8");
 
 /**
@@ -7043,7 +6790,7 @@ void SNDI_patchtohdrgen(int unused, int src, unsigned char *hdr, char *out, int 
     f_6210_BDA0(hdr, 0, 4);
     f_6210_BDA0(out, 0, 104);
     f_6210_BDA0(extra, 0, 0x1C);
-    f_7218_BDA0(out);
+    SND_attrsetdef(out);
     (*(int*)&rec.ptag) = src + 8;
     for (i = 42; i >= 0; i--) {
         commonPtrs[i] = 0;
@@ -7055,7 +6802,7 @@ void SNDI_patchtohdrgen(int unused, int src, unsigned char *hdr, char *out, int 
     platformVals[4] = 48000;
     platformVals[0x20] = 10;
     platformVals[5] = 0;
-    while (f_7388_BDA0(&rec) != 0) {
+    while (SNDI_gettag(&rec) != 0) {
         if (rec.tagtype < 43) {
             commonVals[rec.tagtype] = rec.tagval;
             commonPtrs[rec.tagtype] = ((int)rec.tagptr);
@@ -7090,8 +6837,6 @@ void SNDI_patchtohdrgen(int unused, int src, unsigned char *hdr, char *out, int 
 INCLUDE_ASM("ealib/seg_2B4578", SNDI_equalpower);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-extern float SNDI_sin_C000(float) __asm__("SNDI_sin");
-extern float SNDI_cos_C000(float) __asm__("SNDI_cos");
 
 /**
  * Computes an equal-power gain pair for an angle between two speaker angles.
@@ -7109,8 +6854,8 @@ void SNDI_equalpower(float *out, int toAngle, int fromAngle, int angle) {
     float fb = (float)fromAngle / 65535.0f * 2.0f * 3.1415927f;
     float fc = (float)angle / 65535.0f * 2.0f * 3.1415927f;
     float blendAngle = (fc - fb) / (fa - fb) * 1.5707964f;
-    out[0] = SNDI_sin_C000(blendAngle);
-    out[1] = SNDI_cos_C000(blendAngle);
+    out[0] = SNDI_sin(blendAngle);
+    out[1] = SNDI_cos(blendAngle);
 }
 #endif
 
@@ -7140,7 +6885,6 @@ static __inline__ int SNDI_ftoiround(float x) {
 /* the speaker angles per output count, 6 per row (16 bits a turn); sndgs + 0x6C, addressed as its own symbol */
 struct SPKRANGLES_C0B0 { unsigned short angle[6]; };
 extern struct SPKRANGLES_C0B0 D_0050A954[];
-extern char *sndaztospkr_buf_C0B0 __asm__("sndaztospkr_buf");
 extern char *sndaztospkr_C0B0[] __asm__("sndaztospkr");
 extern unsigned char sndgs_C0B0[] __asm__("sndgs");
 #define SPEAKERS_C0B0 sndgs_C0B0[0x47]
@@ -7163,10 +6907,10 @@ void func_003BC0B0(void) {
     int turn = 0xFFFF;
 
     SNDSYS_entercritical();
-    sndaztospkr_buf_C0B0 = SNDMEMI_alloc_C0B0(SPEAKERS_C0B0 << 8);
+    sndaztospkr_buf = SNDMEMI_alloc_C0B0(SPEAKERS_C0B0 << 8);
     SNDSYS_leavecritical();
     for (k = 0; k < SPEAKERS_C0B0; k++) {
-        sndaztospkr_C0B0[k] = sndaztospkr_buf_C0B0 + k * 0x100;
+        sndaztospkr_C0B0[k] = sndaztospkr_buf + k * 0x100;
     }
     for (i = 0; i < 0x100; i++) {
         azimuth = i << 8;
@@ -7260,8 +7004,6 @@ void SNDI_freespkrtable(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDI_pantoazimuth);
 #ifdef SKIP_ASM
-extern unsigned short sndpantoazimuthtab_C570[128] __asm__("sndpantoazimuthtab");
-
 /**
  * Converts a MIDI pan (0..127) to an azimuth through the table sndpantoazimuthtab.
  *
@@ -7269,16 +7011,13 @@ extern unsigned short sndpantoazimuthtab_C570[128] __asm__("sndpantoazimuthtab")
  * @return the azimuth
  */
 unsigned short SNDI_pantoazimuth(int pan) {
-    return sndpantoazimuthtab_C570[pan];
+    return sndpantoazimuthtab[pan];
 }
 #endif
 
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDI_randomseed);
 #ifdef SKIP_ASM
-extern int SNDIrandseedorig[];
-extern int SNDIrandseed[];
-
 /**
  * Seeds the sound system's random generator.
  *
@@ -7348,11 +7087,6 @@ unsigned int iSNDrandom(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDpitchbend);
 #ifdef SKIP_ASM
-extern int f_A6E8_C6B8(int soundHandle) __asm__("SNDVOICEI_get");
-extern void f_A938_C6B8(int) __asm__("iSNDcalcpitch");
-extern int f_AA00_C6B8(int, int *) __asm__("iSNDpatchkey");
-extern void f_25E0_C6B8(int) __asm__("SNDPLATFORM_setpitch");
-
 /**
  * Sets a sound's pitch bend and recomputes its pitch.
  *
@@ -7367,19 +7101,19 @@ extern void f_25E0_C6B8(int) __asm__("SNDPLATFORM_setpitch");
  */
 int SNDpitchbend(int soundHandle, int bend) {
     int setChan;
-    int chanIndex = f_A6E8_C6B8(soundHandle);
+    int chanIndex = SNDVOICEI_get(soundHandle);
     CHANPUB *channel;
     if (chanIndex >= 0) {
         setChan = -1;
-        while (f_AA00_C6B8(chanIndex, &setChan) != 0) {
+        while (iSNDpatchkey(chanIndex, &setChan) != 0) {
             channel = &sndgs.chan[setChan];
             if (channel->pitchbend == bend)
                 return 0;
             if (channel->bendrange != 0) {
                 channel->detunepitch = 0;
                 channel->pitchbend = bend;
-                f_A938_C6B8(setChan);
-                f_25E0_C6B8(setChan);
+                iSNDcalcpitch(setChan);
+                SNDPLATFORM_setpitch(setChan);
             } else
                 return 0;
         }
@@ -7450,8 +7184,6 @@ float SNDI_cos(float x) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDREAL_exithandler);
 #ifdef SKIP_ASM
-extern void System_Restore();
-
 /**
  * Shuts the sound system down at program exit (calls System_Restore).
  *
@@ -7466,9 +7198,6 @@ void SNDREAL_exithandler(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", DTSENC_install);
 #ifdef SKIP_ASM
-extern void DTSENC_getBufferSizes_C930(void) __asm__("DTSENC_getBufferSizes");
-extern void DTSENC_init_C930(void) __asm__("DTSENC_init");
-extern void DTSENC_encodeFrame_C930(void) __asm__("DTSENC_encodeFrame");
 extern void *D_0050C840[];
 extern void *D_0050C844[];
 extern void *D_0050C848[];
@@ -7480,9 +7209,9 @@ extern void *D_0050C848[];
  * the output), which the driver uses when option bit 2 of +0x49 is set. cPS2SoundManager_SetMode calls it for mode 3.
  */
 void DTSENC_install(void) {
-    D_0050C840[0] = DTSENC_getBufferSizes_C930;
-    D_0050C844[0] = DTSENC_init_C930;
-    D_0050C848[0] = DTSENC_encodeFrame_C930;
+    D_0050C840[0] = DTSENC_getBufferSizes;
+    D_0050C844[0] = DTSENC_init;
+    D_0050C848[0] = DTSENC_encodeFrame;
 }
 #endif
 
@@ -7599,7 +7328,6 @@ typedef struct sBitWriter_CBA0 {
 } sBitWriter;
 
 extern sBitWriter *DTSENC_state_CBA0 __asm__("DTSENC_state");
-void DTSENC_writeBits(int value, int nbits);
 
 /**
  * Writes the fixed header of a DTS frame into the encoder's output buffer.
@@ -7772,8 +7500,6 @@ struct sAC6C {
 };
 extern struct sAC68 *DTSENC_state_D220 __asm__("DTSENC_state");
 extern struct sAC6C *D_0050AC6C_D220 __asm__("D_0050AC6C");
-extern void DTSENC_dmaToScratchpad(int, int, int, int);
-extern void DTSENC_dmaFromScratchpad(int, int, int, int);
 extern void fF3E0_D220(int, int, int) __asm__("DTSENC_copyBlock");
 extern void fF440_D220(int, int, int) __asm__("DTSENC_convertPcmToFloat");
 extern void fF4C0_D220(int, int, void *) __asm__("DTSENC_windowBlock4Tap");
@@ -7894,9 +7620,6 @@ extern struct S_D5B8 *DTSENC_state_D5B8 __asm__("DTSENC_state");
 extern struct C_D5B8 *D_0050AC6C_D5B8 __asm__("D_0050AC6C");
 extern int D_0044C760_D5B8[] __asm__("D_0044C760");
 extern signed char D_0044DD38_D5B8[] __asm__("D_0044DD38");
-extern void f03E0_D5B8(struct C_D5B8 *, float *) __asm__("DTSENC_findBandPeaks");
-extern void f0564_D5B8(void *, void *, float) __asm__("DTSENC_quantize10Bit");
-extern void f05E0_D5B8(void *, void *, float) __asm__("DTSENC_quantize8Bit");
 
 /**
  * Quantizes and packs one channel's subband samples for a DTS 4.0 frame (mode 1).
@@ -7921,7 +7644,7 @@ void DTSENC_quantizeChannel40(int ch) {
     int idx;
 
     blk = DTSENC_state_D5B8->ptrs[ch];
-    f03E0_D5B8(D_0050AC6C_D5B8, D_0050AC6C_D5B8->pA20);
+    DTSENC_findBandPeaks(D_0050AC6C_D5B8, D_0050AC6C_D5B8->pA20);
     sf = blk->sf;
     for (i = 0; i < 24; i++) {
         x = D_0050AC6C_D5B8->pA20[i] * DTSENC_state_D5B8->fC[i];
@@ -7939,7 +7662,7 @@ void DTSENC_quantizeChannel40(int ch) {
     out = DTSENC_state_D5B8->out + (ch * 220 + 234);
     quantized = D_0050AC6C_D5B8->q;
     for (i = 0; i < 14; i++) {
-        f0564_D5B8((char *)D_0050AC6C_D5B8 + i * 0x40, quantized, 1.0f / (float)D_0044C760_D5B8[sf[i]]);
+        DTSENC_quantize10Bit((char *)D_0050AC6C_D5B8 + i * 0x40, quantized, 1.0f / (float)D_0044C760_D5B8[sf[i]]);
         out[1] = quantized[0] >> 2;
         out[0] = (quantized[0] << 6) | (quantized[1] >> 4);
         out[3] = (quantized[1] << 4) | (quantized[2] >> 6);
@@ -7963,7 +7686,7 @@ void DTSENC_quantizeChannel40(int ch) {
         out += 10;
     }
     for (; i < 24; i++) {
-        f05E0_D5B8((char *)D_0050AC6C_D5B8 + i * 0x40, quantized, 1.0f / (float)D_0044C760_D5B8[sf[i]]);
+        DTSENC_quantize8Bit((char *)D_0050AC6C_D5B8 + i * 0x40, quantized, 1.0f / (float)D_0044C760_D5B8[sf[i]]);
         codeBytes = (unsigned char *)quantized;
         out[1] = codeBytes[0];
         out[0] = codeBytes[1];
@@ -7989,8 +7712,6 @@ void DTSENC_quantizeChannel40(int ch) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", DTSENC_packScaleFactors40);
 #ifdef SKIP_ASM
-extern void *DTSENC_state;
-
 /**
  * Packs every channel's 24 scale-factor indices (7 bits each) into a DTS 4.0 frame.
  *
@@ -8093,10 +7814,6 @@ extern struct S_DE08 *DTSENC_state_DE08 __asm__("DTSENC_state");
 extern struct C_DE08 *D_0050AC6C_DE08 __asm__("D_0050AC6C");
 extern int D_0044C760_DE08[] __asm__("D_0044C760");
 extern signed char D_0044DD38_DE08[] __asm__("D_0044DD38");
-extern void f03E0_DE08(struct C_DE08 *, float *) __asm__("DTSENC_findBandPeaks");
-extern void f0564_DE08(void *, void *, float) __asm__("DTSENC_quantize10Bit");
-extern void f05E0_DE08(void *, void *, float) __asm__("DTSENC_quantize8Bit");
-extern void f0640_DE08(void *, void *, float) __asm__("DTSENC_quantize5Bit");
 
 /**
  * Quantizes and packs one channel's subband samples for a DTS 5.1 frame (mode 2).
@@ -8119,7 +7836,7 @@ void DTSENC_quantizeChannel51(int ch) {
     int idx;
 
     blk = DTSENC_state_DE08->ptrs[ch];
-    f03E0_DE08(D_0050AC6C_DE08, D_0050AC6C_DE08->pA20);
+    DTSENC_findBandPeaks(D_0050AC6C_DE08, D_0050AC6C_DE08->pA20);
     sf = blk->sf;
     for (i = 0; i < 24; i++) {
         x = D_0050AC6C_DE08->pA20[i] * DTSENC_state_DE08->fC[i];
@@ -8137,7 +7854,7 @@ void DTSENC_quantizeChannel51(int ch) {
     out = DTSENC_state_DE08->out + (ch * 172 + 284);
     quantized = D_0050AC6C_DE08->q;
     for (i = 0; i < 5; i++) {
-        f0564_DE08((char *)D_0050AC6C_DE08 + i * 0x40, quantized, 1.0f / (float)D_0044C760_DE08[sf[i]]);
+        DTSENC_quantize10Bit((char *)D_0050AC6C_DE08 + i * 0x40, quantized, 1.0f / (float)D_0044C760_DE08[sf[i]]);
         out[1] = (out[1] & 0xF8) | (quantized[0] >> 7);
         out[0] = (quantized[0] << 1) | (quantized[1] >> 9);
         out[3] = quantized[1] >> 1;
@@ -8163,7 +7880,7 @@ void DTSENC_quantizeChannel51(int ch) {
         out += 10;
     }
     for (; i < 14; i++) {
-        f05E0_DE08((char *)D_0050AC6C_DE08 + i * 0x40, quantized, 1.0f / (float)D_0044C760_DE08[sf[i]]);
+        DTSENC_quantize8Bit((char *)D_0050AC6C_DE08 + i * 0x40, quantized, 1.0f / (float)D_0044C760_DE08[sf[i]]);
         out[1] = (out[1] & 0xF8) | (((unsigned char *)quantized)[0] >> 5);
         out[0] = (((unsigned char *)quantized)[0] << 3) | (((unsigned char *)quantized)[1] >> 5);
         out[3] = (((unsigned char *)quantized)[1] << 3) | (((unsigned char *)quantized)[2] >> 5);
@@ -8185,7 +7902,7 @@ void DTSENC_quantizeChannel51(int ch) {
         out += 8;
     }
     for (; i < 24; i += 2) {
-        f0640_DE08((char *)D_0050AC6C_DE08 + i * 0x40, quantized, 1.0f / (float)D_0044C760_DE08[sf[i]]);
+        DTSENC_quantize5Bit((char *)D_0050AC6C_DE08 + i * 0x40, quantized, 1.0f / (float)D_0044C760_DE08[sf[i]]);
         out[1] = (out[1] & 0xF8) | (((unsigned char *)quantized)[0] >> 2);
         out[0] = (((unsigned char *)quantized)[0] << 6) | (((unsigned char *)quantized)[1] << 1) | (((unsigned char *)quantized)[2] >> 4);
         out[3] = (((unsigned char *)quantized)[2] << 4) | (((unsigned char *)quantized)[3] >> 1);
@@ -8198,7 +7915,8 @@ void DTSENC_quantizeChannel51(int ch) {
         out[0x35E] = (((unsigned char *)quantized)[11] << 7) | (((unsigned char *)quantized)[12] << 2) | (((unsigned char *)quantized)[13] >> 3);
         out[0x361] = ((unsigned char *)quantized)[14] | (((unsigned char *)quantized)[13] << 5);
         out[0x360] = (out[0x360] & 7) | (((unsigned char *)quantized)[15] << 3);
-        f0640_DE08((char *)D_0050AC6C_DE08 + (i + 1) * 0x40, quantized, 1.0f / (float)D_0044C760_DE08[sf[i + 1]]);
+        DTSENC_quantize5Bit((char *)D_0050AC6C_DE08 + (i + 1) * 0x40, quantized,
+                            1.0f / (float)D_0044C760_DE08[sf[i + 1]]);
         out[4] = (out[4] & 0xF8) | (((unsigned char *)quantized)[0] >> 2);
         out[7] = (((unsigned char *)quantized)[0] << 6) | (((unsigned char *)quantized)[1] << 1) | (((unsigned char *)quantized)[2] >> 4);
         out[6] = (((unsigned char *)quantized)[2] << 4) | (((unsigned char *)quantized)[3] >> 1);
@@ -8485,12 +8203,7 @@ extern char D_0044CB00_F0F0[] __asm__("D_0044CB00");
 extern char D_0044CF00_F0F0[] __asm__("D_0044CF00");
 extern char D_0044D500_F0F0[] __asm__("D_0044D500");
 extern void f_C968_F0F0(char *, char *, int, int) __asm__("DTSENC_dmaToScratchpad");
-extern void f_CBA0_F0F0(void) __asm__("DTSENC_writeFrameHeader");
 extern void f_D220_F0F0(int, struct C_F0F0 *, int) __asm__("DTSENC_analyzeChannel");
-extern void f_D5B8_F0F0(int) __asm__("DTSENC_quantizeChannel40");
-extern void f_DE08_F0F0(int) __asm__("DTSENC_quantizeChannel51");
-extern void f_D9C0_F0F0(void) __asm__("DTSENC_packScaleFactors40");
-extern void f_E6E0_F0F0(int *) __asm__("DTSENC_packScaleFactors51");
 
 /**
  * Encodes one DTS frame from the channels' PCM input into an output buffer.
@@ -8556,7 +8269,7 @@ int DTSENC_encodeFrame(int *data, int key, char *buf) {
     if (DTSENC_state_F0F0->key != key) {
         DTSENC_state_F0F0->key = key;
         DTSENC_state_F0F0->h6 = 0;
-        f_CBA0_F0F0();
+        DTSENC_writeFrameHeader();
     }
     for (i = 0; i < DTSENC_state_F0F0->n; i++) {
         if (data[i] & 0xF) {
@@ -8564,15 +8277,15 @@ int DTSENC_encodeFrame(int *data, int key, char *buf) {
         }
         f_D220_F0F0(data[i], D_0050AC6C_F0F0, *DTSENC_state_F0F0->ptrs[i]);
         if (DTSENC_state_F0F0->mode == 1) {
-            f_D5B8_F0F0(i);
+            DTSENC_quantizeChannel40(i);
         } else {
-            f_DE08_F0F0(i);
+            DTSENC_quantizeChannel51(i);
         }
     }
     if (DTSENC_state_F0F0->mode == 1) {
-        f_D9C0_F0F0();
+        DTSENC_packScaleFactors40();
     } else {
-        f_E6E0_F0F0(data);
+        DTSENC_packScaleFactors51(data);
     }
     return 0;
 }
@@ -11132,7 +10845,6 @@ void DTSENC_decimateLfe(short *in, float *out, float *state, const float *coef) 
 INCLUDE_ASM("ealib/seg_2B4578", SNDDRV_setVu0MacFlags);
 #ifdef SKIP_ASM
 // PORT: PS2-only VU0 FPU-flag probe: builds two float4s from flag bits and multiplies them on VU0.
-void SNDDRV_setVu0MacFlags_impl(int flags) __asm__("SNDDRV_setVu0MacFlags");
 /**
  * Recreates saved VU0 MAC flags by performing one vector multiply that sets them.
  *
@@ -11142,7 +10854,7 @@ void SNDDRV_setVu0MacFlags_impl(int flags) __asm__("SNDDRV_setVu0MacFlags");
  *
  * @param flags  the saved MAC flag word
  */
-void SNDDRV_setVu0MacFlags_impl(int flags)
+void SNDDRV_setVu0MacFlags(int flags)
 {
     float lhs[4] __attribute__((aligned(16)));
     float rhs[4] __attribute__((aligned(16)));
@@ -11256,8 +10968,6 @@ void SNDDRV_saveVu0(void* buf)
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDDRV_restoreVu0);
 #ifdef SKIP_ASM
-void SNDDRV_setVu0MacFlags(int status);
-
 /* PORT: PS2-only VU0 state restore; same as vu0_restoreState without the
    $vi22/$vi18 restore. */
 /**
@@ -11579,8 +11289,6 @@ void SNDDRV_callIopRpc(int rpcFunction, void *sendData, int sendSize) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", SNDDRV_mixvoicefree);
 #ifdef SKIP_ASM
-extern void SNDVOICEI_free(int, unsigned char);
-
 /**
  * Frees a mixer voice, given its index among the software voices, with SNDVOICEI_free.
  *
@@ -11703,7 +11411,6 @@ struct O_0E28 { char pad[0x13]; unsigned char b13; };
 extern struct SNDSYSSET D_0050A908_0E28 __asm__("D_0050A908");
 extern struct O_0E28 *D_0050B9B0_0E28 __asm__("D_0050B9B0");
 extern void f8148_0E28(int) __asm__("MIX_setresamplequality");
-extern void f38E0_0E28(int) __asm__("func_003C38E0");
 
 /**
  * Validates the requested sound options (D_0050A908) and applies them to the driver.
@@ -11794,7 +11501,7 @@ int SNDPLATFORM_outputset(void) {
             sndgs.sso.set.outputchannels = requested.outputchannels;
             for (i = 0; i < sndgs.voicestotal; i++) {
                 if (sndgs.chan[i].status == 1 && sndgs.chan[i].masterchan < 0) {
-                    f38E0_0E28(i);
+                    func_003C38E0(i);
                 }
             }
         }
@@ -11878,8 +11585,6 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDDRV_handleSifCommand);
 #ifdef SKIP_ASM
 typedef struct { char pad[0xC]; int v; int mode; } A_1578;
 typedef struct { char pad[0x1AA4]; int a; char pad2[0x5C]; int b; } G_1578;
-extern void SNDDRV_completeTransfer_1578(int) __asm__("SNDDRV_completeTransfer");
-extern void iSignalSema(int);
 extern G_1578 SNDDRV_state_AD00 __asm__("SNDDRV_state");
 
 /**
@@ -11894,7 +11599,7 @@ extern G_1578 SNDDRV_state_AD00 __asm__("SNDDRV_state");
 void SNDDRV_handleSifCommand(A_1578 *command) {
     switch (command->mode) {
     case 2:
-        SNDDRV_completeTransfer_1578(command->v);
+        SNDDRV_completeTransfer(command->v);
         return;
     case 3:
         break;
@@ -12196,36 +11901,23 @@ extern void (*gMutexLockFn_19A8)(void) __asm__("gMutexLockFn");
 extern void *D_0050C848_19A8 __asm__("D_0050C848");
 
 // (prototype from their definition at line 8102)
-void SNDDRV_saveScratchpad_19A8(void) __asm__("SNDDRV_saveScratchpad");
 
 // (prototype from their definition at line 1557)
-void SNDSYSI_variabletimerservice_19A8(void) __asm__("SNDSYSI_variabletimerservice");
 
 // (prototype from their definition at line 8119)
-void SNDDRV_restoreScratchpad_19A8(void) __asm__("SNDDRV_restoreScratchpad");
 
 // (prototype from their definition at line 7983)
 /* PORT: PS2-only VU0 state save; vu0_saveState without the $vi22/$vi18
    saves, and with ctc2 (not cfc2) on $vi16 as in the shipped code. */
-void SNDDRV_saveVu0_19A8(void* buf) __asm__("SNDDRV_saveVu0");
 
 // (prototype from their definition at line 1578)
-void SNDSYSI_timerservice_19A8(unsigned arg0) __asm__("SNDSYSI_timerservice");
 
 // (prototype from their definition at line 8040)
 /* PORT: PS2-only VU0 state restore; same as vu0_restoreState without the
    $vi22/$vi18 restore. */
-void SNDDRV_restoreVu0_19A8(void* buf) __asm__("SNDDRV_restoreVu0");
 
 // (prototype from their definition at line 8288)
-void SNDDRV_getEndedVoices_19A8(void) __asm__("SNDDRV_getEndedVoices");
 
-extern int WaitSema_19A8(int) __asm__("WaitSema");
-extern void MIX_audio_19A8(int *, int) __asm__("MIX_audio");
-extern void Util_MemCpy(void *, void *, int);
-extern void SNDPKTPLAYI_flushcallbackdata_19A8(void) __asm__("SNDPKTPLAYI_flushcallbackdata");
-extern void FlushCache(int);
-extern int sceSifSetDma(void *, int);
 extern void (*gMutexUnlockFn)(void);
 extern char D_0050C910[];
 extern char D_0050C800[];
@@ -12246,26 +11938,26 @@ void SNDDRV_thread(void) {
     int s;
 
     for (;;) {
-        WaitSema_19A8(SNDDRV_state_19A8.f1AA4);
+        WaitSema(SNDDRV_state_19A8.f1AA4);
         if (SNDDRV_state_19A8.f1AAD == 0) continue;
         gMutexLockFn_19A8();
         if ((void (*)(void))sndgs.profileenter != 0) ((void (*)(void))sndgs.profileenter)();
-        SNDSYSI_timerservice_19A8(94);
+        SNDSYSI_timerservice(94);
         if (SNDDRV_state_19A8.f1AA8 < 0) sndgs.updatetick++;
-        SNDSYSI_variabletimerservice_19A8();
+        SNDSYSI_variabletimerservice();
         Util_MemCpy(SNDDRV_state_19A8.f000 + 0x800, (char *)&SNDDRV_state_19A8 + 0xA40, 576);
-        SNDDRV_getEndedVoices_19A8();
-        SNDDRV_saveVu0_19A8(D_0050C910);
-        if (SNDDRV_state_19A8.f1AAE != 0) SNDDRV_saveScratchpad_19A8();
-        MIX_audio_19A8((int *)SNDDRV_state_19A8.f1ABC, SNDDRV_state_19A8.f1AB0);
+        SNDDRV_getEndedVoices();
+        SNDDRV_saveVu0(D_0050C910);
+        if (SNDDRV_state_19A8.f1AAE != 0) SNDDRV_saveScratchpad();
+        MIX_audio((int *)SNDDRV_state_19A8.f1ABC, SNDDRV_state_19A8.f1AB0);
         if (sndgs.sso.set.outputspdifmode & 2) {
             ((void (*)(void *, void *, int))D_0050C848_19A8)(SNDDRV_state_19A8.f1ADC, SNDDRV_state_19A8.f1AF4, SNDDRV_state_19A8.f1AFC);
         } else if (sndgs.sso.set.outputchannels == 1) {
             Util_MemCpy(SNDDRV_state_19A8.f1ABC[1], SNDDRV_state_19A8.f1ABC[0], SNDDRV_state_19A8.f1AB0 << 1);
         }
-        if (SNDDRV_state_19A8.f1AAE != 0) SNDDRV_restoreScratchpad_19A8();
-        SNDDRV_restoreVu0_19A8(D_0050C910);
-        SNDPKTPLAYI_flushcallbackdata_19A8();
+        if (SNDDRV_state_19A8.f1AAE != 0) SNDDRV_restoreScratchpad();
+        SNDDRV_restoreVu0(D_0050C910);
+        SNDPKTPLAYI_flushcallbackdata();
         *SNDDRV_state_19A8.fCB4 = sndgs.servertick;
         *(int *)SNDDRV_state_19A8.fCB8 = sndgs.servertick;
         FlushCache(0);
@@ -12402,29 +12094,18 @@ extern void SNDSYS_entercritical_1B80(void) __asm__("SNDSYS_entercritical");
 extern void SNDSYS_leavecritical_1B80(void) __asm__("SNDSYS_leavecritical");
 extern int SNDMEMI_alloc_1B80(int) __asm__("SNDMEMI_alloc");
 extern void SNDDRV_callIopRpc_1B80(int, void *, int) __asm__("SNDDRV_callIopRpc");
-extern void SNDDRV_appendString_1B80(char *, char *) __asm__("SNDDRV_appendString");
 extern void SNDDRV_buildIopCommandBuffer_1B80(int) __asm__("SNDDRV_buildIopCommandBuffer");
-extern void SNDDRV_applyFxBus_1B80(int) __asm__("SNDDRV_applyFxBus");
 extern void SNDDRV_setSpuReverbLevels_1B80(int, int) __asm__("SNDDRV_setSpuReverbLevels");
-extern void SNDI_setDefaultSpeakerLayouts_1B80(void) __asm__("SNDI_setDefaultSpeakerLayouts");
 extern void MIX_create_1B80(L_1B80 *) __asm__("MIX_create");
 extern M_1B80 *sceGsGetGParam_1B80(void) __asm__("sceGsGetGParam");
 extern void *memset_1B80(int, int, int) __asm__("memset");
 extern int AddIntcHandler_1B80(int, void *, int) __asm__("AddIntcHandler");
 extern int CreateThread_1B80(T_1B80 *) __asm__("CreateThread");
-extern void StartThread_1B80(int, int) __asm__("StartThread");
 extern int ChangeThreadPriority_1B80(int, int) __asm__("ChangeThreadPriority");
-extern int GetThreadId_1B80(void) __asm__("GetThreadId");
 extern int CreateSema_1B80(R_1B80 *) __asm__("CreateSema");
-extern void DisableIntc_1B80(int) __asm__("DisableIntc");
 extern void EnableIntc_1B80(int) __asm__("EnableIntc");
-extern void sceSifSetCmdBuffer_1B80(void *, int) __asm__("sceSifSetCmdBuffer");
-extern void sceSifAddCmdHandler_1B80(int, void *, void *) __asm__("sceSifAddCmdHandler");
-extern void func_00426408_1B80(int) __asm__("func_00426408");
 extern int sceSifBindRpc_1B80(void *, int, int) __asm__("sceSifBindRpc");
 extern void sceSifInitIopHeap_1B80(void) __asm__("sceSifInitIopHeap");
-extern int sceSifAllocIopHeap_1B80(int) __asm__("sceSifAllocIopHeap");
-extern int sceSifLoadModule_1B80(char *, int, int) __asm__("sceSifLoadModule");
 extern char SNDDRV_mixvoicefree_1B80[] __asm__("SNDDRV_mixvoicefree");
 extern char SNDDRV_handleSifCommand_1B80[] __asm__("SNDDRV_handleSifCommand");
 extern char SNDDRV_vblankHandler_1B80[] __asm__("SNDDRV_vblankHandler");
@@ -12519,26 +12200,26 @@ int SNDPLATFORM_init(void) {
     D_0050ACB0_1B80.f8 = 0;
     SNDDRV_state_1B80.f1AA4 = CreateSema_1B80(&D_0050ACB0_1B80);
     if (D_0044DD40_1B80 == 0) {
-        func_00426408_1B80(0);
+        func_00426408(0);
         sceSifInitIopHeap_1B80();
     }
     if (sndgs_1B80.f3F != 0 && D_0044DD40_1B80 == 0) {
         path[0] = 0;
-        SNDDRV_appendString_1B80(path, sndgs_1B80.f6C);
-        SNDDRV_appendString_1B80(path, "libsd.irx");
-        if (sceSifLoadModule_1B80(path, 0, 0) < 0 &&
-            sceSifLoadModule_1B80("host0:/usr/local/sce/iop/modules/libsd.irx", 0, 0) < 0) {
+        SNDDRV_appendString(path, sndgs_1B80.f6C);
+        SNDDRV_appendString(path, "libsd.irx");
+        if (sceSifLoadModule(path, 0, 0) < 0 &&
+            sceSifLoadModule("host0:/usr/local/sce/iop/modules/libsd.irx", 0, 0) < 0) {
             return -1;
         }
         path[0] = 0;
-        SNDDRV_appendString_1B80(path, sndgs_1B80.f6C);
-        SNDDRV_appendString_1B80(path, "snddrv.irx");
-        if (sceSifLoadModule_1B80(path, 0, 0) < 0 && sceSifLoadModule_1B80("host0:snddrv.irx", 0, 0) < 0) {
+        SNDDRV_appendString(path, sndgs_1B80.f6C);
+        SNDDRV_appendString(path, "snddrv.irx");
+        if (sceSifLoadModule(path, 0, 0) < 0 && sceSifLoadModule("host0:snddrv.irx", 0, 0) < 0) {
             return -1;
         }
     }
     for (i = 0; i < 1; i++) {
-        SNDDRV_state_1B80.v[i].h = sceSifAllocIopHeap_1B80(0x1000);
+        SNDDRV_state_1B80.v[i].h = sceSifAllocIopHeap(0x1000);
         SNDDRV_state_1B80.v[i].f8 = 0;
     }
     D_0050AC80_1B80.f4 = SNDDRV_thread_1B80;
@@ -12548,10 +12229,10 @@ int SNDPLATFORM_init(void) {
     D_0050AC80_1B80.f10 = "CPAT";
     D_0050AC80_1B80.f20 = 0;
     D_00512B20_1B80 = CreateThread_1B80(&D_0050AC80_1B80);
-    StartThread_1B80(D_00512B20_1B80, 0);
-    ChangeThreadPriority_1B80(GetThreadId_1B80(), 100);
-    SNDDRV_applyFxBus_1B80(8);
-    SNDDRV_applyFxBus_1B80(4);
+    StartThread(D_00512B20_1B80, 0);
+    ChangeThreadPriority_1B80(GetThreadId(), 100);
+    SNDDRV_applyFxBus(8);
+    SNDDRV_applyFxBus(4);
     for (i = 0; i < sndgs_1B80.f4C; i++) {
         if (sndgs_1B80.f4E[i] & 4) {
             st.f5 = sndgs_1B80.f47 + sndgs_1B80.f48;
@@ -12579,8 +12260,8 @@ int SNDPLATFORM_init(void) {
 #else
         PlatDisableInterrupts();
 #endif /* EE_INLINE_ASM */
-        sceSifSetCmdBuffer_1B80(D_0050C880_1B80, 0x10);
-        sceSifAddCmdHandler_1B80(1, SNDDRV_handleSifCommand_1B80, D_0050C900_1B80);
+        sceSifSetCmdBuffer(D_0050C880_1B80, 0x10);
+        sceSifAddCmdHandler(1, SNDDRV_handleSifCommand_1B80, D_0050C900_1B80);
 #if EE_INLINE_ASM
         __asm__ volatile("ei");
 #else
@@ -12594,7 +12275,7 @@ int SNDPLATFORM_init(void) {
     }
     if (sndgs_1B80.f34 == -1.0f) {
         sndgs_1B80.f1C4 = (sceGsGetGParam_1B80()->f2 == 2) ? 16.68335f : 20.0f;
-        DisableIntc_1B80(2);
+        DisableIntc(2);
         SNDDRV_state_1B80.f1AA8 = AddIntcHandler_1B80(2, SNDDRV_vblankHandler_1B80, 0);
         EnableIntc_1B80(2);
     } else {
@@ -12616,7 +12297,7 @@ int SNDPLATFORM_init(void) {
     }
     SNDDRV_callIopRpc_1B80(0, &D_0050ACC8_1B80, 20);
     SNDDRV_state_1B80.f1AAD = D_0044DD40_1B80 = 1;
-    SNDI_setDefaultSpeakerLayouts_1B80();
+    SNDI_setDefaultSpeakerLayouts();
     return 0;
 }
 #endif
@@ -12648,15 +12329,7 @@ extern void SNDSYS_leavecritical_2268(void) __asm__("SNDSYS_leavecritical");
 extern void SNDSYS_entercritical_2268(void) __asm__("SNDSYS_entercritical");
 extern void SNDMEMI_free_2268(int) __asm__("SNDMEMI_free");
 extern void SNDDRV_callIopRpc_2268(int, int, int) __asm__("SNDDRV_callIopRpc");
-extern void SNDSYS_service_2268(void) __asm__("SNDSYS_service");
-extern void MIX_destroy_2268(void) __asm__("MIX_destroy");
-extern void MIX_setFxSendOutput_2268(int) __asm__("MIX_setFxSendOutput");
 extern int RemoveIntcHandler_2268(int, int) __asm__("RemoveIntcHandler");
-extern void DeleteThread_2268(int) __asm__("DeleteThread");
-extern void TerminateThread_2268(int) __asm__("TerminateThread");
-extern void ReferThreadStatus_2268(int, void *) __asm__("ReferThreadStatus");
-extern void DeleteSema_2268(int) __asm__("DeleteSema");
-extern void DisableIntc_2268(int) __asm__("DisableIntc");
 extern void EnableIntc_2268(int) __asm__("EnableIntc");
 extern void func_0042AD08_2268(int) __asm__("func_0042AD08");
 
@@ -12683,27 +12356,27 @@ int SNDPLATFORM_restore(void) {
     }
     targetTick = sndgs.audiotick + 10;
     while (sndgs.audiotick < targetTick) {
-        SNDSYS_service_2268();
+        SNDSYS_service();
     }
     if (SNDDRV_state_2268.f1AA8 >= 0) {
-        DisableIntc_2268(2);
+        DisableIntc(2);
         if (RemoveIntcHandler_2268(2, SNDDRV_state_2268.f1AA8) > 0) {
             EnableIntc_2268(2);
         }
     }
     SNDDRV_callIopRpc_2268(1, 0, 0);
-    ReferThreadStatus_2268(D_00512B20_2268[0], st);
+    ReferThreadStatus(D_00512B20_2268[0], st);
     if (st[0] == 0x10) {
-        DeleteThread_2268(D_00512B20_2268[0]);
+        DeleteThread(D_00512B20_2268[0]);
     } else {
-        TerminateThread_2268(D_00512B20_2268[0]);
-        DeleteThread_2268(D_00512B20_2268[0]);
+        TerminateThread(D_00512B20_2268[0]);
+        DeleteThread(D_00512B20_2268[0]);
     }
-    DeleteSema_2268(SNDDRV_state_2268.f1AA4);
+    DeleteSema(SNDDRV_state_2268.f1AA4);
     for (i = 0; i < 1; i++) {
         func_0042AD08_2268(SNDDRV_state_2268.v[i].h);
     }
-    MIX_setFxSendOutput_2268(0);
+    MIX_setFxSendOutput(0);
     SNDDRV_state_2268.f1AAD = 0;
     SNDSYS_entercritical_2268();
     if (SNDDRV_state_2268.f1AD4 != 0) {
@@ -12719,7 +12392,7 @@ int SNDPLATFORM_restore(void) {
         SNDMEMI_free_2268(SNDDRV_state_2268.f1B38);
         SNDDRV_state_2268.f1B38 = 0;
     }
-    MIX_destroy_2268();
+    MIX_destroy();
     SNDMEMI_free_2268(SNDDRV_state_2268.f1AA0);
     SNDSYS_leavecritical_2268();
     return 0;
@@ -12745,7 +12418,6 @@ struct V2_2440 { char pad[0x1A0]; struct Q_2440 a[0x30]; };
 struct H_2440 { char pad[0xCB0]; struct V_2440 *m; };
 extern struct H_2440 SNDDRV_state_2440 __asm__("SNDDRV_state");
 extern void f_A550_2440(int) __asm__("SNDVOICEI_free");
-extern void f_8468_2440(int) __asm__("MIX_stop");
 
 /**
  * Stops all voices of a channel and frees them.
@@ -12775,7 +12447,7 @@ int SNDPLATFORM_stop(int idx) {
         }
     } else {
         for (i = 0; i < channel->numchan; i++) {
-            f_8468_2440(channel->voices[i] - (sndgs.sso.set.voicesspu + sndgs.sso.set.voicesiopcpu));
+            MIX_stop(channel->voices[i] - (sndgs.sso.set.voicesspu + sndgs.sso.set.voicesiopcpu));
             f_A550_2440(channel->voices[i]);
         }
     }
@@ -12806,7 +12478,6 @@ struct H_25E0 {
     struct T_25E0 *tbl;
 };
 extern struct H_25E0 SNDDRV_state_25E0 __asm__("SNDDRV_state");
-extern void MIX_setpitch_25E0(int a, unsigned int v) __asm__("MIX_setpitch");
 
 /**
  * Sends a channel's current pitch to each of its voices.
@@ -12844,7 +12515,7 @@ int SNDPLATFORM_setpitch(int idx) {
     } else {
         hwPitch = (unsigned int)((channel->samplerate << 12) / sndgs.sso.set.outputrate * channel->finalpitch) >> 8;
         for (i = 0; i < channel->numchan; i++) {
-            MIX_setpitch_25E0(channel->voices[i] - (sndgs.sso.set.voicesspu + sndgs.sso.set.voicesiopcpu), hwPitch);
+            MIX_setpitch(channel->voices[i] - (sndgs.sso.set.voicesspu + sndgs.sso.set.voicesiopcpu), hwPitch);
         }
     }
     return 0;
@@ -12857,7 +12528,6 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDPLATFORM_setfxlevel);
 struct V_27E0 { char pad[0x1AC]; char v[1][16]; };
 struct A_27E0 { char pad[0xCB0]; int64_t *mask; };
 extern struct A_27E0 SNDDRV_state_27E0 __asm__("SNDDRV_state");
-extern void f_8598_27E0(int, int, float) __asm__("SNDMIX_setwetgain");
 
 /**
  * Applies a channel's effect-send level for bus @p k to its voices.
@@ -12900,7 +12570,7 @@ int SNDPLATFORM_setfxlevel(int id, int k) {
     } else {
         sendGain = ch->finalvol * ch->fxsend[k] / 32767.0f;
         for (i = 0; i < ch->numchan; i++) {
-            f_8598_27E0(ch->voices[i] - (sndgs.sso.set.voicesspu + sndgs.sso.set.voicesiopcpu), k, sendGain);
+            SNDMIX_setwetgain(ch->voices[i] - (sndgs.sso.set.voicesspu + sndgs.sso.set.voicesiopcpu), k, sendGain);
         }
     }
     return 0;
@@ -12926,7 +12596,6 @@ struct A_2A50 {
 };
 extern struct A_2A50 SNDDRV_state_2A50 __asm__("SNDDRV_state");
 extern struct Spk_2A50 D_0050BB98_2A50[] __asm__("D_0050BB98");
-extern void f8560_2A50(int, int, float) __asm__("SNDMIX_setdrygain");
 
 /**
  * Applies a channel's volume and speaker gains to each of its voices.
@@ -12980,7 +12649,8 @@ void SNDDRV_applyVolume(int id) {
         sc = ch->finalvol * (float)ch->drylevel * (1.0f / 127.0f);
         for (i = 0; i < ch->numchan; i++) {
             for (j = 0; j < outputCount; j++) {
-                f8560_2A50(ch->voices[i] - (sndgs.sso.set.voicesspu + sndgs.sso.set.voicesiopcpu), j, sc * D_0050BB98_2A50[ch->voices[i]].p[j]);
+                SNDMIX_setdrygain(ch->voices[i] - (sndgs.sso.set.voicesspu + sndgs.sso.set.voicesiopcpu), j,
+                                  sc * D_0050BB98_2A50[ch->voices[i]].p[j]);
             }
         }
     }
@@ -12993,7 +12663,6 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDDRV_applyDryLevel);
 struct M_2EC8 { char pad[8]; int64_t mask; };
 struct H_2EC8 { char pad[0xCB0]; struct M_2EC8 *m; };
 extern struct H_2EC8 SNDDRV_state_2EC8 __asm__("SNDDRV_state");
-extern void f_2A50_2EC8(int) __asm__("SNDDRV_applyVolume");
 
 /**
  * Applies a channel's dry level to its voices.
@@ -13017,9 +12686,9 @@ void SNDDRV_applyDryLevel(int idx) {
             }
         }
     } else if (channel->rendermode & 0x100) {
-        f_2A50_2EC8(idx);
+        SNDDRV_applyVolume(idx);
     } else {
-        f_2A50_2EC8(idx);
+        SNDDRV_applyVolume(idx);
     }
 }
 #endif
@@ -13027,8 +12696,6 @@ void SNDDRV_applyDryLevel(int idx) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDPLATFORM_timemult);
 #ifdef SKIP_ASM
-extern void MIX_settimemult(int, int);
-
 /**
  * Applies a time multiplier to a channel's software-mixer voices.
  *
@@ -13054,8 +12721,6 @@ int SNDPLATFORM_timemult(int channelIndex, int timeMult) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDDRV_setClipLevel);
 #ifdef SKIP_ASM
-extern void MIX_setClipFilter(int, int);
-
 /**
  * Sets the clip level of a channel's software-mixer voices (a clipping, distortion-like filter).
  *
@@ -13080,8 +12745,6 @@ void SNDDRV_setClipLevel(int channelIndex, int amount) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDPLATFORM_lowpass);
 #ifdef SKIP_ASM
-extern void func_003C8D00_3178(int, float) __asm__("func_003C8D00");
-
 /**
  * Sets the low-pass cutoff of a channel's software-mixer voices.
  *
@@ -13104,7 +12767,7 @@ void SNDPLATFORM_lowpass(int idx, int cutoff) {
         if (i < channel->numchan) {
             voiceList = (short *)(&channel->voices[0]);
             do {
-                func_003C8D00_3178(*voiceList++ - (sndgs.sso.set.voicesspu + sndgs.sso.set.voicesiopcpu), normCutoff);
+                func_003C8D00(*voiceList++ - (sndgs.sso.set.voicesspu + sndgs.sso.set.voicesiopcpu), normCutoff);
             } while (++i < channel->numchan);
         }
     }
@@ -13114,8 +12777,6 @@ void SNDPLATFORM_lowpass(int idx, int cutoff) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDPLATFORM_highpass);
 #ifdef SKIP_ASM
-extern void MIX_sethighpass(int, int);
-
 /**
  * Sets the high-pass cutoff of a channel's software-mixer voices.
  *
@@ -13273,9 +12934,7 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDI_mutexfree);
    their offsets. */
 /* 16 bytes, SNDDRV_state.fE88[] */
 
-extern struct sAD00 SNDDRV_state;
 
-extern void DeleteSema(int);
 
 /**
  * Deletes the sound driver's lock semaphore (+0x1B10 of SNDDRV_state).
@@ -13296,10 +12955,7 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDI_mutexlock);
    their offsets. */
 /* 16 bytes, SNDDRV_state.fE88[] */
 
-extern struct sAD00 SNDDRV_state;
 
-extern int GetThreadId(void);
-extern void WaitSema(int);
 
 /**
  * Takes the sound driver's recursive lock: the semaphore at +0x1B10 of SNDDRV_state, owner thread +0x1B14, depth +0x1B18.
@@ -13330,10 +12986,7 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDI_mutexunlock);
    their offsets. */
 /* 16 bytes, SNDDRV_state.fE88[] */
 
-extern struct sAD00 SNDDRV_state;
 
-extern int GetThreadId(void);
-extern void SignalSema(int);
 
 /**
  * Releases the sound driver's recursive lock.
@@ -13400,7 +13053,6 @@ void SNDDRV_setupIopEffect(int busType) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDDRV_setupSpuReverb);
 #ifdef SKIP_ASM
-extern int SNDDRV_reverbWorkSizeTable_3500[] __asm__("SNDDRV_reverbWorkSizeTable");
 struct A_3500 {
     char pad0[0xCB0];
     char *p;
@@ -13449,7 +13101,7 @@ void SNDDRV_setupSpuReverb(unsigned busType) {
     } else if (busType == 120) {
         reverbMode = 7;
     }
-    SNDDRV_state_3500.s = (0x200000 - SNDDRV_reverbWorkSizeTable_3500[reverbMode]) >> 6;
+    SNDDRV_state_3500.s = (0x200000 - SNDDRV_reverbWorkSizeTable[reverbMode]) >> 6;
     // PC: the host's reverb has its own buffer, so its sound RAM is usable to the raised end (host/plat/audio.c)
     PC_HOOK(spu_reverb_area, &SNDDRV_state_3500.s);
     SNDDRV_state_3500.p[0x10] = reverbMode;
@@ -13475,8 +13127,6 @@ struct G_35F8 {
 extern short D_0050AAF4_35F8 __asm__("D_0050AAF4");
 extern short D_0050AB08_35F8 __asm__("D_0050AB08");
 extern int D_00515B50_35F8 __asm__("D_00515B50");
-extern void MIX_startSoftwareFx(int, unsigned char *);
-extern void MIX_stopSoftwareFx_35F8(void) __asm__("MIX_stopSoftwareFx");
 
 extern struct G_35F8 sndgs_35F8 __asm__("sndgs");
 /**
@@ -13498,7 +13148,7 @@ void SNDDRV_applyFxBus(int renderKind) {
     } else if (renderKind == 4) {
         if (sndgs_35F8.s1F8 != 1 || sndgs_35F8.b42 != 0) {
             if (sndgs_35F8.b42 == 0) D_00515B50_35F8 = 0;
-            MIX_stopSoftwareFx_35F8();
+            MIX_stopSoftwareFx();
         } else {
             MIX_startSoftwareFx(sndgs_35F8.u2A, (unsigned char *)sndgs_35F8.w1FC);
         }
@@ -13510,8 +13160,6 @@ void SNDDRV_applyFxBus(int renderKind) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDDRV_updateFxBus);
 #ifdef SKIP_ASM
-extern void SNDDRV_applyFxBus(int);
-
 /**
  * Applies a bus configuration change for one render kind (SNDDRV_applyFxBus) and returns 0.
  *
@@ -13670,11 +13318,6 @@ struct A_3EE0 {
     int x1AB8;
 };
 extern struct A_3EE0 SNDDRV_state_3EE0 __asm__("SNDDRV_state");
-extern void f2EC8_3EE0(int) __asm__("SNDDRV_applyDryLevel");
-extern void f38E0_3EE0(int) __asm__("func_003C38E0");
-extern void f3178_3EE0(int, int) __asm__("SNDPLATFORM_lowpass");
-extern void f83A0_3EE0(int) __asm__("MIX_play");
-extern void f8158_3EE0(int, int, int, int, int, int, int, int, int, int, int, int, int, int) __asm__("MIX_playinit");
 
 /**
  * Starts a timbre's voices on a channel through its render path.
@@ -13703,8 +13346,8 @@ int SNDPLATFORM_playtimbre(struct SNDIPATCHHEADER *patchHeader, int base, int id
     ch = &((struct CHANPUB*)sndgs.chan)[id];
     if (ch->rendermode & 8) {
         SNDPLATFORM_setpitch(id);
-        f38E0_3EE0(id);
-        f2EC8_3EE0(id);
+        func_003C38E0(id);
+        SNDDRV_applyDryLevel(id);
         SNDPLATFORM_setfxlevel(id, 0);
         for (i = 0; i < ch->numchan; i++) {
             SNDDRV_state_3EE0.e[ch->voices[i]].w = *patchHeader->paudioramaddr + (patchHeader->sampleoffset[i] - patchHeader->sampleoffset[0]);
@@ -13718,7 +13361,7 @@ int SNDPLATFORM_playtimbre(struct SNDIPATCHHEADER *patchHeader, int base, int id
         }
     } else if (ch->rendermode & 0x100) {
         SNDPLATFORM_setpitch(id);
-        f38E0_3EE0(id);
+        func_003C38E0(id);
         SNDPLATFORM_setfxlevel(id, 0);
         for (i = 0; i < ch->numchan; i++) {
             SNDDRV_state_3EE0.e[ch->voices[i]].w = *patchHeader->paudioramaddr + (patchHeader->sampleoffset[i] - patchHeader->sampleoffset[0]);
@@ -13728,19 +13371,20 @@ int SNDPLATFORM_playtimbre(struct SNDIPATCHHEADER *patchHeader, int base, int id
         }
     } else {
         for (i = 0; i < ch->numchan; i++) {
-            f8158_3EE0(ch->voices[i] - (sndgs.sso.set.voicesspu + sndgs.sso.set.voicesiopcpu), patchHeader->samplerep, 1,
+            MIX_playinit(ch->voices[i] - (sndgs.sso.set.voicesspu + sndgs.sso.set.voicesiopcpu),
+                         patchHeader->samplerep, 1,
                        base + patchHeader->sampleoffset[i], base + patchHeader->sampleoffset[0] + patchHeader->loopoffset[i], ((int*)&patchHeader->ptimestretchdata[0])[i], ch->numchan, (int)ch->frames,
                        patchHeader->sustainstart, patchHeader->sustainend, 0, 0, patchHeader->platformver, i);
         }
         SNDPLATFORM_setpitch(ch->voices[0]);
-        f38E0_3EE0(ch->voices[0]);
+        func_003C38E0(ch->voices[0]);
         SNDPLATFORM_setfxlevel(ch->voices[0], 0);
         SNDPLATFORM_timemult(ch->voices[0], timeMult);
         SNDDRV_setClipLevel(ch->voices[0], filterAmount);
-        f3178_3EE0(ch->voices[0], lowPassCutoff);
+        SNDPLATFORM_lowpass(ch->voices[0], lowPassCutoff);
         SNDPLATFORM_highpass(ch->voices[0], highPassCutoff);
         for (i = 0; i < ch->numchan; i++) {
-            f83A0_3EE0(ch->voices[i] - (sndgs.sso.set.voicesspu + sndgs.sso.set.voicesiopcpu));
+            MIX_play(ch->voices[i] - (sndgs.sso.set.voicesspu + sndgs.sso.set.voicesiopcpu));
         }
     }
     return 0;
@@ -13750,8 +13394,6 @@ int SNDPLATFORM_playtimbre(struct SNDIPATCHHEADER *patchHeader, int base, int id
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDPLATFORM_download);
 #ifdef SKIP_ASM
-extern int SNDDRV_queueUpload(int, int, int, int, int);
-
 /**
  * Queues an upload of sample data to sound memory with priority 10 (SNDDRV_queueUpload) and returns its handle.
  *
@@ -13771,8 +13413,6 @@ int SNDPLATFORM_download(int playLoc, int srcAddr, int dstAddr, int byteCount) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDPLATFORM_downloadcomplete);
 #ifdef SKIP_ASM
-extern int SNDDRV_isTransferDone(int key);
-
 /**
  * Reports whether a sound-memory upload has finished (forwards to SNDDRV_isTransferDone). SNDbankadd polls it until
  * it is non-zero.
@@ -13791,7 +13431,6 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDPLATFORM_getcurframe);
 struct P_4318 { int a; int b; };
 struct Q_4318 { char pad[0x18]; unsigned int v; char pad2[4]; };
 extern struct Q_4318 D_0050BB98_4318[] __asm__("D_0050BB98");
-extern unsigned int MIX_getframe_4318(int) __asm__("MIX_getframe");
 
 /**
  * Returns a channel's current play position.
@@ -13812,7 +13451,7 @@ unsigned int SNDPLATFORM_getcurframe(int n) {
     if (channel->rendermode & 0x100) {
         return ((struct P_4318 *)D_0050BB98_4318)[n - sndgs.sso.set.voicesspu - 155].a;
     }
-    return MIX_getframe_4318(n - (sndgs.sso.set.voicesspu + sndgs.sso.set.voicesiopcpu));
+    return MIX_getframe(n - (sndgs.sso.set.voicesspu + sndgs.sso.set.voicesiopcpu));
 }
 #endif
 
@@ -13820,13 +13459,6 @@ unsigned int SNDPLATFORM_getcurframe(int n) {
 INCLUDE_ASM("ealib/seg_2B4578", SNDDRV_copyToIop);
 #ifdef SKIP_ASM
 struct S_43C0 { int a, b, c, d; };
-extern void FlushCache(int);
-extern void iFlushCache(int);
-extern int sceSifDmaStat(int);
-extern int isceSifDmaStat(int);
-extern int sceSifSetDma(void *, int);
-extern int isceSifSetDma(void *, int);
-extern int SNDDRV_lastIopTransfer_43C0[] __asm__("SNDDRV_lastIopTransfer");
 
 /**
  * Copies a block from EE memory to IOP memory with one SIF DMA, waiting for the previous one first.
@@ -13848,12 +13480,12 @@ void SNDDRV_copyToIop(int srcAddr, int iopAddr, int byteCount, int inInterrupt) 
     dmaDesc.d = 0;
     if (inInterrupt != 0) {
         iFlushCache(0);
-        while (isceSifDmaStat(SNDDRV_lastIopTransfer_43C0[0]) >= 0) {}
-        SNDDRV_lastIopTransfer_43C0[0] = isceSifSetDma(&dmaDesc, 1);
+        while (isceSifDmaStat(SNDDRV_lastIopTransfer[0]) >= 0) {}
+        SNDDRV_lastIopTransfer[0] = isceSifSetDma(&dmaDesc, 1);
     } else {
         FlushCache(0);
-        while (sceSifDmaStat(SNDDRV_lastIopTransfer_43C0[0]) >= 0) {}
-        SNDDRV_lastIopTransfer_43C0[0] = sceSifSetDma(&dmaDesc, 1);
+        while (sceSifDmaStat(SNDDRV_lastIopTransfer[0]) >= 0) {}
+        SNDDRV_lastIopTransfer[0] = sceSifSetDma(&dmaDesc, 1);
     }
 }
 #endif
@@ -13863,12 +13495,9 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDDRV_startNextTransfer);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3); loop rewritten without the D_0050B9C8 inner label (cfg_1).
 
-extern struct sAD00 SNDDRV_state;
 
 struct Dst_4450 { char b0; char pad1[0xF]; int f10; int f14; int f18; int f1C; unsigned short h20; short h22; };
 extern struct Dst_4450 D_00515780_4450 __asm__("D_00515780");
-extern void SNDDRV_copyToIop(int, int, int, int);
-extern void sceSifSendCmd(int, void *, int, int, int, int);
 extern void f61F0_4450(int, void *, int, int, int, int) __asm__("isceSifSendCmd");
 
 /**
@@ -13943,9 +13572,7 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDDRV_kickTransfers);
    their offsets. */
 /* 16 bytes, SNDDRV_state.fE88[] */
 
-extern struct sAD00 SNDDRV_state;
 
-extern void SNDDRV_startNextTransfer(int);
 
 /**
  * Starts the next sound-memory transfer if none is running and some are queued (SNDDRV_startNextTransfer).
@@ -13999,10 +13626,7 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDDRV_queueTransfer);
    their offsets. */
 /* 16 bytes, SNDDRV_state.fE88[] */
 
-extern struct sAD00 SNDDRV_state;
 
-extern void SNDDRV_kickTransfers_4668(int) __asm__("SNDDRV_kickTransfers");
-extern void SNDDRV_copyToIop_4668(int, int, int, int) __asm__("SNDDRV_copyToIop");
 /**
  * Queues one transfer to sound memory and returns its id.
  *
@@ -14038,7 +13662,7 @@ int SNDDRV_queueTransfer(int op, int srcAddr, int dstAddr, int size, int priorit
         SNDDRV_state.fCBC = 1;
     }
     if (op == 0x100) {
-        SNDDRV_copyToIop_4668(srcAddr, dstAddr, size, 0);
+        SNDDRV_copyToIop(srcAddr, dstAddr, size, 0);
         EI_2B45();
         return SNDDRV_state.fCBC;
     }
@@ -14052,7 +13676,7 @@ int SNDDRV_queueTransfer(int op, int srcAddr, int dstAddr, int size, int priorit
             slot->f0C = size;
             slot->f0E = priority;
             EI_2B45();
-            SNDDRV_kickTransfers_4668(0);
+            SNDDRV_kickTransfers(0);
             return SNDDRV_state.fCBC;
         }
     }
@@ -14064,10 +13688,7 @@ int SNDDRV_queueTransfer(int op, int srcAddr, int dstAddr, int size, int priorit
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", SNDDRV_queueUpload);
 #ifdef SKIP_ASM
-extern void SNDDRV_kickTransfers_4788(int) __asm__("SNDDRV_kickTransfers");
-extern int SNDDRV_queueTransfer_4788(int, int, int, int, int) __asm__("SNDDRV_queueTransfer");
 extern volatile unsigned char SNDDRV_state_4788[] __asm__("SNDDRV_state");
-int SNDDRV_queueUpload_4788(int, int, int, int, int) __asm__("SNDDRV_queueUpload");
 
 /**
  * Queues a transfer to sound memory in pieces of up to 4 KB and returns the last piece's id.
@@ -14082,7 +13703,7 @@ int SNDDRV_queueUpload_4788(int, int, int, int, int) __asm__("SNDDRV_queueUpload
  * @param priority  the priority
  * @return the id of the last piece, or 0 for a size of 0
  */
-int SNDDRV_queueUpload_4788(int playLoc, int srcAddr, int dstAddr, int byteCount, int priority) {
+int SNDDRV_queueUpload(int playLoc, int srcAddr, int dstAddr, int byteCount, int priority) {
     int transferId = 0;
     int chunkSize;
     int queuedCount;
@@ -14091,10 +13712,10 @@ int SNDDRV_queueUpload_4788(int playLoc, int srcAddr, int dstAddr, int byteCount
         if (!(byteCount > 0xFFF)) chunkSize = byteCount;
         queuedCount = SNDDRV_state_4788[0xCC0];
         while (0x1C - (signed char)queuedCount < 5) {
-            SNDDRV_kickTransfers_4788(0);
+            SNDDRV_kickTransfers(0);
             queuedCount = SNDDRV_state_4788[0xCC0];
         }
-        transferId = SNDDRV_queueTransfer_4788(playLoc, srcAddr, dstAddr, chunkSize, priority);
+        transferId = SNDDRV_queueTransfer(playLoc, srcAddr, dstAddr, chunkSize, priority);
         srcAddr += chunkSize;
         dstAddr += chunkSize;
         byteCount -= chunkSize;
@@ -14114,11 +13735,8 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDDRV_isTransferDone);
    their offsets. */
 /* 16 bytes, SNDDRV_state.fE88[] */
 
-extern struct sAD00 SNDDRV_state;
 
-extern void SNDDRV_startNextTransfer(int);
 
-int SNDDRV_isTransferDone_4898(int) __asm__("SNDDRV_isTransferDone");
 /**
  * Returns whether the sound-memory transfer with id @p key has finished.
  *
@@ -14128,7 +13746,7 @@ int SNDDRV_isTransferDone_4898(int) __asm__("SNDDRV_isTransferDone");
  * @param key  the transfer id
  * @return 1 when done, 0 while pending
  */
-int SNDDRV_isTransferDone_4898(int key) {
+int SNDDRV_isTransferDone(int key) {
     int i;
     if ((signed char)SNDDRV_state.fCC0 <= 0) return 1;
     for (i = 0; i < 28; i++) {
@@ -14152,9 +13770,7 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDDRV_completeTransfer);
    their offsets. */
 /* 16 bytes, SNDDRV_state.fE88[] */
 
-extern struct sAD00 SNDDRV_state;
 
-extern void SNDDRV_kickTransfers(int);
 
 /**
  * Completes a sound-memory transfer the IOP reports done and starts the next one.
@@ -14416,7 +14032,6 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDPLATFORM_memlimits);
    their offsets. */
 /* 16 bytes, SNDDRV_state.fE88[] */
 
-extern struct sAD00 SNDDRV_state;
 
 /**
  * Sets the range of SPU RAM the allocator may use.
@@ -14519,8 +14134,6 @@ int f_4EC8(int *out) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDPLATFORM_filteradd);
 #ifdef SKIP_ASM
-extern void MIX_filteradd_5068(int, int, SNDFILTERDEF *) __asm__("MIX_filteradd");
-
 /**
  * Adds a custom filter to each software-mixer voice of a channel.
  *
@@ -14539,7 +14152,7 @@ int SNDPLATFORM_filteradd(int channelIndex, SNDFILTERDEF *filterDesc) {
     channel = &sndgs.chan[channelIndex];
     if (channel->rendermode & 4) {
         for (i = 0; i < channel->numchan; i++)
-            MIX_filteradd_5068(channel->voices[i] - (sndgs.sso.set.voicesspu + sndgs.sso.set.voicesiopcpu), i, filterDesc);
+            MIX_filteradd(channel->voices[i] - (sndgs.sso.set.voicesspu + sndgs.sso.set.voicesiopcpu), i, filterDesc);
         return 0;
     }
     return -7;
@@ -14549,8 +14162,6 @@ int SNDPLATFORM_filteradd(int channelIndex, SNDFILTERDEF *filterDesc) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDPLATFORM_filterremove);
 #ifdef SKIP_ASM
-extern void MIX_filterremove(int, int);
-
 /**
  * Removes a custom filter from each software-mixer voice of a channel: the one with the given order (MIX_filterremove).
  *
@@ -14727,7 +14338,6 @@ __asm__(
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", System_SetMaxBanks);
 #ifdef SKIP_ASM
-extern void SNDSYS_getopts_52F8(void *) __asm__("SNDSYS_getopts");
 extern void SNDSYS_setopts_52F8(void *) __asm__("SNDSYS_setopts");
 
 /**
@@ -14741,7 +14351,7 @@ extern void SNDSYS_setopts_52F8(void *) __asm__("SNDSYS_setopts");
  */
 int System_SetMaxBanks(int value) {
     SNDSYSOPTS opts;
-    SNDSYS_getopts_52F8(&opts);
+    SNDSYS_getopts(&opts);
     opts.set.maxbanks = value;
     SNDSYS_setopts_52F8(&opts);
     return 0;
@@ -14751,8 +14361,6 @@ int System_SetMaxBanks(int value) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", System_GetMaxBanks);
 #ifdef SKIP_ASM
-extern void SNDSYS_getopts(void *);
-
 /**
  * Reads the number of bank slots (set.maxbanks) from the sound options (SNDSYS_getopts). No callers in the game.
  *
@@ -14770,7 +14378,6 @@ int System_GetMaxBanks(int *outValue) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", System_SetMaxStreams);
 #ifdef SKIP_ASM
-extern void SNDSYS_getopts_5368(void *) __asm__("SNDSYS_getopts");
 extern void SNDSYS_setopts_5368(void *) __asm__("SNDSYS_setopts");
 
 /**
@@ -14783,7 +14390,7 @@ extern void SNDSYS_setopts_5368(void *) __asm__("SNDSYS_setopts");
  */
 int System_SetMaxStreams(int value) {
     SNDSYSOPTS opts;
-    SNDSYS_getopts_5368(&opts);
+    SNDSYS_getopts(&opts);
     opts.set.maxstreams = value;
     SNDSYS_setopts_5368(&opts);
     return 0;
@@ -14793,7 +14400,6 @@ int System_SetMaxStreams(int value) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", System_SetStealEqualPriorityVoices);
 #ifdef SKIP_ASM
-extern void SNDSYS_getopts_53A0(void *) __asm__("SNDSYS_getopts");
 extern void SNDSYS_setopts_53A0(void *) __asm__("SNDSYS_setopts");
 
 /**
@@ -14806,7 +14412,7 @@ extern void SNDSYS_setopts_53A0(void *) __asm__("SNDSYS_setopts");
  */
 int System_SetStealEqualPriorityVoices(int value) {
     SNDSYSOPTS opts;
-    SNDSYS_getopts_53A0(&opts);
+    SNDSYS_getopts(&opts);
     opts.set.stealequalpriorityvoices = value;
     SNDSYS_setopts_53A0(&opts);
     return 0;
@@ -14816,7 +14422,6 @@ int System_SetStealEqualPriorityVoices(int value) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", System_SetRandomSeed);
 #ifdef SKIP_ASM
-extern void SNDSYS_getopts_53D8(void *) __asm__("SNDSYS_getopts");
 extern void SNDSYS_setopts_53D8(void *) __asm__("SNDSYS_setopts");
 
 /**
@@ -14829,7 +14434,7 @@ extern void SNDSYS_setopts_53D8(void *) __asm__("SNDSYS_setopts");
  */
 int System_SetRandomSeed(int value) {
     SNDSYSOPTS opts;
-    SNDSYS_getopts_53D8(&opts);
+    SNDSYS_getopts(&opts);
     opts.set.randomseed = value;
     SNDSYS_setopts_53D8(&opts);
     return 0;
@@ -14839,7 +14444,7 @@ int System_SetRandomSeed(int value) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", System_SetUpdateRate);
 #ifdef SKIP_ASM
-extern void SNDSYS_setopts(void *);
+extern void SNDSYS_setopts_view(void *) __asm__("SNDSYS_setopts");
 
 /**
  * Sets the sound update rate: stores the period 1000 / rate ms in the options (set.updateperiod) and applies them.
@@ -14858,7 +14463,7 @@ int System_SetUpdateRate(float rate) {
     }
     SNDSYS_getopts(&opts);
     opts.set.updateperiod = rate;
-    SNDSYS_setopts(&opts);
+    SNDSYS_setopts_view(&opts);
     return 0;
 }
 #endif
@@ -14891,7 +14496,6 @@ int System_GetUpdateRate(float *outRate) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", System_CapOutputMode);
 #ifdef SKIP_ASM
-int SNDSYS_getopts_i(void *) __asm__("SNDSYS_getopts");
 /**
  * Reports whether an output mode is supported.
  *
@@ -14906,7 +14510,7 @@ int SNDSYS_getopts_i(void *) __asm__("SNDSYS_getopts");
 int System_CapOutputMode(unsigned int kind, int *out) {
     unsigned char info[0xE0];
     *out = 0;
-    SNDSYS_getopts_i(info);
+    SNDSYS_getopts(info);
     switch (kind) {
     case OUTPUTMODE_STEREO:
         if (info[5] >= 2U) {
@@ -14983,7 +14587,6 @@ int System_GetOutputModeName(unsigned int kind, char **out) {
 INCLUDE_ASM("ealib/seg_2B4578", System_SetOutputMode);
 #ifdef SKIP_ASM
 extern int outputmode_5600[] __asm__("outputmode");
-int System_CapOutputMode_5600(int, int *) __asm__("System_CapOutputMode");
 
 /**
  * Selects the output mode used at the next start (outputmode), if System_CapOutputMode says it is supported.
@@ -14995,7 +14598,7 @@ int System_CapOutputMode_5600(int, int *) __asm__("System_CapOutputMode");
  */
 int System_SetOutputMode(int outputMode) {
     int buf[4];
-    System_CapOutputMode_5600(outputMode, buf);
+    System_CapOutputMode(outputMode, buf);
     if (buf[0] == 0) {
         return RESULT_ERR_INVOPT;
     }
@@ -15024,8 +14627,6 @@ int System_GetOutputMode(int *outMode) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", System_CapOutputSampleRate);
 #ifdef SKIP_ASM
-extern int SNDSYS_getopts_5660(struct SNDSYSOPTS *) __asm__("SNDSYS_getopts");
-
 /**
  * Returns the supported output rate closest to a requested one for a device.
  *
@@ -15039,7 +14640,7 @@ extern int SNDSYS_getopts_5660(struct SNDSYSOPTS *) __asm__("SNDSYS_getopts");
  */
 int System_CapOutputSampleRate(int mode, int rate, int *out) {
     struct SNDSYSOPTS cfg;
-    SNDSYS_getopts_5660(&cfg);
+    SNDSYS_getopts(&cfg);
     switch (mode) {
     case DEVICE_MAIN:
         if (rate <= 24000) *out = 24000;
@@ -15062,7 +14663,6 @@ int System_CapOutputSampleRate(int mode, int rate, int *out) {
 INCLUDE_ASM("ealib/seg_2B4578", System_SetOutputSampleRate);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int SNDSYS_getopts_5710(void *) __asm__("SNDSYS_getopts");
 
 
 /**
@@ -15077,7 +14677,7 @@ extern int SNDSYS_getopts_5710(void *) __asm__("SNDSYS_getopts");
  */
 int System_SetOutputSampleRate(int index, int value) {
     SNDSYSOPTS opts;
-    SNDSYS_getopts_5710(&opts);
+    SNDSYS_getopts(&opts);
     { int lim = 0xFFFF; value = value > lim ? lim : value; }
     opts.set.outputrate = value & 0xFF;
     switch (index) {
@@ -15090,7 +14690,7 @@ int System_SetOutputSampleRate(int index, int value) {
     default:
         return RESULT_ERR_INVOPT;
     }
-    SNDSYS_setopts(&opts);
+    SNDSYS_setopts_view(&opts);
     return RESULT_OK;
 }
 #endif
@@ -15098,8 +14698,6 @@ int System_SetOutputSampleRate(int index, int value) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", System_GetOutputSampleRate);
 #ifdef SKIP_ASM
-extern void SNDSYS_getopts_5788(SNDSYSOPTS *) __asm__("SNDSYS_getopts");
-
 /**
  * Reads a device's output rate from the sound options (set.outputrate for 0, set.outputrateiopcpu for 1). No callers in
  * the game.
@@ -15112,7 +14710,7 @@ int System_GetOutputSampleRate(int index, int *outValue) {
     SNDSYSOPTS opts;
 
     *outValue = 0;
-    SNDSYS_getopts_5788(&opts);
+    SNDSYS_getopts(&opts);
     switch (index) {
     case DEVICE_MAIN:
         *outValue = opts.set.outputrate;
@@ -15130,8 +14728,6 @@ int System_GetOutputSampleRate(int index, int *outValue) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", System_CapVoices);
 #ifdef SKIP_ASM
-extern int SNDSYS_getopts_57F0(void *) __asm__("SNDSYS_getopts");
-
 /**
  * Returns the most voices a device supports: options byte +0x06, +0x07 or +0x08 for device 0, 1 or 2.
  *
@@ -15144,7 +14740,7 @@ extern int SNDSYS_getopts_57F0(void *) __asm__("SNDSYS_getopts");
 int System_CapVoices(int index, int *outValue) {
     unsigned char buf[0xE0];
     *outValue = 0;
-    SNDSYS_getopts_57F0(buf);
+    SNDSYS_getopts(buf);
     switch (index) {
     case DEVICE_MAIN: *outValue = buf[6]; break;
     case DEVICE_IOP: *outValue = buf[7]; break;
@@ -15160,7 +14756,6 @@ INCLUDE_ASM("ealib/seg_2B4578", System_SetVoices);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 // Stores v into config byte 0x2E/0x2F/0x30 (which 0..2) and writes the config back.
-extern int SNDSYS_getopts_5880(void *) __asm__("SNDSYS_getopts");
 extern void SNDSYS_setopts_5880(void *) __asm__("SNDSYS_setopts");
 
 /**
@@ -15175,7 +14770,7 @@ extern void SNDSYS_setopts_5880(void *) __asm__("SNDSYS_setopts");
  */
 int System_SetVoices(int which, int value) {
     SNDSYSOPTS opts;
-    SNDSYS_getopts_5880(&opts);
+    SNDSYS_getopts(&opts);
     switch (which) {
     case DEVICE_MAIN:
         opts.set.voicesmaincpu = value;
@@ -15207,7 +14802,7 @@ INCLUDE_ASM("ealib/seg_2B4578", System_GetVoices);
  */
 int System_GetVoices(int index, int *outValue) {
     SNDSYSOPTS opts;
-    SNDSYS_getopts_5880(&opts);
+    SNDSYS_getopts(&opts);
     switch (index) {
     case DEVICE_MAIN: *outValue = opts.set.voicesmaincpu; break;
     case DEVICE_IOP: *outValue = opts.set.voicesiopcpu; break;
@@ -15221,7 +14816,6 @@ int System_GetVoices(int index, int *outValue) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", System_SetResampleQuality);
 #ifdef SKIP_ASM
-extern void SNDSYS_getopts_5998(void *) __asm__("SNDSYS_getopts");
 extern void SNDSYS_setopts_5998(void *) __asm__("SNDSYS_setopts");
 
 /**
@@ -15236,7 +14830,7 @@ extern void SNDSYS_setopts_5998(void *) __asm__("SNDSYS_setopts");
  */
 int System_SetResampleQuality(int index, float value) {
     SNDSYSOPTS opts;
-    SNDSYS_getopts_5998(&opts);
+    SNDSYS_getopts(&opts);
     switch (index) {
     case DEVICE_MAIN:
         opts.set.resamplequality = (int)(value * 100.0f);
@@ -15257,7 +14851,6 @@ INCLUDE_ASM("ealib/seg_2B4578", System_GetResampleQuality);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 // Reads byte 0x40 (which 0) or 0x41 (which 1) of the current config as a 0..1 float.
-extern void SNDSYS_getopts_5A28(void *) __asm__("SNDSYS_getopts");
 
 /**
  * Reads a device's resampling quality: set.resamplequality or iopcpuresamplequality (options byte +0x40 or +0x41)
@@ -15269,7 +14862,7 @@ extern void SNDSYS_getopts_5A28(void *) __asm__("SNDSYS_getopts");
  */
 int System_GetResampleQuality(int which, float *out) {
     SNDSYSOPTS opts;
-    SNDSYS_getopts_5A28(&opts);
+    SNDSYS_getopts(&opts);
     switch (which) {
     case DEVICE_MAIN:
         *out = opts.set.resamplequality * 0.01f;
@@ -15339,7 +14932,6 @@ int func_003C5AB8(void) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", System_SetSndLoadsIopModules);
 #ifdef SKIP_ASM
-extern void SNDSYS_getopts_5AC0(void *) __asm__("SNDSYS_getopts");
 extern void SNDSYS_setopts_5AC0(void *) __asm__("SNDSYS_setopts");
 
 /**
@@ -15352,7 +14944,7 @@ extern void SNDSYS_setopts_5AC0(void *) __asm__("SNDSYS_setopts");
  */
 int System_SetSndLoadsIopModules(int value) {
     SNDSYSOPTS opts;
-    SNDSYS_getopts_5AC0(&opts);
+    SNDSYS_getopts(&opts);
     opts.set.loadiopmodules = value;
     SNDSYS_setopts_5AC0(&opts);
     return 0;
@@ -15362,7 +14954,6 @@ int System_SetSndLoadsIopModules(int value) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", System_SetIopModulePath);
 #ifdef SKIP_ASM
-extern void SNDSYS_getopts_5AF8(void *) __asm__("SNDSYS_getopts");
 extern void SNDSYS_setopts_5AF8(void *) __asm__("SNDSYS_setopts");
 
 /**
@@ -15375,7 +14966,7 @@ extern void SNDSYS_setopts_5AF8(void *) __asm__("SNDSYS_setopts");
  */
 int System_SetIopModulePath(char *value) {
     SNDSYSOPTS opts;
-    SNDSYS_getopts_5AF8(&opts);
+    SNDSYS_getopts(&opts);
     opts.set.iopmodulepath = value;
     SNDSYS_setopts_5AF8(&opts);
     return 0;
@@ -15385,8 +14976,6 @@ int System_SetIopModulePath(char *value) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", System_SetDtsQuality);
 #ifdef SKIP_ASM
-extern void SNDSYS_setopts(void *);
-
 /**
  * Sets the DTS encoder quality: quality * 100 into set.dtsquality, then applies the options.
  *
@@ -15400,7 +14989,7 @@ int System_SetDtsQuality(float value) {
     SNDSYSOPTS sysOpts;
     SNDSYS_getopts(&sysOpts);
     sysOpts.set.dtsquality = (int)(value * 100.0f);
-    SNDSYS_setopts(&sysOpts);
+    SNDSYS_setopts_view(&sysOpts);
     return 0;
 }
 #endif
@@ -15408,7 +14997,6 @@ int System_SetDtsQuality(float value) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", System_SetRouteMainFxToIop);
 #ifdef SKIP_ASM
-extern void SNDSYS_getopts_5B80(void *) __asm__("SNDSYS_getopts");
 extern void SNDSYS_setopts_5B80(void *) __asm__("SNDSYS_setopts");
 
 /**
@@ -15422,7 +15010,7 @@ extern void SNDSYS_setopts_5B80(void *) __asm__("SNDSYS_setopts");
  */
 int System_SetRouteMainFxToIop(int value) {
     SNDSYSOPTS opts;
-    SNDSYS_getopts_5B80(&opts);
+    SNDSYS_getopts(&opts);
     opts.set.routemaincpufxtoiopcpu = value;
     SNDSYS_setopts_5B80(&opts);
     return 0;
@@ -15432,7 +15020,6 @@ int System_SetRouteMainFxToIop(int value) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", System_SetRouteHardwareFxToIop);
 #ifdef SKIP_ASM
-extern void SNDSYS_getopts_5BB8(void *) __asm__("SNDSYS_getopts");
 extern void SNDSYS_setopts_5BB8(void *) __asm__("SNDSYS_setopts");
 
 /**
@@ -15445,7 +15032,7 @@ extern void SNDSYS_setopts_5BB8(void *) __asm__("SNDSYS_setopts");
  */
 int System_SetRouteHardwareFxToIop(int value) {
     SNDSYSOPTS opts;
-    SNDSYS_getopts_5BB8(&opts);
+    SNDSYS_getopts(&opts);
     opts.set.routespufxtoiopcpu = value;
     SNDSYS_setopts_5BB8(&opts);
     return 0;
@@ -15468,7 +15055,6 @@ int func_003C5BF0(void) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", System_SetAbortHandler);
 #ifdef SKIP_ASM
-extern void SNDSYS_getopts_5BF8(void *) __asm__("SNDSYS_getopts");
 extern void SNDSYS_setopts_5BF8(void *) __asm__("SNDSYS_setopts");
 
 /**
@@ -15482,7 +15068,7 @@ extern void SNDSYS_setopts_5BF8(void *) __asm__("SNDSYS_setopts");
  */
 int System_SetAbortHandler(void (*value)(void)) {
     SNDSYSOPTS opts;
-    SNDSYS_getopts_5BF8(&opts);
+    SNDSYS_getopts(&opts);
     opts.vec.abortmsg = value;
     SNDSYS_setopts_5BF8(&opts);
     return 0;
@@ -15493,7 +15079,7 @@ int System_SetAbortHandler(void (*value)(void)) {
 INCLUDE_ASM("ealib/seg_2B4578", System_Init);
 #ifdef SKIP_ASM
 int SNDSYS_setopts_i(void *) __asm__("SNDSYS_setopts");
-extern int SNDSYSI_init(int, int, int);
+extern int SNDSYSI_init_view(int, int, int) __asm__("SNDSYSI_init");
 extern int pheap;
 extern unsigned int outputmode;
 extern int heapsize;
@@ -15562,7 +15148,7 @@ int System_Init(int headerVersion) {
         info.set.outputrateiopcpu = ia;
     }
     SNDSYS_setopts_i(&info);
-    SNDSYSI_init(pheap, heapsize, headerVersion);
+    SNDSYSI_init_view(pheap, heapsize, headerVersion);
     return RESULT_OK;
 }
 #endif
@@ -15584,8 +15170,6 @@ int System_IsInited(void) {
 INCLUDE_ASM("ealib/seg_2B4578", System_Restore);
 #ifdef SKIP_ASM
 extern int pheap_5E08[] __asm__("pheap");
-void SNDSYS_restore_5E08(void) __asm__("SNDSYS_restore");
-int System_Restore_5E08(void) __asm__("System_Restore");
 /**
  * Shuts the sound system down (SNDSYS_restore) and clears the heap pointer pheap.
  *
@@ -15593,8 +15177,8 @@ int System_Restore_5E08(void) __asm__("System_Restore");
  *
  * @return 0
  */
-int System_Restore_5E08(void) {
-    SNDSYS_restore_5E08();
+int System_Restore(void) {
+    SNDSYS_restore();
     pheap_5E08[0] = 0;
     return 0;
 }
@@ -15628,7 +15212,6 @@ int Memory_SetHeap(int device, int heap, int heapSize) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", Memory_GetHeap);
 #ifdef SKIP_ASM
-extern int System_IsInited();
 extern int pheap_5E58[] __asm__("pheap");
 extern int heapsize_5E58[] __asm__("heapsize");
 
@@ -15662,7 +15245,6 @@ int Memory_GetHeap(int device, int *outHeap, int *outSize) {
 INCLUDE_ASM("ealib/seg_2B4578", Memory_SetHeapFastRam);
 #ifdef SKIP_ASM
 typedef struct { char pad0[0x64]; int a; int b; char pad1[0xE0 - 0x6C]; } S_5ED0;
-extern void SNDSYS_setopts(void *);
 
 /**
  * Sets a fast work buffer and its size (options +0x64, +0x68) and applies the options.
@@ -15679,7 +15261,7 @@ int Memory_SetHeapFastRam(int firstValue, int secondValue) {
     SNDSYS_getopts(&sysOpts);
     sysOpts.a = firstValue;
     sysOpts.b = secondValue;
-    SNDSYS_setopts(&sysOpts);
+    SNDSYS_setopts_view(&sysOpts);
     return 0;
 }
 #endif
@@ -15714,8 +15296,6 @@ int Memory_SetHeapThreshold(int index, float value) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", Memory_GetHeapThreshold);
 #ifdef SKIP_ASM
-extern void SNDSYS_getopts(void *);
-
 /**
  * Reads device 0's heap threshold: set.sndheapthreshold (options byte +0x4B) times 0.01. No callers in the game.
  *
@@ -15740,7 +15320,6 @@ int Memory_GetHeapThreshold(int index, float *outValue) {
 INCLUDE_ASM("ealib/seg_2B4578", Profile_SetFunctionProfiler);
 #ifdef SKIP_ASM
 typedef struct { char pad0[0xCC]; int a; int b; char pad1[0xE0 - 0xD4]; } S_5FD0;
-extern void SNDSYS_setopts(void *);
 
 /**
  * Installs the sound library's function-profiler hooks: stores @p firstValue and @p secondValue in the options' vector
@@ -15757,7 +15336,7 @@ int Profile_SetFunctionProfiler(int firstValue, int secondValue) {
     SNDSYS_getopts(&sysOpts);
     sysOpts.a = firstValue;
     sysOpts.b = secondValue;
-    SNDSYS_setopts(&sysOpts);
+    SNDSYS_setopts_view(&sysOpts);
     return 0;
 }
 #endif
@@ -15882,8 +15461,6 @@ int SNDI_validrendermode(int *idx, struct SNDIPATCHHEADER *patchHeader) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDMEM_gethighwater);
 #ifdef SKIP_ASM
-int SNDMEM_gethighwater_6240(void) __asm__("SNDMEM_gethighwater");
-
 /**
  * Returns the sound heap's high-water mark as a percentage: (size - lowest free mark) * 100 / size.
  *
@@ -15891,7 +15468,7 @@ int SNDMEM_gethighwater_6240(void) __asm__("SNDMEM_gethighwater");
  *
  * @return the most of the heap ever used, in percent
  */
-int SNDMEM_gethighwater_6240(void) {
+int SNDMEM_gethighwater(void) {
     int temp_3;
 
     temp_3 = sndgs.mm->heapsize;
@@ -16161,7 +15738,6 @@ void *SNDBANKI_getppatch(BANKVER5* bank, int patchNum) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDPKTPLAYI_gethighchannel);
 #ifdef SKIP_ASM
-
 /**
  * Returns which of a voice's channels runs on the highest hardware voice.
  *
@@ -16206,7 +15782,6 @@ int SNDPKTPLAYI_overhead(int maxPackets) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDPKTPLAY_overhead);
 #ifdef SKIP_ASM
-int SNDPLATFORM_packetoverhead(void);
 /**
  * Returns the memory a packet player instance needs: SNDPKTPLAYI_overhead's size plus the platform's (SNDPLATFORM_packetoverhead).
  *
@@ -16223,7 +15798,6 @@ int SNDPKTPLAY_overhead(int maxPackets) {
 
 #ifdef SKIP_ASM
 /* sndpps: the packet player's state (SNDPACKETSTATE, ealib/snd.h): queued callbacks, then one channel per stream. */
-extern struct SNDPACKETSTATE sndpps;
 #endif
 
 //100%
@@ -16285,19 +15859,8 @@ found:
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDPKTPLAY_start);
 #ifdef SKIP_ASM
-extern int f_6158_6760(int *, SNDIPATCHHEADER *) __asm__("SNDI_validrendermode");
-extern void f_0C18_6760(int, int *, int *) __asm__("SNDPLATFORM_getvoicerange");
-extern int f_A0B0_6760(int, int, int *, int, int) __asm__("SNDVOICEI_alloc");
-extern unsigned char f_6580_6760(int, int) __asm__("SNDPKTPLAYI_gethighchannel");
-extern void f_A938_6760(int) __asm__("iSNDcalcpitch");
-extern void f_A7B0_6760(int) __asm__("func_003BA7B0");
-extern void f_A740_6760(int, int) __asm__("SNDI_updateFxSend");
-extern int f_E1B0_6760(int, int, int, int, int, int, SNDSAMPLEFORMAT *, SNDSAMPLEATTR *)
-    __asm__("SNDPLATFORM_packetplay");
 extern void f_A550_6760(int) __asm__("SNDVOICEI_free");
 
-int SNDPKTPLAY_start_impl(int packetinstancehandle, SNDSAMPLEFORMAT *pssf, SNDSAMPLEATTR *pssa, SNDPLAYOPTS *pspo)
-    __asm__("SNDPKTPLAY_start");
 /**
  * Starts a packet player instance playing: allocates voices and sets them up for the sample format and options.
  *
@@ -16314,7 +15877,7 @@ int SNDPKTPLAY_start_impl(int packetinstancehandle, SNDSAMPLEFORMAT *pssf, SNDSA
  * @param pspo  the play options
  * @return the sound handle, -9 when no voice could be had, or the platform's error
  */
-int SNDPKTPLAY_start_impl(int packetinstancehandle, SNDSAMPLEFORMAT *pssf, SNDSAMPLEATTR *pssa, SNDPLAYOPTS *pspo) {
+int SNDPKTPLAY_start(int packetinstancehandle, SNDSAMPLEFORMAT *pssf, SNDSAMPLEATTR *pssa, SNDPLAYOPTS *pspo) {
     SNDIPATCHHEADER ph;
     SNDPACKETCHAN *ppchan;
     int minvoicerange;
@@ -16349,17 +15912,17 @@ int SNDPKTPLAY_start_impl(int packetinstancehandle, SNDSAMPLEFORMAT *pssf, SNDSA
         ppchan->ptsdata[i] = pssa->ptsdata[i];
     }
     while (!done) {
-        rendermode = f_6158_6760(&rendermodeindex, &ph);
+        rendermode = SNDI_validrendermode(&rendermodeindex, &ph);
         if (rendermode == 0) {
             break;
         }
-        f_0C18_6760(rendermode, &minvoicerange, &maxvoicerange);
-        voice = f_A0B0_6760(voicesneeded, 101, &shandle, minvoicerange, maxvoicerange);
+        SNDPLATFORM_getvoicerange(rendermode, &minvoicerange, &maxvoicerange);
+        voice = SNDVOICEI_alloc(voicesneeded, 101, &shandle, minvoicerange, maxvoicerange);
         if (voice < 0) {
             ppchan->shandle = -9;
         } else {
             ppchan->shandle = shandle;
-            ppchan->masterpacketchan = f_6580_6760(voice, pssf->channels);
+            ppchan->masterpacketchan = SNDPKTPLAYI_gethighchannel(voice, pssf->channels);
             pVoice = &sndgs.chan[voice];
             pVoice->builtinazimuth = 0;
             pVoice->azimuth = pspo->azimuth;
@@ -16397,10 +15960,11 @@ int SNDPKTPLAY_start_impl(int packetinstancehandle, SNDSAMPLEFORMAT *pssf, SNDSA
             pVoice->numchan = pssf->channels;
             pVoice->rendermode = rendermode;
             pVoice->detunepitch = 0;
-            f_A938_6760(voice);
-            f_A7B0_6760(voice);
-            f_A740_6760(0, voice);
-            ret = f_E1B0_6760(packetinstancehandle, voice, pspo->timemult, pspo->filteramount, pspo->lowpasscutoff,
+            iSNDcalcpitch(voice);
+            func_003BA7B0(voice);
+            SNDI_updateFxSend(0, voice);
+            ret = SNDPLATFORM_packetplay(packetinstancehandle, voice, pspo->timemult, pspo->filteramount,
+                                         pspo->lowpasscutoff,
                               pspo->highpasscutoff, pssf, pssa);
             if (ret >= 0) {
                 break;
@@ -16476,7 +16040,6 @@ int SNDPKTPLAY_submit(int instanceHandle, SNDPACKET *packet)
 INCLUDE_ASM("ealib/seg_2B4578", SNDPKTPLAY_submitspace);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern struct SNDPACKETSTATE sndpps;
 
 /**
  * Returns how many more packets a packet player instance can take: capacity - 1 - the most any channel has pending.
@@ -16501,7 +16064,6 @@ int SNDPKTPLAY_submitspace(int instanceHandle) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDPKTPLAY_framesoutstanding);
 #ifdef SKIP_ASM
-extern struct SNDPACKETSTATE sndpps;
 /**
  * Returns the frames a packet player instance still has to play: those queued (totalframes) plus those on the voices
  * (outstandingframes).
@@ -16521,7 +16083,6 @@ int SNDPKTPLAY_framesoutstanding(int i) {
 INCLUDE_ASM("ealib/seg_2B4578", SNDPKTPLAY_hardwareframesoutstanding);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern struct SNDPACKETSTATE sndpps;
 
 /**
  * Returns the frames a packet player instance has handed to its voices but not yet played (outstandingframes).
@@ -16553,12 +16114,8 @@ int SNDPKTPLAY_purge(void) {
 INCLUDE_ASM("ealib/seg_2B4578", SNDPKTPLAY_stop);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern struct SNDPACKETSTATE sndpps;
 
-extern void SNDMEMI_free();
 
-extern void f_89E0_6CE8(int) __asm__("SNDstop");
-extern void SNDPKTPLAYI_flushcallbackdata(void);
 extern int f_6CE0_6CE8(int, int, int) __asm__("SNDPKTPLAY_purge");
 
 /**
@@ -16574,7 +16131,7 @@ int SNDPKTPLAY_stop(int instanceHandle) {
     SNDPACKETCHAN *instance = sndpps.ppc[instanceHandle];
     int i = 0;
 
-    f_89E0_6CE8(instance->shandle);
+    SNDstop(instance->shandle);
     SNDPKTPLAYI_flushcallbackdata();
     f_6CE0_6CE8(instanceHandle, 0, 0x7FFFFFFF);
     instance->shandle = -1;
@@ -16590,7 +16147,6 @@ int SNDPKTPLAY_stop(int instanceHandle) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDPKTPLAY_destroy);
 #ifdef SKIP_ASM
-void SNDPLATFORM_packetplaydestroy_6DA0(void) __asm__("SNDPLATFORM_packetplaydestroy");
 typedef struct { char pad[0x304]; int arr[100]; } W_6DA0;
 extern W_6DA0 sndpps_6DA0 __asm__("sndpps");
 
@@ -16603,7 +16159,7 @@ extern W_6DA0 sndpps_6DA0 __asm__("sndpps");
  * @return 0
  */
 int SNDPKTPLAY_destroy(int instanceHandle) {
-    SNDPLATFORM_packetplaydestroy_6DA0();
+    SNDPLATFORM_packetplaydestroy();
     sndpps_6DA0.arr[instanceHandle] = 0;
     return 0;
 }
@@ -16715,7 +16271,6 @@ unsigned int SNDPKTPLAYI_get(int id, int channel, int *len, int *flag) {
 INCLUDE_ASM("ealib/seg_2B4578", SNDPKTPLAYI_freeframes);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern struct SNDPACKETSTATE sndpps;
 
 /**
  * Reports frames a packet player has finished playing.
@@ -16776,10 +16331,6 @@ void SNDPKTPLAYI_flushcallbackdata(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDrelease);
 #ifdef SKIP_ASM
-extern int fA6E8_7138(int soundHandle) __asm__("SNDVOICEI_get");
-extern int fAA00_7138(int, int *) __asm__("iSNDpatchkey");
-extern void f2440_7138(int) __asm__("SNDPLATFORM_stop");
-
 /**
  * Releases a sound: moves each of its voices into the release part of its volume envelope.
  *
@@ -16793,16 +16344,16 @@ extern void f2440_7138(int) __asm__("SNDPLATFORM_stop");
  */
 int SNDrelease(int soundHandle) {
     int setVoice;
-    int voice = fA6E8_7138(soundHandle);
+    int voice = SNDVOICEI_get(soundHandle);
     if (voice >= 0) {
         SNDGLOBALSTATE *sndGlobals;
         setVoice = -1;
         sndGlobals = &sndgs;
-        while (fAA00_7138(voice, &setVoice) != 0) {
+        while (iSNDpatchkey(voice, &setVoice) != 0) {
             CHANPUB *channel = &sndGlobals->chan[setVoice];
             signed char nextSegment = channel->releaseenvelope;
             if (nextSegment < 0) {
-                f2440_7138(setVoice);
+                SNDPLATFORM_stop(setVoice);
             } else if (channel->curenvelope < nextSegment) {
                 int duration;
                 channel->curenvelope = (unsigned char)channel->releaseenvelope;
@@ -16819,7 +16370,6 @@ int SNDrelease(int soundHandle) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SND_attrsetdef);
 #ifdef SKIP_ASM
-
 /**
  * Fills sample attributes with their defaults.
  *
@@ -17089,7 +16639,6 @@ struct S_7AB0 {
     struct Obj_7AB0 *obj;
 };
 extern char MIX_fxSendBuffer_7AB0[] __asm__("MIX_fxSendBuffer");
-extern void MIXI_interpolatemix_7AB0(struct Snd_7AB0 *snd, void *name, float from, float to) __asm__("MIXI_interpolatemix");
 
 /**
  * Plays the first 16 frames of a mixer voice while ramping its gains to their new values.
@@ -17122,7 +16671,8 @@ int SNDMIXI_volramp(struct S_7AB0 *mixVoice) {
     for (i = 0; i < 1; i++) {
         if (sndmix.unk_0F[i] != 0) {
             if (mixVoice->a[i] != mixVoice->b[i]) {
-                MIXI_interpolatemix_7AB0(((struct Snd_7AB0*)sndmix.ptempbuf[1]), MIX_fxSendBuffer_7AB0, mixVoice->a[i], mixVoice->b[i]);
+                MIXI_interpolatemix(
+                        ((struct Snd_7AB0*)sndmix.ptempbuf[1]), MIX_fxSendBuffer_7AB0, mixVoice->a[i], mixVoice->b[i]);
                 mixVoice->a[i] = mixVoice->b[i];
             } else if (mixVoice->b[i] != 0.0f) {
                 ((void (*)(int, struct Snd_7AB0*, void*, float))sndmix.mix)(0x10, ((struct Snd_7AB0*)sndmix.ptempbuf[1]), MIX_fxSendBuffer_7AB0, mixVoice->b[i]);
@@ -17131,7 +16681,8 @@ int SNDMIXI_volramp(struct S_7AB0 *mixVoice) {
     }
     for (i = 0; i < sndmix.mc.outputchannels; i++) {
         if (mixVoice->cur[i] != mixVoice->want[i]) {
-            MIXI_interpolatemix_7AB0(((struct Snd_7AB0*)sndmix.ptempbuf[1]), sndmix.pmixbuf[i], mixVoice->cur[i], mixVoice->want[i]);
+            MIXI_interpolatemix(
+                    ((struct Snd_7AB0*)sndmix.ptempbuf[1]), sndmix.pmixbuf[i], mixVoice->cur[i], mixVoice->want[i]);
             mixVoice->cur[i] = mixVoice->want[i];
         } else if (mixVoice->want[i] != 0.0f) {
             ((void (*)(int, struct Snd_7AB0*, void*, float))sndmix.mix)(0x10, ((struct Snd_7AB0*)sndmix.ptempbuf[1]), sndmix.pmixbuf[i], mixVoice->want[i]);
@@ -17200,19 +16751,12 @@ struct S_7D00 {
 /* sndmix's free-pool counter: addressed as its own symbol, as in landed SNDPLATFORM_init */
 extern unsigned int D_00515D24_7D00 __asm__("D_00515D24");
 extern void SNDI_New_7D00() __asm__("SNDI_New");
-extern void SNDI_Delete_7D00() __asm__("SNDI_Delete");
 extern void f_C918_7D00(void (*)()) __asm__("CODASetNew");
 extern void f_C928_7D00(void (*)()) __asm__("CODASetDelete");
 extern void f_58A0_7D00(void) __asm__("SNDSYS_entercritical");
 extern void f_58D8_7D00(void) __asm__("SNDSYS_leavecritical");
 extern char *f_5C60_7D00(int) __asm__("SNDMEMI_alloc");
 extern void *memset_7D00(void *, int, int) __asm__("memset");
-extern void f_9268_7D00(void) __asm__("MIXI_initunpack16");
-extern void f_92B0_7D00(void) __asm__("MIXI_initunpackxa");
-extern void f_92F8_7D00(void) __asm__("MIXI_initunpackmt");
-extern void f_8128_7D00(void) __asm__("MIX_reset");
-extern void f_A7A0_7D00(struct D_7D00 *) __asm__("SFILTER_ft16init");
-extern void f_8F48_7D00(int *, struct D_7D00 *) __asm__("SFILTER_add");
 
 /* MIX_create (On Tour smixer.c, PSP debug 0x00354D18): allocation statements in On Tour's `a[i] = alloc(); b[i] = a[i];` form. */
 extern struct S_7D00 sndmix_7D00 __asm__("sndmix");
@@ -17235,7 +16779,7 @@ void MIX_create(struct MIXCONFIG *cfg) {
     char *pool;
 
     f_C918_7D00(SNDI_New_7D00);
-    f_C928_7D00(SNDI_Delete_7D00);
+    f_C928_7D00(SNDI_Delete);
     for (i = 0; i < 1; i++) {
         sndmix_7D00.clr[i] = 0;
     }
@@ -17276,16 +16820,16 @@ void MIX_create(struct MIXCONFIG *cfg) {
         memset_7D00(sndmix_7D00.p1DC, 0, sndmix_7D00.cfg.inputchannels * 0x60);
     }
     f_58D8_7D00();
-    f_9268_7D00();
-    f_92B0_7D00();
-    f_92F8_7D00();
-    f_8128_7D00();
+    MIXI_initunpack16();
+    MIXI_initunpackxa();
+    MIXI_initunpackmt();
+    MIX_reset();
     for (i = 0; i < sndmix_7D00.cfg.outputchannels; i++) {
         sndmix_7D00.c[i] = 0;
-        f_A7A0_7D00(&sndmix_7D00.d[i]);
+        SFILTER_ft16init(&sndmix_7D00.d[i]);
         sndmix_7D00.d[i].h = 0;
         sndmix_7D00.d[i].b = 0;
-        f_8F48_7D00(&sndmix_7D00.c[i], &sndmix_7D00.d[i]);
+        SFILTER_add(&sndmix_7D00.c[i], &sndmix_7D00.d[i]);
         memset_7D00(sndmix_7D00.b2[i], 0, 0x800);
     }
 }
@@ -17381,7 +16925,6 @@ struct G_8158 {
 };
 extern unsigned char D_0050AA62_8158 __asm__("D_0050AA62");
 extern struct Obj_8158 *f_5C60_8158(int) __asm__("SNDMEMI_alloc");
-extern void f_8F48_8158(int *, struct Obj_8158 *) __asm__("SFILTER_add");
 extern void f_B280_8158(struct Obj_8158 *, int, int) __asm__("SFILTER_timestretchinit");
 
 extern struct G_8158 sndmix_8158 __asm__("sndmix");
@@ -17466,7 +17009,7 @@ void MIX_playinit(int id, int fmt, int ch, int sampleData, int loopStart, int st
         ((struct Obj_8158*)ent->pups)->x1A = prio;
         sndmix_8158.fn[n][k](((struct Obj_8158*)ent->pups), &initParams);
         (*(int*)&ent->unpackgetframe) = ((int)initParams.unpackgetframe);
-        f_8F48_8158(&(*(int*)&ent->filterhead), ((struct Obj_8158*)ent->pups));
+        SFILTER_add(&(*(int*)&ent->filterhead), ((struct Obj_8158*)ent->pups));
     }
     if (strm != 0) {
         if (ch != 0) {
@@ -17477,7 +17020,7 @@ void MIX_playinit(int id, int fmt, int ch, int sampleData, int loopStart, int st
         ((struct Obj_8158*)ent->ptss)->x18 = 200;
         ((struct Obj_8158*)ent->ptss)->x1A = prio;
         f_B280_8158(((struct Obj_8158*)ent->ptss), strm, id);
-        f_8F48_8158(&(*(int*)&ent->filterhead), ((struct Obj_8158*)ent->ptss));
+        SFILTER_add(&(*(int*)&ent->filterhead), ((struct Obj_8158*)ent->ptss));
     }
     ent->status = 1;
 }
@@ -17526,8 +17069,6 @@ void MIX_play(int voice) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", MIXI_stop);
 #ifdef SKIP_ASM
-extern void MIX_stop(int idx);
-
 /**
  * Stops a mixer voice whose decoder ran out (MIX_stop), then reports it through the hook at +0x08 of sndmix.
  *
@@ -17642,7 +17183,6 @@ struct G_85D0 {
 extern float MIX_fxSendBuffer_85D0[] __asm__("MIX_fxSendBuffer");
 extern void f6210_85D0(void *, int, int) __asm__("memset");
 extern int f7AB0_85D0(struct SNDMIXVOICE *) __asm__("SNDMIXI_volramp");
-extern void f8430_85D0(int) __asm__("MIXI_stop");
 
 extern struct G_85D0 sndmix_85D0 __asm__("sndmix");
 /**
@@ -17690,7 +17230,7 @@ void MIX_audioslice(int *outs, int n) {
             if (framesLeft != 0) {
                 framesMixed = ((int (*)(struct Obj_85D0*, int, int, float*, int))((struct SFILTERNODE*)voiceState->filterhead)->filterfn)(((struct SFILTERNODE*)voiceState->filterhead), framesLeft, sndmix_85D0.fB0, sndmix_85D0.snd, 0);
                 if (framesMixed < 0) {
-                    f8430_85D0(j);
+                    MIXI_stop(j);
                 } else if (framesMixed != 0) {
                     voiceState->lastmixed = sndmix_85D0.snd[framesMixed - 1];
                     // PC: an online catch-up out of sight leaves the effects' voices out (host/plat/audio.c)
@@ -17729,8 +17269,6 @@ void MIX_audioslice(int *outs, int n) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", MIX_audio);
 #ifdef SKIP_ASM
-extern void MIX_audioslice_8968(int *, int) __asm__("MIX_audioslice");
-
 /**
  * Mixes a block of frames into the output buffers, 512 frames at a time.
  *
@@ -17748,7 +17286,7 @@ void MIX_audio(int *src, int len) {
         buf[i] = src[i];
     }
     while (len > 0) {
-        MIX_audioslice_8968(buf, len < 513 ? len : 0x200);
+        MIX_audioslice(buf, len < 513 ? len : 0x200);
         for (i = 0; i < sndmix.mc.outputchannels; i++) {
             buf[i] += sndmix.outputframeincr;
         }
@@ -17822,8 +17360,6 @@ struct sB40Ent {                    /* 0x60, sndmix_8A88.f1DC[] (one per mixer v
 
 extern struct sB40Node *SNDMEMI_alloc_8A88(int) __asm__("SNDMEMI_alloc");
 extern void SFILTER_rsfinit_8A88(struct sB40Node *, int, int) __asm__("SFILTER_rsfinit");
-extern void SFILTER_add_8A88(struct sB40Node **, struct sB40Node *) __asm__("SFILTER_add");
-extern void SFILTER_rsfsetpitch_8A88(struct sB40Node *, int) __asm__("SFILTER_rsfsetpitch");
 
 /**
  * Sets a mixer voice's pitch, adding its resampling filter on first use.
@@ -17848,17 +17384,15 @@ void MIX_setpitch(int idx, int n) {
         voiceState->f50->f18 = 160;
         voiceState->f50->f1A = 0;
         SFILTER_rsfinit_8A88(voiceState->f50, D_0050AA62, big);
-        SFILTER_add_8A88(&voiceState->f40, voiceState->f50);
+        SFILTER_add(&voiceState->f40, voiceState->f50);
     }
-    SFILTER_rsfsetpitch_8A88(voiceState->f50, n);
+    SFILTER_rsfsetpitch(voiceState->f50, n);
 }
 #endif
 
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", MIX_settimemult);
 #ifdef SKIP_ASM
-void SFILTER_timestretchsetratio_8B40(TIMESTRETCHSTATE *, int) __asm__("SFILTER_timestretchsetratio");
-
 /**
  * Sets a mixer voice's time multiplier: passes it to the voice's time-stretch node (ptss), if it has one, through
  * SFILTER_timestretchsetratio.
@@ -17874,7 +17408,7 @@ void MIX_settimemult(int voice, int timeMult) {
 
     stretcher = mixVoice->ptss;
     if (stretcher != 0) {
-        SFILTER_timestretchsetratio_8B40(stretcher, timeMult);
+        SFILTER_timestretchsetratio(stretcher, timeMult);
     }
 }
 #endif
@@ -17884,10 +17418,7 @@ INCLUDE_ASM("ealib/seg_2B4578", MIX_setClipFilter);
 #ifdef SKIP_ASM
 extern char *f_5C60_8B80(int) __asm__("SNDMEMI_alloc");
 extern void f_5E98_8B80(void *) __asm__("SNDMEMI_free");
-extern void f_8F48_8B80(void *, void *) __asm__("SFILTER_add");
 extern void f_8FB0_8B80(void *, void *) __asm__("SFILTER_remove");
-extern void f_B4A8_8B80(void *, int) __asm__("SFILTER_setClipLevel");
-extern void f_B528_8B80(void *) __asm__("SFILTER_initClip");
 struct E_8B80 { char pad[0x40]; char sub[0x14]; struct SFILTERNODE *q; char pad2[8]; };
 
 /**
@@ -17908,10 +17439,10 @@ void MIX_setClipFilter(int voice, int level) {
             voiceState->q = n;
             n->restorefn = 0;
             voiceState->q->priority = 0x78;
-            f_B528_8B80(voiceState->q);
-            f_8F48_8B80(voiceState->sub, voiceState->q);
+            SFILTER_initClip(voiceState->q);
+            SFILTER_add(voiceState->sub, voiceState->q);
         }
-        f_B4A8_8B80(voiceState->q, level);
+        SFILTER_setClipLevel(voiceState->q, level);
         return;
     }
     if (voiceState->q != 0) {
@@ -17928,7 +17459,6 @@ INCLUDE_ASM("ealib/seg_2B4578", MIX_sethighpass);
 extern void *SNDMEMI_alloc_8C30(int) __asm__("SNDMEMI_alloc");
 extern void SNDMEMI_free_8C30(void *) __asm__("SNDMEMI_free");
 extern void SFILTER_createHPFFIR8_8C30(void *) __asm__("SFILTER_createHPFFIR8");
-extern void SFILTER_add_8C30(void *, void *) __asm__("SFILTER_add");
 extern void SFILTER_remove_8C30(void *, void *) __asm__("SFILTER_remove");
 extern void SFILTER_modifyHPFFIR8_8C30(void *, int *) __asm__("SFILTER_modifyHPFFIR8");
 
@@ -17956,7 +17486,7 @@ void MIX_sethighpass(int voice, int cutoff) {
             voiceState->phps->sfn.priority = 80;
             voiceState->phps->sfn.requester = 0;
             SFILTER_createHPFFIR8_8C30((char*)voiceState->phps);
-            SFILTER_add_8C30(&voiceState->filterhead, (char*)voiceState->phps);
+            SFILTER_add(&voiceState->filterhead, (char*)voiceState->phps);
         }
         sp[0] = cutoff << 8;
         sp[1] = sndgs.sso.set.outputrate << 8;
@@ -17979,7 +17509,6 @@ extern void *SNDMEMI_alloc_8D00(int) __asm__("SNDMEMI_alloc");
 extern void SNDMEMI_free_8D00(void *) __asm__("SNDMEMI_free");
 extern int SFILTER_createLPFRC_8D00(void *) __asm__("SFILTER_createLPFRC");
 extern void SFILTER_modifyLPFRC_8D00(void *, int *) __asm__("SFILTER_modifyLPFRC");
-extern void SFILTER_add_8D00(void *, void *) __asm__("SFILTER_add");
 extern void SFILTER_remove_8D00(void *, void *) __asm__("SFILTER_remove");
 /* sndmix.smv, addressed as its own symbol in retail */
 extern SNDMIXVOICE *sndmix_smv_8D00 __asm__("D_00515D1C");
@@ -18005,7 +17534,7 @@ void func_003C8D00(int voice, float leakage) {
             voiceState->plps->sfn.priority = 40;
             voiceState->plps->sfn.requester = 0;
             SFILTER_createLPFRC_8D00(voiceState->plps);
-            SFILTER_add_8D00(&voiceState->filterhead, voiceState->plps);
+            SFILTER_add(&voiceState->filterhead, voiceState->plps);
         }
         params[1] = sndgs.sso.set.outputrate << 8;
         params[0] = SNDI_ftoiround(leakage * (float)sndgs.sso.set.outputrate) << 7;
@@ -18391,7 +17920,6 @@ int SFILTER_unpackgetframemtf(UNPACKMTFSTATE* node) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_unpackmtf);
 #ifdef SKIP_ASM
-extern int CMTBLKDecf_Decode_9360(struct CMTBLKDecf *, int **, int) __asm__("CMTBLKDecf_Decode");
 extern void memset_9360(int *, int, int) __asm__("memset");
 
 /**
@@ -18414,7 +17942,7 @@ int SFILTER_unpackmtf(UNPACKMTFSTATE* node, int count, int srcBuffer, int *buffe
     if ((unsigned int) (node->curframe) >= (unsigned int) (node->totalframes)) {
         return -1;
     }
-    temp_2 = CMTBLKDecf_Decode_9360(node->pDecoder, &cursor, count);
+    temp_2 = CMTBLKDecf_Decode(node->pDecoder, &cursor, count);
     node->curframe = (unsigned int) (node->curframe + temp_2);
     cursor = cursor + temp_2;
     if (temp_2 < count) {
@@ -18447,10 +17975,7 @@ void SFILTER_unpackmtfrestore(UNPACKMTFSTATE* node) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_unpackmtfinit);
 #ifdef SKIP_ASM
-extern void SFILTER_unpackmtf_9420(void) __asm__("SFILTER_unpackmtf");
 extern void SFILTER_unpackmtfrestore_9420(void *) __asm__("SFILTER_unpackmtfrestore");
-extern void SFILTER_unpackgetframemtf_9420(void) __asm__("SFILTER_unpackgetframemtf");
-extern int CMTBLKDecf_operator_new_9420(int) __asm__("CMTBLKDecf_operator_new");
 extern int CMTBLKDecf_CMTBLKDecf_9420(int) __asm__("CMTBLKDecf_CMTBLKDecf");
 extern struct MTFSTATE CMTBLKDecf_GetState_9420(int) __asm__("CMTBLKDecf_GetState");
 extern void CMTBLKDecf_SetState_9420(int, struct MTFSTATE *, int) __asm__("CMTBLKDecf_SetState");
@@ -18470,13 +17995,13 @@ extern int CMTBLKDecf_Feed_9420(int, int, int, int) __asm__("CMTBLKDecf_Feed");
 void SFILTER_unpackmtfinit(struct UNPACKMTFSTATE *self, struct UNPACKINITPARAMS *cfg) {
     struct MTFSTATE newState;
     struct MTFSTATE curState;
-    (*(void**)&self->sfn) = SFILTER_unpackmtf_9420;
+    (*(void**)&self->sfn) = SFILTER_unpackmtf;
     self->totalframes = cfg->totalframes;
     self->curframe = 0;
     self->platformver = cfg->platformver;
-    cfg->unpackgetframe = SFILTER_unpackgetframemtf_9420;
+    cfg->unpackgetframe = SFILTER_unpackgetframemtf;
     (self->sfn.restorefn) = SFILTER_unpackmtfrestore_9420;
-    (*(int*)&self->pDecoder) = CMTBLKDecf_CMTBLKDecf_9420(CMTBLKDecf_operator_new_9420(3432));
+    (*(int*)&self->pDecoder) = CMTBLKDecf_CMTBLKDecf_9420(CMTBLKDecf_operator_new(3432));
     curState = CMTBLKDecf_GetState_9420(((int)self->pDecoder));
     newState = curState;
     newState.doWholeInit = 1;
@@ -18507,9 +18032,7 @@ int SFILTER_unpackgetframemtlf(UNPACKMTLFSTATE* node) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_unpackmtlf);
 #ifdef SKIP_ASM
-extern int CMTBLKDecf_Decode_9520(struct CMTBLKDecf *, float **, int) __asm__("CMTBLKDecf_Decode");
 extern void CMTBLKDecf_SetState_9520(struct CMTBLKDecf *, MTFSTATE *, int) __asm__("CMTBLKDecf_SetState");
-extern void CMTBLKDecf_Feed_9520(struct CMTBLKDecf *, void *, int, int) __asm__("CMTBLKDecf_Feed");
 
 /**
  * Decodes frames of a looped MicroTalk sample into a float buffer (a filter node's process function).
@@ -18532,7 +18055,7 @@ int SFILTER_unpackmtlf(UNPACKMTLFSTATE* node, int count, int srcBuffer, float *b
     cursor = buffer;
     if (count > 0) {
         do {
-            n = CMTBLKDecf_Decode_9520(node->pDecoder, &cursor, count);
+            n = CMTBLKDecf_Decode(node->pDecoder, &cursor, count);
             count -= n;
             cursor += n;
             node->curframe = node->curframe + n;
@@ -18543,7 +18066,7 @@ int SFILTER_unpackmtlf(UNPACKMTLFSTATE* node, int count, int srcBuffer, float *b
                 state.doWholeInit = 1;
                 CMTBLKDecf_SetState_9520(node->pDecoder, &state, 0);
                 loopLength = (node->loopend - node->loopstart) + 1;
-                CMTBLKDecf_Feed_9520(node->pDecoder, node->ploop, loopLength * 4, loopLength);
+                CMTBLKDecf_Feed(node->pDecoder, node->ploop, loopLength * 4, loopLength);
             }
         } while (count > 0);
     }
@@ -18554,8 +18077,6 @@ int SFILTER_unpackmtlf(UNPACKMTLFSTATE* node, int count, int srcBuffer, float *b
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_unpackmtlfrestore);
 #ifdef SKIP_ASM
-extern void CMTBLKDecf_operator_delete(struct CMTBLKDecf *);
-
 /**
  * Release function of a looped MicroTalk node: destroys its decoder (+0x1C) with CMTBLKDecf_operator_delete.
  *
@@ -18574,10 +18095,7 @@ void SFILTER_unpackmtlfrestore(UNPACKMTLFSTATE* node) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_unpackmtlfinit);
 #ifdef SKIP_ASM
-extern void SFILTER_unpackmtlf_9618(void) __asm__("SFILTER_unpackmtlf");
 extern void SFILTER_unpackmtlfrestore_9618(void *) __asm__("SFILTER_unpackmtlfrestore");
-extern void SFILTER_unpackgetframemtlf_9618(void) __asm__("SFILTER_unpackgetframemtlf");
-extern int CMTBLKDecf_operator_new_9618(int) __asm__("CMTBLKDecf_operator_new");
 extern int CMTBLKDecf_CMTBLKDecf_9618(int) __asm__("CMTBLKDecf_CMTBLKDecf");
 extern struct MTFSTATE CMTBLKDecf_GetState_9618(int) __asm__("CMTBLKDecf_GetState");
 extern void CMTBLKDecf_SetState_9618(int, struct MTFSTATE *, int) __asm__("CMTBLKDecf_SetState");
@@ -18595,27 +18113,25 @@ extern int CMTBLKDecf_Feed_9618(int, int, int, int) __asm__("CMTBLKDecf_Feed");
 void SFILTER_unpackmtlfinit(struct UNPACKMTLFSTATE *self, struct UNPACKINITPARAMS *cfg) {
     struct MTFSTATE newState;
     struct MTFSTATE curState;
-    (*(void**)&self->sfn) = SFILTER_unpackmtlf_9618;
+    (*(void**)&self->sfn) = SFILTER_unpackmtlf;
     (self->sfn.restorefn) = SFILTER_unpackmtlfrestore_9618;
     (*(int*)&self->ploop) = ((int)cfg->ploopstart);
     self->curframe = 0;
     self->loopstart = cfg->sustainstart;
     self->loopend = cfg->sustainend;
-    (*(int*)&self->pDecoder) = CMTBLKDecf_CMTBLKDecf_9618(CMTBLKDecf_operator_new_9618(3432));
+    (*(int*)&self->pDecoder) = CMTBLKDecf_CMTBLKDecf_9618(CMTBLKDecf_operator_new(3432));
     curState = CMTBLKDecf_GetState_9618(((int)self->pDecoder));
     newState = curState;
     newState.doWholeInit = 1;
     CMTBLKDecf_SetState_9618(((int)self->pDecoder), &newState, 0);
     CMTBLKDecf_Feed_9618(((int)self->pDecoder), ((int)cfg->psample), self->loopstart * 4, self->loopstart);
-    cfg->unpackgetframe = SFILTER_unpackgetframemtlf_9618;
+    cfg->unpackgetframe = SFILTER_unpackgetframemtlf;
 }
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_unpackmtpf);
 #ifdef SKIP_ASM
-extern void f_7010_96F0(int, int, int) __asm__("SNDPKTPLAYI_freeframes");
-extern int f_6DE0_96F0(int, int, char *, int *) __asm__("SNDPKTPLAYI_get");
 extern int f_DE68_96F0(int, int *, int) __asm__("CMTBLKDecf_Decode");
 extern MTFSTATE f_E078_96F0(int) __asm__("CMTBLKDecf_GetState");
 extern void f_E0B8_96F0(int, MTFSTATE *, int) __asm__("CMTBLKDecf_SetState");
@@ -18646,7 +18162,7 @@ int SFILTER_unpackmtpf(UNPACKMTPFSTATE* self, int n, int srcBuffer, int buf) {
 
     total = 0;
     if ((int)self->prevframesunpacked != 0) {
-        f_7010_96F0(self->packetinstancehandle, self->samplechan, (int)self->prevframesunpacked);
+        SNDPKTPLAYI_freeframes(self->packetinstancehandle, self->samplechan, (int)self->prevframesunpacked);
         self->prevframesunpacked = 0;
     }
     while (n > 0) {
@@ -18657,7 +18173,8 @@ int SFILTER_unpackmtpf(UNPACKMTPFSTATE* self, int n, int srcBuffer, int buf) {
         *(int*)&self->prevframesunpacked += got;
         if (got < n) {
             n -= got;
-            self->psample = (unsigned char*)f_6DE0_96F0(self->packetinstancehandle, self->samplechan, (char*)&self->totalframes, &last);
+            self->psample = (unsigned char*)SNDPKTPLAYI_get(self->packetinstancehandle, self->samplechan,
+                                                            (char*)&self->totalframes, &last);
             if (self->psample != 0) {
                 self->curframe = 0;
                 if (self->platformver < 3) {
@@ -18706,8 +18223,6 @@ int SFILTER_unpackmtpf(UNPACKMTPFSTATE* self, int n, int srcBuffer, int buf) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_unpackmtpfrestore);
 #ifdef SKIP_ASM
-extern void CMTBLKDecf_operator_delete(struct CMTBLKDecf *);
-
 /**
  * Release function of a packet-fed MicroTalk node: destroys its decoder (+0x34) with CMTBLKDecf_operator_delete.
  *
@@ -18730,11 +18245,7 @@ INCLUDE_ASM("ealib/seg_2B4578", SFILTER_unpackmtpfinit);
 extern int SFILTER_unpackmtpf_9960(void* pstate, int frames, void* psrc, void* pdst, int req)
     __asm__("SFILTER_unpackmtpf");
 extern void SFILTER_unpackmtpfrestore_9960(void* pstate) __asm__("SFILTER_unpackmtpfrestore");
-extern int SNDDRV_getmastervoice_9960(int) __asm__("SNDDRV_getmastervoice");
-extern signed char SNDDRV_getsamplechan_9960(int) __asm__("SNDDRV_getsamplechan");
-extern int SNDPKTPLAYI_voicetopackethandle_9960(int) __asm__("SNDPKTPLAYI_voicetopackethandle");
 extern void* CMTBLKDecf_operator_new_9960(int size) __asm__("CMTBLKDecf_operator_new");
-extern CMTBLKDecf* CMTBLKDecf_CMTBLKDecf_9960(void* mem) __asm__("CMTBLKDecf_CMTBLKDecf");
 
 /**
  * Sets up a packet-fed MicroTalk decoder node (a filter factory).
@@ -18748,14 +18259,14 @@ extern CMTBLKDecf* CMTBLKDecf_CMTBLKDecf_9960(void* mem) __asm__("CMTBLKDecf_CMT
  */
 void SFILTER_unpackmtpfinit(UNPACKMTPFSTATE* node, UNPACKINITPARAMS* source) {
     node->sfn.filterfn = SFILTER_unpackmtpf_9960;
-    node->packetinstancehandle = SNDPKTPLAYI_voicetopackethandle_9960(SNDDRV_getmastervoice_9960(source->voice));
-    (node->samplechan) = SNDDRV_getsamplechan_9960(source->voice);
+    node->packetinstancehandle = SNDPKTPLAYI_voicetopackethandle(SNDDRV_getmastervoice(source->voice));
+    (node->samplechan) = SNDDRV_getsamplechan(source->voice);
     node->psample = 0;
     (node->curframe) = 0;
     node->platformver = source->platformver;
     node->totalframes = source->totalframes;
     node->sfn.restorefn = SFILTER_unpackmtpfrestore_9960;
-    node->pDecoder = CMTBLKDecf_CMTBLKDecf_9960(CMTBLKDecf_operator_new_9960(3432));
+    node->pDecoder = CMTBLKDecf_CMTBLKDecf(CMTBLKDecf_operator_new_9960(3432));
     node->prevframesunpacked = 0;
 }
 #endif
@@ -18778,8 +18289,6 @@ int SFILTER_unpackfgetframe(UNPACKFSTATE* node) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_unpackf);
 #ifdef SKIP_ASM
-extern void MIXI_convert16ToFloat(int n, short *src, float *dst);
-
 /**
  * Converts frames of a one-shot 16-bit PCM sample to floats (a filter node's process function).
  *
@@ -18816,7 +18325,6 @@ int SFILTER_unpackf(struct UNPACKFSTATE *reader, unsigned int n, int srcBuffer, 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_unpackfinit);
 #ifdef SKIP_ASM
-void SFILTER_unpackfgetframe_9AC8(void) __asm__("SFILTER_unpackfgetframe");
 void SFILTER_unpackf_9AC8(void) __asm__("SFILTER_unpackf");
 
 /**
@@ -18836,7 +18344,7 @@ void SFILTER_unpackfinit(UNPACKFSTATE* node, UNPACKINITPARAMS* source) {
     node->psample = (char*)dataPtr;
     node->totalframes = source->totalframes;
     node->bits16 = source->bits16;
-    source->unpackgetframe = (void*)SFILTER_unpackfgetframe_9AC8;
+    source->unpackgetframe = (void*)SFILTER_unpackfgetframe;
     node->sfn.restorefn = 0;
 }
 #endif
@@ -18858,8 +18366,6 @@ int SFILTER_unpacklfgetframe(UNPACKLFSTATE* node) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_unpacklf);
 #ifdef SKIP_ASM
-extern void f_9E50_9B10(int, void *, void *) __asm__("MIXI_convert16ToFloat");
-
 /**
  * Converts frames of a looped 16-bit PCM sample to floats (a filter node's process function).
  *
@@ -18879,7 +18385,7 @@ int SFILTER_unpacklf(struct UNPACKLFSTATE *self, int n, int srcBuffer, int *dst)
             runLength = n;
         // ORIGINAL-PTR: sample data: psample is a byte pointer read as 16-bit samples when bits16 is set
         if (self->bits16 != 0)
-            f_9E50_9B10(runLength, ((short*)self->psample) + self->curframe, dst);
+            MIXI_convert16ToFloat(runLength, ((short*)self->psample) + self->curframe, dst);
         dst += runLength;
         self->curframe = self->curframe + runLength;
         n -= runLength;
@@ -18893,9 +18399,6 @@ int SFILTER_unpacklf(struct UNPACKLFSTATE *self, int n, int srcBuffer, int *dst)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_unpacklfinit);
 #ifdef SKIP_ASM
-void SFILTER_unpacklf_9BC8(void) __asm__("SFILTER_unpacklf");
-void SFILTER_unpacklfgetframe_9BC8(void) __asm__("SFILTER_unpacklfgetframe");
-
 /**
  * Sets up a looped 16-bit PCM decoder node (a filter factory).
  *
@@ -18906,25 +18409,22 @@ void SFILTER_unpacklfgetframe_9BC8(void) __asm__("SFILTER_unpacklfgetframe");
  * @param source  the init block from MIX_playinit
  */
 void SFILTER_unpacklfinit(int *node, int *source) {
-    node[0] = (int)SFILTER_unpacklf_9BC8;
+    node[0] = (int)SFILTER_unpacklf;
     node[7] = source[0];
     node[8] = 0;
     node[9] = source[4];
     node[10] = source[5];
     node[11] = source[6];
-    source[10] = (int)SFILTER_unpacklfgetframe_9BC8;
+    source[10] = (int)SFILTER_unpacklfgetframe;
 }
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_unpackpf);
 #ifdef SKIP_ASM
-extern int SNDPKTPLAYI_get_9C08(int, unsigned char, int *, int *) __asm__("SNDPKTPLAYI_get");
-extern void SNDPKTPLAYI_freeframes_9C08(int, unsigned char, int) __asm__("SNDPKTPLAYI_freeframes");
 extern void MIXI_convert16ToFloat_9C08(int, int, int *) __asm__("MIXI_convert16ToFloat");
 extern void memset_9C08(int *, int, int) __asm__("memset");
 
-int SFILTER_unpackpf_9C08(char *o, int n, int unused, int *buf) __asm__("SFILTER_unpackpf");
 /**
  * Converts 16-bit PCM audio fed from a packet player to floats (a filter node's process function).
  *
@@ -18939,18 +18439,19 @@ int SFILTER_unpackpf_9C08(char *o, int n, int unused, int *buf) __asm__("SFILTER
  * @param buf  the float destination
  * @return the frames produced since the report (0 when nothing was available)
  */
-int SFILTER_unpackpf_9C08(char *vvnode, int n, int srcBuffer, int *buf) {
+int SFILTER_unpackpf(char *vvnode, int n, int srcBuffer, int *buf) {
     UNPACKPFSTATE* vnode = (UNPACKPFSTATE*)vvnode;
     UNPACKPFSTATE* node = (UNPACKPFSTATE*)vnode;
     int blockLen, last;
     int runLength;
     if ((int)node->prevframesunpacked != 0) {
-        SNDPKTPLAYI_freeframes_9C08(node->packetinstancehandle, node->samplechan, (int)node->prevframesunpacked);
+        SNDPKTPLAYI_freeframes(node->packetinstancehandle, node->samplechan, (int)node->prevframesunpacked);
         node->prevframesunpacked = 0;
     }
     while (n > 0) {
         if (node->curframe >= node->totalframes) {
-            node->psample = (signed char*)SNDPKTPLAYI_get_9C08(node->packetinstancehandle, node->samplechan, &blockLen, &last);
+            node->psample = (signed char*)SNDPKTPLAYI_get(
+                    node->packetinstancehandle, node->samplechan, &blockLen, &last);
             if (node->psample == 0) {
                 if ((int)node->prevframesunpacked != 0) {
                     memset_9C08(buf, 0, n * 4);
@@ -18977,11 +18478,6 @@ int SFILTER_unpackpf_9C08(char *vvnode, int n, int srcBuffer, int *buf) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_unpackpfinit);
 #ifdef SKIP_ASM
-extern int SNDDRV_getmastervoice(int);
-extern signed char SNDDRV_getsamplechan(int);
-extern int SNDPKTPLAYI_voicetopackethandle(int);
-extern void SFILTER_unpackpf(void);
-
 /**
  * Sets up a packet-fed 16-bit PCM decoder node (a filter factory).
  *
@@ -19073,7 +18569,6 @@ void MIXI_convert16ToFloatUnaligned(int n, short *src, float *dst) {
 INCLUDE_ASM("ealib/seg_2B4578", MIXI_convert16ToFloat);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern void MIXI_convert16ToFloatUnaligned(int n, short *src, float *dst);
 
 /**
  * Converts 16-bit samples to floats.
@@ -19228,7 +18723,6 @@ INCLUDE_ASM("ealib/seg_2B4578", SFILTER_unpackxafinit);
 extern char SFILTER_unpackxaf_A028[] __asm__("SFILTER_unpackxaf");
 extern char SFILTER_unpackgetframexaf_A028[] __asm__("SFILTER_unpackgetframexaf");
 extern char SFILTER_unpackxafrestore_A028[] __asm__("SFILTER_unpackxafrestore");
-extern int CEAXABLKDecf_operator_new_A028(int) __asm__("CEAXABLKDecf_operator_new");
 extern int CEAXABLKDecf_CEAXABLKDecf_A028(int) __asm__("CEAXABLKDecf_CEAXABLKDecf");
 extern void CEAXABLKDecf_Feed_A028(int, int, int, int) __asm__("CEAXABLKDecf_Feed");
 
@@ -19249,7 +18743,7 @@ void SFILTER_unpackxafinit(UNPACKXAFSTATE* node, UNPACKINITPARAMS* source) {
     node->psample = (unsigned char*)((int)source->psample);
     node->totalframes = source->totalframes;
     node->curframe = 0;
-    node->pDecoder = (struct CEAXABLKDecf*)CEAXABLKDecf_CEAXABLKDecf_A028(CEAXABLKDecf_operator_new_A028(168));
+    node->pDecoder = (struct CEAXABLKDecf*)CEAXABLKDecf_CEAXABLKDecf_A028(CEAXABLKDecf_operator_new(168));
     source->unpackgetframe = (void*)SFILTER_unpackgetframexaf_A028;
     n = node->totalframes;
     CEAXABLKDecf_Feed_A028((int)node->pDecoder, (int)node->psample, n * 4, n);
@@ -19367,8 +18861,6 @@ int SFILTER_unpackgetframexalf(UNPACKXALFSTATE* node) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_unpackxalfrestore);
 #ifdef SKIP_ASM
-extern void CEAXABLKDecf_operator_delete(struct CEAXABLKDecf *);
-
 /**
  * Release function of a looped EA-XA node: destroys its decoder (+0x1C) with CEAXABLKDecf_operator_delete.
  *
@@ -19390,7 +18882,6 @@ INCLUDE_ASM("ealib/seg_2B4578", SFILTER_unpackxalfinit);
 extern char SFILTER_unpackxalf_A388[] __asm__("SFILTER_unpackxalf");
 extern char SFILTER_unpackgetframexalf_A388[] __asm__("SFILTER_unpackgetframexalf");
 extern char SFILTER_unpackxalfrestore_A388[] __asm__("SFILTER_unpackxalfrestore");
-extern int CEAXABLKDecf_operator_new_A388(int) __asm__("CEAXABLKDecf_operator_new");
 extern int CEAXABLKDecf_CEAXABLKDecf_A388(int) __asm__("CEAXABLKDecf_CEAXABLKDecf");
 extern void CEAXABLKDecf_Feed_A388(int, int, int, int) __asm__("CEAXABLKDecf_Feed");
 
@@ -19414,7 +18905,7 @@ void SFILTER_unpackxalfinit(int *self, int *source) {
     self[12] = source[9];
     self[9] = source[4];
     self[10] = source[5];
-    self[7] = CEAXABLKDecf_CEAXABLKDecf_A388(CEAXABLKDecf_operator_new_A388(168));
+    self[7] = CEAXABLKDecf_CEAXABLKDecf_A388(CEAXABLKDecf_operator_new(168));
     source[10] = (int)SFILTER_unpackgetframexalf_A388;
     if (self[12] < 3) {
         self[13] = source[0];
@@ -19433,11 +18924,8 @@ void SFILTER_unpackxalfinit(int *self, int *source) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_unpackxapf);
 #ifdef SKIP_ASM
-extern void SNDPKTPLAYI_freeframes_A460(int, int, int) __asm__("SNDPKTPLAYI_freeframes");
 extern int CEAXABLKDecf_Decode_A460(void *, int **, int) __asm__("CEAXABLKDecf_Decode");
 extern short *SNDPKTPLAYI_get_A460(int, int, int *, int *) __asm__("SNDPKTPLAYI_get");
-extern void CEAXABLKDecf_SetState_A460(void *, float *) __asm__("CEAXABLKDecf_SetState");
-extern void CEAXABLKDecf_Feed_A460(void *, short *, int, int) __asm__("CEAXABLKDecf_Feed");
 extern void memset_A460(void *, int, int) __asm__("memset");
 
 /**
@@ -19457,7 +18945,7 @@ int SFILTER_unpackxapf(struct UNPACKXAPFSTATE *self, int n, int srcBuffer, int *
     int flag = 0;
     int done = 0;
     if (((int)self->prevframesunpacked)) {
-        SNDPKTPLAYI_freeframes_A460(self->packetinstancehandle, self->samplechan, ((int)self->prevframesunpacked));
+        SNDPKTPLAYI_freeframes(self->packetinstancehandle, self->samplechan, ((int)self->prevframesunpacked));
         self->prevframesunpacked = 0;
     }
     while (n > 0) {
@@ -19478,11 +18966,12 @@ int SFILTER_unpackxapf(struct UNPACKXAPFSTATE *self, int n, int srcBuffer, int *
                     float history[2];
                     history[0] = packetSamples[0];
                     history[1] = packetSamples[1];
-                    CEAXABLKDecf_SetState_A460(((void*)self->pDecoder), history);
+                    CEAXABLKDecf_SetState(((void*)self->pDecoder), history);
                     (*(short**)&self->psample) += 2;
                 }
                 self->curframe = 0;
-                CEAXABLKDecf_Feed_A460(((void*)self->pDecoder), ((short*)self->psample), self->totalframes * 4, self->totalframes);
+                CEAXABLKDecf_Feed(
+                        ((void*)self->pDecoder), ((short*)self->psample), self->totalframes * 4, self->totalframes);
             } else {
                 if (n > 0 && ((int)self->prevframesunpacked)) memset_A460(buf, 0, n * 4);
                 n = 0;
@@ -19498,8 +18987,6 @@ int SFILTER_unpackxapf(struct UNPACKXAPFSTATE *self, int n, int srcBuffer, int *
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_unpackxapfrestore);
 #ifdef SKIP_ASM
-extern void CEAXABLKDecf_operator_delete(struct CEAXABLKDecf *);
-
 /**
  * Release function of a packet-fed EA-XA node: destroys its decoder (+0x1C) with CEAXABLKDecf_operator_delete.
  *
@@ -19519,10 +19006,6 @@ void SFILTER_unpackxapfrestore(UNPACKXAPFSTATE* node) {
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_unpackxapfinit);
 #ifdef SKIP_ASM
 extern void* CEAXABLKDecf_operator_new_A610(int size) __asm__("CEAXABLKDecf_operator_new");
-extern struct CEAXABLKDecf* CEAXABLKDecf_CEAXABLKDecf_A610(void* mem) __asm__("CEAXABLKDecf_CEAXABLKDecf");
-extern int SNDDRV_getmastervoice_A610(int) __asm__("SNDDRV_getmastervoice");
-extern signed char SNDDRV_getsamplechan_A610(int) __asm__("SNDDRV_getsamplechan");
-extern int SNDPKTPLAYI_voicetopackethandle_A610(int) __asm__("SNDPKTPLAYI_voicetopackethandle");
 extern int SFILTER_unpackxapf_A610(void* pstate, int frames, void* psrc, void* pdst, int req)
     __asm__("SFILTER_unpackxapf");
 extern void SFILTER_unpackxapfrestore_A610(void* pstate) __asm__("SFILTER_unpackxapfrestore");
@@ -19540,21 +19023,20 @@ extern void SFILTER_unpackxapfrestore_A610(void* pstate) __asm__("SFILTER_unpack
 void SFILTER_unpackxapfinit(UNPACKXAPFSTATE* node, UNPACKINITPARAMS* source) {
     node->sfn.filterfn = SFILTER_unpackxapf_A610;
     node->sfn.restorefn = SFILTER_unpackxapfrestore_A610;
-    node->packetinstancehandle = SNDPKTPLAYI_voicetopackethandle_A610(SNDDRV_getmastervoice_A610(source->voice));
-    (node->samplechan) = SNDDRV_getsamplechan_A610(source->voice);
+    node->packetinstancehandle = SNDPKTPLAYI_voicetopackethandle(SNDDRV_getmastervoice(source->voice));
+    (node->samplechan) = SNDDRV_getsamplechan(source->voice);
     node->platformver = (int) (source->platformver);
     node->psample = 0;
     node->totalframes = (int) (source->totalframes);
     node->curframe = 0;
     node->prevframesunpacked = 0;
-    node->pDecoder = CEAXABLKDecf_CEAXABLKDecf_A610(CEAXABLKDecf_operator_new_A610(168));
+    node->pDecoder = CEAXABLKDecf_CEAXABLKDecf(CEAXABLKDecf_operator_new_A610(168));
 }
 #endif
 
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_ft16);
 #ifdef SKIP_ASM
-int SFILTER_ft16_C(struct FT16STATE *self, int n, float *src, short *dst) __asm__("SFILTER_ft16");
 /**
  * Converts a mixer output from floats to 16-bit samples (a filter node's process function).
  *
@@ -19570,7 +19052,7 @@ int SFILTER_ft16_C(struct FT16STATE *self, int n, float *src, short *dst) __asm_
 // its slot; the block keeps its count/source/destination in fixed $4/$5/$6, gcc's own choice is the s-registers:
 // 95.40): clamps n floats to [-32768, 32767], converts them to int and packs them to 16-bit samples, 16 per pass.
 // A port replaces it with a C clamp-and-convert loop.
-int SFILTER_ft16_C(struct FT16STATE *self, int n, float *src, short *dst) {
+int SFILTER_ft16(struct FT16STATE *self, int n, float *src, short *dst) {
     if (self->sfn.pfnnext) {
         int framesIn = self->sfn.pfnnext->filterfn(self->sfn.pfnnext, n, dst, src, self->sfn.requester);
         if (framesIn <= 0) return framesIn;
@@ -19648,8 +19130,6 @@ int SFILTER_ft16_C(struct FT16STATE *self, int n, float *src, short *dst) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_ft16init);
 #ifdef SKIP_ASM
-void SFILTER_ft16_A7A0(void) __asm__("SFILTER_ft16");
-
 /**
  * Sets up a float-to-16-bit conversion node: process function SFILTER_ft16, no release.
  *
@@ -19659,7 +19139,7 @@ void SFILTER_ft16_A7A0(void) __asm__("SFILTER_ft16");
  */
 void SFILTER_ft16init(FT16STATE* node) {
     node->sfn.restorefn = 0;
-    node->sfn.filterfn = (int (*)(void *, int, void *, void *, int))SFILTER_ft16_A7A0;
+    node->sfn.filterfn = (int (*)(void *, int, void *, void *, int))SFILTER_ft16;
 }
 #endif
 
@@ -19750,8 +19230,6 @@ void SFILTER_modifyLPFRC(LPFRCSTATE* node, int *params) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_hpfFIR8);
 #ifdef SKIP_ASM
-extern void SNDI_fir8_A900(void *, int, float *, float *) __asm__("SNDI_fir8");
-
 /**
  * Runs the high-pass FIR filter over frames (a filter node's process function).
  *
@@ -19776,7 +19254,7 @@ int SFILTER_hpfFIR8(HPFSTATE* node, int count, float *src, float *dst) {
     } else {
         n = count;
     }
-    SNDI_fir8_A900(&node->fir, n, src, dst);
+    SNDI_fir8(&node->fir, n, src, dst);
     return n;
 }
 #endif
@@ -19784,7 +19262,6 @@ int SFILTER_hpfFIR8(HPFSTATE* node, int count, float *src, float *dst) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_createHPFFIR8);
 #ifdef SKIP_ASM
-extern void SNDI_fir8init(SNDFIRSTATE*);
 extern int SFILTER_hpfFIR8_x(void *, int, void *, void *, int) __asm__("SFILTER_hpfFIR8");
 
 /**
@@ -19814,7 +19291,6 @@ INCLUDE_ASM("ealib/seg_2B4578", SFILTER_modifyHPFFIR8);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 // Sets the ratio at 0x114 from two fixed-point values, then calls calcFIRCoeffs with 3.
-extern void calcFIRCoeffs_A9D8(void *, int) __asm__("calcFIRCoeffs");
 /**
  * Sets a high-pass FIR node's cutoff: stores the ratio (params[0] >> 7) / (params[1] >> 8), twice cutoff over rate, at
  * +0x114 and recomputes the coefficients of the FIR state (calcFIRCoeffs, filter type 3).
@@ -19823,7 +19299,7 @@ extern void calcFIRCoeffs_A9D8(void *, int) __asm__("calcFIRCoeffs");
  */
 void SFILTER_modifyHPFFIR8(HPFSTATE* self, int *params) {
     self->fir.cutLow = (float)(params[0] >> 7) / (float)(params[1] >> 8);
-    calcFIRCoeffs_A9D8(&self->fir, 3);
+    calcFIRCoeffs(&self->fir, 3);
 }
 #endif
 
@@ -19916,9 +19392,6 @@ int determineaction(int n, unsigned char **pp, float *err, float timeRatio) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", applyaction);
 #ifdef SKIP_ASM
-extern void Util_MemCpy_AC88(void *, void *, int) __asm__("Util_MemCpy");
-extern void crossfade_AC88(void *, void *, void *, int, int) __asm__("crossfade");
-
 /**
  * Applies the time-stretcher's action to the next window of input.
  *
@@ -19942,23 +19415,23 @@ void applyaction(TIMESTRETCHSTATE* stretcher, char **cursor, int shift) {
         nextBlock = prevBlock + stretcher->windowsize * 4;
     }
     if (shift == 0) {
-        Util_MemCpy_AC88(&stretcher->output[0], prevBlock, stretcher->windowsize * 4);
+        Util_MemCpy(&stretcher->output[0], prevBlock, stretcher->windowsize * 4);
         stretcher->framesleft = stretcher->framesleft - stretcher->windowsize;
         stretcher->outputsamples = stretcher->windowsize;
         *cursor = nextBlock;
     } else {
         if (shift > 0) {
             int shiftBytes = shift * 4;
-            Util_MemCpy_AC88(&stretcher->output[0], prevBlock, shiftBytes);
-            crossfade_AC88(prevBlock, nextBlock, &stretcher->output[shift], stretcher->windowsize, shift);
+            Util_MemCpy(&stretcher->output[0], prevBlock, shiftBytes);
+            crossfade(prevBlock, nextBlock, &stretcher->output[shift], stretcher->windowsize, shift);
             stretcher->framesleft = stretcher->framesleft - stretcher->windowsize;
             stretcher->outputsamples = stretcher->windowsize + shift;
             *cursor = nextBlock;
         } else {
             int blockLen, consumed, n;
-            crossfade_AC88(prevBlock, nextBlock, &stretcher->output[0], stretcher->windowsize, shift);
+            crossfade(prevBlock, nextBlock, &stretcher->output[0], stretcher->windowsize, shift);
             blockLen = stretcher->windowsize;
-            Util_MemCpy_AC88(&stretcher->output[blockLen], nextBlock - shift * 4, (blockLen + shift) * 4);
+            Util_MemCpy(&stretcher->output[blockLen], nextBlock - shift * 4, (blockLen + shift) * 4);
             n = stretcher->windowsize;
             consumed = n * 2;
             stretcher->framesleft = stretcher->framesleft - consumed;
@@ -20060,8 +19533,6 @@ int stretchframesneeded(struct TIMESTRETCHSTATE *stretchState, int n) {
 INCLUDE_ASM("ealib/seg_2B4578", stretch);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int fADF0_AFD0(void *, int *, int *) __asm__("transferframes");
-extern void f51E8_AFD0(void *, void *, int) __asm__("Util_MemCpy");
 
 /**
  * Produces time-scaled output frames from input frames, at the ratio +0x24.
@@ -20076,7 +19547,7 @@ extern void f51E8_AFD0(void *, void *, int) __asm__("Util_MemCpy");
  * @return the frames produced
  */
 int stretch(TIMESTRETCHSTATE* self, int cnt, char *buf, char *dst) {
-    int total = fADF0_AFD0(self, &cnt, (int *)&dst);
+    int total = transferframes(self, &cnt, (int *)&dst);
     int shift;
     if (cnt == 0) return total;
     shift = 0;
@@ -20089,10 +19560,10 @@ int stretch(TIMESTRETCHSTATE* self, int cnt, char *buf, char *dst) {
         if (self->framesleft >= self->windowsize * 2)
             shift = determineaction(self->windowsize, &self->psideband, &self->sampleerror, self->stretchratio);
         applyaction(self, &buf, shift);
-        total += fADF0_AFD0(self, &cnt, (int *)&dst);
+        total += transferframes(self, &cnt, (int *)&dst);
     }
     if (shift > 0) {
-        f51E8_AFD0(&self->input[0], buf, self->windowsize * 4);
+        Util_MemCpy(&self->input[0], buf, self->windowsize * 4);
         self->inputsamples = self->windowsize;
         buf += self->windowsize * 4;
     }
@@ -20101,7 +19572,7 @@ int stretch(TIMESTRETCHSTATE* self, int cnt, char *buf, char *dst) {
         if (n >= cnt)
             n = cnt;
         total += n;
-        f51E8_AFD0(dst, buf, n * 4);
+        Util_MemCpy(dst, buf, n * 4);
         self->framesleft -= n;
     }
     return total;
@@ -20111,8 +19582,6 @@ int stretch(TIMESTRETCHSTATE* self, int cnt, char *buf, char *dst) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_timestretchsetratio);
 #ifdef SKIP_ASM
-extern double fptodp_B110(float) __asm__("fptodp");
-extern int dpcmp_B110(double, double) __asm__("dpcmp");
 /**
  * Sets the time-stretch ratio: timeMult / 4096, clamped to 0.5 .. 2.0 (+0x24). Called by MIX_settimemult.
  *
@@ -20121,9 +19590,9 @@ extern int dpcmp_B110(double, double) __asm__("dpcmp");
  */
 void SFILTER_timestretchsetratio(struct TIMESTRETCHSTATE *stretcher, int timeMult) {
     stretcher->stretchratio = timeMult * (1.0f / 4096.0f);
-    if (dpcmp_B110(fptodp_B110(stretcher->stretchratio), 0.5) < 0) {
+    if (dpcmp(fptodp(stretcher->stretchratio), 0.5) < 0) {
         stretcher->stretchratio = 0.5f;
-    } else if (dpcmp_B110(fptodp_B110(stretcher->stretchratio), 2.0) > 0) {
+    } else if (dpcmp(fptodp(stretcher->stretchratio), 2.0) > 0) {
         stretcher->stretchratio = 2.0f;
     }
 }
@@ -20134,7 +19603,6 @@ INCLUDE_ASM("ealib/seg_2B4578", SFILTER_timestretch);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 struct O_B1A8 { int (*fn)(struct O_B1A8 *, int, int *, int, int); };
-extern int stretchframesneeded_B1A8(struct TIMESTRETCHSTATE *, int) __asm__("stretchframesneeded");
 extern int stretch_B1A8(struct TIMESTRETCHSTATE *, int, int, int *) __asm__("stretch");
 extern int SNDPKTPLAY_framesoutstanding_B1A8(int) __asm__("SNDPKTPLAY_framesoutstanding");
 extern void memset_B1A8(void *, int, int) __asm__("memset");
@@ -20152,7 +19620,7 @@ extern void memset_B1A8(void *, int, int) __asm__("memset");
  * @return n, 0 while waiting for packets, or the feeding node's result when it is 0 or less
  */
 int SFILTER_timestretch(struct TIMESTRETCHSTATE *self, int n, int srcBuffer, int *buf) {
-    int avail = stretchframesneeded_B1A8(self, n);
+    int avail = stretchframesneeded(self, n);
     int framesDone;
     if (self->packetinstancehandle >= 0) {
         if (SNDPKTPLAY_framesoutstanding_B1A8(self->packetinstancehandle) < avail) return 0;
@@ -20171,8 +19639,6 @@ int SFILTER_timestretch(struct TIMESTRETCHSTATE *self, int n, int srcBuffer, int
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_timestretchinit);
 #ifdef SKIP_ASM
 extern int SNDI_getb(unsigned char *, int);
-extern int SNDDRV_getmastervoice(int);
-extern int SNDPKTPLAYI_voicetopackethandle(int);
 extern int SFILTER_timestretch_B280(void* pstate, int frames, void* psrc, void* pdst, int req)
     __asm__("SFILTER_timestretch");
 
@@ -20743,8 +20209,6 @@ int *MIX_getFxSendBuffer(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDMIXI_getFxOutputSlot);
 #ifdef SKIP_ASM
-extern unsigned char SNDMIXI_fxOutputSlotTable_BC20[][6][6] __asm__("SNDMIXI_fxOutputSlotTable");
-
 /**
  * Looks up which effect output feeds a speaker: entry [effect layout - 1][mixer outputs - 1][code - 1] of the 6 x 6 x 6
  * table SNDMIXI_fxOutputSlotTable.
@@ -20757,7 +20221,7 @@ extern unsigned char SNDMIXI_fxOutputSlotTable_BC20[][6][6] __asm__("SNDMIXI_fxO
  * @return the output slot
  */
 unsigned char SNDMIXI_getFxOutputSlot(int effectChannels, int mixerChannels, int channelCode) {
-    return SNDMIXI_fxOutputSlotTable_BC20[effectChannels - 1][mixerChannels - 1][channelCode - 1];
+    return SNDMIXI_fxOutputSlotTable[effectChannels - 1][mixerChannels - 1][channelCode - 1];
 }
 #endif
 
@@ -20770,7 +20234,6 @@ extern char MIX_fxSendBuffer_BC58[] __asm__("MIX_fxSendBuffer");
 extern int SNDMIXI_fxDescPtr_BC58 __asm__("SNDMIXI_fxDescPtr");
 extern int *D_00515D44_BC58 __asm__("D_00515D44");
 extern struct Obj_BC58 **SNDMIXI_fxOutputSlots_BC58 __asm__("SNDMIXI_fxOutputSlots");
-extern int SNDMIXI_fxChannelCount_BC58 __asm__("SNDMIXI_fxChannelCount");
 extern int D_00517600_BC58 __asm__("D_00517600");
 extern signed char D_0044E164_BC58[][6][6][6] __asm__("D_0044E164");
 extern void *f_6210_BC58(void *, int, int) __asm__("memset");
@@ -20809,7 +20272,7 @@ void SNDMIXI_runFx(int n) {
     if (++*(int *)(buf + 0x1800) >= 3000) {
         return;
     }
-    if (f_72F8_BC58((int)&((struct Q_BC58 *)SNDMIXI_fxDescPtr_BC58)->arr[SNDMIXI_fxChannelCount_BC58], 4) != 0) {
+    if (f_72F8_BC58((int)&((struct Q_BC58 *)SNDMIXI_fxDescPtr_BC58)->arr[SNDMIXI_fxChannelCount], 4) != 0) {
         f_F798_BC58(D_00515D44_BC58[D_00517600_BC58], buf);
         for (i = 0; i < sndmix.mc.outputchannels; i++) {
             if (done[i] != 0) continue;
@@ -20818,7 +20281,7 @@ void SNDMIXI_runFx(int n) {
             obj->fn(obj, n, scratchBuffer, wetBuffer, i + 1);
             ((void (*)(int, int, int, float))sndmix.mix)(n, wetBuffer, (int)sndmix.pmixbuf[i], 1.0f);
             done[i] = 1;
-            routeTable = (signed char *)D_0044E164_BC58[SNDMIXI_fxChannelCount_BC58];
+            routeTable = (signed char *)D_0044E164_BC58[SNDMIXI_fxChannelCount];
             routeEntry = routeTable + sndmix.mc.outputchannels * 36 + i * 6;
             for (j = 0; j < sndmix.mc.outputchannels; j++, routeEntry++) {
                 if (*routeEntry >= 0) {
@@ -20841,10 +20304,6 @@ extern void **D_00515D44;
 extern void **SNDMIXI_fxOutputSlots;
 // The names SNDMIXI_fx{Cur,New}{Node,Link}Record are ours, not EA's: they say what the pointers are, and were picked
 // among such names because the compiler orders these four by a hash of their names (func_003CBEC8 matches with them).
-extern unsigned char *SNDMIXI_fxCurNodeRecord;
-extern unsigned char *SNDMIXI_fxCurLinkRecord;
-extern unsigned char *SNDMIXI_fxNewNodeRecord;
-extern unsigned char *SNDMIXI_fxNewLinkRecord;
 extern int D_00515D54_BEC8 __asm__("D_00515D54");
 extern int D_0044E898_BEC8 __asm__("D_0044E898");
 extern int MIX_fxSendBuffer_BEC8[] __asm__("MIX_fxSendBuffer");
@@ -20915,15 +20374,8 @@ struct Hdr_C070 {
     int len[6];
 };
 extern struct Hdr_C070 *SNDMIXI_fxDescPtr;
-extern void **D_00515D44;
-extern void **SNDMIXI_fxOutputSlots;
-extern unsigned char *SNDMIXI_fxCurNodeRecord;
-extern unsigned char *SNDMIXI_fxCurLinkRecord;
-extern int SNDMIXI_fxChannelCount;
 extern int MIX_fxSendBuffer_C070[] __asm__("MIX_fxSendBuffer");
 extern struct Hdr_C070 SNDMIXI_fxDesc_C070 __asm__("SNDMIXI_fxDesc");
-extern unsigned char *SNDMIXI_fxNewNodeRecord;
-extern unsigned char *SNDMIXI_fxNewLinkRecord;
 extern int D_00517600;
 extern int D_0044E848[];
 extern int D_0044E870_C070[] __asm__("D_0044E870");
@@ -21091,12 +20543,6 @@ extern int D_005175C8_C630[] __asm__("D_005175C8");
 extern int D_0044E870_C630[] __asm__("D_0044E870");
 extern int D_0044E898;
 extern int D_00515D54;
-extern int SNDMIXI_fxChannelCount;
-extern unsigned char *SNDMIXI_fxNewNodeRecord;
-extern unsigned char *SNDMIXI_fxNewLinkRecord;
-extern void SNDMIXI_runFx();
-extern void MIX_stopSoftwareFx_C630(void) __asm__("MIX_stopSoftwareFx");
-extern void Util_MemCpy_C630(void *dst, void *src, int size) __asm__("Util_MemCpy");
 extern int SNDI_getb_C630(void *p, int size) __asm__("SNDI_getb");
 extern void SNDMIXI_buildFxGraph_C630(int a, unsigned char *data) __asm__("SNDMIXI_buildFxGraph");
 
@@ -21118,9 +20564,9 @@ void MIX_startSoftwareFx(int outputRate, unsigned char *data) {
     int j;
     int k;
 
-    MIX_stopSoftwareFx_C630();
+    MIX_stopSoftwareFx();
     D_0044E898 = 1;
-    Util_MemCpy_C630(&SNDMIXI_fxDesc_C630, data, 0x38);
+    Util_MemCpy(&SNDMIXI_fxDesc_C630, data, 0x38);
     n = sndmix_C630.n - 1;
     if (SNDI_getb_C630(&SNDMIXI_fxDesc_C630.cnt[n], 4) != 0) {
         SNDMIXI_fxChannelCount = sndmix_C630.n;
@@ -21153,7 +20599,6 @@ void MIX_startSoftwareFx(int outputRate, unsigned char *data) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", MIX_stopSoftwareFx);
 #ifdef SKIP_ASM
-extern void func_003CBEC8();
 struct S_C848 { char pad[0xF]; char a; int b; };
 
 extern struct S_C848 sndmix_C848 __asm__("sndmix");
@@ -21290,7 +20735,6 @@ void CODASetDelete(int freeFunc) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", process_raw_block);
 #ifdef SKIP_ASM
-
 /**
  * Decodes an uncompressed EA-XA block, one whose first byte is 0xEE.
  *
@@ -21742,7 +21186,6 @@ void decodexac_decodeBlocks(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", CEAXABLKDecf_operator_new);
 #ifdef SKIP_ASM
-extern int (*CODANew_CEF0[])(int) __asm__("CODANew");
 /**
  * Allocates memory for an EA-XA decoder through the decoder library's allocator (CODANew, set by CODASetNew); the
  * size is passed on.
@@ -21753,14 +21196,13 @@ extern int (*CODANew_CEF0[])(int) __asm__("CODANew");
  * @return the memory
  */
 int CEAXABLKDecf_operator_new(int size) {
-    return CODANew_CEF0[0](size);
+    return CODANew[0](size);
 }
 #endif
 
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", CEAXABLKDecf_operator_delete);
 #ifdef SKIP_ASM
-extern void (*CODADelete_CF18[])(int) __asm__("CODADelete");
 void CEAXABLKDecf_operator_delete_CF18(int) __asm__("CEAXABLKDecf_operator_delete");
 /**
  * Frees an EA-XA decoder through the decoder library's deallocator (CODADelete, set by CODASetDelete).
@@ -21770,7 +21212,7 @@ void CEAXABLKDecf_operator_delete_CF18(int) __asm__("CEAXABLKDecf_operator_delet
  * @param decoder  the decoder
  */
 void CEAXABLKDecf_operator_delete_CF18(int decoder) {
-    CODADelete_CF18[0](decoder);
+    CODADelete[0](decoder);
 }
 #endif
 
@@ -21824,7 +21266,6 @@ int CEAXABLKDecf_Feed(CEAXABLKDecf* decoder, unsigned char *data, int byteSize, 
 INCLUDE_ASM("ealib/seg_2B4578", CEAXABLKDecf_Decode);
 #ifdef SKIP_ASM
 struct S_CF90 { int f0; int pending; int remaining; int fC; float *rd; char pad[0x10]; float buf[28]; int n; int pad2[3]; float *out; };
-extern void decodexac_CF90(int *) __asm__("decodexac");
 
 /**
  * Decodes up to n frames of an EA-XA decoder's data into a float buffer.
@@ -21875,14 +21316,14 @@ int CEAXABLKDecf_Decode(struct S_CF90 *decoder, float **pout, int n) {
     decoder->n = i;
     if (i > 0) {
         done += i;
-        decodexac_CF90(&decoder->n);
+        decodexac(&decoder->n);
         decoder->remaining -= i;
     }
     if (rem > 0) {
         dst = decoder->out;
         decoder->n = rem;
         decoder->out = decoder->buf;
-        decodexac_CF90(&decoder->n);
+        decodexac(&decoder->n);
         decoder->remaining -= rem;
         decoder->rd = decoder->out + decoder->n;
         decoder->pending = -decoder->n;
@@ -21902,8 +21343,6 @@ int CEAXABLKDecf_Decode(struct S_CF90 *decoder, float **pout, int n) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", CEAXABLKDecf_GetState);
 #ifdef SKIP_ASM
-XAFSTATE CEAXABLKDecf_GetState_D138(CEAXABLKDecf *p) __asm__("CEAXABLKDecf_GetState");
-
 /**
  * Returns an EA-XA decoder's predictor history (xap.sample1, xap.sample2). Called by SFILTER_unpackxalf to save it at a
  * loop point.
@@ -21911,7 +21350,7 @@ XAFSTATE CEAXABLKDecf_GetState_D138(CEAXABLKDecf *p) __asm__("CEAXABLKDecf_GetSt
  * @param decoder  the decoder
  * @return the two history values
  */
-XAFSTATE CEAXABLKDecf_GetState_D138(CEAXABLKDecf *decoder) {
+XAFSTATE CEAXABLKDecf_GetState(CEAXABLKDecf *decoder) {
     XAFSTATE history;
     XAFSTATE w;
     history.sample1 = decoder->xap.sample1;
@@ -21941,8 +21380,6 @@ void CEAXABLKDecf_SetState(CEAXABLKDecf *decoder, XAFSTATE *history) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", CMTBLKDecf_operator_new);
 #ifdef SKIP_ASM
-extern int (*CODANew_D1A8[])(int) __asm__("CODANew");
-int CMTBLKDecf_operator_new_D1A8(int) __asm__("CMTBLKDecf_operator_new");
 /**
  * Allocates memory for a MicroTalk decoder through the decoder library's allocator (CODANew); the size is passed on.
  *
@@ -21951,15 +21388,14 @@ int CMTBLKDecf_operator_new_D1A8(int) __asm__("CMTBLKDecf_operator_new");
  * @param size  the size in bytes
  * @return the memory
  */
-int CMTBLKDecf_operator_new_D1A8(int size) {
-    return CODANew_D1A8[0](size);
+int CMTBLKDecf_operator_new(int size) {
+    return CODANew[0](size);
 }
 #endif
 
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", CMTBLKDecf_operator_delete);
 #ifdef SKIP_ASM
-extern void (*CODADelete_D1D0[])(int) __asm__("CODADelete");
 void CMTBLKDecf_operator_delete_D1D0(int) __asm__("CMTBLKDecf_operator_delete");
 /**
  * Frees a MicroTalk decoder through the decoder library's deallocator (CODADelete).
@@ -21969,15 +21405,13 @@ void CMTBLKDecf_operator_delete_D1D0(int) __asm__("CMTBLKDecf_operator_delete");
  * @param decoder  the decoder
  */
 void CMTBLKDecf_operator_delete_D1D0(int decoder) {
-    CODADelete_D1D0[0](decoder);
+    CODADelete[0](decoder);
 }
 #endif
 
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", getbits);
 #ifdef SKIP_ASM
-extern unsigned int bitmask_E8C0[] __asm__("bitmask");
-
 /**
  * Reads bits from a MicroTalk bit stream, least significant first.
  *
@@ -21990,7 +21424,7 @@ extern unsigned int bitmask_E8C0[] __asm__("bitmask");
  */
 int getbits(UTALKSTATE_CODA *bitReader, int n) {
     unsigned int bitBuffer = bitReader->shiftreg;
-    int ret = bitBuffer & bitmask_E8C0[n];
+    int ret = bitBuffer & bitmask[n];
     bitReader->shiftreg >>= n;
     bitReader->bitcount -= n;
     if (bitReader->bitcount < 8) {
@@ -22033,10 +21467,7 @@ INCLUDE_ASM("ealib/seg_2B4578", readsamples);
 struct Hc_D2B0 { int next; int bits; float val; };
 extern unsigned char D_0044E9E8_D2B0[][256] __asm__("D_0044E9E8");
 extern struct Hc_D2B0 D_0044EBE8_D2B0[] __asm__("D_0044EBE8");
-extern int f_D1F8_D2B0(char *, int) __asm__("getbits");
-extern void f_D260_D2B0(char *, int) __asm__("discardbits");
 
-void readsamples_impl(char *bs, int flag, float *out, int stride) __asm__("readsamples");
 /**
  * Decodes the excitation of one MicroTalk subframe (108 samples, every stride-th one).
  *
@@ -22049,7 +21480,7 @@ void readsamples_impl(char *bs, int flag, float *out, int stride) __asm__("reads
  * @param out  the samples
  * @param stride  1, or 2 for the reduced-bandwidth mode
  */
-void readsamples_impl(char *bs, int flag, float *out, int stride) {
+void readsamples(char *bs, int flag, float *out, int stride) {
     int state, pos, sym, n, i, p;
 
     if (flag != 0) {
@@ -22058,12 +21489,12 @@ void readsamples_impl(char *bs, int flag, float *out, int stride) {
         do {
         sym = D_0044E9E8_D2B0[state][*(int *)(bs + 4) & 0xFF];
         state = (D_0044EBE8_D2B0 + sym)->next;
-        f_D260_D2B0(bs, D_0044EBE8_D2B0[sym].bits);
+        discardbits(bs, D_0044EBE8_D2B0[sym].bits);
         if (sym >= 4) {
             out[pos] = D_0044EBE8_D2B0[sym].val;
             pos += stride;
         } else if (sym >= 2) {
-            n = f_D1F8_D2B0(bs, 6) + 7;
+            n = getbits(bs, 6) + 7;
             if (stride * n + pos > 108) {
                 n = (108 - pos) / stride;
             }
@@ -22073,10 +21504,10 @@ void readsamples_impl(char *bs, int flag, float *out, int stride) {
             }
         } else {
             i = 7;
-            while (f_D1F8_D2B0(bs, 1) == 1) {
+            while (getbits(bs, 1) == 1) {
                 i++;
             }
-            if (f_D1F8_D2B0(bs, 1) == 1) {
+            if (getbits(bs, 1) == 1) {
                 out[pos] = (float)i;
             } else {
                 out[pos] = (float)-i;
@@ -22089,13 +21520,13 @@ void readsamples_impl(char *bs, int flag, float *out, int stride) {
             pos = *(int *)(bs + 4) & 3;
             if (pos == 1) {
                 out[i] = -2.0f;
-                f_D260_D2B0(bs, 2);
+                discardbits(bs, 2);
             } else if (pos == 3) {
                 out[i] = 2.0f;
-                f_D260_D2B0(bs, 2);
+                discardbits(bs, 2);
             } else {
                 out[i] = 0.0f;
-                f_D260_D2B0(bs, 1);
+                discardbits(bs, 1);
             }
         }
     }
@@ -22167,9 +21598,6 @@ void reftolpc(char *a_, void *out_) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", filter);
 #ifdef SKIP_ASM
-extern void reftolpc(char *, void *);
-extern void lpcSynthesisFilter(int, void *, char *, char *);
-
 /**
  * Runs the MicroTalk synthesis filter over decoded samples.
  *
@@ -22242,8 +21670,6 @@ INCLUDE_ASM("ealib/seg_2B4578", decodemut);
 #ifdef SKIP_ASM
 /* EA MicroTalk (UTK) frame decoder: reflection-coefficient deltas, 4 subframes
    of 108 samples, adaptive codebook shift and per-subframe synthesis. */
-extern float coeff_table[];
-void readsamples(UTALKSTATE_CODA *ctx, int voiced, float *out, int stride);
 
 /**
  * Decodes one MicroTalk frame (432 samples) into the decoder's output buffer.
@@ -22348,8 +21774,6 @@ void *CMTBLKDecf_CMTBLKDecf(CMTBLKDecf* decoder) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", CMTBLKDecf_Feed);
 #ifdef SKIP_ASM
-extern void CMTBLKDecf_initmut(char *, unsigned char *, char *, int);
-
 /**
  * Gives a MicroTalk decoder data to decode and starts it (CMTBLKDecf_initmut).
  *
@@ -22390,7 +21814,6 @@ int CMTBLKDecf_Feed(CMTBLKDecf* decoder, unsigned char *data, int byteSize, int 
 INCLUDE_ASM("ealib/seg_2B4578", CMTBLKDecf_Decode);
 #ifdef SKIP_ASM
 extern int func_0041605C_DE68(void *, void *, int) __asm__("func_0041605C");
-extern void decodemut_DE68(void *) __asm__("decodemut");
 /**
  * Decodes up to @p max samples of a fed MicroTalk (UTK) stream into a float buffer and advances the caller's pointer.
  *
@@ -22428,7 +21851,7 @@ int CMTBLKDecf_Decode(struct CMTBLKDecf *decoder, char **dstBuf, int max) {
         (*(char**)&decoder->mpDst) += bytes;
         (*(int*)&decoder->mbufframes) -= chunk;
         if (rem > 0) {
-            decodemut_DE68(decoder);
+            decodemut(decoder);
             decoder->mbufframes = 432;
             chunk = 432;
             if (decoder->mCodecVersion == 1) {
@@ -22472,7 +21895,6 @@ int CMTBLKDecf_Decode(struct CMTBLKDecf *decoder, char **dstBuf, int max) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", CMTBLKDecf_GetState);
 #ifdef SKIP_ASM
-
 /**
  * Returns a snapshot of a MicroTalk decoder's resumable state.
  *
@@ -22556,7 +21978,6 @@ int SNDDRV_getmastervoice(int voice) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDDRV_getsamplechan);
 #ifdef SKIP_ASM
-int SNDDRV_getsamplechan_impl(int arg0) __asm__("SNDDRV_getsamplechan");
 /**
  * Returns which sample channel (1-5) of its master voice a voice is, or 0 when it has no master.
  *
@@ -22567,7 +21988,7 @@ int SNDDRV_getsamplechan_impl(int arg0) __asm__("SNDDRV_getsamplechan");
  * @param voice  the voice number
  * @return the sample channel within the group, 0 for the master or an unlinked voice
  */
-int SNDDRV_getsamplechan_impl(int voice) {
+int SNDDRV_getsamplechan(int voice) {
     short *member;
     int master;
     int chanIndex;
@@ -22642,14 +22063,6 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDPLATFORM_packetplay);
 #ifdef SKIP_ASM
 extern void MIX_playinit_E1B0(int, int, int, int, unsigned int, void *, int, int, int, int, int, int, int, int)
     __asm__("MIX_playinit");
-extern void SNDPLATFORM_setpitch_E1B0(int) __asm__("SNDPLATFORM_setpitch");
-extern void func_003C38E0_E1B0(int) __asm__("func_003C38E0");
-extern void SNDPLATFORM_setfxlevel_E1B0(int, int) __asm__("SNDPLATFORM_setfxlevel");
-extern void SNDPLATFORM_timemult_E1B0(int, int) __asm__("SNDPLATFORM_timemult");
-extern void SNDDRV_setClipLevel_E1B0(int, int) __asm__("SNDDRV_setClipLevel");
-extern void SNDPLATFORM_lowpass_E1B0(int, int) __asm__("SNDPLATFORM_lowpass");
-extern void SNDPLATFORM_highpass_E1B0(int, int) __asm__("SNDPLATFORM_highpass");
-extern void MIX_play_E1B0(int) __asm__("MIX_play");
 
 /**
  * Starts a packet-player voice on the software mixer: sets up each of its channels, applies the play options and starts
@@ -22686,15 +22099,15 @@ int SNDPLATFORM_packetplay(int pktChan, int idx, int timeMult, int filterAmount,
                           sampleFormat->samplerep, 0, 0, 0xFFFFFFFF, sampleAttr->ptsdata[i], chanEntry->numchan,
                           ((int)chanEntry->frames), -1, -1, 0, 0, sampleAttr->platformver, i);
     }
-    SNDPLATFORM_setpitch_E1B0(chanEntry->voices[0]);
-    func_003C38E0_E1B0(chanEntry->voices[0]);
-    SNDPLATFORM_setfxlevel_E1B0(chanEntry->voices[0], 0);
-    SNDPLATFORM_timemult_E1B0(chanEntry->voices[0], timeMult);
-    SNDDRV_setClipLevel_E1B0(chanEntry->voices[0], filterAmount);
-    SNDPLATFORM_lowpass_E1B0(chanEntry->voices[0], lowpassCutoff);
-    SNDPLATFORM_highpass_E1B0(chanEntry->voices[0], highpassCutoff);
+    SNDPLATFORM_setpitch(chanEntry->voices[0]);
+    func_003C38E0(chanEntry->voices[0]);
+    SNDPLATFORM_setfxlevel(chanEntry->voices[0], 0);
+    SNDPLATFORM_timemult(chanEntry->voices[0], timeMult);
+    SNDDRV_setClipLevel(chanEntry->voices[0], filterAmount);
+    SNDPLATFORM_lowpass(chanEntry->voices[0], lowpassCutoff);
+    SNDPLATFORM_highpass(chanEntry->voices[0], highpassCutoff);
     for (i = 0; i < chanEntry->numchan; i++) {
-        MIX_play_E1B0(chanEntry->voices[i] - (sndgs.sso.set.voicesspu + sndgs.sso.set.voicesiopcpu));
+        MIX_play(chanEntry->voices[i] - (sndgs.sso.set.voicesspu + sndgs.sso.set.voicesiopcpu));
     }
     }
     }
@@ -22708,9 +22121,7 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDPKTPLAYI_voicetopackethandle);
 // From peak3project's fork (github.com/peak3project/ssx3).
 
 
-extern struct SNDPACKETSTATE sndpps;
 
-int SNDVOICEI_get_E378(int arg0) __asm__("SNDVOICEI_get");
 
 /**
  * Returns the packet player whose voice is a given channel, or -1.
@@ -22725,7 +22136,7 @@ int SNDPKTPLAYI_voicetopackethandle(int key) {
     int i;
     for (i = 0; i < sndgs.sso.set.maxstreams; i++) {
         SNDPACKETCHAN *pktChan = sndpps.ppc[i];
-        if (pktChan != 0 && SNDVOICEI_get_E378(pktChan->shandle) == key) return i;
+        if (pktChan != 0 && SNDVOICEI_get(pktChan->shandle) == key) return i;
     }
     return -1;
 }
@@ -22749,8 +22160,7 @@ INCLUDE_ASM("ealib/seg_2B4578", lpcSynthesisFilter);
  */
 // PORT: PS2-only hand-written FPU routine (mula.s/madda.s accumulator ops no compiler emits); the whole
 // body is one asm block so the PS2 build stays byte-exact. A port replaces this function.
-void lpcSynthesisFilter_asmbody(int, const float *, float *, float *) __asm__("lpcSynthesisFilter");
-void lpcSynthesisFilter_asmbody(int blockCount, const float *coefs, float *history, float *samples) {
+void lpcSynthesisFilter(int blockCount, const float *coefs, float *history, float *samples) {
 #if EE_INLINE_ASM
     __asm__ volatile(
         ".set push\n.set noreorder\n.set noat\n"
@@ -23339,7 +22749,6 @@ void SNDI_fir8(SNDFIRSTATE* filter, int n, float *src, float *dst) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_lpfFIR8);
 #ifdef SKIP_ASM
-extern void SNDI_fir8(SNDFIRSTATE*, int, float *, float *);
 /**
  * Filter-graph callback of the low-pass FIR node: pulls @p count frames from its input node and low-passes them.
  *
@@ -23368,7 +22777,6 @@ int SFILTER_lpfFIR8(LPFSTATE* node, int count, float *src, float *dst) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_createLPFFIR8);
 #ifdef SKIP_ASM
-extern void SNDI_fir8init(SNDFIRSTATE*);
 extern int SFILTER_lpfFIR8_x(void *, int, void *, void *, int) __asm__("SFILTER_lpfFIR8");
 
 /**
@@ -23397,7 +22805,6 @@ int SFILTER_createLPFFIR8(LPFSTATE *self) {
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_modifyLPFFIR8);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-extern void calcFIRCoeffs_A9D8(void *, int) __asm__("calcFIRCoeffs");
 /**
  * Sets a low-pass FIR node's cutoff from fixed-point parameters and recomputes its coefficients.
  *
@@ -23409,7 +22816,7 @@ extern void calcFIRCoeffs_A9D8(void *, int) __asm__("calcFIRCoeffs");
  */
 void SFILTER_modifyLPFFIR8(LPFSTATE* self, int *params) {
     self->fir.cutHigh = ((float)(params[0] >> 8) * 2.0f) / (float)(params[1] >> 8);
-    calcFIRCoeffs_A9D8(&self->fir, 2);
+    calcFIRCoeffs(&self->fir, 2);
 }
 #endif
 
@@ -23417,7 +22824,6 @@ void SFILTER_modifyLPFFIR8(LPFSTATE* self, int *params) {
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_bpfFIR8);
 #ifdef SKIP_ASM
 // Identical copy of SFILTER_hpfFIR8.
-extern void SNDI_fir8_EF20(void *, int, float *, float *) __asm__("SNDI_fir8");
 
 /**
  * Filter-graph callback of the band-pass FIR node: pulls up to @p count frames from its input node and filters them.
@@ -23444,7 +22850,7 @@ int SFILTER_bpfFIR8(BPFSTATE* node, int count, float *src, float *dst) {
     } else {
         n = count;
     }
-    SNDI_fir8_EF20(&node->fir, n, src, dst);
+    SNDI_fir8(&node->fir, n, src, dst);
     return n;
 }
 #endif
@@ -23452,7 +22858,6 @@ int SFILTER_bpfFIR8(BPFSTATE* node, int count, float *src, float *dst) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_createBPFFIR8);
 #ifdef SKIP_ASM
-extern void SNDI_fir8init(SNDFIRSTATE*);
 extern int SFILTER_bpfFIR8_x(void *, int, void *, void *, int) __asm__("SFILTER_bpfFIR8");
 
 /**
@@ -23481,7 +22886,6 @@ int SFILTER_createBPFFIR8(BPFSTATE *self) {
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_modifyBPFFIR8);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-extern void calcFIRCoeffs_A9D8(void *, int) __asm__("calcFIRCoeffs");
 /**
  * Sets a band-pass FIR node's two cutoffs from fixed-point parameters and recomputes its coefficients.
  *
@@ -23495,7 +22899,7 @@ void SFILTER_modifyBPFFIR8(BPFSTATE* self, int *params) {
     float x = (float)(params[0] >> 7), y = (float)(params[1] >> 7), divisor = (float)(params[2] >> 8);
     self->fir.cutLow = x / divisor;
     self->fir.cutHigh = y / divisor;
-    calcFIRCoeffs_A9D8(&self->fir, 4);
+    calcFIRCoeffs(&self->fir, 4);
 }
 #endif
 
@@ -23700,8 +23104,6 @@ int SFILTER_mixer_C(struct MIXERSTATE *self, int n, void *srcBuf, float *dstBuf)
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_mixerrestore);
 #ifdef SKIP_ASM
-extern void SNDMEMI_free(void *);
-
 /**
  * Frees a mixer node's scratch buffer (+0x1C) with SNDMEMI_free, if it has one. The node's restore function.
  *
@@ -23723,7 +23125,6 @@ void SFILTER_mixerrestore(MIXERSTATE* node) {
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_createMIX);
 #ifdef SKIP_ASM
 void SFILTER_mixer_F2C0(void) __asm__("SFILTER_mixer");
-void SFILTER_mixerrestore_F2C0(void) __asm__("SFILTER_mixerrestore");
 
 /**
  * Initialises a mixer filter node: installs SFILTER_mixer as its filter and SFILTER_mixerrestore as its restore function.
@@ -23735,7 +23136,7 @@ void SFILTER_mixerrestore_F2C0(void) __asm__("SFILTER_mixerrestore");
  * @return 0
  */
 int SFILTER_createMIX(MIXERSTATE* node) {
-    node->sfn.restorefn = (void (*)(void*))SFILTER_mixerrestore_F2C0;
+    node->sfn.restorefn = (void (*)(void*))SFILTER_mixerrestore;
     *(void (**)(void))&node->sfn = SFILTER_mixer_F2C0;
     node->sfn.pfnnext = 0;
     node->sfn.pfnnext2 = 0;
@@ -23797,8 +23198,6 @@ void SFILTER_runResonator(void *sv, int n, float *in, float *out) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_reson);
 #ifdef SKIP_ASM
-extern void SFILTER_runResonator(void *, int, float *, float *);
-
 /**
  * Filter-graph callback of the resonator node: pulls up to @p count frames from its input node and resonates them.
  *
@@ -23860,8 +23259,6 @@ int SFILTER_createRESON(RESONSTATE* effect) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_modifyRESON);
 #ifdef SKIP_ASM
-extern float f_C840_F4D0(float) __asm__("SNDI_cos");
-extern float f_FA98_F4D0(float) __asm__("SNDI_rootof1plusx");
 /**
  * Configures a resonator filter node from fixed-point parameters: centre frequency, sample rate, bandwidth and gain.
  *
@@ -23890,9 +23287,9 @@ void SFILTER_modifyRESON(RESONSTATE* effect, int *params) {
     radius = 1.0f - (fc * 3.1415927f) / fb;
     effect->r = radius;
     radiusSq = radius * radius;
-    cosCoef = (2.0f * effect->r) / (radiusSq + 1.0f) * f_C840_F4D0((fa * 6.2831855f) / fb);
+    cosCoef = (2.0f * effect->r) / (radiusSq + 1.0f) * SNDI_cos((fa * 6.2831855f) / fb);
     effect->costheta = cosCoef;
-    effect->a0 = (1.0f - radiusSq) * fd * f_FA98_F4D0(-cosCoef * cosCoef);
+    effect->a0 = (1.0f - radiusSq) * fd * SNDI_rootof1plusx(-cosCoef * cosCoef);
 }
 #endif
 
@@ -23901,7 +23298,6 @@ INCLUDE_ASM("ealib/seg_2B4578", SFILTER_splitter);
 #ifdef SKIP_ASM
 extern void *SNDMEMI_alloc_F5D0(int) __asm__("SNDMEMI_alloc");
 extern void SNDMEMI_free_F5D0(void *) __asm__("SNDMEMI_free");
-extern void Util_MemCpy_F5D0(char *, char *, int) __asm__("Util_MemCpy");
 
 /**
  * Filter-graph callback of the splitter node: feeds one input to two consumers, pulling it once and replaying a copy.
@@ -23940,11 +23336,11 @@ int SFILTER_splitter(SPLITSTATE* self, int n, char *workBuf, char *dst) {
         if (result <= 0) {
             return result;
         }
-        Util_MemCpy_F5D0(dst, workBuf, bytes);
-        Util_MemCpy_F5D0((char*)self->pdatabuf, workBuf, bytes);
+        Util_MemCpy(dst, workBuf, bytes);
+        Util_MemCpy((char*)self->pdatabuf, workBuf, bytes);
         self->isempty = 0;
     } else {
-        Util_MemCpy_F5D0(dst, (char*)self->pdatabuf, bytes);
+        Util_MemCpy(dst, (char*)self->pdatabuf, bytes);
         self->mustempty = 1;
     }
     return n;
@@ -23954,8 +23350,6 @@ int SFILTER_splitter(SPLITSTATE* self, int n, char *workBuf, char *dst) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_splitrestore);
 #ifdef SKIP_ASM
-extern void SNDMEMI_free(void *);
-
 /**
  * Frees a splitter node's copy buffer (+0x1C) with SNDMEMI_free, if it has one. The node's restore function.
  *
@@ -24008,8 +23402,6 @@ int SFILTER_createSPLIT(SPLITSTATE *self) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_src);
 #ifdef SKIP_ASM
-extern void Util_MemCpy_F740(void *, void *, int) __asm__("Util_MemCpy");
-
 /**
  * Filter-graph callback of the source node: copies @p n floats from its data pointer (+0x1C) to @p dst and advances it.
  *
@@ -24021,7 +23413,7 @@ extern void Util_MemCpy_F740(void *, void *, int) __asm__("Util_MemCpy");
  * @return @p n
  */
 int SFILTER_src(SRCSTATE* self, int n, int workBuf, void *dst) {
-    Util_MemCpy_F740(dst, ((SRCSTATE *)self)->pdata, n * 4);
+    Util_MemCpy(dst, ((SRCSTATE *)self)->pdata, n * 4);
     ((SRCSTATE *)self)->pdata += n;
     return n;
 }
@@ -24197,8 +23589,6 @@ int SFILTER_echo_C(struct ECHOSTATE *self, int n, float *srcBuf, float *dstBuf) 
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_echorestore);
 #ifdef SKIP_ASM
-void SNDMEMI_free(void *);
-
 /**
  * Frees an echo node's delay line: SNDMEMI_free on the allocation (+0x20), then clears it and the aligned pointer
  * (+0x1C). The node's restore function; SFILTER_modifyECHO also calls it before reallocating.
@@ -24221,7 +23611,6 @@ void SFILTER_echorestore(ECHOSTATE* effect) {
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_createECHO);
 #ifdef SKIP_ASM
 void SFILTER_echo_F998(void) __asm__("SFILTER_echo");
-void SFILTER_echorestore_F998(void) __asm__("SFILTER_echorestore");
 
 /**
  * Initialises an echo filter node: installs SFILTER_echo as its filter and SFILTER_echorestore as its restore function.
@@ -24233,7 +23622,7 @@ void SFILTER_echorestore_F998(void) __asm__("SFILTER_echorestore");
  * @return 0
  */
 int SFILTER_createECHO(ECHOSTATE* effect) {
-    effect->sfn.restorefn = (void (*)(void*))SFILTER_echorestore_F998;
+    effect->sfn.restorefn = (void (*)(void*))SFILTER_echorestore;
     *(void (**)(void))&effect->sfn = SFILTER_echo_F998;
     effect->sfn.pfnnext = 0;
     effect->sfn.pfnnext2 = 0;
@@ -24249,8 +23638,6 @@ int SFILTER_createECHO(ECHOSTATE* effect) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_modifyECHO);
 #ifdef SKIP_ASM
-extern void f_F958_F9D8(ECHOSTATE *effect) __asm__("SFILTER_echorestore");
-extern int f_FB38_F9D8(int, int) __asm__("SNDI_findmult16");
 extern char *f_5C60_F9D8(int) __asm__("SNDMEMI_alloc");
 extern void f_6210_F9D8(char *, int, int) __asm__("memset");
 /**
@@ -24277,11 +23664,11 @@ void SFILTER_modifyECHO(ECHOSTATE* effect, int *params) {
     gain = params[0] >> 1;
     rate = params[1] >> 8;
     delayMs = params[2] >> 8;
-    f_F958_F9D8(effect);
+    SFILTER_echorestore(effect);
     temp_f0 = (float) gain * (1.0f / 127.0f);
     effect->fblevels = temp_f0;
     effect->fbneglevels = -temp_f0;
-    temp_2 = f_FB38_F9D8(rate, delayMs);
+    temp_2 = SNDI_findmult16(rate, delayMs);
     temp_16_2 = temp_2 * 4;
     effect->bufsamples = temp_2;
     temp_2_2 = f_5C60_F9D8(temp_16_2 + 0x10);
@@ -24326,8 +23713,6 @@ float SNDI_rootof1plusx(float fparg0) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDI_findmult16);
 #ifdef SKIP_ASM
-extern int SNDI_findprime(int, int);
-
 /**
  * Returns a delay length in samples that is 16 times a prime: SNDI_findprime(rate, delay / 16) * 16.
  *
@@ -24365,8 +23750,6 @@ int SNDI_cheapsqrt(int n) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDI_findprime);
 #ifdef SKIP_ASM
-extern int SNDI_cheapsqrt_FB98(int) __asm__("SNDI_cheapsqrt");
-
 /**
  * Returns the smallest prime number of samples at least @p duration ms long at @p rate (at least 3).
  *
@@ -24386,7 +23769,7 @@ int SNDI_findprime(int rate, int duration) {
     length = (int) (duration * rate) / 1000;
     n = (length <= 2) ? 3 : length;
     for (;;) {
-        lim = SNDI_cheapsqrt_FB98(n) + 1;
+        lim = SNDI_cheapsqrt(n) + 1;
         for (divisor = 2; lim >= divisor; divisor++) {
             if ((n % divisor) == 0) {
                 n += 1;
@@ -24427,7 +23810,6 @@ void PATHI_appendItem(Q_0B18 *queue, E_0B18 *src) {
 INCLUDE_ASM("ealib/seg_2B4578", PATHI_skipToBlockEnd);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-void PATHI_skipToBlockEnd_impl(char *base, int n, char *lim) __asm__("PATHI_skipToBlockEnd");
 /**
  * Marks items of a path event as skipped (flag 0x4000000 in +0x8) between unmatched block ends.
  *
@@ -24441,7 +23823,7 @@ void PATHI_skipToBlockEnd_impl(char *base, int n, char *lim) __asm__("PATHI_skip
  * @param n  the number of unmatched block ends to pass before flagging
  * @param lim  the event's last item
  */
-void PATHI_skipToBlockEnd_impl(char *base, int n, char *lim) {
+void PATHI_skipToBlockEnd(char *base, int n, char *lim) {
     int depth = 0;
     char *item = base + 0x10;
     while (item <= lim && n >= 0) {
@@ -24707,7 +24089,6 @@ extern int PATHI_selectedId_1038 __asm__("PATHI_selectedId");
 extern struct G_1038 *PATHI_selectedPlayer_1038 __asm__("PATHI_selectedPlayer");
 extern struct T_1038 PATHI_players_1038[] __asm__("PATHI_players");
 extern int PATHI_selectPlayer_1038(int) __asm__("PATHI_selectPlayer");
-extern void pathxSND_setPaused_1038(int, int) __asm__("pathxSND_setPaused");
 
 static inline unsigned int has_1038(unsigned int a, unsigned int b) { return a & b; }
 
@@ -24738,7 +24119,7 @@ void PATH_setPaused(unsigned int mask, unsigned char val) {
         for (j = 0; j < 24; j++) {
             struct E_1038 *pathVoice = PATHI_selectedPlayer_1038->list[j];
             if (pathVoice != 0 && (((mask >> j) ^ 1) & 1) == 0) {
-                pathxSND_setPaused_1038(pathVoice->f54, val);
+                pathxSND_setPaused(pathVoice->f54, val);
                 pathVoice->b3 = val;
             }
         }
@@ -24791,9 +24172,7 @@ extern struct G_11B8 *PATHI_selectedPlayer_11B8 __asm__("PATHI_selectedPlayer");
 extern char D_00495B10_11B8[] __asm__("D_00495B10");
 extern int f_5450_11B8(int) __asm__("PATHI_selectPlayer");
 extern struct S_11B8 *f_5290_11B8(unsigned int) __asm__("PATHI_findVoice");
-extern int f_4BB0_11B8(unsigned int) __asm__("PATHI_selectPlayerById");
 extern int f_F2F0_11B8(int, int *, int *, int) __asm__("pathxSND_getStatus");
-extern void f_1658_11B8(char *, char *, int) __asm__("PATHI_debugPrintf");
 
 int PATH_status_impl(unsigned int id, struct Info_11B8 *info) __asm__("PATH_status");
 /**
@@ -24843,7 +24222,7 @@ int PATH_status_impl(unsigned int id, struct Info_11B8 *info) {
     if (pathVoice == 0) {
         goto done;
     }
-    if (f_4BB0_11B8(id & 0xFF000000) != 0) {
+    if (PATHI_selectPlayerById(id & 0xFF000000) != 0) {
         ret = f_F2F0_11B8(pathVoice->f54, &off, &len, 0);
         if (ret >= 0) {
             info->len = len;
@@ -24879,7 +24258,7 @@ int PATH_status_impl(unsigned int id, struct Info_11B8 *info) {
                 }
             }
             if (PATHI_debugFlags_11B8 & 0x100) {
-                f_1658_11B8(D_00495B10_11B8, pathVoice->name, ret);
+                PATHI_debugPrintf(D_00495B10_11B8, pathVoice->name, ret);
             }
         }
     }
@@ -24902,7 +24281,6 @@ extern struct G_1470 *PATHI_selectedPlayer_1470 __asm__("PATHI_selectedPlayer");
 struct T_1470 { char pad[0x30]; unsigned int pathId; int pathData; char pad2[0x928 - 0x38]; };
 extern struct T_1470 PATHI_players_1470[] __asm__("PATHI_players");
 extern int PATHI_selectPlayer_1470(int) __asm__("PATHI_selectPlayer");
-extern void pathxSND_stop_1470(int) __asm__("pathxSND_stop");
 
 static inline unsigned int has_1470(unsigned int a, unsigned int b) { return a & b; }
 
@@ -24930,7 +24308,7 @@ void PATH_stopVoices(unsigned int mask) {
         for (j = 0; j < 24; j++) {
             struct E_1470 *pathVoice = PATHI_selectedPlayer_1470->list[j];
             if (pathVoice != 0) {
-                pathxSND_stop_1470(pathVoice->f54);
+                pathxSND_stop(pathVoice->f54);
                 pathVoice->h36 = -1;
             }
         }
@@ -24966,7 +24344,6 @@ int PATH_setVoicePosition(int mask, int value) {
 INCLUDE_ASM("ealib/seg_2B4578", PATHI_fatalError);
 #ifdef SKIP_ASM
 extern unsigned int PATHI_selectedId_1608[] __asm__("PATHI_selectedId");
-extern void exit_1608(int, ...) __asm__("exit") __attribute__((noreturn));
 
 /**
  * Fatal-error handler of the path library: sets PATHI_selectedId to -1 (busy, so every entry point refuses) and calls
@@ -24976,7 +24353,7 @@ extern void exit_1608(int, ...) __asm__("exit") __attribute__((noreturn));
  */
 void PATHI_fatalError(int format, ...) {
     PATHI_selectedId_1608[0] = 0xFFFFFFFF;
-    exit_1608(0);
+    exit(0);
 }
 #endif
 
@@ -25017,14 +24394,13 @@ INCLUDE_ASM("ealib/seg_2B4578", PATHI_getDebugFlags);
 #ifdef SKIP_ASM
 extern int PATHI_debugFlags_16D0[4] __asm__("PATHI_debugFlags");
 
-int PATHI_getDebugFlags_16D0(void) __asm__("PATHI_getDebugFlags");
 /**
  * Returns the path library's debug-message flags (PATHI_debugFlags; 0x100 after PATH_init, 0x120 enables the
  * PATHI_copyevent message).
  *
  * @return the flags
  */
-int PATHI_getDebugFlags_16D0(void) {
+int PATHI_getDebugFlags(void) {
     return PATHI_debugFlags_16D0[0];
 }
 #endif
@@ -25142,7 +24518,6 @@ int PATH_postEvent(unsigned int mask, short prog) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", PATH_cancelEvents);
 #ifdef SKIP_ASM
-extern void PATHI_removeEvent_1940(int, int) __asm__("PATHI_removeEvent");
 extern int PATHI_selectPlayer_1940(int) __asm__("PATHI_selectPlayer");
 extern int PATHI_selectedPlayer_1940[] __asm__("PATHI_selectedPlayer");
 extern unsigned char PATHI_initializedFlag_1940[] __asm__("PATHI_initializedFlag");
@@ -25174,7 +24549,7 @@ void PATH_cancelEvents(unsigned int mask) {
                             if (PATHI_selectPlayer_1940(i & 0xFF) != 0) {
                                 for (j = 0; j < 0x10; j++) {
                                     if (((struct P_1940 *)PATHI_selectedPlayer_1940[0])->a[j] != 0) {
-                                        PATHI_removeEvent_1940(j, 2);
+                                        PATHI_removeEvent(j, 2);
                                     }
                                 }
                             }
@@ -25432,10 +24807,7 @@ extern struct sPath *PATHI_selectedPlayer;
 
 extern unsigned int PATHI_tick;         /* tick */
 
-extern void f_1BA8_1E80(int, int) __asm__("PATHI_removeEvent");
-extern int f_1D28_1E80(int) __asm__("PATHI_runEventItems");
 
-int PATHI_serviceEvents_impl(void) __asm__("PATHI_serviceEvents");
 /**
  * Services the selected path player's pending events: drops finished and timed-out ones and runs the rest.
  *
@@ -25445,7 +24817,7 @@ int PATHI_serviceEvents_impl(void) __asm__("PATHI_serviceEvents");
  *
  * @return the total number of items processed
  */
-int PATHI_serviceEvents_impl(void) {
+int PATHI_serviceEvents(void) {
     int i;
     int sum = 0;
     struct sPathEvent *event;
@@ -25464,10 +24836,10 @@ int PATHI_serviceEvents_impl(void) {
             if (event->f00 + event->f04 < PATHI_tick) st = 1;
         }
         if (st != 0) {
-            f_1BA8_1E80(i, st);
+            PATHI_removeEvent(i, st);
             i--;
         } else {
-            sum += f_1D28_1E80(i);
+            sum += PATHI_runEventItems(i);
         }
     }
     return sum;
@@ -25629,7 +25001,6 @@ INCLUDE_ASM("ealib/seg_2B4578", PATHI_enableAllEvents);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* PATHI players: PATHI_players[4] (0x928 each), PATHI_selectedPlayer points at the one selected by PATHI_selectPlayer. Layout
    from every use in this unit; field names are their offsets. */
-extern struct sPath *PATHI_selectedPlayer;
 
 struct E_2218 { int w0; int w4; int w8; unsigned int wC; };
 
@@ -25654,7 +25025,6 @@ INCLUDE_ASM("ealib/seg_2B4578", PATH_init);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* PATHI players: PATHI_players[4] (0x928 each), PATHI_selectedPlayer points at the one selected by PATHI_selectPlayer. Layout
    from every use in this unit; field names are their offsets. */
-extern struct sPath *PATHI_selectedPlayer;
 
 extern struct sPath PATHI_players[4];
 
@@ -25704,19 +25074,11 @@ INCLUDE_ASM("ealib/seg_2B4578", PATH_closeVoice);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* PATHI players: PATHI_players[4] (0x928 each), PATHI_selectedPlayer points at the one selected by PATHI_selectPlayer. Layout
    from every use in this unit; field names are their offsets. */
-extern struct sPath *PATHI_selectedPlayer;
 
-extern struct sPath PATHI_players[4];
 
-extern unsigned char PATHI_initializedFlag;
 
-extern unsigned int PATHI_selectedId;
 
 extern int f5450_2A68(int) __asm__("PATHI_selectPlayer");
-extern int PATHI_countVoices(unsigned int mask);
-extern void PATHI_sortPlayers(void);
-extern void fAE100_2A68(void) __asm__("pathxSND_shutdown");
-extern void fAE690_2A68(int) __asm__("pathxSND_closePlayer");
 
 static inline int isOff_2A68(unsigned int m, int b) { return ((m >> b) & 1) == 0; }
 struct sPathVoice *PATH_closeVoice_impl(unsigned int mask) __asm__("PATH_closeVoice");
@@ -25755,7 +25117,7 @@ struct sPathVoice *PATH_closeVoice_impl(unsigned int mask) {
                         if (pathVoice == 0 || isOff_2A68(mask, j)) continue;
                         handle = pathVoice->f54;
                         PATHI_selectedPlayer->f58[j] = 0;
-                        fAE690_2A68(handle);
+                        pathxSND_closePlayer(handle);
                         goto done;
                     }
                 }
@@ -25770,7 +25132,7 @@ done:
     }
     st = PATHI_countVoices(0x0F000000);
     if (PATHI_initializedFlag != 0 && st == 0 && pathVoice != 0) {
-        fAE100_2A68();
+        pathxSND_shutdown();
         PATHI_initializedFlag = 0;
     }
     PATHI_selectedId = 0;
@@ -25783,10 +25145,6 @@ done:
 INCLUDE_ASM("ealib/seg_2B4578", PATH_getScaledSegmentRatio);
 #ifdef SKIP_ASM
 extern int PATHI_selectPlayer_2C20(int) __asm__("PATHI_selectPlayer");
-extern int PATHI_selectPlayerById_2C20(int) __asm__("PATHI_selectPlayerById");
-extern double func_00413AF8_2C20(float) __asm__("fptodp");
-extern double func_00411F18_2C20(double, double) __asm__("dpadd");
-extern int func_004126A0_2C20(double) __asm__("dptoul");
 extern char *PATHI_selectedPlayer_2C20[] __asm__("PATHI_selectedPlayer");
 extern unsigned char PATHI_initializedFlag_2C20[] __asm__("PATHI_initializedFlag");
 extern int PATHI_selectedId_2C20[] __asm__("PATHI_selectedId");
@@ -25822,7 +25180,7 @@ int PATH_getScaledSegmentRatio(int pathId, int multiplier) {
     if (PATHI_initializedFlag_2C20[0] == 0 || PATHI_selectedId_2C20[0] != 0 || PATHI_selectPlayer_2C20(-1) == 0) {
         return -18;
     }
-    if (PATHI_selectPlayerById_2C20(pathId & 0xFF000000) == 0) {
+    if (PATHI_selectPlayerById(pathId & 0xFF000000) == 0) {
         return 0;
     }
     i = 0;
@@ -25841,7 +25199,7 @@ int PATH_getScaledSegmentRatio(int pathId, int multiplier) {
             max = ratio;
         }
     }
-    rounded = func_004126A0_2C20(func_00411F18_2C20(func_00413AF8_2C20(ratio * multiplier), 0.5));
+    rounded = dptoul(dpadd(fptodp(ratio * multiplier), 0.5));
     PATHI_selectedId_2C20[0] = 0;
     PATHI_selectedPlayer_2C20[0] = 0;
     return rounded;
@@ -25857,8 +25215,6 @@ struct T_2DF8 { char pad[0x54]; int f54; char pad2[4]; char f5C[0x104 - 0x5C]; u
 extern struct T_2DF8 *PATHI_findVoice_2DF8(int) __asm__("PATHI_findVoice");
 extern int PATHI_selectPlayer_2DF8(int) __asm__("PATHI_selectPlayer");
 extern struct R_2DF8 *PATHI_getRequestTable_2DF8(int) __asm__("PATHI_getRequestTable");
-extern int PATH_releaseRequest_2DF8(int, int) __asm__("PATH_releaseRequest");
-extern int pathxSND_evictOldestBank_2DF8(int) __asm__("pathxSND_evictOldestBank");
 extern int pathxSND_addBank_2DF8(int, char *, int, int) __asm__("pathxSND_addBank");
 extern int PATHI_selectedPlayer_2DF8[] __asm__("PATHI_selectedPlayer");
 extern unsigned char PATHI_initializedFlag_2DF8[] __asm__("PATHI_initializedFlag");
@@ -25916,9 +25272,9 @@ ok:
                     if (sel == idx) {
                         return 0;
                     }
-                    PATH_releaseRequest_2DF8(pathId, sel);
+                    PATH_releaseRequest(pathId, sel);
                 } else if (reqTable->type == 0) {
-                    pathxSND_evictOldestBank_2DF8(pathId);
+                    pathxSND_evictOldestBank(pathId);
                 }
             }
         }
@@ -25944,8 +25300,6 @@ void func_003D2FA0(void) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", func_003D2FC0);
 #ifdef SKIP_ASM
-extern void PATHI_getDebugFlags();
-
 /**
  * Calls PATHI_getDebugFlags (which reads the debug flags PATHI_debugFlags) and discards the value.
  */
@@ -25959,7 +25313,7 @@ INCLUDE_ASM("ealib/seg_2B4578", PATH_shutdown);
 #ifdef SKIP_ASM
 extern unsigned char PATHI_initializedFlag_2FE0 __asm__("PATHI_initializedFlag");
 extern int PATHI_selectedId_2FE0 __asm__("PATHI_selectedId");
-int PATH_closeVoice(int);
+int PATH_closeVoice_view(int) __asm__("PATH_closeVoice");
 /**
  * Shuts the path system down: PATH_closeVoice(-1), then clears the initialised (PATHI_initializedFlag) and busy (PATHI_selectedId) flags.
  * Quirk: PATH_closeVoice closes only the first voice it finds.
@@ -25967,7 +25321,7 @@ int PATH_closeVoice(int);
  * @return 0
  */
 int PATH_shutdown(void) {
-    PATH_closeVoice(-1);
+    PATH_closeVoice_view(-1);
     PATHI_initializedFlag_2FE0 = 0;
     PATHI_selectedId_2FE0 = 0;
     return 0;
@@ -26025,8 +25379,6 @@ int PATH_getVoiceMonitor(unsigned pathId) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", PATH_getPlayerMemSize);
 #ifdef SKIP_ASM
-extern int pathxSND_getPlayerSize_3058(int n, int maxChunks) __asm__("pathxSND_getPlayerSize");
-
 /**
  * Returns the memory a path player needs for @p n voices: pathxSND_getPlayerSize's monitor size + 272 + 16 * n, rounded down to
  * 16 and plus 16 (the music monitor calls PATH_getPlayerMemSize(1, 0) for its "PathfinderOverlay" buffer).
@@ -26036,7 +25388,7 @@ extern int pathxSND_getPlayerSize_3058(int n, int maxChunks) __asm__("pathxSND_g
  * @return the size in bytes
  */
 int PATH_getPlayerMemSize(int n, int maxChunks) {
-    int size = pathxSND_getPlayerSize_3058(n, maxChunks) + 272;
+    int size = pathxSND_getPlayerSize(n, maxChunks) + 272;
     size += n * 0x10;
     return (size / 16) * 16 + 0x10;
 }
@@ -26045,7 +25397,6 @@ int PATH_getPlayerMemSize(int n, int maxChunks) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", PATH_setPreload);
 #ifdef SKIP_ASM
-extern void pathxSND_setPreload_30A8(int, int, int) __asm__("pathxSND_setPreload");
 extern void *PATHI_findVoice_30A8(int) __asm__("PATHI_findVoice");
 extern int PATHI_selectPlayer_30A8(int) __asm__("PATHI_selectPlayer");
 extern int PATHI_selectedPlayer_30A8[] __asm__("PATHI_selectedPlayer");
@@ -26074,7 +25425,7 @@ void PATH_setPreload(int pathId, int memBuffer, int memLimit) {
         if (temp_2 != 0) {
             var_4 = (*(int *)((char*)(temp_2) + 0x54));
         }
-        pathxSND_setPreload_30A8(var_4, memBuffer, memLimit);
+        pathxSND_setPreload(var_4, memBuffer, memLimit);
         PATHI_selectedId_30A8[0] = 0;
         PATHI_selectedPlayer_30A8[0] = 0;
     }
@@ -26084,13 +25435,11 @@ void PATH_setPreload(int pathId, int memBuffer, int memLimit) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", PATH_releaseRequest);
 #ifdef SKIP_ASM
-extern int pathxSND_removeBank_3140(int, int) __asm__("pathxSND_removeBank");
 extern char *PATHI_findVoice_3140(int) __asm__("PATHI_findVoice");
 extern int PATHI_selectPlayer_3140(int) __asm__("PATHI_selectPlayer");
 extern int PATHI_selectedPlayer_3140[] __asm__("PATHI_selectedPlayer");
 extern unsigned char PATHI_initializedFlag_3140[] __asm__("PATHI_initializedFlag");
 extern int PATHI_selectedId_3140[] __asm__("PATHI_selectedId");
-int PATH_releaseRequest_3140(int arg0, int arg1) __asm__("PATH_releaseRequest");
 
 /**
  * Releases request @p requestIndex of a path voice's sound monitor (pathxSND_removeBank on the voice's +0x54).
@@ -26101,7 +25450,7 @@ int PATH_releaseRequest_3140(int arg0, int arg1) __asm__("PATH_releaseRequest");
  * @param requestIndex  the request index
  * @return pathxSND_removeBank's result, 0 when no voice matches, -18 when the system is not ready
  */
-int PATH_releaseRequest_3140(int pathId, int requestIndex) {
+int PATH_releaseRequest(int pathId, int requestIndex) {
     int result;
     char *pathVoice;
     result = 0;
@@ -26117,7 +25466,7 @@ int PATH_releaseRequest_3140(int pathId, int requestIndex) {
 ok:
     pathVoice = PATHI_findVoice_3140(pathId);
     if (pathVoice != 0) {
-        result = pathxSND_removeBank_3140(*(int *)(pathVoice + 0x54), requestIndex);
+        result = pathxSND_removeBank(*(int *)(pathVoice + 0x54), requestIndex);
     }
     PATHI_selectedId_3140[0] = 0;
     PATHI_selectedPlayer_3140[0] = 0;
@@ -26222,7 +25571,6 @@ struct G_32B8 {
     struct T_32B8 *tab;
 };
 extern struct G_32B8 *PATHI_selectedPlayer_32B8 __asm__("PATHI_selectedPlayer");
-extern int fAEC58_32B8(int, unsigned int *, unsigned int *) __asm__("pathxSND_refreshPlayer");
 
 int PATHI_getVoiceSegment_32B8(struct V_32B8 *v, struct O_32B8 *o) __asm__("PATHI_getVoiceSegment");
 
@@ -26264,7 +25612,7 @@ int PATHI_getVoiceSegment_32B8(struct V_32B8 *pathVoice, struct O_32B8 *timing) 
         len /= (unsigned int)(((nodeRec->w4 >> 24) & 0xF) * ((nodeRec->w4 >> 20) & 0xF));
     }
     rate = (float)lenEntry.len / (float)((nodeRec->w4 >> 20) & 0xF);
-    fAEC58_32B8(pathVoice->x54, &end, &start);
+    pathxSND_refreshPlayer(pathVoice->x54, &end, &start);
     if (pathVoice->ch > 0 && (nodeRec->wC & 2)) {
         startPos = (float)start + (float)pathVoice->x40 * (float)(unsigned int)(((nodeRec->w4 >> 24) & 0xF) * ((nodeRec->w4 >> 20) & 0xF) + (1 - pathVoice->ch));
         endPos = (float)lenEntry.len - startPos;
@@ -26300,7 +25648,6 @@ INCLUDE_ASM("ealib/seg_2B4578", PATHI_pickBranch);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* PATHI players: PATHI_players[4] (0x928 each), PATHI_selectedPlayer points at the one selected by PATHI_selectPlayer. Layout
    from every use in this unit; field names are their offsets. */
-extern struct sPath *PATHI_selectedPlayer;
 
 struct R_37A0 { signed char lo; signed char hi; short v; };
 /**
@@ -26422,8 +25769,6 @@ extern void (*D_0044F424_3900)(int, int) __asm__("D_0044F424");
 extern int PATHI_selectedId_3900 __asm__("PATHI_selectedId");
 extern unsigned int PATHI_tick_3900 __asm__("PATHI_tick");
 extern struct P_3900 PATHI_players_3900[4] __asm__("PATHI_players");
-extern int f3C90_3900(int, int) __asm__("PATHI_remapNode");
-extern int f37A0_3900(int, int) __asm__("PATHI_pickBranch");
 extern void f6210_3900(void *, int, int) __asm__("memset");
 extern void f0B18_3900(void *, void *) __asm__("PATHI_appendItem");
 extern char *fcopy_3900(void *) __asm__("PATHI_copyevent");
@@ -26457,7 +25802,7 @@ int PATHI_followPath(int id, int start, int vel) {
     int save;
 
     save = vel;
-    k = f3C90_3900(id, start);
+    k = PATHI_remapNode(id, start);
     nodeRec = (struct E_3900 *)(PATHI_selectedPlayer_3900->hdr + PATHI_selectedPlayer_3900->a[k] * 4);
     pathVoice = PATHI_selectedPlayer_3900->voices[nodeRec->h2 & 0x1F];
     while (nodeRec->type <= 0) {
@@ -26504,12 +25849,12 @@ int PATHI_followPath(int id, int start, int vel) {
         } else if (type == -3) {
             f1F80_3900(PATHI_selectedPlayer_3900->x30, (PATHI_selectedPlayer_3900->hdr + PATHI_selectedPlayer_3900->b[(nodeRec->wC >> 2) & 0xFFF] * 4));
         }
-        t = f37A0_3900(k, vel);
+        t = PATHI_pickBranch(k, vel);
         vel = save;
-        k = f3C90_3900(id, t);
+        k = PATHI_remapNode(id, t);
         nodeRec = (struct E_3900 *)(PATHI_selectedPlayer_3900->hdr + PATHI_selectedPlayer_3900->a[k] * 4);
     }
-    return (short)f3C90_3900(id, k);
+    return (short)PATHI_remapNode(id, k);
 }
 #endif
 
@@ -26583,8 +25928,6 @@ struct G_3D20 {
     int x91C;
 };
 extern struct G_3D20 *PATHI_selectedPlayer_3D20 __asm__("PATHI_selectedPlayer");
-extern int f_37A0_3D20(int, int) __asm__("PATHI_pickBranch");
-extern int f_3900_3D20(int, int, int) __asm__("PATHI_followPath");
 extern void f_4050_3D20(int) __asm__("PATHI_postNodeStart");
 extern int f_41A8_3D20(struct V_3D20 *) __asm__("func_003D41A8");
 
@@ -26626,10 +25969,10 @@ void PATHI_advanceVoice(int idx) {
         sel = k;
         ch = n;
     } else if (pathVoice->h36 >= 0) {
-        sel = f_37A0_3D20(pathVoice->h36, pathVoice->b1);
+        sel = PATHI_pickBranch(pathVoice->h36, pathVoice->b1);
     }
     if (sel >= 0) {
-        sel = f_3900_3D20(pathVoice->h36, sel, pathVoice->b1);
+        sel = PATHI_followPath(pathVoice->h36, sel, pathVoice->b1);
     }
     nodeRec = (struct E_3D20 *)(PATHI_selectedPlayer_3D20->hdr + PATHI_selectedPlayer_3D20->a[sel] * 4);
     w = PATHI_selectedPlayer_3D20->voices[nodeRec->h2 & 0x1F];
@@ -26801,8 +26144,6 @@ int PATHI_getTimeToSegmentEnd(int pathVoice, int *segLenOut) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", PATHI_getQueuedAmount);
 #ifdef SKIP_ASM
-extern int pathxSND_getRequestPosition(int, unsigned int);
-
 /**
  * Returns the total amount a path voice has queued on its sound monitor: the sum of pathxSND_getRequestPosition over the voice's
  * request entries (+0x20 bits 14-18), skipping negative results.
@@ -26903,7 +26244,6 @@ INCLUDE_ASM("ealib/seg_2B4578", PATHI_findLeadingVoice);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* PATHI players: PATHI_players[4] (0x928 each), PATHI_selectedPlayer points at the one selected by PATHI_selectPlayer. Layout
    from every use in this unit; field names are their offsets. */
-extern struct sPath *PATHI_selectedPlayer;
 
 
 static inline int valid_4B00(struct sPathVoice *e) { return e->f36 >= 0 && e->f30 != 0; }
@@ -27036,15 +26376,6 @@ struct Mgr_4F10 {
 extern struct Mgr_4F10 *PATHI_selectedPlayer_4F10 __asm__("PATHI_selectedPlayer");
 extern unsigned char D_0044F434_4F10 __asm__("D_0044F434");
 extern unsigned int PATHI_tick_4F10 __asm__("PATHI_tick");
-extern void pathxSND_releaseHold_4F10(int h, int a) __asm__("pathxSND_releaseHold");
-extern int pathxSND_isBusy_4F10(int h) __asm__("pathxSND_isBusy");
-extern int pathxSND_getVolume_4F10(int h) __asm__("pathxSND_getVolume");
-extern int PATHI_serviceEvents_4F10(void) __asm__("PATHI_serviceEvents");
-extern void PATHI_advanceVoice_4F10(unsigned int i) __asm__("PATHI_advanceVoice");
-extern int PATHI_getQueuedAmount_4F10(struct Str_4F10 *s) __asm__("PATHI_getQueuedAmount");
-extern void PATHI_stepVolumeRamp_4F10(struct Str_4F10 *s) __asm__("PATHI_stepVolumeRamp");
-extern void PATHI_stepSendRamp_4F10(struct Str_4F10 *s) __asm__("PATHI_stepSendRamp");
-extern void PATHI_stepDryRamp_4F10(struct Str_4F10 *s) __asm__("PATHI_stepDryRamp");
 
 /**
  * Services the voices of the selected path player for one pass: runs their ramps and moves due voices to their next
@@ -27075,7 +26406,7 @@ void PATHI_serviceVoices(void) {
         step = PATHI_selectedPlayer_4F10->fC;
     }
     if (!isB) {
-        PATHI_serviceEvents_4F10();
+        PATHI_serviceEvents();
     }
     for (i = 0; i < 24; i++) {
         pathVoice = PATHI_selectedPlayer_4F10->slot[i];
@@ -27089,13 +26420,13 @@ void PATHI_serviceVoices(void) {
         }
         if (ok) {
             if (pathVoice->fD >= 0) {
-                PATHI_stepVolumeRamp_4F10(pathVoice);
+                PATHI_stepVolumeRamp(pathVoice);
             }
             if (pathVoice->f15 >= 0) {
-                PATHI_stepSendRamp_4F10(pathVoice);
+                PATHI_stepSendRamp(pathVoice);
             }
             if (pathVoice->f1D >= 0) {
-                PATHI_stepDryRamp_4F10(pathVoice);
+                PATHI_stepDryRamp(pathVoice);
             }
         }
         if ((pathVoice->f2F != 0) != isB || !ok) {
@@ -27103,11 +26434,11 @@ void PATHI_serviceVoices(void) {
         }
         if (pathVoice->f4C != 0) {
             if (PATHI_tick_4F10 + (step >> 1) >= pathVoice->f4C) {
-                pathxSND_releaseHold_4F10(pathVoice->f54, 0);
+                pathxSND_releaseHold(pathVoice->f54, 0);
                 pathVoice->f4C = 0;
             }
-        } else if (pathxSND_isBusy_4F10(pathVoice->f54) != 0) {
-            queued = PATHI_getQueuedAmount_4F10(pathVoice);
+        } else if (pathxSND_isBusy(pathVoice->f54) != 0) {
+            queued = PATHI_getQueuedAmount(pathVoice);
             if (pathVoice->f48 != 0) {
                 end += step;
                 skip = end < pathVoice->f48;
@@ -27115,14 +26446,14 @@ void PATHI_serviceVoices(void) {
                 skip = pathVoice->f24 < queued;
             }
             if (!skip) {
-                if (pathVoice->fE == 0 && pathxSND_getVolume_4F10(pathVoice->f54) == 0) {
+                if (pathVoice->fE == 0 && pathxSND_getVolume(pathVoice->f54) == 0) {
                     pathVoice->fE = -1;
                 }
-                PATHI_advanceVoice_4F10(i);
+                PATHI_advanceVoice(i);
             }
         }
     }
-    while (!isB && PATHI_serviceEvents_4F10() != 0) {
+    while (!isB && PATHI_serviceEvents() != 0) {
     }
 }
 #endif
@@ -27140,9 +26471,6 @@ extern int PATHI_tick_5128 __asm__("PATHI_tick");
 extern struct T_5128 *PATHI_selectedPlayer_5128 __asm__("PATHI_selectedPlayer");
 extern struct T_5128 PATHI_players_5128[] __asm__("PATHI_players");
 extern int pathxSND_getTimeMs_5128(void) __asm__("pathxSND_getTimeMs");
-extern void pathxSND_refreshAll_5128(int) __asm__("pathxSND_refreshAll");
-extern void PATHI_findLeadingVoice_5128(void) __asm__("PATHI_findLeadingVoice");
-extern void PATHI_serviceVoices_5128(void) __asm__("PATHI_serviceVoices");
 
 static inline unsigned int select_5128(int i) {
     if ((unsigned int)i < 4) {
@@ -27173,16 +26501,16 @@ void PATHI_serviceTick_impl(unsigned char k) {
     D_0044F434_5128 = k;
     PATHI_selectedId_5128 = 0xFFFFFFFF;
     PATHI_tick_5128 = pathxSND_getTimeMs_5128();
-    pathxSND_refreshAll_5128(0);
+    pathxSND_refreshAll(0);
     for (i = 0; i < 4; i++) {
         if (PATHI_players_5128[i].pathData == 0) continue;
         if (PATHI_selectedId_5128 == 0) PATHI_selectedId_5128 = 0xFFFFFFFF;
         if (select_5128(i) != 0) {
-            PATHI_findLeadingVoice_5128();
-            PATHI_serviceVoices_5128();
+            PATHI_findLeadingVoice();
+            PATHI_serviceVoices();
         }
     }
-    pathxSND_refreshAll_5128(1);
+    pathxSND_refreshAll(1);
     PATHI_selectedId_5128 = 0;
     PATHI_selectedPlayer_5128 = 0;
 }
@@ -27194,7 +26522,6 @@ INCLUDE_ASM("ealib/seg_2B4578", PATHI_findVoice);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* PATHI players: PATHI_players[4] (0x928 each), PATHI_selectedPlayer points at the one selected by PATHI_selectPlayer. Layout
    from every use in this unit; field names are their offsets. */
-extern struct sPath PATHI_players[4];
 
 /**
  * Returns the path voice an id names: in the first player in use whose id shares a class bit (0xF0000000) and a group
@@ -27264,7 +26591,6 @@ int PATHI_countVoices(unsigned int mask) {
 INCLUDE_ASM("ealib/seg_2B4578", PATH_getPlayingVoiceId);
 #ifdef SKIP_ASM
 extern int PATH_status_53B8(int, int *) __asm__("PATH_status");
-extern int PATH_getVoiceMonitor_53B8(int) __asm__("PATH_getVoiceMonitor");
 
 /**
  * Returns the id of a playing path voice for a group and voice slot, trying class 2 before class 1; 0 when neither has
@@ -27284,7 +26610,7 @@ int PATH_getPlayingVoiceId(int groupIndex, int channelIndex) {
 
     for (i = 1; i >= 0; i--) {
         mask = ((0x10000000 << i) | (0x01000000 << groupIndex)) + (1 << channelIndex);
-        if (PATH_getVoiceMonitor_53B8(mask) >= 0) {
+        if (PATH_getVoiceMonitor(mask) >= 0) {
             PATH_status_53B8(mask, info);
             if (info[0] >= 0) return mask;
         }
@@ -27340,8 +26666,6 @@ void PATHI_serviceNormalPass(void) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", PATHI_serviceBPass);
 #ifdef SKIP_ASM
-extern void PATHI_serviceTick(int);
-
 /**
  * Runs a 'B' path service tick: PATHI_serviceTick('B'), which services only the voices flagged for it (+0x2F).
  */
@@ -27364,7 +26688,6 @@ extern int PATHI_selectedId_5508 __asm__("PATHI_selectedId");
 extern struct G_5508 *PATHI_selectedPlayer_5508 __asm__("PATHI_selectedPlayer");
 extern struct T_5508 PATHI_players_5508[] __asm__("PATHI_players");
 extern int PATHI_selectPlayer_5508(int) __asm__("PATHI_selectPlayer");
-extern void PATHI_setVoiceLevel_5508(void *, int) __asm__("PATHI_setVoiceLevel");
 
 static inline unsigned int has_5508(unsigned int a, unsigned int b) { return a & b; }
 
@@ -27396,7 +26719,7 @@ void PATH_setLevel(unsigned int mask, signed char val) {
         for (j = 0; j < 24; j++) {
             void *pathVoice = PATHI_selectedPlayer_5508->list[j];
             if (pathVoice != 0 && (((mask >> j) ^ 1) & 1) == 0) {
-                PATHI_setVoiceLevel_5508(pathVoice, val);
+                PATHI_setVoiceLevel(pathVoice, val);
             }
         }
     }
@@ -27466,7 +26789,6 @@ extern int PATHI_selectedId_5800 __asm__("PATHI_selectedId");
 extern struct G_5800 *PATHI_selectedPlayer_5800 __asm__("PATHI_selectedPlayer");
 extern struct T_5800 PATHI_players_5800[] __asm__("PATHI_players");
 extern int PATHI_selectPlayer_5800(int) __asm__("PATHI_selectPlayer");
-extern void PATHI_setVoiceSendTarget_5800(void *, int, int, int) __asm__("PATHI_setVoiceSendTarget");
 
 static inline unsigned int has_5800(unsigned int a, unsigned int b) { return a & b; }
 
@@ -27496,7 +26818,7 @@ void PATH_setSendTarget(unsigned int mask, int sendTarget, int b) {
         for (j = 0; j < 24; j++) {
             void *pathVoice = PATHI_selectedPlayer_5800->list[j];
             if (pathVoice != 0 && (((mask >> j) ^ 1) & 1) == 0) {
-                PATHI_setVoiceSendTarget_5800(pathVoice, sendTarget, b, PATHI_selectedPlayer_5800->f18);
+                PATHI_setVoiceSendTarget(pathVoice, sendTarget, b, PATHI_selectedPlayer_5800->f18);
             }
         }
     }
@@ -27508,9 +26830,6 @@ void PATH_setSendTarget(unsigned int mask, int sendTarget, int b) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", PATHI_settleFades);
 #ifdef SKIP_ASM
-extern int pathxSND_getVolume_5968(int) __asm__("pathxSND_getVolume");
-extern void pathxSND_setVolume_5968(int, int) __asm__("pathxSND_setVolume");
-extern void pathxSND_stop_5968(int) __asm__("pathxSND_stop");
 extern int PATHI_selectedPlayer_5968[] __asm__("PATHI_selectedPlayer");
 
 /**
@@ -27533,9 +26852,9 @@ void PATHI_settleFades(unsigned int mask) {
             signed char fadeTarget = *(signed char *)(pathVoice + 0xE);
             if (fadeTarget >= 0) {
                 int scaledTarget = fadeTarget * *(signed char *)(pathVoice + 4) / 100;
-                if (scaledTarget == pathxSND_getVolume_5968(*(int *)(pathVoice + 0x54))) {
+                if (scaledTarget == pathxSND_getVolume(*(int *)(pathVoice + 0x54))) {
                     if (*(signed char *)(pathVoice + 0xE) == 0) {
-                        pathxSND_stop_5968(*(int *)(pathVoice + 0x54));
+                        pathxSND_stop(*(int *)(pathVoice + 0x54));
                         *(short *)(pathVoice + 0x36) = -1;
                     } else {
                         goto b8;
@@ -27545,7 +26864,7 @@ void PATHI_settleFades(unsigned int mask) {
             } else {
 b8:
                 if (nodeVol >= 0) {
-                    pathxSND_setVolume_5968(*(int *)(pathVoice + 0x54), nodeVol);
+                    pathxSND_setVolume(*(int *)(pathVoice + 0x54), nodeVol);
                 }
 b10:
                 *(signed char *)(pathVoice + 0xE) = -1;
@@ -27561,13 +26880,9 @@ INCLUDE_ASM("ealib/seg_2B4578", PATHI_stepVolumeRamp);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* PATHI players: PATHI_players[4] (0x928 each), PATHI_selectedPlayer points at the one selected by PATHI_selectPlayer. Layout
    from every use in this unit; field names are their offsets. */
-extern struct sPath *PATHI_selectedPlayer;
 
-extern unsigned int PATHI_tick;         /* tick */
 
-extern int pathxSND_setVolume_5A98(int, int) __asm__("pathxSND_setVolume");
 
-void PATHI_stepVolumeRamp_impl(struct sPathVoice *v) __asm__("PATHI_stepVolumeRamp");
 /**
  * Steps a path voice's volume ramp: sets the volume along the curve, or the node volume once the ramp has run out.
  *
@@ -27579,7 +26894,7 @@ void PATHI_stepVolumeRamp_impl(struct sPathVoice *v) __asm__("PATHI_stepVolumeRa
  *
  * @param pathVoice  the path voice
  */
-void PATHI_stepVolumeRamp_impl(struct sPathVoice *pathVoice) {
+void PATHI_stepVolumeRamp(struct sPathVoice *pathVoice) {
     struct {
         unsigned mode : 7;
         int neg : 1;
@@ -27603,7 +26918,7 @@ void PATHI_stepVolumeRamp_impl(struct sPathVoice *pathVoice) {
     rampSetting.neg = pos;
     elapsed = (float)(unsigned)(PATHI_tick - pathVoice->f08) / (float)rampSetting.dur;
     if (elapsed >= 1.0f) {
-        pathxSND_setVolume_5A98(pathVoice->f54, pathVoice->f34);
+        pathxSND_setVolume(pathVoice->f54, pathVoice->f34);
         none = -1;
         pathVoice->f0C = none;
         sel = none;
@@ -27636,7 +26951,7 @@ void PATHI_stepVolumeRamp_impl(struct sPathVoice *pathVoice) {
     }
     if (curve >= 0.0f && curve <= 1.0f) {
         curve = lowLevel + diff * curve;
-        pathxSND_setVolume_5A98(pathVoice->f54, (int)curve);
+        pathxSND_setVolume(pathVoice->f54, (int)curve);
     }
 }
 #endif
@@ -27647,13 +26962,9 @@ INCLUDE_ASM("ealib/seg_2B4578", PATHI_stepSendRamp);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* PATHI players: PATHI_players[4] (0x928 each), PATHI_selectedPlayer points at the one selected by PATHI_selectPlayer. Layout
    from every use in this unit; field names are their offsets. */
-extern struct sPath *PATHI_selectedPlayer;
 
-extern unsigned int PATHI_tick;         /* tick */
 
-extern int pathxSND_setFxLevel(int, int, int);
 
-void PATHI_stepSendRamp_impl(struct sPathVoice *v) __asm__("PATHI_stepSendRamp");
 /**
  * Steps a path voice's effect-send ramp: the same curve as PATHI_stepVolumeRamp on +0x14 -> +0x16 from tick +0x10, with the
  * player's second ramp setting (+0x1C, +0x20), applied with pathxSND_setFxLevel (bus 0).
@@ -27662,7 +26973,7 @@ void PATHI_stepSendRamp_impl(struct sPathVoice *v) __asm__("PATHI_stepSendRamp")
  *
  * @param pathVoice  the path voice
  */
-void PATHI_stepSendRamp_impl(struct sPathVoice *pathVoice) {
+void PATHI_stepSendRamp(struct sPathVoice *pathVoice) {
     struct {
         unsigned mode : 7;
         int neg : 1;
@@ -27728,13 +27039,9 @@ INCLUDE_ASM("ealib/seg_2B4578", PATHI_stepDryRamp);
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* PATHI players: PATHI_players[4] (0x928 each), PATHI_selectedPlayer points at the one selected by PATHI_selectPlayer. Layout
    from every use in this unit; field names are their offsets. */
-extern struct sPath *PATHI_selectedPlayer;
 
-extern unsigned int PATHI_tick;         /* tick */
 
-extern int pathxSND_setDryLevel(int, int);
 
-void PATHI_stepDryRamp_impl(struct sPathVoice *v) __asm__("PATHI_stepDryRamp");
 /**
  * Steps a path voice's dry-level ramp: the same curve as PATHI_stepVolumeRamp on +0x1C -> +0x1E from tick +0x18, with the
  * player's third ramp setting (+0x24, +0x28), applied with pathxSND_setDryLevel.
@@ -27743,7 +27050,7 @@ void PATHI_stepDryRamp_impl(struct sPathVoice *v) __asm__("PATHI_stepDryRamp");
  *
  * @param pathVoice  the path voice
  */
-void PATHI_stepDryRamp_impl(struct sPathVoice *pathVoice) {
+void PATHI_stepDryRamp(struct sPathVoice *pathVoice) {
     struct {
         unsigned mode : 7;
         int neg : 1;
@@ -27872,8 +27179,6 @@ void PATH_setRampCurve(int mask, int value) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", PATHI_setVoiceLevel);
 #ifdef SKIP_ASM
-extern void pathxSND_setVolume(int, int);
-
 /**
  * Sets a path voice's level (+0x4, percent) and, when no fade target is pending (+0xE < 0), applies node volume +0x34
  * times the level / 100 with pathxSND_setVolume.
@@ -27892,8 +27197,6 @@ void PATHI_setVoiceLevel(void *channel, signed char volume) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", PATHI_startVolumeFade);
 #ifdef SKIP_ASM
-extern int PATHI_startVolumeFade_cb(int, int, int, char) __asm__("pathxSND_fadeVolume");
-
 /**
  * Starts a volume fade on a path voice: target +0xE = @p level, +0xD = 0, and pathxSND_fadeVolume fades the monitor to
  * @p level times the voice level (+0x4) / 100 over @p w ms.
@@ -27906,7 +27209,7 @@ void PATHI_startVolumeFade(char *self, int level, int w) {
     self[0xE] = level;
     x = (level * self[4]) / 100;
     self[0xD] = 0;
-    PATHI_startVolumeFade_cb(*(int *)(self + 0x54), x, w, 1);
+    pathxSND_fadeVolume(*(int *)(self + 0x54), x, w, 1);
 }
 #endif
 
@@ -27963,7 +27266,6 @@ void PATHI_startVolumeRamp(char *self, int targetVol, int rampFlag) {
 INCLUDE_ASM("ealib/seg_2B4578", PATHI_startSendRamp);
 #ifdef SKIP_ASM
 extern int PATHI_tick_63F8[] __asm__("PATHI_tick");
-extern signed char f_63F8_cb(int) __asm__("pathxSND_getFxLevel");
 
 /**
  * Starts an effect-send ramp on a path voice from its current send level (pathxSND_getFxLevel) to @p targetLevel.
@@ -27978,7 +27280,7 @@ void PATHI_startSendRamp(char *self, int targetLevel, int rampFlag) {
     signed char curLevel;
     *(int *)(self + 0x10) = PATHI_tick_63F8[0];
     self[0x15] = rampFlag;
-    curLevel = f_63F8_cb(*(int *)(self + 0x54));
+    curLevel = pathxSND_getFxLevel(*(int *)(self + 0x54));
     self[0x16] = targetLevel;
     self[0x14] = curLevel;
 }
@@ -27988,7 +27290,6 @@ void PATHI_startSendRamp(char *self, int targetLevel, int rampFlag) {
 INCLUDE_ASM("ealib/seg_2B4578", PATHI_startDryRamp);
 #ifdef SKIP_ASM
 extern int PATHI_tick_6448[] __asm__("PATHI_tick");
-extern signed char f_6448_cb(int) __asm__("pathxSND_getDryLevel");
 
 /**
  * Starts a dry-level ramp on a path voice from its current dry level (pathxSND_getDryLevel) to @p targetLevel.
@@ -28003,7 +27304,7 @@ void PATHI_startDryRamp(char *self, int targetLevel, int rampFlag) {
     signed char curLevel;
     *(int *)(self + 0x18) = PATHI_tick_6448[0];
     self[0x1D] = rampFlag;
-    curLevel = f_6448_cb(*(int *)(self + 0x54));
+    curLevel = pathxSND_getDryLevel(*(int *)(self + 0x54));
     self[0x1E] = targetLevel;
     self[0x1C] = curLevel;
 }

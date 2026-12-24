@@ -23,6 +23,7 @@
 
 #include "common.h"
 #include "layout.h"
+#include "bx/memory.h"
 
 // [O] struct tBEProfileCollectBits (0xC): one location's collectibles.
 struct tBEProfileCollectBits {
@@ -308,7 +309,6 @@ enum eBECharacters {
     kCHAR_NATE = 7, kCHAR_PSYMON = 8, kCHAR_VIGGO = 9, kCHAR_NUM = 10
 };
 
-void operator_delete(int* p);
 
 struct cBECharProfileDB {
     int bFirstTimeWorldCircuit;     // 0x000 [O] (bool; a word) - first data member after On Tour's strProfileName;

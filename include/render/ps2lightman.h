@@ -73,4 +73,6 @@ CHECK_OFFSET(cPS2LightMan, m_iDynLight, 0x0C);
 CHECK_OFFSET(cPS2LightMan, m_iMaxLights, 0x10);
 CHECK_SIZE(cPS2LightMan, 0x14);
 
+void cPS2LightMan__cPS2LightMan(void* vself, int flags) __asm__("cPS2LightMan__cPS2LightMan__FPv");
+
 #endif /* RENDER_PS2LIGHTMAN_H */

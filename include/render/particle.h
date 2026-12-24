@@ -568,4 +568,9 @@ CHECK_OFFSET(cDynamicColourEmitter, unk_208, 0x208);
 CHECK_SIZE(cDynamicColourEmitter, 0x210);
 RETAIL_VTABLE_ALIAS("_vt$21cDynamicColourEmitter", "cDynamicColourEmitter_vtbl")
 
+extern int gBlendTable[];
+extern void* cDynamicEmitter_vtbl[];
+
+void cDynamicEmitter__cDynamicEmitter(void* vself, int flags) __asm__("cDynamicEmitter__cDynamicEmitter__FPv");
+
 #endif /* RENDER_PARTICLE_H */

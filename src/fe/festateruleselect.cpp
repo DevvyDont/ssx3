@@ -13,11 +13,13 @@
 #include "fe/festateruleselect.h"
 #include "pc_hook.h"
 #include "be/be.h"
+#include "bx/bxutil.h"
+#include "bx/memnew.h"
+#include "main/all_in_one_main.h"
 #if !RETAIL_VTABLES
 // Host build: the classes constructed and the game's tagged operator new (cMemMan_alloc) for the new-expressions
 // below; the PS2 build calls the constructors by their C names.
 #include "fe/festateoptions.h"
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 #endif /* !RETAIL_VTABLES */
 
 //100%
@@ -26,7 +28,6 @@ INCLUDE_ASM("fe/festateruleselect", cFEStateRuleSelect_setupMenu);
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct cUIScreen;
 struct cUIText;
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" unsigned char cUIListBox_addEntryByStringID(void* box, int id, int idx);
 // The entry data is unsigned here: the negative time steps are passed as 0xFFFFFFFD etc.
 extern "C" unsigned char cUIListBox_addEntryByAsciiString(void* box, const char* str, unsigned int data);
@@ -34,8 +35,6 @@ extern "C" int cFEStateRuleSelect_getBEData(cFEStateRuleSelect* self, int rule);
 extern "C" void cFEStateRuleSelect_updateMenuColor(cFEStateRuleSelect* self);
 extern char str_0b[];
 extern char str_0t[];
-extern signed char cFEStateRuleSelect_ruleKindTable[];
-extern char* cFEStateRuleSelect_ruleTextIDs[];
 
 struct sStr3_1388 { char c[3]; };
 
@@ -75,8 +74,8 @@ void cFEStateRuleSelect::setupMenu(signed char first)
             if (row >= self->mcArraySize)
                 break;
             int rule = ((signed char*)self->mpGameEventMapping)[row];
-            int kind = cFEStateRuleSelect_ruleKindTable[rule];
-            txt->setUnicodeStringByID(GetHashValue32(cFEStateRuleSelect_ruleTextIDs[rule]));
+            int kind = cFEStateRuleSelect::ruleKindTable[rule];
+            txt->setUnicodeStringByID(GetHashValue32(cFEStateRuleSelect::ruleTextIDs[rule]));
             ((cUIListBox*)lb)->deleteAllEntries();
             lb->mMiscData = rule;
             switch (kind) {
@@ -161,20 +160,11 @@ INCLUDE_ASM("fe/festateruleselect", cFEStateRuleSelect_onCreateScreen);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct cUIText;
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void cUIMenu_setScrollableMenu(void* menu, int count);
 extern "C" void MEM_fill(void* dst, int c, int n);
-extern char cFEStateRuleSelect_raceRuleList[11];
-extern char cFEStateRuleSelect_slopestyleRuleList[10];
-extern char cFEStateRuleSelect_rivalTimeRuleList[11];
-extern char cFEStateRuleSelect_bigAirRuleList[8];
-extern char cFEStateRuleSelect_superpipeRuleList[8];
-extern char cFEStateRuleSelect_rivalPointsRuleList[8];
-extern char* cFEStateRuleSelect_ruleHelpTextIDs[];
 struct sStr3_19188 { char c[3]; };
 struct sStr2_19188 { char c[2]; };
 // PORT: the local name templates "0b" and "0" are splat-named sdata literals; copied from the symbols.
-extern char str_0b[];
 extern char str_0[];
 
 static inline void* find_19188(cFEStateRuleSelect* state, char* name)
@@ -203,27 +193,27 @@ void cFEStateRuleSelect::onCreateScreen()
     cBE::getBE()->getInterface(0);
     switch (cBENewRaceInterface_newRace.cGameEvent) {
     case kGAMEEVENT_RACE:
-        mpGameEventMapping = cFEStateRuleSelect_raceRuleList;
+        mpGameEventMapping = cFEStateRuleSelect::raceRuleList;
         count = 11;
         break;
     case kGAMEEVENT_SLOPESTYLE:
-        mpGameEventMapping = cFEStateRuleSelect_slopestyleRuleList;
+        mpGameEventMapping = cFEStateRuleSelect::slopestyleRuleList;
         count = 10;
         break;
     case kGAMEEVENT_BIGAIR:
-        mpGameEventMapping = cFEStateRuleSelect_bigAirRuleList;
+        mpGameEventMapping = cFEStateRuleSelect::bigAirRuleList;
         count = 8;
         break;
     case kGAMEEVENT_SUPERPIPE:
-        mpGameEventMapping = cFEStateRuleSelect_superpipeRuleList;
+        mpGameEventMapping = cFEStateRuleSelect::superpipeRuleList;
         count = 8;
         break;
     case kGAMEEVENT_RIVALTIME:
-        mpGameEventMapping = cFEStateRuleSelect_rivalTimeRuleList;
+        mpGameEventMapping = cFEStateRuleSelect::rivalTimeRuleList;
         count = 11;
         break;
     case kGAMEEVENT_RIVALPOINTS:
-        mpGameEventMapping = cFEStateRuleSelect_rivalPointsRuleList;
+        mpGameEventMapping = cFEStateRuleSelect::rivalPointsRuleList;
         count = 8;
         break;
     }
@@ -245,7 +235,7 @@ void cFEStateRuleSelect::onCreateScreen()
         cUIText* help = (cUIText*)find_19188(this, "rule help");
         int rule = mpGameEventMapping[0];
         if (help != 0)
-            help->setUnicodeStringByID(GetHashValue32(cFEStateRuleSelect_ruleHelpTextIDs[rule]));
+            help->setUnicodeStringByID(GetHashValue32(cFEStateRuleSelect::ruleHelpTextIDs[rule]));
     }
     name = *(sStr3_19188*)str_0b;
     label = *(sStr2_19188*)str_0;
@@ -284,11 +274,9 @@ void cFEStateRuleSelect::onGainFocus(cUIState* pPrevState)
 //100%
 INCLUDE_ASM("fe/festateruleselect", cFEStateRuleSelect_onWidgetEvent);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cFEStateOptions_cFEStateOptions1(void* mem, void* owner, int a2);
 extern "C" void cFEStateRuleSelect_updateBE(cFEStateRuleSelect* self, int idx, int a2);
 extern "C" void cFEStateRuleSelect_checkConflictForMenu(cFEStateRuleSelect* self, cUIListBox* item);
-extern "C" void MEM_fill(void* dst, int c, int n);
 
 
 /**
@@ -351,8 +339,6 @@ void cFEStateRuleSelect::onWidgetEvent(cUIThing* msg, unsigned int type)
 //100%
 INCLUDE_ASM("fe/festateruleselect", cFEStateRuleSelect_onWidgetPair);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
 /**
  * Decides a widget pair event on the rule screen by the pair's name.
  *
@@ -371,8 +357,6 @@ INCLUDE_ASM("fe/festateruleselect", cFEStateRuleSelect_onWidgetMenu);
 #ifdef SKIP_ASM
 struct cUIScreen;
 struct cUIText;
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern char* cFEStateRuleSelect_ruleHelpTextIDs[];
 
 /**
  * Handles the rule menu's events: highlight shows the rule's help and arrows, scrolling refills the rows.
@@ -398,7 +382,7 @@ int cFEStateRuleSelect::onWidgetMenu(cUIMenu* pMenu, unsigned int type, unsigned
         int locked = mcRuleConflictRefTable[sel] < 1;
         cUIText* textHelp = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("rule help"));
         if (locked && textHelp) {
-            textHelp->setUnicodeStringByID(GetHashValue32(cFEStateRuleSelect_ruleHelpTextIDs[sel]));
+            textHelp->setUnicodeStringByID(GetHashValue32(cFEStateRuleSelect::ruleHelpTextIDs[sel]));
         }
         char label[32];
         if (sel) {
@@ -553,13 +537,11 @@ int cFEStateRuleSelect::getBEData(int rule)
 //100%
 INCLUDE_ASM("fe/festateruleselect", cFEStateRuleSelect_checkConflictForMenu);
 #ifdef SKIP_ASM
-extern int cFEStateRuleSelect_ruleCompatMasks[];
-
 /**
  * Updates the rule conflict counters after a rule's list box changed, and turns conflicting rules off.
  *
- * The rule is the list box's mMiscData; cFEStateRuleSelect_ruleCompatMasks[rule] << 1 has a bit for each rule (1-14) that may stay on with
- * it, so every rule whose bit is clear conflicts. When the list box's current entry data
+ * The rule is the list box's mMiscData; cFEStateRuleSelect::ruleCompatMasks[rule] << 1 has a bit for each rule (1-14)
+ * that may stay on with it, so every rule whose bit is clear conflicts. When the list box's current entry data
  * (cUIListBox_getCurrentEntryData) is 0 each conflicting rule's counter in mcRuleConflictRefTable is decremented, not
  * below 0; otherwise each is incremented and that rule's setting is cleared (cFEStateRuleSelect_updateBE with 0).
  * Then the menu is recoloured (cFEStateRuleSelect_updateMenuColor).
@@ -568,7 +550,7 @@ extern int cFEStateRuleSelect_ruleCompatMasks[];
  */
 void cFEStateRuleSelect::checkConflictForMenu(cUIListBox* item)
 {
-    int mask = cFEStateRuleSelect_ruleCompatMasks[item->mMiscData] << 1;
+    int mask = cFEStateRuleSelect::ruleCompatMasks[item->mMiscData] << 1;
     if (item->getCurrentEntryData() == 0) {
         for (int i = 1; i < 15; i++) {
             int bit = 1 << i;
@@ -596,14 +578,8 @@ void cFEStateRuleSelect::checkConflictForMenu(cUIListBox* item)
 //100%
 INCLUDE_ASM("fe/festateruleselect", cFEStateRuleSelect_updateMenuColor);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern tARGB gStaticColour;
-
-
 // PORT: the names are built with the builtin block move (the original likely used
 // strcpy on string literals); the two strings live at these symbols.
-extern char str_0b[];
-extern char str_0t[];
 
 /**
  * Greys out the visible rule rows whose rule is disabled by another rule's setting and restores the others.
@@ -670,8 +646,6 @@ cBraggingRightsMenu::cBraggingRightsMenu()
 //100%
 INCLUDE_ASM("fe/festateruleselect", cBraggingRightsMenu_setConfirmed);
 #ifdef SKIP_ASM
-
-
 /**
  * Sets a bragging-rights panel's confirmed flag (+0x28) and locks or unlocks its list boxes with it.
  *
@@ -799,8 +773,6 @@ void cBraggingRightsMenu::setEnableFlag(int val)
 //100%
 INCLUDE_ASM("fe/festateruleselect", cBraggingRightsMenu_setEnableItem);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
 struct sName11_00192970 { char c[11]; };
 struct sName12_00192970 { char c[12]; };
 struct sName13_00192970 { char c[13]; };

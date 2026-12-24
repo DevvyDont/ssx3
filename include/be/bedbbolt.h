@@ -34,6 +34,7 @@
 // [O] SSX On Tour has no bolt database.
 
 #include "layout.h"
+#include "bx/memory.h"
 
 struct tBEBoltDef;                   // be/bedbprofile.h (0x38 bytes)
 
@@ -92,7 +93,6 @@ enum { kCHEATCHAR_NUM = 30 };
 
 struct tBEBoltDef;
 
-void operator_delete(int* p);
 
 struct cBEBoltDB {
     char* mpBoltsFile;               // 0x000 (ours) [R] loadFile: = new char[BXFILE_sizez(file)] tagged
@@ -187,6 +187,8 @@ struct cBEBoltDB {
     cBEBoltDB() __asm__("cBEBoltDB_cBEBoltDB");
     ~cBEBoltDB();
     static void operator delete(void* p) { operator_delete((int*)p); }
+
+    static const char* fileName __asm__("cBEBoltDB_fileName");
 };
 
 CHECK_OFFSET(cBEBoltDB, mpBoltsFile, 0x000);
@@ -215,5 +217,7 @@ CHECK_SIZE(cBEBoltDB, 0x554);
 
 // The bolt database ([O] On Tour pattern: a static member of cBELibrary).
 extern cBEBoltDB cBELibrary_boltDB;
+
+extern int kBolt_Num;
 
 #endif /* BE_BEDBBOLT_H */

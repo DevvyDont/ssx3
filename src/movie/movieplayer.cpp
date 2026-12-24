@@ -14,10 +14,12 @@
 #include "be/be.h"
 #include "be/beintplayer.h"
 #include "be/beintsavefile.h"
+#include "bx/bxutil.h"
+#include "bx/memnew.h"
+#include "ealib/ustr.h"
+#include "libc.h"
+#include "util/bxps2memcard.h"
 
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern "C" void* cMCOverlayManager_cMCOverlayManager(cMCOverlayManager* self);
-extern void* cMCOverlayManager_instance;
 
 //99.53%
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_getManager__Fv);
@@ -25,17 +27,17 @@ INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_getManager__Fv);
 /**
  * Returns the memory-card overlay manager, creating it on first use.
  *
- * The single instance (0x74C bytes, allocated as "MCManager") is kept in cMCOverlayManager_instance.
+ * The single instance (0x74C bytes, allocated as "MCManager") is kept in cMCOverlayManager::instance.
  *
  * @return the cMCOverlayManager instance
  */
 void* cMCOverlayManager_getManager()
 {
-    if (cMCOverlayManager_instance == 0) {
+    if (cMCOverlayManager::instance == 0) {
         void* mem = cMemMan_alloc(1868, "MCManager", 0, 0);
-        cMCOverlayManager_instance = cMCOverlayManager_cMCOverlayManager((cMCOverlayManager*)mem);
+        cMCOverlayManager::instance = cMCOverlayManager_cMCOverlayManager((cMCOverlayManager*)mem);
     }
-    return cMCOverlayManager_instance;
+    return cMCOverlayManager::instance;
 }
 #endif
 
@@ -43,12 +45,12 @@ void* cMCOverlayManager_getManager()
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_hasManager);
 #ifdef SKIP_ASM
 /**
- * Tells whether the memory-card overlay manager has been created (cMCOverlayManager_instance is set).
+ * Tells whether the memory-card overlay manager has been created (cMCOverlayManager::instance is set).
  *
  * @return 1 when the instance exists, else 0
  */
 bool cMCOverlayManager::hasManager() {
-    return cMCOverlayManager_instance != 0;
+    return cMCOverlayManager::instance != 0;
 }
 #endif
 
@@ -58,12 +60,12 @@ INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_purge);
 /**
  * Destroys the memory card overlay manager singleton.
  *
- * Deletes cMCOverlayManager_instance and sets it to null.
+ * Deletes cMCOverlayManager::instance and sets it to null.
  */
 void cMCOverlayManager::purge()
 {
-    delete (cMCOverlayManager*)cMCOverlayManager_instance;
-    cMCOverlayManager_instance = 0;
+    delete (cMCOverlayManager*)cMCOverlayManager::instance;
+    cMCOverlayManager::instance = 0;
 }
 #endif
 
@@ -110,15 +112,13 @@ int cMCOverlayManager::isManagerSaved()
 //100%
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_isSaveInProgress);
 #ifdef SKIP_ASM
-extern int cMCOverlayManager_mSaveInProgress;
-
 /**
- * Tells whether a memory-card write is in progress (cMCOverlayManager_mSaveInProgress is set).
+ * Tells whether a memory-card write is in progress (cMCOverlayManager::mSaveInProgress is set).
  *
  * @return 1 while saving, else 0
  */
 bool cMCOverlayManager::isSaveInProgress() {
-    return cMCOverlayManager_mSaveInProgress != 0;
+    return cMCOverlayManager::mSaveInProgress != 0;
 }
 #endif
 
@@ -147,7 +147,6 @@ bool cMCOverlayManager::hasCardStatusCriticalError()
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_readSetFileType);
 #ifdef SKIP_ASM
 extern "C" void* cMCOverlayManager_SetAction(cMCOverlayManager* self, int mode);
-extern "C" void strcpy3(void*, void*);
 // PORT: callers pass more args than the unit's declarations of these take.
 extern "C" void cMCOverlayManager_getFileName_r(void* self, int mode, void* buf, int size) __asm__("cMCOverlayManager_getFileName");
 extern "C" void sprintf1_v(void* dst, void* fmt, ...) __asm__("sprintf1");
@@ -191,7 +190,7 @@ void cMCOverlayManager::readSetFileType(tMCFileType mode)
         cMemCard* memCard = mpMemCard;
         memCard->SetDataSize(fileSize);
     }
-    strcpy3(fmt, str_pct_s_pct_s_e);
+    strcpy3((unsigned short*)fmt, str_pct_s_pct_s_e);
     cMCOverlayManager::getProductCode(desc, 0x200);
     cMCOverlayManager_getFileName_r(this, mFileType, name, 0x100);
     sprintf1_v(&mMatch[0], fmt, desc, name);
@@ -255,11 +254,7 @@ void cMCOverlayManager::readSetSize(int size)
 //100%
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_writeSetFileType);
 #ifdef SKIP_ASM
-extern "C" void strcpy3(void*, void*);
 // PORT: callers pass more args than the unit's declarations of these take.
-extern "C" void cMCOverlayManager_getFileName_r(void* self, int mode, void* buf, int size) __asm__("cMCOverlayManager_getFileName");
-extern "C" void sprintf1_v(void* dst, void* fmt, ...) __asm__("sprintf1");
-extern char str_pct_s_pct_s_e[];
 
 
 /**
@@ -298,7 +293,7 @@ void cMCOverlayManager::writeSetFileType(tMCFileType mode, int profileId)
         cMemCard* memCard = mpMemCard;
         memCard->SetDataSize(fileSize);
     }
-    strcpy3(fmt, str_pct_s_pct_s_e);
+    strcpy3((unsigned short*)fmt, str_pct_s_pct_s_e);
     cMCOverlayManager::getProductCode(desc, 0x200);
     cMCOverlayManager_getFileName_r(this, mFileType, name, 0x100);
     sprintf1_v(&mMatch[0], fmt, desc, name);
@@ -338,12 +333,8 @@ void cMCOverlayManager::writeSetSize(int size)
 //100%
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_GetTitleString);
 #ifdef SKIP_ASM
-extern "C" void strcpy3(void*, void*);
 // PORT: callers pass more args than the unit's declarations of these take.
-extern "C" void cMCOverlayManager_getFileName_r(void* self, int mode, void* buf, int size) __asm__("cMCOverlayManager_getFileName");
-extern "C" void sprintf1_v(void* dst, void* fmt, ...) __asm__("sprintf1");
 extern "C" void* strcpy1(void* dst, void* src);
-int GetHashValue32(const char* s) __asm__("GetHashValue32__FPc");
 extern char str_pct_spct_d_b[];
 
 
@@ -363,7 +354,7 @@ void cMCOverlayManager::GetTitleString(int n, char* dst)
     char fmt[0x200];
     switch (mFileType) {
     case kMCFileType_Replay:
-        strcpy3(fmt, str_pct_spct_d_b);
+        strcpy3((unsigned short*)fmt, str_pct_spct_d_b);
         cMCOverlayManager_getFileName_r(this, mFileType, name, 0x80);
         sprintf1_v(dst, fmt, name, n + 1);
         break;
@@ -379,7 +370,7 @@ void cMCOverlayManager::GetTitleString(int n, char* dst)
         break;
     }
     case kMCFileType_Profile:
-        strcpy3(fmt, str_pct_spct_d_b);
+        strcpy3((unsigned short*)fmt, str_pct_spct_d_b);
         cMCOverlayManager_getFileName_r(this, mFileType, name, 0x80);
         sprintf1_v(dst, fmt, name, n + 1);
         break;
@@ -391,9 +382,6 @@ void cMCOverlayManager::GetTitleString(int n, char* dst)
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_setTitleString);
 #ifdef SKIP_ASM
 // PORT: callers pass more args than the unit's declarations of these take.
-extern "C" void sprintf1_v(void* dst, void* fmt, ...) __asm__("sprintf1");
-extern "C" void* strcpy1(void* dst, void* src);
-int GetHashValue32(const char* s) __asm__("GetHashValue32__FPc");
 extern char str_SSX_3_pct_s[];
 
 
@@ -416,7 +404,7 @@ void cMCOverlayManager::setTitleString(int n)
     char fmt[0x200];
     char name[0x200];
     GetTitleString(n, title);
-    strcpy3(fmt, str_SSX_3_pct_s);
+    strcpy3((unsigned short*)fmt, str_SSX_3_pct_s);
     switch (mFileType) {
     case kMCFileType_Replay: {
         cFELocale* loc = SSXApp->FELocale;
@@ -432,7 +420,7 @@ void cMCOverlayManager::setTitleString(int n)
     }
     case kMCFileType_Profile: {
         cBENewPlayerInterface* iface = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
-        strcpy3(name, iface->getPlayerName(mSaveProfileID));
+        strcpy3((unsigned short*)name, iface->getPlayerName(mSaveProfileID));
         sprintf1_v(out, fmt, name);
         break;
     }
@@ -1042,8 +1030,6 @@ extern "C" void cMCOverlayManager_ManagerLoadSaveUpdate(cMCOverlayManager* self)
 //100%
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_UpdateInitCardsCheck);
 #ifdef SKIP_ASM
-
-
 /**
  * Waits for the initial card check to finish, then moves to InitCardsCheckDone (state 50).
  *
@@ -1089,8 +1075,6 @@ void cMCOverlayManager::UpdateInitFileCheckWait()
 //100%
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_UpdateInitFileCheckDevice);
 #ifdef SKIP_ASM
-
-
 /**
  * Once the card is idle, starts the file check on the selected device or reports that no card is present.
  *
@@ -1133,7 +1117,6 @@ void cMCOverlayManager::UpdateFileExists()
 //100%
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_UpdateCardChanged);
 #ifdef SKIP_ASM
-
 extern "C" void cMCOverlayManager_CancelCardOp(cMCOverlayManager* self, bool v);
 extern "C" void cMCOverlayManager_RecheckCard(cMCOverlayManager* self);
 
@@ -1159,8 +1142,6 @@ void cMCOverlayManager::UpdateCardChanged()
 //100%
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_UpdateInitFileCheck);
 #ifdef SKIP_ASM
-
-
 /**
  * Waits for the initial file check to finish, then moves to InitFileCheckDone (state 52).
  */
@@ -1281,7 +1262,6 @@ void cMCOverlayManager::UpdateCheckCards()
 //100%
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_UpdateNoCardsError);
 #ifdef SKIP_ASM
-
 extern "C" void cMCOverlayManager_RetryCardOp(cMCOverlayManager* self);
 
 /**
@@ -1346,7 +1326,6 @@ void cMCOverlayManager::CheckForCard(int flag)
 //100%
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_CancelCardOp);
 #ifdef SKIP_ASM
-extern int cMCOverlayManager_mSaveInProgress;
 extern "C" void cMCOverlayManager_WriteFailed(cMCOverlayManager* self, bool a1);
 
 /**
@@ -1361,7 +1340,7 @@ extern "C" void cMCOverlayManager_WriteFailed(cMCOverlayManager* self, bool a1);
 void cMCOverlayManager::CancelCardOp(bool showFailMessage)
 {
     int on = mSave;
-    cMCOverlayManager_mSaveInProgress = 0;
+    cMCOverlayManager::mSaveInProgress = 0;
     if (on != 0) {
         mSave = 0;
         WriteFailed(showFailMessage);
@@ -1377,7 +1356,6 @@ void cMCOverlayManager::CancelCardOp(bool showFailMessage)
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_RetryCardOp);
 #ifdef SKIP_ASM
 extern "C" void cMCOverlayManager_setSelectedDevice(cMCOverlayManager* self);
-extern int cMCOverlayManager_mSaveInProgress;
 
 /**
  * Retries the operation that failed: a save restarts from CheckCardsWait, anything else rechecks the card.
@@ -1392,7 +1370,7 @@ void cMCOverlayManager::RetryCardOp()
 {
     if (mSave != 0) {
         int playing = mWriteInProgress;
-        cMCOverlayManager_mSaveInProgress = 0;
+        cMCOverlayManager::mSaveInProgress = 0;
         if (playing != 0) {
             cMemCard* memCard = mpMemCard;
             memCard->SetWriteFailed();
@@ -1610,7 +1588,6 @@ void cMCOverlayManager::UpdateFormatFailed()
 //100%
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_UpdateSaveFailed);
 #ifdef SKIP_ASM
-
 /**
  * Handles the "save failed" message: once the card is idle, cancel aborts and retry restarts the save.
  */
@@ -1652,7 +1629,6 @@ void cMCOverlayManager::UpdateSaveTooBig()
 //100%
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_UpdateNoFreeBlocks);
 #ifdef SKIP_ASM
-
 /**
  * Handles the "no free blocks" message: once the card is idle, retry retries and cancel aborts.
  */
@@ -1684,8 +1660,6 @@ void cMCOverlayManager::UpdateSaveDone()
 //100%
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_UpdatePreSaveFile);
 #ifdef SKIP_ASM
-
-
 /**
  * Decides whether a save must first delete the existing file in the chosen slot.
  *
@@ -1814,8 +1788,6 @@ void cMCOverlayManager::UpdateSaveProgress()
 //100%
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_UpdateSave);
 #ifdef SKIP_ASM
-extern "C" int USTR_compare(void* a, void* b);
-
 /**
  * Runs the save screen (state Save, 7): reacts to card status changes and starts a save, overwrite or delete.
  *
@@ -2179,8 +2151,6 @@ void cMCOverlayManager::UpdateLoadConfirm()
 //100%
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_UpdateLoadStart);
 #ifdef SKIP_ASM
-
-
 /**
  * Starts the load: moves to LoadProgress (32), or to LoadFailed (36) with callbackReadFailed on a card error.
  */
@@ -2393,8 +2363,6 @@ void cMCOverlayManager::UpdateDeleteConfirm()
 //100%
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_UpdateDeleteProgress);
 #ifdef SKIP_ASM
-
-
 /**
  * Waits for a file delete to finish, then moves to DeleteDoneWait (26), or DeleteFailed (28) on a card error.
  */
@@ -2415,7 +2383,6 @@ void cMCOverlayManager::UpdateDeleteProgress()
 //100%
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_UpdateDeleteFailed);
 #ifdef SKIP_ASM
-
 /**
  * Handles the "delete failed" message: once the card is idle, cancel aborts the operation.
  */
@@ -2467,8 +2434,6 @@ void cMCOverlayManager::UpdateDeleteDoneWait()
 //100%
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_UpdateDeleteDone);
 #ifdef SKIP_ASM
-
-
 /**
  * Finishes a delete: once the card is idle and callbackDeleteDone accepts, rereads the card (ReadingCard, 6).
  */
@@ -2568,7 +2533,6 @@ void cMCOverlayManager::UpdateInitFormatProgress()
 //100%
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_UpdateInitFormatFailed);
 #ifdef SKIP_ASM
-
 /**
  * Handles a failed format during the initial card check: once cancel is pressed, rechecks the selected card.
  *
@@ -2706,7 +2670,6 @@ void* cMCOverlayManager::UpdateCardUnusable()
 //100%
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_UpdateCardDamaged);
 #ifdef SKIP_ASM
-
 /**
  * Handles the "damaged card" message: once the card is idle, retry retries and cancel aborts with the fail
  * message.
@@ -2728,8 +2691,8 @@ void cMCOverlayManager::UpdateCardDamaged()
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_WriteFile1);
 #ifdef SKIP_ASM
 /**
- * Starts writing a file to the card: sets cMCOverlayManager_mSaveInProgress, calls mpMemCard's slot 36 (the first of On
- * Tour's three cMemCard::StartFileSlotWrite overloads) with @p filename, @p data and @p size, and stores @p size in
+ * Starts writing a file to the card: sets cMCOverlayManager::mSaveInProgress, calls mpMemCard's slot 36 (the first of
+ * On Tour's three cMemCard::StartFileSlotWrite overloads) with @p filename, @p data and @p size, and stores @p size in
  * mSavedSize.
  *
  * @param filename  the file name (8-bit string)
@@ -2739,7 +2702,7 @@ INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_WriteFile1);
 void cMCOverlayManager::WriteFile1(const char* filename, int data, int size)
 {
     cMemCard* memCard = mpMemCard;
-    cMCOverlayManager_mSaveInProgress = 1;
+    cMCOverlayManager::mSaveInProgress = 1;
     memCard->StartFileSlotWrite(filename, data, size);
     mSavedSize = size;
 }
@@ -2748,12 +2711,10 @@ void cMCOverlayManager::WriteFile1(const char* filename, int data, int size)
 //100%
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_WriteFile);
 #ifdef SKIP_ASM
-extern int cMCOverlayManager_mSaveInProgress;
-
-
 /**
- * Starts writing a file to the card under a 16-bit name: sets cMCOverlayManager_mSaveInProgress, calls mpMemCard's slot
- * 37 (a cMemCard::StartFileSlotWrite overload) with @p filename, @p data and @p size, and stores @p size in mSavedSize.
+ * Starts writing a file to the card under a 16-bit name: sets cMCOverlayManager::mSaveInProgress, calls mpMemCard's
+ * slot 37 (a cMemCard::StartFileSlotWrite overload) with @p filename, @p data and @p size, and stores @p size in
+ * mSavedSize.
  *
  * @param filename  the file name (16-bit string)
  * @param data  the data
@@ -2762,7 +2723,7 @@ extern int cMCOverlayManager_mSaveInProgress;
 void cMCOverlayManager::WriteFile(unsigned short* filename, int data, int size)
 {
     cMemCard* memCard = mpMemCard;
-    cMCOverlayManager_mSaveInProgress = 1;
+    cMCOverlayManager::mSaveInProgress = 1;
     memCard->StartFileSlotWrite1(filename, data, size);
     mSavedSize = size;
 }
@@ -2771,9 +2732,8 @@ void cMCOverlayManager::WriteFile(unsigned short* filename, int data, int size)
 //100%
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_WriteFile2);
 #ifdef SKIP_ASM
-
 /**
- * Starts writing a file to the card: sets cMCOverlayManager_mSaveInProgress, calls mpMemCard's slot 38 (the third
+ * Starts writing a file to the card: sets cMCOverlayManager::mSaveInProgress, calls mpMemCard's slot 38 (the third
  * cMemCard::StartFileSlotWrite overload) with @p file, @p data and @p size, and stores @p size in mSavedSize.
  *
  * @param file  the file to write (the slot's first argument)
@@ -2783,7 +2743,7 @@ INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_WriteFile2);
 void cMCOverlayManager::WriteFile2(int file, int data, int size)
 {
     cMemCard* memCard = mpMemCard;
-    cMCOverlayManager_mSaveInProgress = 1;
+    cMCOverlayManager::mSaveInProgress = 1;
     memCard->StartFileSlotWrite2(file, data, size);
     mSavedSize = size;
 }
@@ -2805,7 +2765,6 @@ void cMCOverlayManager::cleanUp()
 //100%
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_GetMaxFiles);
 #ifdef SKIP_ASM
-
 /**
  * Returns the number of file slots: mMaxFiles, capped at the card's own limit (mpMemCard slot 68, GetMaxFiles by On
  * Tour's cMemCard order).
@@ -2826,11 +2785,8 @@ int cMCOverlayManager::GetMaxFiles()
 //100%
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_WriteData);
 #ifdef SKIP_ASM
-extern int cMCOverlayManager_mSaveInProgress;
-
-
 /**
- * Writes the next block of save data: adds @p size to mSavedSize, sets cMCOverlayManager_mSaveInProgress and passes
+ * Writes the next block of save data: adds @p size to mSavedSize, sets cMCOverlayManager::mSaveInProgress and passes
  * @p data and @p size to mpMemCard's slot 41 (WriteData by On Tour's cMemCard order).
  *
  * @param data  the block
@@ -2841,7 +2797,7 @@ void cMCOverlayManager::WriteData(int data, int size)
     cMemCard* memCard = mpMemCard;
     int one = 1;
     mSavedSize += size;
-    cMCOverlayManager_mSaveInProgress = one;
+    cMCOverlayManager::mSaveInProgress = one;
     memCard->WriteData(data, size);
 }
 #endif
@@ -2849,7 +2805,6 @@ void cMCOverlayManager::WriteData(int data, int size)
 //100%
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_WriteFailed);
 #ifdef SKIP_ASM
-extern int cMCOverlayManager_mSaveInProgress;
 extern "C" void cMCOverlayManager_SetAction_v(void* self, int v) __asm__("cMCOverlayManager_SetAction");
 
 
@@ -2865,7 +2820,7 @@ extern "C" void cMCOverlayManager_SetAction_v(void* self, int v) __asm__("cMCOve
 void cMCOverlayManager::WriteFailed(bool showWriteFailPopup)
 {
     int on = mWriteInProgress;
-    cMCOverlayManager_mSaveInProgress = 0;
+    cMCOverlayManager::mSaveInProgress = 0;
     if (on != 0) {
         cMemCard* memCard = mpMemCard;
         memCard->SetWriteFailed();
@@ -2899,8 +2854,6 @@ void cMCOverlayManager::ReadData(int data, int n)
 //100%
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_ReadFailed);
 #ifdef SKIP_ASM
-
-
 /**
  * Fails the current read: tells the card (mpMemCard slot 33, SetReadFailed by On Tour's cMemCard order), sets state 36
  * through vtable slot 1 (cMCOverlayManager_SetState) and calls callbackReadFailed.
@@ -2918,15 +2871,11 @@ void cMCOverlayManager::ReadFailed()
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_SettingsWriteStart);
 #ifdef SKIP_ASM
 extern "C" int cBESaveInterface_generateSaveGame(void* iface);
-extern "C" void strcpy3(void*, void*);
 // PORT: callers pass more args than the unit's declarations of these take.
-extern "C" void cMCOverlayManager_getFileName_r(void* self, int mode, void* buf, int size) __asm__("cMCOverlayManager_getFileName");
-extern "C" void sprintf1_v(void* dst, void* fmt, ...) __asm__("sprintf1");
-extern int cMCOverlayManager_mSaveInProgress;
 extern char str_pct_s_pct_spct_04d_b[];
 
 /**
- * Saves the game settings: sets cMCOverlayManager_mSaveInProgress, generates the save data
+ * Saves the game settings: sets cMCOverlayManager::mSaveInProgress, generates the save data
  * (cBESaveInterface_generateSaveGame) and its size, and starts writing it (cMCOverlayManager_WriteFile) under the title "<product
  * code>-<type name><file cursor + 1>" (str_pct_s_pct_spct_04d_b; type name of file type 2).
  */
@@ -2936,10 +2885,10 @@ void cMCOverlayManager::SettingsWriteStart()
     char name[130];
     char desc[0x200];
     char fmt[0x200];
-    cMCOverlayManager_mSaveInProgress = 1;
+    cMCOverlayManager::mSaveInProgress = 1;
     int saveData = cBESaveInterface_generateSaveGame(cBE::getBE()->getInterface(5));
     int saveSize = cBESaveInterface::getSaveGameSize();
-    strcpy3(fmt, str_pct_s_pct_spct_04d_b);
+    strcpy3((unsigned short*)fmt, str_pct_s_pct_spct_04d_b);
     cMCOverlayManager_getFileName_r(this, 2, name, 130);
     cMCOverlayManager::getProductCode(desc, 0x200);
     sprintf1_v(text, fmt, desc, name, mFileCursor + 1);
@@ -2950,7 +2899,6 @@ void cMCOverlayManager::SettingsWriteStart()
 //100%
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_ManagerStart);
 #ifdef SKIP_ASM
-
 /**
  * Starts the manager's card check.
  *
@@ -3124,11 +3072,7 @@ void cMCOverlayManager::OnHighlightNextFile()
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_GetDeviceDisplayString);
 #ifdef SKIP_ASM
 // PORT: callers pass more args than the unit's declarations of these take.
-extern "C" void sprintf1_v(void* dst, void* fmt, ...) __asm__("sprintf1");
-extern "C" void* strcpy1(void* dst, void* src);
-extern "C" int strlen1(void* s);
 extern "C" void cMCOverlayManager_getDeviceNumberString(cMCOverlayManager* self, void* dst, int n);
-int GetHashValue32(const char* s) __asm__("GetHashValue32__FPc");
 
 struct sLocVEntry_241710 {
     short delta;
@@ -3181,7 +3125,7 @@ void cMCOverlayManager::GetDeviceDisplayString(int idx, char* dst)
         {
             getDeviceNumberString(buf, idx);
             char* name = ((char*)&((&mDevices[0]))[idx].szName[0]);
-            if (strlen1(name) == 0)
+            if (strlen1((unsigned short*)name) == 0)
                 sprintf1_v(dst, Loc_241710("kT_MEMMemDevicePS2"), buf);
             else
                 strcpy1(dst, name);
@@ -3199,8 +3143,6 @@ void cMCOverlayManager::GetDeviceDisplayString(int idx, char* dst)
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_GetDeviceFreeString);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-extern "C" unsigned short* strcpy3_r(void*, void*) __asm__("strcpy3");
-extern "C" void sprintf1_v(void* dst, void* fmt, ...) __asm__("sprintf1");
 extern char str_Free[];
 extern char str_pct_d_pct_s[];
 
@@ -3217,8 +3159,8 @@ void cMCOverlayManager::GetDeviceFreeString(int i, void* out)
         && mDevices[i].bCorrectEncoding != 0) {
         char name[0x200];
         char path[0x200];
-        strcpy3_r(name, str_Free);
-        strcpy3_r(path, str_pct_d_pct_s);
+        strcpy3((unsigned short*)name, str_Free);
+        strcpy3((unsigned short*)path, str_pct_d_pct_s);
         sprintf1_v(out, path, mDevices[i].iFreeSpace, name);
     }
 }
@@ -3242,10 +3184,7 @@ int cMCOverlayManager::GetFreeSpace(int device)
 //100%
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_GetDeviceTotalString);
 #ifdef SKIP_ASM
-extern "C" unsigned short* strcpy3_r(void*, void*) __asm__("strcpy3");
-extern "C" void sprintf1_v(void* dst, void* fmt, ...) __asm__("sprintf1");
 extern char str_Total[];
-extern char str_pct_d_pct_s[];
 
 /**
  * Writes a device's total space as "<total> Total" into a 16-bit string, when the device is usable.
@@ -3262,8 +3201,8 @@ void cMCOverlayManager::GetDeviceTotalString(int idx, unsigned short* dst)
     unsigned short fmt[256];
     if (mDevices[idx].bPluggedIn == 0) return;
     if (mDevices[idx].bValid && mDevices[idx].bFormatted && mDevices[idx].bCorrectEncoding) {
-        strcpy3_r(str, str_Total);
-        strcpy3_r(fmt, str_pct_d_pct_s);
+        strcpy3(str, str_Total);
+        strcpy3(fmt, str_pct_d_pct_s);
         sprintf1_v(dst, fmt, mDevices[idx].iTotalSpace, str);
     }
 }
@@ -3271,7 +3210,6 @@ void cMCOverlayManager::GetDeviceTotalString(int idx, unsigned short* dst)
 
 struct sPad16 { char x; int pad[3]; };
 extern sPad16 str_BASLUS_20772;
-extern "C" void strcpy3(void*, void*);
 
 //100%
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_getProductCode);
@@ -3284,7 +3222,7 @@ INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_getProductCode);
  */
 void cMCOverlayManager::getProductCode(char* buffer, int size)
 {
-    strcpy3(buffer, &str_BASLUS_20772);
+    strcpy3((unsigned short*)buffer, (char*)(&str_BASLUS_20772));
 }
 #endif
 
@@ -3401,7 +3339,6 @@ int cMCOverlayManager::updateDeviceStateMonitor()
 //100%
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_getFileName);
 #ifdef SKIP_ASM
-extern "C" void strcpy3(void*, void*);
 extern char str_REP[];
 extern char str_GAM[];
 extern char str_SET[];
@@ -3417,13 +3354,13 @@ void cMCOverlayManager::getFileName(int mode, void* buf)
 {
     switch (mode) {
     case kMCFileType_Replay:
-        strcpy3(buf, str_REP);
+        strcpy3((unsigned short*)buf, str_REP);
         break;
     case kMCFileType_Profile:
-        strcpy3(buf, str_GAM);
+        strcpy3((unsigned short*)buf, str_GAM);
         break;
     case kMCFileType_Settings:
-        strcpy3(buf, str_SET);
+        strcpy3((unsigned short*)buf, str_SET);
         break;
     }
 }
@@ -3466,8 +3403,6 @@ void cMCOverlayManager::getDeviceNumberString(void* dst, int n)
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_GetMessage);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* strcpy1(void* dst, void* src);
 extern char str_empty_t[];
 
 struct sVEntry_00241E18 {
@@ -3506,7 +3441,7 @@ void cMCOverlayManager::GetMessage(void* out)
 {
     unsigned short num[256];
     unsigned short num2[256];
-    strcpy3(out, str_empty_t);
+    strcpy3((unsigned short*)out, str_empty_t);
     getDeviceNumberString(num, mSelectedDevice);
     switch (mState) {
     case kMCOverlay_Idle: case kMCOverlay_CheckCardsWait: case kMCOverlay_CheckCards: case kMCOverlay_ReadingCard:
@@ -3577,8 +3512,6 @@ void cMCOverlayManager::InitiateFileCheck()
 //100%
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_RecheckCard);
 #ifdef SKIP_ASM
-
-
 /**
  * Starts a fresh card check: clears mCheckCard and moves to CheckCardsWait (2), or CheckCards (3) if the card
  * is busy.
@@ -3599,8 +3532,6 @@ void cMCOverlayManager::RecheckCard()
 //100%
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_GatherDeviceInfo1);
 #ifdef SKIP_ASM
-extern "C" void MEM_fill(void* p, int c, int n);
-
 /**
  * Refreshes the record for one memory-card device from the card.
  *
@@ -3652,9 +3583,6 @@ void cMCOverlayManager_CallbackMemcard(void*) __asm__("cMCOverlayManager_Callbac
 void cMCOverlayManager_CallbackFalse(void*) __asm__("cMCOverlayManager_CallbackFalse__FPv");
 void cMCOverlayManager_CallbackTrue(void*) __asm__("cMCOverlayManager_CallbackTrue__FPv");
 void cMCOverlayManager_Callbackpdate(void*) __asm__("cMCOverlayManager_Callbackpdate__FPv");
-extern "C" void MEM_fill(void* p, int c, int n);
-extern void* cMCOverlayManager_vtbl[];
-extern int cMCOverlayManager_mSaveInProgress;
 
 #if RETAIL_VTABLES
 /**
@@ -3715,7 +3643,7 @@ extern "C" void* cMCOverlayManager_cMCOverlayManager(cMCOverlayManager* self)
     w[207] = 5;
     w[208] = 0;
     w[206] = 0;
-    cMCOverlayManager_mSaveInProgress = 0;
+    cMCOverlayManager::mSaveInProgress = 0;
     w[270] = 0;
     callbacks[0] = (void*)cMCOverlayManager_CallbackMemcard;
     callbacks[1] = (void*)cMCOverlayManager_Callbackpdate;
@@ -3824,7 +3752,7 @@ cMCOverlayManager::cMCOverlayManager() : mFileType(2), mSave(0), mDelete(0), mFo
     mCheckDeviceTicks = 5;
     mCheckAllowed = 0;
     mCheckCard = 0;
-    cMCOverlayManager_mSaveInProgress = 0;
+    cMCOverlayManager::mSaveInProgress = 0;
     mCurrDeleteFile = 0;
     callbackWriteStart = cMCOverlayManager_noAction;
     callbackWriteUpdate = cMCOverlayManager_noProgress;
@@ -3893,15 +3821,13 @@ extern "C" void* cMCOverlayManager_cMCOverlayManager(cMCOverlayManager* self)
 //100%
 INCLUDE_ASM("movie/movieplayer", _$_17cMCOverlayManager);
 #ifdef SKIP_ASM
-extern int cMCOverlayManager_mSaveInProgress;
-
 /**
- * Destroys the memory-card overlay manager: clears the save-in-progress flag (cMCOverlayManager_mSaveInProgress) and
+ * Destroys the memory-card overlay manager: clears the save-in-progress flag (cMCOverlayManager::mSaveInProgress) and
  * frees the object when asked.
  */
 cMCOverlayManager::~cMCOverlayManager()
 {
-    cMCOverlayManager_mSaveInProgress = 0;
+    cMCOverlayManager::mSaveInProgress = 0;
 }
 #endif
 
@@ -3980,9 +3906,6 @@ void cOcclusionMan::removeVisCurtain(tVisCurtainRecord* curtain)
 INCLUDE_ASM("movie/movieplayer", cOcclusionMan_updateView);
 #ifdef SKIP_ASM
 extern "C" void cOcclusionMan_updateVisPlane(cOcclusionMan* self, t4Vector* eye, tVisCurtainRecord* frustum);
-extern "C" void vu0_storeVectorAndMatrix(int index, void* v, void* m);
-extern "C" void qsort(void* base, int n, int size, int (*cmp)(const void*, const void*));
-extern "C" int cOcclusionMan__VisSortFunc(const void* a, const void* b);
 
 // t4Vector with constructors (the vectors here are built and returned by value).
 struct t4VectorInit : t4Vector {
@@ -4105,7 +4028,8 @@ void cOcclusionMan::updateView(const tBoundBox& bb)
     for (int i = 0; i < m_iNumActive; i++) {
         m_uiVisMask |= 1 << i;
         updateVisPlane(eye, m_InView[i].pVis);
-        vu0_storeVectorAndMatrix(i, &m_InView[i].pVis->m_fvPlaneCoeffs, &m_InView[i].pVis->m_fvVisFrustum);
+        vu0_storeVectorAndMatrix(i, &m_InView[i].pVis->m_fvPlaneCoeffs,
+                                 (const t4Matrix*)(&m_InView[i].pVis->m_fvVisFrustum));
     }
 }
 #endif
@@ -4138,7 +4062,6 @@ extern "C" int cOcclusionMan__VisSortFunc(const void* lhs, const void* rhs)
 //100%
 INCLUDE_ASM("movie/movieplayer", cOcclusionMan_updateVisPlane);
 #ifdef SKIP_ASM
-
 static inline void makePlane_29B0(tVisCurtainRecord* f, int i, const t4Vector& eye, const t4Vector& c0,
                                   const t4Vector& c1)
 {

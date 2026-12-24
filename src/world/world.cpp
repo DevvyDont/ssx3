@@ -11,11 +11,12 @@
 #include "object/rollermodifier.h"
 #include "worldpainter/worldpainterman.h"
 #include "wscript/wscriptcache.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "libc.h"
 //100%
 INCLUDE_ASM("world/world", cWorld_cWorld);
 #ifdef SKIP_ASM
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-
 /**
  * Constructs the world and makes it the current one (cWorld_m_pTheWorld).
  *
@@ -37,7 +38,6 @@ cWorld::cWorld()
 //100%
 INCLUDE_ASM("world/world", _$_6cWorld);
 #ifdef SKIP_ASM
-
 /**
  * Destroys the world: the graphics manager purges its mesh data, then the caches and the world painter manager are
  * deleted.
@@ -181,8 +181,6 @@ INCLUDE_ASM("world/world", isValidMap);
 #ifdef SKIP_ASM
 struct cBXString;
 extern "C" void* FILE_loadz(const char* name, int flags);
-extern "C" int strcmp(const void* a, const void* b);
-void cMemMan_free(void*);
 
 
 

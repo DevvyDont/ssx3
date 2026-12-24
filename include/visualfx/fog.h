@@ -66,6 +66,8 @@ struct cFogParticleMan {
 
     // Methods bound to their retail symbols by asm labels.
     void render() __asm__("cFogParticleMan_render");
+
+    static char mSortKey[] __asm__("cFogParticleMan_mSortKey");
 };
 
 CHECK_OFFSET(cFogParticleMan, miNumSphere, 0x00);
@@ -93,5 +95,7 @@ CHECK_OFFSET(cPS2FogParticleMan, unk_008, 0x08);
 CHECK_OFFSET(cPS2FogParticleMan, mSprites, 0x10);
 CHECK_SIZE(cPS2FogParticleMan, 0x3010);
 RETAIL_VTABLE_ALIAS("_vt$18cPS2FogParticleMan", "cPS2FogParticleMan_vtbl")
+
+extern void* cFogParticleMan_vtbl[];
 
 #endif /* VISUALFX_FOG_H */

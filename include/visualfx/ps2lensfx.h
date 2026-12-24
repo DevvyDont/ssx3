@@ -25,6 +25,9 @@
 #include "vtable.h"
 #include "visualfx/lensfx.h"
 
+struct sBTRect4;
+struct tARGB;
+
 struct cPS2LensFxMan : cLensFxMan {
     // inherited from cLensFxMan (0x0000-0x649F): mViewInfo, mNumHalo, mLightHalo, mSunHalo, mNumViews, mbLocked, the
     // vptr (0x649C: [R] cPS2LensFxMan_vtbl, stored by cPS2LensFxMan_cPS2LensFxMan and the dtor)
@@ -51,5 +54,15 @@ CHECK_OFFSET(cPS2LensFxMan, mTransferPacket, 0x64C0);
 CHECK_OFFSET(cPS2LensFxMan, mZBuffer, 0x6510);
 CHECK_SIZE(cPS2LensFxMan, 0x6820);
 RETAIL_VTABLE_ALIAS("_vt$13cPS2LensFxMan", "cPS2LensFxMan_vtbl")
+
+extern float gUEnd;
+extern float gUStart;
+extern float gUWidth;
+extern float gVEnd;
+extern float gVHeight;
+extern float gVStart;
+
+extern "C" void FigureOutTransitionUVs();
+extern "C" void func_002EB938(sBTRect4* pos, sBTRect4* rect, const tARGB* color, float f);
 
 #endif /* VISUALFX_PS2LENSFX_H */

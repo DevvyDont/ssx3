@@ -232,7 +232,6 @@ cUIState* cUIStateStack::popToFloor()
 INCLUDE_ASM("ui/uistatestack", cUIStateStack_popToState);
 #ifdef SKIP_ASM
 struct cList;
-void* cList_first(cList*) __asm__("cList_first__FP5cList");
 
 struct cUIStateStack_popToState_node {
     char pad0[0x1C];   // cListNode (mpNext: cUIStateStack_popToState_next), cUIState up to mAttrState
@@ -283,7 +282,6 @@ extern "C" cUIStateStack_popToState_node* cUIStateStack_popToState(cUIStateStack
 INCLUDE_ASM("ui/uistatestack", cUIStateStack_popToStateInclusive);
 #ifdef SKIP_ASM
 struct cList;
-void* cList_first(cList*) __asm__("cList_first__FP5cList");
 
 struct cUIStateStack_popToStateInclusive_node {
     char pad0[0x1C];   // cListNode (mpNext: cUIStateStack_popToStateInclusive_next), cUIState up to mAttrState
@@ -379,7 +377,6 @@ INCLUDE_ASM("ui/uistatestack", cUIStateStack_purgeNormalStates);
 #ifdef SKIP_ASM
 struct cList;
 struct cListNode;
-void* cList_first(cList*) __asm__("cList_first__FP5cList");
 
 static inline void setEnabled(cUIState* state, int v) { state->mAttrBits.mEnabled = v; }
 
@@ -478,7 +475,6 @@ void* cUIStateStack::findState(unsigned int id)
 INCLUDE_ASM("ui/uistatestack", cUIStateStack_getCurrentState);
 #ifdef SKIP_ASM
 struct cList;
-void* cList_first(cList*) __asm__("cList_first__FP5cList");
 struct cListNode;
 
 /**
@@ -502,7 +498,6 @@ void* cUIStateStack::getCurrentState()
 #endif
 
 struct cList;
-void* cList_first(cList*) __asm__("cList_first__FP5cList");
 
 //100%
 INCLUDE_ASM("ui/uistatestack", cUIStateStack_getTopState);
@@ -551,7 +546,6 @@ struct cUIThing_cUIThing_sVec3 {
 };
 
 extern cUIThing_cUIThing_sVec3 t3vect_Zero;
-extern char cUIThing_vtbl[];
 
 
 /**
@@ -690,7 +684,6 @@ void cUIThing::playAnimation(void* anim, unsigned char mode, unsigned short fram
 //100%
 INCLUDE_ASM("ui/uistatestack", cUIThing_deleteAnimation);
 #ifdef SKIP_ASM
-
 /**
  * Deletes the UI thing's animation (mpAnim) and clears mpAnim.
  *
@@ -708,7 +701,6 @@ void cUIThing::deleteAnimation()
 //100%
 INCLUDE_ASM("ui/uistatestack", cUIThing_setFrameByPercent);
 #ifdef SKIP_ASM
-
 /**
  * Sets a UI thing's animation frame (+0xA of mpAnim) to its frame count times @p fraction, truncated.
  *

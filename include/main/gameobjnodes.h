@@ -106,4 +106,8 @@ CHECK_OFFSET(cSSXStatsObjNode, SSXStatsMan, 0x10);
 CHECK_SIZE(cSSXStatsObjNode, 0x14);
 RETAIL_VTABLE_ALIAS("_vt$16cSSXStatsObjNode", "cSSXStatsObjNode_vtbl")
 
+extern void* cAIVisualEffectsObjNode_vtbl[];
+extern void* cSSXStatsObjNode_vtbl[];
+extern void* cVisualEffectsObjNode_vtbl[];
+
 #endif /* MAIN_GAMEOBJNODES_H */

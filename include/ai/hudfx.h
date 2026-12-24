@@ -71,4 +71,6 @@ CHECK_OFFSET(cHUDFX, DisplayStr, 0x018);
 CHECK_OFFSET(cHUDFX, SlotID, 0x098);
 CHECK_SIZE(cHUDFX, 0x9C);
 
+extern "C" int* cHUDFX_cHUDFX(int* hudFx);
+
 #endif

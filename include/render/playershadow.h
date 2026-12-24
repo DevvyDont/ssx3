@@ -11,9 +11,9 @@
 
 #include "layout.h"
 #include "bx/math3d.h"
+#include "bx/memory.h"
 
 
-void operator_delete(int* p);
 
 struct cPlayerShadow {
     float mObjUp[3];                // 0x000 [O] t3Vector

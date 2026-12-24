@@ -30,6 +30,12 @@
 #include "placementnew.h"
 #include "util/cfm_sav.h"
 #include "worldpainter/regiontypes.h"
+#include "bx/memory.h"
+#include "ealib/filesys.h"
+#include "ealib/mem.h"
+#include "ealib/refpack.h"
+#include "ealib/snd.h"
+#include "visualfx/visualeffectsman.h"
 
 //100%
 INCLUDE_ASM("bx/seg_1BA100", bxLogPrint);
@@ -329,15 +335,13 @@ int cSndPlayOpts::OPTS_GetTwoPlayerSide()
 //100%
 INCLUDE_ASM("bx/seg_1BA100", cSndPlayOpts_OPTS_LibDefault);
 #ifdef SKIP_ASM
-extern "C" void SNDplaysetdef(SNDPLAYOPTS* opts);
-
 /**
  * Fills the current level's SNDPLAYOPTS (mCurrent[mInst]) with the audio library's defaults via SNDplaysetdef.
  *
  */
 void cSndPlayOpts::OPTS_LibDefault()
 {
-    SNDplaysetdef(&mCurrent[mInst]);
+    SNDplaysetdef((struct SNDPLAYOPTS*)(&mCurrent[mInst]));
 }
 #endif
 
@@ -1094,9 +1098,6 @@ bool cBankManager::BANK_Loading(int bankId)
 INCLUDE_ASM("bx/seg_1BA100", cBankManager_BANK_InUse);
 #ifdef SKIP_ASM
 extern "C" int cBankManager_BANK_Handle(cBankManager*, int);
-extern "C" void SNDSYS_entercritical();
-extern "C" void SNDSYS_leavecritical();
-extern "C" int SNDbankinuse(int);
 
 /**
  * Returns whether a loaded bank is in use by the audio library.
@@ -1422,7 +1423,6 @@ cSongInstance* cMusicSys::MUSIC_Current()
 //100%
 INCLUDE_ASM("bx/seg_1BA100", cMusicSys_MUSIC_GetStreamHandle);
 #ifdef SKIP_ASM
-
 /**
  * Returns the current song's stream handle: cSongInstance_GetStreamHandle(mCurrent), or -1 when there is no current song.
  *
@@ -2202,13 +2202,7 @@ cWorldPainterSection::~cWorldPainterSection()
 //100%
 INCLUDE_ASM("bx/seg_1BA100", cWorldPainterSection_update);
 #ifdef SKIP_ASM
-extern "C" void ASYNCFILE_release_B3F0(int handle, void** data, int* size) __asm__("ASYNCFILE_release");
-extern "C" void MEM_free_B3F0(void* p) __asm__("MEM_free");
 extern "C" void unpack_B3F0(void* src, void* dst) __asm__("unpack");
-extern "C" int unpacksizez_B3F0(void* src) __asm__("unpacksizez");
-extern "C" int ASYNCFILE_getstatus_B3F0(int) __asm__("ASYNCFILE_getstatus");
-extern "C" void MEM_copy_B3F0(void* dst, void* src, int size) __asm__("MEM_copy");
-void* operator_new_B3F0(unsigned int, void*, int, int) __asm__("operator_new__FUi");
 extern char str_WPFile[];
 /**
  * Finishes a section's file load once its async read completes (m_iState kWPSection_Loading).
@@ -2222,23 +2216,23 @@ extern char str_WPFile[];
 void cWorldPainterSection::update()
 {
     short st = m_iState;
-    if (st == kWPSection_Loading && ASYNCFILE_getstatus_B3F0(m_iAsyncHandle) == st) {
+    if (st == kWPSection_Loading && ASYNCFILE_getstatus(m_iAsyncHandle) == st) {
         void* packData = 0;
         int packSize = 0;
-        ASYNCFILE_release_B3F0(m_iAsyncHandle, &packData, &packSize);
+        ASYNCFILE_release(m_iAsyncHandle, (int*)(&packData), &packSize);
         if (packData != 0) {
             if (packSize > 0) {
-                int unpackedSize = unpacksizez_B3F0(packData);
+                int unpackedSize = unpacksizez((unsigned char*)packData);
                 if (unpackedSize > 0) {
-                    void* header = operator_new_B3F0(unpackedSize, str_WPFile, 0x20000000, 0);
+                    void* header = operator_new(unpackedSize, str_WPFile, 0x20000000, 0);
                     m_pWPHeader = (tWPHeader*)header;
                     unpack_B3F0(packData, header);
                 } else {
-                    void* header = operator_new_B3F0(packSize, str_WPFile, 0x20000000, 0);
+                    void* header = operator_new(packSize, str_WPFile, 0x20000000, 0);
                     m_pWPHeader = (tWPHeader*)header;
-                    MEM_copy_B3F0(header, packData, packSize);
+                    MEM_copy(header, packData, packSize);
                 }
-                MEM_free_B3F0(packData);
+                MEM_free(packData);
             }
         }
         m_iState = 2;
@@ -2294,8 +2288,6 @@ void cWorldPainterSection::load1(unsigned int sectionId, tWPHeader* wpData)
 //100%
 INCLUDE_ASM("bx/seg_1BA100", cWorldPainterSection_unload);
 #ifdef SKIP_ASM
-void cMemMan_free(void* p);
-
 /**
  * Unloads a section: frees m_pWPHeader with cMemMan_free unless m_iStreamed is set, clears it, and sets m_iState to 0.
  *
@@ -2409,11 +2401,7 @@ struct tWPHeader_B6E0 { int pad0; int numLayers; tWPLayer_B6E0* layers[1]; };
 struct cWorldPainterSection_B6E0 { int pad0; int pad4; tWPHeader_B6E0* m_pWPHeader; };
 struct cWorldPainterMan_B6E0 { unsigned int m_uiNumSections; cWorldPainterSection_B6E0* m_pCache; };
 
-extern int cVisualEffectsTest_m_Enable;   // cVisualEffectsTest::m_Enable
-extern int cWorldPainterMan_m_iCurrSection;   // cWorldPainterMan::m_iCurrSection
-extern int cVisualEffectsTest_m_LayerId;   // cVisualEffectsTest::m_LayerId
-static inline int layerId_B6E0() { return cVisualEffectsTest_m_LayerId; }
-extern sDrawState sDrawState_s_defaultDrawState;  // sDrawState::s_defaultDrawState
+static inline int layerId_B6E0() { return cVisualEffectsTest::m_LayerId; }
 // cWorldPainterMan::render(cQuadTree*, const tQuadTreeNode*, tBxVertex*, t4Vector&, t4Vector&)
 extern "C" void cWorldPainterMan_render1_B6E0(cWorldPainterMan_B6E0*, cQuadTree_B6E0*, char*, tBxVertex_B6E0*, t4Vector_B6E0*, t4Vector_B6E0*) __asm__("cWorldPainterMan_render1");
 
@@ -2421,15 +2409,15 @@ extern "C" void cWorldPainterMan_render_impl(cWorldPainterMan_B6E0* self) __asm_
 /**
  * Debug-draws the quad tree of the current section's selected world-painter layer.
  *
- * Only while cVisualEffectsTest_m_Enable is set. Takes m_pCache[cWorldPainterMan_m_iCurrSection] and its layer
- * cVisualEffectsTest_m_LayerId (clamped to the header's layer count). If that layer has a quad tree, pushes a default
+ * Only while cVisualEffectsTest::m_Enable is set. Takes m_pCache[cWorldPainterMan::m_iCurrSection] and its layer
+ * cVisualEffectsTest::m_LayerId (clamped to the header's layer count). If that layer has a quad tree, pushes a default
  * draw state on cGraphicsMan_TheGraphicsMan, fills five green opaque vertices, builds the tree's corner rectangle
  * (min = the tree's min x/y; max = min + 32768 / scale, all truncated to whole numbers) and walks the tree from its
  * root with cWorldPainterMan_render1, then pops the draw state.
  */
 extern "C" void cWorldPainterMan_render_impl(cWorldPainterMan_B6E0* self) {
-    if (cVisualEffectsTest_m_Enable) {
-        cWorldPainterSection_B6E0* section = &self->m_pCache[cWorldPainterMan_m_iCurrSection];
+    if (cVisualEffectsTest::m_Enable) {
+        cWorldPainterSection_B6E0* section = &self->m_pCache[cWorldPainterMan::m_iCurrSection];
         if (section) {
             tWPLayer_B6E0** layers = section->m_pWPHeader->layers;
             if (layers) {
@@ -2441,7 +2429,7 @@ extern "C" void cWorldPainterMan_render_impl(cWorldPainterMan_B6E0* self) {
                         // PushDrawState + SetDefaultDrawState
                         (gm->m_pCurrentDrawState)[1] = (gm->m_pCurrentDrawState)[0];
                         (gm->m_pCurrentDrawState)++;
-                        *(gm->m_pCurrentDrawState) = sDrawState_s_defaultDrawState;
+                        *(gm->m_pCurrentDrawState) = sDrawState::s_defaultDrawState;
                         tBxVertex_B6E0 quadVerts[5];
                         tBxVertex_B6E0* quadVert;
                         int i;
@@ -2472,7 +2460,6 @@ extern "C" void cWorldPainterMan_render_impl(cWorldPainterMan_B6E0* self) {
 //100%
 INCLUDE_ASM("bx/seg_1BA100", cWorldPainterMan_render1);
 #ifdef SKIP_ASM
-
 /**
  * Draws a world-painter quad tree recursively: each leaf's rectangle as a five-point outline.
  *
@@ -3774,7 +3761,6 @@ tWPInGameData_Surface::tWPInGameData_Surface()
 //100%
 INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_Lighting_tWPInGameData_Lighting);
 #ifdef SKIP_ASM
-extern tWPNameField kNullNameField_2BC9B0 __asm__("kNullNameField_worldpainterquery");
 /**
  * Constructs a tWPInGameData_Lighting: m_wpTravelDistance -99999.0f (no position yet), the four irradiance names and
  * their m_last copies (eight tWPNameFields from m_LightIrradianceName on) zeroed word by word and then set to the null
@@ -3793,10 +3779,14 @@ tWPInGameData_Lighting::tWPInGameData_Lighting()
     (&m_LightIrradianceName)[5].m_nameId[0] = (&m_LightIrradianceName)[5].m_nameId[1] = 0;
     (&m_LightIrradianceName)[6].m_nameId[0] = (&m_LightIrradianceName)[6].m_nameId[1] = 0;
     (&m_LightIrradianceName)[7].m_nameId[0] = (&m_LightIrradianceName)[7].m_nameId[1] = 0;
-    { tWPNameField nullName = kNullNameField_2BC9B0; (&m_LightIrradianceName)[0] = (&m_LightIrradianceName)[1] = nullName; }
-    { tWPNameField nullName = kNullNameField_2BC9B0; (&m_LightIrradianceName)[2] = (&m_LightIrradianceName)[3] = nullName; }
-    { tWPNameField nullName = kNullNameField_2BC9B0; (&m_LightIrradianceName)[4] = (&m_LightIrradianceName)[5] = nullName; }
-    { tWPNameField nullName = kNullNameField_2BC9B0; (&m_LightIrradianceName)[6] = (&m_LightIrradianceName)[7] = nullName; }
+    { tWPNameField nullName = kNullNameField_worldpainterquery;
+      (&m_LightIrradianceName)[0] = (&m_LightIrradianceName)[1] = nullName; }
+    { tWPNameField nullName = kNullNameField_worldpainterquery;
+      (&m_LightIrradianceName)[2] = (&m_LightIrradianceName)[3] = nullName; }
+    { tWPNameField nullName = kNullNameField_worldpainterquery;
+      (&m_LightIrradianceName)[4] = (&m_LightIrradianceName)[5] = nullName; }
+    { tWPNameField nullName = kNullNameField_worldpainterquery;
+      (&m_LightIrradianceName)[6] = (&m_LightIrradianceName)[7] = nullName; }
     m_lastAmbientLightIntensityOffset = 1.0f;
     m_lastRimLightIntensityOffset = 0.75f;
     m_AmbientLightIntensityOffset = 1.0f;
@@ -3807,7 +3797,6 @@ tWPInGameData_Lighting::tWPInGameData_Lighting()
 //100%
 INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_Weather_tWPInGameData_Weather);
 #ifdef SKIP_ASM
-
 /**
  * Constructs a tWPInGameData_Weather: m_wpTravelDistance -99999.0f (no position yet), and both the current and the last
  * value of each weather field: m_SnowIntensity 0, m_FlakeSize 6, m_WindIntensity, m_WindRotation and
@@ -4991,8 +4980,6 @@ void tWPInGameData_Surface::setDefaults()
 //100%
 INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_Lighting_setDefaults);
 #ifdef SKIP_ASM
-extern tWPNameField kNullNameField_worldpainterquery;
-
 /**
  * Resets the current values to the constructor's defaults: the four irradiance names to the null name kNullNameField,
  * m_AmbientLightIntensityOffset to 1.0f and m_RimLightIntensityOffset to 0.75f; the m_last copies are left alone.
@@ -5270,7 +5257,6 @@ void tWPInGameData_SkyBox::readFromReplayFrame(cReplayFramePtr* frame)
 //100%
 INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_Sun_readFromReplayFrame);
 #ifdef SKIP_ASM
-
 /**
  * Restores the nine sun values from a replay frame.
  *
@@ -5324,7 +5310,6 @@ void tWPInGameData_Surface::readFromReplayFrame(cReplayFramePtr* frame)
 //100%
 INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_Lighting_readFromReplayFrame);
 #ifdef SKIP_ASM
-
 /**
  * Restores the lighting values from a replay frame.
  *
@@ -5578,7 +5563,6 @@ void tWPInGameData_LightGlow::writeToReplayFrame(cReplayFramePtr* frame) const
 //100%
 INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_ScreenTint_writeToReplayFrame);
 #ifdef SKIP_ASM
-
 /**
  * Saves the six screen-tint values to a replay frame.
  *
@@ -5625,7 +5609,6 @@ void tWPInGameData_SkyBox::writeToReplayFrame(cReplayFramePtr* frame) const
 //100%
 INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_Sun_writeToReplayFrame);
 #ifdef SKIP_ASM
-
 /**
  * Saves the nine sun values to a replay frame.
  *
@@ -5678,7 +5661,6 @@ void tWPInGameData_Surface::writeToReplayFrame(cReplayFramePtr* frame) const
 //100%
 INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_Lighting_writeToReplayFrame);
 #ifdef SKIP_ASM
-
 /**
  * Saves the lighting values to a replay frame.
  *

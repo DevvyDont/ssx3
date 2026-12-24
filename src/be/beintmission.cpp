@@ -9,14 +9,13 @@
 #include "main/ssxapp.h"
 #include "replay/bxreplayframe.h"
 #include "util/locale.h"
+#include "be/belibrary.h"
+#include "bx/memnew.h"
 #if !RETAIL_VTABLES
 // Host build: the game's tagged operator new (cMemMan_alloc) for the new-expressions below; the PS2 build calls the
 // constructors by their C names.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 #endif /* !RETAIL_VTABLES */
 
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern void* cBEMissionInterface_vtbl[16];
 
 
 //99.58%
@@ -48,11 +47,10 @@ void* cBEMissionInterface::getThis()
 //100%
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_getTotalCollectForMnt);
 #ifdef SKIP_ASM
-extern signed char cBELibrary_secCollectibles[];
-
 /**
- * Returns the number of collectibles in 17 consecutive sections starting at @p start: the sum of cBELibrary_secCollectibles[@p start]
- * .. cBELibrary_secCollectibles[@p start + 16] (the per-section totals).
+ * Returns the number of collectibles in 17 consecutive sections starting at @p start: the sum of
+ * cBELibrary::secCollectibles[@p start]
+ * .. cBELibrary::secCollectibles[@p start + 16] (the per-section totals).
  *
  * @param start  the first section
  * @return the total
@@ -62,7 +60,7 @@ int cBEMissionInterface::getTotalCollectForMnt(int start)
     int sum = 0;
     for (int i = 0; i < 17; i++)
     {
-        sum += cBELibrary_secCollectibles[start + i];
+        sum += cBELibrary::secCollectibles[start + i];
     }
     return sum;
 }
@@ -70,29 +68,24 @@ int cBEMissionInterface::getTotalCollectForMnt(int start)
 //100%
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_getTotalCollectByType);
 #ifdef SKIP_ASM
-extern signed char cBELibrary_secCollectibles[];
-extern cBERaceDB cBELibrary_raceDB;
-
 /**
- * Returns the collectible total of section @p start + the race's location (cBELibrary_raceDB.iLocationIdx):
- * cBELibrary_secCollectibles[@p start + location].
+ * Returns the collectible total of section @p start + the race's location (cBELibrary::raceDB.iLocationIdx):
+ * cBELibrary::secCollectibles[@p start + location].
  *
  * @param start  the offset from the race's location
  * @return the total
  */
 int cBEMissionInterface::getTotalCollectByType(int start)
 {
-    return cBELibrary_secCollectibles[start + cBELibrary_raceDB.iLocationIdx];
+    return cBELibrary::secCollectibles[start + cBELibrary::raceDB.iLocationIdx];
 }
 #endif
 
 //100%
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_getTotalCollectForSection);
 #ifdef SKIP_ASM
-extern signed char cBELibrary_secCollectibles[];
-
 /**
- * Returns the number of collectibles in location @p start: cBELibrary_secCollectibles[@p start] (a one-iteration sum).
+ * Returns the number of collectibles in location @p start: cBELibrary::secCollectibles[@p start] (a one-iteration sum).
  *
  * @param start  the location
  * @return the total
@@ -102,7 +95,7 @@ int cBEMissionInterface::getTotalCollectForSection(int start) const
     int sum = 0;
     for (int i = 0; i < 1; i++)
     {
-        sum += cBELibrary_secCollectibles[start + i];
+        sum += cBELibrary::secCollectibles[start + i];
     }
     return sum;
 }
@@ -111,14 +104,11 @@ int cBEMissionInterface::getTotalCollectForSection(int start) const
 //100%
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_getTotalCollectForPeak);
 #ifdef SKIP_ASM
-extern tBELocationDB cBELibrary_locationDB[];
-extern signed char cBELibrary_secCollectibles[];
-
 /**
  * Counts the collectibles that exist across all locations of one peak.
  *
- * Sums the per-location collectible counts (cBELibrary_secCollectibles, On Tour cBELibrary::secCollectibles) over the 22
- * entries of the location table (cBELibrary_locationDB) whose peak is @p owner.
+ * Sums the per-location collectible counts (cBELibrary::secCollectibles, On Tour cBELibrary::secCollectibles) over the
+ * 22 entries of the location table (cBELibrary::locationDB) whose peak is @p owner.
  *
  * @param owner  the peak (On Tour eBEPeakID)
  * @return the total number of collectibles on the peak
@@ -130,9 +120,9 @@ int cBEMissionInterface::getTotalCollectForPeak(int owner) const
     {
         for (int j = 0; j < 22; j++)
         {
-            if (cBELibrary_locationDB[j].segmentID == owner)
+            if (cBELibrary::locationDB[j].segmentID == owner)
             {
-                sum += cBELibrary_secCollectibles[i + j];
+                sum += cBELibrary::secCollectibles[i + j];
             }
         }
     }
@@ -143,10 +133,6 @@ int cBEMissionInterface::getTotalCollectForPeak(int owner) const
 //100%
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_getCurrentCollectForMnt);
 #ifdef SKIP_ASM
-int cBELibrary_getProfileIndex(int);
-int cBELibrary_getCharacterID(int);
-extern cBECharProfileDB cBELibrary_profileLib[][10];
-
 /**
  * Returns how many collectibles @p rider has found in 17 consecutive sections starting at @p idx.
  *
@@ -164,7 +150,7 @@ int cBEMissionInterface::getCurrentCollectForMnt(int rider, unsigned int idx) co
     int sum = 0;
     for (int i = 0; i < 17; i++)
     {
-        sum += cBELibrary_profileLib[profile][characterId].mCollectibles[idx + i].cTotalCollected;
+        sum += cBELibrary::profileLib[profile][characterId].mCollectibles[idx + i].cTotalCollected;
     }
     return sum;
 }
@@ -173,13 +159,9 @@ int cBEMissionInterface::getCurrentCollectForMnt(int rider, unsigned int idx) co
 //100%
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_getCurrentCollectByType);
 #ifdef SKIP_ASM
-int cBELibrary_getProfileIndex(int);
-int cBELibrary_getCharacterID(int);
-extern cBERaceDB cBELibrary_raceDB;
-
 /**
  * Returns how many collectibles @p rider has found in section @p idx + the race's location
- * (cBELibrary_raceDB.iLocationIdx): the count (cTotalCollected) of that collect record.
+ * (cBELibrary::raceDB.iLocationIdx): the count (cTotalCollected) of that collect record.
  *
  * @param rider  the rider (selects profile slot and character)
  * @param idx  the offset from the race's location
@@ -189,17 +171,14 @@ int cBEMissionInterface::getCurrentCollectByType(int rider, unsigned int idx) co
 {
     int profile = cBELibrary_getProfileIndex(rider);
     int characterId = cBELibrary_getCharacterID(rider);
-    return cBELibrary_profileLib[profile][characterId]
-        .mCollectibles[idx + cBELibrary_raceDB.iLocationIdx].cTotalCollected;
+    return cBELibrary::profileLib[profile][characterId]
+        .mCollectibles[idx + cBELibrary::raceDB.iLocationIdx].cTotalCollected;
 }
 #endif
 
 //100%
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_getCurrentCollectForSection);
 #ifdef SKIP_ASM
-int cBELibrary_getProfileIndex(int);
-int cBELibrary_getCharacterID(int);
-
 /**
  * Returns how many collectibles @p rider has found in location @p idx: the count (cTotalCollected) of its collect
  * record (a one-iteration sum).
@@ -215,7 +194,7 @@ int cBEMissionInterface::getCurrentCollectForSection(int rider, int idx) const
     int sum = 0;
     for (int i = 0; i < 1; i++)
     {
-        sum += cBELibrary_profileLib[profile][characterId].mCollectibles[idx + i].cTotalCollected;
+        sum += cBELibrary::profileLib[profile][characterId].mCollectibles[idx + i].cTotalCollected;
     }
     return sum;
 }
@@ -224,16 +203,11 @@ int cBEMissionInterface::getCurrentCollectForSection(int rider, int idx) const
 //100%
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_getCurrentCollectForPeak);
 #ifdef SKIP_ASM
-int cBELibrary_getProfileIndex(int);
-int cBELibrary_getCharacterID(int);
-
-extern tBELocationDB cBELibrary_locationDB[];
-
 /**
  * Counts the collectibles a rider's character has picked up across all locations of one peak.
  *
  * Looks up the rider's profile and character, then sums that character's collected count for each of the 22
- * locations whose peak is @p owner (cBELibrary_profileLib records).
+ * locations whose peak is @p owner (cBELibrary::profileLib records).
  *
  * @param rider  the rider whose profile and character are used
  * @param owner  the peak (On Tour eBEPeakID)
@@ -248,9 +222,9 @@ int cBEMissionInterface::getCurrentCollectForPeak(int rider, int owner) const
     {
         for (int j = 0; j < 22; j++)
         {
-            if (cBELibrary_locationDB[j].segmentID == owner)
+            if (cBELibrary::locationDB[j].segmentID == owner)
             {
-                sum += cBELibrary_profileLib[profile][character].mCollectibles[i + j].cTotalCollected;
+                sum += cBELibrary::profileLib[profile][character].mCollectibles[i + j].cTotalCollected;
             }
         }
     }
@@ -261,12 +235,10 @@ int cBEMissionInterface::getCurrentCollectForPeak(int rider, int owner) const
 //100%
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_getCurrentCollectForPeak1);
 #ifdef SKIP_ASM
-extern tBELocationDB cBELibrary_locationDB[];
-
 /**
  * Returns how many collectibles character @p character of profile slot @p profile has found on peak @p owner.
  *
- * Sums the collect-record counts (cTotalCollected) of the 22 locations whose cBELibrary_locationDB entry has
+ * Sums the collect-record counts (cTotalCollected) of the 22 locations whose cBELibrary::locationDB entry has
  * @p owner at +0x54.
  *
  * @param profile  the profile slot
@@ -281,9 +253,9 @@ int cBEMissionInterface::getCurrentCollectForPeak1(int profile, int character, i
     {
         for (int j = 0; j < 22; j++)
         {
-            if (cBELibrary_locationDB[j].segmentID == owner)
+            if (cBELibrary::locationDB[j].segmentID == owner)
             {
-                sum += cBELibrary_profileLib[profile][character].mCollectibles[i + j].cTotalCollected;
+                sum += cBELibrary::profileLib[profile][character].mCollectibles[i + j].cTotalCollected;
             }
         }
     }
@@ -294,10 +266,8 @@ int cBEMissionInterface::getCurrentCollectForPeak1(int profile, int character, i
 //100%
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_getCurrentCollectForPeakByChar);
 #ifdef SKIP_ASM
-int cBELibrary_getRiderIndex(int);
 extern char D_004A6CAC[];
 
-extern tBELocationDB cBELibrary_locationDB[];
 
 /**
  * Counts the collectibles a profile's character has found on a peak.
@@ -321,7 +291,7 @@ int cBEMissionInterface::getCurrentCollectForPeakByChar(int profile, int charact
     {
         for (int j = 0; j < 22; j++)
         {
-            if (cBELibrary_locationDB[j].segmentID == owner)
+            if (cBELibrary::locationDB[j].segmentID == owner)
             {
                 char* collectEntry = D_004A6CAC + (i * 12 + (j * 12 + off));
                 char* collectBits = collectEntry + 4;
@@ -343,13 +313,9 @@ int cBEMissionInterface::getCurrentCollectForPeakByChar(int profile, int charact
 //100%
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_getCollectBits);
 #ifdef SKIP_ASM
-int cBELibrary_getProfileIndex(int);
-int cBELibrary_getCharacterID(int);
-extern cBERaceDB cBELibrary_raceDB;
-
 /**
  * Returns the address of the found-collectible bits (two words) of @p rider's collect record for section @p idx + the
- * race's location (cBELibrary_raceDB.iLocationIdx).
+ * race's location (cBELibrary::raceDB.iLocationIdx).
  *
  * @param rider  the rider (selects profile slot and character)
  * @param idx  the offset from the race's location
@@ -360,7 +326,7 @@ char* cBEMissionInterface::getCollectBits(int rider, int idx)
     int profile = cBELibrary_getProfileIndex(rider);
     int characterId = cBELibrary_getCharacterID(rider);
     tBEProfileCollectBits* currentRecord =
-        &cBELibrary_profileLib[profile][characterId].mCollectibles[cBELibrary_raceDB.iLocationIdx];
+        &cBELibrary::profileLib[profile][characterId].mCollectibles[cBELibrary::raceDB.iLocationIdx];
     return (char*)currentRecord[idx].uiCollectedBits;
 }
 #endif
@@ -368,14 +334,9 @@ char* cBEMissionInterface::getCollectBits(int rider, int idx)
 //100%
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_isBitSet);
 #ifdef SKIP_ASM
-int cBELibrary_getProfileIndex(int);
-int cBELibrary_getCharacterID(int);
-extern cBERaceDB cBELibrary_raceDB;
-extern char D_004A6CAC[];
-
 /**
  * Tells whether collectible @p bit (0-63) is marked found in @p rider's collect record for section @p idx + the race's
- * location (cBELibrary_raceDB.iLocationIdx).
+ * location (cBELibrary::raceDB.iLocationIdx).
  *
  * @param rider  the rider (selects profile slot and character)
  * @param bit  the collectible's bit, 0-63
@@ -386,7 +347,7 @@ bool cBEMissionInterface::isBitSet(int rider, int bit, unsigned int idx) const
 {
     int profile = cBELibrary_getProfileIndex(rider);
     int characterId = cBELibrary_getCharacterID(rider);
-    int off = profile * 39760 + characterId * 3976 + cBELibrary_raceDB.iLocationIdx * 12;
+    int off = profile * 39760 + characterId * 3976 + cBELibrary::raceDB.iLocationIdx * 12;
     char* recordCursor = D_004A6CAC + (idx * 12 + off);
     recordCursor = recordCursor + (bit / 32) * 4;
     int mask = EE_SLLV(1, bit);  // PORT: bits 32-63 by the EE's shift rule (include/eeasm.h)
@@ -397,18 +358,14 @@ bool cBEMissionInterface::isBitSet(int rider, int bit, unsigned int idx) const
 //100%
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_setBits);
 #ifdef SKIP_ASM
-int cBELibrary_getProfileIndex(int);
-int cBELibrary_getCharacterID(int);
-
 struct sBits8_1539A8 {
     unsigned int w[2];
 };
-extern cBERaceDB cBELibrary_raceDB;
 extern char D_004A6CB0_raw[] __asm__("D_004A6CB0");
 
 /**
  * Replaces the found-collectible bits of @p rider's collect record for section @p idx + the race's location
- * (cBELibrary_raceDB +0x40) with the two words at @p src, and sets the record's count to the number of set bits.
+ * (cBELibrary::raceDB +0x40) with the two words at @p src, and sets the record's count to the number of set bits.
  *
  * @param rider  the rider (selects profile slot and character)
  * @param idx  the offset from the race's location
@@ -418,28 +375,26 @@ extern "C" void cBEMissionInterface_setBits(cBEMissionInterface* self, int rider
 {
     int profile = cBELibrary_getProfileIndex(rider);
     int characterId = cBELibrary_getCharacterID(rider);
-    int bb = cBELibrary_raceDB.iLocationIdx * 12;
+    int bb = cBELibrary::raceDB.iLocationIdx * 12;
     *(sBits8_1539A8*)(D_004A6CB0_raw + (idx * 12 + (characterId * 0xF88 + profile * 0x9B50 + bb))) = *src;
     int count = 0;
     for (int i = 0; i < 64; i++) {
         int off = i / 32 * 4;
         off += idx * 12;
-        off += cBELibrary_raceDB.iLocationIdx * 12;
+        off += cBELibrary::raceDB.iLocationIdx * 12;
         off += characterId * 3976;
         off += profile * 39760;
         if (*(unsigned int*)(D_004A6CB0_raw + off) & EE_SLLV(1, i))  // PORT: bits 32-63 (include/eeasm.h)
             count++;
     }
-    int loc = idx + cBELibrary_raceDB.iLocationIdx;
-    cBELibrary_profileLib[profile][characterId].mCollectibles[loc].cTotalCollected = count;
+    int loc = idx + cBELibrary::raceDB.iLocationIdx;
+    cBELibrary::profileLib[profile][characterId].mCollectibles[loc].cTotalCollected = count;
 }
 #endif
 
 //100%
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_setBit);
 #ifdef SKIP_ASM
-int cBELibrary_getProfileIndex(int);
-int cBELibrary_getCharacterID(int);
 extern int cBELibrary_raceDB_3B00[] __asm__("cBELibrary_raceDB");
 
 // Bit-set view of the same records, based at D_004A6CAC (record + 4).
@@ -457,7 +412,7 @@ extern sEconBitsChar_00153B00 D_004A6CAC_bits153B00[][10] __asm__("D_004A6CAC");
 
 /**
  * Marks collectible @p bit found in @p rider's collect record for section @p idx + the race's location
- * (cBELibrary_raceDB +0x40) and sets the record's count to the number of set bits.
+ * (cBELibrary::raceDB +0x40) and sets the record's count to the number of set bits.
  *
  * @param rider  the rider (selects profile slot and character)
  * @param bit  the collectible's bit, 0-63
@@ -480,14 +435,13 @@ void cBEMissionInterface::setBit(int rider, int bit, unsigned int idx)
         if (D_004A6CAC_bits153B00[profile][characterId].recs[cBELibrary_raceDB_3B00[16]][idx].bits[scanBit / 32] & EE_SLLV(1, scanBit))
             n++;  // PORT: EE_SLLV: without it clang -O2 dropped this loop and the store below (include/eeasm.h)
     }
-    cBELibrary_profileLib[profile][characterId].mCollectibles[idx + cBELibrary_raceDB_3B00[16]].cTotalCollected = n;
+    cBELibrary::profileLib[profile][characterId].mCollectibles[idx + cBELibrary_raceDB_3B00[16]].cTotalCollected = n;
 }
 #endif
 
 //100%
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_getMissionName);
 #ifdef SKIP_ASM
-extern tBEMissionInfo cBELibrary_missionInfo[];
 extern "C" int cBEMissionInterface_getMissionIdx(cBEMissionInterface* self, int id);
 
 /**
@@ -501,18 +455,16 @@ extern "C" int cBEMissionInterface_getMissionIdx(cBEMissionInterface* self, int 
 unsigned short* cBEMissionInterface::getMissionName(unsigned int id)
 {
     int i = getMissionIdx(id);
-    return SSXApp->FELocale->getStringByHash(cBELibrary_missionInfo[i].nameHash);
+    return SSXApp->FELocale->getStringByHash(cBELibrary::missionInfo[i].nameHash);
 }
 #endif
 
 //100%
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_getMissionShortDesc);
 #ifdef SKIP_ASM
-extern tBEMissionInfo cBELibrary_missionInfo[];
-
 /**
  * Looks up a mission's short description in the front-end locale: SSXApp->FELocale's vtable slot 4 with the text id
- * shortDescHash of the mission's cBELibrary_missionInfo record (index from cBEMissionInterface_getMissionIdx).
+ * shortDescHash of the mission's cBELibrary::missionInfo record (index from cBEMissionInterface_getMissionIdx).
  *
  * Returns the locale's string, as cBEMissionInterface_getMissionName does.
  *
@@ -522,15 +474,13 @@ extern tBEMissionInfo cBELibrary_missionInfo[];
 unsigned short* cBEMissionInterface::getMissionShortDesc(int id)
 {
     int i = getMissionIdx(id);
-    return SSXApp->FELocale->getStringByHash(cBELibrary_missionInfo[i].shortDescHash);
+    return SSXApp->FELocale->getStringByHash(cBELibrary::missionInfo[i].shortDescHash);
 }
 #endif
 
 //100%
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_getMissionLongDesc);
 #ifdef SKIP_ASM
-extern tBEMissionInfo cBELibrary_missionInfo[];
-
 /**
  * Looks up a mission's long description in the front-end locale.
  *
@@ -542,15 +492,13 @@ extern tBEMissionInfo cBELibrary_missionInfo[];
 unsigned short* cBEMissionInterface::getMissionLongDesc(unsigned int id)
 {
     int i = getMissionIdx(id);
-    return SSXApp->FELocale->getStringByHash(cBELibrary_missionInfo[i].longDescHash);
+    return SSXApp->FELocale->getStringByHash(cBELibrary::missionInfo[i].longDescHash);
 }
 #endif
 
 //100%
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_isMissionCompleted);
 #ifdef SKIP_ASM
-int cBELibrary_getCharacterID(int);
-
 /**
  * Tells whether rider 0's character has completed a mission (bIsCompleted of its saved mission flags in profile 0).
  *
@@ -561,15 +509,13 @@ int cBEMissionInterface::isMissionCompleted(unsigned int id) const
 {
     int i = getMissionIdx(id);
     int characterId = cBELibrary_getCharacterID(0);
-    return cBELibrary_profileLib[0][characterId].mMissions[i].bIsCompleted;
+    return cBELibrary::profileLib[0][characterId].mMissions[i].bIsCompleted;
 }
 #endif
 
 //100%
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_isMissionReady);
 #ifdef SKIP_ASM
-int cBELibrary_getCharacterID(int);
-
 /**
  * Tells whether a mission is ready: bIsReady of its flags (mMissions[index] of rider 0's character in profile 0).
  *
@@ -580,20 +526,18 @@ int cBEMissionInterface::isMissionReady(unsigned int id) const
 {
     int i = getMissionIdx(id);
     int charId = cBELibrary_getCharacterID(0);
-    return cBELibrary_profileLib[0][charId].mMissions[i].bIsReady;
+    return cBELibrary::profileLib[0][charId].mMissions[i].bIsReady;
 }
 #endif
 
 //100%
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_isMissionLocked);
 #ifdef SKIP_ASM
-int cBELibrary_getCharacterID(int);
-
 /**
  * Tells whether a mission is still locked for the player.
  *
  * Index from cBEMissionInterface_getMissionIdx (On Tour getMissionIdx); the flag is bIsLocked of mMissions[index] in
- * the profile of rider 0's character in cBELibrary_profileLib (profile 0).
+ * the profile of rider 0's character in cBELibrary::profileLib (profile 0).
  *
  * @param id  the mission id (On Tour uiMissionId)
  * @return 1 when locked, 0 when open
@@ -602,15 +546,13 @@ int cBEMissionInterface::isMissionLocked(unsigned int id) const
 {
     int i = getMissionIdx(id);
     int characterId = cBELibrary_getCharacterID(0);
-    return cBELibrary_profileLib[0][characterId].mMissions[i].bIsLocked;
+    return cBELibrary::profileLib[0][characterId].mMissions[i].bIsLocked;
 }
 #endif
 
 //100%
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_isMissionAvailable);
 #ifdef SKIP_ASM
-int cBELibrary_getCharacterID(int);
-
 /**
  * Tells whether a mission is available to rider 0's character (bIsAvailable of its saved mission flags in
  * profile 0).
@@ -622,15 +564,13 @@ int cBEMissionInterface::isMissionAvailable(unsigned int id) const
 {
     int i = getMissionIdx(id);
     int characterId = cBELibrary_getCharacterID(0);
-    return cBELibrary_profileLib[0][characterId].mMissions[i].bIsAvailable;
+    return cBELibrary::profileLib[0][characterId].mMissions[i].bIsAvailable;
 }
 #endif
 
 //100%
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_isMissionShowIcon);
 #ifdef SKIP_ASM
-int cBELibrary_getCharacterID(int);
-
 /**
  * Tells whether a mission's map icon is shown: bIsShowIcon of its flags (mMissions[index] of rider 0's character
  * in profile 0).
@@ -642,17 +582,15 @@ int cBEMissionInterface::isMissionShowIcon(unsigned int id) const
 {
     int i = getMissionIdx(id);
     int charId = cBELibrary_getCharacterID(0);
-    return cBELibrary_profileLib[0][charId].mMissions[i].bIsShowIcon;
+    return cBELibrary::profileLib[0][charId].mMissions[i].bIsShowIcon;
 }
 #endif
 
 //100%
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_getLocationID);
 #ifdef SKIP_ASM
-extern tBEMissionInfo cBELibrary_missionInfo[];
-
 /**
- * Returns the location (locationID) of a mission's cBELibrary_missionInfo record (index from
+ * Returns the location (locationID) of a mission's cBELibrary::missionInfo record (index from
  * cBEMissionInterface_getMissionIdx).
  *
  * @param id  the mission id
@@ -661,16 +599,14 @@ extern tBEMissionInfo cBELibrary_missionInfo[];
 int cBEMissionInterface::getLocationID(unsigned int id) const
 {
     int i = getMissionIdx(id);
-    return cBELibrary_missionInfo[i].locationID;
+    return cBELibrary::missionInfo[i].locationID;
 }
 #endif
 //100%
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_getPoints);
 #ifdef SKIP_ASM
-extern tBEMissionInfo cBELibrary_missionInfo[];
-
 /**
- * Returns the points of a mission's cBELibrary_missionInfo record (index from cBEMissionInterface_getMissionIdx).
+ * Returns the points of a mission's cBELibrary::missionInfo record (index from cBEMissionInterface_getMissionIdx).
  *
  * @param id  the mission id
  * @return the value
@@ -678,17 +614,15 @@ extern tBEMissionInfo cBELibrary_missionInfo[];
 int cBEMissionInterface::getPoints(int id)
 {
     int i = getMissionIdx(id);
-    return cBELibrary_missionInfo[i].points;
+    return cBELibrary::missionInfo[i].points;
 }
 #endif
 
 //100%
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_getDiffLevel);
 #ifdef SKIP_ASM
-extern tBEMissionInfo cBELibrary_missionInfo[];
-
 /**
- * Returns the difficulty level (diffLevel) of a mission's cBELibrary_missionInfo record (index from
+ * Returns the difficulty level (diffLevel) of a mission's cBELibrary::missionInfo record (index from
  * cBEMissionInterface_getMissionIdx).
  *
  * @param id  the mission id
@@ -697,20 +631,18 @@ extern tBEMissionInfo cBELibrary_missionInfo[];
 short cBEMissionInterface::getDiffLevel(unsigned int id) const
 {
     int i = getMissionIdx(id);
-    return cBELibrary_missionInfo[i].diffLevel;
+    return cBELibrary::missionInfo[i].diffLevel;
 }
 #endif
 
 //100%
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_getNextMissionID);
 #ifdef SKIP_ASM
-extern tBEMissionInfo cBELibrary_missionInfo[];
-
 /**
  * Returns the ID of the mission that follows a given one.
  *
  * Finds the mission's index with cBEMissionInterface_getMissionIdx() (On Tour getMissionIdx, which asserts "Mission id not found")
- * and reads the next-mission field (nextMissionID) of its mission table entry (cBELibrary_missionInfo, On Tour
+ * and reads the next-mission field (nextMissionID) of its mission table entry (cBELibrary::missionInfo, On Tour
  * cBELibrary::missionInfo).
  *
  * @param id  the current mission's ID
@@ -719,15 +651,13 @@ extern tBEMissionInfo cBELibrary_missionInfo[];
 int cBEMissionInterface::getNextMissionID(unsigned int id) const
 {
     int i = getMissionIdx(id);
-    return cBELibrary_missionInfo[i].nextMissionID;
+    return cBELibrary::missionInfo[i].nextMissionID;
 }
 #endif
 
 //100%
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_setIsLocked);
 #ifdef SKIP_ASM
-int cBELibrary_getCharacterID(int);
-
 /**
  * Sets bIsLocked (bit 0) of a mission's flags (mMissions[index] of rider 0's character in profile 0) to
  * @p value & 1.
@@ -739,15 +669,13 @@ void cBEMissionInterface::setIsLocked(unsigned int id, bool value)
 {
     int i = getMissionIdx(id);
     int charId = cBELibrary_getCharacterID(0);
-    cBELibrary_profileLib[0][charId].mMissions[i].bIsLocked = value;
+    cBELibrary::profileLib[0][charId].mMissions[i].bIsLocked = value;
 }
 #endif
 
 //100%
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_setIsReady);
 #ifdef SKIP_ASM
-int cBELibrary_getCharacterID(int);
-
 /**
  * Sets bIsReady (bit 1) of a mission's flags (mMissions[index] of rider 0's character in profile 0) to
  * @p value & 1.
@@ -759,15 +687,13 @@ void cBEMissionInterface::setIsReady(unsigned int id, bool value)
 {
     int i = getMissionIdx(id);
     int charId = cBELibrary_getCharacterID(0);
-    cBELibrary_profileLib[0][charId].mMissions[i].bIsReady = value;
+    cBELibrary::profileLib[0][charId].mMissions[i].bIsReady = value;
 }
 #endif
 
 //100%
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_setIsAvailable);
 #ifdef SKIP_ASM
-int cBELibrary_getCharacterID(int);
-
 /**
  * Sets bIsAvailable (bit 2) of a mission's flags (mMissions[index] of rider 0's character in profile 0) to
  * @p value & 1.
@@ -779,15 +705,13 @@ void cBEMissionInterface::setIsAvailable(unsigned int id, bool value)
 {
     int i = getMissionIdx(id);
     int charId = cBELibrary_getCharacterID(0);
-    cBELibrary_profileLib[0][charId].mMissions[i].bIsAvailable = value;
+    cBELibrary::profileLib[0][charId].mMissions[i].bIsAvailable = value;
 }
 #endif
 
 //100%
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_setIsCompleted);
 #ifdef SKIP_ASM
-int cBELibrary_getCharacterID(int);
-
 /**
  * Sets bIsCompleted (bit 3) of a mission's flags (mMissions[index] of rider 0's character in profile 0) to
  * @p value & 1.
@@ -799,15 +723,13 @@ void cBEMissionInterface::setIsCompleted(unsigned int id, bool value)
 {
     int i = getMissionIdx(id);
     int charId = cBELibrary_getCharacterID(0);
-    cBELibrary_profileLib[0][charId].mMissions[i].bIsCompleted = value;
+    cBELibrary::profileLib[0][charId].mMissions[i].bIsCompleted = value;
 }
 #endif
 
 //100%
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_setIsShowIcon);
 #ifdef SKIP_ASM
-int cBELibrary_getCharacterID(int);
-
 /**
  * Sets bIsShowIcon (bit 4) of a mission's flags (mMissions[index] of rider 0's character in profile 0) to
  * @p value & 1.
@@ -819,17 +741,15 @@ void cBEMissionInterface::setIsShowIcon(unsigned int id, bool value)
 {
     int i = getMissionIdx(id);
     int charId = cBELibrary_getCharacterID(0);
-    cBELibrary_profileLib[0][charId].mMissions[i].bIsShowIcon = value;
+    cBELibrary::profileLib[0][charId].mMissions[i].bIsShowIcon = value;
 }
 #endif
 
 //100%
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_getMissionIdx);
 #ifdef SKIP_ASM
-extern tBEMissionInfo cBELibrary_missionInfo[];
-
 /**
- * Returns the index of mission @p id in cBELibrary_missionInfo (88 entries), or -1 when it is not there.
+ * Returns the index of mission @p id in cBELibrary::missionInfo (88 entries), or -1 when it is not there.
  *
  * @param id  the mission id
  * @return the index, or -1
@@ -837,7 +757,7 @@ extern tBEMissionInfo cBELibrary_missionInfo[];
 int cBEMissionInterface::getMissionIdx(unsigned int id) const
 {
     for (int i = 0; i < 88; i++) {
-        if (cBELibrary_missionInfo[i].id == id) {
+        if (cBELibrary::missionInfo[i].id == id) {
             return i;
         }
     }
@@ -849,25 +769,22 @@ int cBEMissionInterface::getMissionIdx(unsigned int id) const
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_getNumberMissions);
 #ifdef SKIP_ASM
 extern "C" int cBEMissionInterface_getNumberMissionsOnTrack(cBEMissionInterface* self, int group);
-extern cBERaceDB cBELibrary_raceDB;
 
 /**
  * Counts the missions on the current race's location.
  *
- * @return cBEMissionInterface_getNumberMissionsOnTrack() for the race's location (cBELibrary_raceDB.iLocationIdx,
+ * @return cBEMissionInterface_getNumberMissionsOnTrack() for the race's location (cBELibrary::raceDB.iLocationIdx,
  *         the iLocationIdx of the cBERaceDB copy)
  */
 int cBEMissionInterface::getNumberMissions() const
 {
-    return getNumberMissionsOnTrack(cBELibrary_raceDB.iLocationIdx);
+    return getNumberMissionsOnTrack(cBELibrary::raceDB.iLocationIdx);
 }
 #endif
 
 //100%
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_getNumberMissionsOnTrack);
 #ifdef SKIP_ASM
-extern tBEMissionInfo cBELibrary_missionInfo[];
-
 /**
  * Counts the missions set on one location (track).
  *
@@ -878,7 +795,7 @@ int cBEMissionInterface::getNumberMissionsOnTrack(int group) const
 {
     int n = 0;
     for (int i = 0; i < 88; i++) {
-        if (cBELibrary_missionInfo[i].locationID == group) {
+        if (cBELibrary::missionInfo[i].locationID == group) {
             n++;
         }
     }
@@ -901,9 +818,9 @@ int cBEMissionInterface::getNumberCompletedMissionsOnTrack(int group)
     int n = 0;
     for (int i = 0; i < 88; i++)
     {
-        if (cBELibrary_missionInfo[i].locationID == group)
+        if (cBELibrary::missionInfo[i].locationID == group)
         {
-            if (isMissionCompleted(cBELibrary_missionInfo[i].id))
+            if (isMissionCompleted(cBELibrary::missionInfo[i].id))
                 n++;
         }
     }
@@ -914,9 +831,6 @@ int cBEMissionInterface::getNumberCompletedMissionsOnTrack(int group)
 //100%
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_getNumberMissionsOnPeak);
 #ifdef SKIP_ASM
-extern tBELocationDB cBELibrary_locationDB[];
-extern tBEMissionInfo cBELibrary_missionInfo[];
-
 /**
  * Counts the missions set on any location of one peak.
  *
@@ -930,9 +844,9 @@ int cBEMissionInterface::getNumberMissionsOnPeak(int owner) const
     {
         for (int j = 0; j < 22; j++)
         {
-            if (cBELibrary_locationDB[j].segmentID == owner)
+            if (cBELibrary::locationDB[j].segmentID == owner)
             {
-                if (cBELibrary_missionInfo[i].locationID == j)
+                if (cBELibrary::missionInfo[i].locationID == j)
                 {
                     n++;
                 }
@@ -964,11 +878,11 @@ int cBEMissionInterface::getNumberCompletedMissionsOnPeak(int owner) const
     {
         for (int j = 0; j < 22; j++)
         {
-            if (cBELibrary_missionInfo[i].locationID == j)
+            if (cBELibrary::missionInfo[i].locationID == j)
             {
-                if (cBELibrary_locationDB[j].segmentID == owner)
+                if (cBELibrary::locationDB[j].segmentID == owner)
                 {
-                    if (isMissionCompleted(cBELibrary_missionInfo[i].id))
+                    if (isMissionCompleted(cBELibrary::missionInfo[i].id))
                         n++;
                 }
             }
@@ -981,13 +895,11 @@ int cBEMissionInterface::getNumberCompletedMissionsOnPeak(int owner) const
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_getNumberCompletedMissionsOnPeakByChar);
 #ifdef SKIP_ASM
-extern tBELocationDB cBELibrary_locationDB[];
-
 /**
  * Counts the missions one profile's character has completed on a peak.
  *
  * While a game is running (SSXApp->Game set) it returns cBEMissionInterface_getNumberCompletedMissionsOnPeak()
- * instead. Otherwise it counts the character's bIsCompleted mission flags in cBELibrary_profileLib for each
+ * instead. Otherwise it counts the character's bIsCompleted mission flags in cBELibrary::profileLib for each
  * mission whose location belongs to the peak.
  *
  * @param profile    profile index
@@ -1004,9 +916,9 @@ int cBEMissionInterface::getNumberCompletedMissionsOnPeakByChar(int profile, int
     int n = 0;
     for (int i = 0; i < 88; i++)
     {
-        if (cBELibrary_locationDB[cBELibrary_missionInfo[i].locationID].segmentID == owner)
+        if (cBELibrary::locationDB[cBELibrary::missionInfo[i].locationID].segmentID == owner)
         {
-            n += cBELibrary_profileLib[profile][character].mMissions[i].bIsCompleted;
+            n += cBELibrary::profileLib[profile][character].mMissions[i].bIsCompleted;
         }
     }
     return n;
@@ -1017,31 +929,28 @@ int cBEMissionInterface::getNumberCompletedMissionsOnPeakByChar(int profile, int
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_getMissionID);
 #ifdef SKIP_ASM
 extern "C" int cBEMissionInterface_getMissionIDOnTrack(cBEMissionInterface* self, int a, int group);
-extern cBERaceDB cBELibrary_raceDB;
 
 /**
  * Returns the id of the n-th mission at the current location.
  *
- * cBEMissionInterface_getMissionIDOnTrack with the current location id from cBELibrary_raceDB.iLocationIdx.
+ * cBEMissionInterface_getMissionIDOnTrack with the current location id from cBELibrary::raceDB.iLocationIdx.
  *
  * @param iIdx  the mission's index at this location (On Tour iIdx)
  * @return the mission id, 0 when there are not that many
  */
 int cBEMissionInterface::getMissionID(int iIdx) const
 {
-    return getMissionIDOnTrack(iIdx, cBELibrary_raceDB.iLocationIdx);
+    return getMissionIDOnTrack(iIdx, cBELibrary::raceDB.iLocationIdx);
 }
 #endif
 
 //100%
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_getMissionIDOnTrack);
 #ifdef SKIP_ASM
-extern tBEMissionInfo cBELibrary_missionInfo[];
-
 /**
  * Returns the id of the n-th mission at a given location.
  *
- * Counts entries of cBELibrary_missionInfo (88) whose location (group) is @p group; release returns 0 where On Tour
+ * Counts entries of cBELibrary::missionInfo (88) whose location (group) is @p group; release returns 0 where On Tour
  * asserts 'Mission index invalid'.
  *
  * @param index  the mission's index at that location (On Tour iIdx)
@@ -1052,9 +961,9 @@ int cBEMissionInterface::getMissionIDOnTrack(int index, int group) const
 {
     int n = 0;
     for (int i = 0; i < 88; i++) {
-        if (cBELibrary_missionInfo[i].locationID == group) {
+        if (cBELibrary::missionInfo[i].locationID == group) {
             if (n == index) {
-                return cBELibrary_missionInfo[i].id;
+                return cBELibrary::missionInfo[i].id;
             }
             n++;
         }
@@ -1066,10 +975,8 @@ int cBEMissionInterface::getMissionIDOnTrack(int index, int group) const
 //100%
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_getNumberSessionsOnTrack);
 #ifdef SKIP_ASM
-extern tBEPictureDB cBELibrary_pictureDB[];
-
 /**
- * Looks up the number of sessions for a track id in the 22-entry cBELibrary_pictureDB table.
+ * Looks up the number of sessions for a track id in the 22-entry cBELibrary::pictureDB table.
  *
  * The table's name (picture DB) does not fit a session count, so either it or this function is likely misnamed.
  *
@@ -1079,8 +986,8 @@ extern tBEPictureDB cBELibrary_pictureDB[];
 int cBEMissionInterface::getNumberSessionsOnTrack(int id) const
 {
     for (int i = 0; i < 22; i++) {
-        if (cBELibrary_pictureDB[i].iLocationID == id) {
-            return cBELibrary_pictureDB[i].numSessionPoints;
+        if (cBELibrary::pictureDB[i].iLocationID == id) {
+            return cBELibrary::pictureDB[i].numSessionPoints;
         }
     }
     return 0;
@@ -1093,7 +1000,7 @@ INCLUDE_ASM("be/beintmission", cBEMissionInterface_isSessionPoint);
 /**
  * Tells whether a location has a session point with at least the given index.
  *
- * True when any of the 22 cBELibrary_pictureDB records has id @p id and value >= @p value.
+ * True when any of the 22 cBELibrary::pictureDB records has id @p id and value >= @p value.
  *
  * @param value  the session point index (On Tour iIdx)
  * @param id  the location (On Tour eBELocationID locID)
@@ -1102,7 +1009,7 @@ INCLUDE_ASM("be/beintmission", cBEMissionInterface_isSessionPoint);
 bool cBEMissionInterface::isSessionPoint(int value, int id) const
 {
     for (int i = 0; i < 22; i++) {
-        if (cBELibrary_pictureDB[i].iLocationID == id && cBELibrary_pictureDB[i].numSessionPoints >= value) {
+        if (cBELibrary::pictureDB[i].iLocationID == id && cBELibrary::pictureDB[i].numSessionPoints >= value) {
             return true;
         }
     }
@@ -1116,7 +1023,7 @@ INCLUDE_ASM("be/beintmission", cBEMissionInterface_getPictureDBRecord);
 /**
  * Returns a copy of a location's picture database record.
  *
- * First of the 22 cBELibrary_pictureDB records with id @p id; record 0 when none matches.
+ * First of the 22 cBELibrary::pictureDB records with id @p id; record 0 when none matches.
  *
  * @param id  the location (On Tour eBELocationID locID)
  * @return the record (by value)
@@ -1125,12 +1032,12 @@ tBEPictureDB cBEMissionInterface::getPictureDBRecord(int id) const
 {
     for (int i = 0; i < 22; i++)
     {
-        if (cBELibrary_pictureDB[i].iLocationID == id)
+        if (cBELibrary::pictureDB[i].iLocationID == id)
         {
-            return cBELibrary_pictureDB[i];
+            return cBELibrary::pictureDB[i];
         }
     }
-    return cBELibrary_pictureDB[0];
+    return cBELibrary::pictureDB[0];
 }
 #endif
 
@@ -1138,7 +1045,7 @@ tBEPictureDB cBEMissionInterface::getPictureDBRecord(int id) const
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_getPictureFileName);
 #ifdef SKIP_ASM
 /**
- * Returns the picture file name for a location from the picture table (cBELibrary_pictureDB, 22 entries).
+ * Returns the picture file name for a location from the picture table (cBELibrary::pictureDB, 22 entries).
  *
  * @param id  the location ID (On Tour eBELocationID)
  * @return the file name stored after the matching entry's ID, or 0 when no entry matches
@@ -1146,8 +1053,8 @@ INCLUDE_ASM("be/beintmission", cBEMissionInterface_getPictureFileName);
 void* cBEMissionInterface::getPictureFileName(int id) const
 {
     for (int i = 0; i < 22; i++) {
-        if (cBELibrary_pictureDB[i].iLocationID == id) {
-            return cBELibrary_pictureDB[i].strFileName;
+        if (cBELibrary::pictureDB[i].iLocationID == id) {
+            return cBELibrary::pictureDB[i].strFileName;
         }
     }
     return 0;
@@ -1157,10 +1064,8 @@ void* cBEMissionInterface::getPictureFileName(int id) const
 //100%
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_getAudioType);
 #ifdef SKIP_ASM
-extern tBEMissionInfo cBELibrary_missionInfo[];
-
 /**
- * Returns the audioType of mission @p id's cBELibrary_missionInfo record, or 0 when the id is unknown.
+ * Returns the audioType of mission @p id's cBELibrary::missionInfo record, or 0 when the id is unknown.
  *
  * @param id  the mission id
  * @return the value (the sound system uses it as the mission's audio kind)
@@ -1168,8 +1073,8 @@ extern tBEMissionInfo cBELibrary_missionInfo[];
 int cBEMissionInterface::getAudioType(int id)
 {
     for (int i = 0; i < 88; i++) {
-        if (cBELibrary_missionInfo[i].id == id) {
-            return cBELibrary_missionInfo[i].audioType;
+        if (cBELibrary::missionInfo[i].id == id) {
+            return cBELibrary::missionInfo[i].audioType;
         }
     }
     return 0;
@@ -1207,8 +1112,6 @@ void cBEMissionInterface::remStreamData()
 //100%
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_writeToReplayFrame);
 #ifdef SKIP_ASM
-extern char D_004A6CAC[];
-
 /**
  * Writes the mission state of rider 0's character (profile 0) to a replay stream: its 23 collect records (0x114
  * bytes from profile +0x4), its 88 mission flag words (0x160 bytes from +0x118), then the interface's word at +0x8.
@@ -1232,8 +1135,6 @@ void cBEMissionInterface::writeToReplayFrame(cReplayFramePtr* stream)
 //100%
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_readFromReplayFrame);
 #ifdef SKIP_ASM
-extern char D_004A6CAC[];
-
 /**
  * Reads the mission state of rider 0's character (profile 0) back from a replay stream: 23 collect records (0x114
  * bytes), 88 mission flag words (0x160 bytes), then the interface's word at +0x8.

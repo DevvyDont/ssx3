@@ -17,15 +17,17 @@
 #include "be/beintreward.h"
 #include "fe/fecustom.h"
 #include "ui/uiscreen.h"
+#include "bx/bxutil.h"
+#include "bx/memnew.h"
+#include "fe/festatebigradio.h"
+#include "main/all_in_one_main.h"
+#include "sound/audiointerface.h"
 
 //100%
 INCLUDE_ASM("util/locale", cFELocale_addFile);
 #ifdef SKIP_ASM
 // PORT: cMemMan_alloc is probably the game's overloaded operator new(size, tag, flags, align). Calling it as
 // operator new gives gcc's malloc-like (REG_NOALIAS) aliasing that the target shows. On PC use a real operator new.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern const char* gLocaleFilenames[];
-extern signed char cFELocale_fileLanguageTable[];
 
 
 /**
@@ -46,7 +48,7 @@ void cFELocale::addFile(char lang)
             file->mLanguage = -1;
             file->mpStringTableData = 0;
             file->mpHashTableHeader = 0;
-            file->loadFile(gLocaleFilenames[i], cFELocale_fileLanguageTable[i]);
+            file->loadFile(gLocaleFilenames[i], cFELocale::fileLanguageTable[i]);
         }
     }
 }
@@ -373,8 +375,6 @@ unsigned short* cFELocale::getStringByIndex(unsigned int stringIndex)
 //100%
 INCLUDE_ASM("util/locale", cFEStateAudioOptions_cFEStateAudioOptions);
 #ifdef SKIP_ASM
-int GetHashValue32(const char*) __asm__("GetHashValue32__FPc");
-
 /**
  * Constructs the audio options state for one player.
  *
@@ -420,9 +420,6 @@ cFEStateAudioOptions::cFEStateAudioOptions(cUIEngine* engine, signed char idx, i
 //100%
 INCLUDE_ASM("util/locale", cFEStateAudioOptions_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(const char*) __asm__("GetHashValue32__FPc");
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
-
 /**
  * Opens the audio options screen: the PDA version ("142audio_pda") in game, otherwise "140audio".
  *
@@ -455,9 +452,6 @@ void cFEStateAudioOptions::onCreateScreen()
 //100%
 INCLUDE_ASM("util/locale", cFEStateAudioOptions_onDestroyScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(const char*) __asm__("GetHashValue32__FPc");
-
-
 /**
  * Closes the audio options screen; in game it first tells the "hud" state handleEvent(4, 0).
  */
@@ -504,8 +498,6 @@ bool cFEStateAudioOptions::onGainTransition(bool bFirstTime)
 //100%
 INCLUDE_ASM("util/locale", cFEStateAudioOptions_onGainFocus);
 #ifdef SKIP_ASM
-extern tARGB gDisableColour;
-
 /**
  * When the playlist is empty, shows the song options but greyed out and disabled.
  *

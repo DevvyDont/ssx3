@@ -59,4 +59,8 @@ CHECK_OFFSET(cSkyBox, m_pInstanceSky, 0x14);
 CHECK_SIZE(cSkyBox, 0x18);
 RETAIL_VTABLE_ALIAS("_vt$7cSkyBox", "cSkyBox_vtbl")
 
+extern void* cSkyBox_vtbl[];
+
+void* cSkyBox_cSkyBox(void* vself);
+
 #endif /* OBJECT_SKYBOX_H */

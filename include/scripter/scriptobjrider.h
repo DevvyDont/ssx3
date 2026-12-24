@@ -99,4 +99,7 @@ CHECK_SIZE(cScriptObjRider, 0x80);
 RETAIL_VTABLE_ALIAS("_vt$15cScriptObjRider", "cScriptObjRider_vtbl")
 RETAIL_VTABLE_ALIAS("_vt$15cScriptObjRider$13cScriptObject", "cScriptObjRider_cScriptObject_vtbl")
 
+extern void* cScriptObjRider_cScriptObject_vtbl[];
+extern void* cScriptObjRider_vtbl[];
+
 #endif /* SCRIPTER_SCRIPTOBJRIDER_H */

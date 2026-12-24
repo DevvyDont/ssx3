@@ -119,4 +119,23 @@ CHECK_OFFSET(NetGameLinkStatT, isopen, 0x045);
 CHECK_OFFSET(NetGameLinkStatT, pinghist, 0x050);
 CHECK_SIZE(NetGameLinkStatT, 0x150);
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+extern int NetGameLink_controlService[];
+extern int NetGameLink_destroyService[];
+extern int NetGameLink_recvService[];
+extern int NetGameLink_sendService[];
+extern int NetGameLink_statusService[];
+
+int NetGameLinkControl(int* link, int selector, int value);
+int NetGameLinkRecv(char* self, short* out, int n);
+int NetGameUtil_locate(int util, int kind, char* name);
+int NetGameUtil_queryStatus(int handle, int selector);
+int NetGameUtilQuery(int util, char* kind, int buffer, int bufferSize);
+void NetGameLinkDestroy(int* linkRef);
+#ifdef __cplusplus
+}
+#endif
+
 #endif /* EALIB_NETGAMELINK_H */

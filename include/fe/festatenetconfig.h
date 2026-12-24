@@ -41,10 +41,14 @@
 #include "ui/uistate.h"
 #include "fe/festatenet.h"
 #include "fe/feblankpopup.h"
+#include "online/onlineevent.h"
 
-struct cUIThing;
-struct cUIMenu;
+class cMemCard;
 struct cUIListBox;
+struct cUIMenu;
+struct cUIScreen;
+struct cUIThing;
+
 
 struct cFEStateNetHelpPopup;
 struct cUIState;
@@ -136,6 +140,11 @@ struct cFEStateNetConfig : public cFEStateNet {
     int isOnlineState() __asm__("cFEStateNetConfig_isOnlineState__FPv");
     void showCheckingCardPopup(int cardSlot) __asm__("cFEStateNetConfig_showCheckingCardPopup");
     virtual void publishPresence() __asm__("cFEStateNetConfig_publishPresence__FPv");
+
+    static cMemCard* memCard __asm__("cFEStateNetConfig_memCard");
+    static char* ethernetDeviceName __asm__("cFEStateNetConfig_ethernetDeviceName");
+    static int cardDevice __asm__("cFEStateNetConfig_cardDevice");
+    static int cardDeviceNames[2] __asm__("cFEStateNetConfig_cardDeviceNames");
 };
 
 CHECK_OFFSET(cFEStateNetConfig, miSelectedSetting, 0x6D0);
@@ -251,5 +260,13 @@ CHECK_OFFSET(cFEStateNetAccountMem, mbAccountMismatch, 0xB08);
 CHECK_OFFSET(cFEStateNetAccountMem, miStartState, 0xB0C);
 CHECK_SIZE(cFEStateNetAccountMem, 0xB10);
 RETAIL_VTABLE_ALIAS("_vt$21cFEStateNetAccountMem", "cFEStateNetAccountMem_vtbl")
+
+extern void* cFEStateNetAccountMem_vtbl[];
+
+extern "C" int findOnlineCharacterRow(int characterId);
+extern "C" void buildRoomDisplayName(const char* src, void* out);
+extern "C" void clearOpponentStats(cUIScreen* screen);
+extern "C" void showOpponentConnection(cUIScreen* self, online_PingEvent* msg);
+extern "C" void showOpponentStats(cUIScreen* screen, online_FindPlayerEvent* msg);
 
 #endif /* FE_FESTATENETCONFIG_H */

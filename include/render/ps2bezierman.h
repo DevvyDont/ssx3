@@ -219,4 +219,10 @@ CHECK_OFFSET(cPS2BezierMan, unk_9C88, 0x9C88);
 CHECK_SIZE(cPS2BezierMan, 0x9C90);
 RETAIL_VTABLE_ALIAS("_vt$13cPS2BezierMan", "cPS2BezierMan_vtbl")
 
+extern void* cPS2BezierMan_vtbl[16];
+
+extern "C" void cPS2BezierMan_addShinePass(void* self, void* patch, void* obj, int type, char* progs, void* prog,
+                                           unsigned int* handle);
+void func_0038D660(void* self);
+
 #endif /* RENDER_PS2BEZIERMAN_H */

@@ -25,6 +25,8 @@
 #include "layout.h"
 
 struct cAIFwdDiffCache;
+struct sOctCollect;
+
 
 // nash::CellKey (On Tour struct CellKey, 0x10): an octree cell's level and integer grid coordinates.
 // nash_CellKey_proximitytest (intersect/aifwddiff) takes one as its this.
@@ -328,5 +330,28 @@ struct nash_privy_QueryHelper {
 };
 
 CHECK_SIZE(nash_privy_QueryHelper, 0x1);
+
+extern "C" void nash_Cell_descend1(nash_Cell* self, sOctCollect* out);
+extern "C" void nash_privy_QueryHelper_helpX1(char* flag, OverlapInstancesCallback* ctx,
+                                              OverlapInstancesCallback* ctx2, void* vbox, nash_Cell* vnode,
+                                              void* vcell);
+extern "C" void nash_privy_QueryHelper_helpX2(char* flag, OverlapInstancesCallback* ctx,
+                                              OverlapInstancesCallback* ctx2, void* vbox, nash_Cell* vnode,
+                                              void* vcell);
+extern "C" void nash_privy_QueryHelper_helpX3(char* flag, OverlapInstancesCallback* ctx,
+                                              OverlapInstancesCallback* ctx2, tBoundBox* vbox, void* vnode,
+                                              void* vcell);
+extern "C" void nash_privy_QueryHelper_helpX4(char* flag, OverlapEverythingCallback* vctx,
+                                              OverlapEverythingCallback* vctx2, const void* vbox, void* vnode,
+                                              void* vcell);
+extern "C" void nash_privy_QueryHelper_helpX5(char* flag, TerrainCallback* ctx, TerrainCallback* ctx2,
+                                              tBoundBox* vbox, nash_Cell* vnode, void* vcell);
+extern "C" void nash_privy_QueryHelper_helpX6(char* flag, StaticObjectCallback* ctx, StaticObjectCallback* ctx2,
+                                              tBoundBox* vbox, void* vnode, void* vcell);
+extern "C" void nash_privy_QueryHelper_helpX7(char* flag, SplineCallback* vctx, SplineCallback* vctx2,
+                                              tBoundBox* vbox, void* vnode, void* vcell);
+extern "C" void StaticObjectCallback_intersectinstance(void* vctx, void* vnode);
+extern "C" void TerrainCallback_intersectinstance(void* vctx, void* vnode);
+extern "C" void TerrainCallback_intersectpatch(void* vctx, void* vobj);
 
 #endif /* INTERSECT_BXNASH_H */

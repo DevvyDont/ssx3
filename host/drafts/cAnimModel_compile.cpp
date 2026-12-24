@@ -19,7 +19,7 @@ void cMemMan_free(void*);
 extern "C" void MEM_fill_u(void* dst, unsigned int c, int n) __asm__("MEM_fill");
 void func_00369890(void* gfx, int n, int items) __asm__("cGraphicsMan_InitTextureFiles__FPvii");
 extern "C" void func_00418EF8(void* base, int n, int size, int (*cmp)(void*, void*)) __asm__("qsort");
-extern "C" void* MEM_copy(void* d, const void* s, int n);
+void* MEM_copy_view(void* d, const void* s, int n) __asm__("MEM_copy");
 // Defined in the unit when this draft was scored (now compareAnimModelPartIds).
 extern "C" int func_0030DB90(void* self, void* a1) __asm__("compareAnimModelPartIds");
 extern "C" void SHAPE_name(void* item, int j, void* out);
@@ -241,7 +241,7 @@ extern "C" void cAnimModel_compile(cAnimModel* self, int perPart)
                         ref->BlendTable.NumEntries = cnt;
                         if (cnt) {
                             ref->BlendTable.Table = (int)new (D_00489D18, 0x20000000, 0) char[cnt * 12];
-                            MEM_copy((void*)ref->BlendTable.Table, buf, cnt * 12);
+                            MEM_copy_view((void*)ref->BlendTable.Table, buf, cnt * 12);
                             cnt = 0;
                         }
                     }
@@ -264,7 +264,7 @@ extern "C" void cAnimModel_compile(cAnimModel* self, int perPart)
             self->lodInfo[lod].NumEntries = cnt;
             if (cnt) {
                 self->lodInfo[lod].Table = (int)new (D_00489D18, 0x20000000, 0) char[cnt * 12];
-                MEM_copy((void*)self->lodInfo[lod].Table, buf, cnt * 12);
+                MEM_copy_view((void*)self->lodInfo[lod].Table, buf, cnt * 12);
                 cnt = 0;
             }
         }

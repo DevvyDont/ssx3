@@ -3,15 +3,17 @@
 #include "input/inputpad.h"
 #include "input/inputmap.h"
 #include "input/inputparse.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "ealib/mem.h"
+#include "libc.h"
 
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align).
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 
 //100%
 INCLUDE_ASM("input/inputmap", cInputMap_init);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d), like cMemMan_alloc.
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 extern "C" void MEM_fill(void* dst, unsigned int value, int size);
 
 /**
@@ -25,7 +27,7 @@ extern "C" void MEM_fill(void* dst, unsigned int value, int size);
 void cInputMap::init(int count)
 {
     MaxMaps = count;
-    MapOffset = (int*)operator_new_tag(count * 4, "InputMapTable", 0, 0);
+    MapOffset = (int*)operator_new(count * 4, "InputMapTable", 0, 0);
     MEM_fill(MapOffset, 0xFFFFFFFF, MaxMaps * 4);
     OpCodeBuf = 0;
     OpCodeLen = 0;
@@ -36,8 +38,6 @@ void cInputMap::init(int count)
 //100%
 INCLUDE_ASM("input/inputmap", cInputMap_purge);
 #ifdef SKIP_ASM
-void cMemMan_free(void* p);
-
 /**
  * Frees an input map's statement offset table and op-code buffer.
  *
@@ -60,7 +60,6 @@ void cInputMap::purge()
 INCLUDE_ASM("input/inputmap", cInputMap_loadMapFile1);
 #ifdef SKIP_ASM
 void cInputMap_loadMapFile_vvi(void* self, void* data, int size) __asm__("cInputMap_loadMapFile");
-void cMemMan_free(void* p);
 extern "C" void* FILE_loadsize(const char* path, int* size, int a2);
 
 /**
@@ -105,11 +104,6 @@ void cInputMap::loadMapFile(void* mem, void* len)
 //100%
 INCLUDE_ASM("input/inputmap", cInputMap_compileMap);
 #ifdef SKIP_ASM
-void cMemMan_free(void* p);
-extern "C" void MEM_copy(void* dst, void* src, int size);
-// PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-
 /**
  * Compiles one named statement of the loaded map file into the map's op-code buffer.
  *
@@ -124,7 +118,7 @@ void cInputMap::compileMap(int idx, const char* src)
 {
     if (OpCodeLen - OpCodeTop < 0x100) {
         int newCap = OpCodeLen + 0x400;
-        int* buf = (int*)operator_new_tag(newCap * 4, "TempOpCodes", 0x100, 0);
+        int* buf = (int*)operator_new(newCap * 4, "TempOpCodes", 0x100, 0);
         if ((int*)OpCodeBuf != 0) {
             MEM_copy(buf, (int*)OpCodeBuf, OpCodeLen * 4);
             if ((int*)OpCodeBuf != 0) {
@@ -143,10 +137,6 @@ void cInputMap::compileMap(int idx, const char* src)
 INCLUDE_ASM("input/inputmap", cInputMap_purgeMapFile);
 #ifdef SKIP_ASM
 // PORT: operator new with tag args bound by asm label
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-void operator_delete(int* p);
-void cMemMan_free(void* p);
-extern "C" void MEM_copy(void* dst, void* src, int size);
 
 /**
  * Frees the map file's parser and trims the op-code buffer to the code actually compiled.
@@ -160,7 +150,7 @@ void cInputMap::purgeMapFile()
         operator_delete((int*)Parser);
     }
     Parser = 0;
-    void* copy = operator_new_tag(OpCodeTop << 2, "InputOpCodes", 0, 0);
+    void* copy = operator_new(OpCodeTop << 2, "InputOpCodes", 0, 0);
     MEM_copy(copy, OpCodeBuf, OpCodeTop << 2);
     if (OpCodeBuf != 0) {
         cMemMan_free(OpCodeBuf);
@@ -173,7 +163,6 @@ void cInputMap::purgeMapFile()
 //100%
 INCLUDE_ASM("input/inputmap", cInputMap_getValue);
 #ifdef SKIP_ASM
-
 /**
  * Evaluates one compiled map statement against a controller pad and returns its value.
  *
@@ -193,8 +182,6 @@ float cInputMap::getValue(cInputPad* inputPad, int id)
 //100%
 INCLUDE_ASM("input/inputmap", cInputMap_getValue1);
 #ifdef SKIP_ASM
-
-
 /**
  * Evaluates one compiled map statement against a controller pad with a default button modifier and eight config values.
  *
@@ -236,7 +223,6 @@ float cInputMap::getValue1(cInputPad* inputPad, int stateId, int modifier, float
 //100%
 INCLUDE_ASM("input/inputmap", cInputMap_getState);
 #ifdef SKIP_ASM
-
 /**
  * Evaluates one compiled map statement against a controller pad and tells whether it is nonzero.
  *
@@ -256,8 +242,6 @@ bool cInputMap::getState(cInputPad* inputPad, int id)
 //100%
 INCLUDE_ASM("input/inputmap", cInputMap_getState1);
 #ifdef SKIP_ASM
-
-
 /**
  * Tells whether one compiled map statement is nonzero for a controller pad, with a default button modifier and eight
  * config values.
@@ -299,7 +283,6 @@ bool cInputMap::getState1(cInputPad* inputPad, int stateId, int modifier, float 
 //100%
 INCLUDE_ASM("input/inputmap", cInputPad_update);
 #ifdef SKIP_ASM
-
 /**
  * Updates one controller's button states from this frame's analogue values.
  *
@@ -404,9 +387,6 @@ cInputMapParser::cInputMapParser(void* file, void* length)
 //100%
 INCLUDE_ASM("input/inputmap", cInputMapParser_error);
 #ifdef SKIP_ASM
-extern "C" int sprintf(char* dst, const char* fmt, ...);
-extern "C" int vsprintf(char* dst, const char* fmt, va_list ap);
-
 /**
  * Reports a syntax error in the input-map script and sets the parser's error flag.
  *
@@ -429,7 +409,6 @@ void cInputMapParser::error(const char* fmt, ...)
 //100%
 INCLUDE_ASM("input/inputmap", cInputMapParser_skipPastSemicolon);
 #ifdef SKIP_ASM
-
 /**
  * Skips the rest of a malformed input-map statement, up to and including its semicolon.
  *
@@ -448,8 +427,6 @@ void cInputMapParser::skipPastSemicolon()
 //100%
 INCLUDE_ASM("input/inputmap", cInputMapParser_newParseNode);
 #ifdef SKIP_ASM
-extern "C" void* memset(void* dst, int c, int n);
-
 /**
  * Takes a parse node from the input map parser's free node list and returns it cleared.
  *
@@ -471,7 +448,6 @@ void* cInputMapParser::newParseNode()
 //100%
 INCLUDE_ASM("input/inputmap", cInputMapParser_freeParseNode);
 #ifdef SKIP_ASM
-
 /**
  * Returns a parse node and all of its child nodes to the parser's free node list.
  *
@@ -517,8 +493,6 @@ void cInputMapParser::freeParseNode(tParseNode* node)
 //100%
 INCLUDE_ASM("input/inputmap", cInputMapParser_lookupButtonName);
 #ifdef SKIP_ASM
-extern "C" int strncasecmp(const char* a, const char* b, int n);
-
 /**
  * Parses a button name of the form "buttonN" and returns its number.
  *

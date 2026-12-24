@@ -8,15 +8,16 @@
 #include "visualfx/cutscenetransitionman.h"
 #include "render/ps2graphicsman.h"
 #include "main/ssxapp.h"
+#include "bx/memnew.h"
+#include "fe/ovstates.h"
+#include "main/ssxappdtor.h"
+#include "sound/audiointerface.h"
 
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align).
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 
 //100%
 INCLUDE_ASM("scripter/videngine", cVidEngine_ReadyVideo);
 #ifdef SKIP_ASM
-
-
 /**
  * Creates the video player and prepares a video for playback, unless a player already exists.
  *
@@ -54,12 +55,7 @@ bool cVidEngine::ReadyVideo(const char* pVideoFileName)
 //100%
 INCLUDE_ASM("scripter/videngine", cVidEngine_PlayVideo);
 #ifdef SKIP_ASM
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern "C" void cCutSceneTransitionMan_ForceToRegularMode(void*);
-extern int cPauseState_StackIdx;
-extern int cPauseState_Flags;
-extern int cPauseState_Stack[];
-extern int cPauseState_FlagsTable[];
 
 struct sVidObj { char pad0[0x10]; int state; };
 struct sVidOwner { char pad0[0x64]; sVidObj* obj; };
@@ -111,7 +107,6 @@ bool cVidEngine::PlayVideo()
 //100%
 INCLUDE_ASM("scripter/videngine", cVidEngine_UpdateVideo);
 #ifdef SKIP_ASM
-
 /**
  * Advances the playing video by one step unless it is paused.
  *
@@ -132,7 +127,6 @@ void cVidEngine::UpdateVideo()
 //100%
 INCLUDE_ASM("scripter/videngine", cVidEngine_RenderVideo);
 #ifdef SKIP_ASM
-
 /**
  * Renders the video for this frame, holding the movie paused on frames the engine did not update.
  *

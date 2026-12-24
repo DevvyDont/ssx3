@@ -183,6 +183,8 @@ struct cFlagSet : public tFlagSetState {
     void AddFlag(tFlagState* def, tInstanceRecord* mesh) __asm__("cFlagSet_AddFlag");
     bool Empty() __asm__("cFlagSet_Empty");
     bool RemoveFlag(tInstanceRecord* rider) __asm__("cFlagSet_RemoveFlag");
+
+    static int mgFrameToUpdateGridCounter __asm__("cFlagSet_mgFrameToUpdateGridCounter");
 };
 
 CHECK_OFFSET(cFlagSet, mGridMesh, 0x060);
@@ -256,5 +258,7 @@ CHECK_OFFSET(cFlagManager, mWindTime, 0x01C);
 CHECK_OFFSET(cFlagManager, mFlagSets, 0x020);
 CHECK_SIZE(cFlagManager, 0x1718);
 RETAIL_VTABLE_ALIAS("_vt$12cFlagManager", "cFlagManager_vtbl")
+
+extern "C" tFlagState* tFlagState_tFlagState(tFlagState* out, void* src);
 
 #endif /* OBJECT_FLAGSET_H */

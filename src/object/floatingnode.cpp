@@ -12,14 +12,17 @@
 #include "replay/bxreplayframe.h"
 #include "object/movenode.h"
 #include "ai/rider.h"
+#include "bx/mathconst.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "bx/ps2main.h"
+#include "util/objectinterface.h"
 
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 
 
 //100%
 INCLUDE_ASM("object/floatingnode", cFloatingNode_initInfo__FP13cFloatingNode);
 #ifdef SKIP_ASM
-
 /**
  * Allocates a floating node's info block (0x30 bytes, "FloatingBoundBox") and fills it with the instance's
  * bounding box (+0x0) and the value cInstanceNode_getBoundBoxInfo() writes at +0x20 (the radius).
@@ -35,8 +38,6 @@ void cFloatingNode::initInfo()
 //100%
 INCLUDE_ASM("object/floatingnode", cFloatingNode_purgeInfo);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-
 /**
  * Frees the floating node's info block (+0x78) with operator delete, when there is one, and clears the pointer.
  */
@@ -52,7 +53,6 @@ void cFloatingNode::purgeInfo()
 //100%
 INCLUDE_ASM("object/floatingnode", cFloatingNode_updateOverlapSystem);
 #ifdef SKIP_ASM
-extern "C" void* cObjectInterface_getNash();
 extern "C" void nash_Nash_movenode(void* world, int type, void* id, tBoundBox* box, tBoundBox* old);
 
 
@@ -95,12 +95,6 @@ void cFloatingNode::updateOverlapSystem()
 //100%
 INCLUDE_ASM("object/floatingnode", cFloatingNode_restoreOverlapSystem);
 #ifdef SKIP_ASM
-
-
-
-extern "C" void* cObjectInterface_getNash();
-extern "C" void nash_Nash_movenode(void* world, int type, void* id, tBoundBox* box, tBoundBox* old);
-
 /**
  * Puts a floating object back into the Nash space hash with its instance's own bounding box and frees its
  * info block.
@@ -137,10 +131,6 @@ void cFloatingNode::restoreOverlapSystem()
 //100%
 INCLUDE_ASM("object/floatingnode", cFloatingNode_makeAnimMats);
 #ifdef SKIP_ASM
-extern "C" void fSinCos(float* s, float* c, float angle); // sincos
-
-
-
 struct sVec4_F120 {
     float x, y, z, w;
     sVec4_F120() {}
@@ -248,7 +238,6 @@ void cFloatingNode::makeAnimMats(const t4Matrix* mat, t4Matrix* out)
 //100%
 INCLUDE_ASM("object/floatingnode", cFloatingNode_applyForce);
 #ifdef SKIP_ASM
-
 extern t4Vector t4vect_XAxis_F600[] __asm__("t4vect_XAxis");
 extern t4Vector t4vect_YAxis_F600[] __asm__("t4vect_YAxis");
 
@@ -504,8 +493,6 @@ extern "C" void cFloatingNode_updateIntersectInfo(cFloatingNode* self, sV4_F790*
 //100%
 INCLUDE_ASM("object/floatingnode", cFloatingNode_updateNode);
 #ifdef SKIP_ASM
-
-
 /**
  * Steps a floating object's springs by one frame: the bob height and the two tilt angles.
  *
@@ -544,7 +531,6 @@ bool cFloatingNode::updateNode()
 //100%
 INCLUDE_ASM("object/floatingnode", cFloatingNode_writeToReplayFrame);
 #ifdef SKIP_ASM
-
 /**
  * Writes a floating node's state to a replay frame: the cMoveNode part, whether it has an info block, and the
  * 0x48 bytes of spring state at +0x2C.

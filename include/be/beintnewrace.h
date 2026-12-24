@@ -179,6 +179,10 @@ struct cBENewRaceInterface : public cBEInterface {
     void* getEventName() const __asm__("cBENewRaceInterface_getEventName");
     void* getPathName() const __asm__("cBENewRaceInterface_getPathName");
     void* getModeName() const __asm__("cBENewRaceInterface_getModeName");
+
+    static int bIsBamLocation __asm__("cBENewRaceInterface_bIsBamLocation");
+    static int commandLineTrack __asm__("cBENewRaceInterface_commandLineTrack");
+    static int mNextLocation __asm__("cBENewRaceInterface_mNextLocation");
 };
 
 CHECK_SIZE(cBENewRaceInterface, 0x10);
@@ -325,5 +329,7 @@ CHECK_SIZE(tBESectionDB, 0x18);
 
 extern tBESectionDB cBELibrary_sectionDB[];     // [O] cBELibrary::sectionDB; [R] 0x0043E250
 
+extern unsigned int uiAI[][7];
+extern void* cBENewRaceInterface_vtbl[16];
 
 #endif /* BE_BEINTNEWRACE_H */

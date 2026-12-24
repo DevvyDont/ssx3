@@ -99,4 +99,6 @@ struct cTransformModifier {
 CHECK_SIZE(cTransformModifier, 0x4);
 RETAIL_VTABLE_ALIAS("_vt$18cTransformModifier", "cTransformModifier_vtbl")
 
+extern void* cTransformModifier_vtbl[];
+
 #endif /* OBJECT_TRANSFORMMODIFIER_H */

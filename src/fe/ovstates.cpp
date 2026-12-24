@@ -27,6 +27,12 @@
 #include "online/lobbyman.h"
 #include "online/voipman.h"
 #include "ui/uiscreen.h"
+#include "bx/bxutil.h"
+#include "bx/memnew.h"
+#include "fe/fereal.h"
+#include "fe/festatebigradio.h"
+#include "main/crowdman2d.h"
+#include "sound/audiointerface.h"
 #if !RETAIL_VTABLES
 // Host build: the classes constructed for the new-expressions below; the PS2 build calls the constructors by their
 // C names.
@@ -36,9 +42,6 @@
 //100%
 INCLUDE_ASM("fe/ovstates", cFEStateTitle_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
-
 /**
  * Builds the title screen ("06title"), plays its first frame, clears its idle timer and sets the front-end
  * music state to the title (cSSXAudio_SetFrontEndMusicMode(audio, 0)).
@@ -61,9 +64,7 @@ void cFEStateTitle::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/ovstates", cFEStateTitle_onGainTransition);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-extern int gTitleScreenDelay;
 
 /**
  * Holds the title's first appearance for 300 calls, then focuses its menu and shows "tReal".
@@ -93,9 +94,6 @@ bool cFEStateTitle::onGainTransition(bool)
 //100%
 INCLUDE_ASM("fe/ovstates", cFEStateTitle_onUpdate);
 #ifdef SKIP_ASM
-extern int cRealFE_mMovieList;
-
-
 static inline int isActive_1948A8(cInputPad* l, int j)
 {
     if (j < l->NumButtons) {
@@ -108,7 +106,7 @@ static inline int isActive_1948A8(cInputPad* l, int j)
  * Counts idle frames on the title screen and requests the attract movie after 1800 of them.
  *
  * After the UI update (cUIState_onUpdate), a held button on either controller's pad (SSXApp->Inputs[i]->Pad) resets
- * the timer (mNumTicksIdle). Past 1800 frames (30 s at 60 Hz) the timer restarts and bit 0x4 of cRealFE_mMovieList
+ * the timer (mNumTicksIdle). Past 1800 frames (30 s at 60 Hz) the timer restarts and bit 0x4 of cRealFE::mMovieList
  * is set, which cRealFE_update plays as a skippable movie. The PC port's hook title_update (pc/title.cpp) lets any
  * key, gamepad button or left click continue; the PS2 has none.
  */
@@ -119,7 +117,7 @@ void cFEStateTitle::onUpdate()
     mNumTicksIdle += 1;
     if (mNumTicksIdle > 1800) {
         mNumTicksIdle = 0;
-        cRealFE_mMovieList |= 4;
+        cRealFE::mMovieList |= 4;
         return;
     }
     int found = 0;
@@ -157,8 +155,6 @@ void cFEStateTitle::onPopupEvent(cUIState*, unsigned int)
 //100%
 INCLUDE_ASM("fe/ovstates", cFEStateTitle_onWidgetCreate);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
 /**
  * Gives the title's "tReal" item choice id 0 and silences its error sound (mSound[0] = 0).
  *
@@ -177,7 +173,6 @@ void cFEStateTitle::onWidgetCreate(cUIThing* item)
 //100%
 INCLUDE_ASM("fe/ovstates", cFEStateTitle_onWidgetEvent);
 #ifdef SKIP_ASM
-
 /**
  * On Cross / Start, asks the front end for the next state and pushes it.
  *
@@ -283,10 +278,7 @@ void cFEStateMainMenu::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/ovstates", cFEStateMainMenu_onPreRender2D);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void DisableTextWidget(void* obj);
-extern int EnableOnline;
 
 
 /**
@@ -327,8 +319,6 @@ void cFEStateMainMenu::onPreRender2D()
 //100%
 INCLUDE_ASM("fe/ovstates", cFEStateMainMenu_onWidgetCreate);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
 /**
  * Tags the main-menu items with the choice ids that the event handler and the front end switch on.
  *
@@ -369,8 +359,6 @@ void cFEStateMainMenu::onWidgetCreate(cUIThing* item)
 //100%
 INCLUDE_ASM("fe/ovstates", cFEStateMainMenu_onUpdate);
 #ifdef SKIP_ASM
-extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-
 /**
  * Recounts the connected controllers and moves the selection off Multi Play when fewer than two remain.
  *
@@ -405,14 +393,10 @@ void cFEStateMainMenu::onUpdate()
 INCLUDE_ASM("fe/ovstates", cFEStateMainMenu_onWidgetEvent);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void cCommSystem_construct();
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern "C" void cUIState_cUIState1(void* self, void* engine, void* owner);
 extern "C" void* cFEStateOptions_cFEStateOptions1(void* mem, void* engine, int a2);
-extern void* cFEPopupSelectMultiplayerMode_vtbl[];
 
 
 
@@ -570,11 +554,6 @@ int cFEStateMainMenu::onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigned 
 //100%
 INCLUDE_ASM("fe/ovstates", cFEStateMainMenu_onPopupEvent);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-
-
-
 static inline void Show195328(void* self, char* name)
 {
     cUIThing* o = cUIScreen_getObjectByHashName(*(void**)((char*)self + 0x40), GetHashValue32(name));

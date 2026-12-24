@@ -20,18 +20,23 @@
 #include "be/beintplayer.h"
 #include "fe/festatetitle.h"
 #include "main/game.h"
+#include "bx/bxutil.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "fe/ovstatemanager.h"
+#include "libc.h"
+#include "main/all_in_one_main.h"
+#include "ui/uistatestack.h"
+#include "util/bxps2memcard.h"
 #if !RETAIL_VTABLES
 // Host build: the classes constructed and the game's tagged operator new (cMemMan_alloc) for the new-expressions
 // below; the PS2 build calls the constructors by their C names.
 #include "fe/festatelodge.h"
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 #endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("fe/ovstateprofile", cOVState_PROFILE_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void cOVStateManager_addPDATemplate();
 extern "C" void cOVState_PROFILE_initGeneral(cOVState_PROFILE* self);
 
 /**
@@ -83,10 +88,6 @@ void cOVState_PROFILE::displayStatus()
 //100%
 INCLUDE_ASM("fe/ovstateprofile", cOVState_PROFILE_displayOff);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" int sprintf(char* buf, const char* fmt, ...);
-
-
 /**
  * Shows the profile overlay's empty layout, or switches to the file list as soon as a card is in.
  *
@@ -118,11 +119,8 @@ void cOVState_PROFILE::displayOff()
 //100%
 INCLUDE_ASM("fe/ovstateprofile", cOVState_PROFILE_displayOn);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" void cMCOverlayManager_GetDeviceDisplayString(void* mp, int dev, unsigned short* buf, int len);
 
-extern tARGB gStaticColour;
 
 static inline cUIText* getObj_1380(cOVState_PROFILE* self, char* name)
 {
@@ -218,8 +216,6 @@ void cOVState_PROFILE::displayOn()
 //100%
 INCLUDE_ASM("fe/ovstateprofile", cOVState_PROFILE_hideActionButtons);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
 /**
  * Hides or shows the profile overlay's action buttons ("ps2x_b", "x_save", "delete text", "ps2sq_b"), skipping the work
  * when nothing changes.
@@ -258,8 +254,6 @@ void cOVState_PROFILE::hideActionButtons(bool show)
 //100%
 INCLUDE_ASM("fe/ovstateprofile", cOVState_PROFILE_hideDeleteButton);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
 /**
  * Hides or shows the profile overlay's delete button ("delete text" and "ps2sq_b") and records whether delete is
  * available.
@@ -280,8 +274,6 @@ void cOVState_PROFILE::hideDeleteButton(bool on)
 //100%
 INCLUDE_ASM("fe/ovstateprofile", cOVState_PROFILE_hideMainButton);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
 /**
  * Hides or shows the profile overlay's main (save) button ("ps2x_b" and "x_save") and records whether it is available.
  *
@@ -304,8 +296,6 @@ void cOVState_PROFILE::hideMainButton(bool loadBlocked, bool on)
 //100%
 INCLUDE_ASM("fe/ovstateprofile", cOVState_PROFILE_updateDone);
 #ifdef SKIP_ASM
-extern "C" void cUIStateStack_popToStateInclusive(void* self);
-
 /**
  * Leaves the profile overlay once its memory-card work is done: quits the game when it was opened for kOVSTATE_QUIT,
  * otherwise pops the UI state stack.
@@ -349,7 +339,6 @@ void cOVState_PROFILE::onDestroyScreen()
 //100%
 INCLUDE_ASM("fe/ovstateprofile", cOVState_PROFILE_onWidgetMenu);
 #ifdef SKIP_ASM
-
 /**
  * Profile overlay's menu-event filter: kONNEXT and kONOPTION get 0x100 when the selected memory card is not usable,
  * kONMISC always 0x100, everything else 0x101.
@@ -379,14 +368,8 @@ int cOVState_PROFILE::onWidgetMenu(cUIMenu* menu, unsigned int key, unsigned int
 //100%
 INCLUDE_ASM("fe/ovstateprofile", cOVState_PROFILE_onWidgetEvent);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern "C" int strlen(const char* s);
 extern "C" void* cKeyboardPopup_cKeyboardPopup(void* mem, void* engine, void* owner, int a3, int a4);
 extern "C" void cMCOverlayManager_SetAction(void* mp, int a1);
-extern "C" void strcpy3(void* dst, char* src);
-extern "C" void strcpy2(char* dst, void* src);
 
 // The localised string for @p key: FELocale's getStringByHash (slot 4) by hand, its slot read before the key is hashed.
 static inline unsigned short* GetText_K211BC8(char* key)
@@ -440,7 +423,7 @@ void cOVState_PROFILE::onWidgetEvent(cUIThing* item, unsigned int event)
         char* name = self->mpKeyboard->mszEditString;
         strcpy3(((cMCOverlayManager*)SSXApp->getMCManager())->mNewFileName, name);
         cBENewPlayerInterface* player = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
-        if (strlen(name) != 0) {
+        if ((int)strlen(name) != 0) {
             player->setPlayerName(self->mPlayerIdx, name);
         } else {
             strcpy2(fmt, GetText_K211BC8("kT_MEMPlayerName"));
@@ -537,7 +520,6 @@ void cOVState_PROFILE::onWidgetEvent(cUIThing* item, unsigned int event)
 INCLUDE_ASM("fe/ovstateprofile", cOVState_PROFILE_initGeneral);
 #ifdef SKIP_ASM
 struct cUIText;
-extern "C" int sprintf(char* buf, const char* fmt, ...);
 
 /**
  * Numbers the six profile slot rows of the profile overlay.
@@ -561,7 +543,6 @@ void cOVState_PROFILE::initGeneral()
 //100%
 INCLUDE_ASM("fe/ovstateprofile", cOVState_AUTOSAVE_cOVState_AUTOSAVE);
 #ifdef SKIP_ASM
-
 /**
  * Constructs the autosave overlay.
  *
@@ -584,8 +565,6 @@ cOVState_AUTOSAVE::cOVState_AUTOSAVE(cUIEngine* pEngine, int iParent) : cFEMemCa
 //100%
 INCLUDE_ASM("fe/ovstateprofile", cOVState_AUTOSAVE_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
 /**
  * Creates the autosave overlay screen ("122Autosave") and runs the common overlay set-up.
  */
@@ -604,8 +583,6 @@ void cOVState_AUTOSAVE::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/ovstateprofile", cOVState_AUTOSAVE_onUpdate);
 #ifdef SKIP_ASM
-
-
 /**
  * Per-frame update of the autosave overlay: starts the save and watches the memory card while it runs.
  *
@@ -658,9 +635,6 @@ bool cOVState_AUTOSAVE::onInputBegin(cUIInput*)
 //100%
 INCLUDE_ASM("fe/ovstateprofile", cOVState_AUTOSAVE_displayStatus);
 #ifdef SKIP_ASM
-
-
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void cOVState_AUTOSAVE_displayOn(cOVState_AUTOSAVE* self);
 
 /**
@@ -726,8 +700,6 @@ void cOVState_AUTOSAVE::displayOn()
 //100%
 INCLUDE_ASM("fe/ovstateprofile", cOVState_AUTOSAVE_updateDone);
 #ifdef SKIP_ASM
-extern "C" void cUIStateStack_popToStateInclusive(void* self);
-
 /**
  * Leaves the autosave overlay once its memory-card work is done: pops the UI state stack the first time.
  *
@@ -746,8 +718,6 @@ void cOVState_AUTOSAVE::updateDone()
 //100%
 INCLUDE_ASM("fe/ovstateprofile", cOVState_AUTOSAVE_onDestroyScreen);
 #ifdef SKIP_ASM
-extern int cBENewRaceInterface_bIsBamLocation;
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cFEStateLodge_cFEStateLodge(void* self, void* mgr);
 cPreGameLoadScreen* cPreGameLoadScreen_cPreGameLoadScreen(void* self)
     __asm__("cPreGameLoadScreen_cPreGameLoadScreen__FPv");
@@ -758,7 +728,8 @@ cPreGameLoadScreen* cPreGameLoadScreen_cPreGameLoadScreen(void* self)
  *
  * After cFEMemCard_onDestroyScreen (the shared memory card teardown) it switches on +0x22C (the constructor's parent
  * code): 1 exits the game, 6 pushes cFEStateTitle, 7 pushes cFEStateLodge, 0 sets up a new race (game mode 4,
- * event 0xC, the last hub into newRace.iLocationIdx, cBENewRaceInterface_bIsBamLocation = 1) and makes cPreGameLoadScreen the next module.
+ * event 0xC, the last hub into newRace.iLocationIdx, cBENewRaceInterface::bIsBamLocation = 1) and makes
+ * cPreGameLoadScreen the next module.
  */
 void cOVState_AUTOSAVE::onDestroyScreen()
 {
@@ -782,7 +753,7 @@ void cOVState_AUTOSAVE::onDestroyScreen()
         race->setGameMode(4);
         race->setGameEvent(0xC);
         cBENewRaceInterface_newRace.iLocationIdx = player->getLastHub(0);
-        cBENewRaceInterface_bIsBamLocation = 1;
+        cBENewRaceInterface::bIsBamLocation = 1;
         race->submit();
 #if RETAIL_VTABLES
         SSXApp->setNextModule(cPreGameLoadScreen_cPreGameLoadScreen(cMemMan_alloc(8, "cPreGameLoadScreen", 0x100, 0)));
@@ -861,8 +832,6 @@ extern "C" int func_00212728(const char* first1, const char* last1, const char* 
 //100%
 INCLUDE_ASM("fe/ovstateprofile", func_00212788);
 #ifdef SKIP_ASM
-void operator_delete(int*);
-
 struct sListNode_00212788 {
     sListNode_00212788* next;
     sListNode_00212788* prev;

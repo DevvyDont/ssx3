@@ -7,15 +7,13 @@
 #include "ui/uilistbox.h"
 #include "ui/uimenu.h"
 #include "util/locale.h"
+#include "bx/memory.h"
+#include "ealib/ustr.h"
+#include "libc.h"
 
 //100%
 INCLUDE_ASM("ui/uilistbox", cUIListBox_addEntryByAsciiString);
 #ifdef SKIP_ASM
-extern "C" int strlen(const char*);
-// PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-void UIAsciiToUnicode(unsigned short* dst, const char* src) __asm__("UIAsciiToUnicode__FPUsPCc");
-
 /**
  * Appends a list-box entry showing an ASCII string, converted to a new Unicode copy ("UILBAscii").
  *
@@ -27,7 +25,7 @@ void UIAsciiToUnicode(unsigned short* dst, const char* src) __asm__("UIAsciiToUn
  */
 unsigned char cUIListBox::addEntryByAsciiString(const char* text, int data)
 {
-    unsigned short* wide = (unsigned short*)operator_new_tag((strlen(text) + 1) * 2, "UILBAscii", 0x100, 0);
+    unsigned short* wide = (unsigned short*)operator_new(((int)strlen(text) + 1) * 2, "UILBAscii", 0x100, 0);
     UIAsciiToUnicode(wide, text);
     mpEntries[mNumEntries].mpAsciiString = text;
     mpEntries[mNumEntries].mpString = wide;
@@ -39,9 +37,6 @@ unsigned char cUIListBox::addEntryByAsciiString(const char* text, int data)
 //100%
 INCLUDE_ASM("ui/uilistbox", cUIListBox_addEntryByUnicodeString);
 #ifdef SKIP_ASM
-// PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern "C" int USTR_length(const unsigned short* s);
 extern "C" void USTR_copy(unsigned short* dst, const unsigned short* src);
 
 /**
@@ -56,7 +51,7 @@ extern "C" void USTR_copy(unsigned short* dst, const unsigned short* src);
  */
 unsigned char cUIListBox::addEntryByUnicodeString(unsigned short* str, int data)
 {
-    unsigned short* tempString = (unsigned short*)operator_new_tag((USTR_length(str) + 1) * 2, "UILISTBOXSTR", 0x100,
+    unsigned short* tempString = (unsigned short*)operator_new((USTR_length(str) + 1) * 2, "UILISTBOXSTR", 0x100,
                                                                    0);
     USTR_copy(tempString, str);
     mpEntries[mNumEntries].mpAsciiString = 0;
@@ -69,12 +64,6 @@ unsigned char cUIListBox::addEntryByUnicodeString(unsigned short* str, int data)
 //100%
 INCLUDE_ASM("ui/uilistbox", cUIListBox_addEntryByStringID);
 #ifdef SKIP_ASM
-// PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern "C" int USTR_length(const unsigned short* s);
-extern "C" void USTR_copy(unsigned short* dst, const unsigned short* src);
-
-
 /**
  * Appends a list-box entry showing a localized string, copied from the UI string table ("UILBStrID").
  *
@@ -90,7 +79,7 @@ unsigned char cUIListBox::addEntryByStringID(unsigned int id, void* data)
     if (loc != 0) {
         unsigned short* str = loc->getStringByHash(id);
         if (str != 0) {
-            unsigned short* wide = (unsigned short*)operator_new_tag((USTR_length(str) + 1) * 2, "UILBStrID", 0x100, 0);
+            unsigned short* wide = (unsigned short*)operator_new((USTR_length(str) + 1) * 2, "UILBStrID", 0x100, 0);
             USTR_copy(wide, str);
             mpEntries[mNumEntries].mpAsciiString = 0;
             mpEntries[mNumEntries].mpString = wide;
@@ -105,8 +94,6 @@ unsigned char cUIListBox::addEntryByStringID(unsigned int id, void* data)
 //100%
 INCLUDE_ASM("ui/uilistbox", cUIListBox_deleteAllEntries);
 #ifdef SKIP_ASM
-void cMemMan_free(void*);
-
 /**
  * Deletes all entries of a list box: frees their strings and sets the entry count and current index to 0.
  *
@@ -228,11 +215,6 @@ void cUIListBox::setEntryDataByIndex(int Index, int value)
 //100%
 INCLUDE_ASM("ui/uilistbox", cUIListBox_setEntryByAsciiString);
 #ifdef SKIP_ASM
-extern "C" int strlen(const char*);
-// PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-void UIAsciiToUnicode(unsigned short* dst, const char* src) __asm__("UIAsciiToUnicode__FPUsPCc");
-
 /**
  * Sets a list box entry's text from an ASCII string, plus its data word.
  *
@@ -246,7 +228,7 @@ void UIAsciiToUnicode(unsigned short* dst, const char* src) __asm__("UIAsciiToUn
  */
 void cUIListBox::setEntryByAsciiString(unsigned char idx, const char* text, void* data)
 {
-    int len = strlen(text) + 1;
+    int len = (int)strlen(text) + 1;
     unsigned short* wide = (unsigned short*)mpEntries[idx].mpString;
     if (wide != 0) {
         if (len < mpEntries[idx].mUnicodeBufferSize) {
@@ -255,7 +237,7 @@ void cUIListBox::setEntryByAsciiString(unsigned char idx, const char* text, void
         }
     }
     if (wide == 0) {
-        wide = (unsigned short*)operator_new_tag(len * 2, "UIListBoxEntry", 0x100, 0);
+        wide = (unsigned short*)operator_new(len * 2, "UIListBoxEntry", 0x100, 0);
     }
     UIAsciiToUnicode(wide, text);
     mpEntries[idx].mpString = wide;
@@ -267,7 +249,6 @@ void cUIListBox::setEntryByAsciiString(unsigned char idx, const char* text, void
 //100%
 INCLUDE_ASM("ui/uilistbox", cUIListBox_setCallbackListBox);
 #ifdef SKIP_ASM
-
 /**
  * Turns the list box into a callback list of @p count entries: mNumEntries = count, mCurrentEntry 0, sets mCallback
  * (bit 4 of mAttrListBox) and notifies the owning state (mpScreen->mpState) through its virtual slot 19 with (this,
@@ -395,7 +376,6 @@ void cUIMenu::setInputMap(char value)
 //100%
 INCLUDE_ASM("ui/uilistbox", cUIMenu_getNext);
 #ifdef SKIP_ASM
-
 /**
  * Finds the next selectable item after the current one, wrapping to the start when the menu wraps (mAttr bit
  * 7).
@@ -432,7 +412,6 @@ unsigned char cUIMenu::getNext()
 //100%
 INCLUDE_ASM("ui/uilistbox", cUIMenu_getPrev);
 #ifdef SKIP_ASM
-
 /**
  * Finds the selectable item before the current one (mScrollItemCurrent), wrapping to the last when mWrap is set.
  *

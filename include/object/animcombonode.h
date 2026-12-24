@@ -145,4 +145,6 @@ CHECK_SIZE(cAnimComboNode, 0x88);
 RETAIL_VTABLE_ALIAS("_vt$14cAnimComboNode", "cAnimComboNode_vtbl")
 #define ANIMCOMBONODE_VPTR (0x18 + ANIMOBJECTNODE_VPTR)   // where cAnimComboNode's vptr sits (0x54)
 
+extern char cAnimComboNode_vtbl[];
+
 #endif /* OBJECT_ANIMCOMBONODE_H */

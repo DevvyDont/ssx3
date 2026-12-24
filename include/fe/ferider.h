@@ -28,6 +28,7 @@
 #include "layout.h"
 #include "bx/math3d.h"
 #include "render/ps2graphicsman.h"
+#include "bx/memory.h"
 
 struct cAnimModel;
 struct cRiderAnim;
@@ -39,7 +40,6 @@ struct cBECharProfileDB;
 struct t4Vector;
 struct tBEProfileBolt;
 
-void operator_delete(int* p);
 
 struct cFERider {
     int mCharID;                    // 0x000 [O]; [R] -1; init stores the character, purge -1; [U] below 10 = a real
@@ -156,5 +156,10 @@ CHECK_OFFSET(cFERider, mSafeRenderCount, 0xCD4);
 CHECK_OFFSET(cFERider, mAnimFilter, 0xCD8);
 CHECK_OFFSET(cFERider, unk_CDC, 0xCDC);
 CHECK_SIZE(cFERider, 0xCE0);
+
+extern t4Vector tquat_Identity;
+
+extern "C" int cFERider_isDoneLoadingModels(int* self);
+extern "C" void* cFERider_cFERider(cFERider* self);
 
 #endif /* FE_FERIDER_H */

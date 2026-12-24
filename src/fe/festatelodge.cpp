@@ -23,6 +23,11 @@
 #include "be/beintreward.h"
 #include "be/beintstat.h"
 #include "ui/uiscreen.h"
+#include "bx/bxutil.h"
+#include "bx/memnew.h"
+#include "fe/ovstatemission.h"
+#include "libc.h"
+#include "sound/audiointerface.h"
 #if !RETAIL_VTABLES
 // Host build: placement new (for objects whose memory is allocated ahead) for the new-expressions below; the PS2
 // build calls the constructors by their C names.
@@ -32,10 +37,6 @@
 //100%
 INCLUDE_ASM("fe/festatelodge", cFEStateLodge_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern int gLodgeOptionUnlocked[];
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
-
 /**
  * Opens the lodge screen ("28lodge"), reads the user's cheat character and disables lodge option 7.
  *
@@ -64,7 +65,6 @@ void cFEStateLodge::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/festatelodge", cFEStateLodge_onWidgetCreate);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 
 
@@ -121,12 +121,10 @@ void cFEStateLodge::onWidgetCreate(cUIThing* w)
 //100%
 INCLUDE_ASM("fe/festatelodge", cFEStateLodge_onWidgetEvent);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cFEPopupConfirm_cFEPopupConfirm(void* self, void* engine, void* owner, unsigned short* text, int a4, int a5, int a6, int a7, int a8);
 extern "C" void* cFEStateProfileLoad_cFEStateProfileLoad(void* self, void* engine, int a2, unsigned char mask);
 struct cUIScreen;
 int cUIScreen_getFrameByLabel(cUIScreen* screen, int hash) __asm__("cUIScreen_getFrameByLabel__FP9cUIScreeni");
-extern int gLodgeOptionUnlocked[];
 
 
 
@@ -247,11 +245,7 @@ int cFEStateLodge::onWidgetMenu(cUIMenu* pMenu, unsigned int key, unsigned int)
 //100%
 INCLUDE_ASM("fe/festatelodge", cFEStateLodge_onPopupEvent);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern "C" void* cFEPopupConfirm_cFEPopupConfirm(void* self, void* engine, void* owner, unsigned short* text, int a4, int a5, int a6, int a7, int a8);
-extern "C" void* cFEStateProfileLoad_cFEStateProfileLoad(void* self, void* engine, int a2, unsigned char mask);
 struct cUIScreen;
-int cUIScreen_getFrameByLabel(cUIScreen* screen, int hash) __asm__("cUIScreen_getFrameByLabel__FP9cUIScreeni");
 
 
 
@@ -371,7 +365,6 @@ void cFEStateLodge::onPopupEvent(cUIState* msg, unsigned int id)
 //100%
 INCLUDE_ASM("fe/festatelodge", cFEStateLodgeRiderDetail_cFEStateLodgeRiderDetail);
 #ifdef SKIP_ASM
-
 /**
  * Constructs the lodge rider-detail state: base cUIState, cFEStateLodgeRiderDetail_vtbl, state id 40, user 0.
  *
@@ -392,8 +385,6 @@ cFEStateLodgeRiderDetail::cFEStateLodgeRiderDetail(cUIEngine* engine) : cFEState
 //100%
 INCLUDE_ASM("fe/festatelodge", cFEStateLodgeRiderDetail_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
 /**
  * Opens the rider-details screen ("155rider_details_conquer") and checks for unlocked cheat characters.
  *
@@ -419,10 +410,6 @@ void cFEStateLodgeRiderDetail::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/festatelodge", cFEStateLodgeRiderDetail_onPopupEvent);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" int strlen(const char* s);
-
-
 static inline int IsK1F4108(int id, char* s)
 {
     return id == GetHashValue32(s);
@@ -455,7 +442,7 @@ void cFEStateLodgeRiderDetail::onPopupEvent(cUIState* popup, unsigned int event)
     } else if (popup->mHashName == 0) {
         if (((cKeyboardPopup*)popup)->mbAcceptText != 0) {
             char* name = ((cKeyboardPopup*)popup)->mszEditString;
-            if (strlen(name) != 0) {
+            if ((int)strlen(name) != 0) {
                 np->setPlayerName(mUserNum, name);
                 np->submit();
             }
@@ -467,7 +454,6 @@ void cFEStateLodgeRiderDetail::onPopupEvent(cUIState* popup, unsigned int event)
 //100%
 INCLUDE_ASM("fe/festatelodge", cFEStateLodgeRiderDetail_onWidgetCreate);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 int cBENewPlayerInterface_getRiderCharID(void* self, int riderIndex)
     __asm__("cBENewPlayerInterface_getRiderCharID__FPvi");
 struct cUIText;
@@ -509,7 +495,6 @@ void cFEStateLodgeRiderDetail::onWidgetCreate(cUIThing* w)
 //100%
 INCLUDE_ASM("fe/festatelodge", cFEStateLodgeRiderDetail_onPreRender2D);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void DisableTextWidget(void* obj);
 
 /**
@@ -561,12 +546,9 @@ int cFEStateLodgeRiderDetail::onWidgetMenu(cUIMenu* pMenu, unsigned int key, uns
 //100%
 INCLUDE_ASM("fe/festatelodge", cFEStateLodgeRiderDetail_onWidgetEvent);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cKeyboardPopup_cKeyboardPopup(void* self, void* engine, void* owner, int a3, unsigned char a4);
 extern "C" void* cFEStateCheatCharSelect_cFEStateCheatCharSelect(void* self, void* engine, void* owner, int player, int charID);
 struct cUIScreen;
-int cUIScreen_getFrameByLabel(cUIScreen* screen, int hash) __asm__("cUIScreen_getFrameByLabel__FP9cUIScreeni");
-extern int gLodgeOptionUnlocked[];
 
 
 /**
@@ -659,7 +641,6 @@ void cFEStateLodgeRiderDetail::onWidgetEvent(cUIThing* w, unsigned int event)
 INCLUDE_ASM("fe/festatelodge", cFEStateBuyAttrib_cFEStateBuyAttrib);
 #ifdef SKIP_ASM
 extern "C" void MEM_fill(void* dst, int c, int n);
-extern const int cFEStateBuyAttrib_attributeOrder[];
 
 
 /**
@@ -668,7 +649,8 @@ extern const int cFEStateBuyAttrib_attributeOrder[];
  *
  * Runs the cUIState constructor cUIState_cUIState() on @p engine, stores mHashName 41 and the vtable, sets mUserNum (+0x44) to
  * 0 and mCtrlBits (+0x15) to rider slot 0's controller mask (cFECustom_getPlayerCtrlMask()), and clears the 0x1C bytes at +0x84. For
- * each of the seven attributes listed in cFEStateBuyAttrib_attributeOrder it stores cBEStatInterface_getStatFromProfile() (player interface, rider 0) at +0x4C[i]
+ * each of the seven attributes listed in cFEStateBuyAttrib::attributeOrder it stores
+ * cBEStatInterface_getStatFromProfile() (player interface, rider 0) at +0x4C[i]
  * and that value / 5 (the level) at +0x68[i]. cFECustom_getNextState() creates it.
  *
  * @param engine  the UI engine
@@ -681,8 +663,8 @@ cFEStateBuyAttrib::cFEStateBuyAttrib(cUIEngine* engine) : cFEState(engine)
     cBEStatInterface* iface = (cBEStatInterface*)cBE::getBE()->getInterface(3);
     MEM_fill(&mPotentialExperience[0], 0, 0x1C);
     for (int i = 0; i < 7; i++) {
-        mExperience[i] = iface->getStatFromProfile(0, cFEStateBuyAttrib_attributeOrder[i]);
-        mExperienceLevel[i] = (signed char)(iface->getStatFromProfile(0, cFEStateBuyAttrib_attributeOrder[i]) / 5);
+        mExperience[i] = iface->getStatFromProfile(0, cFEStateBuyAttrib::attributeOrder[i]);
+        mExperienceLevel[i] = (signed char)(iface->getStatFromProfile(0, cFEStateBuyAttrib::attributeOrder[i]) / 5);
     }
 }
 #endif

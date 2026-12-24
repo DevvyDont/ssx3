@@ -11,6 +11,10 @@
 #include "animation/gameanimmap.h"
 #include "placementnew.h"
 #include "util/cfm_sav.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "fe/ovstate.h"
+#include "libc.h"
 //100%
 INCLUDE_ASM("seg/seg_1D3510", get_float);
 #ifdef SKIP_ASM
@@ -109,8 +113,6 @@ extern "C" int get_t4Vector(int src, int out) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("seg/seg_1D3510", get_t4Matrix);
 #ifdef SKIP_ASM
-extern "C" int get_float(int, int);
-
 /**
  * Reads sixteen floats from a byte stream into sixteen consecutive floats (16 get_float calls).
  *
@@ -189,10 +191,6 @@ extern "C" int get_char(unsigned char **cursor, unsigned char *out) {
 //100%
 INCLUDE_ASM("seg/seg_1D3510", get_string);
 #ifdef SKIP_ASM
-// PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
-void* operator_new_tag_27B0(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern "C" int get_char_27B0(unsigned char **, unsigned char *) __asm__("get_char");
-extern "C" char *strcpy(char *, const char *);
 extern char get_string_buffer[];
 /**
  * Reads a null-terminated string from a byte stream into a newly allocated copy.
@@ -208,11 +206,11 @@ extern "C" int get_string(unsigned char **src, char **out) {
     int n = 0;
     char curChar = 1;
     do {
-        n += get_char_27B0(src, (unsigned char*)&curChar);
+        n += get_char(src, (unsigned char*)&curChar);
         get_string_buffer[n - 1] = curChar;
     } while (curChar != 0 && n < 1000);
     if (n == 1000) get_string_buffer[999] = 0;
-    char *copy = (char*)operator_new_tag_27B0(n, "Comm String", 0x100, 0);
+    char *copy = (char*)operator_new(n, "Comm String", 0x100, 0);
     *out = copy;
     strcpy(copy, get_string_buffer);
     return n;
@@ -222,10 +220,6 @@ extern "C" int get_string(unsigned char **src, char **out) {
 //100%
 INCLUDE_ASM("seg/seg_1D3510", get_data);
 #ifdef SKIP_ASM
-// PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
-void* operator_new_tag_2868(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern "C" void* cMemMan_alloc_2868(int, const char*, int, int) __asm__("cMemMan_alloc");
-extern "C" int get_char_2868(unsigned char **, unsigned char *) __asm__("get_char");
 extern "C" int get_uint_2868(unsigned char **, void *) __asm__("get_uint");
 /**
  * Reads a length-prefixed byte block from a comms data stream into a new "Comm Data Block".
@@ -236,16 +230,16 @@ extern "C" int get_uint_2868(unsigned char **, void *) __asm__("get_uint");
  */
 extern "C" int get_data(unsigned char **src, tCommDataBlock **out) {
     unsigned int i = 0;
-    tCommDataBlock *newData = (tCommDataBlock*)cMemMan_alloc_2868(8, "Comm Data Block", 0x100, 0);
+    tCommDataBlock *newData = (tCommDataBlock*)cMemMan_alloc(8, "Comm Data Block", 0x100, 0);
     newData->Size = 0;
     newData->Data = 0;
     *out = newData;
     int total = get_uint_2868(src, newData);
     tCommDataBlock *reloaded = *out;
-    reloaded->Data = (char*)operator_new_tag_2868(reloaded->Size, "Comm Data", 0x100, 0);
+    reloaded->Data = (char*)operator_new(reloaded->Size, "Comm Data", 0x100, 0);
     tCommDataBlock *current = *out;
     for (i = 0; i < current->Size; i++) {
-        total += get_char_2868(src, (unsigned char*)&current->Data[i]);
+        total += get_char(src, (unsigned char*)&current->Data[i]);
         current = *out;
     }
     return total;
@@ -273,8 +267,6 @@ INCLUDE_ASM("seg/seg_1D3510", func_002D2988);
 //100%
 INCLUDE_ASM("seg/seg_1D3510", cMemCard__cMemCard);
 #ifdef SKIP_ASM
-void operator_delete(int *);
-extern void* cMemCard_vtbl[];
 /**
  * Destroys a memory-card object of the base class: stores the base vtable cMemCard_vtbl back and frees the object when
  * bit 0 of @p flags is set. Retail's out-of-line copy of the inline ~cMemCard (util/bxmemcard.h; slot 1 of
@@ -634,17 +626,15 @@ int cPS2MemCard::GetNumDirTable() const
 //100%
 INCLUDE_ASM("seg/seg_1D3510", cPS2MemCard_GetResult);
 #ifdef SKIP_ASM
-extern int cPS2MemCard_mcResult;
-
 /**
- * Returns cPS2MemCard_mcResult, the static word where the memory-card code keeps the last libmc result.
+ * Returns cPS2MemCard::mcResult, the static word where the memory-card code keeps the last libmc result.
  *
  * Nothing in the build calls it.
  *
- * @return cPS2MemCard_mcResult
+ * @return cPS2MemCard::mcResult
  */
 int cPS2MemCard::GetResult() {
-    return cPS2MemCard_mcResult;
+    return cPS2MemCard::mcResult;
 }
 #endif
 
@@ -847,8 +837,6 @@ void cBoolMenuItem::setCaption(const char* value)
 //100%
 INCLUDE_ASM("seg/seg_1D3510", cEnumMenuItem__cEnumMenuItem);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem(int, int) __asm__("_$_9cMenuItem");
-
 /**
  * Destroys a list-choice menu item: passes the object and the destructor flags on to cMenuItem__cMenuItem.
  *
@@ -924,8 +912,6 @@ const char* cEnumMenuItem::getCaption() const
 //100%
 INCLUDE_ASM("seg/seg_1D3510", cSubMenuItem__cSubMenuItem);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem(int, int) __asm__("_$_9cMenuItem");
-
 /**
  * Destroys a sub-menu item (a menu entry that opens another menu) through the base cMenuItem destructor.
  *
@@ -970,8 +956,6 @@ cMenu* cSubMenuItem::getSubMenu()
 //100%
 INCLUDE_ASM("seg/seg_1D3510", cPopMenuItem__cPopMenuItem);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem(int, int) __asm__("_$_9cMenuItem");
-
 /**
  * Destroys a "back" menu item: passes the object and the destructor flags on to cMenuItem__cMenuItem.
  *
@@ -1002,8 +986,6 @@ void cPopMenuItem::setCaption(const char* value)
 //100%
 INCLUDE_ASM("seg/seg_1D3510", cCommandMenuItem__cCommandMenuItem);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem(int, int) __asm__("_$_9cMenuItem");
-
 /**
  * Destroys a command menu item: passes the object and the destructor flags on to cMenuItem__cMenuItem.
  *
@@ -1090,8 +1072,6 @@ void* cCommandMenuItem::getData()
 //100%
 INCLUDE_ASM("seg/seg_1D3510", cCallbackMenuItem__cCallbackMenuItem);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem(int, int) __asm__("_$_9cMenuItem");
-
 /**
  * Destroys a callback menu item: passes the object and the destructor flags on to cMenuItem__cMenuItem.
  *
@@ -1136,8 +1116,6 @@ const char* cCallbackMenuItem::getCaption() const
 //100%
 INCLUDE_ASM("seg/seg_1D3510", cNullMenuItem__cNullMenuItem);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem(int, int) __asm__("_$_9cMenuItem");
-
 /**
  * Destroys a null (empty) debug menu item: only the cMenuItem destructor, called with the same object and flags.
  *
@@ -1180,8 +1158,6 @@ void cNullMenuItem::setStateText(const char* value)
 //100%
 INCLUDE_ASM("seg/seg_1D3510", cSpaceMenuItem__cSpaceMenuItem);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem(int, int) __asm__("_$_9cMenuItem");
-
 /**
  * Destroys a spacer debug menu item: only the cMenuItem destructor, called with the same object and flags.
  *
@@ -1196,8 +1172,6 @@ extern "C" void cSpaceMenuItem__cSpaceMenuItem(int menuItem, int flags) {
 //100%
 INCLUDE_ASM("seg/seg_1D3510", cCharMenuItem__cCharMenuItem);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem(int, int) __asm__("_$_9cMenuItem");
-
 /**
  * Destroys a signed-byte menu item: passes the object and the destructor flags on to cMenuItem__cMenuItem.
  *
@@ -1242,8 +1216,6 @@ void cCharMenuItem::setCaption(const char* value)
 //100%
 INCLUDE_ASM("seg/seg_1D3510", cIntMenuItem__cIntMenuItem);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem(int, int) __asm__("_$_9cMenuItem");
-
 /**
  * Destroys an integer menu item through the base cMenuItem destructor.
  *
@@ -1288,8 +1260,6 @@ void cIntMenuItem::setCaption(const char* value)
 //100%
 INCLUDE_ASM("seg/seg_1D3510", cFloatMenuItem__cFloatMenuItem);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem(int, int) __asm__("_$_9cMenuItem");
-
 /**
  * Destroys a float menu item through the base cMenuItem destructor.
  *
@@ -1397,8 +1367,6 @@ float cFloatMenuItem::getValue()
 //100%
 INCLUDE_ASM("seg/seg_1D3510", cAngleMenuItem__cAngleMenuItem);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem(int, int) __asm__("_$_9cMenuItem");
-
 /**
  * Destroys an angle menu item through the base cMenuItem destructor.
  *
@@ -1459,8 +1427,6 @@ void cAngleMenuItem::setCaption(const char* value)
 //100%
 INCLUDE_ASM("seg/seg_1D3510", cTextMenuItem__cTextMenuItem);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem(int, int) __asm__("_$_9cMenuItem");
-
 /**
  * Destroys a text-entry menu item: passes the object and the destructor flags on to cMenuItem__cMenuItem.
  *
@@ -1510,8 +1476,6 @@ int cTextMenuItem::settext(int text)
 //100%
 INCLUDE_ASM("seg/seg_1D3510", cColorMenuItem__cColorMenuItem);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem(int, int) __asm__("_$_9cMenuItem");
-
 /**
  * Destroys a colour-channel menu item through the base cMenuItem destructor, called with the same object and flags.
  *
@@ -1543,7 +1507,6 @@ extern "C" void cExpandMenuItemMenu__cExpandMenuItemMenu(int menu, int flags) {
 INCLUDE_ASM("seg/seg_1D3510", cExpandMenuItem__cExpandMenuItem);
 #ifdef SKIP_ASM
 extern void cMenuItem__cMenuItem_3DB0(int, int) __asm__("_$_9cMenuItem");
-extern "C" void cMenu__cMenu(int, int) __asm__("_$_5cMenu");
 
 /**
  * Destroys an expand menu item: its embedded sub-menu, then the cMenuItem base.
@@ -1562,8 +1525,6 @@ extern "C" void cExpandMenuItem__cExpandMenuItem(int menuItem, int flags) {
 //100%
 INCLUDE_ASM("seg/seg_1D3510", cRGBTitleMenuItem__cRGBTitleMenuItem);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem(int, int) __asm__("_$_9cMenuItem");
-
 /**
  * Destroys a coloured-title debug menu item: only the cMenuItem destructor, called with the same object and flags.
  *
@@ -1593,7 +1554,6 @@ void cRGBTitleMenuItem::setCaption(const char* value)
 INCLUDE_ASM("seg/seg_1D3510", cARGBMenuItem__cARGBMenuItem);
 #ifdef SKIP_ASM
 extern void cMenuItem__cMenuItem_3E20(int, int) __asm__("_$_9cMenuItem");
-extern "C" void cMenu__cMenu(int, int) __asm__("_$_5cMenu");
 
 /**
  * Destroys a colour (ARGB) debug-menu item: its five channel items and embedded menu, then the cMenuItem
@@ -1630,8 +1590,6 @@ void cARGBMenuItem::setCaption(const char* value)
 //100%
 INCLUDE_ASM("seg/seg_1D3510", cVectorTitleMenuItem__cVectorTitleMenuItem);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem(int, int) __asm__("_$_9cMenuItem");
-
 /**
  * Destroys a vector title menu item: passes the object and the destructor flags on to cMenuItem__cMenuItem.
  *
@@ -1663,7 +1621,6 @@ void cVectorTitleMenuItem::setCaption(const char* value)
 INCLUDE_ASM("seg/seg_1D3510", cVectorMenuItem__cVectorMenuItem);
 #ifdef SKIP_ASM
 extern void cMenuItem__cMenuItem_3ED0(int, int) __asm__("_$_9cMenuItem");
-extern "C" void cMenu__cMenu(int, int) __asm__("_$_5cMenu");
 
 /**
  * Destroys a vector debug-menu item: its four component items and embedded menu, then the cMenuItem base.
@@ -1698,8 +1655,6 @@ void cVectorMenuItem::setCaption(const char* value)
 //100%
 INCLUDE_ASM("seg/seg_1D3510", cGraphMenuItem__cGraphMenuItem);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem(int, int) __asm__("_$_9cMenuItem");
-
 /**
  * Destroys a graph menu item: passes the object and the destructor flags on to cMenuItem__cMenuItem.
  *
@@ -1730,9 +1685,6 @@ void cGraphMenuItem::setCaption(const char* value)
 //100%
 INCLUDE_ASM("seg/seg_1D3510", cErrorMenu__cErrorMenu);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem(int, int) __asm__("_$_9cMenuItem");
-extern "C" void cMenu__cMenu(int, int) __asm__("_$_5cMenu");
-
 /**
  * Destroys an error menu.
  *
@@ -1754,7 +1706,6 @@ extern "C" void cErrorMenu__cErrorMenu(int menu, int flags) {
 //100%
 INCLUDE_ASM("seg/seg_1D3510", _$_17cPS2ConsoleConfig);
 #ifdef SKIP_ASM
-extern void* cConsoleConfig_vtbl[];
 /**
  * Destroys the PS2 console configuration object.
  *
@@ -1769,19 +1720,18 @@ cPS2ConsoleConfig::~cPS2ConsoleConfig()
 //100%
 INCLUDE_ASM("seg/seg_1D3510", cMenu_compareSortItems);
 #ifdef SKIP_ASM
-extern int (*cMenu_sortCompareFunc)(int, int);
-
 /**
- * Compares two menu-item pointers for cMenu_sortItems: calls the comparison function in cMenu_sortCompareFunc with the two items.
+ * Compares two menu-item pointers for cMenu_sortItems: calls the comparison function in cMenu::sortCompareFunc with
+ * the two items.
  *
- * cMenu_sortItems stores its comparison function in cMenu_sortCompareFunc and passes this function to the qsort qsort. The
- * C declares no return value; the comparison's result is left in the return register.
+ * cMenu_sortItems stores its comparison function in cMenu::sortCompareFunc and passes this function to the qsort
+ * qsort. The C declares no return value; the comparison's result is left in the return register.
  *
  * @param lhsItem  points to the first item pointer
  * @param rhsItem  points to the second item pointer
  */
 extern "C" void cMenu_compareSortItems(int *lhsItem, int *rhsItem) {
-    cMenu_sortCompareFunc(*lhsItem, *rhsItem);
+    cMenu::sortCompareFunc(*lhsItem, *rhsItem);
 }
 #endif
 
@@ -1841,7 +1791,6 @@ extern "C" int func_002D4080(int self, ...) {
 //100%
 INCLUDE_ASM("seg/seg_1D3510", func_002D40C0);
 #ifdef SKIP_ASM
-
 extern tAnimID kAnimIDInvalid_unit25;
 CFM_SAV_DECLARE(unit25)
 

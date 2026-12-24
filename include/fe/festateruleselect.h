@@ -45,6 +45,17 @@ struct cFEStateRuleSelect : public cFEState {
     virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int type, unsigned int idx)
         __asm__("cFEStateRuleSelect_onWidgetMenu");
     virtual void onGainFocus(cUIState*) __asm__("cFEStateRuleSelect_onGainFocus__FPv");
+
+    static char bigAirRuleList[8] __asm__("cFEStateRuleSelect_bigAirRuleList");
+    static char raceRuleList[11] __asm__("cFEStateRuleSelect_raceRuleList");
+    static char rivalPointsRuleList[8] __asm__("cFEStateRuleSelect_rivalPointsRuleList");
+    static char rivalTimeRuleList[11] __asm__("cFEStateRuleSelect_rivalTimeRuleList");
+    static char slopestyleRuleList[10] __asm__("cFEStateRuleSelect_slopestyleRuleList");
+    static char superpipeRuleList[8] __asm__("cFEStateRuleSelect_superpipeRuleList");
+    static char* ruleHelpTextIDs[] __asm__("cFEStateRuleSelect_ruleHelpTextIDs");
+    static char* ruleTextIDs[] __asm__("cFEStateRuleSelect_ruleTextIDs");
+    static int ruleCompatMasks[] __asm__("cFEStateRuleSelect_ruleCompatMasks");
+    static signed char ruleKindTable[] __asm__("cFEStateRuleSelect_ruleKindTable");
 };
 
 CHECK_OFFSET(cFEStateRuleSelect, mpGameEventMapping, 0x048);
@@ -192,6 +203,14 @@ struct cFEStateBraggingRights : public cFEStateNet {
     virtual void onWidgetEvent(cUIThing* w, unsigned int event) __asm__("cFEStateBraggingRights_onWidgetEvent");
     virtual void onPopupEvent(cUIState* pPopup, unsigned int Event) __asm__("cFEStateBraggingRights_onPopupEvent");
     virtual int onNetEvent(int msg, void* baseData) __asm__("cFEStateBraggingRights_onNetEvent");
+
+    static char* ruleTextIdTable[] __asm__("cFEStateBraggingRights_ruleTextIdTable");
+    static signed char bigAirRuleList[7] __asm__("cFEStateBraggingRights_bigAirRuleList");
+    static signed char raceRuleList[6] __asm__("cFEStateBraggingRights_raceRuleList");
+    static signed char rivalPointsRuleList[7] __asm__("cFEStateBraggingRights_rivalPointsRuleList");
+    static signed char rivalTimeRuleList[5] __asm__("cFEStateBraggingRights_rivalTimeRuleList");
+    static signed char slopestyleRuleList[7] __asm__("cFEStateBraggingRights_slopestyleRuleList");
+    static signed char superpipeRuleList[7] __asm__("cFEStateBraggingRights_superpipeRuleList");
 };
 
 CHECK_OFFSET(cFEStateBraggingRights, mMenuCtrl, 0x6D0);

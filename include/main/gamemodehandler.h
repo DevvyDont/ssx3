@@ -261,4 +261,18 @@ struct cGMRivalPointHandler : public cGameModeHandler {
 CHECK_SIZE(cGMRivalPointHandler, 0x4);
 RETAIL_VTABLE_ALIAS("_vt$20cGMRivalPointHandler", "cGMRivalPointHandler_vtbl")
 
+extern char cGameModeHandler_vtbl[];
+extern void* cGMBigAirHandler_vtbl[];
+extern void* cGMFreerideHandler_vtbl[];
+extern void* cGMMPRaceHandler_vtbl[];
+extern void* cGMMPSlopeHandler_vtbl[];
+extern void* cGMPointHandler_vtbl[];
+extern void* cGMRaceHandler_vtbl[];
+extern void* cGMRivalPointHandler_vtbl[];
+extern void* cGMRivalTimeHandler_vtbl[];
+extern void* cGMTimeHandler_vtbl[];
+
+extern "C" void buildRaceCharacterLineup();
+extern "C" void func_0023B0A8(void* self);
+
 #endif /* MAIN_GAMEMODEHANDLER_H */

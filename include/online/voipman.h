@@ -15,8 +15,8 @@
 // (src/dirtysock/tagsunk.cpp). Names are ours.
 
 #include "layout.h"
+#include "bx/memory.h"
 
-void operator_delete(int* p);
 
 struct cVoipMan {
     int mConnected;                 // 0x0 [R] ctor 0; [U] cVoipMan_connect sets 1 after voipRpc_connect (connect),
@@ -40,10 +40,14 @@ struct cVoipMan {
     static void operator delete(void* p) { operator_delete((int*)p); }
     static void createInstance() __asm__("cVoipMan_createInstance");
     static void destroyInstance() __asm__("cVoipMan_destroyInstance");
+
+    static int voiceLevel __asm__("cVoipMan_voiceLevel");
 };
 
 CHECK_OFFSET(cVoipMan, mConnected, 0x0);
 CHECK_OFFSET(cVoipMan, mVoiceOn, 0x4);
 CHECK_SIZE(cVoipMan, 0x8);
+
+extern void* VoipMan;
 
 #endif /* ONLINE_VOIPMAN_H */

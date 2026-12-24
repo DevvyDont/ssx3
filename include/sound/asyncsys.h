@@ -131,4 +131,7 @@ CHECK_SIZE(cAsyncSys, 0x1D8);
 
 RETAIL_VTABLE_ALIAS("_vt$9cAsyncSys", "cAsyncSys_vtbl")
 
+extern char cAsyncSys_vtbl[];
+extern void* gpAsyncSys;
+
 #endif /* SOUND_ASYNCSYS_H */

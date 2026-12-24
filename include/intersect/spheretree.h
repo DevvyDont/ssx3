@@ -127,6 +127,16 @@ struct SphereTree {
     SphereTree() __asm__("__10SphereTree");
     static void initCache(int nSmall, int smallDepth, int nBig, int threshold) __asm__("SphereTree_initCache");
     static void purgeCache() __asm__("SphereTree_purgeCache");
+
+    static int bigBufDepth __asm__("SphereTree_bigBufDepth");
+    static int bigBufNum __asm__("SphereTree_bigBufNum");
+    static int bigBufPtr __asm__("SphereTree_bigBufPtr");
+    static int bufNum __asm__("SphereTree_bufNum");
+    static int bufPtr __asm__("SphereTree_bufPtr");
+    static int* bigBufID __asm__("SphereTree_bigBufID");
+    static int* bufID __asm__("SphereTree_bufID");
+    static void** bigBuffers __asm__("SphereTree_bigBuffers");
+    static void** buffers __asm__("SphereTree_buffers");
 };
 
 CHECK_OFFSET(SphereTree, axis, 0x000);
@@ -137,5 +147,10 @@ CHECK_OFFSET(SphereTree, treeInfo, 0x098);
 CHECK_OFFSET(SphereTree, sortAxis, 0x09C);
 CHECK_OFFSET(SphereTree, unk_0BC, 0x0BC);
 CHECK_SIZE(SphereTree, 0xC0);
+
+extern "C" unsigned char* SphereTree_AllocBuf(tSphTreeInfo* selfp);
+extern "C" void SphereTree_checkTriCollision(void* selfp, t4Vector* point1, t4Vector* point2, t4Vector* point3,
+                                             t4Vector* uNorm, t4Vector* pos, int depth, int base, t4Vector* outA,
+                                             t4Vector* outB);
 
 #endif /* INTERSECT_SPHERETREE_H */

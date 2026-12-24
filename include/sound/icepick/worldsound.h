@@ -22,6 +22,7 @@
 #include "layout.h"
 #include "bx/math3d.h"
 #include "intersect/bxnash.h"
+#include "bx/memory.h"
 
 struct tInstanceRecord;
 
@@ -178,7 +179,6 @@ CHECK_SIZE(PointProximityTest, 0x4);
 struct t3Vector;
 struct t4Vector;
 
-void operator_delete(int* p);
 
 struct cWorldSound {
     cAudioOverlapList m_OverlapLists[2];    // 0x000 [O]; [R] the ctor's 2-element loop (stride 0x120); [U]
@@ -220,5 +220,7 @@ CHECK_OFFSET(cWorldSound, m_AudioRenderInstance, 0x240);
 CHECK_OFFSET(cWorldSound, m_AudioRenderHull, 0x244);
 CHECK_OFFSET(cWorldSound, unk_248, 0x248);
 CHECK_SIZE(cWorldSound, 0x250);
+
+extern "C" void func_002B6B50(void* self, int icePickData);
 
 #endif /* SOUND_ICEPICK_WORLDSOUND_H */

@@ -24,13 +24,13 @@
 
 #include "layout.h"
 #include "bx/math3d.h"
+#include "bx/memory.h"
 
 struct cBxReplayFrame;
 
 struct t4Vector;
 struct cReplayFramePtr;
 
-void operator_delete(int* p);
 
 struct cAirPredictor {
     // SimState. [O] On Tour's enum cAirPredictorState::eSimState, names and values. [U] simStep hits the terrain in 0

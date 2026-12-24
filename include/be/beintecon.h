@@ -29,6 +29,8 @@
 #include "layout.h"
 #include "be/beinterface.h"
 
+struct sBagtSlot0558;
+
 struct cBEEconInterface : public cBEInterface {
     // cBEInterface (0x00-0x0F, be/beinterface.h):
     //   bIsActive: [R] getThis sets 0; [U] cBEPreRaceState_onEnter/onExit, cBEPostRaceState_onEnter/onExit,
@@ -63,5 +65,10 @@ extern cBEEconInterface* cBEEconInterface_instance;
 CHECK_SIZE(cBEEconInterface, 0x10);
 
 // The one economy interface (On Tour: cBEEconInterface::instance), created by cBEEconInterface_getThis.
+
+extern void* cBEEconInterface_vtbl[16];
+
+extern "C" void be_initStartingTricks(int mode, sBagtSlot0558* entries);
+void* cBEEconInterface_getThis();
 
 #endif /* BE_BEINTECON_H */

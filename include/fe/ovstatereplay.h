@@ -80,4 +80,6 @@ CHECK_OFFSET(cOVState_REPLAY, mLoaded, 0xB4);
 CHECK_SIZE(cOVState_REPLAY, 0xB8);
 RETAIL_VTABLE_ALIAS("_vt$15cOVState_REPLAY", "cOVState_REPLAY_vtbl")
 
+extern char cOVState_REPLAY_vtbl[];
+
 #endif /* FE_OVSTATEREPLAY_H */

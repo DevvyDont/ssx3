@@ -8,11 +8,11 @@
 #include "ui/uitext.h"
 #include "fe/festatecharselect.h"
 #include "fe/fecustom.h"
+#include "bx/bxutil.h"
 
 //100%
 INCLUDE_ASM("fe/festatedebug", cScreenKeyboard_initScreenKeyboard);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 
 /**
@@ -96,8 +96,6 @@ void cScreenKeyboard::initScreenKeyboard(cUIScreen* screen)
 //100%
 INCLUDE_ASM("fe/festatedebug", cScreenKeyboard_onInput);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
 /**
  * Handles one input event on the on-screen debug keyboard: moves the key cursor or presses the highlighted key, and
  * moves the highlight to match.
@@ -144,7 +142,6 @@ bool cScreenKeyboard::onInput(const cUIInput* pInput)
 //100%
 INCLUDE_ASM("fe/festatedebug", cFEStateCharSelect_cFEStateCharSelect);
 #ifdef SKIP_ASM
-
 /**
  * Constructs the character-select state for one rider slot: base cUIState, cFEStateCharSelect_vtbl, state id 9.
  *

@@ -10,6 +10,7 @@
 // in the methods falls on a member start (tools/gen/self_offsets.py).
 
 #include "layout.h"
+#include "bx/memory.h"
 
 struct cTextureElement;
 struct cUIEngine;
@@ -45,7 +46,6 @@ CHECK_OFFSET(tUITextureTableEntry, mTopLeft, 0x008);
 CHECK_OFFSET(tUITextureTableEntry, mBottomRight, 0x010);
 CHECK_SIZE(tUITextureTableEntry, 0x18);
 
-void operator_delete(int* p);
 
 struct cUITextureBank {
     tUITextureTableHeader* mpTextureTableHeader; // 0x000 [O]

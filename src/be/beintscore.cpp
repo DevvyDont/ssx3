@@ -16,10 +16,13 @@
 #include "be/be.h"
 #include "be/beintplayer.h"
 #include "be/belibrary.h"
+#include "be/beintoption.h"
+#include "bx/memnew.h"
+#include "fe/ovstate.h"
+#include "fe/ovstatehud.h"
 
 struct cReplayFramePtr;
 
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void cBEScoreInterface_cBEScoreInterface(void* self);
 
 
@@ -118,9 +121,7 @@ void cBEScoreInterface::discard()
 INCLUDE_ASM("be/beintscore", cBEScoreInterface_processRiderStats);
 #ifdef SKIP_ASM
 extern "C" void cBEScoreInterface_processRiderStats(int rider, int riderStats);
-int cBELibrary_getProfileIndex(int);
 extern "C" void cBEScoreInterface_processRiderBest(int rider, int a, int b, int c);
-extern cBERaceDB cBELibrary_raceDB;
 
 /**
  * Records a rider's race statistics in its character's best records, for the two human profiles only.
@@ -135,7 +136,7 @@ extern cBERaceDB cBELibrary_raceDB;
 void cBEScoreInterface::processRiderStats(int rider, const tRiderStats* riderStats)
 {
     int profile = cBELibrary_getProfileIndex(rider);
-    if (cBELibrary_raceDB.cGamePath == 0 && profile < 2)
+    if (cBELibrary::raceDB.cGamePath == 0 && profile < 2)
     {
         cBEScoreInterface::processRiderBest(rider, riderStats, -1, -1);
     }
@@ -146,15 +147,10 @@ void cBEScoreInterface::processRiderStats(int rider, const tRiderStats* riderSta
 INCLUDE_ASM("be/beintscore", cBEScoreInterface_processEventRiderStats);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-int cBELibrary_getProfileIndex(int);
-signed char cBELibrary_getCharacterID(int index);
 extern "C" bool cBEScoreInterface_isEligibleForHighScore(cBEScoreInterface* self, int rider);
-extern "C" char* strcpy(char* dst, const char* src);
-
-extern cBECharProfileDB cBELibrary_profileLib[][10];
 
 
-extern cBERaceDB cBELibrary_raceDB_154AB8 __asm__("cBELibrary_raceDB");
+
 struct sEvent_154AB8 {
     int id;
     char pad_0x4[0x60];
@@ -195,8 +191,8 @@ void cBEScoreInterface::processEventRiderStats(int rider, const tRiderStats* sta
     cBE::getBE()->getInterface(0);
     int charID = cBELibrary_getCharacterID(rider);
     mode = cBENewRaceInterface_newRace.cGameEvent;
-    int event = cBELibrary_locationDB_154AB8[cBELibrary_raceDB_154AB8.iLocationIdx].id;
-    pc = &cBELibrary_profileLib[profile][charID];
+    int event = cBELibrary_locationDB_154AB8[cBELibrary::raceDB.iLocationIdx].id;
+    pc = &cBELibrary::profileLib[profile][charID];
     bNewHighScore[profile] = 0;
     mNewTrackHighScoreIndex[profile] = -1;
     if (event == kLOCATION_DEBUG) {
@@ -204,8 +200,8 @@ void cBEScoreInterface::processEventRiderStats(int rider, const tRiderStats* sta
             return;
         event = kLOCATION_ARA1;
     }
-    if (cBELibrary_raceDB_154AB8.cGameMode == kGAMEMODE_RACE
-        || cBELibrary_raceDB_154AB8.cGameMode == kGAMEMODE_TIMECHALLENGE) {
+    if (cBELibrary::raceDB.cGameMode == kGAMEMODE_RACE
+        || cBELibrary::raceDB.cGameMode == kGAMEMODE_TIMECHALLENGE) {
         timed = 1;
         score = (int)(score * (1.0f / 60.0f));
     }
@@ -242,7 +238,7 @@ void cBEScoreInterface::processEventRiderStats(int rider, const tRiderStats* sta
         cBEScoreInterface::processRiderBest(rider, stats, -1, score);
     else
         cBEScoreInterface::processRiderBest(rider, stats, score, -1);
-    if (cBELibrary_raceDB_154AB8.cGamePath == 0)
+    if (cBELibrary::raceDB.cGamePath == 0)
         bNewHighScore[profile] = pc->updateScoreStats(event, mode, score);
 }
 #endif
@@ -250,14 +246,9 @@ void cBEScoreInterface::processEventRiderStats(int rider, const tRiderStats* sta
 //100%
 INCLUDE_ASM("be/beintscore", cBEScoreInterface_processRiderRanking);
 #ifdef SKIP_ASM
-int cBELibrary_getProfileIndex(int);
-signed char cBELibrary_getCharacterID(int index);
 extern "C" int cBEScoreInterface_convertRankToMedal(cBEScoreInterface* self, int a);
 extern "C" void queueRivalResultMessage(int mode, int event, int result);
-extern "C" void sendPendingChallengeMessages(void);
-extern "C" void queueRivalChallengeMessages(void);
 
-extern cBERaceDB cBELibrary_raceDB;
 
 struct sEvent_154EE8 {
     int id;
@@ -294,7 +285,7 @@ void cBEScoreInterface::processRiderRanking(int rider, int result, int score)
     cBENewRaceInterface* be = (cBENewRaceInterface*)cBE::getBE()->getInterface(0);
     int charID = cBELibrary_getCharacterID(rider);
     int mode = cBENewRaceInterface_newRace.cGameEvent;
-    int event = cBELibrary_locationDB[cBELibrary_raceDB.iLocationIdx].id;
+    int event = cBELibrary_locationDB[cBELibrary::raceDB.iLocationIdx].id;
     if (event == kLOCATION_DEBUG) {
         if (PC_HOOK_HANDLED(track_save, 2, event)) // PC: imported tracks: not saved (pc/tracks)
             return;
@@ -304,22 +295,22 @@ void cBEScoreInterface::processRiderRanking(int rider, int result, int score)
     if (mode == kGAMEEVENT_RIVALTIME || mode == kGAMEEVENT_RIVALPOINTS)
         medal = result == 0 ? kMEDAL_GOLD : kMEDAL_NONE;
     PC_HOOK(ctm_rival_rand, profile, 1); // PC: an online career's rival result message pick: its stream (pc/ctm)
-    if (cBELibrary_raceDB.cGamePath == 0)
+    if (cBELibrary::raceDB.cGamePath == 0)
         queueRivalResultMessage(mode, event, result);
     PC_HOOK(ctm_rival_rand, profile, 0);
     if (medal == kMEDAL_NONE)
         return;
-    if (cBELibrary_raceDB.cGamePath == 0) {
+    if (cBELibrary::raceDB.cGamePath == 0) {
         sendPendingChallengeMessages();
         PC_HOOK(career_rand, profile, 1); // PC: an online career's message pick: its stream (pc/ctm)
-        if (cBELibrary_raceDB.cGamePath == 0 && mode != kGAMEEVENT_RIVALTIME && mode != kGAMEEVENT_RIVALPOINTS)
+        if (cBELibrary::raceDB.cGamePath == 0 && mode != kGAMEEVENT_RIVALTIME && mode != kGAMEEVENT_RIVALPOINTS)
             queueRivalChallengeMessages();
         PC_HOOK(career_rand, profile, 0);
     }
     cBERewardInterface* reward = (cBERewardInterface*)cBE::getBE()->getInterface(13);
-    if (cBELibrary_raceDB.cGamePath != 0)
+    if (cBELibrary::raceDB.cGamePath != 0)
         return;
-    if (cBELibrary_raceDB.cGameMode == kGAMEMODE_FREERIDE)
+    if (cBELibrary::raceDB.cGameMode == kGAMEMODE_FREERIDE)
         return;
     int best = be->getPlatinumGoal(event, mode);
     if (best != cBENewRaceInterface::kNoPlatinumGoal) {
@@ -338,7 +329,6 @@ void cBEScoreInterface::processRiderRanking(int rider, int result, int score)
 //100%
 INCLUDE_ASM("be/beintscore", cBEScoreInterface_getHighScore);
 #ifdef SKIP_ASM
-
 /**
  * Returns the score of one entry in an event's high-score table.
  *
@@ -362,8 +352,6 @@ int cBEScoreInterface::getHighScore(int i, int event, int mode)
 //100%
 INCLUDE_ASM("be/beintscore", cBEScoreInterface_getCurrentHighScore);
 #ifdef SKIP_ASM
-extern cBERaceDB cBELibrary_raceDB;
-
 /**
  * Returns the score of one entry in the current race's high-score table.
  *
@@ -377,7 +365,7 @@ int cBEScoreInterface::getCurrentHighScore(int i)
 {
     cBE::getBE()->getInterface(0);
     tBEHighScore* highScores =
-        (tBEHighScore*)cBELibrary::getHighScoreTable(cBELibrary_raceDB.iLocationIdx,
+        (tBEHighScore*)cBELibrary::getHighScoreTable(cBELibrary::raceDB.iLocationIdx,
                                                      cBENewRaceInterface_newRace.cGameEvent);
     if (highScores != 0)
     {
@@ -390,53 +378,48 @@ int cBEScoreInterface::getCurrentHighScore(int i)
 //100%
 INCLUDE_ASM("be/beintscore", cBEScoreInterface_getCurrentHighScoreCharacter);
 #ifdef SKIP_ASM
-extern tBECharacterDB cBELibrary_characterDB[];
-extern void* cBEScoreInterface_noHighScoreText;
-
 /**
- * Returns the short name (cShortName of its cBELibrary_characterDB record) of the character who set one entry of
+ * Returns the short name (cShortName of its cBELibrary::characterDB record) of the character who set one entry of
  * the current race's high-score table.
  *
  * The table is cBELibrary_getHighScoreTable(raceDB +0x40, newRace.cGameEvent); the entry's second word is the character ID. The lodge shows
  * the result as text next to the entry.
  *
  * @param i  entry index, 0 (best) to 4
- * @return the short name, or cBEScoreInterface_noHighScoreText when the event has no table
+ * @return the short name, or cBEScoreInterface::noHighScoreText when the event has no table
  */
 void* cBEScoreInterface::getCurrentHighScoreCharacter(int i)
 {
     cBE::getBE()->getInterface(0);
     tBEHighScore* highScores =
-        (tBEHighScore*)cBELibrary::getHighScoreTable(cBELibrary_raceDB.iLocationIdx,
+        (tBEHighScore*)cBELibrary::getHighScoreTable(cBELibrary::raceDB.iLocationIdx,
                                                      cBENewRaceInterface_newRace.cGameEvent);
     if (highScores == 0)
-        return cBEScoreInterface_noHighScoreText;
-    return cBELibrary_characterDB[highScores[i].cCharacter].cShortName;
+        return cBEScoreInterface::noHighScoreText;
+    return cBELibrary::characterDB[highScores[i].cCharacter].cShortName;
 }
 #endif
 
 //100%
 INCLUDE_ASM("be/beintscore", cBEScoreInterface_getCurrentHighScoreName);
 #ifdef SKIP_ASM
-extern void* cBEScoreInterface_noHighScoreText;
-
 /**
  * Returns the player name stored in one entry of the current race's high-score table.
  *
  * The table is cBELibrary_getHighScoreTable(raceDB +0x40, newRace.cGameEvent); the 12-byte name is at +0x8 of the entry.
  *
  * @param i  entry index, 0 (best) to 4
- * @return the name, or cBEScoreInterface_noHighScoreText when the event has no table
+ * @return the name, or cBEScoreInterface::noHighScoreText when the event has no table
  */
 void* cBEScoreInterface::getCurrentHighScoreName(int i)
 {
     cBE::getBE()->getInterface(0);
     tBEHighScore* highScores =
-        (tBEHighScore*)cBELibrary::getHighScoreTable(cBELibrary_raceDB.iLocationIdx,
+        (tBEHighScore*)cBELibrary::getHighScoreTable(cBELibrary::raceDB.iLocationIdx,
                                                      cBENewRaceInterface_newRace.cGameEvent);
     if (highScores != 0)
         return highScores[i].strUserName;
-    return cBEScoreInterface_noHighScoreText;
+    return cBEScoreInterface::noHighScoreText;
 }
 #endif
 
@@ -458,10 +441,8 @@ void* cBEScoreInterface::getPlayerLastCompletedEventStats(int profileIndex)
 //100%
 INCLUDE_ASM("be/beintscore", cBEScoreInterface_getPlayerBestStats);
 #ifdef SKIP_ASM
-extern cBECharProfileDB cBELibrary_profileLib[][10];
-
 /**
- * Returns a character's best-stats block: +0xDE4 of the character record (cBELibrary_profileLib + profile * 0x9B50 +
+ * Returns a character's best-stats block: +0xDE4 of the character record (cBELibrary::profileLib + profile * 0x9B50 +
  * character * 0xF88).
  *
  * Ten (value, location) pairs and the longest combo, as cBEScoreInterface_processRiderBest writes them.
@@ -472,13 +453,11 @@ extern cBECharProfileDB cBELibrary_profileLib[][10];
  */
 void* cBEScoreInterface::getPlayerBestStats(int profileIndex, int characterId)
 {
-    char* charRecord = (char*)cBELibrary_profileLib + (profileIndex * 39760 + characterId * 3976);
+    char* charRecord = (char*)cBELibrary::profileLib + (profileIndex * 39760 + characterId * 3976);
     return charRecord + 0xde4;
 }
 #endif
 
-signed char cBELibrary_getCharacterID(int index);
-extern cBECharProfileDB cBELibrary_profileLib[][10];
 
 //100%
 INCLUDE_ASM("be/beintscore", cBEScoreInterface_getCurrentHighlightLevel__FPvi);
@@ -487,7 +466,7 @@ INCLUDE_ASM("be/beintscore", cBEScoreInterface_getCurrentHighlightLevel__FPvi);
 /**
  * Returns the level reached in one career highlight by the current character of player 0's profile.
  *
- * Reads byte @p highlight of the highlight levels mCareerHighlights in cBELibrary_profileLib[0] for rider slot 0's
+ * Reads byte @p highlight of the highlight levels mCareerHighlights in cBELibrary::profileLib[0] for rider slot 0's
  * character (cBELibrary_getCharacterID(0)). Callers sum the 8 highlights and compare the total with 24.
  *
  * @param highlight  which highlight (0-7; On Tour: eBEChallengeType)
@@ -496,7 +475,7 @@ INCLUDE_ASM("be/beintscore", cBEScoreInterface_getCurrentHighlightLevel__FPvi);
 signed char cBEScoreInterface::getCurrentHighlightLevel(int highlight) const
 {
     int charID = cBELibrary_getCharacterID(0);
-    return cBELibrary_profileLib[0][charID].mCareerHighlights[highlight];
+    return cBELibrary::profileLib[0][charID].mCareerHighlights[highlight];
 }
 #endif
 
@@ -572,17 +551,15 @@ void cBEScoreInterface::readFromReplayFrame(cReplayFramePtr*)
 //100%
 INCLUDE_ASM("be/beintscore", cBEScoreInterface_processHighlight);
 #ifdef SKIP_ASM
-extern short cBELibrary_highlightLevel[][3];
-
 /**
  * Raises a character's level in one career highlight to the level a value reaches.
  *
- * The level is 1, 2 or 3 for the highest of the highlight's three thresholds cBELibrary_highlightLevel[@p idx][0..2] that @p score
- * reaches (0 for none). The stored level, mCareerHighlights[@p idx] of the character record (what
+ * The level is 1, 2 or 3 for the highest of the highlight's three thresholds cBELibrary::highlightLevel[@p idx][0..2]
+ * that @p score reaches (0 for none). The stored level, mCareerHighlights[@p idx] of the character record (what
  * cBEScoreInterface_getCurrentHighlightLevel reads), only goes up. cBEScoreInterface_processRiderBest calls it for
  * highlights 0 to 7, passing the character record where a method would pass `this`.
  *
- * @param rec  the character record (cBELibrary_profileLib[profile][character])
+ * @param rec  the character record (cBELibrary::profileLib[profile][character])
  * @param idx  which highlight, 0 to 7
  * @param score  the value to rate
  */
@@ -592,7 +569,7 @@ extern "C" void cBEScoreInterface_processHighlight(cBECharProfileDB* rec, int id
     int level = 0;
     int i;
     for (i = 2; i >= 0; i--) {
-        if (score >= cBELibrary_highlightLevel[idx][i]) {
+        if (score >= cBELibrary::highlightLevel[idx][i]) {
             level = i + 1;
             break;
         }
@@ -606,11 +583,6 @@ extern "C" void cBEScoreInterface_processHighlight(cBECharProfileDB* rec, int id
 //100%
 INCLUDE_ASM("be/beintscore", cBEScoreInterface_processRiderBest);
 #ifdef SKIP_ASM
-int cBELibrary_getProfileIndex(int);
-extern "C" void cBEScoreInterface_processHighlight(cBECharProfileDB* rec, int idx, int score);
-
-extern cBERaceDB cBELibrary_raceDB_r155420 __asm__("cBELibrary_raceDB");
-
 struct sEvent_155420 {
     int id;
     char pad_0x4[0x60];
@@ -644,14 +616,14 @@ struct sRecord_155420 {
 void cBEScoreInterface::processRiderBest(int rider, const tRiderStats* statsArg, int eventPoints, int eventTime)
 {
     tRiderStats* stats = (tRiderStats*)statsArg;
-    cBERaceDB* rs = &cBELibrary_raceDB_r155420;
+    cBERaceDB* rs = &cBELibrary::raceDB;
     if (rs->cGamePath != 0)
         return;
     int profile = cBELibrary_getProfileIndex(rider);
     if ((unsigned int)profile > 2)
         return;
     int charID = cBELibrary_getCharacterID(rider);
-    cBECharProfileDB* rec = &cBELibrary_profileLib[profile][charID];
+    cBECharProfileDB* rec = &cBELibrary::profileLib[profile][charID];
     int event = cBELibrary_locationDB_r155420[rs->iLocationIdx].id;
     int kind = rs->cGameMode;
     int mode = rs->cGameEvent;
@@ -762,8 +734,6 @@ void cBEScoreInterface::processRiderBest(int rider, const tRiderStats* statsArg,
 //100%
 INCLUDE_ASM("be/beintscore", cBEScoreInterface_isEligibleForHighScore);
 #ifdef SKIP_ASM
-extern "C" bool cBERules_hasModifiedRules(int i);
-
 /**
  * Returns whether a profile may enter the high-score tables.
  *
@@ -788,9 +758,6 @@ bool cBEScoreInterface::isEligibleForHighScore(int rider)
 //100%
 INCLUDE_ASM("be/beintscore", cBEScoreInterface_getNumberOfWinsOnTrack);
 #ifdef SKIP_ASM
-int cBELibrary_getProfileIndex(int);
-extern cBERaceDB cBELibrary_raceDB;
-
 /**
  * Returns how many times a race rider's character has won an event at a location: the short at +0x2 of its score
  * record.
@@ -805,13 +772,13 @@ extern cBERaceDB cBELibrary_raceDB;
  */
 int cBEScoreInterface::getNumberOfWinsOnTrack(int rider, int locationID, int eventID)
 {
-    if (cBELibrary_raceDB.cGamePath != 0)
+    if (cBELibrary::raceDB.cGamePath != 0)
         return 0;
     int profile = cBELibrary_getProfileIndex(rider);
     if ((unsigned int)profile >= 3)
         return 0;
     int charID = cBELibrary_getCharacterID(rider);
-    unsigned short* stats = (unsigned short*)cBELibrary_profileLib[profile][charID].getScoreStats(locationID, eventID);
+    unsigned short* stats = (unsigned short*)cBELibrary::profileLib[profile][charID].getScoreStats(locationID, eventID);
     if (stats == 0)
         return 0;
     return stats[1];
@@ -821,11 +788,6 @@ int cBEScoreInterface::getNumberOfWinsOnTrack(int rider, int locationID, int eve
 //100%
 INCLUDE_ASM("be/beintscore", cBEScoreInterface_getBestMedalOnTrack);
 #ifdef SKIP_ASM
-int cBELibrary_getProfileIndex(int);
-signed char cBELibrary_getCharacterID(int index);
-extern cBERaceDB cBELibrary_raceDB;
-extern cBECharProfileDB cBELibrary_profileLib[][10];
-
 /**
  * Returns the best medal a race rider's character has for an event at a location: byte 1 of its score record.
  *
@@ -839,13 +801,13 @@ extern cBECharProfileDB cBELibrary_profileLib[][10];
  */
 int cBEScoreInterface::getBestMedalOnTrack(int rider, int locationID, int eventID)
 {
-    if (cBELibrary_raceDB.cGamePath != 0)
+    if (cBELibrary::raceDB.cGamePath != 0)
         return -1;
     int profile = cBELibrary_getProfileIndex(rider);
     if ((unsigned int)profile >= 3)
         return -1;
     int charID = cBELibrary_getCharacterID(rider);
-    signed char* stats = (signed char*)cBELibrary_profileLib[profile][charID].getScoreStats(locationID, eventID);
+    signed char* stats = (signed char*)cBELibrary::profileLib[profile][charID].getScoreStats(locationID, eventID);
     if (stats == 0)
         return -1;
     return stats[1];
@@ -856,9 +818,6 @@ int cBEScoreInterface::getBestMedalOnTrack(int rider, int locationID, int eventI
 //100%
 INCLUDE_ASM("be/beintscore", cBEScoreInterface_setBestMedalOnTrack);
 #ifdef SKIP_ASM
-int cBELibrary_getProfileIndex(int);
-extern cBERaceDB cBELibrary_raceDB;
-
 /**
  * Stores a medal in a race rider's character's score record for an event at a location (updateMedalStats).
  *
@@ -871,12 +830,12 @@ extern cBERaceDB cBELibrary_raceDB;
  */
 void cBEScoreInterface::setBestMedalOnTrack(int rider, int locationID, int eventID, int medal)
 {
-    if (cBELibrary_raceDB.cGamePath != 0)
+    if (cBELibrary::raceDB.cGamePath != 0)
         return;
     int profile = cBELibrary_getProfileIndex(rider);
     if ((unsigned int)profile >= 3)
         return;
     int ch = cBELibrary_getCharacterID(rider);
-    cBELibrary_profileLib[profile][ch].updateMedalStats(locationID, eventID, medal);
+    cBELibrary::profileLib[profile][ch].updateMedalStats(locationID, eventID, medal);
 }
 #endif

@@ -35,8 +35,11 @@
 // Unnamed fields are unk_XXX; rename only with evidence.
 
 #include "layout.h"
+#include "common.h"
 
+class cGameModeHandler;
 struct cBxReplayFrame;
+
 
 struct cGameModeMan {
     // iHeatNum's heats (names ours): [U] the freestyle pre-event overlay (fe/ovstatepause cOVState_FREESTYLE_PREEVENT_onCreateScreen) shows the
@@ -103,6 +106,11 @@ struct cGameModeMan {
     static int bDidNotFinish[] __asm__("cGameModeMan_bDidNotFinish");
     static int* getGM() __asm__("cGameModeMan_getGM");
     void purgeGM() __asm__("cGameModeMan_purgeGM");
+
+    static cGameModeHandler* aHandler[] __asm__("cGameModeMan_aHandler");
+    static int bGiveUp[] __asm__("cGameModeMan_bGiveUp");
+    static int iCharRank[] __asm__("cGameModeMan_iCharRank");
+    static int iRanking[] __asm__("cGameModeMan_iRanking");
 };
 
 CHECK_OFFSET(cGameModeMan, iHeatNum, 0x00);
@@ -133,5 +141,9 @@ CHECK_SIZE(cGameModeMan, 0xA0);
 // read it through (cGameModeHandler::pManager, set alongside).
 extern cGameModeMan* cGameModeMan_instance;
 extern cGameModeMan* cGameModeHandler_pManager;
+
+extern uint GMrandom[];
+
+extern "C" uint GMrand();
 
 #endif /* MAIN_GAMEMODE_H */

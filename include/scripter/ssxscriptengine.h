@@ -770,6 +770,9 @@ struct cSSXScriptEngine : cBXScriptEngine, cVidEngine, cDataManager {
         __asm__("cSSXScriptEngine_BuildCharacterBitRoleArray");
     void InitOnce() __asm__("cSSXScriptEngine_InitOnce");
     static int GetTransportWorldSectionID() __asm__("cSSXScriptEngine_GetTransportWorldSectionID");
+
+    static int locationSectionTable[] __asm__("cSSXScriptEngine_locationSectionTable");
+    static void* mpScriptEngine __asm__("cSSXScriptEngine_mpScriptEngine");
 };
 
 CHECK_OFFSET(cSSXScriptEngine, mpMasterTableHeader, 0x52C);
@@ -811,5 +814,19 @@ RETAIL_VTABLE_ALIAS("_vt$16cSSXScriptEngine$12cDataManager", "cSSXScriptEngine_c
 
 // The one instance (On Tour: ScriptEngine), created and destroyed by cSSXApp ("ScriptEngine", 0xA50).
 extern cSSXScriptEngine* ScriptEngine;
+
+extern char* kpScriptMasterTableDebugFilename;
+extern char* kpScriptMasterTableFilename;
+extern const char* kScriptMainDataBankFilename;
+extern int kCharacterMappingTable[];
+extern int kRoleToFilterEnumMappingTable[];
+extern int kTrackStartSequenceMPNet[];
+extern int* kpFlyInScriptSequenceTable[];
+extern void* cSSXScriptEngine_cDataManager_vtbl[];
+extern void* cSSXScriptEngine_cInSeqComm_vtbl[];
+extern void* cSSXScriptEngine_cVidEngine_vtbl[];
+extern void* cSSXScriptEngine_vtbl[];
+
+void tSSXScriptBankInfo_Clear(void* vvself);
 
 #endif /* SCRIPTER_SSXSCRIPTENGINE_H */

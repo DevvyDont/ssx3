@@ -19,11 +19,20 @@
 #include "ui/uigroup.h"
 #include "render/ps2graphicsman.h"
 #include "util/locale.h"
+#include "bx/mathconst.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "bx/ps2main.h"
+#include "ealib/mem.h"
+#include "ealib/ustr.h"
+#include "fe/festaterewards.h"
+#include "libc.h"
+#include "main/all_in_one_main.h"
+#include "render/graphicsman.h"
 
 //100%
 INCLUDE_ASM("ui/uiengine", UIAsciiToUnicode__FPUsPCc);
 #ifdef SKIP_ASM
-void UIAsciiToUnicode(unsigned short* dst, const char* src) __asm__("UIAsciiToUnicode__FPUsPCc");
 /**
  * Widens a NUL-terminated byte string to 16-bit characters.
  *
@@ -67,8 +76,6 @@ cUIEngine::cUIEngine()
 //100%
 INCLUDE_ASM("ui/uiengine", _$_9cUIEngine);
 #ifdef SKIP_ASM
-void cMemMan_free(void*);
-
 /**
  * Destroys a UI engine: deletes its custom, input and sound interfaces, frees its data and destroys its texture bank
  * and state stack.
@@ -90,7 +97,6 @@ cUIEngine::~cUIEngine()
 //100%
 INCLUDE_ASM("ui/uiengine", cUIEngine_loadFile);
 #ifdef SKIP_ASM
-extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" void* FILE_load(const char* name, int flags);
 
 /**
@@ -118,13 +124,12 @@ int cUIEngine::loadFile(const char* pszFilename)
 INCLUDE_ASM("ui/uiengine", cUIEngine_addScreenByHashName);
 #ifdef SKIP_ASM
 // PORT: cMemMan_alloc is the game's tagged operator new(size, tag, flags, d); bound by asm label.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern "C" void* cList_cList(void* self);
 extern "C" void tAttrScreen_tAttrScreen(void* self);
 // PORT: cUIThing_cUIThing really takes (self, a, b); the unit's other caller uses a 1-arg declaration.
 void* cUIThing_cUIThing_3(void* self, int a, int b) __asm__("cUIThing_cUIThing");
-extern void* cUIScreen_vtbl[];
-extern void* cUIGroup_vtbl[];
+extern void* cUIScreen_vtbl_view[] __asm__("cUIScreen_vtbl");
+extern void* cUIGroup_vtbl_view[] __asm__("cUIGroup_vtbl");
 
 // cUIScreen (ui/uiscreen.h) as its inlined constructor writes it: members under cUIScreen's names; the root group is
 // split into its start (its cUIThing), its vptr and its cList.
@@ -178,7 +183,7 @@ void* cUIEngine::addScreenByHashName(cUIState* owner, unsigned int hash, void* s
         sUIScreenD4* newScreen = new ("UIScreen", 0x100, 0) sUIScreenD4;
         newScreen->prev = newScreen;
         newScreen->next = newScreen;
-        newScreen->vt = cUIScreen_vtbl;
+        newScreen->vt = cUIScreen_vtbl_view;
         newScreen->mpBuffer = 0;
         newScreen->mpScreenHeader = 0;
         tAttrScreen_tAttrScreen(newScreen->mAttrScreen);
@@ -187,7 +192,7 @@ void* cUIEngine::addScreenByHashName(cUIState* owner, unsigned int hash, void* s
         newScreen->mpObjectBlock = 0;
         newScreen->mppObjectList = 0;
         cUIThing_cUIThing_3(newScreen->mRootGroup, 0, 0);
-        newScreen->rootGroupVtbl = cUIGroup_vtbl;
+        newScreen->rootGroupVtbl = cUIGroup_vtbl_view;
         cList_cList(newScreen->rootGroupList);
         newScreen->mpState = ((void*)owner);
         screen = newScreen;
@@ -265,7 +270,6 @@ public:
 
 // Typed view of the render context (the unit declares GrMan as void* later).
 extern cUICtx_7DF8* GrMan_7df8 __asm__("GrMan");
-extern t4Matrix t4mat_Identity;
 extern sUIRS_7DF8 sDrawState_s_defaultDrawState_7df8 __asm__("sDrawState_s_defaultDrawState");
 
 static inline void setF4_22_7DF8(sUIRS_7DF8* rs, int v) { rs->f4_22 = v; }
@@ -323,8 +327,6 @@ void cUIEngine::render3D()
 //100%
 INCLUDE_ASM("ui/uiengine", cUIEngine_update);
 #ifdef SKIP_ASM
-
-
 /**
  * Updates a UI engine: polls its input object (+0xC, virtual slot 46), then updates the state stack (cUIStateStack_update on
  * +0x18).
@@ -342,8 +344,6 @@ void cUIEngine::update()
 //100%
 INCLUDE_ASM("ui/uiengine", _$_14cUITextureBank);
 #ifdef SKIP_ASM
-extern void* GrMan_uiengine __asm__("GrMan");
-
 /**
  * Destroys a UI texture bank: releases its textures through the graphics manager and frees its arrays.
  *
@@ -354,7 +354,7 @@ cUITextureBank::~cUITextureBank()
 {
     int i;
     for (i = 0; i < mNumTextureIDs; i++) {
-        cPS2GraphicsMan* obj = (cPS2GraphicsMan*)((char*)GrMan_uiengine);
+        cPS2GraphicsMan* obj = (cPS2GraphicsMan*)((char*)GrMan);
         obj->RemoveTexture((mpTexturesIDs)[i]);
     }
     if (mpTexturesIDs != 0) {
@@ -404,10 +404,7 @@ struct sUIFshDir8138 {
 
 
 extern "C" SHAPEFILE* FILE_loadpack(char* name, int flags);
-extern "C" void MEM_free(void* p);
-extern "C" void* memset(void* dst, int c, int n);
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 void* operator new[](unsigned int size, const char* tag, unsigned int flags, int d) __asm__("operator_new__FUi");
 
 /**
@@ -428,7 +425,7 @@ void cUITextureBank::setData(const char* pShapeName, char* vdata)
     sprintf(name, "%s_1.ssh", pShapeName);
     SHAPEFILE* fsh = FILE_loadpack(name, 0x3000100);
     self->mNumTextureIDs = fsh->num;
-    self->mpTexturesIDs = (int*)operator_new_tag(self->mNumTextureIDs * 4, "UITextureIDs", 0, 0);
+    self->mpTexturesIDs = (int*)operator_new(self->mNumTextureIDs * 4, "UITextureIDs", 0, 0);
     memset(self->mpTexturesIDs, 0xFF, self->mNumTextureIDs * 4);
     for (; i < self->mNumTextureIDs; i++) {
         char* shape = (char*)fsh + ((sUIFshDir8138*)&fsh->tbl[0].offset)[i].offset;
@@ -459,7 +456,6 @@ void cUITextureBank::setData(const char* pShapeName, char* vdata)
 //100%
 INCLUDE_ASM("ui/uiengine", cUITextureBank_getElementByHashname);
 #ifdef SKIP_ASM
-
 /**
  * Looks up a texture element by its hashed name.
  *
@@ -485,7 +481,6 @@ cTextureElement* cUITextureBank::getElementByHashname(unsigned int id)
 //100%
 INCLUDE_ASM("ui/uiengine", cUITextureBank_getTextureByHashname);
 #ifdef SKIP_ASM
-
 /**
  * Returns the texture of the UI texture bank element with hash name @p key, or 0.
  *
@@ -511,8 +506,6 @@ int cUITextureBank::getTextureByHashname(int key)
 //100%
 INCLUDE_ASM("ui/uiengine", cUIFontInterface_getFontByHashName);
 #ifdef SKIP_ASM
-
-
 /**
  * Returns the font of the font-interface entry with hash name @p hashname, or 0.
  *
@@ -627,7 +620,6 @@ void cUIFontInterface::setData(tUIFontTableHeader* hdr)
 //100%
 INCLUDE_ASM("ui/uiengine", cUIFontInterface_loadFonts);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" int __5cFontPCci(void* mem, int name, int a2);
 
 static inline int uiFontNameOf(cUIFontEntry* e)
@@ -829,7 +821,6 @@ void cUIGroup::update(unsigned short ev)
 //100%
 INCLUDE_ASM("ui/uiengine", cUIIcon_setUIData);
 #ifdef SKIP_ASM
-
 /**
  * Sets an icon up from its screen-data record: clip and alignment bits, its texture element and its size.
  *
@@ -873,7 +864,6 @@ void SwapFloats(void* first, void* second)
 INCLUDE_ASM("ui/uiengine", cUIIcon_render2D);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void fSinCos(float* s, float* c, float angle);
 
 struct sV3_8A78 {
     float x, y, z;
@@ -1134,10 +1124,7 @@ void cUIIcon::setTextureByHashValue(int id)
 INCLUDE_ASM("ui/uiengine", cUIListBox_cUIListBox);
 #ifdef SKIP_ASM
 extern "C" void* cUIThing_cUIThing(void* self);
-extern "C" void* memset(void* dst, int c, int n);
-extern void* cUIListBox_vtbl[];
 
-extern tARGB gStaticColour;
 
 
 
@@ -1197,7 +1184,6 @@ cUIListBox::cUIListBox(cUIScreen* pState, cUIThing* pParent) : cUIThing(pState, 
 //100%
 INCLUDE_ASM("ui/uiengine", cUIListBox_setUIData);
 #ifdef SKIP_ASM
-
 // A tARGB built from its four components (A, R, G, B).
 struct tARGBInit : tARGB {
     tARGBInit(float a, float r, float g, float b) { A = a; R = r; G = g; B = b; }
@@ -1233,7 +1219,6 @@ void cUIListBox::setUIData(tUIBaseObject* pObj)
 //100%
 INCLUDE_ASM("ui/uiengine", cUIListBox_getFont);
 #ifdef SKIP_ASM
-
 struct cUIListBox_getFont_sEntry {
     int a;
     int b;
@@ -1262,7 +1247,6 @@ INCLUDE_ASM("ui/uiengine", cUIListBox_onInput);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct cUIThing;
-extern cUISoundInterface gUISoundNull;
 
 
 /**
@@ -1377,10 +1361,6 @@ bool cUIListBox::onInput(const cUIInput* in)
 //100%
 INCLUDE_ASM("ui/uiengine", cUIListBox_setUnicodePrivate);
 #ifdef SKIP_ASM
-void cMemMan_free(void*);
-// PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern "C" int USTR_length(const unsigned short* s);
 extern "C" void USTR_copy(unsigned short* dst, const unsigned short* src);
 
 struct cUIListBox_setUnicodePrivate_sEntry {
@@ -1408,7 +1388,7 @@ void cUIListBox::setUnicodePrivate(unsigned char idx, const unsigned short* str)
         if (entry->str) {
             cMemMan_free(entry->str);
         }
-        unsigned short* tempString = (unsigned short*)operator_new_tag((USTR_length(str) + 1) * 2, "UILISTBOXSTR",
+        unsigned short* tempString = (unsigned short*)operator_new((USTR_length(str) + 1) * 2, "UILISTBOXSTR",
                                                                        0x100, 0);
         USTR_copy(tempString, str);
         entry->str = tempString;

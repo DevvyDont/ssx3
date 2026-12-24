@@ -10,6 +10,10 @@
 #include "replay/bxreplayframe.h"
 #include "render/graphicsman.h"
 #include "animation/animsequencer.h"
+#include "bx/mathconst.h"
+#include "bx/memory.h"
+#include "ealib/mem.h"
+#include "libc.h"
 
 //100%
 INCLUDE_ASM("animation/animmodel", cAnimModel_addModelPartLOD);
@@ -410,9 +414,6 @@ struct sAmGroup_F2B0
 };
 
 
-extern t4Vector t4vect_Origin;
-extern "C" void MEM_fill(void* dst, int c, int n);
-extern "C" void* MEM_copy(void* dst, const void* src, int n);
 #ifdef HOST
 // The definition's count is an int64_t: one 8-byte stack slot on i386.
 extern "C" void cAdfDataSource_getFramePartData(void* bank, float* out, void* layer, int channel, int first,
@@ -1126,7 +1127,6 @@ struct sAmQuat_0200
 } __attribute__((aligned(16)));
 
 
-extern t4Vector t4vect_Origin;
 
 // PORT: PS2-only VU0 macro-mode asm (quaternion product a * b).
 static inline sAmQuat_0200 amQuatMul_0200(const sAmQuat_0200& a, const sAmQuat_0200& b)
@@ -1320,9 +1320,6 @@ void cAnimModel::buildSkelMatrices()
 //100%
 INCLUDE_ASM("animation/animmodel", cAnimModel_transformHotSpot);
 #ifdef SKIP_ASM
-extern t4Vector t4vect_Origin;
-
-
 /**
  * Returns point @p index of the part whose id is @p id, transformed by its bone matrix, or t4vect_Origin if none.
  *
@@ -1724,8 +1721,6 @@ void cAnimModel::rendershadow(int lod, int x, int y)
 //100%
 INCLUDE_ASM("animation/animmodel", cAnimModel_getBoneSkelIndex);
 #ifdef SKIP_ASM
-extern "C" int strcmp(const void* a, const void* b);
-
 struct sAmItem50 {
     char name[0x50];
 };
@@ -1745,7 +1740,7 @@ int cAnimModel::getBoneSkelIndex(int idx, const char* name)
     sAmItem50* items = (sAmItem50*)animModelPart->boneNames;
     for (int i = 0; i < animModelPart->numBones; i++)
     {
-        if (strcmp(&items[i], name) == 0)
+        if (strcmp((const char*)(&items[i]), name) == 0)
             return animModelPart->firstBone + i;
     }
     return -1;
@@ -1755,8 +1750,6 @@ int cAnimModel::getBoneSkelIndex(int idx, const char* name)
 //100%
 INCLUDE_ASM("animation/animmodel", cAnimModel_getGraftMask);
 #ifdef SKIP_ASM
-extern "C" int strncmp(const char* a, const char* b, int n);
-
 /**
  * Builds the 64-bit bone mask for a comma-separated list of bone names in one part.
  *
@@ -1844,7 +1837,6 @@ INCLUDE_ASM("animation/animmodel", gGenCacheBucket);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi is the game's tagged allocator (size, tag, flags, d); bound by asm label
 // as operator new[] so the new-expressions below compute their destination before the call.
-void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 
 
 
@@ -1881,7 +1873,6 @@ extern "C" tCmpChanCache* gGenCacheBucket(int bank, int n)
 //100%
 INCLUDE_ASM("animation/animmodel", __13cAnimDataBase);
 #ifdef SKIP_ASM
-extern "C" void memset(void* dst, int c, int n);
 // PORT: prototype mismatch. cAnimDataBase_initChanCache is defined later in the unit as (void), but this
 // caller passes the model in $4.
 void cAnimDataBase_initChanCache_1(void* self) __asm__("cAnimDataBase_initChanCache");
@@ -1943,8 +1934,6 @@ void cAnimDataBase::initChanCache()
 //100%
 INCLUDE_ASM("animation/animmodel", cAnimDataBase_purgeChanCache);
 #ifdef SKIP_ASM
-void cMemMan_free(void*);
-
 struct sAnimNode_311110
 {
     unsigned char* owner;       // 0x00
@@ -2059,9 +2048,6 @@ void cAdfDataSource::populateFromData(tAdfArchive* data)
 //100%
 INCLUDE_ASM("animation/animmodel", _$_14cAdfDataSource);
 #ifdef SKIP_ASM
-void cMemMan_free(void*);
-void operator_delete(int*);
-
 /**
  * Destroys an animation data source: frees its loaded file buffer (the first word) when there is one.
  *

@@ -144,6 +144,12 @@ struct cUITemplate_MAP {
     bool onInputBegin(cUIInput* input) __asm__("cUITemplate_MAP_onInputBegin__FPv");
     void onInputAlways(cUIInput* menu) __asm__("cUITemplate_MAP_onInputAlways");
     void init() __asm__("cUITemplate_MAP_init");
+
+    static int mMapFEStart __asm__("cUITemplate_MAP_mMapFEStart");
+    static int mMapState __asm__("cUITemplate_MAP_mMapState");
+    static int mPeak __asm__("cUITemplate_MAP_mPeak");
+    static int mSelectedEvent __asm__("cUITemplate_MAP_mSelectedEvent");
+    static unsigned int mMapStyle __asm__("cUITemplate_MAP_mMapStyle");
 };
 
 CHECK_OFFSET(cUITemplate_MAP, mShowInfo, 0x000);
@@ -163,5 +169,7 @@ CHECK_OFFSET(cUITemplate_MAP, mpScreen, 0x2E8);
 CHECK_OFFSET(cUITemplate_MAP, mpUIState, 0x2EC);
 CHECK_OFFSET(cUITemplate_MAP, mScreenExiting, 0x2F0);
 CHECK_SIZE(cUITemplate_MAP, 0x2F4);
+
+extern "C" int cUITemplate_MAP_onWidgetEvent(void* tmpl, void* obj, int msg);
 
 #endif /* FE_UITEMPLATEMAP_H */

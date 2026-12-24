@@ -12,6 +12,9 @@
 #include "layout.h"
 #include "util/list.h"
 
+struct cUIStateStack_popToStateInclusive_node;
+struct cUIStateStack_popToState_node;
+
 
 struct cUIState;
 
@@ -49,5 +52,8 @@ struct cUIStateStack {
 CHECK_OFFSET(cUIStateStack, mStack, 0x000);
 CHECK_OFFSET(cUIStateStack, mExplicitStack, 0x01C);
 CHECK_SIZE(cUIStateStack, 0x38);
+
+extern "C" cUIStateStack_popToState_node* cUIStateStack_popToState(cUIStateStack* list);
+extern "C" cUIStateStack_popToStateInclusive_node* cUIStateStack_popToStateInclusive(cUIStateStack* list);
 
 #endif

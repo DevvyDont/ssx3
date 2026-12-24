@@ -21,14 +21,18 @@
 #include "be/be.h"
 #include "be/beintbolt.h"
 #include "fe/feboltfilemanager.h"
+#include "bx/mathconst.h"
+#include "bx/memnew.h"
+#include "bx/ps2main.h"
+#include "fe/ovstate.h"
+#include "libc.h"
+#include "sound/audiointerface.h"
 
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align).
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 
 //100%
 INCLUDE_ASM("fe/feridermanager", cFERider_initBoneMap);
 #ifdef SKIP_ASM
-
 /**
  * Looks up the front-end rider model's bone indices by name: head, hips, the limbs, and the board root and
  * child.
@@ -60,7 +64,6 @@ extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 void* cBEBoltInterface_getBoltDB_noarg() __asm__("cBEBoltInterface_getBoltDB__FPv");
 extern "C" void* cBEBoltInterface_getCharProfile(void* self, int a1, int a2);
-extern "C" int cFEBoltFileManager_requestFile(void* mgr, int bank, char* buf, int a3, int a4, int a5);
 extern void* cBoltFileIndexManager_instance;
 
 struct sBoneEntE7F0 {
@@ -118,10 +121,6 @@ void cFERider::queueLoadExtraTextures()
 INCLUDE_ASM("fe/feridermanager", cFERider_init);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind); bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void* cBEBoltInterface_getCharProfile(void* self, int a1, int a2);
 
 /**
  * Sets up a front-end rider for a character: emitters, bolt-on FX, the animated model, then the character's
@@ -188,7 +187,6 @@ bool cFERider::init(int profileIndex, int charID, int loadAll)
 //100%
 INCLUDE_ASM("fe/feridermanager", cFERider_purge);
 #ifdef SKIP_ASM
-extern "C" void cAnimModel__cAnimModel(void* p, int flags);
 extern "C" void cFERider_cancelAllFiles(cFERider* self);
 
 /**
@@ -203,7 +201,7 @@ void cFERider::purge()
 {
     void* animModel = mpAnimModel;
     if (animModel != 0) {
-        cAnimModel__cAnimModel(animModel, 3);
+        cAnimModel__cAnimModel((cAnimModel*)animModel, 3);
     }
     delete mpRiderAnim;
     delete mpBoltOnFX;
@@ -224,14 +222,9 @@ void cFERider::purge()
 //100%
 INCLUDE_ASM("fe/feridermanager", cFERider_cancelAllFiles);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind); bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void* cBEBoltInterface_getCharProfile(void* self, int a1, int a2);
 extern "C" int cBoltFileIndexManager_getModelPartFile(void* self, int a1, int a2);
 extern "C" void cBoltFileIndexManager_setModelPartFile(void* self, int bit, int a2, int val);
 extern "C" void cFEBoltFileManager_releaseFile(void* self, int bank, int i);
-extern void* cBoltFileIndexManager_instance;
 
 
 /**
@@ -287,7 +280,6 @@ struct tPoseCtor : public tPose {
         return *this;
     }
 };
-extern tPose tPose_Identity;
 
 
 /**
@@ -297,7 +289,7 @@ extern tPose tPose_Identity;
  * cGraphicsMan_SetTextureRefs with the model's bones), compiles the anim model (cAnimModel_compile with 1), creates its
  * animation (a cRiderAnim, tag "RiderAnim"), binds it
  * to the rider (cRiderAnim_linkToFERider), plays animation 434, applies the identity pose (cAnimModel_transform with
- * tPose_Identity) and builds the bone map (cFERider_initBoneMap).
+ * tPose::Identity) and builds the bone map (cFERider_initBoneMap).
  */
 void cFERider::compileModel()
 {
@@ -311,8 +303,8 @@ void cFERider::compileModel()
     mpRiderAnim->play(434, false, -1.0f);
     mpRiderAnim->setupAnimation(0);
     tPoseCtor identityPose[2];
-    identityPose[1] = tPose_Identity;
-    identityPose[0] = tPose_Identity;
+    identityPose[1] = tPose::Identity;
+    identityPose[0] = tPose::Identity;
     mpAnimModel->transform((sAnimModelBone*)identityPose);
     initBoneMap();
 }
@@ -453,7 +445,6 @@ void cFERider::render()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/feridermanager", cFERider_update);
 #ifdef SKIP_ASM
-extern "C" int cFERider_isDoneLoadingModels(int* self);
 extern "C" int cFERider_isDoneLoadingTextures(cFERider* self);
 extern "C" void cFERider_updateAnimModelParts(cFERider* self);
 extern "C" void cFERider_updateModelPose(cFERider* self);
@@ -517,9 +508,6 @@ void cFERider::update()
 //100%
 INCLUDE_ASM("fe/feridermanager", cFERider_updateModelPose);
 #ifdef SKIP_ASM
-extern t4Vector t4vect_Origin;
-extern t4Vector tquat_Identity; // a tQuaternion; cAnimModel::localRot holds them as t4Vector
-
 /**
  * Rebuilds the front-end rider's skeleton from its rider and board transforms and marks the pose built
  * (mRiderIsPosed).
@@ -586,9 +574,6 @@ void cFERider::translate(t4Vector* delta)
 //100%
 INCLUDE_ASM("fe/feridermanager", cFERider_rotate);
 #ifdef SKIP_ASM
-extern "C" void fSinCos(float* s, float* c, float angle);
-
-
 /**
  * Turns the front-end rider about an axis by an angle (its rotation +0xC40 times the axis-angle quaternion) and
  * rebuilds the pose.
@@ -648,9 +633,6 @@ void cFERider::translateBoard(t4Vector* delta)
 //100%
 INCLUDE_ASM("fe/feridermanager", cFERider_rotateBoard);
 #ifdef SKIP_ASM
-extern "C" void fSinCos(float* s, float* c, float angle);
-
-
 /**
  * Turns the front-end rider's board about an axis by an angle (rotation +0xC60) and rebuilds the pose.
  *
@@ -741,7 +723,6 @@ void cFERider::setBoneQuaternion(int boneID, const t4Vector& rotation)
 //100%
 INCLUDE_ASM("fe/feridermanager", cFERider_getAnimID);
 #ifdef SKIP_ASM
-
 /**
  * Asks the front-end rider's animation (+0xC) for its current animation id (cRiderAnimBase_getCurrentAnimID with 2).
  *
@@ -754,7 +735,6 @@ void cFERider::getAnimID()
 //100%
 INCLUDE_ASM("fe/feridermanager", cFERider_getAnimPercent);
 #ifdef SKIP_ASM
-
 /**
  * Returns how far the front-end rider's current animation has played (cRiderAnimBase_getCurrentAnimFramePercent on its animation +0xC, sequencer
  * 2).
@@ -772,13 +752,6 @@ void cFERider::getAnimPercent()
 //100%
 INCLUDE_ASM("fe/feridermanager", cFERider_updateAnimModelParts);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind); bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-void* cBEBoltInterface_getBoltDB_noarg() __asm__("cBEBoltInterface_getBoltDB__FPv");
-extern "C" void* cBEBoltInterface_getCharProfile(void* self, int a1, int a2);
-
-
 static inline tBEBoltDef* getEntK19F780(cBEBoltDB* db, int i)
 {
     if (i < 0)
@@ -816,10 +789,6 @@ void cFERider::updateAnimModelParts()
 //100%
 INCLUDE_ASM("fe/feridermanager", cFERider_getTextureID);
 #ifdef SKIP_ASM
-extern "C" int strcmp(const void* a, const void* b);
-
-
-
 /**
  * Looks up a texture by name in the front-end rider's texture table.
  *
@@ -841,9 +810,7 @@ int cFERider::getTextureID(const char* name)
 //100%
 INCLUDE_ASM("fe/feridermanager", cFERider_addTextureFile);
 #ifdef SKIP_ASM
-extern "C" void* memset(void* dst, int c, int n);
 extern "C" void SHAPE_name(void* pkg, int i, char* name);
-extern "C" char* strcpy(char* dst, const char* src);
 extern char str_empty_s[];
 
 struct sPkgEnt_F908 {
@@ -892,14 +859,6 @@ void cFERider::addTextureFile(SHAPEFILE* pkg, int replace)
 //100%
 INCLUDE_ASM("fe/feridermanager", cFERider_releasePartTextures);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind); bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-void* cBEBoltInterface_getBoltDB_noarg() __asm__("cBEBoltInterface_getBoltDB__FPv");
-extern "C" void* cBEBoltInterface_getCharProfile(void* self, int a1, int a2);
-extern "C" void cFEBoltFileManager_releaseFile(void* self, int bank, int i);
-extern void* cBoltFileIndexManager_instance;
-
 struct sBoneEntFA78 {
     char f0;
     char f1;
@@ -960,13 +919,6 @@ void cFERider::releasePartTextures(cBECharProfileDB* list)
 //100%
 INCLUDE_ASM("fe/feridermanager", cFERider_loadTextures);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind); bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-void* cBEBoltInterface_getBoltDB_noarg() __asm__("cBEBoltInterface_getBoltDB__FPv");
-extern "C" int cFEBoltFileManager_requestFile(void* mgr, int bank, char* buf, int a3, int a4, int a5);
-extern void* cBoltFileIndexManager_instance;
-
 struct sBoneEntFBE0 {
     char f0;
     char f1;
@@ -1025,15 +977,9 @@ void cFERider::loadTextures(cBECharProfileDB* list, int ignored, int keepLoaded)
 //100%
 INCLUDE_ASM("fe/feridermanager", cFERider_isDoneLoadingTextures);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind); bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void* cBEBoltInterface_getCharProfile(void* self, int a1, int a2);
-extern "C" void cFEBoltFileManager_releaseFile(void* self, int bank, int i);
 extern "C" int cFEBoltFileManager_isFileLoaded(void* mgr, int bank, int i);
 extern "C" void* cFEBoltFileManager_getFileDataValue(void* mgr, int bank, int i);
 extern "C" void MEM_fill(void* dst, int c, int n);
-extern void* cBoltFileIndexManager_instance;
 
 
 /**
@@ -1090,14 +1036,6 @@ int cFERider::isDoneLoadingTextures()
 //100%
 INCLUDE_ASM("fe/feridermanager", cFERider_loadModels);
 #ifdef SKIP_ASM
-void* cBEBoltInterface_getBoltDB_noarg() __asm__("cBEBoltInterface_getBoltDB__FPv");
-extern "C" int cBoltFileIndexManager_getModelPartFile(void* self, int a1, int a2);
-extern "C" void cBoltFileIndexManager_setModelPartFile(void* self, int bit, int a2, int val);
-extern "C" int cFEBoltFileManager_requestFile(void* mgr, int bank, char* buf, int a3, int a4, int a5);
-extern "C" void cFEBoltFileManager_releaseFile(void* self, int bank, int i);
-extern void* cBoltFileIndexManager_instance;
-
-
 static inline tBEBoltDef* getEntK19FF00(cBEBoltDB* db, int i)
 {
     if (i < 0)
@@ -1283,8 +1221,6 @@ extern "C" int cFERider_isDoneLoadingModels(int* self)
 //100%
 INCLUDE_ASM("fe/feridermanager", cFERider_speak);
 #ifdef SKIP_ASM
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
-
 /**
  * Plays the front-end rider's pending speech line and clears the request.
  *
@@ -1306,8 +1242,6 @@ void cFERider::speak()
 //100%
 INCLUDE_ASM("fe/feridermanager", __15cFERiderManager);
 #ifdef SKIP_ASM
-extern "C" void* cFERider_cFERider(void* self);
-
 /**
  * Constructs the front end's rider manager: constructs its two riders (cFERider_cFERider, 0xCE0 bytes each).
  */
@@ -1316,7 +1250,7 @@ cFERiderManager::cFERiderManager()
     char* slot = (char*)this;
     int i;
     for (i = kMaxHumans - 1; i != -1; i--, slot += 0xCE0) {
-        cFERider_cFERider(slot);
+        cFERider_cFERider((cFERider*)slot);
     }
 }
 #endif
@@ -1324,7 +1258,6 @@ cFERiderManager::cFERiderManager()
 //100%
 INCLUDE_ASM("fe/feridermanager", _$_15cFERiderManager);
 #ifdef SKIP_ASM
-
 /**
  * Destroys the front end's rider manager, freeing it when asked.
  *
@@ -1340,7 +1273,6 @@ cFERiderManager::~cFERiderManager()
 //100%
 INCLUDE_ASM("fe/feridermanager", cFERiderManager_init);
 #ifdef SKIP_ASM
-
 /**
  * Numbers the front end's two riders: sets each one's profile index (+0x4) to its slot (0, 1).
  *
@@ -1377,7 +1309,6 @@ void cFERiderManager::purge()
 //100%
 INCLUDE_ASM("fe/feridermanager", cFERiderManager_setHumanCharacter);
 #ifdef SKIP_ASM
-
 /**
  * Sets the character of front-end rider @p idx (cFERider_setCharID on that rider).
  *
@@ -1439,7 +1370,6 @@ int cFERiderManager::isHumanVisible(int index)
 //100%
 INCLUDE_ASM("fe/feridermanager", cFERiderManager_setHumanVisible);
 #ifdef SKIP_ASM
-
 /**
  * Shows or hides front-end rider @p i (cFERider_setVisible on that rider).
  *

@@ -203,6 +203,8 @@ struct cBXScriptEngine : cScriptDatabaseObject, cInSeqComm {
     tScriptRequestInfo* GetRequest(int requestHandle) __asm__("cBXScriptEngine_GetRequest");
     int GetScriptDatabaseSize() __asm__("cBXScriptEngine_GetScriptDatabaseSize");
     static int GetScriptEngine() __asm__("cBXScriptEngine_GetScriptEngine");
+
+    static void* mpScriptEngine __asm__("cBXScriptEngine_mpScriptEngine");
 };
 
 CHECK_OFFSET(cBXScriptEngine, mpScriptDatabase, 0x2B0);

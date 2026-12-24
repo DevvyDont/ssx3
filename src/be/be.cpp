@@ -8,23 +8,22 @@
 #include "replay/bxreplayframe.h"
 #include "be/beintbagt.h"
 #include "replay/frameptr.h"
+#include "bx/memnew.h"
+#include "libc.h"
 
 struct cReplayFramePtr;
 
 //100%
 INCLUDE_ASM("be/be", cBE_getBE);
 #ifdef SKIP_ASM
-extern cBE* cBEState_pBE;
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 // PORT: cMemMan_alloc is the game's tagged operator new(size, tag, flags, d); bound by asm label.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 
 /**
  * Returns the back end singleton, creating it and its three game-flow states on first use.
  *
  * The first call allocates the 4-byte "BE" object (cBE_instance) and the "BELibrary", fetches the pre-race, race
  * and post-race states into cBE_aBEState[0..2], makes pre-race (0) the current state and enters it, and sets
- * cBE_BEInitialized and cBEState_pBE.
+ * cBE_BEInitialized and cBEState::pBE.
  *
  * @return the back end object
  */
@@ -40,7 +39,7 @@ extern "C" cBE* cBE_getBE()
         cBE_currentState = 0;
         cBE_aBEState[0]->onEnter();
         cBE_BEInitialized = 1;
-        cBEState_pBE = cBE_instance;
+        cBEState::pBE = cBE_instance;
     }
     return cBE_instance;
 }
@@ -102,7 +101,6 @@ void cBE::purgeBE()
 //100%
 INCLUDE_ASM("be/be", cBE_newProfile);
 #ifdef SKIP_ASM
-
 /**
  * Starts a fresh profile in slot @p playerIndex: resets its library entry and its BAGT interface state.
  *
@@ -144,7 +142,6 @@ void cBE::setState(int state)
 //100%
 INCLUDE_ASM("be/be", cBE_reloadData);
 #ifdef SKIP_ASM
-
 /**
  * Calls cBELibrary_debugReloadData with cBE_library; that function's body is empty in this build, so this does nothing.
  */
@@ -156,7 +153,6 @@ void cBE::reloadData() {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("be/be", cBE_writeToReplayFrame);
 #ifdef SKIP_ASM
-
 /**
  * Writes the back end's replay state to @p stream: cBE_currentState (4 bytes), then every interface's own data.
  *
@@ -179,7 +175,6 @@ void cBE::writeToReplayFrame(cReplayFramePtr* stream)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("be/be", cBE_readFromReplayFrame);
 #ifdef SKIP_ASM
-
 /**
  * Restores the back end from a replay frame: the current state index, then each interface's own data.
  *
@@ -218,9 +213,7 @@ int cBE::getDataSize()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("be/be", cBE_writeToData);
 #ifdef SKIP_ASM
-extern "C" void cBELibrary_writeToData(void* buf);
 extern "C" int MEM_crc16(void* buf, int size, int seed);
-extern "C" void* memcpy(void*, const void*, unsigned int);
 
 /**
  * Fills the save buffer @p buf with the back-end state and stores a checksum in its last 4 bytes.

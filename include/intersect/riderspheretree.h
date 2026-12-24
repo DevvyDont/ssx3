@@ -74,4 +74,7 @@ CHECK_OFFSET(cRiderSphereTree, listLen, 0x02C);
 CHECK_OFFSET(cRiderSphereTree, sphList, 0x030);
 CHECK_SIZE(cRiderSphereTree, 0x2B0);
 
+cRiderSphereTree* cRiderSphereTree_cRiderSphereTree(cRiderSphereTree* self);
+extern "C" void cRiderSphereTree__cRiderSphereTree(cRiderSphereTree* self, int flags);
+
 #endif

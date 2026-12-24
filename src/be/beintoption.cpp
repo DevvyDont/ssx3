@@ -4,15 +4,16 @@
 #include "main/ssxapp.h"
 #include "util/consoleconfig.h"
 #include "util/locale.h"
+#include "bx/bxutil.h"
+#include "bx/memnew.h"
+#include "ealib/ustr.h"
+#include "libc.h"
 #if !RETAIL_VTABLES
 // Host build: the game's tagged operator new (cMemMan_alloc) for the new-expressions below; the PS2 build calls the
 // constructors by their C names.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 #endif /* !RETAIL_VTABLES */
 
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void cBEOptionInterface_revert(cBEOptionInterface* self);
-extern void* cBEOptionInterface_vtbl[16];
 
 
 //100%
@@ -66,9 +67,6 @@ void cBEOptionInterface::submit()
 //100%
 INCLUDE_ASM("be/beintoption", cBEOptionInterface_discard);
 #ifdef SKIP_ASM
-extern sOptions_0014F2A8 cBEOptionInterface_mOption;
-extern sOptions_0014F2A8 cBELibrary_optionDB;
-
 /**
  * Drops option changes: copies the saved copy cBELibrary_optionDB back into cBEOptionInterface_mOption (0x288 bytes).
  */
@@ -191,8 +189,6 @@ void cBEOptionInterface::defaultCtrl()
 }
 #endif
 
-extern "C" int sprintf(char* buf, const char* fmt, ...);
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 
 //100%
 INCLUDE_ASM("be/beintoption", cBEOptionInterface_getDefaultQuickKeyMessageHashValue__FPvi);
@@ -214,7 +210,6 @@ int cBEOptionInterface::getDefaultQuickKeyMessageHashValue(int value)
 //100%
 INCLUDE_ASM("be/beintoption", cBEOptionInterface_getQuickKeyMessage);
 #ifdef SKIP_ASM
-extern "C" unsigned int strlen(const char* s);
 extern char D_00535617[][0x40];
 
 /**
@@ -237,8 +232,6 @@ char* cBEOptionInterface::getQuickKeyMessage(int i)
 //100%
 INCLUDE_ASM("be/beintoption", cBEOptionInterface_resetQuickKey);
 #ifdef SKIP_ASM
-extern "C" void USTR_strcpyW(char* dst, void* src);
-
 struct sVEntry_0014F6E8
 {
     short delta;
@@ -265,7 +258,7 @@ void cBEOptionInterface::resetQuickKey(int i)
     int hashValue = getDefaultQuickKeyMessageHashValue(i);
     unsigned short* text = obj->getStringByHash(hashValue);
 #endif /* RETAIL_VTABLES */
-    USTR_strcpyW(D_00535617[i], text);
+    USTR_strcpyW(D_00535617[i], (unsigned short*)text);
 }
 #endif
 
@@ -287,8 +280,6 @@ void cBEOptionInterface::resetAllQuickKeys()
 //100%
 INCLUDE_ASM("be/beintoption", cBERules_getPlayerStartDelaySecs);
 #ifdef SKIP_ASM
-extern "C" int cBERules_getMaxDelaySecs();
-
 /**
  * Returns how long player @p i is held at the start: the largest head start (cBERules_getMaxDelaySecs) minus the player's own
  * (word +8 of record @p i of the rules block cBERules_mRules).
@@ -307,8 +298,6 @@ extern "C" int cBERules_getPlayerStartDelaySecs(int i)
 //100%
 INCLUDE_ASM("be/beintoption", cBERules_getAIStartDelaySecs);
 #ifdef SKIP_ASM
-extern "C" int cBERules_getMaxDelaySecs();
-
 /**
  * Returns how long the AI riders are held at the start: the largest head start (cBERules_getMaxDelaySecs) minus the AI head start
  * (D_005308D4, the rules block's word at +0x1C).
@@ -366,7 +355,6 @@ extern "C" int cBERules_getMaxDelaySecs()
 //100%
 INCLUDE_ASM("be/beintoption", cBERules_swap);
 #ifdef SKIP_ASM
-
 /**
  * Swaps the two 12-byte bragging-rights records at the start of the rules block cBERules_mRules (all three words of each).
  */

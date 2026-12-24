@@ -1,6 +1,8 @@
 #include "common.h"
 #include "util/consoleconfig.h"
 #include "main/ssxapp.h"
+#include "bx/memnew.h"
+#include "sce/libscf.h"
 
 //100%
 INCLUDE_ASM("util/statemachine", cConsoleConfig_setTimeString);
@@ -241,7 +243,6 @@ int cConsoleConfig::addSecondsToTime(int* sec, int* min, int* hour, int add)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("util/statemachine", cConsoleConfig_updateDateTime);
 #ifdef SKIP_ASM
-
 /**
  * Advances the console clock by the whole seconds elapsed since the last advance.
  *
@@ -271,8 +272,6 @@ void cConsoleConfig::updateDateTime()
 //100%
 INCLUDE_ASM("util/statemachine", cConsoleConfig_construct);
 #ifdef SKIP_ASM
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-
 /**
  * Allocates and constructs the console configuration object.
  *
@@ -291,12 +290,7 @@ cConsoleConfig* cConsoleConfig::construct()
 INCLUDE_ASM("util/statemachine", cPS2ConsoleConfig_cPS2ConsoleConfig);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-extern "C" int sceScfGetSpdif(void);
-extern "C" int sceScfGetLanguage(void);
-extern "C" int sceScfGetDateFormat(void);
-extern "C" int sceScfGetTimeNotation(void);
 extern "C" int sceCdReadClock(unsigned char* clock);
-extern "C" void sceScfGetLocalTimefromRTC(unsigned char* clock);
 
 
 /**

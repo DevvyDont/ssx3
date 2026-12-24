@@ -24,6 +24,12 @@
 #include "be/beintplayer.h"
 #include "fe/fecustom.h"
 #include "ui/uiscreen.h"
+#include "bx/bxutil.h"
+#include "bx/mathconst.h"
+#include "ealib/ustr.h"
+#include "libc.h"
+#include "sound/audiointerface.h"
+#include "util/bxps2memcard.h"
 #if !RETAIL_VTABLES
 #include "ai/ai.h"                 // the local players for the HUD panels (onCreateScreen's host loop)
 #include "ai/player.h"
@@ -34,8 +40,6 @@
 INCLUDE_ASM("fe/ovstatehud", cOVStateHiScoreList_onCreateScreen);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
 
 static inline int HasScores1E8FF0(char* hs)
 {
@@ -82,9 +86,6 @@ void cOVStateHiScoreList::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/ovstatehud", cOVStateHiScoreList_onWidgetEvent);
 #ifdef SKIP_ASM
-
-
-
 /**
  * On Cross, pushes the front end's next state for the item with choice 1.
  *
@@ -230,7 +231,6 @@ void tHUDDef::getScale(void* outRange)
 INCLUDE_ASM("fe/ovstatehud", splitTextPictLine);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-extern tHUDPictureDB gTextPictDB[];
 
 /**
  * Lays out a HUD text line with inline pictures: splits its 16-bit text into text and picture segments and measures
@@ -323,8 +323,6 @@ extern "C" void splitTextPictLine(tTextPictLine* textLine)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/ovstatehud", makeTextPictLineAscii);
 #ifdef SKIP_ASM
-extern "C" unsigned short* strcpy3(unsigned short* dst, char* src);
-extern "C" void splitTextPictLine(tTextPictLine* self);
 struct sVec2f { float x, y; };
 
 /**
@@ -351,7 +349,6 @@ extern "C" void makeTextPictLineAscii(tTextPictLine* self, char* str, cFont* fon
 INCLUDE_ASM("fe/ovstatehud", makeTextPictLine);
 #ifdef SKIP_ASM
 extern "C" unsigned short* strcpy1(unsigned short* dst, unsigned short* src);
-extern "C" void splitTextPictLine(tTextPictLine* self);
 /**
  * Sets a HUD text line from a 16-bit string and lays it out.
  *
@@ -374,15 +371,6 @@ extern "C" void makeTextPictLine(tTextPictLine* self, unsigned short* str, cFont
 //100%
 INCLUDE_ASM("fe/ovstatehud", drawTextPictLine);
 #ifdef SKIP_ASM
-
-
-
-
-
-
-
-
-
 static inline int texOf_E95A0(tHUDPictureDB* i) { return i->texID; }
 
 static inline void setScale_E95A0(cFont* f, const t2Vector& s)
@@ -543,7 +531,6 @@ INCLUDE_ASM("fe/ovstatehud", cOVStateHUD1P_onCreateScreen);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 
 
 
@@ -557,9 +544,7 @@ extern "C" void makeTextPictLineAscii_reen(tTextPictLine* line, char* str, cFont
 extern "C" void makeTextPictLine_reen(tTextPictLine* line, unsigned short* str, cFont* font, sVec2f* scale)
     __asm__("makeTextPictLine");
 
-extern "C" void USTR_strcpyA(unsigned short* dst, const char* src);
 extern "C" void USTR_sprintf(unsigned short* dst, const unsigned short* fmt, ...);
-unsigned int BXrand();
 extern char str_pct_s_at_skip_pct_s[];
 extern int D_004C88D8[26];
 extern int D_004C8940[5][3];
@@ -1003,7 +988,7 @@ void cOVStateHUD1P::onCreateScreen()
     makeTextPictLineAscii_reen(&mTextRecoverHelp, D_004A21D8, mpFEFont, &D_004A4F50);
     makeTextPictLineAscii_reen(&mTextRecoverHelpAlt, D_004A21D8, mpFEFont, &D_004A4F50);
     unsigned short fmt[32];
-    USTR_strcpyA(fmt, str_pct_s_at_skip_pct_s);
+    USTR_strcpyA((short*)fmt, str_pct_s_at_skip_pct_s);
     unsigned short* name = getLocString_9AD0("kT_OVRCMNPress");
     unsigned short* skip = getLocString_9AD0("kT_OVRCMNToSkip");
     unsigned short buf[32];
@@ -1018,7 +1003,6 @@ INCLUDE_ASM("fe/ovstatehud", cOVStateHUD1P_onUpdate);
 INCLUDE_ASM("fe/ovstatehud", cOVStateHUD1P_handleEvent);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" unsigned short* strcpy1(unsigned short* dst, unsigned short* src);
 
 /**
  * Handles a notification sent to the HUD (virtual slot 24): sets its flags, counters and message texts.
@@ -1151,8 +1135,6 @@ void cOVStateHUD1P::calcElemPos(float* out, float* pos, float* size, float* scal
 //100%
 INCLUDE_ASM("fe/ovstatehud", cOVStateHUD1P_renderBitmap);
 #ifdef SKIP_ASM
-
-
 static inline int texOf_001F1190(cTextureElement* e) { return e->mSourceShape; }
 
 /**
@@ -1227,8 +1209,6 @@ void cOVStateHUD1P::renderBitmap(cTextureElement* elem, float* pos, float* size,
 //100%
 INCLUDE_ASM("fe/ovstatehud", cOVStateHUD1P_renderQuad);
 #ifdef SKIP_ASM
-
-
 /**
  * Draws an untextured coloured quad.
  *
@@ -1289,10 +1269,6 @@ void cOVStateHUD1P::renderQuad(float* pos, float* size, float* scale, float* col
 //100%
 INCLUDE_ASM("fe/ovstatehud", cOVStateHUD1P_renderExplodeText);
 #ifdef SKIP_ASM
-extern "C" int strlen(const char* s);
-
-
-
 static inline tGlyph* findGlyph_1F14B0(cFont* t, int c)
 {
     if (c < t->FirstCode)
@@ -1420,10 +1396,6 @@ void cOVStateHUD1P::renderTime1(int hour, int minute, int sec, int secFrac, int 
 //100%
 INCLUDE_ASM("fe/ovstatehud", cOVStateHUD1P_renderTime);
 #ifdef SKIP_ASM
-extern "C" int sprintf(char* buf, const char* fmt, ...);
-
-
-
 static inline float oneAdj_001F1840(const char* s, float w)
 {
     float adj = 0.0f;
@@ -1500,7 +1472,6 @@ void cOVStateHUD1P::renderTime(int hour, int minute, int sec, int secFrac, int t
 //100%
 INCLUDE_ASM("fe/ovstatehud", cOVStateHUD1P_renderText);
 #ifdef SKIP_ASM
-
 // A tARGB with EA's constructors (ours has none): the renderers build colour temporaries. (cFont keeps its tARGBs,
 // Color and ShadowColor, as float[4]: the same four floats.)
 struct tARGBInit : tARGB {
@@ -1736,10 +1707,6 @@ void cOVStateHUD1P::renderText1(float blend, cFont* font, tHUDDef* defs, int idx
 //100%
 INCLUDE_ASM("fe/ovstatehud", cOVStateHUD1P_renderText2);
 #ifdef SKIP_ASM
-
-
-
-
 /**
  * Draws a 16-bit string placed, scaled and coloured by a HUD element definition.
  *
@@ -1818,10 +1785,6 @@ void cOVStateHUD1P::renderText2(cFont* font, tHUDDef* defs, int idx, const unsig
 //100%
 INCLUDE_ASM("fe/ovstatehud", cOVStateHUD1P_renderText3);
 #ifdef SKIP_ASM
-
-
-
-
 /**
  * Draws a 16-bit string blended between two HUD element definitions, interpolating position, scale and colour by @p blend.
  *
@@ -1948,9 +1911,6 @@ void cOVStateHUD1P::renderText3(float blend, cFont* font, tHUDDef* defs, int idx
 //100%
 INCLUDE_ASM("fe/ovstatehud", cOVStateHUD1P_renderMultiText);
 #ifdef SKIP_ASM
-
-
-
 static inline float alignPos_001F2AA0(float v, int a, float size)
 {
     if (a == 0)
@@ -2047,9 +2007,6 @@ void cOVStateHUD1P::renderMultiText(cFont* font, tHUDDef* defs, int idx, const c
 //100%
 INCLUDE_ASM("fe/ovstatehud", cOVStateHUD1P_renderMultiText1);
 #ifdef SKIP_ASM
-
-
-
 static inline float alignPos_001F2DB0(float v, int a, float size)
 {
     if (a == 0)
@@ -2158,8 +2115,6 @@ cBXLoadIndicator::cBXLoadIndicator()
 //100%
 INCLUDE_ASM("fe/ovstatehud", cBXLoadIndicator_Init);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
 /**
  * Loads the loading indicator's text and font and clears its state.
  *
@@ -2270,7 +2225,6 @@ struct sGs_31E0 {
 };
 
 extern sGs_31E0 sDrawState_s_defaultDrawState_31E0 __asm__("sDrawState_s_defaultDrawState");
-extern t4Matrix t4mat_Identity;
 extern int cBXLoadIndicator_Render_initFlag;
 extern sV2_31E0 cBXLoadIndicator_Render_kDropShadowOffset;
 
@@ -2459,7 +2413,6 @@ void cBXLoadIndicator::Hide(int bit)
 //100%
 INCLUDE_ASM("fe/ovstatehud", cFEStateLodge_cFEStateLodge);
 #ifdef SKIP_ASM
-
 /**
  * Constructs the lodge front-end state.
  *

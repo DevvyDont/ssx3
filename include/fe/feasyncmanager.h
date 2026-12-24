@@ -10,6 +10,7 @@
 // the comment).
 
 #include "layout.h"
+#include "bx/memory.h"
 
 // A file slot's fileStatus (names ours; On Tour's fileStatus is a plain int). [U] Load3PeakPic / Load1PeakPic /
 // LoadLocationPic request a slot (kFileRequested); Update starts a requested slot's read through LoadDataFile
@@ -37,7 +38,6 @@ struct tFEAsyncFile {
 CHECK_OFFSET(tFEAsyncFile, useAsync, 0x108);
 CHECK_SIZE(tFEAsyncFile, 0x11C);
 
-void operator_delete(int* p);
 
 struct cFEAsyncManager {
     tFEAsyncFile fileList[5];       // 0x000 [O]

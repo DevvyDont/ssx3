@@ -61,4 +61,6 @@ CHECK_OFFSET(cFEPopupOptionReset, unk_049, 0x049);
 CHECK_SIZE(cFEPopupOptionReset, 0x4C);
 RETAIL_VTABLE_ALIAS("_vt$19cFEPopupOptionReset", "cFEPopupOptionReset_vtbl")
 
+extern void* cFEPopupOptionReset_vtbl[];
+
 #endif /* FE_FEPOPUPOPTIONRESET_H */

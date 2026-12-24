@@ -6,6 +6,9 @@
 #include "animation/mdfarchive.h"
 #include "animation/animsequencer.h"
 #include "replay/bxreplayframe.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "libc.h"
 
 
 //100%
@@ -53,9 +56,6 @@ void cAnimSequence::fadeOutAndExpire(float time)
 //100%
 INCLUDE_ASM("animation/animsequencer", cAnimSequence_addTrigger);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-
-
 /**
  * Adds a timed trigger to the sequence: an event to fire when playback reaches a time.
  *
@@ -79,9 +79,6 @@ void cAnimSequence::addTrigger(float weight, int key)
 //100%
 INCLUDE_ASM("animation/animsequencer", cAnimSequence_addEndTrigger);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-
-
 /**
  * Adds a trigger that fires when the sequence ends.
  *
@@ -104,8 +101,6 @@ void cAnimSequence::addEndTrigger(int key)
 //100%
 INCLUDE_ASM("animation/animsequencer", cAnimSequence_removeTrigger);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-
 /**
  * Removes the sequence's first timed trigger with event id @p id and time @p time.
  *
@@ -133,8 +128,6 @@ void cAnimSequence::removeTrigger(int id, float time)
 //100%
 INCLUDE_ASM("animation/animsequencer", cAnimSequence_removeEndTrigger);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-
 /**
  * Removes the sequence's first end trigger with the given id.
  *
@@ -164,8 +157,6 @@ void cAnimSequence::removeEndTrigger(int key)
 //100%
 INCLUDE_ASM("animation/animsequencer", cAnimSequence_removeAllTriggers);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-
 /**
  * Frees all of the sequence's triggers.
  *
@@ -185,7 +176,6 @@ void cAnimSequence::removeAllTriggers()
 //100%
 INCLUDE_ASM("animation/animsequencer", cAnimSequence_setSubAnim);
 #ifdef SKIP_ASM
-
 /**
  * Puts an animation into one of the sequence's sub-animation slots.
  *
@@ -396,8 +386,6 @@ void cAnimSequence::writeToReplayFrame(cBxReplayFrame* stream)
 //100%
 INCLUDE_ASM("animation/animsequencer", cAnimSequence_readFromReplayFrame);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-
 // Reads n bytes from the stream into p (its read, slot 2).
 static inline void Read_314050(cBxReplayFrame* s, void* p, int n)
 {
@@ -469,7 +457,6 @@ void cAnimSequencer::init()
 INCLUDE_ASM("animation/animsequencer", cAnimSequencer_newSequence);
 #ifdef SKIP_ASM
 // PORT: cMemMan_alloc is the game's tagged operator new(size, tag, flags, d); bound by asm label.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 
 /**
  * Creates a new animation sequence and adds it to the sequencer.
@@ -494,7 +481,6 @@ void* cAnimSequencer::newSequence(int sequenceID)
 //100%
 INCLUDE_ASM("animation/animsequencer", cAnimSequencer_appendSequence);
 #ifdef SKIP_ASM
-
 /**
  * Appends @p node at the end of the sequencer's list (+0x4, linked through +0xC8) and increments the count (+0x0).
  *
@@ -526,7 +512,6 @@ void cAnimSequencer::appendSequence(cAnimSequence* node)
 //100%
 INCLUDE_ASM("animation/animsequencer", cAnimSequencer_removeSequence);
 #ifdef SKIP_ASM
-
 /**
  * Unlinks @p node from the sequencer's list (+0x4, linked through +0xC8) and decrements the count (+0x0).
  *
@@ -647,7 +632,6 @@ void* cAnimSequencer::playAndLoop(int sequenceID, int anim, float val)
 //100%
 INCLUDE_ASM("animation/animsequencer", cAnimSequencer_expire);
 #ifdef SKIP_ASM
-
 /**
  * Removes a sequence from the sequencer and deletes it.
  *
@@ -680,7 +664,6 @@ void cAnimSequencer::expire(cAnimSequence* node)
 //100%
 INCLUDE_ASM("animation/animsequencer", cAnimSequencer_expireAll);
 #ifdef SKIP_ASM
-
 /**
  * Removes and deletes every sequence in the animation sequencer.
  *
@@ -839,9 +822,7 @@ void cAnimSequencer::writeToReplayFrame(cBxReplayFrame* stream)
 INCLUDE_ASM("animation/animsequencer", cAnimSequencer_readFromReplayFrame);
 #ifdef SKIP_ASM
 // PORT: cMemMan_alloc is the game's tagged operator new(size, tag, flags, d); bound by asm label.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern "C" void MEM_fill(void* dst, int value, int size);
-extern "C" void cAnimSequence_readFromReplayFrame(void* node, cBxReplayFrame* stream);
 
 
 /**
@@ -899,8 +880,6 @@ cMdfArchive::~cMdfArchive()
 //100%
 INCLUDE_ASM("animation/animsequencer", cMdfArchive_purge);
 #ifdef SKIP_ASM
-void cMemMan_free(void* ptr);
-
 /**
  * Releases the archive: frees the owned file buffer (+0x0) with cMemMan_free if there is one and zeroes all four words.
  *
@@ -1017,8 +996,6 @@ short cMdfArchive::getNumModelParts()
 //100%
 INCLUDE_ASM("animation/animsequencer", cMdfArchive_findModelPart);
 #ifdef SKIP_ASM
-extern "C" int strcasecmp(const char* a, const char* b);
-
 /**
  * Tells whether the archive has a model part named @p name (case-insensitive).
  *
@@ -1041,8 +1018,6 @@ bool cMdfArchive::findModelPart(const char* name)
 //100%
 INCLUDE_ASM("animation/animsequencer", cMdfArchive_getModelPartPtr);
 #ifdef SKIP_ASM
-extern "C" int strcasecmp(const char* a, const char* b);
-
 /**
  * Returns the archive's 0x60-byte header of the model part named @p name (case-insensitive), or 0 if none.
  *
@@ -1065,8 +1040,6 @@ char* cMdfArchive::getModelPartPtr(const char* name)
 //100%
 INCLUDE_ASM("animation/animsequencer", cMdfArchive_getModelPart);
 #ifdef SKIP_ASM
-extern "C" int strcasecmp(const char* a, const char* b);
-
 struct sMdfHeader {
     int pad0;
     short count; // 0x4

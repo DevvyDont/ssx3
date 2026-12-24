@@ -46,6 +46,9 @@ struct cConnMan {
     void connect(int configIndex) __asm__("cConnMan_connect");
     void disconnect(int errorCode) __asm__("cConnMan_disconnect");
     void update() __asm__("cConnMan_update");
+
+    static float broadbandConnectTimeout __asm__("cConnMan_broadbandConnectTimeout");
+    static float dialupConnectTimeout __asm__("cConnMan_dialupConnectTimeout");
 };
 RETAIL_VTABLE_ALIAS("_vt$8cConnMan", "cConnMan_vtbl")
 
@@ -73,6 +76,8 @@ struct cGameConnMan {
     void shutdown(int reason) __asm__("cGameConnMan_shutdown");
     void connect(unsigned int ip, int isHost, int ctrlId, int cancel) __asm__("cGameConnMan_connect");
     void update() __asm__("cGameConnMan_update");
+
+    static float connectTimeout __asm__("cGameConnMan_connectTimeout");
 };
 RETAIL_VTABLE_ALIAS("_vt$12cGameConnMan", "cGameConnMan_vtbl")
 

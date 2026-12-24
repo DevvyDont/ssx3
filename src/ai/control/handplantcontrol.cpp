@@ -37,11 +37,23 @@
 #include "be/beintstat.h"
 #include "intersect/overlaplist.h"
 #include "wscript/wscriptman.h"
+#include "ai/control/handplantcontrol.h"
+#include "ai/control/spincontrol.h"
+#include "ai/control/wipeoutcontrol.h"
+#include "ai/motion/airmotion.h"
+#include "ai/motion/groundmotion.h"
+#include "ai/rider.h"
+#include "ai/ridercollide.h"
+#include "bx/bxutil.h"
+#include "bx/cubicspline.h"
+#include "bx/mathconst.h"
+#include "bx/memory.h"
+#include "bx/ps2main.h"
+#include "sound/audiointerface.h"
 
 //100%
 INCLUDE_ASM("ai/control/handplantcontrol", cHandplantMotion_gainFocus);
 #ifdef SKIP_ASM
-
 /**
  * Sets the rider's velocity so it reaches the handplant's spline position in the entry time.
  *
@@ -63,14 +75,8 @@ INCLUDE_ASM("ai/control/handplantcontrol", cHandplantMotion_init);
 #include "placementnew.h"
 
 // Global vectors and a matrix in .bss read by the handplant code (set up elsewhere at startup).
-extern t4Vector t4vect_Zero_8BA0 __asm__("t4vect_Zero");
 
-extern t4Vector t4vect_ZAxis_8BA0 __asm__("t4vect_ZAxis");
 
-extern "C" float func_0031C128(float x);
-extern "C" float fSin(float x);
-extern "C" void fSinCos(float* s, float* c, float angle);
-extern t4Vector t4vect_XAxis;
 
 // t4Vector with the constructors the handplant math uses (this one stores w first).
 struct sQ_8BA0 : t4Vector {
@@ -263,7 +269,7 @@ void cHandplantMotion::init(float dur, tIntersectInfo* hit)
 {
     cRider* rider = this;
     InitPos = rider->mPosition;
-    ExitVel = t4vect_Zero_8BA0;
+    ExitVel = t4vect_Zero;
     SplineDir = hit->Inorm;
     SplinePos = hit->Ipos;
     sAnimModelBone* head = rider->mAnimModel->bones + rider->mBoneHead;
@@ -278,7 +284,7 @@ void cHandplantMotion::init(float dur, tIntersectInfo* hit)
     t4Vector idealOrientation = mRotation;
     sQ_8BA0 deltaRot;
     sQ_8BA0 axis;
-    axis = Cross_8BA0(up_8BA0(this), t4vect_ZAxis_8BA0);
+    axis = Cross_8BA0(up_8BA0(this), t4vect_ZAxis);
     float len = Vec4Length(axis);
     if (0.001f < len) {
         Vec4DivInPlace(axis, len);
@@ -355,10 +361,6 @@ INCLUDE_ASM("ai/control/handplantcontrol", cHandplantMotion_step);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 #include "bx/math3d.h"
-extern t4Vector t4vect_Zero_91A8 __asm__("t4vect_Zero");
-extern t4Vector t4vect_ZAxis_91A8 __asm__("t4vect_ZAxis");
-extern "C" bool cHandplantMotion_calcExitVel(void* self);
-extern "C" void fSinCos(float* s, float* c, float angle);
 
 // t4Vector with an element-wise constructor (w stored first).
 struct t4VectorWXYZ : t4Vector {
@@ -543,10 +545,10 @@ void cHandplantMotion::step()
         mRotation = QuatMul_91A8(deltaRot, mRotation);
     } else {
         mPosition = SplinePos;
-        mVelocity = t4vect_Zero_91A8;
-        if (eq_91A8((this), t4vect_Zero_91A8)) {
+        mVelocity = t4vect_Zero;
+        if (eq_91A8((this), t4vect_Zero)) {
             if (calcExitVel()) {
-                AirPredictorPos = vu0Add_91A8(SplinePos, vu0ScaleP_91A8(&t4vect_ZAxis_91A8, 5.0f));
+                AirPredictorPos = vu0Add_91A8(SplinePos, vu0ScaleP_91A8(&t4vect_ZAxis, 5.0f));
                 AirPredictorVel = ExitVel;
                 mAirPredictor->startLaunchIntoAir(AirPredictorPos, AirPredictorVel, kph2cps(120.0f));
                 for (int i = 0; i < 8 || !landed_91A8(mAirPredictor); i++)
@@ -568,7 +570,6 @@ void cHandplantMotion::step()
 }
 #endif
 
-extern "C" void cRider_updateBoundBox(cRider* rider, int a1);
 
 //100%
 INCLUDE_ASM("ai/control/handplantcontrol", cHandplantMotion_resolve__FPv);
@@ -587,8 +588,6 @@ INCLUDE_ASM("ai/control/handplantcontrol", cHandplantMotion_calcExitVel);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 #include "bx/math3d.h"
-extern t4Vector t4vect_Zero_9548 __asm__("t4vect_Zero");
-extern t4Vector t4vect_ZAxis_9548 __asm__("t4vect_ZAxis");
 
 
 static inline int neq_9548(cHandplantMotion* a, const t4Vector& b)
@@ -639,13 +638,13 @@ static inline void vu0NormTo_9548(t4Vector& dst, const t4Vector& v)
  */
 bool cHandplantMotion::calcExitVel()
 {
-    if (neq_9548(this, t4vect_Zero_9548))
+    if (neq_9548(this, t4vect_Zero))
         return true;
     int kind = HandplantMode;
     t4Vector n;
     if (kind == kHM_TransitionReflect) {
         t4Vector exitVel;
-        Vec3CrossOffsettableOutCopy(exitVel, t4vect_ZAxis_9548, SplineDir);
+        Vec3CrossOffsettableOutCopy(exitVel, t4vect_ZAxis, SplineDir);
         vu0NormTo_9548(n, exitVel);
         float tangentSpeed = InitTangentSpeed * 0.7f;
         float k = 2.0f;
@@ -669,7 +668,7 @@ bool cHandplantMotion::calcExitVel()
     }
     if (kind == kHM_ExitBalanceThrough) {
         t4Vector exitVel;
-        Vec3CrossOffsettableOutCopy(exitVel, SplineDir, t4vect_ZAxis_9548);
+        Vec3CrossOffsettableOutCopy(exitVel, SplineDir, t4vect_ZAxis);
         vu0NormTo_9548(n, exitVel);
         float z = 0.0f;
         float approachDot = Vec4Dot(n, ApproachDir);
@@ -689,7 +688,7 @@ bool cHandplantMotion::calcExitVel()
     }
     if (kind == kHM_ExitBalanceReflect) {
         t4Vector exitVel;
-        Vec3CrossOffsettableOutCopy(exitVel, SplineDir, t4vect_ZAxis_9548);
+        Vec3CrossOffsettableOutCopy(exitVel, SplineDir, t4vect_ZAxis);
         vu0NormTo_9548(n, exitVel);
         float z = 0.0f;
         float approachDot = Vec4Dot(n, ApproachDir);
@@ -720,7 +719,6 @@ bool cHandplantMotion::calcExitVel()
 //100%
 INCLUDE_ASM("ai/control/handplantcontrol", cHandplantMotion_writeToReplayFrame);
 #ifdef SKIP_ASM
-
 /**
  * Writes the handplant state (its first 0xA0 bytes, cHandplantMotionState) to a replay frame.
  *
@@ -737,7 +735,6 @@ void cHandplantMotion::writeToReplayFrame(cReplayFramePtr* obj)
 //100%
 INCLUDE_ASM("ai/control/handplantcontrol", cHandplantMotion_readFromReplayFrame);
 #ifdef SKIP_ASM
-
 /**
  * Reads the handplant state (its first 0xA0 bytes, cHandplantMotionState) back from a replay frame.
  *
@@ -754,7 +751,6 @@ void cHandplantMotion::readFromReplayFrame(cReplayFramePtr* obj)
 //100%
 INCLUDE_ASM("ai/control/handplantcontrol", cAirMotion_gainFocus);
 #ifdef SKIP_ASM
-
 /**
  * Starts the air motion: launches the air predictor from the rider's current position and velocity.
  *
@@ -785,8 +781,6 @@ void cAirMotion::loseFocus()
 //100%
 INCLUDE_ASM("ai/control/handplantcontrol", cAirMotion_step);
 #ifdef SKIP_ASM
-extern t4Vector t4vect_Zero;
-
 /**
  * Moves the rider one frame along the air predictor's path and turns it to meet the predicted landing.
  *
@@ -865,18 +859,12 @@ done:
 //100%
 INCLUDE_ASM("ai/control/handplantcontrol", cAirMotion_resolve);
 #ifdef SKIP_ASM
-
-extern int kInAirSphereMask;
 extern void* cWScriptMan_TheWScriptMan;
-extern "C" void cRider_updateBoundBox_9C88(void* rider, int a) __asm__("cRider_updateBoundBox");
-extern "C" void cRider_checkObjectCollisions_p(void* rider, void* v) __asm__("cRider_checkObjectCollisions");
 extern "C" int tEventFlags_isSet1_i(void* self, int bit) __asm__("tEventFlags_isSet1");
-extern "C" bool cRider_isChangeFakieGround(void* rider);
 extern "C" void cAirMotion_chooseFakieLandAnim(cAirMotion* self, float v);
 extern "C" void cAirMotion_chooseLandAnim(cAirMotion* self, float v);
 extern "C" bool cAirMotion_checkTerrainCollisions(cAirMotion* self, t4Vector* out);
 void cAirPredictor_land_9C88(void* ap, void* pos, void* vel) __asm__("cAirPredictor_land__FPv");
-int AIrand();
 
 static inline float clamp_139C88(float v, float lo, float hi)
 {
@@ -1006,10 +994,10 @@ void cAirMotion::resolve()
                         int k;
                         if (Vec4Length(mVelocity) > kph2cps(80.0f)) {
                             anim = 352;
-                            k = AIrand() & 3;
+                            k = (int)AIrand() & 3;
                         } else {
                             anim = 352;
-                            k = AIrand() & 1;
+                            k = (int)AIrand() & 1;
                         }
                         if (k != 0) {
                             anim = k == 1 ? 353 : 351;
@@ -1072,15 +1060,15 @@ void cAirMotion::resolve()
             ((cWScriptMan*)cWScriptMan_TheWScriptMan)->eventLand();
         }
     }
-    cRider_updateBoundBox_9C88(((char*)static_cast<cRider*>(this)), 0);
+    cRider_updateBoundBox((cRider*)((char*)static_cast<cRider*>(this)), 0);
     t4Vector out;
     mSphereTree->sphMask = kInAirSphereMask;
     int got = checkTerrainCollisions(out);
     mSphereTree->sphMask = 0xFFFFFFFF;
     if (got) {
-        cRider_checkObjectCollisions_p(((char*)static_cast<cRider*>(this)), &out);
+        cRider_checkObjectCollisions((cRider*)((char*)static_cast<cRider*>(this)), &out);
     } else {
-        cRider_checkObjectCollisions_p(((char*)static_cast<cRider*>(this)), 0);
+        cRider_checkObjectCollisions((cRider*)((char*)static_cast<cRider*>(this)), 0);
     }
     checkOpponentCollisions();
 }
@@ -1089,8 +1077,6 @@ void cAirMotion::resolve()
 //100%
 INCLUDE_ASM("ai/control/handplantcontrol", cAirMotion_intersectBoard);
 #ifdef SKIP_ASM
-
-
 /**
  * Probes for a surface along the rider's up axis through the board, filling a hit record.
  *
@@ -1131,7 +1117,6 @@ float cAirMotion::intersectBoard(tIntersectInfo& hit)
 //100%
 INCLUDE_ASM("ai/control/handplantcontrol", cAirMotion_chooseFakieLandAnim);
 #ifdef SKIP_ASM
-
 /**
  * Plays the landing animation for a fakie landing, hard or soft by the landing speed.
  *
@@ -1249,7 +1234,6 @@ bool cAirMotion::checkTerrainCollisions(t4Vector& outp)
 //100%
 INCLUDE_ASM("ai/control/handplantcontrol", cAirMotion_writeToReplayFrame);
 #ifdef SKIP_ASM
-
 /**
  * Writes the air-motion state (its first 4 bytes, IsLandVelAlign) to a replay frame.
  *
@@ -1266,7 +1250,6 @@ void cAirMotion::writeToReplayFrame(cReplayFramePtr* obj)
 //100%
 INCLUDE_ASM("ai/control/handplantcontrol", cAirMotion_readFromReplayFrame);
 #ifdef SKIP_ASM
-
 /**
  * Reads the air-motion state (its first 4 bytes, IsLandVelAlign) back from a replay frame.
  *
@@ -1283,8 +1266,6 @@ void cAirMotion::readFromReplayFrame(cReplayFramePtr* obj)
 //100%
 INCLUDE_ASM("ai/control/handplantcontrol", cRailslideMotion_gainFocus);
 #ifdef SKIP_ASM
-extern "C" void cRider_doLeanPoseAdjust(void* self, void* q);
-
 /**
  * Starts the rail motion: resets the rider's lean channels and the rail-slide state.
  *
@@ -1296,7 +1277,7 @@ extern "C" void cRider_doLeanPoseAdjust(void* self, void* q);
 void cRailslideMotion::gainFocus()
 {
     cRider* rider = this;
-    cRider_doLeanPoseAdjust(rider, &rider->mPosition);
+    cRider_doLeanPoseAdjust(rider, (sXf_LP*)(&rider->mPosition));
     updateOrientationImplicit();
     cRider* rider1 = this;
     // G1
@@ -1331,7 +1312,6 @@ INCLUDE_ASM("ai/control/handplantcontrol", cRailslideMotion_setCrookedAngle);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 extern "C" t4Vector cRailslideMotion_getRailUpNorm(void* self, t4Vector* p);
-extern "C" float func_0031C228(float); // atan
 
 // atan2(y, x) built on a single-argument atan.
 static inline float Atan2_13ADC0(float y, float x)
@@ -1384,7 +1364,6 @@ INCLUDE_ASM("ai/control/handplantcontrol", cRailslideMotion_step);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 #include "bx/math3d.h"
-extern "C" void fSinCos(float* s, float* c, float angle);
 
 // Function-local static `gravity(0, 0, -980, 0)` and its init guard, spelled out as globals. The guard
 // is a separate scalar at 0x004A4C04 (splat only names D_004A4C00; a D_004A4C00[] view schedules differently).
@@ -1636,8 +1615,6 @@ INCLUDE_ASM("ai/control/handplantcontrol", cRailslideMotion_getRailUpNorm);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 #include "bx/math3d.h"
-extern t4Vector t4vect_ZAxis_BD80 __asm__("t4vect_ZAxis");
-extern "C" void fSinCos(float* s, float* c, float angle);
 
 static inline t4Vector up_BD80(cRailslideMotion* p) { return p->mMatrix.row[2]; }
 
@@ -1658,7 +1635,7 @@ t4Vector cRailslideMotion::getRailUpNorm(const t4Vector& n)
     bool steep = AbsF(n.z) > 0.92f;
     t4Vector railUp;
     if (!steep) {
-        railUp = Vec4Normalize(Vec4SubOffsettableFirst(t4vect_ZAxis_BD80, Vec4Scale(n, n.z)));
+        railUp = Vec4Normalize(Vec4SubOffsettableFirst(t4vect_ZAxis, Vec4Scale(n, n.z)));
         if (Vec4Dot(railUp, up_BD80(this)) < 0.0f)
             Vec4ScaleInPlaceNoClobber(railUp, -1.0f);
     } else {
@@ -1673,11 +1650,7 @@ t4Vector cRailslideMotion::getRailUpNorm(const t4Vector& n)
 //100%
 INCLUDE_ASM("ai/control/handplantcontrol", cRailslideMotion_resolve);
 #ifdef SKIP_ASM
-// PORT: cRider_updateBoundBox is declared void* in this unit; this caller ignores the result (void call).
-extern "C" void cRider_updateBoundBox_v(void* rider, int a1) __asm__("cRider_updateBoundBox");
-extern "C" void cRider_checkObjectCollisions(void* rider, int a1);
 extern "C" void cRailslideMotion_checkTerrainCollisions(cRailslideMotion* self);
-extern "C" void cSSXAudio_Lift(void* snd, void* rider);
 // PORT: cRider_setMotionState is defined with one parameter but this caller passes (rider, 1).
 
 struct sTbl_BFA8 {
@@ -1698,7 +1671,7 @@ extern sTbl_BFA8 D_00458230;
  */
 void cRailslideMotion::resolve()
 {
-    cRider_updateBoundBox_v(((char*)static_cast<cRider*>(this)), 0);
+    cRider_updateBoundBox((cRider*)((char*)static_cast<cRider*>(this)), 0);
     if (ForceNaturalAir != 0) {
         cRider* rider = (cRider*)(((char*)static_cast<cRider*>(this)));
         rider->mSlewed[5].target = 0.0f;
@@ -1713,14 +1686,14 @@ void cRailslideMotion::resolve()
         mSphereTree->sphMask = 22;
         PC_HOOK(track_rail_spheres, static_cast<cRider*>(this)); // PC: an imported track's rail spheres (pc/tracks)
     }
-    cRider_checkObjectCollisions(((char*)static_cast<cRider*>(this)), 0);
+    cRider_checkObjectCollisions((cRider*)((char*)static_cast<cRider*>(this)), 0);
     mSphereTree->sphMask = 3;
     checkTerrainCollisions();
     mSphereTree->sphMask = 0xFFFFFFFF;
     checkOpponentCollisions();
     if (ForceNaturalAir != 0 && static_cast<cRider*>(this)->getMotionState() == MS_Railslide) {
         setMotionState(1);
-        cSSXAudio_Lift((char*)gSSXAudio, ((char*)static_cast<cRider*>(this)));
+        cSSXAudio_Lift((cSSXAudio*)((char*)gSSXAudio), (cRider*)((char*)static_cast<cRider*>(this)));
     }
     cRider* rider = (cRider*)(((char*)static_cast<cRider*>(this)));
     float len = Vec4Length(rider->mVelocity);
@@ -1732,12 +1705,6 @@ void cRailslideMotion::resolve()
 //100%
 INCLUDE_ASM("ai/control/handplantcontrol", cRailslideMotion_checkTerrainCollisions);
 #ifdef SKIP_ASM
-
-
-
-
-
-
 /**
  * Pushes a rail-sliding rider out of terrain and frees it when it stays stuck against it.
  *
@@ -1825,7 +1792,6 @@ void cRailslideMotion::loseFocus()
 //100%
 INCLUDE_ASM("ai/control/handplantcontrol", cRailslideMotion_writeToReplayFrame);
 #ifdef SKIP_ASM
-
 /**
  * Writes the rail-slide state (its first 0x50 bytes, cRailslideMotionState) to a replay frame.
  *
@@ -1842,7 +1808,6 @@ void cRailslideMotion::writeToReplayFrame(cReplayFramePtr* obj)
 //100%
 INCLUDE_ASM("ai/control/handplantcontrol", cRailslideMotion_readFromReplayFrame);
 #ifdef SKIP_ASM
-
 /**
  * Reads the rail-slide state (its first 0x50 bytes, cRailslideMotionState) back from a replay frame.
  *
@@ -1876,10 +1841,6 @@ cGroundMotion::cGroundMotion()
 //100%
 INCLUDE_ASM("ai/control/handplantcontrol", cGroundMotion_gainFocus);
 #ifdef SKIP_ASM
-extern "C" int AITick();
-
-
-
 /**
  * Starts the ground motion: resets the ground state and cuts the speed after a quick re-landing.
  *
@@ -1958,8 +1919,6 @@ float cGroundMotion::getSnowForce(float* snow, float height, float normalVel)
 //100%
 INCLUDE_ASM("ai/control/handplantcontrol", cGroundMotion_getBoostForce);
 #ifdef SKIP_ASM
-extern "C" float func_0031C228(float x);
-
 static inline float hpFloor_13C948(float x)
 {
     float t = TruncF(x);
@@ -2069,7 +2028,6 @@ float cGroundMotion::getBoostForce(const tSurfData* snow)
 //100%
 INCLUDE_ASM("ai/control/handplantcontrol", cGroundMotion_getSlipForce);
 #ifdef SKIP_ASM
-
 struct sCurvePt_13CCF0 { float x, y; };
 
 static inline float hpLerp_13CCF0(const sCurvePt_13CCF0& a, const sCurvePt_13CCF0& b, float x)
@@ -2166,7 +2124,6 @@ float cGroundMotion::getSlipForce(tSurfData* cfg, float forwardVel)
 //100%
 INCLUDE_ASM("ai/control/handplantcontrol", cGroundMotion_getDigForce);
 #ifdef SKIP_ASM
-
 struct sCurvePt_13D028 { float x, y; };
 extern sCurvePt_13D028* kDigMult;
 
@@ -2242,8 +2199,6 @@ struct tIntersectInfoInit : tIntersectInfo {
     tIntersectInfoInit() {}
 };
 
-extern t4Vector t4vect_ZAxis;
-extern t4Vector t4vect_Zero_v __asm__("t4vect_Zero");
 
 
 // Non-POD by-value vector (user copy ctor => passed by invisible reference, no callee copy).
@@ -2301,7 +2256,7 @@ bool cGroundMotion::setupGroundVectors(tIntersectInfo* out, float& dist)
     int n = mOverlapList->terrainIntersect(seg, hits, 0x40, mLineHint);
     if (n == 0) {
         mGroundNormal = t4vect_ZAxis;
-        GroundVelocity = t4vect_Zero_v;
+        GroundVelocity = t4vect_Zero;
         mGroundForward = Vec4Normalize(vu0SubV_13D1B8(mMatrix.row[1],
                 Vec4Scale(mGroundNormal, Vec4DotByValue(mMatrix.row[1], mGroundNormal))));
         mGroundSide = Vec3Cross(mGroundNormal, mGroundForward);
@@ -2371,7 +2326,6 @@ bool cGroundMotion::setupGroundVectors(tIntersectInfo* out, float& dist)
 //100%
 INCLUDE_ASM("ai/control/handplantcontrol", cGroundMotion_step);
 #ifdef SKIP_ASM
-#include "ai/rider.h"
 
 
 
@@ -2386,11 +2340,7 @@ extern sCurvePt_13D818* kLowSpeedRotation;
 extern "C" float cGroundMotion_getSnowForce_13D818(void* self, tSurfData* e, float h, float vn, float dt) __asm__("cGroundMotion_getSnowForce");
 extern "C" float cGroundMotion_getSlipForce_13D818(void* self, tSurfData* e, float a, float b) __asm__("cGroundMotion_getSlipForce");
 extern "C" void cRider_rotateOrientation(cRider* self, const t4Vector& axis, float angle);
-extern "C" float fCos(float a);
-extern "C" float func_0031C128(float x);
 
-extern t4Vector t4vect_Zero_13D818 __asm__("t4vect_Zero");
-extern t4Vector t4vect_ZAxis_13D818 __asm__("t4vect_ZAxis");
 
 
 // Wrap an angle to [-pi, pi).
@@ -2578,7 +2528,7 @@ void cGroundMotion::step()
                 damp = 0.0f;
             Vec4ScaleInPlace(rel, damp);
             mVelocity = Vec4Add(GroundVelocity, rel);
-            force = t4vect_Zero_13D818;
+            force = t4vect_Zero;
         }
     }
 
@@ -2620,7 +2570,7 @@ void cGroundMotion::step()
         float rate = MinOf(snow->TurnHeadAdjustRate * (relSpeed * 0.000001f) * relSpeed * dt, 1.0f);
         float lowSpd = kph2cps(20.0f); // kph2cps(20)
         t4Vector dir;
-        t4Vector side = Vec3CrossOffsettableSecond(mGroundNormal, t4vect_ZAxis_13D818);
+        t4Vector side = Vec3CrossOffsettableSecond(mGroundNormal, t4vect_ZAxis);
         float sl = Vec4Length(side);
         if (0.001f < sl) {
             Vec4DivInPlaceNoClobber(side, sl);
@@ -2776,13 +2726,8 @@ void cGroundMotion::step()
 //100%
 INCLUDE_ASM("ai/control/handplantcontrol", cGroundMotion_resolve);
 #ifdef SKIP_ASM
-// PORT: cRider_updateBoundBox is declared void* in this unit; this caller ignores the result (void call).
-extern "C" void cRider_updateBoundBox_v13F178(void* rider, int a1) __asm__("cRider_updateBoundBox");
-extern "C" void cRider_checkObjectCollisions(void* rider, int a1);
 extern "C" void cGroundMotion_checkWallCollisions(cGroundMotion* self);
-extern "C" void cSSXAudio_Lift(void* snd, void* rider);
 // PORT: cRider_setMotionState is defined with one parameter but this caller passes (rider, 1).
-extern int kOnGroundSphereMask;
 
 
 
@@ -2817,15 +2762,15 @@ void cGroundMotion::resolve()
             rider->checkForReset(0, eAR_ResetSurface);
         }
     }
-    cRider_updateBoundBox_v13F178(((char*)static_cast<cRider*>(this)), 0);
+    cRider_updateBoundBox((cRider*)((char*)static_cast<cRider*>(this)), 0);
     mSphereTree->sphMask = kOnGroundSphereMask;
     checkWallCollisions();
     mSphereTree->sphMask = 0xFFFFFFFF;
-    cRider_checkObjectCollisions(((char*)static_cast<cRider*>(this)), 0);
+    cRider_checkObjectCollisions((cRider*)((char*)static_cast<cRider*>(this)), 0);
     checkOpponentCollisions();
     if (ForceNaturalAir != 0 && static_cast<cRider*>(this)->getMotionState() == 0) {
         setMotionState(1);
-        cSSXAudio_Lift((char*)gSSXAudio, ((char*)static_cast<cRider*>(this)));
+        cSSXAudio_Lift((cSSXAudio*)((char*)gSSXAudio), (cRider*)((char*)static_cast<cRider*>(this)));
     }
     cRider* rider = (cRider*)(((char*)static_cast<cRider*>(this)));
     rider->DampGroundNormal = Vec4Normalize(Vec4Add(DampGroundNormal,
@@ -2854,8 +2799,6 @@ void cGroundMotion::resolve()
 //100%
 INCLUDE_ASM("ai/control/handplantcontrol", cGroundMotion_loseFocus);
 #ifdef SKIP_ASM
-extern "C" int AITick();
-
 /**
  * Ends the ground motion: eases slewed channels 2, 17 and 18 back to 0 and records the AI tick.
  *
@@ -2884,12 +2827,6 @@ void cGroundMotion::loseFocus()
 //100%
 INCLUDE_ASM("ai/control/handplantcontrol", cGroundMotion_checkWallCollisions);
 #ifdef SKIP_ASM
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
-
-
-
-
-
 /**
  * Pushes the grounded rider out of walls and bounces its velocity off them.
  *
@@ -2959,7 +2896,6 @@ void cGroundMotion::checkWallCollisions()
 //100%
 INCLUDE_ASM("ai/control/handplantcontrol", cGroundMotion_writeToReplayFrame);
 #ifdef SKIP_ASM
-
 /**
  * Writes the ground-motion state (its first 0x18 bytes, cGroundMotionState) to a replay frame.
  *
@@ -2976,7 +2912,6 @@ void cGroundMotion::writeToReplayFrame(cReplayFramePtr* obj)
 //100%
 INCLUDE_ASM("ai/control/handplantcontrol", cGroundMotion_readFromReplayFrame);
 #ifdef SKIP_ASM
-
 /**
  * Reads the ground-motion state (its first 0x18 bytes, cGroundMotionState) back from a replay frame.
  *
@@ -3105,22 +3040,11 @@ static inline void SetCol4(float* c, float r, float g, float b, float a) { c[0] 
 static inline void SetKeys8(float* c, float a0, float a1, float a2, float a3, float a4, float a5, float a6, float a7) { c[0] = a0; c[1] = a1; c[2] = a2; c[3] = a3; c[4] = a4; c[5] = a5; c[6] = a6; c[7] = a7; }
 static inline void InitIdx(sIdx* e, int n) { e->id = n; e->val = n; }
 extern sIdx kAnimIDInvalid_ai;
-extern int kNullNameField_ai;
-extern int kNullNameField_ai_word1;
-extern float kHighSpeedCollideThresh;
-extern float nFinishLineControl_kFinishStopThreshCPS;
-extern float kSpinOutOfAng;
-extern float kIntoSpinAbortAng;
-extern float kMaxAdjSpinAng;
-extern float kMaxAdjFlipAng;
-extern float kMaxPressFlipAng;
-extern float kSpinNoDecayThresh;
-extern float kFlipNoDecayThresh;
-extern float kAirAdjFwdMaxAng;
-extern "C" void InitTerminalVelocityTable(void);
+extern float kMaxAdjSpinAng_view __asm__("kMaxAdjSpinAng");
+extern float kMaxAdjFlipAng_view __asm__("kMaxAdjFlipAng");
 WPR_DECLARE(ai)
 CFM_SAV_DECLARE(ai)
-extern float kRiderBoxOffset[4];
+extern float kRiderBoxOffset_view[4] __asm__("kRiderBoxOffset");
 extern float D_004A61F0[8];
 extern float D_004A6210[8];
 extern float D_004A6230[8];
@@ -3150,7 +3074,7 @@ void sti_0013FB20(int init, int prio)
 {
     if (prio == DEFAULT_INIT_PRIORITY && init) {
         CFM_SAV_CONSTRUCT(ai);
-        SetCol4(kRiderBoxOffset, 15000.0f, 15000.0f, 15000.0f, 0.0f);
+        SetCol4(kRiderBoxOffset_view, 15000.0f, 15000.0f, 15000.0f, 0.0f);
         InitIdx(&kAnimIDInvalid_ai, -1);
         kNullNameField_ai_word1 = 0;
         kNullNameField_ai = 0;
@@ -3162,8 +3086,8 @@ void sti_0013FB20(int init, int prio)
         SetKeys8(D_004A6210, 0.0f, 0.3f, 0.4f, 1.2f, 0.6f, 1.2f, 1.0f, 0.3f);
         kSpinOutOfAng = deg2rad(45.0f);
         kIntoSpinAbortAng = deg2rad(5.0f);
-        kMaxAdjSpinAng = deg2rad(100.0f);
-        kMaxAdjFlipAng = deg2rad(100.0f);
+        kMaxAdjSpinAng_view = deg2rad(100.0f);
+        kMaxAdjFlipAng_view = deg2rad(100.0f);
         kMaxPressFlipAng = deg2rad(20.0f);
         kSpinNoDecayThresh = deg2rad(360.0f);
         kFlipNoDecayThresh = deg2rad(360.0f);
@@ -3182,10 +3106,6 @@ void sti_0013FB20(int init, int prio)
 //100%
 INCLUDE_ASM("ai/control/handplantcontrol", cBeing__cBeing);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-
-extern void* cBeing_vtbl[];
-
 #if RETAIL_VTABLES
 /**
  * Destroys a cBeing: restores cBeing's vtable pointer, then frees the object when asked to.
@@ -3209,7 +3129,6 @@ cBeing::~cBeing()
 #endif /* RETAIL_VTABLES */
 #endif
 
-extern t4Vector t4vect_Zero;
 
 //100%
 INCLUDE_ASM("ai/control/handplantcontrol", cBeing_getVelocity__FPv);
@@ -3271,7 +3190,6 @@ t4Vector* cBeing::getPosition()
 }
 #endif
 
-extern t4Matrix t4mat_Identity;
 
 //100%
 INCLUDE_ASM("ai/control/handplantcontrol", cBeing_getTransform__FPv);
@@ -3403,7 +3321,6 @@ void cBeing::flagEventTrickMultiplier(float)
 //100%
 INCLUDE_ASM("ai/control/handplantcontrol", cRiderState_cRiderState);
 #ifdef SKIP_ASM
-
 /**
  * Constructs the rider's base state: clears the 19 mSlewed channels, sets mGroundPolyId to -1 and fills the 64 words
  * of mVisitedIds with -1.
@@ -3744,7 +3661,6 @@ void cRider::setVelocity(const t4Vector& velocity)
 //100%
 INCLUDE_ASM("ai/control/handplantcontrol", cRider_getRoot);
 #ifdef SKIP_ASM
-
 /**
  * Copies the rider's 4x4 matrix at +0x160 (0x40 bytes) into @p out.
  *
@@ -3777,7 +3693,6 @@ extern "C" t4Vector* cRider_getGroundNormal(t4Vector* outNormal, cRider* rider)
 INCLUDE_ASM("ai/control/handplantcontrol", cRider_getHeading);
 #ifdef SKIP_ASM
 #include "bx/math3d.h"
-extern "C" float func_0031C228(float);
 
 static inline t4Vector getVec_0968(cRider* self) {
     return self->mMatrix.row[1];
@@ -5863,10 +5778,8 @@ int cComputer::isAboutToRail(float fparg0)
 //100%
 INCLUDE_ASM("ai/control/handplantcontrol", cComputer_setCruiseLogic);
 #ifdef SKIP_ASM
-extern cComputer::tCruiseLogicFn cComputer_mCruiseLogic[];
-
 /**
- * Selects a computer rider's cruise logic: copies entry @p idx of the cruise-logic table (cComputer_mCruiseLogic) into
+ * Selects a computer rider's cruise logic: copies entry @p idx of the cruise-logic table (cComputer::mCruiseLogic) into
  * cruiseLogic.
  *
  * Also records the index in mCruiseLogicID.
@@ -5875,7 +5788,7 @@ extern cComputer::tCruiseLogicFn cComputer_mCruiseLogic[];
  */
 void cComputer::setCruiseLogic(int idx)
 {
-    cruiseLogic = cComputer_mCruiseLogic[idx];
+    cruiseLogic = cComputer::mCruiseLogic[idx];
     mCruiseLogicID = idx;
 }
 #endif

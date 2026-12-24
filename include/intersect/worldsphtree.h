@@ -75,4 +75,6 @@ CHECK_OFFSET(cWorldSphTree, localTree, 0x068);
 CHECK_OFFSET(cWorldSphTree, unk_06C, 0x06C);
 CHECK_SIZE(cWorldSphTree, 0x70);
 
+extern "C" void func_003400D8(int initialize, int priority);
+
 #endif /* INTERSECT_WORLDSPHTREE_H */

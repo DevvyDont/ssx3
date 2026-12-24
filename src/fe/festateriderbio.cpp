@@ -18,18 +18,19 @@
 #include "be/beintreward.h"
 #include "fe/fecustom.h"
 #include "ui/uiscreen.h"
+#include "bx/bxutil.h"
+#include "bx/memnew.h"
+#include "libc.h"
+#include "sound/audiointerface.h"
 #if !RETAIL_VTABLES
 // Host build: the game's tagged operator new (cMemMan_alloc) for the new-expressions below; the PS2 build calls the
 // constructors by their C names.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 #endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("fe/festateriderbio", cFEStateRiderDetail_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void cFEStateCharSetup_updateWidget(void* self);
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
 
 
 /**
@@ -64,7 +65,6 @@ void cFEStateRiderDetail::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/festateriderbio", cFEStateRiderDetail_onGainFocus);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 
 static inline void showObj_001833D0(void* self, char* name, int id)
@@ -99,8 +99,6 @@ void cFEStateRiderDetail::onGainFocus(cUIState* pPrevState)
 //100%
 INCLUDE_ASM("fe/festateriderbio", cFEStateRiderDetail_onPreRender2D);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void DisableTextWidget(void* obj);
 
 /**
@@ -154,9 +152,7 @@ void cFEStateRiderDetail::onUpdate()
 //100%
 INCLUDE_ASM("fe/festateriderbio", cFEStateRiderDetail_onPopupEvent);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void cFEStateCharSetup_show3DCharacter(void* self, int a1);
-extern "C" unsigned int strlen(const char* s);
 
 
 static inline int Is_001835F8(int id, char* s) { return id == GetHashValue32(s); }
@@ -197,9 +193,7 @@ void cFEStateRiderDetail::onPopupEvent(cUIState* item, unsigned int msg)
 //100%
 INCLUDE_ASM("fe/festateriderbio", cFEStateRiderDetail_onWidgetEvent);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cFEStateCheatCharSelect_cFEStateCheatCharSelect(void* mem, void* engine, void* owner, int rider, int cid);
-extern "C" void cFEStateCharSetup_show3DCharacter(void* self, int a1);
 extern "C" void* cFEStateOptions_cFEStateOptions1(void* mem, void* engine, int a2);
 extern "C" void* cKeyboardPopup_cKeyboardPopup(void* self, void* engine, void* owner, int a3, unsigned char a4);
 
@@ -296,7 +290,6 @@ void cFEStateRiderDetail::onWidgetEvent(cUIThing* item, unsigned int msg)
 //100%
 INCLUDE_ASM("fe/festateriderbio", cFEStateUberTrick_cFEStateUberTrick);
 #ifdef SKIP_ASM
-
 /**
  * Constructs the uber-trick store state for a user (allocated as "cFEStateUberTrick", 0x60 bytes).
  *
@@ -323,9 +316,6 @@ cFEStateUberTrick::cFEStateUberTrick(cUIEngine* engine, signed char userNum) : c
 //100%
 INCLUDE_ASM("fe/festateriderbio", cFEStateUberTrick_activateMainMenu);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-
 /**
  * Switches the uber-trick screen's highlight and help text to the category menu.
  *
@@ -357,9 +347,6 @@ void cFEStateUberTrick::activateMainMenu()
 //100%
 INCLUDE_ASM("fe/festateriderbio", cFEStateUberTrick_activateTrickMenu);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-
 /**
  * Switches the uber-trick screen's highlight and help text to the trick menu.
  *
@@ -391,7 +378,6 @@ void cFEStateUberTrick::activateTrickMenu()
 //100%
 INCLUDE_ASM("fe/festateriderbio", fitThingToTexture);
 #ifdef SKIP_ASM
-
 /**
  * Sizes a UI object to a texture element and shows it, or hides the object when there is no element.
  *

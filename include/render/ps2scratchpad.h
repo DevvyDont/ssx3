@@ -54,6 +54,8 @@ struct cPS2ScratchPad {
     unsigned int flushBufferTo(char* end, int flags) __asm__("cPS2ScratchPad_flushBufferTo");
     void advanceBuffer() __asm__("cPS2ScratchPad_advanceBuffer");
     unsigned int mapToMainAddress(char* end) __asm__("cPS2ScratchPad_mapToMainAddress");
+
+    static char* freeSpace __asm__("cPS2ScratchPad_freeSpace");
 };
 
 CHECK_OFFSET(cPS2ScratchPad, mLayout, 0x00);

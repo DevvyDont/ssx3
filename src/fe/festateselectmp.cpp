@@ -5,12 +5,11 @@
 #include "ui/uithing.h"
 #include "fe/festatempcircuit.h"
 #include "ui/uiscreen.h"
+#include "bx/bxutil.h"
 
 //100%
 INCLUDE_ASM("fe/festateselectmp", cFEStateSelectMultiplayerMode_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
 /**
  * Builds the select-multiplayer-mode screen: adds "86sel_multi" to the state and plays its frame 0.
  *
@@ -30,8 +29,6 @@ void cFEStateSelectMultiplayerMode::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/festateselectmp", cFEStateSelectMultiplayerMode_onWidgetCreate);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
 /**
  * Tags the multiplayer-mode choices as they are created: the widget named "1" gets misc data 0, "2" gets 1.
  *
@@ -56,7 +53,6 @@ void cFEStateSelectMultiplayerMode::onWidgetCreate(cUIThing* item)
 //100%
 INCLUDE_ASM("fe/festateselectmp", cFEStateSelectMultiplayerMode_onWidgetEvent);
 #ifdef SKIP_ASM
-
 /**
  * Handles the select-multiplayer-mode screen's widget events by moving to the next or previous state.
  *

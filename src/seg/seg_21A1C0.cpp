@@ -2,13 +2,23 @@
 #include "eevarargs.h"
 #include "bx/bxstring.h"
 #include "bx/dynamicmemman.h"
+#include "bx/memman.h"
+#include "bx/memory.h"
+#include "bx/ps2main.h"
+#include "dirtysock/tags.h"
+#include "ealib/ealib.h"
+#include "ealib/threads.h"
+#include "fe/ovstate.h"
+#include "libc.h"
+#include "main/crowdman2d.h"
+#include "sce/eekernel.h"
+#include "sce/libcdvd.h"
+#include "sce/sifdev.h"
 
 //100%
 INCLUDE_ASM("seg/seg_21A1C0", cBXString_vprintf);
 #ifdef SKIP_ASM
 extern "C" long strtol(const char* s, char** end, int base);
-extern "C" int strlen(const char* s);
-extern "C" int vsprintf(char* buf, const char* fmt, va_list ap);
 
 #define MAX_91C0(a, b) (((a) > (b)) ? (a) : (b))
 #define MIN_91C0(a, b) (((a) < (b)) ? (a) : (b))
@@ -160,8 +170,6 @@ extern "C" void cBXString_printf(void* str, const char* fmt, ...)
 //100%
 INCLUDE_ASM("seg/seg_21A1C0", cBXString_trimRight);
 #ifdef SKIP_ASM
-extern unsigned char _ctype_[];
-
 /**
  * Removes trailing white space from a string.
  *
@@ -190,9 +198,6 @@ void cBXString::trimRight()
 //100%
 INCLUDE_ASM("seg/seg_21A1C0", cBXString_trimLeft);
 #ifdef SKIP_ASM
-extern "C" void* func_0041610C(void* dst, const void* src, int n);
-extern unsigned char _ctype_[];
-
 /**
  * Removes leading white space from a string.
  *
@@ -217,12 +222,6 @@ void cBXString::trimLeft()
 INCLUDE_ASM("seg/seg_21A1C0", bxIop_initIop);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void func_00426408(int a);
-extern "C" void sceSifInitIopHeap(void);
-extern "C" void bxIop_rebootWithDnasImage(void* self);
-extern "C" void sceCdInit(int a);
-extern "C" void sceCdMmode(int a);
-extern "C" void sceFsReset(void);
 
 /**
  * Prepares the IOP at start-up, rebooting it with the DNAS image.
@@ -245,7 +244,6 @@ extern "C" void bxIop_initIop(void* self)
 INCLUDE_ASM("seg/seg_21A1C0", bxIop_getModuleDir);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" int sprintf(char* buf, const char* fmt, ...);
 
 /**
  * Writes the IOP module directory, "cdrom0:\DATA\MODULES\", into a buffer.
@@ -265,10 +263,6 @@ extern "C" void bxIop_getModuleDir(void* self, char* out)
 INCLUDE_ASM("seg/seg_21A1C0", bxIop_buildModulePath);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern "C" char* strchr(const char* s, int c);
-extern "C" char* strcpy(char* d, const char* s);
-extern "C" void bxIop_getModuleDir(void* self, char* out);
 
 /**
  * Builds the full path of an IOP module.
@@ -297,8 +291,7 @@ extern "C" void bxIop_buildModulePath(void* self, char* out, const char* name)
 INCLUDE_ASM("seg/seg_21A1C0", bxIop_loadModule);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void bxIop_buildModulePath(void* self, char* out, const char* name);
-extern "C" int sceSifLoadModule(const char* path, int argLen, const char* args);
+int sceSifLoadModule_view(const char* path, int argLen, const char* args) __asm__("sceSifLoadModule");
 
 /**
  * Loads an IOP module, retrying while the load fails.
@@ -319,7 +312,7 @@ extern "C" int bxIop_loadModule(void* self, const char* name, int retry, int arg
     int result;
     bxIop_buildModulePath(self, path, name);
     do {
-        result = sceSifLoadModule(path, argLen, args);
+        result = sceSifLoadModule_view(path, argLen, args);
     } while (result < 0 && (retry != 0 || result == -204));
     return result;
 }
@@ -329,8 +322,6 @@ extern "C" int bxIop_loadModule(void* self, const char* name, int retry, int arg
 INCLUDE_ASM("seg/seg_21A1C0", bxIop_unloadModule);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void sceSifStopModule(int fd, int a, int b, void* out);
-extern "C" void sceSifUnloadModule(int fd);
 
 /**
  * Calls sceSifStopModule(@p fd, 0, 0, a 16-byte scratch buffer) and then sceSifUnloadModule(@p fd).
@@ -342,7 +333,7 @@ extern "C" void sceSifUnloadModule(int fd);
 extern "C" void bxIop_unloadModule(void* self, int fd)
 {
     char scratch[16];
-    sceSifStopModule(fd, 0, 0, scratch);
+    sceSifStopModule(fd, 0, 0, (int*)scratch);
     sceSifUnloadModule(fd);
 }
 #endif
@@ -351,8 +342,6 @@ extern "C" void bxIop_unloadModule(void* self, int fd)
 INCLUDE_ASM("seg/seg_21A1C0", bxIop_loadMsifrpc);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" int bxIop_loadModule(void* self, const char* name, int retry, int argLen, const char* args);
-extern void* bxIop_instance;
 
 /**
  * Loads the IOP module MSIFRPC.IRX.
@@ -387,13 +376,6 @@ extern "C" void func_00319800(void* self)
 INCLUDE_ASM("seg/seg_21A1C0", bxIop_rebootWithDnasImage);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void func_00426408(int a);
-extern "C" void sceCdInit(int a);
-extern "C" void sceCdMmode(int a);
-extern "C" void bxIop_buildModulePath(void* self, char* out, const char* name);
-extern "C" int sceSifRebootIop(const char* path);
-extern "C" int sceSifSyncIop(void);
-extern "C" void sceSifInitIopHeap(void);
 
 /**
  * Reboots the IOP with the DNAS image DNAS271.IMG and waits until it is done.
@@ -423,9 +405,6 @@ extern "C" void bxIop_rebootWithDnasImage(void* self)
 INCLUDE_ASM("seg/seg_21A1C0", bxIop_powerOffThread);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void WaitSema(int sema);
-extern "C" int sceDevctl(void* client, int cmd, int a, int b, int c, int d);
-extern "C" int sceCdPowerOff(int* status);
 extern char str_dev9x[];
 
 /**
@@ -457,7 +436,6 @@ extern "C" void bxIop_powerOffThread(int sema)
 INCLUDE_ASM("seg/seg_21A1C0", bxIop_onPowerOff);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" int iSignalSema(int sema);
 
 /**
  * Signals the power-off thread's semaphore (iSignalSema).
@@ -501,18 +479,7 @@ struct sSemaParam_9930 {
     unsigned int option;
 };
 
-extern "C" int sceSifSearchModuleByName(void* client);
-extern "C" int CreateSema(sSemaParam_9930* p);
-extern "C" int CreateThread(sThreadParam_9930* p);
-extern "C" int StartThread(int thread, int arg);
-extern "C" void sceCdPOffCallback(void (*fn)(int), int arg);
-extern "C" void bxIop_powerOffThread(int sema);
-extern "C" void bxIop_onPowerOff(int sema);
-extern int _gp;
 extern char str_dev9[];
-extern char bxIop_powerOffThreadStack[];
-extern int bxIop_powerOffSema;
-extern int bxIop_powerOffThreadId;
 
 /**
  * Sets up a semaphore, a worker thread running bxIop_powerOffThread and a callback (bxIop_onPowerOff) that wakes it.
@@ -530,7 +497,7 @@ extern "C" void bxIop_installPowerOffHandler(void)
         sema.initCount = 0;
         sema.maxCount = 1;
         sema.option = 0;
-        bxIop_powerOffSema = CreateSema(&sema);
+        bxIop_powerOffSema = CreateSema((int*)(&sema));
         tp.stackSize = 0x2000;
         tp.gpReg = &_gp;
         tp.entry = bxIop_powerOffThread;
@@ -546,12 +513,6 @@ extern "C" void bxIop_installPowerOffHandler(void)
 //100%
 INCLUDE_ASM("seg/seg_21A1C0", cMemMan_totalUnused);
 #ifdef SKIP_ASM
-extern "C" void MUTEX_lock(void* mutex);
-extern "C" void MUTEX_unlock(void* mutex);
-extern void* cMemMan_m_mutex[16];
-extern char TheDynamicMemMan[];
-extern unsigned int cMemMan_m_heapSize;
-
 /**
  * Returns the free bytes in the dynamic heap.
  *

@@ -144,6 +144,12 @@ struct cHUDRadar {
     void renderSplitTracker(cRider* rider, int right) __asm__("cHUDRadar_renderSplitTracker");
     static void ShowRadar(bool newValue) __asm__("cHUDRadar_ShowRadar");
     static int IsRadarShown() __asm__("cHUDRadar_IsRadarShown");
+
+    static char* markerTable __asm__("cHUDRadar_markerTable");
+    static int instanceCount __asm__("cHUDRadar_instanceCount");
+    static int ridersResetFlag __asm__("cHUDRadar_ridersResetFlag");
+    static int showRadarFlag __asm__("cHUDRadar_showRadarFlag");
+    static int texturesLoadedFlag __asm__("cHUDRadar_texturesLoadedFlag");
 };
 
 CHECK_OFFSET(cHUDRadar, unk_000, 0x000);
@@ -158,5 +164,14 @@ CHECK_OFFSET(cHUDRadar, unk_030, 0x030);
 CHECK_OFFSET(cHUDRadar, unk_034, 0x034);
 CHECK_SIZE(cHUDRadar, 0x3C);
 RETAIL_VTABLE_ALIAS("_vt$9cHUDRadar", "cHUDRadar_vtbl")
+
+extern int cOVStateManager_mIsPauseDialog;
+
+extern "C" float getRadarRiderLateralPos(int idx);
+extern "C" void cOVStateManager_triggerPauseMenu();
+extern "C" void resetRadarRiders();
+extern "C" void setRadarCourseData(sRadarHeader* data);
+extern "C" void setRadarRiderResetFlag(int riderIndex);
+extern "C" void updateRadarRider(int i);
 
 #endif /* FE_HUDRADAR_H */

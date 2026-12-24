@@ -275,4 +275,6 @@ CHECK_OFFSET(cUIState, mpScreen, 0x040);
 CHECK_OFFSET(cUIState, mUserNum, 0x044);
 CHECK_SIZE(cUIState, 0x48);
 
+extern void* cUIState_vtbl[];
+
 #endif /* UI_UISTATE_H */

@@ -34,6 +34,7 @@
 #include "world/worldview.h"
 #include "world/streamman.h"
 #include "world/wctag.h"
+#include "bx/memory.h"
 
 struct cChunkResolve;
 struct Nash;
@@ -127,7 +128,6 @@ CHECK_SIZE(cWorldBlockAllocator, 0x14);
 
 // One section's arena (On Tour cSectionBlockAllocator; retail cMemMan_alloc(0x14, "Section Allocator")).
 // Methods: cSectionBlockAllocator_cSectionBlockAllocator (ctor), cSectionBlockAllocator::~cSectionBlockAllocator (dtor), cSectionBlockAllocator_releaseBlocks, cSectionBlockAllocator_allocate.
-void operator_delete(int* p);
 
 struct cSectionBlockAllocator {
     cWorldBlockAllocator* m_pBlockAllocator; // 0x00 [P] assert pAllocator (ctor argument); [R] ctor
@@ -192,7 +192,6 @@ CHECK_SIZE(tPageEntry, 0x4);
 
 // cHullPage (On Tour 0x10; retail cMemMan_alloc(0x10, "cHullPage") in cWorldCache_updatePages).
 // Methods: cHullPage::cHullPage, cHullPage::~cHullPage (dtor); add/getEntry are inline.
-void operator_delete(int* p);
 
 struct cHullPage {
     const tBxBSPHull* m_pBSPHull;   // 0x0 [P] assert pBSPHull (ctor argument); [R] ctor
@@ -279,7 +278,6 @@ enum eBxStreamDataType {
 // "SectionTable")) or of the shared data (cWorldCache_init: cMemMan_alloc(0xE8, "SharedTable")). On Tour 0xE8, same
 // layout. Methods: cWorldCacheTable::cWorldCacheTable, cWorldCacheTable::~cWorldCacheTable (dtor); get/set/testIncrement/testDecrement are
 // inline: ~85 retail functions index World->m_pWorldCache->m_pSectionCacheTable[id & 0xFF]->m_pCacheTable[type].
-void operator_delete(int* p);
 
 struct cWorldCacheTable {
     char* m_pCacheTableMem;         // 0x00 [O]; [R] new(total * 4, "WorldCacheTableMem"); the dtor frees it
@@ -414,6 +412,8 @@ struct cWorldCache {
     cWorldCache() __asm__("cWorldCache_cWorldCache");
     ~cWorldCache();
     static void operator delete(void* p) { operator_delete((int*)p); }
+
+    static float m_SectionLoadPriority[] __asm__("cWorldCache_m_SectionLoadPriority");
 };
 
 CHECK_OFFSET(cWorldCache, mp_DataHeader, 0x0000);

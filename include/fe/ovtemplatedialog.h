@@ -254,9 +254,22 @@ struct cOVTemplate_Simple : public cOVState {
         __asm__("cOVTemplate_Simple_onWidgetMenu");
     virtual void onWidgetEvent(cUIThing* widget, unsigned int key) __asm__("cOVTemplate_Simple_onWidgetEvent");
     virtual void onCreateScreen() __asm__("cOVTemplate_Simple_onCreateScreen");
+
+    static int optionLabelTable[2] __asm__("cOVTemplate_Simple_optionLabelTable");
 };
 
 CHECK_SIZE(cOVTemplate_Simple, 0x9C);
 RETAIL_VTABLE_ALIAS("_vt$18cOVTemplate_Simple", "cOVTemplate_Simple_vtbl")
+
+extern char cOVState_GIVEUP_vtbl[];
+extern char cOVState_QUIT_vtbl[];
+extern char cOVState_QUITCHALLENGE_vtbl[];
+extern char cOVState_QUITCOMPETITION_vtbl[];
+extern char cOVState_RESTART_vtbl[];
+extern char cOVState_RESTARTCHALLENGE_vtbl[];
+extern char cOVState_SAVEPROMPT_vtbl[];
+extern char cOVTemplate_Dialog_vtbl[];
+extern char cOVTemplate_Simple_vtbl[];
+extern char cPDATemplate_vtbl[];
 
 #endif /* FE_OVTEMPLATEDIALOG_H */

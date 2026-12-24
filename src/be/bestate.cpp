@@ -13,12 +13,12 @@
 #include "be/beintbagt.h"
 #include "be/beintcharacter.h"
 #include "be/beintstat.h"
+#include "be/beintnetwork.h"
+#include "bx/memnew.h"
 
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align).
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 
 
-extern cBERaceState* cBERaceState_instance;
 
 //99.86%
 INCLUDE_ASM("be/bestate", cBERaceState_getState__FPv);
@@ -27,17 +27,17 @@ INCLUDE_ASM("be/bestate", cBERaceState_getState__FPv);
  * Returns the cBERaceState singleton, creating it on first use.
  *
  * The first call allocates it (8 bytes, tagged "BERace") with @p nextState as its next state and keeps it in
- * cBERaceState_instance. cBE_getBE() passes the state's own index (1).
+ * cBERaceState::instance. cBE_getBE() passes the state's own index (1).
  *
  * @param nextState  the state that cBEState::gotoNextState() moves to from this one
  * @return the cBERaceState object
  */
 cBEState* cBERaceState::getState(int nextState)
 {
-    if (cBERaceState_instance == 0) {
-        cBERaceState_instance = new ("BERace", 0, 0) cBERaceState(nextState);
+    if (cBERaceState::instance == 0) {
+        cBERaceState::instance = new ("BERace", 0, 0) cBERaceState(nextState);
     }
-    return cBERaceState_instance;
+    return cBERaceState::instance;
 }
 #endif
 
@@ -46,12 +46,6 @@ INCLUDE_ASM("be/bestate", cBERaceState_getInterface);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 void* cBENewRaceInterface_getThis();
-void* cBEOptionInterface_getThis();
-void* cBENetworkInterface_getThis();
-void* cBEEconInterface_getThis();
-void* cBEAggressionInterface_getThis();
-void* cBERewardInterface_getThis();
-void* cBESaveInterface_getThis();
 
 /**
  * Returns the back-end interface singleton for an interface kind while racing.

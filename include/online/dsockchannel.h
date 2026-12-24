@@ -80,4 +80,8 @@ CHECK_OFFSET(cDSockChannel, mGameUtil, 0x18);
 CHECK_OFFSET(cDSockChannel, mGameLink, 0x1C);
 CHECK_SIZE(cDSockChannel, 0x20);
 
+extern char cDSockChannel_vtbl[];
+
+extern "C" void* cDSockChannel_cDSockChannel(cDSockChannel* channel);
+
 #endif /* ONLINE_DSOCKCHANNEL_H */

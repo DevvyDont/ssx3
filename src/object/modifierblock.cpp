@@ -22,6 +22,12 @@
 #include "object/rollermodifier.h"
 #include "object/texflipmodifier.h"
 #include "object/uvscrollmodifier.h"
+#include "bx/mathconst.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "object/raillink.h"
+#include "util/objectinterface.h"
+#include "visualfx/visualeffectsman.h"
 #if !RETAIL_VTABLES
 // Host build: the modifier classes readFromReplayFrame constructs.
 #include "object/splinemodifier.h"
@@ -36,12 +42,9 @@
 #endif /* !RETAIL_VTABLES */
 
 
-extern void* cEffectLink_vtbl[16];
-extern void* cRailLink_vtbl[16];
 
 #if !RETAIL_VTABLES
 // Host build: the game's tagged operator new (cMemMan_alloc) for the new-expressions in readFromReplayFrame.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 #endif /* !RETAIL_VTABLES */
 
 //100%
@@ -108,7 +111,6 @@ extern "C" void tModifierBlock_remTexFlipModifier(tModifierBlock* self);
 extern "C" void tModifierBlock_remPhysicsModifier(tModifierBlock* self);
 extern "C" void tModifierBlock_remEffectModifier(tModifierBlock* self);
 extern "C" void tModifierBlock_remRailModifier(tModifierBlock* self, unsigned int mask);
-void operator_delete(int* ptr);
 
 #if RETAIL_VTABLES
 /**
@@ -251,10 +253,6 @@ void tModifierBlock::setRadius(float radius)
 //100%
 INCLUDE_ASM("object/modifierblock", tModifierBlock_preUpdate);
 #ifdef SKIP_ASM
-
-
-
-
 /**
  * Updates every modifier in the block before the instance moves, dropping a physics modifier that has gone
  * inactive.
@@ -288,8 +286,6 @@ void tModifierBlock::preUpdate()
 //100%
 INCLUDE_ASM("object/modifierblock", tModifierBlock_postUpdate);
 #ifdef SKIP_ASM
-
-
 /**
  * Runs a modifier block's post-update pass: updates its effects and rails, then its root transform modifier.
  *
@@ -327,7 +323,6 @@ void tModifierBlock::postUpdate()
 //100%
 INCLUDE_ASM("object/modifierblock", tModifierBlock_render);
 #ifdef SKIP_ASM
-
 /**
  * Renders a modifier block: slot 6 of each effect link in the list at +0x10, then slot 11 of the transform modifier.
  */
@@ -372,7 +367,6 @@ bool tModifierBlock::isRootTransformDirty() const
 //100%
 INCLUDE_ASM("object/modifierblock", tModifierBlock_updateRootTransform);
 #ifdef SKIP_ASM
-
 /**
  * Updates the block's root transform: slot 3 of its transform modifier (+0x0), when it has one.
  */
@@ -425,10 +419,6 @@ void tModifierBlock::clearComplete()
 //100%
 INCLUDE_ASM("object/modifierblock", tModifierBlock_signal);
 #ifdef SKIP_ASM
-
-
-
-
 /**
  * Passes a script signal to every modifier in the block and to each linked effect.
  *
@@ -469,8 +459,6 @@ void tModifierBlock::signal(int id, float value)
 //100%
 INCLUDE_ASM("object/modifierblock", tModifierBlock_applyForce);
 #ifdef SKIP_ASM
-
-
 /**
  * Passes a force on to the move node that owns the modifier block's root transform modifier.
  *
@@ -534,8 +522,6 @@ void tModifierBlock::remTransformModifier()
 //100%
 INCLUDE_ASM("object/modifierblock", tModifierBlock_remUVScrollModifier);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-
 /**
  * Frees the block's UV-scroll modifier (operator_delete only, no destructor runs) and clears the slot.
  */
@@ -551,8 +537,6 @@ void tModifierBlock::remUVScrollModifier()
 //100%
 INCLUDE_ASM("object/modifierblock", tModifierBlock_remTexFlipModifier);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-
 /**
  * Frees the block's tex-flip modifier (operator_delete only, no destructor runs) and clears the slot.
  */
@@ -608,7 +592,6 @@ void tModifierBlock::remEffectModifier()
 //100%
 INCLUDE_ASM("object/modifierblock", tModifierBlock_fadeEffectModifier);
 #ifdef SKIP_ASM
-
 /**
  * Tells every effect on a modifier block to fade out.
  *
@@ -632,7 +615,6 @@ void tModifierBlock::fadeEffectModifier()
 //100%
 INCLUDE_ASM("object/modifierblock", tModifierBlock_remHaloModifier);
 #ifdef SKIP_ASM
-
 /**
  * Removes every halo effect from a modifier block.
  *
@@ -660,7 +642,6 @@ void tModifierBlock::remHaloModifier()
 //100%
 INCLUDE_ASM("object/modifierblock", tModifierBlock_remRailModifier);
 #ifdef SKIP_ASM
-
 /**
  * Removes and deletes one rail modifier of a modifier block, or all of them.
  *
@@ -698,8 +679,6 @@ void tModifierBlock::remRailModifier(unsigned int id)
 //100%
 INCLUDE_ASM("object/modifierblock", tModifierBlock_transferEffectModifier);
 #ifdef SKIP_ASM
-
-
 /**
  * Takes over the effect modifiers of another effect list (another node's modifier block).
  *
@@ -749,7 +728,6 @@ bool tModifierBlock::findRail(int id)
 //100%
 INCLUDE_ASM("object/modifierblock", tModifierBlock_writeToReplayFrame);
 #ifdef SKIP_ASM
-
 /**
  * Writes a modifier block to a replay frame: a header saying which modifiers it has, then each modifier.
  *
@@ -832,9 +810,6 @@ void tModifierBlock::writeToReplayFrame(cBxReplayFrame* stream)
 //100%
 INCLUDE_ASM("object/modifierblock", tModifierBlock_readFromReplayFrame);
 #ifdef SKIP_ASM
-
-
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cSplineModifier_cSplineModifier(void* self, cReplayFramePtr* s);
 extern "C" void* cMultiSplineModifier_cMultiSplineModifier1(void* self, cReplayFramePtr* s);
 extern "C" void* cParentModifier_cParentModifier(void* self, cReplayFramePtr* s);
@@ -977,7 +952,6 @@ void tModifierBlock::readFromReplayFrame(cBxReplayFrame* stream)
 }
 #endif
 
-extern void* cSkyBox_vtbl[];
 
 //100%
 INCLUDE_ASM("object/modifierblock", cSkyBox_cSkyBox__FPv);
@@ -1040,9 +1014,6 @@ INCLUDE_ASM("object/modifierblock", cSkyBox_render);
 #ifdef SKIP_ASM
 // PORT: cObjectInterface_getCurrentCameraNum is defined returning void*, but its value is the rider index passed to cObjectInterface_getCameraPosition(int).
 extern "C" int cObjectInterface_getCurrentCameraNum_i() __asm__("cObjectInterface_getCurrentCameraNum");
-extern "C" void* cObjectInterface_getCameraPosition(int i);
-extern int cRenderToggles_m_DisableSkyBox;
-extern t4Matrix t4mat_Identity;
 
 
 
@@ -1067,15 +1038,15 @@ static inline void SetAlpha_53B10(sRS_53B10* r, int v) { r->alpha = v; }
 /**
  * Draws the sky box instance around the current view's position with its own draw state.
  *
- * Skipped when the "Disable Sky Box" debug toggle (cRenderToggles_m_DisableSkyBox) is set or there is no sky instance (+0x14, On
- * Tour m_pInstanceSky). Pushes a copy of the draw state with the blend field (bits 5-9 of word 8) cleared,
+ * Skipped when the "Disable Sky Box" debug toggle (cRenderToggles::m_DisableSkyBox) is set or there is no sky instance
+ * (+0x14, On Tour m_pInstanceSky). Pushes a copy of the draw state with the blend field (bits 5-9 of word 8) cleared,
  * zon 1, blendm 2, zmode 0 and alpha 0x14, sets bit 2 and clears bit 1 of the record's flags, and draws
  * through the graphics manager's slot 95 with an identity matrix moved to the current view's position
  * (cObjectInterface_getCameraPosition) and flags 0x5420. Then pops the state and writes the saved blend bits back.
  */
 void cSkyBox::render()
 {
-    if (cRenderToggles_m_DisableSkyBox != 0)
+    if (cRenderToggles::m_DisableSkyBox != 0)
         return;
     cPS2GraphicsMan* ctx = cGraphicsMan_TheGraphicsMan;
     if (m_pInstanceSky == 0)
@@ -1134,7 +1105,6 @@ struct sMbWorld3CF0 {
     sMbModelSet3CF0** sets;     // 0x8
 };
 
-extern "C" sMbWorld3CF0** cObjectInterface_getWorld();
 
 static inline void* refToPtr3CF0(unsigned int p)
 {
@@ -1173,7 +1143,7 @@ void cSkyBox::setSection(int id)
         reset();
         return;
     }
-    sMbWorld3CF0* w = *cObjectInterface_getWorld();
+    sMbWorld3CF0* w = *(sMbWorld3CF0**)cObjectInterface_getWorld();
     if (w->table->entries[id].count > 0) {
         sMbModelRef3CF0 ref;
         ref.id = id & 0xFF;
@@ -1214,8 +1184,6 @@ cSpring::cSpring()
 //100%
 INCLUDE_ASM("object/modifierblock", _$_7cSpring);
 #ifdef SKIP_ASM
-void cMemMan_free(void*);
-
 /**
  * Destroys a spring: frees its node array (+0x24, On Tour Nodes) when it has one, then frees the object when
  * asked to.
@@ -1232,9 +1200,6 @@ cSpring::~cSpring()
 //100%
 INCLUDE_ASM("object/modifierblock", cSpring_setupSpring);
 #ifdef SKIP_ASM
-
-
-
 /**
  * Sets a spring up from its data and length: copies the parameters and lays the nodes out evenly.
  *

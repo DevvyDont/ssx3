@@ -7,8 +7,11 @@
 #include "placementnew.h"
 #include "util/cfm_sav.h"
 #include "worldpainter/regiontypes.h"
+#include "bx/bxutil.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "main/ssxapp.h"
 
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 
 //99.67%
 INCLUDE_ASM("main/streampause", cStreamPause_construct__Fv);
@@ -84,8 +87,6 @@ extern "C" int __lexicographical_compare_3way1(signed char *first1, signed char 
 //100%
 INCLUDE_ASM("main/streampause", stlList_clear);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-
 /**
  * Clears a linked list: frees every node of the circular list whose sentinel is at +0x4, then relinks the sentinel to
  * itself.
@@ -112,7 +113,6 @@ extern "C" void stlList_clear(void *self) {
 //100%
 INCLUDE_ASM("main/streampause", func_00242EB8);
 #ifdef SKIP_ASM
-
 struct sSlot_2EB8 {
     unsigned a : 8;
     unsigned b : 24;
@@ -120,9 +120,6 @@ struct sSlot_2EB8 {
     sSlot_2EB8(int n) { a = n; b = n; }
 };
 
-extern "C" void* cSSXApp_cSSXApp(void* self);
-void cRandom_init(void* self);
-void cAppMan__cAppMan(void* self, int flags);
 
 struct sAppMan_2EB8 {
     char pad[0xC4];
@@ -138,8 +135,6 @@ struct sSSXApp_2EB8 : sAppMan_2EB8 {
 CFM_SAV_DECLARE(main)
 extern char D_004C9428[];
 extern char GMrandom[];
-extern int kNullNameField_main;
-extern int kNullNameField_main_word1;
 WPR_DECLARE(main)
 extern sSlot_2EB8 kAnimIDInvalid_main;
 
@@ -165,7 +160,7 @@ extern "C" void func_00242EB8(int init, int prio)
             kNullNameField_main_word1 = 0;
             kNullNameField_main = 0;
             WPR_CONSTRUCT(main);
-            cSSXApp_cSSXApp(D_004C9428);
+            cSSXApp_cSSXApp((cSSXApp*)D_004C9428);
             cRandom_init(GMrandom);
         } else {
             ((sSSXApp_2EB8*)D_004C9428)->~sSSXApp_2EB8();
@@ -177,9 +172,7 @@ extern "C" void func_00242EB8(int init, int prio)
 //100%
 INCLUDE_ASM("main/streampause", cGame__cGame);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-extern void* cGameState_vtbl[];
-extern void* cAppModule_vtbl[];
+extern void* cGameState_vtbl_view[] __asm__("cGameState_vtbl");
 
 /**
  * Destroys the game object: restores its vtable and resets the 16 embedded game-flow states to the cGameState
@@ -190,7 +183,7 @@ extern void* cAppModule_vtbl[];
 extern "C" void cGame__cGame(cGame* self, int flags)
 {
 #if RETAIL_VTABLES
-    void** gameStateVtbl = cGameState_vtbl;
+    void** gameStateVtbl = cGameState_vtbl_view;
     VPTR_OF(cAppModule, self) = cAppModule_vtbl;
     VPTR_OF(cGameState, &self->mReplayStartState) = gameStateVtbl;
     VPTR_OF(cGameState, &self->mSessionTeleportState) = gameStateVtbl;
@@ -232,9 +225,6 @@ cGame::~cGame()
 //100%
 INCLUDE_ASM("main/streampause", func_002438B0);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-extern void* cAppModule_vtbl[];
-
 /**
  * Destroys an object of a cAppModule-derived class: resets the vtable to the cAppModule vtable cAppModule_vtbl and frees the
  * object when asked (unreferenced copy).

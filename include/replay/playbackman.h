@@ -136,6 +136,8 @@ struct cPlaybackMan {
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     cPlaybackMan(int maxPlaybackFiles) __asm__("__12cPlaybackMani");
     ~cPlaybackMan();
+
+    static char* fileNameFormat __asm__("cPlaybackMan_fileNameFormat");
 };
 
 CHECK_OFFSET(cPlaybackMan, BigFile, 0x00);
@@ -156,5 +158,8 @@ CHECK_OFFSET(cPlaybackMan, State, 0x70);
 CHECK_OFFSET(cPlaybackMan, AsyncFileNum, 0x74);
 CHECK_OFFSET(cPlaybackMan, AsyncHandle, 0x78);
 CHECK_SIZE(cPlaybackMan, 0x7C);
+
+extern char* kPlaybackBigFmt;
+extern int kPlaybackPath;
 
 #endif /* REPLAY_PLAYBACKMAN_H */

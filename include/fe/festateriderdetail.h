@@ -91,4 +91,6 @@ CHECK_OFFSET(cFEStateRiderDetail, mbCheatCharEnable, 0x050);
 CHECK_SIZE(cFEStateRiderDetail, 0x54);
 RETAIL_VTABLE_ALIAS("_vt$19cFEStateRiderDetail", "cFEStateRiderDetail_vtbl")
 
+extern void* cFEStateRiderDetail_vtbl[];
+
 #endif /* FE_FESTATERIDERDETAIL_H */

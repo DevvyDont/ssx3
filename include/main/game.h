@@ -258,4 +258,10 @@ CHECK_OFFSET(cGame, PauseOwner, 0x228);
 CHECK_SIZE(cGame, 0x22C);
 RETAIL_VTABLE_ALIAS("_vt$5cGame", "cGame_vtbl")
 
+extern char cGame_vtbl[];
+extern int gRenderBuckets[];
+extern int gReplayPadNum;
+
+extern "C" void cGame_renderVideo(cGame* self);
+
 #endif /* MAIN_GAME_H */

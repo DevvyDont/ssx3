@@ -151,4 +151,6 @@ CHECK_OFFSET(cFlexRailNode, unk_05C, 0x05C);
 CHECK_SIZE(cFlexRailNode, 0x060);
 RETAIL_VTABLE_ALIAS("_vt$13cFlexRailNode", "cFlexRailNode_vtbl")
 
+extern float CatmullRom[16];
+
 #endif /* OBJECT_FLEXRAILNODE_H */

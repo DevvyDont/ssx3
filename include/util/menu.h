@@ -25,10 +25,13 @@
 #include "render/2drender.h"            // tRect (cExpandMenuItem::ItemRect, preRender results)
 #include "bx/memman.h"                  // __builtin_delete (the root destructors' delete)
 
+struct cBXString;
+struct cFont;
 struct cMenuItem;
 struct cMenuSys;
-struct cFont;
 struct tARGB;
+struct tBxVertex;
+
 
 struct cMenu {
     int NumItems;                    // 0x000 [P] getNumItems (lw 0x0); [R] zeroed by cMenu_cMenu; [U] item count in cMenu_addItem, cMenu_nextFocus (modulus)
@@ -71,6 +74,8 @@ struct cMenu {
     cMenuItem* getFocusItem() __asm__("cMenu_getFocusItem");
     static void preRender() __asm__("cMenu_preRender");
     static void postRender() __asm__("cMenu_postRender");
+
+    static int (*sortCompareFunc)(int, int) __asm__("cMenu_sortCompareFunc");
 };
 
 CHECK_OFFSET(cMenu, NumItems, 0x000);
@@ -1019,5 +1024,14 @@ CHECK_OFFSET(cErrorMenu, Space, 0x14C);
 CHECK_OFFSET(cErrorMenu, Ok, 0x164);
 CHECK_SIZE(cErrorMenu, 0x17C);
 RETAIL_VTABLE_ALIAS("_vt$10cErrorMenu", "cErrorMenu_vtbl")
+
+extern char* ColorNames[];
+extern tARGB kBoxSelectedColor;
+extern tARGB kBoxUnselectedColor;
+extern void* cExpandMenuItem_vtbl[];
+extern void* cExpandMenuItemMenu_vtbl[];
+
+extern "C" cBXString prettyFloat(float value);
+extern "C" void drawTexturedScreenQuad(tBxVertex* quadVerts, float* screenRect, float* texRect);
 
 #endif /* UTIL_MENU_H */

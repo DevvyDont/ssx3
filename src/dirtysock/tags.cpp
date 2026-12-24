@@ -1,5 +1,9 @@
 #include "common.h"
 #include "eevarargs.h"
+#include "dirtysock/tags.h"
+#include "ealib/lobbyapi.h"
+#include "fe/ovstate.h"
+#include "libc.h"
 
 //100%
 INCLUDE_ASM("dirtysock/tags", cDirtysock_tag__TagFieldSetupAppend__FPcN20);
@@ -33,13 +37,11 @@ char* cDirtysock_tag__TagFieldSetupAppend(char* buf, char* dst, char* name)
 INCLUDE_ASM("dirtysock/tags", cDirtysock_tag__TagFieldSetupTerm);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-extern signed char cDirtysock_tag_divider;
 extern unsigned char cDirtysock_tag_nameCharTable[];
 // cDirtysock_tag_nameCharTable's class for the name / value dividers ':' and '=' (name ours). [R] the table maps letters to upper case
 // and digits and '_' to themselves, these two to 1 and every other byte to 0.
 enum { kTagCharClass_Divider = 1 };
 extern "C" int memcmp(const void* a, const void* b, unsigned int n);
-extern "C" void* func_0041610C(void* dst, const void* src, unsigned int n);
 extern "C" void* func_0041605C(void* dst, const void* src, unsigned int n);
 
 /**
@@ -143,8 +145,6 @@ found:
 //100%
 INCLUDE_ASM("dirtysock/tags", cDirtysock_tag_TagFieldSetDivider);
 #ifdef SKIP_ASM
-extern signed char cDirtysock_tag_divider;
-
 /**
  * Sets the tag-record divider character cDirtysock_tag_divider and returns the previous one.
  *
@@ -279,8 +279,6 @@ extern "C" const unsigned char* cDirtysock_tag_TagFieldFind_impl(const unsigned 
 INCLUDE_ASM("dirtysock/tags", cDirtysock_tag_TagFieldFindJoined);
 #ifdef SKIP_ASM
 extern char* cDirtysock_tag_TagFieldFind_B840(char* record, char* name) __asm__("cDirtysock_tag_TagFieldFind");
-extern "C" char* strcpy(char* dst, const char* src);
-extern "C" void strcat_EB840(char* dst, const char* src) __asm__("strcat");
 
 /**
  * Finds a tag field whose name is a prefix followed by a name, and returns its value.
@@ -304,7 +302,7 @@ extern "C" char* cDirtysock_tag_TagFieldFindJoined(char* record, char* prefix, c
         field = cDirtysock_tag_TagFieldFind_B840(record, prefix);
     } else {
         strcpy(buf, prefix);
-        strcat_EB840(buf, name);
+        strcat(buf, name);
         field = cDirtysock_tag_TagFieldFind_B840(record, buf);
     }
     return field;
@@ -343,7 +341,6 @@ extern "C" unsigned char* cDirtysock_tag_TagFieldFindTextBlock(char* record)
 INCLUDE_ASM("dirtysock/tags", cDirtysock_tag_TagFieldDelete);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" unsigned char* cDirtysock_tag_TagFieldFind(char* record, char* name);
 
 /**
  * Removes a named field from a tag record, shifting the rest of the record down.
@@ -390,9 +387,6 @@ extern "C" int cDirtysock_tag_TagFieldDelete(unsigned char* record, char* name)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("dirtysock/tags", cDirtysock_tag_TagFieldRename);
 #ifdef SKIP_ASM
-extern "C" unsigned char* cDirtysock_tag_TagFieldFind(char* record, char* name);
-extern "C" unsigned int strlen(const char* s);
-
 /**
  * Renames a field in a tag record, moving the rest of the record when the name length changes.
  *
@@ -583,7 +577,6 @@ extern "C" int cDirtysock_tag_TagFieldSetTextBlock(char* record, int len, const 
 //100%
 INCLUDE_ASM("dirtysock/tags", cDirtysock_tag_TagFieldAppendBlockMarker);
 #ifdef SKIP_ASM
-extern signed char cDirtysock_tag_divider;
 extern signed char str_tilde_tilde_eq_nl[];
 
 /**
@@ -632,8 +625,6 @@ extern "C" int cDirtysock_tag_TagFieldAppendBlockMarker(unsigned char* buf, int 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("dirtysock/tags", cDirtysock_tag_TagFieldSetNumber);
 #ifdef SKIP_ASM
-extern "C" int cDirtysock_tag__TagFieldSetupTerm(char* record, int len, char* temp);
-
 /**
  * Stores a signed integer in a tag record as decimal text.
  *
@@ -675,8 +666,6 @@ extern "C" int cDirtysock_tag_TagFieldSetNumber(char* record, int len, char* nam
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("dirtysock/tags", cDirtysock_tag_TagFieldSetFlags);
 #ifdef SKIP_ASM
-extern "C" int cDirtysock_tag__TagFieldSetupTerm(char* record, int len, char* temp);
-
 /**
  * Stores a bit set in a tag record as a string of flag letters.
  *
@@ -707,8 +696,6 @@ extern "C" int cDirtysock_tag_TagFieldSetFlags(char* record, int len, char* name
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("dirtysock/tags", cDirtysock_tag_TagFieldSetAddress);
 #ifdef SKIP_ASM
-extern "C" int cDirtysock_tag__TagFieldSetupTerm(char* record, int len, char* temp);
-
 /**
  * Stores an IPv4 address in a tag record as dotted decimal text, most significant byte first.
  *
@@ -754,8 +741,6 @@ extern "C" int cDirtysock_tag_TagFieldSetAddress(char* record, int len, char* na
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("dirtysock/tags", cDirtysock_tag_TagFieldSetFourCC);
 #ifdef SKIP_ASM
-extern "C" int cDirtysock_tag__TagFieldSetupTerm(char* record, int len, char* temp);
-
 /**
  * Stores a four-character code in a tag record as text.
  *
@@ -852,10 +837,6 @@ extern "C" int cDirtysock_tag_TagFieldSetString_impl(char* record, int len, char
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("dirtysock/tags", cDirtysock_tag_TagFieldSetBinary);
 #ifdef SKIP_ASM
-extern "C" int cDirtysock_tag__TagFieldSetupTerm(char* record, int len, char* temp);
-extern unsigned char cDirtysock_tag_hexEncodeHighTable[];
-extern unsigned char cDirtysock_tag_hexEncodeLowTable[];
-
 /**
  * Stores binary data in a tag record as '$' followed by two lowercase hex digits per byte.
  *
@@ -888,7 +869,6 @@ INCLUDE_ASM("dirtysock/tags", cDirtysock_tag_TagFieldSetStructure);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 // Tables are const (read-only): lets the scheduler hoist the table loads above the byte stores.
-extern "C" int cDirtysock_tag__TagFieldSetupTerm(char* record, int len, char* temp);
 extern const unsigned char kHexHi[] __asm__("cDirtysock_tag_hexEncodeHighTable");
 extern const unsigned char kHexLo[] __asm__("cDirtysock_tag_hexEncodeLowTable");
 extern const unsigned char kSafe[] __asm__("cDirtysock_tag_nameCharTable");
@@ -1027,9 +1007,6 @@ extern "C" int cDirtysock_tag_TagFieldSetStructure(char* record, int len, char* 
 INCLUDE_ASM("dirtysock/tags", cDirtysock_tag_TagFieldSetCrypt);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" int cDirtysock_tag__TagFieldSetupTerm(char* record, int len, char* temp);
-extern const unsigned char kHexHi[] __asm__("cDirtysock_tag_hexEncodeHighTable");
-extern const unsigned char kHexLo[] __asm__("cDirtysock_tag_hexEncodeLowTable");
 extern char str_GS[];
 
 /**
@@ -1083,7 +1060,6 @@ extern "C" int cDirtysock_tag_TagFieldSetCrypt(char* record, int len, char* name
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("dirtysock/tags", cDirtysock_tag_TagFieldSetEpoch);
 #ifdef SKIP_ASM
-extern "C" int cDirtysock_tag__TagFieldSetupTerm(char* record, int len, char* temp);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 
 struct sDsTmK2 {
@@ -1134,9 +1110,7 @@ extern "C" int cDirtysock_tag_TagFieldSetEpoch(char* record, int len, char* name
 //100%
 INCLUDE_ASM("dirtysock/tags", cDirtysock_tag_TagFieldSetDateTime);
 #ifdef SKIP_ASM
-extern "C" void* memset(void* dst, int value, int size);
 // PORT: ds_tmtosecs returns a 64-bit `unsigned long`.
-extern "C" ulong LobbyApi_calendarToSeconds(sDsTmK2* tm);
 
 /**
  * Stores a calendar date and time in a tag record as epoch seconds.
@@ -1170,16 +1144,14 @@ extern "C" int cDirtysock_tag_TagFieldSetDateTime(char* record, int len, char* n
     tm.tm_hour = hour;
     tm.tm_min = min;
     tm.tm_sec = sec;
-    secs = (int)LobbyApi_calendarToSeconds(&tm);
+    secs = (int)LobbyApi_calendarToSeconds((int*)(&tm));
     return cDirtysock_tag_TagFieldSetEpoch(record, len, name, secs != 0 ? secs - adj : 0);
 }
 #endif
 //100%
 INCLUDE_ASM("dirtysock/tags", cDirtysock_tag_TagFieldSetPackedDateTime);
 #ifdef SKIP_ASM
-extern "C" void* memset(void* dst, int value, int size);
 // PORT: ds_tmtosecs returns a 64-bit `unsigned long`.
-extern "C" ulong LobbyApi_calendarToSeconds(sDsTmK2* tm);
 
 /**
  * Stores a packed date and time in a tag record as epoch seconds.
@@ -1208,7 +1180,7 @@ extern "C" int cDirtysock_tag_TagFieldSetPackedDateTime(char* record, int len, c
     tm.tm_hour = (time >> 16) & 0xFF;
     tm.tm_min = (time >> 8) & 0xFF;
     tm.tm_sec = time & 0xFF;
-    secs = (int)LobbyApi_calendarToSeconds(&tm);
+    secs = (int)LobbyApi_calendarToSeconds((int*)(&tm));
     return cDirtysock_tag_TagFieldSetEpoch(record, len, name, secs != 0 ? secs - adj : 0);
 }
 #endif
@@ -1216,7 +1188,6 @@ extern "C" int cDirtysock_tag_TagFieldSetPackedDateTime(char* record, int len, c
 INCLUDE_ASM("dirtysock/tags", cDirtysock_tag_TagFieldCopyField);
 #ifdef SKIP_ASM
 extern char* cDirtysock_tag_TagFieldFind_CA88(char* record, char* name) __asm__("cDirtysock_tag_TagFieldFind");
-extern "C" int cDirtysock_tag__TagFieldSetupTerm(char* record, int len, char* temp);
 
 /**
  * Copies one named field from another tag record into this one.
@@ -1250,8 +1221,6 @@ extern "C" int cDirtysock_tag_TagFieldCopyField(char* record, int len, char* nam
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("dirtysock/tags", cDirtysock_tag_TagFieldMerge);
 #ifdef SKIP_ASM
-extern "C" int cDirtysock_tag__TagFieldSetupTerm(char* record, int len, char* temp);
-
 /**
  * Merges every field of one tag record into another and counts the fields set.
  *
@@ -1452,8 +1421,6 @@ extern "C" int cDirtysock_tag_TagFieldGetNumber(const char* data, int defval)
 //100%
 INCLUDE_ASM("dirtysock/tags", cDirtysock_tag_TagFieldGetFlags);
 #ifdef SKIP_ASM
-extern int cDirtysock_tag_flagBitTable[];
-
 /**
  * Parses a string of flag letters from a tag field value back into a bit set.
  *
@@ -1541,9 +1508,6 @@ extern "C" int cDirtysock_tag_TagFieldGetFourCC(const char* data, int defval)
 INCLUDE_ASM("dirtysock/tags", cDirtysock_tag_TagFieldGetDelimItem);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-extern int strlen_D0F8(const char* s) __asm__("strlen");
-extern unsigned char cDirtysock_tag_hexHighTable[];
-extern unsigned char cDirtysock_tag_hexLowTable[];
 
 /**
  * Copies one item of a delimited tag field value into a buffer, removing quotes and decoding %xx escapes.
@@ -1595,7 +1559,7 @@ extern "C" int cDirtysock_tag_TagFieldGetDelimItem(const char* pData, char* pBuf
             return -1;
         }
         if (pBuffer == 0) {
-            return strlen_D0F8(pDefval);
+            return strlen(pDefval);
         }
         for (iSize = 1; (iSize < iLength) && (*pDefval != 0); ++iSize) {
             *pBuffer++ = *pDefval++;
@@ -1715,9 +1679,6 @@ extern "C" int cDirtysock_tag_TagFieldGetString(const char* pData, char* pBuffer
 //100%
 INCLUDE_ASM("dirtysock/tags", cDirtysock_tag_TagFieldGetBinary);
 #ifdef SKIP_ASM
-extern unsigned char cDirtysock_tag_hexHighTable[];
-extern unsigned char cDirtysock_tag_hexLowTable[];
-
 /**
  * Decodes a '$'-prefixed hex tag field value into bytes.
  *
@@ -1877,11 +1838,6 @@ extern "C" int cDirtysock_tag_TagFieldGetStructure(const char* data, void* buffe
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("dirtysock/tags", cDirtysock_tag_TagFieldGetCrypt);
 #ifdef SKIP_ASM
-extern unsigned char cDirtysock_tag_hexHighTable[];
-extern unsigned char cDirtysock_tag_hexLowTable[];
-extern char str_GS[];
-extern "C" int cDirtysock_tag_TagFieldGetString(const char* data, char* buf, int len, const char* defval);
-
 /**
  * Decodes a string stored by TagFieldSetCrypt(), or copies a plain value through TagFieldGetString().
  *
@@ -1946,9 +1902,7 @@ INCLUDE_ASM("dirtysock/tags", cDirtysock_tag_TagFieldGetTime);
 #ifdef SKIP_ASM
 // _TagFieldParseNumber / memset / ds_tmtosecs
 extern "C" char* LobbyApi_parseDecimal(const char* data, int* value);
-extern "C" void* memset(void* dst, int value, int size);
 // PORT: ds_tmtosecs returns a 64-bit `unsigned long`.
-extern "C" ulong LobbyApi_calendarToSeconds(sDsTmK2* tm);
 
 /**
  * Parses a time from a tag field value, as seconds since 1970.
@@ -2009,7 +1963,7 @@ extern "C" unsigned int cDirtysock_tag_TagFieldGetTime(char* data, unsigned int 
                 if (tm.tm_year != 0) {
                     tm.tm_year -= 1900;
                     tm.tm_mon -= 1;
-                    result = LobbyApi_calendarToSeconds(&tm);
+                    result = LobbyApi_calendarToSeconds((int*)(&tm));
                 }
             }
         }
@@ -2027,8 +1981,6 @@ extern "C" unsigned int cDirtysock_tag_TagFieldGetTime(char* data, unsigned int 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("dirtysock/tags", cDirtysock_tag_TagFieldGetDateTime);
 #ifdef SKIP_ASM
-extern "C" unsigned int cDirtysock_tag_TagFieldGetTime(char* data, unsigned int dflt);
-
 /**
  * Reads a time field from a tag record into separate calendar fields.
  *

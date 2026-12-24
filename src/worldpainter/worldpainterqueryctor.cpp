@@ -6,14 +6,14 @@
 #include "main/game.h"
 #include "main/ssxapp.h"
 #include "world/world.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
 //100%
 INCLUDE_ASM("worldpainter/worldpainterqueryctor", cWorldPainterQuery_cWorldPainterQuery);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 // PORT: cMemMan_alloc is the game's tagged operator new(size, tag, flags, d); bound by asm label.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 
-extern cWorldPainterQuery* cWorldPainterQuery_m_queryListStart_0410 __asm__("cWorldPainterQuery_m_queryListStart");
 
 /**
  * Constructs a world painter query for a region type, creates the matching query implementation and links the
@@ -23,7 +23,7 @@ extern cWorldPainterQuery* cWorldPainterQuery_m_queryListStart_0410 __asm__("cWo
  * Ambience, Speech, Camera, Fog, LightGlow, ScreenTint, SkyBox, Sun, Surface, Lighting, Weather, Danger (each
  * allocated with its tag); other kinds leave it unset. Both distances m_x / m_y start at 4286578688.0, the integer
  * 0xFF800000 (the bit pattern of -infinity) converted to float. The query becomes the head of the list at
- * cWorldPainterQuery_m_queryListStart.
+ * cWorldPainterQuery::m_queryListStart.
  *
  * @param type  the region type (On Tour tWorldPainterRegionType): low byte the layer, the id above it
  */
@@ -75,21 +75,17 @@ cWorldPainterQuery::cWorldPainterQuery(tWorldPainterRegionType type) : m_regionT
         m_data = new ("tWPIGD_Danger", 0, 0) tWPInGameData_Danger;
         break;
     }
-    m_next = (cWorldPainterQuery*)cWorldPainterQuery_m_queryListStart_0410;
-    cWorldPainterQuery_m_queryListStart_0410 = this;
+    m_next = (cWorldPainterQuery*)cWorldPainterQuery::m_queryListStart;
+    cWorldPainterQuery::m_queryListStart = this;
 }
 #endif
 
 //100%
 INCLUDE_ASM("worldpainter/worldpainterqueryctor", _$_18cWorldPainterQuery);
 #ifdef SKIP_ASM
-void operator_delete(int* p);
-
-extern cWorldPainterQuery* cWorldPainterQuery_m_queryListStart;
-
 /**
  * Destroys a world painter query: frees its data and unlinks it from the global query list
- * (cWorldPainterQuery_m_queryListStart).
+ * (cWorldPainterQuery::m_queryListStart).
  *
  * When the query is not the list's head the list is walked until the entry before it; the null test after that walk
  * is useless (the walk dereferences each entry first). The inline tWorldPainterQuery destructor then restores the
@@ -98,9 +94,9 @@ extern cWorldPainterQuery* cWorldPainterQuery_m_queryListStart;
 cWorldPainterQuery::~cWorldPainterQuery()
 {
     operator_delete((int*)m_data);
-    cWorldPainterQuery* query = cWorldPainterQuery_m_queryListStart;
+    cWorldPainterQuery* query = cWorldPainterQuery::m_queryListStart;
     if (query == this) {
-        cWorldPainterQuery_m_queryListStart = m_next;
+        cWorldPainterQuery::m_queryListStart = m_next;
     } else {
         while (query->m_next != this) {
             query = query->m_next;
@@ -115,8 +111,6 @@ cWorldPainterQuery::~cWorldPainterQuery()
 //100%
 INCLUDE_ASM("worldpainter/worldpainterqueryctor", cWorldPainterQuery_queryPosition);
 #ifdef SKIP_ASM
-extern int cWorldPainterMan_m_iCurrSection;
-
 struct sHit_0778 {
     unsigned int key;
     tWPData* data;
@@ -152,11 +146,12 @@ static inline void set_0778(tWPInGameData* o, tWPData* d, float v)
  * distance travelled.
  *
  * The result's value is -99999 before the first query; later queries add the distance from the previous (x, z). The
- * cell of the query's layer (id low byte) in the painter map (World +0x8) at cWorldPainterMan_m_iCurrSection is searched for (x, z)
- * (cWorldPainterQuery_lookupRegion); a hit with another key (id >> 8) returns the result unchanged, a missing cell or hit ends the
- * result (end_0778). The first hit sets the data with weight -1 and the distance 0. Later hits use @p blend as the
- * weight; with @p blend == -99999 the weight is 1 (and the distance resets) when the hit's first value lies between 0
- * and the distance travelled, else minus that value. The while loop never repeats (cWorldPainterMan_m_iCurrSection is not advanced).
+ * cell of the query's layer (id low byte) in the painter map (World +0x8) at cWorldPainterMan::m_iCurrSection is
+ * searched for (x, z) (cWorldPainterQuery_lookupRegion); a hit with another key (id >> 8) returns the result
+ * unchanged, a missing cell or hit ends the result (end_0778). The first hit sets the data with weight -1 and the
+ * distance 0. Later hits use @p blend as the weight; with @p blend == -99999 the weight is 1 (and the distance resets)
+ * when the hit's first value lies between 0 and the distance travelled, else minus that value. The while loop never
+ * repeats (cWorldPainterMan::m_iCurrSection is not advanced).
  *
  * @param x  the world x
  * @param z  the world z (On Tour fy)
@@ -175,7 +170,7 @@ const tWPInGameData* cWorldPainterQuery::queryPosition(float x, float z, float b
         float dz = m_y - z;
         m_data->m_wpTravelDistance += SqrtF(dx * dx + dz * dz);
     }
-    int idx = cWorldPainterMan_m_iCurrSection;
+    int idx = cWorldPainterMan::m_iCurrSection;
     m_x = x;
     m_y = z;
     while (valid_0778(&(map->m_pCache)[idx])) {

@@ -85,4 +85,6 @@ CHECK_OFFSET(cFEInput, mpInput, 0x18);
 CHECK_SIZE(cFEInput, 0x1C);
 RETAIL_VTABLE_ALIAS("_vt$8cFEInput", "cFEInput_vtbl")
 
+extern void* cFEInput_vtbl[];
+
 #endif

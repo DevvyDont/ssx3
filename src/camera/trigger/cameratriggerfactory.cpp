@@ -31,23 +31,25 @@
 #include "units.h"
 #include "util/cfm_sav.h"
 #include "be/be.h"
+#include "bx/cubicspline.h"
+#include "bx/mathconst.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "bx/ps2main.h"
+#include "camera/trigger/cameratriggerfactory.h"
+#include "ealib/mem.h"
+#include "fe/ovstate.h"
+#include "libc.h"
+#include "util/objectinterface.h"
+#include "world/world.h"
 
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", get_camaction);
 #ifdef SKIP_ASM
 extern "C" int get_uint(void* reader, void* dst);
-extern "C" int get_cCTActionSwitchCam(void* reader, cCTActionSwitchCam* dst);
-extern "C" int get_cCTActionBoundedCam(void* reader, cCTActionBoundedCam* obj);
-extern "C" int get_cCTActionSpline(void* reader, cCTActionSpline* dst);
-int get_cCTActionNone(void* unused, int* outType);
 // PORT: the game's tagged allocator, bound as a placement operator new.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 
 
-extern t3Vector t3vect_Zero_act __asm__("t3vect_Zero");     // zero vector
-extern void* cCTAction_vtbl[];      // cCTAction vtable
-extern void* cCTActionBoundedCam_vtbl[];      // bounded cam
-extern void* cCTActionSpline_vtbl[];      // spline
 
 // PORT: raw vtable stores stand in for the real virtual classes (vptr at 0x4, after `type`).
 // Classes with their own vtable set `type` in their own ctor, after the derived vptr store.
@@ -96,7 +98,7 @@ struct sCTActBoundedA : sCTActA {
         f1C = 25.0f;
         f18 = 70.0f;
         f24 = 0;
-        f28 = t3vect_Zero_act;
+        f28 = t3vect_Zero;
         f20 = 0;
     }
 };
@@ -153,7 +155,7 @@ cCTActionBoundedCam::cCTActionBoundedCam()
     PitchOffset = 25.0f;
     HeightOffset = 70.0f;
     TargetType = eCTTargetRider;
-    TargetPoint = t3vect_Zero_act;
+    TargetPoint = t3vect_Zero;
     LeadDistance = 0.0f;
 }
 
@@ -255,9 +257,6 @@ extern "C" int get_camaction(void* reader, void** out)
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", get_cCTActionBoundedCam);
 #ifdef SKIP_ASM
 extern "C" int get_float(void* reader, void* dst);
-extern "C" int get_uint(void* reader, void* dst);
-// get_t3Vector returns the byte count read (the unit declares it void*); bind an int-returning alias.
-extern "C" int get_t3Vector_n(void* reader, void* dst) __asm__("get_t3Vector");
 
 /**
  * Reads a bounded-camera action's data from a trigger stream.
@@ -280,7 +279,7 @@ extern "C" int get_cCTActionBoundedCam(void* reader, cCTActionBoundedCam* obj)
     n += get_float(reader, &obj->PitchOffset);
     n += get_float(reader, &obj->LeadDistance);
     n += get_uint(reader, &obj->TargetType);
-    n += get_t3Vector_n(reader, &obj->TargetPoint);
+    n += get_t3Vector(reader, &obj->TargetPoint);
     return n;
 }
 #endif
@@ -288,9 +287,6 @@ extern "C" int get_cCTActionBoundedCam(void* reader, cCTActionBoundedCam* obj)
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", get_cCTActionSwitchCam);
 #ifdef SKIP_ASM
-extern "C" int get_float(void* reader, void* dst);
-extern "C" int get_uint(void* reader, void* dst);
-
 /**
  * Reads a switch-camera action's data from a trigger stream.
  *
@@ -355,7 +351,6 @@ int get_cCTActionNone(void* reader, int* outType)
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", get_camboundobj);
 #ifdef SKIP_ASM
 // PORT: the game's tagged allocator, bound as a placement operator new.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 
 struct sCTVec3G {
     float x, y, z;
@@ -363,12 +358,7 @@ struct sCTVec3G {
     sCTVec3G(float a, float b, float c) : x(a), y(b), z(c) {}
 };
 
-extern sCTVec3G t3vect_Zero;     // zero vector
-extern void* cCTObject_vtbl[];      // cCTObject vtable (the base class; the July preview's _vt$9cCTObject)
-extern void* cCTBoundObjEllipse_vtbl[];      // ellipse
-extern void* cCTBoundObjBox_vtbl[];      // box
-extern void* cCTBoundObjLine_vtbl[];      // line
-extern void* cCTBoundObjPoint_vtbl[];      // point
+extern sCTVec3G t3vect_Zero_view __asm__("t3vect_Zero");     // zero vector
 
 // PORT: raw vtable stores stand in for the real virtual classes: the base ctor stores the
 // cCTObject vtable first and the derived class's vtable last, where g++ 2.95 sets the
@@ -383,7 +373,7 @@ struct sCTBoundObjG {
     sCTBoundObjG(const sCTVec3G& s, void** vt)
     {
         vtable = cCTObject_vtbl;
-        center = t3vect_Zero;
+        center = t3vect_Zero_view;
         f0C = 0;
         f10 = 0;
         f14 = 0;
@@ -408,8 +398,8 @@ struct sCTBoundLineG : sCTBoundObjG {
     sCTBoundLineG() : sCTBoundObjG(sCTVec3G(1.0f, 1.0f, 1.0f), cCTBoundObjLine_vtbl)
     {
         type = 2;
-        pts[0] = t3vect_Zero;
-        pts[1] = t3vect_Zero;
+        pts[0] = t3vect_Zero_view;
+        pts[1] = t3vect_Zero_view;
     }
 };
 
@@ -429,7 +419,7 @@ struct sBoundObjPoint : cCTBoundObjPoint {
 // cCTObject part (position and angles 0, scale 1), then the kind.
 cCTObject::cCTObject()
 {
-    Pos = t3vect_Zero_act;
+    Pos = t3vect_Zero;
     Heading = 0.0f;
     Pitch = 0.0f;
     Roll = 0.0f;
@@ -454,10 +444,6 @@ cCTBoundObjPoint::cCTBoundObjPoint()
 }
 #endif /* !RETAIL_VTABLES */
 
-extern "C" int get_cCTBoundObjEllipse(void* reader, cCTBoundObjEllipse* obj);
-extern "C" int get_cCTBoundObjBox(void* reader, cCTBoundObj* obj);
-extern "C" int get_cCTBoundObjLine(void* reader, cCTBoundObjLine* obj);
-int get_cCTBoundObjPoint(void* self, sBoundObjPoint* obj);
 
 /**
  * Reads a camera bounding object of any type from a trigger stream and allocates it.
@@ -531,9 +517,6 @@ extern "C" int get_camboundobj(void* reader, void** out)
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", get_cCTBoundObjEllipse);
 #ifdef SKIP_ASM
-// get_t3Vector returns the byte count read (the unit declares it void*); bind an int-returning alias.
-extern "C" int get_t3Vector_n(void* reader, void* dst) __asm__("get_t3Vector");
-
 /**
  * Reads an ellipse bounding object's data from a trigger stream.
  *
@@ -548,8 +531,8 @@ extern "C" int get_cCTBoundObjEllipse(void* reader, cCTBoundObjEllipse* obj)
 {
     int n;
     obj->Type = 0;
-    n = get_t3Vector_n(reader, obj->pos());
-    n += get_t3Vector_n(reader, obj->scale());
+    n = get_t3Vector(reader, obj->pos());
+    n += get_t3Vector(reader, obj->scale());
     n += get_float(reader, obj->heading());
     n += get_float(reader, obj->pitch());
     n += get_float(reader, obj->roll());
@@ -560,9 +543,6 @@ extern "C" int get_cCTBoundObjEllipse(void* reader, cCTBoundObjEllipse* obj)
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", get_cCTBoundObjBox);
 #ifdef SKIP_ASM
-// get_t3Vector returns the byte count read (the unit declares it void*); bind an int-returning alias.
-extern "C" int get_t3Vector_n(void* reader, void* dst) __asm__("get_t3Vector");
-
 /**
  * Reads a box bounding object's data from a trigger stream.
  *
@@ -577,8 +557,8 @@ extern "C" int get_cCTBoundObjBox(void* reader, cCTBoundObj* obj)
 {
     int n;
     obj->Type = 1;
-    n = get_t3Vector_n(reader, obj->pos());
-    n += get_t3Vector_n(reader, obj->scale());
+    n = get_t3Vector(reader, obj->pos());
+    n += get_t3Vector(reader, obj->scale());
     n += get_float(reader, obj->heading());
     n += get_float(reader, obj->pitch());
     n += get_float(reader, obj->roll());
@@ -589,9 +569,6 @@ extern "C" int get_cCTBoundObjBox(void* reader, cCTBoundObj* obj)
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", get_cCTBoundObjLine);
 #ifdef SKIP_ASM
-// get_t3Vector returns the byte count read (the unit declares it void*); bind an int-returning alias.
-extern "C" int get_t3Vector_n(void* reader, void* dst) __asm__("get_t3Vector");
-
 /**
  * Reads a line bounding object's data from a trigger stream.
  *
@@ -606,13 +583,13 @@ extern "C" int get_cCTBoundObjLine(void* reader, cCTBoundObjLine* obj)
 {
     int n;
     obj->Type = 2;
-    n = get_t3Vector_n(reader, obj->pos());
-    n += get_t3Vector_n(reader, obj->scale());
+    n = get_t3Vector(reader, obj->pos());
+    n += get_t3Vector(reader, obj->scale());
     n += get_float(reader, obj->heading());
     n += get_float(reader, obj->pitch());
     n += get_float(reader, obj->roll());
-    n += get_t3Vector_n(reader, &obj->Point[0]);
-    n += get_t3Vector_n(reader, &obj->Point[1]);
+    n += get_t3Vector(reader, &obj->Point[0]);
+    n += get_t3Vector(reader, &obj->Point[1]);
     return n;
 }
 #endif
@@ -635,24 +612,21 @@ int get_cCTBoundObjPoint(void* self, sBoundObjPoint* obj)
 {
     obj->Type = 3;
     t3Vector* result = obj->pos();
-    return get_t3Vector_n(self, result);
+    return get_t3Vector(self, result);
 }
 #endif
 
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", get_camspline);
 #ifdef SKIP_ASM
-// get_t3Vector returns the byte count read (the unit declares it void*); bind an int-returning alias.
-extern "C" int get_t3Vector_n(void* reader, void* dst) __asm__("get_t3Vector");
-
 struct sCTSplineG : sCTBoundObjG {
     sCTVec3G pts[4];    // 0x28
     sCTSplineG() : sCTBoundObjG(sCTVec3G(1.0f, 1.0f, 1.0f), cCTObject_vtbl)
     {
-        pts[0] = t3vect_Zero;
-        pts[1] = t3vect_Zero;
-        pts[2] = t3vect_Zero;
-        pts[3] = t3vect_Zero;
+        pts[0] = t3vect_Zero_view;
+        pts[1] = t3vect_Zero_view;
+        pts[2] = t3vect_Zero_view;
+        pts[3] = t3vect_Zero_view;
     }
 };
 
@@ -661,10 +635,10 @@ struct sCTSplineG : sCTBoundObjG {
 // host's vtable holds the same functions.
 cCTSpline::cCTSpline()
 {
-    Point[0] = t3vect_Zero_act;
-    Point[1] = t3vect_Zero_act;
-    Point[2] = t3vect_Zero_act;
-    Point[3] = t3vect_Zero_act;
+    Point[0] = t3vect_Zero;
+    Point[1] = t3vect_Zero;
+    Point[2] = t3vect_Zero;
+    Point[3] = t3vect_Zero;
 }
 #endif /* !RETAIL_VTABLES */
 
@@ -687,15 +661,15 @@ extern "C" int get_camspline(void* reader, cCTSpline** out)
 #else
     *out = new ("Camera Trigger Spline", 0, 0) cCTSpline;     // overrides nothing (see cCTSpline::cCTSpline)
 #endif /* RETAIL_VTABLES */
-    n = get_t3Vector_n(reader, (*out)->pos());
-    n += get_t3Vector_n(reader, (*out)->scale());
+    n = get_t3Vector(reader, (*out)->pos());
+    n += get_t3Vector(reader, (*out)->scale());
     n += get_float(reader, (*out)->heading());
     n += get_float(reader, (*out)->pitch());
     n += get_float(reader, (*out)->roll());
-    n += get_t3Vector_n(reader, &(*out)->Point[0]);
-    n += get_t3Vector_n(reader, &(*out)->Point[1]);
-    n += get_t3Vector_n(reader, &(*out)->Point[2]);
-    n += get_t3Vector_n(reader, &(*out)->Point[3]);
+    n += get_t3Vector(reader, &(*out)->Point[0]);
+    n += get_t3Vector(reader, &(*out)->Point[1]);
+    n += get_t3Vector(reader, &(*out)->Point[2]);
+    n += get_t3Vector(reader, &(*out)->Point[3]);
     return n;
 }
 #endif
@@ -703,9 +677,6 @@ extern "C" int get_camspline(void* reader, cCTSpline** out)
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", cCTVolume_getBoundaryPointClosestTo);
 #ifdef SKIP_ASM
-
-extern "C" float logf(float x);
-
 static inline t4Vector Center_171FA8(const tBoundBox& b)
 {
     return Vec4Scale(Vec4Add(b.MinPoint, b.MaxPoint), 0.5f);
@@ -758,8 +729,6 @@ t4Vector cCTVolume::getBoundaryPointClosestTo(const t4Vector& pos, float step)
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", cCTVolumeEllipse_boundBox);
 #ifdef SKIP_ASM
-extern "C" float GetMaxElement(float* v);
-
 struct sCTVec3K2 {
     float x, y, z;
     sCTVec3K2() {}
@@ -859,11 +828,6 @@ struct t4MatrixVU0 : t4Matrix {
     t4MatrixVU0& operator=(const t4MatrixVU0& o) { Mat4CopySetReorderVolatile(this, &o); return *this; }
 };
 
-extern t4Matrix t4mat_Identity_v172278 __asm__("t4mat_Identity");
-extern t4Vector t4vect_XAxis_v172278 __asm__("t4vect_XAxis");
-extern t4Vector t4vect_YAxis_v172278 __asm__("t4vect_YAxis");
-extern t4Vector t4vect_ZAxis_v172278 __asm__("t4vect_ZAxis");
-extern "C" void fSinCos(float* sout, float* cout, float x);
 
 // PORT: PS2-only VU0 inline asm (scale the rows of m by s.x, s.y, s.z, s.w).
 static inline t4MatrixVU0 vu0ScaleMtx_172278(const t4Matrix& m, const t4Vector& s)
@@ -969,13 +933,13 @@ static inline void RotAxis_172278(t4Matrix* m, const t4Vector& axis, float angle
 // Ellipsoid volume test: is p inside the unit sphere after the inverse transform?
 bool cCTVolumeEllipse::containsPoint(const t4Vector& point)
 {
-    t4MatrixVU0 toLocal(t4mat_Identity_v172278);
+    t4MatrixVU0 toLocal(t4mat_Identity);
     float one = 1.0f;
     toLocal = vu0ScaleMtx_172278(toLocal,
                                  t4VectorXYZW(one / Scale.x, one / Scale.y, one / Scale.z, one));
-    RotAxis_172278(&toLocal, t4vect_ZAxis_v172278, -Heading);
-    RotAxis_172278(&toLocal, t4vect_YAxis_v172278, -Roll);
-    RotAxis_172278(&toLocal, t4vect_XAxis_v172278, -Pitch);
+    RotAxis_172278(&toLocal, t4vect_ZAxis, -Heading);
+    RotAxis_172278(&toLocal, t4vect_YAxis, -Roll);
+    RotAxis_172278(&toLocal, t4vect_XAxis, -Pitch);
     Mat4TranslateLocalSetReorderVolatile(&toLocal, t4VectorXYZW(-Pos, one));
     t4Vector localPt = Mat4MulVecSetReorderVolatile(toLocal, point);
     return localPt.x * localPt.x + localPt.y * localPt.y + localPt.z * localPt.z <= one;
@@ -985,8 +949,6 @@ bool cCTVolumeEllipse::containsPoint(const t4Vector& point)
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", cCTVolumeBox_boundBox);
 #ifdef SKIP_ASM
-extern "C" float GetMaxElement(float* v);
-
 struct sCTVec3K2b {
     float x, y, z;
     sCTVec3K2b() {}
@@ -1063,15 +1025,10 @@ INCLUDE_ASM("camera/trigger/cameratriggerfactory", cCTVolumeBox_containsPoint);
 // From peak3project's fork (github.com/peak3project/ssx3).
 #include "bx/math3d.h"
 
-extern t4Vector t4vect_XAxis;
 
-extern t4Vector t4vect_YAxis_28F8 __asm__("t4vect_YAxis");
 
-extern t4Vector t4vect_ZAxis_28F8 __asm__("t4vect_ZAxis");
 
-extern t4Matrix t4mat_Identity_28F8 __asm__("t4mat_Identity");
 
-extern "C" void fSinCos(float* sout, float* cout, float x);
 
 
 struct sVec3_28F8 {
@@ -1277,7 +1234,7 @@ extern t4Vector D_004C5480[3];      // static local: the three box axes
 // cCTVolumeBox: is pt inside the (rotated) box?
 bool cCTVolumeBox::containsPoint(const t4Vector& pt)
 {
-    sMtx_28F8 toLocal = (const sMtx_28F8&)t4mat_Identity_28F8;
+    sMtx_28F8 toLocal = (const sMtx_28F8&)t4mat_Identity;
     {
         sMtx_28F8* toLocalPtr = &toLocal;
         sMtx_28F8 R;
@@ -1287,7 +1244,7 @@ bool cCTVolumeBox::containsPoint(const t4Vector& pt)
     {
         sMtx_28F8* toLocalPtr = &toLocal;
         sMtx_28F8 R;
-        ROT_28F8(R, &t4vect_ZAxis_28F8.x, -Heading);
+        ROT_28F8(R, &t4vect_ZAxis.x, -Heading);
         *toLocalPtr *= R;
     }
     vu0MulVecRow3_28F8(&toLocal, sVec4_28F8(sVec3_28F8(-Pos.x, -Pos.y, -Pos.z), 1.0f));
@@ -1297,8 +1254,8 @@ bool cCTVolumeBox::containsPoint(const t4Vector& pt)
     t4Vector dmax = Vec4Sub(localPt, sVec4_28F8(Scale.x, Scale.y, Scale.z, 1.0f));
     if (cCTVolumeBox_containsPoint_initFlag == 0) {
         D_004C5480[0] = t4vect_XAxis;
-        D_004C5480[1] = t4vect_YAxis_28F8;
-        D_004C5480[2] = t4vect_ZAxis_28F8;
+        D_004C5480[1] = t4vect_YAxis;
+        D_004C5480[2] = t4vect_ZAxis;
         cCTVolumeBox_containsPoint_initFlag = 1;
     }
     for (int i = 0; i < 3; i++) {
@@ -1319,11 +1276,6 @@ bool cCTVolumeBox::containsPoint(const t4Vector& pt)
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", get_camvolume);
 #ifdef SKIP_ASM
-extern "C" int get_cCTVolumeEllipse(void* reader, cCTVolumeEllipse* obj);
-extern "C" int get_cCTVolumeBox(void* reader, cCTVolume* obj);
-extern void* cCTVolumeEllipse_vtbl[];      // volume ellipse vtable
-extern void* cCTVolumeBox_vtbl[];      // volume box vtable
-
 struct sCTVolEllG : sCTBoundObjG {
     int type;           // 0x28
     sCTVolEllG() : sCTBoundObjG(sCTVec3G(1.0f, 1.0f, 1.0f), cCTVolumeEllipse_vtbl) { type = 0; }
@@ -1409,9 +1361,6 @@ extern "C" int get_camvolume(void* reader, void** out)
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", get_cCTVolumeEllipse);
 #ifdef SKIP_ASM
-// get_t3Vector returns the byte count read (the unit declares it void*); bind an int-returning alias.
-extern "C" int get_t3Vector_n(void* reader, void* dst) __asm__("get_t3Vector");
-
 /**
  * Reads an ellipse (sphere) trigger volume's data from a trigger stream.
  *
@@ -1426,8 +1375,8 @@ extern "C" int get_cCTVolumeEllipse(void* reader, cCTVolumeEllipse* obj)
 {
     int n;
     obj->Type = 0;
-    n = get_t3Vector_n(reader, obj->pos());
-    n += get_t3Vector_n(reader, obj->scale());
+    n = get_t3Vector(reader, obj->pos());
+    n += get_t3Vector(reader, obj->scale());
     n += get_float(reader, obj->heading());
     n += get_float(reader, obj->pitch());
     n += get_float(reader, obj->roll());
@@ -1438,9 +1387,6 @@ extern "C" int get_cCTVolumeEllipse(void* reader, cCTVolumeEllipse* obj)
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", get_cCTVolumeBox);
 #ifdef SKIP_ASM
-// get_t3Vector returns the byte count read (the unit declares it void*); bind an int-returning alias.
-extern "C" int get_t3Vector_n(void* reader, void* dst) __asm__("get_t3Vector");
-
 /**
  * Reads a box trigger volume's data from a trigger stream.
  *
@@ -1455,8 +1401,8 @@ extern "C" int get_cCTVolumeBox(void* reader, cCTVolume* obj)
 {
     int n;
     obj->Type = 1;
-    n = get_t3Vector_n(reader, obj->pos());
-    n += get_t3Vector_n(reader, obj->scale());
+    n = get_t3Vector(reader, obj->pos());
+    n += get_t3Vector(reader, obj->scale());
     n += get_float(reader, obj->heading());
     n += get_float(reader, obj->pitch());
     n += get_float(reader, obj->roll());
@@ -1494,8 +1440,6 @@ extern "C" float GetMaxElement(float* halfExtents)
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", cTriggerAlgorithm_cTriggerAlgorithm);
 #ifdef SKIP_ASM
-extern t4Vector t4vect_Origin_00173208 __asm__("t4vect_Origin");
-
 /**
  * Constructs a trigger camera algorithm: a chase camera that follows the rider from a configurable distance and angle.
  *
@@ -1516,7 +1460,7 @@ cTriggerAlgorithm::cTriggerAlgorithm()
     IdealDist = 400.0f;
     LeadDistance = 0.0f;
     PitchOffset = 20.0f;
-    Position = t4vect_Origin_00173208;
+    Position = t4vect_Origin;
     AlgorithmType = CAMERA_ALGORITHM_TRIGGER_GENERIC;
     Pitch = 0.0f;
     Heading = 0.0f;
@@ -1548,10 +1492,7 @@ struct sVec2 {
     sVec2(float ax, float ay) : x(ax), y(ay) {}
 };
 
-extern t4Vector t4vect_ZAxis_32E8 __asm__("t4vect_ZAxis");
 
-extern "C" float func_0031C228(float x);
-extern "C" void fSinCos(float* sout, float* cout, float x);
 
 static inline float wrap_1732E8(float x)
 {
@@ -1607,7 +1548,7 @@ void cTriggerAlgorithm::snap(int key)
         cCameraTarget* frontTarget = Target;
         riderFront = frontTarget->getFront();
     }
-    Vec4AddInPlaceSplit(focusPos, Vec4ScaleOffsettable(t4vect_ZAxis_32E8, HeightOffset));
+    Vec4AddInPlaceSplit(focusPos, Vec4ScaleOffsettable(t4vect_ZAxis, HeightOffset));
     Vec4AddInPlaceSplit(focusPos, Vec4ScaleOffsettable(riderFront, LeadDistance));
     Heading = wrap_1732E8(Atan2_1732E8(riderFront.y, riderFront.x));
     float frontPitch = Atan2_1732E8(riderFront.z, Len2_1732E8(sVec2(riderFront.x, riderFront.y)));
@@ -1628,8 +1569,6 @@ void cTriggerAlgorithm::snap(int key)
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", cTriggerAlgorithm_snapCurrent);
 #ifdef SKIP_ASM
-
-
 /**
  * Snaps a trigger camera for the rider it currently follows.
  *
@@ -1660,10 +1599,7 @@ INCLUDE_ASM("camera/trigger/cameratriggerfactory", cTriggerAlgorithm_update);
 // 2-float vector (the horizontal part of a direction, for pitch = atan2(z, |xy|)).
 
 
-extern t4Vector t4vect_ZAxis_36E0 __asm__("t4vect_ZAxis");
 
-extern "C" float func_0031C228(float x);
-extern "C" void fSinCos(float* s, float* c, float angle);
 
 // a - b, as Vec4Sub. The PS2 build's form is g++'s named return value: the asm stores straight into the caller's
 // result.
@@ -1736,7 +1672,7 @@ void cTriggerAlgorithm::update()
     t4Vector riderFront = Target->getFront();
     {
         t4Vector scaledVec;
-        Vec4ScaleOffsettableOutCopy(scaledVec, t4vect_ZAxis_36E0, HeightOffset);
+        Vec4ScaleOffsettableOutCopy(scaledVec, t4vect_ZAxis, HeightOffset);
         Vec4AddInPlace(focusPos, scaledVec);
         Vec4ScaleOffsettableOutCopy(scaledVec, riderFront, LeadDistance);
         Vec4AddInPlace(focusPos, scaledVec);
@@ -1795,13 +1731,6 @@ void cTriggerAlgorithm::update()
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", cTriggerAlgorithm_getPose);
 #ifdef SKIP_ASM
-
-
-
-extern t4Matrix t4mat_Identity;
-extern t4Vector t4vect_YAxis;
-extern t4Vector t4vect_ZAxis_v173E40 __asm__("t4vect_ZAxis");
-extern "C" void fSinCos(float* sout, float* cout, float x);
 extern "C" tPose tPose_tPose(t4Matrix* m);
 
 static inline void SinCos_173E40(float* s, float* c, float angle)
@@ -1860,7 +1789,7 @@ tPose cTriggerAlgorithm::getPose()
     Mat4CopySetReorderVolatile(&poseMtx, &t4mat_Identity);
     Mat4TranslateLocalSetReorderVolatile(&poseMtx, *(&Position));
     RotAxis_173E40(&poseMtx, t4vect_YAxis, -Pitch);
-    RotAxis_173E40(&poseMtx, t4vect_ZAxis_v173E40, Heading);
+    RotAxis_173E40(&poseMtx, t4vect_ZAxis, Heading);
     return tPose_tPose(&poseMtx);
 }
 #endif
@@ -1908,9 +1837,7 @@ INCLUDE_ASM("camera/trigger/cameratriggerfactory", cBoundedAlgorithm_update);
 // 2-float vector (the horizontal part of a direction, for pitch = atan2(z, |xy|)).
 
 
-extern t4Vector t4vect_ZAxis_4200 __asm__("t4vect_ZAxis");
 
-extern "C" float func_0031C228(float x);
 
 static inline float Len2_174200(const sVec2& v)
 {
@@ -1970,7 +1897,7 @@ void cBoundedAlgorithm::update()
         Vec4ScaleOffsettableOutCopy(leadOffset, riderFront, k);
         Vec4AddOutCopy(leadPos, riderPos, leadOffset);
         t4Vector heightLift;
-        Vec4ScaleOffsettableOutCopy(heightLift, t4vect_ZAxis_4200, HeightOffset);
+        Vec4ScaleOffsettableOutCopy(heightLift, t4vect_ZAxis, HeightOffset);
         Vec4AddOutCopy(lookTarget, leadPos, heightLift);
     }
     CamTargetPos = lookTarget;
@@ -1996,9 +1923,7 @@ INCLUDE_ASM("camera/trigger/cameratriggerfactory", cBoundedAlgorithm_snap);
 // 2-float vector (the horizontal part of a direction, for pitch = atan2(z, |xy|)).
 
 
-extern t4Vector t4vect_ZAxis_44B0 __asm__("t4vect_ZAxis");
 
-extern "C" float func_0031C228(float x);
 
 static inline float Len2_1744B0(const sVec2& v)
 {
@@ -2061,7 +1986,7 @@ void cBoundedAlgorithm::snap(int subjectId)
         Vec4ScaleOffsettableOutCopy(leadOffset, riderFront, k);
         Vec4AddOutCopy(leadPos, riderPos, leadOffset);
         t4Vector heightLift;
-        Vec4ScaleOffsettableOutCopy(heightLift, t4vect_ZAxis_44B0, HeightOffset);
+        Vec4ScaleOffsettableOutCopy(heightLift, t4vect_ZAxis, HeightOffset);
         Vec4AddOutCopy(lookTarget, leadPos, heightLift);
     }
     cCTActionBoundedCam* act2 = BoundAction;
@@ -2083,8 +2008,6 @@ void cBoundedAlgorithm::snap(int subjectId)
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", cBoundedAlgorithm_snapCurrent);
 #ifdef SKIP_ASM
-
-
 /**
  * Snaps a bounded trigger camera for the rider it currently follows.
  *
@@ -2125,7 +2048,6 @@ INCLUDE_ASM("camera/trigger/cameratriggerfactory", nash_privy_QueryHelper_helpX)
 // Camera-trigger octree query (REF crates/ssx3-game/src/game/camera/trigger/cameratriggerfactory.rs,
 // "CollectOctreeTriggersInBox"): adds the node's triggers, then visits the eight children whose
 // cell (grown by 0.2) overlaps the box; children wholly inside take the plain subtree walk.
-extern "C" void descend(nash_Cell* node, CameraCollisionCallback* ctx);
 
 // The camera collision callback on one cell's typed list (descend's loop): flags or adds each trigger whose volume
 // holds the rider.
@@ -2333,7 +2255,6 @@ INCLUDE_ASM("camera/trigger/cameratriggerfactory", func_00175A20);
 // From peak3project's fork (github.com/peak3project/ssx3).
 CFM_SAV_DECLARE(cameratrigger)
 extern int D_004A4DF0;
-void sti_00175A20(int init, int prio) __asm__("func_00175A20");
 /**
  * Runs the static constructors or destructors of this unit's globals (g++'s static initialization and destruction).
  *
@@ -2346,7 +2267,7 @@ void sti_00175A20(int init, int prio) __asm__("func_00175A20");
  * @param init  1 to construct, 0 to destroy
  * @param prio  the init priority; only 0xFFFF is handled
  */
-void sti_00175A20(int init, int prio)
+void func_00175A20(int init, int prio)
 {
     if (prio == DEFAULT_INIT_PRIORITY) {
         if (init) {
@@ -2364,8 +2285,6 @@ void sti_00175A20(int init, int prio)
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", cCameraAlgorithm__cCameraAlgorithm1);
 #ifdef SKIP_ASM
-extern void* cCameraAlgorithm_vtbl[];
-
 /**
  * Destroys a camera algorithm base object: an unreferenced copy of cCameraAlgorithm__cCameraAlgorithm.
  *
@@ -2433,7 +2352,7 @@ extern "C" float func_001762B8(void) {
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", func_001762C8);
 #ifdef SKIP_ASM
 // PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
-extern long long t4vect_Zero;
+extern long long t4vect_Zero_view __asm__("t4vect_Zero");
 
 /**
  * Returns the zero vector as the target position: an unreferenced copy of the base camera algorithm's getTargetPos
@@ -2445,7 +2364,7 @@ extern long long t4vect_Zero;
  * @return @p result
  */
 extern "C" long long *func_001762C8(long long *result) {
-    *result = t4vect_Zero;
+    *result = t4vect_Zero_view;
     return result;
 }
 #endif
@@ -2506,9 +2425,6 @@ extern "C" int func_00176320(void) {
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", cScriptAlgorithm__cScriptAlgorithm);
 #ifdef SKIP_ASM
-extern void* cCameraAlgorithm_vtbl[];
-void operator_delete(int* ptr);
-
 /**
  * Destroys a script camera algorithm base: restores cCameraAlgorithm's vtable and frees the object when asked.
  *
@@ -2715,7 +2631,6 @@ t3Vector* cCTObject::scale()
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", cCTVolume_cCTVolume);
 #ifdef SKIP_ASM
 #if RETAIL_VTABLES
-extern void* cCTVolume_vtbl[];
 
 // The abstract volume's constructor (cCTObject defaults, then its own vtable), like sCTVolEllG / sCTVolBoxG.
 struct sCTVolumeG : sCTBoundObjG {
@@ -2865,8 +2780,8 @@ struct sCTBoundLineK : sCTBoundObjG {
 sCTBoundLineK::sCTBoundLineK() : sCTBoundObjG(sCTVec3G(1.0f, 1.0f, 1.0f), cCTBoundObjLine_vtbl)
 {
     type = 2;
-    pts[0] = t3vect_Zero;
-    pts[1] = t3vect_Zero;
+    pts[0] = t3vect_Zero_view;
+    pts[1] = t3vect_Zero_view;
 }
 #else
 /**
@@ -2878,8 +2793,8 @@ sCTBoundLineK::sCTBoundLineK() : sCTBoundObjG(sCTVec3G(1.0f, 1.0f, 1.0f), cCTBou
 cCTBoundObjLine::cCTBoundObjLine()
 {
     Type = eCTBoundObjLine;
-    Point[0] = t3vect_Zero_act;
-    Point[1] = t3vect_Zero_act;
+    Point[0] = t3vect_Zero;
+    Point[1] = t3vect_Zero;
 }
 #endif /* RETAIL_VTABLES */
 #endif
@@ -2917,7 +2832,6 @@ extern "C" int cCTBoundObjLine_point2(int boundLine) {
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", cCTBoundObjPoint_limitPoint);
 #ifdef SKIP_ASM
-
 /**
  * Limits a world point to a point shape, which means replacing it with the shape's position.
  *
@@ -2973,7 +2887,6 @@ void cCTActionSpline::purge()
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", descend);
 #ifdef SKIP_ASM
-
 /**
  * Runs the camera-trigger collision callback on an octree cell and, recursively, on all its children.
  *
@@ -3023,7 +2936,6 @@ extern "C" void descend(nash_Cell* node, CameraCollisionCallback* ctx)
 }
 #endif
 
-extern "C" void func_00175A20(int, int);
 
 //99.38%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", func_00176A28__FPv);
@@ -3039,7 +2951,6 @@ void func_00176A28(void* self)
 }
 #endif
 
-extern "C" void func_00175A20(int, int);
 
 //99.38%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", func_00176A48__FPv);
@@ -3117,7 +3028,6 @@ void cDEFAULT_2ChaseAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* 
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", cDEFAULT_2ChaseAlgorithm_update);
 #ifdef SKIP_ASM
-extern "C" void cLookAtChaseAlgorithm_updateFollowDistance(void* self, void* info, float a, float b, float c, float d, float e, float f, float g);
 // PORT: the camera.cpp definition takes 7 floats; this caller passes an 8th in $f19.
 extern "C" void cLookAtChaseAlgorithm_updateHandplant(void* self, void* info, float a, float b, float c, float d, float e, float f,
                               float g, float h);
@@ -3139,7 +3049,7 @@ void cDEFAULT_2ChaseAlgorithm::update()
     setupHalfPipeCam(info);
     updateCamTarget(info);
     setupCamDirection(info);
-    cLookAtChaseAlgorithm_updateFollowDistance(((char*)this), &info, 222.84578f, 5.916395f,
+    cLookAtChaseAlgorithm_updateFollowDistance(((char*)this), (char*)(&info), 222.84578f, 5.916395f,
             76.68663f, 5.25f,
                   1.7668397f, 0.92397803f, 0.907415f);
     updateDropWithSpeed(&info, 5.748742f, 27.034973f, 8.82035f, 7.998478f, 0.97839177f);
@@ -3159,7 +3069,6 @@ void cDEFAULT_2ChaseAlgorithm::update()
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", cDEFAULT_2ChaseAlgorithm_snap);
 #ifdef SKIP_ASM
-
 /**
  * Snaps the DEFAULT_2 chase camera when @p id is the followed rider's subject id.
  *
@@ -3256,10 +3165,7 @@ void cDEFAULT_3ChaseAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* 
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", cDEFAULT_3ChaseAlgorithm_update);
 #ifdef SKIP_ASM
-extern "C" void cLookAtChaseAlgorithm_updateFollowDistance(void* self, void* info, float a, float b, float c, float d, float e, float f, float g);
 // PORT: the camera.cpp definition takes 7 floats; this caller passes an 8th in $f19.
-extern "C" void cLookAtChaseAlgorithm_updateHandplant(void* self, void* info, float a, float b, float c, float d, float e, float f,
-                              float g, float h);
 
 
 /**
@@ -3277,7 +3183,7 @@ void cDEFAULT_3ChaseAlgorithm::update()
     setupHalfPipeCam(info);
     updateCamTarget(info);
     setupCamDirection(info);
-    cLookAtChaseAlgorithm_updateFollowDistance(((char*)this), &info, 300.92493f, 11.549837f,
+    cLookAtChaseAlgorithm_updateFollowDistance(((char*)this), (char*)(&info), 300.92493f, 11.549837f,
             76.68663f, 10.755208f,
                   1.7668397f, 0.92397803f, 0.907415f);
     updateDropWithSpeed(&info, 11.678784f, 31.225603f, 11.392387f, 9.33469f, 0.97839177f);
@@ -3377,10 +3283,7 @@ void cDEFAULT_4ChaseAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* 
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", cDEFAULT_4ChaseAlgorithm_update);
 #ifdef SKIP_ASM
-extern "C" void cLookAtChaseAlgorithm_updateFollowDistance(void* self, void* info, float a, float b, float c, float d, float e, float f, float g);
 // PORT: the camera.cpp definition takes 7 floats; this caller passes an 8th in $f19.
-extern "C" void cLookAtChaseAlgorithm_updateHandplant(void* self, void* info, float a, float b, float c, float d, float e, float f,
-                              float g, float h);
 
 
 /**
@@ -3398,7 +3301,7 @@ void cDEFAULT_4ChaseAlgorithm::update()
     setupHalfPipeCam(info);
     updateCamTarget(info);
     setupCamDirection(info);
-    cLookAtChaseAlgorithm_updateFollowDistance(((char*)this), &info, 505.79816f, 11.549837f,
+    cLookAtChaseAlgorithm_updateFollowDistance(((char*)this), (char*)(&info), 505.79816f, 11.549837f,
             76.68663f, 11.381945f,
                   1.7668397f, 0.92397803f, 0.907415f);
     updateDropWithSpeed(&info, 13.021197f, 98.84776f, 12.293619f, 13.058301f, 0.97839177f);
@@ -3439,9 +3342,6 @@ void cDEFAULT_4ChaseAlgorithm::snap(int id)
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", cDirectionChaseAlgorithm_update);
 #ifdef SKIP_ASM
-extern "C" void cLookAtChaseAlgorithm_updateFollowDistance(void* self, void* info, float a, float b, float c, float d, float e, float f, float g);
-
-
 /**
  * Runs one frame of a direction chase camera: a chase pose whose eye always looks along one compass heading.
  *
@@ -3459,7 +3359,7 @@ void cDirectionChaseAlgorithm::update()
     setupHalfPipeCam(info);
     updateCamTarget(info);
     setupCamDirection(info);
-    cLookAtChaseAlgorithm_updateFollowDistance(((char*)this), &info, 356.42517f, 0.0f, 76.68663f,
+    cLookAtChaseAlgorithm_updateFollowDistance(((char*)this), (char*)(&info), 356.42517f, 0.0f, 76.68663f,
             0.0f, 1.6834967f,
                   0.92397803f, 0.907415f);
     updateDropWithSpeed(&info, 0.0f, -168.60406f, 0.0f, 0.0f, 0.97839177f);
@@ -3597,7 +3497,6 @@ extern "C" void func_00177650(int initialize, int priority)
 }
 #endif
 
-extern "C" void func_00177650(int, int);
 
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", func_00177E28);
@@ -3686,7 +3585,6 @@ void cSPOKEChaseAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* out)
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", cSPOKEChaseAlgorithm_getRiderPosition);
 #ifdef SKIP_ASM
-
 /**
  * Returns the point the SPOKE camera follows: 20 % of the rider's slot-5 vector and 80 % of the target position.
  *
@@ -3713,7 +3611,6 @@ INCLUDE_ASM("camera/trigger/cameratriggerfactory", cSPOKEChaseAlgorithm_getDesir
 // sVEntry<void> is a raw slot). Virtual calls in this unit go through these by hand.
 
 
-extern t4Vector t4vect_ZAxis_7FC0 __asm__("t4vect_ZAxis");
 
 // (prototype from their definition at line 4013)
 
@@ -3775,7 +3672,7 @@ t4Vector cSPOKEChaseAlgorithm::getDesiredPosition(const t4Vector& in)
         ctDivEq_7FC0(lookDir, len);
     LastLookDir = lookDir;
     t4Vector desiredPos = Vec4Sub(Vec4Add(getRiderPosition(),
-                                          Vec4ScaleOffsettable(&t4vect_ZAxis_7FC0, 30.0f)),
+                                          Vec4ScaleOffsettable(&t4vect_ZAxis, 30.0f)),
                                   Vec4Scale(lookDir, 250.0f));
     return desiredPos;
 }
@@ -3787,7 +3684,6 @@ INCLUDE_ASM("camera/trigger/cameratriggerfactory", cSPOKEChaseAlgorithm_update);
 // From peak3project's fork (github.com/peak3project/ssx3).
 #include "bx/math3d.h"
 
-extern t4Vector t4vect_ZAxis_8208 __asm__("t4vect_ZAxis");
 
 // The per-frame camera input record (0x70 bytes) that cLookAtChaseAlgorithm_setupChaseData_8208 (camera/camera) fills from the target.
 struct sCamInfo {
@@ -3845,7 +3741,7 @@ void cSPOKEChaseAlgorithm::update()
         Vec4AddOutCopy(scratchVec, keptEye, Vec4Scale(getDesiredPosition(info.dir), newWeight));
         Position = scratchVec;
     }
-    Vec4AddOutCopy(scratchVec, getRiderPosition(), Vec4ScaleOffsettable(&t4vect_ZAxis_8208, 37.0f));
+    Vec4AddOutCopy(scratchVec, getRiderPosition(), Vec4ScaleOffsettable(&t4vect_ZAxis, 37.0f));
     CamTargetPos = scratchVec;
 }
 #endif
@@ -3860,7 +3756,6 @@ INCLUDE_ASM("camera/trigger/cameratriggerfactory", cSPOKEChaseAlgorithm_snap);
 // sVEntry<void> is a raw slot). Virtual calls in this unit go through these by hand.
 
 
-extern t4Vector t4vect_ZAxis_83E0 __asm__("t4vect_ZAxis");
 
 
 
@@ -3883,7 +3778,7 @@ void cSPOKEChaseAlgorithm::snap(int id)
         subject = Target;
         Position = getDesiredPosition(subject->getVelocity());
         CamTargetPos = Vec4Add(getRiderPosition(),
-                               Vec4ScaleOffsettable(&t4vect_ZAxis_83E0, 37.0f));
+                               Vec4ScaleOffsettable(&t4vect_ZAxis, 37.0f));
         cLookAtChaseAlgorithm::snap(id);
         setupInitialCamDir(559.744f, 300.0f);
         update();
@@ -3958,7 +3853,6 @@ void cSUPERPIPEChaseAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* 
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", cSUPERPIPEChaseAlgorithm_getIdealPosition);
 #ifdef SKIP_ASM
-
 /**
  * Returns the SUPERPIPE camera's ideal eye: on the pipe's axis level with the rider, 1500 units back toward Point2.
  *
@@ -3987,7 +3881,6 @@ INCLUDE_ASM("camera/trigger/cameratriggerfactory", cSUPERPIPEChaseAlgorithm_getI
 // sVEntry<void> is a raw slot). Virtual calls in this unit go through these by hand.
 
 
-extern t4Vector t4vect_ZAxis_8758 __asm__("t4vect_ZAxis");
 
 
 /**
@@ -3997,7 +3890,7 @@ extern t4Vector t4vect_ZAxis_8758 __asm__("t4vect_ZAxis");
  */
 t4Vector cSUPERPIPEChaseAlgorithm::getIdealTargetPos()
 {
-    return Vec4Add(Target->getPosition(), Vec4ScaleOffsettable(&t4vect_ZAxis_8758, -100.0f));
+    return Vec4Add(Target->getPosition(), Vec4ScaleOffsettable(&t4vect_ZAxis, -100.0f));
 }
 #endif
 
@@ -4008,7 +3901,6 @@ INCLUDE_ASM("camera/trigger/cameratriggerfactory", cSUPERPIPEChaseAlgorithm_upda
 #include "bx/math3d.h"
 #include "object/being.h"
 
-extern t4Vector t4vect_XAxis;
 
 // The per-frame camera input record (0x70 bytes) that cLookAtChaseAlgorithm_setupChaseData_87E0 (camera/camera) fills from the target.
 
@@ -4040,8 +3932,6 @@ void cSUPERPIPEChaseAlgorithm::update()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", cSUPERPIPEChaseAlgorithm_snap);
 #ifdef SKIP_ASM
-
-
 extern "C" t4Vector cSUPERPIPEChaseAlgorithm_getIdealPosition(void* self);
 extern "C" t4Vector cSUPERPIPEChaseAlgorithm_getIdealTargetPos(void* self);
 
@@ -4070,9 +3960,6 @@ void cSUPERPIPEChaseAlgorithm::snap(int id)
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", cPOST_RACE_1ChaseAlgorithm_cPOST_RACE_1ChaseAlgorithm);
 #ifdef SKIP_ASM
-
-extern t4Vector t4vect_XAxis_v1789E8 __asm__("t4vect_XAxis");
-
 /**
  * Constructs the post-race chase camera, fixing its start direction from the rider's motion.
  *
@@ -4095,7 +3982,7 @@ cPOST_RACE_1ChaseAlgorithm::cPOST_RACE_1ChaseAlgorithm(cRiderCameraTarget* src)
     if (len > 0.01f)
         Vec4DivInPlace(*(&StartDir), len);
     else
-        *(&StartDir) = t4vect_XAxis_v1789E8;
+        *(&StartDir) = t4vect_XAxis;
 }
 #endif
 
@@ -4144,13 +4031,6 @@ void cPOST_RACE_1ChaseAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", cPOST_RACE_1ChaseAlgorithm_update);
 #ifdef SKIP_ASM
-extern "C" float fCos(float x);
-extern "C" void fSinCos(float* s, float* c, float angle);
-
-
-
-extern t4Vector t4vect_ZAxis;
-
 static inline float wrap_00178BB0(float x)
 {
     return x - FloorF(x * (1.0f / 6.2831855f) + 0.5f) * 6.2831855f;
@@ -4206,7 +4086,6 @@ void cPOST_RACE_1ChaseAlgorithm::update()
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", cPOST_RACE_1ChaseAlgorithm_snap);
 #ifdef SKIP_ASM
-
 /**
  * Snaps the post-race chase camera when @p id is the followed rider's subject id.
  *
@@ -4268,7 +4147,6 @@ extern "C" void func_00178F58(int initialize, int priority)
 }
 #endif
 
-extern "C" void func_00178F58(int, int);
 
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", func_00179730);
@@ -4340,7 +4218,6 @@ extern "C" void func_00179798(int initialize, int priority)
 }
 #endif
 
-extern "C" void func_00179798(int, int);
 
 //99.38%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", func_00179FA8__FPv);
@@ -4359,7 +4236,6 @@ void func_00179FA8(void* self)
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", cTrackFileMan_testWCBAMStartLocation);
 #ifdef SKIP_ASM
-
 /**
  * Tells whether a location can be a World Championship backcountry (WC BAM) start location.
  *
@@ -4510,8 +4386,6 @@ int cTrackFileMan::getNextLocation(int start, void* key)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", cTrackFileMan_getPrevLocation);
 #ifdef SKIP_ASM
-extern "C" bool cTrackFileMan_legalTrackMode(int* self, int i, void* key);
-
 /**
  * Finds the previous location before @p start that is legal for a game mode, wrapping around.
  *
@@ -4540,8 +4414,6 @@ INCLUDE_ASM("camera/trigger/cameratriggerfactory", cTrackFileMan_scanTrackIndex)
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 extern "C" void* FILE_loadsizez(const char* name, int* size, int align);
-extern "C" void* MEM_free(void* self);
-extern "C" char* strcpy(char* d, const char* s);
 
 
 
@@ -4630,8 +4502,6 @@ void cTrackFileMan::scanTrackIndex(const char* file)
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", cTrackFileMan_scanLocations);
 #ifdef SKIP_ASM
-
-
 // One name looked up in the bigfile by isValidMap (found flag written back).
 struct sCamName {
     char* name;
@@ -4639,7 +4509,6 @@ struct sCamName {
 };
 
 extern "C" void* MEM_fill(void* dst, int v, int n);
-extern "C" char* strcpy(char* d, const char* s);
 extern char* str_BAM_b[];
 
 /**
@@ -4687,8 +4556,6 @@ void cTrackFileMan::scanLocations()
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", cTrackFileMan_checkLocation);
 #ifdef SKIP_ASM
 struct cBXString;
-extern "C" int strcasecmp(const char* a, const char* b);
-extern "C" int isValidMap(const char* path, int n, void* names);
 
 /**
  * Tells whether a track location file can be added to the location table: it is not listed yet and its big file has
@@ -4727,8 +4594,6 @@ int cTrackFileMan::checkLocation(const char* name, const char* tag)
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", cTrackFileMan_checkLocation1);
 #ifdef SKIP_ASM
 struct cBXString;
-extern "C" int strcasecmp(const char* a, const char* b);
-extern "C" int isValidMap(const char* path, int n, void* names);
 
 
 /**
@@ -4811,9 +4676,6 @@ cBackgroundMan::cBackgroundMan()
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", _$_14cBackgroundMan);
 #ifdef SKIP_ASM
-void cMemMan_free(void* p);
-
-
 /**
  * Destroys a background-image manager: releases its textures and the id array.
  *

@@ -18,14 +18,16 @@
 #include "layout.h"
 #include "bx/math3d.h"
 #include "world/worldview.h" // tBoundBox
+#include "bx/memory.h"
 
 struct cStaticEmitter;
+struct sParticleList;
 struct tParticleData;
+
 struct tResourceID;     // 4 bytes; the low byte is the world section (unloadSection compares it)
 
 struct cBxReplayFrame;
 
-void operator_delete(int* p);
 
 struct cMultiParticle {
     int MaxInst;                    // 0x000 [O]; [R] ctor stores maxInst; [U] setupMultiParticle sizes InstIds, addInst
@@ -70,7 +72,6 @@ CHECK_OFFSET(cMultiParticle, BoundBox, 0x20);
 CHECK_OFFSET(cMultiParticle, Offset, 0x40);
 CHECK_SIZE(cMultiParticle, 0x50);
 
-void operator_delete(int* p);
 
 struct cMultiParticleMan {
     cMultiParticle* Particles[4];   // 0x000 [O]; [R] ctor cMultiParticleMan::cMultiParticleMan zeroes all 4; [U] addParticle allocates [id]
@@ -92,9 +93,13 @@ struct cMultiParticleMan {
     cMultiParticleMan() __asm__("__17cMultiParticleMan");
     ~cMultiParticleMan();
     static void operator delete(void* p) { operator_delete((int*)p); }
+
+    static void* TheMultiParticleMan __asm__("cMultiParticleMan_TheMultiParticleMan");
 };
 
 CHECK_OFFSET(cMultiParticleMan, Particles, 0x00);
 CHECK_SIZE(cMultiParticleMan, 0x10);
+
+extern "C" void cMultiParticle_addInst(sParticleList* list, int item);
 
 #endif /* OBJECT_MULTIPARTICLE_H */

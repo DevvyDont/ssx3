@@ -20,6 +20,12 @@
 #include "animation/animmodel.h"
 #include "inseq/scriptplayerentity.h"
 #include "units.h"
+#include "bx/cubicspline.h"
+#include "bx/mathconst.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "bx/ps2main.h"
+#include "scripter/scriptdbobject.h"
 
 // t4Vector with the constructors the original's vector class has: an empty one and one from four floats (the script
 // algorithms build their positions and look-at points with it).
@@ -38,9 +44,7 @@ struct t4VectorCtor : public t4Vector {
 INCLUDE_ASM("camera/script/scriptcontroller", cScriptCameraController_cScriptCameraController);
 #ifdef SKIP_ASM
 // PORT: cMemMan_alloc is the game's tagged operator new(size, tag, flags, d); bound by asm label.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 // PORT: operator_new__FUi takes (size, tag, flags, align) here.
-void* operator_new_K2(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 
 /**
  * Constructs the script camera controller with its two ScriptObjCam objects.
@@ -55,7 +59,7 @@ cScriptCameraController::cScriptCameraController(int viewIndex, cCamera* camera)
 {
     int i;
     Type = 3;
-    ScriptObj = (cScriptObjCamera**)((void**)operator_new_K2(8, "ScriptObjCamArray", 0, 0));
+    ScriptObj = (cScriptObjCamera**)((void**)operator_new(8, "ScriptObjCamArray", 0, 0));
     for (i = 0; i < 2; i++) {
         ScriptObj[i] = new ("ScriptObjCam", 0, 0) cScriptObjCamera(viewIndex);
         ScriptObj[i]->InitScriptObject();
@@ -67,8 +71,6 @@ cScriptCameraController::cScriptCameraController(int viewIndex, cCamera* camera)
 //100%
 INCLUDE_ASM("camera/script/scriptcontroller", _$_23cScriptCameraController);
 #ifdef SKIP_ASM
-void cMemMan_free(void* p);
-
 /**
  * Destroys a script camera controller: releases its two script objects; the cCameraController destructor follows.
  *
@@ -94,7 +96,6 @@ extern "C" cScriptAlgorithm* cScriptManualAlgorithm_cScriptManualAlgorithm(cScri
 extern "C" cScriptAlgorithm* cScriptPointAlgorithm_cScriptPointAlgorithm(cScriptPointAlgorithm* self);
 extern "C" cScriptAlgorithm* cScriptTargetAlgorithm_cScriptTargetAlgorithm(cScriptTargetAlgorithm* self);
 extern "C" cScriptAlgorithm* cScriptRelativeAlgorithm_cScriptRelativeAlgorithm(cScriptRelativeAlgorithm* self);
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 
 /**
  * Creates the camera algorithm for a script camera object and adds it to the controller.
@@ -155,7 +156,6 @@ void cScriptCameraController::addCamera(cScriptObjCamera* cam)
 //100%
 INCLUDE_ASM("camera/script/scriptcontroller", cScriptCameraController_removeCamera);
 #ifdef SKIP_ASM
-
 /**
  * Removes a script camera's algorithm from the controller.
  *
@@ -185,7 +185,6 @@ void cScriptCameraController::removeCamera(cScriptObjCamera* algo)
 //100%
 INCLUDE_ASM("camera/script/scriptcontroller", cScriptCameraController_addAlgorithm);
 #ifdef SKIP_ASM
-
 /**
  * Adds a camera algorithm to the script controller's list with a full (1.0) blend.
  *
@@ -231,8 +230,6 @@ void cScriptCameraController::update()
 //100%
 INCLUDE_ASM("camera/script/scriptcontroller", cScriptAlgorithm_cScriptAlgorithm);
 #ifdef SKIP_ASM
-extern t4Vector t4vect_Origin;
-
 /**
  * Constructs the generic script camera algorithm base: default view, script controller of the first view.
  *
@@ -285,9 +282,6 @@ cScriptObjCamera* cScriptAlgorithm::getScriptObj()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("camera/script/scriptcontroller", cScriptManualAlgorithm_cScriptManualAlgorithm);
 #ifdef SKIP_ASM
-
-extern t4Vector t4vect_Origin;
-
 /**
  * Constructs a manual script camera algorithm (camera at a scripted position and orientation): on top of the
  * cScriptAlgorithm part and the jitterer, the position (+0x30) t4vect_Origin, the type (+0xC)
@@ -336,9 +330,6 @@ void cScriptManualAlgorithm::snapCurrent()
 INCLUDE_ASM("camera/script/scriptcontroller", cScriptManualAlgorithm_update);
 #ifdef SKIP_ASM
 // PORT: PS2-only VU0 inline asm; needs a C fallback off-PS2.
-float* GetSSXCameraManualHeader(void* cam) __asm__("GetSSXCameraManualHeader__FPv");
-extern "C" void GetSSXCameraManualFrame(void* cam, void* out);
-extern "C" float func_0031C228(float x);
 
 static inline t4VectorCtor mtxMulVec_169570(char* m, const t4Vector& v)
 {
@@ -442,11 +433,11 @@ void cScriptManualAlgorithm::update()
 {
     cScriptManualAlgorithm* self = this;
     char* cam = (char*)ScriptObj->mpCameraEntity->mpEntity;
-    float* header = GetSSXCameraManualHeader(cam);
+    float* header = (float*)GetSSXCameraManualHeader(cam);
     char* baseTransform = (char*)&ScriptObj->mBaseTransform;
     self->Near = header[0];
     self->Far = header[1];
-    GetSSXCameraManualFrame(cam, &self->FrameInfo);
+    GetSSXCameraManualFrame(cam, (float*)(&self->FrameInfo));
     self->View = deg2rad(self->FrameInfo.fov);
     self->Position = t4VectorCtor(self->FrameInfo.posX, self->FrameInfo.posY, self->FrameInfo.posZ, 1.0f);
     self->Position = mtxMulVec_169570(baseTransform, self->Position);
@@ -465,14 +456,6 @@ void cScriptManualAlgorithm::update()
 //100%
 INCLUDE_ASM("camera/script/scriptcontroller", cScriptManualAlgorithm_getPose);
 #ifdef SKIP_ASM
-
-
-
-extern t4Matrix t4mat_Identity_9828 __asm__("t4mat_Identity");
-extern t4Vector t4vect_XAxis_9828 __asm__("t4vect_XAxis");
-extern t4Vector t4vect_YAxis_9828 __asm__("t4vect_YAxis");
-extern t4Vector t4vect_ZAxis_9828 __asm__("t4vect_ZAxis");
-extern "C" void fSinCos(float* s, float* c, float angle);
 extern "C" tPose tPose_tPose_9828(t4Matrix* m) __asm__("tPose_tPose");
 
 // PORT: PS2-only VU0 inline asm (4x4 matrix multiply, dst = a * b).
@@ -584,12 +567,12 @@ static inline void RotAxis_9828(t4Matrix* m, const t4Vector& axis, float angle)
 tPose cScriptManualAlgorithm::getPose()
 {
     t4Matrix mat;
-    Mat4CopySetReorderVolatile(&mat, &t4mat_Identity_9828);
+    Mat4CopySetReorderVolatile(&mat, &t4mat_Identity);
     Mat4TranslateLocalSetReorderVolatile(&mat, Vec4Add(*(&Position),
                                  Jitterer.getPositionalJitter(Heading, Pitch)));
-    RotAxis_9828(&mat, t4vect_XAxis_9828, Roll + Jitterer.getRollJitter());
-    RotAxis_9828(&mat, t4vect_YAxis_9828, -Pitch);
-    RotAxis_9828(&mat, t4vect_ZAxis_9828, Heading);
+    RotAxis_9828(&mat, t4vect_XAxis, Roll + Jitterer.getRollJitter());
+    RotAxis_9828(&mat, t4vect_YAxis, -Pitch);
+    RotAxis_9828(&mat, t4vect_ZAxis, Heading);
     return tPose_tPose_9828(&mat);
 }
 #endif
@@ -597,8 +580,6 @@ tPose cScriptManualAlgorithm::getPose()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("camera/script/scriptcontroller", cScriptPointAlgorithm_cScriptPointAlgorithm);
 #ifdef SKIP_ASM
-extern t4Vector t4vect_Origin;
-
 /**
  * Constructs a point script camera algorithm (camera at a scripted point): on top of the cScriptAlgorithm part and the
  * jitterer, the position (+0x30) t4vect_Origin, the type (+0xC) CAMERA_ALGORITHM_SCRIPT_POINT (0x57) and zero roll,
@@ -647,9 +628,6 @@ void cScriptPointAlgorithm::snapCurrent()
 INCLUDE_ASM("camera/script/scriptcontroller", cScriptPointAlgorithm_update);
 #ifdef SKIP_ASM
 // PORT: PS2-only VU0 inline asm; needs a C fallback off-PS2.
-float* GetSSXCameraTargetHeader(void* cam) __asm__("GetSSXCameraTargetHeader__FPv");
-extern "C" void GetSSXCameraTargetFrame(void* cam, void* out);
-extern "C" void fSinCos(float* s, float* c, float angle);
 
 static inline t4VectorCtor mtxMulVec_169DB0(char* m, const t4Vector& v)
 {
@@ -757,11 +735,11 @@ void cScriptPointAlgorithm::update()
 {
     cScriptPointAlgorithm* self = this;
     char* cam = (char*)ScriptObj->mpCameraEntity->mpEntity;
-    float* header = GetSSXCameraTargetHeader(cam);
+    float* header = (float*)GetSSXCameraTargetHeader(cam);
     char* baseTransform = (char*)&ScriptObj->mBaseTransform;
     self->Near = header[0];
     self->Far = header[1];
-    GetSSXCameraTargetFrame(cam, &self->FrameInfo);
+    GetSSXCameraTargetFrame(cam, (float*)(&self->FrameInfo));
     self->Near = header[0];
     self->Far = header[1];
     self->View = deg2rad(self->FrameInfo.fov);
@@ -784,14 +762,6 @@ void cScriptPointAlgorithm::update()
 //100%
 INCLUDE_ASM("camera/script/scriptcontroller", cScriptPointAlgorithm_getPose);
 #ifdef SKIP_ASM
-
-
-
-extern t4Matrix t4mat_Identity_9F88 __asm__("t4mat_Identity");
-extern t4Vector t4vect_XAxis_9F88 __asm__("t4vect_XAxis");
-extern t4Vector t4vect_YAxis_9F88 __asm__("t4vect_YAxis");
-extern t4Vector t4vect_ZAxis_9F88 __asm__("t4vect_ZAxis");
-extern "C" void fSinCos(float* s, float* c, float angle);
 extern "C" tPose tPose_tPose_9F88(t4Matrix* m) __asm__("tPose_tPose");
 
 // PORT: PS2-only VU0 inline asm (4x4 matrix multiply, dst = a * b).
@@ -903,12 +873,12 @@ static inline void RotAxis_9F88(t4Matrix* m, const t4Vector& axis, float angle)
 tPose cScriptPointAlgorithm::getPose()
 {
     t4Matrix mat;
-    Mat4CopySetReorderVolatile(&mat, &t4mat_Identity_9F88);
+    Mat4CopySetReorderVolatile(&mat, &t4mat_Identity);
     Mat4TranslateLocalSetReorderVolatile(&mat, Vec4Add(*(&Position),
                                  Jitterer.getPositionalJitter(Heading, Pitch)));
-    RotAxis_9F88(&mat, t4vect_XAxis_9F88, Roll + Jitterer.getRollJitter());
-    RotAxis_9F88(&mat, t4vect_YAxis_9F88, -Pitch);
-    RotAxis_9F88(&mat, t4vect_ZAxis_9F88, Heading);
+    RotAxis_9F88(&mat, t4vect_XAxis, Roll + Jitterer.getRollJitter());
+    RotAxis_9F88(&mat, t4vect_YAxis, -Pitch);
+    RotAxis_9F88(&mat, t4vect_ZAxis, Heading);
     return tPose_tPose_9F88(&mat);
 }
 #endif
@@ -916,8 +886,6 @@ tPose cScriptPointAlgorithm::getPose()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("camera/script/scriptcontroller", cScriptTargetAlgorithm_cScriptTargetAlgorithm);
 #ifdef SKIP_ASM
-extern t4Vector t4vect_Origin;
-
 /**
  * Constructs a target script camera algorithm (camera looking at a scripted subject): on top of the cScriptAlgorithm
  * part and the jitterer, the position (+0x30) t4vect_Origin, the type (+0xC) CAMERA_ALGORITHM_SCRIPT_TARGET (0x58) and
@@ -966,9 +934,6 @@ void cScriptTargetAlgorithm::snapCurrent()
 INCLUDE_ASM("camera/script/scriptcontroller", cScriptTargetAlgorithm_update);
 #ifdef SKIP_ASM
 // PORT: PS2-only VU0 inline asm; needs a C fallback off-PS2.
-float* GetSSXCameraSubjectHeader(void* cam) __asm__("GetSSXCameraSubjectHeader__FPv");
-extern "C" void GetSSXCameraSubjectFrame(void* cam, void* out);
-extern "C" float func_0031C228(float x);
 
 struct sVec4_16A510 {
     float x, y, z, w;
@@ -1151,7 +1116,7 @@ void cScriptTargetAlgorithm::update()
 {
     cScriptTargetAlgorithm* self = this;
     char* cam = (char*)ScriptObj->mpCameraEntity->mpEntity;
-    float* header = GetSSXCameraSubjectHeader(cam);
+    float* header = (float*)GetSSXCameraSubjectHeader(cam);
     char* baseTransform = (char*)&ScriptObj->mBaseTransform;
     cRider* rider = (cRider*)ScriptEngine->GetSubjectRider(((signed char*)header)[34], *(cScriptPlayerMain**)(cam + 8));
     if (rider == 0) {
@@ -1159,7 +1124,7 @@ void cScriptTargetAlgorithm::update()
     }
     self->Near = header[0];
     self->Far = header[1];
-    GetSSXCameraSubjectFrame(cam, &self->FrameInfo);
+    GetSSXCameraSubjectFrame(cam, (float*)(&self->FrameInfo));
     cBeing& being = *rider;
     sVec4_16A510 rot = vec_16A510(rider->mAnimModel->ScaleVect);
     self->View = deg2rad(self->FrameInfo.fov);
@@ -1185,14 +1150,6 @@ void cScriptTargetAlgorithm::update()
 //100%
 INCLUDE_ASM("camera/script/scriptcontroller", cScriptTargetAlgorithm_getPose);
 #ifdef SKIP_ASM
-
-
-
-extern t4Matrix t4mat_Identity_A868 __asm__("t4mat_Identity");
-extern t4Vector t4vect_XAxis_A868 __asm__("t4vect_XAxis");
-extern t4Vector t4vect_YAxis_A868 __asm__("t4vect_YAxis");
-extern t4Vector t4vect_ZAxis_A868 __asm__("t4vect_ZAxis");
-extern "C" void fSinCos(float* s, float* c, float angle);
 extern "C" tPose tPose_tPose_A868(t4Matrix* m) __asm__("tPose_tPose");
 
 // PORT: PS2-only VU0 inline asm (4x4 matrix multiply, dst = a * b).
@@ -1304,12 +1261,12 @@ static inline void RotAxis_A868(t4Matrix* m, const t4Vector& axis, float angle)
 tPose cScriptTargetAlgorithm::getPose()
 {
     t4Matrix mat;
-    Mat4CopySetReorderVolatile(&mat, &t4mat_Identity_A868);
+    Mat4CopySetReorderVolatile(&mat, &t4mat_Identity);
     Mat4TranslateLocalSetReorderVolatile(&mat, Vec4Add(*(&Position),
                                  Jitterer.getPositionalJitter(Heading, Pitch)));
-    RotAxis_A868(&mat, t4vect_XAxis_A868, Roll + Jitterer.getRollJitter());
-    RotAxis_A868(&mat, t4vect_YAxis_A868, -Pitch);
-    RotAxis_A868(&mat, t4vect_ZAxis_A868, Heading);
+    RotAxis_A868(&mat, t4vect_XAxis, Roll + Jitterer.getRollJitter());
+    RotAxis_A868(&mat, t4vect_YAxis, -Pitch);
+    RotAxis_A868(&mat, t4vect_ZAxis, Heading);
     return tPose_tPose_A868(&mat);
 }
 #endif
@@ -1317,8 +1274,6 @@ tPose cScriptTargetAlgorithm::getPose()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("camera/script/scriptcontroller", cScriptRelativeAlgorithm_cScriptRelativeAlgorithm);
 #ifdef SKIP_ASM
-extern t4Vector t4vect_Origin;
-
 /**
  * Constructs a relative script camera algorithm (camera placed relative to an algorithmic subject): on top of the
  * cScriptAlgorithm part and the jitterer, the position (+0x30) t4vect_Origin, the type (+0xC)
@@ -1338,10 +1293,7 @@ cScriptRelativeAlgorithm::cScriptRelativeAlgorithm()
 INCLUDE_ASM("camera/script/scriptcontroller", cScriptRelativeAlgorithm_snap);
 #ifdef SKIP_ASM
 // PORT: PS2-only VU0 inline asm; needs a C fallback off-PS2.
-tSSXHeaderCameraAlgorithmic* GetSSXCameraAlgorithmicHeader(void* cam) __asm__("GetSSXCameraAlgorithmicHeader__FPv");
 extern "C" void GetSSXCameraAlgorithmicFrame(void* cam, void* out);
-extern "C" void fSinCos(float* s, float* c, float angle);
-extern "C" float func_0031C228(float x);
 
 static inline t4VectorCtor mtxMulVec_16AD98(char* m, const t4Vector& v)
 {
@@ -1829,16 +1781,11 @@ void cScriptRelativeAlgorithm::update()
 //100%
 INCLUDE_ASM("camera/script/scriptcontroller", cScriptRelativeAlgorithm_getPose);
 #ifdef SKIP_ASM
-
 struct sM_B7B8 {
     float m[4][4];
 } __attribute__((aligned(16)));
 
 extern sM_B7B8 t4mat_Identity_B7B8 __asm__("t4mat_Identity");
-extern t4Vector t4vect_XAxis_B7B8 __asm__("t4vect_XAxis");
-extern t4Vector t4vect_YAxis_B7B8 __asm__("t4vect_YAxis");
-extern t4Vector t4vect_ZAxis_B7B8 __asm__("t4vect_ZAxis");
-extern "C" void fSinCos(float* s, float* c, float angle);
 extern "C" tPose tPose_tPose_B7B8(sM_B7B8* m) __asm__("tPose_tPose");
 
 // PORT: PS2-only VU0 inline asm (64-byte matrix copy).
@@ -2004,9 +1951,9 @@ tPose cScriptRelativeAlgorithm::getPose()
     vu0CopyMtx_B7B8(&mat, &t4mat_Identity_B7B8);
     vu0TransMtx_B7B8(&mat, Vec4Add(Position,
             Jitterer.getPositionalJitter(Heading, Pitch)));
-    RotAxis_B7B8(&mat, t4vect_XAxis_B7B8, Roll + Jitterer.getRollJitter());
-    RotAxis_B7B8(&mat, t4vect_YAxis_B7B8, -Pitch);
-    RotAxis_B7B8(&mat, t4vect_ZAxis_B7B8, Heading);
+    RotAxis_B7B8(&mat, t4vect_XAxis, Roll + Jitterer.getRollJitter());
+    RotAxis_B7B8(&mat, t4vect_YAxis, -Pitch);
+    RotAxis_B7B8(&mat, t4vect_ZAxis, Heading);
     return tPose_tPose_B7B8(&mat);
 }
 #endif
@@ -2056,7 +2003,6 @@ extern "C" void BracketLeadDist(float* lead)
 //100%
 INCLUDE_ASM("camera/script/scriptcontroller", BracketHeadingRadians);
 #ifdef SKIP_ASM
-
 /**
  * Wraps an angle in radians into [-pi, pi) in place (subtracts the nearest multiple of 2 pi, rounding halves up).
  *
@@ -2072,7 +2018,6 @@ extern "C" void BracketHeadingRadians(float* angle)
 //100%
 INCLUDE_ASM("camera/script/scriptcontroller", BracketPitchRadians);
 #ifdef SKIP_ASM
-
 static inline float Clamp_BD30(float v, float lo, float hi)
 {
     if (v >= lo) {
@@ -2102,8 +2047,6 @@ extern "C" void BracketPitchRadians(float* angle)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("camera/script/scriptcontroller", BracketHeading);
 #ifdef SKIP_ASM
-extern "C" void BracketHeadingRadians(float* p);
-
 /**
  * Wraps an angle in degrees into [-180, 180) in place (converts to radians, BracketHeadingRadians, converts back).
  *
@@ -2119,8 +2062,6 @@ extern "C" void BracketHeading(float* angle)
 //100%
 INCLUDE_ASM("camera/script/scriptcontroller", BracketPitch);
 #ifdef SKIP_ASM
-extern "C" void BracketPitchRadians(float* p);
-
 /**
  * Wraps an angle in degrees into [-180, 180) and clamps it to [-90, 90], in place (through radians and
  * BracketPitchRadians).

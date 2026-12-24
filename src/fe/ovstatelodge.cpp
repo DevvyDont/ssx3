@@ -27,6 +27,10 @@
 #include "fe/feboltfilemanager.h"
 #include "fe/fecustom.h"
 #include "ui/uiscreen.h"
+#include "be/belibrary.h"
+#include "bx/bxutil.h"
+#include "fe/festaterewards.h"
+#include "sound/audiointerface.h"
 
 //100%
 INCLUDE_ASM("fe/ovstatelodge", cFEStateMountainRoom_cFEStateMountainRoom);
@@ -39,9 +43,7 @@ INCLUDE_ASM("fe/ovstatelodge", cFEStateMountainRoom_cFEStateMountainRoom);
 
 extern "C" int cUITextureBank_getElementByHashname(void* self, int id);
 
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 
-int cBELibrary_getRiderIndex(int rider);
 
 /**
  * Constructs the lodge's mountain (trophy) room state for a player and starts loading the character's peak
@@ -114,8 +116,6 @@ cFEStateMountainRoom::cFEStateMountainRoom(cUIEngine* ui, signed char idx) : cFE
 //100%
 INCLUDE_ASM("fe/ovstatelodge", _$_20cFEStateMountainRoom);
 #ifdef SKIP_ASM
-
-
 /**
  * Destroys the mountain room: releases a pending pass-image load and frees the pass texture; its cFEState and cUIState
  * parts do the rest and free it when asked.
@@ -138,9 +138,7 @@ cFEStateMountainRoom::~cFEStateMountainRoom()
 //100%
 INCLUDE_ASM("fe/ovstatelodge", cFEStateMountainRoom_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
 
 /**
  * Creates the mountain room screen ("125mountainroom"), labels the peak numbers 1-3, and calls
@@ -194,7 +192,6 @@ void cFEStateMountainRoom::onGainFocus(cUIState* pPrevState)
 //100%
 INCLUDE_ASM("fe/ovstatelodge", cFEStateMountainRoom_onWidgetCreate);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 // The array-initializer clear (memset) is a void libcall here.
 extern "C" void memset(void* dst, int c, int n);
@@ -358,8 +355,6 @@ void cFEStateMountainRoom::onWidgetCreate(cUIThing* pWidget)
 //100%
 INCLUDE_ASM("fe/ovstatelodge", cFEStateMountainRoom_onInputBegin);
 #ifdef SKIP_ASM
-extern cUISoundInterface gUISoundNull;
-
 static inline int IsShown1D2EA0(char* self)
 {
     char* w = *(char**)(self + 0x48);
@@ -420,7 +415,6 @@ int cFEStateMountainRoom::onWidgetMenu(cUIMenu* menu, unsigned int key, unsigned
 //100%
 INCLUDE_ASM("fe/ovstatelodge", cFEStateMountainRoom_onWidgetEvent);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 
 
@@ -521,8 +515,6 @@ void cFEStateMountainRoom::onUpdate()
 //100%
 INCLUDE_ASM("fe/ovstatelodge", cFEStateMountainRoom_loadPeakPass);
 #ifdef SKIP_ASM
-extern "C" int cFEBoltFileManager_requestFile(void* self, int bank, char* id, int a3, int a4, int a5);
-
 /**
  * Starts loading the mountain room's peak-pass picture, unless a load is already pending or there is no pass to show.
  *
@@ -627,8 +619,6 @@ void cFEStateMountainRoom::showPassFront()
 //100%
 INCLUDE_ASM("fe/ovstatelodge", cFEStateMountainRoom_updateMarkers);
 #ifdef SKIP_ASM
-extern "C" int getChallengeMedal(int player, int charId, int mountain, int peak, int i);
-
 struct sPeakEvent_3340 {
     signed char event;          // eBEGameEvent (be/beintreward.h); < 0 ends the peak's list
     signed char location;       // eBELocationID
@@ -704,7 +694,6 @@ void cFEStateMountainRoom::updateMarkers()
 //100%
 INCLUDE_ASM("fe/ovstatelodge", cFEStatePeakRoom_cFEStatePeakRoom);
 #ifdef SKIP_ASM
-
 /**
  * Constructs the lodge's peak room state (the list of one peak's trophies) for a player.
  *
@@ -744,8 +733,6 @@ cFEStatePeakRoom::cFEStatePeakRoom(cUIEngine* engine, signed char userNum, int p
 //100%
 INCLUDE_ASM("fe/ovstatelodge", cFEStatePeakRoom_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
 /**
  * Creates the peak (trophy) room screen ("126peakroom") and plays its first frame.
  */
@@ -763,16 +750,8 @@ void cFEStatePeakRoom::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/ovstatelodge", cFEStatePeakRoom_onWidgetCreate);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
-extern char* cFEStatePeakRoom_categoryWidgetNameTable[];
-extern char* cFEStatePeakRoom_trophyWidgetNameTable[];
-extern char* cFEStatePeakRoom_textModelWidgetNameTable[];
-extern char* cFEStatePeakRoom_textBlockWidgetNameTable[];
-extern char* cFEStatePeakRoom_modelWidgetNameTable[];
 extern char* str_HuF[];
-extern char* cFEStatePeakRoom_checkWidgetNameTable[];
-extern char* cFEStatePeakRoom_noCheckWidgetNameTable[];
 
 /**
  * Binds the peak room's widgets by name: the peak title, check marks, help text, trophies and event grid.
@@ -808,7 +787,7 @@ void cFEStatePeakRoom::onWidgetCreate(cUIThing* pWidget)
     }
     cBERewardInterface* iface = (cBERewardInterface*)cBE::getBE()->getInterface(13);
     for (int i = 0; i < 4; i++) {
-        if (widgetHash == GetHashValue32(cFEStatePeakRoom_trophyWidgetNameTable[i])) {
+        if (widgetHash == GetHashValue32(cFEStatePeakRoom::trophyWidgetNameTable[i])) {
             mpTrophyIcons[i] = (cUIIcon*)pWidget;
             if (iface->isTrophyOwned(mUserNum, mCharID, mPeakNum, i)) {
                 char* info = iface->getTrophy(mPeakNum, i);
@@ -823,7 +802,7 @@ void cFEStatePeakRoom::onWidgetCreate(cUIThing* pWidget)
             }
             return;
         }
-        if (widgetHash == GetHashValue32(cFEStatePeakRoom_categoryWidgetNameTable[i])) {
+        if (widgetHash == GetHashValue32(cFEStatePeakRoom::categoryWidgetNameTable[i])) {
             pWidget->setMiscData(i);
             return;
         }
@@ -835,31 +814,31 @@ void cFEStatePeakRoom::onWidgetCreate(cUIThing* pWidget)
             pWidget->setMiscData(j);
             return;
         }
-        if (widgetHash == GetHashValue32(cFEStatePeakRoom_modelWidgetNameTable[j])) {
+        if (widgetHash == GetHashValue32(cFEStatePeakRoom::modelWidgetNameTable[j])) {
             mpMedals[j] = (cUIIcon*)pWidget;
             pWidget->setVisible(0);
             pWidget->setMiscData(j);
             return;
         }
-        if (widgetHash == GetHashValue32(cFEStatePeakRoom_textModelWidgetNameTable[j])) {
+        if (widgetHash == GetHashValue32(cFEStatePeakRoom::textModelWidgetNameTable[j])) {
             mpMedalsText[j] = (cUIText*)pWidget;
             pWidget->setVisible(0);
             pWidget->setMiscData(j);
             return;
         }
-        if (widgetHash == GetHashValue32(cFEStatePeakRoom_textBlockWidgetNameTable[j])) {
+        if (widgetHash == GetHashValue32(cFEStatePeakRoom::textBlockWidgetNameTable[j])) {
             mpMedalsTextBackground[j] = pWidget;
             pWidget->setVisible(0);
             pWidget->setMiscData(j);
             return;
         }
-        if (widgetHash == GetHashValue32(cFEStatePeakRoom_checkWidgetNameTable[j])) {
+        if (widgetHash == GetHashValue32(cFEStatePeakRoom::checkWidgetNameTable[j])) {
             mpMedalsCheckMark[j] = (cUIIcon*)pWidget;
             pWidget->setVisible(0);
             pWidget->setMiscData(j);
             return;
         }
-        if (widgetHash == GetHashValue32(cFEStatePeakRoom_noCheckWidgetNameTable[j])) {
+        if (widgetHash == GetHashValue32(cFEStatePeakRoom::noCheckWidgetNameTable[j])) {
             mpMedalsCrossMark[j] = (cUIIcon*)pWidget;
             pWidget->setVisible(0);
             pWidget->setMiscData(j);
@@ -941,7 +920,6 @@ void cFEStatePeakRoom::onWidgetEvent(cUIThing* item, unsigned int key)
 //100%
 INCLUDE_ASM("fe/ovstatelodge", cFEStatePeakRoom_onWidgetMenu);
 #ifdef SKIP_ASM
-
 /**
  * Filters the peak room's menu events: swallows kONOPTION and kONMISC and refuses kONNEXT on a trophy not yet owned.
  *
@@ -974,8 +952,6 @@ int cFEStatePeakRoom::onWidgetMenu(cUIMenu* item, unsigned int key, unsigned int
 //100%
 INCLUDE_ASM("fe/ovstatelodge", cFEStatePeakRoom_updateHelpText);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
 /**
  * Sets the peak room's help line to select goal (trophy owned) or locked goal, and shows it.
  *
@@ -998,12 +974,6 @@ void cFEStatePeakRoom::updateHelpText(int index)
 //100%
 INCLUDE_ASM("fe/ovstatelodge", cFEStatePeakRoom_updateMedalsList);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" int countPeakEvents(int mountain, int peak);
-extern "C" int getChallengeMedal(int player, int charId, int mountain, int peak, int i);
-extern "C" void setChallengeName(void* text, int mountain, int peak, int i);
-extern "C" int cUITextureBank_getElementByHashname(void* self, int id);
-
 /**
  * Fills the peak room's medal list for one trophy group of the current peak: a line per challenge with its name and,
  * when earned, the medal and a check mark, else a cross.
@@ -1066,7 +1036,6 @@ void cFEStatePeakRoom::updateMedalsList(int peak)
 //100%
 INCLUDE_ASM("fe/ovstatelodge", cFEStateTrophyRoom_cFEStateTrophyRoom);
 #ifdef SKIP_ASM
-
 /**
  * Constructs the lodge's trophy room state (one trophy and its medals) and starts loading their pictures.
  *

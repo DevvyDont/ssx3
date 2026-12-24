@@ -21,11 +21,17 @@
 #include "object/instancenode.h"
 #include "render/ps2graphicsman.h"
 #include "placementnew.h"
+#include "bx/bxutil.h"
+#include "bx/mathconst.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "render/graphicsman.h"
+#include "util/objectinterface.h"
+#include "visualfx/visualeffectsman.h"
 
 //100%
 INCLUDE_ASM("object/flagset", cFlagSet_CreateMesh);
 #ifdef SKIP_ASM
-unsigned int BXrand();
 extern "C" void cFlagSet_updateGrid(cFlagSet* self, t3Vector* verts);
 
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
@@ -132,8 +138,6 @@ void cFlagSet::CreateMesh(tInstanceRecord* item)
 //100%
 INCLUDE_ASM("object/flagset", cFlagSet_PurgeMesh);
 #ifdef SKIP_ASM
-void cMemMan_free(void*);
-
 /**
  * Frees a flag set's grid mesh and vertex buffer.
  *
@@ -158,8 +162,7 @@ void cFlagSet::PurgeMesh()
 //100%
 INCLUDE_ASM("object/flagset", cFlagSet_update);
 #ifdef SKIP_ASM
-extern int cFlags_m_EnableUpdate;
-extern "C" cFlagManager* cObjectInterface_getFlagManager();
+cFlagManager* cObjectInterface_getFlagManager_view() __asm__("cObjectInterface_getFlagManager");
 extern "C" int cObjectInterface_getAITick();
 
 
@@ -169,18 +172,18 @@ extern "C" int cObjectInterface_getAITick();
 /**
  * Updates a flag set: advances its wave clocks, regenerates the cloth every other frame and scrolls its texture.
  *
- * Returns when flag updates are off (cFlags_m_EnableUpdate), the set is empty (+0x5C) or has no grid mesh (+0x60). The wind blend
- * is mMinWindFactor (+0x4C) + the flag manager's wind factor (cObjectInterface_getFlagManager() +0x10) * (1 - mMinWindFactor); each of
- * the 4 clocks mFlagTime (+0x78) advances by mSpeed[i] (+0x4) times that and wraps at 1. On frames whose parity
- * (cObjectInterface_getAITick() % 2) equals mFrameToUpdateGrid (+0x90) it builds up to 50 vertices with cFlagSet_updateGrid and hands them
- * to the mesh's vtable entry 3. When either scroll rate (+0x50, +0x54) exceeds 0.001 it adds them to mScrollU/V (+0x88,
- * +0x8C), wrapping at 1.
+ * Returns when flag updates are off (cFlags::m_EnableUpdate), the set is empty (+0x5C) or has no grid mesh (+0x60).
+ * The wind blend is mMinWindFactor (+0x4C) + the flag manager's wind factor (cObjectInterface_getFlagManager() +0x10)
+ * * (1 - mMinWindFactor); each of the 4 clocks mFlagTime (+0x78) advances by mSpeed[i] (+0x4) times that and wraps at
+ * 1. On frames whose parity (cObjectInterface_getAITick() % 2) equals mFrameToUpdateGrid (+0x90) it builds up to 50
+ * vertices with cFlagSet_updateGrid and hands them to the mesh's vtable entry 3. When either scroll rate (+0x50,
+ * +0x54) exceeds 0.001 it adds them to mScrollU/V (+0x88, +0x8C), wrapping at 1.
  *
  */
 void cFlagSet::update()
 {
     cFlagSet* self = this;
-    if (cFlags_m_EnableUpdate == 0) {
+    if (cFlags::m_EnableUpdate == 0) {
         return;
     }
     if (self->mCurrentNumInstances == 0) {
@@ -189,7 +192,7 @@ void cFlagSet::update()
     if (self->mGridMesh == 0) {
         return;
     }
-    cFlagManager* wind = cObjectInterface_getFlagManager();
+    cFlagManager* wind = cObjectInterface_getFlagManager_view();
     float k = self->mFlagData.mMinWindFactor;
     float windBlend = k + wind->mCurrentWindFactor * (1.0f - k);
     int i;
@@ -220,12 +223,9 @@ void cFlagSet::update()
 //100%
 INCLUDE_ASM("object/flagset", cFlagSet_render);
 #ifdef SKIP_ASM
-extern int cFlags_m_EnableRender;
 // PORT: 128-bit integer mode for VU0 asm memory operands
 typedef int cQuad128_34B9B0 __attribute__((mode(TI)));
-extern t4Matrix t4mat_Identity;
 
-extern sDrawState sDrawState_s_defaultDrawState;
 
 // t4Vector with a 4-float constructor (the bound-box corners).
 struct t4VectorXYZW : t4Vector {
@@ -261,22 +261,22 @@ static inline int IsLoaded_34B9B0(tInstanceRecord* m)
 /**
  * Draws every instance of a flag set with its cloth mesh and scrolled texture.
  *
- * Returns when flag rendering is off (cFlags_m_EnableRender). Pushes a copy of the default draw state; with mOverSaturate (+0x3)
- * set it forces the alpha field to 0xFF and blend mode 11, otherwise blend mode 5. For each instance in mInstances
- * (+0x94, count +0x5C) whose world-cache page is loaded and whose bounding box (+0x60..+0x74) survives the cull
- * (graphics-manager slot 93 against slot 43's view), it builds an identity texture matrix translated by mScrollU/V
- * (+0x88, +0x8C) and draws the grid mesh (+0x60, its vtable entry 7, with the instance matrix and its +0x94) or,
- * without a mesh, the instance itself (graphics-manager slot 96). Pops the draw state.
+ * Returns when flag rendering is off (cFlags::m_EnableRender). Pushes a copy of the default draw state; with
+ * mOverSaturate (+0x3) set it forces the alpha field to 0xFF and blend mode 11, otherwise blend mode 5. For each
+ * instance in mInstances (+0x94, count +0x5C) whose world-cache page is loaded and whose bounding box (+0x60..+0x74)
+ * survives the cull (graphics-manager slot 93 against slot 43's view), it builds an identity texture matrix translated
+ * by mScrollU/V (+0x88, +0x8C) and draws the grid mesh (+0x60, its vtable entry 7, with the instance matrix and its
+ * +0x94) or, without a mesh, the instance itself (graphics-manager slot 96). Pops the draw state.
  *
  */
 void cFlagSet::render()
 {
-    if (cFlags_m_EnableRender == 0) {
+    if (cFlags::m_EnableRender == 0) {
         return;
     }
     cPS2GraphicsMan* gm = cGraphicsMan_TheGraphicsMan;
     gm->m_pCurrentDrawState[1] = gm->m_pCurrentDrawState[0];
-    *++gm->m_pCurrentDrawState = sDrawState_s_defaultDrawState;
+    *++gm->m_pCurrentDrawState = sDrawState::s_defaultDrawState;
     if (mFlagData.mOverSaturate != 0) {
         SetDrawStateAlpha(cGraphicsMan_TheGraphicsMan->m_pCurrentDrawState, 0xFF);
         SetDrawStateBlendMode(cGraphicsMan_TheGraphicsMan->m_pCurrentDrawState, 11);
@@ -328,8 +328,6 @@ void cFlagSet::render()
 //100%
 INCLUDE_ASM("object/flagset", cFlagSet_updateGrid);
 #ifdef SKIP_ASM
-extern float cSinCosTable_gSinCosTable[];
-
 // Element i of v (x, y, z).
 inline float& elem_BCA0(sFsV3_CM& v, int i) { return (&v.x)[i]; }
 inline const float& elem_BCA0(const sFsV3_CM& v, int i) { return (&v.x)[i]; }
@@ -366,7 +364,7 @@ void cFlagSet::updateGrid(t3Vector* vout)
     int bothHeld = mFlagData.mBaseSideHeld != 0 && mFlagData.mOppositeSideHeld != 0;
     int neitherHeld = mFlagData.mBaseSideHeld == 0 && mFlagData.mOppositeSideHeld == 0;
     float windRatio = mFlagData.mMinWindFactor
-        + cObjectInterface_getFlagManager()->mCurrentWindFactor * (1.0f - mFlagData.mMinWindFactor);
+        + cObjectInterface_getFlagManager_view()->mCurrentWindFactor * (1.0f - mFlagData.mMinWindFactor);
     float aTime[4];
     float mag[4];
     int i;
@@ -492,8 +490,6 @@ void cFlagSet::writeToReplayFrame(cBxReplayFrame* stream)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("object/flagset", cFlagSet_readFromReplayFrame);
 #ifdef SKIP_ASM
-
-
 /**
  * Reads a flag set back from a replay frame.
  *
@@ -550,7 +546,6 @@ cFlagManager::~cFlagManager()
 //100%
 INCLUDE_ASM("object/flagset", cFlagManager_AddFlag);
 #ifdef SKIP_ASM
-
 /**
  * Adds a flag instance to the flag manager, grouping it with flags of the same kind.
  *
@@ -584,8 +579,6 @@ void cFlagManager::AddFlag(tInstanceRecord* node, tFlagState* desc)
 //100%
 INCLUDE_ASM("object/flagset", cFlagManager_RemoveFlag);
 #ifdef SKIP_ASM
-
-
 /**
  * Removes a flag instance from whichever flag-manager set holds it.
  *
@@ -608,10 +601,6 @@ void cFlagManager::RemoveFlag(tInstanceRecord* instRecord)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("object/flagset", cFlagManager_update);
 #ifdef SKIP_ASM
-
-extern "C" int cObjectInterface_getPeakNumber();
-unsigned int BXrand();
-
 // Uniform float in [0, 1) built from the random mantissa bits.
 static inline float randf_34C668()
 {
@@ -690,7 +679,6 @@ void cFlagManager::render()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("object/flagset", cFlagManager_writeToReplayFrame);
 #ifdef SKIP_ASM
-
 /**
  * Saves the flag manager's flags into a replay frame.
  *
@@ -711,7 +699,6 @@ void cFlagManager::writeToReplayFrame(cBxReplayFrame* stream)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("object/flagset", cFlagManager_readFromReplayFrame);
 #ifdef SKIP_ASM
-
 /**
  * Restores the flag manager's flags from a replay frame.
  *
@@ -731,7 +718,6 @@ void cFlagManager::readFromReplayFrame(cBxReplayFrame* stream)
 //100%
 INCLUDE_ASM("object/flagset", cFenceNode_cFenceNode1);
 #ifdef SKIP_ASM
-
 struct t3Vector_C8E8 {
     float x, y, z;
     t3Vector_C8E8() {}
@@ -774,8 +760,6 @@ static inline t4Vector MulMat_C8E8(const sMat_C8E8* m, const t4Vector* v)
 #endif /* EE_INLINE_ASM */
 }
 
-extern void* cFenceNode_vtbl[];
-extern t4Vector t4vect_XAxis;
 extern "C" void* cInstanceNode_cInstanceNode1(void* self, int a1, int type, void* obj);
 extern "C" void cFenceNode_setupFence(cFenceNode* self);
 extern "C" void cFenceNode_setForce(cFenceNode* self, float dt);
@@ -877,12 +861,7 @@ cFenceNode::cFenceNode(int bucket, void* pInst, tMakeFenceData* tdata, tCollideI
 //100%
 INCLUDE_ASM("object/flagset", cFenceNode_cFenceNode2);
 #ifdef SKIP_ASM
-extern "C" void* cInstanceNode_cInstanceNode1(void* self, int a1, int type, void* obj);
-extern void* cFenceNode_vtbl[];
-
 // PORT: the unit declares this as void (callers ignore the result); bound by asm label.
-extern "C" cFenceNode* cFenceNode_cFenceNode2_ctor(cFenceNode* self, int bucket, void* obj, tMakeFenceData* desc,
-                                                  int flag, float dt) __asm__("cFenceNode_cFenceNode2");
 #if RETAIL_VTABLES
 /**
  * Constructs a fence node for a neighbouring fence instance that a swinging fence pushes.
@@ -898,7 +877,7 @@ extern "C" cFenceNode* cFenceNode_cFenceNode2_ctor(cFenceNode* self, int bucket,
  * @param dt  force to start with
  * @return self
  */
-extern "C" cFenceNode* cFenceNode_cFenceNode2_ctor(cFenceNode* self, int bucket, void* obj, tMakeFenceData* desc,
+extern "C" cFenceNode* cFenceNode_cFenceNode2(cFenceNode* self, int bucket, void* obj, tMakeFenceData* desc,
                                                   int flag, float dt)
 {
     cInstanceNode_cInstanceNode1(self, bucket, 9, obj);
@@ -953,7 +932,7 @@ cFenceNode::cFenceNode(int bucket, void* obj, tMakeFenceData* desc, int flag, fl
  * @param dt  force to start with
  * @return the fence node (@p self)
  */
-extern "C" cFenceNode* cFenceNode_cFenceNode2_ctor(cFenceNode* self, int bucket, void* obj, tMakeFenceData* desc,
+extern "C" cFenceNode* cFenceNode_cFenceNode2(cFenceNode* self, int bucket, void* obj, tMakeFenceData* desc,
                                                   int flag, float dt)
 {
     return new (self) cFenceNode(bucket, obj, desc, flag, dt);
@@ -980,7 +959,6 @@ cFenceNode::~cFenceNode()
 INCLUDE_ASM("object/flagset", cFenceNode_cFenceNode);
 #ifdef SKIP_ASM
 extern "C" void* cInstanceNode_cInstanceNode(void* self, void* a1, void* stream);
-extern void* cFenceNode_vtbl[];
 
 struct sFlagElem_CBE8 {
     float v[4];
@@ -1027,8 +1005,6 @@ cFenceNode::cFenceNode(int bucket, cBxReplayFrame* stream) : cInstanceNode(bucke
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("object/flagset", cFenceNode_makeNeighbour);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern "C" void cFenceNode_cFenceNode2(void* self, int a1, void* obj, void* pos, int flag, float force);
 extern "C" void cFenceNode_neighbourCollide(cFenceNode* self, bool flag, float force);
 
 /**
@@ -1088,7 +1064,7 @@ void cFenceNode::makeNeighbour(tInstanceRecord* obj, bool flag)
         }
     } else if (0.25f <= AbsF(force)) {
         void* fence = cMemMan_alloc(268, "Fence", 0x20000000, 0);
-        cFenceNode_cFenceNode2(fence, 1, obj, &FenceData, flag, force);
+        cFenceNode_cFenceNode2((cFenceNode*)fence, 1, obj, &FenceData, flag, force);
     }
 }
 #endif
@@ -1378,7 +1354,6 @@ void cFenceNode::onCollide(const tCollideInfo* obj, const tIntersectInfo*, cBein
 //100%
 INCLUDE_ASM("object/flagset", cFenceNode_setForce);
 #ifdef SKIP_ASM
-
 /**
  * Adds a hit force to a fence's swing.
  *
@@ -1462,8 +1437,6 @@ void cFenceNode::render()
 //100%
 INCLUDE_ASM("object/flagset", cFenceNode_writeToReplayFrame);
 #ifdef SKIP_ASM
-
-
 /**
  * Writes a fence node to a replay frame: the instance-node part and its 0x24-byte swing state.
  *
@@ -1481,7 +1454,6 @@ INCLUDE_ASM("object/flagset", cAnimNode_cAnimNode);
 #ifdef SKIP_ASM
 struct sFlagOwner_E348;
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
-void* operator new[](unsigned int size, const char* tag, unsigned int flags, int d) __asm__("operator_new__FUi");
 
 // t4Matrix with EA's empty constructor: the array new keeps only its element loop.
 struct tAnimMat : t4Matrix {
@@ -1556,8 +1528,6 @@ cAnimNode::cAnimNode(int bucket, cBxReplayFrame* data) : cMoveNode(bucket, data)
 //100%
 INCLUDE_ASM("object/flagset", _$_9cAnimNode);
 #ifdef SKIP_ASM
-void cMemMan_free(void*);
-
 /**
  * Destroys the animation-node base of an animated object.
  *
@@ -1786,8 +1756,6 @@ void cAnimNode::makeAnimMats(const t4Matrix* vroot, t4Matrix* animMats)
 //100%
 INCLUDE_ASM("object/flagset", cAnimNode_getFrameMat);
 #ifdef SKIP_ASM
-extern t4Matrix t4mat_Identity;
-
 /**
  * Returns the frame matrix of one animated mesh, or the identity matrix when there are no anim frames.
  *
@@ -1807,8 +1775,6 @@ void* cAnimNode::getFrameMat(int i) const
 //100%
 INCLUDE_ASM("object/flagset", cAnimNode_cacheFrame);
 #ifdef SKIP_ASM
-
-
 struct sFlagOwner_E348 {
     int field_0x0;
     float time;                 // 0x4
@@ -1848,7 +1814,6 @@ void cAnimNode::cacheFrame()
 //100%
 INCLUDE_ASM("object/flagset", cAnimNode_writeToReplayFrame);
 #ifdef SKIP_ASM
-
 /**
  * Writes the animation-node base of an animated object to a replay frame.
  *

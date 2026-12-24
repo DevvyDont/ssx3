@@ -169,4 +169,10 @@ CHECK_OFFSET(cDynamicMemMan, CoreTop, 0x008);
 CHECK_OFFSET(cDynamicMemMan, HeapSize, 0x00C);
 CHECK_SIZE(cDynamicMemMan, 0x10);
 
+extern char TheDynamicMemMan[];
+
+extern "C" void* cDynamicMemMan_dlmemalign(void* ms, unsigned int alignment, unsigned int bytes);
+extern "C" void* cDynamicMemMan_dlmemalignhdr(void* ms, unsigned int alignment, unsigned int bytes,
+                                              unsigned int offset);
+
 #endif

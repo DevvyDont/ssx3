@@ -68,6 +68,19 @@
 #include "units.h"
 #include "util/cfm_sav.h"
 #include "render/ps2scratchpad.h"
+#include "bx/bxutil.h"
+#include "bx/mathconst.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "bx/ps2main.h"
+#include "ealib/mem.h"
+#include "libc.h"
+#include "render/bxps2ds.h"
+#include "render/bxps2intc.h"
+#include "render/graphicsman.h"
+#include "render/lightman.h"
+#include "sce/eekernel.h"
+#include "util/objectinterface.h"
 
 // R5900 128-bit GPR quadword, for functions that copy a 16-byte block via a
 // single lq/sq pair instead of word-by-word.
@@ -134,7 +147,6 @@ struct sModel_C0E8 {
 };
 
 
-extern "C" void* cMemMan_alloc(unsigned int size, const char* tag, int flags, int d);
 
 static inline t4Vector row_C0E8(const t4Matrix* m, int i)
 {
@@ -240,9 +252,6 @@ void cRailModifier::buildXform()
 //100%
 INCLUDE_ASM("object/railmodifier", cRailModifier_update);
 #ifdef SKIP_ASM
-
-
-extern "C" void* cObjectInterface_getNash();
 extern "C" void nash_Nash_movenode(void* world, int type, void* node, tBoundBox* box, tBoundBox* old);
 
 /**
@@ -279,7 +288,6 @@ void cRailModifier::writeToReplayFrame(cBxReplayFrame* stream)
 //100%
 INCLUDE_ASM("object/railmodifier", cRailModifier_getInvMat);
 #ifdef SKIP_ASM
-
 extern "C" void cInstanceNode_buildMeshMat(void* model, int bone, t4Matrix* out);
 
 /**
@@ -379,8 +387,6 @@ struct sRmF5_C698 {
     float v[5];
 };
 
-extern "C" sRmWorld_C698** cObjectInterface_getWorld();
-extern t4Vector t4vect_Zero_C698 __asm__("t4vect_Zero");
 extern const sRmF5_C698 D_0048E7D8;
 extern const sRmF5_C698 D_0048E7F0;
 
@@ -517,8 +523,8 @@ static inline void resetHit_C698(tIntersectInfo* h)
     h->Face = -1;
     h->Seg = -1;
     h->Stype = -1;
-    h->Ivel = t4vect_Zero_C698;
-    h->Iangvel = t4vect_Zero_C698;
+    h->Ivel = t4vect_Zero;
+    h->Iangvel = t4vect_Zero;
     h->T = 0;
     h->u = 0;
     h->v = 0;
@@ -545,7 +551,8 @@ static inline void resetHit_C698(tIntersectInfo* h)
 void cRailModifier::splineIntersect(t4Vector* box, t4Vector* box2, const t4Vector* point, unsigned int mask,
                                     int* found, float* bestDist, tIntersectInfo* out)
 {
-    tSplineRecord* spline = (tSplineRecord*)(*(sRmRef_C698*)&SplineId).get(*cObjectInterface_getWorld());
+    tSplineRecord* spline = (tSplineRecord*)(*(sRmRef_C698*)&SplineId).get(
+            *(sRmWorld_C698**)cObjectInterface_getWorld());
     if ((((unsigned int)spline->m_iFlags) & mask) == 0) {
         return;
     }
@@ -670,7 +677,6 @@ cRigidBody::cRigidBody()
 //100%
 INCLUDE_ASM("object/railmodifier", cRigidBody_setW);
 #ifdef SKIP_ASM
-
 // t3Matrix holds its nine floats row-major: m[3 * row + column].
 
 static inline t3Matrix scaleCFF0(const t3Matrix& a, float s)
@@ -738,8 +744,6 @@ void cRigidBody::setW(const t4Vector* newPos)
 //100%
 INCLUDE_ASM("object/railmodifier", cRigidBody_updateImplicit);
 #ifdef SKIP_ASM
-
-
 // InvMOI * L, keeping L's w.
 static inline t4Vector xformRM(cRigidBody* b)
 {
@@ -846,8 +850,6 @@ void cRigidBody::stepMotion(const t4Vector* force, const t4Vector* torque, float
 //100%
 INCLUDE_ASM("object/railmodifier", cRigidBody_rigidImpact);
 #ifdef SKIP_ASM
-extern "C" void func_0035D908(cRollerModifier* b, const t4Vector* r, const t4Vector* imp);
-
 struct sRmRigid_D4A0 {
     t4Vector pos;        // 0x00
     char pad_0x10[0x30];
@@ -955,8 +957,6 @@ void cRigidBody::readFromReplayFrame(cBxReplayFrame* obj)
 //100%
 INCLUDE_ASM("object/railmodifier", cRollerModifier_cRollerModifier);
 #ifdef SKIP_ASM
-extern void* cTransformModifier_vtbl[];
-extern void* cRollerModifier_vtbl[];
 void* cRigidBody_cRigidBody(void* self) __asm__("cRigidBody_cRigidBody__FPv");
 extern "C" void __10SphereTree(void* p);
 extern "C" void* bxSphereTree_operatorE(void* self, void* src);
@@ -1133,10 +1133,6 @@ extern "C" char* cRollerModifier_cRollerModifier(cRollerModifier* self, tAddRoll
 //100%
 INCLUDE_ASM("object/railmodifier", cRollerModifier_Collision);
 #ifdef SKIP_ASM
-
-
-
-
 // A t4Vector built from its four components.
 struct t4VectorInit : public t4Vector {
     t4VectorInit(float ax, float ay, float az, float aw)
@@ -1216,14 +1212,8 @@ void cRollerModifier_DDE8::Collision(const tCollideInfo* tc)
 //100%
 INCLUDE_ASM("object/railmodifier", cRollerModifier_cRollerModifier1);
 #ifdef SKIP_ASM
-extern void* cTransformModifier_vtbl[];
-extern void* cRollerModifier_vtbl[];
-void* cRigidBody_cRigidBody(void* self) __asm__("cRigidBody_cRigidBody__FPv");
-extern "C" void __10SphereTree(void* self);
-extern void* cObjectInterface_getWorld_DF70() __asm__("cObjectInterface_getWorld");
 void* cWorld_getPolyModelInfo(void* a, void* b) __asm__("cWorld_getPolyModelInfo__FPvT0");
 extern "C" void SphereTree_TransformAbs(void* self, void* m, float scale);
-extern "C" void cRollerModifier_updateMOI(cRollerModifier* self);
 
 
 
@@ -1258,7 +1248,7 @@ cRollerModifier* cRollerModifier::cRollerModifier1(cBxReplayFrame* stream)
     ((cRigidBody*)(((char*)&Pose)))->readFromReplayFrame(stream);
     stream->read((char*)&mKineticEnergy, 40);
     m_pInstance = stream->readReplayInstance();
-    void* meshTree = ((tSphTreeList*)cWorld_getPolyModelInfo(cObjectInterface_getWorld_DF70(),
+    void* meshTree = ((tSphTreeList*)cWorld_getPolyModelInfo(cObjectInterface_getWorld(),
             m_pInstance))->getMeshTree(0);
     bxSphereTree_operatorE(((char*)&SphTree), meshTree);
     sRmSrcDF70* src = ((sRmSrcDF70*)SphTree.treeInfo);
@@ -1305,7 +1295,7 @@ cRollerModifier::cRollerModifier(cBxReplayFrame* stream)
     body->readFromReplayFrame(stream);
     stream->read((char*)&mKineticEnergy, 40);
     m_pInstance = stream->readReplayInstance();
-    void* meshTree = ((tSphTreeList*)cWorld_getPolyModelInfo(cObjectInterface_getWorld_DF70(),
+    void* meshTree = ((tSphTreeList*)cWorld_getPolyModelInfo(cObjectInterface_getWorld(),
             m_pInstance))->getMeshTree(0);
     SphTree.operatorE((bxSphereTree*)meshTree);
     tSphTreeInfo* info = SphTree.treeInfo;
@@ -1356,7 +1346,6 @@ void cRollerModifier::writeToReplayFrame(cBxReplayFrame* obj)
 //100%
 INCLUDE_ASM("object/railmodifier", cRollerModifier_updateMOI);
 #ifdef SKIP_ASM
-
 // The 3x3 rotation part of a 4x4 matrix.
 static inline t3Matrix Get33_E248(const t4Matrix& m)
 {
@@ -1436,7 +1425,6 @@ void cRollerModifier::updateMOI()
 //100%
 INCLUDE_ASM("object/railmodifier", cRollerModifier_getBodyPose);
 #ifdef SKIP_ASM
-
 // PORT: PS2-only VU0 inline asm (dst = v rotated by quaternion q).
 static inline void vu0QuatRotToRM(t4Vector& dst, const t4Vector& q, const t4Vector& v)
 {
@@ -1542,7 +1530,6 @@ void cRollerModifier::translateMe(const t4Vector& off)
 //100%
 INCLUDE_ASM("object/railmodifier", cRollerModifier_collide);
 #ifdef SKIP_ASM
-extern "C" void* cObjectInterface_getNash();
 extern "C" float SphereTree_GetResolution(void* self);
 extern void cRigidBody_rigidImpact_EDC8(void* self, void* hit, void* normal, float a, float b) __asm__("cRigidBody_rigidImpact");
 
@@ -1634,7 +1621,6 @@ void cRollerModifier::collideWorld()
 //100%
 INCLUDE_ASM("object/railmodifier", __16cTexFlipModifierPvP15tInstanceRecord);
 #ifdef SKIP_ASM
-int BXrand();
 extern "C" void cTexFlipModifier_setupTexFlip(cTexFlipModifier* self);
 
 
@@ -1665,7 +1651,7 @@ cTexFlipModifier::cTexFlipModifier(void* def, tInstanceRecord* owner)
     int n = defData->StartId;
     if ((float)n < *(float*)(int*)&Time) {
         union { int i; float f; } randBits;
-        randBits.i = (BXrand() & 0x7FFFFF) | kFloatOneBits;
+        randBits.i = ((int)BXrand() & 0x7FFFFF) | kFloatOneBits;
         float x = (randBits.f - one) * 8.0f;
         float rounded = TruncF(x);
         if (rounded < x) {
@@ -1863,7 +1849,7 @@ void cTexFlipModifier::update()
     } else if (Type == cTexFlipModifier::kTexFlip_RandomFast) {
         union { int i; float f; } bits;
         float base = 0.25f;
-        bits.i = (BXrand() & 0x7FFFFF) | kFloatOneBits;
+        bits.i = ((int)BXrand() & 0x7FFFFF) | kFloatOneBits;
         Type = cTexFlipModifier::kTexFlip_RandomSlow;
         Speed = BaseSpeed * ((bits.f - one) * 0.75f + base);
         if (++TexIndex >= NumTexFlipMaterials) {
@@ -1982,7 +1968,6 @@ cUVScrollModifier::cUVScrollModifier(cBxReplayFrame* stream)
 //100%
 INCLUDE_ASM("object/railmodifier", cUVScrollModifier_update);
 #ifdef SKIP_ASM
-
 // t2Vector arithmetic as update uses it (EA's t2Vector operators; the math header declares none).
 static inline t2Vector operator-(const t2Vector& v)
 {
@@ -2125,8 +2110,6 @@ void cUVScrollModifier::signal(int id, float value)
 //100%
 INCLUDE_ASM("object/railmodifier", cUVScrollModifier_getTextureMat);
 #ifdef SKIP_ASM
-extern "C" void fSinCos(float* s, float* c, float angle);
-
 extern t4Matrix t4mat_Identity_35FC20[] __asm__("t4mat_Identity");
 
 /**
@@ -2278,7 +2261,6 @@ extern "C" void __sti__all_in_one_object_cpp(int initialize, int priority)
 //100%
 INCLUDE_ASM("object/railmodifier", cObjNode_cObjNode2);
 #ifdef SKIP_ASM
-
 /**
  * Constructs a bare object node: Next (+0x4) and Prev (+0x8) = 0, vtable cObjNode_vtbl.
  */
@@ -2543,20 +2525,18 @@ void cTypeObjNode::resetRootTransformDirty()
 //100%
 INCLUDE_ASM("object/railmodifier", cTypeObjNode_getObjNodeCount);
 #ifdef SKIP_ASM
-extern int cTypeObjNode_ObjNodeCount[];
-
 /**
- * Returns how many object nodes of a type are alive (cTypeObjNode_ObjNodeCount[idx]).
+ * Returns how many object nodes of a type are alive (cTypeObjNode::ObjNodeCount[idx]).
  *
- * cTypeObjNode_ObjNodeCount is the per-type count the cTypeObjNode constructors increment and its destructor decrements
- * (src/object/objnode.cpp); On Tour has 23 types (kNumObjNodeType).
+ * cTypeObjNode::ObjNodeCount is the per-type count the cTypeObjNode constructors increment and its destructor
+ * decrements (src/object/objnode.cpp); On Tour has 23 types (kNumObjNodeType).
  *
  * @param idx  node type (tObjNodeType)
  * @return the live count for that type
  */
 int cTypeObjNode::getObjNodeCount(tObjNodeType idx)
 {
-    return cTypeObjNode_ObjNodeCount[idx];
+    return cTypeObjNode::ObjNodeCount[idx];
 }
 #endif
 
@@ -2611,102 +2591,87 @@ unsigned int cSortObjNode::getSortIndex() const
 //100%
 INCLUDE_ASM("object/railmodifier", cSortObjNode_init);
 #ifdef SKIP_ASM
-extern int cSortObjNode_ObjNodeSortIndex;
-extern int cSortObjNode_ObjNodeNoSortIndex;
-
 /**
- * Resets both sort-index counters (cSortObjNode_ObjNodeSortIndex, cSortObjNode_ObjNodeNoSortIndex) to 1.
+ * Resets both sort-index counters (cSortObjNode::ObjNodeSortIndex, cSortObjNode::ObjNodeNoSortIndex) to 1.
  */
 void cSortObjNode::init()
 {
-    cSortObjNode_ObjNodeSortIndex = 1;
-    cSortObjNode_ObjNodeNoSortIndex = 1;
+    cSortObjNode::ObjNodeSortIndex = 1;
+    cSortObjNode::ObjNodeNoSortIndex = 1;
 }
 #endif
 //100%
 INCLUDE_ASM("object/railmodifier", cSortObjNode_nextSortIndex);
 #ifdef SKIP_ASM
-extern int cSortObjNode_ObjNodeSortIndex;
-
 /**
- * Hands out the next sort index (cSortObjNode_ObjNodeSortIndex, post-increment).
+ * Hands out the next sort index (cSortObjNode::ObjNodeSortIndex, post-increment).
  *
  * @return the index before the increment
  */
 int cSortObjNode::nextSortIndex()
 {
-    return cSortObjNode_ObjNodeSortIndex++;
+    return cSortObjNode::ObjNodeSortIndex++;
 }
 #endif
 //100%
 INCLUDE_ASM("object/railmodifier", cSortObjNode_nextNoSortIndex);
 #ifdef SKIP_ASM
-extern int cSortObjNode_ObjNodeNoSortIndex;
-
 /**
- * Hands out the next no-sort index (cSortObjNode_ObjNodeNoSortIndex, post-increment).
+ * Hands out the next no-sort index (cSortObjNode::ObjNodeNoSortIndex, post-increment).
  *
  * @return the index before the increment
  */
 int cSortObjNode::nextNoSortIndex()
 {
-    return cSortObjNode_ObjNodeNoSortIndex++;
+    return cSortObjNode::ObjNodeNoSortIndex++;
 }
 #endif
 //100%
 INCLUDE_ASM("object/railmodifier", cSortObjNode_getStaticSortIndex);
 #ifdef SKIP_ASM
-extern int cSortObjNode_ObjNodeSortIndex;
-
 /**
- * Returns the current sort-index counter, cSortObjNode_ObjNodeSortIndex.
+ * Returns the current sort-index counter, cSortObjNode::ObjNodeSortIndex.
  *
- * @return cSortObjNode_ObjNodeSortIndex
+ * @return cSortObjNode::ObjNodeSortIndex
  */
 int cSortObjNode::getStaticSortIndex() {
-    return cSortObjNode_ObjNodeSortIndex;
+    return cSortObjNode::ObjNodeSortIndex;
 }
 #endif
 //100%
 INCLUDE_ASM("object/railmodifier", cSortObjNode_getStaticNoSortIndex);
 #ifdef SKIP_ASM
-extern int cSortObjNode_ObjNodeNoSortIndex;
-
 /**
- * Returns the current no-sort-index counter, cSortObjNode_ObjNodeNoSortIndex.
+ * Returns the current no-sort-index counter, cSortObjNode::ObjNodeNoSortIndex.
  *
- * @return cSortObjNode_ObjNodeNoSortIndex
+ * @return cSortObjNode::ObjNodeNoSortIndex
  */
 int cSortObjNode::getStaticNoSortIndex() {
-    return cSortObjNode_ObjNodeNoSortIndex;
+    return cSortObjNode::ObjNodeNoSortIndex;
 }
 #endif
 //100%
 INCLUDE_ASM("object/railmodifier", cSortObjNode_setStaticSortIndex);
 #ifdef SKIP_ASM
-extern int cSortObjNode_ObjNodeSortIndex;
-
 /**
- * Sets the sort-index counter, cSortObjNode_ObjNodeSortIndex.
+ * Sets the sort-index counter, cSortObjNode::ObjNodeSortIndex.
  *
  * @param sortIndex  new counter value
  */
 void cSortObjNode::setStaticSortIndex(int sortIndex) {
-    cSortObjNode_ObjNodeSortIndex = sortIndex;
+    cSortObjNode::ObjNodeSortIndex = sortIndex;
 }
 #endif
 //100%
 INCLUDE_ASM("object/railmodifier", cSortObjNode_setStaticNoSortIndex);
 #ifdef SKIP_ASM
-extern int cSortObjNode_ObjNodeNoSortIndex;
-
 /**
- * Sets the no-sort-index counter, cSortObjNode_ObjNodeNoSortIndex.
+ * Sets the no-sort-index counter, cSortObjNode::ObjNodeNoSortIndex.
  *
  * @param noSortIndex  new counter value
  */
 void cSortObjNode::setStaticNoSortIndex(int noSortIndex) {
-    cSortObjNode_ObjNodeNoSortIndex = noSortIndex;
+    cSortObjNode::ObjNodeNoSortIndex = noSortIndex;
 }
 #endif
 
@@ -3305,9 +3270,6 @@ void cBoostNode::boostEnd()
 //100%
 INCLUDE_ASM("object/railmodifier", cTransformModifier__cTransformModifier);
 #ifdef SKIP_ASM
-extern void* cTransformModifier_vtbl[];
-void operator_delete(int*);
-
 /**
  * Destroys the transform-modifier base: restores cTransformModifier_vtbl and frees the object when bit 0 of
  * @p flags is set.
@@ -3662,8 +3624,6 @@ void cTransformModifier::writeToReplayFrame(cBxReplayFrame*)
 //100%
 INCLUDE_ASM("object/railmodifier", cPhysicsModifier_cPhysicsModifier1);
 #ifdef SKIP_ASM
-extern void* cPhysicsModifier_vtbl[];
-
 /**
  * Constructs a physics modifier: installs cPhysicsModifier_vtbl and sets Active to 1.
  *
@@ -3684,9 +3644,6 @@ void * cPhysicsModifier::cPhysicsModifier1()
 //100%
 INCLUDE_ASM("object/railmodifier", cPhysicsModifier__cPhysicsModifier);
 #ifdef SKIP_ASM
-extern void* cPhysicsModifier_vtbl[];
-void operator_delete(int*);
-
 /**
  * Destroys a physics modifier: restores cPhysicsModifier's vtable at +0x4, then frees the object when asked to.
  *
@@ -3760,8 +3717,6 @@ extern "C" void _$_25cBaseClass_DynamicEmitter(cBaseClass_DynamicEmitter* self, 
 //100%
 INCLUDE_ASM("object/railmodifier", cDynamicEmitter__cDynamicEmitter__FPv);
 #ifdef SKIP_ASM
-void cDynamicEmitter__cDynamicEmitter(void* vself, int flags) __asm__("cDynamicEmitter__cDynamicEmitter__FPv");
-
 /**
  * Destroys a dynamic emitter through its base-class destructor: the out-of-line copy of cDynamicEmitter's implicit
  * destructor (slot 4 of cDynamicEmitter_vtbl; g++ stores no vptr in it).
@@ -3780,9 +3735,6 @@ void cDynamicEmitter__cDynamicEmitter(void* vself, int flags)
 //100%
 INCLUDE_ASM("object/railmodifier", cEffectLink__cEffectLink);
 #ifdef SKIP_ASM
-void operator_delete(int*);
-extern void* cEffectLink_vtbl[];
-
 /**
  * Destroys an effect link: restores its vtable at +0x8, unlinks it from its list, then frees it when asked to.
  *
@@ -3878,17 +3830,16 @@ void cEffectModifier::signal(int, float)
 //100%
 INCLUDE_ASM("object/railmodifier", cEffectModifier_getEffectCount);
 #ifdef SKIP_ASM
-extern int cEffectModifier_EffectCount;
-
 /**
- * Returns the number of live effect modifiers, cEffectModifier_EffectCount.
+ * Returns the number of live effect modifiers, cEffectModifier::EffectCount.
  *
- * src/object/effectlink.cpp's cEffectModifier constructors increment cEffectModifier_EffectCount and its destructor decrements it.
+ * src/object/effectlink.cpp's cEffectModifier constructors increment cEffectModifier::EffectCount and its destructor
+ * decrements it.
  *
- * @return cEffectModifier_EffectCount
+ * @return cEffectModifier::EffectCount
  */
 int cEffectModifier::getEffectCount() {
-    return cEffectModifier_EffectCount;
+    return cEffectModifier::EffectCount;
 }
 #endif
 
@@ -3924,17 +3875,16 @@ int cDynamicParticleModifier::getType()
 //100%
 INCLUDE_ASM("object/railmodifier", cDynamicParticleModifier_getDynamicParticleCount);
 #ifdef SKIP_ASM
-extern int cDynamicParticleModifier_DynamicParticleCount;
-
 /**
- * Returns the number of live dynamic particle modifiers, cDynamicParticleModifier_DynamicParticleCount.
+ * Returns the number of live dynamic particle modifiers, cDynamicParticleModifier::DynamicParticleCount.
  *
- * src/object/effectlink.cpp's dynamic-particle constructors increment cDynamicParticleModifier_DynamicParticleCount and the destructor decrements it.
+ * src/object/effectlink.cpp's dynamic-particle constructors increment cDynamicParticleModifier::DynamicParticleCount
+ * and the destructor decrements it.
  *
- * @return cDynamicParticleModifier_DynamicParticleCount
+ * @return cDynamicParticleModifier::DynamicParticleCount
  */
 int cDynamicParticleModifier::getDynamicParticleCount() {
-    return cDynamicParticleModifier_DynamicParticleCount;
+    return cDynamicParticleModifier::DynamicParticleCount;
 }
 #endif
 
@@ -3956,9 +3906,6 @@ int cHaloModifier::getType()
 //100%
 INCLUDE_ASM("object/railmodifier", cRailLink__cRailLink);
 #ifdef SKIP_ASM
-void operator_delete(int*);
-extern void* cRailLink_vtbl[];
-
 #if RETAIL_VTABLES
 /**
  * Destroys a rail link: restores its vtable at +0x8, unlinks it from its list, then frees it when asked to.
@@ -4264,7 +4211,6 @@ void cMoveNode::remPhysicsModifier()
 //100%
 INCLUDE_ASM("object/railmodifier", cMoveNode_remHaloModifier);
 #ifdef SKIP_ASM
-
 /**
  * Removes a move node's halo effects (tModifierBlock_remHaloModifier), if it has a modifier block.
  *
@@ -4381,7 +4327,6 @@ bool cAnimNode::hasAnimMats() const
 //100%
 INCLUDE_ASM("object/railmodifier", cAnimNode_getAnimMats);
 #ifdef SKIP_ASM
-
 /**
  * Returns the animation matrix array, first refreshing the root transform when it is dirty.
  *
@@ -4402,8 +4347,6 @@ const t4Matrix* cAnimNode::getAnimMats()
 //100%
 INCLUDE_ASM("object/railmodifier", cAnimNode_getAnimMat);
 #ifdef SKIP_ASM
-
-
 /**
  * Returns one animation matrix, first refreshing the root transform when it is dirty.
  *
@@ -4508,8 +4451,6 @@ bool cAnimObjectNode::isComplete()
 //100%
 INCLUDE_ASM("object/railmodifier", cAnimFrame_cAnimFrame1);
 #ifdef SKIP_ASM
-extern void* cAnimFrame_vtbl[];
-
 /**
  * Constructs an empty animation frame: installs cAnimFrame_vtbl (+0x84) and resets it with cAnimFrame_init.
  *
@@ -4530,9 +4471,6 @@ void* cAnimFrame::cAnimFrame1()
 //100%
 INCLUDE_ASM("object/railmodifier", cAnimFrame__cAnimFrame);
 #ifdef SKIP_ASM
-extern void* cAnimFrame_vtbl[];
-void operator_delete(int*);
-
 /**
  * Destroys an animation frame: restores cAnimFrame's vtable at +0x84, then frees the object when asked to.
  *
@@ -4554,7 +4492,6 @@ extern "C" void cAnimFrame__cAnimFrame(cAnimFrame* self, int flags)
 //100%
 INCLUDE_ASM("object/railmodifier", cAnimFrame_getAngles);
 #ifdef SKIP_ASM
-
 /**
  * Returns an animation frame's angles: the values at +0x50..+0x58 negated, with w = 0.
  *
@@ -4573,8 +4510,6 @@ void cAnimFrame::getAngles(t4Vector& out) const
 //100%
 INCLUDE_ASM("object/railmodifier", cMeshAnimFrame_cMeshAnimFrame1);
 #ifdef SKIP_ASM
-extern void* cAnimFrame_vtbl[];
-extern void* cMeshAnimFrame_vtbl[];
 extern "C" void cMeshAnimFrame_init(cMeshAnimFrame*);
 
 /**
@@ -4614,8 +4549,6 @@ cMeshAnimFrame::~cMeshAnimFrame()
 //100%
 INCLUDE_ASM("object/railmodifier", cMeshAnimFrame_init);
 #ifdef SKIP_ASM
-extern t4Matrix t4mat_Identity;
-
 /**
  * Resets a mesh animation frame's FrameMatrix (+0x90) to t4mat_Identity.
  */
@@ -4641,9 +4574,6 @@ extern "C" int cMeshAnimFrame_getFrameMatrix(int frame) {
 //100%
 INCLUDE_ASM("object/railmodifier", cCamAnimFrame_cCamAnimFrame1);
 #ifdef SKIP_ASM
-extern void* cAnimFrame_vtbl[];
-extern void* cCamAnimFrame_vtbl[];
-
 /**
  * Constructs an empty camera animation frame: the cAnimFrame part (cAnimFrame_vtbl, cAnimFrame_init), then cCamAnimFrame_vtbl.
  *
@@ -4689,7 +4619,6 @@ void cCamAnimFrame::setAnimRecord(const tAnimRecord* source)
 //100%
 INCLUDE_ASM("object/railmodifier", cCamAnimFrame_getPosition);
 #ifdef SKIP_ASM
-
 /**
  * Returns a camera animation frame's position: the values at +0x44..+0x4C with w = 1.
  *
@@ -4708,7 +4637,6 @@ void cCamAnimFrame::getPosition(t4Vector& out) const
 //100%
 INCLUDE_ASM("object/railmodifier", cCamAnimFrame_getAngles);
 #ifdef SKIP_ASM
-
 /**
  * Returns a camera animation frame's angles: the three values at +0x50..+0x58.
  *
@@ -5055,7 +4983,6 @@ int cSpringRailNode::getMesh(int segIndex)
 INCLUDE_ASM("object/railmodifier", cFlexRailNode_updateMat);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern float CatmullRom[16];
 
 
 
@@ -5194,7 +5121,6 @@ bool cFloatingNode::hasBoundBox()
 //100%
 INCLUDE_ASM("object/railmodifier", cFloatingNode_getBoundBox);
 #ifdef SKIP_ASM
-
 /**
  * Returns a floating node's bounding box: its modifier block's when it has one (+0x1C), otherwise its info
  * block (+0x78).
@@ -5228,7 +5154,6 @@ bool cFloatingNode::hasAnimMats() const
 //100%
 INCLUDE_ASM("object/railmodifier", cFloatingNode_getAnimMats);
 #ifdef SKIP_ASM
-
 /**
  * Returns the floating node's animation matrices, first refreshing the root transform when it is dirty.
  *
@@ -5249,8 +5174,6 @@ const t4Matrix* cFloatingNode::getAnimMats()
 //100%
 INCLUDE_ASM("object/railmodifier", cFloatingNode_getAnimMat);
 #ifdef SKIP_ASM
-
-
 /**
  * Returns one of the floating node's animation matrices, first refreshing the root transform when it is dirty.
  *
@@ -5297,9 +5220,6 @@ void cFloatingNode::updateRootTransform()
 //100%
 INCLUDE_ASM("object/railmodifier", cPositionModifier__cPositionModifier);
 #ifdef SKIP_ASM
-extern void* cTransformModifier_vtbl[];
-void operator_delete(int*);
-
 /**
  * Destroys a position modifier: restores the cTransformModifier base vtable (cTransformModifier_vtbl) and frees the object when
  * bit 0 of @p flags is set.
@@ -5420,7 +5340,6 @@ void cPositionModifier::setRadius(float val)
 //100%
 INCLUDE_ASM("object/railmodifier", cPositionModifier_getRootTransform);
 #ifdef SKIP_ASM
-
 /**
  * Returns the position modifier's root transform (Transform, +0x50), first rebuilding it (slot 3,
  * updateRootTransform) when RootTransformDirty is set.
@@ -5619,7 +5538,6 @@ int cMagnetModifier::getTransformType() const
 //100%
 INCLUDE_ASM("object/railmodifier", cMagnetModifier_getRootTransform);
 #ifdef SKIP_ASM
-
 /**
  * Returns the magnet modifier's root transform (Transform, +0x60), first rebuilding it (slot 3, updateRootTransform)
  * when RootTransformDirty is set.
@@ -5846,7 +5764,6 @@ bool cSplineModifier::isRootTransformDirty() const
 //100%
 INCLUDE_ASM("object/railmodifier", cSplineModifier_getRootTransform);
 #ifdef SKIP_ASM
-
 /**
  * Returns the spline modifier's root transform, rebuilding it first when it is dirty.
  *
@@ -5956,7 +5873,6 @@ void cMultiSplineModifier::setRadius(float val)
 //100%
 INCLUDE_ASM("object/railmodifier", cMultiSplineModifier_getRootTransform1);
 #ifdef SKIP_ASM
-
 /**
  * Returns the root transform of the modifier's first instance, rebuilding the transforms first when dirty.
  *
@@ -6306,8 +6222,6 @@ struct tIntcHandlerTable {
 //100%
 INCLUDE_ASM("object/railmodifier", tIntcHandlerTable_installRenderHandlers);
 #ifdef SKIP_ASM
-extern "C" int intc_handleVif1(void);
-extern "C" int intc_handleVu1(void);
 extern "C" void tIntcHandlerTable_addIntcHandler(tIntcHandlerTable* self, int cause, int (*handler)(void), int arg);
 
 /**
@@ -6325,8 +6239,6 @@ extern "C" void tIntcHandlerTable_installRenderHandlers(tIntcHandlerTable* self)
 //100%
 INCLUDE_ASM("object/railmodifier", tIntcHandlerTable_removeRenderHandlers);
 #ifdef SKIP_ASM
-extern "C" void* tIntcHandlerTable_removeIntcHandler(tIntcHandlerTable* self, int id);
-
 /**
  * Removes the renderer's INTC handlers for causes 5 (VIF1) and 7 (VU1) with tIntcHandlerTable_removeIntcHandler.
  *
@@ -6342,9 +6254,6 @@ extern "C" void* tIntcHandlerTable_removeRenderHandlers(tIntcHandlerTable* self)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("object/railmodifier", tIntcHandlerTable_init);
 #ifdef SKIP_ASM
-extern "C" void tIntcHandlerTable_clearCounters(tIntcHandlerTable* self);
-extern "C" void tIntcHandlerTable_installRenderHandlers(tIntcHandlerTable* self);
-
 static inline void tIntcHandlerTable_init_fill(int* p, int v)
 {
     int i;
@@ -6369,7 +6278,6 @@ extern "C" void tIntcHandlerTable_init(tIntcHandlerTable* self)
 }
 #endif
 
-extern "C" void* tIntcHandlerTable_removeRenderHandlers(tIntcHandlerTable* self);
 
 //99.29%
 INCLUDE_ASM("object/railmodifier", tIntcHandlerTable_shutdown__FPv);
@@ -6422,9 +6330,7 @@ void func_00361F90(void* self)
 //100%
 INCLUDE_ASM("object/railmodifier", tIntcHandlerTable_addIntcHandler);
 #ifdef SKIP_ASM
-extern "C" int DisableIntc(int ch);
-extern "C" int AddIntcHandler(int cause, int (*handler)(void), int arg);
-extern "C" int EnableIntc(int ch);
+int DisableIntc_view(int ch) __asm__("DisableIntc");
 
 /**
  * Registers an INTC handler for an interrupt cause and records its id.
@@ -6438,8 +6344,8 @@ extern "C" int EnableIntc(int ch);
  */
 extern "C" void tIntcHandlerTable_addIntcHandler(tIntcHandlerTable* self, int cause, int (*handler)(void), int next)
 {
-    DisableIntc(cause);
-    self->mIntCID[cause] = AddIntcHandler(cause, handler, next);
+    DisableIntc_view(cause);
+    self->mIntCID[cause] = AddIntcHandler(cause, (void (*)(void))handler, next);
     EnableIntc(cause);
 }
 #endif
@@ -6447,8 +6353,7 @@ extern "C" void tIntcHandlerTable_addIntcHandler(tIntcHandlerTable* self, int ca
 //100%
 INCLUDE_ASM("object/railmodifier", tIntcHandlerTable_removeIntcHandler);
 #ifdef SKIP_ASM
-extern "C" int DisableIntc(int ch);
-extern "C" void* RemoveIntcHandler(int ch, int id);
+void* RemoveIntcHandler_view(int ch, int id) __asm__("RemoveIntcHandler");
 
 /**
  * Removes the INTC handler recorded for a cause.
@@ -6460,21 +6365,17 @@ extern "C" void* RemoveIntcHandler(int ch, int id);
  */
 extern "C" void* tIntcHandlerTable_removeIntcHandler(tIntcHandlerTable* self, int ch)
 {
-    DisableIntc(ch);
+    DisableIntc_view(ch);
     int* handlerSlot = &self->mIntCID[ch];
     int id = *handlerSlot;
     *handlerSlot = -1;
-    return RemoveIntcHandler(ch, id);
+    return RemoveIntcHandler_view(ch, id);
 }
 #endif
 
 //100%
 INCLUDE_ASM("object/railmodifier", tIntcHandlerTable_addDmacHandler);
 #ifdef SKIP_ASM
-extern "C" int AddDmacHandler(int, int, int);
-extern "C" void DisableDmac(int);
-extern "C" void EnableDmac(int);
-
 /**
  * Registers a DMAC handler for a channel and records its id.
  *
@@ -6496,8 +6397,6 @@ extern "C" void tIntcHandlerTable_addDmacHandler(tIntcHandlerTable* owner, int c
 //100%
 INCLUDE_ASM("object/railmodifier", tIntcHandlerTable_removeDmacHandler);
 #ifdef SKIP_ASM
-extern "C" void RemoveDmacHandler(int, int);
-
 /**
  * Removes the DMAC handler recorded for a channel.
  *
@@ -6700,9 +6599,6 @@ extern "C" void restoreFpuRegisters(void* buf)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("object/railmodifier", intc_handleVif1);
 #ifdef SKIP_ASM
-extern "C" void saveFpuRegisters(void*);
-extern "C" void restoreFpuRegisters(void*);
-
 extern tIntcHandlerTable cPS2GraphicsMan_intcHandlerTable;
 
 /**
@@ -6738,9 +6634,6 @@ extern "C" int intc_handleVif1(void)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("object/railmodifier", intc_handleVu1);
 #ifdef SKIP_ASM
-extern "C" void saveFpuRegisters(void*);
-extern "C" void restoreFpuRegisters(void*);
-
 /**
  * Handles the VU1 interrupt: only saves and restores the FPU registers and re-enables interrupts.
  *
@@ -7041,8 +6934,6 @@ extern "C" void gsPacket_addTest(sRmGsPacket* pkt, int ztest, int atest, unsigne
 //100%
 INCLUDE_ASM("object/railmodifier", gsPacket_writeHeader);
 #ifdef SKIP_ASM
-extern ulong gsPacket_headerBuffer[];
-
 struct sRmPkt27A8 {
     int count;      // 0x0
     ulong* cur;     // 0x4
@@ -7142,7 +7033,6 @@ extern "C" void cPS2DeferManager_resetFrame(cPS2DeferManager* self);
 
 
 
-extern cPS2GraphicsMan* cGraphicsMan_TheGraphicsMan_29B8 __asm__("cGraphicsMan_TheGraphicsMan");
 extern sDrawState sDrawState_s_defaultDrawState_29B8 __asm__("sDrawState_s_defaultDrawState");
 
 static inline void set0_29B8(cPS2GraphicsMan* ctx, unsigned int mask, int shift, unsigned int v)
@@ -7180,7 +7070,7 @@ void cPS2DeferManager::buildPresetStates()
 {
     mNumStaticStates = 0;
     resetFrame();
-    cPS2GraphicsMan* ctx = cGraphicsMan_TheGraphicsMan_29B8;
+    cPS2GraphicsMan* ctx = cGraphicsMan_TheGraphicsMan;
     *ctx->m_pCurrentDrawState = sDrawState_s_defaultDrawState_29B8;
     set1_29B8(ctx, 0x3, 0, 0);
     set2_29B8(ctx, 0x1FFFFC00, 10, 0);
@@ -7212,7 +7102,6 @@ INCLUDE_ASM("object/railmodifier", cPS2DeferManager_resetFrame);
 extern "C" void InvalidDCache(void* begin, void* end);
 extern "C" void scratchpad_storeSpareArea(void* base, int size, int mode);
 extern "C" void MEM_fill(void* dst, int c, int n);
-extern void* cPS2ScratchPad_freeSpace;
 
 struct sRail20_2CC8 {
     int v[5];
@@ -7225,8 +7114,9 @@ extern sRail20_2CC8 sDrawState_s_defaultDrawState;
  *
  * Zeroes the record count (+0x0) and the bucket count (+0x57494), drops the draw states saved after the presets
  * (+0x51480 = +0x57484), clears the two 0x400-byte hash tables at +0x674A0 and +0x678A0 by DMA from the zero-filled
- * scratchpad (cPS2ScratchPad_freeSpace), zeroes the sort-item count (+0x67CA4) and the scissor count (+0x6AED0), sets the current
- * draw state (+0x69CA8) to sDrawState_s_defaultDrawState, and the current matrix (+0x69CC0) and scissor (+0x69CC4) to
+ * scratchpad (cPS2ScratchPad::freeSpace), zeroes the sort-item count (+0x67CA4) and the scissor count (+0x6AED0), sets
+ * the current draw state (+0x69CA8) to sDrawState_s_defaultDrawState, and the current matrix (+0x69CC0) and scissor
+ * (+0x69CC4) to
  * -1 with no cached matrices (+0x69CC8).
  */
 void cPS2DeferManager::resetFrame()
@@ -7238,7 +7128,7 @@ void cPS2DeferManager::resetFrame()
     InvalidDCache(stateHashTable, ((char*)this) + 0x6789F);
     char* nodeHashTable = (char*)&mBucketHash[0];
     InvalidDCache(nodeHashTable, ((char*)this) + 0x67C9F);
-    MEM_fill(cPS2ScratchPad_freeSpace, 0, 0x400);
+    MEM_fill(cPS2ScratchPad::freeSpace, 0, 0x400);
     scratchpad_storeSpareArea(stateHashTable, 0x400, 2);
     scratchpad_storeSpareArea(nodeHashTable, 0x400, 2);
     mNumSortItems = 0;
@@ -7254,11 +7144,7 @@ void cPS2DeferManager::resetFrame()
 //100%
 INCLUDE_ASM("object/railmodifier", cPS2DeferManager_bucketRecords);
 #ifdef SKIP_ASM
-extern void* SPRMan;
-extern "C" void SyncDCache(void* begin, void* end);
 extern "C" void* cPS2ScratchPad_claimAndLoadBuffer(void* ring, void* src, int size, int flags);
-extern "C" void dma_waitToScratchpadIdle();
-extern "C" unsigned int sDrawState_makeSortKey(unsigned int* self, int key);
 
 
 // A bucket: one (state, textures, matrix) combination with its DMA chain (0x20; REF structs/render.md "Bucket").
@@ -7421,14 +7307,9 @@ void cPS2DeferManager::bucketRecords()
 //100%
 INCLUDE_ASM("object/railmodifier", cPS2DeferManager_buildDmaChains);
 #ifdef SKIP_ASM
-extern void* SPRMan;
 extern char* cGraphicsMan_TheGraphicsMan_railmodifier __asm__("cGraphicsMan_TheGraphicsMan");
-extern const int cPS2DeferManager_passSplitTypes[];
 extern "C" void cPS2DeferManager_writeDefaultState(cPS2DeferManager* self, ulong** pp);
 extern "C" void cPS2DeferManager_sortItems(cPS2DeferManager* self);
-extern "C" void resetTextureUseTable();
-extern "C" void vramHeap_moveLinksToScratchpad(void* self);
-extern "C" void vramHeap_moveLinksFromScratchpad(void* self);
 extern "C" void cPS2DeferManager_writeStateChange(void* self, unsigned int* state, int layer, ulong** pp);
 
 
@@ -7467,15 +7348,17 @@ static inline void resetState_3490(sRail20_2CC8* d)
  *
  * Buckets the records (cPS2DeferManager_bucketRecords), writes the default state (cPS2DeferManager_writeDefaultState), sorts the buckets (cPS2DeferManager_sortItems),
  * resets the texture use table (resetTextureUseTable) and prepares the texture manager (cGraphicsMan_TheGraphicsMan +0x18F4:
- * cTextureMan_resetBoundTextures and vramHeap_moveLinksToScratchpad on +0x1F60). It records each texture's last use and use count in cPS2DeferManager_textureUseTable, then
- * splits the sorted list into three passes at the pass types in cPS2DeferManager_passSplitTypes (state word 2 bits 5-9). For every bucket it
+ * cTextureMan_resetBoundTextures and vramHeap_moveLinksToScratchpad on +0x1F60). It records each texture's last use
+ * and use count in cPS2DeferManager::textureUseTable, then splits the sorted list into three passes at the pass types
+ * in cPS2DeferManager::passSplitTypes (state word 2 bits 5-9). For every bucket it
  * writes the state change (cPS2DeferManager_writeStateChange) when the state differs, the texture setup (cTextureMan_ensureContextTextures) and a CALL to the
  * bucket's chain, whose tail becomes a RET. After a type-6 pass it runs cPS2GraphicsMan_queueDepthFogPass per entry and resets the state;
  * after a type-9 pass it ends both chains with END tags, reports their positions in out1/out2 and runs
  * cPS2GraphicsMan_queueLightGlowPass/cPS2GraphicsMan_queueScreenTintPass per entry. Finally it ends both chains, stores the main chain's end in *pktAddr and
  * closes the texture manager (vramHeap_moveLinksFromScratchpad).
  *
- * Likely bug: the copy of cPS2DeferManager_passSplitTypes holds two pass types, so the third pass switches on an unwritten stack word.
+ * Likely bug: the copy of cPS2DeferManager::passSplitTypes holds two pass types, so the third pass switches on an
+ * unwritten stack word.
  *
  * @param pktAddr  main chain cursor (in: start, out: end)
  * @param out1  receives the main chain position after the type-9 pass
@@ -7521,7 +7404,7 @@ extern "C" void cPS2DeferManager_buildDmaChains(sRmBatch_3490* self, int* pktAdd
                 idx++;
             }
         }
-        split = *(const sRmPassTypes_3490*)cPS2DeferManager_passSplitTypes;
+        split = *(const sRmPassTypes_3490*)cPS2DeferManager::passSplitTypes;
         for (int j = 0; j < 2; j++) {
             int lo = (j == 0) ? 0 : bounds[j - 1];
             int hi = self->nItems;
@@ -7769,21 +7652,18 @@ extern "C" void cPS2DeferManager_writeStateChange_impl(__SIZE_TYPE__ selfi, sDra
 //100%
 INCLUDE_ASM("object/railmodifier", cPS2DeferManager_sortItems);
 #ifdef SKIP_ASM
-
-extern tDeferSortItem cPS2DeferManager_sortSwapBuffer[];
-extern void* SPRMan;
 extern "C" void* cPS2ScratchPad_claimBuffer(void* ring, unsigned int addr, int size, int flags);
 
 /**
  * Sorts the defer manager's sort items (+0x67CA8, count +0x67CA4) by key with a four-pass 8-bit radix sort.
  *
- * The 4 x 257 histogram lives in the scratchpad ring (cPS2ScratchPad_claimBuffer) and cPS2DeferManager_sortSwapBuffer is the swap buffer; after the
- * fourth pass the sorted items are back in place.
+ * The 4 x 257 histogram lives in the scratchpad ring (cPS2ScratchPad_claimBuffer) and cPS2DeferManager::sortSwapBuffer
+ * is the swap buffer; after the fourth pass the sorted items are back in place.
  */
 void cPS2DeferManager::sortItems()
 {
     cPS2ScratchPad* ring = (cPS2ScratchPad*)SPRMan;
-    tDeferSortItem* dst = cPS2DeferManager_sortSwapBuffer;
+    tDeferSortItem* dst = cPS2DeferManager::sortSwapBuffer;
     int n = mNumSortItems;
     tDeferSortItem* src = ((&mSortItems[0]));
     int (*hist)[257] = (int (*)[257])cPS2ScratchPad_claimBuffer(ring, 0, -1, 0);
@@ -7881,10 +7761,7 @@ extern "C" unsigned int sDrawState_makeSortKey(unsigned int* self, int key)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("object/railmodifier", cPS2DeferManager_writeDefaultState);
 #ifdef SKIP_ASM
-extern "C" void* memset(void* dst, int c, int n);
-extern "C" void gsPacket_addAlpha(sGifPacket* pkt, int a, int b, int ctx);
 // PORT: bound by asm label so this caller's packet type doesn't conflict with the definition.
-extern "C" void gsPacket_writeHeader_4360(void* pkt, ulong** pp, int mode) __asm__("gsPacket_writeHeader");
 extern char* cGraphicsMan_TheGraphicsMan_railmodifier __asm__("cGraphicsMan_TheGraphicsMan");
 
 // A copy of sDrawState (its member names).
@@ -7946,14 +7823,13 @@ void cPS2DeferManager::writeDefaultState(ulong** pp)
             (st.m_bitGroups[1] >> 23) & 1, 1);
     gsPacket_addTest((sRmGsPacket*)&pkt, (st.m_bitGroups[1] >> 25) & 3, (st.m_bitGroups[1] >> 22) & 3,
             (st.m_bitGroups[1] & 0xFF000) >> 12, 1);
-    gsPacket_writeHeader_4360(&pkt, pp, 1);
+    gsPacket_writeHeader((sRmPkt27A8*)(&pkt), pp, 1);
 }
 #endif
 
 //100%
 INCLUDE_ASM("object/railmodifier", cPS2DeferManager_findOrAddViewState);
 #ifdef SKIP_ASM
-
 struct sM44_45B8 {
     float m[16];
     sM44_45B8& operator=(const sM44_45B8& o) { Mat4CopyVolatile(this, &o); return *this; }
@@ -8098,8 +7974,6 @@ extern char vu1_deferProgramChain6[];
 extern char vu1_deferProgramChain3[];
 extern char vu1_deferProgramChain4[];
 extern char vu1_deferProgramChain5[];
-extern char vu1_deferProgram1Constants[];
-extern char vu1_deferProgram3Constants[];
 extern int cPS2DeferManager_writeVu1ProgramSetup_initFlag;
 
 // 4x4 matrix whose copies go through VU0.
@@ -8546,8 +8420,6 @@ void cPS2DeferManager::writeVu1ProgramSetup(int type, int mode, unsigned int w3,
 //100%
 INCLUDE_ASM("object/railmodifier", vramHeap_init);
 #ifdef SKIP_ASM
-extern "C" void vramHeap_fileBlock(void* self, int idx);
-
 // A block node (sRailNode's names, below).
 struct sRailLinkE40 {
     int flags;      // 0x0 the block address and its flag bits
@@ -8637,7 +8509,6 @@ extern "C" void vramHeap_init(void* list, int startAddr, int heapSize, void* poo
 //100%
 INCLUDE_ASM("object/railmodifier", vramHeap_moveLinksToScratchpad);
 #ifdef SKIP_ASM
-extern "C" void SyncDCache(void* begin, void* end);
 extern "C" int scratchpad_loadSpareArea(void* base, int size, int mode);
 
 /**
@@ -8656,9 +8527,6 @@ extern "C" void vramHeap_moveLinksToScratchpad(void* self)
 //100%
 INCLUDE_ASM("object/railmodifier", vramHeap_moveLinksFromScratchpad);
 #ifdef SKIP_ASM
-extern "C" void InvalidDCache(void* begin, void* end);
-extern "C" void scratchpad_storeSpareArea(void* base, int size, int mode);
-
 /**
  * Moves a block allocator's link array back from the scratchpad ring (InvalidDCache, scratchpad_storeSpareArea) and points the
  * links pointer (+0x1FF0) at it again.
@@ -8867,9 +8735,7 @@ extern "C" void vramHeap_unfileBlock(sRailNodeMan* self, int idx)
 //100%
 INCLUDE_ASM("object/railmodifier", vramHeap_allocFromBlock);
 #ifdef SKIP_ASM
-extern "C" void vramHeap_fileBlock(void* self, int idx);
 // PORT: the unit declares vramHeap_popSpareLink as void; it returns the popped free index.
-extern "C" int vramHeap_popSpareLink_pop(void* self) __asm__("vramHeap_popSpareLink");
 
 /**
  * Allocates size units from a free block, splitting off the rest as a new free block when a spare link is left.
@@ -8888,7 +8754,7 @@ extern "C" void vramHeap_allocFromBlock(sRailNodeMan* self, int idx, int size)
     if (size == node->mBlockSize || self->freeHead == sRailNode::kLinkEnd) {
         node->mBlockAddr |= 1;
     } else {
-        int n = vramHeap_popSpareLink_pop(self);
+        int n = vramHeap_popSpareLink((sRailModE40*)self);
         sRailNode* nn = &self->nodes[n];
         nn->mBlockAddr = node->mBlockAddr + size;
         nn->mBlockSize = node->mBlockSize - size;
@@ -9045,9 +8911,6 @@ extern "C" void vramHeap_freeAllBlocks(void* self)
 //100%
 INCLUDE_ASM("object/railmodifier", resetTextureUseTable);
 #ifdef SKIP_ASM
-extern void* cPS2ScratchPad_freeSpace;
-extern char cPS2DeferManager_textureUseTable[2000 * 8]; // 2000 eight-byte entries (0x3E80 bytes)
-
 struct sRailPair66F8 {
     int a;
     int b;
@@ -9068,22 +8931,22 @@ static inline cQuad128 makeFill66F8(ulong lo, ulong hi)
 // PORT: scratchpad (0x70000000..0x70004000) free space, pointer held in int.
 static inline unsigned int spadFree66F8()
 {
-    char* p = (char*)cPS2ScratchPad_freeSpace;
+    char* p = (char*)cPS2ScratchPad::freeSpace;
     return p ? 0x70004000 - (int)p : 0;
 }
 
 /**
- * Resets the 2000-entry texture use table cPS2DeferManager_textureUseTable to all-ones (-1).
+ * Resets the 2000-entry texture use table cPS2DeferManager::textureUseTable to all-ones (-1).
  *
- * Invalidates the table's cache lines (InvalidDCache), fills the free scratchpad above cPS2ScratchPad_freeSpace with 0xFF bytes and
- * copies that into the table in chunks with scratchpad_storeSpareArea.
+ * Invalidates the table's cache lines (InvalidDCache), fills the free scratchpad above cPS2ScratchPad::freeSpace with
+ * 0xFF bytes and copies that into the table in chunks with scratchpad_storeSpareArea.
  */
 extern "C" void resetTextureUseTable()
 {
     cQuad128 fill = makeFill66F8(0xFFFFFFFF, 0xFFFFFFFF);
-    InvalidDCache(cPS2DeferManager_textureUseTable,
-                  cPS2DeferManager_textureUseTable + sizeof(cPS2DeferManager_textureUseTable) - 1);
-    cQuad128* spadCursor = (cQuad128*)cPS2ScratchPad_freeSpace;
+    InvalidDCache(cPS2DeferManager::textureUseTable,
+                  cPS2DeferManager::textureUseTable + sizeof(cPS2DeferManager::textureUseTable) - 1);
+    cQuad128* spadCursor = (cQuad128*)cPS2ScratchPad::freeSpace;
     unsigned int n = spadFree66F8() >> 4;
     for (; n != 0; n--) {
         *spadCursor++ = fill;
@@ -9094,7 +8957,7 @@ extern "C" void resetTextureUseTable()
         if (left < chunk) {
             chunk = left;
         }
-        scratchpad_storeSpareArea(&((sRailPair66F8*)cPS2DeferManager_textureUseTable)[i], chunk * 8, 2);
+        scratchpad_storeSpareArea(&((sRailPair66F8*)cPS2DeferManager::textureUseTable)[i], chunk * 8, 2);
     }
 }
 #endif
@@ -9180,8 +9043,6 @@ extern "C" int vramHeap_findLargestFreeBlock(void* self)
 //100%
 INCLUDE_ASM("object/railmodifier", vramHeap_evictCheapestBlock);
 #ifdef SKIP_ASM
-extern "C" void vramHeap_freeBlock(void* selfp, int idx);
-
 // PORT: PS2-only MMI count-leading-sign-bits (plzcw); off-PS2 use a clz builtin. Volatile here: this caller's
 // schedule keeps the prologue and the loop constants on either side of it.
 static inline int railFloorLog2v(int x)
@@ -9201,8 +9062,8 @@ static inline int railFloorLog2v(int x)
  * Evicts the cheapest used block of size's size class that is large enough.
  *
  * Walks list A of that class, skipping blocks smaller than size, locked ones (flag bit 1) and those owned by skipA or
- * skipB. A block whose owner texture is used again later this frame (its last use in cPS2DeferManager_textureUseTable is after age) costs
- * size times its use count, any other costs 0; the cheapest is freed with vramHeap_freeBlock.
+ * skipB. A block whose owner texture is used again later this frame (its last use in cPS2DeferManager::textureUseTable
+ * is after age) costs size times its use count, any other costs 0; the cheapest is freed with vramHeap_freeBlock.
  *
  * @param size  units needed
  * @param skipA  owner to keep
@@ -9228,7 +9089,7 @@ extern "C" bool vramHeap_evictCheapestBlock(sRailNodeMan* self, int size, int sk
         if (owner == skipA || owner == skipB) {
             continue;
         }
-        sRailPair66F8* pr = &((sRailPair66F8*)cPS2DeferManager_textureUseTable)[owner];
+        sRailPair66F8* pr = &((sRailPair66F8*)cPS2DeferManager::textureUseTable)[owner];
         int cost = age < pr->a ? sz * pr->b : 0;
         if (cost < best) {
             best = cost;
@@ -9247,24 +9108,25 @@ extern "C" bool vramHeap_evictCheapestBlock(sRailNodeMan* self, int size, int sk
 INCLUDE_ASM("object/railmodifier", vramHeap_evictCheapestRun);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void vramHeap_freeBlock(void* selfp, int idx);
 
 /**
  * Frees the cheapest run of neighbouring blocks (in address order) that together hold at least @p size bytes.
  *
  * Despite the unit, this is part of the GS memory block heap that cTextureMan keeps at +0x1F60 and +0x4350. It slides a
  * window along the address-ordered block list (headed at headsB[17].next): a used block that is locked (flag bit 1) or
- * owned by @p skipA or @p skipB breaks the window. A used block whose owner's entry in the 2000-pair table cPS2DeferManager_textureUseTable
- * has a > @p level adds size * b to the window's cost; free blocks cost nothing. The search stops early at cost 0.
- * Every used block in the winning window is then freed with vramHeap_freeBlock (which also merges free neighbours).
- * vramHeap_allocBlock calls it when freeing a single block (vramHeap_evictCheapestBlock) was not enough.
+ * owned by @p skipA or @p skipB breaks the window. A used block whose owner's entry in the 2000-pair table
+ * cPS2DeferManager::textureUseTable has a > @p level adds size * b to the window's cost; free blocks cost nothing. The
+ * search stops early at cost 0. Every used block in the winning window is then freed with vramHeap_freeBlock (which
+ * also merges free neighbours). vramHeap_allocBlock calls it when freeing a single block (vramHeap_evictCheapestBlock)
+ * was not enough.
  *
  * Likely bug: when no window qualifies, bestIdx stays -1 and the freeing loop still reads nodes[-1].
  *
  * @param size  the number of bytes the freed run must hold
  * @param skipA  an owner (texture index) whose blocks must be kept
  * @param skipB  a second owner whose blocks must be kept
- * @param level  the threshold compared with each owner's cPS2DeferManager_textureUseTable a value to decide whether its block costs anything
+ * @param level  the threshold compared with each owner's cPS2DeferManager::textureUseTable a value to decide whether
+ * its block costs anything
  */
 // Frees the cheapest run of neighbouring blocks (in address order) that together hold at least 'size' bytes;
 // locked blocks and blocks of the two given owners break a run, owners above 'level' cost size*weight.
@@ -9297,7 +9159,7 @@ extern "C" void vramHeap_evictCheapestRun(sRailNodeMan* self, int size, int skip
                 best = cost;
                 bestIdx = Start;
             }
-            sRailPair* pr = &((sRailPair*)cPS2DeferManager_textureUseTable)[StartPtr->mOwner];
+            sRailPair* pr = &((sRailPair*)cPS2DeferManager::textureUseTable)[StartPtr->mOwner];
             sum -= StartPtr->mBlockSize;
             if ((StartPtr->mBlockAddr & 1) && level < pr->a) {
                 cost -= StartPtr->mBlockSize * pr->b;
@@ -9323,7 +9185,7 @@ extern "C" void vramHeap_evictCheapestRun(sRailNodeMan* self, int size, int skip
                 sum = 0;
                 cost = 0;
             } else {
-                sRailPair* pr = &((sRailPair*)cPS2DeferManager_textureUseTable)[EndPtr->mOwner];
+                sRailPair* pr = &((sRailPair*)cPS2DeferManager::textureUseTable)[EndPtr->mOwner];
                 sum += EndPtr->mBlockSize;
                 if ((EndPtr->mBlockAddr & 1) && level < pr->a) {
                     cost += EndPtr->mBlockSize * pr->b;
@@ -9355,10 +9217,6 @@ extern "C" void vramHeap_evictCheapestRun(sRailNodeMan* self, int size, int skip
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("object/railmodifier", vramHeap_allocBlock);
 #ifdef SKIP_ASM
-extern "C" void vramHeap_allocFromBlock(sRailNodeMan* self, int idx, int size);
-extern "C" bool vramHeap_evictCheapestBlock(sRailNodeMan* self, int size, int skipA, int skipB, int level);
-extern "C" void vramHeap_evictCheapestRun(sRailNodeMan* self, int size, int skipA, int skipB, int level);
-
 /**
  * Allocates a block of at least @p size bytes from a GS memory block heap for @p owner and returns its node index.
  *
@@ -9443,8 +9301,6 @@ extern "C" int vramHeap_findOwnerBlock(void* self, int key)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("object/railmodifier", vramHeap_freeTextureBlocks);
 #ifdef SKIP_ASM
-extern "C" void vramHeap_freeBlock(void* self, int id);
-
 /**
  * Frees the GS memory blocks of texture @p i: its data block (node index at record +0x30) and its CLUT block (+0x34).
  *
@@ -9471,8 +9327,6 @@ INCLUDE_ASM("object/railmodifier", cTextureMan_rearrangeMipLevels);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator new[](unsigned int size, const char* tag, unsigned int flags, int d) __asm__("operator_new__FUi");
-void cMemMan_free(void* p);
-extern "C" void MEM_copy(void* dst, void* src, int size);
 extern "C" void tex_rearrange8BitTexture(void* self, int w, int h, void* buf, char* src);
 
 
@@ -9536,7 +9390,6 @@ void cTextureMan::SetTextureMemType(int val)
 INCLUDE_ASM("object/railmodifier", cTextureMan_init);
 #ifdef SKIP_ASM
 extern "C" void cTextureMan_InitTexInfo(cTextureMan* self);
-extern "C" void vramHeap_init(void* list, int a, int size, void* pool);
 
 /**
  * Initialises the texture manager: clears its tables and sets up both GS memory block heaps.
@@ -9563,8 +9416,6 @@ void cTextureMan::init()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("object/railmodifier", cTextureMan_freeAllHeapBlocks);
 #ifdef SKIP_ASM
-extern "C" void vramHeap_freeAllBlocks(void* list);
-
 /**
  * Frees every block in both GS memory block heaps of the texture manager and forgets the bound textures.
  *
@@ -9587,8 +9438,6 @@ void cTextureMan::freeAllHeapBlocks()
 //100%
 INCLUDE_ASM("object/railmodifier", cTextureMan_InitTexInfo);
 #ifdef SKIP_ASM
-extern "C" void MEM_fill(void* dst, int c, int n);
-
 /**
  * Resets the texture manager's record table and its free list of non-bound texture ids.
  *

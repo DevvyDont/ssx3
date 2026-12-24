@@ -9,6 +9,7 @@
 // the comment).
 
 #include "layout.h"
+#include "bx/memory.h"
 
 struct cBXString;
 
@@ -230,8 +231,6 @@ enum eWScriptCacheState {
     kWSCacheState_Ready = 3
 };
 
-void operator_delete(int* p);
-void cMemMan_free(void* p);         // bx/memman (cMemMan_free__FPv)
 
 struct cWScriptCacheEntry {
     short mState;                   // 0x000 [O] eWScriptCacheState; [R] ctor 0
@@ -268,7 +267,6 @@ CHECK_OFFSET(cWScriptCacheEntry, mAsyncHandle, 0x004);
 CHECK_OFFSET(cWScriptCacheEntry, mpScriptHeader, 0x008);
 CHECK_SIZE(cWScriptCacheEntry, 0xC);
 
-void operator_delete(int* p);
 
 struct cWScriptCache {
     cWorld* mpWorld;                // 0x000 [O]
@@ -287,6 +285,8 @@ struct cWScriptCache {
     cWScriptCache(cWorld* world);
     ~cWScriptCache();
     static void operator delete(void* p) { operator_delete((int*)p); }
+
+    static int mpWScriptCache __asm__("cWScriptCache_mpWScriptCache");
 };
 
 CHECK_OFFSET(cWScriptCache, mpWorld, 0x000);
@@ -294,5 +294,7 @@ CHECK_OFFSET(cWScriptCache, mpCache, 0x004);
 CHECK_OFFSET(cWScriptCache, mNumSections, 0x008);
 CHECK_OFFSET(cWScriptCache, mNumLoading, 0x00C);
 CHECK_SIZE(cWScriptCache, 0x10);
+
+extern "C" void cWScriptCacheEntry_update(void* self_);
 
 #endif

@@ -22,16 +22,18 @@
 
 #include "layout.h"
 #include "world/worldcache.h"
+#include "bx/memory.h"
 
 struct cWScriptCache;
 struct cWorldPainterMan;
-struct tSphTreeList;
 struct tPolyModelList;
+struct tSphTreeList;
+struct tWorldSectionScan;
+
 
 struct tInstanceRecord;
 struct cWorld;
 
-void operator_delete(int* p);
 
 // The one world (On Tour: cWorld::m_pTheWorld): cWorld_cWorld stores this, the destructor clears it.
 extern cWorld* cWorld_m_pTheWorld;
@@ -79,5 +81,7 @@ CHECK_OFFSET(cWorld, m_pDataMaster, 0x0C);
 CHECK_OFFSET(cWorld, m_pSphTrees, 0x10);
 CHECK_OFFSET(cWorld, m_pPolyModels, 0x14);
 CHECK_SIZE(cWorld, 0x18);
+
+extern "C" int isValidMap(const char* path, int n, tWorldSectionScan* names);
 
 #endif /* WORLD_WORLD_H */

@@ -14,6 +14,8 @@
 #include "main/ssxapp.h"
 #include "ai/rider.h"
 #include "be/beintaggression.h"
+#include "bx/memory.h"
+#include "render/graphicsman.h"
 
 //100%
 INCLUDE_ASM("visualfx/angerfx", cAngerFX_cAngerFX);
@@ -113,7 +115,6 @@ void cAngerFX::clearViewState()
 //100%
 INCLUDE_ASM("visualfx/angerfx", cAngerFX_update);
 #ifdef SKIP_ASM
-void* cBEAggressionInterface_getThis();
 extern float D_00488EA0[];
 extern float D_00488F48[];
 extern float D_00488FF0[];
@@ -569,13 +570,11 @@ void tAvalanchePackedFrameData::setPositionOffset(float red, float green, float 
 //100%
 INCLUDE_ASM("visualfx/angerfx", tAvalanchePackedFrameData_setColour);
 #ifdef SKIP_ASM
-extern float cAvalanche_m_Brightness;
-
 /**
  * Writes a brightened, clamped colour into bytes 3..5 of a 10-byte packed avalanche frame record.
  *
- * Scales each channel by 1.3 (cAvalanche_m_Brightness), clamps it to 0..1 and stores it times 255. tAvalancheNode_calculate is its
- * only caller.
+ * Scales each channel by 1.3 (cAvalanche::m_Brightness), clamps it to 0..1 and stores it times 255.
+ * tAvalancheNode_calculate is its only caller.
  *
  * @param record  the record
  * @param red  red, 0..1 before scaling
@@ -586,9 +585,9 @@ void tAvalanchePackedFrameData::setColour(float red, float green, float blue)
 {
     float zero = 0.0f;
     float one = 1.0f;
-    red *= cAvalanche_m_Brightness;
-    green *= cAvalanche_m_Brightness;
-    blue *= cAvalanche_m_Brightness;
+    red *= cAvalanche::m_Brightness;
+    green *= cAvalanche::m_Brightness;
+    blue *= cAvalanche::m_Brightness;
     float cr, cg, cb;
     if (red >= zero) cr = MinOf(red, one); else cr = zero;
     if (green >= zero) cg = MinOf(green, one); else cg = zero;
@@ -642,7 +641,6 @@ tActiveAvalancheNode::~tActiveAvalancheNode()
  *
  * @param flags  g++ destructor flags; bit 0 set frees the object's memory
  */
-void operator_delete(int* ptr);
 extern "C" void tActiveAvalancheNode__tActiveAvalancheNode(tActiveAvalancheNode* self, int flags)
     __asm__("_$_20tActiveAvalancheNode");
 extern "C" void tActiveAvalancheNode__tActiveAvalancheNode(tActiveAvalancheNode* self, int flags)

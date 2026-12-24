@@ -4,6 +4,9 @@
 #include "ui/uistatestack.h"
 #include "ui/uistate.h"
 #include "ui/uiscreen.h"
+#include "bx/bxutil.h"
+#include "bx/memory.h"
+#include "util/list.h"
 
 //100%
 INCLUDE_ASM("ui/uistate", cUIState_hideObjSafe);
@@ -11,7 +14,6 @@ INCLUDE_ASM("ui/uistate", cUIState_hideObjSafe);
 struct cList;
 struct cListNode;
 cListNode* cList_first(cList*) __asm__("cList_first__FP5cList");
-int GetHashValue32(const char*) __asm__("GetHashValue32__FPc");
 
 
 /**
@@ -42,7 +44,6 @@ void cUIState::hideObjSafe(char* name)
 INCLUDE_ASM("ui/uistate", cUIState_showObjSafe);
 #ifdef SKIP_ASM
 struct cListNode;
-int GetHashValue32(const char*) __asm__("GetHashValue32__FPc");
 
 
 /**
@@ -74,9 +75,6 @@ INCLUDE_ASM("ui/uistate", _$_13cUIStateStack);
 #ifdef SKIP_ASM
 extern "C" void cList_destroyList(void*);
 extern "C" void cListNode_destroyListNode(void* self);
-void operator_delete(int*);
-extern void* cList_vtbl[];
-extern void* cListNode_vtbl[];
 // ~cUIStateStack (g++'s symbol): kept a C function, since ~cList inlined for the member at +0x1C cannot match.
 extern "C" void cUIStateStack__cUIStateStack(cUIStateStack* self, int flags) __asm__("_$_13cUIStateStack");
 
@@ -365,8 +363,6 @@ int cUIStateStack::updateLoop()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ui/uistate", cUIStateStack_update);
 #ifdef SKIP_ASM
-
-
 /**
  * Updates a state stack: runs cUIStateStack_updateLoop (a second pass when the first returns nonzero), then updates the explicit
  * states.

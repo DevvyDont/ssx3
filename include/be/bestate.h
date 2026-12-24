@@ -30,6 +30,8 @@
 #include "layout.h"
 #include "vtable.h"
 
+struct cBE;
+
 // cBEState: the base of the three race states, for code that holds "some state" (cBE's aBEState[], [P] the
 // preview's asserts). [O] On Tour class cBEState {int nextState; vptr} (0x8) declaring getInterface, purgeState,
 // onExit, onEnter; [R] every derived state stores its vtable at 0x4 and fills the four slots below. cBEState's own
@@ -49,6 +51,8 @@ struct cBEState {
 
     // Methods bound to their retail symbols by asm labels.
     void gotoNextState() __asm__("cBEState_gotoNextState");
+
+    static cBE* pBE __asm__("cBEState_pBE");
 };
 
 CHECK_OFFSET(cBEState, nextState, 0x0);
@@ -68,6 +72,8 @@ struct cBEPreRaceState : cBEState {
 
     // Methods bound to their retail symbols by asm labels.
     static cBEState* getState(int nextState) __asm__("cBEPreRaceState_getState__FPv");
+
+    static cBEPreRaceState* instance __asm__("cBEPreRaceState_instance");
 };
 
 CHECK_SIZE(cBEPreRaceState, 0x8);
@@ -87,6 +93,8 @@ struct cBERaceState : cBEState {
 
     // Methods bound to their retail symbols by asm labels.
     static cBEState* getState(int nextState) __asm__("cBERaceState_getState__FPv");
+
+    static cBERaceState* instance __asm__("cBERaceState_instance");
 };
 
 CHECK_SIZE(cBERaceState, 0x8);
@@ -106,6 +114,8 @@ struct cBEPostRaceState : cBEState {
 
     // Methods bound to their retail symbols by asm labels.
     static cBEState* getState(int nextState) __asm__("cBEPostRaceState_getState__FPv");
+
+    static cBEPostRaceState* instance __asm__("cBEPostRaceState_instance");
 };
 
 CHECK_SIZE(cBEPostRaceState, 0x8);

@@ -111,4 +111,10 @@ CHECK_OFFSET(MEMCLASS, mutex, 0x3C);
 CHECK_OFFSET(MEMCLASS, freeadr, 0x4C);
 CHECK_SIZE(MEMCLASS, 0x50);
 
+extern void* memclass[];
+
+extern "C" int checksentinel(MEMBLOCK* blk);
+extern "C" void func_00253B58(int initialize, int priority);
+extern "C" void func_00254E60(int initialize, int priority);
+
 #endif /* MEM_MEMSTD_H */

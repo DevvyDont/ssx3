@@ -13,6 +13,9 @@
 #include "object/floatingnode.h"
 #include "replay/bxreplayframe.h"
 #include "units.h"
+#include "bx/mathconst.h"
+#include "bx/memory.h"
+#include "bx/ps2main.h"
 
 //100%
 INCLUDE_ASM("object/animnode", cAnimNode_setAnimMeshCache);
@@ -64,7 +67,6 @@ void cAnimNode::setAnimMeshCache()
 //100%
 INCLUDE_ASM("object/animnode", cAnimNode_calcPosition);
 #ifdef SKIP_ASM
-
 // t4Matrix with an empty constructor, as the matrix array here was declared (ctor only).
 struct t4MatrixCtor : t4Matrix {
     t4MatrixCtor() {}
@@ -126,10 +128,6 @@ void cAnimNode::calcPosition(tInstanceRecord* inst, int mesh, t4Vector& pos)
 //100%
 INCLUDE_ASM("object/animnode", cAnimNode_updateIntersectInfo);
 #ifdef SKIP_ASM
-
-
-
-
 /**
  * Adds the motion of the animated mesh that was hit to an intersection's velocity and angular velocity.
  *
@@ -177,8 +175,6 @@ struct t4VectorXYZW : t4Vector {
 
 
 
-extern t4Vector t4vect_Zero;
-extern "C" void fSinCos(float* s, float* c, float angle);
 
 // PORT: PS2-only VU0 inline asm (4x4 matrix * vector).
 static inline t4VectorXYZW vu0MulMat_E798(const t4Matrix* m, const t4Vector& v)
@@ -521,8 +517,6 @@ cFloatingNode::cFloatingNode(int bucket, cBxReplayFrame* stream) : cMoveNode(buc
 //100%
 INCLUDE_ASM("object/animnode", _$_13cFloatingNode);
 #ifdef SKIP_ASM
-void operator_delete(int*);
-
 /**
  * Destroys a floating node: restores its own overlap system (cFloatingNode::restoreOverlapSystem) and frees its
  * matrices (AnimMats, with operator delete); the cMoveNode part does the rest and frees it when asked.

@@ -9,9 +9,9 @@
 // (tools/gen/self_offsets.py).
 
 #include "layout.h"
+#include "bx/memory.h"
 
 
-void operator_delete(int* p);
 
 struct cBackgroundMan {
     int* mpiImageTID;               // 0x000 [O]

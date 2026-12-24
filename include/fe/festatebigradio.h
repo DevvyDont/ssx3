@@ -142,6 +142,12 @@ struct cFEStateRequestLine : public cFEState {
     virtual void onWidgetEvent(cUIThing* pWidget, unsigned int Event) __asm__("cFEStateRequestLine_onWidgetEvent");
     virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigned int index)
         __asm__("cFEStateRequestLine_onWidgetMenu");
+
+    static char* checkMarkWidgetNameTable[] __asm__("cFEStateRequestLine_checkMarkWidgetNameTable");
+    static char* freeSongWidgetNameTable[] __asm__("cFEStateRequestLine_freeSongWidgetNameTable");
+    static char* previewIconName __asm__("cFEStateRequestLine_previewIconName");
+    static char* selectIconName __asm__("cFEStateRequestLine_selectIconName");
+    static char* songTitleWidgetNameTable[] __asm__("cFEStateRequestLine_songTitleWidgetNameTable");
 };
 
 CHECK_OFFSET(cFEStateRequestLine, mCharID, 0x048);
@@ -176,5 +182,12 @@ CHECK_OFFSET(cFEStateRequestLine, mpEmptyBox, 0x208);
 CHECK_OFFSET(cFEStateRequestLine, mpDollarSign, 0x20C);
 CHECK_SIZE(cFEStateRequestLine, 0x210);
 RETAIL_VTABLE_ALIAS("_vt$19cFEStateRequestLine", "cFEStateRequestLine_vtbl")
+
+extern const char* gLocaleFilenames[];
+extern int gTitleScreenDelay;
+extern void* cFEStateRequestLine_vtbl[];
+
+extern "C" void* cFEStateRequestLine_cFEStateRequestLine(cFEStateRequestLine* requestLine, cUIEngine* uiEngine,
+                                                         signed char idx, int inStore);
 
 #endif /* FE_FESTATEBIGRADIO_H */

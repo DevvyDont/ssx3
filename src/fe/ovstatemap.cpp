@@ -31,12 +31,21 @@
 #include "placementnew.h"
 #include "be/be.h"
 #include "be/beintecon.h"
+#include "be/beintoption.h"
+#include "be/belibrary.h"
+#include "bx/bxutil.h"
+#include "bx/memnew.h"
+#include "fe/messagecenter.h"
+#include "fe/ovstatemanager.h"
+#include "fe/ovstates.h"
+#include "libc.h"
+#include "main/ssxappdtor.h"
+#include "seg/libgcc.h"
+#include "sound/audiointerface.h"
 
 //100%
 INCLUDE_ASM("fe/ovstatemap", cOVState_MAP_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
 /**
  * Creates the session map overlay screen ("38session") and builds its pieces.
  *
@@ -95,22 +104,15 @@ void cOVState::MAP_onWidgetCreate()
 //100%
 INCLUDE_ASM("fe/ovstatemap", cOVState_MAP_onGainTransition);
 #ifdef SKIP_ASM
-
-
-
-
-
 // cUILocaleInterface_vtbl slot 4 (getStringByHash).
 typedef sVEntry<unsigned short*(void*, unsigned int)> tLocaleGetStringSlot;
 
 extern "C" int* cBENewRaceInterface_getLocation(void*);
-extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" void cOVState_MAP_showIndicators(cOVState_MAP* self);
-extern char kMAPCOLOR_REGULAR[];
+extern char kMAPCOLOR_REGULAR_view[] __asm__("kMAPCOLOR_REGULAR");
 struct cUIText;
 extern "C" void sprintf2(void* buf, const char* fmt, void* str, int n);
 extern "C" int cPathSys_getNearestSessionPoint(void* tbl, t3Vector* pos);
-extern char gPaths[];
 
 /**
  * Fills the session point list when the map overlay transitions in.
@@ -188,12 +190,12 @@ bool cOVState_MAP::onGainTransition(bool on)
         menuItem = (cUIThing*)mpMapScreen->getObjectByHashName(GetHashValue32("ConfirmMenu_Yes"));
         if (menuItem != 0) {
             menuItem->mMiscData = 0;
-            menuItem->setColour(*(const tARGB*)kMAPCOLOR_REGULAR);
+            menuItem->setColour(*(const tARGB*)kMAPCOLOR_REGULAR_view);
         }
         menuItem = (cUIThing*)mpMapScreen->getObjectByHashName(GetHashValue32("ConfirmMenu_No"));
         if (menuItem != 0) {
             menuItem->mMiscData = 1;
-            menuItem->setColour(*(const tARGB*)kMAPCOLOR_REGULAR);
+            menuItem->setColour(*(const tARGB*)kMAPCOLOR_REGULAR_view);
         }
     }
     return false;
@@ -203,10 +205,6 @@ bool cOVState_MAP::onGainTransition(bool on)
 //100%
 INCLUDE_ASM("fe/ovstatemap", cOVState_MAP_onGainFocus);
 #ifdef SKIP_ASM
-
-
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
 /**
  * Runs the base gain-focus handling, then resets the "ConfirmMenu" object.
  *
@@ -249,8 +247,6 @@ void cOVState_MAP::onDestroyScreen()
 //100%
 INCLUDE_ASM("fe/ovstatemap", cOVState_MAP_setupScreenExit);
 #ifdef SKIP_ASM
-
-
 /**
  * Starts leaving the map overlay: flags the exit and hides its two pop-up widgets.
  *
@@ -277,14 +273,8 @@ void cOVState_MAP::setupScreenExit()
 INCLUDE_ASM("fe/ovstatemap", cOVState_MAP_onWidgetEvent);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern "C" void cOVState_MAP_setWidgetHiliteColor(cOVState_MAP* self, cUIText* obj, bool on);
 extern "C" void cOVState_MAP_setWidgetUnHiliteColor(cOVState_MAP* self, cUIText* obj, bool on);
-extern int cPauseState_StackIdx;
-extern int cPauseState_Flags;
-extern int cOVStateManager_mStatus;
-extern int cPauseState_Stack[];
-extern int cPauseState_FlagsTable[];
 
 // tARGB with its (A, R, G, B) constructor.
 struct tMapColour : tARGB {
@@ -400,8 +390,6 @@ int cOVState_MAP::onWidgetMenu(cUIMenu* menu, unsigned int event, unsigned int)
 //100%
 INCLUDE_ASM("fe/ovstatemap", cOVState_MAP_setupMapPic);
 #ifdef SKIP_ASM
-extern "C" int* cBENewRaceInterface_getLocation(void*);
-
 /**
  * Starts loading the map picture for the current race location.
  *
@@ -422,17 +410,10 @@ void cOVState_MAP::setupMapPic()
 //100%
 INCLUDE_ASM("fe/ovstatemap", cOVState_MAP_setupPopup);
 #ifdef SKIP_ASM
-
-
-
-
 // cUILocaleInterface_vtbl slot 4 (getStringByHash).
 typedef sVEntry<unsigned short*(void*, unsigned int)> tLocaleGetStringSlot;
 
-extern "C" int sprintf(char* buf, const char* fmt, ...);
 struct cUIText;
-int cBELibrary_getCharacterID(int);
-extern "C" void sprintf2(void* buf, const char* fmt, void* str, int n);
 
 /**
  * Shows or hides the session purchase popup according to mSessionPopupActive.
@@ -521,8 +502,6 @@ void cOVState_MAP::setupPopup()
 //100%
 INCLUDE_ASM("fe/ovstatemap", cOVState_MAP_onInputAlways);
 #ifdef SKIP_ASM
-
-
 /**
  * Refreshes the map indicators when either of two input checks fires.
  *
@@ -541,7 +520,6 @@ void cOVState_MAP::onInputAlways(cUIInput* pInput)
 //100%
 INCLUDE_ASM("fe/ovstatemap", cOVState_MAP_onUpdate);
 #ifdef SKIP_ASM
-
 // t3Vector with its (x, y, z) constructor (On Tour t3Vector(float, float, float)).
 struct tMapVector3 : t3Vector {
     tMapVector3(float ax, float ay, float az) { x = ax; y = ay; z = az; }
@@ -620,8 +598,8 @@ void cOVState_MAP::onUpdate()
 //100%
 INCLUDE_ASM("fe/ovstatemap", cOVState_MAP_setWidgetHiliteColor);
 #ifdef SKIP_ASM
-extern char kMAPCOLOR_HIGHLIGHTED[];
-extern char kMAPCOLOR_HIGHLIGHTED_LOCKED[];
+extern char kMAPCOLOR_HIGHLIGHTED_view[] __asm__("kMAPCOLOR_HIGHLIGHTED");
+extern char kMAPCOLOR_HIGHLIGHTED_LOCKED_view[] __asm__("kMAPCOLOR_HIGHLIGHTED_LOCKED");
 
 /**
  * Colours a highlighted map entry: the normal highlight when unlocked, the locked highlight otherwise.
@@ -635,9 +613,9 @@ extern char kMAPCOLOR_HIGHLIGHTED_LOCKED[];
 void cOVState_MAP::setWidgetHiliteColor(cUIText* obj, bool on)
 {
     if (on != 0) {
-        obj->setColour(*(const tARGB*)kMAPCOLOR_HIGHLIGHTED);
+        obj->setColour(*(const tARGB*)kMAPCOLOR_HIGHLIGHTED_view);
     } else {
-        obj->setColour(*(const tARGB*)kMAPCOLOR_HIGHLIGHTED_LOCKED);
+        obj->setColour(*(const tARGB*)kMAPCOLOR_HIGHLIGHTED_LOCKED_view);
     }
 }
 #endif
@@ -645,8 +623,7 @@ void cOVState_MAP::setWidgetHiliteColor(cUIText* obj, bool on)
 //100%
 INCLUDE_ASM("fe/ovstatemap", cOVState_MAP_setWidgetUnHiliteColor);
 #ifdef SKIP_ASM
-extern char kMAPCOLOR_REGULAR[];
-extern char kMAPCOLOR_REGULAR_LOCKED[];
+extern char kMAPCOLOR_REGULAR_LOCKED_view[] __asm__("kMAPCOLOR_REGULAR_LOCKED");
 
 /**
  * Gives a map text widget its normal (not highlighted) colour.
@@ -659,9 +636,9 @@ extern char kMAPCOLOR_REGULAR_LOCKED[];
 void cOVState_MAP::setWidgetUnHiliteColor(cUIText* obj, bool on)
 {
     if (on != 0) {
-        obj->setColour(*(const tARGB*)kMAPCOLOR_REGULAR);
+        obj->setColour(*(const tARGB*)kMAPCOLOR_REGULAR_view);
     } else {
-        obj->setColour(*(const tARGB*)kMAPCOLOR_REGULAR_LOCKED);
+        obj->setColour(*(const tARGB*)kMAPCOLOR_REGULAR_LOCKED_view);
     }
 }
 #endif
@@ -670,10 +647,8 @@ void cOVState_MAP::setWidgetUnHiliteColor(cUIText* obj, bool on)
 INCLUDE_ASM("fe/ovstatemap", cOVState_MAP_setupPlayerIndicator);
 #ifdef SKIP_ASM
 struct cListNode;
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cUIThing_cUIThing(void* self, void* parent, int a2);
 extern "C" void tAttrIcon_tAttrIcon1(void* p);
-extern void* cUIIcon_vtbl[];
 
 static inline float Absf_96A8(float v)
 {
@@ -735,9 +710,7 @@ void cOVState_MAP::setupPlayerIndicator()
 INCLUDE_ASM("fe/ovstatemap", cOVState_MAP_setupLocalSessionList);
 #ifdef SKIP_ASM
 extern "C" tPathStartpoint* cPathSys_getStartpoint(void* tbl, int kind, int idx);
-extern char gPaths[];
 
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 
 // The inlined cUIIcon ctor: cUIThing(screen, 0), cUIIcon_vtbl, the tAttrIcon ctor, no texture. Still a view: only
 // a new-expression of a type with an inline ctor reproduces retail's allocation (an inline helper or the open-coded
@@ -833,8 +806,6 @@ void cOVState_MAP::setupLocalSessionList()
 //100%
 INCLUDE_ASM("fe/ovstatemap", cOVState_MAP_showIndicators);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
 /**
  * Shows the player icon and highlights the selected session point on the map.
  *
@@ -939,9 +910,7 @@ void cOVState_MAP::cleanupIndicators()
 //100%
 INCLUDE_ASM("fe/ovstatemap", formatMinutesSeconds);
 #ifdef SKIP_ASM
-extern "C" int sprintf(char* buf, const char* fmt, ...);
 // PORT: SN soft-float float->double conversion (the source passed floats to sprintf).
-extern "C" double fptodp(float f);
 extern char formatMinutesSeconds_buffer[];
 
 struct sGameSettings_A1A8 {
@@ -986,9 +955,6 @@ extern "C" char* formatMinutesSeconds(int secs)
 //100%
 INCLUDE_ASM("fe/ovstatemap", cOVState_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
-
 /**
  * Common overlay set-up: leaves cut-scene TV mode and tells the HUD an overlay opened.
  *
@@ -1021,9 +987,6 @@ void cOVState::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/ovstatemap", cOVState_onDestroyScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void cOVStateManager_removePDATemplate();
-
 /**
  * Common overlay tear-down: restores cut-scene TV mode, tells the HUD, removes the PDA template.
  *
@@ -1054,8 +1017,6 @@ void cOVState::onDestroyScreen()
 //100%
 INCLUDE_ASM("fe/ovstatemap", cOVState_onUpdate_HandleIncomingChat);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void trimAndRestoreTextScroll(void* list, int keep, unsigned int sel, int a3, int pos, int a5, int a6, int trim);
 extern "C" int cGameComm_getQueuedChat(cGameComm* a, char* name, int len);
 
 /**

@@ -33,6 +33,8 @@ struct cFEStateBonusMaterial : public cFEState {
     virtual int onWidgetMenu(cUIMenu* menu, unsigned int key, unsigned int)
         __asm__("cFEStateBonusMaterial_onWidgetMenu");
     virtual void onGainFocus(cUIState*) __asm__("cFEStateBonusMaterial_onGainFocus__FPv");
+
+    static const char* videoFiles[] __asm__("cFEStateBonusMaterial_videoFiles");
 };
 
 CHECK_SIZE(cFEStateBonusMaterial, 0x48);

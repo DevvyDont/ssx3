@@ -12,12 +12,16 @@
 #include "main/ssxapp.h"
 #include "input/input.h"
 #include "ui/uiscreen.h"
+#include "bx/bxutil.h"
+#include "bx/memory.h"
+#include "ealib/ustr.h"
+#include "fe/ovstateeventresults.h"
+#include "libc.h"
+#include "util/bxps2memcard.h"
 
 //100%
 INCLUDE_ASM("fe/festatenethelppopup", cFEStateNetHelpPopup_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
 /**
  * Creates the online help popup's screen ("help_popup") and plays its first frame.
  */
@@ -35,7 +39,6 @@ void cFEStateNetHelpPopup::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/festatenethelppopup", cFEStateNetHelpPopup_handleEvent);
 #ifdef SKIP_ASM
-
 /**
  * Forwards an event to the state that opened the help popup.
  *
@@ -61,7 +64,6 @@ int cFEStateNetHelpPopup::handleEvent(int msg, void* msgParam)
 //100%
 INCLUDE_ASM("fe/festatenethelppopup", cFEStateNetHelpPopup_onUpdate);
 #ifdef SKIP_ASM
-
 /**
  * Closes the help popup once neither controller holds input 0x99, probably the help button that opened it.
  */
@@ -102,10 +104,6 @@ bool cFEStateNetHelpPopup::onInputBegin(cUIInput*)
 //100%
 INCLUDE_ASM("fe/festatenethelppopup", cFEStateNetHelpPopup_onWidgetCreate);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" int sprintf(char* buf, const char* fmt, ...);
-
-
 static inline int IsHash_1D9F38(int id, char* s) { return id == GetHashValue32(s); }
 
 /**
@@ -161,9 +159,6 @@ void cFEStateNetHelpPopup::onWidgetCreate(cUIThing* w)
 INCLUDE_ASM("fe/festatenethelppopup", cFEStateNetHelpPopup_createAndSetDescriptionString);
 #ifdef SKIP_ASM
 void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-void cMemMan_free(void* p);
-extern "C" int USTR_length(const unsigned short* s);
-extern "C" void strcat1(unsigned short* dst, unsigned short* src);
 
 
 
@@ -268,7 +263,6 @@ bool cFEStateNetHelpPopup::onGainTransition(bool bFirstTime)
 //100%
 INCLUDE_ASM("fe/festatenethelppopup", cFEStateNetHelpPopup_onWidgetEvent);
 #ifdef SKIP_ASM
-
 /**
  * Closes the help popup on widget event kONPREV.
  *
@@ -286,7 +280,6 @@ void cFEStateNetHelpPopup::onWidgetEvent(cUIThing* pWidget, unsigned int msg)
 //100%
 INCLUDE_ASM("fe/festatenethelppopup", cFEStateNetHelpPopup_clear);
 #ifdef SKIP_ASM
-
 /**
  * Clears the help popup's contents: no options, no descriptions, every option's text 0 and icon -1.
  *
@@ -314,7 +307,6 @@ void cFEStateNetHelpPopup::clear()
 //100%
 INCLUDE_ASM("fe/festatenethelppopup", cFEStateNetHelpPopup_setOption__FPviii);
 #ifdef SKIP_ASM
-
 /**
  * Sets option row @p optionNum of the help popup: its text id (table at +0x68) and its button icon (table at +0x84).
  *
@@ -440,8 +432,6 @@ cSpaceMenuItem* cSpaceMenuItem_cSpaceMenuItem(cSpaceMenuItem* self, void* text)
 extern "C" void* cTextMenuItem_cTextMenuItem(void* self, void* a1, const char* name);
 extern "C" void* cCommandMenuItem_cCommandMenuItem2(void* self, int a1, void* a2, int a3);
 extern "C" void* cPopMenuItem_cPopMenuItem(void* self, void* text);
-extern "C" char* strncat(char* dst, const char* src, int n);
-extern void* AccountDetailsMenu_vtbl[];
 extern char str_Create_Account[];
 extern char str_Login_Name[];
 extern char str_Password[];
@@ -520,24 +510,9 @@ INCLUDE_ASM("fe/festatenethelppopup", AccountDetailsMenu_AccountDetailsMenu1);
 #ifdef SKIP_ASM
 struct cNullMenuItem;
 struct cSpaceMenuItem;
-void* cMenu_cMenu(void* self) __asm__("cMenu_cMenu__FPv");
-cNullMenuItem* cNullMenuItem_cNullMenuItem(cNullMenuItem* self, void* text)
-    __asm__("cNullMenuItem_cNullMenuItem__FP13cNullMenuItemPv");
-cSpaceMenuItem* cSpaceMenuItem_cSpaceMenuItem(cSpaceMenuItem* self, void* text)
-    __asm__("cSpaceMenuItem_cSpaceMenuItem__FP14cSpaceMenuItemPv");
-extern "C" void* cTextMenuItem_cTextMenuItem(void* self, void* a1, const char* name);
-extern "C" void* cCommandMenuItem_cCommandMenuItem2(void* self, int a1, void* a2, int a3);
-extern "C" void* cPopMenuItem_cPopMenuItem(void* self, void* text);
-extern "C" char* strncat(char* dst, const char* src, int n);
-extern void* AccountDetailsMenu1_vtbl[];
 // g++'s name for ~AccountLoginMenu (fe/debuglobbymenus.h): retail's destructor of the OnLogin menu,
 // AccountDetailsMenu__AccountDetailsMenu1 (main/all_in_one_main).
 __asm__("_$_16AccountLoginMenu = AccountDetailsMenu__AccountDetailsMenu1");
-extern char str_Create_Account[];
-extern char str_Login_Name[];
-extern char str_Password[];
-extern char str_Cancel[];
-extern char str_empty_d[];
 
 static inline void copyName_1DA7E8(char* dst, const char* src)
 {
@@ -601,15 +576,8 @@ INCLUDE_ASM("fe/festatenethelppopup", AccountMenu_AccountMenu);
 #ifdef SKIP_ASM
 struct cNullMenuItem;
 struct cSpaceMenuItem;
-void* cMenu_cMenu(void* self) __asm__("cMenu_cMenu__FPv");
-cNullMenuItem* cNullMenuItem_cNullMenuItem(cNullMenuItem* self, void* text)
-    __asm__("cNullMenuItem_cNullMenuItem__FP13cNullMenuItemPv");
-cSpaceMenuItem* cSpaceMenuItem_cSpaceMenuItem(cSpaceMenuItem* self, void* text)
-    __asm__("cSpaceMenuItem_cSpaceMenuItem__FP14cSpaceMenuItemPv");
 extern "C" void* cSubMenuItem_cSubMenuItem(void* self, void* a1, void* a2);
 extern "C" void* AccountDetailsMenu_AccountDetailsMenu(AccountDetailsMenu* self, void* a1, void* a2);
-extern void* AccountMenu_vtbl[];
-extern char str_Create_Account[];
 extern char str_Login[];
 extern char str_Login_Method[];
 
@@ -669,7 +637,6 @@ INCLUDE_ASM("fe/festatenethelppopup", CreatePersonaMenu_CreatePersonaMenu);
 #ifdef SKIP_ASM
 extern char str_Create_Persona[];
 extern char str_Persona_Name[];
-extern char str_empty_d[];
 extern char str_Create[];
 
 /**
@@ -722,8 +689,6 @@ DeletePersonaMenu::DeletePersonaMenu(cDebugLobbyScreen* const& screen)
 INCLUDE_ASM("fe/festatenethelppopup", PersonaMenu_PersonaMenu);
 #ifdef SKIP_ASM
 extern char str_Select_Persona[];
-extern char str_Create_Persona[];
-extern char str_Delete_Persona[];
 
 /**
  * Constructs the debug "Select Persona" menu with four persona lines and "Create Persona" / "Delete Persona" sub-menus.
@@ -814,15 +779,13 @@ INCLUDE_ASM("fe/festatenethelppopup", ChatMenu_ChatMenu);
 #ifdef SKIP_ASM
 extern char str_Chat_Menu[];
 extern char str_Enter_Chat[];
-extern char str_empty_d[];
-extern int ChatMenu_cannedLines[];
 
 /**
  * Constructs the debug "Chat Menu": a title, a spacer, an "Enter Chat" entry and fourteen canned chat lines.
  *
  * Keeps the screen from @p screen (onCommand, ChatMenu_onCommand, sends the chosen line as a lobby chat message
  * through it), builds the "Chat Menu" title, a spacer of 14 and a text entry labelled "Enter Chat", then gives the
- * fourteen command items ID j and the label ChatMenu_cannedLines[j] (canned lines such as "Assassins!"). Adds the
+ * fourteen command items ID j and the label ChatMenu::cannedLines[j] (canned lines such as "Assassins!"). Adds the
  * title, the spacer and the fourteen lines; likely bug: the "Enter Chat" entry is built but never added to the menu.
  *
  * @param screen  the preview's OnMessage functor (one word: the owning screen), by reference
@@ -836,7 +799,7 @@ ChatMenu::ChatMenu(cDebugLobbyScreen* const& screen)
     for (j = 0; j < 0xE; j++) {
         cCommandMenuItem* item = &mMessageItems[j];
         item->ID = j;
-        item->Caption = (const char*)ChatMenu_cannedLines[j];
+        item->Caption = (const char*)ChatMenu::cannedLines[j];
         addItem(item, -1);
     }
 }

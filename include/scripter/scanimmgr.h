@@ -80,4 +80,8 @@ CHECK_OFFSET(cScriptAnimBankManager, mpBankInfo, 0x8);
 CHECK_SIZE(cScriptAnimBankManager, 0x10);
 RETAIL_VTABLE_ALIAS("_vt$22cScriptAnimBankManager", "cScriptAnimBankManager_vtbl")
 
+extern int kScriptHeapPointerSize;
+
+extern "C" float GetCubicSplineValue(float* pCoefficientArray, float paramValue);
+
 #endif /* SCRIPTER_SCANIMMGR_H */

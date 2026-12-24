@@ -10,6 +10,9 @@
 #include "main/game.h"
 #include "main/ssxapp.h"
 #include "main/gameviewman.h"
+#include "bx/memory.h"
+#include "bx/ps2main.h"
+#include "camera/trigger/cameratriggerfactory.h"
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerman", cCameraTriggerMan_cleanupOnExit);
 #ifdef SKIP_ASM
@@ -67,8 +70,6 @@ void cCameraTriggerMan::loadTriggersIfNotStreaming()
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerman", cCameraTriggerMan_reset);
 #ifdef SKIP_ASM
-void operator_delete(int*);
-
 struct sCtCell_CA18 {
     int level;
     int x, y, z;
@@ -148,8 +149,6 @@ extern "C" void cCameraTriggerMan_reset_impl(void* vvself)
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerman", cCameraTriggerMan_purge);
 #ifdef SKIP_ASM
-void operator_delete(int*);
-
 struct sCtCell_P {
     int level;
     int x, y, z;
@@ -228,7 +227,6 @@ void cCameraTriggerMan::purge()
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerman", cCameraTriggerMan_loadTriggers);
 #ifdef SKIP_ASM
-
 /**
  * Loads the camera triggers from a file and clears the word at +0x20 of each loaded trigger.
  *
@@ -249,7 +247,6 @@ int cCameraTriggerMan::loadTriggers(const char* file)
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerman", cCameraTriggerMan_streamIn);
 #ifdef SKIP_ASM
-
 /**
  * Replaces the camera triggers with the ones in a streamed-in trigger file and activates the in-game set.
  *
@@ -360,8 +357,6 @@ void cCameraTriggerMan::unresolve()
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerman", cCameraTriggerMan_setTriggers);
 #ifdef SKIP_ASM
-void operator_delete(int*);
-
 struct sCtCell_CF48 {
     int level;
     int x, y, z;
@@ -594,7 +589,6 @@ bool cCameraTriggerStack::recordExitGetNext(int triggerID, int* playEnter, int* 
 INCLUDE_ASM("camera/trigger/cameratriggerman", cCameraTriggerMan_checkCollisions);
 #ifdef SKIP_ASM
 extern "C" void* cActiveTriggerList_find1(void* list, int key);
-extern "C" void descend(void* node, void* ctx);
 extern "C" void nash_privy_QueryHelper_helpX(char* hit, void* ctx, void* ctx2, void* box, void* node, void* root);
 // PORT: the unit defines doTriggerAction later with typed params; bind this call by asm label.
 extern "C" void doTriggerAction_D320(void* evt, char* rider) __asm__("doTriggerAction");
@@ -934,7 +928,6 @@ extern t4Matrix t4mat_Identity_E560 __asm__("t4mat_Identity");
 extern t4Vector t4vect_XAxis_E560 __asm__("t4vect_XAxis");
 extern t4Vector t4vect_YAxis_E560 __asm__("t4vect_YAxis");
 extern t4Vector t4vect_ZAxis_E560 __asm__("t4vect_ZAxis");
-extern "C" void fSinCos(float* s, float* c, float angle);
 
 // PORT: PS2-only VU0 inline asm (4x4 matrix multiply, dst = a * b).
 static inline void ctmMulMtx_E560(t4MatrixVU* dst, const t4Matrix* a, const t4Matrix* b)
@@ -1216,7 +1209,6 @@ INCLUDE_ASM("camera/trigger/cameratriggerman", cCTBoundObjBox_limitPoint);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 #include "bx/math3d.h"
-extern "C" void fSinCos(float* sout, float* cout, float x);
 
 extern t4Vector t4vect_XAxis_F068 __asm__("t4vect_XAxis");
 extern t4Vector t4vect_YAxis_F068 __asm__("t4vect_YAxis");
@@ -1606,7 +1598,6 @@ extern sCtmM_FBB8 t4mat_Identity_FBB8 __asm__("t4mat_Identity");
 extern sCtmV_FBB8 t4vect_XAxis_FBB8 __asm__("t4vect_XAxis");
 extern sCtmV_FBB8 t4vect_YAxis_FBB8 __asm__("t4vect_YAxis");
 extern sCtmV_FBB8 t4vect_ZAxis_FBB8 __asm__("t4vect_ZAxis");
-extern "C" void fSinCos(float* s, float* c, float angle);
 
 // PORT: PS2-only VU0 inline asm (4x4 matrix multiply, dst = a * b).
 static inline void ctmMulMtx_FBB8(sCtmM_FBB8* dst, const sCtmM_FBB8* a, const sCtmM_FBB8* b)
@@ -1942,7 +1933,6 @@ extern sCtmM t4mat_Identity;
 extern sCtmV t4vect_XAxis;
 extern sCtmV t4vect_YAxis;
 extern sCtmV t4vect_ZAxis;
-extern "C" void fSinCos(float* s, float* c, float angle);
 
 // PORT: PS2-only VU0 inline asm (4x4 matrix multiply, dst = a * b).
 static inline void ctmMulMtx(sCtmM* dst, const sCtmM* a, const sCtmM* b)
@@ -2171,11 +2161,6 @@ sCtmV cCTBoundObjLine::worldPoint1()
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerman", cCTBoundObjLine_worldPoint2);
 #ifdef SKIP_ASM
-extern sCtmM t4mat_Identity;
-extern sCtmV t4vect_XAxis;
-extern sCtmV t4vect_YAxis;
-extern sCtmV t4vect_ZAxis;
-
 /**
  * Returns a line bound object's second end point in world space.
  *
@@ -2205,13 +2190,10 @@ sCtmV cCTBoundObjLine::worldPoint2()
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerman", cCTSpline_worldPoint);
 #ifdef SKIP_ASM
-
-
 extern t4Matrix t4mat_Identity_0D20 __asm__("t4mat_Identity");
 extern t4Vector t4vect_XAxis_0D20 __asm__("t4vect_XAxis");
 extern t4Vector t4vect_YAxis_0D20 __asm__("t4vect_YAxis");
 extern t4Vector t4vect_ZAxis_0D20 __asm__("t4vect_ZAxis");
-extern "C" void fSinCos(float* s, float* c, float angle);
 
 // PORT: PS2-only VU0 inline asm (4x4 matrix multiply, dst = a * b).
 static inline void ctmMulMtx_0D20(t4MatrixVU* dst, const t4Matrix* a, const t4Matrix* b)

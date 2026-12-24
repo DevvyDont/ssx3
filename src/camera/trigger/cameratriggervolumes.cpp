@@ -2,8 +2,7 @@
 #include "common.h"
 #include "camera/trigger/cameratriggerman.h"
 #include "camera/trigger/cameratriggerlist.h"
-
-void operator_delete(int* ptr);
+#include "bx/memory.h"
 
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggervolumes", _$_14tCameraTrigger);

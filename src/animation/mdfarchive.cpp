@@ -2,15 +2,16 @@
 #include "animation/mdfarchive.h"
 #include "animation/gameanimmap.h"
 #include "animation/adfdatasource.h"
+#include "bx/bxutil.h"
+#include "bx/memory.h"
+#include "ealib/mem.h"
+#include "libc.h"
 
 //100%
 INCLUDE_ASM("animation/mdfarchive", cMdfArchive_getModelPartByIndex);
 #ifdef SKIP_ASM
-extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern "C" void MEM_copy(void*, void*, int);
 extern "C" void unpack(void* src, void* dst);
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 extern const char str_MdfModel_pct_s[];
 
 
@@ -29,7 +30,7 @@ void* cMdfArchive::getModelPartByIndex(int i) const
 {
     char name[0x40];
     sprintf(name, str_MdfModel_pct_s, &ModelHeaders[i]);
-    char* model = (char*)operator_new_tag(ModelHeaders[i].mDataSize + 0x60, name, 0x3000000, 0);
+    char* model = (char*)operator_new(ModelHeaders[i].mDataSize + 0x60, name, 0x3000000, 0);
     MEM_copy(model, &ModelHeaders[i], 0x60);
     if (ModelHeaders[i].mDataSize)
     {
@@ -42,8 +43,6 @@ void* cMdfArchive::getModelPartByIndex(int i) const
 //100%
 INCLUDE_ASM("animation/mdfarchive", gameanimcmp);
 #ifdef SKIP_ASM
-extern unsigned int* gameanimcmphack;
-
 /**
  * qsort comparator that orders animation indices by their key in gameanimcmphack.
  *
@@ -64,10 +63,9 @@ extern "C" int gameanimcmp(int* lhs, int* rhs)
 INCLUDE_ASM("animation/mdfarchive", __12cGameAnimMap);
 #ifdef SKIP_ASM
 inline void* operator new[](unsigned int, void* p) { return p; }
-extern void* cGameAnimMap_TheGameAnimMap;
 
 /**
- * Constructs the game-animation map and makes it the global cGameAnimMap_TheGameAnimMap; returns the object.
+ * Constructs the game-animation map and makes it the global cGameAnimMap::TheGameAnimMap; returns the object.
  *
  * The 518-entry member array has an empty constructor, so nothing else is written (cGameAnimMap_initMap fills it).
  * main/ssxapp allocates the 6216-byte object (tag "GameAnimMap").
@@ -75,39 +73,32 @@ extern void* cGameAnimMap_TheGameAnimMap;
 cGameAnimMap::cGameAnimMap()
 {
     new (((void*)this)) tAnimID[518];
-    cGameAnimMap_TheGameAnimMap = ((void*)this);
+    cGameAnimMap::TheGameAnimMap = (cGameAnimMap*)((void*)this);
 }
 #endif
 
 //100%
 INCLUDE_ASM("animation/mdfarchive", _$_12cGameAnimMap);
 #ifdef SKIP_ASM
-// cGameAnimMap_TheGameAnimMap is declared void* earlier in the unit.
+// cGameAnimMap::TheGameAnimMap is declared void* earlier in the unit.
 
 /**
- * Destroys the game-animation map: clears cGameAnimMap_TheGameAnimMap and frees the object if bit 0 of g++'s delete
+ * Destroys the game-animation map: clears cGameAnimMap::TheGameAnimMap and frees the object if bit 0 of g++'s delete
  * flag is set.
  */
 cGameAnimMap::~cGameAnimMap()
 {
-    cGameAnimMap_TheGameAnimMap = 0;
+    cGameAnimMap::TheGameAnimMap = 0;
 }
 #endif
 
 //100%
 INCLUDE_ASM("animation/mdfarchive", cGameAnimMap_initMap);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern char* cGameAnimMap_GameAnimNames[];
-extern unsigned int* gameanimcmphack;
-extern "C" int gameanimcmp(int* a, int* b);
-extern "C" void qsort(void* base, int n, int size, int (*cmp)(int*, int*));
-extern "C" void* memset(void* dst, int c, int n);
-
 /**
  * Builds the game-animation hash index and marks every game animation as unmapped.
  *
- * Hashes the 518 names of cGameAnimMap_GameAnimNames ("G_GATEROCK", "G_SIT_CYC", ...) with GetHashValue32() into
+ * Hashes the 518 names of cGameAnimMap::GameAnimNames ("G_GATEROCK", "G_SIT_CYC", ...) with GetHashValue32() into
  * GameAnimHashes[],
  * sorts GameAnimSort[] by hash with qsort (the comparator gameanimcmp reads the hashes through gameanimcmphack, set
  * only during the sort) and fills the 518-entry GameAnimMap with -1 (memset). cGameAnimMap_lookupGAD
@@ -117,12 +108,12 @@ void cGameAnimMap::initMap()
 {
     for (int i = 0; i < 518; i++)
     {
-        int hashValue = GetHashValue32(cGameAnimMap_GameAnimNames[i]);
+        int hashValue = GetHashValue32(cGameAnimMap::GameAnimNames[i]);
         GameAnimSort[i] = i;
         GameAnimHashes[i] = hashValue;
     }
     gameanimcmphack = GameAnimHashes;
-    qsort(GameAnimSort, 518, 4, gameanimcmp);
+    qsort(GameAnimSort, 518, 4, (int (*)(const void*, const void*))gameanimcmp);
     gameanimcmphack = 0;
     memset(GameAnimMap, -1, 2072);
 }
@@ -136,7 +127,7 @@ INCLUDE_ASM("animation/mdfarchive", cGameAnimMap_lookupGAD);
  *
  * Binary search over the 518 GameAnimHashes in the order (GameAnimSort) that cGameAnimMap_initMap sorted them into.
  *
- * @param hash  the name hash (GetHashValue32 of a cGameAnimMap_GameAnimNames name such as "G_GATEROCK")
+ * @param hash  the name hash (GetHashValue32 of a cGameAnimMap::GameAnimNames name such as "G_GATEROCK")
  * @return the game-animation index 0-517, or -1
  */
 // Binary search for `hash`; returns its entry index, or -1.
@@ -228,8 +219,6 @@ void cGameAnimMap::addSource(int kind, cAdfDataSource* list)
 //100%
 INCLUDE_ASM("animation/mdfarchive", cGameAnimMap_remSource);
 #ifdef SKIP_ASM
-extern void* kAnimIDInvalid_animation;
-
 /**
  * Unmaps every animation of an animation bank: sets each of its name hashes to kAnimIDInvalid (cGameAnimMap_setMap).
  *
@@ -253,7 +242,7 @@ INCLUDE_ASM("animation/mdfarchive", cGameAnimMap_getAnimName);
 /**
  * Returns the name of the first game animation mapped to @p value, or str_error when none is.
  *
- * Linear search of the 518-entry GameAnimMap; the name comes from cGameAnimMap_GameAnimNames (e.g. "G_GATEROCK").
+ * Linear search of the 518-entry GameAnimMap; the name comes from cGameAnimMap::GameAnimNames (e.g. "G_GATEROCK").
  *
  * @param value  the animation id to look for
  * @return the game animation's name, or str_error
@@ -264,7 +253,7 @@ char* cGameAnimMap::getAnimName(void* value)
     {
         if ((unsigned int)value == GameAnimMap[i])
         {
-            return cGameAnimMap_GameAnimNames[i];
+            return cGameAnimMap::GameAnimNames[i];
         }
     }
     return "--error--";

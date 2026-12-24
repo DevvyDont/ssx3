@@ -86,4 +86,6 @@ CHECK_OFFSET(cUIPair, mpWidget, 0x07C);
 CHECK_SIZE(cUIPair, 0x80);
 RETAIL_VTABLE_ALIAS("_vt$7cUIPair", "cUIPair_vtbl")
 
+extern void* cUIPair_vtbl[];
+
 #endif /* UI_UIPAIR_H */

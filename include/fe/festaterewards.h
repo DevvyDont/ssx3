@@ -16,7 +16,9 @@
 #include "layout.h"
 #include "vtable.h"
 
+class cUISoundInterface;
 struct cTextureElement;
+
 #include "ui/uistate.h"
 #include "fe/festate.h"
 
@@ -151,6 +153,9 @@ struct cFEStateRewardGalleryBase : public cFEState {
     virtual void onGainFocus(cUIState*) __asm__("cFEStateRewardGalleryBase_onGainFocus");
     virtual void onPopupEvent(cUIState* widget, unsigned int msg) __asm__("cFEStateRewardGalleryBase_onPopupEvent");
     virtual void onWidgetCreate(cUIThing* pWidget) __asm__("cFEStateRewardGalleryBase_onWidgetCreate");
+
+    static char* iconBackWidgetNameTable[][8] __asm__("cFEStateRewardGalleryBase_iconBackWidgetNameTable");
+    static char* iconWidgetNameTable[][8] __asm__("cFEStateRewardGalleryBase_iconWidgetNameTable");
 };
 
 CHECK_OFFSET(cFEStateRewardGalleryBase, mLoadingState, 0x048);
@@ -474,5 +479,19 @@ CHECK_OFFSET(cFEStateRewardGalleryCheatChars, mpCheatChars, 0xA28);
 CHECK_SIZE(cFEStateRewardGalleryCheatChars, 0xA98);
 // g++'s name for the retail vtable
 RETAIL_VTABLE_ALIAS("_vt$31cFEStateRewardGalleryCheatChars", "cFEStateRewardGalleryCheatChars_vtbl")
+
+extern cUISoundInterface gUISoundNull;
+extern void* cFEStateRewardGalleryBase_vtbl[];
+extern void* cFEStateRewardGalleryCheatChars_vtbl[];
+extern void* cFEStateRewardGalleryConceptArts_vtbl[];
+extern void* cFEStateRewardGalleryPosters_vtbl[];
+extern void* cFEStateRewardGalleryToys_vtbl[];
+extern void* cFEStateRewardGalleryTradingCards_vtbl[];
+extern void* cFEStateRewardGalleryVideos_vtbl[];
+
+extern "C" int countPeakEvents(int mountain, int peak);
+extern "C" int getChallengeMedal(int profileIndex, int charId, int peakNum, int trophyType, int challengeIndex);
+extern "C" void setChallengeName(cUIText* text, int peak, int kind, int idx);
+extern "C" void setChallengeStats(cUIText* text, int profileIndex, int characterID, int peak, int kind, int idx);
 
 #endif /* FE_FESTATEREWARDS_H */

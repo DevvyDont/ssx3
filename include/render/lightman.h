@@ -42,6 +42,9 @@
 #include "vtable.h"
 #include "bx/memman.h" /* __builtin_delete: the deleting destructor */
 
+struct t4Matrix;
+struct t4Vector;
+
 struct tLightRecord;                 // visualfx/worldlightman.h (0x70 bytes)
 struct tARGB;
 
@@ -91,5 +94,13 @@ CHECK_SIZE(cLightMan, 0x4);
 
 // The light manager singleton ([O] static cLightMan* TheLightMan).
 extern cLightMan* cLightMan_TheLightMan;
+
+extern "C" bool PlayThunder();
+extern "C" int tex_reorder4BitBlock(void* self, unsigned char* src, unsigned char* dst);
+extern "C" void dma_waitFromScratchpadIdle();
+extern "C" void dma_waitToScratchpadIdle();
+extern "C" void DoLightningFlash(float flashDistance);
+extern "C" void vu0_readDataMemory(void* self, t4Vector* dst);
+extern "C" void vu0_runProgramWithMatrices(void* self, const t4Matrix* mats);
 
 #endif /* RENDER_LIGHTMAN_H */

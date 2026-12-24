@@ -30,17 +30,21 @@
 #include "main/ssxapp.h"
 #include "be/be.h"
 #include "be/beintplayer.h"
+#include "bx/bxutil.h"
+#include "bx/mathconst.h"
+#include "bx/memnew.h"
+#include "fe/messagecenter.h"
+#include "libc.h"
+#include "render/graphicsman.h"
+#include "ui/uistatestack.h"
 #if !RETAIL_VTABLES
 // Host build: the game's tagged operator new (cMemMan_alloc) for the new-expressions below; the PS2 build calls the
 // constructors by their C names.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 #endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("fe/ovstatetrophy", cOVStateTrophy_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
 /**
  * Builds the trophy screen ("34trophy") and plays its first frame.
  */
@@ -58,7 +62,6 @@ void cOVStateTrophy::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/ovstatetrophy", cOVStateTrophy_onWidgetEvent);
 #ifdef SKIP_ASM
-
 /**
  * Handles the trophy screen's buttons: Cross recolours the item and pushes the next state, Triangle goes
  * back.
@@ -102,13 +105,11 @@ void cOVStateTrophy::onWidgetEvent(cUIThing* pWidget, unsigned int msg)
 //100%
 INCLUDE_ASM("fe/ovstatetrophy", cHUDRadar_cHUDRadar);
 #ifdef SKIP_ASM
-extern int cHUDRadar_instanceCount;
-
 /**
  * Constructs a course-progress tracker, the 0x3C-byte object at +0x8 of each cOVStateHUD1P panel.
  *
  * Lays it out over the whole 640 x 480 screen with calcLayout and
- * counts the instance in cHUDRadar_instanceCount (_$_9cHUDRadar drops the count). Both cOVStateHUD1P
+ * counts the instance in cHUDRadar::instanceCount (_$_9cHUDRadar drops the count). Both cOVStateHUD1P
  * constructors build their two mRiderInfo members' radars with it.
  */
 cHUDRadar::cHUDRadar()
@@ -119,29 +120,26 @@ cHUDRadar::cHUDRadar()
     screenRect.W = 640.0f;
     screenRect.H = 480.0f;
     calcLayout(&screenRect, &screenRect);
-    cHUDRadar_instanceCount++;
+    cHUDRadar::instanceCount++;
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/ovstatetrophy", _$_9cHUDRadar);
 #ifdef SKIP_ASM
-extern int cHUDRadar_instanceCount;
-extern int cHUDRadar_texturesLoadedFlag;
-
 /**
- * Destroys a course-progress tracker: drops the instance count cHUDRadar_instanceCount.
+ * Destroys a course-progress tracker: drops the instance count cHUDRadar::instanceCount.
  *
- * When the last tracker goes, cHUDRadar_texturesLoadedFlag is cleared so the next layout (cHUDRadar_init) looks the icon textures and the
- * font up again. It is the only slot of cHUDRadar_vtbl (+0xC); cOVStateHUD1P's destructor runs it for the panels'
- * trackers.
+ * When the last tracker goes, cHUDRadar::texturesLoadedFlag is cleared so the next layout (cHUDRadar_init) looks the
+ * icon textures and the font up again. It is the only slot of cHUDRadar_vtbl (+0xC); cOVStateHUD1P's destructor runs
+ * it for the panels' trackers.
  */
 cHUDRadar::~cHUDRadar()
 {
-    int n = cHUDRadar_instanceCount - 1;
-    cHUDRadar_instanceCount = n;
+    int n = cHUDRadar::instanceCount - 1;
+    cHUDRadar::instanceCount = n;
     if (n == 0) {
-        cHUDRadar_texturesLoadedFlag = 0;
+        cHUDRadar::texturesLoadedFlag = 0;
     }
 }
 #endif
@@ -149,11 +147,9 @@ cHUDRadar::~cHUDRadar()
 //100%
 INCLUDE_ASM("fe/ovstatetrophy", cHUDRadar_init);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void cHUDRadar_calcLayout(cHUDRadar* self, tRect* a, tRect* r);
 extern "C" int cUITextureBank_getElementByHashname(void* bank, int name);
 extern cFont* cHUDRadar_font;
-extern int cHUDRadar_texturesLoadedFlag;
 struct sTex_20EB50 {
     int name;
     int f4;
@@ -165,10 +161,11 @@ extern sTex_20EB50 cHUDRadar_textureTable[];
 /**
  * Lays out a course-progress tracker in a screen rectangle, loading the shared icons and font first when needed.
  *
- * On the first call after the last tracker was destroyed (cHUDRadar_texturesLoadedFlag clear) it looks up the 11 icon records of
- * cHUDRadar_textureTable (name hash, width, height, texture) in the UI texture bank (SSXApp->Game->UI + 0x58,
- * cUITextureBank_getElementByHashname) and the "fefont" font in the UI's font bank (cUIFontInterface_getFontByHashName on UI + 0x8) into
- * cHUDRadar_font, and sets cHUDRadar_texturesLoadedFlag. Then cHUDRadar_calcLayout does the layout. cOVStateHUD1P_onCreateScreen calls it for both
+ * On the first call after the last tracker was destroyed (cHUDRadar::texturesLoadedFlag clear) it looks up the 11 icon
+ * records of cHUDRadar_textureTable (name hash, width, height, texture) in the UI texture bank (SSXApp->Game->UI +
+ * 0x58, cUITextureBank_getElementByHashname) and the "fefont" font in the UI's font bank
+ * (cUIFontInterface_getFontByHashName on UI + 0x8) into cHUDRadar_font, and sets cHUDRadar::texturesLoadedFlag. Then
+ * cHUDRadar_calcLayout does the layout. cOVStateHUD1P_onCreateScreen calls it for both
  * panels' trackers.
  *
  * @param screenRect  the screen bounds (the HUD passes 0, 0, 640, 480); not used beyond being passed on
@@ -176,7 +173,7 @@ extern sTex_20EB50 cHUDRadar_textureTable[];
  */
 void cHUDRadar::init(tRect* screenRect, tRect* area)
 {
-    if (cHUDRadar_texturesLoadedFlag == 0) {
+    if (cHUDRadar::texturesLoadedFlag == 0) {
         cUIEngine* res = SSXApp->Game->UI;
         int i;
         for (i = 0; i < 11; i++) {
@@ -184,7 +181,7 @@ void cHUDRadar::init(tRect* screenRect, tRect* area)
         }
         cUIFontInterface* bank = res->mpFontInterface;
         cHUDRadar_font = bank->getFontByHashName(GetHashValue32("fefont"));
-        cHUDRadar_texturesLoadedFlag = 1;
+        cHUDRadar::texturesLoadedFlag = 1;
     }
     calcLayout(screenRect, area);
 }
@@ -193,8 +190,6 @@ void cHUDRadar::init(tRect* screenRect, tRect* area)
 //100%
 INCLUDE_ASM("fe/ovstatetrophy", cHUDRadar_calcLayout);
 #ifdef SKIP_ASM
-extern cFont* cHUDRadar_font;
-extern int cHUDRadar_texturesLoadedFlag;
 // cHUDRadar_textureTable is the 11-entry texture table (size 0xB0); this float sits at +0x48 inside it.
 extern float cHUDRadar_textureTable_f[] __asm__("cHUDRadar_textureTable");
 
@@ -215,7 +210,7 @@ extern float cHUDRadar_textureTable_f[] __asm__("cHUDRadar_textureTable");
 void cHUDRadar::calcLayout(tRect* screenRect, tRect* area)
 {
     float textHeight;
-    if (cHUDRadar_texturesLoadedFlag != 0) {
+    if (cHUDRadar::texturesLoadedFlag != 0) {
         cFont* tex = cHUDRadar_font;
         textHeight = (float)tex->MaxCharHeight * tex->BaseScale.y * 0.6667f;
     } else {
@@ -237,15 +232,12 @@ void cHUDRadar::calcLayout(tRect* screenRect, tRect* area)
 //100%
 INCLUDE_ASM("fe/ovstatetrophy", updateRadarRiders);
 #ifdef SKIP_ASM
-extern int cHUDRadar_ridersResetFlag;
-extern "C" void updateRadarRider(int i);
-
 /**
  * Updates every rider's course progress for the trackers.
  *
  * When course data is loaded (cHUDRadar_mpRadarHeader) it runs updateRadarRider for each rider of the race
  * (SSXApp->Game->AI, NumberOfRidersAllocated), clears that rider's mReset in cHUDRadar_riderSlots and finally clears
- * cHUDRadar_ridersResetFlag so the trackers may draw.
+ * cHUDRadar::ridersResetFlag so the trackers may draw.
  * cOVStateHUD1P_onUpdate calls it.
  */
 extern "C" void updateRadarRiders(void)
@@ -257,7 +249,7 @@ extern "C" void updateRadarRiders(void)
             updateRadarRider(i);
             cHUDRadar_riderSlots[i].mReset = 0;
         }
-        cHUDRadar_ridersResetFlag = 0;
+        cHUDRadar::ridersResetFlag = 0;
     }
 }
 #endif
@@ -302,7 +294,6 @@ static inline void pushDrawState_EDA0(cPS2GraphicsMan* graphicsMan)
     graphicsMan->m_pCurrentDrawState++;
 }
 extern sGs_EDA0 sDrawState_s_defaultDrawState_EDA0 __asm__("sDrawState_s_defaultDrawState");
-extern t4Matrix t4mat_Identity;
 
 // The rider's cBeing interface (rider + 0x6C0), slots in the prototype's order (as in seg/seg_1FBE38).
 struct t4Vector;
@@ -361,10 +352,7 @@ extern int D_004A4EC8;
 extern sColour_EDA0 cHUDRadar_renderTracker_textColour;
 extern sColour_EDA0 cHUDRadar_renderTracker_shadowColour;
 extern sV2_EDA0 D_004A4EC0;
-extern "C" int sprintf(char* buf, const char* fmt, ...);
 
-extern int cHUDRadar_showRadarFlag;
-extern char* cHUDRadar_markerTable;
 
 // The race (SSXApp->0x84->0xC; as in seg/seg_1FBE38): rider objects at 0x28, rider count at 0x78.
 static inline float limitStep_EDA0(float v, float prev, float lim)
@@ -382,12 +370,13 @@ static inline float limitStep_EDA0(float v, float prev, float lim)
  * Draws the single-player course-progress tracker for @p rider: a vertical bar over the 10000-unit stretch of course
  * around the rider, with every racer, the course markers and the percentage done.
  *
- * It draws nothing until the progress table has been updated (cHUDRadar_ridersResetFlag clear), while the tracker is off (cHUDRadar_showRadarFlag,
- * cHUDRadar_ShowRadar), without a rider or without course data. The viewer is the rider's AI index (the cBeing at rider +
- * 0x6C0). First each racer's lateral offset from the viewer (its slot position minus the viewer's, clamped to +-2000)
- * is smoothed into the slot (+0x10), moving at most 46.3 per frame unless the slot is invalid, and all slots are
- * invalidated when the viewer changed since the last draw (+0x34). The drawing runs inside cPS2GraphicsMan_PushView and
- * a pushed draw state reset to sDrawState_s_defaultDrawState with an identity view (cPS2GraphicsMan_SetView1):
+ * It draws nothing until the progress table has been updated (cHUDRadar::ridersResetFlag clear), while the tracker is
+ * off (cHUDRadar::showRadarFlag, cHUDRadar_ShowRadar), without a rider or without course data. The viewer is the
+ * rider's AI index (the cBeing at rider + 0x6C0). First each racer's lateral offset from the viewer (its slot position
+ * minus the viewer's, clamped to +-2000) is smoothed into the slot (+0x10), moving at most 46.3 per frame unless the
+ * slot is invalid, and all slots are invalidated when the viewer changed since the last draw (+0x34). The drawing runs
+ * inside cPS2GraphicsMan_PushView and a pushed draw state reset to sDrawState_s_defaultDrawState with an identity view
+ * (cPS2GraphicsMan_SetView1):
  * - "%d%%" of the course done (distance / mCourseLength), centred at the text position
  *   (cFont_centertext) in the shared font at 0.6667 scale, white with a black shadow offset by (2, 2);
  * - an arrow (icon 4) at the top for each racer ahead of the window and at the bottom for each one behind it, shifted
@@ -396,7 +385,8 @@ static inline float limitStep_EDA0(float v, float prev, float lim)
  *   the part done;
  * - each racer inside the window (plus a 20 px margin) at its distance, shifted sideways by its offset and clipped to
  *   the bar with matching uvs: the viewer icon 1, humans icon 3, AI racers icon 2 (layers 12, 13, 14);
- * - the course markers (cHUDRadar_markerTable: type and distance pairs) inside the window as icon 5 + type, except type 1 when bit
+ * - the course markers (cHUDRadar::markerTable: type and distance pairs) inside the window as icon 5 + type, except
+ * type 1 when bit
  *   9 of D_005308D0 is set and GameModeMan + 0x88 is nonzero.
  *
  * Each quad goes through cPS2GraphicsMan_RenderTriStrip (GrMan's virtual slot 70) with its layer in bits 5-9 of the
@@ -407,13 +397,13 @@ static inline float limitStep_EDA0(float v, float prev, float lim)
  */
 void cHUDRadar::renderTracker(cRider* rider)
 {
-    if (cHUDRadar_ridersResetFlag != 0)
+    if (cHUDRadar::ridersResetFlag != 0)
         return;
-    if (cHUDRadar_showRadarFlag == 0)
+    if (cHUDRadar::showRadarFlag == 0)
         return;
     if (((char*)rider) == 0)
         return;
-    sMarker_EDA0* markers = (sMarker_EDA0*)cHUDRadar_markerTable;
+    sMarker_EDA0* markers = (sMarker_EDA0*)cHUDRadar::markerTable;
     sRadarHeader* course = cHUDRadar_mpRadarHeader;
     if (course == 0)
         return;
@@ -808,7 +798,6 @@ static inline void pushDrawState_FB40(cPS2GraphicsMan* graphicsMan)
     graphicsMan->m_pCurrentDrawState++;
 }
 extern sGs_FB40 sDrawState_s_defaultDrawState_FB40 __asm__("sDrawState_s_defaultDrawState");
-extern t4Matrix t4mat_Identity;
 
 // The rider's cBeing interface (rider + 0x6C0), slots in the prototype's order (as in seg/seg_1FBE38).
 struct sTex_FB40 {
@@ -835,8 +824,6 @@ struct sMarker_FB40 {
     float dist;
 };
 
-extern int cHUDRadar_showRadarFlag;
-extern char* cHUDRadar_markerTable;
 
 // The race (SSXApp->0x84->0xC; as in seg/seg_1FBE38): rider objects at 0x28, rider count at 0x78.
 static inline float limitStep_FB40(float v, float prev, float lim)
@@ -868,13 +855,13 @@ static inline float limitStep_FB40(float v, float prev, float lim)
  */
 void cHUDRadar::renderSplitTracker(cRider* rider, int right)
 {
-    if (cHUDRadar_ridersResetFlag != 0)
+    if (cHUDRadar::ridersResetFlag != 0)
         return;
-    if (cHUDRadar_showRadarFlag == 0)
+    if (cHUDRadar::showRadarFlag == 0)
         return;
     if (((char*)rider) == 0)
         return;
-    sMarker_FB40* markers = (sMarker_FB40*)cHUDRadar_markerTable;
+    sMarker_FB40* markers = (sMarker_FB40*)cHUDRadar::markerTable;
     sRadarHeader* course = cHUDRadar_mpRadarHeader;
     if (course == 0)
         return;
@@ -1186,14 +1173,11 @@ extern "C" void setRadarRiderResetFlag(int riderIndex)
 //100%
 INCLUDE_ASM("fe/ovstatetrophy", setRadarCourseData);
 #ifdef SKIP_ASM
-extern char* cHUDRadar_markerTable;
-extern "C" void resetRadarRiders(void);
-
 /**
  * Installs the course-progress data of a resolved world chunk (kind 21 in cPS2ChunkResolve_resolve).
  *
  * Stores @p data in cHUDRadar_mpRadarHeader, its path node table (getPathNodes: data + mPathNodeOffset) in
- * cHUDRadar_segmentTable and its marker table (getMarkers: data + mMarkerOffset) in cHUDRadar_markerTable, then resets
+ * cHUDRadar_segmentTable and its marker table (getMarkers: data + mMarkerOffset) in cHUDRadar::markerTable, then resets
  * every rider slot (resetRadarRiders). The header also holds numRadarPathNodes, mNumMarkers and mCourseLength.
  *
  * @param data  the chunk's data
@@ -1204,7 +1188,7 @@ extern "C" void setRadarCourseData(sRadarHeader* data)
     char* markers = data->getMarkers();
     cHUDRadar_mpRadarHeader = data;
     cHUDRadar_segmentTable = segments;
-    cHUDRadar_markerTable = markers;
+    cHUDRadar::markerTable = markers;
     resetRadarRiders();
 }
 #endif
@@ -1212,25 +1196,21 @@ extern "C" void setRadarCourseData(sRadarHeader* data)
 //100%
 INCLUDE_ASM("fe/ovstatetrophy", clearRadarCourseData);
 #ifdef SKIP_ASM
-extern char* cHUDRadar_markerTable;
-
 /**
- * Forgets the course-progress data: clears cHUDRadar_mpRadarHeader, cHUDRadar_segmentTable and cHUDRadar_markerTable (cPS2ChunkResolve_unresolve calls it).
+ * Forgets the course-progress data: clears cHUDRadar_mpRadarHeader, cHUDRadar_segmentTable and cHUDRadar::markerTable
+ * (cPS2ChunkResolve_unresolve calls it).
  */
 extern "C" void clearRadarCourseData(void)
 {
     cHUDRadar_mpRadarHeader = 0;
     cHUDRadar_segmentTable = 0;
-    cHUDRadar_markerTable = 0;
+    cHUDRadar::markerTable = 0;
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/ovstatetrophy", updateRadarRider);
 #ifdef SKIP_ASM
-extern "C" float getRadarRiderLateralPos(int i);
-
-
 /**
  * Updates rider @p i's course progress: its distance along the course, current segment and lateral position.
  *
@@ -1295,7 +1275,6 @@ extern "C" void updateRadarRider(int i)
 //100%
 INCLUDE_ASM("fe/ovstatetrophy", getRadarRiderLateralPos);
 #ifdef SKIP_ASM
-
 static inline float subx_210820(sRadarPathNode* z, t4Vector& p)
 {
     return p.x - z->mOriginX;
@@ -1343,13 +1322,11 @@ extern "C" float getRadarRiderLateralPos(int idx)
 //100%
 INCLUDE_ASM("fe/ovstatetrophy", resetRadarRiders);
 #ifdef SKIP_ASM
-extern int cHUDRadar_ridersResetFlag;
-
 /**
  * Resets all six rider slots of the course-progress table cHUDRadar_riderSlots.
  *
- * Each slot gets its reset flag set and its segment, distance, position and smoothed offset cleared; then cHUDRadar_ridersResetFlag is
- * set so the trackers wait for the next update (updateRadarRiders).
+ * Each slot gets its reset flag set and its segment, distance, position and smoothed offset cleared; then
+ * cHUDRadar::ridersResetFlag is set so the trackers wait for the next update (updateRadarRiders).
  */
 extern "C" void resetRadarRiders(void)
 {
@@ -1357,16 +1334,13 @@ extern "C" void resetRadarRiders(void)
     for (i = 0; i < 6; i++) {
         cHUDRadar_riderSlots[i].Reset();
     }
-    cHUDRadar_ridersResetFlag = 1;
+    cHUDRadar::ridersResetFlag = 1;
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/ovstatetrophy", cOVState_PRIVATEMESSAGE_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern tARGB cOVState_PRIVATEMESSAGE_chatSelectedColour;
-
 /**
  * Builds the in-race private-message screen ("282ReadPrivateMessage") of the online chat overlay (overlay id 40).
  *
@@ -1374,7 +1348,8 @@ extern tARGB cOVState_PRIVATEMESSAGE_chatSelectedColour;
  * "AgreementSlider" becomes a vertical scroll bar (mAttr bit 0) with "ChatUpArrow", "ChatDownArrow" and
  * "slideroutline2" as its mpUpArrow, mpDownArrow and mpHideOnEmpty and meHideState 2. The chat scroller
  * "textScrollChat" gets bit 0 of mAttrTextScroll and input map 1 (cUITextScroll_setInputMap), is shown, gets the wrap
- * bit (mAttr 0x80), the colour (1, 0, 0, 0) through its virtual slot 11, mSelectedColour cOVState_PRIVATEMESSAGE_chatSelectedColour and the scroll bar
+ * bit (mAttr 0x80), the colour (1, 0, 0, 0) through its virtual slot 11, mSelectedColour
+ * cOVState_PRIVATEMESSAGE::chatSelectedColour and the scroll bar
  * as mpScrollBar. Ends with cOVState_onCreateScreen; returns early when the screen cannot be added. "AgreementSlider"
  * is used without a null check.
  */
@@ -1411,7 +1386,7 @@ void cOVState_PRIVATEMESSAGE::onCreateScreen()
         chatScroll->setVisible(1);
         chatScroll->mAttr.mWrap = 1;
         chatScroll->setColour(tARGB(1.0f, 0.0f, 0.0f, 0.0f));
-        chatScroll->mSelectedColour = cOVState_PRIVATEMESSAGE_chatSelectedColour;
+        chatScroll->mSelectedColour = cOVState_PRIVATEMESSAGE::chatSelectedColour;
         chatScroll->mpScrollBar = scrollBar;
     }
     cOVState::onCreateScreen();
@@ -1453,10 +1428,6 @@ bool cOVState_PRIVATEMESSAGE::onGainTransition(bool bFirstTime)
 //100%
 INCLUDE_ASM("fe/ovstatetrophy", cOVState_PRIVATEMESSAGE_addChatLine);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void trimAndRestoreTextScroll(void* list, int keep, unsigned int sel, int a3, int pos, int a5, int a6, int trim);
-
-
 /**
  * Appends a chat line "<name>: <text>" to the chat overlay's scroller.
  *
@@ -1497,9 +1468,6 @@ void cOVState_PRIVATEMESSAGE::addChatLine(char* text, int ownMessage)
 //100%
 INCLUDE_ASM("fe/ovstatetrophy", cOVState_PRIVATEMESSAGE_onUpdate);
 #ifdef SKIP_ASM
-extern "C" void* cUIStateStack_popToState(void* list);
-extern "C" int cGameComm_getQueuedChat(cGameComm* a, char* name, int len);
-
 /**
  * Updates the chat overlay each frame: closes it when the online pause runs out and shows incoming messages.
  *
@@ -1550,8 +1518,6 @@ void cOVState_PRIVATEMESSAGE::onPopupEvent(cUIState* pPopup, unsigned int Event)
 //100%
 INCLUDE_ASM("fe/ovstatetrophy", cOVState_PRIVATEMESSAGE_onWidgetEvent);
 #ifdef SKIP_ASM
-extern "C" int strlen(const char* s);
-
 /**
  * Handles the chat overlay's widget events: closing it, opening the keyboard and sending the typed message.
  *
@@ -1589,7 +1555,7 @@ void cOVState_PRIVATEMESSAGE::onWidgetEvent(cUIThing* pWidget, unsigned int Even
             addChatLine(message, 0);
         }
         char* typedText = mpKeyboard->mszEditString;
-        if (strlen(typedText) != 0) {
+        if ((int)strlen(typedText) != 0) {
             cGameComm_mGameComm->sendChat(typedText);
             addChatLine(typedText, 1);
         }
@@ -1605,7 +1571,6 @@ void cOVState_PRIVATEMESSAGE::onWidgetEvent(cUIThing* pWidget, unsigned int Even
 //100%
 INCLUDE_ASM("fe/ovstatetrophy", cOVState_PRIVATEMESSAGE_openKeyboard);
 #ifdef SKIP_ASM
-
 /**
  * Opens the chat overlay's keyboard with a prompt and a starting text.
  *
@@ -1631,7 +1596,6 @@ void cOVState_PRIVATEMESSAGE::openKeyboard(int textObj, char* staticText, char* 
 //100%
 INCLUDE_ASM("fe/ovstatetrophy", cOVState_PRIVATEMESSAGE_createKeyboard);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cKeyboardPopup_cKeyboardPopup(void* mem, void* engine, void* owner, int a3, int a4);
 
 /**

@@ -251,4 +251,6 @@ CHECK_OFFSET(cUIThing, mSound, 0x06C);
 CHECK_SIZE(cUIThing, 0x74);
 RETAIL_VTABLE_ALIAS("_vt$8cUIThing", "cUIThing_vtbl")
 
+extern char cUIThing_vtbl[];
+
 #endif /* UI_UITHING_H */

@@ -7,12 +7,14 @@
 #include "animation/animsequencer.h"
 #include "animation/rideranimbase.h"
 #include "animation/gameanimmap.h"
+#include "bx/mathconst.h"
+#include "bx/memory.h"
+#include "bx/ps2main.h"
 
 //100%
 INCLUDE_ASM("animation/rideranimbase", cRiderAnimBase_cRiderAnimBase);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d), like cMemMan_alloc.
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 
 /**
  * Constructs a rider animation player with six empty sequencers, in its reset state.
@@ -23,7 +25,7 @@ void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __a
 cRiderAnimBase::cRiderAnimBase()
 {
     AnimModel = (cAnimModel*)0;
-    Sequencer = (cAnimSequencer*)operator_new_tag(0x30, "Sequencers", 0, 0);
+    Sequencer = (cAnimSequencer*)operator_new(0x30, "Sequencers", 0, 0);
     for (int i = 0; i < 6; i++)
     {
         Sequencer[i].init();
@@ -35,8 +37,6 @@ cRiderAnimBase::cRiderAnimBase()
 //100%
 INCLUDE_ASM("animation/rideranimbase", _$_14cRiderAnimBase);
 #ifdef SKIP_ASM
-void cMemMan_free(void* p);
-
 /**
  * Destroys a rider animation player: expires every sequence and frees the sequencers.
  *
@@ -59,7 +59,6 @@ cRiderAnimBase::~cRiderAnimBase()
  *
  * @param flags  g++ destructor flags; bit 0 set frees the object's memory
  */
-void operator_delete(int* ptr);
 extern "C" void cRiderAnimBase__cRiderAnimBase(cRiderAnimBase* self, int flags) __asm__("_$_14cRiderAnimBase");
 extern "C" void cRiderAnimBase__cRiderAnimBase(cRiderAnimBase* self, int flags)
 {
@@ -88,13 +87,12 @@ int cRiderAnimBase::getSequencer(int slot)
 INCLUDE_ASM("animation/rideranimbase", cRiderAnimBase_getAIAnimSequencerName);
 #ifdef SKIP_ASM
 extern "C" tAIAnimPlayAttr* cAIAnimEventMap_getAnimPlayAttr(int anim);
-extern int cRiderAnimBase_sequencerNames[];
 
 /**
  * Returns the name of the sequencer that AI anim @p anim plays on.
  *
  * Word 3 of the anim's attribute record (cAIAnimEventMap_getAnimPlayAttr) is the sequencer slot; the name comes from
- * cRiderAnimBase_sequencerNames: "GraftCycle", "Graft", "Body", "HeadRel2nd", "TorsoRel2nd", "LegsRel2nd".
+ * cRiderAnimBase::sequencerNames: "GraftCycle", "Graft", "Body", "HeadRel2nd", "TorsoRel2nd", "LegsRel2nd".
  *
  * @param anim  the AI anim id
  * @return the sequencer name (as an int)
@@ -102,7 +100,7 @@ extern int cRiderAnimBase_sequencerNames[];
 int cRiderAnimBase::getAIAnimSequencerName(int anim)
 {
     int i = cAIAnimEventMap_getAnimPlayAttr(anim)->SequencerID;
-    return cRiderAnimBase_sequencerNames[i];
+    return cRiderAnimBase::sequencerNames[i];
 }
 #endif
 //100%
@@ -126,15 +124,11 @@ const char* cRiderAnimBase::getAIAnimName(int anim)
 //100%
 INCLUDE_ASM("animation/rideranimbase", cRiderAnimBase_reset);
 #ifdef SKIP_ASM
-
-extern tPose tPose_Identity;
-
-
 /**
  * Resets the animation player: expires all sequences and returns to the default playback state.
  *
  * Expires each sequencer and sets its CurrentAnimID to 0x1B6 (no anim), then IsFlipped = 0, FrameRateFactor =
- * 1.0, OrientationOffset = the identity pose (tPose_Identity) and GraftMask = -1 (cleared).
+ * 1.0, OrientationOffset = the identity pose (tPose::Identity) and GraftMask = -1 (cleared).
  *
  */
 void cRiderAnimBase::reset()
@@ -148,7 +142,7 @@ void cRiderAnimBase::reset()
     //START
     self->IsFlipped = 0;
     self->FrameRateFactor = 1.0f;
-    self->OrientationOffset = tPose_Identity;
+    self->OrientationOffset = tPose::Identity;
     self->GraftMask = -1;
     //END
 }
@@ -157,8 +151,6 @@ void cRiderAnimBase::reset()
 //100%
 INCLUDE_ASM("animation/rideranimbase", cRiderAnimBase_getCurrentAnimCategory);
 #ifdef SKIP_ASM
-extern "C" tAIAnimPlayAttr* cAIAnimEventMap_getAnimPlayAttr(int anim);
-
 /**
  * Returns the animation category of what a rider sequencer is currently playing.
  *
@@ -183,9 +175,6 @@ int cRiderAnimBase::getCurrentAnimCategory(int i)
 //100%
 INCLUDE_ASM("animation/rideranimbase", cRiderAnimBase_getCurrentAnimSequence);
 #ifdef SKIP_ASM
-
-
-
 /**
  * Returns the newest sequence playing on one of the rider's sequencers.
  *
@@ -204,8 +193,6 @@ cAnimSequence* cRiderAnimBase::getCurrentAnimSequence(int i)
 //100%
 INCLUDE_ASM("animation/rideranimbase", cRiderAnimBase_changeHeadingOffset);
 #ifdef SKIP_ASM
-extern "C" void fSinCos(float* s, float* c, float angle);
-
 // The 4-float vector / quaternion the VU0 helpers return by value: t4Vector plus its constructors.
 struct tRabVector4 : t4Vector
 {
@@ -214,8 +201,6 @@ struct tRabVector4 : t4Vector
 };
 
 
-extern t4Vector t4vect_Origin;
-extern t4Vector t4vect_ZAxis;
 extern "C" void cRiderAnimBase_changeOrientationOffset(cRiderAnimBase* self, tPose* xf);
 
 static inline tRabVector4 AxisAngle_00311B48(const t4Vector& axis, float angle)
@@ -448,7 +433,6 @@ void cRiderAnimBase::removeAll(int i)
 //100%
 INCLUDE_ASM("animation/rideranimbase", cRiderAnimBase_blendOutAll);
 #ifdef SKIP_ASM
-
 /**
  * Fades out everything one of the rider's sequencers is playing.
  *
@@ -469,7 +453,6 @@ void cRiderAnimBase::blendOutAll(int i, float blendOut)
 //100%
 INCLUDE_ASM("animation/rideranimbase", cRiderAnimBase_onInput);
 #ifdef SKIP_ASM
-extern "C" tAIAnimPlayAttr* cAIAnimEventMap_getAnimPlayAttr(int anim);
 struct cAnimSequence;
 
 // Element i of a quaternion/vector (x, y, z, w), by reference (an operator[]-style accessor).
@@ -637,8 +620,6 @@ void cRiderAnimBase::updateAnimation(float timescale, int animMinParts)
 //100%
 INCLUDE_ASM("animation/rideranimbase", cRiderAnimBase_expireAnimation);
 #ifdef SKIP_ASM
-
-
 /**
  * Expires every sequence that has reached its end trigger.
  *
@@ -674,7 +655,6 @@ void cRiderAnimBase::expireAnimation()
 //100%
 INCLUDE_ASM("animation/rideranimbase", cRiderAnimBase_setupAnimation);
 #ifdef SKIP_ASM
-
 extern "C" int cAnimSequencer_getAnimBlendFrames(void* seq, tAnimBlendFrame* out, int max);
 extern "C" void func_0030F2B0(void* model, int count, tAnimBlendFrame* states, int a3);
 
@@ -701,8 +681,7 @@ void cRiderAnimBase::setupAnimation(int animMinParts)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("animation/rideranimbase", cRiderAnimBase_getAIAnimFrame);
 #ifdef SKIP_ASM
-extern cGameAnimMap* cGameAnimMap_TheGameAnimMap;
-extern int kAnimIDInvalid_animation;
+extern int kAnimIDInvalid_animation_view __asm__("kAnimIDInvalid_animation");
 
 
 
@@ -717,7 +696,7 @@ extern int kAnimIDInvalid_animation;
  *
  * @param anim            the AI anim to sample (On Tour tAIAnimID anid)
  * @param startFrameTime  the clip to play (On Tour tAnimID animid); kAnimIDInvalid (-1) means the AI anim's own
- *                        clip, found from its index (mapAIDToGAD) in cGameAnimMap_TheGameAnimMap->GameAnimMap
+ *                        clip, found from its index (mapAIDToGAD) in cGameAnimMap::TheGameAnimMap->GameAnimMap
  * @param animid          the time to sample, given to cAnimSequence_setSubAnimTime (On Tour startFrameTime)
  * @return the first 0x50-byte blend state (On Tour tAnimBlendFrame)
  */
@@ -727,11 +706,11 @@ tAnimBlendFrame cRiderAnimBase::getAIAnimFrame(int anim, float startFrameTime, i
     tAnimBlendFrame states[0x40];
     cAnimSequencer seq;
     seq.init();
-    if (animid == kAnimIDInvalid_animation)
+    if (animid == kAnimIDInvalid_animation_view)
     {
         // GameAnimMap + gad, not GameAnimMap[gad]: the subscript puts the base first in the addu (retail: index
         // first).
-        animid = *(cGameAnimMap_TheGameAnimMap->GameAnimMap + mapAIDToGAD(anim));
+        animid = *(cGameAnimMap::TheGameAnimMap->GameAnimMap + mapAIDToGAD(anim));
     }
     onInput(&seq, anim, animid, true, 0.0f, 0);
     seq.getSequence(0)->setSubAnimTime(0, startFrameTime);
@@ -744,13 +723,11 @@ tAnimBlendFrame cRiderAnimBase::getAIAnimFrame(int anim, float startFrameTime, i
 //100%
 INCLUDE_ASM("animation/rideranimbase", cRiderAnimBase_getAIAnimDuration);
 #ifdef SKIP_ASM
-extern cGameAnimMap* cGameAnimMap_TheGameAnimMap;
-
 /**
  * Returns how long the clip behind an AI animation lasts, in seconds.
  *
  * mapAIDToGAD (vtable slot 4) gives the game anim for @p aid; kGAD_Invalid (none) returns 0. Otherwise the clip id
- * comes from cGameAnimMap_TheGameAnimMap->GameAnimMap and its length is (mNumAnimFrames - 1) / 30 from
+ * comes from cGameAnimMap::TheGameAnimMap->GameAnimMap and its length is (mNumAnimFrames - 1) / 30 from
  * cAnimDataBase_TheAnimDataBase.
  *
  * @param aid  the AI animation (On Tour aid)
@@ -763,7 +740,7 @@ float cRiderAnimBase::getAIAnimDuration(int aid) const
         return 0.0f;
     // GameAnimMap + gad, not GameAnimMap[gad]: the subscript puts the base first in the addu (retail: index
     // first).
-    unsigned int animId = *(cGameAnimMap_TheGameAnimMap->GameAnimMap + id);
+    unsigned int animId = *(cGameAnimMap::TheGameAnimMap->GameAnimMap + id);
     cAdfDataSource* clip = cAnimDataBase_TheAnimDataBase->DataSources[animId & 0xFF];
     return (clip->Anims[animId >> 8].mNumAnimFrames - 1) * (1.0f / 30.0f);
 }
@@ -772,13 +749,11 @@ float cRiderAnimBase::getAIAnimDuration(int aid) const
 //100%
 INCLUDE_ASM("animation/rideranimbase", cRiderAnimBase_getAIAnimEventTime);
 #ifdef SKIP_ASM
-
-
 /**
  * Returns the time in seconds of tag number @p frame in the clip that AI anim @p anim plays, or -1 if it has fewer.
  *
  * Maps the AI anim to a game animation with mapAIDToGAD (vtable slot 4; 0 when that gives kGAD_Invalid), then
- * through the map (GameAnimMap) of cGameAnimMap_TheGameAnimMap to a bank and clip of cAnimDataBase_TheAnimDataBase.
+ * through the map (GameAnimMap) of cGameAnimMap::TheGameAnimMap to a bank and clip of cAnimDataBase_TheAnimDataBase.
  * The clip's tAdfAnimHeader holds the first tag (mTagIndex) and tag count (mNumTags); tag frames come from the bank's
  * Tags table, converted at 30 frames per second. ai/computer uses tags 1 and 2 as trick markers.
  *
@@ -793,7 +768,7 @@ float cRiderAnimBase::getAIAnimEventTime(int anim, int frame) const
         return 0.0f;
     // GameAnimMap + gad, not GameAnimMap[gad]: the subscript puts the base first in the addu (retail: index
     // first).
-    unsigned int mapEntry = *(cGameAnimMap_TheGameAnimMap->GameAnimMap + id);
+    unsigned int mapEntry = *(cGameAnimMap::TheGameAnimMap->GameAnimMap + id);
     cAdfDataSource* clip = cAnimDataBase_TheAnimDataBase->DataSources[mapEntry & 0xFF];
     float frameTime;
     if (frame < clip->Anims[mapEntry >> 8].mNumTags)
@@ -812,12 +787,6 @@ float cRiderAnimBase::getAIAnimEventTime(int anim, int frame) const
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("animation/rideranimbase", cRiderAnimBase_play);
 #ifdef SKIP_ASM
-extern "C" tAIAnimPlayAttr* cAIAnimEventMap_getAnimPlayAttr(int anim);
-extern int kSequencerPriority[];
-extern cGameAnimMap* cGameAnimMap_TheGameAnimMap;
-
-
-
 /**
  * Starts an AI animation on its sequencer slot and records it as that slot's current anim.
  *
@@ -843,7 +812,7 @@ int cRiderAnimBase::play(int anim, bool flags, float blend)
     }
     // GameAnimMap + gad, not GameAnimMap[gad]: the subscript puts the base first in the addu (retail: index
     // first).
-    int animId = *(cGameAnimMap_TheGameAnimMap->GameAnimMap + id);
+    int animId = *(cGameAnimMap::TheGameAnimMap->GameAnimMap + id);
     int slot = cAIAnimEventMap_getAnimPlayAttr(anim)->SequencerID;
     return CurrentAnimID[slot] = onInput(&Sequencer[slot], anim, animId, flags,
             blend, kSequencerPriority[slot]);
@@ -853,9 +822,6 @@ int cRiderAnimBase::play(int anim, bool flags, float blend)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("animation/rideranimbase", cRiderAnimBase_playFromAnimID);
 #ifdef SKIP_ASM
-extern "C" tAIAnimPlayAttr* cAIAnimEventMap_getAnimPlayAttr(int anim);
-extern int kSequencerPriority[];
-
 /**
  * Plays a specific animation clip under an AI animation id, on that animation's sequencer.
  *
@@ -976,7 +942,6 @@ int cRiderAnimBase::playInto(cAnimSequencer* seq, cAnimSequence* node, int anim)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("animation/rideranimbase", cRiderAnimBase_playBlendIn);
 #ifdef SKIP_ASM
-
 /**
  * Clears event bit 63 of sequence @p sequence's event flags (+0xB0) and plays AI anim @p anim with the default blend-in.
  *
@@ -1284,7 +1249,7 @@ INCLUDE_ASM("animation/rideranimbase", cAnimSequence_cAnimSequence);
 /**
  * Constructs an animation sequence with id @p sequenceID (SequenceID) and default state.
  *
- * The three sub-animations are marked inactive, OrientationOffset becomes tPose_Identity, the bone Mask -1, IsFlipped
+ * The three sub-animations are marked inactive, OrientationOffset becomes tPose::Identity, the bone Mask -1, IsFlipped
  * and Priority 0, TimeScale, CurrentWeight and TargetWeight 1, and the fade timer, fade-out-expire flag, fade times,
  * trigger list, event flags, EndEvent and CheckTriggersAtCurrentFrame are cleared.
  *
@@ -1298,7 +1263,7 @@ cAnimSequence::cAnimSequence(int sequenceID)
     {
         SubAnims[i].IsActive = 0;
     }
-    OrientationOffset = tPose_Identity;
+    OrientationOffset = tPose::Identity;
     Mask = -1;
     IsFlipped = 0;
     Priority = 0;
@@ -1407,7 +1372,6 @@ int cAnimSequence::updateSubAnim(int i, float dt)
 //100%
 INCLUDE_ASM("animation/rideranimbase", cAnimSequence_updateWeight);
 #ifdef SKIP_ASM
-
 /**
  * Steps the sequence's weight fade by @p dt; returns true when the fade ends on a sequence marked to expire.
  *
@@ -1449,8 +1413,6 @@ bool cAnimSequence::updateWeight(float dt)
 //100%
 INCLUDE_ASM("animation/rideranimbase", cAnimSequence_checkTriggers);
 #ifdef SKIP_ASM
-
-
 /**
  * Fires every timed trigger whose time lies in (@p from, @p to], or in [@p to, @p from) when playing backwards.
  *
@@ -1496,8 +1458,6 @@ void cAnimSequence::checkTriggers(float from, float to)
 //100%
 INCLUDE_ASM("animation/rideranimbase", cAnimSequence_checkTriggersAtTime);
 #ifdef SKIP_ASM
-
-
 /**
  * Fires every timed trigger whose time equals @p time exactly (used after the playback time is set directly).
  *

@@ -33,6 +33,8 @@
 #include "vtable.h"
 #include "be/beinterface.h"
 
+struct tBEOptionDB;
+
 struct cBEOptionInterface : public cBEInterface {
     // cBEInterface (0x00-0x0F, be/beinterface.h):
     //   bIsActive: [R] getThis sets 0; [U] cBEOptionInterface_setOptionActive (static: instance->bIsActive = arg);
@@ -84,6 +86,8 @@ struct cBEOptionInterface : public cBEInterface {
     static int getUseDJSpeechSFX() __asm__("cBEOptionInterface_getUseDJSpeechSFX");
     static int getUseVOIP() __asm__("cBEOptionInterface_getUseVOIP");
     static void setOptionActive(bool isActive) __asm__("cBEOptionInterface_setOptionActive");
+
+    static tBEOptionDB mOption __asm__("cBEOptionInterface_mOption");
 };
 
 extern cBEOptionInterface* cBEOptionInterface_instance;
@@ -230,5 +234,11 @@ CHECK_OFFSET(tBERuleOptionDB, MyRules, 0x18);
 CHECK_SIZE(tBERuleOptionDB, 0x20);
 extern tBERuleOptionDB cBERules_mRules;         // [O] cBERules::mRules; [R] 0x005308B8
 
+extern void* cBEOptionInterface_vtbl[16];
+
+extern "C" bool cBERules_hasModifiedRules(int i);
+extern "C" int cBERules_getMaxDelaySecs();
+extern "C" int cBERules_getPlayerStartDelaySecs(int i);
+void* cBEOptionInterface_getThis();
 
 #endif /* BE_BEINTOPTION_H */

@@ -20,13 +20,26 @@
 #include "sound/streamsys.h"
 #include "sound/bankmanager.h"
 #include "sound/fileparser.h"
+#include "bx/bx.h"
+#include "bx/bxutil.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "ealib/filesys.h"
+#include "ealib/mem.h"
+#include "ealib/pathlib.h"
+#include "ealib/spch.h"
+#include "ealib/timer.h"
+#include "fe/ovstate.h"
+#include "libc.h"
+#include "movie/movieplayer.h"
+#include "seg/libgcc.h"
+#include "sound/audiointerface.h"
 
 // The cSoundSys-in-cMonitor vtable (only this unit stores it: cMonitor's constructor and destructor); here rather than
 // in sound/bankmonitor.h, which would put an undefined reference to it in every includer.
 RETAIL_VTABLE_ALIAS("_vt$8cMonitor$9cSoundSys", "cMonitor_cSoundSys_vtbl")
 
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align).
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 
 //100%
 INCLUDE_ASM("sound/bankmonitor", cBankMonitor_cBankMonitor);
@@ -71,7 +84,6 @@ cBankMonitor::~cBankMonitor()
 //100%
 INCLUDE_ASM("sound/bankmonitor", cBankMonitor_FindFreeInstance);
 #ifdef SKIP_ASM
-
 /**
  * Finds a free bank-sound instance, skipping some free ones.
  *
@@ -117,8 +129,6 @@ INCLUDE_ASM("sound/bankmonitor", cBankMonitor_BANKMONITOR_Create);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" void bxLogPrint(const char* fmt, ...);
-extern "C" void SNDstop(int h);
-extern "C" int SNDseqstop(int h);
 extern char str_WARNING_Out_of_BankMonitor_instances[];
 
 // cSndPlayOpts::OPTS_GetCallback (prototype name; out-of-line copy in bx is cSndPlayOpts_OPTS_GetCallback)
@@ -197,7 +207,6 @@ cBankMonitorInstance* cBankMonitor::BANKMONITOR_Create(int id, int vol, eMonitor
 //100%
 INCLUDE_ASM("sound/bankmonitor", cBankMonitor_BANKMONITOR_Pause);
 #ifdef SKIP_ASM
-
 /**
  * Pauses every bank-sound instance and marks the monitor paused (+0x8E8).
  */
@@ -213,7 +222,6 @@ void cBankMonitor::BANKMONITOR_Pause()
 //100%
 INCLUDE_ASM("sound/bankmonitor", cBankMonitor_BANKMONITOR_Resume);
 #ifdef SKIP_ASM
-
 /**
  * Resumes every bank-sound instance and clears the monitor's paused flag (+0x8E8).
  */
@@ -251,7 +259,6 @@ void cBankMonitor::BANKMONITOR_FadeOut(int idx, int type, float FadeTime)
 //100%
 INCLUDE_ASM("sound/bankmonitor", cBankMonitor_BANKMONITOR_Destroy);
 #ifdef SKIP_ASM
-
 /**
  * Destroys one bank-sound instance (cBankMonitorInstance_Reset).
  *
@@ -284,7 +291,6 @@ void cBankMonitor::BANKMONITOR_DestroyAll()
 //100%
 INCLUDE_ASM("sound/bankmonitor", cBankMonitor_BANKMONITOR_DestroyAll1);
 #ifdef SKIP_ASM
-
 static inline int callbackMatches(cBankMonitorInstance* e, tSndCallback k)
 {
     return k == e->mCallback;
@@ -332,7 +338,6 @@ void cBankMonitor::BANKMONITOR_DestroyAllWithPtr(void* Ptr)
 //100%
 INCLUDE_ASM("sound/bankmonitor", cBankMonitor_BANKMONITOR_GetHandle);
 #ifdef SKIP_ASM
-
 /**
  * Finds the active bank-sound instance with a given handle and monitor type.
  *
@@ -356,7 +361,6 @@ cBankMonitorInstance* cBankMonitor::BANKMONITOR_GetHandle(int idx, int key)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/bankmonitor", cBankMonitor_BANKMONITOR_StopHandle);
 #ifdef SKIP_ASM
-
 /**
  * Stops the bank sound with a given handle and type, at once or with a fade.
  *
@@ -424,8 +428,6 @@ void cBankMonitor::BANKMONITOR_StopBank(int id, float FadeTime)
 //100%
 INCLUDE_ASM("sound/bankmonitor", cBankMonitor_BANKMONITOR_Active);
 #ifdef SKIP_ASM
-
-
 /**
  * Counts the bank monitor's busy instances (of 64, 0xC0 bytes each) whose active word is set.
  *
@@ -449,7 +451,6 @@ int cBankMonitor::BANKMONITOR_Active()
 //100%
 INCLUDE_ASM("sound/bankmonitor", cBankMonitor_BANKMONITOR_Used);
 #ifdef SKIP_ASM
-
 /**
  * Counts the bank monitor's busy instances (of 64): those cBankMonitorInstance::IsFree reports in use.
  *
@@ -470,7 +471,6 @@ int cBankMonitor::BANKMONITOR_Used()
 //100%
 INCLUDE_ASM("sound/bankmonitor", cBankMonitor_BANKMONITOR_CameraChange);
 #ifdef SKIP_ASM
-
 /**
  * Forgets every instance's last listener distance (+0x5C = -1) after a camera cut, so no Doppler jump is
  * heard.
@@ -504,8 +504,6 @@ void* cMonitorInstance_cMonitorInstance(void* self) __asm__("cMonitorInstance_cM
 //100%
 INCLUDE_ASM("sound/bankmonitor", _$_16cMonitorInstance);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-
 extern "C" void _$_16cMonitorInstance(cMonitorInstance* self, int flags);
 
 /**
@@ -749,11 +747,9 @@ cMonitor::cMonitor(int audioMode) : cSoundSys(audioMode), cSndPlayOpts(audioMode
 INCLUDE_ASM("sound/bankmonitor", _$_8cMonitor);
 #ifdef SKIP_ASM
 #if RETAIL_VTABLES
-void operator_delete(int* ptr);
-extern "C" void SNDSYS_remove100hzclient(void (*client)());
+void SNDSYS_remove100hzclient_view(void (*client)()) __asm__("SNDSYS_remove100hzclient");
 extern "C" void _$_12cSndPlayOpts(void* self, int flags);
 extern "C" void cSoundSys__cSoundSys(cSoundSys* self, int flags) __asm__("_$_9cSoundSys");
-extern void* cMonitor_vtbl[];
 
 struct sBmVEntryDAC8 {
     short delta;
@@ -793,7 +789,7 @@ extern "C" void cMonitor_destroy(cMonitor* self, int flags)
         int thisAdjust = (char*)self - base;
         vt.e[1].delta = cMonitor_cSoundSys_vtbl_DAC8.e[1].delta + thisAdjust;
     }
-    SNDSYS_remove100hzclient(cMonitor_Tick100Hz);
+    SNDSYS_remove100hzclient_view(cMonitor_Tick100Hz);
     gMonitor = 0;
     if (((&self->mMonitorInstance[0])) != 0) {
         cMonitorInstance* monitorInstance = end;
@@ -811,7 +807,7 @@ extern "C" void cMonitor_destroy(cMonitor* self, int flags)
     }
 }
 #else
-extern "C" void SNDSYS_remove100hzclient(void (*client)());
+void SNDSYS_remove100hzclient_view(void (*client)()) __asm__("SNDSYS_remove100hzclient");
 
 /**
  * Destroys the sound monitor: removes its timer callback (cMonitor_Tick100Hz) and clears gMonitor.
@@ -821,14 +817,12 @@ extern "C" void SNDSYS_remove100hzclient(void (*client)());
  */
 cMonitor::~cMonitor()
 {
-    SNDSYS_remove100hzclient(cMonitor_Tick100Hz);
+    SNDSYS_remove100hzclient_view(cMonitor_Tick100Hz);
     gMonitor = 0;
 }
 #endif /* RETAIL_VTABLES */
 #endif
 
-extern "C" void cMonitor_Tick100Hz();
-extern "C" void SNDSYS_add100hzclient(void (*client)());
 
 //98.75%
 INCLUDE_ASM("sound/bankmonitor", cMonitor_MONITOR_BeginMonitoring__FPv);
@@ -841,7 +835,7 @@ INCLUDE_ASM("sound/bankmonitor", cMonitor_MONITOR_BeginMonitoring__FPv);
  */
 void cMonitor::MONITOR_BeginMonitoring()
 {
-    SNDSYS_add100hzclient(cMonitor_Tick100Hz);
+    SNDSYS_add100hzclient((void (*)(void))cMonitor_Tick100Hz);
 }
 #endif
 
@@ -1030,8 +1024,6 @@ void cSoundSys::SndAssert() {
 //100%
 INCLUDE_ASM("sound/bankmonitor", cSoundSys_SndRand);
 #ifdef SKIP_ASM
-int BXrand();
-
 /**
  * Returns a random number from BXrand().
  *
@@ -1081,12 +1073,10 @@ tPathPlayer* pathxSND_getPlayer(int slot)
 }
 #endif
 
-extern "C" void* MEM_free(void* self);
 
 //100%
 INCLUDE_ASM("sound/bankmonitor", pathxSND_alloc);
 #ifdef SKIP_ASM
-extern void* (*pathxSND_allocHook)(void*, int, int);
 extern char str_pathxSND[];
 
 /**
@@ -1124,8 +1114,6 @@ void* pathxSND_free(void* self)
 //100%
 INCLUDE_ASM("sound/bankmonitor", pathxSND_syncTask);
 #ifdef SKIP_ASM
-extern void (*pathxSND_syncCallback)();
-
 /**
  * Sync task of the Pathfinder sound back end: calls the client callback pathxSND_syncCallback when one is set.
  *
@@ -1146,16 +1134,10 @@ extern "C" int pathxSND_syncTask()
 INCLUDE_ASM("sound/bankmonitor", pathxSND_init);
 #ifdef SKIP_ASM
 extern "C" void REAL_abortmessage();
-extern "C" void printf();
-extern "C" void* MEM_alloc(void* a0, int a1, int a2);
-extern "C" void* resizeBlock(void* block, int size);
+void printf_view() __asm__("printf");
 extern "C" void SYNCTASK_add(int (*fn)(), int a, int b);
-extern void (*pathxSND_timerClientId)();
 extern void (*pathxSND_abortHook)();
 extern void (*pathxSND_printHook)();
-extern void* (*pathxSND_allocHook)(void*, int, int);
-extern void* (*pathxSND_resizeHook)(void*, int);
-extern void* (*pathxSND_freeHook)(void*);
 
 /**
  * Starts the Pathfinder sound back end ("pathxSND"): clears its slot tables and installs its hooks and clients.
@@ -1181,10 +1163,10 @@ extern "C" void pathxSND_init(void (*cb)(), void (*client)())
     }
     pathxSND_syncCallback = cb;
     pathxSND_timerClientId = client;
-    SNDSYS_add100hzclient(client);
+    SNDSYS_add100hzclient((void (*)(void))client);
     SYNCTASK_add(pathxSND_syncTask, 5, 100);
     pathxSND_abortHook = REAL_abortmessage;
-    pathxSND_printHook = printf;
+    pathxSND_printHook = printf_view;
     pathxSND_allocHook = MEM_alloc;
     pathxSND_resizeHook = resizeBlock;
     pathxSND_freeHook = pathxSND_free;
@@ -1194,11 +1176,8 @@ extern "C" void pathxSND_init(void (*cb)(), void (*client)())
 //100%
 INCLUDE_ASM("sound/bankmonitor", pathxSND_shutdown);
 #ifdef SKIP_ASM
-extern "C" int pathxSND_syncTask();
 extern "C" void SYNCTASK_del(int (*fn)());
-extern "C" void SNDSYS_remove100hzclient(void (*client)());
-extern void (*pathxSND_syncCallback)();
-extern void (*pathxSND_timerClientId)();
+void SNDSYS_remove100hzclient_view(void (*client)()) __asm__("SNDSYS_remove100hzclient");
 
 /**
  * Stops the Pathfinder sound back end: unregisters its 100 Hz client and sync task when a callback is installed.
@@ -1209,7 +1188,7 @@ extern void (*pathxSND_timerClientId)();
 extern "C" void pathxSND_shutdown()
 {
     if (pathxSND_syncCallback != 0) {
-        SNDSYS_remove100hzclient(pathxSND_timerClientId);
+        SNDSYS_remove100hzclient_view(pathxSND_timerClientId);
         SYNCTASK_del(pathxSND_syncTask);
         pathxSND_syncCallback = 0;
         pathxSND_timerClientId = 0;
@@ -1220,8 +1199,6 @@ extern "C" void pathxSND_shutdown()
 //100%
 INCLUDE_ASM("sound/bankmonitor", pathxSND_initPlayer);
 #ifdef SKIP_ASM
-extern "C" void* memset(void* dst, int c, int n);
-
 /**
  * Initialises a Pathfinder player slot (0x70 bytes): zeroes it, then sets the handles to -1 and the dirty flag.
  *
@@ -1282,8 +1259,6 @@ extern "C" int pathxSND_findFreePlayer(void)
 //100%
 INCLUDE_ASM("sound/bankmonitor", pathxSND_clearBank);
 #ifdef SKIP_ASM
-extern "C" void* memset(void* dst, int c, int n);
-
 /**
  * Clears a Pathfinder bank record (40 bytes of pathxSND_banks) and sets its first three words (bank, handle, slot) to -1.
  *
@@ -1347,8 +1322,6 @@ extern "C" int func_002AE290(void) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/bankmonitor", pathxSND_addBank);
 #ifdef SKIP_ASM
-extern "C" int pathxSND_findBank(int a, int b);
-
 /**
  * Registers a loaded bank for a Pathfinder player slot: fills the slot's record for that bank, or a free record.
  *
@@ -1380,9 +1353,6 @@ extern "C" int pathxSND_addBank(int slotIndex, int bankName, int bankIndex, int 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/bankmonitor", pathxSND_removeBank);
 #ifdef SKIP_ASM
-extern "C" int pathxSND_findBank(int a, int b);
-extern "C" int SNDbankremove(int id);
-
 /**
  * Unregisters a bank of a Pathfinder player slot: clears its record (pathxSND_banks) when it holds a bank handle.
  *
@@ -1418,9 +1388,6 @@ extern "C" int pathxSND_removeBank(int slotIndex, int bankIndex)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/bankmonitor", pathxSND_evictOldestBank);
 #ifdef SKIP_ASM
-extern "C" int pathxSND_findBank(int a, int b);
-extern "C" int pathxSND_removeBank(int a, int b);
-
 // pathxSND_evictOldestBank's best index before any bank with a play time is found (name ours).
 enum { kNoBankFound = -1 };
 
@@ -1459,8 +1426,6 @@ extern "C" int pathxSND_evictOldestBank(int slotIndex)
 //100%
 INCLUDE_ASM("sound/bankmonitor", pathxSND_getPlayerSize);
 #ifdef SKIP_ASM
-extern "C" int SNDSTRM_overhead(int n, int m);
-
 /**
  * Returns the memory a Pathfinder player slot needs: 0x70 + 12 per request, plus SNDSTRM_overhead for a stream.
  *
@@ -1485,11 +1450,7 @@ extern "C" int pathxSND_getPlayerSize(int n, int maxChunks)
 //100%
 INCLUDE_ASM("sound/bankmonitor", pathxSND_openPlayer);
 #ifdef SKIP_ASM
-extern "C" int pathxSND_findFreePlayer(void);
-extern "C" void pathxSND_initPlayer(tPathPlayer* self);
 extern "C" int SNDSTRM_create(void* desc, int n, int m, void* mem, int size);
-extern "C" int SNDplaysetdef(void* desc);
-extern "C" int sprintf(char* buf, const char* fmt, ...);
 
 /**
  * Opens a Pathfinder player slot in the given memory: a sound stream, or a bank player when m is 0.
@@ -1529,7 +1490,7 @@ extern "C" int pathxSND_openPlayer(char* name, SNDPLAYOPTS* desc, int count, int
     if (desc)
         player->mPlayOpts = *desc;
     else
-        SNDplaysetdef(&player->mPlayOpts);
+        SNDplaysetdef((struct SNDPLAYOPTS*)(&player->mPlayOpts));
     player->mPlayOpts.fxlevel0 = 0;
     sprintf(player->mName, "%.*s", 11, name);
     if (maxChunks > 0)
@@ -1548,9 +1509,6 @@ extern "C" int pathxSND_openPlayer(char* name, SNDPLAYOPTS* desc, int count, int
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/bankmonitor", pathxSND_closePlayer);
 #ifdef SKIP_ASM
-extern void* (*pathxSND_freeHook)(void*);
-extern "C" void SNDSTRM_destroy(int id);
-
 /**
  * Closes a Pathfinder player slot: frees a bank player's banks or destroys the stream, then forgets the slot.
  *
@@ -1608,16 +1566,8 @@ extern "C" void pathxSND_setPreload(unsigned int idx, int preloadData, int prelo
 //100%
 INCLUDE_ASM("sound/bankmonitor", pathxSND_play);
 #ifdef SKIP_ASM
-extern "C" int pathxSND_findBank(int a, int b);
-extern "C" unsigned int pathxSND_getTimeMs(void);
-extern "C" int pathxSND_setVolume(int idx, int v);
-extern "C" void SNDSYS_entercritical(void);
-extern "C" void SNDSYS_leavecritical(void);
 extern "C" int SNDBANK_play(int h, int id, void* desc);
-extern "C" int SNDSTRM_queuefile(int h, int a, int b, unsigned int t);
 // PORT: the unit declares SNDSTRM_purge as void; the caller leaves $v0 live (int return).
-int SNDSTRM_purge_r(int) __asm__("SNDSTRM_purge");
-extern "C" int SNDSTRM_queueMemory(int h, int a, int b, unsigned int t);
 
 /**
  * Plays a sound on a Pathfinder player slot: a bank patch on a bank player, or a queued file section on a stream.
@@ -1681,7 +1631,7 @@ extern "C" int pathxSND_play(int idx, int holdTime, int fileName, unsigned int k
         int j;
         if (purgeFirst)
         {
-            SNDSTRM_purge_r(player->mHandle);
+            SNDSTRM_purge(player->mHandle);
             for (j = player->mRequestCount - 1; j > 0; j--)
             {
                 player->mRequests[j - 1].mHandle = -1;
@@ -1708,8 +1658,6 @@ extern "C" int pathxSND_play(int idx, int holdTime, int fileName, unsigned int k
 //100%
 INCLUDE_ASM("sound/bankmonitor", pathxSND_releaseHold);
 #ifdef SKIP_ASM
-extern "C" int SNDSTRM_modifyhold(int requestHandle, int holdTime);
-
 /**
  * Sets the hold of the newest queued request of a stream player slot (SNDSTRM_modifyhold on request 0's handle).
  *
@@ -1731,8 +1679,6 @@ extern "C" void pathxSND_releaseHold(int i, int holdTime)
 //100%
 INCLUDE_ASM("sound/bankmonitor", pathxSND_getPlayed);
 #ifdef SKIP_ASM
-extern "C" void pathxSND_refreshAll(int a0);
-
 /**
  * Returns a Pathfinder player slot's +0x50 status word, refreshing every slot's status first when this one is dirty.
  *
@@ -1756,8 +1702,6 @@ extern "C" int pathxSND_getPlayed(int idx)
 //100%
 INCLUDE_ASM("sound/bankmonitor", pathxSND_getRequestPosition);
 #ifdef SKIP_ASM
-extern "C" void pathxSND_refreshAll(int a0);
-
 /**
  * Returns a request's progress on a Pathfinder player slot, refreshing the slots' status first when it is dirty.
  *
@@ -1790,8 +1734,6 @@ extern "C" int pathxSND_getRequestPosition(int idx, int sub)
 //100%
 INCLUDE_ASM("sound/bankmonitor", pathxSND_getHandlePosition);
 #ifdef SKIP_ASM
-extern "C" void pathxSND_refreshAll(int a0);
-
 /**
  * Returns the position of the request with the given handle on a Pathfinder player slot (-8 when not queued).
  *
@@ -1821,8 +1763,6 @@ extern "C" int pathxSND_getHandlePosition(int idx, int key)
 //100%
 INCLUDE_ASM("sound/bankmonitor", pathxSND_isBusy);
 #ifdef SKIP_ASM
-extern "C" void pathxSND_refreshAll(int a0);
-
 /**
  * Returns whether a Pathfinder player slot is still busy (+0x58), refreshing the slots' status first when dirty.
  *
@@ -1868,15 +1808,8 @@ extern "C" int pathxSND_markDirty(int idx)
 //100%
 INCLUDE_ASM("sound/bankmonitor", pathxSND_refreshPlayer);
 #ifdef SKIP_ASM
-extern "C" void SNDSYS_entercritical(void);
-extern "C" void SNDSYS_leavecritical(void);
 extern "C" int SNDBANK_readPatchHeader(int h, int sub, void* hdr, void* buf, unsigned int* pos);
-extern "C" int SNDtimeremaining(int h);
-extern "C" int SND_getVolume(int h);
-extern "C" int SNDSTRM_status(int h, void* out);
 // PORT: the unit declares SNDSTRM_requeststatus(int, int); the second argument is an out-pointer
-extern "C" void SNDSTRM_requeststatus(int h, void* status);
-extern "C" int SNDSTRM_getVolume(int h);
 
 struct sStrmInfo_EC58 {
     int count;
@@ -1957,7 +1890,7 @@ extern "C" int pathxSND_refreshPlayer(int idx, int* outA, int* outB)
             player->mCurrentRequest = player->mRequests->mHandle;
         }
     } else {
-        statusResult = SNDSTRM_status(player->mHandle, &info);
+        statusResult = SNDSTRM_status(player->mHandle, (int*)(&info));
         player->mBuffered = 0;
         if (info.count >= player->mRequestCount) {
             player->mBusy = 0;
@@ -1967,7 +1900,7 @@ extern "C" int pathxSND_refreshPlayer(int idx, int* outA, int* outB)
             if (player->mRequests[j].mHandle < 0) {
                 continue;
             }
-            SNDSTRM_requeststatus(player->mRequests[j].mHandle, &st);
+            SNDSTRM_requeststatus(player->mRequests[j].mHandle, (int*)(&st));
             switch (st.state) {
             case kSNDREQUEST_Queued:
                 player->mRequests[j].mPosition = player->mRequests[j].mLength;
@@ -2012,15 +1945,7 @@ done:
 //100%
 INCLUDE_ASM("sound/bankmonitor", pathxSND_refreshAll);
 #ifdef SKIP_ASM
-extern "C" void SNDSYS_entercritical(void);
-extern "C" void SNDSYS_leavecritical(void);
-extern "C" int SNDBANK_readPatchHeader(int h, int sub, void* hdr, void* buf, unsigned int* pos);
-extern "C" int SNDtimeremaining(int h);
-extern "C" int SND_getVolume(int h);
-extern "C" int SNDSTRM_status(int h, void* out);
 // PORT: the unit declares SNDSTRM_requeststatus(int, int); the second argument is an out-pointer
-extern "C" void SNDSTRM_requeststatus(int h, void* status);
-extern "C" int SNDSTRM_getVolume(int h);
 
 struct sStrmInfo_EFA8 {
     int count;
@@ -2101,7 +2026,7 @@ extern "C" void pathxSND_refreshAll(int reset)
                     player->mCurrentRequest = player->mRequests->mHandle;
                 }
             } else {
-                statusResult = SNDSTRM_status(player->mHandle, &info);
+                statusResult = SNDSTRM_status(player->mHandle, (int*)(&info));
                 player->mBuffered = 0;
                 if (info.count >= player->mRequestCount) {
                     player->mBusy = 0;
@@ -2111,7 +2036,7 @@ extern "C" void pathxSND_refreshAll(int reset)
                     if (player->mRequests[j].mHandle < 0) {
                         continue;
                     }
-                    SNDSTRM_requeststatus(player->mRequests[j].mHandle, &st);
+                    SNDSTRM_requeststatus(player->mRequests[j].mHandle, (int*)(&st));
                     switch (st.state) {
                     case kSNDREQUEST_Queued:
                         player->mRequests[j].mPosition = player->mRequests[j].mLength;
@@ -2157,8 +2082,6 @@ extern "C" void pathxSND_refreshAll(int reset)
 //100%
 INCLUDE_ASM("sound/bankmonitor", pathxSND_getStatus);
 #ifdef SKIP_ASM
-extern "C" void pathxSND_refreshAll(int a0);
-
 /**
  * Returns a Pathfinder player slot's play position and status, refreshing the slots first when it is dirty.
  *
@@ -2190,10 +2113,6 @@ extern "C" int pathxSND_getStatus(int idx, int* elapsedOut, int* remainingOut)
 //100%
 INCLUDE_ASM("sound/bankmonitor", pathxSND_getTimeMs);
 #ifdef SKIP_ASM
-extern "C" int TIMER_gettick();
-extern "C" unsigned int fptoui(float);
-extern int TIMERhz[];
-
 /**
  * Returns the current time in ms: TIMER_gettick() / TIMERhz[0] * 1000, converted to unsigned int (fptoui).
  *
@@ -2245,8 +2164,6 @@ extern "C" int pathxSND_getStreamHandle(int slotIndex) {
 //100%
 INCLUDE_ASM("sound/bankmonitor", pathxSND_getVolume);
 #ifdef SKIP_ASM
-extern "C" void pathxSND_refreshAll(int a0);
-
 /**
  * Returns a Pathfinder player slot's current volume (+0xC), refreshing the slots' status first when it is dirty.
  *
@@ -2308,11 +2225,6 @@ extern "C" int pathxSND_getFxLevel(int idx)
 //100%
 INCLUDE_ASM("sound/bankmonitor", pathxSND_setFxLevel);
 #ifdef SKIP_ASM
-extern "C" void SNDSYS_entercritical(void);
-extern "C" void SNDSYS_leavecritical(void);
-extern "C" int SNDSTRM_setFxLevel(int h, int a, int b);
-extern "C" int SND_setFxLevel(int h, int a, int b);
-
 /**
  * Sets a Pathfinder player slot's effect send level: SND_setFxLevel for a bank player, SNDSTRM_setFxLevel for a stream.
  *
@@ -2345,11 +2257,6 @@ extern "C" int pathxSND_setFxLevel(int idx, int effectBus, int sendLevel)
 //100%
 INCLUDE_ASM("sound/bankmonitor", pathxSND_setDryLevel);
 #ifdef SKIP_ASM
-extern "C" void SNDSYS_entercritical(void);
-extern "C" void SNDSYS_leavecritical(void);
-extern "C" int SNDSTRM_setDryLevel(int h, int a);
-extern "C" int SND_setDryLevel(int h, int a);
-
 /**
  * Sets a Pathfinder player slot's dry level: SND_setDryLevel for a bank player, SNDSTRM_setDryLevel for a stream.
  *
@@ -2381,12 +2288,6 @@ extern "C" int pathxSND_setDryLevel(int idx, int dryLevel)
 //100%
 INCLUDE_ASM("sound/bankmonitor", pathxSND_fadeVolume);
 #ifdef SKIP_ASM
-extern "C" void SNDSYS_entercritical(void);
-extern "C" void SNDSYS_leavecritical(void);
-extern "C" int SNDautovol(int h, int v, int c);
-// PORT: the unit declares SNDSTRM_fadeVolume as void; this caller uses its result.
-int SNDSTRM_fadeVolume_r(int h, int v, int c) __asm__("SNDSTRM_fadeVolume");
-
 /**
  * Starts a volume fade on a Pathfinder player slot unless busy is set.
  *
@@ -2410,7 +2311,7 @@ extern "C" int pathxSND_fadeVolume(int idx, int targetVolume, int fadeMs, char b
         if (player->mIsBankPlayer != 0) {
             driverResult = SNDautovol(player->mRequests[0].mHandle, fadeMs / 10, targetVolume);
         } else {
-            driverResult = SNDSTRM_fadeVolume_r(player->mHandle, fadeMs, targetVolume);
+            driverResult = SNDSTRM_fadeVolume(player->mHandle, fadeMs, targetVolume);
         }
         SNDSYS_leavecritical();
     }
@@ -2421,13 +2322,6 @@ extern "C" int pathxSND_fadeVolume(int idx, int targetVolume, int fadeMs, char b
 //100%
 INCLUDE_ASM("sound/bankmonitor", pathxSND_setVolume);
 #ifdef SKIP_ASM
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern "C" void pathxSND_refreshAll(int a0);
-extern "C" void SNDSYS_entercritical(void);
-extern "C" void SNDSYS_leavecritical(void);
-extern "C" void SNDvol(int h, int v);
-extern "C" void SNDSTRM_setVolume(int h, int v);
-
 /**
  * Sets a Pathfinder player slot's volume when no fade is pending; only while the audio system's
  * mPathfinderCanChangeVolume is set.
@@ -2473,11 +2367,6 @@ extern "C" int pathxSND_setVolume(int idx, int volume)
 //100%
 INCLUDE_ASM("sound/bankmonitor", pathxSND_setPaused);
 #ifdef SKIP_ASM
-extern "C" void SNDSYS_entercritical(void);
-extern "C" void SNDSYS_leavecritical(void);
-extern "C" void SNDSTRM_pitchmult(int h, int v);
-extern "C" void SNDpitchmult(int h, int v);
-
 /**
  * Pauses or resumes a Pathfinder player slot by its pitch multiplier.
  *
@@ -2514,11 +2403,6 @@ extern "C" int pathxSND_setPaused(int idx, int reset)
 //100%
 INCLUDE_ASM("sound/bankmonitor", pathxSND_stop);
 #ifdef SKIP_ASM
-extern "C" void SNDSYS_entercritical(void);
-extern "C" void SNDSYS_leavecritical(void);
-extern "C" void SNDSTRM_purge(int);
-extern "C" void SNDstop(int);
-
 /**
  * Stops a Pathfinder player slot: SNDstop on a bank player's request-0 sound, SNDSTRM_purge on a stream.
  *
@@ -2547,22 +2431,20 @@ extern "C" int pathxSND_stop(int idx)
 INCLUDE_ASM("sound/bankmonitor", SPCH_StartSpeechCallback);
 #ifdef SKIP_ASM
 extern "C" int cSpeechSys_PlayEvent(cSpeechSys* self, int a1);
-extern int cSpeechSys_flushingFlag;
 
 // PORT: real signature is int(int); the unit later declares SPCH_StartSpeechCallback as void() for its callback use.
-extern "C" int SPCH_StartSpeechCallback_impl(int a) __asm__("SPCH_StartSpeechCallback");
 /**
  * The speech driver's start callback: plays a speech event through cSpeechSys (cSpeechSys_PlayEvent on cSpeechSys_instance).
  *
- * Returns -1 without playing while cSpeechSys_flushingFlag is set (cSpeechSys_FlushChannel sets it while it flushes a channel). SPCH_Init
- * registers it with the speech driver (SPCH_initDriver).
+ * Returns -1 without playing while cSpeechSys::flushingFlag is set (cSpeechSys_FlushChannel sets it while it flushes a
+ * channel). SPCH_Init registers it with the speech driver (SPCH_initDriver).
  *
  * @param speechEvent  the speech event, passed on to cSpeechSys_PlayEvent
  * @return cSpeechSys_PlayEvent's result (the started speech's handle, or -1)
  */
-extern "C" int SPCH_StartSpeechCallback_impl(int speechEvent)
+extern "C" int SPCH_StartSpeechCallback(int speechEvent)
 {
-    if (cSpeechSys_flushingFlag != 0) {
+    if (cSpeechSys::flushingFlag != 0) {
         return -1;
     }
     return cSpeechSys_instance->PlayEvent(speechEvent);
@@ -2589,8 +2471,6 @@ cSpeechBank::cSpeechBank()
 //100%
 INCLUDE_ASM("sound/bankmonitor", _$_11cSpeechBank);
 #ifdef SKIP_ASM
-extern "C" void SPCH_removeTable(int bankId);
-
 /**
  * Destroys a cSpeechBank: releases its driver bank (SPCH_removeTable(mBankId)) and frees mpData when mOwnsData.
  *
@@ -2608,16 +2488,9 @@ cSpeechBank::~cSpeechBank()
 //100%
 INCLUDE_ASM("sound/bankmonitor", cSpeechBank_Create);
 #ifdef SKIP_ASM
-extern "C" int BXFILE_exists(const char* name);
 extern "C" void* FILE_load(const char* name, int a1);
-extern "C" int SPCH_addTable(void* data);
-extern "C" char* strcpy(char* dst, const char* src);
-extern "C" char* strrchr(const char* s, int c);
 void* cSpeechBank_cSpeechBank(void* self) __asm__("cSpeechBank_cSpeechBank__FPv");
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern "C" int sprintf(char* buf, const char* fmt, ...);
 
-void* cSpeechBank_Create_impl(const char* name, const char* shortName, void* data) __asm__("cSpeechBank_Create");
 
 /**
  * Creates a cSpeechBank for "<name>.hdr": loads the header unless given, registers it with the speech driver.
@@ -2632,7 +2505,7 @@ void* cSpeechBank_Create_impl(const char* name, const char* shortName, void* dat
  * @param data  the header data already in memory, or 0 to load it
  * @return the new cSpeechBank, or 0 when the file is missing
  */
-void* cSpeechBank_Create_impl(const char* name, const char* shortName, void* data)
+void* cSpeechBank_Create(const char* name, const char* shortName, void* data)
 {
     char buf[80];
     int owned = data == 0;
@@ -2650,7 +2523,7 @@ void* cSpeechBank_Create_impl(const char* name, const char* shortName, void* dat
 #endif /* RETAIL_VTABLES */
     obj->mOwnsData = owned;
     obj->mpData = data;
-    obj->mBankId = SPCH_addTable(data);
+    obj->mBankId = SPCH_addTable((unsigned char*)data);
     strcpy(obj->mName, name);
     char* lastSlash = strrchr(obj->mName, '\\');
     if (lastSlash == 0) {
@@ -2727,13 +2600,11 @@ cSpeechInstance::cSpeechInstance(int instanceIndex, int streamId, int section, i
 //100%
 INCLUDE_ASM("sound/bankmonitor", _$_15cSpeechInstance);
 #ifdef SKIP_ASM
-extern int cSpeechInstance_mNumTotalBanks;
-
 /**
  * Destroys a cSpeechInstance: its speech banks, event files and header data, then closes its stream.
  *
  * Destroys each speech bank (cSpeechBank::~cSpeechBank with 3) and subtracts their count (mNumBanks) from
- * cSpeechInstance_mNumTotalBanks; for each event file frees both header blocks (mHeaderBigData) and the separately
+ * cSpeechInstance::mNumTotalBanks; for each event file frees both header blocks (mHeaderBigData) and the separately
  * loaded event data; closes the stream (cStreamSys_STREAM_Destroy on cStreamSys). Deletes the object when bit 0 of
  * flags is set. cSpeechSys_Shutdown calls it with 3.
  */
@@ -2743,7 +2614,7 @@ cSpeechInstance::~cSpeechInstance()
     for (i = 0; i < mNumBanks; i++) {
         delete mBanks[i];
     }
-    cSpeechInstance_mNumTotalBanks -= mNumBanks;
+    cSpeechInstance::mNumTotalBanks -= mNumBanks;
     for (i = 0; i < mNumEventFiles; i++) {
         for (int j = 0; j < 2; j++) {
             if (mHeaderBigData[i][j] != 0) {
@@ -2764,7 +2635,6 @@ cSpeechInstance::~cSpeechInstance()
 INCLUDE_ASM("sound/bankmonitor", cSpeechInstance_Update);
 #ifdef SKIP_ASM
 extern "C" int cSpeechInstance_CanTakeSpeech(cSpeechInstance* p);
-extern "C" int SPCH_startNextRequest(int channel);
 extern "C" void* SPCH_updateChannel(int channel);
 
 /**
@@ -2799,8 +2669,6 @@ void cSpeechInstance::Update(int i)
 //100%
 INCLUDE_ASM("sound/bankmonitor", cSpeechInstance_StartNextSpeech);
 #ifdef SKIP_ASM
-extern "C" int SPCH_startNextRequest(int channel);
-
 /**
  * Starts the next speech on a channel (SPCH_startNextRequest) and clears the instance's mReadyForSpeech when that returns
  * nonzero.
@@ -2824,13 +2692,8 @@ int cSpeechInstance::StartNextSpeech(int channel)
 INCLUDE_ASM("sound/bankmonitor", cSpeechInstance_LoadEventFile);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" char* strncpy(char* dst, const char* src, unsigned int n);
-extern "C" unsigned int strlen(const char* s);
 extern "C" void* FILE_loadz(const char* name, int flags);
 extern "C" void* BIG_locate(void* big, char* name);
-extern "C" int BIG_count(void* big);
-extern "C" void SPCH_registerBank(void* h, int a);
-char* BIG_locateentryz_2AFD40(void* big, char* name, int index, int* offset, int* size) __asm__("BIG_locateentryz");
 
 /**
  * Loads one speech event file set for a cSpeechInstance: a headers .big with its banks, or a plain events file.
@@ -2889,9 +2752,9 @@ bool cSpeechInstance::LoadEventFile(int isHeaders, char* name, int instIndex, in
             buf[1] = 0;
             buf[0] = '|';
         }
-        int n = BIG_count(mHeaderBigData[mNumEventFiles][sel]);
+        int n = BIG_count((unsigned char*)mHeaderBigData[mNumEventFiles][sel]);
         for (int i = 0; i < n; i++) {
-            char* nm = BIG_locateentryz_2AFD40(mHeaderBigData[mNumEventFiles][sel], 0, i, &off, 0);
+            char* nm = BIG_locateentryz((char*)mHeaderBigData[mNumEventFiles][sel], 0, i, &off, 0);
             char* entryData = (char*)mHeaderBigData[mNumEventFiles][sel] + off;
             if (entryData != mEventFile[mNumEventFiles].mpData) {
                 sprintf(path, "%s%s", buf, nm);
@@ -2918,16 +2781,14 @@ bool cSpeechInstance::LoadEventFile(int isHeaders, char* name, int instIndex, in
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/bankmonitor", cSpeechInstance_ReadConfig);
 #ifdef SKIP_ASM
-extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" void __10FileParserPCci(void* parser, void* src, int n);
 extern "C" void _$_10FileParser(void* parser, int flags);
 extern "C" int FileParser_FindPartialSection(void* parser, int file);
-extern "C" int strcasecmp(const char* a, const char* b);
-extern void* cSpeechInstance_configFilePath;
 extern "C" void cSpeechInstance_AddBank(cSpeechInstance* self, const char* bankPath, const char* shortName, void* headerData);
 
 /**
- * Reads a cSpeechInstance's speech.inf section (cSpeechInstance_configFilePath): its .big file, base paths and extra banks.
+ * Reads a cSpeechInstance's speech.inf section (cSpeechInstance::configFilePath): its .big file, base paths and extra
+ * banks.
  *
  * Parses the section whose name starts with a2 (FileParser_FindPartialSection). BIGFILE sets the stream's .big file
  * (cStreamSys_STREAM_SetBigFile on cStreamSys); each BASEPATH stores mBasePath, loads "<base>headers.big" (cSpeechInstance_LoadEventFile; stops at the
@@ -2946,7 +2807,7 @@ void cSpeechInstance::ReadConfig(int instanceIndex, int section, int loadLangHea
     char bigFileName[0x40];
     char path[0x80];
     char name[0x60];
-    __10FileParserPCci(parser, cSpeechInstance_configFilePath, 0x100);
+    __10FileParserPCci(parser, cSpeechInstance::configFilePath, 0x100);
     if (FileParser_FindPartialSection(parser, section) != 0)
     {
         ((FileParser*)parser)->SkipSectionNames();
@@ -2986,7 +2847,6 @@ void cSpeechInstance::ReadConfig(int instanceIndex, int section, int loadLangHea
 //100%
 INCLUDE_ASM("sound/bankmonitor", cSpeechInstance_CanTakeSpeech);
 #ifdef SKIP_ASM
-
 /**
  * Returns whether a speech instance's stream can take a new speech: idle, or playing with under 500 left.
  *
@@ -3034,13 +2894,10 @@ void cSpeechInstance::Purge()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/bankmonitor", cSpeechInstance_AddBank);
 #ifdef SKIP_ASM
-extern "C" cSpeechBank* cSpeechBank_Create(const char* bankPath, const char* shortName, void* headerData);
-extern int cSpeechInstance_mNumTotalBanks;
-
 /**
  * Creates a speech bank (cSpeechBank_Create) and appends it to the instance's bank list when it loaded.
  *
- * On success increments the bank count (mNumBanks) and the global bank count cSpeechInstance_mNumTotalBanks. Called by
+ * On success increments the bank count (mNumBanks) and the global bank count cSpeechInstance::mNumTotalBanks. Called by
  * cSpeechInstance_LoadEventFile and cSpeechInstance_ReadConfig.
  *
  * @param bankPath  the bank path without extension
@@ -3049,10 +2906,10 @@ extern int cSpeechInstance_mNumTotalBanks;
  */
 void cSpeechInstance::AddBank(const char* bankPath, const char* shortName, void* headerData)
 {
-    mBanks[mNumBanks] = cSpeechBank_Create(bankPath, shortName, headerData);
+    mBanks[mNumBanks] = (cSpeechBank*)cSpeechBank_Create(bankPath, shortName, headerData);
     if (mBanks[mNumBanks] != 0) {
         mNumBanks++;
-        cSpeechInstance_mNumTotalBanks++;
+        cSpeechInstance::mNumTotalBanks++;
     }
 }
 #endif
@@ -3060,8 +2917,6 @@ void cSpeechInstance::AddBank(const char* bankPath, const char* shortName, void*
 //100%
 INCLUDE_ASM("sound/bankmonitor", SPCH_GetBankLanguage);
 #ifdef SKIP_ASM
-extern "C" unsigned int strlen(const char* s);
-
 /**
  * Returns the language of a speech bank name from its suffix: _eng 1, _frn 2, _grm 3, _spn 4, otherwise 0.
  *
@@ -3095,7 +2950,6 @@ INCLUDE_ASM("sound/bankmonitor", cSpeechInstance_PlayEvent);
 // From peak3project's fork (github.com/peak3project/ssx3).
 // A bank list (cSpeechInstance::cSpeechInstance ctor / cSpeechInstance::~cSpeechInstance dtor): its voices and up to 500 loaded streams.
 extern "C" int cSpeechSys_ApplyRequest_c(void* sys, int a, int b) __asm__("cSpeechSys_ApplyRequest");
-extern "C" int SPCH_GetBankLanguage(const char* name);
 
 
 // A speech driver event (names ours, from use): cSpeechInstance_PlayEvent matches bankId against its banks' driver ids, passes
@@ -3235,12 +3089,9 @@ void cSpeechInstance::SetHoldTime(int holdValue)
 //100%
 INCLUDE_ASM("sound/bankmonitor", cSpeechSys_cSpeechSys);
 #ifdef SKIP_ASM
-extern "C" void* cSoundSys_cSoundSys(cSoundSys* self, int a);
 extern "C" void* cBankManager_cBankManager(void* self, int embedded, int count, int heap);
 extern "C" void* cStreamSys_cStreamSys(void* self, int inchrg, int banks, int count, int heap);
 extern "C" void cSpeechSys_ClearRequests(cSpeechSys* self);
-extern void* cSpeechSys_vtbl[];
-extern void* cBankMonitor_vtbl[];
 
 struct sName17_07F8 { char s[17]; };
 struct sName18_07F8 { char s[18]; } __attribute__((aligned(2)));
@@ -3372,8 +3223,6 @@ cSpeechSys::cSpeechSys(int maxBanks, int maxStreams, int audioMode)
 //100%
 INCLUDE_ASM("sound/bankmonitor", _$_10cSpeechSys);
 #ifdef SKIP_ASM
-void cMemMan_free(void*);
-
 /**
  * Destroys the speech system.
  *
@@ -3415,16 +3264,8 @@ void cSpeechSys::Update()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/bankmonitor", SPCH_Init);
 #ifdef SKIP_ASM
-extern "C" int SPCH_getBufferSize(int a, int b, int c);
 // cSoundSys::SndRand() is a member function: this caller passes the shared cSoundSys as its this pointer.
-extern "C" void bxLogPrint(const char* fmt, ...);
 extern "C" void SPCH_initDriver(void* fn, int seed, int buf);
-extern "C" int SPCH_getTableListSize(int n);
-extern "C" void* MEM_alloc(void* a0, int a1, int a2);
-extern "C" void SPCH_initTableList(int n, void* p);
-extern "C" void* SPCH_getCallbackBlock();
-extern "C" void SPCH_StartSpeechCallback();
-extern "C" int TIMER_gettick();
 extern char str_SPCH_Init_rNum_pct_d[];
 extern char str_bank_mem[];
 
@@ -3446,7 +3287,7 @@ extern "C" void SPCH_Init(cSpeechSys* self)
     int n = SPCH_getTableListSize(500);
     void* workMem = MEM_alloc(str_bank_mem, n, 0);
     self->mpBankMem = workMem;
-    SPCH_initTableList(500, workMem);
+    SPCH_initTableList(500, (int*)workMem);
     *(void**)((char*)SPCH_getCallbackBlock() + 0x8) = (void*)TIMER_gettick;
 }
 #endif
@@ -3454,8 +3295,6 @@ extern "C" void SPCH_Init(cSpeechSys* self)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/bankmonitor", cSpeechSys_Shutdown);
 #ifdef SKIP_ASM
-extern "C" void SPCH_shutdown(void);
-
 /**
  * Shuts the speech system down: destroys both speech instances and frees the speech bank buffer.
  *
@@ -3572,8 +3411,6 @@ int cSpeechSys::PlayEvent(int playArgs)
 //100%
 INCLUDE_ASM("sound/bankmonitor", func_002B0FE8);
 #ifdef SKIP_ASM
-extern "C" void func_002B07E8(cSpeechInstance* p, int a);
-
 /**
  * Sets speech instance i's unk_8C4 (func_002B07E8) when it exists.
  *
@@ -3646,12 +3483,12 @@ void cSpeechSys::TriggerSpeech(int idx, int playArg, void (*callback)(int), int 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/bankmonitor", cSpeechSys_FlushChannel);
 #ifdef SKIP_ASM
-extern int cSpeechSys_flushingFlag;
-
 /**
- * Flushes speech channel idx: triggers the driver four times (cSpeechSys_TriggerSpeech with zeros) while cSpeechSys_flushingFlag is set.
+ * Flushes speech channel idx: triggers the driver four times (cSpeechSys_TriggerSpeech with zeros) while
+ * cSpeechSys::flushingFlag is set.
  *
- * With cSpeechSys_flushingFlag set the start callback SPCH_StartSpeechCallback refuses to play, so queued events are consumed without sound.
+ * With cSpeechSys::flushingFlag set the start callback SPCH_StartSpeechCallback refuses to play, so queued events are
+ * consumed without sound.
  *
  * @param idx  the instance index
  */
@@ -3659,12 +3496,12 @@ void cSpeechSys::FlushChannel(int idx)
 {
     if (mSpeechInstance[idx] != 0) {
         int i = 3;
-        cSpeechSys_flushingFlag = 1;
+        cSpeechSys::flushingFlag = 1;
         do {
             TriggerSpeech(idx, 0, 0, 0, 0.0f);
             i--;
         } while (i >= 0);
-        cSpeechSys_flushingFlag = 0;
+        cSpeechSys::flushingFlag = 0;
     }
 }
 #endif
@@ -3745,7 +3582,6 @@ int cSpeechSys::ReleaseHoldCallback(cMonitorInstance* msg)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/bankmonitor", cSpeechSys_ApplyVolumeCallback);
 #ifdef SKIP_ASM
-
 /**
  * Monitor callback after a speech started on a busy stream: applies its volume once the speech is current.
  *
@@ -3780,7 +3616,6 @@ int cSpeechSys::ApplyVolumeCallback(cMonitorInstance* msg)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/bankmonitor", cSpeechSys_PollStreamCallback);
 #ifdef SKIP_ASM
-
 /**
  * Monitor callback polling a busy speech stream until the queued speech can be handled by cSpeechSys_ApplyVolumeCallback.
  *
@@ -3817,8 +3652,6 @@ int cSpeechSys::PollStreamCallback(cMonitorInstance* msg)
 //100%
 INCLUDE_ASM("sound/bankmonitor", cSpeechSys_ClearRequests);
 #ifdef SKIP_ASM
-
-
 /**
  * Clears all ten pending speech requests (mRequest[i].used = 0).
  *
@@ -4045,7 +3878,6 @@ int cSpeechSys::StartNextSpeech(int channel)
 //100%
 INCLUDE_ASM("sound/bankmonitor", cMusicSys_OpenStream);
 #ifdef SKIP_ASM
-
 /**
  * Opens cStreamSys stream 2 with the given play options and memory; returns cStreamSys_STREAM_GetHandle's value for it.
  *
@@ -4103,7 +3935,6 @@ int cMusicSys::OpenStream(SNDPLAYOPTS* entry, int n, int maxChunks, char* mem, i
 //100%
 INCLUDE_ASM("sound/bankmonitor", cMusicSys_PurgeStream);
 #ifdef SKIP_ASM
-
 /**
  * Purges cStreamSys stream 2 (cStreamSys_STREAM_Purge on gMusicSys's stream system).
  */
@@ -4179,7 +4010,6 @@ INCLUDE_ASM("sound/bankmonitor", cSongInstance_Create);
 #ifdef SKIP_ASM
 extern "C" void* cSongInstance_Create(int songName, int sectionName, int config, int playOpts, char baseVol,
                                       int volControl, int bankIndex, int syncLoad);
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cSongInstance_cSongInstance(void* mem, int a0, int a1, int a2, int a3, char a4, int a5, int a6, int a7);
 
 /**
@@ -4209,12 +4039,8 @@ void* cSongInstance::Create(int songName, int sectionName, int config, int playO
 //100%
 INCLUDE_ASM("sound/bankmonitor", cSongInstance_cSongInstance);
 #ifdef SKIP_ASM
-// PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
-void* bmNew_1C50(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern "C" int PATH_getPlayerMemSize(int a, int b);
 extern "C" void cMusicSys_LoadMPFFile(cMusicSys* self, void* name, int sync);
 extern "C" void cSongInstance_Update(cSongInstance*, int);
-extern "C" int sprintf(char* buf, const char* fmt, ...);
 
 // The constructor's view of the play options (SNDPLAYOPTS, ealib/snd.h): vol and lowpasscutoff are On Tour's [O]
 // member names at the same offsets.
@@ -4312,8 +4138,8 @@ extern "C" void* cSongInstance_cSongInstance_body(sBankMon_1C50* self, int baseP
     self->mSongTag = -1;
     self->mHoldEvents = 0;
     self->mLowPassCutoff = bankCur_1C50(def)->lowpasscutoff;
-    self->mpPathfinderStream = bmNew_1C50(0x37000, "PathfinderStream", 0, 0);
-    self->mpPathfinderOverlay = bmNew_1C50(PATH_getPlayerMemSize(1, 0), "PathfinderOverlay", 0, 0);
+    self->mpPathfinderStream = operator_new(0x37000, "PathfinderStream", 0, 0);
+    self->mpPathfinderOverlay = operator_new(PATH_getPlayerMemSize(1, 0), "PathfinderOverlay", 0, 0);
     float scale = (float)snd->mPathlevel * 0.01f;
     def->vols[def->cur] = (int)BM_MAX_1C50(BM_MIN_1C50((float)def->vols[def->cur] * scale, 127.0f), 0.0f);
     def->entries[def->cur].vol = BM_MAX_1C50(BM_MIN_1C50(def->vols[def->cur], 127), 0);
@@ -4338,9 +4164,6 @@ extern "C" void* cSongInstance_cSongInstance_body(sBankMon_1C50* self, int baseP
 //100%
 INCLUDE_ASM("sound/bankmonitor", _$_13cSongInstance);
 #ifdef SKIP_ASM
-extern "C" int PATH_closeVoice(int id);
-void cMemMan_free(void*);
-
 /**
  * Destroys a cSongInstance: cancels its overlay bank load, closes its Pathfinder streams and frees its buffers.
  *
@@ -4369,10 +4192,6 @@ cSongInstance::~cSongInstance()
 INCLUDE_ASM("sound/bankmonitor", cSongInstance_Pause);
 #ifdef SKIP_ASM
 extern "C" int cSongInstance_GetStreamHandle(cSongInstance* self);
-extern "C" void SNDSYS_entercritical(void);
-extern "C" void SNDSYS_leavecritical(void);
-extern "C" void SNDSTRM_pitchmult(int h, int v);
-extern "C" void PATH_setPaused(int cmd, int v);
 
 /**
  * Pauses a song: sets its main stream's pitch multiplier to 0 and pauses the overlay (PATH_setPaused(.., 1)).
@@ -4394,11 +4213,6 @@ void cSongInstance::Pause()
 //100%
 INCLUDE_ASM("sound/bankmonitor", cSongInstance_Resume);
 #ifdef SKIP_ASM
-extern "C" void SNDSYS_entercritical(void);
-extern "C" void SNDSYS_leavecritical(void);
-extern "C" void SNDSTRM_pitchmult(int h, int v);
-extern "C" void PATH_setPaused(int cmd, int v);
-
 /**
  * Resumes a song paused by cSongInstance_Pause: pitch multiplier 0x1000 and PATH_setPaused(0x11000002, 0).
  */
@@ -4462,8 +4276,6 @@ void cSongInstance::SetVolume(int volume)
 //100%
 INCLUDE_ASM("sound/bankmonitor", func_002B2140);
 #ifdef SKIP_ASM
-extern "C" int PATH_setVoicePosition(int mask, int value);
-
 /**
  * Sets the play position of the main path stream (0x11000001) with PATH_setVoicePosition (name ours). Called by
  * func_002B3C60 (cMusicSys::SetPlayPosition).
@@ -4479,10 +4291,6 @@ void cSongInstance::SetPlayPosition(int position)
 //100%
 INCLUDE_ASM("sound/bankmonitor", cSongInstance_SetLowPass);
 #ifdef SKIP_ASM
-extern "C" void SNDSYS_entercritical(void);
-extern "C" void SNDSYS_leavecritical(void);
-extern "C" void SNDSTRM_setLowPass(int h, int v);
-
 /**
  * Sets the low-pass cutoff of the song's main stream (SNDSTRM_setLowPass), clamped to 0..0xFFFF, when it changed.
  *
@@ -4513,14 +4321,7 @@ void cSongInstance::SetLowPass(int lowPass)
 //100%
 INCLUDE_ASM("sound/bankmonitor", cSongInstance_Update);
 #ifdef SKIP_ASM
-extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" bool cMusicSys_IsMPFLoaded(cMusicSys* self, int force);
-extern "C" void SNDSYS_entercritical(void);
-extern "C" void SNDSYS_leavecritical(void);
-extern "C" void SNDSTRM_setVolume(int h, int v);
-extern "C" void func_003D2350(char* mpf);
-extern "C" int func_003D25F0(int id, char* name, int a2, void* a3, int a4, int a5, void* buf, int size);
-extern float gMusicScaling;
 
 
 /**
@@ -4590,8 +4391,6 @@ void cSongInstance::Update(int force)
 //100%
 INCLUDE_ASM("sound/bankmonitor", cSongInstance_SetOverlayLevel);
 #ifdef SKIP_ASM
-extern "C" void PATH_setLevel(int cmd, int v);
-
 /**
  * Sets the song overlay's level (PATH_setLevel(0x11000002, v), 0..100) when mVolumeEnabled is set.
  *
@@ -4608,10 +4407,6 @@ void cSongInstance::SetOverlayLevel(signed char levelPercent)
 //100%
 INCLUDE_ASM("sound/bankmonitor", cSongInstance_FadeOut);
 #ifdef SKIP_ASM
-extern "C" void SNDSYS_entercritical(void);
-extern "C" void SNDSYS_leavecritical(void);
-extern "C" void SNDSTRM_fadeVolume(int h, int v, int c);
-
 /**
  * Fades the song's main stream out to 0 over t seconds (SNDSTRM_fadeVolume) and marks it fading (mFadingOut = 1).
  *
@@ -4635,8 +4430,6 @@ void cSongInstance::FadeOut(float fadeSeconds)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/bankmonitor", cSongInstance_GetStreamHandle);
 #ifdef SKIP_ASM
-extern "C" int PATH_getVoiceMonitor(int id);
-
 /**
  * Returns the song's main stream handle: the first word of the Pathfinder slot playing 0x11000001, or -1.
  *
@@ -4657,7 +4450,6 @@ int cSongInstance::GetStreamHandle()
 //100%
 INCLUDE_ASM("sound/bankmonitor", cSongInstance_GetRandomLoopBank);
 #ifdef SKIP_ASM
-
 /**
  * Returns a random loop-bank index for the song: cSoundSys_SndRand() modulo its config's mNumBankData.
  *
@@ -4712,8 +4504,6 @@ int cSongInstance::GetPathStatus()
 //100%
 INCLUDE_ASM("sound/bankmonitor", cSongInstance_GetStreamStatus);
 #ifdef SKIP_ASM
-extern "C" int SNDSTRM_status(int h, void* out);
-
 /**
  * Reads the main stream's status (SNDSTRM_status) into out, or returns -1 when the song has no stream handle.
  *
@@ -4723,7 +4513,7 @@ extern "C" int SNDSTRM_status(int h, void* out);
 int cSongInstance::GetStreamStatus(void* out)
 {
     return this->GetStreamHandle() < 0 ? -1 : SNDSTRM_status(
-            this->GetStreamHandle(), out);
+            this->GetStreamHandle(), (int*)out);
 }
 #endif
 
@@ -4731,7 +4521,6 @@ int cSongInstance::GetStreamStatus(void* out)
 INCLUDE_ASM("sound/bankmonitor", cSongInstance_GetRequestStatus);
 #ifdef SKIP_ASM
 extern "C" void cSongInstance_GetStreamStatus(void* self, void* out);
-extern "C" void SNDSTRM_requeststatus(int h, void* status);
 
 struct sBmInfo {
     int a;
@@ -4751,7 +4540,7 @@ void cSongInstance::GetRequestStatus(void* requestStatus)
 {
     sBmInfo info;
     GetStreamStatus(&info);
-    SNDSTRM_requeststatus(info.handle, requestStatus);
+    SNDSTRM_requeststatus(info.handle, (int*)requestStatus);
 }
 #endif
 
@@ -4779,7 +4568,6 @@ float cSongInstance::GetPlayPosition()
 //100%
 INCLUDE_ASM("sound/bankmonitor", cSongInstance_GetTimeToEnd);
 #ifdef SKIP_ASM
-
 extern "C" float cSongInstance_GetBarLength(cSongInstance* self);
 
 /**
@@ -4846,8 +4634,6 @@ extern "C" void func_002B26F8(cSongInstance* song)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/bankmonitor", cSongInstance_GetTimeToNextBeat);
 #ifdef SKIP_ASM
-extern "C" float fmodf(float x, float y);
-
 /**
  * Returns the time to the song's next beat: beat length minus the position modulo the beat length (fmodf).
  *
@@ -4877,8 +4663,6 @@ int cSongInstance::GetCurrentBeat()
 //100%
 INCLUDE_ASM("sound/bankmonitor", cSongInstance_IsLoopBankReady);
 #ifdef SKIP_ASM
-extern "C" int SNDbankinuse(int);
-
 /**
  * Returns whether the song's loop bank is ready: mOverlayArmed set, or bank mBankIndex loaded (USED) and in use.
  *
@@ -4987,7 +4771,6 @@ struct sSndVtbl7 {
 } __attribute__((aligned(8)));
 
 // Virtual-base vtable images patched by the ctors / dtors below.
-extern void* cMusicSys_vtbl[] __asm__("cMusicSys_vtbl");
 extern const sSndVtbl4 cMusicSys_cSoundSys_vtbl_v __asm__("cMusicSys_cSoundSys_vtbl");
 extern const sSndVtbl7 cMusicSys_cBankManager_vtbl_v __asm__("cMusicSys_cBankManager_vtbl");
 // One entry of cSndPlayOpts' option stack (mCurrent[], 0x18 bytes); byte 0 seeds mBaseVol.
@@ -4997,7 +4780,6 @@ extern const sSndVtbl7 cMusicSys_cBankManager_vtbl_v __asm__("cMusicSys_cBankMan
 // One of a sound player's 48 monitored-sound slots (0x2C bytes).
 // Sound player: a cSndPlayOpts (0x88 bytes) plus 48 monitored-sound slots; virtual base at 0x8DC.
 // cBankManager as this unit sees it (as in sound/soundsys): only its sound player at 0x1D8 is used here.
-extern void* cMusicSys_musicInfPath;
 extern char str_BPM[];
 extern "C" void* FileParser_FileParser_p(void* parser, void* src, int n) __asm__("__10FileParserPCci");
 
@@ -5026,11 +4808,11 @@ static inline int* Row_28C0(int (*g)[5], int i)
  * sets the vptr cMusicSys_vtbl and gMusicSys = self, allocates the 25600-byte "MPF data file" buffer (mMPFFile), clears
  * mCategory / mCategoryCount and empties every title, artist and album.
  *
- * Parses music.inf (cMusicSys_musicInfPath): GLOBAL's BASEPATH goes to mBasePath; every other section (up to 64) becomes a song:
- * its bit is set in mActiveMap, its name copied to mSongName, and a cSongConfiguration (0xAC, "cSongConfiguration")
- * reads TITLE, ARTIST, ALBUM, ADDTOFE (counted in mNumFESongs), CATEGORY (< 5 sets mCategory), PATHDATA, MUSDATA,
- * LOOPDATA (appended to mBankData), BeatsPerMeasure ... BPM, SEDVALUE, LOWPASS, DUCKTOLOOPS, PREVIEW and SONGBIG.
- * Called by the cSSXAudio constructor on gSSXAudio + 0x118.
+ * Parses music.inf (cMusicSys::musicInfPath): GLOBAL's BASEPATH goes to mBasePath; every other section (up to 64)
+ * becomes a song: its bit is set in mActiveMap, its name copied to mSongName, and a cSongConfiguration (0xAC,
+ * "cSongConfiguration") reads TITLE, ARTIST, ALBUM, ADDTOFE (counted in mNumFESongs), CATEGORY (< 5 sets mCategory),
+ * PATHDATA, MUSDATA, LOOPDATA (appended to mBankData), BeatsPerMeasure ... BPM, SEDVALUE, LOWPASS, DUCKTOLOOPS,
+ * PREVIEW and SONGBIG. Called by the cSSXAudio constructor on gSSXAudio + 0x118.
  *
  * @param inchrg  g++ 2.95 in-charge flag (nonzero: also construct the virtual bases)
  * @param maxBanks  the maximum bank count for the bases
@@ -5101,7 +4883,7 @@ extern "C" char* cMusicSys_cMusicSys(cMusicSys* self, int inchrg, int maxBanks, 
         ((char*)self->mDisplaySongAlbum)[textOffset] = str_empty_j[0];
     }
     sLoc28C0 musicInf;
-    FileParser_FileParser_p(musicInf.parser, cMusicSys_musicInfPath, 0x100);
+    FileParser_FileParser_p(musicInf.parser, cMusicSys::musicInfPath, 0x100);
     *(int*)(musicInf.parser + 8) = *(int*)(musicInf.parser + 4);
     if (((FileParser*)musicInf.parser)->FindSection("GLOBAL") != 0) {
         while (((FileParser*)musicInf.parser)->IsEOF() == 0) {
@@ -5220,7 +5002,7 @@ extern "C" char* cMusicSys_cMusicSys(cMusicSys* self, int inchrg, int maxBanks, 
  * the counts, the song instance and the MPF state, sets gMusicSys = this, allocates the 25600-byte "MPF data file"
  * buffer (mMPFFile), clears mCategory / mCategoryCount and empties every title, artist and album.
  *
- * Parses music.inf (cMusicSys_musicInfPath): GLOBAL's BASEPATH goes to mBasePath; every other section (up to 64)
+ * Parses music.inf (cMusicSys::musicInfPath): GLOBAL's BASEPATH goes to mBasePath; every other section (up to 64)
  * becomes a song: its bit is set in mActiveMap, its name copied to mSongName, and a cSongConfiguration reads TITLE,
  * ARTIST, ALBUM, ADDTOFE (counted in mNumFESongs), CATEGORY (< 5 sets mCategory), PATHDATA, MUSDATA, LOOPDATA
  * (appended to mBankData), BeatsPerMeasure ... BPM, SEDVALUE, LOWPASS, DUCKTOLOOPS, PREVIEW and SONGBIG.
@@ -5254,7 +5036,7 @@ cMusicSys::cMusicSys(int maxBanks, int maxStreams, int audioMode)
         mDisplaySongArtist[song][0] = str_empty_j[0];
         mDisplaySongAlbum[song][0] = str_empty_j[0];
     }
-    FileParser musicInf((const char*)cMusicSys_musicInfPath, 0x100);
+    FileParser musicInf((const char*)cMusicSys::musicInfPath, 0x100);
     musicInf.mPtr = musicInf.mBasePtr;
     if (musicInf.FindSection("GLOBAL")) {
         while (musicInf.IsEOF() == 0) {
@@ -5369,8 +5151,6 @@ cMusicSys::cMusicSys(int maxBanks, int maxStreams, int audioMode)
 //100%
 INCLUDE_ASM("sound/bankmonitor", _$_9cMusicSys);
 #ifdef SKIP_ASM
-void cMemMan_free(void*);
-
 /**
  * Destroys the music system.
  *
@@ -5455,10 +5235,8 @@ class cBankMonitorInstance;
 typedef void (cController::*sSndCallback)(cController*, cBankMonitorInstance*, float);
 
 // The speech-bank monitor (_$_9cMusicSys dtor): up to 64 named banks, the selection mask and per-kind counts.
-extern "C" int strcmp(void*, void*);
 extern "C" void cMusicSys_StopSong(cMusicSys* self);
 extern "C" void cMusicSys_LoadRandomLoopBank(cMusicSys* self);
-extern "C" void* cSongInstance_Create(int a0, int a1, int a2, int a3, char a4, int a5, int a6, int a7);
 
 static inline float bmMin3838(float a, float b)
 {
@@ -5513,7 +5291,7 @@ void cMusicSys::StartSong(const char* songName, int bankIndex, int syncLoad)
     if (songName != 0) {
         int idx = mNumSongs - 1;
         while (idx >= 0) {
-            if (strcmp(mSongName[idx], (void*)songName) == 0) {
+            if (strcmp(mSongName[idx], (const char*)((void*)songName)) == 0) {
                 break;
             }
             idx--;
@@ -5775,7 +5553,6 @@ void cMusicSys::FadeOut(float fadeTime)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/bankmonitor", cMusicSys_FadeBaseVolume);
 #ifdef SKIP_ASM
-
 /**
  * Starts a base-volume fade of the current song to target over duration seconds, stepped by cMusicSys_StepBaseVolumeFade.
  *
@@ -5846,7 +5623,7 @@ void cMusicSys::ClearActiveSongs()
 //100%
 INCLUDE_ASM("sound/bankmonitor", cMusicSys_AddActiveSongByName);
 #ifdef SKIP_ASM
-extern "C" int strstr(const char* a, const char* b);
+int strstr_view(const char* a, const char* b) __asm__("strstr");
 
 /**
  * Adds the first song whose mSongName contains name (strstr) to the active set and counts its categories.
@@ -5860,7 +5637,7 @@ void cMusicSys::AddActiveSongByName(const char* name)
 {
     if (mNumActiveSongs < kMaxSongs) {
         for (int i = 0; i < mNumSongs; i++) {
-            if (strstr(mSongName[i], name) != 0) {
+            if (strstr_view(mSongName[i], name) != 0) {
                 mActiveMap |= SONG_BIT(i);
                 mNumActiveSongs++;
                 for (int j = 0; j < 5; j++) {
@@ -5878,7 +5655,6 @@ void cMusicSys::AddActiveSongByName(const char* name)
 //100%
 INCLUDE_ASM("sound/bankmonitor", cMusicSys_AddActiveSong);
 #ifdef SKIP_ASM
-
 /**
  * Adds song idx to the active set: sets its mActiveMap bit, counts it and its categories (at most 64).
  *
@@ -5930,8 +5706,6 @@ tSongMaskS cMusicSys::getActiveMap()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/bankmonitor", cMusicSys_SetActiveSongs);
 #ifdef SKIP_ASM
-void func_002B4060(void* self);
-
 /**
  * Sets the active songs from a mask over the first mNumFESongs songs (cMusicSys_ClearActiveSongs, then cMusicSys_AddActiveSong).
  *
@@ -6116,9 +5890,6 @@ void cMusicSys::UpdateSong()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/bankmonitor", cMusicSys_LoadRandomLoopBank);
 #ifdef SKIP_ASM
-extern "C" int sprintf(char* buf, const char* fmt, ...);
-
-
 /**
  * Loads a random loop bank of the current song into its cBankManager bank (cBankManager_BANK_AsyncLoad) and sets
  * mLoopBankState to 1.
@@ -6224,8 +5995,6 @@ void cMusicSys::ArmBeatCallback(cSongInstance* ent)
 //100%
 INCLUDE_ASM("sound/bankmonitor", cMusicSys_StartOverlay);
 #ifdef SKIP_ASM
-extern "C" void PATH_requestPart(int cmd, int a, int b);
-
 static inline int cMusicSys_StartOverlay_ready(cBankInstance* e)
 {
     return e->mBankStatus == 1;
@@ -6361,8 +6130,6 @@ bool cMusicSys::WaitLoopBankCallback()
 //100%
 INCLUDE_ASM("sound/bankmonitor", cMusicSys_CheckLoopBankCallback);
 #ifdef SKIP_ASM
-extern "C" int SNDbankinuse(int);
-
 /**
  * Monitor callback: when the song's loop bank is not loaded or not in use, clears mOverlayArmed and ends.
  *
@@ -6392,7 +6159,6 @@ bool cMusicSys::CheckLoopBankCallback()
 //100%
 INCLUDE_ASM("sound/bankmonitor", cSongInstance_GetDuckToLoops__FPv);
 #ifdef SKIP_ASM
-
 /**
  * Returns a song's mDuckToLoops (from its cSongConfiguration).
  *
@@ -6475,9 +6241,6 @@ int cMusicSys::GetCurrentSongSedValue()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/bankmonitor", cMusicSys_GetTimeToNextBeat);
 #ifdef SKIP_ASM
-extern "C" void SNDSYS_entercritical(void);
-extern "C" void SNDSYS_leavecritical(void);
-
 /**
  * Returns the time to the current song's next beat (cSongInstance_GetTimeToNextBeat, in the critical section), or 0 when idle.
  *
@@ -6579,8 +6342,8 @@ void cMusicSys::SetHoldEvents(int holdEvents)
 //100%
 INCLUDE_ASM("sound/bankmonitor", cMusicSys_LoadMPFFile);
 #ifdef SKIP_ASM
-extern "C" void ASYNCFILE_cancel(void* f);
-extern "C" void ASYNCFILE_release(void* f, int a, int b);
+void ASYNCFILE_cancel_view(void* f) __asm__("ASYNCFILE_cancel");
+void ASYNCFILE_release_view(void* f, int a, int b) __asm__("ASYNCFILE_release");
 extern "C" void* ASYNCFILE_loadat(void* name, void* buf, int size);
 extern "C" void FILE_loadat(void* name, void* buf, int size);
 
@@ -6595,8 +6358,8 @@ extern "C" void FILE_loadat(void* name, void* buf, int size);
 void cMusicSys::LoadMPFFile(void* name, int sync)
 {
     if (mpMpfFile != 0) {
-        ASYNCFILE_cancel(mpMpfFile);
-        ASYNCFILE_release(mpMpfFile, 0, 0);
+        ASYNCFILE_cancel_view(mpMpfFile);
+        ASYNCFILE_release_view(mpMpfFile, 0, 0);
     }
     if (sync == 0) {
         mpMpfFile = ASYNCFILE_loadat(name, mMPFFile, 25600);
@@ -6609,7 +6372,7 @@ void cMusicSys::LoadMPFFile(void* name, int sync)
 //100%
 INCLUDE_ASM("sound/bankmonitor", cMusicSys_IsMPFLoaded);
 #ifdef SKIP_ASM
-extern "C" int ASYNCFILE_getstatus(void*);
+int ASYNCFILE_getstatus_view(void*) __asm__("ASYNCFILE_getstatus");
 
 /**
  * Returns whether the MPF file can be used: force set, or the async load (mpMpfFile) reports kASYNCFILE_Done.
@@ -6624,7 +6387,7 @@ bool cMusicSys::IsMPFLoaded(int force)
         return true;
     }
     asyncFile = mpMpfFile;
-    if (asyncFile != 0 && ASYNCFILE_getstatus(asyncFile) == kASYNCFILE_Done) {
+    if (asyncFile != 0 && ASYNCFILE_getstatus_view(asyncFile) == kASYNCFILE_Done) {
         return true;
     }
     return false;

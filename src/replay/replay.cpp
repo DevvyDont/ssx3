@@ -29,6 +29,8 @@
 #include "replay/replaycache.h"
 #include "worldpainter/worldpainterman.h"
 #include "wscript/wscriptman.h"
+#include "bx/bxutil.h"
+#include "bx/memnew.h"
 
 //100%
 INCLUDE_ASM("replay/replay", cReplay_restoreFrame);
@@ -37,16 +39,10 @@ class cStreamRB;
 class cStreamRDB;
 struct cReplayFramePtr;
 extern "C" void cBucketMan_mergeBucket(void* mgr, int bucket);
-void AIsetseed(void* buf);
 extern "C" void cReplay_restoreDeadBucket(cReplay* self, cBxReplayFrame* stream);
 extern "C" void cReplay_applyBucket(cReplay* self, int a);
 extern char gBucketMan;
 extern void* cWScriptMan_TheWScriptMan;
-extern void* TheCrowdMan2d;
-extern void* TheCrowdMan3d;
-extern void* cMultiParticleMan_TheMultiParticleMan;
-extern int cSortObjNode_ObjNodeSortIndex;
-extern int cSortObjNode_ObjNodeNoSortIndex;
 
 /**
  * Restores the whole game state from a replay frame: world map, BE, game, AI, avalanche, scripts and the
@@ -71,9 +67,9 @@ void cReplay::restoreFrame(cReplayFramePtr* stream)
     PC_HOOK(replay_frame_restore, stream); // PC: the frame's per-rider AIrand streams back (pc/net/race.cpp)
     int savedValue;
     stream->read((char*)&savedValue, 4);
-    cSortObjNode_ObjNodeSortIndex = savedValue;
+    cSortObjNode::ObjNodeSortIndex = savedValue;
     stream->read((char*)&savedValue, 4);
-    cSortObjNode_ObjNodeNoSortIndex = savedValue;
+    cSortObjNode::ObjNodeNoSortIndex = savedValue;
     cWorldPainterMan::reset();
     cBE::getBE()->readFromReplayFrame(stream);
     SSXApp->Game->readFromReplayFrame(stream);
@@ -82,7 +78,7 @@ void cReplay::restoreFrame(cReplayFramePtr* stream)
     ((cWScriptMan*)cWScriptMan_TheWScriptMan)->readFromReplayFrame(stream);
     ((cCrowdMan2d*)TheCrowdMan2d)->readFromReplayFrame(stream);
     ((cCrowdMan3d*)TheCrowdMan3d)->readFromReplayFrame(stream);
-    ((cMultiParticleMan*)cMultiParticleMan_TheMultiParticleMan)->readFromReplayFrame(stream);
+    ((cMultiParticleMan*)cMultiParticleMan::TheMultiParticleMan)->readFromReplayFrame(stream);
     restoreBucket(1, stream);
     restoreDeadBucket(stream);
     SSXApp->Game->AI->FocusMan->readFromReplayFrame(stream);
@@ -102,8 +98,6 @@ public:
     virtual void read(void* buf, int size);
 };
 
-extern "C" void cBucketMan_mergeBucket(void* mgr, int bucket);
-extern char gBucketMan;
 
 /**
  * Restores one bucket of scene objects from a replay stream and merges it into the global bucket manager.
@@ -155,8 +149,6 @@ void cReplay::applyBucket(int bucket)
 INCLUDE_ASM("replay/replay", cReplay_restoreObject);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void* cMemMan_alloc(unsigned int size, const char* tag, int flags, int d);
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern "C" void* cDebounceNode_cDebounceNode_RO(void* self, int bucket, void* stream)
     __asm__("cDebounceNode_cDebounceNode");
 extern "C" void* cFlexBridgeNode_cFlexBridgeNode1_RO(void* self, int bucket, void* stream)
@@ -292,7 +284,6 @@ struct sRdbWorld {
     sRdbModelSet** sets;    // 0x8
 };
 
-extern "C" void* cMemMan_alloc(unsigned int size, const char* tag, int flags, int d);
 extern "C" void* cDeadNode_cDeadNode(void* self, void* model);
 
 static inline void* refToPtrRDB(unsigned int p)
@@ -343,7 +334,6 @@ void cReplay::restoreDeadBucket(cReplayFramePtr* stream)
 }
 #endif
 
-extern "C" void* cReplayFrameList_findFrame(cReplayFrameList* list, int tick);
 
 //100%
 INCLUDE_ASM("replay/replay", cReplay_findFrame__FPv);
@@ -358,7 +348,7 @@ INCLUDE_ASM("replay/replay", cReplay_findFrame__FPv);
  */
 void* cReplay::findFrame(int tick)
 {
-    return cReplayFrameList_findFrame(&FrameList, tick);
+    return cReplayFrameList_findFrame((sReplayFrameList*)(&FrameList), tick);
 }
 #endif
 
@@ -411,8 +401,6 @@ void* cReplay::findPrevFrame(int tick)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("replay/replay", cReplay_rewindFrame);
 #ifdef SKIP_ASM
-
-
 /**
  * Moves the playback cursor back to the start of its frame: PlaybackFrame = the frame containing PlaybackTick,
  * PlaybackTick = its FrameStartTick (+0x30), and each rider input cache moves there (cReplayCache_moveTo,
@@ -609,7 +597,6 @@ struct sReplayFrameList {
 };
 
 // the body's own list view (sReplayFrameList) of cReplayFrameList, bound to the symbol
-sReplayFrame* cReplayFrameList_findFrame_impl(sReplayFrameList* list, int time) __asm__("cReplayFrameList_findFrame");
 
 /**
  * Returns the frame of the list that holds tick @p time: the newest frame starting at or before it.
@@ -622,7 +609,7 @@ sReplayFrame* cReplayFrameList_findFrame_impl(sReplayFrameList* list, int time) 
  * @param time  the tick to look for
  * @return the frame containing the tick (the newest frame when none matches)
  */
-sReplayFrame* cReplayFrameList_findFrame_impl(sReplayFrameList* list, int time)
+sReplayFrame* cReplayFrameList_findFrame(sReplayFrameList* list, int time)
 {
     sReplayFrame* frame = list->head;
     while (frame->next) {
@@ -641,9 +628,6 @@ sReplayFrame* cReplayFrameList_findFrame_impl(sReplayFrameList* list, int time)
 //100%
 INCLUDE_ASM("replay/replay", cReplayHighlight_begin);
 #ifdef SKIP_ASM
-
-
-
 /**
  * Starts marking a highlight for this player on frame @p rider: flags the frame and keeps a copy of the rider stats.
  *
@@ -698,7 +682,6 @@ void cReplayHighlight::cancel()
 //100%
 INCLUDE_ASM("replay/replay", cReplayHighlight_setRanking);
 #ifdef SKIP_ASM
-
 /**
  * Ranks this player's highlight from the rider stats at its end and stores the ranking on the marked frame.
  *

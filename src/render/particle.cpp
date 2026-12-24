@@ -32,6 +32,20 @@
 #include "render/bxps2tex.h"
 #include "render/ps2scratchpad.h"
 #include "replay/bxreplayframe.h"
+#include "animation/animdatabase.h"
+#include "bx/bxutil.h"
+#include "bx/cubicspline.h"
+#include "bx/mathconst.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "bx/ps2main.h"
+#include "ealib/mem.h"
+#include "ealib/timer.h"
+#include "libc.h"
+#include "render/bxps2intc.h"
+#include "sce/eekernel.h"
+#include "sce/libgraph.h"
+#include "seg/libgcc.h"
 
 //100%
 INCLUDE_ASM("render/particle", cBaseClass_DynamicEmitter_Allocate);
@@ -65,8 +79,6 @@ void cBaseClass_DynamicEmitter::Allocate()
 //100%
 INCLUDE_ASM("render/particle", cBaseClass_DynamicEmitter_purge);
 #ifdef SKIP_ASM
-void cMemMan_free(void* p);
-
 /**
  * Frees the sub-emitter position and velocity buffers (m_positions, m_velocities); with @p reset also clears
  * m_initialized and sets m_numSubEmitters to -1.
@@ -93,9 +105,6 @@ void cBaseClass_DynamicEmitter::purge(bool reset)
 //100%
 INCLUDE_ASM("render/particle", cBaseClass_DynamicEmitter_reset);
 #ifdef SKIP_ASM
-
-extern t4Vector t4vect_Zero;
-
 /**
  * Resets a dynamic emitter: zeroes both of its vector arrays and its counters.
  *
@@ -118,12 +127,6 @@ void cBaseClass_DynamicEmitter::reset()
 //100%
 INCLUDE_ASM("render/particle", cBaseClass_DynamicEmitter_setupEmitter);
 #ifdef SKIP_ASM
-int BXrand();
-
-extern t4Matrix t4mat_Identity;
-
-extern sDrawState sDrawState_s_defaultDrawState_0DC8 __asm__("sDrawState_s_defaultDrawState");
-
 // Sets one field of a draw-state word.
 static inline void setDrawStateBits(unsigned int& word, int mask, int shift, int v)
 {
@@ -133,7 +136,7 @@ static inline void setDrawStateBits(unsigned int& word, int mask, int shift, int
 static inline float randf_00370DC8()
 {
     union { int i; float f; } u;
-    u.i = (BXrand() & 0x7FFFFF) | 0x3F800000;
+    u.i = ((int)BXrand() & 0x7FFFFF) | 0x3F800000;
     return u.f - 1.0f;
 }
 
@@ -210,7 +213,7 @@ void cBaseClass_DynamicEmitter::setupEmitter(const tParticleData* def, float see
         reset();
     }
     m_initialized = 1;
-    mDrawState = sDrawState_s_defaultDrawState_0DC8;
+    mDrawState = sDrawState::s_defaultDrawState;
     setDrawStateBits(mDrawState.m_bitGroups[1], 0x400000, 22, 1);
     setDrawStateBits(mDrawState.m_bitGroups[1], 0x300000, 20, 0);
     setDrawStateBits(mDrawState.m_bitGroups[1], 0x3, 0, 2);
@@ -221,11 +224,10 @@ void cBaseClass_DynamicEmitter::setupEmitter(const tParticleData* def, float see
 //100%
 INCLUDE_ASM("render/particle", cBaseClass_DynamicEmitter_updateBASE);
 #ifdef SKIP_ASM
-
 static inline float randUnit10D0()
 {
     union { int i; float f; } u;
-    u.i = (BXrand() & 0x7FFFFF) | 0x3F800000;
+    u.i = ((int)BXrand() & 0x7FFFFF) | 0x3F800000;
     return u.f - 1.0f;
 }
 
@@ -290,7 +292,6 @@ void cBaseClass_DynamicEmitter::updateBASE(const t4Vector* pos, const t4Vector* 
 //100%
 INCLUDE_ASM("render/particle", cBaseClass_DynamicEmitter_setTime);
 #ifdef SKIP_ASM
-
 /**
  * Sets the dynamic emitter's particle time.
  *
@@ -367,13 +368,6 @@ void cBaseClass_DynamicEmitter::readFromReplayFrame(cBxReplayFrame* stream)
 //100%
 INCLUDE_ASM("render/particle", cDynamicEmitter_render);
 #ifdef SKIP_ASM
-
-
-
-extern cPS2GraphicsMan* cGraphicsMan_TheGraphicsMan_ctx __asm__("cGraphicsMan_TheGraphicsMan");
-extern int gBlendTable[];
-
-
 /**
  * Draws a dynamic emitter's particles with its current texture frame and draw state.
  *
@@ -390,7 +384,7 @@ void cDynamicEmitter::render(int blend)
     if (m_enabled == 0) {
         return;
     }
-    cPS2GraphicsMan* ctx = cGraphicsMan_TheGraphicsMan_ctx;
+    cPS2GraphicsMan* ctx = cGraphicsMan_TheGraphicsMan;
     if (m_enabledCount == 0) {
         return;
     }
@@ -458,8 +452,6 @@ void cDynamicColourEmitter::Allocate()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("render/particle", cDynamicColourEmitter_purge);
 #ifdef SKIP_ASM
-void cMemMan_free(void* p);
-
 /**
  * Frees a colour emitter's colour array, then its base arrays.
  *
@@ -482,7 +474,6 @@ void cDynamicColourEmitter::purge(bool resetEmitter)
 //100%
 INCLUDE_ASM("render/particle", cDynamicColourEmitter_reset);
 #ifdef SKIP_ASM
-
 // Function-local static `sRGBA black(0,0,0,0)` and its init guard, spelled out
 // as the globals splat named.
 extern tPackedRGBA cDynamicColourEmitter_reset_clearColour;
@@ -513,13 +504,6 @@ void cDynamicColourEmitter::reset()
 //100%
 INCLUDE_ASM("render/particle", cDynamicColourEmitter_render);
 #ifdef SKIP_ASM
-
-
-
-extern cPS2GraphicsMan* cGraphicsMan_TheGraphicsMan_ctx1688 __asm__("cGraphicsMan_TheGraphicsMan");
-extern int gBlendTable[];
-
-
 /**
  * Draws the colour emitter's sub-emitters.
  *
@@ -535,7 +519,7 @@ void cDynamicColourEmitter::render(int blend)
     if (m_enabled == 0) {
         return;
     }
-    cPS2GraphicsMan* ctx = cGraphicsMan_TheGraphicsMan_ctx1688;
+    cPS2GraphicsMan* ctx = cGraphicsMan_TheGraphicsMan;
     if (m_enabledCount == 0) {
         return;
     }
@@ -557,10 +541,6 @@ void cDynamicColourEmitter::render(int blend)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("render/particle", cDynamicColourEmitter_update);
 #ifdef SKIP_ASM
-
-
-
-
 static inline float clamp17C0(float v, float lo, float hi)
 {
     if (v >= lo) {
@@ -980,7 +960,6 @@ INCLUDE_ASM("render/particle", dma_flattenChain);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 
-extern "C" void* MEM_copy(void*, void*, int);
 
 /**
  * Flattens a DMA chain in place into one block: copies the cnt payloads after the first quadword, replaces selected ref
@@ -1072,7 +1051,6 @@ INCLUDE_ASM("render/particle", dma_packChainCntBlocks);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 // Repacks a DMA chain in place: copies CNT payloads, blanks REF tags to addrA/addrB, rebases a REF to addrC, stops after RET.
-extern "C" void* MEM_copy(void*, void*, int);
 
 /**
  * Rewrites a DMA chain in place as cnt blocks: copies the cnt payloads, blanks some ref tags and keeps the ref to @p
@@ -1178,20 +1156,13 @@ void cTube::update()
 //100%
 INCLUDE_ASM("render/particle", cSimpleTube_cSimpleTube);
 #ifdef SKIP_ASM
-extern int cSimpleTube_m_initialized;
-extern int cTube_m_R;
-extern int cTube_m_G;
-extern int cTube_m_B;
-extern tBxVertex cSimpleTube_m_vertices[];
-
-
 /**
  * Constructs a segmented tube effect with @p numSegments segments and, the first time, fills the shared tube vertex
  * array.
  *
- * g++ installs cSimpleTube_vtbl; the tube starts with no point array. While the flag cSimpleTube_m_initialized is
- * clear it sets up all 262 shared vertices of cSimpleTube_m_vertices: alpha 0xFF, red/green/blue from the tube colour
- * cTube_m_R, cTube_m_G and cTube_m_B, position x 0, z 1 and w 0, and y alternating 0 (even) and 1 (odd); then sets
+ * g++ installs cSimpleTube_vtbl; the tube starts with no point array. While the flag cSimpleTube::m_initialized is
+ * clear it sets up all 262 shared vertices of cSimpleTube::m_vertices: alpha 0xFF, red/green/blue from the tube colour
+ * cTube::m_R, cTube::m_G and cTube::m_B, position x 0, z 1 and w 0, and y alternating 0 (even) and 1 (odd); then sets
  * the flag. cFlexBridgeNode's constructors build one (0xC bytes, "Tube") with NumNodes * 8 - 9 segments.
  *
  * @param numSegments  the number of segments
@@ -1199,13 +1170,13 @@ extern tBxVertex cSimpleTube_m_vertices[];
 cSimpleTube::cSimpleTube(int numSegments) : m_numSegments(numSegments), m_positions(0)
 {
     int i;
-    if (cSimpleTube_m_initialized == 0) {
-        tBxVertex* vertex = cSimpleTube_m_vertices;
+    if (cSimpleTube::m_initialized == 0) {
+        tBxVertex* vertex = cSimpleTube::m_vertices;
         for (i = 0; i < 262; i++, vertex++) {
             vertex->a = 0xFF;
-            vertex->r = cTube_m_R;
-            vertex->g = cTube_m_G;
-            vertex->b = cTube_m_B;
+            vertex->r = cTube::m_R;
+            vertex->g = cTube::m_G;
+            vertex->b = cTube::m_B;
             vertex->one = 1.0f;
             vertex->pad = 0.0f;
             vertex->u = 0.0f;
@@ -1215,7 +1186,7 @@ cSimpleTube::cSimpleTube(int numSegments) : m_numSegments(numSegments), m_positi
                 vertex->v = 0.0f;
             }
         }
-        cSimpleTube_m_initialized = 1;
+        cSimpleTube::m_initialized = 1;
     }
 }
 #endif
@@ -1228,27 +1199,28 @@ extern float cSimpleTube_updateColours_g;
 extern float cSimpleTube_updateColours_b;
 
 /**
- * Refreshes the colour of the 262 shared tube vertices (cSimpleTube_m_vertices) when the tube colour has changed.
+ * Refreshes the colour of the 262 shared tube vertices (cSimpleTube::m_vertices) when the tube colour has changed.
  *
- * Compares the cached floats cSimpleTube_updateColours_r, cSimpleTube_updateColours_g and cSimpleTube_updateColours_b with the tube colour ints cTube_m_R, cTube_m_G and
- * cTube_m_B; if any differs, it writes the three ints into every vertex's r, g and b and caches the new values as
- * floats. @p self is not used. Called by cTube_update.
+ * Compares the cached floats cSimpleTube_updateColours_r, cSimpleTube_updateColours_g and cSimpleTube_updateColours_b
+ * with the tube colour ints cTube::m_R, cTube::m_G and cTube::m_B; if any differs, it writes the three ints into every
+ * vertex's r, g and b and caches the new values as floats. @p self is not used. Called by cTube_update.
  *
  * @return nothing meaningful: declared as returning void* but falls off the end without a return value
  */
 void* cSimpleTube::updateColours()
 {
-    if (cSimpleTube_updateColours_r != (float)cTube_m_R || cSimpleTube_updateColours_g != (float)cTube_m_G || cSimpleTube_updateColours_b != (float)cTube_m_B) {
+    if (cSimpleTube_updateColours_r != (float)cTube::m_R || cSimpleTube_updateColours_g != (float)cTube::m_G
+        || cSimpleTube_updateColours_b != (float)cTube::m_B) {
         int i;
         for (i = 0; i < 262; i++) {
-            tBxVertex* vertex = &cSimpleTube_m_vertices[i];
-            vertex->r = cTube_m_R;
-            vertex->g = cTube_m_G;
-            vertex->b = cTube_m_B;
+            tBxVertex* vertex = &cSimpleTube::m_vertices[i];
+            vertex->r = cTube::m_R;
+            vertex->g = cTube::m_G;
+            vertex->b = cTube::m_B;
         }
-        cSimpleTube_updateColours_r = (float)cTube_m_R;
-        cSimpleTube_updateColours_g = (float)cTube_m_G;
-        cSimpleTube_updateColours_b = (float)cTube_m_B;
+        cSimpleTube_updateColours_r = (float)cTube::m_R;
+        cSimpleTube_updateColours_g = (float)cTube::m_G;
+        cSimpleTube_updateColours_b = (float)cTube::m_B;
     }
 #ifdef HOST
     return 0; // retail returns no value here ($v0 holds a leftover)
@@ -1259,8 +1231,6 @@ void* cSimpleTube::updateColours()
 //100%
 INCLUDE_ASM("render/particle", _$_11cSimpleTube);
 #ifdef SKIP_ASM
-void cMemMan_free(void* p);
-
 /**
  * Destroys a segmented tube effect: frees its point array and the object itself when asked.
  *
@@ -1278,23 +1248,15 @@ cSimpleTube::~cSimpleTube()
 //100%
 INCLUDE_ASM("render/particle", cSimpleTube_render);
 #ifdef SKIP_ASM
-
-extern int cTube_m_Enable;
-extern float cTube_m_ScaleWidth;
-extern float cTube_m_ScaleHeight;
-extern t4Vector t4vect_ZAxis;
-extern sDrawState sDrawState_s_defaultDrawState_rs26C8 __asm__("sDrawState_s_defaultDrawState");
-extern cPS2GraphicsMan* cGraphicsMan_TheGraphicsMan_ctx26C8 __asm__("cGraphicsMan_TheGraphicsMan");
-
 /**
  * Draws a segmented tube effect: a ribbon of two tilted sides along its points, then a line strip along the points.
  *
- * Does nothing while the tube enable flag cTube_m_Enable is 0. The direction is the normalised vector from point 0 to point
- * n (n = m_numSegments, the points m_positions); the side vector is the normalised cross product of it with
- * t4vect_ZAxis scaled by the width cTube_m_ScaleWidth, and both it and its negation are lowered along Z by the height
- * cTube_m_ScaleHeight. For each of the n + 1 points it fills four of the shared vertices cSimpleTube_m_vertices: point + negated side and
- * the point for the first strip, the point and point + side for the second; two extra vertices copy their neighbours so
- * the two strips join in one degenerate tri strip.
+ * Does nothing while the tube enable flag cTube::m_Enable is 0. The direction is the normalised vector from point 0 to
+ * point n (n = m_numSegments, the points m_positions); the side vector is the normalised cross product of it with
+ * t4vect_ZAxis scaled by the width cTube::m_ScaleWidth, and both it and its negation are lowered along Z by the height
+ * cTube::m_ScaleHeight. For each of the n + 1 points it fills four of the shared vertices cSimpleTube::m_vertices:
+ * point + negated side and the point for the first strip, the point and point + side for the second; two extra
+ * vertices copy their neighbours so the two strips join in one degenerate tri strip.
  *
  * Pushes a copy of the current draw state and loads sDrawState_s_defaultDrawState, draws 4 * (n + 1) + 2 vertices
  * through cGraphicsMan_TheGraphicsMan's virtual slot 71 (cPS2GraphicsMan_RenderTriStrip), then copies the points into
@@ -1303,31 +1265,31 @@ extern cPS2GraphicsMan* cGraphicsMan_TheGraphicsMan_ctx26C8 __asm__("cGraphicsMa
  */
 void cSimpleTube::render()
 {
-    if (cTube_m_Enable == 0) {
+    if (cTube::m_Enable == 0) {
         return;
     }
     t4Vector dir = Vec4Normalize(Vec4Sub(m_positions[m_numSegments], m_positions[0]));
-    t4Vector sideOffset = Vec4Scale(Vec4Normalize(Vec3Cross(dir, t4vect_ZAxis)), cTube_m_ScaleWidth);
+    t4Vector sideOffset = Vec4Scale(Vec4Normalize(Vec3Cross(dir, t4vect_ZAxis)), cTube::m_ScaleWidth);
     t4Vector otherSideOffset = Vec4Scale(sideOffset, -1.0f);
-    Vec4SubInPlaceSplit(sideOffset, Vec4Scale(t4vect_ZAxis, cTube_m_ScaleHeight));
-    Vec4SubInPlaceSplit(otherSideOffset, Vec4Scale(t4vect_ZAxis, cTube_m_ScaleHeight));
+    Vec4SubInPlaceSplit(sideOffset, Vec4Scale(t4vect_ZAxis, cTube::m_ScaleHeight));
+    Vec4SubInPlaceSplit(otherSideOffset, Vec4Scale(t4vect_ZAxis, cTube::m_ScaleHeight));
     for (int i = 0; i < m_numSegments + 1; i++) {
-        cSimpleTube_m_vertices[2 * i].p = Vec4Add(m_positions[i], otherSideOffset);
-        cSimpleTube_m_vertices[2 * i + 1].p = m_positions[i];
-        cSimpleTube_m_vertices[2 * (i + m_numSegments + 2)].p = m_positions[i];
-        cSimpleTube_m_vertices[((m_numSegments + i) << 1) + 5].p = Vec4Add(m_positions[i], sideOffset);
+        cSimpleTube::m_vertices[2 * i].p = Vec4Add(m_positions[i], otherSideOffset);
+        cSimpleTube::m_vertices[2 * i + 1].p = m_positions[i];
+        cSimpleTube::m_vertices[2 * (i + m_numSegments + 2)].p = m_positions[i];
+        cSimpleTube::m_vertices[((m_numSegments + i) << 1) + 5].p = Vec4Add(m_positions[i], sideOffset);
     }
-    cSimpleTube_m_vertices[2 * m_numSegments + 2] = cSimpleTube_m_vertices[2 * m_numSegments + 1];
-    cSimpleTube_m_vertices[2 * m_numSegments + 3] = cSimpleTube_m_vertices[2 * m_numSegments + 4];
-    cPS2GraphicsMan* ctx = cGraphicsMan_TheGraphicsMan_ctx26C8;
+    cSimpleTube::m_vertices[2 * m_numSegments + 2] = cSimpleTube::m_vertices[2 * m_numSegments + 1];
+    cSimpleTube::m_vertices[2 * m_numSegments + 3] = cSimpleTube::m_vertices[2 * m_numSegments + 4];
+    cPS2GraphicsMan* ctx = cGraphicsMan_TheGraphicsMan;
     ctx->m_pCurrentDrawState[1] = ctx->m_pCurrentDrawState[0];
     ctx->m_pCurrentDrawState++;
-    *ctx->m_pCurrentDrawState = sDrawState_s_defaultDrawState_rs26C8;
-    ctx->RenderTriStrip(((m_numSegments + 1) << 2) | 2, cSimpleTube_m_vertices, 0);
+    *ctx->m_pCurrentDrawState = sDrawState::s_defaultDrawState;
+    ctx->RenderTriStrip(((m_numSegments + 1) << 2) | 2, cSimpleTube::m_vertices, 0);
     for (int i = 0; i < m_numSegments + 1; i++) {
-        cSimpleTube_m_vertices[i].p = m_positions[i];
+        cSimpleTube::m_vertices[i].p = m_positions[i];
     }
-    ctx->RenderLineStrip(m_numSegments + 1, cSimpleTube_m_vertices, 0);
+    ctx->RenderLineStrip(m_numSegments + 1, cSimpleTube::m_vertices, 0);
     ctx->m_pCurrentDrawState--;
 }
 #endif
@@ -1335,12 +1297,6 @@ void cSimpleTube::render()
 //100%
 INCLUDE_ASM("render/particle", cPathArrow_cPathArrow);
 #ifdef SKIP_ASM
-extern int cPathArrow_m_initialized;
-extern int cPathArrow_m_R;
-extern int cPathArrow_m_G;
-extern int cPathArrow_m_B;
-extern int cPathArrow_m_A;
-
 struct sPtVert_2AA0 {
     float x;        // 0x0
     float y;        // 0x4
@@ -1357,25 +1313,25 @@ extern sPtVert_2AA0 cPathArrow_m_vertices[];
 /**
  * Constructs the path-arrow visual effect and, the first time, fills its 8 shared vertices.
  *
- * While the flag cPathArrow_m_initialized is clear it sets each of the 8 vertices of cPathArrow_m_vertices to
- * red/green/blue/alpha cPathArrow_m_R, cPathArrow_m_G, cPathArrow_m_B and cPathArrow_m_A, z 1 and x, y, w 0, then sets
- * the flag. cPS2VisualEffectsMan_cPS2VisualEffectsMan allocates it (4 bytes, "PathArrow") as its object 16.
+ * While the flag cPathArrow::m_initialized is clear it sets each of the 8 vertices of cPathArrow_m_vertices to
+ * red/green/blue/alpha cPathArrow::m_R, cPathArrow::m_G, cPathArrow::m_B and cPathArrow::m_A, z 1 and x, y, w 0, then
+ * sets the flag. cPS2VisualEffectsMan_cPS2VisualEffectsMan allocates it (4 bytes, "PathArrow") as its object 16.
  */
 cPathArrow::cPathArrow()
 {
     int i;
-    if (cPathArrow_m_initialized == 0) {
+    if (cPathArrow::m_initialized == 0) {
         for (i = 0; i < 8; i++) {
-            cPathArrow_m_vertices[i].a = cPathArrow_m_A;
-            cPathArrow_m_vertices[i].r = cPathArrow_m_R;
-            cPathArrow_m_vertices[i].g = cPathArrow_m_G;
-            cPathArrow_m_vertices[i].b = cPathArrow_m_B;
+            cPathArrow_m_vertices[i].a = cPathArrow::m_A;
+            cPathArrow_m_vertices[i].r = cPathArrow::m_R;
+            cPathArrow_m_vertices[i].g = cPathArrow::m_G;
+            cPathArrow_m_vertices[i].b = cPathArrow::m_B;
             cPathArrow_m_vertices[i].z = 1.0f;
             cPathArrow_m_vertices[i].w = 0;
             cPathArrow_m_vertices[i].x = 0.0f;
             cPathArrow_m_vertices[i].y = 0.0f;
         }
-        cPathArrow_m_initialized = 1;
+        cPathArrow::m_initialized = 1;
     }
 }
 #endif
@@ -1438,7 +1394,6 @@ INCLUDE_ASM("render/particle", cBezierCache_allocateCaches);
 extern "C" void MEM_fill(void* dst, int c, int n);
 // cBezierCache (render/beziercache.cpp): per patch order (4x4, 6x6, 8x8 control points) a record cache with a free
 // list, point / uv grids, a normal cache with its own free list, and the cubic basis tables.
-void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 
 struct sBzV3_2B78 {
     float x, y, z;
@@ -1695,8 +1650,6 @@ void cBezierCache::freeCaches()
 //100%
 INCLUDE_ASM("render/particle", cBezierCache_clearRecords);
 #ifdef SKIP_ASM
-extern "C" void MEM_fill(void* dst, int c, int n);
-
 /**
  * Empties the Bezier patch cache: zero-fills the records and refills both free lists with every index.
  *
@@ -1757,8 +1710,6 @@ void cBezierCache::clearRecords()
 //100%
 INCLUDE_ASM("render/particle", blendTransformPointXYZ);
 #ifdef SKIP_ASM
-
-
 static inline float ptBlend_3C28(t3Vector* p, t4Matrix* mt, float* w, int j)
 {
     float x = p->x;
@@ -1835,8 +1786,6 @@ extern "C" void blendTransformPointXYZW(void* self, sPtVec4_3EA8* points, sPtMtx
 //100%
 INCLUDE_ASM("render/particle", cBezierCache_evalPatchPositions);
 #ifdef SKIP_ASM
-
-
 /**
  * Evaluates a cubic Bezier patch on an order x order grid into a position cache entry (VU0 macro code).
  *
@@ -2036,7 +1985,6 @@ void cBezierCache::fillPatchLightmapUVs(tPatchRecord* patch, t2Vector* uvs, int 
 //100%
 INCLUDE_ASM("render/particle", cBezierCache_computePatchNormals);
 #ifdef SKIP_ASM
-
 struct sPatchOut4518 {
     float x, y, z;
     sPatchOut4518() {}
@@ -2524,9 +2472,6 @@ cPlayerShadow::cPlayerShadow()
 //100%
 INCLUDE_ASM("render/particle", _$_13cPlayerShadow);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-
-
 /**
  * Destroys a rider's shadow: releases its locked texture and frees it if asked.
  *
@@ -2616,9 +2561,6 @@ void cDetailSystem::update()
 //100%
 INCLUDE_ASM("render/particle", cGraphicsMan_construct);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern "C" void* cPS2GraphicsMan_cPS2GraphicsMan(void* self);
-
 /**
  * Creates the renderer: allocates 0x75E0 bytes tagged "PS2GraphicsMan" and constructs a cPS2GraphicsMan in them.
  *
@@ -2628,7 +2570,7 @@ extern "C" void* cPS2GraphicsMan_cPS2GraphicsMan(void* self);
  */
 extern "C" void* cGraphicsMan_construct(void)
 {
-    return cPS2GraphicsMan_cPS2GraphicsMan(cMemMan_alloc(30176, "PS2GraphicsMan", 0, 0));
+    return cPS2GraphicsMan_cPS2GraphicsMan((cPS2GraphicsMan*)cMemMan_alloc(30176, "PS2GraphicsMan", 0, 0));
 }
 #endif
 
@@ -2646,24 +2588,13 @@ INCLUDE_ASM("render/particle", cPS2GraphicsMan_Init);
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_Purge);
 #ifdef SKIP_ASM
-extern "C" void DisableIntc(int);
-extern "C" void RemoveIntcHandler(int, int);
-extern "C" void DisableDmac(int);
-extern "C" void RemoveDmacHandler(int, int);
-extern "C" void TerminateThread(int);
-extern "C" void DeleteThread(int);
-extern "C" void DeleteSema(int);
-void* tIntcHandlerTable_shutdown(void* self);
-void operator_delete(int* ptr);
-extern char cPS2GraphicsMan_intcHandlerTable[];
-
 /**
  * Shuts the PS2 renderer down, undoing cPS2GraphicsMan_Init.
  *
  * Calls DisableIntc(2) and removes the INTC 2 handler (mIntcHandlerId), calls DisableDmac(1) and removes the DMAC 0
  * handler (mDmacHandlerId), terminates and deletes the kick thread (mKickThreadId), deletes mKickSema and mQueueMutex,
  * deletes the defer manager (mpDeferMan), purges and deletes the texture manager (cTextureMan_purgeAll, mTexMan), and
- * finally calls tIntcHandlerTable_shutdown on the render queue cPS2GraphicsMan_intcHandlerTable.
+ * finally calls tIntcHandlerTable_shutdown on the render queue cPS2GraphicsMan::intcHandlerTable.
  */
 void cPS2GraphicsMan::Purge()
 {
@@ -2678,7 +2609,7 @@ void cPS2GraphicsMan::Purge()
     operator_delete((int*)mpDeferMan);
     mTexMan->purgeAll();
     operator_delete((int*)mTexMan);
-    tIntcHandlerTable_shutdown(cPS2GraphicsMan_intcHandlerTable);
+    tIntcHandlerTable_shutdown(cPS2GraphicsMan::intcHandlerTable);
 }
 #endif
 
@@ -2759,7 +2690,6 @@ int cPS2GraphicsMan::GetDisplayMode(int width, int height, unsigned int bpp, uns
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_SetDisplayMode);
 #ifdef SKIP_ASM
-
 /**
  * Switches to the display mode that matches a resolution and pixel formats.
  *
@@ -2787,9 +2717,6 @@ bool cPS2GraphicsMan::SetDisplayMode(int width, int height, unsigned int bpp, un
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_SetDisplayMode1);
 #ifdef SKIP_ASM
-
-
-
 /**
  * Switches the display to mode @p idx of DisplayModes unless it is already CurrentDisplayMode.
  *
@@ -2852,10 +2779,6 @@ void cPS2GraphicsMan::SetDTV(bool enable)
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_PushViewport);
 #ifdef SKIP_ASM
-
-
-
-
 extern "C" void cPS2GraphicsMan_sViewportStack_operatorE(sViewportStack* dst, sViewportStack* src);
 
 /**
@@ -2893,10 +2816,6 @@ void cPS2GraphicsMan::PushViewport()
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_PopViewport);
 #ifdef SKIP_ASM
-
-
-
-
 extern "C" void cPS2DeferManager_findOrAddScissor(void* table, void* key);
 
 /**
@@ -2938,8 +2857,6 @@ void cPS2GraphicsMan::PopViewport()
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_setClippedScissor);
 #ifdef SKIP_ASM
-
-
 /**
  * Clips a rectangle to the screen and stores it as the scissor box (mScissor).
  *
@@ -2994,11 +2911,6 @@ void cPS2GraphicsMan::setClippedScissor(float x, float y, float w, float rectHei
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_SetViewportWindow);
 #ifdef SKIP_ASM
-
-
-
-extern "C" void cPS2DeferManager_findOrAddScissor(void* table, void* key);
-
 /**
  * Sets the current viewport rectangle, kept inside the TV safe band, and updates the scissor.
  *
@@ -3106,7 +3018,6 @@ float cPS2GraphicsMan::GetViewportFOV()
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_GetViewportPerspective);
 #ifdef SKIP_ASM
-
 /**
  * Reads the current viewport's perspective (On Tour GetViewportPerspective(float& fov, float& minz, float& maxz)).
  *
@@ -3138,12 +3049,10 @@ struct sPtMatrix_6C58 {
 // reproduces (on the PS2 the float travels in $f12 either way). The host passes the arguments in the definition's
 // order.
 #ifdef HOST
-extern "C" void fSinCos(float* s, float* c, float angle);
 static inline void SinCos_6C58(float angle, float* s, float* c) { fSinCos(s, c, angle); }
 #else
 extern void SinCos_6C58(float angle, float* s, float* c) __asm__("fSinCos");
 #endif /* HOST */
-extern "C" float tanf(float x);
 
 // Scales a projection pair by the active letterbox mode's factors.
 static inline void ClampScale6C58(cPS2GraphicsMan* self, float& x, float& y)
@@ -3670,7 +3579,6 @@ void cPS2GraphicsMan::SetTVDisplayFormat(int mode)
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_SetTVDisplayFormat1);
 #ifdef SKIP_ASM
-
 /**
  * Sets the TV display format by copying the 0x14-byte tTVDisplayFormat @p src into mTVDisplayFormat.
  *
@@ -3693,13 +3601,8 @@ struct sRect_7A10 {
 };
 
 
-extern sDrawState sDrawState_s_defaultDrawState_rs7A10 __asm__("sDrawState_s_defaultDrawState");
-extern char cPS2GraphicsMan_intcHandlerTable[];
 extern "C" void cPS2DeferManager_buildDmaChains(void* ring, unsigned int* a, int* x, unsigned int* b, int* y);
-extern "C" void* WaitSema(int sema);  // WaitSema (returns in $2: the call clobbers v0)
-extern "C" void SignalSema(int sema);
 extern "C" void InvalidDCache(unsigned int start, unsigned int end);
-void func_00361F90(void* p);
 
 // old-style g++ 2.x vtable entry
 struct sVEnt_7A10 {
@@ -3763,11 +3666,11 @@ void cPS2GraphicsMan::DrawFrame()
     gfxBase->mGifCursor = gfxBase->mGifHalfStart = gfxBase->mGifBuffBase + gfxBase->mGifBuildIndex * 0x26600;
     InvalidDCache(gfxBase->mVifCursor, gfxBase->mVifCursor + 0xCCC80);
     InvalidDCache(gfxBase->mGifCursor, gfxBase->mGifCursor + 0x26600);
-    *gfxBase->m_pCurrentDrawState = sDrawState_s_defaultDrawState_rs7A10;
+    *gfxBase->m_pCurrentDrawState = sDrawState::s_defaultDrawState;
     gfxBase->mpDeferMan->resetFrame();
     gfxBase->mTexMan->func_003673D0();
     ResetViewport_7A10(this);
-    func_00361F90(cPS2GraphicsMan_intcHandlerTable);
+    func_00361F90(cPS2GraphicsMan::intcHandlerTable);
 }
 #endif
 
@@ -3922,7 +3825,6 @@ extern "C" void cPS2GraphicsMan_DrawSprite(cPS2GraphicsMan* self, t4Vector* pos,
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_DrawRotatedSprite);
 #ifdef SKIP_ASM
-
 // PORT: PS2-only VU0 inline asm (vector times scalar).
 static inline t4VectorInit Scale_81A0(const t4Vector& v, float s)
 {
@@ -4010,8 +3912,6 @@ static inline void Rot_81A0(t4Vector* out, const t4Matrix* m, const t4Vector& v)
 }
 
 
-extern "C" void cPS2GraphicsMan_computeMatrices(cPS2GraphicsMan* self);
-extern "C" void fSinCos(float* s, float* c, float angle);
 
 /**
  * Draws a camera-facing textured sprite rotated about its centre.
@@ -4366,7 +4266,7 @@ INCLUDE_ASM("render/particle", cPS2GraphicsMan_DrawString3D1);
 
 extern "C" ulong* cPS2ScratchPad_claimBuffer(int dma, unsigned int buf, int a2, int a3);
 extern "C" unsigned int cPS2ScratchPad_flushBufferTo(int dma, ulong* p, int a2);
-extern int SPRMan;
+extern int SPRMan_view __asm__("SPRMan");
 typedef int cQuad128_CF0 __attribute__((mode(TI)));
 
 // PORT: PS2-only VU0 inline asm (vector subtract); the PC port needs a C fallback.
@@ -4453,7 +4353,7 @@ void cPS2GraphicsMan::DrawString3D1(cFont& font, float x, float y, const unsigne
         computeMatrices();
     }
     unsigned int buf = mVifCursor;
-    ulong* packetHead = cPS2ScratchPad_claimBuffer(SPRMan, buf, -1, 0);
+    ulong* packetHead = cPS2ScratchPad_claimBuffer(SPRMan_view, buf, -1, 0);
     ulong* packetCursor = packetHead + 10;
     int nloop = 0;
     if (((&mViewportStack[0]))[mViewportDepth].mProjectionType != 0) {
@@ -4530,7 +4430,7 @@ void cPS2GraphicsMan::DrawString3D1(cFont& font, float x, float y, const unsigne
            ((int64_t)Bits_CF0(1.0f) << 32);
     packetHead[8] = (ulong)(nloop | 0x8000) | ((ulong)34816 << 47);
     packetHead[9] = 21074;
-    unsigned int next = cPS2ScratchPad_flushBufferTo(SPRMan, packetCursor, 4);
+    unsigned int next = cPS2ScratchPad_flushBufferTo(SPRMan_view, packetCursor, 4);
     cPS2DeferManager* ring = mpDeferMan;
     sPtRenderState* rs = ((sPtRenderState*)m_pCurrentDrawState);
     mVifCursor = next + 0x10;
@@ -4551,7 +4451,6 @@ void cPS2GraphicsMan::DrawString3D1(cFont& font, float x, float y, const unsigne
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_RenderTriStrip);
 #ifdef SKIP_ASM
-
 struct sPtEnt_9860 {
     sDrawState rs;                  // 0x00
     unsigned int buf;               // 0x14
@@ -4564,13 +4463,8 @@ struct sPtEnt_9860 {
 
 
 
-extern int cPS2GraphicsMan_triStripFirstFlag;
-extern int SPRMan;
 extern char D_12B0[];
 extern char D_12B8[];
-extern "C" ulong* cPS2ScratchPad_claimBuffer(int dma, unsigned int buf, int a2, int a3);
-extern "C" unsigned int cPS2ScratchPad_flushBufferTo(int dma, ulong* p, int a2);
-extern "C" void cPS2GraphicsMan_computeMatrices(cPS2GraphicsMan* self);
 
 static inline void QueueRecord_9860(cPS2GraphicsMan* self, unsigned int buf, unsigned int next, int flag)
 {
@@ -4591,10 +4485,10 @@ static inline void QueueRecord_9860(cPS2GraphicsMan* self, unsigned int buf, uns
 /**
  * Draws a triangle strip.
  *
- * Picks the VU program (D_12B0 once after cPS2GraphicsMan_triStripFirstFlag is set, else D_12B8) and the textured or untextured primitive from
- * the top draw state, then copies the vertices into DMA packets of at most 72 vertices; each new chunk starts again two
- * vertices back so the strip stays connected. Packets that would overflow the buffer are flushed with cPS2ScratchPad_flushBufferTo.
- * The bool argument On Tour has (isstatic) is not read.
+ * Picks the VU program (D_12B0 once after cPS2GraphicsMan::triStripFirstFlag is set, else D_12B8) and the textured or
+ * untextured primitive from the top draw state, then copies the vertices into DMA packets of at most 72 vertices; each
+ * new chunk starts again two vertices back so the strip stays connected. Packets that would overflow the buffer are
+ * flushed with cPS2ScratchPad_flushBufferTo. The bool argument On Tour has (isstatic) is not read.
  *
  * @param numVerts  the number of vertices (On Tour numverts)
  * @param src  the vertices
@@ -4603,12 +4497,12 @@ static inline void QueueRecord_9860(cPS2GraphicsMan* self, unsigned int buf, uns
 void cPS2GraphicsMan::RenderTriStrip(int numVerts, tBxVertex* src, int)
 {
     unsigned int prog;
-    if (cPS2GraphicsMan_triStripFirstFlag) {
+    if (cPS2GraphicsMan::triStripFirstFlag) {
         prog = (unsigned int)D_12B0 >> 3;
     } else {
         prog = (unsigned int)D_12B8 >> 3;
     }
-    cPS2GraphicsMan_triStripFirstFlag = 0;
+    cPS2GraphicsMan::triStripFirstFlag = 0;
     m_pCurrentDrawState->m_bitGroups[0] = (((int)(m_pCurrentDrawState)->m_bitGroups[0]) & ~0x3C0) | 0xC0;
     (*(int*)&m_pCurrentDrawState->m_bitGroups[3]) &= 0xC0000000;
     if (mMatricesValid == 0) {
@@ -4623,7 +4517,7 @@ void cPS2GraphicsMan::RenderTriStrip(int numVerts, tBxVertex* src, int)
         prim = 76;
         regs = 1055;
     }
-    int dma = SPRMan;
+    int dma = SPRMan_view;
     unsigned int buf = mVifCursor;
     ulong* packet = cPS2ScratchPad_claimBuffer(dma, buf, -1, 0);
     int qwc = ((cPS2ScratchPad*)dma)->mBlockSize;
@@ -4680,13 +4574,8 @@ struct sPtMatrix_A260 {
     float m[4][4];
 } __attribute__((aligned(16)));
 
-extern "C" ulong* cPS2ScratchPad_claimBuffer(int dma, unsigned int buf, int a2, int a3);
 
-extern int SPRMan;
 
-extern int cPS2GraphicsMan_triStripFirstFlag;
-extern char D_12B0[];
-extern char D_12B8[];
 
 static inline ulong gsPrim_A260(int prim)
 {
@@ -4701,8 +4590,8 @@ static inline ulong gsPrim_A260(int prim)
  * cursor in mStripCursor) it writes a DMA cnt tag (n * 3 + 4 qwords), a VIF UNPACK header and a PACKED GIF tag for @p n
  * loops of three registers: PRIM 0x5C (Gouraud, textured, blended tri strip) with ST, RGBAQ, XYZ2 when the draw state
  * has a texture, else PRIM 0x4C with NOP, RGBAQ, XYZ2. After the n * 3 quadwords of vertex space it adds a VIF MSCAL of
- * the VU1 program at D_12B0 when the flag cPS2GraphicsMan_triStripFirstFlag is set (clearing it) or D_12B8 otherwise. cPS2GraphicsMan_endTriStripPacket closes the
- * packet. cSpeedBoostFX_render uses the pair.
+ * the VU1 program at D_12B0 when the flag cPS2GraphicsMan::triStripFirstFlag is set (clearing it) or D_12B8 otherwise.
+ * cPS2GraphicsMan_endTriStripPacket closes the packet. cSpeedBoostFX_render uses the pair.
  *
  * @param n  the number of vertices
  * @return the vertex area: @p n entries of three quadwords (ST or unused, RGBAQ, XYZ2)
@@ -4710,10 +4599,10 @@ static inline ulong gsPrim_A260(int prim)
 // PORT: PS2-only GS packet build (DMA tag + GIF tag + PRIM/TEX registers).
 ulong* cPS2GraphicsMan::beginTriStripPacket(int n)
 {
-    unsigned int addr = (cPS2GraphicsMan_triStripFirstFlag ? (unsigned int)D_12B0 : (unsigned int)D_12B8) >> 3;
+    unsigned int addr = (cPS2GraphicsMan::triStripFirstFlag ? (unsigned int)D_12B0 : (unsigned int)D_12B8) >> 3;
     int primType;
     int64_t regList;
-    cPS2GraphicsMan_triStripFirstFlag = 0;
+    cPS2GraphicsMan::triStripFirstFlag = 0;
     ((sPtRenderState*)m_pCurrentDrawState)->m_bitGroups[0]
             = (((sPtRenderState*)m_pCurrentDrawState)->m_bitGroups[0] & ~0x3C0) | 0xC0;
     ((sPtRenderState*)m_pCurrentDrawState)->m_bitGroups[3] &= 0xC0000000;
@@ -4729,7 +4618,7 @@ ulong* cPS2GraphicsMan::beginTriStripPacket(int n)
     }
     unsigned int buf = mVifCursor;
     mStripPacketStart = buf;
-    (*(ulong**)&mStripCursor) = cPS2ScratchPad_claimBuffer(SPRMan, buf, -1, 0);
+    (*(ulong**)&mStripCursor) = cPS2ScratchPad_claimBuffer(SPRMan_view, buf, -1, 0);
     ((ulong*)mStripCursor)[0] = (n * 3 + 4) | 0x10000000;
     ((ulong*)mStripCursor)[1] = 0;
     ((ulong*)mStripCursor)[2] = 0;
@@ -4751,7 +4640,6 @@ ulong* cPS2GraphicsMan::beginTriStripPacket(int n)
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_endTriStripPacket);
 #ifdef SKIP_ASM
-
 struct sPtEnt_A430 {
     sDrawState rs;                  // 0x00
     unsigned int buf;               // 0x14
@@ -4763,8 +4651,6 @@ struct sPtEnt_A430 {
 
 
 
-extern int SPRMan;
-extern "C" unsigned int cPS2ScratchPad_flushBufferTo(int dma, ulong* p, int a2);
 
 /**
  * Closes the packet opened by cPS2GraphicsMan_beginTriStripPacket and queues it in the deferred draw list.
@@ -4779,7 +4665,7 @@ extern "C" unsigned int cPS2ScratchPad_flushBufferTo(int dma, ulong* p, int a2);
 // PORT: uncached (0x30000000) pointers held in int.
 void cPS2GraphicsMan::endTriStripPacket()
 {
-    unsigned int next = cPS2ScratchPad_flushBufferTo(SPRMan, ((ulong*)mStripCursor), 4);
+    unsigned int next = cPS2ScratchPad_flushBufferTo(SPRMan_view, ((ulong*)mStripCursor), 4);
     mVifCursor = next;
     unsigned int buf = mStripPacketStart;
     cPS2DeferManager* ring = mpDeferMan;
@@ -4805,11 +4691,7 @@ void cPS2GraphicsMan::endTriStripPacket()
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_CreateGridMesh);
 #ifdef SKIP_ASM
-
-
-
 // PORT: EA's placement form of operator new (bx/memman: the tagged cMemMan allocation).
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 
 /**
  * Creates a grid mesh of the given size.
@@ -4853,8 +4735,6 @@ struct sPtQuadF {
 extern char D_80[];
 extern char D_70[];
 extern char D_398[];
-extern int cRenderToggles_m_DisablePlayerStrips;
-extern int cRenderToggles_m_DisableCharacterSpecular;
 
 
 
@@ -4965,7 +4845,7 @@ static inline void SetField_A610(unsigned int& w, int shift, int width, int v)
 
 static inline void SetTest_A610(cPS2GraphicsMan* self)
 {
-    if (cRenderToggles_m_DisableCharacterSpecular == 0) {
+    if (cRenderToggles::m_DisableCharacterSpecular == 0) {
         SetField_A610(self->m_pCurrentDrawState->m_bitGroups[1], 7, 5, 0x11);
     } else {
         SetField_A610(self->m_pCurrentDrawState->m_bitGroups[1], 7, 5, 3);
@@ -4987,10 +4867,10 @@ static inline void SetTex2_A610(cPS2GraphicsMan* self, int t)
 /**
  * Draws a skinned character model.
  *
- * Unless cRenderToggles_m_DisablePlayerStrips is set: pushes the draw state, starts the batch with slot 124 (cPS2GraphicsMan_InitCharMatrices, InitCharMatrices) and
- * walks the model's chunks, binding each chunk's texture and emitting its geometry with the bone matrices. With @p
- * shadow set it changes the draw state for the shadow pass (alpha and Z-test fields) and skips the per-chunk material
- * flags.
+ * Unless cRenderToggles::m_DisablePlayerStrips is set: pushes the draw state, starts the batch with slot 124
+ * (cPS2GraphicsMan_InitCharMatrices, InitCharMatrices) and walks the model's chunks, binding each chunk's texture and
+ * emitting its geometry with the bone matrices. With @p shadow set it changes the draw state for the shadow pass
+ * (alpha and Z-test fields) and skips the per-chunk material flags.
  *
  * @param mdfheader  the model header
  * @param base  the model data the header's offsets are relative to
@@ -5000,7 +4880,7 @@ static inline void SetTex2_A610(cPS2GraphicsMan* self, int t)
 void cPS2GraphicsMan::DrawCharModel(const tMdfModelHeader* mdfheader, const char* base, float, int shadow, int)
 {
     sMdl_A610* mdl = (sMdl_A610*)mdfheader;
-    if (cRenderToggles_m_DisablePlayerStrips == 0) {
+    if (cRenderToggles::m_DisablePlayerStrips == 0) {
         m_pCurrentDrawState[1] = *(m_pCurrentDrawState);
         (m_pCurrentDrawState)++;
         InitCharMatrices(1.0f);
@@ -5251,8 +5131,6 @@ struct sMdl_B548 {
     short nbones;                   // 0x48
 };
 
-extern char D_80[];
-extern char D_70[];
 
 // PORT: PS2-only VU0 inline asm (64-byte matrix copy).
 static inline void CopyMtx_B548(void* dst, const sMat_B548* src)
@@ -5525,12 +5403,9 @@ extern "C" bool gs_isZFormatCompatible(void* self, int psmA, int psmB)
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_applyDisplayMode);
 #ifdef SKIP_ASM
-extern "C" void FlushCache(int);
 extern "C" void cTextureMan_freeAllHeapBlocks(int gs);
 extern "C" int cTextureMan_allocLockedPages(int gs, int size);
 extern "C" void cPS2GraphicsMan_flipDisplayBuffers(cPS2GraphicsMan* self, int arg1, int arg2);
-extern "C" void TIMER_setHblankRate(int a);
-extern "C" void sceGsResetGraph(int a, int b, int c, int d);
 
 
 /**
@@ -5774,8 +5649,6 @@ void cPS2GraphicsMan::setDitherMatrix(int* src)
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_setBrightnessColour);
 #ifdef SKIP_ASM
-extern "C" int fptoui(float f);
-
 static inline float clamp_C570(float x, float hi)
 {
     return x >= 0.0f ? MinOf(x, hi) : 0.0f;
@@ -5864,8 +5737,6 @@ float cPS2GraphicsMan::getScreenFade()
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_InitTextures);
 #ifdef SKIP_ASM
-extern "C" void MEM_fill(void* dst, int c, int n);
-
 /**
  * Clears the texture table mTextureAdded (0x1F40 bytes) and sets the texture manager's memory type
  * (cTextureMan_SetTextureMemType).
@@ -5879,7 +5750,6 @@ void cPS2GraphicsMan::InitTextures(int memtype)
 }
 #endif
 
-extern "C" void* MEM_copy(void*, void*, int);
 
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_PlatformUploadTextures__FPv);
@@ -5899,7 +5769,6 @@ void cPS2GraphicsMan::PlatformUploadTextures()
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_PlatformPurgeTextures);
 #ifdef SKIP_ASM
-
 /**
  * Removes every loaded texture: for each of the 2000 slots with a non-zero mTextureUploaded entry calls virtual slot 50
  * (the remove) with its index.
@@ -5933,11 +5802,7 @@ void cPS2GraphicsMan::SetTextureMemType(int memType)
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_AddTexture);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" double fptodp(float f);
-extern "C" double dlog_C8C0(double) __asm__("log");
 extern "C" double dpmul(double, double);
-extern "C" double dpsub(double, double);
-extern "C" int dtoi_C8C0(double) __asm__("dptoli");
 
 static inline int clampZ_C8C0(int v, int lo, int hi)
 {
@@ -6014,11 +5879,11 @@ int cPS2GraphicsMan::AddTexture(const SHAPE* pShp, const char* textureName, int 
         flags >> 28, fmt, cls, (const char*)pal, lockType, copyMem, bindId);
     if ((src->flags & 0xF0000000) != 0 && src->centerx != 0) {
         double lodValue = fptodp(240.0f / ((float)src->centerx * (1.0f / 16384.0f)));
-        lodValue = dlog_C8C0(lodValue);
+        lodValue = log(lodValue);
         lodValue = dpmul(lodValue, 1.4426950408889634);
         lodValue = dpsub(0.0, lodValue);
         lodValue = dpmul(lodValue, 16.0);
-        int k = dtoi_C8C0(lodValue);
+        int k = dptoli(lodValue);
         k = clampZ_C8C0(k, -0x7FF, -135);
         setTextureFilter(textureId, 5, 1, 0, k);
     }
@@ -6029,7 +5894,6 @@ int cPS2GraphicsMan::AddTexture(const SHAPE* pShp, const char* textureName, int 
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_AddTexture1);
 #ifdef SKIP_ASM
-
 /**
  * Creates a texture in the texture manager (cTextureMan_AddTexture on mTexMan) and marks its id in mTextureAdded.
  *
@@ -6063,7 +5927,6 @@ int cPS2GraphicsMan::AddTexture1(const char* pixels, const char* name, unsigned 
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_RemoveTexture);
 #ifdef SKIP_ASM
-
 /**
  * Removes texture @p idx from the texture manager (cTextureMan_RemoveTexture) and clears its slot in mTextureUploaded.
  *
@@ -6166,8 +6029,6 @@ void cPS2GraphicsMan::CreateScreenGrabTexture(tScreenGrabHandle& out, unsigned i
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_RemoveScreenGrabTexture);
 #ifdef SKIP_ASM
-
-
 /**
  * Releases a screen-grab texture: when the handle's texture id is not kNoScreenGrab (-1), frees it in the texture
  * manager (cTextureMan_unlockTexture), removes it (virtual slot 50) and sets the id to kNoScreenGrab.
@@ -6190,9 +6051,6 @@ INCLUDE_ASM("render/particle", cPS2GraphicsMan_TakeScreenGrab);
 // From peak3project's fork (github.com/peak3project/ssx3).
 #include "bx/math3d.h"
 
-extern "C" ulong* cPS2ScratchPad_claimBuffer(int dma, unsigned int buf, int a2, int a3);
-extern "C" unsigned int cPS2ScratchPad_flushBufferTo(int dma, ulong* p, int a2);
-extern int SPRMan;
 typedef int cQuad128_CC98 __attribute__((mode(TI)));
 
 /**
@@ -6216,7 +6074,7 @@ void cPS2GraphicsMan::TakeScreenGrab(const tScreenGrabHandle& screenGrabHandle)
     int dispBlock = mDisplayBufferAddress << 5;
     int dispBufferWidth = mDisplayBufferWidth;
     unsigned int zbufPage = mCurrentZBufferPage;
-    ulong* packet = cPS2ScratchPad_claimBuffer(SPRMan, buf, -1, 0);
+    ulong* packet = cPS2ScratchPad_claimBuffer(SPRMan_view, buf, -1, 0);
     *(cQuad128_CC98*)packet = 0x10000013;
     packet[2] = 0;
     packet[3] = 0x5000001200000000UL;
@@ -6265,7 +6123,7 @@ void cPS2GraphicsMan::TakeScreenGrab(const tScreenGrabHandle& screenGrabHandle)
                 (ulong)(mScissor[1] + (mScissor[3] - 1)) << 48;
     packet[3] = 0x40;
     packet += 4;
-    unsigned int next = cPS2ScratchPad_flushBufferTo(SPRMan, packet, 4);
+    unsigned int next = cPS2ScratchPad_flushBufferTo(SPRMan_view, packet, 4);
     mVifCursor = next;
     cPS2DeferManager* ring = mpDeferMan;
     sDrawState* rs = m_pCurrentDrawState;
@@ -6312,10 +6170,7 @@ INCLUDE_ASM("render/particle", cPS2GraphicsMan_SetNewTextureData);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
-void* operator_new_D0B0(unsigned int, char*, unsigned int, int) __asm__("operator_new__FUi");
-extern "C" int MEM_move(void* dst, void* src, int n);
 extern "C" unsigned int unpack(void* src, void* dst);
-extern "C" void* MEM_free(void* p);
 
 /**
  * Replaces the texels of texture @p textureId with an EA shape record's, unpacking a compressed record first.
@@ -6387,8 +6242,8 @@ void cPS2GraphicsMan::SetNewTextureData(int textureId, const SHAPE* objp, int co
     if (ob[16] == kREFPACK_TYPE && ob[17] == kREFPACK_MAGIC) {
         unsigned int size = (ob[18] << 16 | ob[19] << 8 | ob[20]) + 0x10;
         allocated = 1;
-        unpackedCopy = (char*)operator_new_D0B0(size, "unpack", 0x80000100, 0);
-        MEM_move(unpackedCopy, obj, 0x10);
+        unpackedCopy = (char*)operator_new(size, "unpack", 0x80000100, 0);
+        MEM_move((unsigned char*)unpackedCopy, (unsigned char*)obj, 0x10);
         char* payload = unpackedCopy + 0x10;
         unpack(afterHeader, payload);
         *(unsigned char*)unpackedCopy &= 0x7F;
@@ -6416,7 +6271,6 @@ void cPS2GraphicsMan::SetNewTextureData(int textureId, const SHAPE* objp, int co
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_SetNewTextureData1);
 #ifdef SKIP_ASM
-
 /**
  * Replaces a texture's pixels and CLUT from raw data: forwards all arguments to cTextureMan_SetNewTextureData on mTexMan.
  *
@@ -6445,11 +6299,6 @@ void cPS2GraphicsMan::SetNewTextureData1(int texId, const char* pixels, unsigned
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_LockFrameToTexture);
 #ifdef SKIP_ASM
-
-
-
-
-
 /**
  * Redirects drawing into a locked texture.
  *
@@ -6490,10 +6339,6 @@ bool cPS2GraphicsMan::LockFrameToTexture(int idx, int)
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_RestoreFrameLock);
 #ifdef SKIP_ASM
-
-
-
-
 /**
  * Points drawing back at the normal frame buffer after cPS2GraphicsMan_LockFrameToTexture().
  *
@@ -6595,7 +6440,6 @@ void cPS2GraphicsMan::writeFrameRegPacket(ulong** pp, int frameMask, int mode)
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_AddLockedFrameTexture__FPv);
 #ifdef SKIP_ASM
-
 /**
  * Creates a texture the frame can later be rendered into.
  *
@@ -6616,8 +6460,6 @@ int cPS2GraphicsMan::AddLockedFrameTexture(int width, int height, int texelForma
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_AddProjectiveTexture);
 #ifdef SKIP_ASM
-
-
 /**
  * Appends a projected texture to mProjTextures and increments mNumShdw (On Tour AddProjectiveTexture(pos,
  * clipMat, projMat, intensity, texid)). There is no bound check on the 8-entry array.
@@ -6643,10 +6485,6 @@ void cPS2GraphicsMan::AddProjectiveTexture(const t4Vector& pos, const t4Matrix& 
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_ShadowClearLockTexture);
 #ifdef SKIP_ASM
-
-
-
-
 extern "C" void cTextureMan_ShadowClearLockTexture_D800(void* texset, int idx, const tARGB& color, unsigned int* buf)
     __asm__("cTextureMan_ShadowClearLockTexture");
 
@@ -6728,7 +6566,6 @@ int cPS2GraphicsMan::GetTextureHeight(int idx)
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_computeMatrices);
 #ifdef SKIP_ASM
-
 extern "C" void cPS2DeferManager_findOrAddViewState(void* ring, t4Matrix* m);
 
 /**
@@ -6762,10 +6599,6 @@ void cPS2GraphicsMan::computeMatrices()
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_GetOutCode);
 #ifdef SKIP_ASM
-
-
-extern "C" void cPS2GraphicsMan_computeMatrices(cPS2GraphicsMan* self);
-
 // PORT: PS2-only VU0 inline asm (matrix * vector).
 static inline t4Vector mtxApplyDBE8(t4Matrix* m, const t4Vector& v)
 {
@@ -6955,7 +6788,6 @@ int cPS2GraphicsMan::ClipBoundBox(const t4Vector& minp, const t4Vector& maxp, co
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_projectToScreen);
 #ifdef SKIP_ASM
-
 /**
  * Projects @p point to the screen: transforms it by mNetMatrix with VU0, divides by w, then multiplies by mScreenScale
  * and adds mScreenOffset.
@@ -7007,7 +6839,6 @@ t4Vector cPS2GraphicsMan::projectToScreen(t4Vector* point)
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_transformByNetMatrix);
 #ifdef SKIP_ASM
-
 /**
  * Transforms @p point by mNetMatrix with VU0 and returns the result, without the divide by w.
  *
@@ -7059,7 +6890,6 @@ t4Vector cPS2GraphicsMan::transformByNetMatrix(t4Vector* point)
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_CheckProjectiveTexturesHits);
 #ifdef SKIP_ASM
-
 /**
  * Returns a bit mask of the projective textures whose clip volume a box is not outside of (GM_CLIPCODE_OUTSIDE).
  *
@@ -7199,7 +7029,6 @@ INCLUDE_ASM("render/particle", cPS2GraphicsMan_RenderModel);
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_GetMeshQuad);
 #ifdef SKIP_ASM
-
 struct sCol0380 {
     unsigned short r : 5;
     unsigned short g : 5;
@@ -7279,12 +7108,7 @@ struct sPtEnt_0518 {
     char pad_0x20[0x60];
 };
 
-extern int cRenderToggles_m_DisableStaticEmitters;
-extern int SPRMan;
 extern char D_0[];
-extern "C" ulong* cPS2ScratchPad_claimBuffer(int dma, unsigned int buf, int a2, int a3);
-extern "C" unsigned int cPS2ScratchPad_flushBufferTo(int dma, ulong* p, int a2);
-extern "C" void cPS2GraphicsMan_computeMatrices(cPS2GraphicsMan* self);
 
 static inline void CopyQuads_0518(ulong** pp, const void* srcp, int n)
 {
@@ -7300,15 +7124,15 @@ static inline void CopyQuads_0518(ulong** pp, const void* srcp, int n)
 /**
  * Draws a static particle system.
  *
- * Does nothing while cRenderToggles_m_DisableStaticEmitters is set. Pushes the render state with the particle mode, copies 21 qwords of @p obj (the
- * tParticleEmitter) into a packet followed by a VIF call of the microprogram, queues it on the render ring and pops the
- * state.
+ * Does nothing while cRenderToggles::m_DisableStaticEmitters is set. Pushes the render state with the particle mode,
+ * copies 21 qwords of @p obj (the tParticleEmitter) into a packet followed by a VIF call of the microprogram, queues
+ * it on the render ring and pops the state.
  *
  * @param emitter  the particle emitter
  */
 void cPS2GraphicsMan::RenderParticleEmitter(const tParticleEmitter& emitter)
 {
-    if (cRenderToggles_m_DisableStaticEmitters != 0)
+    if (cRenderToggles::m_DisableStaticEmitters != 0)
         return;
     m_pCurrentDrawState[1] = *m_pCurrentDrawState;
     m_pCurrentDrawState++;
@@ -7318,7 +7142,7 @@ void cPS2GraphicsMan::RenderParticleEmitter(const tParticleEmitter& emitter)
     m_pCurrentDrawState->m_bitGroups[2] &= 0xE00003FF;
     m_pCurrentDrawState->m_bitGroups[2] = ((int)m_pCurrentDrawState->m_bitGroups[2] & ~0x3E0) | 0xE0;
     unsigned int buf = mVifCursor;
-    ulong* packet = cPS2ScratchPad_claimBuffer(SPRMan, buf, -1, 0);
+    ulong* packet = cPS2ScratchPad_claimBuffer(SPRMan_view, buf, -1, 0);
     packet[0] = 0x10000017;
     packet[1] = 0;
     packet[2] = 0;
@@ -7328,7 +7152,7 @@ void cPS2GraphicsMan::RenderParticleEmitter(const tParticleEmitter& emitter)
     packet[0] = (ulong)(((unsigned int)D_0 >> 3) | 0x14000000) << 32;
     packet[1] = (ulong)34816 << 45;
     packet += 2;
-    mVifCursor = cPS2ScratchPad_flushBufferTo(SPRMan, packet, 4);
+    mVifCursor = cPS2ScratchPad_flushBufferTo(SPRMan_view, packet, 4);
     if (mMatricesValid == 0) {
         computeMatrices();
     }
@@ -7353,7 +7177,6 @@ void cPS2GraphicsMan::RenderParticleEmitter(const tParticleEmitter& emitter)
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_RenderDynamicParticleEmitter);
 #ifdef SKIP_ASM
-
 struct sPtEnt_07A0 {
     sDrawState rs;                  // 0x00
     unsigned int buf;               // 0x14
@@ -7377,12 +7200,7 @@ struct sHdr_07A0 {
     float v;
 } __attribute__((aligned(16)));
 
-extern int cRenderToggles_m_DisableDynamicEmitters;
-extern int SPRMan;
 extern char D_510[];
-extern "C" ulong* cPS2ScratchPad_claimBuffer(int dma, unsigned int buf, int a2, int a3);
-extern "C" unsigned int cPS2ScratchPad_flushBufferTo(int dma, ulong* p, int a2);
-extern "C" void cPS2GraphicsMan_computeMatrices(cPS2GraphicsMan* self);
 
 static inline int Wrap_07A0(int i, int start, int m)
 {
@@ -7403,13 +7221,14 @@ static inline void CopyQuads_07A0(ulong** pp, const void* srcp, int n)
 /**
  * Uploads a dynamic emitter's sub-emitter trail to VU1 in blocks of 64 and queues each block for drawing.
  *
- * Returns at once when cRenderToggles_m_DisableDynamicEmitters (menu "Disable Dynamic Emitters") is set. Sets bits 6-9 of the draw state's first
- * word to 4 and keeps only the top two bits of its fourth, rebuilding the matrices first (cPS2GraphicsMan_computeMatrices) when
- * mMatricesValid is 0. For each block of up to 64 of the m_numSubEmitters entries (n / 64 + 1 blocks) it claims a
- * scratchpad ring buffer (cPS2ScratchPad_claimBuffer at mVifCursor) and writes a DMA/VIF header, the 21 quadwords of m_emitter, a
- * block header {count, NumParticles / m_numSubEmitters, its float, that float * first index * TimeStep}, the block's
- * m_positions entries (oldest first from m_subEmitterId + 1, wrapping) plus the next entry, padding to 64, the same for
- * m_velocities, and a VIF MSCAL of the microprogram at D_510.
+ * Returns at once when cRenderToggles::m_DisableDynamicEmitters (menu "Disable Dynamic Emitters") is set. Sets bits
+ * 6-9 of the draw state's first word to 4 and keeps only the top two bits of its fourth, rebuilding the matrices first
+ * (cPS2GraphicsMan_computeMatrices) when mMatricesValid is 0. For each block of up to 64 of the m_numSubEmitters
+ * entries (n / 64 + 1 blocks) it claims a scratchpad ring buffer (cPS2ScratchPad_claimBuffer at mVifCursor) and writes
+ * a DMA/VIF header, the 21 quadwords of m_emitter, a block header {count, NumParticles / m_numSubEmitters, its float,
+ * that float * first index * TimeStep}, the block's m_positions entries (oldest first from m_subEmitterId + 1,
+ * wrapping) plus the next entry, padding to 64, the same for m_velocities, and a VIF MSCAL of the microprogram at
+ * D_510.
  *
  * It flushes the buffer (cPS2ScratchPad_flushBufferTo) and stores the result in mVifCursor; while mpDeferMan holds fewer than 2600
  * entries, a 0x80-byte entry is appended to it with the current draw state (*m_pCurrentDrawState, low 5 bits of its
@@ -7422,7 +7241,7 @@ static inline void CopyQuads_07A0(ulong** pp, const void* srcp, int n)
 // PORT: uncached (0x30000000) pointers and VU microprogram addresses held in int; 64-bit GS words are `ulong`.
 void cPS2GraphicsMan::RenderDynamicParticleEmitter(const cDynamicEmitter* obj)
 {
-    if (cRenderToggles_m_DisableDynamicEmitters != 0)
+    if (cRenderToggles::m_DisableDynamicEmitters != 0)
         return;
     m_pCurrentDrawState->m_bitGroups[0] = (((int)(m_pCurrentDrawState)->m_bitGroups[0]) & ~0x3C0) | 0x100;
     (*(int*)&m_pCurrentDrawState->m_bitGroups[3]) &= 0xC0000000;
@@ -7437,7 +7256,7 @@ void cPS2GraphicsMan::RenderDynamicParticleEmitter(const cDynamicEmitter* obj)
     int nb = n / 64 + 1;
     for (int i = 0; i < nb; i++) {
         unsigned int buf = mVifCursor;
-        ulong* writePtr = cPS2ScratchPad_claimBuffer(SPRMan, buf, -1, 0);
+        ulong* writePtr = cPS2ScratchPad_claimBuffer(SPRMan_view, buf, -1, 0);
         writePtr[0] = 0x1000009A;
         writePtr[1] = 0;
         writePtr[2] = 0;
@@ -7485,7 +7304,7 @@ void cPS2GraphicsMan::RenderDynamicParticleEmitter(const cDynamicEmitter* obj)
         writePtr[0] = (ulong)(((unsigned int)D_510 >> 3) | 0x14000000) << 32;
         writePtr[1] = (ulong)34816 << 45;
         writePtr += 2;
-        unsigned int next = cPS2ScratchPad_flushBufferTo(SPRMan, writePtr, 4);
+        unsigned int next = cPS2ScratchPad_flushBufferTo(SPRMan_view, writePtr, 4);
         mVifCursor = next;
         cPS2DeferManager* ring = mpDeferMan;
         sDrawState* rs = m_pCurrentDrawState;
@@ -7520,11 +7339,6 @@ struct sPtSegHdr {
     float v;
 } __attribute__((aligned(16)));
 
-extern "C" ulong* cPS2ScratchPad_claimBuffer(int dma, unsigned int buf, int a2, int a3);
-extern "C" unsigned int cPS2ScratchPad_flushBufferTo(int dma, ulong* p, int a2);
-extern "C" void MEM_fill(void* dst, int c, int n);
-extern int SPRMan;
-extern int cRenderToggles_m_DisableDynamicEmitters;
 // Copies n packet quadwords to *pp and advances it.
 static inline void CopyQuads(ulong** pp, const void* srcp, int n)
 {
@@ -7547,11 +7361,12 @@ extern char D_F10[];
 /**
  * Uploads a coloured dynamic emitter's sub-emitter trail to VU1 in blocks of 43 and queues each block for drawing.
  *
- * Returns at once when cRenderToggles_m_DisableDynamicEmitters (menu "Disable Dynamic Emitters") is set. Sets bits 6-9 of the draw state's first
- * word to 4 and keeps only the top two bits of its fourth, rebuilding the matrices first (cPS2GraphicsMan_computeMatrices) when
- * mMatricesValid is 0. Works like cPS2GraphicsMan_RenderDynamicParticleEmitter with blocks of 43 entries (n / 43 + 1
- * blocks) and, after the positions and velocities, a VIF code and the block's 4-byte m_colours entries (wrapping, plus
- * the next one) as 11 quadwords. The microprogram is D_F10 when m_IsAvalanche is set, else D_A00.
+ * Returns at once when cRenderToggles::m_DisableDynamicEmitters (menu "Disable Dynamic Emitters") is set. Sets bits
+ * 6-9 of the draw state's first word to 4 and keeps only the top two bits of its fourth, rebuilding the matrices first
+ * (cPS2GraphicsMan_computeMatrices) when mMatricesValid is 0. Works like cPS2GraphicsMan_RenderDynamicParticleEmitter
+ * with blocks of 43 entries (n / 43 + 1 blocks) and, after the positions and velocities, a VIF code and the block's
+ * 4-byte m_colours entries (wrapping, plus the next one) as 11 quadwords. The microprogram is D_F10 when m_IsAvalanche
+ * is set, else D_A00.
  *
  * Each block is flushed (cPS2ScratchPad_flushBufferTo) into mVifCursor and, while mpDeferMan holds fewer than 2600 entries, a
  * 0x80-byte entry is appended to it with the current draw state (*m_pCurrentDrawState, low 5 bits of its third word
@@ -7563,7 +7378,7 @@ extern char D_F10[];
 // PORT: uncached (0x30000000) pointers and VU microprogram addresses held in int; 64-bit GS words are `ulong`.
 void cPS2GraphicsMan::RenderDynamicParticleEmitter1(const cDynamicColourEmitter* obj)
 {
-    if (cRenderToggles_m_DisableDynamicEmitters != 0)
+    if (cRenderToggles::m_DisableDynamicEmitters != 0)
         return;
     m_pCurrentDrawState->m_bitGroups[0] = ((int)m_pCurrentDrawState->m_bitGroups[0] & ~0x3C0) | 0x100;
     m_pCurrentDrawState->m_bitGroups[3] &= 0xC0000000;
@@ -7579,7 +7394,7 @@ void cPS2GraphicsMan::RenderDynamicParticleEmitter1(const cDynamicColourEmitter*
     unsigned int prog = (unsigned int)(obj->m_IsAvalanche != 0 ? D_F10 : D_A00) >> 3;
     for (int i = 0; i < nb; i++) {
         unsigned int buf = mVifCursor;
-        ulong* writePtr = cPS2ScratchPad_claimBuffer(SPRMan, buf, -1, 0);
+        ulong* writePtr = cPS2ScratchPad_claimBuffer(SPRMan_view, buf, -1, 0);
         writePtr[0] = 0x1000007C;
         writePtr[1] = 0;
         writePtr[2] = 0;
@@ -7639,7 +7454,7 @@ void cPS2GraphicsMan::RenderDynamicParticleEmitter1(const cDynamicColourEmitter*
         writePtr[0] = (ulong)(prog | 0x14000000) << 32;
         writePtr[1] = (ulong)34816 << 45;
         writePtr += 2;
-        unsigned int next = cPS2ScratchPad_flushBufferTo(SPRMan, writePtr, 4);
+        unsigned int next = cPS2ScratchPad_flushBufferTo(SPRMan_view, writePtr, 4);
         mVifCursor = next;
         cPS2DeferManager* ring = mpDeferMan;
         sDrawState* rs = m_pCurrentDrawState;
@@ -7664,7 +7479,6 @@ void cPS2GraphicsMan::RenderDynamicParticleEmitter1(const cDynamicColourEmitter*
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_RenderSnowBoxFlakes);
 #ifdef SKIP_ASM
-
 struct sPtEnt_1310 {
     sDrawState rs;                  // 0x00
     unsigned int buf;               // 0x14
@@ -7691,11 +7505,6 @@ struct sMat_1310 {
 
 
 
-extern int SPRMan;
-extern char D_0[];
-extern "C" ulong* cPS2ScratchPad_claimBuffer(int dma, unsigned int buf, int a2, int a3);
-extern "C" unsigned int cPS2ScratchPad_flushBufferTo(int dma, ulong* p, int a2);
-extern "C" void cPS2GraphicsMan_computeMatrices(cPS2GraphicsMan* self);
 
 // PORT: PS2-only VU0 inline asm (4x4 matrix product).
 static inline sMat_1310 MulMat_1310(const sMat_1310& a, const sMat_1310& b)
@@ -7780,7 +7589,7 @@ void cPS2GraphicsMan::RenderSnowBoxFlakes(const tSnowBoxData& obj)
     }
     sMat_1310 xform = MulMat_1310(*(sMat_1310*)&mViewProj, (*(sMat_1310*)&obj.mSnowBoxToWorldMatrix));
     unsigned int buf = mVifCursor;
-    ulong* packet = cPS2ScratchPad_claimBuffer(SPRMan, buf, -1, 0);
+    ulong* packet = cPS2ScratchPad_claimBuffer(SPRMan_view, buf, -1, 0);
     packet[0] = 0x1000000D;
     packet[1] = 0;
     packet[2] = 0;
@@ -7803,7 +7612,7 @@ void cPS2GraphicsMan::RenderSnowBoxFlakes(const tSnowBoxData& obj)
     packet[0] = (ulong)(((unsigned int)D_0 >> 3) | 0x14000000) << 32;
     packet[1] = (ulong)34816 << 45;
     packet += 2;
-    unsigned int next = cPS2ScratchPad_flushBufferTo(SPRMan, packet, 4);
+    unsigned int next = cPS2ScratchPad_flushBufferTo(SPRMan_view, packet, 4);
     mVifCursor = next;
     cPS2DeferManager* ring = mpDeferMan;
     sDrawState* rs = m_pCurrentDrawState;
@@ -7828,7 +7637,6 @@ void cPS2GraphicsMan::RenderSnowBoxFlakes(const tSnowBoxData& obj)
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_RenderSnowBoxFluffs);
 #ifdef SKIP_ASM
-
 struct sPtEnt_16F0 {
     sDrawState rs;                  // 0x00
     unsigned int buf;               // 0x14
@@ -7855,11 +7663,7 @@ struct sMat_16F0 {
 
 
 
-extern int SPRMan;
 extern char D_408[];
-extern "C" ulong* cPS2ScratchPad_claimBuffer(int dma, unsigned int buf, int a2, int a3);
-extern "C" unsigned int cPS2ScratchPad_flushBufferTo(int dma, ulong* p, int a2);
-extern "C" void cPS2GraphicsMan_computeMatrices(cPS2GraphicsMan* self);
 
 // PORT: PS2-only VU0 inline asm (4x4 matrix product).
 static inline sMat_16F0 MulMat_16F0(const sMat_16F0& a, const sMat_16F0& b)
@@ -7944,7 +7748,7 @@ void cPS2GraphicsMan::RenderSnowBoxFluffs(const tSnowBoxData& obj)
     }
     sMat_16F0 xform = MulMat_16F0(*(sMat_16F0*)&mViewProj, (*(sMat_16F0*)&obj.mSnowBoxToWorldMatrix));
     unsigned int buf = mVifCursor;
-    ulong* packet = cPS2ScratchPad_claimBuffer(SPRMan, buf, -1, 0);
+    ulong* packet = cPS2ScratchPad_claimBuffer(SPRMan_view, buf, -1, 0);
     packet[0] = 0x1000000D;
     packet[1] = 0;
     packet[2] = 0;
@@ -7967,7 +7771,7 @@ void cPS2GraphicsMan::RenderSnowBoxFluffs(const tSnowBoxData& obj)
     packet[0] = (ulong)(((unsigned int)D_408 >> 3) | 0x14000000) << 32;
     packet[1] = (ulong)34816 << 45;
     packet += 2;
-    unsigned int next = cPS2ScratchPad_flushBufferTo(SPRMan, packet, 4);
+    unsigned int next = cPS2ScratchPad_flushBufferTo(SPRMan_view, packet, 4);
     mVifCursor = next;
     cPS2DeferManager* ring = mpDeferMan;
     sDrawState* rs = m_pCurrentDrawState;
@@ -7995,9 +7799,6 @@ INCLUDE_ASM("render/particle", cPS2GraphicsMan_RenderLineStrip);
 struct sPartGsCtx;
 struct sPartGsVtx;
 struct sPartGsPos;
-extern "C" void lineStripPacket_addVertex(sPartGsCtx* ctx, sPartGsVtx* v, sPartGsPos* pos);
-extern "C" void lineStripPacket_beginStrip(sPartGsCtx* ctx, sPartGsVtx* v, sPartGsPos* pos);
-extern "C" void* lineStripPacket_open(void* self, unsigned int* src);
 extern void lineStripPacket_close_1AD0(void* ctx, int mode) __asm__("lineStripPacket_close");
 
 struct sPt1AD0 {
@@ -8152,14 +7953,8 @@ void cPS2GraphicsMan::RenderLineStrip(int n, const tBxVertex* verts, int)
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_RenderSpline);
 #ifdef SKIP_ASM
-
-
-
-
-
 extern char D_3BF0[];
 
-extern "C" void cPS2GraphicsMan_computeMatrices(cPS2GraphicsMan* self);
 
 /**
  * Draws a cubic spline on PS2: writes a GIF/VIF packet with the colour (scaled by 128), the point count and @p BezMat into
@@ -8218,10 +8013,6 @@ void cPS2GraphicsMan::RenderSpline(const t4Matrix& BezMat, const tARGB& col, int
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_DrawSphere);
 #ifdef SKIP_ASM
-
-
-
-
 extern t4Vector cPS2GraphicsMan_DrawSphere_circleTable[];
 extern int cPS2GraphicsMan_DrawSphere_initFlag;
 
@@ -8400,8 +8191,6 @@ extern "C" int intc_handleVblankStart(int cause, void* graphicsMan)
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_handleVblank);
 #ifdef SKIP_ASM
-extern "C" void iSignalSema(int sema);
-
 /**
  * Counts a vertical blank and, once a finished frame has waited mMinFlipWait blanks, wakes the DMA kick thread to flip.
  *
@@ -8463,8 +8252,6 @@ extern "C" int dmac_handleVif1End(int cause, void* graphicsMan)
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_handleVif1DmaEnd);
 #ifdef SKIP_ASM
-extern "C" void iSignalSema(int sema);
-
 /**
  * Advances the frame's DMA state when a VIF1 transfer ends.
  *
@@ -8546,14 +8333,6 @@ void* dma_runKickThread(void* self)
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_runDmaKickThread);
 #ifdef SKIP_ASM
-
-
-extern t4Vector cPS2GraphicsMan_vifMaskPath3Quad;
-extern "C" void* WaitSema(int sema);
-extern "C" void SignalSema(int sema);
-extern "C" void FlushCache(int);
-extern "C" void cPS2GraphicsMan_flipDisplayBuffers(cPS2GraphicsMan* self, int a, int b);
-
 /**
  * Runs the DMA kick thread: sends each queued frame to the GS in two VIF1 + GIF DMA phases and flips the display when
  * it is done.
@@ -8562,11 +8341,12 @@ extern "C" void cPS2GraphicsMan_flipDisplayBuffers(cPS2GraphicsMan* self, int a,
  * it frees the in-flight buffer (mBufState[mInFlightIndex] = 0), sets the state to 0 and flips with cPS2GraphicsMan_flipDisplayBuffers(self,
  * 1, 0). When idle and the queued buffer is ready (mBufState[mQueuedIndex] == 2) it waits for the VIF1 and GIF
  * channels, VIF1 and the GS FIFO to go idle, makes that buffer the in-flight one (state 3), copies its second-phase
- * addresses (mInFlightVif2, mInFlightGif2), sets mKickState to 1, flushes the cache, pushes the quadword cPS2GraphicsMan_vifMaskPath3Quad
- * into the VIF1 FIFO, sets GIF_MODE to 4 and starts the GIF (mQueuedGif1) and VIF1 (mQueuedVif1) chain DMAs. When
- * mKickState is 2 (first phase done) it calls mPhase2Callback(mPhase2CallbackArg) if set, does the same FIFO/GIF_MODE
- * setup, starts the second-phase chains and sets the state to 3. Then releases mQueueMutex. The interrupt handlers
- * (cPS2GraphicsMan_handleVif1DmaEnd, cPS2GraphicsMan_handleVblank) move the state on and signal mKickSema.
+ * addresses (mInFlightVif2, mInFlightGif2), sets mKickState to 1, flushes the cache, pushes the quadword
+ * cPS2GraphicsMan::vifMaskPath3Quad into the VIF1 FIFO, sets GIF_MODE to 4 and starts the GIF (mQueuedGif1) and VIF1
+ * (mQueuedVif1) chain DMAs. When mKickState is 2 (first phase done) it calls mPhase2Callback(mPhase2CallbackArg) if
+ * set, does the same FIFO/GIF_MODE setup, starts the second-phase chains and sets the state to 3. Then releases
+ * mQueueMutex. The interrupt handlers (cPS2GraphicsMan_handleVif1DmaEnd, cPS2GraphicsMan_handleVblank) move the state
+ * on and signal mKickSema.
  *
  * @param selfp  the cPS2GraphicsMan
  * @return never returns
@@ -8602,7 +8382,7 @@ void* cPS2GraphicsMan::runDmaKickThread()
             FlushCache(0);
             while (*(volatile int*)0x1000D000 & 0x100) {
             }
-            *(t4Vector*)0x10005000 = cPS2GraphicsMan_vifMaskPath3Quad;
+            *(t4Vector*)0x10005000 = cPS2GraphicsMan::vifMaskPath3Quad;
             *(volatile int*)0x10003010 = 4;
             while (*(volatile int*)0x10003C00 & 0x1F000003) {
             }
@@ -8616,7 +8396,7 @@ void* cPS2GraphicsMan::runDmaKickThread()
             if (self->mPhase2Callback) {
                 self->mPhase2Callback(self->mPhase2CallbackArg);
             }
-            *(t4Vector*)0x10005000 = cPS2GraphicsMan_vifMaskPath3Quad;
+            *(t4Vector*)0x10005000 = cPS2GraphicsMan::vifMaskPath3Quad;
             *(volatile int*)0x10003010 = 4;
             while (*(volatile int*)0x10003C00 & 0x1F000003) {
             }
@@ -8645,9 +8425,7 @@ INCLUDE_ASM("render/particle", cPS2GraphicsMan_flipDisplayBuffers);
 // 0x5A38 displayPsm, 0x5A3C drawPsm, 0x5A40 zPsm, 0x5A44 interlace, 0x5A46 ffmd, 0x5A4C progressive, 0x5A50 fbw,
 // 0x5A54/0x5A58 dispWidth/Height, 0x5A5C dispFbw, 0x5A60 magv, 0x5A64 magh, 0x5A74 vsyncFlipCount, 0x5A78/0x5A7C fbp0/1,
 // 0x5A80 zbp, 0x5A84 drawFbp, 0x5A88 dispFbp.
-extern "C" void dma_sendGifNormal(unsigned int madr, int qwc, int flags);
 
-extern ulong cPS2GraphicsMan_flipPacketBuffer[];
 
 static inline int clamp_382AF0(int v, int lo, int hi)
 {
@@ -8672,13 +8450,14 @@ static inline int gsCoord_382AF0(int v)
  * the magnification fits the display width into 1550 clocks, else MAGH mMagH, MAGV mMagV and a height doubled in
  * interlaced field mode) and BGCOLOR 0.
  *
- * Then builds a GS packet in cPS2GraphicsMan_flipPacketBuffer (uncached accelerated): when mFilterEnabled is set, a pass that copies the draw
- * buffer into the display buffer as 32-pixel-wide textured sprite strips coloured by the brightness mBrightnessColour
- * times mScreenBrightness and alpha mScreenAlpha (blended when not 128); the draw context (FRAME_1/2, ZBUF_1/2,
- * XYOFFSET_1/2, FBA, TEXA, PRMODECONT, COLCLAMP, DTHE from mDither, DIMX from mDitherMatrix, PABE, SCANMSK, TEXFLUSH);
- * a clear of the frame and z buffer in 32-pixel sprite strips with mClearColour (z test always); TEST_1 0x500AD (alpha
- * greater than 10, z GEQUAL); and SCISSOR_1/2 from mScissor. Sends it with dma_sendGifNormal. The kick thread
- * cPS2GraphicsMan_runDmaKickThread, cPS2GraphicsMan_applyDisplayMode and cPS2GraphicsMan_PageFlip call it.
+ * Then builds a GS packet in cPS2GraphicsMan::flipPacketBuffer (uncached accelerated): when mFilterEnabled is set, a
+ * pass that copies the draw buffer into the display buffer as 32-pixel-wide textured sprite strips coloured by the
+ * brightness mBrightnessColour times mScreenBrightness and alpha mScreenAlpha (blended when not 128); the draw context
+ * (FRAME_1/2, ZBUF_1/2, XYOFFSET_1/2, FBA, TEXA, PRMODECONT, COLCLAMP, DTHE from mDither, DIMX from mDitherMatrix,
+ * PABE, SCANMSK, TEXFLUSH); a clear of the frame and z buffer in 32-pixel sprite strips with mClearColour (z test
+ * always); TEST_1 0x500AD (alpha greater than 10, z GEQUAL); and SCISSOR_1/2 from mScissor. Sends it with
+ * dma_sendGifNormal. The kick thread cPS2GraphicsMan_runDmaKickThread, cPS2GraphicsMan_applyDisplayMode and
+ * cPS2GraphicsMan_PageFlip call it.
  *
  * @param vself  the cPS2GraphicsMan
  * @param en1  PMODE.EN1: 1 to enable read circuit 1
@@ -8755,7 +8534,7 @@ void cPS2GraphicsMan::flipDisplayBuffers(int en1, int waitVsync)
     // BGCOLOR
     *(volatile ulong*)0x120000E0 = 0;
 
-    gsPacket = (ulong*)((unsigned int)cPS2GraphicsMan_flipPacketBuffer | 0x30000000);
+    gsPacket = (ulong*)((unsigned int)cPS2GraphicsMan::flipPacketBuffer | 0x30000000);
 
     if (mFilterEnabled != 0) {
         // Copy the draw buffer into the display buffer: GIFtag (11 x A+D)
@@ -8952,13 +8731,13 @@ void cPS2GraphicsMan::flipDisplayBuffers(int en1, int waitVsync)
     gsPacket[5] = 65;
     gsPacket += 6;
     {
-        unsigned int size = ((unsigned int)gsPacket & 0x0FFFFFFF) - (unsigned int)cPS2GraphicsMan_flipPacketBuffer;
+        unsigned int size = ((unsigned int)gsPacket & 0x0FFFFFFF) - (unsigned int)cPS2GraphicsMan::flipPacketBuffer;
 #if EE_INLINE_ASM
         __asm__ __volatile__("sync.l"); // PORT: EE memory barrier before the DMA kick
 #else
         PlatSyncMemory();
 #endif /* EE_INLINE_ASM */
-        dma_sendGifNormal((unsigned int)cPS2GraphicsMan_flipPacketBuffer, size >> 4, 6);
+        dma_sendGifNormal((unsigned int)cPS2GraphicsMan::flipPacketBuffer, size >> 4, 6);
     }
 }
 #endif
@@ -8966,9 +8745,6 @@ void cPS2GraphicsMan::flipDisplayBuffers(int en1, int waitVsync)
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_uploadImageToDrawBuffer);
 #ifdef SKIP_ASM
-extern "C" void gs_uploadImage(void *, int, int, int, int, int, int, int, int);
-extern "C" void FlushCache(int);
-
 /**
  * Uploads an image from main memory into the current draw buffer at (@p destX, @p destY) and returns 1.
  *
@@ -8995,7 +8771,6 @@ INCLUDE_ASM("render/particle", gs_uploadImage);
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 // Uploads an image to GS memory: works out bytes per row from the pixel format, waits for DMA, then builds
 // GIF/DMA packets in scratchpad in chunks of at most 0x7FFF0 bytes and kicks the transfer.
-extern "C" void dma_sendGifChain(unsigned int tadr, int flags);
 
 /**
  * Uploads an image to GS memory with GIF image transfers built in the scratchpad, in chunks of at most 0x7FFF0 bytes.
@@ -9086,9 +8861,6 @@ extern "C" void gs_uploadImage(void* self, int src, int dbp, int w, int height, 
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_clipLineSegment);
 #ifdef SKIP_ASM
-
-
-
 /**
  * Clips the segment between two projected points to the guard band, moving the outside end(s) onto it, and returns
  * false when nothing is left.
@@ -9329,8 +9101,6 @@ struct sPktBuilder_4E50 {
 };
 
 extern sPtGfx_4E50* cGraphicsMan_TheGraphicsMan_4E50 __asm__("cGraphicsMan_TheGraphicsMan");
-extern "C" void lineStripPacket_closeStrip(void* self);
-void operator_delete(int*);
 
 /**
  * Closes a packet builder: finishes its packet and queues it on the defer manager, then frees the builder when bit 0 of
@@ -9472,9 +9242,7 @@ extern "C" void lineStripPacket_beginStrip(sPartGsCtx* ctx, sPartGsVtx* stripVer
 INCLUDE_ASM("render/particle", cPS2GridMesh_cPS2GridMesh);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 extern "C" int cPS2GridMesh_splitIntoBatches(void* self, int rows, int pitch);
-extern "C" void func_00386128(void* self, int rows, int pitch, char* dst, char* src);
 
 
 /**
@@ -9506,7 +9274,7 @@ cPS2GridMesh::cPS2GridMesh(int w, int gridHeight, cPS2GraphicsMan* graphicsMan, 
     m_iWidth = w;
     m_iHeight = gridHeight;
     int size = cPS2GridMesh_splitIntoBatches(this, rows, pitch);
-    char* buf = (char*)operator_new_tag(size * 2 + (m_iNumStrip << 5), "GridMeshMem", allocFlags, 0);
+    char* buf = (char*)operator_new(size * 2 + (m_iNumStrip << 5), "GridMeshMem", allocFlags, 0);
     m_pMem = buf;
     if (buf == 0) {
         mbOK = 0;
@@ -9532,7 +9300,6 @@ cPS2GridMesh::cPS2GridMesh(int w, int gridHeight, cPS2GraphicsMan* graphicsMan, 
 //100%
 INCLUDE_ASM("render/particle", _$_9cGridMesh);
 #ifdef SKIP_ASM
-
 /**
  * Destroys a grid mesh's base part. The inline cGarbageMan destructor stores the base vtable cGarbageMan_vtbl (+0x4;
  * g++ drops this class's own store under it) and g++ frees the object when bit 0 of its flags is set.
@@ -9548,8 +9315,6 @@ cGridMesh::~cGridMesh()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("render/particle", _$_12cPS2GridMesh);
 #ifdef SKIP_ASM
-void cMemMan_free(void* p);
-
 /**
  * Destroys a grid mesh: g++ stores its vtable cPS2GridMesh_vtbl; it frees its buffer (m_pMem, cMemMan_free) when it
  * has one; then g++ runs the base destructor (~cGridMesh) with the same flags.
@@ -9567,7 +9332,6 @@ cPS2GridMesh::~cPS2GridMesh()
 //100%
 INCLUDE_ASM("render/particle", cPS2GridMesh_Update);
 #ifdef SKIP_ASM
-
 extern "C" void cPS2GridMesh_storePosition(cPS2GridMesh* self, short* out, int i, t3Vector* v);
 
 /**
@@ -9769,7 +9533,6 @@ void cPS2GridMesh::Update(float* verts, float* colors, float* uvs)
 //100%
 INCLUDE_ASM("render/particle", cPS2GridMesh_storePosition);
 #ifdef SKIP_ASM
-
 /**
  * Stores vertex @p i of a strip as three shorts: @p src's x, y and z times the mesh's position scale (+0x198, 32767 /
  * range).
@@ -9929,10 +9692,6 @@ static inline sMat_5C10 ScaleMat_5C10(const sMat_5C10& m, const t4Vector& v)
 #endif /* EE_INLINE_ASM */
 }
 
-extern int SPRMan;
-extern "C" ulong* cPS2ScratchPad_claimBuffer(int dma, unsigned int buf, int a2, int a3);
-extern "C" unsigned int cPS2ScratchPad_flushBufferTo(int dma, ulong* p, int a2);
-extern "C" void cPS2GraphicsMan_computeMatrices(cPS2GraphicsMan* self);
 extern "C" void vif_appendObjectConstants_5C10(cPS2GraphicsMan* gfx, sMat_5C10* m, sMat_5C10* hdr, t4Vector* scale,
                                                const t4Matrix* texMatrix, int a5, int prim, char** pp)
     __asm__("vif_appendObjectConstants");
@@ -9978,13 +9737,13 @@ void cPS2GridMesh::Render(const t4Matrix* meshMatrix, int texId, const t4Matrix*
     sc.z = meshRange;
     sc.w = 1.0f;
     sMat_5C10 scaledMatrix = ScaleMat_5C10(*mat, sc);
-    char* packetCursor = (char*)cPS2ScratchPad_claimBuffer(SPRMan, addr, -1, 0);
+    char* packetCursor = (char*)cPS2ScratchPad_claimBuffer(SPRMan_view, addr, -1, 0);
     vif_appendObjectConstants_5C10(m_pGfxMan, &scaledMatrix, &baseMatrix, &sc, texMatrix, 0, texMatrix ? 34 : 0x20,
                                    &packetCursor);
     *(ulong*)packetCursor = ((ulong)(unsigned int)mPacketBuffer[mScreenBuffer] << 32) | 0x50000000;
     *(ulong*)(packetCursor + 8) = 0;
     packetCursor += 0x10;
-    addr = cPS2ScratchPad_flushBufferTo(SPRMan, (ulong*)packetCursor, 4);
+    addr = cPS2ScratchPad_flushBufferTo(SPRMan_view, (ulong*)packetCursor, 4);
     cPS2DeferManager* ring = m_pGfxMan->mpDeferMan;
     sDrawState* rs = m_pGfxMan->m_pCurrentDrawState;
     unsigned int cur = m_pGfxMan->mVifCursor;
@@ -10110,7 +9869,6 @@ extern "C" void list_pushFront(void *node, void **head) {
 //100%
 INCLUDE_ASM("render/particle", list_deleteAll);
 #ifdef SKIP_ASM
-
 /**
  * Deletes every object of the singly linked list starting at @p head (link at +0x8), calling each one's virtual
  * destructor (vtable at +0x4, slot 1) with flags 3.
@@ -10138,7 +9896,6 @@ extern "C" void list_deleteAll(void* head)
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_UpdateFullScreenEffects);
 #ifdef SKIP_ASM
-
 /**
  * Updates the full-screen effects of a view: cPS2GraphicsMan_copyDepthFog, cPS2GraphicsMan_copyScreenTint and cPS2GraphicsMan_copyLightGlow, each with @p view.
  *
@@ -10224,9 +9981,6 @@ void cPS2GraphicsMan::SetLensFXCallBack(void* callback, void* callbackArg)
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_ResolveCharModel);
 #ifdef SKIP_ASM
-extern "C" int strncmp(const char* a, const char* b, int n);
-extern "C" int areBlendedMatricesEqual(void* m, void* slot, int a, int b, int c);
-
 struct sKey_66F0 {
     int v;
     int d;
@@ -10526,7 +10280,6 @@ void cPS2GraphicsMan::update()
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_drawTrailRibbons);
 #ifdef SKIP_ASM
-
 extern "C" void cPS2GraphicsMan_sendTrailRibbon(void* self, tBxVertex** verts, int startIndex, int count,
                                                 int firstRing, int secondRing, int textured, float alphaScale,
                                                 float alphaStep);
@@ -10562,10 +10315,6 @@ void cPS2GraphicsMan::drawTrailRibbons(BoardTrailInfoT* strips, int n, int first
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_drawTrailRibbonsOwnAlpha);
 #ifdef SKIP_ASM
-extern "C" void cPS2GraphicsMan_sendTrailRibbon(void* self, tBxVertex** verts, int startIndex, int count,
-                                                int firstRing, int secondRing, int textured, float alphaScale,
-                                                float alphaStep);
-
 /**
  * Draws the ribbon between rings @p firstRing and @p secondRing of each of @p n board trails with cPS2GraphicsMan_sendTrailRibbon, using each trail's
  * own alpha multiplier and step (+0xC, +0x10).
@@ -10921,7 +10670,6 @@ struct sVtx_7EC0 {
     sGifQuad q[3];                // 0x30 bytes
 };
 
-extern int cPS2GraphicsMan_trailRibbonFirstFlag;
 extern sPair_7EC0 D_004A43A8[];
 extern char D_3A00[];
 extern char D_3A08[];
@@ -10936,9 +10684,10 @@ void cPS2GraphicsMan_sendTrailRibbon_impl(sPtGfx_7EC0* self, sVtx_7EC0** tbl, in
  * unpacked to the VU (a GIF tag for 2 * count vertices with PRIM 0x5C and registers ST, RGBAQ, XYZ2 when @p flag is
  * set, else PRIM 4 and NOP, RGBAQ, XYZ2; the counts; the current alpha @p fa and step @p fb); for ring @p ia then ring
  * @p ib, DMA ref UNPACKs of the vertices from @p start up to the ring end and of any that wrap round to index 0, and on
- * the last batch the last two vertices copied inline; then a VIF MSCAL of the VU1 program at D_3A00 when cPS2GraphicsMan_trailRibbonFirstFlag was
- * set (it is cleared) or D_3A08 otherwise. Batches overlap by one vertex and @p fa grows by @p fb per vertex. The
- * cursor is stored back to mVifCursor. cPS2GraphicsMan_drawTrailRibbons and cPS2GraphicsMan_drawTrailRibbonsOwnAlpha call it.
+ * the last batch the last two vertices copied inline; then a VIF MSCAL of the VU1 program at D_3A00 when
+ * cPS2GraphicsMan::trailRibbonFirstFlag was set (it is cleared) or D_3A08 otherwise. Batches overlap by one vertex and
+ * @p fa grows by @p fb per vertex. The cursor is stored back to mVifCursor. cPS2GraphicsMan_drawTrailRibbons and
+ * cPS2GraphicsMan_drawTrailRibbonsOwnAlpha call it.
  *
  * @param tbl  the trail's table of vertex rings
  * @param start  index of the first vertex in the rings
@@ -10951,10 +10700,10 @@ void cPS2GraphicsMan_sendTrailRibbon_impl(sPtGfx_7EC0* self, sVtx_7EC0** tbl, in
  */
 void cPS2GraphicsMan_sendTrailRibbon_impl(sPtGfx_7EC0* self, sVtx_7EC0** tbl, int start, int n, int ia, int ib, int flag, float fa, float fb)
 {
-    unsigned int addr = (cPS2GraphicsMan_trailRibbonFirstFlag ? (unsigned int)D_3A00 : (unsigned int)D_3A08) >> 3;
+    unsigned int addr = (cPS2GraphicsMan::trailRibbonFirstFlag ? (unsigned int)D_3A00 : (unsigned int)D_3A08) >> 3;
     int primBits;
     int64_t regList;
-    cPS2GraphicsMan_trailRibbonFirstFlag = 0;
+    cPS2GraphicsMan::trailRibbonFirstFlag = 0;
     if (flag) {
         primBits = 92;
         regList = 1042;
@@ -11091,14 +10840,6 @@ void cPS2GraphicsMan_sendTrailRibbon_impl(sPtGfx_7EC0* self, sVtx_7EC0** tbl, in
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_RenderBoardWake);
 #ifdef SKIP_ASM
-
-
-
-
-extern int cPS2ScratchPad_freeSpace;
-extern sDrawState sDrawState_s_defaultDrawState_rs __asm__("sDrawState_s_defaultDrawState");
-
-extern "C" void cPS2GraphicsMan_computeMatrices(cPS2GraphicsMan* self);
 extern "C" void cPS2GraphicsMan_sendWakeRibbon(cPS2GraphicsMan* self, tBoardWakeVertex** verts, int start, int ring,
                                                int count, int i0, int i1, float f0, float f1);
 
@@ -11147,19 +10888,13 @@ void cPS2GraphicsMan::RenderBoardWake(tBoardWakeVertex** verts, int numSegmentsW
     mVifCursor += 0x10;
     (*(int*)&m_pCurrentDrawState->m_bitGroups[0]) &= ~0x3C0;
     (*(int*)&m_pCurrentDrawState->m_bitGroups[3]) &= 0xC0000000;
-    *(m_pCurrentDrawState) = sDrawState_s_defaultDrawState_rs;
+    *(m_pCurrentDrawState) = sDrawState::s_defaultDrawState;
 }
 #endif
 
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_sendWakeRibbon);
 #ifdef SKIP_ASM
-
-
-extern int cPS2GraphicsMan_wakeRibbonFirstFlag;
-extern char D_3A00[];
-extern char D_3A08[];
-
 // VIF UNPACK V4-32 code: VU address, qword count, FLG bit.
 static inline unsigned int Unpack_85E0(int addr, int num, int flg, unsigned int cmd)
 {
@@ -11173,11 +10908,11 @@ static inline unsigned int Unpack_85E0(int addr, int num, int flg, unsigned int 
  * Per batch it writes at mVifCursor: a header unpacked to the VU (a GIF tag for 2 * n vertices with PRIM 0x5C and
  * registers ST, RGBAQ, XYZ2; the counts; @p dt and @p alphaStart); for row @p firstRow then row @p secondRow one vertex copied inline, then
  * DMA ref UNPACKs of the vertices from @p start up to the ring end and of any that wrap round to index 0; then a VIF
- * MSCAL of the VU1 program at D_3A00 when cPS2GraphicsMan_wakeRibbonFirstFlag was set (it is cleared) or D_3A08 otherwise. The inline vertex is
- * vertex @p start on the first batch (which then starts one later) but always vertex 1 on later batches, so those send
- * one vertex more than the header counts; the k >= 0 tests guarding it are always true (looks unintended). Batches
- * overlap by one vertex and @p alphaStart grows by @p dt per vertex. The cursor is stored back to mVifCursor.
- * cPS2GraphicsMan_RenderBoardWake calls it for each pair of neighbouring rows.
+ * MSCAL of the VU1 program at D_3A00 when cPS2GraphicsMan::wakeRibbonFirstFlag was set (it is cleared) or D_3A08
+ * otherwise. The inline vertex is vertex @p start on the first batch (which then starts one later) but always vertex 1
+ * on later batches, so those send one vertex more than the header counts; the k >= 0 tests guarding it are always true
+ * (looks unintended). Batches overlap by one vertex and @p alphaStart grows by @p dt per vertex. The cursor is stored
+ * back to mVifCursor. cPS2GraphicsMan_RenderBoardWake calls it for each pair of neighbouring rows.
  *
  * @param strips  the wake's table of vertex rows (3 quadwords per vertex)
  * @param start  index of the first vertex
@@ -11192,12 +10927,12 @@ static inline unsigned int Unpack_85E0(int addr, int num, int flg, unsigned int 
 void cPS2GraphicsMan::sendWakeRibbon(tBxVertex** strips, int start, int ring, int count, int firstRow, int secondRow,
                                      float alphaStart, float dt)
 {
-    unsigned int prog = (unsigned int)(cPS2GraphicsMan_wakeRibbonFirstFlag ? D_3A00 : D_3A08) >> 3;
+    unsigned int prog = (unsigned int)(cPS2GraphicsMan::wakeRibbonFirstFlag ? D_3A00 : D_3A08) >> 3;
     int prim = 92;
     ulong regs = 1042;
     int first = 1;
     ulong* packetCursor = (ulong*)(mVifCursor | 0x30000000);
-    cPS2GraphicsMan_wakeRibbonFirstFlag = 0;
+    cPS2GraphicsMan::wakeRibbonFirstFlag = 0;
     while (count != 0) {
         int n = count < 37 ? count : 36;
         int headCount = ring - start;
@@ -11322,8 +11057,6 @@ INCLUDE_ASM("render/particle", cPS2GraphicsMan_GetTexel);
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_SetScreenClearColour);
 #ifdef SKIP_ASM
-extern "C" int fptoui(float f);
-
 /**
  * Sets the screen clear colour: mClearColour (+0x6AE0) = the colour's r, g, b times 255 converted (fptoui) and
  * packed as 0x00BBGGRR.
@@ -11334,8 +11067,8 @@ void cPS2GraphicsMan::SetScreenClearColour(const tRGB& col)
 {
     float k = 255.0f;
     int packed = fptoui(col.R * k);
-    packed |= fptoui(col.G * k) << 8;
-    packed |= fptoui(col.B * k) << 16;
+    packed |= (int)fptoui(col.G * k) << 8;
+    packed |= (int)fptoui(col.B * k) << 16;
     mClearColour = packed;
 }
 #endif
@@ -11343,11 +11076,6 @@ void cPS2GraphicsMan::SetScreenClearColour(const tRGB& col)
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_loadexecpurge);
 #ifdef SKIP_ASM
-extern "C" void DisableIntc(int);
-extern "C" void RemoveIntcHandler(int, int);
-extern "C" void DisableDmac(int);
-extern "C" void RemoveDmacHandler(int, int);
-
 /**
  * Removes the renderer's interrupt handlers before another executable is loaded.
  *
@@ -11514,8 +11242,6 @@ INCLUDE_ASM("render/particle", func_00389308);
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("render/particle", cIrradiance_addLightFromDirection);
 #ifdef SKIP_ASM
-extern "C" void func_00389308(void* self, void* dst, float w, float x, float y, float z);
-
 extern "C" void cIrradiance_addLightFromDirection(void* self, const float* normal, void* dst);
 
 /**
@@ -11561,7 +11287,7 @@ extern "C" void cIrradiance_addTinted(t4Vector* dst, t4Vector* src, t4Vector* we
  * by @p weights' y, y by its z, z by its w and w by its x (the tint is a, r, g, b).
  *
  * cIrradiance_buildDefault adds the irradiance database's default entry with it, and the front-end rider lighting
- * (cFERider_render) adds the entry for the rider's name, both tinted by cIrradiance_kv4White.
+ * (cFERider_render) adds the entry for the rider's name, both tinted by cIrradiance::kv4White.
  *
  * @param dst  the set to add to
  * @param src  the set to add
@@ -11586,7 +11312,6 @@ void cIrradiance::addTinted(t4Vector* dst, t4Vector* src, t4Vector* weights, flo
 //100%
 INCLUDE_ASM("render/particle", cIrradiance_addScaledW);
 #ifdef SKIP_ASM
-
 /**
  * Adds @p src's fourth components times @p dt to @p dst's, for the ten vectors of an irradiance set; x, y and z are not
  * touched.
@@ -11633,7 +11358,6 @@ void cIrradiance::tint(float* weights)
 //100%
 INCLUDE_ASM("render/particle", cIrradiance_Scale);
 #ifdef SKIP_ASM
-
 /**
  * Scales irradiance set @p vecs in place by @p scale and a tint: x of each of the ten vectors times scale *
  * @p weights[1], y times scale * [2], z times scale * [3], w times scale * [0].
@@ -11795,17 +11519,15 @@ INCLUDE_ASM("render/particle", cIrradiance_buildDefault);
 #ifdef SKIP_ASM
 extern "C" cIrradiance* cIrradianceDataBase_Get(cIrradianceDataBase* self, int i);
 extern "C" void cIrradiance_addSunTerm(t4Vector* self, void* p, float s);
-extern int cIrradianceDataBase_mDefaultId;
 
-extern cIrradianceDataBase cIrradianceDataBase_TheDataBase;
-extern t4Vector cIrradiance_kv4White;
 
 /**
  * Builds the default irradiance set in @p self: clears it, adds the irradiance database's default entry and, when
  * @p sunPos is given, a sun term.
  *
- * Clears the set (cIrradiance_Clear); when the database cIrradianceDataBase_TheDataBase has entries, adds entry cIrradianceDataBase_mDefaultId (cIrradianceDataBase_Get)
- * tinted by cIrradiance_kv4White (cIrradiance_addTinted, scale 1); when @p sunPos is not 0 adds the sun term for that position with
+ * Clears the set (cIrradiance_Clear); when the database cIrradianceDataBase::TheDataBase has entries, adds entry
+ * cIrradianceDataBase::mDefaultId (cIrradianceDataBase_Get) tinted by cIrradiance::kv4White (cIrradiance_addTinted,
+ * scale 1); when @p sunPos is not 0 adds the sun term for that position with
  * cIrradiance_addSunTerm (scale 1). setDefaultIrradiance in ai/rider calls it with @p sunPos = 0.
  *
  * @param sunPos  the sun position passed to cIrradiance_addSunTerm, or 0 for none
@@ -11813,9 +11535,10 @@ extern t4Vector cIrradiance_kv4White;
 extern "C" void cIrradiance_buildDefault(t4Vector* self, void* sunPos)
 {
     cIrradiance::Clear(self);
-    cIrradianceDataBase* lib = &cIrradianceDataBase_TheDataBase;
+    cIrradianceDataBase* lib = &cIrradianceDataBase::TheDataBase;
     if (lib->mNumItem > 0) {
-        cIrradiance::addTinted(self, (t4Vector*)lib->Get(cIrradianceDataBase_mDefaultId), &cIrradiance_kv4White, 1.0f);
+        cIrradiance::addTinted(
+                self, (t4Vector*)lib->Get(cIrradianceDataBase::mDefaultId), &cIrradiance::kv4White, 1.0f);
     }
     if (sunPos != 0) {
         cIrradiance::addSunTerm(self, sunPos, 1.0f);
@@ -11826,7 +11549,6 @@ extern "C" void cIrradiance_buildDefault(t4Vector* self, void* sunPos)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("render/particle", cIrradiance_addSunTerm);
 #ifdef SKIP_ASM
-
 struct sMat_9CB8 {
     t4Vector r[4];
     sMat_9CB8() {}
@@ -11848,16 +11570,9 @@ struct sMat3_9CB8 {
 extern float D_004A43C0[];
 extern int cIrradiance_addSunTerm_initFlag;
 extern char* cGraphicsMan_TheGraphicsMan_9CB8 __asm__("cGraphicsMan_TheGraphicsMan");
-extern t4Vector t4vect_Origin;
-extern t4Vector t4vect_XAxis_9CB8 __asm__("t4vect_XAxis");
-extern t4Vector t4vect_YAxis_9CB8 __asm__("t4vect_YAxis");
-extern t4Vector t4vect_ZAxis_9CB8 __asm__("t4vect_ZAxis");
 extern sMat_9CB8 t4mat_Identity_9CB8 __asm__("t4mat_Identity");
 extern sMat_9CB8 cIrradiance_addSunTerm_axisSwapMatrix;
 
-extern "C" void fSinCos(float* s, float* c, float angle);
-extern "C" float func_0031C128(float x);
-extern "C" float func_0031C228(float x);
 extern "C" void func_00389840(t4Vector* out, sMat3_9CB8* m, int a, int b);
 
 static inline t4Vector GetPos_9CB8(const sMat_9CB8& m)
@@ -12161,12 +11876,12 @@ void cIrradiance::addSunTerm(t4Vector* out, void* sunp, float scale)
     float elev = -func_0031C228(z / len);
     float azim;
     if (0.0f < len) {
-        float normProduct = SqrtF(Vec4Dot(sunDir, sunDir) * Vec4Dot(t4vect_XAxis_9CB8, t4vect_XAxis_9CB8));
+        float normProduct = SqrtF(Vec4Dot(sunDir, sunDir) * Vec4Dot(t4vect_XAxis, t4vect_XAxis));
         if (normProduct < 0.001f) {
             azim = 0.0f;
         } else {
             azim = 1.5707964f -
-                   func_0031C128(Clamp_9CB8(Vec4Dot(sunDir, t4vect_XAxis_9CB8) / normProduct, -1.0f, 1.0f));
+                   func_0031C128(Clamp_9CB8(Vec4Dot(sunDir, t4vect_XAxis) / normProduct, -1.0f, 1.0f));
         }
         if (sunDir.y < 0.0f) {
             azim = 6.2831855f - azim;
@@ -12176,8 +11891,8 @@ void cIrradiance::addSunTerm(t4Vector* out, void* sunp, float scale)
     }
     sMat_9CB8 sunFrame = t4mat_Identity_9CB8;
     Translate_9CB8(&sunFrame, eye);
-    RotateAxis_9CB8(&sunFrame, &t4vect_YAxis_9CB8, -elev);
-    RotateAxis_9CB8(&sunFrame, &t4vect_ZAxis_9CB8, -azim);
+    RotateAxis_9CB8(&sunFrame, &t4vect_YAxis, -elev);
+    RotateAxis_9CB8(&sunFrame, &t4vect_ZAxis, -azim);
     MMI_TRANSPOSE4(&sunFrame);
     // NOTE: cIrradiance_addSunTerm_axisSwapMatrix is a function-static matrix and cIrradiance_addSunTerm_initFlag its first-use guard.
     if (cIrradiance_addSunTerm_initFlag == 0) {
@@ -12291,9 +12006,6 @@ extern "C" bool testPointLightReach(float* point, float* n, tLightRecord* forceS
 //100%
 INCLUDE_ASM("render/particle", cIrradiance_addWorldLight);
 #ifdef SKIP_ASM
-
-
-
 static inline float powgen_38A6A8(float x, int n)
 {
     if (x == 0.0f)
@@ -12470,8 +12182,6 @@ cIrradiance* cIrradianceDataBase::Get1(const char* name)
 //100%
 INCLUDE_ASM("render/particle", cIrradianceDataBase_GetIDByName);
 #ifdef SKIP_ASM
-extern "C" int strcmp(const void* a, const void* b);
-
 /**
  * Looks up an irradiance entry by name.
  *

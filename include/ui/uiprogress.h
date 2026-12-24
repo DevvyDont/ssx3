@@ -58,4 +58,6 @@ CHECK_OFFSET(cUIProgress, mBackWidth, 0x084);
 CHECK_SIZE(cUIProgress, 0x88);
 RETAIL_VTABLE_ALIAS("_vt$11cUIProgress", "cUIProgress_vtbl")
 
+extern void* cUIProgress_vtbl[];
+
 #endif /* UI_UIPROGRESS_H */

@@ -286,6 +286,9 @@ struct cRiderAnimBase : public cRiderAnimState {
     tAnimBlendFrame getAIAnimFrame(int anim, float startFrameTime, int animid) __asm__("cRiderAnimBase_getAIAnimFrame");
     static void initAIAnimEventMap() __asm__("cRiderAnimBase_initAIAnimEventMap");
     static void purgeAIAnimEventMap() __asm__("cRiderAnimBase_purgeAIAnimEventMap");
+
+    static int AIAnimEventMap __asm__("cRiderAnimBase_AIAnimEventMap");
+    static int sequencerNames[] __asm__("cRiderAnimBase_sequencerNames");
 };
 
 CHECK_OFFSET(cRiderAnimBase, CurrentAnimID, 0x00);
@@ -298,5 +301,8 @@ CHECK_OFFSET(cRiderAnimBase, Sequencer, 0x50);
 CHECK_OFFSET(cRiderAnimBase, AnimModel, 0x54);
 CHECK_SIZE(cRiderAnimBase, 0x60);
 RETAIL_VTABLE_ALIAS("_vt$14cRiderAnimBase", "cRiderAnimBase_vtbl")
+
+extern int kSequencerPriority[];
+extern tAIAnimPlayAttr cAIAnimEventMap_AnimPlayAttr[];
 
 #endif /* ANIMATION_RIDERANIMBASE_H */

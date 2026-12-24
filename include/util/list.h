@@ -147,4 +147,8 @@ CHECK_OFFSET(cListOpSetFocus, mbState, 0x4);
 CHECK_SIZE(cListOpSetFocus, 0x8);
 RETAIL_VTABLE_ALIAS("_vt$15cListOpSetFocus", "cListOpSetFocus_vtbl")
 
+extern void* cList_vtbl[];
+extern void* cListNode_vtbl[];
+extern void* cListOperator_vtbl[];
+
 #endif /* UTIL_LIST_H */

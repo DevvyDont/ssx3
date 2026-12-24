@@ -20,8 +20,8 @@
 #include "vtable.h"
 #include "bx/memman.h"
 #include "luno/lunovar.h"
+#include "bx/memory.h"
 
-void cMemMan_free(void* p);         // bx/memman (cMemMan_free__FPv)
 
 namespace luno {
 
@@ -126,5 +126,7 @@ CHECK_SIZE(luno_cLunoTableData, 0x14);
 
 CHECK_OFFSET(luno_cLunoTable, Data, 0x0);
 CHECK_SIZE(luno_cLunoTable, 0x4);
+
+extern void* luno_cLunoTableEntry_vtbl[];
 
 #endif /* LUNO_LUNOTABLE_H */

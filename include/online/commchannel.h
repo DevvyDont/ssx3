@@ -57,4 +57,9 @@ CHECK_OFFSET(cCommChannel, mError, 0x4);
 CHECK_SIZE(cCommChannel, 0xC);
 RETAIL_VTABLE_ALIAS("_vt$12cCommChannel", "cCommChannel_vtbl")
 
+extern void* cCommChannel_vtbl[];
+
+extern "C" void cCommChannel__cCommChannel(cCommChannel* self, int flags);
+void* cCommChannel_cCommChannel(void* vself);
+
 #endif /* ONLINE_COMMCHANNEL_H */

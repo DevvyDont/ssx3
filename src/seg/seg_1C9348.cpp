@@ -1,13 +1,14 @@
 #include "common.h"
 #include "util/huff.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "libc.h"
 
 //100%
 INCLUDE_ASM("seg/seg_1C9348", HUFF_about);
 #ifdef SKIP_ASM
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
-void* operator new(unsigned int size, const char* tag, int flags, int align) __asm__("cMemMan_alloc");
-extern "C" void* memset(void* dst, int c, unsigned int n);
 extern char D_004865D8[] __attribute__((aligned(8)));
 extern char D_004A3988[] __attribute__((aligned(8)));
 extern char D_004865F0[] __attribute__((aligned(8)));
@@ -122,8 +123,6 @@ extern "C" int HUFF_is(unsigned char *compressed) {
 //100%
 INCLUDE_ASM("seg/seg_1C9348", HUFF_size);
 #ifdef SKIP_ASM
-extern "C" unsigned bxggetm(unsigned char *p, int n);
-
 /**
  * Reads the uncompressed size from a HUFF compression header.
  *
@@ -192,8 +191,6 @@ extern "C" void HUFF_deltabytes(unsigned char *src, unsigned char *dst, int n) {
 //100%
 INCLUDE_ASM("seg/seg_1C9348", HUFF_writebits);
 #ifdef SKIP_ASM
-
-
 // PORT: the unit declares this with other parameter types; defined under an asm label
 extern "C" void HUFF_writebits_impl(HuffEncodeContext* s, HUFFMemStruct* out, unsigned int code, unsigned int len) __asm__("HUFF_writebits");
 /**
@@ -246,7 +243,6 @@ extern "C" void HUFF_treechase(HuffEncodeContext *self, unsigned i, int bits) {
 INCLUDE_ASM("seg/seg_1C9348", HUFF_maketree);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void HUFF_treechase_8770(HuffEncodeContext *self, unsigned i, int d) __asm__("HUFF_treechase");
 /**
  * Builds the Huffman tree from the byte frequencies by joining the two lightest nodes until one is left, then
  * sets the code lengths.
@@ -310,9 +306,9 @@ extern "C" void HUFF_maketree(HuffEncodeContext *self) {
             node++;
             id[imin] = id[n];
         } while (n >= 3);
-        HUFF_treechase_8770(self, node - 1, 0);
+        HUFF_treechase(self, node - 1, 0);
     } else {
-        HUFF_treechase_8770(self, id[n - 1], 1);
+        HUFF_treechase(self, id[n - 1], 1);
     }
 }
 #endif
@@ -357,12 +353,10 @@ extern "C" int HUFF_minrep(HuffEncodeContext* self, unsigned remaining, unsigned
 //100%
 INCLUDE_ASM("seg/seg_1C9348", HUFF_writenum);
 #ifdef SKIP_ASM
-
 extern "C" void HUFF_writebits_8A78(HuffEncodeContext* s, HUFFMemStruct* out, unsigned int code, unsigned int len)
     __asm__("HUFF_writebits");
 
 // PORT: the unit declares this with other parameter types; defined under an asm label
-extern "C" void HUFF_writenum_impl(HuffEncodeContext* s, HUFFMemStruct* out, unsigned int v) __asm__("HUFF_writenum");
 /**
  * Writes a number to the Huffman bit stream as a size prefix followed by the offset within that size class.
  *
@@ -375,7 +369,7 @@ extern "C" void HUFF_writenum_impl(HuffEncodeContext* s, HUFFMemStruct* out, uns
  * @param out  the output stream (HUFFMemStruct)
  * @param num    the number to write
  */
-extern "C" void HUFF_writenum_impl(HuffEncodeContext* encodeContext, HUFFMemStruct* out, unsigned int num)
+extern "C" void HUFF_writenum(HuffEncodeContext* encodeContext, HUFFMemStruct* out, unsigned int num)
 {
     unsigned int base;
     unsigned int bits;
@@ -431,7 +425,6 @@ extern "C" void HUFF_writenum_impl(HuffEncodeContext* encodeContext, HUFFMemStru
 INCLUDE_ASM("seg/seg_1C9348", HUFF_writeexp);
 #ifdef SKIP_ASM
 extern void HUFF_writebits_8C30(HuffEncodeContext *, HUFFMemStruct *, int, int) __asm__("HUFF_writebits");
-extern "C" void HUFF_writenum(HuffEncodeContext *, HUFFMemStruct *, int);
 
 extern "C" void HUFF_writeexp_impl(HuffEncodeContext *self, HUFFMemStruct *out, int y) __asm__("HUFF_writeexp");
 /**
@@ -529,7 +522,6 @@ INCLUDE_ASM("seg/seg_1C9348", HUFF_analysis);
 INCLUDE_ASM("seg/seg_1C9348", HUFF_pack);
 #ifdef SKIP_ASM
 extern "C" void huffBits_9A48(void* s, void* out, unsigned int code, unsigned int len) __asm__("HUFF_writebits");
-extern "C" void huffNum_9A48(void* s, void* out, unsigned int v) __asm__("HUFF_writenum");
 extern "C" void huffSym_9A48(void* s, void* out, unsigned int sym) __asm__("HUFF_writecode");
 
 /**
@@ -561,7 +553,7 @@ extern "C" void HUFF_pack(HuffEncodeContext* vs, HUFFMemStruct* out, int opt)
 
     huffBits_9A48(encoder, out, encoder->clue, 8);
     for (i = 1; i <= encoder->mostbits; i++)
-        huffNum_9A48(encoder, out, encoder->bitnum[i]);
+        HUFF_writenum(encoder, out, encoder->bitnum[i]);
     for (i = 0; i < 256; i++)
         encoder->qleapcode[i] = 0;
     run = 0xFF;
@@ -574,7 +566,7 @@ extern "C" void HUFF_pack(HuffEncodeContext* vs, HUFFMemStruct* out, int opt)
                 n++;
         } while (last != run);
         encoder->qleapcode[run] = 1;
-        huffNum_9A48(encoder, out, n);
+        HUFF_writenum(encoder, out, n);
     }
     mode = encoder->clues;
     if (mode == 0)
@@ -623,7 +615,7 @@ extern "C" void HUFF_pack(HuffEncodeContext* vs, HUFFMemStruct* out, int opt)
                     huffSym_9A48(encoder, out, last);
             } else if (cost2 < cost3) {
                 huffBits_9A48(encoder, out, encoder->patternarray[encoder->clue], encoder->bitsarray[encoder->clue]);
-                huffNum_9A48(encoder, out, run);
+                HUFF_writenum(encoder, out, run);
             } else {
                 rem = run;
                 for (k = mode - 1; k != 0; k--) {
@@ -654,7 +646,7 @@ extern "C" void HUFF_pack(HuffEncodeContext* vs, HUFFMemStruct* out, int opt)
             huffSym_9A48(encoder, out, i);
     }
     huffBits_9A48(encoder, out, encoder->patternarray[encoder->clue], encoder->bitsarray[encoder->clue]);
-    huffNum_9A48(encoder, out, 0);
+    HUFF_writenum(encoder, out, 0);
     huffBits_9A48(encoder, out, 2, 2);
     huffBits_9A48(encoder, out, 0, 7);
 }
@@ -663,12 +655,8 @@ extern "C" void HUFF_pack(HuffEncodeContext* vs, HUFFMemStruct* out, int opt)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("seg/seg_1C9348", HUFF_packfile);
 #ifdef SKIP_ASM
-
-
 extern "C" void HUFF_init_9F60(HuffEncodeContext* s) __asm__("HUFF_init");
 extern "C" void HUFF_writebits_9F60(HuffEncodeContext* s, HUFFMemStruct* out, unsigned int code, unsigned int len) __asm__("HUFF_writebits");
-extern "C" void HUFF_analysis(void* s, int a, int b);
-extern "C" void HUFF_pack(HuffEncodeContext* s, HUFFMemStruct* out, int a);
 
 /**
  * Packs a buffer with a Huffman header: 0x30FB-0x35FB by delta mode, plus the sizes.
@@ -729,15 +717,6 @@ extern "C" int HUFF_packfile(HuffEncodeContext* EC, HUFFMemStruct* in, HUFFMemSt
 //100%
 INCLUDE_ASM("seg/seg_1C9348", HUFF_encode);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* name, int flags, int align);
-// PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-void cMemMan_free(void*);
-void operator_delete(int* ptr);
-extern "C" void HUFF_deltabytes(unsigned char *src, unsigned char *dst, int n);
-extern "C" int HUFF_packfile_A100(void* s, void* in, void* out, int len, int mode) __asm__("HUFF_packfile");
-
-
 /**
  * Huffman-packs a buffer into @p dst, after 0, 1 or 2 byte-delta passes ("huffdeltadata") chosen by the
  * options.
@@ -763,12 +742,12 @@ extern "C" int HUFF_encode(void* src, int len, void* dst, int* opts)
         HUFFMemStruct out;
         switch (mode) {
         case 1:
-            deltaBuf = operator_new_tag(len, "huffdeltadata", 0x20000000, 0);
+            deltaBuf = operator_new(len, "huffdeltadata", 0x20000000, 0);
             HUFF_deltabytes((unsigned char*)src, (unsigned char*)deltaBuf, len);
             in.ptr = (char*)deltaBuf;
             break;
         case 2:
-            deltaBuf = operator_new_tag(len, "huffdeltadata", 0x20000000, 0);
+            deltaBuf = operator_new(len, "huffdeltadata", 0x20000000, 0);
             HUFF_deltabytes((unsigned char*)src, (unsigned char*)deltaBuf, len);
             HUFF_deltabytes((unsigned char*)deltaBuf, (unsigned char*)deltaBuf, len);
             in.ptr = (char*)deltaBuf;
@@ -781,7 +760,7 @@ extern "C" int HUFF_encode(void* src, int len, void* dst, int* opts)
         in.len = len;
         out.ptr = (char*)dst;
         out.len = len;
-        result = HUFF_packfile_A100(encodeCtx, &in, &out, len, mode);
+        result = HUFF_packfile((HuffEncodeContext*)encodeCtx, &in, &out, len, mode);
         if (deltaBuf) cMemMan_free(deltaBuf);
         operator_delete((int*)encodeCtx);
     }

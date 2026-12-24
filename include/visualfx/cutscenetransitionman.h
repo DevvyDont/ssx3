@@ -86,4 +86,8 @@ CHECK_OFFSET(cCutSceneTransitionMan, mCutSceneTVFormat, 0x34);
 CHECK_SIZE(cCutSceneTransitionMan, 0x48);
 RETAIL_VTABLE_ALIAS("_vt$22cCutSceneTransitionMan", "cCutSceneTransitionMan_vtbl")
 
+extern "C" void renderBoardTrails(char** trails, int n);
+void cCutSceneTransitionMan__cCutSceneTransitionMan(
+        void* vself, int flags) __asm__("cCutSceneTransitionMan__cCutSceneTransitionMan__FPv");
+
 #endif /* VISUALFX_CUTSCENETRANSITIONMAN_H */

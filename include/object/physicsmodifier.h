@@ -45,4 +45,6 @@ CHECK_OFFSET(cPhysicsModifier, Active, 0x00);
 CHECK_SIZE(cPhysicsModifier, 0x8);
 RETAIL_VTABLE_ALIAS("_vt$16cPhysicsModifier", "cPhysicsModifier_vtbl")
 
+extern void* cPhysicsModifier_vtbl[];
+
 #endif /* OBJECT_PHYSICSMODIFIER_H */

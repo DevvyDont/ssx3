@@ -21,6 +21,7 @@
 #include "layout.h"
 #include "inseq/scriptheap.h"
 #include "inseq/scriptplayermain.h"
+#include "bx/memory.h"
 
 struct cInSeqComm;          // On Tour: interface, vptr only; cBXScriptEngine implements it (its base at 0x2AC)
 
@@ -39,7 +40,6 @@ struct tScriptMainNode {
     tScriptMainNode* pPrev;           // 0x54 [O]; [R] ctor &node[i - 1], first 0; [U] RecyclePlayer unlinks by it
 };
 
-void operator_delete(int* p);
 
 struct tInSeqScriptHeader;
 struct cInSeq {

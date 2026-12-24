@@ -1,5 +1,8 @@
 #ifndef INCLUDE_VISUALFX_ANGERFX_CLASSES_H
 #define INCLUDE_VISUALFX_ANGERFX_CLASSES_H
+
+#include "bx/memory.h"
+
 // Prototype classes for this unit's C++ functions (from peak3project's fork, github.com/peak3project/ssx3).
 // `#pragma interface`: g++ only references these classes' vtables here, never emits them, so the units'
 // `_vt$...` equates can bind them to the retail data (tools/vt_header.py). Codegen is unaffected.
@@ -63,9 +66,7 @@ public:
     virtual ~cAngerFX_ang();
 };
 
-void operator_delete(int* p);
 
-void cMemMan_free(void* p);
 
 class cVbDtor002D4A70 : virtual public cRiderVb_agf {
 public:

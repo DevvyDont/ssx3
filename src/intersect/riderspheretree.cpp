@@ -16,6 +16,9 @@
 #include "intersect/worldinttypes.h"
 #include "world/patchrecord.h"
 #include "vu0prog.h"
+#include "bx/mathconst.h"
+#include "bx/memory.h"
+#include "ealib/mem.h"
 
 // R5900 128-bit GPR quadword, for functions that copy a 16-byte block via a
 // single lq/sq pair instead of word-by-word.
@@ -74,8 +77,6 @@ void* cRiderSphereTree::cRiderSphereTree1(cRiderSphereTree* src)
 //100%
 INCLUDE_ASM("intersect/riderspheretree", cRiderSphereTree__cRiderSphereTree);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-
 /**
  * Destroys a rider sphere tree; the only work is freeing the object when asked to.
  *
@@ -116,7 +117,6 @@ void cRiderSphereTree::Init1(float radius)
 //100%
 INCLUDE_ASM("intersect/riderspheretree", cRiderSphereTree_Init);
 #ifdef SKIP_ASM
-
 /**
  * Sets up a rider's collision spheres: one per listed bone, plus a bounding sphere.
  *
@@ -148,10 +148,6 @@ void cRiderSphereTree::Init(tPose* poses, int n, const int* ids, const float* ra
 //100%
 INCLUDE_ASM("intersect/riderspheretree", cRiderSphereTree_operatorE);
 #ifdef SKIP_ASM
-
-
-extern "C" void MEM_copy(void* dst, void* src, int size);
-
 /**
  * Copies a rider sphere tree into this one.
  *
@@ -178,7 +174,6 @@ cRiderSphereTree* cRiderSphereTree::operatorE(cRiderSphereTree* src)
 //100%
 INCLUDE_ASM("intersect/riderspheretree", cRiderSphereTree_Update);
 #ifdef SKIP_ASM
-
 /**
  * Sets a rider sphere tree's spheres and bounding sphere from explicit centres and radii.
  *
@@ -341,7 +336,6 @@ void cRiderSphereTree::ApplyTransform(const t4Matrix& mat, float scale)
 //100%
 INCLUDE_ASM("intersect/riderspheretree", cRiderSphereTree_GetBoundBox);
 #ifdef SKIP_ASM
-
 /**
  * Computes the bounding box of all of a rider sphere tree's spheres.
  *
@@ -494,7 +488,6 @@ void cRiderSphereTree::GetMaskBoundBox(t4Vector& mnp, t4Vector& mxp) const
 //100%
 INCLUDE_ASM("intersect/riderspheretree", cRiderSphereTree_IsRiderCollision);
 #ifdef SKIP_ASM
-
 /**
  * Tests two rider sphere trees against each other and returns the first overlapping pair of spheres.
  *
@@ -1532,9 +1525,6 @@ bool cWorldIntersectType::IsPatchInt(const tPatchRecord* pPatch, tAIFwdDiff* pFw
 //100%
 INCLUDE_ASM("intersect/riderspheretree", cWorldIntersectType_IsMeshInt);
 #ifdef SKIP_ASM
-
-extern t4Vector t4vect_Zero;
-
 /**
  * Intersects the query with a polygon mesh and records the hits.
  *
@@ -1689,9 +1679,6 @@ SphereTree::SphereTree()
 //100%
 INCLUDE_ASM("intersect/riderspheretree", SphereTree_init);
 #ifdef SKIP_ASM
-extern t4Vector gSphTreeAlignAxis[8];
-extern t4Vector t4vect_Origin;
-
 /**
  * Resets a sphere tree's placement: default axes (gSphTreeAlignAxis), centre at the origin (+0x80) and scale 1 (+0x90).
  */
@@ -1877,7 +1864,6 @@ struct tVector4FromVector3 : t4Vector {
     tVector4FromVector3(const t3Vector& v, const float& ww) { x = v.x; y = v.y; z = v.z; w = ww; }
 };
 
-extern t4Vector gSphTreeAlignAxis[8];
 
 /**
  * Places the sphere tree with an absolute transform and scale.
@@ -1906,9 +1892,6 @@ void SphereTree::TransformAbs(t4Vector* transMat, float scale)
 //100%
 INCLUDE_ASM("intersect/riderspheretree", SphereTree_TransformRel);
 #ifdef SKIP_ASM
-
-
-
 /**
  * Transforms a sphere tree's four axis directions (their opposites follow) and its centre, then scales them
  * and its radius.
@@ -1941,7 +1924,6 @@ void SphereTree::TransformRel(t4Vector* mat, float scale)
 //100%
 INCLUDE_ASM("intersect/riderspheretree", SphereTree_IsSphereCollision);
 #ifdef SKIP_ASM
-extern "C" unsigned char* SphereTree_AllocBuf(tSphTreeInfo* self);
 extern "C" bool SphereTree_isSphereCollision(SphereTree* self, t4Vector* a1, float f, t4Vector* pos, int a4, int a5,
         t4Vector* a6, t4Vector* a7);
 
@@ -1970,7 +1952,6 @@ int SphereTree::IsSphereCollision(t4Vector* spherePos, float sphereRadius, t4Vec
 //100%
 INCLUDE_ASM("intersect/riderspheretree", SphereTree_IsBoxCollision);
 #ifdef SKIP_ASM
-extern "C" unsigned char* SphereTree_AllocBuf(tSphTreeInfo* self);
 extern "C" bool SphereTree_isBoxCollision(SphereTree* self, t3Vector* a1, t3Vector* a2, t4Vector* pos, int a4, int a5,
         t4Vector* a6, t4Vector* a7);
 
@@ -2046,9 +2027,7 @@ extern "C" bool SphereTree_IsPlaneCollision(SphereTree* self, sVecArg_C9B8* plan
 //100%
 INCLUDE_ASM("intersect/riderspheretree", SphereTree_IsTriCollision);
 #ifdef SKIP_ASM
-extern "C" unsigned char* SphereTree_AllocBuf(tSphTreeInfo* self);
 extern "C" void SphereTree_populateSortAxis(SphereTree* self, t4Vector* v);
-extern "C" int SphereTree_checkTriCollision(void* self, void* a1, void* a2, void* a3, void* v, void* pos, int a6, int a7, void* a8, void* a9);
 
 /**
  * Tests the sphere tree against a triangle (one-sided).
@@ -2073,7 +2052,8 @@ bool SphereTree::IsTriCollision(t4Vector* point1, t4Vector* point2, t4Vector* po
     }
     populateSortAxis(*uNorm);
     worstCase = 0.0f;
-    SphereTree_checkTriCollision(this, point1, point2, point3, uNorm, (char*)&transCenter, 0, 0, &overlap, &loc);
+    SphereTree_checkTriCollision(
+            this, point1, point2, point3, uNorm, (t4Vector*)((char*)&transCenter), 0, 0, &overlap, &loc);
     if (worstCase < 0.0f) {
         return true;
     }
@@ -2084,7 +2064,6 @@ bool SphereTree::IsTriCollision(t4Vector* point1, t4Vector* point2, t4Vector* po
 //100%
 INCLUDE_ASM("intersect/riderspheretree", SphereTree_IsTreeCollision);
 #ifdef SKIP_ASM
-extern "C" unsigned char* SphereTree_AllocBuf(tSphTreeInfo* self);
 extern "C" bool SphereTree_isTreeCollision(SphereTree* self, SphereTree* other, t4Vector* pos, int a3, int a4,
         t4Vector* a5, t4Vector* a6);
 
@@ -2251,12 +2230,6 @@ bool SphereTree::isSphereCollision(t4Vector* spherePos, float sphereRadius, t4Ve
 //100%
 INCLUDE_ASM("intersect/riderspheretree", SphereTree_isBoxCollision);
 #ifdef SKIP_ASM
-extern "C" bool gIsBoxSphereInt(const void* a, const void* b, const void* center, void* box, void* boxMin,
-                                void* boxMax, float radius);
-
-
-
-
 /**
  * Recursively tests a sphere tree node against an axis-aligned box.
  *
@@ -2307,9 +2280,6 @@ bool SphereTree::isBoxCollision(const t3Vector& boxMin, const t3Vector& boxMax, 
 //100%
 INCLUDE_ASM("intersect/riderspheretree", SphereTree_checkPlaneCollision);
 #ifdef SKIP_ASM
-
-
-
 static inline t4Vector ZeroW_D208(const t4Vector& in)
 {
     t4Vector r = in;
@@ -2392,7 +2362,6 @@ int SphereTree::isSphereInsideTri(t4Vector* corner1, t4Vector* corner2, t4Vector
 //100%
 INCLUDE_ASM("intersect/riderspheretree", SphereTree_checkTriCollision);
 #ifdef SKIP_ASM
-
 // Does the segment from the start point (e = center - start) along g pass within sqrt(rr) of the center?
 static inline bool SegHit_D470(const t4Vector& e, const t4Vector& g, float ee, float rr)
 {
@@ -2414,7 +2383,6 @@ static inline bool SegHit_D470(const t4Vector& e, const t4Vector& g, float ee, f
 // PORT: the unit's 5-arg SphereTree_isSphereInsideTri also receives the radius in $f12 here.
 extern "C" int SphereTree_isSphereInsideTri_r(void* self, t4Vector* a, t4Vector* b, t4Vector* c, t4Vector* d, float r) __asm__("SphereTree_isSphereInsideTri");
 // PORT: the unit declares SphereTree_checkTriCollision as returning int; it returns nothing.
-extern "C" void SphereTree_checkTriCollision_v(void* selfp, t4Vector* a1, t4Vector* a2, t4Vector* a3, t4Vector* v, t4Vector* pos, int depth, int base, t4Vector* outA, t4Vector* outB) __asm__("SphereTree_checkTriCollision");
 
 /**
  * Recursive step of the sphere tree's triangle test: checks one sphere and descends into its children.
@@ -2442,7 +2410,9 @@ extern "C" void SphereTree_checkTriCollision_v(void* selfp, t4Vector* a1, t4Vect
  */
 // Sphere tree against the triangle (a1, a2, a3) moving along v: records the deepest
 // penetration below self->best (*outA = push-out vector, *outB = contact point).
-extern "C" void SphereTree_checkTriCollision_v(void* selfp, t4Vector* point1, t4Vector* point2, t4Vector* point3, t4Vector* uNorm, t4Vector* pos, int depth, int base, t4Vector* outA, t4Vector* outB)
+extern "C" void SphereTree_checkTriCollision(void* selfp, t4Vector* point1, t4Vector* point2, t4Vector* point3,
+                                             t4Vector* uNorm, t4Vector* pos, int depth, int base, t4Vector* outA,
+                                             t4Vector* outB)
 {
     SphereTree* self = (SphereTree*)selfp;
     float planeDist = Vec4Dot(*uNorm, Vec4Sub(*pos, *point1));
@@ -2493,7 +2463,7 @@ extern "C" void SphereTree_checkTriCollision_v(void* selfp, t4Vector* point1, t4
             int k = self->sortAxis[i];
             if ((mask >> k) & 1) {
                 t4Vector childPos = Vec4Add(*pos, Vec4Scale(self->axis[k], offset));
-                SphereTree_checkTriCollision_v(self, point1, point2, point3, uNorm, &childPos, depth + 1,
+                SphereTree_checkTriCollision(self, point1, point2, point3, uNorm, &childPos, depth + 1,
                     (k + 1) * self->treeInfo->levels[depth].indexOffset + base, outA, outB);
             }
         }
@@ -2558,10 +2528,6 @@ extern "C" void BXSORT_shell(int n, int* keys, int* vals)
 //100%
 INCLUDE_ASM("intersect/riderspheretree", SphereTree_populateSortAxis);
 #ifdef SKIP_ASM
-
-extern "C" void BXSORT_shell(int n, int* keys, int* idx);
-
-
 /**
  * Orders the tree's eight child axes by how far they point against a direction, most opposed first.
  *
@@ -2593,15 +2559,6 @@ INCLUDE_ASM("intersect/riderspheretree", SphereTree_initCache);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label as a placement operator new[].
 void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern void** SphereTree_buffers;
-extern int* SphereTree_bufID;
-extern int SphereTree_bufNum;
-extern int SphereTree_bufPtr;
-extern void** SphereTree_bigBuffers;
-extern int* SphereTree_bigBufID;
-extern int SphereTree_bigBufNum;
-extern int SphereTree_bigBufPtr;
-extern int SphereTree_bigBufDepth;
 
 /**
  * Allocates the sphere-tree decompression caches: small and big buffers, each holding a full octree of its
@@ -2612,7 +2569,7 @@ extern int SphereTree_bigBufDepth;
  * @param nSmall  number of small buffers (On Tour numBufs)
  * @param smallDepth  octree depth of a small buffer (On Tour bufDepth)
  * @param nBig  number of big buffers (On Tour numBigBufs)
- * @param threshold  octree depth of a big buffer, also kept in SphereTree_bigBufDepth (On Tour bigDepth)
+ * @param threshold  octree depth of a big buffer, also kept in SphereTree::bigBufDepth (On Tour bigDepth)
  */
 // Allocates the two decompression caches; each buffer holds a full octree of the given depth
 // (1 + 8 + 64 + ... nodes).
@@ -2622,92 +2579,84 @@ void SphereTree::initCache(int nSmall, int smallDepth, int nBig, int threshold)
     int bigSize = 0;
     int i;
     int k;
-    SphereTree_bigBufDepth = threshold;
+    SphereTree::bigBufDepth = threshold;
     k = 1;
     for (i = 0; i <= smallDepth; i++) {
         smallSize += k;
         k <<= 3;
     }
     k = 1;
-    for (i = 0; i <= SphereTree_bigBufDepth; i++) {
+    for (i = 0; i <= SphereTree::bigBufDepth; i++) {
         bigSize += k;
         k <<= 3;
     }
-    SphereTree_buffers = 0;
-    SphereTree_bufID = 0;
-    SphereTree_bigBuffers = 0;
-    SphereTree_bigBufID = 0;
+    SphereTree::buffers = 0;
+    SphereTree::bufID = 0;
+    SphereTree::bigBuffers = 0;
+    SphereTree::bigBufID = 0;
     if (nSmall != 0) {
-        SphereTree_buffers = new ("SphereTreeCache", 0, 0) void*[nSmall];
-        SphereTree_bufID = new ("SphereTreeCache", 0, 0) int[nSmall];
+        SphereTree::buffers = new ("SphereTreeCache", 0, 0) void*[nSmall];
+        SphereTree::bufID = new ("SphereTreeCache", 0, 0) int[nSmall];
     }
     if (nBig != 0) {
-        SphereTree_bigBuffers = new ("SphereTreeCache", 0, 0) void*[nBig];
-        SphereTree_bigBufID = new ("SphereTreeCache", 0, 0) int[nBig];
+        SphereTree::bigBuffers = new ("SphereTreeCache", 0, 0) void*[nBig];
+        SphereTree::bigBufID = new ("SphereTreeCache", 0, 0) int[nBig];
     }
     for (i = 0; i < nSmall; i++) {
-        SphereTree_buffers[i] = new ("SphereTreeCache", 0, 0) char[smallSize];
-        SphereTree_bufID[i] = -1;
+        SphereTree::buffers[i] = new ("SphereTreeCache", 0, 0) char[smallSize];
+        SphereTree::bufID[i] = -1;
     }
     for (i = 0; i < nBig; i++) {
-        SphereTree_bigBuffers[i] = new ("SphereTreeCache", 0, 0) char[bigSize];
-        SphereTree_bigBufID[i] = -1;
+        SphereTree::bigBuffers[i] = new ("SphereTreeCache", 0, 0) char[bigSize];
+        SphereTree::bigBufID[i] = -1;
     }
-    SphereTree_bufNum = nSmall;
-    SphereTree_bigBufNum = nBig;
-    SphereTree_bufPtr = 0;
-    SphereTree_bigBufPtr = 0;
+    SphereTree::bufNum = nSmall;
+    SphereTree::bigBufNum = nBig;
+    SphereTree::bufPtr = 0;
+    SphereTree::bigBufPtr = 0;
 }
 #endif
 
 //100%
 INCLUDE_ASM("intersect/riderspheretree", SphereTree_purgeCache);
 #ifdef SKIP_ASM
-void cMemMan_free(void* p);
-extern void** SphereTree_buffers;
-extern int* SphereTree_bufID;
-extern int SphereTree_bufNum;
-extern void** SphereTree_bigBuffers;
-extern int* SphereTree_bigBufID;
-extern int SphereTree_bigBufNum;
-
 /**
  * Frees the cache of unpacked sphere trees.
  *
- * Frees each buffer in SphereTree_buffers and SphereTree_bigBuffers, the arrays themselves and the id tables
- * SphereTree_bufID and SphereTree_bigBufID, clearing each pointer.
+ * Frees each buffer in SphereTree::buffers and SphereTree::bigBuffers, the arrays themselves and the id tables
+ * SphereTree::bufID and SphereTree::bigBufID, clearing each pointer.
  */
 void SphereTree::purgeCache()
 {
-    if (SphereTree_buffers != 0) {
-        for (int i = 0; i < SphereTree_bufNum; i++) {
-            if (SphereTree_buffers[i] != 0) {
-                cMemMan_free(SphereTree_buffers[i]);
+    if (SphereTree::buffers != 0) {
+        for (int i = 0; i < SphereTree::bufNum; i++) {
+            if (SphereTree::buffers[i] != 0) {
+                cMemMan_free(SphereTree::buffers[i]);
             }
         }
-        if (SphereTree_buffers != 0) {
-            cMemMan_free(SphereTree_buffers);
+        if (SphereTree::buffers != 0) {
+            cMemMan_free(SphereTree::buffers);
         }
-        SphereTree_buffers = 0;
+        SphereTree::buffers = 0;
     }
-    if (SphereTree_bufID != 0) {
-        cMemMan_free(SphereTree_bufID);
-        SphereTree_bufID = 0;
+    if (SphereTree::bufID != 0) {
+        cMemMan_free(SphereTree::bufID);
+        SphereTree::bufID = 0;
     }
-    if (SphereTree_bigBuffers != 0) {
-        for (int i = 0; i < SphereTree_bigBufNum; i++) {
-            if (SphereTree_bigBuffers[i] != 0) {
-                cMemMan_free(SphereTree_bigBuffers[i]);
+    if (SphereTree::bigBuffers != 0) {
+        for (int i = 0; i < SphereTree::bigBufNum; i++) {
+            if (SphereTree::bigBuffers[i] != 0) {
+                cMemMan_free(SphereTree::bigBuffers[i]);
             }
         }
-        if (SphereTree_bigBuffers != 0) {
-            cMemMan_free(SphereTree_bigBuffers);
+        if (SphereTree::bigBuffers != 0) {
+            cMemMan_free(SphereTree::bigBuffers);
         }
-        SphereTree_bigBuffers = 0;
+        SphereTree::bigBuffers = 0;
     }
-    if (SphereTree_bigBufID != 0) {
-        cMemMan_free(SphereTree_bigBufID);
-        SphereTree_bigBufID = 0;
+    if (SphereTree::bigBufID != 0) {
+        cMemMan_free(SphereTree::bigBufID);
+        SphereTree::bigBufID = 0;
     }
 }
 #endif
@@ -2715,22 +2664,13 @@ void SphereTree::purgeCache()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("intersect/riderspheretree", SphereTree_AllocBuf);
 #ifdef SKIP_ASM
-extern void** SphereTree_buffers;
-extern int* SphereTree_bufID;
-extern int SphereTree_bufNum;
-extern int SphereTree_bufPtr;
-extern void** SphereTree_bigBuffers;
-extern int* SphereTree_bigBufID;
-extern int SphereTree_bigBufNum;
-extern int SphereTree_bigBufPtr;
-extern int SphereTree_bigBufDepth;
 extern "C" void* sphTreeUnRLE(void* dst, void* src);
 
 /**
  * Returns the unpacked bit tree for a sphere tree, decompressing it into a cache slot when it is not cached.
  *
- * Trees whose depth is below SphereTree_bigBufDepth use the small cache (SphereTree_buffers, SphereTree_bufID),
- * deeper ones the big one (SphereTree_bigBuffers, SphereTree_bigBufID). Checks the slot remembered in lastBufID,
+ * Trees whose depth is below SphereTree::bigBufDepth use the small cache (SphereTree::buffers, SphereTree::bufID),
+ * deeper ones the big one (SphereTree::bigBuffers, SphereTree::bigBufID). Checks the slot remembered in lastBufID,
  * then searches the cache for treeID; on a miss unpacks cmpTree with sphTreeUnRLE into the next slot
  * (round robin through bufPtr / bigBufPtr), records the id and remembers the slot.
  *
@@ -2742,38 +2682,38 @@ extern "C" unsigned char* SphereTree_AllocBuf(tSphTreeInfo* selfp)
     tSphTreeInfo* self = selfp;
     int key = self->treeID;
     int* pslot = &self->lastBufID;
-    if (self->depth < SphereTree_bigBufDepth) {
-        if (SphereTree_bufID[*pslot] == key) {
-            return (unsigned char*)SphereTree_buffers[*pslot];
+    if (self->depth < SphereTree::bigBufDepth) {
+        if (SphereTree::bufID[*pslot] == key) {
+            return (unsigned char*)SphereTree::buffers[*pslot];
         }
-        for (int i = 0; i < SphereTree_bufNum; i++) {
-            if (SphereTree_bufID[i] == key) {
+        for (int i = 0; i < SphereTree::bufNum; i++) {
+            if (SphereTree::bufID[i] == key) {
                 *pslot = i;
-                return (unsigned char*)SphereTree_buffers[i];
+                return (unsigned char*)SphereTree::buffers[i];
             }
         }
-        sphTreeUnRLE(SphereTree_buffers[SphereTree_bufPtr], self->cmpTree);
-        SphereTree_bufID[SphereTree_bufPtr] = key;
-        *pslot = SphereTree_bufPtr;
-        SphereTree_bufPtr++;
-        SphereTree_bufPtr %= SphereTree_bufNum;
-        return (unsigned char*)SphereTree_buffers[*pslot];
+        sphTreeUnRLE(SphereTree::buffers[SphereTree::bufPtr], self->cmpTree);
+        SphereTree::bufID[SphereTree::bufPtr] = key;
+        *pslot = SphereTree::bufPtr;
+        SphereTree::bufPtr++;
+        SphereTree::bufPtr %= SphereTree::bufNum;
+        return (unsigned char*)SphereTree::buffers[*pslot];
     } else {
-        if (SphereTree_bigBufID[*pslot] == key) {
-            return (unsigned char*)SphereTree_bigBuffers[*pslot];
+        if (SphereTree::bigBufID[*pslot] == key) {
+            return (unsigned char*)SphereTree::bigBuffers[*pslot];
         }
-        for (int i = 0; i < SphereTree_bigBufNum; i++) {
-            if (SphereTree_bigBufID[i] == key) {
+        for (int i = 0; i < SphereTree::bigBufNum; i++) {
+            if (SphereTree::bigBufID[i] == key) {
                 *pslot = i;
-                return (unsigned char*)SphereTree_bigBuffers[i];
+                return (unsigned char*)SphereTree::bigBuffers[i];
             }
         }
-        sphTreeUnRLE(SphereTree_bigBuffers[SphereTree_bigBufPtr], self->cmpTree);
-        SphereTree_bigBufID[SphereTree_bigBufPtr] = key;
-        *pslot = SphereTree_bigBufPtr;
-        SphereTree_bigBufPtr++;
-        SphereTree_bigBufPtr %= SphereTree_bigBufNum;
-        return (unsigned char*)SphereTree_bigBuffers[*pslot];
+        sphTreeUnRLE(SphereTree::bigBuffers[SphereTree::bigBufPtr], self->cmpTree);
+        SphereTree::bigBufID[SphereTree::bigBufPtr] = key;
+        *pslot = SphereTree::bigBufPtr;
+        SphereTree::bigBufPtr++;
+        SphereTree::bigBufPtr %= SphereTree::bigBufNum;
+        return (unsigned char*)SphereTree::bigBuffers[*pslot];
     }
 }
 #endif
@@ -3369,7 +3309,6 @@ void cWorldLine::IntersectSubPatch(const tPatchRecord* patch, float& patchU, flo
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("intersect/riderspheretree", cWorldRider_cWorldRider);
 #ifdef SKIP_ASM
-
 // PORT: PS2-only VU0 inline asm; the PC port needs a C fallback (4 float adds).
 static inline t4Vector vecAdd_2F650(t4Vector* a, t4Vector* b)
 {
@@ -3398,7 +3337,6 @@ static inline t4Vector vecAdd_2F650(t4Vector* a, t4Vector* b)
 }
 
 
-cRiderSphereTree* cRiderSphereTree_cRiderSphereTree(cRiderSphereTree* self);
 
 /**
  * Wraps a rider's collision spheres as a world intersection object.
@@ -3426,8 +3364,6 @@ cWorldRider::cWorldRider(cRiderSphereTree* ast, bool isLow)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("intersect/riderspheretree", _$_11cWorldRider);
 #ifdef SKIP_ASM
-extern "C" void cRiderSphereTree__cRiderSphereTree(cRiderSphereTree* p, int flags);
-
 /**
  * Destroys a rider collision primitive: destroys its sphere-tree copy (cRiderSphereTree's destructor with g++'s
  * member flag 2, called by hand: the fork declares none on the class).
@@ -3597,7 +3533,6 @@ float cWorldRider::GetIdealParam() const
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("intersect/riderspheretree", cWorldRider_IsTriInt);
 #ifdef SKIP_ASM
-
 extern "C" bool cRiderSphereTree_IsTriCollision(cRiderSphereTree* tree, const t4Vector* p1, const t4Vector* p2,
                                                 const t4Vector* p3, const t4Vector* uNorm, t4Vector* overlap,
                                                 t4Vector* loc);
@@ -3634,7 +3569,6 @@ bool cWorldRider::IsTriInt(const t4Vector& vertA, const t4Vector& vertB, const t
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("intersect/riderspheretree", cWorldRider_Is2SidedTriInt);
 #ifdef SKIP_ASM
-
 extern "C" bool cRiderSphereTree_Is2SidedTriCollision(cRiderSphereTree* tree, const t4Vector* p1, const t4Vector* p2,
                                                       const t4Vector* p3, const t4Vector* normal, t4Vector* overlap,
                                                       t4Vector* loc);
@@ -3670,8 +3604,6 @@ bool cWorldRider::Is2SidedTriInt(const t4Vector& vertA, const t4Vector& vertB, c
 //100%
 INCLUDE_ASM("intersect/riderspheretree", cWorldRider_IsSphTreeInt);
 #ifdef SKIP_ASM
-
-
 extern "C" bool bxSphereTree_IsRiderTreeCollision(bxSphereTree* self, cRiderSphereTree* tree, t4Vector* dir,
                                                   tIntersectInfo* hit);
 
@@ -3699,8 +3631,6 @@ int cWorldRider::IsSphTreeInt(bxSphereTree* tree, tIntersectInfo* hit, int) cons
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("intersect/riderspheretree", cWorldRider_IsBoxInt);
 #ifdef SKIP_ASM
-
-
 /**
  * Collides the rider's current sphere tree with an axis-aligned box and normalises the hit's push-out vector.
  *
@@ -3866,8 +3796,6 @@ void cWorldSphere::UnTransform()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("intersect/riderspheretree", cWorldSphere_IsSphTreeInt);
 #ifdef SKIP_ASM
-
-
 /**
  * Collides the sphere with a sphere tree and normalises the hit's push-out vector.
  *
@@ -3891,9 +3819,6 @@ int cWorldSphere::IsSphTreeInt(bxSphereTree* tree, tIntersectInfo* hit, int) con
 //100%
 INCLUDE_ASM("intersect/riderspheretree", cWorldSphere_IsBoxInt);
 #ifdef SKIP_ASM
-extern "C" bool gIsBoxSphereInt(const void* a, const void* b, const void* center, void* box, void* boxMin,
-                                void* boxMax, float radius);
-
 /**
  * Collides the sphere with an axis-aligned box (gIsBoxSphereInt with the centre and radius).
  *
@@ -4043,7 +3968,6 @@ INCLUDE_ASM("intersect/riderspheretree", closestPointOnLine);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 // PORT: callers use this as a by-value struct return (hidden out pointer in $4).
-t4Vector closestPointOnLine_def(t4Vector* a, t4Vector* b, t4Vector* p) __asm__("closestPointOnLine");
 
 /**
  * Returns the point of a line segment closest to a test point.
@@ -4056,7 +3980,7 @@ t4Vector closestPointOnLine_def(t4Vector* a, t4Vector* b, t4Vector* p) __asm__("
  * @param testPoint  the test point (On Tour testPoint)
  * @return the closest point
  */
-t4Vector closestPointOnLine_def(t4Vector* lineStart, t4Vector* lineEnd, t4Vector* testPoint)
+t4Vector closestPointOnLine(t4Vector* lineStart, t4Vector* lineEnd, t4Vector* testPoint)
 {
     t4Vector toPoint = Vec4Sub(*testPoint, *lineStart);
     t4Vector segment = Vec4Sub(*lineEnd, *lineStart);
@@ -4077,10 +4001,6 @@ t4Vector closestPointOnLine_def(t4Vector* lineStart, t4Vector* lineEnd, t4Vector
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("intersect/riderspheretree", cWorldSphere_edgeSphereCollision);
 #ifdef SKIP_ASM
-// PORT: closestPointOnLine is defined as (out, a, b, p) returning out; this caller uses it as a by-value
-// struct return (hidden out pointer in $4), so bind that view to the same symbol.
-t4Vector closestPointOnLine_v(t4Vector* a, t4Vector* b, t4Vector* p) __asm__("closestPointOnLine");
-
 /**
  * Tells whether a world sphere query touches any edge of a triangle.
  *
@@ -4101,7 +4021,7 @@ bool cWorldSphere::edgeSphereCollision(const t4Vector& vert0, const t4Vector& ve
     tri[1] = vert1;
     tri[2] = vert2;
     for (int i = 0; i < 3; i++) {
-        pt = closestPointOnLine_v(&tri[i], &tri[(i + 1) % 3], (t4Vector*)&cen);
+        pt = closestPointOnLine(&tri[i], &tri[(i + 1) % 3], (t4Vector*)&cen);
         float dist = Vec4Length(Vec4SubNoClobberVolatile(cen, pt));
         if (dist < rad) {
             return true;
@@ -4114,7 +4034,6 @@ bool cWorldSphere::edgeSphereCollision(const t4Vector& vert0, const t4Vector& ve
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("intersect/riderspheretree", cWorldSphere_isIntersectingPlane);
 #ifdef SKIP_ASM
-
 /**
  * Tells whether a world sphere query crosses a plane, and returns its signed distance.
  *

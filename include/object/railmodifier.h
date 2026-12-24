@@ -31,7 +31,9 @@
 
 struct cRailLink;
 struct cRailSpaceNode;
+struct tAddRailData;
 struct tInstanceRecord;
+
 
 struct t4Matrix;
 struct t4Vector;
@@ -101,5 +103,9 @@ CHECK_OFFSET(cRailModifier, Node, 0x44);
 CHECK_OFFSET(cRailModifier, unk_48, 0x48);
 CHECK_OFFSET(cRailModifier, XForm, 0x50);
 CHECK_SIZE(cRailModifier, 0x90);
+
+extern char cRailModifier_vtbl[];
+
+extern "C" char* cRailModifier_cRailModifier(cRailModifier* self, tAddRailData* desc, tInstanceRecord* model);
 
 #endif /* OBJECT_RAILMODIFIER_H */

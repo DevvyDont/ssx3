@@ -17,4 +17,6 @@ struct luno_cLunoVM {
 CHECK_OFFSET(luno_cLunoVM, Registers, 0x0);
 CHECK_SIZE(luno_cLunoVM, 0x4);
 
+extern "C" void func_00225DE8(int initialize, int priority);
+
 #endif /* LUNO_LUNOVM_H */

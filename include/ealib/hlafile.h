@@ -69,4 +69,20 @@ CHECK_OFFSET(REQUESTQUEUE, head, 0x0);
 CHECK_OFFSET(REQUESTQUEUE, tail, 0x4);
 CHECK_SIZE(REQUESTQUEUE, 0x8);
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+extern char hlafile_mutex[];
+extern int hlafile_requestidcounter[];
+
+void loadfileclosecallback(int opHandle, int opStatus, struct REQUESTSTRUCTtag* request);
+void loadfileopencallback(int opHandle, int opStatus, struct REQUESTSTRUCTtag* request);
+void loadfilesizecallback(int opHandle, int opStatus, struct REQUESTSTRUCTtag* userdata);
+void queueadd(struct REQUESTQUEUE* list, struct REQUESTSTRUCTtag* node);
+void readfilereadcallback(int opHandle, int opStatus, struct REQUESTSTRUCTtag* request);
+void releaserequest(struct REQUESTSTRUCTtag* request);
+#ifdef __cplusplus
+}
+#endif
+
 #endif /* EALIB_HLAFILE_H */

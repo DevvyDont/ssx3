@@ -2,6 +2,8 @@
 #include "animation/rideranimbase.h"
 #include "util/cfm_sav.h"
 #include "animation/gameanimmap.h"
+#include "bx/mathconst.h"
+#include "bx/ps2main.h"
 
 //100%
 INCLUDE_ASM("animation/gameanimmap", cGameAnimMap_testResolve__Fv);
@@ -37,8 +39,7 @@ INCLUDE_ASM("animation/gameanimmap", func_003150F8);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 CFM_SAV_DECLARE(animation)
-extern int kAnimIDInvalid_animation;
-void sti_003150F8(int init, int prio) __asm__("func_003150F8");
+extern int kAnimIDInvalid_animation_view __asm__("kAnimIDInvalid_animation");
 /**
  * Static initializer of this unit's first group of globals: sets kAnimIDInvalid to -1 and fills 56 float tables.
  *
@@ -49,18 +50,16 @@ void sti_003150F8(int init, int prio) __asm__("func_003150F8");
  * @param init  nonzero to initialize (0 would be destruction; nothing is done then)
  * @param prio  the initialization priority; only DEFAULT_INIT_PRIORITY does anything
  */
-void sti_003150F8(int init, int prio)
+void func_003150F8(int init, int prio)
 {
     if (prio == DEFAULT_INIT_PRIORITY && init) {
-        *(char*)&kAnimIDInvalid_animation = -1;
-        kAnimIDInvalid_animation = (kAnimIDInvalid_animation & 0xFF) | 0xFFFFFF00u;
+        *(char*)&kAnimIDInvalid_animation_view = -1;
+        kAnimIDInvalid_animation_view = (kAnimIDInvalid_animation_view & 0xFF) | 0xFFFFFF00u;
         CFM_SAV_CONSTRUCT(animation);
 
     }
 }
 #endif
-
-extern "C" void func_003150F8(int, int);
 
 //100%
 INCLUDE_ASM("animation/gameanimmap", cRiderAnimBase_getFrameRateFactor);
@@ -147,9 +146,6 @@ void cRiderAnimBase::setFrameRateFactor(float fparg0)
 INCLUDE_ASM("animation/gameanimmap", cRiderAnimBase_setHeadingOffset);
 #ifdef SKIP_ASM
 #include "bx/math3d.h"
-extern "C" void fSinCos(float *, float *, float);
-extern t4Vector t4vect_Origin;
-extern t4Vector t4vect_ZAxis;
 
 /**
  * Sets the rider animation's OrientationOffset to a pure turn of @p angle about the heading axis.
@@ -300,7 +296,6 @@ extern float cfm_sav_Surface_Physics_Slush_SlushSlipFriction[8];
 extern float cfm_sav_Surface_Physics_Water_WaterSlipFriction[8];
 extern float cfm_sav_Surface_Physics_WipeoutRock_WipeoutRockSlipFriction[8];
 extern float cfm_sav_Surface_Physics_Wood_WoodSlipFriction[8];
-void sti_00315A20(int init, int prio) __asm__("func_00315A20");
 /**
  * Static initializer of this unit's second group of globals: fills 83 float tables (cfm_sav_Physics_BoardPress_kBPEasyBalanceRate .. ) with constants.
  *
@@ -312,7 +307,7 @@ void sti_00315A20(int init, int prio) __asm__("func_00315A20");
  * @param init  nonzero to initialize (0 would be destruction; nothing is done then)
  * @param prio  the initialization priority; only DEFAULT_INIT_PRIORITY does anything
  */
-void sti_00315A20(int init, int prio)
+void func_00315A20(int init, int prio)
 {
     if (prio == DEFAULT_INIT_PRIORITY && init) {
         cfm_sav_Physics_BoardPress_kBPEasyBalanceRate[0] = 0.0f;
@@ -536,8 +531,6 @@ void sti_00315A20(int init, int prio)
     }
 }
 #endif
-
-extern "C" void func_00315A20(int, int);
 
 //99.38%
 INCLUDE_ASM("animation/gameanimmap", func_00316878__FPv);

@@ -139,4 +139,36 @@ CHECK_OFFSET(SHAPEFILE, creator, 0x0C);
 CHECK_OFFSET(SHAPEFILE, tbl, 0x10);
 CHECK_SIZE(SHAPEFILE, 0x18);
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+extern int SHAPE_memalloc[];
+extern int SHAPE_memallocalign[];
+extern unsigned char shapetypetobpp[128];
+extern void (*SHAPE_memfree[])(char*);
+
+int GetNumberOfColours(int bpp);
+int GetSwizzledPixelOffset(int texelX, int texelY, int width, int height, int kind);
+int Pixel32Offset(int texelX, int texelY, int width);
+int Pixel4Offset(int x, int y, int w);
+int Pixel8Offset(int x, int y, int w);
+int SHAPE_clonesize(unsigned char* shp);
+int SHAPE_createsize(int w, int height, int fmt, int clut, int maxLevel, int extra1, int extra2);
+int SHAPE_imagesize(int w, int height, int fmt, int maxLevel);
+int SHAPE_isclut(int shptype);
+unsigned char SHAPE_depth(unsigned char* shp);
+unsigned char* SHAPE_longname(unsigned char* shp);
+void decodeRGB(char* src, int pitch, char* dst);
+void SHAPE_cloneat(char* dst, char* src);
+void SHAPE_createat(void* tex, int w, int height, int fmt, int clut, int levels, int extra1, int extra2);
+void SHAPE_destroy(struct SHAPE* shp);
+void* SHAPE_create(unsigned int w, int height, int fmt, int clut, int maxLevel, int heap, int extra1, int extra2);
+void* SHAPE_getMetalBinData(int* shape);
+#ifdef __cplusplus
+}
+#endif
+#ifdef __cplusplus
+extern "C" bool hasAlpha(void* buf, int size, int type);
+#endif
+
 #endif /* EALIB_SHAPE_H */

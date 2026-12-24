@@ -34,11 +34,12 @@
 #include "ai/airpredictor.h"
 #include "path/aipath.h"
 #include "units.h"
+#include "bx/cubicspline.h"
+#include "bx/mathconst.h"
 
 //100%
 INCLUDE_ASM("ai/cmpturn", cComputer_calcTilt);
 #ifdef SKIP_ASM
-
 /**
  * Returns how steeply a direction runs along the computer rider's slope, scaled by its accuracy setting.
  *
@@ -67,10 +68,6 @@ float cComputer::calcTilt(const t4Vector* direction)
 //100%
 INCLUDE_ASM("ai/cmpturn", cComputer_calcTurn);
 #ifdef SKIP_ASM
-
-extern t4Vector t4vect_ZAxis_v0348 __asm__("t4vect_ZAxis");
-extern "C" float func_0031C228(float);
-
 static inline float Atan2_0348(float y, float x)
 {
     if (x == 0.0f) {
@@ -107,7 +104,7 @@ float cComputer::calcTurn(const t4Vector& target)
 {
     t4Vector up = *(&mMatrix.row[2]);
     if (up.z <= 0.0f)
-        up = t4vect_ZAxis_v0348;
+        up = t4vect_ZAxis;
     t4Vector fwd = *getVelocity();
     t4Vector side = Vec3Cross(fwd, up);
     t4Vector toTarget = Vec4Sub(target, *getPosition());
@@ -154,7 +151,6 @@ t4Vector cComputer::calculateTargetPos()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ai/cmpturn", cComputer_followPathCruise);
 #ifdef SKIP_ASM
-
 // EA's cruise logic table ([O] cComputer::mCruiseLogic, member-function pointers like cruiseLogic).
 #if RETAIL_VTABLES
 extern "C" cComputer::tCruiseLogicFn cComputer_mCruiseLogic[4];
@@ -252,7 +248,6 @@ void cComputer::followPathCruise(tCruiseCmd* cruiseCmd)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ai/cmpturn", cComputer_jumpSetupCruise);
 #ifdef SKIP_ASM
-
 extern "C" void cComputer_followPathCruise(void*, void*);
 
 /**
@@ -299,7 +294,6 @@ void cComputer::jumpSetupCruise(tCruiseCmd* cmd)
 //100%
 INCLUDE_ASM("ai/cmpturn", cComputer_attackTargetCruise);
 #ifdef SKIP_ASM
-
 // cComputer from mDesiredSpeed on, the way retail reads mTargetID (0x80 past &mDesiredSpeed; probably EA's
 // cComputerState base, which the flat ai/computer.h does not model).
 extern "C" int cComputer_checkForJumpEvent_0B90(char* self, float* speed, int* below, int* o3, int* o4, int* o5, int* o6) __asm__("cComputer_checkForJumpEvent");
@@ -389,12 +383,10 @@ void cComputer::attackTargetCruise(tCruiseCmd* cmd)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ai/cmpturn", cComputer_avoidTargetCruise);
 #ifdef SKIP_ASM
-
 // cComputer from mDesiredSpeed on, the way retail reads mTargetID (0x80 past &mDesiredSpeed; probably EA's
 // cComputerState base, which the flat ai/computer.h does not model).
 extern "C" int cComputer_checkForJumpEvent_0F88(char* self, float* speed, int* below, int* o3, int* o4, int* o5, int* o6) __asm__("cComputer_checkForJumpEvent");
 extern "C" int cComputer_checkForTargets_0F88(char* self, int* out) __asm__("cComputer_checkForTargets");
-extern "C" float func_0031C228(float);
 
 static inline float Floor_0F88(float x)
 {

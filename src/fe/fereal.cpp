@@ -39,6 +39,14 @@
 #include "input/input.h"
 #include "online/voipman.h"
 #include "util/locale.h"
+#include "bx/bxutil.h"
+#include "bx/mathconst.h"
+#include "bx/memnew.h"
+#include "fe/fepopupselectmultiplayermode.h"
+#include "fe/uitemplatemap.h"
+#include "main/crowdman2d.h"
+#include "sound/audiointerface.h"
+#include "visualfx/visualeffectsman.h"
 #if !RETAIL_VTABLES
 // Host build: the classes the factories construct by name (the PS2 build calls their constructors by
 // their C names).
@@ -74,7 +82,6 @@
 #endif /* !RETAIL_VTABLES */
 
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align).
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 
 //100%
 INCLUDE_ASM("fe/fereal", cFECustom_cFECustom);
@@ -84,7 +91,6 @@ struct sVE0720 {
     short index;
     int (*fn)(void*);
 };
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cUIState_cUIState(void* self, void* owner);
 extern sVE0720 cFEStateTransition_vtbl[];
 
@@ -126,7 +132,6 @@ cFECustom::cFECustom(cUIEngine* owner)
 //100%
 INCLUDE_ASM("fe/fereal", cFECustom_onScreenEvent);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 /**
  * Handles the front end's screen events: answers the "whitefade" event (cFECustom_vtbl entry 3, onScreenEvent).
  *
@@ -174,7 +179,6 @@ extern "C" cUIState* cFEStateBonusMaterial_cFEStateBonusMaterial1(void* self, vo
 extern "C" cUIState* cFEStateNetConfig_cFEStateNetConfig(void* self, void* owner);
 extern "C" cUIState* cFEStateMPCircuit_cFEStateMPCircuit(void* self, void* owner);
 extern "C" cUIState* cFEStateCharEquip_cFEStateCharEquip(void* self, void* owner, int a, int b, int c);
-extern "C" cUIState* cFEStateRequestLine_cFEStateRequestLine(void* self, void* owner, int a, int b);
 extern "C" cUIState* cFEStateBraggingRights_cFEStateBraggingRights(void* self, void* owner);
 extern "C" cUIState* cFEStateRuleSelect_cFEStateRuleSelect(void* self, void* owner);
 extern "C" cUIState* cFEStateOptionsGame_cFEStateOptionsGame1(void* self, void* owner);
@@ -199,15 +203,6 @@ extern "C" cUIState* cFEStateRewardGalleryVideos_cFEStateRewardGalleryVideos(voi
 extern "C" cUIState* cFEStateRewardGalleryToys_cFEStateRewardGalleryToys(void* self, void* owner, int a, int b);
 extern "C" cUIState* cFEStateRewardGalleryCheatChars_cFEStateRewardGalleryCheatChars(void* self, void* owner, int a,
                                                                                       int b);
-extern char gFlowState;
-extern int gInLodge;
-extern int cFEPopupSelectMultiplayerMode_selectedMode;
-extern int cFECustom_careerStartFlag;
-extern int cBENewRaceInterface_bIsBamLocation;
-extern int cFEStateNet_fePath;
-extern int cUITemplate_MAP_mMapStyle;
-extern int cUITemplate_MAP_mMapFEStart;
-extern int cUITemplate_MAP_mPeak;
 
 static inline int isOneGNS(int x) { return x == 1; }
 
@@ -305,7 +300,7 @@ cUIState* cFECustom::getNextState(cUIState* pCurrentState, int pData)
 #endif /* RETAIL_VTABLES */
         }
     case 22:
-        cFEPopupSelectMultiplayerMode_selectedMode = pData != 0;
+        cFEPopupSelectMultiplayerMode::selectedMode = pData != 0;
 #if RETAIL_VTABLES
         return cFEStateCharSelect_cFEStateCharSelect(cMemMan_alloc(144, "cFEStateCharSelect", 0, 0), mpEngine, 0);
 #else
@@ -321,10 +316,10 @@ cUIState* cFECustom::getNextState(cUIState* pCurrentState, int pData)
     case 9:
     case 11:
 #if RETAIL_VTABLES
-        if (isOneGNS(cFEStateNet_fePath))
+        if (isOneGNS(cFEStateNet::fePath))
             return cFEStateCharSetup_cFEStateCharSetup(cMemMan_alloc(80, "cFEStateCharSetup", 0, 0), mpEngine, 0);
 #else
-        if (isOneGNS(cFEStateNet_fePath))
+        if (isOneGNS(cFEStateNet::fePath))
             return new ("cFEStateCharSetup", 0, 0) cFEStateCharSetup(mpEngine, 0);
 #endif /* RETAIL_VTABLES */
         {
@@ -343,14 +338,14 @@ cUIState* cFECustom::getNextState(cUIState* pCurrentState, int pData)
                 nr->setGameMode(4);
                 nr->setGameEvent(12);
                 if (pl->isFirstTimeWC(0)) {
-                    cBENewRaceInterface_bIsBamLocation = one;
+                    cBENewRaceInterface::bIsBamLocation = one;
                     beRaceDB->iLocationIdx = 14;
                 } else {
                     beRaceDB->iLocationIdx = pl->getLastHub(0);
-                    cBENewRaceInterface_bIsBamLocation = one;
+                    cBENewRaceInterface::bIsBamLocation = one;
                 }
                 nr->submit();
-                cFECustom_careerStartFlag = 1;
+                cFECustom::careerStartFlag = 1;
 #if RETAIL_VTABLES
                 SSXApp->setNextModule(
                     cPreGameLoadScreen_cPreGameLoadScreen(cMemMan_alloc(8, "cPreGameLoadScreen", 0x100, 0)));
@@ -375,27 +370,27 @@ cUIState* cFECustom::getNextState(cUIState* pCurrentState, int pData)
         switch (pData) {
         case 0:
 #if RETAIL_VTABLES
-            if (isOneGNS(cFEStateNet_fePath))
+            if (isOneGNS(cFEStateNet::fePath))
                 return cFEStateOnlineMainMenu_cFEStateOnlineMainMenu(
                         cMemMan_alloc(1744, "cFEStateOnlineMainMenu", 0, 0), mpEngine);
 #else
-            if (isOneGNS(cFEStateNet_fePath))
+            if (isOneGNS(cFEStateNet::fePath))
                 return new ("cFEStateOnlineMainMenu", 0, 0) cFEStateOnlineMainMenu(mpEngine);
 #endif /* RETAIL_VTABLES */
 #if RETAIL_VTABLES
-            if (cFEPopupSelectMultiplayerMode_selectedMode != 0 && pCurrentState->mUserNum == 1)
+            if (cFEPopupSelectMultiplayerMode::selectedMode != 0 && pCurrentState->mUserNum == 1)
                 return cFEStateMPCircuit_cFEStateMPCircuit(cMemMan_alloc(72, "cFEStateMPCircuit", 0, 0), mpEngine);
 #else
-            if (cFEPopupSelectMultiplayerMode_selectedMode != 0 && pCurrentState->mUserNum == 1)
+            if (cFEPopupSelectMultiplayerMode::selectedMode != 0 && pCurrentState->mUserNum == 1)
                 return new ("cFEStateMPCircuit", 0, 0) cFEStateMPCircuit(mpEngine);
 #endif /* RETAIL_VTABLES */
             cBE::getBE()->getInterface(0);
             switch (cBENewRaceInterface_newRace.cGamePath) {
             case 0:
             case 1: {
-                cUITemplate_MAP_mPeak = 1;
-                cUITemplate_MAP_mMapStyle = 0;
-                cUITemplate_MAP_mMapFEStart = 0;
+                cUITemplate_MAP::mPeak = 1;
+                cUITemplate_MAP::mMapStyle = 0;
+                cUITemplate_MAP::mMapFEStart = 0;
 #if RETAIL_VTABLES
                 cUIState* eventSelect = cFEStateEventSelect_cFEStateEventSelect1(
                         cMemMan_alloc(828, "cFEStateEventSelect", 0, 0), mpEngine, 0);
@@ -415,15 +410,15 @@ cUIState* cFECustom::getNextState(cUIState* pCurrentState, int pData)
                     return new ("cFEStateCharSelect", 0, 0) cFEStateCharSelect(mpEngine, 1);
 #endif /* RETAIL_VTABLES */
 #if RETAIL_VTABLES
-                if (cFEPopupSelectMultiplayerMode_selectedMode != 0)
+                if (cFEPopupSelectMultiplayerMode::selectedMode != 0)
                     return cFEStateMPCircuit_cFEStateMPCircuit(cMemMan_alloc(72, "cFEStateMPCircuit", 0, 0), mpEngine);
 #else
-                if (cFEPopupSelectMultiplayerMode_selectedMode != 0)
+                if (cFEPopupSelectMultiplayerMode::selectedMode != 0)
                     return new ("cFEStateMPCircuit", 0, 0) cFEStateMPCircuit(mpEngine);
 #endif /* RETAIL_VTABLES */
-                cUITemplate_MAP_mPeak = 1;
-                cUITemplate_MAP_mMapStyle = 0;
-                cUITemplate_MAP_mMapFEStart = 0;
+                cUITemplate_MAP::mPeak = 1;
+                cUITemplate_MAP::mMapStyle = 0;
+                cUITemplate_MAP::mMapFEStart = 0;
 #if RETAIL_VTABLES
                 return cFEStateEventSelect_cFEStateEventSelect1(cMemMan_alloc(828, "cFEStateEventSelect", 0, 0),
                                                                 mpEngine, 0);
@@ -473,9 +468,9 @@ cUIState* cFECustom::getNextState(cUIState* pCurrentState, int pData)
 #endif /* RETAIL_VTABLES */
         }
     case 16:
-        return cFEStateRequestLine_cFEStateRequestLine(
-            cMemMan_alloc(sizeof(cFEStateRequestLine), "cFEStateRequestLine", 0, 0), mpEngine,
-            pCurrentState->mUserNum, gInLodge);
+        return (cUIState*)(cFEStateRequestLine_cFEStateRequestLine(
+            (cFEStateRequestLine*)(cMemMan_alloc(sizeof(cFEStateRequestLine), "cFEStateRequestLine", 0, 0)), mpEngine,
+            pCurrentState->mUserNum, gInLodge));
     case 19:
         cBE::getBE()->getInterface(0);
         switch (cBENewRaceInterface_newRace.cGamePath) {
@@ -622,7 +617,7 @@ cUIState* cFECustom::getNextState(cUIState* pCurrentState, int pData)
             nr->setGameMode(4);
             nr->setGameEvent(12);
             cBENewRaceInterface_newRace.iLocationIdx = pl->getLastHub(0);
-            cBENewRaceInterface_bIsBamLocation = 1;
+            cBENewRaceInterface::bIsBamLocation = 1;
             nr->submit();
 #if RETAIL_VTABLES
             SSXApp->setNextModule(
@@ -785,32 +780,13 @@ cUIState* cFECustom::getNextState(cUIState* pCurrentState, int pData)
 //100%
 INCLUDE_ASM("fe/fereal", cFECustom_getPrevState);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-cPreGameLoadScreen* cPreGameLoadScreen_cPreGameLoadScreen(void* mem)
-    __asm__("cPreGameLoadScreen_cPreGameLoadScreen__FPv");
-extern "C" cUIState* cFEStateCharSelect_cFEStateCharSelect(void* mem, void* owner, int a2);
-extern "C" cUIState* cFEStateCharSetup_cFEStateCharSetup(void* mem, void* owner, int a2);
-extern "C" cUIState* cFEStateRiderDetail_cFEStateRiderDetail(void* mem, void* owner, int a2);
-extern "C" cUIState* cFEStateEventSelect_cFEStateEventSelect1(void* mem, void* owner, int a2);
 extern "C" cUIState* cFEStateOptions_cFEStateOptions1(void* mem, void* owner, int a2);
-extern "C" cUIState* cFEStateOptionsSaveLoad_cFEStateOptionsSaveLoad1(void* mem, void* owner);
-extern "C" cUIState* cFEStateMainMenu_cFEStateMainMenu1(void* mem, void* owner);
-extern "C" cUIState* cFEStateAudioOptions_cFEStateAudioOptions(void* mem, void* owner, int a2, int a3);
-extern "C" cUIState* cFEStateOnlineMainMenu_cFEStateOnlineMainMenu(void* mem, void* owner);
 extern "C" cUIState* cFEStateNetSSXWorld_cFEStateNetSSXWorld(void* mem, void* owner);
-extern "C" cUIState* cFEStateMountainRoom_cFEStateMountainRoom(void* mem, void* owner, int a2);
-extern "C" cUIState* cFEStatePeakRoom_cFEStatePeakRoom(void* mem, void* owner, int a2, int a3);
-extern "C" cUIState* cFEStateRewardsRoom_cFEStateRewardsRoom(void* mem, void* owner, int a2, int a3);
 extern "C" cUIState* cFEStateLodge_cFEStateLodge(void* self, void* owner);
-extern "C" cUIState* cFEStateLodgeRiderDetail_cFEStateLodgeRiderDetail(void* mem, void* owner);
-extern int gInLodge;
-extern int cFEStateNet_fePath;
-extern int cUITemplate_MAP_mMapStyle;
-extern int cUITemplate_MAP_mMapFEStart;
 
 static inline bool IsMode1_1A16C0()
 {
-    return cFEStateNet_fePath == 1;
+    return cFEStateNet::fePath == 1;
 }
 
 /**
@@ -819,10 +795,10 @@ static inline bool IsMode1_1A16C0()
  * Switches on the current state's id (+0xC) and returns a newly allocated (cMemMan_alloc) and constructed state: the
  * main menu, character select or character setup by the new race's cGamePath (newRace.cGamePath) and the user number (+0x44);
  * the lodge or lodge rider detail instead of character setup / rider detail while gInLodge is set; audio options;
- * event select (clearing cUITemplate_MAP_mMapStyle, setting cUITemplate_MAP_mMapFEStart); options; options save/load; title; mountain,
- * peak and rewards rooms; the online main menu or SSX world when cFEStateNet_fePath is 1. For state 35 and out-of-range paths
- * it goes by the custom interface's +0xC (24 options save/load, 9 character select, 39 lodge). State 33 with @p stateData 1
- * sets the next app module to a new cPreGameLoadScreen and returns 0.
+ * event select (clearing cUITemplate_MAP::mMapStyle, setting cUITemplate_MAP::mMapFEStart); options; options
+ * save/load; title; mountain, peak and rewards rooms; the online main menu or SSX world when cFEStateNet::fePath is 1.
+ * For state 35 and out-of-range paths it goes by the custom interface's +0xC (24 options save/load, 9 character
+ * select, 39 lodge). State 33 with @p stateData 1 sets the next app module to a new cPreGameLoadScreen and returns 0.
  *
  * @param desc  the current state
  * @param stateData   the state data passed along (picks the branch for state 33; the peak and rewards rooms get it)
@@ -929,8 +905,8 @@ cUIState* cFECustom::getPrevState(cUIState* desc, int stateData)
         }
         break;
     case 20: {
-        cUITemplate_MAP_mMapFEStart = 1;
-        cUITemplate_MAP_mMapStyle = 0;
+        cUITemplate_MAP::mMapFEStart = 1;
+        cUITemplate_MAP::mMapStyle = 0;
 #if RETAIL_VTABLES
         char* eventSelect = (char*)cFEStateEventSelect_cFEStateEventSelect1(
             cMemMan_alloc(828, "cFEStateEventSelect", 0, 0), mpEngine, 0);
@@ -941,8 +917,8 @@ cUIState* cFECustom::getPrevState(cUIState* desc, int stateData)
         return (cUIState*)eventSelect;
     }
     case 21:
-        cUITemplate_MAP_mMapFEStart = 1;
-        cUITemplate_MAP_mMapStyle = 0;
+        cUITemplate_MAP::mMapFEStart = 1;
+        cUITemplate_MAP::mMapStyle = 0;
 #if RETAIL_VTABLES
         return cFEStateEventSelect_cFEStateEventSelect1(cMemMan_alloc(828, "cFEStateEventSelect", 0, 0), mpEngine, 0);
 #else
@@ -1189,11 +1165,6 @@ INCLUDE_ASM("fe/fereal", cRealFE_gainFocus);
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 extern "C" void* MEM_fill(void* p, int c, int n);
 extern "C" void cFEFlowState_setNumStates(void* flow, int n);
-extern char gFlowState;
-extern int gWeHaveToClearTheBackEnd;
-extern int cDepthFog_m_Enable;
-extern int cScreenTint_m_Enable;
-extern int cLightGlow_m_Enable;
 
 // A tRGB built from its three components (the clear colour passed to SetScreenClearColour).
 struct tRGBInit : tRGB {
@@ -1227,9 +1198,9 @@ void cRealFE::gainFocus()
     cBE::setState(0);
     GrMan->UploadTextures();
     SSXApp->FELocale->unloadOV();
-    cDepthFog_m_Enable = 0;
-    cScreenTint_m_Enable = 0;
-    cLightGlow_m_Enable = 0;
+    cDepthFog::m_Enable = 0;
+    cScreenTint::m_Enable = 0;
+    cLightGlow::m_Enable = 0;
 #if RETAIL_VTABLES
     // SetScreenClearColour (slot 15) by hand, the vptr and the slot's words read through plain pointers: read as
     // struct members, the compiler moves them (and GrMan's read) above the three stores, which retail does not
@@ -1250,15 +1221,12 @@ void cRealFE::gainFocus()
 //100%
 INCLUDE_ASM("fe/fereal", cRealFE_load);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cFECustom_cFECustom(cFECustom* self, cUIEngine* owner);
 extern "C" void* cFESound_cFESound(cFESound* self);
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern char str_data_ui_fe[];
 extern char str_FEUIInput[];
 extern char str_FEUICustom[];
 extern char str_FEUISound[];
-extern void* cFEInput_vtbl[];
 extern char cIrradianceDataBase_TheDataBase[];
 
 struct sStr11_1E80 { char c[11]; };
@@ -1374,14 +1342,12 @@ INCLUDE_ASM("fe/fereal", cRealFE_loseFocus);
 #ifdef SKIP_ASM
 extern "C" void* cFadeScreen_loseFocus(void* self);
 extern "C" void cFEFlowState_purge(void* flow);
-extern int cRealFE_mMovieList;
-extern char gFlowState;
 
 /**
  * Lets the front end lose focus once the base fade allows it, stopping any movie that is playing.
  *
  * Returns false while cFadeScreen_loseFocus() still refuses. Otherwise it destroys the movie player at +0xB5AD4 (On
- * Tour mpMoviePlayer; cMoviePlayer::~cMoviePlayer with flags 3) and clears it, clears +0xB5AD8, cRealFE_mMovieList and
+ * Tour mpMoviePlayer; cMoviePlayer::~cMoviePlayer with flags 3) and clears it, clears +0xB5AD8, cRealFE::mMovieList and
  * +0xB5ADC, calls cFEFlowState_purge on the front-end flow state gFlowState and returns true.
  *
  * @return true when focus may move on, false to keep it
@@ -1397,7 +1363,7 @@ bool cRealFE::loseFocus()
         mpMoviePlayer = 0;
     }
     mMovieSkippable = 0;
-    cRealFE_mMovieList = 0;
+    cRealFE::mMovieList = 0;
     mWaitRenderNum = 0;
     cFEFlowState_purge(&gFlowState);
     return true;
@@ -1407,9 +1373,7 @@ bool cRealFE::loseFocus()
 //100%
 INCLUDE_ASM("fe/fereal", cRealFE_purge);
 #ifdef SKIP_ASM
-extern char cIrradianceDataBase_TheDataBase[];
 extern "C" void cRealFE_purgeCharAnimations(cRealFE* self);
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
 
 /**
  * Unloads the front end: flushes the renderer, then frees the character animations, front-end data and audio.
@@ -1439,9 +1403,6 @@ INCLUDE_ASM("fe/fereal", cRealFE_render);
 #ifdef SKIP_ASM
 // The retail callers also pass a flag in the next integer register; cSSXAudio::Update does not read it.
 extern "C" void cSSXAudio_Update(void* snd, float t, int a1);
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern int cRealFE_mMovieList;
-extern t4Matrix t4mat_Identity;
 
 struct sFeGs {
     int w0;                         // 0x0
@@ -1488,7 +1449,7 @@ static inline sFeGs* feDrawState(cPS2GraphicsMan* graphicsMan) { return (sFeGs*)
  *
  * Returns false when the graphics manager's slot 17 (IsRenderReady) says no. Counts +0xB5ADC down. If
  * cFadeScreen_drawFade (the base fade) returns non-zero, or a movie player exists (+0xB5AD4; drawn with
- * cMoviePlayer_asyncRender), it flips the frame (slot 20) and returns true. While cRealFE_mMovieList is non-zero it
+ * cMoviePlayer_asyncRender), it flips the frame (slot 20) and returns true. While cRealFE::mMovieList is non-zero it
  * draws a full-screen black quad in an orthographic viewport (slot 26) as a 4-vertex tri strip (slot 71). Otherwise it
  * sets the perspective from the camera (+0x10, +0x14, +0x18 to slot 25) and the view matrix (+0x50 to slot 34), draws
  * the scene with a fixed draw state (cUIEngine_render3D on the UI engine at +0xC, cFERiderManager_render on the rider
@@ -1515,7 +1476,7 @@ bool cRealFE::render()
         GrMan->DrawFrame();
         return true;
     }
-    if (cRealFE_mMovieList != 0) {
+    if (cRealFE::mMovieList != 0) {
         float w = (float)GrMan->GetScreenWidth();
         float hgt = (float)GrMan->GetScreenHeight();
         GrMan->PushViewport();
@@ -1611,65 +1572,55 @@ bool cRealFE::render()
 //100%
 INCLUDE_ASM("fe/fereal", cRealFE_update);
 #ifdef SKIP_ASM
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern int cRealFE_mMovieList;
-extern int cRealFE_currentMovie;
-extern int cRealFE_introDJAudioFile;
-extern int cRealFE_introAudioFile;
-extern int cRealFE_eaBigMovieFile[];
-extern int cRealFE_thxMovieFile[];
-extern int cRealFE_introDJMovieFile[];
-extern int cRealFE_introMovieFile[];
 extern unsigned int cBEOptionInterface_mOption[];
-extern int EnableOnline;
 
 
 /**
  * Per-frame update of the front end: plays a queued movie, else updates the UI, camera, riders and online managers.
  *
  * Does nothing while +0xB5ADC (a frame counter that cRealFE_render() counts down) is set; then calls
- * cFadeScreen_update(). If there is no movie player (+0xB5AD4) and cRealFE_mMovieList has a bit set, it creates one
+ * cFadeScreen_update(). If there is no movie player (+0xB5AD4) and cRealFE::mMovieList has a bit set, it creates one
  * ("MoviePlayer", 68 bytes) and starts the movie of the lowest set bit (1, 2 or 4; for 4 the file depends on the BE
- * option bits and cSSXAudio_PlayIntroMovieWithDJ), clearing that bit and recording it in cRealFE_currentMovie; bit 4 also makes the movie
- * skippable (+0xB5AD8). While a movie plays it runs cMoviePlayer_asyncUpdate() and, when skippable, ends it on a
- * press of input 0x70 or 122 on either pad; when it ends the player is destroyed, +0xB5ADC is set to 1 and, if no
- * movie is left, cMusicSys_ResumeSong is called on the audio object (+0x118). Without a movie it updates the UI engine (+0xC,
- * cUIEngine_update; or sets +0x8 when SSXApp +0x4 is set), the camera at +0x10 (its virtual slot 3), cFEBoltFileManager_update on
- * +0x1A70, the rider manager (+0xB0, cFERiderManager_update) and the async file manager, and, when EnableOnline is set, the
- * online members at +0xB5AB0 and +0xB5ABC and the lobby manager.
+ * option bits and cSSXAudio_PlayIntroMovieWithDJ), clearing that bit and recording it in cRealFE::currentMovie; bit 4
+ * also makes the movie skippable (+0xB5AD8). While a movie plays it runs cMoviePlayer_asyncUpdate() and, when
+ * skippable, ends it on a press of input 0x70 or 122 on either pad; when it ends the player is destroyed, +0xB5ADC is
+ * set to 1 and, if no movie is left, cMusicSys_ResumeSong is called on the audio object (+0x118). Without a movie it
+ * updates the UI engine (+0xC, cUIEngine_update; or sets +0x8 when SSXApp +0x4 is set), the camera at +0x10 (its
+ * virtual slot 3), cFEBoltFileManager_update on +0x1A70, the rider manager (+0xB0, cFERiderManager_update) and the
+ * async file manager, and, when EnableOnline is set, the online members at +0xB5AB0 and +0xB5ABC and the lobby manager.
  */
 void cRealFE::update()
 {
     if (mWaitRenderNum != 0) return;
     cFadeScreen::update();
     if (mpMoviePlayer == 0) {
-        if (cRealFE_mMovieList != 0) {
+        if (cRealFE::mMovieList != 0) {
             mpMoviePlayer = new ("MoviePlayer", 0x100, 0) cMoviePlayer;
             cAudioInterface_bxAudio()->PauseSong();
             tMoviePlayOptions info;
             info.SetDefaults();
-            int movieBits = cRealFE_mMovieList;
+            int movieBits = cRealFE::mMovieList;
             mMovieSkippable = 0;
             if (movieBits & 1) {
-                (*(int*)&info.sVideoFileName) = cRealFE_eaBigMovieFile[0];
-                cRealFE_mMovieList = movieBits & 0xFFFFFFFE;
-                cRealFE_currentMovie = 1;
+                (*(int*)&info.sVideoFileName) = cRealFE::eaBigMovieFile[0];
+                cRealFE::mMovieList = movieBits & 0xFFFFFFFE;
+                cRealFE::currentMovie = 1;
             } else if (movieBits & 2) {
-                (*(int*)&info.sVideoFileName) = cRealFE_thxMovieFile[0];
-                cRealFE_mMovieList = movieBits & 0xFFFFFFFD;
-                cRealFE_currentMovie = 2;
+                (*(int*)&info.sVideoFileName) = cRealFE::thxMovieFile[0];
+                cRealFE::mMovieList = movieBits & 0xFFFFFFFD;
+                cRealFE::currentMovie = 2;
             } else if (movieBits & 4) {
                 cBE::getBE()->getInterface(4);
                 if (((cBEOptionInterface_mOption[0] >> 22) & 7) == 0
                     && cAudioInterface_bxAudio()->PlayIntroMovieWithDJ() != 0) {
-                    (*(int*)&info.sAudioFileName) = cRealFE_introDJAudioFile;
-                    (*(int*)&info.sVideoFileName) = cRealFE_introDJMovieFile[0];
+                    (*(int*)&info.sAudioFileName) = cRealFE::introDJAudioFile;
+                    (*(int*)&info.sVideoFileName) = cRealFE::introDJMovieFile[0];
                 } else {
-                    (*(int*)&info.sAudioFileName) = cRealFE_introAudioFile;
-                    (*(int*)&info.sVideoFileName) = cRealFE_introMovieFile[0];
+                    (*(int*)&info.sAudioFileName) = cRealFE::introAudioFile;
+                    (*(int*)&info.sVideoFileName) = cRealFE::introMovieFile[0];
                 }
-                cRealFE_mMovieList &= 0xFFFFFFFB;
-                cRealFE_currentMovie = 4;
+                cRealFE::mMovieList &= 0xFFFFFFFB;
+                cRealFE::currentMovie = 4;
                 mMovieSkippable = 1;
             }
             info.bSoundOn = 1;
@@ -1698,7 +1649,7 @@ void cRealFE::update()
         if (done == 0) return;
     }
     delete mpMoviePlayer;
-    int movieBits = cRealFE_mMovieList;
+    int movieBits = cRealFE::mMovieList;
     mWaitRenderNum = 1;
     mpMoviePlayer = 0;
     mMovieSkippable = 0;
@@ -1736,18 +1687,16 @@ extern "C" void FILESYS_addbigsync(char* name, int a1, int a2, void* out);
 extern "C" void FILESYS_delbigsync(void* handle, int arg);
 // PORT: cGameAnimMap_testResolve__Fv is called with the map in $a0; bind the 1-arg form to that symbol.
 void cGameAnimMap_testResolve_p(void* map) __asm__("cGameAnimMap_testResolve__Fv");
-extern char* cRealFE_charAnimFiles[1];
 struct sAnimTableK1A2B00 {
     void* anims[1];
 };
 extern sAnimTableK1A2B00* cAnimDataBase_TheAnimDataBase_K1A2B00 __asm__("cAnimDataBase_TheAnimDataBase");
-extern void* cGameAnimMap_TheGameAnimMap;
 
 /**
  * Loads the front end's character animation data from "data/char/anm.big" into the game animation map.
  *
- * Opens the big file, creates one "AdfDataSourceFE" data source from cRealFE_charAnimFiles[0], stores it in the
- * animation table cAnimDataBase_TheAnimDataBase and registers it in the map cGameAnimMap_TheGameAnimMap
+ * Opens the big file, creates one "AdfDataSourceFE" data source from cRealFE::charAnimFiles[0], stores it in the
+ * animation table cAnimDataBase_TheAnimDataBase and registers it in the map cGameAnimMap::TheGameAnimMap
  * (cGameAnimMap_addSource), resolves the map and closes the file.
  */
 void cRealFE::loadCharAnimations()
@@ -1756,11 +1705,11 @@ void cRealFE::loadCharAnimations()
     int i;
     FILESYS_addbigsync("data/char/anm.big", 0, 100, &handle);
     for (i = 0; i < 1; i++) {
-        cAdfDataSource* anim = new ("AdfDataSourceFE", 0, 0) cAdfDataSource(cRealFE_charAnimFiles[i]);
+        cAdfDataSource* anim = new ("AdfDataSourceFE", 0, 0) cAdfDataSource(cRealFE::charAnimFiles[i]);
         cAnimDataBase_TheAnimDataBase_K1A2B00->anims[(unsigned char)i] = anim;
-        ((cGameAnimMap*)cGameAnimMap_TheGameAnimMap)->addSource(i, anim);
+        ((cGameAnimMap*)cGameAnimMap::TheGameAnimMap)->addSource(i, anim);
     }
-    cGameAnimMap_testResolve_p(cGameAnimMap_TheGameAnimMap);
+    cGameAnimMap_testResolve_p(cGameAnimMap::TheGameAnimMap);
     FILESYS_delbigsync(handle, 100);
 }
 #endif
@@ -1768,15 +1717,14 @@ void cRealFE::loadCharAnimations()
 //100%
 INCLUDE_ASM("fe/fereal", cRealFE_purgeCharAnimations);
 #ifdef SKIP_ASM
-extern void* cGameAnimMap_TheGameAnimMap;
 extern "C" void _$_14cAdfDataSource(void* a, int b);
 
 /**
  * Releases the front end's character animation data loaded by cRealFE_loadCharAnimations.
  *
  * For its one animation slot: when cAnimDataBase_TheAnimDataBase holds data, removes it from
- * cGameAnimMap_TheGameAnimMap (cGameAnimMap_remSource), clears the slot, calls cAnimDataBase_purgeChanCache on the table and destroys the data
- * (cAdfDataSource::~cAdfDataSource with 3).
+ * cGameAnimMap::TheGameAnimMap (cGameAnimMap_remSource), clears the slot, calls cAnimDataBase_purgeChanCache on the
+ * table and destroys the data (cAdfDataSource::~cAdfDataSource with 3).
  */
 void cRealFE::purgeCharAnimations()
 {
@@ -1785,7 +1733,7 @@ void cRealFE::purgeCharAnimations()
         unsigned char idx = i;
         cAdfDataSource* animData = cAnimDataBase_TheAnimDataBase->DataSources[idx];
         if (animData != 0) {
-            ((cGameAnimMap*)cGameAnimMap_TheGameAnimMap)->remSource(animData);
+            ((cGameAnimMap*)cGameAnimMap::TheGameAnimMap)->remSource(animData);
             cAnimDataBase* tbl = cAnimDataBase_TheAnimDataBase;
             tbl->DataSources[idx] = 0;
             tbl->purgeChanCache();
@@ -1798,22 +1746,15 @@ void cRealFE::purgeCharAnimations()
 //100%
 INCLUDE_ASM("fe/fereal", cRealFE_loadStartState);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern "C" void* cUIState_cUIState(void* self, void* owner);
-extern "C" cUIState* cFEStateLodge_cFEStateLodge(void* self, void* owner);
 extern "C" cUIState* cFEStateRelogin_cFEStateRelogin(void* self, void* owner);
-extern void* cFEStateBackground_vtbl[];
-extern int cRealFE_mStartState;
-extern int gInLodge;
-extern void* VoipMan;
 
 /**
  * Pushes the front end's first states: the background, then the title, lodge or online relogin screen.
  *
- * The cFEStateBackground is created and pushed first. cRealFE_mStartState (why the front end was entered) then picks:
+ * The cFEStateBackground is created and pushed first. cRealFE::mStartState (why the front end was entered) then picks:
  * 0 the title screen (gInLodge = 0), 0x27 the lodge (gInLodge = 1), 0x34 cFEStateRelogin after restoring
  * the online session (comm system, lobby manager, the network character profile, BE state calls). The last
- * two reset cRealFE_mStartState to 0.
+ * two reset cRealFE::mStartState to 0.
  */
 void cRealFE::loadStartState()
 {
@@ -1827,7 +1768,7 @@ void cRealFE::loadStartState()
 #endif /* RETAIL_VTABLES */
     backState->onCreateScreen();
     mpUI->mStateStack.pushExplicit(backState);
-    switch (cRealFE_mStartState) {
+    switch (cRealFE::mStartState) {
     case 0: {
         gInLodge = 0;
         if (PC_HOOK_HANDLED(track_packs_return, mpUI)) // PC: after a Track Packs free ride, Track Packs (pc/fe)
@@ -1846,7 +1787,7 @@ void cRealFE::loadStartState()
         void* st = new ("cFEStateLodge", 0, 0) cFEStateLodge(mpUI);
 #endif /* RETAIL_VTABLES */
         mpUI->mStateStack.push((cUIState*)st);
-        cRealFE_mStartState = 0;
+        cRealFE::mStartState = 0;
         break;
     }
     case 52: {
@@ -1864,7 +1805,7 @@ void cRealFE::loadStartState()
         ((cBENetworkInterface*)SSXApp->BE->getInterface(7))->restoreCharProfile(0);
         cBE::getBE()->newProfile(1);
         cBE::getBE()->newProfile(2);
-        cRealFE_mStartState = 0;
+        cRealFE::mStartState = 0;
         break;
     }
     }
@@ -1889,7 +1830,6 @@ cFESound::cFESound()
 INCLUDE_ASM("fe/fereal", cFESound_playSound);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
 /**
  * Plays the front-end menu sound for a UI sound event (vtable cFESound_vtbl entry 2, playSound).
  *
@@ -1942,7 +1882,6 @@ cOVSound::cOVSound()
 INCLUDE_ASM("fe/fereal", cOVSound_playSound);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
 /**
  * Plays the overlay menu sound for a UI sound event.
  *

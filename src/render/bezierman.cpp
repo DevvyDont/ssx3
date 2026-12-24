@@ -9,8 +9,12 @@
 #include "render/ps2graphicsman.h"
 #include "render/bxps2deferman.h"
 #include "render/ps2scratchpad.h"
+#include "bx/mathconst.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "render/graphicsman.h"
+#include "visualfx/visualeffectsman.h"
 
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 void* cPS2BezierMan_cPS2BezierMan(void* self);
 
 //99.23%
@@ -35,7 +39,6 @@ INCLUDE_ASM("render/bezierman", cPS2BezierMan_Init);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
-void* operator_new_tag_AF30(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 extern "C" void cPS2BezierMan_invokeClearPatches(cPS2BezierMan* self);
 
 struct sUV_AF30 {
@@ -62,9 +65,9 @@ extern sUVTables_AF30 D_005049C0_AF30 __asm__("cPS2BezierMan_shineBaseMatrix");
 void cPS2BezierMan::Init()
 {
     mPatchCache.allocateCaches(900, 220, 140, 0, 146, 93);
-    mVifCache[0] = operator_new_tag_AF30(0x38400, "4x4VifCache", 0, 0);
-    mVifCache[1] = operator_new_tag_AF30(56320, "6x6VifCache", 0, 0);
-    mVifCache[2] = operator_new_tag_AF30(35840, "8x8VifCache", 0, 0);
+    mVifCache[0] = operator_new(0x38400, "4x4VifCache", 0, 0);
+    mVifCache[1] = operator_new(56320, "6x6VifCache", 0, 0);
+    mVifCache[2] = operator_new(35840, "8x8VifCache", 0, 0);
     mVifCachePos[0] = mVifCache[0];
     mVifCachePos[1] = mVifCache[1];
     mVifCachePos[2] = mVifCache[2];
@@ -99,9 +102,6 @@ void cPS2BezierMan::Init()
 //100%
 INCLUDE_ASM("render/bezierman", cPS2BezierMan_Purge);
 #ifdef SKIP_ASM
-void func_0038D660(void*);
-void cMemMan_free(void*);
-
 /**
  * Releases the Bezier patch manager's resources: runs the base purge (func_0038D660, empty) and frees the three VIF
  * packet caches allocated by Init.
@@ -158,8 +158,6 @@ void cPS2BezierMan::ClearPatches()
 //100%
 INCLUDE_ASM("render/bezierman", cPS2BezierMan_queuePatch);
 #ifdef SKIP_ASM
-
-
 /**
  * Queues one Bezier patch for drawing in the list that matches its four edge LODs.
  *
@@ -232,11 +230,8 @@ void cPS2BezierMan::AddPatch(tPatchRecord* patchRec, const unsigned char* edgeLo
 //100%
 INCLUDE_ASM("render/bezierman", cPS2BezierMan_AddPatch);
 #ifdef SKIP_ASM
-extern int cRenderToggles_m_DisablePatches;
-
-
 /**
- * Queues a Bezier patch for drawing unless patch drawing is disabled (cRenderToggles_m_DisablePatches non-zero).
+ * Queues a Bezier patch for drawing unless patch drawing is disabled (cRenderToggles::m_DisablePatches non-zero).
  *
  * Forwards to the virtual 5-argument AddPatch (slot 22) with the same arguments and no light matrices.
  *
@@ -247,7 +242,7 @@ extern int cRenderToggles_m_DisablePatches;
  */
 void cPS2BezierMan::AddPatch(tPatchRecord* patch, const unsigned char* edgeLods, const int* textureIds, int clip)
 {
-    if (cRenderToggles_m_DisablePatches == 0) {
+    if (cRenderToggles::m_DisablePatches == 0) {
         AddPatch(patch, edgeLods, textureIds, clip, 0);
     }
 }
@@ -500,14 +495,10 @@ struct sDefer2_B370 {
 };
 
 extern sGfx_B370* cGraphicsMan_TheGraphicsMan_B370 __asm__("cGraphicsMan_TheGraphicsMan");
-extern float cDetailSystem_m_SpinScale;
-extern float cDetailSystem_m_PS2SparkleSize;
-extern float cDetailSystem_m_PS2MinSparkleSize;
-extern float cDetailSystem_m_PS2MaxSparkleSize;
 extern float D_004A4440;
-extern float t4vect_XAxis[4];
-extern float t4vect_YAxis[4];
-extern float t4vect_ZAxis[4];
+extern float t4vect_XAxis_view[4] __asm__("t4vect_XAxis");
+extern float t4vect_YAxis_view[4] __asm__("t4vect_YAxis");
+extern float t4vect_ZAxis_view[4] __asm__("t4vect_ZAxis");
 extern sM4_B370 t4mat_Identity_B370 __asm__("t4mat_Identity");
 extern sM4_B370 cPS2BezierMan_shineBaseMatrix;
 extern char* str_at_HP[];
@@ -593,9 +584,9 @@ static inline void Render_B370(cPS2BezierMan* self)
     Mat4CopySetReorderVolatile(&self->mShineMatrix, &shine);
     }
 
-    float ry = cam.y * cDetailSystem_m_SpinScale;
-    float rx = cam.x * cDetailSystem_m_SpinScale;
-    float rz = cam.z * cDetailSystem_m_SpinScale;
+    float ry = cam.y * cDetailSystem::m_SpinScale;
+    float rx = cam.x * cDetailSystem::m_SpinScale;
+    float rz = cam.z * cDetailSystem::m_SpinScale;
     ry = Frac_B370(ry * (1.0f / 6.2831855f)) * 6.2831855f;
     rx = Frac_B370(rx * (1.0f / 6.2831855f)) * 6.2831855f;
     rz = Frac_B370(rz * (1.0f / 6.2831855f)) * 6.2831855f;
@@ -606,9 +597,9 @@ static inline void Render_B370(cPS2BezierMan* self)
     Mat4CopySetReorderVolatile(&self->mSparkleMatrix, &t4mat_Identity_B370);
     {
         sM4_B370 r;
-        ROTATE_B370(&self->mSparkleMatrix, r, t4vect_XAxis, ry)
-        ROTATE_B370(&self->mSparkleMatrix, r, t4vect_YAxis, rx)
-        ROTATE_B370(&self->mSparkleMatrix, r, t4vect_ZAxis, rz)
+        ROTATE_B370(&self->mSparkleMatrix, r, t4vect_XAxis_view, ry)
+        ROTATE_B370(&self->mSparkleMatrix, r, t4vect_YAxis_view, rx)
+        ROTATE_B370(&self->mSparkleMatrix, r, t4vect_ZAxis_view, rz)
     }
 
     t4Vector col;
@@ -621,9 +612,9 @@ static inline void Render_B370(cPS2BezierMan* self)
     float* sparkleSize = &self->mSparkleSize;
     float* sparkleMinSize = &self->mSparkleMinSize;
     float* sparkleMaxSize = &self->mSparkleMaxSize;
-    *sparkleSize = cDetailSystem_m_PS2SparkleSize;
-    *sparkleMinSize = cDetailSystem_m_PS2MinSparkleSize;
-    *sparkleMaxSize = cDetailSystem_m_PS2MaxSparkleSize;
+    *sparkleSize = cDetailSystem::m_PS2SparkleSize;
+    *sparkleMinSize = cDetailSystem::m_PS2MinSparkleSize;
+    *sparkleMaxSize = cDetailSystem::m_PS2MaxSparkleSize;
 
     gm->top[1] = gm->top[0];
     sRS_B370* st = gm->top;
@@ -745,9 +736,10 @@ static inline void Render_B370(cPS2BezierMan* self)
 /**
  * Draws all queued Bezier patches: uploads the 4x4, 6x6, 8x8 and mixed patch lists and emits or defers each patch.
  *
- * Builds the shine matrix from the camera position (D_004A4440) and cPS2BezierMan_shineBaseMatrix, and the effect rotation (cDetailSystem_m_SpinScale)
- * about the X, Y and Z axes; sets colour 128 and pushes the draw state. The patch lists go to the VIF cache
- * (cBezierCache_markPatchesUsed / cBezierCache_markMixedPatchesUsed, cBezierCache_ageRecords for view 0); new patches are cached (cBezierCache_cachePatch) and emitted
+ * Builds the shine matrix from the camera position (D_004A4440) and cPS2BezierMan_shineBaseMatrix, and the effect
+ * rotation (cDetailSystem::m_SpinScale) about the X, Y and Z axes; sets colour 128 and pushes the draw state. The
+ * patch lists go to the VIF cache (cBezierCache_markPatchesUsed / cBezierCache_markMixedPatchesUsed,
+ * cBezierCache_ageRecords for view 0); new patches are cached (cBezierCache_cachePatch) and emitted
  * (cPS2BezierMan_buildVifCachePacket, cPS2BezierMan_emitUniformPatch, cPS2BezierMan_emitMixedPatch for the mixed list). Deferred patches are flushed into DeferMan
  * buckets grouped by texture. Finally pops the draw state and calls cPS2BezierMan_drawSnowSparkles.
  */
@@ -912,7 +904,6 @@ void cPS2BezierMan::buildVifCachePacket(int type, int idx)
 //100%
 INCLUDE_ASM("render/bezierman", cPS2BezierMan_testProjectiveTextureHits);
 #ifdef SKIP_ASM
-extern void* cGraphicsMan_TheGraphicsMan_bezierman __asm__("cGraphicsMan_TheGraphicsMan");
 extern "C" unsigned int cPS2GraphicsMan_CheckProjectiveTexturesHits(void* self, void* a1, void* a2);
 
 struct sBezVec4_CA08 {
@@ -943,7 +934,7 @@ unsigned int cPS2BezierMan::testProjectiveTextureHits(void* obj)
     boxMax.y = objData->m_fvMax.m[1];
     boxMax.z = objData->m_fvMax.m[2];
     boxMax.w = 1.0f;
-    return cPS2GraphicsMan_CheckProjectiveTexturesHits(cGraphicsMan_TheGraphicsMan_bezierman, &boxMin, &boxMax);
+    return cPS2GraphicsMan_CheckProjectiveTexturesHits(cGraphicsMan_TheGraphicsMan, &boxMin, &boxMax);
 }
 #endif
 
@@ -970,20 +961,15 @@ struct sGfx_CA70 {
     sRing_CA70* ring;               // 0x18F0
 };
 extern sGfx_CA70* cGraphicsMan_TheGraphicsMan_CA70 __asm__("cGraphicsMan_TheGraphicsMan");
-extern int cRenderToggles_m_DisablePatchReflection;
-extern int cRenderToggles_m_DisablePatchShadow;
-extern char* str_at_HP[];
 extern "C" void* scratchpad_loadSpareArea(void* obj, int a1, int a2);
-extern "C" void cPS2BezierMan_addShinePass(void* self, sBezierCacheRecord* cacheEntry, void* obj, int kind, void* tbl,
-                                           void* patch, unsigned int* handle);
 
 /**
  * Emits one cached uniform-LOD patch into the frame's packet stream, or defers it to be drawn grouped by texture.
  *
  * Copies the 432-byte patch record to the scratchpad (scratchpad_loadSpareArea). The shine pass runs when the record's flags at
- * +0xC have 0x600000 set and the debug switch cRenderToggles_m_DisablePatchReflection is clear; for the 8x8 list (@p
+ * +0xC have 0x600000 set and the debug switch cRenderToggles::m_DisablePatchReflection is clear; for the 8x8 list (@p
  * kind kPatchLod_8x8) the projector pass runs when cPS2BezierMan_testProjectiveTextureHits finds projective textures and
- * cRenderToggles_m_DisablePatchShadow is clear. Flag bits 0x180000 select bits 2-3 of the current draw state's word 0
+ * cRenderToggles::m_DisablePatchShadow is clear. Flag bits 0x180000 select bits 2-3 of the current draw state's word 0
  * (0x80000 = 8, 0x100000 = 4, both = 0xC; none clears them). If any of these apply the patch is drawn now: the texture
  * ids from +0x1A0/+0x1A2 go into the draw state, a DMA call to the cached packet (mVifCachePos[kind] + sub * 256) and
  * an MSCAL of the program from str_at_HP[kind] are written at *@p handle, the packet is registered in the graphics
@@ -1007,7 +993,7 @@ void cPS2BezierMan::emitUniformPatch(int kind, int sub, tBezierPatchEntry* patch
     unsigned int n = kind * 2 + 4;
     int doA = (patchCopy->m_iFlags & 0x600000) && n;
     if (doA) {
-        if (cRenderToggles_m_DisablePatchReflection != 0)
+        if (cRenderToggles::m_DisablePatchReflection != 0)
             doA = 0;
         else
             draw = doA != 0;
@@ -1017,7 +1003,7 @@ void cPS2BezierMan::emitUniformPatch(int kind, int sub, tBezierPatchEntry* patch
         res = testProjectiveTextureHits(patchCopy);
     int doB = res != 0;
     if (doB) {
-        if (cRenderToggles_m_DisablePatchShadow != 0)
+        if (cRenderToggles::m_DisablePatchShadow != 0)
             doB = 0;
         else
             draw |= doB;
@@ -1108,16 +1094,11 @@ struct sGfx_CE20 {
     sRing_CE20* ring;               // 0x18F0
 };
 extern sGfx_CE20* cGraphicsMan_TheGraphicsMan_CE20 __asm__("cGraphicsMan_TheGraphicsMan");
-extern int cRenderToggles_m_DisablePatchReflection;
-extern int cRenderToggles_m_DisablePatchShadow;
 struct sTex_CE20 {
     int addr;
     int pad;
 };
 extern sTex_CE20 cPS2BezierMan_mixedPatchProgramTable[];
-extern "C" void* scratchpad_loadSpareArea(void* obj, int a1, int a2);
-extern "C" void cPS2BezierMan_addShinePass(void* self, sBezierCacheRecord* cacheEntry, void* obj, int kind, void* tbl,
-                                           void* patch, unsigned int* handle);
 
 /**
  * Emits one cached mixed-LOD patch into the frame's packet stream (always immediately; mixed patches are never
@@ -1125,8 +1106,8 @@ extern "C" void cPS2BezierMan_addShinePass(void* self, sBezierCacheRecord* cache
  *
  * Works like cPS2BezierMan_emitUniformPatch with the 8x8 programs (cPS2BezierMan_mixedPatchProgramTable): copies the patch record to the scratchpad, sets the
  * texture ids from +0x1A0/+0x1A2 and the draw-state bits from flags 0x180000, and decides the shine pass (flags
- * 0x600000, debug switch cRenderToggles_m_DisablePatchReflection) and the projector pass
- * (cPS2BezierMan_testProjectiveTextureHits, debug switch cRenderToggles_m_DisablePatchShadow). When @p edgeLods is
+ * 0x600000, debug switch cRenderToggles::m_DisablePatchReflection) and the projector pass
+ * (cPS2BezierMan_testProjectiveTextureHits, debug switch cRenderToggles::m_DisablePatchShadow). When @p edgeLods is
  * not null it first uploads its four bytes as one V4-8 element to VU address 0xD0 and the 16 control-point
  * quadwords at +0x40 of the patch record (by DMA reference) to 0xC0. Then it writes the call to the cached packet
  * (mVifCachePos[2] + sub * 256) and an MSCAL, registers the packet in the draw ring (fewer than 2600 records) and runs
@@ -1147,12 +1128,12 @@ void cPS2BezierMan::emitMixedPatch(int sub, tBezierMixedPatchEntry* patch, const
     unsigned int addr = (unsigned int)mVifCachePos[kPatchLod_8x8] + (sub << 8);
     int doA = (patchCopy->m_iFlags & 0x600000) != 0;
     if (doA) {
-        if (cRenderToggles_m_DisablePatchReflection != 0)
+        if (cRenderToggles::m_DisablePatchReflection != 0)
             doA = 0;
     }
     int res = testProjectiveTextureHits(patchCopy);
     int doB = res != 0;
-    if (cRenderToggles_m_DisablePatchShadow != 0)
+    if (cRenderToggles::m_DisablePatchShadow != 0)
         doB = 0;
     int tex = patchCopy->m_sTextures[0];
     gfx->top->m_textureState.m_texid[0] = tex;
@@ -1210,7 +1191,7 @@ void cPS2BezierMan::emitMixedPatch(int sub, tBezierMixedPatchEntry* patch, const
     }
     *handle += 0x10;
     if (doA)
-        cPS2BezierMan_addShinePass(this, cacheEntry, patchCopy, kPatchLod_8x8, tbl, patch, handle);
+        cPS2BezierMan_addShinePass(this, cacheEntry, patchCopy, kPatchLod_8x8, (char*)tbl, patch, handle);
     if (doB)
         addProjectorPasses(kPatchLod_8x8, tbl, patch, res, handle);
 }
@@ -1387,7 +1368,6 @@ struct sTex_D448 {
     int addr;
     int pad;
 };
-extern cPS2GraphicsMan* cGraphicsMan_TheGraphicsMan_D448 __asm__("cGraphicsMan_TheGraphicsMan");
 
 static inline int Tex_D448(tProjTexInfo* l)
 {
@@ -1429,7 +1409,7 @@ static inline void QueueRecord_D448(cPS2GraphicsMan* gfx, unsigned int buf, unsi
 // One projector pass per light whose bit is set in mask: UNPACK the light matrix, then MSCAL the patch program.
 void cPS2BezierMan::addProjectorPasses(int kind, void* tbl, void* patch, int mask, unsigned int* handle)
 {
-    cPS2GraphicsMan* gfx = cGraphicsMan_TheGraphicsMan_D448;
+    cPS2GraphicsMan* gfx = cGraphicsMan_TheGraphicsMan;
     sTex_D448* programTable = (sTex_D448*)tbl;
     int extra = ((sPatch_D448*)patch)->extra;
     unsigned int i;
@@ -1529,9 +1509,6 @@ struct sRing_D690 {
     char pad_0x4[0x7C];
     sEnt_D690 ents[1];              // 0x80
 };
-extern float cDetailSystem_m_PS2SparkleCount;
-extern void* SPRMan;
-extern cPS2GraphicsMan* cGraphicsMan_TheGraphicsMan_D690 __asm__("cGraphicsMan_TheGraphicsMan");
 extern char D_1460[];
 extern "C" char* cPS2ScratchPad_claimBuffer(void* self, unsigned int addr, int size, int flags);
 
@@ -1548,13 +1525,15 @@ static inline void CopyQuads_D690(char** pp, sQuad_D690* src, int n)
 /**
  * Adds the snow-sparkle pass for one patch whose record has flag 0x800000, with a sparkle count from its size.
  *
- * The count is the squared diagonal of the patch's bounding box (+0x158..+0x16C) times cDetailSystem_m_PS2SparkleCount * 3.333e-7 times
- * m_SnowSparkleDensity[6] of the graphics manager, halved when the entry's level at +8 is below 2 (never the case from
- * cPS2BezierMan_drawSnowSparkles, which only passes LOD-2 entries); nothing is drawn when it is not positive. The count goes into the
+ * The count is the squared diagonal of the patch's bounding box (+0x158..+0x16C) times
+ * cDetailSystem::m_PS2SparkleCount * 3.333e-7 times m_SnowSparkleDensity[6] of the graphics manager, halved when the
+ * entry's level at +8 is below 2 (never the case from cPS2BezierMan_drawSnowSparkles, which only passes LOD-2
+ * entries); nothing is drawn when it is not positive. The count goes into the
  * word at +0x43C (mSparkleCount). The packet (opened and closed with cPS2ScratchPad_claimBuffer /
  * cPS2ScratchPad_flushBufferTo on SPRMan) unpacks 22 V4-32
  * quadwords to VU address 0: the 16 control points at +0x40 of the record, the effect matrix at +0x3E0 and the two
- * quadwords at +0x420 that cPS2BezierMan_DrawPatches fills (colour 128 and cDetailSystem_m_PS2SparkleSize..cDetailSystem_m_PS2MaxSparkleSize, then the count),
+ * quadwords at +0x420 that cPS2BezierMan_DrawPatches fills (colour 128 and
+ * cDetailSystem::m_PS2SparkleSize..cDetailSystem::m_PS2MaxSparkleSize, then the count),
  * then MSCALs the program at D_1460 and flushes. It is registered in the draw ring with flag 0 (fewer than 2600
  * records).
  *
@@ -1571,10 +1550,11 @@ void cPS2BezierMan::addSnowSparklePass(void* obj, tBezierPatchEntry* patch, unsi
     }
     t3Vector boxDiagonal;
     boxDiagonal.z = patchRec->m_fvMin.m[2] - patchRec->m_fvMax.m[2];
-    cPS2GraphicsMan* gfx = cGraphicsMan_TheGraphicsMan_D690;
+    cPS2GraphicsMan* gfx = cGraphicsMan_TheGraphicsMan;
     boxDiagonal.x = patchRec->m_fvMin.m[0] - patchRec->m_fvMax.m[0];
     boxDiagonal.y = patchRec->m_fvMin.m[1] - patchRec->m_fvMax.m[1];
-    int n = (int)((boxDiagonal.x * boxDiagonal.x + boxDiagonal.y * boxDiagonal.y + boxDiagonal.z * boxDiagonal.z) * (cDetailSystem_m_PS2SparkleCount * 3.3333333249174757e-07f) * gfx->m_SnowSparkleDensity[6]);
+    int n = (int)((boxDiagonal.x * boxDiagonal.x + boxDiagonal.y * boxDiagonal.y + boxDiagonal.z * boxDiagonal.z)
+            * (cDetailSystem::m_PS2SparkleCount * 3.3333333249174757e-07f) * gfx->m_SnowSparkleDensity[6]);
     if (patch->mLod < 2) {
         n /= 2;
     }
@@ -1616,26 +1596,23 @@ void cPS2BezierMan::addSnowSparklePass(void* obj, tBezierPatchEntry* patch, unsi
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("render/bezierman", cPS2BezierMan_drawSnowSparkles);
 #ifdef SKIP_ASM
-extern int cRenderToggles_m_DisableSparkles;
-extern cPS2GraphicsMan* cGraphicsMan_TheGraphicsMan_D968 __asm__("cGraphicsMan_TheGraphicsMan");
-extern "C" void* scratchpad_loadSpareArea(void* obj, int a1, int a2);
-
 /**
  * Runs the snow-sparkle pass (cPS2BezierMan_addSnowSparklePass) over the 8x8 patches and the mixed patches with an LOD-8 edge.
  *
- * Returns at once when the debug switch cRenderToggles_m_DisableSparkles is set. Otherwise pushes a copy of the draw state, binds
- * _EffectTexMap[m_SnowSparkleTextureId[6]] as its texture, sets the sparkle blend and state bits, refreshes the
- * matrices with cPS2GraphicsMan_computeMatrices when mMatricesValid is 0, then copies each patch record to the scratchpad (scratchpad_loadSpareArea)
- * and adds its pass; finally pops the draw state. Called at the end of cPS2BezierMan_DrawPatches.
+ * Returns at once when the debug switch cRenderToggles::m_DisableSparkles is set. Otherwise pushes a copy of the draw
+ * state, binds _EffectTexMap[m_SnowSparkleTextureId[6]] as its texture, sets the sparkle blend and state bits,
+ * refreshes the matrices with cPS2GraphicsMan_computeMatrices when mMatricesValid is 0, then copies each patch record
+ * to the scratchpad (scratchpad_loadSpareArea) and adds its pass; finally pops the draw state. Called at the end of
+ * cPS2BezierMan_DrawPatches.
  *
  * @param packetHandle  the packet write cursor
  */
 void cPS2BezierMan::drawSnowSparkles(unsigned int* packetHandle)
 {
-    if (cRenderToggles_m_DisableSparkles != 0) {
+    if (cRenderToggles::m_DisableSparkles != 0) {
         return;
     }
-    cPS2GraphicsMan* ctx = cGraphicsMan_TheGraphicsMan_D968;
+    cPS2GraphicsMan* ctx = cGraphicsMan_TheGraphicsMan;
     ctx->m_pCurrentDrawState[1] = ctx->m_pCurrentDrawState[0];
     sDrawState* savedState = ctx->m_pCurrentDrawState;
     ctx->m_pCurrentDrawState = savedState + 1;

@@ -44,13 +44,15 @@
 #include "bx/math3d.h"
 #include "render/particle.h"   /* cDynamicColourEmitter */
 #include "visualfx/visualeffectsman.h"   /* cVisualEffect */
+#include "bx/memory.h"
 
-struct tInstanceRecord;
-struct tAvalanche;
-struct tAvalancheNode;
-struct tActiveAvalancheNode;
 struct cBxReplayFrame;
 struct cReplayFramePtr;
+struct tActiveAvalancheNode;
+struct tAvalanche;
+struct tAvalancheNode;
+struct tInstanceRecord;
+
 
 // What the nodes near a position add up to (0x20).
 struct tAvalanchePositionalData {
@@ -131,6 +133,45 @@ struct cAvalanche : cVisualEffect {
     static void unresolve() __asm__("cAvalanche_unresolve");
     static int fileDataDeleteable() __asm__("cAvalanche_fileDataDeleteable");
     static int isBadCookie() __asm__("cAvalanche_isBadCookie");
+
+    static float m_Brightness __asm__("cAvalanche_m_Brightness");
+    static float m_Damping __asm__("cAvalanche_m_Damping");
+    static float m_DefaultSize __asm__("cAvalanche_m_DefaultSize");
+    static float m_ForwardVelocityScale __asm__("cAvalanche_m_ForwardVelocityScale");
+    static float m_Gravity __asm__("cAvalanche_m_Gravity");
+    static float m_MaxVelocity __asm__("cAvalanche_m_MaxVelocity");
+    static float m_MinImpactVelocity __asm__("cAvalanche_m_MinImpactVelocity");
+    static float m_NormalToForwardScale __asm__("cAvalanche_m_NormalToForwardScale");
+    static float m_NormalVelocityScale __asm__("cAvalanche_m_NormalVelocityScale");
+    static float m_PatchColourScale __asm__("cAvalanche_m_PatchColourScale");
+    static float m_PatchColourScale2 __asm__("cAvalanche_m_PatchColourScale2");
+    static float m_RandomBounceChance __asm__("cAvalanche_m_RandomBounceChance");
+    static float m_RandomBounceVelocityScale __asm__("cAvalanche_m_RandomBounceVelocityScale");
+    static float m_RandomBounceVelocityScaleXY __asm__("cAvalanche_m_RandomBounceVelocityScaleXY");
+    static float m_RandomBounceVelocityScaleZ __asm__("cAvalanche_m_RandomBounceVelocityScaleZ");
+    static float m_RotationalVelocityScale __asm__("cAvalanche_m_RotationalVelocityScale");
+    static float m_Seed __asm__("cAvalanche_m_Seed");
+    static float m_UpdateTimeStep __asm__("cAvalanche_m_UpdateTimeStep");
+    static float m_VelocityDamping __asm__("cAvalanche_m_VelocityDamping");
+    static int m_AvalancheId __asm__("cAvalanche_m_AvalancheId");
+    static int m_Enable __asm__("cAvalanche_m_Enable");
+    static int m_Load __asm__("cAvalanche_m_Load");
+    static int m_NumParticles __asm__("cAvalanche_m_NumParticles");
+    static int m_Recalc __asm__("cAvalanche_m_Recalc");
+    static int m_RenderEmitters __asm__("cAvalanche_m_RenderEmitters");
+    static int m_RenderLines __asm__("cAvalanche_m_RenderLines");
+    static int m_Save __asm__("cAvalanche_m_Save");
+    static int m_SquareLerp __asm__("cAvalanche_m_SquareLerp");
+    static int m_Trigger __asm__("cAvalanche_m_Trigger");
+    static int m_Update __asm__("cAvalanche_m_Update");
+    static int m_UseEndColour __asm__("cAvalanche_m_UseEndColour");
+    static int m_UseLightMapColour __asm__("cAvalanche_m_UseLightMapColour");
+    static int m_badCookie __asm__("cAvalanche_m_badCookie");
+    static int m_fileDataDeleteable __asm__("cAvalanche_m_fileDataDeleteable");
+    static int m_numNodes __asm__("cAvalanche_m_numNodes");
+    static int m_resolved __asm__("cAvalanche_m_resolved");
+    static tAvalanche* m_avalancheList __asm__("cAvalanche_m_avalancheList");
+    static void* m_filedata __asm__("cAvalanche_m_filedata");
 };
 
 CHECK_SIZE(cAvalanche, 0x004);
@@ -305,7 +346,6 @@ CHECK_OFFSET(tActiveAvalanche, m_currTime, 0x018);
 CHECK_SIZE(tActiveAvalanche, 0x01C);
 
 // A playing node (cAvalanche_m_activeNodes[64]).
-void operator_delete(int* p);
 
 struct tActiveAvalancheNode {
     int m_lastKeyFrame;             // 0x000 [O]; [U] getFrameData (lw), triggerAvalanche
@@ -353,5 +393,15 @@ CHECK_OFFSET(tActiveAvalancheNode, m_next, 0x2E4);
 CHECK_OFFSET(tActiveAvalancheNode, m_endFrame, 0x2E8);
 CHECK_OFFSET(tActiveAvalancheNode, m_updateEmitters, 0x2EC);
 CHECK_SIZE(tActiveAvalancheNode, 0x2F0);
+
+extern tActiveAvalancheNode cAvalanche_m_activeNodes[64];
+extern tAvalancheNode* cAvalanche_m_nodeList[];
+extern void* cAvalanche_vtbl[];
+
+extern "C" void cAvalanche_addAvalancheNode(int id, tInstanceRecord* obj, float life, float fadeIn, float fadeOut,
+                                            float nodeSpeed, int type);
+extern "C" void cAvalanche_resolve(void* data);
+extern "C" void cAvalanche_SaveData1(int direct, char* name);
+extern "C" void tAvalancheNode_calculate(void* node, void* self);
 
 #endif /* VISUALFX_AVALANCHE_H */

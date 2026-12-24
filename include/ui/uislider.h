@@ -65,4 +65,6 @@ CHECK_OFFSET(cUISlider, mpObjKnob, 0x08C);
 CHECK_SIZE(cUISlider, 0x90);
 RETAIL_VTABLE_ALIAS("_vt$9cUISlider", "cUISlider_vtbl")
 
+extern void* cUISlider_vtbl[];
+
 #endif /* UI_UISLIDER_H */

@@ -77,4 +77,13 @@ CHECK_OFFSET(LOCALE_LANGUAGE, languageid, 0x8);
 CHECK_OFFSET(LOCALE_LANGUAGE, stringcount, 0xC);
 CHECK_SIZE(LOCALE_LANGUAGE, 0x10);
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+int LOCALE_getstate(unsigned char* table, int sel);
+unsigned char* LOCALE_getstr(unsigned char* table, int idx);
+#ifdef __cplusplus
+}
+#endif
+
 #endif /* EALIB_LOCALE_H */

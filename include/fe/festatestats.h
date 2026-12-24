@@ -85,6 +85,9 @@ struct cFEStateStats : public cFEStateNet {
     virtual void onWidgetEvent(cUIThing* pWidget, unsigned int msg) __asm__("cFEStateStats_onWidgetEvent");
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
     virtual void publishPresence() __asm__("cFEStateStats_publishPresence");
+
+    static int freestyleEventIds[] __asm__("cFEStateStats_freestyleEventIds");
+    static int raceEventIds[] __asm__("cFEStateStats_raceEventIds");
 };
 
 CHECK_OFFSET(cFEStateStats, mpMenus, 0x6D0);

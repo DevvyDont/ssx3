@@ -184,4 +184,6 @@ typedef char check_sAnimModelPart_size[(sizeof(sAnimModelPart) == 0x58) ? 1 : -1
 typedef char check_sAnimModelBone_size[(sizeof(sAnimModelBone) == 0x20) ? 1 : -1];
 typedef char check_sAnimModelLodRef_size[(sizeof(sAnimModelLodRef) == 0x10) ? 1 : -1];
 
+extern "C" void cAnimModel__cAnimModel(cAnimModel* self, int flags);
+
 #endif

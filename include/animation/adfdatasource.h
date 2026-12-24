@@ -10,6 +10,7 @@
 
 #include "common.h"
 #include "layout.h"
+#include "bx/memory.h"
 
 struct tAdfAnimChunk;
 struct tAdfAnimHeader;
@@ -169,7 +170,6 @@ CHECK_OFFSET(tCmpChanCache, prev, 0x1C);
 CHECK_OFFSET(tCmpChanCache, next, 0x20);
 CHECK_SIZE(tCmpChanCache, 0x24);
 
-void operator_delete(int* p);
 
 struct cAdfDataSource {
     void* Data;                     // 0x000 [O]

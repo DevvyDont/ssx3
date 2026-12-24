@@ -11,12 +11,16 @@
 #include "intersect/aifwddiff.h"
 #include "render/ps2graphicsman.h"
 #include "world/patchrecord.h"
+#include "bx/mathconst.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "ealib/mem.h"
+#include "render/lightman.h"
 
 //100%
 INCLUDE_ASM("intersect/aifwddiff", cAIFwdDiffCache_Init);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 extern "C" void tAIFwdDiff_tAIFwdDiff(void* self);
 
 
@@ -28,7 +32,7 @@ extern "C" void tAIFwdDiff_tAIFwdDiff(void* self);
  */
 void cAIFwdDiffCache::Init(int n)
 {
-    tAIFwdDiff* mem = (tAIFwdDiff*)operator_new_tag(n * sizeof(tAIFwdDiff), "AIFwdDiffCache", 0, 0);
+    tAIFwdDiff* mem = (tAIFwdDiff*)operator_new(n * sizeof(tAIFwdDiff), "AIFwdDiffCache", 0, 0);
     tAIFwdDiff* entry = mem;
     for (int k = n - 1; k != -1; k--, entry++) {
         tAIFwdDiff_tAIFwdDiff(entry);
@@ -43,7 +47,7 @@ void cAIFwdDiffCache::Init(int n)
     mCache[n - 1].mNext = (mCache);
     mHashSize = n * 2 + 13;
     mAgeQueue = mCache;
-    mPatchHash = (tAIFwdDiff**)operator_new_tag(((int)mHashSize) * 4, "AIFwdDiffHash", 0x80000000, 0);
+    mPatchHash = (tAIFwdDiff**)operator_new(((int)mHashSize) * 4, "AIFwdDiffHash", 0x80000000, 0);
 }
 #endif
 
@@ -124,8 +128,6 @@ void cAIFwdDiffCache::MoveToAgeQueueTail(tAIFwdDiff* n)
 //100%
 INCLUDE_ASM("intersect/aifwddiff", cAIFwdDiffCache_RemoveFromHash);
 #ifdef SKIP_ASM
-
-
 static inline int less_7B30(unsigned int a, unsigned int b) { return a < b; }
 
 /**
@@ -185,10 +187,8 @@ void cAIFwdDiffCache::AddToHash(tAIFwdDiff* node)
 //100%
 INCLUDE_ASM("intersect/aifwddiff", cAIFwdDiffCache_TesselatePatch);
 #ifdef SKIP_ASM
-extern "C" void vu0_runProgramWithMatrices(void* t, const void* a);
 extern "C" void cAIFwdDiffCache_InitializeCache(cAIFwdDiffCache* self, tAIFwdDiff* a);
 extern "C" void vu0_waitReadVi1(void* t);
-extern "C" void vu0_readDataMemory(void* t, void* a);
 struct sGp2930 { int a, b; };
 extern sGp2930 vu0_context; // placeholder: target is a raw $gp+0x2930 reference
 
@@ -206,10 +206,10 @@ extern sGp2930 vu0_context; // placeholder: target is a raw $gp+0x2930 reference
 void cAIFwdDiffCache::TesselatePatch(const tPatchRecord& patch, tAIFwdDiff* fwdDiff)
 {
     sGp2930* patchEval = &vu0_context;
-    vu0_runProgramWithMatrices(patchEval, patch.m_fBm0);
+    vu0_runProgramWithMatrices(patchEval, (const t4Matrix*)patch.m_fBm0);
     InitializeCache(fwdDiff);
     vu0_waitReadVi1(patchEval);
-    vu0_readDataMemory(patchEval, fwdDiff->mVertex);
+    vu0_readDataMemory(patchEval, (t4Vector*)fwdDiff->mVertex);
 }
 #endif
 
@@ -248,9 +248,6 @@ void cAIFwdDiffCache::InitializeCache(tAIFwdDiff* patch)
 //100%
 INCLUDE_ASM("intersect/aifwddiff", bxSphereTree_operatorE);
 #ifdef SKIP_ASM
-
-
-
 /**
  * Copies a sphere tree's placement and static info into this one.
  *
@@ -277,8 +274,6 @@ bxSphereTree* bxSphereTree::operatorE(bxSphereTree* src)
 //100%
 INCLUDE_ASM("intersect/aifwddiff", bxSphereTree_Load);
 #ifdef SKIP_ASM
-extern "C" void MEM_copy(void* dst, void* src, int n);
-
 /**
  * Sets up a sphere tree from its packed data in a loaded collision resource.
  *
@@ -336,7 +331,6 @@ int bxSphereTree::Load(char* buf, int aTreeID)
 //100%
 INCLUDE_ASM("intersect/aifwddiff", bxSphereTree_IsRiderTreeCollision);
 #ifdef SKIP_ASM
-extern "C" unsigned char* SphereTree_AllocBuf(void* self);
 extern "C" int SphereTree_isSphereCollision(void* self, void* pos, float radius, void* out, int a3, int a4, int a5,
                                             int a6);
 
@@ -381,8 +375,6 @@ bool bxSphereTree::IsRiderTreeCollision(const cRiderSphereTree* shape, int outPu
 //100%
 INCLUDE_ASM("intersect/aifwddiff", bxSphereTree_Is2SidedTriCollision);
 #ifdef SKIP_ASM
-
-
 /**
  * Tests the sphere tree against a triangle from either side.
  *
@@ -420,7 +412,6 @@ int bxSphereTree::Is2SidedTriCollision(t4Vector* point1, t4Vector* point2, t4Vec
 //100%
 INCLUDE_ASM("intersect/aifwddiff", bxSphereTree_Draw);
 #ifdef SKIP_ASM
-
 /**
  * Debug-draws a sphere tree's occupied leaf cells.
  *
@@ -442,8 +433,6 @@ void bxSphereTree::Draw()
 //100%
 INCLUDE_ASM("intersect/aifwddiff", bxSphereTree_drawLeaves);
 #ifdef SKIP_ASM
-
-
 /**
  * Recursively draws the occupied leaf cells of a sphere tree as magenta boxes.
  *
@@ -505,7 +494,6 @@ void bxSphereTree::drawLeaves(int end, t4Vector* pos, int level, int off)
 //100%
 INCLUDE_ASM("intersect/aifwddiff", nash_CellKey_proximitytest);
 #ifdef SKIP_ASM
-
 /**
  * Classifies an octree cell against a bounding box: outside (1), crossing (2) or inside (0).
  *
@@ -579,8 +567,6 @@ int nash_CellKey::proximitytest(tBoundBox* box)
 //100%
 INCLUDE_ASM("intersect/aifwddiff", nash_Cell_remnode);
 #ifdef SKIP_ASM
-void operator_delete(int* p);
-
 /**
  * Removes a node from the spatial hash cell that holds it, freeing cells that become empty.
  *
@@ -621,7 +607,6 @@ void nash_Cell::remnode(int idx, nash_Node* item, const nash_CellKey* target, co
 INCLUDE_ASM("intersect/aifwddiff", nash_Cell_addnode);
 #ifdef SKIP_ASM
 // PORT: cMemMan_alloc is the game's operator new(size, tag, flags, align).
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern "C" void MEM_fill(void* p, int v, int n);
 
 // A new Cell (On Tour Cell::Cell()): the base clears the three node lists, then the children are cleared.
@@ -809,9 +794,6 @@ void nash_Octant::addnode(int idx, nash_Node* item, nash_CellKey* cell)
 //100%
 INCLUDE_ASM("intersect/aifwddiff", nash_Nash_findkey);
 #ifdef SKIP_ASM
-
-
-
 static inline nash_CellKey Parent_8F28(const nash_CellKey& c)
 {
     nash_CellKey r;
@@ -879,7 +861,6 @@ extern "C" void nash_Nash_findkey(nash_CellKey* key, tBoundBox* box)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("intersect/aifwddiff", nash_Nash_movenode);
 #ifdef SKIP_ASM
-
 static inline int Equal_91E0(const nash_CellKey& a, const nash_CellKey& b)
 {
     return a.level == b.level && a.x == b.x && a.y == b.y && a.z == b.z;
@@ -945,11 +926,6 @@ extern "C" void nash_Nash_movenode(nash_Octant (*roots)[2][2], int idx, nash_Nod
 //100%
 INCLUDE_ASM("intersect/aifwddiff", gIsBoxSphereInt);
 #ifdef SKIP_ASM
-
-extern t4Vector t4vect_XAxis;
-extern t4Vector t4vect_YAxis;
-extern t4Vector t4vect_ZAxis;
-
 /**
  * Tests a sphere against an axis-aligned box face by face and returns the shallowest face contact.
  *

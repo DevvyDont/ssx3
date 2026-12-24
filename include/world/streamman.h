@@ -28,10 +28,10 @@
 // PS2 bools are 4-byte ints here. Unnamed fields would be unk_XXX; there are none.
 
 #include "layout.h"
+#include "bx/memory.h"
 
 struct cWorldCache;
 
-void operator_delete(int* p);
 
 struct cStreamMan {
     cWorldCache* mp_WorldCache;     // 0x000 [O]; [R] init(baseFileName, pWorldCache) stores its third argument
@@ -95,6 +95,8 @@ struct cStreamMan {
     cStreamMan();
     ~cStreamMan();
     static void operator delete(void* p) { operator_delete((int*)p); }
+
+    static int NULLCHUNK __asm__("cStreamMan_NULLCHUNK");
 };
 
 CHECK_OFFSET(cStreamMan, mp_WorldCache, 0x000);

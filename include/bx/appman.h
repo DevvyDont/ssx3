@@ -119,4 +119,11 @@ RETAIL_VTABLE_ALIAS("_vt$7cAppMan", "cAppMan_vtbl")
 // cAppMan::TheAppMan, the one instance ([O] static cAppMan* TheAppMan; [U] every module reads the timer / tick here)
 extern cAppMan* cAppMan_TheAppMan;
 
+extern void* cAppMan_vtbl[16];
+extern void* cAppModule_vtbl[];
+
+extern "C" void cAppMan_mainLoop(void* appMan);
+extern "C" void* cAppMan_cAppMan(cAppMan* self);
+void cAppMan__cAppMan(void* vself, int flags);
+
 #endif

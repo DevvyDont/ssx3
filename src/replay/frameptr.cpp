@@ -20,11 +20,14 @@
 #include "replay/bxreplayframe.h"
 #include "pc_hook.h"
 #include "input/input.h"
+#include "bx/memory.h"
+#include "ealib/mem.h"
+#include "fe/festaterewards.h"
+#include "sound/audiointerface.h"
 //100%
 INCLUDE_ASM("replay/frameptr", cReplayFramePtr_initBlock);
 #ifdef SKIP_ASM
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 
 // same body as cReplayFramePtr_setBlock, inlined here
 static inline void cReplayFramePtr_setBlockInl(void* vself, char* buf, int size)
@@ -46,7 +49,7 @@ static inline void cReplayFramePtr_setBlockInl(void* vself, char* buf, int size)
  */
 void cReplayFramePtr::initBlock(int size)
 {
-    cReplayFramePtr_setBlockInl(this, (char*)operator_new_tag(size, "Frame Block", 0, 0), 0);
+    cReplayFramePtr_setBlockInl(this, (char*)operator_new(size, "Frame Block", 0, 0), 0);
 }
 #endif
 
@@ -73,8 +76,6 @@ void cReplayFramePtr::setBlock(char* data, int size)
 //100%
 INCLUDE_ASM("replay/frameptr", cReplayFramePtr_purgeBlock);
 #ifdef SKIP_ASM
-void cMemMan_free(void* p);
-
 extern "C" void cReplayFramePtr_purgeBlock(cReplayFramePtr* self);
 
 /**
@@ -125,8 +126,6 @@ char* cReplayFramePtr::writeRewind()
 //100%
 INCLUDE_ASM("replay/frameptr", cReplayFramePtr_write);
 #ifdef SKIP_ASM
-extern "C" void MEM_copy(void* dst, const void* src, int size);
-
 /**
  * Appends @p n bytes to the frame: copies them to WriteData, then advances WriteData and grows Size by @p n.
  *
@@ -145,8 +144,6 @@ void cReplayFramePtr::write(const char* src, int n)
 //100%
 INCLUDE_ASM("replay/frameptr", cReplayFramePtr_read);
 #ifdef SKIP_ASM
-extern "C" void MEM_copy(void* dst, const void* src, int size);
-
 /**
  * Reads the next @p n bytes of the frame into @p dst and advances ReadData.
  *
@@ -220,7 +217,6 @@ int cReplayFramePtr::loadBlock(char** pp, tFramePtrSave* src)
 //100%
 INCLUDE_ASM("replay/frameptr", cReplayFramePtr_readReplayInstance);
 #ifdef SKIP_ASM
-
 struct sRefSet_EB48 {
     char pad_0x0[0x1C];
     unsigned int* refs;     // 0x1C
@@ -449,8 +445,6 @@ void cReplay::cycleReplayCameraAlgorithm()
 //100%
 INCLUDE_ASM("replay/frameptr", cReplay_setCurrentReplayCamera);
 #ifdef SKIP_ASM
-extern int camSubset[];
-
 struct sRiderList_EDD8 {
     int count;
     char* riders[1];
@@ -489,7 +483,6 @@ void cReplay::setupReplayCameras()
 //100%
 INCLUDE_ASM("replay/frameptr", cReplay_setupGameCamerasOnExitReplay);
 #ifdef SKIP_ASM
-
 struct sRiderList_EEA0 {
     int count;
     char* riders[1];
@@ -534,7 +527,6 @@ void cReplay::setupInstantReplayCameras()
 //100%
 INCLUDE_ASM("replay/frameptr", cReplay_setupGameCamerasOnExitInstantReplay);
 #ifdef SKIP_ASM
-
 /**
  * Gives the cameras back to the game after an instant replay.
  *
@@ -552,7 +544,6 @@ void cReplay::setupGameCamerasOnExitInstantReplay()
 //100%
 INCLUDE_ASM("replay/frameptr", __7cReplay);
 #ifdef SKIP_ASM
-
 /**
  * Constructs the replay manager.
  *
@@ -602,8 +593,6 @@ cReplay::~cReplay()
 //100%
 INCLUDE_ASM("replay/frameptr", cReplay_init);
 #ifdef SKIP_ASM
-
-
 extern "C" void cReplayFramePtr_initBlock(cReplayFramePtr* self, unsigned int size);
 extern "C" void cReplay_reset(cReplay* self);
 
@@ -634,7 +623,7 @@ INCLUDE_ASM("replay/frameptr", cReplay_reset);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 void cReplayCache_reset(void* self) __asm__("cReplayCache_reset__FPv");
-extern "C" void cReplayFrameList_addFrame(void* list, void* block);
+void cReplayFrameList_addFrame_view(void* list, void* block) __asm__("cReplayFrameList_addFrame");
 extern "C" void MEM_fill(void* dst, int c, int n);
 
 
@@ -714,7 +703,7 @@ void cReplay::reset()
     frameList->reset();
     freeList->reset();
     for (i = 0; i < MaxFrames; i++) {
-        cReplayFrameList_addFrame(freeList, &Frames[i]);
+        cReplayFrameList_addFrame_view(freeList, &Frames[i]);
     }
     int three = 3;
     CurrentReplayCamIndex = 0;
@@ -787,7 +776,6 @@ struct sFrameDesc_F4A8 {
 // with (self, block); bind the 2-arg form to the symbol.
 extern "C" void cReplay_updateInput(void* self, bool a1);
 extern "C" void cReplay_processInput(cReplay* self);
-extern "C" void cReplay_cancelMarkInstantReplay(void* self);
 int cInput_getState(void* obj, int id) __asm__("cInput_getState__FPvi");
 struct sApp_F4A8 {
     char pad0[0xB0];
@@ -914,7 +902,6 @@ void cReplay::update()
 //100%
 INCLUDE_ASM("replay/frameptr", cReplay_startRace);
 #ifdef SKIP_ASM
-
 /**
  * Marks the race start for the replay: moves the state from kPreRace (10) to kStartRace (11).
  *
@@ -935,7 +922,6 @@ void cReplay::startRace()
 //100%
 INCLUDE_ASM("replay/frameptr", cReplay_pushReplaySaveFrame);
 #ifdef SKIP_ASM
-
 // PORT: cReplay_addReplayFrame is mangled with one parameter (__FPv) but is called here
 // with (self, block); bind the 2-arg form to the symbol.
 
@@ -962,7 +948,6 @@ void cReplay::pushReplaySaveFrame()
 //100%
 INCLUDE_ASM("replay/frameptr", cReplay_popReplaySaveFrame);
 #ifdef SKIP_ASM
-
 /**
  * Restores the live game from SaveFrame and frees that frame, when one was saved.
  */
@@ -994,9 +979,6 @@ void cReplay::setReplayPadNum(int val)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("replay/frameptr", cReplay_startReplay);
 #ifdef SKIP_ASM
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
-
-
 /**
  * Starts playing back the replay from @p frame, unless the replay is paused (14) or not set up (15).
  *
@@ -1038,10 +1020,6 @@ void cReplay::startReplay(cReplayFrame* frame, bool instantReplay, bool autoRepl
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("replay/frameptr", cReplay_stopReplay);
 #ifdef SKIP_ASM
-extern "C" void cReplay_cancelMarkInstantReplay(void* self);
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
-
-
 /**
  * Stops playback, unless the replay is paused (14) or not set up (15).
  *
@@ -1100,9 +1078,6 @@ void cReplay::endReplay()
 //100%
 INCLUDE_ASM("replay/frameptr", cReplay_updateCameraSelect);
 #ifdef SKIP_ASM
-extern int camSubset[];
-int cInput_getState(void* pad, int button) __asm__("cInput_getState__FPvi");
-
 static inline bool isStateFA78(int* self, int s)
 {
     return *self == s;
@@ -1139,7 +1114,6 @@ void cReplay::updateCameraSelect()
 INCLUDE_ASM("replay/frameptr", cReplay_updateInput);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-extern cUISoundInterface gUISoundNull;
 
 static inline bool isStateFB88(char* s, int st)
 {

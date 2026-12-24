@@ -378,6 +378,9 @@ struct cMCOverlayManager {
     static bool hasManager() __asm__("cMCOverlayManager_hasManager");
     void purge() __asm__("cMCOverlayManager_purge");
     static bool isSaveInProgress() __asm__("cMCOverlayManager_isSaveInProgress");
+
+    static int mSaveInProgress __asm__("cMCOverlayManager_mSaveInProgress");
+    static void* instance __asm__("cMCOverlayManager_instance");
 };
 
 CHECK_OFFSET(cMCOverlayManager, callbackWriteStart, 0x0);
@@ -478,5 +481,10 @@ CHECK_OFFSET(cMCOverlayManager, mLastMountedDevice, 0x444);
 CHECK_OFFSET(cMCOverlayManager, unk_448, 0x448);
 CHECK_SIZE(cMCOverlayManager, 0x74C);
 RETAIL_VTABLE_ALIAS("_vt$17cMCOverlayManager", "cMCOverlayManager_vtbl")
+
+extern void* cMCOverlayManager_vtbl[];
+
+extern "C" void* cMCOverlayManager_cMCOverlayManager(cMCOverlayManager* self);
+void* cMCOverlayManager_getManager();
 
 #endif /* MOVIE_MCOVERLAYMANAGER_H */

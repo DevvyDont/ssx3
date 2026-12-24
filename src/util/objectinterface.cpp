@@ -10,6 +10,9 @@
 #include "vu0prog.h"
 #include "units.h"
 #include "visualfx/avalanche.h"
+#include "bx/memnew.h"
+#include "libc.h"
+#include "render/graphicsman.h"
 
 
 
@@ -32,8 +35,6 @@ struct tInstanceRecord;
 //100%
 INCLUDE_ASM("util/objectinterface", cObjectInterface_getAvaSplineTransform__FPv);
 #ifdef SKIP_ASM
-void cObjectInterface_getAvaSplineTransform(tInstanceRecord* record, t4Matrix* out)
-    __asm__("cObjectInterface_getAvaSplineTransform__FPv");
 /**
  * Gets an instance's avalanche-spline transform: forwards to cAvalanche_getTransform.
  *
@@ -51,7 +52,6 @@ void cObjectInterface_getAvaSplineTransform(tInstanceRecord* record, t4Matrix* o
 //100%
 INCLUDE_ASM("util/objectinterface", cObjectInterface_renderSimpleLightHalo);
 #ifdef SKIP_ASM
-
 static inline void setA_1D10(sDrawState* drawState, int v, int mask, int shift)
 {
     drawState->m_bitGroups[1] = (((int)drawState->m_bitGroups[1]) & ~(mask << shift)) | ((v << shift) & (mask << shift));
@@ -73,7 +73,6 @@ struct t2VectorRef : t2Vector {
     }
 };
 
-extern sDrawState sDrawState_s_defaultDrawState;
 
 /**
  * Draws a light halo sprite at a world position.
@@ -104,7 +103,7 @@ extern "C" void cObjectInterface_renderSimpleLightHalo(t4Vector* obj, float* src
     cPS2GraphicsMan* ctx = cGraphicsMan_TheGraphicsMan;
     (ctx->m_pCurrentDrawState)[1] = (ctx->m_pCurrentDrawState)[0];
     (*(sDrawState**)&ctx->m_pCurrentDrawState)++;
-    *(ctx->m_pCurrentDrawState) = sDrawState_s_defaultDrawState;
+    *(ctx->m_pCurrentDrawState) = sDrawState::s_defaultDrawState;
     setA_1D10((ctx->m_pCurrentDrawState), 1, 1, 22);
     setA_1D10((ctx->m_pCurrentDrawState), 0, 3, 0);
     setB_1D10((ctx->m_pCurrentDrawState), 0, 0x7FFFF, 10);
@@ -192,8 +191,6 @@ extern "C" bool cObjectInterface_isSphereOccluded(t4Vector* sphere)
 //100%
 INCLUDE_ASM("util/objectinterface", SSXStatsMan);
 #ifdef SKIP_ASM
-extern void* gSSXStatsMan;
-
 /**
  * Returns the stats manager, gSSXStatsMan (set by cSSXStatsMan_cSSXStatsMan).
  *
@@ -207,9 +204,6 @@ extern "C" int SSXStatsMan(void) {
 //100%
 INCLUDE_ASM("util/objectinterface", cSSXStatsMan_construct);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern "C" void* cSSXStatsMan_cSSXStatsMan(void* p);
-
 /**
  * Creates the stats manager: allocates its one byte with cMemMan_alloc (tag "SSXStatsMan") and constructs it
  * (cSSXStatsMan_cSSXStatsMan, which stores it in gSSXStatsMan).
@@ -267,7 +261,6 @@ extern "C" long long *cSSXStatsMan_playerPosition(long long *vec) {
 INCLUDE_ASM("util/objectinterface", cSSXStatsMan_playerFacing);
 #ifdef SKIP_ASM
 // PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
-extern long long t4vect_Zero;
 
 /**
  * Returns the zero vector (t4vect_Zero) through the hidden return pointer @p vec; identical to cSSXStatsMan_playerPosition.
@@ -284,7 +277,6 @@ extern "C" long long *cSSXStatsMan_playerFacing(long long *vec) {
 INCLUDE_ASM("util/objectinterface", cSSXStatsMan_cameraPosition);
 #ifdef SKIP_ASM
 // PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
-extern long long t4vect_Zero;
 
 /**
  * Returns the zero vector (t4vect_Zero) through the hidden return pointer @p vec; identical to cSSXStatsMan_playerPosition.
@@ -347,8 +339,6 @@ void cSSXStatsMan_render(void* self)
 //100%
 INCLUDE_ASM("util/objectinterface", cSSXStatsMan_cSSXStatsMan);
 #ifdef SKIP_ASM
-extern void* gSSXStatsMan;
-
 /**
  * Constructs the stats manager: stores @p statsMan in gSSXStatsMan, the global SSXStatsMan returns.
  *
@@ -440,8 +430,6 @@ extern "C" int put_t3Vector(void* self, float* vec3)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("util/objectinterface", put_t4Vector);
 #ifdef SKIP_ASM
-extern "C" void put_float(void* self, float v);
-
 /**
  * Writes the 4 floats of @p vec4 to the byte stream @p self (put_float each).
  *
@@ -460,8 +448,6 @@ extern "C" int put_t4Vector(void* self, float* vec4)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("util/objectinterface", put_t4Matrix);
 #ifdef SKIP_ASM
-extern "C" void put_float(void* self, float v);
-
 /**
  * Writes the 16 floats of @p matrix to the byte stream @p self (put_float each).
  *
@@ -480,8 +466,6 @@ extern "C" int put_t4Matrix(void* self, float* matrix)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("util/objectinterface", put_tQuaternion);
 #ifdef SKIP_ASM
-extern "C" void put_float(void* self, float v);
-
 /**
  * Writes the 4 floats of @p quat to the byte stream @p self, element 3 first, then elements 0, 1 and 2 (put_float
  * each).
@@ -517,9 +501,6 @@ extern "C" int put_char(signed char **stream, signed char value) {
 //100%
 INCLUDE_ASM("util/objectinterface", put_string);
 #ifdef SKIP_ASM
-extern "C" int put_char(signed char **arg0, signed char arg1);
-extern "C" unsigned int strlen(const char* s);
-
 /**
  * Writes the string @p str and its terminating 0 to the byte stream @p out (put_char per byte; strlen is
  * re-evaluated every iteration).
@@ -542,9 +523,6 @@ extern "C" int put_string(signed char** out, const char* str)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("util/objectinterface", put_data);
 #ifdef SKIP_ASM
-extern "C" int put_uint(signed char** out, unsigned int len);
-
-
 /**
  * Writes a sized data block to the byte stream @p out: the block's byte count (put_uint), then that many bytes of
  * its data (put_char).

@@ -21,6 +21,7 @@
 #include "layout.h"
 #include "vtable.h"
 #include "bx/memman.h"
+#include "bx/memory.h"
 
 struct cWScriptMan;
 struct cWScriptProcess;
@@ -28,7 +29,6 @@ struct tWScriptTaskData;            // wscript/wscriptcache.h
 struct cReplayFramePtr;
 namespace luno { class cLunoTable; }    // luno/lunotable.h
 typedef luno::cLunoTable luno_cLunoTable;
-void cMemMan_free(void* p);         // bx/memman (cMemMan_free__FPv)
 
 // A task's or a process's run state (cWScriptTask::State, cWScriptProcess::State): [O] enum tTaskState, names and
 // values (cWScriptTaskState::State; On Tour's cWScriptProcessState::State is a plain int). [U] retail uses them the

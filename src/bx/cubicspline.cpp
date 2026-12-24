@@ -4,12 +4,17 @@
 #include "bx/cubicspline.h"
 #include "bx/dynamicmemman.h"
 #include "placementnew.h"
+#include "bx/bxutil.h"
+#include "bx/dynamicmem.h"
+#include "bx/memory.h"
+#include "ealib/mem.h"
+#include "libc.h"
+#include "main/crowdman2d.h"
+#include "render/playerlights.h"
 
 //100%
 INCLUDE_ASM("bx/cubicspline", cCubicSplineInterpolant_initCommon);
 #ifdef SKIP_ASM
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-
 /**
  * Prepares the spline for @p n points: frees any old data and allocates n - 1 segment records.
  *
@@ -24,7 +29,7 @@ void cCubicSplineInterpolant::initCommon(int n)
         purge();
     }
     NumSplines = n - 1;
-    CubicSplines = (cCSICubicSpline*)operator_new_tag(NumSplines * sizeof(cCSICubicSpline), "cCSICubicSpline", 0, 0);
+    CubicSplines = (cCSICubicSpline*)operator_new(NumSplines * sizeof(cCSICubicSpline), "cCSICubicSpline", 0, 0);
     Initialized = 1;
     LoadingIndex = 0;
 }
@@ -71,7 +76,6 @@ void cCubicSplineInterpolant::initAsClamped(int n, float start, float end)
 }
 #endif
 
-void* cMemMan_free(void* ptr);
 
 //100%
 INCLUDE_ASM("bx/cubicspline", cCubicSplineInterpolant_purge__FPv);
@@ -98,7 +102,6 @@ void cCubicSplineInterpolant::purge()
 //100%
 INCLUDE_ASM("bx/cubicspline", cCubicSplineInterpolant_addPoint);
 #ifdef SKIP_ASM
-
 /**
  * Adds the next point (@p x, @p y) to a spline interpolant; the last point completes it.
  *
@@ -411,7 +414,6 @@ INCLUDE_ASM("bx/cubicspline", cDynamicMemMan_sYSMALLOc);
 extern "C" void* cDynamicMemMan_dlmorecore(cDynamicMemMan* self, int64_t incr);
 extern "C" void* cDynamicMemMan_dlmalloc(cDynamicMemMan* ms, unsigned int bytes);
 extern "C" void cDynamicMemMan_malloc_consolidate(cDynamicMemMan* ms, malloc_state* av);
-extern "C" int* __errno();
 
 
 
@@ -618,7 +620,6 @@ INCLUDE_ASM("bx/cubicspline", cDynamicMemMan_dlmalloc);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 // dlmalloc 2.7.0 malloc()
-extern "C" int largebin_index(unsigned int sz);
 
 #define bin_at_E818(av, i) ((malloc_chunk*)((char*)&(av)->bins[(i) << 1] - 8))
 
@@ -839,9 +840,6 @@ use_top:
 //100%
 INCLUDE_ASM("bx/cubicspline", cDynamicMemMan_dlfree);
 #ifdef SKIP_ASM
-
-
-
 // PORT: the unit declares cDynamicMemMan_dlfree(void*); the body really takes (ms, mem).
 
 /**
@@ -936,10 +934,6 @@ void cDynamicMemMan::dlfree(void* mem)
 //100%
 INCLUDE_ASM("bx/cubicspline", cDynamicMemMan_malloc_consolidate);
 #ifdef SKIP_ASM
-void malloc_init_state(void* av);
-
-
-
 /**
  * Merges every chunk in the fast bins with its free neighbours and moves the results to the unsorted bin or the top.
  *
@@ -1022,9 +1016,6 @@ void cDynamicMemMan::malloc_consolidate(malloc_state* av)
 //100%
 INCLUDE_ASM("bx/cubicspline", cDynamicMemMan_dlrealloc);
 #ifdef SKIP_ASM
-
-extern "C" void MEM_copy(void* d, void* s, int n);
-
 /**
  * Resizes an allocation (dlmalloc 2.7's realloc), in place when it can.
  *
@@ -1150,11 +1141,9 @@ nomem:
 INCLUDE_ASM("bx/cubicspline", cDynamicMemMan_dlmemalign);
 #ifdef SKIP_ASM
 // dlmalloc 2.7 mEMALIGn()
-extern "C" int* __errno();
 
 
 // PORT: the unit declares cDynamicMemMan_dlmemalign(void*); the body really takes (ms, alignment, bytes).
-extern "C" void* cDynamicMemMan_dlmemalign_memalign(void* ms, unsigned int alignment, unsigned int bytes) __asm__("cDynamicMemMan_dlmemalign");
 
 /**
  * Allocates @p bytes aligned to a power of two of at least @p alignment (dlmalloc 2.7's memalign).
@@ -1168,7 +1157,7 @@ extern "C" void* cDynamicMemMan_dlmemalign_memalign(void* ms, unsigned int align
  * @param bytes  the size requested
  * @return the aligned memory, or null
  */
-extern "C" void* cDynamicMemMan_dlmemalign_memalign(void* ms, unsigned int alignment, unsigned int bytes)
+extern "C" void* cDynamicMemMan_dlmemalign(void* ms, unsigned int alignment, unsigned int bytes)
 {
     // ORIGINAL-PTR: dlmalloc 2.7 addresses chunks by byte offsets in its heap (chunk_at_offset, mem2chunk /
     // chunk2mem, bin_at's fake chunk 8 bytes before each bins[] pair): a byte heap
@@ -1239,11 +1228,9 @@ extern "C" void* cDynamicMemMan_dlmemalign_memalign(void* ms, unsigned int align
 INCLUDE_ASM("bx/cubicspline", cDynamicMemMan_dlmemalignhdr);
 #ifdef SKIP_ASM
 // dlmalloc 2.7 mEMALIGn() variant: aligns the address mem + offset instead of mem
-extern "C" int* __errno();
 
 
 // PORT: the unit declares cDynamicMemMan_dlmemalignhdr(void*); the body really takes (ms, alignment, bytes, offset).
-extern "C" void* cDynamicMemMan_dlmemalignhdr_memalign(void* ms, unsigned int alignment, unsigned int bytes, unsigned int offset) __asm__("cDynamicMemMan_dlmemalignhdr");
 
 /**
  * Allocates memory so that the address @p offset bytes into it is aligned to @p alignment (memalign with a header).
@@ -1257,7 +1244,7 @@ extern "C" void* cDynamicMemMan_dlmemalignhdr_memalign(void* ms, unsigned int al
  * @param offset  the header size: the address this far into the block is aligned
  * @return the memory, or null
  */
-extern "C" void* cDynamicMemMan_dlmemalignhdr_memalign(void* ms, unsigned int alignment, unsigned int bytes, unsigned int offset)
+extern "C" void* cDynamicMemMan_dlmemalignhdr(void* ms, unsigned int alignment, unsigned int bytes, unsigned int offset)
 {
     // ORIGINAL-PTR: dlmalloc 2.7 addresses chunks by byte offsets in its heap (chunk_at_offset, mem2chunk /
     // chunk2mem, bin_at's fake chunk 8 bytes before each bins[] pair): a byte heap
@@ -1382,7 +1369,6 @@ void* cDynamicMemMan::dlcalloc(unsigned int n, unsigned int elem_size)
 //100%
 INCLUDE_ASM("bx/cubicspline", cDynamicMemMan_dlcfree);
 #ifdef SKIP_ASM
-
 /**
  * Frees an allocation through cDynamicMemMan_dlfree.
  *
@@ -1435,9 +1421,6 @@ void* cDynamicMemMan::dlindependent_comalloc(unsigned int n, unsigned int* sizes
 //100%
 INCLUDE_ASM("bx/cubicspline", cDynamicMemMan_iALLOc);
 #ifdef SKIP_ASM
-
-extern "C" void MEM_fill(void* dst, int c, int n);
-
 /**
  * Allocates @p n chunks from one block and returns an array of pointers to them (the worker behind dlmalloc 2.7's
  * independent_calloc and independent_comalloc).
@@ -1537,7 +1520,6 @@ void* cDynamicMemMan::iALLOc(unsigned int n, unsigned int* sizes, int opts, void
 //100%
 INCLUDE_ASM("bx/cubicspline", cDynamicMemMan_dlvalloc);
 #ifdef SKIP_ASM
-
 /**
  * Allocates @p bytes aligned to the page size (+0x35C of the malloc state) with cDynamicMemMan_dlmemalign.
  *
@@ -1553,13 +1535,12 @@ extern "C" void* cDynamicMemMan_dlvalloc(void** ms, unsigned int bytes)
     if (av->max_fast == 0) {
         ((cDynamicMemMan*)ms)->malloc_consolidate((malloc_state*)av);
     }
-    return cDynamicMemMan_dlmemalign_memalign(ms, av->pagesize, bytes);
+    return cDynamicMemMan_dlmemalign(ms, av->pagesize, bytes);
 }
 #endif
 //100%
 INCLUDE_ASM("bx/cubicspline", cDynamicMemMan_dlpvalloc);
 #ifdef SKIP_ASM
-
 /**
  * Allocates @p bytes rounded up to whole pages, page-aligned, with cDynamicMemMan_dlmemalign.
  *
@@ -1577,7 +1558,7 @@ extern "C" void* cDynamicMemMan_dlpvalloc(void** ms, unsigned int bytes)
         ((cDynamicMemMan*)ms)->malloc_consolidate((malloc_state*)av);
     }
     unsigned int pagesize = av->pagesize;
-    return cDynamicMemMan_dlmemalign_memalign(ms, pagesize, (bytes + pagesize - 1) & ~(pagesize - 1));
+    return cDynamicMemMan_dlmemalign(ms, pagesize, (bytes + pagesize - 1) & ~(pagesize - 1));
 }
 #endif
 //100%
@@ -1631,9 +1612,6 @@ unsigned int cDynamicMemMan::dlmalloc_usable_size(void* mem)
 //100%
 INCLUDE_ASM("bx/cubicspline", cDynamicMemMan_dlmallinfo);
 #ifdef SKIP_ASM
-
-
-
 /**
  * Returns heap statistics: free and used totals, block counts and the top size (dlmalloc 2.7's mallinfo).
  *
@@ -1798,8 +1776,6 @@ cDynamicMemMan::~cDynamicMemMan()
 //100%
 INCLUDE_ASM("bx/cubicspline", cDynamicMemMan_init);
 #ifdef SKIP_ASM
-extern "C" void MEM_fill(void* dst, int c, int n);
-
 /**
  * Sets up a dynamic heap in a block of memory.
  *
@@ -1851,7 +1827,6 @@ void* cDynamicMemMan::dlmorecore(int64_t incr)
 }
 #endif
 
-extern "C" void* cDynamicMemMan_dlmemalign(void* self, unsigned int alignment, unsigned int bytes);
 
 //100%
 INCLUDE_ASM("bx/cubicspline", cDynamicMemMan_alloc);
@@ -1884,8 +1859,6 @@ void* cDynamicMemMan::allocAlign(unsigned int alignment, unsigned int bytes)
 }
 #endif
 
-extern "C" void* cDynamicMemMan_dlmemalignhdr(void* self, unsigned int alignment, unsigned int bytes,
-                                              unsigned int offset);
 
 //99.29%
 INCLUDE_ASM("bx/cubicspline", cDynamicMemMan_allocAlignHdr__FPv);
@@ -2115,7 +2088,6 @@ TMemContainer512::TMemContainer512()
 }
 #endif
 
-extern "C" void* cMemBlockMan_alloc(unsigned int size, unsigned int align);
 
 //100%
 INCLUDE_ASM("bx/cubicspline", TMemContainer8_alloc__FPv);
@@ -2241,10 +2213,6 @@ void* TMemContainer128::alloc(unsigned int align)
 //100%
 INCLUDE_ASM("bx/cubicspline", TMemContainer256_alloc__FPv);
 #ifdef SKIP_ASM
-extern "C" void* cMemBlockMan_alloc_0408(unsigned int size, unsigned int align) __asm__("cMemBlockMan_alloc");
-
-
-
 static inline void* reserveBlock_0408(TMemBlock256** blockptr)
 {
     TMemBlock256* block = *blockptr;
@@ -2266,17 +2234,13 @@ void* TMemContainer256::alloc(unsigned int align)
     if (m_freeList != 0) {
         return reserveBlock_0408(&m_freeList);
     }
-    return cMemBlockMan_alloc_0408(260, align);
+    return cMemBlockMan_alloc(260, align);
 }
 #endif
 
 //100%
 INCLUDE_ASM("bx/cubicspline", TMemContainer512_alloc__FPv);
 #ifdef SKIP_ASM
-extern "C" void* cMemBlockMan_alloc_0448(unsigned int size, unsigned int align) __asm__("cMemBlockMan_alloc");
-
-
-
 static inline void* reserveBlock_0448(TMemBlock512** blockptr)
 {
     TMemBlock512* block = *blockptr;
@@ -2298,7 +2262,7 @@ void* TMemContainer512::alloc(unsigned int align)
     if (m_freeList != 0) {
         return reserveBlock_0448(&m_freeList);
     }
-    return cMemBlockMan_alloc_0448(516, align);
+    return cMemBlockMan_alloc(516, align);
 }
 #endif
 
@@ -2522,8 +2486,6 @@ void TMemContainer512::validate()
 //100%
 INCLUDE_ASM("bx/cubicspline", __sti__all_in_one_bx_cpp);
 #ifdef SKIP_ASM
-void cRandom_init(void* self);
-
 struct sV2_0550 {
     float x, y;
     sV2_0550(const float& ax, const float& ay) : x(ax), y(ay) {}
@@ -2571,12 +2533,8 @@ struct sXf_0550 {
     sXf_0550(const sV4_0550& aa, const sQ_0550& ab) : a(aa), b(ab) {}
 };
 
-extern char gBlockMan[];
-extern char BXrandom[];
-extern char AIrandom[];
-extern char tRGB_kRed[], tRGB_kBlue[], tRGB_kYellow[], tRGB_kPurple[], tRGB_kGreen[], tRGB_kOrange[], tRGB_kBlack[], tRGB_kWhite[], tRGB_kGray[];
-extern char bxIop_object;
-extern void* bxIop_instance;
+extern char BXrandom_view[] __asm__("BXrandom");
+extern char AIrandom_view[] __asm__("AIrandom");
 extern char t2vect_Zero[], t2vect_XAxis[], t2vect_YAxis[];
 extern char t3vect_Zero[], t3vect_XAxis[], t3vect_YAxis[], t3vect_ZAxis[];
 extern char t4vect_Zero[], t4vect_Origin[], t4vect_XAxis[], t4vect_YAxis[], t4vect_ZAxis[];
@@ -2597,17 +2555,17 @@ extern "C" void __sti__all_in_one_bx_cpp(int init, int prio)
     if (prio == DEFAULT_INIT_PRIORITY) {
         if (init != 0) {
             new (gBlockMan) cBlockMan;
-            cRandom_init(BXrandom);
-            cRandom_init(AIrandom);
-            new (tRGB_kRed) sV3_0550(1.0f, 0.0f, 0.0f);
-            new (tRGB_kBlue) sV3_0550(0.0f, 0.0f, 1.0f);
-            new (tRGB_kYellow) sV3_0550(1.0f, 1.0f, 0.0f);
-            new (tRGB_kPurple) sV3_0550(1.0f, 0.0f, 1.0f);
-            new (tRGB_kGreen) sV3_0550(0.0f, 1.0f, 0.0f);
-            new (tRGB_kOrange) sV3_0550(1.0f, 0.5f, 0.0f);
-            new (tRGB_kBlack) sV3_0550(0.0f, 0.0f, 0.0f);
-            new (tRGB_kWhite) sV3_0550(1.0f, 1.0f, 1.0f);
-            new (tRGB_kGray) sV3_0550(0.25f, 0.25f, 0.25f);
+            cRandom_init(BXrandom_view);
+            cRandom_init(AIrandom_view);
+            new (tRGB::kRed) sV3_0550(1.0f, 0.0f, 0.0f);
+            new (tRGB::kBlue) sV3_0550(0.0f, 0.0f, 1.0f);
+            new (tRGB::kYellow) sV3_0550(1.0f, 1.0f, 0.0f);
+            new (tRGB::kPurple) sV3_0550(1.0f, 0.0f, 1.0f);
+            new (tRGB::kGreen) sV3_0550(0.0f, 1.0f, 0.0f);
+            new (tRGB::kOrange) sV3_0550(1.0f, 0.5f, 0.0f);
+            new (tRGB::kBlack) sV3_0550(0.0f, 0.0f, 0.0f);
+            new (tRGB::kWhite) sV3_0550(1.0f, 1.0f, 1.0f);
+            new (tRGB::kGray) sV3_0550(0.25f, 0.25f, 0.25f);
             bxIop_instance = &bxIop_object;
             new (t2vect_Zero) sV2_0550(0.0f, 0.0f);
             new (t2vect_XAxis) sV2_0550(1.0f, 0.0f);

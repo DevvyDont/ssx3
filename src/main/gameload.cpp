@@ -70,17 +70,35 @@
 #include "util/surfprop.h"
 #include "visualfx/cutscenetransitionman.h"
 #include "visualfx/renderstateman.h"
+#include "bx/mathconst.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "bx/ps2main.h"
+#include "ealib/threads.h"
+#include "fe/feinput.h"
+#include "fe/hudradar.h"
+#include "fe/ovstatehud.h"
+#include "fe/ovstatemanager.h"
+#include "fe/ovstates.h"
+#include "main/gameobjnodes.h"
+#include "main/ssxappdtor.h"
+#include "movie/movieplayer.h"
+#include "object/railmannode.h"
+#include "render/graphicsman.h"
+#include "sound/audiointerface.h"
+#include "ui/uivector.h"
+#include "util/objectinterface.h"
+#include "visualfx/aivisualeffectsman.h"
+#include "visualfx/fxloader.h"
+#include "visualfx/visualeffectsman.h"
 #if !RETAIL_VTABLES
 // Host build: the classes the factories construct by name (the PS2 build calls their constructors by
 // their C names).
 #include "fe/bxloadindicator.h"
-#include "fe/feinput.h"
 #include "fe/fesound.h"
-#include "fe/ovstatehud.h"
 #include "visualfx/cutscenetransitionman.h"
 #include "visualfx/splashfx.h"
 #include "visualfx/transitionman.h"
-#include "main/gameobjnodes.h"
 #endif /* !RETAIL_VTABLES */
 
 extern "C" void cGame_load(cGame* self);
@@ -639,24 +657,13 @@ cSSXStatsObjNode::cSSXStatsObjNode() : cObjNode(4)
 //100%
 INCLUDE_ASM("main/gameload", cGame_loadTrack);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv really takes (be, kind); bound by asm label
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-
-
-extern int cBENewRaceInterface_bIsBamLocation;
-
 extern "C" char* cBENewRaceInterface_getLocation(void* iface);
 extern "C" void cWorld_load(void* a, const char* name, void* b);
-cSkyBox* cSkyBox_cSkyBox(void* p);
 extern "C" cSectionMan* __11cSectionMani(void* p, void* game);
 extern "C" void func_002C2F18(void* p);
 extern "C" cWorldSound* __11cWorldSound(void* p, int a);
-extern "C" void THREAD_yield(int a);
 // PORT: cCameraTriggerMan_loadTriggersIfNotStreaming__FPv also receives the path string (passed through in $5)
 void cCameraTriggerMan_loadTriggersIfNotStreaming_F6B0(void* p, const char* s) __asm__("cCameraTriggerMan_loadTriggersIfNotStreaming__FPv");
-cLensFxMan* cLensFxMan_construct();
 #ifdef HOST
 // The host's fog-particle renderer (host/gfx): the PS2 class draws on the scratchpad and the GIF and reads
 // cPS2GraphicsMan's own matrices, which a host renderer does not have. Retail has no factory here.
@@ -686,17 +693,18 @@ struct sTbl_F6B0 {
 /**
  * Loads the race's track: opens its big file, loads the world and streams in the start section.
  *
- * Opens "data/worlds/" + name + ".big", where the name is the location's +0x44 string when cBENewRaceInterface_bIsBamLocation is set,
- * otherwise its +0x34 string. It creates the sky box, the section manager, the surface property cache and the
- * world sound. It then activates the location's start section and updates the section manager until that
- * section is in. It also passes the track's ".cam" file to cCameraTriggerMan_loadTriggersIfNotStreaming, and creates the fog particle
+ * Opens "data/worlds/" + name + ".big", where the name is the location's +0x44 string when
+ * cBENewRaceInterface::bIsBamLocation is set, otherwise its +0x34 string. It creates the sky box, the section manager,
+ * the surface property cache and the world sound. It then activates the location's start section and updates the
+ * section manager until that section is in. It also passes the track's ".cam" file to
+ * cCameraTriggerMan_loadTriggersIfNotStreaming, and creates the fog particle
  * manager ("cPS2FogParticleMan") and the lens effects manager.
  */
 void cGame::loadTrack()
 {
     void* iface = cBE::getBE()->getInterface(0);
     cBXString name;
-    if (cBENewRaceInterface_bIsBamLocation != 0) {
+    if (cBENewRaceInterface::bIsBamLocation != 0) {
         name = "data/worlds/" + cBXString(cBENewRaceInterface_getLocation(iface) + 0x44);
     } else {
         name = "data/worlds/" + cBXString(cBENewRaceInterface_getLocation(iface) + 0x34);
@@ -705,7 +713,7 @@ void cGame::loadTrack()
     sTbl_F6B0*& tbl = (sTbl_F6B0*&)SurfPropCache;
     cFogParticleMan*& fogMan = FogMan;
     cWorld_load(World, name.Str, BXNash);
-    SkyBox = cSkyBox_cSkyBox(cMemMan_alloc(0x18, "SkyBox", 0, 0));
+    SkyBox = (cSkyBox*)(cSkyBox_cSkyBox(cMemMan_alloc(0x18, "SkyBox", 0, 0)));
 #if RETAIL_VTABLES
     SectionMan = __11cSectionMani(cMemMan_alloc(468, "SectionMan", 0, 0), ((char*)this));
 #else
@@ -745,15 +753,6 @@ void cGame::loadTrack()
 //100%
 INCLUDE_ASM("main/gameload", cGame_purge);
 #ifdef SKIP_ASM
-void operator_delete(int* p);
-extern "C" void cFXLoader__cFXLoader(void* p, int flags);
-
-extern int cPauseState_StackIdx;
-extern char gPaths[];
-extern char cIrradianceDataBase_TheDataBase[];
-// The unit declares gBucketMan later as sGp2898 (8 bytes); bind a small-data alias here.
-extern char gBucketMan_gl __asm__("gBucketMan");
-
 // Results block saved across the game teardown (the unit declares it later as int[]).
 
 // Pointer array member with an inline indexer.
@@ -839,7 +838,7 @@ void cGame::purge()
     delete Replay;
     delete StreamPause;
     delete SectionMan;
-    if (FXLoader != 0) cFXLoader__cFXLoader(FXLoader, 3);
+    if (FXLoader != 0) cFXLoader__cFXLoader((int*)FXLoader, 3);
     delete WorldLightMan;
     delete World;
     delete OcclusionMan;
@@ -879,17 +878,13 @@ void cGame::purge()
 //100%
 INCLUDE_ASM("main/gameload", cGame_gainFocus);
 #ifdef SKIP_ASM
-extern void* cOVStateManager_mpPDATemplate;
-extern int cLightGlow_m_Enable;
-extern int cDepthFog_m_Enable;
-extern int cScreenTint_m_Enable;
-
 /**
  * Makes the game the active module again: refreshes the locale, the load indicator, the script engine and the
  * world.
  *
  * It also clears the PDA overlay template, calls helpers on the graphics manager, the world trigger manager
- * and the audio system, and turns the screen effects back on (cDepthFog_m_Enable, the screen tint, cLightGlow_m_Enable).
+ * and the audio system, and turns the screen effects back on (cDepthFog::m_Enable, the screen tint,
+ * cLightGlow::m_Enable).
  */
 void cGame::gainFocus()
 {
@@ -904,16 +899,15 @@ void cGame::gainFocus()
     World->init();
     gWorldTriggerManager->Reset();
     gSSXAudio->InGameInit();
-    cDepthFog_m_Enable = 1;
-    cScreenTint_m_Enable = 1;
-    cLightGlow_m_Enable = 1;
+    cDepthFog::m_Enable = 1;
+    cScreenTint::m_Enable = 1;
+    cLightGlow::m_Enable = 1;
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/gameload", cGame_resetWorld);
 #ifdef SKIP_ASM
-extern cWScriptMan* cWScriptMan_TheWScriptMan;
 // The unit declares gBucketMan later as sGp2898 (8 bytes); bind a small-data alias here.
 extern char gBucketMan_bm __asm__("gBucketMan");
 
@@ -934,7 +928,7 @@ void cGame::resetWorld()
     AI->FocusMan->reset();
     cAvalanche::reset();
     World->resetMap();
-    cWScriptMan_TheWScriptMan->runGlobalScripts();
+    cWScriptMan::TheWScriptMan->runGlobalScripts();
     WScriptMan->setupMissions();
 }
 #endif
@@ -942,7 +936,6 @@ void cGame::resetWorld()
 //100%
 INCLUDE_ASM("main/gameload", cGame_partialRestart);
 #ifdef SKIP_ASM
-extern "C" cSSXAudio* cAudioInterface_bxAudio(void);
 int GetHashValue32(const char* s) __asm__("GetHashValue32__FPc");
 
 
@@ -977,7 +970,7 @@ void cGame::partialRestart()
     if (((char*)hudState) != 0) {
         hudState->handleEvent(7, 0);
     }
-    cWScriptMan_TheWScriptMan->runGlobalScripts();
+    cWScriptMan::TheWScriptMan->runGlobalScripts();
     WScriptMan->setupMissions();
     cAudioInterface_bxAudio()->PartialRestart();
 }
@@ -986,8 +979,6 @@ void cGame::partialRestart()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("main/gameload", cGame_restart);
 #ifdef SKIP_ASM
-extern "C" cSSXAudio* cAudioInterface_bxAudio(void);
-
 // Inline copies of cAI::getNumRiders() / cAI::getRider(int) (EA's header has them inline: On Tour inlines both into
 // several all_in_one units; retail's out-of-line copies are cAI_getNumRiders / cAI_getRider).
 static inline int aiNumRiders(cAI* ai)
@@ -1044,12 +1035,8 @@ void cGame::sectionLoaded()
 //100%
 INCLUDE_ASM("main/gameload", cGame_sectionUnloading);
 #ifdef SKIP_ASM
-extern "C" void cRailManNode_unloadSection(int kind);
 extern "C" void cCrowdMan3d_removeSectionMembers(void* self, int arg);
 extern "C" void cMultiParticleMan_unloadSection(void* self, int arg);
-extern void* TheCrowdMan2d;
-extern void* TheCrowdMan3d;
-extern void* cMultiParticleMan_TheMultiParticleMan;
 
 /**
  * Removes everything that belongs to a world section that is about to unload.
@@ -1065,7 +1052,7 @@ void cGame::sectionUnloading(unsigned int id)
     cRailManNode_unloadSection(id);
     ((cCrowdMan2d*)TheCrowdMan2d)->releaseSectionQuads(id);
     cCrowdMan3d_removeSectionMembers(TheCrowdMan3d, id);
-    cMultiParticleMan_unloadSection(cMultiParticleMan_TheMultiParticleMan, id);
+    cMultiParticleMan_unloadSection(cMultiParticleMan::TheMultiParticleMan, id);
     bm->mergeBucket(1);
     bm->purgeBucket1(1, id);
     bm->purgeBucket1(8, id);
@@ -1094,8 +1081,8 @@ static inline bool isSectionLoaded_0430(cWScriptCache* c, int sectionId)
 }
 
 /**
- * Runs a world section's scripts once they are loaded: calls cWScriptMan_loadSection on cWScriptMan_TheWScriptMan with the
- * section id.
+ * Runs a world section's scripts once they are loaded: calls cWScriptMan_loadSection on cWScriptMan::TheWScriptMan
+ * with the section id.
  *
  * Does nothing while the world's script cache (cWorld_m_pTheWorld->m_pWScriptCache) holds the section in a state below
  * 2 or without data. cPS2ChunkResolve_resolve calls it when a section's chunk resolves.
@@ -1105,7 +1092,7 @@ static inline bool isSectionLoaded_0430(cWScriptCache* c, int sectionId)
 void cGame::loadWScriptManSection(unsigned int sectionId)
 {
     if (isSectionLoaded_0430(cWorld_m_pTheWorld->m_pWScriptCache, sectionId)) {
-        cWScriptMan_TheWScriptMan->loadSection(sectionId);
+        cWScriptMan::TheWScriptMan->loadSection(sectionId);
     }
 }
 #endif
@@ -1113,11 +1100,9 @@ void cGame::loadWScriptManSection(unsigned int sectionId)
 //100%
 INCLUDE_ASM("main/gameload", cGame_exit);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 cPreGameLoadScreen* cPreGameLoadScreen_cPreGameLoadScreen(void* self)
     __asm__("cPreGameLoadScreen_cPreGameLoadScreen__FPv");
 cPreFELoadScreen* cPreFELoadScreen_cPreFELoadScreen(void* self) __asm__("cPreFELoadScreen_cPreFELoadScreen__FPv");
-extern void* VoipMan;
 
 /**
  * Leaves the in-game module and queues the next app module.
@@ -1159,10 +1144,6 @@ void cGame::exit(int toFrontEnd)
 INCLUDE_ASM("main/gameload", cGame_startReplay);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int cPauseState_StackIdx;
-extern int cPauseState_Flags;
-extern int cPauseState_Stack[];
-extern int cPauseState_FlagsTable[];
 
 
 /**
@@ -1184,11 +1165,6 @@ void cGame::startReplay()
 //100%
 INCLUDE_ASM("main/gameload", cGame_stopReplay);
 #ifdef SKIP_ASM
-extern int cPauseState_StackIdx;
-extern int cPauseState_Flags;
-extern int cPauseState_Stack[];
-extern int cPauseState_FlagsTable[];
-
 /**
  * Ends replay playback and returns to the pause menu state that was active before it.
  *
@@ -1209,7 +1185,6 @@ void cGame::stopReplay()
 INCLUDE_ASM("main/gameload", cGame_renderBuckets);
 #ifdef SKIP_ASM
 extern cBucketMan gBucketMan; // target: raw $gp+0x2898 (splat doesn't symbolize it)
-extern int gRenderBuckets[];
 
 /**
  * Renders the six game buckets listed in gRenderBuckets, in order, with cBucketMan_renderBucket on gBucketMan.
@@ -1259,17 +1234,12 @@ cSplashManager* cGame::getSplashManager(int i)
 //100%
 INCLUDE_ASM("main/gameload", cGame_update);
 #ifdef SKIP_ASM
-extern "C" void cOVStateManager_update(void);
-extern "C" void cOVStateManager_triggerOverlay(int id);
 // PORT: the unit defines cGame_activatePauseMenu(char* self); this caller passes a second argument (a1 = 0).
 extern "C" int cGame_activatePauseMenu_pi(void* self, int a) __asm__("cGame_activatePauseMenu");
-extern "C" int cOVStateManager_allowPauseMenu(void);
-extern "C" void cOVStateManager_triggerPauseMenu(void);
-extern "C" int cOVStateManager_pauseOverlayActive(void);
+int cOVStateManager_pauseOverlayActive_view(void) __asm__("cOVStateManager_pauseOverlayActive");
 extern "C" void NetConnIdle(void);
-extern "C" void updateTimedMessages(void);
 
-extern void* PadCache;
+extern void* PadCache_view __asm__("PadCache");
 extern unsigned int cOVState_MESSAGECENTER_openRequest;
 
 
@@ -1399,7 +1369,7 @@ static inline int updateState_2306B8(cGame* self)
                     pushState_2306B8(3);
                     self->UI->update();
                 } else {
-                    cWScriptMan_TheWScriptMan->MissionMenuQueue.getNextEntry();
+                    cWScriptMan::TheWScriptMan->MissionMenuQueue.getNextEntry();
                 }
                 return 0;
             }
@@ -1419,7 +1389,7 @@ static inline int updateState_2306B8(cGame* self)
     }
     if (cGame_activatePauseMenu_pi(self, 0) != 0 && !inRace_2306B8(*((int*)self->Replay))
         && notPlaying_2306B8(((char*)self->PlaybackMan)) && cOVStateManager_allowPauseMenu() != 0) {
-        ((cPadCache*)PadCache)->clearAllVibrations();
+        ((cPadCache*)PadCache_view)->clearAllVibrations();
         cOVStateManager_triggerPauseMenu();
         pushState_2306B8(2);
         {
@@ -1435,7 +1405,7 @@ static inline int updateState_2306B8(cGame* self)
         int wasPaused = paused_2306B8();
         self->UI->update();
         // PC: online, the open pause menu does not stop the race (pc/net/pause.cpp)
-        if (cOVStateManager_pauseOverlayActive() == 0 || PC_HOOK_HANDLED(pause_live, self)) {
+        if (cOVStateManager_pauseOverlayActive_view() == 0 || PC_HOOK_HANDLED(pause_live, self)) {
             self->PlaybackMan->update();
             if (self->MenuSys->isActive() != 0) {
                 return 0;
@@ -1586,7 +1556,6 @@ extern "C" void func_00230E90(void) {
 //100%
 INCLUDE_ASM("main/gameload", cGame_loseFocus);
 #ifdef SKIP_ASM
-
 // tRGB with On Tour's tRGB(float red, float green, float blue) constructor, for the temporary colour.
 struct tRGBInit : tRGB {
     tRGBInit(float r, float g, float b) { R = r; G = g; B = b; }
@@ -1611,9 +1580,9 @@ bool cGame::loseFocus()
     }
     GrMan->SetScreenClearColour(tRGBInit(0.0f, 0.0f, 0.0f));
     GrMan->cGraphicsMan::mNumViews = 1;
-    cDepthFog_m_Enable = 0;
-    cScreenTint_m_Enable = 0;
-    cLightGlow_m_Enable = 0;
+    cDepthFog::m_Enable = 0;
+    cScreenTint::m_Enable = 0;
+    cLightGlow::m_Enable = 0;
     ScriptEngine->DeInit();
     LoadIndicator->DeInit();
     return true;
@@ -1624,8 +1593,6 @@ bool cGame::loseFocus()
 INCLUDE_ASM("main/gameload", cGame_updateState);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern int cPauseState_Flags;
 
 /**
  * Runs the game-flow state machine: updates the current state, drives a preload and switches to a requested state.
@@ -1865,7 +1832,6 @@ void cGame::cancelPreloadingState()
 //100%
 INCLUDE_ASM("main/gameload", cGame_isPreloadedStateReady);
 #ifdef SKIP_ASM
-
 /**
  * Tells whether the state being preloaded is ready to run.
  *
@@ -1890,7 +1856,6 @@ int cGame::isPreloadedStateReady()
 //100%
 INCLUDE_ASM("main/gameload", cGame_doNextState);
 #ifdef SKIP_ASM
-
 /**
  * Moves the game to its next state: calls cGameState_gotoNextState on the current state (mCurrentState, +0x200) when
  * there is one.
@@ -2107,10 +2072,7 @@ void cGame::readFromReplayFrame(cReplayFramePtr* stream)
 //100%
 INCLUDE_ASM("main/gameload", cGame_activatePauseMenu);
 #ifdef SKIP_ASM
-extern int cMoviePlayer_m_isPlaying;
-extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv really takes (be, kind); bound by asm label
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" int cGame_canUserActivatePauseMenu(cGame* self);
 int cInput_getState(void* obj, int a1) __asm__("cInput_getState__FPvi");
 
@@ -2163,7 +2125,7 @@ bool cGame::activatePauseMenu()
         void** controller = PlayerObj_1840(ctrlId);
         if (!IsReady_1840(controller)) {
             mask = 1 << ctrlId;
-        } else if (cMoviePlayer_m_isPlaying == 0) {
+        } else if (cMoviePlayer::m_isPlaying == 0) {
             if (cInput_getState(controller, 0x3C)) {
                 sel = ctrlId;
             }
@@ -2178,7 +2140,7 @@ bool cGame::activatePauseMenu()
                 void** controller = PlayerObj_1840(ctrlId);
                 if (!IsReady_1840(controller)) {
                     mask |= 1 << ctrlId;
-                } else if (sel < 0 && cMoviePlayer_m_isPlaying == 0) {
+                } else if (sel < 0 && cMoviePlayer::m_isPlaying == 0) {
                     if (cInput_getState(controller, 0x3C)) {
                         sel = ctrlId;
                     }
@@ -2220,7 +2182,6 @@ bool cGame::activatePauseMenu()
 //100%
 INCLUDE_ASM("main/gameload", cGame_canUserActivatePauseMenu);
 #ifdef SKIP_ASM
-
 /**
  * Tells whether the player may open the pause menu now.
  *
@@ -2254,7 +2215,6 @@ INCLUDE_ASM("main/gameload", cLoadScreen_drawSplash);
 #ifdef SKIP_ASM
 #include "bx/math3d.h"
 #include "replay/bxreplayframe.h"
-#include "render/graphicsman.h"
 
 struct sQuadVtx {
     sQuadVtx() {}
@@ -2397,12 +2357,6 @@ void cFadeScreen::update()
 //100%
 INCLUDE_ASM("main/gameload", cFadeScreen_drawFade);
 #ifdef SKIP_ASM
-extern c2DRender* G2D;
-extern t4Matrix t4mat_Identity;
-
-extern sDrawState sDrawState_s_defaultDrawState;
-
-
 static inline float Clamp231D60(float v, float lo, float hi)
 {
     if (v >= lo) {
@@ -2415,7 +2369,7 @@ static inline float Clamp231D60(float v, float lo, float hi)
  * Draws a screen fade: a full-screen quad whose alpha is the fade timer times 5, clamped to [0, 1].
  *
  * Does nothing and returns false while the timer (+0x4) is 0 or less. Otherwise pushes a copy of the draw state, resets
- * it to sDrawState_s_defaultDrawState, sets the full-screen viewport and the identity matrix and the blend bits, draws
+ * it to sDrawState::s_defaultDrawState, sets the full-screen viewport and the identity matrix and the blend bits, draws
  * a quad from (-1, -1) to (1, 1) with colour {alpha, 0, 0, 0} through c2DRender_drawRect4 (G2D), and pops the draw
  * state. cGame_render, cRealFE_render, cDebugFE_render and cFELoadScreen_render call it.
  *
@@ -2427,7 +2381,7 @@ bool cFadeScreen::drawFade()
     cPS2GraphicsMan* ctx = GrMan;
     ctx->m_pCurrentDrawState[1] = ctx->m_pCurrentDrawState[0];
     ctx->m_pCurrentDrawState++;
-    *GrMan->m_pCurrentDrawState = sDrawState_s_defaultDrawState;
+    *GrMan->m_pCurrentDrawState = sDrawState::s_defaultDrawState;
     GrMan->SetViewportOrthographic(-1.0f, -1.0f, 1.0f, 1.0f, 0.0f, 1.0f, 0, 0);
     GrMan->SetView1(t4mat_Identity);
     GrMan->m_pCurrentDrawState->m_bitGroups[2] |= 0x3E0;
@@ -2457,7 +2411,6 @@ bool cFadeScreen::drawFade()
 //100%
 INCLUDE_ASM("main/gameload", cLoadIndicator_update);
 #ifdef SKIP_ASM
-
 /**
  * Advances the load indicator's animation phase by one frame (1/60), wrapping it to [0, 1).
  */
@@ -2472,8 +2425,6 @@ void cLoadIndicator::update()
 INCLUDE_ASM("main/gameload", cLoadIndicator_render);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" float fCos(float);
-extern t4Matrix t4mat_Identity;
 
 struct sGs_1FC0 {
     unsigned int w0;
@@ -2509,12 +2460,11 @@ struct sVE_1FC0 {
     void (*fn)(void*, float, float, float, float, int);
 };
 
-extern cSSXApp* SSXApp_1FC0 __asm__("SSXApp");
 
 /**
  * Draws the load indicator: a pulsing sprite at (599, 445) in a full-screen 2D pass.
  *
- * Pushes a copy of the draw state, begins a scene and 2D mode, resets the state to sDrawState_s_defaultDrawState with
+ * Pushes a copy of the draw state, begins a scene and 2D mode, resets the state to sDrawState::s_defaultDrawState with
  * its blend bits, loads t4mat_Identity, sets the full-screen viewport (640x480) and the texture LoadIconTextureID
  * (SSXApp + 0xA0). The sprite is 18 high and (sin(2 * pi * phase) + 1) * 9 wide, phase being the first field (advanced
  * by cLoadIndicator_update); its colour (+0xC) takes the field at +0x4 as its first component. Then ends 2D mode and
@@ -2552,7 +2502,7 @@ void cLoadIndicator::render()
     pos.y = 445.0f;
     pos.z = 0.0f;
     pos.w = 1.0f;
-    int f10v = SSXApp_1FC0->LoadIconTextureID;
+    int f10v = SSXApp->LoadIconTextureID;
     // stored through a plain pointer: an in-struct store would let GrMan's later reload be dropped
     short* textureId = &GrMan->m_pCurrentDrawState->m_textureState.m_texid[0];
     *textureId = f10v;

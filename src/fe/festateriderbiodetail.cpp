@@ -13,11 +13,12 @@
 #include "fe/fecustom.h"
 #include "ui/uiscreen.h"
 #include "ui/uitextscroll.h"
+#include "bx/bxutil.h"
+#include "libc.h"
 
 //100%
 INCLUDE_ASM("fe/festateriderbiodetail", cFEStateRiderBio_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void cFEStateRiderBio_setupBioScreen(cFEStateRiderBio* self);
 extern "C" void cFEStateRiderBio_setupCharPics(cFEStateRiderBio* self);
 
@@ -128,8 +129,6 @@ void cFEStateRiderBio::setupBioScreen()
 //100%
 INCLUDE_ASM("fe/festateriderbiodetail", cFEStateRiderBio_setupCharPics);
 #ifdef SKIP_ASM
-extern "C" int sprintf(char* buf, const char* fmt, ...);
-
 struct sNames_0CD8 {
     char* name[10];
 };
@@ -162,8 +161,6 @@ void cFEStateRiderBio::setupCharPics()
 //100%
 INCLUDE_ASM("fe/festateriderbiodetail", cFEStateRiderBio_fillDNAInfo);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" int sprintf(char* buf, const char* fmt, ...);
 struct cUIText;
 
 struct sDNANames {
@@ -194,8 +191,6 @@ void cFEStateRiderBio::fillDNAInfo()
 //100%
 INCLUDE_ASM("fe/festateriderbiodetail", cFEStateRiderBio_fillFavesInfo);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" int sprintf(char* buf, const char* fmt, ...);
 struct cUIText;
 
 struct sFavesNames {
@@ -226,8 +221,6 @@ void cFEStateRiderBio::fillFavesInfo()
 //100%
 INCLUDE_ASM("fe/festateriderbiodetail", cFEStateRiderBio_fillQnAInfo);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" int sprintf(char* buf, const char* fmt, ...);
 struct cUIText;
 
 struct sQnANames {
@@ -258,9 +251,6 @@ void cFEStateRiderBio::fillQnAInfo()
 //100%
 INCLUDE_ASM("fe/festateriderbiodetail", cFEStateRiderBio_fillBioInfo);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" int sprintf(char* buf, const char* fmt, ...);
-
 /**
  * Fills the biography page: puts "kT_FULLBIO1" + the rider's name into the "BIOAutoScrollText" scroller.
  *
@@ -284,7 +274,6 @@ void cFEStateRiderBio::fillBioInfo()
 //100%
 INCLUDE_ASM("fe/festateriderbiodetail", cFEStateRiderBio_onWidgetEvent);
 #ifdef SKIP_ASM
-
 /**
  * Handles the rider bio screen's widget events: probably going back, and switching the page shown.
  *
@@ -321,7 +310,6 @@ void cFEStateRiderBio::onWidgetEvent(cUIThing* item, unsigned int msg)
 //100%
 INCLUDE_ASM("fe/festateriderbiodetail", cFEStateRuleSelect_cFEStateRuleSelect);
 #ifdef SKIP_ASM
-
 /**
  * Constructs the custom race rules state (allocated as "cFEStateRuleSelect", 156 bytes).
  *

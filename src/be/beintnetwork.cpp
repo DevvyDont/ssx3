@@ -10,14 +10,14 @@
 #include "be/be.h"
 #include "be/belibrary.h"
 #include "be/beprofilelib.h"
+#include "be/beintnewrace.h"
+#include "bx/memnew.h"
+#include "fe/ovstate.h"
 #if !RETAIL_VTABLES
 // Host build: the game's tagged operator new (cMemMan_alloc) for the new-expressions below; the PS2 build calls the
 // constructors by their C names.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 #endif /* !RETAIL_VTABLES */
 
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern void* cBENetworkInterface_vtbl[16];
 
 //99.58%
 INCLUDE_ASM("be/beintnetwork", cBENetworkInterface_getThis__Fv);
@@ -50,28 +50,26 @@ void* cBENetworkInterface_getThis()
 INCLUDE_ASM("be/beintnetwork", cBENetworkInterface_submit);
 #ifdef SKIP_ASM
 // The submitted copy of the network options (discard restores it).
-extern tBENetworkDB cBELibrary_networkDB;
 
 /**
- * Commits the network options: copies cBENetworkInterface_networkOpt into the saved copy cBELibrary_networkDB.
+ * Commits the network options: copies cBENetworkInterface_networkOpt into the saved copy cBELibrary::networkDB.
  */
 void cBENetworkInterface::submit()
 {
-    cBELibrary_networkDB = cBENetworkInterface_networkOpt;
+    cBELibrary::networkDB = cBENetworkInterface_networkOpt;
 }
 #endif
 
 //100%
 INCLUDE_ASM("be/beintnetwork", cBENetworkInterface_discard);
 #ifdef SKIP_ASM
-extern tBENetworkDB cBELibrary_networkDB;
-
 /**
- * Drops changes to the network options: copies the saved copy cBELibrary_networkDB back into cBENetworkInterface_networkOpt.
+ * Drops changes to the network options: copies the saved copy cBELibrary::networkDB back into
+ * cBENetworkInterface_networkOpt.
  */
 void cBENetworkInterface::discard()
 {
-    cBENetworkInterface_networkOpt = cBELibrary_networkDB;
+    cBENetworkInterface_networkOpt = cBELibrary::networkDB;
 }
 #endif
 
@@ -140,8 +138,6 @@ struct sNetState_E2C8 {
     int b;                              // 0xC40
 };
 
-extern int cBENewRaceInterface_bIsBamLocation;
-extern int cBENewRaceInterface_mNextLocation;
 extern sNetHdr_E2C8 cBELibrary_raceDB;
 extern char D_004A6F38[];
 extern char D_004A7778[];
@@ -150,7 +146,8 @@ extern char D_004A7887[];
 /**
  * Packs one player's back-end race data into the 0xC44-byte network sync buffer.
  *
- * Copies the race settings (cBELibrary_raceDB) and the words cBENewRaceInterface_bIsBamLocation/cBENewRaceInterface_mNextLocation, all six cBELibrary_playerDB
+ * Copies the race settings (cBELibrary_raceDB) and the words
+ * cBENewRaceInterface::bIsBamLocation/cBENewRaceInterface::mNextLocation, all six cBELibrary_playerDB
  * records, the player's own record and character ID, the shared option pair (cBERules_mRules.MyRules) and both players'
  * option records, then from that character's cBELibrary_profileLib record the entries at +0x290, +0xAD0 and
  * +0xBDF and the BAGT data at +0xBE6.
@@ -161,8 +158,8 @@ extern char D_004A7887[];
 void cBENetworkInterface::getSyncData(int player, void* data) const
 {
     sNetState_E2C8* out = (sNetState_E2C8*)data;
-    out->a = cBENewRaceInterface_bIsBamLocation;
-    out->b = cBENewRaceInterface_mNextLocation;
+    out->a = cBENewRaceInterface::bIsBamLocation;
+    out->b = cBENewRaceInterface::mNextLocation;
     out->hdr = cBELibrary_raceDB;
     for (int i = 0; i < 6; i++) {
         out->chars[i] = cBELibrary_playerDB[i];
@@ -189,8 +186,6 @@ void cBENetworkInterface::getSyncData(int player, void* data) const
 //100%
 INCLUDE_ASM("be/beintnetwork", cBENetworkInterface_setSyncData);
 #ifdef SKIP_ASM
-
-
 extern cBECharProfileDB cBELibrary_profileLib_E5C8[][10] __asm__("cBELibrary_profileLib");
 
 
@@ -208,8 +203,8 @@ extern cBECharProfileDB cBELibrary_profileLib_E5C8[][10] __asm__("cBELibrary_pro
 void cBENetworkInterface::setSyncData(int player, void* data)
 {
     sNetState_E2C8* in = (sNetState_E2C8*)data;
-    cBENewRaceInterface_bIsBamLocation = in->a;
-    cBENewRaceInterface_mNextLocation = in->b;
+    cBENewRaceInterface::bIsBamLocation = in->a;
+    cBENewRaceInterface::mNextLocation = in->b;
     cBELibrary_raceDB = in->hdr;
     cBE::getBE()->getInterface(0)->discard();
     if (cBENetworkInterface_networkOpt.bIsHost == 0)
@@ -298,9 +293,7 @@ void cBENetworkInterface::preInitBE()
 //100%
 INCLUDE_ASM("be/beintnetwork", cBENetworkInterface_postInitBE);
 #ifdef SKIP_ASM
-
 // PORT: cBENetworkInterface_swapBraggingRecords is defined (void) in this unit but called with self here.
-void cBENetworkInterface_swapBraggingRecords_self(void* self) __asm__("cBENetworkInterface_swapBraggingRecords");
 
 /**
  * Finishes the back-end setup after the online handshake.
@@ -355,7 +348,6 @@ void cBENetworkInterface::swapBraggingRecords()
 }
 #endif
 
-extern "C" char* strcpy(char*, const char*);
 
 //100%
 INCLUDE_ASM("be/beintnetwork", cBENetworkInterface_setOpponentName);
@@ -395,15 +387,14 @@ void cBENetworkInterface::setMyName(const char* src)
 //100%
 INCLUDE_ASM("be/beintnetwork", cBENetworkInterface_backupCharProfile);
 #ifdef SKIP_ASM
-
-extern cBEPlayerDB cBENetworkInterface_BackupPlayerDB[];
 extern "C" void cBEProfileLib_backupCharProfile(sBEPlayerData* data, int charID);
 
 /**
  * Saves one player's current character record and all six player records for restoreCharProfile.
  *
  * Copies the cBELibrary_profileLib record of that player's character into the backup buffer cBEProfileLib_BackupCharProfile
- * (cBEProfileLib_backupCharProfile) and the six cBELibrary_playerDB records into BackupPlayerDB (cBENetworkInterface_BackupPlayerDB).
+ * (cBEProfileLib_backupCharProfile) and the six cBELibrary_playerDB records into BackupPlayerDB
+ * (cBENetworkInterface::BackupPlayerDB).
  *
  * @param idx  the player (profile index) whose character record is saved
  */
@@ -412,7 +403,7 @@ void cBENetworkInterface::backupCharProfile(int idx)
     cBEProfileLib_backupCharProfile(&cBELibrary_profileLib[idx], cBELibrary_playerDB[idx].cCharacterID);
     for (int i = 0; i < 6; i++)
     {
-        cBENetworkInterface_BackupPlayerDB[i] = cBELibrary_playerDB[i];
+        cBENetworkInterface::BackupPlayerDB[i] = cBELibrary_playerDB[i];
     }
 }
 #endif
@@ -440,7 +431,7 @@ void cBENetworkInterface::restoreCharProfile(int idx)
     }
     for (int i = 1; i < 6; i++)
     {
-        cBELibrary_playerDB[i] = cBENetworkInterface_BackupPlayerDB[i];
+        cBELibrary_playerDB[i] = cBENetworkInterface::BackupPlayerDB[i];
     }
     cBEInterface* playerInterface = (cBEInterface*)cBE::getBE()->getInterface(1);
     playerInterface->discard();
@@ -452,9 +443,6 @@ void cBENetworkInterface::restoreCharProfile(int idx)
 //100%
 INCLUDE_ASM("be/beintnetwork", cBECharacterInterface_getThis);
 #ifdef SKIP_ASM
-extern void* cBECharacterInterface_vtbl[16];
-
-
 /**
  * Returns the back end's character interface singleton, creating it on first use.
  *
@@ -482,40 +470,34 @@ void* cBECharacterInterface::getThis()
 //100%
 INCLUDE_ASM("be/beintnetwork", cBECharacterInterface_getName);
 #ifdef SKIP_ASM
-signed char cBELibrary_getCharacterID(int index);
-
-extern tBECharacterDB cBELibrary_characterDB[];
-
 /**
- * Returns @p rider's character record (cBELibrary_characterDB + character * 0x88), whose first field is the character's name.
+ * Returns @p rider's character record (cBELibrary::characterDB + character * 0x88), whose first field is the
+ * character's name.
  *
  * @param rider  the rider (cBELibrary_getCharacterID selects the record)
  * @return the name
  */
 void* cBECharacterInterface::getName(int rider)
 {
-    return &cBELibrary_characterDB[cBELibrary_getCharacterID(rider)];
+    return &cBELibrary::characterDB[cBELibrary_getCharacterID(rider)];
 }
 #endif
 
 //100%
 INCLUDE_ASM("be/beintnetwork", cBECharacterInterface_getShortName);
 #ifdef SKIP_ASM
-signed char cBELibrary_getCharacterID(int index);
-
 struct sNetEntry8_0014EE58
 {
     char data[8];
 };
 
 extern sNetEntry8_0014EE58 D_0043FA38_0014EE58[] __asm__("D_0043FA38");
-extern tBECharacterDB cBELibrary_characterDB[];
 
 /**
  * Returns a rider's short character name.
  *
  * A cheat character (cheat index 10 to 29) gets its 8-byte name from the table based at D_0043FA38 (index 10 is
- * "Brodi"); any other rider gets its character's cShortName (cBELibrary_characterDB, 0x88-byte
+ * "Brodi"); any other rider gets its character's cShortName (cBELibrary::characterDB, 0x88-byte
  * records).
  *
  * @param rider  the rider whose character is used
@@ -528,7 +510,7 @@ void* cBECharacterInterface::getShortName(int rider)
     if (index >= 10 && index < 30) {
         return &D_0043FA38_0014EE58[index];
     }
-    return cBELibrary_characterDB[characterId].cShortName;
+    return cBELibrary::characterDB[characterId].cShortName;
 }
 #endif
 
@@ -541,11 +523,10 @@ struct sNetEntry8_0043FA38
 };
 
 extern sNetEntry8_0043FA38 D_0043FA38[];
-extern tBECharacterDB cBELibrary_characterDB[];
 
 /**
  * Returns a rider name for character @p player: the cheat character's name D_0043FA38[@p index] when @p index is
- * 10-29, else the character's cShortName (+0x20 of its cBELibrary_characterDB record).
+ * 10-29, else the character's cShortName (+0x20 of its cBELibrary::characterDB record).
  *
  * @param player  the character id
  * @param index  the cheat character id (0 for none)
@@ -556,7 +537,7 @@ void* cBECharacterInterface::getShortNameByCharacter(int player, int index)
     if (index >= 10 && index < 30) {
         return &D_0043FA38[index];
     }
-    return cBELibrary_characterDB[player].cShortName;
+    return cBELibrary::characterDB[player].cShortName;
 }
 #endif
 
@@ -564,18 +545,14 @@ void* cBECharacterInterface::getShortNameByCharacter(int player, int index)
 //100%
 INCLUDE_ASM("be/beintnetwork", cBECharacterInterface_getNickName);
 #ifdef SKIP_ASM
-signed char cBELibrary_getCharacterID(int index);
-
-extern tBECharacterDB cBELibrary_characterDB[];
-
 /**
- * Returns the 16-byte text at +0x30 of @p rider's character record: its cBELibrary_characterDB cNickName.
+ * Returns the 16-byte text at +0x30 of @p rider's character record: its cBELibrary::characterDB cNickName.
  *
  * @param rider  the rider (cBELibrary_getCharacterID selects the record)
  * @return the text
  */
 void* cBECharacterInterface::getNickName(int rider)
 {
-    return cBELibrary_characterDB[cBELibrary_getCharacterID(rider)].cNickName;
+    return cBELibrary::characterDB[cBELibrary_getCharacterID(rider)].cNickName;
 }
 #endif

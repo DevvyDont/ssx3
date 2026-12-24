@@ -382,6 +382,8 @@ struct ChatMenu : cMenu {
     // Methods bound to their retail symbols by asm labels.
     ChatMenu(cDebugLobbyScreen* const& screen) __asm__("ChatMenu_ChatMenu");
     virtual int onCommand(cMenuItem* item, int arg) __asm__("ChatMenu_onCommand");   // cMenu slot 3
+
+    static int cannedLines[] __asm__("ChatMenu_cannedLines");
 };
 
 CHECK_OFFSET(ChatMenu, mScreen, 0x130);
@@ -461,5 +463,12 @@ CHECK_OFFSET(AbortMenu, mScreen, 0x130);
 CHECK_OFFSET(AbortMenu, mAbortItem, 0x134);
 CHECK_SIZE(AbortMenu, 0x158);
 RETAIL_VTABLE_ALIAS("_vt$9AbortMenu", "AbortMenu_vtbl")
+
+extern char ChallengeResponseMenu_vtbl[];
+extern void* AccountDetailsMenu_vtbl[];
+extern void* AccountMenu_vtbl[];
+
+extern "C" void AccountMenu__AccountMenu(AccountMenu* self, int flags);
+extern "C" void PersonaMenu__PersonaMenu(void* self, int flags);
 
 #endif /* FE_DEBUGLOBBYMENUS_H */

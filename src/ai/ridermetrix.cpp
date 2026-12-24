@@ -26,20 +26,21 @@
 #include "be/beintreward.h"
 #include "be/beintstat.h"
 #include "main/gamemode.h"
+#include "bx/memory.h"
+#include "bx/ps2main.h"
+#include "fe/ovstatehud.h"
+#include "libc.h"
+#include "sound/audiointerface.h"
 
 //100%
 INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_linkToRider);
 #ifdef SKIP_ASM
-extern "C" void cHUDFX_cHUDFX(void* p);
-// PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-
 inline void* operator new[](unsigned int, void* p) { return p; }
 
 // A cHUDFX built by its out-of-line constructor (cHUDFX_cHUDFX: a free slot, ID 0x34).
 struct tHUDFXInit : cHUDFX
 {
-    tHUDFXInit() { cHUDFX_cHUDFX(this); }
+    tHUDFXInit() { cHUDFX_cHUDFX((int*)this); }
 };
 
 /**
@@ -58,7 +59,7 @@ void cRiderMetrix::linkToRider(cRider* rider)
     {
         cHUDFX** slot = &HUDfx;
         NumHUDfx = 44;
-        *slot = new (operator_new_tag(44 * sizeof(cHUDFX), "cHUDFX", 0, 0)) tHUDFXInit[44];
+        *slot = new (operator_new(44 * sizeof(cHUDFX), "cHUDFX", 0, 0)) tHUDFXInit[44];
         for (int i = 0; i < NumHUDfx; i++)
         {
             HUDfx[i].SlotID = i;
@@ -70,8 +71,6 @@ void cRiderMetrix::linkToRider(cRider* rider)
 //100%
 INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_resetHUDfx);
 #ifdef SKIP_ASM
-
-
 /**
  * Frees every slot of the HUD message bank (type 0x34), when the score object has a bank.
  */
@@ -90,8 +89,6 @@ void cRiderMetrix::resetHUDfx()
 //100%
 INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_hasActiveHUDfx);
 #ifdef SKIP_ASM
-
-
 static inline bool rmBitTest00117400(int* bits, int i)
 {
     int mask = 1 << i;
@@ -136,7 +133,6 @@ int cRiderMetrix::hasActiveHUDfx(int type)
 //100%
 INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_writeToReplayFrame);
 #ifdef SKIP_ASM
-
 /**
  * Writes the rider metrix's first 428 bytes (0x1AC) into a replay frame through @p obj's virtual slot 1.
  *
@@ -153,7 +149,6 @@ void cRiderMetrix::writeToReplayFrame(cBxReplayFrame* obj)
 //100%
 INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_readFromReplayFrame);
 #ifdef SKIP_ASM
-
 /**
  * Reads the rider metrix's first 428 bytes (0x1AC) back from a replay frame through @p obj's virtual slot 2.
  *
@@ -220,8 +215,6 @@ void cRiderMetrix::reset()
 //100%
 INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_resetTotals);
 #ifdef SKIP_ASM
-extern "C" void MEM_fill(void* dst, int value, int size);
-
 /**
  * Resets the run statistics: zeroes +0xFC to +0x1A7 and restarts the total score from the starting total.
  *
@@ -258,7 +251,6 @@ void cRiderMetrix::resetComboChain()
 //100%
 INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_addToComboChain);
 #ifdef SKIP_ASM
-
 static inline float rmClamp_117638(float v, float lo, float hi)
 {
     if (v >= lo)
@@ -400,8 +392,6 @@ void cRiderMetrix::earnComboChain()
 //100%
 INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_resetCurTrick);
 #ifdef SKIP_ASM
-extern "C" void MEM_fill(void* dst, int value, int size);
-
 /**
  * Clears the current-trick state of the score object before a new trick.
  *
@@ -523,8 +513,6 @@ int cRiderMetrix::getCurTrickPointsWithMult() const
 //100%
 INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_removeHUDfx);
 #ifdef SKIP_ASM
-
-
 /**
  * Removes the rider's HUD effects of one type by marking their slots free (type 0x34).
  *
@@ -559,8 +547,6 @@ void cRiderMetrix::removeHUDfx(int type)
 //100%
 INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_allocHUDfx);
 #ifdef SKIP_ASM
-
-
 static inline bool slotIsFreeR(const cHUDFX& s)
 {
     return s.ID == 0x34;
@@ -604,8 +590,6 @@ int cRiderMetrix::allocHUDfx(int type)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_addHUDfx);
 #ifdef SKIP_ASM
-
-
 // PORT: returns the slot index, but the unit's later declaration (used by
 // cRiderMetrix_evAutoResetSurface) says void; bind the int-returning body here.
 
@@ -634,8 +618,6 @@ int cRiderMetrix::addHUDfx(int hfx, const char* displayStr, float decayTime, int
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_addHUDfx1);
 #ifdef SKIP_ASM
-
-
 // PORT: returns the slot index, but the unit's later declarations say void;
 // bind the int-returning body here.
 
@@ -664,17 +646,10 @@ int cRiderMetrix::addHUDfx1(int type, int value, int data, float duration)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_update);
 #ifdef SKIP_ASM
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern "C" int cRiderMetrix_updateBonusLevelAndCalcPoints(
         cRiderMetrix* self, int* idx, float x, tHoldBonusDB* tbl, int type);
 extern "C" void cRiderMetrix_updateStaticHUD(cRiderMetrix* self);
-extern "C" void* memset(void* dst, int c, int n);
 
-extern tHoldBonusDB kBigAirBonusDB[];
-extern tHoldBonusDB kLongGrabBonusDB[];
-extern tHoldBonusDB kLongRailBonusDB[];
-extern tHoldBonusDB kLongPressBonusDB[];
-extern tHoldBonusDB kLongPlantBonusDB[];
 
 
 
@@ -768,8 +743,6 @@ INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_updateStaticHUD);
 extern "C" void cRiderMetrix_addHUDfx(void* self, int a, const char* b, float c, int d);
 extern "C" void cRiderMetrix_addHUDfx1(void* self, int type, int value, int arg, float duration);
 extern "C" int cRiderMetrix_calcTrickLevel(cRiderMetrix* self, int points);
-extern "C" int AITick();
-extern "C" float fCos(float a);
 extern char str_STALLED[];
 extern char str_OFF_AXIS[];
 extern char str_INVERTED[];
@@ -1118,15 +1091,11 @@ void cRiderMetrix::updateStaticHUD()
 //100%
 INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_addTrick);
 #ifdef SKIP_ASM
-extern "C" void gGenTrickName(char* buf, const tTrickNameDef* id, int size);
-extern "C" void cRiderMetrix_addHUDfx(void* self, int a, const char* b, float c, int d);
-extern cWScriptMan* cWScriptMan_TheWScriptMan;
-
 /**
  * Announces a landed trick: shows its generated name on the HUD and tells the world scripts.
  *
  * gGenTrickName into a 256-byte buffer, cRiderMetrix_addHUDfx(0, name, 3.0f, @p repeat), then
- * cWScriptMan::eventTrick on cWScriptMan_TheWScriptMan.
+ * cWScriptMan::eventTrick on cWScriptMan::TheWScriptMan.
  *
  * @param id  the trick (On Tour tTrickNameDef *td)
  * @param repeat  On Tour isRepeat: the trick repeats a recent one
@@ -1134,16 +1103,15 @@ extern cWScriptMan* cWScriptMan_TheWScriptMan;
 void cRiderMetrix::addTrick(const tTrickNameDef* id, bool repeat)
 {
     char buf[0x100];
-    gGenTrickName(buf, id, 0xFF);
+    gGenTrickName(buf, (const sTrickDesc*)id, 0xFF);
     addHUDfx(0, buf, 3.0f, repeat);
-    cWScriptMan_TheWScriptMan->eventTrick(id);
+    cWScriptMan::TheWScriptMan->eventTrick(id);
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_addGrab);
 #ifdef SKIP_ASM
-
 /**
  * Adds a grab to the current trick's three-entry grab list (+0x60).
  *
@@ -1173,8 +1141,6 @@ void cRiderMetrix::addGrab(int value)
 //100%
 INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_addToHistory);
 #ifdef SKIP_ASM
-
-
 static inline int func_trickIdEqual(const void* a, const void* b, int size)
 {
     const unsigned char* p = (const unsigned char*)a;
@@ -1227,9 +1193,6 @@ int cRiderMetrix::addToHistory(const tTrickNameDef* id_)
 //100%
 INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_updateBonusLevelAndCalcPoints);
 #ifdef SKIP_ASM
-extern "C" void cRiderMetrix_addHUDfx1(void* self, int type, int value, int arg, float duration);
-
-
 /**
  * Steps a hold/air bonus up a level when its measure passes the next threshold, and returns the bonus points earned.
  *
@@ -1346,8 +1309,6 @@ float cRiderMetrix::evFinishRace()
 //100%
 INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_evFrag);
 #ifdef SKIP_ASM
-extern "C" void cRiderMetrix_addHUDfx1(void* self, int type, int value, int arg, float duration);
-
 /**
  * Scores knocking another rider down: counts the frag, shows it and earns a boost.
  *
@@ -1366,7 +1327,6 @@ float cRiderMetrix::evFrag()
 //100%
 INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_evCollectMultiplier);
 #ifdef SKIP_ASM
-
 /**
  * Records a collected multiplier and shows it when it beats the best so far.
  *
@@ -1395,10 +1355,6 @@ float cRiderMetrix::evCollectMultiplier(float value)
 //100%
 INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_evCheckpoint);
 #ifdef SKIP_ASM
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern "C" void cRiderMetrix_addHUDfx1(void* self, int type, int value, int arg, float duration);
-
-
 static inline bool rmRiderFlags_1194C0(char* vvr)
 {
     cRider* vr = (cRider*)vvr;
@@ -1437,8 +1393,6 @@ float cRiderMetrix::evCheckpoint(int timeBonusSec)
 //100%
 INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_evSplitTime);
 #ifdef SKIP_ASM
-extern "C" void cRiderMetrix_addHUDfx1(void* self, int type, int value, int arg, float duration);
-
 /**
  * Shows HUD effect 42 with @p value for 5 seconds.
  *
@@ -1457,8 +1411,6 @@ float cRiderMetrix::evSplitTime(int value)
 //100%
 INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_evSplitPoints);
 #ifdef SKIP_ASM
-extern "C" void cRiderMetrix_addHUDfx1(void* self, int type, int value, int arg, float duration);
-
 /**
  * Shows HUD effect 43 with @p value for 5 seconds.
  *
@@ -1477,9 +1429,6 @@ float cRiderMetrix::evSplitPoints(int value)
 //100%
 INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_evAddPoints);
 #ifdef SKIP_ASM
-extern "C" void cRiderMetrix_addHUDfx1(void* self, int type, int value, int arg, float duration);
-extern "C" float cRiderMetrix_evAddCash(void* self, int kind, int amount);
-
 // View of sGameSettings (defined later in this unit); bound to the same symbol by asm label. Through the real cBERaceDB
 // (be/beintnewrace.h) g++ merges the two byte tests below into one halfword compare, so these two functions keep the
 // byte-aligned views.
@@ -1529,7 +1478,6 @@ float cRiderMetrix::evAddPoints(int pts)
 //100%
 INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_evGrabHold);
 #ifdef SKIP_ASM
-
 /**
  * Scores the start of a grab: its base points, its hold rate and the uber flag.
  *
@@ -1606,7 +1554,6 @@ float cRiderMetrix::evReleaseGrab(int grabID)
 //100%
 INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_evSpin);
 #ifdef SKIP_ASM
-
 /**
  * Scores the trick's spin: the spin angle so far is worth 0.1 trick power per full turn.
  *
@@ -1630,7 +1577,6 @@ float cRiderMetrix::evSpin(float x)
 //100%
 INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_evFlip);
 #ifdef SKIP_ASM
-
 /**
  * Scores the trick's flip: the flip angle so far is worth 0.18 trick power per full flip.
  *
@@ -2023,7 +1969,6 @@ float cRiderMetrix::evTakeoff(bool isFakieTakeoff, bool isPipeTakeoff)
 INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_evAddCash);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void queueEarningsMessages(int id, int amount);
 
 static inline int IsBusy119EF8()
 {
@@ -2087,7 +2032,6 @@ float cRiderMetrix::evAddCash(eRiderMetrixCashSource kind, int amount)
 }
 #endif
 
-extern "C" void cRiderMetrix_addHUDfx(void* self, int a, const char* b, float c, int d);
 extern const char str_Wrong_Way[];
 
 //100%
@@ -2137,8 +2081,6 @@ float cRiderMetrix::evDangerFail() {
 //100%
 INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_evMissionStart);
 #ifdef SKIP_ASM
-extern "C" void cRiderMetrix_addHUDfx1(void* self, int type, int value, int arg, float duration);
-
 /**
  * Shows HUD effect 26 for 1 second when a mission starts.
  *
@@ -2154,7 +2096,6 @@ float cRiderMetrix::evMissionStart()
 //100%
 INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_evMissionSuccess);
 #ifdef SKIP_ASM
-extern "C" float cRiderMetrix_evAddCash(void* self, int kind, int amount);
 /**
  * Scores a passed mission: shows the reward and adds it as cash.
  *
@@ -2174,10 +2115,6 @@ float cRiderMetrix::evMissionSuccess(int amount)
 //100%
 INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_earnName);
 #ifdef SKIP_ASM
-extern "C" void cRiderMetrix_addHUDfx1(void* self, int type, int value, int arg, float duration);
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
-
-
 /**
  * Names the trick so far without banking its points, paying any monster-trick bonus into the trick power.
  *
@@ -2219,10 +2156,6 @@ extern sGameSettings cBENewRaceInterface_newRaceSettings __asm__("cBENewRaceInte
 extern "C" bool cRiderMetrix_buildTrickName(cRiderMetrix* self, tTrickNameDef* id, bool stance, int alternate,
                                             int style, int flag);
 extern "C" int cRiderMetrix_checkForMonsterTrick(cRiderMetrix* self, tTrickNameDef* id);
-extern "C" void cRiderMetrix_addHUDfx1(void* self, int type, int value, int arg, float duration);
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern "C" float cRiderMetrix_evAddCash(void* self, int kind, int amount);
-extern "C" int abs(int);
 
 // Rounds whole degrees to the nearest multiple of 180.
 static inline int func_roundDegrees(int deg)
@@ -2384,8 +2317,6 @@ float cRiderMetrix::earnNameAndPoints(bool stance, int alternate, int style, int
 //100%
 INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_losePoints);
 #ifdef SKIP_ASM
-extern "C" void cRiderMetrix_addHUDfx1(void* self, int type, int value, int arg, float duration);
-
 /**
  * Shows the points a wipeout or reset throws away and returns the lost trick points.
  *
@@ -2427,10 +2358,6 @@ int cRiderMetrix::losePoints()
 //100%
 INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_buildTrickName);
 #ifdef SKIP_ASM
-extern "C" void MEM_fill(void* dst, int value, int size);
-extern unsigned char gKickerSpecial[][11];
-extern unsigned char gWallSpecial[][11];
-
 /**
  * Builds the name record of the trick in progress from its spins, flips, grabs and landing.
  *
@@ -2636,10 +2563,6 @@ bool cRiderMetrix::buildTrickName(tTrickNameDef& vid, bool stance, int alternate
 //100%
 INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_checkForMonsterTrick);
 #ifdef SKIP_ASM
-extern "C" void MEM_fill(void* dst, int value, int size);
-
-extern tMonsterTrick gMonsterComboTable[];
-
 /**
  * Checks whether the trick is one of the named monster tricks and, if so, renames it and returns its bonus.
  *
@@ -2673,8 +2596,6 @@ int cRiderMetrix::checkForMonsterTrick(tTrickNameDef& id)
 //100%
 INCLUDE_ASM("ai/ridermetrix", InitTerminalVelocityTable);
 #ifdef SKIP_ASM
-extern float kTerminalVelocityTable[2][3][4][2];
-
 /**
  * Fills the terminal-velocity table used by cRider_updateTerminalVelocity.
  *
@@ -2703,8 +2624,6 @@ extern "C" void InitTerminalVelocityTable(void)
 //100%
 INCLUDE_ASM("ai/ridermetrix", cRider_updateTerminalVelocity);
 #ifdef SKIP_ASM
-extern float kTerminalVelocityTable[2][3][4][2];
-
 /**
  * Recomputes the rider's top speed from snow type, tuck, boost level and the rider's speed stat.
  *
@@ -2779,7 +2698,6 @@ void cRider::updateTerminalVelocity()
 }
 #endif
 
-extern "C" int strcasecmp(const char* a, const char* b);
 
 //100%
 INCLUDE_ASM("ai/ridermetrix", compareLoadListNames__FPv);
@@ -2794,7 +2712,6 @@ INCLUDE_ASM("ai/ridermetrix", compareLoadListNames__FPv);
  * @param secondEntry  the second
  * @return strcasecmp's result
  */
-int compareLoadListNames(const void* firstEntry, const void* secondEntry) __asm__("compareLoadListNames__FPv");
 int compareLoadListNames(const void* firstEntry, const void* secondEntry)
 {
     return strcasecmp((const char*)firstEntry, (const char*)secondEntry);

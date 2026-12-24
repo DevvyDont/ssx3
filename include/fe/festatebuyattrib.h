@@ -50,6 +50,8 @@ struct cFEStateBuyAttrib : public cFEState {
     virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int key, unsigned int) __asm__("cFEStateBuyAttrib_onWidgetMenu");
     virtual void onPopupEvent(cUIState* sender, unsigned int msg) __asm__("cFEStateBuyAttrib_onPopupEvent");
     virtual void onWidgetEvent(cUIThing* obj, unsigned int msg) __asm__("cFEStateBuyAttrib_onWidgetEvent");
+
+    static const int attributeOrder[] __asm__("cFEStateBuyAttrib_attributeOrder");
 };
 
 CHECK_OFFSET(cFEStateBuyAttrib, mpAttribScreen, 0x048);

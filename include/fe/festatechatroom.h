@@ -127,6 +127,12 @@ struct cFEStateChatRoom : public cFEStateNet {
     virtual void onCreateScreen() __asm__("cFEStateChatRoom_onCreateScreen");
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
     virtual void publishPresence() __asm__("cFEStateChatRoom_publishPresence");
+
+    static const char* disconnectsFormat __asm__("cFEStateChatRoom_disconnectsFormat");
+    static const char* gamesPlayedFormat __asm__("cFEStateChatRoom_gamesPlayedFormat");
+    static const char* overallRankingFormat __asm__("cFEStateChatRoom_overallRankingFormat");
+    static const char* rankingFormat __asm__("cFEStateChatRoom_rankingFormat");
+    static const char* winRatioFormat __asm__("cFEStateChatRoom_winRatioFormat");
 };
 
 CHECK_OFFSET(cFEStateChatRoom, mpQualityIcon, 0x6D0);

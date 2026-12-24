@@ -15,12 +15,20 @@
 #include "world/worldview.h"
 #include "util/cfm_sav.h"
 #include "worldpainter/regiontypes.h"
+#include "bx/bx.h"
+#include "bx/cubicspline.h"
+#include "bx/mathconst.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "ealib/mem.h"
+#include "fe/ovstate.h"
+#include "libc.h"
+#include "sound/audiointerface.h"
+#include "sound/ssxspeech.h"
 
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* __20cWorldTriggerManager(cWorldTriggerManager* self);
 #if !RETAIL_VTABLES
 // Host build: the game's tagged operator new (cMemMan_alloc) for WORLDTRIGGERMANAGER_Init's new-expression.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 #endif /* !RETAIL_VTABLES */
 
 //99.88%
@@ -98,8 +106,6 @@ cWorldTriggerInstance::cWorldTriggerInstance()
 //100%
 INCLUDE_ASM("sound/icepick/worldtriggermanager", _$_21cWorldTriggerInstance);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-
 extern "C" void _$_21cWorldTriggerInstance(cWorldTriggerInstance* self, int flags);
 
 /**
@@ -157,9 +163,6 @@ bool cWorldTriggerInstance::SameTriggerInstance(int objectRef, int volNum, int v
 INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldTriggerInstance_Update);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern "C" int strcmp(const void* a, const void* b);
-extern "C" int func_0029B818(void* sys, void* name, int* rec);
 extern "C" int cWorldTriggerInstance_CrowdTrigger(cWorldTriggerInstance* self, int idx);
 extern "C" int cWorldTriggerInstance_TriggerToPatch(cWorldTriggerInstance* self, int idx, int* type, int* a, int* b, int c, int d);
 extern "C" int cWorldTriggerInstance_SwapTriggerToString(cWorldTriggerInstance* self, int idx, char* dst);
@@ -355,9 +358,6 @@ void cWorldTriggerInstance::Update()
 //100%
 INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldTriggerInstance_Stop);
 #ifdef SKIP_ASM
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern unsigned char str_empty_j[];
-
 /**
  * Stops a world audio trigger instance's sound and resets the instance.
  *
@@ -456,8 +456,6 @@ int cWorldTriggerInstance::SwapTriggerToString(int idx, char* dst)
 //100%
 INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldTriggerInstance_Reset);
 #ifdef SKIP_ASM
-extern unsigned char str_empty_j[];
-
 /**
  * Resets a world trigger instance to unused: no sound (-1), untouched, empty swap string, last frame -1.0.
  *
@@ -480,7 +478,6 @@ void cWorldTriggerInstance::Reset()
 INCLUDE_ASM("sound/icepick/worldtriggermanager", __20cWorldTriggerManager);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 extern "C" void* __21cWorldTriggerInstance(cWorldTriggerInstance* self);
 extern "C" void cWorldTriggerManager_LoadTriggerInfo(void* self);
 
@@ -504,7 +501,7 @@ cWorldTriggerManager::cWorldTriggerManager()
     mLastHitObject = -1;
     mLastHitObjectChecked = -1;
     mMonitorTriggers = 1;
-    tArrayNewCookie* cookie = (tArrayNewCookie*)operator_new_tag(4496, "m_aWorldTriggerInstances", 0, 0);
+    tArrayNewCookie* cookie = (tArrayNewCookie*)operator_new(4496, "m_aWorldTriggerInstances", 0, 0);
     cookie->count = 40;
     cWorldTriggerInstance* arr = (cWorldTriggerInstance*)&cookie[1];
     cWorldTriggerInstance* trigger = arr;
@@ -520,8 +517,6 @@ cWorldTriggerManager::cWorldTriggerManager()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/icepick/worldtriggermanager", _$_20cWorldTriggerManager);
 #ifdef SKIP_ASM
-void cMemMan_free(void*);
-
 /**
  * Destroys the world trigger manager: destroys its trigger instances, frees the array, then frees the object
  * if asked.
@@ -545,10 +540,8 @@ cWorldTriggerManager::~cWorldTriggerManager()
 //100%
 INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldTriggerManager_LoadTriggerInfo);
 #ifdef SKIP_ASM
-extern "C" int BXFILE_exists(const char* name);
 extern "C" char* FILE_loadpack(const char* name, int a1);
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 extern char* str_p5H;
 
 // PORT: the unit declares LoadTriggerInfo as void (the ctor ignores it); the body returns 0/1. Bound by asm label.
@@ -572,7 +565,7 @@ bool cWorldTriggerManager::LoadTriggerInfo()
             return false;
         }
         m_iNumTriggers = file->mNumTriggers + 2;
-        m_aTriggerInfo = (tTriggerTypePointer*)operator_new_tag(m_iNumTriggers * 8, "m_aTriggerInfoInstances", 0, 0);
+        m_aTriggerInfo = (tTriggerTypePointer*)operator_new(m_iNumTriggers * 8, "m_aTriggerInfoInstances", 0, 0);
         int* cursor = file->mRecords;
         for (int i = 2; i < m_iNumTriggers; i++) {
             m_aTriggerInfo[i].m_TriggerType = *cursor;
@@ -600,8 +593,6 @@ bool cWorldTriggerManager::LoadTriggerInfo()
 //100%
 INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldTriggerManager_UnloadTriggerInfo);
 #ifdef SKIP_ASM
-extern "C" void MEM_free(void* p);
-
 /**
  * Frees the loaded trigger info: MEM_free on the file (+0x338), cMemMan_free on the table (+0x33C), count 0.
  *
@@ -626,7 +617,6 @@ void cWorldTriggerManager::UnloadTriggerInfo()
 //100%
 INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldTriggerManager_GetFreeInstance);
 #ifdef SKIP_ASM
-
 /**
  * Returns the first unused world trigger instance of the 40, or 0 when all are in use.
  *
@@ -720,8 +710,6 @@ void cWorldTriggerManager::HandleTrigger(int objectRef, int volNum, int viewPort
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldTriggerManager_Update);
 #ifdef SKIP_ASM
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern "C" int strcmp(const void* a, const void* b);
 // PORT: cSSXAudio_SwapBankStopped__FPv is an empty stub whose caller passes (mgr, name).
 void cSSXAudio_SwapBankStopped_2(void* mgr, void* name) __asm__("cSSXAudio_SwapBankStopped__FPv");
 
@@ -802,7 +790,6 @@ void cWorldTriggerManager::StopTrigger(int id)
 //100%
 INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldTriggerManager_HandleCollision);
 #ifdef SKIP_ASM
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern "C" int cWorldTriggerManager_HasAfterCollisionTrigger(cWorldTriggerManager* self, int inst);
 extern "C" void cWorldTriggerManager_AddHitObject(cWorldTriggerManager* self, int id);
 
@@ -899,7 +886,6 @@ int cWorldTriggerManager::HandleCollision(int inst, int id, cRider* rider, int v
 //100%
 INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldTriggerManager_TriggerToPatch);
 #ifdef SKIP_ASM
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern "C" int cWorldTriggerManager_AdvancedTriggerToPatch(cWorldTriggerManager* self, int type, int* a, int* b, int* c, int arg);
 
 /**
@@ -959,8 +945,6 @@ int cWorldTriggerManager::TriggerToPatch(int trigger, int& bank, int& patch, int
 //100%
 INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldTriggerManager_AdvancedTriggerToPatch);
 #ifdef SKIP_ASM
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
-
 /**
  * Resolves an advanced world audio trigger: only kAUDIO_TRIGGER_PA_Trigger (77) is known, and it plays through the
  * audio system itself.
@@ -992,7 +976,6 @@ int cWorldTriggerManager::AdvancedTriggerToPatch(int trigger, int& bank, int& pa
 //100%
 INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldTriggerManager_SwapTriggerToString);
 #ifdef SKIP_ASM
-extern "C" char* strcpy(char* dst, const char* src);
 // NOTE: cWorldTriggerManager_AdvancedTriggerToString is a `return 0` stub; this caller leaves idx/out live in a1/a2 at the call,
 // so the original most likely passed them through (the stub ignores them).
 int cWorldTriggerManager_AdvancedTriggerToString_3(void* self, int idx, char* out) __asm__("cWorldTriggerManager_AdvancedTriggerToString__FPv");
@@ -1047,8 +1030,6 @@ int cWorldTriggerManager::AdvancedTriggerToString()
 //100%
 INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldTriggerManager_SwapTriggerPlaying);
 #ifdef SKIP_ASM
-extern "C" int strcmp(const void* a, const void* b);
-
 /**
  * Counts the in-use instances that hold a swap string and play a trigger other than id.
  *
@@ -1098,7 +1079,6 @@ bool cWorldTriggerManager::PlayingTriggerInstance(int objectRef, int volNum, cWo
 //100%
 INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldTriggerManager_HasAfterCollisionTrigger);
 #ifdef SKIP_ASM
-extern "C" cGame* cAudioInterface_getGame(void);
 extern "C" void cWorldSound_GetAudioVolumeTriggers(cWorldSound* self, tInstanceRecord* obj, int* o0, int* o1, int* o2,
     int* o3);
 
@@ -1152,7 +1132,6 @@ bool cWorldTriggerManager::AfterCollisionTrigger(unsigned int i)
 //100%
 INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldTriggerManager_ObjectHit);
 #ifdef SKIP_ASM
-
 /**
  * Returns whether an object is in the hit-object list (+0x4, count +0x324), caching the last answer.
  *
@@ -1255,7 +1234,6 @@ bool cWorldTriggerManager::SwapTrigger(int trigger)
 //100%
 INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldTriggerManager_MonitorTriggers);
 #ifdef SKIP_ASM
-
 /**
  * Turns world trigger monitoring on or off (+0x334), or with delay asks the audio system to turn it on later.
  *
@@ -1329,7 +1307,6 @@ int cWorldTriggerManager::ObjectRefFirstFrame(int objectRef, cWorldTriggerInstan
 //100%
 INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldTriggerManager_DuckAmbientAudioTrigger);
 #ifdef SKIP_ASM
-
 /**
  * Returns whether trigger idx ducks ambient audio: its m_DuckAmbientAudio is set (never for idx < 2).
  *
@@ -1368,11 +1345,6 @@ void cWorldTriggerManager::TouchAllUsed()
 //100%
 INCLUDE_ASM("sound/icepick/worldtriggermanager", __11cWorldSound);
 #ifdef SKIP_ASM
-
-extern t4Vector t4vect_Zero;
-
-
-
 /**
  * Constructs a cWorldSound: empties its two viewport overlap lists (count 0, last position zero).
  *
@@ -1405,8 +1377,6 @@ cWorldSound::~cWorldSound()
 //100%
 INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldSound_InitWorldAudioFile);
 #ifdef SKIP_ASM
-extern "C" void func_002B6B50(void* self, int icePickData);
-
 /**
  * Registers a loaded world audio file: passes it to func_002B6B50 when @p icePickData is set; returns 1.
  *
@@ -1559,7 +1529,6 @@ void cWorldSound::CalcInstAudioBoundingBox(tInstanceAudio* entry, t3Vector& lo, 
 //100%
 INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldSound_CalcAudioVolumeBox);
 #ifdef SKIP_ASM
-
 static inline t3Vector operator*(const t3Vector& v, float s)
 {
     return t3Vector(v.x * s, v.y * s, v.z * s);
@@ -1722,7 +1691,6 @@ INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldSound_RemoveInstanceFromG
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 extern "C" void cWorldSound_RemoveInstanceFromOverlapList(cWorldSound* self, tInstanceAudio* pInst);
-void operator_delete(int* p);
 
 static inline void GetCell_2B7410(nash_CellKey* key, tBoundBox* box)
 {
@@ -1791,7 +1759,6 @@ struct tWtVector4 : t4Vector {
 
 
 
-extern "C" cGame* cAudioInterface_getGame(void);
 
 // PORT: PS2-only VU0 inline asm (vector subtract).
 static inline tWtVector4 Sub_75D0(const t4Vector& a, const t4Vector& b)
@@ -1927,7 +1894,6 @@ void cWorldSound::RemoveInstanceFromOverlapList(tInstanceAudio* pInst)
 //100%
 INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldSound_TriggerWorldAudio);
 #ifdef SKIP_ASM
-
 /**
  * Fires the world audio triggers around a position for one viewport.
  *
@@ -1982,7 +1948,6 @@ static inline void Basis_7908(const tAudioVolumeEllipse* s, t3Vector& a, t3Vecto
 
 extern "C" void wtSet_7908(void* mgr, void* obj, int i, int c, int id, int flag, float v, const t3Vector& pos)
     __asm__("cWorldTriggerManager_HandleTrigger");
-extern "C" float func_0031C128(float x);
 
 static inline float Acos_7908(float x)
 {

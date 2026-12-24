@@ -33,25 +33,31 @@
 #include "fe/ovstatebigchallenge.h"
 #include "wscript/wscriptman.h"
 #include "path/pathstarttype.h"
+#include "be/beintsavefile.h"
+#include "bx/bxutil.h"
+#include "bx/memnew.h"
+#include "fe/hudradar.h"
+#include "fe/ovstateenterlodge.h"
+#include "fe/ovstateheat.h"
+#include "fe/ovstatemap.h"
+#include "fe/ovstaterewards.h"
+#include "fe/ovstates.h"
+#include "fe/ovstatetoptimes.h"
+#include "fe/uitemplatemap.h"
+#include "libc.h"
+#include "main/ssxappdtor.h"
 #if !RETAIL_VTABLES
 // Host build: the overlay classes the factories construct by name (the PS2 build names only their vtables).
 #include "fe/messagecenter.h"
 #include "fe/ovstateautosave.h"
-#include "fe/ovstatebigchallenge.h"
-#include "fe/ovstateenterlodge.h"
-#include "fe/ovstateheat.h"
-#include "fe/ovstatemap.h"
 #include "fe/ovstateprofile.h"
-#include "fe/ovstaterewards.h"
 #include "fe/ovstatesaveoptions.h"
 #include "fe/ovstatesavereplay.h"
-#include "fe/ovstatetoptimes.h"
 #endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("fe/ovtemplatedialog", cPDATemplate_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 // PORT: sprintf1 is a varargs formatter (dst, fmt, ...)
 extern "C" void sprintf1_v(void* dst, int fmt, ...) __asm__("sprintf1");
@@ -132,12 +138,6 @@ extern "C" int cOVStateManager_getResultsOverlay(int currentGameEvent, int curre
 //100%
 INCLUDE_ASM("fe/ovtemplatedialog", cOVStateManager_gotoOverlay);
 #ifdef SKIP_ASM
-extern "C" void cOVStateManager_triggerOverlay(int state);
-extern int cOVStateManager_mStatus;
-extern int cOVStateManager_mShowPeakPassOverlay;
-extern int cOVStateManager_mMiscData;
-extern int cBESaveInterface_bDoReplay;
-
 static inline bool isKind_A8F8(int k, int v)
 {
     return k == v;
@@ -169,7 +169,7 @@ extern "C" void cOVStateManager_gotoOverlay(int mode)
     switch (mode) {
     case kGFSM_PreEvent:
         cOVStateManager_mShowPeakPassOverlay = 0;
-        if (cBESaveInterface_bDoReplay != 0) {
+        if (cBESaveInterface::bDoReplay != 0) {
             state = kOVSTATE_REPLAY;
         } else if (sub == kGAMEMODE_FREERIDE) {
             cOVStateManager_mStatus = mode;
@@ -235,8 +235,6 @@ INCLUDE_ASM("fe/ovtemplatedialog", cOVStateManager_triggerOverlay);
 // Dialog/state factory: builds the UI state for `type` (the cases inline the state constructors over
 // the cUIState base ctor cUIState_cUIState) and pushes it on the front-end state stack.
 // PORT: cMemMan_alloc bound as operator new so gcc treats it as malloc-like.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIState_cUIState(void* self, void* mgr);
 extern "C" void* cOVState_SAVEREPLAY_cOVState_SAVEREPLAY(void* self, void* mgr, int type);
 extern "C" void* cOVState_SAVEOPTIONS_cOVState_SAVEOPTIONS(void* self, void* mgr, int type);
@@ -250,41 +248,6 @@ struct sDlgSlot_AB50 {
 
 inline void* operator new[](unsigned int, void* p) { return p; }
 extern unsigned short str_sp_b[];
-extern char cOVState_REWARDS_vtbl[];
-extern char cOVState_CHALLENGE_PREEVENT_vtbl[];
-extern char cOVState_MULTI_PREEVENT_vtbl[];
-extern char cOVState_FREESTYLE_PREEVENT_vtbl[];
-extern char cOVState_HEAT_PREEVENT_vtbl[];
-extern char cOVState_PAUSE_ONLINE_ERROR_vtbl[];
-extern char cOVState_PAUSE_OPTIONS_vtbl[];
-extern char cOVState_PAUSE_ONLINE_vtbl[];
-extern char cOVState_PAUSE_QUICKPLAY_vtbl[];
-extern char cOVState_PAUSE_SPOKE_vtbl[];
-extern char cOVState_PAUSE_FREERIDE_vtbl[];
-extern char cOVState_PAUSE_BIGCHAL_vtbl[];
-extern char cOVState_PAUSE_COMPETE_vtbl[];
-extern char cOVState_PRIVATEMESSAGE_vtbl[];
-extern char cOVState_MAP_vtbl[];
-extern char cOVState_TRANSPORT_vtbl[];
-extern char cOVState_TOPTIMES_vtbl[];
-extern char cOVState_BIGCHALLENGE_FAIL_vtbl[];
-extern char cOVState_BIGCHALLENGE_START_vtbl[];
-extern char cOVState_ENTERLODGE_vtbl[];
-extern char cOVState_TOURNAMENT_STANDINGS_vtbl[];
-extern char cOVState_BASSSP_QUAL_FINISHOV_vtbl[];
-extern char cOVState_RACE_FINISHOV_vtbl[];
-extern char cOVState_PEAKCHAL_RESULTS_vtbl[];
-extern char cOVState_FINAL_STANDINGS_vtbl[];
-extern char cOVState_HEAT_STANDINGS_vtbl[];
-extern char cOVState_SAVEPROMPT_vtbl[];
-extern char cOVState_GIVEUP_vtbl[];
-extern char cOVState_QUITCOMPETITION_vtbl[];
-extern char cOVState_QUITCHALLENGE_vtbl[];
-extern char cOVState_RESTARTCHALLENGE_vtbl[];
-extern char cOVState_QUIT_vtbl[];
-extern char cOVState_RESTART_vtbl[];
-extern char cOVState_REPLAY_vtbl[];
-extern char cOVState_EMPTY_vtbl[];
 
 /**
  * Creates the in-game overlay state of the given type and pushes it onto the game UI's state stack.
@@ -822,55 +785,11 @@ INCLUDE_ASM("fe/ovtemplatedialog", cOVStateManager_triggerPopup);
 // Dialog/state factory: builds the UI state for `type` (the cases inline the state constructors over
 // the cUIState base ctor cUIState_cUIState) and pushes it on the front-end state stack.
 // PORT: cMemMan_alloc bound as operator new so gcc treats it as malloc-like.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* cUIState_cUIState(void* self, void* mgr);
-extern "C" void* cOVState_SAVEREPLAY_cOVState_SAVEREPLAY(void* self, void* mgr, int type);
-extern "C" void* cOVState_SAVEOPTIONS_cOVState_SAVEOPTIONS(void* self, void* mgr, int type);
-extern "C" void* cOVState_MESSAGECENTER_cOVState_MESSAGECENTER(void* self, void* mgr, int type);
-extern "C" void* cOVState_PROFILE_cOVState_PROFILE(void* self, void* mgr, int type, int a3);
-extern "C" void* cOVState_AUTOSAVE_cOVState_AUTOSAVE(void* self, void* mgr, int type);
 struct sDlgSlot_BAB8 {
     int v[2];
     sDlgSlot_BAB8() {}
 };
 
-extern unsigned short str_sp_b[];
-extern char cOVState_REWARDS_vtbl[];
-extern char cOVState_CHALLENGE_PREEVENT_vtbl[];
-extern char cOVState_MULTI_PREEVENT_vtbl[];
-extern char cOVState_FREESTYLE_PREEVENT_vtbl[];
-extern char cOVState_HEAT_PREEVENT_vtbl[];
-extern char cOVState_PAUSE_ONLINE_ERROR_vtbl[];
-extern char cOVState_PAUSE_OPTIONS_vtbl[];
-extern char cOVState_PAUSE_ONLINE_vtbl[];
-extern char cOVState_PAUSE_QUICKPLAY_vtbl[];
-extern char cOVState_PAUSE_SPOKE_vtbl[];
-extern char cOVState_PAUSE_FREERIDE_vtbl[];
-extern char cOVState_PAUSE_BIGCHAL_vtbl[];
-extern char cOVState_PAUSE_COMPETE_vtbl[];
-extern char cOVState_PRIVATEMESSAGE_vtbl[];
-extern char cOVState_MAP_vtbl[];
-extern char cOVState_TRANSPORT_vtbl[];
-extern char cOVState_TOPTIMES_vtbl[];
-extern char cOVState_BIGCHALLENGE_FAIL_vtbl[];
-extern char cOVState_BIGCHALLENGE_START_vtbl[];
-extern char cOVState_ENTERLODGE_vtbl[];
-extern char cOVState_TOURNAMENT_STANDINGS_vtbl[];
-extern char cOVState_BASSSP_QUAL_FINISHOV_vtbl[];
-extern char cOVState_RACE_FINISHOV_vtbl[];
-extern char cOVState_PEAKCHAL_RESULTS_vtbl[];
-extern char cOVState_FINAL_STANDINGS_vtbl[];
-extern char cOVState_HEAT_STANDINGS_vtbl[];
-extern char cOVState_SAVEPROMPT_vtbl[];
-extern char cOVState_GIVEUP_vtbl[];
-extern char cOVState_QUITCOMPETITION_vtbl[];
-extern char cOVState_QUITCHALLENGE_vtbl[];
-extern char cOVState_RESTARTCHALLENGE_vtbl[];
-extern char cOVState_QUIT_vtbl[];
-extern char cOVState_RESTART_vtbl[];
-extern char cOVState_REPLAY_vtbl[];
-extern char cOVState_EMPTY_vtbl[];
 
 /**
  * Creates the in-game overlay state of the given type and pushes it as a popup over the current UI state.
@@ -1415,9 +1334,7 @@ extern "C" void cOVStateManager_triggerPopup(int type)
 //100%
 INCLUDE_ASM("fe/ovtemplatedialog", cOVStateManager_triggerPauseMenu);
 #ifdef SKIP_ASM
-extern "C" void cOVStateManager_triggerOverlay(int state);
 extern void* cWScriptMan_TheWScriptMan;
-extern char cOVTemplate_PauseMenu_mSelectedMenuIndex;
 
 static inline bool notMode4_0020CA10(signed char* g)
 {
@@ -1435,8 +1352,8 @@ static inline bool notMode4_0020CA10(signed char* g)
  * kGAMEMODE_FREERIDE, kOVSTATE_PAUSE_SPOKE in game state kGFSM_SectionLoad (mCurrentStateID), kOVSTATE_PAUSE_FREERIDE
  * in kGAMEMODE_FREERIDE and kOVSTATE_PAUSE_QUICKPLAY otherwise
  * (cGameMode and cGamePath of cBENewRaceInterface_newRace; the overlays through cOVStateManager_triggerOverlay).
- * Finally clears cOVTemplate_PauseMenu_mSelectedMenuIndex, the pause menu's remembered selection. The results of the two cBE_getInterface__Fv calls
- * (interfaces 0 and 7) are not used.
+ * Finally clears cOVTemplate_PauseMenu::mSelectedMenuIndex, the pause menu's remembered selection. The results of the
+ * two cBE_getInterface__Fv calls (interfaces 0 and 7) are not used.
  *
  * cGame_update and cGame_updateUI call it after cOVStateManager_allowPauseMenu allows the pause menu.
  */
@@ -1473,14 +1390,13 @@ extern "C" void cOVStateManager_triggerPauseMenu(void)
             }
         }
     }
-    cOVTemplate_PauseMenu_mSelectedMenuIndex = 0;
+    cOVTemplate_PauseMenu::mSelectedMenuIndex = 0;
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/ovtemplatedialog", cOVStateManager_replayOverlayActive);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" int cUIStateStack_findState(void* stack, int hash);
 
 /**
@@ -1498,9 +1414,6 @@ extern "C" bool cOVStateManager_replayOverlayActive(void)
 //100%
 INCLUDE_ASM("fe/ovtemplatedialog", cOVStateManager_pauseOverlayActive);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" int cUIStateStack_findState(void* stack, int hash);
-
 /**
  * Tells whether the pause menu is open: whether a "cOVTemplate_PauseMenu" state is on the game UI's state stack.
  *
@@ -1519,8 +1432,6 @@ extern "C" bool cOVStateManager_pauseOverlayActive(void)
 //100%
 INCLUDE_ASM("fe/ovtemplatedialog", cOVStateManager_allowPauseMenu);
 #ifdef SKIP_ASM
-extern "C" bool cOVStateManager_pauseOverlayActive(void);
-
 /**
  * Tells whether the pause menu may be opened now.
  *
@@ -1550,9 +1461,6 @@ extern "C" int cOVStateManager_allowPauseMenu(void)
 //100%
 INCLUDE_ASM("fe/ovtemplatedialog", cOVStateManager_triggerFinishOverlay);
 #ifdef SKIP_ASM
-extern "C" void cOVStateManager_triggerOverlay(int state);
-extern int cOVStateManager_mStatus;
-
 /**
  * Opens the overlay that follows a finished event, or lets play resume when there is none.
  *
@@ -1586,8 +1494,6 @@ INCLUDE_ASM("fe/ovtemplatedialog", cOVStateManager_gotoNextOverlay);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" void cGame_exit(void* game, int a);
-extern unsigned int cUITemplate_MAP_mMapStyle;
-extern int cOVStateManager_mIsPauseDialog;
 
 
 
@@ -1616,7 +1522,7 @@ extern "C" void cOVStateManager_gotoNextOverlay(void)
         switch (cOVStateManager_mMiscData) {
         case 3:
             SSXApp->Game->Replay->stopAutoReplay();
-            cUITemplate_MAP_mMapStyle = 1;
+            cUITemplate_MAP::mMapStyle = 1;
             cOVStateManager_triggerOverlay(kOVSTATE_TRANSPORT);
             break;
         case 1:
@@ -1703,11 +1609,6 @@ extern "C" void cOVStateManager_gotoNextOverlay(void)
 //100%
 INCLUDE_ASM("fe/ovtemplatedialog", cOVStateManager_update);
 #ifdef SKIP_ASM
-extern "C" void cOVStateManager_removePDATemplate(void);
-
-
-
-
 /**
  * Per-frame overlay manager step: carries out the pending overlay action in cOVStateManager_mStatus.
  *
@@ -1758,11 +1659,6 @@ extern "C" void cOVStateManager_update(void)
 //100%
 INCLUDE_ASM("fe/ovtemplatedialog", cOVStateManager_addPDATemplate);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern "C" void* cUIState_cUIState(void* self, void* mgr);
-extern void* cOVStateManager_mpPDATemplate;
-extern char cPDATemplate_vtbl[];
-
 /**
  * Pushes the PDA template state ("PDATemplate") onto the game UI's stack, once; the instance is kept in
  * cOVStateManager_mpPDATemplate.
@@ -1787,8 +1683,6 @@ extern "C" void cOVStateManager_addPDATemplate(void)
 //100%
 INCLUDE_ASM("fe/ovtemplatedialog", cOVStateManager_removePDATemplate);
 #ifdef SKIP_ASM
-extern void* cOVStateManager_mpPDATemplate;
-
 /**
  * Removes and deletes the overlay manager's PDA template, if there is one.
  *
@@ -1808,17 +1702,14 @@ extern "C" void cOVStateManager_removePDATemplate(void)
 //100%
 INCLUDE_ASM("fe/ovtemplatedialog", cOVTemplate_Simple_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
-extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern int cOVTemplate_Simple_optionLabelTable[2];
-extern char* cOVState_overlayOptionTextIDs[];
 
 /**
  * Builds the screen of a simple overlay: the base overlay screen plus a menu with one visible option.
  *
  * Runs cOVState_onCreateScreen, sets flag 8 in the "overlayMenu" widget's word at +0x90, then walks "overlayOpt0" ...
- * "overlayOpt4" of mpScreen: option 0 gets the localised string named cOVState_overlayOptionTextIDs[cOVTemplate_Simple_optionLabelTable[0]] and that index as its
+ * "overlayOpt4" of mpScreen: option 0 gets the localised string named
+ * cOVState::overlayOptionTextIDs[cOVTemplate_Simple::optionLabelTable[0]] and that index as its
  * misc data (+0x18); options 1-4 are hidden (setVisible(0), slot 9) and made static (setStatic(1), slot 8). It fills the
  * onCreateScreen slot (+0x24) of cOVTemplate_Simple_vtbl, the vtable that also holds cOVTemplate_Simple_onWidgetMenu and cOVTemplate_Simple_onWidgetEvent; cOVState_FREESTYLE_PREEVENT_onCreateScreen
  * and cOVState_HEAT_PREEVENT_onCreateScreen call it as their base.
@@ -1834,9 +1725,9 @@ void cOVTemplate_Simple::onCreateScreen()
         cUIThing* optionWidget = (cUIThing*)mpScreen->getObjectByHashName(GetHashValue32(buf));
         if (optionWidget != 0) {
             if (i < 1) {
-                int labelIndex = cOVTemplate_Simple_optionLabelTable[i];
+                int labelIndex = cOVTemplate_Simple::optionLabelTable[i];
                 ((cUIText*)optionWidget)->setUnicodeStringByID(
-                        GetHashValue32(cOVState_overlayOptionTextIDs[labelIndex]));
+                        GetHashValue32(cOVState::overlayOptionTextIDs[labelIndex]));
                 optionWidget->mMiscData = labelIndex;
             } else {
                 optionWidget->setVisible(0);
@@ -1869,8 +1760,6 @@ int cOVTemplate_Simple::onWidgetMenu(cUIMenu* menu, unsigned int event, unsigned
 //100%
 INCLUDE_ASM("fe/ovtemplatedialog", cOVTemplate_Simple_onWidgetEvent);
 #ifdef SKIP_ASM
-extern int cOVStateManager_mStatus;
-
 /**
  * Simple overlay's widget handler: selecting a widget (kONNEXT) sets cOVStateManager_mStatus to kOVSTATUS_GOTONEXT, so
  * the next cOVStateManager_update moves on to the next overlay.
@@ -1952,8 +1841,6 @@ void cOVTemplate_Dialog::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/ovtemplatedialog", cOVTemplate_Dialog_onWidgetCreate);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
 /**
  * Preselects the dialog's "Menu0000" menu when it is created: entry 0 for dialog type 6, entry 1 for every other type.
  *
@@ -2007,20 +1894,8 @@ INCLUDE_ASM("fe/ovtemplatedialog", cOVTemplate_Dialog_onWidgetEvent);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 struct cUIScreen;
-extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern "C" void cUIStateStack_pop(void* self, int a1);
-extern "C" void cGame_exit(void* game, int toFrontEnd);
-extern "C" void* cOVState_AUTOSAVE_cOVState_AUTOSAVE(void* self, void* a1, int a2);
-extern "C" void* cOVState_PROFILE_cOVState_PROFILE(void* self, void* a1, int a2, int a3);
 void cGameModeMan_restorePreviousHeat(void* self) __asm__("cGameModeMan_restorePreviousHeat__FPv");
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern int cOVStateManager_mIsPauseDialog;
-extern int cPauseState_StackIdx;
-extern int cPauseState_Flags;
-extern int cPauseState_Stack[];
-extern int cPauseState_FlagsTable[];
-extern int cBENewRaceInterface_mNextLocation;
-extern int cBENewRaceInterface_bIsBamLocation;
 
 // Same vtable entry; the void/int return only changes v0/v1 choice around the call.
 static inline char* Game_D5A8() { return ((char*)(SSXApp)->Game); }
@@ -2089,9 +1964,9 @@ void cOVTemplate_Dialog::onWidgetEvent(cUIThing* w, unsigned int ev)
                     cBE::setState(0);
                     iface->setGameMode(cBENewRaceInterface_newRace.cGameMode);
                     iface->setGameEvent(kind);
-                    cBENewRaceInterface_mNextLocation = location;
+                    cBENewRaceInterface::mNextLocation = location;
                     cBENewRaceInterface_newRace.iLocationIdx = location;
-                    cBENewRaceInterface_bIsBamLocation = 1;
+                    cBENewRaceInterface::bIsBamLocation = 1;
                     iface->submit();
                     gm->initGameMode(cBENewRaceInterface_newRace.cGameEvent);
                     cGame_exit(SSXApp->Game, 1);
@@ -2211,9 +2086,6 @@ void cOVTemplate_Dialog::onWidgetEvent(cUIThing* w, unsigned int ev)
 INCLUDE_ASM("fe/ovtemplatedialog", cOVState_QUIT_onUpdate);
 #ifdef SKIP_ASM
 struct cUIScreen;
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
-extern "C" void cUIStateStack_pop(void* self, int a1);
 
 /**
  * Updates the online quit dialog: once the network pause or overlay timer has run out, plays the screen's
@@ -2244,10 +2116,6 @@ void cOVState_QUIT::onUpdate()
 //100%
 INCLUDE_ASM("fe/ovtemplatedialog", cOVState_REPLAY_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
-
-
 /**
  * Creates the replay overlay ("64replay"): hides the popup and help, shows the timeline toggle and sets the
  * camera name.

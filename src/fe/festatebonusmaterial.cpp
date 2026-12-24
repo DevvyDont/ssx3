@@ -5,18 +5,17 @@
 #include "fe/festatebonusmaterial.h"
 #include "fe/festatevideoplayer.h"
 #include "ui/uiscreen.h"
+#include "bx/bxutil.h"
+#include "bx/memnew.h"
 #if !RETAIL_VTABLES
 // Host build: the classes constructed and the game's tagged operator new (cMemMan_alloc) for the new-expressions
 // below; the PS2 build calls the constructors by their C names.
 #include "fe/festatevideoplayer.h"
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 #endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("fe/festatebonusmaterial", cFEStateBonusMaterial_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
 /**
  * Creates the bonus material screen ("146Bonusmat") and plays its first frame.
  */
@@ -34,8 +33,6 @@ void cFEStateBonusMaterial::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/festatebonusmaterial", cFEStateBonusMaterial_onWidgetCreate);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
 /**
  * Numbers the bonus material entries "1", "2" and "3" as 0-2.
  *
@@ -100,15 +97,13 @@ void cFEStateBonusMaterial::onGainFocus(cUIState* pPrevState)
 //100%
 INCLUDE_ASM("fe/festatebonusmaterial", cFEStateBonusMaterial_onWidgetEvent);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cFEStateVideoPlayer_cFEStateVideoPlayer(void* self, void* engine, void* owner, signed char idx);
-extern const char* cFEStateBonusMaterial_videoFiles[];
 
 
 /**
  * Plays the selected bonus video in a cFEStateVideoPlayer popup, or on kONPREV pushes the factory's state.
  *
- * @param item  the entry (its index at +0x18 picks the video from cFEStateBonusMaterial_videoFiles), or 0
+ * @param item  the entry (its index at +0x18 picks the video from cFEStateBonusMaterial::videoFiles), or 0
  * @param event  widget event number (On Tour Event)
  */
 void cFEStateBonusMaterial::onWidgetEvent(cUIThing* item, unsigned int event)
@@ -127,7 +122,7 @@ void cFEStateBonusMaterial::onWidgetEvent(cUIThing* item, unsigned int event)
 #else
         cFEStateVideoPlayer* popup = new ("cFEStateVideoPlayer", 0, 0) cFEStateVideoPlayer(mpEngine, this, mUserNum);
 #endif /* RETAIL_VTABLES */
-        popup->setVideoSourceFiles(cFEStateBonusMaterial_videoFiles[item->mMiscData], 0);
+        popup->setVideoSourceFiles(cFEStateBonusMaterial::videoFiles[item->mMiscData], 0);
         mpEngine->mStateStack.pushPopup((cUIState*)popup);
         break;
     }

@@ -1,6 +1,12 @@
 #include "common.h"
 #include "eevarargs.h"
 #include "seg/buddyapi.h"
+#include "dirtysock/sortlist.h"
+#include "dirtysock/tags.h"
+#include "ealib/lobbyapi.h"
+#include "ealib/ustr.h"
+#include "libc.h"
+#include "seg/dirtynet.h"
 
 /* The Lobby library's sorted list and hash table (names ours, from use). */
 
@@ -116,7 +122,6 @@ INCLUDE_ASM("seg/seg_2EEF50", SortList_grow);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern int* lobbyman_alloc(int);
-extern void memset(void*, int, int);
 extern void func_0041605C(void*, void*, int);
 extern void lobbyman_free(void*);
 /**
@@ -206,9 +211,6 @@ int SortList_compareItems(SortListT* list, SortListNodeT** lhs, SortListNodeT** 
 INCLUDE_ASM("seg/seg_2EEF50", SortList_create);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int* lobbyman_alloc(int);
-extern void memset(void*, int, int);
-extern int SortList_grow(SortListT*);
 /**
  * Creates an empty sorted list with a first pool of nodes.
  *
@@ -240,7 +242,6 @@ SortListT* SortList_create(int initialSize, int growCount, int growPercent) {
 INCLUDE_ASM("seg/seg_2EEF50", SortList_destroy);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern void lobbyman_free(void*);
 /**
  * Destroys a sorted list: frees its node chunks, its item array and the list itself.
  *
@@ -553,10 +554,7 @@ INCLUDE_ASM("seg/seg_2EEF50", SortList_update);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 // (prototype from their definition at line 90)
-int SortList_compareItems_E620(SortListT* p, SortListNodeT** a, SortListNodeT** b) __asm__("SortList_compareItems");
 
-extern void func_003EF210(SortListT*, SortListNodeT**, int, int,
-                          int (*)(SortListT*, SortListNodeT**, SortListNodeT**));
 /**
  * Brings a sorted list up to date: filters and sorts its items when they changed.
  *
@@ -601,7 +599,7 @@ int SortList_update(SortListT* list) {
     }
     list->itemCount = keepOut - list->pItems;
     if (list->sortFn) {
-        func_003EF210(list, list->pItems, list->passCount, 4, SortList_compareItems_E620);
+        func_003EF210(list, list->pItems, list->passCount, 4, SortList_compareItems);
     }
     list->resort = 0;
     list->changed = 0;
@@ -646,9 +644,6 @@ int SortList_getUserWord(SortListT* list) {
 INCLUDE_ASM("seg/seg_2EEF50", HashTable_create);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int* lobbyman_alloc(int);
-extern void* memset_p(void*, int, int) __asm__("memset");
-extern int HashTable_addNodes(HashTableT*, int);
 extern int HashTable_compareKeys();
 /**
  * Creates a string-keyed hash table.
@@ -669,10 +664,10 @@ HashTableT* HashTable_create(int n, int bucketCount) {
     int nb = bucketCount > 15 ? bucketCount : 16;
     HashTableT* table;
     table = (HashTableT*)lobbyman_alloc(sizeof(HashTableT));
-    memset_p(table, 0, sizeof(HashTableT));
+    memset(table, 0, sizeof(HashTableT));
     table->bucketCount = nb;
     table->pBuckets = (HashNodeT**)lobbyman_alloc(nb * 4);
-    memset_p(table->pBuckets, 0, table->bucketCount * 4);
+    memset(table->pBuckets, 0, table->bucketCount * 4);
     table->compareFn = HashTable_compareKeys;
     if (cnt > 0) {
         HashTable_addNodes(table, cnt);
@@ -686,7 +681,6 @@ HashTableT* HashTable_create(int n, int bucketCount) {
 INCLUDE_ASM("seg/seg_2EEF50", HashTable_destroy);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern void lobbyman_free(void*);
 /**
  * Destroys a hash table: frees its node chunks, its bucket array and the table itself.
  *
@@ -754,7 +748,6 @@ void HashTable_clear(HashTableT* table) {
 INCLUDE_ASM("seg/seg_2EEF50", HashTable_addNodes);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int* lobbyman_alloc(int);
 /**
  * Adds a chunk of free nodes to a hash table.
  *
@@ -860,7 +853,6 @@ int HashTable_hashString(HashTableT* table, char* key) {
 INCLUDE_ASM("seg/seg_2EEF50", HashTable_compareKeys);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern unsigned char HashTable_keyFoldTable[];
 /**
  * Compares two strings without regard to case, ignoring spaces and control characters.
  *
@@ -893,8 +885,6 @@ int HashTable_compareKeys(unsigned char* leftText, unsigned char* rightText) {
 INCLUDE_ASM("seg/seg_2EEF50", HashTable_addString);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int HashTable_hashString(HashTableT*, char*);
-extern int HashTable_addNodes(HashTableT*, int);
 /**
  * Adds a string-keyed entry to a hash table.
  *
@@ -928,7 +918,6 @@ int HashTable_addString(HashTableT* table, char* key, int value) {
 INCLUDE_ASM("seg/seg_2EEF50", HashTable_replaceString);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int HashTable_hashString(HashTableT*, char*);
 /**
  * Replaces the value of a string-keyed hash table entry.
  *
@@ -958,7 +947,6 @@ int HashTable_replaceString(HashTableT* table, char* key, int val) {
 INCLUDE_ASM("seg/seg_2EEF50", HashTable_findString);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int HashTable_hashString(HashTableT*, char*);
 /**
  * Looks up a string key in a hash table.
  *
@@ -983,7 +971,6 @@ int HashTable_findString(HashTableT* table, char* key) {
 INCLUDE_ASM("seg/seg_2EEF50", HashTable_removeString);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int HashTable_hashString(HashTableT*, char*);
 /**
  * Removes a string-keyed entry from a hash table.
  *
@@ -1019,7 +1006,6 @@ int HashTable_removeString(HashTableT* table, char* key) {
 INCLUDE_ASM("seg/seg_2EEF50", HashTable_addInt);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int HashTable_addNodes(HashTableT*, int);
 /**
  * Adds an integer-keyed entry to a hash table.
  *
@@ -1416,7 +1402,6 @@ int Utf8_translateChar(unsigned char* dst, Utf8RangeT* range, unsigned short cod
 INCLUDE_ASM("seg/seg_2EEF50", Utf8_stripNonAscii);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int Utf8_replaceNonAscii(char*, int, char*, signed char);
 /**
  * Strips the non-ASCII characters from a UTF-8 string (Utf8_replaceNonAscii with no replacement byte).
  *
@@ -1479,7 +1464,6 @@ int Utf8_replaceNonAscii(char* dst, int max, char* src, signed char ch) {
 INCLUDE_ASM("seg/seg_2EEF50", Utf8_countChars);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int Utf8_getLeadLength(unsigned char);
 /**
  * Counts the characters of a UTF-8 string.
  *
@@ -1511,7 +1495,6 @@ int Utf8_countChars(char* utf8) {
 INCLUDE_ASM("seg/seg_2EEF50", Utf8_encodeString);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int Utf8_encodeChar(char*, int);
 /**
  * Encodes a UCS-2 string as UTF-8.
  *
@@ -1540,7 +1523,6 @@ int Utf8_encodeString(char* dst, int size, unsigned short* src) {
 INCLUDE_ASM("seg/seg_2EEF50", _Utf8DecodeStringToUCS2);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int Utf8_decodeChar(unsigned short*, char*);
 /**
  * Decodes a UTF-8 string into UCS-2.
  *
@@ -1574,7 +1556,6 @@ int _Utf8DecodeStringToUCS2(unsigned short* dst, int size, char* src) {
 INCLUDE_ASM("seg/seg_2EEF50", Utf8_fromByteString);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int Utf8_encodeChar(char*, int);
 /**
  * Converts an 8-bit string to UTF-8 through a 256-entry UCS-2 table.
  *
@@ -1605,8 +1586,6 @@ int Utf8_fromByteString(char* dst, int size, char* src, unsigned short* tbl) {
 INCLUDE_ASM("seg/seg_2EEF50", Utf8_toByteString);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int Utf8_decodeChar(unsigned short*, char*);
-extern int Utf8_translateChar(unsigned char*, Utf8RangeT*, unsigned short, signed char);
 /**
  * Converts a UTF-8 string to 8-bit characters through range tables.
  *
@@ -1695,11 +1674,8 @@ INCLUDE_ASM("seg/seg_2EEF50", LobbyUtil_hashMemoryRanges);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern unsigned int LobbyUtil_parseHexRange(unsigned int, unsigned int*, unsigned int*);
-extern void LobbyMd5_init(void*);
 extern void LobbyMd5_update(void*, unsigned int, int);
 extern void LobbyMd5_final(void*, int, int);
-extern unsigned int LobbyUtil_hashRangeLow;
-extern unsigned int LobbyUtil_hashRangeHigh;
 /**
  * Computes an MD5 digest over a range list and the memory ranges it names (a memory check).
  *
@@ -1742,7 +1718,6 @@ INCLUDE_ASM("seg/seg_2EEF50", LobbyUtil_findCodeName);
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct sE { int key; short code; short pad; char* name; };
 extern struct sE LobbyUtil_codeNameTable[];
-extern int cDirtysock_tag_TagFieldDupl(char* dst, int len, const char* src);
 /**
  * Finds the first table entry for a key whose code is in a list, and copies its name.
  *
@@ -1779,7 +1754,6 @@ short LobbyUtil_findCodeName(void* self, int key, short* list, int n, char* x, i
 INCLUDE_ASM("seg/seg_2EEF50", BuddyApi_debugPrintf);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int vsprintf(char* dst, const char* fmt, va_list ap);
 
 /**
  * Formats a debug line for a buddy-API object and passes it to its log callback.

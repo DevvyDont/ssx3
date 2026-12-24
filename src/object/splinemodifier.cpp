@@ -22,12 +22,16 @@
 #include "world/worldcache.h"
 #include "placementnew.h"
 #include "units.h"
+#include "bx/cubicspline.h"
+#include "bx/mathconst.h"
+#include "bx/memory.h"
+#include "bx/ps2main.h"
+#include "ealib/mem.h"
+#include "util/objectinterface.h"
 
 //100%
 INCLUDE_ASM("object/splinemodifier", cSplineModifier_cSplineModifier);
 #ifdef SKIP_ASM
-extern t4Vector t4vect_Zero;
-
 /**
  * Rebuilds a spline modifier from a replay frame: reads its 0x50-byte state and its spline, then resets the
  * cached path values.
@@ -74,8 +78,6 @@ void cSplineModifier::setSpeed(float speed)
 //100%
 INCLUDE_ASM("object/splinemodifier", cSplineModifier_update);
 #ifdef SKIP_ASM
-extern "C" float cObjectInterface_getUpdateTime();
-
 /**
  * Advances a spline modifier along its spline and handles reaching either end by its sequence type.
  *
@@ -150,14 +152,12 @@ INCLUDE_ASM("object/splinemodifier", cSplineModifier_updateRootTransform);
 // From peak3project's fork (github.com/peak3project/ssx3).
 #include "bx/math3d.h"
 
-extern "C" float func_0031C228(float);
-extern "C" void fSinCos(float* s, float* c, float angle);
 
 
 
 
 
-extern t3Vector t4vect_ZAxis;
+extern t3Vector t4vect_ZAxis_view __asm__("t4vect_ZAxis");
 
 
 static inline float Atan2_9830(float y, float x)
@@ -247,7 +247,7 @@ void cSplineModifier::updateRootTransform()
     Transform.row[3].w = 1.0f;
     cSplineModifierState* state = (cSplineModifierState*)&BoundBox; // the cSplineModifierState part (+0x10)
     if (HeadTweak != 0.0f) {
-        const t3Vector* axis = &t4vect_ZAxis;
+        const t3Vector* axis = &t4vect_ZAxis_view;
         fSinCos(&sc[3][0], &sc[3][1], state->HeadTweak);
         float k = 1.0f - sc[3][1];
         float kx = k * axis->x;
@@ -284,10 +284,6 @@ void cSplineModifier::updateRootTransform()
 //100%
 INCLUDE_ASM("object/splinemodifier", cSplineModifier_updateIntersectInfo);
 #ifdef SKIP_ASM
-
-
-
-
 /**
  * Adds the spline modifier's motion to an intersect info: the velocity at the hit point and the angular
  * velocity.
@@ -336,7 +332,6 @@ void cSplineModifier::updateIntersectInfo(tIntersectInfo& body)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("object/splinemodifier", cSplineModifier_signal);
 #ifdef SKIP_ASM
-
 /**
  * Handles a script signal: kSplineSignal_SetSpeed sets the speed and starts, kSplineSignal_Start starts,
  * kSplineSignal_Reverse reverses and starts.
@@ -367,7 +362,6 @@ void cSplineModifier::signal(int msg, float value)
 //100%
 INCLUDE_ASM("object/splinemodifier", cSplineModifier_writeToReplayFrame);
 #ifdef SKIP_ASM
-
 /**
  * Writes a spline modifier to a replay frame: its 0x50-byte state (+0x10), then its spline (+0xD8).
  *
@@ -451,7 +445,6 @@ cMultiSplineModifier::cMultiSplineModifier(const tAddMultiSplineData* desc, tIns
 INCLUDE_ASM("object/splinemodifier", cMultiSplineModifier_cMultiSplineModifier1);
 #ifdef SKIP_ASM
 cInstanceMan* cObjectInterface_getInstanceMan();
-extern "C" tInstanceRecord* cInstanceMan_allocInstance(void* man, unsigned int id);
 
 /**
  * Rebuilds a multi-spline modifier from a replay frame, re-creating its instance copies by id.
@@ -477,7 +470,7 @@ cMultiSplineModifier::cMultiSplineModifier(cBxReplayFrame* stream)
     unsigned int id = 0xFFFFFFFF;
     for (int i = 0; i < NumModels; i++) {
         stream->read((char*)&id, 4);
-        NodeInst[i] = cInstanceMan_allocInstance(cObjectInterface_getInstanceMan(), id);
+        NodeInst[i] = (tInstanceRecord*)(cInstanceMan_allocInstance(cObjectInterface_getInstanceMan(), id));
     }
     setupNodes();
     setupOverlapSystem();
@@ -488,8 +481,6 @@ cMultiSplineModifier::cMultiSplineModifier(cBxReplayFrame* stream)
 //100%
 INCLUDE_ASM("object/splinemodifier", _$_20cMultiSplineModifier);
 #ifdef SKIP_ASM
-void cMemMan_free(void*);
-cInstanceMan* cObjectInterface_getInstanceMan();
 void cInstanceMan_freeInstance(void* man, void* inst) __asm__("cInstanceMan_freeInstance__FPvT0");
 
 /**
@@ -558,9 +549,6 @@ void cMultiSplineModifier::allocNodes()
 //100%
 INCLUDE_ASM("object/splinemodifier", cMultiSplineModifier_allocInstances);
 #ifdef SKIP_ASM
-cInstanceMan* cObjectInterface_getInstanceMan();
-extern "C" void* cInstanceMan_allocInstance1(void* man);
-
 /**
  * Allocates one instance record from the instance manager for each node of a multi-spline modifier.
  *
@@ -579,11 +567,6 @@ void cMultiSplineModifier::allocInstances()
 //100%
 INCLUDE_ASM("object/splinemodifier", cMultiSplineModifier_setupNodes);
 #ifdef SKIP_ASM
-cInstanceMan* cObjectInterface_getInstanceMan();
-extern "C" void MEM_copy(void* dst, void* src, int n);
-
-
-
 /**
  * Fills a multi-spline modifier's instance copies with the data of its model instance.
  *
@@ -623,8 +606,6 @@ void cMultiSplineModifier::setSpeed(float speed)
 //100%
 INCLUDE_ASM("object/splinemodifier", cMultiSplineModifier_update);
 #ifdef SKIP_ASM
-extern "C" float cObjectInterface_getUpdateTime();
-
 /**
  * Advances a multi-spline modifier's distance along its looping spline and marks its transforms dirty.
  *
@@ -731,7 +712,6 @@ struct sSub_A5F8 {
 };
 
 
-extern "C" void* cObjectInterface_getNash();
 
 static inline t4Vector instPos_A5F8(cMultiSplineModifier* self, int i)
 {
@@ -783,10 +763,6 @@ void cMultiSplineModifier::setupOverlapSystem()
 //100%
 INCLUDE_ASM("object/splinemodifier", cMultiSplineModifier_restoreOverlapSystem);
 #ifdef SKIP_ASM
-void operator_delete(int*);
-extern "C" void* cObjectInterface_getNash();
-
-
 extern "C" void nash_Nash_findkey_A780(nash_CellKey* out, void* box) __asm__("nash_Nash_findkey");
 
 static inline int octEmpty_A780(nash_Cell* o)
@@ -843,12 +819,6 @@ void cMultiSplineModifier::restoreOverlapSystem()
 //100%
 INCLUDE_ASM("object/splinemodifier", cMultiSplineModifier_updateOverlapSystem);
 #ifdef SKIP_ASM
-
-
-
-
-
-extern "C" void* cObjectInterface_getNash();
 extern "C" void nash_Nash_movenode(void* world, int type, void* id, tBoundBox* box, tBoundBox* old);
 
 static inline t4Vector instPos_A918(cMultiSplineModifier* self, int i)
@@ -967,7 +937,6 @@ const t4Matrix* cMultiSplineModifier::getRootTransform1(tInstanceRecord* item)
 //100%
 INCLUDE_ASM("object/splinemodifier", cMultiSplineModifier_getAnimMats);
 #ifdef SKIP_ASM
-
 /**
  * Returns the animation matrices to draw an instance with: the model's own, or ones built for a copy.
  *
@@ -998,7 +967,6 @@ const t4Matrix* cMultiSplineModifier::getAnimMats(tInstanceRecord* item)
 //100%
 INCLUDE_ASM("object/splinemodifier", cMultiSplineModifier_postUpdate);
 #ifdef SKIP_ASM
-
 /**
  * Lets the model instance's node refresh its root transform after the update.
  *
@@ -1016,7 +984,6 @@ void cMultiSplineModifier::postUpdate()
 //100%
 INCLUDE_ASM("object/splinemodifier", cMultiSplineModifier_updateNodes);
 #ifdef SKIP_ASM
-
 struct sSmMat_AC20 {
     t4Vector r[4];
     sSmMat_AC20() {}
@@ -1036,9 +1003,6 @@ struct sSmMat_AC20 {
     }
 } __attribute__((aligned(16)));
 
-extern t4Vector t4vect_ZAxis_AC20 __asm__("t4vect_ZAxis");
-extern "C" float func_0031C228(float);
-extern "C" void fSinCos(float* s, float* c, float angle);
 
 // PORT: PS2-only VU0 inline asm (4x4 matrix * matrix).
 static inline sSmMat_AC20 mulMat_AC20(const sSmMat_AC20& a, const sSmMat_AC20& b)
@@ -1196,7 +1160,7 @@ void* cMultiSplineModifier::updateNodes()
         }
     }
     if (self->HeadTweak != 0.0f) {
-        rot.setAxisRot(t4vect_ZAxis_AC20, *(float*)&sub->OrientType);
+        rot.setAxisRot(t4vect_ZAxis, *(float*)&sub->OrientType);
     }
     tMultiNode* pt = self->Nodes;
     for (i = 0; i < self->NumModels; i++, pt++) {
@@ -1308,8 +1272,6 @@ void cMultiSplineModifier::updateIntersectInfo(tIntersectInfo& intInfo)
 //100%
 INCLUDE_ASM("object/splinemodifier", cMultiSplineModifier_render);
 #ifdef SKIP_ASM
-
-
 // The graphics-manager slot render calls by hand: 93 ClipBoundBox (its argument is a call).
 typedef sVEntry<int(void*, t4Vector*, t4Vector*, const t4Matrix&)> tClipBoundBoxSlot;
 
@@ -1361,7 +1323,6 @@ void cMultiSplineModifier::render()
 //100%
 INCLUDE_ASM("object/splinemodifier", cMultiSplineModifier_writeToReplayFrame);
 #ifdef SKIP_ASM
-
 /**
  * Writes a multi-spline modifier to a replay frame: its state, spline, model instance and each copy's id.
  *
@@ -1452,11 +1413,6 @@ void cRailLink::unlink()
 //100%
 INCLUDE_ASM("object/splinemodifier", cRailModifier_cRailModifier);
 #ifdef SKIP_ASM
-void operator_delete(int*);
-extern "C" void* cObjectInterface_getNash();
-extern "C" void* cObjectInterface_getWorld();
-extern "C" void nash_Nash_findkey(void* out, const void* box);
-extern char cRailModifier_vtbl[];
 extern "C" void cRailModifier_updateBoundBox(cRailModifier* self);
 
 struct sSmCell_B708 {
@@ -1690,9 +1646,6 @@ extern "C" char* cRailModifier_cRailModifier(cRailModifier* self, tAddRailData* 
 //100%
 INCLUDE_ASM("object/splinemodifier", cRailModifier_cRailModifier1);
 #ifdef SKIP_ASM
-void operator_delete(int*);
-extern "C" void* cObjectInterface_getNash();
-
 struct sSmBox_BA88 {
     t4Vector min;
     t4Vector max;
@@ -1741,9 +1694,6 @@ struct sSmWorld_BA88 {
     sSmSet_BA88** sets;             // 0x8
 };
 
-extern "C" void* cObjectInterface_getWorld();
-extern "C" void nash_Nash_findkey(void* out, const void* box);
-extern char cRailModifier_vtbl[];
 
 static inline sSmRoot_BA88* findRoot_BA88(char* w, const sSmCell_BA88& c)
 {
@@ -1883,9 +1833,6 @@ cRailModifier::cRailModifier(cBxReplayFrame* src)
 //100%
 INCLUDE_ASM("object/splinemodifier", cRailModifier__cRailModifier);
 #ifdef SKIP_ASM
-void operator_delete(int*);
-extern "C" void* cObjectInterface_getNash();
-
 struct sSmBox_BD70 {
     t4Vector min;
     t4Vector max;
@@ -1934,10 +1881,6 @@ struct sSmWorld_BD70 {
     sSmSet_BD70** sets;             // 0x8
 };
 
-extern "C" void* cObjectInterface_getWorld();
-extern "C" void nash_Nash_findkey(void* out, const void* box);
-extern char cRailModifier_vtbl[];
-extern char cRailLink_vtbl[];
 
 static inline sSmRoot_BD70* findRoot_BD70(char* w, const sSmCell_BD70& c)
 {
@@ -2071,7 +2014,6 @@ cRailModifier::~cRailModifier()
 //100%
 INCLUDE_ASM("object/splinemodifier", cRailModifier_updateBoundBox);
 #ifdef SKIP_ASM
-
 /**
  * Refreshes a rail modifier's bound box from its instance node's box, grown by 100 on each side.
  *

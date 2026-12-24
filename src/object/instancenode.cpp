@@ -9,6 +9,8 @@
 #include "object/instancenode.h"
 #include "world/worldview.h"
 #include "replay/bxreplayframe.h"
+#include "bx/memnew.h"
+#include "util/objectinterface.h"
 
 //100%
 INCLUDE_ASM("object/instancenode", cInstanceNode_cInstanceNode);
@@ -183,7 +185,6 @@ void cInstanceNode::loseFocus()
 }
 #endif
 
-extern "C" void cObjectInterface_runCollideScript(int, int, int);
 
 //100%
 INCLUDE_ASM("object/instancenode", cInstanceNode_runCollideScript__FPviii);
@@ -207,7 +208,6 @@ void cInstanceNode::runCollideScript(int collideInfo, int intersectInfo, int pBe
 //100%
 INCLUDE_ASM("object/instancenode", cInstanceNode_makeThisDead);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cDeadNode_cDeadNode(cDeadNode* mem, tInstanceRecord* inst);
 
 /**
@@ -228,7 +228,6 @@ void cInstanceNode::makeThisDead()
 //100%
 INCLUDE_ASM("object/instancenode", cInstanceNode_writeToReplayFrame);
 #ifdef SKIP_ASM
-
 /**
  * Writes an instance node to a replay frame: the cSortObjNode data, then the node through the stream's slot 6.
  *
@@ -417,10 +416,6 @@ extern "C" void cInstanceNode_buildMeshMat(tInstanceRecord* self, int mesh, sInM
 //100%
 INCLUDE_ASM("object/instancenode", cInstanceNode_makeAnimMats);
 #ifdef SKIP_ASM
-
-
-
-
 static inline void buildBone_0288(t4Matrix* d, const t4Matrix* parent, const t4Matrix* m, const t4Vector& scale)
 {
     t4Matrix local;
@@ -481,7 +476,6 @@ void cInstanceNode::makeAnimMats(const t4Matrix*parent, t4Matrix*out)
 //100%
 INCLUDE_ASM("object/instancenode", cInstanceNode_getBoundBoxInfo);
 #ifdef SKIP_ASM
-
 /**
  * Reports the instance's bound box and the radius around the instance's position that holds all of it.
  *
@@ -528,8 +522,6 @@ void cInstanceNode::getBoundBoxInfo(tBoundBox& box, float& radius) const
 //100%
 INCLUDE_ASM("object/instancenode", hasAnimationChannels);
 #ifdef SKIP_ASM
-
-
 /**
  * Returns whether any mesh of an instance's model is animated.
  *
@@ -556,7 +548,6 @@ extern "C" bool hasAnimationChannels(tInstanceRecord* self)
 //100%
 INCLUDE_ASM("object/instancenode", cDeadNode_cDeadNode);
 #ifdef SKIP_ASM
-
 /**
  * Constructs a dead node: the placeholder that keeps an expired or collected instance out of the world.
  *

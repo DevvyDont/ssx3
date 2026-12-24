@@ -102,4 +102,6 @@ CHECK_SIZE(cReplayFramePtr, 0x14);
 
 RETAIL_VTABLE_ALIAS("_vt$15cReplayFramePtr", "cReplayFramePtr_vtbl")
 
+extern void* cReplayFramePtr_vtbl[];
+
 #endif /* REPLAY_FRAMEPTR_H */

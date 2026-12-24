@@ -27,28 +27,33 @@
 #include "ui/uiscreen.h"
 #include "ui/uistatestack.h"
 #include "ui/uitext.h"
+#include "bx/bxutil.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "fe/ovstate.h"
+#include "fe/ovstatemap.h"
+#include "libc.h"
+#include "seg/libgcc.h"
+#include "util/bxps2memcard.h"
 #if !RETAIL_VTABLES
 // Host build: the classes constructed and the game's tagged operator new (cMemMan_alloc) for the new-expressions
 // below; the PS2 build calls the constructors by their C names.
 #include "fe/festatememcard.h"
 #include "ui/uiengine.h"
 #include "ui/uitext.h"
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 #endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("fe/festateloadhint", cFELoadHintState_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
-extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern signed char cFELoadHintState_hintCounter;
 
 /**
  * Creates the loading-hint screen ("101QPMPHints") and fills it with the next hint and the loading image.
  *
- * Hints cycle through kT_FEHINTTitle%d / kT_FEHINTDES%d numbers 1-15, skipping 12 (counter cFELoadHintState_hintCounter). The
- * image comes from the load info at +0x48 (its word at +0x10) and goes on the "Bitmap0000" widget.
+ * Hints cycle through kT_FEHINTTitle%d / kT_FEHINTDES%d numbers 1-15, skipping 12 (counter
+ * cFELoadHintState::hintCounter). The image comes from the load info at +0x48 (its word at +0x10) and goes on the
+ * "Bitmap0000" widget.
  */
 void cFELoadHintState::onCreateScreen()
 {
@@ -58,16 +63,16 @@ void cFELoadHintState::onCreateScreen()
     if (screen != 0) {
         screen->playFrame(0, 0);
     }
-    int n = cFELoadHintState_hintCounter + 1;
+    int n = cFELoadHintState::hintCounter + 1;
     if (n == 12) {
-        cFELoadHintState_hintCounter++;
-        n = cFELoadHintState_hintCounter + 1;
+        cFELoadHintState::hintCounter++;
+        n = cFELoadHintState::hintCounter + 1;
     }
     char title[0x40];
     char body[0x40];
     sprintf(title, "kT_FEHINTTitle%d", n);
     sprintf(body, "kT_FEHINTDES%d", n);
-    cFELoadHintState_hintCounter = (cFELoadHintState_hintCounter + 1) % 15;
+    cFELoadHintState::hintCounter = (cFELoadHintState::hintCounter + 1) % 15;
     cUIText* text = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("hint title"));
     if (text != 0) {
         text->setUnicodeStringByID(GetHashValue32(title));
@@ -93,7 +98,6 @@ void cFELoadHintState::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/festateloadhint", cFELoadHintState_onGainTransition);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void sprintf2(char* buf, const char* fmt, ...);
 
 /**
@@ -141,7 +145,6 @@ cFELoadState::~cFELoadState()
 //100%
 INCLUDE_ASM("fe/festateloadhint", cFELoadState_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void cFELoadState_InitwidgetMultiP(void* self, int idx);
 
 /**
@@ -176,9 +179,6 @@ void cFELoadState::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/festateloadhint", cFELoadState_onGainTransition);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void sprintf2(char* buf, const char* fmt, ...);
-
 /**
  * Shows the loading percentage on the stats loading screen's "%" text widget.
  *
@@ -235,8 +235,6 @@ cFELoadStateInLodge::~cFELoadStateInLodge()
 //100%
 INCLUDE_ASM("fe/festateloadhint", cFELoadStateInLodge_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
 /**
  * Creates the in-lodge loading screen ("117loadinlodge") and plays its first frame.
  */
@@ -265,9 +263,6 @@ void cFELoadStateInLodge::onWidgetCreate(cUIThing*)
 //100%
 INCLUDE_ASM("fe/festateloadhint", cFELoadStateInLodge_onGainTransition);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void sprintf2(char* buf, const char* fmt, ...);
-
 /**
  * Shows the loading percentage on the in-lodge loading screen's "%" text widget.
  *
@@ -290,12 +285,10 @@ bool cFELoadStateInLodge::onGainTransition(bool)
 //100%
 INCLUDE_ASM("fe/festateloadhint", cGameModeMan_cmpScores);
 #ifdef SKIP_ASM
-extern unsigned int cGameModeMan_uiFinalScores[];
-
 /**
- * Compares two rider indices by their scores in cGameModeMan_uiFinalScores, higher score first (qsort comparator).
+ * Compares two rider indices by their scores in cGameModeMan::uiFinalScores, higher score first (qsort comparator).
  *
- * cGameModeMan_sortScores() passes it to qsort() to sort cGameModeMan_iCharRank. The scores are compared unsigned.
+ * cGameModeMan_sortScores() passes it to qsort() to sort cGameModeMan::iCharRank. The scores are compared unsigned.
  *
  * @param firstRider  the first rider index
  * @param secondRider  the second rider index
@@ -303,8 +296,8 @@ extern unsigned int cGameModeMan_uiFinalScores[];
  */
 extern "C" int cGameModeMan_cmpScores(int* firstRider, int* secondRider)
 {
-    unsigned int va = cGameModeMan_uiFinalScores[*firstRider];
-    unsigned int vb = cGameModeMan_uiFinalScores[*secondRider];
+    unsigned int va = cGameModeMan::uiFinalScores[*firstRider];
+    unsigned int vb = cGameModeMan::uiFinalScores[*secondRider];
     if (vb < va) {
         return -1;
     }
@@ -315,12 +308,10 @@ extern "C" int cGameModeMan_cmpScores(int* firstRider, int* secondRider)
 //100%
 INCLUDE_ASM("fe/festateloadhint", cGameModeMan_cmpTimes);
 #ifdef SKIP_ASM
-extern unsigned int cGameModeMan_uiFinalScores[];
-
 /**
- * Compares two rider indices by their values in cGameModeMan_uiFinalScores, lower value first (qsort comparator).
+ * Compares two rider indices by their values in cGameModeMan::uiFinalScores, lower value first (qsort comparator).
  *
- * cGameModeMan_sortTimes() passes it to qsort() to sort cGameModeMan_iCharRank. The values are compared unsigned.
+ * cGameModeMan_sortTimes() passes it to qsort() to sort cGameModeMan::iCharRank. The values are compared unsigned.
  *
  * @param firstRider  the first rider index
  * @param secondRider  the second rider index
@@ -328,8 +319,8 @@ extern unsigned int cGameModeMan_uiFinalScores[];
  */
 extern "C" int cGameModeMan_cmpTimes(int* firstRider, int* secondRider)
 {
-    unsigned int va = cGameModeMan_uiFinalScores[*firstRider];
-    unsigned int vb = cGameModeMan_uiFinalScores[*secondRider];
+    unsigned int va = cGameModeMan::uiFinalScores[*firstRider];
+    unsigned int vb = cGameModeMan::uiFinalScores[*secondRider];
     if (va < vb) {
         return -1;
     }
@@ -340,14 +331,13 @@ extern "C" int cGameModeMan_cmpTimes(int* firstRider, int* secondRider)
 //100%
 INCLUDE_ASM("fe/festateloadhint", cGameModeMan_cmpRanks);
 #ifdef SKIP_ASM
-extern int cGameModeMan_iCharRank[];
-
 /**
- * Compares two rider indices by their entries in cGameModeMan_iCharRank (qsort comparator), giving each rider's position in the
- * sorted order.
+ * Compares two rider indices by their entries in cGameModeMan::iCharRank (qsort comparator), giving each rider's
+ * position in the sorted order.
  *
- * cGameModeMan_sortScores() and cGameModeMan_sortTimes() use it to sort cGameModeMan_iRanking after cGameModeMan_iCharRank holds the ranked
- * riders. It never returns 0, which is harmless here because the entries of cGameModeMan_iCharRank are distinct.
+ * cGameModeMan_sortScores() and cGameModeMan_sortTimes() use it to sort cGameModeMan::iRanking after
+ * cGameModeMan::iCharRank holds the ranked riders. It never returns 0, which is harmless here because the entries of
+ * cGameModeMan::iCharRank are distinct.
  *
  * @param firstRider  the first rider index
  * @param secondRider  the second rider index
@@ -355,8 +345,8 @@ extern int cGameModeMan_iCharRank[];
  */
 extern "C" int cGameModeMan_cmpRanks(int* firstRider, int* secondRider)
 {
-    int va = cGameModeMan_iCharRank[*firstRider];
-    int vb = cGameModeMan_iCharRank[*secondRider];
+    int va = cGameModeMan::iCharRank[*firstRider];
+    int vb = cGameModeMan::iCharRank[*secondRider];
     if (vb < va) {
         return 1;
     }
@@ -367,9 +357,6 @@ extern "C" int cGameModeMan_cmpRanks(int* firstRider, int* secondRider)
 //100%
 INCLUDE_ASM("fe/festateloadhint", cStreamPause__cStreamPause);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-extern void* cStreamPause_vtbl[];
-
 /**
  * Destroys a stream-pause object of the base class: stores the base vtable cStreamPause_vtbl back and frees the object
  * when bit 0 of @p flags is set. Retail's out-of-line copy of the inline ~cStreamPause (main/streampause.h; slot 1 of
@@ -420,7 +407,6 @@ cUIStateDisplayModePopup::~cUIStateDisplayModePopup()
 //100%
 INCLUDE_ASM("fe/festateloadhint", cUIStateDisplayModePopup_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 extern char str_The_display_mode_has_been_switched_to_Pr[];
 extern char str_The_display_mode_has_been_set_to_interla[];
@@ -466,10 +452,7 @@ void cUIStateDisplayModePopup::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/festateloadhint", cUIStateDisplayModePopup_onUpdate);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
-extern char str_The_display_mode_has_been_switched_to_Pr[];
-extern char str_The_display_mode_has_been_set_to_interla[];
 
 /**
  * Counts down the display-mode popup's confirm timer and, when it runs out unanswered, switches back to interlaced
@@ -513,8 +496,6 @@ void cUIStateDisplayModePopup::onUpdate()
 //100%
 INCLUDE_ASM("fe/festateloadhint", cUIStateDisplayModePopup_onWidgetEvent);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cFEStateMemCard_cFEStateMemCard1(void* self, void* engine);
 extern "C" void cUIStateStack_push(void* list, void* item);
 
@@ -579,7 +560,6 @@ int cUIStateDisplayModePopup::onWidgetMenu(cUIMenu* pMenu, unsigned int Event, u
 INCLUDE_ASM("fe/festateloadhint", cGameLoadState_widgetCreateMultiP);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void* memset(void* dst, int c, int n);
 extern "C" int cBENewRaceInterface_getLocationPeak1(void* iface);
 extern "C" int cBENewRaceInterface_getLocationName1(void* iface);
 
@@ -865,10 +845,6 @@ template <class F> struct sVEntry_6CF8 {
     F* fn;
 };
 
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
-
-extern "C" int sprintf(char* buf, const char* fmt, ...);
 
 
 
@@ -878,9 +854,9 @@ extern "C" int sprintf(char* buf, const char* fmt, ...);
 
 
 
-extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
 
-extern sOptTriple_2464E8 cBERules_mRules[];
+
+
 
 extern char str_100[];
 extern char str_0_d[];
@@ -1022,23 +998,18 @@ INCLUDE_ASM("fe/festateloadhint", cFELoadState_InitwidgetMultiP);
 // Declarations shared by the functions of this unit.
 struct cUIText;
 
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
-
-extern "C" int sprintf(char* buf, const char* fmt, ...);
-
-
-
-
-extern unsigned int cGameModeMan_uiFinalScores[];
 
 
 
 
 
-extern "C" void* strcpy1(void* dst, void* src);
 
-extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
+
+
+
+
+
+
 
 
 // PORT: the widget name templates are splat-named literals; copied from the symbols as char-array structs.
@@ -1057,13 +1028,8 @@ extern char str_1tricks[];
 extern char str_1handplants[];
 extern char str_1ubertricks[];
 extern char str_1ubergrinds[];
-extern char str_0_d[];
 // PORT: the literal "%d" (strcpy of a constant expands to an aligned 3-byte copy).
 extern char str_pct_d_g[] __attribute__((aligned(8)));
-extern int cGameModeMan_iRanking[];
-extern "C" unsigned int fptoui(float f);
-extern "C" char* formatMinutesSeconds(int v);
-extern "C" char* strcpy(char* dst, const char* src);
 
 
 // The player index is a char parameter (the caller in onCreateScreen declares it int); bound by asm label.
@@ -1118,7 +1084,7 @@ void cFELoadState::InitwidgetMultiP(char player)
     cUIText* obj = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32(rankNumName.c));
     if (obj != 0) {
         __builtin_memcpy(fmt, str_pct_d_g, sizeof("%d"));
-        sprintf(buf, fmt, cGameModeMan_iRanking[player] + 1);
+        sprintf(buf, fmt, cGameModeMan::iRanking[player] + 1);
         obj->setAsciiString(buf);
     }
     obj = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32(rankName.c));
@@ -1147,7 +1113,7 @@ void cFELoadState::InitwidgetMultiP(char player)
         if (cBENewRaceInterface_newRace.cGameMode == kGAMEMODE_RACE
         || cBENewRaceInterface_newRace.cGameMode == kGAMEMODE_TIMECHALLENGE) {
             int i = iface1->getHumanRider(player != 0);
-            unsigned int seconds = fptoui((float)cGameModeMan_uiFinalScores[i] * (1.0f / 60.0f));
+            unsigned int seconds = fptoui((float)cGameModeMan::uiFinalScores[i] * (1.0f / 60.0f));
             cUIThing* o = mpScreen->getObjectByHashName(GetHashValue32("Time"));
             if (o != 0) {
                 o->setVisible(1);
@@ -1155,7 +1121,7 @@ void cFELoadState::InitwidgetMultiP(char player)
             strcpy(buf, formatMinutesSeconds(seconds));
         } else {
             int i = iface1->getHumanRider(player != 0);
-            unsigned int score = cGameModeMan_uiFinalScores[i];
+            unsigned int score = cGameModeMan::uiFinalScores[i];
             cUIThing* o = mpScreen->getObjectByHashName(GetHashValue32("Score"));
             if (o != 0) {
                 o->setVisible(1);
@@ -1217,13 +1183,7 @@ void cFELoadState::InitwidgetMultiP(char player)
 //100%
 INCLUDE_ASM("fe/festateloadhint", cFELoadState_widgetCreateQP);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
-extern "C" void strcpy3(void* dst, const char* s);
-extern "C" void* strcpy1(void* dst, void* src);
-extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
-extern "C" double fptodp(float f);
-extern "C" int sprintf(char* buf, const char* fmt, ...);
 // PORT: the literal "%02.0f:%02.0f" (strcpy of a constant expands to an aligned 14-byte copy);
 // splat names it, so copy from the symbol with the literal's length and rodata alignment.
 extern char str_pct_02_0f_pct_02_0f_d[] __attribute__((aligned(8)));
@@ -1251,7 +1211,7 @@ void cFELoadState::widgetCreateQP(cUIThing* widget)
     unsigned short text[0x18];
     unsigned short fmtw[0x20];
     if (wHash_7AB0(widget) == GetHashValue32("results_rider")) {
-        strcpy3(text, (const char*)iface2->getShortName(iface1->getHumanRider(false)));
+        strcpy3(text, (char*)(const char*)iface2->getShortName(iface1->getHumanRider(false)));
         ((cUIText*)widget)->setUnicodeString(text);
     } else if (wHash_7AB0(widget) == GetHashValue32("results_ranking")) {
 #if RETAIL_VTABLES
@@ -1300,7 +1260,6 @@ void cFELoadState::widgetCreateQP(cUIThing* widget)
 }
 #endif
 
-extern "C" void func_00242EB8(int, int);
 
 //100%
 INCLUDE_ASM("fe/festateloadhint", func_00247E20__FPv);

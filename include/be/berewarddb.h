@@ -10,6 +10,7 @@
 // falls on a member start (tools/gen/self_offsets.py).
 
 #include "layout.h"
+#include "bx/memory.h"
 
 // The reward kinds (names ours): the reward file's tables and cBERewardDB's members in this order, the rewardType of
 // cBEUserAwards::setAward ([O] On Tour's int rewardType; its mpAwardBits has 10 entries) and the kind the reward
@@ -62,7 +63,6 @@ struct tTradingCardInfo;
 struct tTrophyInfo;
 struct tVideoInfo;
 
-void operator_delete(int* p);
 
 struct cBERewardDB {
     int mRewardFileIndex;             // 0x000 [O]

@@ -46,12 +46,21 @@
 #include "ui/uiscreen.h"
 #include "util/menusys.h"
 #include "world/world.h"
+#include "bx/bxutil.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "fe/hudradar.h"
+#include "fe/ovstatemanager.h"
+#include "fe/ovstates.h"
+#include "main/ssxappdtor.h"
+#include "seg/dirtynet.h"
+#include "sound/audiointerface.h"
+#include "util/bxps2memcard.h"
+#include "util/objectinterface.h"
 
 //100%
 INCLUDE_ASM("main/ssxappdtor", cSSXApp__cSSXApp);
 #ifdef SKIP_ASM
-void cAppMan__cAppMan(void* self, int flags);
-
 /**
  * Destroys the SSX application: destroys its three cBXString members, then runs the cAppMan destructor.
  *
@@ -363,9 +372,6 @@ cFEAsyncManager* cSSXApp::GetFEAsyncManager()
 //100%
 INCLUDE_ASM("main/ssxappdtor", cFadeScreen__cFadeScreen);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-extern char cAppModule_vtbl[];
-
 /**
  * Destroys a screen fade: resets the vtable to the root module vtable cAppModule_vtbl and frees the object when asked.
  *
@@ -430,8 +436,6 @@ void cPreStartScreen::load()
 //100%
 INCLUDE_ASM("main/ssxappdtor", cInitLoadScreen_cInitLoadScreen);
 #ifdef SKIP_ASM
-extern char cInitLoadScreen_vtbl[];
-
 /**
  * Constructs the initial load screen: installs cInitLoadScreen_vtbl and clears its two flags (+0x4 and +0x8).
  *
@@ -468,9 +472,6 @@ void cInitLoadScreen::activateProgressiveMode()
 //100%
 INCLUDE_ASM("main/ssxappdtor", cLoadScreen__cLoadScreen);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-extern char cAppModule_vtbl[];
-
 /**
  * Destroys a plain load screen: resets the vtable to the root module vtable cAppModule_vtbl and frees the object when asked.
  *
@@ -498,7 +499,6 @@ extern "C" void cLoadScreen__cLoadScreen(cLoadScreen* self, int flags)
 INCLUDE_ASM("main/ssxappdtor", cLoadScreen_cLoadScreen);
 #ifdef SKIP_ASM
 extern "C" void cFadeScreen_cFadeScreen(void *);
-extern char cLoadScreen_vtbl[];
 
 /**
  * Constructs a plain load screen: runs the fade constructor cFadeScreen_cFadeScreen, clears the UI engine pointer
@@ -564,9 +564,6 @@ cGameLoadScreen::~cGameLoadScreen()
 //100%
 INCLUDE_ASM("main/ssxappdtor", cGameLoadScreen_cGameLoadScreen);
 #ifdef SKIP_ASM
-extern "C" void cFadeScreen_cFadeScreen(void *);
-extern char cGameLoadScreen_vtbl[];
-
 /**
  * Constructs the game load screen: runs the fade constructor cFadeScreen_cFadeScreen, clears the UI engine pointer
  * (+0xC), installs vtable cGameLoadScreen_vtbl and clears its two texture ids (+0x10, +0x14).
@@ -619,9 +616,6 @@ cFELoadScreen::~cFELoadScreen()
 //100%
 INCLUDE_ASM("main/ssxappdtor", cFELoadScreen_cFELoadScreen);
 #ifdef SKIP_ASM
-extern "C" void cFadeScreen_cFadeScreen(void *);
-extern char cFELoadScreen_vtbl[];
-
 /**
  * Constructs a front-end load screen: runs the fade constructor cFadeScreen_cFadeScreen, clears the UI engine pointer
  * (+0xC), installs cFELoadScreen_vtbl and clears its two texture ids (+0x10, +0x14).
@@ -661,10 +655,6 @@ int cFELoadScreen::getTexttureID(int index)
 //100%
 INCLUDE_ASM("main/ssxappdtor", cGameState__cGameState);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-
-extern char cGameState_vtbl[];
-
 /**
  * Destroys a game-flow state: resets the vtable pointer (+0xC) to the base game-state vtable cGameState_vtbl and frees the
  * object when asked.
@@ -1174,11 +1164,6 @@ extern "C" void func_00244238(void) {
 //100%
 INCLUDE_ASM("main/ssxappdtor", cPauseState_set);
 #ifdef SKIP_ASM
-extern int cPauseState_FlagsTable[];
-extern int cPauseState_Stack[];
-extern int cPauseState_Flags;
-extern int cPauseState_StackIdx;
-
 /**
  * Makes @p id the current pause owner: loads its pause flags and records it on top of the pause stack.
  *
@@ -1776,8 +1761,6 @@ void cVisualEffectsObjNode::render()
 //100%
 INCLUDE_ASM("main/ssxappdtor", cGameModeHandler_cGameModeHandler);
 #ifdef SKIP_ASM
-extern char cGameModeHandler_vtbl[];
-
 /**
  * Constructs a game mode handler: installs the base handler vtable cGameModeHandler_vtbl.
  *
@@ -1800,10 +1783,6 @@ extern "C" int **cGameModeHandler_cGameModeHandler(int **handler) {
 //100%
 INCLUDE_ASM("main/ssxappdtor", cGameModeHandler__cGameModeHandler);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-
-extern char cGameModeHandler_vtbl[];
-
 /**
  * Destroys a game mode handler: resets the vtable to the base handler vtable cGameModeHandler_vtbl and frees the object when
  * asked.
@@ -1828,7 +1807,6 @@ extern "C" void cGameModeHandler__cGameModeHandler(cGameModeHandler* self, int f
 //100%
 INCLUDE_ASM("main/ssxappdtor", cGameModeHandler_setManager);
 #ifdef SKIP_ASM
-
 /**
  * Sets the game mode manager that every game mode handler uses (the static cGameModeHandler_pManager).
  *
@@ -2070,10 +2048,6 @@ cGMPointHandler::~cGMPointHandler()
 //100%
 INCLUDE_ASM("main/ssxappdtor", cGMDebugHandler__cGMDebugHandler);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-
-extern char cGameModeHandler_vtbl[];
-
 /**
  * Destroys the single-heat random line-up handler: resets the vtable to the base handler vtable cGameModeHandler_vtbl and frees
  * the object when asked.
@@ -2250,8 +2224,6 @@ void cMCOverlayManager::setNewFileName(unsigned short* name)
 //100%
 INCLUDE_ASM("main/ssxappdtor", cMCOverlayManager_setNewFileName1);
 #ifdef SKIP_ASM
-extern "C" unsigned short* strcpy3(unsigned short* dst, char* src);
-
 /**
  * Converts an 8-bit string into the new file name (mNewFileName, +0x276) with strcpy3.
  *
@@ -2417,7 +2389,6 @@ void cGameComm::stopSyncInput()
 //100%
 INCLUDE_ASM("main/ssxappdtor", cGame_updateStreamFocus);
 #ifdef SKIP_ASM
-
 /**
  * Refreshes the views' stream focus and reports whether the stream is ready.
  *
@@ -2499,7 +2470,6 @@ cSSXStatsObjNode::~cSSXStatsObjNode()
 }
 #endif
 
-void cSSXStatsMan_update(void*);
 
 //100%
 INCLUDE_ASM("main/ssxappdtor", cSSXStatsObjNode_update);
@@ -2513,7 +2483,6 @@ void cSSXStatsObjNode::update()
 }
 #endif
 
-void cSSXStatsMan_render(void*);
 
 //100%
 INCLUDE_ASM("main/ssxappdtor", cSSXStatsObjNode_render);
@@ -2591,19 +2560,11 @@ bool cGame::updateStreamLoading()
 INCLUDE_ASM("main/ssxappdtor", cGame_updateUI);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void cOVStateManager_update(void);
-extern "C" void cOVStateManager_triggerOverlay(int id);
-extern "C" cSSXAudio* cAudioInterface_bxAudio(void);
 extern "C" int cGame_activatePauseMenu(char* self, int a);
-extern "C" int cOVStateManager_allowPauseMenu(void);
-extern "C" void cOVStateManager_triggerPauseMenu(void);
-extern "C" int cOVStateManager_pauseOverlayActive(void);
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern void* PadCache;
-extern cWScriptMan* cWScriptMan_TheWScriptMan;     // [O] cWScriptMan::TheWScriptMan
+int cOVStateManager_pauseOverlayActive_view(void) __asm__("cOVStateManager_pauseOverlayActive");
+extern void* PadCache_view __asm__("PadCache");
 // Pending script pause request; 0xFFFFFFFF = none (the store is lui/ori, so the global is unsigned).
 extern unsigned int cOVState_MESSAGECENTER_openRequest_4B48 __asm__("cOVState_MESSAGECENTER_openRequest");
-extern int cPauseState_FlagsTable[];
 
 
 
@@ -2673,7 +2634,7 @@ bool cGame::updateUI()
                     cPauseState_Flags = cPauseState_FlagsTable[3];
                     UI->update();
                 } else {
-                    cWScriptMan_TheWScriptMan->MissionMenuQueue.getNextEntry();   // popMenuQueueEntry, inline
+                    cWScriptMan::TheWScriptMan->MissionMenuQueue.getNextEntry();   // popMenuQueueEntry, inline
                 }
                 return false;
             }
@@ -2694,7 +2655,7 @@ bool cGame::updateUI()
     }
     if (cGame_activatePauseMenu((char*)this, 0) != 0 && !racing_4B48(*((int*)Replay))
         && !playing_4B48(((char*)PlaybackMan)) && cOVStateManager_allowPauseMenu() != 0) {
-        ((cPadCache*)PadCache)->clearAllVibrations();
+        ((cPadCache*)PadCache_view)->clearAllVibrations();
         cOVStateManager_triggerPauseMenu();
         cPauseState_Stack[++cPauseState_StackIdx] = 2;
         cPauseState_Flags = cPauseState_FlagsTable[2];
@@ -2705,7 +2666,7 @@ bool cGame::updateUI()
     }
     int wasPaused = cPauseState_Flags & 1;
     UI->update();
-    if (cOVStateManager_pauseOverlayActive() != 0) {
+    if (cOVStateManager_pauseOverlayActive_view() != 0) {
         return false;
     }
     PlaybackMan->update();
@@ -2729,7 +2690,6 @@ extern "C" void cCrowdMan3d_update(int);
 extern "C" void cMultiParticleMan_update(int);
 extern "C" void cWorldSound_TriggerWorldAudio(int, int, int);
 extern char gBucketMan[8];
-extern int cPauseState_Flags;
 struct sList_244E60 { int pad0; int items[3]; unsigned int count; };
 
 /**
@@ -2822,7 +2782,6 @@ void cGame::updateAI()
 //100%
 INCLUDE_ASM("main/ssxappdtor", cGame_preUpdateOnline);
 #ifdef SKIP_ASM
-
 /**
  * Updates online play before the frame: cGameComm_update on cGameComm_mGameComm when one exists.
  */
@@ -2835,8 +2794,6 @@ void cGame::preUpdateOnline() {
 //100%
 INCLUDE_ASM("main/ssxappdtor", cGame_postUpdateOnline);
 #ifdef SKIP_ASM
-extern "C" void NetConnIdle();
-
 /**
  * Idles the network connection after the frame: NetConnIdle() when cCommSystem_mCommSystem exists.
  */
@@ -2922,7 +2879,6 @@ cFEStateProgressive::~cFEStateProgressive()
 INCLUDE_ASM("main/ssxappdtor", cFEStateProgressive_onCreateScreen);
 #ifdef SKIP_ASM
 struct cUIText;
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_Do_you_want_to_display_the_game_in_Progr[];
 
 /**
@@ -2951,10 +2907,8 @@ void cFEStateProgressive::onCreateScreen()
 INCLUDE_ASM("main/ssxappdtor", cFEStateProgressive_onWidgetEvent);
 #ifdef SKIP_ASM
 // PORT: cMemMan_alloc bound as a placement operator new (gcc then treats the result as unaliased)
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern "C" void cUIState_cUIState(void* self, void* owner);
 extern "C" void cUIStateStack_push(void* list, void* item);
-extern void* cUIStateDisplayModePopup_vtbl[];
 
 struct sUIObj_2452D8 {
     int f0;
@@ -3068,8 +3022,6 @@ cGameLoadState::~cGameLoadState()
 //100%
 INCLUDE_ASM("main/ssxappdtor", cGameLoadState_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
 /**
  * Creates the match / event loading screen: "102MPMatch" when newRace.cGamePath is kGAMEPATH_MULTIPLAYER, else
  * "99QPEvent".
@@ -3135,7 +3087,6 @@ bool cGameLoadState::onGainTransition(bool refresh)
 //100%
 INCLUDE_ASM("main/ssxappdtor", cGameLoadState_onWidgetCreate);
 #ifdef SKIP_ASM
-
 /**
  * Creates a widget of the match / event loading screen: widgetCreateMultiP() when newRace.cGamePath is
  * kGAMEPATH_MULTIPLAYER, else widgetCreateQP().
@@ -3171,8 +3122,6 @@ cGameLoadStateOutLodge::~cGameLoadStateOutLodge()
 //100%
 INCLUDE_ASM("main/ssxappdtor", cGameLoadStateOutLodge_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
 /**
  * Creates the leaving-the-lodge loading screen ("118loadoutlodge"): adds it to the UI engine (+0x10) with this state as
  * owner, keeps it at +0x40 and plays its first frame. Slot +0x24 (onCreateScreen) of cGameLoadStateOutLodge_vtbl.
@@ -3203,8 +3152,6 @@ void cGameLoadStateOutLodge::onWidgetCreate(cUIThing*)
 //100%
 INCLUDE_ASM("main/ssxappdtor", cGameLoadStateOutLodge_onGainTransition);
 #ifdef SKIP_ASM
-extern "C" void sprintf2(char* dst, const char* fmt, ...);
-
 /**
  * Shows the loading percentage on the leaving-the-lodge loading screen.
  *
@@ -3240,7 +3187,6 @@ cGameLoadStateConquer::~cGameLoadStateConquer()
 //100%
 INCLUDE_ASM("main/ssxappdtor", cGameLoadStateConquer_onCreateScreen);
 #ifdef SKIP_ASM
-
 /**
  * Creates the controller-layout loading screen ("110ctrl_load") and shows the layout player 1 uses.
  *
@@ -3295,8 +3241,6 @@ void cGameLoadStateConquer::onWidgetCreate(cUIThing*)
 //100%
 INCLUDE_ASM("main/ssxappdtor", cGameLoadStateConquer_onGainTransition);
 #ifdef SKIP_ASM
-extern "C" void sprintf2(char* dst, const char* fmt, ...);
-
 /**
  * Shows the loading percentage on the controller-layout loading screen.
  *

@@ -79,4 +79,6 @@ CHECK_OFFSET(cUIInput, mPadNum, 0x4);
 CHECK_SIZE(cUIInput, 0xC);
 RETAIL_VTABLE_ALIAS("_vt$8cUIInput", "cUIInput_vtbl")
 
+extern void* cUIInput_vtbl[];
+
 #endif

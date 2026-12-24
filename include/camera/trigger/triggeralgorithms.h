@@ -34,8 +34,11 @@
 #include "camera/cameraalgorithms.h"
 #include "bx/math3d.h"
 
-struct cRiderCameraTarget;
 struct cCTActionBoundedCam;
+struct cCTVolume;
+struct cCTVolumeEllipse;
+struct cRiderCameraTarget;
+
 
 // cTriggerAlgorithm (On Tour: 0x80): base cChaseAlgorithm <- cCameraAlgorithm.
 struct cTriggerAlgorithm : public cChaseAlgorithm {
@@ -121,5 +124,10 @@ CHECK_OFFSET(cBoundedAlgorithm, BoundAction, 0x80);
 CHECK_OFFSET(cBoundedAlgorithm, unk_84, 0x84);
 CHECK_SIZE(cBoundedAlgorithm, 0x90);
 RETAIL_VTABLE_ALIAS("_vt$17cBoundedAlgorithm", "cBoundedAlgorithm_vtbl")
+
+extern "C" float GetMaxElement(float* halfExtents);
+extern "C" int get_camvolume(void* reader, void** out);
+extern "C" int get_cCTVolumeBox(void* reader, cCTVolume* obj);
+extern "C" int get_cCTVolumeEllipse(void* reader, cCTVolumeEllipse* obj);
 
 #endif /* CAMERA_TRIGGER_TRIGGERALGORITHMS_H */

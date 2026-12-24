@@ -20,12 +20,15 @@
 #include "be/beintcharacter.h"
 #include "be/beintplayer.h"
 #include "online/setupman.h"
+#include "bx/bxutil.h"
+#include "bx/memnew.h"
+#include "fe/festatenetaccount.h"
+#include "libc.h"
 #if !RETAIL_VTABLES
 // Host build: the classes constructed and the game's tagged operator new (cMemMan_alloc) for the new-expressions
 // below; the PS2 build calls the constructors by their C names.
 #include "fe/festatechatroom.h"
 #include "fe/festateonlinemainmenu.h"
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 #endif /* !RETAIL_VTABLES */
 
 //100%
@@ -33,18 +36,9 @@ INCLUDE_ASM("fe/festatebigradio", cFEStateBraggingRights_onCreateScreen);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct cUIText;
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 // PORT: several callees are declared with other parameter types elsewhere; bind local views by asm label
 extern "C" int cFEStateBraggingRights_getBEData(cFEStateBraggingRights* self, int player, int which);
 extern "C" unsigned char cUIListBox_addEntryByStringID_2DB0(void* box, int id, int idx) __asm__("cUIListBox_addEntryByStringID");
-extern int cFEStateNet_fePath;
-extern signed char cFEStateBraggingRights_raceRuleList[6];
-extern signed char cFEStateBraggingRights_slopestyleRuleList[7];
-extern signed char cFEStateBraggingRights_bigAirRuleList[7];
-extern signed char cFEStateBraggingRights_superpipeRuleList[7];
-extern signed char cFEStateBraggingRights_rivalTimeRuleList[5];
-extern signed char cFEStateBraggingRights_rivalPointsRuleList[7];
-extern char* cFEStateBraggingRights_ruleTextIdTable[];
 extern char str_1_c[];
 
 struct sStr2_2DB0 { char c[2]; };
@@ -57,18 +51,18 @@ static inline cUIThing* find_2DB0(cFEStateBraggingRights* self, char* name)
 
 static inline bool isNet_2DB0()
 {
-    return cFEStateNet_fePath == cFEStateNet::kFEPathOnline;
+    return cFEStateNet::fePath == cFEStateNet::kFEPathOnline;
 }
 
 /**
  * Builds the bragging-rights screen: the rule rows of the current event and both players' choice lists.
  *
  * Creates "65bragrights", unlocks both panels when bit 4 of +0x1C is set, and picks the rule table and row
- * count (5-7) from the game event. Each row's label gets the rule's text id (cFEStateBraggingRights_ruleTextIdTable), and each panel's
- * list gets No/Yes for kBRAGRIGHTS_GIVEFULLBOOST .. kBRAGRIGHTS_TAKEHALFPOINTS, Off/5s-20s for
+ * count (5-7) from the game event. Each row's label gets the rule's text id (cFEStateBraggingRights::ruleTextIdTable),
+ * and each panel's list gets No/Yes for kBRAGRIGHTS_GIVEFULLBOOST .. kBRAGRIGHTS_TAKEHALFPOINTS, Off/5s-20s for
  * kBRAGRIGHTS_GIVEHEADSTART and Off/3000-15000 for kBRAGRIGHTS_STARTINHOLE, with the current value
- * (cFEStateBraggingRights_getBEData) selected. Online (cFEStateNet_fePath == cFEStateNet::kFEPathOnline) shows "ongroup" and
- * hides the second player's widgets.
+ * (cFEStateBraggingRights_getBEData) selected. Online (cFEStateNet::fePath == cFEStateNet::kFEPathOnline) shows
+ * "ongroup" and hides the second player's widgets.
  */
 // Bragging rights screen: builds the rule rows of both player panels for the current mode.
 void cFEStateBraggingRights::onCreateScreen()
@@ -89,27 +83,27 @@ void cFEStateBraggingRights::onCreateScreen()
     unsigned int mask = 0;
     switch (cBENewRaceInterface_newRace.cGameEvent) {
     case kGAMEEVENT_RACE:
-        (*(signed char**)&mpGameEventMapping) = cFEStateBraggingRights_raceRuleList;
+        (*(signed char**)&mpGameEventMapping) = cFEStateBraggingRights::raceRuleList;
         n = 6;
         break;
     case kGAMEEVENT_SLOPESTYLE:
-        (*(signed char**)&mpGameEventMapping) = cFEStateBraggingRights_slopestyleRuleList;
+        (*(signed char**)&mpGameEventMapping) = cFEStateBraggingRights::slopestyleRuleList;
         n = 7;
         break;
     case kGAMEEVENT_BIGAIR:
-        (*(signed char**)&mpGameEventMapping) = cFEStateBraggingRights_bigAirRuleList;
+        (*(signed char**)&mpGameEventMapping) = cFEStateBraggingRights::bigAirRuleList;
         n = 7;
         break;
     case kGAMEEVENT_SUPERPIPE:
-        (*(signed char**)&mpGameEventMapping) = cFEStateBraggingRights_superpipeRuleList;
+        (*(signed char**)&mpGameEventMapping) = cFEStateBraggingRights::superpipeRuleList;
         n = 7;
         break;
     case kGAMEEVENT_RIVALTIME:
-        (*(signed char**)&mpGameEventMapping) = cFEStateBraggingRights_rivalTimeRuleList;
+        (*(signed char**)&mpGameEventMapping) = cFEStateBraggingRights::rivalTimeRuleList;
         n = 5;
         break;
     case kGAMEEVENT_RIVALPOINTS:
-        (*(signed char**)&mpGameEventMapping) = cFEStateBraggingRights_rivalPointsRuleList;
+        (*(signed char**)&mpGameEventMapping) = cFEStateBraggingRights::rivalPointsRuleList;
         n = 7;
         break;
     }
@@ -125,7 +119,7 @@ void cFEStateBraggingRights::onCreateScreen()
         cUIText* txt = (cUIText*)find_2DB0(this, name.c);
         if (txt != 0)
             txt->setUnicodeStringByID(
-                    GetHashValue32(cFEStateBraggingRights_ruleTextIdTable[((signed char*)mpGameEventMapping)[row]]));
+                    GetHashValue32(cFEStateBraggingRights::ruleTextIdTable[((signed char*)mpGameEventMapping)[row]]));
         for (int playerIndex = 0; playerIndex < 2; playerIndex++) {
             unsigned char out = 0;
             cUIListBox* lb = (&((cBraggingRightsMenu*)(&mMenuCtrl[0]))[playerIndex].mpListBox[0])[row];
@@ -226,17 +220,14 @@ struct cUIScreen;
 // From peak3project's fork (github.com/peak3project/ssx3).
 #include "vtable.h"
 
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 
 
 
 
-extern void* cSetupMan_mSetupMan;
 
 // PORT: several callees are declared with other parameter types elsewhere; bind local views by asm label
 
 
-extern "C" void memset_3338(void* dst, int c, int n) __asm__("memset");
 extern char str_11[];
 
 struct sStr3_3338 { char c[3]; };
@@ -299,7 +290,7 @@ void cFEStateBraggingRights::onUpdate()
             if (obj->isPrevious() != 0 && isConfirmed_3338(this, panelIdx) != 0) {
                 char label[5];  // "11", "21" for the second panel
                 *(struct sStr3_3338*)label = *(struct sStr3_3338*)str_11;
-                memset_3338(label + 3, 0, 2);
+                memset(label + 3, 0, 2);
                 ((&mMenuCtrl[0]))[panelIdx].setConfirmed(0);
                 ((&mMenuCtrl[0]))[panelIdx].setEnableItem(mpScreen);
                 if (panelIdx != 0)
@@ -309,7 +300,7 @@ void cFEStateBraggingRights::onUpdate()
                 if (frame != cUIScreen::kNoFrame)
                     mpScreen->playFrame(frame, 1);
                 if (isNet_2DB0())
-                    ((cSetupMan*)cSetupMan_mSetupMan)->unlockBragging();
+                    ((cSetupMan*)cSetupMan::mSetupMan)->unlockBragging();
             }
         }
     }
@@ -320,14 +311,12 @@ void cFEStateBraggingRights::onUpdate()
 INCLUDE_ASM("fe/festatebigradio", cFEStateBraggingRights_onGainFocus);
 #ifdef SKIP_ASM
 struct cUIScreen;
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern int cFEStateNet_fePath;
 // cUIState_onGainFocus returns nothing (ends in a void vcall).
 void cUIState_onGainFocus_v(void* self) __asm__("cUIState_onGainFocus");
 
 static inline int isOn00193568()
 {
-    return cFEStateNet_fePath == cFEStateNet::kFEPathOnline;
+    return cFEStateNet::fePath == cFEStateNet::kFEPathOnline;
 }
 
 // mMenuCtrl[0].mbConfirmed read again: the PS2 build reads the word at 0x6F8 (the member read lets g++ reuse the
@@ -376,7 +365,6 @@ void cFEStateBraggingRights::onGainFocus(cUIState* pPrevState)
 //100%
 INCLUDE_ASM("fe/festatebigradio", cFEStateBraggingRights_onWidgetCreate);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 
 static inline int Is_193650(int id, char* s) { return id == GetHashValue32(s); }
@@ -440,16 +428,13 @@ void cFEStateBraggingRights::onWidgetCreate(cUIThing* pWidget)
 INCLUDE_ASM("fe/festatebigradio", cFEStateBraggingRights_onWidgetEvent);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern int cFEStateNet_fePath;
-extern void* cSetupMan_mSetupMan;
 extern "C" void cFEStateBraggingRights_updateConfirmedState(cFEStateBraggingRights* self);
 extern "C" void cFEStateBraggingRights_updateBE(cFEStateBraggingRights* self, int player, int which, int value);
 extern "C" void MEM_fill(void* dst, int c, int n);
 
 static inline int isOn_38F8()
 {
-    return cFEStateNet_fePath == cFEStateNet::kFEPathOnline;
+    return cFEStateNet::fePath == cFEStateNet::kFEPathOnline;
 }
 
 /**
@@ -474,7 +459,7 @@ void cFEStateBraggingRights::onWidgetEvent(cUIThing* w, unsigned int event)
         do {
             if (mMenuCtrl[i].findListBoxP((cUIListBox*)w) != cBraggingRightsMenu::kNotFound) {
                 if (isOn_38F8() && i == 0)
-                    ((cSetupMan*)cSetupMan_mSetupMan)->lockBragging();
+                    ((cSetupMan*)cSetupMan::mSetupMan)->lockBragging();
                 mMenuCtrl[i].setConfirmed(1);
                 updateConfirmedState();
                 break;
@@ -523,7 +508,7 @@ void cFEStateBraggingRights::onWidgetEvent(cUIThing* w, unsigned int event)
         break;
     case cUIState::kONCHANGE:
         if (isOn_38F8()) {
-            cSetupMan* snd = (cSetupMan*)cSetupMan_mSetupMan;
+            cSetupMan* snd = (cSetupMan*)cSetupMan::mSetupMan;
             int slot = mMenuCtrl[0].findListBoxP((cUIListBox*)w);
             snd->sendBraggingRule(slot, ((cUIListBox*)w)->getCurrentEntryData());
         } else {
@@ -541,8 +526,6 @@ void cFEStateBraggingRights::onWidgetEvent(cUIThing* w, unsigned int event)
 //100%
 INCLUDE_ASM("fe/festatebigradio", cFEStateBraggingRights_fillHelpPopup);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
 /**
  * Fills the bragging-rights help popup (vtable word 51, the cFEStateNet help-popup entry).
  *
@@ -569,11 +552,9 @@ void cFEStateBraggingRights::fillHelpPopup(cFEStateNetHelpPopup* popup)
 INCLUDE_ASM("fe/festatebigradio", cFEStateBraggingRights_onWidgetMenu);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int cFEStateNet_fePath;
-extern void* cSetupMan_mSetupMan;
 static inline int isOn00193CF8()
 {
-    return cFEStateNet_fePath == cFEStateNet::kFEPathOnline;
+    return cFEStateNet::fePath == cFEStateNet::kFEPathOnline;
 }
 /**
  * Handles menu events of the two bragging-rights menus: recolouring and which events pass on.
@@ -603,7 +584,7 @@ int cFEStateBraggingRights::onWidgetMenu(cUIMenu* ctrl, unsigned int msg, unsign
         return 0x100;
     case cUIMenu::kSCROLLCHANGE:
         if (isOn00193CF8() && found) {
-            ((cSetupMan*)cSetupMan_mSetupMan)->sendBraggingSelection(ctrl->mScrollItemCurrent);
+            ((cSetupMan*)cSetupMan::mSetupMan)->sendBraggingSelection(ctrl->mScrollItemCurrent);
         }
         item->setMenuItemColor();
         return 257;
@@ -700,7 +681,6 @@ int cFEStateBraggingRights::getBEData(int chan, int kind)
 INCLUDE_ASM("fe/festatebigradio", cFEStateBraggingRights_updateConfirmedState);
 #ifdef SKIP_ASM
 struct cUIScreen;
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 
 // The first panel's lock flag (an inline read; the direct member read schedules differently).
 static inline int firstPanelConfirmed(cFEStateBraggingRights* state) { return state->mMenuCtrl[0].mbConfirmed; }
@@ -729,18 +709,16 @@ void cFEStateBraggingRights::updateConfirmedState()
 //100%
 INCLUDE_ASM("fe/festatebigradio", cFEStateBraggingRights_handleEvent);
 #ifdef SKIP_ASM
-extern int cFEStateNet_fePath;
-
 static inline int isOn00194138()
 {
-    return cFEStateNet_fePath == cFEStateNet::kFEPathOnline;
+    return cFEStateNet::fePath == cFEStateNet::kFEPathOnline;
 }
 
 /**
  * Passes an event on to the online states' shared handler while the game is online.
  *
- * When cFEStateNet_fePath is 1 it returns cFEStateNet_handleEvent(this, @p msgId, @p data), the slot-24 handler that every
- * cFEStateNet-derived state uses; otherwise it ignores the event and returns 0.
+ * When cFEStateNet::fePath is 1 it returns cFEStateNet_handleEvent(this, @p msgId, @p data), the slot-24 handler that
+ * every cFEStateNet-derived state uses; otherwise it ignores the event and returns 0.
  *
  * @param msgId  the event id (On Tour: int msg)
  * @param data   the event data (On Tour: void *pParam)
@@ -758,12 +736,11 @@ int cFEStateBraggingRights::handleEvent(int msgId, void* data)
 //100%
 INCLUDE_ASM("fe/festatebigradio", cFEStateBraggingRights_onPopupEvent);
 #ifdef SKIP_ASM
-extern int cFEStateNet_fePath;
 extern "C" void cFEStateBraggingRights_onCancelChallengePopupEvent(cFEStateBraggingRights* self, cUIState* a1, int a2);
 
 static inline int isOn00194168()
 {
-    return cFEStateNet_fePath == cFEStateNet::kFEPathOnline;
+    return cFEStateNet::fePath == cFEStateNet::kFEPathOnline;
 }
 
 /**
@@ -797,7 +774,6 @@ extern "C" void* cFEStateChatRoom_cFEStateChatRoom_41B0(void* mem,
     cUIEngine* a1) __asm__("cFEStateChatRoom_cFEStateChatRoom");
 extern "C" void* cFEStateOnlineMainMenu_cFEStateOnlineMainMenu_41B0(void* mem,
         cUIEngine* a1) __asm__("cFEStateOnlineMainMenu_cFEStateOnlineMainMenu");
-extern "C" void* cMemMan_alloc_41B0(int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 
 struct sRadioMsg_41B0 {
     char pad0[8];
@@ -854,14 +830,14 @@ int cFEStateBraggingRights::onNetEvent(int msg, void* baseData)
     case 268:
         if (LobbyMan_getRoomName_41B0(LobbyMan_mLobbyMan)) {
 #if RETAIL_VTABLES
-            pushState((cUIState*)cFEStateChatRoom_cFEStateChatRoom_41B0(cMemMan_alloc_41B0(1852,
+            pushState((cUIState*)cFEStateChatRoom_cFEStateChatRoom_41B0(cMemMan_alloc(1852,
                     "cFEStateChatRoom", 0, 0), mpEngine));
 #else
             pushState(new ("cFEStateChatRoom", 0, 0) cFEStateChatRoom(mpEngine));
 #endif /* RETAIL_VTABLES */
         } else {
 #if RETAIL_VTABLES
-            pushState((cUIState*)cFEStateOnlineMainMenu_cFEStateOnlineMainMenu_41B0(cMemMan_alloc_41B0(1744,
+            pushState((cUIState*)cFEStateOnlineMainMenu_cFEStateOnlineMainMenu_41B0(cMemMan_alloc(1744,
                     "cFEStateOnlineMainMenu", 0, 0), mpEngine));
 #else
             pushState(new ("cFEStateOnlineMainMenu", 0, 0) cFEStateOnlineMainMenu(mpEngine));
@@ -890,14 +866,11 @@ int cFEStateBraggingRights::onNetEvent(int msg, void* baseData)
 //100%
 INCLUDE_ASM("fe/festatebigradio", cFEStateBraggingRights_onCancelChallengePopupEvent);
 #ifdef SKIP_ASM
-extern void* cSetupMan_mSetupMan;
-void func_001A94D8(void* self);
-
 /**
  * Handles an event of the bragging-rights screen's cancel-challenge popup (id kCancelChallengePopup).
  *
- * kONSCREENPOPUPOPTION0 (confirmed) cancels the online race setup (cSetupMan_cancelSetup(cSetupMan_mSetupMan, 249) when
- * cSetupMan_mSetupMan is set) and calls the empty func_001A94D8; other events go to cFEStateNet_onPopupEvent.
+ * kONSCREENPOPUPOPTION0 (confirmed) cancels the online race setup (cSetupMan_cancelSetup(cSetupMan::mSetupMan, 249)
+ * when cSetupMan::mSetupMan is set) and calls the empty func_001A94D8; other events go to cFEStateNet_onPopupEvent.
  * cFEStateBraggingRights_onPopupEvent calls it online for that popup.
  *
  * @param popup  the popup
@@ -906,8 +879,8 @@ void func_001A94D8(void* self);
 void cFEStateBraggingRights::onCancelChallengePopupEvent(cUIState* popup, int popupEvent)
 {
     if (popupEvent == cUIState::kONSCREENPOPUPOPTION0) {
-        if (cSetupMan_mSetupMan != 0) {
-            ((cSetupMan*)cSetupMan_mSetupMan)->cancelSetup(249);
+        if (cSetupMan::mSetupMan != 0) {
+            ((cSetupMan*)cSetupMan::mSetupMan)->cancelSetup(249);
         }
         func_001A94D8(this);
     } else {
@@ -919,9 +892,6 @@ void cFEStateBraggingRights::onCancelChallengePopupEvent(cUIState* popup, int po
 //100%
 INCLUDE_ASM("fe/festatebigradio", DisableTextWidget);
 #ifdef SKIP_ASM
-
-
-
 /**
  * Greys out a text widget.
  *

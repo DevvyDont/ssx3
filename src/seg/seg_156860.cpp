@@ -24,12 +24,27 @@
 #include "placementnew.h"
 #include "be/be.h"
 #include "be/beintplayer.h"
+#include "be/beintbagt.h"
+#include "bx/bxutil.h"
+#include "bx/cubicspline.h"
+#include "bx/memblockman.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "dirtysock/dirtydnas.h"
+#include "ealib/filesys.h"
+#include "ealib/mem.h"
+#include "ealib/threads.h"
+#include "fe/ovstate.h"
+#include "fe/ovstatemanager.h"
+#include "fe/ovstates.h"
+#include "libc.h"
+#include "main/ssxappdtor.h"
+#include "seg/dirtynet.h"
 
 //100%
 INCLUDE_ASM("seg/seg_156860", cCommSystem_construct);
 #ifdef SKIP_ASM
 // PORT: the game's operator new is cMemMan_alloc(size, tag, flags, 0); bound by asm label
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 
 /**
  * Creates the comm system singleton: allocates 0x34 bytes tagged "cCommSystem" and constructs it.
@@ -63,13 +78,10 @@ void cCommSystem::destroy() {
 INCLUDE_ASM("seg/seg_156860", cCommSystem_cCommSystem);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void ccs_5698(void *) __asm__("MUTEX_create");
 extern "C" void ccs_6448(void *, int, int) __asm__("MEM_fill");
-extern "C" void *ccs_new(unsigned int, void *, unsigned int, int) __asm__("operator_new__FUi");
 extern "C" void ccs_3B18(void *) __asm__("NetConnStartup");
 extern char str_Comm_pool[];
 extern char str_www_ea_com[];
-extern int cCommSystem_mNumNetConn;
 /**
  * Constructs the comm system: its message-element pool, the channel slot and an idle net connection.
  *
@@ -82,9 +94,9 @@ cCommSystem::cCommSystem()
 {
     int k;
     int i;
-    ccs_5698(mCommMsgAllocMutex);
+    MUTEX_create(mCommMsgAllocMutex);
     ccs_6448(mChannels, 0, 4);
-    mPool = (tCommMsgElem *)ccs_new(0xFC00, str_Comm_pool, 0x20000000, 0);
+    mPool = (tCommMsgElem *)operator_new(0xFC00, str_Comm_pool, 0x20000000, 0);
     ccs_6448(mPool, 0, 0xFC00);
     mFree = mPool;
     for (k = 0; k < 255; k++) {
@@ -107,9 +119,6 @@ cCommSystem::cCommSystem()
 //100%
 INCLUDE_ASM("seg/seg_156860", _$_11cCommSystem);
 #ifdef SKIP_ASM
-extern "C" void MUTEX_destroy_59B0(void *) __asm__("MUTEX_destroy");
-void cMemMan_free(void* p);
-
 /**
  * Destroys the comm system: deletes its pool mutex and frees the message-element pool.
  *
@@ -117,7 +126,7 @@ void cMemMan_free(void* p);
  */
 cCommSystem::~cCommSystem()
 {
-    MUTEX_destroy_59B0(&mCommMsgAllocMutex[0]);
+    MUTEX_destroy(&mCommMsgAllocMutex[0]);
     void *blockPool = mPool;
     if (blockPool != 0) {
         cMemMan_free(blockPool);
@@ -146,19 +155,17 @@ char* cCommSystem::getSignature() {
 INCLUDE_ASM("seg/seg_156860", cCommSystem_update);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void NetConnIdle(void);
-extern "C" int NetConnStatus_5A20(int sel, int a, int b) __asm__("NetConnStatus");
 extern "C" int NetConnConnect(void* params, int a);
 extern "C" void cCommSystem_netConnFailed(cCommSystem* self, int reason);
 extern "C" void cCommSystem_netConnLocalAddr(cCommSystem* self, int* out);
-// cCommSystem_mNetConns: the 'netw'/'list' reply buffer (cCommSystem_netConnQuery), 10 entries of 0x100 bytes; +0x80 is an entry's name field
-extern char cCommSystem_mNetConns[];
+// cCommSystem::mNetConns: the 'netw'/'list' reply buffer (cCommSystem_netConnQuery), 10 entries of 0x100 bytes; +0x80
+// is an entry's name field
 
 /**
  * Runs the online connection manager: brings the network interface up and updates the channels.
  *
  * Calls NetConnIdle, then by the state (+0x20): in 2 (connect requested), once the 'onln' status is 0 it starts the
- * selected configuration (NetConnConnect with the name at +0x80 of its cCommSystem_mNetConns entry) and moves to 3. In
+ * selected configuration (NetConnConnect with the name at +0x80 of its cCommSystem::mNetConns entry) and moves to 3. In
  * 3, once 'onln' and 'host' are set it moves to 4 with an 1800-frame timeout and stores the 'type' status (+0x30) and a
  * 'bbnd' answer of 1 (+0x2C); a 'conn' status starting with '-' fails the connection (cCommSystem_netConnFailed). In 4 it moves to
  * 5 once cCommSystem_netConnLocalAddr reports a local address. In 5 each channel gets its virtual update. The timeout (+0x24) counts
@@ -174,22 +181,22 @@ void cCommSystem::update()
     case kNetConn_Failed:
         break;
     case kNetConn_ConnectRequested:
-        if (NetConnStatus_5A20('onln', 0, 0) == 0) {
-            NetConnConnect(cCommSystem_mNetConns + 0x80 + (mActiveNetConn << 8), 0);
+        if (NetConnStatus('onln', 0, 0) == 0) {
+            NetConnConnect(cCommSystem::mNetConns + 0x80 + (mActiveNetConn << 8), 0);
             mNetConnState = kNetConn_Starting;
         }
         break;
     case kNetConn_Starting: {
-        if (NetConnStatus_5A20('onln', 0, 0) != 0 && NetConnStatus_5A20('host', 0, 0) != 0) {
+        if (NetConnStatus('onln', 0, 0) != 0 && NetConnStatus('host', 0, 0) != 0) {
             mNetConnState = kNetConn_WaitingForAddress;
             mNetConnTimeOut = 1800;
-            mInterfaceType = NetConnStatus_5A20('type', 0, 0);
-            int bb = NetConnStatus_5A20('bbnd', 0, 0);
+            mInterfaceType = NetConnStatus('type', 0, 0);
+            int bb = NetConnStatus('bbnd', 0, 0);
             if (bb == 1) {
                 mBroadBand = bb;
             }
         }
-        int conn = NetConnStatus_5A20('conn', 0, 0);
+        int conn = NetConnStatus('conn', 0, 0);
         if ((conn >> 24) == '-') {
             netConnFailed(conn);
             mNetConnTimeOut = 0;
@@ -227,9 +234,6 @@ void cCommSystem::update()
 //100%
 INCLUDE_ASM("seg/seg_156860", cCommSystem_openDSockChannel);
 #ifdef SKIP_ASM
-extern "C" void *cMemMan_alloc_5BF8(int, char *, int, int) __asm__("cMemMan_alloc");
-extern "C" void *cDSockChannel_cDSockChannel_5BF8(void *) __asm__("cDSockChannel_cDSockChannel");
-
 /**
  * Creates and opens a DirtySock channel in the comm system's single channel slot.
  *
@@ -247,7 +251,7 @@ extern "C" int cCommSystem_openDSockChannel(void **slots, int addr, int port, in
     int n = port & 0xFFFF;
     for (i = 0; i < 1; i++) {
         if (slots[i] == 0) {
-            cDSockChannel* obj = (cDSockChannel*)cDSockChannel_cDSockChannel_5BF8(cMemMan_alloc_5BF8(0x20,
+            cDSockChannel* obj = (cDSockChannel*)cDSockChannel_cDSockChannel((cDSockChannel*)cMemMan_alloc(0x20,
                     "cDSockChannel", 0x20000000, 0));
             if (isListener != 0) {
                 obj->connect(addr, n);
@@ -400,9 +404,6 @@ int cCommSystem::getError(int channelIndex) const
 //100%
 INCLUDE_ASM("seg/seg_156860", cCommSystem_allocCommMsgElem);
 #ifdef SKIP_ASM
-extern "C" void MUTEX_lock(void *);
-extern "C" void MUTEX_unlock(void *);
-
 /**
  * Takes a message element from the connection manager's pool.
  *
@@ -426,9 +427,6 @@ tCommMsgElem * cCommSystem::allocCommMsgElem()
 //100%
 INCLUDE_ASM("seg/seg_156860", cCommSystem_freeCommMsgElem);
 #ifdef SKIP_ASM
-extern "C" void MUTEX_lock(void *);
-extern "C" void MUTEX_unlock(void *);
-
 /**
  * Returns a message element to the connection manager's pool.
  *
@@ -454,21 +452,19 @@ void cCommSystem::freeCommMsgElem(tCommMsgElem* node)
 INCLUDE_ASM("seg/seg_156860", cCommSystem_netConnQuery);
 #ifdef SKIP_ASM
 extern "C" int NetConnQuery_5F20(int, void *, int) __asm__("NetConnQuery");
-extern char cCommSystem_mNetConns[];
-extern int cCommSystem_mNumNetConn;
 
 /**
- * Reads the list of network configurations into cCommSystem_mNetConns.
+ * Reads the list of network configurations into cCommSystem::mNetConns.
  *
- * Asks for up to 10 entries (NetConnQuery with @p listParam and the 0x100-byte records of cCommSystem_mNetConns) and stores
- * the count in cCommSystem_mNumNetConn. The debug menu screen and cFEStateNetConfig_loadConfigs call it.
+ * Asks for up to 10 entries (NetConnQuery with @p listParam and the 0x100-byte records of cCommSystem::mNetConns) and
+ * stores the count in cCommSystem_mNumNetConn. The debug menu screen and cFEStateNetConfig_loadConfigs call it.
  *
  * @param commSystem  the connection manager (not used)
  * @param listParam  passed to NetConnQuery first
  * @return 1
  */
 extern "C" int cCommSystem_netConnQuery(void *commSystem, int listParam) {
-    cCommSystem_mNumNetConn = NetConnQuery_5F20(listParam, cCommSystem_mNetConns, 10);
+    cCommSystem_mNumNetConn = NetConnQuery_5F20(listParam, cCommSystem::mNetConns, 10);
     return 1;
 }
 #endif
@@ -485,7 +481,7 @@ extern "C" void cCommSystem_netConnDisconnect(cCommSystem*);
  * timeout (+0x24) to 9000 frames, the state (+0x20) to 2 (connect requested, see cCommSystem_update) and clears the
  * broadband flag (+0x2C).
  *
- * @param configIndex  the cCommSystem_mNetConns entry
+ * @param configIndex  the cCommSystem::mNetConns entry
  */
 void cCommSystem::netConnConnect(int configIndex)
 {
@@ -501,8 +497,6 @@ void cCommSystem::netConnConnect(int configIndex)
 //100%
 INCLUDE_ASM("seg/seg_156860", cCommSystem_netConnDisconnect);
 #ifdef SKIP_ASM
-extern "C" void NetConnDisconnect();
-
 /**
  * Takes the network interface down.
  *
@@ -525,8 +519,6 @@ void cCommSystem::netConnDisconnect()
 //100%
 INCLUDE_ASM("seg/seg_156860", cCommSystem_netConnFailed);
 #ifdef SKIP_ASM
-extern "C" void NetConnDisconnect();
-
 /**
  * Records a failed connection.
  *
@@ -550,8 +542,6 @@ void cCommSystem::netConnFailed(int errorCode)
 //100%
 INCLUDE_ASM("seg/seg_156860", cCommSystem_netConnLocalAddr);
 #ifdef SKIP_ASM
-extern "C" int NetConnStatus_6038(int, int, int) __asm__("NetConnStatus");
-
 /**
  * Reads the console's local network address.
  *
@@ -564,7 +554,7 @@ void cCommSystem::netConnLocalAddr(int *localAddr)
     int temp_2;
 
     *localAddr = 0;
-    temp_2 = NetConnStatus_6038('addr', 0, 0);
+    temp_2 = NetConnStatus('addr', 0, 0);
     if (temp_2 & 0xFFFFFF00) {
         *localAddr = temp_2;
     }
@@ -576,7 +566,6 @@ INCLUDE_ASM("seg/seg_156860", netConfig_launchGui);
 #ifdef SKIP_ASM
 extern "C" void shutdownAndLoadExec_6088(void *, int, void *) __asm__("shutdownAndLoadExec");
 extern char str_cdrom0_NETGUI_NTGUI_ELF_1[];
-extern int netConfig_launchArgs;
 
 /**
  * Starts the network configuration program "cdrom0:\NETGUI\NTGUI.ELF;1" (shutdownAndLoadExec with 1 and netConfig_launchArgs).
@@ -591,11 +580,7 @@ extern "C" void netConfig_launchGui(void) {
 //100%
 INCLUDE_ASM("seg/seg_156860", dnasDebug_runAuth);
 #ifdef SKIP_ASM
-extern "C" void *cMemMan_alloc_60B0(int, char *, int, int) __asm__("cMemMan_alloc");
 extern "C" int *DNASMan_DNASMan_60B0(void *) __asm__("DNASMan_DNASMan");
-extern "C" void DNASMan__DNASMan_60B0(int *, int) __asm__("DNASMan__DNASMan");
-extern "C" void SYNCTASK_run_60B0(int) __asm__("SYNCTASK_run");
-extern "C" void THREAD_yieldticks_60B0(int) __asm__("THREAD_yieldticks");
 
 static inline int ge3_60B0(int *o) { return *o >= 3; }
 
@@ -607,22 +592,22 @@ static inline int ge3_60B0(int *o) { return *o >= 3; }
  * until state 5. Then it frees the buffers (DNASMan_freeBuffers) and deletes the object. cDebugMenuScreen_update calls it.
  */
 extern "C" void dnasDebug_runAuth(void) {
-    int *dnasMan = DNASMan_DNASMan_60B0(cMemMan_alloc_60B0(2640, "DNASMAN", 0x20000000, 0));
+    int *dnasMan = DNASMan_DNASMan_60B0(cMemMan_alloc(2640, "DNASMAN", 0x20000000, 0));
     ((DNASMan*)dnasMan)->start(0);
     while (!ge3_60B0(dnasMan)) {
         ((DNASMan*)dnasMan)->update();
-        SYNCTASK_run_60B0(0);
-        THREAD_yieldticks_60B0(1);
+        SYNCTASK_run(0);
+        THREAD_yieldticks(1);
     }
     ((DNASMan*)dnasMan)->startCheck();
     while ((*dnasMan ^ 5) != 0) {
         ((DNASMan*)dnasMan)->update();
-        SYNCTASK_run_60B0(0);
-        THREAD_yieldticks_60B0(1);
+        SYNCTASK_run(0);
+        THREAD_yieldticks(1);
     }
     ((DNASMan*)dnasMan)->freeBuffers();
     if (dnasMan != 0) {
-        DNASMan__DNASMan_60B0(dnasMan, 3);
+        DNASMan__DNASMan(dnasMan, 3);
     }
 }
 #endif
@@ -632,7 +617,6 @@ INCLUDE_ASM("seg/seg_156860", dnas_addOverlayArchive);
 #ifdef SKIP_ASM
 extern "C" void FILESYS_addbigsync_6188(void *, int, int, void *) __asm__("FILESYS_addbigsync");
 extern char str_data_config_slusovf_big[];
-extern int dnas_overlayArchiveResult;
 
 /**
  * Adds the archive "data/config/slusovf.big" to the file system (FILESYS_addbigsync with 0, 100 and dnas_overlayArchiveResult).
@@ -667,7 +651,6 @@ extern "C" int DNASMan_DNASMan(int dnasMan) {
 INCLUDE_ASM("seg/seg_156860", DNASMan__DNASMan);
 #ifdef SKIP_ASM
 extern "C" void func_00256250_61E0(int *) __asm__("func_00256250");
-void operator_delete(int* p);
 
 /**
  * Destroys a DNAS authentication object (func_00256250, which does nothing) and frees it when bit 0 of @p flags is set.
@@ -714,7 +697,6 @@ INCLUDE_ASM("seg/seg_156860", DNASMan_start);
 extern "C" int ASYNCFILE_loadat(int *, void *, int);
 extern int str_OVERLAY_DAT[];
 extern int str_ElfData[];
-extern "C" void *operator_new__FUi_6258(unsigned int, int *, int, int) __asm__("operator_new__FUi");
 
 /**
  * Starts a DNAS authentication: begins loading its program file.
@@ -730,7 +712,7 @@ void DNASMan::start(int authMode)
     CancelRequest = 0;
     AuthError = 0;
     State = 1;
-    void *mem = operator_new__FUi_6258(0x195000, str_ElfData, 0x04000100, 0);
+    void *mem = operator_new(0x195000, (const char*)str_ElfData, 0x04000100, 0);
     ElfData = (char*)mem;
     FileHandle = ASYNCFILE_loadat(str_OVERLAY_DAT, mem, 0x195000);
 }
@@ -742,9 +724,7 @@ INCLUDE_ASM("seg/seg_156860", DNASMan_startCheck);
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern tDNASKey D_004A2ED8;
 extern "C" void MEM_fill_62D0(void *, int, int) __asm__("MEM_fill");
-extern "C" char *NetConnMAC();
 extern "C" void DirtyDnas_init(void *);
-extern "C" char *strcpy(char *, const char *);
 
 /**
  * Starts the DNAS check itself once the program and data are loaded.
@@ -776,8 +756,6 @@ void DNASMan::startCheck()
 //100%
 INCLUDE_ASM("seg/seg_156860", DNASMan_freeBuffers);
 #ifdef SKIP_ASM
-void cMemMan_free(void* p);
-
 /**
  * Frees a DNAS authentication object's buffers: the data (+0xC) and the program (+4), clearing each pointer.
  *
@@ -833,10 +811,6 @@ void DNASMan::update()
 //100%
 INCLUDE_ASM("seg/seg_156860", DNASMan_updateLoadProgram);
 #ifdef SKIP_ASM
-extern "C" int ASYNCFILE_getstatus_6460(int) __asm__("ASYNCFILE_getstatus");
-extern "C" void ASYNCFILE_release_6460(int, int, void *) __asm__("ASYNCFILE_release");
-extern "C" int DirtyDnas_loadModule_6460(char *, int) __asm__("DirtyDnas_loadModule");
-extern "C" void *operator_new__FUi_6460(unsigned int, char *, int, int) __asm__("operator_new__FUi");
 extern "C" int ASYNCFILE_loadat_6460(char *, void *, int) __asm__("ASYNCFILE_loadat");
 
 /**
@@ -848,14 +822,14 @@ extern "C" int ASYNCFILE_loadat_6460(char *, void *, int) __asm__("ASYNCFILE_loa
  */
 void DNASMan::updateLoadProgram()
 {
-    if (ASYNCFILE_getstatus_6460(FileHandle) == kASYNCFILE_Done) {
+    if (ASYNCFILE_getstatus(FileHandle) == kASYNCFILE_Done) {
         ElfSize = 0;
-        ASYNCFILE_release_6460(FileHandle, 0, &ElfSize);
+        ASYNCFILE_release(FileHandle, 0, &ElfSize);
         char *readBuffer = ElfData;
         if (readBuffer != 0) {
             int readSize = ElfSize;
-            if (readSize > 0 && DirtyDnas_loadModule_6460(readBuffer, readSize) >= 0) {
-                void *authData = operator_new__FUi_6460(0x10000, "AuthData", 0x04000100, 0);
+            if (readSize > 0 && DirtyDnas_loadModule(readBuffer, readSize) >= 0) {
+                void *authData = operator_new(0x10000, "AuthData", 0x04000100, 0);
                 AuthData = (char*)authData;
                 FileHandle = ASYNCFILE_loadat_6460("CONFIG.DAT", authData, 0x10000);
                 State = 2;
@@ -868,27 +842,23 @@ void DNASMan::updateLoadProgram()
 //100%
 INCLUDE_ASM("seg/seg_156860", DNASMan_updateLoadConfig);
 #ifdef SKIP_ASM
-extern "C" int ASYNCFILE_getstatus_6510(int) __asm__("ASYNCFILE_getstatus");
-extern "C" void ASYNCFILE_release_6510(int, int, void *) __asm__("ASYNCFILE_release");
-extern tDNASFileKey DNASMan_configKey[];
-
 /**
  * DNAS state 2: once "CONFIG.DAT" has loaded, decodes it.
  *
  * When the load (+0x18) is done it releases it with the size in +0x10; for a nonzero size it sets the state to 3 and
- * XORs every byte of the data (+0xC) with the 4-byte key DNASMan_configKey, repeating.
+ * XORs every byte of the data (+0xC) with the 4-byte key DNASMan::configKey, repeating.
  */
 void DNASMan::updateLoadConfig()
 {
-    if (ASYNCFILE_getstatus_6510(FileHandle) == kASYNCFILE_Done) {
+    if (ASYNCFILE_getstatus(FileHandle) == kASYNCFILE_Done) {
         AuthSize = 0;
-        ASYNCFILE_release_6510(FileHandle, 0, &AuthSize);
+        ASYNCFILE_release(FileHandle, 0, &AuthSize);
         unsigned char *fileData = (unsigned char*)AuthData;
         if (fileData != 0) {
             int n = AuthSize;
             if (n > 0) {
                 State = 3;
-                tDNASFileKey key = DNASMan_configKey[0];
+                tDNASFileKey key = DNASMan::configKey[0];
                 int i;
                 unsigned char *bytePtr;
                 for (i = 0, bytePtr = fileData; i < AuthSize; i++, bytePtr++) {
@@ -942,9 +912,6 @@ void DNASMan::updateResult()
 //100%
 INCLUDE_ASM("seg/seg_156860", cDSockChannel_cDSockChannel);
 #ifdef SKIP_ASM
-void cCommChannel_cCommChannel(void *);
-extern char cDSockChannel_vtbl[];
-
 #if RETAIL_VTABLES
 /**
  * Constructs a DirtySock channel.
@@ -995,9 +962,7 @@ extern "C" void* cDSockChannel_cDSockChannel(cDSockChannel* channel)
 //100%
 INCLUDE_ASM("seg/seg_156860", cDSockChannel__cDSockChannel);
 #ifdef SKIP_ASM
-extern "C" void cCommChannel__cCommChannel_66E8(void *, int) __asm__("cCommChannel__cCommChannel");
 extern "C" void cDSockChannel_disconnect(cDSockChannel*);
-extern char cDSockChannel_vtbl[];
 
 #if RETAIL_VTABLES
 /**
@@ -1013,7 +978,7 @@ extern char cDSockChannel_vtbl[];
 extern "C" void cDSockChannel__cDSockChannel(cDSockChannel* dSockChannel, int flags) {
     VPTR_OF(cCommChannel, dSockChannel) = (void**)cDSockChannel_vtbl;
     dSockChannel->cDSockChannel::disconnect();
-    cCommChannel__cCommChannel_66E8(dSockChannel, flags);
+    cCommChannel__cCommChannel(dSockChannel, flags);
 }
 #else
 /**
@@ -1030,9 +995,6 @@ cDSockChannel::~cDSockChannel()
 //100%
 INCLUDE_ASM("seg/seg_156860", cDSockChannel_readPacket);
 #ifdef SKIP_ASM
-extern "C" void MEM_copy_6730(void *, const void *, int) __asm__("MEM_copy");
-extern "C" int NetGameLinkRecv_6730(NetGameLinkRefT *, char *, int) __asm__("NetGameLinkRecv");
-
 /**
  * Receives the next game packet from the channel's NetGameLink and copies its payload out.
  *
@@ -1048,11 +1010,11 @@ int cDSockChannel::readPacket(void* data, int maxSize)
 {
     unsigned char buf[264];
     if (mState == kState_Connected) {
-        while (NetGameLinkRecv_6730(mGameLink, (char *)buf, 1) > 0) {
+        while (NetGameLinkRecv((char*)mGameLink, (short*)((char *)buf), 1) > 0) {
             if (buf[2] == 5) {
                 if (buf[3] != 0 && maxSize >= (int)buf[3]) {
                     unsigned char n = buf[3];
-                    MEM_copy_6730(data, buf + 4, n);
+                    MEM_copy(data, buf + 4, n);
                     return buf[3];
                 }
             } else {
@@ -1068,7 +1030,6 @@ int cDSockChannel::readPacket(void* data, int maxSize)
 //100%
 INCLUDE_ASM("seg/seg_156860", cDSockChannel_writePacket);
 #ifdef SKIP_ASM
-extern "C" void MEM_copy(char *, const void *, int);
 extern "C" int NetGameLinkSend(NetGameLinkRefT *, void *, int);
 
 /**
@@ -1103,7 +1064,6 @@ INCLUDE_ASM("seg/seg_156860", cDSockChannel_listen);
 #ifdef SKIP_ASM
 extern "C" NetGameUtilRefT *NetGameUtilCreate_6860() __asm__("NetGameUtilCreate");
 extern "C" int NetGameUtilConnect_6860(NetGameUtilRefT *, int, void *) __asm__("NetGameUtilConnect");
-extern "C" int sprintf_6860(char *, const char *, ...) __asm__("sprintf");
 
 /**
  * Starts listening for the peer's game connection on "addr:port:port".
@@ -1124,7 +1084,7 @@ void cDSockChannel::listen(int addr, int port)
     NetGameUtilRefT *gameUtil = NetGameUtilCreate_6860();
     mGameUtil = gameUtil;
     if (gameUtil != 0) {
-        sprintf_6860(buf, "%s:%d:%d", addr, n, n);
+        sprintf(buf, "%s:%d:%d", addr, n, n);
         NetGameUtilConnect_6860(mGameUtil, 257, buf);
         mState = kState_Connecting;
     }
@@ -1136,7 +1096,6 @@ INCLUDE_ASM("seg/seg_156860", cDSockChannel_connect);
 #ifdef SKIP_ASM
 extern "C" NetGameUtilRefT *NetGameUtilCreate_68F8() __asm__("NetGameUtilCreate");
 extern "C" int NetGameUtilConnect_68F8(NetGameUtilRefT *, int, void *) __asm__("NetGameUtilConnect");
-extern "C" int sprintf_68F8(char *, const char *, ...) __asm__("sprintf");
 
 /**
  * Starts connecting to the peer's game link at "addr:port:port".
@@ -1158,7 +1117,7 @@ void cDSockChannel::connect(int addr, int port)
     NetGameUtilRefT *gameUtil = NetGameUtilCreate_68F8();
     mGameUtil = gameUtil;
     if (gameUtil != 0) {
-        sprintf_68F8(buf, "%s:%d:%d", addr, n, n);
+        sprintf(buf, "%s:%d:%d", addr, n, n);
         NetGameUtilConnect_68F8(mGameUtil, 258, buf);
         mState = kState_Connecting;
     }
@@ -1168,7 +1127,6 @@ void cDSockChannel::connect(int addr, int port)
 //100%
 INCLUDE_ASM("seg/seg_156860", cDSockChannel_disconnect);
 #ifdef SKIP_ASM
-extern "C" void NetGameLinkDestroy(NetGameLinkRefT *);
 extern "C" void NetGameUtilDestroy(NetGameUtilRefT *);
 
 /**
@@ -1186,7 +1144,7 @@ void cDSockChannel::disconnect()
         channelClose();
         NetGameLinkRefT *gameLink = mGameLink;
         if (gameLink != 0) {
-            NetGameLinkDestroy(gameLink);
+            NetGameLinkDestroy((int*)gameLink);
             mGameLink = 0;
         }
         NetGameUtilRefT *gameUtil = mGameUtil;
@@ -1314,7 +1272,6 @@ float cDSockChannel::getLatency() const
 //100%
 INCLUDE_ASM("seg/seg_156860", RpcAlloc);
 #ifdef SKIP_ASM
-extern "C" void *operator_new_6BB0(unsigned int, void *, unsigned int, int) __asm__("operator_new__FUi");
 extern char str_RpcAlloc[];
 
 /**
@@ -1326,15 +1283,13 @@ extern char str_RpcAlloc[];
  * @return the new buffer
  */
 extern "C" void *RpcAlloc(unsigned int size) {
-    return operator_new_6BB0(size, str_RpcAlloc, 0x20000000, 0);
+    return operator_new(size, str_RpcAlloc, 0x20000000, 0);
 }
 #endif
 
 //100%
 INCLUDE_ASM("seg/seg_156860", RpcFree);
 #ifdef SKIP_ASM
-void cMemMan_free(void* p);
-
 /**
  * Frees a buffer from RpcAlloc (cMemMan_free) unless it is null.
  *
@@ -1386,7 +1341,6 @@ void cGameComm::destroy() {
 INCLUDE_ASM("seg/seg_156860", __9cGameCommii);
 #ifdef SKIP_ASM
 extern "C" void MEM_fill_6C78(void* p, int c, int n) __asm__("MEM_fill");
-extern "C" void* PingRpc_create();
 
 /**
  * Constructs the online game link: the handshake state, timers, counters and empty packet queues.
@@ -1496,9 +1450,7 @@ cGameComm::cGameComm(int port, int isServer)
 //100%
 INCLUDE_ASM("seg/seg_156860", _$_9cGameComm);
 #ifdef SKIP_ASM
-void cMemMan_free(void* p);
 extern "C" void cGameComm_freePacket(cGameComm* arg0, int *arg1);
-extern "C" void PingRpc_destroy(void* p);
 
 static inline tGameCommPacket* Peek_6EE0(tGameCommQueue* q)
 {
@@ -1539,7 +1491,6 @@ INCLUDE_ASM("seg/seg_156860", cGameComm_setState);
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" void cGameComm_calcLatency(cGameComm* arg0);
 extern "C" void cGameComm_armLinkTimeout(cGameComm*, int, int);
-extern "C" void clearDiscTrayOpened(void);
 /**
  * Switches the handshake and race state machine (mState) to a new tGameComm state.
  *
@@ -1591,7 +1542,6 @@ INCLUDE_ASM("seg/seg_156860", cGameComm_update);
 // PORT: several callees are defined later in the unit with their own parameter types; bind local views by asm label
 extern "C" int PingRpc_request_70D8(void* sock, int a1, char* tag, int n) __asm__("PingRpc_request");
 extern "C" int PingRpc_pollResponse_70D8(void* sock, char* buf, int* len, int* info) __asm__("PingRpc_pollResponse");
-extern "C" int strncmp_70D8(const char* a, const char* b, int n) __asm__("strncmp");
 
 /**
  * Runs one frame of the online game link: ping replies, timers, the packet queues and the pre-race handshake.
@@ -1626,7 +1576,7 @@ void cGameComm::update()
             if (PingRpc_pollResponse_70D8(mPingSocket, msg, &len, info) == 0) {
                 break;
             }
-            if (strncmp_70D8(msg, "SSXPingServer", 13) != 0) {
+            if (strncmp(msg, "SSXPingServer", 13) != 0) {
                 continue;
             }
             for (int i = 0; i < mPingCount; i++) {
@@ -1822,7 +1772,6 @@ void cGameComm::update()
 //100%
 INCLUDE_ASM("seg/seg_156860", cGameComm_localDisconnected);
 #ifdef SKIP_ASM
-
 /**
  * Marks this machine as disconnected from the online game.
  *
@@ -2011,12 +1960,6 @@ void cGameComm::displayError()
 //100%
 INCLUDE_ASM("seg/seg_156860", cGameComm_updateDisplayError);
 #ifdef SKIP_ASM
-extern "C" void cOVStateManager_triggerOverlay_79C8(int) __asm__("cOVStateManager_triggerOverlay");
-extern int cPauseState_Flags;
-extern int cPauseState_StackIdx;
-extern int cPauseState_FlagsTable[];
-extern int cPauseState_Stack[];
-
 /**
  * Counts down a pending error display and then raises the online-error overlay.
  *
@@ -2034,7 +1977,7 @@ void cGameComm::updateDisplayError()
             int n = mDisplayError - 1;
             mDisplayError = n;
             if (n <= 0) {
-                cOVStateManager_triggerOverlay_79C8(39);
+                cOVStateManager_triggerOverlay(39);
                 int idx = cPauseState_StackIdx + 1;
                 cPauseState_Stack[idx] = 13;
                 cPauseState_Flags = cPauseState_FlagsTable[13];
@@ -2048,8 +1991,6 @@ void cGameComm::updateDisplayError()
 //100%
 INCLUDE_ASM("seg/seg_156860", cGameComm_checkActive);
 #ifdef SKIP_ASM
-extern int cd_discTrayOpenedFlag;
-
 /**
  * Watches the game link for a stalled or silent peer.
  *
@@ -2102,9 +2043,7 @@ void cGameComm::checkActive()
 //100%
 INCLUDE_ASM("seg/seg_156860", cGameComm_readPacket);
 #ifdef SKIP_ASM
-
 extern "C" void cGameComm_updateReadQueue(cGameComm* c);
-extern "C" void MEM_copy_7BD8(void* dst, const void* src, int n) __asm__("MEM_copy");
 
 /**
  * Pops the oldest received packet of one type and copies its payload out.
@@ -2128,7 +2067,7 @@ int cGameComm::readPacket(int ch, void* dst, int maxsize)
     if (queue->mTail != queue->mHead) {
         tGameCommPacket* packet = queue->mQueue[queue->mTail++ % 32];
         int len = packet->mSize - 4;
-        MEM_copy_7BD8(dst, packet->mData, len);
+        MEM_copy(dst, packet->mData, len);
         gameComm->freePacket((int*)packet);
         if (ch == 0) {
             gameComm->mSyncInputDelay = 0;
@@ -2148,7 +2087,6 @@ INCLUDE_ASM("seg/seg_156860", cGameComm_updateReadQueue);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 
-void operator_delete(int* p);
 
 static inline int queueFull_7CD8(tGameCommQueue* q)
 {
@@ -2188,7 +2126,6 @@ void cGameComm::updateReadQueue()
 //100%
 INCLUDE_ASM("seg/seg_156860", cGameComm_updateWriteQueue);
 #ifdef SKIP_ASM
-
 /**
  * Sends the packets waiting in the write queue, oldest first, until the channel refuses one.
  *
@@ -2218,8 +2155,6 @@ void cGameComm::updateWriteQueue()
 //100%
 INCLUDE_ASM("seg/seg_156860", cGameComm_writePacket);
 #ifdef SKIP_ASM
-extern "C" void MEM_copy_7E98(void* dst, const void* src, int n) __asm__("MEM_copy");
-
 /**
  * Sends a packet to the peer, queueing it when it cannot go out now.
  *
@@ -2241,13 +2176,13 @@ bool cGameComm::writePacket(int type, const void* data, int len)
     pkt.mType = type;
     pkt.mSize = len + 4;
     pkt.mPlayerID = 0;
-    MEM_copy_7E98(pkt.mData, data, len);
+    MEM_copy(pkt.mData, data, len);
     if (mWriteQueue.mTail == mWriteQueue.mHead) {
         if (cCommSystem_mCommSystem->writePacket(mChannel, &pkt, pkt.mSize)) return true;
     }
     {
         tGameCommPacket* queuedPacket = (tGameCommPacket*)allocPacket();
-        MEM_copy_7E98(queuedPacket, &pkt, pkt.mSize);
+        MEM_copy(queuedPacket, &pkt, pkt.mSize);
         mWriteQueue.mQueue[(mWriteQueue.mHead)++ % 32] = queuedPacket;
     }
     return true;
@@ -2353,7 +2288,6 @@ extern "C" bool cGameComm_getQueuedChat(int gameComm, int data, int maxSize) {
 //100%
 INCLUDE_ASM("seg/seg_156860", cGameComm_allocPacket);
 #ifdef SKIP_ASM
-extern "C" void *cMemMan_alloc_8188(unsigned int, void *, unsigned int, int) __asm__("cMemMan_alloc");
 extern char str_tGameCommPacket[];
 
 /**
@@ -2364,15 +2298,13 @@ extern char str_tGameCommPacket[];
  * @return the packet
  */
 void* cGameComm::allocPacket() {
-    return cMemMan_alloc_8188(0xF0, str_tGameCommPacket, 0x20000000, 0);
+    return cMemMan_alloc(0xF0, str_tGameCommPacket, 0x20000000, 0);
 }
 #endif
 
 //100%
 INCLUDE_ASM("seg/seg_156860", cGameComm_freePacket);
 #ifdef SKIP_ASM
-void operator_delete(int* p);
-
 /**
  * Frees a game packet (operator delete).
  *
@@ -2479,7 +2411,6 @@ void cGameComm::asyncWrite(void* data, int size)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("seg/seg_156860", cGameComm_asyncWriteUpdate);
 #ifdef SKIP_ASM
-
 /**
  * Continues a large write: sends the next piece of the pending buffer as a packet of type 2.
  *
@@ -2509,7 +2440,6 @@ void cGameComm::asyncWriteUpdate()
 //100%
 INCLUDE_ASM("seg/seg_156860", cGameComm_calcLatency);
 #ifdef SKIP_ASM
-
 /**
  * Sets the game link's latency (mLatency) to the larger of the two measured latencies, at least one frame period
  * (SSXApp +0x14).
@@ -2585,16 +2515,8 @@ void cGameComm::startServerPing(int serverAddr, int durationSecs)
 //100%
 INCLUDE_ASM("seg/seg_156860", cGameComm_syncGame);
 #ifdef SKIP_ASM
-void* operator_new_8448(unsigned int size, const char* tag, int flags, int align) __asm__("operator_new__FUi");
-void cMemMan_free(void* p);
-extern "C" void cBERules_swap();
 extern "C" void MEM_fill_8448(char* p, int c, int n) __asm__("MEM_fill");
-extern "C" char* strncpy(char* dst, const char* src, unsigned int n);
 extern "C" void GMsrand(unsigned int seed);
-extern "C" void THREAD_yieldticks(int);
-unsigned int AIrand();
-void AIgetseed(void* self);
-void AIsetseed(void* self);
 
 static inline int ggSynced_8448(cGameComm* gameComm) { return gameComm->mState == kGameComm_GameActive; }
 static inline int ggDropped_8448(cGameComm* gameComm) { return gameComm->mError; }
@@ -2614,7 +2536,7 @@ static inline int ggDropped_8448(cGameComm* gameComm) { return gameComm->mError;
 void cGameComm::syncGame()
 {
     cBENetworkInterface* iface = (cBENetworkInterface*)SSXApp->BE->getInterface(7);
-    mBEBuffer = (char*)operator_new_8448((unsigned int)mBEBufferSize, "bebuffer", 0x100, 0);
+    mBEBuffer = (char*)operator_new((unsigned int)mBEBufferSize, "bebuffer", 0x100, 0);
     iface->preInitBE();
     if (cBENetworkInterface_networkOpt.bIsHost != 0) {
         MEM_fill_8448(mServerSettings.mSignature, 0, 0x10);
@@ -2651,7 +2573,7 @@ void cGameComm::syncGame()
         if (mServerSettings.mBroadBand != 0 && mClientBroadBand != 0) {
             mNumSamples = 2;
         }
-        if (mError == 0 && strncmp_70D8(mServerSettings.mSignature, mClientSignature, 9) != 0) {
+        if (mError == 0 && strncmp(mServerSettings.mSignature, mClientSignature, 9) != 0) {
             setCommError();
             displayError();
         }
@@ -2663,7 +2585,6 @@ void cGameComm::syncGame()
 INCLUDE_ASM("seg/seg_156860", cGameComm_syncWait);
 #ifdef SKIP_ASM
 extern "C" void cGameComm_writePacket(void *, int, const void *, int);
-extern "C" void THREAD_yieldticks(int);
 /**
  * Waits for the peer at the end of loading by exchanging the sync-wait command (3).
  *
@@ -2696,7 +2617,6 @@ void cGameComm::syncWait()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("seg/seg_156860", cGameComm_sendPauseCmd);
 #ifdef SKIP_ASM
-extern "C" void cGameComm_writePacket(void *, int, const void *, int);
 /**
  * Tells the peer that this machine paused or unpaused, and updates the local pause bookkeeping.
  *
@@ -2762,8 +2682,6 @@ void cGameComm::armLinkTimeout(int timeoutFrames, int forceArm)
 //100%
 INCLUDE_ASM("seg/seg_156860", cGameComm_setUnPauseTimer);
 #ifdef SKIP_ASM
-
-
 /**
  * Starts the 180-frame unpause countdown (mUnPauseTimer) when the race can resume, otherwise clears it.
  *
@@ -2860,7 +2778,6 @@ void cGameComm::gameStartRace()
 //100%
 INCLUDE_ASM("seg/seg_156860", cGameComm_gameEnded);
 #ifdef SKIP_ASM
-
 /**
  * Ends the online race: stops input sync, enters the game-over state and stamps both end times.
  *
@@ -2926,7 +2843,6 @@ void cGameComm::gameExit()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("seg/seg_156860", cGameComm_sendExitGame);
 #ifdef SKIP_ASM
-
 /**
  * Tells the peer that this player has left the game: unless there is an error, sends command 5 (a 12-byte packet of
  * type 3, cGameComm_writePacket).
@@ -2947,7 +2863,6 @@ void cGameComm::sendExitGame()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("seg/seg_156860", cGameComm_sendUnplugCmd);
 #ifdef SKIP_ASM
-
 /**
  * Sends command 2 to the peer and counts it locally (+0x54).
  *
@@ -2969,9 +2884,6 @@ void cGameComm::sendUnplugCmd()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("seg/seg_156860", cGameComm_sendChat);
 #ifdef SKIP_ASM
-extern "C" void cGameComm_writePacket(void *, int, const void *, int);
-extern "C" unsigned int strlen(const char *);
-
 /**
  * Sends a text message to the peer (a packet of type 1 with the terminating zero), when there is no error and the link
  * is connected.
@@ -2991,7 +2903,6 @@ void cGameComm::sendChat(const char* message)
 //100%
 INCLUDE_ASM("seg/seg_156860", cGameComm_updateMessageDisplay);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* s) __asm__("GetHashValue32__FPc");
 extern "C" cUIState* cUIStateStack_findState(void* mgr, int hash);
 extern "C" void strcpy1(char* dst, const unsigned short* src);
 
@@ -3099,9 +3010,6 @@ void cGameComm::updateMessageDisplay()
 //100%
 INCLUDE_ASM("seg/seg_156860", cGameComm_updateSyncPacket);
 #ifdef SKIP_ASM
-
-
-
 static inline int& RingAt_8F20(cGameComm* r, int frame)
 {
     return ((int*)&r->mConnected)[(frame / 60) % 60];
@@ -3219,7 +3127,6 @@ extern "C" char *lobbyman_getCountryCode(void) {
 //100%
 INCLUDE_ASM("seg/seg_156860", lobbyman_getConnMan);
 #ifdef SKIP_ASM
-
 /**
  * Returns the front end's connection manager (cRealFE::mConnMan at +0xB5AB0, built by cConnMan_cConnMan).
  *
@@ -3233,7 +3140,6 @@ extern "C" cConnMan* lobbyman_getConnMan(void) {
 //100%
 INCLUDE_ASM("seg/seg_156860", lobbyman_getGameConnMan);
 #ifdef SKIP_ASM
-
 /**
  * Returns the front end's game-connection manager (cRealFE::mGameConnMan at +0xB5ABC, built by
  * cGameConnMan_cGameConnMan).
@@ -3248,7 +3154,6 @@ extern "C" cGameConnMan* lobbyman_getGameConnMan(void) {
 //100%
 INCLUDE_ASM("seg/seg_156860", lobbyman_alloc);
 #ifdef SKIP_ASM
-extern "C" void *operator_new_91E8(unsigned int, void *, unsigned int, int) __asm__("operator_new__FUi");
 extern char str_Lobby_b[];
 
 /**
@@ -3260,15 +3165,13 @@ extern char str_Lobby_b[];
  * @return the block
  */
 extern "C" void *lobbyman_alloc(unsigned int size) {
-    return operator_new_91E8(size, str_Lobby_b, 0x20000000, 0);
+    return operator_new(size, str_Lobby_b, 0x20000000, 0);
 }
 #endif
 
 //100%
 INCLUDE_ASM("seg/seg_156860", lobbyman_free);
 #ifdef SKIP_ASM
-void cMemMan_free(void* p);
-
 /**
  * Frees a block from lobbyman_alloc (cMemMan_free) unless it is null.
  *

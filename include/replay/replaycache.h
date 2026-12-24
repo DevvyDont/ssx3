@@ -22,6 +22,7 @@
 
 #include "layout.h"
 #include "ai/controlcmd.h"
+#include "bx/memory.h"
 
 // tControlCmd (On Tour union tControlCmd, 8 bytes) is in ai/controlcmd.h: one recorded rider command. [R] the cache
 // allocates 0x8000 bytes = 0x1000 commands; [O] cReplayCache::getControlCmd(tControlCmd&), addCmdFrame(const
@@ -29,7 +30,6 @@
 
 union tControlCmd;
 
-void operator_delete(int* p);
 
 struct cReplayCache {
     // --- cReplayCacheState (On Tour: size 0xC; [O] names, placed by [U])
@@ -67,5 +67,10 @@ CHECK_OFFSET(cReplayCache, PlaybackCursor, 0x4);
 CHECK_OFFSET(cReplayCache, PlaybackLeft, 0x8);
 CHECK_OFFSET(cReplayCache, CmdFrame, 0xC);
 CHECK_SIZE(cReplayCache, 0x10);
+
+extern int kNullNameField_replay;
+extern int kNullNameField_replay_word1;
+
+extern "C" void func_002718E8(int initialize, int priority);
 
 #endif /* REPLAY_REPLAYCACHE_H */

@@ -10,6 +10,7 @@
 // arrays (type in the comment).
 
 #include "layout.h"
+#include "bx/memory.h"
 
 struct cFont;
 struct cInput;
@@ -34,7 +35,6 @@ enum tMenuKeys {
     kMenuKeyNull = 11
 };
 
-void operator_delete(int* p);
 
 struct cMenuSys {
     // Key, VKey and AsciiKey when nothing was read this frame (name ours). [U] cMenuSys_input stores -1 in VKey and

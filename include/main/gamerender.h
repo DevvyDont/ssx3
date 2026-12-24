@@ -181,6 +181,8 @@ struct FrustumCallback {
     cOcclusionMan* occlusionman;    // 0x4 [O] cOcclusionMan&; [U] the occlusion views the cell sphere is tested against
     unsigned int vismask_;          // 0x8 [O]; [U] the views still to test (bits)
     int insidefrustum_;             // 0xC [O] bool (a word); [U] set when the parent cell is wholly inside
+
+    static t4Vector cellBoxExtents[2] __asm__("FrustumCallback_cellBoxExtents");
 };
 
 CHECK_OFFSET(FrustumCallback, intersector, 0x0);
@@ -225,5 +227,7 @@ static inline int FrustumListRoom(int list, int count, int capacity)
 /** The end of one view's query: the test switch SSX3_FRUSTUM_STATS logs the lists' peaks (frustumlists.cpp). */
 extern "C" void GfxFrustumListsDone(const FrustumIntersector* intersector);
 #endif /* HOST */
+
+extern "C" void FrustumCallback_operatorCall(void* vctx, void* vnode, void* vcfg);
 
 #endif /* MAIN_GAMERENDER_H */

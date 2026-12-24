@@ -7,12 +7,17 @@
 #include "input/padcache.h"
 #include "intersect/aifwddiff.h"
 #include "input/inputparse.h"
+#include "bx/cubicspline.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "bx/ps2main.h"
+#include "fe/ovstate.h"
+#include "libc.h"
+#include "sce/libpad.h"
 
 //100%
 INCLUDE_ASM("input/inputparse", cInputMapParser_lookupModifierName);
 #ifdef SKIP_ASM
-extern "C" int strcasecmp(const char* a, const char* b);
-
 /**
  * Maps a button modifier name to its modifier code.
  *
@@ -48,9 +53,6 @@ int cInputMapParser::lookupModifierName(const char* name)
 //100%
 INCLUDE_ASM("input/inputparse", cInputMapParser_lookupConfigName);
 #ifdef SKIP_ASM
-extern "C" int strcasecmp(const char* a, const char* b);
-extern "C" int strncasecmp(const char* a, const char* b, int n);
-
 /**
  * Maps a config variable name ("padtype", "argN" or "configN") to its config index.
  *
@@ -113,8 +115,6 @@ int cInputMapParser::lookupConfigName(char* name)
 //100%
 INCLUDE_ASM("input/inputparse", cInputMapParser_lookupIdentifierName);
 #ifdef SKIP_ASM
-extern "C" int strcasecmp(const char* a, const char* b);
-
 /**
  * Finds an identifier already defined by the input-map script.
  *
@@ -182,8 +182,6 @@ INCLUDE_ASM("input/inputparse", cInputMapParser_readToken);
 // helpers that each re-test the end of the buffer. In the number branch the lookahead character is kept in `c`:
 // every advance is followed by a peek (also after the optional 'f' float suffix, whose re-read value is unused).
 extern "C" void cInputMapParser_error(void* self, const char* fmt, ...);
-extern "C" int strcasecmp(const char* a, const char* b);
-extern "C" int sscanf(const char* a, const char* b, ...);
 extern char str_malformed_pre_processor_line[];
 extern char str_Operator_plus_plus_not_defined[];
 extern char str_Identifer_exceeds_64_characters[];
@@ -586,8 +584,6 @@ void cInputMapParser::parseFile()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("input/inputparse", cInputMapParser_parseStatement);
 #ifdef SKIP_ASM
-extern "C" char* strcpy(char* dst, const char* src);
-extern "C" void cInputMapParser_error(void* self, const char* fmt, ...);
 extern "C" void* cInputMapParser_parseExpression(cInputMapParser* self);
 extern char str_Expected_identifier_in_statement[];
 extern char str_Button_name_used_as_identifier_pct_s[];
@@ -653,7 +649,6 @@ void cInputMapParser::parseStatement()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("input/inputparse", cInputMapParser_parseExpression);
 #ifdef SKIP_ASM
-extern "C" void cInputMapParser_error(void* self, const char* fmt, ...);
 extern "C" void* cInputMapParser_parseOr(cInputMapParser* self);
 extern char str_Expected_in_expression_d[];
 
@@ -1270,13 +1265,8 @@ again:
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("input/inputparse", cInputMapParser_parseBinaryFunc);
 #ifdef SKIP_ASM
-extern "C" void cInputMapParser_error(void* self, const char* fmt, ...);
-extern "C" float func_0031C228(float x);
-extern "C" float logf(float x);
-extern "C" float expf(float x);
 extern char str_Expected_in_expression_b[];
 extern char str_Expected_in_expression_c[];
-extern char str_Expected_in_expression[];
 
 static inline float pow_4138(float x, float y)
 {
@@ -1371,8 +1361,6 @@ void* cInputMapParser::parseBinaryFunc(int op)
 INCLUDE_ASM("input/inputparse", cInputMapParser_parseUnaryFunc);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" float fSin(float x);
-extern "C" float fCos(float x);
 
 static inline float floor_43A0(float x)
 {
@@ -1505,8 +1493,6 @@ int cInputMapParser::compileStatement(const char* name, int* out, int max, int d
 //100%
 INCLUDE_ASM("input/inputparse", cInputMapParser_compileParseNode);
 #ifdef SKIP_ASM
-extern "C" void cInputMapParser_error(void* self, const char* fmt, ...);
-extern char str_opcode_buffer_overflow[];
 extern char str_failed_to_allocate_temporary_register[];
 extern char str_branch_offset_overflow[];
 
@@ -1696,10 +1682,6 @@ int cInputMapParser::compileParseNode(tParseNode* node, int* dst, void* vcode, i
 //100%
 INCLUDE_ASM("input/inputparse", cInputMapParser_compileBinaryNode);
 #ifdef SKIP_ASM
-extern "C" void cInputMapParser_error(void* self, const char* fmt, ...);
-extern char str_failed_to_allocate_temporary_register[];
-extern char str_opcode_buffer_overflow[];
-
 /**
  * Compiles both operands of a binary operator, frees their temporary registers and emits the operation.
  *
@@ -1758,10 +1740,6 @@ int cInputMapParser::compileBinaryNode(tParseNode* node, int* dst, tInputOpCode*
 //100%
 INCLUDE_ASM("input/inputparse", cInputMapParser_compileUnaryNode);
 #ifdef SKIP_ASM
-extern "C" void cInputMapParser_error(void* self, const char* fmt, ...);
-extern char str_failed_to_allocate_temporary_register[];
-extern char str_opcode_buffer_overflow[];
-
 /**
  * Compiles the operand of a unary operator, frees its temporary register and emits the operation.
  *
@@ -1857,7 +1835,6 @@ float cInputExec::getRegister(unsigned int id)
 //100%
 INCLUDE_ASM("input/inputparse", cInputExec_getTempReg);
 #ifdef SKIP_ASM
-
 /**
  * Returns the address of one of an input map evaluator's temporary registers.
  *
@@ -1875,9 +1852,6 @@ void* cInputExec::getTempReg(int i)
 //100%
 INCLUDE_ASM("input/inputparse", cInputExec_getButton);
 #ifdef SKIP_ASM
-
-
-
 static inline unsigned int GetA3252F8(cInputPad* l, int idx)
 {
     if (idx < l->NumButtons) {
@@ -1970,8 +1944,6 @@ float cInputExec::getConfig(int varIndex)
 //100%
 INCLUDE_ASM("input/inputparse", cInputExec_execute);
 #ifdef SKIP_ASM
-
-
 /**
  * Runs a compiled input map statement against a controller pad and returns its result.
  *
@@ -2200,7 +2172,6 @@ void cMemMan_free(void* ptr);
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 extern "C" void* func_0041605C(void* dst, const void* src, int n);
 extern "C" char* strrchr(const char* s, int c);
-extern "C" char* strcpy(char* dst, const char* src);
 extern "C" char* strncpy(char* dst, const char* src, unsigned int n);
 // PORT: cInputPreProcessor_readFile is declared (void*, int, int) later in the unit; this caller passes two strings.
 void cInputPreProcessor_readFile_s(void* self, char* dir, char* file) __asm__("cInputPreProcessor_readFile");
@@ -2249,8 +2220,6 @@ void* cInputPreProcessor::loadFileSize(const char* path, int* outSize)
 //100%
 INCLUDE_ASM("input/inputparse", cInputPreProcessor_readFile);
 #ifdef SKIP_ASM
-extern "C" int sprintf(char* buf, const char* fmt, ...);
-void cMemMan_free(void* ptr);
 extern "C" void cInputPreProcessor_readChar(cInputPreProcessor* self, tInputSource* s);
 extern "C" void cInputPreProcessor_writeTagLine(cInputPreProcessor* self, int a1, int a2);
 extern "C" bool cInputPreProcessor_copyLine(cInputPreProcessor* self, tInputSource* s, int a2, int a3);
@@ -2368,12 +2337,6 @@ void cInputPreProcessor::writeString(const char* str)
 //100%
 INCLUDE_ASM("input/inputparse", cInputPreProcessor_writeChar);
 #ifdef SKIP_ASM
-void cMemMan_free(void* ptr);
-// PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern "C" void* func_0041605C(void* dst, const void* src, int n);
-
-
 /**
  * Appends a character to the output buffer, growing it by 1 KB or half its size, whichever is larger.
  *
@@ -2403,8 +2366,6 @@ void cInputPreProcessor::writeChar(char ch)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("input/inputparse", cInputPreProcessor_writeTagLine);
 #ifdef SKIP_ASM
-extern "C" int sprintf(char* buf, const char* fmt, ...);
-
 /**
  * Writes a "# <line> "<name>"" tag line so the parser can report the right file and line.
  *
@@ -2489,10 +2450,6 @@ error:
 //100%
 INCLUDE_ASM("input/inputparse", cInputPreProcessor_skipCppComment);
 #ifdef SKIP_ASM
-// PORT: cInputPreProcessor_error__FPv is called with (self, s, a2, a3, msg) here; bind the 5-arg form to that symbol.
-void cInputPreProcessor_error_5(void* self, tInputSource* s, int a2, int a3, const char* msg) __asm__("cInputPreProcessor_error__FPv");
-extern char str_unexpected_EOF_in_comment[];
-
 /**
  * Skips a line comment up to the end of the line.
  *
@@ -2547,11 +2504,6 @@ void cInputPreProcessor::skipToEOL(tInputSource* isrc)
 //100%
 INCLUDE_ASM("input/inputparse", cInputPreProcessor_readCmdLine);
 #ifdef SKIP_ASM
-extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern "C" int strcmp(const char* a, const char* b);
-// PORT: cInputPreProcessor_error__FPv is called with (self, s, a2, a3, msg) here; bind the 5-arg form to that symbol.
-void cInputPreProcessor_error_5(void* self, tInputSource* s, int a2, int a3, const char* msg) __asm__("cInputPreProcessor_error__FPv");
-
 static inline int isWS_3266E8(int c)
 {
     return c == ' ' || c == '\t' || c == '\r';
@@ -2818,8 +2770,6 @@ void cPadDevice::clearAllVibrations()
 //100%
 INCLUDE_ASM("input/inputparse", cPadDevice_construct);
 #ifdef SKIP_ASM
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-
 /**
  * Creates the PS2 pad devices: one per controller port, at most two.
  *
@@ -2845,8 +2795,6 @@ int cPadDevice::construct(cPadDevice** inputPads, int n)
 //100%
 INCLUDE_ASM("input/inputparse", cPS2PadDevice_cPS2PadDevice);
 #ifdef SKIP_ASM
-extern "C" void* memset(void* dst, int c, int n);
-
 /**
  * Constructs a PS2 pad device for a controller port and slot.
  *
@@ -2873,8 +2821,6 @@ cPS2PadDevice::cPS2PadDevice(int port, int slot)
 //100%
 INCLUDE_ASM("input/inputparse", _$_13cPS2PadDevice);
 #ifdef SKIP_ASM
-extern "C" int scePadPortClose(int a, int b);
-
 /**
  * Destroys a PS2 pad device: closes its controller port (scePadPortClose with mPort and mSlot). Slot 1 of
  * cPS2PadDevice_vtbl; the inline ~cPadDevice then stores cPadDevice_vtbl.
@@ -2888,20 +2834,6 @@ cPS2PadDevice::~cPS2PadDevice()
 //100%
 INCLUDE_ASM("input/inputparse", cPS2PadDevice_sampleButtons);
 #ifdef SKIP_ASM
-extern "C" int func_003FF708(int port, int slot, void* buf);
-extern "C" int scePadRead(int port, int slot, unsigned char* data);
-extern "C" int scePadGetState(int port, int slot);
-extern "C" int scePadGetReqState(int port, int slot);
-extern "C" int scePadInfoAct(int port, int slot, int id, int idx);
-extern "C" int scePadInfoMode(int port, int slot, int term, int offs);
-extern "C" int scePadSetMainMode(int port, int slot, int mode, int lock);
-extern "C" int scePadSetActDirect(int port, int slot, unsigned char* data);
-extern "C" int scePadSetActAlign(int port, int slot, unsigned char* data);
-extern "C" int scePadInfoPressMode(int port, int slot);
-extern "C" int scePadEnterPressMode(int port, int slot);
-extern unsigned char cPS2PadDevice_actAlign;
-
-
 static inline float Analog_326EB0(int v)
 {
     if (v < 0)
@@ -3021,7 +2953,7 @@ int cPS2PadDevice::sampleButtons(float* out, int)
             mPhase = cPS2PadDevice::kPhaseRead;
         break;
     case cPS2PadDevice::kPhaseAlignActuators:
-        if (scePadSetActAlign(mPort, mSlot, &cPS2PadDevice_actAlign) == kPadCallOk) {
+        if (scePadSetActAlign(mPort, mSlot, &cPS2PadDevice::actAlign) == kPadCallOk) {
             mRetry = 0;
             mPhase = cPS2PadDevice::kPhaseWaitActuators;
         }
@@ -3179,9 +3111,6 @@ void cPS2PadDevice::setActuator(int mode, float level)
 //100%
 INCLUDE_ASM("input/inputparse", cPadDevice__cPadDevice);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-extern void* cPadDevice_vtbl[];
-
 /**
  * Destroys a pad device: restores cPadDevice's vtable pointer, then frees the object when asked to. Retail's
  * out-of-line copy of the inline ~cPadDevice (input/ps2pad.h; slot 1 of cPadDevice_vtbl).
@@ -3246,9 +3175,6 @@ cAIFwdDiffCache::cAIFwdDiffCache()
 //100%
 INCLUDE_ASM("input/inputparse", _$_15cAIFwdDiffCache);
 #ifdef SKIP_ASM
-void cMemMan_free(void* ptr);
-void operator_delete(int* ptr);
-
 /**
  * Destroys an AI forward-difference cache: frees its node array and hash table and, when asked, the cache itself.
  *

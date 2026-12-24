@@ -14,6 +14,10 @@
 #include "path/pathsys.h"
 #include "online/lobbyman.h"
 #include "online/onlineevent.h"
+#include "bx/bxstringctor.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "dirtysock/tagsunk.h"
 
 //100%
 INCLUDE_ASM("bx/bxstringctor", __13tLobbyAccount);
@@ -30,9 +34,6 @@ tLobbyAccount::tLobbyAccount()
 //100%
 INCLUDE_ASM("bx/bxstringctor", cPrivateMessage__cPrivateMessage1);
 #ifdef SKIP_ASM
-void operator_delete(int*);
-extern char cPrivateMessage_vtbl[];
-
 /**
  * Destroys a private message: restores the vtable cPrivateMessage_vtbl, destroys its three cBXStrings and frees it
  * when asked.
@@ -75,8 +76,6 @@ cChallenger::~cChallenger()
 INCLUDE_ASM("bx/bxstringctor", BuddyMan__BuddyMan);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-void operator_delete(int*);
-void cMemMan_free(void*);
 
 static inline void Dealloc89B8(void* p, int n)
 {
@@ -187,7 +186,6 @@ void LobbyMan::LobbyFunctor_onuserlistupdate_invoke(void* message, LobbyMan* lob
 //100%
 INCLUDE_ASM("bx/bxstringctor", LobbyMan_LobbyFunctor_onranklistupdate_invoke);
 #ifdef SKIP_ASM
-
 /**
  * Calls LobbyMan_onranklistupdate on the lobby manager passed as the third argument (callback thunk).
  *
@@ -208,7 +206,6 @@ void LobbyMan::LobbyFunctor_onranklistupdate_invoke(int message, LobbyMan* lobby
 //100%
 INCLUDE_ASM("bx/bxstringctor", LobbyMan_LobbyFunctor_onincomingmsg_invoke);
 #ifdef SKIP_ASM
-
 /**
  * Calls LobbyMan_onincomingmsg on the lobby manager passed as the third argument (callback thunk).
  *
@@ -229,7 +226,6 @@ void LobbyMan::LobbyFunctor_onincomingmsg_invoke(LobbyApiMsgT* message, LobbyMan
 //100%
 INCLUDE_ASM("bx/bxstringctor", LobbyMan_LobbyFunctor_onchatmsg_invoke);
 #ifdef SKIP_ASM
-
 /**
  * Calls LobbyMan_onchatmsg on the lobby manager passed as the third argument (callback thunk).
  *
@@ -250,7 +246,6 @@ void LobbyMan::LobbyFunctor_onchatmsg_invoke(LobbyApiMsgT* message, LobbyMan* lo
 //100%
 INCLUDE_ASM("bx/bxstringctor", LobbyMan_LobbyFunctor_onconnectionmsg_invoke);
 #ifdef SKIP_ASM
-
 /**
  * Calls LobbyMan_onconnectionmsg on the lobby manager passed as the third argument (callback thunk).
  *
@@ -271,7 +266,6 @@ void LobbyMan::LobbyFunctor_onconnectionmsg_invoke(int* message, LobbyMan* lobby
 //100%
 INCLUDE_ASM("bx/bxstringctor", LobbyMan_LobbyFunctor_onplaymsg_invoke);
 #ifdef SKIP_ASM
-
 /**
  * Calls LobbyMan_onplaymsg on the lobby manager passed as the third argument (callback thunk).
  *
@@ -292,7 +286,6 @@ void LobbyMan::LobbyFunctor_onplaymsg_invoke(LobbyApiMsgT* message, LobbyMan* lo
 //100%
 INCLUDE_ASM("bx/bxstringctor", LobbyMan_LobbyFunctor_onlobbyconnect_invoke);
 #ifdef SKIP_ASM
-
 /**
  * Calls LobbyMan_onlobbyconnect on the lobby manager passed as the third argument (callback thunk).
  *
@@ -313,7 +306,6 @@ void LobbyMan::LobbyFunctor_onlobbyconnect_invoke(LobbyApiMsgT* message, LobbyMa
 //100%
 INCLUDE_ASM("bx/bxstringctor", LobbyMan_LobbyFunctor_onaccountcreated_invoke);
 #ifdef SKIP_ASM
-
 /**
  * Calls LobbyMan_onaccountcreated on the lobby manager passed as the third argument (callback thunk).
  *
@@ -334,7 +326,6 @@ void LobbyMan::LobbyFunctor_onaccountcreated_invoke(LobbyApiMsgT* message, Lobby
 //100%
 INCLUDE_ASM("bx/bxstringctor", LobbyMan_LobbyFunctor_onaccountedited_invoke);
 #ifdef SKIP_ASM
-
 /**
  * Calls LobbyMan_onaccountedited on the lobby manager passed as the third argument (callback thunk).
  *
@@ -355,7 +346,6 @@ void LobbyMan::LobbyFunctor_onaccountedited_invoke(LobbyApiMsgT* message, LobbyM
 //100%
 INCLUDE_ASM("bx/bxstringctor", LobbyMan_LobbyFunctor_onlostaccountrequestsent_invoke);
 #ifdef SKIP_ASM
-
 /**
  * Calls LobbyMan_onlostaccountrequestsent on the lobby manager passed as the third argument (callback thunk).
  *
@@ -376,7 +366,6 @@ void LobbyMan::LobbyFunctor_onlostaccountrequestsent_invoke(LobbyApiMsgT* messag
 //100%
 INCLUDE_ASM("bx/bxstringctor", LobbyMan_LobbyFunctor_onlostpasswordrequestsent_invoke);
 #ifdef SKIP_ASM
-
 /**
  * Calls LobbyMan_onlostpasswordrequestsent on the lobby manager passed as the third argument (callback thunk).
  *
@@ -396,7 +385,6 @@ void LobbyMan::LobbyFunctor_onlostpasswordrequestsent_invoke(LobbyApiMsgT* messa
 //100%
 INCLUDE_ASM("bx/bxstringctor", LobbyMan_LobbyFunctor_onauthentication_invoke);
 #ifdef SKIP_ASM
-
 /**
  * Calls LobbyMan_onauthentication on the lobby manager passed as the third argument (callback thunk).
  *
@@ -417,7 +405,6 @@ void LobbyMan::LobbyFunctor_onauthentication_invoke(LobbyApiMsgT* message, Lobby
 //100%
 INCLUDE_ASM("bx/bxstringctor", LobbyMan_LobbyFunctor_onpersonaselected_invoke);
 #ifdef SKIP_ASM
-
 /**
  * Calls LobbyMan_onpersonaselected on the lobby manager passed as the third argument (callback thunk).
  *
@@ -437,7 +424,6 @@ void LobbyMan::LobbyFunctor_onpersonaselected_invoke(LobbyApiMsgT* message, Lobb
 //100%
 INCLUDE_ASM("bx/bxstringctor", func_00268CC0);
 #ifdef SKIP_ASM
-
 /**
  * Calls LobbyMan_handleStatsReply on the lobby manager passed as the third argument (callback thunk).
  *
@@ -458,7 +444,6 @@ extern "C" void func_00268CC0(void* self, LobbyApiMsgT* message, LobbyMan* lobby
 //100%
 INCLUDE_ASM("bx/bxstringctor", LobbyMan_LobbyFunctor_onpersonacreated_invoke);
 #ifdef SKIP_ASM
-
 /**
  * Calls LobbyMan_onpersonacreated on the lobby manager passed as the third argument (callback thunk).
  *
@@ -478,7 +463,6 @@ void LobbyMan::LobbyFunctor_onpersonacreated_invoke(LobbyApiMsgT* message, Lobby
 //100%
 INCLUDE_ASM("bx/bxstringctor", LobbyMan_LobbyFunctor_onpersonadeleted_invoke);
 #ifdef SKIP_ASM
-
 /**
  * Calls LobbyMan_onpersonadeleted on the lobby manager passed as the third argument (callback thunk).
  *
@@ -498,7 +482,6 @@ void LobbyMan::LobbyFunctor_onpersonadeleted_invoke(LobbyApiMsgT* message, Lobby
 //100%
 INCLUDE_ASM("bx/bxstringctor", LobbyMan_LobbyFunctor_onroomselected_invoke);
 #ifdef SKIP_ASM
-
 /**
  * Calls LobbyMan_onroomselected on the lobby manager passed as the third argument (callback thunk).
  *
@@ -518,7 +501,6 @@ void LobbyMan::LobbyFunctor_onroomselected_invoke(LobbyApiMsgT* message, LobbyMa
 //100%
 INCLUDE_ASM("bx/bxstringctor", LobbyMan_LobbyFunctor_onRoomCreated_invoke);
 #ifdef SKIP_ASM
-
 /**
  * Calls LobbyMan_onRoomCreated on the lobby manager passed as the third argument (callback thunk).
  *
@@ -538,7 +520,6 @@ void LobbyMan::LobbyFunctor_onRoomCreated_invoke(LobbyApiMsgT* message, LobbyMan
 //100%
 INCLUDE_ASM("bx/bxstringctor", LobbyMan_LobbyFunctor_onPingReceived_invoke);
 #ifdef SKIP_ASM
-
 /**
  * Calls LobbyMan_onPingReceived on the lobby manager passed as the third argument (callback thunk).
  *
@@ -558,7 +539,6 @@ void LobbyMan::LobbyFunctor_onPingReceived_invoke(LobbyApiMsgT* message, LobbyMa
 //100%
 INCLUDE_ASM("bx/bxstringctor", LobbyMan_LobbyFunctor_onAbuseReportReceived_invoke);
 #ifdef SKIP_ASM
-
 /**
  * Calls LobbyMan_onAbuseReportReceived on the lobby manager passed as the third argument (callback thunk).
  *
@@ -578,7 +558,6 @@ void LobbyMan::LobbyFunctor_onAbuseReportReceived_invoke(LobbyApiMsgT* message, 
 //100%
 INCLUDE_ASM("bx/bxstringctor", LobbyMan_LobbyFunctor_onNewsRetrieved_invoke);
 #ifdef SKIP_ASM
-
 /**
  * Calls LobbyMan_onNewsRetrieved on the lobby manager passed as the third argument (callback thunk).
  *
@@ -599,7 +578,6 @@ void LobbyMan::LobbyFunctor_onNewsRetrieved_invoke(LobbyApiMsgT* message, LobbyM
 //100%
 INCLUDE_ASM("bx/bxstringctor", LobbyMan_LobbyFunctor_onRanklistRetrieved_invoke);
 #ifdef SKIP_ASM
-
 /**
  * Calls LobbyMan_onRanklistRetrieved on the lobby manager passed as the third argument (callback thunk).
  *
@@ -619,7 +597,6 @@ void LobbyMan::LobbyFunctor_onRanklistRetrieved_invoke(LobbyApiMsgT* message, Lo
 //100%
 INCLUDE_ASM("bx/bxstringctor", LobbyMan_LobbyFunctor_onPlayerFound_invoke);
 #ifdef SKIP_ASM
-
 /**
  * Calls LobbyMan_onPlayerFound on the lobby manager passed as the third argument (callback thunk).
  *
@@ -639,7 +616,6 @@ void LobbyMan::LobbyFunctor_onPlayerFound_invoke(LobbyApiMsgT* message, LobbyMan
 //100%
 INCLUDE_ASM("bx/bxstringctor", func_00268E50);
 #ifdef SKIP_ASM
-
 /**
  * Calls LobbyMan_handlePlayerInfoReply on the lobby manager passed as the third argument (callback thunk).
  *
@@ -660,7 +636,6 @@ extern "C" void func_00268E50(void* self, LobbyApiMsgT* message, LobbyMan* lobby
 //100%
 INCLUDE_ASM("bx/bxstringctor", LobbyMan_LobbyFunctor_onQuickMatchResponse_invoke);
 #ifdef SKIP_ASM
-
 /**
  * Calls LobbyMan_onQuickMatchResponse on the lobby manager passed as the third argument (callback thunk).
  *
@@ -680,7 +655,6 @@ void LobbyMan::LobbyFunctor_onQuickMatchResponse_invoke(LobbyApiMsgT* message, L
 //100%
 INCLUDE_ASM("bx/bxstringctor", LobbyMan_LobbyFunctor_onchallengeresponse_invoke);
 #ifdef SKIP_ASM
-
 /**
  * Calls LobbyMan_onchallengeresponse on the lobby manager passed as the third argument (callback thunk).
  *
@@ -704,7 +678,6 @@ INCLUDE_ASM("bx/bxstringctor", func_00268EC8);
 // past the 8-byte gp-relative threshold so the compiler emits absolute lui/lo addressing like the target.
 struct sShortPad16 { short v; int pad[3]; };
 extern sShortPad16 D_004A3268;
-void func_0025FC20(void* self);
 
 /**
  * Calls func_0025FC20 on the lobby manager passed as the third argument (callback thunk).
@@ -726,7 +699,6 @@ extern "C" void func_00268EC8(void* self, void* message, LobbyMan* lobbyMan)
 //100%
 INCLUDE_ASM("bx/bxstringctor", LobbyMan_LobbyFunctor_onresultsreportresponse_invoke);
 #ifdef SKIP_ASM
-
 /**
  * Calls LobbyMan_onresultsreportresponse on the lobby manager passed as the third argument (callback thunk).
  *
@@ -746,7 +718,6 @@ void LobbyMan::LobbyFunctor_onresultsreportresponse_invoke(LobbyApiMsgT* message
 //100%
 INCLUDE_ASM("bx/bxstringctor", BuddyMan_BuddyFunctor_onconnect_invoke);
 #ifdef SKIP_ASM
-
 /**
  * Calls BuddyMan_onconnect on the buddy manager passed as the third argument (callback thunk).
  *
@@ -767,7 +738,6 @@ void BuddyMan::BuddyFunctor_onconnect_invoke(int* message, BuddyMan* buddyMan)
 //100%
 INCLUDE_ASM("bx/bxstringctor", BuddyMan_BuddyFunctor_onReceiveMessage_invoke);
 #ifdef SKIP_ASM
-
 /**
  * Calls BuddyMan_onReceiveMessage on the buddy manager passed as the third argument (callback thunk).
  *
@@ -788,7 +758,6 @@ void BuddyMan::BuddyFunctor_onReceiveMessage_invoke(BuddyApiMsgT* message, Buddy
 //100%
 INCLUDE_ASM("bx/bxstringctor", BuddyMan_BuddyFunctor_onrosterupdate_invoke);
 #ifdef SKIP_ASM
-
 /**
  * Calls BuddyMan_onrosterupdate on the buddy manager passed as the third argument (callback thunk).
  *
@@ -809,7 +778,6 @@ void BuddyMan::BuddyFunctor_onrosterupdate_invoke(int* message, BuddyMan* buddyM
 //100%
 INCLUDE_ASM("bx/bxstringctor", BuddyMan_BuddyFunctor_onBuddyDelete_invoke);
 #ifdef SKIP_ASM
-
 /**
  * Calls BuddyMan_onBuddyDelete on the buddy manager passed as the third argument (callback thunk).
  *
@@ -830,7 +798,6 @@ void BuddyMan::BuddyFunctor_onBuddyDelete_invoke(void* message, BuddyMan* buddyM
 //100%
 INCLUDE_ASM("bx/bxstringctor", BuddyMan_BuddyFunctor_onBuddyAdd_invoke);
 #ifdef SKIP_ASM
-
 /**
  * Calls BuddyMan_onBuddyAdd on the buddy manager passed as the third argument (callback thunk).
  *
@@ -851,7 +818,6 @@ void BuddyMan::BuddyFunctor_onBuddyAdd_invoke(void* message, BuddyMan* buddyMan)
 //100%
 INCLUDE_ASM("bx/bxstringctor", BuddyMan_BuddyFunctor_onBuddySend_invoke);
 #ifdef SKIP_ASM
-
 /**
  * Calls BuddyMan_onBuddySend on the buddy manager passed as the third argument (callback thunk).
  *
@@ -873,7 +839,6 @@ INCLUDE_ASM("bx/bxstringctor", cSetupMan_handleCharPickEcho);
 #ifdef SKIP_ASM
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 
 // The std::list<online::Event*>::insert(pos, x) that the event-posting functions below inline on LobbyMan's
 // mEventList (SGI STL's code as g++ 2.95 ships it; the name is ours; the node and iterator: online/lobbyman.h).
@@ -919,7 +884,6 @@ INCLUDE_ASM("bx/bxstringctor", cSetupMan_handleCharConfirmEcho);
 #ifdef SKIP_ASM
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 
 /**
  * Handles the host echoing the client's character confirmation: takes the host's state, applies the character and posts
@@ -949,7 +913,6 @@ INCLUDE_ASM("bx/bxstringctor", cSetupMan_handleWithdrawEcho);
 #ifdef SKIP_ASM
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 
 
 /**
@@ -977,7 +940,6 @@ INCLUDE_ASM("bx/bxstringctor", cSetupMan_handleHostCharPick);
 #ifdef SKIP_ASM
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 
 /**
  * Handles the host's character pick on the client: takes the host's state, records the opponent's character and posts
@@ -1009,7 +971,6 @@ INCLUDE_ASM("bx/bxstringctor", cSetupMan_handleHostCharConfirm);
 #ifdef SKIP_ASM
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 
 /**
  * Handles the host's character confirmation on the client: takes the host's state, records the opponent's character and
@@ -1040,7 +1001,6 @@ INCLUDE_ASM("bx/bxstringctor", cSetupMan_handleHostWithdraw);
 #ifdef SKIP_ASM
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 
 
 /**
@@ -1068,7 +1028,6 @@ INCLUDE_ASM("bx/bxstringctor", cSetupMan_handleClientBragRow);
 #ifdef SKIP_ASM
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 
 /**
  * Handles the client's highlighted bragging-rights row on the host: posts it as a lobby event.
@@ -1093,7 +1052,6 @@ INCLUDE_ASM("bx/bxstringctor", cSetupMan_handleClientBragRule);
 #ifdef SKIP_ASM
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 
 /**
  * Handles a bragging-rights rule change from the client on the host: posts it as a lobby event.
@@ -1120,7 +1078,6 @@ INCLUDE_ASM("bx/bxstringctor", cSetupMan_handleClientBragLock);
 #ifdef SKIP_ASM
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 
 /**
  * Handles the client locking its bragging-rights panel on the host: advances the state, answers and posts an event.
@@ -1154,7 +1111,6 @@ INCLUDE_ASM("bx/bxstringctor", cSetupMan_handleClientBragUnlock);
 #ifdef SKIP_ASM
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 
 /**
  * Handles the client unlocking its bragging-rights panel on the host: steps the state back, answers and posts an event.
@@ -1180,7 +1136,6 @@ INCLUDE_ASM("bx/bxstringctor", cSetupMan_handleHostBragRow);
 #ifdef SKIP_ASM
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 
 /**
  * Handles the host's highlighted bragging-rights row on the client: posts it as a lobby event.
@@ -1205,7 +1160,6 @@ INCLUDE_ASM("bx/bxstringctor", cSetupMan_handleBragRowMessage);
 #ifdef SKIP_ASM
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 
 /**
  * Handles a type-7 highlighted-row message on the client: posts it as a lobby event with flag 0.
@@ -1229,7 +1183,6 @@ INCLUDE_ASM("bx/bxstringctor", cSetupMan_handleHostBragRule);
 #ifdef SKIP_ASM
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 
 /**
  * Handles a bragging-rights rule change from the host on the client: posts it as a lobby event.
@@ -1256,7 +1209,6 @@ INCLUDE_ASM("bx/bxstringctor", cSetupMan_handleBragRuleMessage);
 #ifdef SKIP_ASM
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 
 /**
  * Handles a type-9 rule-change message on the client: posts it as a lobby event with flag 0.
@@ -1282,7 +1234,6 @@ INCLUDE_ASM("bx/bxstringctor", cSetupMan_handleHostBragLock);
 #ifdef SKIP_ASM
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 
 /**
  * Handles the host locking its bragging-rights panel on the client: takes the host's state and posts an event.
@@ -1307,7 +1258,6 @@ INCLUDE_ASM("bx/bxstringctor", cSetupMan_handleBragLockAnswer);
 #ifdef SKIP_ASM
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 
 /**
  * Handles the host's answer to the client's lock (type 11, sent by cSetupMan_handleClientBragLock): takes the host's state and posts an
@@ -1333,7 +1283,6 @@ INCLUDE_ASM("bx/bxstringctor", cSetupMan_handleHostBragUnlock);
 #ifdef SKIP_ASM
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 
 /**
  * Handles a type-12 unlock message from the host on the client: takes the host's state and posts an event.
@@ -1360,7 +1309,6 @@ INCLUDE_ASM("bx/bxstringctor", cSetupMan_handleBragUnlockMessage);
 #ifdef SKIP_ASM
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 
 /**
  * Handles a type-13 unlock message on the client: takes the state from it and posts an event with flag 0.
@@ -1385,8 +1333,6 @@ INCLUDE_ASM("bx/bxstringctor", _$_Q26online14SetupLockEvent);
 #ifdef SKIP_ASM
 extern "C" void online_Event__Event(online_Event* self, int flags) __asm__("_$_Q26online5Event");
 
-extern "C" void online_SetupLockEvent__SetupLockEvent(online_SetupLockEvent* self, int flags)
-    __asm__("_$_Q26online14SetupLockEvent");
 
 /**
  * Destroys a bragging-rights lock event (type 253) through the base event destructor online_Event__Event.
@@ -1397,7 +1343,7 @@ extern "C" void online_SetupLockEvent__SetupLockEvent(online_SetupLockEvent* sel
  *
  * @param flags  g++ destructor flags, passed on (bit 0 set frees the object)
  */
-extern "C" void online_SetupLockEvent__SetupLockEvent(online_SetupLockEvent* self, int flags)
+extern "C" void _$_Q26online14SetupLockEvent(online_SetupLockEvent* self, int flags)
 {
     online_Event__Event(self, flags);
 }
@@ -1420,18 +1366,15 @@ online_Event* online::SetupLockEvent::clone() const
 //100%
 INCLUDE_ASM("bx/bxstringctor", _$_Q26online16SetupUnlockEvent);
 #ifdef SKIP_ASM
-extern "C" void online_SetupUnlockEvent__SetupUnlockEvent(online_SetupUnlockEvent* self, int flags)
-    __asm__("_$_Q26online16SetupUnlockEvent");
-
 /**
  * Destroys a bragging-rights unlock event (type 254) through the base event destructor online_Event__Event.
  *
  * Slot 1 of online_SetupUnlockEvent_vtbl: g++'s implicit destructor of online::SetupUnlockEvent (symbol
- * _$_Q26online16SetupUnlockEvent), as online_SetupLockEvent__SetupLockEvent.
+ * _$_Q26online16SetupUnlockEvent), as _$_Q26online14SetupLockEvent.
  *
  * @param flags  g++ destructor flags, passed on (bit 0 set frees the object)
  */
-extern "C" void online_SetupUnlockEvent__SetupUnlockEvent(online_SetupUnlockEvent* self, int flags)
+extern "C" void _$_Q26online16SetupUnlockEvent(online_SetupUnlockEvent* self, int flags)
 {
     online_Event__Event(self, flags);
 }
@@ -1451,7 +1394,6 @@ online_Event* online::SetupUnlockEvent::clone() const
 }
 #endif
 
-extern "C" void func_00267468(int, int);
 
 //100%
 INCLUDE_ASM("bx/bxstringctor", func_00269EA0__FPv);
@@ -1486,7 +1428,6 @@ void cAIPath::populateDataWithDefaults()
 //100%
 INCLUDE_ASM("bx/bxstringctor", cAIPath_populateData);
 #ifdef SKIP_ASM
-
 /**
  * Reads one attribute of an AI path from the path file's data.
  *
@@ -1556,7 +1497,6 @@ extern "C" t4Vector cAIPath_getResetPos(cPath* path, float* pathParam)
 //100%
 INCLUDE_ASM("bx/bxstringctor", cAIPath_isResetPermitted);
 #ifdef SKIP_ASM
-
 /**
  * Returns whether a reset is allowed at position @p x along an AI path: not inside any PE_DisableReset event.
  *
@@ -1667,7 +1607,6 @@ bool cTrackPath::isForkInPath(float ldist, float hdist)
 //100%
 INCLUDE_ASM("bx/bxstringctor", cTrackPath_getFinishLineParam);
 #ifdef SKIP_ASM
-
 /**
  * Returns the start position (+0x8) of a track path's first finish-line event (PE_FinishLine), or -1 when it has none.
  *
@@ -1760,7 +1699,6 @@ int cPath::initPath(char* src)
 //100%
 INCLUDE_ASM("bx/bxstringctor", cPath_populateNode);
 #ifdef SKIP_ASM
-
 /**
  * Reads one 16-byte path node: its direction (pathREAD_t3Vector) and its length at +0xC (pathREAD_float).
  *
@@ -1779,8 +1717,6 @@ void cPath::populateNode(char* src, tPathNode* dst)
 //100%
 INCLUDE_ASM("bx/bxstringctor", cPath_populateEvent);
 #ifdef SKIP_ASM
-extern int kEventTypeToUID[];
-
 /**
  * Reads one 16-byte path event: its type code, argument and start and end positions.
  *
@@ -2231,7 +2167,6 @@ extern "C" float cPath_intersectPath1(cPath* self, const sBXVec4_A638& cursor, s
 //100%
 INCLUDE_ASM("bx/bxstringctor", cPath_getPathHeading);
 #ifdef SKIP_ASM
-
 // A path segment's direction as a vector (x, y, z, 0). Returning one constructs it in the caller's result.
 struct cPath::tPathHeading : tPathNode {
     tPathHeading(const tPathNode& segment)
@@ -2269,7 +2204,6 @@ cPath::tPathHeading cPath::getPathHeading(float pathParam)
 //100%
 INCLUDE_ASM("bx/bxstringctor", cPath_findEvent);
 #ifdef SKIP_ASM
-
 /**
  * Returns the path's first event whose type (+0x0) is @p firstKey and argument (+0x4) is @p secondKey.
  *
@@ -2295,7 +2229,6 @@ tPathEventNode* cPath::findEvent(int firstKey, int secondKey)
 //100%
 INCLUDE_ASM("bx/bxstringctor", cPath_findEvent1);
 #ifdef SKIP_ASM
-
 /**
  * Returns the path's first event whose type (+0x0) is @p key.
  *
@@ -2321,7 +2254,6 @@ tPathEventNode* cPath::findEvent1(int key)
 //100%
 INCLUDE_ASM("bx/bxstringctor", cPath_getProximity);
 #ifdef SKIP_ASM
-
 /**
  * Returns how far a point is outside a path's bounding box: the largest per-axis distance, 0 inside.
  *
@@ -2403,7 +2335,6 @@ done:
 //100%
 INCLUDE_ASM("bx/bxstringctor", cPath_getPathPos);
 #ifdef SKIP_ASM
-
 struct sBXPathSeg {
     float x, y, z;   // direction
     float len;       // 0xC
@@ -2505,7 +2436,6 @@ t4Vector cPath::getPathPos(int* inRange, float pathParam)
 //100%
 INCLUDE_ASM("bx/bxstringctor", cPath_getLength);
 #ifdef SKIP_ASM
-
 /**
  * Returns the total length of the path.
  *
@@ -2654,7 +2584,6 @@ int cPathSys::isPathfileLoaded()
 //100%
 INCLUDE_ASM("bx/bxstringctor", cPathSys_resolvePaths);
 #ifdef SKIP_ASM
-
 /**
  * Parses the loaded path data (+0x48) into the path system's startpoints, AI paths, track paths and checkpoints.
  *
@@ -2681,9 +2610,6 @@ void cPathSys::resolvePaths()
 //100%
 INCLUDE_ASM("bx/bxstringctor", cPathSys_appendPaths);
 #ifdef SKIP_ASM
-void cMemMan_free(void*);
-extern "C" char* FILE_loadpack(const char* name, int flags);
-
 /**
  * Loads a further path file and parses only its AI and track paths into the path system.
  *
@@ -2715,8 +2641,6 @@ void cPathSys::appendPaths(const char* name)
 //100%
 INCLUDE_ASM("bx/bxstringctor", cPathSys_purgePaths);
 #ifdef SKIP_ASM
-void cMemMan_free(void*);
-
 /**
  * Frees the loaded path data of the path system.
  *
@@ -2796,7 +2720,6 @@ int cPathSys::getNearResetPaths(const t4Vector& position, void** out, int maxOut
 //100%
 INCLUDE_ASM("bx/bxstringctor", cPathSys_getNearAIPaths);
 #ifdef SKIP_ASM
-
 extern "C" float cPath_getProximity(cPath* self, float* p);
 
 /**

@@ -35,7 +35,9 @@
 #include "be/beinterface.h"
 #include "ai/ridermetrix.h"
 
+struct cBECharProfileDB;
 struct cReplayFramePtr;
+
 
 // A profile's last finished event: its rider stats and finishing rank (On Tour tLastEventRiderStats, 0xB4 there).
 struct tLastEventRiderStats {
@@ -135,6 +137,8 @@ struct cBEScoreInterface : public cBEInterface {
         __asm__("cBEScoreInterface_processRiderStats");
     static void processRiderBest(int rider, const tRiderStats* statsArg, int eventPoints, int eventTime)
         __asm__("cBEScoreInterface_processRiderBest");
+
+    static void* noHighScoreText __asm__("cBEScoreInterface_noHighScoreText");
 };
 
 CHECK_OFFSET(cBEScoreInterface, bNewHighScore, 0x10);
@@ -145,5 +149,7 @@ RETAIL_VTABLE_ALIAS("_vt$17cBEScoreInterface", "cBEScoreInterface_vtbl")
 
 // The one score interface (On Tour: cBEScoreInterface::instance), created by cBEScoreInterface_getThis.
 extern cBEScoreInterface* cBEScoreInterface_instance;
+
+extern "C" void cBEScoreInterface_processHighlight(cBECharProfileDB* rec, int idx, int score);
 
 #endif /* BE_BEINTSCORE_H */

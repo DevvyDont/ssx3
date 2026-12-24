@@ -207,6 +207,10 @@ struct cFEStateCharEquip : public cFEState {
     virtual void onGainFocus(cUIState* pPrevState) __asm__("cFEStateCharEquip_onGainFocus");
     virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int kind, unsigned int idx)
         __asm__("cFEStateCharEquip_onWidgetMenu");
+
+    static char* checkWidgetNameTable[] __asm__("cFEStateCharEquip_checkWidgetNameTable");
+    static char* slotWidgetNameTable[] __asm__("cFEStateCharEquip_slotWidgetNameTable");
+    static int polyLimit __asm__("cFEStateCharEquip_polyLimit");
 };
 
 CHECK_OFFSET(cFEStateCharEquip, mpTitleText, 0x048);
@@ -264,5 +268,12 @@ CHECK_OFFSET(cFEStateCharEquip, mCanSwitchMode, 0xAE4);
 CHECK_OFFSET(cFEStateCharEquip, unk_AE8, 0xAE8);
 CHECK_SIZE(cFEStateCharEquip, 0xAF0);
 RETAIL_VTABLE_ALIAS("_vt$17cFEStateCharEquip", "cFEStateCharEquip_vtbl")
+
+extern const int kBolt_None;
+extern int kBolt_boardGroup;
+extern void* cFEStateCharEquip_vtbl[];
+
+extern "C" const char* getDollarString(int amount);
+extern "C" int cFEStateCharEquip_buildItemList(void* selfv, int cat);
 
 #endif /* FE_FESTATECHAREQUIP_H */

@@ -12,6 +12,9 @@
 #include "main/ssxapp.h"
 #include "camera/trigger/triggeralgorithms.h"
 #include "replay/replay.h"
+#include "bx/cubicspline.h"
+#include "bx/mathconst.h"
+#include "bx/memnew.h"
 #if !RETAIL_VTABLES
 // Host build: the classes the factory constructs by name (the PS2 build calls their constructors by their C
 // names), placement new for the two built in memory allocated ahead of their constructor arguments, and the
@@ -20,14 +23,12 @@
 #include "camera/race/directionchasealgo.h"
 #include "camera/race/racealgorithms.h"
 #include "placementnew.h"
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 #endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("camera/cameraalgorithms", cChaseCameraController_createChaseAlgorithmBlend);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void* cMemMan_alloc(unsigned int size, const char* tag, int flags, int d);
 
 
 // The vector types cCTBoundObjLine::worldPoint1 / worldPoint2 and cCTSpline::worldPoint return by value
@@ -390,9 +391,6 @@ void cChaseCameraController::createChaseAlgorithmBlend(int kind, cCTAction* acti
 //100%
 INCLUDE_ASM("camera/cameraalgorithms", cSimpleCamera_cSimpleCamera);
 #ifdef SKIP_ASM
-
-extern t4Vector t4vect_XAxis;
-
 /**
  * Constructs the simple camera base: an identity-ish pose looking down the X axis.
  *
@@ -454,9 +452,6 @@ void cSimpleCamera::init(float x, float y, float z, int)
 //100%
 INCLUDE_ASM("camera/cameraalgorithms", cSimpleCamera_getHeading);
 #ifdef SKIP_ASM
-
-extern "C" float func_0031C228(float);
-
 static inline float atan2_15D780(float y, float x, float zero)
 {
     if (x == zero) {
@@ -497,9 +492,6 @@ float cSimpleCamera::getHeading()
 //100%
 INCLUDE_ASM("camera/cameraalgorithms", cSimpleCamera_getPitch);
 #ifdef SKIP_ASM
-
-extern "C" float func_0031C128(float x);
-
 /**
  * Returns the camera's pitch: the arcsine (func_0031C128) of z over the length of the axis Pose's quaternion turns y
  * onto.
@@ -520,8 +512,6 @@ float cSimpleCamera::getPitch()
 //100%
 INCLUDE_ASM("camera/cameraalgorithms", cSimpleCamera_updateCamMat);
 #ifdef SKIP_ASM
-
-
 extern char CamAxisFlip[];
 
 /**
@@ -555,7 +545,6 @@ void cSimpleCamera::updateCamMat()
 //100%
 INCLUDE_ASM("camera/cameraalgorithms", cCamera_invalidateSafePosition);
 #ifdef SKIP_ASM
-
 /**
  * Marks the first view camera's last safe position as invalid, so it is not used again until re-established.
  *
@@ -574,7 +563,6 @@ void cCamera::invalidateSafePosition()
 //100%
 INCLUDE_ASM("camera/cameraalgorithms", cCamera_snapChaseControllers);
 #ifdef SKIP_ASM
-
 /**
  * Snaps the chase controller of each view's camera.
  *
@@ -596,8 +584,6 @@ void cCamera::snapChaseControllers()
 //100%
 INCLUDE_ASM("camera/cameraalgorithms", cCamera_onRestart);
 #ifdef SKIP_ASM
-
-
 /**
  * Resets the cameras after a restart: re-arms the camera triggers and restarts each view's chase camera.
  *

@@ -14,11 +14,21 @@
 #include "ui/uitext.h"
 #include "pc_hook.h"
 #include "be/be.h"
+#include "bx/bxutil.h"
+#include "bx/memnew.h"
+#include "fe/festaterewards.h"
+#include "fe/hudradar.h"
+#include "fe/ovstatehud.h"
+#include "fe/ovstatemanager.h"
+#include "fe/ovstates.h"
+#include "fe/uitemplatemap.h"
+#include "libc.h"
+#include "main/ssxappdtor.h"
+#include "sound/audiointerface.h"
 #if !RETAIL_VTABLES
 // Host build: the classes constructed and the game's tagged operator new (cMemMan_alloc) for the new-expressions
 // below; the PS2 build calls the constructors by their C names.
 #include "fe/festateaudiooptions.h"
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 #endif /* !RETAIL_VTABLES */
 
 //100%
@@ -30,19 +40,14 @@ INCLUDE_ASM("fe/ovtemplatepausemenu", cOVTemplate_PauseMenu_onCreateScreen);
 // Declarations shared by the functions of this unit.
 struct cUIText;
 
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 
 
 
 
 
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
 
 
-extern unsigned char cOVTemplate_PauseMenu_mSelectedMenuIndex;
 
-extern "C" void cOVStateManager_addPDATemplate();
-extern "C" void* memset(void* dst, int c, int n);
 extern char* str_H_J[];
 
 
@@ -119,7 +124,7 @@ void cOVTemplate_PauseMenu::onCreateScreen()
     }
     cUIMenu* menu = (cUIMenu*)self->mpPauseScreen->getObjectByHashName(GetHashValue32("Menu"));
     if (menu != 0) {
-        menu->setSelectedByIndex(cOVTemplate_PauseMenu_mSelectedMenuIndex);
+        menu->setSelectedByIndex(cOVTemplate_PauseMenu::mSelectedMenuIndex);
     }
     if (!PC_HOOK_HANDLED(pause_live, SSXApp->Game)) // PC: online, the race's sound plays on (pc/net/pause.cpp)
         cAudioInterface_bxAudio()->PauseAudio();
@@ -129,9 +134,6 @@ void cOVTemplate_PauseMenu::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/ovtemplatepausemenu", cOVTemplate_PauseMenu_onGainTransition);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern char* gMenuItemIcons[];
 extern char str_pct_s_group[];
 
 /**
@@ -174,14 +176,6 @@ bool cOVTemplate_PauseMenu::onGainTransition(bool)
 //100%
 INCLUDE_ASM("fe/ovtemplatepausemenu", cOVTemplate_PauseMenu_onGainFocus);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern unsigned char cOVTemplate_PauseMenu_mSelectedMenuIndex;
-extern tARGB cOVTemplate_PauseMenu_selectedLockedColour;
-extern tARGB cOVTemplate_PauseMenu_selectedColour;
-extern tARGB cOVTemplate_PauseMenu_lockedColour;
-extern tARGB cOVTemplate_PauseMenu_regularColour;
-
 /**
  * Recolours the pause menu rows for focus (selected or not, enabled or disabled), then gives the state focus.
  *
@@ -198,17 +192,17 @@ void cOVTemplate_PauseMenu::onGainFocus(cUIState* pPrevState)
                      obj = mpPauseScreen->getObjectByHashName(GetHashValue32(buf)),
                      i < mPauseMenuNumOptions)) {
         if (obj != 0) {
-            if (i == cOVTemplate_PauseMenu_mSelectedMenuIndex) {
+            if (i == cOVTemplate_PauseMenu::mSelectedMenuIndex) {
                 if (*(int*)(flags + (*sel << 2)) != 0) {
-                    obj->setColour(cOVTemplate_PauseMenu_selectedColour);
+                    obj->setColour(cOVTemplate_PauseMenu::selectedColour);
                 } else {
-                    obj->setColour(cOVTemplate_PauseMenu_selectedLockedColour);
+                    obj->setColour(cOVTemplate_PauseMenu::selectedLockedColour);
                 }
             } else {
                 if (*(int*)(flags + (*sel << 2)) != 0) {
-                    obj->setColour(cOVTemplate_PauseMenu_regularColour);
+                    obj->setColour(cOVTemplate_PauseMenu::regularColour);
                 } else {
-                    obj->setColour(cOVTemplate_PauseMenu_lockedColour);
+                    obj->setColour(cOVTemplate_PauseMenu::lockedColour);
                 }
             }
         }
@@ -233,14 +227,7 @@ void cOVTemplate_PauseMenu::onLoseFocus(cUIState*)
 //100%
 INCLUDE_ASM("fe/ovtemplatepausemenu", cOVTemplate_PauseMenu_onUpdate);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 class cUIScreen;
-extern "C" int countUnreadMessages(void);
-extern "C" void cOVStateManager_removePDATemplate(void);
-extern int cPauseState_Flags;
-extern int cPauseState_StackIdx;
-extern int cPauseState_Stack[];
-extern int cPauseState_FlagsTable[];
 
 /**
  * Pulses the "NewMail" icon while messages are waiting and closes the pause menu when an online pause times
@@ -342,27 +329,10 @@ INCLUDE_ASM("fe/ovtemplatepausemenu", cOVTemplate_PauseMenu_onWidgetEvent);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct cUIText;
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern "C" void cOVStateManager_removePDATemplate(void);
-extern "C" void cOVStateManager_triggerOverlay(int cmd);
 extern "C" void* cFEStateAudioOptions_cFEStateAudioOptions(void* mem, void* owner, int a2, int a3);
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern "C" void cOVTemplate_PauseMenu_setPDAIconColor(cOVTemplate_PauseMenu* self, int idx, bool on);
-extern int cPauseState_Flags;
-extern int cPauseState_StackIdx;
-extern int cPauseState_Stack[];
-extern int cPauseState_FlagsTable[];
-extern unsigned char cOVTemplate_PauseMenu_mSelectedMenuIndex;
-extern int cUITemplate_MAP_mMapStyle;
-extern int cOVStateManager_mIsPauseDialog;
 extern char* str_H_J_b[];
-extern tARGB cOVTemplate_PauseMenu_selectedLockedColour;
-extern tARGB cOVTemplate_PauseMenu_selectedColour;
-extern tARGB cOVTemplate_PauseMenu_lockedColour;
-extern tARGB cOVTemplate_PauseMenu_regularColour;
 
-extern cUISoundInterface gUISoundNull;
 
 static inline void stopReplay_PMWE()
 {
@@ -402,7 +372,7 @@ void cOVTemplate_PauseMenu::onWidgetEvent(cUIThing* pWidget, unsigned int event)
             return;
         }
         snd->playSound(6);
-        cOVTemplate_PauseMenu_mSelectedMenuIndex = menu->mScrollItemCurrent;
+        cOVTemplate_PauseMenu::mSelectedMenuIndex = menu->mScrollItemCurrent;
         int frame = mpPauseScreen->getFrameByLabel(GetHashValue32("trans_out"));
         mpPauseScreen->playFrame(frame, 1);
         mScreenExiting = 1;
@@ -455,7 +425,7 @@ void cOVTemplate_PauseMenu::onWidgetEvent(cUIThing* pWidget, unsigned int event)
             cOVStateManager_triggerOverlay(0x20);
             break;
         case 11:
-            cUITemplate_MAP_mMapStyle = 2;
+            cUITemplate_MAP::mMapStyle = 2;
             cOVStateManager_triggerOverlay(33);
             break;
         case 12:
@@ -474,9 +444,9 @@ void cOVTemplate_PauseMenu::onWidgetEvent(cUIThing* pWidget, unsigned int event)
     case cUIState::kONGAINFOCUS: {
         if (mScreenExiting == 0) {
             if (mPauseOptionUnlocked[pWidget->mMiscData] != 0)
-                pWidget->setColour(cOVTemplate_PauseMenu_selectedColour);
+                pWidget->setColour(cOVTemplate_PauseMenu::selectedColour);
             else
-                pWidget->setColour(cOVTemplate_PauseMenu_selectedLockedColour);
+                pWidget->setColour(cOVTemplate_PauseMenu::selectedLockedColour);
             if (mScreenExiting == 0)
                 setPDAIconColor(pWidget->mMiscData, true);
         }
@@ -492,9 +462,9 @@ void cOVTemplate_PauseMenu::onWidgetEvent(cUIThing* pWidget, unsigned int event)
         if (mScreenExiting != 0)
             return;
         if (mPauseOptionUnlocked[pWidget->mMiscData] != 0)
-            pWidget->setColour(cOVTemplate_PauseMenu_regularColour);
+            pWidget->setColour(cOVTemplate_PauseMenu::regularColour);
         else
-            pWidget->setColour(cOVTemplate_PauseMenu_lockedColour);
+            pWidget->setColour(cOVTemplate_PauseMenu::lockedColour);
         if (mScreenExiting == 0)
             setPDAIconColor(pWidget->mMiscData, false);
         break;
@@ -525,9 +495,6 @@ bool cOVTemplate_PauseMenu::onInputBegin(cUIInput*)
 INCLUDE_ASM("fe/ovtemplatepausemenu", cOVTemplate_PauseMenu_setPDAIconColor);
 #ifdef SKIP_ASM
 struct cUIScreen;
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern char* gMenuItemIcons[];
 
 /**
  * Plays an option's PDA icon animation: "<icon>_S" when it gains focus, "<icon>_R" (release) when it loses
@@ -560,8 +527,6 @@ void cOVTemplate_PauseMenu::setPDAIconColor(int idx, bool on)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/ovtemplatepausemenu", cOVState_PAUSE_COMPETE_onCreateScreen);
 #ifdef SKIP_ASM
-extern int gPauseCompeteMenu[];
-
 /**
  * Builds pause overlay 1's screen: sets its 6 menu options from gPauseCompeteMenu, then runs the shared pause-menu screen
  * setup.
@@ -586,8 +551,6 @@ void cOVState_PAUSE_COMPETE::onCreateScreen()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/ovtemplatepausemenu", cOVState_PAUSE_BIGCHAL_onCreateScreen);
 #ifdef SKIP_ASM
-extern int gPauseBigChallengeMenu[];
-
 /**
  * Builds pause overlay 2's screen: sets its 6 menu options from gPauseBigChallengeMenu, then runs the shared pause-menu screen
  * setup.
@@ -612,8 +575,6 @@ void cOVState_PAUSE_BIGCHAL::onCreateScreen()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/ovtemplatepausemenu", cOVState_PAUSE_FREERIDE_onCreateScreen);
 #ifdef SKIP_ASM
-extern int gPauseFreerideMenu[];
-
 /**
  * Builds pause overlay 3's screen: sets its 7 menu options from gPauseFreerideMenu, then runs the shared pause-menu screen
  * setup.
@@ -638,8 +599,6 @@ void cOVState_PAUSE_FREERIDE::onCreateScreen()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/ovtemplatepausemenu", cOVState_PAUSE_SPOKE_onCreateScreen);
 #ifdef SKIP_ASM
-extern int gPauseSpokeMenu[];
-
 /**
  * Builds pause overlay 4's screen: sets its 5 menu options from gPauseSpokeMenu, then runs the shared pause-menu screen
  * setup.
@@ -664,8 +623,6 @@ void cOVState_PAUSE_SPOKE::onCreateScreen()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/ovtemplatepausemenu", cOVState_PAUSE_QUICKPLAY_onCreateScreen);
 #ifdef SKIP_ASM
-extern int gQuickPlayMenu[];
-
 /**
  * Builds pause overlay 5's screen: sets its 5 menu options from gQuickPlayMenu, then runs the shared pause-menu screen
  * setup.
@@ -690,9 +647,6 @@ void cOVState_PAUSE_QUICKPLAY::onCreateScreen()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/ovtemplatepausemenu", cOVState_PAUSE_ONLINE_onCreateScreen);
 #ifdef SKIP_ASM
-extern int gOnlinePauseMenu[];
-extern int gSystemInitiatedPauseMenu[2];
-
 /**
  * Online pause overlay: fills in its menu items before the pause menu screen is built.
  *

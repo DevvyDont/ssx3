@@ -37,4 +37,10 @@ struct cGenericStreamPause : cStreamPause {
 };
 RETAIL_VTABLE_ALIAS("_vt$19cGenericStreamPause", "cGenericStreamPause_vtbl")
 
+extern int kNullNameField_main;
+extern int kNullNameField_main_word1;
+extern void* cStreamPause_vtbl[];
+
+extern "C" void func_00242EB8(int init, int prio);
+
 #endif /* MAIN_STREAMPAUSE_H */

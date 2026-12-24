@@ -90,4 +90,12 @@ CHECK_OFFSET(cCubicSplineInterpolant, MaxX, 0x004);
 CHECK_OFFSET(cCubicSplineInterpolant, CubicSplines, 0x008);
 CHECK_SIZE(cCubicSplineInterpolant, 0xC);
 
+extern char bxIop_object;
+extern char gBlockMan[];
+extern int cd_trayCheckPendingFlag;
+extern unsigned int cd_discTrayOpenedFlag;
+
+extern "C" float func_0031C128(float x);
+extern "C" float func_0031C228(float x);
+
 #endif /* BX_CUBICSPLINE_H */

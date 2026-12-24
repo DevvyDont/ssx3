@@ -145,6 +145,8 @@ struct cPS2ExecutionMan : cExecutionMan {
     void runTimerThread() __asm__("cPS2ExecutionMan_runTimerThread");
     void runLoaderThread() __asm__("cPS2ExecutionMan_runLoaderThread");
     static void signalTimer() __asm__("cPS2ExecutionMan_signalTimer");
+
+    static int loaderThreadId __asm__("cPS2ExecutionMan_loaderThreadId");
 };
 
 CHECK_OFFSET(cPS2ExecutionMan, mHaltSema, 0x0000C);
@@ -169,5 +171,7 @@ CHECK_OFFSET(cPS2ExecutionMan, mIntcHandlerId, 0x14290);
 CHECK_OFFSET(cPS2ExecutionMan, unk_14294, 0x14294);
 CHECK_SIZE(cPS2ExecutionMan, 0x142C0);
 RETAIL_VTABLE_ALIAS("_vt$16cPS2ExecutionMan", "cPS2ExecutionMan_vtbl")
+
+extern void* cExecutionMan_vtbl[16];
 
 #endif /* BX_EXECMAN_H */

@@ -29,6 +29,13 @@
 #include "util/cfm_sav.h"
 #include "worldpainter/regiontypes.h"
 #include "visualfx/renderstateman.h"
+#include "bx/bxutil.h"
+#include "bx/cubicspline.h"
+#include "bx/mathconst.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "bx/ps2main.h"
+#include "main/ssxappdtor.h"
 
 // R5900 128-bit GPR quadword, for functions that copy a 16-byte block via a
 // single lq/sq pair instead of word-by-word.
@@ -63,12 +70,6 @@ void cCamera::resetChaseControllerSwitches()
 INCLUDE_ASM("camera/camera", cCamera_cCamera);
 #ifdef SKIP_ASM
 // PORT: cMemMan_alloc is the game's tagged operator new(size, tag, flags, d); bound by asm label.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern t4Vector t4vect_Zero;
-extern t4Vector t4vect_XAxis;
-extern t4Vector t4vect_YAxis;
-extern t4Vector t4vect_ZAxis;
-extern t4Vector t4vect_Origin;
 
 /**
  * Constructs a rider's game camera with its three controllers.
@@ -119,8 +120,6 @@ cCamera::~cCamera()
 //100%
 INCLUDE_ASM("camera/camera", cCamera_init);
 #ifdef SKIP_ASM
-extern void* cRiderCameraTarget_vtbl[];
-
 /**
  * Sets up the camera for one view: limits, controllers, rider target and stream focus.
  *
@@ -302,8 +301,6 @@ INCLUDE_ASM("camera/camera", InitCamShakeValuesTable);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 // [O] On Tour: float kCamShakeValues[5][4] (one row per shake type: time step, time variance, weight, fade distance).
-extern float kCamShakeValues[5][4];
-extern int kCamShakeDependsOnDistance[5];
 
 /**
  * Fills the camera-shake table: five 16-byte entries at kCamShakeValues, one per shake type, and their flags kCamShakeDependsOnDistance.
@@ -414,9 +411,7 @@ struct sCamShake {
 
 extern sCamShake kCamShakeValues_E460[5] __asm__("kCamShakeValues");
 
-extern int kCamShakeDependsOnDistance[5];
 
-extern int cPauseState_Flags;
 extern "C" void cLookAtChaseAlgorithm_updateCameraShake(cLookAtChaseAlgorithm* self, int flag, int sel, float base, float spread, float r);
 
 /**
@@ -475,11 +470,7 @@ INCLUDE_ASM("camera/camera", cCamera_updateCamMat);
 #include "bx/math3d.h"
 
 extern "C" void cCamera_avoidGround(void*);                                   // cCamera::avoidGround
-extern "C" void cLookAtChaseAlgorithm_calcPitchHeading(void* self, int a1);                      // cLookAtChaseAlgorithm::calcPitchHeading(bool)
-extern "C" void cLookAtChaseAlgorithm_calcPose(void* self);                              // cLookAtChaseAlgorithm::calcPose
-extern "C" void cRenderStateMan_update(int, float, float, float);                // cRenderStateMan::update
 extern t4Matrix CamAxisFlip_E668 __asm__("CamAxisFlip");                  // CamAxisFlip
-extern float cRenderStateMan_m_farPlane;                                                // cRenderStateMan::m_farPlane
 
 // A rotation quaternion with EA's constructor, which takes w first (tPose::Q holds it as a t4Vector).
 struct tQuatWXYZ : t4Vector {
@@ -626,7 +617,8 @@ static inline float bracket_E668(float lo, float v, float hi)
  * flip CamAxisFlip times the rotation of Pose's quaternion, translated by minus Pose's position; Direction its z column.
  * View, Near and Far are blended from the algorithms by lens weight (list node +0x4). Last, cRenderStateMan_update runs
  * for view ViewIndex + 6 at the camera's x/y, Far is capped by that view's draw distance (cRenderStateMan_DrawDistance) with MinNear
- * as the floor and stored in cRenderStateMan_m_farPlane (the render far plane), and View is clamped to [0, MaxView] and Near and Far to
+ * as the floor and stored in cRenderStateMan::m_farPlane (the render far plane), and View is clamped to [0, MaxView]
+ * and Near and Far to
  * [MinNear, MaxFar].
  */
 void cCamera::updateCamMat()
@@ -695,7 +687,7 @@ void cCamera::updateCamMat()
     }
     cRenderStateMan_update(ViewIndex + 6, Pose.P.x, Pose.P.y, -99999.0f);
     Far = bracket_E668(MinNear, Far, cRenderStateMan::DrawDistance(ViewIndex + 6));
-    cRenderStateMan_m_farPlane = Far;
+    cRenderStateMan::m_farPlane = Far;
     View = bracket_E668(0.0f, View, MaxView);
     Near = bracket_E668(MinNear, Near, MaxFar);
     Far = bracket_E668(MinNear, Far, MaxFar);
@@ -706,7 +698,6 @@ void cCamera::updateCamMat()
 //100%
 INCLUDE_ASM("camera/camera", cCamera_updateStreamFocus);
 #ifdef SKIP_ASM
-
 extern "C" void cWorldView_setFocus(void* self, unsigned int i, t4Vector* v, float f);
 
 static inline float clamp_15EC98(float v, float lo, float hi)
@@ -769,7 +760,6 @@ void cCamera::switchChaseControllerTargetRider(cRider* value)
 //100%
 INCLUDE_ASM("camera/camera", cCamera_avoidGround);
 #ifdef SKIP_ASM
-
 // Probe hit record filled by cBXNash_terrainIntersect1 (0x80 bytes).
 struct sHit_EE00 {
     t4Vector pos;      // 0x0
@@ -929,7 +919,6 @@ tQuaternion cRiderCameraTarget::getRotation() const
 //100%
 INCLUDE_ASM("camera/camera", cRiderCameraTarget_getVelocity);
 #ifdef SKIP_ASM
-
 /**
  * Returns the rider's velocity.
  *
@@ -1264,7 +1253,6 @@ INCLUDE_ASM("camera/camera", cRiderCameraTarget_getLandingAngle);
 // From peak3project's fork (github.com/peak3project/ssx3).
 #include "bx/math3d.h"
 
-extern "C" float func_0031C128(float x);
 
 /**
  * Returns the angle at which the target rider's predicted landing meets the ground.
@@ -1371,11 +1359,6 @@ cBasicCameraAlgorithm::cBasicCameraAlgorithm()
 //100%
 INCLUDE_ASM("camera/camera", cBasicCameraAlgorithm_getPose);
 #ifdef SKIP_ASM
-
-
-
-extern t4Matrix t4mat_Identity_15F9B8 __asm__("t4mat_Identity");
-extern "C" void fSinCos(float* sout, float* cout, float x);
 extern "C" tPose tPose_tPose_15F9B8(t4Matrix* m) __asm__("tPose_tPose");
 
 static inline void SinCos_15F9B8(float* s, float* c, float angle)
@@ -1428,7 +1411,7 @@ static inline void RotAxis_15F9B8(t4Matrix* m, const t4Vector& axis, float angle
 tPose cBasicCameraAlgorithm::getPose()
 {
     t4Matrix poseMatrix;
-    Mat4CopySetReorderVolatile(&poseMatrix, &t4mat_Identity_15F9B8);
+    Mat4CopySetReorderVolatile(&poseMatrix, &t4mat_Identity);
     Mat4TranslateLocalSetReorderVolatile(&poseMatrix, *(&Position));
     RotAxis_15F9B8(&poseMatrix, t4vect_YAxis, -Pitch);
     RotAxis_15F9B8(&poseMatrix, t4vect_ZAxis, Heading);
@@ -1462,9 +1445,6 @@ void cManualCameraAlgorithm::snap(int)
 //100%
 INCLUDE_ASM("camera/camera", cManualCameraAlgorithm_update);
 #ifdef SKIP_ASM
-extern "C" float fSin(float x);
-extern "C" float fCos(float x);
-
 // A t4Vector with EA's constructors and in-place add (ours has none).
 struct t4VectorSum : t4Vector {
     t4VectorSum() {}
@@ -1607,8 +1587,6 @@ cCameraJitterer::cCameraJitterer()
 //100%
 INCLUDE_ASM("camera/camera", cCameraJitterer_updatePositionalJitter);
 #ifdef SKIP_ASM
-int BXrand();
-
 // Uniform float in [0, 1) built from the random mantissa bits.
 static inline float randf_160028()
 {
@@ -1616,7 +1594,7 @@ static inline float randf_160028()
         int i;
         float f;
     } u;
-    u.i = (BXrand() & 0x7FFFFF) | 0x3F800000;
+    u.i = ((int)BXrand() & 0x7FFFFF) | 0x3F800000;
     return u.f - 1.0f;
 }
 
@@ -1656,8 +1634,6 @@ void cCameraJitterer::updatePositionalJitter(float amount)
 //100%
 INCLUDE_ASM("camera/camera", cCameraJitterer_updateRollJitter);
 #ifdef SKIP_ASM
-int BXrand();
-
 // Uniform float in [0, 1) built from the random mantissa bits.
 static inline float randf_160130()
 {
@@ -1665,7 +1641,7 @@ static inline float randf_160130()
         int i;
         float f;
     } u;
-    u.i = (BXrand() & 0x7FFFFF) | 0x3F800000;
+    u.i = ((int)BXrand() & 0x7FFFFF) | 0x3F800000;
     return u.f - 1.0f;
 }
 
@@ -1701,9 +1677,6 @@ void cCameraJitterer::updateRollJitter(float amount)
 //100%
 INCLUDE_ASM("camera/camera", cCameraJitterer_getPositionalJitter);
 #ifdef SKIP_ASM
-extern "C" float fSin(float x);
-extern "C" float fCos(float x);
-
 // A t4Vector with EA's constructors (ours has none).
 struct t4VectorJitter : t4Vector {
     t4VectorJitter() {}
@@ -2040,14 +2013,6 @@ void cMatrixChaseAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* oth
 //100%
 INCLUDE_ASM("camera/camera", cMatrixChaseAlgorithm_update);
 #ifdef SKIP_ASM
-extern "C" float fSin(float x);
-extern "C" float fCos(float x);
-
-
-
-extern "C" void cLookAtChaseAlgorithm_setupChaseData(void* self, cChaseSetup* out, float a, float b, float c, float d,
-                              float e, float f, float g, float h);
-
 static inline void cmNormalize_001607E0(t4Vector& v)
 {
     Vec4DivInPlace(v, Vec4Length(v));
@@ -2095,8 +2060,6 @@ void cMatrixChaseAlgorithm::update()
 //100%
 INCLUDE_ASM("camera/camera", cMatrixChaseAlgorithm_snap);
 #ifdef SKIP_ASM
-extern "C" void cLookAtChaseAlgorithm_snap(void* self, int id);
-
 /**
  * Snaps the matrix chase camera when @p id is the followed rider's subject id.
  *
@@ -2179,7 +2142,6 @@ void cRelativeChaseAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* o
 //100%
 INCLUDE_ASM("camera/camera", cRelativeChaseAlgorithm_update);
 #ifdef SKIP_ASM
-
 /**
  * Runs one frame of a relative chase camera: holds the eye 385.9 units from the rider at Angle around its horizontal
  * travel direction and 53.2 units up, smoothing both points after the first frame.
@@ -2233,8 +2195,6 @@ void cRelativeChaseAlgorithm::update()
 //100%
 INCLUDE_ASM("camera/camera", cRelativeChaseAlgorithm_snap);
 #ifdef SKIP_ASM
-extern "C" void cLookAtChaseAlgorithm_snap(void* self, int id);
-
 /**
  * Snaps the relative chase camera when @p id is the followed rider's subject id.
  *
@@ -2551,8 +2511,6 @@ void cSplineCamAlgorithm::update()
 //100%
 INCLUDE_ASM("camera/camera", cSplineCamAlgorithm_snap);
 #ifdef SKIP_ASM
-extern "C" void cLookAtChaseAlgorithm_snap(void* self, int id);
-
 /**
  * Snaps the spline camera when @p id is the target rider's subject id.
  *
@@ -2671,7 +2629,6 @@ INCLUDE_ASM("camera/camera", cIdleChaseAlgorithm_snap);
 
 
 
-extern "C" void cLookAtChaseAlgorithm_snap(void* self, int id);
 
 // PORT: PS2-only VU0 inline asm (vector plus vector at pointer).
 static inline t4Vector cmAddP_1848(const t4Vector& a, const t4Vector* b)
@@ -2722,9 +2679,6 @@ void cIdleChaseAlgorithm::snap(int id)
 //100%
 INCLUDE_ASM("camera/camera", cChaseCameraController_switchCamera_HardReset);
 #ifdef SKIP_ASM
-
-extern int persistentPlayerChoiceType[2];
-
 /**
  * Fully resets the chase camera's switch state for a view.
  *
@@ -2752,7 +2706,6 @@ void cChaseCameraController::switchCamera_HardReset(int i)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("camera/camera", cChaseCameraController_cChaseCameraController);
 #ifdef SKIP_ASM
-
 /**
  * Constructs a chase camera controller for one view.
  *
@@ -2775,8 +2728,6 @@ cChaseCameraController::cChaseCameraController(int idx, cCamera* camera) : cCame
 //100%
 INCLUDE_ASM("camera/camera", _$_22cChaseCameraController);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-
 /**
  * Destroys the chase camera controller: frees its rider camera target; the base cCameraController destructor then
  * deletes the algorithm list.
@@ -2792,8 +2743,6 @@ cChaseCameraController::~cChaseCameraController()
 //100%
 INCLUDE_ASM("camera/camera", cChaseCameraController_setTarget);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-
 /**
  * Replaces the chase controller's rider target, deleting the old one.
  *
@@ -2861,7 +2810,6 @@ void cChaseCameraController::processInput()
 INCLUDE_ASM("camera/camera", cChaseCameraController_update);
 #ifdef SKIP_ASM
 extern "C" void cChaseCameraController_switchCamera_Volume(cChaseCameraController* self, int mode, int arg, float blend);
-extern int cPauseState_Flags;
 
 
 static inline float Approach_161BB8(float cur, float target, float rate)
@@ -2947,7 +2895,6 @@ void cChaseCameraController::update()
 //100%
 INCLUDE_ASM("camera/camera", cChaseCameraController_addAlgorithm);
 #ifdef SKIP_ASM
-
 /**
  * Adds a chase algorithm to the controller's blend list.
  *
@@ -2975,8 +2922,6 @@ void cChaseCameraController::addAlgorithm(cCameraAlgorithm* algo, float w)
 //100%
 INCLUDE_ASM("camera/camera", cChaseCameraController_switchCamera_UserChange);
 #ifdef SKIP_ASM
-extern int persistentPlayerChoiceType[2];
-
 /**
  * Stores the player's chosen chase camera and switches to it when nothing overrides it.
  *
@@ -2998,7 +2943,6 @@ void cChaseCameraController::switchCamera_UserChange(int type)
 //100%
 INCLUDE_ASM("camera/camera", cChaseCameraController_switchCamera_EndReplay);
 #ifdef SKIP_ASM
-
 /**
  * Leaves replay camera mode and cuts back to the normal chase camera.
  *
@@ -3053,7 +2997,6 @@ void cChaseCameraController::switchCamera_ReplayToggle(int mode)
 //100%
 INCLUDE_ASM("camera/camera", cChaseCameraController_switchCamera_Volume);
 #ifdef SKIP_ASM
-
 /**
  * Switches the chase camera for a camera-trigger volume.
  *
@@ -3084,7 +3027,6 @@ void cChaseCameraController::switchCamera_Volume(int mode, cCTAction* action, fl
 //100%
 INCLUDE_ASM("camera/camera", cChaseCameraController_switchCamera_Chapter);
 #ifdef SKIP_ASM
-
 /**
  * Re-applies the chase camera at a chapter change.
  *
@@ -3126,7 +3068,6 @@ void cChaseCameraController::switchCamera_SoftReset()
 //100%
 INCLUDE_ASM("camera/camera", cChaseCameraController_switchCamera_Restart);
 #ifdef SKIP_ASM
-
 /**
  * Soft-resets the chase camera and cuts to the player's choice.
  *
@@ -3142,7 +3083,6 @@ void cChaseCameraController::switchCamera_Restart()
 //100%
 INCLUDE_ASM("camera/camera", cChaseCameraController_switchCamera_Slow);
 #ifdef SKIP_ASM
-
 /**
  * Starts the slow-speed chase camera (0x42).
  *
@@ -3300,7 +3240,6 @@ cLookAtChaseAlgorithm::~cLookAtChaseAlgorithm()
 //100%
 INCLUDE_ASM("camera/camera", cLookAtChaseAlgorithm_updateAlgorithm);
 #ifdef SKIP_ASM
-
 /**
  * Runs one frame of the chase camera: snaps first when DoSnap is set, then updates through its virtuals.
  *
@@ -3333,8 +3272,6 @@ extern "C" void func_00162560(void) {
 //100%
 INCLUDE_ASM("camera/camera", cLookAtChaseAlgorithm_setupChaseData);
 #ifdef SKIP_ASM
-
-
 static inline t4Vector cmLerp_162568(const t4Vector& a, const t4Vector& b, float t)
 {
     t4Vector r = Vec4Add(Vec4Scale(a, t), Vec4Scale(b, 1.0f - t));
@@ -3488,10 +3425,6 @@ void cLookAtChaseAlgorithm::setupHandplantBlend(cChaseSetup& obj)
 //100%
 INCLUDE_ASM("camera/camera", cLookAtChaseAlgorithm_setupHalfPipeCam);
 #ifdef SKIP_ASM
-extern "C" int AITick();
-
-
-
 static inline void Normalize_162A20(t4Vector& v)
 {
     Vec4DivInPlace(v, Vec4Length(v));
@@ -3626,8 +3559,6 @@ void cLookAtChaseAlgorithm::updateCamTargetLate(const cChaseSetup& src, float de
 //100%
 INCLUDE_ASM("camera/camera", cLookAtChaseAlgorithm_setupCamDirection);
 #ifdef SKIP_ASM
-extern "C" float func_0031C128(float x);
-
 static inline void Normalize_162C78(t4Vector& v)
 {
     Vec4DivInPlace(v, Vec4Length(v));
@@ -3871,7 +3802,6 @@ INCLUDE_ASM("camera/camera", cLookAtChaseAlgorithm_updateLateralShift);
 #include "bx/math3d.h"
 
 
-extern "C" void* cLookAtChaseAlgorithm_verify(void* self);
 
 // PORT: PS2-only VU0 inline asm (vector subtract).
 static inline t4Vector Sub_163158(const t4Vector& a, const t4Vector& b)
@@ -4101,7 +4031,6 @@ void cLookAtChaseAlgorithm::updateDropWithSpeed(cChaseSetup* src, float dropPerS
 //100%
 INCLUDE_ASM("camera/camera", cLookAtChaseAlgorithm_updateFOVWithSpeed);
 #ifdef SKIP_ASM
-extern "C" void* cLookAtChaseAlgorithm_verify(void* self);
 /**
  * Widens the field of view with speed and boost.
  *
@@ -4135,9 +4064,6 @@ void cLookAtChaseAlgorithm::updateFOVWithSpeed(const cChaseSetup& obj, float fOV
 //100%
 INCLUDE_ASM("camera/camera", cLookAtChaseAlgorithm_updateHandplant);
 #ifdef SKIP_ASM
-extern "C" void* cLookAtChaseAlgorithm_verify(void* self);
-
-
 /**
  * Handles the eye around handplants: holds the look vector while planted, eases back afterwards and adds a smoothed
  * rise.
@@ -4254,38 +4180,34 @@ extern "C" int doRenderAirTargetGraph(void) {
 //100%
 INCLUDE_ASM("camera/camera", getAirPositionCamCSI);
 #ifdef SKIP_ASM
-extern cCubicSplineInterpolant* cLookAtChaseAlgorithm_curAirPositionSpline;
-
 /**
- * Returns cLookAtChaseAlgorithm_curAirPositionSpline: the AirPositionSpline that cLookAtChaseAlgorithm_updateAirCam evaluated this frame, or 0.
+ * Returns cLookAtChaseAlgorithm::curAirPositionSpline: the AirPositionSpline that cLookAtChaseAlgorithm_updateAirCam
+ * evaluated this frame, or 0.
  *
- * @return the spline's address (0 when no air curve is running; cLookAtChaseAlgorithm_airSplineActiveFlag is the matching flag)
+ * @return the spline's address (0 when no air curve is running; cLookAtChaseAlgorithm::airSplineActiveFlag is the
+ * matching flag)
  */
 extern "C" cCubicSplineInterpolant* getAirPositionCamCSI(void) {
-    return cLookAtChaseAlgorithm_curAirPositionSpline;
+    return cLookAtChaseAlgorithm::curAirPositionSpline;
 }
 #endif
 //100%
 INCLUDE_ASM("camera/camera", getAirTargetCamCSI);
 #ifdef SKIP_ASM
-extern cCubicSplineInterpolant* cLookAtChaseAlgorithm_curAirTargetSpline;
-
 /**
- * Returns cLookAtChaseAlgorithm_curAirTargetSpline: the AirTargetSpline that cLookAtChaseAlgorithm_updateAirCam evaluated this frame, or 0.
+ * Returns cLookAtChaseAlgorithm::curAirTargetSpline: the AirTargetSpline that cLookAtChaseAlgorithm_updateAirCam
+ * evaluated this frame, or 0.
  *
  * @return the spline's address (0 when no air curve is running)
  */
 extern "C" cCubicSplineInterpolant* getAirTargetCamCSI(void) {
-    return cLookAtChaseAlgorithm_curAirTargetSpline;
+    return cLookAtChaseAlgorithm::curAirTargetSpline;
 }
 #endif
 
 //100%
 INCLUDE_ASM("camera/camera", cLookAtChaseAlgorithm_updateAirCam);
 #ifdef SKIP_ASM
-
-extern int cLookAtChaseAlgorithm_airSplineActiveFlag;
-
 // 0 below lo, 1 above hi, linear in between.
 static inline float Ramp_1635F8(const float& x, float lo, float hi)
 {
@@ -4324,7 +4246,8 @@ static inline float Lerp_1635F8(float a, float b, float t)
  * and sets ApplyingFullAirFunc. At 0 it builds AirTargetSpline and AirPositionSpline with the same keys stretched to
  * the total air time (slot 12) and scaled by amplitude * VerticalJumpFactor * a smoothstep of the air time over
  * 1.7..2.8 s, and sets ApplyingAirFunc. Running curves are evaluated (cCubicSplineInterpolant_evaluate,
- * cCubicSplineInterpolant::evaluate) into the Last*Delta fields; cLookAtChaseAlgorithm_airSplineActiveFlag, cLookAtChaseAlgorithm_curAirPositionSpline and cLookAtChaseAlgorithm_curAirTargetSpline publish the
+ * cCubicSplineInterpolant::evaluate) into the Last*Delta fields; cLookAtChaseAlgorithm::airSplineActiveFlag,
+ * cLookAtChaseAlgorithm::curAirPositionSpline and cLookAtChaseAlgorithm::curAirTargetSpline publish the
  * active air splines. On landing AirExitSmoothness is set (0.93 toward @p exitSmoothness over 1.2..2.2 s of full-air
  * time, then halfway toward 1 for landing angles 1.05..1.4, slot 23), the curves stop, and from then on the deltas
  * decay by it each frame. The deltas, blended by AirCamTimeInAir / @p blendTime and scaled by eye distance / 300,
@@ -4467,14 +4390,14 @@ void cLookAtChaseAlgorithm::updateAirCam(const cChaseSetup& info, float fullScal
         float yc = AirSplineScalar * AirTargetSpline.evaluate(AirTimeScalar * AirCamTimeInAir);
         LastAirPositionDelta = yd;
         LastAirTargetDelta = yc;
-        cLookAtChaseAlgorithm_airSplineActiveFlag = 1;
+        cLookAtChaseAlgorithm::airSplineActiveFlag = 1;
         // PORT: spline pointers kept in int globals.
-        cLookAtChaseAlgorithm_curAirPositionSpline = &AirPositionSpline;
-        cLookAtChaseAlgorithm_curAirTargetSpline = &AirTargetSpline;
+        cLookAtChaseAlgorithm::curAirPositionSpline = &AirPositionSpline;
+        cLookAtChaseAlgorithm::curAirTargetSpline = &AirTargetSpline;
     } else {
-        cLookAtChaseAlgorithm_airSplineActiveFlag = 0;
-        cLookAtChaseAlgorithm_curAirPositionSpline = 0;
-        cLookAtChaseAlgorithm_curAirTargetSpline = 0;
+        cLookAtChaseAlgorithm::airSplineActiveFlag = 0;
+        cLookAtChaseAlgorithm::curAirPositionSpline = 0;
+        cLookAtChaseAlgorithm::curAirTargetSpline = 0;
     }
     if (info.Airborne == 0) {
         if (HitGroundSinceStartingAirFunc == 0) {
@@ -4527,7 +4450,6 @@ INCLUDE_ASM("camera/camera", cLookAtChaseAlgorithm_updateViewCam);
 
 
 
-extern "C" void* cLookAtChaseAlgorithm_verify(void* self);
 
 // PORT: PS2-only VU0 inline asm (cross product, w = 0).
 static inline t4Vector Cross_41C0(const t4Vector* a, const t4Vector& b)
@@ -4594,7 +4516,6 @@ void cLookAtChaseAlgorithm::updateViewCam(const cChaseSetup& setup, float side, 
 //100%
 INCLUDE_ASM("camera/camera", cLookAtChaseAlgorithm_updateSlowSpeedCam);
 #ifdef SKIP_ASM
-
 // PORT: PS2-only VU0 inline asm (in-place v *= s).
 static inline void ScaleEq_1643A8(t4Vector& v, float s)
 {
@@ -4719,7 +4640,6 @@ INCLUDE_ASM("camera/camera", cLookAtChaseAlgorithm_updateRailCam);
 // Global vectors and a matrix in .bss that the camera code reads (set up elsewhere at startup).
 
 
-extern "C" void* cLookAtChaseAlgorithm_verify(void* self);
 
 static inline t4Vector cmLerp_1646A0(const t4Vector& a, const t4Vector& b, float t)
 {
@@ -4787,15 +4707,15 @@ extern "C" int doRenderHalfPipeAngleGraph(void) {
 //100%
 INCLUDE_ASM("camera/camera", getHalfPipeAngleCSI);
 #ifdef SKIP_ASM
-extern cCubicSplineInterpolant* cLookAtChaseAlgorithm_curHalfPipeAngleSpline;
-
 /**
- * Returns cLookAtChaseAlgorithm_curHalfPipeAngleSpline: the HalfPipeAngleSpline that cLookAtChaseAlgorithm_updateHalfPipeCam last evaluated.
+ * Returns cLookAtChaseAlgorithm::curHalfPipeAngleSpline: the HalfPipeAngleSpline that
+ * cLookAtChaseAlgorithm_updateHalfPipeCam last evaluated.
  *
- * @return the spline's address (0 until one is evaluated; never cleared afterwards, cLookAtChaseAlgorithm_halfPipeSplineActiveFlag is the activity flag)
+ * @return the spline's address (0 until one is evaluated; never cleared afterwards,
+ * cLookAtChaseAlgorithm::halfPipeSplineActiveFlag is the activity flag)
  */
 extern "C" cCubicSplineInterpolant* getHalfPipeAngleCSI(void) {
-    return cLookAtChaseAlgorithm_curHalfPipeAngleSpline;
+    return cLookAtChaseAlgorithm::curHalfPipeAngleSpline;
 }
 #endif
 
@@ -4809,7 +4729,6 @@ struct sVec_164878 {
 } __attribute__((aligned(16)));
 
 extern sVec_164878 t4vect_ZAxis_v164878 __asm__("t4vect_ZAxis");
-extern int cLookAtChaseAlgorithm_halfPipeSplineActiveFlag;
 // cCubicSplineInterpolant::initAsClamped(n, start, end) under its C name (its g++ 2.95 symbol says
 // (void*, float, float)).
 
@@ -5194,7 +5113,8 @@ static inline float Smooth_164878(float t)
  * ease curve goes into HalfPipeAngleSpline. Then HalfPipeCamInitialized is set.
  *
  * During the swing the spline value at HalfPipeTimeInAir / HalfPipeTimeToLand rotates the inbound look about the axis
- * (HalfPipeNewLook) and scales FullOut (HalfPipeOut); cLookAtChaseAlgorithm_halfPipeSplineActiveFlag and cLookAtChaseAlgorithm_curHalfPipeAngleSpline publish the spline. CamTargetPos
+ * (HalfPipeNewLook) and scales FullOut (HalfPipeOut); cLookAtChaseAlgorithm::halfPipeSplineActiveFlag and
+ * cLookAtChaseAlgorithm::curHalfPipeAngleSpline publish the spline. CamTargetPos
  * eases toward the setup's position over the first 30 % and Position = CamTargetPos - NewLook + Out. After the swing,
  * while HalfPipeBlendOutTimeLeft lasts, both points blend back toward the chase pose, saving
  * HalfPipeBlendOutLastLook, HalfPipeBlendOutLastTargetDelta and the cross-blend times, which a following half-pipe
@@ -5207,7 +5127,7 @@ static inline float Smooth_164878(float t)
 // Air swing for drops: swings the eye around the rider while airborne (spline +0x334), then blends back.
 void cLookAtChaseAlgorithm::updateHalfPipeCam(const cChaseSetup& info, float blendOut)
 {
-    cLookAtChaseAlgorithm_halfPipeSplineActiveFlag = 0;
+    cLookAtChaseAlgorithm::halfPipeSplineActiveFlag = 0;
     sVec_164878 off0 = Sub_164878(V_164878(CamTargetPos), V_164878(Position));
     sVec_164878 eye0 = V_164878(Position);
     if (DoingHalfPipeCam != 0) {
@@ -5284,8 +5204,8 @@ void cLookAtChaseAlgorithm::updateHalfPipeCam(const cChaseSetup& info, float ble
             HalfPipeTimeInAir += 1.0f / 60.0f;
             if (HalfPipeTimeInAir < HalfPipeTimeToLand) {
                 float timeFraction = HalfPipeTimeInAir / HalfPipeTimeToLand;
-                cLookAtChaseAlgorithm_halfPipeSplineActiveFlag = 1;
-                cLookAtChaseAlgorithm_curHalfPipeAngleSpline = &HalfPipeAngleSpline;
+                cLookAtChaseAlgorithm::halfPipeSplineActiveFlag = 1;
+                cLookAtChaseAlgorithm::curHalfPipeAngleSpline = &HalfPipeAngleSpline;
                 float fraction = HalfPipeAngleSpline.evaluate(timeFraction);
                 float sn, cs;
                 fSinCos(&sn, &cs, fraction * HalfPipeRotatorAngle * 0.5f);
@@ -5348,9 +5268,6 @@ void cLookAtChaseAlgorithm::updateHalfPipeCam(const cChaseSetup& info, float ble
 //100%
 INCLUDE_ASM("camera/camera", cLookAtChaseAlgorithm_updateRotation);
 #ifdef SKIP_ASM
-extern "C" void* cLookAtChaseAlgorithm_verify(void* self);
-extern "C" void fSinCos(float* sout, float* cout, float x);
-
 // A t4Vector with EA's constructors (ours has none).
 struct t4VectorRot : t4Vector {
     t4VectorRot() {}
@@ -5472,7 +5389,7 @@ static inline float randf_1656B0()
         int i;
         float f;
     } u;
-    u.i = (BXrand() & 0x7FFFFF) | 0x3F800000;
+    u.i = ((int)BXrand() & 0x7FFFFF) | 0x3F800000;
     return u.f - 1.0f;
 }
 
@@ -5541,7 +5458,6 @@ struct sVec4 : t4Vector
     sVec4(float ax, float ay, float az, float aw) { x = ax; y = ay; z = az; w = aw; }
 } __attribute__((aligned(16)));
 
-int BXrand();
 
 // Uniform float in [0, 1) built from the random mantissa bits.
 static inline float randf_165938()
@@ -5550,7 +5466,7 @@ static inline float randf_165938()
         int i;
         float f;
     } u;
-    u.i = (BXrand() & 0x7FFFFF) | 0x3F800000;
+    u.i = ((int)BXrand() & 0x7FFFFF) | 0x3F800000;
     return u.f - 1.0f;
 }
 
@@ -5740,10 +5656,7 @@ void cLookAtChaseAlgorithm::updateCameraShake(int flag, int sel, float base, flo
 //100%
 INCLUDE_ASM("camera/camera", cLookAtChaseAlgorithm_doRaceCamFinalPhase);
 #ifdef SKIP_ASM
-
-extern "C" void cLookAtChaseAlgorithm_calcPitchHeading(void* self, int a1);
 extern "C" void cLookAtChaseAlgorithm_updatePitchBlending(cLookAtChaseAlgorithm* self, float x, float y, float z, float w);
-extern "C" void cLookAtChaseAlgorithm_calcPose(void* self);
 
 /**
  * Finishes a race camera frame: pitch, optional pitch blending and the final pose.
@@ -5769,9 +5682,6 @@ void cLookAtChaseAlgorithm::doRaceCamFinalPhase(bool)
 //100%
 INCLUDE_ASM("camera/camera", cLookAtChaseAlgorithm_updatePitchBlending);
 #ifdef SKIP_ASM
-extern "C" float func_0031C128(float x);
-
-
 static inline float Clamp_1662A0(float v, float lo, float hi)
 {
     if (v >= lo)
@@ -5837,7 +5747,6 @@ void cLookAtChaseAlgorithm::updatePitchBlending(float x, float y, float z, float
 #undef S_1662A0
 #endif
 
-extern "C" void* cLookAtChaseAlgorithm_verify(void* self);
 
 //100%
 INCLUDE_ASM("camera/camera", cLookAtChaseAlgorithm_updateDebugCam__FPv);
@@ -5886,8 +5795,6 @@ INCLUDE_ASM("camera/camera", cLookAtChaseAlgorithm_calcPitchHeading);
 
 
 
-extern "C" float func_0031C228(float x);
-extern "C" float func_0031C128(float x);
 
 
 static inline float Angle_166640(const t4Vector& a, const t4Vector& b)
@@ -5933,12 +5840,6 @@ void cLookAtChaseAlgorithm::calcPitchHeading()
 //100%
 INCLUDE_ASM("camera/camera", cLookAtChaseAlgorithm_calcLookVectorFromPitchAndHeading);
 #ifdef SKIP_ASM
-
-
-
-extern t4Matrix t4mat_Identity_1668B8 __asm__("t4mat_Identity");
-extern "C" void fSinCos(float* sout, float* cout, float x);
-
 static inline void SinCos_1668B8(float* s, float* c, float angle)
 {
     fSinCos(s, c, angle);
@@ -5998,7 +5899,7 @@ static inline t4Vector Row_1668B8(const t4Matrix& m, int i)
 void cLookAtChaseAlgorithm::calcLookVectorFromPitchAndHeading(t4Vector* out)
 {
     t4Matrix lookMatrix;
-    Mat4CopySetReorderVolatile(&lookMatrix, &t4mat_Identity_1668B8);
+    Mat4CopySetReorderVolatile(&lookMatrix, &t4mat_Identity);
     Rotate_1668B8(&lookMatrix, t4vect_YAxis, -Pitch);
     Rotate_1668B8(&lookMatrix, t4vect_ZAxis, -Heading);
     *out = Row_1668B8(lookMatrix, 0);
@@ -6141,8 +6042,6 @@ extern "C" void f_6C60_def(void* algorithm, int id)
 //100%
 INCLUDE_ASM("camera/camera", cLookAtChaseAlgorithm_snapCurrent);
 #ifdef SKIP_ASM
-
-
 /**
  * Snaps the camera to its current target: calls its own slot 3 (snap) with the target rider's subject id.
  *
@@ -6163,12 +6062,6 @@ void cLookAtChaseAlgorithm::snapCurrent()
 //100%
 INCLUDE_ASM("camera/camera", cLookAtChaseAlgorithm_calcPose);
 #ifdef SKIP_ASM
-
-
-
-extern t4Matrix t4mat_Identity_166F90 __asm__("t4mat_Identity");
-extern "C" void fSinCos(float* sout, float* cout, float x);
-
 // tPose_tPose (bx/ps2main) returns the matrix's pose by value: on the PS2 that is this out-pointer form (the result
 // slot in $a0, returned in $v0). On i386 a by-value result is a hidden pointer the callee pops, so the host calls the
 // by-value form through a wrapper.
@@ -6250,7 +6143,7 @@ void cLookAtChaseAlgorithm::calcPose()
     Position.w = 1.0f;
     t4Vector* pos = &Position;
     t4Matrix poseMatrix;
-    Mat4CopySetReorderVolatile(&poseMatrix, &t4mat_Identity_166F90);
+    Mat4CopySetReorderVolatile(&poseMatrix, &t4mat_Identity);
     Mat4TranslateLocalSetReorderVolatile(&poseMatrix, pos);
     Rotate_166F90(&poseMatrix, t4vect_YAxis, -Pitch);
     Rotate_166F90(&poseMatrix, t4vect_ZAxis, -Heading);
@@ -6318,14 +6211,10 @@ struct sMatrix_1673F8 {
 };
 
 CFM_SAV_DECLARE(camera)
-extern int kNullNameField_camera;
-extern int kNullNameField_camera_word1;
 WPR_DECLARE(camera)
 extern sMatrix_1673F8 CamAxisFlip;
 extern sFlags_1673F8 kAnimIDInvalid_camera;
-extern int persistentPlayerChoiceType[2];
 
-extern "C" void InitCamShakeValuesTable(void);
 
 
 /**
@@ -6428,9 +6317,6 @@ void cPIDFilter::reset(float value)
 //100%
 INCLUDE_ASM("camera/camera", cCameraAlgorithm__cCameraAlgorithm);
 #ifdef SKIP_ASM
-extern void* cCameraAlgorithm_vtbl[];
-void operator_delete(int* ptr);
-
 /**
  * Destroys a camera algorithm base: restores cCameraAlgorithm's vtable (cCameraAlgorithm_vtbl) and frees the object when bit 0
  * of @p flags is set (operator delete).
@@ -6580,9 +6466,6 @@ bool cCameraAlgorithm::shouldSnapOnUpdate()
 //100%
 INCLUDE_ASM("camera/camera", cBasicCameraAlgorithm__cBasicCameraAlgorithm);
 #ifdef SKIP_ASM
-extern void* cCameraAlgorithm_vtbl[];
-void operator_delete(int* ptr);
-
 /**
  * Destroys a basic camera algorithm: restores the base vtable cCameraAlgorithm_vtbl.
  *
@@ -6710,9 +6593,6 @@ cEditorCameraAlgorithm::~cEditorCameraAlgorithm()
 //100%
 INCLUDE_ASM("camera/camera", cChaseAlgorithm__cChaseAlgorithm);
 #ifdef SKIP_ASM
-extern void* cCameraAlgorithm_vtbl[];
-void operator_delete(int* ptr);
-
 /**
  * Destroys a chase camera algorithm: restores the base vtable cCameraAlgorithm_vtbl.
  *
@@ -6950,9 +6830,6 @@ cEditorCameraAlgorithm* cManualCameraController::getEditorAlgo()
 //100%
 INCLUDE_ASM("camera/camera", cSimpleCamera__cSimpleCamera);
 #ifdef SKIP_ASM
-extern void* cSimpleCamera_vtbl[];
-void operator_delete(int* ptr);
-
 /**
  * Destroys a simple camera: restores its vtable pointer, then frees the object when asked to.
  *
@@ -7438,7 +7315,6 @@ INCLUDE_ASM("camera/camera", cLazyChaseAlgorithm_snap);
 
 
 
-extern "C" void cLookAtChaseAlgorithm_snap(void* self, int id);
 
 /**
  * Snaps the lazy chase camera when @p id is the followed rider's subject id.
@@ -7521,7 +7397,6 @@ void cLookBackChaseAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* o
 INCLUDE_ASM("camera/camera", cLookBackChaseAlgorithm_update);
 #ifdef SKIP_ASM
 extern "C" void cLookAtChaseAlgorithm_setupCamDirection(void* self, void* info);
-extern "C" void cLookAtChaseAlgorithm_updateFollowDistance(void* self, void* info, float a, float b, float c, float d, float e, float f, float g);
 extern "C" void cLookAtChaseAlgorithm_updateDropWithSpeed(void* self, void* info, float a, float b, float c, float d, float e);
 extern "C" void cLookAtChaseAlgorithm_updateCamTargetLate(void* self, void* info, float a, float b, float c, float d, float e);
 
@@ -7544,7 +7419,7 @@ void cLookBackChaseAlgorithm::update()
     setupHalfPipeCam(*(cChaseSetup*)((char*)&info));
     updateCamTarget(info);
     setupCamDirection(info);
-    cLookAtChaseAlgorithm_updateFollowDistance(((char*)this), &info, 193.19983f, zero, 76.68663f,
+    cLookAtChaseAlgorithm_updateFollowDistance(((char*)this), (char*)(&info), 193.19983f, zero, 76.68663f,
             zero, 1.7668397f,
                   0.92397803f, 0.907415f);
     updateDropWithSpeed(&info, zero, 1.2432045f, zero, zero, 0.97839177f);
@@ -7650,10 +7525,6 @@ void cMidRightChaseAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* o
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("camera/camera", cMidRightChaseAlgorithm_update);
 #ifdef SKIP_ASM
-extern "C" void cLookAtChaseAlgorithm_setupCamDirection(void* self, void* info);
-extern "C" void cLookAtChaseAlgorithm_updateFollowDistance(void* self, void* info, float a, float b, float c, float d, float e, float f, float g);
-extern "C" void cLookAtChaseAlgorithm_updateDropWithSpeed(void* self, void* info, float a, float b, float c, float d, float e);
-extern "C" void cLookAtChaseAlgorithm_updateCamTargetLate(void* self, void* info, float a, float b, float c, float d, float e);
 extern "C" void cLookAtChaseAlgorithm_updateRailCam(char* self, char* p, float k, float t);
 extern "C" void cLookAtChaseAlgorithm_updateViewCam(char* self, char* p, float a, float b, float c, float d);
 // PORT: cLookAtChaseAlgorithm_updateHandplant is defined with 7 float parameters; this caller passes 8.
@@ -7679,7 +7550,7 @@ void cMidRightChaseAlgorithm::update()
     setupHalfPipeCam(*(cChaseSetup*)((char*)&info));
     updateCamTarget(info);
     setupCamDirection(info);
-    cLookAtChaseAlgorithm_updateFollowDistance(((char*)this), &info, 555.0844f, 11.549837f,
+    cLookAtChaseAlgorithm_updateFollowDistance(((char*)this), (char*)(&info), 555.0844f, 11.549837f,
             76.68663f, 307.05496f,
                   1.7668397f, 0.92397803f, 0.907415f);
     updateDropWithSpeed(&info, 12.331472f, 84.090965f, 38.643223f, 93.62935f, 0.97839177f);
@@ -7783,16 +7654,6 @@ void cMidLeftChaseAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* ou
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("camera/camera", cMidLeftChaseAlgorithm_update);
 #ifdef SKIP_ASM
-extern "C" void cLookAtChaseAlgorithm_setupCamDirection(void* self, void* info);
-extern "C" void cLookAtChaseAlgorithm_updateFollowDistance(void* self, void* info, float a, float b, float c, float d, float e, float f, float g);
-extern "C" void cLookAtChaseAlgorithm_updateDropWithSpeed(void* self, void* info, float a, float b, float c, float d, float e);
-extern "C" void cLookAtChaseAlgorithm_updateCamTargetLate(void* self, void* info, float a, float b, float c, float d, float e);
-extern "C" void cLookAtChaseAlgorithm_updateRailCam(char* self, char* p, float k, float t);
-extern "C" void cLookAtChaseAlgorithm_updateViewCam(char* self, char* p, float a, float b, float c, float d);
-// PORT: cLookAtChaseAlgorithm_updateHandplant is defined with 7 float parameters; this caller passes 8.
-void cLookAtChaseAlgorithm_updateHandplant_8(char* self, char* trig, float a, float b, float c, float d, float e, float f, float g,
-                     float h) __asm__("cLookAtChaseAlgorithm_updateHandplant");
-
 /**
  * Runs one frame of the mid-left chase camera: the full look-at chase pipeline with the rider shifted off centre.
  *
@@ -7810,7 +7671,7 @@ void cMidLeftChaseAlgorithm::update()
     setupHalfPipeCam(*(cChaseSetup*)((char*)&info));
     updateCamTarget(info);
     setupCamDirection(info);
-    cLookAtChaseAlgorithm_updateFollowDistance(((char*)this), &info, 555.0844f, 11.549837f,
+    cLookAtChaseAlgorithm_updateFollowDistance(((char*)this), (char*)(&info), 555.0844f, 11.549837f,
             76.68663f, 307.05496f,
                   1.7668397f, 0.92397803f, 0.907415f);
     updateDropWithSpeed(&info, 12.331472f, 84.090965f, 38.643223f, 93.62935f, 0.97839177f);

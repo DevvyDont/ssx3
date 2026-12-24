@@ -11,9 +11,14 @@
 #include "world/patchrecord.h"
 #include "bx/bxstring.h"
 #include "pc_hook.h"
+#include "bx/mathconst.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "libc.h"
+#include "world/streamman.h"
+#include "world/wscriptcache.h"
 
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align).
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 
 //100%
 INCLUDE_ASM("world/worldcache", cWorldBlockAllocator_init);
@@ -52,8 +57,6 @@ void cWorldBlockAllocator::init(unsigned int count, unsigned int blockSize)
 //100%
 INCLUDE_ASM("world/worldcache", _$_20cWorldBlockAllocator);
 #ifdef SKIP_ASM
-void cMemMan_free(void*);
-
 /**
  * Destroys a cWorldBlockAllocator: frees each block's memory (pBaseMem of the m_uiTotalBlocks entries of
  * m_pBlockArray), then the array.
@@ -173,9 +176,6 @@ void cSectionBlockAllocator::releaseBlocks()
 //100%
 INCLUDE_ASM("world/worldcache", cSectionBlockAllocator_allocate);
 #ifdef SKIP_ASM
-
-
-
 static inline void NewBlock_7878(cSectionBlockAllocator* self)
 {
     tWorldMemBlock* b = (tWorldMemBlock*)self->m_pBlockAllocator->getFreeBlock();
@@ -293,7 +293,6 @@ cWorldMemoryMan::~cWorldMemoryMan()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("world/worldcache", cWorldMemoryMan_activateSectionMem);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 void* cSectionBlockAllocator_cSectionBlockAllocator(void* self, int section, int index)
     __asm__("cSectionBlockAllocator_cSectionBlockAllocator__FPvii");
 
@@ -340,7 +339,6 @@ void cWorldMemoryMan::deactivateSectionMem(unsigned int i)
 INCLUDE_ASM("world/worldcache", __9cHullPagePUs);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d), like cMemMan_alloc.
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 
 /**
  * Constructs a hull page for a BSP hull's data, with an empty entry table sized by the hull's first word
@@ -354,15 +352,13 @@ cHullPage::cHullPage(unsigned short* data)
     unsigned short n = *data;
     m_uiCurrentPageEntry = 0;
     m_uiNumPageEntry = (unsigned int)n;
-    m_pPageEntries = (tPageEntry*)operator_new_tag(n * 4, "cHullPage Entries", 0x20000000, 0);
+    m_pPageEntries = (tPageEntry*)operator_new(n * 4, "cHullPage Entries", 0x20000000, 0);
 }
 #endif
 
 //100%
 INCLUDE_ASM("world/worldcache", _$_9cHullPage);
 #ifdef SKIP_ASM
-void cMemMan_free(void*);
-
 /**
  * Destroys a cHullPage: sets m_uiNumPageEntry to 0, frees m_pPageEntries and deletes the page when bit 0 of g++'s
  * delete flag is set.
@@ -379,9 +375,6 @@ cHullPage::~cHullPage()
 //100%
 INCLUDE_ASM("world/worldcache", __16cWorldCacheTablePv);
 #ifdef SKIP_ASM
-void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern "C" void* memset(void* dst, int c, int n);
-
 struct sWCTEntry {
     int* ptr;
     int count;
@@ -428,8 +421,6 @@ cWorldCacheTable::cWorldCacheTable(void* data)
 //100%
 INCLUDE_ASM("world/worldcache", _$_16cWorldCacheTable);
 #ifdef SKIP_ASM
-void cMemMan_free(void*);
-
 /**
  * Destroys a cWorldCacheTable: frees m_pCacheTableMem and deletes the table when bit 0 of g++'s delete flag is set.
  */
@@ -444,7 +435,6 @@ cWorldCacheTable::~cWorldCacheTable()
 //100%
 INCLUDE_ASM("world/worldcache", cWorldCache_cWorldCache);
 #ifdef SKIP_ASM
-
 /**
  * Constructs the world cache with its world view and stream manager (members), nothing loaded, and a touch-stale age
  * of 0.1 s.
@@ -481,7 +471,6 @@ cWorldCache::~cWorldCache()
 //100%
 INCLUDE_ASM("world/worldcache", cWorldCache_purge);
 #ifdef SKIP_ASM
-void cMemMan_free(void*);
 extern "C" void cWorldCache_resetPageMap(cWorldCache* self);
 extern "C" void cWorldCache_deactivateSectionMem(cWorldCache* self, int i);
 
@@ -539,9 +528,7 @@ void cWorldCache::reset()
 INCLUDE_ASM("world/worldcache", cWorldCache_init);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 extern "C" void* FILE_load(const char* name, int flags);
-extern "C" void* cChunkResolve_construct(void);
 extern "C" int cStreamMan_init(void* self, const char* name, void* owner);
 extern "C" void cWorldCache_initPageMap(cWorldCache* self);
 
@@ -563,7 +550,7 @@ int cWorldCache::init(const char* name, Nash* pNash)
     tStreamDataHeader* hdr = mp_DataHeader;
     hdr->m_pSection = (struct tBxSection*)&hdr[1]; // the section records follow the 0x50-byte header
     m_pSharedCacheTable = new ("SharedTable", 0, 0) cWorldCacheTable(&mp_DataHeader->m_iTable[0]);
-    m_pSectionCacheTable = (cWorldCacheTable**)((void**)operator_new_tag((int)mp_DataHeader->m_uiNumSections * 4,
+    m_pSectionCacheTable = (cWorldCacheTable**)((void**)operator_new((int)mp_DataHeader->m_uiNumSections * 4,
             "SectionTables", 0, 0));
     for (unsigned int i = 0; i < mp_DataHeader->m_uiNumSections; i++)
         m_pSectionCacheTable[i] = 0;
@@ -647,7 +634,6 @@ void cWorldCache::update()
 //100%
 INCLUDE_ASM("world/worldcache", cWorldCache_initPageMap);
 #ifdef SKIP_ASM
-
 /**
  * Clears the world cache's page map, sizing it from the world view.
  *
@@ -712,7 +698,6 @@ void cWorldCache::resetPageMap()
 //100%
 INCLUDE_ASM("world/worldcache", cWorldCache_touchPage);
 #ifdef SKIP_ASM
-
 /**
  * Marks hull page @p i as wanted: stores the app tick (cAppMan_TheAppMan + 0x1C) in m_iTouchTick and @p priority in
  * m_fPriority, clears m_bLock and moves Empty to Queued and InActive back to Active.
@@ -743,7 +728,6 @@ void cWorldCache::touchPage(unsigned int i, float priority)
 //100%
 INCLUDE_ASM("world/worldcache", cWorldCache_flushPage);
 #ifdef SKIP_ASM
-
 // Its callers declare the id unsigned short (cWorldView_recursiveFlushPages); the body never masks it.
 /**
  * Lets hull page @p i expire: clears m_bLock and backdates m_iTouchTick to the app tick minus m_iTouchStaleAge.
@@ -859,7 +843,6 @@ void cWorldCache::signalPageLoadComplete(unsigned int uiHullPage)
 //100%
 INCLUDE_ASM("world/worldcache", cWorldCache_updatePages);
 #ifdef SKIP_ASM
-
 // PORT: g++ 2.95 new-expression; the ctor and the tagged allocator are bound to their symbols by asm label.
 struct cHullPageNew : cHullPage {
     cHullPageNew(const tBxBSPHull* hull) __asm__("__9cHullPagePUs");
@@ -1025,12 +1008,11 @@ INCLUDE_ASM("world/worldcache", cWorldCache_addBxStreamDataTest);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 // PORT: operator_new__FUi really takes (size, tag, flags, d), like cMemMan_alloc.
-void* operator_new_bx(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 
 static inline void* bxAlloc_8AA8(cWorldMemoryMan* mem, int bank, int size, unsigned int flags)
 {
     if (bank == cWorldCache::kSharedBank)
-        return operator_new_bx(size, "BxStream SHAREDMEM", flags, 0);
+        return operator_new(size, "BxStream SHAREDMEM", flags, 0);
     return mem->m_pSectionAllocator[bank]->allocate(size, flags);
 }
 
@@ -1101,7 +1083,7 @@ void* cWorldCache::addBxStreamDataTest(unsigned int slot, eBxStreamDataType type
         data = bxAlloc_8AA8(m_pWorldMemMan, bank, size, 0x22000000);
         break;
     case kBxStreamData_AIPath:
-        data = operator_new_bx(size, "BxStream AIPATH", 0, 0);
+        data = operator_new(size, "BxStream AIPATH", 0, 0);
         break;
     default:
         data = bxAlloc_8AA8(m_pWorldMemMan, bank, size, 0);
@@ -1118,21 +1100,19 @@ void* cWorldCache::addBxStreamDataTest(unsigned int slot, eBxStreamDataType type
 //100%
 INCLUDE_ASM("world/worldcache", cWorldCache_addBxStreamDataSubmit);
 #ifdef SKIP_ASM
-extern int cStreamMan_NULLCHUNK;
-
 /**
  * Registers a streamed resource of hull page @p group: records it in the page's cHullPage, resolves it and stores its
  * address in the cache table.
  *
  * The table is m_pSharedCacheTable when the RID's section byte is 0xFF, else m_pSectionCacheTable[section]. The entry
  * (type, section byte, uid) is appended at m_uiCurrentPageEntry of the page's mp_Page. mp_ChunkResolve's resolve
- * (slot 3) resolves the data (with 0 when @p chunk is cStreamMan_NULLCHUNK, whose address is then stored); the result
+ * (slot 3) resolves the data (with 0 when @p chunk is cStreamMan::NULLCHUNK, whose address is then stored); the result
  * >> 2 goes into the high 24 bits of the m_pCacheTable[type] tag, keeping its refcount byte.
  *
  * @param group  the hull page
  * @param id  the eBxStreamDataType
  * @param key  the tResourceID (section byte, uid << 8)
- * @param chunk  the data, or cStreamMan_NULLCHUNK
+ * @param chunk  the data, or cStreamMan::NULLCHUNK
  */
 void cWorldCache::addBxStreamDataSubmit(int group, int id, unsigned int key, void* chunk)
 {
@@ -1149,7 +1129,7 @@ void cWorldCache::addBxStreamDataSubmit(int group, int id, unsigned int key, voi
     page->m_pPageEntries[page->m_uiCurrentPageEntry].m_uiSectionID = key;
     page->m_pPageEntries[page->m_uiCurrentPageEntry].m_uiGUID = key >> 8;
     page->m_uiCurrentPageEntry++;
-    if (chunk == &cStreamMan_NULLCHUNK) {
+    if (chunk == &cStreamMan::NULLCHUNK) {
         mp_ChunkResolve->resolve(id, key, 0);
     } else {
         chunk = mp_ChunkResolve->resolve(id, key, (char*)chunk);
@@ -1185,7 +1165,8 @@ static inline char* release_8E20(tWorldCacheDataTag* tag)
  * Releases one streamed resource: drops its tag's refcount and, at zero, clears the address and unresolves the data.
  *
  * The table is chosen by the RID's section byte as in cWorldCache_addBxStreamDataSubmit. mp_ChunkResolve's unresolve (slot 4) gets the type,
- * RID and data (0 for cStreamMan_NULLCHUNK); a non-null result for a shared (0xFF) resource is freed with cMemMan_free.
+ * RID and data (0 for cStreamMan::NULLCHUNK); a non-null result for a shared (0xFF) resource is freed with
+ * cMemMan_free.
  * @p cell is not used.
  *
  * @param cell  the hull page (unused)
@@ -1203,7 +1184,7 @@ void cWorldCache::removeBxStreamData(unsigned int cell, int type, tResourceID ke
         table = m_pSectionCacheTable[bank];
     char* chunk = release_8E20(&table->m_pCacheTable[type].m_pDataTag[id]);
     if (chunk != 0) {
-        if (chunk == (char*)&cStreamMan_NULLCHUNK) {
+        if (chunk == (char*)&cStreamMan::NULLCHUNK) {
             chunk = (char*)mp_ChunkResolve->unresolve(type, key.m_uiRID, 0);
         } else {
             chunk = (char*)mp_ChunkResolve->unresolve(type, key.m_uiRID, chunk);
@@ -1342,8 +1323,6 @@ void cWorldView::purge()
 //100%
 INCLUDE_ASM("world/worldcache", cWorldView_reset);
 #ifdef SKIP_ASM
-extern t4Vector t4vect_Origin;
-
 /**
  * Resets a world view to an empty state focused on the origin.
  *
@@ -1377,10 +1356,8 @@ void cWorldView::reset()
 //100%
 INCLUDE_ASM("world/worldcache", cWorldView_update);
 #ifdef SKIP_ASM
-extern "C" int strncmp(const char* a, const char* b, int n);
 extern "C" void cWorldView_recursiveFlushPages(cWorldView* self, tBxBSPNode* node);
 extern "C" void cWorldView_recursiveIsEmptyPages(cWorldView* self, tBxBSPNode* node, int* ok);
-extern "C" void flushWorldLightCache();
 
 /**
  * Advances each world section's load state and refreshes the two stream focuses.
@@ -1509,7 +1486,6 @@ void cWorldView::recursiveIsEmptyPages(tBxBSPNode* node, int* ok)
 //100%
 INCLUDE_ASM("world/worldcache", cWorldView_setFocus);
 #ifdef SKIP_ASM
-
 // A tBoundBox built from its two corners (EA's inline constructor).
 struct tBoundBoxInit : tBoundBox {
     tBoundBoxInit(const t4Vector& a, const t4Vector& b)
@@ -1554,7 +1530,6 @@ void cWorldView::setFocus(int id, const t4Vector& pos, float fRadius)
 //100%
 INCLUDE_ASM("world/worldcache", cWorldView_getFocus);
 #ifdef SKIP_ASM
-
 /**
  * Gets a stream focus's current position and safe radius (less a 0.5 margin).
  *
@@ -1583,7 +1558,6 @@ int cWorldView::getFocus(int i, t4Vector& outPos, float& outT)
 //100%
 INCLUDE_ASM("world/worldcache", cWorldView_getTestFocus);
 #ifdef SKIP_ASM
-
 /**
  * Gets a stream focus's position and its test safe radius (less a 0.5 margin).
  *

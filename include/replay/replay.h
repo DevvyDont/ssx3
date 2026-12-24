@@ -26,6 +26,11 @@
 #include "replay/frame.h"
 #include "ai/ridermetrix.h" // tRiderStats
 
+struct sReplayFrame;
+struct sReplayFrameList;
+struct sReplayList;
+struct sReplayNode;
+
 struct cReplayFrame;      // replay/frame.h: retail 0x38 bytes (vptr at 0, Next 0x14, Prev 0x18, FrameType 0x1C,
                           // FrameStartTick 0x30)
 struct cReplayCache;      // 0x10 bytes ("ReplayCache"): one rider's recorded input
@@ -447,5 +452,12 @@ CHECK_OFFSET(tReplayManSaveHeader, Players, 0x18);
 CHECK_OFFSET(tReplayManSaveHeader, Player, 0x1C);
 CHECK_OFFSET(tReplayManSaveHeader, PodiumActorList, 0x20);
 CHECK_SIZE(tReplayManSaveHeader, 0x28);
+
+extern int camSubset[];
+
+extern "C" int findPlayerId(int id);
+extern "C" sReplayFrame* cReplayFrameList_findFrame(sReplayFrameList* list, int time);
+extern "C" void cReplay_cancelMarkInstantReplay(cReplay* self);
+extern "C" void cReplayFrameList_addFrame(sReplayList* list, sReplayNode* node);
 
 #endif /* REPLAY_REPLAY_H */

@@ -10,19 +10,20 @@
 #include "be/be.h"
 #include "be/beintecon.h"
 #include "ui/uiscreen.h"
+#include "bx/bxutil.h"
+#include "bx/mathconst.h"
+#include "fe/festatecharequip.h"
+#include "libc.h"
 
 //100%
 INCLUDE_ASM("wscript/wscriptmission", cFEStateUberTrick_updateTrickMenu);
 #ifdef SKIP_ASM
 struct cUIText;
-int GetHashValue32(const char*) __asm__("GetHashValue32__FPc");
 extern "C" tBEUber* cBEBAGTInterface_getUberVariants(void* iface, int player, int slot, void* out);
 extern "C" const char* gGetGrabName(unsigned short id);
 extern "C" int cUITextureBank_getElementByHashname(void* self, int id);
 extern "C" void fitThingToTexture(void* obj, int colour, float a);
-extern "C" int sprintf(char* buf, const char* fmt, ...);
 
-extern t3Vector t3vect_Zero;
 
 struct sGateEntry_3DE0 {
     int f0;
@@ -228,9 +229,6 @@ struct sWSMPlayer4520 {
 
 
 int cBENewPlayerInterface_getPlayerCharID(void* self, int index) __asm__("cBENewPlayerInterface_getPlayerCharID__FPvi");
-int GetHashValue32(const char*) __asm__("GetHashValue32__FPc");
-extern "C" tBEUber* cBEBAGTInterface_getUberVariants(void* iface, int player, int slot, void* out);
-extern "C" const char* getDollarString(int id);
 
 /**
  * Refreshes the uber-trick screen's price readouts: "cost_num" shows the selected trick's cost and "have_num" the

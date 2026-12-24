@@ -7,17 +7,21 @@
 #include "bx/execman.h"
 #include "bx/memblockman.h"
 #include "bx/dynamicmemman.h"
+#include "bx/cubicspline.h"
+#include "bx/hashname.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "bx/ps2main.h"
+#include "ealib/cdvd.h"
+#include "ealib/threads.h"
+#include "sce/eekernel.h"
+#include "sce/libcdvd.h"
+#include "libc.h"
 
 //100%
 INCLUDE_ASM("bx/memblockman", cMemMan_initialize);
 #ifdef SKIP_ASM
 extern void* cMemMan_m_mutex[16];
-extern char TheDynamicMemMan[];
-extern unsigned int cMemMan_m_heap;
-extern unsigned int cMemMan_m_heapSize;
-extern int cMemMan_m_initialized;
-extern "C" void MUTEX_create(void* mutex);
-extern "C" void cMemBlockMan_initialize(void);
 
 /**
  * Sets up the memory manager on a heap region.
@@ -43,9 +47,7 @@ extern "C" void cMemMan_initialize(unsigned int base, unsigned int size)
 //100%
 INCLUDE_ASM("bx/memblockman", cMemMan_internalAlloc);
 #ifdef SKIP_ASM
-extern "C" void* cMemBlockMan_alloc(unsigned int size, unsigned int align);
 extern "C" void MEM_clear(void* p, unsigned int n);
-extern char TheDynamicMemMan[];
 
 /**
  * Allocates memory from the fixed-size block pools or the dynamic heap.
@@ -82,10 +84,6 @@ extern "C" void* cMemMan_internalAlloc(unsigned int size, unsigned int align, in
 //100%
 INCLUDE_ASM("bx/memblockman", cMemMan_internalFree);
 #ifdef SKIP_ASM
-extern "C" int cMemBlockMan_isMemBlock(void* p);
-extern "C" void cMemBlockMan_free(void* p);
-extern char TheDynamicMemMan[];
-
 #ifdef HOST
 extern "C" int PlatPresFree(void* block);
 #endif /* HOST */
@@ -123,9 +121,6 @@ extern "C" void cMemMan_internalFree(void* block)
 //100%
 INCLUDE_ASM("bx/memblockman", cMemMan_internalBlockSize);
 #ifdef SKIP_ASM
-extern "C" int cMemBlockMan_blockSize(void* self);
-extern char TheDynamicMemMan[];
-
 /**
  * Returns the usable size of a block: its pool's block size, or for a heap block its usable size in the dynamic heap.
  *
@@ -152,7 +147,6 @@ INCLUDE_ASM("bx/memblockman", cMemMan_internalResizeBlock);
 extern "C" void MUTEX_lock(void* mutex);
 extern "C" void MUTEX_unlock(void* mutex);
 extern "C" void* func_0041605C(void* dst, const void* src, int n);
-extern void* cMemMan_m_mutex[16];
 // PORT: operator_new__FUi takes (size, tag, flags, align) here.
 void* operator_new_K2(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 
@@ -194,11 +188,6 @@ extern "C" void* cMemMan_internalResizeBlock(void* old, unsigned int size)
 //100%
 INCLUDE_ASM("bx/memblockman", cMemMan_validate);
 #ifdef SKIP_ASM
-extern "C" void MUTEX_lock(void* mutex);
-extern "C" void MUTEX_unlock(void* mutex);
-extern "C" void cMemBlockMan_validate(void);
-extern void* cMemMan_m_mutex[16];
-
 /**
  * Checks the memory manager's pools for corruption.
  *
@@ -228,7 +217,6 @@ extern "C" void func_00319D08(void) {
 //100%
 INCLUDE_ASM("bx/memblockman", func_00319D10__FPv);
 #ifdef SKIP_ASM
-void func_00319D10(void* self) __asm__("func_00319D10__FPv");
 /**
  * Does nothing (empty body).
  *
@@ -242,7 +230,6 @@ void func_00319D10(void* self)
 //100%
 INCLUDE_ASM("bx/memblockman", func_00319D18__FPv);
 #ifdef SKIP_ASM
-int func_00319D18(void* self) __asm__("func_00319D18__FPv");
 /**
  * Returns 0 (stub).
  *
@@ -259,16 +246,6 @@ int func_00319D18(void* self)
 //100%
 INCLUDE_ASM("bx/memblockman", cMemBlockMan_initialize);
 #ifdef SKIP_ASM
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern void* cMemBlockMan_m_container8;
-extern void* cMemBlockMan_m_container16;
-extern void* cMemBlockMan_m_container32;
-extern void* cMemBlockMan_m_container64;
-extern void* cMemBlockMan_m_container128;
-extern void* cMemBlockMan_m_container256;
-extern void* cMemBlockMan_m_container512;
-extern int cMemBlockMan_m_initialized;
-
 /**
  * Creates the seven fixed-size block pools ("m_container8" to "m_container512") and marks the block manager
  * ready.
@@ -289,17 +266,8 @@ extern "C" void cMemBlockMan_initialize(void)
 //100%
 INCLUDE_ASM("bx/memblockman", cMemBlockMan_alloc);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_internalAlloc(unsigned int size, unsigned int align, int flags, int top);
 // PORT: the pool allocators are bound with their real (pool, align) arity; the
 // symbols are named __FPv upstream.
-extern void* cMemBlockMan_m_container8;
-extern void* cMemBlockMan_m_container16;
-extern void* cMemBlockMan_m_container32;
-extern void* cMemBlockMan_m_container64;
-extern void* cMemBlockMan_m_container128;
-extern void* cMemBlockMan_m_container256;
-extern void* cMemBlockMan_m_container512;
-extern int cMemBlockMan_m_initialized;
 
 /**
  * Allocates a small block from the fixed-size block pools, or from the heap when they cannot serve it.
@@ -341,14 +309,6 @@ extern "C" void* cMemBlockMan_alloc(unsigned int size, unsigned int align)
 //100%
 INCLUDE_ASM("bx/memblockman", cMemBlockMan_free);
 #ifdef SKIP_ASM
-extern void* cMemBlockMan_m_container8;
-extern void* cMemBlockMan_m_container16;
-extern void* cMemBlockMan_m_container32;
-extern void* cMemBlockMan_m_container64;
-extern void* cMemBlockMan_m_container128;
-extern void* cMemBlockMan_m_container256;
-extern void* cMemBlockMan_m_container512;
-
 template <unsigned int N>
 inline bool inPool_319F68(void* pool, void* p)
 {
@@ -385,14 +345,6 @@ extern "C" void cMemBlockMan_free(void* block)
 //100%
 INCLUDE_ASM("bx/memblockman", cMemBlockMan_isMemBlock);
 #ifdef SKIP_ASM
-extern void* cMemBlockMan_m_container16;
-extern void* cMemBlockMan_m_container512;
-extern void* cMemBlockMan_m_container32;
-extern void* cMemBlockMan_m_container8;
-extern void* cMemBlockMan_m_container256;
-extern void* cMemBlockMan_m_container64;
-extern void* cMemBlockMan_m_container128;
-
 static inline int cMemBlockMan_isMemBlock_in(void* p, void* base, unsigned int size)
 {
     return (unsigned int)((char*)p - (char*)base) <= size - 1;
@@ -428,14 +380,6 @@ extern "C" int cMemBlockMan_isMemBlock(void* block)
 //100%
 INCLUDE_ASM("bx/memblockman", cMemBlockMan_blockSize);
 #ifdef SKIP_ASM
-extern void* cMemBlockMan_m_container16;
-extern void* cMemBlockMan_m_container512;
-extern void* cMemBlockMan_m_container32;
-extern void* cMemBlockMan_m_container8;
-extern void* cMemBlockMan_m_container256;
-extern void* cMemBlockMan_m_container64;
-extern void* cMemBlockMan_m_container128;
-
 static inline int cMemBlockMan_blockSize_in(void* p, void* base, unsigned int size)
 {
     return (unsigned int)((char*)p - (char*)base) <= size - 1;
@@ -476,14 +420,6 @@ extern "C" int cMemBlockMan_blockSize(void* addr)
 //100%
 INCLUDE_ASM("bx/memblockman", cMemBlockMan_validate);
 #ifdef SKIP_ASM
-extern int cMemBlockMan_m_initialized;
-extern void* cMemBlockMan_m_container16;
-extern void* cMemBlockMan_m_container512;
-extern void* cMemBlockMan_m_container32;
-extern void* cMemBlockMan_m_container8;
-extern void* cMemBlockMan_m_container256;
-extern void* cMemBlockMan_m_container64;
-extern void* cMemBlockMan_m_container128;
 // PORT: these empty stubs are defined as f(void), but this caller passes one argument.
 void TMemContainer8_validate_1(void*) __asm__("TMemContainer8_validate__Fv");
 void TMemContainer16_validate_1(void*) __asm__("TMemContainer16_validate__Fv");
@@ -673,8 +609,6 @@ extern "C" void vu0_saveState(void* buf)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("bx/memblockman", vu0_restoreState);
 #ifdef SKIP_ASM
-extern "C" void vu0_restoreMacFlags(int status);
-
 /**
  * Restores the VU0 register state that vu0_saveState saved.
  *
@@ -884,18 +818,16 @@ extern "C" int intc_callWithFpuSaved(int handlerArg, void (*handler)(int))
 //100%
 INCLUDE_ASM("bx/memblockman", setLoaderThreadPriority);
 #ifdef SKIP_ASM
-extern int cPS2ExecutionMan_loaderThreadId;
-extern "C" void ChangeThreadPriority(int, int);
-
 /**
- * Sets the PS2 execution manager's loader thread (cPS2ExecutionMan_loaderThreadId) to priority 101 with ChangeThreadPriority.
+ * Sets the PS2 execution manager's loader thread (cPS2ExecutionMan::loaderThreadId) to priority 101 with
+ * ChangeThreadPriority.
  *
- * cPS2ExecutionMan_init creates that thread at the main thread's priority + 1 and stores its id in cPS2ExecutionMan_loaderThreadId;
- * cSSXApp_initload calls this afterwards.
+ * cPS2ExecutionMan_init creates that thread at the main thread's priority + 1 and stores its id in
+ * cPS2ExecutionMan::loaderThreadId; cSSXApp_initload calls this afterwards.
  */
 extern "C" void setLoaderThreadPriority(void)
 {
-    ChangeThreadPriority(cPS2ExecutionMan_loaderThreadId, 101);
+    ChangeThreadPriority(cPS2ExecutionMan::loaderThreadId, 101);
 }
 #endif
 
@@ -905,21 +837,13 @@ INCLUDE_ASM("bx/memblockman", cPS2ExecutionMan_init);
 // From peak3project's fork (github.com/peak3project/ssx3).
 // 100.00 objdiff; blocked only by the symbol name: needs 0x4A30F0 named _gp (linker symbol in SLUS_207.72.ld) instead of D_004A30F0.
 // gas never makes '_gp' gp-relative, gcc treats 'extern int _gp' as small data (one unsplit la insn -> cse'd, hoisted, no tie).
-extern "C" void vu0_saveState(void* p);
 extern "C" void cPS2ExecutionMan_signalTimer();
 extern "C" void cPS2ExecutionMan_runTimerThread();
 extern "C" void cPS2ExecutionMan_runLoaderThread();
-extern "C" int memset(void* p, int c, int n);
 extern "C" int GetThreadId();
-extern "C" int ReferThreadStatus(int id, void* st);
-extern "C" int CreateSema(void* sema);
-extern "C" int CreateThread(void* tp);
-extern "C" void StartThread(int id, void* arg);
-extern "C" void DisableIntc(int n);
-extern "C" int AddIntcHandler2(int n, void (*a)(), int b, void (*c)());
-extern "C" int EnableIntc(int n);
-extern int _gp;     // linker-defined $gp base (0x4A30F0; splat names it D_004A30F0)
-extern int cPS2ExecutionMan_loaderThreadId;
+int ReferThreadStatus_view(int id, void* st) __asm__("ReferThreadStatus");
+int CreateSema_view(void* sema) __asm__("CreateSema");
+void StartThread_view(int id, void* arg) __asm__("StartThread");
 
 // cPS2ExecutionMan (bx/execman.h) as cPS2ExecutionMan_init sees it: the same members; mQuit keeps the view's
 // qualifier (retail stores it before the vu0_saveState call).
@@ -977,9 +901,10 @@ struct sSemaParam_31A6D8 {
  * calling (main) thread's id (+0x10) and its current priority (+0x14, from ReferThreadStatus). Creates the halt
  * semaphore (+0xC) and the sync semaphore (+0x18, its waiting flag +0x1C cleared), and a counting semaphore (max
  * 0x400) for loader jobs (+0x14044, pending job +0x14048 cleared). Creates and starts the loader thread
- * (cPS2ExecutionMan_runLoaderThread, 0x10000-byte stack at +0x4040, priority main + 1; id at +0x14040 and in cPS2ExecutionMan_loaderThreadId), clears the
- * halt-request flag (+0x4038), creates the timer counting semaphore (+0x4034, max 0x400) and starts the timer thread
- * (cPS2ExecutionMan_runTimerThread, 0x4000-byte stack at +0x30, priority main - 1; id at +0x4030). Both threads get @p self as their
+ * (cPS2ExecutionMan_runLoaderThread, 0x10000-byte stack at +0x4040, priority main + 1; id at +0x14040 and in
+ * cPS2ExecutionMan::loaderThreadId), clears the halt-request flag (+0x4038), creates the timer counting semaphore
+ * (+0x4034, max 0x400) and starts the timer thread (cPS2ExecutionMan_runTimerThread, 0x4000-byte stack at +0x30,
+ * priority main - 1; id at +0x4030). Both threads get @p self as their
  * argument and _gp as their $gp. Finally, between DisableIntc(3) and EnableIntc(3), installs intc_callWithFpuSaved as
  * the INTC 3 handler with AddIntcHandler2, passing cPS2ExecutionMan_signalTimer as its argument; the handler id goes to +0x14290.
  */
@@ -994,16 +919,16 @@ extern "C" void cPS2ExecutionMan_init(sMgr_31A6D8* self)
     vu0_saveState(self->mVU0State);
     self->mMainThreadId = GetThreadId();
     memset(&st, 0, 0x30);
-    ReferThreadStatus(self->mMainThreadId, &st);
+    ReferThreadStatus_view(self->mMainThreadId, &st);
     self->mMainThreadPriority = st.currentPriority;
     memset(&haltSemaParam, 0, 0x18);
-    self->mHaltSema = CreateSema(&haltSemaParam);
+    self->mHaltSema = CreateSema_view(&haltSemaParam);
     memset(&syncSemaParam, 0, 0x18);
-    self->mSyncSema = CreateSema(&syncSemaParam);
+    self->mSyncSema = CreateSema_view(&syncSemaParam);
     self->mIsWaiting = 0;
     memset(&countingSemaParam, 0, 0x18);
     countingSemaParam.maxCount = 0x400;
-    self->mLoadSema = CreateSema(&countingSemaParam);
+    self->mLoadSema = CreateSema_view(&countingSemaParam);
     self->mpLoadModule = 0;
     memset(&tp, 0, 0x30);
     tp.status = 0x10;
@@ -1016,12 +941,12 @@ extern "C" void cPS2ExecutionMan_init(sMgr_31A6D8* self)
     tp.attr = 0;
     tp.option = 0;
     self->mLoadThreadId = CreateThread(&tp);
-    cPS2ExecutionMan_loaderThreadId = self->mLoadThreadId;
-    StartThread(self->mLoadThreadId, self);
+    cPS2ExecutionMan::loaderThreadId = self->mLoadThreadId;
+    StartThread_view(self->mLoadThreadId, self);
     self->mTimerHalted = 0;
     memset(&countingSemaParam, 0, 0x18);
     countingSemaParam.maxCount = 0x400;
-    self->mTimerSema = CreateSema(&countingSemaParam);
+    self->mTimerSema = CreateSema_view(&countingSemaParam);
     memset(&tp, 0, 0x30);
     tp.status = 0x10;
     tp.entry = cPS2ExecutionMan_runTimerThread;
@@ -1033,7 +958,7 @@ extern "C" void cPS2ExecutionMan_init(sMgr_31A6D8* self)
     tp.attr = 0;
     tp.option = 0;
     self->mTimerThreadId = CreateThread(&tp);
-    StartThread(self->mTimerThreadId, self);
+    StartThread_view(self->mTimerThreadId, self);
     DisableIntc(3);
     self->mIntcHandlerId = AddIntcHandler2(3, (void (*)())intc_callWithFpuSaved, 0, cPS2ExecutionMan_signalTimer);
     EnableIntc(3);
@@ -1043,15 +968,6 @@ extern "C" void cPS2ExecutionMan_init(sMgr_31A6D8* self)
 //100%
 INCLUDE_ASM("bx/memblockman", cPS2ExecutionMan_purge);
 #ifdef SKIP_ASM
-extern "C" void DisableIntc(int);
-extern "C" void RemoveIntcHandler(int, int);
-extern "C" int EnableIntc(int);
-extern "C" void SignalSema(int);
-extern "C" void SleepThread();
-extern "C" void TerminateThread(int);
-extern "C" void DeleteThread(int);
-extern "C" void DeleteSema(int);
-
 /**
  * Shuts the PS2 execution manager down, undoing cPS2ExecutionMan_init.
  *
@@ -1085,8 +1001,6 @@ void cPS2ExecutionMan::purge()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("bx/memblockman", cPS2ExecutionMan_prepause);
 #ifdef SKIP_ASM
-extern "C" void vu0_restoreState(void* buf);
-
 /**
  * Restores the VU0 state saved at +0x14080 (vu0_restoreState) when a loader job is pending (+0x14048).
  *
@@ -1121,8 +1035,7 @@ void cPS2ExecutionMan::postpause()
 //100%
 INCLUDE_ASM("bx/memblockman", cPS2ExecutionMan_wait);
 #ifdef SKIP_ASM
-extern "C" void* WaitSema(int);
-extern "C" int PollSema(int);
+void* WaitSema_view(int) __asm__("WaitSema");
 
 /**
  * Blocks the calling thread until cPS2ExecutionMan_sync signals the sync semaphore, wrapped in the pause hooks.
@@ -1135,7 +1048,7 @@ void cPS2ExecutionMan::wait()
 {
     mIsWaiting = 1;
     prepause();
-    WaitSema(mSyncSema);
+    WaitSema_view(mSyncSema);
     mIsWaiting = 0;
     while (PollSema(mSyncSema) == mSyncSema)
     {
@@ -1147,8 +1060,6 @@ void cPS2ExecutionMan::wait()
 //100%
 INCLUDE_ASM("bx/memblockman", cPS2ExecutionMan_sync);
 #ifdef SKIP_ASM
-extern "C" void SignalSema(int);
-
 /**
  * Wakes a thread blocked in cPS2ExecutionMan_wait: signals the sync semaphore (+0x18) when the waiting flag (+0x1C) is set.
  */
@@ -1160,8 +1071,6 @@ void cPS2ExecutionMan::sync()
 }
 #endif
 
-extern "C" void* WaitSema(int);
-
 //100%
 INCLUDE_ASM("bx/memblockman", cPS2ExecutionMan_waitHalt__FPv);
 #ifdef SKIP_ASM
@@ -1172,7 +1081,7 @@ INCLUDE_ASM("bx/memblockman", cPS2ExecutionMan_waitHalt__FPv);
  */
 void* cPS2ExecutionMan::waitHalt()
 {
-    return WaitSema(mHaltSema);
+    return WaitSema_view(mHaltSema);
 }
 #endif
 
@@ -1199,8 +1108,6 @@ void cPS2ExecutionMan::signalHalt()
 INCLUDE_ASM("bx/memblockman", cPS2ExecutionMan_halt);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" int GetThreadId();
-extern "C" void SuspendThread(int thread);
 
 /**
  * Halts the PS2 execution manager: stops the timer wake-ups and the loader thread, then runs or waits for the halt.
@@ -1257,9 +1164,6 @@ int cPS2ExecutionMan::getTimerHz()
 //100%
 INCLUDE_ASM("bx/memblockman", cPS2ExecutionMan_signalTimer);
 #ifdef SKIP_ASM
-void* getTheExecutionMan();
-extern "C" void iSignalSema(int);
-
 /**
  * Wakes the timer thread from the INTC 3 interrupt unless a halt has been requested.
  *
@@ -1279,9 +1183,6 @@ void cPS2ExecutionMan::signalTimer()
 //100%
 INCLUDE_ASM("bx/memblockman", cPS2ExecutionMan_runTimerThread);
 #ifdef SKIP_ASM
-extern "C" void* WaitSema(int);
-extern "C" void WakeupThread(int);
-extern "C" void SleepThread();
 // PORT: cExecutionMan_timerFunction__Fv is called with self here; bind the 1-arg form to that symbol.
 int cExecutionMan_timerFunction_1(void* self) __asm__("cExecutionMan_timerFunction__Fv");
 
@@ -1294,7 +1195,7 @@ int cExecutionMan_timerFunction_1(void* self) __asm__("cExecutionMan_timerFuncti
  */
 void cPS2ExecutionMan::runTimerThread()
 {
-    while (WaitSema(mTimerSema), (volatile int)mQuit == 0)
+    while (WaitSema_view(mTimerSema), (volatile int)mQuit == 0)
     {
         cExecutionMan_timerFunction_1(this);
     }
@@ -1306,7 +1207,6 @@ void cPS2ExecutionMan::runTimerThread()
 //100%
 INCLUDE_ASM("bx/memblockman", cPS2ExecutionMan_runLoaderThread);
 #ifdef SKIP_ASM
-
 /**
  * Runs the PS2 execution manager's loader thread (its entry point).
  *
@@ -1316,7 +1216,7 @@ INCLUDE_ASM("bx/memblockman", cPS2ExecutionMan_runLoaderThread);
  */
 void cPS2ExecutionMan::runLoaderThread()
 {
-    while (WaitSema((this)->mLoadSema), *(volatile int*)&(this)->mQuit == 0)
+    while (WaitSema_view((this)->mLoadSema), *(volatile int*)&(this)->mQuit == 0)
     {
         cAppModule* module = *(cAppModule* volatile*)&(this)->mpLoadModule;
         module->load();
@@ -1330,8 +1230,6 @@ void cPS2ExecutionMan::runLoaderThread()
 //100%
 INCLUDE_ASM("bx/memblockman", cPS2ExecutionMan_load);
 #ifdef SKIP_ASM
-extern "C" void SignalSema(int);
-
 /**
  * Hands an object to the loader thread: stores it as the pending job (+0x14048) and signals the loader semaphore.
  *
@@ -1360,8 +1258,6 @@ bool cPS2ExecutionMan::isLoadDone()
 }
 #endif
 
-extern "C" unsigned int cd_discTrayOpenedFlag;
-
 //99.5% - single $gp-relative sw; SN's assembler doesn't support %gp_rel(),
 // so our object always carries a real relocation here while the target's
 // raw disassembly has the offset already baked in as a literal immediate.
@@ -1381,11 +1277,6 @@ extern "C" void clearDiscTrayOpened()
 //100%
 INCLUDE_ASM("bx/memblockman", cd_recoverReadError);
 #ifdef SKIP_ASM
-extern int CDVD_state[];
-extern int cd_trayCheckPendingFlag;
-extern "C" int sceCdTrayReq(int cmd, int* out);
-extern "C" void CDVD_recoverRead(void);
-
 /**
  * Recovers from a failed disc read and notes whether the disc tray was opened (a sync task).
  *

@@ -20,23 +20,29 @@
 #include "be/beintreward.h"
 #include "be/beintscore.h"
 #include "fe/fecustom.h"
+#include "ai/ridermetrix.h"
+#include "be/belibrary.h"
+#include "bx/bxutil.h"
+#include "bx/memnew.h"
+#include "fe/festatecharequip.h"
+#include "fe/festaterewards.h"
+#include "fe/ovstatemap.h"
+#include "libc.h"
+#include "seg/libgcc.h"
+#include "sound/audiointerface.h"
 #if !RETAIL_VTABLES
 // Host build: the game's tagged operator new (cMemMan_alloc) for the new-expressions below; the PS2 build calls the
 // constructors by their C names.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 #endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("fe/festatebuyattrib", cFEStateBuyAttrib_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-int cBELibrary_getCharacterID(int);
 extern "C" void cFEStateBuyAttrib_updateTotalCost(cFEStateBuyAttrib* self);
 extern "C" void cFEStateBuyAttrib_updateLevels(cFEStateBuyAttrib* self);
 extern "C" void cFEStateBuyAttrib_updateCostPerLevel(cFEStateBuyAttrib* self);
 extern "C" void cFEStateBuyAttrib_updateExperienceDisplay(cFEStateBuyAttrib* self);
 extern "C" void cFEStateBuyAttrib_updateBank(cFEStateBuyAttrib* self);
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
 
 /**
  * Opens the buy-attributes screen ("33buyattribs") and fills in its cost, level, bar and bank displays.
@@ -71,7 +77,6 @@ void cFEStateBuyAttrib::onCreateScreen()
 INCLUDE_ASM("fe/festatebuyattrib", cFEStateBuyAttrib_onWidgetCreate);
 #ifdef SKIP_ASM
 struct cUIText;
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 
 static inline int IsHash_4910(int id, char* s) { return id == GetHashValue32(s); }
 
@@ -195,10 +200,8 @@ void cFEStateBuyAttrib::onPopupEvent(cUIState* sender, unsigned int msg)
 INCLUDE_ASM("fe/festatebuyattrib", cFEStateBuyAttrib_onWidgetEvent);
 #ifdef SKIP_ASM
 struct cUIScreen;
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cUIStateBuyPopup_cUIStateBuyPopup(void* mem, void* owner, void* state, int a3);
 
-extern cUISoundInterface gUISoundNull;
 
 /**
  * Handles accept and back on the buy-attributes screen: opens the buy popup, closes the prompt, or leaves.
@@ -262,9 +265,6 @@ void cFEStateBuyAttrib::onWidgetEvent(cUIThing* obj, unsigned int msg)
 //100%
 INCLUDE_ASM("fe/festatebuyattrib", cFEStateBuyAttrib_onInputAlways);
 #ifdef SKIP_ASM
-
-
-
 static inline void defaultMsg_4C30(cFEStateBuyAttrib* s, int msg)
 {
     cUISoundInterface* p = s->mpEngine->mpSound;
@@ -345,8 +345,6 @@ void cFEStateBuyAttrib::onInputAlways(cUIInput* w)
 INCLUDE_ASM("fe/festatebuyattrib", cFEStateBuyAttrib_updateLevels);
 #ifdef SKIP_ASM
 struct cUIText;
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" int sprintf(char* buf, const char* fmt, ...);
 
 
 /**
@@ -381,9 +379,6 @@ void cFEStateBuyAttrib::updateLevels()
 INCLUDE_ASM("fe/festatebuyattrib", cFEStateBuyAttrib_updateCostPerLevel);
 #ifdef SKIP_ASM
 struct cUIText;
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" const char* getDollarString(int value);
-extern "C" int sprintf(char* buf, const char* fmt, ...);
 
 /**
  * Shows the price of one more point for each of the seven attributes in its "cost%d" text.
@@ -413,9 +408,6 @@ void cFEStateBuyAttrib::updateCostPerLevel()
 //100%
 INCLUDE_ASM("fe/festatebuyattrib", cFEStateBuyAttrib_updateExperienceDisplay);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" int sprintf(char* buf, const char* fmt, ...);
-
 /**
  * Sizes the seven attributes' bars: "Vector%d" for the points owned and "under%d" for owned plus bought.
  *
@@ -457,8 +449,6 @@ void cFEStateBuyAttrib::updateExperienceDisplay()
 INCLUDE_ASM("fe/festatebuyattrib", cFEStateBuyAttrib_updateTotalCost);
 #ifdef SKIP_ASM
 struct cUIText;
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" const char* getDollarString(int value);
 
 /**
  * Shows the total cost of the chosen points (0xA0) as dollars in the "AttributeCost" text, if it exists.
@@ -476,8 +466,6 @@ void cFEStateBuyAttrib::updateTotalCost()
 INCLUDE_ASM("fe/festatebuyattrib", cFEStateBuyAttrib_updateBank);
 #ifdef SKIP_ASM
 struct cUIText;
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" const char* getDollarString(int value);
 
 /**
  * Shows the bank (0xA4) as dollars in the "CurrentMoney" text, if it exists.
@@ -494,21 +482,15 @@ void cFEStateBuyAttrib::updateBank()
 //100%
 INCLUDE_ASM("fe/festatebuyattrib", cFEStateBuyAttrib_buyExperience);
 #ifdef SKIP_ASM
-int cBELibrary_getCharacterID(int);
-extern const int cFEStateBuyAttrib_attributeOrder[];
-
-
-
-
-
 /**
  * Buys the attribute points the player has added: pays for them, records them with the economy and resets the counters.
  *
  * Takes the total cost (+0xA0) from the bank (+0xA4) and zeroes it (cFEStateBuyAttrib_updateTotalCost), clears the
  * prompt flag (+0xA8), hides "PopupGroup" and focuses the attribute menu (+0xAC, vtable entry 7 with 1). For each of
- * the seven attributes it calls cBEEconInterface_buyAttribute(BE interface 11, 0, character, cFEStateBuyAttrib_attributeOrder[i]) once per point bought
- * (+0x84), then calls that interface's vtable entry 1; adds the bought points to the experience (+0x4C) and zeroes
- * them, and refreshes the levels, cost per level, experience display and bank. cFEStateBuyAttrib_onPopupEvent calls it
+ * the seven attributes it calls cBEEconInterface_buyAttribute(BE interface 11, 0, character,
+ * cFEStateBuyAttrib::attributeOrder[i]) once per point bought (+0x84), then calls that interface's vtable entry 1;
+ * adds the bought points to the experience (+0x4C) and zeroes them, and refreshes the levels, cost per level,
+ * experience display and bank. cFEStateBuyAttrib_onPopupEvent calls it
  * when the confirm popup closes with a yes.
  *
  */
@@ -525,7 +507,7 @@ void cFEStateBuyAttrib::buyExperience()
     cBEEconInterface* iface = (cBEEconInterface*)cBE::getBE()->getInterface(11);
     for (int i = 0; i < 7; i++) {
         for (int j = 0; j < self->mPotentialExperience[i]; j++) {
-            iface->buyAttribute(0, cBELibrary_getCharacterID(0), cFEStateBuyAttrib_attributeOrder[i]);
+            iface->buyAttribute(0, cBELibrary_getCharacterID(0), cFEStateBuyAttrib::attributeOrder[i]);
         }
     }
     iface->submit();
@@ -556,7 +538,6 @@ extern "C" void func_001F54A8(void) {
 //100%
 INCLUDE_ASM("fe/festatebuyattrib", cFEStateCareerStats_cFEStateCareerStats);
 #ifdef SKIP_ASM
-
 /**
  * Constructs a career-stats state.
  *
@@ -577,10 +558,8 @@ cFEStateCareerStats::cFEStateCareerStats(cUIEngine* engine) : cFEState(engine)
 //100%
 INCLUDE_ASM("fe/festatebuyattrib", cFEStateCareerStats_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void cFEStateCareerStats_initTotalEventMedal(cFEStateCareerStats* self);
 extern "C" void cFEStateCareerStats_setupLayout(cFEStateCareerStats* self);
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
 
 /**
  * Opens the career-stats screen ("35car_stat") on its highlights page and counts the event medals.
@@ -687,7 +666,6 @@ int cFEStateCareerStats::onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsign
 //100%
 INCLUDE_ASM("fe/festatebuyattrib", cFEStateCareerStats_onWidgetEvent);
 #ifdef SKIP_ASM
-
 /**
  * Leaves the career-stats screen on back, pushing the state the engine's custom interface gives.
  *
@@ -844,9 +822,6 @@ bool cFEStateCareerStats::onInputBegin(cUIInput* w)
 //100%
 INCLUDE_ASM("fe/festatebuyattrib", cFEStateCareerStats_setupLayout);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
-
 /**
  * Shows the career-stats page chosen by the page index (+0x48).
  *
@@ -942,15 +917,9 @@ void cFEStateCareerStats::setupMenuFocus(int menu)
 INCLUDE_ASM("fe/festatebuyattrib", cFEStateCareerStats_setupHighlightsList);
 #ifdef SKIP_ASM
 struct cUIText;
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" void MEM_fill(void* dst, int c, int n);
 struct sTrickId;
-extern "C" void gGenTrickName(char* buf, const sTrickId* id, int size);
-extern "C" void gGenMonsterTrickReqName(char* buf, unsigned int trick, int size);
 extern char str_pct_s_Monster_Trick[];
-extern char* cFEStateCareerStats_highlightTextIdTable[];
-extern unsigned int cFEStateCareerStats_highlightTrickTypeTable[];
 
 struct sTrickId5DA0 {
     ulong rest : 59;
@@ -1000,7 +969,7 @@ void cFEStateCareerStats::setupHighlightsList()
         int done = 0;
         cUIText* textObj = (cUIText*)self->mpScreen->getObjectByHashName(GetHashValue32(name));
         if (textObj != 0) {
-            sprintf(trickBuf.str, "%s%d", cFEStateCareerStats_highlightTextIdTable[level], sub + 1);
+            sprintf(trickBuf.str, "%s%d", cFEStateCareerStats::highlightTextIdTable[level], sub + 1);
             textObj->setUnicodeStringByID(GetHashValue32(trickBuf.str));
             sprintf(onName, "checkmark%d", i + 1);
             sprintf(offName, "checkbox%d", i + 1);
@@ -1017,8 +986,8 @@ void cFEStateCareerStats::setupHighlightsList()
         textObj = (cUIText*)self->mpScreen->getObjectByHashName(GetHashValue32(name));
         if (textObj != 0) {
             MEM_fill(&trickBuf, 0, 8);
-            trickBuf.id.type = cFEStateCareerStats_highlightTrickTypeTable[idx];
-            gGenTrickName(trick, (sTrickId*)&trickBuf.id, 100);
+            trickBuf.id.type = cFEStateCareerStats::highlightTrickTypeTable[idx];
+            gGenTrickName(trick, (const sTrickDesc*)((sTrickId*)&trickBuf.id), 100);
             sprintf(text, str_pct_s_Monster_Trick, trick);
             textObj->setAsciiString(text);
         }
@@ -1026,7 +995,7 @@ void cFEStateCareerStats::setupHighlightsList()
         textObj = (cUIText*)self->mpScreen->getObjectByHashName(GetHashValue32(name));
         if (textObj != 0) {
             if (done) {
-                gGenMonsterTrickReqName(trickBuf.str, cFEStateCareerStats_highlightTrickTypeTable[idx], 100);
+                gGenMonsterTrickReqName(trickBuf.str, cFEStateCareerStats::highlightTrickTypeTable[idx], 100);
                 textObj->setAsciiString(trickBuf.str);
             } else {
                 textObj->setUnicodeStringByID(GetHashValue32("kT_FEUnlockMonsterTrick"));
@@ -1040,21 +1009,17 @@ void cFEStateCareerStats::setupHighlightsList()
 INCLUDE_ASM("fe/festatebuyattrib", cFEStateCareerStats_setupRacePlatinumMedalsList);
 #ifdef SKIP_ASM
 struct cUIText;
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern "C" char* formatMinutesSeconds(int time);
 extern char str_pct_s_Race[];
-extern int cFEStateCareerStats_raceLocationTable[];
-extern int cFEStateCareerStats_racePeakTable[];
 
 
 /**
  * Fills the career-stats race platinum medal list: five rows from the scroll position (+0x50).
  *
  * Shows "race_arrowup" while the scroll is above 0 and "race_arrowdown" while rows remain below; "race_medals" reads
- * "%d / %d" (owned +0x5C of the total +0x58). Each row gets its peak number (cFEStateCareerStats_racePeakTable + 1), the location name
- * (cBENewRaceInterface_getLocationName of cFEStateCareerStats_raceLocationTable; "%s Race" with the mode-4 time for every third event, else the
- * mode-0 time), the best time formatted by formatMinutesSeconds (cBENewRaceInterface_getPlatinumGoal) and the "race_medal%d" icon when bit idx of
+ * "%d / %d" (owned +0x5C of the total +0x58). Each row gets its peak number (cFEStateCareerStats::racePeakTable + 1),
+ * the location name (cBENewRaceInterface_getLocationName of cFEStateCareerStats::raceLocationTable; "%s Race" with the
+ * mode-4 time for every third event, else the mode-0 time), the best time formatted by formatMinutesSeconds
+ * (cBENewRaceInterface_getPlatinumGoal) and the "race_medal%d" icon when bit idx of
  * +0x60 is set; rows past the total are hidden.
  *
  */
@@ -1086,18 +1051,19 @@ void cFEStateCareerStats::setupRacePlatinumMedalsList()
             char medal[80];
             sprintf(peak, "race_peakNum%d", i);
             textWidget = (cUIText*)self->mpScreen->getObjectByHashName(GetHashValue32(peak));
-            sprintf(num, "%d", cFEStateCareerStats_racePeakTable[idx] + 1);
+            sprintf(num, "%d", cFEStateCareerStats::racePeakTable[idx] + 1);
             textWidget->setAsciiString(num);
             sprintf(track, "race_track%d", i);
             textWidget = (cUIText*)self->mpScreen->getObjectByHashName(GetHashValue32(track));
             int raceTime;
             if (idx % 3 == 0) {
-                sprintf(text, str_pct_s_Race, (char*)race->getLocationName(cFEStateCareerStats_raceLocationTable[idx]));
-                raceTime = race->getPlatinumGoal(cFEStateCareerStats_raceLocationTable[idx], 4);
+                sprintf(text, str_pct_s_Race,
+                        (char*)race->getLocationName(cFEStateCareerStats::raceLocationTable[idx]));
+                raceTime = race->getPlatinumGoal(cFEStateCareerStats::raceLocationTable[idx], 4);
                 textWidget->setAsciiString(text);
             } else {
-                raceTime = race->getPlatinumGoal(cFEStateCareerStats_raceLocationTable[idx], 0);
-                textWidget->setAsciiString((char*)race->getLocationName(cFEStateCareerStats_raceLocationTable[idx]));
+                raceTime = race->getPlatinumGoal(cFEStateCareerStats::raceLocationTable[idx], 0);
+                textWidget->setAsciiString((char*)race->getLocationName(cFEStateCareerStats::raceLocationTable[idx]));
             }
             sprintf(text, "time%d", i);
             textWidget = (cUIText*)self->mpScreen->getObjectByHashName(GetHashValue32(text));
@@ -1130,17 +1096,15 @@ void cFEStateCareerStats::setupRacePlatinumMedalsList()
 INCLUDE_ASM("fe/festatebuyattrib", cFEStateCareerStats_setupFSPlatinumMedalsList);
 #ifdef SKIP_ASM
 struct cUIText;
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern char str_pct_s_Jam[];
-extern int cFEStateCareerStats_freestyleLocationTable[];
 
 
 /**
  * Fills the career-stats freestyle platinum medal list: five rows from the scroll position (+0x54).
  *
- * Like the race list with the "fs_" widgets: the peak number is idx / 4 + 1, the location name of cFEStateCareerStats_freestyleLocationTable ("%s Jam"
- * with the mode-5 score for every fourth event, else the score of the location's mode from cBENewRaceInterface_getLocationDefaultGameEvent), the points
+ * Like the race list with the "fs_" widgets: the peak number is idx / 4 + 1, the location name of
+ * cFEStateCareerStats::freestyleLocationTable ("%s Jam" with the mode-5 score for every fourth event, else the score
+ * of the location's mode from cBENewRaceInterface_getLocationDefaultGameEvent), the points
  * as "%d" and the medal icon by bit idx of +0x70; the counter reads +0x6C of +0x68.
  *
  */
@@ -1182,15 +1146,15 @@ void cFEStateCareerStats::setupFSPlatinumMedalsList()
             int eventPoints;
             if (idx % 4 == 0) {
                 sprintf(text, str_pct_s_Jam,
-                        (char*)race->getLocationName(cFEStateCareerStats_freestyleLocationTable[idx]));
+                        (char*)race->getLocationName(cFEStateCareerStats::freestyleLocationTable[idx]));
                 textWidget->setAsciiString(text);
-                eventPoints = race->getPlatinumGoal(cFEStateCareerStats_freestyleLocationTable[idx], 5);
+                eventPoints = race->getPlatinumGoal(cFEStateCareerStats::freestyleLocationTable[idx], 5);
             } else {
                 textWidget->setAsciiString(
-                        (char*)race->getLocationName(cFEStateCareerStats_freestyleLocationTable[idx]));
-                eventPoints = race->getPlatinumGoal(cFEStateCareerStats_freestyleLocationTable[idx],
+                        (char*)race->getLocationName(cFEStateCareerStats::freestyleLocationTable[idx]));
+                eventPoints = race->getPlatinumGoal(cFEStateCareerStats::freestyleLocationTable[idx],
                                                     race->getLocationDefaultGameEvent(
-                        cFEStateCareerStats_freestyleLocationTable[idx]));
+                        cFEStateCareerStats::freestyleLocationTable[idx]));
             }
             sprintf(text, "%d", eventPoints);
             sprintf(timeName, "fs_points%d", i);
@@ -1224,7 +1188,6 @@ void cFEStateCareerStats::setupFSPlatinumMedalsList()
 INCLUDE_ASM("fe/festatebuyattrib", cFEStateCareerStats_setTextSafe);
 #ifdef SKIP_ASM
 struct cUIText;
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 
 /**
  * Sets the text of the screen object named @p name when it exists.
@@ -1245,10 +1208,6 @@ void cFEStateCareerStats::setTextSafe(char* name, const char* str)
 INCLUDE_ASM("fe/festatebuyattrib", cFEStateCareerStats_setupRidersBest);
 #ifdef SKIP_ASM
 struct cUIText;
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-int cBELibrary_getCharacterID(int);
-extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern "C" double fptodp(float v);
 extern char str_pct_d_sec[];
 
 // One "best" record per stat: the value and the track it was set on.
@@ -1414,15 +1373,14 @@ INCLUDE_ASM("fe/festatebuyattrib", cFEStateCareerStats_initTotalEventMedal);
 int cBENewPlayerInterface_getRiderCharID(void* self, int idx) __asm__("cBENewPlayerInterface_getRiderCharID__FPvi");
 int cBERewardInterface_getTrackMedal(void* self, int a, int charID, int mode, int track)
     __asm__("cBERewardInterface_getTrackMedal__FPviiii");
-extern int cFEStateCareerStats_raceLocationTable[];
-extern int cFEStateCareerStats_freestyleLocationTable[];
 
 /**
  * Counts the career-stats events and the platinum medals the human rider owns.
  *
  * For each peak not locked for the human rider (cBERewardInterface_isPeakLocked returns 0; peaks 1 and 2 can be) adds 3, 3 or 2 race
- * events (+0x58) and 4 freestyle events (+0x68). Then for the 8 race events (cFEStateCareerStats_raceLocationTable; mode 4 for every third, else
- * 0) and the 12 freestyle events (cFEStateCareerStats_freestyleLocationTable; mode 5 for every fourth, else cBENewRaceInterface_getLocationDefaultGameEvent's mode) whose
+ * events (+0x58) and 4 freestyle events (+0x68). Then for the 8 race events (cFEStateCareerStats::raceLocationTable;
+ * mode 4 for every third, else 0) and the 12 freestyle events (cFEStateCareerStats::freestyleLocationTable; mode 5 for
+ * every fourth, else cBENewRaceInterface_getLocationDefaultGameEvent's mode) whose
  * cBERewardInterface_getTrackMedal is 0, sets bit i of +0x60 / +0x70 and counts +0x5C / +0x6C. All events are checked
  * whether or not their peak is counted.
  *
@@ -1448,7 +1406,8 @@ void cFEStateCareerStats::initTotalEventMedal()
     for (int i = 0; i < 8; i++) {
         int mode = 0;
         if (i % 3 == 0) mode = 4;
-        char medal = cBERewardInterface_getTrackMedal(reward, 0, charID, mode, cFEStateCareerStats_raceLocationTable[i]);
+        char medal = cBERewardInterface_getTrackMedal(reward, 0, charID, mode,
+                                                      cFEStateCareerStats::raceLocationTable[i]);
         if (medal == 0) {
             mbitOwnedRaceMedal |= 1 << i;
             mTotalOwnedRaceEvent += 1;
@@ -1459,9 +1418,10 @@ void cFEStateCareerStats::initTotalEventMedal()
         if ((i & 3) == 0) {
             mode = 5;
         } else {
-            mode = game->getLocationDefaultGameEvent(cFEStateCareerStats_freestyleLocationTable[i]);
+            mode = game->getLocationDefaultGameEvent(cFEStateCareerStats::freestyleLocationTable[i]);
         }
-        char medal = cBERewardInterface_getTrackMedal(reward, 0, charID, mode, cFEStateCareerStats_freestyleLocationTable[i]);
+        char medal = cBERewardInterface_getTrackMedal(reward, 0, charID, mode,
+                                                      cFEStateCareerStats::freestyleLocationTable[i]);
         if (medal == 0) {
             mbitOwnedFSMedal |= 1 << i;
             mTotalOwnedFSEvent += 1;

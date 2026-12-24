@@ -25,6 +25,14 @@
 #include "ai/focusbox.h"
 #include "be/be.h"
 #include "online/usbkeyboard.h"
+#include "bx/mathconst.h"
+#include "bx/memory.h"
+#include "fe/ovstate.h"
+#include "libc.h"
+#include "seg/libgcc.h"
+#include "util/objectinterface.h"
+#include "wscript/wscriptfunc.h"
+#include "wscript/wscriptman.h"
 
 //100%
 INCLUDE_ASM("util/menu", cMenuItem_cMenuItem__FP9cMenuItemPv);
@@ -70,7 +78,6 @@ extern "C" void cMenuItem__cMenuItem(cMenuItem* self, int flags)
 //100%
 INCLUDE_ASM("util/menu", cMenuItem_input);
 #ifdef SKIP_ASM
-
 /**
  * Returns the base menu navigation for the current key (cMenuItem_getKey): Back pops this menu, Cancel exits all
  * menus, Up moves to the previous item and Down to the next, anything else gives MIR_Null.
@@ -286,7 +293,6 @@ extern "C" void* cMenuSys_getLeftShift(cMenuSys*);
 //100%
 INCLUDE_ASM("util/menu", cMenuItem_getLeftShift__FPv);
 #ifdef SKIP_ASM
-
 /**
  * Tells whether the menu's left-shift key is held, asked of the item's Menu->MenuSys.
  *
@@ -306,7 +312,6 @@ extern "C" void* cMenuSys_getRightShift(cMenuSys*);
 //100%
 INCLUDE_ASM("util/menu", cMenuItem_getRightShift__FPv);
 #ifdef SKIP_ASM
-
 /**
  * Tells whether the menu's right-shift key is held, asked of the item's Menu->MenuSys.
  *
@@ -324,8 +329,6 @@ void* cMenuItem::getRightShift()
 //100%
 INCLUDE_ASM("util/menu", cMenuItem_textPreRender);
 #ifdef SKIP_ASM
-
-
 static inline cFont* font_2CA4C8(cMenuItem* item)
 {
     return item->Menu->MenuSys->Font;
@@ -403,7 +406,6 @@ tRect cMenuItem::textPreRender(const char* left, const char* center, const char*
 //100%
 INCLUDE_ASM("util/menu", cMenuItem_textRender);
 #ifdef SKIP_ASM
-
 static inline cFont* font_2CA768(cMenuItem* item)
 {
     return item->Menu->MenuSys->Font;
@@ -454,8 +456,6 @@ void cMenuItem::textRender(const tRect& rect, const char* left, const char* cent
 INCLUDE_ASM("util/menu", cMenuItem_textRender1);
 #ifdef SKIP_ASM
 extern "C" void* cMenu_getFocusItem(cMenu* self);
-extern tARGB kBoxSelectedColor;
-extern tARGB kBoxUnselectedColor;
 
 struct cMenuItem_textRender1_sVec3 {
     float x;
@@ -769,7 +769,6 @@ struct cMenu_preRender_sRS {
 };
 
 
-extern t4Matrix t4mat_Identity;
 
 // The bit fields of a draw state (cMenu_preRender_sRS's view of sDrawState's words).
 static inline cMenu_preRender_sRS* preRenderBits(sDrawState* state) { return (cMenu_preRender_sRS*)state; }
@@ -808,7 +807,6 @@ void cMenu::preRender()
 //100%
 INCLUDE_ASM("util/menu", cMenu_postRender);
 #ifdef SKIP_ASM
-
 /**
  * Undoes cMenu_preRender: pops the view and the viewport and drops the pushed draw state.
  *
@@ -946,9 +944,6 @@ void cMenu::drawBox(const tRect& rect, const tARGB& col)
 //100%
 INCLUDE_ASM("util/menu", cMenu_drawBox1);
 #ifdef SKIP_ASM
-extern tARGB kBoxSelectedColor;
-extern tARGB kBoxUnselectedColor;
-
 // cMenu's vtable entry 8: drawBox(rect, colour) (cMenu_drawBox for a cMenu). Called through the entry where the
 // colour argument is a conditional: retail keeps &entry.fn live across the branch, the virtual call keeps &entry.
 typedef void tMenuDrawBoxFn(void* self, void* rect, const tARGB* color);
@@ -1157,24 +1152,23 @@ void cMenu::remAllItems()
 //100%
 INCLUDE_ASM("util/menu", cMenu_sortItems);
 #ifdef SKIP_ASM
-extern int (*cMenu_sortCompareFunc)(int, int);
-extern "C" void qsort(void* base, int n, int size, int (*cmp)(const void*, const void*));
+void qsort_view(void* base, int n, int size, int (*cmp)(const void*, const void*)) __asm__("qsort");
 extern "C" int cMenu_compareSortItems(const void*, const void*);
 
 /**
  * Sorts a menu's items with @p cmp, then re-checks the focus.
  *
- * Stores @p cmp in cMenu_sortCompareFunc for the trampoline cMenu_compareSortItems, sorts the NumItems pointers of Items (+0xC) with
- * qsort (a qsort: base, count, element size 4, compare), clears cMenu_sortCompareFunc and calls cMenu_checkFocus.
- * FocusItem keeps its index, so the focus moves to whichever item lands there.
+ * Stores @p cmp in cMenu::sortCompareFunc for the trampoline cMenu_compareSortItems, sorts the NumItems pointers of
+ * Items (+0xC) with qsort (a qsort: base, count, element size 4, compare), clears cMenu::sortCompareFunc and calls
+ * cMenu_checkFocus. FocusItem keeps its index, so the focus moves to whichever item lands there.
  *
  * @param cmp  compares two items; called through cMenu_compareSortItems
  */
 void cMenu::sortItems(int (*cmp)(int, int))
 {
-    cMenu_sortCompareFunc = cmp;
-    qsort(&Items[0], NumItems, 4, cMenu_compareSortItems);
-    cMenu_sortCompareFunc = 0;
+    cMenu::sortCompareFunc = cmp;
+    qsort_view(&Items[0], NumItems, 4, cMenu_compareSortItems);
+    cMenu::sortCompareFunc = 0;
     checkFocus();
 }
 #endif
@@ -1292,8 +1286,6 @@ cMenuSys::cMenuSys()
 //100%
 INCLUDE_ASM("util/menu", _$_8cMenuSys);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-
 /**
  * Destroys the debug menu system.
  *
@@ -1379,7 +1371,6 @@ INCLUDE_ASM("util/menu", cMenuSys_input);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" void cMenuSys_popMenu(cMenuSys* p);
-extern void* Keyboard;
 
 // The menu system's input is usable: it has a pad, and the pad has buttons.
 static inline int padHasButtons(cInput* input)
@@ -1609,7 +1600,6 @@ void cMenuSys::render()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("util/menu", cMenuSys_pushMenu);
 #ifdef SKIP_ASM
-
 /**
  * Opens a menu: pushes @p item on top of the menu stack and activates the menu system.
  *
@@ -1678,7 +1668,6 @@ cBoolMenuItem::cBoolMenuItem(int id, int* flag, const char* caption, const char*
 //100%
 INCLUDE_ASM("util/menu", cBoolMenuItem_input);
 #ifdef SKIP_ASM
-
 /**
  * Handles input for an on/off item: toggles its flag on select, or on left/right when it has both state texts.
  *
@@ -1706,8 +1695,6 @@ int cBoolMenuItem::input()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("util/menu", cBoolMenuItem_preRender);
 #ifdef SKIP_ASM
-
-
 /**
  * Measures an on/off item: caption on the left with the wider of the two state texts on the right, or the caption
  * alone, centred, when either state text is missing.
@@ -1733,7 +1720,6 @@ tRect cBoolMenuItem::preRender()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("util/menu", cBoolMenuItem_render);
 #ifdef SKIP_ASM
-
 /**
  * Draws an on/off item: caption on the left and the OnText or OffText on the right, chosen by the int at the
  * flag pointer Flag; with either text missing, just the caption, centred.
@@ -1923,8 +1909,6 @@ tRect cEnumMenuItem::preRender()
 //100%
 INCLUDE_ASM("util/menu", cEnumMenuItem_render);
 #ifdef SKIP_ASM
-extern char str_Invalid_b[];
-
 /**
  * Draws a list-choice item: the caption on the left and, on the right, the Text of the Tags entry whose Value equals
  * *Enum, or "Invalid" (str_Invalid_b) when none does (cMenuItem_textRender1).
@@ -2009,7 +1993,6 @@ tRect cSubMenuItem::preRender()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("util/menu", cSubMenuItem_render__FPvi);
 #ifdef SKIP_ASM
-
 /**
  * Draws a sub-menu item: its row background and its label centred.
  *
@@ -2076,7 +2059,6 @@ tRect cPopMenuItem::preRender()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("util/menu", cPopMenuItem_render__FPvi);
 #ifdef SKIP_ASM
-
 /**
  * Draws a "back" item: its caption, centred, through cMenuItem_textRender1.
  *
@@ -2184,7 +2166,6 @@ int cCommandMenuItem::input()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("util/menu", cCommandMenuItem_preRender);
 #ifdef SKIP_ASM
-
 /**
  * Measures a command item: caption on the left with the State text on the right, or the caption alone, centred,
  * without one (cMenuItem_textPreRender).
@@ -2205,7 +2186,6 @@ tRect cCommandMenuItem::preRender()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("util/menu", cCommandMenuItem_render);
 #ifdef SKIP_ASM
-
 /**
  * Draws a command item: caption on the left with the State text on the right, or the caption alone, centred,
  * without one (cMenuItem_textRender1).
@@ -2303,12 +2283,10 @@ tRect cCallbackMenuItem::preRender()
 }
 #endif
 
-extern char str_Callback_on_Select[];
 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("util/menu", cCallbackMenuItem_render__FPvi);
 #ifdef SKIP_ASM
-
 /**
  * Draws a callback item: its caption on the left and "[Callback on Select]" (str_Callback_on_Select) on the right (cMenuItem_textRender1).
  *
@@ -2368,7 +2346,6 @@ tRect cNullMenuItem::preRender()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("util/menu", cNullMenuItem_render__FPvi);
 #ifdef SKIP_ASM
-
 /**
  * Draws a text-only menu item: its row background and its text (+0x14) centred.
  *
@@ -2416,7 +2393,6 @@ int cSpaceMenuItem::canHaveFocus()
 //100%
 INCLUDE_ASM("util/menu", cSpaceMenuItem_preRender);
 #ifdef SKIP_ASM
-
 /**
  * Returns a spacer item's row rectangle: zero position and width, with the spacer's size (+0x14) as the
  * height.
@@ -2644,8 +2620,6 @@ tRect cCharMenuItem::preRender()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("util/menu", cCharMenuItem_render);
 #ifdef SKIP_ASM
-extern "C" int sprintf(char* buf, const char* fmt, ...);
-
 /**
  * Draws a signed-byte item: its caption on the left and the byte at +0x18, printed with "%d", on the right
  * (cMenuItem_textRender1).
@@ -2873,8 +2847,6 @@ tRect cIntMenuItem::preRender()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("util/menu", cIntMenuItem_render);
 #ifdef SKIP_ASM
-extern "C" int sprintf(char* buf, const char* fmt, ...);
-
 /**
  * Draws an int item: its label on the left and the variable's value ("%d") on the right.
  *
@@ -3063,12 +3035,6 @@ tRect cFloatMenuItem::preRender()
 //100%
 INCLUDE_ASM("util/menu", prettyFloat);
 #ifdef SKIP_ASM
-extern "C" int cBXString_printf(void* str, const char* fmt, ...);
-extern "C" float logf(float x);
-extern "C" double fptodp(float f);
-
-cBXString prettyFloat(float value) __asm__("prettyFloat");
-
 /**
  * Formats a float as a string with fewer decimals the larger it is.
  *
@@ -3231,9 +3197,6 @@ tRect cAngleMenuItem::preRender()
 //100%
 INCLUDE_ASM("util/menu", cAngleMenuItem_render);
 #ifdef SKIP_ASM
-extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern "C" double fptodp(float f);
-
 /**
  * Draws an angle item: its label on the left and the angle in degrees ("%3.2f") on the right.
  *
@@ -3254,8 +3217,6 @@ void cAngleMenuItem::render(tRect* rect)
 //100%
 INCLUDE_ASM("util/menu", cTextMenuItem_cTextMenuItem);
 #ifdef SKIP_ASM
-extern "C" char* strncpy(char* dst, const char* src, unsigned int n);
-
 /**
  * Constructs a text-entry item: ID -1, the caption, the text copied from @p text (at most 15 characters, always
  * terminated) and the cursor at 0.
@@ -3277,9 +3238,6 @@ cTextMenuItem::cTextMenuItem(const char* caption, const char* text) : cMenuItem(
 //100%
 INCLUDE_ASM("util/menu", cTextMenuItem_input);
 #ifdef SKIP_ASM
-extern "C" int strlen(const char* s);
-
-
 static inline int validChar_E488(char c)
 {
     return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_' || c == '!';
@@ -3371,10 +3329,6 @@ int cTextMenuItem::input()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("util/menu", cTextMenuItem_preRender);
 #ifdef SKIP_ASM
-extern "C" char* strcpy(char* dst, const char* src);
-extern "C" int strlen(const char* s);
-extern "C" char* strcat(char* dst, const char* src);
-
 /**
  * Measures a text-entry item: its caption on the left and its text on the right, with a trailing "_" (str_underscore) when
  * the item has the focus and the cursor (+0x28) is at the end of the text and below 15 (cMenuItem_textPreRender).
@@ -3402,8 +3356,6 @@ tRect cTextMenuItem::preRender()
 //100%
 INCLUDE_ASM("util/menu", cTextMenuItem_render);
 #ifdef SKIP_ASM
-
-
 /**
  * Draws a text-entry item: box, caption, the text right-aligned and, when it has the focus, an underline cursor.
  *
@@ -3591,10 +3543,6 @@ int cColorMenuItem::input()
 //100%
 INCLUDE_ASM("util/menu", cColorMenuItem_preRender);
 #ifdef SKIP_ASM
-extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern "C" double fptodp(float f);
-extern char* ColorNames[];
-
 struct sRect_2CEEE8 { float x, y, w, h; };
 
 static inline cFont* font_2CEEE8(cColorMenuItem* item)
@@ -3645,11 +3593,6 @@ extern "C" sRect_2CEEE8* cColorMenuItem_preRender(sRect_2CEEE8* ret, cColorMenuI
 //100%
 INCLUDE_ASM("util/menu", cColorMenuItem_render);
 #ifdef SKIP_ASM
-extern "C" double fptodp(float f);
-extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern char* ColorNames[];
-
-
 // Channel @p adjust of a colour (A, R, G, B in order).
 static inline float& colorChannel(tARGB* color, int adjust)
 {
@@ -3832,8 +3775,6 @@ void cExpandMenuItemMenu::onChange(cMenuItem* item)
 INCLUDE_ASM("util/menu", cExpandMenuItem_cExpandMenuItem1);
 #ifdef SKIP_ASM
 void* cMenu_cMenu(void* self) __asm__("cMenu_cMenu__FPv");
-extern void* cExpandMenuItem_vtbl[];
-extern void* cExpandMenuItemMenu_vtbl[];
 cMenuItem* cMenuItem_cMenuItem_id(cMenuItem* self, int id) __asm__("cMenuItem_cMenuItem__FP9cMenuItemPv");
 
 // Element type of an inline-constructed array; its empty constructor leaves only the loop counters.
@@ -3876,9 +3817,6 @@ void* cExpandMenuItem::cExpandMenuItem1()
 INCLUDE_ASM("util/menu", cExpandMenuItem_cExpandMenuItem);
 #ifdef SKIP_ASM
 inline void* operator new[](unsigned int, void* p) { return p; }
-void* cMenu_cMenu(void* self) __asm__("cMenu_cMenu__FPv");
-extern void* cExpandMenuItem_vtbl[];
-extern void* cExpandMenuItemMenu_vtbl[];
 
 /**
  * Constructs an expandable menu item: an item that holds its own inner menu of sub-items.
@@ -3986,7 +3924,6 @@ void cExpandMenuItem::remAllItems()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("util/menu", cExpandMenuItem_setTitle);
 #ifdef SKIP_ASM
-
 /**
  * Replaces an expandable item's title: removes the old title (+0x14) from the sub-menu (+0x18) if it is there, stores
  * @p item and adds it at position 0 (cExpandMenuItem_addItem).
@@ -4010,7 +3947,6 @@ void cExpandMenuItem::setTitle(cMenuItem* item)
 INCLUDE_ASM("util/menu", cExpandMenuItem_input);
 #ifdef SKIP_ASM
 extern "C" void cMenu_checkFocus(cMenu* self);
-extern "C" void cMenu_nextFocus(cMenu* self);
 extern "C" void cMenu_prevFocus(cMenu* self);
 
 
@@ -4165,7 +4101,6 @@ void cExpandMenuItem::render(tRect* rect)
 //100%
 INCLUDE_ASM("util/menu", cExpandMenuItem_gainFocus);
 #ifdef SKIP_ASM
-
 /**
  * Gives an expandable menu item the focus and selects the sub-item matching the direction it was entered from.
  *
@@ -4260,7 +4195,6 @@ tRect cRGBTitleMenuItem::preRender()
 //100%
 INCLUDE_ASM("util/menu", cRGBTitleMenuItem_render);
 #ifdef SKIP_ASM
-
 /**
  * Draws a colour title row: the title on the left and a 20 x 17 swatch of the colour at the right edge.
  *
@@ -4405,9 +4339,6 @@ int cVectorTitleMenuItem::canHaveFocus()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("util/menu", cVectorTitleMenuItem_preRender);
 #ifdef SKIP_ASM
-extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern "C" double fptodp(float f);
-
 /**
  * Measures a vector title item: its caption on the left and the vector at +0x14 printed with "%.2f, %.2f, %.2f" on the
  * right (cMenuItem_textPreRender).
@@ -4429,9 +4360,6 @@ tRect cVectorTitleMenuItem::preRender()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("util/menu", cVectorTitleMenuItem_render);
 #ifdef SKIP_ASM
-extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern "C" double fptodp(float f);
-
 /**
  * Draws a vector title item: its caption on the left and the vector at +0x14 printed with "%.2f, %.2f, %.2f" on the
  * right (cMenuItem_textRender1).
@@ -4702,8 +4630,6 @@ int cGraphMenuItem::input()
 //100%
 INCLUDE_ASM("util/menu", cGraphMenuItem_preRender);
 #ifdef SKIP_ASM
-
-
 static inline cFont* font_2D0D48(cGraphMenuItem* item)
 {
     return item->Menu->MenuSys->Font;
@@ -4796,12 +4722,9 @@ struct sVtxF {
 };
 
 
-extern cMenuItem_textRender1_sVec3 kTextSelectedColor;
 
-extern cMenuItem_textRender1_sVec3 kTextUnselectedColor;
 
 // (prototype from their definition at line 858)
-extern "C" void drawTexturedScreenQuad_0EF8(tBxVertex* v, float* r, float* t) __asm__("drawTexturedScreenQuad");
 
 // A point of the graph (cGraphMenuItem's point list).
 struct sGraphPt_D0EF8 {
@@ -4813,7 +4736,6 @@ extern sColor kGraphBackColor;
 extern sColor kGraphLineColor;
 extern sColor kGraphCursorColor;
 // The focused-row box colour (the menu's frame draw) is also the colour of the graph's axis.
-extern tARGB kBoxSelectedColor;
 
 // Screen position of a graph point (scale and offset map the value range onto the graph box).
 static inline float GraphX_D0EF8(const sGraphPt_D0EF8& pt, float scale, float offset)
@@ -4903,7 +4825,7 @@ void cGraphMenuItem::render(tRect* rect)
         fullUv[1] = 0.0f;
         fullUv[2] = 1.0f;
         fullUv[3] = 1.0f;
-        drawTexturedScreenQuad_0EF8((tBxVertex*)quadVerts, &gr.x, fullUv);
+        drawTexturedScreenQuad((tBxVertex*)quadVerts, &gr.x, fullUv);
     }
     float sx = gr.w / (MaxPoint[0] - MinPoint[0]);
     float sy = gr.h / (MinPoint[1] - MaxPoint[1]);
@@ -4975,7 +4897,7 @@ void cGraphMenuItem::render(tRect* rect)
         tt[1] = 0.0f;
         tt[2] = 1.0f;
         tt[3] = 1.0f;
-        drawTexturedScreenQuad_0EF8((tBxVertex*)quadVerts, markerRect, tt);
+        drawTexturedScreenQuad((tBxVertex*)quadVerts, markerRect, tt);
     }
     // Restore the depth the item started with.
     GrMan->m_pCurrentDrawState->m_bitGroups[2] =
@@ -5018,8 +4940,6 @@ cErrorMenu::cErrorMenu(const char* text, const char* okText) : Error(text), Spac
 //100%
 INCLUDE_ASM("util/menu", noiseValue);
 #ifdef SKIP_ASM
-extern float kClintsNoiseFunction[];
-
 /**
  * Returns a smooth 1D noise value: @p phase * 160 split into an index and a fraction, interpolated linearly between entries
  * index % 160 and index % 160 + 1 of the float table kClintsNoiseFunction.
@@ -5042,8 +4962,6 @@ extern "C" float noiseValue(float phase)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("util/menu", perlinNoise);
 #ifdef SKIP_ASM
-extern "C" float noiseValue(float t);
-
 /**
  * Returns fractal noise: the sum of @p n octaves of noiseValue, octave k sampled at @p x * 2^k with weight 0.5^k.
  *
@@ -5076,12 +4994,11 @@ extern "C" float perlinNoise(int n, float x)
 INCLUDE_ASM("util/menu", cObjectInterface_runCollideScript);
 #ifdef SKIP_ASM
 extern "C" void cWScriptMan_doOnCollideScript(void* self, int a, int b, int c);
-extern void* cWScriptMan_TheWScriptMan;
 
 /**
  * Runs a world object's collision script through the world script manager.
  *
- * Calls cWScriptMan_doOnCollideScript on cWScriptMan_TheWScriptMan with the three arguments.
+ * Calls cWScriptMan_doOnCollideScript on cWScriptMan::TheWScriptMan with the three arguments.
  *
  * @param collideInfo  collision info (On Tour tc)
  * @param intersectInfo  intersection info (On Tour ti)
@@ -5089,7 +5006,7 @@ extern void* cWScriptMan_TheWScriptMan;
  */
 extern "C" void cObjectInterface_runCollideScript(int collideInfo, int intersectInfo, int pBeing)
 {
-    cWScriptMan_doOnCollideScript(cWScriptMan_TheWScriptMan, collideInfo, intersectInfo, pBeing);
+    cWScriptMan_doOnCollideScript(cWScriptMan::TheWScriptMan, collideInfo, intersectInfo, pBeing);
 }
 #endif
 
@@ -5098,12 +5015,11 @@ INCLUDE_ASM("util/menu", cObjectInterface_runExpireScript);
 #ifdef SKIP_ASM
 extern "C" int cWScriptMan_hasOnExpireScript(void* self, int id);
 extern "C" void cWScriptMan_doOnExpireScript(void* self, int id);
-extern void* cWScriptMan_TheWScriptMan;
 
 /**
  * Runs the expire script of world instance @p id, if it has one, through the world script manager.
  *
- * Asks cWScriptMan_hasOnExpireScript on cWScriptMan_TheWScriptMan and, when it says yes, runs
+ * Asks cWScriptMan_hasOnExpireScript on cWScriptMan::TheWScriptMan and, when it says yes, runs
  * cWScriptMan_doOnExpireScript. cInstanceNode's expire handler calls it with its instance.
  *
  * @param id  the instance (record)
@@ -5111,8 +5027,8 @@ extern void* cWScriptMan_TheWScriptMan;
  */
 extern "C" bool cObjectInterface_runExpireScript(int id)
 {
-    if (cWScriptMan_hasOnExpireScript(cWScriptMan_TheWScriptMan, id) != 0) {
-        cWScriptMan_doOnExpireScript(cWScriptMan_TheWScriptMan, id);
+    if (cWScriptMan_hasOnExpireScript(cWScriptMan::TheWScriptMan, id) != 0) {
+        cWScriptMan_doOnExpireScript(cWScriptMan::TheWScriptMan, id);
         return true;
     }
     return false;
@@ -5124,7 +5040,6 @@ INCLUDE_ASM("util/menu", cObjectInterface_runOnLoseFocusScript);
 #ifdef SKIP_ASM
 extern "C" int cWScriptMan_hasOnLoseFocusScript(void* self, int id);
 extern "C" void cWScriptMan_doOnLoseFocusScript(void* self, int id);
-extern void* cWScriptMan_TheWScriptMan;
 
 /**
  * Runs a world instance's on-lose-focus script, when it has one.
@@ -5137,8 +5052,8 @@ extern void* cWScriptMan_TheWScriptMan;
  */
 extern "C" bool cObjectInterface_runOnLoseFocusScript(int id)
 {
-    if (cWScriptMan_hasOnLoseFocusScript(cWScriptMan_TheWScriptMan, id) != 0) {
-        cWScriptMan_doOnLoseFocusScript(cWScriptMan_TheWScriptMan, id);
+    if (cWScriptMan_hasOnLoseFocusScript(cWScriptMan::TheWScriptMan, id) != 0) {
+        cWScriptMan_doOnLoseFocusScript(cWScriptMan::TheWScriptMan, id);
         return true;
     }
     return false;
@@ -5151,14 +5066,14 @@ INCLUDE_ASM("util/menu", cObjectInterface_runInitScript);
 extern "C" void cWScriptMan_doOnInitScript(int, int);
 
 /**
- * Runs the init script of world instance @p inst: cWScriptMan_doOnInitScript on cWScriptMan_TheWScriptMan.
+ * Runs the init script of world instance @p inst: cWScriptMan_doOnInitScript on cWScriptMan::TheWScriptMan.
  *
  * cInstanceNode's init handler calls it with its Instance.
  *
  * @param inst  the instance record
  */
 extern "C" void cObjectInterface_runInitScript(int inst) {
-    cWScriptMan_doOnInitScript(*(int*)&cWScriptMan_TheWScriptMan, inst);
+    cWScriptMan_doOnInitScript(*(int*)(void**)(&cWScriptMan::TheWScriptMan), inst);
 }
 #endif
 //100%
@@ -5167,13 +5082,13 @@ INCLUDE_ASM("util/menu", cObjectInterface_runScript);
 extern "C" void cWScriptMan_runScript1(int, int, int);
 
 /**
- * Runs world script @p scriptId for instance @p inst: cWScriptMan_runScript1 on cWScriptMan_TheWScriptMan.
+ * Runs world script @p scriptId for instance @p inst: cWScriptMan_runScript1 on cWScriptMan::TheWScriptMan.
  *
  * @param scriptId  the script to run
  * @param inst  the instance record it runs for
  */
 extern "C" void cObjectInterface_runScript(int scriptId, int inst) {
-    cWScriptMan_runScript1(*(int*)&cWScriptMan_TheWScriptMan, scriptId, inst);
+    cWScriptMan_runScript1(*(int*)(void**)(&cWScriptMan::TheWScriptMan), scriptId, inst);
 }
 #endif
 
@@ -5181,10 +5096,10 @@ extern "C" void cObjectInterface_runScript(int scriptId, int inst) {
 INCLUDE_ASM("util/menu", cObjectInterface_runFrameUpdateScript);
 #ifdef SKIP_ASM
 extern "C" void cWScriptMan_doOnFrameUpdateScript(void* self, int id);
-extern void* cWScriptMan_TheWScriptMan;
 
 /**
- * Runs the frame-update script of world instance @p id: cWScriptMan_doOnFrameUpdateScript on cWScriptMan_TheWScriptMan.
+ * Runs the frame-update script of world instance @p id: cWScriptMan_doOnFrameUpdateScript on
+ * cWScriptMan::TheWScriptMan.
  *
  * cAnimNode's update passes its Instance.
  *
@@ -5192,14 +5107,13 @@ extern void* cWScriptMan_TheWScriptMan;
  */
 extern "C" void cObjectInterface_runFrameUpdateScript(int id)
 {
-    cWScriptMan_doOnFrameUpdateScript(cWScriptMan_TheWScriptMan, id);
+    cWScriptMan_doOnFrameUpdateScript(cWScriptMan::TheWScriptMan, id);
 }
 #endif
 
 //100%
 INCLUDE_ASM("util/menu", cObjectInterface_getNumBeings);
 #ifdef SKIP_ASM
-
 /**
  * Returns how many riders the AI has allocated: cAI::NumberOfRidersAllocated (+0x78) of SSXApp->Game->AI.
  *
@@ -5217,7 +5131,6 @@ extern "C" void* cObjectInterface_getNumBeings()
 //100%
 INCLUDE_ASM("util/menu", cObjectInterface_getBeing);
 #ifdef SKIP_ASM
-
 /**
  * Returns rider @p i's being interface: Riders[@p i] + 0x6C0, or 0.
  *
@@ -5292,7 +5205,6 @@ extern "C" int cObjectInterface_getPeakNumber()
 //100%
 INCLUDE_ASM("util/menu", cObjectInterface_getWorld);
 #ifdef SKIP_ASM
-
 /**
  * Returns the current world, for world objects that only see the object interface.
  *
@@ -5307,7 +5219,6 @@ extern "C" void* cObjectInterface_getWorld()
 //100%
 INCLUDE_ASM("util/menu", cObjectInterface_getNash);
 #ifdef SKIP_ASM
-
 /**
  * Returns the game's BXNash object (SSXApp->Game->BXNash).
  *
@@ -5341,7 +5252,6 @@ extern "C" void cObjectInterface_addToFocusBox(int instanceRecord)
 //100%
 INCLUDE_ASM("util/menu", cObjectInterface_getCameraPosition);
 #ifdef SKIP_ASM
-
 /**
  * Returns the position of game camera @p i: SSXApp->Game->ViewMan->PlayerCamera[@p i]->Pose.P.
  *
@@ -5373,7 +5283,6 @@ extern "C" int cObjectInterface_getNumCameras(void) {
 //100%
 INCLUDE_ASM("util/menu", cObjectInterface_getCurrentCameraNum);
 #ifdef SKIP_ASM
-
 /**
  * Returns the game view manager's current view number, the word at SSXApp->Game->ViewMan + 0x14.
  *
@@ -5390,7 +5299,6 @@ extern "C" void* cObjectInterface_getCurrentCameraNum()
 //100%
 INCLUDE_ASM("util/menu", cObjectInterface_getUpdateTime);
 #ifdef SKIP_ASM
-
 /**
  * Returns the length of the current update step, for world objects.
  *
@@ -5419,7 +5327,6 @@ extern "C" float cObjectInterface_getUpdateHz(void) {
 //100%
 INCLUDE_ASM("util/menu", cObjectInterface_getAITick);
 #ifdef SKIP_ASM
-
 /**
  * Returns the AI tick counter, cAI::AITick (+0x8) of SSXApp->Game->AI.
  *
@@ -5436,7 +5343,6 @@ extern "C" void* cObjectInterface_getAITick()
 //100%
 INCLUDE_ASM("util/menu", cObjectInterface_getFlagManager);
 #ifdef SKIP_ASM
-
 /**
  * Returns the game's flag manager, SSXApp->Game->FlagManager (+0x70).
  *
@@ -5452,13 +5358,10 @@ extern "C" void* cObjectInterface_getFlagManager()
 
 struct tInstanceRecord;
 struct tMakeDeadData;
-extern "C" void makeDead(tInstanceRecord* record, const tMakeDeadData* data);
 
 //100%
 INCLUDE_ASM("util/menu", cObjectInterface_makeDead__FPv);
 #ifdef SKIP_ASM
-void cObjectInterface_makeDead(tInstanceRecord* record, const tMakeDeadData* data)
-    __asm__("cObjectInterface_makeDead__FPv");
 /**
  * Applies an instance event: forwards to makeDead.
  *

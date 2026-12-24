@@ -144,6 +144,8 @@ struct cPS2PadDevice : cPadDevice {
     virtual int sampleButtons(float* out, int maxValues) __asm__("cPS2PadDevice_sampleButtons");
     virtual int numActuators() __asm__("cPS2PadDevice_numActuators__FPv");
     virtual void setActuator(int mode, float level) __asm__("cPS2PadDevice_setActuator");
+
+    static unsigned char actAlign __asm__("cPS2PadDevice_actAlign");
 };
 RETAIL_VTABLE_ALIAS("_vt$13cPS2PadDevice", "cPS2PadDevice_vtbl")
 
@@ -164,5 +166,7 @@ CHECK_OFFSET(cPS2PadDevice, mActuator, 0x05C);
 CHECK_OFFSET(cPS2PadDevice, unk_060, 0x060);
 CHECK_OFFSET(cPS2PadDevice, mPadBuf, 0x080);
 CHECK_SIZE(cPS2PadDevice, 0x180);
+
+extern void* cPadDevice_vtbl[];
 
 #endif /* INPUT_PS2PAD_H */

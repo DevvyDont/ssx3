@@ -161,6 +161,17 @@ struct cRenderStateMan {
     static void writeToReplayFrame(cReplayFramePtr* frame) __asm__("cRenderStateMan_writeToReplayFrame");
     static void readFromReplayFrame(cReplayFramePtr* frame) __asm__("cRenderStateMan_readFromReplayFrame");
     static void setInNIS(bool innis) __asm__("cRenderStateMan_setInNIS");
+
+    static float m_farPlane __asm__("cRenderStateMan_m_farPlane");
+    static int m_hasCustomIrradiance __asm__("cRenderStateMan_m_hasCustomIrradiance");
+    static int m_inNIS __asm__("cRenderStateMan_m_inNIS");
+    static int m_indoor __asm__("cRenderStateMan_m_indoor");
+    static int m_initialized __asm__("cRenderStateMan_m_initialized");
+    static tRenderState m_state[] __asm__("cRenderStateMan_m_state");
+    static tWPNameField m_customIrradiance __asm__("cRenderStateMan_m_customIrradiance");
 };
+
+extern "C" void cRenderStateMan_setCustomIrradiance(const char* name);
+extern "C" void cRenderStateMan_update(int index, float a, float b, float c);
 
 #endif /* VISUALFX_RENDERSTATEMAN_H */

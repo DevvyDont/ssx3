@@ -172,4 +172,6 @@ CHECK_OFFSET(tInSeqEntityChannelHeader, dataStart, 0x4);
 CHECK_OFFSET(tInSeqEntityChannelHeader, dummyPad, 0x5);
 CHECK_SIZE(tInSeqEntityChannelHeader, 0x8);
 
+extern "C" void* cScriptPlayerEntity_GetHeader1(char* base, int idx);
+
 #endif /* INSEQ_SCRIPTPLAYERENTITY_H */

@@ -154,6 +154,8 @@ struct cTypeObjNode : public cObjNode {
     virtual void render() __asm__("cTypeObjNode_render__FPv");
     virtual bool isType(int type) const __asm__("cTypeObjNode_isType");
     static int getObjNodeCount(tObjNodeType idx) __asm__("cTypeObjNode_getObjNodeCount");
+
+    static int ObjNodeCount[] __asm__("cTypeObjNode_ObjNodeCount");
 };
 
 CHECK_OFFSET(cTypeObjNode, ObjNodeType, 0x10);
@@ -213,10 +215,15 @@ struct cSortObjNode : public cTypeObjNode {
     static int getStaticNoSortIndex() __asm__("cSortObjNode_getStaticNoSortIndex");
     static void setStaticSortIndex(int sortIndex) __asm__("cSortObjNode_setStaticSortIndex");
     static void setStaticNoSortIndex(int noSortIndex) __asm__("cSortObjNode_setStaticNoSortIndex");
+
+    static int ObjNodeNoSortIndex __asm__("cSortObjNode_ObjNodeNoSortIndex");
+    static int ObjNodeSortIndex __asm__("cSortObjNode_ObjNodeSortIndex");
 };
 
 CHECK_OFFSET(cSortObjNode, SortIndex, 0x14);
 CHECK_SIZE(cSortObjNode, 0x18);
 RETAIL_VTABLE_ALIAS("_vt$12cSortObjNode", "cSortObjNode_vtbl")
+
+extern char cObjNode_vtbl[];
 
 #endif /* OBJECT_OBJNODE_H */

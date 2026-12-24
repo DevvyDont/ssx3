@@ -256,4 +256,6 @@ CHECK_OFFSET(cAnimSequencer, NumPlaying, 0x0);
 CHECK_OFFSET(cAnimSequencer, PlayList, 0x4);
 CHECK_SIZE(cAnimSequencer, 0x8);
 
+extern "C" void cAnimSequence_readFromReplayFrame(void* node, cBxReplayFrame* stream);
+
 #endif /* ANIMATION_ANIMSEQUENCER_H */

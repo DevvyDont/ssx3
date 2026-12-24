@@ -60,6 +60,18 @@
 #include "visualfx/renderstateman.h"
 #include "wscript/wscriptman.h"
 #include "be/bedbprofile.h"
+#include "ai/control/handplantcontrol.h"
+#include "ai/control/prewindcontrol.h"
+#include "ai/control/spincontrol.h"
+#include "ai/control/wipeoutcontrol.h"
+#include "bx/bxutil.h"
+#include "bx/cubicspline.h"
+#include "bx/mathconst.h"
+#include "bx/ps2main.h"
+#include "intersect/riderspheretree.h"
+#include "main/ssxappdtor.h"
+#include "sound/audiointerface.h"
+#include "visualfx/cutscenetransitionman.h"
 
 //100%
 INCLUDE_ASM("ai/ai", cAI_cAI);
@@ -276,7 +288,6 @@ void cAI::reinitMissionRiders()
 INCLUDE_ASM("ai/ai", cAI_update);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-extern int cPauseState_Flags;
 extern "C" void cRider_updateSplitPaused(void* rider);
 extern "C" void cRider_updateSplit1(void* rider);
 extern "C" void cRider_updateSplit2(void* rider);
@@ -289,7 +300,6 @@ extern "C" void cRider_updateSplit10(void* rider);
 extern "C" void cRider_updateSplit11(void* rider);
 extern "C" void cRider_updateSplit12(void* rider);
 extern "C" void cRider_updateSplitMiscFX(void* rider);
-extern "C" void cFocusMan_update(void* p);
 
 
 
@@ -374,7 +384,7 @@ void cAI::update()
         for (i = 0; i < n; i++) { PC_HOOK(ai_rider, riders[i]); cRider_updateSplitMiscFX(riders[i]); }
     }
     PC_HOOK(ai_rider, 0); // PC: the passes are over (the shared AIrand stream again; pc/net/race.cpp)
-    cFocusMan_update(FocusMan);
+    cFocusMan_update((sFocusBoxes*)FocusMan);
     DangerMan->Update();
     AITick++;
 }
@@ -383,7 +393,6 @@ void cAI::update()
 //100%
 INCLUDE_ASM("ai/ai", cAI_updateAnimation);
 #ifdef SKIP_ASM
-
 /**
  * Advances every rider's animation by one frame and rebuilds their skeletons.
  *
@@ -405,9 +414,6 @@ void cAI::updateAnimation()
 //100%
 INCLUDE_ASM("ai/ai", cAI_render);
 #ifdef SKIP_ASM
-extern "C" void renderBoardTrails(void*, int);
-
-
 /**
  * Draws every active rider and its per-rider effects, pass by pass across all riders.
  *
@@ -476,7 +482,7 @@ void cAI::render()
     for (i = 0; i < n; i++) {
         ptrs[i] = sub[i];
     }
-    renderBoardTrails(ptrs, n);
+    renderBoardTrails((char**)ptrs, n);
     for (i = 0; i < n; i++) sub[i]->cPlayerIndicatorFX::render();
     for (i = 0; i < n; i++) sub[i]->cCheatFX::render();
     for (i = 0; i < n; i++) sub[i]->cBoardWakeFX::render();
@@ -502,8 +508,6 @@ void cAI::render()
 //100%
 INCLUDE_ASM("ai/ai", cAI_loadRiders);
 #ifdef SKIP_ASM
-extern "C" void cRider_loadRider(void* self);
-
 /**
  * Loads the next rider that is not loaded yet; at most one rider per call.
  *
@@ -526,7 +530,6 @@ void cAI::loadRiders()
 //100%
 INCLUDE_ASM("ai/ai", cAI_restart);
 #ifdef SKIP_ASM
-
 /**
  * Restarts the AI in a given state: resets the focus and danger managers, the AI state and the riders.
  *
@@ -595,7 +598,6 @@ void* cAI::commonInit(bool flag)
 //100%
 INCLUDE_ASM("ai/ai", AITick);
 #ifdef SKIP_ASM
-
 /**
  * Returns the AI's frame counter, the game-wide tick the riders time their events with.
  *
@@ -715,8 +717,6 @@ void cAI::InitPlayers()
 //100%
 INCLUDE_ASM("ai/ai", cAI_initMissionRiders);
 #ifdef SKIP_ASM
-void cBENewRaceInterface_assignPlayer(void*, int, int) __asm__("cBENewRaceInterface_assignPlayer__FPvii");
-
 /**
  * Creates the mission rider (at most one) after the riders already allocated, driven by the playback input.
  *
@@ -757,7 +757,6 @@ INCLUDE_ASM("ai/ai", cAI_initComputerRiders);
 #ifdef SKIP_ASM
 struct cRider;
 extern "C" void cAI_applyComputerRulesCustom(cAI* self, cComputer* rider);
-void cBENewRaceInterface_assignPlayer(void*, int, int) __asm__("cBENewRaceInterface_assignPlayer__FPvii");
 
 /**
  * Creates the computer riders still missing up to newRace.iNumberAI and marks the AI ready to race.
@@ -849,7 +848,6 @@ void cAI::initComputerActors()
 //100%
 INCLUDE_ASM("ai/ai", cAI_isAILoadedAndReady);
 #ifdef SKIP_ASM
-
 /**
  * Tells whether every allocated rider has finished loading.
  *
@@ -874,12 +872,11 @@ int cAI::isAILoadedAndReady()
 //100%
 INCLUDE_ASM("ai/ai", cAI_isRiderCharacterRanked);
 #ifdef SKIP_ASM
-extern int cGameModeMan_iCharRank[];
-
 /**
- * Returns whether rider @p idx's character is one of the first six entries of cGameModeMan_iCharRank.
+ * Returns whether rider @p idx's character is one of the first six entries of cGameModeMan::iCharRank.
  *
- * Reads SSXApp->GameModeMan->iCharacters[idx] and compares it with cGameModeMan_iCharRank[0..5] (one of cGameModeMan's sorted score
+ * Reads SSXApp->GameModeMan->iCharacters[idx] and compares it with cGameModeMan::iCharRank[0..5] (one of
+ * cGameModeMan's sorted score
  * / rank tables, fe/ovstatepause uses it as a list of rider indices). Used by cAI_prepareToPurgeExpiredRiders and cAI_isReadyToPurgeExpiredRiders with each
  * computer rider's getAIIndex.
  *
@@ -892,7 +889,7 @@ int cAI::isRiderCharacterRanked(int idx)
     int characterId = tbl->iCharacters[idx];
     int found = 0;
     for (int i = 0; i < 6; i++) {
-        if (characterId == cGameModeMan_iCharRank[i]) found = 1;
+        if (characterId == cGameModeMan::iCharRank[i]) found = 1;
     }
     return found;
 }
@@ -947,7 +944,6 @@ bool cAI::isRaceFinished()
 INCLUDE_ASM("ai/ai", cAI_swaploadPathFile);
 #ifdef SKIP_ASM
 extern "C" void cPathSys_loadPaths(void*, int);
-extern char gPaths[];
 /**
  * Swaps in a different AI path file: purges the loaded paths, loads the new file and re-initialises every rider's
  * path.
@@ -971,7 +967,6 @@ void cAI::swaploadPathFile(int filename)
 //100%
 INCLUDE_ASM("ai/ai", cAI_swaploadInjectedPathFile);
 #ifdef SKIP_ASM
-extern char gPaths[];
 extern "C" int cPathSys_loadInjectedPaths(void* self, int v);
 
 /**
@@ -1034,8 +1029,6 @@ ok:
 //100%
 INCLUDE_ASM("ai/ai", cAI_removeInjectedFile);
 #ifdef SKIP_ASM
-extern char gPaths[];
-
 /**
  * Drops the AI path data injected with a world chunk when that chunk is unloaded.
  *
@@ -1443,7 +1436,6 @@ int cAI::isReadyToPurgeMissionRiders()
 //100%
 INCLUDE_ASM("ai/ai", cAI_purgeComputerRiders);
 #ifdef SKIP_ASM
-
 /**
  * Deletes the computer riders and drops them from the rider counts.
  *
@@ -1519,7 +1511,6 @@ void cAI::purgeMissionRiders()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ai/ai", cAI_cleanupActors);
 #ifdef SKIP_ASM
-
 /**
  * Removes the computer-controlled actors and refreshes the group AI.
  *
@@ -1535,7 +1526,6 @@ void cAI::cleanupActors()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ai/ai", cAI_cleanupAfterRace);
 #ifdef SKIP_ASM
-
 /**
  * Removes the computer riders after a race and marks the AI as not ready to race.
  *
@@ -1567,7 +1557,6 @@ void cAI::cleanupAfterFreeride()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ai/ai", cAI_shutdown);
 #ifdef SKIP_ASM
-extern "C" void cBEScoreInterface_processRiderStats(int rider, tRiderStats* stats);
 extern "C" void cAI_purgeAnims(cAI*);
 
 /**
@@ -1602,8 +1591,6 @@ void cAI::shutdown()
 //100%
 INCLUDE_ASM("ai/ai", cAI_resetRidersStatTotals);
 #ifdef SKIP_ASM
-extern "C" void cBEScoreInterface_processRiderStats(int rider, tRiderStats* stats);
-
 /**
  * Records each rider's race stats with the BE score code, then clears the rider's metrix totals.
  *
@@ -1624,14 +1611,13 @@ void cAI::resetRidersStatTotals()
 //100%
 INCLUDE_ASM("ai/ai", cAI_purgeAnims);
 #ifdef SKIP_ASM
-extern void* cGameAnimMap_TheGameAnimMap;
 extern "C" void _$_14cAdfDataSource(void*, int);
 
 /**
  * Unloads the character animation file that cAI_loadAnims() loaded.
  *
  * For the one entry of cAnimDataBase_TheAnimDataBase->DataSources: removes its animations from the game anim map
- * cGameAnimMap_TheGameAnimMap, clears the entry, frees the animation banks (cAnimDataBase_purgeChanCache) and deletes
+ * cGameAnimMap::TheGameAnimMap, clears the entry, frees the animation banks (cAnimDataBase_purgeChanCache) and deletes
  * the data source (cAdfDataSource::~cAdfDataSource, flags 3).
  */
 void cAI::purgeAnims()
@@ -1642,7 +1628,7 @@ void cAI::purgeAnims()
         cAdfDataSource* bank = cAnimDataBase_TheAnimDataBase->DataSources[(unsigned char)i];
         if (bank != 0)
         {
-            ((cGameAnimMap*)cGameAnimMap_TheGameAnimMap)->remSource(bank);
+            ((cGameAnimMap*)cGameAnimMap::TheGameAnimMap)->remSource(bank);
             cAnimDataBase* animTable = cAnimDataBase_TheAnimDataBase;
             animTable->DataSources[(unsigned char)i] = 0;
             animTable->purgeChanCache();
@@ -1660,14 +1646,14 @@ extern "C" void FILESYS_delbigsync(void* handle, int arg);
 // PORT: the original passes the map to cGameAnimMap_testResolve(), whose symbol is declared with no params.
 void cGameAnimMap_testResolve_impl(void* map) __asm__("cGameAnimMap_testResolve__Fv");
 struct sAnimTable { void* anims[1]; };
-extern char* kAnimBankName[1];
 
 /**
  * Loads the riders' basic animation file and registers its animations in the game anim map.
  *
  * Opens "data/char/anm.big" (FILESYS_addbigsync), reads "data/char/anm.big|data/char/basic.afl" into a new
- * "AdfDataSource" kept in the anim table cAnimDataBase_TheAnimDataBase, adds its animations to the map cGameAnimMap_TheGameAnimMap as kind 0,
- * resolves the map (cGameAnimMap_testResolve) and releases the archive handle (FILESYS_delbigsync).
+ * "AdfDataSource" kept in the anim table cAnimDataBase_TheAnimDataBase, adds its animations to the map
+ * cGameAnimMap::TheGameAnimMap as kind 0, resolves the map (cGameAnimMap_testResolve) and releases the archive handle
+ * (FILESYS_delbigsync).
  */
 void cAI::loadAnims()
 {
@@ -1678,9 +1664,9 @@ void cAI::loadAnims()
     {
         cAdfDataSource* bank = new ("AdfDataSource", 0, 0) cAdfDataSource(kAnimBankName[i]);
         ((sAnimTable*)cAnimDataBase_TheAnimDataBase)->anims[(unsigned char)i] = bank;
-        ((cGameAnimMap*)cGameAnimMap_TheGameAnimMap)->addSource(i, bank);
+        ((cGameAnimMap*)cGameAnimMap::TheGameAnimMap)->addSource(i, bank);
     }
-    cGameAnimMap_testResolve_impl(cGameAnimMap_TheGameAnimMap);
+    cGameAnimMap_testResolve_impl(cGameAnimMap::TheGameAnimMap);
     FILESYS_delbigsync(handle, 100);
 }
 #endif
@@ -1688,7 +1674,6 @@ void cAI::loadAnims()
 //100%
 INCLUDE_ASM("ai/ai", cAI_finishRemotePlayer);
 #ifdef SKIP_ASM
-
 static inline bool aiRiderFar12B340(char* vr)
 {
     cRider* r = (cRider*)vr;
@@ -1730,8 +1715,6 @@ void cAI::finishRemotePlayer()
 //100%
 INCLUDE_ASM("ai/ai", cAI_syncCheckSum);
 #ifdef SKIP_ASM
-unsigned int AIrand();
-
 /**
  * Builds the online sync checksum: one AIrand() draw plus every rider's cRider_syncCheckSum().
  *
@@ -1754,10 +1737,6 @@ int cAI::syncCheckSum()
 //100%
 INCLUDE_ASM("ai/ai", cAI_applyPlayerRulesCustom);
 #ifdef SKIP_ASM
-extern "C" int cBERules_getPlayerStartDelaySecs(int i);
-
-
-
 struct sOptView_12B498
 {
     tBEBraggingRights e[2];
@@ -1829,7 +1808,6 @@ INCLUDE_ASM("ai/ai", cAI_applyComputerRulesCustom);
 #ifdef SKIP_ASM
 extern "C" int cBERules_getAIStartDelaySecs();
 
-extern tBERuleOptionDB cBERules_mRules;
 
 static inline int OptBit_0012B698(tBERuleOptionDB* o, int b)
 {
@@ -1870,7 +1848,6 @@ void cAI::applyComputerRulesCustom(cComputer* rider)
 //100%
 INCLUDE_ASM("ai/ai", cAI_updateOverlapList);
 #ifdef SKIP_ASM
-
 /**
  * Refreshes every allocated rider's overlap list with cRider_updateOverlapList().
  */
@@ -1887,7 +1864,6 @@ void cAI::updateOverlapList()
 //100%
 INCLUDE_ASM("ai/ai", cAI_writeToReplayFrame);
 #ifdef SKIP_ASM
-
 /**
  * Writes the AI's part of a replay frame: the 0x28-byte cAIState block, the riders and the render state.
  *
@@ -1920,7 +1896,6 @@ void cAI::writeToReplayFrame(cReplayFramePtr* frame)
 //100%
 INCLUDE_ASM("ai/ai", cAI_readFromReplayFrame);
 #ifdef SKIP_ASM
-
 /**
  * Reads the AI's part of a replay frame back: the cAIState block, its handlers, the riders, the render state.
  *
@@ -1993,7 +1968,6 @@ void cAI::getPodiumActorList(int* dst)
 //100%
 INCLUDE_ASM("ai/ai", cAI_onlineAICheck);
 #ifdef SKIP_ASM
-
 static inline bool riderOk_12BB20(cPlayer* player)
 {
     return player->mFinishTime >= 0.0f;
@@ -2086,8 +2060,6 @@ void cAI::onlineAICheck()
 //100%
 INCLUDE_ASM("ai/ai", cGateControl_gainFocus);
 #ifdef SKIP_ASM
-extern "C" void fSinCos(float* s, float* c, float angle);
-
 // t4Vector with an element-wise constructor.
 struct t4VectorInit : t4Vector
 {
@@ -2181,7 +2153,6 @@ void cGateControl::update(const tGateCmd& cmd)
 //100%
 INCLUDE_ASM("ai/ai", cGateControl_isLaunchAllowed);
 #ifdef SKIP_ASM
-
 /**
  * Tells whether the rider may leave the gate: the race is running and its start handicap has elapsed.
  *
@@ -2204,7 +2175,6 @@ int cGateControl::isLaunchAllowed()
 //100%
 INCLUDE_ASM("ai/ai", cGateControl_isForceLaunch);
 #ifdef SKIP_ASM
-
 /**
  * Tells whether the rider has to launch: the AI is in the Race state or the rider has already finished.
  *
@@ -2397,7 +2367,6 @@ void cGateControl::doGateRock(const tGateCmd& cmd)
 //100%
 INCLUDE_ASM("ai/ai", cGateControl_doGateLaunch);
 #ifdef SKIP_ASM
-
 /**
  * Gate launch state: pushes the rider out of the gate at the launch speed chosen by doGateRock.
  *
@@ -2453,7 +2422,6 @@ void cGateControl::doGateLaunch(const tGateCmd& cmd)
 //100%
 INCLUDE_ASM("ai/ai", cGateControl_writeToReplayFrame);
 #ifdef SKIP_ASM
-
 /**
  * Writes the gate control's state (its first 0x14 bytes, GateState to GateAnticipate) to a replay frame.
  *
@@ -2468,7 +2436,6 @@ void cGateControl::writeToReplayFrame(cReplayFramePtr* obj)
 //100%
 INCLUDE_ASM("ai/ai", cGateControl_readFromReplayFrame);
 #ifdef SKIP_ASM
-
 /**
  * Reads the gate control's state (its first 0x14 bytes, GateState to GateAnticipate) from a replay frame.
  *
@@ -2483,9 +2450,6 @@ void cGateControl::readFromReplayFrame(cReplayFramePtr* obj)
 //100%
 INCLUDE_ASM("ai/ai", cFinishLineControl_gainFocus);
 #ifdef SKIP_ASM
-extern float nFinishLineControl_kFinishStopThreshCPS;
-
-
 /**
  * Enters the finish-line control: closes the rider's trick scoring and picks the first finish state.
  *
@@ -2519,9 +2483,7 @@ void cFinishLineControl::gainFocus()
 //100%
 INCLUDE_ASM("ai/ai", cFinishLineControl_update);
 #ifdef SKIP_ASM
-extern "C" bool cRider_isChangeFakieGround(void* rider);
-extern float nFinishLineControl_kFinishStopThreshCPS;
-extern char t4vect_Zero[];
+extern char t4vect_Zero_view[] __asm__("t4vect_Zero");
 
 
 /**
@@ -2603,7 +2565,7 @@ void cFinishLineControl::update(const tFinishLineCmd& cmd)
         break;
     }
     case kFINISH_Reaction:
-        *(&mVelocity) = *(t4Vector*)t4vect_Zero;
+        *(&mVelocity) = *(t4Vector*)t4vect_Zero_view;
         mRiderAnim->FrameRateFactor = 0.75f;
         checkForReaction();
         mRiderAnim->FrameRateFactor = 1.0f;
@@ -2614,7 +2576,7 @@ void cFinishLineControl::update(const tFinishLineCmd& cmd)
         }
         break;
     case kFINISH_Done:
-        *(&mVelocity) = *(t4Vector*)t4vect_Zero;
+        *(&mVelocity) = *(t4Vector*)t4vect_Zero_view;
         break;
     }
     if (anim != prev)
@@ -2625,7 +2587,6 @@ void cFinishLineControl::update(const tFinishLineCmd& cmd)
 //100%
 INCLUDE_ASM("ai/ai", cFinishLineControl_writeToReplayFrame);
 #ifdef SKIP_ASM
-
 /**
  * Writes the finish-line control's state (FinishState, 4 bytes) to a replay frame.
  *
@@ -2640,7 +2601,6 @@ void cFinishLineControl::writeToReplayFrame(cReplayFramePtr* obj)
 //100%
 INCLUDE_ASM("ai/ai", cFinishLineControl_readFromReplayFrame);
 #ifdef SKIP_ASM
-
 /**
  * Reads the finish-line control's state (FinishState, 4 bytes) back from a replay frame.
  *
@@ -2655,10 +2615,8 @@ void cFinishLineControl::readFromReplayFrame(cReplayFramePtr* obj)
 //100%
 INCLUDE_ASM("ai/ai", cWipeoutControl_gainFocus);
 #ifdef SKIP_ASM
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
 // [U] the wipeout handler passes the rider's mMetrix->Totals as the last argument.
 extern void* cWScriptMan_TheWScriptMan;
-extern char t4vect_Zero[];
 
 
 
@@ -2691,7 +2649,7 @@ void cWipeoutControl::gainFocus()
     if (mRiderAnim->getCurrentAnimCategory(2) == kANCAT_WHitNoBoard)
     {
         mRiderHandler->throwItem(((&mVelocity)),
-                (t4Vector*)t4vect_Zero, boardPrevPose);
+                (t4Vector*)t4vect_Zero_view, boardPrevPose);
         LegIK = 0.0f;
     }
     SSXApp->Game->Replay->eventWipeout(mAIIndex, mMetrix->Totals);
@@ -2703,7 +2661,6 @@ void cWipeoutControl::gainFocus()
 INCLUDE_ASM("ai/ai", cWipeoutControl_update);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern "C" void cWipeoutControl_updateAir(cWipeoutControl* self);
 extern "C" void cWipeoutControl_updateGround(cWipeoutControl* self);
 extern "C" void cWipeoutControl_updateRecover(cWipeoutControl* self);
@@ -2954,7 +2911,6 @@ extern "C" void cWipeoutControl_playWipeoutGroundAnim(cWipeoutControl* self);
 extern "C" void cWipeoutControl_playWipeoutGroundRecoverAnim(cWipeoutControl* self);
 extern "C" void cWipeoutControl_playWipeoutStuckAnim(cWipeoutControl* self);
 extern "C" float cWipeoutControl_chooseTumbleAnimRate(cWipeoutControl* self);
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
 
 
 static inline bool aiOk_12D160(void* vself)
@@ -3084,7 +3040,6 @@ INCLUDE_ASM("ai/ai", cWipeoutControl_updateAir);
 #ifdef SKIP_ASM
 extern "C" void cWipeoutControl_playWipeoutAirRecoverAnim(cWipeoutControl* self);
 extern "C" void cWipeoutControl_playWipeoutGroundImpactAnim(cWipeoutControl* self);
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
 
 
 
@@ -3191,8 +3146,6 @@ void cWipeoutControl::updateAir()
 //100%
 INCLUDE_ASM("ai/ai", cWipeoutControl_updateRecover);
 #ifdef SKIP_ASM
-
-
 /**
  * Runs the get-up phase of a wipeout (RS_Recover) and hands the rider back to normal control when the
  * recovery clip ends.
@@ -3250,7 +3203,6 @@ void cWipeoutControl::updateRecover()
 //100%
 INCLUDE_ASM("ai/ai", cWipeoutControl_updateStuck);
 #ifdef SKIP_ASM
-
 static inline int AiCheck_0012D9D8(char* vrider)
 {
     cRider* rider = (cRider*)vrider;
@@ -3870,7 +3822,6 @@ void cWipeoutControl::playWipeoutGroundImpactAnim()
 //100%
 INCLUDE_ASM("ai/ai", cWipeoutControl_chooseTumbleAnimRate);
 #ifdef SKIP_ASM
-
 static inline bool aiOk_12E528(void* vself)
 {
     cWipeoutControl* self = (cWipeoutControl*)vself;
@@ -3921,10 +3872,6 @@ float cWipeoutControl::chooseTumbleAnimRate()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ai/ai", cWipeoutControl_loseFocus);
 #ifdef SKIP_ASM
-
-extern "C" int AITick();
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
-
 /**
  * Leaves the wipeout control: on even logic ticks, asks for a negative rider reaction and the wipeout speech.
  *
@@ -3948,7 +3895,6 @@ void cWipeoutControl::loseFocus()
 //100%
 INCLUDE_ASM("ai/ai", cWipeoutControl_writeToReplayFrame);
 #ifdef SKIP_ASM
-
 /**
  * Writes the wipeout control's 0x80-byte state to a replay frame.
  *
@@ -3966,7 +3912,6 @@ void cWipeoutControl::writeToReplayFrame(cReplayFramePtr* obj)
 //100%
 INCLUDE_ASM("ai/ai", cWipeoutControl_readFromReplayFrame);
 #ifdef SKIP_ASM
-
 /**
  * Reads the wipeout control's 0x80-byte state back from a replay frame.
  *
@@ -4058,7 +4003,6 @@ void cBumpControl::update(const tBumpCmd& in)
 INCLUDE_ASM("ai/ai", cPrewindControl_gainFocus);
 #ifdef SKIP_ASM
 extern "C" void cPrewindControl_playFromTable(cPrewindControl*, int (*)[5]);
-extern int kAnimPrewindTable[9][5];
 
 /**
  * Enters the prewind control: resets the animation-turn target and plays the prewind clip for the current
@@ -4090,11 +4034,7 @@ void cPrewindControl::loseFocus()
 //100%
 INCLUDE_ASM("ai/ai", cPrewindControl_update);
 #ifdef SKIP_ASM
-extern "C" bool cRider_isChangeFakieGround(void* rider);
-extern "C" void cRider_verifyRailslideModeDEBUG(void* rider);
-extern "C" void cSSXAudio_Lift(void* self, void* rider);
-extern int kAnimIntoAirTable[9][5];
-extern int kAnimPrewindTable[9][5];
+void cRider_verifyRailslideModeDEBUG_view(void* rider) __asm__("cRider_verifyRailslideModeDEBUG");
 
 
 static inline float aiClamp_12E9B8(float v, float lo, float hi)
@@ -4145,7 +4085,7 @@ void cPrewindControl::update(const tPrewindCmd& in)
         }
         playFromTable(kAnimIntoAirTable);
         RailslideMode = kRSM_None;
-        cRider_verifyRailslideModeDEBUG(static_cast<cRider*>(this));
+        cRider_verifyRailslideModeDEBUG_view(static_cast<cRider*>(this));
         if (getMotionState() != MS_Air)
         {
             applyJumpPop(mSlewed[4].cur);
@@ -4190,7 +4130,7 @@ void cPrewindControl::update(const tPrewindCmd& in)
         return;
     }
     cRider* rider = this;
-    if (rider->RailslideMode == kRSM_None && rider->mSpinRate == zero && cRider_isChangeFakieGround(rider))
+    if (rider->RailslideMode == kRSM_None && rider->mSpinRate == zero && cRider_isChangeFakieGround((char*)rider))
     {
         mRiderAnim->play(kAID_ChangeFakie, false, -1.0f);
         return;
@@ -4233,8 +4173,6 @@ void cPrewindControl::update(const tPrewindCmd& in)
 //100%
 INCLUDE_ASM("ai/ai", cPrewindControl_playFromTable);
 #ifdef SKIP_ASM
-extern "C" float func_0031C228(float x);
-
 static inline float aiAtan2_12EE30(float y, float x)
 {
     if (x == 0.0f)
@@ -4302,8 +4240,6 @@ void cPrewindControl::playFromTable(int (*tbl)[5])
 //100%
 INCLUDE_ASM("ai/ai", cPrewindControl_getFlipSpinInputAng);
 #ifdef SKIP_ASM
-extern "C" float func_0031C228(float x);
-
 static inline float aiAtan2_12F118(float y, float x)
 {
     if (x == 0.0f)
@@ -4350,7 +4286,6 @@ INCLUDE_ASM("ai/ai", cResetControl_gainFocus);
 #ifdef SKIP_ASM
 extern "C" int cResetControl_shouldTransition(cResetControl* self);
 void* cTransitionObj_cTransitionObj(void* self) __asm__("cTransitionObj_cTransitionObj__FPv");
-extern void* cFade_TObj_vtbl[];
 
 // The white fades are built by hand: retail fills their colour after the allocation, straight into the
 // constructor's argument (EA's inline tARGB(a, r, g, b), which our tARGB lacks).
@@ -4408,8 +4343,6 @@ void cResetControl::gainFocus()
 //100%
 INCLUDE_ASM("ai/ai", cResetControl_update);
 #ifdef SKIP_ASM
-
-
 extern "C" t4Vector cPath_getPathHeading(void* self, float t);
 
 /**
@@ -4484,7 +4417,6 @@ bool cResetControl::shouldTransition()
 //100%
 INCLUDE_ASM("ai/ai", cResetControl_writeToReplayFrame);
 #ifdef SKIP_ASM
-
 /**
  * Writes the reset control's 8-byte state (IsAutoReset, FadePercent) to a replay frame.
  *
@@ -4501,7 +4433,6 @@ void cResetControl::writeToReplayFrame(cReplayFramePtr* obj)
 //100%
 INCLUDE_ASM("ai/ai", cResetControl_readFromReplayFrame);
 #ifdef SKIP_ASM
-
 /**
  * Reads the reset control's 8-byte state (IsAutoReset, FadePercent) back from a replay frame.
  *
@@ -4518,8 +4449,6 @@ void cResetControl::readFromReplayFrame(cReplayFramePtr* obj)
 //100%
 INCLUDE_ASM("ai/ai", cNaturalAirControl_gainFocus);
 #ifdef SKIP_ASM
-extern "C" float func_0031C228(float x);
-
 static inline float aiAtan2_12F620(float y, float x)
 {
     if (x == 0.0f)
@@ -4570,7 +4499,6 @@ void cNaturalAirControl::gainFocus()
 INCLUDE_ASM("ai/ai", cNaturalAirControl_update);
 #ifdef SKIP_ASM
 extern "C" int cRider_checkHandplantCollisions(void* rider, int on);
-extern "C" float func_0031C228(float x);
 
 static inline float aiAtan2_12F730(float y, float x)
 {
@@ -4694,7 +4622,6 @@ void cNaturalAirControl::update(const tNaturalAirCmd& in)
 //100%
 INCLUDE_ASM("ai/ai", cNaturalAirControl_loseFocus);
 #ifdef SKIP_ASM
-
 /**
  * Leaves the natural air control: when going anywhere but cruise, ends an attack still playing on the upper
  * body.
@@ -4722,7 +4649,6 @@ void cNaturalAirControl::loseFocus(int next)
 //100%
 INCLUDE_ASM("ai/ai", cNaturalAirControl_writeToReplayFrame);
 #ifdef SKIP_ASM
-
 /**
  * Writes the natural air control's 0x14-byte state (LimitAng to InitGrabHeld) to a replay frame.
  *
@@ -4739,7 +4665,6 @@ void cNaturalAirControl::writeToReplayFrame(cReplayFramePtr* obj)
 //100%
 INCLUDE_ASM("ai/ai", cNaturalAirControl_readFromReplayFrame);
 #ifdef SKIP_ASM
-
 /**
  * Reads the natural air control's 0x14-byte state (LimitAng to InitGrabHeld) back from a replay frame.
  *
@@ -4881,12 +4806,6 @@ void cBoardPressControl::loseFocus()
 //100%
 INCLUDE_ASM("ai/ai", cBoardPressControl_changeFakieBoardPress);
 #ifdef SKIP_ASM
-extern "C" void fSinCos(float* s, float* c, float angle);
-extern "C" void cRider_verifyRailslideModeDEBUG(void* rider);
-
-extern t4Vector t4vect_Origin;
-extern t4Vector t4vect_ZAxis;
-
 static inline t4VectorInit AxisAngle_12FEC8(const t4Vector& axis, float angle)
 {
     float s, c;
@@ -4923,15 +4842,13 @@ void cBoardPressControl::changeFakieBoardPress()
     }
     mSlewed[12].cur = -mSlewed[12].cur;
     mSlewed[12].target = -mSlewed[12].target;
-    cRider_verifyRailslideModeDEBUG(static_cast<cRider*>(this));
+    cRider_verifyRailslideModeDEBUG_view(static_cast<cRider*>(this));
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/ai", cBoardPressControl_checkAirMotion);
 #ifdef SKIP_ASM
-extern "C" void cRider_verifyRailslideModeDEBUG(void* rider);
-
 /**
  * Handles a board press that has left the ground: finishes a pivot, then switches to the air control.
  *
@@ -4952,7 +4869,7 @@ bool cBoardPressControl::checkAirMotion()
     if (rider->RailslideMode != kRSM_None)
     {
         rider->RailslideMode = kRSM_None;
-        cRider_verifyRailslideModeDEBUG(static_cast<cRider*>(this));
+        cRider_verifyRailslideModeDEBUG_view(static_cast<cRider*>(this));
     }
     int anim = mRiderAnim->getCurrentAnimID(2);
     if (State == cBoardPressControl::kBP_IntoAir)
@@ -5009,7 +4926,6 @@ bool cBoardPressControl::checkAirMotion()
 //100%
 INCLUDE_ASM("ai/ai", cBoardPressControl_handleIntoState);
 #ifdef SKIP_ASM
-
 /**
  * Runs the press-in phase (BP_Into): pushes the press and board depth in, and enters the balance phase at
  * full depth.
@@ -5136,7 +5052,6 @@ void cBoardPressControl::handleIntoAirState()
 //100%
 INCLUDE_ASM("ai/ai", cBoardPressControl_handleExitState);
 #ifdef SKIP_ASM
-
 /**
  * Runs the release phase (BP_Exit): allows a re-press while the press depth drains, then leaves the board
  * press.
@@ -5196,8 +5111,6 @@ void cBoardPressControl::handleExitState(const tBoardPressCmd& in)
 //100%
 INCLUDE_ASM("ai/ai", cBoardPressControl_checkForFakie);
 #ifdef SKIP_ASM
-extern "C" bool cRider_isChangeFakieGround(void* rider);
-
 /**
  * Tries a reverse turn during a balanced board press, which swaps the press between nose and tail.
  *
@@ -5217,7 +5130,7 @@ bool cBoardPressControl::checkForFakie()
     if (getMotionState() != MS_Ground) return false;
     cRider* rider = this;
     if (rider->mSpinRate != 0.0f) return false;
-    if (cRider_isChangeFakieGround(rider) != 0)
+    if (cRider_isChangeFakieGround((char*)rider) != 0)
     {
         cRider* rider2 = this;
         if (rider2->PressMode == kPM_Nose)
@@ -5240,8 +5153,6 @@ bool cBoardPressControl::checkForFakie()
 INCLUDE_ASM("ai/ai", cBoardPressControl_checkForOllie);
 #ifdef SKIP_ASM
 extern "C" void cBoardPressControl_blendOutOfPivot(cBoardPressControl*);
-extern "C" void cRider_verifyRailslideModeDEBUG(void* rider);
-extern "C" void cSSXAudio_Lift(void* self, void* rider);
 // PORT: prototype mismatch. cRider_setControlState/cRider_setMotionState are defined with one param, but callers pass a
 // mode in $a1.
 
@@ -5275,7 +5186,7 @@ bool cBoardPressControl::checkForOllie(const tBoardPressCmd& cmd)
     if (rider->RailslideMode != kRSM_None)
     {
         rider->RailslideMode = kRSM_None;
-        cRider_verifyRailslideModeDEBUG(static_cast<cRider*>(this));
+        cRider_verifyRailslideModeDEBUG_view(static_cast<cRider*>(this));
     }
     applyJumpPop(1.0f);
     setMotionState(MS_Air);
@@ -5289,7 +5200,6 @@ bool cBoardPressControl::checkForOllie(const tBoardPressCmd& cmd)
 INCLUDE_ASM("ai/ai", cBoardPressControl_checkForPivot);
 #ifdef SKIP_ASM
 extern "C" void cBoardPressControl_autoCompletePivot(cBoardPressControl*);
-extern "C" float func_0031C228(float x);
 
 
 static inline float aiAtan2_08D8(float y, float x)
@@ -5425,8 +5335,6 @@ bool cBoardPressControl::checkForPivot(const tBoardPressCmd& in)
 //100%
 INCLUDE_ASM("ai/ai", cBoardPressControl_checkForWipeout);
 #ifdef SKIP_ASM
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
-
 struct sCurvePt_130DD0
 {
     float x, y;
@@ -5600,7 +5508,6 @@ bool cBoardPressControl::checkForWipeout(const tBoardPressCmd& in)
 //100%
 INCLUDE_ASM("ai/ai", cBoardPressControl_checkForExit);
 #ifdef SKIP_ASM
-
 /**
  * Decides when a balanced board press ends: after 0.5 s without input, or when the stick is pushed the other
  * way.
@@ -5641,7 +5548,6 @@ bool cBoardPressControl::checkForExit(const tBoardPressCmd& cmd)
 //100%
 INCLUDE_ASM("ai/ai", cBoardPressControl_forceExit);
 #ifdef SKIP_ASM
-
 /**
  * Ends a board press early: settles the pivot and scores the press.
  *
@@ -5695,7 +5601,6 @@ void cBoardPressControl::autoCompletePivot()
 //100%
 INCLUDE_ASM("ai/ai", cBoardPressControl_blendOutOfPivot);
 #ifdef SKIP_ASM
-
 /**
  * Ends a board-press pivot: completes it into the other press or turns back to the press it started from.
  *
@@ -5742,7 +5647,6 @@ void cBoardPressControl::blendOutOfPivot()
 //100%
 INCLUDE_ASM("ai/ai", cBoardPressControl_writeToReplayFrame);
 #ifdef SKIP_ASM
-
 /**
  * Writes the board press state to a replay frame.
  *
@@ -5759,7 +5663,6 @@ void cBoardPressControl::writeToReplayFrame(cReplayFramePtr* obj)
 //100%
 INCLUDE_ASM("ai/ai", cBoardPressControl_readFromReplayFrame);
 #ifdef SKIP_ASM
-
 /**
  * Restores the board press state from a replay frame.
  *
@@ -5793,9 +5696,6 @@ void cCruiseControl::gainFocus()
 INCLUDE_ASM("ai/ai", cCruiseControl_update);
 #ifdef SKIP_ASM
 extern "C" int cCruiseControl_checkAirMotion(cCruiseControl* self);
-extern "C" int cRider_checkHandplantCollisions(void* rider, int on);
-extern "C" bool cRider_isChangeFakieGround(void* rider);
-unsigned int AIrand();
 
 
 static inline float aiClamp_1620(float v, float lo, float hi)
@@ -5879,7 +5779,8 @@ void cCruiseControl::update(const tCruiseCmd& in)
         rider3->mSlewed[4].rate = 1.0f / 30.0f;
         rider3->mSlewed[4].target = 0.0f;
     }
-    else if (cur == kAID_ChangeFakie || (mSpinRate == 0.0f && cRider_isChangeFakieGround(static_cast<cRider*>(this))))
+    else if (cur == kAID_ChangeFakie
+             || (mSpinRate == 0.0f && cRider_isChangeFakieGround((char*)(static_cast<cRider*>(this)))))
     {
         anim = kAID_ChangeFakie;
         cRider* rider1 = this;
@@ -5985,7 +5886,6 @@ void cCruiseControl::update(const tCruiseCmd& in)
 //100%
 INCLUDE_ASM("ai/ai", cCruiseControl_loseFocus);
 #ifdef SKIP_ASM
-
 /**
  * Leaves cruising; unless natural air follows, it fades out anim layer 0 while a punch plays on layer 1.
  *
@@ -6011,7 +5911,6 @@ void cCruiseControl::loseFocus(int next)
 //100%
 INCLUDE_ASM("ai/ai", cCruiseControl_checkAirMotion);
 #ifdef SKIP_ASM
-
 /**
  * Switches to natural-air control once the rider has left the ground.
  *
@@ -6158,9 +6057,6 @@ void cRailslideControl::loseFocus()
 //100%
 INCLUDE_ASM("ai/ai", cRailslideControl_chooseRailSpin);
 #ifdef SKIP_ASM
-extern "C" void fSinCos(float* s, float* c, float angle);
-extern "C" void cRider_verifyRailslideModeDEBUG(void* rider);
-
 struct sQuat_2060
 {
     float x, y, z, w;
@@ -6259,7 +6155,7 @@ void cRailslideControl::chooseRailSpin(bool dir)
         }
     }
     flagEventBoostPowerUp(1, mMetrix->evRailSpin(RSpinAngle, RailslideMode));
-    cRider_verifyRailslideModeDEBUG(((char*)static_cast<cRider*>(this)));
+    cRider_verifyRailslideModeDEBUG_view(((char*)static_cast<cRider*>(this)));
 }
 #endif
 
@@ -6268,7 +6164,6 @@ INCLUDE_ASM("ai/ai", cRailslideControl_checkForUberGrind);
 #ifdef SKIP_ASM
 // PORT: prototype mismatch. cRider_setControlState is defined with one param, but its body
 // forwards $5 to cRiderHandler__setControlState.
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
 
 /**
  * Starts an uber grind when a grind button is held and an uber is available, else plays the deny sound.
@@ -6304,7 +6199,6 @@ bool cRailslideControl::checkForUberGrind(int id)
 //100%
 INCLUDE_ASM("ai/ai", cRailslideControl_playGainFocusAnim);
 #ifdef SKIP_ASM
-
 /**
  * Plays the anim for getting onto a rail in the current rail stance.
  *
@@ -6387,7 +6281,6 @@ bool cRailslideControl::checkAirMotion(const tRailslideCmd& cmd)
 //100%
 INCLUDE_ASM("ai/ai", cRailslideControl_writeToReplayFrame);
 #ifdef SKIP_ASM
-
 /**
  * Writes the rail slide state to a replay frame.
  *
@@ -6404,7 +6297,6 @@ void cRailslideControl::writeToReplayFrame(cReplayFramePtr* obj)
 //100%
 INCLUDE_ASM("ai/ai", cRailslideControl_readFromReplayFrame);
 #ifdef SKIP_ASM
-
 /**
  * Restores the rail slide state from a replay frame.
  *
@@ -6421,9 +6313,7 @@ void cRailslideControl::readFromReplayFrame(cReplayFramePtr* obj)
 //100%
 INCLUDE_ASM("ai/ai", cHandplantControl_gainFocus);
 #ifdef SKIP_ASM
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern "C" void cHandplantControl_playHandplantAnim(cHandplantControl* self, int a1, int a2);
-extern tHandplantAnimInfo kHandplantAnim[7][2];
 
 /**
  * Starts a handplant: resets the steering channels, plays the sound and an entry anim timed to EnterSec.
@@ -6459,8 +6349,6 @@ void cHandplantControl::gainFocus()
 //100%
 INCLUDE_ASM("ai/ai", cHandplantControl_init);
 #ifdef SKIP_ASM
-
-
 /**
  * Sets up a handplant from the intersection that started it: entry time, toeside, speed and a surface flag.
  *
@@ -6489,8 +6377,6 @@ void cHandplantControl::init(float enterSec, tIntersectInfo* intersectInfo, int 
 //100%
 INCLUDE_ASM("ai/ai", cHandplantControl_update);
 #ifdef SKIP_ASM
-extern "C" void cRider_doLeanPoseAdjust(void* self, void* p);
-
 static inline float clamp_2A30(float x, float lo, float hi)
 {
     if (x >= lo) {
@@ -6578,7 +6464,7 @@ void cHandplantControl::update(const tHandplantCmd& in)
         } else {
             HandplantMode = kHM_ExitBalanceReflect;
         }
-        cRider_doLeanPoseAdjust(static_cast<cRider*>(this), &mPosition);
+        cRider_doLeanPoseAdjust(static_cast<cRider*>(this), (sXf_LP*)(&mPosition));
         updateOrientationImplicit();
         cRider* rider2 = this;
         rider2->mSlewed[0].target = 0.0f;
@@ -6657,9 +6543,6 @@ void cHandplantControl::loseFocus()
 //100%
 INCLUDE_ASM("ai/ai", cHandplantControl_playHandplantAnim);
 #ifdef SKIP_ASM
-
-extern tHandplantAnimInfo kHandplantAnim[7][2];
-
 // t3Vector made from the xyz of a t4Vector (taken by value).
 struct t3VectorFrom4 : t3Vector
 {
@@ -6731,7 +6614,6 @@ void cHandplantControl::playHandplantAnim(int mode, int type)
 //100%
 INCLUDE_ASM("ai/ai", cHandplantControl_writeToReplayFrame);
 #ifdef SKIP_ASM
-
 /**
  * Writes the handplant state to a replay frame.
  *
@@ -6748,7 +6630,6 @@ void cHandplantControl::writeToReplayFrame(cReplayFramePtr* obj)
 //100%
 INCLUDE_ASM("ai/ai", cHandplantControl_readFromReplayFrame);
 #ifdef SKIP_ASM
-
 /**
  * Restores the handplant state from a replay frame.
  *
@@ -6847,20 +6728,10 @@ void cSpinControl::gainFocus()
 INCLUDE_ASM("ai/ai", cSpinControl_update);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" int cRider_checkHandplantCollisions(void* rider, int on);
 extern "C" int cSpinControl_isGrabPlaying(cSpinControl* self, int c, bool flag);
 extern "C" int cSpinControl_checkChangeFakieAir(cSpinControl* self);
-extern "C" float func_0031C228(float x);
-extern float kSpinOutOfAng;
-extern float kIntoSpinAbortAng;
 // Max spin/flip rates: computed once by the static initialiser (__sti__all_in_one_ai_cpp) and read as
 // unchanging memory here (the reciprocal loads float above the channel stores).
-extern const float kMaxAdjSpinAng;
-extern const float kMaxAdjFlipAng;
-extern float kMaxPressFlipAng;
-extern float kSpinNoDecayThresh;
-extern float kFlipNoDecayThresh;
-extern float kAirAdjFwdMaxAng;
 
 
 static inline float aiAtan2_133308(float y, float x)
@@ -7481,8 +7352,6 @@ void cSpinControl::update(const tSpinCmd& input)
 //100%
 INCLUDE_ASM("ai/ai", cSpinControl_loseFocus);
 #ifdef SKIP_ASM
-extern "C" void cSpinControl_applyFlipSpinAngle(void* self, void* pos);
-
 /**
  * Ends spin control: bakes the spin and flip into the rider's pose and leaves a bucketed spin rate behind.
  *
@@ -7507,7 +7376,7 @@ void cSpinControl::loseFocus()
     cRider* rider4 = this;
     rider4->mSlewed[14].rate = 1.0f / 60.0f;
     rider4->mSlewed[14].target = 0.0f;
-    cSpinControl_applyFlipSpinAngle(this, &mPosition);
+    cSpinControl_applyFlipSpinAngle(this, (sXf*)(&mPosition));
     updateOrientationImplicit();
     mSpinRate *= 0.750038f;
     cRider* rider5 = this;
@@ -7545,10 +7414,6 @@ struct sXf
     sVec4 pos;
     sVec4 rot;
 };
-extern t4Vector t4vect_Origin_4DD0 __asm__("t4vect_Origin");
-extern t4Vector t4vect_XAxis;
-extern t4Vector t4vect_YAxis;
-extern t4Vector t4vect_ZAxis_4DD0 __asm__("t4vect_ZAxis");
 // PORT: PS2-only VU0 macro-mode asm (quaternion product a * b).
 static inline sVec4 QuatMul_12E010_4DD0(const sVec4& a, const sVec4& b)
 {
@@ -7669,7 +7534,6 @@ static inline sVec4 Scale_12E010_4DD0(const sVec4& v, float s)
     return r;
 #endif /* EE_INLINE_ASM */
 }
-extern "C" void fSinCos(float* s, float* c, float angle);
 
 // PORT: PS2-only VU0 inline asm (vector times scalar, constant vector through a register).
 static inline sVec4 ScaleO_134DD0(const t4Vector& v, float s)
@@ -7852,7 +7716,6 @@ static inline sVec4 operator*=(sVec4& a, const sVec4& b)
 #endif /* HOST */
 }
 
-extern "C" void cSpinControl_applyFlipSpinAngle_x(void* self, sXf* xf) __asm__("cSpinControl_applyFlipSpinAngle");
 /**
  * Rotates the rider's root pose by the current spin and flip angles, pivoting about a body bone.
  *
@@ -7866,7 +7729,7 @@ extern "C" void cSpinControl_applyFlipSpinAngle_x(void* self, sXf* xf) __asm__("
  *
  * @param xf  the root pose to rotate (On Tour tPose &root): position, then rotation quaternion
  */
-extern "C" void cSpinControl_applyFlipSpinAngle_x(void* vself, sXf* xf)
+extern "C" void cSpinControl_applyFlipSpinAngle(void* vself, sXf* xf)
 {
     cSpinControl* self = (cSpinControl*)vself;
     cRider& rd = *self;
@@ -7876,11 +7739,11 @@ extern "C" void cSpinControl_applyFlipSpinAngle_x(void* vself, sXf* xf)
     float flipAngle = self->TrickFlip + self->AirAdjFlip;
     sVec4 pivot = SubO_134DD0(sVec4(n->x * trk->ScaleVect.x, n->y * trk->ScaleVect.y,
                                               n->z * trk->ScaleVect.z, n->w * trk->ScaleVect.w),
-                                 t4vect_Origin_4DD0);
+                                 t4vect_Origin);
     {
         sVec4 rotPivot = Rot_12E010_4DD0(xf->rot, pivot);
         AddToL_134DD0(xf->pos, rotPivot);
-        xf->rot *= AxisAngle2_134DD0(t4vect_ZAxis_4DD0, spinAngle);
+        xf->rot *= AxisAngle2_134DD0(t4vect_ZAxis, spinAngle);
     }
     float cur = self->calcFlipAxisWeight();
     float old = self->FlipAxisWeight;
@@ -7909,8 +7772,6 @@ extern "C" void cSpinControl_applyFlipSpinAngle_x(void* vself, sXf* xf)
 //100%
 INCLUDE_ASM("ai/ai", cSpinControl_calcFlipAxisWeight);
 #ifdef SKIP_ASM
-extern "C" float func_0031C228(float x);
-
 static inline float aiAtan2_135180(float y, float x)
 {
     if (x == 0.0f)
@@ -7959,8 +7820,6 @@ float cSpinControl::calcFlipAxisWeight()
 //100%
 INCLUDE_ASM("ai/ai", cSpinControl_isGrabPlaying);
 #ifdef SKIP_ASM
-
-
 /**
  * Advances the grab state machine (GrabState) for this frame and tells whether a grab anim is on layer 2.
  *
@@ -8164,8 +8023,6 @@ void cSpinControl::initDesSpin(float flip, float spin)
 //100%
 INCLUDE_ASM("ai/ai", cSpinControl_checkChangeFakieAir);
 #ifdef SKIP_ASM
-extern "C" int cRider_isChangeFakieAir(void* rider);
-
 static inline float aiWrap_135BE0(float x)
 {
     return x - FloorF(x * (1.0f / 6.2831855f) + 0.5f) * 6.2831855f;
@@ -8200,7 +8057,6 @@ bool cSpinControl::checkChangeFakieAir()
 //100%
 INCLUDE_ASM("ai/ai", cSpinControl_predictSpinSec);
 #ifdef SKIP_ASM
-
 /**
  * Predicts the time left in the current spin and the time one more half turn would take.
  *
@@ -8232,7 +8088,6 @@ void cSpinControl::predictSpinSec(float& cur, float& next)
 //100%
 INCLUDE_ASM("ai/ai", cSpinControl_predictFlipSec);
 #ifdef SKIP_ASM
-
 /**
  * Predicts the time left in the current flip and the time one more full flip would take.
  *
@@ -8264,7 +8119,6 @@ void cSpinControl::predictFlipSec(float& cur, float& next)
 //100%
 INCLUDE_ASM("ai/ai", cSpinControl_isGrabHeld);
 #ifdef SKIP_ASM
-
 /**
  * Tells whether the rider is holding a grab: GrabState kGS_Hold with a grab anim (kANCAT_Grab) on layer 2.
  *
@@ -8284,7 +8138,6 @@ int cSpinControl::isGrabHeld() const
 //100%
 INCLUDE_ASM("ai/ai", cSpinControl_isTweakHeld);
 #ifdef SKIP_ASM
-
 /**
  * Tells whether the rider is holding a tweak: GrabState kGS_TweakHold with a tweak anim (kANCAT_Tweak) on layer 2.
  *
@@ -8304,7 +8157,6 @@ int cSpinControl::isTweakHeld() const
 //100%
 INCLUDE_ASM("ai/ai", cSpinControl_isUberHeld);
 #ifdef SKIP_ASM
-
 /**
  * Tells whether the rider is holding an uber trick: GrabState kGS_TweakHold with an uber anim (kANCAT_Uber) on layer 2.
  *
@@ -8414,7 +8266,6 @@ float cSpinControl::getOffAxisScale() const
 //100%
 INCLUDE_ASM("ai/ai", cSpinControl_writeToReplayFrame);
 #ifdef SKIP_ASM
-
 /**
  * Writes the spin control state to a replay frame.
  *
@@ -8431,7 +8282,6 @@ void cSpinControl::writeToReplayFrame(cReplayFramePtr* obj)
 //100%
 INCLUDE_ASM("ai/ai", cSpinControl_readFromReplayFrame);
 #ifdef SKIP_ASM
-
 /**
  * Restores the spin control state from a replay frame.
  *
@@ -8448,8 +8298,6 @@ void cSpinControl::readFromReplayFrame(cReplayFramePtr* obj)
 //100%
 INCLUDE_ASM("ai/ai", cUberGrindControl_gainFocus);
 #ifdef SKIP_ASM
-
-
 /**
  * Starts an uber grind: plays the entry anim of grind CurrentGrind for the rail stance and scores the trick.
  *
@@ -8488,7 +8336,7 @@ void cUberGrindControl::gainFocus()
             RailslideMode));
     RailslideMode = kRSM_FS;
     GrindState = cUberGrindControl::kGS_Locked;
-    cRider_verifyRailslideModeDEBUG(static_cast<cRider*>(this));
+    cRider_verifyRailslideModeDEBUG_view(static_cast<cRider*>(this));
     mRiderAnim->blendOutAll(1, k);
     mRiderAnim->blendOutAll(0, k);
 }
@@ -8497,8 +8345,6 @@ void cUberGrindControl::gainFocus()
 //100%
 INCLUDE_ASM("ai/ai", cUberGrindControl_update);
 #ifdef SKIP_ASM
-
-
 /**
  * Runs one frame of an uber grind: the locked-in entry, the hold while the grind button stays down, the exit.
  *
@@ -8607,7 +8453,6 @@ void cUberGrindControl::update(const tUberGrindCmd& in)
 //100%
 INCLUDE_ASM("ai/ai", cUberGrindControl_writeToReplayFrame);
 #ifdef SKIP_ASM
-
 /**
  * Writes the uber grind state to a replay frame.
  *
@@ -8624,7 +8469,6 @@ void cUberGrindControl::writeToReplayFrame(cReplayFramePtr* obj)
 //100%
 INCLUDE_ASM("ai/ai", cUberGrindControl_readFromReplayFrame);
 #ifdef SKIP_ASM
-
 /**
  * Restores the uber grind state from a replay frame.
  *
@@ -8680,7 +8524,6 @@ cWipeoutMotion::cWipeoutMotion()
 INCLUDE_ASM("ai/ai", _$_14cWipeoutMotion);
 #ifdef SKIP_ASM
 // cRiderSphereTree's destructor: the fork declares none (cWorldRider locals would run it), so it is called directly.
-extern "C" void cRiderSphereTree__cRiderSphereTree(cRiderSphereTree* p, int flags);
 
 /**
  * Destroys the wipeout motion part: deletes its board sphere tree (flags 3: destroy and free, as `delete` does).

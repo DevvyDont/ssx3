@@ -24,6 +24,11 @@
 #include "ealib/shape.h"
 #include "render/ps2graphicsman.h"
 #include "placementnew.h"
+#include "bx/mathconst.h"
+#include "bx/memory.h"
+#include "bx/ps2main.h"
+#include "ealib/mem.h"
+#include "libc.h"
 
 // R5900 128-bit GPR quadword, for functions that copy a 16-byte block via a
 // single lq/sq pair instead of word-by-word.
@@ -32,12 +37,6 @@ typedef int cQuad128 __attribute__((mode(TI)));
 //100%
 INCLUDE_ASM("render/font", cFont_linkFont);
 #ifdef SKIP_ASM
-// PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-
-
-
-
 /**
  * Builds a font's glyph table from loaded font data and uploads its texture.
  *
@@ -59,7 +58,7 @@ void cFont::linkFont(void* vdata, int flags)
     offset.y = (float)data[17];
     self->Offset = offset;
     self->NumGlyphs = *(short*)(data + 0xA);
-    *(tGlyph**)&self->Glyphs = (tGlyph*)operator_new_tag(self->NumGlyphs * 12, "Glyphs", flags, 0);
+    *(tGlyph**)&self->Glyphs = (tGlyph*)operator_new(self->NumGlyphs * 12, "Glyphs", flags, 0);
     int space = 0;
     self->MaxCharHeight = 0;
     self->LastLinearCode = self->FirstCode = src->code;
@@ -102,7 +101,6 @@ void cFont::linkFont(void* vdata, int flags)
 INCLUDE_ASM("render/font", cFont_purge);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-void cMemMan_free(void*);
 
 
 /**
@@ -126,10 +124,7 @@ void cFont::purge()
 INCLUDE_ASM("render/font", cFont_downloadTexture);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 extern "C" void MEM_fill(void* dst, int c, int n);
-extern "C" void MEM_copy(void* dst, const void* src, int n);
-void cMemMan_free(void*);
 
 /**
  * Uploads a font's 4-bit glyph sheet as a texture with a white palette whose alpha ramps over the 16 indices.
@@ -151,8 +146,8 @@ void cFont::downloadTexture(const SHAPEIMAGE* img)
     uv.y = 1.0f / newHeight;
     uv.x = 1.0f / img->width;
     UVScale = uv;
-    unsigned char* pix = (unsigned char*)operator_new_tag((img->width * newHeight) >> 1, "FontTemp", 0x100, 0);
-    unsigned char* pal = (unsigned char*)operator_new_tag(0x40, "FontPalTemp", 0x100, 0);
+    unsigned char* pix = (unsigned char*)operator_new((img->width * newHeight) >> 1, "FontTemp", 0x100, 0);
+    unsigned char* pal = (unsigned char*)operator_new(0x40, "FontPalTemp", 0x100, 0);
     MEM_fill(pix, 0, (img->width * newHeight) >> 1);
     MEM_fill(pal, 0, 0x40);
     const char* src;
@@ -185,7 +180,7 @@ void cFont::downloadTexture(const SHAPEIMAGE* img)
 INCLUDE_ASM("render/font", cFont_vtextf);
 #ifdef SKIP_ASM
 extern char cFont_vtextf_buf[];
-extern "C" int vsprintf(char* buf, const char* fmt, void* ap);
+int vsprintf_view(char* buf, const char* fmt, void* ap) __asm__("vsprintf");
 extern "C" void cFont_text(cFont* self, float x, float y, const char* str);
 
 /**
@@ -198,7 +193,7 @@ extern "C" void cFont_text(cFont* self, float x, float y, const char* str);
  */
 void cFont::vtextf(float x, float y, const char* fmt, void* ap)
 {
-    vsprintf(cFont_vtextf_buf, fmt, ap);
+    vsprintf_view(cFont_vtextf_buf, fmt, ap);
     text(x, y, cFont_vtextf_buf);
 }
 #endif
@@ -206,7 +201,6 @@ void cFont::vtextf(float x, float y, const char* fmt, void* ap)
 //100%
 INCLUDE_ASM("render/font", cFont_text);
 #ifdef SKIP_ASM
-
 // A t4Vector with EA's constructors (ours has none): the text position (x, y, 0, 0).
 struct t4VectorXYZW : t4Vector {
     t4VectorXYZW(float ax, float ay, float az, float aw) { x = ax; y = ay; z = az; w = aw; }
@@ -256,9 +250,6 @@ void cFont::text(float x, float y, const char* str)
 //100%
 INCLUDE_ASM("render/font", cFont_text1);
 #ifdef SKIP_ASM
-
-
-
 static inline int fontGetTex1E30(void* vs)
 {
     cFont* s = (cFont*)vs;
@@ -305,9 +296,6 @@ void cFont::text1(float x, float y, const unsigned short* unicodeStr)
 //100%
 INCLUDE_ASM("render/font", cFont_textExtent);
 #ifdef SKIP_ASM
-
-
-
 static inline tGlyph* sFontRes1FB0_find(cFont* font, int c)
 {
     if (c < font->FirstCode)
@@ -392,9 +380,6 @@ float cFont::textExtent(const char* str, void* r_, int mono, float sx, float sy)
 //100%
 INCLUDE_ASM("render/font", cFont_textExtent1);
 #ifdef SKIP_ASM
-
-
-
 static inline tGlyph* sFontRes21F0_find(cFont* font, int c)
 {
     if (c < font->FirstCode)
@@ -484,8 +469,6 @@ float cFont::textExtent1(const unsigned short* unicodeText, void* r_, int mono, 
 //100%
 INCLUDE_ASM("render/font", cFont_textSmartLimit);
 #ifdef SKIP_ASM
-
-
 static inline tGlyph* sFontRes2430_find(cFont* font, int c)
 {
     if (c < font->FirstCode)
@@ -585,8 +568,6 @@ char* cFont::textSmartLimit(const char* str, char* dst, int max, float sx, float
 //100%
 INCLUDE_ASM("render/font", cFont_textSmartLimit1);
 #ifdef SKIP_ASM
-
-
 static inline tGlyph* sFontRes2680_find(cFont* font, int c)
 {
     if (c < font->FirstCode)
@@ -778,9 +759,6 @@ void cFont::righttext1(const unsigned short* str, float x, float y)
 //100%
 INCLUDE_ASM("render/font", cFont_vrighttextf);
 #ifdef SKIP_ASM
-extern "C" void cBXString_vprintf(void* str, const char* fmt, void* ap);
-
-
 /**
  * Formats text and draws it right-aligned to a position.
  *
@@ -800,8 +778,6 @@ void cFont::vrighttextf(float x, float y, const char* fmt, void* ap)
 //100%
 INCLUDE_ASM("render/font", cFont_charAdvance);
 #ifdef SKIP_ASM
-
-
 static inline tGlyph* findGlyph(cFont* font, int c)
 {
     if (c < font->FirstCode)
@@ -865,7 +841,6 @@ float cFont::charAdvance1(unsigned short charCode)
 //100%
 INCLUDE_ASM("render/font", cPlayerLights_Clear);
 #ifdef SKIP_ASM
-
 struct sFontQuad {
     int v[4];
 } __attribute__((aligned(16)));
@@ -955,8 +930,6 @@ void cPlayerLights::BoardIsAdditive(bool val)
 //100%
 INCLUDE_ASM("render/font", cSinCosTable_cSinCosTable);
 #ifdef SKIP_ASM
-extern "C" float fSin(float a);
-
 /**
  * Fills a 640-entry float table with sines: entry i = fSin(i * 2 * pi / 512), so it covers one and a quarter turns.
  *
@@ -1918,22 +1891,18 @@ void cGraphicsMan::SetActiveTexture(int, unsigned int)
 //100%
 INCLUDE_ASM("render/font", cGraphicsMan_SetDefaultDrawState);
 #ifdef SKIP_ASM
-
-extern sDrawState sDrawState_s_defaultDrawState;
-
 /**
- * Resets the current draw state (*m_pCurrentDrawState) to the default draw state sDrawState_s_defaultDrawState built by the cGraphicsMan
- * constructor.
+ * Resets the current draw state (*m_pCurrentDrawState) to the default draw state sDrawState::s_defaultDrawState built
+ * by the cGraphicsMan constructor.
  */
 void cGraphicsMan::SetDefaultDrawState()
 {
-    *(m_pCurrentDrawState) = sDrawState_s_defaultDrawState;
+    *(m_pCurrentDrawState) = sDrawState::s_defaultDrawState;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cGraphicsMan_SetDrawState);
 #ifdef SKIP_ASM
-
 /**
  * Copies @p src into the current draw state (*m_pCurrentDrawState).
  *
@@ -2682,7 +2651,6 @@ void cGraphicsMan::SetTexture(int value, unsigned int idx)
 //100%
 INCLUDE_ASM("render/font", cGraphicsMan_PushDrawState);
 #ifdef SKIP_ASM
-
 /**
  * Pushes the draw-state stack: copies the current draw state into the next entry and makes that entry current. No
  * overflow check.
@@ -2901,10 +2869,6 @@ extern "C" float adjustDistanceIntensity(float fadeGate, float fadeDistance)
 //100%
 INCLUDE_ASM("render/font", cGarbageMan__cGarbageMan);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-
-extern char cGarbageMan_vtbl[];
-
 /**
  * The out-of-line copy of the inline ~cGarbageMan: stores the vtable cGarbageMan_vtbl at +4 and frees the object
  * when bit 0 of @p flags is set.
@@ -3318,8 +3282,6 @@ extern "C" void cLightMan__cLightMan(cLightMan* self, int flags) __asm__("_$_9cL
 //100%
 INCLUDE_ASM("render/font", cPS2LightMan__cPS2LightMan__FPv);
 #ifdef SKIP_ASM
-void cPS2LightMan__cPS2LightMan(void* vself, int flags) __asm__("cPS2LightMan__cPS2LightMan__FPv");
-
 /**
  * Destroys the PS2 light manager through the light-manager destructor cLightMan__cLightMan().
  *
@@ -3354,13 +3316,11 @@ cLightInst* cPS2LightMan::GetLightObj(int index)
 //100%
 INCLUDE_ASM("render/font", cPS2LightMan_Init);
 #ifdef SKIP_ASM
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-
 /**
  * Sets up the light manager for a number of static lights plus 50 dynamic ones.
  *
  * Stores @p numLights as m_iStartDynLight (the first dynamic light index), clears m_iDynLight, sets m_iMaxLights to @p numLights + 50
- * and allocates that many cLightInst objects (4 bytes each; operator_new_tag, tag str_LightInst) into m_pLights.
+ * and allocates that many cLightInst objects (4 bytes each; operator_new, tag str_LightInst) into m_pLights.
  *
  * @param numLights  the number of static lights
  */
@@ -3369,15 +3329,13 @@ void cPS2LightMan::Init(int numLights)
     m_iStartDynLight = numLights;
     m_iDynLight = 0;
     m_iMaxLights = numLights + 50;
-    m_pLights = (cLightInst*)operator_new_tag((numLights + 50) * 4, "LightInst", 0, 0);
+    m_pLights = (cLightInst*)operator_new((numLights + 50) * 4, "LightInst", 0, 0);
 }
 #endif
 
 //100%
 INCLUDE_ASM("render/font", cPS2LightMan_Purge);
 #ifdef SKIP_ASM
-void cMemMan_free(void*);
-
 /**
  * Frees the light manager's light buffer.
  */
@@ -3473,8 +3431,6 @@ void cPS2LightMan::ClearChannel(int)
 //100%
 INCLUDE_ASM("render/font", __16cPS2DeferManager);
 #ifdef SKIP_ASM
-extern "C" void* memset(void* dst, int c, int n);
-
 struct sFontTexKey {
     char block[0x10];       // 0x0
     short ids[2];           // 0x10
@@ -3587,8 +3543,6 @@ cDrawStateList* cPS2DeferManager::Find(const sDrawState& key, unsigned char hash
 //100%
 INCLUDE_ASM("render/font", cPS2DeferManager_Find1);
 #ifdef SKIP_ASM
-
-
 /**
  * Looks up the defer manager's draw bucket for a (state, texture key, matrix) triple.
  *
@@ -3632,7 +3586,6 @@ tDeferBucket* cPS2DeferManager::Find1(cDrawStateList* stateEntry, int texKey, un
 //100%
 INCLUDE_ASM("render/font", cPS2GraphicsMan_sViewportStack_operatorE);
 #ifdef SKIP_ASM
-
 struct sMat50C0 {
     float m[16];
     sMat50C0& operator=(const sMat50C0& o)
@@ -3681,8 +3634,6 @@ extern "C" void cGraphicsMan__cGraphicsMan(cGraphicsMan* self, int flags) __asm_
 //100%
 INCLUDE_ASM("render/font", cPS2GraphicsMan__cPS2GraphicsMan__FPv);
 #ifdef SKIP_ASM
-void cPS2GraphicsMan__cPS2GraphicsMan(void* vself, int flags) __asm__("cPS2GraphicsMan__cPS2GraphicsMan__FPv");
-
 /**
  * Destroys the PS2 graphics manager by chaining to cGraphicsMan__cGraphicsMan, which frees the object when bit 0 of
  * the destructor flags is set.
@@ -3699,9 +3650,6 @@ void cPS2GraphicsMan__cPS2GraphicsMan(void* vself, int flags)
 //100%
 INCLUDE_ASM("render/font", cPS2GraphicsMan_cPS2GraphicsMan);
 #ifdef SKIP_ASM
-extern "C" void* cGraphicsMan_cGraphicsMan(void* self);
-extern void* cPS2GraphicsMan_vtbl[];
-
 inline void* operator new[](unsigned int, void* p) { return p; }
 
 struct sRenderSlot5288 {
@@ -4327,7 +4275,6 @@ int cPS2GraphicsMan::GS_ID()
 //100%
 INCLUDE_ASM("render/font", cPS2GraphicsMan_updateNetMat);
 #ifdef SKIP_ASM
-
 /**
  * Recomputes the combined matrices with cPS2GraphicsMan_computeMatrices when mMatricesValid is 0.
  *
@@ -4409,11 +4356,9 @@ void cPS2GraphicsMan::PopView()
 //100%
 INCLUDE_ASM("render/font", cPS2GraphicsMan_SetView);
 #ifdef SKIP_ASM
-extern "C" void fSinCos(float* s, float* c, float angle);
-extern t4Matrix t4mat_Identity;
-extern float t4vect_XAxis[4];
-extern float t4vect_YAxis[4];
-extern float t4vect_ZAxis[4];
+extern float t4vect_XAxis_view[4] __asm__("t4vect_XAxis");
+extern float t4vect_YAxis_view[4] __asm__("t4vect_YAxis");
+extern float t4vect_ZAxis_view[4] __asm__("t4vect_ZAxis");
 
 struct sMat_5750 {
     float m[4][4];
@@ -4578,9 +4523,9 @@ void cPS2GraphicsMan::SetView(float rx, float ry, float rz, const t4Vector& pos)
     mCurrentView->row[2].y = 1.0f;
     mCurrentView->row[1].z = 1.0f;
     mCurrentView->row[2].z = 0.0f;
-    Rotate_5750(this, t4vect_XAxis, -rx);
-    Rotate_5750(this, t4vect_ZAxis, -ry);
-    Rotate_5750(this, t4vect_YAxis, -rz);
+    Rotate_5750(this, t4vect_XAxis_view, -rx);
+    Rotate_5750(this, t4vect_ZAxis_view, -ry);
+    Rotate_5750(this, t4vect_YAxis_view, -rz);
     t4Vector negPos = Vec4Scale(pos, -1.0f);
     negPos.w = -negPos.w;
     Translate_5750(this, &negPos);
@@ -4638,8 +4583,6 @@ void cPS2GraphicsMan::AppendView(const t4Matrix& mat)
 //100%
 INCLUDE_ASM("render/font", cPS2GraphicsMan_IdentityView);
 #ifdef SKIP_ASM
-extern t4Matrix t4mat_Identity;
-
 /**
  * Sets the top view matrix (mCurrentView) to t4mat_Identity.
  */
@@ -4673,7 +4616,6 @@ struct sFontRotMat {
     float m[4][4];
 } __attribute__((aligned(16)));
 
-extern "C" void fSinCos(float* s, float* c, float angle);
 
 /**
  * Rotates the top view matrix by @p angle about @p axis: builds the axis-angle rotation matrix (sin and cos from
@@ -4899,7 +4841,6 @@ int cPS2GraphicsMan::WaitVSync()
 //100%
 INCLUDE_ASM("render/font", cPS2GraphicsMan_PageFlip);
 #ifdef SKIP_ASM
-
 /**
  * Flips the frame: calls cPS2GraphicsMan_flipDisplayBuffers(@p self, @p arg1, 1).
  *
@@ -4965,10 +4906,6 @@ void cTextureMan::resetBoundTextures()
 //100%
 INCLUDE_ASM("render/font", cVisualEffect__cVisualEffect_2);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-
-extern char cVisualEffect_vtbl[];
-
 /**
  * Destructor body: stores the cVisualEffect base vtable cVisualEffect_vtbl and frees the object when bit 0 of @p flags is set.
  *
@@ -5040,577 +4977,512 @@ cRenderToggles::~cRenderToggles()
 //100%
 INCLUDE_ASM("render/font", cRenderToggles_AIUpdatesPerRender);
 #ifdef SKIP_ASM
-extern int cRenderToggles_m_AIUpdatesPerRender;
-
 /**
- * Returns &cRenderToggles_m_AIUpdatesPerRender, the int that item 0 of cRenderTogglesMenu_cRenderTogglesMenu edits as "AI Frames per Render
- * Frame" (0 to 60).
+ * Returns &cRenderToggles::m_AIUpdatesPerRender, the int that item 0 of cRenderTogglesMenu_cRenderTogglesMenu edits as
+ * "AI Frames per Render Frame" (0 to 60).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cRenderToggles_m_AIUpdatesPerRender
+ * @return &cRenderToggles::m_AIUpdatesPerRender
  */
 int* cRenderToggles::AIUpdatesPerRender() {
-    return &cRenderToggles_m_AIUpdatesPerRender;
+    return &cRenderToggles::m_AIUpdatesPerRender;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cRenderToggles_DisplayRenderStats);
 #ifdef SKIP_ASM
-extern int cRenderToggles_m_DisplayRenderStats;
-
 /**
- * Returns &cRenderToggles_m_DisplayRenderStats, the int that item 1 of cRenderTogglesMenu_cRenderTogglesMenu edits as "Display Render Stats" (0
- * to 1).
+ * Returns &cRenderToggles::m_DisplayRenderStats, the int that item 1 of cRenderTogglesMenu_cRenderTogglesMenu edits as
+ * "Display Render Stats" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cRenderToggles_m_DisplayRenderStats
+ * @return &cRenderToggles::m_DisplayRenderStats
  */
 int* cRenderToggles::DisplayRenderStats() {
-    return &cRenderToggles_m_DisplayRenderStats;
+    return &cRenderToggles::m_DisplayRenderStats;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cRenderToggles_ResetStats);
 #ifdef SKIP_ASM
-extern int cRenderToggles_m_ResetStats;
-
 /**
- * Returns &cRenderToggles_m_ResetStats, the int that item 2 of cRenderTogglesMenu_cRenderTogglesMenu edits as "Reset Stats" (0 to 1).
+ * Returns &cRenderToggles::m_ResetStats, the int that item 2 of cRenderTogglesMenu_cRenderTogglesMenu edits as "Reset
+ * Stats" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cRenderToggles_m_ResetStats
+ * @return &cRenderToggles::m_ResetStats
  */
 int* cRenderToggles::ResetStats() {
-    return &cRenderToggles_m_ResetStats;
+    return &cRenderToggles::m_ResetStats;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cRenderToggles_UseSmallTexture0);
 #ifdef SKIP_ASM
-extern int cRenderToggles_m_UseSmallTexture0;
-
 /**
- * Returns &cRenderToggles_m_UseSmallTexture0, the int that item 3 of cRenderTogglesMenu_cRenderTogglesMenu edits as "Use Small Texture 0" (0
- * to 1).
+ * Returns &cRenderToggles::m_UseSmallTexture0, the int that item 3 of cRenderTogglesMenu_cRenderTogglesMenu edits as
+ * "Use Small Texture 0" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cRenderToggles_m_UseSmallTexture0
+ * @return &cRenderToggles::m_UseSmallTexture0
  */
 int* cRenderToggles::UseSmallTexture0() {
-    return &cRenderToggles_m_UseSmallTexture0;
+    return &cRenderToggles::m_UseSmallTexture0;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cRenderToggles_UseSmallTexture1);
 #ifdef SKIP_ASM
-extern int cRenderToggles_m_UseSmallTexture1;
-
 /**
- * Returns &cRenderToggles_m_UseSmallTexture1, the int that item 4 of cRenderTogglesMenu_cRenderTogglesMenu edits as "Use Small Texture 1" (0
- * to 1).
+ * Returns &cRenderToggles::m_UseSmallTexture1, the int that item 4 of cRenderTogglesMenu_cRenderTogglesMenu edits as
+ * "Use Small Texture 1" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cRenderToggles_m_UseSmallTexture1
+ * @return &cRenderToggles::m_UseSmallTexture1
  */
 int* cRenderToggles::UseSmallTexture1() {
-    return &cRenderToggles_m_UseSmallTexture1;
+    return &cRenderToggles::m_UseSmallTexture1;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cRenderToggles_DisablePatches);
 #ifdef SKIP_ASM
-extern int cRenderToggles_m_DisablePatches;
-
 /**
- * Returns &cRenderToggles_m_DisablePatches, the int that item 5 of cRenderTogglesMenu_cRenderTogglesMenu edits as "Disable Patches" (0 to
- * 1).
+ * Returns &cRenderToggles::m_DisablePatches, the int that item 5 of cRenderTogglesMenu_cRenderTogglesMenu edits as
+ * "Disable Patches" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cRenderToggles_m_DisablePatches
+ * @return &cRenderToggles::m_DisablePatches
  */
 int* cRenderToggles::DisablePatches() {
-    return &cRenderToggles_m_DisablePatches;
+    return &cRenderToggles::m_DisablePatches;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cRenderToggles_DisablePatchReflection);
 #ifdef SKIP_ASM
-extern int cRenderToggles_m_DisablePatchReflection;
-
 /**
- * Returns &cRenderToggles_m_DisablePatchReflection, the int that item 6 of cRenderTogglesMenu_cRenderTogglesMenu edits as "Disable Patch Reflection"
- * (0 to 1).
+ * Returns &cRenderToggles::m_DisablePatchReflection, the int that item 6 of cRenderTogglesMenu_cRenderTogglesMenu
+ * edits as "Disable Patch Reflection" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cRenderToggles_m_DisablePatchReflection
+ * @return &cRenderToggles::m_DisablePatchReflection
  */
 int* cRenderToggles::DisablePatchReflection() {
-    return &cRenderToggles_m_DisablePatchReflection;
+    return &cRenderToggles::m_DisablePatchReflection;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cRenderToggles_DisablePatchShadow);
 #ifdef SKIP_ASM
-extern int cRenderToggles_m_DisablePatchShadow;
-
 /**
- * Returns &cRenderToggles_m_DisablePatchShadow, the int that item 7 of cRenderTogglesMenu_cRenderTogglesMenu edits as "Disable Patch Shadows" (0
- * to 1).
+ * Returns &cRenderToggles::m_DisablePatchShadow, the int that item 7 of cRenderTogglesMenu_cRenderTogglesMenu edits as
+ * "Disable Patch Shadows" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cRenderToggles_m_DisablePatchShadow
+ * @return &cRenderToggles::m_DisablePatchShadow
  */
 int* cRenderToggles::DisablePatchShadow() {
-    return &cRenderToggles_m_DisablePatchShadow;
+    return &cRenderToggles::m_DisablePatchShadow;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cRenderToggles_DisableSparkles);
 #ifdef SKIP_ASM
-extern int cRenderToggles_m_DisableSparkles;
-
 /**
- * Returns &cRenderToggles_m_DisableSparkles, the int that item 8 of cRenderTogglesMenu_cRenderTogglesMenu edits as "Disable Sparkles" (0 to
- * 1).
+ * Returns &cRenderToggles::m_DisableSparkles, the int that item 8 of cRenderTogglesMenu_cRenderTogglesMenu edits as
+ * "Disable Sparkles" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cRenderToggles_m_DisableSparkles
+ * @return &cRenderToggles::m_DisableSparkles
  */
 int* cRenderToggles::DisableSparkles() {
-    return &cRenderToggles_m_DisableSparkles;
+    return &cRenderToggles::m_DisableSparkles;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cRenderToggles_DisableLineStrips);
 #ifdef SKIP_ASM
-extern int cRenderToggles_m_DisableLineStrips;
-
 /**
- * Returns &cRenderToggles_m_DisableLineStrips, the int that item 9 of cRenderTogglesMenu_cRenderTogglesMenu edits as "Disable Line Strips" (0
- * to 1).
+ * Returns &cRenderToggles::m_DisableLineStrips, the int that item 9 of cRenderTogglesMenu_cRenderTogglesMenu edits as
+ * "Disable Line Strips" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cRenderToggles_m_DisableLineStrips
+ * @return &cRenderToggles::m_DisableLineStrips
  */
 int* cRenderToggles::DisableLineStrips() {
-    return &cRenderToggles_m_DisableLineStrips;
+    return &cRenderToggles::m_DisableLineStrips;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cRenderToggles_DisableTriStrips);
 #ifdef SKIP_ASM
-extern int cRenderToggles_m_DisableTriStrips;
-
 /**
- * Returns &cRenderToggles_m_DisableTriStrips, the int that item 10 of cRenderTogglesMenu_cRenderTogglesMenu edits as "Disable Tri Strips" (0
- * to 3).
+ * Returns &cRenderToggles::m_DisableTriStrips, the int that item 10 of cRenderTogglesMenu_cRenderTogglesMenu edits as
+ * "Disable Tri Strips" (0 to 3).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cRenderToggles_m_DisableTriStrips
+ * @return &cRenderToggles::m_DisableTriStrips
  */
 int* cRenderToggles::DisableTriStrips() {
-    return &cRenderToggles_m_DisableTriStrips;
+    return &cRenderToggles::m_DisableTriStrips;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cRenderToggles_DisableTransformStrips);
 #ifdef SKIP_ASM
-extern int cRenderToggles_m_DisableTransformStrips;
-
 /**
- * Returns &cRenderToggles_m_DisableTransformStrips, the int that item 11 of cRenderTogglesMenu_cRenderTogglesMenu edits as "Disable Transform
- * Strips" (0 to 1).
+ * Returns &cRenderToggles::m_DisableTransformStrips, the int that item 11 of cRenderTogglesMenu_cRenderTogglesMenu
+ * edits as "Disable Transform Strips" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cRenderToggles_m_DisableTransformStrips
+ * @return &cRenderToggles::m_DisableTransformStrips
  */
 int* cRenderToggles::DisableTransformStrips() {
-    return &cRenderToggles_m_DisableTransformStrips;
+    return &cRenderToggles::m_DisableTransformStrips;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cRenderToggles_DisableMeshes);
 #ifdef SKIP_ASM
-extern int cRenderToggles_m_DisableMeshes;
-
 /**
- * Returns &cRenderToggles_m_DisableMeshes, the int that item 12 of cRenderTogglesMenu_cRenderTogglesMenu edits as "Disable Meshes" (0 to
- * 1).
+ * Returns &cRenderToggles::m_DisableMeshes, the int that item 12 of cRenderTogglesMenu_cRenderTogglesMenu edits as
+ * "Disable Meshes" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cRenderToggles_m_DisableMeshes
+ * @return &cRenderToggles::m_DisableMeshes
  */
 int* cRenderToggles::DisableMeshes() {
-    return &cRenderToggles_m_DisableMeshes;
+    return &cRenderToggles::m_DisableMeshes;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cRenderToggles_DisableMeshReflection);
 #ifdef SKIP_ASM
-extern int cRenderToggles_m_DisableMeshReflection;
-
 /**
- * Returns &cRenderToggles_m_DisableMeshReflection, the int that item 13 of cRenderTogglesMenu_cRenderTogglesMenu edits as "Disable Mesh Reflection"
- * (0 to 1).
+ * Returns &cRenderToggles::m_DisableMeshReflection, the int that item 13 of cRenderTogglesMenu_cRenderTogglesMenu
+ * edits as "Disable Mesh Reflection" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cRenderToggles_m_DisableMeshReflection
+ * @return &cRenderToggles::m_DisableMeshReflection
  */
 int* cRenderToggles::DisableMeshReflection() {
-    return &cRenderToggles_m_DisableMeshReflection;
+    return &cRenderToggles::m_DisableMeshReflection;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cRenderToggles_DisableStaticEmitters);
 #ifdef SKIP_ASM
-extern int cRenderToggles_m_DisableStaticEmitters;
-
 /**
- * Returns &cRenderToggles_m_DisableStaticEmitters, the int that item 14 of cRenderTogglesMenu_cRenderTogglesMenu edits as "Disable Static Emitters"
- * (0 to 1).
+ * Returns &cRenderToggles::m_DisableStaticEmitters, the int that item 14 of cRenderTogglesMenu_cRenderTogglesMenu
+ * edits as "Disable Static Emitters" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cRenderToggles_m_DisableStaticEmitters
+ * @return &cRenderToggles::m_DisableStaticEmitters
  */
 int* cRenderToggles::DisableStaticEmitters() {
-    return &cRenderToggles_m_DisableStaticEmitters;
+    return &cRenderToggles::m_DisableStaticEmitters;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cRenderToggles_DisableDynamicEmitters);
 #ifdef SKIP_ASM
-extern int cRenderToggles_m_DisableDynamicEmitters;
-
 /**
- * Returns &cRenderToggles_m_DisableDynamicEmitters, the int that item 15 of cRenderTogglesMenu_cRenderTogglesMenu edits as "Disable Dynamic
- * Emitters" (0 to 1).
+ * Returns &cRenderToggles::m_DisableDynamicEmitters, the int that item 15 of cRenderTogglesMenu_cRenderTogglesMenu
+ * edits as "Disable Dynamic Emitters" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cRenderToggles_m_DisableDynamicEmitters
+ * @return &cRenderToggles::m_DisableDynamicEmitters
  */
 int* cRenderToggles::DisableDynamicEmitters() {
-    return &cRenderToggles_m_DisableDynamicEmitters;
+    return &cRenderToggles::m_DisableDynamicEmitters;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cRenderToggles_DisableDynamicColourEmitters);
 #ifdef SKIP_ASM
-extern int cRenderToggles_m_DisableDynamicColourEmitters;
-
 /**
- * Returns &cRenderToggles_m_DisableDynamicColourEmitters, the int that item 16 of cRenderTogglesMenu_cRenderTogglesMenu edits as "Disable Dynamic Colour
+ * Returns &cRenderToggles::m_DisableDynamicColourEmitters, the int that item 16 of
+ * cRenderTogglesMenu_cRenderTogglesMenu edits as "Disable Dynamic Colour
  * Emitters" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cRenderToggles_m_DisableDynamicColourEmitters
+ * @return &cRenderToggles::m_DisableDynamicColourEmitters
  */
 int* cRenderToggles::DisableDynamicColourEmitters() {
-    return &cRenderToggles_m_DisableDynamicColourEmitters;
+    return &cRenderToggles::m_DisableDynamicColourEmitters;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cRenderToggles_DisableSprites);
 #ifdef SKIP_ASM
-extern int cRenderToggles_m_DisableSprites;
-
 /**
- * Returns &cRenderToggles_m_DisableSprites, the int that item 17 of cRenderTogglesMenu_cRenderTogglesMenu edits as "Disable Sprites" (0 to
- * 1).
+ * Returns &cRenderToggles::m_DisableSprites, the int that item 17 of cRenderTogglesMenu_cRenderTogglesMenu edits as
+ * "Disable Sprites" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cRenderToggles_m_DisableSprites
+ * @return &cRenderToggles::m_DisableSprites
  */
 int* cRenderToggles::DisableSprites() {
-    return &cRenderToggles_m_DisableSprites;
+    return &cRenderToggles::m_DisableSprites;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cRenderToggles_Disable3DSprites);
 #ifdef SKIP_ASM
-extern int cRenderToggles_m_Disable3DSprites;
-
 /**
- * Returns &cRenderToggles_m_Disable3DSprites, the int that item 18 of cRenderTogglesMenu_cRenderTogglesMenu edits as "Disable 3D Sprites" (0
- * to 1).
+ * Returns &cRenderToggles::m_Disable3DSprites, the int that item 18 of cRenderTogglesMenu_cRenderTogglesMenu edits as
+ * "Disable 3D Sprites" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cRenderToggles_m_Disable3DSprites
+ * @return &cRenderToggles::m_Disable3DSprites
  */
 int* cRenderToggles::Disable3DSprites() {
-    return &cRenderToggles_m_Disable3DSprites;
+    return &cRenderToggles::m_Disable3DSprites;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cRenderToggles_DisableTextureRects);
 #ifdef SKIP_ASM
-extern int cRenderToggles_m_DisableTextureRects;
-
 /**
- * Returns &cRenderToggles_m_DisableTextureRects, the int that item 19 of cRenderTogglesMenu_cRenderTogglesMenu edits as "Disable Texture Rects"
- * (0 to 1).
+ * Returns &cRenderToggles::m_DisableTextureRects, the int that item 19 of cRenderTogglesMenu_cRenderTogglesMenu edits
+ * as "Disable Texture Rects" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cRenderToggles_m_DisableTextureRects
+ * @return &cRenderToggles::m_DisableTextureRects
  */
 int* cRenderToggles::DisableTextureRects() {
-    return &cRenderToggles_m_DisableTextureRects;
+    return &cRenderToggles::m_DisableTextureRects;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cRenderToggles_DisablePlayerStrips);
 #ifdef SKIP_ASM
-extern int cRenderToggles_m_DisablePlayerStrips;
-
 /**
- * Returns &cRenderToggles_m_DisablePlayerStrips, the int that item 20 of cRenderTogglesMenu_cRenderTogglesMenu edits as "Disable Player Strips"
- * (0 to 1).
+ * Returns &cRenderToggles::m_DisablePlayerStrips, the int that item 20 of cRenderTogglesMenu_cRenderTogglesMenu edits
+ * as "Disable Player Strips" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cRenderToggles_m_DisablePlayerStrips
+ * @return &cRenderToggles::m_DisablePlayerStrips
  */
 int* cRenderToggles::DisablePlayerStrips() {
-    return &cRenderToggles_m_DisablePlayerStrips;
+    return &cRenderToggles::m_DisablePlayerStrips;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cRenderToggles_DisableShadows);
 #ifdef SKIP_ASM
-extern int cRenderToggles_m_DisableShadows;
-
 /**
- * Returns &cRenderToggles_m_DisableShadows, the int that item 21 of cRenderTogglesMenu_cRenderTogglesMenu edits as "Disable Shadows" (0 to
- * 1).
+ * Returns &cRenderToggles::m_DisableShadows, the int that item 21 of cRenderTogglesMenu_cRenderTogglesMenu edits as
+ * "Disable Shadows" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cRenderToggles_m_DisableShadows
+ * @return &cRenderToggles::m_DisableShadows
  */
 int* cRenderToggles::DisableShadows() {
-    return &cRenderToggles_m_DisableShadows;
+    return &cRenderToggles::m_DisableShadows;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cRenderToggles_DisableBoardTrail);
 #ifdef SKIP_ASM
-extern int cRenderToggles_m_DisableBoardTrail;
-
 /**
- * Returns &cRenderToggles_m_DisableBoardTrail, the int that item 22 of cRenderTogglesMenu_cRenderTogglesMenu edits as "Disable Board Trail" (0
- * to 1).
+ * Returns &cRenderToggles::m_DisableBoardTrail, the int that item 22 of cRenderTogglesMenu_cRenderTogglesMenu edits as
+ * "Disable Board Trail" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cRenderToggles_m_DisableBoardTrail
+ * @return &cRenderToggles::m_DisableBoardTrail
  */
 int* cRenderToggles::DisableBoardTrail() {
-    return &cRenderToggles_m_DisableBoardTrail;
+    return &cRenderToggles::m_DisableBoardTrail;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cRenderToggles_DisableAIBoardTrail);
 #ifdef SKIP_ASM
-extern int cRenderToggles_m_DisableAIBoardTrail;
-
 /**
- * Returns &cRenderToggles_m_DisableAIBoardTrail, the int that item 23 of cRenderTogglesMenu_cRenderTogglesMenu edits as "Disable AI Board Trail"
- * (0 to 1).
+ * Returns &cRenderToggles::m_DisableAIBoardTrail, the int that item 23 of cRenderTogglesMenu_cRenderTogglesMenu edits
+ * as "Disable AI Board Trail" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cRenderToggles_m_DisableAIBoardTrail
+ * @return &cRenderToggles::m_DisableAIBoardTrail
  */
 int* cRenderToggles::DisableAIBoardTrail() {
-    return &cRenderToggles_m_DisableAIBoardTrail;
+    return &cRenderToggles::m_DisableAIBoardTrail;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cRenderToggles_DisableVisibilityRects);
 #ifdef SKIP_ASM
-extern int cRenderToggles_m_DisableVisibilityRects;
-
 /**
- * Returns &cRenderToggles_m_DisableVisibilityRects, the int that item 24 of cRenderTogglesMenu_cRenderTogglesMenu edits as "Disable Visibility
- * Rects" (0 to 1).
+ * Returns &cRenderToggles::m_DisableVisibilityRects, the int that item 24 of cRenderTogglesMenu_cRenderTogglesMenu
+ * edits as "Disable Visibility Rects" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cRenderToggles_m_DisableVisibilityRects
+ * @return &cRenderToggles::m_DisableVisibilityRects
  */
 int* cRenderToggles::DisableVisibilityRects() {
-    return &cRenderToggles_m_DisableVisibilityRects;
+    return &cRenderToggles::m_DisableVisibilityRects;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cRenderToggles_DisableSnowFall);
 #ifdef SKIP_ASM
-extern int cRenderToggles_m_DisableSnowFall;
-
 /**
- * Returns &cRenderToggles_m_DisableSnowFall, the int that item 25 of cRenderTogglesMenu_cRenderTogglesMenu edits as
+ * Returns &cRenderToggles::m_DisableSnowFall, the int that item 25 of cRenderTogglesMenu_cRenderTogglesMenu edits as
  * "Disable Snowfall" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cRenderToggles_m_DisableSnowFall
+ * @return &cRenderToggles::m_DisableSnowFall
  */
 int* cRenderToggles::DisableSnowFall() {
-    return &cRenderToggles_m_DisableSnowFall;
+    return &cRenderToggles::m_DisableSnowFall;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cRenderToggles_DisableBoardWake);
 #ifdef SKIP_ASM
-extern int cRenderToggles_m_DisableBoardWake;
-
 /**
- * Returns &cRenderToggles_m_DisableBoardWake, the int that item 26 of cRenderTogglesMenu_cRenderTogglesMenu edits as
+ * Returns &cRenderToggles::m_DisableBoardWake, the int that item 26 of cRenderTogglesMenu_cRenderTogglesMenu edits as
  * "Disable Board Wake" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cRenderToggles_m_DisableBoardWake
+ * @return &cRenderToggles::m_DisableBoardWake
  */
 int* cRenderToggles::DisableBoardWake() {
-    return &cRenderToggles_m_DisableBoardWake;
+    return &cRenderToggles::m_DisableBoardWake;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cRenderToggles_DisableSkyBox);
 #ifdef SKIP_ASM
-extern int cRenderToggles_m_DisableSkyBox;
-
 /**
- * Returns &cRenderToggles_m_DisableSkyBox, the int that item 27 of cRenderTogglesMenu_cRenderTogglesMenu edits as
+ * Returns &cRenderToggles::m_DisableSkyBox, the int that item 27 of cRenderTogglesMenu_cRenderTogglesMenu edits as
  * "Disable Sky Box" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cRenderToggles_m_DisableSkyBox
+ * @return &cRenderToggles::m_DisableSkyBox
  */
 int* cRenderToggles::DisableSkyBox() {
-    return &cRenderToggles_m_DisableSkyBox;
+    return &cRenderToggles::m_DisableSkyBox;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cRenderToggles_DisableCharacterSpecular);
 #ifdef SKIP_ASM
-extern int cRenderToggles_m_DisableCharacterSpecular;
-
 /**
- * Returns &cRenderToggles_m_DisableCharacterSpecular, the int that item 28 of cRenderTogglesMenu_cRenderTogglesMenu
+ * Returns &cRenderToggles::m_DisableCharacterSpecular, the int that item 28 of cRenderTogglesMenu_cRenderTogglesMenu
  * edits as "Disable Character Specular" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cRenderToggles_m_DisableCharacterSpecular
+ * @return &cRenderToggles::m_DisableCharacterSpecular
  */
 int* cRenderToggles::DisableCharacterSpecular() {
-    return &cRenderToggles_m_DisableCharacterSpecular;
+    return &cRenderToggles::m_DisableCharacterSpecular;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cRenderToggles_DisableAIVisualFX);
 #ifdef SKIP_ASM
-extern int cRenderToggles_m_DisableAIVisualFX;
-
 /**
- * Returns &cRenderToggles_m_DisableAIVisualFX, the int that item 29 of cRenderTogglesMenu_cRenderTogglesMenu edits as
+ * Returns &cRenderToggles::m_DisableAIVisualFX, the int that item 29 of cRenderTogglesMenu_cRenderTogglesMenu edits as
  * "Disable AI Visual FX" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cRenderToggles_m_DisableAIVisualFX
+ * @return &cRenderToggles::m_DisableAIVisualFX
  */
 int* cRenderToggles::DisableAIVisualFX() {
-    return &cRenderToggles_m_DisableAIVisualFX;
+    return &cRenderToggles::m_DisableAIVisualFX;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cRenderToggles_DisableBoundingBoxes);
 #ifdef SKIP_ASM
-extern int cRenderToggles_m_DisableBoundingBoxes;
-
 /**
- * Returns &cRenderToggles_m_DisableBoundingBoxes, the int that item 30 of cRenderTogglesMenu_cRenderTogglesMenu edits
+ * Returns &cRenderToggles::m_DisableBoundingBoxes, the int that item 30 of cRenderTogglesMenu_cRenderTogglesMenu edits
  * as "Disable Bounding Boxes" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cRenderToggles_m_DisableBoundingBoxes
+ * @return &cRenderToggles::m_DisableBoundingBoxes
  */
 int* cRenderToggles::DisableBoundingBoxes() {
-    return &cRenderToggles_m_DisableBoundingBoxes;
+    return &cRenderToggles::m_DisableBoundingBoxes;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cRenderToggles_UseReflectionVector);
 #ifdef SKIP_ASM
-extern int cRenderToggles_m_UseReflectionVector;
-
 /**
- * Returns &cRenderToggles_m_UseReflectionVector, the int that item 31 of cRenderTogglesMenu_cRenderTogglesMenu edits as
- * "Use Reflection Vector for Sphere Map" (0 to 1).
+ * Returns &cRenderToggles::m_UseReflectionVector, the int that item 31 of cRenderTogglesMenu_cRenderTogglesMenu edits
+ * as "Use Reflection Vector for Sphere Map" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cRenderToggles_m_UseReflectionVector
+ * @return &cRenderToggles::m_UseReflectionVector
  */
 int* cRenderToggles::UseReflectionVector() {
-    return &cRenderToggles_m_UseReflectionVector;
+    return &cRenderToggles::m_UseReflectionVector;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cRenderToggles_DisableHUD);
 #ifdef SKIP_ASM
-extern int cRenderToggles_m_DisableHUD;
-
 /**
- * Returns &cRenderToggles_m_DisableHUD, the int that item 32 of cRenderTogglesMenu_cRenderTogglesMenu edits as "Disable
- * HUD elements" (0 to 1).
+ * Returns &cRenderToggles::m_DisableHUD, the int that item 32 of cRenderTogglesMenu_cRenderTogglesMenu edits as
+ * "Disable HUD elements" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cRenderToggles_m_DisableHUD
+ * @return &cRenderToggles::m_DisableHUD
  */
 int* cRenderToggles::DisableHUD() {
-    return &cRenderToggles_m_DisableHUD;
+    return &cRenderToggles::m_DisableHUD;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cRenderToggles_TestTunnel);
 #ifdef SKIP_ASM
-extern int cRenderToggles_m_TestTunnel;
-
 /**
- * Returns &cRenderToggles_m_TestTunnel, the int that item 33 of cRenderTogglesMenu_cRenderTogglesMenu edits as "Test Tunnel" (0 to 1).
+ * Returns &cRenderToggles::m_TestTunnel, the int that item 33 of cRenderTogglesMenu_cRenderTogglesMenu edits as "Test
+ * Tunnel" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cRenderToggles_m_TestTunnel
+ * @return &cRenderToggles::m_TestTunnel
  */
 int* cRenderToggles::TestTunnel() {
-    return &cRenderToggles_m_TestTunnel;
+    return &cRenderToggles::m_TestTunnel;
 }
 #endif
 //100%
@@ -5634,51 +5506,47 @@ int* cRenderToggles::ParticleSizeScale() {
 //100%
 INCLUDE_ASM("render/font", cRenderToggles_TestSurfaceTypes);
 #ifdef SKIP_ASM
-extern int cRenderToggles_m_TestSurfaceTypes;
-
 /**
- * Returns &cRenderToggles_m_TestSurfaceTypes, the int that item 35 of cRenderTogglesMenu_cRenderTogglesMenu edits as "Test Surface Types" (0
- * to 1).
+ * Returns &cRenderToggles::m_TestSurfaceTypes, the int that item 35 of cRenderTogglesMenu_cRenderTogglesMenu edits as
+ * "Test Surface Types" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cRenderToggles_m_TestSurfaceTypes
+ * @return &cRenderToggles::m_TestSurfaceTypes
  */
 int* cRenderToggles::TestSurfaceTypes() {
-    return &cRenderToggles_m_TestSurfaceTypes;
+    return &cRenderToggles::m_TestSurfaceTypes;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cRenderToggles_SoftwareDynamicParticleSystems);
 #ifdef SKIP_ASM
-extern int cRenderToggles_m_SoftwareDynamicParticleSystems;
-
 /**
- * Returns &cRenderToggles_m_SoftwareDynamicParticleSystems, the int that item 36 of cRenderTogglesMenu_cRenderTogglesMenu edits as "Software Based Dynamic
+ * Returns &cRenderToggles::m_SoftwareDynamicParticleSystems, the int that item 36 of
+ * cRenderTogglesMenu_cRenderTogglesMenu edits as "Software Based Dynamic
  * Systems" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cRenderToggles_m_SoftwareDynamicParticleSystems
+ * @return &cRenderToggles::m_SoftwareDynamicParticleSystems
  */
 int* cRenderToggles::SoftwareDynamicParticleSystems() {
-    return &cRenderToggles_m_SoftwareDynamicParticleSystems;
+    return &cRenderToggles::m_SoftwareDynamicParticleSystems;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cRenderToggles_TempInt);
 #ifdef SKIP_ASM
-extern int cRenderToggles_m_TempInt;
-
 /**
- * Returns &cRenderToggles_m_TempInt, the int that item 37 of cRenderTogglesMenu_cRenderTogglesMenu edits as "Temp Int" (0 to 20).
+ * Returns &cRenderToggles::m_TempInt, the int that item 37 of cRenderTogglesMenu_cRenderTogglesMenu edits as "Temp
+ * Int" (0 to 20).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cRenderToggles_m_TempInt
+ * @return &cRenderToggles::m_TempInt
  */
 int* cRenderToggles::TempInt() {
-    return &cRenderToggles_m_TempInt;
+    return &cRenderToggles::m_TempInt;
 }
 #endif
 //100%
@@ -5752,86 +5620,76 @@ int* cRenderToggles::Prog2w() {
 //100%
 INCLUDE_ASM("render/font", cRenderToggles_DebugInfo);
 #ifdef SKIP_ASM
-extern int cRenderToggles_m_DebugInfo;
-
 /**
- * Returns &cRenderToggles_m_DebugInfo, the int that item 42 of cRenderTogglesMenu_cRenderTogglesMenu edits as "Enable Build Info" (0 to
- * 1).
+ * Returns &cRenderToggles::m_DebugInfo, the int that item 42 of cRenderTogglesMenu_cRenderTogglesMenu edits as "Enable
+ * Build Info" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cRenderToggles_m_DebugInfo
+ * @return &cRenderToggles::m_DebugInfo
  */
 int* cRenderToggles::DebugInfo() {
-    return &cRenderToggles_m_DebugInfo;
+    return &cRenderToggles::m_DebugInfo;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cRenderToggles_DebugNISMemInfo);
 #ifdef SKIP_ASM
-extern int cRenderToggles_m_DebugNISMemInfo;
-
 /**
- * Returns &cRenderToggles_m_DebugNISMemInfo, the int that item 43 of cRenderTogglesMenu_cRenderTogglesMenu edits as "Enable NIS Mem Usage
- * Info" (0 to 1).
+ * Returns &cRenderToggles::m_DebugNISMemInfo, the int that item 43 of cRenderTogglesMenu_cRenderTogglesMenu edits as
+ * "Enable NIS Mem Usage Info" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cRenderToggles_m_DebugNISMemInfo
+ * @return &cRenderToggles::m_DebugNISMemInfo
  */
 int* cRenderToggles::DebugNISMemInfo() {
-    return &cRenderToggles_m_DebugNISMemInfo;
+    return &cRenderToggles::m_DebugNISMemInfo;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cRenderToggles_DebugGameModeInfo);
 #ifdef SKIP_ASM
-extern int cRenderToggles_m_DebugGameModeInfo;
-
 /**
- * Returns &cRenderToggles_m_DebugGameModeInfo, the int that item 44 of cRenderTogglesMenu_cRenderTogglesMenu edits as "Enable Gameflow Info" (0
- * to 1).
+ * Returns &cRenderToggles::m_DebugGameModeInfo, the int that item 44 of cRenderTogglesMenu_cRenderTogglesMenu edits as
+ * "Enable Gameflow Info" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cRenderToggles_m_DebugGameModeInfo
+ * @return &cRenderToggles::m_DebugGameModeInfo
  */
 int* cRenderToggles::DebugGameModeInfo() {
-    return &cRenderToggles_m_DebugGameModeInfo;
+    return &cRenderToggles::m_DebugGameModeInfo;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cRenderToggles_ProfileIndividualFX);
 #ifdef SKIP_ASM
-extern int cRenderToggles_m_ProfileIndividualFX;
-
 /**
- * Returns &cRenderToggles_m_ProfileIndividualFX, the int that item 45 of cRenderTogglesMenu_cRenderTogglesMenu edits as "Profile Individual
- * Effects" (0 to 1).
+ * Returns &cRenderToggles::m_ProfileIndividualFX, the int that item 45 of cRenderTogglesMenu_cRenderTogglesMenu edits
+ * as "Profile Individual Effects" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cRenderToggles_m_ProfileIndividualFX
+ * @return &cRenderToggles::m_ProfileIndividualFX
  */
 int* cRenderToggles::ProfileIndividualFX() {
-    return &cRenderToggles_m_ProfileIndividualFX;
+    return &cRenderToggles::m_ProfileIndividualFX;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cRenderToggles_ShowSurfaceTypes);
 #ifdef SKIP_ASM
-extern int cRenderToggles_m_ShowSurfaceTypes;
-
 /**
- * Returns &cRenderToggles_m_ShowSurfaceTypes, the int that item 46 of cRenderTogglesMenu_cRenderTogglesMenu edits as "Show Surface Types" (0
- * to 1).
+ * Returns &cRenderToggles::m_ShowSurfaceTypes, the int that item 46 of cRenderTogglesMenu_cRenderTogglesMenu edits as
+ * "Show Surface Types" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cRenderToggles_m_ShowSurfaceTypes
+ * @return &cRenderToggles::m_ShowSurfaceTypes
  */
 int* cRenderToggles::ShowSurfaceTypes() {
-    return &cRenderToggles_m_ShowSurfaceTypes;
+    return &cRenderToggles::m_ShowSurfaceTypes;
 }
 #endif
 
@@ -5850,17 +5708,15 @@ cPlants::~cPlants()
 //100%
 INCLUDE_ASM("render/font", cPlants_Enable);
 #ifdef SKIP_ASM
-extern int cPlants_m_Enable;
-
 /**
- * Returns &cPlants_m_Enable, the int that item 0 of cPlantsMenu_cPlantsMenu edits as "Enable" (0 to 2).
+ * Returns &cPlants::m_Enable, the int that item 0 of cPlantsMenu_cPlantsMenu edits as "Enable" (0 to 2).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cPlants_m_Enable
+ * @return &cPlants::m_Enable
  */
 int* cPlants::Enable() {
-    return &cPlants_m_Enable;
+    return &cPlants::m_Enable;
 }
 #endif
 //100%
@@ -5951,17 +5807,16 @@ int* cPlants::PositionScale() {
 //100%
 INCLUDE_ASM("render/font", cPlants_SwayFrequency);
 #ifdef SKIP_ASM
-extern int cPlants_m_SwayFrequency;
-
 /**
- * Returns &cPlants_m_SwayFrequency, the int that item 6 of cPlantsMenu_cPlantsMenu edits as "Sway Frequency (x/600)Hz" (0 to 6000).
+ * Returns &cPlants::m_SwayFrequency, the int that item 6 of cPlantsMenu_cPlantsMenu edits as "Sway Frequency
+ * (x/600)Hz" (0 to 6000).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cPlants_m_SwayFrequency
+ * @return &cPlants::m_SwayFrequency
  */
 int* cPlants::SwayFrequency() {
-    return &cPlants_m_SwayFrequency;
+    return &cPlants::m_SwayFrequency;
 }
 #endif
 //100%
@@ -6218,7 +6073,6 @@ int cBaseClass_DynamicEmitter::getEnabledCount() const
 //100%
 INCLUDE_ASM("render/font", cBaseClass_DynamicEmitter_getSubEmitterPosition);
 #ifdef SKIP_ASM
-
 /**
  * Returns a copy of sub-emitter @p idx's position (m_positions entry, 16 bytes).
  *
@@ -6237,7 +6091,6 @@ t4Vector cBaseClass_DynamicEmitter::getSubEmitterPosition(int idx) const
 //100%
 INCLUDE_ASM("render/font", cBaseClass_DynamicEmitter_getSubEmitterVelocity);
 #ifdef SKIP_ASM
-
 /**
  * Returns a copy of sub-emitter @p idx's velocity (m_velocities entry, 16 bytes).
  *
@@ -6278,7 +6131,6 @@ void cBaseClass_DynamicEmitter::getSubEmitterPositionVelocity(int idx, const t4V
 //100%
 INCLUDE_ASM("render/font", cBaseClass_DynamicEmitter_getSubEmitterPositionVelocity1);
 #ifdef SKIP_ASM
-
 /**
  * Copies sub-emitter @p idx's position and velocity into @p outA and @p outB.
  *
@@ -6325,7 +6177,6 @@ void cDynamicColourEmitter::getSubEmitterPositionVelocityColour(int idx, const t
 //100%
 INCLUDE_ASM("render/font", cDynamicColourEmitter_getSubEmitterPositionVelocityColour1);
 #ifdef SKIP_ASM
-
 /**
  * Copies sub-emitter @p idx's position, velocity and colour into @p out0, @p out1 and @p out2.
  *
@@ -6368,8 +6219,6 @@ tPackedRGBA cDynamicColourEmitter::getSubEmitterColour(int idx) const
 //100%
 INCLUDE_ASM("render/font", cTube_cTube);
 #ifdef SKIP_ASM
-extern void* cTube_vtbl[];
-
 /**
  * Constructs the tube visual effect (it has no data of its own): the out-of-line copy of the inline cTube
  * constructor.
@@ -6392,7 +6241,6 @@ extern "C" cTube* cTube_cTube(cTube* self)
 //100%
 INCLUDE_ASM("render/font", _$_5cTube);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
 extern "C" void cTube_destroy(cTube* self, int flags) __asm__("_$_5cTube");
 
 /**
@@ -6418,17 +6266,15 @@ extern "C" void cTube_destroy(cTube* self, int flags)
 //100%
 INCLUDE_ASM("render/font", cTube_Enable);
 #ifdef SKIP_ASM
-extern int cTube_m_Enable;
-
 /**
- * Returns &cTube_m_Enable, the int that item 0 of cTubeMenu_cTubeMenu edits as "Enable" (0 to 1).
+ * Returns &cTube::m_Enable, the int that item 0 of cTubeMenu_cTubeMenu edits as "Enable" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cTube_m_Enable
+ * @return &cTube::m_Enable
  */
 int* cTube::Enable() {
-    return &cTube_m_Enable;
+    return &cTube::m_Enable;
 }
 #endif
 //100%
@@ -6468,49 +6314,43 @@ int* cTube::ScaleHeight() {
 //100%
 INCLUDE_ASM("render/font", cTube_R);
 #ifdef SKIP_ASM
-extern int cTube_m_R;
-
 /**
- * Returns &cTube_m_R, the int that item 3 of cTubeMenu_cTubeMenu edits as "R" (0 to 255).
+ * Returns &cTube::m_R, the int that item 3 of cTubeMenu_cTubeMenu edits as "R" (0 to 255).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cTube_m_R
+ * @return &cTube::m_R
  */
 int* cTube::R() {
-    return &cTube_m_R;
+    return &cTube::m_R;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cTube_G);
 #ifdef SKIP_ASM
-extern int cTube_m_G;
-
 /**
- * Returns &cTube_m_G, the int that item 4 of cTubeMenu_cTubeMenu edits as "G" (0 to 255).
+ * Returns &cTube::m_G, the int that item 4 of cTubeMenu_cTubeMenu edits as "G" (0 to 255).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cTube_m_G
+ * @return &cTube::m_G
  */
 int* cTube::G() {
-    return &cTube_m_G;
+    return &cTube::m_G;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cTube_B);
 #ifdef SKIP_ASM
-extern int cTube_m_B;
-
 /**
- * Returns &cTube_m_B, the int that item 5 of cTubeMenu_cTubeMenu edits as "B" (0 to 255).
+ * Returns &cTube::m_B, the int that item 5 of cTubeMenu_cTubeMenu edits as "B" (0 to 255).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cTube_m_B
+ * @return &cTube::m_B
  */
 int* cTube::B() {
-    return &cTube_m_B;
+    return &cTube::m_B;
 }
 #endif
 
@@ -6612,17 +6452,16 @@ void cDetailSystem::addPatch()
 //100%
 INCLUDE_ASM("render/font", cDetailSystem_Enable);
 #ifdef SKIP_ASM
-extern int cDetailSystem_m_Enable;
-
 /**
- * Returns &cDetailSystem_m_Enable, the int that item 0 of cDetailSystemMenu_cDetailSystemMenu edits as "Enable" (0 to 1).
+ * Returns &cDetailSystem::m_Enable, the int that item 0 of cDetailSystemMenu_cDetailSystemMenu edits as "Enable" (0 to
+ * 1).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cDetailSystem_m_Enable
+ * @return &cDetailSystem::m_Enable
  */
 int* cDetailSystem::Enable() {
-    return &cDetailSystem_m_Enable;
+    return &cDetailSystem::m_Enable;
 }
 #endif
 //100%
@@ -6803,290 +6642,257 @@ cVisualEffectsTest::~cVisualEffectsTest()
 //100%
 INCLUDE_ASM("render/font", cVisualEffectsTest_HUDEnable);
 #ifdef SKIP_ASM
-extern int cVisualEffectsTest_m_HUDEnable;
-
 /**
- * Returns &cVisualEffectsTest_m_HUDEnable, the int that item 0 of cVisualEffectsTestMenu_cVisualEffectsTestMenu edits as "Show All HUD
- * Graphics" (0 to 1).
+ * Returns &cVisualEffectsTest::m_HUDEnable, the int that item 0 of cVisualEffectsTestMenu_cVisualEffectsTestMenu edits
+ * as "Show All HUD Graphics" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cVisualEffectsTest_m_HUDEnable
+ * @return &cVisualEffectsTest::m_HUDEnable
  */
 int* cVisualEffectsTest::HUDEnable() {
-    return &cVisualEffectsTest_m_HUDEnable;
+    return &cVisualEffectsTest::m_HUDEnable;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cVisualEffectsTest_ShowCurrentElement);
 #ifdef SKIP_ASM
-extern int cVisualEffectsTest_m_ShowCurrentElement;
-
 /**
- * Returns &cVisualEffectsTest_m_ShowCurrentElement, the int that item 1 of cVisualEffectsTestMenu_cVisualEffectsTestMenu edits as "Show Current
+ * Returns &cVisualEffectsTest::m_ShowCurrentElement, the int that item 1 of
+ * cVisualEffectsTestMenu_cVisualEffectsTestMenu edits as "Show Current
  * Element" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cVisualEffectsTest_m_ShowCurrentElement
+ * @return &cVisualEffectsTest::m_ShowCurrentElement
  */
 int* cVisualEffectsTest::ShowCurrentElement() {
-    return &cVisualEffectsTest_m_ShowCurrentElement;
+    return &cVisualEffectsTest::m_ShowCurrentElement;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cVisualEffectsTest_HUDPrint);
 #ifdef SKIP_ASM
-extern int cVisualEffectsTest_m_HUDPrint;
-
 /**
- * Returns &cVisualEffectsTest_m_HUDPrint, the int that item 2 of cVisualEffectsTestMenu_cVisualEffectsTestMenu edits as "Output HUD Data"
- * (0 to 1).
+ * Returns &cVisualEffectsTest::m_HUDPrint, the int that item 2 of cVisualEffectsTestMenu_cVisualEffectsTestMenu edits
+ * as "Output HUD Data" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cVisualEffectsTest_m_HUDPrint
+ * @return &cVisualEffectsTest::m_HUDPrint
  */
 int* cVisualEffectsTest::HUDPrint() {
-    return &cVisualEffectsTest_m_HUDPrint;
+    return &cVisualEffectsTest::m_HUDPrint;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cVisualEffectsTest_CurrElement);
 #ifdef SKIP_ASM
-extern int cVisualEffectsTest_m_CurrElement;
-
 /**
- * Returns &cVisualEffectsTest_m_CurrElement, the int that item 3 of cVisualEffectsTestMenu_cVisualEffectsTestMenu edits as "Current Element
- * Id" (0 to 1000).
+ * Returns &cVisualEffectsTest::m_CurrElement, the int that item 3 of cVisualEffectsTestMenu_cVisualEffectsTestMenu
+ * edits as "Current Element Id" (0 to 1000).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cVisualEffectsTest_m_CurrElement
+ * @return &cVisualEffectsTest::m_CurrElement
  */
 int* cVisualEffectsTest::CurrElement() {
-    return &cVisualEffectsTest_m_CurrElement;
+    return &cVisualEffectsTest::m_CurrElement;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cVisualEffectsTest_PositionX);
 #ifdef SKIP_ASM
-extern int cVisualEffectsTest_m_PositionX;
-
 /**
- * Returns &cVisualEffectsTest_m_PositionX, the int that item 4 of cVisualEffectsTestMenu_cVisualEffectsTestMenu edits as "Position X" (-640
- * to 640).
+ * Returns &cVisualEffectsTest::m_PositionX, the int that item 4 of cVisualEffectsTestMenu_cVisualEffectsTestMenu edits
+ * as "Position X" (-640 to 640).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cVisualEffectsTest_m_PositionX
+ * @return &cVisualEffectsTest::m_PositionX
  */
 int* cVisualEffectsTest::PositionX() {
-    return &cVisualEffectsTest_m_PositionX;
+    return &cVisualEffectsTest::m_PositionX;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cVisualEffectsTest_PositionY);
 #ifdef SKIP_ASM
-extern int cVisualEffectsTest_m_PositionY;
-
 /**
- * Returns &cVisualEffectsTest_m_PositionY, the int that item 5 of cVisualEffectsTestMenu_cVisualEffectsTestMenu edits as "Position Y" (-480
- * to 480).
+ * Returns &cVisualEffectsTest::m_PositionY, the int that item 5 of cVisualEffectsTestMenu_cVisualEffectsTestMenu edits
+ * as "Position Y" (-480 to 480).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cVisualEffectsTest_m_PositionY
+ * @return &cVisualEffectsTest::m_PositionY
  */
 int* cVisualEffectsTest::PositionY() {
-    return &cVisualEffectsTest_m_PositionY;
+    return &cVisualEffectsTest::m_PositionY;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cVisualEffectsTest_SizeX);
 #ifdef SKIP_ASM
-extern int cVisualEffectsTest_m_SizeX;
-
 /**
- * Returns &cVisualEffectsTest_m_SizeX, the int that item 6 of cVisualEffectsTestMenu_cVisualEffectsTestMenu edits as "Size X" (-640 to
- * 640).
+ * Returns &cVisualEffectsTest::m_SizeX, the int that item 6 of cVisualEffectsTestMenu_cVisualEffectsTestMenu edits as
+ * "Size X" (-640 to 640).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cVisualEffectsTest_m_SizeX
+ * @return &cVisualEffectsTest::m_SizeX
  */
 int* cVisualEffectsTest::SizeX() {
-    return &cVisualEffectsTest_m_SizeX;
+    return &cVisualEffectsTest::m_SizeX;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cVisualEffectsTest_SizeY);
 #ifdef SKIP_ASM
-extern int cVisualEffectsTest_m_SizeY;
-
 /**
- * Returns &cVisualEffectsTest_m_SizeY, the int that item 7 of cVisualEffectsTestMenu_cVisualEffectsTestMenu edits as "Size Y" (-640 to
- * 640).
+ * Returns &cVisualEffectsTest::m_SizeY, the int that item 7 of cVisualEffectsTestMenu_cVisualEffectsTestMenu edits as
+ * "Size Y" (-640 to 640).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cVisualEffectsTest_m_SizeY
+ * @return &cVisualEffectsTest::m_SizeY
  */
 int* cVisualEffectsTest::SizeY() {
-    return &cVisualEffectsTest_m_SizeY;
+    return &cVisualEffectsTest::m_SizeY;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cVisualEffectsTest_ScaleX);
 #ifdef SKIP_ASM
-extern int cVisualEffectsTest_m_ScaleX;
-
 /**
- * Returns &cVisualEffectsTest_m_ScaleX, the int that item 8 of cVisualEffectsTestMenu_cVisualEffectsTestMenu edits as "Scale X" (-1 to
- * 1000).
+ * Returns &cVisualEffectsTest::m_ScaleX, the int that item 8 of cVisualEffectsTestMenu_cVisualEffectsTestMenu edits as
+ * "Scale X" (-1 to 1000).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cVisualEffectsTest_m_ScaleX
+ * @return &cVisualEffectsTest::m_ScaleX
  */
 int* cVisualEffectsTest::ScaleX() {
-    return &cVisualEffectsTest_m_ScaleX;
+    return &cVisualEffectsTest::m_ScaleX;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cVisualEffectsTest_ScaleY);
 #ifdef SKIP_ASM
-extern int cVisualEffectsTest_m_ScaleY;
-
 /**
- * Returns &cVisualEffectsTest_m_ScaleY, the int that item 9 of cVisualEffectsTestMenu_cVisualEffectsTestMenu edits as "Scale Y" (-1 to
- * 1000).
+ * Returns &cVisualEffectsTest::m_ScaleY, the int that item 9 of cVisualEffectsTestMenu_cVisualEffectsTestMenu edits as
+ * "Scale Y" (-1 to 1000).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cVisualEffectsTest_m_ScaleY
+ * @return &cVisualEffectsTest::m_ScaleY
  */
 int* cVisualEffectsTest::ScaleY() {
-    return &cVisualEffectsTest_m_ScaleY;
+    return &cVisualEffectsTest::m_ScaleY;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cVisualEffectsTest_Alpha);
 #ifdef SKIP_ASM
-extern int cVisualEffectsTest_m_Alpha;
-
 /**
- * Returns &cVisualEffectsTest_m_Alpha, the int that item 10 of cVisualEffectsTestMenu_cVisualEffectsTestMenu edits as "Alpha" (-255 to
- * 0x).
+ * Returns &cVisualEffectsTest::m_Alpha, the int that item 10 of cVisualEffectsTestMenu_cVisualEffectsTestMenu edits as
+ * "Alpha" (-255 to 0x).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cVisualEffectsTest_m_Alpha
+ * @return &cVisualEffectsTest::m_Alpha
  */
 int* cVisualEffectsTest::Alpha() {
-    return &cVisualEffectsTest_m_Alpha;
+    return &cVisualEffectsTest::m_Alpha;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cVisualEffectsTest_Red);
 #ifdef SKIP_ASM
-extern int cVisualEffectsTest_m_Red;
-
 /**
- * Returns &cVisualEffectsTest_m_Red, the int that item 11 of cVisualEffectsTestMenu_cVisualEffectsTestMenu edits as "Red" (-255 to
- * 0x).
+ * Returns &cVisualEffectsTest::m_Red, the int that item 11 of cVisualEffectsTestMenu_cVisualEffectsTestMenu edits as
+ * "Red" (-255 to 0x).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cVisualEffectsTest_m_Red
+ * @return &cVisualEffectsTest::m_Red
  */
 int* cVisualEffectsTest::Red() {
-    return &cVisualEffectsTest_m_Red;
+    return &cVisualEffectsTest::m_Red;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cVisualEffectsTest_Green);
 #ifdef SKIP_ASM
-extern int cVisualEffectsTest_m_Green;
-
 /**
- * Returns &cVisualEffectsTest_m_Green, the int that item 12 of cVisualEffectsTestMenu_cVisualEffectsTestMenu edits as "Green" (-255 to
- * 0x).
+ * Returns &cVisualEffectsTest::m_Green, the int that item 12 of cVisualEffectsTestMenu_cVisualEffectsTestMenu edits as
+ * "Green" (-255 to 0x).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cVisualEffectsTest_m_Green
+ * @return &cVisualEffectsTest::m_Green
  */
 int* cVisualEffectsTest::Green() {
-    return &cVisualEffectsTest_m_Green;
+    return &cVisualEffectsTest::m_Green;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cVisualEffectsTest_Blue);
 #ifdef SKIP_ASM
-extern int cVisualEffectsTest_m_Blue;
-
 /**
- * Returns &cVisualEffectsTest_m_Blue, the int that item 13 of cVisualEffectsTestMenu_cVisualEffectsTestMenu edits as "Blue" (-255 to
- * 0x).
+ * Returns &cVisualEffectsTest::m_Blue, the int that item 13 of cVisualEffectsTestMenu_cVisualEffectsTestMenu edits as
+ * "Blue" (-255 to 0x).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cVisualEffectsTest_m_Blue
+ * @return &cVisualEffectsTest::m_Blue
  */
 int* cVisualEffectsTest::Blue() {
-    return &cVisualEffectsTest_m_Blue;
+    return &cVisualEffectsTest::m_Blue;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cVisualEffectsTest_LayerOffset);
 #ifdef SKIP_ASM
-extern int cVisualEffectsTest_m_LayerOffset;
-
 /**
- * Returns &cVisualEffectsTest_m_LayerOffset, the int that item 14 of cVisualEffectsTestMenu_cVisualEffectsTestMenu edits as "Layer Offset"
- * (-16 to 16).
+ * Returns &cVisualEffectsTest::m_LayerOffset, the int that item 14 of cVisualEffectsTestMenu_cVisualEffectsTestMenu
+ * edits as "Layer Offset" (-16 to 16).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cVisualEffectsTest_m_LayerOffset
+ * @return &cVisualEffectsTest::m_LayerOffset
  */
 int* cVisualEffectsTest::LayerOffset() {
-    return &cVisualEffectsTest_m_LayerOffset;
+    return &cVisualEffectsTest::m_LayerOffset;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cVisualEffectsTest_Enable);
 #ifdef SKIP_ASM
-extern int cVisualEffectsTest_m_Enable;
-
 /**
- * Returns &cVisualEffectsTest_m_Enable, the int that item 15 of cVisualEffectsTestMenu_cVisualEffectsTestMenu edits as
+ * Returns &cVisualEffectsTest::m_Enable, the int that item 15 of cVisualEffectsTestMenu_cVisualEffectsTestMenu edits as
  * "World Painter Display Enable" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cVisualEffectsTest_m_Enable
+ * @return &cVisualEffectsTest::m_Enable
  */
 int* cVisualEffectsTest::Enable() {
-    return &cVisualEffectsTest_m_Enable;
+    return &cVisualEffectsTest::m_Enable;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cVisualEffectsTest_LayerId);
 #ifdef SKIP_ASM
-extern int cVisualEffectsTest_m_LayerId;
-
 /**
- * Returns &cVisualEffectsTest_m_LayerId, the int that item 16 of cVisualEffectsTestMenu_cVisualEffectsTestMenu edits as
- * "World Painter LayerId" (0 to 100).
+ * Returns &cVisualEffectsTest::m_LayerId, the int that item 16 of cVisualEffectsTestMenu_cVisualEffectsTestMenu edits
+ * as "World Painter LayerId" (0 to 100).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cVisualEffectsTest_m_LayerId
+ * @return &cVisualEffectsTest::m_LayerId
  */
 int* cVisualEffectsTest::LayerId() {
-    return &cVisualEffectsTest_m_LayerId;
+    return &cVisualEffectsTest::m_LayerId;
 }
 #endif
 
@@ -7199,51 +7005,45 @@ extern "C" void __sti__all_in_one_render_cpp(int, int);
 //100%
 INCLUDE_ASM("render/font", cScreenTint_Enable);
 #ifdef SKIP_ASM
-extern int cScreenTint_m_Enable;
-
 /**
- * Returns &cScreenTint_m_Enable, the int that item 0 of cScreenTintMenu_cScreenTintMenu edits as "Enable" (0 to 1).
+ * Returns &cScreenTint::m_Enable, the int that item 0 of cScreenTintMenu_cScreenTintMenu edits as "Enable" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cScreenTint_m_Enable
+ * @return &cScreenTint::m_Enable
  */
 int* cScreenTint::Enable() {
-    return &cScreenTint_m_Enable;
+    return &cScreenTint::m_Enable;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cScreenTint_OverrideWP);
 #ifdef SKIP_ASM
-extern int cScreenTint_m_OverrideWP;
-
 /**
- * Returns &cScreenTint_m_OverrideWP, the int that item 1 of cScreenTintMenu_cScreenTintMenu edits as "Override World
+ * Returns &cScreenTint::m_OverrideWP, the int that item 1 of cScreenTintMenu_cScreenTintMenu edits as "Override World
  * Painter" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cScreenTint_m_OverrideWP
+ * @return &cScreenTint::m_OverrideWP
  */
 int* cScreenTint::OverrideWP() {
-    return &cScreenTint_m_OverrideWP;
+    return &cScreenTint::m_OverrideWP;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cScreenTint_DisplayValues);
 #ifdef SKIP_ASM
-extern int cScreenTint_m_DisplayValues;
-
 /**
- * Returns &cScreenTint_m_DisplayValues, the int that item 2 of cScreenTintMenu_cScreenTintMenu edits as "Display
+ * Returns &cScreenTint::m_DisplayValues, the int that item 2 of cScreenTintMenu_cScreenTintMenu edits as "Display
  * Values" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cScreenTint_m_DisplayValues
+ * @return &cScreenTint::m_DisplayValues
  */
 int* cScreenTint::DisplayValues() {
-    return &cScreenTint_m_DisplayValues;
+    return &cScreenTint::m_DisplayValues;
 }
 #endif
 //100%
@@ -7303,53 +7103,48 @@ int* cScreenTint::ColourB() {
 //100%
 INCLUDE_ASM("render/font", cScreenTint_FillR);
 #ifdef SKIP_ASM
-extern float cScreenTint_m_FillR;
-
 /**
- * Returns &cScreenTint_m_FillR, the float that item 6 of cScreenTintMenu_cScreenTintMenu edits as "Fill Red" (0 to 1).
+ * Returns &cScreenTint::m_FillR, the float that item 6 of cScreenTintMenu_cScreenTintMenu edits as "Fill Red" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
  * value as a float.
  *
- * @return &cScreenTint_m_FillR
+ * @return &cScreenTint::m_FillR
  */
 float* cScreenTint::FillR() {
-    return &cScreenTint_m_FillR;
+    return &cScreenTint::m_FillR;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cScreenTint_FillG);
 #ifdef SKIP_ASM
-extern float cScreenTint_m_FillG;
-
 /**
- * Returns &cScreenTint_m_FillG, the float that item 7 of cScreenTintMenu_cScreenTintMenu edits as "Fill Green" (0 to
+ * Returns &cScreenTint::m_FillG, the float that item 7 of cScreenTintMenu_cScreenTintMenu edits as "Fill Green" (0 to
  * 1).
  *
  * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
  * value as a float.
  *
- * @return &cScreenTint_m_FillG
+ * @return &cScreenTint::m_FillG
  */
 float* cScreenTint::FillG() {
-    return &cScreenTint_m_FillG;
+    return &cScreenTint::m_FillG;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cScreenTint_FillB);
 #ifdef SKIP_ASM
-extern float cScreenTint_m_FillB;
-
 /**
- * Returns &cScreenTint_m_FillB, the float that item 8 of cScreenTintMenu_cScreenTintMenu edits as "Fill Blue" (0 to 1).
+ * Returns &cScreenTint::m_FillB, the float that item 8 of cScreenTintMenu_cScreenTintMenu edits as "Fill Blue" (0 to
+ * 1).
  *
  * No caller: the menu takes the variable's address itself. The C declares the result int* although the menu edits the
  * value as a float.
  *
- * @return &cScreenTint_m_FillB
+ * @return &cScreenTint::m_FillB
  */
 float* cScreenTint::FillB() {
-    return &cScreenTint_m_FillB;
+    return &cScreenTint::m_FillB;
 }
 #endif
 //100%
@@ -7426,34 +7221,31 @@ int* cScreenTint::XNLerp() {
 //100%
 INCLUDE_ASM("render/font", cScreenTint_LightningEnable);
 #ifdef SKIP_ASM
-extern int cScreenTint_m_LightningEnable;
-
 /**
- * Returns &cScreenTint_m_LightningEnable, the int that item 13 of cScreenTintMenu_cScreenTintMenu edits as "Enable
+ * Returns &cScreenTint::m_LightningEnable, the int that item 13 of cScreenTintMenu_cScreenTintMenu edits as "Enable
  * Lightning" (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cScreenTint_m_LightningEnable
+ * @return &cScreenTint::m_LightningEnable
  */
 int* cScreenTint::LightningEnable() {
-    return &cScreenTint_m_LightningEnable;
+    return &cScreenTint::m_LightningEnable;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cScreenTint_FrameId);
 #ifdef SKIP_ASM
-extern int cScreenTint_m_FrameId;
-
 /**
- * Returns &cScreenTint_m_FrameId, the int that item 14 of cScreenTintMenu_cScreenTintMenu edits as "Frame Id" (-1 to 1000).
+ * Returns &cScreenTint::m_FrameId, the int that item 14 of cScreenTintMenu_cScreenTintMenu edits as "Frame Id" (-1 to
+ * 1000).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cScreenTint_m_FrameId
+ * @return &cScreenTint::m_FrameId
  */
 int* cScreenTint::FrameId() {
-    return &cScreenTint_m_FrameId;
+    return &cScreenTint::m_FrameId;
 }
 #endif
 //100%
@@ -7477,65 +7269,61 @@ int* cScreenTint::LightningChance() {
 //100%
 INCLUDE_ASM("render/font", cScreenTint_LightningFadeIn);
 #ifdef SKIP_ASM
-extern int cScreenTint_m_LightningFadeIn;
-
 /**
- * Returns &cScreenTint_m_LightningFadeIn, the int that item 16 of cScreenTintMenu_cScreenTintMenu edits as "Flash Fade In" (0 to 600).
+ * Returns &cScreenTint::m_LightningFadeIn, the int that item 16 of cScreenTintMenu_cScreenTintMenu edits as "Flash
+ * Fade In" (0 to 600).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cScreenTint_m_LightningFadeIn
+ * @return &cScreenTint::m_LightningFadeIn
  */
 int* cScreenTint::LightningFadeIn() {
-    return &cScreenTint_m_LightningFadeIn;
+    return &cScreenTint::m_LightningFadeIn;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cScreenTint_LightningFadeOut);
 #ifdef SKIP_ASM
-extern int cScreenTint_m_LightningFadeOut;
-
 /**
- * Returns &cScreenTint_m_LightningFadeOut, the int that item 17 of cScreenTintMenu_cScreenTintMenu edits as "Flash Sustain" (0 to 600).
+ * Returns &cScreenTint::m_LightningFadeOut, the int that item 17 of cScreenTintMenu_cScreenTintMenu edits as "Flash
+ * Sustain" (0 to 600).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cScreenTint_m_LightningFadeOut
+ * @return &cScreenTint::m_LightningFadeOut
  */
 int* cScreenTint::LightningFadeOut() {
-    return &cScreenTint_m_LightningFadeOut;
+    return &cScreenTint::m_LightningFadeOut;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cScreenTint_LightningFadeIn2);
 #ifdef SKIP_ASM
-extern int cScreenTint_m_LightningFadeIn2;
-
 /**
- * Returns &cScreenTint_m_LightningFadeIn2, the int that item 18 of cScreenTintMenu_cScreenTintMenu edits as "Inverse Duration" (0 to 600).
+ * Returns &cScreenTint::m_LightningFadeIn2, the int that item 18 of cScreenTintMenu_cScreenTintMenu edits as "Inverse
+ * Duration" (0 to 600).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cScreenTint_m_LightningFadeIn2
+ * @return &cScreenTint::m_LightningFadeIn2
  */
 extern "C" int *cScreenTint_LightningFadeIn2(void) {
-    return &cScreenTint_m_LightningFadeIn2;
+    return &cScreenTint::m_LightningFadeIn2;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cScreenTint_LightningFadeIn3);
 #ifdef SKIP_ASM
-extern int cScreenTint_m_LightningFadeIn3;
-
 /**
- * Returns &cScreenTint_m_LightningFadeIn3, the int that item 19 of cScreenTintMenu_cScreenTintMenu edits as "Recover Fade In" (0 to 600).
+ * Returns &cScreenTint::m_LightningFadeIn3, the int that item 19 of cScreenTintMenu_cScreenTintMenu edits as "Recover
+ * Fade In" (0 to 600).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cScreenTint_m_LightningFadeIn3
+ * @return &cScreenTint::m_LightningFadeIn3
  */
 extern "C" int *cScreenTint_LightningFadeIn3(void) {
-    return &cScreenTint_m_LightningFadeIn3;
+    return &cScreenTint::m_LightningFadeIn3;
 }
 #endif
 //100%
@@ -7747,17 +7535,16 @@ int* cScreenTint::LightningColour3B() {
 //100%
 INCLUDE_ASM("render/font", cScreenTint_GammaEnable);
 #ifdef SKIP_ASM
-extern int cScreenTint_m_GammaEnable;
-
 /**
- * Returns &cScreenTint_m_GammaEnable, the int that item 32 of cScreenTintMenu_cScreenTintMenu edits as "Gamma Enable" (0 to 1).
+ * Returns &cScreenTint::m_GammaEnable, the int that item 32 of cScreenTintMenu_cScreenTintMenu edits as "Gamma Enable"
+ * (0 to 1).
  *
  * No caller: the menu takes the variable's address itself.
  *
- * @return &cScreenTint_m_GammaEnable
+ * @return &cScreenTint::m_GammaEnable
  */
 int* cScreenTint::GammaEnable() {
-    return &cScreenTint_m_GammaEnable;
+    return &cScreenTint::m_GammaEnable;
 }
 #endif
 //100%
@@ -7906,11 +7693,8 @@ int cScreenTint::Colour()
 //100%
 INCLUDE_ASM("render/font", cScreenTint_LightningRedColour);
 #ifdef SKIP_ASM
-extern float cScreenTint_m_lightningBrightness;
-extern float cScreenTint_m_redColour;
-
 /**
- * Returns cScreenTint_m_lightningBrightness * cScreenTint_m_redColour.
+ * Returns cScreenTint::m_lightningBrightness * cScreenTint::m_redColour.
  *
  * cScreenTint_update and cScreenTint_render use these globals; On Tour's cScreenTint statics m_lightningBrightness, m_redColour,
  * m_greenColour, m_blueColour fit this layout. No caller.
@@ -7918,17 +7702,14 @@ extern float cScreenTint_m_redColour;
  * @return the product (a float)
  */
 float cScreenTint::LightningRedColour() {
-    return cScreenTint_m_lightningBrightness * cScreenTint_m_redColour;
+    return cScreenTint::m_lightningBrightness * cScreenTint::m_redColour;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cScreenTint_LightningGreenColour);
 #ifdef SKIP_ASM
-extern float cScreenTint_m_lightningBrightness;
-extern float cScreenTint_m_greenColour;
-
 /**
- * Returns cScreenTint_m_lightningBrightness * cScreenTint_m_greenColour.
+ * Returns cScreenTint::m_lightningBrightness * cScreenTint::m_greenColour.
  *
  * cScreenTint_update and cScreenTint_render use these globals; On Tour's cScreenTint statics m_lightningBrightness, m_redColour,
  * m_greenColour, m_blueColour fit this layout. No caller.
@@ -7936,17 +7717,14 @@ extern float cScreenTint_m_greenColour;
  * @return the product (a float)
  */
 float cScreenTint::LightningGreenColour() {
-    return cScreenTint_m_lightningBrightness * cScreenTint_m_greenColour;
+    return cScreenTint::m_lightningBrightness * cScreenTint::m_greenColour;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cScreenTint_LightningBlueColour);
 #ifdef SKIP_ASM
-extern float cScreenTint_m_lightningBrightness;
-extern float cScreenTint_m_blueColour;
-
 /**
- * Returns cScreenTint_m_lightningBrightness * cScreenTint_m_blueColour.
+ * Returns cScreenTint::m_lightningBrightness * cScreenTint::m_blueColour.
  *
  * cScreenTint_update and cScreenTint_render use these globals; On Tour's cScreenTint statics m_lightningBrightness, m_redColour,
  * m_greenColour, m_blueColour fit this layout. No caller.
@@ -7954,151 +7732,135 @@ extern float cScreenTint_m_blueColour;
  * @return the product (a float)
  */
 float cScreenTint::LightningBlueColour() {
-    return cScreenTint_m_lightningBrightness * cScreenTint_m_blueColour;
+    return cScreenTint::m_lightningBrightness * cScreenTint::m_blueColour;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cScreenTint_Fill);
 #ifdef SKIP_ASM
 /**
- * Sets all three fill components (cScreenTint_m_FillR, FillG, FillB) to @p value.
+ * Sets all three fill components (cScreenTint::m_FillR, FillG, FillB) to @p value.
  *
  * No caller.
  *
  * @param value  the fill level
  */
 void cScreenTint::Fill(float value) {
-    cScreenTint_m_FillB = value;
-    cScreenTint_m_FillG = value;
-    cScreenTint_m_FillR = value;
+    cScreenTint::m_FillB = value;
+    cScreenTint::m_FillG = value;
+    cScreenTint::m_FillR = value;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cScreenTint_OldGammaEnable);
 #ifdef SKIP_ASM
-extern int cScreenTint_m_OldGammaEnable;
-
 /**
- * Returns &cScreenTint_m_OldGammaEnable.
+ * Returns &cScreenTint::m_OldGammaEnable.
  *
  * No caller, and no debug-menu item edits the variable.
  *
- * @return &cScreenTint_m_OldGammaEnable
+ * @return &cScreenTint::m_OldGammaEnable
  */
 int* cScreenTint::OldGammaEnable() {
-    return &cScreenTint_m_OldGammaEnable;
+    return &cScreenTint::m_OldGammaEnable;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cScreenTint_OldGammaPower);
 #ifdef SKIP_ASM
-extern int cScreenTint_m_OldGammaPower;
-
 /**
- * Returns &cScreenTint_m_OldGammaPower.
+ * Returns &cScreenTint::m_OldGammaPower.
  *
  * No caller, and no debug-menu item edits the variable.
  *
- * @return &cScreenTint_m_OldGammaPower
+ * @return &cScreenTint::m_OldGammaPower
  */
 int* cScreenTint::OldGammaPower() {
-    return &cScreenTint_m_OldGammaPower;
+    return &cScreenTint::m_OldGammaPower;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cScreenTint_OldGammaColourR);
 #ifdef SKIP_ASM
-extern int cScreenTint_m_OldGammaColourR;
-
 /**
- * Returns &cScreenTint_m_OldGammaColourR.
+ * Returns &cScreenTint::m_OldGammaColourR.
  *
  * No caller, and no debug-menu item edits the variable.
  *
- * @return &cScreenTint_m_OldGammaColourR
+ * @return &cScreenTint::m_OldGammaColourR
  */
 int* cScreenTint::OldGammaColourR() {
-    return &cScreenTint_m_OldGammaColourR;
+    return &cScreenTint::m_OldGammaColourR;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cScreenTint_OldGammaColourG);
 #ifdef SKIP_ASM
-extern int cScreenTint_m_OldGammaColourG;
-
 /**
- * Returns &cScreenTint_m_OldGammaColourG.
+ * Returns &cScreenTint::m_OldGammaColourG.
  *
  * No caller, and no debug-menu item edits the variable.
  *
- * @return &cScreenTint_m_OldGammaColourG
+ * @return &cScreenTint::m_OldGammaColourG
  */
 int* cScreenTint::OldGammaColourG() {
-    return &cScreenTint_m_OldGammaColourG;
+    return &cScreenTint::m_OldGammaColourG;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cScreenTint_OldGammaColourB);
 #ifdef SKIP_ASM
-extern int cScreenTint_m_OldGammaColourB;
-
 /**
- * Returns &cScreenTint_m_OldGammaColourB.
+ * Returns &cScreenTint::m_OldGammaColourB.
  *
  * No caller, and no debug-menu item edits the variable.
  *
- * @return &cScreenTint_m_OldGammaColourB
+ * @return &cScreenTint::m_OldGammaColourB
  */
 int* cScreenTint::OldGammaColourB() {
-    return &cScreenTint_m_OldGammaColourB;
+    return &cScreenTint::m_OldGammaColourB;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cScreenTint_OldGammaFillR);
 #ifdef SKIP_ASM
-extern int cScreenTint_m_OldGammaFillR;
-
 /**
- * Returns &cScreenTint_m_OldGammaFillR.
+ * Returns &cScreenTint::m_OldGammaFillR.
  *
  * No caller, and no debug-menu item edits the variable.
  *
- * @return &cScreenTint_m_OldGammaFillR
+ * @return &cScreenTint::m_OldGammaFillR
  */
 int* cScreenTint::OldGammaFillR() {
-    return &cScreenTint_m_OldGammaFillR;
+    return &cScreenTint::m_OldGammaFillR;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cScreenTint_OldGammaFillG);
 #ifdef SKIP_ASM
-extern int cScreenTint_m_OldGammaFillG;
-
 /**
- * Returns &cScreenTint_m_OldGammaFillG.
+ * Returns &cScreenTint::m_OldGammaFillG.
  *
  * No caller, and no debug-menu item edits the variable.
  *
- * @return &cScreenTint_m_OldGammaFillG
+ * @return &cScreenTint::m_OldGammaFillG
  */
 int* cScreenTint::OldGammaFillG() {
-    return &cScreenTint_m_OldGammaFillG;
+    return &cScreenTint::m_OldGammaFillG;
 }
 #endif
 //100%
 INCLUDE_ASM("render/font", cScreenTint_OldGammaFillB);
 #ifdef SKIP_ASM
-extern int cScreenTint_m_OldGammaFillB;
-
 /**
- * Returns &cScreenTint_m_OldGammaFillB.
+ * Returns &cScreenTint::m_OldGammaFillB.
  *
  * No caller, and no debug-menu item edits the variable.
  *
- * @return &cScreenTint_m_OldGammaFillB
+ * @return &cScreenTint::m_OldGammaFillB
  */
 int* cScreenTint::OldGammaFillB() {
-    return &cScreenTint_m_OldGammaFillB;
+    return &cScreenTint::m_OldGammaFillB;
 }
 #endif
 
@@ -8116,7 +7878,6 @@ void func_003970F8(void* self)
 }
 #endif
 
-extern "C" void __sti__all_in_one_render_cpp(int, int);
 
 //99.38%
 INCLUDE_ASM("render/font", func_00397118__FPv);

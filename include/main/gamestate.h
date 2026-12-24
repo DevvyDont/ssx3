@@ -685,4 +685,17 @@ struct cGFReplayStartState : public cGameState {
 CHECK_SIZE(cGFReplayStartState, 0x10);
 RETAIL_VTABLE_ALIAS("_vt$19cGFReplayStartState", "cGFReplayStartState_vtbl")
 
+extern char cGameState_vtbl[];
+extern char cGFEndState_vtbl[];
+extern char cGFEndWaitState_vtbl[];
+extern char cGFGateState_vtbl[];
+extern char cGFNextHeatState_vtbl[];
+extern char cGFPodiumState_vtbl[];
+extern char cGFPostEventState_vtbl[];
+extern char cGFPreEventState_vtbl[];
+extern char cGFReplayStartState_vtbl[];
+extern char cGFRidingState_vtbl[];
+extern char cGFSessionTeleportState_vtbl[];
+extern char cGFTransportWaitState_vtbl[];
+
 #endif /* MAIN_GAMESTATE_H */

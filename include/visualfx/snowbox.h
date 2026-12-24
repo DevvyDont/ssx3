@@ -12,6 +12,7 @@
 #include "layout.h"
 #include "bx/math3d.h"
 #include "ui/uithing.h"           /* tARGB */
+#include "bx/memory.h"
 
 // cSnowBox::mSnowBoxType. [O] On Tour's enum eSnowBoxType, names and values. [U] cSnowBox_update takes the flake
 // colours and sizes for 0 and the fluff ones for 1; cSnowBox_render draws RenderSnowBoxFlakes / RenderSnowBoxFluffs.
@@ -21,7 +22,6 @@ struct t4Matrix;
 struct t4Vector;
 struct tWorldPainterSnowfallParameters;
 
-void operator_delete(int* p);
 
 struct cSnowBox {
     int mViewNum;                   // 0x000 [O]

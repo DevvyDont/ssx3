@@ -1,13 +1,10 @@
 #include "common.h"
 #include "object/instanceman.h"
+#include "bx/memory.h"
 
 //100%
 INCLUDE_ASM("wscript/wscriptcompile", __12cInstanceManii);
 #ifdef SKIP_ASM
-// PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-
-
 /**
  * Despite the name, constructs the instance manager: a pool of instance records on a free list.
  *
@@ -26,7 +23,7 @@ cInstanceMan::cInstanceMan(int instanceSectionId, int n)
     InstanceSectionId = instanceSectionId;
     NumInstances = n;
     tInstanceManRecord** slot = &Instances;
-    tInstanceManRecord* mem = (tInstanceManRecord*)operator_new_tag(n * 176, "Instance", 0x20000000, 0);
+    tInstanceManRecord* mem = (tInstanceManRecord*)operator_new(n * 176, "Instance", 0x20000000, 0);
     tInstanceManRecord* record = mem;
     int j;
     for (j = n - 1; j != -1; j--, record++) {
@@ -47,8 +44,6 @@ cInstanceMan::cInstanceMan(int instanceSectionId, int n)
 //100%
 INCLUDE_ASM("wscript/wscriptcompile", _$_12cInstanceMan);
 #ifdef SKIP_ASM
-void cMemMan_free(void* p);
-
 /**
  * Destroys the world instance manager.
  *

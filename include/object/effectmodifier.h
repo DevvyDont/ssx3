@@ -59,6 +59,8 @@ struct cEffectModifier : public cEffectLink {
     // Methods bound to their retail symbols by asm labels.
     virtual void writeToReplayFrame(cBxReplayFrame* obj) __asm__("cEffectModifier_writeToReplayFrame");
     static int getEffectCount() __asm__("cEffectModifier_getEffectCount");
+
+    static int EffectCount __asm__("cEffectModifier_EffectCount");
 };
 
 CHECK_OFFSET(cEffectModifier, Instance, 0x0C);
@@ -90,6 +92,8 @@ struct cParticleModifier : public cEffectModifier {
     virtual void render() __asm__("cParticleModifier_render");
     virtual void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cParticleModifier_writeToReplayFrame");
     virtual int getType() __asm__("cParticleModifier_getType__FPv");
+
+    static int ParticleCount __asm__("cParticleModifier_ParticleCount");
 };
 
 CHECK_OFFSET(cParticleModifier, Transform, 0x10);
@@ -146,6 +150,8 @@ struct cDynamicParticleModifier : public cEffectModifier {
     virtual void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cDynamicParticleModifier_writeToReplayFrame");
     virtual int getType() __asm__("cDynamicParticleModifier_getType__FPv");
     static int getDynamicParticleCount() __asm__("cDynamicParticleModifier_getDynamicParticleCount");
+
+    static int DynamicParticleCount __asm__("cDynamicParticleModifier_DynamicParticleCount");
 };
 
 CHECK_OFFSET(cDynamicParticleModifier, Mesh, 0x10);
@@ -229,6 +235,8 @@ struct cHaloModifier : public cEffectModifier {
     virtual void render() __asm__("cHaloModifier_render");
     virtual void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cHaloModifier_writeToReplayFrame");
     virtual int getType() __asm__("cHaloModifier_getType__FPv");
+
+    static int HaloCount __asm__("cHaloModifier_HaloCount");
 };
 
 CHECK_OFFSET(cHaloModifier, Color, 0x010);
@@ -240,5 +248,9 @@ CHECK_OFFSET(cHaloModifier, Angle, 0x030);
 CHECK_OFFSET(cHaloModifier, unk_034, 0x034);
 CHECK_SIZE(cHaloModifier, 0x40);
 RETAIL_VTABLE_ALIAS("_vt$13cHaloModifier", "cHaloModifier_vtbl")
+
+extern void* cDynamicParticleModifier_vtbl[];
+
+extern "C" void func_00344898(void* elem, void* arg);
 
 #endif /* OBJECT_EFFECTMODIFIER_H */

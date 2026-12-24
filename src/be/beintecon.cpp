@@ -11,14 +11,15 @@
 #include "be/be.h"
 #include "be/beintbolt.h"
 #include "be/beintstat.h"
+#include "be/belibrary.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "libc.h"
 #if !RETAIL_VTABLES
 // Host build: the game's tagged operator new (cMemMan_alloc) for the new-expressions below; the PS2 build calls the
 // constructors by their C names.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 #endif /* !RETAIL_VTABLES */
 
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern void* cBEEconInterface_vtbl[16];
 
 
 //99.58%
@@ -51,8 +52,6 @@ void* cBEEconInterface_getThis()
 //100%
 INCLUDE_ASM("be/beintecon", cBEEconInterface_getMoney);
 #ifdef SKIP_ASM
-extern cBECharProfileDB cBELibrary_profileLib[][10];
-
 /**
  * Returns a character's cash (mMoney of its profile record).
  *
@@ -65,18 +64,15 @@ int cBEEconInterface::getMoney(int iHuman, int charType) const
     if (iHuman >= 2) {
         return 0;
     }
-    return cBELibrary_profileLib[iHuman][charType].mMoney;
+    return cBELibrary::profileLib[iHuman][charType].mMoney;
 }
 #endif
 
 //100%
 INCLUDE_ASM("be/beintecon", cBEEconInterface_getMoney1);
 #ifdef SKIP_ASM
-int cBELibrary_getProfileIndex(int);
-int cBELibrary_getCharacterID(int);
-
 /**
- * Returns @p rider's money: mMoney of its character profile (cBELibrary_profileLib[profile][character]).
+ * Returns @p rider's money: mMoney of its character profile (cBELibrary::profileLib[profile][character]).
  *
  * @param rider  the rider (selects profile slot and character)
  * @return the money
@@ -85,11 +81,10 @@ int cBEEconInterface::getMoney1(int rider) const
 {
     int profileSlot = cBELibrary_getProfileIndex(rider);
     int characterId = cBELibrary_getCharacterID(rider);
-    return cBELibrary_profileLib[profileSlot][characterId].mMoney;
+    return cBELibrary::profileLib[profileSlot][characterId].mMoney;
 }
 #endif
 
-extern cBECharProfileDB cBELibrary_profileLib[][10];
 
 //100%
 INCLUDE_ASM("be/beintecon", cBEEconInterface_getTotalMoneyEarned__FPvii);
@@ -106,16 +101,13 @@ int cBEEconInterface::getTotalMoneyEarned(int iHuman, int charType) const
     if (iHuman >= 2) {
         return 0;
     }
-    return cBELibrary_profileLib[iHuman][charType].mTotalMoneyEarned;
+    return cBELibrary::profileLib[iHuman][charType].mTotalMoneyEarned;
 }
 #endif
 
 //100%
 INCLUDE_ASM("be/beintecon", cBEEconInterface_getTotalMoneyEarned1);
 #ifdef SKIP_ASM
-int cBELibrary_getProfileIndex(int);
-int cBELibrary_getCharacterID(int);
-
 /**
  * Returns the total money earned by a rider's character, found from the rider's profile and character.
  *
@@ -126,7 +118,7 @@ int cBEEconInterface::getTotalMoneyEarned1(int rider) const
 {
     int profileIndex = cBELibrary_getProfileIndex(rider);
     int characterId = cBELibrary_getCharacterID(rider);
-    return cBELibrary_profileLib[profileIndex][characterId].mTotalMoneyEarned;
+    return cBELibrary::profileLib[profileIndex][characterId].mTotalMoneyEarned;
 }
 #endif
 
@@ -143,7 +135,7 @@ INCLUDE_ASM("be/beintecon", cBEEconInterface_setMoney);
 void cBEEconInterface::setMoney(int profileIndex, int characterId, int value)
 {
     if (profileIndex < 2) {
-        cBELibrary_profileLib[profileIndex][characterId].mMoney = value;
+        cBELibrary::profileLib[profileIndex][characterId].mMoney = value;
     }
 }
 #endif
@@ -151,8 +143,6 @@ void cBEEconInterface::setMoney(int profileIndex, int characterId, int value)
 //100%
 INCLUDE_ASM("be/beintecon", cBEEconInterface_addMoney);
 #ifdef SKIP_ASM
-extern cBECharProfileDB cBELibrary_profileLib[][10];
-
 /**
  * Adds @p amount to the money (mMoney) and the total money earned (mTotalMoneyEarned) of character @p characterId in
  * profile slot @p humanIndex.
@@ -167,18 +157,15 @@ int cBEEconInterface::addMoney(int humanIndex, int characterId, unsigned int amo
     if (humanIndex >= 2) {
         return 0;
     }
-    cBELibrary_profileLib[humanIndex][characterId].mMoney += amount;
-    cBELibrary_profileLib[humanIndex][characterId].mTotalMoneyEarned += amount;
-    return cBELibrary_profileLib[humanIndex][characterId].mMoney;
+    cBELibrary::profileLib[humanIndex][characterId].mMoney += amount;
+    cBELibrary::profileLib[humanIndex][characterId].mTotalMoneyEarned += amount;
+    return cBELibrary::profileLib[humanIndex][characterId].mMoney;
 }
 #endif
 
 //100%
 INCLUDE_ASM("be/beintecon", cBEEconInterface_addMoney1);
 #ifdef SKIP_ASM
-int cBELibrary_getProfileIndex(int);
-int cBELibrary_getCharacterID(int);
-
 /**
  * Adds @p amount to @p rider's money and total earned: cBEEconInterface_addMoney with the rider's profile slot and character.
  *
@@ -196,8 +183,6 @@ int cBEEconInterface::addMoney1(int rider, int amount)
 //100%
 INCLUDE_ASM("be/beintecon", cBEEconInterface_reduceMoney);
 #ifdef SKIP_ASM
-extern cBECharProfileDB cBELibrary_profileLib[][10];
-
 /**
  * Subtracts @p amount from the money (mMoney) of character @p characterId in profile slot @p profileIndex.
  *
@@ -213,15 +198,13 @@ int cBEEconInterface::reduceMoney(int profileIndex, int characterId, unsigned in
     if (profileIndex >= 2) {
         return 0;
     }
-    return cBELibrary_profileLib[profileIndex][characterId].mMoney -= amount;
+    return cBELibrary::profileLib[profileIndex][characterId].mMoney -= amount;
 }
 #endif
 
 //100%
 INCLUDE_ASM("be/beintecon", cBEEconInterface_getPeakPass);
 #ifdef SKIP_ASM
-extern cBECharProfileDB cBELibrary_profileLib[][10];
-
 /**
  * Unlocks or locks peak @p peak (kPEAK_2 or kPEAK_3) for character @p characterId of profile slot @p profileIndex:
  * stores !@p unlocked in bPeak2Locked (peak 1) or bPeak3Locked (peak 2) of the character's profile record.
@@ -242,9 +225,9 @@ bool cBEEconInterface::getPeakPass(int profileIndex, int characterId, int peak, 
     }
     unlocked ^= 1;
     if (peak == kPEAK_2) {
-        cBELibrary_profileLib[profileIndex][characterId].bPeak2Locked = unlocked;
+        cBELibrary::profileLib[profileIndex][characterId].bPeak2Locked = unlocked;
     } else if (peak == kPEAK_3) {
-        cBELibrary_profileLib[profileIndex][characterId].bPeak3Locked = unlocked;
+        cBELibrary::profileLib[profileIndex][characterId].bPeak3Locked = unlocked;
     }
     return true;
 }
@@ -276,35 +259,35 @@ bool cBEEconInterface::buyAttribute(int humanIndex, int characterId, unsigned in
     }
     {
         attribLevel = 0;
-        cur = cBELibrary_profileLib[humanIndex][characterId].mMoney;
+        cur = cBELibrary::profileLib[humanIndex][characterId].mMoney;
         switch (attribute) {
         case kATTRIB_SPEED:
-            attribLevel = &cBELibrary_profileLib[humanIndex][characterId].statDB.cSpeed;
+            attribLevel = &cBELibrary::profileLib[humanIndex][characterId].statDB.cSpeed;
             break;
         case kATTRIB_ACCEL:
-            attribLevel = &cBELibrary_profileLib[humanIndex][characterId].statDB.cAccel;
+            attribLevel = &cBELibrary::profileLib[humanIndex][characterId].statDB.cAccel;
             break;
         case kATTRIB_TRICK:
-            attribLevel = &cBELibrary_profileLib[humanIndex][characterId].statDB.cTrick;
+            attribLevel = &cBELibrary::profileLib[humanIndex][characterId].statDB.cTrick;
             break;
         case kATTRIB_EDGING:
-            attribLevel = &cBELibrary_profileLib[humanIndex][characterId].statDB.cEdging;
+            attribLevel = &cBELibrary::profileLib[humanIndex][characterId].statDB.cEdging;
             break;
         case kATTRIB_SPIN:
-            attribLevel = &cBELibrary_profileLib[humanIndex][characterId].statDB.cSpin;
+            attribLevel = &cBELibrary::profileLib[humanIndex][characterId].statDB.cSpin;
             break;
         case kATTRIB_TOUGH:
-            attribLevel = &cBELibrary_profileLib[humanIndex][characterId].statDB.cToughness;
+            attribLevel = &cBELibrary::profileLib[humanIndex][characterId].statDB.cToughness;
             break;
         case kATTRIB_STAB:
-            attribLevel = &cBELibrary_profileLib[humanIndex][characterId].statDB.cStability;
+            attribLevel = &cBELibrary::profileLib[humanIndex][characterId].statDB.cStability;
             break;
         }
         cost = this->getAttribCost(*attribLevel / 5 - 1);
         if (cur < cost || *attribLevel == kAttribPointsMax) {
             return false;
         }
-        cBELibrary_profileLib[humanIndex][characterId].mMoney -= cost;
+        cBELibrary::profileLib[humanIndex][characterId].mMoney -= cost;
         *attribLevel = (unsigned char)*attribLevel + 1;
         ((cBEInterface*)cBEStatInterface::getThis())->discard();
         return true;
@@ -312,7 +295,6 @@ bool cBEEconInterface::buyAttribute(int humanIndex, int characterId, unsigned in
 }
 #endif
 
-extern void* cBELibrary_attribCost[];
 
 //100%
 INCLUDE_ASM("be/beintecon", cBEEconInterface_getAttribCost__FPvi);
@@ -327,14 +309,15 @@ struct sEconTable {
 };
 
 /**
- * Returns the price of an attribute point at level @p levelIndex: the second word of entry @p levelIndex of cBELibrary_attribCost.
+ * Returns the price of an attribute point at level @p levelIndex: the second word of entry @p levelIndex of
+ * cBELibrary::attribCost.
  *
  * @param levelIndex  the level index (callers pass level - 1)
  * @return the price
  */
 int cBEEconInterface::getAttribCost(int levelIndex)
 {
-    return ((sEconTable*)cBELibrary_attribCost)->entries[levelIndex].value;
+    return ((sEconTable*)cBELibrary::attribCost)->entries[levelIndex].value;
 }
 #endif
 
@@ -349,7 +332,7 @@ extern sEcon0E68 cBELibrary_attribCost_0E68[] __asm__("cBELibrary_attribCost");
  * Refunds one point of attribute @p kind for character @p characterId of slot @p profile, unless the attribute is at
  * kAttribPointsMin (5).
  *
- * Adds the price cBELibrary_attribCost[(points - 1) / 5] to the money (mMoney), then increments the attribute byte
+ * Adds the price cBELibrary::attribCost[(points - 1) / 5] to the money (mMoney), then increments the attribute byte
  * (statDB byte @p kind) instead of decrementing it (likely a bug; nothing calls this function).
  *
  * @param profile  the profile slot (2 and up return 0)
@@ -363,18 +346,18 @@ bool cBEEconInterface::sellAttribute(int profile, int characterId, unsigned int 
     if (profile >= 2) return false;
     attribLevel = 0;
     switch (kind) {
-    case kATTRIB_SPEED: attribLevel = &cBELibrary_profileLib[profile][characterId].statDB.cSpeed; break;
-    case kATTRIB_ACCEL: attribLevel = &cBELibrary_profileLib[profile][characterId].statDB.cAccel; break;
-    case kATTRIB_TRICK: attribLevel = &cBELibrary_profileLib[profile][characterId].statDB.cTrick; break;
-    case kATTRIB_EDGING: attribLevel = &cBELibrary_profileLib[profile][characterId].statDB.cEdging; break;
-    case kATTRIB_SPIN: attribLevel = &cBELibrary_profileLib[profile][characterId].statDB.cSpin; break;
-    case kATTRIB_TOUGH: attribLevel = &cBELibrary_profileLib[profile][characterId].statDB.cToughness; break;
-    case kATTRIB_STAB: attribLevel = &cBELibrary_profileLib[profile][characterId].statDB.cStability; break;
+    case kATTRIB_SPEED: attribLevel = &cBELibrary::profileLib[profile][characterId].statDB.cSpeed; break;
+    case kATTRIB_ACCEL: attribLevel = &cBELibrary::profileLib[profile][characterId].statDB.cAccel; break;
+    case kATTRIB_TRICK: attribLevel = &cBELibrary::profileLib[profile][characterId].statDB.cTrick; break;
+    case kATTRIB_EDGING: attribLevel = &cBELibrary::profileLib[profile][characterId].statDB.cEdging; break;
+    case kATTRIB_SPIN: attribLevel = &cBELibrary::profileLib[profile][characterId].statDB.cSpin; break;
+    case kATTRIB_TOUGH: attribLevel = &cBELibrary::profileLib[profile][characterId].statDB.cToughness; break;
+    case kATTRIB_STAB: attribLevel = &cBELibrary::profileLib[profile][characterId].statDB.cStability; break;
     }
     if (*attribLevel == kAttribPointsMin) return false;
     {
         int refund = cBELibrary_attribCost_0E68[(*attribLevel - 1) / 5].b;
-        cBELibrary_profileLib[profile][characterId].mMoney += refund;
+        cBELibrary::profileLib[profile][characterId].mMoney += refund;
     }
     (*attribLevel)++;
     return true;
@@ -384,7 +367,6 @@ bool cBEEconInterface::sellAttribute(int profile, int characterId, unsigned int 
 //100%
 INCLUDE_ASM("be/beintecon", cBEEconInterface_getCashReward);
 #ifdef SKIP_ASM
-
 struct sEconPrize_151040
 {
     int key;
@@ -502,9 +484,9 @@ INCLUDE_ASM("be/beintecon", cBEEconInterface_getCostForNextIncrement);
 #ifdef SKIP_ASM
 /**
  * Returns the attribute-cost table price for the next point of attribute @p attribute of character @p characterId in slot @p humanIndex:
- * cBELibrary_attribCost[(points + 1) / 5].
+ * cBELibrary::attribCost[(points + 1) / 5].
  *
- * Note cBEEconInterface_buyAttribute charges cBELibrary_attribCost[points / 5 - 1] instead.
+ * Note cBEEconInterface_buyAttribute charges cBELibrary::attribCost[points / 5 - 1] instead.
  *
  * @param humanIndex  the profile slot (2 and up return 0)
  * @param characterId  the character
@@ -521,28 +503,28 @@ int cBEEconInterface::getCostForNextIncrement(int humanIndex, int characterId, u
         attribLevel = 0;
         switch (attribute) {
         case kATTRIB_SPEED:
-            attribLevel = &cBELibrary_profileLib[humanIndex][characterId].statDB.cSpeed;
+            attribLevel = &cBELibrary::profileLib[humanIndex][characterId].statDB.cSpeed;
             break;
         case kATTRIB_ACCEL:
-            attribLevel = &cBELibrary_profileLib[humanIndex][characterId].statDB.cAccel;
+            attribLevel = &cBELibrary::profileLib[humanIndex][characterId].statDB.cAccel;
             break;
         case kATTRIB_TRICK:
-            attribLevel = &cBELibrary_profileLib[humanIndex][characterId].statDB.cTrick;
+            attribLevel = &cBELibrary::profileLib[humanIndex][characterId].statDB.cTrick;
             break;
         case kATTRIB_EDGING:
-            attribLevel = &cBELibrary_profileLib[humanIndex][characterId].statDB.cEdging;
+            attribLevel = &cBELibrary::profileLib[humanIndex][characterId].statDB.cEdging;
             break;
         case kATTRIB_SPIN:
-            attribLevel = &cBELibrary_profileLib[humanIndex][characterId].statDB.cSpin;
+            attribLevel = &cBELibrary::profileLib[humanIndex][characterId].statDB.cSpin;
             break;
         case kATTRIB_TOUGH:
-            attribLevel = &cBELibrary_profileLib[humanIndex][characterId].statDB.cToughness;
+            attribLevel = &cBELibrary::profileLib[humanIndex][characterId].statDB.cToughness;
             break;
         case kATTRIB_STAB:
-            attribLevel = &cBELibrary_profileLib[humanIndex][characterId].statDB.cStability;
+            attribLevel = &cBELibrary::profileLib[humanIndex][characterId].statDB.cStability;
             break;
         }
-        return ((sEconTable*)cBELibrary_attribCost)->entries[(*attribLevel + 1) / 5].value;
+        return ((sEconTable*)cBELibrary::attribCost)->entries[(*attribLevel + 1) / 5].value;
     }
 }
 #endif
@@ -550,8 +532,6 @@ int cBEEconInterface::getCostForNextIncrement(int humanIndex, int characterId, u
 //100%
 INCLUDE_ASM("be/beintecon", _$_16cBECharProfileDB);
 #ifdef SKIP_ASM
-void cMemMan_free(void*);
-
 /**
  * Destroys a character profile: frees its item lookup table (+0x288, from cBECharProfileDB_buildBoltList) and clears the pointer; with
  * g++'s delete flag & 1 also frees the object.
@@ -652,7 +632,6 @@ void cBECharProfileDB::applyStartingBolts()
 //100%
 INCLUDE_ASM("be/beintecon", cBECharProfileDB_restoreVisibleFlags);
 #ifdef SKIP_ASM
-
 /**
  * Copies each item's flag 4 into its flag 0x10 for a character profile's item list (+0x28C count, items at +0x290).
  *
@@ -682,10 +661,7 @@ struct sEconColRec_1600 {
     char pad[8];
 };
 
-extern "C" void* memset(void* dst, int c, int n);
 extern "C" void MEM_fill(void* dst, int c, int n);
-extern "C" void be_initStartingTricks(int kind, void* dst);
-extern tBEMissionInfo cBELibrary_missionInfo[];
 extern sEconColRec_1600 D_005308D9[];
 
 /**
@@ -694,7 +670,7 @@ extern sEconColRec_1600 D_005308D9[];
  * With @p reload, buildBoltList first reloads the item data for character @p k. Then: the peak flags get their
  * defaults, money (mMoney, mTotalMoneyEarned) and the visited-locations mask (mVisitLocFlags) are zeroed, the 26
  * score slots are blanked, the 23 collectible records cleared, the 88 mission flags (mMissions) take their initial
- * lock state from cBELibrary_missionInfo, the attributes come from D_005308D9[@p k], resetRelations and
+ * lock state from cBELibrary::missionInfo, the attributes come from D_005308D9[@p k], resetRelations and
  * be_initStartingTricks set the character's defaults, and the remaining records are cleared; locLastHub ends as 17.
  * Unlike On Tour's init(void) the retail version takes the character and a reload flag.
  *
@@ -749,7 +725,7 @@ void cBECharProfileDB::init(int k, int reload)
         }
     }
     for (i = 0; i < 88; i++) {
-        tBEMissionInfo* missionDef = &cBELibrary_missionInfo[i];
+        tBEMissionInfo* missionDef = &cBELibrary::missionInfo[i];
         mMissions[i].bIsLocked = missionDef->bStartLocked;
         mMissions[i].bIsReady = 1;
         mMissions[i].bIsAvailable = 0;
@@ -761,7 +737,7 @@ void cBECharProfileDB::init(int k, int reload)
     mMoney = 0;
     mTotalMoneyEarned = 0;
     resetRelations(mCharacterID);
-    be_initStartingTricks(mCharacterID, mTrickChoices);
+    be_initStartingTricks(mCharacterID, (sBagtSlot0558*)mTrickChoices);
     memset(mCareerHighlights, 0, 8);
     memset(&mRiderBest, 0, 84);
     mNumMessages = 0;
@@ -824,10 +800,6 @@ void cBECharProfileDB::resetRelations(int k)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("be/beintecon", cBECharProfileDB_buildBoltList);
 #ifdef SKIP_ASM
-// PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern int kBolt_Num;
-
 /**
  * Rebuilds a character profile's item list for character @p k from the item database and applies the starting
  * ownership.
@@ -846,7 +818,7 @@ void cBECharProfileDB::buildBoltList(int k)
     mCharacterID = k;
     mNumBolts = n;
     if (mpBoltsMap == 0)
-        mpBoltsMap = (short*)operator_new_tag(kBolt_Num * 2, "Profile Bolts Map", 0, 0);
+        mpBoltsMap = (short*)operator_new(kBolt_Num * 2, "Profile Bolts Map", 0, 0);
     int i;
     for (i = 0; i < kBolt_Num; i++)
         mpBoltsMap[i] = -1;
@@ -871,7 +843,6 @@ void cBECharProfileDB::buildBoltList(int k)
 //100%
 INCLUDE_ASM("be/beintecon", cBECharProfileDB_normalizeBoltFlags);
 #ifdef SKIP_ASM
-
 static inline unsigned int clearBits_151BD0(unsigned int f, unsigned int m)
 {
     return f & ~m;
@@ -909,7 +880,6 @@ short cBECharProfileDB::getBoltIdAt(int i)
 //100%
 INCLUDE_ASM("be/beintecon", cBECharProfileDB_setBoltBought);
 #ifdef SKIP_ASM
-
 /**
  * Sets or clears flag 2 of item @p id in a character profile's item list (through the lookup at +0x288).
  *
@@ -1035,9 +1005,6 @@ bool cBECharProfileDB::setBoltVisible(int id, int on)
 //100%
 INCLUDE_ASM("be/beintecon", cBECharProfileDB_applyBoltRules);
 #ifdef SKIP_ASM
-
-
-
 static inline tBEProfileBolt* getItem_151EF0(cBECharProfileDB* self, int id)
 {
     int idx = self->mpBoltsMap[id];
@@ -1114,9 +1081,6 @@ bool cBECharProfileDB::applyBoltRules(int id, int on)
 //100%
 INCLUDE_ASM("be/beintecon", cBECharProfileDB_reapplyBoltRules);
 #ifdef SKIP_ASM
-
-
-
 static inline tBEProfileBolt* getItem_001520E8(cBECharProfileDB* self, int id)
 {
     int idx = self->mpBoltsMap[id];
@@ -1156,9 +1120,6 @@ bool cBECharProfileDB::reapplyBoltRules(int* changed)
 //100%
 INCLUDE_ASM("be/beintecon", cBECharProfileDB_showDefaultBolts);
 #ifdef SKIP_ASM
-
-
-
 static inline tBEProfileBolt* Find_1521F0(cBECharProfileDB* self, int id)
 {
     int idx = self->mpBoltsMap[id];

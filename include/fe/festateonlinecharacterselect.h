@@ -96,6 +96,8 @@ struct cFEStateOnlineCharacterSelect : public cFEStateNet {
         __asm__("cFEStateOnlineCharacterSelect_setRiderStatsPanel");
     void onCancelChallengePopupEvent(cUIState* popup, int event)
         __asm__("cFEStateOnlineCharacterSelect_onCancelChallengePopupEvent");
+
+    static char* riderNameTable[] __asm__("cFEStateOnlineCharacterSelect_riderNameTable");
 };
 
 CHECK_OFFSET(cFEStateOnlineCharacterSelect, mpLBChallengerSelect, 0x6D0);

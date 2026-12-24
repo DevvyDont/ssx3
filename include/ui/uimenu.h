@@ -165,4 +165,6 @@ CHECK_OFFSET(cUIMenu, unk_0A5, 0x0A5);
 CHECK_SIZE(cUIMenu, 0xA8);
 RETAIL_VTABLE_ALIAS("_vt$7cUIMenu", "cUIMenu_vtbl")
 
+extern void* cUIMenu_vtbl[];
+
 #endif /* UI_UIMENU_H */

@@ -201,4 +201,54 @@ CHECK_OFFSET(FILEBIG_def, fop, 0x10);
 CHECK_OFFSET(FILEBIG_def, next, 0x14);
 CHECK_SIZE(FILEBIG_def, 0x18);
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+extern int FILEDEV_lasthandle[];
+extern int FILEDEV_lastReadEnd;
+
+char* BIG_locateentryz(char* base, char* name, int idx, int* out1, int* out2);
+int ASYNCFILE_cancel(int handle);
+int ASYNCFILE_getstatus(int handle);
+int ASYNCFILE_release(int handle, int* address, int* size);
+int BIG_count(unsigned char* header);
+int BIG_debuginfo(char* base, int* num, int* tag);
+int BIG_sizeofheader(unsigned char* bigFile);
+int BIG_stricmp(signed char* lhs, signed char* rhs);
+int BIG_typeofheader(unsigned char* header);
+int FILE_loadpackatz(int name, int dst, int max);
+int FILEDEV_close(int fsHandle);
+int FILEDEV_getsize(int handle);
+int FILEDEV_getstartsector(int handle);
+int FILEDEV_readreq(int fsHandle, int buffer, int fileOffset, int byteCount);
+int FILEDEV_write(int handle, int buffer, int offset, int size);
+int FILESYS_addbig(char* name, int memFlags, int priority, int userData);
+int FILESYS_close(int filehandle, int priority, void* userdata);
+int FILESYS_closesync(int filehandle, int priority);
+int FILESYS_completeop(int ophandle);
+int FILESYS_delbig(struct HANDLE_def* bigHandle, int priority, void* userData);
+int FILESYS_exists(char* fileName, int priority, void* userData);
+int FILESYS_existssync(int name, int priority);
+int FILESYS_init(int maxopenfiles, int maxdirfiles, int maxfileops);
+int FILESYS_initadr(int maxopenfiles, int maxdirfiles, int maxfileops, int mem);
+int FILESYS_open(char* name, int modeflags, int priority, void* userdata);
+int FILESYS_opensync(int name, int mode, int priority, int* outHandle);
+int FILESYS_opstatus(int ophandle);
+int FILESYS_overhead(int maxopenfiles, int maxdirfiles, int maxfileops);
+int FILESYS_setopts(int* opts);
+int FILESYS_size(struct HANDLE_def* file, int priority, void* userData);
+int FILESYS_waitop(int ophandle);
+void ASYNCFILE_init(int n, int x);
+void ASYNCFILE_setcallback(int reqId, void (*fn)(int));
+void FILEDEV_init(int maxOpenFiles, int discAvail);
+void FILESYS_cancelop(int ophandle);
+void FILESYS_setcurrentpath(char* path);
+void iFILE_addbigopencallback(int opHandle, int opStatus, struct FILEBIG_def* bigRec);
+void iFILE_addbigreadcallback(int opHandle, int opStatus, struct FILEBIG_def* bigNode);
+void iFILE_delbigclosecallback(int request, int status, int userData);
+void iFILESYS_CommandCompleteCallback(int ok);
+#ifdef __cplusplus
+}
+#endif
+
 #endif /* EALIB_FILESYS_H */

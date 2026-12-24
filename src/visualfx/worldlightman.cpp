@@ -36,15 +36,16 @@
 #include "util/cfm_sav.h"
 #include "worldpainter/regiontypes.h"
 #include "be/be.h"
+#include "bx/mathconst.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "libc.h"
+#include "visualfx/renderstateman.h"
+#include "visualfx/splashfx.h"
 
 //100%
 INCLUDE_ASM("visualfx/worldlightman", cWorldLightMan_initLightCache);
 #ifdef SKIP_ASM
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-
-
-extern t4Vector t4vect_Zero;
-
 /**
  * Sets up the world light cache: eight empty light slots with their "RTLOverlapList" buffers and 32 free
  * light nodes.
@@ -81,8 +82,6 @@ void cWorldLightMan::initLightCache()
 //100%
 INCLUDE_ASM("visualfx/worldlightman", cWorldLightMan_purgeLightCache);
 #ifdef SKIP_ASM
-void operator_delete(int*);
-
 /**
  * Frees the world light manager's light cache.
  *
@@ -101,8 +100,6 @@ void cWorldLightMan::purgeLightCache()
 INCLUDE_ASM("visualfx/worldlightman", cWorldLightMan_getRealTimeLights);
 #ifdef SKIP_ASM
 extern char cIrradianceDataBase_TheDataBase[];
-extern int cIrradianceDataBase_mDefaultId;
-extern int cRenderStateMan_m_hasCustomIrradiance;
 
 // A t4Vector with EA's constructors (ours has none): returned by value (hidden result pointer) and built from
 // four floats. Ctor only.
@@ -222,9 +219,9 @@ static inline void Link_5400(tLightCacheEntry** heads, int slot, tLightCacheEntr
  * On a relight the entry's overlap node (pOverlapNode, taken from cWorldLightMan_evictOverlapNode unless it still
  * belongs to this entry) gets a 2000-unit box around the position, rebuilt with cOverlapList_gettyped when new or
  * left. A reload sets the target irradiance (ObjIrradiance) to cRenderStateMan_getCustomIrradiance's custom one while
- * cRenderStateMan_m_hasCustomIrradiance is set; otherwise it queries the world painter (m_pWPQuery) at the position
+ * cRenderStateMan::m_hasCustomIrradiance is set; otherwise it queries the world painter (m_pWPQuery) at the position
  * and uses the object irradiance name (accessor 40), else the light irradiance name (37), else the default
- * cIrradianceDataBase_mDefaultId. The current set (RTlightInfo) is then the target plus the 4 strongest lights of the
+ * cIrradianceDataBase::mDefaultId. The current set (RTlightInfo) is then the target plus the 4 strongest lights of the
  * overlap list (cWorldLightMan_IntersectLights1). getRealTimeLights calls it with bit 12 of the instance's +0x8 as
  * @p force.
  *
@@ -306,7 +303,7 @@ cIrradiance* cWorldLightMan::getRealTimeLights(tInstanceRecord* obj, int force)
             node->pOverlapNode->pOverlapList->gettyped(&node->pOverlapNode->box);
         }
         if (reload) {
-            if (cRenderStateMan_m_hasCustomIrradiance != 0) {
+            if (cRenderStateMan::m_hasCustomIrradiance != 0) {
                 node->ObjIrradiance = *cRenderStateMan_getCustomIrradiance();
             } else {
                 tWorldPainterQuery* world = m_pWPQuery;
@@ -321,7 +318,7 @@ cIrradiance* cWorldLightMan::getRealTimeLights(tInstanceRecord* obj, int force)
                         node->ObjIrradiance = *Resolve_5400(ref);
                     } else {
                         node->ObjIrradiance = *((cIrradianceDataBase*)cIrradianceDataBase_TheDataBase)->Get(
-                                cIrradianceDataBase_mDefaultId);
+                                cIrradianceDataBase::mDefaultId);
                     }
                 }
             }
@@ -408,9 +405,6 @@ tLightCacheEntry* cWorldLightMan::evictHashTableEntry(int priority)
 //100%
 INCLUDE_ASM("visualfx/worldlightman", cWorldLightMan_evictOverlapNode);
 #ifdef SKIP_ASM
-
-
-
 // getRealTimeLights declares this function under its C name; define it under a second name bound to the symbol.
 /**
  * Takes an overlap node for reuse: the first free one (id -1) of the 8, else the one with the oldest tick.
@@ -736,7 +730,6 @@ void cCheatFX::reset()
 }
 #endif
 
-extern "C" void* memset(void*, int, int);
 
 //100%
 INCLUDE_ASM("visualfx/worldlightman", cCheatFX_resetStates__FPv);
@@ -758,9 +751,7 @@ INCLUDE_ASM("visualfx/worldlightman", cCheatFX_update);
 // PORT: called for effect only; bound by asm label so the call has no value
 void cCheatFX_resetStates_v(void* self) __asm__("cCheatFX_resetStates__FPv");
 extern "C" void cCheatFX_updateState(cCheatFX* self);
-extern int cCheatFX_m_resetStates;
 
-extern t4Vector t4vect_Origin;
 
 /**
  * Runs the rider's cheat for a tick: reads the entered inputs and, while the cheat is on, applies its rider
@@ -775,9 +766,9 @@ void cCheatFX::update()
     if (isComputer() != 0) {
         return;
     }
-    if (cCheatFX_m_resetStates >= 2) {
+    if (cCheatFX::m_resetStates >= 2) {
         cCheatFX_resetStates_v(this);
-        cCheatFX_m_resetStates--;
+        cCheatFX::m_resetStates--;
     }
     updateState();
     SSXApp->BE->getInterface(7);
@@ -852,9 +843,6 @@ void cCheatFX::render()
 //100%
 INCLUDE_ASM("visualfx/worldlightman", cCheatFX_updateState);
 #ifdef SKIP_ASM
-
-extern signed char cCheatFX_m_cheatStateEnterCounts[];
-extern int cCheatFX_m_resetStates;
 extern "C" void cCheatFX_clearInput(cCheatFX* self);
 extern "C" int cCheatFX_getInput(cCheatFX* self);
 
@@ -865,9 +853,9 @@ extern "C" int cCheatFX_getInput(cCheatFX* self);
  * m_misc (set by cCheatFX_setCheatInput), cleared by cCheatFX_clearInput. With no input it clears the held bit 0 of
  * m_misc; while bit 0 is set further input is ignored, so each press counts once. kCheat_Failed (-1): a handplant
  * starts the code again (state, index, count and misc 0). kCheat_Entering (0): a boost counts up m_count; a jump
- * compares m_count with cCheatFX_m_cheatStateEnterCounts[m_index] and either advances m_index (after kCheatCodeSteps
+ * compares m_count with cCheatFX::m_cheatStateEnterCounts[m_index] and either advances m_index (after kCheatCodeSteps
  * steps, kCheat_On) or drops to kCheat_Failed. kCheat_On (1): a jump and a handplant together set
- * cCheatFX_m_resetStates to 8; otherwise a handplant toggles bit 1 of m_misc. cCheatFX_update calls it.
+ * cCheatFX::m_resetStates to 8; otherwise a handplant toggles bit 1 of m_misc. cCheatFX_update calls it.
  */
 void cCheatFX::updateState()
 {
@@ -894,7 +882,7 @@ void cCheatFX::updateState()
         if (cheatInput & kCheatBit_Boost) {
             m_cheatState.m_count++;
         } else if (cheatInput & kCheatBit_Jump) {
-            if (m_cheatState.m_count == cCheatFX_m_cheatStateEnterCounts[(signed char)m_cheatState.m_index]) {
+            if (m_cheatState.m_count == cCheatFX::m_cheatStateEnterCounts[(signed char)m_cheatState.m_index]) {
                 m_cheatState.m_count = 0;
                 m_cheatState.m_index++;
                 if (m_cheatState.m_index == tCheatState::kCheatCodeSteps) {
@@ -909,7 +897,7 @@ void cCheatFX::updateState()
         break;
     case tCheatState::kCheat_On:
         if (cheatInput == (kCheatBit_Jump | kCheatBit_Handplant)) {
-            cCheatFX_m_resetStates = 8;
+            cCheatFX::m_resetStates = 8;
         } else if (cheatInput & kCheatBit_Handplant) {
             m_cheatState.m_misc ^= 2;
         }
@@ -955,7 +943,7 @@ INCLUDE_ASM("visualfx/worldlightman", cCheatFX_setCheatInput);
  *
  * The rider code sends them: kCheatInput_Boost on a boost press, kCheatInput_Jump on a jump press,
  * kCheatInput_Handplant from the handplant check. kCheatCodeSteps (9) counted steps that match
- * cCheatFX_m_cheatStateEnterCounts turn the cheat on.
+ * cCheatFX::m_cheatStateEnterCounts turn the cheat on.
  *
  * @param type  the input, an eCheatInput (On Tour flag)
  */
@@ -1027,44 +1015,22 @@ INCLUDE_ASM("visualfx/worldlightman", func_002F6B88);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 CFM_SAV_DECLARE(visualfx)
-extern float cAngerFX_aggression4Colour[4];
-extern float cAngerFX_aggression3Colour[4];
-extern float cAngerFX_aggression2Colour[4];
-extern float cAngerFX_aggressionLowColour[4];
 extern float D_004FAAF0[4];
-extern tARGB ColourScale;
 extern float D_004FAB10[4];
-extern tARGB kDefaultGroundColour;
 extern float D_004FAB30[4];
-extern tARGB kDefaultLightMapColour;
 extern float D_004FAB50[4];
-extern tARGB kSunColour;
 extern float D_004FAB70[4];
-extern tARGB kLens0Colour;
 extern float D_004FAB90[4];
-extern tARGB kLens1Colour;
 extern float D_004FABB0[4];
-extern tARGB kLens2Colour;
 extern float D_004FABD0[4];
-extern tARGB kLens3Colour;
 extern float D_004FABF0[4];
-extern tARGB kLens4Colour;
 extern float D_004FAC10[4];
-extern tARGB kLens5Colour;
 extern float D_004FAC30[4];
-extern tARGB kLens6Colour;
 extern float D_004FAC50[4];
-extern tARGB kLens7Colour;
 extern float D_004FAC70[4];
-extern tARGB kLens8Colour;
-extern int kAnimIDInvalid_visualfx;
-extern int kNullNameField_visualfx;
-extern int kNullNameField_visualfx_word1;
 WPR_DECLARE(visualfx)
-extern float kBeamPulseRate;
 extern int cRenderStateMan_m_customIrradiance;
 extern int D_004A55B4;
-extern t2Vector kSplashScreenCenter;
 struct sWlV3 {
     float x, y, z;
     sWlV3() {}
@@ -1095,11 +1061,10 @@ struct sWlRsm {
 inline void* operator new[](unsigned int, void* p) { return p; }
 extern sWlAvElem vertlist[];
 extern sWlAvElem collisionvertlist[];
-extern sWlFx cAvalanche_m_activeNodes[];
+extern sWlFx cAvalanche_m_activeNodes_view[] __asm__("cAvalanche_m_activeNodes");
 #if !RETAIL_VTABLES
 // The host's nodes: tActiveAvalancheNode is 0x300 bytes there (sWlFx's 0x2F0 is retail's), in avalanche.cpp's host
 // storage of the label.
-extern tActiveAvalancheNode cAvalanche_m_activeNodesHost[64] __asm__("cAvalanche_m_activeNodes");
 #endif /* !RETAIL_VTABLES */
 // one past the end of cAvalanche_m_activeNodes[64] (the linker names that address cRenderStateMan_m_state)
 extern sWlFx cRenderStateMan_m_state_end[] __asm__("cRenderStateMan_m_state");
@@ -1107,12 +1072,11 @@ extern sWlRsm cRenderStateMan_m_state[];
 // Static constructors/destructors of this lump: the colour table, the avalanche particle
 // arrays and fx objects (vertlist, collisionvertlist, cAvalanche_m_activeNodes), the render-state
 // entries (cRenderStateMan_m_state) and the light colour presets.
-void sti_002F6B88(int init, int prio) __asm__("func_002F6B88");
 /**
  * Runs the static constructors (@p init nonzero) or destructors (@p init 0) of this visual-effects unit's globals.
  *
  * Acts only for @p prio DEFAULT_INIT_PRIORITY (0xFFFF). Construction fills the colour preset table
- * cfm_sav_*..cAngerFX_aggressionLowColour (a, r, g, b), sets the region type constants kWPR_MusicTrigger..kWPR_Danger
+ * cfm_sav_*..cAngerFX::aggressionLowColour (a, r, g, b), sets the region type constants kWPR_MusicTrigger..kWPR_Danger
  * to 0..13, constructs vertlist (2048), collisionvertlist (64) and cAvalanche_m_activeNodes (64, each with a
  * cDynamicColourEmitter at +0xD0), sets kBeamPulseRate to 2 pi, constructs the 8 cRenderStateMan_m_state rows, clears
  * the custom irradiance name cRenderStateMan_m_customIrradiance, copies presets into the colours
@@ -1123,40 +1087,40 @@ void sti_002F6B88(int init, int prio) __asm__("func_002F6B88");
  * @param init  nonzero to construct, 0 to destroy
  * @param prio  the init priority; only DEFAULT_INIT_PRIORITY does anything
  */
-void sti_002F6B88(int init, int prio)
+void func_002F6B88(int init, int prio)
 {
     if (prio == DEFAULT_INIT_PRIORITY) {
         if (init) {
             CFM_SAV_CONSTRUCT(visualfx);
             *(char*)&kAnimIDInvalid_visualfx = -1;
             kAnimIDInvalid_visualfx = (kAnimIDInvalid_visualfx & 0xFF) | 0xFFFFFF00u;
-            cAngerFX_aggression4Colour[0] = 1.0f;
-            cAngerFX_aggression4Colour[1] = 1.0f;
+            cAngerFX::aggression4Colour[0] = 1.0f;
+            cAngerFX::aggression4Colour[1] = 1.0f;
             // LENS0's .B is 0.0f; a plain 0.0f here compiles differently
-            cAngerFX_aggression4Colour[2] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_visualfx.B;
-            cAngerFX_aggression4Colour[3] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_visualfx.B;
-            cAngerFX_aggression3Colour[0] = 1.0f;
-            cAngerFX_aggression3Colour[1] = 1.0f;
-            cAngerFX_aggression3Colour[2] = 0.5f;
-            cAngerFX_aggression3Colour[3] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_visualfx.B;
-            cAngerFX_aggression2Colour[0] = 1.0f;
-            cAngerFX_aggression2Colour[1] = 1.0f;
-            cAngerFX_aggression2Colour[2] = 1.0f;
-            cAngerFX_aggression2Colour[3] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_visualfx.B;
-            cAngerFX_aggressionLowColour[0] = 1.0f;
-            cAngerFX_aggressionLowColour[1] = 1.0f;
-            cAngerFX_aggressionLowColour[2] = 1.0f;
-            cAngerFX_aggressionLowColour[3] = 1.0f;
+            cAngerFX::aggression4Colour[2] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_visualfx.B;
+            cAngerFX::aggression4Colour[3] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_visualfx.B;
+            cAngerFX::aggression3Colour[0] = 1.0f;
+            cAngerFX::aggression3Colour[1] = 1.0f;
+            cAngerFX::aggression3Colour[2] = 0.5f;
+            cAngerFX::aggression3Colour[3] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_visualfx.B;
+            cAngerFX::aggression2Colour[0] = 1.0f;
+            cAngerFX::aggression2Colour[1] = 1.0f;
+            cAngerFX::aggression2Colour[2] = 1.0f;
+            cAngerFX::aggression2Colour[3] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_visualfx.B;
+            cAngerFX::aggressionLowColour[0] = 1.0f;
+            cAngerFX::aggressionLowColour[1] = 1.0f;
+            cAngerFX::aggressionLowColour[2] = 1.0f;
+            cAngerFX::aggressionLowColour[3] = 1.0f;
             kNullNameField_visualfx_word1 = 0;
             kNullNameField_visualfx = 0;
             WPR_CONSTRUCT(visualfx);
             new (vertlist) sWlAvElem[2048];
             new (collisionvertlist) sWlAvElem[64];
 #if RETAIL_VTABLES
-            new (cAvalanche_m_activeNodes) sWlFx[64];
+            new (cAvalanche_m_activeNodes_view) sWlFx[64];
 #else
             for (int node = 0; node < 64; node++) {
-                new (&cAvalanche_m_activeNodesHost[node]) tActiveAvalancheNode;
+                new (&cAvalanche_m_activeNodes[node]) tActiveAvalancheNode;
             }
 #endif /* RETAIL_VTABLES */
             kBeamPulseRate = deg2rad(360.0f);
@@ -1229,18 +1193,18 @@ void sti_002F6B88(int init, int prio)
             new (&kLens8Colour) tARGB(cfm_sav_Render_Halo_SUN_LENS8_kLens8Colour_visualfx);
         } else {
 #if RETAIL_VTABLES
-            if (cAvalanche_m_activeNodes != 0) {
+            if (cAvalanche_m_activeNodes_view != 0) {
                 sWlFx* avalancheNode = cRenderStateMan_m_state_end;
-                if (cAvalanche_m_activeNodes != cRenderStateMan_m_state_end) {
+                if (cAvalanche_m_activeNodes_view != cRenderStateMan_m_state_end) {
                     do {
                         avalancheNode--;
                         _$_20tActiveAvalancheNode(avalancheNode, 0);
-                    } while (avalancheNode != cAvalanche_m_activeNodes);
+                    } while (avalancheNode != cAvalanche_m_activeNodes_view);
                 }
             }
 #else
             for (int node = 64; node-- > 0;) {
-                cAvalanche_m_activeNodesHost[node].~tActiveAvalancheNode();
+                cAvalanche_m_activeNodes[node].~tActiveAvalancheNode();
             }
 #endif /* RETAIL_VTABLES */
         }
@@ -1251,8 +1215,6 @@ void sti_002F6B88(int init, int prio)
 //100%
 INCLUDE_ASM("visualfx/worldlightman", getIdentityMatrixPtr);
 #ifdef SKIP_ASM
-extern t4Matrix t4mat_Identity;
-
 /**
  * Returns the identity matrix t4mat_Identity.
  *
@@ -1592,8 +1554,7 @@ bool cReplay::isRecording() const
 //100%
 INCLUDE_ASM("visualfx/worldlightman", cVisualEffect__cVisualEffect);
 #ifdef SKIP_ASM
-extern void* cVisualEffect_vtbl[];
-void operator_delete(int*);
+extern void* cVisualEffect_vtbl_view[] __asm__("cVisualEffect_vtbl");
 
 /**
  * Destroys a visual effect: re-installs the base vtable cVisualEffect_vtbl and frees the object when bit 0 of @p flags is set.
@@ -1606,7 +1567,7 @@ void operator_delete(int*);
 extern "C" void cVisualEffect__cVisualEffect(cVisualEffect* self, int flags)
 {
 #if RETAIL_VTABLES
-    *(void***)self = cVisualEffect_vtbl;
+    *(void***)self = cVisualEffect_vtbl_view;
 #else
     self->cVisualEffect::~cVisualEffect();
 #endif /* RETAIL_VTABLES */
@@ -1656,8 +1617,6 @@ void cVisualEffect::deferredRender()
 //100%
 INCLUDE_ASM("visualfx/worldlightman", cAvalanche_cAvalanche);
 #ifdef SKIP_ASM
-extern void* cAvalanche_vtbl[];
-
 /**
  * Constructs an avalanche manager: installs cAvalanche_vtbl and runs init; the out-of-line copy of the inline
  * cAvalanche constructor.
@@ -1680,35 +1639,31 @@ extern "C" void* cAvalanche_cAvalanche(cAvalanche* self)
 //100%
 INCLUDE_ASM("visualfx/worldlightman", cAvalanche_Enable);
 #ifdef SKIP_ASM
-extern int cAvalanche_m_Enable;
-
 /**
- * Returns the address of the avalanche setting cAvalanche_m_Enable.
+ * Returns the address of the avalanche setting cAvalanche::m_Enable.
  *
  * The C definition takes no arguments; the accessor's this register is ignored. Nothing in the retail code references
  * it.
  *
- * @return pointer to cAvalanche_m_Enable
+ * @return pointer to cAvalanche::m_Enable
  */
 int* cAvalanche::Enable() {
-    return &cAvalanche_m_Enable;
+    return &cAvalanche::m_Enable;
 }
 #endif
 //100%
 INCLUDE_ASM("visualfx/worldlightman", cAvalanche_Recalc);
 #ifdef SKIP_ASM
-extern int cAvalanche_m_Recalc;
-
 /**
- * Returns the address of the avalanche setting cAvalanche_m_Recalc.
+ * Returns the address of the avalanche setting cAvalanche::m_Recalc.
  *
  * The C definition takes no arguments; the accessor's this register is ignored. Nothing in the retail code references
  * it.
  *
- * @return pointer to cAvalanche_m_Recalc
+ * @return pointer to cAvalanche::m_Recalc
  */
 int* cAvalanche::Recalc() {
-    return &cAvalanche_m_Recalc;
+    return &cAvalanche::m_Recalc;
 }
 #endif
 //100%
@@ -1717,7 +1672,7 @@ INCLUDE_ASM("visualfx/worldlightman", cAvalanche_Brightness);
 extern int cAvalanche_m_Brightness;
 
 /**
- * Returns the address of the avalanche setting cAvalanche_m_Brightness (the word after cAvalanche_m_Recalc).
+ * Returns the address of the avalanche setting cAvalanche_m_Brightness (the word after cAvalanche::m_Recalc).
  *
  * The C definition takes no arguments; the accessor's this register is ignored. Nothing in the retail code references
  * it.
@@ -1731,86 +1686,76 @@ int* cAvalanche::Brightness() {
 //100%
 INCLUDE_ASM("visualfx/worldlightman", cAvalanche_UseLightMapColour);
 #ifdef SKIP_ASM
-extern int cAvalanche_m_UseLightMapColour;
-
 /**
- * Returns the address of the avalanche setting cAvalanche_m_UseLightMapColour.
+ * Returns the address of the avalanche setting cAvalanche::m_UseLightMapColour.
  *
  * The C definition takes no arguments; the accessor's this register is ignored. Nothing in the retail code references
  * it.
  *
- * @return pointer to cAvalanche_m_UseLightMapColour
+ * @return pointer to cAvalanche::m_UseLightMapColour
  */
 int* cAvalanche::UseLightMapColour() {
-    return &cAvalanche_m_UseLightMapColour;
+    return &cAvalanche::m_UseLightMapColour;
 }
 #endif
 //100%
 INCLUDE_ASM("visualfx/worldlightman", cAvalanche_UseEndColour);
 #ifdef SKIP_ASM
-extern int cAvalanche_m_UseEndColour;
-
 /**
- * Returns the address of the avalanche setting cAvalanche_m_UseEndColour.
+ * Returns the address of the avalanche setting cAvalanche::m_UseEndColour.
  *
  * The C definition takes no arguments; the accessor's this register is ignored. Nothing in the retail code references
  * it.
  *
- * @return pointer to cAvalanche_m_UseEndColour
+ * @return pointer to cAvalanche::m_UseEndColour
  */
 int* cAvalanche::UseEndColour() {
-    return &cAvalanche_m_UseEndColour;
+    return &cAvalanche::m_UseEndColour;
 }
 #endif
 //100%
 INCLUDE_ASM("visualfx/worldlightman", cAvalanche_SquareLerp);
 #ifdef SKIP_ASM
-extern int cAvalanche_m_SquareLerp;
-
 /**
- * Returns the address of the avalanche setting cAvalanche_m_SquareLerp.
+ * Returns the address of the avalanche setting cAvalanche::m_SquareLerp.
  *
  * The C definition takes no arguments; the accessor's this register is ignored. Nothing in the retail code references
  * it.
  *
- * @return pointer to cAvalanche_m_SquareLerp
+ * @return pointer to cAvalanche::m_SquareLerp
  */
 int* cAvalanche::SquareLerp() {
-    return &cAvalanche_m_SquareLerp;
+    return &cAvalanche::m_SquareLerp;
 }
 #endif
 //100%
 INCLUDE_ASM("visualfx/worldlightman", cAvalanche_Save);
 #ifdef SKIP_ASM
-extern int cAvalanche_m_Save;
-
 /**
- * Returns the address of the avalanche setting cAvalanche_m_Save.
+ * Returns the address of the avalanche setting cAvalanche::m_Save.
  *
  * The C definition takes no arguments; the accessor's this register is ignored. Nothing in the retail code references
  * it.
  *
- * @return pointer to cAvalanche_m_Save
+ * @return pointer to cAvalanche::m_Save
  */
 int* cAvalanche::Save() {
-    return &cAvalanche_m_Save;
+    return &cAvalanche::m_Save;
 }
 #endif
 //100%
 INCLUDE_ASM("visualfx/worldlightman", cAvalanche_Load);
 #ifdef SKIP_ASM
-extern int cAvalanche_m_Load;
-
 /**
- * Returns the address of the avalanche setting cAvalanche_m_Load.
+ * Returns the address of the avalanche setting cAvalanche::m_Load.
  *
  * The C definition takes no arguments; the accessor's this register is ignored. Nothing in the retail code references
  * it.
  *
- * @return pointer to cAvalanche_m_Load
+ * @return pointer to cAvalanche::m_Load
  */
 int* cAvalanche::Load() {
-    return &cAvalanche_m_Load;
+    return &cAvalanche::m_Load;
 }
 #endif
 //100%
@@ -1833,69 +1778,61 @@ int* cAvalanche::MinImpactVelocity() {
 //100%
 INCLUDE_ASM("visualfx/worldlightman", cAvalanche_RenderEmitters);
 #ifdef SKIP_ASM
-extern int cAvalanche_m_RenderEmitters;
-
 /**
- * Returns the address of the avalanche setting cAvalanche_m_RenderEmitters.
+ * Returns the address of the avalanche setting cAvalanche::m_RenderEmitters.
  *
  * The C definition takes no arguments; the accessor's this register is ignored. Nothing in the retail code references
  * it.
  *
- * @return pointer to cAvalanche_m_RenderEmitters
+ * @return pointer to cAvalanche::m_RenderEmitters
  */
 int* cAvalanche::RenderEmitters() {
-    return &cAvalanche_m_RenderEmitters;
+    return &cAvalanche::m_RenderEmitters;
 }
 #endif
 //100%
 INCLUDE_ASM("visualfx/worldlightman", cAvalanche_RenderLines);
 #ifdef SKIP_ASM
-extern int cAvalanche_m_RenderLines;
-
 /**
- * Returns the address of the avalanche setting cAvalanche_m_RenderLines (the word before cAvalanche_m_Trigger).
+ * Returns the address of the avalanche setting cAvalanche::m_RenderLines (the word before cAvalanche::m_Trigger).
  *
  * The C definition takes no arguments; the accessor's this register is ignored. Nothing in the retail code references
  * it.
  *
- * @return pointer to cAvalanche_m_RenderLines
+ * @return pointer to cAvalanche::m_RenderLines
  */
 int* cAvalanche::RenderLines() {
-    return &cAvalanche_m_RenderLines;
+    return &cAvalanche::m_RenderLines;
 }
 #endif
 //100%
 INCLUDE_ASM("visualfx/worldlightman", cAvalanche_Trigger);
 #ifdef SKIP_ASM
-extern int cAvalanche_m_Trigger;
-
 /**
- * Returns the address of the avalanche setting cAvalanche_m_Trigger.
+ * Returns the address of the avalanche setting cAvalanche::m_Trigger.
  *
  * The C definition takes no arguments; the accessor's this register is ignored. Nothing in the retail code references
  * it.
  *
- * @return pointer to cAvalanche_m_Trigger
+ * @return pointer to cAvalanche::m_Trigger
  */
 int* cAvalanche::Trigger() {
-    return &cAvalanche_m_Trigger;
+    return &cAvalanche::m_Trigger;
 }
 #endif
 //100%
 INCLUDE_ASM("visualfx/worldlightman", cAvalanche_Update);
 #ifdef SKIP_ASM
-extern int cAvalanche_m_Update;
-
 /**
- * Returns the address of the avalanche setting cAvalanche_m_Update.
+ * Returns the address of the avalanche setting cAvalanche::m_Update.
  *
  * The C definition takes no arguments; the accessor's this register is ignored. Nothing in the retail code references
  * it.
  *
- * @return pointer to cAvalanche_m_Update
+ * @return pointer to cAvalanche::m_Update
  */
 int* cAvalanche::Update() {
-    return &cAvalanche_m_Update;
+    return &cAvalanche::m_Update;
 }
 #endif
 //100%
@@ -2003,18 +1940,16 @@ int* cAvalanche::RandomBounceVelocityScale() {
 //100%
 INCLUDE_ASM("visualfx/worldlightman", cAvalanche_AvalancheId);
 #ifdef SKIP_ASM
-extern int cAvalanche_m_AvalancheId;
-
 /**
- * Returns the address of the avalanche setting cAvalanche_m_AvalancheId.
+ * Returns the address of the avalanche setting cAvalanche::m_AvalancheId.
  *
  * The C definition takes no arguments; the accessor's this register is ignored. Nothing in the retail code references
  * it.
  *
- * @return pointer to cAvalanche_m_AvalancheId
+ * @return pointer to cAvalanche::m_AvalancheId
  */
 int* cAvalanche::AvalancheId() {
-    return &cAvalanche_m_AvalancheId;
+    return &cAvalanche::m_AvalancheId;
 }
 #endif
 //100%
@@ -2140,18 +2075,16 @@ int* cAvalanche::Damping() {
 //100%
 INCLUDE_ASM("visualfx/worldlightman", cAvalanche_NumParticles);
 #ifdef SKIP_ASM
-extern int cAvalanche_m_NumParticles;
-
 /**
- * Returns the address of the avalanche setting cAvalanche_m_NumParticles.
+ * Returns the address of the avalanche setting cAvalanche::m_NumParticles.
  *
  * The C definition takes no arguments; the accessor's this register is ignored. Nothing in the retail code references
  * it.
  *
- * @return pointer to cAvalanche_m_NumParticles
+ * @return pointer to cAvalanche::m_NumParticles
  */
 int* cAvalanche::NumParticles() {
-    return &cAvalanche_m_NumParticles;
+    return &cAvalanche::m_NumParticles;
 }
 #endif
 //100%
@@ -2225,7 +2158,6 @@ int* cAvalanche::Seed() {
 //100%
 INCLUDE_ASM("visualfx/worldlightman", cAvalanche_unresolve);
 #ifdef SKIP_ASM
-
 /**
  * Calls cAvalanche_reset, passing its argument registers through untouched.
  *
@@ -2238,33 +2170,29 @@ void cAvalanche::unresolve() {
 //100%
 INCLUDE_ASM("visualfx/worldlightman", cAvalanche_fileDataDeleteable);
 #ifdef SKIP_ASM
-extern int cAvalanche_m_fileDataDeleteable;
-
 /**
- * Returns cAvalanche_m_fileDataDeleteable.
+ * Returns cAvalanche::m_fileDataDeleteable.
  *
  * Nothing in the retail code references it.
  *
  * @return the flag
  */
 int cAvalanche::fileDataDeleteable() {
-    return cAvalanche_m_fileDataDeleteable;
+    return cAvalanche::m_fileDataDeleteable;
 }
 #endif
 //100%
 INCLUDE_ASM("visualfx/worldlightman", cAvalanche_isBadCookie);
 #ifdef SKIP_ASM
-extern int cAvalanche_m_badCookie;
-
 /**
- * Returns cAvalanche_m_badCookie.
+ * Returns cAvalanche::m_badCookie.
  *
  * Nothing in the retail code references it.
  *
  * @return the flag
  */
 int cAvalanche::isBadCookie() {
-    return cAvalanche_m_badCookie;
+    return cAvalanche::m_badCookie;
 }
 #endif
 //100%
@@ -2361,9 +2289,6 @@ cPowerUpFXToggles::~cPowerUpFXToggles()
 //100%
 INCLUDE_ASM("visualfx/worldlightman", cFogParticleMan__cFogParticleMan);
 #ifdef SKIP_ASM
-extern void* cFogParticleMan_vtbl[];
-void operator_delete(int*);
-
 /**
  * Destroys the fog particle manager.
  *
@@ -2530,9 +2455,6 @@ int cTransitionMan::IsUsingTexture()
 //100%
 INCLUDE_ASM("visualfx/worldlightman", cTransitionObj__cTransitionObj);
 #ifdef SKIP_ASM
-extern void* cTransitionObj_vtbl[];
-extern "C" void cTransitionObj_operator_delete(void* p);
-
 /**
  * Destroys a screen transition object and returns its buffer to the pool.
  *
@@ -2557,9 +2479,6 @@ extern "C" void cTransitionObj__cTransitionObj(void* self, int flags)
 //100%
 INCLUDE_ASM("visualfx/worldlightman", cFade_TObj__cFade_TObj);
 #ifdef SKIP_ASM
-extern void* cTransitionObj_vtbl[];
-extern "C" void cTransitionObj_operator_delete(void* p);
-
 /**
  * Destroys a fade transition object: stores the base vtable (cTransitionObj_vtbl), then releases its slot when asked to.
  *
@@ -2584,8 +2503,6 @@ extern "C" void cFade_TObj__cFade_TObj(cFade_TObj* self, int flags)
 //100%
 INCLUDE_ASM("visualfx/worldlightman", cFade_TObj_cFade_TObj);
 #ifdef SKIP_ASM
-
-extern void* cFade_TObj_vtbl[];
 void cTransitionObj_cTransitionObj(void* self) __asm__("cTransitionObj_cTransitionObj__FPv");
 
 /**
@@ -2613,9 +2530,6 @@ extern "C" void* cFade_TObj_cFade_TObj(cFade_TObj* self, tARGB colour)
 //100%
 INCLUDE_ASM("visualfx/worldlightman", cWipe_TObj__cWipe_TObj);
 #ifdef SKIP_ASM
-extern void* cTransitionObj_vtbl[];
-extern "C" void cTransitionObj_operator_delete(void* p);
-
 /**
  * Destroys a wipe transition object: stores the base vtable (cTransitionObj_vtbl), then releases its slot when asked to.
  *
@@ -2640,9 +2554,6 @@ extern "C" void cWipe_TObj__cWipe_TObj(cWipe_TObj* self, int flags)
 //100%
 INCLUDE_ASM("visualfx/worldlightman", cCircle_TObj__cCircle_TObj);
 #ifdef SKIP_ASM
-extern void* cTransitionObj_vtbl[];
-extern "C" void cTransitionObj_operator_delete(void* p);
-
 /**
  * Destroys a circle transition object: stores the base vtable (cTransitionObj_vtbl), then releases its slot when asked
  * to.
@@ -2724,9 +2635,6 @@ extern "C" void cObjNode__cObjNode(cObjNode* self, int flags) __asm__("_$_8cObjN
 //100%
 INCLUDE_ASM("visualfx/worldlightman", cCutSceneTransitionMan__cCutSceneTransitionMan__FPv);
 #ifdef SKIP_ASM
-void cCutSceneTransitionMan__cCutSceneTransitionMan(void* vself, int flags)
-    __asm__("cCutSceneTransitionMan__cCutSceneTransitionMan__FPv");
-
 /**
  * Destroys the cut-scene transition manager through the cObjNode destructor (_$_8cObjNode).
  *
@@ -2846,9 +2754,6 @@ cFlags::~cFlags()
 //100%
 INCLUDE_ASM("visualfx/worldlightman", cVisualEffectsMan__cVisualEffectsMan);
 #ifdef SKIP_ASM
-extern void* cVisualEffectsMan_vtbl[];
-void operator_delete(int*);
-
 /**
  * Destroys the visual effects manager base: the out-of-line copy of the inline ~cVisualEffectsMan.
  *
@@ -2872,9 +2777,6 @@ extern "C" void cVisualEffectsMan__cVisualEffectsMan(cVisualEffectsMan* self, in
 //100%
 INCLUDE_ASM("visualfx/worldlightman", cAIVisualEffectsMan__cAIVisualEffectsMan);
 #ifdef SKIP_ASM
-extern void* cAIVisualEffectsMan_vtbl[];
-void operator_delete(int*);
-
 /**
  * Destroys the AI-rider visual effects manager base.
  *
@@ -2895,7 +2797,6 @@ extern "C" void cAIVisualEffectsMan__cAIVisualEffectsMan(cAIVisualEffectsMan* se
 }
 #endif
 
-extern "C" void func_002F6B88(int, int);
 
 //99.38%
 INCLUDE_ASM("visualfx/worldlightman", func_002F8370__FPv);
@@ -2928,10 +2829,8 @@ void func_002F8390(void* self)
 //100%
 INCLUDE_ASM("visualfx/worldlightman", cAttachedEmitterFX_fillEmitterTypes0To9);
 #ifdef SKIP_ASM
-extern tAttachedEmitterTypeData* cAttachedEmitterFX_mEmitterDataArray;
-
 /**
- * Fills attached-emitter types 0 to 9 of the table cAttachedEmitterFX_mEmitterDataArray (tAttachedEmitterTypeData
+ * Fills attached-emitter types 0 to 9 of the table cAttachedEmitterFX::mEmitterDataArray (tAttachedEmitterTypeData
  * records).
  *
  * cAttachedEmitterFX_loadEmitterTypes allocates the 20-record table (5440 bytes, "AttachedEmitterTypeData") and then calls this and
@@ -2939,7 +2838,7 @@ extern tAttachedEmitterTypeData* cAttachedEmitterFX_mEmitterDataArray;
  */
 void cAttachedEmitterFX::fillEmitterTypes0To9()
 {
-    tAttachedEmitterTypeData* emitterTypes = cAttachedEmitterFX_mEmitterDataArray;
+    tAttachedEmitterTypeData* emitterTypes = cAttachedEmitterFX::mEmitterDataArray;
     emitterTypes[0].particle.NumParticles = 1;
     emitterTypes[0].particle.NumBlur = 0;
     emitterTypes[0].particle.Duration = -1.0f;
@@ -3626,11 +3525,11 @@ void cAttachedEmitterFX::fillEmitterTypes0To9()
 //100%
 INCLUDE_ASM("visualfx/worldlightman", func_002F8FF8__FPv);
 #ifdef SKIP_ASM
-void func_002F8FF8(void* self) __asm__("func_002F8FF8__FPv");
 /**
  * Does nothing.
  *
- * cAttachedEmitterFX_freeEmitterTypes calls it, with func_002FA5F8__FPv, before freeing the attached-emitter type table cAttachedEmitterFX_mEmitterDataArray.
+ * cAttachedEmitterFX_freeEmitterTypes calls it, with func_002FA5F8__FPv, before freeing the attached-emitter type
+ * table cAttachedEmitterFX::mEmitterDataArray.
  */
 void func_002F8FF8(void* self)
 {
@@ -3676,7 +3575,6 @@ extern "C" void func_002F9040(int initialize, int priority)
 }
 #endif
 
-extern "C" void func_002F9040(int, int);
 
 //99.38%
 INCLUDE_ASM("visualfx/worldlightman", func_002F9818__FPv);
@@ -3693,17 +3591,15 @@ void func_002F9818(void* self)
 //100%
 INCLUDE_ASM("visualfx/worldlightman", cAttachedEmitterFX_fillEmitterTypes10To19);
 #ifdef SKIP_ASM
-extern tAttachedEmitterTypeData* cAttachedEmitterFX_mEmitterDataArray;
-
 /**
- * Fills attached-emitter types 10 to 19 of the table cAttachedEmitterFX_mEmitterDataArray (tAttachedEmitterTypeData
+ * Fills attached-emitter types 10 to 19 of the table cAttachedEmitterFX::mEmitterDataArray (tAttachedEmitterTypeData
  * records).
  *
  * cAttachedEmitterFX_loadEmitterTypes calls it right after cAttachedEmitterFX_fillEmitterTypes0To9 (types 0 to 9).
  */
 void cAttachedEmitterFX::fillEmitterTypes10To19()
 {
-    tAttachedEmitterTypeData* emitterTypes = cAttachedEmitterFX_mEmitterDataArray;
+    tAttachedEmitterTypeData* emitterTypes = cAttachedEmitterFX::mEmitterDataArray;
     emitterTypes[10].particle.NumParticles = 5;
     emitterTypes[10].particle.NumBlur = 0;
     emitterTypes[10].particle.Duration = -1.0f;
@@ -4390,11 +4286,11 @@ void cAttachedEmitterFX::fillEmitterTypes10To19()
 //100%
 INCLUDE_ASM("visualfx/worldlightman", func_002FA5F8__FPv);
 #ifdef SKIP_ASM
-void func_002FA5F8(void* self) __asm__("func_002FA5F8__FPv");
 /**
  * Does nothing.
  *
- * cAttachedEmitterFX_freeEmitterTypes calls it after func_002F8FF8__FPv, before freeing the attached-emitter type table cAttachedEmitterFX_mEmitterDataArray.
+ * cAttachedEmitterFX_freeEmitterTypes calls it after func_002F8FF8__FPv, before freeing the attached-emitter type
+ * table cAttachedEmitterFX::mEmitterDataArray.
  */
 void func_002FA5F8(void* self)
 {
@@ -4440,7 +4336,6 @@ extern "C" void func_002FA640(int initialize, int priority)
 }
 #endif
 
-extern "C" void func_002FA640(int, int);
 
 //99.38%
 INCLUDE_ASM("visualfx/worldlightman", func_002FAE18__FPv);

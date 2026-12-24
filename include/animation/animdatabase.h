@@ -12,10 +12,10 @@
 // ai: cAI_purgeAnims) and reads the bank's Anims (+0x8) and Tags (+0x10).
 
 #include "layout.h"
+#include "bx/memory.h"
 
 struct cAdfDataSource;
 
-void operator_delete(int* p);
 
 struct cAnimDataBase {
     cAdfDataSource* DataSources[255];   // 0x000 [O]; [P] "id != 255"; [U] DataSources[id & 0xFF] -> the bank
@@ -34,5 +34,10 @@ CHECK_SIZE(cAnimDataBase, 0x3FC);
 // [O] static cAnimDataBase* cAnimDataBase::TheAnimDataBase (On Tour globals: cAnimDataBase *); [P] assert
 // "TheAnimDataBase"; [U] loaded, then indexed (lw (id & 0xFF) << 2).
 extern cAnimDataBase* cAnimDataBase_TheAnimDataBase;
+
+extern "C" void dma_copyFromScratchpad(int sadr, unsigned int madr, int qwc, int flags);
+extern "C" void dma_copyToScratchpad(unsigned int madr, int sadr, int qwc, int flags);
+extern "C" void dma_sendGifChain(unsigned int tadr, int flags);
+extern "C" void dma_sendGifNormal(unsigned int madr, int qwc, int flags);
 
 #endif /* ANIMATION_ANIMDATABASE_H */

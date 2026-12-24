@@ -22,12 +22,18 @@
 #include "ui/uistate.h"
 #include "be/be.h"
 #include "be/beintplayer.h"
+#include "be/beintoption.h"
+#include "bx/bxutil.h"
+#include "bx/memory.h"
+#include "ealib/mem.h"
+#include "ealib/snd.h"
+#include "fe/ovstate.h"
+#include "libc.h"
+#include "sound/audiointerface.h"
 //100%
 INCLUDE_ASM("sound/bankmanager", cBankInstance_AllocMem);
 #ifdef SKIP_ASM
-extern cBankManager* gpBankManager;
 extern char str_StaticSoundMem[];
-extern "C" void* MEM_alloc(void* a0, int a1, int a2);
 #include "sound/soundsys.h"
 
 /**
@@ -68,10 +74,6 @@ void* cBankInstance::AllocMem(int size, int extra, int tag)
 //100%
 INCLUDE_ASM("sound/bankmanager", cBankInstance_DeallocMem);
 #ifdef SKIP_ASM
-extern "C" void* MEM_free(void* self);
-extern cBankManager* gpBankManager;
-
-
 /**
  * Unloads the bank and frees the memory it was given.
  *
@@ -139,7 +141,6 @@ void cBankInstance::ShareBank(cBankInstance* src)
 //100%
 INCLUDE_ASM("sound/bankmanager", cBankInstance_UnshareBank);
 #ifdef SKIP_ASM
-
 /**
  * Takes the bank out of the ring of banks sharing one block of memory.
  *
@@ -197,8 +198,6 @@ void cBankInstance::Attach(void* mainMemData, int mainMemSize)
 //100%
 INCLUDE_ASM("sound/bankmanager", cBankInstance_UnAttach);
 #ifdef SKIP_ASM
-extern "C" int SNDbankremove(int id);
-
 /**
  * Detaches the bank attached by cBankInstance_Attach.
  *
@@ -221,8 +220,6 @@ void cBankInstance::UnAttach()
 //100%
 INCLUDE_ASM("sound/bankmanager", cBankInstance_IsBankLoaded);
 #ifdef SKIP_ASM
-extern "C" int strcmp(void*, void*);
-
 /**
  * Returns whether the bank holds the loaded file @p name.
  *
@@ -238,7 +235,7 @@ int cBankInstance::IsBankLoaded(void* name)
     if (status != USED) {
         return 0;
     }
-    if (strcmp(name, (char*)&mBankFilename) != 0) {
+    if (strcmp((const char*)name, (char*)&mBankFilename) != 0) {
         status = 0;
     }
     return status;
@@ -248,9 +245,6 @@ int cBankInstance::IsBankLoaded(void* name)
 //100%
 INCLUDE_ASM("sound/bankmanager", cBankInstance_OnBeginAsyncLoad);
 #ifdef SKIP_ASM
-extern cBankManager* gpBankManager;
-
-
 /**
  * Prepares a bank slot for an asynchronous load: unloads whatever it holds and marks it loading.
  *
@@ -274,7 +268,6 @@ void cBankInstance::OnBeginAsyncLoad()
 //100%
 INCLUDE_ASM("sound/bankmanager", cBankInstance_OnAsyncMainMemAlloc);
 #ifdef SKIP_ASM
-extern "C" void* MEM_alloc(void* a0, int a1, int a2);
 extern char str_DynamicSoundMem[];
 
 // PORT: real body returns the buffer; a later caller in this unit declares it void(void*, int, int)
@@ -314,10 +307,6 @@ int cBankInstance::OnAsyncMainMemSize()
 //100%
 INCLUDE_ASM("sound/bankmanager", cBankInstance_OnEndAsyncLoad);
 #ifdef SKIP_ASM
-extern "C" char* strcpy(char* dst, const char* src);
-extern cBankManager* gpBankManager;
-
-
 /**
  * Finishes a bank's asynchronous load: records the sound handle, the outcome and the file name.
  *
@@ -374,7 +363,6 @@ cBankManager::cBankManager(int count, int audioMode) : cSoundSys(audioMode), cBa
 //100%
 INCLUDE_ASM("sound/bankmanager", _$_12cBankManager);
 #ifdef SKIP_ASM
-void cMemMan_free(void*);
 extern "C" void _$_13cBankInstance(void* self, int flags);
 
 /**
@@ -436,7 +424,6 @@ void cBankManager::BANK_SyncLoad(int i, void* id, int mainMemFlag)
 //100%
 INCLUDE_ASM("sound/bankmanager", cBankManager_BANK_UnLoad);
 #ifdef SKIP_ASM
-
 /**
  * Unloads bank slot @p i: calls cBankInstance_Unload on the 0x60-byte bank instance @p i of the array at +0xACC.
  *
@@ -451,8 +438,6 @@ void cBankManager::BANK_UnLoad(int i)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/bankmanager", cBankManager_BANK_AsyncLoad);
 #ifdef SKIP_ASM
-
-
 /**
  * Queues an asynchronous load of bank file @p id into bank slot @p i, unless that slot already holds it.
  *
@@ -597,7 +582,6 @@ void cBankManager::ASYNCSYS_OnBeginAsyncLoad(int i)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/bankmanager", cBankManager_ASYNCSYS_OnAsyncMainMemAlloc);
 #ifdef SKIP_ASM
-
 /**
  * Async-loader callback that allocates a bank's main-memory buffer: forwards it to that bank's instance.
  *
@@ -659,7 +643,6 @@ void cBankManager::ASYNCSYS_OnEndAsyncLoad(int i, int soundHandle, eAsyncSysEndS
 //100%
 INCLUDE_ASM("sound/bankmanager", cSSXAudio_SetRadioMode);
 #ifdef SKIP_ASM
-extern "C" int cAudioInterface_isInGame(void);
 extern "C" void cSSXAudio_StartLocationMusic(cSSXAudio* self, int a1, int a2, int a3, int a4);
 extern "C" void cSSXAudio_PickRandomSong(cSSXAudio* self);
 
@@ -748,8 +731,6 @@ void cSSXAudio::SetRadioMode(int state)
 //100%
 INCLUDE_ASM("sound/bankmanager", cSSXAudio_SetRadioPlayList);
 #ifdef SKIP_ASM
-extern "C" int cAudioInterface_isInGame(void);
-
 static inline void bmRestartC2D0(cSSXAudio* self)
 {
     if (cAudioInterface_isInGame() == 0) {
@@ -805,9 +786,6 @@ void cSSXAudio::SetRadioPlayList(tSongMaskS key)
 //100%
 INCLUDE_ASM("sound/bankmanager", cSSXAudio_PlayLoopBeat);
 #ifdef SKIP_ASM
-extern "C" void* memset(void* dst, int c, int n);
-
-
 // The inlined SFX_Begin: push a play-option level on the shared cBankManager's cBankMonitor and record its bank /
 // patch.
 static inline void bmPush_C430(cSSXAudio* audio, int kind, int data)
@@ -921,23 +899,23 @@ void cSSXAudio::SetJumpCountdown(int val)
 INCLUDE_ASM("sound/bankmanager", cSSXAudio_UpdateAirTimeVolume);
 #ifdef SKIP_ASM
 extern "C" bool cSSXAudio_IsMusicRadioMode(cSSXAudio* self);
-extern int cSSXAudio_longAirFlag;
-extern int cSSXAudio_prevLongAirFlag;
 
 /**
  * Updates the wind sound and the music volume for the focus rider's air time; called every frame from cSSXAudio_Update.
  *
  * Counts mJumpCountdown down. For the focus rider (cSSXAudio_GetFocusRider(-1)) in motion state MS_Air with its
  * mAirPredictor's SimState kSS_SimDone or kSS_SimCheckObjectsDone, the air time is the predictor's TotalAirTime, cached
- * in mJumpAirTime on the first frame (mJumpMaxAirTime cleared); while cSSXAudio_longAirFlag is set the cached value is reused;
- * otherwise it is 0. mOverlayLevel is set to the music volume (cSSXAudio_GetCurrAppliedVolumePtr(self, 1, 0)), and
- * cSSXAudio_prevLongAirFlag takes last frame's cSSXAudio_longAirFlag, which is cleared. Above 3.9995 s, when the song's mDuckToLoops
- * (cMusicSys_GetDuckToLoops) is set, cSSXAudio_IsBigAirEvent and cSSXAudio_IsHalfpipeEvent are false and no rider event runs (cSSXAudio_GetRiderMusicEvent), the song
- * is driven too (local play). Outside replays, above 2 s: cSSXAudio_longAirFlag = 1; mJumpMaxAirTime keeps the largest current air
- * time (CurAirTime), and mJumpVolumeAirTime, set on the first frame, is that plus max((ApexTime - CurAirTime) / 2,
- * 0.5). From their ratio and a volume falling with the air time (20..127) it sets mWindVolume (then scaled by the SFX
- * volume, control 5) and, with play, the song's base volume (cMusicSys_SetBaseVolume) and overlay level (mOverlayLevel via
- * cMusicSys_SetOverlayLevel). On the first such frame it starts the wind (cSSXAudio_BeginWind) and, with play, cMusicSys_StartOverlay true
+ * in mJumpAirTime on the first frame (mJumpMaxAirTime cleared); while cSSXAudio::longAirFlag is set the cached value
+ * is reused; otherwise it is 0. mOverlayLevel is set to the music volume (cSSXAudio_GetCurrAppliedVolumePtr(self, 1,
+ * 0)), and cSSXAudio::prevLongAirFlag takes last frame's cSSXAudio::longAirFlag, which is cleared. Above 3.9995 s,
+ * when the song's mDuckToLoops (cMusicSys_GetDuckToLoops) is set, cSSXAudio_IsBigAirEvent and
+ * cSSXAudio_IsHalfpipeEvent are false and no rider event runs (cSSXAudio_GetRiderMusicEvent), the song
+ * is driven too (local play). Outside replays, above 2 s: cSSXAudio::longAirFlag = 1; mJumpMaxAirTime keeps the
+ * largest current air time (CurAirTime), and mJumpVolumeAirTime, set on the first frame, is that plus max((ApexTime -
+ * CurAirTime) / 2, 0.5). From their ratio and a volume falling with the air time (20..127) it sets mWindVolume (then
+ * scaled by the SFX volume, control 5) and, with play, the song's base volume (cMusicSys_SetBaseVolume) and overlay
+ * level (mOverlayLevel via cMusicSys_SetOverlayLevel). On the first such frame it starts the wind
+ * (cSSXAudio_BeginWind) and, with play, cMusicSys_StartOverlay true
  * and the radio on (cSSXAudio_IsMusicRadioMode), sends music event 7 through MusicSys.mVtbl slot 3. Otherwise, after an airborne
  * frame, it ends the wind (cSSXAudio_EndWind), sends event 8 when cMusicSys_IsOverlayArmed reports the song's mOverlayArmed set
  * (and the radio is on) and clears it with cMusicSys_ClearOverlayArmed; then it restores base volume 127 and the overlay level.
@@ -955,7 +933,7 @@ void cSSXAudio::UpdateAirTimeVolume()
         if (simState == cAirPredictor::kSS_SimDone || simState == cAirPredictor::kSS_SimCheckObjectsDone)
             air = 1;
         if (air) {
-            if (cSSXAudio_longAirFlag == true) {
+            if (cSSXAudio::longAirFlag == true) {
                 airTime = mJumpAirTime;
             } else {
                 airTime = rider->mAirPredictor->TotalAirTime;
@@ -964,7 +942,7 @@ void cSSXAudio::UpdateAirTimeVolume()
             }
             goto have;
         }
-        if (cSSXAudio_longAirFlag == true) {
+        if (cSSXAudio::longAirFlag == true) {
             airTime = mJumpAirTime;
             goto have;
         }
@@ -973,8 +951,8 @@ void cSSXAudio::UpdateAirTimeVolume()
 have:
     int play = 0;
     mOverlayLevel = *(float*)GetCurrAppliedVolumePtr(1, 0);
-    cSSXAudio_prevLongAirFlag = cSSXAudio_longAirFlag;
-    cSSXAudio_longAirFlag = 0;
+    cSSXAudio::prevLongAirFlag = cSSXAudio::longAirFlag;
+    cSSXAudio::longAirFlag = 0;
     if (3.9994986f < airTime) {
         int duckToLoops = GetDuckToLoops();
         if (duckToLoops == true && !IsBigAirEvent() && !IsHalfpipeEvent()) {
@@ -984,13 +962,13 @@ have:
     }
     if (ReplayMode() == 0) {
         if (2.0f < airTime) {
-            cSSXAudio_longAirFlag = 1;
+            cSSXAudio::longAirFlag = 1;
             float lo = rider->mAirPredictor->CurAirTime;
             if (lo < mJumpMaxAirTime)
                 lo = mJumpMaxAirTime;
             mJumpMaxAirTime = lo;
             float hi;
-            if (cSSXAudio_prevLongAirFlag == 0) {
+            if (cSSXAudio::prevLongAirFlag == 0) {
                 hi = (rider->mAirPredictor->ApexTime - rider->mAirPredictor->CurAirTime) * 0.5f;
                 if (hi < 0.5f)
                     hi = 0.5f;
@@ -1029,7 +1007,7 @@ have:
                 }
             }
             mWindVolume = mWindVolume * *(float*)GetCurrAppliedVolumePtr(5, 0);
-            if (cSSXAudio_prevLongAirFlag == 0) {
+            if (cSSXAudio::prevLongAirFlag == 0) {
                 BeginWind();
                 if (play) {
                     cMusicSys* mon = this;
@@ -1042,7 +1020,7 @@ have:
         }
     }
     cMusicSys* mon = this;
-    if (cSSXAudio_prevLongAirFlag == true) {
+    if (cSSXAudio::prevLongAirFlag == true) {
         EndWind();
         if (mon->IsOverlayArmed()) {
             if (IsMusicRadioMode()) {
@@ -1095,8 +1073,6 @@ void cSSXAudio::PlayPkTransSong()
 INCLUDE_ASM("sound/bankmanager", cSSXAudio_PlayCharTune);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int cGameModeMan_iRanking[];
-extern int cGameModeMan_iCharRank[];
 extern char str_chartune[];
 
 struct sRace_28CDF8 {
@@ -1110,11 +1086,12 @@ struct sRace_28CDF8 {
  *
  * Does nothing in a replay (cSSXAudio_ReplayMode), in kRADIOMODE_MOUNTAIN (mRadioModeID), unless SSXApp's GameModeMan
  * is in the final heat (iHeatNum cGameModeMan::kFinalHeat), or when the first entry of the rank table
- * cGameModeMan_iRanking is 3 or more. The character iCharacters[cGameModeMan_iCharRank[0]] (kCHAR_MOBY to kCHAR_VIGGO)
- * selects music event 10, 2, 8, 1, 5, 9, 3, 7, 4 or 6; other values do nothing. It stores MusicSys.mCurrentSongNum in
- * mSavedSongNum, starts the song "chartune" through MusicSys.mVtbl slot 2 (12, the music volume control, 0), tags it
- * kSONGTAG_CharTune (cMusicSys_SetSongTag), sends the event through slot 4, sets the song's mHoldEvents (cMusicSys_SetHoldEvents) so
- * that only forced events apply, and starts it with cMusicSys_SetVolume.
+ * cGameModeMan::iRanking is 3 or more. The character iCharacters[cGameModeMan::iCharRank[0]] (kCHAR_MOBY to
+ * kCHAR_VIGGO) selects music event 10, 2, 8, 1, 5, 9, 3, 7, 4 or 6; other values do nothing. It stores
+ * MusicSys.mCurrentSongNum in mSavedSongNum, starts the song "chartune" through MusicSys.mVtbl slot 2 (12, the music
+ * volume control, 0), tags it kSONGTAG_CharTune (cMusicSys_SetSongTag), sends the event through slot 4, sets the
+ * song's mHoldEvents (cMusicSys_SetHoldEvents) so that only forced events apply, and starts it with
+ * cMusicSys_SetVolume.
  */
 void cSSXAudio::PlayCharTune()
 {
@@ -1128,11 +1105,11 @@ void cSSXAudio::PlayCharTune()
     if (race->mode != cGameModeMan::kFinalHeat) {
         return;
     }
-    if (cGameModeMan_iRanking[0] >= 3) {
+    if (cGameModeMan::iRanking[0] >= 3) {
         return;
     }
     int track = -1;
-    switch (race->tracks[cGameModeMan_iCharRank[0]]) {
+    switch (race->tracks[cGameModeMan::iCharRank[0]]) {
     case kCHAR_MOBY: track = 10; break;
     case kCHAR_KAORI: track = 2; break;
     case kCHAR_ALLEGRA: track = 8; break;
@@ -1167,7 +1144,6 @@ INCLUDE_ASM("sound/bankmanager", cSSXAudio_StartLocationMusic);
 #ifdef SKIP_ASM
 extern "C" int* cBENewRaceInterface_getLocation(void*);
 extern "C" int cSSXAudio_GetFocusRider(void* self, int which);
-extern "C" void* cAudioInterface_getBE();
 extern "C" void func_0028F108(void* self, int a1);
 extern "C" int cSSXAudio_IsPeakChallengeEvent(void* self);
 
@@ -1307,7 +1283,6 @@ void cSSXAudio::PickRandomSong()
 //100%
 INCLUDE_ASM("sound/bankmanager", cSSXAudio_RefreshPeakAmbience);
 #ifdef SKIP_ASM
-
 /**
  * Restarts the music when the playing peak ambience does not belong to location @p id.
  *
@@ -1344,8 +1319,6 @@ void cSSXAudio::RefreshPeakAmbience(int id)
 //100%
 INCLUDE_ASM("sound/bankmanager", cSSXAudio_StartRiderMusicEvent);
 #ifdef SKIP_ASM
-extern "C" int cSSXAudio_GetFocusRider(void* self, int which);
-
 /**
  * Starts rider music event @p id for the rider @p obj, which then owns the rider-event slot.
  *
@@ -1481,8 +1454,6 @@ int cSSXAudio::GetRiderMusicEvent()
 //100%
 INCLUDE_ASM("sound/bankmanager", cSSXAudio_GetSongCategory);
 #ifdef SKIP_ASM
-extern "C" int* cBENewRaceInterface_getLocation(void*);
-
 /**
  * Returns the song category (0-4) for the race in progress.
  *
@@ -1695,7 +1666,6 @@ bool cSSXAudio::SetLastMusicState(int newValue)
 //100%
 INCLUDE_ASM("sound/bankmanager", cSSXAudio_ResetLastMusicState__FPv);
 #ifdef SKIP_ASM
-
 /**
  * Sets mLastMusicState to -1, so that the next cSSXAudio_SetLastMusicState call reports a change.
  */
@@ -1798,9 +1768,6 @@ bool cSSXAudio::PostMusicRequest(cMonitorInstance* event)
 //100%
 INCLUDE_ASM("sound/bankmanager", cSSXAudio_HandleMusicRequest);
 #ifdef SKIP_ASM
-extern "C" int* cBENewRaceInterface_getLocation(void*);
-extern "C" void* cAudioInterface_getBE();
-
 struct sBmVtE100 {
     short delta;
     short index;
@@ -1916,9 +1883,6 @@ int cSSXAudio::SetMusicStateCallback(cMonitorInstance* ev)
 //100%
 INCLUDE_ASM("sound/bankmanager", cSSXAudio_HandleMusicChangeEvent);
 #ifdef SKIP_ASM
-extern "C" int* cBENewRaceInterface_getLocation(void*);
-extern "C" void* cAudioInterface_getBE();
-extern "C" int cSSXAudio_IsPeakChallengeEvent(void* self);
 void cSpeechSys_StartNextSpeech(void* self, int a1) __asm__("cSpeechSys_StartNextSpeech__FPvi");
 
 struct sLocks_E548 {
@@ -2039,9 +2003,7 @@ void cSSXAudio::EndTransportMusic()
 //100%
 INCLUDE_ASM("sound/bankmanager", cSSXAudio_HandleMusicEvent);
 #ifdef SKIP_ASM
-extern char str_pktrans[];
 extern "C" int cSSXAudio_IsRaceEvent(void* self);
-extern "C" char* cAudioInterface_getAI();
 extern "C" void cSSXAudio_WipeoutSlideEnd(void* self, int id);
 extern "C" void cSSXAudio_WipeoutTumbleEnd(void* self, int id);
 
@@ -2260,7 +2222,6 @@ void cSSXAudio::RestartLocationMusic()
 //100%
 INCLUDE_ASM("sound/bankmanager", cSSXAudio_UpdateMusicRamp);
 #ifdef SKIP_ASM
-extern "C" int cSSXAudio_GetFocusRider(void* self, int which);
 extern "C" int cSSXAudio_GetCharacterLevel(void* self, int rider);
 
 /**
@@ -2352,7 +2313,6 @@ void cSSXAudio::SetFrontEndMusicMode(int mode)
 //100%
 INCLUDE_ASM("sound/bankmanager", cSSXAudio_BeginReplayMusic);
 #ifdef SKIP_ASM
-
 /**
  * Prepares the music for a replay: with no song (or the podium tune) arms a delayed change, else marks a resume.
  *
@@ -2384,7 +2344,6 @@ void cSSXAudio::BeginReplayMusic()
 //100%
 INCLUDE_ASM("sound/bankmanager", cSSXAudio_EndReplayMusic);
 #ifdef SKIP_ASM
-
 /**
  * Ends the replay music: stops the song when cSSXAudio_BeginReplayMusic set mReplayMusicStarted, or sets music state 36 when
  * mReplaySongPlaying.
@@ -2406,13 +2365,12 @@ void cSSXAudio::EndReplayMusic()
 //100%
 INCLUDE_ASM("sound/bankmanager", cSSXAudio_SendMusicEvent);
 #ifdef SKIP_ASM
-extern int cSSXAudio_prevLongAirFlag;
-
 /**
  * cSSXAudio's override of cMusicSys virtual slot 3: calls cMusicSys_SendMusicEvent, then handles codes 10, 11 and 18.
  *
  * When the current song has no tag (cMusicSys_GetSongTag == kSONGTAG_None) and code is 10, 11 or 18 it calls cMusicSys's
- * virtual slot 3 with 8 (only while cSSXAudio_prevLongAirFlag is set) and clears mSongPlaying. Slot 3 of cSSXAudio_cMusicSys_vtbl.
+ * virtual slot 3 with 8 (only while cSSXAudio::prevLongAirFlag is set) and clears mSongPlaying. Slot 3 of
+ * cSSXAudio_cMusicSys_vtbl.
  *
  * @param code  the music state
  */
@@ -2422,7 +2380,7 @@ void cSSXAudio::SendMusicEvent(int code)
     monitor->cMusicSys::SendMusicEvent(code);
     if (monitor->GetSongTag() == kSONGTAG_None) {
         if ((unsigned)(code - 10) < 2 || code == 18) {
-            if (cSSXAudio_prevLongAirFlag == true) {
+            if (cSSXAudio::prevLongAirFlag == true) {
                 SendMusicEvent(8);
             }
             mSongPlaying = 0;
@@ -2434,12 +2392,12 @@ void cSSXAudio::SendMusicEvent(int code)
 //100%
 INCLUDE_ASM("sound/bankmanager", cSSXAudio_SetMusicState);
 #ifdef SKIP_ASM
-
 /**
  * cSSXAudio's override of cMusicSys virtual slot 4: sets the music state (cMusicSys_SetMusicState), then as cSSXAudio_SendMusicEvent.
  *
  * When the current song has no tag (kSONGTAG_None) and code is 10, 11 or 18 it calls virtual slot 3 with 8 (only while
- * cSSXAudio_prevLongAirFlag is set) and clears mSongPlaying. Slot 4 of cSSXAudio_cMusicSys_vtbl; the music code calls it to change state.
+ * cSSXAudio::prevLongAirFlag is set) and clears mSongPlaying. Slot 4 of cSSXAudio_cMusicSys_vtbl; the music code calls
+ * it to change state.
  *
  * @param code  the new music state
  * @return cMusicSys_SetMusicState's result (whether the state changed)
@@ -2450,7 +2408,7 @@ int cSSXAudio::SetMusicState(int code)
     int changed = monitor->cMusicSys::SetMusicState(code);
     if (monitor->GetSongTag() == kSONGTAG_None) {
         if ((unsigned)(code - 10) < 2 || code == 18) {
-            if (cSSXAudio_prevLongAirFlag == true) {
+            if (cSSXAudio::prevLongAirFlag == true) {
                 SendMusicEvent(8);
             }
             mSongPlaying = 0;
@@ -2463,8 +2421,6 @@ int cSSXAudio::SetMusicState(int code)
 //100%
 INCLUDE_ASM("sound/bankmanager", cSSXAudio_PlaySong);
 #ifdef SKIP_ASM
-int GetHashValue32(const char*) __asm__("GetHashValue32__FPc");
-
 /**
  * cSSXAudio's override of cMusicSys virtual slot 2: plays the song (cMusicSys_PlaySong), then refreshes the HUD.
  *
@@ -2500,7 +2456,6 @@ void cSSXAudio::PlaySong(const char* songName, int bankIndex, float* volumeContr
 //100%
 INCLUDE_ASM("sound/bankmanager", cSSXAudio_StopRadioSong);
 #ifdef SKIP_ASM
-
 /**
  * Stops the current song (cMusicSys_StopSong) when the music mode allows music (cSSXAudio_IsMusicRadioMode).
  */
@@ -2515,8 +2470,6 @@ void cSSXAudio::StopRadioSong()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/bankmanager", cSSXAudio_SetTransportTrack);
 #ifdef SKIP_ASM
-extern "C" int* cBENewRaceInterface_getLocation(void*);
-
 /**
  * Sets the music location (mTransportTrack) and, when it is the race's current location, restarts its music.
  *
@@ -2539,7 +2492,6 @@ void cSSXAudio::SetTransportTrack(eBELocationID id)
 //100%
 INCLUDE_ASM("sound/bankmanager", cSSXAudio_EnterMapScreen);
 #ifdef SKIP_ASM
-extern "C" int cAudioInterface_isInGame(void);
 extern "C" void cSSXAudio_StartLoadingLoop(cSSXAudio* self);
 
 /**
@@ -2602,8 +2554,6 @@ void cSSXAudio::LeaveMapScreen(int restartMusic)
 //100%
 INCLUDE_ASM("sound/bankmanager", cSSXAudio_LoadLoadingScreenBank);
 #ifdef SKIP_ASM
-extern void* cSSXAudio_loadingScreenBankName;
-
 /**
  * Loads the loading-screen sound bank ("data/audio/audio.big|data\\audio\\LoadingScreen.bnk") into bank 13.
  *
@@ -2611,7 +2561,7 @@ extern void* cSSXAudio_loadingScreenBankName;
  */
 void cSSXAudio::LoadLoadingScreenBank()
 {
-    BANK_SyncLoad(13, cSSXAudio_loadingScreenBankName, 0);
+    BANK_SyncLoad(13, cSSXAudio::loadingScreenBankName, 0);
 }
 #endif
 
@@ -2633,8 +2583,6 @@ void cSSXAudio::UnloadLoadingScreenBank()
 //100%
 INCLUDE_ASM("sound/bankmanager", cSSXAudio_StartLoadingLoop);
 #ifdef SKIP_ASM
-extern "C" void* memset(void* dst, int c, int n);
-
 // The inlined SFX_Begin(kind, 0): push a play-option level on the shared cBankManager's cBankMonitor and record its
 // bank / patch.
 static inline void bmPush_F768(cSSXAudio* audio, int kind)
@@ -2697,7 +2645,6 @@ void cSSXAudio::StartLoadingLoop()
 //100%
 INCLUDE_ASM("sound/bankmanager", cSSXAudio_StopLoadingLoop);
 #ifdef SKIP_ASM
-
 /**
  * Stops the loading-screen sound started by cSSXAudio_StartLoadingLoop (cBankMonitor_BANKMONITOR_StopHandle, type 1).
  *
@@ -2718,7 +2665,6 @@ void cSSXAudio::StopLoadingLoop(float fadeTime)
 //100%
 INCLUDE_ASM("sound/bankmanager", cSSXAudio_RestartMusicAfterMap);
 #ifdef SKIP_ASM
-
 /**
  * Restarts the in-game music after the map screen: cancels pending events, stops the song and arms a new one.
  *

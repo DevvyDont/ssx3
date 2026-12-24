@@ -11,17 +11,17 @@
 #include "pc_hook.h"
 #include "ui/uiinput.h"
 #include "ui/uiscreen.h"
+#include "bx/bxutil.h"
+#include "fe/festatenet.h"
+#include "fe/uitemplatemap.h"
 
 //100%
 INCLUDE_ASM("fe/festateload", cFEStateEventSelect_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern unsigned int cUITemplate_MAP_mMapStyle;
-
 /**
  * Creates the event-select screens "Map" and "femap_template" and sets up the map template.
  *
- * Only "Map" is kept in the state's screen pointer. Clears cUITemplate_MAP_mMapStyle, then runs
+ * Only "Map" is kept in the state's screen pointer. Clears cUITemplate_MAP::mMapStyle, then runs
  * cUITemplate_MAP_onCreateScreen() on the template at +0x48.
  */
 void cFEStateEventSelect::onCreateScreen()
@@ -38,7 +38,7 @@ void cFEStateEventSelect::onCreateScreen()
         screen->playFrame(0, 0);
     }
     void* main = mpScreen;
-    cUITemplate_MAP_mMapStyle = 0;
+    cUITemplate_MAP::mMapStyle = 0;
     mMap.onCreateScreen(main, this);
 }
 #endif
@@ -93,7 +93,6 @@ void cFEStateEventSelect::onGainFocus(cUIState*)
 //100%
 INCLUDE_ASM("fe/festateload", cFEStateEventSelect_onDestroyScreen);
 #ifdef SKIP_ASM
-
 /**
  * Destroys the event select state's screens, then tears down its map template (+0x48).
  *
@@ -111,12 +110,9 @@ void cFEStateEventSelect::onDestroyScreen()
 //100%
 INCLUDE_ASM("fe/festateload", cFEStateEventSelect_onWidgetEvent);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIScreen;
-extern "C" int cUITemplate_MAP_onWidgetEvent(void* tmpl, void* obj, int msg);
-extern int cFEStateNet_fePath;
 
-static inline int IsQuick1867A8() { return cFEStateNet_fePath == 1; }
+static inline int IsQuick1867A8() { return cFEStateNet::fePath == 1; }
 
 static inline void PlayIntro1867A8(void* vself)
 {
@@ -145,11 +141,11 @@ static inline void Opened1867A8(void* vself, void* item)
  * Handles widget events for the event-select map screen, moving to the next or previous state on accept or back.
  *
  * Every event first goes to the embedded map template's handler, cUITemplate_MAP_onWidgetEvent() on +0x48. For kONNEXT
- * (accept) or 6 (back) that the template answers with 1: online (cFEStateNet_fePath == 1) it plays the screen's "TransitionOut"
- * frame and pops this state (cUIStateStack_pop() with count 1 on the engine's state stack, mpEngine +0x18); otherwise it
- * asks the engine's FE custom object for a state (cFECustom_getNextState(), slot 4, for 5; cFECustom_getPrevState(), slot 5, for
- * 6) with the widget's id (+0x18) and, when one comes back, calls handleEvent (slot 24) with (1, 0) on the state at the
- * custom object's +0x10, plays "TransitionOut" and pushes the new state.
+ * (accept) or 6 (back) that the template answers with 1: online (cFEStateNet::fePath == 1) it plays the screen's
+ * "TransitionOut" frame and pops this state (cUIStateStack_pop() with count 1 on the engine's state stack, mpEngine
+ * +0x18); otherwise it asks the engine's FE custom object for a state (cFECustom_getNextState(), slot 4, for 5;
+ * cFECustom_getPrevState(), slot 5, for 6) with the widget's id (+0x18) and, when one comes back, calls handleEvent
+ * (slot 24) with (1, 0) on the state at the custom object's +0x10, plays "TransitionOut" and pushes the new state.
  *
  * @param obj  the widget
  * @param msg  the widget event (5 accept, 6 back)
@@ -224,7 +220,6 @@ bool cFEStateEventSelect::onInputBegin(cUIInput* input)
 //100%
 INCLUDE_ASM("fe/festateload", cFEStateEventSelect_onInputAlways);
 #ifdef SKIP_ASM
-
 /**
  * Passes the always-on input to the map template (+0x48), then to cUIState's handler.
  *
@@ -240,7 +235,6 @@ void cFEStateEventSelect::onInputAlways(cUIInput* pInput)
 //100%
 INCLUDE_ASM("fe/festateload", cFEStateEventSelect_onUpdate);
 #ifdef SKIP_ASM
-
 /**
  * Per-frame update of the event select screen: the base UI state update, then the map template's.
  *
@@ -258,8 +252,6 @@ INCLUDE_ASM("fe/festateload", cFEStateMemCard_cFEStateMemCard1);
 #ifdef SKIP_ASM
 // cFEStateMemCard_mInstance holds the active load state (the unit declares it as int elsewhere).
 extern void* cFEStateMemCard_mInstance_K186A08 __asm__("cFEStateMemCard_mInstance");
-extern int cFEStateMemCard_mProfileFile;
-extern int cFEStateMemCard_mStage;
 extern "C" void cFEStateMemCard_callbackLoadReady();
 extern "C" void cFEStateMemCard_callbackFileNotFound();
 extern "C" void cFEStateMemCard_callbackFileChecked();
@@ -276,9 +268,10 @@ extern "C" void cFEStateMemCard_callbackConfirmNoFreeBlocks();
  * Constructs the memory-card load state and points the memory-card manager's callbacks at the load handlers.
  *
  * Runs cFEMemCard_cFEMemCard2() with type 2, stores cFEStateMemCard_vtbl, makes itself the active load state
- * (cFEStateMemCard_mInstance) and clears cFEStateMemCard_mProfileFile and cFEStateMemCard_mStage. Sets mHashName (+0xC), +0x204 and +0x23C to 1, +0x230, +0x234,
- * +0x240 and +0x244 to 0, +0x19C to 26 and +0x22C and +0x238 to -1. On cSSXApp_getMCManager()'s manager it sets +0x120,
- * +0x124 and +0x12C to 1, +0x11C and +0x128 to 0, and installs nine callbacks from fememcard (cFEStateMemCard_callbackLoadReady,
+ * (cFEStateMemCard_mInstance) and clears cFEStateMemCard::mProfileFile and cFEStateMemCard::mStage. Sets mHashName
+ * (+0xC), +0x204 and +0x23C to 1, +0x230, +0x234, +0x240 and +0x244 to 0, +0x19C to 26 and +0x22C and +0x238 to -1. On
+ * cSSXApp_getMCManager()'s manager it sets +0x120, +0x124 and +0x12C to 1, +0x11C and +0x128 to 0, and installs nine
+ * callbacks from fememcard (cFEStateMemCard_callbackLoadReady,
  * cFEStateMemCard_callbackFileNotFound, cFEStateMemCard_callbackFileChecked, cFEStateMemCard_callbackSysRecheckFile, cFEStateMemCard_callbackCardsChecked, cFEStateMemCard_callbackConfirmFormat, cFEStateMemCard_callbackConfirmNoCards, cFEStateMemCard_callbackAcknowledgeCardStatusChange,
  * cFEStateMemCard_callbackConfirmNoFreeBlocks). Callers allocate 584 bytes ("cFEStateMemCard").
  *
@@ -288,8 +281,8 @@ cFEStateMemCard::cFEStateMemCard(cUIEngine* engine) : cFEMemCard(engine, 2)
 {
     int one = 1;
     cFEStateMemCard_mInstance_K186A08 = this;
-    cFEStateMemCard_mProfileFile = 0;
-    cFEStateMemCard_mStage = 0;
+    cFEStateMemCard::mProfileFile = 0;
+    cFEStateMemCard::mStage = 0;
     mAutoLoadOn = one;
     mHashName = one;
     mCard1Available = one;

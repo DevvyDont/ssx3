@@ -26,6 +26,9 @@
 #include "layout.h"
 #include "bx/math3d.h"
 #include "render/ps2graphicsman.h"
+#include "common.h"
+
+struct sRmPkt27A8;
 
 // One submitted draw (0x80): [U] cPS2DeferManager_bucketRecords (view sRmEntry_2DE8) walks the mNumSubmitDMA of them;
 // cPS2GraphicsMan_RenderModel / the particle and font code fill them. [X] "Record".
@@ -199,6 +202,10 @@ struct cPS2DeferManager {
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     cPS2DeferManager();
+
+    static char textureUseTable[16000] __asm__("cPS2DeferManager_textureUseTable");
+    static const int passSplitTypes[] __asm__("cPS2DeferManager_passSplitTypes");
+    static tDeferSortItem sortSwapBuffer[] __asm__("cPS2DeferManager_sortSwapBuffer");
 };
 
 CHECK_OFFSET(cPS2DeferManager, mNumSubmitDMA, 0x00000);
@@ -227,5 +234,11 @@ CHECK_OFFSET(cPS2DeferManager, mIndexPort, 0x6AED0);
 CHECK_OFFSET(cPS2DeferManager, mViewPorts, 0x6AED4);
 CHECK_OFFSET(cPS2DeferManager, unk_6B0D4, 0x6B0D4);
 CHECK_SIZE(cPS2DeferManager, 0x6B100);
+
+extern char vu1_deferProgram1Constants[];
+extern char vu1_deferProgram3Constants[];
+extern ulong gsPacket_headerBuffer[];
+
+extern "C" void gsPacket_writeHeader(sRmPkt27A8* self, ulong** pp, int mode);
 
 #endif /* RENDER_BXPS2DEFERMAN_H */

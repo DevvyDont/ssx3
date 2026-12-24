@@ -82,4 +82,6 @@ RETAIL_VTABLE_ALIAS("_vt$10cBezierMan", "cBezierMan_vtbl")
 // The Bezier manager singleton ([O] static cBezierMan* TheBezierMan).
 extern cBezierMan* cBezierMan_TheBezierMan;
 
+void* cBezierMan_construct();
+
 #endif /* RENDER_BEZIERMAN_H */

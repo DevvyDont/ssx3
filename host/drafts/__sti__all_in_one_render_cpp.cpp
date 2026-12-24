@@ -2,7 +2,6 @@
 // The render unit's static constructors, written as the placement-news g++ runs for each global in definition order
 // (like __sti__all_in_one_scripter_cpp). Local view types: the real header types have no constructors yet.
 // font.cpp defines the global placement new later in the unit, so each view type carries its own.
-extern "C" void* memset(void* dst, int c, int n);
 #define STI_PLACED void* operator new(unsigned int, void* p) { return p; } void* operator new[](unsigned int, void* p) { return p; }
 struct sV3_sti { float x, y, z; sV3_sti(float ax, float ay, float az) : x(ax), y(ay), z(az) {} };
 struct sV4_sti { STI_PLACED float x, y, z, w; sV4_sti(float ax, float ay, float az, float aw) : x(ax), y(ay), z(az), w(aw) {} sV4_sti(const sV3_sti& v, float aw) : x(v.x), y(v.y), z(v.z), w(aw) {} };

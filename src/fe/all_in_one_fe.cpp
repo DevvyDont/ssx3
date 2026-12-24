@@ -46,6 +46,11 @@
 #include "be/beintmission.h"
 #include "be/beintplayer.h"
 #include "main/sectionman.h"
+#include "bx/bxutil.h"
+#include "fe/all_in_one_fe.h"
+#include "fe/hudradar.h"
+#include "object/flagnode.h"
+#include "libc.h"
 
 INCLUDE_ASM("fe/all_in_one_fe", __sti__all_in_one_fe_cpp);
 
@@ -68,7 +73,6 @@ cOVState::cOVState() : cUIState(0)
 INCLUDE_ASM("fe/all_in_one_fe", cOVState_cOVState);
 #ifdef SKIP_ASM
 extern "C" void* cUIState_cUIState_ov(cUIState* state, cUIEngine* engine) __asm__("cUIState_cUIState");
-extern char cOVState_vtbl[];
 extern unsigned short str_sp_b[];
 
 /**
@@ -107,7 +111,6 @@ extern "C" void* cOVState_cOVState(cOVState* ovState, cUIEngine* engine, tOVStat
 INCLUDE_ASM("fe/all_in_one_fe", cOVState__cOVState);
 #ifdef SKIP_ASM
 extern "C" void cUIState__cUIState_a(void *) __asm__("_$_8cUIState");
-extern char cOVState_vtbl[];
 
 /**
  * Destroys a cOVState.
@@ -159,9 +162,6 @@ cOVTemplate_Simple::~cOVTemplate_Simple()
 INCLUDE_ASM("fe/all_in_one_fe", cOVTemplate_Simple_cOVTemplate_Simple);
 #ifdef SKIP_ASM
 extern "C" void *cUIState_cUIState(void*, ...);
-extern char cOVTemplate_Simple_vtbl[];
-extern char cOVState_vtbl[];
-extern unsigned short str_sp_b[];
 
 /**
  * Constructs the one-option overlay menu (onCreateScreen cOVTemplate_Simple_onCreateScreen) for engine @p engine and overlay id @p overlayId;
@@ -198,9 +198,6 @@ extern "C" void *cOVTemplate_Simple_cOVTemplate_Simple(cOVState* ovState, cUIEng
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVTemplate_Dialog__cOVTemplate_Dialog);
 #ifdef SKIP_ASM
-extern "C" void cUIState__cUIState_a(void *) __asm__("_$_8cUIState");
-extern char cOVState_vtbl[];
-
 /**
  * Destroys the dialog-template overlay: retail's out-of-line copy of the inline destructor ~cOVTemplate_Dialog
  * (fe/ovtemplatedialog.h), which the seven dialogs' destructors inline; it stays a C function.
@@ -225,11 +222,6 @@ extern "C" void cOVTemplate_Dialog__cOVTemplate_Dialog(cOVTemplate_Dialog* dialo
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVTemplate_Dialog_cOVTemplate_Dialog);
 #ifdef SKIP_ASM
-extern "C" void *cUIState_cUIState(void*, ...);
-extern char cOVTemplate_Dialog_vtbl[];
-extern char cOVState_vtbl[];
-extern unsigned short str_sp_b[];
-
 /**
  * Constructs the dialog-template overlay for engine @p engine and overlay id @p overlayId; installs cOVTemplate_Dialog_vtbl.
  *
@@ -542,10 +534,8 @@ extern "C" void tRadarRiderInfo_Reset(int *block) {
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cHUDRadar_ShowRadar);
 #ifdef SKIP_ASM
-extern int cHUDRadar_showRadarFlag;
-
 /**
- * Sets the global flag cHUDRadar_showRadarFlag.
+ * Sets the global flag cHUDRadar::showRadarFlag.
  *
  * cOVStateHUD1P_onUpdate also writes it, and the HUD marker drawers cHUDRadar_renderTracker / cHUDRadar_renderSplitTracker draw nothing while it
  * is 0. No callers.
@@ -553,22 +543,20 @@ extern int cHUDRadar_showRadarFlag;
  * @param newValue  the new value
  */
 void cHUDRadar::ShowRadar(bool newValue) {
-    cHUDRadar_showRadarFlag = newValue;
+    cHUDRadar::showRadarFlag = newValue;
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cHUDRadar_IsRadarShown);
 #ifdef SKIP_ASM
-extern int cHUDRadar_showRadarFlag;
-
 /**
- * Returns the global flag cHUDRadar_showRadarFlag (see cHUDRadar_ShowRadar). No callers.
+ * Returns the global flag cHUDRadar::showRadarFlag (see cHUDRadar_ShowRadar). No callers.
  *
- * @return the current value of cHUDRadar_showRadarFlag
+ * @return the current value of cHUDRadar::showRadarFlag
  */
 int cHUDRadar::IsRadarShown() {
-    return cHUDRadar_showRadarFlag;
+    return cHUDRadar::showRadarFlag;
 }
 #endif
 
@@ -733,8 +721,6 @@ cOVState_RACE_FINISHOV::~cOVState_RACE_FINISHOV()
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVState_RACE_FINISHOV_cOVState_RACE_FINISHOV);
 #ifdef SKIP_ASM
-int GetHashValue32(const char*) __asm__("GetHashValue32__FPc");
-
 /**
  * Constructs the finish overlay cOVState_RACE_FINISHOV for engine @p engine and overlay id @p overlayId, sets the word
  * at 0xA0 to 1 and names the state "finishov" (mHashName, 0xC, = GetHashValue32).
@@ -768,8 +754,6 @@ cOVState_BASSSP_QUAL_FINISHOV::~cOVState_BASSSP_QUAL_FINISHOV()
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVState_BASSSP_QUAL_FINISHOV_cOVState_BASSSP_QUAL_FINISHOV);
 #ifdef SKIP_ASM
-int GetHashValue32(const char*) __asm__("GetHashValue32__FPc");
-
 /**
  * Constructs the finish overlay cOVState_BASSSP_QUAL_FINISHOV for engine @p engine and overlay id @p overlayId, sets
  * the word at 0xA0 to 1 and names the state "finishov" (mHashName, 0xC, = GetHashValue32).
@@ -1221,13 +1205,9 @@ static inline void drawQuad_D9A0(sHudVertex* v)
     ctx->RenderTriStrip(4, (tBxVertex*)v, 0);
 }
 
-extern "C" void tHUDDef_getPos(void*, void*);
 
-extern "C" void tHUDDef_getSize(void*, void*, int);
 
-void tHUDDef_getScale(void*, void*) __asm__("tHUDDef_getScale__FPvT0");
 
-extern "C" void cOVStateHUD1P_calcElemPos(void*, void*, void*, void*, void*, int, int, int);
 
 extern "C" void* cBE_getBE();
 
@@ -1425,25 +1405,16 @@ struct sFloat4 {
 };
 
 
-extern float cSinCosTable_gSinCosTable[];
 
-extern "C" void tHUDDef_getPos(void*, void*);
 
-extern "C" void tHUDDef_getSize(void*, void*, int);
 
-void tHUDDef_getScale(void*, void*) __asm__("tHUDDef_getScale__FPvT0");
 
-extern "C" void cOVStateHUD1P_calcElemPos(void*, void*, void*, void*, void*, int, int, int);
 
-extern "C" void* cBE_getBE();
 
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 
-void tHUDDef_getColour(void*, void*) __asm__("tHUDDef_getColour__FPvT0");
 
 extern "C" void cOVStateHUD1P_renderBitmap(void*, int, void*, void*, void*, void*);
 
-extern char cOVStateHUD1P_rankHUDDefs[];
 extern "C" void cOVStateHUD1P_renderGlow_E1B0(char* self, sColour* colp, t2Vector* pos, t2Vector* size,
                                    float t, float sx, float sy, float amin, float amax) __asm__("cOVStateHUD1P_renderGlow");
 
@@ -1452,11 +1423,12 @@ extern "C" void cOVStateHUD1P_renderGlow_E1B0(char* self, sColour* colp, t2Vecto
  * riders in the race.
  *
  * The rider is AI->Riders[aiIndex] (SSXApp->Game->AI; aiIndex from @p rider) and its place is cRider::RaceRanking (0-based;
- * the ranking pass writes it). Element 24 of @p obj (+0x360) gives position and scale and cOVStateHUD1P_rankHUDDefs, a 9-entry tHUDDef
- * table, the rest: entry [place] the digit (size fallback: the digit texture w444[place], "nm1w".."nm6w"), entry 6 the
- * suffix, entry 7 the slash, entry 8 the total. cOVStateHUD1P_calcElemPos places the digit-plus-suffix box with element 24's
- * alignment and @p x, on element 24's layer. Under the suffix it draws the slash (w444[10], "slash") in entry 7's
- * colour and then w444[n - 1], n being cBENewRaceInterface_newRace.iNumberRiders, in entry 8's colour. Then it draws
+ * the ranking pass writes it). Element 24 of @p obj (+0x360) gives position and scale and cOVStateHUD1P::rankHUDDefs,
+ * a 9-entry tHUDDef table, the rest: entry [place] the digit (size fallback: the digit texture w444[place],
+ * "nm1w".."nm6w"), entry 6 the suffix, entry 7 the slash, entry 8 the total. cOVStateHUD1P_calcElemPos places the
+ * digit-plus-suffix box with element 24's alignment and @p x, on element 24's layer. Under the suffix it draws the
+ * slash (w444[10], "slash") in entry 7's colour and then w444[n - 1], n being
+ * cBENewRaceInterface_newRace.iNumberRiders, in entry 8's colour. Then it draws
  * the digit w444[place] and the suffix w444[6 + min(place, 3)] ("st_w", "nd_w", "rd_w", "th_w") in entry [place]'s
  * colour. The result of the back-end interface 0 lookup is discarded.
  *
@@ -1490,7 +1462,7 @@ void cOVStateHUD1P::renderRank(char* obj, int* rider, int x)
     scale.y = 1.0f;
     float k = 1.0f;
     cRider* panelRider = SSXApp->Game->AI->Riders[rider[0]];
-    tHUDDef_getColour(cOVStateHUD1P_rankHUDDefs + panelRider->RaceRanking * 36, &col);
+    tHUDDef_getColour(cOVStateHUD1P::rankHUDDefs + panelRider->RaceRanking * 36, &col);
     float rankAnimFrame = ((float*)rider)[18];
     if (rankAnimFrame >= 0.0f) {
         if (panelRider->RaceRanking == 0) {
@@ -1502,11 +1474,11 @@ void cOVStateHUD1P::renderRank(char* obj, int* rider, int x)
     tHUDDef_getScale(obj + 0x360, &sc);
     int* tex = (int*)(&mpNumWhite[0]);
     tHUDDef_getPos(obj + 0x360, &elemPos);
-    tHUDDef_getSize(cOVStateHUD1P_rankHUDDefs + 0xD8, &size1, 0);
+    tHUDDef_getSize(cOVStateHUD1P::rankHUDDefs + 0xD8, &size1, 0);
     size1.x *= sc.x;
     size1.y *= sc.y;
     int off = panelRider->RaceRanking << 2;
-    tHUDDef_getSize(cOVStateHUD1P_rankHUDDefs + panelRider->RaceRanking * 36, &size2, *(int*)((char*)tex + off));
+    tHUDDef_getSize(cOVStateHUD1P::rankHUDDefs + panelRider->RaceRanking * 36, &size2, *(int*)((char*)tex + off));
     size2.x *= sc.x;
     size2.y *= sc.y;
     dim.x = size2.x + size1.x;
@@ -1516,14 +1488,14 @@ void cOVStateHUD1P::renderRank(char* obj, int* rider, int x)
     drawPos.y += size1.y;
     int* w = (int*)(&GrMan->m_pCurrentDrawState->m_bitGroups[2]);
     *w = (*w & ~0x3E0) | ((obj[898] << 5) & 0x3E0);
-    tHUDDef_getColour(cOVStateHUD1P_rankHUDDefs + 0xFC, &totalColour);
-    tHUDDef_getSize(cOVStateHUD1P_rankHUDDefs + 0xFC, &size3, 0);
+    tHUDDef_getColour(cOVStateHUD1P::rankHUDDefs + 0xFC, &totalColour);
+    tHUDDef_getSize(cOVStateHUD1P::rankHUDDefs + 0xFC, &size3, 0);
     size3.x *= sc.x;
     size3.y *= sc.y;
     cOVStateHUD1P_renderBitmap(((char*)this), (int)mpNumSlash, &drawPos, &size3, &scale, &totalColour);
     drawPos.x += size3.x;
-    tHUDDef_getColour(cOVStateHUD1P_rankHUDDefs + 0x120, &totalColour);
-    tHUDDef_getSize(cOVStateHUD1P_rankHUDDefs + 0x120, &size3, 0);
+    tHUDDef_getColour(cOVStateHUD1P::rankHUDDefs + 0x120, &totalColour);
+    tHUDDef_getSize(cOVStateHUD1P::rankHUDDefs + 0x120, &size3, 0);
     cBE::getBE()->getInterface(0);
     int off3 = (cBENewRaceInterface_newRace.iNumberRiders - 1) << 2;
     cOVStateHUD1P_renderBitmap(((char*)this), *(int*)((char*)tex + off3), &drawPos, &size3, &sc, &totalColour);
@@ -1795,12 +1767,6 @@ struct Tab_ED48 { Ent_ED48 e[9]; } __attribute__((aligned(4)));
 struct Str_ED48 { char c[2]; };
 extern Tab_ED48 D_0046ED40;
 extern Str_ED48 str_star_c[];
-extern char* cOVStateHUD1P_uberLetters;
-extern "C" void tHUDDef_getPos(void*, void*);
-extern "C" void tHUDDef_getSize(void*, void*, int);
-void tHUDDef_getColour(void*, void*) __asm__("tHUDDef_getColour__FPvT0");
-extern "C" void cOVStateHUD1P_calcElemPos(void*, void*, void*, void*, void*, int, int, int);
-extern "C" void cOVStateHUD1P_renderBitmap(void*, int, void*, void*, void*, void*);
 extern "C" void cFont_text(void*, float, float, char*);
 
 // Inline copy of cOVStateHUD1P_renderGlow's body (the original helper was inlined here): colour/position/size by pointer, copied
@@ -1840,13 +1806,13 @@ static inline void draw_ED48(char* vvself, const Col_E7E0* colp, const V2_ED48* 
 /**
  * Draws one letter of the HUD's UBERSUPER word, optionally on its "ubercharbkgd" background and with a glow.
  *
- * The letter is character @p idx of "UBERSUPER" (cOVStateHUD1P_uberLetters) as a one-character string. Its element in @p elems is 30 +
- * 2 * @p idx, or with nonzero @p mode entry @p idx of D_0046ED40 (36, 34, 32, 30, 46, 44, 42, 40, 38: each word's slots
- * reversed, so the mirrored layout still reads left to right); the background is the next element. cOVStateHUD1P_calcElemPos places
- * the letter with @p scale, the element's alignment and @p mode as the reflect flags. Then @p scale becomes scale *
- * element size / 18 and sets the HUD font's (+0x42C) Scale for cFont_text; the Scale is restored to BaseScale
- * afterwards. The letter colour is (0.4, 1, 1, 1) (alpha 0.4), or the element's colour when @p kind is 2; the layer is
- * the element's layer byte plus @p layer.
+ * The letter is character @p idx of "UBERSUPER" (cOVStateHUD1P::uberLetters) as a one-character string. Its element in
+ * @p elems is 30 + 2 * @p idx, or with nonzero @p mode entry @p idx of D_0046ED40 (36, 34, 32, 30, 46, 44, 42, 40, 38:
+ * each word's slots reversed, so the mirrored layout still reads left to right); the background is the next element.
+ * cOVStateHUD1P_calcElemPos places the letter with @p scale, the element's alignment and @p mode as the reflect flags.
+ * Then @p scale becomes scale * element size / 18 and sets the HUD font's (+0x42C) Scale for cFont_text; the Scale is
+ * restored to BaseScale afterwards. The letter colour is (0.4, 1, 1, 1) (alpha 0.4), or the element's colour when @p
+ * kind is 2; the layer is the element's layer byte plus @p layer.
  *
  * With @p kind nonzero, the background element's size times @p sc2 is placed and the "ubercharbkgd" texture icons[0]
  * (+0x494) is drawn there in the background element's colour, which is also stored as the font colour. Likely
@@ -1891,7 +1857,7 @@ extern "C" void cOVStateHUD1P_renderUberChar(cOVStateHUD1P* self, int elems, tHU
     if (kind == cOVStateHUD1P::keUberCharState_UberLocked) {
         tHUDDef_getColour((char*)(defIndex * 0x24 + elems), cp);
     }
-    str.c[0] = cOVStateHUD1P_uberLetters[idx];
+    str.c[0] = cOVStateHUD1P::uberLetters[idx];
     char* letterDef = (char*)(defIndex * 0x24 + elems);
     ((tHUDDef*)letterDef)->getPos(&elemPos);
     ((tHUDDef*)letterDef)->getSize(&size, 0);
@@ -1935,17 +1901,6 @@ extern "C" void cOVStateHUD1P_renderUberChar(cOVStateHUD1P* self, int elems, tHU
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVStateHUD1P_renderTrickLevel);
 #ifdef SKIP_ASM
-extern tARGB kTrickColourLevel1;
-extern tARGB kTrickColourLevel2;
-extern tARGB kTrickColourLevel3;
-extern tARGB kTrickColourLevel4;
-extern tARGB kTrickColourLevel5;
-extern "C" void tHUDDef_getPos(void*, void*);
-extern "C" void tHUDDef_getSize(void*, void*, int);
-void tHUDDef_getScale(void*, void*) __asm__("tHUDDef_getScale__FPvT0");
-extern "C" void cOVStateHUD1P_calcElemPos(void*, void*, void*, void*, void*, int, int, int);
-extern "C" void cOVStateHUD1P_renderBitmap(void*, int, void*, void*, void*, void*);
-
 /**
  * Draws a row of @p n "ptstar" icons (the trick level), coloured by the level and faded by @p alpha.
  *
@@ -2008,16 +1963,6 @@ void cOVStateHUD1P::renderTrickLevel(char* obj, int n, int x, t2Vector* pos, t2V
 INCLUDE_ASM("fe/all_in_one_fe", cOVStateHUD1P_renderFinishMessage);
 #ifdef SKIP_ASM
 extern int cGameModeMan_uiFinalScores[];
-extern tARGB kFinishResultsMsgColour;
-extern "C" void* cBE_getBE();
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void tHUDDef_getPos(void*, void*);
-extern "C" void tHUDDef_getSize(void*, void*, int);
-void tHUDDef_getScale(void*, void*) __asm__("tHUDDef_getScale__FPvT0");
-void tHUDDef_getColour(void*, void*) __asm__("tHUDDef_getColour__FPvT0");
-extern "C" void cOVStateHUD1P_calcElemPos(void*, void*, void*, void*, void*, int, int, int);
-extern "C" void cOVStateHUD1P_renderBitmap(void*, int, void*, void*, void*, void*);
-extern "C" int sprintf(char*, const char*, ...);
 extern "C" void cFont_centertext(void*, float, float, char*);
 
 /**
@@ -2105,18 +2050,7 @@ INCLUDE_ASM("fe/all_in_one_fe", cOVStateHUD1P_renderCollectibles);
 #ifdef SKIP_ASM
 struct V2_F9B0 { float x, y; };
 struct V4_F9B0 { float x, y, z, w; };
-extern float cSinCosTable_gSinCosTable[];
 extern V4_F9B0 kGetCollectibleCountChangeColour;
-extern "C" void* cBE_getBE();
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void tHUDDef_getPos(void*, void*);
-extern "C" void tHUDDef_getSize(void*, void*, int);
-void tHUDDef_getScale(void*, void*) __asm__("tHUDDef_getScale__FPvT0");
-void tHUDDef_getColour(void*, void*) __asm__("tHUDDef_getColour__FPvT0");
-extern "C" void cOVStateHUD1P_calcElemPos(void*, void*, void*, void*, void*, int, int, int);
-extern "C" void cOVStateHUD1P_renderBitmap(void*, int, void*, void*, void*, void*);
-extern "C" int sprintf(char*, const char*, ...);
-extern "C" void cFont_text(void*, float, float, char*);
 
 /**
  * Draws the collectibles counter: the "collectibles_icon" texture and "collected/total" for the current location,
@@ -2644,12 +2578,6 @@ struct V2_0AD0 { float x, y; };
 struct V4_0AD0 { float x, y, z, w; };
 struct Big_0AD0 { unsigned int pad0 : 20; unsigned int mode : 2; unsigned int pad1 : 10; int rest[0xA1]; };
 extern Big_0AD0 cBEOptionInterface_mOption;
-extern "C" void* cBE_getBE();
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void tHUDDef_getPos(void*, void*);
-void tHUDDef_getScale(void*, void*) __asm__("tHUDDef_getScale__FPvT0");
-void tHUDDef_getColour(void*, void*) __asm__("tHUDDef_getColour__FPvT0");
-extern "C" void drawTextPictLine(void*, void*, void*, void*, int, int);
 
 /**
  * Draws the skip prompt (the "Press ... to skip" text-and-picture line), fading in and out over @p progress.
@@ -2981,7 +2909,6 @@ cOVState_TRANSPORT::cOVState_TRANSPORT() : cOVState(0, kOVSTATE_NULL)
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVState_TRANSPORT_cOVState_TRANSPORT_2);
 #ifdef SKIP_ASM
-
 /**
  * Constructs the overlay cOVState_TRANSPORT for engine @p engine and overlay id @p overlayId, then runs
  * cUITemplate_MAP_init on its member at 0x9C.
@@ -3023,9 +2950,6 @@ void cOVState_TRANSPORT::onMenuGainFocus(cUIGroup*) {
 INCLUDE_ASM("fe/all_in_one_fe", cOVState_MAP_cOVState_MAP1);
 #ifdef SKIP_ASM
 extern void *cUIState_cUIState_12C8(void*, int) __asm__("cUIState_cUIState");
-extern char cOVState_MAP_vtbl[];
-extern char cOVState_vtbl[];
-extern unsigned short str_sp_b[];
 inline void* operator new[](unsigned int, void* p) { return p; }
 struct Elem { Elem() {} };
 
@@ -3064,9 +2988,6 @@ extern "C" void *cOVState_MAP_cOVState_MAP1(cOVState_MAP* ovState) {
 INCLUDE_ASM("fe/all_in_one_fe", cOVState_MAP_cOVState_MAP);
 #ifdef SKIP_ASM
 extern void *cUIState_cUIState_1350(void*, cUIEngine*) __asm__("cUIState_cUIState");
-extern char cOVState_MAP_vtbl[];
-extern char cOVState_vtbl[];
-extern unsigned short str_sp_b[];
 
 /**
  * Constructs a cOVState_MAP for engine @p engine and overlay id @p overlayId; installs cOVState_MAP_vtbl and runs the (empty)
@@ -3187,9 +3108,6 @@ cOVTemplate_PauseMenu::cOVTemplate_PauseMenu() : cOVState(0, kOVSTATE_NULL)
 INCLUDE_ASM("fe/all_in_one_fe", cOVTemplate_PauseMenu_cOVTemplate_PauseMenu);
 #ifdef SKIP_ASM
 extern void *cUIState_cUIState_1558(void*) __asm__("cUIState_cUIState");
-extern char cOVTemplate_PauseMenu_vtbl[];
-extern char cOVState_vtbl[];
-extern unsigned short str_sp_b[];
 
 /**
  * Constructs a cOVTemplate_PauseMenu for engine @p engine and overlay id @p overlayId; installs cOVTemplate_PauseMenu_vtbl and
@@ -3229,7 +3147,6 @@ extern "C" void *cOVTemplate_PauseMenu_cOVTemplate_PauseMenu(cOVTemplate_PauseMe
 INCLUDE_ASM("fe/all_in_one_fe", cOVTemplate_PauseMenu__cOVTemplate_PauseMenu);
 #ifdef SKIP_ASM
 extern "C" void* cUIState__cUIState_x(void*) __asm__("_$_8cUIState");
-extern char cOVState_vtbl[];
 /**
  * Destroys the pause-menu overlay template: retail's out-of-line copy of the inline destructor ~cOVTemplate_PauseMenu
  * (fe/ovstatepause.h), which the six pause menus' destructors inline; it stays a C function.
@@ -4174,7 +4091,6 @@ extern "C" void luno_cLunoVM_run(LV_24B8** out, char** state, LV_24B8* table, in
 INCLUDE_ASM("fe/all_in_one_fe", luno_cLunoVM_run1);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
-void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 struct LV_2648;
 extern "C" void luno_cLunoTable__cLunoTable_2648(LV_2648*, int) __asm__("_$_Q24luno10cLunoTable");
 extern "C" void luno_cLunoTable_operatorE_2648(LV_2648*, const LV_2648*) __asm__("luno_cLunoTable_operatorE");

@@ -27,6 +27,13 @@
 #include "be/beintreward.h"
 #include "fe/feboltfilemanager.h"
 #include "fe/fecustom.h"
+#include "bx/bxutil.h"
+#include "bx/memnew.h"
+#include "fe/festatecharequip.h"
+#include "fe/ovstate.h"
+#include "libc.h"
+#include "main/all_in_one_main.h"
+#include "sound/audiointerface.h"
 #if !RETAIL_VTABLES
 // Host build: the classes constructed for the new-expressions below; the PS2 build calls the constructors by their
 // C names.
@@ -34,12 +41,10 @@
 #endif /* !RETAIL_VTABLES */
 
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align).
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryBase_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void cFEStateRewardGalleryBase_loadRewards(cFEStateRewardGalleryBase* self);
 extern "C" void cFEStateRewardGalleryBase_loadIcons(cFEStateRewardGalleryBase* self);
 struct sRewardEntry_F0B0 {
@@ -82,7 +87,6 @@ void cFEStateRewardGalleryBase::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryBase_onGainFocus);
 #ifdef SKIP_ASM
-
 /**
  * Prepares the reward gallery when it gains focus: measures the select bar's offset from the first grid cell and, once
  * the rewards and icons are loaded, highlights a cell.
@@ -146,7 +150,6 @@ INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryBase_onInputBegin);
 struct cUIScreen;
 
 // The engine's fallback UI sound interface (gp-relative).
-extern cUISoundInterface gUISoundNull;
 
 static inline void Play_F270(cUISoundInterface* snd, int id)
 {
@@ -297,9 +300,6 @@ bool cFEStateRewardGalleryBase::onInputBegin(cUIInput* in)
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryBase_onWidgetCreate);
 #ifdef SKIP_ASM
 struct cUIText;
-extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern char* cFEStateRewardGalleryBase_iconWidgetNameTable[][8];
-extern char* cFEStateRewardGalleryBase_iconBackWidgetNameTable[][8];
 
 static inline void show_F820(cUIThing* w, int on)
 {
@@ -442,11 +442,11 @@ void cFEStateRewardGalleryBase::onWidgetCreate(cUIThing* w)
     } else {
         for (int row = 0; row < mMaxRewardRows; row++) {
             for (int col = 0; col < mMaxRewardColumns; col++) {
-                if (hash == GetHashValue32(cFEStateRewardGalleryBase_iconWidgetNameTable[row][col])) {
+                if (hash == GetHashValue32(cFEStateRewardGalleryBase::iconWidgetNameTable[row][col])) {
                     w->mMiscData = row * mMaxRewardColumns + col;
                     show_F820(w, 0);
                     mpIcons[row][col] = (cUIIcon*)w;
-                } else if (hash == GetHashValue32(cFEStateRewardGalleryBase_iconBackWidgetNameTable[row][col])) {
+                } else if (hash == GetHashValue32(cFEStateRewardGalleryBase::iconBackWidgetNameTable[row][col])) {
                     mpIconBacks[row][col] = w;
                     show_F820(w, 0);
                 }
@@ -494,8 +494,6 @@ void cFEStateRewardGalleryBase::onPopupEvent(cUIState* widget, unsigned int msg)
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryBase_getIconID);
 #ifdef SKIP_ASM
-extern "C" int strcmp(const void* a, const void* b);
-
 /**
  * Returns the GrMan handle of the gallery icon with the given name, or -1.
  *
@@ -521,8 +519,6 @@ int cFEStateRewardGalleryBase::getIconID(const char* name)
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryBase_loadIcons);
 #ifdef SKIP_ASM
-extern "C" int cFEBoltFileManager_requestFile(void* self, int bank, const char* name, int a3, int a4, int a5);
-
 /**
  * Starts loading the gallery's icon file, or marks the icons loaded when the gallery has none.
  *
@@ -537,7 +533,7 @@ void cFEStateRewardGalleryBase::loadIcons()
 {
     char* mgr = SSXApp->RealFE->mBoltFileManager;
     if (getIconsFileName() != 0) {
-        mIconsFileIndex = cFEBoltFileManager_requestFile(mgr, mCharID, getIconsFileName(), 9, 1, 0);
+        mIconsFileIndex = cFEBoltFileManager_requestFile(mgr, mCharID, (void*)getIconsFileName(), 9, 1, 0);
         mLoadingState = (mLoadingState & ~8) | 4;
     } else {
         mLoadingState = (mLoadingState | 8) & ~4;
@@ -655,7 +651,6 @@ void cFEStateRewardGalleryBase::purgeIcons()
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryBase_loadRewards);
 #ifdef SKIP_ASM
-
 /**
  * Starts loading the reward list, or builds it at once when the reward database is ready.
  *
@@ -682,7 +677,6 @@ void cFEStateRewardGalleryBase::loadRewards()
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryBase_updateRewardsLoad);
 #ifdef SKIP_ASM
-
 /**
  * Finishes the reward-list load once the reward database is ready, and highlights the first cell when the icons are in
  * too.
@@ -713,7 +707,6 @@ void cFEStateRewardGalleryBase::updateRewardsLoad()
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryBase_buyReward);
 #ifdef SKIP_ASM
-
 /**
  * Gives the player a reward bought in the gallery, then refreshes the cash and the reward display.
  *
@@ -739,7 +732,6 @@ void cFEStateRewardGalleryBase::buyReward(int rewardIndex)
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryBase_showReward);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cFEStatePreviewReward_cFEStatePreviewReward(cFEStatePreviewReward* self, cUIEngine* engine, cUIState* owner, int player);
 extern "C" void cFEStatePreviewReward_setReward(cFEStatePreviewReward* self, int kind, void* data);
 extern "C" void* cFEStateVideoPlayer_cFEStateVideoPlayer(cFEStateVideoPlayer* self, cUIEngine* engine, cUIState* owner, signed char idx);
@@ -793,9 +785,9 @@ void cFEStateRewardGalleryBase::showReward(int rIndex)
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryBase_showBuyPopup);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cUIStateBuyPopup_cUIStateBuyPopup(void* self, void* engine, void* owner, signed char idx);
-extern "C" void cBuyPopupInfo_initBuyReward(void* self, int type, const char* name, int cost, int money);
+void cBuyPopupInfo_initBuyReward_view(void* self, int type, const char* name, int cost,
+                                      int money) __asm__("cBuyPopupInfo_initBuyReward");
 
 /**
  * Opens the buy popup for a reward: a 0x70-byte cUIStateBuyPopup holding the reward's name and cost and the player's
@@ -821,7 +813,7 @@ void cFEStateRewardGalleryBase::showBuyPopup(int rIndex)
 #endif /* RETAIL_VTABLES */
     const char* rewardName = getRewardName(reward);
     int cost = getRewardCost(reward);
-    cBuyPopupInfo_initBuyReward(popup + 0x48, mRewardType, rewardName, cost, mMoney);
+    cBuyPopupInfo_initBuyReward_view(popup + 0x48, mRewardType, rewardName, cost, mMoney);
     mpEngine->mStateStack.pushPopup((cUIState*)popup);
 }
 #endif
@@ -852,7 +844,6 @@ bool cFEStateRewardGalleryBase::isRewardOwned(int rewardIndex)
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryBase_updateHelpText);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 
 static inline void setHelp_0648(char* self, char* key)
@@ -939,11 +930,6 @@ void cFEStateRewardGalleryBase::updateHelpText(int idx)
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryBase_updateRow);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern char gFadedColour[];
-
-
-
 static inline void show_08A0(cUIIcon* c, int on)
 {
     c->setVisible(on);
@@ -1007,7 +993,6 @@ void cFEStateRewardGalleryBase::updateRow(int row)
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryBase_updateList);
 #ifdef SKIP_ASM
-
 /**
  * Refreshes the whole reward grid: every visible row, then the arrows, highlight, counters, page number and reward
  * info.
@@ -1032,7 +1017,6 @@ void cFEStateRewardGalleryBase::updateList()
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryBase_updatePageNumber);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
 
 
@@ -1080,9 +1064,6 @@ void cFEStateRewardGalleryBase::updatePageNumber()
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryBase_updateRewardInfo);
 #ifdef SKIP_ASM
-extern "C" const char* getDollarString(int amount);
-
-
 /**
  * Shows the highlighted reward's name and, while it is unowned and has a price, its cost.
  *
@@ -1122,8 +1103,6 @@ void cFEStateRewardGalleryBase::updateRewardInfo()
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryBase_updateAvailableCash);
 #ifdef SKIP_ASM
-extern "C" const char* getDollarString(int amount);
-
 /**
  * Shows the player's cash (+0x54) as a dollar string in the "you_have_amount" text (+0x910), when that widget exists.
  */
@@ -1138,8 +1117,6 @@ void cFEStateRewardGalleryBase::updateAvailableCash()
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryBase_updateCounter);
 #ifdef SKIP_ASM
-extern "C" int sprintf(char* buf, const char* fmt, ...);
-
 /**
  * Writes the two reward counters as "%d": "max_rewards" (+0x918) gets the word at +0x6C and "num_rewards" (+0x914) the
  * reward count +0x68.
@@ -1164,9 +1141,6 @@ void cFEStateRewardGalleryBase::updateCounter()
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryBase_updateHighlither);
 #ifdef SKIP_ASM
-extern char gSolidColour[];
-
-
 /**
  * Moves the select bar onto the highlighted cell and gives that cell the reward's icon when the reward is owned.
  *
@@ -1220,7 +1194,6 @@ void cFEStateRewardGalleryBase::updateHighlither()
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryBase_updateArrows);
 #ifdef SKIP_ASM
-
 /**
  * Shows the up arrow (+0x91C) when the first visible row (+0x64) is past 0, and the down arrow (+0x920) when more rows
  * (+0x60) follow the visible ones (+0x58).
@@ -1284,8 +1257,6 @@ const char* cFEStateRewardGalleryPosters::getIconsFileName()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryPosters_getIconID);
 #ifdef SKIP_ASM
-extern "C" char* strncpy(char* dst, const char* src, unsigned int n);
-
 /**
  * Looks up the icon of a poster in the gallery's icon table by the first 4 characters of the reward's icon name.
  *
@@ -1310,7 +1281,6 @@ int cFEStateRewardGalleryPosters::getIconID(int i)
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryPosters_allocRewards);
 #ifdef SKIP_ASM
-
 /**
  * Builds the posters gallery's reward list from the reward database.
  *
@@ -1394,8 +1364,6 @@ const char* cFEStateRewardGalleryTradingCards::getIconsFileName()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryTradingCards_getIconID);
 #ifdef SKIP_ASM
-extern "C" char* strncpy(char* dst, const char* src, unsigned int n);
-
 /**
  * Looks up the icon of a trading card in the gallery's icon table by the first 4 characters of the reward's icon name.
  *
@@ -1420,7 +1388,6 @@ int cFEStateRewardGalleryTradingCards::getIconID(int i)
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryTradingCards_allocRewards);
 #ifdef SKIP_ASM
-
 /**
  * Builds the trading-card gallery's reward list from the reward database.
  *
@@ -1505,8 +1472,6 @@ const char* cFEStateRewardGalleryConceptArts::getIconsFileName()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryConceptArts_getIconID);
 #ifdef SKIP_ASM
-extern "C" char* strncpy(char* dst, const char* src, unsigned int n);
-
 /**
  * Looks up the icon of an art reward in the gallery's icon table by the first 4 characters of the reward's icon name.
  *
@@ -1531,7 +1496,6 @@ int cFEStateRewardGalleryConceptArts::getIconID(int i)
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryConceptArts_allocRewards);
 #ifdef SKIP_ASM
-
 /**
  * Builds the art gallery's reward list from the reward database.
  *
@@ -1615,8 +1579,6 @@ const char* cFEStateRewardGalleryVideos::getIconsFileName()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryVideos_getIconID);
 #ifdef SKIP_ASM
-extern "C" char* strncpy(char* dst, const char* src, unsigned int n);
-
 /**
  * Looks up the icon of a video reward in the gallery's icon table by the first 4 characters of the reward's icon name.
  *
@@ -1641,7 +1603,6 @@ int cFEStateRewardGalleryVideos::getIconID(int i)
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryVideos_allocRewards);
 #ifdef SKIP_ASM
-
 /**
  * Builds the video gallery's reward list from the reward database.
  *
@@ -1725,8 +1686,6 @@ const char* cFEStateRewardGalleryToys::getIconsFileName()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryToys_getIconID);
 #ifdef SKIP_ASM
-extern "C" char* strncpy(char* dst, const char* src, unsigned int n);
-
 /**
  * Looks up the icon of a toy in the gallery's icon table by the first 4 characters of the reward's icon name.
  *
@@ -1751,7 +1710,6 @@ int cFEStateRewardGalleryToys::getIconID(int i)
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryToys_allocRewards);
 #ifdef SKIP_ASM
-
 /**
  * Builds the toy gallery's reward list from the reward database.
  *
@@ -1820,7 +1778,6 @@ cFEStateRewardGalleryCheatChars::cFEStateRewardGalleryCheatChars(cUIEngine* engi
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryCheatChars_allocRewards);
 #ifdef SKIP_ASM
-
 /**
  * Builds the cheat-character gallery's reward list from the reward database.
  *
@@ -1863,8 +1820,6 @@ void cFEStateRewardGalleryCheatChars::purgeRewards()
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryCheatChars_getTextureElement);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
 /**
  * Looks up the texture element shown for a cheat character: the reward's name hashed and found in the UI engine's
  * texture bank.
@@ -1889,7 +1844,6 @@ const cTextureElement* cFEStateRewardGalleryCheatChars::getTextureElement(int i)
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStatePreviewReward_cFEStatePreviewReward);
 #ifdef SKIP_ASM
-
 /**
  * Constructs the reward preview state (vtable cFEStatePreviewReward_vtbl, state id 0x30) for a user.
  *
@@ -1927,8 +1881,6 @@ cFEStatePreviewReward::cFEStatePreviewReward(cUIEngine* engine, cUIState* owner,
 //100%
 INCLUDE_ASM("fe/festaterewards", _$_21cFEStatePreviewReward);
 #ifdef SKIP_ASM
-
-
 /**
  * Destroys a reward preview: frees its texture and releases its file slot (cFEBoltFileManager_releaseFile); its
  * cFEState and cUIState parts do the rest and free it when asked.
@@ -1952,8 +1904,6 @@ cFEStatePreviewReward::~cFEStatePreviewReward()
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStatePreviewReward_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
 /**
  * Creates the reward preview screen ("130rewardposter") and sets flag 8 on its "Menu" object.
  */
@@ -1975,7 +1925,6 @@ void cFEStatePreviewReward::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStatePreviewReward_onWidgetCreate);
 #ifdef SKIP_ASM
-
 /**
  * Binds the preview screen's widgets as they are created: icon and title by reward type, the name, and the
  * frames.
@@ -2136,8 +2085,6 @@ void cFEStatePreviewReward::onUpdate()
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStatePreviewReward_onInputBegin);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
 /**
  * Closes the preview when the input passes its vtable slot-6 test: plays UI sound 3, hides the frames,
  * transitions out.
@@ -2209,8 +2156,6 @@ void cFEStatePreviewReward::setReward(int kind, void* data)
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStatePreviewReward_loadTexture);
 #ifdef SKIP_ASM
-extern "C" int cFEBoltFileManager_requestFile(void* self, int bank, const char* name, int a3, int a4, int a5);
-
 /**
  * Requests the preview's picture file from the FE file table and keeps the slot in +0x6C.
  *
@@ -2221,14 +2166,14 @@ extern "C" int cFEBoltFileManager_requestFile(void* self, int bank, const char* 
  */
 void cFEStatePreviewReward::loadTexture(const char* fileName)
 {
-    mTextureFileIndex = cFEBoltFileManager_requestFile(SSXApp->RealFE->mBoltFileManager, mCharID, fileName, 9, 1, 0);
+    mTextureFileIndex = cFEBoltFileManager_requestFile(
+            SSXApp->RealFE->mBoltFileManager, mCharID, (void*)fileName, 9, 1, 0);
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStatePreviewReward_updateTextureLoad);
 #ifdef SKIP_ASM
-
 /**
  * Finishes the preview picture load: registers the picture with GrMan, picks the square, horizontal or vertical frame
  * by its shape and shows the picture there.
@@ -2274,7 +2219,6 @@ void cFEStatePreviewReward::updateTextureLoad()
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStateVideoPlayer_cFEStateVideoPlayer);
 #ifdef SKIP_ASM
-
 /**
  * Constructs the full-screen video player state (state id 6, vtable cFEStateVideoPlayer_vtbl) used for reward videos and bonus
  * material.
@@ -2360,7 +2304,6 @@ void cFEStateVideoPlayer::onDestroyScreen()
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStateVideoPlayer_onRender2D);
 #ifdef SKIP_ASM
-
 /**
  * Draws the playing movie: with a movie player (+0x248), sets the rendered flag (+0x278) and calls
  * cMoviePlayer_asyncRender(player, 0); then runs cUIState_onRender2D().
@@ -2433,8 +2376,6 @@ bool cFEStateVideoPlayer::onInputBegin(cUIInput* obj)
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStateVideoPlayer_setVideoSourceFiles);
 #ifdef SKIP_ASM
-extern "C" char* strcpy(char* dst, const char* src);
-
 /**
  * Sets the files the video player plays: copies @p videoFile into +0x48 and @p audioFile into +0x148, or empties the
  * latter when it is 0.
@@ -2459,8 +2400,6 @@ void cFEStateVideoPlayer::setVideoSourceFiles(const char* videoFile, const char*
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStateVideoPlayer_Start);
 #ifdef SKIP_ASM
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
-
 /**
  * Starts the movie: turns the current song down, then opens and starts the movie player with the source files.
  *
@@ -2482,8 +2421,6 @@ void cFEStateVideoPlayer::Start()
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStateVideoPlayer_Stop);
 #ifdef SKIP_ASM
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
-
 /**
  * Stops the video player: restores the current song and closes the front state.
  *

@@ -1037,6 +1037,8 @@ struct cWorldPainterQuery : public tWorldPainterQuery {
     const tWPRegion* lookupRegion(cWorldPainterLayer* pWPLayer, float fx, float fy)
         __asm__("cWorldPainterQuery_lookupRegion");
     static void reset() __asm__("cWorldPainterQuery_reset");
+
+    static cWorldPainterQuery* m_queryListStart __asm__("cWorldPainterQuery_m_queryListStart");
 };
 
 CHECK_OFFSET(cWorldPainterQuery, m_x, 0x08);
@@ -1045,5 +1047,8 @@ CHECK_OFFSET(cWorldPainterQuery, m_regionType, 0x10);
 CHECK_OFFSET(cWorldPainterQuery, m_next, 0x14);
 CHECK_SIZE(cWorldPainterQuery, 0x18);
 RETAIL_VTABLE_ALIAS("_vt$18cWorldPainterQuery", "cWorldPainterQuery_vtbl")
+
+extern tWPNameField kNullNameField_worldpainterquery;
+extern void* tWorldPainterQuery_vtbl[];
 
 #endif /* WORLDPAINTER_WORLDPAINTERQUERY_H */

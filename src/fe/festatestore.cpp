@@ -24,17 +24,21 @@
 #include "be/beintecon.h"
 #include "be/beintplayer.h"
 #include "ui/uiscreen.h"
+#include "ai/ridermetrix.h"
+#include "bx/bxutil.h"
+#include "bx/mathconst.h"
+#include "bx/memnew.h"
+#include "bx/ps2main.h"
+#include "fe/festaterewards.h"
+#include "sound/audiointerface.h"
 #if !RETAIL_VTABLES
 // Host build: the game's tagged operator new (cMemMan_alloc) for the new-expressions below; the PS2 build calls the
 // constructors by their C names.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 #endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("fe/festatestore", cFEStateUberTrick_costVisible);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
 /**
  * Shows or hides the uber-trick store's cost display: "cost_num", "cost_text", "have_num" and "have_text".
  *
@@ -68,9 +72,6 @@ void cFEStateUberTrick::costVisible(int on)
 //100%
 INCLUDE_ASM("fe/festatestore", cFEStateUberTrick_previewVisible);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
-
 /**
  * Shows or hides the uber-trick screen's "btext5" and "ps2sq" objects.
  *
@@ -140,9 +141,7 @@ void cFEStateUberTrick::trickVisible(int on)
 //100%
 INCLUDE_ASM("fe/festatestore", cFEStateUberTrick_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 int cBENewPlayerInterface_getPlayerCharID(void* self, int index) __asm__("cBENewPlayerInterface_getPlayerCharID__FPvi");
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
 
 
 
@@ -211,7 +210,6 @@ void cFEStateUberTrick::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/festatestore", cFEStateUberTrick_onDestroyScreen);
 #ifdef SKIP_ASM
-
 /**
  * Hides the user's FE rider when the uber-trick screen goes away, then runs cUIState_onDestroyScreen.
  *
@@ -232,7 +230,6 @@ void cFEStateUberTrick::onDestroyScreen()
 //100%
 INCLUDE_ASM("fe/festatestore", cFEStateUberTrick_onGainTransition);
 #ifdef SKIP_ASM
-
 /**
  * Refills the uber-trick screen's trick list (cFEStateUberTrick_updateTrickMenu) when @p on is set.
  *
@@ -253,9 +250,6 @@ bool cFEStateUberTrick::onGainTransition(bool on)
 //100%
 INCLUDE_ASM("fe/festatestore", cFEStateUberTrick_onGainFocus);
 #ifdef SKIP_ASM
-
-
-
 /**
  * Gives the uber-trick screen's category menu the focus when the state gains focus.
  *
@@ -283,17 +277,12 @@ void cFEStateUberTrick::onGainFocus(cUIState* prevState)
 //100%
 INCLUDE_ASM("fe/festatestore", cFEStateUberTrick_onUpdate);
 #ifdef SKIP_ASM
-extern "C" void fSinCos(float* s, float* c, float angle);
-
 // A t4Vector built from its four components (the pose's position and rotation quaternions below).
 struct t4VectorXYZW : t4Vector {
     t4VectorXYZW() {}
     t4VectorXYZW(float ax, float ay, float az, float aw) { x = ax; y = ay; z = az; w = aw; }
 };
 
-extern t4Vector t4vect_XAxis;
-extern t4Vector t4vect_YAxis;
-extern t4Vector t4vect_ZAxis;
 
 // PORT: PS2-only VU0 macro-mode asm (quaternion product a * b).
 static inline t4VectorXYZW QuatMul_184C60(const t4Vector& a, const t4Vector& b)
@@ -389,8 +378,6 @@ void cFEStateUberTrick::onUpdate()
 //100%
 INCLUDE_ASM("fe/festatestore", cFEStateUberTrick_onPopupEvent);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-int cBENewPlayerInterface_getPlayerCharID(void* self, int index) __asm__("cBENewPlayerInterface_getPlayerCharID__FPvi");
 struct cUIText;
 void cUIText_setUnicodeStringByID(cUIText* t, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 
@@ -440,7 +427,6 @@ void cFEStateUberTrick::onPopupEvent(cUIState* item, unsigned int msg)
 INCLUDE_ASM("fe/festatestore", cFEStateUberTrick_onWidgetCreate);
 #ifdef SKIP_ASM
 struct cUIText;
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_Nose_Grab[];
 extern char str_Tail_Grab[];
 
@@ -508,16 +494,10 @@ void cFEStateUberTrick::onWidgetCreate(cUIThing* widget)
 //100%
 INCLUDE_ASM("fe/festatestore", cFEStateUberTrick_onWidgetEvent);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-int cBENewPlayerInterface_getPlayerCharID(void* self, int index) __asm__("cBENewPlayerInterface_getPlayerCharID__FPvi");
 struct cUIText;
-void cUIText_setUnicodeStringByID(cUIText* t, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern "C" int gGetGrabName(int id);
 extern "C" tBEUber* cBEBAGTInterface_getUberVariants(void* iface, int rider, int a, int* out);
 extern "C" void* cUIStateBuyPopup_cUIStateBuyPopup(void* mem, void* owner, void* state, int a3);
 
-extern cUISoundInterface gUISoundNull;
 
 // A tARGB built from its four components (A, R, G, B), as setColour takes it.
 struct tARGBInit : tARGB {

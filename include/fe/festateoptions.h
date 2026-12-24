@@ -74,6 +74,9 @@ struct cFEStateOptionsController : public cFEState {
     virtual void onDestroyScreen() __asm__("cFEStateOptionsController_onDestroyScreen");
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
     virtual void onLoseFocus(cUIState*) __asm__("cFEStateOptionsController_onLoseFocus");
+
+    static char* defaultPadPicName __asm__("cFEStateOptionsController_defaultPadPicName");
+    static char* proPadPicName __asm__("cFEStateOptionsController_proPadPicName");
 };
 
 CHECK_OFFSET(cFEStateOptionsController, mTimer, 0x048);
@@ -227,6 +230,12 @@ struct cFEStateOptions : public cFEState {
     virtual int onWidgetMenu(cUIMenu* menu, unsigned int key, unsigned int index)
         __asm__("cFEStateOptions_onWidgetMenu");
     virtual void onPopupEvent(cUIState* popup, unsigned int event) __asm__("cFEStateOptions_onPopupEvent");
+
+    static int controllerChangedFlag __asm__("cFEStateOptions_controllerChangedFlag");
+    static int gameChangedFlag __asm__("cFEStateOptions_gameChangedFlag");
+    static int hudChangedFlag __asm__("cFEStateOptions_hudChangedFlag");
+    static int savePromptShownFlag __asm__("cFEStateOptions_savePromptShownFlag");
+    static int soundChangedFlag __asm__("cFEStateOptions_soundChangedFlag");
 };
 
 CHECK_OFFSET(cFEStateOptions, mbToSaveOptionScreen, 0x048);
@@ -288,5 +297,7 @@ CHECK_OFFSET(cFEStateOptionsSaveLoad, mSaveLoadCurrentCtrl, 0x048);
 CHECK_OFFSET(cFEStateOptionsSaveLoad, unk_049, 0x049);
 CHECK_SIZE(cFEStateOptionsSaveLoad, 0x4C);
 RETAIL_VTABLE_ALIAS("_vt$23cFEStateOptionsSaveLoad", "cFEStateOptionsSaveLoad_vtbl")
+
+extern "C" bool applyCheatCode(char* code);
 
 #endif /* FE_FESTATEOPTIONS_H */

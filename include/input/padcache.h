@@ -64,4 +64,6 @@ CHECK_OFFSET(cPadCache, NumPadDevices, 0x2EE8);
 CHECK_OFFSET(cPadCache, PadDevices, 0x2EEC);
 CHECK_SIZE(cPadCache, 0x2EFC);
 
+extern cPadCache* PadCache;
+
 #endif /* INPUT_PADCACHE_H */

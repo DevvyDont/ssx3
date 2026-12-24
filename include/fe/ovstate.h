@@ -22,6 +22,8 @@
 #include "vtable.h"
 #include "ui/uistate.h"
 
+struct tARGB;
+
 extern "C" char* strcpy(char* dst, const char* src);
 
 struct cListNode;
@@ -104,6 +106,9 @@ struct cOVState : public cUIState {
     void ViewPopup_onUpdate() __asm__("cOVState_ViewPopup_onUpdate__FPv");
     virtual void onRender2D() __asm__("cOVState_onRender2D__FPv");
     virtual void onWidgetEvent(cUIThing* pWidget, unsigned int Event) __asm__("cOVState_onWidgetEvent");
+
+    static char* overlayOptionTextIDs[] __asm__("cOVState_overlayOptionTextIDs");
+    static int platinumMedalFlag __asm__("cOVState_platinumMedalFlag");
 };
 
 CHECK_OFFSET(cOVState, mDoneTransition, 0x48);
@@ -242,6 +247,8 @@ struct cOVState_PRIVATEMESSAGE : public cOVState {
     cKeyboardPopup* mpKeyboard;     // 0x0E0 [O] EA's name for this role (cFEStateOptions, cFEMemCard, cScreenPopup);
                                     //       [U] createKeyboard stores the pushed popup, onPopupEvent clears it when
                                     //       that popup is destroyed, onWidgetEvent reads its mszEditString
+
+    static tARGB chatSelectedColour __asm__("cOVState_PRIVATEMESSAGE_chatSelectedColour");
 };
 
 CHECK_OFFSET(cOVState_PRIVATEMESSAGE, mszMessage, 0x09C);
@@ -250,5 +257,13 @@ CHECK_OFFSET(cOVState_PRIVATEMESSAGE, mpKeyboard, 0x0E0);
 CHECK_SIZE(cOVState_PRIVATEMESSAGE, 0xE4);
 
 RETAIL_VTABLE_ALIAS("_vt$23cOVState_PRIVATEMESSAGE", "cOVState_PRIVATEMESSAGE_vtbl")
+
+extern char cOVState_CHALLENGE_PREEVENT_vtbl[];
+extern char cOVState_EMPTY_vtbl[];
+extern char cOVState_FREESTYLE_PREEVENT_vtbl[];
+extern char cOVState_MULTI_PREEVENT_vtbl[];
+extern char cOVState_PEAKCHAL_RESULTS_vtbl[];
+extern char cOVState_PRIVATEMESSAGE_vtbl[];
+extern char cOVState_vtbl[];
 
 #endif /* FE_OVSTATE_H */

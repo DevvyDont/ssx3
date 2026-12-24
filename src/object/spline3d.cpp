@@ -5,6 +5,7 @@
 #include "object/spline3d.h"
 #include "render/ps2graphicsman.h"
 #include "replay/bxreplayframe.h"
+#include "util/objectinterface.h"
 
 struct sSplinePoint {
     char pad_0x00[0xC];
@@ -77,7 +78,6 @@ struct sTrackWorld5570 {
     sTrackSet5570** sets;   // 0x8
 };
 
-extern "C" sTrackWorld5570** cObjectInterface_getWorld();
 
 static inline sTrackNode5570* refToNode5570(unsigned int p)
 {
@@ -89,7 +89,7 @@ struct sTrackRef5570 {
 
     sTrackNode5570* get()
     {
-        sTrackSet5570* set = (*cObjectInterface_getWorld())->sets[id & 0xFF];
+        sTrackSet5570* set = (*(sTrackWorld5570**)cObjectInterface_getWorld())->sets[id & 0xFF];
         if (set != 0) {
             unsigned int p = WC_TAG_LOC(set->refs[id >> 8]);
             if (p != 0) {

@@ -126,6 +126,8 @@ public:
     void unloadFE() __asm__("cFELocale_unloadFE");
     void loadOV() __asm__("cFELocale_loadOV");
     void unloadOV() __asm__("cFELocale_unloadOV");
+
+    static signed char fileLanguageTable[] __asm__("cFELocale_fileLanguageTable");
 };
 
 CHECK_SIZE(tAttrLocale, 0x1);
@@ -137,5 +139,7 @@ CHECK_OFFSET(cFELocale, TempString, 0x05A);
 CHECK_OFFSET(cFELocale, unk_0BE, 0x0BE);
 CHECK_SIZE(cFELocale, 0xC0);
 RETAIL_VTABLE_ALIAS("_vt$9cFELocale", "cFELocale_vtbl")
+
+extern void* cUILocaleInterface_vtbl[];
 
 #endif /* UTIL_LOCALE_H */

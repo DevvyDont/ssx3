@@ -1,13 +1,13 @@
 #include "common.h"
 #include "fe/feflowstate.h"
+#include "bx/memory.h"
+#include "libc.h"
 
 //100%
 INCLUDE_ASM("fe/feflowstate", cFEFlowState_setNumStates);
 #ifdef SKIP_ASM
 extern "C" void cFEFlowState_purge(cFEFlowState* self);
-extern "C" void* memset(void* dst, int c, int n);
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 
 /**
  * Sets the number of flow states and allocates a zeroed byte per state ("FEFlowState"), freeing the old
@@ -20,7 +20,7 @@ void cFEFlowState::setNumStates(int NumStates)
     signed char n = NumStates;
     purge();
     *(signed char*)this = n;
-    void* states = operator_new_tag(n, "FEFlowState", 0x100, 0);
+    void* states = operator_new(n, "FEFlowState", 0x100, 0);
     mpValues = (char*)states;
     memset(states, 0, n);
 }
@@ -29,8 +29,6 @@ void cFEFlowState::setNumStates(int NumStates)
 //100%
 INCLUDE_ASM("fe/feflowstate", cFEFlowState_purge);
 #ifdef SKIP_ASM
-void cMemMan_free(void* ptr);
-
 /**
  * Frees the flow state's value array (+0x4, cMemMan_free) when there is one and sets the state count (+0x0) to 0.
  *

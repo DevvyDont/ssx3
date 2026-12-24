@@ -22,13 +22,18 @@
 #include "fe/ovstatemanager.h"
 #include "be/be.h"
 #include "be/beintmission.h"
+#include "bx/bxutil.h"
+#include "fe/fereal.h"
+#include "fe/ovstatepause.h"
+#include "fe/ovstates.h"
+#include "libc.h"
+#include "main/ssxappdtor.h"
+#include "sound/audiointerface.h"
+#include "util/bxps2memcard.h"
 
 //100%
 INCLUDE_ASM("fe/ovstateenterlodge", cOVState_ENTERLODGE_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void cOVStateManager_addPDATemplate();
-
 /**
  * Builds the Enter Lodge prompt ("98enterlodge"), adds the PDA template and runs the base overlay set-up.
  */
@@ -48,8 +53,6 @@ void cOVState_ENTERLODGE::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/ovstateenterlodge", cOVState_ENTERLODGE_onGainFocus);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
 /**
  * Tags the Yes / No items with their choice ids, then runs the base focus handling.
  *
@@ -113,13 +116,11 @@ int cOVState_ENTERLODGE::onWidgetMenu(cUIMenu* pMenu, unsigned int key, unsigned
 //100%
 INCLUDE_ASM("fe/ovstateenterlodge", cOVState_ENTERLODGE_onWidgetEvent);
 #ifdef SKIP_ASM
-extern int cRealFE_mStartState;
-
 /**
  * Handles the Enter Lodge prompt: Yes leaves the race for the lodge, No or Triangle closes the prompt.
  *
  * Cross and Triangle first set word +0x8 of Game->mCurrentState (flag->active here) to 1. Yes (choice 0) sets
- * the front-end start state cRealFE_mStartState to 0x27, which cRealFE_loadStartState turns into the lodge state, and
+ * the front-end start state cRealFE::mStartState to 0x27, which cRealFE_loadStartState turns into the lodge state, and
  * exits the game (cGame_exit). No (1) and Triangle set mRemovePDA (+0x54, called done here) and close the
  * state.
  *
@@ -136,7 +137,7 @@ void cOVState_ENTERLODGE::onWidgetEvent(cUIThing* widget, unsigned int msg)
             case 0:
                 {
                     cGame* game = SSXApp->Game;
-                    cRealFE_mStartState = 39;
+                    cRealFE::mStartState = 39;
                     game->exit(0);
                 }
                 break;
@@ -159,8 +160,6 @@ void cOVState_ENTERLODGE::onWidgetEvent(cUIThing* widget, unsigned int msg)
 //100%
 INCLUDE_ASM("fe/ovstateenterlodge", cOVState_BIGCHALLENGE_START_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
 /**
  * Builds the Big Challenge offer screen ("63bc_start") and runs the base overlay set-up.
  */
@@ -179,8 +178,6 @@ void cOVState_BIGCHALLENGE_START::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/ovstateenterlodge", cOVState_BIGCHALLENGE_START_onGainTransition);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
 /**
  * On the first call, fills in the offered Big Challenge's name and long description.
  *
@@ -210,8 +207,6 @@ bool cOVState_BIGCHALLENGE_START::onGainTransition(bool gained)
 //100%
 INCLUDE_ASM("fe/ovstateenterlodge", cOVState_BIGCHALLENGE_START_onWidgetCreate);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
 /**
  * Tags the offer's Yes / No items with their choice ids ("yes" 0, "no" 1).
  *
@@ -273,15 +268,6 @@ int cOVState_BIGCHALLENGE_START::onWidgetMenu(cUIMenu* pMenu, unsigned int Event
 //100%
 INCLUDE_ASM("fe/ovstateenterlodge", cOVState_BIGCHALLENGE_START_onWidgetEvent);
 #ifdef SKIP_ASM
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern void* cWScriptMan_TheWScriptMan;
-extern int cOVStateManager_mStatus;
-extern int cPauseState_StackIdx;
-extern int cPauseState_Flags;
-extern int cPauseState_Stack[];
-extern int cPauseState_FlagsTable[];
-
-
 /**
  * Answers the Big Challenge offer: Yes starts the challenge, No or Triangle declines it, and the overlay
  * closes.
@@ -330,8 +316,6 @@ void cOVState_BIGCHALLENGE_START::onWidgetEvent(cUIThing* item, unsigned int msg
 //100%
 INCLUDE_ASM("fe/ovstateenterlodge", cOVState_BIGCHALLENGE_FAIL_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
 /**
  * Creates the Big Challenge failed overlay's screen ("90bc_fail") and starts its animation.
  *
@@ -357,8 +341,6 @@ void cOVState_BIGCHALLENGE_FAIL::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/ovstateenterlodge", cOVState_BIGCHALLENGE_FAIL_getChallengeData);
 #ifdef SKIP_ASM
-extern void* cWScriptMan_TheWScriptMan;
-
 /**
  * Takes the Big Challenge failed overlay's mission: the next entry of the mission menu queue.
  *
@@ -375,8 +357,6 @@ void cOVState_BIGCHALLENGE_FAIL::getChallengeData()
 //100%
 INCLUDE_ASM("fe/ovstateenterlodge", cOVState_BIGCHALLENGE_FAIL_onWidgetCreate);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
 /**
  * Tags the Big Challenge failed overlay's buttons as they are created: "yes_b" gets misc data 0, "no_b" 1 and "info" 2.
  *
@@ -424,7 +404,6 @@ int cOVState_BIGCHALLENGE_FAIL::onWidgetMenu(cUIMenu* menu, unsigned int event, 
 //100%
 INCLUDE_ASM("fe/ovstateenterlodge", cOVState_BIGCHALLENGE_FAIL_onWidgetEvent);
 #ifdef SKIP_ASM
-extern "C" void cOVStateManager_triggerOverlay(int id);
 struct cUIScreen;
 
 /**
@@ -485,21 +464,15 @@ void cOVState_BIGCHALLENGE_FAIL::onWidgetEvent(cUIThing* item, unsigned int msg)
 //100%
 INCLUDE_ASM("fe/ovstateenterlodge", cOVState_TOPTIMES_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 // PORT: bound with an int return by asm label; the unit declares it void
 int cUIText_setAsciiString_i(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
 extern "C" int cBENewRaceInterface_getLocationName1(void* iface);
 extern "C" char* cBEScoreInterface_getCurrentHighScore(void* iface, int i);
-extern "C" unsigned short* getPeakChallengeEventName(int kind);
 extern "C" char* formatMinutesSeconds(char* s);
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern "C" void strcpy1(void* str, const unsigned short* src);
-extern "C" void strcpy3(void* str, const char* s);
 // PORT: sprintf1 is a varargs formatter (dst, fmt, ...)
 extern "C" void sprintf1_1F7958(void* dst, void* fmt, ...) __asm__("sprintf1");
-extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern int cOVStateManager_mMiscData;
 extern char str_pct_S_Jam[];
 
 struct sVEntry_1F7958 {
@@ -632,8 +605,6 @@ void cOVState_TOPTIMES::onCreateScreen()
 INCLUDE_ASM("fe/ovstateenterlodge", cOVState_TOPTIMES_onWidgetCreate);
 #ifdef SKIP_ASM
 struct cUIText;
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern int cOVStateManager_mMiscData;
 
 static inline int isHashTOPTIMES(int id, char* s)
 {
@@ -667,7 +638,6 @@ void cOVState_TOPTIMES::onWidgetCreate(cUIThing* pWidget)
 //100%
 INCLUDE_ASM("fe/ovstateenterlodge", cOVState_TOPTIMES_onGainFocus);
 #ifdef SKIP_ASM
-extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern char D_004A2440[];
 
 static inline void LoadRider1F7F08(void* self, int n)
@@ -729,7 +699,6 @@ int cOVState_TOPTIMES::onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigned
 //100%
 INCLUDE_ASM("fe/ovstateenterlodge", cOVState_TOPTIMES_onWidgetEvent);
 #ifdef SKIP_ASM
-
 /**
  * On Cross, passes the chosen button to the panel's virtual slot 26 (cOVState_TOPTIMES_handleNext: continue or save
  * records).
@@ -753,9 +722,6 @@ void cOVState_TOPTIMES::onWidgetEvent(cUIThing* pWidget, unsigned int Event)
 //100%
 INCLUDE_ASM("fe/ovstateenterlodge", cOVState_TOPTIMES_handleNext);
 #ifdef SKIP_ASM
-extern int cOVStateManager_mStatus;
-extern "C" void cOVStateManager_triggerOverlay(int id);
-
 /**
  * Acts on the button chosen on the top-times panel: continue, or save the records.
  *

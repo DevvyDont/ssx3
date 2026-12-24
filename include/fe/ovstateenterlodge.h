@@ -53,4 +53,6 @@ struct cOVState_ENTERLODGE : public cOVState {
 CHECK_SIZE(cOVState_ENTERLODGE, 0x9C);
 RETAIL_VTABLE_ALIAS("_vt$19cOVState_ENTERLODGE", "cOVState_ENTERLODGE_vtbl")
 
+extern char cOVState_ENTERLODGE_vtbl[];
+
 #endif /* FE_OVSTATEENTERLODGE_H */

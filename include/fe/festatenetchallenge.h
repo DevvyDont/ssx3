@@ -145,6 +145,14 @@ struct cFEStateChallengePopup : public cFEStateNet {
     void setChallengeSent() __asm__("cFEStateChallengePopup_setChallengeSent");
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
     virtual void publishPresence() __asm__("cFEStateChallengePopup_publishPresence");
+
+    static char bigAirEventOptions[] __asm__("cFEStateChallengePopup_bigAirEventOptions");
+    static char rivalPointsEventOptions[] __asm__("cFEStateChallengePopup_rivalPointsEventOptions");
+    static char rivalTimeEventOptions[] __asm__("cFEStateChallengePopup_rivalTimeEventOptions");
+    static char slopestyleEventOptions[] __asm__("cFEStateChallengePopup_slopestyleEventOptions");
+    static char superpipeEventOptions[] __asm__("cFEStateChallengePopup_superpipeEventOptions");
+    static int defaultEventOptions[] __asm__("cFEStateChallengePopup_defaultEventOptions");
+    static int raceSetup[2] __asm__("cFEStateChallengePopup_raceSetup");
 };
 
 CHECK_OFFSET(cFEStateChallengePopup, mbChallengeSent, 0x6D0);

@@ -104,4 +104,8 @@ CHECK_OFFSET(cChunkResolve, m_pDummyCollideRecord, 0x4);
 CHECK_SIZE(cChunkResolve, 0xC);
 RETAIL_VTABLE_ALIAS("_vt$13cChunkResolve", "cChunkResolve_vtbl")
 
+extern void* cChunkResolve_vtbl[];
+
+extern "C" void* cChunkResolve_construct();
+
 #endif /* WORLD_CHUNKRESOLVE_H */

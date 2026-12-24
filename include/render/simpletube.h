@@ -30,6 +30,7 @@
 #include "vtable.h"
 #include "bx/math3d.h"
 #include "visualfx/visualeffectsman.h"   /* cTube */
+#include "render/2drender.h"
 
 struct cSimpleTube : cTube {
     // cTube / cVisualEffect (vptr only): the vptr 0x0 [R] cSimpleTube_vtbl (ctor; dtor, after which the inline base
@@ -46,6 +47,9 @@ struct cSimpleTube : cTube {
     virtual void render() __asm__("cSimpleTube_render");                            // 3
     virtual void setPosition(int index, t4Vector& src) __asm__("cSimpleTube_setPosition"); // 5
     void* updateColours() __asm__("cSimpleTube_updateColours");
+
+    static int m_initialized __asm__("cSimpleTube_m_initialized");
+    static tBxVertex m_vertices[] __asm__("cSimpleTube_m_vertices");
 };
 
 CHECK_OFFSET(cSimpleTube, m_numSegments, 0x4);

@@ -39,11 +39,13 @@
 struct cListNode;
 struct cTextureElement;
 struct cUIEngine;
-struct cUIState;
-struct cUIScreen;
-struct cUIThing;
-struct cUIText;
 struct cUIMenu;
+struct cUIScreen;
+struct cUIState;
+struct cUIText;
+struct cUITextScroll;
+struct cUIThing;
+
 
 // The message group type (+0x0 of a messageCenter_groupTable group) of the FAQ folders (names ours). [U] the message center counts
 // the FAQ rows with countMessageRows / getMessageForRow for it, cOVState_ViewPopup never deletes such a message, and its
@@ -193,6 +195,12 @@ struct cOVState_MESSAGECENTER : public cOVState {
     void setRowSubject(int slot, int id, unsigned char lvl) __asm__("cOVState_MESSAGECENTER_setRowSubject");
     void openViewPopup(int messageIndex, int messageNumber) __asm__("cOVState_MESSAGECENTER_openViewPopup");
     void deleteMessage(int idx) __asm__("cOVState_MESSAGECENTER_deleteMessage");
+
+    static char* crossButtonWidgetName __asm__("cOVState_MESSAGECENTER_crossButtonWidgetName");
+    static char* squareButtonName __asm__("cOVState_MESSAGECENTER_squareButtonName");
+    static int expandFoldersFlag __asm__("cOVState_MESSAGECENTER_expandFoldersFlag");
+    static int openFlag __asm__("cOVState_MESSAGECENTER_openFlag");
+    static int openRequest __asm__("cOVState_MESSAGECENTER_openRequest");
 };
 
 CHECK_OFFSET(cOVState_MESSAGECENTER, mpUnreadMail, 0x9C);
@@ -278,5 +286,8 @@ CHECK_OFFSET(cOVState_ViewPopup, miMessage, 0x68);
 CHECK_OFFSET(cOVState_ViewPopup, miNumber, 0x6C);
 CHECK_SIZE(cOVState_ViewPopup, 0x70);
 RETAIL_VTABLE_ALIAS("_vt$18cOVState_ViewPopup", "cOVState_ViewPopup_vtbl")
+
+extern "C" void trimAndRestoreTextScroll(cUITextScroll* list, int keep, unsigned int sel, int total, int pos,
+                                         int selIndex, int scrollToEnd, int trim);
 
 #endif /* FE_MESSAGECENTER_H */

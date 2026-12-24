@@ -40,6 +40,9 @@
 #include "common.h"
 #include "layout.h"
 
+struct sRailModE40;
+struct sRailNodeMan;
+
 // sGsTex0Reg / sGsTex1Reg: the GS TEX0 / TEX1 register layouts (64-bit; field names from the GS register manual, the
 // struct names ours). tTexInfo keeps its TEX0 / TEX1 words in unions with them: [U] cTextureMan::setTextureFunction
 // sets TEX0's TFX, cTextureMan::setTextureFilter TEX1's MMIN / MMAG / L / K, cTextureMan::LockFrameToTexture and
@@ -209,6 +212,8 @@ struct cTextureMan {
     void setTextureFunction(int idx, int tfx) __asm__("cTextureMan_setTextureFunction");
     static void PurgeNonBindTexIDs() __asm__("cTextureMan_PurgeNonBindTexIDs");
     static void PurgeBindTexIDs() __asm__("cTextureMan_PurgeBindTexIDs");
+
+    static char fixedPacket[] __asm__("cTextureMan_fixedPacket");
 };
 
 CHECK_OFFSET(tTexInfo, mMemAlloc, 0x00);
@@ -243,5 +248,19 @@ CHECK_OFFSET(cTextureMan, unk_1F5C, 0x1F5C);
 CHECK_OFFSET(cTextureMan, mMainHeap, 0x1F60);
 CHECK_OFFSET(cTextureMan, mTempHeap, 0x4350);
 CHECK_SIZE(cTextureMan, 0x6740);
+
+extern "C" bool vramHeap_evictCheapestBlock(sRailNodeMan* self, int size, int skipA, int skipB, int age);
+extern "C" int vramHeap_popSpareLink(sRailModE40* self);
+extern "C" void resetTextureUseTable();
+extern "C" void vramHeap_allocFromBlock(sRailNodeMan* self, int idx, int size);
+extern "C" void vramHeap_evictCheapestRun(sRailNodeMan* self, int size, int skipA, int skipB, int level);
+extern "C" void vramHeap_fileBlock(void* selfp, int idx);
+extern "C" void vramHeap_freeAllBlocks(void* self);
+extern "C" void vramHeap_freeBlock(void* selfp, int idx);
+extern "C" void vramHeap_freeTextureBlocks(void* self, int i);
+extern "C" void vramHeap_freeUnlockedBlocks(void* self);
+extern "C" void vramHeap_init(void* list, int startAddr, int heapSize, void* pool);
+extern "C" void vramHeap_moveLinksFromScratchpad(void* self);
+extern "C" void vramHeap_moveLinksToScratchpad(void* self);
 
 #endif /* RENDER_BXPS2TEX_H */

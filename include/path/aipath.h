@@ -29,6 +29,8 @@
 #include "path/basepath.h"
 
 struct cPath;
+struct t4Vector;
+
 class cAIPath : public cPath {
 public:
     // 0x000-0x037: cPath's members and its vptr (0x034; path/basepath.h)
@@ -60,5 +62,7 @@ CHECK_OFFSET(cAIPath, IsResetPath, 0x03C);
 CHECK_SIZE(cAIPath, 0x40);
 
 RETAIL_VTABLE_ALIAS("_vt$7cAIPath", "cAIPath_vtbl")
+
+extern "C" t4Vector cAIPath_getResetPos(cPath* path, float* pathParam);
 
 #endif /* PATH_AIPATH_H */

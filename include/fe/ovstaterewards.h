@@ -59,4 +59,6 @@ CHECK_OFFSET(cOVState_REWARDS, mItemSize, 0x9C);
 CHECK_SIZE(cOVState_REWARDS, 0xA0);
 RETAIL_VTABLE_ALIAS("_vt$16cOVState_REWARDS", "cOVState_REWARDS_vtbl")
 
+extern char cOVState_REWARDS_vtbl[];
+
 #endif /* FE_OVSTATEREWARDS_H */

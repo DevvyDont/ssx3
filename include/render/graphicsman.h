@@ -59,6 +59,8 @@ struct sDrawState {
                                     //      The PSP bit names (mCLAMP, mCULL, ...) are GE state and do not apply here.
                                     //      [Renamed from unk_00 by lstruct group L2.]
     sTextureState m_textureState;   // 0x10 [O]
+
+    static sDrawState s_defaultDrawState __asm__("sDrawState_s_defaultDrawState");
 };
 
 // [O] tTextureRef: a texture loaded by its 4-character name (cGraphicsMan_GetTextureID looks up / caches them).
@@ -499,5 +501,12 @@ CHECK_OFFSET(BoardTrailInfoT, stripLength, 0x08);
 CHECK_OFFSET(BoardTrailInfoT, alphaMultiplier, 0x0C);
 CHECK_OFFSET(BoardTrailInfoT, alphaDelta, 0x10);
 CHECK_SIZE(BoardTrailInfoT, 0x14);
+
+extern void* cGraphicsMan_vtbl[];
+
+extern "C" bool areBlendedMatricesEqual(void* ap, void* bp, int tol0, int tol1, int tol2);
+extern "C" unsigned int sDrawState_makeSortKey(unsigned int* self, int key);
+extern "C" void* cGraphicsMan_cGraphicsMan(cGraphicsMan* self);
+extern "C" void* cGraphicsMan_construct();
 
 #endif

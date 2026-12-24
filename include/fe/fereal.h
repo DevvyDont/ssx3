@@ -174,6 +174,17 @@ struct cRealFE : public cFE {
     static void setStartState(int startState) __asm__("cRealFE_setStartState");
     static int getStartState() __asm__("cRealFE_getStartState");
     static void playAttractMovie() __asm__("cRealFE_playAttractMovie");
+
+    static char* charAnimFiles[1] __asm__("cRealFE_charAnimFiles");
+    static int currentMovie __asm__("cRealFE_currentMovie");
+    static int eaBigMovieFile[] __asm__("cRealFE_eaBigMovieFile");
+    static int introAudioFile __asm__("cRealFE_introAudioFile");
+    static int introDJAudioFile __asm__("cRealFE_introDJAudioFile");
+    static int introDJMovieFile[] __asm__("cRealFE_introDJMovieFile");
+    static int introMovieFile[] __asm__("cRealFE_introMovieFile");
+    static int mMovieList __asm__("cRealFE_mMovieList");
+    static int mStartState __asm__("cRealFE_mStartState");
+    static int thxMovieFile[] __asm__("cRealFE_thxMovieFile");
 };
 
 CHECK_OFFSET(cRealFE, mConnMan, 0xB5AB0);
@@ -183,5 +194,11 @@ CHECK_OFFSET(cRealFE, mMovieSkippable, 0xB5AD8);
 CHECK_OFFSET(cRealFE, mWaitRenderNum, 0xB5ADC);
 CHECK_SIZE(cRealFE, 0xB5AE0);
 RETAIL_VTABLE_ALIAS("_vt$7cRealFE", "cRealFE_vtbl")
+
+extern char gFlowState;
+extern int gInLodge;
+extern int gWeHaveToClearTheBackEnd;
+extern void* cFE_vtbl[];
+extern void* cFECamera_vtbl[];
 
 #endif /* FE_FEREAL_H */

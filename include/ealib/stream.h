@@ -184,4 +184,36 @@ CHECK_OFFSET(STREAMHEADERtag, readsize, 0x178);
 CHECK_OFFSET(STREAMHEADERtag, readblocksize, 0x17C);
 CHECK_SIZE(STREAMHEADERtag, 0x180);
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+int parsechunks(struct STREAMHEADERtag* self);
+int STREAM_isendofstream(int handle);
+int STREAM_overhead(int requests, int filters, int taps);
+int STREAM_queuefile(int handle, char* name, int offset, int endchunkid);
+int STREAM_queuemem(int handle, char* data, int n, int key);
+int STREAM_state(int handle);
+struct STREAMCHUNKHDR* STREAM_get(int tapHandle);
+struct STREAMREQUESTtag* getfreerequest(struct STREAMHEADERtag* strm);
+void closecallback(int request, int status, struct STREAMHEADERtag* stream);
+void decbufferusage(struct STREAMHEADERtag* stream, int size);
+void freerequest(struct STREAMHEADERtag* stream, struct STREAMREQUESTtag* n);
+void opencallback(int request, int status, struct STREAMHEADERtag* stream);
+void queuerequest(struct STREAMHEADERtag* strm, struct STREAMREQUESTtag* req);
+void readcallback(int request, int status, struct STREAMHEADERtag* stream);
+void restartstream(struct STREAMHEADERtag* strm, int priority);
+void startnextrequest(struct STREAMHEADERtag* self, int priority);
+void STREAM_cancelrequest(int hnd, int id);
+void STREAM_destroy(int handle);
+void STREAM_kill(int streamHandle);
+void STREAM_release(int handle, struct STREAMCHUNKHDR* chunk);
+void STREAM_setfilter(int handle, int channel, int typeMask, int typeValue, int tapNum);
+void STREAM_setgreedylevel(int handle, int threshold);
+void STREAM_setgreedystate(int streamHandle, int greedyState);
+void STREAM_setpriority(int handle, int priority, int lowBufPriority);
+void* STREAM_create(int nslots, int nq, int nreq, char* mem, int size);
+#ifdef __cplusplus
+}
+#endif
+
 #endif /* EALIB_STREAM_H */

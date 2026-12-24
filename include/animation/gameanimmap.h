@@ -24,6 +24,7 @@
 //       {SourceID : 8, AnimID : 24}): same member order, 803 entries instead of 518.
 
 #include "layout.h"
+#include "bx/memory.h"
 
 // A game animation id (gad: an index into cGameAnimMap's arrays). Only the bounds are listed. [O] On Tour's enum
 // tGameAnimID ends with kGAD_Num = 803 and kGAD_Invalid = 804 (kGAD_Num + 1); [R] retail's arrays have 518 entries, so
@@ -55,7 +56,6 @@ CHECK_SIZE(tAnimID, 0x4);
 
 struct cAdfDataSource;
 
-void operator_delete(int* p);
 
 struct cGameAnimMap {
     unsigned int GameAnimHashes[518]; // 0x000 [O]; [U] initMap stores GetHashValue32(GameAnimNames[i]) in [i];
@@ -81,11 +81,21 @@ struct cGameAnimMap {
     ~cGameAnimMap();
     static void operator delete(void* p) { operator_delete((int*)p); }
     static void testResolve() __asm__("cGameAnimMap_testResolve__Fv");
+
+    static cGameAnimMap* TheGameAnimMap __asm__("cGameAnimMap_TheGameAnimMap");
+    static char* GameAnimNames[] __asm__("cGameAnimMap_GameAnimNames");
 };
 
 CHECK_OFFSET(cGameAnimMap, GameAnimHashes, 0x000);
 CHECK_OFFSET(cGameAnimMap, GameAnimSort, 0x818);
 CHECK_OFFSET(cGameAnimMap, GameAnimMap, 0x1030);
 CHECK_SIZE(cGameAnimMap, 0x1848);
+
+extern unsigned int* gameanimcmphack;
+extern void* kAnimIDInvalid_animation;
+
+extern "C" int gameanimcmp(int* lhs, int* rhs);
+extern "C" void func_003150F8(int init, int prio);
+extern "C" void func_00315A20(int init, int prio);
 
 #endif /* ANIMATION_GAMEANIMMAP_H */

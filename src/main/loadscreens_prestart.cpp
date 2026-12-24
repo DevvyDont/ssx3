@@ -15,11 +15,18 @@
 #include "pc_hook.h"
 #include "be/be.h"
 #include "be/beintplayer.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "fe/fecustom.h"
+#include "fe/fereal.h"
+#include "fe/festateprogressive.h"
+#include "libc.h"
+#include "sound/audiointerface.h"
+#include "visualfx/visualeffectsman.h"
 #if !RETAIL_VTABLES
 // Host build: the classes constructed for the new-expressions below; the PS2 build calls the constructors by their
 // C names.
 #include "fe/festatememcard.h"
-#include "fe/festateprogressive.h"
 #endif /* !RETAIL_VTABLES */
 
 // A tRGB built from its three components (the clear colour the render slots pass to SetScreenClearColour).
@@ -30,11 +37,6 @@ struct tRGBInit : tRGB {
 //100%
 INCLUDE_ASM("main/loadscreens_prestart", cPreStartScreen_update);
 #ifdef SKIP_ASM
-extern cPadCache* PadCache;
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-
-
-
 /**
  * Updates the pre-start screen: animates and fades in the load indicator and queues the init load screen.
  *
@@ -75,7 +77,6 @@ void cPreStartScreen::update()
 //100%
 INCLUDE_ASM("main/loadscreens_prestart", cPreStartScreen_render);
 #ifdef SKIP_ASM
-
 /**
  * Renders the pre-start screen: clears to black and draws the load indicator once the renderer is ready.
  *
@@ -178,7 +179,6 @@ void cInitLoadScreen::update()
 //100%
 INCLUDE_ASM("main/loadscreens_prestart", cInitLoadScreen_render);
 #ifdef SKIP_ASM
-
 /**
  * Renders the initial load screen: clears to black and draws the load indicator once the renderer is ready.
  *
@@ -330,7 +330,6 @@ bool cPreFELoadScreen::loseFocus()
 //100%
 INCLUDE_ASM("main/loadscreens_prestart", cPreGameLoadScreen_render);
 #ifdef SKIP_ASM
-
 /**
  * Renders the pre-game load screen: clears to black and draws the load indicator once the renderer is ready.
  *
@@ -354,7 +353,6 @@ bool cPreGameLoadScreen::render()
 //100%
 INCLUDE_ASM("main/loadscreens_prestart", cPreFELoadScreen_render);
 #ifdef SKIP_ASM
-
 /**
  * Renders the pre-front-end load screen: clears to black and draws the load indicator once the renderer is ready.
  *
@@ -425,7 +423,6 @@ void cPreGameLoadScreen::update()
 INCLUDE_ASM("main/loadscreens_prestart", cPreFELoadScreen_update);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-void cAppMan_setNextModule(cAppMan* self, unsigned int module) __asm__("cAppMan_setNextModule__FP7cAppManUi");
 
 /**
  * Updates the pre-front-end load screen: animates and fades the load indicator and queues the front-end load.
@@ -466,7 +463,6 @@ void cPreFELoadScreen::update()
 //100%
 INCLUDE_ASM("main/loadscreens_prestart", cStartScreen_cStartScreen);
 #ifdef SKIP_ASM
-
 /**
  * Constructs a start screen of a type: its inline cLoadScreen base builds the fade base (cFadeScreen_cFadeScreen) and
  * clears the UI engine pointer (+0xC); then it stores the vtable cStartScreen_vtbl and the type (+0x18).
@@ -486,11 +482,8 @@ cStartScreen::cStartScreen(int screenType)
 INCLUDE_ASM("main/loadscreens_prestart", cStartScreen_load);
 #ifdef SKIP_ASM
 // malloc-like allocation (gcc treats operator new results as unaliased)
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern "C" void* cFEStateMemCard_cFEStateMemCard1(void* p, void* ui);
 extern "C" void* cUIState_cUIState(void* self, void* engine);
-extern void* cFEInput_vtbl[];
-extern void* cFEStateProgressive_vtbl[];
 
 
 /**
@@ -547,11 +540,6 @@ void cStartScreen::load()
 //100%
 INCLUDE_ASM("main/loadscreens_prestart", cStartScreen_gainFocus);
 #ifdef SKIP_ASM
-extern int cDepthFog_m_Enable;
-extern int cScreenTint_m_Enable;
-extern int cLightGlow_m_Enable;
-
-
 // Clearing through a pointer keeps the stores ahead of the reload of GrMan.
 static inline void clear_2C98(int* p)
 {
@@ -562,16 +550,16 @@ static inline void clear_2C98(int* p)
  * Starts the start screen: uploads textures, resets the display tick count (+0x14) and turns off depth fog, screen tint
  * and light glow.
  *
- * Calls cGraphicsMan_UploadTextures, clears cDepthFog_m_Enable, cScreenTint_m_Enable and cLightGlow_m_Enable and sets
- * the clear colour to (0, 0, 0) (SetScreenClearColour, slot 15). GainFocus slot (+0x2C) of cStartScreen_vtbl.
+ * Calls cGraphicsMan_UploadTextures, clears cDepthFog::m_Enable, cScreenTint::m_Enable and cLightGlow::m_Enable and
+ * sets the clear colour to (0, 0, 0) (SetScreenClearColour, slot 15). GainFocus slot (+0x2C) of cStartScreen_vtbl.
  */
 void cStartScreen::gainFocus()
 {
     GrMan->UploadTextures();
     DisplayTicks = 0;
-    clear_2C98(&cDepthFog_m_Enable);
-    clear_2C98(&cScreenTint_m_Enable);
-    clear_2C98(&cLightGlow_m_Enable);
+    clear_2C98(&cDepthFog::m_Enable);
+    clear_2C98(&cScreenTint::m_Enable);
+    clear_2C98(&cLightGlow::m_Enable);
     GrMan->SetScreenClearColour(tRGBInit(0.0f, 0.0f, 0.0f));
 }
 #endif
@@ -596,7 +584,6 @@ bool cStartScreen::loseFocus()
 //100%
 INCLUDE_ASM("main/loadscreens_prestart", cStartScreen_update);
 #ifdef SKIP_ASM
-
 /**
  * Updates the start screen: runs the load-screen update (cLoadScreen::update), updates the UI engine (cUIEngine_update
  * on +0xC) and counts a display tick (+0x14).
@@ -614,7 +601,6 @@ void cStartScreen::update()
 //100%
 INCLUDE_ASM("main/loadscreens_prestart", cStartScreen_purge);
 #ifdef SKIP_ASM
-
 /**
  * Purges the start screen: flushes the renderer, destroys the UI engine and purges textures.
  *
@@ -633,7 +619,6 @@ void cStartScreen::purge()
 //100%
 INCLUDE_ASM("main/loadscreens_prestart", cStartScreen_render);
 #ifdef SKIP_ASM
-
 /**
  * Renders the start screen once the renderer is ready: the UI engine unless the fade covers the screen, then the frame.
  *
@@ -660,16 +645,8 @@ bool cStartScreen::render()
 INCLUDE_ASM("main/loadscreens_prestart", cGameLoadScreen_load);
 #ifdef SKIP_ASM
 // malloc-like allocation (gcc treats operator new results as unaliased)
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern "C" void* cUIState_cUIState(void* self, void* engine);
 // PORT: cGameLoadScreen_loadTexture takes (self) but this caller passes (self, 0).
 extern "C" void cGameLoadScreen_loadTexture_2E20(void* self, int a1) __asm__("cGameLoadScreen_loadTexture");
-extern int gInLodge;
-extern int cFECustom_careerStartFlag;
-extern void* cFEInput_vtbl[];
-extern char cGameLoadStateOutLodge_vtbl[];
-extern char cGameLoadStateConquer_vtbl[];
-extern char cGameLoadState_vtbl[];
 
 
 // The UI engine's input, a cFEInput built inline (member names cFEInput's, fe/feinput.h; its constructor is not
@@ -700,7 +677,7 @@ struct cLoadItemB_2E20 {
     {
         cUIState_cUIState(this, ui);
         *(void**)(pad + 8) = cGameLoadStateConquer_vtbl;
-        cFECustom_careerStartFlag = 0;
+        cFECustom::careerStartFlag = 0;
     }
 };
 
@@ -723,7 +700,8 @@ struct cLoadItemC_2E20 {
  * "GLUIInput" input. Then pushes one 0x48-byte state built on cUIState_cUIState:
  * - "cGameLoadStateOutLodge" (vtable cGameLoadStateOutLodge_vtbl, clears gInLodge) when gInLodge is set, or on the career path
  *   (cGamePath kGAMEPATH_WORLDCIRCUIT) in kGAMEMODE_TIMECHALLENGE or kGAMEMODE_PNTSCHALLENGE;
- * - "cGameLoadStateConquer" (cGameLoadStateConquer_vtbl, clears cFECustom_careerStartFlag) on the career path in any other mode;
+ * - "cGameLoadStateConquer" (cGameLoadStateConquer_vtbl, clears cFECustom::careerStartFlag) on the career path in any
+ * other mode;
  * - otherwise "cGameLoadState" (cGameLoadState_vtbl) with this screen as its owner (+0x48), after
  *   cGameLoadScreen_loadTexture(this, 0).
  *
@@ -794,7 +772,7 @@ done:
         gInLodge = 0;
     } else if (careerPath) {
         item = new ("cGameLoadStateConquer", 0, 0) cGameLoadStateConquer(mpUI);
-        cFECustom_careerStartFlag = 0;
+        cFECustom::careerStartFlag = 0;
     } else {
         cGameLoadState* loadState = new ("cGameLoadState", 0, 0) cGameLoadState(mpUI);
         loadState->mpParentModule = this;
@@ -810,12 +788,8 @@ done:
 INCLUDE_ASM("main/loadscreens_prestart", cGameLoadScreen_loadTexture);
 #ifdef SKIP_ASM
 #include "bx/bigfile.h"
-void cMemMan_free(void*);
 extern "C" char* FILE_loadpackz(const char* name, int flags);
-extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern char* cFELoadScreen_riderNameTable[];
 extern char* str_at_plus_J[];
-extern int cFELoadScreen_smallFlatSuffix;
 
 static inline int loadTex_3048(char* data, const char* name)
 {
@@ -845,8 +819,8 @@ void cGameLoadScreen::loadTexture()
         cBigFile bf("data/ui/charpic.big", 0x100);
         int* slot = (int*)(&mTexID[0]);
         for (int i = 0; i < 2; i++) {
-            sprintf(name, "|%s%s.ssh", cFELoadScreen_riderNameTable[plr->getPlayerCharID(i != 0)],
-                    cFELoadScreen_smallFlatSuffix);
+            sprintf(name, "|%s%s.ssh", cFELoadScreen::riderNameTable[plr->getPlayerCharID(i != 0)],
+                    cFELoadScreen::smallFlatSuffix);
             char* data = FILE_loadpackz(name, 0x3000100);
             *slot = loadTex_3048(data, "CharaPics");
             if (data != 0)
@@ -870,23 +844,19 @@ void cGameLoadScreen::loadTexture()
 //100%
 INCLUDE_ASM("main/loadscreens_prestart", cGameLoadScreen_gainFocus);
 #ifdef SKIP_ASM
-extern int cDepthFog_m_Enable;
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
-
-
 /**
  * Starts the game load screen: uploads textures, starts the game load, turns off depth fog and clears to black.
  *
- * Calls cGraphicsMan_UploadTextures and cSSXApp_startGameLoad(SSXApp), clears cDepthFog_m_Enable, sets the clear colour
- * (0, 0, 0) (SetScreenClearColour, slot 15) and calls cSSXAudio_StartLoadingLoop on the audio (cAudioInterface_bxAudio). GainFocus slot
- * (+0x2C) of cGameLoadScreen_vtbl.
+ * Calls cGraphicsMan_UploadTextures and cSSXApp_startGameLoad(SSXApp), clears cDepthFog::m_Enable, sets the clear
+ * colour (0, 0, 0) (SetScreenClearColour, slot 15) and calls cSSXAudio_StartLoadingLoop on the audio
+ * (cAudioInterface_bxAudio). GainFocus slot (+0x2C) of cGameLoadScreen_vtbl.
  */
 void cGameLoadScreen::gainFocus()
 {
     GrMan->UploadTextures();
     SSXApp->startGameLoad();
     // Storing through a pointer keeps the store ahead of the reload of GrMan.
-    int* fogEnable = &cDepthFog_m_Enable;
+    int* fogEnable = &cDepthFog::m_Enable;
     *fogEnable = 0;
     GrMan->SetScreenClearColour(tRGBInit(0.0f, 0.0f, 0.0f));
     cAudioInterface_bxAudio()->StartLoadingLoop();
@@ -916,8 +886,6 @@ bool cGameLoadScreen::loseFocus()
 //100%
 INCLUDE_ASM("main/loadscreens_prestart", cGameLoadScreen_purge);
 #ifdef SKIP_ASM
-extern "C" cSSXAudio* cAudioInterface_bxAudio(void);
-
 /**
  * Purges the game load screen: flushes the renderer, destroys the UI engine, removes its two textures and purges
  * textures.
@@ -946,7 +914,6 @@ void cGameLoadScreen::purge()
 //100%
 INCLUDE_ASM("main/loadscreens_prestart", cGameLoadScreen_render);
 #ifdef SKIP_ASM
-
 /**
  * Renders the game load screen once the renderer is ready: the UI engine unless the fade covers the screen, then the
  * frame.
@@ -973,7 +940,6 @@ bool cGameLoadScreen::render()
 //100%
 INCLUDE_ASM("main/loadscreens_prestart", cGameLoadScreen_update);
 #ifdef SKIP_ASM
-
 /**
  * Updates the game load screen: updates the UI engine (cUIEngine_update on +0xC), then runs the load-screen update
  * (cLoadScreen_update).

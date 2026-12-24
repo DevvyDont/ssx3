@@ -37,7 +37,7 @@ static inline sVec4_64D8 vScale_64D8(const sVec4_64D8& v, float s)
 extern "C" void func_002D64D8(void* self, sVec4_64D8* velocity) __asm__("tAvalancheNode_fixVelocity");
 
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
+void* operator_new(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 int BXrand();
 extern "C" void func_00416210(void* dst, int c, int n) __asm__("memset");
 // PORT: the unit defines func_002D9738 later with its own struct types; bound by asm label.
@@ -257,7 +257,7 @@ extern "C" void tAvalancheNode_calculate(void* vnode, void* vself)
     rot = *(sVec4_64D8*)(node->src + 0x40);
     node->pos = rot;
     node->pos.w = 1.0f;
-    signed char* keys = (signed char*)operator_new_tag(n * 10, D_00487538, 0, 0);
+    signed char* keys = (signed char*)operator_new(n * 10, D_00487538, 0, 0);
     node->built = 1;
     node->keys = keys;
     func_00416210(keys, 0, 4);

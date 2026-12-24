@@ -44,6 +44,9 @@
 
 class cRiderAnim;
 struct cAirPredictor;
+struct sVec4;
+struct sXf_LP;
+
 struct cAttachedEmitterFX;          // visualfx/attachedemitterfx.h
 struct cFocusBox;                   // ai/focusbox.h
 struct cBoltOnFXInterface;          // visualfx/boltonfx.h
@@ -1104,6 +1107,21 @@ CHECK_OFFSET(cRider, mBoostSourceMask, 0xB28);
 CHECK_OFFSET(cRider, mUberFlags, 0xB2C);
 CHECK_OFFSET(cRider, mStartHandicap, 0xB30);
 CHECK_OFFSET(cRider, mStatsIndex, 0xB34);
+
+extern char cRider_cScriptObjRider_vtbl[];
+extern float kTerminalVelocityTable[2][3][4][2];
+extern void* cRider_cScriptObject_vtbl[];
+extern void* cRider_vtbl[];
+
+extern "C" bool cRider_isChangeFakieGround(char* vrider);
+extern "C" int cRider_isChangeFakieAir(cRider* rider);
+extern "C" void cRider_checkObjectCollisions(cRider* self, t4Vector* norm);
+extern "C" void cRider_doLeanPoseAdjust(cRider* self, sXf_LP* xf);
+extern "C" void cRider_loadRider(void* vself);
+extern "C" void cRider_updateBoundBox(cRider* self, sVec4* pin);
+extern "C" void cRider_verifyRailslideModeDEBUG();
+extern "C" void InitTerminalVelocityTable();
+int compareLoadListNames(const void* firstEntry, const void* secondEntry) __asm__("compareLoadListNames__FPv");
 
 #endif /* AI_RIDER_H */
 

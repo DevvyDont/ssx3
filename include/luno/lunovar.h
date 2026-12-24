@@ -18,6 +18,7 @@
 // Evidence tags: [O] On Tour's DWARF; [P] the preview's asserts; [U] retail use.
 
 #include "layout.h"
+#include "bx/memory.h"
 
 // luno::eLunoVarType: what a cLunoVar holds ([O] On Tour's DWARF enum eLunoVarType, values below; [P] the preview's
 // asserts name eLunoVar_Int ... eLunoVar_Func). [U] retail: the world-script functions turn an int argument into a
@@ -41,7 +42,6 @@ union luno_cLunoVarData {
 };
 
 struct cBxReplayFrame;
-void operator_delete(int* p);       // bx/memman (operator_delete__FPi)
 
 namespace luno {
 

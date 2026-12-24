@@ -20,6 +20,12 @@
 #include "ai/airpredictor.h"
 #include "replay/replay.h"
 #include "wscript/wscriptman.h"
+#include "bx/bxutil.h"
+#include "bx/cubicspline.h"
+#include "bx/mathconst.h"
+#include "bx/memory.h"
+#include "bx/ps2main.h"
+#include "libc.h"
 
 //100%
 INCLUDE_ASM("seg/seg_14B10", cAI_setAIState);
@@ -296,7 +302,6 @@ void cCountdownHandler::OnLoseState(cAI& ai)
 //100%
 INCLUDE_ASM("seg/seg_14B10", cRaceHandler_OnGainState);
 #ifdef SKIP_ASM
-
 /**
  * Tells the online game layer that the race has started.
  *
@@ -314,7 +319,6 @@ void cRaceHandler::OnGainState(cAI&)
 //100%
 INCLUDE_ASM("seg/seg_14B10", cRaceHandler_OnUpdate);
 #ifdef SKIP_ASM
-
 /**
  * Advances the race clock and ends the race once it is finished.
  *
@@ -337,7 +341,6 @@ void cRaceHandler::OnUpdate(cAI& ai)
 //100%
 INCLUDE_ASM("seg/seg_14B10", cEndRaceHandler_OnGainState);
 #ifdef SKIP_ASM
-
 /**
  * The end-race state handler's enter step: tells the online game layer the game has ended.
  *
@@ -407,7 +410,6 @@ void cShutdownHandler::OnLoseState(cAI&)
 //100%
 INCLUDE_ASM("seg/seg_14B10", cRider_setupLean);
 #ifdef SKIP_ASM
-
 static inline float Clamp_3E80(float v, float lo, float hi)
 {
     return (v >= lo) ? MinOf(v, hi) : lo;
@@ -441,7 +443,6 @@ void cRider::setupLean(float desLean)
 //100%
 INCLUDE_ASM("seg/seg_14B10", cRider_setupRailBalance);
 #ifdef SKIP_ASM
-
 static inline float Clamp_3F38(float v, float lo, float hi)
 {
     return (v >= lo) ? MinOf(v, hi) : lo;
@@ -468,7 +469,6 @@ void cRider::setupRailBalance(float desBal)
 //100%
 INCLUDE_ASM("seg/seg_14B10", cRider_setupCrouchBrake);
 #ifdef SKIP_ASM
-
 static inline float Clamp_3F88(float v, float lo, float hi)
 {
     return (v >= lo) ? MinOf(v, hi) : lo;
@@ -581,10 +581,7 @@ void cRider::setupBoostWarp(bool isHeld, bool isPressed)
 INCLUDE_ASM("seg/seg_14B10", cRider_applyJumpPop);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" float fCos(float x);
-extern "C" float fSin(float x);
 extern "C" void cReplay_eventJump(int a, int b, void* c);
-extern "C" int AITick();
 extern void* cWScriptMan_TheWScriptMan;
 
 // 4-float vector with a component constructor.
@@ -1073,7 +1070,6 @@ static inline t4Vector QuatMul_4CC0(const Q_4CC0& a, const t4Vector& b)
 #endif /* EE_INLINE_ASM */
 }
 
-extern "C" bool cRider_isChangeFakieGround_i(char* s) __asm__("cRider_isChangeFakieGround");
 
 /**
  * Switches the rider to fakie (or back) when it slides backward on the ground.
@@ -1085,7 +1081,7 @@ extern "C" bool cRider_isChangeFakieGround_i(char* s) __asm__("cRider_isChangeFa
  * @param vrider  the rider (this)
  * @return true when the rider switched
  */
-extern "C" bool cRider_isChangeFakieGround_i(char* vrider)
+extern "C" bool cRider_isChangeFakieGround(char* vrider)
 {
     cRider* rider = (cRider*)vrider;
     float k = kph2cps(4.0f);
@@ -1398,9 +1394,8 @@ struct Q_5168 {
     Q_5168(float ax, float ay, float az, float aw) { x = ax; y = ay; z = az; w = aw; }
 } __attribute__((aligned(16)));
 
-extern "C" void fSinCos(float* s, float* c, float angle);
-extern Q_5168 t4vect_Origin;
-extern Q_5168 t4vect_ZAxis;
+extern Q_5168 t4vect_Origin_view __asm__("t4vect_Origin");
+extern Q_5168 t4vect_ZAxis_view __asm__("t4vect_ZAxis");
 
 static inline Q_5168 AxisAngle_5168(const Q_5168& axis, float angle)
 {
@@ -1411,8 +1406,8 @@ static inline Q_5168 AxisAngle_5168(const Q_5168& axis, float angle)
 
 static inline void SetHeading_5168(cRiderAnim* a, float angle)
 {
-    *(Q_5168*)&a->OrientationOffset.P = t4vect_Origin;
-    *(Q_5168*)&a->OrientationOffset.Q = AxisAngle_5168(t4vect_ZAxis, -angle);
+    *(Q_5168*)&a->OrientationOffset.P = t4vect_Origin_view;
+    *(Q_5168*)&a->OrientationOffset.Q = AxisAngle_5168(t4vect_ZAxis_view, -angle);
 }
 
 /**
@@ -1465,7 +1460,6 @@ struct Q_5358 {
     Q_5358(const V3_5358& v, float aw) { x = v.x; y = v.y; z = v.z; w = aw; }
 } __attribute__((aligned(16)));
 
-extern "C" void cRider_updateOrientationImplicit(cRider* self);
 // cRider::rotateOrientation reads its axis through a t4Vector*. The PS2 passes a 16-byte vector by value as the address
 // of a caller-made copy, which is what the definition reads; on the host it travels on the stack, so the host passes
 // the copy's address itself.
@@ -1564,7 +1558,6 @@ struct Q_5640 {
     Q_5640(float ax, float ay, float az, float aw) { x = ax; y = ay; z = az; w = aw; }
 } __attribute__((aligned(16)));
 
-extern "C" void fSinCos(float* s, float* c, float angle);
 // cRider::rotateOrientation reads its axis through a t4Vector*. The PS2 passes a 16-byte vector by value as the address
 // of a caller-made copy, which is what the definition reads; on the host it travels on the stack, so the host passes
 // the copy's address itself.
@@ -1638,9 +1631,6 @@ void cRider::undoRailslideModeOrientation()
 //100%
 INCLUDE_ASM("seg/seg_14B10", cRider_snapAxisIncrement);
 #ifdef SKIP_ASM
-extern "C" float func_0031C228(float x);
-extern "C" void fSinCos(float* s, float* c, float angle);
-
 static inline float Atan2_58B8(float y, float x)
 {
     if (x == 0.0f)
@@ -1723,10 +1713,6 @@ float cRider::getStartGateKneeOffset()
 //100%
 INCLUDE_ASM("seg/seg_14B10", cRider_getStartGateHorizOffset);
 #ifdef SKIP_ASM
-extern "C" int cBE_getBE();
-extern "C" int cBE_getInterface__Fv(int, int);
-extern "C" float cBECharacterInterface_getScale(int, int);
-
 /**
  * Returns how far the rider's start position moves forward for its character's size.
  *
@@ -1745,7 +1731,6 @@ float cRider::getStartGateHorizOffset()
 INCLUDE_ASM("seg/seg_14B10", cRider_checkForReaction);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" int AITick();
 extern "C" void cSSXAudio_SpeakCheer(int snd, void* rider, int side);
 
 /**
@@ -1816,8 +1801,6 @@ void cRider::checkForReaction()
 //100%
 INCLUDE_ASM("seg/seg_14B10", cRider_checkForProximityAction);
 #ifdef SKIP_ASM
-unsigned int AIrand();
-
 // Wraps an angle into [-pi, pi).
 static inline float Wrap_5D48(float x)
 {
@@ -1908,7 +1891,6 @@ void cRider::checkForProximityAction()
 //100%
 INCLUDE_ASM("seg/seg_14B10", cRider_checkForReset);
 #ifdef SKIP_ASM
-extern "C" int cAudioInterface_bxAudio();
 extern "C" void cSSXAudio_PlayerResetEvent(int, void *);
 
 /**
@@ -1944,7 +1926,6 @@ bool cRider::checkForReset(int isResetInput, eAutoReset forceAutoReset)
 //100%
 INCLUDE_ASM("seg/seg_14B10", cRider_checkForBoardPress);
 #ifdef SKIP_ASM
-
 // PORT: returns a value (target keeps the state in v1 across the call)
 
 /**
@@ -1981,7 +1962,6 @@ bool cRider::checkForBoardPress(float dir)
 //100%
 INCLUDE_ASM("seg/seg_14B10", cRider_checkForPrewind);
 #ifdef SKIP_ASM
-
 /**
  * Starts a prewind (the jump wind-up) from the jump button.
  *
@@ -2011,7 +1991,6 @@ bool cRider::checkForPrewind(bool isJumpHeld, bool isJumpPressed)
 //100%
 INCLUDE_ASM("seg/seg_14B10", cRider_checkForFinishLine);
 #ifdef SKIP_ASM
-
 /**
  * Puts the rider into control state 10 once the value at +0x470 is not negative (cRider_setControlState).
  *
@@ -2165,8 +2144,6 @@ extern "C" void cRider_verifyRailslideModeDEBUG(void) {
 //100%
 INCLUDE_ASM("seg/seg_14B10", gGetGrabName);
 #ifdef SKIP_ASM
-extern int gGrabNameTable[];
-
 /**
  * Returns a grab's name text: entry @p grabIndex of the table gGrabNameTable ("", "Combo Grab ", "", "Indy ", "Method ", ...),
  * the table gGenTrickName builds trick names from.
@@ -2185,7 +2162,6 @@ extern "C" int gGetGrabName(int grabIndex) {
 INCLUDE_ASM("seg/seg_14B10", gGenTrickName);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-extern int gGrabNameTable[];
 
 struct sTrickDesc {
     unsigned int f0 : 3;
@@ -2207,11 +2183,6 @@ struct sTrickDesc {
     unsigned int f59 : 5;
 };
 
-extern char* gStrTrickNameRail[];
-extern char* gStrTrickNameRailspin[];
-extern char* gStrTrickNameTakeoff[];
-extern char* gStrTrickNameOrient[];
-extern char* gStrTrickNameSpin[];
 extern char* D_0043CFB0[];
 extern char* D_0043CFC8[];
 extern char* D_0043CFE0[];
@@ -2223,8 +2194,6 @@ extern char* D_0043D2E0[];
 extern char* D_0043D100[];
 extern char* D_0043D320[];
 
-// The unit later declares gGenTrickName with a different second parameter type; bind this one by symbol.
-extern "C" void gGenTrickName_desc(char* out, const sTrickDesc* t, int) __asm__("gGenTrickName");
 /**
  * Builds a trick's display name by joining the name pieces its descriptor's fields select from the trick-name
  * tables.
@@ -2234,7 +2203,7 @@ extern "C" void gGenTrickName_desc(char* out, const sTrickDesc* t, int) __asm__(
  * @param out  receives the name
  * @param nameDef  the trick descriptor
  */
-extern "C" void gGenTrickName_desc(char* out, const sTrickDesc* nameDef, int)
+extern "C" void gGenTrickName(char* out, const sTrickDesc* nameDef, int)
 {
     const char* part;
     part = gStrTrickNameRail[nameDef->f0];
@@ -2301,9 +2270,7 @@ union sTrickId_6E10 {
     unsigned int w[2];
 };
 
-extern "C" void gGenTrickName(char* buf, const sTrickId_6E10* id, int size);
 
-extern tMonsterTrick gMonsterComboTable[];
 
 /**
  * Writes the name of the monster trick that a trick requires, or an empty string when it is not in the
@@ -2331,7 +2298,7 @@ extern "C" void gGenMonsterTrickReqName(char* buf, int trick, int size)
             if (id.w[1] & 0x3F800) {  // extra != 0
                 id.b.hasExtra = 1;
             }
-            gGenTrickName(buf, &id, size);
+            gGenTrickName(buf, (const sTrickDesc*)(&id), size);
             return;
         }
     }
@@ -2428,9 +2395,6 @@ void cHUDFX::set(int id, signed char *displayStr, float decayTime, int data)
 //100%
 INCLUDE_ASM("seg/seg_14B10", cHUDFX_set1);
 #ifdef SKIP_ASM
-extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern signed char gGenIntStr_gQuickBuf[];
-
 /**
  * Starts a HUD effect showing a number, formatted with "%d" into a shared buffer.
  *
@@ -2481,9 +2445,6 @@ void cHUDFX::setAsync1(int fxId, signed char *displayStr, int data, float fparg0
 //100%
 INCLUDE_ASM("seg/seg_14B10", cHUDFX_setAsync);
 #ifdef SKIP_ASM
-extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern signed char gGenIntStr_gQuickBuf[];
-
 /**
  * Starts a HUD effect showing a number, timed by an animation position rather than a decay limit.
  *
@@ -2514,7 +2475,6 @@ void cHUDFX::setAsync(int fxId, int displayInt, float fparg0, int fxData)
 //100%
 INCLUDE_ASM("seg/seg_14B10", __12cRiderMetrix);
 #ifdef SKIP_ASM
-
 /**
  * Constructs a rider's metrics with cleared counters and a multiplier of 1.0 (+0x1C4), then resets them.
  */
@@ -2532,9 +2492,6 @@ cRiderMetrix::cRiderMetrix()
 //100%
 INCLUDE_ASM("seg/seg_14B10", cRiderMetrix__cRiderMetrix);
 #ifdef SKIP_ASM
-void cMemMan_free(void* mem);
-void operator_delete(int* p);
-
 /**
  * Destroys a rider's metrics object: frees its HUD effect slots and, if asked, itself.
  *

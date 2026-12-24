@@ -226,4 +226,8 @@ CHECK_SIZE(cScriptObjEvent, 0xFC);
 RETAIL_VTABLE_ALIAS("_vt$15cScriptObjEvent", "cScriptObjEvent_vtbl")
 RETAIL_VTABLE_ALIAS("_vt$15cScriptObjEvent$13cScriptObject", "cScriptObjEvent_cScriptObject_vtbl")
 
+extern int kNoScriptHashID;
+extern void* cScriptObjEvent_cScriptObject_vtbl[];
+extern void* cScriptObjEvent_vtbl[];
+
 #endif /* SCRIPTER_SCRIPTOBJEVENT_H */

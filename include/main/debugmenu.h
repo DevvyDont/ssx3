@@ -1508,4 +1508,48 @@ CHECK_OFFSET(cAIVisualEffectsMainMenu, AvalancheItem, 0x164);
 CHECK_SIZE(cAIVisualEffectsMainMenu, 0x180);
 RETAIL_VTABLE_ALIAS("_vt$24cAIVisualEffectsMainMenu", "cAIVisualEffectsMainMenu_vtbl")
 
+extern char __AvalancheMenu[];
+extern char __BoardTrailMenu[];
+extern char __DepthFogMenu[];
+extern char __DetailSystemMenu[];
+extern char __FlagsMenu[];
+extern char __HeightFogMenu[];
+extern char __LightGlowMenu[];
+extern char __PathArrowMenu[];
+extern char __PlantsMenu[];
+extern char __PowerUpFXTogglesMenu[];
+extern char __RenderTogglesMenu[];
+extern char __ScreenTintMenu[];
+extern char __ShadowMenu[];
+extern char __SnowfallTogglesMenu[];
+extern char __SnowSurfaceMenu[];
+extern char __SplashTogglesMenu[];
+extern char __TubeMenu[];
+extern char __VisualEffectsTestMenu[];
+extern float shellRenderer_depthBrightness;
+extern float shellRenderer_depthScale;
+extern int kNullNameField_aivisualeffectsmenu;
+extern int kNullNameField_aivisualeffectsmenu_word1;
+extern int kNullNameField_visualeffectsmenu;
+extern int kNullNameField_visualeffectsmenu_word1;
+extern int shellRenderer_distScale;
+extern int shellRenderer_enableFlag;
+extern int shellRenderer_farPlane;
+extern int shellRenderer_maxShells;
+extern int shellRenderer_modelTextureId;
+extern int shellRenderer_nearPlane;
+extern int shellRenderer_shellTextureId;
+
+extern "C" void cAvalancheMenu__cAvalancheMenu(cAvalancheMenu* self, int flags);
+extern "C" void cBoardTrailMenu__cBoardTrailMenu(cBoardTrailMenu* self, int flags);
+extern "C" void cDepthFogMenu__cDepthFogMenu(cDepthFogMenu* self, int flags);
+extern "C" void cLightGlowMenu__cLightGlowMenu(cLightGlowMenu* self, int flags);
+extern "C" void cPathArrowMenu__cPathArrowMenu(cPathArrowMenu* self, int flags);
+extern "C" void cPowerUpFXTogglesMenu__cPowerUpFXTogglesMenu(cPowerUpFXTogglesMenu* self, int flags);
+extern "C" void cRenderTogglesMenu__cRenderTogglesMenu(cRenderTogglesMenu* self, int flags);
+extern "C" void cScreenTintMenu__cScreenTintMenu(cScreenTintMenu* self, int flags);
+extern "C" void cSnowfallTogglesMenu__cSnowfallTogglesMenu(cSnowfallTogglesMenu* self, int flags);
+extern "C" void cSplashTogglesMenu__cSplashTogglesMenu(cSplashTogglesMenu* self, int flags);
+extern "C" void cVisualEffectsTestMenu__cVisualEffectsTestMenu(cVisualEffectsTestMenu* self, int flags);
+
 #endif /* MAIN_DEBUGMENU_H */

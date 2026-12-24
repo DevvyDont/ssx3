@@ -63,7 +63,6 @@
 #include "../../pc/freecam.h"         // round FCAM: the free camera (freecam)
 extern "C" void PcTracksSunCommand(int argc, char** argv);  // round SUN: the sun (pc/tracks/sun.cpp)
 extern "C" char* getenv(const char* name);
-extern void* PadCache;          // the game's cPadCache (input/padcache.h)
 
 extern cBECharProfileDB cBELibrary_profileLib[][10];        // [human profile][character] (be/beprofilelib.h)
 extern signed char cCheatFX_m_cheatStateEnterCounts[];      // the code: boosts before each of its 9 jumps

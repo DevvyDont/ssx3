@@ -38,10 +38,15 @@ struct cGarbageMan {
     static void Update() __asm__("cGarbageMan_Update");
     // Runs Update four times (cGame_purge).
     static void Purge() __asm__("cGarbageMan_Purge");
+
+    static cGarbageMan* mCan[] __asm__("cGarbageMan_mCan");
+    static int mCurCan __asm__("cGarbageMan_mCurCan");
 };
 
 CHECK_OFFSET(cGarbageMan, mNext, 0x0);
 CHECK_SIZE(cGarbageMan, 0x8);
 RETAIL_VTABLE_ALIAS("_vt$11cGarbageMan", "cGarbageMan_vtbl")
+
+extern char cGarbageMan_vtbl[];
 
 #endif /* RENDER_GARBAGEMAN_H */

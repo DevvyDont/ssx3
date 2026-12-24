@@ -366,4 +366,9 @@ CHECK_OFFSET(cAI, mEndRaceHandler, 0xC4);
 CHECK_OFFSET(cAI, mShutdownHandler, 0xC8);
 CHECK_SIZE(cAI, 0xD0);
 
+extern char gPaths[];
+extern char* kAnimBankName[1];
+
+extern "C" int AITick();
+
 #endif /* AI_AI_H */

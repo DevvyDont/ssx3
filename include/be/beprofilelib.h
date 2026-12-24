@@ -29,6 +29,9 @@ struct cBEProfileLib {
     void backupCharProfile(int idx) __asm__("cBEProfileLib_backupCharProfile");
     void restoreCharProfile() __asm__("cBEProfileLib_restoreCharProfile");
     void resetAllRelations() __asm__("cBEProfileLib_resetAllRelations");
+
+    static char BackupCharProfile[] __asm__("cBEProfileLib_BackupCharProfile");
+    static signed char backupCharIndex __asm__("cBEProfileLib_backupCharIndex");
 };
 
 CHECK_OFFSET(cBEProfileLib, charProfile, 0x0);

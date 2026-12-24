@@ -112,4 +112,6 @@ CHECK_OFFSET(cChaseCameraController, NumFramesSlowGround, 0x40);
 CHECK_SIZE(cChaseCameraController, 0x44);
 RETAIL_VTABLE_ALIAS("_vt$22cChaseCameraController", "cChaseCameraController_vtbl")
 
+extern int persistentPlayerChoiceType[2];
+
 #endif /* CAMERA_RACE_RACECONTROLLER_H */

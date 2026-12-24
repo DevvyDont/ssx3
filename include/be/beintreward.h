@@ -241,4 +241,13 @@ CHECK_SIZE(cBERewardInterface, 0x18);
 // The one instance (On Tour: cBERewardInterface::instance), created by cBERewardInterface_getThis.
 extern cBERewardInterface* cBERewardInterface_instance;
 
+extern int gBigChallengesMedalLevel[][4];
+extern int gCollectiblesMedalLevel[][4];
+extern int gNextBigChallengesLimit[];
+extern int gNextCollectiblesLimit[];
+extern unsigned int gEarningsMedalLevel[];
+extern unsigned int gNextEarningsLimit;
+
+void* cBERewardInterface_getThis();
+
 #endif /* BE_BEINTREWARD_H */

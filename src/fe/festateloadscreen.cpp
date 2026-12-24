@@ -36,18 +36,20 @@
 #include "fe/bxloadindicator.h"
 #include "replay/replay.h"
 #include "wscript/wscriptman.h"
+#include "bx/bxutil.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "fe/fereal.h"
+#include "fe/ovstatemanager.h"
+#include "libc.h"
+#include "sound/audiointerface.h"
+#include "visualfx/visualeffectsman.h"
 
 //100%
 INCLUDE_ASM("fe/festateloadscreen", cFELoadScreen_load);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cUIState_cUIState(void* self, void* engine);
 extern "C" void cFELoadScreen_loadTexture(cFELoadScreen* self, int type);
-extern int cRealFE_mStartState;
-extern void* cFEInput_vtbl[];
-extern void* cFELoadStateInLodge_vtbl[];
-extern void* cFELoadHintState_vtbl[];
-extern void* cFELoadState_vtbl[];
 
 
 
@@ -95,13 +97,12 @@ static inline char* newScreenC_233438(void* self)
 #endif /* RETAIL_VTABLES */
 }
 
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 
 /**
  * Loads the loading screen's UI and pushes the right loading state.
  *
  * Calls the graphics manager's slot 44 with 0x100, creates a UI engine loaded from "data/ui/fl" with the
- * app's fonts and locale and a cFEInput, then pushes cFELoadStateInLodge when cRealFE_mStartState is 0x27 (going to
+ * app's fonts and locale and a cFEInput, then pushes cFELoadStateInLodge when cRealFE::mStartState is 0x27 (going to
  * the lodge), cFELoadHintState when results are not locked or the game path is 0, else cFELoadState; the last
  * two get this screen as parent and a texture (cFELoadScreen_loadTexture with 1 or 2). SplashTexID (+0x18) becomes -1.
  */
@@ -133,7 +134,7 @@ void cFELoadScreen::load()
     cGameModeMan* gm = SSXApp->GameModeMan;
     cBE::getBE()->getInterface(0);
     char* screen;
-    if (cRealFE_mStartState == 39) {
+    if (cRealFE::mStartState == 39) {
         screen = newScreenA_233438(this);
     } else if (gm->bAreResultsLocked == 0 || cBENewRaceInterface_newRace.cGamePath == 0) {
         screen = newScreenB_233438(this);
@@ -154,12 +155,7 @@ INCLUDE_ASM("fe/festateloadscreen", cFELoadScreen_loadTexture);
 #ifdef SKIP_ASM
 #include "bx/bigfile.h"
 #include "replay/bxreplayframe.h"
-void cMemMan_free(void*);
 extern "C" char* FILE_loadpackz(const char* name, int flags);
-extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern char* cFELoadScreen_riderNameTable[];
-extern int cFELoadScreen_flatSuffix;
-extern int cFELoadScreen_smallFlatSuffix;
 
 
 static inline int loadTex_3640(char* data, const char* name)
@@ -176,7 +172,8 @@ static inline int loadTex_3640(char* data, const char* name)
  * otherwise, else the first human rider's character (cBENewPlayerInterface_getRiderCharID()). Type 2, only when the
  * game path (newRace.cGamePath) is 2 (online), loads players 0 and 1's characters
  * (cBENewPlayerInterface_getPlayerCharID()) into +0x10 and +0x14. Each file is "%s%s.ssh" of the character's name
- * cFELoadScreen_riderNameTable[id] and a suffix (cFELoadScreen_flatSuffix, "_flat", for type 1; cFELoadScreen_smallFlatSuffix for type 2), loaded with FILE_loadpackz()
+ * cFELoadScreen::riderNameTable[id] and a suffix (cFELoadScreen::flatSuffix, "_flat", for type 1;
+ * cFELoadScreen::smallFlatSuffix for type 2), loaded with FILE_loadpackz()
  * and uploaded through the graphics manager's slot 46 (cPS2GraphicsMan_AddTexture) as "CharaPics"; the file buffer is then freed.
  * cFELoadScreen_load() calls it with 1 or 2 depending on the screen it pushes.
  *
@@ -194,13 +191,13 @@ void cFELoadScreen::loadTexture(int type)
         tBENetworkDB* opt = ((&cBENetworkInterface_networkOpt));
         if (opt->bIsNetworkGame != 0) {
             if (opt->bIsHost != 0) {
-                sprintf(name, fmt, cFELoadScreen_riderNameTable[plr->getRiderCharID(0)], cFELoadScreen_flatSuffix);
+                sprintf(name, fmt, cFELoadScreen::riderNameTable[plr->getRiderCharID(0)], cFELoadScreen::flatSuffix);
             } else {
-                sprintf(name, fmt, cFELoadScreen_riderNameTable[plr->getRiderCharID(1)], cFELoadScreen_flatSuffix);
+                sprintf(name, fmt, cFELoadScreen::riderNameTable[plr->getRiderCharID(1)], cFELoadScreen::flatSuffix);
             }
         } else {
-            sprintf(name, fmt, cFELoadScreen_riderNameTable[plr->getRiderCharID(plr->getHumanRider(false))],
-                    cFELoadScreen_flatSuffix);
+            sprintf(name, fmt, cFELoadScreen::riderNameTable[plr->getRiderCharID(plr->getHumanRider(false))],
+                    cFELoadScreen::flatSuffix);
         }
         char* data = FILE_loadpackz(name, 0x3000100);
         mTexID[0] = loadTex_3640(data, "CharaPics");
@@ -209,8 +206,8 @@ void cFELoadScreen::loadTexture(int type)
     } else if (type == 2 && cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_MULTIPLAYER) {
         int* slot = (int*)(&mTexID[0]);
         for (int i = 0; i < 2; i++) {
-            sprintf(name, "|%s%s.ssh", cFELoadScreen_riderNameTable[plr->getPlayerCharID(i)],
-                    cFELoadScreen_smallFlatSuffix);
+            sprintf(name, "|%s%s.ssh", cFELoadScreen::riderNameTable[plr->getPlayerCharID(i)],
+                    cFELoadScreen::smallFlatSuffix);
             char* data = FILE_loadpackz(name, 0x3000100);
             *slot = loadTex_3640(data, "CharaPics");
             if (data != 0)
@@ -224,9 +221,6 @@ void cFELoadScreen::loadTexture(int type)
 //100%
 INCLUDE_ASM("fe/festateloadscreen", cFELoadScreen_gainFocus);
 #ifdef SKIP_ASM
-extern int cDepthFog_m_Enable;
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
-
 // A tRGB built from its three components (the clear colour passed to SetScreenClearColour).
 struct tRGBInit : tRGB {
     tRGBInit(float r, float g, float b) { R = r; G = g; B = b; }
@@ -244,7 +238,7 @@ void cFELoadScreen::gainFocus()
     GrMan->UploadTextures();
     SSXApp->startFELoad();
     // Storing through a pointer keeps the store ahead of the reload of GrMan.
-    int* fogEnable = &cDepthFog_m_Enable;
+    int* fogEnable = &cDepthFog::m_Enable;
     *fogEnable = 0;
     cPS2GraphicsMan* ps2GraphicsMan = GrMan;
     ps2GraphicsMan->SetScreenClearColour(tRGBInit(0.0f, 0.0f, 0.0f));
@@ -255,8 +249,6 @@ void cFELoadScreen::gainFocus()
 //100%
 INCLUDE_ASM("fe/festateloadscreen", cFELoadScreen_purge);
 #ifdef SKIP_ASM
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
-
 /**
  * Unloads the front-end load screen's textures and UI object.
  *
@@ -287,8 +279,6 @@ void cFELoadScreen::purge()
 //100%
 INCLUDE_ASM("fe/festateloadscreen", cFELoadScreen_render);
 #ifdef SKIP_ASM
-
-
 /**
  * Draws the front-end load screen.
  *
@@ -316,7 +306,6 @@ bool cFELoadScreen::render()
 //100%
 INCLUDE_ASM("fe/festateloadscreen", cFELoadScreen_update);
 #ifdef SKIP_ASM
-
 /**
  * Per-frame update of the front-end load screen: updates its UI object (+0xC, cUIEngine_update), then runs the base
  * update cLoadScreen_update (which calls cFadeScreen_update()).
@@ -331,8 +320,6 @@ void cFELoadScreen::update()
 //100%
 INCLUDE_ASM("fe/festateloadscreen", cGameState_gotoNextState);
 #ifdef SKIP_ASM
-extern cGame* cGameState_mpGame;
-
 /**
  * Switches the game to the state's next state (mNextState) with its startup flag, when one is set.
  */
@@ -340,7 +327,7 @@ void cGameState::gotoNextState()
 {
     int nextState = mNextState;
     if (nextState != 0) {
-        cGameState_mpGame->setState(nextState, mStartupFlag, 0);
+        cGameState::mpGame->setState(nextState, mStartupFlag, 0);
     }
 }
 #endif
@@ -349,7 +336,7 @@ void cGameState::gotoNextState()
 INCLUDE_ASM("fe/festateloadscreen", cGameState_preloadNextState);
 #ifdef SKIP_ASM
 /**
- * Asks the game to preload a game-flow state: calls cGame_setPreloadState() on cGameState_mpGame.
+ * Asks the game to preload a game-flow state: calls cGame_setPreloadState() on cGameState::mpGame.
  *
  * @param state  the game-flow state (eGFState)
  */
@@ -399,16 +386,14 @@ void cGameState::readFromReplayFrame(cReplayFramePtr* obj)
 //100%
 INCLUDE_ASM("fe/festateloadscreen", cGFEndState_gainFocus);
 #ifdef SKIP_ASM
-extern cGame* cGameState_mpGame;
-
 /**
- * Switches the game to game-flow state 10 at its next state update: cGame_setState(cGameState_mpGame, 10, 0, 0).
+ * Switches the game to game-flow state 10 at its next state update: cGame_setState(cGameState::mpGame, 10, 0, 0).
  *
  * It is the gainFocus slot of vtable cGFEndState_vtbl, the game-flow state cGFEndState_cGFEndState constructs (mNextState 8).
  */
 void cGFEndState::gainFocus(int)
 {
-    cGameState_mpGame->setState(10, 0, 0);
+    cGameState::mpGame->setState(10, 0, 0);
 }
 #endif
 
@@ -502,8 +487,6 @@ cGFFinishlineState::cGFFinishlineState()
 //100%
 INCLUDE_ASM("fe/festateloadscreen", cGFFinishlineState_gainFocus);
 #ifdef SKIP_ASM
-extern cGame* cGameState_mpGame;
-
 /**
  * Starts the finish-line state: ends the replay, clears the UI states and NIS list, and starts the 180-frame results
  * delay.
@@ -515,9 +498,9 @@ extern cGame* cGameState_mpGame;
  */
 void cGFFinishlineState::gainFocus(int)
 {
-    PC_HOOK(net_finish_unpause, cGameState_mpGame); // PC: online, a pause menu open at the end closed (pc/net)
-    cGameState_mpGame->Replay->endReplay();
-    cGameState_mpGame->UI->mStateStack.purgeNormalStates();
+    PC_HOOK(net_finish_unpause, cGameState::mpGame); // PC: online, a pause menu open at the end closed (pc/net)
+    cGameState::mpGame->Replay->endReplay();
+    cGameState::mpGame->UI->mStateStack.purgeNormalStates();
     ScriptEngine->ResetNISList(0);
     mSubState = 0;
     mShowEventResultsDelay = 180;
@@ -533,9 +516,6 @@ void cGFFinishlineState::gainFocus(int)
 //100%
 INCLUDE_ASM("fe/festateloadscreen", cGFFinishlineState_update);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-void* cBEAggressionInterface_getThis();
-extern "C" void cOVStateManager_triggerFinishOverlay();
 // PORT: function-local `static const float` with a dynamic initializer (guard cGFFinishlineState_update_initFlag),
 // spelled with splat's globals; the const object's loads are loop-invariant (RTX_UNCHANGING).
 extern const float cGFFinishlineState_update_kVelocityStopThresholdCPS;
@@ -652,7 +632,6 @@ void cGFFinishlineState::update()
 //100%
 INCLUDE_ASM("fe/festateloadscreen", cGFFinishlineState_loseFocus);
 #ifdef SKIP_ASM
-
 /**
  * Leaves the finish-line state: updates every game view's camera, starts NIS list 0 and sets the next state to 7.
  *
@@ -736,10 +715,6 @@ cGFEventStartState::cGFEventStartState()
 //100%
 INCLUDE_ASM("fe/festateloadscreen", cGFEventStartState_gainFocus);
 #ifdef SKIP_ASM
-extern cGame* cGameState_mpGame;
-
-
-
 static inline int isMode4_2341D0()
 {
     return cBENewRaceInterface_newRace.cGameMode == 4;
@@ -763,13 +738,13 @@ void cGFEventStartState::gainFocus(int mode)
     int i = 0;
     cBENewRaceInterface* race = (cBENewRaceInterface*)cBE::getBE()->getInterface(0);
     cBENewPlayerInterface* player = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
-    cGameState_mpGame->AI->setAIState(AIS_PreRace);
+    cGameState::mpGame->AI->setAIState(AIS_PreRace);
     SSXApp->Game->LoadIndicator->Hide(0);
     cBE::setState(0);
     cGameModeMan* gm = SSXApp->GameModeMan;
-    cGameState_mpGame->Replay->reset();
+    cGameState::mpGame->Replay->reset();
     int n = gm->iNumberAI - gm->iSimAI;
-    int base = cGameState_mpGame->AI->NumberOfPlayersAllocated;
+    int base = cGameState::mpGame->AI->NumberOfPlayersAllocated;
     race->setNumberAI(n);
     {
         race->submit();
@@ -807,7 +782,6 @@ INCLUDE_ASM("fe/festateloadscreen", cGFEventStartState_update);
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" void cGFEventStartState_ReadyEvent(cGFEventStartState* self);
 void cAI_resolveRace(void* o) __asm__("cAI_resolveRace__FPv");
-extern cGame* cGameState_mpGame;
 
 
 static inline void* hud_43B0()
@@ -851,41 +825,41 @@ void cGFEventStartState::update()
         int sub = cBENewRaceInterface_newRace.cGameEvent;
         if (mode == kGAMEMODE_FREERIDE || (mode == kGAMEMODE_TIMECHALLENGE && sub != kGAMEEVENT_RIVALTIME)
             || (mode == kGAMEMODE_PNTSCHALLENGE && sub != kGAMEEVENT_RIVALPOINTS)) {
-            cGameState_mpGame->AI->prepareToPurgeComputerRiders();
-            cGameState_mpGame->AI->prepareToPurgeComputerActors();
+            cGameState::mpGame->AI->prepareToPurgeComputerRiders();
+            cGameState::mpGame->AI->prepareToPurgeComputerActors();
             mPurgeCPURiders = 1;
         } else if (skip == 0) {
-            cGameState_mpGame->AI->initAIRiders();
-            cAI* aiObj = cGameState_mpGame->AI;
+            cGameState::mpGame->AI->initAIRiders();
+            cAI* aiObj = cGameState::mpGame->AI;
             if (aiObj->NumberOfComputersAllocated == 0) {
                 if (mode == kGAMEMODE_RACE)
                     aiObj->initAIActors(0);
                 else
                     aiObj->initAIActors(2);
             }
-            cGameState_mpGame->AI->ComputerActorsActive = 0;
+            cGameState::mpGame->AI->ComputerActorsActive = 0;
         }
-        cGameState_mpGame->AI->setRaceRankType(AI_RR_None);
+        cGameState::mpGame->AI->setRaceRankType(AI_RR_None);
         if (mode == kGAMEMODE_TIMECHALLENGE || mode == kGAMEMODE_RACE)
-            cGameState_mpGame->AI->setRaceRankType(AI_RR_DistToFinish);
+            cGameState::mpGame->AI->setRaceRankType(AI_RR_DistToFinish);
         else if (mode != kGAMEMODE_FREERIDE)
-            cGameState_mpGame->AI->setRaceRankType(AI_RR_TotalPoints);
+            cGameState::mpGame->AI->setRaceRankType(AI_RR_TotalPoints);
         mSubState = keEventStartSubState_WaitLoading;
         break;
     }
     case keEventStartSubState_WaitLoading:
-        if (!cGameState_mpGame->AI->isAILoadedAndReady())
-            cGameState_mpGame->AI->loadRiders();
+        if (!cGameState::mpGame->AI->isAILoadedAndReady())
+            cGameState::mpGame->AI->loadRiders();
         else
             mSubState = keEventStartSubState_WaitNIS;
         break;
     case keEventStartSubState_WaitNIS: {
         if (ScriptEngine->GetNISListPlayState(keNISList_AuxTransition) != 0)
             break;
-        if (cGameState_mpGame->AI->NumberOfActorsAllocated > 0)
-            cGameState_mpGame->AI->ComputerActorsActive = 1;
-        if (cGameState_mpGame->AI->NumberOfComputersAllocated > 0)
-            cGameState_mpGame->AI->ComputerRidersActive = 1;
+        if (cGameState::mpGame->AI->NumberOfActorsAllocated > 0)
+            cGameState::mpGame->AI->ComputerActorsActive = 1;
+        if (cGameState::mpGame->AI->NumberOfComputersAllocated > 0)
+            cGameState::mpGame->AI->ComputerRidersActive = 1;
         if (ScriptEngine->GetNISListState(keNISList_Main) == keNISListState_Ready) {
             ScriptEngine->PlayNISList(keNISList_Main, mHasTransitionNIS == 0, true);
             break;
@@ -897,17 +871,17 @@ void cGFEventStartState::update()
             break;
         cBE::getBE()->getInterface(0);
         if (cBENewRaceInterface_newRace.cGameMode != kGAMEMODE_FREERIDE) {
-            cAI_resolveRace(cGameState_mpGame->AI);
-            if (cGameState_mpGame->AI->NumberOfComputersAllocated > 0)
-                cGameState_mpGame->AI->ComputerRidersActive = 1;
+            cAI_resolveRace(cGameState::mpGame->AI);
+            if (cGameState::mpGame->AI->NumberOfComputersAllocated > 0)
+                cGameState::mpGame->AI->ComputerRidersActive = 1;
         }
         if (mPurgeCPURiders) {
-            if (!cGameState_mpGame->AI->isReadyToPurgeComputerRiders())
+            if (!cGameState::mpGame->AI->isReadyToPurgeComputerRiders())
                 break;
-            if (!cGameState_mpGame->AI->isReadyToPurgeComputerActors())
+            if (!cGameState::mpGame->AI->isReadyToPurgeComputerActors())
                 break;
-            cGameState_mpGame->AI->cleanupAfterRace();
-            cGameState_mpGame->AI->cleanupActors();
+            cGameState::mpGame->AI->cleanupAfterRace();
+            cGameState::mpGame->AI->cleanupActors();
             mPurgeCPURiders = 0;
         }
         mSubState = keEventStartSubState_Complete;
@@ -923,8 +897,6 @@ void cGFEventStartState::update()
 //100%
 INCLUDE_ASM("fe/festateloadscreen", cGFEventStartState_loseFocus);
 #ifdef SKIP_ASM
-void* cBEAggressionInterface_getThis();
-extern cGame* cGameState_mpGame;
 extern void* cWScriptMan_TheWScriptMan;
 
 
@@ -950,27 +922,27 @@ void cGFEventStartState::loseFocus()
     cBERaceDB* beRaceDB = &(*(&cBENewRaceInterface_newRace));
     int mode = beRaceDB->cGameMode;
     if (mode == 0) {
-        cGameState_mpGame->AI->initAIRiders();
-        cGameState_mpGame->AI->resolveRace();
+        cGameState::mpGame->AI->initAIRiders();
+        cGameState::mpGame->AI->resolveRace();
     } else {
-        cGameState_mpGame->AI->initFreeride();
-        cGameState_mpGame->Replay->startRace();
+        cGameState::mpGame->AI->initFreeride();
+        cGameState::mpGame->Replay->startRace();
     }
     if (mode != kGAMEMODE_FREERIDE) {
-        cGameState_mpGame->AI->restart(AIS_PreRace);
-        cGameState_mpGame->AI->ComputerRidersActive = 1;
+        cGameState::mpGame->AI->restart(AIS_PreRace);
+        cGameState::mpGame->AI->ComputerRidersActive = 1;
     }
-    cGameState_mpGame->AI->setRaceRankType(AI_RR_None);
+    cGameState::mpGame->AI->setRaceRankType(AI_RR_None);
     if (mode == kGAMEMODE_TIMECHALLENGE || mode == kGAMEMODE_RACE)
-        cGameState_mpGame->AI->setRaceRankType(AI_RR_DistToFinish);
+        cGameState::mpGame->AI->setRaceRankType(AI_RR_DistToFinish);
     else if (mode != kGAMEMODE_FREERIDE)
-        cGameState_mpGame->AI->setRaceRankType(AI_RR_TotalPoints);
+        cGameState::mpGame->AI->setRaceRankType(AI_RR_TotalPoints);
     ((cWScriptMan*)cWScriptMan_TheWScriptMan)->purgeMissions();
     ((cWScriptMan*)cWScriptMan_TheWScriptMan)->setupMissions();
-    cGameState_mpGame->AI->ComputerActorsActive = 0;
-    cGameState_mpGame->AI->setAIState(AIS_PreRace);
+    cGameState::mpGame->AI->ComputerActorsActive = 0;
+    cGameState::mpGame->AI->setAIState(AIS_PreRace);
     cBE::setState(1);
-    cGameState_mpGame->AI->updateAnimation();
+    cGameState::mpGame->AI->updateAnimation();
     cBERaceDB* raceDB = &(*(&cBENewRaceInterface_newRace));
     if (raceDB->cGamePath != 0)
         ((cBEAggressionInterface*)cBEAggressionInterface_getThis())->regressAggression();
@@ -987,7 +959,6 @@ void cGFEventStartState::loseFocus()
 //100%
 INCLUDE_ASM("fe/festateloadscreen", cGFEventStartState_ReadyEvent);
 #ifdef SKIP_ASM
-
 static inline int isState00234910(void* e, int s)
 {
     return *(int*)((char*)e + 0x550) == s;

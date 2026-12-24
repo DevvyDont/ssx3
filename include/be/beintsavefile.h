@@ -54,11 +54,18 @@ struct cBESaveInterface : public cBEInterface {
     void releaseReplayBuffer() __asm__("cBESaveInterface_releaseReplayBuffer");
     static int getSaveProfileSize() __asm__("cBESaveInterface_getSaveProfileSize");
     static void purgeInterface() __asm__("cBESaveInterface_purgeInterface");
+
+    static char* replayBuffer __asm__("cBESaveInterface_replayBuffer");
+    static int bDoReplay __asm__("cBESaveInterface_bDoReplay");
 };
 
 CHECK_SIZE(cBESaveInterface, 0x10);
 
 // The one save interface (On Tour: cBESaveInterface::instance), created by cBESaveInterface_getThis.
 extern cBESaveInterface* cBESaveInterface_instance;
+
+extern void* cBESaveInterface_vtbl[16];
+
+void* cBESaveInterface_getThis();
 
 #endif /* BE_BEINTSAVEFILE_H */

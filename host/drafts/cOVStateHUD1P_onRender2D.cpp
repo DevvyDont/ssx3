@@ -140,7 +140,7 @@ extern tARGB_9AD0 kOppPointDiffAheadColour;
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" char* strcpy(char* dst, const char* src);
 extern "C" char* getDollarString(int v);
-extern "C" void gGenTrickName(char* buf, void* trick, int max);
+void gGenTrickName_view(char* buf, void* trick, int max) __asm__("gGenTrickName");
 extern "C" char* cBECharacterInterface_getShortName(void* ci, int id);
 extern "C" void func_00391CB0(void* self, float x, float y, const char* str) __asm__("cFont_text");
 extern "C" char* func_00392430(void* f, const char* str, char* dst, int max, float sx, float width) __asm__("cFont_textSmartLimit");
@@ -1255,7 +1255,7 @@ extern "C" void cOVStateHUD1P_onRender2D(void* vself)
                     }
                     if (currRenderFlags & 0x2000) {
                         char textBuffer[128];
-                        gGenTrickName(textBuffer, &mission->MissionTrick, 0x80);
+                        gGenTrickName_view(textBuffer, &mission->MissionTrick, 0x80);
                         t2Vector size;
                         t2Vector pos;
                         t2Vector scale;

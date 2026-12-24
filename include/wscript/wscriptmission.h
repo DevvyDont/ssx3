@@ -74,4 +74,6 @@ CHECK_OFFSET(cWScriptMission, SortKey, 0x64);
 CHECK_OFFSET(cWScriptMission, MissionScriptCode, 0x68);
 CHECK_SIZE(cWScriptMission, 0x78);
 
+extern "C" bool isGameEvent(unsigned int i);
+
 #endif /* WSCRIPT_WSCRIPTMISSION_H */

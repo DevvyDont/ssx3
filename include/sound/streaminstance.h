@@ -9,11 +9,11 @@
 // falls on a member start (tools/gen/self_offsets.py). Enums and bools are words.
 
 #include "layout.h"
+#include "bx/memory.h"
 
 
 struct cSndPlayOpts;
 
-void operator_delete(int* p);
 
 struct cStreamInstance {
     char* mBuffer;                  // 0x000 [O]

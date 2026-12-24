@@ -26,6 +26,7 @@
 
 #include "layout.h"
 #include "bx/math3d.h"                  // t4Vector
+#include "bx/memory.h"
 
 struct cCrowdRender2D;
 struct cCrowdAnim2D;
@@ -62,7 +63,6 @@ CHECK_SIZE(tCrowdMarker2d, 0x20);
 
 struct cBxReplayFrame;
 
-void operator_delete(int* p);
 
 struct cCrowdMan2d {
     cCrowdRender2D* mpRender;       // 0x0000 [R] ctor: cCrowdRender2D_cCrowdRender2D(cMemMan_alloc(0x10,
@@ -117,5 +117,11 @@ CHECK_OFFSET(cCrowdMan2d, mMarkerIndex, 0x2214);
 CHECK_OFFSET(cCrowdMan2d, unk_2218, 0x2218);
 CHECK_OFFSET(cCrowdMan2d, mMarker, 0x2220);
 CHECK_SIZE(cCrowdMan2d, 0x2720);
+
+extern int EnableOnline;
+extern void* bxIop_instance;
+extern void* TheCrowdMan2d;
+
+extern "C" void initOnline();
 
 #endif /* MAIN_CROWDMAN2D_H */

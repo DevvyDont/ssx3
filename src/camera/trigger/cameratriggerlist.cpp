@@ -3,6 +3,9 @@
 
 #include "camera/trigger/cameratriggerlist.h"
 #include "camera/trigger/cameratriggeractions.h"
+#include "bx/bx.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
 
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerlist", cCameraTriggerList_init__FP18cCameraTriggerList);
@@ -22,7 +25,6 @@ void cCameraTriggerList::init()
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerlist", cCameraTriggerList_reset);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
 void tCameraTrigger__tCameraTrigger(void* self, int flags) __asm__("_$_14tCameraTrigger");
 
 
@@ -67,8 +69,6 @@ void cCameraTriggerList::reset()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("camera/trigger/cameratriggerlist", cCameraTriggerList_purge);
 #ifdef SKIP_ASM
-void cMemMan_free(void*);
-
 /**
  * Empties a camera trigger list and releases its trigger array.
  *
@@ -145,12 +145,9 @@ bool cCameraTriggerList_insert(cCameraTriggerList2* list, void* item, int idx)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("camera/trigger/cameratriggerlist", cCameraTriggerList_loadFromFile);
 #ifdef SKIP_ASM
-extern "C" int BXFILE_exists(const char* name);
-extern "C" int BXFILE_size(const char* name);
 extern "C" void FILE_loadpackat(const char* name, void* buf, int size);
 extern "C" int cCameraTriggerList_loadFromBuffer(cCameraTriggerList* self, void* buf);
 // PORT: operator_new__FUi takes (size, tag, flags, align) here.
-void* operator_new_K2(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 
 /**
  * Replaces the list's camera triggers with those loaded from a file.
@@ -170,7 +167,7 @@ int cCameraTriggerList::loadFromFile(const char* name)
         return 1;
     reset();
     int size = BXFILE_size(name);
-    void* buf = operator_new_K2(size, "Read Buffer", 0x100, 0);
+    void* buf = operator_new(size, "Read Buffer", 0x100, 0);
     FILE_loadpackat(name, buf, size);
     if (buf != 0) {
         int status = loadFromBuffer(buf);
@@ -189,9 +186,7 @@ extern "C" int cCameraTriggerList_readHeader_K3(cCameraTriggerList* self, void* 
 extern "C" int readTrigger(void* buffer, void* trigger, int version);
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
-void* operator new(unsigned int size, const char* tag, int flags, int d) __asm__("cMemMan_alloc");
 // PORT: operator_new__FUi takes (size, tag, flags, align) here.
-void* operator_new_K3(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 
 struct tCameraTrigger_K3 {
     int f0;
@@ -229,7 +224,7 @@ int cCameraTriggerList::loadFromBuffer(void* buf)
     int status = cCameraTriggerList_readHeader_K3(self, &cur, kCookie);
     if (status != eCamLoadErrorNone)
         return status;
-    self->Triggers = (tCameraTrigger**)operator_new_K3(self->NumTriggers * 4, "Camera Trigger Array", 0, 0);
+    self->Triggers = (tCameraTrigger**)operator_new(self->NumTriggers * 4, "Camera Trigger Array", 0, 0);
     for (int i = 0; i < self->NumTriggers; i++) {
         tCameraTrigger_K3* newTrig = new ("Camera Trigger", 0, 0) tCameraTrigger_K3;
         status = readTrigger(&cur, &newTrig, self->Cookie);

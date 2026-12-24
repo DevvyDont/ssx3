@@ -14,6 +14,13 @@
 #include "worldpainter/regiontypes.h"
 #include "ai/rider.h"
 #include "visualfx/lensfx.h"
+#include "bx/memory.h"
+#include "ealib/filesys.h"
+#include "ealib/mem.h"
+#include "ealib/refpack.h"
+#include "visualfx/worldlightman.h"
+#include "world/ps2chunkresolve.h"
+#include "world/wscriptcache.h"
 
 //100%
 INCLUDE_ASM("world/wscriptcache", cWScriptCache_init);
@@ -40,28 +47,24 @@ void cWScriptCache::init(int count)
 //100%
 INCLUDE_ASM("world/wscriptcache", _$_13cWScriptCache);
 #ifdef SKIP_ASM
-extern int cWScriptCache_mpWScriptCache;
-
 /**
  * Destroys the world script cache and its per-section entries.
  *
  * If the entry array mpCache exists, delete[] runs each 0xC-byte entry's destructor (flag 0) from the last to the
  * first (the count is the array cookie 0x10 bytes before it) and frees the block with
- * cMemMan_free. Then clears cWScriptCache_mpWScriptCache
+ * cMemMan_free. Then clears cWScriptCache::mpWScriptCache
  * and calls operator delete when bit 0 of g++'s delete flag is set.
  */
 cWScriptCache::~cWScriptCache()
 {
     delete[] mpCache;
-    cWScriptCache_mpWScriptCache = 0;
+    cWScriptCache::mpWScriptCache = 0;
 }
 #endif
 
 //100%
 INCLUDE_ASM("world/wscriptcache", cWScriptCache_update);
 #ifdef SKIP_ASM
-extern "C" void cWScriptCacheEntry_update(cWScriptCacheEntry* entry);
-
 /**
  * Updates every section's script cache entry: cWScriptCacheEntry_update on each of the mNumSections entries (0xC bytes each).
  *
@@ -79,7 +82,6 @@ void cWScriptCache::update()
 //100%
 INCLUDE_ASM("world/wscriptcache", cWScriptCache_load);
 #ifdef SKIP_ASM
-
 /**
  * Starts loading section @p index's script file by name: cWScriptCacheEntry_load on that cache entry.
  *
@@ -97,7 +99,6 @@ void cWScriptCache::load(unsigned int index, const cBXString& fileName)
 //100%
 INCLUDE_ASM("world/wscriptcache", cWScriptCache_load1);
 #ifdef SKIP_ASM
-
 extern "C" void cWScriptCacheEntry_load1(cWScriptCacheEntry* e, int index, int value);
 
 /**
@@ -152,8 +153,6 @@ cWScriptCacheEntry::cWScriptCacheEntry()
 //100%
 INCLUDE_ASM("world/wscriptcache", _$_18cWScriptCacheEntry);
 #ifdef SKIP_ASM
-void cMemMan_free(void* p);
-
 /**
  * Destroys a script cache entry: frees its data unless it is streamed (mStreamed).
  */
@@ -168,15 +167,8 @@ cWScriptCacheEntry::~cWScriptCacheEntry()
 //100%
 INCLUDE_ASM("world/wscriptcache", cWScriptCacheEntry_update);
 #ifdef SKIP_ASM
-extern "C" void ASYNCFILE_release_CAD0(int, void **, int *) __asm__("ASYNCFILE_release");
-extern "C" void MEM_free_CAD0(void *) __asm__("MEM_free");
 extern "C" void unpack_CAD0(void *, void *) __asm__("unpack");
-extern "C" int unpacksizez_CAD0(void *) __asm__("unpacksizez");
-extern "C" int ASYNCFILE_getstatus_CAD0(int) __asm__("ASYNCFILE_getstatus");
-extern "C" void MEM_copy_CAD0(void *, void *, int) __asm__("MEM_copy");
-void* operator_new_CAD0(unsigned int, void*, int, int) __asm__("operator_new__FUi");
 extern char str_WScriptFile[];
-extern "C" void cWScriptCacheEntry_update_impl(void *self_) __asm__("cWScriptCacheEntry_update");
 /**
  * Finishes a script file load: once the entry is loading (state 1) and its async file reports status 1, takes the data,
  * unpacks or copies it into a new "WScriptFile" buffer (mpScriptHeader) and sets kWSCacheState_Loaded.
@@ -186,26 +178,26 @@ extern "C" void cWScriptCacheEntry_update_impl(void *self_) __asm__("cWScriptCac
  *
  * @param self_  the cWScriptCacheEntry
  */
-extern "C" void cWScriptCacheEntry_update_impl(void *self_) {
+extern "C" void cWScriptCacheEntry_update(void *self_) {
     cWScriptCacheEntry* self = (cWScriptCacheEntry*)self_;
     short st = *(short*)self;
-    if (st == kWSCacheState_Loading && ASYNCFILE_getstatus_CAD0(self->mAsyncHandle) == st) {
+    if (st == kWSCacheState_Loading && ASYNCFILE_getstatus(self->mAsyncHandle) == st) {
         void* data = 0;
         int size = 0;
-        ASYNCFILE_release_CAD0(self->mAsyncHandle, &data, &size);
+        ASYNCFILE_release(self->mAsyncHandle, (int*)(&data), &size);
         if (data != 0) {
             if (size > 0) {
-                int unpackedSize = unpacksizez_CAD0(data);
+                int unpackedSize = unpacksizez((unsigned char*)data);
                 if (unpackedSize > 0) {
-                    void* buffer = operator_new_CAD0(unpackedSize, str_WScriptFile, 0x20000000, 0);
+                    void* buffer = operator_new(unpackedSize, str_WScriptFile, 0x20000000, 0);
                     self->mpScriptHeader = (tScriptFileHeader*)buffer;
                     unpack_CAD0(data, buffer);
                 } else {
-                    void* buffer = operator_new_CAD0(size, str_WScriptFile, 0x20000000, 0);
+                    void* buffer = operator_new(size, str_WScriptFile, 0x20000000, 0);
                     self->mpScriptHeader = (tScriptFileHeader*)buffer;
-                    MEM_copy_CAD0(buffer, data, size);
+                    MEM_copy(buffer, data, size);
                 }
-                MEM_free_CAD0(data);
+                MEM_free(data);
             }
         }
         *(short*)self = kWSCacheState_Loaded;
@@ -266,8 +258,6 @@ void cWScriptCacheEntry::load1(int index, int value)
 //100%
 INCLUDE_ASM("world/wscriptcache", cWScriptCacheEntry_unload);
 #ifdef SKIP_ASM
-void cMemMan_free(void* p);
-
 /**
  * Unloads an entry's script data: frees it unless streamed, clears mpScriptHeader and sets kWSCacheState_Empty.
  */
@@ -287,8 +277,6 @@ void cWScriptCacheEntry::unload()
 //100%
 INCLUDE_ASM("world/wscriptcache", cWScriptCacheEntry_resolve);
 #ifdef SKIP_ASM
-void cMemMan_free(void* p);
-
 struct sRef_CCD8 {
     unsigned int idx : 8;
     unsigned int slot : 24;
@@ -469,7 +457,6 @@ unsigned int cWScriptCacheEntry::getWScriptHeaderId(const tInstanceRecord* inst,
 //100%
 INCLUDE_ASM("world/wscriptcache", getGame);
 #ifdef SKIP_ASM
-
 /**
  * Returns SSXApp->Game.
  *
@@ -486,7 +473,6 @@ extern "C" void* getGame(void)
 //100%
 INCLUDE_ASM("world/wscriptcache", getOcclusionMan);
 #ifdef SKIP_ASM
-
 /**
  * Returns SSXApp->Game->OcclusionMan.
  *
@@ -503,8 +489,6 @@ extern "C" void* getOcclusionMan(void)
 //100%
 INCLUDE_ASM("world/wscriptcache", flushWorldLightCache);
 #ifdef SKIP_ASM
-extern "C" void cWorldLightMan_flushOverlapCache(void* lights);
-
 /**
  * Drops all active lights: cWorldLightMan_flushOverlapCache on the game's WorldLightMan, then cRider_flushActiveLights on each rider of
  * Game->AI (count +0x78, riders from +0x28).
@@ -513,7 +497,7 @@ extern "C" void cWorldLightMan_flushOverlapCache(void* lights);
  */
 extern "C" void flushWorldLightCache(void)
 {
-    cWorldLightMan_flushOverlapCache(SSXApp->Game->WorldLightMan);
+    cWorldLightMan_flushOverlapCache((sWorldLight*)SSXApp->Game->WorldLightMan);
     cAI* riders = SSXApp->Game->AI;
     if (((char*)riders) != 0) {
         for (int i = 0; i < riders->NumberOfRidersAllocated; i++) {
@@ -527,7 +511,6 @@ extern "C" void flushWorldLightCache(void)
 //100%
 INCLUDE_ASM("world/wscriptcache", getHaloRadius__FPv);
 #ifdef SKIP_ASM
-float getHaloRadius(int type) __asm__("getHaloRadius__FPv");
 /**
  * Forwards to cLensFxMan_getHaloRadius and returns its result.
  *
@@ -561,12 +544,7 @@ INCLUDE_ASM("world/wscriptcache", func_003AD290);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 CFM_SAV_DECLARE(world)
-extern int kNullNameField_world;
-extern int kNullNameField_world_word1;
 WPR_DECLARE(world)
-extern int64_t cPS2ChunkResolve_mscal2400Packet[2];
-extern int64_t cPS2ChunkResolve_mscal2270Packet[2];
-extern int64_t cPS2ChunkResolve_mscal22C8Packet[2];
 extern char D_2400[];
 extern char D_2270[];
 extern char D_22C8[];
@@ -575,28 +553,28 @@ static inline void initD(int64_t* p, char* sz)
     p[0] = 0;
     p[1] = (int64_t)(((unsigned)sz >> 3) | 0x14000000) << 32;
 }
-void sti_003AD290(int init, int prio) __asm__("func_003AD290");
 /**
  * Static initialiser of the unit's render data, run with (1, 0xFFFF).
  *
  * Fills 56 four-float constants (cfm_sav_*), zeroes kNullNameField_world and kNullNameField_world_word1, gives the 14
  * two-word records kWPR_* their index 0-13 (in the low byte and in the bits above it) and builds the three
- * shared DMA packets used by cPS2ChunkResolve_patchSubMeshChain and cPS2ChunkResolve_patchInstanceChain: cPS2ChunkResolve_mscal2400Packet, cPS2ChunkResolve_mscal2270Packet and cPS2ChunkResolve_mscal22C8Packet hold a zero
- * doubleword and a VIF MSCAL of the VU1 microprograms D_2400, D_2270 and D_22C8.
+ * shared DMA packets used by cPS2ChunkResolve_patchSubMeshChain and cPS2ChunkResolve_patchInstanceChain:
+ * cPS2ChunkResolve::mscal2400Packet, cPS2ChunkResolve::mscal2270Packet and cPS2ChunkResolve::mscal22C8Packet hold a
+ * zero doubleword and a VIF MSCAL of the VU1 microprograms D_2400, D_2270 and D_22C8.
  *
  * @param init  1 to construct
  * @param prio  the priority; only DEFAULT_INIT_PRIORITY does anything
  */
-void sti_003AD290(int init, int prio)
+void func_003AD290(int init, int prio)
 {
     if (prio == DEFAULT_INIT_PRIORITY && init) {
         CFM_SAV_CONSTRUCT(world);
         kNullNameField_world_word1 = 0;
         kNullNameField_world = 0;
         WPR_CONSTRUCT(world);
-        initD(cPS2ChunkResolve_mscal2400Packet, D_2400);
-        initD(cPS2ChunkResolve_mscal2270Packet, D_2270);
-        initD(cPS2ChunkResolve_mscal22C8Packet, D_22C8);
+        initD(cPS2ChunkResolve::mscal2400Packet, D_2400);
+        initD(cPS2ChunkResolve::mscal2270Packet, D_2270);
+        initD(cPS2ChunkResolve::mscal22C8Packet, D_22C8);
     }
 }
 #endif
@@ -604,9 +582,6 @@ void sti_003AD290(int init, int prio)
 //100%
 INCLUDE_ASM("world/wscriptcache", cChunkResolve__cChunkResolve);
 #ifdef SKIP_ASM
-extern void* cChunkResolve_vtbl[];
-void operator_delete(int*);
-
 /**
  * Destroys a chunk-resolve object: restores its vtable and frees it when asked to.
  *
@@ -789,7 +764,6 @@ int cWScriptCacheEntry::getMissionScripts() const
 }
 #endif
 
-extern "C" void func_003AD290(int, int);
 
 //99.38%
 INCLUDE_ASM("world/wscriptcache", func_003ADDA0__FPv);

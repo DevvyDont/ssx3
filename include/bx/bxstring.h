@@ -133,4 +133,8 @@ cBXString operator+(char left, const cBXString& right) __asm__("cBXString_operat
 CHECK_OFFSET(cBXString, Str, 0x0);
 CHECK_SIZE(cBXString, 0x4);
 
+extern unsigned char _ctype_[];
+
+extern "C" void cBXString_printf(void* str, const char* fmt, ...);
+
 #endif /* BX_BXSTRING_H */

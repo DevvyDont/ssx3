@@ -77,6 +77,8 @@ struct cScriptDatabaseObject {
     int GetAvailableEntities(int key, cScriptEntity** out,
             int max) __asm__("cScriptDatabaseObject_GetAvailableEntities");
     static cScriptDatabaseObject* GetDatabaseObject() __asm__("cScriptDatabaseObject_GetDatabaseObject");
+
+    static cScriptDatabaseObject* mpDatabaseObject __asm__("cScriptDatabaseObject_mpDatabaseObject");
 };
 
 CHECK_OFFSET(cScriptDatabaseObject, mpObjectDatabase, 0x000);
@@ -84,5 +86,7 @@ CHECK_OFFSET(cScriptDatabaseObject, mEntityDatabase, 0x050);
 CHECK_SIZE(cScriptDatabaseObject, 0x2AC);
 
 RETAIL_VTABLE_ALIAS("_vt$21cScriptDatabaseObject", "cScriptDatabaseObject_vtbl")
+
+extern char cScriptDatabaseObject_vtbl[];
 
 #endif

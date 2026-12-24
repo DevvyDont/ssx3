@@ -38,6 +38,12 @@
 #include "be/be.h"
 #include "be/beintstat.h"
 #include "intersect/overlaplist.h"
+#include "ai/ridercollide.h"
+#include "bx/bxutil.h"
+#include "bx/cubicspline.h"
+#include "bx/mathconst.h"
+#include "bx/ps2main.h"
+#include "sound/audiointerface.h"
 
 //100%
 INCLUDE_ASM("ai/ridercollide", cRider_objectIntersect);
@@ -51,7 +57,6 @@ struct tIntersectInfoCtor : tIntersectInfo {
     tIntersectInfoCtor() {}
 };
 
-extern t4Vector t4vect_Zero_4E70 __asm__("t4vect_Zero");
 
 static inline int IsWall_4E70(const tIntersectInfo& h)
 {
@@ -164,7 +169,7 @@ float cRider::objectIntersect(cWorldIntersectType& sc, tIntersectInfo& out)
     }
     out = hits[best];
     if (n >= 2) {
-        t4Vector sum = t4vect_Zero_4E70;
+        t4Vector sum = t4vect_Zero;
         for (int k = 0; k < n; k++) {
             if (IsWall_4E70(hits[k]))
                 Vec4AddInPlaceSplitNoClobber(sum, hits[k].Inorm);
@@ -573,7 +578,6 @@ void cRider::doObjectCollision(tInstanceRecord* obj, tCollideInfo* info, tInters
 //100%
 INCLUDE_ASM("ai/ridercollide", cRider_reactToCollision);
 #ifdef SKIP_ASM
-int AIrand();
 // The unit declares this later with its own vector type; bind it by asm label.
 // Per-material records (0xB0 bytes) reached from the game object; +0x44 makes the contact fatal.
 struct sMat_5D98 {
@@ -591,7 +595,6 @@ struct sGame_5D98 {
     sMatList_5D98* matList; // 0x84
 };
 extern sGame_5D98* SSXApp_5D98 __asm__("SSXApp");
-extern float kHighSpeedCollideThresh;
 
 
 static inline float Clamp_5D98(float v, float lo, float hi)
@@ -700,7 +703,7 @@ void cRider::reactToCollision(tCollideInfo* info, int id)
                                 anim = kAID_WH_AirFromFront2RollBwd;
                         }
                     } else {
-                        anim = (AIrand() & 1) == 0 ? kAID_WH_AirFromBack2RollFwd : kAID_WH_AirFromBack2FwdFaceDown;
+                        anim = ((int)AIrand() & 1) == 0 ? kAID_WH_AirFromBack2RollFwd : kAID_WH_AirFromBack2FwdFaceDown;
                     }
                 }
             } else if (AbsF(upDot) > AbsF(sideDot) && AbsF(upDot) > AbsF(frontDot)) {
@@ -742,7 +745,8 @@ void cRider::reactToCollision(tCollideInfo* info, int id)
                                 anim = kAID_WH_GrndFromFront2RollBwd;
                         }
                     } else {
-                        anim = (AIrand() & 1) == 0 ? kAID_WH_GrndFromBack2RollFwd : kAID_WH_GrndFromBack2FwdFaceDown;
+                        anim = ((int)AIrand() & 1) == 0 ? kAID_WH_GrndFromBack2RollFwd
+                                : kAID_WH_GrndFromBack2FwdFaceDown;
                     }
                 }
             } else if (AbsF(upDot) > AbsF(sideDot) && AbsF(upDot) > AbsF(frontDot)) {
@@ -761,7 +765,6 @@ void cRider::reactToCollision(tCollideInfo* info, int id)
 //100%
 INCLUDE_ASM("ai/ridercollide", cRider_moveFromCollision);
 #ifdef SKIP_ASM
-
 /**
  * Moves the rider by an offset out of a collision.
  *
@@ -790,8 +793,6 @@ struct t4VectorInitW : t4Vector {
     t4VectorInitW(float ax, float ay, float az, float aw) { w = aw; x = ax; y = ay; z = az; }
 };
 
-extern "C" void fSinCos(float* s, float* c, float angle);
-extern "C" float func_0031C228(float);
 
 // PORT: PS2-only VU0 inline asm (cross product, w = 0).
 static inline t4VectorInitW Cross_65B0(const t4Vector& a, const t4Vector& b)
@@ -954,7 +955,6 @@ void cRider::turnFromCollision(const tIntersectInfo& hitInfo)
 //100%
 INCLUDE_ASM("ai/ridercollide", cRider_updateCollideInfo);
 #ifdef SKIP_ASM
-
 /**
  * Refreshes the rider's collision sphere tree.
  *
@@ -975,10 +975,7 @@ INCLUDE_ASM("ai/ridercollide", cRider_checkRailBoardCollisions);
 // Rider touches down: kill the velocity into the ground, classify the landing from the board's
 // orientation against the ground normal (state at 0x328), and start the landing reaction.
 // PORT: the project names these __FPv (one param); callers pass a state too.
-extern "C" float func_0031C228(float);
-extern "C" void fSinCos(float* s, float* c, float angle);
 extern "C" void cRider_rotateOrientation(cRider* self, const t4Vector& axis, float angle);
-extern t4Vector t4vect_Origin_6848 __asm__("t4vect_Origin");
 
 // The unit defines this later with its own vector type; bind it by asm label.
 
@@ -989,7 +986,6 @@ struct t4VectorInit : t4Vector {
     t4VectorInit(float ax, float ay, float az, float aw) { x = ax; y = ay; z = az; w = aw; }
 };
 
-extern t4Vector t4vect_ZAxis_6848 __asm__("t4vect_ZAxis");
 
 
 static inline float Atan2_6848(float y, float x)
@@ -1169,15 +1165,15 @@ bool cRider::checkRailBoardCollisions()
             mRiderAnim->changeHeadingOffset(1.5707964f);
             float yaw = 0.0f;
             cRiderAnim* riderAnim = mRiderAnim;
-            riderAnim->OrientationOffset.P = t4vect_Origin_6848;
-            riderAnim->OrientationOffset.Q = AxisAngle_6848(t4vect_ZAxis_6848, -yaw);
+            riderAnim->OrientationOffset.P = t4vect_Origin;
+            riderAnim->OrientationOffset.Q = AxisAngle_6848(t4vect_ZAxis, -yaw);
         } else if (prev == kRSM_BS) {
             cRider_rotateOrientation(this, GetUp_6848(this), -1.5707964f);
             mRiderAnim->changeHeadingOffset(-1.5707964f);
             float yaw = 0.0f;
             cRiderAnim* riderAnim = mRiderAnim;
-            riderAnim->OrientationOffset.P = t4vect_Origin_6848;
-            riderAnim->OrientationOffset.Q = AxisAngle_6848(t4vect_ZAxis_6848, -yaw);
+            riderAnim->OrientationOffset.P = t4vect_Origin;
+            riderAnim->OrientationOffset.Q = AxisAngle_6848(t4vect_ZAxis, -yaw);
         }
         doRailslideModeOrientation();
     }
@@ -1192,11 +1188,6 @@ bool cRider::checkRailBoardCollisions()
 //100%
 INCLUDE_ASM("ai/ridercollide", cRider_checkRailBodyCollisions);
 #ifdef SKIP_ASM
-
-
-
-
-
 static inline float Clamp_6F78(float x, float lo, float hi)
 {
     if (lo <= x)
@@ -1528,7 +1519,6 @@ static inline t4Vector Scale_7888(const t4Vector& v, float s)
     return r;
 #endif /* EE_INLINE_ASM */
 }
-extern "C" int AITick();
 extern "C" void cRider_moveFromCollision_m2537(void* rider, const t4Vector& v) __asm__("cRider_moveFromCollision");
 // Rider-rider collisions: for every other active rider, push the two apart when their sphere trees touch
 // (and exchange momentum along the contact), then shove the other rider when this one runs into it.
@@ -1623,11 +1613,6 @@ void cRider::checkOpponentCollisions()
 //100%
 INCLUDE_ASM("ai/ridercollide", cRider_doOpponentCollision);
 #ifdef SKIP_ASM
-
-int AIrand();
-extern "C" int cRider_isGroundNormalValid(void*);
-extern float kHighSpeedCollideThresh_7E70 __asm__("kHighSpeedCollideThresh");
-
 static inline float Clamp_7E70(float v, float lo, float hi)
 {
     return (v >= lo) ? MinOf(v, hi) : lo;
@@ -1697,7 +1682,7 @@ void cRider::doOpponentCollision(cRider* other, t4Vector* n, int flag, float spe
         if (AbsF(dz) < AbsF(dy) && AbsF(dx) < AbsF(dy)) {
             if (dy < 0.0f) {
                 unsigned int k;
-                if (Vec4Length(*(&mVelocity)) > kHighSpeedCollideThresh_7E70)
+                if (Vec4Length(*(&mVelocity)) > kHighSpeedCollideThresh)
                     k = (unsigned int)AIrand() % 6;
                 else
                     k = (unsigned int)AIrand() % 3;
@@ -1712,7 +1697,7 @@ void cRider::doOpponentCollision(cRider* other, t4Vector* n, int flag, float spe
                 else
                     anim = kAID_WH_GrndFromFront2RollBwd;
             } else {
-                anim = (AIrand() & 1) == 0 ? kAID_WH_GrndFromBack2RollFwd : kAID_WH_GrndFromBack2FwdFaceDown;
+                anim = ((int)AIrand() & 1) == 0 ? kAID_WH_GrndFromBack2RollFwd : kAID_WH_GrndFromBack2FwdFaceDown;
             }
         } else if (AbsF(dz) < AbsF(dx) && AbsF(dy) < AbsF(dx)) {
             anim = kAID_WH_GrndFromBack2FwdFaceDown;
@@ -1739,10 +1724,6 @@ void cRider::doOpponentCollision(cRider* other, t4Vector* n, int flag, float spe
 //100%
 INCLUDE_ASM("ai/ridercollide", cRider_doBump);
 #ifdef SKIP_ASM
-
-int AIrand();
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
-
 static inline t4Vector Get_8388(char* p) { return *(t4Vector*)p; }
 
 /**
@@ -1805,8 +1786,6 @@ void cRider::doBump(tCollideInfo* info, int flag)
 //100%
 INCLUDE_ASM("ai/ridercollide", cRider_isRailBoardIntersect);
 #ifdef SKIP_ASM
-
-
 // PORT: PS2-only VU0 inline asm (vector add).
 static inline t4VectorInit Add_86B8(const t4Vector& a, const t4Vector& b)
 {
@@ -1975,10 +1954,6 @@ bool cRider::isRailBoardIntersect(const t4Vector& tgt, const t4Vector& dir)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ai/ridercollide", cRider_isRailLandSuccess);
 #ifdef SKIP_ASM
-
-
-
-extern "C" int tEventFlags_isSet1(void*, int);
 extern "C" int cRider_isRailBoardIntersect(void*, t4Vector*, t4Vector*);
 
 /**

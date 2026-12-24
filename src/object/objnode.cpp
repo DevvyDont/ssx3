@@ -4,6 +4,7 @@
 #include "object/objnode.h"
 #include "replay/bxreplayframe.h"
 #include "pc_hook.h"
+#include "bx/memory.h"
 
 extern cBucketMan gBucketMan;
 
@@ -26,7 +27,6 @@ cObjNode::cObjNode(int bucket, cBxReplayFrame* frame)
 //100%
 INCLUDE_ASM("object/objnode", _$_8cObjNode);
 #ifdef SKIP_ASM
-
 /**
  * Destroys a scene object node: removes it from its bucket of the global bucket manager (gBucketMan); g++ frees it when
  * asked to.
@@ -43,7 +43,6 @@ cObjNode::~cObjNode()
  *
  * @param flags  g++ destructor flags; bit 0 set frees the object's memory
  */
-void operator_delete(int* ptr);
 extern "C" void cObjNode__cObjNode(cObjNode* self, int flags) __asm__("_$_8cObjNode");
 extern "C" void cObjNode__cObjNode(cObjNode* self, int flags)
 {
@@ -57,13 +56,11 @@ extern "C" void cObjNode__cObjNode(cObjNode* self, int flags)
 //100%
 INCLUDE_ASM("object/objnode", cTypeObjNode_cTypeObjNode1);
 #ifdef SKIP_ASM
-extern int cTypeObjNode_ObjNodeCount[];
-
 /**
  * Constructs the typed object-node base of a node.
  *
  * Runs cObjNode_cObjNode1 with the bucket, installs cTypeObjNode_vtbl, stores type at +0x10, clears the flags (+0x12)
- * and increments the live count for that type (cTypeObjNode_ObjNodeCount[type]).
+ * and increments the live count for that type (cTypeObjNode::ObjNodeCount[type]).
  *
  * @param bucket  update bucket
  * @param type  node type (tObjNodeType)
@@ -72,18 +69,16 @@ cTypeObjNode::cTypeObjNode(int bucket, tObjNodeType type) : cObjNode(bucket)
 {
     ObjNodeType = type;
     Flags = 0;
-    cTypeObjNode_ObjNodeCount[ObjNodeType]++;
+    cTypeObjNode::ObjNodeCount[ObjNodeType]++;
 }
 #endif
 
 //100%
 INCLUDE_ASM("object/objnode", cTypeObjNode_cTypeObjNode);
 #ifdef SKIP_ASM
-
-extern int cTypeObjNode_ObjNodeCount[];
-
 /**
- * Recreates a typed object node from a replay frame and counts it in the per-type live counts (cTypeObjNode_ObjNodeCount).
+ * Recreates a typed object node from a replay frame and counts it in the per-type live counts
+ * (cTypeObjNode::ObjNodeCount).
  *
  * @param bucket  the bucket the node belongs to (On Tour const int bucket)
  * @param stream  the replay frame (On Tour cBxReplayFrame* data)
@@ -91,31 +86,26 @@ extern int cTypeObjNode_ObjNodeCount[];
 cTypeObjNode::cTypeObjNode(int bucket, cBxReplayFrame* stream) : cObjNode(bucket, stream)
 {
     stream->read((char*)&ObjNodeType, 4);
-    cTypeObjNode_ObjNodeCount[ObjNodeType]++;
+    cTypeObjNode::ObjNodeCount[ObjNodeType]++;
 }
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("object/objnode", _$_12cTypeObjNode);
 #ifdef SKIP_ASM
-extern int cTypeObjNode_ObjNodeCount[];
-
 /**
- * Destroys a typed object node: takes it off its type's live count (cTypeObjNode_ObjNodeCount); the cObjNode part does
+ * Destroys a typed object node: takes it off its type's live count (cTypeObjNode::ObjNodeCount); the cObjNode part does
  * the rest and frees it when asked.
  */
 cTypeObjNode::~cTypeObjNode()
 {
-    cTypeObjNode_ObjNodeCount[ObjNodeType]--;
+    cTypeObjNode::ObjNodeCount[ObjNodeType]--;
 }
 #endif
 
 //100%
 INCLUDE_ASM("object/objnode", cSortObjNode_cSortObjNode1);
 #ifdef SKIP_ASM
-extern int cSortObjNode_ObjNodeSortIndex;
-extern int cSortObjNode_ObjNodeNoSortIndex;
-
 static inline int objNextId_4850(int* c)
 {
     return (*c)++;
@@ -125,7 +115,7 @@ static inline int objNextId_4850(int* c)
  * Constructs the sorted object-node base of a node.
  *
  * Runs cTypeObjNode_cTypeObjNode1, installs cSortObjNode_vtbl and takes SortIndex (+0x14) from
- * cSortObjNode_ObjNodeNoSortIndex for ATYPE_DEAD or cSortObjNode_ObjNodeSortIndex otherwise, post-incrementing the
+ * cSortObjNode::ObjNodeNoSortIndex for ATYPE_DEAD or cSortObjNode::ObjNodeSortIndex otherwise, post-incrementing the
  * counter.
  *
  * @param bucket  update bucket
@@ -135,9 +125,9 @@ cSortObjNode::cSortObjNode(int bucket, tObjNodeType type) : cTypeObjNode(bucket,
 {
     int id;
     if (type == ATYPE_DEAD) {
-        id = objNextId_4850(&cSortObjNode_ObjNodeNoSortIndex);
+        id = objNextId_4850(&cSortObjNode::ObjNodeNoSortIndex);
     } else {
-        id = objNextId_4850(&cSortObjNode_ObjNodeSortIndex);
+        id = objNextId_4850(&cSortObjNode::ObjNodeSortIndex);
     }
     SortIndex = (unsigned int)id;
 }

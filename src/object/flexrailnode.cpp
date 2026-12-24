@@ -16,15 +16,15 @@
 #include "world/world.h"
 #include "world/worldcache.h" /* tResourceID */
 #include "world/worldrecords.h" /* tModelRecord */
+#include "bx/mathconst.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "libc.h"
+#include "util/objectinterface.h"
 
 //100%
 INCLUDE_ASM("object/flexrailnode", cFlexRailNode_addSpaceHash);
 #ifdef SKIP_ASM
-
-
-
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern "C" void* cObjectInterface_getNash();
 extern "C" void nash_Nash_findkey(nash_CellKey* out, void* box);
 
 /**
@@ -53,10 +53,6 @@ void cFlexRailNode::addSpaceHash()
 //100%
 INCLUDE_ASM("object/flexrailnode", cFlexRailNode_remSpaceHash);
 #ifdef SKIP_ASM
-void operator_delete(int*);
-
-
-
 static inline int octEmpty_8C48(nash_Cell* o)
 {
     if (o->children[0][0][0] != 0 || o->children[0][0][1] != 0 || o->children[0][1][0] != 0 || o->children[0][1][1] != 0
@@ -108,7 +104,6 @@ struct sFrBoxRail;
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator new[](unsigned int size, const char* tag, unsigned int flags, int d) __asm__("operator_new__FUi");
 
-extern t4Vector t4vect_Zero;
 
 // tResourceID with EA's inline constructor to the invalid id (retail fills the local id array with -1 first).
 struct tRailInstId : public tResourceID {
@@ -172,7 +167,6 @@ cFloatRailNode::cFloatRailNode(tInstanceRecord* instRecord, tMakeFloatRailData* 
 INCLUDE_ASM("object/flexrailnode", cFloatRailNode_cFloatRailNode1);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
-void* operator new[](unsigned int size, const char* tag, unsigned int flags, int d) __asm__("operator_new__FUi");
 
 
 
@@ -202,8 +196,6 @@ cFloatRailNode::cFloatRailNode(int bucket, cBxReplayFrame* stream) : cFlexRailNo
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("object/flexrailnode", _$_14cFloatRailNode);
 #ifdef SKIP_ASM
-void cMemMan_free(void*);
-
 /**
  * Destroys a floating rail node: takes it out of the space hash (remSpaceHash) and frees its rail nodes (Nodes); the
  * cFlexRailNode part does the rest and frees it when asked.
@@ -221,7 +213,6 @@ cFloatRailNode::~cFloatRailNode()
 //100%
 INCLUDE_ASM("object/flexrailnode", cFloatRailNode_updateBoundBox);
 #ifdef SKIP_ASM
-
 struct sFrBoxElem {
     char pad_0x00[0x20];
     t4Vector pos; // 0x20
@@ -319,12 +310,11 @@ void cFloatRailNode::updateBoundBox()
 //100%
 INCLUDE_ASM("object/flexrailnode", cFloatRailNode_getPosition);
 #ifdef SKIP_ASM
-
 struct sFrNodeMtx {
     t4Vector r[4];
 };
 
-extern "C" cWorld* cObjectInterface_getWorld();
+cWorld* cObjectInterface_getWorld_view() __asm__("cObjectInterface_getWorld");
 extern "C" void cInstanceNode_buildMeshMat(void* model, int bone, sFrNodeMtx* out);
 
 static inline tInstanceRecord* refToInstance(unsigned int p)
@@ -337,7 +327,7 @@ static inline tInstanceRecord* refToInstance(unsigned int p)
 // one as src/object/multiparticle.cpp's lookup58260).
 static inline tInstanceRecord* getRailInstance(const unsigned int& id)
 {
-    cWorldCacheTable* table = cObjectInterface_getWorld()->m_pWorldCache->m_pSectionCacheTable[id & 0xFF];
+    cWorldCacheTable* table = cObjectInterface_getWorld_view()->m_pWorldCache->m_pSectionCacheTable[id & 0xFF];
     if (table == 0) {
         return 0;
     }
@@ -374,7 +364,6 @@ INCLUDE_ASM("object/flexrailnode", cFloatRailNode_updateMats);
 
 
 
-extern float CatmullRom[16];
 
 typedef int tMmiQuad __attribute__((mode(TI)));
 
@@ -483,7 +472,6 @@ void cFloatRailNode::updateMats()
 //100%
 INCLUDE_ASM("object/flexrailnode", cFloatRailNode_applyForce);
 #ifdef SKIP_ASM
-
 /**
  * Adds a force at a hit point to the two float rail nodes around it.
  *
@@ -527,11 +515,7 @@ void cFloatRailNode::updateIntersectInfo(tIntersectInfo& node)
 //100%
 INCLUDE_ASM("object/flexrailnode", cFloatRailNode_updateNodes);
 #ifdef SKIP_ASM
-
-
-extern "C" float cObjectInterface_getUpdateTime();
 // View (cFloatRailNode_cFloatRailNode earlier in this unit declares it with its own type).
-extern t4Vector t4vect_Zero_98E8 __asm__("t4vect_Zero");
 
 /**
  * Steps the float rail's spring simulation by one update.
@@ -556,7 +540,7 @@ void cFloatRailNode::updateNodes()
         Vec4AddInPlaceSplitByValue(acc, Vec4Scale((*(&n->Vel)), -LDamp));
         Vec4AddInPlaceSplitByValue((*(&n->Pos)), Vec4Scale((*(&n->Vel)), dt));
         Vec4AddInPlaceSplitByValue((*(&n->Vel)), Vec4Scale(acc, dt));
-        (*(&n->Force)) = t4vect_Zero_98E8;
+        (*(&n->Force)) = t4vect_Zero;
     }
 }
 #endif
@@ -564,7 +548,6 @@ void cFloatRailNode::updateNodes()
 //100%
 INCLUDE_ASM("object/flexrailnode", cFloatRailNode_writeToReplayFrame);
 #ifdef SKIP_ASM
-
 /**
  * Writes a float rail to a replay frame.
  *
@@ -586,7 +569,6 @@ INCLUDE_ASM("object/flexrailnode", cSpringRailNode_cSpringRailNode);
 #ifdef SKIP_ASM
 struct sFrBoxRail60;
 
-extern t4Vector t4vect_Zero_9B48 __asm__("t4vect_Zero");
 
 // tSpringRailNode with EA's inline constructor: a new node's InstId starts invalid (retail's new[] runs a constructor
 // loop storing -1 at +0x50).
@@ -630,10 +612,10 @@ cSpringRailNode::cSpringRailNode(tInstanceRecord* instRecord, tMakeSpringRailDat
     for (int j = 0; j < NumNodes; j++) {
         Nodes[j].InstId = refs[j].m_uiRID;
         Nodes[j].Mesh = bones[j];
-        Nodes[j].W = t4vect_Zero_9B48;
-        Nodes[j].T = t4vect_Zero_9B48;
-        Nodes[j].O = t4vect_Zero_9B48;
-        Nodes[j].V = t4vect_Zero_9B48;
+        Nodes[j].W = t4vect_Zero;
+        Nodes[j].T = t4vect_Zero;
+        Nodes[j].O = t4vect_Zero;
+        Nodes[j].V = t4vect_Zero;
         getPosition(Nodes[j]);
     }
     for (int k = 0; k < NumNodes - 1; k++) {
@@ -649,7 +631,6 @@ cSpringRailNode::cSpringRailNode(tInstanceRecord* instRecord, tMakeSpringRailDat
 INCLUDE_ASM("object/flexrailnode", cSpringRailNode_cSpringRailNode1);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
-void* operator new[](unsigned int size, const char* tag, unsigned int flags, int d) __asm__("operator_new__FUi");
 
 
 
@@ -678,8 +659,6 @@ cSpringRailNode::cSpringRailNode(int bucket, cBxReplayFrame* stream) : cFlexRail
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("object/flexrailnode", _$_15cSpringRailNode);
 #ifdef SKIP_ASM
-void cMemMan_free(void*);
-
 /**
  * Destroys a spring rail node: takes it out of the space hash (remSpaceHash) and frees its rail nodes (Nodes); the
  * cFlexRailNode part does the rest and frees it when asked.
@@ -777,7 +756,6 @@ INCLUDE_ASM("object/flexrailnode", cSpringRailNode_updateMats);
 // From peak3project's fork (github.com/peak3project/ssx3).
 
 
-extern float CatmullRom[16];
 
 typedef int tMmiQuad __attribute__((mode(TI)));
 
@@ -892,10 +870,6 @@ void cSpringRailNode::updateMats()
 //100%
 INCLUDE_ASM("object/flexrailnode", cSpringRailNode_applyForce);
 #ifdef SKIP_ASM
-
-
-
-
 /**
  * Turns a force at a hit point into torque on the spring rail's segments up to the hit.
  *
@@ -941,10 +915,6 @@ void cSpringRailNode::applyForce(const tIntersectInfo& node, const t4Vector& dir
 //100%
 INCLUDE_ASM("object/flexrailnode", cSpringRailNode_updateIntersectInfo);
 #ifdef SKIP_ASM
-
-
-
-
 /**
  * Adds the spring rail's rotational motion at the hit point to an intersect info.
  *
@@ -969,16 +939,12 @@ void cSpringRailNode::updateIntersectInfo(tIntersectInfo& node)
 //100%
 INCLUDE_ASM("object/flexrailnode", cSpringRailNode_updateNodes);
 #ifdef SKIP_ASM
-extern "C" float cObjectInterface_getUpdateTime();
-
-
 struct sV4Slot_A8C8 {
     t4Vector v;
     sV4Slot_A8C8() {}
 };
 
 // PORT: the unit declares t4vect_Zero with another vector type; alias it here.
-extern t4Vector t4vect_Zero_A8C8 __asm__("t4vect_Zero");
 
 
 
@@ -1006,7 +972,7 @@ void cSpringRailNode::updateNodes()
         Vec4AddInPlaceSplit(Nodes[i].O, Vec4Scale(Nodes[i].W, dt));
         Vec4AddInPlaceSplit(Nodes[i].W, angVelStep);
     }
-    t4Vector acc = t4vect_Zero_A8C8;
+    t4Vector acc = t4vect_Zero;
     for (int i = 0; i < NumNodes - 1; i++) {
         Vec4AddInPlaceSplit(acc, Nodes[i].O);
         float len = Vec4Length(Nodes[i].V);
@@ -1014,7 +980,7 @@ void cSpringRailNode::updateNodes()
         Nodes[i + 1].P = Vec4AddNoClobber(Nodes[i].P, segVec);
     }
     for (int i = 0; i < NumNodes; i++) {
-        Nodes[i].T = t4vect_Zero_A8C8;
+        Nodes[i].T = t4vect_Zero;
     }
 }
 #endif
@@ -1022,7 +988,6 @@ void cSpringRailNode::updateNodes()
 //100%
 INCLUDE_ASM("object/flexrailnode", cSpringRailNode_writeToReplayFrame);
 #ifdef SKIP_ASM
-
 /**
  * Writes a spring rail to a replay frame.
  *
@@ -1042,7 +1007,6 @@ void cSpringRailNode::writeToReplayFrame(cBxReplayFrame* stream)
 //100%
 INCLUDE_ASM("object/flexrailnode", tFlagState_tFlagState);
 #ifdef SKIP_ASM
-
 static inline float perSec_34AC88(float x)
 {
     return x * (1.0f / (float)cAppMan_TheAppMan->TimerHz);
@@ -1105,10 +1069,6 @@ extern "C" tFlagState* tFlagState_tFlagState(tFlagState* out, void* src)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("object/flexrailnode", cFlagNode_cFlagNode1);
 #ifdef SKIP_ASM
-extern "C" void* cObjectInterface_getFlagManager(void);
-
-extern "C" tFlagState* tFlagState_tFlagState(tFlagState* out, void* src);
-
 /**
  * Constructs a flag node (node type 10) and registers the flag with the flag manager.
  *
@@ -1132,7 +1092,6 @@ cFlagNode::cFlagNode(int bucket, tInstanceRecord* node, void* src) : cInstanceNo
 //100%
 INCLUDE_ASM("object/flexrailnode", cFlagNode_cFlagNode);
 #ifdef SKIP_ASM
-
 /**
  * Constructs a flag node on top of the instance-node constructor.
  *
@@ -1150,8 +1109,6 @@ cFlagNode::cFlagNode(int bucket, cBxReplayFrame* stream) : cInstanceNode(bucket,
 //100%
 INCLUDE_ASM("object/flexrailnode", _$_9cFlagNode);
 #ifdef SKIP_ASM
-extern "C" void* cObjectInterface_getFlagManager(void);
-
 /**
  * Destroys a flag node: removes its flag from the flag manager (cFlagManager_RemoveFlag); the cInstanceNode part does
  * the rest and frees it when asked.
@@ -1205,14 +1162,11 @@ tFlagSetState::tFlagSetState()
 //100%
 INCLUDE_ASM("object/flexrailnode", cFlagSet_cFlagSet);
 #ifdef SKIP_ASM
-extern int cFlagSet_mgFrameToUpdateGridCounter;
-
-
 /**
  * Constructs an empty flag set.
  *
  * The tFlagSetState base runs first; then it nulls mGridMesh and mVerts, clears the 60 mInstances and gives the set
- * the current grid-update parity cFlagSet_mgFrameToUpdateGridCounter (mFrameToUpdateGrid), which then alternates 0/1
+ * the current grid-update parity cFlagSet::mgFrameToUpdateGridCounter (mFrameToUpdateGrid), which then alternates 0/1
  * for the next set.
  */
 cFlagSet::cFlagSet() : mGridMesh(0), mVerts(0)
@@ -1221,11 +1175,11 @@ cFlagSet::cFlagSet() : mGridMesh(0), mVerts(0)
     for (i = 0; i < 60; i++) {
         mInstances[i] = 0;
     }
-    int id = cFlagSet_mgFrameToUpdateGridCounter;
+    int id = cFlagSet::mgFrameToUpdateGridCounter;
     mFrameToUpdateGrid = id;
-    cFlagSet_mgFrameToUpdateGridCounter = id + 1;
-    if (cFlagSet_mgFrameToUpdateGridCounter >= 2) {
-        cFlagSet_mgFrameToUpdateGridCounter = 0;
+    cFlagSet::mgFrameToUpdateGridCounter = id + 1;
+    if (cFlagSet::mgFrameToUpdateGridCounter >= 2) {
+        cFlagSet::mgFrameToUpdateGridCounter = 0;
     }
 }
 #endif
@@ -1244,8 +1198,6 @@ cFlagSet::~cFlagSet()
 //100%
 INCLUDE_ASM("object/flexrailnode", cFlagSet_SameKind);
 #ifdef SKIP_ASM
-extern "C" int memcmp(const void* a, const void* b, int n);
-
 /**
  * Returns whether a flag set in use already holds flags of the same kind as a new one.
  *
@@ -1271,8 +1223,6 @@ bool cFlagSet::SameKind(tFlagState* data, tInstanceRecord* ctx)
 //100%
 INCLUDE_ASM("object/flexrailnode", cFlagSet_AddFlag);
 #ifdef SKIP_ASM
-
-
 /**
  * Adds a flag instance to a flag set, creating the set's cloth mesh for the first one.
  *
@@ -1298,9 +1248,6 @@ void cFlagSet::AddFlag(tFlagState* def, tInstanceRecord* mesh)
 //100%
 INCLUDE_ASM("object/flexrailnode", cFlagSet_RemoveFlag);
 #ifdef SKIP_ASM
-
-
-
 /**
  * Removes a flag instance from a flag set, purging the mesh when the set empties.
  *

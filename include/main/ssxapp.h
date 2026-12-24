@@ -23,23 +23,26 @@
 #include "bx/appman.h"
 #include "bx/bxstring.h"
 
-struct cBE;
-struct cFE;
-struct cDebugFE;
-struct cGame;
-struct cUIFontInterface;
-struct cFELocale;
 struct cAnimDataBase;
-struct cGameAnimMap;
+struct cBE;
 struct cConfMan;
 struct cConsoleConfig;
-struct cLoadIndicator;
-struct cInputPad;
+struct cDebugFE;
+struct cFE;
+struct cFEAsyncManager;
+struct cFELocale;
+struct cGame;
+struct cGameAnimMap;
+struct cGameModeMan;
 struct cInput;
 struct cInputMap;
-struct cGameModeMan;
+struct cInputPad;
+struct cLoadIndicator;
 struct cNetMan;
-struct cFEAsyncManager;
+struct cUIFontInterface;
+struct t4Matrix;
+struct t4Vector;
+
 
 struct cSSXApp : cAppMan {
     // cAppMan (bx/appman.h, 0x00 .. 0x5F): modules, frame timer, load state, vptr
@@ -126,6 +129,10 @@ struct cSSXApp : cAppMan {
     void* getMCManager() __asm__("cSSXApp_getMCManager");
     static void hasMCManager() __asm__("cSSXApp_hasMCManager");
     static int getNumInputs() __asm__("cSSXApp_getNumInputs");
+
+    static char* modelBigFileName __asm__("cSSXApp_modelBigFileName");
+    static char* rewardsBigFileName __asm__("cSSXApp_rewardsBigFileName");
+    static char* textureBigFileTable[] __asm__("cSSXApp_textureBigFileTable");
 };
 
 CHECK_OFFSET(cSSXApp, LoadingModule, 0x04);
@@ -155,5 +162,14 @@ RETAIL_VTABLE_ALIAS("_vt$7cSSXApp", "cSSXApp_vtbl")
 
 // The application object (On Tour: SSXApp, a cSSXApp * in its linker map; retail D_004A28A8).
 extern cSSXApp* SSXApp;
+
+extern char loadicon[];
+extern void* cSSXApp_vtbl[];
+
+extern "C" cSSXApp* cSSXApp_cSSXApp(cSSXApp* self);
+extern "C" void func_0040B130(int a);
+extern "C" void vu0_storeTwoMatrices(const t4Matrix* firstMatrix, const t4Matrix* secondMatrix);
+extern "C" void vu0_storeVectorAndMatrix(int index, const t4Vector* vector, const t4Matrix* matrix);
+void func_00229F80(void* self);
 
 #endif /* MAIN_SSXAPP_H */

@@ -22,14 +22,14 @@
 #include "be/beintsavefile.h"
 #include "be/beprofilelib.h"
 #include "be/berewarddb.h"
+#include "bx/bxutil.h"
+#include "bx/memory.h"
+#include "libc.h"
+#include "util/bxps2memcard.h"
 
 //100%
 INCLUDE_ASM("be/beintstat", cBEStatInterface_getCollisionAttrib);
 #ifdef SKIP_ASM
-int cBELibrary_getProfileIndex(int);
-int cBELibrary_getCharacterID(int);
-int cBENewPlayerInterface_isMissionMan(int index);
-
 struct sPlayerStatRow_getCollisionAttrib
 {
     signed char e[10][7]; // 0x46 bytes
@@ -66,10 +66,6 @@ float cBEStatInterface::getCollisionAttrib(int rider, int value) const
 //100%
 INCLUDE_ASM("be/beintstat", cBEStatInterface_getStrikingAttrib);
 #ifdef SKIP_ASM
-int cBELibrary_getProfileIndex(int);
-int cBELibrary_getCharacterID(int);
-int cBENewPlayerInterface_isMissionMan(int index);
-
 struct sPlayerStatRow_cBEStatInterface_getStrikingAttrib
 {
     signed char e[10][7]; // 0x46 bytes
@@ -106,10 +102,6 @@ float cBEStatInterface::getStrikingAttrib(int rider, int value) const
 //100%
 INCLUDE_ASM("be/beintstat", cBEStatInterface_getLandingAttrib);
 #ifdef SKIP_ASM
-int cBELibrary_getProfileIndex(int);
-int cBELibrary_getCharacterID(int);
-int cBENewPlayerInterface_isMissionMan(int index);
-
 struct sPlayerStatRow_cBEStatInterface_getLandingAttrib
 {
     signed char e[10][7]; // 0x46 bytes
@@ -149,10 +141,6 @@ float cBEStatInterface::getLandingAttrib(int rider, int value) const
 //100%
 INCLUDE_ASM("be/beintstat", cBEStatInterface_getBalanceAttrib);
 #ifdef SKIP_ASM
-int cBELibrary_getProfileIndex(int);
-int cBELibrary_getCharacterID(int);
-int cBENewPlayerInterface_isMissionMan(int index);
-
 struct sPlayerStatRow_cBEStatInterface_getBalanceAttrib
 {
     signed char e[10][7]; // 0x46 bytes
@@ -224,10 +212,6 @@ float cBEStatInterface::getRecoveryAttrib(int rider, int value)
 //100%
 INCLUDE_ASM("be/beintstat", cBEStatInterface_getAccelerationAttrib);
 #ifdef SKIP_ASM
-int cBELibrary_getProfileIndex(int);
-int cBELibrary_getCharacterID(int);
-int cBENewPlayerInterface_isMissionMan(int index);
-
 struct sPlayerStatRow_cBEStatInterface_getAccelerationAttrib
 {
     signed char e[10][7]; // 0x46 bytes
@@ -268,10 +252,6 @@ float cBEStatInterface::getAccelerationAttrib(int rider, int value) const
 //100%
 INCLUDE_ASM("be/beintstat", cBEStatInterface_getSpeedAttrib);
 #ifdef SKIP_ASM
-int cBELibrary_getProfileIndex(int);
-int cBELibrary_getCharacterID(int);
-int cBENewPlayerInterface_isMissionMan(int index);
-
 struct sPlayerStatRow_cBEStatInterface_getSpeedAttrib
 {
     signed char e[10][7]; // 0x46 bytes
@@ -312,10 +292,6 @@ float cBEStatInterface::getSpeedAttrib(int rider, int value) const
 //100%
 INCLUDE_ASM("be/beintstat", cBEStatInterface_getSpinAttrib);
 #ifdef SKIP_ASM
-int cBELibrary_getProfileIndex(int);
-int cBELibrary_getCharacterID(int);
-int cBENewPlayerInterface_isMissionMan(int index);
-
 struct sPlayerStatRow_cBEStatInterface_getSpinAttrib
 {
     signed char e[10][7]; // 0x46 bytes
@@ -355,10 +331,6 @@ float cBEStatInterface::getSpinAttrib(int rider, int value) const
 //100%
 INCLUDE_ASM("be/beintstat", cBEStatInterface_getTrickAttrib);
 #ifdef SKIP_ASM
-int cBELibrary_getProfileIndex(int);
-int cBELibrary_getCharacterID(int);
-int cBENewPlayerInterface_isMissionMan(int index);
-
 struct sPlayerStatRow_cBEStatInterface_getTrickAttrib
 {
     signed char e[10][7]; // 0x46 bytes
@@ -394,8 +366,6 @@ float cBEStatInterface::getTrickAttrib(int rider, int value) const
 //100%
 INCLUDE_ASM("be/beintstat", cBEStatInterface_shouldCelebrateTrick);
 #ifdef SKIP_ASM
-int cBENewPlayerInterface_isMissionMan(int index);
-
 // Local threshold table; the original was likely an `int t[11] = {...};` whose
 // compiler-generated initializer splat names D_0045A2B0.
 struct sLevelTable_00149778
@@ -439,12 +409,6 @@ INCLUDE_ASM("be/beintstat", cBELibrary_cBELibrary);
 #ifdef SKIP_ASM
 extern "C" void cBELibrary_loadData();
 void* cBENewRaceInterface_getThis();
-void* cBEOptionInterface_getThis();
-void* cBESaveInterface_getThis();
-void* cBENetworkInterface_getThis();
-void* cBEEconInterface_getThis();
-void* cBEAggressionInterface_getThis();
-void* cBERewardInterface_getThis();
 
 struct sStatDefaults_149860
 {
@@ -485,7 +449,6 @@ cBELibrary::cBELibrary()
 //100%
 INCLUDE_ASM("be/beintstat", _$_10cBELibrary);
 #ifdef SKIP_ASM
-
 /**
  * Destroys the BE library: frees every BE interface singleton.
  *
@@ -527,12 +490,6 @@ cBELibrary::~cBELibrary()
 //100%
 INCLUDE_ASM("be/beintstat", cBELibrary_newProfile);
 #ifdef SKIP_ASM
-extern "C" void* memset(void* dst, int c, int n);
-extern "C" char* strcpy2(char* dst, const unsigned short* src);
-extern "C" int sprintf(char* buf, const char* fmt, ...);
-int GetHashValue32(const char*) __asm__("GetHashValue32__FPc");
-extern cBECharProfileDB cBELibrary_profileLib[][10];
-
 struct sVEntry_149A88
 {
     short delta;
@@ -548,7 +505,7 @@ struct sVEntry_149A88
  *
  * Zeroes the 0x1C-byte entry @p idx of cBELibrary_playerDB, sets iUseDualShock and cCharacterID 4,
  * and formats the localised kT_MEMPlayerName string (looked up through the FE locale's vtable) with @p idx + 1 as its
- * name. Then calls cBEProfileLib_init on profile @p idx of cBELibrary_profileLib and the discard virtual (vtable slot
+ * name. Then calls cBEProfileLib_init on profile @p idx of cBELibrary::profileLib and the discard virtual (vtable slot
  * 2) of the player (cBENewPlayerInterface_getThis), stat and BAGT interfaces. cBE's wrapper cBE_newProfile calls it on
  * cBE_library.
  *
@@ -569,7 +526,7 @@ void cBELibrary::newProfile(char idx)
     strcpy2(buf, locale->getStringByHash(GetHashValue32("kT_MEMPlayerName")));
 #endif /* RETAIL_VTABLES */
     sprintf(playerEntry->strUserName, buf, idx + 1);
-    ((cBEProfileLib*)cBELibrary_profileLib[idx])->init(1);
+    ((cBEProfileLib*)cBELibrary::profileLib[idx])->init(1);
     ((cBENewPlayerInterface*)cBENewPlayerInterface::getThis())->discard();
     ((cBEStatInterface*)cBEStatInterface::getThis())->discard();
     ((cBEBAGTInterface*)cBEBAGTInterface::getThis())->discard();
@@ -579,10 +536,8 @@ void cBELibrary::newProfile(char idx)
 //100%
 INCLUDE_ASM("be/beintstat", cBELibrary_loadData);
 #ifdef SKIP_ASM
-extern "C" void* memset(void* dst, int c, int n);
 extern "C" void* FILE_load(const char* name, int flags);
 extern "C" void func_0041605C(void* dst, void* src, int n);
-void cMemMan_free(void*);
 
 
 
@@ -597,11 +552,9 @@ struct sCharSrc_149BB8
 };
 
 extern char cBELibrary_rewardDB[];
-extern cBERaceDB cBELibrary_raceDB;
 extern char cBELibrary_characterDB[];
 extern sCharStat_149BB8 cBELibrary_statDefault[10];
 extern sCharSrc_149BB8 cBELibrary_IPCharacterStats[10];
-extern char cBELibrary_optionDB[];
 
 extern int cBELibrary_grabPointsDB[0x2A8 / 4];
 
@@ -610,8 +563,9 @@ extern int cBELibrary_grabPointsDB[0x2A8 / 4];
  *
  * cBEBoltDB_load and cBERewardDB_init first; the race DB gets riders 0-5 in order and the 6 player entries are cleared
  * (character slot flag set, byte +0x11 = 4). The character file is copied into cBELibrary_characterDB (0x550 bytes) and freed;
- * cBELibrary_statDefault gets each character's id, its 7 base stats from cBELibrary_IPCharacterStats plus 5, and 11 for the maxima. cBELibrary_optionDB is
- * cleared, the profiles of the 3 profile slots are initialised (cBEProfileLib_init with reload), and cBELibrary_grabPointsDB
+ * cBELibrary_statDefault gets each character's id, its 7 base stats from cBELibrary_IPCharacterStats plus 5, and 11
+ * for the maxima. cBELibrary::optionDB is cleared, the profiles of the 3 profile slots are initialised
+ * (cBEProfileLib_init with reload), and cBELibrary_grabPointsDB
  * is filled with the {points, points per second} pairs.
  */
 void cBELibrary::loadData()
@@ -622,10 +576,10 @@ void cBELibrary::loadData()
 
     cBELibrary_boltDB.load();
     ((cBERewardDB*)cBELibrary_rewardDB)->init(false);
-    memset(&cBELibrary_raceDB, 0, 76);
+    memset(&cBELibrary::raceDB, 0, 76);
     for (i = 0; i < 6; i++) {
-        cBELibrary_raceDB.playerID[i] = i;
-        cBELibrary_raceDB.riderID[i] = i;
+        cBELibrary::raceDB.playerID[i] = i;
+        cBELibrary::raceDB.riderID[i] = i;
     }
     memset(cBELibrary_playerDB, 0, sizeof(cBELibrary_playerDB));
     for (i = 0; i < 6; i++) {
@@ -655,9 +609,9 @@ void cBELibrary::loadData()
         cBELibrary_statDefault[i].v[13] = 11;
         cBELibrary_statDefault[i].v[10] = 11;
     }
-    memset(cBELibrary_optionDB, 0, 648);
+    memset(cBELibrary::optionDB, 0, 648);
     for (i = 0; i < 3; i++) {
-        ((cBEProfileLib*)cBELibrary_profileLib[i])->init(1);
+        ((cBEProfileLib*)cBELibrary::profileLib[i])->init(1);
     }
     grabPoints = cBELibrary_grabPointsDB;
     grabPoints[0x0 / 4] = 0;

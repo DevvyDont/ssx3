@@ -101,4 +101,7 @@ CHECK_OFFSET(tModifierBlock, Effect, 0x10);
 CHECK_OFFSET(tModifierBlock, Rail, 0x1C);
 CHECK_SIZE(tModifierBlock, 0x28);
 
+extern "C" void tModifierBlock__tModifierBlock(tModifierBlock* self, int flags);
+tModifierBlock* tModifierBlock_tModifierBlock(tModifierBlock* self);
+
 #endif /* OBJECT_MODIFIERBLOCK_H */

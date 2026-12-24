@@ -48,4 +48,29 @@ CHECK_OFFSET(PS2MUTEX, lockcount, 0x8);
 CHECK_OFFSET(PS2MUTEX, mutex, 0xC);
 CHECK_SIZE(PS2MUTEX, 0x10);
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+extern int SYNCTASK_runTick;
+extern int systaskadded[];
+extern int THREAD_libraryMutex[];
+extern int THREAD_mainThread[];
+
+int MUTEX_create(void* mutex);
+int SYNCTASK_run(int mode);
+int THREAD_iscurrent(struct THREAD* thread);
+void MUTEX_destroy(void* mutex);
+void MUTEX_lock(void* mutex);
+void MUTEX_unlock(void* mutex);
+void SYNCTASK_add(int fn, int mode, int delay);
+void SYNCTASK_del(int taskFunc);
+void THREAD_destroy(struct THREAD* thread);
+void THREAD_init(void);
+void THREAD_wakeOnAlarm(int alarmId, int alarmTime, int threadId);
+void THREAD_yield(int ms);
+void THREAD_yieldticks(int numTicks);
+#ifdef __cplusplus
+}
+#endif
+
 #endif /* EALIB_THREADS_H */

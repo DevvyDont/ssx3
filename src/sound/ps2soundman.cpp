@@ -1,13 +1,11 @@
 #include "common.h"
 #include "sound/bankmonitor.h"
+#include "bx/memory.h"
+#include "ealib/snd.h"
 
 //100%
 INCLUDE_ASM("sound/ps2soundman", cSndPlayOpts_cSndPlayOpts);
 #ifdef SKIP_ASM
-// PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
-void* operator_new_9350(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern "C" void SNDplaysetdef(void* desc);
-
 /**
  * Constructs the sound play options: a stack of option sets for the next sound to play.
  *
@@ -23,20 +21,20 @@ extern "C" void SNDplaysetdef(void* desc);
 cSndPlayOpts::cSndPlayOpts(int audioMode) : cSoundSys(audioMode)
 {
     mInst = -1;
-    mCurrent = (SNDPLAYOPTS*)operator_new_9350(0x60, "mCurrent", 0, 0);
-    mPosStatic = (int*)operator_new_9350(0x10, "mPosStatic", 0, 0);
-    mBaseVol = (int*)operator_new_9350(0x10, "mBaseVol", 0, 0);
-    mVolControl = (float**)operator_new_9350(0x10, "mVolControl", 0, 0);
-    mPtr = (void**)operator_new_9350(0x10, "mPtr", 0, 0);
-    mViewport = (int*)operator_new_9350(0x10, "mViewport", 0, 0);
-    mVanish = (float*)operator_new_9350(0x10, "mVanish", 0, 0);
-    mRadius = (float*)operator_new_9350(0x10, "mRadius", 0, 0);
-    mDelay = (cDelayOpts*)operator_new_9350(0x40, "mDelay", 0, 0);
-    mExternalVol = (int*)operator_new_9350(0x10, "mExternalVol", 0, 0);
-    mMapToMaxVol = (int*)operator_new_9350(0x10, "mMapToMaxVol", 0, 0);
-    mCloseOnEnd = (int*)operator_new_9350(0x10, "mCloseOnEnd", 0, 0);
-    mTwoPlayerPan = (int*)operator_new_9350(0x10, "mTwoPlayerPan", 0, 0);
-    mTwoPlayerSide = (int*)operator_new_9350(0x10, "mTwoPlayerSide", 0, 0);
+    mCurrent = (SNDPLAYOPTS*)operator_new(0x60, "mCurrent", 0, 0);
+    mPosStatic = (int*)operator_new(0x10, "mPosStatic", 0, 0);
+    mBaseVol = (int*)operator_new(0x10, "mBaseVol", 0, 0);
+    mVolControl = (float**)operator_new(0x10, "mVolControl", 0, 0);
+    mPtr = (void**)operator_new(0x10, "mPtr", 0, 0);
+    mViewport = (int*)operator_new(0x10, "mViewport", 0, 0);
+    mVanish = (float*)operator_new(0x10, "mVanish", 0, 0);
+    mRadius = (float*)operator_new(0x10, "mRadius", 0, 0);
+    mDelay = (cDelayOpts*)operator_new(0x40, "mDelay", 0, 0);
+    mExternalVol = (int*)operator_new(0x10, "mExternalVol", 0, 0);
+    mMapToMaxVol = (int*)operator_new(0x10, "mMapToMaxVol", 0, 0);
+    mCloseOnEnd = (int*)operator_new(0x10, "mCloseOnEnd", 0, 0);
+    mTwoPlayerPan = (int*)operator_new(0x10, "mTwoPlayerPan", 0, 0);
+    mTwoPlayerSide = (int*)operator_new(0x10, "mTwoPlayerSide", 0, 0);
     mInst++;
     mCurrent[mInst] = mDefault;
     mPosition[mInst] = 0;
@@ -57,7 +55,7 @@ cSndPlayOpts::cSndPlayOpts(int audioMode) : cSoundSys(audioMode)
     mTwoPlayerSide[mInst] = 0;
     mMapToMaxVol[mInst] = kSNDMaxVol;
     mCloseOnEnd[mInst] = 1;
-    SNDplaysetdef(&mCurrent[mInst]);
+    SNDplaysetdef((struct SNDPLAYOPTS*)(&mCurrent[mInst]));
     mDefault = mCurrent[mInst];
     mInst--;
 }
@@ -66,8 +64,6 @@ cSndPlayOpts::cSndPlayOpts(int audioMode) : cSoundSys(audioMode)
 //100%
 INCLUDE_ASM("sound/ps2soundman", _$_12cSndPlayOpts);
 #ifdef SKIP_ASM
-void cMemMan_free(void* p);
-
 /**
  * Destroys a sound play-option set: frees its per-level option arrays, then its virtual base and memory if asked.
  *

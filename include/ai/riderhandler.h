@@ -48,6 +48,8 @@
 #include "visualfx/boardwakefx.h" // cWakeParams (cBoardWakeFX)
 
 struct cRiderSphereTree;
+struct sXf;
+
 struct cDynamicColourEmitter; // render/particle.h
 struct tParticleData;         // render/particle.h (On Tour 0xD8; retail copies 0xD8)
 struct tParticleEmitter;      // render/particle.h
@@ -1397,6 +1399,9 @@ public:
 #endif /* RETAIL_VTABLES */
     ~cBoardTrailFX();
     static void writeToReplayFrame() __asm__("cBoardTrailFX_writeToReplayFrame");
+
+    static float groundOffset __asm__("cBoardTrailFX_groundOffset");
+    static float minStepLength __asm__("cBoardTrailFX_minStepLength");
 };
 
 CHECK_OFFSET(cBoardTrailFX, LeftRandWidth, 0x04);
@@ -1620,6 +1625,8 @@ public:
 #endif /* RETAIL_VTABLES */
     ~cAirStreamerFX();
     static void writeToReplayFrame() __asm__("cAirStreamerFX_writeToReplayFrame");
+
+    static float glowTint __asm__("cAirStreamerFX_glowTint");
 };
 
 CHECK_OFFSET(cAirStreamerFX, StreamBuf, 0x04);
@@ -1671,6 +1678,11 @@ public:
 #endif /* RETAIL_VTABLES */
     ~cAngerFX();
     static void writeToReplayFrame() __asm__("cAngerFX_writeToReplayFrame");
+
+    static float aggression2Colour[4] __asm__("cAngerFX_aggression2Colour");
+    static float aggression3Colour[4] __asm__("cAngerFX_aggression3Colour");
+    static float aggression4Colour[4] __asm__("cAngerFX_aggression4Colour");
+    static float aggressionLowColour[4] __asm__("cAngerFX_aggressionLowColour");
 };
 
 CHECK_OFFSET(cAngerFX, mSlots, 0x04);
@@ -1971,6 +1983,9 @@ public:
     cCheatFX();
 #endif /* RETAIL_VTABLES */
     ~cCheatFX();
+
+    static int m_resetStates __asm__("cCheatFX_m_resetStates");
+    static signed char m_cheatStateEnterCounts[] __asm__("cCheatFX_m_cheatStateEnterCounts");
 };
 
 CHECK_OFFSET(cCheatFX, m_cheatState, 0x04);
@@ -2054,6 +2069,8 @@ public:
     const char* _getControlStateName() const __asm__("cRiderHandler__getControlStateName");
     int _getMotionState() const __asm__("cRiderHandler__getMotionState");
     int _getControlState() const __asm__("cRiderHandler__getControlState");
+
+    static const char* motionStateNames[] __asm__("cRiderHandler_motionStateNames");
 };
 
 CHECK_OFFSET(cRiderHandler, MotionState, 0xDE0);
@@ -2063,5 +2080,9 @@ RETAIL_VTABLE_ALIAS("_vt$13cRiderHandler", "cRiderHandler_vtbl")
 RETAIL_VTABLE_ALIAS("_vt$13cRiderHandler$6cRider", "cRiderHandler_cRider_vtbl")
 RETAIL_VTABLE_ALIAS("_vt$13cRiderHandler$13cScriptObject", "cRiderHandler_cScriptObject_vtbl")
 RETAIL_VTABLE_ALIAS("_vt$13cRiderHandler$15cScriptObjRider", "cRider_cScriptObjRider_vtbl")
+
+extern const char* ControlStateNames[];
+
+extern "C" void cSpinControl_applyFlipSpinAngle(void* vself, sXf* xf);
 
 #endif /* AI_RIDERHANDLER_H */

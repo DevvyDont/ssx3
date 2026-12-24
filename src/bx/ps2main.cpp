@@ -4,6 +4,21 @@
 #include "bx/appman.h"
 #include "bx/execman.h"
 #include "bx/math3d.h"
+#include "bx/bxutil.h"
+#include "bx/cubicspline.h"
+#include "bx/memman.h"
+#include "bx/memnew.h"
+#include "bx/ps2main.h"
+#include "ealib/filesys.h"
+#include "ealib/threads.h"
+#include "ealib/timer.h"
+#include "libc.h"
+#include "main/crowdman2d.h"
+#include "sce/eekernel.h"
+#include "sce/libcdvd.h"
+#include "sce/libmc.h"
+#include "sce/libpad.h"
+#include "sce/sifdev.h"
 #ifdef HOST
 #include "plat/eemem.h"
 #endif /* HOST */
@@ -11,30 +26,13 @@
 //100%
 INCLUDE_ASM("bx/ps2main", systemInit);
 #ifdef SKIP_ASM
-extern void* bxIop_instance;
 extern char str_cd[];
-extern "C" void bxIop_initIop(void* io);
-extern "C" void bxIop_loadModule(void* io, const char* module, int a, int b, int c);
-extern "C" void sceMcInit(void);
-extern "C" void scePadInit(int a);
-extern "C" void sceCdReadClock(int* clock);
-void BXsrand(unsigned int seed);
-extern "C" void THREAD_init(void);
-extern "C" void* malloc(int size);
-extern "C" void free(void* p);
-extern "C" char* EndOfHeap(void);
 extern "C" void cMemMan_initialize(char* heap, int size);
-extern "C" void TIMER_setHblankRate(int a);
-extern "C" void TIMER_init(int hz);
 extern "C" int FILESYS_getopts(void* cfg);
-extern "C" int FILESYS_setopts(void* cfg);
-extern "C" void FILESYS_init(int a, int b, int c);
-extern "C" void ASYNCFILE_init(int a, int b);
 extern "C" void CDVD_checkFailedRead(void);
 extern "C" void cd_recoverReadError(void);
-extern "C" void SYNCTASK_del(void (*fn)(void));
-extern "C" void SYNCTASK_add(void (*fn)(void), int a, int b);
-extern "C" void FILESYS_setcurrentpath(void* p);
+void SYNCTASK_del_view(void (*fn)(void)) __asm__("SYNCTASK_del");
+void SYNCTASK_add_view(void (*fn)(void), int a, int b) __asm__("SYNCTASK_add");
 extern "C" void MEM_alloc(void);
 extern "C" void MEM_free(void);
 
@@ -89,11 +87,11 @@ extern "C" void systemInit(void)
     cfg.fnA = MEM_alloc;
     cfg.fnB = MEM_free;
     cfg.mode = 2;
-    FILESYS_setopts(&cfg);
+    FILESYS_setopts((int*)(&cfg));
     FILESYS_init(0x30, 500, 0x20);
     ASYNCFILE_init(0x10, 0);
-    SYNCTASK_del(CDVD_checkFailedRead);
-    SYNCTASK_add(cd_recoverReadError, 0, 0);
+    SYNCTASK_del_view(CDVD_checkFailedRead);
+    SYNCTASK_add_view(cd_recoverReadError, 0, 0);
     FILESYS_setcurrentpath(str_cd);
 }
 #endif
@@ -102,9 +100,7 @@ extern "C" void systemInit(void)
 INCLUDE_ASM("bx/ps2main", main);
 #ifdef SKIP_ASM
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align).
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern "C" void __main(void); // __main
-extern "C" void systemInit(void);
 
 // PORT: bound to "main" by asm label so gcc doesn't emit its own __main call;
 // the target calls __main (__main) explicitly. Off-PS2 this is plain main().
@@ -132,11 +128,6 @@ int main_impl(int argc, char** argv)
 //100%
 INCLUDE_ASM("bx/ps2main", shutdownAndLoadExec);
 #ifdef SKIP_ASM
-extern "C" void sceCdMmode(int);
-extern "C" void sceCdInit(int);
-extern "C" void sceSifExitCmd(void);
-extern "C" void LoadExecPS2(int, int, int);
-
 /**
  * Shuts the game's systems down and loads another executable with LoadExecPS2.
  *
@@ -181,8 +172,6 @@ extern "C" float det2x2(float mat00, float mat01, float mat10, float mat11)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("bx/ps2main", det3x3);
 #ifdef SKIP_ASM
-extern "C" float det2x2(float a, float b, float c, float d);
-
 /**
  * Returns the determinant of a 3x3 matrix passed row by row, by cofactor expansion along the first column.
  *
@@ -210,8 +199,6 @@ extern "C" float det3x3(float mat00, float mat01, float mat02, float mat10, floa
 //100%
 INCLUDE_ASM("bx/ps2main", det4x4);
 #ifdef SKIP_ASM
-extern "C" float det3x3(float a, float b, float c, float d, float e, float f, float g, float h, float i);
-
 /**
  * Returns the determinant of a 4x4 matrix by cofactor expansion along the first row.
  *
@@ -251,8 +238,6 @@ extern "C" float det4x4(void* vm)
 //100%
 INCLUDE_ASM("bx/ps2main", adjoint);
 #ifdef SKIP_ASM
-extern "C" float det3x3(float a, float b, float c, float d, float e, float f, float g, float h, float i);
-
 /**
  * Replaces a 4x4 matrix with its adjugate (the transposed matrix of cofactors), in place.
  *
@@ -305,9 +290,6 @@ extern "C" void adjoint(void* vm)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("bx/ps2main", t4mat_invert);
 #ifdef SKIP_ASM
-extern "C" float det4x4(void* m);
-extern "C" void adjoint(void* m);
-
 /**
  * Inverts a 4x4 matrix in place: its adjugate (adjoint) scaled by 1 / determinant (det4x4).
  *
@@ -459,10 +441,6 @@ extern "C" sQuat_B7A8* tQuaternion_tQuaternion(sQuat_B7A8* qu, sMtx_B7A8* mat)
 //100%
 INCLUDE_ASM("bx/ps2main", tquat_rotateto);
 #ifdef SKIP_ASM
-
-extern "C" void fSinCos(float* s, float* c, float angle);
-extern "C" float func_0031C128(float x);
-
 // w-first quaternion (the target stores w, then x, y, z).
 struct sQuat_B9B0
 {
@@ -572,9 +550,6 @@ extern "C" void tquat_rotateto(t4Vector* quat, t4Vector* fromVec, t4Vector* toVe
 //100%
 INCLUDE_ASM("bx/ps2main", tquat_prerotateto);
 #ifdef SKIP_ASM
-extern "C" void fSinCos(float* sout, float* cout, float x);
-extern "C" float func_0031C128(float x);
-
 // A t4Vector with EA's constructors (ours has none); the 4-float one stores w first (the rotation quaternion's
 // order in retail).
 struct t4VectorWXYZ : t4Vector {
@@ -656,9 +631,6 @@ extern "C" void tquat_prerotateto(t4Vector* quat, const t4Vector* fromVec, const
 //100%
 INCLUDE_ASM("bx/ps2main", tquat_slerp);
 #ifdef SKIP_ASM
-extern "C" float func_0031C128(float x);
-extern "C" float fSin(float x);
-
 // A tQuaternion with EA's constructors (ours has none): the result, built from its four components.
 struct tQuaternionXYZW : tQuaternion {
     tQuaternionXYZW() {}

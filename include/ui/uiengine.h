@@ -21,6 +21,7 @@
 #include "ui/uistatestack.h"
 #include "ui/uianimation.h"
 #include "ui/uitexturebank.h"
+#include "bx/memory.h"
 
 class cUICustomInterface;
 struct cUIState;
@@ -30,7 +31,6 @@ struct cUIInput;
 struct cUILocaleInterface;
 class cUISoundInterface;
 
-void operator_delete(int* p);
 
 struct cUIEngine {
     cUICustomInterface* mpCustom;          // 0x00 [O]; [R] ctor = 0
@@ -135,5 +135,10 @@ public:
 
 CHECK_SIZE(cUISoundInterface, 0x4);
 RETAIL_VTABLE_ALIAS("_vt$17cUISoundInterface", "cUISoundInterface_vtbl")
+
+extern void* cUICustomInterface_vtbl[];
+extern void* cUISoundInterface_vtbl[];
+
+void UIAsciiToUnicode(unsigned short* dst, const char* src) __asm__("UIAsciiToUnicode__FPUsPCc");
 
 #endif

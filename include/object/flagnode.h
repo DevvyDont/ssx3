@@ -51,4 +51,6 @@ struct cFlagNode : public cInstanceNode {
 CHECK_SIZE(cFlagNode, 0x1C);
 RETAIL_VTABLE_ALIAS("_vt$9cFlagNode", "cFlagNode_vtbl")
 
+extern float cSinCosTable_gSinCosTable[];
+
 #endif /* OBJECT_FLAGNODE_H */

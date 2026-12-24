@@ -10,8 +10,8 @@
 // On Tour's PSP DWARF ([O]); every retail access through `this` falls on a member start (tools/gen/self_offsets.py).
 
 #include "layout.h"
+#include "bx/memory.h"
 
-void operator_delete(int* p);
 
 struct cBigFile {
     int Handle;                     // 0x00 [O]; [R] ctors -1; [U] close passes it to FILESYS_delbigsync

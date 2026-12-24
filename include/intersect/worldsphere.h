@@ -81,4 +81,6 @@ CHECK_OFFSET(cWorldSphere, unk_094, 0x094);
 CHECK_SIZE(cWorldSphere, 0xA0);
 RETAIL_VTABLE_ALIAS("_vt$12cWorldSphere", "cWorldSphere_vtbl")
 
+extern "C" t4Vector closestPointOnLine(t4Vector* lineStart, t4Vector* lineEnd, t4Vector* testPoint);
+
 #endif /* INTERSECT_WORLDSPHERE_H */

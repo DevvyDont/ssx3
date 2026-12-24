@@ -173,5 +173,7 @@ CHECK_SIZE(cBEPlayerDB, 0x1C);
 extern cBEPlayerDB cBENewPlayerInterface_tempPlayers[6];  // [O] cBENewPlayerInterface::tempPlayers; [R] D_00534FE0
 extern cBEPlayerDB cBELibrary_playerDB[6];                // [O] cBELibrary::playerDB; [R] D_00535B20
 
+int cBENewPlayerInterface_getPlayerID(int index);
+int cBENewPlayerInterface_isMissionMan(int index);
 
 #endif /* BE_BEINTPLAYER_H */

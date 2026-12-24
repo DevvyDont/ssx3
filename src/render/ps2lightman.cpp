@@ -1,6 +1,7 @@
 #include "common.h"
 #include "render/lightman.h"
 #include "render/ps2lightman.h"
+#include "bx/memory.h"
 
 //99.83%
 INCLUDE_ASM("render/ps2lightman", cLightMan_cLightMan__FP12cPSPLightMan);
@@ -34,7 +35,6 @@ cLightMan::~cLightMan()
  *
  * @param flags  g++ destructor flags; bit 0 set frees the object's memory
  */
-void operator_delete(int* ptr);
 extern "C" void cLightMan__cLightMan(cLightMan* self, int flags) __asm__("_$_9cLightMan");
 extern "C" void cLightMan__cLightMan(cLightMan* self, int flags)
 {

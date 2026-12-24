@@ -18,6 +18,13 @@
 #include "ui/uistate.h"
 #include "ui/uiscreen.h"
 #include "placementnew.h"
+#include "bx/bxutil.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "ealib/refpack.h"
+#include "fe/festaterewards.h"
+#include "libc.h"
+#include "util/list.h"
 
 
 //100%
@@ -38,12 +45,8 @@ INCLUDE_ASM("ui/uiscreen", cUIScreen__cUIScreen);
 #ifdef SKIP_ASM
 extern "C" void cListNode_destroyListNode(void*);
 extern "C" void cUIThing__cUIThing(void* self, int flags) __asm__("_$_8cUIThing");
-void cMemMan_free(void* p);
-void operator_delete(int*);
-extern void* cUIScreen_vtbl[];
-extern void* cUIGroup_vtbl[];
-extern void* cList_vtbl[];
-extern void* cListNode_vtbl[];
+extern void* cUIScreen_vtbl_view[] __asm__("cUIScreen_vtbl");
+extern void* cUIGroup_vtbl_view[] __asm__("cUIGroup_vtbl");
 
 /**
  * Destroys a UI screen: frees its object table and its own copy of the screen data, then the embedded lists
@@ -54,7 +57,7 @@ extern void* cListNode_vtbl[];
 #if RETAIL_VTABLES
 extern "C" void cUIScreen__cUIScreen(cUIScreen* self, int flags)
 {
-    VPTR_OF(cListNode, self) = cUIScreen_vtbl;
+    VPTR_OF(cListNode, self) = cUIScreen_vtbl_view;
     if ((void*)self->mppObjectList != 0) {
         cMemMan_free(self->mppObjectList);
     }
@@ -62,7 +65,7 @@ extern "C" void cUIScreen__cUIScreen(cUIScreen* self, int flags)
         cMemMan_free(self->mpBuffer);
     }
     VPTR_OF(cList, &self->mRootGroup.mList) = cList_vtbl;
-    VPTR_OF(cListNode, &self->mRootGroup) = cUIGroup_vtbl;
+    VPTR_OF(cListNode, &self->mRootGroup) = cUIGroup_vtbl_view;
     self->mRootGroup.mList.destroyList();
     char* rootGroup = (char*)&self->mRootGroup;
     VPTR_OF(cListNode, &self->mRootGroup.mList.mEnd) = cListNode_vtbl;
@@ -116,10 +119,8 @@ extern "C" void cUIScreen__cUIScreen(cUIScreen* self, int flags)
 //100%
 INCLUDE_ASM("ui/uiscreen", cUIScreen_setData);
 #ifdef SKIP_ASM
-extern "C" int unpacksizez(void* data);
 extern "C" void* unpack(void* src, void* dst);
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 
 /**
  * Points the screen at its screen data, unpacking it first into a new "UIScreenData" buffer when it is
@@ -131,9 +132,9 @@ void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __a
  */
 void cUIScreen::setData(tUIScreenHeader* data)
 {
-    int size = unpacksizez(data);
+    int size = unpacksizez((unsigned char*)data);
     if (size != 0) {
-        char* buf = (char*)operator_new_tag(size, "UIScreenData", 0x100, 0);
+        char* buf = (char*)operator_new(size, "UIScreenData", 0x100, 0);
         mpBuffer = buf;
         tUIScreenHeader* old = data;
         data = (tUIScreenHeader*)buf;
@@ -255,7 +256,6 @@ void cUIScreen::jumpToFrame(unsigned short frame)
 INCLUDE_ASM("ui/uiscreen", cUIScreen_playFrame);
 #ifdef SKIP_ASM
 // PORT: cMemMan_alloc is the game's tagged operator new(size, tag, flags, d); bound by asm label.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 
 // PORT: the unit declares cUIScreen_playFrame as void; the body returns the new thread. Bound by asm label.
 
@@ -485,7 +485,6 @@ void cUIScreen::parseObjectAnim(tUIFrameHeader* pFrame, tUIKCPObjectAnimate* msg
 //100%
 INCLUDE_ASM("ui/uiscreen", cUIScreen_parseObjectSetPos);
 #ifdef SKIP_ASM
-
 /**
  * Handles a keyframe command that sets one of the screen's objects' channel values directly.
  *
@@ -574,7 +573,6 @@ void cUIScreen::parseScreenFocusGain()
 //100%
 INCLUDE_ASM("ui/uiscreen", cUIScreen_parseScreenFocusLose);
 #ifdef SKIP_ASM
-
 /**
  * Runs a screen focus-lose command: unfocuses the screen's root group and sets the owning state's mode to
  * kLOSETRANSITION.
@@ -628,7 +626,6 @@ INCLUDE_ASM("ui/uiscreen", cUIScreen_createAllObjects);
 #ifdef SKIP_ASM
 struct cListNode;
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 extern "C" cUIThing* cUIScreen_createObjectByStruct(cUIScreen* self, tUIBaseObject* rec);
 extern "C" void* MEM_fill(void* dst, int c, int n);
 
@@ -646,7 +643,7 @@ void cUIScreen::createAllObjects()
     tUIBaseObject* rec = (tUIBaseObject*)(data + 1);
     if (data->mNumObjects != 0) {
         mppObjectList =
-            (cUIThing**)operator_new_tag(data->mNumObjects * 4, "UIScreenObjs", 0x20000000, 0);
+            (cUIThing**)operator_new(data->mNumObjects * 4, "UIScreenObjs", 0x20000000, 0);
         MEM_fill(mppObjectList, 0, mpObjectBlock->mNumObjects * 4);
     }
     cUIThing** out = mppObjectList;
@@ -672,7 +669,6 @@ void cUIScreen::createAllObjects()
 //100%
 INCLUDE_ASM("ui/uiscreen", cUIScreen_createObjectByHashName);
 #ifdef SKIP_ASM
-
 /**
  * Creates the object of a UI screen whose record has hash name @p key.
  *
@@ -704,7 +700,6 @@ INCLUDE_ASM("ui/uiscreen", cUIScreen_createObjectByStruct);
 #ifdef SKIP_ASM
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
 // result as fresh memory (no aliasing with the record or the vtables).
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern "C" void* cUIThing_cUIThing(void* self, void* screen, int a2);
 extern "C" void* tAttrIcon_tAttrIcon1(void* self);
 extern "C" void* cList_cList(void* self);
@@ -714,13 +709,6 @@ extern "C" void* cUIListBox_cUIListBox(void* mem, void* screen, int a2);
 extern "C" void* cUIText_cUIText(void* mem, void* screen, int a2);
 extern "C" void* cUITextScroll_cUITextScroll(void* mem, void* screen, int a2);
 extern "C" void* cUIVector_cUIVector(void* mem, void* screen, int a2);
-extern void* cUISlider_vtbl[];
-extern void* cUIProgress_vtbl[];
-extern void* cUIScrollBar_vtbl[];
-extern void* cUIPair_vtbl[];
-extern void* cUIMenu_vtbl[];
-extern void* cUIGroup_vtbl[];
-extern void* cUIIcon_vtbl[];
 
 static inline void* alloc_D078(unsigned int size, const char* tag)
 {
@@ -759,7 +747,7 @@ cUIThing* cUIScreen::createObjectByStruct(tUIBaseObject* rec)
 #if RETAIL_VTABLES
         cUIGroup* created = (cUIGroup*)alloc_D078(sizeof(cUIGroup), "cUIGroup");
         cUIThing_cUIThing(created, this, 0);
-        VPTR_OF(cListNode, created) = cUIGroup_vtbl;
+        VPTR_OF(cListNode, created) = cUIGroup_vtbl_view;
         cList_cList(&created->mList);
 #else
         cUIGroup* created = new ("cUIGroup", 0x20000000, 0) cUIGroup(this, 0);
@@ -791,7 +779,7 @@ cUIThing* cUIScreen::createObjectByStruct(tUIBaseObject* rec)
 #if RETAIL_VTABLES
         cUIMenu* created = (cUIMenu*)alloc_D078(sizeof(cUIMenu), "UIMenu");
         cUIThing_cUIThing(created, this, 0);
-        VPTR_OF(cListNode, created) = cUIGroup_vtbl;
+        VPTR_OF(cListNode, created) = cUIGroup_vtbl_view;
         cList_cList(&created->mList);
         VPTR_OF(cListNode, created) = cUIMenu_vtbl;
         __9tAttrMenu(&created->mAttrMenu);
@@ -1026,7 +1014,6 @@ bool cUIScreen::onInput(const cUIInput* pInput)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ui/uiscreen", cUIScreen_update);
 #ifdef SKIP_ASM
-
 /**
  * Runs the screen's animation threads for a frame, deleting finished ones, then updates the root group.
  *
@@ -1153,10 +1140,6 @@ void cUIScrollBar::render2D(float x, float y)
 //100%
 INCLUDE_ASM("ui/uiscreen", cUIScrollBar_setValues);
 #ifdef SKIP_ASM
-extern "C" int strlen(const char*);
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void cUIScreen_playFrame(void* self, unsigned short frame, int flag);
-
 /**
  * Updates a scroll bar's position, visible count and total, and resizes its knob to match.
  *
@@ -1174,7 +1157,7 @@ extern "C" void cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 void cUIScrollBar::setValues(int pos, int visible, int total)
 {
     char* name = mszUpAnimation;
-    if (strlen(name) != 0 && pos < mValue) {
+    if ((int)strlen(name) != 0 && pos < mValue) {
         cUIScreen* scr = mpScreen;
         if (scr != 0) {
             int frameNum = scr->getFrameByLabel(GetHashValue32(name));
@@ -1183,7 +1166,7 @@ void cUIScrollBar::setValues(int pos, int visible, int total)
         }
     }
     name = mszDownAnimation;
-    if (strlen(name) != 0 && mValue < pos) {
+    if ((int)strlen(name) != 0 && mValue < pos) {
         cUIScreen* scr = mpScreen;
         if (scr != 0) {
             int frameNum = scr->getFrameByLabel(GetHashValue32(name));
@@ -1327,8 +1310,6 @@ void cUISlider::setUIData(tUIBaseObject* pObj)
 INCLUDE_ASM("ui/uiscreen", cUISlider_onInput);
 #ifdef SKIP_ASM
 struct cUIThing;
-extern "C" void cUIScreen_playFrame(void* self, unsigned short frame, int flag);
-extern cUISoundInterface gUISoundNull;
 
 /**
  * Moves the slider's value one step on left / right and reports it.
@@ -1430,9 +1411,6 @@ cUISoundInterface::cUISoundInterface()
 //100%
 INCLUDE_ASM("ui/uiscreen", cUIState_cUIState);
 #ifdef SKIP_ASM
-extern "C" void* cList_cList(void* self);
-extern void* cUIState_vtbl[];
-
 /**
  * Constructs a UI state for an engine.
  *
@@ -1486,9 +1464,6 @@ cUIState::cUIState(cUIEngine* engine)
 //100%
 INCLUDE_ASM("ui/uiscreen", cUIState_cUIState1);
 #ifdef SKIP_ASM
-extern "C" void* cList_cList(void* self);
-extern void* cUIState_vtbl[];
-
 /**
  * Constructs a UI state for an engine with a parent state.
  *
@@ -1540,11 +1515,6 @@ cUIState::cUIState(cUIEngine* engine, cUIState* parent)
 //100%
 INCLUDE_ASM("ui/uiscreen", _$_8cUIState);
 #ifdef SKIP_ASM
-extern "C" void cListNode_destroyListNode(void*);
-void operator_delete(int*);
-extern void* cUIState_vtbl[];
-extern void* cList_vtbl[];
-extern void* cListNode_vtbl[];
 extern "C" void cUIState__cUIState(cUIState* self, int flags) __asm__("_$_8cUIState");
 
 /**

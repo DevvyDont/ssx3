@@ -8,13 +8,14 @@
 #include "main/ssxapp.h"
 #include "movie/movieplayer.h"
 #include "visualfx/cutscenetransitionman.h"
+#include "bx/memory.h"
+#include "fe/ovstates.h"
+#include "main/ssxappdtor.h"
+#include "sound/audiointerface.h"
 
 //100%
 INCLUDE_ASM("scripter/scsndmgr", cScriptSoundBankManager_cScriptSoundBankManager);
 #ifdef SKIP_ASM
-// PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-
 /**
  * Constructs the script sound bank manager with a table of free bank slots numbered from a start bank.
  *
@@ -29,7 +30,7 @@ cScriptSoundBankManager::cScriptSoundBankManager(int flags, int count, int base)
 {
     mMemFlags = flags;
     mMaxBanks = count;
-    mpBankInfo = (tScriptSoundBankInfo*)operator_new_tag(count * sizeof(tScriptSoundBankInfo), "tScriptSoundBankInfo",
+    mpBankInfo = (tScriptSoundBankInfo*)operator_new(count * sizeof(tScriptSoundBankInfo), "tScriptSoundBankInfo",
                                                          flags, 0);
     int idx = base;
     for (int i = 0; i < mMaxBanks; i++) {
@@ -43,8 +44,6 @@ cScriptSoundBankManager::cScriptSoundBankManager(int flags, int count, int base)
 //100%
 INCLUDE_ASM("scripter/scsndmgr", _$_23cScriptSoundBankManager);
 #ifdef SKIP_ASM
-void cMemMan_free(void*);
-
 /**
  * Destroys the script sound bank manager: unlinks every bank and frees its bank table.
  */
@@ -63,7 +62,6 @@ INCLUDE_ASM("scripter/scsndmgr", cScriptSoundBankManager_LinkBank);
 #ifdef SKIP_ASM
 extern "C" tScriptSoundBankInfo* cScriptSoundBankManager_GetBankInfo(cScriptSoundBankManager* self, int id);
 extern "C" tScriptSoundBankInfo* cScriptSoundBankManager_GetEmptyBankInfo(cScriptSoundBankManager* self);
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
 
 /**
  * Links a script sound bank: loads its data into a free bank slot unless the user ID is already linked.
@@ -113,9 +111,6 @@ void cScriptSoundBankManager::UnlinkBank1(int id)
 //100%
 INCLUDE_ASM("scripter/scsndmgr", cScriptSoundBankManager_UnlinkBanksAll);
 #ifdef SKIP_ASM
-
-
-
 /**
  * Unlinks every bank slot in use from the script sound bank manager.
  *
@@ -160,8 +155,6 @@ tScriptSoundBankInfo* cScriptSoundBankManager::GetBankInfo(int id)
 //100%
 INCLUDE_ASM("scripter/scsndmgr", cScriptSoundBankManager_UnlinkBank);
 #ifdef SKIP_ASM
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
-
 /**
  * Unloads one script sound bank from the audio system and frees its slot.
  *
@@ -233,7 +226,6 @@ cVidEngine::~cVidEngine()
  *
  * @param flags  g++ destructor flags; bit 0 set frees the object's memory
  */
-void operator_delete(int* ptr);
 extern "C" void cVidEngine__cVidEngine(cVidEngine* self, int flags) __asm__("_$_10cVidEngine");
 extern "C" void cVidEngine__cVidEngine(cVidEngine* self, int flags)
 {
@@ -247,13 +239,6 @@ extern "C" void cVidEngine__cVidEngine(cVidEngine* self, int flags)
 //100%
 INCLUDE_ASM("scripter/scsndmgr", cVidEngine_ResetVideoEngine);
 #ifdef SKIP_ASM
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern int cPauseState_StackIdx;
-extern int cPauseState_Flags;
-extern int cPauseState_Stack[];
-extern int cPauseState_FlagsTable[];
-
-
 /**
  * Stops and deletes the video player and undoes the game-state changes made when playback started.
  *

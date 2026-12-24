@@ -13,18 +13,22 @@
 #include "ealib/avplayer.h"
 #include "placementnew.h"
 #include "util/cfm_sav.h"
+#include "bx/mathconst.h"
+#include "bx/memory.h"
+#include "ealib/mem.h"
+#include "ealib/threads.h"
+#include "fe/ovstate.h"
+#include "input/inputmap.h"
+#include "libc.h"
+#include "movie/ps2/ps2videodriver.h"
 //100%
 INCLUDE_ASM("mem/memstd", MEMCLASS_create);
 #ifdef SKIP_ASM
-extern "C" int sprintf(char* buf, const char* fmt, ...);
 // PORT: debugmenu defines MEM_initblock with a short flags parameter; this caller passes the int unconverted.
 extern "C" void* MEM_initblock(void* self, const char* name, int size, int hdr, int flags, void* prev, void* next);
 extern "C" void* MEM_fill(void* dst, int value, int size);
-extern "C" char* strcpy(char* dst, const char* src);
-extern "C" int MUTEX_create(void* sema);
 extern char str_pct_s_LOW[];
 extern char str_pct_s_HIGH[];
-extern void* memclass[];
 
 
 
@@ -122,8 +126,6 @@ extern "C" int MEMCLASS_create(int id, char* name, MEMCLASS* mem, int size, int 
 //100%
 INCLUDE_ASM("mem/memstd", MEMCLASS_remove);
 #ifdef SKIP_ASM
-extern "C" void MUTEX_destroy(void*);
-
 /**
  * Removes memory class @p id from the class table: deletes its mutex (MUTEX_destroy) when the class is locked, zeroes
  * the 80-byte class record and clears its slot in memclass (id & 63).
@@ -152,9 +154,6 @@ int MEMCLASS::remove(int id)
 //100%
 INCLUDE_ASM("mem/memstd", MEMCLASS_purge);
 #ifdef SKIP_ASM
-extern "C" void* MEM_free(void* self);
-
-
 /**
  * Frees every block of memory class @p id: walks its block list from the first block and calls MEM_free on the data
  * (block + 0x10) of each block not flagged 0xC000 (free or sentinel), stopping when a free fails.
@@ -274,8 +273,6 @@ extern "C" int MEM_totalunused(int id)
 //100%
 INCLUDE_ASM("mem/memstd", MEM_findcontaining);
 #ifdef SKIP_ASM
-
-
 /**
  * Finds the block that contains address @p memadr: searches the block list of every memory class for a block whose data
  * (block + 0x10, size bytes) holds it.
@@ -309,10 +306,7 @@ extern "C" void* MEM_findcontaining(const void* memadr)
 //100%
 INCLUDE_ASM("mem/memstd", MEM_find);
 #ifdef SKIP_ASM
-
-
-int MEM_name(void* self);
-extern "C" int strcasecmp(int, int);
+int strcasecmp_view(int, int) __asm__("strcasecmp");
 
 /**
  * Finds a block by name: searches the block lists of every memory class for a block whose name (MEM_name) matches
@@ -333,7 +327,7 @@ extern "C" void* MEM_find(int name)
             void* data = n + 1;
             do {
                 int blockName = MEM_name(data);
-                if (blockName != 0 && strcasecmp(blockName, name) == 0) {
+                if (blockName != 0 && strcasecmp_view(blockName, name) == 0) {
                     return data;
                 }
                 n = n->next;
@@ -400,15 +394,11 @@ extern "C" int MEM_initadr(char* mem, int size)
 //100%
 INCLUDE_ASM("mem/memstd", MEMCLASS_link);
 #ifdef SKIP_ASM
-extern "C" int sprintf(char* buf, const char* fmt, ...);
 // PORT: debugmenu defines MEM_initblock with a short flags parameter; this caller passes the int unconverted.
-extern "C" void* MEM_initblock(void* self, const char* name, int size, int hdr, int flags, void* prev, void* next);
 extern char str_pct_s_LINK[];
-extern char str_pct_s_HIGH[];
 
 
 
-extern void* memclass[];
 
 /**
  * Adds another block of memory to an existing memory class.
@@ -475,7 +465,6 @@ int MEMCLASS::link(int id, char* mem, int size)
 //100%
 INCLUDE_ASM("mem/memstd", DEBUG_trace);
 #ifdef SKIP_ASM
-extern "C" int vsprintf(char* dst, const char* fmt, va_list ap);
 extern "C" void PRINT_string(int, char*);
 
 /**
@@ -497,7 +486,6 @@ extern "C" void DEBUG_trace(const char* fmt, ...)
 }
 #endif
 
-extern "C" void MEM_printclassf(void* thing, const char* fmt, void (*cb)(const char*, ...));
 
 //100%
 INCLUDE_ASM("mem/memstd", MEM_printclass__FPv);
@@ -516,7 +504,6 @@ void MEM_printclass(void* thing)
 }
 #endif
 
-extern void* MEM_defaultClass;
 
 //99.25%
 INCLUDE_ASM("mem/memstd", MEM_print__Fv);
@@ -533,19 +520,14 @@ void MEM_print()
 //100%
 INCLUDE_ASM("mem/memstd", MEM_printclassf);
 #ifdef SKIP_ASM
-int MEM_name(void* self);
-extern "C" int MEM_comment(void* p);
-extern "C" int checksentinel(MEMBLOCK* blk);
 extern "C" int MEM_crc16(void* p, int size, int seed);
 extern char str_Type_Name_Address_Size_Actual_Type_CRC_S[];
 extern char str_Not_initialized[];
 extern char str_SPACE[];
 extern char str_TOTAL_FREE_MEMORY_pct_ld_pct_08lx[];
-extern char* MEM_blockStateNameTable[];
 
 
 
-extern void* memclass[];
 
 /**
  * Prints a table of every block in a memory class through a printf-like callback.
@@ -607,7 +589,6 @@ extern "C" void MEM_printclassf(void* thing, const char* fmt, void (*cb)(const c
 //100%
 INCLUDE_ASM("mem/memstd", checkfree);
 #ifdef SKIP_ASM
-extern int MEM_errorCode;
 extern "C" int MEMSYS_validaddress(void* p, int size, int flags);
 
 /**
@@ -638,7 +619,6 @@ extern "C" int checkfree(FREEBLOCK* self)
 //100%
 INCLUDE_ASM("mem/memstd", checksentinel);
 #ifdef SKIP_ASM
-
 static inline unsigned int readBE32_002522B0(unsigned char* p)
 {
     return (p[0] << 24) | (p[1] << 16) | (p[2] << 8) | p[3];
@@ -704,8 +684,6 @@ extern "C" int MEM_validate(void) {
 //100%
 INCLUDE_ASM("mem/memstd", MEM_free);
 #ifdef SKIP_ASM
-void cMemMan_free(void*);
-
 /**
  * Frees a block through the memory manager, ignoring a null pointer.
  *
@@ -724,14 +702,6 @@ extern "C" void* MEM_free(void* self)
 //100%
 INCLUDE_ASM("mem/memstd", _MEM_free);
 #ifdef SKIP_ASM
-extern "C" void MUTEX_lock(void* mutex);
-extern "C" void MUTEX_unlock(void* mutex);
-extern "C" int MEM_tailsize(int unused, int id);
-
-
-
-extern void* memclass[];
-
 static inline void Unlink_2523D0(FREEBLOCK* b)
 {
     FREEBLOCK* p = b->prevfree;
@@ -840,10 +810,7 @@ extern "C" int _MEM_free(void* mem)
 //100%
 INCLUDE_ASM("mem/memstd", blockSize);
 #ifdef SKIP_ASM
-extern "C" void MUTEX_lock(void* mutex);
-extern "C" void MUTEX_unlock(void* mutex);
 extern "C" int cMemMan_internalBlockSize(int);
-extern void* cMemMan_m_mutex[16];
 
 /**
  * Returns the size of a memory-manager block: cMemMan_internalBlockSize under the cMemMan_m_mutex lock.
@@ -965,11 +932,6 @@ extern "C" int MEM_setcomment(void* allocation, int trailerValue)
 //100%
 INCLUDE_ASM("mem/memstd", resizeBlock);
 #ifdef SKIP_ASM
-extern "C" void MUTEX_lock(void* mutex);
-extern "C" void MUTEX_unlock(void* mutex);
-extern "C" void* cMemMan_internalResizeBlock(void* block, int size);
-extern void* cMemMan_m_mutex[16];
-
 /**
  * Resizes a memory-manager block: cMemMan_internalResizeBlock under the cMemMan_m_mutex lock.
  *
@@ -992,16 +954,6 @@ extern "C" void* resizeBlock(void* block, int size)
 //100%
 INCLUDE_ASM("mem/memstd", _MEM_resize);
 #ifdef SKIP_ASM
-extern "C" void MUTEX_lock(void* mutex);
-extern "C" void MUTEX_unlock(void* mutex);
-extern "C" void* MEM_initblock(void* self, const char* name, int size, int hdr, int flags, void* prev, void* next);
-extern "C" int MEM_tailsize(int unused, int id);
-extern "C" void MEM_move(void* dst, void* src, int size);
-
-
-
-extern void* memclass[];
-
 static inline void Unlink_252718(FREEBLOCK* b)
 {
     FREEBLOCK* p = b->prevfree;
@@ -1068,7 +1020,7 @@ extern "C" void* _MEM_resize(void* mem, int size)
         want = avail;
         size = avail - hdr;
     }
-    MEM_move((char*)mem + size, (char*)mem + blk->size, hdr);
+    MEM_move((unsigned char*)((char*)mem + size), (unsigned char*)((char*)mem + blk->size), hdr);
     blk->size = size;
     if (avail - want > 0x40) {
         nb = (FREEBLOCK*)((char*)mem + (want + 0x10));
@@ -1122,18 +1074,11 @@ extern "C" int MEM_tailsize(int ignoredName, int id)
 //100%
 INCLUDE_ASM("mem/memstd", MEM_allocaligna);
 #ifdef SKIP_ASM
-extern "C" int memlog2(int);
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-
-// PORT: the unit declares MEM_allocaligna as `void* (void*)`; existing callers bind the
-// 6-argument form below by asm label (the 6th argument is unused).
-void* MEM_allocaligna_6(void*, int, int, int, int, int) __asm__("MEM_allocaligna");
-
 /**
  * Allocates a named block with a given alignment from the EA memory manager.
  *
  * Converts @p align to a power-of-two level with memlog2 (memlog2), minus 2 and at least 0, and calls
- * operator_new_tag with @p size, the name, @p flags | level << 24 | 0x10000000 and the header size @p hdrsize. The abort
+ * operator_new with @p size, the name, @p flags | level << 24 | 0x10000000 and the header size @p hdrsize. The abort
  * flag is not used.
  *
  * @param tag     the block's name (On Tour name)
@@ -1144,17 +1089,16 @@ void* MEM_allocaligna_6(void*, int, int, int, int, int) __asm__("MEM_allocaligna
  * @param abortflag  On Tour abortflag (not read)
  * @return the new block
  */
-void* MEM_allocaligna_6(void* tag, int size, int align, int hdrsize, int flags, int abortflag)
+void* MEM_allocaligna(void* tag, int size, int align, int hdrsize, int flags, int abortflag)
 {
     int lvl = memlog2(align) - 2 < 0 ? 0 : memlog2(align) - 2;
-    return operator_new_tag(size, (const char*)tag, flags | (lvl << 24) | 0x10000000, hdrsize);
+    return operator_new(size, (const char*)tag, flags | (lvl << 24) | 0x10000000, hdrsize);
 }
 #endif
 
 //100%
 INCLUDE_ASM("mem/memstd", _MEM_allocaligna);
 #ifdef SKIP_ASM
-
 struct sMemHdr_2A10 {
     unsigned short tag;
     unsigned short flags;
@@ -1165,7 +1109,6 @@ struct sMemHdr_2A10 {
 
 
 extern int MEM_defaultClass_2A10 __asm__("MEM_defaultClass");
-extern int (*MEM_outOfMemoryHook_2A10)(int, int, int) __asm__("MEM_outOfMemoryHook");
 
 // First free block of at least size bytes (same body as FREE_find).
 static inline FREEBLOCK* FirstFit_2A10(MEMCLASS* cls, int size, int back)
@@ -1349,8 +1292,8 @@ extern "C" char* _MEM_allocaligna_impl(void* name, int size, int align, int offs
                 (*(FREEBLOCK**)&((FREEBLOCK*)blk->prev)->next) = blk;
             }
             MEM_initblock((FREEBLOCK*)(allocation - 0x10), 0, size, cls->infosize, flags, ((FREEBLOCK*)blk->prev), ((FREEBLOCK*)blk->next));
-        } else if (MEM_outOfMemoryHook_2A10 != 0) {
-            retry = MEM_outOfMemoryHook_2A10(0, size, flags);
+        } else if (MEM_outOfMemoryHook != 0) {
+            retry = MEM_outOfMemoryHook(0, size, flags);
         }
         if (cls->hasmutex != 0)
             MUTEX_unlock(((int*)&cls->mutex));
@@ -1362,11 +1305,8 @@ extern "C" char* _MEM_allocaligna_impl(void* name, int size, int align, int offs
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("mem/memstd", MEM_allocalign__FPv);
 #ifdef SKIP_ASM
-void* MEM_allocaligna_6(void*, int, int, int, int, int) __asm__("MEM_allocaligna");
-
 // PORT: the project's symbol name says (void*), but callers pass and this
 // forwards 5 args (see cMoviePlayer_SSXAllocMemFunc); the real body is bound by asm label.
-void* MEM_allocalign_impl(void* a0, int a1, int a2, int a3, int a4) __asm__("MEM_allocalign__FPv");
 
 /**
  * Allocates an aligned block that aborts on failure: MEM_allocaligna(@p name, @p size, @p alignment, @p hdrSize,
@@ -1379,9 +1319,9 @@ void* MEM_allocalign_impl(void* a0, int a1, int a2, int a3, int a4) __asm__("MEM
  * @param memType  memory class and flags
  * @return MEM_allocaligna's result
  */
-void* MEM_allocalign_impl(void* name, int size, int alignment, int hdrSize, int memType)
+void* MEM_allocalign(void* name, int size, int alignment, int hdrSize, int memType)
 {
-    return MEM_allocaligna_6(name, size, alignment, hdrSize, memType, 1);
+    return MEM_allocaligna(name, size, alignment, hdrSize, memType, 1);
 }
 #endif
 
@@ -1408,8 +1348,6 @@ extern "C" void _MEM_allocalign(int name, int size, int alignment, int hdrSize, 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("mem/memstd", MEM_alloc);
 #ifdef SKIP_ASM
-void* MEM_allocaligna_6(void*, int, int, int, int, int) __asm__("MEM_allocaligna");
-
 /**
  * Allocates a named block with the default 128-byte alignment.
  *
@@ -1422,7 +1360,7 @@ void* MEM_allocaligna_6(void*, int, int, int, int, int) __asm__("MEM_allocaligna
  */
 extern "C" void* MEM_alloc(void* name, int size, int memtype)
 {
-    return MEM_allocaligna_6(name, size, 0x80, 0, memtype, 1);
+    return MEM_allocaligna(name, size, 0x80, 0, memtype, 1);
 }
 #endif
 
@@ -1455,14 +1393,12 @@ INCLUDE_ASM("mem/memstd", MEM_allocz);
  */
 extern "C" void MEM_allocz(void* name, int size, int memType)
 {
-    MEM_allocaligna_6(name, size, 0, 0, memType, 0);
+    MEM_allocaligna(name, size, 0, 0, memType, 0);
 }
 #endif
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("mem/memstd", _MEM_allocz);
 #ifdef SKIP_ASM
-extern "C" void _MEM_allocaligna(int, int, int, int, int, int);
-
 /**
  * Allocates a block from the EA heap that returns 0 instead of aborting: _MEM_allocaligna(@p name, @p size, 0, 0,
  * @p memType, 0).
@@ -1486,14 +1422,12 @@ INCLUDE_ASM("mem/memstd", MEM_allocsize);
  */
 extern "C" void MEM_allocsize(int size)
 {
-    MEM_allocaligna_6(0, size, 0, 0, 0, 1);
+    MEM_allocaligna(0, size, 0, 0, 0, 1);
 }
 #endif
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("mem/memstd", _MEM_allocsize);
 #ifdef SKIP_ASM
-extern "C" void _MEM_allocaligna(int, int, int, int, int, int);
-
 /**
  * Allocates @p size bytes, unnamed, from the EA heap's default class, aborting on failure: _MEM_allocaligna(0, @p size, 0,
  * 0, 0, 1).
@@ -1515,14 +1449,12 @@ INCLUDE_ASM("mem/memstd", MEM_allocsizez);
  */
 extern "C" void MEM_allocsizez(int size)
 {
-    MEM_allocaligna_6(0, size, 0, 0, 0, 0);
+    MEM_allocaligna(0, size, 0, 0, 0, 0);
 }
 #endif
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("mem/memstd", _MEM_allocsizez);
 #ifdef SKIP_ASM
-extern "C" void _MEM_allocaligna(int, int, int, int, int, int);
-
 /**
  * Allocates @p size bytes, unnamed, from the EA heap's default class, returning 0 instead of aborting: _MEM_allocaligna(0,
  * @p size, 0, 0, 0, 0).
@@ -1849,18 +1781,14 @@ int cMoviePlayer::init(tMoviePlayOptions& cfg)
 //100%
 INCLUDE_ASM("mem/memstd", cMoviePlayer_purge);
 #ifdef SKIP_ASM
-extern "C" void RCMP_AV_PLAYER__AV_PLAYER(void* p, int flags);
-extern int cMoviePlayer_m_isPlaying;
-
-
-
 /**
  * Releases the player's movie resources and resets its state.
  *
  * With a decoder (+0x38) and a video driver (+0x3C) it first flushes the renderer (graphics manager slot 19,
  * cGraphicsMan_FlushRenderer); a pending frame (+0x40, +0xC) goes back to the decoder (RCMP_DECODER_ReleaseFrame). The
- * driver is deleted (vtable slot 1, flags 3) and the active-player count cMoviePlayer_m_isPlaying decremented, the decoder is deleted
- * (RCMP_AV_PLAYER__AV_PLAYER, flags 3), and the finished, redraw, paused, frame and new-frame words are cleared.
+ * driver is deleted (vtable slot 1, flags 3) and the active-player count cMoviePlayer::m_isPlaying decremented, the
+ * decoder is deleted (RCMP_AV_PLAYER__AV_PLAYER, flags 3), and the finished, redraw, paused, frame and new-frame words
+ * are cleared.
  */
 void cMoviePlayer::purge()
 {
@@ -1875,11 +1803,11 @@ void cMoviePlayer::purge()
     if (videoDriver != 0) {
         delete videoDriver;
         moviePlayer->m_pVd = 0;
-        cMoviePlayer_m_isPlaying--;
+        cMoviePlayer::m_isPlaying--;
     }
     char* decoderObj = ((char*)moviePlayer->m_pPlayer);
     if (decoderObj != 0) {
-        RCMP_AV_PLAYER__AV_PLAYER(decoderObj, 3);
+        RCMP_AV_PLAYER__AV_PLAYER((RCMP_AV_PLAYER*)decoderObj, 3);
         moviePlayer->m_pPlayer = 0;
     }
     moviePlayer->mbMovieFinished = 0;
@@ -1893,15 +1821,11 @@ void cMoviePlayer::purge()
 //100%
 INCLUDE_ASM("mem/memstd", cMoviePlayer_startPlay);
 #ifdef SKIP_ASM
-extern int cMoviePlayer_m_isPlaying;
-extern "C" RCMP_VIDEO_DRIVER* SSX_VD_create(RCMP_DECODER* framesDecoder, RCMP_FRAME* firstFrame,
-                                            cPS2GraphicsMan* graphicsMan, int drawLayer);
-
 /**
  * Starts playback: fetches the first frame (RCMP_AV_PLAYER_GetFirstFrame(decoder, 1, 33)) into +0xC and sets the new-frame flag
  * (+0x40), pauses the decoder (RCMP_AV_PLAYER_Pause), creates the video driver for that frame (SSX_VD_create with the
  * decoder's +0x64, the frame, cGraphicsMan_TheGraphicsMan and the draw layer +0x30) into +0x3C, resumes the decoder
- * (RCMP_AV_PLAYER_UnPause) and increments the active-player count cMoviePlayer_m_isPlaying.
+ * (RCMP_AV_PLAYER_UnPause) and increments the active-player count cMoviePlayer::m_isPlaying.
  *
  * Clears the finished (+0x0) and redraw (+0x4) words first.
  */
@@ -1916,18 +1840,13 @@ void cMoviePlayer::startPlay()
     m_pVd = SSX_VD_create(m_pPlayer->mpDecoder, (RCMP_FRAME*)mpCurrFrame, cGraphicsMan_TheGraphicsMan,
                           m_PlayOp.iDrawLayer);
     m_pPlayer->UnPause();
-    cMoviePlayer_m_isPlaying++;
+    cMoviePlayer::m_isPlaying++;
 }
 #endif
 
 //100%
 INCLUDE_ASM("mem/memstd", cMoviePlayer_syncPlay);
 #ifdef SKIP_ASM
-extern "C" void SYNCTASK_run(int);
-extern "C" void THREAD_yield(int);
-
-
-
 /**
  * Plays the whole movie before returning, when a decoder (+0x38) exists.
  *
@@ -2021,7 +1940,6 @@ void cMoviePlayer::asyncRender(int force)
 //100%
 INCLUDE_ASM("mem/memstd", cMoviePlayer_asyncUpdate);
 #ifdef SKIP_ASM
-
 /**
  * Movie player step: decodes the next frame when it is due and notices when the movie has finished.
  *
@@ -2052,7 +1970,6 @@ void cMoviePlayer::asyncUpdate()
 //100%
 INCLUDE_ASM("mem/memstd", cMoviePlayer_asyncPause);
 #ifdef SKIP_ASM
-
 /**
  * Pauses the movie: when a decoder (+0x38) and a driver (+0x3C) exist and it is neither finished (+0x0) nor already
  * paused (+0x8), pauses the decoder (RCMP_AV_PLAYER_Pause) and sets the paused word.
@@ -2071,7 +1988,6 @@ void cMoviePlayer::asyncPause()
 //100%
 INCLUDE_ASM("mem/memstd", cMoviePlayer_asyncResume);
 #ifdef SKIP_ASM
-
 /**
  * Resumes a paused movie: when a decoder (+0x38) and a driver (+0x3C) exist, it has not finished (+0x0) and it is
  * paused (+0x8), resumes the decoder (RCMP_AV_PLAYER_UnPause) and clears the paused word.
@@ -2090,7 +2006,6 @@ void cMoviePlayer::asyncResume()
 //100%
 INCLUDE_ASM("mem/memstd", cMoviePlayer_SetSSXREALDefaults);
 #ifdef SKIP_ASM
-extern "C" void* cMoviePlayer_SSXAllocMemFunc(int size);
 void* cMoviePlayer_SSXFreeMemFunc(void* self) __asm__("cMoviePlayer_SSXFreeMemFunc__FPv");
 
 /**
@@ -2109,10 +2024,7 @@ void cMoviePlayer::SetSSXREALDefaults()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("mem/memstd", cMoviePlayer_SSXAllocMemFunc);
 #ifdef SKIP_ASM
-void* MEM_allocalign_5(void* a0, int a1, int a2, int a3, int a4) __asm__("MEM_allocalign__FPv");
-
 // PORT: the unit declares this as (int size); the body uses 5 args (prototype mismatch).
-void* cMoviePlayer_SSXAllocMemFunc_impl(void* a0, int a1, int align, int a3, int a4) __asm__("cMoviePlayer_SSXAllocMemFunc");
 
 /**
  * Movie allocation callback: allocates through MEM_allocalign (MEM_allocaligna with abort) with at least 64-byte
@@ -2125,16 +2037,15 @@ void* cMoviePlayer_SSXAllocMemFunc_impl(void* a0, int a1, int align, int a3, int
  * @param memType  memory class and flags
  * @return the new block
  */
-void* cMoviePlayer_SSXAllocMemFunc_impl(void* blockName, int byteCount, int align, int hdrSize, int memType)
+void* cMoviePlayer_SSXAllocMemFunc(void* blockName, int byteCount, int align, int hdrSize, int memType)
 {
     if (align < 64) {
         align = 64;
     }
-    return MEM_allocalign_5(blockName, byteCount, align, hdrSize, memType);
+    return MEM_allocalign(blockName, byteCount, align, hdrSize, memType);
 }
 #endif
 
-extern "C" void* MEM_free(void* self);
 
 //99.29%
 INCLUDE_ASM("mem/memstd", cMoviePlayer_SSXFreeMemFunc__FPv);
@@ -2168,7 +2079,6 @@ extern "C" int func_00253B18(int value, ...)
 //100%
 INCLUDE_ASM("mem/memstd", func_00253B58);
 #ifdef SKIP_ASM
-
 CFM_SAV_DECLARE(movie)
 
 /**
@@ -2188,7 +2098,6 @@ extern "C" void func_00253B58(int initialize, int priority)
 }
 #endif
 
-extern "C" void func_00253B58(int, int);
 
 //99.38%
 INCLUDE_ASM("mem/memstd", func_00254330__FPv);
@@ -2290,7 +2199,6 @@ struct sMemAlloc_4410 {
 };
 extern sMemAlloc_4410 RCMP_rcmp_sys_4410 __asm__("RCMP_rcmp_sys");
 extern float D_004A2EB0[];
-extern "C" int SSX_VD_floorLog2(int x);
 
 // PORT: the unit declares cGraphicsMan_TheGraphicsMan with other types; view bound by asm label
 
@@ -2414,10 +2322,6 @@ SSX_VD_PS2_SINGLE_BUFFERD::~SSX_VD_PS2_SINGLE_BUFFERD()
 //100%
 INCLUDE_ASM("mem/memstd", SSX_VD_PS2_SINGLE_BUFFERD_drawTiles);
 #ifdef SKIP_ASM
-
-
-extern t4Matrix t4mat_Identity;
-
 struct sMesh_2548D0 {
     int f0;
     int f4;
@@ -2437,8 +2341,6 @@ struct sMesh_2548D0 {
     float ch;               // 0x50
 };
 
-// PORT: the unit declares SSX_VD_PS2_SINGLE_BUFFERD_drawTiles as returning void*, but it returns nothing (v0 is left as is); bind the real signature.
-extern "C" void SSX_VD_PS2_SINGLE_BUFFERD_drawTiles_impl(void* p) __asm__("SSX_VD_PS2_SINGLE_BUFFERD_drawTiles");
 /**
  * Draws the driver's tiles as screen quads: waits until the renderer is ready (graphics manager slot 17), sets a
  * full-screen viewport (slot 26) and the identity view (slot 34), puts the draw layer (+0x3C) into the render state,
@@ -2450,7 +2352,7 @@ extern "C" void SSX_VD_PS2_SINGLE_BUFFERD_drawTiles_impl(void* p) __asm__("SSX_V
  *
  * @param videoDriver  the video driver
  */
-extern "C" void SSX_VD_PS2_SINGLE_BUFFERD_drawTiles_impl(void* videoDriver)
+extern "C" void SSX_VD_PS2_SINGLE_BUFFERD_drawTiles(void* videoDriver)
 {
     sMesh_2548D0* self = (sMesh_2548D0*)videoDriver;
     while (!self->world->IsRenderReady()) {
@@ -2541,9 +2443,6 @@ extern "C" void SSX_VD_PS2_SINGLE_BUFFERD_drawTiles_impl(void* videoDriver)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("mem/memstd", SSX_VD_PS2_SINGLE_BUFFERD_Draw);
 #ifdef SKIP_ASM
-extern "C" void* SSX_VD_PS2_SINGLE_BUFFERD_drawTiles(void* self);
-
-
 /**
  * Draws a new movie frame: uploads the frame's pixels (its SHAPE, data as in
  * SSX_VD_PS2_SINGLE_BUFFERD_SSX_VD_PS2_SINGLE_BUFFERD) into each tile's texture (graphics manager slot 49,
@@ -2584,7 +2483,6 @@ void SSX_VD_PS2_SINGLE_BUFFERD::Draw(RCMP_FRAME* frame)
 }
 #endif
 
-extern "C" void* SSX_VD_PS2_SINGLE_BUFFERD_drawTiles(void* self);
 
 //99.29%
 INCLUDE_ASM("mem/memstd", SSX_VD_PS2_SINGLE_BUFFERD_ReDraw__FPv);
@@ -2603,7 +2501,6 @@ void SSX_VD_PS2_SINGLE_BUFFERD::ReDraw()
 //100%
 INCLUDE_ASM("mem/memstd", SSX_VD_PS2_SINGLE_BUFFERD_CompleteDraw);
 #ifdef SKIP_ASM
-
 /**
  * Finishes the frame: waits until the renderer is idle (graphics manager slot 18, cPS2GraphicsMan_IsRenderIdle), then
  * hands the held frame (+0xC) back to the decoder (+0x0, RCMP_DECODER_ReleaseFrame) and clears it.
@@ -2664,9 +2561,6 @@ extern "C" void func_00254E60(int initialize, int priority)
 //100%
 INCLUDE_ASM("mem/memstd", VIDEO_DRIVER__VIDEO_DRIVER);
 #ifdef SKIP_ASM
-extern void* RCMP_VIDEO_DRIVER_vtbl[];
-void operator_delete(int*);
-
 /**
  * Destroys a base video driver: installs the base vtable RCMP_VIDEO_DRIVER_vtbl and frees the object (operator_delete) when
  * @p flags bit 0 is set. Retail's out-of-line copy of the inline RCMP::VIDEO_DRIVER destructor (slot 1 of
@@ -2699,7 +2593,6 @@ void VIDEO_DRIVER_CompleteDraw(void* self)
 }
 #endif
 
-extern "C" void func_00254E60(int, int);
 
 //100%
 INCLUDE_ASM("mem/memstd", SSX_VD_PS2_SINGLE_BUFFERD_operator_new2);
@@ -2847,7 +2740,6 @@ void func_002557C0(void* self)
 }
 #endif
 
-extern void* cCommChannel_vtbl[];
 
 //100%
 INCLUDE_ASM("mem/memstd", cCommChannel_cCommChannel__FPv);
@@ -2892,8 +2784,6 @@ void* cCommChannel_cCommChannel(void* vself)
 //100%
 INCLUDE_ASM("mem/memstd", cCommChannel__cCommChannel);
 #ifdef SKIP_ASM
-void operator_delete(int*);
-
 #if RETAIL_VTABLES
 /**
  * Destroys a comm channel: restores cCommChannel's vtable, then frees the object when asked to.

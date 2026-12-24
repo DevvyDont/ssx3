@@ -78,4 +78,6 @@ CHECK_OFFSET(cRailManNode, RailInfo, 0x018);
 CHECK_SIZE(cRailManNode, 0x218);
 RETAIL_VTABLE_ALIAS("_vt$12cRailManNode", "cRailManNode_vtbl")
 
+extern "C" void cRailManNode_unloadSection(int kind);
+
 #endif /* OBJECT_RAILMANNODE_H */

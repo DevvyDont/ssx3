@@ -16,29 +16,26 @@
 #include "main/ssxapp.h"
 #include "be/be.h"
 #include "be/beintreward.h"
+#include "be/beintoption.h"
+#include "bx/bxutil.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "ealib/ustr.h"
+#include "fe/festatecharequip.h"
+#include "libc.h"
+#include "sound/audiointerface.h"
 #if !RETAIL_VTABLES
 // Host build: the classes constructed and the game's tagged operator new (cMemMan_alloc) for the new-expressions
 // below; the PS2 build calls the constructors by their C names.
 #include "fe/festateaudiooptions.h"
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 #endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("fe/messagecenter", cFEStateRequestLine_onWidgetCreate);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
-extern "C" int USTR_length(const unsigned short* s);
-void cMemMan_free(void* p);
 extern "C" void sprintf1(unsigned short* dst, unsigned short* fmt, int n);
 // getDollarString formats a money amount (defined below).
-extern "C" const char* getDollarString(int amount);
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern char* cFEStateRequestLine_selectIconName;
-extern char* cFEStateRequestLine_previewIconName;
-extern char* cFEStateRequestLine_songTitleWidgetNameTable[];
-extern char* cFEStateRequestLine_checkMarkWidgetNameTable[];
-extern char* cFEStateRequestLine_freeSongWidgetNameTable[];
 
 
 static inline void show_6F98(cUIThing* w, int on)
@@ -90,7 +87,7 @@ void cFEStateRequestLine::onWidgetCreate(cUIThing* w)
         unsigned short* fmt = db->getStringByHash(GetHashValue32("kT_OVRCMNSongsInList"));
 #endif /* RETAIL_VTABLES */
         int len = USTR_length(fmt) + 5;
-        unsigned short* buf = (unsigned short*)operator_new_tag(len * 2, "cFEStateRequestLine", 0x100, 0);
+        unsigned short* buf = (unsigned short*)operator_new(len * 2, "cFEStateRequestLine", 0x100, 0);
         sprintf1(buf, fmt, countBits_6F98(mPlaylist));
         mpNumSongs = (cUIText*)w;
         ((cUIText*)w)->setUnicodeString(buf);
@@ -135,21 +132,21 @@ void cFEStateRequestLine::onWidgetCreate(cUIThing* w)
     } else if (hash == GetHashValue32("btext_preview")) {
         mpPreviewButtonText = (cUIText*)w;
         show_6F98(w, 1);
-    } else if (hash == GetHashValue32(cFEStateRequestLine_selectIconName)) {
+    } else if (hash == GetHashValue32(cFEStateRequestLine::selectIconName)) {
         mpSelectButtonIcon = (cUIIcon*)w;
         show_6F98(mpSelectButtonText, 0);
-    } else if (hash == GetHashValue32(cFEStateRequestLine_previewIconName)) {
+    } else if (hash == GetHashValue32(cFEStateRequestLine::previewIconName)) {
         mpPreviewButtonIcon = (cUIIcon*)w;
         show_6F98(w, 1);
     } else {
         int i;
         for (i = 0; i < 8; i++) {
-            if (hash == GetHashValue32(cFEStateRequestLine_songTitleWidgetNameTable[i])) {
+            if (hash == GetHashValue32(cFEStateRequestLine::songTitleWidgetNameTable[i])) {
                 mpSongTitles[i] = (cUIText*)w;
                 show_6F98(w, 0);
                 break;
             }
-            if (hash == GetHashValue32(cFEStateRequestLine_checkMarkWidgetNameTable[i])) {
+            if (hash == GetHashValue32(cFEStateRequestLine::checkMarkWidgetNameTable[i])) {
                 mpCheckMarks[i] = (cUIIcon*)w;
                 show_6F98(w, 0);
                 break;
@@ -160,7 +157,7 @@ void cFEStateRequestLine::onWidgetCreate(cUIThing* w)
             return;
         }
         for (i = 0; i < 6; i++) {
-            if (hash == GetHashValue32(cFEStateRequestLine_freeSongWidgetNameTable[i])) {
+            if (hash == GetHashValue32(cFEStateRequestLine::freeSongWidgetNameTable[i])) {
                 mpFreeSongMarker[i] = (cUIIcon*)w;
                 if (mInStore != 0 && 6 - i > countBits_6F98(SONG_STORE(mOwnedSong))) {
                     show_6F98(w, 1);
@@ -181,8 +178,6 @@ extern "C" void cFEStateRequestLine_updatePlayListCounter(cFEStateRequestLine* s
 extern "C" void cFEStateRequestLine_updateHilightedSongInfo(cFEStateRequestLine* self, int idx);
 extern "C" void cFEStateRequestLine_updateHelpText(cFEStateRequestLine* self, int idx);
 extern "C" void cFEStateRequestLine_updateButtonsText(cFEStateRequestLine* self, int idx);
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cFEStateAudioOptions_cFEStateAudioOptions(void* mem, void* engine, int a, int b);
 
 static inline int isSet_7500(tSongMask m, int i)
@@ -298,7 +293,6 @@ INCLUDE_ASM("fe/messagecenter", cFEStateRequestLine_onWidgetMenu);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
 
 
 
@@ -376,11 +370,8 @@ INCLUDE_ASM("fe/messagecenter", cFEStateRequestLine_onPopupEvent);
 #ifdef SKIP_ASM
 extern "C" void cFEStateRequestLine_buySong(cFEStateRequestLine* self, int idx);
 extern "C" void cFEStateRequestLine_updatePlayList(cFEStateRequestLine* self);
-extern "C" void cFEStateRequestLine_updateHilightedSongInfo(cFEStateRequestLine* self, int a1);
 extern "C" void cFEStateRequestLine_updateCash(cFEStateRequestLine* self);
 extern "C" void cFEStateRequestLine_updateFreeSongMarkers(cFEStateRequestLine* self);
-extern "C" void cFEStateRequestLine_updateButtonsText(cFEStateRequestLine* self, int a1);
-extern "C" void cFEStateRequestLine_updateHelpText(cFEStateRequestLine* self, int a1);
 
 
 /**
@@ -424,7 +415,6 @@ void cFEStateRequestLine::onPopupEvent(cUIState* item, unsigned int msg)
 //100%
 INCLUDE_ASM("fe/messagecenter", cFEStateRequestLine_generatePlayList);
 #ifdef SKIP_ASM
-
 /**
  * Builds the request line's song order: the owned songs first, then the rest, each group in index order.
  *
@@ -575,14 +565,6 @@ void cFEStateRequestLine::updatePlayListArrows()
 //100%
 INCLUDE_ASM("fe/messagecenter", cFEStateRequestLine_updateCurrentlyPlaying);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" int USTR_length(const unsigned short* s);
-extern "C" int strlen(const char* s);
-void cMemMan_free(void* p);
-extern "C" void sprintf1(unsigned short* dst, unsigned short* fmt, int n);
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
-
 /**
  * Shows the title and artist of the song now playing on the request line.
  *
@@ -605,7 +587,7 @@ void cFEStateRequestLine::updateCurrentlyPlaying()
     if (cur < cAudioInterface_bxAudio()->mNumFESongs) {
         char* name = (char*)cAudioInterface_bxAudio()->GetSongTitle(cur);
         char* artist = (char*)cAudioInterface_bxAudio()->GetSongArtist(cur);
-        if (strlen(name) != 0) {
+        if ((int)strlen(name) != 0) {
             self->mpCurSongTitle->setVisible(1);
             cFELocale* db = SSXApp->FELocale;
 #if RETAIL_VTABLES
@@ -614,8 +596,8 @@ void cFEStateRequestLine::updateCurrentlyPlaying()
 #else
             unsigned short* fmt = db->getStringByHash(GetHashValue32("kT_16NowPlaying"));
 #endif /* RETAIL_VTABLES */
-            int len = USTR_length(fmt) + strlen(name) + 1;
-            unsigned short* buf = (unsigned short*)operator_new_tag(len * 2, "cFEStateRequestLine", 0x100, 0);
+            int len = USTR_length(fmt) + (int)strlen(name) + 1;
+            unsigned short* buf = (unsigned short*)operator_new(len * 2, "cFEStateRequestLine", 0x100, 0);
             // PORT: the format argument is a string pointer passed through an int parameter
             sprintf1(buf, fmt, (int)name);
             self->mpCurSongTitle->setUnicodeString(buf);
@@ -625,7 +607,7 @@ void cFEStateRequestLine::updateCurrentlyPlaying()
         } else {
             self->mpCurSongTitle->setVisible(0);
         }
-        if (strlen(artist) != 0) {
+        if ((int)strlen(artist) != 0) {
             self->mpCurSongArtist->setVisible(1);
             cFELocale* db = SSXApp->FELocale;
 #if RETAIL_VTABLES
@@ -634,8 +616,8 @@ void cFEStateRequestLine::updateCurrentlyPlaying()
 #else
             unsigned short* fmt = db->getStringByHash(GetHashValue32("kT_16Artist"));
 #endif /* RETAIL_VTABLES */
-            int len = USTR_length(fmt) + strlen(artist) + 1;
-            unsigned short* buf = (unsigned short*)operator_new_tag(len * 2, "cFEStateRequestLine", 0x100, 0);
+            int len = USTR_length(fmt) + (int)strlen(artist) + 1;
+            unsigned short* buf = (unsigned short*)operator_new(len * 2, "cFEStateRequestLine", 0x100, 0);
             // PORT: the format argument is a string pointer passed through an int parameter
             sprintf1(buf, fmt, (int)artist);
             self->mpCurSongArtist->setUnicodeString(buf);
@@ -655,14 +637,6 @@ void cFEStateRequestLine::updateCurrentlyPlaying()
 //100%
 INCLUDE_ASM("fe/messagecenter", cFEStateRequestLine_updatePlayListCounter);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" int USTR_length(const unsigned short* s);
-void cMemMan_free(void* p);
-extern "C" void sprintf1(unsigned short* dst, unsigned short* fmt, int n);
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-
-
-
 /**
  * Shows how many songs are in the playlist (kT_OVRCMNSongsInList).
  *
@@ -679,7 +653,7 @@ void cFEStateRequestLine::updatePlayListCounter()
 #else
     unsigned short* fmt = db->getStringByHash(GetHashValue32("kT_OVRCMNSongsInList"));
 #endif /* RETAIL_VTABLES */
-    unsigned short* buf = (unsigned short*)operator_new_tag((USTR_length(fmt) + 5) * 2,
+    unsigned short* buf = (unsigned short*)operator_new((USTR_length(fmt) + 5) * 2,
                                                             "disconnected_from_serverErrorString", 0x100, 0);
     int n = 0;
     int j;
@@ -697,9 +671,6 @@ void cFEStateRequestLine::updatePlayListCounter()
 //100%
 INCLUDE_ASM("fe/messagecenter", cFEStateRequestLine_updateHelpText);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
-
 static inline int countSel_001981F8(cFEStateRequestLine* self)
 {
     int n = 0;
@@ -753,7 +724,6 @@ void cFEStateRequestLine::updateHelpText(int idx)
 //100%
 INCLUDE_ASM("fe/messagecenter", cFEStateRequestLine_updateButtonsText);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 
 // cFEStateRequestLine (fe/festatebigradio.h) under its [O] member names.
@@ -835,8 +805,6 @@ void cFEStateRequestLine::updateButtonsText(int idx)
 //100%
 INCLUDE_ASM("fe/messagecenter", cFEStateRequestLine_updateCash);
 #ifdef SKIP_ASM
-extern "C" const char* getDollarString(int amount);
-
 /**
  * Shows the player's cash (+0x168) in the cash text (+0x1E0) through getDollarString(), when the text exists.
  */
@@ -880,14 +848,7 @@ void cFEStateRequestLine::updateFreeSongMarkers()
 //100%
 INCLUDE_ASM("fe/messagecenter", cFEStateRequestLine_updateHilightedSongInfo);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" int USTR_length(const unsigned short* s);
-extern "C" int strlen(const char* s);
-void cMemMan_free(void* p);
-extern "C" void sprintf1(unsigned short* dst, unsigned short* fmt, int n);
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 extern "C" void* cFEStateRequestLine_getSongArtist(cFEStateRequestLine* self, int i);
-extern "C" const char* getDollarString(int amount);
 
 /**
  * Shows the highlighted song's artist line and its price.
@@ -910,8 +871,8 @@ void cFEStateRequestLine::updateHilightedSongInfo(int idx)
         unsigned short* fmt = db->getStringByHash(GetHashValue32("kT_OVRCMNSongBy"));
 #endif /* RETAIL_VTABLES */
         char* name = (char*)self->getSongArtist(idx);
-        int len = USTR_length(fmt) + strlen(name) + 1;
-        unsigned short* buf = (unsigned short*)operator_new_tag(len * 2, "disconnected_from_serverErrorString", 0x100,
+        int len = USTR_length(fmt) + (int)strlen(name) + 1;
+        unsigned short* buf = (unsigned short*)operator_new(len * 2, "disconnected_from_serverErrorString", 0x100,
                                                                 0);
         // PORT: the format argument is a string pointer passed through an int parameter
         sprintf1(buf, fmt, (int)name);
@@ -951,8 +912,6 @@ void cFEStateRequestLine::updateHilightedSongInfo(int idx)
 //100%
 INCLUDE_ASM("fe/messagecenter", cFEStateRequestLine_buySong);
 #ifdef SKIP_ASM
-
-
 /**
  * Buys a song on the request line: marks it owned for the character, charges for it unless it is one of the free six,
  * and adds it to the playlist.
@@ -985,7 +944,6 @@ void cFEStateRequestLine::buySong(int idx)
 //100%
 INCLUDE_ASM("fe/messagecenter", cFEStateRequestLine_showBuyPopup);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cUIStateBuyPopup_cUIStateBuyPopup(void* self, void* engine, void* owner, signed char idx);
 extern "C" void cBuyPopupInfo_initBuySong(cBuyPopupInfo* self, void* a1, int a2, int a3);
 extern "C" void cBuyPopupInfo_initBuySongByCredit(cBuyPopupInfo* self, void* song, int credit);
@@ -1024,8 +982,6 @@ void cFEStateRequestLine::showBuyPopup(int idx)
 //100%
 INCLUDE_ASM("fe/messagecenter", cFEStateRequestLine_getSongTitle);
 #ifdef SKIP_ASM
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
-
 /**
  * Returns a song title from the audio object's music list (gSSXAudio + 0x118) through cMusicSys_GetSongTitle().
  *
@@ -1041,8 +997,6 @@ void* cFEStateRequestLine::getSongTitle(int i)
 //100%
 INCLUDE_ASM("fe/messagecenter", cFEStateRequestLine_getSongArtist);
 #ifdef SKIP_ASM
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
-
 /**
  * Returns the artist of a request-line song from the audio object's music list (cAudioInterface_bxAudio + 0x118) through
  * cMusicSys_GetSongArtist.
@@ -1075,8 +1029,6 @@ int cFEStateRequestLine::getSongCost(int songIndex)
 INCLUDE_ASM("fe/messagecenter", getDollarString);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern "C" int strlen(const char* s);
 extern char getDollarString_FinalString[];
 
 struct sOptions_8AF0 {

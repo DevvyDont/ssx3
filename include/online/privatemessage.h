@@ -49,4 +49,6 @@ CHECK_OFFSET(cPrivateMessage, mDate, 0x8);
 CHECK_SIZE(cPrivateMessage, 0x10);
 RETAIL_VTABLE_ALIAS("_vt$15cPrivateMessage", "cPrivateMessage_vtbl")
 
+extern char cPrivateMessage_vtbl[];
+
 #endif /* ONLINE_PRIVATEMESSAGE_H */

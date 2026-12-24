@@ -144,4 +144,6 @@ CHECK_OFFSET(tBEGrabPointsDB, pointsPerGrab, 0x0);
 CHECK_OFFSET(tBEGrabPointsDB, pointsPerSec, 0x4);
 CHECK_SIZE(tBEGrabPointsDB, 0x8);
 
+extern "C" void cBERules_swap();
+
 #endif /* BE_BEINTBAGT_H */

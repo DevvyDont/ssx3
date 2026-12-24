@@ -7,6 +7,7 @@
 
 #include "layout.h"
 #include "bx/math3d.h"
+#include "bx/memory.h"
 
 struct cBxReplayFrame;
 
@@ -61,7 +62,6 @@ CHECK_OFFSET(tSpringNode, F, 0x30);
 CHECK_OFFSET(tSpringNode, T, 0x40);
 CHECK_SIZE(tSpringNode, 0x50);
 
-void operator_delete(int* p);
 
 struct cSpring {
     int Width;                      // 0x00 [O]; [U] setupSpring (sw), setupNodes / update loop bounds (lw);

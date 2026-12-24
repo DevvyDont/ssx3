@@ -1,4 +1,5 @@
 #include "common.h"
+#include "libc.h"
 
 int GetHashValue32(const char* param_1) __asm__("GetHashValue32__FPc");
 int tHashName32_getHashValue(uint*, const char*) __asm__("tHashName32_getHashValue__FPUiPc");
@@ -71,7 +72,6 @@ struct md5_ctx {
 void md5_init(md5_ctx* ctx);
 extern "C" void md5_append(md5_ctx* ctx, char* data, unsigned int len);
 extern "C" void md5_finish(md5_ctx* ctx, ulong* digest);
-extern "C" unsigned int strlen(const char*);
 
 /**
  * Hashes a string to 64 bits by taking the first half of its MD5 digest.

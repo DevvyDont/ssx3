@@ -52,8 +52,16 @@
 #include "replay/replay.h"
 #include "worldpainter/worldpainterman.h"
 #include "be/bedbprofile.h"
+#include "bx/bxutil.h"
+#include "bx/cubicspline.h"
+#include "bx/mathconst.h"
+#include "bx/memory.h"
+#include "bx/ps2main.h"
+#include "ealib/ealib.h"
+#include "ealib/mem.h"
+#include "sound/audiointerface.h"
+#include "visualfx/visualeffectsman.h"
 
-unsigned int AIrand();
 
 //100%
 INCLUDE_ASM("ai/computer", cComputer_cComputer);
@@ -78,8 +86,6 @@ cComputer::cComputer(int isActor)
 //100%
 INCLUDE_ASM("ai/computer", cComputer_Init);
 #ifdef SKIP_ASM
-extern "C" cComputer::tCruiseLogicFn cComputer_mCruiseLogic[4];
-extern t4Vector t4vect_Origin;
 extern "C" void cComputer_initRiderDifficulty(void* self);
 extern "C" void cComputer_resetCounters(void* self);
 extern "C" void* MEM_fill_8E88(void* dst, int value, int size) __asm__("MEM_fill");
@@ -89,7 +95,7 @@ extern "C" void* MEM_fill_8E88(void* dst, int value, int size) __asm__("MEM_fill
  *
  * Clears its trick flags, timers and counters (mGrabID and later mTargetID = -1), zeroes mStartJumpPos and
  * mEndJumpPos, runs cComputer_initRiderDifficulty, sets mAccuracy = 1.0, installs the cruise logic member-function
- * pointer (cruiseLogic = cComputer_mCruiseLogic[1]; On Tour cComputer::mCruiseLogic) with mCruiseLogicID = 1, clears
+ * pointer (cruiseLogic = cComputer::mCruiseLogic[1]; On Tour cComputer::mCruiseLogic) with mCruiseLogicID = 1, clears
  * the three 0x3C-byte history tables (GrabHistoryCounter, UberHistoryCounter, TweakHistoryCounter; MEM_fill) and runs
  * cComputer_resetCounters. Called at the end of cComputer_cComputer and by func_00108F88.
  */
@@ -120,7 +126,7 @@ void cComputer::Init()
     initRiderDifficulty();
     mTargetID = -1;
     mAccuracy = 1.0f;
-    cruiseLogic = cComputer_mCruiseLogic[1];
+    cruiseLogic = cComputer::mCruiseLogic[1];
     mCruiseLogicID = 1;
     do {
         MEM_fill_8E88(&GrabHistoryCounter[0], 0, 0x3C);
@@ -238,7 +244,6 @@ void cComputer::getControlCmd(tControlCmd& _cmd)
 //100%
 INCLUDE_ASM("ai/computer", cComputer_writeToReplayFrame);
 #ifdef SKIP_ASM
-
 /**
  * Writes the AI rider into a replay frame: the rider handler state, then the computer state.
  *
@@ -258,15 +263,15 @@ void cComputer::writeToReplayFrame(cReplayFramePtr* data)
 //100%
 INCLUDE_ASM("ai/computer", cComputer_readFromReplayFrame);
 #ifdef SKIP_ASM
-extern "C" cComputer::tCruiseLogicFn cComputer_mCruiseLogic_A8E8[4] __asm__("cComputer_mCruiseLogic");
 extern "C" void cRiderHandler_readFromReplayFrame(void* self, void* src);
 
 /**
  * Reads the AI rider back from a replay frame: the rider handler state, then the computer state.
  *
  * Calls cRiderHandler_readFromReplayFrame, then the stream's second virtual (read) into the cComputerState block at
- * +0xDF0 (336 bytes), and rebuilds the cruise-logic member-function pointer (+0xF44) from cComputer_mCruiseLogic[mCruiseLogicID]
- * (the short at +0xF38), as cComputer_setCruiseLogic does, since the saved pointer is not portable between runs.
+ * +0xDF0 (336 bytes), and rebuilds the cruise-logic member-function pointer (+0xF44) from
+ * cComputer::mCruiseLogic[mCruiseLogicID] (the short at +0xF38), as cComputer_setCruiseLogic does, since the saved
+ * pointer is not portable between runs.
  *
  * @param data  the replay frame stream read from (On Tour cReplayFramePtr* data)
  */
@@ -275,7 +280,7 @@ void cComputer::readFromReplayFrame(cReplayFramePtr* data)
     cRiderHandler::readFromReplayFrame(data);
     data->read((char*)&mDesiredSpeed, 336);
     short state = mCruiseLogicID;
-    cruiseLogic = cComputer_mCruiseLogic_A8E8[state];
+    cruiseLogic = cComputer::mCruiseLogic[state];
     mCruiseLogicID = state;
 }
 #endif
@@ -293,7 +298,7 @@ extern "C" int cComputer_checkForPunching(void*, int*);
  * Sets bit 12 of the command from cComputer_checkForReset and clears mToRail (+0xE20). When
  * cComputer_checkForPunching finds a punch it sets bit 19 (its flag set) or bit 18 (flag clear); otherwise when
  * cComputer_checkForBlock is true it sets both. Then it calls the current cruise logic, the pointer-to-member at
- * +0xF44 (set from cComputer_mCruiseLogic), with the command. cComputer_getControlCmd calls it.
+ * +0xF44 (set from cComputer::mCruiseLogic), with the command. cComputer_getControlCmd calls it.
  *
  * @param cruiseCmd  the cruise command
  */
@@ -318,7 +323,6 @@ void cComputer::getCruiseCmd(tCruiseCmd& cruiseCmd)
 //100%
 INCLUDE_ASM("ai/computer", cComputer_getPrewindCmd);
 #ifdef SKIP_ASM
-
 /**
  * Builds the prewind command: speed crouch, jump timing at the lip, steering at the jump and the trick axes.
  *
@@ -371,7 +375,6 @@ void cComputer::getPrewindCmd(tPrewindCmd& cmd)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ai/computer", cComputer_getBoardPressCmd);
 #ifdef SKIP_ASM
-
 extern "C" int cComputer_checkForBoardPress(cComputer*, int*);
 
 static inline float clamp_AD78(float v, float lo, float hi)
@@ -416,7 +419,6 @@ void cComputer::getBoardPressCmd(tBoardPressCmd& cmd)
 //100%
 INCLUDE_ASM("ai/computer", cComputer_getRailslideCmd);
 #ifdef SKIP_ASM
-
 extern "C" int cComputer_checkForJumpEvent(cComputer* self, float* speed, int* below, int* o3, int* o4, int* o5, int* o6);
 extern "C" int cComputer_checkForSpeedZone(cComputer*, float*, int*);
 
@@ -468,7 +470,6 @@ void cComputer::getRailslideCmd(tRailslideCmd& cmd)
 //100%
 INCLUDE_ASM("ai/computer", cComputer_setupEndSpin);
 #ifdef SKIP_ASM
-
 /**
  * Stops the AI's spin and flip inputs in time to land, using the spin control's time predictions.
  *
@@ -619,7 +620,6 @@ int cComputer::getSpinCmd(tSpinCmd& cmd)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ai/computer", cComputer_getNaturalAirCmd);
 #ifdef SKIP_ASM
-
 /**
  * Builds the command for natural (unplanned) air: random spins and flips sized to the air time.
  *
@@ -691,8 +691,6 @@ void cComputer::getWipeoutCmd(tWipeoutCmd& controlCmd)
 //100%
 INCLUDE_ASM("ai/computer", cComputer_getGateCmd);
 #ifdef SKIP_ASM
-extern "C" int AITick();
-
 /**
  * Builds the start-gate command: random rocking, then a timed pull-back and launch for the best computer
  * riders.
@@ -731,9 +729,6 @@ void cComputer::getGateCmd(tGateCmd& cmd)
 //100%
 INCLUDE_ASM("ai/computer", cComputer_checkForJumpEvent);
 #ifdef SKIP_ASM
-
-
-
 /**
  * Looks for a jump event on the rider's path just ahead and returns its settings and end points.
  *
@@ -863,8 +858,6 @@ bool cComputer::checkForRail()
 INCLUDE_ASM("ai/computer", cComputer_checkForTargets);
 #ifdef SKIP_ASM
 extern "C" int cComputer_checkForAttack(char* self, int i);
-extern "C" float fCos(float);
-extern "C" float func_0031C228(float);
 
 static inline float Floor_BD10(float x)
 {
@@ -1466,7 +1459,6 @@ int cComputer::chooseGrabMain(float airTime)
 //100%
 INCLUDE_ASM("ai/computer", cComputer_chooseRandomGrab);
 #ifdef SKIP_ASM
-
 /**
  * Picks a random plain grab (slot 0-14) and times it against the air time; clears mIsUber and mIsTweak.
  *
@@ -1504,7 +1496,6 @@ int cComputer::chooseRandomGrab(float time)
 //100%
 INCLUDE_ASM("ai/computer", cComputer_chooseRandomTweakGrab);
 #ifdef SKIP_ASM
-
 /**
  * Picks the least-used tweak grab (slots 1-14) whose animation fits in the air time and sets mIsTweak.
  *
@@ -1561,7 +1552,6 @@ int cComputer::chooseRandomTweakGrab(float time)
 //100%
 INCLUDE_ASM("ai/computer", cComputer_chooseRandomUberGrab);
 #ifdef SKIP_ASM
-
 /**
  * Picks the least-used uber grab (slots 0-14) whose animation fits in the air time and sets mIsUber.
  *
@@ -1633,9 +1623,6 @@ void cComputer::resetCounters()
 //100%
 INCLUDE_ASM("ai/computer", cComputer_checkForReset);
 #ifdef SKIP_ASM
-extern "C" float func_0031C228(float x);
-
-
 // The rider's facing direction (mMatrix front row), returned by value: retail copies it out (lq / sq) for each use.
 static inline t4Vector riderFacing_0010D1A0(cRider* rider) { return rider->mMatrix.row[1]; }
 
@@ -1903,7 +1890,6 @@ float cComputer::calculateDifficultyScore(bool IsEasy, bool IsMedium, bool IsHar
 //100%
 INCLUDE_ASM("ai/computer", cComputer_myOpponentIndex);
 #ifdef SKIP_ASM
-
 /**
  * Finds this rider's opponent: the first rider in its relation table that is both valid and human.
  *
@@ -1995,8 +1981,6 @@ int cComputer::checkForAttack(int oppID)
 //100%
 INCLUDE_ASM("ai/computer", cComputer_checkForBlock);
 #ifdef SKIP_ASM
-extern "C" int AITick();
-
 /**
  * Decides whether this computer rider should block an attack, keeping each decision for two seconds.
  *
@@ -2046,8 +2030,6 @@ int cComputer::checkForBlock()
 //100%
 INCLUDE_ASM("ai/computer", cComputer_checkForPunching);
 #ifdef SKIP_ASM
-void* cBEAggressionInterface_getThis();
-
 static inline int id_0010DBF0(char* vvself)
 {
     cComputer* vself = (cComputer*)vvself;
@@ -2142,7 +2124,6 @@ bool cComputer::checkForPunching(int* side)
 //100%
 INCLUDE_ASM("ai/computer", cComputer_getRival);
 #ifdef SKIP_ASM
-
 /**
  * Returns the computer's opponent rider: SSXApp->Game->AI's Riders[myOpponentIndex()], or 0 when it has none.
  *
@@ -2160,7 +2141,6 @@ cRider* cComputer::getRival()
 //100%
 INCLUDE_ASM("ai/computer", cComputer_setupWarp);
 #ifdef SKIP_ASM
-
 /**
  * Returns the rubber-band time warp for the computer rider: above 1 when it is too far behind its opponent, below 1
  * when too far ahead.
@@ -2210,8 +2190,6 @@ float cComputer::setupWarp()
 //100%
 INCLUDE_ASM("ai/computer", cRider_flagEventReaction);
 #ifdef SKIP_ASM
-extern "C" int AITick();
-
 /**
  * Flags a rider reaction (positive, uber, negative...) to show for a while, or clears it.
  *
@@ -2243,7 +2221,6 @@ void cRider::flagEventReaction(eReactionType mode, float forceDelaySec)
 //100%
 INCLUDE_ASM("ai/computer", cRider_flagEventBoostPowerUp);
 #ifdef SKIP_ASM
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern "C" void cSSXAudio_BoostBar(void* mgr, void* rider, float cur, float amt);
 
 static inline float clamp_10E098(float v, float lo, float hi)
@@ -2301,10 +2278,6 @@ void cRider::flagEventBoostPowerUp(int mask, float amt)
 //100%
 INCLUDE_ASM("ai/computer", cRider_flagEventBump);
 #ifdef SKIP_ASM
-
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
-void* cBEAggressionInterface_getThis();
-
 /**
  * Reacts to a light bump from another rider: collision sound and a mild aggression event.
  *
@@ -2328,10 +2301,6 @@ void cRider::flagEventBump(cRider* attacker)
 //100%
 INCLUDE_ASM("ai/computer", cRider_flagEventBumpKnockdown);
 #ifdef SKIP_ASM
-
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
-void* cBEAggressionInterface_getThis();
-
 /**
  * Reacts to a bump from another rider that knocked this one down: collision sound and a moderate aggression event.
  *
@@ -2353,10 +2322,6 @@ void cRider::flagEventBumpKnockdown(cRider* attacker)
 //100%
 INCLUDE_ASM("ai/computer", cRider_flagEventPunch);
 #ifdef SKIP_ASM
-
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
-void* cBEAggressionInterface_getThis();
-
 /**
  * Reacts to a punch from another rider: punch sound and a hard-contact aggression event.
  *
@@ -2379,10 +2344,6 @@ void cRider::flagEventPunch(cRider* attacker)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ai/computer", cRider_flagEventPunchKnockdown);
 #ifdef SKIP_ASM
-
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
-void* cBEAggressionInterface_getThis();
-
 /**
  * Reacts to a punch that knocked this rider down: sounds, the harshest aggression event and a frag reward for the
  * attacker.
@@ -2410,7 +2371,6 @@ void cRider::flagEventPunchKnockdown(cRider* attacker)
 //100%
 INCLUDE_ASM("ai/computer", cRider_flagEventPathCheckpoint);
 #ifdef SKIP_ASM
-
 /**
  * Handles the rider passing a path checkpoint: scores it in checkpoint events.
  *
@@ -2493,8 +2453,6 @@ void cRider::flagEventPathEvent(const tPathEventNode* pathEvent, bool isPrev, bo
 //100%
 INCLUDE_ASM("ai/computer", cRider_flagEventSpeedBoost);
 #ifdef SKIP_ASM
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
-
 /**
  * Adds time to the rider's speed power-up boost and plays the boost icon sound.
  *
@@ -2515,8 +2473,6 @@ void cRider::flagEventSpeedBoost(float amount)
 //100%
 INCLUDE_ASM("ai/computer", cRider_flagEventTrickBoost);
 #ifdef SKIP_ASM
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
-
 /**
  * Adds @p amount to the rider's mPowerUpTrickTimer and plays the icon sound for type 1.
  *
@@ -2535,8 +2491,6 @@ void cRider::flagEventTrickBoost(float amount)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ai/computer", cRider_flagEventTrickMultiplier);
 #ifdef SKIP_ASM
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
-
 /**
  * Handles a collected multiplier icon: in MS_Air and MS_Railslide hands it to the rider metrix and plays its sound.
  *
@@ -2559,8 +2513,6 @@ void cRider::flagEventTrickMultiplier(float value)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ai/computer", cRider_flagEventAddPoints);
 #ifdef SKIP_ASM
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
-
 /**
  * Adds trick points to the rider: the metrix's points handler (cRiderMetrix_evAddPoints) and the icon sound for type 3.
  *
@@ -2661,10 +2613,8 @@ void cRider::flagEventLand(int isPipe, int rsm, int pressMode, tIntersectInfo* e
 INCLUDE_ASM("ai/computer", cRider_flagEventWipeout);
 #ifdef SKIP_ASM
 extern "C" void func_0030ECD8(void* xf, void* model, void* buf, int a3);
-extern "C" void cRider_doLeanPoseAdjust(cRider* self, t4Vector* pos);
-extern "C" void cRider_verifyRailslideModeDEBUG(cRider* self);
+void cRider_verifyRailslideModeDEBUG_view(cRider* self) __asm__("cRider_verifyRailslideModeDEBUG");
 extern "C" void cRider_rotateOrientation(cRider* self, const t4Vector& axis, float angle);
-extern "C" void fSinCos(float* s, float* c, float angle);
 struct sCfg_EB30 { int a; int b; };
 extern sCfg_EB30 kAnimIDInvalid_ai;
 
@@ -2921,8 +2871,8 @@ void cRider::flagEventWipeout(int anim, int isPunch, int surf, tCollideInfo* evt
         ResetAnimOrientation_EB30((char*)mRiderAnim, 0.0f);
     }
     RailslideMode = kRSM_None;
-    cRider_verifyRailslideModeDEBUG(this);
-    cRider_doLeanPoseAdjust(this, &mPosition);
+    cRider_verifyRailslideModeDEBUG_view(this);
+    cRider_doLeanPoseAdjust(this, (sXf_LP*)(&mPosition));
     updateOrientationImplicit();
     mSlewed[0].target = 0.0f;
     mSlewed[0].cur = 0.0f;
@@ -3034,7 +2984,6 @@ float cRider::flagEventMissionStart()
 //100%
 INCLUDE_ASM("ai/computer", cRider_flagEventMissionSuccess);
 #ifdef SKIP_ASM
-
 /**
  * Rewards the rider for passing a mission: shows and adds the cash, and records the challenge award.
  *
@@ -3055,7 +3004,6 @@ void cRider::flagEventMissionSuccess(int peakID, int money)
 //100%
 INCLUDE_ASM("ai/computer", cRider_flagEventAddCollectible);
 #ifdef SKIP_ASM
-
 /**
  * Credits the rider with a collected peak collectible: a cash event and the BE collectible reward check.
  *
@@ -3093,7 +3041,6 @@ void cAI::InitGroupAI()
 //100%
 INCLUDE_ASM("ai/computer", cAI_RefreshGroupAI);
 #ifdef SKIP_ASM
-
 /**
  * Rebuilds every race rider's relation table (mRelations) after the AI's rider list changes.
  *
@@ -3137,8 +3084,6 @@ void cAI::RefreshGroupAI()
 //100%
 INCLUDE_ASM("ai/computer", cAI_UpdateGroupAI);
 #ifdef SKIP_ASM
-void* cBEAggressionInterface_getThis();
-extern "C" float func_0031C228(float x);
 extern "C" void cAI_UpdateAggression(cAI* self);
 extern "C" void cAI_UpdateRankingPlacement(cAI* self);
 
@@ -3224,8 +3169,6 @@ void cAI::UpdateGroupAI()
 //100%
 INCLUDE_ASM("ai/computer", cAI_UpdateAggression);
 #ifdef SKIP_ASM
-void* cBEAggressionInterface_getThis();
-
 /**
  * Refreshes each rider's aggression toward the others and picks a chase target.
  *
@@ -3259,9 +3202,6 @@ void cAI::UpdateAggression()
 //100%
 INCLUDE_ASM("ai/computer", cAI_UpdateRankingPlacement);
 #ifdef SKIP_ASM
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern "C" void SORT_shell(int n, int* keys, int* idx);
-
 /**
  * Re-ranks the riders by the AI's RaceRankType and tells the audio system about each change of place.
  *
@@ -3361,7 +3301,6 @@ int cAI::ridersOnPath(cAIPath* value)
 //100%
 INCLUDE_ASM("ai/computer", cAI_aiRidersOnPath);
 #ifdef SKIP_ASM
-
 /**
  * Counts the computer riders whose AI path (cRider::AIPath, the pointer cRider_getAIPath returns) is @p path.
  *
@@ -3393,7 +3332,6 @@ INCLUDE_ASM("ai/computer", cRiderHandler_cRiderHandler);
 #include "object/being.h"
 #include "world/patchrecord.h"
 
-extern t4Vector t4vect_ZAxis;
 
 /**
  * Constructs a rail-slide motion part: no spline yet (SplineID -1), centred on the rail, rail normal +Z.
@@ -3431,7 +3369,6 @@ cRiderHandler::cRiderHandler()
 //100%
 INCLUDE_ASM("ai/computer", cRiderHandler__setMotionState);
 #ifdef SKIP_ASM
-
 /**
  * Switches the rider handler to a new motion state, notifying the old and new states.
  *
@@ -3596,7 +3533,6 @@ void cRiderHandler::resolveMotion()
 //100%
 INCLUDE_ASM("ai/computer", cRiderHandler__setControlState);
 #ifdef SKIP_ASM
-
 /**
  * Switches the rider handler to a new control state, telling the old and the new control part.
  *
@@ -3800,14 +3736,13 @@ void cRiderHandler::updateControl(const tControlCmd& cmd)
 //100%
 INCLUDE_ASM("ai/computer", cRiderHandler__getMotionStateName);
 #ifdef SKIP_ASM
-extern const char* cRiderHandler_motionStateNames[];
 extern char str_Invalid[];
 
 /**
  * Returns the name of the current motion state, "Ground" to "Handplant", for debug display.
  *
- * The bound check accepts 0-6 but the table cRiderHandler_motionStateNames has six entries, so MS_Num (6, the constructor's
- * initial value) reads the next data word as a string pointer.
+ * The bound check accepts 0-6 but the table cRiderHandler::motionStateNames has six entries, so MS_Num (6, the
+ * constructor's initial value) reads the next data word as a string pointer.
  *
  * @return the state's name, or " -- Invalid -- " for a state above 6
  */
@@ -3817,15 +3752,12 @@ const char* cRiderHandler::_getMotionStateName()
     if (state >= 7U) {
         return str_Invalid;
     }
-    return cRiderHandler_motionStateNames[state];
+    return cRiderHandler::motionStateNames[state];
 }
 #endif
 //100%
 INCLUDE_ASM("ai/computer", cRiderHandler__getControlStateName);
 #ifdef SKIP_ASM
-extern const char* ControlStateNames[];
-extern char str_Invalid[];
-
 /**
  * Returns the name of the current control state, "Cruise" to "Void", for debug display.
  *
@@ -3847,8 +3779,6 @@ const char* cRiderHandler::_getControlStateName() const
 //100%
 INCLUDE_ASM("ai/computer", cRiderHandler_resetRiderFX);
 #ifdef SKIP_ASM
-
-
 /**
  * Resets all of the rider's visual FX parts, the world painter and the splash manager of the rider's view.
  *
@@ -3885,19 +3815,16 @@ void cRiderHandler::resetRiderFX()
 //100%
 INCLUDE_ASM("ai/computer", cRiderHandler_updateRiderFX);
 #ifdef SKIP_ASM
-extern int cRenderToggles_m_DisableAIVisualFX;
-
-
 /**
  * Updates the rider's player lights and all 11 visual FX parts for this frame.
  *
- * Skipped for computer riders while the "Disable AI Visual FX" debug option (cRenderToggles_m_DisableAIVisualFX) is on. The lights
- * (PlayerLights, +0xD30) are reset first by cPlayerLights_Clear. On Tour's version takes an a_bIsLocalHuman flag
- * that this one lacks.
+ * Skipped for computer riders while the "Disable AI Visual FX" debug option (cRenderToggles::m_DisableAIVisualFX) is
+ * on. The lights (PlayerLights, +0xD30) are reset first by cPlayerLights_Clear. On Tour's version takes an
+ * a_bIsLocalHuman flag that this one lacks.
  */
 void cRiderHandler::updateRiderFX()
 {
-    if (cRenderToggles_m_DisableAIVisualFX != 0) {
+    if (cRenderToggles::m_DisableAIVisualFX != 0) {
         if (isComputer())
             return;
     }
@@ -3918,17 +3845,15 @@ void cRiderHandler::updateRiderFX()
 //100%
 INCLUDE_ASM("ai/computer", cRiderHandler_renderRiderFX);
 #ifdef SKIP_ASM
-extern int cRenderToggles_m_DisableAIVisualFX;
-
-
 /**
  * Draws all 11 of the rider's visual FX parts.
  *
- * Skipped for computer riders while the "Disable AI Visual FX" debug option (cRenderToggles_m_DisableAIVisualFX) is on.
+ * Skipped for computer riders while the "Disable AI Visual FX" debug option (cRenderToggles::m_DisableAIVisualFX) is
+ * on.
  */
 void cRiderHandler::renderRiderFX()
 {
-    if (cRenderToggles_m_DisableAIVisualFX != 0) {
+    if (cRenderToggles::m_DisableAIVisualFX != 0) {
         if (isComputer())
             return;
     }
@@ -3971,8 +3896,6 @@ void cRiderHandler::recordSprayBurst(const void* pos, const void* dir, int surfa
 //100%
 INCLUDE_ASM("ai/computer", cRiderHandler_writeToReplayFrame);
 #ifdef SKIP_ASM
-extern char gPaths[];
-
 /**
  * Writes the rider's state into one replay frame: the cRider, its helpers, every stateful part and its paths.
  *
@@ -4046,7 +3969,6 @@ INCLUDE_ASM("ai/computer", cRiderHandler_readFromReplayFrame);
 #ifdef SKIP_ASM
 #include "world/worldcache.h"
 
-extern char gPaths[];
 
 static inline tPatchRecord* idxToPatch(unsigned int i)
 {
@@ -4157,7 +4079,6 @@ void cRiderHandler::readFromReplayFrame(cReplayFramePtr* data)
 INCLUDE_ASM("ai/computer", cRider_initPath);
 #ifdef SKIP_ASM
 extern "C" void* cPathSys_getStartpoint(void*, int, int);
-extern char gPaths[];
 
 
 extern "C" float cPath_intersectPath1(void* path, void* a1, void* a2, void* a3, void* hint, int n);
@@ -4223,7 +4144,6 @@ void cRider::initPath(bool flag)
 INCLUDE_ASM("ai/computer", cRider_updateTrackPath);
 #ifdef SKIP_ASM
 extern tPathEventNode cRider_updateTrackPath_pathEventsPrev[];
-extern "C" void* MEM_copy(void*, void*, int);
 extern "C" void cRider_checkTrackPathEvents(cRider* self, float* a, float* b, t4Vector* c);
 extern "C" void cRider_checkTrackPathSwitch(cRider* self, bool a);
 
@@ -4350,14 +4270,10 @@ int cRider::isPipeJump()
 //100%
 INCLUDE_ASM("ai/computer", cRider_updateAIPath);
 #ifdef SKIP_ASM
-
-
 // PORT: the unit defines cRider_isPipeJump as int; here its result is used as a bool (xori 1).
 bool cRider_isPipeJump_b(void* self) __asm__("cRider_isPipeJump__FPv");
 // PORT: the unit defines cRider_setAimTarget(void* self); callers pass a second arg in $5.
 cQuad128 cRider_setAimTarget_2(void* self, int a) __asm__("cRider_setAimTarget");
-extern "C" float cPath_intersectPath1(void* path, void* a1, void* a2, void* a3, void* hint, int n);
-extern "C" float cPath_intersectPath(void* path, void* a1, void* a2, void* a3, int n);
 extern "C" void cRider_checkAIPathSwitch(cRider* self, bool a);
 
 static inline float atan2_001125C0(float y, float x)
@@ -4428,10 +4344,6 @@ void cRider::updateAIPath()
 //100%
 INCLUDE_ASM("ai/computer", cRider_checkTrackPathSwitch);
 #ifdef SKIP_ASM
-
-extern char gPaths[];
-extern "C" float cPath_intersectPath(void* path, void* a1, void* a2, void* a3, int n);
-
 /**
  * Picks the best track path near the rider, optionally ignoring the current one.
  *
@@ -4488,12 +4400,6 @@ void cRider::checkTrackPathSwitch(bool skipCur)
 //100%
 INCLUDE_ASM("ai/computer", cRider_checkAIPathSwitch);
 #ifdef SKIP_ASM
-
-extern char gPaths[];
-extern "C" float cPath_intersectPath1(void* path, void* a1, void* a2, void* a3, void* hint, int n);
-extern "C" float cPath_intersectPath(void* path, void* a1, void* a2, void* a3, int n);
-
-
 /**
  * Picks a better AI path near the rider and moves the rider onto it.
  *
@@ -4570,13 +4476,6 @@ void cRider::checkAIPathSwitch(bool keep)
 //100%
 INCLUDE_ASM("ai/computer", cRider_switchToResetPath);
 #ifdef SKIP_ASM
-
-
-extern char gPaths[];
-extern "C" float cPath_intersectPath(void* path, void* a1, void* a2, void* a3, int n);
-extern "C" float cPath_intersectPath1(void* path, void* a1, void* a2, void* a3, void* hint, int n);
-t4Vector cAIPath_getResetPos_112D58(void* path, float* t) __asm__("cAIPath_getResetPos");
-
 /**
  * Moves the rider onto the nearest reset path, ready to be put back on the course.
  *
@@ -4607,7 +4506,7 @@ void cRider::switchToResetPath()
         if (isHuman() == 0 && len - 200.0f < nearParam)
             continue;
         float aheadParam = nearParam + 796.0f;
-        t4Vector aheadDelta = Vec4SubNoClobber(*(&mPosition), cAIPath_getResetPos_112D58(paths[i], &aheadParam));
+        t4Vector aheadDelta = Vec4SubNoClobber(*(&mPosition), cAIPath_getResetPos((cPath*)paths[i], &aheadParam));
         t4Vector nearDelta = Vec4SubNoClobber(*(&mPosition), pos);
         float dist = Vec4Dot(nearDelta, nearDelta) + Vec4Dot(aheadDelta, aheadDelta);
         if (dist < bestD)
@@ -4624,9 +4523,9 @@ void cRider::switchToResetPath()
         AIPath = (cAIPath*)best;
     mAIPathHint->NodeID = -1;
     PathParam = cPath_intersectPath1(AIPath, &mPosition, &PathPos, &PathDistXY, mAIPathHint, 1);
-    *(&PathPos) = cAIPath_getResetPos_112D58(AIPath, (float*)(&PathParam));
+    *(&PathPos) = cAIPath_getResetPos(AIPath, (float*)(&PathParam));
     float aimParam = PathParam + 796.0f;
-    *(&IntersectPos) = cAIPath_getResetPos_112D58(AIPath, &aimParam);
+    *(&IntersectPos) = cAIPath_getResetPos(AIPath, &aimParam);
     PrevPathParam = PathParam;
 }
 #endif
@@ -4739,7 +4638,6 @@ float cRider::getTotalPathDistance() const
 //100%
 INCLUDE_ASM("ai/computer", __13cAirPredictor);
 #ifdef SKIP_ASM
-
 /**
  * Constructs an air predictor: marks it unused and resets its flight state.
  *
@@ -4755,8 +4653,6 @@ cAirPredictor::cAirPredictor()
 //100%
 INCLUDE_ASM("ai/computer", _$_13cAirPredictor);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-
 /**
  * Destroys an air predictor; it owns nothing, so this only frees the object when asked.
  */

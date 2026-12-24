@@ -160,7 +160,6 @@ void cRiderAnim::updateRule(cAnimSequencer* x, cAnimSequence* anim, float dt)
 INCLUDE_ASM("ai/rideranim", cRiderAnim_expireRule);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" tAIAnimPlayAttr* cAIAnimEventMap_getAnimPlayAttr(int id);
 extern "C" int cRiderAnim_onExpireNOP_3918(void* self, void* ev, void* data) __asm__("cRiderAnim_onExpireNOP");
 extern "C" int cRiderAnim_onExpireBLENDTO_AIR_3918(void* self, void* ev, void* data) __asm__("cRiderAnim_onExpireBLENDTO_AIR");
 extern "C" int cRiderAnim_onExpireINTO_PRESS_3918(void* self, void* ev, void* data) __asm__("cRiderAnim_onExpireINTO_PRESS");
@@ -286,12 +285,11 @@ INCLUDE_ASM("ai/rideranim", cRiderAnim_updatePosNegSlider);
 #ifdef SKIP_ASM
 // The rider-anim helpers below read the map as *(GameAnimMap + gad): the subscript GameAnimMap[gad] swaps the addu
 // operands against retail.
-extern cGameAnimMap* cGameAnimMap_TheGameAnimMap;
 /**
  * Shows one of two animations at the point a signed weight selects, then advances the sequence's blend.
  *
  * For a negative @p weight sub-animation 0 becomes @p negAnim, otherwise @p posAnim (each mapped through GameAnimMap of
- * cGameAnimMap_TheGameAnimMap), at |weight| times its length (SubAnims[0].TotalTime). Then the blend weight
+ * cGameAnimMap::TheGameAnimMap), at |weight| times its length (SubAnims[0].TotalTime). Then the blend weight
  * advances by @p dt / 60 (cAnimSequence_updateWeight); when that reports the end, the sequence is expired
  * (cAnimSequencer_expire).
  *
@@ -306,10 +304,10 @@ extern cGameAnimMap* cGameAnimMap_TheGameAnimMap;
 bool cRiderAnim::updatePosNegSlider(void* x, cAnimSequence* anim, int posAnim, int negAnim, float dt, float weight)
 {
     if (weight < 0.0f) {
-        anim->setSubAnim(0, *(cGameAnimMap_TheGameAnimMap->GameAnimMap + negAnim));
+        anim->setSubAnim(0, *(cGameAnimMap::TheGameAnimMap->GameAnimMap + negAnim));
         anim->setSubAnimTime(0, -weight * anim->SubAnims[0].TotalTime);
     } else {
-        anim->setSubAnim(0, *(cGameAnimMap_TheGameAnimMap->GameAnimMap + posAnim));
+        anim->setSubAnim(0, *(cGameAnimMap::TheGameAnimMap->GameAnimMap + posAnim));
         anim->setSubAnimTime(0, weight * anim->SubAnims[0].TotalTime);
     }
     if (anim->updateWeight(dt * (1.0f / 60.0f)) != 0) {
@@ -323,14 +321,12 @@ bool cRiderAnim::updatePosNegSlider(void* x, cAnimSequence* anim, int posAnim, i
 //100%
 INCLUDE_ASM("ai/rideranim", cRiderAnim_update3Cycle);
 #ifdef SKIP_ASM
-extern cGameAnimMap* cGameAnimMap_TheGameAnimMap;
-
 /**
  * Blends a centre animation cycle with its negative or positive variant by a signed weight.
  *
  * Sub-animation 0 becomes @p cenAnim; sub-animation 1 becomes @p posAnim when @p w is positive, otherwise @p negAnim
  * (and w is negated); the weights are 1 - w and w (ids mapped through GameAnimMap of
- * cGameAnimMap_TheGameAnimMap). Sub-animation 0 loops (type 1) and advances by @p dt / 60; sub-animation 1 follows at
+ * cGameAnimMap::TheGameAnimMap). Sub-animation 0 loops (type 1) and advances by @p dt / 60; sub-animation 1 follows at
  * the same fraction of its own length (SubAnims[1].TotalTime). Then the blend weight advances, expiring the sequence
  * at its end.
  *
@@ -345,12 +341,12 @@ extern cGameAnimMap* cGameAnimMap_TheGameAnimMap;
  */
 bool cRiderAnim::update3Cycle(void* x, cAnimSequence* anim, int negAnim, int cenAnim, float dt, float w, int posAnim)
 {
-    anim->setSubAnim(0, *(cGameAnimMap_TheGameAnimMap->GameAnimMap + cenAnim));
+    anim->setSubAnim(0, *(cGameAnimMap::TheGameAnimMap->GameAnimMap + cenAnim));
     if (0.0f < w) {
-        anim->setSubAnim(1, *(cGameAnimMap_TheGameAnimMap->GameAnimMap + posAnim));
+        anim->setSubAnim(1, *(cGameAnimMap::TheGameAnimMap->GameAnimMap + posAnim));
     } else {
         w = -w;
-        anim->setSubAnim(1, *(cGameAnimMap_TheGameAnimMap->GameAnimMap + negAnim));
+        anim->setSubAnim(1, *(cGameAnimMap::TheGameAnimMap->GameAnimMap + negAnim));
     }
     anim->setSubAnimWeight(0, 1.0f - w);
     anim->setSubAnimWeight(1, w);
@@ -369,8 +365,6 @@ bool cRiderAnim::update3Cycle(void* x, cAnimSequence* anim, int negAnim, int cen
 //100%
 INCLUDE_ASM("ai/rideranim", cRiderAnim_update5Cycle);
 #ifdef SKIP_ASM
-extern cGameAnimMap* cGameAnimMap_TheGameAnimMap;
-
 /**
  * Blends two neighbouring animation cycles out of five, chosen by a signed weight.
  *
@@ -414,12 +408,12 @@ bool cRiderAnim::update5Cycle(cAnimSequencer* x, cAnimSequence* anim, float dt, 
         to = negEndAnim;
         w = (weight + 1.0f) * 2.0f;
     }
-    if (*(cGameAnimMap_TheGameAnimMap->GameAnimMap + from) != anim->SubAnims[0].AnimID) {
+    if (*(cGameAnimMap::TheGameAnimMap->GameAnimMap + from) != anim->SubAnims[0].AnimID) {
         float frameFraction = anim->SubAnims[0].Time / anim->SubAnims[0].TotalTime;
-        anim->setSubAnim(0, *(cGameAnimMap_TheGameAnimMap->GameAnimMap + from));
+        anim->setSubAnim(0, *(cGameAnimMap::TheGameAnimMap->GameAnimMap + from));
         anim->setSubAnimTime(0, anim->SubAnims[0].TotalTime * frameFraction);
     }
-    anim->setSubAnim(1, *(cGameAnimMap_TheGameAnimMap->GameAnimMap + to));
+    anim->setSubAnim(1, *(cGameAnimMap::TheGameAnimMap->GameAnimMap + to));
     anim->setSubAnimWeight(0, w);
     anim->setSubAnimWeight(1, 1.0f - w);
     anim->setSubAnimType(0, 1);
@@ -437,12 +431,10 @@ bool cRiderAnim::update5Cycle(cAnimSequencer* x, cAnimSequence* anim, float dt, 
 //100%
 INCLUDE_ASM("ai/rideranim", cRiderAnim_updateIntoCycle);
 #ifdef SKIP_ASM
-extern cGameAnimMap* cGameAnimMap_TheGameAnimMap;
-
 /**
  * Plays an animation once and then switches the sequence to a looping one.
  *
- * While sub-animation 0 is @p intoAnim (mapped through GameAnimMap of cGameAnimMap_TheGameAnimMap) it plays
+ * While sub-animation 0 is @p intoAnim (mapped through GameAnimMap of cGameAnimMap::TheGameAnimMap) it plays
  * once (type 0) by @p dt / 60, and once its time reaches its length it becomes @p cycleAnim, looping (type 1) from time
  * 0. Otherwise sub-animation 0 just advances. Then the blend weight advances, expiring the sequence at its end.
  *
@@ -455,11 +447,11 @@ extern cGameAnimMap* cGameAnimMap_TheGameAnimMap;
  */
 bool cRiderAnim::updateIntoCycle(cAnimSequencer* x, cAnimSequence* anim, float dt, int intoAnim, int cycleAnim)
 {
-    if (anim->SubAnims[0].AnimID == *(cGameAnimMap_TheGameAnimMap->GameAnimMap + intoAnim)) {
+    if (anim->SubAnims[0].AnimID == *(cGameAnimMap::TheGameAnimMap->GameAnimMap + intoAnim)) {
         anim->setSubAnimType(0, 0);
         anim->updateSubAnim(0, dt * (1.0f / 60.0f));
         if (anim->SubAnims[0].Time >= anim->SubAnims[0].TotalTime) {
-            anim->setSubAnim(0, *(cGameAnimMap_TheGameAnimMap->GameAnimMap + cycleAnim));
+            anim->setSubAnim(0, *(cGameAnimMap::TheGameAnimMap->GameAnimMap + cycleAnim));
             anim->setSubAnimType(0, 1);
             anim->setSubAnimTime(0, 0.0f);
         }
@@ -477,7 +469,6 @@ bool cRiderAnim::updateIntoCycle(cAnimSequencer* x, cAnimSequence* anim, float d
 //100%
 INCLUDE_ASM("ai/rideranim", cRiderAnim_onUpdateASYNC_CRUISE3);
 #ifdef SKIP_ASM
-
 /**
  * Update rule 3 of cRiderAnim_updateRule: a three-way cruise blend.
  *
@@ -630,7 +621,6 @@ bool cRiderAnim::onUpdateASYNC_BRAKE(cAnimSequencer* sequencer, cAnimSequence* s
 //100%
 INCLUDE_ASM("ai/rideranim", cRiderAnim_onUpdateASYNC_UBERGRIND);
 #ifdef SKIP_ASM
-
 /**
  * Update rule 10 of cRiderAnim_updateRule: a positive / negative slider.
  *
@@ -723,7 +713,7 @@ bool cRiderAnim::onUpdateASYNC_AIR_ADJ(cAnimSequencer* x, cAnimSequence* anim, f
     case kAID_IntoAirAdjBwd: slot = 167; break;
     case kAID_IntoAirAdjBwdL: slot = 169; break;
     }
-    anim->setSubAnim(1, *(cGameAnimMap_TheGameAnimMap->GameAnimMap + slot));
+    anim->setSubAnim(1, *(cGameAnimMap::TheGameAnimMap->GameAnimMap + slot));
     anim->setSubAnimType(1, 1);
     cRider* rider = Rider;
     float absSlew14 = AbsF(rider->mSlewed[14].cur);
@@ -791,7 +781,6 @@ bool cRiderAnim::onUpdateASYNC_GATEROCK(cAnimSequencer* x, cAnimSequence* anim, 
 //100%
 INCLUDE_ASM("ai/rideranim", cRiderAnim_onUpdateASYNC_HANDPLANT);
 #ifdef SKIP_ASM
-
 /**
  * Update rule 9 of cRiderAnim_updateRule: a positive / negative slider for handplants.
  *
@@ -1281,13 +1270,12 @@ void cRiderAnim::triggerAnimSound(unsigned short soundId)
 INCLUDE_ASM("ai/rideranim", cRiderAnim_mapAIDToGAD);
 #ifdef SKIP_ASM
 extern "C" int cAIAnimEventMap_mapAIDToGAD_4CF8(int, int, int) __asm__("cAIAnimEventMap_mapAIDToGAD");
-extern int cRiderAnimBase_AIAnimEventMap;
 
 /**
  * Maps an AI animation id to the game animation data id for this rider's animation set.
  *
  * The animation filter comes from FERider (its mAnimFilter) when linked to a front-end rider, else from Rider (its
- * mAnimFilter), else 0. The result is cAIAnimEventMap_mapAIDToGAD(cRiderAnimBase_AIAnimEventMap, aid, filter) (On Tour
+ * mAnimFilter), else 0. The result is cAIAnimEventMap_mapAIDToGAD(cRiderAnimBase::AIAnimEventMap, aid, filter) (On Tour
  * cAIAnimEventMap::mapAIDToGAD). Virtual: slot 4 of cRiderAnim_vtbl.
  *
  * @param aid  the AI animation id (tAIAnimID)
@@ -1309,7 +1297,7 @@ int cRiderAnim::mapAIDToGAD(int aid) const
             animFilter = rider->mAnimFilter;
         }
     }
-    return cAIAnimEventMap_mapAIDToGAD_4CF8(cRiderAnimBase_AIAnimEventMap, aid, animFilter);
+    return cAIAnimEventMap_mapAIDToGAD_4CF8(cRiderAnimBase::AIAnimEventMap, aid, animFilter);
 }
 #endif
 

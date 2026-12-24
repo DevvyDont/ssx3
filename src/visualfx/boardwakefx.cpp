@@ -39,6 +39,16 @@
 #include "be/be.h"
 #include "visualfx/splashfx.h"
 #include "worldpainter/worldpainterman.h"
+#include "bx/bxutil.h"
+#include "bx/mathconst.h"
+#include "bx/memory.h"
+#include "bx/ps2main.h"
+#include "object/flagnode.h"
+#include "util/objectinterface.h"
+#include "visualfx/ps2lensfx.h"
+#include "visualfx/sunfx.h"
+#include "visualfx/visualeffectsman.h"
+#include "visualfx/worldlightman.h"
 
 //100%
 INCLUDE_ASM("visualfx/boardwakefx", cBoardWakeFX_cBoardWakeFX);
@@ -58,7 +68,6 @@ struct sVt22_BW {
     sVtEntBW e[22];
 } __attribute__((aligned(8)));
 
-extern char cRider_cScriptObjRider_vtbl[];
 extern "C" void cRider_cRider(void* self);
 extern "C" void cBoardWakeFX_reset(cBoardWakeFX* self);
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
@@ -111,7 +120,6 @@ INCLUDE_ASM("visualfx/boardwakefx", _$_12cBoardWakeFX);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
-void cMemMan_free(void* p);
 
 /**
  * Destroys a board wake effect's arrays: frees the wake segments (mWakeLines) and the point rows (mWakeVerts).
@@ -357,7 +365,6 @@ done:
 INCLUDE_ASM("visualfx/boardwakefx", cBoardWakeFX_render);
 #ifdef SKIP_ASM
 extern char* GrMan_boardwakefx __asm__("GrMan");
-extern int cRenderToggles_m_DisableBoardWake;
 
 struct sGs_DAB8 {
     unsigned int f0_0 : 2;
@@ -484,11 +491,11 @@ public:
 /**
  * Draws a board wake as a strip, fading its alpha from the newest point's age along the strip.
  *
- * Skipped when cRenderToggles_m_DisableBoardWake is set or there are no segments; at most max - 2 segments are drawn.
+ * Skipped when cRenderToggles::m_DisableBoardWake is set or there are no segments; at most max - 2 segments are drawn.
  */
 void cBoardWakeFX::render()
 {
-    if (cRenderToggles_m_DisableBoardWake != 0 || mNumWakeLines == 0)
+    if (cRenderToggles::m_DisableBoardWake != 0 || mNumWakeLines == 0)
         return;
     ((cGfx_DAB8*)GrMan_boardwakefx)->PushState();
     *((cGfx_DAB8*)GrMan_boardwakefx)->stateTop = sDrawState_s_defaultDrawState_DAB8;
@@ -529,10 +536,6 @@ void cBoardWakeFX::render()
 //100%
 INCLUDE_ASM("visualfx/boardwakefx", cBoardWakeFX_fillCurrentSeg);
 #ifdef SKIP_ASM
-
-extern t4Vector t4vect_Zero_DD30 __asm__("t4vect_Zero");
-extern "C" float perlinNoise(int n, float x);
-
 // Places a new segment's head vertex 5 units below @p pos along the ground normal. (Its address is formed before the
 // VU0 arithmetic, as in retail.)
 static inline void placeWakeHead(tBoardWakeVertex* head, const t4Vector& pos, const t4Vector& groundNormal)
@@ -560,7 +563,7 @@ void cBoardWakeFX::fillCurrentSeg(const t4Vector& pos, const t4Vector& forward, 
     float w = mWakeParams.mSpeed * (perlinNoise(3, mWakeRandomnessSeed) * 0.25f + 1.0f);
     tWakeLine* wakeLine = &mWakeLines[mCurrentWakeLine];
     wakeLine->mAge = 0.0f;
-    wakeLine->mVel[0] = t4vect_Zero_DD30;
+    wakeLine->mVel[0] = t4vect_Zero;
     t4Vector dir = Vec4Scale(Vec4Scale(mWakeParams.mForward, -1.0f),
         Vec4Length(mVelocity));
     t4Vector neg = Vec4Scale(mVelocity, -1.0f);
@@ -591,9 +594,7 @@ void cBoardWakeFX::fillCurrentSeg(const t4Vector& pos, const t4Vector& forward, 
 //100%
 INCLUDE_ASM("visualfx/boardwakefx", cBoardWakeFX_createSeg);
 #ifdef SKIP_ASM
-
 // cRenderStateMan::m_state: the per-view render states (visualfx/renderstateman.h, 8 rows of 0xF0 bytes).
-extern tRenderState cRenderStateMan_m_state[];
 
 static inline float wakeClampE058(float v, float lo, float hi)
 {
@@ -611,7 +612,7 @@ static inline float wakeClampE058(float v, float lo, float hi)
  *
  * Advances mWakeRandomnessSeed by 1/30, wrapping at 4, grows mNumWakeLines up to mWakeMaxNumLines and moves
  * mCurrentWakeLine back one place in the ring. mGroundColour is the rider's render-state colour (row
- * kRiderVt_getAIIndex of cRenderStateMan_m_state), doubled and clamped to 0..1. Row 0's vertex at the head gets u =
+ * kRiderVt_getAIIndex of cRenderStateMan::m_state), doubled and clamped to 0..1. Row 0's vertex at the head gets u =
  * mWakeLength * 0.5 wrapped into -32..32 and the colour * 128 as integers; rows 1..4 copy it. Then mWakeLength
  * increments.
  *
@@ -627,7 +628,7 @@ void cBoardWakeFX::createSeg()
         mNumWakeLines++;
     }
     mCurrentWakeLine = (mCurrentWakeLine + mWakeMaxNumLines - 1) % mWakeMaxNumLines;
-    tARGB col = cRenderStateMan_m_state[getAIIndex()].m_colour;
+    tARGB col = cRenderStateMan::m_state[getAIIndex()].m_colour;
     col.A *= 2.0f;
     col.R *= 2.0f;
     col.G *= 2.0f;
@@ -657,9 +658,6 @@ void cBoardWakeFX::createSeg()
 //100%
 INCLUDE_ASM("visualfx/boardwakefx", cWakeParams_Clear);
 #ifdef SKIP_ASM
-
-extern t4Vector t4vect_Zero;
-
 /**
  * Clears a board wake's parameter block: zeroes its three vectors (+0x0, +0x10, +0x20) and the words at +0x30 and
  * +0x34.
@@ -2192,7 +2190,6 @@ void cDynamicSprayFX::reinitEmitters()
 //100%
 INCLUDE_ASM("visualfx/boardwakefx", cDynamicSprayFX_lookUpBones);
 #ifdef SKIP_ASM
-
 /**
  * Looks up the 30 rider bones the spray effect uses and marks the table as filled (mBoneIndiciesValid = 1).
  *
@@ -2349,7 +2346,7 @@ void cDynamicSprayFX::update()
         selectEmittersForLOD();
     }
     int idx = getAIIndex();
-    const tARGB* colourRow = &cRenderStateMan_m_state[idx].m_colour;
+    const tARGB* colourRow = &cRenderStateMan::m_state[idx].m_colour;
     t4Vector groundColour;
     groundColour.x = colourRow->R;
     groundColour.y = colourRow->G;
@@ -2638,9 +2635,6 @@ INCLUDE_ASM("visualfx/boardwakefx", func_002E02B8);
 //100%
 INCLUDE_ASM("visualfx/boardwakefx", cDynamicSprayFX_updateBoardSpray);
 #ifdef SKIP_ASM
-
-extern "C" void cDynamicColourEmitter_update(void* em, void* pos, void* d, void* vel, int alive, float dt);
-
 static inline float wakeLimit0EE8()
 {
     return kph2cps(8.0f);
@@ -2678,8 +2672,6 @@ void cDynamicSprayFX::updateBoardSpray()
 //100%
 INCLUDE_ASM("visualfx/boardwakefx", cDynamicSprayFX_initHeadPuff);
 #ifdef SKIP_ASM
-extern int D_004A3AFC;
-
 // PORT: the seed is reinterpreted as a float in [1,2) through memory (type pun).
 static inline float wakeRand10B8()
 {
@@ -2704,8 +2696,6 @@ void cDynamicSprayFX::initHeadPuff()
 //100%
 INCLUDE_ASM("visualfx/boardwakefx", cDynamicSprayFX_updateHeadPuff);
 #ifdef SKIP_ASM
-extern "C" void cDynamicColourEmitter_update(void* em, void* pos, void* d, void* vel, int alive, float dt);
-
 struct sVec1120 {
     float x, y, z, w;
     sVec1120() {}
@@ -2722,7 +2712,6 @@ struct sMat1120 {
     }
 } __attribute__((aligned(16)));
 
-extern t4Vector t4vect_Origin_1120 __asm__("t4vect_Origin");
 
 
 struct sWakeVtV1120 {
@@ -2907,7 +2896,7 @@ void cDynamicSprayFX::updateHeadPuff()
             mHeadPuffAccum += ((wakeRandE398()) * 6.0f + 18.0f) * dt;
             if (1.0f < mHeadPuffAccum) {
                 mHeadPuffAccum -= 1.0f;
-                mat.v[3] = t4vect_Origin_1120;
+                mat.v[3] = t4vect_Origin;
 #if RETAIL_VTABLES
                 char* sub2 = (char*)&VPTR_AT(static_cast<cRider*>(this), sizeof(cRiderState));
                 sWakeVtV1120* vv = *(sWakeVtV1120**)sub2;
@@ -2938,9 +2927,6 @@ off:
 //100%
 INCLUDE_ASM("visualfx/boardwakefx", cDynamicSprayFX_updateBurst);
 #ifdef SKIP_ASM
-extern "C" void ReportImpact(void*, float);
-
-
 static inline float wakeClamp1598(float v, float lo, float hi)
 {
     float r;
@@ -3072,7 +3058,6 @@ INCLUDE_ASM("visualfx/boardwakefx", cDynamicSprayFX_updateSkidSpray);
 // ---- Shared declarations: one type per real thing, used by the functions below ----
 
 
-extern int D_004A3AFC;
 
 // PORT: the seed is reinterpreted as a float in [1,2) through memory (type pun).
 static inline float wakeRand()
@@ -3081,7 +3066,6 @@ static inline float wakeRand()
     return *(float*)&D_004A3AFC - 1.0f;
 }
 
-extern "C" void cDynamicColourEmitter_update(void* em, void* pos, void* d, void* vel, int alive, float dt);
 
 static inline float wakeRamp1A80(float lo, float range, float v)
 {
@@ -3153,7 +3137,6 @@ void cDynamicSprayFX::updateSkidSpray()
 //100%
 INCLUDE_ASM("visualfx/boardwakefx", cDynamicSprayFX_updatePowderTrail);
 #ifdef SKIP_ASM
-
 static inline float wakeClamp1F70(float v, float lo, float hi)
 {
     float r;
@@ -3222,9 +3205,6 @@ void cDynamicSprayFX::updatePowderTrail()
 //100%
 INCLUDE_ASM("visualfx/boardwakefx", cDynamicSprayFX_updateBodyShed);
 #ifdef SKIP_ASM
-
-extern "C" void cDynamicColourEmitter_update(void* em, void* pos, void* d, void* vel, int alive, float dt);
-
 static inline float wakeClamp2260(float v, float lo, float hi)
 {
     if (v >= lo) {
@@ -3291,7 +3271,6 @@ void cDynamicSprayFX::updateBodyShed()
 //100%
 INCLUDE_ASM("visualfx/boardwakefx", cDynamicSprayFX_recordBurst);
 #ifdef SKIP_ASM
-
 static inline int Carving_23E0(cRider* r)
 {
     return r->mIsInNIS != 0 && r->mHiddenNIS == 0 && r->mNISShowBoardVisualFX != 0;
@@ -3338,8 +3317,6 @@ void cDynamicSprayFX::recordBurst(t4Vector* pos, t4Vector* dir, int surfaceType,
 //100%
 INCLUDE_ASM("visualfx/boardwakefx", cDynamicSprayFX_render);
 #ifdef SKIP_ASM
-
-
 /**
  * Draws a rider's snow spray: renders each enabled emitter that has live particles, when the rider is on screen.
  *
@@ -3723,7 +3700,6 @@ void cLightHalo::Process(tViewInfo& viewInfo)
 //100%
 INCLUDE_ASM("visualfx/boardwakefx", cLensFxMan_cLensFxMan);
 #ifdef SKIP_ASM
-
 extern int cLensFxMan_mbDrawSun;
 
 /**
@@ -3815,8 +3791,6 @@ void cLensFxMan::AddLightHalos(tHaloRecord** halos, int count, int ignored, int 
 //100%
 INCLUDE_ASM("visualfx/boardwakefx", _$_10cLensFxMan);
 #ifdef SKIP_ASM
-extern int cLensFxMan_mbDrawSun;
-
 /**
  * Destroys the lens effects manager: unregisters its graphics-manager callback (GrMan slot 117 with 0, 0), clears
  * cLensFxMan_mbDrawSun (g++ frees the object when bit 0 of its flags is set).
@@ -3832,7 +3806,6 @@ cLensFxMan::~cLensFxMan()
 INCLUDE_ASM("visualfx/boardwakefx", cLensFxMan_render);
 #ifdef SKIP_ASM
 extern "C" void cLensFxMan_ProcessLens(cLensFxMan* self, int i);
-extern "C" void cLensFxMan_DrawLens(cLensFxMan* self, int i);
 
 /**
  * Renders the light halos of one view: processes them (cLensFxMan_ProcessLens), then draws them (cLensFxMan_DrawLens).
@@ -3848,7 +3821,6 @@ void cLensFxMan::render(int i)
 }
 #endif
 
-extern "C" void cLensFxMan_SampleLens(cLensFxMan* self);
 
 //100%
 INCLUDE_ASM("visualfx/boardwakefx", cLensFxMan__drawFrameCallBack__FPv);
@@ -4278,10 +4250,6 @@ void cPlayerIndicatorFX::reset()
 //100%
 INCLUDE_ASM("visualfx/boardwakefx", cPlayerIndicatorFX_update);
 #ifdef SKIP_ASM
-extern "C" float fCos(float x);
-extern float kBeamPulseRate;
-
-
 /**
  * Pulses a player indicator's colour between its two colours with a sine wave, while its rider is active.
  *
@@ -4311,7 +4279,6 @@ void cPlayerIndicatorFX::update()
 //100%
 INCLUDE_ASM("visualfx/boardwakefx", cPlayerIndicatorFX_render);
 #ifdef SKIP_ASM
-
 struct sVtx_3AF8 {
     float s, t, q, pad;
     int r, g, b, a;
@@ -4649,8 +4616,6 @@ cTransitionMan::~cTransitionMan()
 //100%
 INCLUDE_ASM("visualfx/boardwakefx", cTransitionMan_StartTransition);
 #ifdef SKIP_ASM
-
-
 extern "C" void cTransitionMan_EndTransition(cTransitionMan* self);
 
 /**
@@ -4738,7 +4703,6 @@ void cTransitionMan::StartTransitionIn(int initiator, cTransitionObj* transition
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("visualfx/boardwakefx", cTransitionMan_StartTransitionOut);
 #ifdef SKIP_ASM
-
 /**
  * Starts the out part of a screen transition, or adds it to the transition already running.
  *
@@ -4764,10 +4728,6 @@ int cTransitionMan::StartTransitionOut(eTransitionInitiator initiator, cTransiti
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("visualfx/boardwakefx", cTransitionMan_StartTransitionScreenGrab);
 #ifdef SKIP_ASM
-extern "C" void cTransitionMan_StartTransition(void* self, int initiator, cTransitionObj* transitionIn,
-        cTransitionObj* transitionOut, float inTime, float holdTime, float outTime, bool useScreenGrab,
-        float* externalTimePercentage);
-
 /**
  * Starts a transition that plays out over a grab of the current screen.
  *
@@ -4789,8 +4749,6 @@ void cTransitionMan::StartTransitionScreenGrab(eTransitionInitiator initiator, c
 //100%
 INCLUDE_ASM("visualfx/boardwakefx", cTransitionMan_EndTransition);
 #ifdef SKIP_ASM
-
-
 /**
  * Ends the current transition: deletes its in and out objects and resets the transition state.
  *
@@ -4910,13 +4868,6 @@ void cTransitionMan::update()
 //100%
 INCLUDE_ASM("visualfx/boardwakefx", cTransitionMan_render);
 #ifdef SKIP_ASM
-extern "C" void FigureOutTransitionUVs(void);
-
-
-
-
-
-
 static inline void rsSetA47E8(cPS2GraphicsMan* ctx, int mask, int shift, int v)
 {
     ctx->m_pCurrentDrawState->m_bitGroups[1] = (((int)(ctx->m_pCurrentDrawState)->m_bitGroups[1]) & ~mask) | ((v << shift) & mask);
@@ -5012,11 +4963,6 @@ void cTransitionMan::render()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("visualfx/boardwakefx", cTransitionMan_OnStartObjectUse);
 #ifdef SKIP_ASM
-
-extern "C" void cTransitionMan_StartTransition(void* self, int initiator, cTransitionObj* transitionIn,
-        cTransitionObj* transitionOut, float inTime, float holdTime, float outTime, bool useScreenGrab,
-        float* externalTimePercentage);
-
 /**
  * Starts the transition a script object describes when a player starts using it.
  *
@@ -5088,18 +5034,16 @@ int cTransitionMan::IsTransitionPending()
 //100%
 INCLUDE_ASM("visualfx/boardwakefx", cTransitionObj_InitializeBuffers);
 #ifdef SKIP_ASM
-extern int cTransitionObj_mbBufferUsed[];
-
 /**
  * Marks every transition object buffer as free.
  *
- * Clears the four in-use flags at cTransitionObj_mbBufferUsed.
+ * Clears the four in-use flags at cTransitionObj::mbBufferUsed.
  */
 void cTransitionObj::InitializeBuffers()
 {
     int i;
     for (i = 0; i < 4; i++) {
-        cTransitionObj_mbBufferUsed[i] = 0;
+        cTransitionObj::mbBufferUsed[i] = 0;
     }
 }
 #endif
@@ -5111,7 +5055,6 @@ struct sWakePoolEntry {
     char data[0x64];
 };
 
-extern int cTransitionObj_mbBufferUsed[];
 // same object as the unit's later `extern sWakeSlot cTransitionObj_mBuffer[]` (0x64-byte slots)
 extern sWakePoolEntry D_wakePool[] __asm__("cTransitionObj_mBuffer");
 extern sWakePoolEntry* cTransitionObj_operator_new_no_warnings;
@@ -5119,7 +5062,7 @@ extern sWakePoolEntry* cTransitionObj_operator_new_no_warnings;
 /**
  * Allocates a transition object from the fixed pool of four buffers.
  *
- * Returns the first buffer of cTransitionObj_mBuffer whose in-use flag in cTransitionObj_mbBufferUsed is clear,
+ * Returns the first buffer of cTransitionObj_mBuffer whose in-use flag in cTransitionObj::mbBufferUsed is clear,
  * marking it used, or the pointer in cTransitionObj_operator_new_no_warnings when all four are taken.
  *
  * @param size  the object's size (unused: every buffer holds 0x64 bytes)
@@ -5128,8 +5071,8 @@ extern sWakePoolEntry* cTransitionObj_operator_new_no_warnings;
 void* cTransitionObj::operator new(unsigned int size)
 {
     for (int i = 0; i < 4; i++) {
-        if (cTransitionObj_mbBufferUsed[i] == 0) {
-            cTransitionObj_mbBufferUsed[i] = 1;
+        if (cTransitionObj::mbBufferUsed[i] == 0) {
+            cTransitionObj::mbBufferUsed[i] = 1;
             return &D_wakePool[i];
         }
     }
@@ -5145,7 +5088,6 @@ struct sWakeSlot {
 };
 
 extern sWakeSlot cTransitionObj_mBuffer[];
-extern int cTransitionObj_mbBufferUsed[];
 
 /**
  * Returns a transition object's buffer to the fixed pool.
@@ -5163,7 +5105,7 @@ void cTransitionObj::operator delete(void* memory)
     }
     for (i = 0; i < 4; i++) {
         if (&cTransitionObj_mBuffer[i] == memory) {
-            cTransitionObj_mbBufferUsed[i] = 0;
+            cTransitionObj::mbBufferUsed[i] = 0;
             return;
         }
     }
@@ -5187,13 +5129,10 @@ cTransitionObj::cTransitionObj()
 //100%
 INCLUDE_ASM("visualfx/boardwakefx", __8cSnowBoxiiffff);
 #ifdef SKIP_ASM
-
 struct sMatD88 {
     t4Vector r[4];
 };
 
-extern t4Matrix t4mat_Identity;
-int BXrand();
 
 // PORT: PS2-only VU0 inline asm (4x4 matrix copy).
 static inline void wakeCopyMatD88(sMatD88* dst, const sMatD88* src)
@@ -5363,14 +5302,11 @@ cSnowBox::~cSnowBox()
 //100%
 INCLUDE_ASM("visualfx/boardwakefx", cSnowBox_update);
 #ifdef SKIP_ASM
-
 // t4Vector with EA's 4-float constructor.
 struct t4VectorXYZW : t4Vector {
     t4VectorXYZW(float ax, float ay, float az, float aw) { x = ax; y = ay; z = az; w = aw; }
 };
 
-extern t4Vector t4vect_ZAxis_4F50 __asm__("t4vect_ZAxis");     // t4vect::ZAxis
-extern float cSinCosTable_gSinCosTable[];                                      // cSinCosTable::gSinCosTable
 
 static inline float FXRand_4F50(float lo, float hi)
 {
@@ -5465,7 +5401,7 @@ void cSnowBox::update(const tWorldPainterSnowfallParameters& params)
                                                          Vec4Scale(mWindLast, windBlend)),
                                              kTimeDiff));
     Vec4AddInPlaceSplit(mOffset, Vec4ScaleOffsettable(mGravity * params.mGravityMultiplier * kTimeDiff,
-                                                      t4vect_ZAxis_4F50));
+                                                      t4vect_ZAxis));
     x = mOffset.x;
     y = mOffset.y;
     z = mOffset.z;
@@ -5547,9 +5483,9 @@ struct t4MatrixVu0 : t4Matrix {
 // PORT: 128-bit TImode quadword (the PC port needs a 16-byte struct); retail takes the axes' addresses into a register
 // (lui/addiu) before the lqc2, as for a TImode object.
 typedef int cQuad128 __attribute__((mode(TI)));
-extern cQuad128 t4vect_XAxis;
-extern cQuad128 t4vect_YAxis;
-extern cQuad128 t4vect_ZAxis;
+extern cQuad128 t4vect_XAxis_view __asm__("t4vect_XAxis");
+extern cQuad128 t4vect_YAxis_view __asm__("t4vect_YAxis");
+extern cQuad128 t4vect_ZAxis_view __asm__("t4vect_ZAxis");
 
 // PORT: PS2-only VU0 inline asm (4x4 matrix * matrix).
 static inline t4MatrixVu0 wakeMulMat55D8(const t4Matrix& a, const t4Matrix& b)
@@ -5699,22 +5635,22 @@ void cSnowBox::render(t4Matrix& snowMatrix, float x, float y, float z)
     tempVec.w = alpha;
     *(t4Vector*)&info.mColour = tempVec; // the colour as one quadword (tARGB, same layout as t4Vector here)
     if (info.mParticleOffset.x < x + -0.5f) {
-        wakeAddEq55D8(info.mParticleOffset, t4vect_XAxis);
+        wakeAddEq55D8(info.mParticleOffset, t4vect_XAxis_view);
     }
     if (x1 + 0.5f < info.mParticleOffset.x) {
-        wakeSubEq55D8(info.mParticleOffset, t4vect_XAxis);
+        wakeSubEq55D8(info.mParticleOffset, t4vect_XAxis_view);
     }
     if (info.mParticleOffset.y < y + -0.5f) {
-        wakeAddEq55D8(info.mParticleOffset, t4vect_YAxis);
+        wakeAddEq55D8(info.mParticleOffset, t4vect_YAxis_view);
     }
     if (y1 + 0.5f < info.mParticleOffset.y) {
-        wakeSubEq55D8(info.mParticleOffset, t4vect_YAxis);
+        wakeSubEq55D8(info.mParticleOffset, t4vect_YAxis_view);
     }
     if (info.mParticleOffset.z < z + -0.5f) {
-        wakeAddEq55D8(info.mParticleOffset, t4vect_ZAxis);
+        wakeAddEq55D8(info.mParticleOffset, t4vect_ZAxis_view);
     }
     if (z1 + 0.5f < info.mParticleOffset.z) {
-        wakeSubEq55D8(info.mParticleOffset, t4vect_ZAxis);
+        wakeSubEq55D8(info.mParticleOffset, t4vect_ZAxis_view);
     }
     tempVec.x = 1.5f;
     tempVec.y = 1.5f;
@@ -5737,7 +5673,6 @@ void cSnowBox::render(t4Matrix& snowMatrix, float x, float y, float z)
 //100%
 INCLUDE_ASM("visualfx/boardwakefx", cSnowFall_cSnowFall);
 #ifdef SKIP_ASM
-extern "C" void cMemMan_validate(void);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 
 /**
@@ -5820,8 +5755,6 @@ cSnowFall::cSnowFall(int bucket) : cObjNode(bucket)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("visualfx/boardwakefx", _$_9cSnowFall);
 #ifdef SKIP_ASM
-extern "C" void cMemMan_validate(void);
-
 /**
  * Destroys the falling snow: deletes its twelve snow boxes (checking the heap before and after); the cObjNode part does
  * the rest and frees it when asked.
@@ -5841,25 +5774,12 @@ cSnowFall::~cSnowFall()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("visualfx/boardwakefx", cSnowFall_update);
 #ifdef SKIP_ASM
-extern int cSnowfallToggles_m_EnableTest;
-extern float cSnowfallToggles_m_TestSnowIntensity;
-extern float cSnowfallToggles_m_TestWindIntensity;
-extern float cSnowfallToggles_m_TestFlakeSize;
-extern float cSnowfallToggles_m_TestWindRotation;
-extern float cSnowfallToggles_m_TestSnowFlurries;
-extern float cSnowfallToggles_m_SnowGravityMultiplier;
-extern float cSnowfallToggles_m_SnowFluffItensity;
-extern float cSnowfallToggles_m_SnowFluffWindIntensity;
-extern tARGB cSnowfallToggles_m_SnowFlakeColour;  // [O] static tARGB cSnowfallToggles::m_SnowFlakeColour
-extern tARGB cSnowfallToggles_m_SnowFluffColour;  // [O] static tARGB cSnowfallToggles::m_SnowFluffColour
-
-
 /**
  * Updates the falling snow from each view's snow settings, then advances every snow box with its view's
  * settings.
  *
  * The settings (snow and wind intensity, fluff, flake size, wind rotation, flurries, gravity and two colours)
- * come from the debug snowfall toggles when cSnowfallToggles_m_EnableTest is set. Otherwise they come from
+ * come from the debug snowfall toggles when cSnowfallToggles::m_EnableTest is set. Otherwise they come from
  * the render-state manager (entries 6 and 7). The snow intensity also goes to cSplashManager_ReportSnowfall with the view's
  * cGame_getSplashManager object.
  *
@@ -5869,21 +5789,21 @@ void cSnowFall::update()
     tWorldPainterSnowfallParameters params[2];
     unsigned int i;
     for (i = 0; i < SSXApp->Game->ViewMan->m_uiNumView; i++) {
-        if (cSnowfallToggles_m_EnableTest != 0) {
-            params[i].mFlakeRatio = cSnowfallToggles_m_TestSnowIntensity;
-            params[i].mFlakeWindRatio = cSnowfallToggles_m_TestWindIntensity;
-            params[i].mFluffRatio = cSnowfallToggles_m_SnowFluffItensity;
-            params[i].mFluffWindRatio = cSnowfallToggles_m_SnowFluffWindIntensity;
-            params[i].mFlakeSize = cSnowfallToggles_m_TestFlakeSize;
-            params[i].mWindRotation = cSnowfallToggles_m_TestWindRotation;
-            params[i].mSnowFlurries = cSnowfallToggles_m_TestSnowFlurries;
-            params[i].mGravityMultiplier = cSnowfallToggles_m_SnowGravityMultiplier;
-            const tARGB* flakeColour = &cSnowfallToggles_m_SnowFlakeColour;
+        if (cSnowfallToggles::m_EnableTest != 0) {
+            params[i].mFlakeRatio = cSnowfallToggles::m_TestSnowIntensity;
+            params[i].mFlakeWindRatio = cSnowfallToggles::m_TestWindIntensity;
+            params[i].mFluffRatio = cSnowfallToggles::m_SnowFluffItensity;
+            params[i].mFluffWindRatio = cSnowfallToggles::m_SnowFluffWindIntensity;
+            params[i].mFlakeSize = cSnowfallToggles::m_TestFlakeSize;
+            params[i].mWindRotation = cSnowfallToggles::m_TestWindRotation;
+            params[i].mSnowFlurries = cSnowfallToggles::m_TestSnowFlurries;
+            params[i].mGravityMultiplier = cSnowfallToggles::m_SnowGravityMultiplier;
+            const tARGB* flakeColour = &cSnowfallToggles::m_SnowFlakeColour;
             params[i].mFlakeColourA = flakeColour->A;
             params[i].mFlakeColourR = flakeColour->R;
             params[i].mFlakeColourG = flakeColour->G;
             params[i].mFlakeColourB = flakeColour->B;
-            const tARGB* fluffColour = &cSnowfallToggles_m_SnowFluffColour;
+            const tARGB* fluffColour = &cSnowfallToggles::m_SnowFluffColour;
             params[i].mFluffColourA = fluffColour->A;
             params[i].mFluffColourR = fluffColour->R;
             params[i].mFluffColourG = fluffColour->G;
@@ -5922,7 +5842,6 @@ void cSnowFall::update()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("visualfx/boardwakefx", cSnowFall_render);
 #ifdef SKIP_ASM
-
 // The view matrix copy: a t4Matrix assigned through the VU0 registers (lqc2/sqc2), as retail's inlined copy.
 struct t4MatrixVu0Set : t4Matrix {
     t4MatrixVu0Set& operator=(const t4Matrix& o)
@@ -5932,10 +5851,7 @@ struct t4MatrixVu0Set : t4Matrix {
     }
 };
 
-extern int cRenderToggles_m_DisableSnowFall;
-extern int cSnowfallToggles_m_TestAdditive[1];
 extern sDrawState sDrawState_s_defaultDrawState_6008[] __asm__("sDrawState_s_defaultDrawState");
-extern t4Vector t4vect_Origin;
 
 static inline cGameViewMan* riders_6008()
 {
@@ -5959,11 +5875,11 @@ static inline void rsSetB_6008(cPS2GraphicsMan* ctx, int mask, int shift, int v)
  *
  * The boxes of the current view move by that view's camera position change since the last frame
  * (mLastCameraPosition). The cell the boxes draw in starts at the camera direction times 0.6, minus 0.5. Skipped when
- * cRenderToggles_m_DisableSnowFall is set; cSnowfallToggles_m_TestAdditive selects additive blending.
+ * cRenderToggles::m_DisableSnowFall is set; cSnowfallToggles::m_TestAdditive selects additive blending.
  */
 void cSnowFall::render()
 {
-    if (cRenderToggles_m_DisableSnowFall != 0) {
+    if (cRenderToggles::m_DisableSnowFall != 0) {
         return;
     }
     cGameViewMan* views = riders_6008();
@@ -5977,7 +5893,7 @@ void cSnowFall::render()
     *ctx->m_pCurrentDrawState = sDrawState_s_defaultDrawState_6008[0];
     rsSetA_6008(ctx, 0x400000, 22, 1);
     rsSetB_6008(ctx, 0x3E0, 5, 7);
-    if (cSnowfallToggles_m_TestAdditive[0] != 0) {
+    if (cSnowfallToggles::m_TestAdditive[0] != 0) {
         rsSetA_6008(ctx, 0x7C, 2, 7);
     } else {
         rsSetA_6008(ctx, 0x7C, 2, 5);
@@ -6008,7 +5924,6 @@ void cSnowFall::render()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("visualfx/boardwakefx", cSnowFall_readFromReplayFrame);
 #ifdef SKIP_ASM
-
 /**
  * Resets every snow box (cSnowBox_resetWind); despite the name it reads no replay data (it takes no frame).
  *
@@ -6030,7 +5945,6 @@ INCLUDE_ASM("visualfx/boardwakefx", cSpeedBoostFX_cSpeedBoostFX);
 #ifdef SKIP_ASM
 extern "C" void cSpeedBoostFX_reset(cSpeedBoostFX* self);
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
-void* operator new[](unsigned int size, const char* tag, unsigned int flags, int d) __asm__("operator_new__FUi");
 inline void* operator new[](unsigned int, void* p) { return p; }
 
 struct sWakePt_6320 {
@@ -6116,10 +6030,6 @@ INCLUDE_ASM("visualfx/boardwakefx", cSpeedBoostFX_update);
 
 
 
-extern int cPowerUpFXToggles_m_EnableSpeedBoostStreamers;
-extern int cPowerUpFXToggles_m_TestSpeedBoostRibbon;
-extern int cPowerUpFXToggles_m_TestRedRibbon;
-extern int cPowerUpFXToggles_m_TestOrangeRibbon;
 
 static inline float Clamp_66B8(float v, float lo, float hi)
 {
@@ -6230,13 +6140,13 @@ void cSpeedBoostFX::update()
     if (type == eUS_UltraUber) {
         k = 0.01f;
         mCurrentTexture = 61;
-    } else if (0.01f < riderPtr->mPowerUpBoostTimer || cPowerUpFXToggles_m_TestSpeedBoostRibbon != 0) {
+    } else if (0.01f < riderPtr->mPowerUpBoostTimer || cPowerUpFXToggles::m_TestSpeedBoostRibbon != 0) {
         k = 0.01f;
         mCurrentTexture = 60;
-    } else if (type >= 10 || cPowerUpFXToggles_m_TestRedRibbon != 0) {
+    } else if (type >= 10 || cPowerUpFXToggles::m_TestRedRibbon != 0) {
         k = 0.01f;
         mCurrentTexture = 59;
-    } else if (type >= 5 || cPowerUpFXToggles_m_TestOrangeRibbon != 0) {
+    } else if (type >= 5 || cPowerUpFXToggles::m_TestOrangeRibbon != 0) {
         k = 0.005f;
         mCurrentTexture = 58;
     } else {
@@ -6254,7 +6164,7 @@ void cSpeedBoostFX::update()
         mAlpha *= 0.95f;
         trailWidth(this) *= 0.95f;
     }
-    if (cPowerUpFXToggles_m_EnableSpeedBoostStreamers != 0) {
+    if (cPowerUpFXToggles::m_EnableSpeedBoostStreamers != 0) {
         t4Vector pos = mMatrix.row[0];
         Trail_66B8(this, pos, on, k, speed);
     }
@@ -6265,11 +6175,6 @@ void cSpeedBoostFX::update()
 //100%
 INCLUDE_ASM("visualfx/boardwakefx", cSpeedBoostFX_UpdateSpeedBoostTrail);
 #ifdef SKIP_ASM
-
-
-
-
-
 #define WAKE_MAX_E6C08(a, b) ((a) > (b) ? (a) : (b))
 
 static inline t4Vector wakeRowE6C08(cRider* rider, int k)
@@ -6405,9 +6310,6 @@ void cSpeedBoostFX::UpdateSpeedBoostTrail()
 //100%
 INCLUDE_ASM("visualfx/boardwakefx", cSpeedBoostFX_render);
 #ifdef SKIP_ASM
-extern int cPowerUpFXToggles_m_EnableSpeedBoostFX;
-
-
 // The x, y, z of a vertex position from a trail corner (On Tour t4Vector = t3Vector form).
 static inline void setXYZ(t4Vector& v, const t3Vector& p)
 {
@@ -6516,12 +6418,12 @@ static inline void setVtx_7A10(tBxVertex* base, int i, float s, float t, const t
  *
  * The ribbons fade with the square of their distance from the newest point; the strip fades along its length.
  * Nothing is drawn when the trail is empty, short (under 3) or nearly transparent, or when
- * cPowerUpFXToggles_m_EnableSpeedBoostFX is off.
+ * cPowerUpFXToggles::m_EnableSpeedBoostFX is off.
  */
 void cSpeedBoostFX::render()
 {
     if (mStreamBufLen == 0 || mTrailLength < 3.0f || mAlpha < 0.05f
-        || cPowerUpFXToggles_m_EnableSpeedBoostFX == 0)
+        || cPowerUpFXToggles::m_EnableSpeedBoostFX == 0)
         return;
     ((cGfx_DAB8*)GrMan_boardwakefx)->PushState();
     *((cGfx_DAB8*)GrMan_boardwakefx)->stateTop = sDrawState_s_defaultDrawState_DAB8;

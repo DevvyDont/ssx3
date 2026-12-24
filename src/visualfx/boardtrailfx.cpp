@@ -18,6 +18,13 @@
 #include "pc_hook.h"
 #include "units.h"
 #include "ai/rideranim.h"
+#include "bx/bxutil.h"
+#include "bx/cubicspline.h"
+#include "bx/mathconst.h"
+#include "bx/memory.h"
+#include "object/flagnode.h"
+#include "visualfx/ps2lensfx.h"
+#include "visualfx/visualeffectsman.h"
 
 //100%
 INCLUDE_ASM("visualfx/boardtrailfx", cBoardTrailFX_initialize);
@@ -65,7 +72,6 @@ cBoardTrailFX::cBoardTrailFX()
 INCLUDE_ASM("visualfx/boardtrailfx", _$_13cBoardTrailFX);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-void cMemMan_free(void* p);
 
 /**
  * Destroys a board trail effect, freeing its trail vertex buffer (BufVerts[0]).
@@ -80,13 +86,6 @@ cBoardTrailFX::~cBoardTrailFX()
 //100%
 INCLUDE_ASM("visualfx/boardtrailfx", cBoardTrailFX_reset);
 #ifdef SKIP_ASM
-
-extern t4Vector t4vect_Origin;
-extern t4Vector t4vect_Zero;
-extern float cBoardTrail_m_BaseU;
-extern float cBoardTrail_m_InnerU;
-extern float cBoardTrail_m_OuterU;
-
 /**
  * Resets a board trail's state and the texture data of its six vertex strips.
  *
@@ -111,12 +110,12 @@ void cBoardTrailFX::reset()
     DelaySampling = 0;
     for (int i = 0; i < 54; i++) {
         float vCoord = (float)(i & 1);
-        ((float*)BufVerts[2])[i * 12] = cBoardTrail_m_OuterU;
-        ((float*)BufVerts[0])[i * 12] = cBoardTrail_m_InnerU;
-        ((float*)BufVerts[3])[i * 12] = cBoardTrail_m_BaseU;
-        ((float*)BufVerts[4])[i * 12] = 1.0f - cBoardTrail_m_BaseU;
-        ((float*)BufVerts[1])[i * 12] = 1.0f - cBoardTrail_m_InnerU;
-        ((float*)BufVerts[5])[i * 12] = 1.0f - cBoardTrail_m_OuterU;
+        ((float*)BufVerts[2])[i * 12] = cBoardTrail::m_OuterU;
+        ((float*)BufVerts[0])[i * 12] = cBoardTrail::m_InnerU;
+        ((float*)BufVerts[3])[i * 12] = cBoardTrail::m_BaseU;
+        ((float*)BufVerts[4])[i * 12] = 1.0f - cBoardTrail::m_BaseU;
+        ((float*)BufVerts[1])[i * 12] = 1.0f - cBoardTrail::m_InnerU;
+        ((float*)BufVerts[5])[i * 12] = 1.0f - cBoardTrail::m_OuterU;
         ((float*)BufVerts[2])[i * 12 + 1] = ((float*)BufVerts[0])[i * 12 + 1] = ((float*)BufVerts[3])[i * 12 + 1] = ((float*)BufVerts[4])[i * 12 + 1] = ((float*)BufVerts[1])[i * 12 + 1] = ((float*)BufVerts[5])[i * 12 + 1] = vCoord;
         ((float*)BufVerts[2])[i * 12 + 2] = ((float*)BufVerts[0])[i * 12 + 2] = ((float*)BufVerts[3])[i * 12 + 2] = ((float*)BufVerts[4])[i * 12 + 2] = ((float*)BufVerts[1])[i * 12 + 2] = ((float*)BufVerts[5])[i * 12 + 2] = 1.0f;
     }
@@ -126,8 +125,6 @@ void cBoardTrailFX::reset()
 //100%
 INCLUDE_ASM("visualfx/boardtrailfx", cBoardTrailFX_shouldSample);
 #ifdef SKIP_ASM
-
-
 // Same test as cBoardTrailFX_shouldPlow's boardTrailCanDraw.
 static inline int boardTrailCanDraw_86F0(char* vvr)
 {
@@ -177,10 +174,6 @@ bool cBoardTrailFX::shouldSample(float dirDot)
 INCLUDE_ASM("visualfx/boardtrailfx", cBoardTrailFX_shouldPlow);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern float cBoardTrail_m_PackedDepthScale;
-extern float cBoardTrail_m_LooseDepthScale;
-extern float cBoardTrail_m_PowderDepthScale;
-extern float cBoardTrail_m_DeepPowderDepthScale;
 
 static inline int boardTrailCanDraw(cRider* r)
 {
@@ -196,9 +189,9 @@ static inline int boardTrailCanDraw(cRider* r)
  * 2's animation (cRiderAnimBase_getCurrentAnimID on mRiderAnim) is kAID_GetGoing and tEventFlags_isSet1 on its sequence
  * (+0xB0) is true for 0 but false for 1, there is no trail either.
  *
- * Then by mSurfaceType: loose snow sets cBoardTrail_m_LooseDepthScale (0); packed snow, water, slush and sand set
- * cBoardTrail_m_PackedDepthScale (5); powder and eST_Impassable (13) set cBoardTrail_m_PowderDepthScale (-20); deep
- * powder sets cBoardTrail_m_DeepPowderDepthScale (-40). Any other surface gives no trail. cBoardTrailFX_update closes
+ * Then by mSurfaceType: loose snow sets cBoardTrail::m_LooseDepthScale (0); packed snow, water, slush and sand set
+ * cBoardTrail::m_PackedDepthScale (5); powder and eST_Impassable (13) set cBoardTrail::m_PowderDepthScale (-20); deep
+ * powder sets cBoardTrail::m_DeepPowderDepthScale (-40). Any other surface gives no trail. cBoardTrailFX_update closes
  * the trail when it returns false.
  *
  * @return true when a trail is laid, otherwise false
@@ -224,20 +217,20 @@ bool cBoardTrailFX::shouldPlow()
         return false;
     switch (mSurfaceType) {
     case eST_Snow_Loose:
-        CurDepth = cBoardTrail_m_LooseDepthScale;
+        CurDepth = cBoardTrail::m_LooseDepthScale;
         return true;
     case eST_Snow_Packed:
     case eST_Water_Surface:
     case eST_Slush_Surface:
     case eST_Sand_Surface:
-        CurDepth = cBoardTrail_m_PackedDepthScale;
+        CurDepth = cBoardTrail::m_PackedDepthScale;
         return true;
     case eST_Snow_Powder:
     case eST_Impassable:
-        CurDepth = cBoardTrail_m_PowderDepthScale;
+        CurDepth = cBoardTrail::m_PowderDepthScale;
         return true;
     case eST_Snow_DeepPowder:
-        CurDepth = cBoardTrail_m_DeepPowderDepthScale;
+        CurDepth = cBoardTrail::m_DeepPowderDepthScale;
         return true;
     }
     return false;
@@ -306,15 +299,7 @@ struct sBTRSRow_8938 {
 
 // cRenderStateMan_m_state: the lens/surface table, 8 rows of 0xF0 bytes (config size 0x780); sBTRSRow_8938 views a row from its +0x28 field
 extern char cRenderStateMan_m_state[];
-extern float cBoardTrail_m_InnerWidthScale;
-extern float cBoardTrail_m_OuterWidthScale;
-extern float cBoardTrail_m_HeightScale;
-extern float cBoardTrail_m_Depth2HeightScale;
-extern float cBoardTrail_m_InnerPositionJitter;
-extern float cBoardTrailFX_groundOffset;
-extern float cBoardTrailFX_minStepLength;
 extern int D_004A3AFC;
-extern "C" float func_0031C228(float);
 // Decides whether the trail starts a new segment this frame.
 extern "C" bool cBoardTrailFX_shouldSample_8938(sBTrail_8938* self, float d) __asm__("cBoardTrailFX_shouldSample");
 
@@ -429,7 +414,7 @@ extern "C" void cBoardTrailFX_update(sBTrail_8938* self)
         self->head = (self->head + 3) % kTrailNumSeg;
         prev = (self->head + kTrailNumSeg - 1) % kTrailNumSeg;
     }
-    self->lift = cBoardTrail_m_HeightScale - self->fade * cBoardTrail_m_Depth2HeightScale;
+    self->lift = cBoardTrail::m_HeightScale - self->fade * cBoardTrail::m_Depth2HeightScale;
     t4Vector pts[4];
     const t4Vector& pos = btBoneRow(RIDER_8938(self), RIDER_8938(self)->mBoneBoardChild, 3);
     const t4Vector& side = btBoneRow(RIDER_8938(self), RIDER_8938(self)->mBoneBoardChild, 2);
@@ -499,36 +484,36 @@ extern "C" void cBoardTrailFX_update(sBTrail_8938* self)
     if (sideDist0 < sideDist1 && sideDist3 < sideDist1 && sideDist2 < sideDist1) {
         top = Vec4Sub(pts[1], Vec4Scale(RIDER_8938(self)->mGroundNormal,
                                         Vec4Dot(RIDER_8938(self)->mGroundNormal, contactToPt1) -
-                                            cBoardTrailFX_groundOffset));
+                                            cBoardTrailFX::groundOffset));
     } else if (sideDist1 < sideDist0 && sideDist3 < sideDist0 && sideDist2 < sideDist0) {
         top = Vec4Sub(pts[0], Vec4Scale(RIDER_8938(self)->mGroundNormal,
                                         Vec4Dot(RIDER_8938(self)->mGroundNormal, contactToPt0) -
-                                            cBoardTrailFX_groundOffset));
+                                            cBoardTrailFX::groundOffset));
     } else if (sideDist1 < sideDist3 && sideDist0 < sideDist3 && sideDist2 < sideDist3) {
         top = Vec4Sub(pts[3], Vec4Scale(RIDER_8938(self)->mGroundNormal,
                                         Vec4Dot(RIDER_8938(self)->mGroundNormal, contactToPt3) -
-                                            cBoardTrailFX_groundOffset));
+                                            cBoardTrailFX::groundOffset));
     } else {
         top = Vec4Sub(pts[2], Vec4Scale(RIDER_8938(self)->mGroundNormal,
                                         Vec4Dot(RIDER_8938(self)->mGroundNormal, contactToPt2) -
-                                            cBoardTrailFX_groundOffset));
+                                            cBoardTrailFX::groundOffset));
     }
     if (sideDist1 < sideDist0 && sideDist1 < sideDist3 && sideDist1 < sideDist2) {
         bot = Vec4Sub(pts[1], Vec4Scale(RIDER_8938(self)->mGroundNormal,
                                         Vec4Dot(RIDER_8938(self)->mGroundNormal, contactToPt1) -
-                                            cBoardTrailFX_groundOffset));
+                                            cBoardTrailFX::groundOffset));
     } else if (sideDist0 < sideDist1 && sideDist0 < sideDist3 && sideDist0 < sideDist2) {
         bot = Vec4Sub(pts[0], Vec4Scale(RIDER_8938(self)->mGroundNormal,
                                         Vec4Dot(RIDER_8938(self)->mGroundNormal, contactToPt0) -
-                                            cBoardTrailFX_groundOffset));
+                                            cBoardTrailFX::groundOffset));
     } else if (sideDist3 < sideDist1 && sideDist3 < sideDist0 && sideDist3 < sideDist2) {
         bot = Vec4Sub(pts[3], Vec4Scale(RIDER_8938(self)->mGroundNormal,
                                         Vec4Dot(RIDER_8938(self)->mGroundNormal, contactToPt3) -
-                                            cBoardTrailFX_groundOffset));
+                                            cBoardTrailFX::groundOffset));
     } else {
         bot = Vec4Sub(pts[2], Vec4Scale(RIDER_8938(self)->mGroundNormal,
                                         Vec4Dot(RIDER_8938(self)->mGroundNormal, contactToPt2) -
-                                            cBoardTrailFX_groundOffset));
+                                            cBoardTrailFX::groundOffset));
     }
     t4Vector et = Vec4Sub(top, RIDER_8938(self)->mGroundContactPoint);
     t4Vector eb = Vec4Sub(bot, RIDER_8938(self)->mGroundContactPoint);
@@ -538,9 +523,9 @@ extern "C" void cBoardTrailFX_update(sBTrail_8938* self)
     float sb = Vec4Dot(eb, across);
     if (RIDER_8938(self)->getMotionState() == MS_Wipeout) {
         top = Vec4Add(Vec4Add(RIDER_8938(self)->mGroundContactPoint, Vec4Scale(across, st * 0.75f)),
-                      Vec4Scale(RIDER_8938(self)->mGroundNormal, cBoardTrailFX_groundOffset));
+                      Vec4Scale(RIDER_8938(self)->mGroundNormal, cBoardTrailFX::groundOffset));
         bot = Vec4Add(Vec4Add(RIDER_8938(self)->mGroundContactPoint, Vec4Scale(across, sb * 0.75f)),
-                      Vec4Scale(RIDER_8938(self)->mGroundNormal, cBoardTrailFX_groundOffset));
+                      Vec4Scale(RIDER_8938(self)->mGroundNormal, cBoardTrailFX::groundOffset));
     }
     self->strip[2][self->head].pos = top;
     self->strip[0][self->head].pos = top;
@@ -559,7 +544,7 @@ extern "C" void cBoardTrailFX_update(sBTrail_8938* self)
         k *= speed * 0.0036000002f;
     }
     t4Vector ground = Vec4Add(RIDER_8938(self)->mGroundContactPoint,
-                              Vec4Scale(RIDER_8938(self)->mGroundNormal, cBoardTrailFX_groundOffset));
+                              Vec4Scale(RIDER_8938(self)->mGroundNormal, cBoardTrailFX::groundOffset));
     t4Vector mid;
     if (ft < fb) {
         mid = Vec4Add(ground, Vec4Scale(dir, k * ft));
@@ -569,8 +554,8 @@ extern "C" void cBoardTrailFX_update(sBTrail_8938* self)
     t4Vector topEdge = Vec4Add(mid, Vec4Scale(across, st));
     t4Vector botEdge = Vec4Add(mid, Vec4Scale(across, sb));
     t4Vector n = Vec4Normalize(Vec4Sub(botEdge, topEdge));
-    t4Vector innerWidth = Vec4Scale(n, cBoardTrail_m_InnerWidthScale);
-    t4Vector outerWidth = Vec4Scale(Vec4Scale(n, cBoardTrail_m_OuterWidthScale),
+    t4Vector innerWidth = Vec4Scale(n, cBoardTrail::m_InnerWidthScale);
+    t4Vector outerWidth = Vec4Scale(Vec4Scale(n, cBoardTrail::m_OuterWidthScale),
                                     AbsF(MinOf(RIDER_8938(self)->SnowOffset, 0.0f)) + 10.0f);
     t4Vector w = Vec4Scale(RIDER_8938(self)->mGroundNormal, self->lift);
     t4Vector h = Vec4Scale(RIDER_8938(self)->mGroundNormal, MinOf(RIDER_8938(self)->SnowOffset, 0.0f));
@@ -598,9 +583,9 @@ extern "C" void cBoardTrailFX_update(sBTrail_8938* self)
     if (back0) {
         if (back1) {
             self->strip[0][self->head].pos = self->strip[2][self->head].pos = self->strip[3][self->head].pos =
-                Vec4Add(self->strip[0][prev].pos, Vec4Scale(dir, cBoardTrailFX_minStepLength));
+                Vec4Add(self->strip[0][prev].pos, Vec4Scale(dir, cBoardTrailFX::minStepLength));
             self->strip[1][self->head].pos = self->strip[5][self->head].pos = self->strip[4][self->head].pos =
-                Vec4Add(self->strip[1][prev].pos, Vec4Scale(dir, cBoardTrailFX_minStepLength));
+                Vec4Add(self->strip[1][prev].pos, Vec4Scale(dir, cBoardTrailFX::minStepLength));
         } else {
             self->strip[0][self->head].pos = self->strip[2][self->head].pos = self->strip[3][self->head].pos =
                 self->strip[1][self->head].pos;
@@ -628,8 +613,8 @@ extern "C" void cBoardTrailFX_update(sBTrail_8938* self)
     if (cBoardTrailFX_shouldSample_8938(self, Vec4Dot(dir, self->lastDir))) {
         int h = self->head;
         self->side = across;
-        self->w1 = btRandScale(cBoardTrail_m_InnerPositionJitter) + 1.0f;
-        self->w2 = btRandScale(cBoardTrail_m_InnerPositionJitter) + 1.0f;
+        self->w1 = btRandScale(cBoardTrail::m_InnerPositionJitter) + 1.0f;
+        self->w2 = btRandScale(cBoardTrail::m_InnerPositionJitter) + 1.0f;
         self->head = (h + 1) % kTrailNumSeg;
         btGrow(self);
         for (int i = 0; i < 6; i++) {
@@ -649,9 +634,6 @@ extern "C" void cBoardTrailFX_update(sBTrail_8938* self)
 //100%
 INCLUDE_ASM("visualfx/boardtrailfx", cBoardTrailFX_render);
 #ifdef SKIP_ASM
-extern int cRenderToggles_m_DisableBoardTrail;
-extern int cRenderToggles_m_DisableAIBoardTrail;
-
 // cGraphicsMan's draw-state stack, inline (cGraphicsMan::PushDrawState / PopDrawState are the out-of-line copies):
 // push copies the current draw state into the next entry and makes it current, pop steps back one entry.
 static inline void pushDrawState_A480(cPS2GraphicsMan* graphicsMan)
@@ -668,15 +650,15 @@ static inline void popDrawState_A480(cPS2GraphicsMan* graphicsMan)
 /**
  * Board trail render stub: pushes and pops a draw state but draws nothing.
  *
- * Returns early when cRenderToggles_m_DisableBoardTrail is set, when cRenderToggles_m_DisableAIBoardTrail is set and the rider part's virtual slot 9 is true,
- * or with fewer than 2 segments (BufLen).
+ * Returns early when cRenderToggles::m_DisableBoardTrail is set, when cRenderToggles::m_DisableAIBoardTrail is set and
+ * the rider part's virtual slot 9 is true, or with fewer than 2 segments (BufLen).
  */
 void cBoardTrailFX::render()
 {
-    if (cRenderToggles_m_DisableBoardTrail != 0) {
+    if (cRenderToggles::m_DisableBoardTrail != 0) {
         return;
     }
-    if (cRenderToggles_m_DisableAIBoardTrail != 0) {
+    if (cRenderToggles::m_DisableAIBoardTrail != 0) {
         if (isComputer()) {
             return;
         }
@@ -692,15 +674,14 @@ void cBoardTrailFX::render()
 //100%
 INCLUDE_ASM("visualfx/boardtrailfx", renderBoardTrails);
 #ifdef SKIP_ASM
-extern int cBoardTrail_m_NumFadeSegments;
-
 /**
  * Draws the board trails of several riders in one batch through the graphics manager.
  *
  * Pushes a render state, then for each trail (a cBoardTrailFX, cRiderHandler + 0x520) with at least 2 samples (+0x90)
  * builds a 0x14-byte strip record: the vertex ring (+0x10), the start index in the 54-entry ring derived from the head
- * (+0x8C), the length (samples - 2, at most 48), 0 and 1 / cBoardTrail_m_NumFadeSegments (1/16). At most 16 strips are kept. Passes them
- * to GrMan's virtual slot 89 (strips, count) and pops the state. cAI_render calls it with every rider's trail.
+ * (+0x8C), the length (samples - 2, at most 48), 0 and 1 / cBoardTrail::m_NumFadeSegments (1/16). At most 16 strips
+ * are kept. Passes them to GrMan's virtual slot 89 (strips, count) and pops the state. cAI_render calls it with every
+ * rider's trail.
  *
  * @param trails  array of trail pointers
  * @param n  number of entries in @p trails
@@ -725,7 +706,7 @@ extern "C" void renderBoardTrails(char** trails, int n)
         }
         if (cnt < 2) continue;
         int st = start % 54;
-        float sc = 1.0f / (float)cBoardTrail_m_NumFadeSegments;
+        float sc = 1.0f / (float)cBoardTrail::m_NumFadeSegments;
         if (count < 16) {
             (*(char**)&strips[count].verts) = (char*)&trail->BufVerts[0];
             strips[count].startIndex = st;
@@ -843,7 +824,6 @@ void cCutSceneTransitionMan::EndCutScene(float fadeTime)
 //100%
 INCLUDE_ASM("visualfx/boardtrailfx", cCutSceneTransitionMan_ForceToRegularMode);
 #ifdef SKIP_ASM
-
 /**
  * Switches the screen straight back to regular (non cut-scene) mode.
  *
@@ -863,7 +843,6 @@ void cCutSceneTransitionMan::ForceToRegularMode()
 //100%
 INCLUDE_ASM("visualfx/boardtrailfx", cCutSceneTransitionMan_ForceToCutSceneMode);
 #ifdef SKIP_ASM
-
 /**
  * Switches the screen straight into cut-scene mode.
  *
@@ -954,9 +933,6 @@ void cCutSceneTransitionMan::update()
 //100%
 INCLUDE_ASM("visualfx/boardtrailfx", cCutSceneTransitionMan_FindTVParameters);
 #ifdef SKIP_ASM
-
-
-
 /**
  * Saves the current TV display format and derives the cut-scene format from it.
  *
@@ -1052,8 +1028,6 @@ void cTrickBoostFX::reset()
 //100%
 INCLUDE_ASM("visualfx/boardtrailfx", cTrickBoostFX_update);
 #ifdef SKIP_ASM
-extern int cPowerUpFXToggles_m_TestTrickBoost;
-
 struct sV4_2EADD0
 {
     float x, y, z, w;
@@ -1155,7 +1129,7 @@ static inline sV4_2EADD0 Scale_2EADD0(const sV4_2EADD0& v, float s)
 /**
  * Records the board outline for the trick boost effect while the rider's trick power-up runs.
  *
- * While mPowerUpTrickTimer (+0x2EC) is positive (or cPowerUpFXToggles_m_TestTrickBoost is set) it drives an
+ * While mPowerUpTrickTimer (+0x2EC) is positive (or cPowerUpFXToggles::m_TestTrickBoost is set) it drives an
  * effect in the rider handler at +0xD30 (cPlayerLights_BoardIsAdditive, cPlayerLights_AddDirectional; blue, size 2). In the air (motion
  * state 1) it stores a 140 x 36 quad around the board bone in a ring of 3 (up to 3 kept), plus two points 12
  * to each side; otherwise the count drops to 0.
@@ -1163,7 +1137,7 @@ static inline sV4_2EADD0 Scale_2EADD0(const sV4_2EADD0& v, float s)
 void cTrickBoostFX::update()
 {
     float speed = mPowerUpTrickTimer;
-    if (cPowerUpFXToggles_m_TestTrickBoost != 0)
+    if (cPowerUpFXToggles::m_TestTrickBoost != 0)
         speed = 10.0f;
     float zeroF = 0.0f;
     if (zeroF < speed)
@@ -1212,10 +1186,6 @@ void cTrickBoostFX::update()
 //100%
 INCLUDE_ASM("visualfx/boardtrailfx", cTrickBoostFX_render);
 #ifdef SKIP_ASM
-
-extern sDrawState sDrawState_s_defaultDrawState;
-
-
 struct sTrailCol_B198 {
     float a;
     float r;
@@ -1254,7 +1224,7 @@ void cTrickBoostFX::render()
         return;
     }
     pushDrawState_B198(GrMan);
-    *GrMan->m_pCurrentDrawState = sDrawState_s_defaultDrawState;
+    *GrMan->m_pCurrentDrawState = sDrawState::s_defaultDrawState;
     int tex = GrMan->_EffectTexMap[62];
     short* texSlot = &GrMan->m_pCurrentDrawState->m_textureState.m_texid[0];
     *texSlot = tex;
@@ -1307,10 +1277,6 @@ void cTrickBoostFX::render()
 //100%
 INCLUDE_ASM("visualfx/boardtrailfx", FigureOutTransitionUVs);
 #ifdef SKIP_ASM
-extern float gVStart;
-extern float gVEnd;
-extern float gVHeight;
-
 /**
  * Reads the screen rectangle from the graphics manager and stores the transition texture coordinates derived from it.
  *
@@ -1340,12 +1306,7 @@ struct sBTRect4 {
     float x, y, z, w;
 };
 
-extern float gUStart;
-extern float gUWidth;
-extern float gVStart;
-extern float gVHeight;
 
-extern "C" void func_002EB938(sBTRect4* pos, sBTRect4* rect, const tARGB* color, float f);
 
 /**
  * Draws the fade transition: a full-screen (640x480) rectangle in the fade colour with its alpha scaled by @p amount.
@@ -1396,14 +1357,6 @@ cWipe_TObj::cWipe_TObj(tARGB colour, int horizontalDir, int verticalDir)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("visualfx/boardtrailfx", cWipe_TObj_Draw);
 #ifdef SKIP_ASM
-extern float gUStart;
-extern float gUEnd;
-extern float gUWidth;
-extern float gVStart;
-extern float gVEnd;
-extern float gVHeight;
-extern "C" void func_002EB938(sBTRect4* pos, sBTRect4* rect, const tARGB* color, float f);
-
 /**
  * Draws the wipe transition: a full-screen rectangle in the wipe colour slid in from the side by @p amount.
  *
@@ -1480,8 +1433,6 @@ cCircle_TObj::cCircle_TObj(tARGB screenColour, float originX, float originY)
 //100%
 INCLUDE_ASM("visualfx/boardtrailfx", cCircle_TObj_cCircle_TObj);
 #ifdef SKIP_ASM
-unsigned int BXrand();
-
 /**
  * Constructs a circle transition object with a colour and a random circle centre.
  *
@@ -1556,21 +1507,15 @@ INCLUDE_ASM("visualfx/boardtrailfx", cCircle_TObj_Draw);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
-extern "C" void func_002EB938(sBTRect4* pos, sBTRect4* rect, const tARGB* color, float f);
 
-extern float gUStart;
 
-extern float gUWidth;
 
-extern float gVStart;
 
-extern float gVHeight;
 
 // InitVertex = On Tour InitVertex(tBxVertex&, float x, float y, const tARGB&); float view of its vertex, same
 // parameter order as its definition in this unit (EABI gives the same registers for any interleaving).
 extern "C" void InitVertex_C060(float* out, float* col, float x, float y) __asm__("InitVertex");
 
-extern float cSinCosTable_gSinCosTable[];
 
 
 static inline float clampBT(float v, float lo, float hi)

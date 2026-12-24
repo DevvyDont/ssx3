@@ -6,13 +6,16 @@
 #include "render/graphicsman.h"
 #include "render/ps2graphicsman.h"
 #include "placementnew.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "ealib/mem.h"
+#include "fe/ovstate.h"
+#include "libc.h"
+#include "visualfx/splashfx.h"
 
 //100%
 INCLUDE_ASM("render/ps2graphicsman", cTextureMan_NewNonBindTexID);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-
-
 /**
  * Takes a free texture id from the texture manager and allocates its texture info.
  *
@@ -39,9 +42,6 @@ int cTextureMan::NewNonBindTexID()
 //100%
 INCLUDE_ASM("render/ps2graphicsman", cTextureMan_DeleteNonBindTexID);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-
-
 /**
  * Frees a non-bound texture id: deletes its texture info and returns the slot to the free list.
  *
@@ -79,8 +79,6 @@ void cTextureMan::PurgeNonBindTexIDs()
 //100%
 INCLUDE_ASM("render/ps2graphicsman", cTextureMan_NewBindTexID);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-
 /**
  * Allocates the texture info for a texture id the caller chose.
  *
@@ -101,9 +99,6 @@ void cTextureMan::NewBindTexID(int id)
 //100%
 INCLUDE_ASM("render/ps2graphicsman", cTextureMan_DeleteBindTexID);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-
-
 /**
  * Frees a bound texture id: deletes its texture info, clears the slot and decrements the bound count (+0x0).
  *
@@ -136,7 +131,6 @@ void cTextureMan::PurgeBindTexIDs()
 }
 #endif
 
-extern "C" void vramHeap_init(void*, int, int, void*);
 
 //100%
 INCLUDE_ASM("render/ps2graphicsman", cTextureMan_initTempHeap__FPvii);
@@ -161,7 +155,6 @@ void cTextureMan::initTempHeap(int start, int size)
 //100%
 INCLUDE_ASM("render/ps2graphicsman", cTextureMan_purgeAll);
 #ifdef SKIP_ASM
-extern "C" void vramHeap_freeUnlockedBlocks(void* p);
 // PORT: the unit defines cTextureMan_PurgeBindTexIDs(void), but this caller passes self.
 void cPSPGraphicsMan_PurgeBindTexIDs_1(void* self) __asm__("cTextureMan_PurgeBindTexIDs");
 
@@ -225,12 +218,6 @@ int cTextureMan::allocLockedPages(int size)
 //100%
 INCLUDE_ASM("render/ps2graphicsman", cTextureMan_AddTexture);
 #ifdef SKIP_ASM
-extern "C" int vramHeap_allocBlock(void* heap, int size, int idx, int other, int a4, int a5);
-extern "C" void* MEM_copy(void*, void*, int);
-extern "C" char* strncpy(char* dst, const char* src, unsigned int n);
-// PORT: operator_new__FUi is the game's tagged allocator (size, tag, flags, d); bound by asm label
-void* operator_new_7440(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-
 // PORT: PS2-only MMI count-leading-sign-bits (plzcw) = floor(log2(x)); off-PS2 use a clz builtin.
 // Volatile: the target keeps each log2 in order (zero-extend, plzcw, truncate).
 // Volatile: the target keeps each log2 in order (zero-extend, plzcw, truncate) before the next.
@@ -436,7 +423,7 @@ int cTextureMan::AddTexture(void* pixelData, void* texName, int texWidth, int te
         tex->mVRAMSize = vram;
         tex->mSize = size;
         if (tex->mMemAlloc != 0) {
-            void* copy = operator_new_7440(size, name, TexMemType | 0x05000000, 0);
+            void* copy = operator_new(size, name, TexMemType | 0x05000000, 0);
             tex->mpTexels = copy;
             MEM_copy(copy, data, size);
         } else {
@@ -451,7 +438,7 @@ int cTextureMan::AddTexture(void* pixelData, void* texName, int texWidth, int te
     if (clut != 0 && (esz = clutEntryBytes_7440(clutFmt)) != 0) {
         int entries = (unsigned int)(tex->mFormat - 11) <= 1 ? 0x10 : 0x100;
         if (tex->mMemAlloc != 0) {
-            void* copy = operator_new_7440(0x400, name, TexMemType | 0x05000000, 0);
+            void* copy = operator_new(0x400, name, TexMemType | 0x05000000, 0);
             tex->mCLUTData = copy;
             MEM_copy(copy, clut, entries * esz);
         } else {
@@ -541,9 +528,6 @@ void cTextureMan::unlockTexture(int i)
 //100%
 INCLUDE_ASM("render/ps2graphicsman", cTextureMan_RemoveTexture);
 #ifdef SKIP_ASM
-void cMemMan_free(void* p);
-extern "C" void vramHeap_freeBlock(void* self, int id);
-
 static inline void fill7BC0(int* p, int v)
 {
     for (int i = 1; i >= 0; i--) {
@@ -613,7 +597,6 @@ int cTextureMan::AddLockedFrameTexture(int width, int height, int format)
 //100%
 INCLUDE_ASM("render/ps2graphicsman", cTextureMan_SetNewTextureData);
 #ifdef SKIP_ASM
-extern "C" void* MEM_copy(void*, void*, int);
 extern "C" void cTextureMan_dropVramCopy(cTextureMan* self, int idx);
 
 /**
@@ -695,7 +678,6 @@ void cTextureMan::LockFrameToTexture(int idx, ulong** pp)
 //100%
 INCLUDE_ASM("render/ps2graphicsman", cTextureMan_ShadowClearLockTexture);
 #ifdef SKIP_ASM
-
 union sFloatBits7F18 {
     float f;
     int i;
@@ -748,10 +730,8 @@ void cTextureMan::ShadowClearLockTexture(int idx, float* color, ulong** pp)
 //100%
 INCLUDE_ASM("render/ps2graphicsman", cTextureMan_appendFixedPacketRef);
 #ifdef SKIP_ASM
-extern char cTextureMan_fixedPacket[];
-
 /**
- * Appends a DMA ref tag that sends the fixed 0x22-quadword packet cTextureMan_fixedPacket.
+ * Appends a DMA ref tag that sends the fixed 0x22-quadword packet cTextureMan::fixedPacket.
  *
  * Writes the tag at *@p pkt and advances it by one quadword. The texture upload builders (cTextureMan_buildPixelUpload, cTextureMan_buildClutUpload)
  * and several draw paths in render/graphicsman and render/lightman end their uploads with it.
@@ -761,7 +741,7 @@ extern char cTextureMan_fixedPacket[];
 // PORT: 64-bit `ulong` DMA tag, pointer packed into the upper word
 void cTextureMan::appendFixedPacketRef(ulong** pkt)
 {
-    (*pkt)[0] = ((ulong)(int)cTextureMan_fixedPacket << 32) | 0x30000022;
+    (*pkt)[0] = ((ulong)(int)cTextureMan::fixedPacket << 32) | 0x30000022;
     (*pkt)[1] = 0;
     *pkt += 2;
 }
@@ -987,11 +967,9 @@ void cTextureMan::buildClutUpload(int idx, ulong** dma, ulong** gif)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("render/ps2graphicsman", cTextureMan_ensureContextTextures);
 #ifdef SKIP_ASM
-extern "C" int vramHeap_allocBlock(void* heap, int size, int idx, int other, int a4, int a5);
 extern "C" void cTextureMan_selectContextTexture(cTextureMan* self, int idx, int slot, ulong** dma);
 extern "C" ulong* cPS2ScratchPad_claimBuffer(void* ring, unsigned int addr, int size, int flags);
 extern "C" void* cPS2ScratchPad_flushBufferTo(void* ring, ulong* p, int a2);
-extern void* SPRMan;
 
 struct sUpNode_8660 {
     int flags;
@@ -1259,8 +1237,6 @@ void cTextureMan::selectContextTexture(int idx, int slot, ulong** dma)
 //100%
 INCLUDE_ASM("render/ps2graphicsman", cTextureMan_dropVramCopy);
 #ifdef SKIP_ASM
-extern "C" void vramHeap_freeTextureBlocks(void* list, int i);
-
 /**
  * Drops texture @p idx's VRAM copy so it is uploaded again, and forgets the textures bound to the GS contexts.
  *
@@ -1338,9 +1314,7 @@ void cTextureMan::setTextureFunction(int idx, int tfx)
 //100%
 INCLUDE_ASM("render/ps2graphicsman", cGraphicsMan_cGraphicsMan);
 #ifdef SKIP_ASM
-extern "C" void memset(void* dst, int c, int n);
 extern "C" void MEM_fill(void* dst, unsigned int value, int size);
-extern void* cGraphicsMan_vtbl[];
 
 struct sTexPair_691F8 {
     short s[2];
@@ -1376,7 +1350,6 @@ struct sGfxState_691F8 {
 
 extern sRS_691F8 sDrawState_s_defaultDrawState;
 extern sTexPair_691F8 cGraphicsMan_noTexturePair[];
-extern t2Vector t2vect_Zero[];
 
 static inline void gfxSet0_691F8(sRS_691F8* r, int v, int mask, int shift)
 {
@@ -1592,8 +1565,6 @@ void cGraphicsMan::ForceActiveDrawState(const sDrawState& mask)
 //100%
 INCLUDE_ASM("render/ps2graphicsman", cGraphicsMan_SetTextureRefs);
 #ifdef SKIP_ASM
-extern "C" void* MEM_copy(void*, void*, int);
-
 /**
  * Replaces the named-texture reference table: stores @p count in mNumTexRefs and copies @p count tTextureRefs (0xC
  * bytes each) from @p src into mTexRefs.
@@ -1613,9 +1584,7 @@ void cGraphicsMan::SetTextureRefs(int count, tTextureRef* src)
 //100%
 INCLUDE_ASM("render/ps2graphicsman", cGraphicsMan_GetTextureID);
 #ifdef SKIP_ASM
-extern "C" int strcmp(const void* a, const void* b);
 extern "C" SHAPE* SHAPE_locatez(void* src, const char* name);
-extern "C" char* strcpy(char* dst, const char* src);
 
 /**
  * Returns the texture id for a short texture name, loading and caching the texture on first use.
@@ -1686,8 +1655,6 @@ void cGraphicsMan::InitTextureFiles(int numFiles, const char** fileNames)
 //100%
 INCLUDE_ASM("render/ps2graphicsman", cGraphicsMan_ResetBlendedMatrixHistory);
 #ifdef SKIP_ASM
-void cMemMan_free(void* p);
-
 /**
  * Empties the blended-matrix history: frees m_blendedMatrixHistory (if any) and zeroes it and
  * m_blendedMatrixHistorySize.

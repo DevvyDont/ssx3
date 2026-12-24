@@ -120,4 +120,6 @@ RETAIL_VTABLE_ALIAS("_vt$8cMemCard", "cMemCard_vtbl")
 
 CHECK_SIZE(cMemCard, 0x4);
 
+extern void* cMemCard_vtbl[];
+
 #endif /* UTIL_BXMEMCARD_H */

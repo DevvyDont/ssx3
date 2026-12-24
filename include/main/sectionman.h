@@ -41,6 +41,7 @@
 // Unnamed fields are unk_XXX; rename only with evidence.
 
 #include "layout.h"
+#include "bx/memory.h"
 
 struct cGame;
 
@@ -133,7 +134,6 @@ enum eSectionManMode {
     kSMMode_Num = 8
 };
 
-void operator_delete(int* p);
 
 struct cSectionMan {
     tSectionManEvent m_EventPool[51];      // 0x000 [O] (On Tour 61); [R] initEventPool: 50 linked + a terminator at 0x190
@@ -203,6 +203,9 @@ struct cSectionMan {
     cSectionMan(cGame* Game) __asm__("__11cSectionMani");
     ~cSectionMan();
     static void operator delete(void* p) { operator_delete((int*)p); }
+
+    static int mStreamBandWidthRates[] __asm__("cSectionMan_mStreamBandWidthRates");
+    static tSectionMap mSectionMap[] __asm__("cSectionMan_mSectionMap");
 };
 
 CHECK_OFFSET(cSectionMan, m_EventPool, 0x000);

@@ -24,6 +24,11 @@
 #include "render/2drender.h"
 #include "placementnew.h"
 #include "util/cfm_sav.h"
+#include "bx/mathconst.h"
+#include "bx/memory.h"
+#include "fe/ovstate.h"
+#include "libc.h"
+#include "seg/libgcc.h"
 
 // Flag words at cUIVector + 0x14 and + 0x74. The setters take an int and store it into a
 // bool bitfield: that int->bool conversion is the `sltu` in their asm.
@@ -47,7 +52,6 @@ struct tBxVertexElem : public tBxVertex {
     void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 };
 
-extern t3Vector t3vect_Zero;
 
 /**
  * Sets up a UI vector shape from its record in the screen data.
@@ -91,7 +95,6 @@ void cUIVector::setUIData(tUIBaseObject* pUIBase)
 //100%
 INCLUDE_ASM("ui/uivector", cUIVector_setChannelData);
 #ifdef SKIP_ASM
-
 /**
  * Sets one animated channel of a UI vector shape.
  *
@@ -190,7 +193,6 @@ void cUIVector::setChannelDataKCP(unsigned int n, short* keys)
 INCLUDE_ASM("ui/uivector", cUIVector_render2D);
 #ifdef SKIP_ASM
 // PORT: fptoui is libgcc's __fixunssfsi (float -> unsigned); called by its address name.
-extern "C" unsigned int fptoui(float f);
 
 
 // The draw layer as retail reads it: one byte, bits 8-12 of mAttr (lbu 0x15; every word-level read of
@@ -280,7 +282,6 @@ void cUIVector::render2D(float x, float y)
 //100%
 INCLUDE_ASM("ui/uivector", cUIVector_update);
 #ifdef SKIP_ASM
-
 /**
  * Advances a UI vector shape's animation, if it has one, to a frame.
  *
@@ -299,9 +300,6 @@ void cUIVector::update(unsigned short ev)
 //100%
 INCLUDE_ASM("ui/uivector", cUIVector_getSize);
 #ifdef SKIP_ASM
-
-extern t3Vector t3vect_Zero;
-
 /**
  * Returns a UI vector shape's size: the width and height of its vertices' bounding box.
  *
@@ -344,7 +342,6 @@ void cUIVector::getSize(t3Vector* out)
 //100%
 INCLUDE_ASM("ui/uivector", cUIVector_setSize);
 #ifdef SKIP_ASM
-
 /**
  * Sets a UI vector's size, rebuilding its corners when it is a four-vertex quad.
  *
@@ -390,14 +387,12 @@ extern "C" void* func_003A3F08(void* self, ...)
 INCLUDE_ASM("ui/uivector", __sti__all_in_one_ui_cpp);
 #ifdef SKIP_ASM
 void* cUISoundInterface_cUISoundInterface(void* self) __asm__("cUISoundInterface_cUISoundInterface__FPv");
-extern void* cUISoundInterface_vtbl[];
 #if RETAIL_VTABLES
 extern void* gUISoundNull;
 #else
 extern cUISoundInterface gUISoundNull;
 #endif /* RETAIL_VTABLES */
 
-extern t2Vector kDefaultShadowOffset;
 
 CFM_SAV_DECLARE(ui)
 
@@ -479,10 +474,6 @@ void cUIAnimation::setFrameNumber(short frame)
 //100%
 INCLUDE_ASM("ui/uivector", cListOperator__cListOperator);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-
-extern void* cListOperator_vtbl[];
-
 /**
  * Destroys a list operator: restores cListOperator's vtable pointer, then frees the object when asked to.
  *
@@ -507,8 +498,6 @@ extern "C" void cListOperator__cListOperator(cListOperator* self, int flags)
 //100%
 INCLUDE_ASM("ui/uivector", cListNode_cListNode);
 #ifdef SKIP_ASM
-extern void* cListNode_vtbl[];
-
 /**
  * Constructs a list node linked to itself (mpNext = mpPrev = the node) with cListNode_vtbl.
  *
@@ -530,10 +519,8 @@ extern "C" void *cListNode_cListNode(cListNode* self) {
 //100%
 INCLUDE_ASM("ui/uivector", cListNode__cListNode);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
 extern "C" void cListNode_destroyListNode(cListNode* self);
 
-extern void* cListNode_vtbl[];
 
 /**
  * Destroys a list node: restores cListNode_vtbl, unlinks it (cListNode_destroyListNode, cListNode::~cListNode) and frees it when
@@ -624,9 +611,6 @@ void cListNode::destroyListNode()
 //100%
 INCLUDE_ASM("ui/uivector", cList__cList);
 #ifdef SKIP_ASM
-extern void* cList_vtbl[];
-extern void* cListNode_vtbl[];
-
 /**
  * Destroys a list: restores cList's vtable, destroys its nodes, then unlinks its end and start sentinel
  * nodes.
@@ -655,7 +639,7 @@ extern "C" void cList__cList(cList* self, int flags)
 INCLUDE_ASM("ui/uivector", cUIThing_cUIThing1);
 #ifdef SKIP_ASM
 extern "C" tAttrThing* __10tAttrThing(tAttrThing* f);
-extern void* cUIThing_vtbl[];
+extern void* cUIThing_vtbl_view[] __asm__("cUIThing_vtbl");
 
 /**
  * Constructs a bare cUIThing: links the node to itself (mpPrev = mpNext = this), stores cUIThing_vtbl and constructs
@@ -670,7 +654,7 @@ void* cUIThing::cUIThing1()
 {
     mpNext = (cListNode*)this;
     mpPrev = (cListNode*)this;
-    VPTR_OF(cListNode, this) = cUIThing_vtbl;
+    VPTR_OF(cListNode, this) = cUIThing_vtbl_view;
     __10tAttrThing(&mAttr);
     return ((char*)this);
 }
@@ -980,7 +964,6 @@ void cUIThing::setOrientation(int orientation)
 //100%
 INCLUDE_ASM("ui/uivector", cUIThing_setColour);
 #ifdef SKIP_ASM
-
 /**
  * Sets the UI thing's colour by copying a 16-byte tARGB value into mColour.
  *
@@ -1265,7 +1248,6 @@ cUIScreen* cUIThing::getScreen()
 //100%
 INCLUDE_ASM("ui/uivector", cUIThing_getSize);
 #ifdef SKIP_ASM
-
 /**
  * Copies the UI thing's size (mSize) into a caller-supplied vector.
  *
@@ -1294,10 +1276,6 @@ void cUIThing::setSize(const t3Vector& size)
 //100%
 INCLUDE_ASM("ui/uivector", cListOpOnInput__cListOpOnInput);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-
-extern void* cListOperator_vtbl[];
-
 /**
  * Destroys an on-input list operator: restores the base cListOperator vtable, then frees the object when asked
  * to.
@@ -1320,7 +1298,6 @@ extern "C" void cListOpOnInput__cListOpOnInput(cListOpOnInput* self, int flags)
 //100%
 INCLUDE_ASM("ui/uivector", cListOpOnInput_onListNode);
 #ifdef SKIP_ASM
-
 /**
  * Offers the operator's controller input to one list node.
  *
@@ -1341,10 +1318,6 @@ void* cListOpOnInput::onListNode(cListNode* pNode)
 //100%
 INCLUDE_ASM("ui/uivector", cListOpSetFocus__cListOpSetFocus);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-
-extern void* cListOperator_vtbl[];
-
 /**
  * Destroys a set-focus list operator: restores the base cListOperator vtable, then frees the object when asked
  * to.
@@ -1382,15 +1355,10 @@ void* cListOpSetFocus::onListNode(cListNode* pNode)
 }
 #endif
 
-extern void* cUIIcon_vtbl[];
 
 //100%
 INCLUDE_ASM("ui/uivector", cUISoundInterface__cUISoundInterface1);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-
-extern void* cUISoundInterface_vtbl[];
-
 /**
  * Destroys a UI sound interface: puts back the base sound-interface vtable cUISoundInterface_vtbl and frees the object with
  * operator_delete when bit 0 of @p flags is set.
@@ -1450,7 +1418,6 @@ INCLUDE_ASM("ui/uivector", cUIIcon_cUIIcon1);
 #ifdef SKIP_ASM
 extern "C" void* cUIThing_cUIThing(void* self, int a, int b);
 extern "C" void* tAttrIcon_tAttrIcon1(void* p);
-extern void* cUIIcon_vtbl[];
 
 /**
  * Constructs a cUIIcon with no screen or parent: runs cUIThing_cUIThing(this, 0, 0), stores cUIIcon_vtbl and constructs
@@ -1486,8 +1453,6 @@ cUIIcon::cUIIcon() : cUIThing(0, 0)
 //100%
 INCLUDE_ASM("ui/uivector", cUIIcon_cUIIcon);
 #ifdef SKIP_ASM
-extern "C" void* tAttrIcon_tAttrIcon1(void* p);
-
 /**
  * Constructs a UI icon: the cUIThing constructor (cUIThing_cUIThing) with the screen and parent, cUIIcon_vtbl, the
  * icon attributes at +0x74 (tAttrIcon_tAttrIcon1), mTextureID -1 and mpTextureElem 0.
@@ -1725,9 +1690,8 @@ void cUIIcon::setTileUV(float x, float y)
 //100%
 INCLUDE_ASM("ui/uivector", cUIGroup_cUIGroup1);
 #ifdef SKIP_ASM
-extern "C" void* cUIThing_cUIThing(void* self, int a, int b);
 extern "C" void* cList_cList(void* p);
-extern void* cUIGroup_vtbl[];
+extern void* cUIGroup_vtbl_view[] __asm__("cUIGroup_vtbl");
 
 /**
  * Constructs a cUIGroup with no screen or parent: runs cUIThing_cUIThing(this, 0, 0), stores cUIGroup_vtbl and
@@ -1741,7 +1705,7 @@ void* cUIGroup::cUIGroup1()
 {
 #if RETAIL_VTABLES
     cUIThing_cUIThing(((char*)this), 0, 0);
-    VPTR_OF(cListNode, this) = cUIGroup_vtbl;
+    VPTR_OF(cListNode, this) = cUIGroup_vtbl_view;
     cList_cList(&mList);
     return ((char*)this);
 #else
@@ -1753,8 +1717,6 @@ void* cUIGroup::cUIGroup1()
 INCLUDE_ASM("ui/uivector", cUIGroup_cUIGroup);
 #ifdef SKIP_ASM
 extern "C" void* cUIThing_cUIThing_self(void* self) __asm__("cUIThing_cUIThing");
-extern "C" void* cList_cList(void* p);
-extern void* cUIGroup_vtbl[];
 
 /**
  * Constructs a UI group: the cUIThing constructor (cUIThing_cUIThing; the screen and parent pass through in $a1 / $a2),
@@ -1766,7 +1728,7 @@ extern void* cUIGroup_vtbl[];
 extern "C" void* cUIGroup_cUIGroup(cUIGroup* self)
 {
     cUIThing_cUIThing_self(((char*)self));
-    VPTR_OF(cListNode, self) = cUIGroup_vtbl;
+    VPTR_OF(cListNode, self) = cUIGroup_vtbl_view;
     cList_cList(&self->mList);
     return ((char*)self);
 }
@@ -1789,11 +1751,7 @@ extern "C" void* cUIGroup_cUIGroup(cUIGroup* self, cUIScreen* pScreen, cUIThing*
 //100%
 INCLUDE_ASM("ui/uivector", cUIGroup__cUIGroup);
 #ifdef SKIP_ASM
-extern void* cUIGroup_vtbl[];
-extern void* cList_vtbl[];
-extern void* cListNode_vtbl[];
 // PORT: called here for its side effect only; declared void so the scheduling matches.
-extern "C" void cListNode_destroyListNode(cListNode* p);
 // PORT: the unit declares cUIThing__cUIThing with one argument; the dtor chain passes the delete flag too.
 extern "C" void cUIThing__cUIThing_2(void* self, int flag) __asm__("_$_8cUIThing");
 
@@ -1805,7 +1763,7 @@ extern "C" void cUIThing__cUIThing_2(void* self, int flag) __asm__("_$_8cUIThing
 extern "C" void cUIGroup__cUIGroup(cUIGroup* self, int flag)
 {
 #if RETAIL_VTABLES
-    VPTR_OF(cListNode, self) = cUIGroup_vtbl;
+    VPTR_OF(cListNode, self) = cUIGroup_vtbl_view;
     VPTR_OF(cList, &self->mList) = cList_vtbl;
     self->mList.destroyList();
     VPTR_OF(cListNode, &self->mList.mEnd) = cListNode_vtbl;
@@ -1944,7 +1902,6 @@ void* cUIGroup::traverseRecurse(cListOperator* pOperator)
 //100%
 INCLUDE_ASM("ui/uivector", cUIMenu_cUIMenu);
 #ifdef SKIP_ASM
-
 /**
  * Constructs an empty menu.
  *
@@ -1971,13 +1928,8 @@ cUIMenu::cUIMenu(cUIScreen* pScreen, cUIThing* pParent) : cUIGroup(pScreen, pPar
 //100%
 INCLUDE_ASM("ui/uivector", cUIMenu__cUIMenu);
 #ifdef SKIP_ASM
-extern void* cUIGroup_vtbl[];
-extern void* cList_vtbl[];
-extern void* cListNode_vtbl[];
 // PORT: called here for its side effect only; declared void so the scheduling matches.
-extern "C" void cListNode_destroyListNode(cListNode* p);
 // PORT: the unit declares cUIThing__cUIThing with one argument; the dtor chain passes the delete flag too.
-extern "C" void cUIThing__cUIThing_2(void* self, int flag) __asm__("_$_8cUIThing");
 
 /**
  * Destroys a UI menu: the cUIGroup destructor's work, with cUIGroup's vtable stored.
@@ -1989,7 +1941,7 @@ extern "C" void cUIThing__cUIThing_2(void* self, int flag) __asm__("_$_8cUIThing
 extern "C" void cUIMenu__cUIMenu(cUIMenu* self, int flag)
 {
 #if RETAIL_VTABLES
-    VPTR_OF(cListNode, self) = cUIGroup_vtbl;
+    VPTR_OF(cListNode, self) = cUIGroup_vtbl_view;
     VPTR_OF(cList, &self->mList) = cList_vtbl;
     self->mList.destroyList();
     VPTR_OF(cListNode, &self->mList.mEnd) = cListNode_vtbl;
@@ -2220,9 +2172,7 @@ unsigned char cUIMenu::getSelectedIndex() const
 //100%
 INCLUDE_ASM("ui/uivector", cUIPair_cUIPair1);
 #ifdef SKIP_ASM
-extern "C" void* cUIThing_cUIThing(void* self, int a, int b);
 extern "C" void* __9tAttrPair(tAttrPair* p);
-extern void* cUIPair_vtbl[];
 
 /**
  * Constructs a cUIPair with no screen or parent: runs cUIThing_cUIThing(this, 0, 0), stores cUIPair_vtbl and constructs
@@ -2257,7 +2207,6 @@ cUIPair::cUIPair() : cUIThing(0, 0)
 //100%
 INCLUDE_ASM("ui/uivector", cUIPair_cUIPair);
 #ifdef SKIP_ASM
-
 /**
  * Constructs a UI pair: the cUIThing constructor (cUIThing_cUIThing) with the screen and parent, cUIPair_vtbl, its tAttrPair (tAttrPair::tAttrPair), no entry or widget, and sets mActive (bit 1 of mAttr).
  *
@@ -2329,7 +2278,6 @@ cUIThing* cUIPair::getEntry() const
 //100%
 INCLUDE_ASM("ui/uivector", cUIPair_setEntry);
 #ifdef SKIP_ASM
-
 /**
  * Replaces the pair's entry object: destroys the old one through its virtual destructor (slot 1, flags 3) and stores
  * @p obj.
@@ -2359,7 +2307,6 @@ cUIThing* cUIPair::getWidget() const
 //100%
 INCLUDE_ASM("ui/uivector", cUIPair_setWidget);
 #ifdef SKIP_ASM
-
 /**
  * Replaces the pair's widget object: destroys the old one through its virtual destructor (slot 1, flags 3) and stores
  * @p obj.
@@ -2376,10 +2323,7 @@ void cUIPair::setWidget(cUIThing* obj)
 //100%
 INCLUDE_ASM("ui/uivector", cUIListBox_cUIListBox1);
 #ifdef SKIP_ASM
-extern "C" void* cUIThing_cUIThing(void* self, int a, int b);
-extern "C" unsigned char *tAttrListBox_tAttrListBox(unsigned char *arg0);
 extern "C" void *__13tListBoxEntry(tListBoxEntry* arg0);
-extern void* cUIListBox_vtbl[];
 
 /**
  * Constructs a cUIListBox with no screen or parent: runs cUIThing_cUIThing(this, 0, 0), stores cUIListBox_vtbl,
@@ -2599,9 +2543,7 @@ unsigned char cUIListBox::getNumEntries()
 //100%
 INCLUDE_ASM("ui/uivector", cUIState_cUIState2);
 #ifdef SKIP_ASM
-extern "C" void* cList_cList(void* p);
 extern "C" void* __10tAttrState(tAttrState* p);
-extern void* cUIState_vtbl[];
 
 /**
  * Constructs a bare cUIState: links the node to itself (mpPrev = mpNext = this), stores the cUIState vtable cUIState_vtbl,
@@ -3330,9 +3272,7 @@ cUIThread::~cUIThread()
 INCLUDE_ASM("ui/uivector", cUIScreen_cUIScreen1);
 #ifdef SKIP_ASM
 extern "C" void* tAttrScreen_tAttrScreen(void* self);
-extern "C" void* cList_cList(void* p);
-extern "C" void* cUIThing_cUIThing(void* self, int a, int b);
-extern void* cUIScreen_vtbl[];
+extern void* cUIScreen_vtbl_view[] __asm__("cUIScreen_vtbl");
 
 /**
  * Constructs a bare cUIScreen: links the node to itself, stores cUIScreen_vtbl, constructs mAttrScreen
@@ -3348,11 +3288,11 @@ void* cUIScreen::cUIScreen1()
 #if RETAIL_VTABLES
     mpNext = (cListNode*)this;
     mpPrev = (cListNode*)this;
-    VPTR_OF(cListNode, this) = cUIScreen_vtbl;
+    VPTR_OF(cListNode, this) = cUIScreen_vtbl_view;
     tAttrScreen_tAttrScreen(&mAttrScreen);
     cList_cList(&mThreads);
     cUIThing_cUIThing(&mRootGroup, 0, 0);
-    VPTR_OF(cListNode, &mRootGroup) = cUIGroup_vtbl;
+    VPTR_OF(cListNode, &mRootGroup) = cUIGroup_vtbl_view;
     cList_cList(&mRootGroup.mList);
     return ((char*)this);
 #else
@@ -3375,11 +3315,6 @@ cUIScreen::cUIScreen()
 //100%
 INCLUDE_ASM("ui/uivector", cUIScreen_cUIScreen);
 #ifdef SKIP_ASM
-extern "C" void* tAttrScreen_tAttrScreen(void* self);
-extern "C" void* cList_cList(void* p);
-extern "C" void* cUIThing_cUIThing(void* self, int a, int b);
-extern void* cUIScreen_vtbl[];
-
 /**
  * Constructs a UI screen for a state (On Tour cUIScreen(cUIState* pState)).
  *
@@ -3398,14 +3333,14 @@ extern "C" void* cUIScreen_cUIScreen(cUIScreen* self, cUIState* pState)
     self->mpPrev = (cListNode*)self;
     self->mpBuffer = 0;
     self->mpScreenHeader = 0;
-    VPTR_OF(cListNode, self) = cUIScreen_vtbl;
+    VPTR_OF(cListNode, self) = cUIScreen_vtbl_view;
     tAttrScreen_tAttrScreen(&self->mAttrScreen);
     cList_cList(&self->mThreads);
     self->mpKeyframeBlock = 0;
     self->mpObjectBlock = 0;
     self->mppObjectList = 0;
     cUIThing_cUIThing(&self->mRootGroup, 0, 0);
-    VPTR_OF(cListNode, &self->mRootGroup) = cUIGroup_vtbl;
+    VPTR_OF(cListNode, &self->mRootGroup) = cUIGroup_vtbl_view;
     cList_cList(&self->mRootGroup.mList);
     self->mpState = pState;
     return ((char*)self);
@@ -3566,10 +3501,6 @@ cUIState* cUIScreen::getParentState()
 //100%
 INCLUDE_ASM("ui/uivector", cUIText_cUIText1);
 #ifdef SKIP_ASM
-extern "C" void* cUIThing_cUIThing(void* self, int a, int b);
-extern "C" unsigned char* tAttrText_tAttrText(unsigned char* p);
-extern void* cUIText_vtbl[];
-
 /**
  * Constructs a cUIText with no screen or parent: runs cUIThing_cUIThing(this, 0, 0), stores cUIText_vtbl and constructs
  * the tAttrText word mAttrText (+0x74) with tAttrText_tAttrText.
@@ -3827,9 +3758,6 @@ int cUIText::getStringID() const
 //100%
 INCLUDE_ASM("ui/uivector", cUIScrollBar_cUIScrollBar1);
 #ifdef SKIP_ASM
-extern "C" void* cUIThing_cUIThing(void* self, int a, int b);
-extern void* cUIScrollBar_vtbl[];
-
 /**
  * Constructs a cUIScrollBar with no screen or parent: runs cUIThing_cUIThing(this, 0, 0) and stores cUIScrollBar_vtbl;
  * no scroll-bar member is set. Nothing in retail calls it.
@@ -3860,7 +3788,6 @@ cUIScrollBar::cUIScrollBar() : cUIThing(0, 0)
 //100%
 INCLUDE_ASM("ui/uivector", cUIScrollBar_cUIScrollBar);
 #ifdef SKIP_ASM
-
 /**
  * Constructs a UI scroll bar: the cUIThing constructor (cUIThing_cUIThing) with the screen and parent,
  * cUIScrollBar_vtbl, no background, knob, arrows or hide-on-empty object, meHideState, mValue, mNumValues and
@@ -3982,9 +3909,6 @@ void cUIScrollBar::setHideState(int hideState)
 //100%
 INCLUDE_ASM("ui/uivector", cUIScrollBar_setUpAnimationName);
 #ifdef SKIP_ASM
-extern "C" unsigned int strlen(const char*);
-extern "C" char* strcpy(char*, const char*);
-
 /**
  * Copies @p str into the scroll bar's up-animation name (mszUpAnimation, 25 bytes); a name of 25 or more characters is
  * not copied and the name is set to empty instead.
@@ -4003,9 +3927,6 @@ void cUIScrollBar::setUpAnimationName(char* str)
 //100%
 INCLUDE_ASM("ui/uivector", cUIScrollBar_setDownAnimationName);
 #ifdef SKIP_ASM
-extern "C" unsigned int strlen(const char*);
-extern "C" char* strcpy(char*, const char*);
-
 /**
  * Copies @p str into the scroll bar's down-animation name (mszDownAnimation, 25 bytes); a name of 25 or more characters
  * is not copied and the name is set to empty instead.
@@ -4037,9 +3958,6 @@ int cUIScrollBar::getValue()
 //100%
 INCLUDE_ASM("ui/uivector", cUIProgress_cUIProgress1);
 #ifdef SKIP_ASM
-extern "C" void* cUIThing_cUIThing(void* self, int a, int b);
-extern void* cUIProgress_vtbl[];
-
 /**
  * Constructs a cUIProgress with no screen or parent: runs cUIThing_cUIThing(this, 0, 0) and stores cUIProgress_vtbl; no
  * progress-bar member is set. Nothing in retail calls it.
@@ -4070,7 +3988,6 @@ cUIProgress::cUIProgress() : cUIThing(0, 0)
 //100%
 INCLUDE_ASM("ui/uivector", cUIProgress_cUIProgress);
 #ifdef SKIP_ASM
-
 /**
  * Constructs a UI progress bar: the cUIThing constructor (cUIThing_cUIThing) with the screen and parent,
  * cUIProgress_vtbl, no background or knob, mValue, mNumValues and mBackWidth 0.
@@ -4157,9 +4074,6 @@ void cUIProgress::setNumValues(int numValues)
 //100%
 INCLUDE_ASM("ui/uivector", cUISlider_cUISlider1);
 #ifdef SKIP_ASM
-extern "C" void* cUIThing_cUIThing(void* self, int a, int b);
-extern void* cUISlider_vtbl[];
-
 /**
  * Constructs a cUISlider with no screen or parent: runs cUIThing_cUIThing(this, 0, 0) and stores cUISlider_vtbl; no
  * slider member is set. Nothing in retail calls it.
@@ -4190,7 +4104,6 @@ cUISlider::cUISlider() : cUIThing(0, 0)
 //100%
 INCLUDE_ASM("ui/uivector", cUISlider_cUISlider);
 #ifdef SKIP_ASM
-
 /**
  * Constructs a UI slider: the cUIThing constructor (cUIThing_cUIThing) with the screen and parent, cUISlider_vtbl, mValue, mNumValues, mStartPixel and mBackWidth 0, no background or knob.
  *
@@ -4290,11 +4203,6 @@ void cUISlider::setKnobObject(cUIThing* knob)
 //100%
 INCLUDE_ASM("ui/uivector", cUITextScroll_cUITextScroll1);
 #ifdef SKIP_ASM
-extern "C" void* cUIThing_cUIThing(void* self, int a, int b);
-extern "C" void* cList_cList(void* p);
-extern "C" unsigned char* tAttrTextScroll_tAttrTextScroll(unsigned char* p);
-extern void* cUITextScroll_vtbl[];
-
 /**
  * Constructs a cUITextScroll with no screen or parent: runs cUIThing_cUIThing(this, 0, 0), stores cUITextScroll_vtbl,
  * constructs the tAttrTextScroll byte mAttrTextScroll (+0x74) with tAttrTextScroll_tAttrTextScroll and the line list mList (+0x8C) with
@@ -4332,10 +4240,6 @@ cUITextScroll::cUITextScroll() : cUIThing(0, 0)
 //100%
 INCLUDE_ASM("ui/uivector", cUITextScroll__cUITextScroll);
 #ifdef SKIP_ASM
-extern void* cUITextScroll_vtbl[];
-extern void* cList_vtbl[];
-extern void* cListNode_vtbl[];
-extern "C" void cListNode_destroyListNode(cListNode* self);
 // PORT: the unit declares cUIThing__cUIThing with one parameter; the real body is a
 // destructor taking (self, flags). Bound to the same symbol with an asm label.
 extern "C" void* cUIThing__cUIThing_dtor(void* self, int flags) __asm__("_$_8cUIThing");
@@ -4654,9 +4558,7 @@ unsigned short cUITextScroll::getSelectedIndex()
 //100%
 INCLUDE_ASM("ui/uivector", cUIVector_cUIVector1);
 #ifdef SKIP_ASM
-extern "C" void* cUIThing_cUIThing(void* self, int a, int b);
 extern "C" void* __11tAttrVector(tAttrVector* p);
-extern void* cUIVector_vtbl[];
 
 /**
  * Constructs a cUIVector with no screen or parent: runs cUIThing_cUIThing(this, 0, 0), stores cUIVector_vtbl and

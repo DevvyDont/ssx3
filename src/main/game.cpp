@@ -30,15 +30,14 @@
 #include "main/gamemode.h"
 #include "ui/uiengine.h"
 #include "util/menusys.h"
+#include "bx/mathconst.h"
+#include "bx/memory.h"
+#include "libc.h"
 
-extern tSectionMap cSectionMan_mSectionMap[];
 
 //100%
 INCLUDE_ASM("main/game", cGame_renderModels);
 #ifdef SKIP_ASM
-
-
-
 static inline int curLayer_C078(cPS2GraphicsMan* c)
 {
     return c->_EffectTexMap[c->m_SpecularTextureId[6]];
@@ -79,7 +78,6 @@ void cGame::renderModels(FrustumIntersector* world)
 //100%
 INCLUDE_ASM("main/game", patchLodContext_begin);
 #ifdef SKIP_ASM
-
 struct sVec_C1B0 {
     float x, y, z, w;
     sVec_C1B0() {}
@@ -167,8 +165,6 @@ sRenderCam_C1B0* patchLodContext_begin_impl(sRenderCam_C1B0* self)
 //100%
 INCLUDE_ASM("main/game", patchLodContext_end);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-
 /**
  * Ends a patch-render context: calls DrawPatches on its bezier manager (+0x0), then frees the context when bit 0
  * of @p flags is set.
@@ -318,7 +314,6 @@ void cGame::renderPatches(const FrustumIntersector& world)
 //100%
 INCLUDE_ASM("main/game", cGame_renderFogVolumes);
 #ifdef SKIP_ASM
-
 /**
  * Hands the frustum query's two fog-volume lists (types 0 and 2) to the fog manager, then draws them.
  *
@@ -343,7 +338,6 @@ void cGame::renderFogVolumes(const FrustumIntersector& world)
 //100%
 INCLUDE_ASM("main/game", cGame_renderLightHalos);
 #ifdef SKIP_ASM
-
 /**
  * Draws the light halos of the frustum query's two light lists (types 0 and 2) for one view through the
  * lens-FX manager.
@@ -643,7 +637,6 @@ cSectionMan::~cSectionMan()
 INCLUDE_ASM("main/game", cSectionMan_init);
 #ifdef SKIP_ASM
 struct cWorldView;
-extern "C" int strcmp(const void* a, const void* b);
 
 static inline cWorldView* gameWorldView_22CD40(void* self)
 {
@@ -664,15 +657,15 @@ void cSectionMan::init()
     unsigned int j;
 
     for (int k = 0; k < 50; k++) {
-        cSectionMan_mSectionMap[k].iWorldSectionID = -1;
-        cSectionMan_mSectionMap[k].State = 0;
+        cSectionMan::mSectionMap[k].iWorldSectionID = -1;
+        cSectionMan::mSectionMap[k].State = 0;
     }
-    cSectionMan_mSectionMap[49].iWorldSectionID = 0;
+    cSectionMan::mSectionMap[49].iWorldSectionID = 0;
     for (i = 0; i < 50; i++) {
         for (j = 0; j < (unsigned int)gameWorldView_22CD40(this)->getNumSections(); j++) {
             void* name = iface->getSectionFile(i);
-            if (strcmp(name, gameWorldView_22CD40(this)->getSectionName(j)) == 0) {
-                cSectionMan_mSectionMap[i].iWorldSectionID = j;
+            if (strcmp((const char*)name, (const char*)(gameWorldView_22CD40(this)->getSectionName(j))) == 0) {
+                cSectionMan::mSectionMap[i].iWorldSectionID = j;
             }
         }
     }
@@ -873,7 +866,7 @@ extern "C" int cSectionMan_isSectionLoaded(cSectionMan* self, int id);
  * Tells whether all of a location's world sections are loaded.
  *
  * Checks each section in the location's list (cSectionMan_mLocationMap) and its optional sky and transport sections (when they exist in
- * cSectionMan_mSectionMap) with cSectionMan_isSectionLoaded.
+ * cSectionMan::mSectionMap) with cSectionMan_isSectionLoaded.
  *
  * @param idx  the location (On Tour eBELocationID)
  * @return 1 when everything is loaded, else 0
@@ -888,13 +881,13 @@ int cSectionMan::isLoaded(int idx)
         }
     }
     int skySection = cSectionMan_mLocationMap_D278[idx].iBESkySectionID;
-    if (skySection >= 0 && cSectionMan_mSectionMap[skySection].iWorldSectionID >= 0) {
+    if (skySection >= 0 && cSectionMan::mSectionMap[skySection].iWorldSectionID >= 0) {
         if (this->isSectionLoaded(skySection) == 0) {
             ok = 0;
         }
     }
     int transportSection = cSectionMan_mLocationMap_D278[idx].iBETransportSectionID;
-    if (transportSection >= 0 && cSectionMan_mSectionMap[transportSection].iWorldSectionID >= 0) {
+    if (transportSection >= 0 && cSectionMan::mSectionMap[transportSection].iWorldSectionID >= 0) {
         if (this->isSectionLoaded(transportSection) == 0) {
             ok = 0;
         }
@@ -937,15 +930,15 @@ INCLUDE_ASM("main/game", cSectionMan_loadSection);
  */
 void cSectionMan::loadSection(int idx)
 {
-    if (cSectionMan_mSectionMap[idx].iWorldSectionID >= 0) {
+    if (cSectionMan::mSectionMap[idx].iWorldSectionID >= 0) {
         int changed = 0;
-        switch (cSectionMan_mSectionMap[idx].State) {
+        switch (cSectionMan::mSectionMap[idx].State) {
         case kSectionMap_UnLoadQueue:
-            cSectionMan_mSectionMap[idx].State = kSectionMap_Loaded;
+            cSectionMan::mSectionMap[idx].State = kSectionMap_Loaded;
             changed = 1;
             break;
         case kSectionMap_Empty: case kSectionMap_UnLoading:
-            cSectionMan_mSectionMap[idx].State = kSectionMap_LoadQueue;
+            cSectionMan::mSectionMap[idx].State = kSectionMap_LoadQueue;
             changed = 1;
             break;
         case kSectionMap_Loaded:
@@ -981,31 +974,31 @@ void cWorldView_activateSection_478(void* mgr, int handle) __asm__("cWorldView_a
 void cSectionMan::activateSection(int i)
 {
     int changed;
-    if (cSectionMan_mSectionMap[i].iWorldSectionID < 0)
+    if (cSectionMan::mSectionMap[i].iWorldSectionID < 0)
         return;
     changed = 0;
-    switch (cSectionMan_mSectionMap[i].State) {
+    switch (cSectionMan::mSectionMap[i].State) {
     case kSectionMap_Empty:
-        cSectionMan_mSectionMap[i].State = kSectionMap_LoadActivateQueue;
+        cSectionMan::mSectionMap[i].State = kSectionMap_LoadActivateQueue;
         changed = 1;
         break;
     case kSectionMap_UnLoading:
-        cSectionMan_mSectionMap[i].State = kSectionMap_LoadActivateQueue;
+        cSectionMan::mSectionMap[i].State = kSectionMap_LoadActivateQueue;
         changed = 1;
         break;
     case kSectionMap_LoadQueue:
-        cSectionMan_mSectionMap[i].State = kSectionMap_LoadActivateQueue;
+        cSectionMan::mSectionMap[i].State = kSectionMap_LoadActivateQueue;
         changed = 1;
         break;
     case kSectionMap_Loading:
-        cSectionMan_mSectionMap[i].State = kSectionMap_LoadingActivate;
+        cSectionMan::mSectionMap[i].State = kSectionMap_LoadingActivate;
         changed = 1;
         break;
     case kSectionMap_Loaded:
     case kSectionMap_UnLoadQueue:
-        cSectionMan_mSectionMap[i].State = kSectionMap_Active;
+        cSectionMan::mSectionMap[i].State = kSectionMap_Active;
         cWorldView_activateSection_478(*(char**)(char*)mpGame->World + 0x10,
-                cSectionMan_mSectionMap[i].iWorldSectionID);
+                cSectionMan::mSectionMap[i].iWorldSectionID);
         changed = 1;
         break;
     case kSectionMap_LoadingActivate:
@@ -1029,15 +1022,15 @@ INCLUDE_ASM("main/game", cSectionMan_unloadSection);
  */
 void cSectionMan::unloadSection(int idx)
 {
-    if (cSectionMan_mSectionMap[idx].iWorldSectionID >= 0) {
+    if (cSectionMan::mSectionMap[idx].iWorldSectionID >= 0) {
         int changed = 0;
-        switch (cSectionMan_mSectionMap[idx].State) {
+        switch (cSectionMan::mSectionMap[idx].State) {
         case kSectionMap_LoadQueue:
-            cSectionMan_mSectionMap[idx].State = kSectionMap_Empty;
+            cSectionMan::mSectionMap[idx].State = kSectionMap_Empty;
             changed = 1;
             break;
         case kSectionMap_Loaded: case kSectionMap_Active: case kSectionMap_Loading:
-            cSectionMan_mSectionMap[idx].State = kSectionMap_UnLoadQueue;
+            cSectionMan::mSectionMap[idx].State = kSectionMap_UnLoadQueue;
             changed = 1;
             break;
         case kSectionMap_Empty:
@@ -1189,9 +1182,6 @@ extern "C" void cSectionMan_changeMode(cSectionMan* self);
 extern "C" int* cSectionMan_getNextActiveEvent(void* self, int* node);
 extern "C" void cGame_sectionLoaded(void* game, int section);
 extern "C" void cStreamMan_setBandWidthLimit(void* p, int v);
-extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern int cSectionMan_mStreamBandWidthRates[];
-extern float cWorldCache_m_SectionLoadPriority[];
 extern char str_data_worlds_b[];
 extern char str_data_worlds_c[];
 
@@ -1227,25 +1217,25 @@ void cSectionMan::update()
     while (node != 0) {
         int idx = *node;
         int remove = 0;
-        int section = cSectionMan_mSectionMap[idx].iWorldSectionID;
-        switch (cSectionMan_mSectionMap[idx].State) {
+        int section = cSectionMan::mSectionMap[idx].iWorldSectionID;
+        switch (cSectionMan::mSectionMap[idx].State) {
         case kSectionMap_UnLoading:
             if (gameWorldView_22D8D8(this)->isSectionUnLoaded(section)) {
-                cSectionMan_mSectionMap[idx].State = kSectionMap_Empty;
+                cSectionMan::mSectionMap[idx].State = kSectionMap_Empty;
             } else {
                 busy = 1;
             }
             break;
         case kSectionMap_UnLoadQueue:
             if (gameWorldView_22D8D8(this)->unloadSection(section)) {
-                cSectionMan_mSectionMap[idx].State = kSectionMap_UnLoading;
+                cSectionMan::mSectionMap[idx].State = kSectionMap_UnLoading;
                 mpGame->sectionUnloading(section);
             }
             busy = 1;
             break;
         case kSectionMap_Loading:
             if (gameWorldView_22D8D8(this)->isSectionLoaded(section)) {
-                cSectionMan_mSectionMap[idx].State = kSectionMap_Loaded;
+                cSectionMan::mSectionMap[idx].State = kSectionMap_Loaded;
                 cGame_sectionLoaded(mpGame, section);
             } else {
                 changed = 1;
@@ -1253,7 +1243,7 @@ void cSectionMan::update()
             break;
         case kSectionMap_LoadingActivate:
             if (gameWorldView_22D8D8(this)->isSectionLoaded(section)) {
-                cSectionMan_mSectionMap[idx].State = kSectionMap_Active;
+                cSectionMan::mSectionMap[idx].State = kSectionMap_Active;
                 cGame_sectionLoaded(mpGame, section);
                 gameWorldView_22D8D8(this)->activateSection(section);
             } else {
@@ -1300,20 +1290,20 @@ void cSectionMan::update()
                 this)->getNumSections() >= 2 ? str_data_worlds_b : str_data_worlds_c;
         for (; n != 0; n = cSectionMan_getNextActiveEvent(this, n)) {
             int idx = *n;
-            int section = cSectionMan_mSectionMap[idx].iWorldSectionID;
+            int section = cSectionMan::mSectionMap[idx].iWorldSectionID;
             sprintf(buf, "%s%s", fmt, iface->getSectionFile(idx));
-            int* state = &cSectionMan_mSectionMap[idx].State;
+            int* state = &cSectionMan::mSectionMap[idx].State;
             if (*state == kSectionMap_LoadQueue) {
                 if (gameWorldView_22D8D8(
                         this)->loadSection(section,
-                                           cWorldCache_m_SectionLoadPriority[cSectionMan_mSectionMap[idx].Priority])) {
+                                          cWorldCache::m_SectionLoadPriority[cSectionMan::mSectionMap[idx].Priority])) {
                     changed = 1;
                     *state = kSectionMap_Loading;
                 }
             } else if (*state == kSectionMap_LoadActivateQueue) {
                 if (gameWorldView_22D8D8(
                         this)->loadSection(section,
-                                           cWorldCache_m_SectionLoadPriority[cSectionMan_mSectionMap[idx].Priority])) {
+                                          cWorldCache::m_SectionLoadPriority[cSectionMan::mSectionMap[idx].Priority])) {
                     *state = kSectionMap_LoadingActivate;
                     changed = 1;
                     forceOff = 1;
@@ -1366,7 +1356,8 @@ void cSectionMan::update()
     } else {
         m_bStreamReady = 1;
     }
-    cStreamMan_setBandWidthLimit(*(char**)(char*)mpGame->World + 0x300, cSectionMan_mStreamBandWidthRates[mStreamRate]);
+    cStreamMan_setBandWidthLimit(*(char**)(char*)mpGame->World + 0x300,
+                                 cSectionMan::mStreamBandWidthRates[mStreamRate]);
 }
 #endif
 
@@ -1413,7 +1404,7 @@ void cSectionMan::skySwap()
             unloadSection(i);
         }
     }
-    int id = cSectionMan_mSectionMap[m_iNextSkySectionID].iWorldSectionID;
+    int id = cSectionMan::mSectionMap[m_iNextSkySectionID].iWorldSectionID;
     cSkyBox* skyBox = mpGame->SkyBox;
     if (skyBox->m_iSectionID != id) {
         cSkyBox_reset(skyBox);
@@ -1428,8 +1419,6 @@ void cSectionMan::skySwap()
 //100%
 INCLUDE_ASM("main/game", cSectionMan_preLoadMode);
 #ifdef SKIP_ASM
-extern int cBENewRaceInterface_bIsBamLocation;
-
 /**
  * Starts preloading the next event: stores the location in the race setup and notifies the game flow (0xB,
  * then 0xA).
@@ -1439,7 +1428,7 @@ void cSectionMan::preLoadMode()
     mpGame->setState(11, 0, 1);
     cBEInterface* iface = cBE::getBE()->getInterface(0);
     cBENewRaceInterface_newRace.iLocationIdx = mBELocationID;
-    cBENewRaceInterface_bIsBamLocation = 1;
+    cBENewRaceInterface::bIsBamLocation = 1;
     iface->submit();
     mpGame->setPreloadState(10);
 }
@@ -1492,7 +1481,7 @@ INCLUDE_ASM("main/game", cSectionMan_isSectionLoaded);
  */
 bool cSectionMan::isSectionLoaded(int SectionID)
 {
-    int loadState = cSectionMan_mSectionMap[SectionID].State;
+    int loadState = cSectionMan::mSectionMap[SectionID].State;
     return (unsigned int)(loadState - 1) < 2;
 }
 #endif
@@ -1500,7 +1489,6 @@ bool cSectionMan::isSectionLoaded(int SectionID)
 //100%
 INCLUDE_ASM("main/game", cSectionMan_getWorldSectionIDFromBELocationID);
 #ifdef SKIP_ASM
-
 /**
  * Returns the world section of a location's main section.
  *
@@ -1509,7 +1497,7 @@ INCLUDE_ASM("main/game", cSectionMan_getWorldSectionIDFromBELocationID);
  */
 int cSectionMan::getWorldSectionIDFromBELocationID(int LocationID)
 {
-    return cSectionMan_mSectionMap[cSectionMan_mLocationMap_D088[LocationID].iBESectionID[0]].iWorldSectionID;
+    return cSectionMan::mSectionMap[cSectionMan_mLocationMap_D088[LocationID].iBESectionID[0]].iWorldSectionID;
 }
 #endif
 
@@ -1524,7 +1512,7 @@ INCLUDE_ASM("main/game", cSectionMan_getWorldSectionIDFromBESectionID);
  */
 int cSectionMan::getWorldSectionIDFromBESectionID(int SectionID)
 {
-    return cSectionMan_mSectionMap[SectionID].iWorldSectionID;
+    return cSectionMan::mSectionMap[SectionID].iWorldSectionID;
 }
 #endif
 
@@ -1541,7 +1529,7 @@ int cSectionMan::getBESectionIDFromWorldSectionID(int WorldSectionID)
 {
     int i;
     for (i = 0; i < 50; i++) {
-        if (WorldSectionID == cSectionMan_mSectionMap[i].iWorldSectionID) {
+        if (WorldSectionID == cSectionMan::mSectionMap[i].iWorldSectionID) {
             return i;
         }
     }
@@ -1553,7 +1541,6 @@ int cSectionMan::getBESectionIDFromWorldSectionID(int WorldSectionID)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("main/game", cSectionMan_gotoLocation);
 #ifdef SKIP_ASM
-
 /**
  * Activates a location (cSectionMan_activate(.., 1)) and sets mModeReset, but only off the career path.
  *

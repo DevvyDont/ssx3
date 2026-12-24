@@ -42,11 +42,15 @@ struct cFEPopupSelectMultiplayerMode : public cUIState {
     virtual bool onGainTransition(bool) __asm__("cFEPopupSelectMultiplayerMode_onGainTransition__FPv");
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
     virtual void* getData(int msg) __asm__("cFEPopupSelectMultiplayerMode_getData__FPv");
+
+    static int selectedMode __asm__("cFEPopupSelectMultiplayerMode_selectedMode");
 };
 
 CHECK_OFFSET(cFEPopupSelectMultiplayerMode, mMultiMode, 0x048);
 CHECK_SIZE(cFEPopupSelectMultiplayerMode, 0x4C);
 // g++'s name for the retail vtable
 RETAIL_VTABLE_ALIAS("_vt$29cFEPopupSelectMultiplayerMode", "cFEPopupSelectMultiplayerMode_vtbl")
+
+extern void* cFEPopupSelectMultiplayerMode_vtbl[];
 
 #endif

@@ -201,4 +201,8 @@ CHECK_OFFSET(cUIThread, mFrameIncrement, 0x012);
 CHECK_SIZE(cUIThread, 0x14);
 RETAIL_VTABLE_ALIAS("_vt$9cUIThread", "cUIThread_vtbl")
 
+extern int cUIScreen_vtbl[];
+
+extern "C" void cUIScreen__cUIScreen(cUIScreen* self, int flags);
+
 #endif /* UI_UISCREEN_H */

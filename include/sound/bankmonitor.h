@@ -51,11 +51,14 @@
 #include "bx/math3d.h"
 #include "ealib/snd.h"
 #include "sound/soundsys.h"     // cSndPlayOpts's virtual base
+#include "bx/memory.h"
 
-struct cSoundSys;
-class cController;
 class cBankMonitorInstance;
+class cController;
+struct cSoundSys;
+struct cSpeechInstance;
 struct cStreamInstance;
+
 
 // A sound callback: a g++ 2.95 pointer to a cController member function (8 bytes: delta, index, function), as
 // cSndPlayOpts::OPTS_Callback takes it (preview .gnu.linkonce.t.OPTS_Callback__12cSndPlayOptsPM11cControllerFP11
@@ -88,8 +91,6 @@ struct cDelayOpts {
 // IsFree cMonitorInstance_IsFree, Reset cMonitorInstance_Reset, CountReset
 // cMonitorInstance_CountReset__FPvi, Enable cMonitorInstance_Enable__FPv, Disable cMonitorInstance_Disable__FPv (On
 // Tour's order).
-void operator_delete(int* p);
-void cMemMan_free(void* p);         // bx/memman (cMemMan_free__FPv)
 
 struct cMonitorInstance {
     int mEnabled;           // 0x00 [O]; [U] Enable stores 1, Disable 0
@@ -523,5 +524,13 @@ RETAIL_VTABLE_ALIAS("_vt$12cBankMonitor$9cSoundSys", "cBankMonitor_cSoundSys_vtb
 // The sound monitor (On Tour: static cMonitor* gMonitor): cMonitor_cMonitor stores itself here, _$_8cMonitor
 // clears it.
 extern cMonitor* gMonitor;
+
+extern void* cBankMonitor_vtbl[];
+extern void* cMonitor_vtbl[];
+
+extern "C" int ExpScale(int vol, float dist, float range);
+extern "C" int func_003D25F0(int id, char* name, int a2, void* a3, int a4, int a5, void* buf, int size);
+extern "C" void func_002B07E8(cSpeechInstance* speechInstance, int value);
+extern "C" void func_003D2350(char* mpf);
 
 #endif /* SOUND_BANKMONITOR_H */

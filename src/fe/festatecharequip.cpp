@@ -6,18 +6,17 @@
 #include "render/ps2graphicsman.h"
 #include "fe/feboltfilemanager.h"
 #include "placementnew.h"
+#include "bx/memnew.h"
+#include "visualfx/fxloader.h"
 
 //100%
 INCLUDE_ASM("fe/festatecharequip", cFE_cFE);
 #ifdef SKIP_ASM
 // PORT: cMemMan_alloc is the game's tagged operator new(size, tag, flags, d); bound by asm label.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern "C" void* cFadeScreen_cFadeScreen(void* self);
 extern "C" void* cSimpleCamera_cSimpleCamera(void* self);
 extern "C" void* __15cFERiderManager(void* self);
 extern "C" void* __18cFEBoltFileManager(void* self);
-extern void* cFE_vtbl[];
-extern void* cFECamera_vtbl[];
 
 // Constructors bound to their unmangled symbols (g++ 2.95 ctors return this).
 class cFEObjK1956F8_1 {
@@ -71,7 +70,6 @@ cFE::cFE()
 //100%
 INCLUDE_ASM("fe/festatecharequip", _$_3cFE);
 #ifdef SKIP_ASM
-extern "C" void cFXLoader__cFXLoader(void* p, int flags);
 extern "C" void _$_18cFEBoltFileManager(void* p, int flags);
 
 /**
@@ -87,7 +85,7 @@ cFE::~cFE()
     delete mpUI;
     GrMan->PurgeTextures();
     if (mFXLoader != 0) {
-        cFXLoader__cFXLoader(mFXLoader, 3);
+        cFXLoader__cFXLoader((int*)mFXLoader, 3);
     }
     _$_18cFEBoltFileManager(mBoltFileManager, 2);
 }
@@ -130,7 +128,6 @@ cFELocale::~cFELocale()
 //100%
 INCLUDE_ASM("fe/festatecharequip", cFELocale_deleteAllFiles);
 #ifdef SKIP_ASM
-
 /**
  * Deletes all 20 string files of the front-end locale (cFELocale_deleteFile for each index).
  */

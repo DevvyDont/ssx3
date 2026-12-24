@@ -3,13 +3,12 @@
 #include "be/beintbagt.h"
 #include "be/bedbprofile.h"
 #include "be/belibrary.h"
+#include "bx/memnew.h"
 #if !RETAIL_VTABLES
 // Host build: the game's tagged operator new (cMemMan_alloc) for the new-expressions below; the PS2 build calls the
 // constructors by their C names.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 #endif /* !RETAIL_VTABLES */
 
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 
 extern sVEntry<void(void*)> cBEBAGTInterface_vtbl[];
 
@@ -83,9 +82,6 @@ void cBEBAGTInterface::submit()
 //100%
 INCLUDE_ASM("be/beintbagt", cBEBAGTInterface_discard);
 #ifdef SKIP_ASM
-extern sBagtSlot D_004A788E[3][10];
-extern sBagtRec cBEBAGTInterface_stagedTricks[3][10];
-
 /**
  * Drops staged trick changes: copies each character profile's 0x1FE-byte trick record (D_004A788E, +0xBE6 of each
  * 0xF88-byte profile entry) back into cBEBAGTInterface_stagedTricks (3 profiles x 10 characters).
@@ -103,9 +99,6 @@ void cBEBAGTInterface::discard()
 //100%
 INCLUDE_ASM("be/beintbagt", cBEBAGTInterface_reloadProfileTricks);
 #ifdef SKIP_ASM
-extern sBagtSlot D_004A788E[3][10];
-extern sBagtRec cBEBAGTInterface_stagedTricks[3][10];
-
 /**
  * Reloads the staged trick records of one profile slot: copies the 10 characters' 0x1FE-byte records of profile @p i
  * (D_004A788E) into cBEBAGTInterface_stagedTricks[@p i].
@@ -125,8 +118,6 @@ void cBEBAGTInterface::reloadProfileTricks(int i)
 //100%
 INCLUDE_ASM("be/beintbagt", cBEBAGTInterface_setSuperUberVar);
 #ifdef SKIP_ASM
-int cBELibrary_getProfileIndex(int);
-int cBELibrary_getCharacterID(int);
 extern char cBEBAGTInterface_stagedTricks_raw[] __asm__("cBEBAGTInterface_stagedTricks");
 
 /**
@@ -155,9 +146,6 @@ int cBEBAGTInterface::setSuperUberVar(int rider, int idx, int value)
 //100%
 INCLUDE_ASM("be/beintbagt", cBEBAGTInterface_clearUberForSale);
 #ifdef SKIP_ASM
-int cBELibrary_getProfileIndex(int);
-int cBELibrary_getCharacterID(int);
-
 struct sBagtEntry {
     unsigned char b0;
     unsigned char b1;
@@ -193,10 +181,6 @@ int cBEBAGTInterface::clearUberForSale(int rider, int idx, int bit)
 //100%
 INCLUDE_ASM("be/beintbagt", cBEBAGTInterface_chooseUberVar);
 #ifdef SKIP_ASM
-int cBELibrary_getProfileIndex(int);
-int cBELibrary_getCharacterID(int);
-extern char cBEBAGTInterface_stagedTricks_raw[] __asm__("cBEBAGTInterface_stagedTricks");
-
 /**
  * Returns the uber variant chosen for grab @p idx by @p rider: the second variant byte of the staged record when
  * @p second is set, else the first; -1 when the grab has no uber variants.
@@ -270,11 +254,6 @@ int cBEBAGTInterface::getUberVariants(int rider, int idx, int* count)
 //100%
 INCLUDE_ASM("be/beintbagt", cBEBAGTInterface_isUberForSale);
 #ifdef SKIP_ASM
-int cBELibrary_getProfileIndex(int);
-int cBELibrary_getCharacterID(int);
-
-extern sBagtEntries cBEBAGTInterface_stagedTricks_e[3][10] __asm__("cBEBAGTInterface_stagedTricks");
-
 /**
  * Tests bit @p bit of the first variant mask (+2) of grab @p idx in @p rider's staged trick record: whether uber
  * variant @p bit is still for sale.
@@ -297,11 +276,6 @@ int cBEBAGTInterface::isUberForSale(int rider, int idx, int bit)
 //100%
 INCLUDE_ASM("be/beintbagt", cBEBAGTInterface_isUberOffered);
 #ifdef SKIP_ASM
-int cBELibrary_getProfileIndex(int);
-int cBELibrary_getCharacterID(int);
-
-extern sBagtEntries cBEBAGTInterface_stagedTricks_e[3][10] __asm__("cBEBAGTInterface_stagedTricks");
-
 /**
  * Tests bit @p bit of the second variant mask (+4) of grab @p idx in @p rider's staged trick record: whether uber
  * variant @p bit is offered to this character at all.
@@ -426,7 +400,6 @@ unsigned short cBEBAGTInterface::getTweakName(int rider, int grabIndex)
 //100%
 INCLUDE_ASM("be/beintbagt", cBEBAGTInterface_getUberAnim);
 #ifdef SKIP_ASM
-
 struct sBagtAnim_150198
 {
     unsigned short anim;
@@ -482,7 +455,6 @@ int cBEBAGTInterface::getUberAnim(int rider, int idx, int second) const
 //100%
 INCLUDE_ASM("be/beintbagt", cBEBAGTInterface_getUberCycleAnim);
 #ifdef SKIP_ASM
-
 struct sBagtAnim_1502C8
 {
     unsigned short anim;
@@ -538,7 +510,6 @@ int cBEBAGTInterface::getUberCycleAnim(int rider, int idx, int second) const
 //100%
 INCLUDE_ASM("be/beintbagt", cBEBAGTInterface_getUberName);
 #ifdef SKIP_ASM
-
 struct sBagtAnim_1503F8
 {
     unsigned short anim;
@@ -590,7 +561,6 @@ int cBEBAGTInterface::getUberName(int rider, int idx, int second) const
 }
 #endif
 
-extern tBEGrabPointsDB cBELibrary_grabPointsDB[];
 
 //100%
 INCLUDE_ASM("be/beintbagt", cBEBAGTInterface_getGrabPoints__FPvi);
@@ -598,14 +568,14 @@ INCLUDE_ASM("be/beintbagt", cBEBAGTInterface_getGrabPoints__FPvi);
 /**
  * Returns the base points a grab is worth.
  *
- * cBELibrary_grabPointsDB is an array of {points, pointsPerSec} pairs indexed by grab.
+ * cBELibrary::grabPointsDB is an array of {points, pointsPerSec} pairs indexed by grab.
  *
  * @param grabEnum  the grab (On Tour grabEnum)
  * @return the grab's base points
  */
 int cBEBAGTInterface::getGrabPoints(int grabEnum) const
 {
-    return cBELibrary_grabPointsDB[grabEnum].pointsPerGrab;
+    return cBELibrary::grabPointsDB[grabEnum].pointsPerGrab;
 }
 #endif
 
@@ -615,14 +585,14 @@ INCLUDE_ASM("be/beintbagt", cBEBAGTInterface_getGrabPointsPerSec__FPvi);
 /**
  * Returns the points per second a held grab earns.
  *
- * Second word of the grab's {points, pointsPerSec} pair in cBELibrary_grabPointsDB.
+ * Second word of the grab's {points, pointsPerSec} pair in cBELibrary::grabPointsDB.
  *
  * @param grabEnum  the grab (On Tour grabEnum)
  * @return the grab's points per second of hold
  */
 int cBEBAGTInterface::getGrabPointsPerSec(int grabEnum) const
 {
-    return cBELibrary_grabPointsDB[grabEnum].pointsPerSec;
+    return cBELibrary::grabPointsDB[grabEnum].pointsPerSec;
 }
 #endif
 

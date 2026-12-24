@@ -31,12 +31,18 @@
 #include "ai/rideranim.h"
 #include "visualfx/renderstateman.h"
 #include "worldpainter/worldpainterman.h"
+#include "bx/bxutil.h"
+#include "bx/mathconst.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "bx/ps2main.h"
+#include "render/graphicsman.h"
+#include "util/objectinterface.h"
 
 //100%
 INCLUDE_ASM("seg/seg_1F1548", cPS2VisualEffectsMan_cPS2VisualEffectsMan);
 #ifdef SKIP_ASM
 // EA's placement form of operator new (bx/memman: the tagged cMemMan allocation).
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 
 /**
  * Constructs the platform visual-effects manager: the base manager plus its 17 effect-control objects.
@@ -103,13 +109,11 @@ cPS2VisualEffectsMan::~cPS2VisualEffectsMan()
 //100%
 INCLUDE_ASM("seg/seg_1F1548", cPS2VisualEffectsMan_update);
 #ifdef SKIP_ASM
-extern int cPS2VisualEffectsMan_viewQueryIds;
-
 /**
  * Updates the visual effects: each effect component, then the per-view common update.
  *
  * Calls each of the 17 components' update (cVisualEffect slot 2). Then, for each view (SSXApp->Game->ViewMan
- * +0x10), runs commonUpdate with that view's render-state query ID from cPS2VisualEffectsMan_viewQueryIds and the
+ * +0x10), runs commonUpdate with that view's render-state query ID from cPS2VisualEffectsMan::viewQueryIds and the
  * graphics manager's UpdateFullScreenEffects with the view index. On Tour passes the query ID as view + 6.
  */
 void cPS2VisualEffectsMan::update()
@@ -132,8 +136,8 @@ void cPS2VisualEffectsMan::update()
     m_Tube->update();
     m_PathArrow->update();
     for (int i = 0; i < (int)SSXApp->Game->ViewMan->m_uiNumView; i++) {
-        // PORT: cPS2VisualEffectsMan_viewQueryIds is an int array ($gp-addressed)
-        commonUpdate((&cPS2VisualEffectsMan_viewQueryIds)[i]);
+        // PORT: cPS2VisualEffectsMan::viewQueryIds is an int array ($gp-addressed)
+        commonUpdate((&cPS2VisualEffectsMan::viewQueryIds)[i]);
         GrMan->UpdateFullScreenEffects(i);
     }
 }
@@ -239,7 +243,6 @@ struct sMat_1150 {
     t4Vector r[4];
 };
 
-extern t4Vector t4vect_Zero;
 
 // PORT: PS2-only VU0 inline asm (4x4 matrix copy).
 static inline void CopyMat_1150(t4Matrix* dst, const t4Matrix* src)
@@ -397,7 +400,6 @@ struct t2VectorRef : t2Vector {
     }
 };
 
-extern sDrawState sDrawState_s_defaultDrawState; // sDrawState::s_defaultDrawState
 
 // Pushes a copy of the current draw state on the graphics manager's draw-state stack.
 static inline void PushDrawState(cPS2GraphicsMan* gfx)
@@ -416,7 +418,7 @@ static inline void SetDrawBits(sDrawState* drawState, int word, unsigned int v, 
 /**
  * Draws the punch effect's four sprites when it is active.
  *
- * Pushes a copy of the default draw state (sDrawState_s_defaultDrawState) with the effect texture (GrMan
+ * Pushes a copy of the default draw state (sDrawState::s_defaultDrawState) with the effect texture (GrMan
  * _EffectTexMap[24]) and its blend settings, draws each sprite at mSpritePos[i] with its size and colour over the
  * whole texture (DrawSprite), then pops the state.
  */
@@ -425,7 +427,7 @@ void cPunchFX::render()
     if (mActive == 0)
         return;
     PushDrawState(GrMan);
-    *GrMan->m_pCurrentDrawState = sDrawState_s_defaultDrawState;
+    *GrMan->m_pCurrentDrawState = sDrawState::s_defaultDrawState;
     *GrMan->m_pCurrentDrawState->m_textureState.m_texid = GrMan->getEffectTexMap(24);
     GrMan->m_pCurrentDrawState->m_bitGroups[0] |= 0xC;
     SetDrawBits(GrMan->m_pCurrentDrawState, 1, 0, 3, 23);
@@ -476,19 +478,17 @@ cAttachedDynamicEmitter::~cAttachedDynamicEmitter()
 INCLUDE_ASM("seg/seg_1F1548", cAttachedEmitterFX_loadEmitterTypes);
 #ifdef SKIP_ASM
 extern "C" void cAttachedEmitterFX_loadEmitterTypes(void);
-// PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
-extern "C" void* operator_new__FUi_17D0(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern char* cAttachedEmitterFX_mEmitterDataArray;  /* the 20 attached-emitter type records (0x110 bytes each) */
 
 /**
- * Allocates and fills the shared attached-emitter type table cAttachedEmitterFX_mEmitterDataArray.
+ * Allocates and fills the shared attached-emitter type table cAttachedEmitterFX::mEmitterDataArray.
  *
  * Takes 5440 bytes (20 records of 0x110) through operator new[] tagged "AttachedEmitterTypeData", then fills types 0 to
  * 9 (cAttachedEmitterFX_fillEmitterTypes0To9) and 10 to 19 (cAttachedEmitterFX_fillEmitterTypes10To19). cAttachedEmitterFX_init calls it when the first attached-emitter FX object is
  * set up.
  */
 void cAttachedEmitterFX::loadEmitterTypes() {
-    cAttachedEmitterFX_mEmitterDataArray = (char*)operator_new__FUi_17D0(5440, "AttachedEmitterTypeData", 0, 0);
+    cAttachedEmitterFX::mEmitterDataArray = (tAttachedEmitterTypeData*)(char*)operator_new(5440,
+            "AttachedEmitterTypeData", 0, 0);
     cAttachedEmitterFX::fillEmitterTypes0To9();
     cAttachedEmitterFX::fillEmitterTypes10To19();
 }
@@ -498,13 +498,11 @@ void cAttachedEmitterFX::loadEmitterTypes() {
 INCLUDE_ASM("seg/seg_1F1548", cAttachedEmitterFX_freeEmitterTypes);
 #ifdef SKIP_ASM
 extern "C" void cAttachedEmitterFX_freeEmitterTypes(void);
-void cMemMan_free(void*);
 extern "C" void func_002F8FF8__FPv();
 extern "C" void func_002FA5F8__FPv();
-extern char* cAttachedEmitterFX_mEmitterDataArray;  /* the 20 attached-emitter type records (0x110 bytes each) */
 
 /**
- * Frees the shared attached-emitter type table cAttachedEmitterFX_mEmitterDataArray and clears the pointer.
+ * Frees the shared attached-emitter type table cAttachedEmitterFX::mEmitterDataArray and clears the pointer.
  *
  * Calls the two empty hooks func_002F8FF8__FPv and func_002FA5F8__FPv first and frees only a non-null table.
  * _$_18cAttachedEmitterFX calls it when the last attached-emitter FX object is destroyed.
@@ -512,17 +510,16 @@ extern char* cAttachedEmitterFX_mEmitterDataArray;  /* the 20 attached-emitter t
 void cAttachedEmitterFX::freeEmitterTypes() {
     func_002F8FF8__FPv();
     func_002FA5F8__FPv();
-    if (cAttachedEmitterFX_mEmitterDataArray != 0) {
-        cMemMan_free(cAttachedEmitterFX_mEmitterDataArray);
+    if (cAttachedEmitterFX::mEmitterDataArray != 0) {
+        cMemMan_free(cAttachedEmitterFX::mEmitterDataArray);
     }
-    cAttachedEmitterFX_mEmitterDataArray = 0;
+    cAttachedEmitterFX::mEmitterDataArray = 0;
 }
 #endif
 
 //100%
 INCLUDE_ASM("seg/seg_1F1548", cAttachedEmitterFX_cAttachedEmitterFX);
 #ifdef SKIP_ASM
-
 /**
  * Constructs an attached-emitter FX object for an in-game rider.
  *
@@ -546,7 +543,6 @@ cAttachedEmitterFX::cAttachedEmitterFX(cRider* rider)
 //100%
 INCLUDE_ASM("seg/seg_1F1548", cAttachedEmitterFX_cAttachedEmitterFX1);
 #ifdef SKIP_ASM
-
 /**
  * Constructs an attached-emitter FX object for a front-end rider.
  *
@@ -568,22 +564,19 @@ cAttachedEmitterFX::cAttachedEmitterFX(cFERider* feRider)
 //100%
 INCLUDE_ASM("seg/seg_1F1548", cAttachedEmitterFX_init);
 #ifdef SKIP_ASM
-extern "C" void cAttachedEmitterFX_loadEmitterTypes();
-extern int cAttachedEmitterFX_mInstanceCount;
-
 /**
  * Sets up an attached-emitter FX object: counts it in and empties its 10 emitter slots (mEmitters).
  *
- * The first instance (the count cAttachedEmitterFX_mInstanceCount still 0) loads the shared type table with cAttachedEmitterFX_loadEmitterTypes; the count then goes
- * up by one.
+ * The first instance (the count cAttachedEmitterFX::mInstanceCount still 0) loads the shared type table with
+ * cAttachedEmitterFX_loadEmitterTypes; the count then goes up by one.
  *
  */
 void cAttachedEmitterFX::init()
 {
-    if (cAttachedEmitterFX_mInstanceCount == 0) {
+    if (cAttachedEmitterFX::mInstanceCount == 0) {
         cAttachedEmitterFX::loadEmitterTypes();
     }
-    cAttachedEmitterFX_mInstanceCount += 1;
+    cAttachedEmitterFX::mInstanceCount += 1;
     for (int i = 9; i >= 0; i--)
         mEmitters[i] = 0;
 }
@@ -592,21 +585,18 @@ void cAttachedEmitterFX::init()
 //100%
 INCLUDE_ASM("seg/seg_1F1548", _$_18cAttachedEmitterFX);
 #ifdef SKIP_ASM
-extern "C" void cAttachedEmitterFX_freeEmitterTypes();
-extern int cAttachedEmitterFX_mInstanceCount;
-
 /**
  * Destroys an attached-emitter FX object: deletes its emitters and, with the last instance, the type table.
  *
  * Slot 1 of the vtable cAttachedEmitterFX_vtbl (g++ restores the vptr first). Drops the instance count
- * cAttachedEmitterFX_mInstanceCount and calls cAttachedEmitterFX_freeEmitterTypes when it reaches 0, then deletes every
- * emitter in mEmitters through its virtual destructor and clears the slot (g++ frees the object when bit 0 of its flags
- * is set).
+ * cAttachedEmitterFX::mInstanceCount and calls cAttachedEmitterFX_freeEmitterTypes when it reaches 0, then deletes
+ * every emitter in mEmitters through its virtual destructor and clears the slot (g++ frees the object when bit 0 of
+ * its flags is set).
  */
 cAttachedEmitterFX::~cAttachedEmitterFX()
 {
-    int remaining = cAttachedEmitterFX_mInstanceCount - 1;
-    cAttachedEmitterFX_mInstanceCount = remaining;
+    int remaining = cAttachedEmitterFX::mInstanceCount - 1;
+    cAttachedEmitterFX::mInstanceCount = remaining;
     if (remaining == 0) {
         cAttachedEmitterFX::freeEmitterTypes();
     }
@@ -1077,7 +1067,6 @@ extern "C" void cAttachedEmitterFX_update(cAttachedEmitterFX* self)
 //100%
 INCLUDE_ASM("seg/seg_1F1548", cAttachedEmitterFX_render);
 #ifdef SKIP_ASM
-
 /**
  * Renders an attached-emitter FX object's emitters with cDynamicEmitter_render.
  *
@@ -1104,18 +1093,16 @@ void cAttachedEmitterFX::render()
 //100%
 INCLUDE_ASM("seg/seg_1F1548", cAttachedEmitterFX_createEmitter);
 #ifdef SKIP_ASM
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern char* cAttachedEmitterFX_mEmitterDataArray;  /* the 20 attached-emitter type records (0x110 bytes each) */
-
 /**
  * Creates an attached dynamic emitter of a type on a bone in the first free emitter slot.
  *
  * Builds it with cMemMan_alloc(528, "cAttachedDynamicEmitter") and cAttachedDynamicEmitter_cAttachedDynamicEmitter, stores @p boneIndex as its bone (+0x200),
- * clears its stopped flag (+0x204) and points it (+0x20C) at type record @p typeIndex of cAttachedEmitterFX_mEmitterDataArray (0x110 bytes each), then
+ * clears its stopped flag (+0x204) and points it (+0x20C) at type record @p typeIndex of
+ * cAttachedEmitterFX::mEmitterDataArray (0x110 bytes each), then
  * calls its virtual setupEmitter (slot 3) with that record and the emitter's current seed (m_emitter.SeedX0) and its
  * virtual reset (slot 2). The bolt-on FX code (cBoltOnFXInterface_createEntry) calls it.
  *
- * @param typeIndex  the emitter type (record index in cAttachedEmitterFX_mEmitterDataArray)
+ * @param typeIndex  the emitter type (record index in cAttachedEmitterFX::mEmitterDataArray)
  * @param boneIndex  the attach point (index into the 26 bone indices)
  * @return the slot index (0-9), or -1 when all 10 slots are used
  */
@@ -1126,7 +1113,7 @@ int cAttachedEmitterFX::createEmitter(int typeIndex, int boneIndex)
     for (i = 0; i < 10; i++, slot++) {
         if (*slot == 0) {
             cAttachedDynamicEmitter* n = new ("cAttachedDynamicEmitter", 0, 0) cAttachedDynamicEmitter;
-            char* typeData = cAttachedEmitterFX_mEmitterDataArray + typeIndex * 272;
+            char* typeData = (char*)cAttachedEmitterFX::mEmitterDataArray + typeIndex * 272;
             *slot = n;
             ((cAttachedDynamicEmitter*)*slot)->mBoneIndex = boneIndex;
             ((cAttachedDynamicEmitter*)*slot)->mStopped = 0;
@@ -1228,8 +1215,6 @@ void cAttachedEmitterFX::enableEmitter(int emitterIndex)
 //100%
 INCLUDE_ASM("seg/seg_1F1548", cAttachedEmitterFX_lookUpBones);
 #ifdef SKIP_ASM
-
-
 /**
  * Looks up the 26 attach-point bone indices of an attached-emitter FX object's model and marks them found.
  *
@@ -1288,7 +1273,6 @@ tDrop::tDrop()
 //100%
 INCLUDE_ASM("seg/seg_1F1548", tDrop_init);
 #ifdef SKIP_ASM
-extern int D_004A3AFC;
 // NOTE: tunables are float members of global records; splat names each field separately.
 struct sTun_2598 {
     float v;
@@ -1308,7 +1292,6 @@ struct sV4_2598 {
 
 extern sV4_2598 cSplashToggles_m_DropTintMin;
 extern sV4_2598 cSplashToggles_m_DropTintMax;
-extern t2Vector t2vect_Zero[]; // PORT: 8-byte object, declared unsized so it is not $gp-addressed
 
 struct sPart_2598 {
     int active;
@@ -1384,7 +1367,6 @@ extern "C" void tDrop_init_2598(sPart_2598* drop, const t2Vector& pos, t2Vector*
 INCLUDE_ASM("seg/seg_1F1548", tDrop_update);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int D_004A3AFC;
 struct sTun_2810 {
     float v;
 };
@@ -1400,7 +1382,6 @@ extern sTun_2810 cSplashToggles_m_DropMaxPushOffSpeed_2810 __asm__("cSplashToggl
 extern sTun_2810 cSplashToggles_m_DropMaxVelocity_2810 __asm__("cSplashToggles_m_DropMaxVelocity");
 extern sTun_2810 cSplashToggles_m_DropMinVelocityUsage_2810 __asm__("cSplashToggles_m_DropMinVelocityUsage");
 extern sTun_2810 cSplashToggles_m_DropMaxVelocityUsage_2810 __asm__("cSplashToggles_m_DropMaxVelocityUsage");
-extern t2Vector kSplashScreenCenter;
 
 struct sV2_2810 {
     float x, y;
@@ -1693,7 +1674,6 @@ tCrystal::tCrystal()
 //100%
 INCLUDE_ASM("seg/seg_1F1548", tCrystal_init);
 #ifdef SKIP_ASM
-extern int D_004A3AFC;
 // NOTE: tunables are float members of global records; splat names each field separately.
 struct sTun_2D70 {
     float v;
@@ -1814,7 +1794,6 @@ extern "C" void tCrystal_init_2D70(sPart_2D70* crystal, const sV2_2D70& pos, int
 INCLUDE_ASM("seg/seg_1F1548", tCrystal_update);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int D_004A3AFC;
 struct sTun_3030 {
     float v;
 };
@@ -1830,7 +1809,6 @@ extern sTun_3030 cSplashToggles_m_CrystalMaxSizeGrowth_3030 __asm__("cSplashTogg
 extern sTun_3030 cSplashToggles_m_CrystalMinPushOffSpeed_3030 __asm__("cSplashToggles_m_CrystalMinPushOffSpeed");
 extern sTun_3030 cSplashToggles_m_CrystalMaxPushOffSpeed_3030 __asm__("cSplashToggles_m_CrystalMaxPushOffSpeed");
 extern sTun_3030 cSplashToggles_m_CrystalMaxVelocity_3030 __asm__("cSplashToggles_m_CrystalMaxVelocity");
-extern t2Vector kSplashScreenCenter;
 
 struct sV2_3030 {
     float x, y;
@@ -2091,12 +2069,6 @@ cSplashManager::~cSplashManager()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("seg/seg_1F1548", cSplashManager_AddCrystal);
 #ifdef SKIP_ASM
-
-
-extern int D_004A3AFC;
-extern int cSplashToggles_m_NumIceCrystals;
-extern float cSplashToggles_m_CrystalGroupSpacingX;
-extern float cSplashToggles_m_CrystalGroupSpacingY;
 extern "C" void tCrystal_init(tCrystal*, t2Vector*, int);
 
 // PORT: float bit-pattern random number in [0,1) (seed reused as float storage).
@@ -2114,8 +2086,9 @@ static inline float randRange_3640(float lo, float hi)
 /**
  * Adds a group of @p n ice crystals around a screen position to the splash manager.
  *
- * Each crystal, while fewer than "Max Crystals" (cSplashToggles_m_NumIceCrystals) are active (+0x18), goes to @p basePos plus a random offset
- * within +/- "Crystal Group Spacing X/Y" (cSplashToggles_m_CrystalGroupSpacingX, cSplashToggles_m_CrystalGroupSpacingY) and is started by tCrystal_init with its number in
+ * Each crystal, while fewer than "Max Crystals" (cSplashToggles::m_NumIceCrystals) are active (+0x18), goes to @p
+ * basePos plus a random offset within +/- "Crystal Group Spacing X/Y" (cSplashToggles::m_CrystalGroupSpacingX,
+ * cSplashToggles::m_CrystalGroupSpacingY) and is started by tCrystal_init with its number in
  * the group; the active count then grows.
  *
  * @param basePos  the group position
@@ -2124,10 +2097,10 @@ static inline float randRange_3640(float lo, float hi)
 void cSplashManager::AddCrystal(const t2Vector& basePos, int n)
 {
     for (int i = 0; i < n; i++) {
-        if (mNumActiveCrystals < cSplashToggles_m_NumIceCrystals) {
+        if (mNumActiveCrystals < cSplashToggles::m_NumIceCrystals) {
             t2Vector off;
-            off.x = randRange_3640(-cSplashToggles_m_CrystalGroupSpacingX, cSplashToggles_m_CrystalGroupSpacingX);
-            off.y = randRange_3640(-cSplashToggles_m_CrystalGroupSpacingY, cSplashToggles_m_CrystalGroupSpacingY);
+            off.x = randRange_3640(-cSplashToggles::m_CrystalGroupSpacingX, cSplashToggles::m_CrystalGroupSpacingX);
+            off.y = randRange_3640(-cSplashToggles::m_CrystalGroupSpacingY, cSplashToggles::m_CrystalGroupSpacingY);
             t2Vector pos;
             pos.x = basePos.x + off.x;
             pos.y = basePos.y + off.y;
@@ -2153,11 +2126,9 @@ static inline void tDrop_init(void* drop, t2Vector pos, void* range)
 #else
 extern "C" void tDrop_init(void *, t2Vector, void *);
 #endif /* HOST */
-extern int cSplashToggles_m_NumDrops;
 
-extern "C" void cSplashManager_AddDrop_37A8(void *arg0, t2Vector *arg1, void *arg2) __asm__("cSplashManager_AddDrop");
 /**
- * Adds one drop to the splash manager when fewer than "Max Drops" (cSplashToggles_m_NumDrops) are active.
+ * Adds one drop to the splash manager when fewer than "Max Drops" (cSplashToggles::m_NumDrops) are active.
  *
  * Starts the next free drop (0x3C bytes from +0x1C) with tDrop_init and bumps the active drop count (+0x14).
  * cSplashManager_update (a crystal shedding a drop) and cSplashManager_AddSplashes call it.
@@ -2166,11 +2137,11 @@ extern "C" void cSplashManager_AddDrop_37A8(void *arg0, t2Vector *arg1, void *ar
  * @param basePos  the drop position (copied)
  * @param maxSize  the largest drop size
  */
-extern "C" void cSplashManager_AddDrop_37A8(void *vvsplashManager, t2Vector *basePos, void *maxSize) {
+extern "C" void cSplashManager_AddDrop(void *vvsplashManager, t2Vector *basePos, void *maxSize) {
     cSplashManager* vsplashManager = (cSplashManager*)vvsplashManager;
     cSplashManager* splashManager = (cSplashManager*)vsplashManager;
     int n = splashManager->mNumActiveDrops;
-    if (n < cSplashToggles_m_NumDrops) {
+    if (n < cSplashToggles::m_NumDrops) {
         tDrop_init(&splashManager->mDropList[n], *basePos, maxSize);
         splashManager->mNumActiveDrops = splashManager->mNumActiveDrops + 1;
     }
@@ -2180,15 +2151,6 @@ extern "C" void cSplashManager_AddDrop_37A8(void *vvsplashManager, t2Vector *bas
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("seg/seg_1F1548", cSplashManager_AddSplashes);
 #ifdef SKIP_ASM
-
-extern int D_004A3AFC;
-extern float cSplashToggles_m_PercentageIceCrystal;
-extern int cSplashToggles_m_IceCrystalMinGrouping;
-extern int cSplashToggles_m_IceCrystalMaxGrouping;
-extern float cSplashToggles_m_DropMaxSize;
-unsigned int BXrand();
-extern "C" void cSplashManager_AddDrop(void*, t2Vector*, t2Vector*);
-
 // PORT: float bit-pattern random number in [0,1) (seed reused as float storage).
 static inline float randf_3810()
 {
@@ -2205,9 +2167,10 @@ static inline float randScaled_3810(float s)
  * Spawns the splashes owed this frame at random screen positions.
  *
  * Takes the whole part of the splash counter (+0x1024, On Tour mNumSplashesToAdd) and keeps the fraction. Each splash
- * goes to a random point of the 640x480 screen; with the chance "Percentage Ice Crystals" (cSplashToggles_m_PercentageIceCrystal) it is a group of
- * "Ice Crystal Minimum in Group" to "Maximum in Group" crystals (BXrand, at least 1, all counted) added by
- * cSplashManager_AddCrystal, otherwise one drop of "Drop Max Size" (cSplashToggles_m_DropMaxSize) square added by cSplashManager_AddDrop. Quirk: the group
+ * goes to a random point of the 640x480 screen; with the chance "Percentage Ice Crystals"
+ * (cSplashToggles::m_PercentageIceCrystal) it is a group of "Ice Crystal Minimum in Group" to "Maximum in Group"
+ * crystals (BXrand, at least 1, all counted) added by cSplashManager_AddCrystal, otherwise one drop of "Drop Max Size"
+ * (cSplashToggles::m_DropMaxSize) square added by cSplashManager_AddDrop. Quirk: the group
  * size is BXrand() % (maximum - minimum), a division by zero when the two settings are equal. cSplashManager_update
  * calls it.
  */
@@ -2220,16 +2183,18 @@ void cSplashManager::AddSplashes()
         t2Vector pos;
         pos.x = randScaled_3810(640.0f);
         pos.y = randScaled_3810(480.0f);
-        if (randf_3810() < cSplashToggles_m_PercentageIceCrystal) {
-            int k = cSplashToggles_m_IceCrystalMinGrouping + BXrand() % (unsigned int)(cSplashToggles_m_IceCrystalMaxGrouping - cSplashToggles_m_IceCrystalMinGrouping);
+        if (randf_3810() < cSplashToggles::m_PercentageIceCrystal) {
+            int k = cSplashToggles::m_IceCrystalMinGrouping
+                    + BXrand() % (unsigned int)(cSplashToggles::m_IceCrystalMaxGrouping
+                            - cSplashToggles::m_IceCrystalMinGrouping);
             if (k <= 0)
                 k = 1;
             n -= k;
             AddCrystal(pos, k);
         } else {
             t2Vector dropSize;
-            dropSize.x = cSplashToggles_m_DropMaxSize;
-            dropSize.y = cSplashToggles_m_DropMaxSize;
+            dropSize.x = cSplashToggles::m_DropMaxSize;
+            dropSize.y = cSplashToggles::m_DropMaxSize;
             cSplashManager_AddDrop(((char*)this), &pos, &dropSize);
             n--;
         }
@@ -2260,16 +2225,11 @@ void cSplashManager::reset()
 //100%
 INCLUDE_ASM("seg/seg_1F1548", cSplashManager_update);
 #ifdef SKIP_ASM
-extern int cSplashToggles_m_Enable;
-extern int cSplashToggles_m_NumIceCrystals;
-extern float cSplashToggles_m_PercentageIceCrystalSpawnChance;
-extern int cSplashToggles_m_MaxSpawnPerCrystal;
 // NOTE: tunable float member of a global record; splat names the field separately.
 struct sTun_39E0 {
     float v;
 };
 extern sTun_39E0 cSplashToggles_m_DropMinSize_39E0 __asm__("cSplashToggles_m_DropMinSize");
-unsigned int BXrand();
 
 
 struct sV2_39E0 {
@@ -2318,21 +2278,20 @@ struct sEmitter_39E0 : sVBase_39E0 {
 
 extern "C" void tDrop_update_39E0(sSmoke_39E0*, float) __asm__("tDrop_update");
 extern "C" void tCrystal_update_39E0(sPart_39E0*, float) __asm__("tCrystal_update");
-extern "C" void cSplashManager_AddDrop_39E0(void*, sV2_39E0*, sV2_39E0*) __asm__("cSplashManager_AddDrop");
 
 /**
  * Updates this view's screen splashes: tracks the camera speed, spawns ice crystals and lets them shed drops.
  *
- * Needs SplashToggles "Enable" (cSplashToggles_m_Enable) and an existing view. The speed is the view position's change per
- * frame times 60 * 0.036 (probably km/h); above 1000 (a camera cut) everything resets. cSplashManager_AddSplashes spawns
- * crystals, every drop and crystal is updated with the speed and dead ones are replaced by the last. With a
- * chance set by "Percentage Ice Crystal Spawn", one random crystal sheds a drop of 0.6 x its size, at most
- * "Max Spawn Per Crystal" times and only above "Drop Min Size".
+ * Needs SplashToggles "Enable" (cSplashToggles::m_Enable) and an existing view. The speed is the view position's
+ * change per frame times 60 * 0.036 (probably km/h); above 1000 (a camera cut) everything resets.
+ * cSplashManager_AddSplashes spawns crystals, every drop and crystal is updated with the speed and dead ones are
+ * replaced by the last. With a chance set by "Percentage Ice Crystal Spawn", one random crystal sheds a drop of 0.6 x
+ * its size, at most "Max Spawn Per Crystal" times and only above "Drop Min Size".
  */
 void cSplashManager::update()
 {
     sEmitter_39E0* self = (sEmitter_39E0*)this;
-    if (cSplashToggles_m_Enable == 0)
+    if (cSplashToggles::m_Enable == 0)
         return;
     cGameViewMan* w = SSXApp->Game->ViewMan;
     if (self->idx >= w->m_uiNumView)
@@ -2371,7 +2330,8 @@ void cSplashManager::update()
         float f;
     } rnd;
     rnd.i = (BXrand() & 0x7FFFFF) | kFloatOneBits;
-    if ((rnd.f - 1.0f) * (float)self->nParts / (float)cSplashToggles_m_NumIceCrystals < cSplashToggles_m_PercentageIceCrystalSpawnChance && self->nParts > 0)
+    if ((rnd.f - 1.0f) * (float)self->nParts / (float)cSplashToggles::m_NumIceCrystals
+            < cSplashToggles::m_PercentageIceCrystalSpawnChance && self->nParts > 0)
         pick = BXrand() % self->nParts;
 
     i = 0;
@@ -2379,11 +2339,11 @@ void cSplashManager::update()
         sPart_39E0* part = &self->parts[i];
         tCrystal_update_39E0(part, self->speed);
         if (part->active) {
-            if (pick == i && self->parts[i].bursts < cSplashToggles_m_MaxSpawnPerCrystal) {
+            if (pick == i && self->parts[i].bursts < cSplashToggles::m_MaxSpawnPerCrystal) {
                 self->parts[i].bursts++;
                 sV2_39E0 sz = part->size * 0.6f;
                 if (sz.X() > cSplashToggles_m_DropMinSize_39E0.v && sz.Y() > cSplashToggles_m_DropMinSize_39E0.v)
-                    cSplashManager_AddDrop_39E0(self, &self->parts[i].pos, &sz);
+                    cSplashManager_AddDrop(self, (t2Vector*)(&self->parts[i].pos), &sz);
             }
             i++;
         } else {
@@ -2397,11 +2357,6 @@ void cSplashManager::update()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("seg/seg_1F1548", cSplashManager_render);
 #ifdef SKIP_ASM
-extern int cSplashToggles_m_Enable;
-extern int cSplashToggles_m_Render;
-extern int cRenderStateMan_m_indoor;
-extern t4Matrix t4mat_Identity;
-
 // PORT: the unit declares tDrop_render's typed body by asm label (tDrop_render_impl above).
 extern "C" void tDrop_render(tDrop*, const t2Vector*);
 
@@ -2409,19 +2364,19 @@ extern "C" void tDrop_render(tDrop*, const t2Vector*);
  * Draws this view's splash drops and ice crystals as 2D sprites over the 640x480 screen.
  *
  * Needs SplashToggles "Enable" and "Render" and this view (mViewIndex) being the one rendered. When
- * cRenderStateMan_m_indoor (a script-controlled flag that also gates other lens effects) is set, it resets the
+ * cRenderStateMan::m_indoor (a script-controlled flag that also gates other lens effects) is set, it resets the
  * splashes instead (reset). Draws in its own 2D scene with a pushed copy of the default draw state
- * (sDrawState_s_defaultDrawState), offset by the current viewport window's corner (GetViewportWindow).
+ * (sDrawState::s_defaultDrawState), offset by the current viewport window's corner (GetViewportWindow).
  */
 void cSplashManager::render()
 {
-    if (cSplashToggles_m_Enable == 0)
+    if (cSplashToggles::m_Enable == 0)
         return;
-    if (cSplashToggles_m_Render == 0)
+    if (cSplashToggles::m_Render == 0)
         return;
     if (mViewIndex != SSXApp->Game->ViewMan->m_uiCurrentView)
         return;
-    if (cRenderStateMan_m_indoor) {
+    if (cRenderStateMan::m_indoor) {
         reset();
         return;
     }
@@ -2435,7 +2390,7 @@ void cSplashManager::render()
     ps2GraphicsMan->SetView1(t4mat_Identity);
     ps2GraphicsMan->m_pCurrentDrawState[1] = ps2GraphicsMan->m_pCurrentDrawState[0];
     ps2GraphicsMan->m_pCurrentDrawState++;
-    *ps2GraphicsMan->m_pCurrentDrawState = sDrawState_s_defaultDrawState;
+    *ps2GraphicsMan->m_pCurrentDrawState = sDrawState::s_defaultDrawState;
     SetDrawBits(ps2GraphicsMan->m_pCurrentDrawState, 2, 8, 0x1F, 5);
     SetDrawBits(ps2GraphicsMan->m_pCurrentDrawState, 1, 2, 3, 23);
     SetDrawBits(ps2GraphicsMan->m_pCurrentDrawState, 1, 0, 3, 20);
@@ -2490,7 +2445,6 @@ extern "C" void ReportImpact(void *position, float speed) {
 //100%
 INCLUDE_ASM("seg/seg_1F1548", cSplashManager_CameraSnapped);
 #ifdef SKIP_ASM
-
 /**
  * Tells the splash effects that a camera snapped: resets the splash manager of each view using that camera.
  *
@@ -2521,19 +2475,13 @@ void cSplashManager::CameraSnapped(cCamera* camera) {
 //100%
 INCLUDE_ASM("seg/seg_1F1548", cSplashManager_ReportImpactLocal);
 #ifdef SKIP_ASM
-
-extern float cSplashToggles_m_FarthestImpactDistance;
-extern float cSplashToggles_m_LowestImpactItensity;
-extern float cSplashToggles_m_MinimumSnowfallForImpacts;
-extern float cSplashToggles_m_ImpactMultiplier;
-
 /**
  * Adds screen splashes for a snow impact near the view's camera.
  *
- * Nearness is 1 - (distance from the last camera position (+0x1010) to @p impactPos) / "Farthest Impact Distance" (cSplashToggles_m_FarthestImpactDistance).
- * When that is positive and the last snowfall intensity (+0x1028) is above "Lowest Snowfall For Impacts", it adds
- * nearness * clamp((@p speed * 0.036 - "Lowest Impact Intensity") / (120 - that), 0, 1) * "Impact Multiplier" to the
- * splash counter (+0x1024).
+ * Nearness is 1 - (distance from the last camera position (+0x1010) to @p impactPos) / "Farthest Impact Distance"
+ * (cSplashToggles::m_FarthestImpactDistance). When that is positive and the last snowfall intensity (+0x1028) is above
+ * "Lowest Snowfall For Impacts", it adds nearness * clamp((@p speed * 0.036 - "Lowest Impact Intensity") / (120 -
+ * that), 0, 1) * "Impact Multiplier" to the splash counter (+0x1024).
  *
  * @param impactPos  the impact position
  * @param speed  the impact strength (times 0.036, km/h)
@@ -2541,12 +2489,12 @@ extern float cSplashToggles_m_ImpactMultiplier;
 void cSplashManager::ReportImpactLocal(t4Vector* impactPos, float speed)
 {
     float k = 1.0f - Vec4Length(Vec4Sub(*(&mLastCameraPosition),
-            *impactPos)) / cSplashToggles_m_FarthestImpactDistance;
-    if (k > 0.0f && mLastSnowfallIntensity > cSplashToggles_m_MinimumSnowfallForImpacts) {
-        float lo = cSplashToggles_m_LowestImpactItensity;
+            *impactPos)) / cSplashToggles::m_FarthestImpactDistance;
+    if (k > 0.0f && mLastSnowfallIntensity > cSplashToggles::m_MinimumSnowfallForImpacts) {
+        float lo = cSplashToggles::m_LowestImpactItensity;
         float impactRamp = (speed * 0.036f - lo) / (120.0f - lo);
         float impactWeight = (impactRamp >= 0.0f) ? MinOf(impactRamp, 1.0f) : 0.0f;
-        mNumSplashesToAdd += k * impactWeight * cSplashToggles_m_ImpactMultiplier;
+        mNumSplashesToAdd += k * impactWeight * cSplashToggles::m_ImpactMultiplier;
     }
 }
 #endif
@@ -2554,15 +2502,12 @@ void cSplashManager::ReportImpactLocal(t4Vector* impactPos, float speed)
 //100%
 INCLUDE_ASM("seg/seg_1F1548", cSplashManager_ReportSnowfall);
 #ifdef SKIP_ASM
-extern float cSplashToggles_m_LowestSnowfallAmount;
-extern float cSplashToggles_m_SnowfallMultiplier;
-
 /**
  * Records the view's snowfall intensity and adds screen splashes for heavy snowfall.
  *
- * Stores @p intensity in mLastSnowfallIntensity. Above "Lowest Snowfall Amount" (cSplashToggles_m_LowestSnowfallAmount)
- * it adds @p intensity * (mLastCameraSpeed + 10) * "Snowfall Multiplier" / 130 to the splash counter
- * (mNumSplashesToAdd). The board-wake code calls it per view with the snow intensity.
+ * Stores @p intensity in mLastSnowfallIntensity. Above "Lowest Snowfall Amount"
+ * (cSplashToggles::m_LowestSnowfallAmount) it adds @p intensity * (mLastCameraSpeed + 10) * "Snowfall Multiplier" /
+ * 130 to the splash counter (mNumSplashesToAdd). The board-wake code calls it per view with the snow intensity.
  *
  * @param intensity  the snowfall intensity
  */
@@ -2571,9 +2516,9 @@ void cSplashManager::ReportSnowfall(float intensity)
     // stored through a reference: the plain member store sinks below the toggle load, unlike retail
     float& last = mLastSnowfallIntensity;
     last = intensity;
-    if (cSplashToggles_m_LowestSnowfallAmount < intensity) {
+    if (cSplashToggles::m_LowestSnowfallAmount < intensity) {
         mNumSplashesToAdd += intensity * (mLastCameraSpeed + 10.0f)
-                                            * (cSplashToggles_m_SnowfallMultiplier * 0.0076923077f);
+                                            * (cSplashToggles::m_SnowfallMultiplier * 0.0076923077f);
     }
 }
 #endif
@@ -2614,15 +2559,15 @@ struct sCol_43E0 {
     float r, g, b, a;
 };
 
-extern sCol_43E0 kLens0Colour;
-extern sCol_43E0 kLens1Colour;
-extern sCol_43E0 kLens2Colour;
-extern sCol_43E0 kLens3Colour;
-extern sCol_43E0 kLens4Colour;
-extern sCol_43E0 kLens5Colour;
-extern sCol_43E0 kLens6Colour;
-extern sCol_43E0 kLens7Colour;
-extern sCol_43E0 kLens8Colour;
+extern sCol_43E0 kLens0Colour_view __asm__("kLens0Colour");
+extern sCol_43E0 kLens1Colour_view __asm__("kLens1Colour");
+extern sCol_43E0 kLens2Colour_view __asm__("kLens2Colour");
+extern sCol_43E0 kLens3Colour_view __asm__("kLens3Colour");
+extern sCol_43E0 kLens4Colour_view __asm__("kLens4Colour");
+extern sCol_43E0 kLens5Colour_view __asm__("kLens5Colour");
+extern sCol_43E0 kLens6Colour_view __asm__("kLens6Colour");
+extern sCol_43E0 kLens7Colour_view __asm__("kLens7Colour");
+extern sCol_43E0 kLens8Colour_view __asm__("kLens8Colour");
 
 
 
@@ -2639,47 +2584,47 @@ void cSunHalo::InitLens()
     ((&mSunLens[0]))[0].mType = 1;
     ((&mSunLens[0]))[0].mPosition = 1.3f;
     ((&mSunLens[0]))[0].mScale = 0.04f;
-    (*(sCol_43E0*)&((&mSunLens[0]))[0].mColor[0]) = kLens0Colour;
+    (*(sCol_43E0*)&((&mSunLens[0]))[0].mColor[0]) = kLens0Colour_view;
     mNumLens++;
     ((&mSunLens[0]))[1].mType = 3;
     ((&mSunLens[0]))[1].mPosition = 0.5954133f;
     ((&mSunLens[0]))[1].mScale = 0.03453768f;
-    (*(sCol_43E0*)&((&mSunLens[0]))[1].mColor[0]) = kLens1Colour;
+    (*(sCol_43E0*)&((&mSunLens[0]))[1].mColor[0]) = kLens1Colour_view;
     mNumLens++;
     ((&mSunLens[0]))[2].mType = 0;
     ((&mSunLens[0]))[2].mPosition = 0.5f;
     ((&mSunLens[0]))[2].mScale = 0.2f;
-    (*(sCol_43E0*)&((&mSunLens[0]))[2].mColor[0]) = kLens2Colour;
+    (*(sCol_43E0*)&((&mSunLens[0]))[2].mColor[0]) = kLens2Colour_view;
     mNumLens++;
     ((&mSunLens[0]))[3].mType = 2;
     ((&mSunLens[0]))[3].mPosition = 0.2f;
     ((&mSunLens[0]))[3].mScale = 0.02507705f;
-    (*(sCol_43E0*)&((&mSunLens[0]))[3].mColor[0]) = kLens3Colour;
+    (*(sCol_43E0*)&((&mSunLens[0]))[3].mColor[0]) = kLens3Colour_view;
     mNumLens++;
     ((&mSunLens[0]))[4].mType = 0;
     ((&mSunLens[0]))[4].mPosition = 0.0f;
     ((&mSunLens[0]))[4].mScale = 0.04f;
-    (*(sCol_43E0*)&((&mSunLens[0]))[4].mColor[0]) = kLens4Colour;
+    (*(sCol_43E0*)&((&mSunLens[0]))[4].mColor[0]) = kLens4Colour_view;
     mNumLens++;
     ((&mSunLens[0]))[5].mType = 0;
     ((&mSunLens[0]))[5].mPosition = -0.5141516f;
     ((&mSunLens[0]))[5].mScale = 0.06998096f;
-    (*(sCol_43E0*)&((&mSunLens[0]))[5].mColor[0]) = kLens5Colour;
+    (*(sCol_43E0*)&((&mSunLens[0]))[5].mColor[0]) = kLens5Colour_view;
     mNumLens++;
     ((&mSunLens[0]))[6].mType = 1;
     ((&mSunLens[0]))[6].mPosition = -0.40145567f;
     ((&mSunLens[0]))[6].mScale = 0.03011895f;
-    (*(sCol_43E0*)&((&mSunLens[0]))[6].mColor[0]) = kLens6Colour;
+    (*(sCol_43E0*)&((&mSunLens[0]))[6].mColor[0]) = kLens6Colour_view;
     mNumLens++;
     ((&mSunLens[0]))[7].mType = 3;
     ((&mSunLens[0]))[7].mPosition = -0.61608493f;
     ((&mSunLens[0]))[7].mScale = 0.04f;
-    (*(sCol_43E0*)&((&mSunLens[0]))[7].mColor[0]) = kLens7Colour;
+    (*(sCol_43E0*)&((&mSunLens[0]))[7].mColor[0]) = kLens7Colour_view;
     mNumLens++;
     ((&mSunLens[0]))[8].mType = 1;
     ((&mSunLens[0]))[8].mPosition = -1.0f;
     ((&mSunLens[0]))[8].mScale = 0.02068922f;
-    (*(sCol_43E0*)&((&mSunLens[0]))[8].mColor[0]) = kLens8Colour;
+    (*(sCol_43E0*)&((&mSunLens[0]))[8].mColor[0]) = kLens8Colour_view;
     mNumLens++;
 }
 #endif
@@ -2687,8 +2632,6 @@ void cSunHalo::InitLens()
 //100%
 INCLUDE_ASM("seg/seg_1F1548", cSunHalo_RenderLens);
 #ifdef SKIP_ASM
-
-
 static inline t2Vector operator-(const t2Vector& a, const t2Vector& b)
 {
     return t2Vector(a.x - b.x, a.y - b.y);
@@ -2773,7 +2716,6 @@ void cSunHalo::RenderLens()
 INCLUDE_ASM("seg/seg_1F1548", cSunHalo_Render);
 #ifdef SKIP_ASM
 extern "C" void cSunHalo_RenderLens_4A08(cSunHalo*, tViewInfo*) __asm__("cSunHalo_RenderLens");
-extern t4Matrix t4mat_Identity;
 
 // tARGB with by-reference float constructors (ctor only), for the sprite's colour (t4VectorRef: cSunHalo_RenderLens).
 struct tARGBRef : tARGB {
@@ -2819,7 +2761,7 @@ void cSunHalo::Render(tViewInfo* viewInfo, int viewId)
     cPS2GraphicsMan* gfx = cGraphicsMan_TheGraphicsMan;
     gfx->m_pCurrentDrawState[1] = gfx->m_pCurrentDrawState[0];
     gfx->m_pCurrentDrawState++;
-    *gfx->m_pCurrentDrawState = sDrawState_s_defaultDrawState;
+    *gfx->m_pCurrentDrawState = sDrawState::s_defaultDrawState;
     gfx->PushViewport();
     gfx->SetViewportOrthographic(viewInfo->mViewRect.X, viewInfo->mViewRect.Y, viewInfo->mViewRect.W,
                                  viewInfo->mViewRect.H, 0.0f, 1.0f, 1, 0);
@@ -2850,7 +2792,6 @@ INCLUDE_ASM("seg/seg_1F1548", cSunHalo_Process);
 #ifdef SKIP_ASM
 extern "C" float cRenderStateMan_SunPitchOffset(int);
 extern "C" float cRenderStateMan_SunYawOffset(int);
-extern "C" void fSinCos(float*, float*, float);
 
 struct sV4_4DB8 : t4Vector {
     sV4_4DB8() {}
@@ -3018,7 +2959,6 @@ extern "C" void cSunHalo_Process(cSunHalo* self, sCam_4DB8* cam, int flag)
 //100%
 INCLUDE_ASM("seg/seg_1F1548", getRealTimeLights);
 #ifdef SKIP_ASM
-
 /**
  * Fetches the real-time lights for a lit object from the game's world light manager.
  *
@@ -3063,7 +3003,6 @@ cWorldLightMan::cWorldLightMan(cBXNash* pNash)
 //100%
 INCLUDE_ASM("seg/seg_1F1548", _$_14cWorldLightMan);
 #ifdef SKIP_ASM
-
 /**
  * Destroys the world light manager: its world-painter query, its light cache, then itself.
  *

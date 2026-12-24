@@ -7,6 +7,17 @@
 #include "ealib/avplayer.h"
 #include "ealib/snd.h"
 #include "ealib/ps2sonycodec.h"
+#include "bx/bxstring.h"
+#include "ealib/ealib.h"
+#include "ealib/filesys.h"
+#include "ealib/mem.h"
+#include "ealib/mpeg2.h"
+#include "ealib/stream.h"
+#include "ealib/threads.h"
+#include "ealib/timer.h"
+#include "libc.h"
+#include "sce/libmpeg.h"
+#include "seg/libgcc.h"
 #if !RETAIL_VTABLES
 #include "placementnew.h"
 #endif /* !RETAIL_VTABLES */
@@ -134,16 +145,10 @@ RCMP_AV_PLAYER* RCMP_AV_PLAYER::AV_PLAYER3(char* videoSource, int videoDataSize,
 //100%
 INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_PLAYER_Init);
 #ifdef SKIP_ASM
-extern "C" signed char SNDSYS_isInstalled();
-extern "C" void DEBUG_breakIfEnabled();
 extern "C" void MEM_fill(void* dst, int value, int size);
-extern "C" void STREAM_setpriority(int h, int a, int b);
-extern "C" int STREAM_queuemem(int handle, char* data, int size, int endChunkId);
 extern "C" int ASYNCFILE_load(char* name, int memDir);
-extern "C" int STREAM_create(int a, int b, int c, void* buf, int size);
-extern "C" void STREAM_setfilter(int h, int a, int b, int c, int d);
+int STREAM_create_view(int a, int b, int c, void* buf, int size) __asm__("STREAM_create");
 extern "C" int STREAM_taphandle(int h, int a);
-extern "C" int STREAM_queuefile(int handle, char* name, int offset, int endChunkId);
 
 static inline bool wsCanAlloc_ADEC8(RCMP_RCMP_SYSTEM* a)
 {
@@ -205,8 +210,8 @@ void RCMP_AV_PLAYER::Init(char* videoSource, int videoDataSize, int videoBufferS
             RCMP_rcmp_sys.AllocMemFunc("AV::VideoStreamBuffer", videoBufferSize, 0, 0, RCMP_rcmp_sys.m_DefaultMemDir);
         mpAudioStreamBuffer =
             RCMP_rcmp_sys.AllocMemFunc("AV::AudioStreamBuffer", audioBufferSize, 0, 0, RCMP_rcmp_sys.m_DefaultMemDir);
-        mVideoStream = STREAM_create(2, 2, 1, mpVideoStreamBuffer, videoBufferSize);
-        mAudioStream = STREAM_create(2, 2, 1, mpAudioStreamBuffer, audioBufferSize);
+        mVideoStream = STREAM_create_view(2, 2, 1, mpVideoStreamBuffer, videoBufferSize);
+        mAudioStream = STREAM_create_view(2, 2, 1, mpAudioStreamBuffer, audioBufferSize);
         STREAM_setpriority(mAudioStream, 152, 52);
         STREAM_setpriority(mVideoStream, 152, 52);
         STREAM_setfilter(mVideoStream, 1, 0xFF, 77, 1);
@@ -233,7 +238,7 @@ void RCMP_AV_PLAYER::Init(char* videoSource, int videoDataSize, int videoBufferS
         mpVideoStreamBuffer =
             RCMP_rcmp_sys.AllocMemFunc("AV::VideoStreamBuffer", videoBufferSize, 0, 0, RCMP_rcmp_sys.m_DefaultMemDir);
         mpAudioStreamBuffer = 0;
-        mVideoStream = STREAM_create(2, 3, 2, mpVideoStreamBuffer, videoBufferSize);
+        mVideoStream = STREAM_create_view(2, 3, 2, mpVideoStreamBuffer, videoBufferSize);
         mAudioStream = STREAM_taphandle(mVideoStream, 2);
         STREAM_setpriority(mAudioStream, 152, 52);
         STREAM_setpriority(mVideoStream, 152, 52);
@@ -285,9 +290,7 @@ struct RCMP_FILESYSOPTS {
     int settings[5];                    // 0x0C FILESYSOPTS's cdMediaMode .. REAL_filedevice (not read here)
 };
 
-extern "C" void RCMP_AV_AUDIO__AV_AUDIO(RCMP_AV_AUDIO* self, int flags);
 extern "C" int FILESYS_getopts(RCMP_FILESYSOPTS* opts);
-extern "C" void STREAM_destroy(int handle);
 
 /**
  * Destroys a movie player: its decoder, audio object, timer, streams and buffers.
@@ -358,17 +361,7 @@ extern "C" void RCMP_AV_PLAYER__AV_PLAYER(RCMP_AV_PLAYER* self, int flags)
 INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_PLAYER_GetFirstFrame);
 #ifdef SKIP_ASM
 // The decoder's get-data function (an RCMP_GetDataFn), under its retail (void*, void*) symbol.
-void RCMP_avGetDataCallback(RCMP_DECODER* decoder, RCMP_STREAMER* streamer, RCMP_CHUNK** out)
-    __asm__("RCMP_avGetDataCallback__FPvT0");
-void RCMP_avReleaseDataCallback(void* self, void* a1, int a2);
-extern "C" RCMP_AV_AUDIO* RCMP_AV_AUDIO_AV_AUDIO(RCMP_AV_AUDIO* self, int a1, int a2);
 extern "C" int RCMP_AV_AUDIO_StartSound(RCMP_AV_AUDIO* self);
-extern "C" void STREAM_setpriority(int h, int a, int b);
-extern "C" int STREAM_queuemem(int handle, char* data, int size, int endChunkId);
-extern "C" void ASYNCFILE_release(int h, char** data, int* size);
-extern "C" unsigned int TIMER_gettick();
-extern "C" unsigned int TIMER_getfrequency();
-extern "C" void RCMP_AV_MS_TIMER_Update(RCMP_AV_MS_TIMER* timer);
 extern "C" void* RCMP_AV_PLAYER_SetSpeed(RCMP_AV_PLAYER*, int);
 
 static inline void* wsAlloc_AE450(RCMP_RCMP_SYSTEM* a, int size)
@@ -408,12 +401,12 @@ RCMP_FRAME* RCMP_AV_PLAYER::GetFirstFrame(int framesToBuffer, int timeOffsetMs)
     STREAM_setpriority(mVideoStream, 151, 51);
     if (mVideoLoad != 0) {
         int size;
-        ASYNCFILE_release(mVideoLoad, &mpVideoFileData, &size);
+        ASYNCFILE_release(mVideoLoad, (int*)(&mpVideoFileData), &size);
         mVideoQueue = STREAM_queuemem(mVideoStream, mpVideoFileData, size, 0);
     }
     if (mAudioLoad != 0) {
         int size;
-        ASYNCFILE_release(mAudioLoad, &mpAudioFileData, &size);
+        ASYNCFILE_release(mAudioLoad, (int*)(&mpAudioFileData), &size);
         mAudioQueue = STREAM_queuemem(mAudioStream, mpAudioFileData, size, 0);
     }
     if (mbSeparateAudio == 0) {
@@ -440,8 +433,8 @@ RCMP_FRAME* RCMP_AV_PLAYER::GetFirstFrame(int framesToBuffer, int timeOffsetMs)
     msTimer->m_OldTime = TIMER_gettick();
     msTimer->m_Speed = 0x1000;
     mpTimer = msTimer;
-    RCMP_AV_MS_TIMER_Update(msTimer);
-    unsigned int ms = (unsigned int)(msTimer->m_AccTime * 1000) / TIMER_getfrequency();
+    RCMP_AV_MS_TIMER_Update((sClk*)msTimer);
+    unsigned int ms = (unsigned int)(msTimer->m_AccTime * 1000) / (unsigned int)TIMER_getfrequency();
     mTimeOffsetMs = timeOffsetMs;
     mOldAudioTime = 0;
     mFilteredError = 0;
@@ -457,8 +450,6 @@ RCMP_FRAME* RCMP_AV_PLAYER::GetFirstFrame(int framesToBuffer, int timeOffsetMs)
 //100%
 INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_PLAYER_GetFrame);
 #ifdef SKIP_ASM
-extern "C" int fptoui(float f);
-
 /**
  * Decodes up to a goal frame and returns the movie player's current frame.
  *
@@ -480,7 +471,6 @@ RCMP_FRAME* RCMP_AV_PLAYER::GetFrame(float position)
 //100%
 INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_PLAYER_GetSubtitle);
 #ifdef SKIP_ASM
-
 /**
  * Returns the subtitle that applies to the movie player's current frame.
  *
@@ -553,7 +543,6 @@ int RCMP_AV_PLAYER::IsAudioFinished()
 INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_PLAYER_SetSpeed);
 #ifdef SKIP_ASM
 extern "C" int RCMP_AV_AUDIO_SetSpeed(RCMP_AV_AUDIO* self, int v);
-extern "C" unsigned int TIMER_gettick();
 
 /**
  * Sets the movie player's playback speed (0x1000 is normal, 0 pauses).
@@ -649,14 +638,6 @@ int RCMP_AV_PLAYER::SetVol(int volume)
 //100%
 INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_PLAYER_SyncedAudioTime);
 #ifdef SKIP_ASM
-extern "C" void SNDSYS_entercritical();
-extern "C" void SNDSYS_leavecritical();
-extern "C" int SNDPROFILE_outputlatency();
-extern "C" int SNDSTRM_status(int id, SNDSTREAMSTATUS* out);
-extern "C" int SNDSTRM_requeststatus(int id, SNDREQUESTSTATUS* out);
-extern "C" unsigned int TIMER_getfrequency();
-extern "C" void RCMP_AV_MS_TIMER_Update(RCMP_AV_MS_TIMER* timer);
-
 /**
  * Returns the movie player's playback time in ms, kept in step with the audio.
  *
@@ -675,13 +656,13 @@ unsigned int RCMP_AV_PLAYER::SyncedAudioTime()
     SNDREQUESTSTATUS requestStatus;
     SNDSTREAMSTATUS streamStatus;
     RCMP_AV_MS_TIMER* msTimer = mpTimer;
-    RCMP_AV_MS_TIMER_Update(msTimer);
-    unsigned int ms = (unsigned int)(msTimer->m_AccTime * 1000) / TIMER_getfrequency();
+    RCMP_AV_MS_TIMER_Update((sClk*)msTimer);
+    unsigned int ms = (unsigned int)(msTimer->m_AccTime * 1000) / (unsigned int)TIMER_getfrequency();
     int res = ms - mStartTimeMs;
     if (mbTrackingAudio != 0) {
         SNDSYS_entercritical();
-        SNDSTRM_status(mpAudio->mStream, &streamStatus);
-        SNDSTRM_requeststatus(streamStatus.currentrequest, &requestStatus);
+        SNDSTRM_status(mpAudio->mStream, (int*)(&streamStatus));
+        SNDSTRM_requeststatus(streamStatus.currentrequest, (int*)(&requestStatus));
         SNDSYS_leavecritical();
         int audioMs = requestStatus.currenttime - SNDPROFILE_outputlatency();
         if (mOldAudioTime < audioMs) {
@@ -703,13 +684,7 @@ unsigned int RCMP_AV_PLAYER::SyncedAudioTime()
 //100%
 INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_PLAYER_getVideoChunk);
 #ifdef SKIP_ASM
-extern "C" unsigned char* STREAM_get(int handle);
-extern "C" void SYNCTASK_run(int a);
-extern "C" bool RCMP_isMpegChunkTag(int v);
-void* RCMP_CHUNK_CHUNK(void* self);
 extern "C" PS2_SONY_CODEC_INTERNAL* RCMP_createSonyCodec();
-extern "C" void STREAM_release(int handle, void* chunk);
-extern "C" int STREAM_isendofstream(int handle);
 
 static inline unsigned int le32_AEAD0(unsigned char* p)
 {
@@ -740,7 +715,7 @@ void RCMP_AV_PLAYER::getVideoChunk(RCMP_DECODER* decoder, RCMP_CHUNK** out)
     int videoStream = mVideoStream;
     *out = 0;
     for (;;) {
-        unsigned char* blockData = STREAM_get(videoStream);
+        unsigned char* blockData = (unsigned char*)STREAM_get(videoStream);
         SYNCTASK_run(0);
         if (blockData != 0) {
             unsigned int tag = (blockData[0] << 24) | (blockData[1] << 16) | (blockData[2] << 8) | blockData[3];
@@ -774,7 +749,7 @@ void RCMP_AV_PLAYER::getVideoChunk(RCMP_DECODER* decoder, RCMP_CHUNK** out)
             } name;
             name.tag = tag;
             name.text[4] = 0;
-            STREAM_release(videoStream, blockData);
+            STREAM_release(videoStream, (struct STREAMCHUNKHDR*)blockData);
         }
         if (STREAM_isendofstream(videoStream))
             return;
@@ -785,9 +760,6 @@ void RCMP_AV_PLAYER::getVideoChunk(RCMP_DECODER* decoder, RCMP_CHUNK** out)
 //99.44%
 INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_avGetDataCallback__FPvT0);
 #ifdef SKIP_ASM
-void RCMP_avGetDataCallback(RCMP_DECODER* decoder, RCMP_STREAMER* streamer, RCMP_CHUNK** out)
-    __asm__("RCMP_avGetDataCallback__FPvT0");
-
 /**
  * Forwards the decoder's get-data call to RCMP_AV_PLAYER_getVideoChunk.
  *
@@ -807,8 +779,6 @@ void RCMP_avGetDataCallback(RCMP_DECODER* decoder, RCMP_STREAMER* streamer, RCMP
 //100%
 INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_PLAYER_releaseVideoChunk);
 #ifdef SKIP_ASM
-extern "C" void STREAM_release(int handle, void* chunk);
-
 /**
  * Releases a video chunk: returns its block to the stream and frees the CHUNK.
  *
@@ -819,7 +789,7 @@ extern "C" void STREAM_release(int handle, void* chunk);
  */
 void RCMP_AV_PLAYER::releaseVideoChunk(RCMP_CHUNK* chunk)
 {
-    STREAM_release(mVideoStream, chunk->m_UserChunkData);
+    STREAM_release(mVideoStream, (struct STREAMCHUNKHDR*)chunk->m_UserChunkData);
     if (chunk != 0) {
         RCMP_rcmp_sys.FreeMemFunc(chunk);
     }
@@ -848,12 +818,7 @@ void RCMP_avReleaseDataCallback(void* self, void* context, int chunk)
 //100%
 INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_AUDIO_AV_AUDIO);
 #ifdef SKIP_ASM
-extern "C" signed char SNDSYS_isInstalled();
-extern "C" void DEBUG_breakIfEnabled();
-extern "C" int SNDplaysetdef(SNDPLAYOPTS* desc);
-extern "C" int SNDSTRM_overheadtap(int a, int b);
 extern "C" int SNDSTRM_createFromFileStream(int a, SNDPLAYOPTS* desc, int b, int c, void* mem, int size);
-extern "C" int SNDSTRM_queueFileRequest(int h, int a, int b);
 
 /**
  * Constructs the movie player's audio object and opens its audio stream.
@@ -876,7 +841,7 @@ extern "C" RCMP_AV_AUDIO* RCMP_AV_AUDIO_AV_AUDIO(RCMP_AV_AUDIO* self, int source
         self->mpBuffer = 0;
         self->mRequest = -1;
         self->mStream = -1;
-        SNDplaysetdef(&desc);
+        SNDplaysetdef((struct SNDPLAYOPTS*)(&desc));
         int size = SNDSTRM_overheadtap(1, 0x1E);
         void* mem = RCMP_rcmp_sys.AllocMemFunc("AV::audiobuff", size, 0, 0, RCMP_rcmp_sys.m_DefaultMemDir);
         self->mpBuffer = mem;
@@ -892,8 +857,6 @@ extern "C" RCMP_AV_AUDIO* RCMP_AV_AUDIO_AV_AUDIO(RCMP_AV_AUDIO* self, int source
 //100%
 INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_AUDIO__AV_AUDIO);
 #ifdef SKIP_ASM
-extern "C" void SNDSTRM_destroy(int handle);
-
 /**
  * Destroys the movie player's audio object.
  *
@@ -918,10 +881,6 @@ extern "C" void RCMP_AV_AUDIO__AV_AUDIO(RCMP_AV_AUDIO* self, int flags)
 //100%
 INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_AUDIO_SetSpeed);
 #ifdef SKIP_ASM
-extern "C" void SNDSYS_entercritical();
-extern "C" void SNDSYS_leavecritical();
-extern "C" int SNDSTRM_pitchmult(int h, int v);
-
 /**
  * Sets the audio object's playback speed.
  *
@@ -946,10 +905,6 @@ int RCMP_AV_AUDIO::SetSpeed(int speed)
 //100%
 INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_AUDIO_StartSound);
 #ifdef SKIP_ASM
-extern "C" void SNDSYS_entercritical();
-extern "C" void SNDSYS_leavecritical();
-extern "C" int SNDSTRM_modifyhold(int h, int a1);
-
 /**
  * Starts the audio object's queued request.
  *
@@ -973,9 +928,6 @@ int RCMP_AV_AUDIO::StartSound()
 //100%
 INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_AUDIO_SetVol);
 #ifdef SKIP_ASM
-extern "C" int SNDSTRM_setVolume(int, int);
-
-
 /**
  * Sets the audio object's volume.
  *
@@ -1001,11 +953,6 @@ int RCMP_AV_AUDIO::SetVol(int volume)
 //100%
 INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_AUDIO_IsAudioFinished);
 #ifdef SKIP_ASM
-extern "C" void SNDSYS_entercritical();
-extern "C" void SNDSYS_leavecritical();
-extern "C" int SNDSTRM_status(int id, SNDSTREAMSTATUS* out);
-extern "C" int SNDSTRM_requeststatus(int id, SNDREQUESTSTATUS* out);
-
 /**
  * Tells whether the audio object's stream has finished playing.
  *
@@ -1019,7 +966,7 @@ bool RCMP_AV_AUDIO::IsAudioFinished()
     SNDREQUESTSTATUS b;
     SNDSTREAMSTATUS a;
     SNDSYS_entercritical();
-    if (SNDSTRM_status(mStream, &a) >= 0 && SNDSTRM_requeststatus(a.currentrequest, &b) >= 0) {
+    if (SNDSTRM_status(mStream, (int*)(&a)) >= 0 && SNDSTRM_requeststatus(a.currentrequest, (int*)(&b)) >= 0) {
         SNDSYS_leavecritical();
         return b.timetoend == 0;
     }
@@ -1028,7 +975,6 @@ bool RCMP_AV_AUDIO::IsAudioFinished()
 }
 #endif
 
-extern void* RCMP_RCMP_SYSTEM_vtbl[];
 
 //100%
 INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_SUBTITLE_ARRAY_AV_SUBTITLE_ARRAY);
@@ -1136,7 +1082,6 @@ void RCMP_AV_SUBTITLE_ARRAY::Init(unsigned int count, int posX, int posY, int wi
 //100%
 INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_SUBTITLE_ARRAY_GetSubtitle);
 #ifdef SKIP_ASM
-
 /**
  * Returns a subtitle array's entry by index.
  *
@@ -1208,7 +1153,6 @@ int RCMP_AV_SUBTITLE_ARRAY::GetNumberOfSubtitle()
 INCLUDE_ASM("ealib/seg_2AEDC0", SkipWhiteSpace);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-extern unsigned char _ctype_[];
 /**
  * Skips leading whitespace in a text span.
  *
@@ -1232,7 +1176,6 @@ extern "C" void SkipWhiteSpace(char** pp, unsigned int* plen)
 INCLUDE_ASM("ealib/seg_2AEDC0", MyStrCmpi);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-extern unsigned char _ctype_[];
 
 static inline int to_lower_3AF378(int c) { if ((_ctype_ + 1)[c] & 1) return c + 0x20; return c; }
 /**
@@ -1269,7 +1212,6 @@ struct sJustifyNames { const char* e[5]; };
 struct sJustifyValues { unsigned int e[5]; };
 extern const sJustifyNames D_00495290;
 extern const sJustifyValues D_004952A8;
-extern "C" int MyStrCmpi(const char*, const char*) __asm__("MyStrCmpi");
 
 /**
  * Parses a justification keyword (RIGHT, TOP, CENTER, LEFT, BOTTOM) into its value.
@@ -1361,7 +1303,6 @@ extern "C" bool ReadNumber(unsigned char **pp, unsigned int *plen, int *out) {
 INCLUDE_ASM("ealib/seg_2AEDC0", FindFirstCommand);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-extern "C" void SkipWhiteSpace(char** pp, unsigned int* plen);
 /**
  * Finds the first of several keywords in a text span and moves past it.
  *
@@ -1738,7 +1679,6 @@ RCMP::DETECTED_USABILITY_ENUM RCMP_DECODER::ChooseCodec(RCMP_CODEC* codec, RCMP_
 //100%
 INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_DECODER_FreeChosenCodec);
 #ifdef SKIP_ASM
-
 /**
  * Deletes the DECODER's codec, if any.
  *
@@ -1846,7 +1786,6 @@ void RCMP_DECODER::ReleaseFrame(RCMP_FRAME* frame)
 //100%
 INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_DECODER_GetChunk);
 #ifdef SKIP_ASM
-
 /**
  * Returns the decoder's next CHUNK of input.
  *
@@ -1872,7 +1811,6 @@ RCMP_CHUNK* RCMP_DECODER::GetChunk()
 //100%
 INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_DECODER_ReleaseChunk);
 #ifdef SKIP_ASM
-
 // The unit later declares RCMP_DECODER_ReleaseChunk(void*, void*) for its caller; bind this definition by asm label.
 /**
  * Gives a CHUNK back through the decoder's release function.
@@ -1951,7 +1889,6 @@ RCMP_CODEC_IDATA::RCMP_CODEC_IDATA(RCMP_STREAMER* streamer, RCMP_GetDataFn getDa
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2AEDC0", __sti__rcmpbase_cpp);
 #ifdef SKIP_ASM
-
 /**
  * Constructs or tears down the global RCMP system object RCMP_rcmp_sys (static initialiser).
  *
@@ -2022,10 +1959,6 @@ void* func_003B07D8(void* self)
 //100%
 INCLUDE_ASM("ealib/seg_2AEDC0", PS2_SONY_FRAME_PS2_SONY_FRAME);
 #ifdef SKIP_ASM
-extern "C" void* SHAPE_create(unsigned int w, int h, int bpp, int a3, int a4, int flags, int a6, int a7);
-extern "C" void* SHAPE_getMetalBinData(void* img);
-extern "C" void MEM_fill(void* dst, int value, int size);
-
 static inline char* PS2_SONY_FRAME_PS2_SONY_FRAME_data(char* p)
 {
     if (*(int*)(p + 0xC) & 0x1000) {
@@ -2054,7 +1987,7 @@ extern "C" PS2_SONY_FRAME* PS2_SONY_FRAME_PS2_SONY_FRAME(PS2_SONY_FRAME* self, u
     self->mReferenceCount = 0;
     char* img = (char*)SHAPE_create(w, height, 0x20, 0, 0, RCMP_rcmp_sys.m_DefaultMemDir, 0, 0xF0);
     self->m_Shp = (SHAPE*)img;
-    char* hdr = (char*)SHAPE_getMetalBinData(img);
+    char* hdr = (char*)SHAPE_getMetalBinData((int*)img);
     hdr[4] = 50;
     hdr[5] = 52;
     hdr[6] = 0x30;
@@ -2068,8 +2001,6 @@ extern "C" PS2_SONY_FRAME* PS2_SONY_FRAME_PS2_SONY_FRAME(PS2_SONY_FRAME* self, u
 //100%
 INCLUDE_ASM("ealib/seg_2AEDC0", PS2_SONY_FRAME__PS2_SONY_FRAME);
 #ifdef SKIP_ASM
-extern "C" void SHAPE_destroy(SHAPE* buf);
-
 /**
  * Destroys a video frame and its SHAPE.
  *
@@ -2206,9 +2137,6 @@ extern "C" int RCMP_mpegNoDataCallback(void* self, void* callbackArg, PS2_SONY_C
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2AEDC0", PS2_SONY_CODEC_INTERNAL_feedChunk);
 #ifdef SKIP_ASM
-extern "C" void MEM_copy(void* dst, void* src, int size);
-extern "C" void sceMpegAddBs(void* dst, void* src, int size);
-
 /**
  * Copies the next input CHUNK into the codec's chunk buffer and hands it to the MPEG decoder.
  *
@@ -2257,7 +2185,6 @@ INCLUDE_ASM("ealib/seg_2AEDC0", PS2_SONY_CODEC_INTERNAL_Init);
 // mpeg2decode: struct layer_data *ld (current layer), outside small data like the other MPEG globals
 struct layer_data;
 extern layer_data* ld __asm__("D_0050A088") __attribute__((section(".bss")));
-extern layer_data mpeg2_base;
 // MPEG decoder globals: plain scalars outside small data (the original TU kept them out of $gp)
 #define BSS_B0C58 __attribute__((section(".bss")))
 extern int D_005094F4_s __asm__("D_005094F4") BSS_B0C58;
@@ -2273,13 +2200,6 @@ extern int D_005094D4_s __asm__("D_005094D4") BSS_B0C58;
 extern int D_005094D8_s __asm__("D_005094D8") BSS_B0C58;
 extern int D_005094DC_s __asm__("D_005094DC") BSS_B0C58;
 extern int D_005094E0_s __asm__("D_005094E0") BSS_B0C58;
-extern "C" void Initialize_Buffer(void* data);
-extern "C" bool Get_Hdr(void);
-extern "C" PS2_SONY_FRAME* PS2_SONY_FRAME_PS2_SONY_FRAME(PS2_SONY_FRAME* self, unsigned int w, int h);
-extern "C" void sceMpegInit(void);
-extern "C" void sceMpegCreate(void* a, void* b, int size);
-extern "C" void* sceMpegAddCallback(void* a, int n, void* fn, void* arg);
-extern "C" int RCMP_mpegNoDataCallback(void* self, void* a1, PS2_SONY_CODEC_INTERNAL* a2);
 
 
 /**
@@ -2400,7 +2320,6 @@ float PS2_SONY_CODEC_INTERNAL::GetFrameRate()
 INCLUDE_ASM("ealib/seg_2AEDC0", PS2_SONY_CODEC_INTERNAL_DecodeFrame);
 #ifdef SKIP_ASM
 extern "C" PS2_SONY_FRAME* PS2_SONY_CODEC_INTERNAL_takeFreeFrame(PS2_SONY_CODEC_INTERNAL* self);
-extern "C" void sceMpegGetPicture(void* dma, void* data, int qwc);
 
 /**
  * Decodes the next picture into a free frame and returns it.
@@ -2434,8 +2353,6 @@ PS2_SONY_FRAME* PS2_SONY_CODEC_INTERNAL::DecodeFrame()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2AEDC0", PS2_SONY_CODEC_INTERNAL_GetFrame);
 #ifdef SKIP_ASM
-extern "C" int sceMpegIsEnd(void* sema);
-
 /**
  * Decodes pictures until the frame number reaches the goal and returns the last one.
  *
@@ -2452,7 +2369,7 @@ RCMP_FRAME* PS2_SONY_CODEC_INTERNAL::GetFrame(unsigned int goalFrame)
         if (item != 0) {
             ReleaseFrame(item);
         }
-        if (sceMpegIsEnd(mMpeg) != 0) {
+        if (sceMpegIsEnd((int*)mMpeg) != 0) {
             return 0;
         }
         item = DecodeFrame();
@@ -2541,8 +2458,6 @@ void Error(void* self)
 //100%
 INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_isMpegChunkTag);
 #ifdef SKIP_ASM
-extern int RCMP_mpegChunkTags[];
-
 /**
  * Tells whether a chunk tag belongs to the MPEG codec ("MPCh" or "MPCd").
  *
@@ -2567,9 +2482,7 @@ extern "C" bool RCMP_isMpegChunkTag(int chunkTag)
 INCLUDE_ASM("ealib/seg_2AEDC0", Initialize_Buffer);
 #ifdef SKIP_ASM
 struct layer_data;
-extern layer_data* ld __asm__("D_0050A088") __attribute__((section(".bss")));
 
-extern "C" void Flush_Buffer(int n);
 
 /**
  * Points the MPEG bit reader at new data and fills its bit buffer.
@@ -2591,7 +2504,6 @@ extern "C" void Initialize_Buffer(void* data)
 #endif
 
 struct layer_data;
-extern layer_data* ld __asm__("D_0050A088") __attribute__((section(".bss")));
 
 //100%
 INCLUDE_ASM("ealib/seg_2AEDC0", Show_Bits);
@@ -2615,7 +2527,6 @@ extern "C" unsigned int Get_Bits(int);
 //100%
 INCLUDE_ASM("ealib/seg_2AEDC0", Get_Bits1__FPv);
 #ifdef SKIP_ASM
-unsigned int Get_Bits1(void* self) __asm__("Get_Bits1__FPv");
 /**
  * Reads one bit from the MPEG bit reader.
  *
@@ -2663,8 +2574,6 @@ extern "C" void Flush_Buffer(int n)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2AEDC0", Get_Bits);
 #ifdef SKIP_ASM
-extern "C" void Flush_Buffer(int n);
-
 /**
  * Reads and consumes n bits from the MPEG bit reader.
  *
@@ -2713,8 +2622,6 @@ extern "C" void Flush_Buffer32(void)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2AEDC0", Get_Bits32);
 #ifdef SKIP_ASM
-extern "C" void Flush_Buffer32(void);
-
 /**
  * Reads and consumes 32 bits from the MPEG bit reader.
  *
@@ -2733,12 +2640,6 @@ extern "C" unsigned int Get_Bits32(void)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2AEDC0", Get_Hdr);
 #ifdef SKIP_ASM
-// next_start_code (no arguments) under a local name, bound by asm label
-extern "C" void next_start_code_noarg(void) __asm__("next_start_code");
-extern "C" void sequence_header(void);
-extern "C" void group_of_pictures_header(void);
-extern "C" void picture_header(void);
-
 /**
  * Reads MPEG headers up to the next picture header or the end of the sequence.
  *
@@ -2751,7 +2652,7 @@ extern "C" void picture_header(void);
 extern "C" bool Get_Hdr(void)
 {
     for (;;) {
-        next_start_code_noarg();
+        next_start_code();
         switch ((int)Get_Bits32()) {
         case SEQUENCE_HEADER_CODE:
             sequence_header();
@@ -2772,17 +2673,14 @@ extern "C" bool Get_Hdr(void)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2AEDC0", next_start_code);
 #ifdef SKIP_ASM
-extern "C" void Flush_Buffer(int n);
-
 // The body's C name (it takes no arguments; the bit reader is the global ld).
-void next_start_code_impl(void) __asm__("next_start_code");
 
 /**
  * Advances the MPEG bit reader to the next start code (00 00 01).
  *
  * Drops bits up to a byte boundary (Incnt & 7) then whole bytes until the next 24 bits are 0x000001. Has no end check.
  */
-void next_start_code_impl(void)
+void next_start_code(void)
 {
     Flush_Buffer(ld->Incnt & 7);
     while (Show_Bits(0x18) != START_CODE_PREFIX) {
@@ -2801,11 +2699,9 @@ extern int D_00509510[];
 extern int D_00509514[];
 extern int D_00509518[];
 extern int D_0050951C[];
-extern unsigned char mpeg2_scan[];
 extern unsigned char D_0044C298[];
 extern char str_sequence_header[];
 unsigned int marker_bit(void* self);
-extern "C" void extension_and_user_data(void);
 
 // mpeg2decode's struct layer_data: ealib/ps2sonycodec.h; the unit declares `ld` (D_0050A088).
 
@@ -2859,10 +2755,7 @@ extern "C" void sequence_header(void)
 //100%
 INCLUDE_ASM("ealib/seg_2AEDC0", group_of_pictures_header);
 #ifdef SKIP_ASM
-extern layer_data mpeg2_base;
-extern int Temporal_Reference_Base[];
 extern int D_0044C37C[];
-extern int Temporal_Reference_GOP_Reset[];
 extern int D_00509628[];
 extern int D_0050962C[];
 extern int D_00509630[];
@@ -2871,8 +2764,6 @@ extern int D_00509638[];
 extern int D_0050963C[];
 extern int D_00509640[];
 extern char str_group_of_pictures_header[];
-unsigned int marker_bit(void* self);
-extern "C" void extension_and_user_data(void);
 
 /**
  * Parses an MPEG-2 group-of-pictures header from the bitstream (mpeg2decode's getheader.c).
@@ -2902,16 +2793,11 @@ extern "C" void group_of_pictures_header(void)
 //100%
 INCLUDE_ASM("ealib/seg_2AEDC0", picture_header);
 #ifdef SKIP_ASM
-extern int mpeg2_temporal_reference[];
-extern int mpeg2_picture_coding_type[];
 extern int D_0050955C[];
 extern int D_00509560[];
 extern int D_00509564[];
 extern int D_00509568[];
 extern int D_0050956C[];
-extern "C" void extension_and_user_data(void);
-extern "C" int extra_bit_information(void);
-extern "C" void Update_Temporal_Reference_Tacking_Data(void);
 
 /**
  * Parses an MPEG picture header.
@@ -2999,20 +2885,8 @@ extern "C" int slice_header(void)
 INCLUDE_ASM("ealib/seg_2AEDC0", extension_and_user_data);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" unsigned int Show_Bits(int a0);
 extern "C" unsigned int Get_Bits_u(int n) __asm__("Get_Bits");
-extern "C" void Flush_Buffer32(void);
-extern "C" void next_start_code_v(void) __asm__("next_start_code");
-extern "C" void user_data_v(void) __asm__("user_data__FPv");
-extern "C" void sequence_extension(void);
-extern "C" void sequence_display_extension(void);
-extern "C" void quant_matrix_extension(void);
 extern "C" void sequence_scalable_extension(void);
-extern "C" void picture_display_extension(void);
-extern "C" void picture_coding_extension(void);
-extern "C" void picture_spatial_scalable_extension(void);
-extern "C" void picture_temporal_scalable_extension(void);
-extern "C" void copyright_extension(void);
 
 /**
  * Parses the MPEG extension and user-data blocks that follow a header.
@@ -3026,7 +2900,7 @@ extern "C" void copyright_extension(void);
 extern "C" void extension_and_user_data(void)
 {
     unsigned int tok;
-    next_start_code_v();
+    next_start_code();
     while ((tok = Show_Bits(0x20)) == EXTENSION_START_CODE || tok == USER_DATA_START_CODE) {
         if (tok == EXTENSION_START_CODE) {
             Flush_Buffer32();
@@ -3042,10 +2916,10 @@ extern "C" void extension_and_user_data(void)
             case COPYRIGHT_EXTENSION_ID: copyright_extension(); break;
             case 6: break;
             }
-            next_start_code_v();
+            next_start_code();
         } else {
             Flush_Buffer32();
-            user_data_v();
+            user_data();
         }
     }
 }
@@ -3061,17 +2935,11 @@ extern int D_00509528[];
 extern int D_0050952C[];
 extern int D_00509530[];
 extern int D_00509534[];
-extern int D_00509510[];
-extern int D_00509514[];
-extern int D_00509518[];
 extern int D_005094EC[];
 extern int D_005094F0[];
-extern int D_005094F4[];
-extern int D_005094F8[];
 extern float D_00509504[];
 extern float D_0044C388[];
 extern char str_sequence_extension[];
-unsigned int marker_bit(void* self);
 
 
 /**
@@ -3131,7 +2999,6 @@ extern int D_00509548[];
 extern int D_0050954C[];
 extern int D_00509550[];
 extern char str_sequence_display_extension[];
-unsigned int marker_bit(void* self);
 
 /**
  * Parses an MPEG-2 sequence display extension.
@@ -3159,9 +3026,6 @@ extern "C" void sequence_display_extension(void)
 //100%
 INCLUDE_ASM("ealib/seg_2AEDC0", quant_matrix_extension);
 #ifdef SKIP_ASM
-extern unsigned char mpeg2_scan[];
-
-
 /**
  * Parses an MPEG-2 quant matrix extension.
  *
@@ -3242,7 +3106,6 @@ extern int vertical_subsampling_factor_m __asm__("D_005095F0");
 extern int vertical_subsampling_factor_n __asm__("D_005095F4");
 extern char str_sequence_scalable_extension[];
 extern char str_temporal_scalability_not_implemented[];
-unsigned int marker_bit(void* self);
 // Get_Bits returning int: with the unit's void* (or mpeg2decode's unsigned int) declaration GCC keeps the
 // globals' %hi parts in s-registers across the calls.
 extern "C" int Get_Bits_i(int n) __asm__("Get_Bits");
@@ -3286,15 +3149,11 @@ extern "C" void sequence_scalable_extension(void)
 //100%
 INCLUDE_ASM("ealib/seg_2AEDC0", picture_display_extension);
 #ifdef SKIP_ASM
-extern int mpeg2_progressive_sequence[];
-extern int mpeg2_picture_structure[];
-extern int mpeg2_top_field_first[];
 extern int D_00509598[];
 extern int D_005095C0[];
 extern int D_005095D0[];
 extern char str_picture_display_extension_first_marker_b[];
 extern char str_picture_display_extension_second_marker[];
-unsigned int marker_bit(void* self);
 
 /**
  * Parses an MPEG-2 picture display extension (frame centre offsets).
@@ -3333,12 +3192,9 @@ INCLUDE_ASM("ealib/seg_2AEDC0", picture_coding_extension);
 #ifdef SKIP_ASM
 extern int D_00509570[];
 extern int D_00509580[];
-extern int mpeg2_picture_structure[];
-extern int mpeg2_top_field_first[];
 extern int D_0050958C[];
 extern int D_00509590[];
 extern int D_00509594[];
-extern int D_00509598[];
 extern int D_0050959C[];
 extern int D_005095A0[];
 extern int D_005095A4[];
@@ -3395,7 +3251,6 @@ extern int D_00509608[];
 extern int D_0050960C[];
 extern char str_picture_spatial_scalable_extension_first[];
 extern char str_picture_spatial_scalable_extension_secon[];
-unsigned int marker_bit(void* self);
 
 /**
  * Reads an MPEG-2 picture spatial scalable extension header (as in the reference mpeg2decode's gethdr.c).
@@ -3482,13 +3337,11 @@ unsigned int marker_bit(void* self)
 }
 #endif
 
-extern "C" void next_start_code(void);
 
 //100%
 INCLUDE_ASM("ealib/seg_2AEDC0", user_data__FPv);
 #ifdef SKIP_ASM
 // Retail's symbol is mangled with a pointer argument, but neither this body nor next_start_code reads it.
-void user_data(void) __asm__("user_data__FPv");
 /**
  * Skips MPEG user data by moving to the next start code.
  *
@@ -3512,7 +3365,6 @@ extern int D_00509624[];
 extern char str_copyright_extension_first_marker_bit[];
 extern char str_copyright_extension_second_marker_bit[];
 extern char str_copyright_extension_third_marker_bit[];
-unsigned int marker_bit(void* self);
 
 /**
  * Reads an MPEG-2 copyright extension header into globals (as in the reference mpeg2decode's gethdr.c).
@@ -3538,12 +3390,6 @@ extern "C" void copyright_extension(void)
 //100%
 INCLUDE_ASM("ealib/seg_2AEDC0", Update_Temporal_Reference_Tacking_Data);
 #ifdef SKIP_ASM
-extern layer_data mpeg2_base;
-extern int mpeg2_temporal_reference[];
-extern int mpeg2_picture_coding_type[];
-extern int Temporal_Reference_Base[];
-extern int D_0044C37C[];
-extern int Temporal_Reference_GOP_Reset[];
 extern int D_0044C3C8[];
 extern int D_0044C3CC[];
 extern int D_0050A098[];
@@ -3589,7 +3435,6 @@ struct SHAPE_bpctobpp_sKey {
 };
 
 extern "C" char SHAPE_type(int key);
-extern "C" unsigned char SHAPE_depth(SHAPE_bpctobpp_sKey* k);
 
 /**
  * Converts a bits-per-component format code to its bits per pixel.
@@ -3607,14 +3452,13 @@ extern "C" int SHAPE_bpctobpp(int key)
         key = 0x20;
     }
     k.c = SHAPE_type(key);
-    return SHAPE_depth(&k);
+    return SHAPE_depth((unsigned char*)(&k));
 }
 #endif
 
 //100%
 INCLUDE_ASM("ealib/seg_2AEDC0", SHAPE_imagesize);
 #ifdef SKIP_ASM
-
 /**
  * Computes the bytes needed for a texture's pixels, including its mipmap levels.
  *
@@ -3677,8 +3521,6 @@ extern "C" int GetNumberOfColours(int bpp)
 //100%
 INCLUDE_ASM("ealib/seg_2AEDC0", SHAPE_createsize);
 #ifdef SKIP_ASM
-extern "C" int SHAPE_imagesize(int w, int h, int fmt, int maxLevel);
-
 /**
  * Computes the full size of a SHAPE texture: header, pixels, palette and optional comment and metal-bin blocks.
  *
@@ -3721,12 +3563,8 @@ extern "C" int SHAPE_createsize(int w, int height, int fmt, int clut, int maxLev
 //100%
 INCLUDE_ASM("ealib/seg_2AEDC0", SHAPE_createat);
 #ifdef SKIP_ASM
-extern "C" char SHAPE_type(int key);
-extern "C" void MEM_fill(void* dst, int value, int size);
 // PORT: memset-like fill called with an unsigned all-ones value here
 extern "C" void MEM_fill_u(void* dst, unsigned int value, int size) __asm__("MEM_fill");
-extern "C" int SHAPE_imagesize(int w, int h, int fmt, int maxLevel);
-extern "C" int GetNumberOfColours(int v);
 extern "C" unsigned char SHAPE_cluttype(int clut);
 
 static inline unsigned char* texData_27C8(SHAPEIMAGE* t)
@@ -3814,10 +3652,8 @@ extern "C" void SHAPE_createat(void* tex, int w, int height, int fmt, int clut, 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2AEDC0", SHAPE_create);
 #ifdef SKIP_ASM
-extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern "C" int SHAPE_createsize(int w, int h, int fmt, int clut, int maxLevel, int extra1, int extra2);
-extern "C" void SHAPE_createat(void* tex, int w, int h, int fmt, int clut, int maxLevel, int extra1, int extra2);
-extern void* (*SHAPE_memallocalign[])(char* name, int size, int a2, int align, int heap);
+extern void* (*SHAPE_memallocalign_view[])(char* name, int size, int a2, int align,
+                                           int heap) __asm__("SHAPE_memallocalign");
 
 /**
  * Allocates and initialises a SHAPE texture.
@@ -3842,7 +3678,7 @@ extern "C" void* SHAPE_create(unsigned int w, int height, int fmt, int clut, int
     int size = SHAPE_createsize(w, height, fmt, clut, maxLevel, extra1, extra2);
     if (size != 0) {
         sprintf(name, "SHP%dx%dx%d", w, height, fmt);
-        tex = SHAPE_memallocalign[0](name, size, 0, 0x10, heap);
+        tex = SHAPE_memallocalign_view[0](name, size, 0, 0x10, heap);
         if (tex != 0) {
             SHAPE_createat(tex, w, height, fmt, clut, maxLevel, extra1, extra2);
         }
@@ -3854,8 +3690,6 @@ extern "C" void* SHAPE_create(unsigned int w, int height, int fmt, int clut, int
 //100%
 INCLUDE_ASM("ealib/seg_2AEDC0", SHAPE_destroy);
 #ifdef SKIP_ASM
-extern void (*SHAPE_memfree[])(char* buf);
-
 /**
  * Destroys a SHAPE: clears its type byte and frees it.
  *
@@ -4098,8 +3932,6 @@ extern "C" bool hasAlpha(void* buf, int size, int type)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2AEDC0", undxtpack);
 #ifdef SKIP_ASM
-extern "C" bool hasAlpha(void* buf, int size, int type);
-extern "C" void decodeRGB(char* src, int pitch, char* dst);
 extern "C" void decodeAlpha(char* src, int pitch, char* dst, int fmt);
 
 /**

@@ -29,16 +29,20 @@
 #include "object/multiparticle.h"
 #include "visualfx/avalanche.h"
 #include "wscript/wscriptman.h"
+#include "bx/bxutil.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "ealib/filesys.h"
+#include "ealib/mem.h"
+#include "ealib/threads.h"
+#include "fe/ovstate.h"
+#include "libc.h"
+#include "object/objnode.h"
 
 //100%
 INCLUDE_ASM("replay/playbackman", __12cPlaybackMani);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(unsigned int size, const char* tag, int flags, int d);
 // PORT: cMemMan_alloc is the game's tagged operator new(size, tag, flags, d); bound by asm label.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern char* kPlaybackBigFmt;
-extern int kPlaybackPath;
 
 
 /**
@@ -86,8 +90,6 @@ cPlaybackMan::cPlaybackMan(int maxPlaybackFiles)
 //100%
 INCLUDE_ASM("replay/playbackman", _$_12cPlaybackMan);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-
 /**
  * Destroys the playback manager: frees its big file, input pads and location data, then itself if asked.
  *
@@ -107,18 +109,13 @@ cPlaybackMan::~cPlaybackMan()
 //100%
 INCLUDE_ASM("replay/playbackman", cPlaybackMan_update);
 #ifdef SKIP_ASM
-extern "C" int ASYNCFILE_getstatus(int handle);
-extern "C" int ASYNCFILE_release(int handle, void** data, int* size);
-extern "C" void MEM_free(void* p);
-extern "C" void MEM_copy(void* dst, void* src, int size);
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 
 // Gives a playback-file entry a new "PlaybackFile" buffer of size bytes. (The entry passed to an inline function is
 // addressed before the call, index first, as retail does; a store straight into PlaybackFiles[i] calls first.)
 static inline void allocPackData(tPlaybackFile& entry, int size)
 {
-    entry.PackData = (char*)operator_new_tag(size, "PlaybackFile", 0x20000000, 0);
+    entry.PackData = (char*)operator_new(size, "PlaybackFile", 0x20000000, 0);
 }
 
 /**
@@ -133,7 +130,7 @@ void cPlaybackMan::update()
     if (AsyncHandle >= 0 && ASYNCFILE_getstatus(AsyncHandle) == kASYNCFILE_Done) {
         void* data = 0;
         int size = 0;
-        ASYNCFILE_release(AsyncHandle, &data, &size);
+        ASYNCFILE_release(AsyncHandle, (int*)(&data), &size);
         if (data != 0 && size > 0) {
             allocPackData(PlaybackFiles[AsyncFileNum], size);
             PlaybackFiles[AsyncFileNum].Size = size;
@@ -148,10 +145,7 @@ void cPlaybackMan::update()
 //100%
 INCLUDE_ASM("replay/playbackman", cPlaybackMan_initLocation);
 #ifdef SKIP_ASM
-extern "C" char* strcpy(char* dst, const char* src);
-extern "C" void* cMemMan_alloc(unsigned int size, const char* tag, int flags, int d);
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 extern "C" void cReplayFrame_clearFrame(cReplayFrame* self);
 extern "C" void MEM_fill(void* dst, int c, int n);
 
@@ -172,7 +166,7 @@ void cPlaybackMan::initLocation(const char* name)
     SaveFrame = 0;
     AsyncFileNum = -1;
     AsyncHandle = kNoAsyncHandle;
-    SaveFrameData = (char*)operator_new_tag(0x14000, "SaveFrameData", 0, 0);
+    SaveFrameData = (char*)operator_new(0x14000, "SaveFrameData", 0, 0);
     SaveFramePtr.clearFrame();
     SaveFramePtr.setBlock(SaveFrameData, 0);
     tPlaybackFrame* frame = (tPlaybackFrame*)cMemMan_alloc(0x1C22C, "CurrentFrame", 0, 0);
@@ -181,7 +175,7 @@ void cPlaybackMan::initLocation(const char* name)
     int n = MaxPlaybackFiles;
     frame->Version = 0xDBAC0101;
     frame->Buffer.Size = 0x1C200;
-    PlaybackFiles = (tPlaybackFile*)operator_new_tag(n * 12, "tPlaybackFile", 0x20000000, 0);
+    PlaybackFiles = (tPlaybackFile*)operator_new(n * 12, "tPlaybackFile", 0x20000000, 0);
     for (int i = 0; i < MaxPlaybackFiles; i++) {
         PlaybackFiles[i].Id = 0xFFFFFFFF;
         PlaybackFiles[i].PackData = 0;
@@ -197,11 +191,6 @@ void cPlaybackMan::initLocation(const char* name)
 //100%
 INCLUDE_ASM("replay/playbackman", cPlaybackMan_purgeLocation);
 #ifdef SKIP_ASM
-void cMemMan_free(void* p);
-extern "C" void ASYNCFILE_cancel(int handle);
-
-
-
 /**
  * Releases everything the current playback location loaded.
  *
@@ -273,20 +262,17 @@ bool cPlaybackMan::isLoaded(int fileId)
 INCLUDE_ASM("replay/playbackman", cPlaybackMan_load);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" int sprintf(char* buf, const char* fmt, ...);
 
-extern int kPlaybackPath;
 
 
 extern "C" int ASYNCFILE_load(char* path, int flags);
-extern char* cPlaybackMan_fileNameFormat;
 
 /**
  * Starts loading playback file @p key asynchronously; returns 1 when it is already loaded or the load has started.
  *
  * Looks the id up with cPlaybackMan_findFileById. A listed file whose data pointer (PackData) is set needs nothing.
  * Otherwise the entry index becomes the current async file (AsyncFileNum), the path is built with sprintf from the
- * format at cPlaybackMan_fileNameFormat, str_bar_c, kPlaybackPath, the location name (Location) and the file id, and
+ * format at cPlaybackMan::fileNameFormat, str_bar_c, kPlaybackPath, the location name (Location) and the file id, and
  * ASYNCFILE_load(path, 0x100) is started; its handle is kept in AsyncHandle (-1 on failure). cPlaybackMan_update
  * copies the finished file into the entry.
  *
@@ -303,7 +289,7 @@ bool cPlaybackMan::load(int key)
         AsyncFileNum = idx;
         AsyncHandle = kNoAsyncHandle;
         int num = kPlaybackPath;
-        sprintf(path, cPlaybackMan_fileNameFormat, "|", num, Location, PlaybackFiles[idx].Id);
+        sprintf(path, cPlaybackMan::fileNameFormat, "|", num, Location, PlaybackFiles[idx].Id);
         int asyncHandle = ASYNCFILE_load(path, 0x100);
         AsyncHandle = asyncHandle;
         if (asyncHandle >= 0)
@@ -318,7 +304,6 @@ bool cPlaybackMan::load(int key)
 INCLUDE_ASM("replay/playbackman", cPlaybackMan_restart);
 #ifdef SKIP_ASM
 extern "C" void cPlaybackMan_stop(cPlaybackMan* self);
-extern "C" void MEM_fill(void* dst, int c, int n);
 
 /**
  * Restarts the playback manager: ends the active playback mode and clears the CurrentFrame buffer.
@@ -344,8 +329,6 @@ void cPlaybackMan::restart()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("replay/playbackman", cPlaybackMan_setupPreview);
 #ifdef SKIP_ASM
-extern "C" void SYNCTASK_run(int);
-extern "C" void THREAD_yieldticks(int);
 extern "C" bool cPlaybackMan_setupFile(cPlaybackMan* self, int idx);
 
 /**
@@ -445,8 +428,6 @@ void* cPlaybackMan::restoreFrame()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("replay/playbackman", cPlaybackMan_startPreview);
 #ifdef SKIP_ASM
-void AIsetseed(void* self);
-
 /**
  * Starts previewing a recorded run: resets the mission riders, saves the replay state and plays the recording.
  *
@@ -479,7 +460,6 @@ void cPlaybackMan::startPreview()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("replay/playbackman", cPlaybackMan_stopPreview);
 #ifdef SKIP_ASM
-
 /**
  * Ends a preview: resets the mission riders, restores the replay state and frame, and refocuses the camera.
  *
@@ -563,8 +543,6 @@ void cPlaybackMan::stop()
 //100%
 INCLUDE_ASM("replay/playbackman", cPlaybackMan_isPauseAI);
 #ifdef SKIP_ASM
-
-
 /**
  * Steps the recorded pad input by one frame and says whether the AI should pause.
  *
@@ -624,7 +602,6 @@ bool cPlaybackMan::isPauseAI()
 //100%
 INCLUDE_ASM("replay/playbackman", cPlaybackMan_findFileById);
 #ifdef SKIP_ASM
-
 /**
  * Returns the index of the playback file whose id is @p id, or -1.
  *
@@ -650,7 +627,6 @@ int cPlaybackMan::findFileById(int id)
 INCLUDE_ASM("replay/playbackman", cPlaybackMan_setupFile);
 #ifdef SKIP_ASM
 extern "C" int HUFF_decode(void* src, int a, void* dst);
-extern "C" void MEM_fill(void* dst, int c, int n);
 
 /**
  * Unpacks playback file entry @p idx into the current frame (CurrentFrame), or clears that frame when the file has
@@ -682,7 +658,6 @@ bool cPlaybackMan::setupFile(int idx)
 INCLUDE_ASM("replay/playbackman", __12cReplayCache);
 #ifdef SKIP_ASM
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 
 /**
  * Constructs a replay input cache: allocates its 0x8000-byte command buffer ("CmdFrame", +0xC) and resets it.
@@ -693,7 +668,7 @@ void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __a
 cReplayCache::cReplayCache()
 {
     if (!PC_HOOK_HANDLED(replay_cache_new, this))  // PC: online, a larger buffer (pc/net/race.cpp; round N11)
-        CmdFrame = (tControlCmd*)operator_new_tag(0x8000, "CmdFrame", 0, 0);
+        CmdFrame = (tControlCmd*)operator_new(0x8000, "CmdFrame", 0, 0);
     reset();
 }
 #endif
@@ -717,8 +692,6 @@ cReplayCache::~cReplayCache()
 //100%
 INCLUDE_ASM("replay/playbackman", cReplayCache_purge);
 #ifdef SKIP_ASM
-void cMemMan_free(void* p);
-
 /**
  * Frees the replay input cache's command buffer (+0xC), if any, and clears the pointer.
  *
@@ -801,9 +774,6 @@ int cReplayCache::updateControlCmd(tControlCmd& controlCmd)
 //100%
 INCLUDE_ASM("replay/playbackman", cReplayCache_addCmdFrame);
 #ifdef SKIP_ASM
-
-
-
 /**
  * Appends control command @p chunkp to the cache as a new chunk with a repeat count of 1.
  *
@@ -832,8 +802,6 @@ void cReplayCache::addCmdFrame(tControlCmd* chunkp)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("replay/playbackman", cReplayCache_addControlCmd);
 #ifdef SKIP_ASM
-extern "C" int memcmp(const void* a, const void* b, int n);
-
 /**
  * Records one frame's control command, run-length encoded: repeats of the last command only bump its count.
  *
@@ -865,7 +833,6 @@ int cReplayCache::addControlCmd(tControlCmd* chunk)
 //100%
 INCLUDE_ASM("replay/playbackman", cReplayCache_truncate);
 #ifdef SKIP_ASM
-
 /**
  * Cuts the cache's recorded commands at tick @p pos: the chunk that holds that tick becomes the last one.
  *
@@ -903,9 +870,6 @@ void cReplayCache::truncate(unsigned int pos)
 //100%
 INCLUDE_ASM("replay/playbackman", cReplayCache_getControlCmd);
 #ifdef SKIP_ASM
-
-extern "C" void MEM_fill(void* dst, int c, int n);
-
 /**
  * Plays back the next recorded control command into @p out; returns 0 when the recording is used up.
  *
@@ -974,9 +938,6 @@ bool cReplayCache::moveTo(unsigned int pos)
 //100%
 INCLUDE_ASM("replay/playbackman", cReplayCache_load);
 #ifdef SKIP_ASM
-extern "C" void MEM_copy(void* dst, void* src, int size);
-extern "C" int HUFF_decode(void* src, int a, void* dst);
-
 /**
  * Loads a replay input cache from saved replay data.
  *
@@ -1053,9 +1014,6 @@ void cReplayFrame::clearFrame()
 //100%
 INCLUDE_ASM("replay/playbackman", cReplayFrame_loadFrame);
 #ifdef SKIP_ASM
-
-
-extern "C" void MEM_copy(void* dst, void* src, int size);
 extern "C" int cReplayFramePtr_loadBlock(void* self, char** pp, void* src);
 // PORT: cReplayFramePtr_putFrameBlock is an empty (void*) stub, but this caller passes a second
 // argument; bind the 2-arg form to the symbol.
@@ -1109,7 +1067,6 @@ void cReplayFrame::setRanking(int i, int value)
 }
 #endif
 
-extern "C" void cReplayFrameList_addFrame(cReplayFrameList* list, void* frame);
 
 //100%
 INCLUDE_ASM("replay/playbackman", cReplay_addReplayFrame__FPv);
@@ -1123,18 +1080,16 @@ INCLUDE_ASM("replay/playbackman", cReplay_addReplayFrame__FPv);
  */
 void cReplay::addReplayFrame(void* frame)
 {
-    cReplayFrameList_addFrame(&FrameList, frame);
+    cReplayFrameList_addFrame((sReplayList*)(&FrameList), (sReplayNode*)frame);
 }
 #endif
 
 //100%
 INCLUDE_ASM("replay/playbackman", cReplay_saveReplayFrame);
 #ifdef SKIP_ASM
-
 extern "C" void cReplay_saveFrame(cReplay* self, cBxReplayFrame* out);
 // PORT: cReplayFramePtr_putFrameBlock is an empty (void*) stub, but this caller passes a second
 // argument; bind the 2-arg form to the symbol.
-void cReplayFramePtr_putFrameBlock_2(void* self, int a) __asm__("cReplayFramePtr_putFrameBlock__FPv");
 
 /**
  * Takes a free frame, stores its type, saves the game into it and closes its block.
@@ -1183,25 +1138,19 @@ struct sPbTime {
     int v[6];
 };
 
-void AIgetseed(void* self);
 extern "C" void cReplay_saveBucket(cReplay* self, cBxReplayFrame* s, int a);
 extern "C" void cReplay_saveDeadBucket(cReplay* self, cBxReplayFrame* s);
 
-extern int cSortObjNode_ObjNodeSortIndex;
-extern int cSortObjNode_ObjNodeNoSortIndex;
 extern void* cWScriptMan_TheWScriptMan;
-extern void* TheCrowdMan2d_D818 __asm__("TheCrowdMan2d");
-extern void* TheCrowdMan3d;
-extern void* cMultiParticleMan_TheMultiParticleMan;
 
 /**
  * Writes one replay key frame: the state of every game system that a restore needs.
  *
  * In order: the frame start (cReplayFramePtr_writeRewind), a 0x18-byte time block (AIgetseed), the object-id counters
- * cSortObjNode_ObjNodeSortIndex and cSortObjNode_ObjNodeNoSortIndex, the BE state, the game and its AI (their save virtuals), cAvalanche_writeToReplayFrame (where
- * the restore reads the avalanche), the world-script manager, TheCrowdMan2d, TheCrowdMan3d, the multi-particle
- * manager, the object buckets (cReplay_saveBucket with 1, cReplay_saveDeadBucket) and the AI's focus manager.
- * cReplay_restoreFrame() reads them back in the same order.
+ * cSortObjNode::ObjNodeSortIndex and cSortObjNode::ObjNodeNoSortIndex, the BE state, the game and its AI (their save
+ * virtuals), cAvalanche_writeToReplayFrame (where the restore reads the avalanche), the world-script manager,
+ * TheCrowdMan2d, TheCrowdMan3d, the multi-particle manager, the object buckets (cReplay_saveBucket with 1,
+ * cReplay_saveDeadBucket) and the AI's focus manager. cReplay_restoreFrame() reads them back in the same order.
  *
  * @param stream  the frame stream to write (On Tour: cReplayFramePtr*)
  */
@@ -1214,18 +1163,18 @@ void cReplay::saveFrame(cReplayFramePtr* stream)
     AIgetseed(&timeStamp);
     out->write((const char*)&timeStamp, 0x18);
     PC_HOOK(replay_frame_save, out); // PC: a descriptor race's per-rider AIrand streams kept (pc/net/race.cpp)
-    id = cSortObjNode_ObjNodeSortIndex;
+    id = cSortObjNode::ObjNodeSortIndex;
     out->write((const char*)&id, 4);
-    id = cSortObjNode_ObjNodeNoSortIndex;
+    id = cSortObjNode::ObjNodeNoSortIndex;
     out->write((const char*)&id, 4);
     cBE::getBE()->writeToReplayFrame(out);
     SSXApp->Game->writeToReplayFrame(out);
     SSXApp->Game->AI->writeToReplayFrame(out);
     cAvalanche::writeToReplayFrame(out);
     ((cWScriptMan*)cWScriptMan_TheWScriptMan)->writeToReplayFrame(out);
-    ((cCrowdMan2d*)TheCrowdMan2d_D818)->writeToReplayFrame(out);
+    ((cCrowdMan2d*)TheCrowdMan2d)->writeToReplayFrame(out);
     ((cCrowdMan3d*)TheCrowdMan3d)->writeToReplayFrame(out);
-    ((cMultiParticleMan*)cMultiParticleMan_TheMultiParticleMan)->writeToReplayFrame(out);
+    ((cMultiParticleMan*)cMultiParticleMan::TheMultiParticleMan)->writeToReplayFrame(out);
     saveBucket(out, 1);
     saveDeadBucket(out);
     SSXApp->Game->AI->FocusMan->writeToReplayFrame(out);
@@ -1275,7 +1224,6 @@ INCLUDE_ASM("replay/playbackman", cReplay_saveDeadBucket);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct cBucketMan;
-extern char gBucketMan;
 static inline cBucketMan* bucketMan_DA88() { return (cBucketMan*)&gBucketMan; }
 /**
  * Writes the dead-object bucket (8): its node count (an 8-byte header), then each node's instance id (the

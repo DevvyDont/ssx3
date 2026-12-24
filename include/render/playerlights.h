@@ -23,6 +23,16 @@ struct tRGB {
     float R;                                    // 0x0 [O]; [U] AddAmbient adds component-wise
     float G;                                    // 0x4 [O]
     float B;                                    // 0x8 [O]
+
+    static char kBlack[] __asm__("tRGB_kBlack");
+    static char kBlue[] __asm__("tRGB_kBlue");
+    static char kGray[] __asm__("tRGB_kGray");
+    static char kGreen[] __asm__("tRGB_kGreen");
+    static char kOrange[] __asm__("tRGB_kOrange");
+    static char kPurple[] __asm__("tRGB_kPurple");
+    static char kRed[] __asm__("tRGB_kRed");
+    static char kWhite[] __asm__("tRGB_kWhite");
+    static char kYellow[] __asm__("tRGB_kYellow");
 };
 
 CHECK_OFFSET(tRGB, R, 0x0);

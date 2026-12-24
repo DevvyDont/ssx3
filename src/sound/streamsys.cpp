@@ -10,12 +10,22 @@
 #include "sound/streaminstance.h"
 #include "sound/streamsys.h"
 #include "sound/soundsys.h"
+#include "bx/bx.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "ealib/mem.h"
+#include "ealib/snd.h"
+#include "fe/ovstate.h"
+#include "libc.h"
+#include "sound/audiointerface.h"
+#include "sound/crowdsys.h"
+#include "sound/musicsys.h"
+#include "sound/speechsys.h"
 
 //100%
 INCLUDE_ASM("sound/streamsys", __15cStreamInstanceP12cSndPlayOptsii);
 #ifdef SKIP_ASM
 extern "C" int SNDSTRM_create(void* desc, int n, int m, void* mem, int size);
-extern "C" int SNDSTRM_overhead(int n, int m);
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 
@@ -112,10 +122,6 @@ void * cStreamInstance::cStreamInstance2(int handle)
 //100%
 INCLUDE_ASM("sound/streamsys", _$_15cStreamInstance);
 #ifdef SKIP_ASM
-void cMemMan_free(void*);
-extern "C" int SNDSTRM_destroy(int h);
-extern "C" void* MEM_free(void* self);
-
 /**
  * Destroys a stream instance: closes the stream, frees an owned buffer and the big-file data, and with bit 0 of
  * g++'s delete flag deletes it.
@@ -140,8 +146,6 @@ cStreamInstance::~cStreamInstance()
 //100%
 INCLUDE_ASM("sound/streamsys", cStreamInstance_SetBigFile);
 #ifdef SKIP_ASM
-extern "C" int BXFILE_exists(const char* name);
-extern "C" char* strcpy(char* dst, const char* src);
 extern "C" char* FILE_loadbigheader(const char* name, int a1);
 
 /**
@@ -162,10 +166,6 @@ void cStreamInstance::SetBigFile(const char* name)
 //100%
 INCLUDE_ASM("sound/streamsys", cStreamInstance_Set3DPosition);
 #ifdef SKIP_ASM
-extern "C" void SNDSYS_entercritical();
-extern "C" void SNDSYS_leavecritical();
-extern "C" void SNDSTRM_set3dPos(int h, int a, int b);
-
 /**
  * Sets a stream's 3D position: azimuth and elevation (SNDSTRM_set3dPos, in a sound-driver critical section).
  *
@@ -199,10 +199,6 @@ void cStreamInstance::SetBaseVolume(int val)
 //100%
 INCLUDE_ASM("sound/streamsys", cStreamInstance_SetPitch);
 #ifdef SKIP_ASM
-extern "C" void SNDSYS_entercritical();
-extern "C" void SNDSYS_leavecritical();
-extern "C" void SNDSTRM_pitchmult(int h, int v);
-
 /**
  * Sets a stream's pitch multiplier (SNDSTRM_pitchmult, in a sound-driver critical section).
  *
@@ -219,11 +215,6 @@ void cStreamInstance::SetPitch(int pitch)
 //100%
 INCLUDE_ASM("sound/streamsys", cStreamInstance_Update);
 #ifdef SKIP_ASM
-int cAudioInterface_getTimerHz(void* self);
-extern "C" void SNDSYS_entercritical();
-extern "C" void SNDSYS_leavecritical();
-extern "C" void SNDSTRM_setVolume(int h, int vol);
-
 /**
  * Updates a stream instance: purges it once its counter (+0x80) passes twice the timer rate, otherwise re-applies the
  * volume scaled by its volume control (clamped 0..127, SNDSTRM_setVolume).
@@ -254,10 +245,6 @@ void cStreamInstance::Update()
 //100%
 INCLUDE_ASM("sound/streamsys", cStreamInstance_GetStatus);
 #ifdef SKIP_ASM
-extern "C" void SNDSYS_entercritical();
-extern "C" void SNDSYS_leavecritical();
-extern "C" int SNDSTRM_status(int h, void* out);
-
 // PORT: returns int; the unit declares it void(void*, void*) further down
 
 /**
@@ -270,7 +257,7 @@ int cStreamInstance::GetStatus(void* out)
 {
     int result;
     SNDSYS_entercritical();
-    result = SNDSTRM_status(mHandle, out);
+    result = SNDSTRM_status(mHandle, (int*)out);
     SNDSYS_leavecritical();
     return result;
 }
@@ -280,9 +267,7 @@ int cStreamInstance::GetStatus(void* out)
 INCLUDE_ASM("sound/streamsys", cStreamInstance_GetRequestStatus);
 #ifdef SKIP_ASM
 extern "C" void cStreamInstance_GetStatus(void*, void*);
-extern "C" void SNDSYS_entercritical();
-extern "C" void SNDSYS_leavecritical();
-extern "C" int SNDSTRM_requeststatus(int h, int a1);
+int SNDSTRM_requeststatus_view(int h, int a1) __asm__("SNDSTRM_requeststatus");
 
 /**
  * Reads the status of a stream's current request: the stream status first (into @p out, or a local buffer), then
@@ -299,7 +284,7 @@ int cStreamInstance::GetRequestStatus(int requestStatus, int* out)
     int result;
     GetStatus(status);
     SNDSYS_entercritical();
-    result = SNDSTRM_requeststatus(status[1], requestStatus);
+    result = SNDSTRM_requeststatus_view(status[1], requestStatus);
     SNDSYS_leavecritical();
     return result;
 }
@@ -419,7 +404,6 @@ struct cStreamInstance_Playing_sStatus {
     int c;
 };
 
-extern "C" void cStreamInstance_GetRequestStatus(void* self, cStreamInstance_Playing_sStatus* out, int flags);
 
 /**
  * Tells whether the current request is playing (request state kSNDREQUEST_Playing).
@@ -437,8 +421,6 @@ bool cStreamInstance::Playing()
 //100%
 INCLUDE_ASM("sound/streamsys", cStreamInstance_ReleaseHold);
 #ifdef SKIP_ASM
-extern "C" void SNDSTRM_modifyhold(int, int);
-
 /**
  * Releases the hold on the stream's current request (SNDSTRM_modifyhold(request, 0)).
  */
@@ -453,7 +435,6 @@ void cStreamInstance::ReleaseHold()
 //100%
 INCLUDE_ASM("sound/streamsys", cStreamInstance_GetCurrActiveSampleHandle);
 #ifdef SKIP_ASM
-
 /**
  * Returns the stream's current request handle, or -1 when the stream has no request (status word 0 is 0).
  *
@@ -479,8 +460,6 @@ int cStreamInstance::GetCurrActiveSampleHandle()
 //100%
 INCLUDE_ASM("sound/streamsys", cStreamInstance_ReleaseHold1);
 #ifdef SKIP_ASM
-extern "C" void SNDSTRM_modifyhold(int, int);
-
 /**
  * Releases the hold on a given request of the stream (SNDSTRM_modifyhold(requestHandle, 0)).
  *
@@ -550,7 +529,7 @@ void cStreamInstance::Resume()
 //100%
 INCLUDE_ASM("sound/streamsys", cStreamInstance_Queue);
 #ifdef SKIP_ASM
-extern "C" int SNDSTRM_queuefile(int h, int a, const char* name, int off);
+int SNDSTRM_queuefile_view(int h, int a, const char* name, int off) __asm__("SNDSTRM_queuefile");
 extern "C" void BIG_locateentry(void* dec, const char* name, int a, int* out, int b);
 
 /**
@@ -567,13 +546,13 @@ int cStreamInstance::Queue(int holdTime, const char* buf, int off)
     if (mBigHeader != 0) {
         int n;
         BIG_locateentry(mBigHeader, buf, 0, &n, 0);
-        return SNDSTRM_queuefile(mHandle, holdTime, mBigFileName, off + n);
+        return SNDSTRM_queuefile_view(mHandle, holdTime, mBigFileName, off + n);
     }
-    return SNDSTRM_queuefile(mHandle, holdTime, buf, off);
+    return SNDSTRM_queuefile_view(mHandle, holdTime, buf, off);
 }
 #endif
 
-extern "C" void* SNDSTRM_purge(int);
+void* SNDSTRM_purge_view(int) __asm__("SNDSTRM_purge");
 
 //100%
 INCLUDE_ASM("sound/streamsys", cStreamInstance_Queue1);
@@ -592,7 +571,7 @@ int cStreamInstance::Queue1(int holdTime, int element, int off)
     if (dec != 0) {
         int n;
         BIG_locateentry(dec, 0, element, &n, 0);
-        return SNDSTRM_queuefile(mHandle, holdTime, mBigFileName, off + n);
+        return SNDSTRM_queuefile_view(mHandle, holdTime, mBigFileName, off + n);
     }
     return 0;
 }
@@ -610,11 +589,10 @@ INCLUDE_ASM("sound/streamsys", cStreamInstance_Purge__FPv);
  */
 void* cStreamInstance::Purge()
 {
-    return SNDSTRM_purge(mHandle);
+    return SNDSTRM_purge_view(mHandle);
 }
 #endif
 
-extern "C" void cStreamInstance_GetStatus(void*, void*);
 
 //99.38% - identical instructions; jal addend differs only because the
 // callee sits at a different .text offset in our object than in the target
@@ -636,8 +614,6 @@ int cStreamInstance::Requests()
 //100%
 INCLUDE_ASM("sound/streamsys", cStreamInstance_TimeMult);
 #ifdef SKIP_ASM
-extern "C" int SNDSTRM_timemult(int, int);
-
 /**
  * Multiplies the stream's timing (SNDSTRM_timemult, in a critical section) and returns the driver's result.
  *
@@ -659,7 +635,6 @@ int cStreamInstance::TimeMult(int multAmount)
 INCLUDE_ASM("sound/streamsys", cStreamSys_cStreamSys);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
-void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 
 /**
  * Constructs the stream system part of the audio system and allocates its stream table.
@@ -684,8 +659,6 @@ cStreamSys::cStreamSys(int maxBanks, int count, int audioMode)
 //100%
 INCLUDE_ASM("sound/streamsys", _$_10cStreamSys);
 #ifdef SKIP_ASM
-void cMemMan_free(void*);
-
 /**
  * Destroys the stream system: deletes every stream instance and frees the stream table.
  *
@@ -706,8 +679,6 @@ cStreamSys::~cStreamSys()
 //100%
 INCLUDE_ASM("sound/streamsys", cStreamSys_STREAM_CreateInstance);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-
 /**
  * Creates stream instance @p idx: allocates 132 bytes ("StreamBuffer") and constructs it from the current play-option
  * level (cStreamInstance::cStreamInstance with @p heap and @p extra).
@@ -732,8 +703,6 @@ void cStreamSys::STREAM_CreateInstance(int idx, int heap, int extra)
 //100%
 INCLUDE_ASM("sound/streamsys", cStreamSys_STREAM_CreateInstance1);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-
 /**
  * Creates stream instance @p idx in caller-supplied memory: allocates the 132-byte object ("StreamBuffer") and runs
  * cStreamInstance_cStreamInstance1 with the buffer and counts.
@@ -757,8 +726,6 @@ void cStreamSys::STREAM_CreateInstance1(int idx, int heap, char* mem, int size, 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/streamsys", cStreamSys_STREAM_Create);
 #ifdef SKIP_ASM
-extern "C" void* memset(void* dst, int c, int n);
-
 /**
  * Creates a stream with a volume control: pushes a play-option level with the defaults, sets its volume control,
  * creates the instance (cStreamSys_STREAM_CreateInstance) and pops the level.
@@ -1042,7 +1009,6 @@ bool cStreamSys::STREAM_IsCurrRequestedRead(int idx)
 INCLUDE_ASM("sound/streamsys", cStreamSys_STREAM_IsRequestedDequeued);
 #ifdef SKIP_ASM
 // PORT: the unit declares SNDSTRM_requeststatus(int, int); this call passes an out buffer
-int SNDSTRM_requeststatus_pbuf(int h, int* out) __asm__("SNDSTRM_requeststatus");
 
 /**
  * Tells whether a stream request is finished: its request status is kSNDREQUEST_Done or the query fails.
@@ -1055,7 +1021,7 @@ bool cStreamSys::STREAM_IsRequestedDequeued(int handle)
     int st[4];
     int result;
     SNDSYS_entercritical();
-    result = SNDSTRM_requeststatus_pbuf(handle, st);
+    result = SNDSTRM_requeststatus(handle, st);
     SNDSYS_leavecritical();
     return st[0] == kSNDREQUEST_Done || result < 0;
 }
@@ -1064,7 +1030,6 @@ bool cStreamSys::STREAM_IsRequestedDequeued(int handle)
 INCLUDE_ASM("sound/streamsys", cStreamSys_STREAM_IsRequestedPlaying);
 #ifdef SKIP_ASM
 // PORT: the unit declares SNDSTRM_requeststatus(int, int); this call passes an out buffer
-int SNDSTRM_requeststatus_pbuf(int h, int* out) __asm__("SNDSTRM_requeststatus");
 
 /**
  * Tells whether a stream request is playing: its request status is kSNDREQUEST_Playing and the query succeeds.
@@ -1077,7 +1042,7 @@ bool cStreamSys::STREAM_IsRequestedPlaying(int handle)
     int st[4];
     int result;
     SNDSYS_entercritical();
-    result = SNDSTRM_requeststatus_pbuf(handle, st);
+    result = SNDSTRM_requeststatus(handle, st);
     SNDSYS_leavecritical();
     return st[0] == kSNDREQUEST_Playing && !(result < 0);
 }
@@ -1227,8 +1192,6 @@ cStreamInstance* cStreamSys::STREAM_GetInstance(int index)
 //100%
 INCLUDE_ASM("sound/streamsys", cStreamSys_STREAM_ReleaseHoldCallback);
 #ifdef SKIP_ASM
-extern "C" void SNDSTRM_modifyhold(int, int);
-
 /**
  * Monitor callback: releases the hold on the request whose handle the monitor carries (+0x1C); returns 1.
  *
@@ -1284,16 +1247,12 @@ cController::cController(int maxBanks, int maxStreams, int audioMode)
 //100%
 INCLUDE_ASM("sound/streamsys", _$_11cController);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
 extern "C" void cBankManager__cBankManager(void* self, int flags) __asm__("_$_12cBankManager");
 extern "C" void cCrowdSys__cCrowdSys(void* self, int flags) __asm__("_$_9cCrowdSys");
 extern "C" void cStreamSys__cStreamSys(void* self, int flags) __asm__("_$_10cStreamSys");
 extern "C" void cSoundSys__cSoundSys(void* self, int flags) __asm__("_$_9cSoundSys");
 extern "C" void cSpeechSys__cSpeechSys(char* self, int flags) __asm__("_$_10cSpeechSys");
 extern "C" void cMusicSys__cMusicSys(char* self, int flags) __asm__("_$_9cMusicSys");
-extern void* cMusicSys_vtbl[];
-extern void* cCrowdSys_vtbl[];
-extern void* cSpeechSys_vtbl[];
 
 struct sSsVEntryB478 {
     short delta;
@@ -1463,7 +1422,6 @@ void cMonitorInstance::Update(cController* monitor)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/streamsys", cController_MONITOR_Update);
 #ifdef SKIP_ASM
-
 /**
  * Updates the monitors unless paused: cMonitor_MONITOR_Update and then each of the 48 monitor instances
  * (cMonitorInstance_Update).
@@ -1486,7 +1444,6 @@ void cController::MONITOR_Update()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/streamsys", cController_Update);
 #ifdef SKIP_ASM
-
 /**
  * Updates the sound controller each frame: async loads, crowd, bank monitor, music, speech and streams.
  *
@@ -1541,9 +1498,7 @@ cBankMonitorInstance::~cBankMonitorInstance()
 INCLUDE_ASM("sound/streamsys", cBankMonitorInstance_DonePlaying);
 #ifdef SKIP_ASM
 extern "C" int SNDover(int h);
-extern "C" int SNDseqstatus(int h);
 // PORT: the unit declares SNDSTRM_requeststatus(int, int); its second argument is a status buffer here.
-int SNDSTRM_requeststatus_st(int h, int* st) __asm__("SNDSTRM_requeststatus");
 
 /**
  * Returns whether the instance's sound has finished playing.
@@ -1574,7 +1529,7 @@ int cBankMonitorInstance::DonePlaying()
     case MONITOR_STREAM: {
         int st[4];
         SNDSYS_entercritical();
-        if (SNDSTRM_requeststatus_st(mHandle, st) >= 0) {
+        if (SNDSTRM_requeststatus(mHandle, st) >= 0) {
             SNDSYS_leavecritical();
             return st[0] == kSNDREQUEST_Done;
         }
@@ -1657,8 +1612,6 @@ float cBankMonitorInstance::DistSq(float* posA, float* posB)
 //100%
 INCLUDE_ASM("sound/streamsys", ExpScale);
 #ifdef SKIP_ASM
-int ExpScale(int vol, float dist, float range) __asm__("ExpScale");
-
 /**
  * Attenuates a volume by distance with a squared fall-off.
  *
@@ -1744,8 +1697,6 @@ void cBankMonitorInstance::SetBank(int bank, int patch)
 //100%
 INCLUDE_ASM("sound/streamsys", cBankMonitorInstance_SetStream);
 #ifdef SKIP_ASM
-extern "C" char* strcpy(char* dst, const char* src);
-
 /**
  * Records a monitor instance's stream: the stream instance (+0xC), the file name (+0x10) and the offset (+0x50).
  *
@@ -1799,11 +1750,6 @@ void cBankMonitorInstance::SetLastDistance(cBankMonitor* Monitor)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/streamsys", cBankMonitorInstance_PosUpdate);
 #ifdef SKIP_ASM
-extern "C" void SNDSYS_entercritical();
-extern "C" void SNDSYS_leavecritical();
-extern "C" void SND3dpos(int h, int pos, int a2);
-extern "C" void SNDMIDI_azimuth(int h, int pos);
-
 /**
  * Updates the 3D position (azimuth, elevation) of an instance's sound.
  *
@@ -1841,11 +1787,6 @@ void cBankMonitorInstance::PosUpdate(int pos, int elevation)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/streamsys", cBankMonitorInstance_PitchUpdate);
 #ifdef SKIP_ASM
-extern "C" void SNDSYS_entercritical();
-extern "C" void SNDSYS_leavecritical();
-extern "C" void SNDpitchmult(int h, int vol);
-extern "C" void SNDMIDI_pitchmult(int h, int vol);
-
 /**
  * Sets the pitch multiplier of an instance's sound.
  *
@@ -1889,13 +1830,6 @@ void cBankMonitorInstance::PitchUpdate(int vol)
 //100%
 INCLUDE_ASM("sound/streamsys", cBankMonitorInstance_VolUpdate);
 #ifdef SKIP_ASM
-extern "C" void SNDSYS_entercritical();
-extern "C" void SNDSYS_leavecritical();
-extern "C" void SNDvol(int h, int a);
-extern "C" void SNDstop(int h);
-extern "C" void SNDseqstop(int h);
-extern "C" void SNDseqvol(int h, int a);
-
 /**
  * Sets the volume of an instance's sound, or stops it for -1.
  *
@@ -1980,11 +1914,6 @@ void cBankMonitorInstance::VolUpdate(int vol)
 //100%
 INCLUDE_ASM("sound/streamsys", cBankMonitorInstance_StopSound);
 #ifdef SKIP_ASM
-extern "C" void SNDSYS_entercritical();
-extern "C" void SNDSYS_leavecritical();
-extern "C" void SNDautovol(int h, int a, int b);
-extern "C" void SNDseqautovol(int h, int a, int b);
-
 /**
  * Starts fading an instance's sound out.
  *
@@ -2016,8 +1945,6 @@ void cBankMonitorInstance::StopSound()
 //100%
 INCLUDE_ASM("sound/streamsys", cBankMonitorInstance_RestartSound);
 #ifdef SKIP_ASM
-extern "C" void SNDSYS_entercritical();
-extern "C" void SNDSYS_leavecritical();
 extern "C" int SNDBANK_play(int a, int b, void* desc);
 extern "C" int SNDMIDI_play(void* desc, int a, int b, int c);
 
@@ -2159,10 +2086,7 @@ bool cBankMonitorInstance::CheckActive(cBankMonitor* monitor, float radius)
 //100%
 INCLUDE_ASM("sound/streamsys", cBankMonitorInstance_Update3D);
 #ifdef SKIP_ASM
-extern "C" void SNDSYS_entercritical();
-extern "C" void SNDSYS_leavecritical();
 // PORT: the unit declares SNDSTRM_requeststatus(int, int); its second argument is a status buffer here.
-int SNDSTRM_requeststatus_st(int h, int* st) __asm__("SNDSTRM_requeststatus");
 
 /**
  * Updates the 3D audio of an instance: Doppler pitch, position and distance volume.
@@ -2194,7 +2118,7 @@ void cBankMonitorInstance::Update3D(cBankMonitor* bm, float time)
     int vol = 0;
     if (mMonitorType == MONITOR_STREAM) {
         SNDSYS_entercritical();
-        int result = SNDSTRM_requeststatus_st(mHandle, st);
+        int result = SNDSTRM_requeststatus(mHandle, st);
         SNDSYS_leavecritical();
         if (result <= 0 && st[0] != kSNDREQUEST_Playing) {
             return;
@@ -2261,8 +2185,6 @@ void cBankMonitorInstance::Update3D(cBankMonitor* bm, float time)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/streamsys", cBankMonitorInstance_Pause);
 #ifdef SKIP_ASM
-extern "C" void SNDseqpause(int h);
-
 /**
  * Pauses an instance's sound.
  *
@@ -2284,8 +2206,6 @@ void cBankMonitorInstance::Pause()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/streamsys", cBankMonitorInstance_Resume);
 #ifdef SKIP_ASM
-extern "C" void SNDseqresume(int h);
-
 /**
  * Resumes an instance's sound after a pause.
  *
@@ -2308,13 +2228,6 @@ void cBankMonitorInstance::Resume()
 //100%
 INCLUDE_ASM("sound/streamsys", cBankMonitorInstance_Fade);
 #ifdef SKIP_ASM
-extern "C" void SNDSYS_entercritical();
-extern "C" void SNDSYS_leavecritical();
-extern "C" void SNDautovol(int h, int a, int b);
-extern "C" void SNDvol(int h, int a);
-extern "C" void SNDseqvol(int h, int a);
-extern "C" void SNDseqautovol(int h, int a, int b);
-
 /**
  * Fades an instance's sound to a volume level over a duration, or out and stopped for level -1.
  *

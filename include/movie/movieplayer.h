@@ -21,6 +21,7 @@
 //   [U] how the retail methods (and their callers) use the field.
 
 #include "layout.h"
+#include "bx/memory.h"
 
 namespace RCMP {
 struct VIDEO_DRIVER;      // movie/videodriver.h
@@ -53,7 +54,6 @@ struct tMoviePlayOptions {
     void SetDefaults() __asm__("tMoviePlayOptions_SetDefaults");
 };
 
-void operator_delete(int* p);
 
 struct cMoviePlayer {
     int mbMovieFinished;        // 0x00 [O] (On Tour bool); [U] startPlay / purge 0; syncPlay / asyncUpdate store
@@ -100,6 +100,8 @@ struct cMoviePlayer {
     ~cMoviePlayer();
     static void operator delete(void* p) { operator_delete((int*)p); }
     static void SetSSXREALDefaults() __asm__("cMoviePlayer_SetSSXREALDefaults");
+
+    static int m_isPlaying __asm__("cMoviePlayer_m_isPlaying");
 };
 
 CHECK_OFFSET(tMoviePlayOptions, sVideoFileName, 0x00);
@@ -123,5 +125,8 @@ CHECK_OFFSET(cMoviePlayer, m_pPlayer, 0x38);
 CHECK_OFFSET(cMoviePlayer, m_pVd, 0x3C);
 CHECK_OFFSET(cMoviePlayer, mbNewFrame, 0x40);
 CHECK_SIZE(cMoviePlayer, 0x44);
+
+extern "C" void* cMoviePlayer_SSXAllocMemFunc(void* blockName, int byteCount, int align, int hdrSize, int memType);
+extern "C" void* resizeBlock(void* block, int size);
 
 #endif /* MOVIE_MOVIEPLAYER_H */

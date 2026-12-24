@@ -143,4 +143,8 @@ CHECK_OFFSET(cOVState_MAP, mIndicatorSizeDiff, 0x1D0);
 CHECK_SIZE(cOVState_MAP, 0x1D4);
 RETAIL_VTABLE_ALIAS("_vt$12cOVState_MAP", "cOVState_MAP_vtbl")
 
+extern char cOVState_MAP_vtbl[];
+
+extern "C" char* formatMinutesSeconds(int secs);
+
 #endif /* FE_OVSTATEMAP_H */

@@ -17,6 +17,13 @@
 #include "render/ps2gridmesh.h"
 #include "replay/bxreplayframe.h"
 #include "render/ps2scratchpad.h"
+#include "bx/bxutil.h"
+#include "bx/mathconst.h"
+#include "bx/memory.h"
+#include "ealib/threads.h"
+#include "libc.h"
+#include "render/garbageman.h"
+#include "visualfx/visualeffectsman.h"
 
 // R5900 128-bit GPR quadword, for functions that copy a 16-byte block via a
 // single lq/sq pair instead of word-by-word.
@@ -25,11 +32,6 @@ typedef int cQuad128 __attribute__((mode(TI)));
 //100%
 INCLUDE_ASM("render/graphicsman", cGraphicsMan_AddBlendedMatrix);
 #ifdef SKIP_ASM
-// PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-
-extern "C" bool areBlendedMatricesEqual(void* a, void* b, int tol0, int tol1, int tol2);
-
 /**
  * Adds a skinning blend matrix to the shared history, or reuses a near-identical one already there.
  *
@@ -42,7 +44,7 @@ extern "C" bool areBlendedMatricesEqual(void* a, void* b, int tol0, int tol1, in
 void cGraphicsMan::AddBlendedMatrix(tMdfBlendedMatrix* blendedMatrix)
 {
     if (m_blendedMatrixHistory == 0) {
-        tMdfBlendedMatrix* mem = (tMdfBlendedMatrix*)operator_new_tag(0x3000, "BlendedMatrixHistory", 0x100, 0);
+        tMdfBlendedMatrix* mem = (tMdfBlendedMatrix*)operator_new(0x3000, "BlendedMatrixHistory", 0x100, 0);
         m_blendedMatrixHistory = mem;
         // the components follow the 512 records in the same block
         tMdfBlendedMatrixComponent* w = (tMdfBlendedMatrixComponent*)&mem[0x200];
@@ -151,10 +153,6 @@ fail:
 //100%
 INCLUDE_ASM("render/graphicsman", cGraphicsMan_FlushRenderer);
 #ifdef SKIP_ASM
-extern "C" void SYNCTASK_run(int a);
-extern "C" void THREAD_yield(int a);
-
-
 /**
  * Spins until the renderer is idle: while virtual slot 18 returns 0, runs the app's execution manager's slot 11
  * (prepause), SYNCTASK_run(0), THREAD_yield(0) and its slot 12 (postpause).
@@ -434,18 +432,15 @@ void cGraphicsMan::CreateScreenGrabTexture(tScreenGrabHandle& screenGrabHandle, 
 //100%
 INCLUDE_ASM("render/graphicsman", cGarbageMan_Trash);
 #ifdef SKIP_ASM
-extern int cGarbageMan_mCurCan;
-extern cGarbageMan* cGarbageMan_mCan[];
-
 /**
- * Pushes the object onto the current deferred-delete list cGarbageMan_mCan[cGarbageMan_mCurCan].
+ * Pushes the object onto the current deferred-delete list cGarbageMan::mCan[cGarbageMan::mCurCan].
  *
  * Stores the old list head in mNext and makes the object the head; Update later deletes it through the virtual
  * destructor.
  */
 void cGarbageMan::Trash()
 {
-    cGarbageMan** head = &cGarbageMan_mCan[cGarbageMan_mCurCan];
+    cGarbageMan** head = &cGarbageMan::mCan[cGarbageMan::mCurCan];
     mNext = *head;
     *head = this;
 }
@@ -457,20 +452,20 @@ INCLUDE_ASM("render/graphicsman", cGarbageMan_Update);
 /**
  * Advances to the next of the four deferred-delete lists and deletes every object on it.
  *
- * cGarbageMan_mCurCan = (cGarbageMan_mCurCan + 1) % 4; each object on cGarbageMan_mCan[cGarbageMan_mCurCan] is
+ * cGarbageMan::mCurCan = (cGarbageMan::mCurCan + 1) % 4; each object on cGarbageMan::mCan[cGarbageMan::mCurCan] is
  * deleted through its virtual destructor, then the list is cleared. An object queued by Trash is therefore deleted on
  * the fourth call after it was queued. cGame_render calls it once per frame.
  */
 void cGarbageMan::Update()
 {
-    cGarbageMan_mCurCan = (cGarbageMan_mCurCan + 1) % 4;
-    cGarbageMan* n = cGarbageMan_mCan[cGarbageMan_mCurCan];
+    cGarbageMan::mCurCan = (cGarbageMan::mCurCan + 1) % 4;
+    cGarbageMan* n = cGarbageMan::mCan[cGarbageMan::mCurCan];
     while (n != 0) {
         cGarbageMan* next = n->mNext;
         delete n;
         n = next;
     }
-    cGarbageMan_mCan[cGarbageMan_mCurCan] = 0;
+    cGarbageMan::mCan[cGarbageMan::mCurCan] = 0;
 }
 #endif
 
@@ -493,10 +488,6 @@ void cGarbageMan::Purge()
 //100%
 INCLUDE_ASM("render/graphicsman", cGraphicsMan_DeformMeshMatrix);
 #ifdef SKIP_ASM
-
-
-extern "C" t4Matrix* cPlants_getDeformationMatrix(t4Vector* pos);
-
 /**
  * Applies the NIS deformation to a mesh matrix: when m_isInNIS[6] is set, multiplies @p mat by the deformation matrix
  * that cPlants_getDeformationMatrix returns for the matrix's translation.
@@ -509,7 +500,7 @@ void cGraphicsMan::DeformMeshMatrix(t4Matrix& mat)
         t4Matrix result;
         t4Vector pos = mat.row[3];
         t4Matrix product;
-        t4Matrix* deform = cPlants_getDeformationMatrix(&pos);
+        t4Matrix* deform = cPlants_getDeformationMatrix((float*)(&pos));
         Mat4MulSetReorderVolatile(&product, &mat, deform);
         Mat4CopySetReorderVolatile(&result, &product);
         Mat4CopySetReorderVolatile(&mat, &result);
@@ -540,8 +531,6 @@ extern "C" int morton_spreadByte(int value) {
 //100%
 INCLUDE_ASM("render/graphicsman", morton_interleaveBytes);
 #ifdef SKIP_ASM
-extern "C" int morton_spreadByte(int);
-
 /**
  * Interleaves the low bytes of two values into a 16-bit Morton code.
  *
@@ -604,11 +593,6 @@ void cPS2GraphicsMan::writeImageUpload16x16(int x, int y, char** pp)
 //100%
 INCLUDE_ASM("render/graphicsman", cPS2GraphicsMan_copyDepthFog);
 #ifdef SKIP_ASM
-extern float cDepthFog_m_NearPlane;
-extern float cDepthFog_m_FarPlane;
-extern int cDepthFog_m_Exponent;
-extern float cDepthFog_m_Density;
-
 struct sGmQuad_ABA0 {
     int v[4];
 };
@@ -630,19 +614,19 @@ struct sGmOwner_ABA0 {
 /**
  * Copies the depth-fog tweak values into the graphics manager's fog entry for view @p idx.
  *
- * Writes cDepthFog_m_NearPlane, cDepthFog_m_FarPlane, cDepthFog_m_Exponent, cDepthFog_m_Density and the 16-byte
+ * Writes cDepthFog::m_NearPlane, cDepthFog::m_FarPlane, cDepthFog::m_Exponent, cDepthFog::m_Density and the 16-byte
  * cDepthFog_m_Colour into the 0x20-byte entry at mDepthFogEntries + @p idx * 0x20. Callers:
- * cPS2GraphicsMan_queueDepthFogPass (when cDepthFog_m_OverrideWP is set) and cPS2GraphicsMan_UpdateFullScreenEffects.
+ * cPS2GraphicsMan_queueDepthFogPass (when cDepthFog::m_OverrideWP is set) and cPS2GraphicsMan_UpdateFullScreenEffects.
  *
  * @param idx  the view index
  */
 void cPS2GraphicsMan::copyDepthFog(int idx)
 {
     char* entry = (char*)&((sGmOwner_ABA0*)this)->entries[idx];
-    *(float*)(entry + 0x0) = cDepthFog_m_NearPlane;
-    *(float*)(entry + 0x4) = cDepthFog_m_FarPlane;
-    *(int*)(entry + 0x8) = cDepthFog_m_Exponent;
-    *(float*)(entry + 0xC) = cDepthFog_m_Density;
+    *(float*)(entry + 0x0) = cDepthFog::m_NearPlane;
+    *(float*)(entry + 0x4) = cDepthFog::m_FarPlane;
+    *(int*)(entry + 0x8) = cDepthFog::m_Exponent;
+    *(float*)(entry + 0xC) = cDepthFog::m_Density;
     *(sGmQuad_ABA0*)(entry + 0x10) = cDepthFog_m_Colour;
 }
 #endif
@@ -650,18 +634,11 @@ void cPS2GraphicsMan::copyDepthFog(int idx)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("render/graphicsman", cPS2GraphicsMan_queueDepthFogPass);
 #ifdef SKIP_ASM
-extern int cDepthFog_m_Enable;
-extern int cDepthFog_m_OverrideWP;
-extern void* SPRMan;
-extern char cPS2GraphicsMan_depthFogTableArray[];
 extern "C" void cPS2GraphicsMan_copyDepthFog(void* self, int idx);
-extern "C" void func_0036A428(void* self, void* mat, int idx);
 extern "C" char* cPS2ScratchPad_claimBuffer(void* self, unsigned int addr, int size, int flags);
 extern "C" int vramHeap_allocBlock(void* self, int size, int owner, int skipB, int level, int align);
 extern "C" void cPS2GraphicsMan_writeImageUpload16x16(void* self, int x, int y, char** pp);
 extern "C" void cPS2GraphicsMan_writeZToFrameCopy(cPS2GraphicsMan* self, int idx, int a, int b, int n, char** pp);
-extern "C" void func_0036B158(void* self, int idx, int y, char** pp);
-extern "C" void vramHeap_freeBlock(void* self, int id);
 
 struct sGmEntry_AC00 {
     float x;            // 0x0
@@ -679,9 +656,10 @@ struct sGmOwner_AC00 {
 /**
  * Queues the depth-fog full-screen pass for view @p idx on the scratchpad DMA ring.
  *
- * Returns at once unless cDepthFog_m_Enable. When cDepthFog_m_OverrideWP is set it first refreshes the view's fog entry
- * (cPS2GraphicsMan_copyDepthFog); it skips the view when the entry's density is 0.0 and its exponent is non-zero. func_0036A428 fills
- * the 1 KB table at cPS2GraphicsMan_depthFogTableArray + @p idx * 0x400; vramHeap_allocBlock on mTexMan + 0x1F60 reserves 0x400 bytes of GS
+ * Returns at once unless cDepthFog::m_Enable. When cDepthFog::m_OverrideWP is set it first refreshes the view's fog
+ * entry (cPS2GraphicsMan_copyDepthFog); it skips the view when the entry's density is 0.0 and its exponent is
+ * non-zero. func_0036A428 fills the 1 KB table at cPS2GraphicsMan::depthFogTableArray + @p idx * 0x400;
+ * vramHeap_allocBlock on mTexMan + 0x1F60 reserves 0x400 bytes of GS
  * memory, whose address is the record word at *(mTexMan + 0x3F50) + slot * 0x1C, shifted right 8.
  *
  * Three packets then go out through SPRMan (each opened with cPS2ScratchPad_claimBuffer and closed with cPS2ScratchPad_flushBufferTo, which
@@ -696,17 +674,17 @@ struct sGmOwner_AC00 {
  */
 void cPS2GraphicsMan::queueDepthFogPass(int idx, void* pkt2, int* handle)
 {
-    if (cDepthFog_m_Enable == 0) {
+    if (cDepthFog::m_Enable == 0) {
         return;
     }
-    if (cDepthFog_m_OverrideWP != 0) {
+    if (cDepthFog::m_OverrideWP != 0) {
         copyDepthFog(idx);
     }
     sGmEntry_AC00* fogEntry = &((sGmOwner_AC00*)this)->entries[idx];
     if (fogEntry->w == 0.0f && fogEntry->z != 0) {
         return;
     }
-    char* mat = cPS2GraphicsMan_depthFogTableArray + (idx << 10);
+    char* mat = cPS2GraphicsMan::depthFogTableArray + (idx << 10);
     func_0036A428(((char*)this), mat, idx);
     cPS2ScratchPad* dma = (cPS2ScratchPad*)SPRMan;
     char* pkt = cPS2ScratchPad_claimBuffer(dma, *handle, -1, 0);
@@ -1093,7 +1071,8 @@ extern "C" void cPS2GraphicsMan_queueGreySubtract(void* self, int x, int w, int 
  * FRAME_1 is @p x >> 5, width @p w / 64 (at least 1), PSMCT24 with alpha masked; XYOFFSET 0; ALPHA 0xA1 ((Cd - Cs) *
  * FIX) with FIX = @p alpha; PRIM 0x146 (untextured sprites with blending) in colour @p grey. It draws @p w / 32 sprites
  * covering @p w x @p y. Likely bug: a width below 32 makes the strip count 0 and the step computation divides by zero;
- * cPS2GraphicsMan_queueLightGlowPass passes 1 << cLightGlow_m_PS2CaptureSize, which its menu lets drop to 16. Caller: cPS2GraphicsMan_queueLightGlowPass.
+ * cPS2GraphicsMan_queueLightGlowPass passes 1 << cLightGlow::m_PS2CaptureSize, which its menu lets drop to 16. Caller:
+ * cPS2GraphicsMan_queueLightGlowPass.
  *
  * @param x  the frame-buffer address of the area (>> 5 gives FBP)
  * @param w  the area width
@@ -1243,14 +1222,6 @@ void cPS2GraphicsMan::queueTextureAdd(int tbp, int tw, int th, int fbp, int x, i
 //100%
 INCLUDE_ASM("render/graphicsman", cPS2GraphicsMan_copyLightGlow);
 #ifdef SKIP_ASM
-extern float cLightGlow_m_PS2MinIntensity;
-extern float cLightGlow_m_PS2ModIntensity;
-extern float cLightGlow_m_PS2CopyIntensity;
-extern float cLightGlow_m_PS2FrameSrcScale;
-extern float cLightGlow_m_PS2FrameDstScale;
-extern float cLightGlow_m_PS2IntensityTex2;
-extern float cLightGlow_m_PS2IntensityTex3;
-
 struct sGmEntry_C740 {
     float v[7];
 };
@@ -1261,36 +1232,28 @@ extern "C" void cPS2GraphicsMan_copyLightGlow(void* self, int idx);
 /**
  * Copies the seven cLightGlow PS2 tweak values into the graphics manager's glow entry for view @p idx.
  *
- * Writes cLightGlow_m_PS2MinIntensity, _m_PS2ModIntensity, _m_PS2CopyIntensity, _m_PS2FrameSrcScale,
+ * Writes cLightGlow::m_PS2MinIntensity, _m_PS2ModIntensity, _m_PS2CopyIntensity, _m_PS2FrameSrcScale,
  * _m_PS2FrameDstScale, _m_PS2IntensityTex2 and _m_PS2IntensityTex3 to mLightGlow[@p idx]. Caller:
- * cPS2GraphicsMan_queueLightGlowPass (when cLightGlow_m_OverrideWP is set).
+ * cPS2GraphicsMan_queueLightGlowPass (when cLightGlow::m_OverrideWP is set).
  *
  * @param idx  the view index
  */
 void cPS2GraphicsMan::copyLightGlow(int idx)
 {
     char* entry = (char*)&((sGmEntry_C740*)&this->mLightGlow[0][0])[idx];
-    *(float*)(entry + 0x0) = cLightGlow_m_PS2MinIntensity;
-    *(float*)(entry + 0x4) = cLightGlow_m_PS2ModIntensity;
-    *(float*)(entry + 0x8) = cLightGlow_m_PS2CopyIntensity;
-    *(float*)(entry + 0xC) = cLightGlow_m_PS2FrameSrcScale;
-    *(float*)(entry + 0x10) = cLightGlow_m_PS2FrameDstScale;
-    *(float*)(entry + 0x14) = cLightGlow_m_PS2IntensityTex2;
-    *(float*)(entry + 0x18) = cLightGlow_m_PS2IntensityTex3;
+    *(float*)(entry + 0x0) = cLightGlow::m_PS2MinIntensity;
+    *(float*)(entry + 0x4) = cLightGlow::m_PS2ModIntensity;
+    *(float*)(entry + 0x8) = cLightGlow::m_PS2CopyIntensity;
+    *(float*)(entry + 0xC) = cLightGlow::m_PS2FrameSrcScale;
+    *(float*)(entry + 0x10) = cLightGlow::m_PS2FrameDstScale;
+    *(float*)(entry + 0x14) = cLightGlow::m_PS2IntensityTex2;
+    *(float*)(entry + 0x18) = cLightGlow::m_PS2IntensityTex3;
 }
 #endif
 
 //100%
 INCLUDE_ASM("render/graphicsman", cPS2GraphicsMan_queueLightGlowPass);
 #ifdef SKIP_ASM
-extern int cLightGlow_m_Enable;
-extern int cLightGlow_m_OverrideWP;
-extern int cLightGlow_m_PS2CaptureSize;
-extern float cLightGlow_m_PS2ModIntensity;
-extern float cLightGlow_m_PS2IntensityTex0;
-extern float cLightGlow_m_PS2IntensityTex1;
-extern float cLightGlow_m_PS2JitterTex;
-
 // Per-view bloom parameters (7 floats at gm+0x6CD4, see cPS2GraphicsMan_copyLightGlow).
 struct sGmBloom_C790 {
     float v[7];
@@ -1313,16 +1276,19 @@ struct sGmViews_C790 {
  * Queues the light-glow pass for view @p idx: downsamples the view into a buffer in the Z-buffer area, cuts it off,
  * then blurs and composites it back at three levels.
  *
- * Returns at once unless cLightGlow_m_Enable; when cLightGlow_m_OverrideWP is set it first refreshes the view's entry
- * (cPS2GraphicsMan_copyLightGlow). The four composite strengths are cLightGlow_m_PS2IntensityTex0 and cLightGlow_m_PS2IntensityTex1 (menu "PS2 Blend Texture 0" and "1") and
+ * Returns at once unless cLightGlow::m_Enable; when cLightGlow::m_OverrideWP is set it first refreshes the view's entry
+ * (cPS2GraphicsMan_copyLightGlow). The four composite strengths are cLightGlow::m_PS2IntensityTex0 and
+ * cLightGlow::m_PS2IntensityTex1 (menu "PS2 Blend Texture 0" and "1") and
  * the entry's IntensityTex2/IntensityTex3 values, each times 127.5; when all are 0 it does nothing. The buffers are at
- * mCurrentZBufferPage << 5 and 0x400 above it, 1 << cLightGlow_m_PS2CaptureSize ("PS2 Capture Size (2^x)") texels square.
+ * mCurrentZBufferPage << 5 and 0x400 above it, 1 << cLightGlow::m_PS2CaptureSize ("PS2 Capture Size (2^x)") texels
+ * square.
  *
  * cPS2GraphicsMan_queueOffsetBlur downsamples the view (mViewScissor[@p idx]) from mCurrentFrameBufferPage with the FrameSrcScale value;
- * cPS2GraphicsMan_queueGreySubtract subtracts the MinIntensity value and scales by cLightGlow_m_PS2ModIntensity (the global, not the
- * entry). For three levels it composites the current buffer with cPS2GraphicsMan_queueTextureAdd when that level's strength is set
- * (FrameDstScale as the scale), then blurs it into the other buffer at half size with four passes of cPS2GraphicsMan_queueOffsetBlur
- * (CopyIntensity, offset cLightGlow_m_PS2JitterTex "PS2 Texture Jitter" * 16). The fourth strength composites the last level. It then
+ * cPS2GraphicsMan_queueGreySubtract subtracts the MinIntensity value and scales by cLightGlow::m_PS2ModIntensity (the
+ * global, not the entry). For three levels it composites the current buffer with cPS2GraphicsMan_queueTextureAdd when
+ * that level's strength is set (FrameDstScale as the scale), then blurs it into the other buffer at half size with
+ * four passes of cPS2GraphicsMan_queueOffsetBlur (CopyIntensity, offset cLightGlow::m_PS2JitterTex "PS2 Texture
+ * Jitter" * 16). The fourth strength composites the last level. It then
  * restores FRAME and XYOFFSET for the screen and calls cTextureMan_appendFixedPacketRef(mTexMan, @p pkt2). Caller: cPS2DeferManager_buildDmaChains.
  *
  * @param vself  the graphics manager (cPS2GraphicsMan)
@@ -1333,16 +1299,16 @@ struct sGmViews_C790 {
 // PORT: ulong is 64-bit here (GIF packet words); the packet is written through the uncached mirror.
 void cPS2GraphicsMan::queueLightGlowPass(int idx, void* pkt2, int* handle)
 {
-    if (cLightGlow_m_Enable == 0) {
+    if (cLightGlow::m_Enable == 0) {
         return;
     }
-    if (cLightGlow_m_OverrideWP != 0) {
+    if (cLightGlow::m_OverrideWP != 0) {
         copyLightGlow(idx);
     }
     sGmBloom_C790* glowParams = (sGmBloom_C790*)(&mLightGlow[0]) + idx;
     int alpha[4] = {
-        (int)(cLightGlow_m_PS2IntensityTex0 * 127.5f),
-        (int)(cLightGlow_m_PS2IntensityTex1 * 127.5f),
+        (int)(cLightGlow::m_PS2IntensityTex0 * 127.5f),
+        (int)(cLightGlow::m_PS2IntensityTex1 * 127.5f),
         (int)(glowParams->v[5] * 127.5f),
         (int)(glowParams->v[6] * 127.5f),
     };
@@ -1353,9 +1319,9 @@ void cPS2GraphicsMan::queueLightGlowPass(int idx, void* pkt2, int* handle)
     int bufs[2];
     bufs[0] = buf0;
     bufs[1] = buf0 + 0x400;
-    int offset = (int)(cLightGlow_m_PS2JitterTex * 16.0f);
+    int offset = (int)(cLightGlow::m_PS2JitterTex * 16.0f);
     int src = buf0;
-    int th = 1 << cLightGlow_m_PS2CaptureSize;
+    int th = 1 << cLightGlow::m_PS2CaptureSize;
     int tw = th;
     int x0 = ((sGmViews_C790*)this)->views[idx].x;
     int y0 = ((sGmViews_C790*)this)->views[idx].y;
@@ -1366,7 +1332,7 @@ void cPS2GraphicsMan::queueLightGlowPass(int idx, void* pkt2, int* handle)
     int fbp32 = drawFbp << 5;
     queueOffsetBlur(fbp32, width, x0, y0, w, viewHeight, src, glowParams->v[3] * 127.5f, tw, th, 0, 1, handle);
     queueGreySubtract(
-            src, tw, th, (int)(glowParams->v[0] * 127.5f), (int)(cLightGlow_m_PS2ModIntensity * 127.5f), handle);
+            src, tw, th, (int)(glowParams->v[0] * 127.5f), (int)(cLightGlow::m_PS2ModIntensity * 127.5f), handle);
     for (int i = 0; i < 3; i++) {
         if (alpha[i] != 0) {
             queueTextureAdd(src, tw, th, fbp32, x0, y0, w, viewHeight, alpha[i], (int)(glowParams->v[4] * 127.5f),
@@ -1404,9 +1370,6 @@ void cPS2GraphicsMan::queueLightGlowPass(int idx, void* pkt2, int* handle)
 //100%
 INCLUDE_ASM("render/graphicsman", tParticleEmitter_init);
 #ifdef SKIP_ASM
-
-extern t4Vector t4vect_Zero;
-
 /**
  * Initialises a particle emitter's counts, time step, force and blur (On Tour init(num, numblur, duration, blurstep,
  * force, damp), with damp and force swapped).
@@ -1443,12 +1406,10 @@ void tParticleEmitter::init(int w, int numblur, float x, float y, const t4Vector
 //100%
 INCLUDE_ASM("render/graphicsman", tParticleEmitter_randomize);
 #ifdef SKIP_ASM
-int BXrand();
-
 static inline float randf_0036CCB8(float a, float b)
 {
     union { int i; float f; } u;
-    u.i = (BXrand() & 0x7FFFFF) | 0x3F800000;
+    u.i = ((int)BXrand() & 0x7FFFFF) | 0x3F800000;
     return a + (b - a) * (u.f - 1.0f);
 }
 
@@ -1545,7 +1506,6 @@ void tParticleEmitter::setPoint(const t4Vector *point)
 //100%
 INCLUDE_ASM("render/graphicsman", tParticleEmitter_setLine);
 #ifdef SKIP_ASM
-
 /**
  * Makes particles start along a line segment.
  *
@@ -1566,7 +1526,6 @@ void tParticleEmitter::setLine(t4Vector* start, t4Vector* end)
 //100%
 INCLUDE_ASM("render/graphicsman", tParticleEmitter_setPlane);
 #ifdef SKIP_ASM
-
 /**
  * Makes particles start on a parallelogram given by a centre and two axes.
  *
@@ -1585,7 +1544,6 @@ void tParticleEmitter::setPlane(const t4Vector& center, const t4Vector& axis0, c
 }
 #endif
 
-extern t4Vector t4vect_Zero;
 
 //100%
 INCLUDE_ASM("render/graphicsman", tParticleEmitter_setMotion);
@@ -1620,10 +1578,6 @@ void tParticleEmitter::stopMotion()
 //100%
 INCLUDE_ASM("render/graphicsman", tParticleEmitter_setVelocity);
 #ifdef SKIP_ASM
-
-extern t4Vector t4vect_XAxis;
-extern t4Vector t4vect_YAxis;
-
 // PORT: PS2-only VU0 inline asm (normalize via rsqrt; the result stays in $vf5).
 static inline t4Vector gmNormalizeD020(const t4Vector& v)
 {
@@ -1680,7 +1634,6 @@ void tParticleEmitter::setVelocity(const t4Vector* dir, float spread)
 //100%
 INCLUDE_ASM("render/graphicsman", tParticleEmitter_setVelocity1);
 #ifdef SKIP_ASM
-
 /**
  * Sets the emitter's base velocity and its three random velocity terms.
  *
@@ -1792,8 +1745,6 @@ extern "C" float vu0_advanceRandom(float* seed)
 //100%
 INCLUDE_ASM("render/graphicsman", tParticleEmitter_stepContinous);
 #ifdef SKIP_ASM
-
-
 // vu0_advanceRandom returns the new seed in $f0. The unused call_value result is what keeps $f0 busy at the loop-exit
 // test (product in $f1), so jump2 does not cross-jump the duplicated exit test.
 
@@ -2226,8 +2177,6 @@ void cStaticEmitter::setTime(float duration)
 //100%
 INCLUDE_ASM("render/graphicsman", _$_14cStaticEmitter);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-
 /**
  * Destroys a static particle emitter; it owns nothing, so this only frees the object when asked.
  *
@@ -2280,8 +2229,6 @@ void cStaticEmitter::update(float dt)
 //100%
 INCLUDE_ASM("render/graphicsman", cStaticEmitter_render);
 #ifdef SKIP_ASM
-
-
 extern "C" void cStaticEmitter_render1(cStaticEmitter* self);
 
 /**
@@ -2301,8 +2248,6 @@ void cStaticEmitter::render(const tBoundBox& bbox, const t4Vector& pos)
 //100%
 INCLUDE_ASM("render/graphicsman", cStaticEmitter_render1);
 #ifdef SKIP_ASM
-extern int gBlendTable[];
-
 // The graphics-manager slot render1 still calls by hand: 93 ClipBoundBox (its argument GetNetMatrix() is a call; a
 // real virtual call keeps the slot address live across it, retail reads the vtable entry directly).
 typedef sVEntry<int(void*, const t4Vector*, const t4Vector*, const t4Matrix&)> tClipBoundBoxSlot;
@@ -2377,8 +2322,6 @@ void cStaticEmitter::writeToReplayFrame(cBxReplayFrame* out)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("render/graphicsman", cStaticEmitter_readFromReplayFrame);
 #ifdef SKIP_ASM
-extern "C" void tParticleEmitter_calcBoundBox(void* a, void* b);
-
 /**
  * Restores a static emitter from a replay frame: reads 12 bytes (Duration, the emitter's EndTime, m_initialized) with
  * the stream's slot 2 and recomputes the bounding box at +0x160 (tParticleEmitter_calcBoundBox, calcBoundBox).
@@ -2403,8 +2346,6 @@ void cStaticEmitter::readFromReplayFrame(cBxReplayFrame* stream)
 //100%
 INCLUDE_ASM("render/graphicsman", cBaseClass_DynamicEmitter_cBaseClass_DynamicEmitter);
 #ifdef SKIP_ASM
-extern "C" void* memset(void* dst, int c, int n);
-
 /**
  * Constructs the dynamic particle emitter base: no flip textures, cBaseClass_DynamicEmitter_vtbl, the embedded
  * tParticleEmitter at +0x20 (its constructor), m_initialized 0, m_enabled 1, m_numSubEmitters -1, m_subEmitterId 0,

@@ -36,6 +36,7 @@
 #include "layout.h"
 #include "bx/bxstring.h"
 #include "online/eventlist.h"      // sEventList, tEventListNode
+#include "online/event.h"
 
 
 struct LobbyApiRefT;    // DirtySock LobbyApi instance (preview mangled name P12LobbyApiRefT)
@@ -388,6 +389,10 @@ struct LobbyMan {
     ~LobbyMan();
     static void createInstance() __asm__("LobbyMan_createInstance");
     static void destroyInstance() __asm__("LobbyMan_destroyInstance");
+
+    static float challengeCountdown __asm__("LobbyMan_challengeCountdown");
+    static int cachedServerAddr __asm__("LobbyMan_cachedServerAddr");
+    static int rankChannelBase __asm__("LobbyMan_rankChannelBase");
 };
 
 CHECK_OFFSET(LobbyMan, mState, 0x000);
@@ -441,5 +446,16 @@ CHECK_SIZE(LobbyMan, 0x300);
 
 // The lobby manager (LobbyMan::mLobbyMan; preview assert "!mLobbyMan"): set when LobbyMan_createInstance creates it.
 extern LobbyMan* LobbyMan_mLobbyMan;
+
+extern void* online_AcctLockedEvent_vtbl[];
+extern void* online_ErrorEvent_vtbl[];
+extern void* online_PlayerInfoEvent_vtbl[];
+extern void* online_ServerDownEvent_vtbl[];
+
+extern "C" char* lobbyman_getLanguageCode();
+extern "C" int cDirtysock_tag_TagFieldSetUnk(char* buf, int size, const char* key, const char* value);
+extern "C" int lobbyman_compareRosterNames(void* self, int sortParam, void* lhs, void* rhs);
+extern "C" void lobbyman_postEventToTopScreen(online::Event* event);
+void func_0025FC20(void* self);
 
 #endif /* ONLINE_LOBBYMAN_H */

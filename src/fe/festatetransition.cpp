@@ -6,12 +6,12 @@
 #include "fe/festatetitle.h"
 #include "placementnew.h"
 #include "ui/uiengine.h"
+#include "bx/bxutil.h"
+#include "sound/audiointerface.h"
 
 //100%
 INCLUDE_ASM("fe/festatetransition", cFEStateBackground_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
 /**
  * Creates the front end's background screen ("snowanim") and plays its first frame.
  */
@@ -28,8 +28,6 @@ void cFEStateBackground::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/festatetransition", cFEStateTransition_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
 /**
  * Creates the transition state's two screens, "transition" and "whitefade".
  */
@@ -46,8 +44,6 @@ void cFEStateTransition::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/festatetransition", cFEStateTransition_onScreenEvent);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
 /**
  * Tracks a transition animation: "start" sets the state's busy flag (8) and the screen's 0x40 flag, "end"
  * clears them.
@@ -74,8 +70,6 @@ bool cFEStateTransition::onScreenEvent(cUIScreen* screen, unsigned int id)
 //100%
 INCLUDE_ASM("fe/festatetransition", cFEStateTransition_handleEvent);
 #ifdef SKIP_ASM
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
-
 /**
  * Starts one of the two transition animations on request.
  *
@@ -109,7 +103,6 @@ int cFEStateTransition::handleEvent(int which, void*)
 INCLUDE_ASM("fe/festatetransition", cFEStateTitle_cFEStateTitle1);
 #ifdef SKIP_ASM
 extern "C" void* cUIState_cUIState(void* self);
-extern void* cFEStateTitle_vtbl[];
 
 /**
  * Constructs the title-screen state (allocated as "cFEStateTitle", 76 bytes).

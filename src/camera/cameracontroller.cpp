@@ -6,11 +6,10 @@
 #include "camera/cameraalgorithms.h"
 #include "camera/camera.h"
 #include "visualfx/splashfx.h"
+#include "bx/memnew.h"
 //100%
 INCLUDE_ASM("camera/cameracontroller", cCameraController_cCameraController);
 #ifdef SKIP_ASM
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-
 /**
  * Constructs the camera controller base for a camera, with an empty algorithm list and no input.
  *
@@ -49,7 +48,6 @@ cCameraController::~cCameraController()
 //100%
 INCLUDE_ASM("camera/cameracontroller", cCameraController_snap);
 #ifdef SKIP_ASM
-
 // PORT: the unit declares cCameraController_snap(void* self), but the body takes a
 // second argument (callers pass it in $5); the real body is bound by asm label.
 
@@ -104,7 +102,6 @@ void cCameraController::snapCurrent()
 //100%
 INCLUDE_ASM("camera/cameracontroller", cCameraController_clearAlgorithms__FPv);
 #ifdef SKIP_ASM
-
 /**
  * Removes every algorithm from the controller's algorithm list, deleting the ones the list owns.
  *
@@ -119,7 +116,6 @@ void cCameraController::clearAlgorithms()
 //100%
 INCLUDE_ASM("camera/cameracontroller", cManualCameraController_cManualCameraController);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cManualCameraAlgorithm_cManualCameraAlgorithm(void* self);
 extern "C" void* cEditorCameraAlgorithm_cEditorCameraAlgorithm(void* self);
 extern "C" void cManualCameraController_setCurrentAlgorithmType(cManualCameraController* self, int msg);
@@ -157,7 +153,6 @@ cManualCameraController::cManualCameraController(cCamera* camera)
 //100%
 INCLUDE_ASM("camera/cameracontroller", _$_23cManualCameraController);
 #ifdef SKIP_ASM
-
 /**
  * Destroys the manual camera controller: deletes its manual and editor algorithms, then runs the base destructor.
  *
@@ -213,7 +208,6 @@ void cManualCameraController::snapCurrent()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("camera/cameracontroller", cManualCameraController_addAlgorithm);
 #ifdef SKIP_ASM
-
 /**
  * Makes an algorithm the manual controller's only one: clears the list, then inserts it with a full blend.
  *
@@ -232,7 +226,6 @@ void cManualCameraController::addAlgorithm(cCameraAlgorithm* algo, bool deleteAl
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("camera/cameracontroller", cManualCameraController_setCurrentAlgorithmType);
 #ifdef SKIP_ASM
-
 /**
  * Switches the manual camera controller to its editor or its manual algorithm.
  *

@@ -43,4 +43,6 @@ CHECK_OFFSET(cEffectLink, Next, 0x00);
 CHECK_OFFSET(cEffectLink, Prev, 0x04);
 CHECK_SIZE(cEffectLink, 0xC);
 
+extern void* cEffectLink_vtbl[16];
+
 #endif /* OBJECT_EFFECTLINK_H */

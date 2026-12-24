@@ -10,13 +10,15 @@
 #include "object/hidenode.h"
 #include "render/ps2graphicsman.h"
 #include "world/world.h"
+#include "bx/mathconst.h"
+#include "bx/memory.h"
+#include "ealib/mem.h"
+#include "util/objectinterface.h"
 
 //100%
 INCLUDE_ASM("object/deadfadenode", cDeadFadeNode_cDeadFadeNode);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" float cObjectInterface_getUpdateTime();
-extern "C" void MEM_copy(void* dst, void* src, int size);
 
 // PORT: array new bound to the tagged allocator
 void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
@@ -196,7 +198,6 @@ cDeadFadeNode::cDeadFadeNode(int bucket, tInstanceRecord* obj, tMakeDeadFadeData
 //100%
 INCLUDE_ASM("object/deadfadenode", cDeadFadeNode_cDeadFadeNode1);
 #ifdef SKIP_ASM
-
 /**
  * Reconstructs a dead-fade node from a replay frame.
  *
@@ -217,8 +218,6 @@ cDeadFadeNode::cDeadFadeNode(int bucket, cBxReplayFrame* stream) : cInstanceNode
 //100%
 INCLUDE_ASM("object/deadfadenode", _$_13cDeadFadeNode);
 #ifdef SKIP_ASM
-void cMemMan_free(void*);
-
 /**
  * Destroys the dead-fade node: frees its part matrices (AnimMats) when it has them; the cInstanceNode part does the
  * rest and frees it when asked.
@@ -235,10 +234,6 @@ cDeadFadeNode::~cDeadFadeNode()
 //100%
 INCLUDE_ASM("object/deadfadenode", cDeadFadeNode_update);
 #ifdef SKIP_ASM
-// PORT: the project names this cObjectInterface_makeDead__FPv (one void* arg), but it is a
-// pass-through wrapper and this caller passes two args (prototype mismatch).
-void* cObjectInterface_makeDead_2(void*, void*) __asm__("cObjectInterface_makeDead__FPv");
-
 /**
  * Advances a dead-fade node by one frame: sinks it further and fades it out.
  *
@@ -254,7 +249,7 @@ void cDeadFadeNode::update()
     if (fade > 0.0f) {
         Fade = fade - FadeRate;
     } else {
-        cObjectInterface_makeDead_2(Instance, &Data);
+        cObjectInterface_makeDead(Instance, &Data);
     }
 }
 #endif
@@ -262,10 +257,6 @@ void cDeadFadeNode::update()
 //100%
 INCLUDE_ASM("object/deadfadenode", cDeadFadeNode_loseFocus);
 #ifdef SKIP_ASM
-// PORT: the project names this cObjectInterface_makeDead__FPv (one void* arg), but it is a
-// pass-through wrapper and this caller passes two args (prototype mismatch).
-void* cObjectInterface_makeDead_2(void*, void*) __asm__("cObjectInterface_makeDead__FPv");
-
 /**
  * Applies the dead fade node's stored instance event (+0x1C) to its instance record (+0x18) when it loses
  * focus.
@@ -276,7 +267,7 @@ void* cObjectInterface_makeDead_2(void*, void*) __asm__("cObjectInterface_makeDe
  */
 void cDeadFadeNode::loseFocus()
 {
-    cObjectInterface_makeDead_2(Instance, &Data);
+    cObjectInterface_makeDead(Instance, &Data);
 }
 #endif
 
@@ -313,7 +304,6 @@ struct sDfObj_350CB8 {
 
 typedef int (*DfCullFn_350CB8)(void*, t4Vector*, t4Vector*, const t4Matrix&);
 
-extern t4Matrix t4mat_Identity_350CB8 __asm__("t4mat_Identity");
 
 
 // PORT: PS2-only VU0 inline asm (4x4 matrix copy).
@@ -399,7 +389,7 @@ void cDeadFadeNode::render()
         }
     }
     t4Matrix xf;
-    MatCopy_350CB8(&xf, &t4mat_Identity_350CB8);
+    MatCopy_350CB8(&xf, &t4mat_Identity);
     t4Vector offset;
     offset.x = 0.0f;
     offset.y = 0.0f;
@@ -427,7 +417,6 @@ void cDeadFadeNode::writeToReplayFrame(cBxReplayFrame* stream)
 //100%
 INCLUDE_ASM("object/deadfadenode", cHideNode_cHideNode);
 #ifdef SKIP_ASM
-
 /**
  * Constructs a hide node for an instance record (node type 16, bucket 1).
  *
@@ -449,7 +438,6 @@ cHideNode::cHideNode(tInstanceRecord* instRecord) : cInstanceNode(1, ATYPE_HIDE,
 //100%
 INCLUDE_ASM("object/deadfadenode", cHideNode_cHideNode1);
 #ifdef SKIP_ASM
-
 /**
  * Reconstructs a hide node from a replay frame.
  *
@@ -483,7 +471,6 @@ void cHideNode::writeToReplayFrame(cBxReplayFrame* stream)
 //100%
 INCLUDE_ASM("object/deadfadenode", cRestoreNode_cRestoreNode);
 #ifdef SKIP_ASM
-
 /**
  * Constructs a restore node for an instance record (node type 19, bucket 1).
  *
@@ -505,7 +492,6 @@ cRestoreNode::cRestoreNode(tInstanceRecord* instRecord) : cInstanceNode(1, ATYPE
 //100%
 INCLUDE_ASM("object/deadfadenode", cRestoreNode_cRestoreNode1);
 #ifdef SKIP_ASM
-
 /**
  * Reconstructs a restore node from a replay frame.
  *

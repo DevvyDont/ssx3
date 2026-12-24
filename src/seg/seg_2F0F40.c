@@ -1,6 +1,10 @@
 #include "common.h"
 #include "seg/dirtynet.h"
 #include "seg/buddyapi.h"
+#include "dirtysock/sortlist.h"
+#include "dirtysock/tags.h"
+#include "ealib/lobbyapi.h"
+#include "libc.h"
 
 //100%
 INCLUDE_ASM("seg/seg_2F0F40", BuddyApi_logPacket);
@@ -10,7 +14,6 @@ extern char str_null_data_b_FF40[] __asm__("str_null_data_b");
 extern char str_binary_data_b_FF40[] __asm__("str_binary_data_b");
 extern char str_long_data_b_FF40[] __asm__("str_long_data_b");
 extern char D_004A4AD0_FF40[] __asm__("D_004A4AD0");
-extern void BuddyApi_debugPrintf(char *, const char *, ...);
 struct I_FF40 { int f0; int f4; int f8; char *fC; };
 
 void BuddyApi_logPacket_impl(char *self, char *x, struct I_FF40 *info) __asm__("BuddyApi_logPacket");
@@ -81,7 +84,7 @@ INCLUDE_ASM("seg/seg_2F0F40", BuddyApi_sendCommand);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern char str_send[];
-extern int NetSession_send(int, int, int, int, int);
+extern int NetSession_send_view(int, int, int, int, int) __asm__("NetSession_send");
 extern void BuddyApi_logPacket(int*, char*, int*);
 /**
  * Sends a buddy command packet and logs it.
@@ -95,7 +98,7 @@ extern void BuddyApi_logPacket(int*, char*, int*);
  */
 void BuddyApi_sendCommand(int* buddyApi, int cmdTag, int message) {
     int logInfo[4];
-    NetSession_send(buddyApi[1], cmdTag, 0, message, -1);
+    NetSession_send_view(buddyApi[1], cmdTag, 0, message, -1);
     if (buddyApi[1288 / 4]) {
         logInfo[1] = cmdTag;
         logInfo[3] = message;
@@ -110,7 +113,6 @@ void BuddyApi_sendCommand(int* buddyApi, int cmdTag, int message) {
 INCLUDE_ASM("seg/seg_2F0F40", BuddyApi_stripNameSuffix);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern char* strchr(const char* s, int c);
 /**
  * Cuts a buddy name at the first '@' and then at the first '/', in place.
  *
@@ -130,11 +132,7 @@ void BuddyApi_stripNameSuffix(char* name) {
 INCLUDE_ASM("seg/seg_2F0F40", BuddyApi_deliverChatMessage);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern char* strchr(const char* s, int c);
-extern int cDirtysock_tag_TagFieldDupl(char* dst, int len, const char* src);
 extern char* cDirtysock_tag_TagFieldFind(const char* tag, const char* key);
-extern int cDirtysock_tag_TagFieldGetString(const char* data, char* buf, int len, const char* defval);
-extern int cDirtysock_tag_TagFieldDelete(char* tag, const char* key);
 extern int cDirtysock_tag_TagFieldSetString(char* dst, int len, const char* key, const char* val);
 /**
  * Splits the sender of a received buddy message into user, domain and resource fields and hands it to the message
@@ -181,12 +179,6 @@ INCLUDE_ASM("seg/seg_2F0F40", BuddyApi_parsePresence);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 // Fills the output record from the event tag fields.
-extern int BuddyApi_showNameTable[];
-extern char* cDirtysock_tag_TagFieldFind(const char* tag, const char* key);
-extern int cDirtysock_tag_TagFieldGetString(const char* data, char* buf, int len, const char* defval);
-extern int cDirtysock_tag_TagFieldGetFourCC(const char* data, int def);
-extern int strcmp_a(const char*, const char*) __asm__("strcmp");
-extern int LobbyUtil_findCodeName(char*, int, short*, int, char*, int);
 /**
  * Fills a roster entry's presence (show state, product, presence text, language) from a 'PGET' presence packet.
  *
@@ -217,7 +209,7 @@ void BuddyApi_parsePresence(BuddyApiRefT* self, char* ev, char* out) {
     out[0x40] = 0;
     cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(*(char**)(ev + 0xC), "SHOW"), buf, 0x100, "");
     while (i < 6) {
-        if (strcmp_a((const char*)BuddyApi_showNameTable[i], buf) == 0) {
+        if (strcmp((const char*)BuddyApi_showNameTable[i], buf) == 0) {
             out[167] = i;
             break;
         }
@@ -276,8 +268,6 @@ void BuddyApi_parsePresence(BuddyApiRefT* self, char* ev, char* out) {
 INCLUDE_ASM("seg/seg_2F0F40", BuddyApi_sendPresence);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int cDirtysock_tag_TagFieldSetFourCC(char* dst, int len, const char* key, int val);
-extern int cDirtysock_tag_TagFieldSetString(char* dst, int len, const char* key, const char* val);
 /**
  * Sends the buddy client's presence to the server as a 'PSET' packet.
  *
@@ -337,8 +327,7 @@ INCLUDE_ASM("seg/seg_2F0F40", BuddyApi_armRequest);
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct S0658E { int kind, seq, deadline, userData, callback; };
 struct S0658 { int pad[5]; int mRequestSeq; int pad2[(0x4C8-0x18)/4]; struct S0658E e[1]; };
-extern int BuddyApi_requestKindTable[];
-extern int NetSession_getTick(int);
+extern int NetSession_getTick_view(int) __asm__("NetSession_getTick");
 /**
  * Arms one of the buddy client's three pending-request slots (0 add, 1 delete, 2 send).
  *
@@ -357,7 +346,7 @@ extern int NetSession_getTick(int);
 void BuddyApi_armRequest(struct S0658* buddyRef, int idx, int callback, int userData, int ms) {
     int deadline = 0;
     if (ms > 0) {
-        deadline = NetSession_getTick(((int*)buddyRef)[1]) + ms * 1000;
+        deadline = NetSession_getTick_view(((int*)buddyRef)[1]) + ms * 1000;
     }
     buddyRef->e[idx].kind = BuddyApi_requestKindTable[idx];
     buddyRef->mRequestSeq++;
@@ -373,9 +362,6 @@ INCLUDE_ASM("seg/seg_2F0F40", BuddyApi_create);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern void* lobbyman_alloc(int);
-extern void memset_a(void*, int, int) __asm__("memset");
-extern int cDirtysock_tag_TagFieldDupl(char* dst, int len, const char* src);
-extern int NetSession_create(int);
 /**
  * Creates a buddy client (BuddyApi) state block.
  *
@@ -390,7 +376,7 @@ extern int NetSession_create(int);
 int* BuddyApi_create(const char* product, const char* version) {
     BuddyApiRefT* buddyApi = (BuddyApiRefT*)lobbyman_alloc(1292);
     if (buddyApi) {
-        memset_a(buddyApi, 0, 1292);
+        memset(buddyApi, 0, 1292);
         cDirtysock_tag_TagFieldDupl(buddyApi->mProduct, 0x40, product);
         cDirtysock_tag_TagFieldDupl(buddyApi->mVersion, 0x40, version);
         buddyApi->mpSession = (void*)NetSession_create(0x8000);
@@ -403,9 +389,7 @@ int* BuddyApi_create(const char* product, const char* version) {
 //100%
 INCLUDE_ASM("seg/seg_2F0F40", BuddyApi_destroy);
 #ifdef SKIP_ASM
-extern int BuddyApi_disconnect(struct BuddyApiRefT*);
-extern void BuddyApi_freeRoster(struct BuddyApiRefT*);
-extern void NetSession_destroy(int);
+extern void NetSession_destroy_view(int) __asm__("NetSession_destroy");
 extern void lobbyman_free(void*);
 /**
  * Destroys a buddy client.
@@ -422,7 +406,7 @@ void BuddyApi_destroy(struct BuddyApiRefT* buddyRef) {
     }
     BuddyApi_disconnect(buddyRef);
     BuddyApi_freeRoster(buddyRef);
-    NetSession_destroy(((int)buddyRef->mpSession));
+    NetSession_destroy_view(((int)buddyRef->mpSession));
     lobbyman_free(buddyRef);
 }
 #endif
@@ -509,15 +493,8 @@ int BuddyApi_configure(BuddyApiRefT* buddyApi, const char* src, int key, char* l
 INCLUDE_ASM("seg/seg_2F0F40", BuddyApi_connect);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern char* strchr(const char* s, int c);
-extern char* strncpy(char* d, const char* s, int n);
 extern char* strcpy(char* d, const char* s);
-extern int strlen(const char* s);
-extern char* strcat(char*, const char*);
-extern int cDirtysock_tag_TagFieldDupl(char* dst, int len, const char* src);
-extern int cDirtysock_tag_TagFieldSetString(char* dst, int len, const char* key, const char* val);
-extern int SocketLookup(int, int);
-extern int NetSession_getTick(int);
+extern int SocketLookup_view(int, int) __asm__("SocketLookup");
 /**
  * Starts connecting the buddy client to a buddy server and prepares the login packet.
  *
@@ -582,9 +559,9 @@ int BuddyApi_connect(BuddyApiRefT* self, int serverName, int port, int ms, char*
     }
     sep = strchr(nickBuf, '/');
     if (sep) *sep = 0;
-    *(int*)self = SocketLookup(serverName, ms * 1000);
+    *(int*)self = SocketLookup_view(serverName, ms * 1000);
     BuddyApi_setState((int*)self, 1);
-    self->mConnectDeadline = NetSession_getTick((int)self->mpSession) + ms * 1000;
+    self->mConnectDeadline = NetSession_getTick_view((int)self->mpSession) + ms * 1000;
     self->mLastShow = -1;
     return 0;
 }
@@ -595,12 +572,10 @@ INCLUDE_ASM("seg/seg_2F0F40", BuddyApi_disconnect);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 // (prototype from their definition at line 249)
-void BuddyApi_setState_0B50(int* p, int a) __asm__("BuddyApi_setState");
 
 // (prototype from their definition at line 70)
-void BuddyApi_sendCommand_0B50(int* p, int a, int b) __asm__("BuddyApi_sendCommand");
 
-extern int NetSession_disconnect(int);
+extern int NetSession_disconnect_view(int) __asm__("NetSession_disconnect");
 /**
  * Disconnects the buddy client.
  *
@@ -616,12 +591,12 @@ int BuddyApi_disconnect(struct BuddyApiRefT* buddyRef) {
         ((void (*)(struct S07A0Obj*))((struct HostentT*)buddyRef->mpHostLookup)->Free)(((struct HostentT*)buddyRef->mpHostLookup));
         (*(struct HostentT**)&buddyRef->mpHostLookup) = 0;
     }
-    BuddyApi_sendCommand_0B50((int*)buddyRef, 0x44495343, (int)"");
-    NetSession_disconnect(((int)buddyRef->mpSession));
+    BuddyApi_sendCommand((int*)buddyRef, 0x44495343, (int)"");
+    NetSession_disconnect_view(((int)buddyRef->mpSession));
     if (buddyRef->mState == 5) {
-        BuddyApi_setState_0B50((int*)buddyRef, 6);
+        BuddyApi_setState((int*)buddyRef, 6);
     }
-    BuddyApi_setState_0B50((int*)buddyRef, 0);
+    BuddyApi_setState((int*)buddyRef, 0);
     buddyRef->mpConnectProc = 0;
     BuddyApi_freeRoster(buddyRef);
     return 0;
@@ -632,10 +607,10 @@ int BuddyApi_disconnect(struct BuddyApiRefT* buddyRef) {
 INCLUDE_ASM("seg/seg_2F0F40", BuddyApi_freeRoster);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int HashTable_takeAny(int);
+extern int HashTable_takeAny_view(int) __asm__("HashTable_takeAny");
 extern void* SortList_remove(int, int);
-extern void HashTable_destroy(int);
-extern void SortList_destroy(int);
+extern void HashTable_destroy_view(int) __asm__("HashTable_destroy");
+extern void SortList_destroy_view(int) __asm__("SortList_destroy");
 /**
  * Frees the buddy client's roster.
  *
@@ -651,7 +626,7 @@ void BuddyApi_freeRoster(struct BuddyApiRefT* sp) {
     int event[4];
     int x;
     if (buddyApi[1192 / 4]) {
-        while ((x = HashTable_takeAny(buddyApi[1188 / 4]))) {
+        while ((x = HashTable_takeAny_view(buddyApi[1188 / 4]))) {
             lobbyman_free(SortList_remove(buddyApi[1192 / 4], x));
         }
         if (buddyApi[1208 / 4]) {
@@ -661,9 +636,9 @@ void BuddyApi_freeRoster(struct BuddyApiRefT* sp) {
             event[3] = buddyApi[1192 / 4];
             ((void (*)(int*, int*, int))buddyApi[1208 / 4])(buddyApi, event, buddyApi[1204 / 4]);
         }
-        HashTable_destroy(buddyApi[1188 / 4]);
+        HashTable_destroy_view(buddyApi[1188 / 4]);
         buddyApi[1188 / 4] = 0;
-        SortList_destroy(buddyApi[1192 / 4]);
+        SortList_destroy_view(buddyApi[1192 / 4]);
         buddyApi[1192 / 4] = 0;
         buddyApi[1192 / 4] = 0;
         buddyApi[1204 / 4] = 0;
@@ -676,10 +651,6 @@ void BuddyApi_freeRoster(struct BuddyApiRefT* sp) {
 INCLUDE_ASM("seg/seg_2F0F40", BuddyApi_requestRoster);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int cDirtysock_tag_TagFieldSetString(char* dst, int len, const char* key, const char* val);
-extern int cDirtysock_tag_TagFieldSetNumber(char* dst, int len, const char* key, int val);
-extern int HashTable_create(int, int);
-extern int SortList_create(int, int, int);
 extern int SortList_bumpChanged(int, int);
 /**
  * Creates the buddy roster and requests the buddy and ignore lists, once.
@@ -738,14 +709,10 @@ int BuddyApi_getRoster(int* buddyApi) {
 INCLUDE_ASM("seg/seg_2F0F40", BuddyApi_addUser);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern char* strchr(const char* s, int c);
-extern void* lobbyman_alloc(int);
 extern int HashTable_findString(int, int);
 extern int SortList_getValue(int, int);
 extern int SortList_add(int, int);
-extern int HashTable_addString(int, int, int);
-extern int cDirtysock_tag_TagFieldSetString(char* dst, int len, const char* key, const char* val);
-extern int cDirtysock_tag_TagFieldSetNumber(char* dst, int len, const char* key, int val);
+extern int HashTable_addString_view(int, int, int) __asm__("HashTable_addString");
 typedef struct { char b[0xB8]; } Ent_0E38;
 /**
  * Adds a user to the buddy list, the ignore list and/or the presence subscriptions.
@@ -782,7 +749,7 @@ int BuddyApi_addUser(BuddyApiRefT* self, char* buddyRecord, int callback, int us
     if (x == 0) {
         ent = (char*)lobbyman_alloc(184);
         *(Ent_0E38*)ent = *(Ent_0E38*)buddyRecord;
-        HashTable_addString((int)self->mpNameTable, (int)ent, SortList_add((int)self->mpRoster, (int)ent));
+        HashTable_addString_view((int)self->mpNameTable, (int)ent, SortList_add((int)self->mpRoster, (int)ent));
     } else {
         ent = (char*)SortList_getValue((int)self->mpRoster, x);
         *(int*)(ent + 0xA8) |= *(int*)(buddyRecord + 0xA8);
@@ -823,13 +790,7 @@ int BuddyApi_addUser(BuddyApiRefT* self, char* buddyRecord, int callback, int us
 INCLUDE_ASM("seg/seg_2F0F40", BuddyApi_removeUser);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern char* strchr(const char* s, int c);
-extern int cDirtysock_tag_TagFieldSetString(char* dst, int len, const char* key, const char* val);
-extern int cDirtysock_tag_TagFieldSetNumber(char* dst, int len, const char* key, int val);
-extern int HashTable_findString(int, int);
-extern int SortList_getValue(int, int);
-extern void HashTable_removeString(int, char*);
-extern void* SortList_remove(int, int);
+extern void HashTable_removeString_view(int, char*) __asm__("HashTable_removeString");
 /**
  * Removes a user from the buddy list, the ignore list and/or the presence subscriptions.
  *
@@ -889,7 +850,7 @@ int BuddyApi_removeUser(BuddyApiRefT* self, char* name, int callback, int userDa
                     BuddyApi_sendCommand((int*)self, 0x5044454C, (int)buf);
                 }
                 if ((*(int*)(ent + 0xA8) & 0x100204) == 0) {
-                    HashTable_removeString((int)self->mpNameTable, name);
+                    HashTable_removeString_view((int)self->mpNameTable, name);
                     lobbyman_free(SortList_remove((int)self->mpRoster, id));
                 }
                 ret = 0;
@@ -904,8 +865,6 @@ int BuddyApi_removeUser(BuddyApiRefT* self, char* name, int callback, int userDa
 INCLUDE_ASM("seg/seg_2F0F40", BuddyApi_findRosterEntry);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int HashTable_findString(int, int);
-extern int SortList_getValue(int, int);
 /**
  * Finds a roster entry by user name.
  *
@@ -944,7 +903,6 @@ void BuddyApi_clearPresenceTexts(char* buddyApi) {
 INCLUDE_ASM("seg/seg_2F0F40", BuddyApi_setProductText);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int cDirtysock_tag_TagFieldDupl(char* dst, int len, const char* src);
 /**
  * Sets the product text sent as PROD in the presence (+0x40, 0x100 bytes), when a presence text was set (+0x2C8).
  *
@@ -962,7 +920,6 @@ void BuddyApi_setProductText(char* buddyApi, const char* src) {
 INCLUDE_ASM("seg/seg_2F0F40", BuddyApi_setStatusText);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int cDirtysock_tag_TagFieldSetString(char* dst, int len, const char* key, const char* val);
 /**
  * Sets one language's status text in the presence status (STAT, +0x140).
  *
@@ -983,10 +940,6 @@ void BuddyApi_setStatusText(char* buddyApi, const char* val, const char* key) {
 INCLUDE_ASM("seg/seg_2F0F40", BuddyApi_setPresence);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int BuddyApi_showNameTable[];
-extern int cDirtysock_tag_TagFieldSetString(char* dst, int len, const char* key, const char* val);
-extern int NetSession_getTick(int);
-extern void BuddyApi_sendPresence(BuddyApiRefT*);
 /**
  * Sets the buddy client's resource and show state and sends the presence now or after a delay.
  *
@@ -1002,7 +955,7 @@ extern void BuddyApi_sendPresence(BuddyApiRefT*);
  * @return 0
  */
 int BuddyApi_setPresence(BuddyApiRefT* buddyRef, char* resourceText, int st, int sendDelay) {
-    unsigned int now = NetSession_getTick((int)buddyRef->mpSession);
+    unsigned int now = NetSession_getTick_view((int)buddyRef->mpSession);
     int showName;
     char* buf;
     if ((unsigned int)(st - 1) < 5) {
@@ -1032,8 +985,6 @@ int BuddyApi_setPresence(BuddyApiRefT* buddyRef, char* resourceText, int st, int
 INCLUDE_ASM("seg/seg_2F0F40", BuddyApi_sendMessage);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern char* cDirtysock_tag_TagFieldFind(const char* tag, const char* key);
-extern int cDirtysock_tag_TagFieldGetString(const char* data, char* buf, int len, const char* defval);
 /**
  * Sends a private message to the buddy server ('SEND').
  *
@@ -1085,21 +1036,13 @@ INCLUDE_ASM("seg/seg_2F0F40", BuddyApi_update);
 extern char str_connecting_to_pct_08x_pct_d_b[];
 extern char str_PRES_buddy_pct_s_show_pct_d_prod_pct_s_p[];
 extern char str_recv[];
-extern int NetSession_getTick(int);
 extern void f17_5908(int) __asm__("NetSession_update");
-extern int NetSession_connect(int, int, int);
-extern int NetSession_peek(int, int*, int*, char**);
-extern int NetSession_recv(int, int, int, int, int);
-extern int NetSession_disconnect(int);
-extern int NetSession_send(int, int, int, int, int);
+extern int NetSession_connect_view(int, int, int) __asm__("NetSession_connect");
+extern int NetSession_peek_view(int, int*, int*, char**) __asm__("NetSession_peek");
+extern int NetSession_recv_view(int, int, int, int, int) __asm__("NetSession_recv");
 extern int SortList_getAt(int, int);
-extern int SortList_update(int);
+extern int SortList_update_view(int) __asm__("SortList_update");
 extern int f17_EED08(int, char*) __asm__("HashTable_removeString");
-extern int memcmp_a(void*, void*, int) __asm__("memcmp");
-extern int cDirtysock_tag_TagFieldGetNumber(const char* data, int defval);
-extern char* strcpy(char* d, const char* s);
-extern int strlen(const char* s);
-extern void* memset(void*, int, unsigned int);
 struct Ev_17D8 {
     int kind;
     int type;
@@ -1178,14 +1121,14 @@ void BuddyApi_update(struct Conn_17D8* self) {
     int id;
     char* ent;
 
-    now = NetSession_getTick(self->sess);
+    now = NetSession_getTick_view(self->sess);
     f17_5908(self->sess);
     memset(&ev, 0, sizeof(ev));
     if (self->stateCb != 0 && self->obj != 0) {
         i = self->obj->poll(self->obj);
         if (i != 0) {
             if (i > 0) {
-                NetSession_connect(self->sess, self->obj->addr, self->port);
+                NetSession_connect_view(self->sess, self->obj->addr, self->port);
                 BuddyApi_debugPrintf((char*)self, str_connecting_to_pct_08x_pct_d_b, self->obj->addr, self->port);
                 BuddyApi_sendCommand((int*)self, 0x41555448, (int)self->auth);
             }
@@ -1209,7 +1152,7 @@ void BuddyApi_update(struct Conn_17D8* self) {
     if (self->state == 5) {
         for (i = 0; i < 3; i++) {
             if (self->req[i].cb != 0 && self->req[i].timeout != 0 && self->req[i].timeout < now) {
-                NetSession_disconnect(self->sess);
+                NetSession_disconnect_view(self->sess);
                 BuddyApi_setState((int*)self, 6);
                 break;
             }
@@ -1225,7 +1168,7 @@ void BuddyApi_update(struct Conn_17D8* self) {
             }
         }
     }
-    while (NetSession_peek(self->sess, &ev.type, &ev.arg, &data) >= 0) {
+    while (NetSession_peek_view(self->sess, &ev.type, &ev.arg, &data) >= 0) {
         done = 0;
         ev.data = data;
         if (self->mpDebugProc != 0) {
@@ -1240,7 +1183,7 @@ void BuddyApi_update(struct Conn_17D8* self) {
             }
         }
         if (ev.type == 0x50494E47) {
-            NetSession_send(self->sess, 0x50494E47, ev.arg, (int)ev.data, -1);
+            NetSession_send_view(self->sess, 0x50494E47, ev.arg, (int)ev.data, -1);
         }
         if (ev.type == 0x41555448) {
             ev.kind = 0x61757468;
@@ -1283,10 +1226,10 @@ void BuddyApi_update(struct Conn_17D8* self) {
                 if (id == 0) {
                     if ((unsigned int)strlen(name) < 0x20) {
                         ent = (char*)lobbyman_alloc(184);
-                        memset_a(ent, 0, 184);
+                        memset(ent, 0, 184);
                         strcpy(ent, name);
                         id = SortList_add(self->roster, (int)ent);
-                        HashTable_addString(self->names, (int)ent, id);
+                        HashTable_addString_view(self->names, (int)ent, id);
                     }
                 }
                 if (id != 0) {
@@ -1309,7 +1252,7 @@ void BuddyApi_update(struct Conn_17D8* self) {
                 ent = (char*)SortList_getValue(self->roster, id);
                 old = *(Ent_17D8*)ent;
                 BuddyApi_parsePresence((BuddyApiRefT*)((char*)self), (char*)&ev, ent);
-                if (memcmp_a(&old, ent, 184) != 0) {
+                if (memcmp(&old, ent, 184) != 0) {
                     SortList_bumpChanged(self->roster, 1);
                     BuddyApi_debugPrintf((char*)self, str_PRES_buddy_pct_s_show_pct_d_prod_pct_s_p, ent, ent[167], ent + 0x40, ent + 0x54, ent + 0xA4);
                 }
@@ -1334,7 +1277,7 @@ void BuddyApi_update(struct Conn_17D8* self) {
                         if (name[0] != 0 && (unsigned int)strlen(name) < 0x20) {
                             int k = f17_EED08(self->names, ent);
                             cDirtysock_tag_TagFieldDupl(ent, 0x20, name);
-                            HashTable_addString(self->names, (int)ent, k);
+                            HashTable_addString_view(self->names, (int)ent, k);
                         }
                         if (self->req[0].cb != 0) {
                             ev.arg = 0;
@@ -1365,9 +1308,9 @@ void BuddyApi_update(struct Conn_17D8* self) {
                 self->rostCb(self, &ev, self->rostCtx);
             }
         }
-        NetSession_recv(self->sess, 0, 0, 0, 0);
+        NetSession_recv_view(self->sess, 0, 0, 0, 0);
     }
-    if (self->rostCb != 0 && SortList_update(self->roster) > 0) {
+    if (self->rostCb != 0 && SortList_update_view(self->roster) > 0) {
         ev.kind = 0x726F7374;
         ev.type = 0;
         ev.arg = 0;
@@ -1517,7 +1460,6 @@ INCLUDE_ASM("seg/seg_2F0F40", LobbyMd5_update);
 
 
 
-extern void LobbyMd5_transform(struct Md5Ctx*);
 /**
  * Feeds bytes into an MD5 context.
  *

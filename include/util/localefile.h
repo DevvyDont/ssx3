@@ -24,6 +24,7 @@
 //       mpHashTableHeader 0xC, mpHashTableData 0x10; struct tHashEntry 0x8: mHashID, mID).
 
 #include "layout.h"
+#include "bx/memory.h"
 
 // One entry of a locale file's hash table (On Tour tHashEntry, 0x8): the string id's hash and, after loadFile, the
 // string itself (the file stores the string index; loadFile replaces it with getStringByIndex's result).
@@ -36,7 +37,6 @@ CHECK_OFFSET(tHashEntry, mHashID, 0x0);
 CHECK_OFFSET(tHashEntry, mID, 0x4);
 CHECK_SIZE(tHashEntry, 0x8);
 
-void operator_delete(int* p);
 
 struct cLocaleFile {
     signed char mLanguage;              // 0x00 [O] char; [R] inlined ctor -1 (sb); [U] loadFile stores its Language

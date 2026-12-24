@@ -24,6 +24,7 @@
 // Unnamed fields are unk_XXX; rename only with evidence.
 
 #include "layout.h"
+#include "bx/memory.h"
 
 struct cCommChannel;
 
@@ -50,7 +51,6 @@ enum eNetConnState {
     kNetConn_Failed = 6
 };
 
-void operator_delete(int* p);    // bx/memman (operator_delete__FPi)
 
 struct cCommSystem {
     cCommChannel* mChannels[1];  // 0x00 [O] (On Tour [4]); [R] cleared; [U] openDSockChannel (0x255BF8) stores the new
@@ -95,6 +95,8 @@ struct cCommSystem {
     static void operator delete(void* p) { operator_delete((int*)p); }
     static void destroy() __asm__("cCommSystem_destroy");
     char* getSignature() __asm__("cCommSystem_getSignature");
+
+    static char mNetConns[] __asm__("cCommSystem_mNetConns");
 };
 
 CHECK_SIZE(tCommMsgElem, 0xFC);
@@ -118,5 +120,8 @@ CHECK_SIZE(cCommSystem, 0x34);
 // The one comm system (On Tour: cCommSystem::mCommSystem), created by cCommSystem_construct, and the netconn count.
 extern cCommSystem* cCommSystem_mCommSystem;
 extern int cCommSystem_mNumNetConn;
+
+extern "C" int cCommSystem_netConnQuery(void* commSystem, int listParam);
+extern "C" void cCommSystem_construct();
 
 #endif /* ONLINE_COMMSYSTEM_H */

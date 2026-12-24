@@ -25,6 +25,9 @@
 #include "layout.h"
 #include "vtable.h"
 
+struct PS2_SONY_CODEC_INTERNAL;
+struct sClk;
+
 namespace RCMP {
 struct DECODER;
 }
@@ -237,5 +240,25 @@ CHECK_OFFSET(RCMP_DECODER, m_FirstChunk, 0x00);
 CHECK_OFFSET(RCMP_DECODER, m_IData, 0x04);
 CHECK_OFFSET(RCMP_DECODER, m_codec, 0x14);
 CHECK_SIZE(RCMP_DECODER, 0x1C);
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+extern int RCMP_mpegChunkTags[];
+extern void* RCMP_RCMP_SYSTEM_vtbl[];
+extern void* RCMP_VIDEO_DRIVER_vtbl[];
+
+int RCMP_mpegNoDataCallback(void* self, void* callbackArg, struct PS2_SONY_CODEC_INTERNAL* source);
+void RCMP_AV_MS_TIMER_Update(struct sClk* clock);
+void RCMP_avGetDataCallback(RCMP_DECODER* decoder, struct RCMP_STREAMER* streamer,
+                            struct RCMP_CHUNK** out) __asm__("RCMP_avGetDataCallback__FPvT0");
+#ifdef __cplusplus
+}
+#endif
+#ifdef __cplusplus
+extern "C" bool RCMP_isMpegChunkTag(int chunkTag);
+void RCMP_avReleaseDataCallback(void* self, void* context, int chunk);
+void* RCMP_CHUNK_CHUNK(void* vself);
+#endif
 
 #endif /* EALIB_RCMPBASE_H */

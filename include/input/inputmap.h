@@ -48,4 +48,6 @@ CHECK_OFFSET(cInputMap, OpCodeTop, 0x010);
 CHECK_OFFSET(cInputMap, OpCodeBuf, 0x014);
 CHECK_SIZE(cInputMap, 0x18);
 
+extern "C" int memlog2(int x);
+
 #endif

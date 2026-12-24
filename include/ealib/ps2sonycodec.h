@@ -242,4 +242,14 @@ CHECK_OFFSET(PS2_SONY_CODEC_INTERNAL, mpChunkBuffer, 0x78);
 CHECK_OFFSET(PS2_SONY_CODEC_INTERNAL, mpChunkBufferUncached, 0x7C);
 CHECK_SIZE(PS2_SONY_CODEC_INTERNAL, 0x80);
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+extern struct layer_data mpeg2_base;
+
+struct PS2_SONY_FRAME* PS2_SONY_FRAME_PS2_SONY_FRAME(struct PS2_SONY_FRAME* self, unsigned int w, int height);
+#ifdef __cplusplus
+}
+#endif
+
 #endif /* EALIB_PS2SONYCODEC_H */

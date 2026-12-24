@@ -15,8 +15,19 @@
 #include "render/ps2graphicsman.h"
 #include "visualfx/visualeffectsman.h"
 #include "units.h"
+#include "animation/animdatabase.h"
+#include "bx/bxutil.h"
+#include "bx/cubicspline.h"
+#include "bx/mathconst.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "bx/ps2main.h"
+#include "libc.h"
+#include "render/graphicsman.h"
+#include "render/lightman.h"
+#include "sce/eekernel.h"
+#include "worldpainter/worldpainterman.h"
 
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 
 #ifdef HOST
 // PORT: the host's stand-ins for the parts of VU0 data memory the EE writes and reads (include/vu0prog.h): on the
@@ -150,7 +161,6 @@ struct sCol_DC70 {
     float a, r, g, b;
 };
 
-extern "C" float func_0031C128(float x);
 // PORT: the unit's empty stubs take (void*); these callers pass more, bound by asm label.
 void cLightInst_CreateAmbient_DC70(void* p, sCol_DC70* c, float f) __asm__("cLightInst_CreateAmbient__FPv");
 void cLightInst_CreateDirectional_DC70(void* p, sCol_DC70* c, sV3_DC70* d, float f) __asm__("cLightInst_CreateDirectional__FPv");
@@ -361,7 +371,6 @@ extern "C" t4VectorXYZW transformPoint2D(float* point, float* mat)
 //100%
 INCLUDE_ASM("render/lightman", c2DRender_drawRect);
 #ifdef SKIP_ASM
-
 /**
  * Fills the four vertex positions of a quad from @p rect {x, y, w, h} and draws it.
  *
@@ -450,7 +459,6 @@ INCLUDE_ASM("render/lightman", c2DRender_drawRotRect1);
 #ifdef SKIP_ASM
 // PORT: PS2-only vector layout (16-byte aligned quads, copied with lq/sq).
 
-extern "C" t4VectorXYZW transformPoint2D(float* p, float* m);
 
 /**
  * Fills the four vertex positions of a quad from @p rect with the corners turned a quarter turn, transforms them by @p
@@ -555,8 +563,6 @@ void c2DRender::drawRotRect2(tBxVertex* vtx, float* rect, float* uv)
 //100%
 INCLUDE_ASM("render/lightman", c2DRender_drawRect3);
 #ifdef SKIP_ASM
-extern "C" t4VectorXYZW transformPoint2D(float* p, float* m);
-
 /**
  * Fills the four vertex positions from @p rect and their UVs from @p uv, transforms the positions by @p mat, and draws
  * the quad.
@@ -599,8 +605,6 @@ void c2DRender::drawRect3(tBxVertex* vtx, float* rect, float* uv, float* mat)
 //100%
 INCLUDE_ASM("render/lightman", c2DRender_drawRotRect3);
 #ifdef SKIP_ASM
-extern "C" t4VectorXYZW transformPoint2D(float* p, float* m);
-
 /**
  * Fills the four vertex positions from @p rect and their UVs from @p uv turned a quarter turn, transforms the positions
  * by @p mat, and draws the quad.
@@ -742,38 +746,23 @@ void c2DRender::drawLine(t4Vector* start, t4Vector* end, float* col)
 //100%
 INCLUDE_ASM("render/lightman", cPlants_update);
 #ifdef SKIP_ASM
-extern "C" float fSin(float a);
-extern "C" float fCos(float a);
-extern "C" void fSinCos(float* s, float* c, float angle);
-
-
-extern t4Matrix cPlants_m_meshDeformationMatrixList[];
-extern t4Matrix t4mat_Identity;
-extern float t4vect_ZAxis[3];
-extern int cPlants_m_SwayFrequency;
-extern float cPlants_m_SwayAmplitude;
-extern float cPlants_m_SwayOffset;
-extern float cPlants_m_BranchAmplitude;
-extern float cPlants_m_RotationAmplitude;
-extern float cPlants_m_RotationFrequency;
-extern float cPlants_m_BranchFrequency;
-extern float cPlants_m_BranchFrequency2;
-extern float cPlants_m_SwayDirection;
-extern float cPlants_m_BranchDirection;
+extern float t4vect_ZAxis_view[3] __asm__("t4vect_ZAxis");
 
 
 /**
- * Rebuilds the eight plant sway matrices cPlants_m_meshDeformationMatrixList[0..7] from the cPlants tweak values and the frame count.
+ * Rebuilds the eight plant sway matrices cPlants::m_meshDeformationMatrixList[0..7] from the cPlants tweak values and
+ * the frame count.
  *
- * With t = vtable slot 114 (getCurrentFrameCount) and f = i / 8 for matrix i: sway = cPlants_m_SwayAmplitude ("Sway Amplitude") *
- * sin(f + t * cPlants_m_SwayFrequency / 600) + cPlants_m_SwayOffset; branch = cPlants_m_BranchAmplitude * sin(f * cPlants_m_BranchFrequency2 / 600 + sin(f + t * cPlants_m_BranchFrequency /
- * 600)); angle = cPlants_m_RotationAmplitude * sin(f + t * cPlants_m_RotationFrequency / 600).
+ * With t = vtable slot 114 (getCurrentFrameCount) and f = i / 8 for matrix i: sway = cPlants::m_SwayAmplitude ("Sway
+ * Amplitude") * sin(f + t * cPlants::m_SwayFrequency / 600) + cPlants::m_SwayOffset; branch =
+ * cPlants::m_BranchAmplitude * sin(f * cPlants::m_BranchFrequency2 / 600 + sin(f + t * cPlants::m_BranchFrequency /
+ * 600)); angle = cPlants::m_RotationAmplitude * sin(f + t * cPlants::m_RotationFrequency / 600).
  *
- * Each matrix is S * R (row vectors): S is an identity whose z row adds sway * (sin, cos) of cPlants_m_SwayDirection ("Sway
- * Direction", degrees) to x and y, so a point moves in proportion to its height; R is a rotation by angle about
- * t4vect_ZAxis whose z column adds branch * (x sin + y cos) of cPlants_m_BranchDirection ("Branch Direction"). Note: cPlants_m_BranchFrequency2
- * multiplies f rather than the time, so the outer branch sine moves only through its inner sine. Slot 2 of vtable
- * cPlants_vtbl (the object allocated as "Plants").
+ * Each matrix is S * R (row vectors): S is an identity whose z row adds sway * (sin, cos) of cPlants::m_SwayDirection
+ * ("Sway Direction", degrees) to x and y, so a point moves in proportion to its height; R is a rotation by angle about
+ * t4vect_ZAxis whose z column adds branch * (x sin + y cos) of cPlants::m_BranchDirection ("Branch Direction"). Note:
+ * cPlants::m_BranchFrequency2 multiplies f rather than the time, so the outer branch sine moves only through its inner
+ * sine. Slot 2 of vtable cPlants_vtbl (the object allocated as "Plants").
  */
 void cPlants::update()
 {
@@ -788,17 +777,19 @@ void cPlants::update()
     for (i = 0; i < 8; i++) {
         t4Matrix* pm = &branchMat;
         float fi = (float)i * 0.125f;
-        float amp = cPlants_m_SwayAmplitude * fSin(
-                fi + frameClock * (float)cPlants_m_SwayFrequency * (1.0f / 600.0f)) + cPlants_m_SwayOffset;
-        float branchPhase = fSin(fi + frameClock * cPlants_m_BranchFrequency * (1.0f / 600.0f));
-        float amp2 = cPlants_m_BranchAmplitude * fSin(fi * cPlants_m_BranchFrequency2 * (1.0f / 600.0f) + branchPhase);
-        float angle = cPlants_m_RotationAmplitude * fSin(fi + frameClock * cPlants_m_RotationFrequency * 0.0016666667f);
+        float amp = cPlants::m_SwayAmplitude * fSin(
+                fi + frameClock * (float)cPlants::m_SwayFrequency * (1.0f / 600.0f)) + cPlants::m_SwayOffset;
+        float branchPhase = fSin(fi + frameClock * cPlants::m_BranchFrequency * (1.0f / 600.0f));
+        float amp2 = cPlants::m_BranchAmplitude * fSin(
+                fi * cPlants::m_BranchFrequency2 * (1.0f / 600.0f) + branchPhase);
+        float angle = cPlants::m_RotationAmplitude * fSin(
+                fi + frameClock * cPlants::m_RotationFrequency * 0.0016666667f);
         Mat4CopySetReorderVolatile(&branchMat, &t4mat_Identity);
         fSinCos(&sinAngle, &cosAngle, angle);
         float tc = 1.0f - cosAngle;
-        float x = t4vect_ZAxis[0];
-        float y = t4vect_ZAxis[1];
-        float z = t4vect_ZAxis[2];
+        float x = t4vect_ZAxis_view[0];
+        float y = t4vect_ZAxis_view[1];
+        float z = t4vect_ZAxis_view[2];
         float tx = tc * x;
         float ty = tc * y;
         float tz = tc * z;
@@ -822,12 +813,12 @@ void cPlants::update()
         rotMat.row[2].w = 0.0f;
         rotMat.row[3].w = 1.0f;
         Mat4MulInPlaceSetReorderVolatile(pm, &rotMat);
-        t4Matrix* cell = &cPlants_m_meshDeformationMatrixList[i];
+        t4Matrix* cell = &cPlants::m_meshDeformationMatrixList[i];
         Mat4CopySetReorderVolatile(cell, &t4mat_Identity);
-        cell->row[2].x += fSin(deg2rad(cPlants_m_SwayDirection)) * amp;
-        cell->row[2].y += fCos(deg2rad(cPlants_m_SwayDirection)) * amp;
-        branchMat.row[0].z += amp2 * fSin(deg2rad(cPlants_m_BranchDirection));
-        branchMat.row[1].z += amp2 * fCos(deg2rad(cPlants_m_BranchDirection));
+        cell->row[2].x += fSin(deg2rad(cPlants::m_SwayDirection)) * amp;
+        cell->row[2].y += fCos(deg2rad(cPlants::m_SwayDirection)) * amp;
+        branchMat.row[0].z += amp2 * fSin(deg2rad(cPlants::m_BranchDirection));
+        branchMat.row[1].z += amp2 * fCos(deg2rad(cPlants::m_BranchDirection));
         Mat4MulSetReorderVolatile(&product, cell, &branchMat);
         Mat4CopySetReorderVolatile(&rotMat, &product);
         Mat4CopySetReorderVolatile(cell, &rotMat);
@@ -838,12 +829,11 @@ void cPlants::update()
 //100%
 INCLUDE_ASM("render/lightman", cPlants_getDeformationMatrix);
 #ifdef SKIP_ASM
-extern float cPlants_m_PositionScale;
-
 /**
- * Picks the plant sway matrix for a position: cPlants_m_meshDeformationMatrixList[(int)(cPlants_m_PositionScale * sqrt(x * x + y * y)) % 8].
+ * Picks the plant sway matrix for a position: cPlants::m_meshDeformationMatrixList[(int)(cPlants::m_PositionScale *
+ * sqrt(x * x + y * y)) % 8].
  *
- * cPlants_m_PositionScale is the "Position Scale" tweak. Caller: cGraphicsMan_DeformMeshMatrix.
+ * cPlants::m_PositionScale is the "Position Scale" tweak. Caller: cGraphicsMan_DeformMeshMatrix.
  *
  * @param pos  the position (x and y are used)
  * @return the address of one of the eight matrices cPlants_update builds
@@ -853,8 +843,8 @@ extern "C" t4Matrix* cPlants_getDeformationMatrix(float* pos)
     float distSq = pos[0] * pos[0] + pos[1] * pos[1];
     float dist;
     dist = SqrtF(distSq);
-    int i = (int)(cPlants_m_PositionScale * dist);
-    return &cPlants_m_meshDeformationMatrixList[i % 8];
+    int i = (int)(cPlants::m_PositionScale * dist);
+    return &cPlants::m_meshDeformationMatrixList[i % 8];
 }
 #endif
 
@@ -862,8 +852,6 @@ extern "C" t4Matrix* cPlants_getDeformationMatrix(float* pos)
 INCLUDE_ASM("render/lightman", cPS2ScratchPad_setLayout);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void dma_waitFromScratchpadIdle(void);
-extern "C" void dma_waitToScratchpadIdle(void);
 // PORT: the unit declares cPS2ScratchPad_freeSpace as int further down; bind a pointer view by asm label
 extern char* cPS2ScratchPad_freeSpace_F300 __asm__("cPS2ScratchPad_freeSpace");
 
@@ -945,7 +933,6 @@ struct sLightRing {
     int size[3];      // 0x2C
 };
 
-extern "C" void dma_waitFromScratchpadIdle(void);
 
 /**
  * Claims the ring's next scratchpad buffer for data that will go to main-memory address @p addr.
@@ -981,7 +968,6 @@ int cPS2ScratchPad::claimBuffer(unsigned int addr, int size, int flags)
 INCLUDE_ASM("render/lightman", cPS2ScratchPad_claimAndLoadBuffer);
 #ifdef SKIP_ASM
 extern "C" int cPS2ScratchPad_claimBuffer(void* self, unsigned int addr, int size, int flags);
-extern "C" void dma_copyToScratchpad(unsigned int madr, int sadr, int qwc, int flags);
 
 /**
  * Claims the ring's next scratchpad buffer (cPS2ScratchPad_claimBuffer) and fills it from @p addr by toSPR DMA.
@@ -1004,8 +990,6 @@ int cPS2ScratchPad::claimAndLoadBuffer(unsigned int addr, int size, int flags)
 //100%
 INCLUDE_ASM("render/lightman", cPS2ScratchPad_flushCurrentBuffer);
 #ifdef SKIP_ASM
-
-
 /**
  * Flushes the ring's current buffer with the size recorded for it (cPS2ScratchPad_flushBuffer).
  *
@@ -1021,9 +1005,7 @@ unsigned int cPS2ScratchPad::flushCurrentBuffer(int flags)
 //100%
 INCLUDE_ASM("render/lightman", cPS2ScratchPad_flushBuffer);
 #ifdef SKIP_ASM
-extern "C" void dma_waitFromScratchpadIdle(void);
 extern "C" void cPS2ScratchPad_advanceBuffer(cPS2ScratchPad* self);
-extern "C" void dma_copyFromScratchpad(int sadr, unsigned int madr, int qwc, int flags);
 
 /**
  * Copies @p size bytes of the ring's current scratchpad buffer to its main-memory address by fromSPR DMA and moves to
@@ -1116,7 +1098,6 @@ unsigned int cPS2ScratchPad::mapToMainAddress(char* end)
 INCLUDE_ASM("render/lightman", scratchpad_loadSpareArea);
 #ifdef SKIP_ASM
 extern int cPS2ScratchPad_freeSpace;
-extern "C" void dma_copyToScratchpad(unsigned int madr, int sadr, int qwc, int flags);
 
 /**
  * Copies @p size bytes from main memory into the spare scratchpad area cPS2ScratchPad_freeSpace by toSPR DMA.
@@ -1138,9 +1119,6 @@ extern "C" int scratchpad_loadSpareArea(unsigned int madr, int size, int flags)
 //100%
 INCLUDE_ASM("render/lightman", scratchpad_storeSpareArea);
 #ifdef SKIP_ASM
-extern int cPS2ScratchPad_freeSpace;
-extern "C" void dma_copyFromScratchpad(int sadr, unsigned int madr, int qwc, int flags);
-
 /**
  * Copies @p size bytes from the spare scratchpad area cPS2ScratchPad_freeSpace to main memory by fromSPR DMA.
  *
@@ -1197,7 +1175,6 @@ void cVisualEffectsTest::update()
 }
 #endif
 
-extern "C" void cWorldPainterManRender();
 
 //100%
 INCLUDE_ASM("render/lightman", cVisualEffectsTest_render__FPv);
@@ -1271,8 +1248,6 @@ extern "C" int tex_reorder4BitBlock(void* self, unsigned char* src, unsigned cha
 //100%
 INCLUDE_ASM("render/lightman", tex_reorder8BitBlock);
 #ifdef SKIP_ASM
-extern int tex_reorder8BitTable[];
-
 /**
  * Reorders one 256-byte block of 8-bit texels by the index table tex_reorder8BitTable.
  *
@@ -1307,10 +1282,6 @@ extern "C" int tex_reorder8BitBlock(void* self, unsigned char* src, unsigned cha
 INCLUDE_ASM("render/lightman", tex_rearrange4BitTile);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-extern int tex_4BitSlotTable[];
-extern int tex_4BitBlockOrderTable[];
-extern "C" int tex_reorder4BitBlock(void* self, unsigned char* src, unsigned char* dst);
-extern "C" void* memset(void* dst, int c, int n);
 
 struct sRow16_F9C0 {
     unsigned char b[16];
@@ -1392,9 +1363,6 @@ struct sRow32_FC48 {
     unsigned char b[32];
 };
 
-extern int tex_8BitSlotTable[];
-extern int tex_8BitBlockOrderTable[];
-extern "C" void* memset(void* dst, int c, int n);
 
 /**
  * Rearranges an 8-bit texture block by block: each 16x16 block is reordered with tex_reorder8BitBlock and placed where the
@@ -1548,7 +1516,6 @@ INCLUDE_ASM("render/lightman", tex_rearrange8BitTexture);
 extern "C" int tex_rearrange8BitTile_0198(void* self, int w, int h, unsigned char* src, unsigned char* dst) __asm__("tex_rearrange8BitTile");
 
 extern "C" void* func_0041605C_0198(void* dst, void* src, int n) __asm__("func_0041605C");
-extern "C" void* memset(void* dst, int c, int n);
 
 /**
  * Rearranges an 8-bit texture whose sides are powers of two from 1 to 1024, in 128x64 tiles through tex_rearrange8BitTile.
@@ -1633,42 +1600,30 @@ extern "C" int tex_rearrange8BitTexture(cTextureMan* self, int w, int height, un
 //100%
 INCLUDE_ASM("render/lightman", cPS2GraphicsMan_copyScreenTint);
 #ifdef SKIP_ASM
-extern float cScreenTint_m_ColourR;
-extern float cScreenTint_m_ColourG;
-extern float cScreenTint_m_ColourB;
-extern float cScreenTint_m_FillR;
-extern float cScreenTint_m_FillG;
-extern float cScreenTint_m_FillB;
-
-
 /**
  * Copies the screen-tint colour and fill tweak values into the graphics manager's tint entry for view @p idx.
  *
- * Writes cScreenTint_m_ColourR/G/B and cScreenTint_m_FillR/G/B to the 0x18-byte entry at +0x6CA4 + @p idx * 0x18.
- * Callers: cPS2GraphicsMan_queueScreenTintPass (when cScreenTint_m_OverrideWP is set) and cPS2GraphicsMan_UpdateFullScreenEffects.
+ * Writes cScreenTint::m_ColourR/G/B and cScreenTint::m_FillR/G/B to the 0x18-byte entry at +0x6CA4 + @p idx * 0x18.
+ * Callers: cPS2GraphicsMan_queueScreenTintPass (when cScreenTint::m_OverrideWP is set) and
+ * cPS2GraphicsMan_UpdateFullScreenEffects.
  *
  * @param idx  the view index
  */
 void cPS2GraphicsMan::copyScreenTint(int idx)
 {
     float* entry = mScreenTint[idx];
-    entry[0] = cScreenTint_m_ColourR;
-    entry[1] = cScreenTint_m_ColourG;
-    entry[2] = cScreenTint_m_ColourB;
-    entry[3] = cScreenTint_m_FillR;
-    entry[4] = cScreenTint_m_FillG;
-    entry[5] = cScreenTint_m_FillB;
+    entry[0] = cScreenTint::m_ColourR;
+    entry[1] = cScreenTint::m_ColourG;
+    entry[2] = cScreenTint::m_ColourB;
+    entry[3] = cScreenTint::m_FillR;
+    entry[4] = cScreenTint::m_FillG;
+    entry[5] = cScreenTint::m_FillB;
 }
 #endif
 
 //100%
 INCLUDE_ASM("render/lightman", cPS2GraphicsMan_queueScreenTintPass);
 #ifdef SKIP_ASM
-extern int cScreenTint_m_Enable;
-extern int cScreenTint_m_OverrideWP;
-extern void* SPRMan;
-
-extern "C" void func_003905E8(void* self, int idx, int* mark);
 // PORT: cPS2ScratchPad_flushBufferTo is declared void in this unit, but it returns its tail call's
 // value and this caller uses it; bind an int-returning view to the same symbol.
 extern "C" int cPS2ScratchPad_flushBufferTo_r(void* self, int end, int arg) __asm__("cPS2ScratchPad_flushBufferTo");
@@ -1676,9 +1631,10 @@ extern "C" int cPS2ScratchPad_flushBufferTo_r(void* self, int end, int arg) __as
 /**
  * Queues the screen-tint full-screen pass for view @p idx on the scratchpad DMA ring.
  *
- * Returns at once unless cScreenTint_m_Enable; refreshes the entry first (cPS2GraphicsMan_copyScreenTint) when cScreenTint_m_OverrideWP
- * is set, and skips the neutral setting colour (1, 1, 1) with fill (0, 0, 0). Otherwise it claims a buffer
- * (cPS2ScratchPad_claimBuffer), lets func_003905E8 write the pass, flushes it (cPS2ScratchPad_flushBufferTo, result into *@p addr) and calls
+ * Returns at once unless cScreenTint::m_Enable; refreshes the entry first (cPS2GraphicsMan_copyScreenTint) when
+ * cScreenTint::m_OverrideWP is set, and skips the neutral setting colour (1, 1, 1) with fill (0, 0, 0). Otherwise it
+ * claims a buffer (cPS2ScratchPad_claimBuffer), lets func_003905E8 write the pass, flushes it
+ * (cPS2ScratchPad_flushBufferTo, result into *@p addr) and calls
  * cTextureMan_appendFixedPacketRef(mTexMan, @p pkt). Caller: cPS2DeferManager_buildDmaChains.
  *
  * @param idx  the view index
@@ -1687,10 +1643,10 @@ extern "C" int cPS2ScratchPad_flushBufferTo_r(void* self, int end, int arg) __as
  */
 void cPS2GraphicsMan::queueScreenTintPass(int idx, void* pkt, int* addr)
 {
-    if (cScreenTint_m_Enable == 0) {
+    if (cScreenTint::m_Enable == 0) {
         return;
     }
-    if (cScreenTint_m_OverrideWP != 0) {
+    if (cScreenTint::m_OverrideWP != 0) {
         copyScreenTint(idx);
     }
     float* tint = mScreenTint[idx];
@@ -1710,12 +1666,9 @@ INCLUDE_ASM("render/lightman", func_003905E8);
 //100%
 INCLUDE_ASM("render/lightman", cRenderToggles_update);
 #ifdef SKIP_ASM
-extern int cRenderToggles_m_AIUpdatesPerRender;
-extern int cRenderToggles_m_ResetStats;
-
-
 /**
- * Passes cRenderToggles_m_AIUpdatesPerRender (menu "AI Frames per Render Frame") to vtable slot 16 (cGraphicsMan_SetAIUpdatesPerRender) and clears cRenderToggles_m_ResetStats (menu
+ * Passes cRenderToggles::m_AIUpdatesPerRender (menu "AI Frames per Render Frame") to vtable slot 16
+ * (cGraphicsMan_SetAIUpdatesPerRender) and clears cRenderToggles::m_ResetStats (menu
  * "Reset Stats") when it is set.
  *
  * Slot 2 of vtable cRenderToggles_vtbl (the object allocated as "RenderToggles").
@@ -1723,9 +1676,9 @@ extern int cRenderToggles_m_ResetStats;
 void cRenderToggles::update()
 {
     cPS2GraphicsMan* mgr = cGraphicsMan_TheGraphicsMan;
-    mgr->SetAIUpdatesPerRender(cRenderToggles_m_AIUpdatesPerRender);
-    if (cRenderToggles_m_ResetStats != 0) {
-        cRenderToggles_m_ResetStats = 0;
+    mgr->SetAIUpdatesPerRender(cRenderToggles::m_AIUpdatesPerRender);
+    if (cRenderToggles::m_ResetStats != 0) {
+        cRenderToggles::m_ResetStats = 0;
     }
 }
 #endif
@@ -1733,45 +1686,13 @@ void cRenderToggles::update()
 //100%
 INCLUDE_ASM("render/lightman", cScreenTint_update);
 #ifdef SKIP_ASM
-extern int cScreenTint_m_LightningEnable;
-extern int cScreenTint_m_timeTillThunder;
-extern int cScreenTint_m_lightningFrame;
-extern float cScreenTint_m_lightningBrightness;
-extern int cScreenTint_m_FrameId;
-extern float cScreenTint_m_LightningChance;
-extern int cScreenTint_m_LightningFadeIn;
-extern int cScreenTint_m_LightningFadeOut;
-extern int cScreenTint_m_LightningFadeIn2;
-extern int cScreenTint_m_LightningFadeIn3;
-extern float cScreenTint_m_LightningScale;
-extern float cScreenTint_m_LightningScale2;
-extern float cScreenTint_m_LightningScale3;
-extern float cScreenTint_m_LightningColourR;
-extern float cScreenTint_m_LightningColourG;
-extern float cScreenTint_m_LightningColourB;
-extern float cScreenTint_m_LightningColour2R;
-extern float cScreenTint_m_LightningColour2G;
-extern float cScreenTint_m_LightningColour2B;
-extern float cScreenTint_m_LightningColour3R;
-extern float cScreenTint_m_LightningColour3G;
-extern float cScreenTint_m_LightningColour3B;
-extern float cScreenTint_m_ColourR;
-extern float cScreenTint_m_ColourG;
-extern float cScreenTint_m_ColourB;
-extern float cScreenTint_m_redColour;
-extern float cScreenTint_m_greenColour;
-extern float cScreenTint_m_blueColour;
-extern int cScreenTint_m_blendMode;
-int BXrand();
-extern "C" void DoLightningFlash(float t);
-
 static inline float RandF_0C60()
 {
     union {
         int i;
         float f;
     } u;
-    u.i = (BXrand() & 0x7FFFFF) | 0x3F800000;
+    u.i = ((int)BXrand() & 0x7FFFFF) | 0x3F800000;
     return u.f - 1.0f;
 }
 
@@ -1784,74 +1705,80 @@ static inline float RandRange_0C60(float lo, float hi)
  * Runs the lightning flash: counts down to thunder, may start a new flash, and sets the flash brightness and colour for
  * the current frame.
  *
- * Does nothing unless cScreenTint_m_LightningEnable. cScreenTint_m_timeTillThunder (frames until thunder) counts down to 0. While no flash
- * runs (cScreenTint_m_lightningFrame < 0) a random draw below cScreenTint_m_LightningChance squared starts one through DoLightningFlash with
- * a random distance of 2000 to 200000. Otherwise the frame advances (or holds at cScreenTint_m_FrameId when that is a valid frame)
- * and picks the phase: fade in over cScreenTint_m_LightningFadeIn frames to brightness cScreenTint_m_LightningScale (colour cScreenTint_m_LightningColourR..3C), hold for
- * cScreenTint_m_LightningFadeOut, an inverse phase of cScreenTint_m_LightningFadeIn2 at cScreenTint_m_LightningScale2 (colour cScreenTint_m_LightningColour2R..48), and fade out over cScreenTint_m_LightningFadeIn3 from
- * cScreenTint_m_LightningScale3 (colour cScreenTint_m_LightningColour3R..54); after that the frame returns to -1 with the tint colour cScreenTint_m_ColourR/G/B
- * and brightness 0. Each step sets blend mode cScreenTint_m_blendMode = 5.
+ * Does nothing unless cScreenTint::m_LightningEnable. cScreenTint::m_timeTillThunder (frames until thunder) counts
+ * down to 0. While no flash runs (cScreenTint::m_lightningFrame < 0) a random draw below
+ * cScreenTint::m_LightningChance squared starts one through DoLightningFlash with
+ * a random distance of 2000 to 200000. Otherwise the frame advances (or holds at cScreenTint::m_FrameId when that is a
+ * valid frame) and picks the phase: fade in over cScreenTint::m_LightningFadeIn frames to brightness
+ * cScreenTint::m_LightningScale (colour cScreenTint::m_LightningColourR..3C), hold for
+ * cScreenTint::m_LightningFadeOut, an inverse phase of cScreenTint::m_LightningFadeIn2 at
+ * cScreenTint::m_LightningScale2 (colour cScreenTint::m_LightningColour2R..48), and fade out over
+ * cScreenTint::m_LightningFadeIn3 from cScreenTint::m_LightningScale3 (colour cScreenTint::m_LightningColour3R..54);
+ * after that the frame returns to -1 with the tint colour cScreenTint::m_ColourR/G/B
+ * and brightness 0. Each step sets blend mode cScreenTint::m_blendMode = 5.
  *
  * Slot 2 of vtable cScreenTint_vtbl (the object allocated as "ScreenTint").
  */
 void cScreenTint::update()
 {
-    if (cScreenTint_m_LightningEnable == 0) {
+    if (cScreenTint::m_LightningEnable == 0) {
         return;
     }
-    if (cScreenTint_m_timeTillThunder > 0) {
-        cScreenTint_m_timeTillThunder--;
+    if (cScreenTint::m_timeTillThunder > 0) {
+        cScreenTint::m_timeTillThunder--;
     }
-    int lightFrame = cScreenTint_m_lightningFrame;
-    int trig = cScreenTint_m_FrameId;
+    int lightFrame = cScreenTint::m_lightningFrame;
+    int trig = cScreenTint::m_FrameId;
     if (lightFrame < 0) {
-        if (RandF_0C60() < cScreenTint_m_LightningChance * cScreenTint_m_LightningChance) {
+        if (RandF_0C60() < cScreenTint::m_LightningChance * cScreenTint::m_LightningChance) {
             DoLightningFlash(RandRange_0C60(0.02f, 2.0f) * 100000.0f);
         }
         return;
     }
-    if (trig < 0 || cScreenTint_m_LightningFadeIn + cScreenTint_m_LightningFadeOut + cScreenTint_m_LightningFadeIn2 + cScreenTint_m_LightningFadeIn3 < trig) {
-        cScreenTint_m_lightningFrame = lightFrame + 1;
+    if (trig < 0 || cScreenTint::m_LightningFadeIn + cScreenTint::m_LightningFadeOut
+            + cScreenTint::m_LightningFadeIn2 + cScreenTint::m_LightningFadeIn3 < trig) {
+        cScreenTint::m_lightningFrame = lightFrame + 1;
     } else {
-        cScreenTint_m_lightningFrame = trig;
+        cScreenTint::m_lightningFrame = trig;
     }
-    int cur = cScreenTint_m_lightningFrame;
-    int fadeInFrames = cScreenTint_m_LightningFadeIn;
+    int cur = cScreenTint::m_lightningFrame;
+    int fadeInFrames = cScreenTint::m_LightningFadeIn;
     if (cur <= fadeInFrames) {
-        cScreenTint_m_lightningBrightness = ((float)cur / (float)fadeInFrames) * cScreenTint_m_LightningScale;
-        cScreenTint_m_redColour = cScreenTint_m_LightningColourR;
-        cScreenTint_m_greenColour = cScreenTint_m_LightningColourG;
-        cScreenTint_m_blueColour = cScreenTint_m_LightningColourB;
-        cScreenTint_m_blendMode = 5;
-    } else if (cur <= fadeInFrames + cScreenTint_m_LightningFadeOut) {
-        cScreenTint_m_lightningBrightness = cScreenTint_m_LightningScale;
-        cScreenTint_m_redColour = cScreenTint_m_LightningColourR;
-        cScreenTint_m_greenColour = cScreenTint_m_LightningColourG;
-        cScreenTint_m_blueColour = cScreenTint_m_LightningColourB;
-        cScreenTint_m_blendMode = 5;
-    } else if (cur <= fadeInFrames + cScreenTint_m_LightningFadeOut + cScreenTint_m_LightningFadeIn2) {
-        cScreenTint_m_lightningBrightness = cScreenTint_m_LightningScale2;
-        cScreenTint_m_redColour = cScreenTint_m_LightningColour2R;
-        cScreenTint_m_greenColour = cScreenTint_m_LightningColour2G;
-        cScreenTint_m_blueColour = cScreenTint_m_LightningColour2B;
-        cScreenTint_m_blendMode = 5;
-    } else if (cur <= fadeInFrames + cScreenTint_m_LightningFadeOut + cScreenTint_m_LightningFadeIn2 + cScreenTint_m_LightningFadeIn3) {
-        cScreenTint_m_lightningBrightness = (1.0f - ((float)cur - (float)fadeInFrames
-                                                     - (float)cScreenTint_m_LightningFadeOut
-                                                     - (float)cScreenTint_m_LightningFadeIn2)
-                                                    / (float)cScreenTint_m_LightningFadeIn3)
-                                            * cScreenTint_m_LightningScale3;
-        cScreenTint_m_redColour = cScreenTint_m_LightningColour3R;
-        cScreenTint_m_greenColour = cScreenTint_m_LightningColour3G;
-        cScreenTint_m_blueColour = cScreenTint_m_LightningColour3B;
-        cScreenTint_m_blendMode = 5;
+        cScreenTint::m_lightningBrightness = ((float)cur / (float)fadeInFrames) * cScreenTint::m_LightningScale;
+        cScreenTint::m_redColour = cScreenTint::m_LightningColourR;
+        cScreenTint::m_greenColour = cScreenTint::m_LightningColourG;
+        cScreenTint::m_blueColour = cScreenTint::m_LightningColourB;
+        cScreenTint::m_blendMode = 5;
+    } else if (cur <= fadeInFrames + cScreenTint::m_LightningFadeOut) {
+        cScreenTint::m_lightningBrightness = cScreenTint::m_LightningScale;
+        cScreenTint::m_redColour = cScreenTint::m_LightningColourR;
+        cScreenTint::m_greenColour = cScreenTint::m_LightningColourG;
+        cScreenTint::m_blueColour = cScreenTint::m_LightningColourB;
+        cScreenTint::m_blendMode = 5;
+    } else if (cur <= fadeInFrames + cScreenTint::m_LightningFadeOut + cScreenTint::m_LightningFadeIn2) {
+        cScreenTint::m_lightningBrightness = cScreenTint::m_LightningScale2;
+        cScreenTint::m_redColour = cScreenTint::m_LightningColour2R;
+        cScreenTint::m_greenColour = cScreenTint::m_LightningColour2G;
+        cScreenTint::m_blueColour = cScreenTint::m_LightningColour2B;
+        cScreenTint::m_blendMode = 5;
+    } else if (cur <= fadeInFrames + cScreenTint::m_LightningFadeOut + cScreenTint::m_LightningFadeIn2
+            + cScreenTint::m_LightningFadeIn3) {
+        cScreenTint::m_lightningBrightness = (1.0f - ((float)cur - (float)fadeInFrames
+                                                     - (float)cScreenTint::m_LightningFadeOut
+                                                     - (float)cScreenTint::m_LightningFadeIn2)
+                                                    / (float)cScreenTint::m_LightningFadeIn3)
+                                            * cScreenTint::m_LightningScale3;
+        cScreenTint::m_redColour = cScreenTint::m_LightningColour3R;
+        cScreenTint::m_greenColour = cScreenTint::m_LightningColour3G;
+        cScreenTint::m_blueColour = cScreenTint::m_LightningColour3B;
+        cScreenTint::m_blendMode = 5;
     } else {
-        cScreenTint_m_lightningFrame = -1;
-        cScreenTint_m_redColour = cScreenTint_m_ColourR;
-        cScreenTint_m_greenColour = cScreenTint_m_ColourG;
-        cScreenTint_m_blueColour = cScreenTint_m_ColourB;
-        cScreenTint_m_blendMode = 5;
-        cScreenTint_m_lightningBrightness = 0.0f;
+        cScreenTint::m_lightningFrame = -1;
+        cScreenTint::m_redColour = cScreenTint::m_ColourR;
+        cScreenTint::m_greenColour = cScreenTint::m_ColourG;
+        cScreenTint::m_blueColour = cScreenTint::m_ColourB;
+        cScreenTint::m_blendMode = 5;
+        cScreenTint::m_lightningBrightness = 0.0f;
     }
 }
 #endif
@@ -1859,27 +1786,23 @@ void cScreenTint::update()
 //100%
 INCLUDE_ASM("render/lightman", DoLightningFlash);
 #ifdef SKIP_ASM
-extern int cScreenTint_m_LightningEnable;
-extern int cScreenTint_m_lightningFrame;
-extern float cScreenTint_m_lightningBrightness;
-extern float cScreenTint_m_flashDistance;
-extern int cScreenTint_m_timeTillThunder;
-
 /**
  * Starts a lightning flash at distance @p flashDistance when lightning is enabled.
  *
- * Sets the flash frame cScreenTint_m_lightningFrame and brightness cScreenTint_m_lightningBrightness to 0, stores @p flashDistance in cScreenTint_m_flashDistance and sets the thunder
- * countdown cScreenTint_m_timeTillThunder to (int)(@p flashDistance * 0.0018072289). Callers: cScreenTint_update and LightningFunc.
+ * Sets the flash frame cScreenTint::m_lightningFrame and brightness cScreenTint::m_lightningBrightness to 0, stores @p
+ * flashDistance in cScreenTint::m_flashDistance and sets the thunder
+ * countdown cScreenTint::m_timeTillThunder to (int)(@p flashDistance * 0.0018072289). Callers: cScreenTint_update and
+ * LightningFunc.
  *
  * @param flashDistance  the flash distance; larger values delay the thunder
  */
 extern "C" void DoLightningFlash(float flashDistance)
 {
-    if (cScreenTint_m_LightningEnable != 0) {
-        cScreenTint_m_lightningFrame = 0;
-        cScreenTint_m_lightningBrightness = 0.0f;
-        cScreenTint_m_flashDistance = flashDistance;
-        cScreenTint_m_timeTillThunder = (int)(flashDistance * 0.0018072289f);
+    if (cScreenTint::m_LightningEnable != 0) {
+        cScreenTint::m_lightningFrame = 0;
+        cScreenTint::m_lightningBrightness = 0.0f;
+        cScreenTint::m_flashDistance = flashDistance;
+        cScreenTint::m_timeTillThunder = (int)(flashDistance * 0.0018072289f);
     }
 }
 #endif
@@ -1887,21 +1810,18 @@ extern "C" void DoLightningFlash(float flashDistance)
 //100%
 INCLUDE_ASM("render/lightman", PlayThunder);
 #ifdef SKIP_ASM
-extern int cScreenTint_m_LightningEnable;
-extern int cScreenTint_m_timeTillThunder;
-
 /**
  * Reports once that the thunder of the last lightning flash is due.
  *
- * When cScreenTint_m_LightningEnable is set and the countdown cScreenTint_m_timeTillThunder has reached 0, sets it to
+ * When cScreenTint::m_LightningEnable is set and the countdown cScreenTint::m_timeTillThunder has reached 0, sets it to
  * -1 and returns true. Caller: cSSXAudio_Update (audio).
  *
  * @return true on the frame the thunder is due, else false
  */
 extern "C" bool PlayThunder()
 {
-    if (cScreenTint_m_LightningEnable != 0 && cScreenTint_m_timeTillThunder == 0) {
-        cScreenTint_m_timeTillThunder = -1;
+    if (cScreenTint::m_LightningEnable != 0 && cScreenTint::m_timeTillThunder == 0) {
+        cScreenTint::m_timeTillThunder = -1;
         return true;
     }
     return false;
@@ -1936,12 +1856,6 @@ struct sGs_0F20 {
 
 
 extern sGs_0F20 sDrawState_s_defaultDrawState_0F20 __asm__("sDrawState_s_defaultDrawState");
-extern int cScreenTint_m_LightningEnable_i __asm__("cScreenTint_m_LightningEnable");
-extern float cScreenTint_m_lightningBrightness_f __asm__("cScreenTint_m_lightningBrightness");
-extern float cScreenTint_m_redColour_f __asm__("cScreenTint_m_redColour");
-extern float cScreenTint_m_greenColour_f __asm__("cScreenTint_m_greenColour");
-extern float cScreenTint_m_blueColour_f __asm__("cScreenTint_m_blueColour");
-extern int cScreenTint_m_blendMode_i __asm__("cScreenTint_m_blendMode");
 
 // A graphics manager's current draw state by bit field, and a push of a copy of it (its draw-state stack).
 static inline sGs_0F20* drawState_0F20(cPS2GraphicsMan* graphicsMan)
@@ -1957,18 +1871,18 @@ static inline void pushDrawState_0F20(cPS2GraphicsMan* graphicsMan)
 /**
  * Draws the lightning flash as a full-screen quad when lightning is enabled and the flash brightness is non-zero.
  *
- * Pushes a draw state copied from sDrawState_s_defaultDrawState with blend mode cScreenTint_m_blendMode and no texture, then
- * PushViewport, PushView and IdentityView, and an orthographic viewport through slot 26
+ * Pushes a draw state copied from sDrawState_s_defaultDrawState with blend mode cScreenTint::m_blendMode and no
+ * texture, then PushViewport, PushView and IdentityView, and an orthographic viewport through slot 26
  * (cPS2GraphicsMan_SetViewportOrthographic). The quad is 640 x 480, or the left or right 320-pixel half when mNumViews
- * is not 1 (mViewIndex picks the half). Its colour is brightness * cScreenTint_m_redColour/A4/A8 * 255 with alpha brightness * 255,
- * drawn with slot 71 (cPS2GraphicsMan_RenderTriStrip); then PopView, PopViewport and the draw state is popped. Slot 3
- * of vtable cScreenTint_vtbl (the object allocated as "ScreenTint").
+ * is not 1 (mViewIndex picks the half). Its colour is brightness * cScreenTint::m_redColour/A4/A8 * 255 with alpha
+ * brightness * 255, drawn with slot 71 (cPS2GraphicsMan_RenderTriStrip); then PopView, PopViewport and the draw state
+ * is popped. Slot 3 of vtable cScreenTint_vtbl (the object allocated as "ScreenTint").
  */
 void cScreenTint::render()
 {
     int flag = 0;
-    if (cScreenTint_m_LightningEnable_i != 0) {
-        if (cScreenTint_m_lightningBrightness_f != 0.0f) {
+    if (cScreenTint::m_LightningEnable != 0) {
+        if (cScreenTint::m_lightningBrightness != 0.0f) {
             flag = 1;
         }
     }
@@ -1997,7 +1911,7 @@ void cScreenTint::render()
         drawState_0F20(ps2GraphicsMan)->f4_23 = 2;
         drawState_0F20(ps2GraphicsMan)->f4_20 = 0;
         drawState_0F20(ps2GraphicsMan)->f4_12 = 20;
-        drawState_0F20(ps2GraphicsMan)->SetF2(cScreenTint_m_blendMode_i);
+        drawState_0F20(ps2GraphicsMan)->SetF2(cScreenTint::m_blendMode);
         *ps2GraphicsMan->m_pCurrentDrawState->m_textureState.m_texid = -1;
         tBxVertex verts[4];
         t4Vector corner;
@@ -2019,10 +1933,10 @@ void cScreenTint::render()
         corner.y = 480.0f;
         (*(&verts[3].p)) = corner;
         if (flag) {
-            float al = cScreenTint_m_lightningBrightness_f;
-            int red = (int)(al * cScreenTint_m_redColour_f * 255.0f);
-            int gg = (int)(al * cScreenTint_m_greenColour_f * 255.0f);
-            int bb = (int)(al * cScreenTint_m_blueColour_f * 255.0f);
+            float al = cScreenTint::m_lightningBrightness;
+            int red = (int)(al * cScreenTint::m_redColour * 255.0f);
+            int gg = (int)(al * cScreenTint::m_greenColour * 255.0f);
+            int bb = (int)(al * cScreenTint::m_blueColour * 255.0f);
             int aa = (int)(al * 255.0f);
             for (int i = 0; i < 4; i++) {
                 verts[i].r = red;
@@ -2044,7 +1958,6 @@ void cScreenTint::render()
 INCLUDE_ASM("render/lightman", vu0_uploadProgramChainA);
 #ifdef SKIP_ASM
 extern char vu0_programChainA[];
-extern "C" void FlushCache(int);
 
 /**
  * Uploads the VU0 microprogram chain at vu0_programChainA through the VIF0 DMA channel and waits for it.
@@ -2073,7 +1986,6 @@ extern "C" void vu0_uploadProgramChainA(void)
 INCLUDE_ASM("render/lightman", vu0_uploadProgramChainB);
 #ifdef SKIP_ASM
 extern char vu0_programChainB[];
-extern "C" void FlushCache(int);
 
 /**
  * Uploads the VU0 microprogram chain at vu0_programChainB through the VIF0 DMA channel and waits for it.
@@ -2243,8 +2155,6 @@ void* cFont::cFont1()
 //100%
 INCLUDE_ASM("render/lightman", __5cFontPCci);
 #ifdef SKIP_ASM
-
-
 extern "C" void cFont_loadFont(cFont* self, const char* name, int flags);
 
 /**
@@ -2279,7 +2189,6 @@ cFont::cFont(const char* name, int flags)
 //100%
 INCLUDE_ASM("render/lightman", _$_5cFont);
 #ifdef SKIP_ASM
-
 /**
  * Destroys a font: calls cFont_purge and frees the object when bit 0 of g++'s delete flag is set.
  *
@@ -2294,9 +2203,7 @@ cFont::~cFont()
 //100%
 INCLUDE_ASM("render/lightman", cFont_loadFont);
 #ifdef SKIP_ASM
-extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" void* FILE_load(const char* name, int flags);
-void cMemMan_free(void*);
 
 /**
  * Loads a font file and builds the font's glyph table and texture from it.

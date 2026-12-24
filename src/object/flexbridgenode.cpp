@@ -18,13 +18,16 @@
 #include "world/world.h"
 #include "replay/bxreplayframe.h"
 #include "object/instancenode.h"
+#include "bx/mathconst.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "bx/ps2main.h"
+#include "util/objectinterface.h"
 
 //100%
 INCLUDE_ASM("object/flexbridgenode", cFlexBridgeNode_setupGrid);
 #ifdef SKIP_ASM
-extern "C" void* cObjectInterface_getNash();
 extern "C" void nash_Nash_movenode(void* world, int type, void* node, tBoundBox* box, tBoundBox* old);
-void cMemMan_free(void*);
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator new[](unsigned int size, const char* tag, unsigned int flags, int d) __asm__("operator_new__FUi");
 
@@ -181,7 +184,6 @@ void cFlexBridgeNode::setupGrid()
 //100%
 INCLUDE_ASM("object/flexbridgenode", cFlexBridgeNode_initSpringNodes);
 #ifdef SKIP_ASM
-
 // PORT: PS2-only VU0 inline asm; the PC port needs a C fallback (4 float subs).
 static inline t4Vector flexVecSub(const t4Vector& a, const t4Vector& b)
 {
@@ -259,12 +261,6 @@ void cFlexBridgeNode::initSpringNodes()
 //100%
 INCLUDE_ASM("object/flexbridgenode", cFlexBridgeNode_applyForce);
 #ifdef SKIP_ASM
-
-
-
-
-
-
 static inline t4Vector Pos_6E38(const t4Matrix* m)
 {
     return m->row[3];
@@ -317,9 +313,6 @@ void cFlexBridgeNode::applyForce(const tIntersectInfo& intInfo, const t4Vector& 
 //100%
 INCLUDE_ASM("object/flexbridgenode", cFlexBridgeNode_updateIntersectInfo);
 #ifdef SKIP_ASM
-
-extern t4Vector t4vect_XAxis_70D0 __asm__("t4vect_XAxis");
-
 // PORT: PS2-only VU0 inline asm (4x4 matrix times vector).
 static inline t4Vector vu0MtxMul_70D0(const t4Vector* m, const t4Vector& v)
 {
@@ -365,7 +358,7 @@ void cFlexBridgeNode::updateIntersectInfo(tIntersectInfo& intInfo)
         tSpringNode* ents = Mesh.Nodes;
         t4Vector* matrix = (t4Vector*)getRootTransform();
         tSpringNode* entry = (tSpringNode*)(pairIndex * 0x50 + (int)ents);
-        t4Vector axisVec = vu0MtxMul_70D0(matrix, Vec4ScaleOffsettableNoClobber(&t4vect_XAxis_70D0, entry->W));
+        t4Vector axisVec = vu0MtxMul_70D0(matrix, Vec4ScaleOffsettableNoClobber(&t4vect_XAxis, entry->W));
         t4Vector arm = Vec4SubNoClobber(intInfo.Ipos, vu0MtxMul_70D0(matrix, entry->P));
         t4Vector pointVelocity = Vec4AddNoClobber(vu0MtxMul_70D0(matrix, entry->V), Vec3CrossNoClobber(arm, axisVec));
         Vec4AddInPlaceNoClobber(intInfo.Ivel, pointVelocity);
@@ -572,8 +565,6 @@ void cFlexBridgeNode::update()
 //100%
 INCLUDE_ASM("object/flexbridgenode", cFlexBridgeNode_updateGrid);
 #ifdef SKIP_ASM
-extern "C" void fSinCos(float* s, float* c, float angle);
-extern "C" void* cObjectInterface_getNash();
 // PORT: the unit declares nash_Nash_movenode with sBox00348058 (defined later); bound by asm label.
 extern "C" void nash_Nash_movenode_75D8(void* world, int type, void* node, void* box, void* old)
     __asm__("nash_Nash_movenode");
@@ -590,7 +581,6 @@ struct t3VectorFrom4 : public t3Vector {
     }
 };
 
-extern t4Vector t4vect_ZAxis;
 
 // A vector's components read through a call (the bound-box loop's min / max need it: a plain member read schedules
 // the float moves differently).
@@ -671,10 +661,6 @@ void cFlexBridgeNode::updateGrid()
 //100%
 INCLUDE_ASM("object/flexbridgenode", cFlexBridgeNode_render);
 #ifdef SKIP_ASM
-
-
-
-
 static inline int IsLoaded_7B80(tInstanceRecord* m)
 {
     cWorldCache* wc = cWorld_m_pTheWorld->m_pWorldCache;
@@ -736,8 +722,6 @@ void cFlexBridgeNode::render()
 //100%
 INCLUDE_ASM("object/flexbridgenode", cFlexBridgeNode_writeToReplayFrame);
 #ifdef SKIP_ASM
-
-
 /**
  * Writes a flexible bridge to a replay frame: the cInstanceNode data, its spring mesh, then 0x30 bytes from
  * +0x20.
@@ -759,9 +743,7 @@ void cFlexBridgeNode::writeToReplayFrame(cBxReplayFrame* stream)
 INCLUDE_ASM("object/flexbridgenode", cFlexRailNode_cFlexRailNode);
 #ifdef SKIP_ASM
 // EA's placement form of operator new (bx/memman: the tagged cMemMan allocation).
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
-void* operator new[](unsigned int size, const char* tag, unsigned int flags, int d) __asm__("operator_new__FUi");
 
 // A segment matrix with an empty constructor: retail's new[] of the segments has one (with a plain t4Matrix array the
 // constructors get a smaller frame).
@@ -801,8 +783,6 @@ cFlexRailNode::cFlexRailNode(tObjNodeType nodeType, tInstanceRecord* instRecord,
 //100%
 INCLUDE_ASM("object/flexbridgenode", cFlexRailNode_cFlexRailNode1);
 #ifdef SKIP_ASM
-
-
 /**
  * Constructs the flex-rail base of a float or spring rail from a replay frame.
  *
@@ -825,9 +805,6 @@ cFlexRailNode::cFlexRailNode(int bucket, cBxReplayFrame* stream) : cInstanceNode
 //100%
 INCLUDE_ASM("object/flexbridgenode", _$_13cFlexRailNode);
 #ifdef SKIP_ASM
-
-void cMemMan_free(void*);
-
 /**
  * Destroys a flexible rail node: frees its matrices (Mats) and deletes its tube (Tube, through its virtual destructor)
  * when it has them; the cInstanceNode part does the rest and frees it when asked.
@@ -845,7 +822,6 @@ cFlexRailNode::~cFlexRailNode()
 //100%
 INCLUDE_ASM("object/flexbridgenode", cFlexRailNode_update);
 #ifdef SKIP_ASM
-
 extern "C" void cFlexRailNode_updateSpaceHash(cFlexRailNode* self);
 
 /**
@@ -865,12 +841,6 @@ void cFlexRailNode::update()
 //100%
 INCLUDE_ASM("object/flexbridgenode", cFlexRailNode_updateSpaceHash);
 #ifdef SKIP_ASM
-
-
-
-extern "C" void* cObjectInterface_getNash();
-extern "C" void nash_Nash_movenode(void* world, int type, void* node, tBoundBox* box, tBoundBox* old);
-
 /**
  * Recomputes a flexible rail's bounding box and moves it in the Nash space hash.
  *
@@ -1137,7 +1107,7 @@ static inline float bracket_8290(float lo, float x, float hi)
 
 
 
-extern t4VectorCtor t4vect_Zero;
+extern t4VectorCtor t4vect_Zero_view __asm__("t4vect_Zero");
 
 // tIntersectInfo::Init (On Tour name).
 static inline void Init_8290(tIntersectInfo* h)
@@ -1150,8 +1120,8 @@ static inline void Init_8290(tIntersectInfo* h)
     h->Face = -1;
     h->Seg = -1;
     h->Stype = -1;
-    h->Ivel = t4vect_Zero;
-    h->Iangvel = t4vect_Zero;
+    h->Ivel = t4vect_Zero_view;
+    h->Iangvel = t4vect_Zero_view;
     h->T = 0.0f;
     h->u = 0.0f;
     h->v = 0.0f;
@@ -1291,8 +1261,6 @@ void cFlexRailNode::splineIntersect(const t4Vector* minBpos, const t4Vector* max
 //100%
 INCLUDE_ASM("object/flexbridgenode", cFlexRailNode_writeToReplayFrame);
 #ifdef SKIP_ASM
-
-
 /**
  * Writes the flex-rail base of a float or spring rail to a replay frame.
  *

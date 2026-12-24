@@ -1,11 +1,10 @@
 #include "common.h"
 #include "animation/rideranimbase.h"
+#include "bx/bxutil.h"
 
 //100%
 INCLUDE_ASM("seg/seg_2125C8", cAIAnimEventMap_getAnimPlayAttr);
 #ifdef SKIP_ASM
-extern tAIAnimPlayAttr cAIAnimEventMap_AnimPlayAttr[];
-
 /**
  * Returns an animation's play attributes: its 0x1C-byte entry of cAIAnimEventMap_AnimPlayAttr (On Tour's getAnimPlayAttr; this was
  * once named getBlendInTime). The blend-in time is the float at offset 0x18, and callers also read the entry's first
@@ -76,7 +75,6 @@ struct sWeighted_1710 {
     int flags;
 };
 extern sWeighted_1710 cAIAnimEventMap_weightedVariants[];
-unsigned int AIrand();
 
 /**
  * Picks the game animation for an AI animation id: a weighted random choice among the id's variants that pass a filter.
@@ -140,19 +138,18 @@ INCLUDE_ASM("seg/seg_2125C8", cRiderAnimBase_initAIAnimEventMap);
 #ifdef SKIP_ASM
 extern "C" int cMemMan_alloc(int, char *, int, int);
 extern "C" void cAIAnimEventMap_initMaps(int);
-extern int cRiderAnimBase_AIAnimEventMap;
 
 /**
  * Allocates the shared AI animation event map and fills it.
  *
- * Allocates 0x6D4 bytes ("AIAnimEventMap"), keeps the pointer in cRiderAnimBase_AIAnimEventMap and runs
+ * Allocates 0x6D4 bytes ("AIAnimEventMap"), keeps the pointer in cRiderAnimBase::AIAnimEventMap and runs
  * cAIAnimEventMap_initMaps() on it.
  */
 void cRiderAnimBase::initAIAnimEventMap() {
     int temp_2;
 
     temp_2 = cMemMan_alloc(1748, "AIAnimEventMap", 0, 0);
-    cRiderAnimBase_AIAnimEventMap = temp_2;
+    cRiderAnimBase::AIAnimEventMap = temp_2;
     cAIAnimEventMap_initMaps(temp_2);
 }
 #endif
@@ -161,16 +158,15 @@ void cRiderAnimBase::initAIAnimEventMap() {
 INCLUDE_ASM("seg/seg_2125C8", cRiderAnimBase_purgeAIAnimEventMap);
 #ifdef SKIP_ASM
 extern "C" void operator_delete__FPi(int);
-extern int cRiderAnimBase_AIAnimEventMap;
 
 /**
  * Frees the shared AI animation event map and clears its pointer.
  *
- * Deletes cRiderAnimBase_AIAnimEventMap (operator delete) and sets it to 0; the undo of
+ * Deletes cRiderAnimBase::AIAnimEventMap (operator delete) and sets it to 0; the undo of
  * cRiderAnimBase_initAIAnimEventMap.
  */
 void cRiderAnimBase::purgeAIAnimEventMap() {
-    operator_delete__FPi(cRiderAnimBase_AIAnimEventMap);
-    cRiderAnimBase_AIAnimEventMap = 0;
+    operator_delete__FPi(cRiderAnimBase::AIAnimEventMap);
+    cRiderAnimBase::AIAnimEventMap = 0;
 }
 #endif

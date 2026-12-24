@@ -86,9 +86,6 @@ void* cListNode::traverseRecurse(cListOperator* pOperator)
 //100%
 INCLUDE_ASM("util/list", cList_cList);
 #ifdef SKIP_ASM
-extern void* cList_vtbl[];
-extern void* cListNode_vtbl[];
-
 /**
  * Constructs an empty intrusive list.
  *

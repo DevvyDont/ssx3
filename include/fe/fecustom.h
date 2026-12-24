@@ -62,6 +62,8 @@ struct cFECustom : public cUICustomInterface {
     virtual cUIState* getPrevState(cUIState* desc, int stateData) __asm__("cFECustom_getPrevState");
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
     virtual void onUpdate() __asm__("cFECustom_onUpdate");
+
+    static int careerStartFlag __asm__("cFECustom_careerStartFlag");
 };
 
 CHECK_OFFSET(cFECustom, mCtrlMask, 0x008);
@@ -70,5 +72,7 @@ CHECK_OFFSET(cFECustom, mProfileLaunchScreen, 0x00C);
 CHECK_OFFSET(cFECustom, mpTransitionState, 0x010);
 CHECK_SIZE(cFECustom, 0x14);
 RETAIL_VTABLE_ALIAS("_vt$9cFECustom", "cFECustom_vtbl")
+
+extern void* cFECustom_vtbl[];
 
 #endif /* FE_FECUSTOM_H */

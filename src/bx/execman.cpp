@@ -5,10 +5,9 @@
 #include "input/inputmap.h"
 #include "bx/appman.h"
 #include "input/inputpad.h"
+#include "bx/memory.h"
 
 
-extern void* cExecutionMan_vtbl[16];
-void operator_delete(int* ptr);
 
 //100%
 INCLUDE_ASM("bx/execman", cExecutionMan__cExecutionMan__FP13cExecutionMani);
@@ -432,7 +431,6 @@ extern "C" int memlog2(int x)
 //100%
 INCLUDE_ASM("bx/execman", cInput_getValue);
 #ifdef SKIP_ASM
-
 /**
  * Reads the analogue value of one input state from the input's map and pad.
  *

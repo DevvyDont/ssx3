@@ -19,12 +19,14 @@
 #include "object/movenode.h"
 #include "object/instancenode.h"
 #include "main/crowdman3d.h"
+#include "bx/mathconst.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "object/effectmodifier.h"
 
 //100%
 INCLUDE_ASM("object/debouncenode", cDebounceNode_cDebounceNode);
 #ifdef SKIP_ASM
-
-
 /**
  * Constructs a debounce node from a replay frame.
  *
@@ -44,7 +46,6 @@ cDebounceNode::cDebounceNode(int bucket, cBxReplayFrame* stream) : cMoveNode(buc
 //100%
 INCLUDE_ASM("object/debouncenode", cDebounceNode_updateNode);
 #ifdef SKIP_ASM
-
 /**
  * Counts down the debounce node's timer and expires the node when it runs out.
  *
@@ -71,7 +72,6 @@ bool cDebounceNode::updateNode()
 //100%
 INCLUDE_ASM("object/debouncenode", cDebounceNode_loseFocus);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cDeadNode_cDeadNode(void* self, void* parent);
 
 /**
@@ -148,7 +148,6 @@ void cDebounceNode::expire(bool check)
 //100%
 INCLUDE_ASM("object/debouncenode", cDebounceNode_writeToReplayFrame);
 #ifdef SKIP_ASM
-
 /**
  * Writes a debounce node's state to a replay frame.
  *
@@ -168,9 +167,6 @@ void cDebounceNode::writeToReplayFrame(cBxReplayFrame* stream)
 //100%
 INCLUDE_ASM("object/debouncenode", cConveyorNode_cConveyorNode);
 #ifdef SKIP_ASM
-
-
-
 /**
  * Constructs a conveyor node (node type 0xF) for a placed instance from its make-data.
  *
@@ -203,8 +199,6 @@ cConveyorNode::cConveyorNode(int bucket, tInstanceRecord* instRecord, tMakeConve
 //100%
 INCLUDE_ASM("object/debouncenode", cConveyorNode_cConveyorNode1);
 #ifdef SKIP_ASM
-
-
 /**
  * Constructs a conveyor node from a replay frame.
  *
@@ -225,7 +219,7 @@ INCLUDE_ASM("object/debouncenode", cConveyorNode_updateIntersectInfo);
 #ifdef SKIP_ASM
 // PORT: 128-bit TImode quadword (the PC port needs a 16-byte struct).
 typedef int cQuad3130 __attribute__((mode(TI)));
-extern cQuad3130 t4vect_YAxis;
+extern cQuad3130 t4vect_YAxis_view __asm__("t4vect_YAxis");
 
 
 // t4Matrix with the copies retail inlines here: a VU0 quadword copy (lqc2/sqc2) for the copy constructor and the
@@ -369,10 +363,10 @@ void cConveyorNode::updateIntersectInfo(tIntersectInfo& hit)
         Vec4AddInPlace((*(&hit.Iangvel)), impulse);
     } else {
 #if EE_INLINE_ASM
-        loadVf8_3130(*(t4Vector*)&t4vect_YAxis);
+        loadVf8_3130(*(t4Vector*)&t4vect_YAxis_view);
         t4Vector n = Vec4Normalize(mulVec3130(boneMat));
 #else
-        t4Vector n = Vec4Normalize(Mat4MulVec(&boneMat, *(t4Vector*)&t4vect_YAxis));
+        t4Vector n = Vec4Normalize(Mat4MulVec(&boneMat, *(t4Vector*)&t4vect_YAxis_view));
 #endif /* EE_INLINE_ASM */
         t4Vector torque = Vec4Scale(Vec3Cross(n, (*(&hit.Inorm))), Vel);
         Vec4AddInPlace((*(&hit.Ivel)), torque);
@@ -408,12 +402,10 @@ void cConveyorNode::update()
 //100%
 INCLUDE_ASM("object/debouncenode", cConveyorNode_render);
 #ifdef SKIP_ASM
-
 // cGraphicsMan slot 93 (ClipBoundBox), for the hand-made call that keeps the vtable in a register across its
 // GetNetMatrix argument
 typedef int tClipBoundBoxFn(void* self, t4Vector* minp, t4Vector* maxp, const t4Matrix& mat);
 
-extern t4Matrix t4mat_Identity;
 
 
 static inline bool sectionActive(cWorldCache* cache, int i)
@@ -491,7 +483,6 @@ void cConveyorNode::render()
 //100%
 INCLUDE_ASM("object/debouncenode", cConveyorNode_writeToReplayFrame);
 #ifdef SKIP_ASM
-
 /**
  * Writes the conveyor node to a replay frame.
  *
@@ -510,7 +501,6 @@ void cConveyorNode::writeToReplayFrame(cBxReplayFrame* stream)
 //100%
 INCLUDE_ASM("object/debouncenode", cCounterNode_cCounterNode1);
 #ifdef SKIP_ASM
-
 /**
  * Constructs a counter node (node type 7) for a placed instance.
  *
@@ -532,8 +522,6 @@ cCounterNode::cCounterNode(int bucket, tInstanceRecord* inst, tMakeCounterData* 
 //100%
 INCLUDE_ASM("object/debouncenode", cCounterNode_cCounterNode);
 #ifdef SKIP_ASM
-
-
 /**
  * Constructs a counter node from a replay frame.
  *
@@ -647,7 +635,6 @@ void cCounterNode::signal(int msg, float level)
 //100%
 INCLUDE_ASM("object/debouncenode", cCounterNode_writeToReplayFrame);
 #ifdef SKIP_ASM
-
 /**
  * Writes a counter node's state to a replay frame.
  *
@@ -666,8 +653,6 @@ void cCounterNode::writeToReplayFrame(cBxReplayFrame* stream)
 //100%
 INCLUDE_ASM("object/debouncenode", __11cCrowdMan3d);
 #ifdef SKIP_ASM
-extern void* TheCrowdMan3d_p __asm__("TheCrowdMan3d");
-
 /**
  * Constructs the 3D crowd manager: five crowd blocks of 0x1F4 bytes, all empty.
  *
@@ -691,7 +676,7 @@ cCrowdMan3d::cCrowdMan3d()
         crowdBlock->reset();
         crowdBlock = next;
     }
-    TheCrowdMan3d_p = this;
+    TheCrowdMan3d = this;
     for (i = 0; i < 5; i++) {
         mBlocks[i].reset();
     }
@@ -701,7 +686,7 @@ cCrowdMan3d::cCrowdMan3d()
 //100%
 INCLUDE_ASM("object/debouncenode", _$_11cCrowdMan3d);
 #ifdef SKIP_ASM
-extern int TheCrowdMan3d;
+extern int TheCrowdMan3d_view __asm__("TheCrowdMan3d");
 
 /**
  * Destroys the 3D crowd manager.
@@ -716,7 +701,7 @@ cCrowdMan3d::~cCrowdMan3d()
     for (i = 0; i < 5; i++) {
         mBlocks[i].destroy();
     }
-    TheCrowdMan3d = 0;
+    TheCrowdMan3d_view = 0;
     if (mBlocks != 0) {
         tCrowdBlock3d* blockIter = mBlocks + 5;
         while (mBlocks != blockIter) {
@@ -730,7 +715,6 @@ cCrowdMan3d::~cCrowdMan3d()
 //100%
 INCLUDE_ASM("object/debouncenode", cCrowdMan3d_clearAllBlocks);
 #ifdef SKIP_ASM
-
 /**
  * Empties every crowd block of the 3D crowd manager.
  *
@@ -750,8 +734,6 @@ void cCrowdMan3d::clearAllBlocks()
 //100%
 INCLUDE_ASM("object/debouncenode", cCrowdMan3d_removeSectionMembers);
 #ifdef SKIP_ASM
-extern "C" void func_00344898(void* elem, void* arg);
-
 /**
  * Removes every crowd member that belongs to a world section from all five crowd blocks.
  *
@@ -890,8 +872,6 @@ extern "C" void cCrowdMan3d_removeMember(sDebounceMgr3F38* self, unsigned int id
 //100%
 INCLUDE_ASM("object/debouncenode", cCrowdMan3d_update);
 #ifdef SKIP_ASM
-extern "C" void tCrowdBlock3d_updateAnimation(void* elem);
-
 /**
  * Updates the 3D crowds: advances the animation of every block that is in use.
  *
@@ -1020,7 +1000,6 @@ void tCrowdBlock3d::reset()
 }
 #endif
 
-extern "C" void* tCrowdBlock3d_freeAnimation(void* self);
 
 //100%
 INCLUDE_ASM("object/debouncenode", tCrowdBlock3d_destroy__FPv);
@@ -1064,7 +1043,6 @@ INCLUDE_ASM("object/debouncenode", tCrowdBlock3d_buildAnimation);
 // From peak3project's fork (github.com/peak3project/ssx3).
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator new[](unsigned int size, const char* tag, unsigned int flags, int d) __asm__("operator_new__FUi");
-extern "C" cWorld* cObjectInterface_getWorld();
 extern "C" void MEM_fill(void* p, int v, int n);
 
 struct sDbPad_43A8 {
@@ -1236,8 +1214,6 @@ extern "C" void tCrowdBlock3d_buildAnimation_impl(sDbOwner_43A8* self)
 //100%
 INCLUDE_ASM("object/debouncenode", tCrowdBlock3d_selectVariant);
 #ifdef SKIP_ASM
-extern "C" cWorld* cObjectInterface_getWorld();
-
 struct sItem4730 {
     char pad_0x0[0x10];
     char* data;             // 0x10
@@ -1324,8 +1300,6 @@ extern "C" void tCrowdBlock3d_selectVariant(sDebounce4730* self, int index)
 //100%
 INCLUDE_ASM("object/debouncenode", tCrowdBlock3d_freeAnimation);
 #ifdef SKIP_ASM
-void cMemMan_free(void*);
-
 struct sDebounceOwner4800 {
     char pad_0x0[0x1E8];
     void* buf;                  // 0x1E8
@@ -1398,7 +1372,6 @@ extern "C" void tCrowdBlock3d_updateAnimation(void* elem)
 INCLUDE_ASM("object/debouncenode", tCrowdBlock3d_buildPartMatrices);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" cWorld* cObjectInterface_getWorld();
 
 
 struct sDbMat_4AA0 {
@@ -1631,9 +1604,6 @@ extern "C" void tCrowdBlock3d_buildPartMatrices_4AA0(sDbAnim_4AA0* self)
 //100%
 INCLUDE_ASM("object/debouncenode", tCrowdBlock3d_render);
 #ifdef SKIP_ASM
-extern "C" void tCrowdBlock3d_selectVariant(sDebounce4730* self, int index);
-
-
 static inline tInstanceRecord* GetModel_44E18(unsigned int* ref)
 {
     return ((sModelRef4730*)ref)->get();
@@ -1705,8 +1675,6 @@ void tCrowdBlock3d::writeToReplayFrame(cBxReplayFrame* replayStream)
 //100%
 INCLUDE_ASM("object/debouncenode", tCrowdBlock3d_readFromReplayFrame);
 #ifdef SKIP_ASM
-extern "C" void tCrowdBlock3d_buildAnimation(void* self);
-
 /**
  * Reads a crowd block's member data back from a replay frame and rebuilds its animation.
  *
@@ -1726,7 +1694,6 @@ void tCrowdBlock3d::readFromReplayFrame(cBxReplayFrame* replayStream)
 //100%
 INCLUDE_ASM("object/debouncenode", cSplineSegment_getPos);
 #ifdef SKIP_ASM
-
 // PORT: PS2-only VU0 inline asm; the PC port needs a C fallback (matrix * vector).
 static inline t4Vector debMtxApply(const tf4Matrix* m, const t4Vector& v)
 {
@@ -1804,7 +1771,6 @@ INCLUDE_ASM("object/debouncenode", cSpline_init);
 #ifdef SKIP_ASM
 struct cSpline;
 
-extern "C" cWorld* cObjectInterface_getWorld();
 
 // A world-cache slot's record: the slot keeps its address >> 2.
 static inline tSplineRecord* refToSpline(unsigned int p)
@@ -1847,7 +1813,6 @@ void cSpline::init(unsigned int id)
 //100%
 INCLUDE_ASM("object/debouncenode", cSpline_getPos);
 #ifdef SKIP_ASM
-
 /**
  * Evaluates the spline at a distance: position, direction and the direction's change, wrapping around its length.
  *

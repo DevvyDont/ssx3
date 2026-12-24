@@ -149,4 +149,25 @@ CHECK_OFFSET(BuddyApiMsgT, unk_08, 0x8);
 CHECK_OFFSET(BuddyApiMsgT, mpTagText, 0xC);
 CHECK_SIZE(BuddyApiMsgT, 0x10);
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+extern int BuddyApi_requestKindTable[];
+extern int BuddyApi_showNameTable[];
+
+int BuddyApi_disconnect(struct BuddyApiRefT* buddyRef);
+int* BuddyApi_create(const char* product, const char* version);
+void BuddyApi_clearPresenceTexts(char* buddyApi);
+void BuddyApi_debugPrintf(struct BuddyApiRefT* buddyApi, const char* fmt, ...);
+void BuddyApi_destroy(struct BuddyApiRefT* buddyRef);
+void BuddyApi_freeRoster(struct BuddyApiRefT* sp);
+void BuddyApi_sendCommand(int* buddyApi, int cmdTag, int message);
+void BuddyApi_sendPresence(struct BuddyApiRefT* buddyRef);
+void BuddyApi_setProductText(char* buddyApi, const char* src);
+void BuddyApi_setState(int* buddyApi, int state);
+void BuddyApi_setStatusText(char* buddyApi, const char* val, const char* key);
+#ifdef __cplusplus
+}
+#endif
+
 #endif /* SEG_BUDDYAPI_H */

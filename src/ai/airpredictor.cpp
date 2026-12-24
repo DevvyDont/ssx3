@@ -372,7 +372,6 @@ INCLUDE_ASM("ai/airpredictor", cAirPredictor_updateFlightPath);
 #ifdef SKIP_ASM
 extern sQuadR t4vect_Origin;
 extern sQuadR t4vect_XAxis;
-extern sQuadR t4vect_ZAxis;
 
 
 // cAirPredictor_simOneTick is defined later in the unit (with its own vector type).
@@ -563,7 +562,6 @@ extern "C" void func_00113A98(void) {
 //100%
 INCLUDE_ASM("ai/airpredictor", cAirPredictor_writeToReplayFrame);
 #ifdef SKIP_ASM
-
 /**
  * Writes the whole air predictor (0xB0 bytes) into a replay frame: calls @p obj's virtual slot 1 with (self, 176).
  *
@@ -578,7 +576,6 @@ void cAirPredictor::writeToReplayFrame(cReplayFramePtr* obj)
 //100%
 INCLUDE_ASM("ai/airpredictor", cAirPredictor_readFromReplayFrame);
 #ifdef SKIP_ASM
-
 /**
  * Reads the whole air predictor (0xB0 bytes) back from a replay frame: calls @p obj's virtual slot 2 with (self, 176).
  *

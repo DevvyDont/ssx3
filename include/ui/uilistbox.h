@@ -151,4 +151,8 @@ CHECK_OFFSET(cUIListBox, unk_31A, 0x31A);
 CHECK_SIZE(cUIListBox, 0x31C);
 RETAIL_VTABLE_ALIAS("_vt$10cUIListBox", "cUIListBox_vtbl")
 
+extern void* cUIListBox_vtbl[];
+
+extern "C" unsigned char* tAttrListBox_tAttrListBox(unsigned char* attr);
+
 #endif /* UI_UILISTBOX_H */

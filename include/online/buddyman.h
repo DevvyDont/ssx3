@@ -297,4 +297,6 @@ CHECK_OFFSET(cChallenger, mStats, 0x28);
 CHECK_SIZE(cChallenger, 0x40);
 RETAIL_VTABLE_ALIAS("_vt$11cChallenger", "cChallenger_vtbl")
 
+extern "C" void BuddyMan__BuddyMan(BuddyMan* self, int flags);
+
 #endif /* ONLINE_BUDDYMAN_H */

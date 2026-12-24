@@ -1,6 +1,8 @@
 #include "common.h"
 #include "eevarargs.h"
 #include "ealib/locale.h"
+#include "ealib/ealib.h"
+#include "ealib/spch.h"
 
 /* EA's speech driver (names ours, from use: the library's own names are not known). Its banks and tables are
    little-endian blobs that the code reads byte by byte, except for the halfword fields the headers below name. */
@@ -163,7 +165,6 @@ INCLUDE_ASM("ealib/seg_2D7498", SPCHI_registerBank);
 #ifdef SKIP_ASM
 struct E_6498 { unsigned char *p; unsigned int x; };
 extern struct E_6498 SPCHI_bankSlots_6498[] __asm__("SPCHI_bankSlots");
-void SPCHI_getBankIds(void *arg0, int *arg1, int *arg2);
 
 static __inline__ void clear_6498(ulong key) {
     int i, j;
@@ -267,8 +268,6 @@ int SPCH_registerBank(void *data, unsigned int key) {
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCH_unregisterBank);
 #ifdef SKIP_ASM
-extern int SPCHI_bankSlots_FFB8[] __asm__("SPCHI_bankSlots");
-
 /**
  * Unregisters the speech bank registered with this data and key: clears its slot in SPCHI_bankSlots.
  *
@@ -282,8 +281,8 @@ int SPCH_unregisterBank(int bankData, int bankKey) {
         return 0;
     }
     for (i = 0; i < 8; i++) {
-        if (SPCHI_bankSlots_FFB8[i * 2] == bankData && SPCHI_bankSlots_FFB8[i * 2 + 1] == bankKey) {
-            SPCHI_bankSlots_FFB8[i * 2] = 0;
+        if (SPCHI_bankSlots[i * 2] == bankData && SPCHI_bankSlots[i * 2 + 1] == bankKey) {
+            SPCHI_bankSlots[i * 2] = 0;
             return 1;
         }
     }
@@ -309,8 +308,6 @@ void SPCH_registerBankKey0(int data) {
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCH_getCallbackBlock);
 #ifdef SKIP_ASM
-extern int SPCHI_callbackBlock_6768[4] __asm__("SPCHI_callbackBlock");
-
 /**
  * Returns the speech driver's callback block SPCHI_callbackBlock (+0x8 is the time source; SPCH_Init stores TIMER_gettick
  * there).
@@ -318,7 +315,7 @@ extern int SPCHI_callbackBlock_6768[4] __asm__("SPCHI_callbackBlock");
  * @return SPCHI_callbackBlock
  */
 int *SPCH_getCallbackBlock(void) {
-    return SPCHI_callbackBlock_6768;
+    return SPCHI_callbackBlock;
 }
 #endif
 
@@ -355,9 +352,6 @@ INCLUDE_ASM("ealib/seg_2D7498", SPCH_shutdown);
 #ifdef SKIP_ASM
 struct S_67F8 { int a; int b; int c; };
 extern struct S_67F8 SPCHI_hooks_67F8 __asm__("SPCHI_hooks");
-extern int SPCHI_initMagic;
-void SPCHI_clearTableList(void);
-void SPCHI_clearBanks(void);
 
 /**
  * Shuts the speech driver down when it is initialised (SPCHI_initMagic == 0x01789A34): clears the marker and the callback
@@ -383,18 +377,7 @@ struct E_6840 { unsigned short h; int w; };
 extern struct S_6840 SPCHI_hooks_6840 __asm__("SPCHI_hooks");
 extern struct S_6840 SPCHI_callbackBlock_6840 __asm__("SPCHI_callbackBlock");
 extern struct E_6840 SPCHI_channelLines_6840[] __asm__("SPCHI_channelLines");
-extern int SPCHI_channelModes_6840[] __asm__("SPCHI_channelModes");
-extern int SPCHI_initMagic;
-extern void *SPCH_postRequestHook_6840 __asm__("SPCH_postRequestHook");
 extern int SPCHI_seed_6840 __asm__("SPCHI_seed");
-extern int SPCHI_bufferSize_6840 __asm__("SPCHI_bufferSize");
-void SPCH_postRequest(int, int, ...);
-void SPCHI_seedRandom(int);
-void SPCHI_resetPlayList(void);
-void SPCH_setClockOffset(int);
-void SPCHI_clearBanks(void);
-void SPCHI_resetTableList(void);
-void SPCHI_resetRequests(void);
 
 /**
  * Initialises the speech driver: installs the play callback and buffers, resets every table and sets the initialised
@@ -419,14 +402,14 @@ int SPCH_initDriver(int playCallback, int seed, int workBuf) {
     SPCHI_callbackBlock_6840.a = 0;
     SPCHI_callbackBlock_6840.b = 0;
     SPCHI_callbackBlock_6840.c = 0;
-    SPCH_postRequestHook_6840 = (void *)SPCH_postRequest;
+    SPCH_postRequestHook = (void *)SPCH_postRequest;
     SPCHI_seed_6840 = seed;
-    SPCHI_bufferSize_6840 = workBuf;
+    SPCHI_bufferSize = workBuf;
     SPCHI_seedRandom(seed);
     SPCHI_resetPlayList();
     SPCH_setClockOffset(0);
     for (i = 7; i >= 0; i--) {
-        SPCHI_channelModes_6840[i] = 0;
+        SPCHI_channelModes[i] = 0;
     }
     SPCHI_clearBanks();
     for (j = 0; j < 8; j++) {
@@ -445,7 +428,6 @@ INCLUDE_ASM("ealib/seg_2D7498", SPCH_setTagHooks);
 #ifdef SKIP_ASM
 struct S_6940 { int pad0; int a; int b; };
 extern struct S_6940 SPCHI_hooks_6940 __asm__("SPCHI_hooks");
-extern int SPCHI_initMagic;
 /**
  * Installs the speech driver's two hooks, when it is initialised (SPCHI_initMagic == 0x01789A34): SPCHI_hooks +0x4, the
  * condition hook SPCHI_askTagConditions asks, and +0x8, the tag event hook SPCHI_reportEventTags and SPCHI_reportSlotTags call. No callers.
@@ -465,7 +447,6 @@ void SPCH_setTagHooks(int x, int y) {
 INCLUDE_ASM("ealib/seg_2D7498", SPCH_setRetryHook);
 #ifdef SKIP_ASM
 extern int D_0044FFA0[];
-extern int SPCHI_initMagic;
 
 /**
  * Installs the speech driver's retry hook D_0044FFA0 (SPCHI_hooks +0x10, called by SPCHI_buildRequest when a request builds
@@ -484,7 +465,6 @@ void SPCH_setRetryHook(int hookFunc) {
 INCLUDE_ASM("ealib/seg_2D7498", SPCH_setApproveHook);
 #ifdef SKIP_ASM
 extern int D_0044FF9C[];
-extern int SPCHI_initMagic;
 
 /**
  * Installs the speech driver's approve hook D_0044FF9C (SPCHI_hooks +0xC, asked by SPCH_startNextRequest before a request plays)
@@ -612,11 +592,9 @@ out:
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCH_setSeed);
 #ifdef SKIP_ASM
-extern int SPCHI_initMagic;
 extern unsigned char **SPCHI_tableSlots_6BC0 __asm__("SPCHI_tableSlots");
 extern int SPCHI_tableSlotCount_6BC0 __asm__("SPCHI_tableSlotCount");
 extern int SPCHI_seed_6BC0 __asm__("SPCHI_seed");
-void SPCHI_clearRandomSubset(unsigned char *p);
 void SPCHI_markRandomSubset(unsigned char *p);
 
 /**
@@ -704,7 +682,6 @@ void SPCH_removeTable(int slot) {
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCH_getTable);
 #ifdef SKIP_ASM
-extern int SPCHI_initMagic;
 extern int *SPCHI_tableSlots_6CC0 __asm__("SPCHI_tableSlots");
 
 /**
@@ -767,9 +744,6 @@ void SPCHI_clearTableList(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCHI_resetTableList);
 #ifdef SKIP_ASM
-extern int SPCHI_tableSlots;
-extern int SPCHI_tableSlotCount;
-
 /**
  * Forgets the speech table list (SPCHI_tableSlots and its count SPCHI_tableSlotCount cleared); the same body as SPCHI_clearTableList, used by
  * SPCH_initDriver at init.
@@ -1118,8 +1092,6 @@ struct R_72A0 {
 };
 struct G_72A0 { int z[8]; int a[8]; int b[8]; int n; struct R_72A0 r[16]; };
 extern struct G_72A0 SPCHI_requestState_72A0 __asm__("SPCHI_requestState");
-int SPCHI_getClock(void);
-void SPCHI_freeRequest(unsigned int);
 
 /**
  * Finds a speech request record (SPCHI_requestState, 16 of 0x60 bytes from +0x64) for a new request: returns its index or -1.
@@ -1181,8 +1153,6 @@ INCLUDE_ASM("ealib/seg_2D7498", func_003D7418);
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2D7498", SPCH_postRequest);
 #ifdef SKIP_ASM
-int func_003D7418(unsigned char *arg0);
-
 /**
  * Posts a speech request: copies the packed key @p speechKey (SPCH_makeKey) and @p n further int arguments into a 20-word
  * buffer and hands it to func_003D7418, the request queue. SPCH_initDriver installs it as SPCH_postRequestHook, the game's speech
@@ -1322,8 +1292,6 @@ int SPCHI_pickRequest(SPCHIDLIST *list, int channel) {
 INCLUDE_ASM("ealib/seg_2D7498", SPCHI_pickNextRequest);
 #ifdef SKIP_ASM
 extern SPCHCHANNEL SPCHI_channelLines_7A50[] __asm__("SPCHI_channelLines");
-unsigned short *SPCHI_findBankEntry(SPCHKEY *arg0);
-int SPCHI_pickRequest_7A50(SPCHIDLIST *list, int arg1) __asm__("SPCHI_pickRequest");
 
 /**
  * Picks the next speech request for a channel, preferring the follow-ups the channel's current line allows.
@@ -1365,12 +1333,12 @@ int SPCHI_pickNextRequest(int idx) {
         }
     }
     if (ok) {
-        reqIndex = SPCHI_pickRequest_7A50(&list, idx);
+        reqIndex = SPCHI_pickRequest(&list, idx);
     } else {
-        reqIndex = SPCHI_pickRequest_7A50(0, idx);
+        reqIndex = SPCHI_pickRequest(0, idx);
     }
     if (ok && reqIndex < 0) {
-        reqIndex = SPCHI_pickRequest_7A50(0, idx);
+        reqIndex = SPCHI_pickRequest(0, idx);
     }
     return reqIndex;
 }
@@ -1382,7 +1350,6 @@ INCLUDE_ASM("ealib/seg_2D7498", SPCH_cancelAllRequests);
 struct R_7B98 { unsigned int f0; unsigned short h; unsigned char c; unsigned char d; short s8; short next; void *p; int arr[20]; };
 struct G_7B98 { int z[8]; int a[8]; int b[8]; int n; struct R_7B98 r[16]; };
 extern struct G_7B98 SPCHI_requestState_7B98 __asm__("SPCHI_requestState");
-void SPCHI_resetChannelLines(void);
 
 /**
  * Cancels every queued speech request: frees the records in use, resets each channel's count (+0x0) and its two request
@@ -1486,7 +1453,6 @@ struct R_7D58 {
 };
 struct G_7D58 { int z[8]; int a[8]; int b[8]; int n; struct R_7D58 r[16]; };
 extern struct G_7D58 SPCHI_requestState_7D58 __asm__("SPCHI_requestState");
-void SPCHI_freeRequest(unsigned int);
 
 /**
  * Prunes a channel's queue before speech request @p idx plays.
@@ -1538,13 +1504,7 @@ struct G_7EC8 { int z[8]; int a[8]; int b[8]; int n; struct R_7EC8 r[16]; };
 extern struct G_7EC8 SPCHI_requestState_7EC8 __asm__("SPCHI_requestState");
 struct S_7EC8 { int a; int b; int c; int (*fn)(struct K_7EC8 *); };
 extern struct S_7EC8 SPCHI_hooks_7EC8 __asm__("SPCHI_hooks");
-int SPCHI_pickNextRequest(int idx);
-void SPCHI_freeRequest(unsigned int);
-void SPCHI_pruneChannelQueue(int idx);
-void SPCHI_resetPlayList(void);
-int SPCHI_buildRequest(int);
 
-int SPCH_startNextRequest_7EC8(int a) __asm__("SPCH_startNextRequest");
 /**
  * Starts the next queued speech on channel @p channel; returns the build result (0 when nothing started).
  *
@@ -1556,7 +1516,7 @@ int SPCH_startNextRequest_7EC8(int a) __asm__("SPCH_startNextRequest");
  * @param channel  the channel
  * @return the last SPCHI_buildRequest result, 0 when none
  */
-int SPCH_startNextRequest_7EC8(int channel) {
+int SPCH_startNextRequest(int channel) {
     int result = 0;
     int done = 0;
     int idx, approved, chainIdx;
@@ -1593,7 +1553,6 @@ out:
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCH_makeKey);
 #ifdef SKIP_ASM
-
 /**
  * Packs a speech key: @p bankId in byte 3, @p subId in byte 2 and @p entryId in the low halfword (the bank entry id). The two
  * bytes are matched against a bank's +0x8 and +0x9 ids (SPCHI_findBankEntry).
@@ -1615,8 +1574,6 @@ int SPCH_makeKey(int bankId, int subId, int entryId) {
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCH_getQueuedCount);
 #ifdef SKIP_ASM
-extern int SPCHI_requestState_8028[128] __asm__("SPCHI_requestState");
-
 /**
  * Returns the number of speech requests queued on a channel (SPCHI_requestState [@p channel]).
  *
@@ -1624,18 +1581,13 @@ extern int SPCHI_requestState_8028[128] __asm__("SPCHI_requestState");
  * @return the count
  */
 int SPCH_getQueuedCount(int channel) {
-    return SPCHI_requestState_8028[channel];
+    return SPCHI_requestState[channel];
 }
 #endif
 
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCH_updateChannel);
 #ifdef SKIP_ASM
-extern int SPCHI_inUpdateFlag_8040 __asm__("SPCHI_inUpdateFlag");
-int SPCHI_hasPlayList_8040(int) __asm__("SPCHI_hasPlayList");
-int SPCH_startNextRequest_8040(int) __asm__("SPCH_startNextRequest");
-int SPCHI_playList_8040(int) __asm__("SPCHI_playList");
-
 /**
  * Updates speech channel @p channel: when its play list still has lines (SPCHI_hasPlayList) or a new request starts
  * (SPCH_startNextRequest), plays the list (SPCHI_playList). Guarded against re-entry by SPCHI_inUpdateFlag.
@@ -1645,13 +1597,13 @@ int SPCHI_playList_8040(int) __asm__("SPCHI_playList");
  */
 int SPCH_updateChannel(int channel) {
     int result = 0;
-    if (SPCHI_inUpdateFlag_8040 == 0) {
-        SPCHI_inUpdateFlag_8040 = 1;
-        if (SPCHI_hasPlayList_8040(channel) != 0 || SPCH_startNextRequest_8040(channel) != 0) {
-            result = SPCHI_playList_8040(channel);
+    if (SPCHI_inUpdateFlag == 0) {
+        SPCHI_inUpdateFlag = 1;
+        if (SPCHI_hasPlayList(channel) != 0 || SPCH_startNextRequest(channel) != 0) {
+            result = SPCHI_playList(channel);
         }
     }
-    SPCHI_inUpdateFlag_8040 = 0;
+    SPCHI_inUpdateFlag = 0;
     return result;
 }
 #endif
@@ -1661,11 +1613,6 @@ INCLUDE_ASM("ealib/seg_2D7498", SPCH_playLatestRequest);
 #ifdef SKIP_ASM
 struct G_80B0 { int z[8]; unsigned int a[8]; unsigned int b[8]; };
 extern struct G_80B0 SPCHI_requestState_80B0 __asm__("SPCHI_requestState");
-extern int SPCHI_inUpdateFlag_80B0 __asm__("SPCHI_inUpdateFlag");
-void SPCHI_resetPlayList(void);
-int SPCHI_buildRequest(int);
-void SPCHI_freeRequest(unsigned int);
-void SPCHI_playList(int);
 
 /**
  * Plays channel @p x's latest speech request at once: when both of its request words (+0x20, +0x40) are valid, the play
@@ -1675,11 +1622,11 @@ void SPCHI_playList(int);
  * @param x  the channel
  */
 void SPCH_playLatestRequest(int x) {
-    if (SPCHI_inUpdateFlag_80B0 == 0) {
+    if (SPCHI_inUpdateFlag == 0) {
         unsigned int headReq = SPCHI_requestState_80B0.a[x];
         unsigned int latestReq = SPCHI_requestState_80B0.b[x];
         int ok;
-        SPCHI_inUpdateFlag_80B0 = 1;
+        SPCHI_inUpdateFlag = 1;
         ok = 1;
         if (headReq >= 16) ok = 0;
         if (latestReq >= 16) ok = 0;
@@ -1693,15 +1640,13 @@ void SPCH_playLatestRequest(int x) {
             }
         }
     }
-    SPCHI_inUpdateFlag_80B0 = 0;
+    SPCHI_inUpdateFlag = 0;
 }
 #endif
 
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCH_setChannelMode);
 #ifdef SKIP_ASM
-extern int SPCHI_channelModes_8158[128] __asm__("SPCHI_channelModes");
-
 /**
  * Sets a speech channel's mode (SPCHI_channelModes [@p channel]); mode 1 makes SPCHI_pickRequest enforce the bank's priority threshold
  * for flagged requests.
@@ -1710,15 +1655,13 @@ extern int SPCHI_channelModes_8158[128] __asm__("SPCHI_channelModes");
  * @param channel  the channel
  */
 void SPCH_setChannelMode(int mode, int channel) {
-    SPCHI_channelModes_8158[channel] = mode;
+    SPCHI_channelModes[channel] = mode;
 }
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2D7498", SPCH_startNextRequestChannel0);
 #ifdef SKIP_ASM
-extern void SPCH_startNextRequest(int);
-
 /**
  * Starts the next queued speech on channel 0 (SPCH_startNextRequest(0)) and discards the result.
  */
@@ -1730,24 +1673,19 @@ void SPCH_startNextRequestChannel0(void) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2D7498", SPCH_updateChannel0);
 #ifdef SKIP_ASM
-extern int SPCH_startNextRequest_8190(int) __asm__("SPCH_startNextRequest");
-extern void SPCHI_playList(int);
-extern int SPCHI_hasPlayList(int);
-extern int SPCHI_inUpdateFlag_484C __asm__("SPCHI_inUpdateFlag");
-
 /**
  * Updates speech channel 0 (the body of SPCH_updateChannel for channel 0, without a result).
  */
 void SPCH_updateChannel0(void) {
-    if (SPCHI_inUpdateFlag_484C == 0) {
-        SPCHI_inUpdateFlag_484C = 1;
+    if (SPCHI_inUpdateFlag == 0) {
+        SPCHI_inUpdateFlag = 1;
         if (SPCHI_hasPlayList(0) != 0) {
             SPCHI_playList(0);
-        } else if (SPCH_startNextRequest_8190(0) != 0) {
+        } else if (SPCH_startNextRequest(0) != 0) {
             SPCHI_playList(0);
         }
     }
-    SPCHI_inUpdateFlag_484C = 0;
+    SPCHI_inUpdateFlag = 0;
 }
 #endif
 
@@ -1794,8 +1732,6 @@ done:
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCHI_clearBanks);
 #ifdef SKIP_ASM
-extern int SPCHI_bankSlots_8278[] __asm__("SPCHI_bankSlots");
-
 /**
  * Clears the 8 speech bank slots (SPCHI_bankSlots: data and key).
  */
@@ -1804,7 +1740,7 @@ void SPCHI_clearBanks(void) {
     int var_3;
 
     var_3 = 7;
-    var_2 = SPCHI_bankSlots_8278;
+    var_2 = SPCHI_bankSlots;
     do {
         var_2[0] = 0;
         var_3 -= 1;
@@ -2060,8 +1996,6 @@ INCLUDE_ASM("ealib/seg_2D7498", func_003D8598);
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCHI_meetsConditions);
 #ifdef SKIP_ASM
-int SPCHI_getBankUsage(SPCHKEY *arg0, unsigned char **arg1);
-
 /**
  * Returns whether a set of tag values meets a rule's column conditions (up to 4; a rule with 5 or more fails).
  *
@@ -2197,9 +2131,7 @@ INCLUDE_ASM("ealib/seg_2D7498", func_003D88C8);
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCHI_orderOptionsByWeight);
 #ifdef SKIP_ASM
-extern unsigned int SPCHI_weightScaleTable_8CB0[] __asm__("SPCHI_weightScaleTable");
-
-#define WEIGHT_8CB0(p) ((*(p) & 0x1F) * SPCHI_weightScaleTable_8CB0[*(p) >> 5])
+#define WEIGHT_8CB0(p) ((*(p) & 0x1F) * SPCHI_weightScaleTable[*(p) >> 5])
 
 /**
  * Orders the options of a set by weighted random draw, without repeats, into @p out.
@@ -2252,7 +2184,6 @@ INCLUDE_ASM("ealib/seg_2D7498", SPCHI_checkVariables);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern unsigned char **SPCHI_tableSlots_8E58 __asm__("SPCHI_tableSlots");      /* shape table, SPCHI_tableSlotCount entries */
-int SPCHI_readRow(unsigned char *shp, int idx, struct sShapeInfo *out);
 
 /**
  * Checks a phrase's chosen rows against its shared variables: returns 1 when they agree, 0 on a conflict or an
@@ -2340,11 +2271,6 @@ out:
 INCLUDE_ASM("ealib/seg_2D7498", SPCHI_buildCandidates);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int SPCHI_matchFlags(unsigned char a, unsigned char b, unsigned char *p);
-extern int SPCHI_findTableById(unsigned short arg0);
-extern int SPCHI_findTableBySubId(unsigned short arg0, unsigned short arg1);
-extern int SPCHI_isTableEntryInRange(int arg0, unsigned int arg1);
-extern int func_003D88C8(struct sSelSet *, unsigned char *, struct sSel *, struct sCond *, struct sTblEnt *);
 
 
 static __inline__ int modeOk_9088(void *arg0, int arg1) {
@@ -2502,8 +2428,6 @@ INCLUDE_ASM("ealib/seg_2D7498", SPCHI_findFittingCombination);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern unsigned char **SPCHI_tableSlots_93C0 __asm__("SPCHI_tableSlots");      /* shape table, SPCHI_tableSlotCount entries */
-extern int SPCHI_bufferSize_93C0 __asm__("SPCHI_bufferSize");
-int SPCHI_readRow(unsigned char *shp, int idx, struct sShapeInfo *out);
 /* Combination search: reset every entry, then advance the odometer until the usage
    percentage fits under `thr` and the constraints (SPCHI_checkVariables) hold, or the odometer
    wraps. The helpers are the inline bodies of SPCHI_getSelectionPercent (usage percent) and
@@ -2524,8 +2448,8 @@ static inline int usage_93C0(unsigned char *a0, struct sSelSet *h) {
         }
     }
     r = 0;
-    if (SPCHI_bufferSize_93C0 != 0) {
-        r = total * 100 / SPCHI_bufferSize_93C0;
+    if (SPCHI_bufferSize != 0) {
+        r = total * 100 / SPCHI_bufferSize;
     }
     return r;
 }
@@ -2601,11 +2525,7 @@ int SPCHI_findFittingCombination(struct sLayer *phrase, struct sSelSet *selSet, 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2D7498", SPCHI_chooseRows);
 #ifdef SKIP_ASM
-extern int SPCHI_getBankUsage_95B8(SPCHKEY *, unsigned char **) __asm__("SPCHI_getBankUsage");
-extern int SPCHI_readRow_95B8(unsigned char *, int, struct sShapeInfo *) __asm__("SPCHI_readRow");
-extern int SPCHI_findFittingCombination_95B8(struct sLayer *, struct sSelSet *, int) __asm__("SPCHI_findFittingCombination");
 extern unsigned char **SPCHI_tableSlots_95B8 __asm__("SPCHI_tableSlots");
-extern int SPCHI_random(int, int);
 
 static __inline__ void shuffle_95B8(struct sLayer *l, struct sSelSet *h) {
     int i = 0;
@@ -2636,14 +2556,14 @@ static __inline__ void apply_95B8(SPCHKEY *a0, struct sSelSet *h, struct sLayer 
     int j;
     struct sCond *c;
 
-    if (SPCHI_getBankUsage_95B8(a0, &out) != 0) {
+    if (SPCHI_getBankUsage(a0, &out) != 0) {
         i = 0;
         n = l->cnt >> 2;
         for (; i < n; i++) {
             c = (struct sCond *)((int *)l + l->list[i]);
             for (j = 0; j < c->n; j++) {
                 if (c->a[j] == 0xFE && !(c->b[j] & 0x80)) {
-                    if (SPCHI_readRow_95B8(SPCHI_tableSlots_95B8[h->ent[i].x], h->tbl[h->ent[i].cur], &o)) {
+                    if (SPCHI_readRow(SPCHI_tableSlots_95B8[h->ent[i].x], h->tbl[h->ent[i].cur], &o)) {
                         out[c->b[j]] = o.col[j];
                     }
                 }
@@ -2674,7 +2594,7 @@ int SPCHI_chooseRows(SPCHKEY *speechKey, struct sSelSet *selSet, struct sLayer *
 
     if (mode == 1 || phrase->numVars != 0) {
         shuffle_95B8(phrase, selSet);
-        ok = SPCHI_findFittingCombination_95B8(phrase, selSet, mode != 2 ? thr : 0);
+        ok = SPCHI_findFittingCombination(phrase, selSet, mode != 2 ? thr : 0);
     } else {
         ok = 1;
         n = phrase->cnt >> 2;
@@ -2697,8 +2617,6 @@ INCLUDE_ASM("ealib/seg_2D7498", SPCHI_sendPhraseLines);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern unsigned char **SPCHI_tableSlots_9830 __asm__("SPCHI_tableSlots");      /* shape table, SPCHI_tableSlotCount entries */
-extern int SPCHI_dropPlayedRowsFlag_9830 __asm__("SPCHI_dropPlayedRowsFlag");
-extern int SPCHI_bufferSize_9830 __asm__("SPCHI_bufferSize");
 /* regKey (SPCHI_getBankRegKey), tableSubId (the table's subId) and bankSubId (SPCHI_getBankSubId): names ours, from use */
 struct sFF90Msg { int id; int start; int len; SPCHKEY k; int regKey; int tableSubId; int bankSubId; };
 struct sFF90 {
@@ -2714,7 +2632,6 @@ extern struct sFF90 SPCHI_hooks_9830 __asm__("SPCHI_hooks");
 struct sPlayLine { short x; short idx; unsigned short y; short d; };
 struct G_9830 { int f0, f4, f8; struct sPlayLine q[0x30]; };
 extern struct G_9830 SPCHI_playListState_9830 __asm__("SPCHI_playListState");
-int SPCHI_readRow(unsigned char *shp, int idx, struct sShapeInfo *out);
 
 static __inline__ void clearBit_9830(unsigned char *s, int bit) {
     int n = s[4] & 0xF;
@@ -2767,7 +2684,7 @@ int SPCHI_sendPhraseLines(unsigned char *phrase, SPCHKEY *k, int firstEntry) {
                 x = listEntry->x;
                 table = SPCHI_tableSlots_9830[x];
                 y = listEntry->y;
-                if ((table[4] & 0x80) && SPCHI_dropPlayedRowsFlag_9830 != 0) {
+                if ((table[4] & 0x80) && SPCHI_dropPlayedRowsFlag != 0) {
                     clearBit_9830(table, y);
                 }
                 if (SPCHI_readRow(table, y, &rowInfo)) {
@@ -2792,8 +2709,8 @@ int SPCHI_sendPhraseLines(unsigned char *phrase, SPCHKEY *k, int firstEntry) {
             } while (cnt != 0);
         }
         pct = 0;
-        if (SPCHI_bufferSize_9830 != 0) {
-            pct = sum * 100 / SPCHI_bufferSize_9830;
+        if (SPCHI_bufferSize != 0) {
+            pct = sum * 100 / SPCHI_bufferSize;
         }
     }
     return pct;
@@ -3093,8 +3010,6 @@ void SPCHI_getBankIds(void *data, int *bankIdOut, int *subIdOut) {
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCH_setClockOffset);
 #ifdef SKIP_ASM
-extern int SPCHI_clockOffset;
-
 /**
  * Sets the speech clock offset SPCHI_clockOffset, added to the time source when SPCHI_pickRequest ages requests.
  *
@@ -3108,7 +3023,6 @@ void SPCH_setClockOffset(int timeOffset) {
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCHI_getOptionWeight);
 #ifdef SKIP_ASM
-extern unsigned int SPCHI_weightScaleTable_A3C8[] __asm__("SPCHI_weightScaleTable");
 /**
  * Returns an option's weight from its first byte: the low 5 bits times the scale SPCHI_weightScaleTable [top 3 bits] (as in
  * SPCHI_orderOptionsByWeight).
@@ -3118,7 +3032,7 @@ extern unsigned int SPCHI_weightScaleTable_A3C8[] __asm__("SPCHI_weightScaleTabl
  */
 unsigned int SPCHI_getOptionWeight(unsigned int weightByte) {
     weightByte &= 0xFF;
-    return (weightByte & 0x1F) * SPCHI_weightScaleTable_A3C8[weightByte >> 5];
+    return (weightByte & 0x1F) * SPCHI_weightScaleTable[weightByte >> 5];
 }
 #endif
 
@@ -3379,7 +3293,6 @@ int SPCHI_isTransitionAllowed(short *state, unsigned char *node, int bit) {
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCHI_addCandidate);
 #ifdef SKIP_ASM
-
 /**
  * Appends a row to a selection set's candidate list (count +0x61, at most 200; rows from +0x62).
  *
@@ -3442,8 +3355,6 @@ int SPCHI_isTableSuitable(struct sCond *sel, unsigned char *node, int *masks) {
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCHI_lengthToPercent);
 #ifdef SKIP_ASM
-extern int SPCHI_bufferSize;
-
 /**
  * Returns a length as a percentage of the speech buffer size SPCHI_bufferSize (0 when the size is 0).
  *
@@ -3464,9 +3375,7 @@ int SPCHI_lengthToPercent(int len) {
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCHI_getSelectionPercent);
 #ifdef SKIP_ASM
-extern int SPCHI_readRow_A910(unsigned char *, int, struct sShapeInfo *) __asm__("SPCHI_readRow");
 extern unsigned char **SPCHI_tableSlots_A910 __asm__("SPCHI_tableSlots");
-extern int SPCHI_bufferSize;
 
 /**
  * Returns the total length of a selection's current rows as a percentage of the speech buffer size SPCHI_bufferSize; the
@@ -3484,7 +3393,7 @@ int SPCHI_getSelectionPercent(unsigned char *phrase, struct sSelSet *selSet) {
     int cnt = phrase[4] >> 2;
 
     for (i = 0; i < cnt; i++) {
-        if (SPCHI_readRow_A910(SPCHI_tableSlots_A910[selSet->ent[i].x], selSet->tbl[selSet->ent[i].cur], &rowInfo)) {
+        if (SPCHI_readRow(SPCHI_tableSlots_A910[selSet->ent[i].x], selSet->tbl[selSet->ent[i].cur], &rowInfo)) {
             total += rowInfo.len;
         }
     }
@@ -3609,7 +3518,6 @@ INCLUDE_ASM("ealib/seg_2D7498", SPCHI_shuffleCandidates);
 #ifdef SKIP_ASM
 struct E_AB58 { char pad[4]; unsigned char off; unsigned char cnt; char pad2[2]; };
 struct H_AB58 { struct E_AB58 ent[12]; char pad[2]; unsigned char tbl[1]; };
-extern int SPCHI_random(int, int);
 
 /**
  * Shuffles each slot's candidate rows in a selection set (Fisher-Yates with SPCHI_random), as SPCHI_chooseRows does
@@ -3686,8 +3594,6 @@ int SPCHI_nextCombination(unsigned char *node, struct E_AC20 *slots) {
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCHI_pickRandomCandidate);
 #ifdef SKIP_ASM
-extern int SPCHI_random_ACA8(unsigned char, short) __asm__("SPCHI_random");
-
 /**
  * Picks a random candidate for a selection slot: current (+0x6) = first (+0x4) + SPCHI_random(count +0x5, keyed by the
  * slot's table +0x0).
@@ -3696,7 +3602,7 @@ extern int SPCHI_random_ACA8(unsigned char, short) __asm__("SPCHI_random");
  * @return 1
  */
 int SPCHI_pickRandomCandidate(struct sSel *selSlot) {
-    selSlot->cur = (signed char)(selSlot->start + SPCHI_random_ACA8(selSlot->len, selSlot->x));
+    selSlot->cur = (signed char)(selSlot->start + SPCHI_random(selSlot->len, selSlot->x));
     return 1;
 }
 #endif
@@ -3704,8 +3610,6 @@ int SPCHI_pickRandomCandidate(struct sSel *selSlot) {
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCHI_storeBoundTags);
 #ifdef SKIP_ASM
-extern int SPCHI_getBankUsage_ACE8(SPCHKEY *, unsigned char **) __asm__("SPCHI_getBankUsage");
-extern int SPCHI_readRow_ACE8(unsigned char *, int, struct sShapeInfo *) __asm__("SPCHI_readRow");
 extern unsigned char **SPCHI_tableSlots_ACE8 __asm__("SPCHI_tableSlots");
 
 /**
@@ -3724,7 +3628,7 @@ void SPCHI_storeBoundTags(SPCHKEY *speechKey, struct sSelSet *selSet, struct sLa
     int j;
     struct sCond *slotCond;
 
-    if (SPCHI_getBankUsage_ACE8(speechKey, &out) != 0) {
+    if (SPCHI_getBankUsage(speechKey, &out) != 0) {
         i = 0;
         n = phrase->cnt >> 2;
         for (; i < n; i++) {
@@ -3733,7 +3637,7 @@ void SPCHI_storeBoundTags(SPCHKEY *speechKey, struct sSelSet *selSet, struct sLa
             slotCond = (struct sCond *)((int *)phrase + phrase->list[i]);
             for (j = 0; j < slotCond->n; j++) {
                 if (slotCond->a[j] == 0xFE && !(slotCond->b[j] & 0x80)) {
-                    if (SPCHI_readRow_ACE8(SPCHI_tableSlots_ACE8[selSet->ent[i].x], selSet->tbl[selSet->ent[i].cur],
+                    if (SPCHI_readRow(SPCHI_tableSlots_ACE8[selSet->ent[i].x], selSet->tbl[selSet->ent[i].cur],
                                            &rowInfo)) {
                         out[slotCond->b[j]] = rowInfo.col[j];
                     }
@@ -3752,7 +3656,6 @@ extern unsigned char **SPCHI_tableSlots_AE48 __asm__("SPCHI_tableSlots");      /
 extern struct sFF90 SPCHI_hooks_AE48 __asm__("SPCHI_hooks");
 struct G_AE48 { int f0, f4, f8; struct sPlayLine q[0x30]; };
 extern struct G_AE48 SPCHI_playListState_AE48 __asm__("SPCHI_playListState");
-int SPCHI_readRow(unsigned char *shp, int idx, struct sShapeInfo *out);
 extern int SPCHI_getTagId_AE48(int, int) __asm__("SPCHI_getTagId");
 
 /**
@@ -3826,8 +3729,6 @@ void SPCHI_clearSelectionSet(struct sSelSet *selSet) {
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCHI_rollChance);
 #ifdef SKIP_ASM
-extern int SPCHI_random(int, int);
-
 /**
  * Rolls a percentage chance: returns 1 when SPCHI_random(100, -1) is below byte +0x1 of @p chanceRec.
  *
@@ -4074,8 +3975,6 @@ int SPCHI_templateUsesArg(unsigned char *node, int wantedId) {
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCHI_nextRandom);
 #ifdef SKIP_ASM
-extern unsigned int SPCHI_randomState_B4D0[6] __asm__("SPCHI_randomState");
-
 /**
  * Advances the speech random generator and returns its top word.
  *
@@ -4087,30 +3986,30 @@ extern unsigned int SPCHI_randomState_B4D0[6] __asm__("SPCHI_randomState");
 unsigned int SPCHI_nextRandom(void) {
     unsigned int sum, carry, n;
 
-    sum = SPCHI_randomState_B4D0[5] + SPCHI_randomState_B4D0[4];
+    sum = SPCHI_randomState[5] + SPCHI_randomState[4];
     carry = 0;
-    if (sum < SPCHI_randomState_B4D0[5] || sum < SPCHI_randomState_B4D0[4]) {
+    if (sum < SPCHI_randomState[5] || sum < SPCHI_randomState[4]) {
         carry = 1;
     }
-    SPCHI_randomState_B4D0[4] = sum;
-    sum = sum + SPCHI_randomState_B4D0[3] + carry;
-    carry = sum < SPCHI_randomState_B4D0[3];
-    SPCHI_randomState_B4D0[3] = sum;
-    sum = sum + SPCHI_randomState_B4D0[2] + carry;
-    carry = sum < SPCHI_randomState_B4D0[2];
-    SPCHI_randomState_B4D0[2] = sum;
-    n = ++SPCHI_randomState_B4D0[5];
-    sum = sum + SPCHI_randomState_B4D0[1] + carry;
-    carry = sum < SPCHI_randomState_B4D0[1];
-    SPCHI_randomState_B4D0[1] = sum;
-    sum = sum + SPCHI_randomState_B4D0[0] + carry;
-    SPCHI_randomState_B4D0[0] = sum;
+    SPCHI_randomState[4] = sum;
+    sum = sum + SPCHI_randomState[3] + carry;
+    carry = sum < SPCHI_randomState[3];
+    SPCHI_randomState[3] = sum;
+    sum = sum + SPCHI_randomState[2] + carry;
+    carry = sum < SPCHI_randomState[2];
+    SPCHI_randomState[2] = sum;
+    n = ++SPCHI_randomState[5];
+    sum = sum + SPCHI_randomState[1] + carry;
+    carry = sum < SPCHI_randomState[1];
+    SPCHI_randomState[1] = sum;
+    sum = sum + SPCHI_randomState[0] + carry;
+    SPCHI_randomState[0] = sum;
     if (n == 0) {
-        if (++SPCHI_randomState_B4D0[4] == 0) {
-            if (++SPCHI_randomState_B4D0[3] == 0) {
-                if (++SPCHI_randomState_B4D0[2] == 0) {
-                    if (++SPCHI_randomState_B4D0[1] == 0) {
-                        sum = ++SPCHI_randomState_B4D0[0];
+        if (++SPCHI_randomState[4] == 0) {
+            if (++SPCHI_randomState[3] == 0) {
+                if (++SPCHI_randomState[2] == 0) {
+                    if (++SPCHI_randomState[1] == 0) {
+                        sum = ++SPCHI_randomState[0];
                     }
                 }
             }
@@ -4126,8 +4025,6 @@ INCLUDE_ASM("ealib/seg_2D7498", SPCHI_random);
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 typedef struct { unsigned short val; unsigned short key; } Hist_B5C0;
 extern Hist_B5C0 SPCHI_randomHistory_B5C0[] __asm__("SPCHI_randomHistory");
-extern int SPCHI_randomHistoryPos;
-extern unsigned int SPCHI_nextRandom(void);
 
 /**
  * Returns a random number below @p range; with a key it tries to avoid the key's recent results.
@@ -4212,8 +4109,6 @@ struct P_B790 {
     unsigned short b;
 };
 extern struct P_B790 SPCHI_randomHistory_B790[32] __asm__("SPCHI_randomHistory");
-extern unsigned int SPCHI_randomState_B790[6] __asm__("SPCHI_randomState");
-extern int SPCHI_randomHistoryPos;
 
 /**
  * Seeds the speech random generator from @p seed (SPCHI_randomState, six words from seed + (seed << 16) and fixed constants)
@@ -4231,18 +4126,18 @@ void SPCHI_seedRandom(int seed) {
     }
     seed += seed << 16;
     state = seed + 0xF22D0E56;
-    SPCHI_randomState_B790[0] = state;
+    SPCHI_randomState[0] = state;
     state += 0x96041893;
-    SPCHI_randomState_B790[1] = state;
+    SPCHI_randomState[1] = state;
     state += 0x3DF3B646;
-    SPCHI_randomState_B790[2] = state;
+    SPCHI_randomState[2] = state;
     state += 0x40DDE76D;
-    SPCHI_randomState_B790[3] = state;
+    SPCHI_randomState[3] = state;
     state += 0x97327AE1;
-    SPCHI_randomState_B790[4] = state;
+    SPCHI_randomState[4] = state;
     state += 0xD1A9FBE7;
     SPCHI_randomHistoryPos = 0;
-    SPCHI_randomState_B790[5] = state;
+    SPCHI_randomState[5] = state;
 }
 #endif
 

@@ -53,4 +53,6 @@ CHECK_OFFSET(cBEInterface, bDataChanged, 0x004);
 CHECK_OFFSET(cBEInterface, bIsActive, 0x008);
 CHECK_SIZE(cBEInterface, 0x10);
 
+extern void* cBEInterface_vtbl[16];
+
 #endif /* BE_BEINTERFACE_H */

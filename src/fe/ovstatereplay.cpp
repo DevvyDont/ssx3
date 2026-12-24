@@ -10,12 +10,16 @@
 #include "main/ssxapp.h"
 #include "ui/uiscreen.h"
 #include "ui/uitext.h"
+#include "bx/bxutil.h"
+#include "fe/festaterewards.h"
+#include "fe/ovstatemanager.h"
+#include "fe/ovstates.h"
+#include "libc.h"
+#include "main/ssxappdtor.h"
 
 //100%
 INCLUDE_ASM("fe/ovstatereplay", cOVState_REPLAY_onWidgetCreate);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
 /**
  * Tags the replay menu's items with their choice ids and hides Save Replay for a loaded replay.
  *
@@ -79,16 +83,9 @@ extern "C" int cOVState_REPLAY_onWidgetMenu(cOVState_REPLAY* self, int pMenu, un
 //100%
 INCLUDE_ASM("fe/ovstatereplay", cOVState_REPLAY_onInputBegin);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 class cUIScreen;
 int cInput_getState(void* self, int button) __asm__("cInput_getState__FPvi");
-extern "C" void cOVStateManager_triggerOverlay(int state);
-extern int cPauseState_Flags;
-extern int cPauseState_StackIdx;
-extern int cPauseState_Stack[];
-extern int cPauseState_FlagsTable[];
 
-extern cUISoundInterface gUISoundNull;
 
 struct sMgr_20DF38 {
     char pad0[0x84];
@@ -226,7 +223,6 @@ bool cOVState_REPLAY::onInputBegin(cUIInput* basePInput)
 //100%
 INCLUDE_ASM("fe/ovstatereplay", cOVState_REPLAY_onUpdate);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void cOVState_onUpdate(cOVState* self);
 extern "C" void cOVState_REPLAY_setupCameraName(cOVState_REPLAY* self);
 extern "C" void cOVState_REPLAY_setupTicker(cOVState_REPLAY* self);
@@ -285,9 +281,7 @@ void cOVState_REPLAY::onUpdate()
 INCLUDE_ASM("fe/ovstatereplay", cOVState_REPLAY_setupCameraName);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 
-extern "C" int sprintf(char* buf, const char* fmt, ...);
 struct cUIText;
 extern int64_t str_Web_cam[];
 extern int64_t str_Manual_cam[];
@@ -331,8 +325,6 @@ void cOVState_REPLAY::setupCameraName()
 //100%
 INCLUDE_ASM("fe/ovstatereplay", cOVState_REPLAY_setupTicker);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
 /**
  * Moves the "percentcomplete" marker along the timeline to the playback position.
  *

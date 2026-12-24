@@ -49,4 +49,17 @@ extern PRINTCHANNELINFO PRINTchannellist[64];   // [O]; [R] 0x00450E08
 extern int PRINTinitialized;                    // [O]; [R] 0x00451008
 extern PRINTDEVICEINFO PRINTdevicelist[8];      // [O]; [R] 0x00451250
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+void PRINT_init(void);
+void PRINT_movechannel(int channel, int enable);
+void PRINT_movedevice(int device, int enable);
+void PRINT_setchannelstate(int channel, int enable);
+void PRINT_setdevicestate(int device, int enable);
+void PRINT_string(char* dst, const char* fmt, ...);
+#ifdef __cplusplus
+}
+#endif
+
 #endif /* EALIB_PRINTSTR_H */

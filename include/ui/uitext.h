@@ -148,4 +148,9 @@ CHECK_OFFSET(cUIText, mLineSize, 0x0BA);
 CHECK_SIZE(cUIText, 0xBC);
 RETAIL_VTABLE_ALIAS("_vt$7cUIText", "cUIText_vtbl")
 
+extern unsigned short gUSTRBackSlash;
+extern void* cUIText_vtbl[];
+
+extern "C" unsigned char* tAttrText_tAttrText(unsigned char* attr);
+
 #endif /* UI_UITEXT_H */

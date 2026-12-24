@@ -41,6 +41,7 @@
 #include "vtable.h"
 #include "be/beinterface.h"
 #include "ai/ridermetrix.h"             // tRiderStats (0xAC)
+#include "be/beintplayer.h"
 
 // tBENetworkDB: the network-game options (cBENetworkInterface::networkOpt / cBELibrary::networkDB), 0x4B0 bytes
 // ([R] submit/discard copy 0x4B0 bytes).
@@ -148,6 +149,8 @@ struct cBENetworkInterface : public cBEInterface {
     static int getRankedGameCharacterLevel() __asm__("cBENetworkInterface_getRankedGameCharacterLevel");
     static int getOverallOpponentLevel() __asm__("cBENetworkInterface_getOverallOpponentLevel");
     static void swapBraggingRecords() __asm__("cBENetworkInterface_swapBraggingRecords");
+
+    static cBEPlayerDB BackupPlayerDB[] __asm__("cBENetworkInterface_BackupPlayerDB");
 };
 
 CHECK_OFFSET(tBENetworkDB, bIsNetworkGame, 0x000);
@@ -179,5 +182,9 @@ RETAIL_VTABLE_ALIAS("_vt$19cBENetworkInterface", "cBENetworkInterface_vtbl")
 // and its static network options (cBENetworkInterface::networkOpt).
 extern cBENetworkInterface* cBENetworkInterface_instance;
 extern tBENetworkDB cBENetworkInterface_networkOpt;
+
+extern void* cBENetworkInterface_vtbl[16];
+
+void* cBENetworkInterface_getThis();
 
 #endif /* BE_BEINTNETWORK_H */

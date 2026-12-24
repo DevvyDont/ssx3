@@ -18,6 +18,10 @@
 // C struct, flat. Evidence tags: [R] the create function LobbyApi_create; [U] retail use.
 
 #include "layout.h"
+#include "common.h"
+
+struct Md5Ctx;
+struct sCipherState;
 
 // C units (ealib/seg_2DCAE8.c) name the type without the struct keyword (the CHECK lines below need it too).
 #ifndef __cplusplus
@@ -166,5 +170,40 @@ CHECK_OFFSET(LobbyApiMsgT, mKind, 0x4);
 CHECK_OFFSET(LobbyApiMsgT, mStatus, 0x8);
 CHECK_OFFSET(LobbyApiMsgT, mpTagText, 0xC);
 CHECK_SIZE(LobbyApiMsgT, 0x10);
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+extern char* LobbyMd5_hexDigits;
+extern int LobbyApi_monthDaysTable[];
+extern int LobbyCrypt_sharedStateKeyedFlag;
+extern int LobbyUtil_timeZoneOffset;
+extern unsigned int LobbyCrypt_crcTable[];
+extern unsigned int LobbyUtil_hashRangeHigh;
+extern unsigned int LobbyUtil_hashRangeLow;
+
+int LobbyApi_cancelCallbacks(void* lobby, int entryId);
+int LobbyApi_pickRoom(char* self, int limit, unsigned int mask, unsigned int val, char* name, int def);
+int LobbyApi_takeEvent(struct LobbyApiRefT* lobby);
+int LobbyCrypt_encodeText(
+        char* out, int n, unsigned char* in, unsigned char* cipherKey, int cipherKeyLen, int cipherRounds);
+short LobbyUtil_findCodeName(void* self, int key, short* list, int n, char* x, int y);
+ulong LobbyApi_calendarToSeconds(int* key);
+void LobbyApi_debugPrintf(char* self, const char* fmt, ...);
+void LobbyApi_dropConnection(struct LobbyApiRefT* lobby, int reason, int flags);
+void LobbyApi_handlePings(char* self);
+void LobbyApi_onServerPing(void* lobby, void* event);
+void LobbyApi_pingServer(struct LobbyApiRefT* lobby);
+void LobbyApi_printMessage(void* out, int* event);
+void LobbyApi_resetServerPing(struct LobbyApiRefT* lobby);
+void LobbyApi_setRoomPopulation(void* lobby, int roomId, int population);
+void LobbyCrypt_apply(struct sCipherState* cipherState, unsigned char* buf, int n);
+void LobbyCrypt_setKey(struct sCipherState* cipherState, unsigned char* key, int klen, int rounds);
+void LobbyMd5_init(unsigned int* md5Ctx);
+void LobbyMd5_transform(struct Md5Ctx* ctx);
+void* LobbyApi_queueRequest(char* lobby, int tag, int callback, int context);
+#ifdef __cplusplus
+}
+#endif
 
 #endif /* EALIB_LOBBYAPI_H */

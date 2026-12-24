@@ -29,6 +29,7 @@
 //   [O] SSX On Tour's DWARF, the sibling record tFEAsyncFile (names of the shared fields).
 
 #include "layout.h"
+#include "bx/memory.h"
 
 // tBoltFile::flags. [P] kBoltFileFlag_Done is the preview's name for 1 (pFile->flags == kBoltFileFlag_Done once a
 // file is in); the other names are ours: [U] init and release store 0, cFEBoltFileManager_loadFile starts an asynchronous load (2),
@@ -91,7 +92,6 @@ CHECK_OFFSET(tBoltFile, fileSize, 0x118);
 CHECK_OFFSET(tBoltFile, stamp, 0x11C);
 CHECK_SIZE(tBoltFile, 0x120);
 
-void operator_delete(int* p);
 
 struct cFEBoltFileManager {
     tBoltFile mFiles[10][256];      // 0x00000 [P] mFiles[charID][fileIndex] (charID < kCHAR_NUM, fileIndex <
@@ -131,6 +131,8 @@ struct cFEBoltFileManager {
     cFEBoltFileManager() __asm__("__18cFEBoltFileManager");
     ~cFEBoltFileManager();
     static void operator delete(void* p) { operator_delete((int*)p); }
+
+    static cFEBoltFileManager* instance __asm__("cFEBoltFileManager_instance");
 };
 
 CHECK_OFFSET(cFEBoltFileManager, mFiles, 0x00000);
@@ -183,11 +185,18 @@ struct cBoltFileIndexManager {
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     cBoltFileIndexManager();
+
+    static cBoltFileIndexManager* instance __asm__("cBoltFileIndexManager_instance");
 };
 
 CHECK_OFFSET(cBoltFileIndexManager, mNodes, 0x0000);
 CHECK_OFFSET(cBoltFileIndexManager, mBuckets, 0x1900);
 CHECK_OFFSET(cBoltFileIndexManager, mpFreeList, 0x1F40);
 CHECK_SIZE(cBoltFileIndexManager, 0x1F44);
+
+extern "C" int cFEBoltFileManager_requestFile(
+        void* cache, int bank, void* namep, int fileType, int async, int deferred);
+extern "C" int compareDeferredModelPartFiles(const int* firstKey, const int* secondKey);
+extern "C" int compareDeferredPartTextureFiles(const int* firstKey, const int* secondKey);
 
 #endif /* FE_FEBOLTFILEMANAGER_H */

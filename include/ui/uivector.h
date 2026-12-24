@@ -30,11 +30,13 @@
 #include "vtable.h"
 #include "ui/uithing.h"
 
+struct c2DRender;
+struct cListNode;
 struct cUIAnimation;
 struct cUIScreen;
-struct cListNode;
 struct t2Vector;
 struct tBxVertex;
+
 
 // EA's tAttrVector (On Tour DWARF: struct tAttrVector, size 0x4). Retail: tAttrVector::tAttrVector() is tAttrVector::tAttrVector
 // (clears mFill, mLoop, mNumVertices).
@@ -122,5 +124,9 @@ CHECK_OFFSET(cUIVector, mpUV, 0x088);
 CHECK_OFFSET(cUIVector, mpVertices, 0x08C);
 CHECK_SIZE(cUIVector, 0x90);
 RETAIL_VTABLE_ALIAS("_vt$9cUIVector", "cUIVector_vtbl")
+
+extern c2DRender* G2D;
+extern t2Vector kDefaultShadowOffset;
+extern void* cUIVector_vtbl[];
 
 #endif /* UI_UIVECTOR_H */

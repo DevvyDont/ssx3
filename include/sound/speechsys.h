@@ -110,6 +110,8 @@ struct cSpeechSys : virtual cStreamSys {
     void AgeRequests() __asm__("cSpeechSys_AgeRequests");
     int StartNextSpeech(int channel) __asm__("cSpeechSys_StartNextSpeech__FPvi");
     void func_002B0FE8(int i, int value) __asm__("func_002B0FE8");
+
+    static int flushingFlag __asm__("cSpeechSys_flushingFlag");
 };
 
 CHECK_OFFSET(tSpeechRequest, used, 0x00);
@@ -143,5 +145,7 @@ RETAIL_VTABLE_ALIAS("_vt$10cSpeechSys$12cBankMonitor", "cBankMonitor_vtbl")
 // The speech system inside the audio system (cSSXAudio::SpeechSys): its constructor stores itself here, its
 // destructor clears it. EA's name for it is unknown.
 extern cSpeechSys* cSpeechSys_instance;
+
+extern void* cSpeechSys_vtbl[];
 
 #endif /* SOUND_SPEECHSYS_H */

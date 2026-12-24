@@ -48,6 +48,15 @@
 #include "placementnew.h"
 #include "util/cfm_sav.h"
 #include "worldpainter/regiontypes.h"
+#include "bx/bxutil.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "dirtysock/tags.h"
+#include "fe/buypopupinfo.h"
+#include "fe/festatenetchallenge.h"
+#include "main/all_in_one_main.h"
+#include "ui/uigroup.h"
+#include "ui/uiscreen.h"
 
 //100%
 INCLUDE_ASM("main/all_in_one_main", ChallengeResponseMenu_ChallengeResponseMenu);
@@ -62,7 +71,6 @@ void cNullMenuItem_cNullMenuItem(cNullMenuItem* self, void* label)
 void cSpaceMenuItem_cSpaceMenuItem(cSpaceMenuItem* self, void* height)
     __asm__("cSpaceMenuItem_cSpaceMenuItem__FP14cSpaceMenuItemPv");
 
-extern char ChallengeResponseMenu_vtbl[];
 extern char str_You_ve_been_Challenged[];
 extern char str_by[];
 extern char str_empty_v[];
@@ -158,7 +166,6 @@ AbortMenu::AbortMenu(cDebugLobbyScreen* const& screen) : mScreen(screen), mAbort
 //100%
 INCLUDE_ASM("main/all_in_one_main", DeletePersonaMenu_setpersonas);
 #ifdef SKIP_ASM
-
 // Separate inline accessor: its own `i * 0x24` (not CSE'd with the call's address).
 static inline void setPersonaCaption(cCommandMenuItem* item, const char* name)
 {
@@ -197,9 +204,6 @@ void DeletePersonaMenu::setpersonas(LobbyMan *src)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("main/all_in_one_main", PersonaMenu_setpersonas);
 #ifdef SKIP_ASM
-
-
-
 extern "C" void DeletePersonaMenu_setpersonas(void* sub, LobbyMan* src);
 
 /**
@@ -236,8 +240,6 @@ void PersonaMenu::setpersonas(LobbyMan* src)
 //100%
 INCLUDE_ASM("main/all_in_one_main", LobbyMenu_updaterooms);
 #ifdef SKIP_ASM
-
-
 extern char str_Receiving_Room_List[];
 
 /**
@@ -276,8 +278,6 @@ void LobbyMenu::updaterooms(LobbyMan* src)
 //100%
 INCLUDE_ASM("main/all_in_one_main", RoomMenu_updateusers);
 #ifdef SKIP_ASM
-
-
 extern char str_No_users_in_room[];
 
 /**
@@ -316,8 +316,6 @@ void RoomMenu::updateusers(LobbyMan* src)
 //100%
 INCLUDE_ASM("main/all_in_one_main", tLobbyEventList_clear);
 #ifdef SKIP_ASM
-void operator_delete(int*);
-
 /**
  * Empties a std::list: frees every node and leaves the head node linked to itself.
  *
@@ -341,19 +339,11 @@ void sEventList::clear()
 //100%
 INCLUDE_ASM("main/all_in_one_main", tFEStringPtrVector_insertAux);
 #ifdef SKIP_ASM
-// PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
-void* operator_new_tagDB778(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern "C" void* func_0041610C(void* dst, const void* src, unsigned int n);
-void* cMemMan_free(void* ptr);
-void operator_delete(int*);
-
-
 static inline cBXString** sPtrVecDB778_allocate(unsigned int n)
 {
     if (n == 1)
         return (cBXString**)cMemMan_alloc(4, "StlBlock", 0x20000000, 0);
-    return (cBXString**)operator_new_tagDB778(n * 4, "StlBlock", 0x20000000, 0);
+    return (cBXString**)operator_new(n * 4, "StlBlock", 0x20000000, 0);
 }
 
 static inline void sPtrVecDB778_deallocate(cBXString** p, unsigned int n)
@@ -433,19 +423,11 @@ void tFEStringPtrVector::insertAux(cBXString** pos, cBXString* const& x)
 //100%
 INCLUDE_ASM("main/all_in_one_main", tFEPrivateMessageVector_insertAux);
 #ifdef SKIP_ASM
-// PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
-void* operator_new_tagDB918(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern "C" void* func_0041610C(void* dst, const void* src, unsigned int n);
-void* cMemMan_free(void* ptr);
-void operator_delete(int*);
-
-
 static inline cPrivateMessage** sPtrVecDB918_allocate(unsigned int n)
 {
     if (n == 1)
         return (cPrivateMessage**)cMemMan_alloc(4, "StlBlock", 0x20000000, 0);
-    return (cPrivateMessage**)operator_new_tagDB918(n * 4, "StlBlock", 0x20000000, 0);
+    return (cPrivateMessage**)operator_new(n * 4, "StlBlock", 0x20000000, 0);
 }
 
 static inline void sPtrVecDB918_deallocate(cPrivateMessage** p, unsigned int n)
@@ -527,7 +509,6 @@ void tFEPrivateMessageVector::insertAux(cPrivateMessage** pos, cPrivateMessage* 
 //100%
 INCLUDE_ASM("main/all_in_one_main", AbortMenu_onCommand);
 #ifdef SKIP_ASM
-
 /**
  * Handles the debug "Abort" menu's command: hands control back to the debug front end via cDebugLobbyScreen_abortChallenge.
  *
@@ -546,7 +527,6 @@ int AbortMenu::onCommand(cMenuItem*, int)
 //100%
 INCLUDE_ASM("main/all_in_one_main", ChallengeResponseMenu_onCommand);
 #ifdef SKIP_ASM
-
 /**
  * Handles the debug challenge menu's commands: Accept or Decline.
  *
@@ -624,7 +604,6 @@ int RoomMenu::onCommand(cMenuItem* item, int)
 //100%
 INCLUDE_ASM("main/all_in_one_main", LobbyMenu_onCommand);
 #ifdef SKIP_ASM
-
 /**
  * Handles the debug "Select Room" menu's command: joins the chosen room.
  *
@@ -650,7 +629,6 @@ int LobbyMenu::onCommand(cMenuItem* item, int)
 //100%
 INCLUDE_ASM("main/all_in_one_main", PersonaMenu_onCommand);
 #ifdef SKIP_ASM
-
 /**
  * Handles the debug "Select Persona" menu's command: selects the chosen persona.
  *
@@ -692,7 +670,6 @@ int CreatePersonaMenu::onCommand(cMenuItem*, int)
 //100%
 INCLUDE_ASM("main/all_in_one_main", DeletePersonaMenu_onCommand);
 #ifdef SKIP_ASM
-
 /**
  * Handles the debug "Delete Persona" menu's command: deletes the chosen persona.
  *
@@ -713,7 +690,6 @@ int DeletePersonaMenu::onCommand(cMenuItem* item, int)
 //100%
 INCLUDE_ASM("main/all_in_one_main", AccountDetailsMenu_onCommand);
 #ifdef SKIP_ASM
-
 /**
  * Handles the debug "Create Account" menu's command: creates an account with the typed name and password.
  *
@@ -735,7 +711,6 @@ int AccountDetailsMenu::onCommand(cMenuItem*, int)
 //100%
 INCLUDE_ASM("main/all_in_one_main", AccountDetailsMenu_onCommand1);
 #ifdef SKIP_ASM
-
 /**
  * Handles the debug "Login" menu's command: logs in with the typed name and password.
  *
@@ -760,22 +735,15 @@ INCLUDE_ASM("main/all_in_one_main", func_001DBC98);
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct sE { unsigned int id:8; int val:24; };
 static inline void sE_init(sE* self, int n) { self->id = n; self->val = n; }
-extern int kNullNameField_festates;
-extern int kNullNameField_festates_word1;
 WPR_DECLARE(festates)
 extern sE D_004A4E78;
-extern char gFlowState;
 extern int D_004A4E84;
-extern int cFEStateChallengePopup_raceSetup_v[2] __asm__("cFEStateChallengePopup_raceSetup"); // {int, int} pair (feasyncfile names it the same way)
 extern "C" void cFEFlowState_purge(void*);
 CFM_SAV_DECLARE(festates)
-extern float gSmallSize[3];
-extern float gBigSize[3];
-extern float gStaticColour[4];
-extern float gDisableColour[4];
-extern float kInvalidColour[4];
-extern float kOriginalColour[4];
-extern float kColourEnabled[4];
+extern float gSmallSize_view[3] __asm__("gSmallSize");
+extern float gBigSize_view[3] __asm__("gBigSize");
+extern float gStaticColour_view[4] __asm__("gStaticColour");
+extern float gDisableColour_view[4] __asm__("gDisableColour");
 extern float D_004C6718[4];
 extern float D_004C6728[4];
 extern float D_004C6738[4];
@@ -785,17 +753,9 @@ extern float D_004C6768[4];
 extern float D_004C6778[4];
 extern float gPopupWhite[4];
 extern float gPopupBlack[4];
-extern float gPopupBlue[4];
-extern float gtStaticColor[4];
-extern float gtNotStatic[4];
-extern float gtEnabled[4];
-extern float gtSelectedKey[4];
-extern float gtNonSelectedKey[4];
-extern float gSolidColour[4];
-extern float gFadedColour[4];
+extern float gPopupBlue_view[4] __asm__("gPopupBlue");
 extern float D_004C6828[4];
 extern float D_004C6838[4];
-void sti_001DBC98(int init, int prio) __asm__("func_001DBC98");
 /**
  * Static initializer and destructor for all_in_one_main's globals (the init/priority routine g++ emits per unit).
  *
@@ -810,7 +770,7 @@ void sti_001DBC98(int init, int prio) __asm__("func_001DBC98");
  * @param init  1 to construct, 0 to destroy
  * @param prio  initialization priority; only DEFAULT_INIT_PRIORITY does anything
  */
-void sti_001DBC98(int init, int prio)
+void func_001DBC98(int init, int prio)
 {
     if (prio == DEFAULT_INIT_PRIORITY) {
         if (init) {
@@ -819,21 +779,21 @@ void sti_001DBC98(int init, int prio)
             kNullNameField_festates = 0;
             WPR_CONSTRUCT(festates);
             sE_init(&D_004A4E78, -1);
-            gSmallSize[0] = 100.0f;
-            gSmallSize[1] = 128.0f;
-            gSmallSize[2] = 0.0f;
-            gBigSize[0] = 130.0f;
-            gBigSize[1] = 166.0f;
-            gBigSize[2] = 0.0f;
-            gStaticColour[0] = 0.5f;
+            gSmallSize_view[0] = 100.0f;
+            gSmallSize_view[1] = 128.0f;
+            gSmallSize_view[2] = 0.0f;
+            gBigSize_view[0] = 130.0f;
+            gBigSize_view[1] = 166.0f;
+            gBigSize_view[2] = 0.0f;
+            gStaticColour_view[0] = 0.5f;
             // LENS0's .B is 0.0f; a plain 0.0f here compiles differently
-            gStaticColour[1] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_festates.B;
-            gStaticColour[2] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_festates.B;
-            gStaticColour[3] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_festates.B;
-            gDisableColour[0] = 1.0f;
-            gDisableColour[1] = 0.6f;
-            gDisableColour[2] = 0.6f;
-            gDisableColour[3] = 0.6f;
+            gStaticColour_view[1] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_festates.B;
+            gStaticColour_view[2] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_festates.B;
+            gStaticColour_view[3] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_festates.B;
+            gDisableColour_view[0] = 1.0f;
+            gDisableColour_view[1] = 0.6f;
+            gDisableColour_view[2] = 0.6f;
+            gDisableColour_view[3] = 0.6f;
             kInvalidColour[0] = 1.0f;
             kInvalidColour[1] = 0.90196085f;
             kInvalidColour[2] = 0.11764707f;
@@ -872,8 +832,8 @@ void sti_001DBC98(int init, int prio)
             D_004C6768[3] = 1.0f;
             gFlowState = 0;
             D_004A4E84 = 0;
-            cFEStateChallengePopup_raceSetup_v[0] = 0;
-            cFEStateChallengePopup_raceSetup_v[1] = 0;
+            cFEStateChallengePopup::raceSetup[0] = 0;
+            cFEStateChallengePopup::raceSetup[1] = 0;
             D_004C6778[0] = 1.0f;
             D_004C6778[1] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_festates.B;
             D_004C6778[2] = 0.1f;
@@ -886,10 +846,10 @@ void sti_001DBC98(int init, int prio)
             gPopupBlack[1] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_festates.B;
             gPopupBlack[2] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_festates.B;
             gPopupBlack[3] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_festates.B;
-            gPopupBlue[0] = 1.0f;
-            gPopupBlue[1] = 0.4f;
-            gPopupBlue[2] = 0.72f;
-            gPopupBlue[3] = 0.79f;
+            gPopupBlue_view[0] = 1.0f;
+            gPopupBlue_view[1] = 0.4f;
+            gPopupBlue_view[2] = 0.72f;
+            gPopupBlue_view[3] = 0.79f;
             gtStaticColor[0] = 0.4f;
             gtStaticColor[1] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_festates.B;
             gtStaticColor[2] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_festates.B;
@@ -936,9 +896,6 @@ void sti_001DBC98(int init, int prio)
 //100%
 INCLUDE_ASM("main/all_in_one_main", cAppModule__cAppModule);
 #ifdef SKIP_ASM
-void operator_delete(int*);
-extern void* cAppModule_vtbl[];
-
 /**
  * Destroys an app module base: stores the root module vtable cAppModule_vtbl at +0x0, then frees the object when asked
  * to. The out-of-line copy of cAppModule's inline destructor (bx/appman.h), so a C function.
@@ -979,9 +936,6 @@ void cAppModule::gainFocus()
 //100%
 INCLUDE_ASM("main/all_in_one_main", cDebugScreen__cDebugScreen);
 #ifdef SKIP_ASM
-void operator_delete(int*);
-extern void* cDebugScreen_vtbl[];
-
 /**
  * Destroys a debug screen: restores cDebugScreen's vtable at +0x0, then frees the object when asked to.
  *
@@ -1065,7 +1019,6 @@ void cFont::textf(float x, float y, const char* fmt, ...)
 //100%
 INCLUDE_ASM("main/all_in_one_main", cFont_textf1);
 #ifdef SKIP_ASM
-
 /**
  * Prints formatted text with a font at a position and a temporary scale.
  *
@@ -1096,7 +1049,6 @@ void cFont::textf1(float posX, float posY, float sx, float sy, const char* fmt, 
 //100%
 INCLUDE_ASM("main/all_in_one_main", cFont_centertextf);
 #ifdef SKIP_ASM
-
 /**
  * Prints horizontally centred formatted text with a font: a printf-style wrapper around cFont_vcentertextf.
  *
@@ -1118,7 +1070,6 @@ void cFont::centertextf(float x, float y, const char* fmt, ...)
 //100%
 INCLUDE_ASM("main/all_in_one_main", cFont_righttextf);
 #ifdef SKIP_ASM
-
 /**
  * Prints right-aligned formatted text with a font: a printf-style wrapper around cFont_vrighttextf.
  *
@@ -1140,9 +1091,6 @@ void cFont::righttextf(float x, float y, const char* fmt, ...)
 //100%
 INCLUDE_ASM("main/all_in_one_main", cFECamera__cFECamera);
 #ifdef SKIP_ASM
-void operator_delete(int*);
-extern void* cSimpleCamera_vtbl[];
-
 /**
  * Destroys the front end's camera: stores cSimpleCamera's vtable at +0x90, then frees the object when asked to.
  *
@@ -1318,9 +1266,6 @@ cUIEngine* cFE::getUI()
 //100%
 INCLUDE_ASM("main/all_in_one_main", cUILocaleInterface__cUILocaleInterface);
 #ifdef SKIP_ASM
-void operator_delete(int*);
-extern void* cUILocaleInterface_vtbl[];
-
 /**
  * Destroys a UI locale interface: stores its vtable cUILocaleInterface_vtbl at +0x4, then frees the object when asked to.
  *
@@ -1341,7 +1286,6 @@ extern "C" void cUILocaleInterface__cUILocaleInterface(cUILocaleInterface* self,
 //100%
 INCLUDE_ASM("main/all_in_one_main", cUILocaleInterface_setDisplayMode);
 #ifdef SKIP_ASM
-
 /**
  * Sets the locale's display mode (the byte at +0x0) and turns the text-num-char flag on for kDisplayNumChar.
  *
@@ -1412,8 +1356,6 @@ unsigned short* cUILocaleInterface::getStringByHash(unsigned int)
 //100%
 INCLUDE_ASM("main/all_in_one_main", cFECustom_cFECustom1);
 #ifdef SKIP_ASM
-extern void* cFECustom_vtbl_CC60[] __asm__("cFECustom_vtbl");
-
 /**
  * Constructs an object with cFECustom's vtable: zeroes the word at +0x0 and stores cFECustom_vtbl at +0x4.
  *
@@ -1425,7 +1367,7 @@ void * cFECustom::cFECustom1()
 {
 #if RETAIL_VTABLES
     mpEngine = 0;
-    VPTR_OF(cUICustomInterface, this) = cFECustom_vtbl_CC60;
+    VPTR_OF(cUICustomInterface, this) = cFECustom_vtbl;
     return ((void*)this);
 #else
     return new (this) cFECustom;
@@ -1480,43 +1422,37 @@ void cFECustom::setProfileLaunchScreen(unsigned int launchScreen)
 //100%
 INCLUDE_ASM("main/all_in_one_main", cRealFE_setStartState);
 #ifdef SKIP_ASM
-extern int cRealFE_mStartState;
-
 /**
- * Sets the front end's start state, the static cRealFE_mStartState.
+ * Sets the front end's start state, the static cRealFE::mStartState.
  *
  * @param startState  the state to start the front end in
  */
 void cRealFE::setStartState(int startState) {
-    cRealFE_mStartState = startState;
+    cRealFE::mStartState = startState;
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/all_in_one_main", cRealFE_getStartState);
 #ifdef SKIP_ASM
-extern int cRealFE_mStartState;
-
 /**
- * Returns the front end's start state, the static cRealFE_mStartState.
+ * Returns the front end's start state, the static cRealFE::mStartState.
  *
- * @return cRealFE_mStartState
+ * @return cRealFE::mStartState
  */
 int cRealFE::getStartState() {
-    return cRealFE_mStartState;
+    return cRealFE::mStartState;
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/all_in_one_main", cRealFE_playAttractMovie);
 #ifdef SKIP_ASM
-extern int cRealFE_mMovieList;
-
 /**
- * Sets bit 2 (value 4) of the front end's movie flags, the static cRealFE_mMovieList.
+ * Sets bit 2 (value 4) of the front end's movie flags, the static cRealFE::mMovieList.
  */
 void cRealFE::playAttractMovie() {
-    cRealFE_mMovieList |= 4;
+    cRealFE::mMovieList |= 4;
 }
 #endif
 
@@ -1577,8 +1513,6 @@ void cUIInput::setKey(int key)
 INCLUDE_ASM("main/all_in_one_main", cDebugMenuScreen__cDebugMenuScreen);
 #ifdef SKIP_ASM
 extern "C" void cBackgroundMan__cBackgroundMan_CD00(void *, int) __asm__("_$_14cBackgroundMan");
-void operator_delete(int*);
-extern void* cDebugScreen_vtbl[];
 
 
 /**
@@ -1628,9 +1562,6 @@ extern "C" void ContinueMenu__ContinueMenu(void* object, int flags) {
 //100%
 INCLUDE_ASM("main/all_in_one_main", AccountDetailsMenu__AccountDetailsMenu1);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem(void* item, int flags) __asm__("_$_9cMenuItem");
-extern "C" void cMenu__cMenu(void* menu, int flags) __asm__("_$_5cMenu");
-
 /**
  * Destroys the debug lobby's "Login" menu (vtable AccountDetailsMenu1_vtbl, built by AccountDetailsMenu_AccountDetailsMenu1).
  *
@@ -1656,9 +1587,6 @@ extern "C" void AccountDetailsMenu__AccountDetailsMenu1(void* object, int flags)
 //100%
 INCLUDE_ASM("main/all_in_one_main", AccountDetailsMenu__AccountDetailsMenu);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem(void* item, int flags) __asm__("_$_9cMenuItem");
-extern "C" void cMenu__cMenu(void* menu, int flags) __asm__("_$_5cMenu");
-
 /**
  * Destroys the debug lobby's "Create Account" menu (vtable AccountDetailsMenu_vtbl, built by AccountDetailsMenu_AccountDetailsMenu).
  *
@@ -1684,9 +1612,6 @@ extern "C" void AccountDetailsMenu__AccountDetailsMenu(void* object, int flags) 
 //100%
 INCLUDE_ASM("main/all_in_one_main", AccountMenu__AccountMenu);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem(void* item, int flags) __asm__("_$_9cMenuItem");
-extern "C" void cMenu__cMenu(void* menu, int flags) __asm__("_$_5cMenu");
-
 // The rows of an embedded account menu (the same teardown as AccountDetailsMenu__AccountDetailsMenu, flags 2).
 static inline void destroyAccountDetailsMenu(AccountDetailsMenu* m)
 {
@@ -1725,8 +1650,6 @@ extern "C" void AccountMenu__AccountMenu(AccountMenu* self, int flags)
 INCLUDE_ASM("main/all_in_one_main", DeletePersonaMenu__DeletePersonaMenu);
 #ifdef SKIP_ASM
 struct VEnt { short delta; short idx; void (*fn)(void*, int); };
-extern "C" void cMenuItem__cMenuItem(void* item, int flags) __asm__("_$_9cMenuItem");
-extern "C" void cMenu__cMenu(void* menu, int flags) __asm__("_$_5cMenu");
 
 /**
  * Destroys the debug lobby's "Delete Persona" menu (vtable DeletePersonaMenu_vtbl, built by DeletePersonaMenu_DeletePersonaMenu).
@@ -1760,9 +1683,6 @@ extern "C" void DeletePersonaMenu__DeletePersonaMenu(DeletePersonaMenu* self, in
 //100%
 INCLUDE_ASM("main/all_in_one_main", CreatePersonaMenu__CreatePersonaMenu);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem(void* item, int flags) __asm__("_$_9cMenuItem");
-extern "C" void cMenu__cMenu(void* menu, int flags) __asm__("_$_5cMenu");
-
 /**
  * Destroys the debug lobby's "Create Persona" menu (vtable CreatePersonaMenu_vtbl, built by CreatePersonaMenu_CreatePersonaMenu).
  *
@@ -1868,7 +1788,6 @@ PersonaMenu::~PersonaMenu()
 //100%
 INCLUDE_ASM("main/all_in_one_main", LobbyMenu__LobbyMenu);
 #ifdef SKIP_ASM
-
 /**
  * Destroys the debug lobby's "Select Room" menu (vtable LobbyMenu_vtbl, built by LobbyMenu_LobbyMenu).
  *
@@ -1900,7 +1819,6 @@ extern "C" void LobbyMenu__LobbyMenu(LobbyMenu* self, int flags) {
 //100%
 INCLUDE_ASM("main/all_in_one_main", RoomMenu__RoomMenu);
 #ifdef SKIP_ASM
-
 /**
  * Destroys the debug lobby's "Room Occupants" menu (vtable RoomMenu_vtbl, built by RoomMenu_RoomMenu).
  *
@@ -1932,7 +1850,6 @@ extern "C" void RoomMenu__RoomMenu(RoomMenu* self, int flags) {
 //100%
 INCLUDE_ASM("main/all_in_one_main", ChatMenu__ChatMenu);
 #ifdef SKIP_ASM
-
 /**
  * Destroys the debug lobby's "Chat Menu" (vtable ChatMenu_vtbl, built by ChatMenu_ChatMenu).
  *
@@ -1964,9 +1881,6 @@ extern "C" void ChatMenu__ChatMenu(ChatMenu* self, int flags) {
 //100%
 INCLUDE_ASM("main/all_in_one_main", ChallengeResponseMenu__ChallengeResponseMenu);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem(void* item, int flags) __asm__("_$_9cMenuItem");
-extern "C" void cMenu__cMenu(void* menu, int flags) __asm__("_$_5cMenu");
-
 /**
  * Destroys the debug lobby's challenge menu (vtable ChallengeResponseMenu_vtbl, built by ChallengeResponseMenu_ChallengeResponseMenu).
  *
@@ -1992,9 +1906,6 @@ extern "C" void ChallengeResponseMenu__ChallengeResponseMenu(void* object, int f
 //100%
 INCLUDE_ASM("main/all_in_one_main", AbortMenu__AbortMenu);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem__cMenuItem(void* item, int flags) __asm__("_$_9cMenuItem");
-extern "C" void cMenu__cMenu(void* menu, int flags) __asm__("_$_5cMenu");
-
 /**
  * Destroys the debug lobby's "Abort" menu (vtable AbortMenu_vtbl, built by AbortMenu_AbortMenu): its one item, then the menu.
  *
@@ -2121,8 +2032,6 @@ extern "C" unsigned short *tAttrScreen_tAttrScreen(unsigned short *attr) {
 //100%
 INCLUDE_ASM("main/all_in_one_main", cScreenKeyboard__cScreenKeyboard);
 #ifdef SKIP_ASM
-extern "C" void cUIScreen__cUIScreen(cUIScreen* self, int flags);
-
 /**
  * Destroys an on-screen keyboard (vtable cScreenKeyboard_vtbl): chains straight to cUIScreen__cUIScreen.
  *
@@ -2139,9 +2048,6 @@ INCLUDE_ASM("main/all_in_one_main", cScreenKeyboard_cScreenKeyboard);
 #ifdef SKIP_ASM
 extern "C" void cList_cList(void *);
 extern "C" int cUIThing_cUIThing(void *, int, int);
-extern int cScreenKeyboard_vtbl[];
-extern int cUIScreen_vtbl[];
-extern int cUIGroup_vtbl[];
 
 #if RETAIL_VTABLES
 /**
@@ -2299,7 +2205,6 @@ void cScreenKeyboard::cursorLeft()
 INCLUDE_ASM("main/all_in_one_main", cFEState_cFEState);
 #ifdef SKIP_ASM
 extern "C" void cUIState_cUIState_D6A8(void*, int) __asm__("cUIState_cUIState");
-extern void* cFEState_vtbl[];
 
 /**
  * Constructs a front-end state with no UI engine: runs cUIState's constructor (cUIState_cUIState) with a null engine, then
@@ -2322,7 +2227,6 @@ extern "C" void* cFEState_cFEState(cFEState* self) {
 INCLUDE_ASM("main/all_in_one_main", cFEState_cFEState1);
 #ifdef SKIP_ASM
 extern "C" void cUIState_cUIState_D6E0(void*) __asm__("cUIState_cUIState");
-extern void* cFEState_vtbl[];
 
 /**
  * Constructs a front-end state for a UI engine: runs cUIState's one-argument constructor (cUIState_cUIState), then stores
@@ -2348,7 +2252,6 @@ extern "C" void* cFEState_cFEState1(cFEState* self, cUIEngine* engine) {
 INCLUDE_ASM("main/all_in_one_main", cFEState_cFEState2);
 #ifdef SKIP_ASM
 extern "C" void cUIState_cUIState1_D718(void*) __asm__("cUIState_cUIState1");
-extern void* cFEState_vtbl[];
 
 /**
  * Constructs a front-end state for a UI engine and a parent state: runs cUIState's two-argument constructor
@@ -2375,7 +2278,6 @@ extern "C" void* cFEState_cFEState2(cFEState* self, cUIEngine* engine, cUIState*
 INCLUDE_ASM("main/all_in_one_main", cFEState__cFEState);
 #ifdef SKIP_ASM
 extern "C" void* cUIState__cUIState_DD750(void*) __asm__("_$_8cUIState");
-extern void* cFEState_vtbl[];
 
 /**
  * Destroys a front-end state: restores cFEState's vtable cFEState_vtbl at +0x8 and runs cUIState's destructor
@@ -3279,7 +3181,6 @@ int cPopupInfo::getDeferEventsFlag()
 //100%
 INCLUDE_ASM("main/all_in_one_main", cScreenPopup_cScreenPopup1);
 #ifdef SKIP_ASM
-
 /**
  * Constructs a screen popup with no engine and no parent (the default constructor).
  *
@@ -3366,7 +3267,6 @@ int cScreenPopup::isShowing()
 //100%
 INCLUDE_ASM("main/all_in_one_main", cUIStateBuyPopup_cUIStateBuyPopup1);
 #ifdef SKIP_ASM
-
 /**
  * Constructs a buy popup with no engine and no parent (the default constructor).
  *
@@ -3454,8 +3354,6 @@ void cUIStateBuyPopup::initBuySong(int songName, int cost, int money)
 //100%
 INCLUDE_ASM("main/all_in_one_main", cUIStateBuyPopup_initBuyReward);
 #ifdef SKIP_ASM
-extern "C" void cBuyPopupInfo_initBuyReward(cBuyPopupInfo* info, int kind, int rewardName, int cost, int money);
-
 /**
  * Sets the buy popup up to buy a reward item: calls cBuyPopupInfo_initBuyReward on the description at +0x48, which
  * fills it with the item name and the "kT_CMNItemColon" / "kT_OVRCMNBuyItem" texts.
@@ -3467,14 +3365,13 @@ extern "C" void cBuyPopupInfo_initBuyReward(cBuyPopupInfo* info, int kind, int r
  */
 void cUIStateBuyPopup::initBuyReward(int kind, int rewardName, int cost, int money)
 {
-    cBuyPopupInfo_initBuyReward(&mInfo, kind, rewardName, cost, money);
+    cBuyPopupInfo_initBuyReward((int*)(&mInfo), kind, rewardName, cost, money);
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/all_in_one_main", cFEMemCard_isSavePressed);
 #ifdef SKIP_ASM
-
 /**
  * Reports whether Save was pressed on the current memory-card screen: returns the word at +0x1DC of
  * cFEMemCard_mInstance.
@@ -3491,7 +3388,6 @@ int cFEMemCard::isSavePressed() {
 //100%
 INCLUDE_ASM("main/all_in_one_main", cFEMemCard_isLoadPressed);
 #ifdef SKIP_ASM
-
 /**
  * Reports whether Load was pressed on the current memory-card screen: returns the word at +0x1F4 of
  * cFEMemCard_mInstance.
@@ -3508,7 +3404,6 @@ int cFEMemCard::isLoadPressed() {
 //100%
 INCLUDE_ASM("main/all_in_one_main", cFEMemCard_isDeletePressed);
 #ifdef SKIP_ASM
-
 /**
  * Reports whether Delete was pressed on the current memory-card screen: returns the word at +0x1E0 of
  * cFEMemCard_mInstance.
@@ -3525,7 +3420,6 @@ int cFEMemCard::isDeletePressed() {
 //100%
 INCLUDE_ASM("main/all_in_one_main", cFEMemCard_isCancelPressed);
 #ifdef SKIP_ASM
-
 /**
  * Reports whether Cancel was pressed on the current memory-card screen, and consumes it.
  *
@@ -3546,7 +3440,6 @@ int cFEMemCard::isCancelPressed() {
 //100%
 INCLUDE_ASM("main/all_in_one_main", cFEMemCard_isOWPressed);
 #ifdef SKIP_ASM
-
 /**
  * Reports whether Overwrite was confirmed on the current memory-card screen: returns the word at +0x1F0 of
  * cFEMemCard_mInstance.
@@ -3563,7 +3456,6 @@ int cFEMemCard::isOWPressed() {
 //100%
 INCLUDE_ASM("main/all_in_one_main", cFEMemCard_isDeviceSelected);
 #ifdef SKIP_ASM
-
 /**
  * Reports whether a memory-card device is selected: returns the word at +0x1A8 of cFEMemCard_mInstance.
  *
@@ -3580,7 +3472,6 @@ int cFEMemCard::isDeviceSelected() {
 //100%
 INCLUDE_ASM("main/all_in_one_main", cFEMemCard_isNextMCPressed);
 #ifdef SKIP_ASM
-
 /**
  * Reports whether the next memory card was requested, and consumes it.
  *
@@ -3601,7 +3492,6 @@ int cFEMemCard::isNextMCPressed() {
 //100%
 INCLUDE_ASM("main/all_in_one_main", cFEMemCard_isPrevMCPressed);
 #ifdef SKIP_ASM
-
 /**
  * Reports whether the previous memory card was requested, and consumes it.
  *
@@ -3622,7 +3512,6 @@ int cFEMemCard::isPrevMCPressed() {
 //100%
 INCLUDE_ASM("main/all_in_one_main", cFEMemCard_isFormatPressed);
 #ifdef SKIP_ASM
-
 /**
  * Reports whether Format was confirmed on the current memory-card screen: returns the word at +0x1E8 of
  * cFEMemCard_mInstance.
@@ -3639,7 +3528,6 @@ int cFEMemCard::isFormatPressed() {
 //100%
 INCLUDE_ASM("main/all_in_one_main", cFEMemCard_callbackIsRetryPressed);
 #ifdef SKIP_ASM
-
 /**
  * Reports whether Retry was pressed on the current memory-card screen, and consumes it.
  *
@@ -3784,15 +3672,13 @@ cFEPopupConfirm::~cFEPopupConfirm()
 //100%
 INCLUDE_ASM("main/all_in_one_main", cFEPopupConfirm_setUsePreFE);
 #ifdef SKIP_ASM
-extern int cFEPopupConfirm_mUsePreFE;
-
 /**
- * Sets the static cFEPopupConfirm_mUsePreFE flag.
+ * Sets the static cFEPopupConfirm::mUsePreFE flag.
  *
  * @param usePreFe  the new flag value
  */
 void cFEPopupConfirm::setUsePreFE(bool usePreFe) {
-    cFEPopupConfirm_mUsePreFE = usePreFe;
+    cFEPopupConfirm::mUsePreFE = usePreFe;
 }
 #endif
 
@@ -4064,7 +3950,6 @@ void cFEStateProfileLoad::setQuitPath(int action)
 //100%
 INCLUDE_ASM("main/all_in_one_main", cKeyboardPopup_cKeyboardPopup1);
 #ifdef SKIP_ASM
-
 /**
  * Constructs an on-screen keyboard popup with no engine and no parent (the default constructor).
  *
@@ -4483,7 +4368,6 @@ cFEStateCredits::cFEStateCredits() : cFEState(0)
 //100%
 INCLUDE_ASM("main/all_in_one_main", cFEStateEventSelect_cFEStateEventSelect);
 #ifdef SKIP_ASM
-
 /**
  * Constructs the event select state with no engine.
  *
@@ -4671,7 +4555,6 @@ cFEStateBonusMaterial::~cFEStateBonusMaterial()
 //100%
 INCLUDE_ASM("main/all_in_one_main", cFEStateNet_cFEStateNet1);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern char str_sp_E7B0[] __asm__("str_sp");
 
 /**
@@ -4737,30 +4620,26 @@ extern "C" int func_001DE870(void) {
 //100%
 INCLUDE_ASM("main/all_in_one_main", cFEStateNet_getFEPath);
 #ifdef SKIP_ASM
-extern int cFEStateNet_fePath;
-
 /**
- * Returns the front end's path, the global cFEStateNet_fePath.
+ * Returns the front end's path, the global cFEStateNet::fePath.
  *
- * @return cFEStateNet_fePath
+ * @return cFEStateNet::fePath
  */
 int cFEStateNet::getFEPath() {
-    return cFEStateNet_fePath;
+    return cFEStateNet::fePath;
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/all_in_one_main", cFEStateNet_fePathIsOnline);
 #ifdef SKIP_ASM
-extern int cFEStateNet_fePath;
-
 /**
- * Tells whether the front end is on the online path: returns cFEStateNet_fePath == cFEStateNet::kFEPathOnline.
+ * Tells whether the front end is on the online path: returns cFEStateNet::fePath == cFEStateNet::kFEPathOnline.
  *
- * @return true when cFEStateNet_fePath is cFEStateNet::kFEPathOnline, otherwise false
+ * @return true when cFEStateNet::fePath is cFEStateNet::kFEPathOnline, otherwise false
  */
 bool cFEStateNet::fePathIsOnline() {
-    return cFEStateNet_fePath == cFEStateNet::kFEPathOnline;
+    return cFEStateNet::fePath == cFEStateNet::kFEPathOnline;
 }
 #endif
 
@@ -4940,8 +4819,6 @@ cFEPopupOptionReset::~cFEPopupOptionReset()
 //100%
 INCLUDE_ASM("main/all_in_one_main", cFEPopupOptionReset_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
 /**
  * Opens the options-reset popup's screen: looks up the screen "111resetopts" and starts it from frame 0.
  *
@@ -4989,8 +4866,6 @@ int cFEPopupOptionReset::onWidgetMenu(cUIMenu* menu, unsigned int key, unsigned 
 //100%
 INCLUDE_ASM("main/all_in_one_main", cFEPopupOptionReset_onWidgetEvent);
 #ifdef SKIP_ASM
-int GetHashValue32(const char*) __asm__("GetHashValue32__FPc");
-
 /**
  * Handles a button press on the options-reset popup: "yes" accepts, "no" declines, and either closes the popup.
  *

@@ -20,13 +20,15 @@
 // then moves one state on when done (4, 8, 12, 16) or two on when it failed; 20 / 21 / 22 format results.
 
 #include "layout.h"
+#include "bx/memory.h"
+
+struct cPS2MemCard;
 
 // TibExtMemAlloc's alignment argument (uAlign). [P] the preview's TibExtMemAlloc (sharedloginman.cpp; the function
 // retail's TibExtMemAlloc pairs with) asserts "(uAlign == TIBMEM_ALIGN4) || (uAlign == TIBMEM_ALIGN32)" against 4 and
 // 32; [U] retail's callers pass 4, and 32 selects the other heap flags.
 enum { TIBMEM_ALIGN4 = 4, TIBMEM_ALIGN32 = 32 };
 
-void operator_delete(int* p);
 
 struct cSharedLoginMan {
     int mState;                     // 0x0 [R] init 1, shutdown 0; [U] the state machine above; the front end's
@@ -78,5 +80,20 @@ struct tSharedLoginAccount {
 CHECK_OFFSET(tSharedLoginAccount, strAccountPassword, 0x11);
 CHECK_SIZE(tSharedLoginAccount, 0x24);
 extern tSharedLoginAccount AccountData;
+
+extern char sharedlogin_accountIconData[];
+extern char sharedlogin_cardCallbackTable[];
+extern char sharedlogin_dirEntryName[];
+extern cPS2MemCard* sharedlogin_memCard;
+extern int MemCardDevice;
+extern int sharedlogin_cardCheckedFlag;
+extern int sharedlogin_cardCheckRetryCount;
+extern int sharedlogin_cardOp;
+extern int* SharedLoginMan;
+
+extern "C" int sharedlogin_cardMapError(int err);
+extern "C" void cSharedLoginMan_update(int* state);
+extern "C" void sharedlogin_setAccountName(const char* name);
+extern "C" void sharedlogin_setAccountPassword(const char* name);
 
 #endif /* ONLINE_SHAREDLOGINMAN_H */

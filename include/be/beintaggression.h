@@ -69,4 +69,8 @@ RETAIL_VTABLE_ALIAS("_vt$22cBEAggressionInterface", "cBEAggressionInterface_vtbl
 // The one aggression interface (On Tour: cBEAggressionInterface::instance), created by cBEAggressionInterface_getThis.
 extern cBEAggressionInterface* cBEAggressionInterface_instance;
 
+extern void* cBEAggressionInterface_vtbl[16];
+
+void* cBEAggressionInterface_getThis();
+
 #endif /* BE_BEINTAGGRESSION_H */

@@ -2,12 +2,12 @@
 #include "vtable.h"
 #include "camera/cameraalgolist.h"
 #include "camera/cameraalgorithms.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
 
 //100%
 INCLUDE_ASM("camera/cameraalgolist", cCameraAlgoList_insert);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-
 /**
  * Adds a camera algorithm to the front of an algorithm list with a target blend weight.
  *
@@ -45,8 +45,6 @@ void cCameraAlgoList::insert(cCameraAlgorithm* algo, float w, bool owned)
 //100%
 INCLUDE_ASM("camera/cameraalgolist", cCameraAlgoList_remove);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-
 // A node's inline destructor: deletes the algorithm when the node owns it (its virtual destructor), then the node.
 static inline void deleteNode_K2b(cCameraAlgoListNode* n)
 {
@@ -89,8 +87,6 @@ cCameraAlgoListNode* cCameraAlgoList::remove(cCameraAlgoListNode* n)
 //100%
 INCLUDE_ASM("camera/cameraalgolist", cCameraAlgoList_removeAll);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-
 // A node's inline destructor (see cCameraAlgoList_remove).
 static inline void deleteNode_RA(cCameraAlgoListNode* n)
 {

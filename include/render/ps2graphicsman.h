@@ -33,6 +33,10 @@
 
 struct cPS2DeferManager;
 struct cTextureMan;
+struct sPartGsCtx;
+struct sPartGsPos;
+struct sPartGsVtx;
+
 
 // A GS pixel storage format: the PSM field of the GS FRAME / ZBUF / TEX0 / BITBLTBUF registers (names ours, after the
 // PSM names the GS documentation and the existing notes use). [U] the display modes' formats
@@ -625,6 +629,14 @@ public:
     static int GS_ID() __asm__("cPS2GraphicsMan_GS_ID");
     static int GetCurrentField() __asm__("cPS2GraphicsMan_GetCurrentField");
     static int WaitVSync() __asm__("cPS2GraphicsMan_WaitVSync");
+
+    static char depthFogTableArray[] __asm__("cPS2GraphicsMan_depthFogTableArray");
+    static char intcHandlerTable[] __asm__("cPS2GraphicsMan_intcHandlerTable");
+    static int trailRibbonFirstFlag __asm__("cPS2GraphicsMan_trailRibbonFirstFlag");
+    static int triStripFirstFlag __asm__("cPS2GraphicsMan_triStripFirstFlag");
+    static int wakeRibbonFirstFlag __asm__("cPS2GraphicsMan_wakeRibbonFirstFlag");
+    static t4Vector vifMaskPath3Quad __asm__("cPS2GraphicsMan_vifMaskPath3Quad");
+    static ulong flipPacketBuffer[] __asm__("cPS2GraphicsMan_flipPacketBuffer");
 };
 
 // --- layout checks
@@ -828,5 +840,20 @@ CHECK_SIZE(cPS2GraphicsMan, 0x75E0);
 // one cPS2GraphicsMan.
 extern cPS2GraphicsMan* GrMan;
 extern cPS2GraphicsMan* cGraphicsMan_TheGraphicsMan;
+
+extern void* cPS2GraphicsMan_vtbl[];
+extern void* SPRMan;
+
+extern "C" int morton_spreadByte(int value);
+extern "C" void func_0036A428(void* self, void* mat, int idx);
+extern "C" void func_0036B158(void* self, int idx, int y, char** pp);
+extern "C" void func_00386128(void* self, int rows, int pitch, char* dst, char* src);
+extern "C" void gs_uploadImage(void* self, int src, int dbp, int w, int height, int dbw, int psm, int dsax, int dsay);
+extern "C" void lineStripPacket_addVertex(sPartGsCtx* ctx, sPartGsVtx* vtx, sPartGsPos* pos);
+extern "C" void lineStripPacket_beginStrip(sPartGsCtx* ctx, sPartGsVtx* stripVertex, sPartGsPos* pos);
+extern "C" void lineStripPacket_closeStrip(void* self);
+extern "C" void* cPS2GraphicsMan_cPS2GraphicsMan(cPS2GraphicsMan* self);
+extern "C" void* lineStripPacket_open(void* self, unsigned int* src);
+void cPS2GraphicsMan__cPS2GraphicsMan(void* vself, int flags) __asm__("cPS2GraphicsMan__cPS2GraphicsMan__FPv");
 
 #endif /* RENDER_PS2GRAPHICSMAN_H */

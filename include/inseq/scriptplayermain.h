@@ -18,6 +18,7 @@
 //   [O] SSX On Tour's DWARF (class cScriptPlayerMain): same member order and offsets up to mNumSteps (0x38).
 
 #include "layout.h"
+#include "bx/memory.h"
 
 struct cInSeq;
 struct cInSeqComm;          // On Tour: interface, vptr only (OnInSeqPlay, OnInSeqUpdate, OnInSeqPlayStopping, OnInSeqStop,
@@ -46,7 +47,6 @@ struct tInSeqScriptHeader {
     char dummyPad[3];                 // 0xD [O]
 };
 
-void operator_delete(int* p);
 
 struct cScriptPlayerMain {
     int mID;                               // 0x00 [O]; [R] ctor -1; [U] Init's ID argument; DeInit -1
@@ -157,5 +157,7 @@ struct cInSeqComm {
 };
 
 CHECK_SIZE(cInSeqComm, 0x4);
+
+extern "C" char* cScriptPlayerMain_GetEntityScriptData(char* scriptData, int count);
 
 #endif /* INSEQ_SCRIPTPLAYERMAIN_H */

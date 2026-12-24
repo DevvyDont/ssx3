@@ -1,11 +1,13 @@
 #ifndef INCLUDE_VISUALFX_BOARDWAKEFX_CLASSES_H
 #define INCLUDE_VISUALFX_BOARDWAKEFX_CLASSES_H
+
+#include "bx/memory.h"
+
 // Prototype classes for this unit's C++ functions (from peak3project's fork, github.com/peak3project/ssx3).
 // `#pragma interface`: g++ only references these classes' vtables here, never emits them, so the units'
 // `_vt$...` equates can bind them to the retail data (tools/vt_header.py). Codegen is unaffected.
 #pragma interface
 
-void operator_delete(int* p);
 
 // Classes here derive virtually from cRider. g++ 2.95 then emits, in their destructors, the vtable fix-ups
 // for the virtual base (stack copies of the cRider-in-D vtables with the dtor's this-delta adjusted when
@@ -44,7 +46,6 @@ public:
     virtual ~cRiderVb_bwf();
 };
 
-void cMemMan_free(void* p);
 
 // The destructor views below stay classes (not the flat ai/riderhandler.h layouts) for codegen: g++ must see the
 // virtual cRider base to emit the vtable fix-ups. Their members carry the real layouts' names.

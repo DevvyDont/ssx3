@@ -11,12 +11,14 @@
 #include "be/beintbolt.h"
 #include "be/beintecon.h"
 #include "be/beintreward.h"
+#include "bx/bxutil.h"
+#include "fe/festatecharequip.h"
+#include "fe/ovstate.h"
+#include "util/bxps2memcard.h"
 
 //100%
 INCLUDE_ASM("fe/festatelegal", cFEStateLegal_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
 /**
  * Creates the autosave notice screen ("122bAutosave") and resets its frame counter.
  */
@@ -35,7 +37,6 @@ void cFEStateLegal::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/festatelegal", cFEStateLegal_onUpdate);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIScreen;
 
 /**
@@ -57,11 +58,6 @@ void cFEStateLegal::onUpdate()
 //100%
 INCLUDE_ASM("fe/festatelegal", applyCheatCode);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" char* strcpy(char* dst, const char* src);
-extern "C" void lowercaseString(char* s);
-extern int kBolt_boardGroup;
-
 static inline int ItemType_7D38(char* item)
 {
     return item[2];

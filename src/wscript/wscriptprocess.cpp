@@ -19,13 +19,14 @@
 #include "be/be.h"
 #include "replay/playbackman.h"
 #include "replay/replay.h"
+#include "bx/memnew.h"
+#include "sound/audiointerface.h"
 //100%
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptProcess_cWScriptProcess);
 #ifdef SKIP_ASM
 extern "C" void MEM_fill(void* dst, int value, int size);
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 
 
 /**
@@ -71,7 +72,6 @@ cWScriptProcess::cWScriptProcess(cWScriptMan* man, int sectionId, const tWScript
 //100%
 INCLUDE_ASM("wscript/wscriptprocess", _$_15cWScriptProcess);
 #ifdef SKIP_ASM
-
 /**
  * Destroys a world-script process with its tasks and local Luno table (then frees it when the destructor is called
  * to delete it).
@@ -178,8 +178,6 @@ void cWScriptProcess::dispatchProcessEvent(const tWScriptEvent& vmsg)
 //100%
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptProcess_getRunningTaskId);
 #ifdef SKIP_ASM
-
-
 /**
  * Returns the id of the task the world-script process is running.
  *
@@ -241,8 +239,6 @@ void cWScriptProcess::eventOnCollide()
 //100%
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptProcess_eventOnJump);
 #ifdef SKIP_ASM
-extern "C" void cWScriptMan_runScriptCode(void* man, void* proc, void* script);
-
 /**
  * Runs the world script process's on-jump script.
  *
@@ -261,8 +257,6 @@ void cWScriptProcess::eventOnJump()
 //100%
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptProcess_eventOnLand);
 #ifdef SKIP_ASM
-extern "C" void cWScriptMan_runScriptCode(void* man, void* proc, void* script);
-
 /**
  * Runs the world script process's on-land script.
  *
@@ -281,8 +275,6 @@ void cWScriptProcess::eventOnLand()
 //100%
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptProcess_eventOnTrick);
 #ifdef SKIP_ASM
-extern "C" void cWScriptMan_runScriptCode(void* man, void* proc, void* script);
-
 /**
  * Runs the world script process's on-trick script.
  *
@@ -301,8 +293,6 @@ void cWScriptProcess::eventOnTrick()
 //100%
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptProcess_eventOnWipeout);
 #ifdef SKIP_ASM
-extern "C" void cWScriptMan_runScriptCode(void* man, void* proc, void* script);
-
 /**
  * Runs the world script process's on-wipeout script.
  *
@@ -321,8 +311,6 @@ void cWScriptProcess::eventOnWipeout()
 //100%
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptProcess_eventOnReset);
 #ifdef SKIP_ASM
-extern "C" void cWScriptMan_runScriptCode(void* man, void* proc, void* script);
-
 /**
  * Runs the world script process's on-reset script.
  *
@@ -341,8 +329,6 @@ void cWScriptProcess::eventOnReset()
 //100%
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptProcess_eventOnCollect);
 #ifdef SKIP_ASM
-extern "C" void cWScriptMan_runScriptCode(void* man, void* proc, void* script);
-
 /**
  * Runs the world script process's on-collect script.
  *
@@ -361,8 +347,6 @@ void cWScriptProcess::eventOnCollect()
 //100%
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptProcess_eventOnEvent1);
 #ifdef SKIP_ASM
-extern "C" void cWScriptMan_runScriptCode(void* man, void* proc, void* script);
-
 /**
  * Runs the world script process's on-event 1 script.
  *
@@ -381,8 +365,6 @@ void cWScriptProcess::eventOnEvent1()
 //100%
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptProcess_eventOnEvent2);
 #ifdef SKIP_ASM
-extern "C" void cWScriptMan_runScriptCode(void* man, void* proc, void* script);
-
 /**
  * Runs the world script process's on-event 2 script.
  *
@@ -401,8 +383,6 @@ void cWScriptProcess::eventOnEvent2()
 //100%
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptProcess_eventOnEvent3);
 #ifdef SKIP_ASM
-extern "C" void cWScriptMan_runScriptCode(void* man, void* proc, void* script);
-
 /**
  * Runs the world script process's on-event 3 script.
  *
@@ -421,8 +401,6 @@ void cWScriptProcess::eventOnEvent3()
 //100%
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptProcess_processStart);
 #ifdef SKIP_ASM
-extern "C" void cWScriptMan_runScriptCode(void* man, void* proc, void* script);
-
 /**
  * Starts a world-script process: gives it a fresh local table, runs its start script and starts its first task.
  *
@@ -450,8 +428,6 @@ void cWScriptProcess::processStart()
 //100%
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptProcess_processUpdate);
 #ifdef SKIP_ASM
-extern "C" void cWScriptMan_runScriptCode(void* man, void* proc, void* script);
-
 /**
  * Runs the world script process's per-frame update script.
  *
@@ -470,7 +446,6 @@ void cWScriptProcess::processUpdate()
 //100%
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptProcess_processEnd);
 #ifdef SKIP_ASM
-extern "C" void cWScriptMan_runScriptCode(void* man, void* proc, void* script);
 extern "C" void cWScriptProcess_end(cWScriptProcess* self);
 
 /**
@@ -493,7 +468,6 @@ void cWScriptProcess::processEnd()
 //100%
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptProcess_end);
 #ifdef SKIP_ASM
-
 /**
  * Ends a world-script process: marks it ended, takes it off the running list and deletes its local table.
  *
@@ -513,8 +487,6 @@ void cWScriptProcess::end()
 //100%
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptProcess_processComplete);
 #ifdef SKIP_ASM
-
-
 /**
  * Completes a world-script process if its manager still has it on the running list.
  *
@@ -667,7 +639,6 @@ void cWScriptProcess::writeToReplayFrame(cReplayFramePtr* stream)
 //100%
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptProcess_readFromReplayFrame);
 #ifdef SKIP_ASM
-extern "C" int cWScriptCache_getScriptBase(void* map, int id);
 class cWScriptTask_readFromReplayFrame_cObj;
 extern "C" void cWScriptTask_readFromReplayFrame(cWScriptTask* a, cBxReplayFrame* obj);
 
@@ -705,8 +676,6 @@ void cWScriptProcess::readFromReplayFrame(cReplayFramePtr* stream)
 //100%
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptTask_cWScriptTask);
 #ifdef SKIP_ASM
-extern "C" void MEM_fill(void* dst, int value, int size);
-
 /**
  * Constructs an empty script task: g++ stores cWScriptTask_vtbl (vptr at +0x40); zeroes its state, id and scripts.
  *
@@ -854,8 +823,6 @@ void cWScriptTask::eventOnCollide()
 //100%
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptTask_eventOnJump);
 #ifdef SKIP_ASM
-extern "C" void cWScriptMan_runScriptCode1(void* man, void* proc, void* script);
-
 /**
  * Runs the task's on-jump script (EventScriptCode[1], +0x18), when it has one, through the process's script manager
  * (cWScriptMan_runScriptCode1, On Tour cWScriptMan::runScriptCode).
@@ -872,8 +839,6 @@ void cWScriptTask::eventOnJump()
 //100%
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptTask_eventOnLand);
 #ifdef SKIP_ASM
-extern "C" void cWScriptMan_runScriptCode1(void* man, void* proc, void* script);
-
 /**
  * Runs the task's on-land script (EventScriptCode[2], +0x1C), when it has one, through the process's script manager
  * (cWScriptMan_runScriptCode1, On Tour cWScriptMan::runScriptCode).
@@ -890,8 +855,6 @@ void cWScriptTask::eventOnLand()
 //100%
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptTask_eventOnTrick);
 #ifdef SKIP_ASM
-extern "C" void cWScriptMan_runScriptCode1(void* man, void* proc, void* script);
-
 /**
  * Runs the task's on-trick script (EventScriptCode[3], +0x20), when it has one, through the process's script
  * manager (cWScriptMan_runScriptCode1, On Tour cWScriptMan::runScriptCode).
@@ -908,8 +871,6 @@ void cWScriptTask::eventOnTrick()
 //100%
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptTask_eventOnWipeout);
 #ifdef SKIP_ASM
-extern "C" void cWScriptMan_runScriptCode1(void* man, void* proc, void* script);
-
 /**
  * Runs the task's on-wipeout script (EventScriptCode[4], +0x24), when it has one, through the process's script
  * manager (cWScriptMan_runScriptCode1, On Tour cWScriptMan::runScriptCode).
@@ -926,8 +887,6 @@ void cWScriptTask::eventOnWipeout()
 //100%
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptTask_eventOnReset);
 #ifdef SKIP_ASM
-extern "C" void cWScriptMan_runScriptCode1(void* man, void* proc, void* script);
-
 /**
  * Runs the task's on-reset script (EventScriptCode[5], +0x28), when it has one, through the process's script
  * manager (cWScriptMan_runScriptCode1, On Tour cWScriptMan::runScriptCode).
@@ -944,8 +903,6 @@ void cWScriptTask::eventOnReset()
 //100%
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptTask_eventOnCollect);
 #ifdef SKIP_ASM
-extern "C" void cWScriptMan_runScriptCode1(void* man, void* proc, void* script);
-
 /**
  * Runs the task's on-collect script (EventScriptCode[6], +0x2C), when it has one, through the process's script
  * manager (cWScriptMan_runScriptCode1, On Tour cWScriptMan::runScriptCode).
@@ -962,8 +919,6 @@ void cWScriptTask::eventOnCollect()
 //100%
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptTask_eventOnEvent1);
 #ifdef SKIP_ASM
-extern "C" void cWScriptMan_runScriptCode1(void* man, void* proc, void* script);
-
 /**
  * Runs the task's event-1 script (EventScriptCode[7], +0x30), when it has one, through the process's script manager
  * (cWScriptMan_runScriptCode1, On Tour cWScriptMan::runScriptCode).
@@ -980,8 +935,6 @@ void cWScriptTask::eventOnEvent1()
 //100%
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptTask_eventOnEvent2);
 #ifdef SKIP_ASM
-extern "C" void cWScriptMan_runScriptCode1(void* man, void* proc, void* script);
-
 /**
  * Runs the task's event-2 script (EventScriptCode[8], +0x34), when it has one, through the process's script manager
  * (cWScriptMan_runScriptCode1, On Tour cWScriptMan::runScriptCode).
@@ -998,8 +951,6 @@ void cWScriptTask::eventOnEvent2()
 //100%
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptTask_eventOnEvent3);
 #ifdef SKIP_ASM
-extern "C" void cWScriptMan_runScriptCode1(void* man, void* proc, void* script);
-
 /**
  * Runs the task's event-3 script (EventScriptCode[9], +0x38), when it has one, through the process's script manager
  * (cWScriptMan_runScriptCode1, On Tour cWScriptMan::runScriptCode).
@@ -1016,8 +967,6 @@ void cWScriptTask::eventOnEvent3()
 //100%
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptTask_taskStart);
 #ifdef SKIP_ASM
-extern "C" void cWScriptMan_runScriptCode1(void* man, void* proc, void* script);
-
 /**
  * Starts the task once: sets its state to kTaskState_Start and runs its start script (TaskScriptCode[0], +0x8) when it
  * has one.
@@ -1037,8 +986,6 @@ void cWScriptTask::taskStart()
 //100%
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptTask_taskUpdate);
 #ifdef SKIP_ASM
-extern "C" void cWScriptMan_runScriptCode1(void* man, void* proc, void* script);
-
 /**
  * Runs the task's update script (TaskScriptCode[1], +0xC), when it has one, through the process's script manager
  * (cWScriptMan_runScriptCode1, On Tour cWScriptMan::runScriptCode).
@@ -1055,8 +1002,6 @@ void cWScriptTask::taskUpdate()
 //100%
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptTask_taskEnd);
 #ifdef SKIP_ASM
-extern "C" void cWScriptMan_runScriptCode1(void* man, void* proc, void* script);
-
 /**
  * Ends the task once: sets its state to kTaskState_End and runs its end script (TaskScriptCode[2], +0x10) when it has
  * one.
@@ -1123,7 +1068,6 @@ void cWScriptTask::readFromReplayFrame(cReplayFramePtr* obj)
 //100%
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptMan_cWScriptMan);
 #ifdef SKIP_ASM
-extern "C" void MEM_fill(void* dst, int value, int size);
 // cWScriptMan_TheWScriptMan is declared `int` later in the unit; it holds the current process.
 extern void* cWScriptMan_cWScriptMan_current __asm__("cWScriptMan_TheWScriptMan");
 
@@ -1166,7 +1110,6 @@ cWScriptMan::~cWScriptMan()
 //100%
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptMan_init);
 #ifdef SKIP_ASM
-extern "C" void MEM_fill(void* dst, int value, int size);
 extern "C" void cWScriptMan_rebuildGlobalTables(cWScriptMan* self);
 
 
@@ -1216,7 +1159,6 @@ void cWScriptMan::init()
 //100%
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptMan_purgeGlobalTables);
 #ifdef SKIP_ASM
-
 /**
  * Destroys every world section's global script table.
  *
@@ -1379,8 +1321,6 @@ void cWScriptMan::setupMissions()
 //100%
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptMan_updateWorld);
 #ifdef SKIP_ASM
-
-extern "C" void* cWorld_getMissionScripts(void* world, int i);
 extern "C" void* luno_cLunoVM_cLunoVM(void* self);
 extern "C" void luno_cLunoVM_run(void* self, void* args, void* table, void* ret);
 
@@ -1432,7 +1372,6 @@ void cWScriptMan::updateWorld()
 //100%
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptMan_purgeMissions);
 #ifdef SKIP_ASM
-
 /**
  * Deletes every world script process.
  *
@@ -1449,7 +1388,6 @@ void cWScriptMan::purgeMissions()
 //100%
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptMan_purgeSection);
 #ifdef SKIP_ASM
-
 /**
  * Removes a world section's processes from the manager's three process lists and deletes its local table.
  *
@@ -1504,7 +1442,6 @@ void cWScriptMan::unloadSection(unsigned int i)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptMan_initMissions);
 #ifdef SKIP_ASM
-
 /**
  * Rebuilds the world-script processes: deletes every process, resets the manager and re-adds the processes of
  * each ready world section.
@@ -1538,8 +1475,6 @@ void cWScriptMan::initMissions()
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptMan_processLocalMissionCmd);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern "C" void cSSXAudio_BigChallengeBegin(void* snd, int a1);
 
 /**
  * Carries out the local mission request queued by the menus, then clears it.
@@ -1598,7 +1533,6 @@ void cWScriptMan::processLocalMissionCmd()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptMan_update);
 #ifdef SKIP_ASM
-
 struct sRefSet_309270 {
     char pad_0x0[0x1C];
     unsigned int* refs;     // 0x1C

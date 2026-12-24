@@ -119,4 +119,6 @@ CHECK_OFFSET(cScreenKeyboard, mCurrentKey, 0x170);
 CHECK_SIZE(cScreenKeyboard, 0x174);
 RETAIL_VTABLE_ALIAS("_vt$15cScreenKeyboard", "cScreenKeyboard_vtbl")
 
+extern int cScreenKeyboard_vtbl[];
+
 #endif /* FE_SCREENKEYBOARD_H */

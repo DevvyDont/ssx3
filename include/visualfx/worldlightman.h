@@ -27,10 +27,14 @@
 #include "world/worldview.h" /* tBoundBox */
 #include "render/irradiance.h" /* cIrradiance */
 #include "world/worldcache.h" /* tResourceID */
+#include "bx/memory.h"
 
 struct cBXNash;
 struct cOverlapList;
+struct sWorldLight;
+struct tARGB;
 struct tWorldPainterQuery;
+
 
 // A world light (On Tour struct tLightRecord : tLightRecord_PSP, 0x68; retail 0x70: [R] cPS2LightMan_CreateLights
 // steps its record array by 0x70). It is a Nash space node of type kSNT_Light (6): cOverlapList::typed[] points at
@@ -162,7 +166,6 @@ struct cIrradiance;
 struct t4Vector;
 struct tInstanceRecord;
 
-void operator_delete(int* p);
 
 struct cWorldLightMan {
     cBXNash* m_pNash;               // 0x000 [O]; [R] the ctor's pNash (cGame's BXNash); [U] initLightCache gives each
@@ -210,5 +213,30 @@ CHECK_OFFSET(cWorldLightMan, LightCacheHashTable, 0x3210);
 CHECK_OFFSET(cWorldLightMan, m_uiNumLightCacheEntry, 0x3290);
 CHECK_OFFSET(cWorldLightMan, unk_3294, 0x3294);
 CHECK_SIZE(cWorldLightMan, 0x32A0);
+
+extern float kBeamPulseRate;
+extern int kAnimIDInvalid_visualfx;
+extern int kNullNameField_visualfx;
+extern int kNullNameField_visualfx_word1;
+extern tARGB ColourScale;
+extern tARGB kDefaultGroundColour;
+extern tARGB kDefaultLightMapColour;
+extern tARGB kLens0Colour;
+extern tARGB kLens1Colour;
+extern tARGB kLens2Colour;
+extern tARGB kLens3Colour;
+extern tARGB kLens4Colour;
+extern tARGB kLens5Colour;
+extern tARGB kLens6Colour;
+extern tARGB kLens7Colour;
+extern tARGB kLens8Colour;
+extern tARGB kSunColour;
+
+extern "C" void cWorldLightMan_flushOverlapCache(sWorldLight* lights);
+extern "C" void func_002F6B88(int init, int prio);
+extern "C" void func_002F9040(int initialize, int priority);
+extern "C" void func_002FA640(int initialize, int priority);
+void func_002F8FF8(void* self) __asm__("func_002F8FF8__FPv");
+void func_002FA5F8(void* self) __asm__("func_002FA5F8__FPv");
 
 #endif /* VISUALFX_WORLDLIGHTMAN_H */

@@ -61,6 +61,8 @@ struct t2Vector {
 struct tPose {
     t4Vector P;         // 0x000 [O] position
     t4Vector Q;         // 0x010 [O] rotation quaternion (tQuaternion in On Tour; x, y, z, w as in t4Vector)
+
+    static tPose Identity __asm__("tPose_Identity");
 };
 
 CHECK_OFFSET(tQuaternion, x, 0x0);

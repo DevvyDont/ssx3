@@ -123,6 +123,8 @@ struct cFEStateProfileLoad : public cFEMemCard {
     virtual void onRender2D() __asm__("cFEStateProfileLoad_onRender2D__FPv");
     virtual void hideDeleteButton(bool on) __asm__("cFEStateProfileLoad_hideDeleteButton");
     virtual void hideMainButton(bool loadBlocked, bool saveBlocked) __asm__("cFEStateProfileLoad_hideMainButton");
+
+    static int mScreenAction __asm__("cFEStateProfileLoad_mScreenAction");
 };
 
 CHECK_OFFSET(cFEStateProfileLoad, miCntrlID, 0x22C);

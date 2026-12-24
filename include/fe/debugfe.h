@@ -35,7 +35,9 @@
 #include "fe/debuglobbymenus.h" // the debug lobby menus (cDebugLobbyScreen)
 #include "be/begamemode.h"
 
+struct LobbyMan;
 struct cFont;
+
 
 // cDebugScreen: the debug front end's screen base (cDebugFE::Screens / ActiveScreen); cDebugMenuScreen and
 // cDebugLobbyScreen below derive from it. Size 0x4: [O] On Tour class cDebugScreen (0x4: the vptr only; virtual ~,
@@ -420,6 +422,8 @@ struct cDebugLobbyScreen : public cDebugScreen {
     void acceptChallenge() __asm__("cDebugLobbyScreen_acceptChallenge");
     void declineChallenge() __asm__("cDebugLobbyScreen_declineChallenge");
     void abortChallenge() __asm__("cDebugLobbyScreen_abortChallenge");
+
+    static void* instance __asm__("cDebugLobbyScreen_instance");
 };
 
 CHECK_OFFSET(cDebugLobbyScreen, mState, 0x0004);
@@ -444,5 +448,10 @@ RETAIL_VTABLE_ALIAS("_vt$17cDebugLobbyScreen", "cDebugLobbyScreen_vtbl")
 typedef char check_cDebugLobbyScreen_OnCreate_size[(sizeof(cDebugLobbyScreen::OnCreate) == 0x4) ? 1 : -1];
 typedef char check_cDebugLobbyScreen_OnAbortChallenge_size[(sizeof(cDebugLobbyScreen::OnAbortChallenge) == 0x4) ? 1 : -1];
 #endif
+
+extern void* cDebugLobbyScreen_vtbl[];
+extern void* cDebugScreen_vtbl[];
+
+extern "C" void dispatchLobbyEvent(LobbyMan* self, void* ev);
 
 #endif /* FE_DEBUGFE_H */

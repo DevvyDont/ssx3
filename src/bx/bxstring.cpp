@@ -3,6 +3,8 @@
 #include "bx/bxstring.h"
 #include "bx/memman.h"
 #include "pc_hook.h"
+#include "bx/memory.h"
+#include "libc.h"
 
 //100%
 INCLUDE_ASM("bx/bxstring", cBXString_cBXString1);
@@ -45,7 +47,6 @@ INCLUDE_ASM("bx/bxstring", cBXString_Realloc);
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label.
 // Declared as an operator new so gcc treats the result as fresh (malloc-like) memory.
 void* operator new(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern char* cBXString_EmptyString;
 
 /**
  * Gives the string a fresh, unshared buffer for @p size characters, or the shared empty string for 0.
@@ -76,8 +77,6 @@ void cBXString::Realloc(int size)
 INCLUDE_ASM("bx/bxstring", cBXString_Reset);
 #ifdef SKIP_ASM
 extern char cBXString_emptyText[];
-extern char* cBXString_EmptyString;
-void cMemMan_free(void*);
 
 /**
  * Releases the string's buffer and makes it the shared empty string.
@@ -153,9 +152,6 @@ void cBXString::Resize(int size)
 //100%
 INCLUDE_ASM("bx/bxstring", cBXString_allocCopy);
 #ifdef SKIP_ASM
-extern char* cBXString_EmptyString;
-extern "C" void* func_0041605C(void* dst, const void* src, int n);
-
 /**
  * Copies @p len characters of @p src, from offset @p pos, into a fresh buffer of @p dst with room for @p extra more.
  *
@@ -184,9 +180,6 @@ void cBXString::allocCopy(cBXString& dst, int len, int pos, int extra) const
 //100%
 INCLUDE_ASM("bx/bxstring", _$_9cBXString);
 #ifdef SKIP_ASM
-extern char cBXString_emptyText[];
-void cMemMan_free(void*);
-
 /**
  * Destroys a string: drops its reference to the buffer.
  *
@@ -213,7 +206,6 @@ cBXString::~cBXString()
  *
  * @param flags  g++ destructor flags; bit 0 set frees the object's memory
  */
-void operator_delete(int* ptr);
 extern "C" void cBXString__cBXString(cBXString* self, int flags) __asm__("_$_9cBXString");
 extern "C" void cBXString__cBXString(cBXString* self, int flags)
 {
@@ -227,10 +219,6 @@ extern "C" void cBXString__cBXString(cBXString* self, int flags)
 //100%
 INCLUDE_ASM("bx/bxstring", cBXString_cBXString2);
 #ifdef SKIP_ASM
-extern char* cBXString_EmptyString;
-extern "C" unsigned int strlen(const char* s);
-extern "C" void* func_0041605C(void* dst, const void* src, int n);
-
 /**
  * Constructs a string object holding a copy of a C string.
  *
@@ -260,10 +248,6 @@ cBXString* cBXString::cBXString2(const char* str)
 //100%
 INCLUDE_ASM("bx/bxstring", cBXString_cBXString3);
 #ifdef SKIP_ASM
-extern char* cBXString_EmptyString;
-extern "C" unsigned int strlen(const char* s);
-extern "C" void* func_0041605C(void* dst, const void* src, int n);
-
 /**
  * Constructs a string from at most @p n characters of a C string.
  *
@@ -292,8 +276,6 @@ cBXString* cBXString::cBXString3(const char* str, int n)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("bx/bxstring", cBXString_InitFromCString);
 #ifdef SKIP_ASM
-extern char cBXString_emptyText[];
-
 /**
  * Sets the string to the first @p len characters of a C string.
  *
@@ -318,8 +300,6 @@ void cBXString::InitFromCString(int len, const char* str)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("bx/bxstring", cBXString_operatorE);
 #ifdef SKIP_ASM
-extern char cBXString_emptyText[];
-
 /**
  * Assigns another string to this one (operator=), sharing its buffer when it can.
  *
@@ -352,8 +332,6 @@ cBXString* cBXString::operatorE(cBXString* other)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("bx/bxstring", cBXString_operatorE1);
 #ifdef SKIP_ASM
-extern "C" unsigned int strlen(const char* s);
-
 /**
  * Constructs a string from a C string.
  *
@@ -377,8 +355,6 @@ cBXString* cBXString::operatorE1(const char* str)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("bx/bxstring", cBXString_concatCopy);
 #ifdef SKIP_ASM
-extern "C" void* func_0041605C(void* dst, const void* src, int n);
-
 /**
  * Builds the string from two pieces: @p len1 characters of @p src1 followed by @p len2 characters of @p src2.
  *
@@ -428,8 +404,6 @@ cBXString operator+(const cBXString& left, const cBXString& right)
 //100%
 INCLUDE_ASM("bx/bxstring", cBXString_operatorPlus1);
 #ifdef SKIP_ASM
-extern "C" unsigned int strlen(const char* s);
-
 /**
  * Returns a string followed by a C string (null counts as empty).
  *
@@ -460,8 +434,6 @@ cBXString operator+(const cBXString& left, const char* str)
 //100%
 INCLUDE_ASM("bx/bxstring", cBXString_operatorPlus2);
 #ifdef SKIP_ASM
-extern "C" unsigned int strlen(const char* s);
-
 /**
  * Returns a C string (null counts as empty) followed by a string.
  *
@@ -537,8 +509,6 @@ cBXString operator+(char ch, const cBXString& right)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("bx/bxstring", cBXString_ConcatImpl);
 #ifdef SKIP_ASM
-extern "C" void* func_0041605C(void* dst, const void* src, int n);
-
 /**
  * Appends @p len characters of @p str to the string, in place when its buffer is private and big enough.
  *
@@ -575,8 +545,6 @@ void cBXString::ConcatImpl(int len, const char* str)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("bx/bxstring", cBXString_Concat);
 #ifdef SKIP_ASM
-extern "C" unsigned int strlen(const char* s);
-
 /**
  * Appends a C string to this string.
  *
@@ -668,8 +636,6 @@ char* cBXString::getBuffer(int size)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("bx/bxstring", cBXString_releaseBuffer);
 #ifdef SKIP_ASM
-extern char cBXString_emptyText[];
-
 /**
  * Finishes a direct write into the string's buffer: stores the new length and the terminator.
  *
@@ -691,7 +657,7 @@ void cBXString::releaseBuffer(int len)
 }
 #endif
 
-extern "C" char* strchr(char* str, int ch);
+char* strchr_view(char* str, int ch) __asm__("strchr");
 
 //100%
 INCLUDE_ASM("bx/bxstring", cBXString_getBufferSetLength);
@@ -787,7 +753,7 @@ INCLUDE_ASM("bx/bxstring", cBXString_find__FP9cBXStringci);
  */
 int cBXString::find(char ch, int start) const
 {
-    char* result = strchr(Str + start, ch);
+    char* result = strchr_view(Str + start, ch);
     if (result == 0) {
         return -1;
     }
@@ -795,7 +761,7 @@ int cBXString::find(char ch, int start) const
 }
 #endif
 
-extern "C" char* strrchr(char* str, int ch);
+char* strrchr_view(char* str, int ch) __asm__("strrchr");
 
 //100%
 INCLUDE_ASM("bx/bxstring", cBXString_findOneOf);
@@ -838,7 +804,7 @@ INCLUDE_ASM("bx/bxstring", cBXString_reverseFind__FP9cBXStringc);
  */
 int cBXString::reverseFind(char ch) const
 {
-    char* result = strrchr(Str, ch);
+    char* result = strrchr_view(Str, ch);
     if (result == 0) {
         return -1;
     }
@@ -849,7 +815,7 @@ int cBXString::reverseFind(char ch) const
 //100%
 INCLUDE_ASM("bx/bxstring", cBXString_find1);
 #ifdef SKIP_ASM
-extern "C" char* strstr(char* str);
+char* strstr_view(char* str) __asm__("strstr");
 
 /**
  * Returns the offset of the first occurrence of a substring at or after @p start, or -1 when there is none.
@@ -866,7 +832,7 @@ int cBXString::find1(char subString, int start) const
 {
     char* result;
     if (!PC_HOOK_HANDLED(quirk_bx_find, Str + start, (const char*)subString, &result))
-        result = strstr(Str + start);
+        result = strstr_view(Str + start);
     if (result == 0) {
         return -1;
     }
@@ -877,7 +843,6 @@ int cBXString::find1(char subString, int start) const
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("bx/bxstring", cBXString_makeUpper);
 #ifdef SKIP_ASM
-extern unsigned char _ctype_[];
 static inline int to_upper(int c) { if ((_ctype_ + 1)[c] & 2) return c - 0x20; return c; }
 /**
  * Converts the string to upper case in place.
@@ -902,7 +867,6 @@ void cBXString::makeUpper()
 //100%
 INCLUDE_ASM("bx/bxstring", cBXString_makeLower);
 #ifdef SKIP_ASM
-extern unsigned char _ctype_[];
 static inline int to_lower(int c) { if ((_ctype_ + 1)[c] & 1) return c + 0x20; return c; }
 /**
  * Converts the string to lower case in place, after detaching it from any shared copy (cBXString_copyBeforeWrite).
@@ -965,8 +929,6 @@ void cBXString::setAt(int idx, char ch)
 //100%
 INCLUDE_ASM("bx/bxstring", cBXString_cBXString6);
 #ifdef SKIP_ASM
-extern "C" void* memset(void*, int, unsigned int);
-
 /**
  * Constructs a string of @p n copies of a character.
  *

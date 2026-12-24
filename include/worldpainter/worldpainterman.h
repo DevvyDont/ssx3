@@ -29,6 +29,7 @@
 //   [O] SSX On Tour's DWARF (cWorldPainterMan, cWorldPainterSection): same members, same offsets.
 
 #include "layout.h"
+#include "bx/memory.h"
 
 struct cBXString;
 #include "worldpainter/worldpainterlayer.h"
@@ -45,8 +46,6 @@ enum eWPSectionState {
     kWPSection_Resolved = 3
 };
 
-void operator_delete(int* p);
-void cMemMan_free(void* p);         // bx/memman (cMemMan_free__FPv)
 
 struct cWorldPainterSection {
     short m_iState;                 // 0x0 [O]; [P] "m_iState == kWPSection_Unloaded" etc.; [R] ctor 0; [U] update,
@@ -88,7 +87,6 @@ struct tQuadTreeNode;
 struct tWorldPainterQuery;
 struct tWorldPainterRegionType;
 
-void operator_delete(int* p);
 
 struct cWorldPainterMan {
     unsigned int m_uiNumSections;   // 0x0 [O]; [P] "( uiSectionID >= 0 ) && ( uiSectionID < m_uiNumSections )";
@@ -111,10 +109,14 @@ struct cWorldPainterMan {
     cWorldPainterMan();
     ~cWorldPainterMan();
     static void operator delete(void* p) { operator_delete((int*)p); }
+
+    static int m_iCurrSection __asm__("cWorldPainterMan_m_iCurrSection");
 };
 
 CHECK_OFFSET(cWorldPainterMan, m_uiNumSections, 0x0);
 CHECK_OFFSET(cWorldPainterMan, m_pCache, 0x4);
 CHECK_SIZE(cWorldPainterMan, 0x8);
+
+extern "C" void cWorldPainterManRender();
 
 #endif /* WORLDPAINTER_WORLDPAINTERMAN_H */

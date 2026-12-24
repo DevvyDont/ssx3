@@ -246,6 +246,8 @@ public:
     float calcTurn(const t4Vector& target) __asm__("cComputer_calcTurn");
     void Init() __asm__("cComputer_Init");
     t4Vector calculateTargetPos() __asm__("cComputer_calculateTargetPos");
+
+    static cComputer::tCruiseLogicFn mCruiseLogic[4] __asm__("cComputer_mCruiseLogic");
 };
 
 CHECK_OFFSET(cComputer, Input, 0xF40);

@@ -67,4 +67,7 @@ CHECK_SIZE(cScriptObjGS, 0x1C);
 RETAIL_VTABLE_ALIAS("_vt$12cScriptObjGS", "cScriptObjGS_vtbl")
 RETAIL_VTABLE_ALIAS("_vt$12cScriptObjGS$13cScriptObject", "cScriptObjGS_cScriptObject_vtbl")
 
+extern void* cScriptObjGS_cScriptObject_vtbl[];
+extern void* cScriptObjGS_vtbl[];
+
 #endif /* SCRIPTER_SCRIPTOBJGS_H */

@@ -24,6 +24,7 @@
 #include "vtable.h"
 #include "bx/memman.h"          // __builtin_delete (the destructor's delete)
 #include "sound/bankmonitor.h"
+#include "bx/memory.h"
 
 // cSongConfiguration (0xAC): one music.inf song section. vptr last (g++ 2.95: after the data).
 struct cSongConfiguration {
@@ -61,7 +62,6 @@ struct cSongConfiguration {
 struct cBankManager;
 struct cMusicSys;
 
-void operator_delete(int* p);
 
 struct cSongInstance {
     cSongConfiguration* mpConfig; // 0x00 (our name) [R] ctor arg 3; [U] every method reads the song's settings through it

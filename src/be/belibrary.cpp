@@ -15,10 +15,16 @@
 #include "be/beintmission.h"
 #include "be/beintscore.h"
 #include "be/beintstat.h"
+#include "be/beinterface.h"
+#include "bx/bx.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "ealib/mem.h"
+#include "fe/ovstate.h"
+#include "libc.h"
 #if !RETAIL_VTABLES
 // Host build: the game's tagged operator new (cMemMan_alloc) for the new-expressions below; the PS2 build calls the
 // constructors by their C names.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 #endif /* !RETAIL_VTABLES */
 
 extern int cBELibrary_raceDB[];
@@ -138,7 +144,6 @@ struct sProfileBlk_A188 {
     cBEPlayerDB entries[6];
 };
 
-extern cBECharProfileDB cBELibrary_profileLib[][10];
 extern sBlkF88_A188 D_004B07F8_A188[] __asm__("D_004B07F8");
 extern sBlk9B50_A188 D_004BA348_A188 __asm__("D_004BA348");
 
@@ -146,9 +151,9 @@ extern sBlk9B50_A188 D_004BA348_A188 __asm__("D_004BA348");
  * Writes the career data into a save buffer, in the layout cBELibrary_readFromData reads back.
  *
  * Copies, in order: the 0x4C-byte race DB (cBELibrary_raceDB), the 0xA8-byte player DB (cBELibrary_playerDB), player
- * 0's character record from profile 0 of cBELibrary_profileLib, player 1's character record from profile 1 (D_004B07F8)
- * when player 1 has a character (cCharacterID >= 0), the 0x9B50-byte profile D_004BA348 (profile 2) and the 0x20 bytes at
- * cBERules_mRules. cBE_writeToData calls it and appends the CRC.
+ * 0's character record from profile 0 of cBELibrary::profileLib, player 1's character record from profile 1
+ * (D_004B07F8) when player 1 has a character (cCharacterID >= 0), the 0x9B50-byte profile D_004BA348 (profile 2) and
+ * the 0x20 bytes at cBERules_mRules. cBE_writeToData calls it and appends the CRC.
  *
  * @param data  the save buffer to fill
  */
@@ -160,7 +165,7 @@ extern "C" void cBELibrary_writeToData(char* data)
     *(sProfileBlk_A188*)data = *(sProfileBlk_A188*)cBELibrary_playerDB;
     data += sizeof(cBELibrary_playerDB);
     rider = cBELibrary_playerDB[0].cCharacterID;
-    *(sBlkF88_A188*)data = ((sBlkF88_A188*)cBELibrary_profileLib)[rider];
+    *(sBlkF88_A188*)data = ((sBlkF88_A188*)cBELibrary::profileLib)[rider];
     data += sizeof(sBlkF88_A188);
     rider = cBELibrary_playerDB[1].cCharacterID;
     if (rider >= 0) {
@@ -186,13 +191,12 @@ extern sBlkF88_14A5E0 cBELibrary_profileLib_14A5E0[] __asm__("cBELibrary_profile
 extern sBlkF88_14A5E0 D_004B07F8[];
 extern sBlk9B50_14A5E0 D_004BA348;
 
-extern "C" void* memcpy(void*, const void*, unsigned int);
 
 /**
  * Restores the career data from a loaded save buffer.
  *
  * Reads, in order: the 0x4C-byte race DB (then cBENewRaceInterface's virtual slot 2), the 0xA8-byte player DB (then
- * cBENewPlayerInterface's), player 0's character profile into cBELibrary_profileLib, player 1's into the next profile
+ * cBENewPlayerInterface's), player 0's character profile into cBELibrary::profileLib, player 1's into the next profile
  * slot when player 1 has a character, a 0x9B50-byte profile slot into D_004BA348 and 0x20 bytes into cBERules_mRules, then
  * calls discard (slot 2) on the BAGT, mission, score and stat interfaces.
  *
@@ -305,10 +309,6 @@ int cBELibrary::getScoreType(int locationId, int gameEvent)
 //100%
 INCLUDE_ASM("be/belibrary", cBEBoltInterface_getThis);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern void* cBEInterface_vtbl[16];
-
-
 /**
  * Returns the bolt (equipment) interface singleton, creating it on first use.
  *
@@ -390,12 +390,9 @@ int cBEBoltInterface::getProfileAndCharacter(int rider, int* outChar)
 //100%
 INCLUDE_ASM("be/belibrary", cBEBoltInterface_restoreBolts);
 #ifdef SKIP_ASM
-extern cBECharProfileDB cBELibrary_profileLib[][10];
-extern "C" void* MEM_copy(void* dst, void* src, int n);
-
 /**
  * Restores a character's bolt entries: copies 2100 bytes from @p src to +0x290 of the character record
- * (cBELibrary_profileLib + profile * 0x9B50 + character * 0xF88).
+ * (cBELibrary::profileLib + profile * 0x9B50 + character * 0xF88).
  *
  * The equip screen saves the 525 entries, tries changes, and puts them back with this.
  *
@@ -405,7 +402,7 @@ extern "C" void* MEM_copy(void* dst, void* src, int n);
  */
 void cBEBoltInterface::restoreBolts(int profileIndex, int characterId, void* src)
 {
-    cBECharProfileDB* charRecord = &cBELibrary_profileLib[profileIndex][characterId];
+    cBECharProfileDB* charRecord = &cBELibrary::profileLib[profileIndex][characterId];
     MEM_copy(&charRecord->mBolts[0], src, 2100);
 }
 #endif
@@ -432,10 +429,8 @@ void cBEBoltInterface::buildBoltList(int profileIndex, int characterId)
 //100%
 INCLUDE_ASM("be/belibrary", cBEBoltInterface_getCharProfile);
 #ifdef SKIP_ASM
-extern cBECharProfileDB cBELibrary_profileLib[][10];
-
 /**
- * Returns the character record (cBELibrary_profileLib + profile * 0x9B50 + character * 0xF88).
+ * Returns the character record (cBELibrary::profileLib + profile * 0x9B50 + character * 0xF88).
  *
  * @param profileIndex  profile index
  * @param characterId  character ID
@@ -449,7 +444,7 @@ void* cBEBoltInterface::getCharProfile(int profileIndex, int characterId)
     if (look != 0)
         return look;
 #endif /* HOST */
-    return (char*)&cBELibrary_profileLib[profileIndex][characterId];
+    return (char*)&cBELibrary::profileLib[profileIndex][characterId];
 }
 #endif
 
@@ -474,7 +469,7 @@ INCLUDE_ASM("be/belibrary", cBEBoltInterface_getBoltEntry);
 #ifdef SKIP_ASM
 /**
  * Returns the address of bolt entry @p slot of a character: +0x290 + slot * 4 of the character record
- * (cBELibrary_profileLib + profile * 0x9B50 + character * 0xF88).
+ * (cBELibrary::profileLib + profile * 0x9B50 + character * 0xF88).
  *
  * @param profileIndex  profile index
  * @param characterId  character ID
@@ -484,7 +479,7 @@ INCLUDE_ASM("be/belibrary", cBEBoltInterface_getBoltEntry);
 void* cBEBoltInterface::getBoltEntry(int profileIndex, int characterId, int slot)
 {
     int off = profileIndex * 39760 + characterId * 3976;
-    char* charRecord = (char*)cBELibrary_profileLib + off;
+    char* charRecord = (char*)cBELibrary::profileLib + off;
     return charRecord + (slot * 4 + 656);
 }
 #endif
@@ -511,7 +506,7 @@ void* cBEBoltInterface::getRiderBoltEntry(int rider, int slot)
 INCLUDE_ASM("be/belibrary", cBEBoltInterface_getBolts);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-// One character's flag table inside a profile record: cBELibrary_profileLib is
+// One character's flag table inside a profile record: cBELibrary::profileLib is
 // [profile][character] of these (0x9B50 = 10 * 0xF88).
 struct sBEProfileChar {
     char pad_0x000[0x288];
@@ -527,7 +522,7 @@ struct sBEProfileChar {
 extern sBEProfileChar cBELibrary_profileLib_pc[][10] __asm__("cBELibrary_profileLib");
 
 /**
- * Returns a character's bolt entries (+0x290 of the character record (cBELibrary_profileLib + profile * 0x9B50 +
+ * Returns a character's bolt entries (+0x290 of the character record (cBELibrary::profileLib + profile * 0x9B50 +
  * character * 0xF88)) and stores their count (+0x28C) through @p out.
  *
  * @param profileIndex  profile index
@@ -564,8 +559,6 @@ void* cBEBoltInterface::getRiderBolts(int rider, int* out)
 //100%
 INCLUDE_ASM("be/belibrary", cBEBoltInterface_storeVisibleFlags);
 #ifdef SKIP_ASM
-extern cBECharProfileDB cBELibrary_profileLib[][10];
-
 struct sBEFlagEntry {
     unsigned short field_0x0;
     short flags;
@@ -575,7 +568,7 @@ struct sBEFlagEntry {
  * Copies flag 0x10 of each of a character's bolt entries into flag 0x4.
  *
  * Walks the character record's bolt entries (+0x290, 4 bytes each: id, flags; count at +0x28C) of the character record
- * (cBELibrary_profileLib + profile * 0x9B50 + character * 0xF88). The equip screen calls it on entry and after a
+ * (cBELibrary::profileLib + profile * 0x9B50 + character * 0xF88). The equip screen calls it on entry and after a
  * successful toggle (cBEBoltInterface_trySetBoltVisible changes flag 0x10).
  *
  * @param profileIndex  profile index
@@ -583,7 +576,7 @@ struct sBEFlagEntry {
  */
 void cBEBoltInterface::storeVisibleFlags(int profileIndex, int characterId)
 {
-    cBECharProfileDB* charRecord = &cBELibrary_profileLib[profileIndex][characterId];
+    cBECharProfileDB* charRecord = &cBELibrary::profileLib[profileIndex][characterId];
     int count = charRecord->mNumBolts;
     sBEFlagEntry* flagEntry = (sBEFlagEntry*)(&charRecord->mBolts[0]);
     int i;
@@ -600,8 +593,6 @@ void cBEBoltInterface::storeVisibleFlags(int profileIndex, int characterId)
 //100%
 INCLUDE_ASM("be/belibrary", cBEBoltInterface_restoreVisibleFlags);
 #ifdef SKIP_ASM
-extern cBECharProfileDB cBELibrary_profileLib[][10];
-
 /**
  * Copies flag 0x4 of every bolt entry into flag 0x10, for all ten characters of profiles 0 to 2.
  *
@@ -613,7 +604,7 @@ void cBEBoltInterface::restoreVisibleFlags()
     int characterId;
     for (profileIndex = 0; profileIndex < 3; profileIndex++) {
         for (characterId = 0; characterId < 10; characterId++) {
-            cBECharProfileDB* charRecord = &cBELibrary_profileLib[profileIndex][characterId];
+            cBECharProfileDB* charRecord = &cBELibrary::profileLib[profileIndex][characterId];
             int count = charRecord->mNumBolts;
             sBEFlagEntry* flagEntry = (sBEFlagEntry*)(&charRecord->mBolts[0]);
             int i;
@@ -632,8 +623,6 @@ void cBEBoltInterface::restoreVisibleFlags()
 //100%
 INCLUDE_ASM("be/belibrary", cBEBoltInterface_trySetBoltVisible);
 #ifdef SKIP_ASM
-extern cBECharProfileDB cBELibrary_profileLib[][10];
-
 static inline tBEProfileBolt* getEntry_14AFB0(cBECharProfileDB* p, int idx)
 {
     short k = p->mpBoltsMap[idx];
@@ -645,7 +634,8 @@ static inline tBEProfileBolt* getEntry_14AFB0(cBECharProfileDB* p, int idx)
 /**
  * Tries to equip (@p on) or take off bolt @p idx for a character, keeping the change only when the result is valid.
  *
- * Saves the character's 525 bolt entries (2100 bytes at +0x290 of the character record (cBELibrary_profileLib + profile
+ * Saves the character's 525 bolt entries (2100 bytes at +0x290 of the character record (cBELibrary::profileLib +
+ * profile
  * * 0x9B50 + character * 0xF88)), then asks cBECharProfileDB_setBoltVisible(record, @p idx, @p on). If it agrees, sets or clears flag
  * 0x10 of the bolt's entry, and keeps the change when cBECharProfileDB_showDefaultBolts(record) passes and cBECharProfileDB_reapplyBoltRules(record, &n)
  * succeeds with n == 0 or a second cBECharProfileDB_showDefaultBolts check passing. Otherwise restores the saved entries.
@@ -658,7 +648,7 @@ static inline tBEProfileBolt* getEntry_14AFB0(cBECharProfileDB* p, int idx)
  */
 bool cBEBoltInterface::trySetBoltVisible(int profileIndex, int characterId, int idx, int on)
 {
-    cBECharProfileDB* charRecord = &cBELibrary_profileLib[profileIndex][characterId];
+    cBECharProfileDB* charRecord = &cBELibrary::profileLib[profileIndex][characterId];
     tBEProfileBolt save[525];
 
     MEM_copy(save, charRecord->mBolts, 2100);
@@ -695,7 +685,7 @@ INCLUDE_ASM("be/belibrary", cBEBoltInterface_toggleBoltVisible);
  */
 void cBEBoltInterface::toggleBoltVisible(int profileIndex, int characterId, int idx)
 {
-    cBECharProfileDB* charRecord = &cBELibrary_profileLib[profileIndex][characterId];
+    cBECharProfileDB* charRecord = &cBELibrary::profileLib[profileIndex][characterId];
     tBEProfileBolt* flagEntry = getEntry_14AFB0(charRecord, idx);
     int on = 1;
     if (flagEntry->flags & 0x10) on = 0;
@@ -705,10 +695,9 @@ void cBEBoltInterface::toggleBoltVisible(int profileIndex, int characterId, int 
 //100%
 INCLUDE_ASM("be/belibrary", cBEBoltInterface_hasBoltFlags);
 #ifdef SKIP_ASM
-
 /**
- * Tests flags of one bolt of a character: cBECharProfileDB_hasBoltFlags(the character record (cBELibrary_profileLib + profile * 0x9B50
- * + character * 0xF88), @p boltId, @p flagMask).
+ * Tests flags of one bolt of a character: cBECharProfileDB_hasBoltFlags(the character record (cBELibrary::profileLib +
+ * profile * 0x9B50 + character * 0xF88), @p boltId, @p flagMask).
  *
  * cBECharProfileDB_hasBoltFlags is true when every bit of the mask is set in the bolt's entry flags. Nothing calls it; the result is
  * dropped.
@@ -720,13 +709,12 @@ INCLUDE_ASM("be/belibrary", cBEBoltInterface_hasBoltFlags);
  */
 void cBEBoltInterface::hasBoltFlags(int profileIndex, int characterId, int boltId, int flagMask)
 {
-    cBELibrary_profileLib[profileIndex][characterId].hasBoltFlags(boltId, flagMask);
+    cBELibrary::profileLib[profileIndex][characterId].hasBoltFlags(boltId, flagMask);
 }
 #endif
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("be/belibrary", cBEBoltInterface_riderHasBoltFlags);
 #ifdef SKIP_ASM
-
 /**
  * Tests flags of one bolt of a race rider's character: cBECharProfileDB_hasBoltFlags on the rider's character record (found with
  * cBEBoltInterface_getProfileAndCharacter).
@@ -741,14 +729,14 @@ void cBEBoltInterface::riderHasBoltFlags(int rider, int boltId, int flagMask)
 {
     int ch = 0;
     int profile = getProfileAndCharacter(rider, &ch);
-    cBELibrary_profileLib[profile][ch].hasBoltFlags(boltId, flagMask);
+    cBELibrary::profileLib[profile][ch].hasBoltFlags(boltId, flagMask);
 }
 #endif
 //100%
 INCLUDE_ASM("be/belibrary", cBEBoltInterface_getBoltsWithFlags);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-// One character's flag table inside a profile record: cBELibrary_profileLib is
+// One character's flag table inside a profile record: cBELibrary::profileLib is
 // [profile][character] of these (0x9B50 = 10 * 0xF88).
 extern sBEProfileChar cBELibrary_profileLib_pc[][10] __asm__("cBELibrary_profileLib");
 
@@ -756,7 +744,7 @@ extern sBEProfileChar cBELibrary_profileLib_pc[][10] __asm__("cBELibrary_profile
  * Copies every bolt entry of a character whose flags contain all of @p mask to @p out and returns how many.
  *
  * Walks the character record's bolt entries (+0x290, 4 bytes each: id, flags; count at +0x28C) of
- * cBELibrary_profileLib[@p profileIndex][@p characterId]. Nothing calls it.
+ * cBELibrary::profileLib[@p profileIndex][@p characterId]. Nothing calls it.
  *
  * @param profileIndex  profile index
  * @param characterId  character ID
@@ -783,7 +771,7 @@ int cBEBoltInterface::getBoltsWithFlags(int profileIndex, int characterId, unsig
 INCLUDE_ASM("be/belibrary", cBEBoltInterface_countBoltsWithFlags);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-// One character's flag table inside a profile record: cBELibrary_profileLib is
+// One character's flag table inside a profile record: cBELibrary::profileLib is
 // [profile][character] of these (0x9B50 = 10 * 0xF88).
 extern sBEProfileChar cBELibrary_profileLib_pc[][10] __asm__("cBELibrary_profileLib");
 
@@ -791,7 +779,7 @@ extern sBEProfileChar cBELibrary_profileLib_pc[][10] __asm__("cBELibrary_profile
  * Counts the bolt entries of a character whose flags contain all of @p mask.
  *
  * Walks the character record's bolt entries (+0x290, 4 bytes each: id, flags; count at +0x28C) of
- * cBELibrary_profileLib[@p profileIndex][@p characterId]. Nothing calls it.
+ * cBELibrary::profileLib[@p profileIndex][@p characterId]. Nothing calls it.
  *
  * @param profileIndex  profile index
  * @param characterId  character ID
@@ -871,8 +859,6 @@ int cBEBoltInterface::func_0014B378(int characterId, tBEBoltDef* out)
 //100%
 INCLUDE_ASM("be/belibrary", cBEBoltInterface_getUsedEquipPoints);
 #ifdef SKIP_ASM
-extern cBECharProfileDB cBELibrary_profileLib[][10];
-
 struct sBEFlagEntryB {
     unsigned short field_0x0;
     unsigned short flags;
@@ -893,8 +879,8 @@ struct sBEEntry38B {
  * entry has flag 0x10.
  *
  * Walks the character's definitions in the bolt database cBELibrary_boltDB and finds each one's entry through the lookup table
- * at +0x288 of the character record (cBELibrary_profileLib + profile * 0x9B50 + character * 0xF88) (no null check). The
- * equip screen shows it as the points spent.
+ * at +0x288 of the character record (cBELibrary::profileLib + profile * 0x9B50 + character * 0xF88) (no null check).
+ * The equip screen shows it as the points spent.
  *
  * @param profileIndex  profile index
  * @param characterId  character ID
@@ -902,7 +888,7 @@ struct sBEEntry38B {
  */
 int cBEBoltInterface::getUsedEquipPoints(int profileIndex, int characterId)
 {
-    cBECharProfileDB* charRecord = &cBELibrary_profileLib[profileIndex][characterId];
+    cBECharProfileDB* charRecord = &cBELibrary::profileLib[profileIndex][characterId];
     int sum = 0;
     int count = cBELibrary_boltDB.getNumCharBolts(characterId);
     sBEEntry38B* boltDef = (sBEEntry38B*)cBELibrary_boltDB.getCharBolts(characterId);
@@ -942,11 +928,11 @@ static inline int scale10_14B560(int v)
 /**
  * Gives a character bolt @p key and the bolts bundled with it, charging its price when @p flag is set.
  *
- * Marks the bolt owned (flag 0x2, cBECharProfileDB_setBoltBought) in the character record (cBELibrary_profileLib + profile * 0x9B50 +
- * character * 0xF88), and also every bolt of the character whose price (short +0xE, times 10 when positive) equals -@p
- * key. With @p flag, takes the bolt's price (its definition found with cBEBoltDB_findBoltIndex) times 10 off the character's
- * money (cBEEconInterface_reduceMoney on the economy interface); otherwise just calls cBEEconInterface_getMoney. The store's buy
- * action and cBERewardInterface_awardUser (unpaid, for item awards) call it.
+ * Marks the bolt owned (flag 0x2, cBECharProfileDB_setBoltBought) in the character record (cBELibrary::profileLib +
+ * profile * 0x9B50 + character * 0xF88), and also every bolt of the character whose price (short +0xE, times 10 when
+ * positive) equals -@p key. With @p flag, takes the bolt's price (its definition found with cBEBoltDB_findBoltIndex)
+ * times 10 off the character's money (cBEEconInterface_reduceMoney on the economy interface); otherwise just calls
+ * cBEEconInterface_getMoney. The store's buy action and cBERewardInterface_awardUser (unpaid, for item awards) call it.
  *
  * @param profileIndex  profile index
  * @param characterId  character ID
@@ -957,7 +943,7 @@ static inline int scale10_14B560(int v)
 int cBEBoltInterface::buyBolt(int profileIndex, int characterId, int key, int flag)
 {
     cBEEconInterface* iface = (cBEEconInterface*)cBE::getBE()->getInterface(11);
-    cBECharProfileDB* charRecord = &cBELibrary_profileLib[profileIndex][characterId];
+    cBECharProfileDB* charRecord = &cBELibrary::profileLib[profileIndex][characterId];
     charRecord->setBoltBought(key, 1);
     tBEBoltDef* boltDef = ((cBEBoltDB*)cBEBoltInterface::getBoltDB())->getCharBolts(characterId);
     int n = ((cBEBoltDB*)cBEBoltInterface::getBoltDB())->getNumCharBolts(characterId);
@@ -1010,8 +996,6 @@ char* cBEBoltInterface::getBigIconFileName(unsigned int x)
 //100%
 INCLUDE_ASM("be/belibrary", cBEBoltInterface_getVisibleModelFiles);
 #ifdef SKIP_ASM
-extern "C" int strcmp(void* a, void* b);
-
 /**
  * Lists the distinct model file names of a character's equipped bolts, 256 bytes per name, and returns how many.
  *
@@ -1075,16 +1059,13 @@ int cBEBoltInterface::getRiderVisibleModelFiles(int rider, char* out)
 //100%
 INCLUDE_ASM("be/belibrary", cBEBoltInterface_buildBoltModelFileName);
 #ifdef SKIP_ASM
-extern "C" char* strcpy(char* dst, const char* src);
-extern "C" char* strchr(const char* s, int c);
-
 /**
  * Builds the file name of one bolt for a character, filling its '$' wildcards from the other equipped bolts of the same
  * group.
  *
  * Copies the definition's name (+0x2C) to @p out; a definition with group (+0x3) kNoBoltGroup (-1) or no name gives an
  * empty string and 0. When the name has '$' characters, walks the character's bolts of the same group that have a name,
- * another id (+0x4) and flag 0x10 in the character record (cBELibrary_profileLib + profile * 0x9B50 + character *
+ * another id (+0x4) and flag 0x10 in the character record (cBELibrary::profileLib + profile * 0x9B50 + character *
  * 0xF88), and copies each one's characters into the '$' positions before the '.' until none is left. The rider loader
  * and the AI rider code use it to queue model files.
  *
@@ -1153,9 +1134,6 @@ int cBEBoltInterface::buildRiderBoltModelFileName(int rider, tBEBoltDef* def, ch
 //100%
 INCLUDE_ASM("be/belibrary", func_0014BC18);
 #ifdef SKIP_ASM
-extern "C" int strcmp(void* a, void* b);
-extern "C" char* strcpy(char* dst, const char* src);
-
 struct sBEEntry38_BC18 {
     char pad_0x00[4];
     short slot;         // 0x4
@@ -1308,19 +1286,16 @@ void cBEBoltInterface::setBoltEquipPoints(int groupId, int boltId, int value) {
 //100%
 INCLUDE_ASM("be/belibrary", cBEBoltDB_loadFile);
 #ifdef SKIP_ASM
-extern "C" int BXFILE_sizez(const char* name);
 extern "C" int FILE_loadatz(const char* name, void* buf, int size);
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern const char* cBEBoltDB_fileName;
-extern int kBolt_Num;
 
 /**
  * Loads the bolts file and sets up the bolt database's tables and string pointers.
  *
- * Reads the whole file named by cBEBoltDB_fileName (BXFILE_sizez, FILE_loadatz) into a "BoltsFile" block kept at +0x0. The file
- * holds the id count (stored in kBolt_Num, rounded up to even), then four counted tables: the 0x38-byte bolt
- * definitions (+0x4, count +0x1C), 12-byte records (+0x8, +0x20), 8-byte records (+0xC, +0x24) and 8-byte records
+ * Reads the whole file named by cBEBoltDB::fileName (BXFILE_sizez, FILE_loadatz) into a "BoltsFile" block kept at
+ * +0x0. The file holds the id count (stored in kBolt_Num, rounded up to even), then four counted tables: the 0x38-byte
+ * bolt definitions (+0x4, count +0x1C), 12-byte records (+0x8, +0x20), 8-byte records (+0xC, +0x24) and 8-byte records
  * (+0x10, +0x28), then one word and the string pool (+0x14).
  *
  * Every non-zero string field of a definition (+0x14, the four at +0x18, +0x28, +0x2C, +0x30) is an offset + 1 into the
@@ -1329,10 +1304,10 @@ extern int kBolt_Num;
  */
 void cBEBoltDB::loadFile()
 {
-    int size = BXFILE_sizez(cBEBoltDB_fileName);
+    int size = BXFILE_sizez(cBEBoltDB::fileName);
     char* buf = new ("BoltsFile", 0, 0) char[size];
     mpBoltsFile = buf;
-    FILE_loadatz(cBEBoltDB_fileName, buf, size);
+    FILE_loadatz(cBEBoltDB::fileName, buf, size);
     char* fileData = mpBoltsFile;
     kBolt_Num = *(int*)fileData;
     int numBolts = *(int*)(fileData + 4);
@@ -1456,8 +1431,6 @@ void cBEBoltDB::indexCharBolts()
 //100%
 INCLUDE_ASM("be/belibrary", cBEBoltDB_indexRules);
 #ifdef SKIP_ASM
-extern "C" void MEM_fill(void* dst, int c, int n);
-
 /**
  * Counts the bolt database's 12-byte records (+0x8, count +0x20) per group and records each group's first index (+0x20C
  * and +0x284, by byte +0x0).
@@ -1483,8 +1456,6 @@ void cBEBoltDB::indexRules()
 //100%
 INCLUDE_ASM("be/belibrary", cBEBoltDB_indexPairs);
 #ifdef SKIP_ASM
-extern "C" void MEM_fill(void* dst, int c, int n);
-
 /**
  * Counts the bolt database's 8-byte records at +0xC (count +0x24) per group and records each group's first index
  * (+0x2FC and +0x374, by byte +0x0).
@@ -1511,8 +1482,6 @@ void cBEBoltDB::indexPairs()
 //100%
 INCLUDE_ASM("be/belibrary", cBEBoltDB_indexGroups);
 #ifdef SKIP_ASM
-extern "C" void MEM_fill(void* dst, int c, int n);
-
 /**
  * Counts the bolt database's 8-byte records at +0x10 (count +0x28) per group and records each group's first index
  * (+0x3EC and +0x464, by byte +0x0).
@@ -1654,7 +1623,7 @@ void* cBEBoltDB::load()
             int characterId;
             for (profileIndex = 0; profileIndex < 3; profileIndex++) {
                 for (characterId = 0; characterId < 10; characterId++) {
-                    cBECharProfileDB* charRecord = &cBELibrary_profileLib[profileIndex][characterId];
+                    cBECharProfileDB* charRecord = &cBELibrary::profileLib[profileIndex][characterId];
                     int count = charRecord->mNumBolts;
                     sBEFlagEntry* flagEntry = (sBEFlagEntry*)(&charRecord->mBolts[0]);
                     int i;
@@ -1678,11 +1647,6 @@ void* cBEBoltDB::load()
 //100%
 INCLUDE_ASM("be/belibrary", func_0014C7A0);
 #ifdef SKIP_ASM
-extern cBECharProfileDB cBELibrary_profileLib[][10];
-extern "C" unsigned int strlen(const char* s);
-extern "C" char* strcpy(char* dst, const char* src);
-extern "C" void* MEM_copy(void* dst, void* src, int n);
-
 // A bolt definition's flags word (tBEBoltDef::flags) as bitfields.
 struct tBEBoltFlagBits {
     int low : 7;
@@ -1766,7 +1730,7 @@ void cBEBoltDB::func_0014C7A0()
         if (id >= 0 && id < 10) {
             tBEBoltDef* def = getCharBolts1(id);
             int n = getNumCharBolts(id);
-            cBECharProfileDB* charRecord = &cBELibrary_profileLib[player][id];
+            cBECharProfileDB* charRecord = &cBELibrary::profileLib[player][id];
             int j;
             for (j = 0; j < n; j++, def++) {
                 if (hasFlag_14C7A0(def, kBoltDef_Kept)) {
@@ -1821,7 +1785,7 @@ void cBEBoltDB::func_0014C7A0()
         }
         tBEBoltDef* def = getCharBolts1(character);
         int n = getNumCharBolts(character);
-        cBECharProfileDB* charRecord = &cBELibrary_profileLib[profile][character];
+        cBECharProfileDB* charRecord = &cBELibrary::profileLib[profile][character];
         for (int b = 0; b < n; b++, def++) {
             tBEProfileBolt* bolt = isKept_14C7A0(def) ? 0 : getEntry_14AFB0(charRecord, def->id);
             if (!bolt || !(bolt->flags & 0x10)) {
@@ -1949,7 +1913,7 @@ void cBEBoltDB::refreshVisibleBolts()
         for (characterId = 0; characterId < 10; characterId++) {
             tBEBoltPair* req = getCharPairs(characterId);
             int n = getNumCharPairs(characterId);
-            cBECharProfileDB* charRecord = &cBELibrary_profileLib[profileIndex][characterId];
+            cBECharProfileDB* charRecord = &cBELibrary::profileLib[profileIndex][characterId];
             int i;
             int count = charRecord->mNumBolts;
             tBEProfileBolt* flagEntry = charRecord->mBolts;
@@ -1979,8 +1943,6 @@ void cBEBoltDB::refreshVisibleBolts()
 //100%
 INCLUDE_ASM("be/belibrary", cBEBoltDB_freeData);
 #ifdef SKIP_ASM
-void cMemMan_free(void* p);
-
 /**
  * Frees the bolt database's data and clears its tables.
  *

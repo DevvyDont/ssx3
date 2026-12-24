@@ -43,11 +43,14 @@
 #include "fe/hudradar.h" // cHUDRadar
 #include "fe/textpictline.h" // tTextPictLine
 
+struct cFont;
 struct cListNode;
 struct cUIEngine;
-struct cUIState;
 struct cUIScreen;
-struct cFont;
+struct cUIState;
+struct tHUDPictureDB;
+struct tTextPictLine;
+
 
 // A texture-bank element (On Tour cTextureElement, 0x20; the bank's elements in ui/uitexturebank.h have this layout:
 // ovstatehud.cpp's onCreateScreen reads the handle at 0x0 and the UVs at 0xC ... 0x18 from them).
@@ -305,6 +308,9 @@ struct cOVStateHUD1P : public cUIState {
         __asm__("cOVStateHUD1P_calcElemPosX");
     static float calcElemPosY(int hudState, int mode, float pos, float width, float scale)
         __asm__("cOVStateHUD1P_calcElemPosY");
+
+    static char rankHUDDefs[] __asm__("cOVStateHUD1P_rankHUDDefs");
+    static char* uberLetters __asm__("cOVStateHUD1P_uberLetters");
 };
 
 CHECK_OFFSET(cTextureElement, mSourceShape, 0x00);
@@ -463,5 +469,52 @@ struct cOVStateHiScoreList : public cOVState {
 
 CHECK_SIZE(cOVStateHiScoreList, 0x9C);
 RETAIL_VTABLE_ALIAS("_vt$19cOVStateHiScoreList", "cOVStateHiScoreList_vtbl")
+
+extern int messageCenter_groupsInitFlag;
+extern int messageCenter_timedMessageTick;
+extern tHUDPictureDB gTextPictDB[];
+
+extern "C" bool isMessageFlagSet(int group);
+extern "C" bool isMessageInCategory(int category, int i);
+extern "C" bool isSameCharacterId(int x, int y);
+extern "C" int countMessageRows(int type, int all);
+extern "C" int countUnreadMessages();
+extern "C" int findMessage(int id);
+extern "C" int findUnreadMessage(int* out);
+extern "C" int getAggressionGroup(int x);
+extern "C" int getListMessageId(int idx);
+extern "C" int getMessageForRow(int type, int idx, int mode);
+extern "C" int getMessagePositionInCategory(int idx);
+extern "C" int getMessageSenderName(int kind);
+extern "C" int getNextMessageInGroup(int i);
+extern "C" unsigned char getListMessageVariant(int idx);
+extern "C" unsigned char getMessageRow(int id);
+extern "C" unsigned char pickMessageVariant(int i);
+extern "C" void flagForeshadowGroups(int which);
+extern "C" void initMessageGroups();
+extern "C" void makeTextPictLine(tTextPictLine* self, unsigned short* str, cFont* font, const t2Vector& scale);
+extern "C" void makeTextPictLineAscii(tTextPictLine* self, char* str, cFont* font, const t2Vector& scale);
+extern "C" void queueAggressionMessage(int charID, int level);
+extern "C" void queueEarningsMessages(int rider, int amt);
+extern "C" void queueForeshadowMessage(int which);
+extern "C" void queueMessage(int id, unsigned char flag);
+extern "C" void queueMountainCompletedMessage();
+extern "C" void queueMountainConqueredMessage();
+extern "C" void queuePeakCompletedMessage(int which);
+extern "C" void queuePointsChallengeMessage(int which, int flag);
+extern "C" void queueRivalChallengeMessages();
+extern "C" void queueTimeChallengeMessage(int which, int flag);
+extern "C" void queueTrophyMessages(int player);
+extern "C" void removeGroupMessages(int type);
+extern "C" void removeMessage(int id);
+extern "C" void removeMessageAt(int idx);
+extern "C" void runTimedMessageHooks(int type);
+extern "C" void sendPendingChallengeMessages();
+extern "C" void setMessageFlag(int flagIndex, int enabled);
+extern "C" void splitTextPictLine(tTextPictLine* textLine);
+extern "C" void updateTimedMessages();
+unsigned char getMessageCount(void* self) __asm__("getMessageCount__FPv");
+void func_001E1548(int group) __asm__("func_001E1548__FPv");
+void func_001E8FC0(void* self);
 
 #endif /* FE_OVSTATEHUD_H */

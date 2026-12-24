@@ -15,12 +15,13 @@
 #include "be/beintreward.h"
 #include "be/beintmission.h"
 #include "be/beintscore.h"
+#include "be/bedbbolt.h"
+#include "bx/memnew.h"
+#include "ealib/mem.h"
 
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align).
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 
 
-extern cBEPostRaceState* cBEPostRaceState_instance;
 
 //99.86%
 INCLUDE_ASM("be/beprepoststate", cBEPostRaceState_getState__FPv);
@@ -29,17 +30,17 @@ INCLUDE_ASM("be/beprepoststate", cBEPostRaceState_getState__FPv);
  * Returns the cBEPostRaceState singleton, creating it on first use.
  *
  * The first call allocates it (8 bytes, tagged "BEPreRace": the post-race state reuses the pre-race tag) with @p nextState as its next state and keeps it in
- * cBEPostRaceState_instance. cBE_getBE() passes the state's own index (2).
+ * cBEPostRaceState::instance. cBE_getBE() passes the state's own index (2).
  *
  * @param nextState  the state that cBEState::gotoNextState() moves to from this one
  * @return the cBEPostRaceState object
  */
 cBEState* cBEPostRaceState::getState(int nextState)
 {
-    if (cBEPostRaceState_instance == 0) {
-        cBEPostRaceState_instance = new ("BEPreRace", 0, 0) cBEPostRaceState(nextState);
+    if (cBEPostRaceState::instance == 0) {
+        cBEPostRaceState::instance = new ("BEPreRace", 0, 0) cBEPostRaceState(nextState);
     }
-    return cBEPostRaceState_instance;
+    return cBEPostRaceState::instance;
 }
 #endif
 
@@ -48,12 +49,6 @@ INCLUDE_ASM("be/beprepoststate", cBEPostRaceState_getInterface);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 void* cBENewRaceInterface_getThis();
-void* cBEOptionInterface_getThis();
-void* cBESaveInterface_getThis();
-void* cBENetworkInterface_getThis();
-void* cBEEconInterface_getThis();
-void* cBEAggressionInterface_getThis();
-void* cBERewardInterface_getThis();
 /**
  * Returns the back-end interface singleton for an interface kind while in the post-race state.
  *
@@ -151,7 +146,6 @@ void cBEPostRaceState::onEnter()
 }
 #endif
 
-extern cBEPreRaceState* cBEPreRaceState_instance;
 
 //99.86%
 INCLUDE_ASM("be/beprepoststate", cBEPreRaceState_getState__FPv);
@@ -160,17 +154,17 @@ INCLUDE_ASM("be/beprepoststate", cBEPreRaceState_getState__FPv);
  * Returns the cBEPreRaceState singleton, creating it on first use.
  *
  * The first call allocates it (8 bytes, tagged "BEPreRace") with @p nextState as its next state and keeps it in
- * cBEPreRaceState_instance. cBE_getBE() passes the state's own index (0).
+ * cBEPreRaceState::instance. cBE_getBE() passes the state's own index (0).
  *
  * @param nextState  the state that cBEState::gotoNextState() moves to from this one
  * @return the cBEPreRaceState object
  */
 cBEState* cBEPreRaceState::getState(int nextState)
 {
-    if (cBEPreRaceState_instance == 0) {
-        cBEPreRaceState_instance = new ("BEPreRace", 0, 0) cBEPreRaceState(nextState);
+    if (cBEPreRaceState::instance == 0) {
+        cBEPreRaceState::instance = new ("BEPreRace", 0, 0) cBEPreRaceState(nextState);
     }
-    return cBEPreRaceState_instance;
+    return cBEPreRaceState::instance;
 }
 #endif
 
@@ -178,13 +172,6 @@ cBEState* cBEPreRaceState::getState(int nextState)
 INCLUDE_ASM("be/beprepoststate", cBEPreRaceState_getInterface);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-void* cBENewRaceInterface_getThis();
-void* cBEOptionInterface_getThis();
-void* cBESaveInterface_getThis();
-void* cBENetworkInterface_getThis();
-void* cBEEconInterface_getThis();
-void* cBEAggressionInterface_getThis();
-void* cBERewardInterface_getThis();
 /**
  * Returns the back-end interface singleton for an interface kind while in the pre-race state.
  *
@@ -287,7 +274,6 @@ void cBEPreRaceState::onEnter()
 //100%
 INCLUDE_ASM("be/beprepoststate", cBEProfileLib_init);
 #ifdef SKIP_ASM
-
 /**
  * Resets all ten character profiles of a player profile.
  *
@@ -307,7 +293,6 @@ void cBEProfileLib::init(int reload)
 //100%
 INCLUDE_ASM("be/beprepoststate", cBEProfileLib_resetAllRelations);
 #ifdef SKIP_ASM
-
 /**
  * Runs cBECharProfileDB_resetRelations on each of a profile's ten character records (0xF88 bytes apart), passing the character index.
  *
@@ -326,9 +311,6 @@ void cBEProfileLib::resetAllRelations()
 //100%
 INCLUDE_ASM("be/beprepoststate", cBEProfileLib_copy);
 #ifdef SKIP_ASM
-extern "C" void MEM_copy(void* dst, void* src, int n);
-extern int kBolt_Num;
-
 struct sEnt_156858
 {
     short id;
@@ -376,38 +358,30 @@ extern "C" void cBEProfileLib_copy(char* dst, char* src)
 //100%
 INCLUDE_ASM("be/beprepoststate", cBEProfileLib_backupCharProfile);
 #ifdef SKIP_ASM
-extern "C" void MEM_copy(void* dst, void* src, int n);
-extern signed char cBEProfileLib_backupCharIndex;
-extern char cBEProfileLib_BackupCharProfile[];
-
 /**
- * Saves one character record of a profile into the backup buffer cBEProfileLib_BackupCharProfile and remembers its character index in
- * cBEProfileLib_backupCharIndex.
+ * Saves one character record of a profile into the backup buffer cBEProfileLib::BackupCharProfile and remembers its
+ * character index in cBEProfileLib::backupCharIndex.
  *
  * @param idx  the character whose record is saved
  */
 void cBEProfileLib::backupCharProfile(int idx)
 {
-    cBEProfileLib_backupCharIndex = idx;
-    MEM_copy(cBEProfileLib_BackupCharProfile, &charProfile[idx], 3976);
+    cBEProfileLib::backupCharIndex = idx;
+    MEM_copy(cBEProfileLib::BackupCharProfile, &charProfile[idx], 3976);
 }
 #endif
 
 //100%
 INCLUDE_ASM("be/beprepoststate", cBEProfileLib_restoreCharProfile);
 #ifdef SKIP_ASM
-extern "C" void MEM_copy(void* dst, void* src, int n);
-extern signed char cBEProfileLib_backupCharIndex;
-extern char cBEProfileLib_BackupCharProfile[];
-
 /**
- * Copies the backup buffer cBEProfileLib_BackupCharProfile back into the profile's character record that cBEProfileLib_backupCharProfile saved (index
- * cBEProfileLib_backupCharIndex).
+ * Copies the backup buffer cBEProfileLib::BackupCharProfile back into the profile's character record that
+ * cBEProfileLib_backupCharProfile saved (index cBEProfileLib::backupCharIndex).
  *
  */
 void cBEProfileLib::restoreCharProfile()
 {
-    MEM_copy(&charProfile[cBEProfileLib_backupCharIndex], cBEProfileLib_BackupCharProfile, 3976);
+    MEM_copy(&charProfile[cBEProfileLib::backupCharIndex], cBEProfileLib::BackupCharProfile, 3976);
 }
 #endif
 

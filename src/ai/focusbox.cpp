@@ -34,15 +34,13 @@
 #include "ai/airpredictor.h"
 #include "path/aipath.h"
 #include "replay/frameptr.h"
+#include "ealib/mem.h"
 
 struct cReplayFramePtr;
 
 //100%
 INCLUDE_ASM("ai/focusbox", FocusQuery_addcell);
 #ifdef SKIP_ASM
-
-
-
 extern int cWScriptMan_TheWScriptMan;
 extern "C" int cWScriptMan_isFocusInstance(int, nash_Node*);
 
@@ -80,7 +78,6 @@ void FocusQuery::addcell(nash_Cell* node, int recurse)
 //100%
 INCLUDE_ASM("ai/focusbox", cFocusMan_update);
 #ifdef SKIP_ASM
-extern "C" int AITick();
 struct sNashTree;
 struct sGame_1B60 {
     char pad_0x0[0xC];
@@ -162,8 +159,6 @@ typedef char check_sFocusBoxes_instances[__builtin_offsetof(sFocusBoxes, instanc
 struct InstanceCompare {
 };
 
-extern t4Vector kRiderBoxOffset;
-extern "C" void MEM_copy(void* dst, void* src, int size);
 extern "C" void mergesort(tFocusRec** first, tFocusRec** last, tFocusRec** out, const InstanceCompare& cmp);
 extern "C" void cWScriptMan_downFocusScript(int, tFocusRec*);
 extern "C" void cWScriptMan_upFocusScript(int, tFocusRec*);
@@ -419,7 +414,6 @@ void cFocusMan::reset()
 //100%
 INCLUDE_ASM("ai/focusbox", cFocusMan_addbox);
 #ifdef SKIP_ASM
-
 /**
  * Registers a focus box with the focus manager.
  *
@@ -445,7 +439,6 @@ void cFocusMan::addbox(cFocusBox *focusBox)
 //100%
 INCLUDE_ASM("ai/focusbox", cFocusMan_removebox);
 #ifdef SKIP_ASM
-
 /**
  * Unregisters a focus box, closing the gap in the box records.
  *

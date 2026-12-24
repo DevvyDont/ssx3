@@ -15,13 +15,12 @@
 #include "fe/festatecredits.h"
 #include "render/ps2graphicsman.h"
 #include "ui/uiscreen.h"
+#include "bx/bxutil.h"
+#include "libc.h"
 
 //100%
 INCLUDE_ASM("fe/festatecredits", cFEStateCredits_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
-
 /**
  * Opens the credits screen ("26credits") and hides its two bitmaps, keeping the second as the Dolby icon.
  *
@@ -55,9 +54,7 @@ void cFEStateCredits::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/festatecredits", cFEStateCredits_onGainFocus);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void cFEState_onGainFocus(cFEState* self, cUIState* a1);
-extern "C" int sprintf(char* buf, const char* fmt, ...);
 
 /**
  * Loads the credits text into the "TextScroll" widget, then gives the state focus.
@@ -263,7 +260,6 @@ void cFEStateCredits::onRender2D()
 //100%
 INCLUDE_ASM("fe/festatecredits", cFEStateCredits_onUpdate);
 #ifdef SKIP_ASM
-
 /**
  * Scrolls the credits by one step, then runs the base UI state update.
  *
@@ -280,7 +276,6 @@ void cFEStateCredits::onUpdate()
 //100%
 INCLUDE_ASM("fe/festatecredits", cFEStateCredits_onInputBegin);
 #ifdef SKIP_ASM
-
 /**
  * Changes the credits scroll speed with up and down.
  *
@@ -337,7 +332,6 @@ int cFEStateCredits::onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigned i
 //100%
 INCLUDE_ASM("fe/festatecredits", cFEStateCredits_onWidgetEvent);
 #ifdef SKIP_ASM
-
 /**
  * Leaves the credits on back, pushing the custom interface's getPrevState state for data 0x24.
  *
@@ -359,7 +353,6 @@ void cFEStateCredits::onWidgetEvent(cUIThing* item, unsigned int msg)
 //100%
 INCLUDE_ASM("fe/festatecredits", cFEState_onGainFocus);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" signed char cFEFlowState_getValue(void* self, char a1);
 // NOTE: placeholder for the object at $gp+0x1D90 (no symbol in the target)
 struct sFlowState_865A8 {
@@ -392,10 +385,8 @@ void cFEState::onGainFocus(cUIState* pPrevState)
 //100%
 INCLUDE_ASM("fe/festatecredits", cFEState_onLoseFocus);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void cFEFlowState_setValue(void* self, char a1, char a2);
 // NOTE: placeholder for the object at $gp+0x1D90 (no symbol in the target)
-extern sFlowState_865A8 gFlowState;
 
 /**
  * Front-end state losing focus: remembers which menu entry was selected, so it can be restored later.
@@ -418,7 +409,6 @@ void cFEState::onLoseFocus(cUIState*)
 //100%
 INCLUDE_ASM("fe/festatecredits", cFEStateEventSelect_cFEStateEventSelect1);
 #ifdef SKIP_ASM
-
 /**
  * Constructs the event-select state with an engine, as built by the state factory (cFECustom_getNextState).
  *

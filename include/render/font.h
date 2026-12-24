@@ -18,6 +18,7 @@
 
 #include "layout.h"
 #include "ui/uithing.h"          // tARGB
+#include "bx/memory.h"
 
 struct SHAPEIMAGE;                      // ealib/shape.h
 
@@ -34,7 +35,6 @@ struct tGlyph {
     unsigned char pad;              // 0xB [O]
 };
 
-void operator_delete(int* p);
 
 struct cFont {
     // Character codes linkFont treats specially (Latin-1; names ours): [U] cFont_linkFont makes the glyph of
@@ -123,5 +123,14 @@ CHECK_OFFSET(cFont, ShadowColor, 0x50);
 CHECK_OFFSET(cFont, TextureID, 0x60);
 CHECK_OFFSET(cFont, FontName, 0x64);
 CHECK_SIZE(cFont, 0x84);
+
+extern int tex_4BitBlockOrderTable[];
+extern int tex_4BitSlotTable[];
+extern int tex_8BitBlockOrderTable[];
+extern int tex_8BitSlotTable[];
+extern int tex_reorder8BitTable[];
+extern unsigned int tex_reorder4BitTable[];
+
+extern "C" void func_003905E8(void* self, int idx, int* mark);
 
 #endif /* RENDER_FONT_H */

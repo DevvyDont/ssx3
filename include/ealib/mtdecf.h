@@ -96,4 +96,24 @@ CHECK_OFFSET(CMTBLKDecf, mHasPCMData, 0xD60);
 CHECK_OFFSET(CMTBLKDecf, mCodecVersion, 0xD64);
 CHECK_SIZE(CMTBLKDecf, 0xD68);
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+int CMTBLKDecf_Decode(struct CMTBLKDecf* decoder, char** dstBuf, int max);
+int CMTBLKDecf_Feed(struct CMTBLKDecf* decoder, unsigned char* data, int byteSize, int sampleCount);
+int getbits(struct UTALKSTATE_CODA* bitReader, int n);
+struct MTFSTATE CMTBLKDecf_GetState(struct CMTBLKDecf* self);
+void CMTBLKDecf_initmut(char* decoder, unsigned char* data, char* stateMem, int wholeInit);
+void CMTBLKDecf_SetCodecVersion(struct CMTBLKDecf* decoder, int codecVersion);
+void CMTBLKDecf_SetState(struct CMTBLKDecf* decoder, struct MTFSTATE* snapshot);
+void decodemut(struct UTALKSTATE_CODA* ctx);
+void discardbits(struct UTALKSTATE_CODA* reader, int k);
+void* CMTBLKDecf_CMTBLKDecf(struct CMTBLKDecf* decoder);
+#ifdef __cplusplus
+}
+#endif
+#ifdef __cplusplus
+int CMTBLKDecf_operator_new(int size);
+#endif
+
 #endif /* EALIB_MTDECF_H */

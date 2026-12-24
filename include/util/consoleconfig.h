@@ -131,4 +131,6 @@ RETAIL_VTABLE_ALIAS("_vt$17cPS2ConsoleConfig", "cPS2ConsoleConfig_vtbl")
 
 CHECK_SIZE(cPS2ConsoleConfig, 0x38);
 
+extern void* cConsoleConfig_vtbl[];
+
 #endif /* UTIL_CONSOLECONFIG_H */

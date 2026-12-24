@@ -35,4 +35,6 @@ CHECK_OFFSET(cRailLink, Next, 0x00);
 CHECK_OFFSET(cRailLink, Prev, 0x04);
 CHECK_SIZE(cRailLink, 0xC);
 
+extern void* cRailLink_vtbl[16];
+
 #endif /* OBJECT_RAILLINK_H */

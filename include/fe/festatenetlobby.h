@@ -133,6 +133,11 @@ struct cFEStateLobbyMenu : public cFEStateNet {
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
     virtual int onWidgetPair(cUIPair* pPair, unsigned int Event) __asm__("cFEStateLobbyMenu_onWidgetPair");
     virtual void publishPresence() __asm__("cFEStateLobbyMenu_publishPresence");
+
+    static const char* advancedChannelName __asm__("cFEStateLobbyMenu_advancedChannelName");
+    static const char* beginnerChannelName __asm__("cFEStateLobbyMenu_beginnerChannelName");
+    static const char* eliteChannelName __asm__("cFEStateLobbyMenu_eliteChannelName");
+    static const char* intermediateChannelName __asm__("cFEStateLobbyMenu_intermediateChannelName");
 };
 
 CHECK_OFFSET(cFEStateLobbyMenu, mpMenuPlayers, 0x6D0);

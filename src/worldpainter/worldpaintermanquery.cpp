@@ -6,12 +6,13 @@
 #include "placementnew.h"
 #include "util/cfm_sav.h"
 #include "worldpainter/regiontypes.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "worldpainter/worldpaintermanquery.h"
 
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" tWorldPainterQuery* cWorldPainterQuery_cWorldPainterQuery(void* self, tWorldPainterRegionType type);
 #if !RETAIL_VTABLES
 // Host build: the game's tagged operator new (cMemMan_alloc) for getQuery's new-expression.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 #endif /* !RETAIL_VTABLES */
 
 //100%
@@ -137,9 +138,6 @@ void tWPInGameData::debugBlend()
 //100%
 INCLUDE_ASM("worldpainter/worldpaintermanquery", tWorldPainterQuery__tWorldPainterQuery);
 #ifdef SKIP_ASM
-extern void* tWorldPainterQuery_vtbl[];
-void operator_delete(int* ptr);
-
 /**
  * Destroys a world painter query: restores its vtable (+0x4), then frees it when asked to.
  *
@@ -1042,7 +1040,6 @@ const float& tWPInGameData_Danger::PointRate() const
 }
 #endif
 
-extern "C" void func_002C0B70(int, int);
 
 //99.38%
 INCLUDE_ASM("worldpainter/worldpaintermanquery", func_002C1688__FPv);

@@ -394,4 +394,6 @@ union tInputOpCode {
 
 CHECK_SIZE(tInputOpCode, 0x4);
 
+extern "C" int func_003FF708(int port, int slot, void* buf);
+
 #endif /* INPUT_INPUTPARSE_H */

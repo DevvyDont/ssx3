@@ -50,6 +50,8 @@ struct cFEStateCharSelect : public cFEState {
     virtual void onWidgetEvent(cUIThing* pWidget, unsigned int event) __asm__("cFEStateCharSelect_onWidgetEvent");
     virtual void onGainFocus(cUIState* pPrevState) __asm__("cFEStateCharSelect_onGainFocus");
     virtual void onRender2D() __asm__("cFEStateCharSelect_onRender2D__FPv");
+
+    static signed char characterOrder[] __asm__("cFEStateCharSelect_characterOrder");
 };
 
 CHECK_OFFSET(cFEStateCharSelect, mpSelectedCharWidget, 0x048);
@@ -128,6 +130,9 @@ struct cFEStateCheatCharSelect : public cFEState {
     virtual void onWidgetCreate(cUIThing* pWidget) __asm__("cFEStateCheatCharSelect_onWidgetCreate");
     virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int msg, unsigned int value)
         __asm__("cFEStateCheatCharSelect_onWidgetMenu");
+
+    static char* facePicTable[] __asm__("cFEStateCheatCharSelect_facePicTable");
+    static char* picWidgetNameTable[] __asm__("cFEStateCheatCharSelect_picWidgetNameTable");
 };
 
 CHECK_OFFSET(cFEStateCheatCharSelect, mpArrowPrev, 0x048);

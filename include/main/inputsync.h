@@ -18,6 +18,7 @@
 // offsets are not used. No preview evidence (no accessors).
 
 #include "layout.h"
+#include "bx/memory.h"
 
 struct cInputPad;   // the pad a SyncedPad reads from / writes to (cInputPad_update; 0x2A4 bytes, first word = button count)
 struct cInput;      // input/input.h
@@ -72,7 +73,6 @@ CHECK_OFFSET(cInputSync_SyncedPad, destinationpad, 0x10);
 CHECK_OFFSET(cInputSync_SyncedPad, input, 0x14);
 CHECK_SIZE(cInputSync_SyncedPad, 0x18);
 
-void operator_delete(int* p);
 
 struct cInputSync {
     int sendlimit;                  // 0x000 [O]; [R] ctor: l * n; [U] preupdate recomputes it from cGameComm_getLatency

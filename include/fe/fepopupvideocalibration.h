@@ -41,10 +41,14 @@ struct cFEPopupVideoCalibration : public cUIState {
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
     virtual bool onGainTransition(bool bFirstTime) __asm__("cFEPopupVideoCalibration_onGainTransition");
     virtual bool onLoseTransition() __asm__("cFEPopupVideoCalibration_onLoseTransition");
+
+    static char* widgetNames __asm__("cFEPopupVideoCalibration_widgetNames");
 };
 
 CHECK_OFFSET(cFEPopupVideoCalibration, mImage, 0x048);
 CHECK_SIZE(cFEPopupVideoCalibration, 0x4C);
 RETAIL_VTABLE_ALIAS("_vt$24cFEPopupVideoCalibration", "cFEPopupVideoCalibration_vtbl")
+
+extern void* cFEPopupVideoCalibration_vtbl[];
 
 #endif

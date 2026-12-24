@@ -146,4 +146,9 @@ CHECK_OFFSET(cFenceNode, PrevInstance, 0x108);
 CHECK_SIZE(cFenceNode, 0x10C);
 RETAIL_VTABLE_ALIAS("_vt$10cFenceNode", "cFenceNode_vtbl")
 
+extern void* cFenceNode_vtbl[];
+
+extern "C" cFenceNode* cFenceNode_cFenceNode2(
+        cFenceNode* self, int bucket, void* obj, tMakeFenceData* desc, int flag, float dt);
+
 #endif /* OBJECT_FENCENODE_H */

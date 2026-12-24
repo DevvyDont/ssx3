@@ -25,9 +25,21 @@
 #include "input/input.h"
 #include "online/usbkeyboard.h"
 #include "online/voipman.h"
+#include "be/beintnetwork.h"
+#include "bx/mathconst.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "bx/ps2main.h"
+#include "ealib/threads.h"
+#include "fe/ovstate.h"
+#include "libc.h"
+#include "online/gamecomm.h"
+#include "ui/uigroup.h"
+#include "ui/uiscreen.h"
+#include "ui/uivector.h"
+#include "visualfx/visualeffectsman.h"
 
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align).
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 
 //100%
 INCLUDE_ASM("fe/debugfe", cDebugMenuScreen_draw);
@@ -243,9 +255,6 @@ extern "C" void cDebugMenuScreen_draw(cDebugMenuScreen* self)
 //100%
 INCLUDE_ASM("fe/debugfe", cDebugMenuScreen_setGamePath);
 #ifdef SKIP_ASM
-// PORT: cBE_getInterface__Fv really takes (be, kind); bound by asm label
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-
 /**
  * Debug menu: switches the new race to another game path, keeping a remembered game mode per path.
  *
@@ -268,13 +277,7 @@ void cDebugMenuScreen::setGamePath(int idx)
 //100%
 INCLUDE_ASM("fe/debugfe", connectDebugDirectLink);
 #ifdef SKIP_ASM
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" int cCommSystem_openDSockChannel(void* comm, const char* addr, int port, int host);
-extern "C" void cCommSystem_netConnLocalAddr(void* comm, int* info);
-extern "C" void SYNCTASK_run(int a);
-extern "C" void THREAD_yieldticks(int n);
-extern "C" void cGameComm_construct(int ch, int host);
-extern void* VoipMan;
 
 struct sNetCfg_D0A8 {
     int active;             // 0x0
@@ -380,33 +383,29 @@ ContinueMenu::ContinueMenu() : mContinueItem(str_Continue)
 //100%
 INCLUDE_ASM("fe/debugfe", dispatchLobbyEvent);
 #ifdef SKIP_ASM
-extern void* cDebugLobbyScreen_instance;
 extern "C" void cDebugLobbyScreen_handleLobbyEvent(cDebugLobbyScreen* self, online_Event* ev);
-extern "C" void lobbyman_postEventToTopScreen(void* ev);
 
 /**
  * Passes one lobby event to the debug lobby screen, when one exists, and then to the real front end.
  *
  * The lobby manager's update (LobbyMan_update) calls it for every event it pops from mEventList, with itself as @p self
- * (unused here). When the debug lobby screen pointer cDebugLobbyScreen_instance is set (cDebugLobbyScreen_cDebugLobbyScreen sets it, cDebugLobbyScreen__cDebugLobbyScreen clears it)
+ * (unused here). When the debug lobby screen pointer cDebugLobbyScreen::instance is set
+ * (cDebugLobbyScreen_cDebugLobbyScreen sets it, cDebugLobbyScreen__cDebugLobbyScreen clears it)
  * the event goes to cDebugLobbyScreen_handleLobbyEvent; lobbyman_postEventToTopScreen then hands it to the real front end's top UI state.
  *
  * @param ev  the event (its type at +0x0)
  */
 extern "C" void dispatchLobbyEvent(LobbyMan* self, void* ev)
 {
-    if (cDebugLobbyScreen_instance != 0)
-        ((cDebugLobbyScreen*)cDebugLobbyScreen_instance)->handleLobbyEvent((online_Event*)ev);
-    lobbyman_postEventToTopScreen(ev);
+    if (cDebugLobbyScreen::instance != 0)
+        ((cDebugLobbyScreen*)cDebugLobbyScreen::instance)->handleLobbyEvent((online_Event*)ev);
+    lobbyman_postEventToTopScreen((online::Event*)ev);
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/debugfe", cDebugLobbyScreen_cDebugLobbyScreen);
 #ifdef SKIP_ASM
-extern void* cDebugLobbyScreen_instance;
-
-
 /**
  * Constructs the debug front end's lobby screen (cDebugLobbyScreen in the July 2003 preview) with its eight menus.
  *
@@ -417,7 +416,7 @@ extern void* cDebugLobbyScreen_instance;
  * "You've been Challenged!" menu at +0x18C0 (Accept and Decline) and the "Abort" menu at +0x1AAC. The three
  * cBXStrings at +0x1C04 (typed user name), +0x1C08 (typed password) and +0x1C0C (challenger's name) start empty. The
  * menu system's font, input and box texture are taken from the debug front end's font, SSXApp->Inputs[0] and its box
- * texture. Finally the screen registers itself in cDebugLobbyScreen_instance, which dispatchLobbyEvent uses to deliver
+ * texture. Finally the screen registers itself in cDebugLobbyScreen::instance, which dispatchLobbyEvent uses to deliver
  * lobby events. cDebugFE_load allocates it (7192 bytes, "LobbyMenu") as its second screen.
  */
 cDebugLobbyScreen::cDebugLobbyScreen()
@@ -428,7 +427,7 @@ cDebugLobbyScreen::cDebugLobbyScreen()
     mMenuSys.Font = (cFont*)((int)app->DebugFE->Font);
     mMenuSys.Input = (cInput*)((int)app->Inputs[0]);
     mMenuSys.BoxTexture = app->DebugFE->BoxTID;
-    cDebugLobbyScreen_instance = this;
+    cDebugLobbyScreen::instance = this;
 }
 #endif
 
@@ -437,13 +436,7 @@ INCLUDE_ASM("fe/debugfe", cDebugLobbyScreen__cDebugLobbyScreen);
 #ifdef SKIP_ASM
 extern "C" void cMenuItem__cMenuItem(void* self, int flags) __asm__("_$_9cMenuItem");
 extern "C" void cMenu__cMenu(void* self, int flags) __asm__("_$_5cMenu");
-extern "C" void PersonaMenu__PersonaMenu(void* self, int flags);
-extern "C" void AccountMenu__AccountMenu(void* self, int flags);
 extern "C" void _$_8cMenuSys(void* self, int flags);
-void operator_delete(int* ptr);
-extern void* cDebugLobbyScreen_vtbl[];
-extern void* cDebugScreen_vtbl[];
-extern void* cDebugLobbyScreen_instance;
 
 struct sVE_17D3B0 {
     short delta;
@@ -515,7 +508,7 @@ static inline void dtorF_17D3B0(char* sub)
  * Destroys the debug lobby screen: unregisters it, destroys its strings, menus and menu system, and frees it when
  * asked.
  *
- * Stores the vtable cDebugLobbyScreen_vtbl again, clears the screen pointer cDebugLobbyScreen_instance, destroys the
+ * Stores the vtable cDebugLobbyScreen_vtbl again, clears the screen pointer cDebugLobbyScreen::instance, destroys the
  * cBXStrings mChallenger, mPassword and mUserName, then the menus in reverse order: Abort (+0x1AAC), You've been
  * Challenged (+0x18C0), the chat menu (+0x1534, its 14 line items through their virtual destructors), Room Occupants
  * (+0x1044, 24 items), Select Room (+0xD2C, 12 items), Select Persona (+0x74C, PersonaMenu__PersonaMenu), Continue
@@ -528,7 +521,7 @@ static inline void dtorF_17D3B0(char* sub)
 extern "C" void cDebugLobbyScreen__cDebugLobbyScreen(cDebugLobbyScreen* self, int flags)
 {
     VPTR_OF(cDebugScreen, self) = cDebugLobbyScreen_vtbl;
-    cDebugLobbyScreen_instance = 0;
+    cDebugLobbyScreen::instance = 0;
     self->mChallenger.~cBXString();
     self->mPassword.~cBXString();
     self->mUserName.~cBXString();
@@ -547,12 +540,12 @@ extern "C" void cDebugLobbyScreen__cDebugLobbyScreen(cDebugLobbyScreen* self, in
 }
 #else
 /**
- * Destroys the debug lobby screen: unregisters it (cDebugLobbyScreen_instance), then its strings, its menus in reverse
+ * Destroys the debug lobby screen: unregisters it (cDebugLobbyScreen::instance), then its strings, its menus in reverse
  * order and its menu system go with the members.
  */
 cDebugLobbyScreen::~cDebugLobbyScreen()
 {
-    cDebugLobbyScreen_instance = 0;
+    cDebugLobbyScreen::instance = 0;
 }
 #endif /* RETAIL_VTABLES */
 #endif
@@ -595,7 +588,6 @@ extern "C" void* cBXString_operatorE1(void* self, const char* str);
 extern "C" void* cBXString_operatorE(void* self, void* other);
 extern "C" void cDebugLobbyScreen_showLobbyError(cDebugLobbyScreen* self, int a1);
 extern "C" void cDebugLobbyScreen_startOnlineRace(cDebugLobbyScreen* self);
-extern "C" int strcmp(char* a, char* b);
 void LobbyMan_sendDecline(void* a, int b) __asm__("LobbyMan_sendDecline__FPvi");
 
 
@@ -742,7 +734,6 @@ void cDebugLobbyScreen::handleLobbyEvent(online_Event* ev)
 INCLUDE_ASM("fe/debugfe", cDebugLobbyScreen_showLobbyError);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void* cBXString_operatorE1(void* self, const char* str);
 static inline void SetMode0017DA30(void* vself, int mode)
 {
     cDebugLobbyScreen* self = (cDebugLobbyScreen*)vself;
@@ -805,12 +796,8 @@ void cDebugLobbyScreen::showLobbyError(int errorCode)
 //100%
 INCLUDE_ASM("fe/debugfe", cDebugLobbyScreen_runStateMachine);
 #ifdef SKIP_ASM
-extern void* VoipMan;
-extern "C" void cGameComm_construct(int ch, int host);
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 cPreGameLoadScreen* cPreGameLoadScreen_cPreGameLoadScreen(void* mem)
     __asm__("cPreGameLoadScreen_cPreGameLoadScreen__FPv");
-extern "C" void cCommSystem_netConnLocalAddr(void* comm, int* info);
 
 
 /**
@@ -976,13 +963,6 @@ void cDebugLobbyScreen::runStateMachine()
 //100%
 INCLUDE_ASM("fe/debugfe", cDebugLobbyScreen_startOnlineRace);
 #ifdef SKIP_ASM
-// PORT: cBE_getInterface__Fv really takes (be, kind); bound by asm label
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void* cBE_getBE();
-extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern "C" int cCommSystem_openDSockChannel(void* comm, const char* addr, int port, int host);
-extern int cBENewRaceInterface_bIsBamLocation;
-
 struct sNetCfg_17DE70 {
     int active;
     int f4;
@@ -1042,7 +1022,6 @@ void cDebugLobbyScreen::startOnlineRace()
 //100%
 INCLUDE_ASM("fe/debugfe", cDebugLobbyScreen_createAccount);
 #ifdef SKIP_ASM
-extern "C" void* cBXString_operatorE1(void* self, const char* str);
 extern char str_pleaseat_get_lost[];
 
 
@@ -1087,9 +1066,6 @@ void cDebugLobbyScreen::createAccount(const char* userName, const char* password
 //100%
 INCLUDE_ASM("fe/debugfe", cDebugLobbyScreen_login);
 #ifdef SKIP_ASM
-extern "C" void* cBXString_operatorE1(void* self, const char* str);
-
-
 /**
  * Logs in from the debug "Login" menu: keeps the typed name and password and sends the lobby login.
  *
@@ -1142,7 +1118,6 @@ void cDebugLobbyScreen::createPersona(int persona)
 //100%
 INCLUDE_ASM("fe/debugfe", cDebugLobbyScreen_deletePersona);
 #ifdef SKIP_ASM
-
 /**
  * Deletes a persona chosen in the debug "Delete Persona" menu.
  *
@@ -1165,7 +1140,6 @@ void cDebugLobbyScreen::deletePersona(int persona)
 //100%
 INCLUDE_ASM("fe/debugfe", cDebugLobbyScreen_selectPersona);
 #ifdef SKIP_ASM
-
 /**
  * Selects the persona chosen in the debug "Select Persona" menu.
  *
@@ -1188,7 +1162,6 @@ void cDebugLobbyScreen::selectPersona(int persona)
 //100%
 INCLUDE_ASM("fe/debugfe", cDebugLobbyScreen_joinRoom);
 #ifdef SKIP_ASM
-
 /**
  * Joins the room chosen in the debug "Select Room" menu.
  *
@@ -1211,7 +1184,6 @@ void cDebugLobbyScreen::joinRoom(int room)
 //100%
 INCLUDE_ASM("fe/debugfe", cDebugLobbyScreen_selectOccupant);
 #ifdef SKIP_ASM
-
 /**
  * Handles picking a user in the debug "Room Occupants" menu: closes all menus and sets state 13 ("Waiting for
  * reponse").
@@ -1233,7 +1205,6 @@ void cDebugLobbyScreen::selectOccupant()
 //100%
 INCLUDE_ASM("fe/debugfe", cDebugLobbyScreen_openChatMenu);
 #ifdef SKIP_ASM
-
 /**
  * Opens the debug chat menu from "Room Occupants": closes all menus, sets state 14 and pushes the chat menu (+0x1534).
  */
@@ -1276,7 +1247,6 @@ void cDebugLobbyScreen::sendChatLine(int messageText)
 //100%
 INCLUDE_ASM("fe/debugfe", cDebugLobbyScreen_acceptChallenge);
 #ifdef SKIP_ASM
-
 /**
  * Accepts a challenge from the debug "You've been Challenged!" menu.
  *
@@ -1298,8 +1268,6 @@ void cDebugLobbyScreen::acceptChallenge()
 //100%
 INCLUDE_ASM("fe/debugfe", cDebugLobbyScreen_declineChallenge);
 #ifdef SKIP_ASM
-void LobbyMan_sendDecline(void* a, int b) __asm__("LobbyMan_sendDecline__FPvi");
-
 /**
  * Declines a challenge from the debug "You've been Challenged!" menu and returns to "Room Occupants".
  *
@@ -1321,7 +1289,6 @@ void cDebugLobbyScreen::declineChallenge()
 //100%
 INCLUDE_ASM("fe/debugfe", cDebugLobbyScreen_abortChallenge);
 #ifdef SKIP_ASM
-
 /**
  * Aborts the pending challenge from the debug "Abort" menu and returns to "Room Occupants".
  *
@@ -1365,12 +1332,6 @@ extern char str_Error_Issueing_Challenge[];
 extern char str_Play_Game[];
 extern char str_Host_Address[];
 extern char str_Client_Address[];
-extern "C" void cFont_centertext(void* self, float x, float y, const char* str);
-extern "C" void cFont_righttext(void* self, const char* str, float x, float y);
-extern "C" void cFont_text(void* self, float x, float y, const char* str);
-extern "C" void cFont_righttextf(void* self, float x, float y, const char* fmt, ...);
-extern "C" void cFont_centertextf(void* self, float x, float y, const char* fmt, ...);
-extern "C" void cCommSystem_netConnLocalAddr(void* comm, int* out);
 
 // The error text (LobbyMan::getErrorText) is returned by value through a hidden pointer and destroyed at the end of
 // the full expression, so it shares its stack slot with the colour temporaries.
@@ -1582,8 +1543,6 @@ void cDebugLobbyScreen::draw()
 //100%
 INCLUDE_ASM("fe/debugfe", cHeartBeat_update);
 #ifdef SKIP_ASM
-extern "C" float fSin(float x);
-
 struct sVec2_17F2D0 {
     float x, y;
     sVec2_17F2D0() {}
@@ -1652,10 +1611,6 @@ void cHeartBeat::update()
 //100%
 INCLUDE_ASM("fe/debugfe", cHeartBeat_draw);
 #ifdef SKIP_ASM
-extern void* G2D;
-
-
-
 static inline t2Vector operator*(const t2Vector& a, float s) { return t2Vector(a.x * s, a.y * s); }
 static inline t2Vector operator-(const sVec2_17F2D0& a, const t2Vector& b);
 static inline t2Vector operator+(const sVec2_17F2D0& a, const t2Vector& b);
@@ -1758,8 +1713,6 @@ cDebugFE::~cDebugFE()
 //100%
 INCLUDE_ASM("fe/debugfe", cDebugFE_load);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-void* cMemMan_free(void* ptr);
 extern "C" int* FILE_loadz(const char* name, int flags);
 extern "C" int* FILE_load(const char* name, int flags);
 extern "C" void* cDebugMenuScreen_cDebugMenuScreen(void* self);
@@ -1821,14 +1774,13 @@ void cDebugFE::load()
 INCLUDE_ASM("fe/debugfe", cDebugFE_gainFocus);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-extern int cDepthFog_m_Enable;
 // A tRGB with a constructor (ours has none): the clear colour is passed as a temporary.
 struct tRGBInit : tRGB {
     tRGBInit(float r, float g, float b) { R = r; G = g; B = b; }
 };
 
 /**
- * Gives the debug front end focus: uploads the textures, clears cDepthFog_m_Enable and sets a black clear colour.
+ * Gives the debug front end focus: uploads the textures, clears cDepthFog::m_Enable and sets a black clear colour.
  *
  * Calls cGraphicsMan_UploadTextures (On Tour cGraphicsMan::UploadTextures), then GrMan's SetScreenClearColour with
  * (0, 0, 0).
@@ -1836,11 +1788,11 @@ struct tRGBInit : tRGB {
 void cDebugFE::gainFocus()
 {
     GrMan->UploadTextures();
-    cDepthFog_m_Enable = 0;
+    cDepthFog::m_Enable = 0;
     cPS2GraphicsMan* graphicsMan = GrMan;
 #if RETAIL_VTABLES
     // SetScreenClearColour (slot 15) by hand, its vptr and slot words read through plain pointers: retail's loads may
-    // alias the cDepthFog_m_Enable store, so GrMan is loaded after it (member loads would let the load move up).
+    // alias the cDepthFog::m_Enable store, so GrMan is loaded after it (member loads would let the load move up).
     sVEntry<void(void*, const tRGB&)>* vt = *(sVEntry<void(void*, const tRGB&)>**)&VPTR_OF(cGraphicsMan, graphicsMan);
     short* delta = &vt[15].delta;
     void (**fn)(void*, const tRGB&) = &vt[15].fn;
@@ -1922,8 +1874,6 @@ void cDebugFE::update()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/debugfe", cDebugFE_render);
 #ifdef SKIP_ASM
-extern t4Matrix t4mat_Identity;
-
 typedef int (*FnI_17FBF0)(void*);
 typedef void (*FnV_17FBF0)(void*);
 typedef void (*FnP_17FBF0)(void*, void*);
@@ -2061,7 +2011,6 @@ bool cFEInput::getState(char k) const
 
 // PORT: the real function is C++ cInput_getState(void* self, int) (bx/execman; On Tour's cInput::getState returns
 // bool); these thunks pass an int handle.
-bool cInput_getState(cInput*, int) __asm__("cInput_getState__FPvi");
 
 //100%
 INCLUDE_ASM("fe/debugfe", cFEInput_isStart__FPv);
@@ -2633,8 +2582,6 @@ bool cFEInput::isActive()
 //100%
 INCLUDE_ASM("fe/debugfe", cFEInput_update);
 #ifdef SKIP_ASM
-extern void* Keyboard;
-
 /**
  * Polls the USB keyboard for the front-end input, once per update.
  *
@@ -2662,9 +2609,6 @@ INCLUDE_ASM("fe/debugfe", cScreenKeyboard_cScreenKeyboard1);
 extern "C" unsigned short* tAttrScreen_tAttrScreen(unsigned short* p);
 extern "C" int cList_cList(void* p);
 extern "C" int cUIThing_cUIThing(void* p, int a1, int a2);
-extern int cScreenKeyboard_vtbl[];
-extern int cUIScreen_vtbl[];
-extern int cUIGroup_vtbl[];
 
 #if RETAIL_VTABLES
 /**
@@ -2734,9 +2678,6 @@ cScreenKeyboard::cScreenKeyboard(cUIState* parentState) : cUIScreen(parentState)
 //100%
 INCLUDE_ASM("fe/debugfe", cScreenKeyboard_setInputText);
 #ifdef SKIP_ASM
-extern "C" char* strcpy(char* dst, const char* src);
-extern "C" int strlen(const char* s);
-
 /**
  * Sets the on-screen keyboard's input text and puts the cursor at its end.
  *
@@ -2878,7 +2819,6 @@ int cScreenKeyboard::toggleShift()
 //100%
 INCLUDE_ASM("fe/debugfe", cScreenKeyboard_getPasswordText);
 #ifdef SKIP_ASM
-
 /**
  * Returns the on-screen keyboard's input text masked as a password: one '*' per character, in the buffer at +0x12C.
  *
@@ -2951,7 +2891,6 @@ INCLUDE_ASM("fe/debugfe", cScreenKeyboard_getKeyObjName);
 #ifdef SKIP_ASM
 struct sStr10 { char c[10]; };
 extern sStr10 str_keyboard;
-extern "C" char* strcat(char*, const char*);
 
 /**
  * Builds the UI object name of a keyboard key: "keyboard_" plus the key's label.
@@ -2992,7 +2931,6 @@ INCLUDE_ASM("fe/debugfe", cScreenKeyboard_getCursorObjName);
 #ifdef SKIP_ASM
 struct sStr8 { char c[8]; };
 extern char str_cursor[];
-extern "C" char* strcat(char*, const char*);
 
 /**
  * Builds the UI object name of a keyboard key's cursor: "cursor_" plus the key's label.

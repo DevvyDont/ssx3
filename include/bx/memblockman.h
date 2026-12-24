@@ -213,4 +213,27 @@ CHECK_OFFSET(TMemContainer512, m_blockList, 0x00000);
 CHECK_OFFSET(TMemContainer512, m_freeList, 0x20000);
 CHECK_SIZE(TMemContainer512, 0x20004);
 
+extern int cMemBlockMan_m_initialized;
+extern void* cMemBlockMan_m_container128;
+extern void* cMemBlockMan_m_container16;
+extern void* cMemBlockMan_m_container256;
+extern void* cMemBlockMan_m_container32;
+extern void* cMemBlockMan_m_container512;
+extern void* cMemBlockMan_m_container64;
+extern void* cMemBlockMan_m_container8;
+
+extern "C" int cMemBlockMan_blockSize(void* addr);
+extern "C" int cMemBlockMan_isMemBlock(void* block);
+extern "C" void clearDiscTrayOpened();
+extern "C" void cMemBlockMan_free(void* block);
+extern "C" void cMemBlockMan_initialize();
+extern "C" void cMemBlockMan_validate();
+extern "C" void setLoaderThreadPriority();
+extern "C" void vu0_restoreMacFlags(int flags);
+extern "C" void vu0_restoreState(void* buf);
+extern "C" void vu0_saveState(void* buf);
+extern "C" void* cMemBlockMan_alloc(unsigned int size, unsigned int align);
+int func_00319D18(void* self) __asm__("func_00319D18__FPv");
+void func_00319D10(void* self) __asm__("func_00319D10__FPv");
+
 #endif /* BX_MEMBLOCKMAN_H */

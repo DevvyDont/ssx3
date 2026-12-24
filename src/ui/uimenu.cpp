@@ -9,6 +9,8 @@
 #include "ui/uipair.h"
 #include "ui/uimenu.h"
 #include "ui/uiscrollbar.h"
+#include "bx/mathconst.h"
+#include "fe/festaterewards.h"
 
 //100%
 INCLUDE_ASM("ui/uimenu", cUIMenu_setSelected);
@@ -105,9 +107,6 @@ bool cUIMenu::onInputChangeItem(unsigned char OldScrollItemCurrent)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ui/uimenu", cUIMenu_onInput);
 #ifdef SKIP_ASM
-extern cUISoundInterface gUISoundNull;
-
-
 // tAttrMenu::mDisableDirSound. The PS2 build reads it as bit 3 of the word at 0x90 (lw, as EA's inline
 // isDisableDirSound does); the 1-byte bit-field reads with lbu.
 static inline int disableDirSound_B000(cUIMenu* menu)
@@ -303,7 +302,6 @@ void cUIMenu::render2D(float x, float y)
 //100%
 INCLUDE_ASM("ui/uimenu", cUIMenu_setScrollableMenu);
 #ifdef SKIP_ASM
-
 /**
  * Makes the menu scroll over @p NumItems items with as many visible rows as it has widgets, starting at the
  * top.
@@ -339,7 +337,6 @@ void cUIMenu::setScrollBar(cUIScrollBar* scrollBar)
 //100%
 INCLUDE_ASM("ui/uimenu", cUIMenu_findFirstHighlightable);
 #ifdef SKIP_ASM
-
 /**
  * Finds the first menu item, from a start index, that can be highlighted.
  *
@@ -373,7 +370,6 @@ unsigned char cUIMenu::findFirstHighlightable(unsigned char start)
 //100%
 INCLUDE_ASM("ui/uimenu", cUIMenu_reverseFindFirstHighlightable);
 #ifdef SKIP_ASM
-
 /**
  * Finds the last selectable item at or before @p idx (clamped to mScrollItemNum - 1), searching down to 0.
  *
@@ -637,7 +633,6 @@ void cUIPair::destroyPair()
 INCLUDE_ASM("ui/uimenu", cUIPair_onInput);
 #ifdef SKIP_ASM
 struct cUIThing;
-extern cUISoundInterface gUISoundNull;
 
 /**
  * Handles input for a widget pair: inputs 5 and 6 are reported to the state, input 4 notified, others go to
@@ -728,7 +723,6 @@ void cUIPair::render2D(float x, float y)
 //100%
 INCLUDE_ASM("ui/uimenu", cUIPair_update);
 #ifdef SKIP_ASM
-
 /**
  * Updates the pair's animation for a frame, then both of its widgets.
  *
@@ -806,7 +800,6 @@ void cUIProgress::render2D(float x, float y)
 //100%
 INCLUDE_ASM("ui/uimenu", cUIProgress_update);
 #ifdef SKIP_ASM
-
 /**
  * Updates the progress bar's own animation for a frame, then its two widgets.
  *
@@ -832,8 +825,6 @@ void cUIProgress::update(unsigned short ev)
 //100%
 INCLUDE_ASM("ui/uimenu", cUIProgress_setValue);
 #ifdef SKIP_ASM
-extern t3Vector t3vect_Zero;
-
 /**
  * Sets the progress value and resizes the knob to match (On Tour setValue(int value)).
  *

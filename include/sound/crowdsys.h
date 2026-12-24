@@ -27,12 +27,14 @@
 #include "vtable.h"
 #include "bx/math3d.h"
 #include "sound/midisys.h"   // the base
+#include "bx/memory.h"
+
+struct sCrowd4E88;
+struct sSndRandList;
 
 // One crowd sample list (0x18; our name): up to 5 loaded sample banks (kCROWDSYS_MAXVARIATIONS_PER_CATEGORY), one
 // picked at random. Methods: ctor tCrowdEventData::tCrowdEventData, dtor tCrowdEventData::~tCrowdEventData, Add tCrowdEventData_LoadSample (FILE_loadz the file),
 // Pick tCrowdEventData_GetRandomSample (mpData[BXrand() % mNumEventData]), Clear tCrowdEventData_FreeSamples (cMemMan_free each).
-void operator_delete(int* p);
-void cMemMan_free(void* p);         // bx/memman (cMemMan_free__FPv)
 
 struct tCrowdEventData {
     int mNumEventData; // 0x00 [P] assert "mNumEventData < kCROWDSYS_MAXVARIATIONS_PER_CATEGORY" (Add); [R] ctor 0
@@ -88,7 +90,6 @@ struct tCrowdAmbientInfo {
 struct cBankMonitor;
 struct cBankMonitorInstance;
 
-void operator_delete(int* p);
 
 struct cCrowdInstance {
     int mViewPort;                             // 0x000 [P] "mViewPort >= 0", "mViewPort == -1", "mViewPort == pOpts->OPTS_GetViewport()"; [R] ctor -1; [U] OPTS_Viewport of its sounds (cCrowdInstance_PlayTrickCheer)
@@ -238,5 +239,11 @@ RETAIL_VTABLE_ALIAS("_vt$9cCrowdSys$12cBankMonitor", "cBankMonitor_vtbl")
 // The crowd system: cCrowdSys_cCrowdSys stores itself here, _$_9cCrowdSys clears it. EA name gpCrowdSys (preview assert
 // "gpCrowdSys" on the same gp-relative global; candidate for a symbol_addrs rename gpCrowdSys -> gpCrowdSys).
 extern cCrowdSys* gpCrowdSys;       // [R] the cCrowdSys ctor cCrowdSys_cCrowdSys stores self, its dtor clears it
+
+extern void* cCrowdSys_vtbl[];
+
+extern "C" int tCrowdEventData_GetRandomSample(sSndRandList* list);
+extern "C" void cCrowdInstance_Update(sCrowd4E88* self);
+int func_002A1BD0(void* self);
 
 #endif /* SOUND_CROWDSYS_H */

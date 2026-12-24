@@ -46,6 +46,14 @@
 #include "visualfx/cutscenetransitionman.h"
 #include "wscript/wscriptman.h"
 #include "path/pathstarttype.h"
+#include "bx/bxutil.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "fe/ovstatemanager.h"
+#include "fe/ovstates.h"
+#include "fe/uitemplatemap.h"
+#include "main/ssxappdtor.h"
+#include "sound/audiointerface.h"
 
 //100%
 INCLUDE_ASM("main/gamestate", cGFGateState_gainFocus);
@@ -53,9 +61,7 @@ INCLUDE_ASM("main/gamestate", cGFGateState_gainFocus);
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" cSSXAudio* cAudioInterface_bxAudio(void);
 extern "C" void cGFGateState_runScript(cGFGateState* self, int a1);
-int GetHashValue32(const char* s) __asm__("GetHashValue32__FPc");
 extern cGame* cGameState_mpGame;
 
 
@@ -98,9 +104,7 @@ void cGFGateState::gainFocus(int)
 //100%
 INCLUDE_ASM("main/gamestate", cGFGateState_runScript);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" int* cBENewRaceInterface_getLocation(void* iface);
 extern void* cWScriptMan_TheWScriptMan;
 
@@ -126,14 +130,6 @@ void cGFGateState::runScript(unsigned int hashID)
 //100%
 INCLUDE_ASM("main/gamestate", cGFGateState_update);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" cSSXAudio* cAudioInterface_bxAudio(void);
-extern cGame* cGameState_mpGame;
-
-
 /**
  * Runs the start-gate countdown: announces each second, and at zero opens the gate ("StartgateOpen") and
  * moves on.
@@ -201,11 +197,6 @@ void cGFGateState::readFromReplayFrame(cReplayFramePtr* stream)
 //100%
 INCLUDE_ASM("main/gamestate", cGFRidingState_gainFocus);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern cGame* cGameState_mpGame;
-
 /**
  * Starts the riding game state: lets the AI riders go and hands the game to the back end's racing state.
  *
@@ -285,13 +276,6 @@ cGFTrackStartState::cGFTrackStartState()
 //100%
 INCLUDE_ASM("main/gamestate", cGFTrackStartState_preloadInit);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" cSSXAudio* cAudioInterface_bxAudio(void);
-extern cGame* cGameState_mpGame;
-
-
 /**
  * Prepares the track-start preload: resets the replay and NIS list, reloads the track scripts and sets up the
  * AI.
@@ -595,7 +579,6 @@ extern "C" void cGFTrackStartState_preloadUpdate(cGFTrackStartState* self)
 //100%
 INCLUDE_ASM("main/gamestate", cGFTrackStartState_preloadCancel);
 #ifdef SKIP_ASM
-
 /**
  * Cancels the track-start preload: purges the script engine's track and marks the preload as finished.
  *
@@ -627,13 +610,6 @@ bool cGFTrackStartState::isPreloadComplete()
 //100%
 INCLUDE_ASM("main/gamestate", cGFTrackStartState_gainFocus);
 #ifdef SKIP_ASM
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void* cBE_getBE();
-extern "C" cSSXAudio* cAudioInterface_bxAudio(void);
-extern cGame* cGameState_mpGame;
-extern void* cWScriptMan_TheWScriptMan;
-
 static inline int inRange_2355C0(int t)
 {
     return t >= 14 && t <= 16;
@@ -700,7 +676,6 @@ void cGFTrackStartState::gainFocus(int)
 //100%
 INCLUDE_ASM("main/gamestate", cGFTrackStartState_update);
 #ifdef SKIP_ASM
-
 /**
  * Waits for the track-start NIS to finish, then moves the game to its next state.
  *
@@ -723,7 +698,6 @@ void cGFTrackStartState::update()
 //100%
 INCLUDE_ASM("main/gamestate", cGFTrackStartState_loseFocus);
 #ifdef SKIP_ASM
-
 static inline int otherSide_235868(cCamera* camera)
 {
     return camera->StreamFocusID == 0;
@@ -809,16 +783,7 @@ void cGFTrackStartState::readFromReplayFrame(cReplayFramePtr* stream)
 //100%
 INCLUDE_ASM("main/gamestate", cGFNextHeatState_gainFocus);
 #ifdef SKIP_ASM
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void* cBE_getBE();
 // PORT: cSSXScriptEngine_ReadyNISList returns tNISList_ReadyList's result (ssxscriptengine defines it void).
-extern "C" int cSSXScriptEngine_ReadyNISList(void* self, int i);
-extern "C" int cBENewRaceInterface_setNumberAI(void* self, int count);
-extern "C" void cBENewPlayerInterface_setRiderCharID(void* player, int i, int id);
-extern "C" void cBENewPlayerInterface_setRiderCheatCharID(void* player, int i, int v);
-extern cGame* cGameState_mpGame;
-extern void* cWScriptMan_TheWScriptMan;
 
 /**
  * Starts the next heat: restarts the heat and the game, re-picks the computer riders and queues the start
@@ -883,21 +848,7 @@ void cGFNextHeatState::gainFocus(int)
 //100%
 INCLUDE_ASM("main/gamestate", cGFNextHeatState_update);
 #ifdef SKIP_ASM
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void* cBE_getBE();
-
-
-extern "C" int cAI_isReadyToPurgeComputerRiders(void* p);
-extern "C" void cAI_cleanupAfterRace(void* p);
-extern "C" void cAI_cleanupActors(void* p);
-extern "C" void cAI_initAIRiders(void* p);
-extern "C" int cAI_isAILoadedAndReady(void* p);
-void cAI_resolveRace(void* p);
-extern "C" void cAI_loadRiders(void* p);
 extern "C" t4Vector cRider_getEventStartPos(void* rider);
-extern "C" int cSSXScriptEngine_GetNISListState(void* p, int a);
-extern cGame* cGameState_mpGame;
 
 /**
  * Steps the next-heat setup: rebuild the AI riders, place the world-cache focus at the first rider, end the
@@ -969,7 +920,6 @@ void cGFNextHeatState::update()
 //100%
 INCLUDE_ASM("main/gamestate", cGFNextHeatState_loseFocus);
 #ifdef SKIP_ASM
-
 /**
  * Hides the game's load indicator when the next-heat state loses focus.
  *
@@ -1024,11 +974,9 @@ void cGFNextHeatState::readFromReplayFrame(cReplayFramePtr* stream)
 //100%
 INCLUDE_ASM("main/gamestate", cGFSessionTeleportState_gainFocus);
 #ifdef SKIP_ASM
-extern "C" void cGameModeMan_initGameMode(void* gm, int mode);
 // cTransitionObj's constructor: the white fade is built by hand, as retail fills its colour after the allocation,
 // straight into the constructor's argument (EA's inline tARGB(a, r, g, b), which our tARGB lacks).
 void* cTransitionObj_cTransitionObj(void* self) __asm__("cTransitionObj_cTransitionObj__FPv");
-extern void* cFade_TObj_vtbl[];
 
 
 /**
@@ -1066,7 +1014,6 @@ void cGFSessionTeleportState::gainFocus(int)
 //100%
 INCLUDE_ASM("main/gamestate", cGFSessionTeleportState_update);
 #ifdef SKIP_ASM
-
 /**
  * Updates the session-teleport state with one fixed call on the game object.
  *
@@ -1129,16 +1076,7 @@ cGFUserSelectState::cGFUserSelectState()
 //100%
 INCLUDE_ASM("main/gamestate", cGFUserSelectState_gainFocus);
 #ifdef SKIP_ASM
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void* cBE_getBE();
-extern "C" int* cBENewRaceInterface_getLocation(void* iface);
-extern "C" void cSSXScriptEngine_AddToNISListByScriptCategory(void* self, int i, int a, int b, int c, int d, int f, int g);
 // PORT: cSSXScriptEngine_ReadyNISList returns tNISList_ReadyList's result (ssxscriptengine defines it void).
-extern "C" int cSSXScriptEngine_ReadyNISList(void* self, int i);
-extern cGame* cGameState_mpGame;
-extern void* cWScriptMan_TheWScriptMan;
-extern int cBENewRaceInterface_mNextLocation;
 
 static inline int isOne_6250(int m)
 {
@@ -1166,7 +1104,7 @@ void cGFUserSelectState::gainFocus(int mode)
     if (mode == keUserSelectMode_TransportPauseMenu) {
         mOverlayDone = mode;
         cBE::getBE()->getInterface(0);
-        mNextLocation = cBENewRaceInterface_mNextLocation;
+        mNextLocation = cBENewRaceInterface::mNextLocation;
     }
     if (mNextLocation == *cBENewRaceInterface_getLocation(iface))
         SSXApp->Game->partialRestart();
@@ -1194,19 +1132,6 @@ void cGFUserSelectState::gainFocus(int mode)
 //100%
 INCLUDE_ASM("main/gamestate", cGFUserSelectState_update);
 #ifdef SKIP_ASM
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void* cBE_getBE();
-extern "C" int* cBENewRaceInterface_getLocation(void* iface);
-extern "C" void cOVStateManager_triggerOverlay(int state);
-extern int cUITemplate_MAP_mMapStyle;
-extern int cPauseState_StackIdx;
-extern int cPauseState_Flags;
-extern int cPauseState_Stack[];
-extern int cPauseState_FlagsTable[];
-
-
-
 static inline void push2_6418()
 {
     cPauseState_Stack[++cPauseState_StackIdx] = 2;
@@ -1259,9 +1184,9 @@ void cGFUserSelectState::update()
             if (atLeast_6418(*cBENewRaceInterface_getLocation(cBE::getBE()->getInterface(0))))
                 flag = one && cBENewRaceInterface_newRace.cGameMode == kGAMEMODE_FREERIDE;
             if (flag)
-                cUITemplate_MAP_mMapStyle = 3;
+                cUITemplate_MAP::mMapStyle = 3;
             else
-                cUITemplate_MAP_mMapStyle = 4;
+                cUITemplate_MAP::mMapStyle = 4;
             cOVStateManager_triggerOverlay(33);
             push2_6418();
             mOverlayDone = 0;
@@ -1392,11 +1317,6 @@ cGFSectionLoadState::cGFSectionLoadState()
 //100%
 INCLUDE_ASM("main/gamestate", cGFSectionLoadState_gainFocus);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern cGame* cGameState_mpGame;
-
 /**
  * Starts the section-load game state: back end state 0, replay reset, and on the career path resets each rider's entry.
  *
@@ -1423,9 +1343,6 @@ void cGFSectionLoadState::gainFocus(int)
 //100%
 INCLUDE_ASM("main/gamestate", cGFSectionLoadState_update);
 #ifdef SKIP_ASM
-
-
-
 /**
  * Steps the section-load game state while the section manager waits for a transport.
  *
@@ -1530,8 +1447,6 @@ void cGFSectionLoadState::readFromReplayFrame(cReplayFramePtr* stream)
 //100%
 INCLUDE_ASM("main/gamestate", cGFTransportWaitState_loseFocus);
 #ifdef SKIP_ASM
-extern cGame* cGameState_mpGame;
-
 /**
  * Ends the transport-wait game state: restarts the game's AI (its virtual restart) in the pre-race state.
  *
@@ -1576,7 +1491,6 @@ void cGFTransportWaitState::readFromReplayFrame(cReplayFramePtr* stream)
 //100%
 INCLUDE_ASM("main/gamestate", cGFPreEventState_gainFocus);
 #ifdef SKIP_ASM
-extern "C" void cOVStateManager_gotoOverlay(int mode);
 struct sMgr_6BB0 {
     char pad0[0x64];
     void* world;    // 0x64
@@ -1586,10 +1500,6 @@ struct sApp_6BB0 {
     sMgr_6BB0* mgr; // 0x84
 };
 extern sApp_6BB0* SSXApp_s __asm__("SSXApp");
-extern int cPauseState_Flags;
-extern int cPauseState_StackIdx;
-extern int cPauseState_Stack[];
-extern int cPauseState_FlagsTable[];
 
 /**
  * Starts the pre-event game state: opens overlay 2 under pause state 1, unless the online session has failed.
@@ -1618,7 +1528,6 @@ void cGFPreEventState::gainFocus(int)
 //100%
 INCLUDE_ASM("main/gamestate", cGFPreEventState_update);
 #ifdef SKIP_ASM
-
 /**
  * Steps the pre-event game state: moves to the next state once the overlay is done (+0x8 is 1), unless the online
  * session has failed.
@@ -1639,10 +1548,6 @@ void cGFPreEventState::update()
 INCLUDE_ASM("main/gamestate", cGFPreEventState_loseFocus);
 #ifdef SKIP_ASM
 extern "C" void cGFPreEventState_ResetGameState(cGFPreEventState* self);
-extern int cPauseState_StackIdx;
-extern int cPauseState_Flags;
-extern int cPauseState_Stack[];
-extern int cPauseState_FlagsTable[];
 
 /**
  * Ends the pre-event game state: pops the pause stack (restoring cPauseState_Flags) and resets the game state with
@@ -1660,12 +1565,6 @@ void cGFPreEventState::loseFocus()
 //100%
 INCLUDE_ASM("main/gamestate", cGFPreEventState_ResetGameState);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" cSSXAudio* cAudioInterface_bxAudio(void);
-extern cGame* cGameState_mpGame;
-
 static inline int isMode4_236CD8()
 {
     return cBENewRaceInterface_newRace.cGameMode == 4;
@@ -1723,11 +1622,6 @@ void cGFPreEventState::readFromReplayFrame(cReplayFramePtr* stream)
 //100%
 INCLUDE_ASM("main/gamestate", cGFPostEventState_gainFocus);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void cOVStateManager_gotoOverlay(int a);
-
 /**
  * Starts the post-event game state: on the career path resets each rider's entry, clears the NIS list and opens overlay
  * 7.
@@ -1755,7 +1649,6 @@ void cGFPostEventState::gainFocus(int)
 //100%
 INCLUDE_ASM("main/gamestate", cGFPostEventState_update);
 #ifdef SKIP_ASM
-
 /**
  * Steps the post-event game state: once the overlay is done (+0x8 is 1) sets the game's state to 14 with
  * cGame_setState(game, 0xE, 2, 0).
@@ -1773,8 +1666,6 @@ void cGFPostEventState::update()
 //100%
 INCLUDE_ASM("main/gamestate", cGFPostEventState_loseFocus);
 #ifdef SKIP_ASM
-extern cGame* cGameState_mpGame;
-
 /**
  * Ends the post-event game state: purges the UI's normal states (cUIStateStack_purgeNormalStates on the UI engine's
  * mStateStack, cGameState_mpGame->UI).
@@ -1820,8 +1711,6 @@ void cGFPostEventState::readFromReplayFrame(cReplayFramePtr* stream)
 //100%
 INCLUDE_ASM("main/gamestate", cGFPodiumState_gainFocus);
 #ifdef SKIP_ASM
-extern "C" cSSXAudio* cAudioInterface_bxAudio(void);
-
 /**
  * Enters the podium state: calls cSSXAudio_PlayCharTune() on the audio object and turns the AI's computer actors on.
  *
@@ -1838,7 +1727,6 @@ void cGFPodiumState::gainFocus(int)
 //100%
 INCLUDE_ASM("main/gamestate", cGFPodiumState_update);
 #ifdef SKIP_ASM
-
 /**
  * Waits for the podium NIS to end, then moves the game to its next state.
  *
@@ -1858,7 +1746,6 @@ void cGFPodiumState::update()
 //100%
 INCLUDE_ASM("main/gamestate", cGFPodiumState_loseFocus);
 #ifdef SKIP_ASM
-
 /**
  * Leaves the podium state by turning the AI's computer actors off (ComputerActorsActive = 0).
  */
@@ -1901,9 +1788,6 @@ void cGFPodiumState::readFromReplayFrame(cReplayFramePtr* stream)
 //100%
 INCLUDE_ASM("main/gamestate", cGFReplayStartState_gainFocus);
 #ifdef SKIP_ASM
-extern "C" void cOVStateManager_triggerOverlay(int state);
-extern void* cWScriptMan_TheWScriptMan;
-
 /**
  * Starts a replay: initialises the missions and global scripts, hides the load indicator and opens the replay
  * overlay (0x11).
@@ -1931,8 +1815,6 @@ void cGFReplayStartState::update()
 //100%
 INCLUDE_ASM("main/gamestate", cGFReplayStartState_loseFocus);
 #ifdef SKIP_ASM
-extern void* cWScriptMan_TheWScriptMan;
-
 /**
  * Leaves the replay-start state by purging the world script missions and setting them up again.
  *
@@ -1971,10 +1853,6 @@ cInputSync::cInputSync(int latencyFrames, int numSamples)
 //100%
 INCLUDE_ASM("main/gamestate", _$_10cInputSync);
 #ifdef SKIP_ASM
-void cMemMan_free(void*);
-void operator_delete(int*);
-
-
 /**
  * Destroys a networked input synchroniser: for each synced pad frees its sample ring (cMemMan_free) and deletes its two
  * input objects (+0x10, +0x14 of the pad), then frees the object when bit 0 of g++'s delete flag is set.
@@ -1998,10 +1876,7 @@ cInputSync::~cInputSync()
 INCLUDE_ASM("main/gamestate", cInputSync_createlocalinput);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 // PORT: cMemMan_alloc is the game's tagged operator new(size, tag, flags, d); bound by asm label.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void MEM_fill(void* dst, int value, int size);
 
 /**
@@ -2017,7 +1892,7 @@ extern "C" void MEM_fill(void* dst, int value, int size);
 cInput* cInputSync::createlocalinput(cInput* realinput)
 {
     cInputSync_SyncedPad* syncedPad = &((&syncedpads[0]))[numsyncedpads++];
-    syncedPad->samples = (cInputSync_PadSample*)operator_new_tag(latency * 100, "InputSamples", 0, 0);
+    syncedPad->samples = (cInputSync_PadSample*)operator_new(latency * 100, "InputSamples", 0, 0);
     MEM_fill(syncedPad->samples, 0, latency * 100);
     for (int i = 0; i < latency; i++) {
         (syncedPad->samples)[i].NumButtons = 0x18;
@@ -2036,11 +1911,6 @@ cInput* cInputSync::createlocalinput(cInput* realinput)
 //100%
 INCLUDE_ASM("main/gamestate", cInputSync_createremoteinput);
 #ifdef SKIP_ASM
-// PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern "C" void MEM_fill(void* dst, int value, int size);
-
 /**
  * Creates a network-synchronised input for a remote player, fed only from received samples.
  *
@@ -2053,7 +1923,7 @@ extern "C" void MEM_fill(void* dst, int value, int size);
 cInput* cInputSync::createremoteinput(cInputMap* realinputmap)
 {
     cInputSync_SyncedPad* syncedPad = &((&syncedpads[0]))[numsyncedpads++];
-    syncedPad->samples = (cInputSync_PadSample*)operator_new_tag(latency * 100, "InputSamples", 0, 0);
+    syncedPad->samples = (cInputSync_PadSample*)operator_new(latency * 100, "InputSamples", 0, 0);
     MEM_fill(syncedPad->samples, 0, latency * 100);
     for (int i = 0; i < latency; i++) {
         (syncedPad->samples)[i].NumButtons = 0x18;
@@ -2229,7 +2099,6 @@ bool cInputSync::aiinputready()
 //100%
 INCLUDE_ASM("main/gamestate", cInputSync_aiupdate);
 #ifdef SKIP_ASM
-
 /**
  * Feeds the synced pads their next received input sample, once every player's input for the frame is there.
  *
@@ -2288,8 +2157,6 @@ void cInputSync::sendClientInput(cInputSync_PadSample* src)
 //100%
 INCLUDE_ASM("main/gamestate", cInputSync_compressinput);
 #ifdef SKIP_ASM
-
-
 /**
  * Compresses a pad sample: each button value times 255 becomes a byte, and only the non-zero bytes are kept, with a bit
  * mask.
@@ -2324,8 +2191,6 @@ int cInputSync::compressinput(cInputSync_PadSample* src, cInputSync_CompressedSa
 //100%
 INCLUDE_ASM("main/gamestate", cInputSync_decompressinput);
 #ifdef SKIP_ASM
-extern "C" void MEM_fill(void* dst, int value, int size);
-
 /**
  * Decompresses a pad sample: buttons whose mask bit is set take the next byte / 255, the others 0.
  *
@@ -2354,9 +2219,6 @@ void cInputSync::decompressinput(cInputSync_PadSample* out, char* buf)
 //100%
 INCLUDE_ASM("main/gamestate", GMsrand);
 #ifdef SKIP_ASM
-extern "C" void cBxPseudoRng_Seed(uint* state, uint seed);
-extern uint GMrandom[];
-
 /**
  * Seeds the shared game random generator GMrandom (kept in step between networked players).
  *
@@ -2371,9 +2233,6 @@ extern "C" void GMsrand(uint seed)
 //100%
 INCLUDE_ASM("main/gamestate", GMrand);
 #ifdef SKIP_ASM
-extern "C" uint cBxPseudoRng_NextInt(uint* state);
-extern uint GMrandom[];
-
 /**
  * Returns the next number from the shared game random generator GMrandom (cBxPseudoRng_NextInt).
  *

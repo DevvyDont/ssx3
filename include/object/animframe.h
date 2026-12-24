@@ -45,8 +45,8 @@
 #include "layout.h"
 #include "vtable.h"
 #include "bx/math3d.h"
+#include "bx/memory.h"
 
-void cMemMan_free(void* p);         // bx/memman (cMemMan_free__FPv)
 
 struct tAnimRecord;
 
@@ -149,5 +149,9 @@ struct cMeshAnimFrame : public cAnimFrame {
 CHECK_OFFSET(cMeshAnimFrame, FrameMatrix, 0x090);
 CHECK_SIZE(cMeshAnimFrame, 0xD0);
 RETAIL_VTABLE_ALIAS("_vt$14cMeshAnimFrame", "cMeshAnimFrame_vtbl")
+
+extern void* cAnimFrame_vtbl[];
+extern void* cCamAnimFrame_vtbl[];
+extern void* cMeshAnimFrame_vtbl[];
 
 #endif /* OBJECT_ANIMFRAME_H */

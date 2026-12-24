@@ -79,7 +79,7 @@ static inline float clamp_D490(float f, float lo, float hi)
 // The render state's irradiance.
 static inline cIrradianceOps_D490& irradianceOf_D490(int i)
 {
-    return *(cIrradianceOps_D490*)cRenderStateMan_m_state[i].m_irradiance;
+    return *(cIrradianceOps_D490*)cRenderStateMan::m_state[i].m_irradiance;
 }
 
 // The rider's in-tunnel flag and air predictor (cRider::isInTunnel / getAirPredictor, out of line in ai/rider.h).
@@ -124,7 +124,7 @@ extern "C" void cRenderStateMan_update(int i, float x, float y, float blend)
     cRider* rider;
     tPatchRecord* patch;
     for (int j = 0; j < 9; j++) {
-        cRenderStateMan_m_state[i].m_query[j]->queryPosition(x, y, blend);
+        cRenderStateMan::m_state[i].m_query[j]->queryPosition(x, y, blend);
     }
     if (i < 0 || i >= 6) {
         return;
@@ -138,7 +138,7 @@ extern "C" void cRenderStateMan_update(int i, float x, float y, float blend)
         }
     }
     rider = SSXApp->Game->AI->Riders[i];
-    tRenderState& row = cRenderStateMan_m_state[i];
+    tRenderState& row = cRenderStateMan::m_state[i];
     float decayed = row.m_inTunnel * 0.9f;
     row.m_inTunnel = inTunnel_D490(rider) ? decayed + 0.1f : decayed;
 
@@ -186,30 +186,30 @@ extern "C" void cRenderStateMan_update(int i, float x, float y, float blend)
                 }
             }
         }
-        cRenderStateMan_m_state[i].blendToColour1(&colour, &lightMapColour, weight);
+        cRenderStateMan::m_state[i].blendToColour1(&colour, &lightMapColour, weight);
         cRenderStateMan_m_doColourReset = 1;
     } else if (patch == 0 || !isPatchLoaded_D490(patch)) {
         cRenderStateMan_m_doColourReset = 1;
         tARGB white(0.0f, 1.0f, 1.0f, 1.0f);
-        cRenderStateMan_m_state[i].blendToColour(&white, &sDefaultLightMapColour_D490, 0);
+        cRenderStateMan::m_state[i].blendToColour(&white, &sDefaultLightMapColour_D490, 0);
     } else if (rider->getMotionState() == MS_Railslide) {
         cRenderStateMan_m_doColourReset = 1;
     } else {
         tARGB colour;
         tARGB lightMapColour;
         cRenderStateMan::calculatePatchColour(patch, patchUV->x, patchUV->y, colour, lightMapColour);
-        cRenderStateMan_m_state[i].blendToColour(&colour, &lightMapColour, cRenderStateMan_m_doColourReset);
+        cRenderStateMan::m_state[i].blendToColour(&colour, &lightMapColour, cRenderStateMan_m_doColourReset);
         cRenderStateMan_m_doColourReset = 0;
     }
 
-    int inTunnel = cRenderStateMan_m_state[i].m_inTunnel > 0.1f;
+    int inTunnel = cRenderStateMan::m_state[i].m_inTunnel > 0.1f;
     if (inTunnel) {
         irradianceOf_D490(i) = TunnelIrradiance_D490(i) * cRenderStateMan_m_farPlane_D490
                      + irradianceOf_D490(i) * (1.0f - cRenderStateMan_m_farPlane_D490);
     } else {
         cIrradianceOps_D490 light = LightIrradiance_D490(i);
         cIrradianceOps_D490 shadow = ShadowIrradiance_D490(i);
-        float mix = cRenderStateMan::calculateIrradianceBlend(cRenderStateMan_m_state[i].m_lightMapColour)
+        float mix = cRenderStateMan::calculateIrradianceBlend(cRenderStateMan::m_state[i].m_lightMapColour)
                     * cRenderStateMan_AmbientLightIntensityOffset(i);
         irradianceOf_D490(i) = (light * mix + shadow * (1.0f - mix)) * cRenderStateMan_m_farPlane_D490
                      + irradianceOf_D490(i) * (1.0f - cRenderStateMan_m_farPlane_D490);

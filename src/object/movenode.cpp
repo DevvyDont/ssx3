@@ -31,6 +31,11 @@
 #include "world/world.h"
 #include "object/effectmodifier.h"
 #include "units.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "ealib/mem.h"
+#include "util/objectinterface.h"
+#include "visualfx/avalanche.h"
 #if !RETAIL_VTABLES
 // The host builds the spline and boost modifiers with new-expressions (cMoveNode::addSpline1, addBoost).
 #include "object/splinemodifier.h"
@@ -38,12 +43,10 @@
 #endif
 
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align).
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 
 //100%
 INCLUDE_ASM("object/movenode", cMoveNode_cMoveNode);
 #ifdef SKIP_ASM
-
 struct cMoveNode;
 
 // PORT: the unit declares cMoveNode_cMoveNode(void*) (1 arg) for its callers; the body reads a1/a2
@@ -81,7 +84,6 @@ cMoveNode::cMoveNode(int bucket, cBxReplayFrame* stream) : cInstanceNode(bucket,
 INCLUDE_ASM("object/movenode", _$_9cMoveNode);
 #ifdef SKIP_ASM
 extern "C" void cMoveNode_restoreOverlapSystem(cMoveNode* self);
-extern "C" void tModifierBlock__tModifierBlock(void* block, int flags);
 
 /**
  * Destroys a moving node: restores its overlap system (cMoveNode::restoreOverlapSystem) and deletes its modifier block
@@ -120,9 +122,7 @@ bool cMoveNode::shouldRebound()
 }
 #endif
 
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 struct tModifierBlock;
-tModifierBlock* tModifierBlock_tModifierBlock(tModifierBlock* self);
 
 
 //100%
@@ -141,8 +141,6 @@ void cMoveNode::addModifierBlock()
 //100%
 INCLUDE_ASM("object/movenode", cMoveNode_addTransformModifier);
 #ifdef SKIP_ASM
-
-
 /**
  * Makes a transform modifier the node's root transform, replacing (deleting) any earlier one.
  *
@@ -170,7 +168,6 @@ void cMoveNode::addTransformModifier(cTransformModifier* mod)
 //100%
 INCLUDE_ASM("object/movenode", cMoveNode_addUVScrollModifier);
 #ifdef SKIP_ASM
-
 /**
  * Gives the node a UV-scroll modifier, replacing any it had.
  *
@@ -193,7 +190,6 @@ void cMoveNode::addUVScrollModifier(cUVScrollModifier* modifier)
 //100%
 INCLUDE_ASM("object/movenode", cMoveNode_addTexFlipModifier);
 #ifdef SKIP_ASM
-
 /**
  * Gives the node a texture-flip modifier, replacing any it had.
  *
@@ -216,7 +212,6 @@ void cMoveNode::addTexFlipModifier(cTexFlipModifier* modifier)
 //100%
 INCLUDE_ASM("object/movenode", cMoveNode_addPhysicsModifier);
 #ifdef SKIP_ASM
-
 /**
  * Gives the node a physics modifier, replacing any it had.
  *
@@ -276,7 +271,6 @@ void cMoveNode::addRailModifier(cRailModifier* item)
 //100%
 INCLUDE_ASM("object/movenode", cMoveNode_preUpdateModifierBlock);
 #ifdef SKIP_ASM
-
 /**
  * Runs the modifier block's pre-update and marks the node for update when its root transform asks for it.
  */
@@ -294,7 +288,6 @@ void cMoveNode::preUpdateModifierBlock()
 //100%
 INCLUDE_ASM("object/movenode", cMoveNode_postUpdateModifierBlock);
 #ifdef SKIP_ASM
-
 /**
  * Runs tModifierBlock_postUpdate() on the node's modifier block (+0x1C), when it has one.
  */
@@ -309,8 +302,6 @@ void cMoveNode::postUpdateModifierBlock()
 //100%
 INCLUDE_ASM("object/movenode", cMoveNode_onCollide);
 #ifdef SKIP_ASM
-extern "C" int cObjectInterface_getAIIndex(cBeing* being);
-
 /**
  * Handles a collision with the node: the root transform reacts first, then the collision is passed on at most
  * every half second.
@@ -354,7 +345,6 @@ void cMoveNode::onCollide(const tCollideInfo* tc, const tIntersectInfo* ti, cBei
 //100%
 INCLUDE_ASM("object/movenode", cMoveNode_setDebounce);
 #ifdef SKIP_ASM
-
 /**
  * Sets the node's collision debounce, in seconds, as a count of app timer ticks.
  *
@@ -501,19 +491,18 @@ void cMoveNode::addMagnet(const t4Matrix& mat, float radius, float magnetSpeed)
 //100%
 INCLUDE_ASM("object/movenode", cMoveNode_addAvaSpline);
 #ifdef SKIP_ASM
-extern int cAvalanche_m_badCookie;
 extern "C" void* cAvaSplineModifier_cAvaSplineModifier(cAvaSplineModifier* self, tInstanceRecord* src);
 
 /**
  * Puts a move node on the avalanche spline, unless the avalanche cookie check failed.
  *
- * When cAvalanche_m_badCookie is 0, allocates a 144-byte "AvaSplineModifier" for Instance (cAvaSplineModifier_cAvaSplineModifier) and installs
- * it with cMoveNode_addTransformModifier. Its caller in seg_1FBE38 passes the instance record as a second argument,
- * which this body never reads.
+ * When cAvalanche::m_badCookie is 0, allocates a 144-byte "AvaSplineModifier" for Instance
+ * (cAvaSplineModifier_cAvaSplineModifier) and installs it with cMoveNode_addTransformModifier. Its caller in
+ * seg_1FBE38 passes the instance record as a second argument, which this body never reads.
  */
 void cMoveNode::addAvaSpline()
 {
-    if (cAvalanche_m_badCookie == 0) {
+    if (cAvalanche::m_badCookie == 0) {
 #if RETAIL_VTABLES
         addTransformModifier((cTransformModifier*)cAvaSplineModifier_cAvaSplineModifier(
             (cAvaSplineModifier*)cMemMan_alloc(144, "AvaSplineModifier", 0x20000000, 0), Instance));
@@ -646,8 +635,6 @@ void cMoveNode::addParticle(tParticleData* desc)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("object/movenode", cMoveNode_addDynamicParticle);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-
 /**
  * Adds a particle effect tied to one of the node's meshes ("DynamicParticleModifier"); a bad mesh index frees
  * the description instead.
@@ -690,8 +677,6 @@ void cMoveNode::addRoller(void* rdata, void* ii, void* ci)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("object/movenode", cMoveNode_addRail);
 #ifdef SKIP_ASM
-extern "C" void* cRailModifier_cRailModifier(void* mem, void* desc, void* owner);
-
 /**
  * Adds a rail modifier ("RailModifier") for a rail description, unless the node already has a rail with that
  * ID.
@@ -704,7 +689,8 @@ void cMoveNode::addRail(tAddRailData* desc)
     if (block != 0 && block->findRail((int)desc->SplineId) != 0) {
         return;
     }
-    addRailModifier((cRailModifier*)cRailModifier_cRailModifier(cMemMan_alloc(144, "RailModifier", 0x20000000, 0),
+    addRailModifier((cRailModifier*)cRailModifier_cRailModifier((cRailModifier*)cMemMan_alloc(144, "RailModifier",
+            0x20000000, 0),
             desc,
                                       Instance));
 }
@@ -768,7 +754,6 @@ void cMoveNode::transferFromOld(cInstanceNode* srcv)
 //100%
 INCLUDE_ASM("object/movenode", cMoveNode_transferEffectModifier);
 #ifdef SKIP_ASM
-
 /**
  * Moves another node's effect links into this node's modifier block, creating the block when needed.
  *
@@ -967,7 +952,6 @@ struct sMnGfxVt_6298 {
 
 typedef int (*MnCullFn_6298)(void*, const t4Vector*, const t4Vector*, const t4Matrix&);
 
-extern "C" bool cObjectInterface_isSphereOccluded(void* v);
 
 
 static inline int HasRot_6298(sMnMod_6298* m)
@@ -1123,7 +1107,7 @@ void cMoveNode::render()
         flags |= 0x20;
     }
     if (!hasBox) {
-        if (cObjectInterface_isSphereOccluded(((sMnObj_6298*)Instance)->box)) {
+        if (cObjectInterface_isSphereOccluded((t4Vector*)(((sMnObj_6298*)Instance)->box))) {
             return;
         }
     }
@@ -1224,7 +1208,6 @@ INCLUDE_ASM("object/movenode", cMoveNode_restoreOverlapSystem);
 struct tModifierBlock;
 
 
-extern "C" void* cObjectInterface_getNash(void);
 extern "C" void nash_Nash_movenode_67E0(void* mgr, int a, void* obj, tBoundBox* box, tBoundBox* old) __asm__("nash_Nash_movenode");
 
 /**
@@ -1263,8 +1246,6 @@ void cMoveNode::restoreOverlapSystem()
 //100%
 INCLUDE_ASM("object/movenode", cMoveNode_updateOverlapSystem);
 #ifdef SKIP_ASM
-
-extern "C" void* cObjectInterface_getNash(void);
 extern "C" void nash_Nash_movenode(void* mgr, int a, void* obj, tBoundBox* box, tBoundBox* old);
 
 // World position: translation row of the node's transform (getRootTransform, virtual slot 24).
@@ -1314,7 +1295,6 @@ void cMoveNode::updateOverlapSystem()
 //100%
 INCLUDE_ASM("object/movenode", cMoveNode_hasBoundBox);
 #ifdef SKIP_ASM
-
 /**
  * Tells whether the node's modifier block provides a bounding box.
  *
@@ -1332,7 +1312,6 @@ bool cMoveNode::hasBoundBox()
 //100%
 INCLUDE_ASM("object/movenode", cMoveNode_getBoundBox);
 #ifdef SKIP_ASM
-
 /**
  * Returns the bounding box of the node's modifier block.
  *
@@ -1452,8 +1431,6 @@ void cMoveNode::signal(int id, float value)
 //100%
 INCLUDE_ASM("object/movenode", cMoveNode_writeToReplayFrame);
 #ifdef SKIP_ASM
-
-
 /**
  * Writes a moving node to a replay frame: the instance-node part, debounce, fade, transfer flag and its
  * modifiers.
@@ -1498,7 +1475,6 @@ bool cMoveNode::hasFocusCount() const
 //100%
 INCLUDE_ASM("object/movenode", cMoveNode_incFocusCount);
 #ifdef SKIP_ASM
-
 // PORT: cMultiSplineModifier_incFocusCount takes one argument, but this caller passes a second ($5 = a1);
 // the original declaration it was compiled against must have had two parameters.
 int cMultiSplineModifier_incFocusCount_2(void* self, void* a1) __asm__("cMultiSplineModifier_incFocusCount__FPv");
@@ -1620,7 +1596,6 @@ cObjectNode::cObjectNode(int bucket, tInstanceRecord* instRecord, int isSolid, i
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("object/movenode", cObjectNode_cObjectNode1);
 #ifdef SKIP_ASM
-
 /**
  * Constructs an object node from a replay frame: cMoveNode_cMoveNode, then installs cObjectNode_vtbl.
  *
@@ -1652,7 +1627,6 @@ INCLUDE_ASM("object/movenode", cPositionModifier_cPositionModifier);
 struct sMoveQuad {
     float v[4];
 } __attribute__((aligned(16)));
-extern sMoveQuad t4mat_Identity[];
 
 /**
  * Constructs a position modifier for a fixed offset.
@@ -1766,7 +1740,6 @@ cParentModifier::cParentModifier(tInstanceRecord* parentInstance, int meshIndex,
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("object/movenode", cParentModifier_cParentModifier);
 #ifdef SKIP_ASM
-
 /**
  * Constructs a parent modifier from a replay frame: the position-modifier part, then Mesh and ParentInst.
  *
@@ -1785,8 +1758,6 @@ cParentModifier::cParentModifier(cBxReplayFrame* stream) : cPositionModifier(str
 //100%
 INCLUDE_ASM("object/movenode", cParentModifier_updateRootTransform);
 #ifdef SKIP_ASM
-
-
 extern "C" void cInstanceNode_buildMeshMat(void* model, int bone, t4Matrix* out);
 
 // PORT: PS2-only VU0 inline asm (matrix * vector).
@@ -1856,7 +1827,6 @@ void cParentModifier::updateRootTransform()
 //100%
 INCLUDE_ASM("object/movenode", cParentModifier_updateIntersectInfo);
 #ifdef SKIP_ASM
-
 /**
  * Lets the parent instance's node fill an intersection record as if it hit Mesh.
  *
@@ -1885,9 +1855,6 @@ void cParentModifier::updateIntersectInfo(tIntersectInfo& obj)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("object/movenode", cParentModifier_writeToReplayFrame);
 #ifdef SKIP_ASM
-
-
-
 /**
  * Saves a parent modifier to a replay frame: the position-modifier state, Mesh (+0x90) and ParentInst
  * (writeReplayInstance, slot 5).
@@ -1955,10 +1922,6 @@ cMagnetModifier::cMagnetModifier(cBxReplayFrame* stream)
 //100%
 INCLUDE_ASM("object/movenode", cMagnetModifier_update);
 #ifdef SKIP_ASM
-extern "C" float cObjectInterface_getUpdateTime();
-extern "C" t4Vector* cObjectInterface_getPosition(int id);
-
-
 /**
  * Pulls the magnet's object toward the rider it has caught, faster the longer it chases.
  *
@@ -2007,9 +1970,6 @@ INCLUDE_ASM("object/movenode", cMagnetModifier_intersect);
 //100%
 INCLUDE_ASM("object/movenode", cMagnetModifier_runCollide);
 #ifdef SKIP_ASM
-
-extern "C" cBeing* cObjectInterface_getBeing(int id);
-
 /**
  * Decides whether the magnet object collides with a rider, catching the first human rider that touches it.
  *
@@ -2042,8 +2002,6 @@ bool cMagnetModifier::runCollide(int id)
 //100%
 INCLUDE_ASM("object/movenode", cMagnetModifier_writeToReplayFrame);
 #ifdef SKIP_ASM
-
-
 /**
  * Saves a magnet modifier to a replay frame: Instance (writeReplayInstance, slot 5), the 0x50 bytes from +0x10
  * (Offset through AllowCollide) and Transform (0x40 bytes from +0x60).
@@ -2079,11 +2037,6 @@ cAvaSplineModifier::cAvaSplineModifier(tInstanceRecord* src)
 //100%
 INCLUDE_ASM("object/movenode", cAvaSplineModifier_cAvaSplineModifier1);
 #ifdef SKIP_ASM
-
-// PORT: the project names this cObjectInterface_getAvaSplineTransform__FPv (one void* arg), but it is a
-// pass-through wrapper and this caller passes two args (prototype mismatch).
-void* cObjectInterface_getAvaSplineTransform_2(void*, void*) __asm__("cObjectInterface_getAvaSplineTransform__FPv");
-
 /**
  * Constructs an avalanche spline modifier from a replay frame.
  *
@@ -2097,32 +2050,26 @@ cAvaSplineModifier::cAvaSplineModifier(cBxReplayFrame* stream)
     char* payload = (char*)&BoundBox;
     Instance = (tInstanceRecord*)(void*)stream->readReplayInstance();
     stream->read(payload, 0x30);
-    cObjectInterface_getAvaSplineTransform_2(Instance, (char*)&Transform);
+    cObjectInterface_getAvaSplineTransform(Instance, (t4Matrix*)((char*)&Transform));
 }
 #endif
 
 //100%
 INCLUDE_ASM("object/movenode", cAvaSplineModifier_update);
 #ifdef SKIP_ASM
-// PORT: the project names this cObjectInterface_getAvaSplineTransform__FPv (one void* arg), but it is a
-// pass-through wrapper and this caller passes two args (prototype mismatch).
-void* cObjectInterface_getAvaSplineTransform_2(void*, void*) __asm__("cObjectInterface_getAvaSplineTransform__FPv");
-
 /**
  * Updates the avalanche spline modifier: fills Transform (+0x40) from its instance (cObjectInterface_getAvaSplineTransform, called with two
  * arguments though declared with one).
  */
 void cAvaSplineModifier::update()
 {
-    cObjectInterface_getAvaSplineTransform_2(Instance, (char*)&Transform);
+    cObjectInterface_getAvaSplineTransform(Instance, (t4Matrix*)((char*)&Transform));
 }
 #endif
 
 //100%
 INCLUDE_ASM("object/movenode", cAvaSplineModifier_writeToReplayFrame);
 #ifdef SKIP_ASM
-
-
 /**
  * Saves an avalanche-spline modifier to a replay frame: Instance (writeReplayInstance, slot 5), then the 0x30 bytes
  * from +0x10 (BoundBox, Radius).
@@ -2139,7 +2086,6 @@ void cAvaSplineModifier::writeToReplayFrame(cBxReplayFrame* stream)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("object/movenode", cParticleNode_cParticleNode1);
 #ifdef SKIP_ASM
-
 /**
  * Constructs a particle node (node type 13) for an instance that takes over from its old node.
  *
@@ -2162,7 +2108,6 @@ cParticleNode::cParticleNode(int bucket, tInstanceRecord* instRecord, tParticleD
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("object/movenode", cParticleNode_cParticleNode);
 #ifdef SKIP_ASM
-
 /**
  * Constructs a particle node: runs the cMoveNode constructor, then stores cParticleNode's vtable at +0xC.
  *
@@ -2180,7 +2125,6 @@ cParticleNode::cParticleNode(int bucket, cBxReplayFrame* stream) : cMoveNode(buc
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("object/movenode", cParticleNode_update);
 #ifdef SKIP_ASM
-
 /**
  * Updates a particle node and deletes it once nothing keeps it alive.
  *
@@ -2215,17 +2159,15 @@ void cParticleNode::writeToReplayFrame(cBxReplayFrame* stream)
 //100%
 INCLUDE_ASM("object/movenode", __17cMultiParticleMan);
 #ifdef SKIP_ASM
-extern void* cMultiParticleMan_TheMultiParticleMan;
-
 /**
  * Constructs the multi-particle manager and makes it the global instance.
  *
- * Stores this in cMultiParticleMan_TheMultiParticleMan and clears its four words.
+ * Stores this in cMultiParticleMan::TheMultiParticleMan and clears its four words.
  */
 cMultiParticleMan::cMultiParticleMan()
 {
     int i;
-    cMultiParticleMan_TheMultiParticleMan = ((void*)this);
+    cMultiParticleMan::TheMultiParticleMan = ((void*)this);
     for (i = 0; i < 4; i++) {
         Particles[i] = 0;
     }
@@ -2235,11 +2177,9 @@ cMultiParticleMan::cMultiParticleMan()
 //100%
 INCLUDE_ASM("object/movenode", _$_17cMultiParticleMan);
 #ifdef SKIP_ASM
-extern void* cMultiParticleMan_TheMultiParticleMan;
-
 /**
  * Destroys the multi-particle manager: deletes each of its up to 4 cMultiParticle and clears the global
- * cMultiParticleMan_TheMultiParticleMan that points at the manager.
+ * cMultiParticleMan::TheMultiParticleMan that points at the manager.
  */
 cMultiParticleMan::~cMultiParticleMan()
 {
@@ -2247,7 +2187,7 @@ cMultiParticleMan::~cMultiParticleMan()
     for (i = 0; i < 4; i++) {
         delete Particles[i];
     }
-    cMultiParticleMan_TheMultiParticleMan = 0;
+    cMultiParticleMan::TheMultiParticleMan = 0;
 }
 #endif
 
@@ -2276,7 +2216,6 @@ void cMultiParticleMan::addParticle(int i, tParticleData* pdata, int numInst)
 }
 #endif
 
-extern "C" void cMultiParticle_addInst(cMultiParticle* particle, int instId);
 
 //100%
 INCLUDE_ASM("object/movenode", cMultiParticleMan_addInst__FPvii);
@@ -2289,7 +2228,7 @@ INCLUDE_ASM("object/movenode", cMultiParticleMan_addInst__FPvii);
  */
 void cMultiParticleMan::addInst(int particleIndex, int instId)
 {
-    cMultiParticle_addInst(Particles[particleIndex], instId);
+    cMultiParticle_addInst((sParticleList*)Particles[particleIndex], instId);
 }
 #endif
 
@@ -2355,7 +2294,6 @@ void cMultiParticleMan::unloadSection(void* sectionId)
 //100%
 INCLUDE_ASM("object/movenode", cMultiParticleMan_update);
 #ifdef SKIP_ASM
-
 /**
  * Updates every multi-particle system the manager holds.
  *
@@ -2376,7 +2314,6 @@ void cMultiParticleMan::update()
 //100%
 INCLUDE_ASM("object/movenode", cMultiParticleMan_render);
 #ifdef SKIP_ASM
-
 /**
  * Renders each of the manager's four multi-particle slots that holds an object.
  */
@@ -2394,7 +2331,6 @@ void cMultiParticleMan::render()
 //100%
 INCLUDE_ASM("object/movenode", cMultiParticleMan_writeToReplayFrame);
 #ifdef SKIP_ASM
-
 /**
  * Writes the multi-particle manager's four slots to a replay frame, each as a present flag and then its data.
  *
@@ -2416,7 +2352,6 @@ void cMultiParticleMan::writeToReplayFrame(cBxReplayFrame* stream)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("object/movenode", cMultiParticleMan_readFromReplayFrame);
 #ifdef SKIP_ASM
-
 extern "C" void* cMultiParticle_cMultiParticle1(cMultiParticle* mem, cBxReplayFrame* stream);
 
 /**
@@ -2463,7 +2398,6 @@ struct sQuad_7DD8 {
 
 
 
-extern "C" void MEM_copy(void* dst, const void* src, int n);
 
 /**
  * Constructs a multi-particle system for up to a given number of instances.
@@ -2532,8 +2466,6 @@ cMultiParticle* cMultiParticle::cMultiParticle1(cBxReplayFrame* stream)
 //100%
 INCLUDE_ASM("object/movenode", _$_14cMultiParticle);
 #ifdef SKIP_ASM
-void cMemMan_free(void*);
-
 /**
  * Destroys a cMultiParticle: deletes Particle, frees the InstIds buffer and deletes the Emitter through its virtual
  * destructor.

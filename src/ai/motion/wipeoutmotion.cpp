@@ -21,13 +21,16 @@
 #include "units.h"
 #include "ai/rideranim.h"
 #include "intersect/overlaplist.h"
+#include "bx/bxutil.h"
+#include "bx/mathconst.h"
+#include "bx/memnew.h"
+#include "bx/ps2main.h"
+#include "intersect/riderspheretree.h"
 
 //100%
 INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_gainFocus);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 struct cRiderSphereTree;
-cRiderSphereTree* cRiderSphereTree_cRiderSphereTree(cRiderSphereTree* self);
 
 
 /**
@@ -75,7 +78,6 @@ void cWipeoutMotion::gainFocus(int prev)
 //100%
 INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_throwItem);
 #ifdef SKIP_ASM
-
 /**
  * Throws the rider's board free with a given velocity and spin.
  *
@@ -106,7 +108,6 @@ void cWipeoutMotion::throwItem(t4Vector* initVel, t4Vector* initAngVel, tPose* i
 //100%
 INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_throwRider);
 #ifdef SKIP_ASM
-
 /**
  * Throws the rider with a given velocity and spin during a wipeout.
  *
@@ -207,8 +208,6 @@ void cWipeoutMotion::loseFocus()
 //100%
 INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_stepThrownBoard);
 #ifdef SKIP_ASM
-
-
 // PORT: PS2-only VU0 inline asm (quaternion derivative 0.5 * (0, w) * q).
 static inline void vu0QuatDeriv_6F30(t4Vector& out, const t4Vector& q, const t4Vector& w)
 {
@@ -286,9 +285,6 @@ void cWipeoutMotion::stepThrownBoard()
 INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_resolveThrownBoard);
 #ifdef SKIP_ASM
 extern "C" void cWipeoutMotion_updateBoardSphereTree(cWipeoutMotion* self);
-extern "C" void fSinCos(float* s, float* c, float angle);
-float AIrandf(float lo, float hi);
-extern t4Vector t4vect_Zero_137138 __asm__("t4vect_Zero");
 
 // PORT: PS2-only VU0 inline asm (vector times scalar).
 static inline t4Vector vu0Scale_137138(const t4Vector& v, const float& s)
@@ -396,8 +392,8 @@ void cWipeoutMotion::resolveThrownBoard()
                 o->applyForce(hit, vu0Scale_137138(self->BoardVelocity, (float)SSXApp->TimerHz * 0.05f));
             }
         }
-        self->BoardVelocity = t4vect_Zero_137138;
-        self->BoardAngVelocity = t4vect_Zero_137138;
+        self->BoardVelocity = t4vect_Zero;
+        self->BoardAngVelocity = t4vect_Zero;
     }
 }
 #endif
@@ -405,7 +401,6 @@ void cWipeoutMotion::resolveThrownBoard()
 //100%
 INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_updateBoardSphereTree);
 #ifdef SKIP_ASM
-
 struct sRadii_7550 {
     float r[4];
 };
@@ -521,8 +516,6 @@ void cWipeoutMotion::updateBoardSphereTree()
 //100%
 INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_stepAirMotion);
 #ifdef SKIP_ASM
-
-
 /**
  * Moves the wiped-out rider through the air one tick with the air predictor.
  *
@@ -564,14 +557,10 @@ void cWipeoutMotion::stepAirMotion()
 //100%
 INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_resolveAirMotion);
 #ifdef SKIP_ASM
-
-
 extern "C" float cWipeoutMotion_intersectGround(cWipeoutMotion* self, tIntersectInfo* hit, t4Vector* dir);
 // PORT: the project names these __FPv (one void* param); this caller passes more.
 void cAirPredictor_land_137860(void* ap, void* pos, void* vel) __asm__("cAirPredictor_land__FPv");
 extern "C" void cRider_moveFromCollision(void* rider, const t4Vector& v);
-extern "C" void cRider_updateBoundBox(void* rider, int a1);
-extern "C" void cRider_checkObjectCollisions(void* rider, int a1);
 
 static inline bool isHuman_137860(cRider* rider)
 {
@@ -668,12 +657,10 @@ void cWipeoutMotion::resolveAirMotion()
 //100%
 INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_stepGroundMotion);
 #ifdef SKIP_ASM
-
 // A point of a piecewise-linear curve.
 struct sCurvePt_137D18 { float x, y; };
 
 
-extern t4Vector t4vect_ZAxis;
 
 static inline float lerp_137D18(const sCurvePt_137D18& a, const sCurvePt_137D18& b, float x)
 {
@@ -829,13 +816,6 @@ void cWipeoutMotion::stepGroundMotion()
 //100%
 INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_resolveGroundMotion);
 #ifdef SKIP_ASM
-
-
-
-extern "C" void cRider_moveFromCollision(void* rider, const t4Vector& v);
-extern "C" void cRider_checkObjectCollisions(void* rider, int a1);
-extern t4Vector t4vect_Zero_138640 __asm__("t4vect_Zero");
-
 static inline float clamp_138640(float v, float lo, float hi)
 {
     return lo <= v ? MinOf(v, hi) : lo;
@@ -891,7 +871,7 @@ void cWipeoutMotion::resolveGroundMotion()
         WipeoutMotionState = kWMS_Air;
     }
     if (Vec4Length(mVelocity) < 50.0f)
-        mVelocity = t4vect_Zero_138640;
+        mVelocity = t4vect_Zero;
 }
 
 #endif
@@ -899,8 +879,6 @@ void cWipeoutMotion::resolveGroundMotion()
 //100%
 INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_intersectGround);
 #ifdef SKIP_ASM
-
-
 /**
  * Probes the ground under the wiped-out rider along @p dir and records the patch it hits.
  *
@@ -951,7 +929,6 @@ float cWipeoutMotion::intersectGround(tIntersectInfo& hit, const t4Vector& dir)
 //100%
 INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_writeToReplayFrame);
 #ifdef SKIP_ASM
-
 /**
  * Saves the wipeout motion's state to a replay frame.
  *
@@ -969,7 +946,6 @@ void cWipeoutMotion::writeToReplayFrame(cReplayFramePtr* obj)
 //100%
 INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_readFromReplayFrame);
 #ifdef SKIP_ASM
-
 /**
  * Restores the wipeout motion's state from a replay frame.
  *

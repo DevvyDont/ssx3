@@ -21,7 +21,6 @@
 
 #include "arena.h"                 // PlatHostObjectAlloc (round N0E)
 
-extern void* PadCache;              // the game's cPadCache (input/padcache.h)
 
 /**
  * cPCPadDevice: one player's controller (input.h): a gamepad, the keyboard and the script merged by input.c into the

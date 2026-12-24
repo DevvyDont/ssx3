@@ -15,6 +15,10 @@
 #include "main/ssxapp.h"
 #include "util/bxmemcard.h"
 #include "ui/uiscreen.h"
+#include "bx/bxutil.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "util/bxps2memcard.h"
 #if !RETAIL_VTABLES
 // Host build: placement new (for objects whose memory is allocated ahead) for the new-expressions below; the PS2
 // build calls the constructors by their C names.
@@ -24,10 +28,6 @@
 //100%
 INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_callbackSaveSuccess);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
-
-
 /**
  * Memory-card callback for a finished save: resets the screen's save state and reports the success.
  *
@@ -73,7 +73,6 @@ void cFEMemCard::callbackSaveSuccess()
 //100%
 INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_callbackReadSuccess);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void cFEMemCard_SetLoadPressed(cFEMemCard*, bool);
 
 
@@ -125,9 +124,6 @@ void cFEMemCard::callbackReadSuccess()
 INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_callbackConfirmOverwrite);
 #ifdef SKIP_ASM
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-void cMemMan_free(void* p);
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
 
 
@@ -145,7 +141,7 @@ extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
 void cFEMemCard::callbackConfirmOverwrite()
 {
     unsigned short name[40];
-    unsigned short* buf = (unsigned short*)operator_new_tag(1600, "Temp String", 0x100, 0);
+    unsigned short* buf = (unsigned short*)operator_new(1600, "Temp String", 0x100, 0);
     cMCOverlayManager* mp = (cMCOverlayManager*)SSXApp->getMCManager();
     cMemCard* memCard = mp->mpMemCard;
     memCard->GetTitleString(mp->mFileCursor, (unsigned short*)name);
@@ -169,9 +165,6 @@ void cFEMemCard::callbackConfirmOverwrite()
 INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_confirmLoad);
 #ifdef SKIP_ASM
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-void cMemMan_free(void* p);
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* strcpy1(void* dst, void* src);
 
 
@@ -186,7 +179,7 @@ extern "C" void* strcpy1(void* dst, void* src);
  */
 void cFEMemCard::confirmLoad()
 {
-    void* buf = operator_new_tag(2000, "Temp String", 0x100, 0);
+    void* buf = operator_new(2000, "Temp String", 0x100, 0);
     cFELocale* locale = SSXApp->FELocale;
 #if RETAIL_VTABLES
     sVEntry<void*(void*, ...)>* vt = (sVEntry<void*(void*, ...)>*)VPTR_OF(cUILocaleInterface, locale);
@@ -209,10 +202,6 @@ void cFEMemCard::confirmLoad()
 INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_callbackConfirmLoadFailed);
 #ifdef SKIP_ASM
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-void cMemMan_free(void* p);
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
 
 /**
  * Reports a failed load with a Continue button (popup 10).
@@ -226,7 +215,7 @@ void cFEMemCard::callbackConfirmLoadFailed()
 {
     unsigned short name[0x100];
     cMCOverlayManager* mp = (cMCOverlayManager*)SSXApp->getMCManager();
-    unsigned short* buf = (unsigned short*)operator_new_tag(2000, "Temp String", 0x100, 0);
+    unsigned short* buf = (unsigned short*)operator_new(2000, "Temp String", 0x100, 0);
     mp->getDeviceNumberString(name, mp->mSelectedDevice);
     cFELocale* locale = SSXApp->FELocale;
 #if RETAIL_VTABLES
@@ -262,10 +251,6 @@ void cFEMemCard::callbackConfirmLoadFailed()
 INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_callbackConfirmSaveFailed);
 #ifdef SKIP_ASM
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-void cMemMan_free(void* p);
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
 
 /**
  * Reports a failed save with a Continue button (popup 11).
@@ -280,7 +265,7 @@ void cFEMemCard::callbackConfirmSaveFailed()
 {
     unsigned short name[0x100];
     cMCOverlayManager* mp = (cMCOverlayManager*)SSXApp->getMCManager();
-    unsigned short* buf = (unsigned short*)operator_new_tag(2000, "Temp String", 0x100, 0);
+    unsigned short* buf = (unsigned short*)operator_new(2000, "Temp String", 0x100, 0);
     cFEMemCard_mInstance->mPopupType = cFEMemCard::kPOP_SAVEFAILED;
     mp->getDeviceNumberString(name, mp->mSelectedDevice);
     cFELocale* locale = SSXApp->FELocale;
@@ -316,10 +301,6 @@ void cFEMemCard::callbackConfirmSaveFailed()
 INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_callbackConfirmNoCards);
 #ifdef SKIP_ASM
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-void cMemMan_free(void* p);
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
 
 static inline unsigned short* Str_1D6D88(char* key)
 {
@@ -360,7 +341,7 @@ void cFEMemCard::callbackConfirmNoCards()
 {
     unsigned short name[0x100];
     cMCOverlayManager* mp = (cMCOverlayManager*)SSXApp->getMCManager();
-    unsigned short* buf = (unsigned short*)operator_new_tag(2000, "Temp String", 0x100, 0);
+    unsigned short* buf = (unsigned short*)operator_new(2000, "Temp String", 0x100, 0);
     mp->getDeviceNumberString(name, mp->mSelectedDevice);
     cFELocale* locale = SSXApp->FELocale;
 #if RETAIL_VTABLES
@@ -392,10 +373,6 @@ void cFEMemCard::callbackConfirmNoCards()
 INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_callbackFileCorrupt);
 #ifdef SKIP_ASM
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-void cMemMan_free(void* p);
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
 
 
 /**
@@ -415,7 +392,7 @@ void cFEMemCard::callbackFileCorrupt()
     unsigned short name[0x100];
     unsigned short name2[0x100];
     cMCOverlayManager* mp = (cMCOverlayManager*)SSXApp->getMCManager();
-    unsigned short* buf = (unsigned short*)operator_new_tag(2000, "Temp String", 0x100, 0);
+    unsigned short* buf = (unsigned short*)operator_new(2000, "Temp String", 0x100, 0);
     mp->getDeviceNumberString(name, mp->mSelectedDevice);
     mp->mpMemCard->GetTitleString(mp->mFileCursor, name2);
     (cFEMemCard_mInstance)->mPopupType = cFEMemCard::kPOP_CORRUPT;
@@ -452,7 +429,6 @@ void cFEMemCard::callbackFileCorrupt()
 INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_callbackSaveFileCorrupt);
 #ifdef SKIP_ASM
 extern "C" void cFEMemCard_callbackSaveFileCorrupt(void);
-extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
 
 /**
  * Reports a corrupt save file before saving (popup 13), with button 1 as the default.
@@ -467,7 +443,7 @@ void cFEMemCard::callbackSaveFileCorrupt()
 {
     unsigned short name[0x100];
     cMCOverlayManager* mp = (cMCOverlayManager*)SSXApp->getMCManager();
-    unsigned short* buf = (unsigned short*)operator_new_tag(2000, "Temp String", 0x100, 0);
+    unsigned short* buf = (unsigned short*)operator_new(2000, "Temp String", 0x100, 0);
     mp->getDeviceNumberString(name, mp->mSelectedDevice);
     cSSXApp* app = SSXApp;
     cFEMemCard_mInstance->mPopupType = cFEMemCard::kPOP_CORRUPTDELETE;
@@ -491,8 +467,6 @@ void cFEMemCard::callbackSaveFileCorrupt()
 //100%
 INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_callbackFileNotFound);
 #ifdef SKIP_ASM
-
-
 /**
  * Handles a missing file: cancels the screen and moves the memory-card manager to LoadFailed (36), action 0.
  *
@@ -515,8 +489,6 @@ void cFEMemCard::callbackFileNotFound()
 //100%
 INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_callbackConfirmFormat);
 #ifdef SKIP_ASM
-extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
-
 /**
  * Asks whether to format the memory card (popup 14), with button 1 as the default.
  *
@@ -529,7 +501,7 @@ extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
 void cFEMemCard::callbackConfirmFormat()
 {
     unsigned short name[0x100];
-    unsigned short* buf = (unsigned short*)operator_new_tag(2000, "Temp String", 0x100, 0);
+    unsigned short* buf = (unsigned short*)operator_new(2000, "Temp String", 0x100, 0);
     cMCOverlayManager* mp = (cMCOverlayManager*)SSXApp->getMCManager();
     mp->getDeviceNumberString(name, mp->mSelectedDevice);
     cFELocale* locale = SSXApp->FELocale;
@@ -564,7 +536,7 @@ INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_callbackConfirmFormatDone);
  */
 void cFEMemCard::callbackConfirmFormatDone()
 {
-    void* buf = operator_new_tag(2000, "Temp String", 0x100, 0);
+    void* buf = operator_new(2000, "Temp String", 0x100, 0);
     SSXApp->getMCManager();
     cFELocale* locale = SSXApp->FELocale;
 #if RETAIL_VTABLES
@@ -594,8 +566,6 @@ void cFEMemCard::callbackConfirmFormatDone()
 //100%
 INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_callbackConfirmFormatFail);
 #ifdef SKIP_ASM
-extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
-
 /**
  * Reports a failed format with a Continue button (popup 17).
  *
@@ -608,7 +578,7 @@ extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
 void cFEMemCard::callbackConfirmFormatFail()
 {
     unsigned short name[0x100];
-    unsigned short* buf = (unsigned short*)operator_new_tag(2000, "Temp String", 0x100, 0);
+    unsigned short* buf = (unsigned short*)operator_new(2000, "Temp String", 0x100, 0);
     cMCOverlayManager* mp = (cMCOverlayManager*)SSXApp->getMCManager();
     mp->getDeviceNumberString(name, mp->mSelectedDevice);
     cFELocale* locale = SSXApp->FELocale;
@@ -640,10 +610,6 @@ void cFEMemCard::callbackConfirmFormatFail()
 INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_callbackConfirmDelete);
 #ifdef SKIP_ASM
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-void cMemMan_free(void* p);
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
 
 
 /**
@@ -662,7 +628,7 @@ void cFEMemCard::callbackConfirmDelete()
     cMCOverlayManager* mp = (cMCOverlayManager*)SSXApp->getMCManager();
     cMemCard* sf = mp->mpMemCard;
     if (sf->GetNumFiles() > 0) {
-        unsigned short* buf = (unsigned short*)operator_new_tag(2000, "Temp String", 0x100, 0);
+        unsigned short* buf = (unsigned short*)operator_new(2000, "Temp String", 0x100, 0);
         cFEMemCard_mInstance->mPopupType = cFEMemCard::kPOP_DELETE;
         cMemCard* sf2 = mp->mpMemCard;
         sf2->GetTitleString(mp->mFileCursor, (unsigned short*)name);
@@ -707,7 +673,7 @@ void cFEMemCard::callbackConfirmInvalidCard()
 {
     unsigned short name[0x100];
     cMCOverlayManager* mp = (cMCOverlayManager*)SSXApp->getMCManager();
-    unsigned short* buf = (unsigned short*)operator_new_tag(2000, "Temp String", 0x100, 0);
+    unsigned short* buf = (unsigned short*)operator_new(2000, "Temp String", 0x100, 0);
     mp->getDeviceNumberString(name, mp->mSelectedDevice);
     cFELocale* locale = SSXApp->FELocale;
 #if RETAIL_VTABLES
@@ -757,10 +723,6 @@ void cFEMemCard::callbackConfirmInvalidCard()
 INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_callbackConfirmSaveTooBig);
 #ifdef SKIP_ASM
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-void cMemMan_free(void* p);
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
 
 
 /**
@@ -777,7 +739,7 @@ void cFEMemCard::callbackConfirmSaveTooBig()
 {
     unsigned short name[0x100];
     cMCOverlayManager* mp = (cMCOverlayManager*)SSXApp->getMCManager();
-    unsigned short* buf = (unsigned short*)operator_new_tag(2000, "Temp String", 0x100, 0);
+    unsigned short* buf = (unsigned short*)operator_new(2000, "Temp String", 0x100, 0);
     cFEMemCard_mInstance->mPopupType = cFEMemCard::kPOP_FREESPACE;
     mp->getDeviceNumberString(name, mp->mSelectedDevice);
     cFELocale* locale = SSXApp->FELocale;
@@ -814,10 +776,6 @@ void cFEMemCard::callbackConfirmSaveTooBig()
 //100%
 INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_callbackConfirmNoFreeBlocks);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
-
-
 /**
  * Reports that the memory card has too little free space (popup 19), with a Continue button.
  *
@@ -904,10 +862,6 @@ void cFEMemCard::callbackFileExists()
 INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_callbackCardChanged);
 #ifdef SKIP_ASM
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-void cMemMan_free(void* p);
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
 
 /**
  * Reports that a different memory card was inserted (popup 24), with a Continue button.
@@ -923,7 +877,7 @@ void cFEMemCard::callbackCardChanged()
     unsigned short name[0x100];
     cMCOverlayManager* mp = (cMCOverlayManager*)SSXApp->getMCManager();
     mp->getDeviceNumberString(name, mp->mSelectedDevice);
-    unsigned short* buf = (unsigned short*)operator_new_tag(1600, "Temp String", 0x100, 0);
+    unsigned short* buf = (unsigned short*)operator_new(1600, "Temp String", 0x100, 0);
     cFELocale* locale = SSXApp->FELocale;
 #if RETAIL_VTABLES
     sVEntry<void*(void*, ...)>* ovt = (sVEntry<void*(void*, ...)>*)VPTR_OF(cUILocaleInterface, locale);
@@ -959,10 +913,6 @@ void cFEMemCard::callbackCardChanged()
 INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_callbackDeleteDone);
 #ifdef SKIP_ASM
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-void cMemMan_free(void* p);
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* strcpy1(void* dst, void* src);
 
 /**
  * Memory-card callback for a finished delete: reports the success and resets the screen state.
@@ -980,7 +930,7 @@ extern "C" void* strcpy1(void* dst, void* src);
 int cFEMemCard::callbackDeleteDone()
 {
     if (cFEMemCard_mInstance->mAutoLoadOn == 0) {
-        void* buf = operator_new_tag(2000, "Temp String", 0x100, 0);
+        void* buf = operator_new(2000, "Temp String", 0x100, 0);
         cFELocale* locale = SSXApp->FELocale;
 #if RETAIL_VTABLES
         sVEntry<void*(void*, ...)>* vt = (sVEntry<void*(void*, ...)>*)VPTR_OF(cUILocaleInterface, locale);
@@ -1015,8 +965,6 @@ int cFEMemCard::callbackDeleteDone()
 //100%
 INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_callbackDeleteFailed);
 #ifdef SKIP_ASM
-extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
-
 /**
  * Reports a failed delete with a Continue button (popup 8).
  *
@@ -1030,7 +978,7 @@ extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
 int cFEMemCard::callbackDeleteFailed()
 {
     unsigned short name[0x100];
-    unsigned short* buf = (unsigned short*)operator_new_tag(2000, "Temp String", 0x100, 0);
+    unsigned short* buf = (unsigned short*)operator_new(2000, "Temp String", 0x100, 0);
     cMCOverlayManager* mp = (cMCOverlayManager*)SSXApp->getMCManager();
     mp->getDeviceNumberString(name, mp->mSelectedDevice);
     cFELocale* locale = SSXApp->FELocale;
@@ -1062,7 +1010,6 @@ int cFEMemCard::callbackDeleteFailed()
 //100%
 INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_callbackCardsChecked);
 #ifdef SKIP_ASM
-
 /**
  * Moves the card check to the next device, or picks the device to use once every device is checked.
  *
@@ -1100,8 +1047,6 @@ void cFEMemCard::callbackCardsChecked()
 //100%
 INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_callbackDisplayNoCards);
 #ifdef SKIP_ASM
-
-
 /**
  * Shows the "no memory cards" message in the screen's "text box message" object and switches to display state
  * kDISPLAY_OFF.
@@ -1123,7 +1068,7 @@ void cFEMemCard::callbackDisplayNoCards()
     }
     cUIText* obj = (cUIText*)cFEMemCard_mInstance->mpScreen->getObjectByHashName(GetHashValue32("text box message"));
     if (obj) {
-        unsigned short* buf = (unsigned short*)operator_new_tag(2000, "Temp String", 0x100, 0);
+        unsigned short* buf = (unsigned short*)operator_new(2000, "Temp String", 0x100, 0);
         cFELocale* locale = SSXApp->FELocale;
 #if RETAIL_VTABLES
         sVEntry<void*(void*, ...)>* ovt = (sVEntry<void*(void*, ...)>*)VPTR_OF(cUILocaleInterface, locale);
@@ -1143,8 +1088,6 @@ void cFEMemCard::callbackDisplayNoCards()
 //100%
 INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_callbackDisplayNoFiles);
 #ifdef SKIP_ASM
-
-
 /**
  * Switches the memory-card screen to display state kDISPLAY_FILES when no files were found, while the screen is still
  * starting.
@@ -1167,10 +1110,6 @@ void cFEMemCard::callbackDisplayNoFiles()
 INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_callbackFileChecked);
 #ifdef SKIP_ASM
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-void cMemMan_free(void* p);
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* strcpy1(void* dst, void* src);
 
 
 static inline void SetMode_001D83A8(char* vfe, int mode)
@@ -1206,7 +1145,7 @@ void cFEMemCard::callbackFileChecked()
         cUIText* obj = (cUIText*)cFEMemCard_mInstance->mpScreen->getObjectByHashName(
                 GetHashValue32("text box message"));
         if (obj) {
-            unsigned short* buf = (unsigned short*)operator_new_tag(2000, "Temp String", 0x100, 0);
+            unsigned short* buf = (unsigned short*)operator_new(2000, "Temp String", 0x100, 0);
             cFELocale* locale = SSXApp->FELocale;
 #if RETAIL_VTABLES
             sVEntry<void*(void*, ...)>* ovt = (sVEntry<void*(void*, ...)>*)VPTR_OF(cUILocaleInterface, locale);
@@ -1227,7 +1166,6 @@ void cFEMemCard::callbackFileChecked()
 //100%
 INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_getPopup);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cFEPopupConfirm_cFEPopupConfirm_8530(void* self, void* engine, void* owner, unsigned short* text,
     int yesOnly, int noButtons, int layerOffset, int passUpdate, int snowFlake)
     __asm__("cFEPopupConfirm_cFEPopupConfirm");
@@ -1284,7 +1222,6 @@ void cFEMemCard::getPopup(unsigned short*displayText, bool yesOnly, bool noButto
 //100%
 INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_exitDelete);
 #ifdef SKIP_ASM
-
 /**
  * Leaves the delete flow: screen state kDELETING goes back to kCHECKING, and +0x1A8 and the delete word (+0x1E0)
  * are cleared.
@@ -1318,7 +1255,6 @@ void cFEMemCard::exit()
 //100%
 INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_startLoad);
 #ifdef SKIP_ASM
-
 /**
  * Starts the load: records the load request, sets +0x1A8 and screen state 5 (loading), and shows the status popup.
  *
@@ -1336,9 +1272,6 @@ void cFEMemCard::startLoad()
 //100%
 INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_onPopupEvent);
 #ifdef SKIP_ASM
-extern "C" void cFEMemCard_callbackSaveFileCorrupt(void);
-
-
 static inline void notifyK1D8700(char* vself, char* mp)
 {
     cFEMemCard* self = (cFEMemCard*)vself;
@@ -1588,7 +1521,6 @@ void cFEMemCard::exitSave()
 INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_onInputBegin);
 #ifdef SKIP_ASM
 struct cUIScreen;
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 
 
 /**
@@ -1633,7 +1565,6 @@ bool cFEMemCard::onInputBegin(cUIInput* input)
 //100%
 INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_displayStatusPopup);
 #ifdef SKIP_ASM
-
 extern "C" void cMCOverlayManager_GetMessage(void*, unsigned short*, int);
 
 /**
@@ -1658,10 +1589,6 @@ void cFEMemCard::displayStatusPopup()
 INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_onUpdate);
 #ifdef SKIP_ASM
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-void cMemMan_free(void* p);
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void cMCOverlayManager_GetMessage(void*, unsigned short*, int);
 extern "C" bool cMCOverlayManager_isManagerDone(void*);
 
 // The card work is still running: a load waiting on the manager, or the card itself busy.
@@ -1750,7 +1677,7 @@ void cFEMemCard::onUpdate()
         }
     }
     if (cFEMemCard_mInstance->mIsStatusPopupOn != 0) {
-        unsigned short* buf = (unsigned short*)operator_new_tag(2000, "Temp String", 0x100, 0);
+        unsigned short* buf = (unsigned short*)operator_new(2000, "Temp String", 0x100, 0);
         cMCOverlayManager_GetMessage(mp, buf, 800);
         mStatusPopup->setMessage(buf);
         if (buf != 0) {
@@ -1783,8 +1710,6 @@ void cFEMemCard::onUpdate()
 //100%
 INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_setMenuHighlight);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
 /**
  * Highlights a valid entry of the memory card screen's menu.
  *
@@ -1815,8 +1740,6 @@ void cFEMemCard::setMenuHighlight()
 //100%
 INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_SetLoadPressed);
 #ifdef SKIP_ASM
-
-
 /**
  * Records whether a load was requested, and remembers the last loaded file's name when it was.
  *
@@ -1841,7 +1764,6 @@ void cFEMemCard::SetLoadPressed(bool on)
 //100%
 INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_updateStart);
 #ifdef SKIP_ASM
-
 /**
  * Switches the memory-card screen to display state kDISPLAY_OFF unless it is already there.
  *
@@ -1934,7 +1856,6 @@ bool cFEMemCard::onLoseTransition()
 INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_triggerArrowPulse);
 #ifdef SKIP_ASM
 // GetHashValue32 takes a char* but only reads the string (the calls below cast the const away).
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void cUIThing_playAnimation(void* obj, void* anim, int a, int b, int c);
 
 /**
@@ -1965,10 +1886,6 @@ INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_triggerDisplayState);
 #ifdef SKIP_ASM
 struct cUIScreen;
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-void cMemMan_free(void* p);
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
 
 
 
@@ -1999,7 +1916,7 @@ void cFEMemCard::triggerDisplayState(int state)
         frame = mpScreen->getFrameByLabel(GetHashValue32("off"));
         cUIText* text = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("text box message"));
         if (text) {
-            unsigned short* str = (unsigned short*)operator_new_tag(1600, "Temp String", 0x100, 0);
+            unsigned short* str = (unsigned short*)operator_new(1600, "Temp String", 0x100, 0);
             cMCOverlayManager* mp = (cMCOverlayManager*)SSXApp->getMCManager();
             mp->getDeviceNumberString(buf, mp->mSelectedDevice);
             cFELocale* locale = SSXApp->FELocale;
@@ -2029,7 +1946,7 @@ void cFEMemCard::triggerDisplayState(int state)
         frame = mpScreen->getFrameByLabel(GetHashValue32("file display"));
         cUIText* text = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("text box message"));
         if (text) {
-            unsigned short* str = (unsigned short*)operator_new_tag(1600, "Temp String", 0x100, 0);
+            unsigned short* str = (unsigned short*)operator_new(1600, "Temp String", 0x100, 0);
             mp->getDeviceNumberString(buf, mp->mSelectedDevice);
             cFELocale* locale = SSXApp->FELocale;
 #if RETAIL_VTABLES
@@ -2092,9 +2009,7 @@ int cFEMemCard::checkNextAvailableDevice(cMCOverlayManager* list, int idx, bool 
 //100%
 INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_onGainFocus);
 #ifdef SKIP_ASM
-
 extern "C" void* cUIState_onGainFocus(void* self);
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 
 /**
  * Gains focus for the memory-card screen and hides its "text box message" widget.
@@ -2160,8 +2075,6 @@ bool cFEMemCard::displayFileOK()
 INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_createReadBuffer);
 #ifdef SKIP_ASM
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-void cMemMan_free(void* p);
 
 /**
  * Allocates the memory-card screen's read buffer, freeing the one it owns first.
@@ -2181,7 +2094,7 @@ void cFEMemCard::createReadBuffer(int size)
         mpStartReadBuffer = 0;
         mBufferState = keBufferState_Invalid;
     }
-    void* readBuffer = operator_new_tag(size, "read buffer", 0x100, 0);
+    void* readBuffer = operator_new(size, "read buffer", 0x100, 0);
     mpReadBuffer = (char*)readBuffer;
     mpStartReadBuffer = (char*)readBuffer;
     mBufferState = keBufferState_Valid;
@@ -2192,12 +2105,11 @@ void cFEMemCard::createReadBuffer(int size)
 INCLUDE_ASM("fe/fememcardcallbacks", cFEPopupConfirm_cFEPopupConfirm);
 #ifdef SKIP_ASM
 extern "C" void cFEPopupConfirm_initPopup(cFEPopupConfirm* self, void* a1, int a2, int a3, int a4, int a5, int a6);
-extern int cFEPopupConfirm_mUsePreFE;
 
 /**
  * Constructs a confirmation popup: builds the cScreenPopup base, picks its background, then runs initPopup().
  *
- * The background (info.meBackgroundType, +0x17C) is 1 (blue) while cFEPopupConfirm_mUsePreFE is 0 (cSSXApp_startFELoad
+ * The background (info.meBackgroundType, +0x17C) is 1 (blue) while cFEPopupConfirm::mUsePreFE is 0 (cSSXApp_startFELoad
  * clears it, so probably in the front end), else 2 (black) with layer offset 4 (info.miLayerOffset, +0x14C),
  * which initPopup() then overwrites with @p layerOffset.
  *
@@ -2214,7 +2126,7 @@ cFEPopupConfirm::cFEPopupConfirm(cUIEngine* engine, cUIState* owner, void* ustrD
         int layerOffset, int passUpdate, int bSnowFlake)
     : cScreenPopup(engine, owner)
 {
-    if (cFEPopupConfirm_mUsePreFE == 0) {
+    if (cFEPopupConfirm::mUsePreFE == 0) {
         info.meBackgroundType = 1;
     } else {
         info.meBackgroundType = 2;
@@ -2227,9 +2139,6 @@ cFEPopupConfirm::cFEPopupConfirm(cUIEngine* engine, cUIState* owner, void* ustrD
 //100%
 INCLUDE_ASM("fe/fememcardcallbacks", cFEPopupConfirm_initPopup);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* strcpy1(void* dst, void* src);
-extern "C" void strcpy3(void*, void*);
 extern char str_empty_d[];
 
 /**
@@ -2269,7 +2178,7 @@ void cFEPopupConfirm::initPopup(unsigned short* ustrDisplay, int bYesOnly, int b
         displayText = (char*)&mDisplayText[0];
     } else {
         displayText = (char*)&mDisplayText[0];
-        strcpy3(displayText, str_empty_d);
+        strcpy3((unsigned short*)displayText, str_empty_d);
     }
     strcpy1(displayText, str);
     if (bNoButtons) {
@@ -2295,7 +2204,6 @@ void cFEPopupConfirm::initPopup(unsigned short* ustrDisplay, int bYesOnly, int b
 //100%
 INCLUDE_ASM("fe/fememcardcallbacks", cFEPopupConfirm_setButtonText);
 #ifdef SKIP_ASM
-extern "C" void* strcpy1(void* dst, void* src);
 void cPopupInfo_setPopupOptionNames1(void* slots, int idx, int data) __asm__("cPopupInfo_setPopupOptionNames1__FPvii");
 
 /**
@@ -2337,9 +2245,6 @@ void cFEPopupConfirm::setButtonText(unsigned short*src, unsigned int mode)
 //100%
 INCLUDE_ASM("fe/fememcardcallbacks", cFEPopupConfirm_setMessage);
 #ifdef SKIP_ASM
-extern "C" int strlen1(void* p);
-extern "C" void* strcpy1(void* dst, void* src);
-
 /**
  * Sets the confirm popup's message text, redrawing the popup when it is already up.
  *
@@ -2388,7 +2293,6 @@ void cFEPopupConfirm::setDefaultButton(unsigned int uiButton)
 //100%
 INCLUDE_ASM("fe/fememcardcallbacks", cFEStateNetHelpPopup_cFEStateNetHelpPopup);
 #ifdef SKIP_ASM
-
 inline void* operator new[](unsigned int, void* p) { return p; }
 
 struct sMcSlot9D48 {

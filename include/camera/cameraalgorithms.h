@@ -37,7 +37,9 @@
 #include "bx/memman.h"
 #include "camera/camalgotype.h"
 
+struct cCubicSplineInterpolant;
 struct cRiderCameraTarget;
+
 
 // A PID controller (On Tour: cPIDFilter, 0x4C). Its methods are in camera/camera.cpp: cPIDFilter_reset = reset(value)
 // (fills InputHistory/ResultHistory with value, zeroes Difference and NextFreeIndex); cPIDFilter_getDefaultProportionFactor/98/A8 return the
@@ -454,6 +456,12 @@ struct cLookAtChaseAlgorithm : public cChaseAlgorithm {
     virtual bool shouldSnapOnUpdate() __asm__("cLookAtChaseAlgorithm_shouldSnapOnUpdate__FPv");
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
     virtual void snap(int subjectID) __asm__("cLookAtChaseAlgorithm_snap");
+
+    static cCubicSplineInterpolant* curAirPositionSpline __asm__("cLookAtChaseAlgorithm_curAirPositionSpline");
+    static cCubicSplineInterpolant* curAirTargetSpline __asm__("cLookAtChaseAlgorithm_curAirTargetSpline");
+    static cCubicSplineInterpolant* curHalfPipeAngleSpline __asm__("cLookAtChaseAlgorithm_curHalfPipeAngleSpline");
+    static int airSplineActiveFlag __asm__("cLookAtChaseAlgorithm_airSplineActiveFlag");
+    static int halfPipeSplineActiveFlag __asm__("cLookAtChaseAlgorithm_halfPipeSplineActiveFlag");
 };
 
 CHECK_OFFSET(cLookAtChaseAlgorithm, Position, 0x040);
@@ -567,5 +575,12 @@ CHECK_OFFSET(cLookAtChaseAlgorithm, HalfPipeAngleSpline, 0x334);
 CHECK_OFFSET(cLookAtChaseAlgorithm, TurningPIDFilter, 0x340);
 CHECK_SIZE(cLookAtChaseAlgorithm, 0x390);
 RETAIL_VTABLE_ALIAS("_vt$21cLookAtChaseAlgorithm", "cLookAtChaseAlgorithm_vtbl")
+
+extern void* cCameraAlgorithm_vtbl[];
+
+extern "C" void cLookAtChaseAlgorithm_updateFollowDistance(char* self, char* trig, float stoppedDist,
+                                                           float distPerSpeed, float reduceSpeed, float boostDist,
+                                                           float boostBleed, float accelSmoothness,
+                                                           float decelSmoothness);
 
 #endif /* CAMERA_CAMERAALGORITHMS_H */

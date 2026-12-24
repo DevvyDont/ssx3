@@ -39,14 +39,13 @@ extern "C" void sceDevVu1Reset(void);
 extern "C" void sceGsResetPath(void);
 extern "C" int sceDmaReset(int enable);
 extern "C" void* memset(void* p, int c, unsigned int n);
-extern "C" int CreateSema(SemaParam* param);
-extern "C" int CreateThread(ThreadParam* param);
-extern "C" int StartThread(int id, void* arg);
+int CreateSema_view(SemaParam* param) __asm__("CreateSema");
+int StartThread_view(int id, void* arg) __asm__("StartThread");
 extern "C" int DisableIntc_i(int) __asm__("DisableIntc"); // Sony: int DisableIntc(int)
 extern "C" int EnableIntc(int);
 extern "C" void DisableDmac(int);
-extern "C" int EnableDmac(int);
-extern "C" int AddIntcHandler2(int cause, int (*handler)(int, void*), int next, void* arg);
+int EnableDmac_view(int) __asm__("EnableDmac");
+int AddIntcHandler2_view(int cause, int (*handler)(int, void*), int next, void* arg) __asm__("AddIntcHandler2");
 extern "C" int AddDmacHandler2(int channel, int (*handler)(int, void*), int next, void* arg);
 extern "C" int intc_handleVblankStart(int cause, void* graphicsMan);
 extern "C" int dmac_handleVif1End(int cause, void* graphicsMan);
@@ -144,10 +143,10 @@ extern "C" void cPS2GraphicsMan_Init(cPS2GraphicsMan* self)
     memset(&sema, 0, sizeof(sema));
     sema.maxCount = 16;
     sema.initCount = 0;
-    self->mKickSema = CreateSema(&sema);
+    self->mKickSema = CreateSema_view(&sema);
     sema.maxCount = 1;
     sema.initCount = 1;
-    self->mQueueMutex = CreateSema(&sema);
+    self->mQueueMutex = CreateSema_view(&sema);
 
     ThreadParam thread;
     memset(&thread, 0, sizeof(thread));
@@ -163,12 +162,12 @@ extern "C" void cPS2GraphicsMan_Init(cPS2GraphicsMan* self)
     self->mKickThreadId = CreateThread(&thread);
 
     DisableIntc_i(kINTC_VBLANK_S);
-    self->mIntcHandlerId = AddIntcHandler2(kINTC_VBLANK_S, intc_handleVblankStart, 0, self);
+    self->mIntcHandlerId = AddIntcHandler2_view(kINTC_VBLANK_S, intc_handleVblankStart, 0, self);
     EnableIntc(kINTC_VBLANK_S);
     DisableDmac(kDMAC_VIF1);
     self->mDmacHandlerId = AddDmacHandler2(kDMAC_VIF1, dmac_handleVif1End, 0, self);
-    EnableDmac(kDMAC_VIF1);
-    StartThread(self->mKickThreadId, self);
+    EnableDmac_view(kDMAC_VIF1);
+    StartThread_view(self->mKickThreadId, self);
     func_0037BB10(self);
 
     self->mpDeferMan = new ("DEFER MAN", 0, 0) cPS2DeferManager;

@@ -19,24 +19,14 @@
 #include "be/be.h"
 #include "be/beintplayer.h"
 #include "be/beintscore.h"
+#include "be/belibrary.h"
+#include "bx/memnew.h"
+#include "libc.h"
+#include "main/memcard.h"
 
 //100%
 INCLUDE_ASM("main/gamemode", cGameModeMan_getGM);
 #ifdef SKIP_ASM
-extern cGameModeHandler* cGameModeMan_aHandler[];
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern "C" void* memset(void* dst, int c, int n);
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern void* cGMPointHandler_vtbl[];
-extern void* cGMRivalPointHandler_vtbl[];
-extern void* cGMRivalTimeHandler_vtbl[];
-extern void* cGMTimeHandler_vtbl[];
-extern void* cGMFreerideHandler_vtbl[];
-extern void* cGMMPSlopeHandler_vtbl[];
-extern void* cGMMPRaceHandler_vtbl[];
-extern void* cGMRaceHandler_vtbl[];
-extern void* cGMBigAirHandler_vtbl[];
-
 struct sGMMode_4 {
     void** vt;
     sGMMode_4(void** v) { vt = v; }
@@ -75,8 +65,8 @@ struct sGMMode_D0 {
 /**
  * Returns the game-mode manager, creating it and its game-mode handlers on first use.
  *
- * The manager is "GameModeMan" (0xA0 bytes); the handlers ("GM Handler") fill table cGameModeMan_aHandler, all but slot
- * 3. Some creations are retried up to three times while the result is 0, and slots 5 and 6 are checked twice.
+ * The manager is "GameModeMan" (0xA0 bytes); the handlers ("GM Handler") fill table cGameModeMan::aHandler, all but
+ * slot 3. Some creations are retried up to three times while the result is 0, and slots 5 and 6 are checked twice.
  * A new manager starts with no event (-1), heat 0 and handler 0.
  *
  * @return the manager (cGameModeMan_instance)
@@ -85,128 +75,130 @@ int* cGameModeMan::getGM()
 {
     if (cGameModeMan_instance == 0) {
         cGameModeMan_instance = (cGameModeMan*)((int*)cMemMan_alloc(160, "GameModeMan", 0, 0));
-        memset(cGameModeMan_aHandler, 0, 40);
+        memset(cGameModeMan::aHandler, 0, 40);
 #if RETAIL_VTABLES
-        if (cGameModeMan_aHandler[0] == 0) {
-            cGameModeMan_aHandler[0] = (cGameModeHandler*)new ("GM Handler", 0, 0) sGMMode_7C(cGMBigAirHandler_vtbl);
-            if (cGameModeMan_aHandler[0] == 0) {
-                cGameModeMan_aHandler[0] = (cGameModeHandler*)new ("GM Handler", 0,
+        if (cGameModeMan::aHandler[0] == 0) {
+            cGameModeMan::aHandler[0] = (cGameModeHandler*)new ("GM Handler", 0, 0) sGMMode_7C(cGMBigAirHandler_vtbl);
+            if (cGameModeMan::aHandler[0] == 0) {
+                cGameModeMan::aHandler[0] = (cGameModeHandler*)new ("GM Handler", 0,
                                                                    0) sGMMode_7C(cGMBigAirHandler_vtbl);
-                if (cGameModeMan_aHandler[0] == 0) {
-                    cGameModeMan_aHandler[0] = (cGameModeHandler*)new ("GM Handler", 0,
+                if (cGameModeMan::aHandler[0] == 0) {
+                    cGameModeMan::aHandler[0] = (cGameModeHandler*)new ("GM Handler", 0,
                                                                        0) sGMMode_7C(cGMBigAirHandler_vtbl);
                 }
             }
         }
-        if (cGameModeMan_aHandler[1] == 0) {
-            cGameModeMan_aHandler[1] = (cGameModeHandler*)new ("GM Handler", 0, 0) sGMMode_D0(cGMRaceHandler_vtbl);
+        if (cGameModeMan::aHandler[1] == 0) {
+            cGameModeMan::aHandler[1] = (cGameModeHandler*)new ("GM Handler", 0, 0) sGMMode_D0(cGMRaceHandler_vtbl);
         }
-        if (cGameModeMan_aHandler[2] == 0) {
-            cGameModeMan_aHandler[2] = (cGameModeHandler*)new ("GM Handler", 0, 0) sGMMode_4(cGMFreerideHandler_vtbl);
+        if (cGameModeMan::aHandler[2] == 0) {
+            cGameModeMan::aHandler[2] = (cGameModeHandler*)new ("GM Handler", 0, 0) sGMMode_4(cGMFreerideHandler_vtbl);
         }
-        if (cGameModeMan_aHandler[5] == 0) {
-            cGameModeMan_aHandler[5] = (cGameModeHandler*)new ("GM Handler", 0, 0) sGMMode_4(cGMRivalTimeHandler_vtbl);
+        if (cGameModeMan::aHandler[5] == 0) {
+            cGameModeMan::aHandler[5] = (cGameModeHandler*)new ("GM Handler", 0, 0) sGMMode_4(cGMRivalTimeHandler_vtbl);
         }
-        if (cGameModeMan_aHandler[4] == 0) {
-            cGameModeMan_aHandler[4] = (cGameModeHandler*)new ("GM Handler", 0, 0) sGMMode_C(cGMTimeHandler_vtbl);
-            if (cGameModeMan_aHandler[4] == 0) {
-                cGameModeMan_aHandler[4] = (cGameModeHandler*)new ("GM Handler", 0, 0) sGMMode_C(cGMTimeHandler_vtbl);
-                if (cGameModeMan_aHandler[4] == 0) {
-                    cGameModeMan_aHandler[4] = (cGameModeHandler*)new ("GM Handler", 0,
+        if (cGameModeMan::aHandler[4] == 0) {
+            cGameModeMan::aHandler[4] = (cGameModeHandler*)new ("GM Handler", 0, 0) sGMMode_C(cGMTimeHandler_vtbl);
+            if (cGameModeMan::aHandler[4] == 0) {
+                cGameModeMan::aHandler[4] = (cGameModeHandler*)new ("GM Handler", 0, 0) sGMMode_C(cGMTimeHandler_vtbl);
+                if (cGameModeMan::aHandler[4] == 0) {
+                    cGameModeMan::aHandler[4] = (cGameModeHandler*)new ("GM Handler", 0,
                                                                        0) sGMMode_C(cGMTimeHandler_vtbl);
                 }
             }
         }
-        if (cGameModeMan_aHandler[6] == 0) {
-            cGameModeMan_aHandler[6] = (cGameModeHandler*)new ("GM Handler", 0, 0) sGMMode_4(cGMRivalPointHandler_vtbl);
+        if (cGameModeMan::aHandler[6] == 0) {
+            cGameModeMan::aHandler[6] = (cGameModeHandler*)new ("GM Handler", 0,
+                                                                0) sGMMode_4(cGMRivalPointHandler_vtbl);
         }
-        if (cGameModeMan_aHandler[7] == 0) {
-            cGameModeMan_aHandler[7] = (cGameModeHandler*)new ("GM Handler", 0, 0) sGMMode_C(cGMPointHandler_vtbl);
-            if (cGameModeMan_aHandler[7] == 0) {
-                cGameModeMan_aHandler[7] = (cGameModeHandler*)new ("GM Handler", 0, 0) sGMMode_C(cGMPointHandler_vtbl);
-                if (cGameModeMan_aHandler[7] == 0) {
-                    cGameModeMan_aHandler[7] = (cGameModeHandler*)new ("GM Handler", 0,
+        if (cGameModeMan::aHandler[7] == 0) {
+            cGameModeMan::aHandler[7] = (cGameModeHandler*)new ("GM Handler", 0, 0) sGMMode_C(cGMPointHandler_vtbl);
+            if (cGameModeMan::aHandler[7] == 0) {
+                cGameModeMan::aHandler[7] = (cGameModeHandler*)new ("GM Handler", 0, 0) sGMMode_C(cGMPointHandler_vtbl);
+                if (cGameModeMan::aHandler[7] == 0) {
+                    cGameModeMan::aHandler[7] = (cGameModeHandler*)new ("GM Handler", 0,
                                                                        0) sGMMode_C(cGMPointHandler_vtbl);
                 }
             }
         }
-        if (cGameModeMan_aHandler[8] == 0) {
-            cGameModeMan_aHandler[8] = (cGameModeHandler*)new ("GM Handler", 0, 0) sGMMode_2C(cGMMPRaceHandler_vtbl);
+        if (cGameModeMan::aHandler[8] == 0) {
+            cGameModeMan::aHandler[8] = (cGameModeHandler*)new ("GM Handler", 0, 0) sGMMode_2C(cGMMPRaceHandler_vtbl);
         }
-        if (cGameModeMan_aHandler[9] == 0) {
-            cGameModeMan_aHandler[9] = (cGameModeHandler*)new ("GM Handler", 0, 0) sGMMode_8(cGMMPSlopeHandler_vtbl);
-            if (cGameModeMan_aHandler[9] == 0) {
-                cGameModeMan_aHandler[9] = (cGameModeHandler*)new ("GM Handler", 0,
+        if (cGameModeMan::aHandler[9] == 0) {
+            cGameModeMan::aHandler[9] = (cGameModeHandler*)new ("GM Handler", 0, 0) sGMMode_8(cGMMPSlopeHandler_vtbl);
+            if (cGameModeMan::aHandler[9] == 0) {
+                cGameModeMan::aHandler[9] = (cGameModeHandler*)new ("GM Handler", 0,
                                                                    0) sGMMode_8(cGMMPSlopeHandler_vtbl);
-                if (cGameModeMan_aHandler[9] == 0) {
-                    cGameModeMan_aHandler[9] = (cGameModeHandler*)new ("GM Handler", 0,
+                if (cGameModeMan::aHandler[9] == 0) {
+                    cGameModeMan::aHandler[9] = (cGameModeHandler*)new ("GM Handler", 0,
                                                                        0) sGMMode_8(cGMMPSlopeHandler_vtbl);
                 }
             }
         }
-        if (cGameModeMan_aHandler[5] == 0) {
-            cGameModeMan_aHandler[5] = (cGameModeHandler*)new ("GM Handler", 0, 0) sGMMode_4(cGMRivalTimeHandler_vtbl);
+        if (cGameModeMan::aHandler[5] == 0) {
+            cGameModeMan::aHandler[5] = (cGameModeHandler*)new ("GM Handler", 0, 0) sGMMode_4(cGMRivalTimeHandler_vtbl);
         }
-        if (cGameModeMan_aHandler[6] == 0) {
-            cGameModeMan_aHandler[6] = (cGameModeHandler*)new ("GM Handler", 0, 0) sGMMode_4(cGMRivalPointHandler_vtbl);
+        if (cGameModeMan::aHandler[6] == 0) {
+            cGameModeMan::aHandler[6] = (cGameModeHandler*)new ("GM Handler", 0,
+                                                                0) sGMMode_4(cGMRivalPointHandler_vtbl);
         }
 #else
-        if (cGameModeMan_aHandler[0] == 0) {
-            cGameModeMan_aHandler[0] = new ("GM Handler", 0, 0) cGMBigAirHandler;
-            if (cGameModeMan_aHandler[0] == 0) {
-                cGameModeMan_aHandler[0] = new ("GM Handler", 0, 0) cGMBigAirHandler;
-                if (cGameModeMan_aHandler[0] == 0) {
-                    cGameModeMan_aHandler[0] = new ("GM Handler", 0, 0) cGMBigAirHandler;
+        if (cGameModeMan::aHandler[0] == 0) {
+            cGameModeMan::aHandler[0] = new ("GM Handler", 0, 0) cGMBigAirHandler;
+            if (cGameModeMan::aHandler[0] == 0) {
+                cGameModeMan::aHandler[0] = new ("GM Handler", 0, 0) cGMBigAirHandler;
+                if (cGameModeMan::aHandler[0] == 0) {
+                    cGameModeMan::aHandler[0] = new ("GM Handler", 0, 0) cGMBigAirHandler;
                 }
             }
         }
-        if (cGameModeMan_aHandler[1] == 0) {
-            cGameModeMan_aHandler[1] = new ("GM Handler", 0, 0) cGMRaceHandler;
+        if (cGameModeMan::aHandler[1] == 0) {
+            cGameModeMan::aHandler[1] = new ("GM Handler", 0, 0) cGMRaceHandler;
         }
-        if (cGameModeMan_aHandler[2] == 0) {
-            cGameModeMan_aHandler[2] = new ("GM Handler", 0, 0) cGMFreerideHandler;
+        if (cGameModeMan::aHandler[2] == 0) {
+            cGameModeMan::aHandler[2] = new ("GM Handler", 0, 0) cGMFreerideHandler;
         }
-        if (cGameModeMan_aHandler[5] == 0) {
-            cGameModeMan_aHandler[5] = new ("GM Handler", 0, 0) cGMRivalTimeHandler;
+        if (cGameModeMan::aHandler[5] == 0) {
+            cGameModeMan::aHandler[5] = new ("GM Handler", 0, 0) cGMRivalTimeHandler;
         }
-        if (cGameModeMan_aHandler[4] == 0) {
-            cGameModeMan_aHandler[4] = new ("GM Handler", 0, 0) cGMTimeHandler;
-            if (cGameModeMan_aHandler[4] == 0) {
-                cGameModeMan_aHandler[4] = new ("GM Handler", 0, 0) cGMTimeHandler;
-                if (cGameModeMan_aHandler[4] == 0) {
-                    cGameModeMan_aHandler[4] = new ("GM Handler", 0, 0) cGMTimeHandler;
+        if (cGameModeMan::aHandler[4] == 0) {
+            cGameModeMan::aHandler[4] = new ("GM Handler", 0, 0) cGMTimeHandler;
+            if (cGameModeMan::aHandler[4] == 0) {
+                cGameModeMan::aHandler[4] = new ("GM Handler", 0, 0) cGMTimeHandler;
+                if (cGameModeMan::aHandler[4] == 0) {
+                    cGameModeMan::aHandler[4] = new ("GM Handler", 0, 0) cGMTimeHandler;
                 }
             }
         }
-        if (cGameModeMan_aHandler[6] == 0) {
-            cGameModeMan_aHandler[6] = new ("GM Handler", 0, 0) cGMRivalPointHandler;
+        if (cGameModeMan::aHandler[6] == 0) {
+            cGameModeMan::aHandler[6] = new ("GM Handler", 0, 0) cGMRivalPointHandler;
         }
-        if (cGameModeMan_aHandler[7] == 0) {
-            cGameModeMan_aHandler[7] = new ("GM Handler", 0, 0) cGMPointHandler;
-            if (cGameModeMan_aHandler[7] == 0) {
-                cGameModeMan_aHandler[7] = new ("GM Handler", 0, 0) cGMPointHandler;
-                if (cGameModeMan_aHandler[7] == 0) {
-                    cGameModeMan_aHandler[7] = new ("GM Handler", 0, 0) cGMPointHandler;
+        if (cGameModeMan::aHandler[7] == 0) {
+            cGameModeMan::aHandler[7] = new ("GM Handler", 0, 0) cGMPointHandler;
+            if (cGameModeMan::aHandler[7] == 0) {
+                cGameModeMan::aHandler[7] = new ("GM Handler", 0, 0) cGMPointHandler;
+                if (cGameModeMan::aHandler[7] == 0) {
+                    cGameModeMan::aHandler[7] = new ("GM Handler", 0, 0) cGMPointHandler;
                 }
             }
         }
-        if (cGameModeMan_aHandler[8] == 0) {
-            cGameModeMan_aHandler[8] = new ("GM Handler", 0, 0) cGMMPRaceHandler;
+        if (cGameModeMan::aHandler[8] == 0) {
+            cGameModeMan::aHandler[8] = new ("GM Handler", 0, 0) cGMMPRaceHandler;
         }
-        if (cGameModeMan_aHandler[9] == 0) {
-            cGameModeMan_aHandler[9] = new ("GM Handler", 0, 0) cGMMPSlopeHandler;
-            if (cGameModeMan_aHandler[9] == 0) {
-                cGameModeMan_aHandler[9] = new ("GM Handler", 0, 0) cGMMPSlopeHandler;
-                if (cGameModeMan_aHandler[9] == 0) {
-                    cGameModeMan_aHandler[9] = new ("GM Handler", 0, 0) cGMMPSlopeHandler;
+        if (cGameModeMan::aHandler[9] == 0) {
+            cGameModeMan::aHandler[9] = new ("GM Handler", 0, 0) cGMMPSlopeHandler;
+            if (cGameModeMan::aHandler[9] == 0) {
+                cGameModeMan::aHandler[9] = new ("GM Handler", 0, 0) cGMMPSlopeHandler;
+                if (cGameModeMan::aHandler[9] == 0) {
+                    cGameModeMan::aHandler[9] = new ("GM Handler", 0, 0) cGMMPSlopeHandler;
                 }
             }
         }
-        if (cGameModeMan_aHandler[5] == 0) {
-            cGameModeMan_aHandler[5] = new ("GM Handler", 0, 0) cGMRivalTimeHandler;
+        if (cGameModeMan::aHandler[5] == 0) {
+            cGameModeMan::aHandler[5] = new ("GM Handler", 0, 0) cGMRivalTimeHandler;
         }
-        if (cGameModeMan_aHandler[6] == 0) {
-            cGameModeMan_aHandler[6] = new ("GM Handler", 0, 0) cGMRivalPointHandler;
+        if (cGameModeMan::aHandler[6] == 0) {
+            cGameModeMan::aHandler[6] = new ("GM Handler", 0, 0) cGMRivalPointHandler;
         }
 #endif /* RETAIL_VTABLES */
         cGameModeMan* gm = cGameModeMan_instance;
@@ -223,18 +215,16 @@ int* cGameModeMan::getGM()
 //100%
 INCLUDE_ASM("main/gamemode", cGameModeMan_purgeGM);
 #ifdef SKIP_ASM
-extern cGameModeHandler* cGameModeMan_aHandler[];
-
 /**
  * Destroys the game mode manager: deletes the ten mode handlers and the singleton.
  *
- * Deletes each handler in cGameModeMan_aHandler (On Tour aHandler), frees cGameModeMan_instance and sets it to null.
+ * Deletes each handler in cGameModeMan::aHandler (On Tour aHandler), frees cGameModeMan_instance and sets it to null.
  */
 void cGameModeMan::purgeGM()
 {
     int i;
     for (i = 0; i < 10; i++) {
-        delete cGameModeMan_aHandler[i];
+        delete cGameModeMan::aHandler[i];
     }
     if (cGameModeMan_instance != 0) {
         delete cGameModeMan_instance;
@@ -264,7 +254,7 @@ extern "C" void cGameModeMan_restartHeat(cGameModeMan* self);
 void cGameModeMan::initGameMode(int type)
 {
     cBE::getBE()->getInterface(0);
-    cGameModeHandler* gm = cGameModeMan_aHandler[iCurrModeHandler];
+    cGameModeHandler* gm = cGameModeMan::aHandler[iCurrModeHandler];
     gm->purge();
     iCurrentGameEvent = type;
     int net = cBENewRaceInterface_newRace.cGamePath;
@@ -324,21 +314,17 @@ void cGameModeMan::clearRanking(int i)
 //100%
 INCLUDE_ASM("main/gamemode", cGameModeMan_restartHeat);
 #ifdef SKIP_ASM
-
-extern cGameModeHandler* cGameModeMan_aHandler[];
-extern int cGameModeMan_bGiveUp[];
-
 /**
- * Restarts the current heat: calls the current handler's virtual slot 2 and clears the six riders' cGameModeMan_bGiveUp
- * values.
+ * Restarts the current heat: calls the current handler's virtual slot 2 and clears the six riders'
+ * cGameModeMan::bGiveUp values.
  */
 void cGameModeMan::restartHeat()
 {
     int i;
-    cGameModeHandler* obj = cGameModeMan_aHandler[iCurrModeHandler];
+    cGameModeHandler* obj = cGameModeMan::aHandler[iCurrModeHandler];
     obj->init();
     for (i = 5; i >= 0; i--) {
-        cGameModeMan_bGiveUp[i] = 0;
+        cGameModeMan::bGiveUp[i] = 0;
     }
 }
 #endif
@@ -364,13 +350,9 @@ int cGameModeMan::restorePreviousHeat()
 //100%
 INCLUDE_ASM("main/gamemode", cGameModeMan_raceFinish);
 #ifdef SKIP_ASM
-extern cGameModeHandler* cGameModeMan_aHandler[];
-extern int cGameModeMan_iRanking[];
 extern "C" int* cBENewRaceInterface_getLocation(void* iface);
 extern "C" void cBEScoreInterface_processEventRiderStats(void* self, int idx, int a2, unsigned int v);
 extern "C" int cBERewardInterface_isMountainConquered(void* self, int a, int b);
-int cBELibrary_getProfileIndex(int);
-signed char cBELibrary_getCharacterID(int index);
 
 
 /**
@@ -387,7 +369,7 @@ signed char cBELibrary_getCharacterID(int index);
  */
 void cGameModeMan::raceFinish(int idx, int pRiderStats)
 {
-    cGameModeHandler* obj = cGameModeMan_aHandler[iCurrModeHandler];
+    cGameModeHandler* obj = cGameModeMan::aHandler[iCurrModeHandler];
     if (!PC_HOOK_HANDLED(career_coop_event_finish, idx) // PC: co-op Freestyle, rivals, peak runs (pc/ctm)
         && !PC_HOOK_HANDLED(net_leaver_finish, idx)) // PC: online, only gone players' riders out (pc/net/leaver.cpp)
         obj->raceFinish(idx);
@@ -422,13 +404,10 @@ void cGameModeMan::raceFinish(int idx, int pRiderStats)
 //100%
 INCLUDE_ASM("main/gamemode", cGameModeMan_riderCheckpointHit);
 #ifdef SKIP_ASM
-
-extern cGameModeHandler* cGameModeMan_aHandler[];
-
 /**
  * Tells the current game mode that a rider passed a checkpoint.
  *
- * Calls virtual slot 6 of the current handler (cGameModeMan_aHandler[+0x4]) with both arguments.
+ * Calls virtual slot 6 of the current handler (cGameModeMan::aHandler[+0x4]) with both arguments.
  *
  * @param iRider  the rider
  * @param iSecsAdded  the seconds the checkpoint adds
@@ -436,7 +415,7 @@ extern cGameModeHandler* cGameModeMan_aHandler[];
  */
 bool cGameModeMan::riderCheckpointHit(int iRider, int iSecsAdded)
 {
-    cGameModeHandler* obj = cGameModeMan_aHandler[iCurrModeHandler];
+    cGameModeHandler* obj = cGameModeMan::aHandler[iCurrModeHandler];
     return obj->riderCheckpointHit(iRider, iSecsAdded);
 }
 #endif
@@ -444,9 +423,6 @@ bool cGameModeMan::riderCheckpointHit(int iRider, int iSecsAdded)
 //100%
 INCLUDE_ASM("main/gamemode", cGameModeMan_riderGateHit);
 #ifdef SKIP_ASM
-
-extern cGameModeHandler* cGameModeMan_aHandler[];
-
 /**
  * Tells the current game-mode handler that a rider passed a gate (its virtual slot 7).
  *
@@ -455,7 +431,7 @@ extern cGameModeHandler* cGameModeMan_aHandler[];
  */
 void cGameModeMan::riderGateHit(int iRider, int iGateID)
 {
-    cGameModeHandler* obj = cGameModeMan_aHandler[iCurrModeHandler];
+    cGameModeHandler* obj = cGameModeMan::aHandler[iCurrModeHandler];
     obj->riderGateHit(iRider, iGateID);
 }
 #endif
@@ -463,9 +439,6 @@ void cGameModeMan::riderGateHit(int iRider, int iGateID)
 //100%
 INCLUDE_ASM("main/gamemode", cGameModeMan_getHeatScore);
 #ifdef SKIP_ASM
-
-extern cGameModeHandler* cGameModeMan_aHandler[];
-
 /**
  * Asks the current game-mode handler (aHandler[iCurrModeHandler], slot 9) for a rider's score in one heat.
  *
@@ -475,7 +448,7 @@ extern cGameModeHandler* cGameModeMan_aHandler[];
  */
 unsigned int cGameModeMan::getHeatScore(int iRider, int iHeat)
 {
-    cGameModeHandler* obj = cGameModeMan_aHandler[iCurrModeHandler];
+    cGameModeHandler* obj = cGameModeMan::aHandler[iCurrModeHandler];
     return obj->getHeatScore(iRider, iHeat);
 }
 #endif
@@ -519,7 +492,7 @@ void cGameModeMan::writeToReplayFrame(cBxReplayFrame* data)
     data->write((const char*)&unk_94, 4);
     data->write((const char*)&bIsLastHeat, 4);
     data->write((const char*)&bAreResultsLocked, 4);
-    cGameModeMan_aHandler[iCurrModeHandler]->writeToReplayFrame(static_cast<cReplayFramePtr*>(data));
+    cGameModeMan::aHandler[iCurrModeHandler]->writeToReplayFrame(static_cast<cReplayFramePtr*>(data));
 }
 #endif
 //100%
@@ -557,18 +530,16 @@ void cGameModeMan::readFromReplayFrame(cBxReplayFrame* data)
     data->read((char*)&unk_94, 4);
     data->read((char*)&bIsLastHeat, 4);
     data->read((char*)&bAreResultsLocked, 4);
-    cGameModeMan_aHandler[iCurrModeHandler]->readFromReplayFrame(static_cast<cReplayFramePtr*>(data));
+    cGameModeMan::aHandler[iCurrModeHandler]->readFromReplayFrame(static_cast<cReplayFramePtr*>(data));
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/gamemode", cGameModeMan_sortScores);
 #ifdef SKIP_ASM
-extern int cGameModeMan_iRanking[];
-extern int cGameModeMan_iCharRank[];
 extern "C" int cGameModeMan_cmpScores(const void* a, const void* b);
 extern "C" int cGameModeMan_cmpRanks(const void* a, const void* b);
-extern "C" void qsort(void* base, int n, int size, int (*cmp)(const void*, const void*));
+void qsort_view(void* base, int n, int size, int (*cmp)(const void*, const void*)) __asm__("qsort");
 
 /**
  * Ranks the first @p n riders by score, highest first, into the rank tables.
@@ -585,19 +556,15 @@ void cGameModeMan::sortScores(int n)
         cGameModeMan_iRanking[i] = i;
         cGameModeMan_iCharRank[i] = i;
     }
-    qsort(cGameModeMan_iCharRank, n, 4, cGameModeMan_cmpScores);
-    qsort(cGameModeMan_iRanking, n, 4, cGameModeMan_cmpRanks);
+    qsort_view(cGameModeMan_iCharRank, n, 4, cGameModeMan_cmpScores);
+    qsort_view(cGameModeMan_iRanking, n, 4, cGameModeMan_cmpRanks);
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/gamemode", cGameModeMan_sortTimes);
 #ifdef SKIP_ASM
-extern int cGameModeMan_iRanking[];
-extern int cGameModeMan_iCharRank[];
 extern "C" int cGameModeMan_cmpTimes(const void* a, const void* b);
-extern "C" int cGameModeMan_cmpRanks(const void* a, const void* b);
-extern "C" void qsort(void* base, int n, int size, int (*cmp)(const void*, const void*));
 
 /**
  * Ranks the first @p n riders by time, lowest first, into the rank tables.
@@ -614,16 +581,14 @@ void cGameModeMan::sortTimes(int n)
         cGameModeMan_iRanking[i] = i;
         cGameModeMan_iCharRank[i] = i;
     }
-    qsort(cGameModeMan_iCharRank, n, 4, cGameModeMan_cmpTimes);
-    qsort(cGameModeMan_iRanking, n, 4, cGameModeMan_cmpRanks);
+    qsort_view(cGameModeMan_iCharRank, n, 4, cGameModeMan_cmpTimes);
+    qsort_view(cGameModeMan_iRanking, n, 4, cGameModeMan_cmpRanks);
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/gamemode", cGameModeHandler_purge);
 #ifdef SKIP_ASM
-extern "C" void* memset(void* dst, int c, int n);
-
 /**
  * Purges a game-mode handler: resets the game-mode manager to "no event" and clears its tables.
  *
@@ -662,15 +627,11 @@ void cGameModeHandler::purge()
 //100%
 INCLUDE_ASM("main/gamemode", cGameModeHandler_cleanRiderRanksPoints);
 #ifdef SKIP_ASM
-extern "C" void* memset(void* dst, int c, int n);
-extern int cGameModeMan_iRanking[];
-extern int cGameModeMan_iCharRank[];
-extern int cGameModeMan_bGiveUp[];
-
 /**
  * Clears the rank and score tables for a scored event.
  *
- * Fills cGameModeMan_iRanking with the byte 9, and cGameModeMan_iCharRank, the score table cGameModeMan::uiFinalScores, cGameModeMan::bDidNotFinish and cGameModeMan_bGiveUp
+ * Fills cGameModeMan_iRanking with the byte 9, and cGameModeMan_iCharRank, the score table
+ * cGameModeMan::uiFinalScores, cGameModeMan::bDidNotFinish and cGameModeMan::bGiveUp
  * with 0. It is slot +0x24 of every handler vtable. Quirk: memset with 9 makes each rank word 0x09090909, not 9.
  */
 void cGameModeHandler::cleanRiderRanksPoints()
@@ -679,23 +640,19 @@ void cGameModeHandler::cleanRiderRanksPoints()
     memset(cGameModeMan_iCharRank, 0, 40);
     memset(cGameModeMan::uiFinalScores, 0, 40);
     memset(cGameModeMan::bDidNotFinish, 0, 40);
-    memset(cGameModeMan_bGiveUp, 0, 0x18);
+    memset(cGameModeMan::bGiveUp, 0, 0x18);
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/gamemode", cGameModeHandler_cleanRiderRanksTime);
 #ifdef SKIP_ASM
-extern "C" void* memset(void* dst, int c, int n);
-extern int cGameModeMan_iRanking[];
-extern int cGameModeMan_iCharRank[];
-extern int cGameModeMan_bGiveUp[];
-
 /**
  * Clears the rank and score tables for a timed event.
  *
  * Fills cGameModeMan_iRanking and the time table cGameModeMan::uiFinalScores with the byte 9 (0x09090909 per word, a large time), and cGameModeMan_iCharRank,
- * cGameModeMan::bDidNotFinish and cGameModeMan_bGiveUp with 0. It is slot +0x2C of every handler vtable; cGameModeHandler_purge calls it.
+ * cGameModeMan::bDidNotFinish and cGameModeMan::bGiveUp with 0. It is slot +0x2C of every handler vtable;
+ * cGameModeHandler_purge calls it.
  */
 void cGameModeHandler::cleanRiderRanksTime()
 {
@@ -703,7 +660,7 @@ void cGameModeHandler::cleanRiderRanksTime()
     memset(cGameModeMan_iCharRank, 0, 40);
     memset(cGameModeMan::uiFinalScores, 9, 40);
     memset(cGameModeMan::bDidNotFinish, 0, 40);
-    memset(cGameModeMan_bGiveUp, 0, 0x18);
+    memset(cGameModeMan::bGiveUp, 0, 0x18);
 }
 #endif
 
@@ -713,8 +670,6 @@ INCLUDE_ASM("main/gamemode", cGMBigAirHandler_init);
 // PORT: buildRaceCharacterLineup is defined as (void); this caller passes self.
 extern "C" void buildRaceCharacterLineup_self(void* self) __asm__("buildRaceCharacterLineup");
 extern "C" void cGMBigAirHandler_fillScoreTable(cGMBigAirHandler* self);
-extern "C" void* memset(void* dst, int c, int n);
-extern int cGameModeMan_iCharRank[];
 
 static inline cAI* race_238E20()
 {
@@ -849,7 +804,6 @@ void cGMBigAirHandler::init()
 INCLUDE_ASM("main/gamemode", cGMBigAirHandler_raceFinish);
 #ifdef SKIP_ASM
 extern "C" int cAI_isRaceFinished(void* race);
-extern int cGameModeMan_iRanking[];
 
 
 
@@ -979,7 +933,6 @@ void cGMBigAirHandler::raceFinish(int idx)
 //100%
 INCLUDE_ASM("main/gamemode", cGMBigAirHandler_riderCheckpointHit);
 #ifdef SKIP_ASM
-
 /**
  * Handles a checkpoint in the scored three-heat event: in kGAMEEVENT_SLOPESTYLE adds @p secs seconds to the time
  * limit.
@@ -1010,8 +963,6 @@ bool cGMBigAirHandler::riderCheckpointHit(int player, int secs)
 //100%
 INCLUDE_ASM("main/gamemode", buildRaceCharacterLineup);
 #ifdef SKIP_ASM
-extern "C" void shuffleIntArray(int* arr, unsigned int n);
-
 /**
  * Builds the AI line-up: the player's character, the rival, then the other characters in random order.
  *
@@ -1053,9 +1004,6 @@ extern "C" void buildRaceCharacterLineup(void)
 //100%
 INCLUDE_ASM("main/gamemode", cGMBigAirHandler_fillScoreTable);
 #ifdef SKIP_ASM
-extern int cGameModeMan_iRanking[];
-
-
 static inline int opt49_239AA0(cBERaceDB* o)
 {
     return o->cGamePath;
@@ -1164,7 +1112,6 @@ void cGMBigAirHandler::readFromReplayFrame(cReplayFramePtr* stream)
 //100%
 INCLUDE_ASM("main/gamemode", cGMMPSlopeHandler_init);
 #ifdef SKIP_ASM
-
 /**
  * Starts the two-player online event of handler 9 (vtable cGMMPSlopeHandler_vtbl; online events 1-3).
  *
@@ -1250,7 +1197,6 @@ void cGMMPSlopeHandler::raceFinish(int idx)
 //100%
 INCLUDE_ASM("main/gamemode", cGMMPSlopeHandler_riderCheckpointHit);
 #ifdef SKIP_ASM
-
 /**
  * Counts a checkpoint for one player in the two-player event of kHANDLER_MPSLOPE.
  *
@@ -1293,11 +1239,8 @@ bool cGMMPSlopeHandler::riderCheckpointHit(int player, int secs)
 //100%
 INCLUDE_ASM("main/gamemode", cGMRaceHandler_init);
 #ifdef SKIP_ASM
-extern "C" void* memset(void* dst, int c, int n);
 extern "C" void cGMRaceHandler_buildHeatLineups(cGMRaceHandler* self);
 extern "C" void cGMRaceHandler_applyHeatLineup(void* self);
-extern int cGameModeMan_iRanking[];
-extern int cGameModeMan_iCharRank[];
 
 static inline void fillOthers_23A108(int* dst, int p)
 {
@@ -1450,9 +1393,6 @@ void cGMRaceHandler::init()
 //100%
 INCLUDE_ASM("main/gamemode", cGMRaceHandler_buildHeatLineups);
 #ifdef SKIP_ASM
-extern "C" unsigned int GMrand(void);
-extern "C" void shuffleIntArray(int* arr, unsigned int n);
-
 /**
  * Builds the timed event's heat line-ups: the player, two random characters from 10-16, then the other characters.
  *
@@ -1501,13 +1441,6 @@ void cGMRaceHandler::buildHeatLineups()
 //100%
 INCLUDE_ASM("main/gamemode", cGMRaceHandler_applyHeatLineup);
 #ifdef SKIP_ASM
-
-
-
-
-
-
-
 /**
  * Applies the current heat's line-up row to the game-mode manager's character tables.
  *
@@ -1546,10 +1479,11 @@ INCLUDE_ASM("main/gamemode", cGMRaceHandler_raceFinish);
 
 // The game-mode manager (cGameModeMan, 0xA0 bytes; cGameModeMan_getGM creates it). cGameModeMan_instance owns it and
 // D_004A2C70_A760 is the pointer the handlers read it through. iNumberAI is the prototype's name (assert
-// `iRider < (pManager->iNumberAI+1)` in cGMRaceHandler_raceFinish); mode indexes the handler table cGameModeMan_aHandler.
+// `iRider < (pManager->iNumberAI+1)` in cGMRaceHandler_raceFinish); mode indexes the handler table
+// cGameModeMan::aHandler.
 
 
-// Game-mode handler base (cGameModeHandler): the handlers in cGameModeMan_aHandler are its subclasses.
+// Game-mode handler base (cGameModeHandler): the handlers in cGameModeMan::aHandler are its subclasses.
 // The race handler (cGMRaceHandler, vtable cGMRaceHandler_vtbl, 0xD0 bytes).
 static inline int Finished(cRider* rider)
 {
@@ -1558,11 +1492,9 @@ static inline int Finished(cRider* rider)
 
 
 
-extern int cGameModeMan_iRanking[];
 
 
 
-extern "C" int cAI_isRaceFinished(void* race);
 
 
 
@@ -1714,8 +1646,6 @@ void cGMRaceHandler::readFromReplayFrame(cReplayFramePtr* stream)
 //100%
 INCLUDE_ASM("main/gamemode", cGMMPRaceHandler_init);
 #ifdef SKIP_ASM
-extern "C" void func_0023B0A8(void* self);
-
 /**
  * Starts the online race of handler 8 (vtable cGMMPRaceHandler_vtbl; online event 0 and the online default).
  *
@@ -1769,9 +1699,6 @@ void cGMMPRaceHandler::init()
 //100%
 INCLUDE_ASM("main/gamemode", cGMMPRaceHandler_raceFinish);
 #ifdef SKIP_ASM
-extern int cGameModeMan_iRanking[];
-extern "C" int cAI_isRaceFinished(void* race);
-
 // The riders of a multiplayer race: its AI and its two humans. The host's descriptor races seat 1-6 humans (online N2:
 // N humans + 6 - N AI), cAI::NumberOfPlayersAllocated of them; an offline split-screen race has 2 there too.
 static inline int MPRaceRiders(cAI* rc)
@@ -1899,7 +1826,6 @@ extern "C" void func_0023B0A8(void* self)
 //100%
 INCLUDE_ASM("main/gamemode", cGMFreerideHandler_init);
 #ifdef SKIP_ASM
-
 /**
  * Starts a freeride (handler 2, vtable cGMFreerideHandler_vtbl; event 12): one last heat, no AI, no time limit, results locked.
  *
@@ -1938,8 +1864,6 @@ void cGMFreerideHandler::init()
 //100%
 INCLUDE_ASM("main/gamemode", cGMTimeHandler_init);
 #ifdef SKIP_ASM
-extern "C" void* memset(void* dst, int c, int n);
-
 /**
  * Starts the timed event of kHANDLER_TIME (vtable cGMTimeHandler_vtbl; kGAMEEVENT_TIME_PEAK1-3) at its location.
  *
@@ -2010,8 +1934,6 @@ void cGMTimeHandler::init()
 //100%
 INCLUDE_ASM("main/gamemode", cGMTimeHandler_raceFinish);
 #ifdef SKIP_ASM
-extern int cGameModeMan_iRanking[];
-
 /**
  * Records the rider's time in the timed event of handler 4 and awards a place by the medal times.
  *
@@ -2059,7 +1981,6 @@ void cGMTimeHandler::raceFinish(int riderIndex)
 //100%
 INCLUDE_ASM("main/gamemode", cGMTimeHandler_riderCheckpointHit);
 #ifdef SKIP_ASM
-
 /**
  * Handles a checkpoint in the timed event of handler 4: at locations 17-21 subtracts that checkpoint's bonus from the
  * race clock.
@@ -2097,8 +2018,6 @@ bool cGMTimeHandler::riderCheckpointHit(int, int)
 //100%
 INCLUDE_ASM("main/gamemode", cGMRivalTimeHandler_init);
 #ifdef SKIP_ASM
-extern "C" void* memset(void* dst, int c, int n);
-
 /**
  * Starts the head-to-head event of kHANDLER_RIVALTIME (vtable cGMRivalTimeHandler_vtbl; kGAMEEVENT_RIVALTIME): one last
  * heat against one AI rider.
@@ -2153,11 +2072,6 @@ void cGMRivalTimeHandler::init()
 //100%
 INCLUDE_ASM("main/gamemode", cGMRivalTimeHandler_raceFinish);
 #ifdef SKIP_ASM
-extern "C" int cAI_isRaceFinished(void* race);
-extern int cGameModeMan_iRanking[];
-
-
-
 /**
  * Records a rider's time in the head-to-head event of kHANDLER_RIVALTIME and decides the winner when the race is over.
  *
@@ -2228,8 +2142,6 @@ void cGMRivalTimeHandler::raceFinish(int idx)
 //100%
 INCLUDE_ASM("main/gamemode", cGMRivalPointHandler_init);
 #ifdef SKIP_ASM
-extern "C" void* memset(void* dst, int c, int n);
-
 /**
  * Starts the head-to-head scored event of kHANDLER_RIVALPOINT (vtable cGMRivalPointHandler_vtbl;
  * kGAMEEVENT_RIVALPOINTS): one timed last heat against one AI rider.
@@ -2286,12 +2198,6 @@ void cGMRivalPointHandler::init()
 //100%
 INCLUDE_ASM("main/gamemode", cGMRivalPointHandler_raceFinish);
 #ifdef SKIP_ASM
-extern "C" int cAI_isRaceFinished(void* race);
-extern int cGameModeMan_iRanking[];
-
-
-
-
 /**
  * Records a rider's score in the head-to-head scored event of kHANDLER_RIVALPOINT and decides the winner when the race
  * is over.
@@ -2357,8 +2263,6 @@ void cGMRivalPointHandler::raceFinish(int idx)
 //100%
 INCLUDE_ASM("main/gamemode", cGMPointHandler_init);
 #ifdef SKIP_ASM
-extern "C" void* memset(void* dst, int c, int n);
-
 /**
  * Starts the point-target event of kHANDLER_POINT (vtable cGMPointHandler_vtbl; kGAMEEVENT_POINTS_PEAK1-3) at its
  * location.
@@ -2432,8 +2336,6 @@ void cGMPointHandler::init()
 //100%
 INCLUDE_ASM("main/gamemode", cGMPointHandler_raceFinish);
 #ifdef SKIP_ASM
-extern int cGameModeMan_iRanking[];
-
 /**
  * Records the rider's score in the point-target event of handler 7 and awards a place by the medal scores.
  *
@@ -2484,7 +2386,6 @@ void cGMPointHandler::raceFinish(int idx)
 //100%
 INCLUDE_ASM("main/gamemode", cGMPointHandler_riderCheckpointHit);
 #ifdef SKIP_ASM
-
 /**
  * Handles a checkpoint in the point-target event of handler 7: at locations 17-21 subtracts that checkpoint's bonus
  * points from the first rider's score.
@@ -2522,8 +2423,6 @@ bool cGMPointHandler::riderCheckpointHit(int, int)
 //100%
 INCLUDE_ASM("main/gamemode", cGMDebugHandler_init);
 #ifdef SKIP_ASM
-extern "C" void shuffleIntArray(int* arr, unsigned int n);
-
 /**
  * Starts a single-heat event with newRace.iNumberAI AI riders in a random line-up.
  *
@@ -2581,8 +2480,6 @@ extern "C" void cGMDebugHandler_init(cGameModeHandler* self)
 //100%
 INCLUDE_ASM("main/gamemode", shuffleIntArray);
 #ifdef SKIP_ASM
-extern "C" unsigned int GMrand(void);
-
 /**
  * Shuffles an int array: 25 swaps of two random entries (GMrand() % @p n each).
  *

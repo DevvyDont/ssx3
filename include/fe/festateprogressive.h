@@ -61,4 +61,7 @@ CHECK_OFFSET(cUIStateDisplayModePopup, mConfirmTimer, 0x4C);
 CHECK_SIZE(cUIStateDisplayModePopup, 0x50);
 RETAIL_VTABLE_ALIAS("_vt$24cUIStateDisplayModePopup", "cUIStateDisplayModePopup_vtbl")
 
+extern void* cFEStateProgressive_vtbl[];
+extern void* cUIStateDisplayModePopup_vtbl[];
+
 #endif

@@ -146,4 +146,9 @@ CHECK_OFFSET(cSplashManager, unk_102C, 0x102C);
 CHECK_SIZE(cSplashManager, 0x1030);
 RETAIL_VTABLE_ALIAS("_vt$14cSplashManager", "cSplashManager_vtbl")
 
+extern t2Vector kSplashScreenCenter;
+extern t2Vector t2vect_Zero[];
+
+extern "C" void cSplashManager_AddDrop(void* vvsplashManager, t2Vector* basePos, void* maxSize);
+
 #endif /* VISUALFX_SPLASHFX_H */

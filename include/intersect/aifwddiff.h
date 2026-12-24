@@ -12,12 +12,12 @@
 #include "layout.h"
 #include "vtable.h"
 #include "bx/math3d.h"
+#include "bx/memory.h"
 
 struct tAIFwdDiff;
 
 struct tPatchRecord;
 
-void operator_delete(int* p);
 
 struct cAIFwdDiffCache {
     tAIFwdDiff* mCache;             // 0x000 [O]

@@ -15,11 +15,12 @@
 #include "placementnew.h"
 #include "util/cfm_sav.h"
 #include "worldpainter/regiontypes.h"
+#include "bx/bxutil.h"
+#include "scripter/all_in_one_scripter.h"
 
 //100%
 INCLUDE_ASM("scripter/all_in_one_scripter", __sti__all_in_one_scripter_cpp);
 #ifdef SKIP_ASM
-
 struct sSlot_3E60 {
     unsigned a : 8;
     unsigned b : 24;
@@ -27,12 +28,7 @@ struct sSlot_3E60 {
     sSlot_3E60(int n) { a = n; b = n; }
 };
 
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
 CFM_SAV_DECLARE(scripter)
-extern int kNullNameField_scripter;
-extern int kNullNameField_scripter_word1;
-extern int kNoScriptHashID;
 WPR_DECLARE(scripter)
 extern sSlot_3E60 kAnimIDInvalid_scripter;
 
@@ -770,8 +766,6 @@ cScriptAlgorithm* cScriptObjCamera::GetCameraAlgorithm()
 //100%
 INCLUDE_ASM("scripter/all_in_one_scripter", cScriptObjTransition__cScriptObjTransition);
 #ifdef SKIP_ASM
-extern "C" void cScriptObject__cScriptObject(cScriptObject* self, int flags) __asm__("_$_13cScriptObject");
-
 /**
  * Destroys a script transition object through the script-object destructor cScriptObject__cScriptObject().
  *

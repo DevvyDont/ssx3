@@ -172,4 +172,8 @@ CHECK_OFFSET(cCTActionSpline, HeightOffset, 0x1C);
 CHECK_SIZE(cCTActionSpline, 0x20);
 RETAIL_VTABLE_ALIAS("_vt$15cCTActionSpline", "cCTActionSpline_vtbl")
 
+extern void* cCTAction_vtbl[];
+extern void* cCTActionBoundedCam_vtbl[];
+extern void* cCTActionSpline_vtbl[];
+
 #endif /* CAMERA_TRIGGER_CAMERATRIGGERACTIONS_H */

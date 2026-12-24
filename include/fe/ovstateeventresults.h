@@ -35,8 +35,10 @@
 
 struct cListNode;
 struct cUIEngine;
-struct cUIState;
 struct cUIScreen;
+struct cUIState;
+struct tARGB;
+
 
 // cOVState_HEAT_STANDINGS (0x9C, no own members; On Tour likewise has none: size 0x90 = its cOVState). Slots: 4
 // onCreateScreen cOVState_HEAT_STANDINGS_onCreateScreen, 6 onGainFocus cOVState_HEAT_STANDINGS_onGainFocus, 8 onInputBegin cOVState_HEAT_STANDINGS_onInputBegin, 12 onUpdate cOVState_HEAT_STANDINGS_onUpdate,
@@ -95,6 +97,8 @@ struct cOVState_FINAL_STANDINGS : public cOVState {
     virtual int onWidgetMenu(cUIMenu* widget, unsigned int event, unsigned int)
         __asm__("cOVState_FINAL_STANDINGS_onWidgetMenu");
     virtual void onWidgetEvent(cUIThing* popup, unsigned int event) __asm__("cOVState_FINAL_STANDINGS_onWidgetEvent");
+
+    static tARGB chatSelectedColour __asm__("cOVState_FINAL_STANDINGS_chatSelectedColour");
 };
 
 CHECK_OFFSET(cOVState_FINAL_STANDINGS, doInit, 0x09C);
@@ -201,5 +205,12 @@ struct cOVState_TOURNAMENT_STANDINGS : public cOVState {
 CHECK_SIZE(cOVState_TOURNAMENT_STANDINGS, 0x9C);
 // g++'s name for the retail vtable
 RETAIL_VTABLE_ALIAS("_vt$29cOVState_TOURNAMENT_STANDINGS", "cOVState_TOURNAMENT_STANDINGS_vtbl")
+
+extern char cOVState_BASSSP_QUAL_FINISHOV_vtbl[];
+extern char cOVState_FINAL_STANDINGS_vtbl[];
+extern char cOVState_HEAT_STANDINGS_vtbl[];
+extern char cOVState_RACE_FINISHOV_vtbl[];
+extern char cOVState_TOURNAMENT_STANDINGS_vtbl[];
+extern void* AccountDetailsMenu1_vtbl[];
 
 #endif /* FE_OVSTATEEVENTRESULTS_H */

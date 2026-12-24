@@ -5,6 +5,7 @@
 #include "render/ps2graphicsman.h"
 #include "visualfx/crowdrender2d.h"
 #include <stdint.h>
+#include "bx/memnew.h"
 
 //100%
 //https://decomp.me/scratch/pOTwa
@@ -129,9 +130,6 @@ int cCrowdRender2D_purge(int* param_1)
 //https://decomp.me/scratch/Rbiv4
 INCLUDE_ASM("visualfx/crowdrender2d", cCrowdRender2D_constructCrowdAnim2D__FPv);
 #ifdef SKIP_ASM
-
-extern "C" void* cMemMan_alloc(int a, const char* b, uint32_t c, int d);
-
 /**
  * Allocates and constructs a 2D crowd animation.
  *
@@ -261,7 +259,6 @@ struct sCrowdTrans_BAC0 {
 
 extern sCrowdAnimDef_BAC0 cCrowdRender2D_mAnimTable[];
 extern sCrowdTrans_BAC0 cCrowdRender2D_mAnimStateMap[];
-extern int cCrowdRender2D_mTargetAnimCrowdState[];
 
 /**
  * Advances a 2D crowd animation once its delay has passed, moving to the next animation through the

@@ -29,8 +29,8 @@
 
 #include "layout.h"
 #include "online/gamecomm.h"            // tGameCommQueue, tGameCommPacket
+#include "bx/memory.h"
 
-void operator_delete(int* p);
 
 struct cSetupMan {
     int mState;                     // 0x000 [R] ctor 1, dtor 1; [U] values above; cGameConnMan's cGameConnMan_update reads
@@ -102,6 +102,8 @@ struct cSetupMan {
     static void createInstance(int channel, int isHost, int ranked) __asm__("cSetupMan_createInstance");
     static void destroyInstance() __asm__("cSetupMan_destroyInstance");
     static void* allocPacket() __asm__("cSetupMan_allocPacket");
+
+    static void* mSetupMan __asm__("cSetupMan_mSetupMan");
 };
 
 CHECK_OFFSET(cSetupMan, mState, 0x000);
@@ -114,5 +116,7 @@ CHECK_OFFSET(cSetupMan, mChannel, 0x120);
 CHECK_OFFSET(cSetupMan, mIsHost, 0x124);
 CHECK_OFFSET(cSetupMan, mRanked, 0x128);
 CHECK_SIZE(cSetupMan, 0x12C);
+
+extern "C" int cSetupMan_sendMessage(void* setupMan, const void* src, int len);
 
 #endif /* ONLINE_SETUPMAN_H */

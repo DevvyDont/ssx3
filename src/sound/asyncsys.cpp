@@ -9,12 +9,17 @@
 #include "sound/ssxaudio.h"
 #include "main/game.h"
 #include "main/ssxapp.h"
+#include "bx/memory.h"
+#include "ealib/filesys.h"
+#include "ealib/mem.h"
+#include "ealib/snd.h"
+#include "ealib/timer.h"
+#include "fe/ovstate.h"
 
 //100%
 INCLUDE_ASM("sound/asyncsys", cAsyncSys_ASYNCSYS_Init__FP9cAsyncSysUi);
 #ifdef SKIP_ASM
 // PORT: operator_new really takes (size, tag, flags, d); unit declares 1 arg
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 
 /**
  * Allocates the async system's buffer.
@@ -29,7 +34,7 @@ void cAsyncSys::ASYNCSYS_Init(int x, int flags)
 {
     if (x != 0) {
         mBufferSize = x;
-        mpBuffer = (char*)operator_new_tag(x, "AsyncSysBuffer", flags, 0);
+        mpBuffer = (char*)operator_new(x, "AsyncSysBuffer", flags, 0);
     }
 }
 #endif
@@ -37,9 +42,6 @@ void cAsyncSys::ASYNCSYS_Init(int x, int flags)
 //100%
 INCLUDE_ASM("sound/asyncsys", cAsyncSys_ASYNCSYS_DeInit);
 #ifdef SKIP_ASM
-extern "C" void TIMER_waitticks(int a);
-void cMemMan_free(void* p);
-
 /**
  * Shuts the async system down: services it until no request is pending, then frees its buffer.
  *
@@ -202,8 +204,6 @@ void cAsyncSys::ASYNCSYS_StartLoad()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/asyncsys", cAsyncSys_ASYNCSYS_QueueLoad);
 #ifdef SKIP_ASM
-extern "C" char* strcpy(char* dst, const char* src);
-
 /**
  * Queues a sound-bank file for asynchronous loading and starts it when the system is idle.
  *
@@ -437,12 +437,6 @@ void cAsyncSys::ASYNCSYS_Cancel(int id)
 INCLUDE_ASM("sound/asyncsys", cAsyncSys_ASYNCSYS_Update);
 #ifdef SKIP_ASM
 extern "C" int SNDbankadd(int* out, void* bank);
-extern "C" int SNDbankremove(int id);
-extern "C" int SNDbankheadersize(int id);
-extern "C" int SNDbankheadercopy(void* destMem, int bankHandle);
-extern "C" int ASYNCFILE_getstatus(int handle);
-extern "C" void MEM_copy(void* dst, void* src, int n);
-extern "C" int ASYNCFILE_release(int handle, void** buf, int* size);
 
 // The owner's slot 3 (OnAsyncMainMemAlloc: user handle, size, flags; returns the memory) and slot 5 (OnEndAsyncLoad:
 // user handle, bank handle, end state, file name, memory, size).
@@ -491,7 +485,7 @@ void cAsyncSys::ASYNCSYS_Update()
         case kASYNCFILE_Done: {
             void* buf = 0;
             int size = 0;
-            ASYNCFILE_release(mHandle, &buf, &size);
+            ASYNCFILE_release(mHandle, (int*)(&buf), &size);
             if (size > 0) {
                 if (SNDbankadd(&mHandle, buf) != kSNDBANKADD_Uploaded) {
                     SNDbankremove(mHandle);
@@ -663,7 +657,7 @@ void cAsyncSys::ASYNCSYS_Update()
         case kASYNCFILE_Done: {
             void* buf = 0;
             int size = 0;
-            ASYNCFILE_release(mHandle, &buf, &size);
+            ASYNCFILE_release(mHandle, (int*)(&buf), &size);
             if (size > 0) {
                 SNDbankadd(&mHandle, buf);
 #if RETAIL_VTABLES
@@ -755,8 +749,6 @@ void cAsyncSys::ASYNCSYS_Update()
 //100%
 INCLUDE_ASM("sound/asyncsys", cAsyncSys_ASYNCSYS_OnCurAsyncMainMemAlloc);
 #ifdef SKIP_ASM
-
-
 /**
  * Asks the owner for main memory for the load in progress: virtual slot 3 (cBankManager_ASYNCSYS_OnAsyncMainMemAlloc)
  * with the front user handle (+0x18C), @p size and the front allocation flags (+0x1BC).
@@ -793,7 +785,6 @@ void cAsyncSys::ASYNCSYS_OnCurAsyncMainMemAlloc(int size)
 //100%
 INCLUDE_ASM("sound/asyncsys", cAudioInterface_bxAudio);
 #ifdef SKIP_ASM
-
 /**
  * Returns the game's audio object.
  *
@@ -808,7 +799,6 @@ extern "C" cSSXAudio* cAudioInterface_bxAudio()
 //100%
 INCLUDE_ASM("sound/asyncsys", cAudioInterface_isInFE);
 #ifdef SKIP_ASM
-
 /**
  * Tells whether the front end is running: 1 when SSXApp's RealFE or DebugFE is set, else 0.
  *
@@ -828,7 +818,6 @@ extern "C" int cAudioInterface_isInFE(void) {
 //100%
 INCLUDE_ASM("sound/asyncsys", cAudioInterface_isInGame);
 #ifdef SKIP_ASM
-
 /**
  * Says whether a game is running: SSXApp has a cGame.
  *
@@ -846,7 +835,6 @@ extern "C" bool cAudioInterface_isInGame()
 //100%
 INCLUDE_ASM("sound/asyncsys", cAudioInterface_getApp);
 #ifdef SKIP_ASM
-
 /**
  * Returns the application object SSXApp.
  *
@@ -861,7 +849,6 @@ extern "C" cSSXApp* cAudioInterface_getApp()
 //100%
 INCLUDE_ASM("sound/asyncsys", cAudioInterface_getGame);
 #ifdef SKIP_ASM
-
 /**
  * Returns the running cGame (SSXApp->Game).
  *
@@ -879,7 +866,6 @@ extern "C" cGame* cAudioInterface_getGame()
 //100%
 INCLUDE_ASM("sound/asyncsys", cAudioInterface_getAI);
 #ifdef SKIP_ASM
-
 /**
  * Returns the game's AI manager (SSXApp->Game->AI).
  *
@@ -897,7 +883,6 @@ extern "C" void* cAudioInterface_getAI()
 //100%
 INCLUDE_ASM("sound/asyncsys", cAudioInterface_getBE);
 #ifdef SKIP_ASM
-
 /**
  * Returns the back end, SSXApp->BE.
  *
@@ -912,7 +897,6 @@ extern "C" void* cAudioInterface_getBE()
 //100%
 INCLUDE_ASM("sound/asyncsys", cAudioInterface_getNumGameView);
 #ifdef SKIP_ASM
-
 /**
  * Returns the number of game views: the word at +0x10 of SSXApp->Game->ViewMan.
  *
@@ -929,7 +913,6 @@ extern "C" unsigned int cAudioInterface_getNumGameView()
 //100%
 INCLUDE_ASM("sound/asyncsys", cAudioInterface_getGameView);
 #ifdef SKIP_ASM
-
 /**
  * Returns game view @p i's camera: SSXApp->Game->ViewMan->PlayerCamera[@p i].
  *
@@ -1055,15 +1038,8 @@ void cBankInstance::SharedUnload()
 //100%
 INCLUDE_ASM("sound/asyncsys", cBankInstance_SyncLoad);
 #ifdef SKIP_ASM
-extern "C" char* strcpy(char* dst, const char* src);
 extern "C" void* FILE_loadsizez(const char* name, int* size, int align);
-extern "C" void* MEM_free(void* self);
-extern "C" void* MEM_alloc(void* a0, int a1, int a2);
-extern "C" int SNDbankadd(int* out, void* bank);
-extern "C" int SNDbankheadersize(int id);
-extern "C" int SNDbankheadercopy(void* destMem, int bankHandle);
 extern "C" int FILE_loadatz(const char* name, void* data, int size);
-extern cBankManager* gpBankManager;
 
 /**
  * Loads a sound-bank file synchronously into this bank instance and registers it with the sound library.
@@ -1154,9 +1130,6 @@ void cBankInstance::SyncLoad(char* file, int align)
 //100%
 INCLUDE_ASM("sound/asyncsys", cBankInstance_Unload);
 #ifdef SKIP_ASM
-extern "C" int SNDbankremove(int id);
-extern "C" void* MEM_free(void* self);
-
 /**
  * Unloads this sound-bank instance when it holds a bank.
  *

@@ -9,6 +9,7 @@
 // (tools/gen/self_offsets.py).
 
 #include "layout.h"
+#include "bx/memory.h"
 
 struct cCameraAlgorithm;
 
@@ -39,7 +40,6 @@ CHECK_OFFSET(cCameraAlgoListNode, Next, 0x014);
 CHECK_OFFSET(cCameraAlgoListNode, m_deleteAlgorithmOnDestruction, 0x018);
 CHECK_SIZE(cCameraAlgoListNode, 0x1C);
 
-void operator_delete(int* p);
 
 struct cCameraAlgoList {
     cCameraAlgoListNode* Head;      // 0x000 [O]

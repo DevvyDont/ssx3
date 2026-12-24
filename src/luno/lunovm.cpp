@@ -6,14 +6,16 @@
 #include "pc_hook.h"
 #include "placementnew.h"
 #include "util/cfm_sav.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "fe/all_in_one_fe.h"
+#include "luno/lunovm.h"
 
 // Table reference: the Data word of a type-4 (table) value (luno_cLunoTable's layout).
 struct cLunoTableRef {
     luno_cLunoTableData* table;
 };
 
-void operator_delete(int* ptr);
-void cMemMan_free(void* ptr);
 extern "C" void luno_cLunoTable_destroyTable(cLunoTableRef* ref);
 
 //100%
@@ -50,7 +52,6 @@ public:
 };
 __asm__("_$_8cLunoTab = _$_Q24luno10cLunoTable");
 
-void cMemMan_free(void* ptr);
 
 class cLunoVar {
 public:
@@ -497,8 +498,6 @@ struct cLunoArg {
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator new[](unsigned int size, const char* tag, unsigned int flags, int d) __asm__("operator_new__FUi");
 // PORT: the game's operator new is cMemMan_alloc(size, tag, flags, 0); bound by asm label
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern "C" int func_002224A0(void);
 
 typedef cLunoVar (*tLunoCFunc)(int numArgs, cLunoArg* args);
 extern tLunoCFunc gLunoCFunctions[] __asm__("D_00441F38");
@@ -895,7 +894,6 @@ void cLunoVM::execute(const cLunoFunc& func, cLunoVar& result)
 //100%
 INCLUDE_ASM("luno/lunovm", luno_cLunoFunc_writeToReplayFrame);
 #ifdef SKIP_ASM
-
 /**
  * Writes a Luno function value (type 5) to a replay frame: its code-chunk pointer relative to @p base, then its index.
  *
@@ -920,7 +918,6 @@ void luno_cLunoFunc::writeToReplayFrame(cBxReplayFrame* stream, int base)
 //100%
 INCLUDE_ASM("luno/lunovm", luno_cLunoFunc_readFromReplayFrame);
 #ifdef SKIP_ASM
-
 /**
  * Reads a Luno function value (type 5) back from a replay frame, turning the stored offset into a pointer again.
  *
@@ -1026,9 +1023,7 @@ INCLUDE_ASM("luno/lunovm", luno_cLunoTable_constructTable);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 // PORT: the game's operator new is cMemMan_alloc(size, tag, flags, 0); bound by asm label
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
-void* operator new[](unsigned int size, const char* tag, unsigned int flags, int d) __asm__("operator_new__FUi");
 
 /**
  * Creates a Luno script table with room for @p n nodes and points the handle at it.
@@ -1072,7 +1067,6 @@ void luno::cLunoTable::destroyTable()
 INCLUDE_ASM("luno/lunovm", luno_cLunoTable_emptyTable);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
-void* operator new[](unsigned int size, const char* tag, unsigned int flags, int d) __asm__("operator_new__FUi");
 
 
 /**
@@ -1180,8 +1174,6 @@ luno_cLunoVar& luno::cLunoTable::get(unsigned int index) const
 //100%
 INCLUDE_ASM("luno/lunovm", luno_cLunoTable_get1);
 #ifdef SKIP_ASM
-extern luno_cLunoVar luno_gLunoNil;
-
 static inline int lunoKeyEquals(const luno_cLunoVar* a, const luno_cLunoVar* b)
 {
     if (b->Type == a->Type) {
@@ -1231,10 +1223,7 @@ luno_cLunoVar& luno::cLunoTable::get(const luno_cLunoVar& index) const
 //100%
 INCLUDE_ASM("luno/lunovm", luno_cLunoTable_set);
 #ifdef SKIP_ASM
-extern void* luno_cLunoTableEntry_vtbl[];
-
 // PORT: the game's operator new is cMemMan_alloc(size, tag, flags, 0); bound by asm label
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 
 // luno_cLunoVar::operator= (inline Clear of the destination, then copy by type)
 #define LUNO_ASSIGN_SET(D, S)                                                   \
@@ -1498,7 +1487,6 @@ void luno_cLunoVar::writeToReplayFrame(cBxReplayFrame* stream, int base)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("luno/lunovm", luno_cLunoVar_readFromReplayFrame);
 #ifdef SKIP_ASM
-
 static inline int lunoReadInt_225CA0(cBxReplayFrame* stream)
 {
     int v;
@@ -1552,7 +1540,6 @@ void luno_cLunoVar::readFromReplayFrame(cBxReplayFrame* stream, int base)
 //100%
 INCLUDE_ASM("luno/lunovm", func_00225DE8);
 #ifdef SKIP_ASM
-
 CFM_SAV_DECLARE(luno)
 
 /**
@@ -1599,7 +1586,6 @@ void luno_cLunoFunc::init(int firstWord, int secondWord)
 //100%
 INCLUDE_ASM("luno/lunovm", luno_cLunoVar_castInt__FPv);
 #ifdef SKIP_ASM
-
 /**
  * Returns a Luno value's data as an int reference: the value's own address, since the data is its first word.
  *
@@ -1614,7 +1600,6 @@ void* luno_cLunoVar::castInt()
 //100%
 INCLUDE_ASM("luno/lunovm", luno_cLunoVar_castFloat__FPv);
 #ifdef SKIP_ASM
-
 /**
  * Returns a Luno value's data as a float reference: the value's own address.
  *
@@ -1640,7 +1625,6 @@ void* luno_cLunoVar::castIndex()
 }
 #endif
 
-extern luno_cLunoVar luno_gLunoNil;
 
 //100%
 INCLUDE_ASM("luno/lunovm", luno_cLunoVar_operatorPlus);
@@ -1717,7 +1701,6 @@ luno::cLunoTableEntry::~cLunoTableEntry()
 }
 #endif
 
-extern "C" void func_00225DE8(int, int);
 
 //99.38%
 INCLUDE_ASM("luno/lunovm", func_002267F0__FPv);

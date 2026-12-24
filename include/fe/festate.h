@@ -64,4 +64,6 @@ struct cFEState : public cUIState {
 CHECK_SIZE(cFEState, 0x48);
 RETAIL_VTABLE_ALIAS("_vt$8cFEState", "cFEState_vtbl")
 
+extern void* cFEState_vtbl[];
+
 #endif /* FE_FESTATE_H */

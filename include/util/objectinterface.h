@@ -25,6 +25,14 @@
 // util/objectinterface unit. Flat: no constructor (get_data's allocation is explicit in retail).
 #include "layout.h"
 
+class cBeing;
+struct t3Vector;
+struct t4Matrix;
+struct t4Vector;
+struct tInstanceRecord;
+struct tMakeDeadData;
+
+
 struct tCommDataBlock {
     unsigned int Size;              // 0x0 [O]; [U] put_data / get_data: the byte count
     char* Data;                     // 0x4 [O]; [U] the bytes ("Comm_Data")
@@ -33,5 +41,36 @@ struct tCommDataBlock {
 CHECK_OFFSET(tCommDataBlock, Size, 0x0);
 CHECK_OFFSET(tCommDataBlock, Data, 0x4);
 CHECK_SIZE(tCommDataBlock, 0x8);
+
+extern float kClintsNoiseFunction[];
+extern void* gSSXStatsMan;
+
+extern "C" bool cObjectInterface_isSphereOccluded(t4Vector* sphere);
+extern "C" cBeing* cObjectInterface_getBeing(int i);
+extern "C" float cObjectInterface_getUpdateTime();
+extern "C" float noiseValue(float phase);
+extern "C" float perlinNoise(int n, float x);
+extern "C" int cObjectInterface_getAIIndex(cBeing* obj);
+extern "C" int cObjectInterface_getPeakNumber();
+extern "C" int get_char(unsigned char** cursor, unsigned char* out);
+extern "C" int get_t3Vector(void* src, t3Vector* out);
+extern "C" int put_char(signed char** stream, signed char value);
+extern "C" int put_uint(signed char** stream, unsigned int value);
+extern "C" t4Vector* cObjectInterface_getCameraPosition(int i);
+extern "C" t4Vector* cObjectInterface_getPosition(int i);
+extern "C" void cObjectInterface_renderSimpleLightHalo(t4Vector* obj, float* src, int kind, float size, float angle);
+extern "C" void cObjectInterface_runCollideScript(int collideInfo, int intersectInfo, int pBeing);
+extern "C" void* cObjectInterface_getCurrentCameraNum();
+extern "C" void* cObjectInterface_getFlagManager();
+extern "C" void* cObjectInterface_getNash();
+extern "C" void* cObjectInterface_getWorld();
+extern "C" void* cSSXStatsMan_construct();
+extern "C" void* cSSXStatsMan_cSSXStatsMan(void* statsMan);
+void cObjectInterface_getAvaSplineTransform(tInstanceRecord* record,
+                                            t4Matrix* out) __asm__("cObjectInterface_getAvaSplineTransform__FPv");
+void cObjectInterface_makeDead(tInstanceRecord* record,
+                               const tMakeDeadData* data) __asm__("cObjectInterface_makeDead__FPv");
+void cSSXStatsMan_render(void* self);
+void cSSXStatsMan_update(void* self);
 
 #endif /* UTIL_OBJECTINTERFACE_H */

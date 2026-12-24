@@ -51,6 +51,8 @@ struct cTransitionObj {
     static void* operator new(unsigned int size) __asm__("cTransitionObj_operator_new");
     static void operator delete(void* memory) __asm__("cTransitionObj_operator_delete");
     static void InitializeBuffers() __asm__("cTransitionObj_InitializeBuffers");
+
+    static int mbBufferUsed[] __asm__("cTransitionObj_mbBufferUsed");
 };
 
 CHECK_SIZE(cTransitionObj, 0x4);
@@ -109,5 +111,10 @@ CHECK_OFFSET(cCircle_TObj, mOriginX, 0x14);
 CHECK_OFFSET(cCircle_TObj, mOriginY, 0x18);
 CHECK_SIZE(cCircle_TObj, 0x1C);
 RETAIL_VTABLE_ALIAS("_vt$12cCircle_TObj", "cCircle_TObj_vtbl")
+
+extern void* cFade_TObj_vtbl[];
+extern void* cTransitionObj_vtbl[];
+
+extern "C" void cTransitionObj_operator_delete(void* p);
 
 #endif /* VISUALFX_TRANSITIONOBJ_H */

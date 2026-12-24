@@ -189,4 +189,6 @@ CHECK_OFFSET(tBEMissionInfo, nextMissionID, 0x1C);
 CHECK_OFFSET(tBEMissionInfo, audioType, 0x22);
 CHECK_SIZE(tBEMissionInfo, 0x24);
 
+extern void* cBEMissionInterface_vtbl[16];
+
 #endif /* BE_BEINTMISSION_H */

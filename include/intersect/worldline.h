@@ -80,4 +80,9 @@ CHECK_OFFSET(cWorldLine, idealParam, 0x0A0);
 CHECK_OFFSET(cWorldLine, unk_0A4, 0x0A4);
 CHECK_SIZE(cWorldLine, 0xB0);
 
+extern t4Vector gSphTreeAlignAxis[8];
+
+extern "C" bool gIsPointInsideTri(t4Vector* corner1, t4Vector* corner2, t4Vector* corner3, t4Vector* testPoint);
+extern "C" void BXSORT_shell(int n, int* keys, int* vals);
+
 #endif /* INTERSECT_WORLDLINE_H */

@@ -37,6 +37,7 @@
 #include "layout.h"
 #include "bx/math3d.h"
 #include "world/instancerecord.h"   // tf4Vector (tBxBSPNode)
+#include "bx/memory.h"
 
 struct cWorldCache;
 struct tBxBSPNode;
@@ -215,7 +216,6 @@ CHECK_SIZE(tStreamFocusInfo, 0x50);
 
 struct t4Vector;
 
-void operator_delete(int* p);
 
 struct cWorldView {
     cWorldCache* mp_WorldCache;     // 0x000 [P] assert mp_WorldCache->isPageEmpty; [R] init's cache argument, reset

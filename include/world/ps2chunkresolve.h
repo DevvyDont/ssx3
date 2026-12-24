@@ -22,6 +22,7 @@
 #include "layout.h"
 #include "vtable.h"
 #include "world/chunkresolve.h"
+#include "common.h"
 
 struct cWorld;
 struct tCollideRecord;
@@ -63,6 +64,10 @@ struct cPS2ChunkResolve : cChunkResolve {
     void* patchInstanceChain(tInstanceRecord* instance, tModelRecord* list, void* cur)
         __asm__("cPS2ChunkResolve_patchInstanceChain");
     int patchSubMeshChain(char* obj, char* ctx, int index) __asm__("cPS2ChunkResolve_patchSubMeshChain");
+
+    static int64_t mscal2270Packet[2] __asm__("cPS2ChunkResolve_mscal2270Packet");
+    static int64_t mscal22C8Packet[2] __asm__("cPS2ChunkResolve_mscal22C8Packet");
+    static int64_t mscal2400Packet[2] __asm__("cPS2ChunkResolve_mscal2400Packet");
 };
 CHECK_OFFSET(cPS2ChunkResolve, mp_Nash, 0xC);
 CHECK_OFFSET(cPS2ChunkResolve, m_iNumImages, 0x10);

@@ -174,4 +174,7 @@ CHECK_OFFSET(cFEStateSelectPersona, miDeletePersona, 0x6D4);
 CHECK_SIZE(cFEStateSelectPersona, 0x6D8);
 RETAIL_VTABLE_ALIAS("_vt$21cFEStateSelectPersona", "cFEStateSelectPersona_vtbl")
 
+extern "C" void showQualityMeter(void* screen, int slot, int ping);
+void func_001A94D8(void* self);
+
 #endif /* FE_FESTATENETACCOUNT_H */

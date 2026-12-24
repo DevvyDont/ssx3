@@ -91,4 +91,19 @@ CHECK_OFFSET(CEAXABLKDecf, xav, 0x04);
 CHECK_OFFSET(CEAXABLKDecf, xap, 0x94);
 CHECK_SIZE(CEAXABLKDecf, 0xA8);
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+int CEAXABLKDecf_Feed(struct CEAXABLKDecf* decoder, unsigned char* data, int byteSize, int sampleCount);
+struct XAFSTATE CEAXABLKDecf_GetState(struct CEAXABLKDecf* decoder);
+void CEAXABLKDecf_SetState(struct CEAXABLKDecf* decoder, struct XAFSTATE* history);
+void decodexac(struct MXAPACKETF* packet);
+void* CEAXABLKDecf_CEAXABLKDecf(struct CEAXABLKDecf* decoder);
+#ifdef __cplusplus
+}
+#endif
+#ifdef __cplusplus
+int CEAXABLKDecf_operator_new(int size);
+#endif
+
 #endif /* EALIB_EAXADECF_H */

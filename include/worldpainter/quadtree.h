@@ -137,4 +137,8 @@ CHECK_OFFSET(cQuadTree, m_nodes, 0x20);
 CHECK_OFFSET(cQuadTree, m_freeNodes, 0x24);
 CHECK_SIZE(cQuadTree, 0x28);
 
+extern "C" void func_002C1A00(void* self, void* node, unsigned short x, unsigned short z, int size, int a5, int a6);
+extern "C" void tQuadTreeNode_setSubNodes(unsigned short* node, unsigned short subA, unsigned short subB,
+                                          unsigned short subC, unsigned short subD);
+
 #endif /* WORLDPAINTER_QUADTREE_H */

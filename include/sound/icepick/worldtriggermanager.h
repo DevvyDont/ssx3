@@ -20,6 +20,7 @@
 
 #include "layout.h"
 #include "bx/math3d.h"
+#include "bx/memory.h"
 
 // A trigger record's type (tTriggerType::m_TriggerType, tTriggerTypePointer::m_TriggerType). [O] On Tour's enum
 // eTriggerType, names and values; [U] LoadTriggerInfo steps 6, 14, 12 and 4 words over types 1-4, and TriggerToPatch
@@ -103,7 +104,6 @@ CHECK_SIZE(tRandomTrigger, 0x38);
 // later member sits 4 bytes higher (m_iViewPort 0x38 -> 0x3C ... m_bLastAnimFrameDecrease 0x68 -> 0x6C). The other
 // On Tour bools (m_bInUse, m_bPositional) are words in retail as well. Tags as for cWorldTriggerManager; [R] here is
 // the instance ctor cWorldTriggerInstance::cWorldTriggerInstance (and Reset / Stop, which re-initialise the tail).
-void operator_delete(int* p);
 
 struct cWorldTriggerInstance {
     int m_bInUse;                       // 0x00 [O] (On Tour bool; retail sw); [R] ctor 0, Reset 0; [U] the manager's
@@ -209,7 +209,6 @@ struct cRider;
 struct t3Vector;
 struct tInstanceRecord;
 
-void operator_delete(int* p);
 
 struct cWorldTriggerManager {
     cWorldTriggerInstance* m_aWorldTriggerInstances; // 0x000 [O]; [R] new[40] 0x70-byte instances
@@ -297,5 +296,7 @@ CHECK_SIZE(cWorldTriggerManager, 0x344);
 // The one instance (D_004A52D4): created by WORLDTRIGGERMANAGER_Init__Fv, destroyed (flags 3) by
 // WORLDTRIGGERMANAGER_DeInit.
 extern cWorldTriggerManager* gWorldTriggerManager;
+
+void WORLDTRIGGERMANAGER_Init();
 
 #endif /* SOUND_ICEPICK_WORLDTRIGGERMANAGER_H */

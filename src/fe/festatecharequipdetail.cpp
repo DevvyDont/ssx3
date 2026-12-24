@@ -32,6 +32,19 @@
 #include "be/beintplayer.h"
 #include "fe/fecustom.h"
 #include "ui/uiscreen.h"
+#include "be/belibrary.h"
+#include "bx/bx.h"
+#include "bx/bxutil.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "ealib/filesys.h"
+#include "ealib/mem.h"
+#include "ealib/refpack.h"
+#include "ealib/threads.h"
+#include "fe/ovstate.h"
+#include "libc.h"
+#include "main/all_in_one_main.h"
+#include "sound/audiointerface.h"
 
 //100%
 INCLUDE_ASM("fe/festatecharequipdetail", cFEStateCharEquip_cFEStateCharEquip);
@@ -39,14 +52,8 @@ INCLUDE_ASM("fe/festatecharequipdetail", cFEStateCharEquip_cFEStateCharEquip);
 extern "C" void* cUIState_cUIState(void* self);
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface(void* be, int kind) __asm__("cBE_getInterface__Fv");
-int cBELibrary_getRiderIndex(int index);
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void MEM_fill(void* dst, unsigned int value, int size);
 extern "C" int cUITextureBank_getElementByHashname(void* list, int hash);
-extern "C" void cFEStateCharEquip_buildItemList(void* self, int id);
-extern "C" int cFEBoltFileManager_requestFile(void* self, int bank, void* name, int a3, int a4, int a5);
-extern const int kBolt_None_c __asm__("kBolt_None");
-extern void* cFEStateCharEquip_vtbl[];
 
 static inline cTextureElement* Find_8DB8(cUIEngine* mgr, int hash)
 {
@@ -120,7 +127,7 @@ extern "C" void* cFEStateCharEquip_cFEStateCharEquip(cFEStateCharEquip* mem, cUI
     self->mPreviewTextureID = -1;
     self->mOldPreviewTextureID = -1;
     self->mCameraState = 1;
-    MEM_fill(self->mCategoryStack, kBolt_None_c, 80);
+    MEM_fill(self->mCategoryStack, kBolt_None, 80);
     self->mCurrentStackPos = 0;
     for (int i = 0; i < 6; i++) {
         self->mpBoltNameWidgets[i] = 0;
@@ -178,7 +185,7 @@ extern "C" void* cFEStateCharEquip_cFEStateCharEquip(cFEStateCharEquip* mem, cUI
     } else {
         self->mStoreNum = -1;
     }
-    cFEStateCharEquip_buildItemList(self, kBolt_None_c);
+    cFEStateCharEquip_buildItemList(self, kBolt_None);
     char* name = shop->getBigIconFileName(self->mCharID);
     self->mIconsFileIndex =
         cFEBoltFileManager_requestFile(SSXApp->RealFE->mBoltFileManager, self->mCharID, name, 9, 1, 0);
@@ -247,7 +254,7 @@ cFEStateCharEquip::cFEStateCharEquip(cUIEngine* owner, signed char team, int inS
     mPreviewTextureID = -1;
     mOldPreviewTextureID = -1;
     mCameraState = 1;
-    MEM_fill(mCategoryStack, kBolt_None_c, 80);
+    MEM_fill(mCategoryStack, kBolt_None, 80);
     mCurrentStackPos = 0;
     for (int i = 0; i < 6; i++) {
         mpBoltNameWidgets[i] = 0;
@@ -292,7 +299,7 @@ cFEStateCharEquip::cFEStateCharEquip(cUIEngine* owner, signed char team, int inS
     } else {
         mStoreNum = -1;
     }
-    cFEStateCharEquip_buildItemList(this, kBolt_None_c);
+    cFEStateCharEquip_buildItemList(this, kBolt_None);
     char* name = shop->getBigIconFileName(mCharID);
     mIconsFileIndex =
         cFEBoltFileManager_requestFile(SSXApp->RealFE->mBoltFileManager, mCharID, name, 9, 1, 0);
@@ -358,10 +365,8 @@ cFEStateCharEquip::~cFEStateCharEquip()
 //100%
 INCLUDE_ASM("fe/festatecharequipdetail", cFEStateCharEquip_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cFERider* cFERiderManager_getHuman1(void* self, int a1);
 extern "C" void cFEStateCharEquip_update3DPositions(cFEStateCharEquip* self);
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
 
 /**
  * Opens the equip-gear screen ("12equ_char") and poses the user's FE rider for it.
@@ -400,8 +405,6 @@ void cFEStateCharEquip::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/festatecharequipdetail", cFEStateCharEquip_onDestroyScreen);
 #ifdef SKIP_ASM
-extern "C" cFERider* cFERiderManager_getHuman1(void* self, int a1);
-
 /**
  * Takes the user's FE rider off the draw layers (mDrawLayer = -1), then destroys the screens like the base state.
  *
@@ -456,7 +459,6 @@ void cFEStateCharEquip::onGainFocus(cUIState* pPrevState)
 //100%
 INCLUDE_ASM("fe/festatecharequipdetail", cFEStateCharEquip_onLoseFocus);
 #ifdef SKIP_ASM
-extern "C" cFERider* cFERiderManager_getHuman1(void* self, int a1);
 extern "C" void cFERider_setVisible(cFERider* rider, int a1);
 
 /**
@@ -478,14 +480,9 @@ INCLUDE_ASM("fe/festatecharequipdetail", cFEStateCharEquip_onWidgetCreate);
 #include "vtable.h"
 
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align).
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 
-extern const int kBolt_None_eate __asm__("kBolt_None");
 
-extern char* cFEStateCharEquip_slotWidgetNameTable[];
-extern char* cFEStateCharEquip_checkWidgetNameTable[];
 
 // Hides a row widget (cUIThing::setVisible(0), slot 9) by hand: as a real virtual call in the row loop below, g++
 // keeps the rows' addresses differently (loop induction variables) from retail.
@@ -547,7 +544,7 @@ void cFEStateCharEquip::onWidgetCreate(cUIThing* pWidget)
         }
     } else if (id == GetHashValue32("heading")) {
         mpHeading = (cUIText*)pWidget;
-        updateHeading(kBolt_None_eate);
+        updateHeading(kBolt_None);
     } else if (id == GetHashValue32("MnuGroups")) {
         mpMenu = (cUIMenu*)pWidget;
         mpMenu->setScrollableMenu(mNumItems);
@@ -586,7 +583,7 @@ void cFEStateCharEquip::onWidgetCreate(cUIThing* pWidget)
         mpLargePreview->setVisible(0);
     } else {
         for (int i = 0; i < 6; i++) {
-            if (id == GetHashValue32(cFEStateCharEquip_slotWidgetNameTable[i])) {
+            if (id == GetHashValue32(cFEStateCharEquip::slotWidgetNameTable[i])) {
                 mpBoltNameWidgets[i] = (cUIText*)pWidget;
                 pWidget->mMiscData = i;
                 if (i < mNumItems) {
@@ -600,7 +597,7 @@ void cFEStateCharEquip::onWidgetCreate(cUIThing* pWidget)
                 }
                 return;
             }
-            if (id == GetHashValue32(cFEStateCharEquip_checkWidgetNameTable[i])) {
+            if (id == GetHashValue32(cFEStateCharEquip::checkWidgetNameTable[i])) {
                 mpBoltCheckWidgets[i] = (cUIIcon*)pWidget;
                 if (i < mNumItems) {
                     if (inStore_FE(this)) {
@@ -663,11 +660,9 @@ void cFEStateCharEquip::onPopupEvent(cUIState* widget, unsigned int msg)
 //100%
 INCLUDE_ASM("fe/festatecharequipdetail", cFEStateCharEquip_onUpdate);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" bool cFEBoltFileManager_isFileLoaded(cFEBoltFileManager* self, int a1, int a2);
 extern "C" void cFEStateCharEquip_updatePreview(cFEStateCharEquip* self);
 extern "C" void cFEStateCharEquip_updatePreviewLoad(cFEStateCharEquip* self);
-extern "C" cFERider* cFERiderManager_getHuman1(void* self, int a1);
 
 
 /**
@@ -764,16 +759,10 @@ bool cFEStateCharEquip::onInputBegin(cUIInput* in)
 INCLUDE_ASM("fe/festatecharequipdetail", cFEStateCharEquip_onWidgetEvent);
 #ifdef SKIP_ASM
 extern "C" void cFEStateCharEquip_updateHeading(cFEStateCharEquip* self, int id);
-extern "C" void cFEStateCharEquip_buildItemList(void* self, int id);
 extern "C" void cFEStateCharEquip_startLargePreviewLoad(cFEStateCharEquip* self, int a1);
 extern "C" void cFEStateCharEquip_updateCharacterModel(cFEStateCharEquip* self);
 extern "C" bool cFEStateCharEquip_toggleSelectedItem(cFEStateCharEquip* self);
 extern "C" void cFEStateCharEquip_openBuyPopup(cFEStateCharEquip* self, tBEBoltDef* item);
-extern "C" void* cBE_getBE();
-cBEInterface* cBE_getInterface(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" cFERider* cFERiderManager_getHuman1(void* self, int a1);
-extern int kBolt_boardGroup;
-extern int cFEStateCharEquip_polyLimit;
 
 static inline int isMode1_9C28(cFEStateCharEquip* self)
 {
@@ -830,7 +819,7 @@ void cFEStateCharEquip::onWidgetEvent(cUIThing* w, unsigned int ev)
             return;
         }
         cBEBoltInterface* iface = (cBEBoltInterface*)cBE::getBE()->getInterface(9);
-        if (cFEStateCharEquip_polyLimit < mRowPoints[w->mMiscData] + mCurrentPolyCount)
+        if (cFEStateCharEquip::polyLimit < mRowPoints[w->mMiscData] + mCurrentPolyCount)
             return;
         if (!this->toggleSelectedItem())
             return;
@@ -872,7 +861,6 @@ INCLUDE_ASM("fe/festatecharequipdetail", cFEStateCharEquip_onWidgetMenu);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" void cFEStateCharEquip_switchEquipMode(cFEStateCharEquip* self);
-extern int cFEStateCharEquip_polyLimit;
 
 static inline bool isMode_9F20(int m, int v)
 {
@@ -927,7 +915,8 @@ int cFEStateCharEquip::onWidgetMenu(cUIMenu* pMenu, unsigned int kind, unsigned 
                 if (cost >= mMoneyAvailable) break;
                 return 257;
             } else {
-                if (cFEStateCharEquip_polyLimit >= mRowPoints[selIndex - selected->mScrollItemOffset] + mCurrentPolyCount)
+                if (cFEStateCharEquip::polyLimit >= mRowPoints[selIndex - selected->mScrollItemOffset]
+                        + mCurrentPolyCount)
                     break;
             }
         }
@@ -957,7 +946,6 @@ INCLUDE_ASM("fe/festatecharequipdetail", cFEStateCharEquip_getIconID);
 #ifdef SKIP_ASM
 extern "C" void* cFEBoltFileManager_getFileDataValue(cFEBoltFileManager* self, int bank, int slotIndex);
 extern "C" void SHAPE_name(void* pkg, int i, char* name);
-extern "C" int strcmp(const void* a, const void* b);
 
 /**
  * Finds an icon in the character's loaded icon package and returns its texture.
@@ -1026,9 +1014,6 @@ void cFEStateCharEquip::updateIconTexturesLoad()
 //100%
 INCLUDE_ASM("fe/festatecharequipdetail", cFEStateCharEquip_initInventoryPreview);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
-
 /**
  * Sets the equip screen up for the inventory.
  *
@@ -1061,9 +1046,6 @@ void cFEStateCharEquip::initInventoryPreview()
 //100%
 INCLUDE_ASM("fe/festatecharequipdetail", cFEStateCharEquip_initStorePreview);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
-
 /**
  * Sets the equip screen up for the store.
  *
@@ -1094,12 +1076,6 @@ void cFEStateCharEquip::initStorePreview()
 //100%
 INCLUDE_ASM("fe/festatecharequipdetail", cFEStateCharEquip_switchEquipMode);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void MEM_fill(void* dst, unsigned int value, int size);
-extern "C" void cFEStateCharEquip_buildItemList(void* self, int id);
-extern int kBolt_None;
-
-
 static inline int isDetailK19A3D0(cFEStateCharEquip* self)
 {
     return self->mEquipMode == 1;
@@ -1160,11 +1136,6 @@ void cFEStateCharEquip::cancelLargePreviewLoad()
 //100%
 INCLUDE_ASM("fe/festatecharequipdetail", cFEStateCharEquip_startLargePreviewLoad);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-extern "C" char* strrchr(const char* s, int c);
-extern "C" char* strncpy(char* dst, const char* src, int n);
-extern "C" int sprintf(char* buf, const char* fmt, ...);
-
 /**
  * Starts loading the large preview of the selected item after a delay.
  *
@@ -1214,9 +1185,6 @@ void cFEStateCharEquip::startLargePreviewLoad(int flag)
 //100%
 INCLUDE_ASM("fe/festatecharequipdetail", cFEStateCharEquip_updatePreviewLoad);
 #ifdef SKIP_ASM
-extern "C" int cFEBoltFileManager_requestFile(void* self, int bank, void* name, int a3, int a4, int a5);
-
-
 /**
  * Advances the store's large-preview load (store mode only).
  *
@@ -1259,7 +1227,6 @@ void cFEStateCharEquip::updatePreviewLoad()
 //100%
 INCLUDE_ASM("fe/festatecharequipdetail", cFEStateCharEquip_cancelPreviewLoad);
 #ifdef SKIP_ASM
-
 /**
  * Cancels the user's front-end rider's texture loads (cFERider_releasePartTextures with no item list) when the front end exists.
  *
@@ -1277,11 +1244,7 @@ void cFEStateCharEquip::cancelPreviewLoad()
 //100%
 INCLUDE_ASM("fe/festatecharequipdetail", cFEStateCharEquip_updateHelpText);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* cBE_getBE();
-cBEInterface* cBE_getInterface(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void* cBEBoltInterface_getCharProfile(void* self, int a1, int a2);
-extern int cFEStateCharEquip_polyLimit;
 
 static inline int isMode1_A798(cFEStateCharEquip* self)
 {
@@ -1308,9 +1271,9 @@ static inline void setText_A798(cFEStateCharEquip* self, char* s)
  * Hides the help text (mpHelpText), then: with no item selected, kT_HELPBoughtMaxItems in the store, else
  * kT_HELPNoItemsCTM (when +0xAE4 is set) or kT_HELPBuyItemInCTM; on a category (flag 0x20) kT_FEHELPChooseCatContinue;
  * in the store kT_FEHELPItemAvailBuy when the money (+0xC0) covers the price x 10, else kT_129HELPSaveCashItem; in the
- * inventory kT_FEHELPRemoveItems when the row's points would pass the limit cFEStateCharEquip_polyLimit, else kT_FEYourCurrentOutfit.
- * Shows the help text again. Likely bug: both outcomes of the item's equipped test (entry flag 4) choose
- * kT_FEYourCurrentOutfit.
+ * inventory kT_FEHELPRemoveItems when the row's points would pass the limit cFEStateCharEquip::polyLimit, else
+ * kT_FEYourCurrentOutfit. Shows the help text again. Likely bug: both outcomes of the item's equipped test (entry flag
+ * 4) choose kT_FEYourCurrentOutfit.
  */
 void cFEStateCharEquip::updateHelpText()
 {
@@ -1346,7 +1309,7 @@ void cFEStateCharEquip::updateHelpText()
                 9))->getCharProfile(mUserNum, mCharID);
         tBEProfileBolt* equipEntry = getEntry_A798(db, item->id);
         int idx = sel - mpMenu->mScrollItemOffset;
-        if (cFEStateCharEquip_polyLimit >= mCurrentPolyCount + mRowPoints[idx]) {
+        if (cFEStateCharEquip::polyLimit >= mCurrentPolyCount + mRowPoints[idx]) {
             if (equipEntry->flags & 4)
                 setText_A798(this, "kT_FEYourCurrentOutfit");
             else
@@ -1434,7 +1397,6 @@ void cFEStateCharEquip::updateInventoryPreview()
 INCLUDE_ASM("fe/festatecharequipdetail", cFEStateCharEquip_updateStorePreview);
 #ifdef SKIP_ASM
 // getDollarString formats a dollar amount (its definition in fe/messagecenter takes the amount as a void*).
-extern "C" const char* getDollarString(int dollars);
 
 /**
  * Refreshes the store preview for the selected row.
@@ -1477,10 +1439,6 @@ void cFEStateCharEquip::updateStorePreview()
 //100%
 INCLUDE_ASM("fe/festatecharequipdetail", cFEStateCharEquip_updateCharacterModel);
 #ifdef SKIP_ASM
-extern "C" cFERider* cFERiderManager_getHuman1(void* self, int a1);
-extern "C" void* cBE_getBE();
-extern "C" void* cBEBoltInterface_getCharProfile(void* self, int a1, int a2);
-
 /**
  * Requeues the user's front-end rider's textures for the character's current items (cFERider_loadTextures with 0, 1).
  *
@@ -1636,8 +1594,6 @@ bool cFEStateCharEquip::hasInventoryItemInCategory(int library, cBECharProfileDB
 //100%
 INCLUDE_ASM("fe/festatecharequipdetail", cFEStateCharEquip_isStoreCategoryEmpty);
 #ifdef SKIP_ASM
-extern "C" int cBEBoltDB_collectCategoryBolts(int a0, int a1, int a2, void* out, int a4, int a5);
-
 static inline tBEProfileBolt* getEntry_B098(cBECharProfileDB* db, int id)
 {
     short idx = db->mpBoltsMap[id];
@@ -1938,8 +1894,6 @@ int cFEStateCharEquip::drawStoreRows()
 INCLUDE_ASM("fe/festatecharequipdetail", cFEStateCharEquip_redrawRows);
 #ifdef SKIP_ASM
 struct cUIText;
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern char kColourEnabled[];
 
 static inline int isMode1_B618(cFEStateCharEquip* self)
 {
@@ -2007,8 +1961,6 @@ void cFEStateCharEquip::redrawRows(int reset, int select)
 //100%
 INCLUDE_ASM("fe/festatecharequipdetail", cFEStateCharEquip_drawInventoryRow);
 #ifdef SKIP_ASM
-extern "C" void* MEM_copy(void* dst, void* src, int n);
-
 static inline tBEProfileBolt* getEntry_19B7E0(cBECharProfileDB* p, int idx)
 {
     short k = p->mpBoltsMap[idx];
@@ -2083,7 +2035,6 @@ void cFEStateCharEquip::drawInventoryRow(int i)
 INCLUDE_ASM("fe/festatecharequipdetail", cFEStateCharEquip_drawStoreRow);
 #ifdef SKIP_ASM
 struct cUIText;
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 
 /**
  * Draws store row @p i: the item's name and a green (mpGreenDollarSignElem) or red (mpRedDollarSignElem) dollar sign
@@ -2150,11 +2101,6 @@ void cFEStateCharEquip::updateBankWidget()
 //100%
 INCLUDE_ASM("fe/festatecharequipdetail", cFEStateCharEquip_updateHeading);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-void* cBEBoltInterface_getBoltDB_noarg() __asm__("cBEBoltInterface_getBoltDB__FPv");
-extern int kBolt_None;
-
-
 static inline tBEBoltDef* findEntryK19BBE0(cBEBoltDB* t, int g, int key)
 {
     int idx = t->findBoltIndex(g, key);
@@ -2189,21 +2135,17 @@ void cFEStateCharEquip::updateHeading(int id)
 //100%
 INCLUDE_ASM("fe/festatecharequipdetail", cFEStateCharEquip_updatePolyBar);
 #ifdef SKIP_ASM
-extern int cFEStateCharEquip_polyLimit;
-
-
-
 /**
  * Shows the equip points bar (+0x70) scaled to the current points (+0xC4).
  *
- * The bar's scale (+0x50) becomes (1, -t, 1) with t = (points - 1500) / (cFEStateCharEquip_polyLimit - 1500), not below 0 (there is no
- * upper clamp).
+ * The bar's scale (+0x50) becomes (1, -t, 1) with t = (points - 1500) / (cFEStateCharEquip::polyLimit - 1500), not
+ * below 0 (there is no upper clamp).
  */
 void cFEStateCharEquip::updatePolyBar()
 {
     cUIThing* pointsBar = mpPointsBar;
     if (((char*)pointsBar) != 0) {
-        float fillRatio = (float)(mCurrentPolyCount - 1500) / (float)(cFEStateCharEquip_polyLimit - 1500);
+        float fillRatio = (float)(mCurrentPolyCount - 1500) / (float)(cFEStateCharEquip::polyLimit - 1500);
         if (fillRatio < 0.0f) {
             fillRatio = 0.0f;
         }
@@ -2220,18 +2162,12 @@ void cFEStateCharEquip::updatePolyBar()
 //100%
 INCLUDE_ASM("fe/festatecharequipdetail", cFEStateCharEquip_updatePolyEquipPreviewBar);
 #ifdef SKIP_ASM
-extern int cFEStateCharEquip_polyLimit;
-extern char kInvalidColour[];
-extern char kOriginalColour[];
-
-
-
-
 /**
  * Shows the equip points preview bar (+0x74) for the current points plus @p delta.
  *
- * Scales it (+0x50) to (1, -t, 1) with t = (points + delta - 1500) / (cFEStateCharEquip_polyLimit - 1500) clamped to 0-1, and colours it
- * (vtable entry 11) kInvalidColour when the total would pass cFEStateCharEquip_polyLimit, else kOriginalColour.
+ * Scales it (+0x50) to (1, -t, 1) with t = (points + delta - 1500) / (cFEStateCharEquip::polyLimit - 1500) clamped to
+ * 0-1, and colours it (vtable entry 11) kInvalidColour when the total would pass cFEStateCharEquip::polyLimit, else
+ * kOriginalColour.
  *
  * @param delta  the selected item's points
  */
@@ -2239,12 +2175,12 @@ void cFEStateCharEquip::updatePolyEquipPreviewBar(int delta)
 {
     if (mpPointsEquipBar == 0)
         return;
-    float fillRatio = (float)(mCurrentPolyCount + delta - 1500) / (float)(cFEStateCharEquip_polyLimit - 1500);
+    float fillRatio = (float)(mCurrentPolyCount + delta - 1500) / (float)(cFEStateCharEquip::polyLimit - 1500);
     if (fillRatio > 1.0f)
         fillRatio = 1.0f;
     else if (fillRatio < 0.0f)
         fillRatio = 0.0f;
-    if (cFEStateCharEquip_polyLimit < mCurrentPolyCount + delta) {
+    if (cFEStateCharEquip::polyLimit < mCurrentPolyCount + delta) {
         cUIThing* equipBar = mpPointsEquipBar;
         equipBar->setColour(*(const tARGB*)kInvalidColour);
     } else {
@@ -2266,8 +2202,6 @@ void cFEStateCharEquip::updatePolyEquipPreviewBar(int delta)
 //100%
 INCLUDE_ASM("fe/festatecharequipdetail", cFEStateCharEquip_buySelectedItem);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-
 /**
  * Buys the selected item: stores the result of cBEBoltInterface_buyBolt (BE interface 9, the user, the character, the item's id,
  * 1) as the money (+0xC0).
@@ -2285,10 +2219,6 @@ void cFEStateCharEquip::buySelectedItem()
 //100%
 INCLUDE_ASM("fe/festatecharequipdetail", cFEStateCharEquip_toggleSelectedItem);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-extern "C" void* cBEBoltInterface_getCharProfile(void* self, int a1, int a2);
-
-
 static inline tBEProfileBolt* getItemK19BEE8(cBECharProfileDB* l, int id)
 {
     int idx = l->mpBoltsMap[id];
@@ -2639,7 +2569,6 @@ extern "C" void cFEStateCharEquip_update3DPositions(cFEStateCharEquip* vself)
 //100%
 INCLUDE_ASM("fe/festatecharequipdetail", cFEStateCharEquip_openBuyPopup);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cUIStateBuyPopup_cUIStateBuyPopup(void* self, void* engine, void* owner, signed char idx);
 extern "C" void cBuyPopupInfo_initBuyBolt(cBuyPopupInfo* self, const char* boltName, int cost, int money);
 
@@ -2759,10 +2688,11 @@ INCLUDE_ASM("fe/festatecharequipdetail", cBoltFileIndexManager_findNode);
 /**
  * Finds the node for a two-part key in the file-index hash table, optionally creating it.
  *
- * The table (allocated as "BoltFileIndexManager", 8004 bytes; cBoltFileIndexManager_instance) holds 400 16-byte nodes at +0x0, 400 bucket
- * head pointers at +0x1900 and the free-list head at +0x1F40. The key is (@p hi << 16) | @p lo and its bucket is key %
- * 400. Walks the bucket's chain (next index at node +0xE, via cBoltFileIndexManager_getNextNode) for a node with that key. When the chain
- * ends and @p create is set, takes a node from the free list (cBoltFileIndexManager_allocNode) and appends it: its prev index (+0xC) is
+ * The table (allocated as "BoltFileIndexManager", 8004 bytes; cBoltFileIndexManager::instance) holds 400 16-byte nodes
+ * at +0x0, 400 bucket head pointers at +0x1900 and the free-list head at +0x1F40. The key is (@p hi << 16) | @p lo and
+ * its bucket is key % 400. Walks the bucket's chain (next index at node +0xE, via cBoltFileIndexManager_getNextNode)
+ * for a node with that key. When the chain ends and @p create is set, takes a node from the free list
+ * (cBoltFileIndexManager_allocNode) and appends it: its prev index (+0xC) is
  * the old tail's index (cBoltFileIndexManager_getNodeIndex) or -1 when it becomes the bucket head, and its next index is -1. Whatever node
  * results gets the key stored at +0x0.
  *
@@ -2860,8 +2790,6 @@ cBoltFileIndexManager::cBoltFileIndexManager()
 //100%
 INCLUDE_ASM("fe/festatecharequipdetail", cBoltFileIndexManager_reset);
 #ifdef SKIP_ASM
-extern "C" void MEM_fill(void* dst, unsigned int value, int size);
-
 /**
  * Resets the file-index hash table to 400 free nodes and empty buckets.
  *
@@ -3010,18 +2938,19 @@ void cBoltFileIndexManager::setPartTextureFile(int bit, int lowKey, int val)
 //100%
 INCLUDE_ASM("fe/festatecharequipdetail", __18cFEBoltFileManager);
 #ifdef SKIP_ASM
-extern cFEBoltFileManager* cFEBoltFileManager_instance;
 extern "C" void cFEBoltFileManager_init(cFEBoltFileManager* self);
 
 /**
- * Constructs the FE file cache: records it in cFEBoltFileManager_instance and initialises it with cFEBoltFileManager_init.
+ * Constructs the FE file cache: records it in cFEBoltFileManager::instance and initialises it with
+ * cFEBoltFileManager_init.
  *
- * cFE_cFE builds it at the front end's +0x1A70. cFEBoltFileManager_instance is what the sort comparators compareDeferredModelPartFiles and compareDeferredPartTextureFiles
+ * cFE_cFE builds it at the front end's +0x1A70. cFEBoltFileManager::instance is what the sort comparators
+ * compareDeferredModelPartFiles and compareDeferredPartTextureFiles
  * read.
  */
 cFEBoltFileManager::cFEBoltFileManager()
 {
-    cFEBoltFileManager_instance = this;
+    cFEBoltFileManager::instance = this;
     init();
 }
 #endif
@@ -3029,17 +2958,15 @@ cFEBoltFileManager::cFEBoltFileManager()
 //100%
 INCLUDE_ASM("fe/festatecharequipdetail", _$_18cFEBoltFileManager);
 #ifdef SKIP_ASM
-extern cFEBoltFileManager* cFEBoltFileManager_instance;
 extern "C" void cFEBoltFileManager_purge(cFEBoltFileManager* self);
-void operator_delete(int* p);
 
 /**
- * Destroys the FE file cache: clears cFEBoltFileManager_instance, purges every slot (cFEBoltFileManager_purge) and frees the object when bit 0 of
- * g++'s delete flag is set.
+ * Destroys the FE file cache: clears cFEBoltFileManager::instance, purges every slot (cFEBoltFileManager_purge) and
+ * frees the object when bit 0 of g++'s delete flag is set.
  */
 cFEBoltFileManager::~cFEBoltFileManager()
 {
-    cFEBoltFileManager_instance = 0;
+    cFEBoltFileManager::instance = 0;
     purge();
 }
 #endif
@@ -3063,14 +2990,13 @@ extern "C" void cFEBoltFileManager__cFEBoltFileManager(cFEBoltFileManager* self,
 //100%
 INCLUDE_ASM("fe/festatecharequipdetail", cFEBoltFileManager_init);
 #ifdef SKIP_ASM
-extern cBoltFileIndexManager* cBoltFileIndexManager_instance;
-
 /**
  * Initialises the FE file cache and its file-index hash table.
  *
  * For each of the 10 banks it clears all 256 slots (state, name, data, handle, size and use count `timer` to 0, type
- * -1) and sets the bank's stamp counter (counts) to 1; then clears used and nPending. The file-index table cBoltFileIndexManager_instance
- * is allocated on first use (cMemMan_alloc, 8004 bytes, tag "BoltFileIndexManager", built by cBoltFileIndexManager::cBoltFileIndexManager), otherwise
+ * -1) and sets the bank's stamp counter (counts) to 1; then clears used and nPending. The file-index table
+ * cBoltFileIndexManager::instance is allocated on first use (cMemMan_alloc, 8004 bytes, tag "BoltFileIndexManager",
+ * built by cBoltFileIndexManager::cBoltFileIndexManager), otherwise
  * reset with cBoltFileIndexManager_reset. cRealFE_load calls it on the front end's +0x1A70.
  */
 void cFEBoltFileManager::init()
@@ -3092,10 +3018,10 @@ void cFEBoltFileManager::init()
     }
     mNumLoadThreads = 0;
     mMemUsed = 0;
-    if (cBoltFileIndexManager_instance == 0) {
-        cBoltFileIndexManager_instance = new ("BoltFileIndexManager", 0, 0) cBoltFileIndexManager;
+    if (cBoltFileIndexManager::instance == 0) {
+        cBoltFileIndexManager::instance = new ("BoltFileIndexManager", 0, 0) cBoltFileIndexManager;
     } else {
-        cBoltFileIndexManager_instance->reset();
+        cBoltFileIndexManager::instance->reset();
     }
 }
 #endif
@@ -3104,14 +3030,13 @@ void cFEBoltFileManager::init()
 INCLUDE_ASM("fe/festatecharequipdetail", cFEBoltFileManager_purge);
 #ifdef SKIP_ASM
 extern "C" void cFEBoltFileManager_freeFile(cFEBoltFileManager* self, int bank, int i);
-extern cBoltFileIndexManager* cBoltFileIndexManager_instance;
 
 
 /**
  * Empties the FE file cache and frees its file-index hash table.
  *
  * Releases every slot of the 10 banks with cFEBoltFileManager_freeFile and resets each bank's stamp counter to 1, then deletes
- * cBoltFileIndexManager_instance (a plain delete) and clears it. nPending is not reset here. Called by the cache's
+ * cBoltFileIndexManager::instance (a plain delete) and clears it. nPending is not reset here. Called by the cache's
  * destructor and by cRealFE_purge.
  */
 void cFEBoltFileManager::purge()
@@ -3124,10 +3049,10 @@ void cFEBoltFileManager::purge()
         }
         mNextStamp[i] = 1;
     }
-    if (cBoltFileIndexManager_instance != 0) {
-        delete cBoltFileIndexManager_instance;
+    if (cBoltFileIndexManager::instance != 0) {
+        delete cBoltFileIndexManager::instance;
     }
-    cBoltFileIndexManager_instance = 0;
+    cBoltFileIndexManager::instance = 0;
 }
 #endif
 
@@ -3135,15 +3060,10 @@ void cFEBoltFileManager::purge()
 INCLUDE_ASM("fe/festatecharequipdetail", cFEBoltFileManager_unpackFile);
 #ifdef SKIP_ASM
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-void cMemMan_free(void* ptr);
-extern "C" int unpacksizez(void* data);
 extern "C" void unpack(void* src, void* dst);
 extern "C" void cFEBoltFileManager_makeRoom(cFEBoltFileManager* self, int bank, int size);
 extern "C" void cFEBoltFileManager_evictBytes(cFEBoltFileManager* self, int bank, int size);
-extern "C" void MUTEX_lock(void* mutex);
-extern "C" void MUTEX_unlock(void* mutex);
-extern char cMemMan_m_mutex[];
+extern char cMemMan_m_mutex_view[] __asm__("cMemMan_m_mutex");
 
 
 /**
@@ -3165,16 +3085,16 @@ void cFEBoltFileManager::unpackFile(int bank, tBoltFile* rawSlot)
         return;
     if (slot->dataPtr == 0)
         return;
-    int size = unpacksizez(slot->dataPtr);
+    int size = unpacksizez((unsigned char*)slot->dataPtr);
     if (size <= 0)
         return;
     makeRoom(bank, size);
-    void* buf = operator_new_tag(size, "UncompressedData", 0x60000000, 0);
+    void* buf = operator_new(size, "UncompressedData", 0x60000000, 0);
     while (buf == 0) {
-        MUTEX_lock(cMemMan_m_mutex);
-        MUTEX_unlock(cMemMan_m_mutex);
+        MUTEX_lock(cMemMan_m_mutex_view);
+        MUTEX_unlock(cMemMan_m_mutex_view);
         evictBytes(bank, size);
-        buf = operator_new_tag(size, "UncompressedData", 0x60000000, 0);
+        buf = operator_new(size, "UncompressedData", 0x60000000, 0);
     }
     unpack(slot->dataPtr, buf);
     if (slot->dataPtr != 0)
@@ -3245,9 +3165,6 @@ void cFEBoltFileManager::startNextQueuedLoad(int bank)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/festatecharequipdetail", cFEBoltFileManager_update);
 #ifdef SKIP_ASM
-extern "C" int ASYNCFILE_getstatus(int handle);
-extern "C" void ASYNCFILE_release(int handle, int a1, void* status);
-
 /**
  * Polls the FE file cache's asynchronous loads once per frame (cRealFE_update).
  *
@@ -3323,8 +3240,6 @@ int cFEBoltFileManager::findFreeSlot(int bank)
 //100%
 INCLUDE_ASM("fe/festatecharequipdetail", cFEBoltFileManager_findFile);
 #ifdef SKIP_ASM
-extern "C" int strcmp(const void* a, const void* b);
-
 /**
  * Finds the slot holding a file name in a bank of the FE file cache.
  *
@@ -3349,8 +3264,6 @@ int cFEBoltFileManager::findFile(int bank, const char* name)
 //100%
 INCLUDE_ASM("fe/festatecharequipdetail", cFEBoltFileManager_freeFile);
 #ifdef SKIP_ASM
-extern "C" void ASYNCFILE_release(int handle, int a1, void* status);
-void cMemMan_free(void* ptr);
 /**
  * Frees one slot of the FE file cache.
  *
@@ -3489,13 +3402,8 @@ void cFEBoltFileManager::evictBytes(int bank, int size)
 INCLUDE_ASM("fe/festatecharequipdetail", cFEBoltFileManager_loadFile);
 #ifdef SKIP_ASM
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern "C" int BXFILE_sizez(const char* name);
 extern "C" int ASYNCFILE_loadat(const char* name, void* data, int size);
 extern "C" int FILE_loadatz(const char* name, void* data, int size);
-extern "C" void MUTEX_lock(void* mutex);
-extern "C" void MUTEX_unlock(void* mutex);
-extern char cMemMan_m_mutex[];
 
 
 /**
@@ -3517,12 +3425,12 @@ void cFEBoltFileManager::loadFile(int bank, int i)
     tBoltFile* slot = &mFiles[bank][i];
     int size = BXFILE_sizez(slot->fileName);
     makeRoom(bank, size);
-    slot->dataPtr = operator_new_tag(size, "Bolt FileData", 0x60000000, 0);
+    slot->dataPtr = operator_new(size, "Bolt FileData", 0x60000000, 0);
     while (slot->dataPtr == 0) {
-        MUTEX_lock(cMemMan_m_mutex);
-        MUTEX_unlock(cMemMan_m_mutex);
+        MUTEX_lock(cMemMan_m_mutex_view);
+        MUTEX_unlock(cMemMan_m_mutex_view);
         evictBytes(bank, size);
-        slot->dataPtr = operator_new_tag(size, "Bolt FileData", 0x60000000, 0);
+        slot->dataPtr = operator_new(size, "Bolt FileData", 0x60000000, 0);
     }
     mMemUsed += size;
     if (slot->async != 0) {
@@ -3541,9 +3449,6 @@ void cFEBoltFileManager::loadFile(int bank, int i)
 //100%
 INCLUDE_ASM("fe/festatecharequipdetail", cFEBoltFileManager_requestFile);
 #ifdef SKIP_ASM
-extern "C" void ASYNCFILE_release(int handle, int a1, void* status);
-extern "C" char* strcpy(char* dst, const char* src);
-
 /**
  * Requests a file from the FE file cache and returns its slot, adding one use.
  *
@@ -3616,9 +3521,6 @@ extern "C" int cFEBoltFileManager_requestFile(void* cache, int bank, void* namep
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/festatecharequipdetail", cFEBoltFileManager_releaseFile);
 #ifdef SKIP_ASM
-extern "C" void ASYNCFILE_release(int handle, int a1, void* status);
-extern "C" int ASYNCFILE_getstatus(int handle);
-
 /**
  * Drops one use of a slot in the FE file cache, keeping its data cached for reuse.
  *
@@ -3658,15 +3560,12 @@ void cFEBoltFileManager::releaseFile(int bank, int i)
 //100%
 INCLUDE_ASM("fe/festatecharequipdetail", compareDeferredModelPartFiles);
 #ifdef SKIP_ASM
-extern cFEBoltFileManager* cFEBoltFileManager_instance;
-extern "C" int strcasecmp(const char* a, const char* b);
-
 /**
  * Compares two FE file cache slots to sort the deferred kBoltFileType_ModelPart (8) loads by name (qsort comparator).
  *
- * Each argument is a packed key (bank << 16 | slot) into the cache cFEBoltFileManager_instance; both use the first key's bank. A slot
- * counts when it is queued (kBoltFileFlag_Queued), has type kBoltFileType_ModelPart and stamp 0. Two counted slots
- * compare by name with strcasecmp; a counted slot sorts before any other; two others compare equal.
+ * Each argument is a packed key (bank << 16 | slot) into the cache cFEBoltFileManager::instance; both use the first
+ * key's bank. A slot counts when it is queued (kBoltFileFlag_Queued), has type kBoltFileType_ModelPart and stamp 0.
+ * Two counted slots compare by name with strcasecmp; a counted slot sorts before any other; two others compare equal.
  *
  * @param firstKey  first packed key
  * @param secondKey  second packed key
@@ -3675,7 +3574,7 @@ extern "C" int strcasecmp(const char* a, const char* b);
 extern "C" int compareDeferredModelPartFiles(const int* firstKey, const int* secondKey)
 {
     int ka = *firstKey;
-    tBoltFile* bank = cFEBoltFileManager_instance->mFiles[ka >> 16];
+    tBoltFile* bank = cFEBoltFileManager::instance->mFiles[ka >> 16];
     tBoltFile* sa = &bank[ka & 0xFFFF];
     tBoltFile* sb = &bank[*secondKey & 0xFFFF];
     if (sa->flags == kBoltFileFlag_Queued && sa->fileType == kBoltFileType_ModelPart && sa->stamp == 0) {
@@ -3695,9 +3594,6 @@ extern "C" int compareDeferredModelPartFiles(const int* firstKey, const int* sec
 //100%
 INCLUDE_ASM("fe/festatecharequipdetail", compareDeferredPartTextureFiles);
 #ifdef SKIP_ASM
-extern cFEBoltFileManager* cFEBoltFileManager_instance;
-extern "C" int strcasecmp(const char* a, const char* b);
-
 /**
  * Compares two FE file cache slots to sort the deferred kBoltFileType_PartTexture (11) loads by name (qsort
  * comparator).
@@ -3712,7 +3608,7 @@ extern "C" int strcasecmp(const char* a, const char* b);
 extern "C" int compareDeferredPartTextureFiles(const int* firstKey, const int* secondKey)
 {
     int ka = *firstKey;
-    tBoltFile* bank = cFEBoltFileManager_instance->mFiles[ka >> 16];
+    tBoltFile* bank = cFEBoltFileManager::instance->mFiles[ka >> 16];
     tBoltFile* sa = &bank[ka & 0xFFFF];
     tBoltFile* sb = &bank[*secondKey & 0xFFFF];
     if (sa->flags == kBoltFileFlag_Queued && sa->fileType == kBoltFileType_PartTexture && sa->stamp == 0) {
@@ -3734,9 +3630,7 @@ INCLUDE_ASM("fe/festatecharequipdetail", cFEBoltFileManager_startDeferredModelPa
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 // (prototype from their definition at line 2766)
-extern "C" int compareDeferredModelPartFiles_DF20(const int* a, const int* b) __asm__("compareDeferredModelPartFiles");
 
-extern "C" void qsort(void* base, int n, int size, int (*cmp)(const int*, const int*));
 
 /**
  * Stamps a bank's deferred kBoltFileType_ModelPart (8) loads in name order and starts the first one.
@@ -3752,7 +3646,7 @@ void cFEBoltFileManager::startDeferredModelPartLoads(int bank)
     int keys[256];
     for (int i = 0; i < 256; i++)
         keys[i] = (bank << 16) | i;
-    qsort(keys, 256, 4, compareDeferredModelPartFiles_DF20);
+    qsort(keys, 256, 4, (int (*)(const void*, const void*))compareDeferredModelPartFiles);
     for (int i = 0; i < 256; i++) {
         unsigned short idx = keys[i] & 0xFFFF;
         tBoltFile* slot = &mFiles[bank][idx];
@@ -3770,9 +3664,7 @@ INCLUDE_ASM("fe/festatecharequipdetail", cFEBoltFileManager_startDeferredPartTex
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 // (prototype from their definition at line 2789)
-extern "C" int compareDeferredPartTextureFiles_E070(const int* a, const int* b) __asm__("compareDeferredPartTextureFiles");
 
-extern "C" void qsort(void* base, int n, int size, int (*cmp)(const int*, const int*));
 
 /**
  * Stamps a bank's deferred kBoltFileType_PartTexture (11) loads in name order and starts the first one.
@@ -3787,7 +3679,7 @@ void cFEBoltFileManager::startDeferredPartTextureLoads(int bank)
     int keys[256];
     for (int i = 0; i < 256; i++)
         keys[i] = (bank << 16) | i;
-    qsort(keys, 256, 4, compareDeferredPartTextureFiles_E070);
+    qsort(keys, 256, 4, (int (*)(const void*, const void*))compareDeferredPartTextureFiles);
     for (int i = 0; i < 256; i++) {
         unsigned short idx = keys[i] & 0xFFFF;
         tBoltFile* slot = &mFiles[bank][idx];
@@ -4031,8 +3923,6 @@ extern "C" void* cFERider_cFERider(cFERider* self)
 //100%
 INCLUDE_ASM("fe/festatecharequipdetail", _$_8cFERider);
 #ifdef SKIP_ASM
-
-
 /**
  * Destroys a front-end rider: unloads it and releases its textures.
  *
@@ -4088,8 +3978,6 @@ void cFERider::setVisible(int enable)
 //100%
 INCLUDE_ASM("fe/festatecharequipdetail", cFERider_setCharID);
 #ifdef SKIP_ASM
-
-
 /**
  * Requests a character for a front-end rider, reloading it a few frames later when it changes.
  *

@@ -29,6 +29,15 @@
 #include "render/occlusionman.h"
 #include "sound/icepick/worldsound.h"
 #include "worldpainter/worldpainterman.h"
+#include "bx/mathconst.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "camera/trigger/cameratriggerman.h"
+#include "fe/hudradar.h"
+#include "libc.h"
+#include "sound/audiointerface.h"
+#include "visualfx/avalanche.h"
+#include "world/wscriptcache.h"
 
 //100%
 INCLUDE_ASM("world/worldview", cWorldView_getNumSections__FP10cWorldView);
@@ -271,7 +280,6 @@ int cWorldView::getNumHull() const
 //100%
 INCLUDE_ASM("world/worldview", cWorldView_isBoxValid);
 #ifdef SKIP_ASM
-
 /**
  * Returns whether every hull page that @p box touches is loaded.
  *
@@ -303,8 +311,6 @@ int cWorldView::isBoxValid(t4Vector* box)
 //100%
 INCLUDE_ASM("world/worldview", cWorldView_recursiveIsValid);
 #ifdef SKIP_ASM
-
-
 struct sSecInfo_9BB8 {
     short f0;
     unsigned short id;  // 0x02
@@ -361,8 +367,6 @@ void cWorldView::recursiveIsValid(tBxBSPNode* sec, t4Vector* box, int* ok)
 //100%
 INCLUDE_ASM("world/worldview", cWorldView_refreshStreamFocus);
 #ifdef SKIP_ASM
-
-
 extern "C" void cWorldView_recursiveTreeFocus(cWorldView* self, tBxBSPNode* section, int cam, bool loaded);
 
 /**
@@ -397,7 +401,6 @@ void cWorldView::refreshStreamFocus(int cam)
 //100%
 INCLUDE_ASM("world/worldview", cWorldView_getDistanceToBox);
 #ifdef SKIP_ASM
-
 // cWorldView::getDistanceToBox(const t4Vector& pos, const t4Vector& boxMin, const t4Vector& boxMax)
 
 /**
@@ -661,9 +664,6 @@ int cChunkResolve::resolveModel(tModelRecord* pModel)
 //100%
 INCLUDE_ASM("world/worldview", cChunkResolve_resolveModelHeirarchy);
 #ifdef SKIP_ASM
-
-extern t4Matrix t4mat_Identity;
-
 /**
  * Fixes up the pointers of a model's mesh hierarchy after it is loaded.
  *
@@ -748,9 +748,6 @@ int cChunkResolve::resolveParticleModel(tParticleModelRecord* pModel)
 //100%
 INCLUDE_ASM("world/worldview", cChunkResolve_resolveParticleModelHeirarchy);
 #ifdef SKIP_ASM
-
-extern t4Matrix t4mat_Identity;
-
 /**
  * Fixes up the pointers of a particle model's mesh hierarchy.
  *
@@ -1106,9 +1103,6 @@ int cChunkResolve::resolveCollideModel(unsigned int RID, tCollideModelRecord* pC
 //100%
 INCLUDE_ASM("world/worldview", cChunkResolve_resolveHalo);
 #ifdef SKIP_ASM
-float getHaloRadius_f(int flags) __asm__("getHaloRadius__FPv");
-
-
 /**
  * Sets up a light halo's bounds after it is loaded.
  *
@@ -1120,7 +1114,7 @@ float getHaloRadius_f(int flags) __asm__("getHaloRadius__FPv");
  */
 int cChunkResolve::resolveHalo(tHaloRecord* obj)
 {
-    float haloRadius = getHaloRadius_f(((int)obj->m_iFlags) & 0x70);
+    float haloRadius = getHaloRadius(((int)obj->m_iFlags) & 0x70);
     obj->m_fOcclude[1] = 0.0f;
     obj->m_fOcclude[0] = 0.0f;
     obj->m_fvMin[0] = obj->m_fvWorldPos[0] - haloRadius;
@@ -1189,9 +1183,6 @@ bool cChunkResolve::unresolveLight(tLightRecord* pRTLight)
 //100%
 INCLUDE_ASM("world/worldview", cChunkResolve_calcMaxLightDistance);
 #ifdef SKIP_ASM
-extern "C" float expf(float);
-extern "C" float logf(float);
-
 /**
  * Returns how far a light reaches before its strength falls to @p divisor.
  *
@@ -1232,7 +1223,6 @@ float cChunkResolve::calcMaxLightDistance(tLightRecord* light, float divisor)
 INCLUDE_ASM("world/worldview", cChunkResolve_construct);
 #ifdef SKIP_ASM
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align).
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 
 /**
  * Creates the PS2 chunk resolver: allocates it ("cPS2ChunkResolve", 0x14 bytes), runs the base constructor
@@ -1249,7 +1239,6 @@ extern "C" void* cChunkResolve_construct()
 //100%
 INCLUDE_ASM("world/worldview", _$_16cPS2ChunkResolve);
 #ifdef SKIP_ASM
-
 /**
  * Destroys a PS2 chunk resolver: runs its cleanup (cPS2ChunkResolve_purge, whose body is empty), then the base
  * destructor. On Tour calls this destructor cPspChunkResolve::~cPspChunkResolve.
@@ -1263,7 +1252,6 @@ cPS2ChunkResolve::~cPS2ChunkResolve()
 //100%
 INCLUDE_ASM("world/worldview", cPS2ChunkResolve_init);
 #ifdef SKIP_ASM
-
 /**
  * Initialises the PS2 chunk resolver for the current world.
  *
@@ -1314,21 +1302,14 @@ struct sBox_AE68 {
 
 // nash_Nash_findkey is declared again further down with the removal helper's types; bind this one by symbol.
 void nash_Nash_findkey_AE68(sHashKey_AE68* out, sBox_AE68* box) __asm__("nash_Nash_findkey");
-extern "C" void* getOcclusionMan();
 // PORT: the unit declares this later returning void*; bind this char* view by symbol.
 char* cAudioInterface_getGame_AE68() __asm__("cAudioInterface_getGame");
 extern "C" void cWorldSound_InitWorldAudioFile(void* self, void* obj, unsigned int arg);
 extern char* SSXApp_AE68 __asm__("SSXApp");
 extern "C" bool cAI_swaploadInjectedPathFile(void* self, int a, unsigned int b, void* obj);
-void cMemMan_free(void* p);
 extern "C" void cWScriptCache_load1(void* self, int a, void* obj);
-extern "C" void* getGame();
-void gCamTriggerMan_resolve(void* a, int b);
 void cBEMissionInterface_addStreamData_AE68(void* self, int a, void* p, int v) __asm__("cBEMissionInterface_addStreamData__FPv");
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern "C" void cSSXAudio_AttachAudioBank(void* self, unsigned int arg, void* obj);
-extern "C" void setRadarCourseData(void* obj);
-extern "C" void cAvalanche_resolve(void* obj);
 
 // Puts obj into the space hash; the box is the 6 floats at obj+off.
 static inline void insert_AE68(void* self, int type, char* obj, int off)
@@ -1454,7 +1435,7 @@ void* cPS2ChunkResolve::resolve(int msg, unsigned int RID, char* obj)
         cBEMissionInterface_addStreamData_AE68(cBE::getBE()->getInterface(10), RID & 0xFF, obj + 4, *(int*)obj);
         break;
     case kBxStreamData_Radar:
-        setRadarCourseData(obj);
+        setRadarCourseData((sRadarHeader*)obj);
         break;
     case kBxStreamData_VisCurtain:
         ((cOcclusionMan*)getOcclusionMan())->addVisCurtain((tVisCurtainRecord*)obj);
@@ -1477,18 +1458,14 @@ void* cPS2ChunkResolve::resolve(int msg, unsigned int RID, char* obj)
 //100%
 INCLUDE_ASM("world/worldview", cPS2ChunkResolve_unresolve);
 #ifdef SKIP_ASM
-void operator_delete(int*);
 // PORT: cBEMissionInterface_remStreamData__FPv is called with a second (byte) argument here.
 void cBEMissionInterface_remStreamData_2(void* iface, unsigned char id) __asm__("cBEMissionInterface_remStreamData__FPv");
 extern "C" void gCamTriggerMan_unresolve(unsigned int param);
 extern "C" void clearRadarCourseData(void* data);
 extern "C" void cSSXAudio_UnAttachAudioBank(void* p, unsigned int param, void* data);
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern "C" cGame* cAudioInterface_getGame();
 extern "C" void cWorldSound_PurgeWorldAudioFile(void* p, void* data, unsigned int param);
 extern "C" void cWorldPainterSection_unload(void* entry);
 extern "C" void nash_Nash_findkey(void* out, const void* box);
-extern "C" void* getOcclusionMan();
 
 struct sWVBox_B498 {
     t4Vector min;
@@ -1803,9 +1780,6 @@ INCLUDE_ASM("world/worldview", cPS2ChunkResolve_patchSubMeshChain);
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern char D_2270[];
 extern char D_22C8[];
-extern char cPS2ChunkResolve_mscal2400Packet[];
-extern char cPS2ChunkResolve_mscal2270Packet[];
-extern char cPS2ChunkResolve_mscal22C8Packet[];
 
 // PORT: cPS2ChunkResolve_fixupMesh declares this symbol as returning void; bound by asm label.
 extern "C" int cPS2ChunkResolve_patchSubMeshChain_impl(void* self, char* obj, char* ctx, int index) __asm__("cPS2ChunkResolve_patchSubMeshChain");
@@ -1816,7 +1790,8 @@ extern "C" int cPS2ChunkResolve_patchSubMeshChain_impl(void* self, char* obj, ch
  * ref tags (ID 3) gets its offsets turned into addresses, and the last quadword of the second block gets the VIF code
  * MSCAL of a VU1 microprogram (0x14000000 | address >> 3): D_2270 for the first pair, D_22C8 for later ones. When bit
  * 31 of a tag's address is set (cleared here), or @p obj's flags have 0x60000, extra ref tags to the shared packets
- * cPS2ChunkResolve_mscal2400Packet, cPS2ChunkResolve_mscal2270Packet (first) or cPS2ChunkResolve_mscal22C8Packet that func_003AD290 builds are written into the chain, ending with a ret
+ * cPS2ChunkResolve::mscal2400Packet, cPS2ChunkResolve::mscal2270Packet (first) or cPS2ChunkResolve::mscal22C8Packet
+ * that func_003AD290 builds are written into the chain, ending with a ret
  * tag (0x60000000) before the chain's own end.
  *
  * @param obj  the sub-mesh
@@ -1858,13 +1833,13 @@ int cPS2ChunkResolve::patchSubMeshChain(char* obj, char* ctx, int index)
                 char* next = tagPtr + 0x10;
                 if ((((int)((*(int64_t*)next << 4) >> 32)) & 7) == kDMATag_RET) {
                     *(int64_t*)(tagPtr + 0x8) = 0;
-                    *(int64_t*)tagPtr = ((ulong)(unsigned int)cPS2ChunkResolve_mscal2400Packet << 32) | 0x30000001;
+                    *(int64_t*)tagPtr = ((ulong)(unsigned int)cPS2ChunkResolve::mscal2400Packet << 32) | 0x30000001;
                     if (first) {
-                        *(int64_t*)(tagPtr + 0x10) = ((ulong)(unsigned int)cPS2ChunkResolve_mscal2270Packet << 32) |
+                        *(int64_t*)(tagPtr + 0x10) = ((ulong)(unsigned int)cPS2ChunkResolve::mscal2270Packet << 32) |
                                                      0x30000001;
                         *(int64_t*)(tagPtr + 0x18) = 0;
                     } else {
-                        *(int64_t*)(tagPtr + 0x10) = ((ulong)(unsigned int)cPS2ChunkResolve_mscal22C8Packet << 32) |
+                        *(int64_t*)(tagPtr + 0x10) = ((ulong)(unsigned int)cPS2ChunkResolve::mscal22C8Packet << 32) |
                                                      0x30000001;
                         *(int64_t*)(tagPtr + 0x18) = 0;
                     }
@@ -1886,12 +1861,12 @@ int cPS2ChunkResolve::patchSubMeshChain(char* obj, char* ctx, int index)
                     lastQword += (qwc - 1) * 0x10;
                     *(int*)(lastQword + 8) = ((unsigned int)D_22C8 >> 3) | 0x14000000;
                     if (first) {
-                        *(int64_t*)tagPtr = ((ulong)(unsigned int)cPS2ChunkResolve_mscal2270Packet << 32) | 0x30000001;
+                        *(int64_t*)tagPtr = ((ulong)(unsigned int)cPS2ChunkResolve::mscal2270Packet << 32) | 0x30000001;
                     } else {
-                        *(int64_t*)tagPtr = ((ulong)(unsigned int)cPS2ChunkResolve_mscal22C8Packet << 32) | 0x30000001;
+                        *(int64_t*)tagPtr = ((ulong)(unsigned int)cPS2ChunkResolve::mscal22C8Packet << 32) | 0x30000001;
                     }
                     *(int64_t*)(tagPtr + 0x8) = 0;
-                    *(int64_t*)(tagPtr + 0x10) = ((ulong)(unsigned int)cPS2ChunkResolve_mscal22C8Packet << 32) |
+                    *(int64_t*)(tagPtr + 0x10) = ((ulong)(unsigned int)cPS2ChunkResolve::mscal22C8Packet << 32) |
                                                  0x30000001;
                     *(int64_t*)(tagPtr + 0x18) = 0;
                 }
@@ -1970,7 +1945,6 @@ int cPS2ChunkResolve::resolveInstance(tInstanceRecord* pInstance)
 //100%
 INCLUDE_ASM("world/worldview", cPS2ChunkResolve_resolveInstanceDma);
 #ifdef SKIP_ASM
-
 extern "C" void* cPS2ChunkResolve_patchInstanceChain(cPS2ChunkResolve* self, tInstanceRecord* a1, tModelRecord* list, void* cur);
 
 /**
@@ -2064,16 +2038,14 @@ extern "C" char* patchDmaChainNoSplit(int ignored0, int ignored1, char* ctx, cha
 INCLUDE_ASM("world/worldview", cPS2ChunkResolve_patchInstanceChain);
 #ifdef SKIP_ASM
 // PORT: pointers held in int; VU microprogram addresses.
-extern char D_2270[];
-extern char D_22C8[];
-extern char cPS2ChunkResolve_mscal2400Packet[];
 
 /**
  * Patches one per-instance DMA chain in place, like cPS2ChunkResolve_patchSubMeshChain.
  *
  * The first ref of each pair points into the model's data (+0x24 of @p list), the second into the instance's own data
  * (+0x98 of @p instance). MSCAL addresses are D_2270 for the first pair and D_22C8 after; a pair whose address has bit 31 set
- * gets the extra refs to cPS2ChunkResolve_mscal2400Packet (or two more converted refs) as in cPS2ChunkResolve_patchSubMeshChain.
+ * gets the extra refs to cPS2ChunkResolve::mscal2400Packet (or two more converted refs) as in
+ * cPS2ChunkResolve_patchSubMeshChain.
  *
  * @param instance  the tInstanceRecord
  * @param list  the tModelRecord
@@ -2126,7 +2098,7 @@ void* cPS2ChunkResolve::patchInstanceChain(tInstanceRecord* instance, tModelReco
                     }
                     *(int64_t*)(tagPtr + 0x20) = 0x60000000;
                     *(int64_t*)(tagPtr + 0x10) = (int64_t)(0x30000000 | qwc) | ((int64_t)addr << 32);
-                    *(int64_t*)(tagPtr + 0x00) = ((ulong)(unsigned int)cPS2ChunkResolve_mscal2400Packet << 32) |
+                    *(int64_t*)(tagPtr + 0x00) = ((ulong)(unsigned int)cPS2ChunkResolve::mscal2400Packet << 32) |
                                                  0x30000001;
                     *(int64_t*)(tagPtr + 0x08) = 0;
                     *(int64_t*)(tagPtr + 0x18) = 0;
@@ -2184,7 +2156,6 @@ void* cPS2ChunkResolve::patchInstanceChain(tInstanceRecord* instance, tModelReco
 //100%
 INCLUDE_ASM("world/worldview", __13cWScriptCacheP6cWorld);
 #ifdef SKIP_ASM
-
 /**
  * Constructs the world-script cache for a world, sized for one section to start with.
  *

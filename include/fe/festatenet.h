@@ -216,6 +216,8 @@ struct cFEStateNet : public cUIState {
     static void setFEPath(int on) __asm__("cFEStateNet_setFEPath");
     static int getFEPath() __asm__("cFEStateNet_getFEPath");
     static bool fePathIsOnline() __asm__("cFEStateNet_fePathIsOnline");
+
+    static int fePath __asm__("cFEStateNet_fePath");
 };
 
 CHECK_OFFSET(cFEStateNet, mHasFocus, 0x048);
@@ -241,5 +243,7 @@ CHECK_OFFSET(cFEStateNet, mUserPopupOpen, 0x6C4);
 CHECK_OFFSET(cFEStateNet, mMsgList, 0x6C8);
 CHECK_SIZE(cFEStateNet, 0x6D0);
 RETAIL_VTABLE_ALIAS("_vt$11cFEStateNet", "cFEStateNet_vtbl")
+
+extern void* cFEStateNet_vtbl[];
 
 #endif /* FE_FESTATENET_H */

@@ -10,15 +10,15 @@
 #include "be/beintmission.h"
 #include "be/beintscore.h"
 #include "be/beintstat.h"
+#include "be/belibrary.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "libc.h"
 #if !RETAIL_VTABLES
 // Host build: the game's tagged operator new (cMemMan_alloc) for the new-expressions below; the PS2 build calls the
 // constructors by their C names.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 #endif /* !RETAIL_VTABLES */
 
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern void* cBESaveInterface_vtbl[16];
-extern int cBESaveInterface_bDoReplay;
 
 
 //99.8%
@@ -28,8 +28,8 @@ INCLUDE_ASM("be/beintsavefile", cBESaveInterface_getThis__Fv);
  * Returns the save interface singleton, creating it on first use.
  *
  * The first call allocates 0x10 bytes tagged "BESaveInt", clears the word at 0x8, stores the vtable cBESaveInterface_vtbl,
- * keeps the object in cBESaveInterface_instance and clears cBESaveInterface_bDoReplay (the flag set while the 512 KB save buffer from
- * cBESaveInterface_getReplayBuffer() exists).
+ * keeps the object in cBESaveInterface_instance and clears cBESaveInterface::bDoReplay (the flag set while the 512 KB
+ * save buffer from cBESaveInterface_getReplayBuffer() exists).
  *
  * @return the save interface
  */
@@ -45,7 +45,7 @@ void* cBESaveInterface_getThis()
         mem->bIsActive = 0;
 #endif /* RETAIL_VTABLES */
         cBESaveInterface_instance = (cBESaveInterface*)(mem);
-        cBESaveInterface_bDoReplay = 0;
+        cBESaveInterface::bDoReplay = 0;
     }
     return cBESaveInterface_instance;
 }
@@ -56,47 +56,43 @@ INCLUDE_ASM("be/beintsavefile", cBESaveInterface_getReplayBuffer);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern char* cBESaveInterface_replayBuffer;
 
 /**
  * Returns the replay/save buffer, allocating it on first use.
  *
- * Sets cBESaveInterface_bDoReplay and allocates cBESaveInterface_replayBuffer (0x80000 bytes, 'save file buffer') if it
- * does not exist yet.
+ * Sets cBESaveInterface::bDoReplay and allocates cBESaveInterface::replayBuffer (0x80000 bytes, 'save file buffer') if
+ * it does not exist yet.
  *
- * @return cBESaveInterface_replayBuffer
+ * @return cBESaveInterface::replayBuffer
  */
 char* cBESaveInterface::getReplayBuffer()
 {
-    cBESaveInterface_bDoReplay = 1;
-    if (cBESaveInterface_replayBuffer == 0)
-        cBESaveInterface_replayBuffer = (char*)operator_new_tag(0x80000, "save file buffer", 0x100, 0);
-    return cBESaveInterface_replayBuffer;
+    cBESaveInterface::bDoReplay = 1;
+    if (cBESaveInterface::replayBuffer == 0)
+        cBESaveInterface::replayBuffer = (char*)operator_new_tag(0x80000, "save file buffer", 0x100, 0);
+    return cBESaveInterface::replayBuffer;
 }
 #endif
 
 //100%
 INCLUDE_ASM("be/beintsavefile", cBESaveInterface_getGameReplayBuffer);
 #ifdef SKIP_ASM
-extern char* cBESaveInterface_replayBuffer;
-
 /**
  * Returns the replay part of the save buffer, which follows the career data.
  *
- * cBESaveInterface_replayBuffer + cBE_getDataSize (cBE::getDataSize, 0xBB78); no null check.
+ * cBESaveInterface::replayBuffer + cBE_getDataSize (cBE::getDataSize, 0xBB78); no null check.
  *
  * @return the replay data
  */
 char* cBESaveInterface::getGameReplayBuffer()
 {
-    return cBESaveInterface_replayBuffer + cBE::getBE()->getDataSize();
+    return cBESaveInterface::replayBuffer + cBE::getBE()->getDataSize();
 }
 #endif
 
 //100%
 INCLUDE_ASM("be/beintsavefile", cBESaveInterface_releaseBuffer);
 #ifdef SKIP_ASM
-void cMemMan_free(void*);
 extern void* cBESaveInterface_buffer;
 
 /**
@@ -115,29 +111,25 @@ void cBESaveInterface::releaseBuffer()
 //100%
 INCLUDE_ASM("be/beintsavefile", cBESaveInterface_releaseReplayBuffer);
 #ifdef SKIP_ASM
-void cMemMan_free(void*);
-extern char* cBESaveInterface_replayBuffer;
-
 /**
  * Frees the replay buffer and turns replay mode off.
  *
- * Deletes cBESaveInterface_replayBuffer if set, then clears it and cBESaveInterface_bDoReplay.
+ * Deletes cBESaveInterface::replayBuffer if set, then clears it and cBESaveInterface::bDoReplay.
  */
 void cBESaveInterface::releaseReplayBuffer()
 {
-    if (cBESaveInterface_replayBuffer)
-        cMemMan_free(cBESaveInterface_replayBuffer);
-    cBESaveInterface_replayBuffer = 0;
-    cBESaveInterface_bDoReplay = 0;
+    if (cBESaveInterface::replayBuffer)
+        cMemMan_free(cBESaveInterface::replayBuffer);
+    cBESaveInterface::replayBuffer = 0;
+    cBESaveInterface::bDoReplay = 0;
 }
 #endif
 
 //100%
 INCLUDE_ASM("be/beintsavefile", cBESaveInterface_generateSaveGame);
 #ifdef SKIP_ASM
-extern "C" void* func_0041605C(void* dst, const void* src, int n);
+void* func_0041605C_view(void* dst, const void* src, int n) __asm__("func_0041605C");
 extern "C" int MEM_crc16(void* buf, int n, int seed);
-extern void* cBESaveInterface_buffer;
 struct sSaveHdr_2758 { int w[0x288 / 4]; };
 extern sSaveHdr_2758 cBELibrary_optionDB;
 extern char cBELibrary_highScores[];
@@ -166,7 +158,7 @@ void* cBESaveInterface::generateSaveGame()
     char* cursor = (char*)cBESaveInterface_buffer;
     *(sSaveHdr_2758*)cursor = cBELibrary_optionDB;
     cursor += sizeof(sSaveHdr_2758);
-    func_0041605C(cursor, cBELibrary_highScores, 2600);
+    func_0041605C_view(cursor, cBELibrary_highScores, 2600);
     cursor += 0xA28;
     sSaveBits6_2758 bits;
     for (int i = 0; i < 6; i++) {
@@ -203,12 +195,9 @@ INCLUDE_ASM("be/beintsavefile", cBESaveInterface_generateSaveProfile);
 // From peak3project's fork (github.com/peak3project/ssx3).
 
 
-extern "C" int MEM_crc16(void* buf, int n, int seed);
-
-extern void* cBESaveInterface_buffer;
 
 
-extern "C" char* strncpy(char* dst, const char* src, unsigned int n);
+
 struct sProfSub_2950 { char pad[0xF88]; };
 struct sProfile_2950 { sProfSub_2950 sub[10]; };
 extern sProfile_2950 cBELibrary_profileLib_2950[] __asm__("cBELibrary_profileLib");
@@ -311,7 +300,7 @@ bool cBESaveInterface::loadSaveGame(char* buf)
     iface = cBEOptionInterface_getThis();
     cursor += sizeof(sSaveHdr_2758);
     iface->discard();
-    func_0041605C(cBELibrary_highScores, cursor, 2600);
+    func_0041605C_view(cBELibrary_highScores, cursor, 2600);
     cursor += 0xA28;
     iface = (cBEInterface*)cBEScoreInterface::getThis();
     iface->discard();
@@ -332,7 +321,6 @@ bool cBESaveInterface::loadSaveGame(char* buf)
 INCLUDE_ASM("be/beintsavefile", cBESaveInterface_loadSaveProfile);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" char* strncpy(char* dst, const char* src, unsigned int n);
 extern "C" void cBECharProfileDB_restoreVisibleFlags(void* p);
 struct sProfSub_2DE0 { char pad[0x288]; int keep; char pad28C[0xF88 - 0x28C]; };
 struct sProfile_2DE0 { sProfSub_2DE0 sub[10]; };
@@ -390,9 +378,6 @@ bool cBESaveInterface::loadSaveProfile(char* buf, int idx)
 //100%
 INCLUDE_ASM("be/beintsavefile", cBESaveInterface_purgeInterface);
 #ifdef SKIP_ASM
-void cMemMan_free(void*);
-extern void* cBESaveInterface_buffer;
-
 /**
  * Destroys the save interface and frees its save buffer.
  *

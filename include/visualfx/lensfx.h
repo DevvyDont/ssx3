@@ -249,4 +249,8 @@ CHECK_OFFSET(cLensFxMan, unk_6498, 0x6498);
 CHECK_SIZE(cLensFxMan, 0x64A0);
 RETAIL_VTABLE_ALIAS("_vt$10cLensFxMan", "cLensFxMan_vtbl")
 
+cLensFxMan* cLensFxMan_construct();
+extern "C" void cLensFxMan_DrawLens(cLensFxMan* selfv, int i);
+extern "C" void cLensFxMan_SampleLens(cLensFxMan* selfp);
+
 #endif /* VISUALFX_LENSFX_H */

@@ -401,6 +401,8 @@ struct cWScriptMan : public cWScriptManState {
     void* allocateGlobalTable(unsigned int i) __asm__("cWScriptMan_allocateGlobalTable");
     void updateMissionTrick(const tTrickNameDef& src) __asm__("cWScriptMan_updateMissionTrick");
     static int getTheWScriptMan() __asm__("cWScriptMan_getTheWScriptMan");
+
+    static cWScriptMan* TheWScriptMan __asm__("cWScriptMan_TheWScriptMan");
 };
 
 CHECK_OFFSET(cWScriptMan, World, 0x28C);
@@ -411,5 +413,9 @@ CHECK_OFFSET(cWScriptMan, CollectPools, 0x2C0);
 CHECK_OFFSET(cWScriptMan, GlobalTables, 0x3CC);
 CHECK_SIZE(cWScriptMan, 0x498);
 RETAIL_VTABLE_ALIAS("_vt$11cWScriptMan", "cWScriptMan_vtbl")
+
+extern "C" int cCollectPool_collectCount(void* entry);
+extern "C" void cCollectPool_collectInst(void* ep, unsigned int* instIds, int size);
+extern "C" void func_0030C8D8(int init, int prio);
 
 #endif

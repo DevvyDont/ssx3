@@ -63,14 +63,31 @@
 #include "render/lightman.h"
 #include "ui/uiengine.h"
 #include "wscript/wscriptman.h"
+#include "be/beintnewrace.h"
+#include "bx/appman.h"
+#include "bx/bx.h"
+#include "bx/bxutil.h"
+#include "bx/mathconst.h"
+#include "bx/memblockman.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "bx/ps2main.h"
+#include "ealib/threads.h"
+#include "fe/fepopupconfirm.h"
+#include "libc.h"
+#include "online/dnasman.h"
+#include "render/bezierman.h"
+#include "seg/dirtynet.h"
+#include "sound/audiointerface.h"
+#include "ui/uivector.h"
+#include "visualfx/crowdrender2d.h"
+#include "visualfx/visualeffectsman.h"
 
 //100%
 INCLUDE_ASM("main/ssxapp", cSSXApp_cSSXApp);
 #ifdef SKIP_ASM
-extern "C" void* cAppMan_cAppMan(void* self);
 extern "C" void MEM_fill(void* dst, int c, int n);
 extern char* cBXString_EmptyString;
-extern void* cSSXApp_vtbl[];
 
 
 #if RETAIL_VTABLES
@@ -161,8 +178,6 @@ extern "C" cSSXApp* cSSXApp_cSSXApp(cSSXApp* self)
 INCLUDE_ASM("main/ssxapp", cSSXApp_init);
 #ifdef SKIP_ASM
 // PORT: cMemMan_alloc is the game's tagged operator new(size, tag, flags, d); bound by asm label.
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 
 
 // cLoadIndicator with its inline constructor: phase, alpha and locale 0, then an opaque white colour.
@@ -170,12 +185,7 @@ struct cLoadIndicatorNew : cLoadIndicator {
     cLoadIndicatorNew() { phase = 0; alpha = 0; locale = 0; colour = tARGB(1.0f, 1.0f, 1.0f, 1.0f); }
 };
 
-extern void* PadCache;
-extern void* G2D;
-extern char loadicon[];
 extern char str_load[];
-extern "C" void* cGraphicsMan_construct();
-void cBezierMan_construct();
 extern "C" void cSSXApp_parseCommandLine(cSSXApp* self, int argc, char** argv);
 extern "C" void* SHAPE_locate(const char* name, void* list);
 cPreStartScreen* cPreStartScreen_cPreStartScreen(void* p) __asm__("cPreStartScreen_cPreStartScreen__FPv");
@@ -198,13 +208,13 @@ void cSSXApp::init(int argc, char** argv)
     ConsoleConfig = cConsoleConfig::construct();
     cPadCache* volatile pm = (cPadCache*)cMemMan_alloc(12028, "PadCache", 0, 0);
     pm->init();
-    PadCache = pm;
+    PadCache = (cPadCache*)pm;
     cPS2GraphicsMan* graphicsMan = (cPS2GraphicsMan*)cGraphicsMan_construct();
     GrMan = graphicsMan;
     graphicsMan->Init();
     cLightMan::construct();
     cBezierMan_construct();
-    G2D = cMemMan_alloc(1, "2DRender", 0, 0);
+    G2D = (c2DRender*)cMemMan_alloc(1, "2DRender", 0, 0);
     int i;
     for (i = 0; i < 2; i++) {
         int* inputPad = (int*)cMemMan_alloc(676, "InputPad", 0, 0);
@@ -248,7 +258,6 @@ INCLUDE_ASM("main/ssxapp", cSSXApp_loadInputMap);
 // The member cInputMap::loadMapFile takes the length as a void* (its parser's constructor, __15cInputMapParserPvT1,
 // takes two pointers); this caller passes the int size.
 extern "C" void cInputMap_loadMapFile(cInputMap* self, void* data, int size);
-void cMemMan_free(void* p);
 
 
 /**
@@ -487,8 +496,6 @@ INCLUDE_ASM("main/ssxapp", cSSXApp_parseCommandLine);
 #ifdef SKIP_ASM
 extern "C" void* cBXString_operatorE1(void* self, const char* str);
 extern "C" void* cBXString_operatorE(void* self, void* other);
-extern "C" int strcasecmp(const char* a, const char* b);
-extern int cRenderToggles_m_DisableHUD;
 
 #define MAX_7BF0(x, y) ((x) > (y) ? (x) : (y))
 
@@ -500,7 +507,7 @@ extern int cRenderToggles_m_DisableHUD;
  * from the constructor), -nohud clears unk_64 and -autolobby sets unk_74. An option missing its value ends
  * the scan.
  *
- * Finally cRenderToggles_m_DisableHUD is set to (unk_64 == 0), so -nohud sets it.
+ * Finally cRenderToggles::m_DisableHUD is set to (unk_64 == 0), so -nohud sets it.
  *
  * @param argc  number of arguments; argv[0] is skipped
  * @param argv  the arguments
@@ -552,11 +559,10 @@ void cSSXApp::parseCommandLine(int argc, char** argv)
         }
         i++;
     }
-    cRenderToggles_m_DisableHUD = ShowHUD == 0;
+    cRenderToggles::m_DisableHUD = ShowHUD == 0;
 }
 #endif
 
-extern void* PadCache;
 
 //99.9%
 INCLUDE_ASM("main/ssxapp", cSSXApp_flush__Fv);
@@ -578,9 +584,6 @@ int cSSXApp::flush()
 //100%
 INCLUDE_ASM("main/ssxapp", cSSXApp_preUpdate);
 #ifdef SKIP_ASM
-extern void* PadCache;
-extern void* Keyboard;
-
 /**
  * Starts a frame's input: when the pad cache has a new sample, updates the network and keyboard and feeds the
  * pads.
@@ -628,7 +631,6 @@ void cSSXApp::timerCallback()
 }
 #endif
 
-void* cMCOverlayManager_getManager();
 
 //100%
 INCLUDE_ASM("main/ssxapp", cSSXApp_getMCManager);
@@ -647,7 +649,6 @@ void* cSSXApp::getMCManager()
 //100%
 INCLUDE_ASM("main/ssxapp", cSSXApp_hasMCManager);
 #ifdef SKIP_ASM
-
 /**
  * Asks whether the memory card overlay manager exists: calls cMCOverlayManager_hasManager, which tests cMCOverlayManager_instance.
  *
@@ -661,12 +662,9 @@ void cSSXApp::hasMCManager() {
 //100%
 INCLUDE_ASM("main/ssxapp", cSSXApp_purge);
 #ifdef SKIP_ASM
-void operator_delete(int* p);
 extern "C" void FILESYS_delbigsync(int bighandle, int priority);
 // PORT: WORLDTRIGGERMANAGER_DeInit is declared (void*) but never reads it; this caller passes nothing.
 extern "C" void WORLDTRIGGERMANAGER_DeInit_noarg() __asm__("WORLDTRIGGERMANAGER_DeInit");
-extern "C" void SSXAUDIO_DeInit();
-extern void* PadCache;
 
 /**
  * Shuts the application down: frees what init and initload created and closes the big files.
@@ -739,7 +737,6 @@ void cSSXApp::purge()
 //100%
 INCLUDE_ASM("main/ssxapp", cSSXApp_startGameLoad);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" cGame* cGame_cGame(void* self);
 
 /**
@@ -765,21 +762,20 @@ void cSSXApp::startGameLoad()
 //100%
 INCLUDE_ASM("main/ssxapp", cSSXApp_startFELoad);
 #ifdef SKIP_ASM
-extern int cFEPopupConfirm_mUsePreFE;
 extern "C" cRealFE* cRealFE_cRealFE(void* p);
 extern "C" cDebugFE* cDebugFE_cDebugFE(void* p);
 
 /**
  * Starts the front-end module: creates the real or the debug front end and queues it as the next module.
  *
- * Clears cFEPopupConfirm_mUsePreFE, then builds the 0xB5AE0-byte real front end (RealFE) when unk_60 is set, as the
+ * Clears cFEPopupConfirm::mUsePreFE, then builds the 0xB5AE0-byte real front end (RealFE) when unk_60 is set, as the
  * constructor leaves it, or else the 0x238-byte debug front end (DebugFE); both are tagged "FEModule".
  */
 void cSSXApp::startFELoad()
 {
     PC_HOOK(fe_start, this); // PC: location 22 restored when the game module ends (pc/tracks/location.cpp)
     PC_HOOK(race_boot, this); // PC: the boot's profiles for online races, at the first start (pc/net/race.cpp)
-    cFEPopupConfirm_mUsePreFE = 0;
+    cFEPopupConfirm::mUsePreFE = 0;
 #ifdef HOST
     {   // the debug front end: SSX3_DEBUGFE, or a descriptor race (SSX3_RACE; a net client, SSX3_CONNECT: pc/net/)
         extern const char* GfxGetEnv(const char* name);
@@ -810,29 +806,15 @@ void cSSXApp::startFELoad()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("main/ssxapp", cSSXApp_initload);
 #ifdef SKIP_ASM
-extern "C" void initOnline();
-extern "C" int BXFILE_exists(const char* name);
 extern "C" int FILESYS_addbigsync(const char* name, int a1, int a2, void* out);
-extern "C" void dnas_addOverlayArchive();
 extern "C" void* cSSXScriptEngine_cSSXScriptEngine(void* self);
-int GetHashValue32(const char* s) __asm__("GetHashValue32__FPc");
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern "C" void SSXAUDIO_Init(int a);
-extern "C" void setLoaderThreadPriority();
-void WORLDTRIGGERMANAGER_Init();
-extern "C" int strcmp(const void* a, const void* b);
 
-extern char* cSSXApp_modelBigFileName;
-extern char* cSSXApp_rewardsBigFileName;
-extern char* cSSXApp_textureBigFileTable[];
-extern int cBENewRaceInterface_commandLineTrack;
 
-extern tBEOptionDB cBEOptionInterface_mOption;
 
 // The option block by value, as be/bedbreward's getOptions returns it (retail copies all 0x288 bytes per read).
 static inline tBEOptionDB getOptions()
 {
-    return cBEOptionInterface_mOption;
+    return cBEOptionInterface::mOption;
 }
 
 /**
@@ -844,7 +826,7 @@ static inline tBEOptionDB getOptions()
  *
  * Then applies the BE options and the locale, builds GameAnimMap and AnimDataBase, starts audio with the
  * saved volumes, inits the world triggers, and copies a non-empty CommandLineTrack into the string
- * cBENewRaceInterface_commandLineTrack.
+ * cBENewRaceInterface::commandLineTrack.
  */
 void cSSXApp::initload()
 {
@@ -863,11 +845,11 @@ void cSSXApp::initload()
     }
     dnas_addOverlayArchive();
     FILESYS_addbigsync("data/scripts/scdat.big", 0, 100, &mScriptDataBigFile);
-    FILESYS_addbigsync(cSSXApp_modelBigFileName, 0, 100, &mModelBigFile);
+    FILESYS_addbigsync(cSSXApp::modelBigFileName, 0, 100, &mModelBigFile);
     for (int i = 0; i < 11; i++) {
-        FILESYS_addbigsync(cSSXApp_textureBigFileTable[i], 0, 100, &mTextureBigFile[i]);
+        FILESYS_addbigsync(cSSXApp::textureBigFileTable[i], 0, 100, &mTextureBigFile[i]);
     }
-    FILESYS_addbigsync(cSSXApp_rewardsBigFileName, 0, 100, &mRewardsBigFile);
+    FILESYS_addbigsync(cSSXApp::rewardsBigFileName, 0, 100, &mRewardsBigFile);
 #if RETAIL_VTABLES
     cSSXScriptEngine* sm = (cSSXScriptEngine*)cSSXScriptEngine_cSSXScriptEngine(
             cMemMan_alloc(2640, "ScriptEngine", 0, 0));
@@ -894,7 +876,7 @@ void cSSXApp::initload()
     GameAnimMap->initMap();
     AnimDataBase = new ("AnimDataBase", 0, 0) cAnimDataBase;
     cBE::getBE()->getInterface(4);
-    SSXAUDIO_Init(cAudioInterface_bxAudio()->BEAudioModeToAudioMode(cBEOptionInterface_mOption.iSoundMode));
+    SSXAUDIO_Init(cAudioInterface_bxAudio()->BEAudioModeToAudioMode(cBEOptionInterface::mOption.iSoundMode));
     setLoaderThreadPriority();
     cAudioInterface_bxAudio()->ApplyMusicVolume(getOptions().iRadioBigVolume);
     cAudioInterface_bxAudio()->SetSFXVolume(getOptions().iSFXVolume);
@@ -904,7 +886,7 @@ void cSSXApp::initload()
     WORLDTRIGGERMANAGER_Init();
     if (strcmp(CommandLineTrack.Str, "")) {
         cBE::getBE()->getInterface(0);
-        cBXString_operatorE1(&cBENewRaceInterface_commandLineTrack, CommandLineTrack.Str);
+        cBXString_operatorE1(&cBENewRaceInterface::commandLineTrack, CommandLineTrack.Str);
     }
 }
 #endif
@@ -932,8 +914,8 @@ static inline int optLanguage_228A78(sOptions_228A78 o)
  * Creates the front-end locale if needed and sets it to the language chosen in the options.
  *
  * Allocates the 0xC0-byte "FELocale" on first use, passes the options' language field (bits 22-24 of
- * cBEOptionInterface_mOption) to its setLanguage (vtable slot 3), then calls cFELocale_loadCommon() on it. BE interface
- * 4 is fetched and unused.
+ * cBEOptionInterface::mOption) to its setLanguage (vtable slot 3), then calls cFELocale_loadCommon() on it. BE
+ * interface 4 is fetched and unused.
  */
 void cSSXApp::initLocale()
 {
@@ -959,7 +941,6 @@ void cSSXApp::initLocale()
 #endif
 
 extern "C" void WORLDTRIGGERMANAGER_DeInit(void* self);
-extern "C" void SSXAUDIO_DeInit();
 
 
 //99.95%
@@ -983,19 +964,17 @@ void cSSXApp::loadexecpurge()
 //100%
 INCLUDE_ASM("main/ssxapp", cSSXApp_activateBEOptions);
 #ifdef SKIP_ASM
-extern tBEOptionDB cBEOptionInterface_mOption;
-
 // The option block by value, as be/bedbreward's getOptions returns it (retail copies all 0x288 bytes per read).
 static inline tBEOptionDB GetOptions_228C08()
 {
-    return cBEOptionInterface_mOption;
+    return cBEOptionInterface::mOption;
 }
 
 /**
  * Applies the saved display options to the graphics manager: the TV display format and the screen offset.
  *
- * Passes the options' 2-bit display format (iUseWidescreen of cBEOptionInterface_mOption; values above 2 count as 0) to
- * GrMan's slot 40 (0 normal, 1 letterbox, 2 widescreen, by the scales cPS2GraphicsMan_SetTVDisplayFormat sets), then
+ * Passes the options' 2-bit display format (iUseWidescreen of cBEOptionInterface::mOption; values above 2 count as 0)
+ * to GrMan's slot 40 (0 normal, 1 letterbox, 2 widescreen, by the scales cPS2GraphicsMan_SetTVDisplayFormat sets), then
  * iHzDelta and iVtDelta to slot 12 (SetScreenOffset), the screen x and y offset.
  */
 void cSSXApp::activateBEOptions()
@@ -1030,20 +1009,15 @@ void cSSXApp::activateBEOptions()
 //100%
 INCLUDE_ASM("main/ssxapp", initOnline);
 #ifdef SKIP_ASM
-extern int bxIop_instance;
-extern int EnableOnline;
+extern int bxIop_instance_view __asm__("bxIop_instance");
 extern char str_hub_1[];
 extern char str_mem_96KB[];
 extern char str_no_auto[];
 extern char str_rpc_0[];
-extern "C" int bxIop_loadModule(int loader, const char* name, int flags, int argLen, const char* args);
+int bxIop_loadModule_view(int loader, const char* name, int flags, int argLen,
+                          const char* args) __asm__("bxIop_loadModule");
 extern "C" void bxIop_installPowerOffHandler(int loader);
 extern "C" void bxIop_loadMsifrpc(int loader);
-extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern "C" void THREAD_yieldticks(int ticks);
-extern "C" void func_0040B130(int a);
-extern "C" void voipRpc_bind();
-extern "C" void voipRpc_unbind();
 
 /**
  * Loads the IOP modules for USB, the keyboard, the network adapter, the modem and voice chat.
@@ -1058,37 +1032,37 @@ extern "C" void voipRpc_unbind();
 extern "C" void initOnline()
 {
     char buf[0x100];
-    bxIop_loadModule(bxIop_instance, "USBD.IRX", 0, 43, str_hub_1);
+    bxIop_loadModule_view(bxIop_instance_view, "USBD.IRX", 0, 43, str_hub_1);
     int ok = 0;
-    bxIop_loadModule(bxIop_instance, "USBKB.IRX", 0, 0x10, "keybd=2");
-    bxIop_loadModule(bxIop_instance, "DEV9.IRX", 0, 0, 0);
-    bxIop_installPowerOffHandler(bxIop_instance);
-    bxIop_loadModule(bxIop_instance, "INET.IRX", 1, 18, str_mem_96KB);
+    bxIop_loadModule_view(bxIop_instance_view, "USBKB.IRX", 0, 0x10, "keybd=2");
+    bxIop_loadModule_view(bxIop_instance_view, "DEV9.IRX", 0, 0, 0);
+    bxIop_installPowerOffHandler(bxIop_instance_view);
+    bxIop_loadModule_view(bxIop_instance_view, "INET.IRX", 1, 18, str_mem_96KB);
     int n = sprintf(buf, "icon=%sCNF\\SYS_NET.ICO%s%ciconsys=%sCNF\\ICON.SYS%s", "cdrom0:\\", ";1", 0, "cdrom0:\\",
                     ";1");
-    bxIop_loadModule(bxIop_instance, "NETCNF.IRX", 1, n + 1, buf);
-    bxIop_loadModule(bxIop_instance, "INETCTL.IRX", 1, 20, str_no_auto);
+    bxIop_loadModule_view(bxIop_instance_view, "NETCNF.IRX", 1, n + 1, buf);
+    bxIop_loadModule_view(bxIop_instance_view, "INETCTL.IRX", 1, 20, str_no_auto);
     EnableOnline = 0;
-    if (bxIop_loadModule(bxIop_instance, "SMAP.IRX", 0, 0, 0) >= 0) {
+    if (bxIop_loadModule_view(bxIop_instance_view, "SMAP.IRX", 0, 0, 0) >= 0) {
         EnableOnline = 1;
         ok = 1;
     }
-    bxIop_loadModule(bxIop_instance, "PPP.IRX", 1, 0, 0);
+    bxIop_loadModule_view(bxIop_instance_view, "PPP.IRX", 1, 0, 0);
     n = sprintf(buf, "dial=%sCNF\\DIAL_SPD.CNF%s%c-nogci", "cdrom0:\\", ";1", 0);
-    if (bxIop_loadModule(bxIop_instance, "SPDUART.IRX", 0, n + 1, buf) >= 0) {
+    if (bxIop_loadModule_view(bxIop_instance_view, "SPDUART.IRX", 0, n + 1, buf) >= 0) {
         EnableOnline = 1;
     }
     if (EnableOnline && ok) {
-        bxIop_loadModule(bxIop_instance, "PPPOE.IRX", 1, 0, 0);
+        bxIop_loadModule_view(bxIop_instance_view, "PPPOE.IRX", 1, 0, 0);
     }
     THREAD_yieldticks(10);
     if (EnableOnline) {
-        bxIop_loadMsifrpc(bxIop_instance);
-        bxIop_loadModule(bxIop_instance, "LIBNET.IRX", 1, 0, 0);
+        bxIop_loadMsifrpc(bxIop_instance_view);
+        bxIop_loadModule_view(bxIop_instance_view, "LIBNET.IRX", 1, 0, 0);
         func_0040B130(0);
-        bxIop_loadModule(bxIop_instance, "DRTYSCKF.IRX", 1, 0, 0);
-        bxIop_loadModule(bxIop_instance, "LGAUD.IRX", 0, 18, str_rpc_0);
-        if (bxIop_loadModule(bxIop_instance, "VOIPF.IRX", 0, 0, 0) >= 0) {
+        bxIop_loadModule_view(bxIop_instance_view, "DRTYSCKF.IRX", 1, 0, 0);
+        bxIop_loadModule_view(bxIop_instance_view, "LGAUD.IRX", 0, 18, str_rpc_0);
+        if (bxIop_loadModule_view(bxIop_instance_view, "VOIPF.IRX", 0, 0, 0) >= 0) {
             voipRpc_bind();
         } else {
             voipRpc_unbind();
@@ -1103,9 +1077,7 @@ INCLUDE_ASM("main/ssxapp", __11cCrowdMan2d);
 #ifdef SKIP_ASM
 extern "C" void cCrowdMan2d_resetSlots(cCrowdMan2d* self);
 // The ctor's retail name mangles an int parameter; it receives the allocated block.
-void* cCrowdRender2D_cCrowdRender2D(void* mem) __asm__("cCrowdRender2D_cCrowdRender2D__Fi");
-void* cCrowdRender2D_constructCrowdAnim2D(void* r);
-extern int TheCrowdMan2d;
+extern int TheCrowdMan2d_view __asm__("TheCrowdMan2d");
 
 inline void* operator new[](unsigned int, void* p) { return p; }
 
@@ -1156,8 +1128,9 @@ cCrowdMan2d::cCrowdMan2d()
     new ((char*)&mQuad[0]) sCrowdSlot_229180[128];
     new ((char*)&mMarker[0]) sCrowdRest_229180[40];
     // PORT: the singleton pointer is held in an int global
-    TheCrowdMan2d = (int)this;
-    mpRender = (cCrowdRender2D*)cCrowdRender2D_cCrowdRender2D(cMemMan_alloc(0x10, "cCrowdRender2D", 0x20000000, 0));
+    TheCrowdMan2d_view = (int)this;
+    mpRender = (cCrowdRender2D*)cCrowdRender2D_cCrowdRender2D(
+            (int*)cMemMan_alloc(0x10, "cCrowdRender2D", 0x20000000, 0));
     char* anim = (char*)cCrowdRender2D_constructCrowdAnim2D(mpRender);
     mpAnim = (cCrowdAnim2D*)anim;
     cCrowdMan2d_sharedPose_229180[0].f0 = AnimCount_229180(anim);
@@ -1175,9 +1148,6 @@ cCrowdMan2d::cCrowdMan2d()
 INCLUDE_ASM("main/ssxapp", _$_11cCrowdMan2d);
 #ifdef SKIP_ASM
 extern "C" void cCrowdMan2d_releaseAllQuads(cCrowdMan2d* self);
-extern int TheCrowdMan2d;
-void operator_delete(int* p);
-void cCrowdRender2D__cCrowdRender2D(int* self, int flags);
 
 /**
  * Destroys the 2D crowd manager: releases every slot, clears the singleton TheCrowdMan2d, frees the animation (+0x4),
@@ -1189,7 +1159,7 @@ cCrowdMan2d::~cCrowdMan2d()
 {
     releaseAllQuads();
     int* crowdAnim = (int*)mpAnim;
-    TheCrowdMan2d = 0;
+    TheCrowdMan2d_view = 0;
     operator_delete(crowdAnim);
     int* renderer = *(int**)this;
     if (renderer != 0) {
@@ -1201,11 +1171,6 @@ cCrowdMan2d::~cCrowdMan2d()
 //100%
 INCLUDE_ASM("main/ssxapp", cCrowdMan2d_resetSlots);
 #ifdef SKIP_ASM
-extern "C" void MEM_fill(void* dst, int c, int n);
-unsigned int BXrand();
-
-
-
 /**
  * Resets the 2D crowd manager's slots and markers.
  *
@@ -1318,9 +1283,6 @@ void cCrowdMan2d::update()
 //100%
 INCLUDE_ASM("main/ssxapp", cCrowdMan2d_spawnMarkers);
 #ifdef SKIP_ASM
-unsigned int BXrand();
-
-
 static inline float randf_229530()
 {
     union { int i; float f; } u;
@@ -1768,7 +1730,6 @@ struct sV4_229BA8 {
 };
 
 
-extern sDrawState sDrawState_s_defaultDrawState_229BA8 __asm__("sDrawState_s_defaultDrawState");
 
 
 static inline int GetTexId_229BA8(cPS2GraphicsMan* g, int i)
@@ -1825,7 +1786,7 @@ void cCrowdMan2d::renderMarkers()
                 pushed = 1;
                 ps2GraphicsMan->m_pCurrentDrawState[1] = ps2GraphicsMan->m_pCurrentDrawState[0];
                 ps2GraphicsMan->m_pCurrentDrawState++;
-                *ps2GraphicsMan->m_pCurrentDrawState = sDrawState_s_defaultDrawState_229BA8;
+                *ps2GraphicsMan->m_pCurrentDrawState = sDrawState::s_defaultDrawState;
                 ps2GraphicsMan->m_pCurrentDrawState->m_textureState.m_texid[0] = GetTexId_229BA8(ps2GraphicsMan, 14);
                 set0_229BA8(ps2GraphicsMan, 0xC, 2, 3);
                 SetBits_229BA8(&(*(int*)&ps2GraphicsMan->m_pCurrentDrawState->m_bitGroups[1]), 0x400000, 0x400000);
@@ -1867,8 +1828,6 @@ void cCrowdMan2d::writeToReplayFrame(cBxReplayFrame* stream)
 //100%
 INCLUDE_ASM("main/ssxapp", cCrowdMan2d_readFromReplayFrame);
 #ifdef SKIP_ASM
-extern "C" void cCrowdMan2d_placeQuad(void* self, int slot, int a1);
-
 // Serialisation stream (a replay frame): write(buf, size) is its first virtual, read(buf, size) its second.
 struct sCrowdId_229E58 {
     unsigned int id;
@@ -2404,8 +2363,6 @@ void FrustumIntersector::AddAllPatchesCrossing(CellClipT* list, int count)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("main/ssxapp", FrustumIntersector_AddAllTypedCrossing);
 #ifdef SKIP_ASM
-
-
 extern "C" void FrustumIntersector_crossingfogvolume(void* self, cTypedSpaceNode* node, int arg);
 
 /**
@@ -2705,7 +2662,6 @@ void FrustumIntersector::AddAllTypedInside(CellClipT* list, int count)
 INCLUDE_ASM("main/ssxapp", FrustumCallback_operatorCall);
 #ifdef SKIP_ASM
 extern char D_948[];
-extern t4Vector FrustumCallback_cellBoxExtents[2];
 
 
 
@@ -2779,14 +2735,14 @@ static inline void boxResult_A830(int* r)
  * The context @p vctx holds the world view being built (+0x0), the clip-plane source (+0x4: plane count at +0x10C,
  * planes at +0x8 in 8-byte steps), the mask of planes still to test (+0x8) and an inside flag (+0xC). A cell's size is
  * 2^level (built from the float exponent). Unless the parent was fully inside, the cell box goes through the VU0
- * box-vs-frustum microprogram at 0x570 (matrices at FrustumCallback_cellBoxExtents and the view's +0x10; GMClipCodes): GM_CLIPCODE_OUTSIDE
- * returns, GM_CLIPCODE_CROSSING is partly inside, GM_CLIPCODE_INSIDE is inside. With a non-zero mask the cell's
- * bounding sphere (center at the cell middle, radius 1.2124 * size) is then tested against each masked plane by the
- * microprogram at D_948: 0 culls the cell, and planes the sphere is wholly in front of are cleared from the mask. A
- * fully-inside cell is appended (node, mask) to the list at +0x98 (count +0x94) and its children are visited with the
- * inside flag set; a partly-inside one goes to the list at +0x109C (count +0x1098) and its children are box-tested
- * again. Children are visited unless the level is kLeafLevel (11); child index bit 2 is +x, bit 1 +y, bit 0 +z. No list
- * bounds checks.
+ * box-vs-frustum microprogram at 0x570 (matrices at FrustumCallback::cellBoxExtents and the view's +0x10;
+ * GMClipCodes): GM_CLIPCODE_OUTSIDE returns, GM_CLIPCODE_CROSSING is partly inside, GM_CLIPCODE_INSIDE is inside. With
+ * a non-zero mask the cell's bounding sphere (center at the cell middle, radius 1.2124 * size) is then tested against
+ * each masked plane by the microprogram at D_948: 0 culls the cell, and planes the sphere is wholly in front of are
+ * cleared from the mask. A fully-inside cell is appended (node, mask) to the list at +0x98 (count +0x94) and its
+ * children are visited with the inside flag set; a partly-inside one goes to the list at +0x109C (count +0x1098) and
+ * its children are box-tested again. Children are visited unless the level is kLeafLevel (11); child index bit 2 is
+ * +x, bit 1 +y, bit 0 +z. No list bounds checks.
  *
  * @param vctx  the cull context (view, plane source, plane mask, inside flag)
  * @param vnode  the octree node (eight child pointers)
@@ -2828,18 +2784,18 @@ extern "C" void FrustumCallback_operatorCall(void* vctx, void* vnode, void* vcfg
             "vmaddw.xyz $vf16, $vf3, $vf1w\n"
             "vcallms   0x570\n"
             :
-            : "r"(vec), "r"(FrustumCallback_cellBoxExtents), "r"((char*)&ctx->intersector->VFIntersect)
+            : "r"(vec), "r"(FrustumCallback::cellBoxExtents), "r"((char*)&ctx->intersector->VFIntersect)
             : "memory");
 #else
         // the cell's box: (corner + extent) * size in cell units, summed as the PS2's vmulaw / vmaddw pair does
         float boxSize = cellScale_A830(cfg->level);
         t4Vector boxMin, boxMax;
-        boxMin.x = (float)cfg->x * boxSize + FrustumCallback_cellBoxExtents[0].x * boxSize;
-        boxMin.y = (float)cfg->y * boxSize + FrustumCallback_cellBoxExtents[0].y * boxSize;
-        boxMin.z = (float)cfg->z * boxSize + FrustumCallback_cellBoxExtents[0].z * boxSize;
-        boxMax.x = (float)cfg->x * boxSize + FrustumCallback_cellBoxExtents[1].x * boxSize;
-        boxMax.y = (float)cfg->y * boxSize + FrustumCallback_cellBoxExtents[1].y * boxSize;
-        boxMax.z = (float)cfg->z * boxSize + FrustumCallback_cellBoxExtents[1].z * boxSize;
+        boxMin.x = (float)cfg->x * boxSize + FrustumCallback::cellBoxExtents[0].x * boxSize;
+        boxMin.y = (float)cfg->y * boxSize + FrustumCallback::cellBoxExtents[0].y * boxSize;
+        boxMin.z = (float)cfg->z * boxSize + FrustumCallback::cellBoxExtents[0].z * boxSize;
+        boxMax.x = (float)cfg->x * boxSize + FrustumCallback::cellBoxExtents[1].x * boxSize;
+        boxMax.y = (float)cfg->y * boxSize + FrustumCallback::cellBoxExtents[1].y * boxSize;
+        boxMax.z = (float)cfg->z * boxSize + FrustumCallback::cellBoxExtents[1].z * boxSize;
         Vu0BoxClipCodes cellClip = Vu0ClipBox(ctx->intersector->VFIntersect, boxMin, boxMax);
         if (cellClip.everyCorner != 0)
             cullResult = GM_CLIPCODE_OUTSIDE;
@@ -2938,12 +2894,6 @@ extern "C" void FrustumCallback_operatorCall(void* vctx, void* vnode, void* vcfg
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("main/ssxapp", __18FrustumIntersectorP7cBXNashP13cOcclusionManPC9tBoundBoxP6cWorld);
 #ifdef SKIP_ASM
-extern "C" void vu0_storeTwoMatrices(const t4Matrix* a, const t4Matrix* b);
-void func_00229F80(void* p);
-extern "C" void FrustumCallback_operatorCall(void* ctx, void* data, void* cfg);
-
-
-
 static inline void Load_22ADD8(FrustumCallback* callback, nash_Cell* root, nash_Octant* octant)
 {
     if (root) {
@@ -3049,8 +2999,6 @@ FrustumIntersector::FrustumIntersector(cBXNash* nash, cOcclusionMan* occlusionMa
 INCLUDE_ASM("main/ssxapp", cGame_render);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void cGame_renderVideo(void* self);
-extern "C" void t4mat_invert(void* m);
 extern "C" void cSSXAudio_Update(void* snd, float dt, int a2);
 
 struct sBox_22B008 {
@@ -3058,8 +3006,6 @@ struct sBox_22B008 {
     t4Vector max;
 };
 
-extern sDrawState sDrawState_s_defaultDrawState_22B008 __asm__("sDrawState_s_defaultDrawState");
-extern t4Matrix t4mat_Identity_22B008 __asm__("t4mat_Identity");
 
 // A game camera (cCamera) by cSimpleCamera's retail offsets: View, Near, Far and CamMat. The host's cSimpleCamera has
 // its vptr at 0 (g++ 2.95 put it at 0x90), which moves these members up: hostVptr stands for it there.
@@ -3223,7 +3169,7 @@ static inline bool IsReady_22B008(cGame* self)
  * near or far distance), gathers the visible world (FrustumIntersector::FrustumIntersector with BXNash, OcclusionMan
  * and World), and draws cGame_renderBuckets, CrowdMan2d, CrowdMan3d, MultiParticleMan, the AI (riders, slot 4),
  * models, fog volumes, light halos and patches. Then a 640x480 2D pass: DebugFont at 0.8 scale, MenuSys when active,
- * the UI engine and WScriptMan (unless cRenderToggles_m_DisableHUD), the script engine, LoadIndicator, GrMan slot 20,
+ * the UI engine and WScriptMan (unless cRenderToggles::m_DisableHUD), the script engine, LoadIndicator, GrMan slot 20,
  * the audio update for mUpdateTick / 60 seconds and the world triggers; clears mUpdateTick.
  *
  * @return false when GrMan's slot 17 returns 0, otherwise true
@@ -3365,7 +3311,7 @@ bool cGame::render()
 #endif /* RETAIL_VTABLES */
     }
     GrMan->SetViewportOrthographic(0.0f, 0.0f, 640.0f, 480.0f, 0.0f, 1.0f, 0, 0);
-    GrMan->SetView1(t4mat_Identity_22B008);
+    GrMan->SetView1(t4mat_Identity);
     GrMan->m_pCurrentDrawState->m_bitGroups[2] = ((int)GrMan->m_pCurrentDrawState->m_bitGroups[2] & ~0x3E0) | 0x300;
     GrMan->m_pCurrentDrawState->m_bitGroups[1] = ((int)GrMan->m_pCurrentDrawState->m_bitGroups[1] & ~0x7C) | 0x14;
     cFont* hud = DebugFont;
@@ -3378,12 +3324,12 @@ bool cGame::render()
         DebugFont->ShadowOffset = t2Vector(2.0f, 2.0f);
         DebugFont->Color = tARGB(1.0f, 0.8f, 0.8f, 0.0f);
     }
-    *GrMan->m_pCurrentDrawState = sDrawState_s_defaultDrawState_22B008;
+    *GrMan->m_pCurrentDrawState = sDrawState::s_defaultDrawState;
     GrMan->m_pCurrentDrawState->m_bitGroups[2] = ((int)GrMan->m_pCurrentDrawState->m_bitGroups[2] & ~0x3E0) | 0x300;
     GrMan->m_pCurrentDrawState->m_bitGroups[1] = ((int)GrMan->m_pCurrentDrawState->m_bitGroups[1] & ~0x7C) | 0x14;
     DebugFont->ShadowOffset = t2Vector(2.0f, 2.0f);
     DebugFont->Color = tARGB(1.0f, 0.8f, 0.8f, 0.0f);
-    if (cRenderToggles_m_DisableHUD == 0) {
+    if (cRenderToggles::m_DisableHUD == 0) {
         DebugFont->ShadowOffset = t2Vector(0.0f, 0.0f);
         UI->render2D();
         WScriptMan->render();

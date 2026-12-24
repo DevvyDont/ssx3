@@ -123,7 +123,7 @@ static inline void raiseMarker_2018A8(sMapTmpl_2018A8* self, char* item, char* n
 static void MapCloseCareer()
 {
     cOVStateManager_mStatus = 3;
-    if (cUITemplate_MAP_mMapStyle == 2) {
+    if (cUITemplate_MAP::mMapStyle == 2) {
         cPauseState_StackIdx--;
         cPauseState_Flags = cPauseState_FlagsTable[cPauseState_Stack[cPauseState_StackIdx]];
     }
@@ -143,7 +143,7 @@ extern "C" int cUITemplate_MAP_onWidgetEvent_r(sMapTmpl_2018A8* self, char* item
         return 0;
     switch (input) {
     case 5:
-        switch (cUITemplate_MAP_mMapState) {
+        switch (cUITemplate_MAP::mMapState) {
         case 0:
             if (self->popup == 0) {
                 if (*(int*)(item + 0x18) < 3 && self->peakUnlocked[*(int*)(item + 0x18)] != 0) {
@@ -156,7 +156,7 @@ extern "C" int cUITemplate_MAP_onWidgetEvent_r(sMapTmpl_2018A8* self, char* item
                         check = 1;
                         arg = 0x10;
                     }
-                    if (check && func_00145D38(iface1, 0, arg) != 0 && cUITemplate_MAP_mMapStyle >= 2) {
+                    if (check && func_00145D38(iface1, 0, arg) != 0 && cUITemplate_MAP::mMapStyle >= 2) {
                         int i = *(int*)(item + 0x18);
                         if (i == 1) {
                             self->desc = D_00478D38_18A8[i][4];
@@ -166,7 +166,7 @@ extern "C" int cUITemplate_MAP_onWidgetEvent_r(sMapTmpl_2018A8* self, char* item
                         self->popup = 1;
                         cUITemplate_MAP_setShowInfo_raw(self, 0);
                         cUITemplate_MAP_setupPeakInfo_raw(self);
-                        cUITemplate_MAP_setupMenuFocus_raw(self, cUITemplate_MAP_mMapState);
+                        cUITemplate_MAP_setupMenuFocus_raw(self, cUITemplate_MAP::mMapState);
                         cUITemplate_MAP_setupLayout_raw(self);
                         cUITemplate_MAP_setupPopup_raw((char*)self);
                     } else {
@@ -201,7 +201,7 @@ extern "C" int cUITemplate_MAP_onWidgetEvent_r(sMapTmpl_2018A8* self, char* item
                         SSXApp->Game->mCurrentState->mOverlayDone = 1;
                     }
                     cOVStateManager_mStatus = 3;
-                    if (cUITemplate_MAP_mMapStyle == 2) {
+                    if (cUITemplate_MAP::mMapStyle == 2) {
                         cPauseState_StackIdx--;
                         cPauseState_Flags = cPauseState_FlagsTable[cPauseState_Stack[cPauseState_StackIdx]];
                     }
@@ -209,7 +209,7 @@ extern "C" int cUITemplate_MAP_onWidgetEvent_r(sMapTmpl_2018A8* self, char* item
                     func_0028F558(func_0028B180(), self->desc.w[0]);
                 } else {
                     self->popup = 0;
-                    cUITemplate_MAP_setupMenuFocus_raw(self, cUITemplate_MAP_mMapState);
+                    cUITemplate_MAP_setupMenuFocus_raw(self, cUITemplate_MAP::mMapState);
                     cUITemplate_MAP_setupLayout_raw(self);
                     cUITemplate_MAP_setupPopup_raw((char*)self);
                 }
@@ -227,10 +227,10 @@ extern "C" int cUITemplate_MAP_onWidgetEvent_r(sMapTmpl_2018A8* self, char* item
             }
             return 0;
         case 2:
-            if (cUITemplate_MAP_mMapStyle < 2 && self->eventUnlocked[cUITemplate_MAP_mPeak][cUITemplate_MAP_mSelectedEvent][*(int*)(item + 0x18)] != 0) {
+            if (cUITemplate_MAP::mMapStyle < 2 && self->eventUnlocked[cUITemplate_MAP_mPeak][cUITemplate_MAP_mSelectedEvent][*(int*)(item + 0x18)] != 0) {
                 cBEInterface* race = (cBEInterface*)cBE_getInterface_Fv_raw(*(void**)((char*)SSXApp + 0x78), 0);
                 snd->playSound(6);
-                if (cUITemplate_MAP_mMapStyle == 1)
+                if (cUITemplate_MAP::mMapStyle == 1)
                     cBE_setState(0);
                 sRewardDesc_0388_18A8 desc = func_00200388(cUITemplate_MAP_mPeak, *(int*)(item + 0x18), cUITemplate_MAP_mSelectedEvent);
                 sGameState_2018A8* gs = GS_2018A8();
@@ -240,7 +240,7 @@ extern "C" int cUITemplate_MAP_onWidgetEvent_r(sMapTmpl_2018A8* self, char* item
                 cBENewRaceInterface_setGameMode(race, desc.w[1]);
                 cBENewRaceInterface_setGameEvent(race, desc.w[2]);
                 race->submit();
-                if (cUITemplate_MAP_mMapStyle == 1) {
+                if (cUITemplate_MAP::mMapStyle == 1) {
                     if (old != gs->mode)
                         MEM_fill(cBERules_mRules, 0, 0x20);
                     cGame_exit(*(void**)((char*)SSXApp + 0x84), 1);
@@ -271,7 +271,7 @@ extern "C" int cUITemplate_MAP_onWidgetEvent_r(sMapTmpl_2018A8* self, char* item
                         cBENewRaceInterface_setGameEvent(race, 0xC);
                         race->submit();
                     }
-                    if (cUITemplate_MAP_mMapStyle - 3 < 2) {
+                    if (cUITemplate_MAP::mMapStyle - 3 < 2) {
                         cGame* game = SSXApp->Game;
                         if (game->mCurrentStateID == kGFSM_UserSelect) {
                             cGFUserSelectState* st = (cGFUserSelectState*)game->mCurrentState;
@@ -298,7 +298,7 @@ extern "C" int cUITemplate_MAP_onWidgetEvent_r(sMapTmpl_2018A8* self, char* item
                     break;
                 }
                 self->popup = 0;
-                cUITemplate_MAP_setupMenuFocus_raw(self, cUITemplate_MAP_mMapState);
+                cUITemplate_MAP_setupMenuFocus_raw(self, cUITemplate_MAP::mMapState);
                 cUITemplate_MAP_setupLayout_raw(self);
                 cUITemplate_MAP_setupPopup_raw((char*)self);
                 break;
@@ -309,7 +309,7 @@ extern "C" int cUITemplate_MAP_onWidgetEvent_r(sMapTmpl_2018A8* self, char* item
                 self->popup = 1;
                 cUITemplate_MAP_setShowInfo_raw(self, 0);
                 *d = func_00200388(cUITemplate_MAP_mPeak, *(int*)(item + 0x18), cUITemplate_MAP_mSelectedEvent);
-                cUITemplate_MAP_setupMenuFocus_raw(self, cUITemplate_MAP_mMapState);
+                cUITemplate_MAP_setupMenuFocus_raw(self, cUITemplate_MAP::mMapState);
                 cUITemplate_MAP_setupLayout_raw(self);
                 cUITemplate_MAP_setupPopup_raw((char*)self);
                 break;
@@ -321,12 +321,12 @@ extern "C" int cUITemplate_MAP_onWidgetEvent_r(sMapTmpl_2018A8* self, char* item
     case 6:
         if (self->popup != 0) {
             self->popup = 0;
-            cUITemplate_MAP_setupMenuFocus_raw(self, cUITemplate_MAP_mMapState);
+            cUITemplate_MAP_setupMenuFocus_raw(self, cUITemplate_MAP::mMapState);
             cUITemplate_MAP_setupLayout_raw(self);
             cUITemplate_MAP_setupPopup_raw((char*)self);
             break;
         }
-        if (cUITemplate_MAP_mMapStyle == 3 && cUITemplate_MAP_mMapState == 0) {
+        if (cUITemplate_MAP::mMapStyle == 3 && cUITemplate_MAP::mMapState == 0) {
             cGFUserSelectState* st = (cGFUserSelectState*)SSXApp->Game->mCurrentState;
             st->mOverlayDone = 1;
             st->mNextLocation = *(int*)cBENewRaceInterface_getLocation(iface0);
@@ -334,27 +334,27 @@ extern "C" int cUITemplate_MAP_onWidgetEvent_r(sMapTmpl_2018A8* self, char* item
             func_00201868(self);
             return 1;
         }
-        if (cUITemplate_MAP_mMapState == 1) {
+        if (cUITemplate_MAP::mMapState == 1) {
             cUITemplate_MAP_setupMenuFocus_raw(self, 0);
             cUITemplate_MAP_setupLayout_raw(self);
             cUITemplate_MAP_setupMapPic_raw(self);
             break;
         }
-        if (cUITemplate_MAP_mMapState == 2) {
+        if (cUITemplate_MAP::mMapState == 2) {
             cUITemplate_MAP_setupMenuFocus_raw(self, 1);
             cUITemplate_MAP_setupLayout_raw(self);
             break;
         }
-        if (cUITemplate_MAP_mMapStyle == 4)
+        if (cUITemplate_MAP::mMapStyle == 4)
             break;
         func_00201868(self);
         return 1;
     case 7:
-        if (cUITemplate_MAP_mMapStyle < 2)
+        if (cUITemplate_MAP::mMapStyle < 2)
             break;
         if (self->popup != 0)
             break;
-        if (cUITemplate_MAP_mMapState == 0) {
+        if (cUITemplate_MAP::mMapState == 0) {
             int state = 0;
             char* o = (char*)cUIScreen_getObjectByHashName(self->screen, GetHashValue32(str_SP_PeakList));
             if (o != 0)
@@ -363,7 +363,7 @@ extern "C" int cUITemplate_MAP_onWidgetEvent_r(sMapTmpl_2018A8* self, char* item
                 cUITemplate_MAP_setShowInfo_raw(self, self->showInfo ^ 1);
                 snd->playSound(6);
             }
-        } else if (cUITemplate_MAP_mMapState == 1) {
+        } else if (cUITemplate_MAP::mMapState == 1) {
             char buf[32];
             sprintf(buf, str_SPG_Peakpct_dGoals, cUITemplate_MAP_mPeak + 1);
             char* o = (char*)cUIScreen_getObjectByHashName(self->screen, GetHashValue32(buf));
@@ -401,7 +401,7 @@ extern "C" int cUITemplate_MAP_onWidgetEvent_r(sMapTmpl_2018A8* self, char* item
             }
             break;
         }
-        switch (cUITemplate_MAP_mMapState) {
+        switch (cUITemplate_MAP::mMapState) {
         case 0:
             func_002083D8(self, item, self->peakUnlocked[*(int*)(item + 0x18)]);
             break;
@@ -425,7 +425,7 @@ extern "C" int cUITemplate_MAP_onWidgetEvent_r(sMapTmpl_2018A8* self, char* item
             cUITemplate_MAP_setWidgetUnHiliteColor(self, item, 1);
             break;
         }
-        switch (cUITemplate_MAP_mMapState) {
+        switch (cUITemplate_MAP::mMapState) {
         case 0:
             cUITemplate_MAP_setWidgetUnHiliteColor(self, item, self->peakUnlocked[*(int*)(item + 0x18)]);
             break;

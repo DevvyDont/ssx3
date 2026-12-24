@@ -18,19 +18,22 @@
 #include "online/buddyman.h"
 #include "online/lobbyman.h"
 #include "online/voipman.h"
+#include "bx/mathconst.h"
+#include "bx/memnew.h"
+#include "bx/memory.h"
+#include "ealib/threads.h"
+#include "main/crowdman2d.h"
+#include "online/dnasman.h"
+#include "sound/audiointerface.h"
 #if !RETAIL_VTABLES
 // Host build: the classes constructed and the game's tagged operator new (cMemMan_alloc) for the new-expressions
 // below; the PS2 build calls the constructors by their C names.
 #include "main/loadscreens.h"
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 #endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("main/loadscreens", cBackgroundMan_loadImages);
 #ifdef SKIP_ASM
-// PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-void cMemMan_free(void* ptr);
 extern "C" void* FILE_loadz(const char* name, int flags);
 extern "C" void* SHAPE_unpack(void* shape);
 
@@ -64,7 +67,7 @@ bool cBackgroundMan::loadImages()
     }
     int n = file->count;
     miNumImage = n;
-    mpiImageTID = (int*)operator_new_tag(n * 4, "BackTID", 0, 0);
+    mpiImageTID = (int*)operator_new(n * 4, "BackTID", 0, 0);
     for (int i = 0; i < miNumImage; i++) {
         char* shape = (char*)file + file->shapes[i].offset;
         void* img = SHAPE_unpack(shape);
@@ -83,8 +86,6 @@ bool cBackgroundMan::loadImages()
 //100%
 INCLUDE_ASM("main/loadscreens", cBackgroundMan_renderImage);
 #ifdef SKIP_ASM
-extern t4Matrix t4mat_Identity;
-
 struct sRS_AE00 {
     int f0;                     // 0x00
     unsigned int pad4a : 2;     // 0x04
@@ -196,13 +197,9 @@ void cBackgroundMan::renderImage()
 INCLUDE_ASM("main/loadscreens", cDebugMenuScreen_cDebugMenuScreen);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int EnableOnline;
-extern int cBENewRaceInterface_bIsBamLocation;
 extern "C" void cTrackFileMan_scanLocations(void*);
-extern "C" void cCommSystem_construct();
 extern "C" void cCommSystem_netConnQuery_ls(int a, const char* b) __asm__("cCommSystem_netConnQuery");
 extern "C" int cTrackFileMan_getNextWCBAMStartLocation_ls(void* self, int i) __asm__("cTrackFileMan_getNextWCBAMStartLocation");
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
 
 
 // Load-screen entry table (see cTrackFileMan_getNextWCBAMStartLocation: `count` at 0, entries' `active` flag).
@@ -282,10 +279,10 @@ cDebugMenuScreen::cDebugMenuScreen()
     }
     int idx = currentLocation;
     int kind = (*(sLSSub_B1B0*)&TrackFileMan).e[idx].kind;
-    cBENewRaceInterface_bIsBamLocation = 1;
+    cBENewRaceInterface::bIsBamLocation = 1;
     cBENewRaceInterface_newRace.iLocationIdx = kind;
     if ((*(sLSSub_B1B0*)&TrackFileMan).e[currentLocation].bIsBAM == 0) {
-        cBENewRaceInterface_bIsBamLocation = 0;
+        cBENewRaceInterface::bIsBamLocation = 0;
     }
     if (kind == kLOCATION_DEBUG) {
         iface0->setDebugLocationFile(lsEntryName_B1B0(&(*(sLSSub_B1B0*)&TrackFileMan), currentLocation));
@@ -315,20 +312,17 @@ cDebugMenuScreen::cDebugMenuScreen()
 INCLUDE_ASM("main/loadscreens", cDebugMenuScreen_update);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int cBENewRaceInterface_bIsBamLocation;
 
 
 
 
 
 
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
 
 
 
 struct cAppMan;
 int cInput_getState(void* pad, int button) __asm__("cInput_getState__FPvi");
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 void* cPreFELoadScreen_cPreFELoadScreen(void* self) __asm__("cPreFELoadScreen_cPreFELoadScreen__FPv");
 void* cPreGameLoadScreen_cPreGameLoadScreen(void* self) __asm__("cPreGameLoadScreen_cPreGameLoadScreen__FPv");
 void cAppMan_setNextModule(cAppMan* self, unsigned int module) __asm__("cAppMan_setNextModule__FP7cAppManUi");
@@ -340,11 +334,6 @@ extern "C" int cTrackFileMan_getNextLocation(sLSSub_B1B0* s, int i, int mode);
 extern "C" int cTrackFileMan_getPrevLocation(sLSSub_B1B0* s, int i, int mode);
 extern "C" int cTrackFileMan_getNextWCBAMStartLocation_b4(sLSSub_B1B0* s, int i) __asm__("cTrackFileMan_getNextWCBAMStartLocation");
 extern "C" void cBENewPlayerInterface_setFirstTimeOnTrack(void* self, int a1, int a2, int a3);
-extern "C" void netConfig_launchGui();
-extern "C" void dnasDebug_runAuth();
-extern "C" int SYNCTASK_run(int);
-extern "C" void THREAD_yieldticks(int);
-extern int cCommSystem_mNumNetConn;
 
 
 // cSSXApp (main/ssxapp.h) as cDebugMenuScreen_update reads it.
@@ -476,7 +465,7 @@ void cDebugMenuScreen::update()
                                 currentLocation);
                     }
                     int kind = (*(sLSSub_B1B0*)&TrackFileMan).e[currentLocation].kind;
-                    cBENewRaceInterface_bIsBamLocation = 1;
+                    cBENewRaceInterface::bIsBamLocation = 1;
                     beRaceDB->iLocationIdx = kind;
                 } else {
                     quick = (quick + 1) % 3;
@@ -492,7 +481,7 @@ void cDebugMenuScreen::update()
                                 currentLocation);
                     }
                     int kind = (*(sLSSub_B1B0*)&TrackFileMan).e[currentLocation].kind;
-                    cBENewRaceInterface_bIsBamLocation = 1;
+                    cBENewRaceInterface::bIsBamLocation = 1;
                     beRaceDB->iLocationIdx = kind;
                 } else {
                     quick = (quick + 2) % 3;
@@ -513,10 +502,10 @@ void cDebugMenuScreen::update()
         } while (currentLocation < 0);
         if (changed) {
             int kind = (*(sLSSub_B1B0*)&TrackFileMan).e[currentLocation].kind;
-            cBENewRaceInterface_bIsBamLocation = 1;
+            cBENewRaceInterface::bIsBamLocation = 1;
             cBENewRaceInterface_newRace.iLocationIdx = kind;
             if ((*(sLSSub_B1B0*)&TrackFileMan).e[currentLocation].bIsBAM == 0) {
-                cBENewRaceInterface_bIsBamLocation = 0;
+                cBENewRaceInterface::bIsBamLocation = 0;
             }
             if (kind == kLOCATION_DEBUG) {
                 race->setDebugLocationFile(lsEntryName_B1B0(&(*(sLSSub_B1B0*)&TrackFileMan),
@@ -570,10 +559,10 @@ void cDebugMenuScreen::update()
         } while (currentLocation < 0);
         if (changed) {
             int kind = (*(sLSSub_B1B0*)&TrackFileMan).e[currentLocation].kind;
-            cBENewRaceInterface_bIsBamLocation = 1;
+            cBENewRaceInterface::bIsBamLocation = 1;
             cBENewRaceInterface_newRace.iLocationIdx = kind;
             if ((*(sLSSub_B1B0*)&TrackFileMan).e[currentLocation].bIsBAM == 0) {
-                cBENewRaceInterface_bIsBamLocation = 0;
+                cBENewRaceInterface::bIsBamLocation = 0;
             }
             if (kind == kLOCATION_DEBUG) {
                 race->setDebugLocationFile(lsEntryName_B1B0(&(*(sLSSub_B1B0*)&TrackFileMan),
@@ -678,10 +667,10 @@ void cDebugMenuScreen::update()
         }
         sLSSub_B1B0* sub = &(*(sLSSub_B1B0*)&TrackFileMan);
         int kind = sub->e[currentLocation].kind;
-        cBENewRaceInterface_bIsBamLocation = 1;
+        cBENewRaceInterface::bIsBamLocation = 1;
         cBENewRaceInterface_newRace.iLocationIdx = kind;
         if (sub->e[currentLocation].bIsBAM == 0) {
-            cBENewRaceInterface_bIsBamLocation = 0;
+            cBENewRaceInterface::bIsBamLocation = 0;
         }
         if (kind == kLOCATION_DEBUG) {
             race->setDebugLocationFile(lsEntryName_B1B0(sub, currentLocation));

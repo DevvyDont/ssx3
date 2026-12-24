@@ -8,7 +8,6 @@ INCLUDE_ASM("main/sectionman", cSectionMan_setSky);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern char cIrradianceDataBase_TheDataBase[];
-extern int cIrradianceDataBase_mDefaultId;
 
 /**
  * Selects the particle-library lighting entry for a location.
@@ -16,8 +15,8 @@ extern int cIrradianceDataBase_mDefaultId;
  * Maps @p sky to one of the entries "APBR1" to "EPBR1" by the location's peak, the first letter of its kLOCATION_ name
  * (A: kLOCATION_ARA1, ASS1, ABA1, ABC1, HUB_A and any other value; B: BRA2, BHP1, HUB_B; C: CRA3, CBA2, CHP2, HUB_C; D:
  * DRA4, DSS2, DBC2, HUB_D; E: ERA5, ESS3, EBA3, EHP3, EBC3, HUB_E) and stores its index in
- * cIrradianceDataBase_TheDataBase (0 if absent) in cIrradianceDataBase_mDefaultId, which cIrradiance_buildDefault() applies. The
- * source's note calls it the default rider irradiance bank.
+ * cIrradianceDataBase_TheDataBase (0 if absent) in cIrradianceDataBase::mDefaultId, which cIrradiance_buildDefault()
+ * applies. The source's note calls it the default rider irradiance bank.
  *
  * @param sky  BE location ID (callers pass the section manager's or the new race's location)
  */
@@ -28,19 +27,19 @@ void cSectionMan::setSky(int sky)
     case kLOCATION_BRA2:
     case kLOCATION_BHP1:
     case kLOCATION_HUB_B:
-        cIrradianceDataBase_mDefaultId = ((cIrradianceDataBase*)cIrradianceDataBase_TheDataBase)->GetIDByName("BPBR1");
+        cIrradianceDataBase::mDefaultId = ((cIrradianceDataBase*)cIrradianceDataBase_TheDataBase)->GetIDByName("BPBR1");
         break;
     case kLOCATION_CRA3:
     case kLOCATION_CBA2:
     case kLOCATION_CHP2:
     case kLOCATION_HUB_C:
-        cIrradianceDataBase_mDefaultId = ((cIrradianceDataBase*)cIrradianceDataBase_TheDataBase)->GetIDByName("CPBR1");
+        cIrradianceDataBase::mDefaultId = ((cIrradianceDataBase*)cIrradianceDataBase_TheDataBase)->GetIDByName("CPBR1");
         break;
     case kLOCATION_DRA4:
     case kLOCATION_DSS2:
     case kLOCATION_DBC2:
     case kLOCATION_HUB_D:
-        cIrradianceDataBase_mDefaultId = ((cIrradianceDataBase*)cIrradianceDataBase_TheDataBase)->GetIDByName("DPBR1");
+        cIrradianceDataBase::mDefaultId = ((cIrradianceDataBase*)cIrradianceDataBase_TheDataBase)->GetIDByName("DPBR1");
         break;
     case kLOCATION_ERA5:
     case kLOCATION_ESS3:
@@ -48,7 +47,7 @@ void cSectionMan::setSky(int sky)
     case kLOCATION_EHP3:
     case kLOCATION_EBC3:
     case kLOCATION_HUB_E:
-        cIrradianceDataBase_mDefaultId = ((cIrradianceDataBase*)cIrradianceDataBase_TheDataBase)->GetIDByName("EPBR1");
+        cIrradianceDataBase::mDefaultId = ((cIrradianceDataBase*)cIrradianceDataBase_TheDataBase)->GetIDByName("EPBR1");
         break;
     case kLOCATION_ARA1:
     case kLOCATION_ASS1:
@@ -56,7 +55,7 @@ void cSectionMan::setSky(int sky)
     case kLOCATION_ABC1:
     case kLOCATION_HUB_A:
     default:
-        cIrradianceDataBase_mDefaultId = ((cIrradianceDataBase*)cIrradianceDataBase_TheDataBase)->GetIDByName("APBR1");
+        cIrradianceDataBase::mDefaultId = ((cIrradianceDataBase*)cIrradianceDataBase_TheDataBase)->GetIDByName("APBR1");
         break;
     }
 }
@@ -137,7 +136,6 @@ int cSectionMan::freeEvent(tSectionManEvent* node)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("main/sectionman", cSectionMan_addActiveEvent);
 #ifdef SKIP_ASM
-
 extern "C" void cSectionMan_removeActiveEvent(cSectionMan* self, tSectionManEvent* prev, tSectionManEvent* node);
 
 /**

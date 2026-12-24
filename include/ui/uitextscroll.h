@@ -140,4 +140,8 @@ CHECK_OFFSET(cUITextScroll, unk_0CA, 0x0CA);
 CHECK_OFFSET(cUITextScroll, mPixelOffset, 0x0CC);
 CHECK_SIZE(cUITextScroll, 0xD0);
 
+extern void* cUITextScroll_vtbl[];
+
+extern "C" unsigned char* tAttrTextScroll_tAttrTextScroll(unsigned char* attr);
+
 #endif /* UI_UITEXTSCROLL_H */

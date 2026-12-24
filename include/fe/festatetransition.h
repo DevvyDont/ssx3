@@ -69,4 +69,6 @@ struct cFEStateBackground : public cUIState {
 CHECK_SIZE(cFEStateBackground, 0x48);
 RETAIL_VTABLE_ALIAS("_vt$18cFEStateBackground", "cFEStateBackground_vtbl")
 
+extern void* cFEStateBackground_vtbl[];
+
 #endif

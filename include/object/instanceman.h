@@ -20,6 +20,9 @@
 
 #include "layout.h"
 #include "world/instancerecord.h"
+#include "bx/memory.h"
+
+struct sWSNode;
 
 // [O] struct tInstanceList: the link a free record keeps in its first word.
 struct tInstanceList {
@@ -34,7 +37,6 @@ struct tInstanceManRecord : tInstanceRecord {
 
 CHECK_SIZE(tInstanceManRecord, 0xB0);
 
-void operator_delete(int* p);
 
 struct cInstanceMan {
     unsigned int InstanceSectionId; // 0x0 [O]; [R] ctor stores its first argument (0x80); [U] allocInstance /
@@ -64,5 +66,8 @@ CHECK_OFFSET(cInstanceMan, NumInstances, 0x4);
 CHECK_OFFSET(cInstanceMan, FreeInstances, 0x8);
 CHECK_OFFSET(cInstanceMan, Instances, 0xC);
 CHECK_SIZE(cInstanceMan, 0x10);
+
+extern "C" sWSNode* cInstanceMan_allocInstance(cInstanceMan* self, unsigned int id);
+extern "C" sWSNode* cInstanceMan_allocInstance1(cInstanceMan* self);
 
 #endif /* OBJECT_INSTANCEMAN_H */

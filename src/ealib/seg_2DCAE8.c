@@ -11,12 +11,27 @@
 #include "ealib/netgamelink.h"
 #include "ealib/stream.h"
 #include "ealib/threads.h"
+#include "dirtysock/sortlist.h"
+#include "dirtysock/tags.h"
+#include "ealib/cdvd.h"
+#include "ealib/ealib.h"
+#include "ealib/mem.h"
+#include "ealib/printstr.h"
+#include "ealib/real.h"
+#include "ealib/refpack.h"
+#include "ealib/system.h"
+#include "ealib/timer.h"
+#include "ealib/ustr.h"
+#include "sce/eekernel.h"
+#include "sce/libcdvd.h"
+#include "sce/sifdev.h"
+#include "seg/dirtynet.h"
+#include "seg/libgcc.h"
+#include "libc.h"
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", getstringidbyindex);
 #ifdef SKIP_ASM
-extern unsigned char *bsearch_BAE8(void *, void *, unsigned int, int, void *) __asm__("bsearch");
 extern char compare_BAE8[] __asm__("compare");
-#include "ealib/printstr.h"
 int getstringidbyindex_impl(short key, unsigned char *p) __asm__("getstringidbyindex");
 /**
  * Looks a string id up in a locale file's index: returns the entry's string number (its second little-endian halfword),
@@ -32,7 +47,7 @@ int getstringidbyindex_impl(short key, unsigned char *indexTable) {
     short k = key;
     unsigned char *n = indexTable + 8;
     unsigned char *found;
-    found = bsearch_BAE8(&k, indexTable + 0x10, (n[3] << 24) | (n[2] << 16) | (n[1] << 8) | n[0], 4, compare_BAE8);
+    found = bsearch(&k, indexTable + 0x10, (n[3] << 24) | (n[2] << 16) | (n[1] << 8) | n[0], 4, compare_BAE8);
     if (found == 0) {
         return -1;
     }
@@ -155,11 +170,7 @@ int USTR_findchar(unsigned short *str, int wanted) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", USTR_find);
 #ifdef SKIP_ASM
-extern int USTR_length_BD18(const unsigned short *) __asm__("USTR_length");
-extern int USTR_ncompare_BD18(const unsigned short *, const unsigned short *, int) __asm__("USTR_ncompare");
-
 /* Index of sub in s (UCS-2), or 0xFFFF. */
-int USTR_find_impl(const unsigned short *src, const unsigned short *target) __asm__("USTR_find");
 /**
  * Returns the index of the first occurrence of @p target in UCS-2 string @p src, or 0xFFFF.
  *
@@ -169,11 +180,11 @@ int USTR_find_impl(const unsigned short *src, const unsigned short *target) __as
  * @param target  the string to find
  * @return the index, or 0xFFFF
  */
-int USTR_find_impl(const unsigned short *src, const unsigned short *target) {
-    int n = USTR_length_BD18(target);
+int USTR_find(const unsigned short *src, const unsigned short *target) {
+    int n = USTR_length(target);
     int i;
     for (i = 0; src[i] != 0; i++) {
-        if (USTR_ncompare_BD18(&src[i], target, n) == 0) {
+        if (USTR_ncompare(&src[i], target, n) == 0) {
             return i;
         }
     }
@@ -184,8 +195,6 @@ int USTR_find_impl(const unsigned short *src, const unsigned short *target) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", USTR_compare);
 #ifdef SKIP_ASM
-int USTR_ncompare(const unsigned short *lhs, const unsigned short *rhs, int n);
-
 /**
  * Compares two UCS-2 strings: USTR_ncompare with no length limit (0x7FFFFFFF).
  *
@@ -321,7 +330,6 @@ void USTR_format1(int dst, int fmt, int insert1) {
 INCLUDE_ASM("ealib/seg_2DCAE8", USTR_format2);
 #ifdef SKIP_ASM
 extern void ucopy_BEF0(unsigned short *, const unsigned short *) __asm__("USTR_copy");
-extern int ulen_BEF0(const unsigned short *) __asm__("USTR_length");
 
 void fBEF0_BEF0(unsigned short *d, unsigned short *s, unsigned short *a2, unsigned short *a3) __asm__("USTR_format2");
 /**
@@ -346,12 +354,12 @@ void fBEF0_BEF0(unsigned short *dst, unsigned short *fmt, unsigned short *insert
                     ucopy_BEF0(dst, insert1);
                     fmt += 2;
                     insert = insert1;
-                    dst += ulen_BEF0(insert);
+                    dst += USTR_length(insert);
                 } else if (next == 50) {
                     ucopy_BEF0(dst, insert2);
                     fmt += 2;
                     insert = insert2;
-                    dst += ulen_BEF0(insert);
+                    dst += USTR_length(insert);
                 } else {
                     *dst++ = *fmt++;
                 }
@@ -366,7 +374,6 @@ void fBEF0_BEF0(unsigned short *dst, unsigned short *fmt, unsigned short *insert
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", format_uint);
 #ifdef SKIP_ASM
-unsigned short *format_uint_BFD8(unsigned short *out, unsigned int n, unsigned int base, unsigned short *digits) __asm__("format_uint");
 /**
  * Writes an unsigned number backwards in a base from a digit table, ending at @p out; returns the first character
  * written.
@@ -377,7 +384,7 @@ unsigned short *format_uint_BFD8(unsigned short *out, unsigned int n, unsigned i
  * @param digits  the digit characters
  * @return the start of the digits
  */
-unsigned short *format_uint_BFD8(unsigned short *out, unsigned int n, unsigned int base, unsigned short *digits) {
+unsigned short *format_uint(unsigned short *out, unsigned int n, unsigned int base, unsigned short *digits) {
     if (n == 0) {
         *--out = digits[0];
     } else {
@@ -406,7 +413,7 @@ unsigned short *format_int(unsigned short *out, int value, unsigned int base, un
     if (value < 0) {
         value = -value;
     }
-    return format_uint_BFD8(out, value, base, digits);
+    return format_uint(out, value, base, digits);
 }
 #endif
 
@@ -414,8 +421,6 @@ unsigned short *format_int(unsigned short *out, int value, unsigned int base, un
 INCLUDE_ASM("ealib/seg_2DCAE8", format_double);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-extern char *fcvt_C068(double, int, int *, int *) __asm__("fcvt");
-extern int strlen_C068(char *) __asm__("strlen");
 /**
  * Writes a double backwards with @p prec decimals: the digits from fcvt, a '.' before the decimals, zeros where fcvt
  * gave fewer digits; returns the first character written.
@@ -429,8 +434,8 @@ unsigned short *format_double(unsigned short *dst, double val, int prec) {
     int exp, sign;
     int i = 0;
     int k = 0;
-    char *digits = fcvt_C068(val, prec, &exp, &sign);
-    int len = strlen_C068(digits);
+    char *digits = fcvt(val, prec, &exp, &sign);
+    int len = strlen(digits);
     int total = exp + prec;
     for (; i != total + 1; i++) {
         if (i == prec) {
@@ -453,19 +458,13 @@ unsigned short *format_double(unsigned short *dst, double val, int prec) {
 INCLUDE_ASM("ealib/seg_2DCAE8", output_number);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern unsigned short *f038_C148(unsigned short *, int, int, unsigned short *) __asm__("format_int");
-extern unsigned short *fBFD8_C148(unsigned short *, unsigned int, int, unsigned short *) __asm__("format_uint");
-extern int f608_C148(double) __asm__("dptoli");
-extern unsigned int f6A0_C148(double) __asm__("dptoul");
-extern int f500_C148(double, double) __asm__("dpcmp");
-extern int ulen_C148(const unsigned short *) __asm__("USTR_length");
 extern void ucopy_C148(unsigned short *, const unsigned short *) __asm__("USTR_copy");
 
 /* fill char ch in front of the text at p until it is width chars long */
 #define PAD_LEFT_C148(p, ch, width) \
     { \
         unsigned short c_ = (ch); \
-        int n_ = ulen_C148(p); \
+        int n_ = USTR_length(p); \
         if (n_ < (width)) { \
             n_ = (width) - n_; \
             do { \
@@ -487,7 +486,6 @@ extern void ucopy_C148(unsigned short *, const unsigned short *) __asm__("USTR_c
         } \
     }
 
-int output_number_impl(unsigned short **pp, double val, int base, unsigned int flags, int width, int prec, unsigned short *digits) __asm__("output_number");
 /**
  * Formats one number for USTR_vsprintf into a wide-character string and appends it at *pp.
  *
@@ -504,7 +502,8 @@ int output_number_impl(unsigned short **pp, double val, int base, unsigned int f
  * @param digits  the digit characters to use (lower- or upper-case hex)
  * @return number of characters written
  */
-int output_number_impl(unsigned short **pp, double val, int base, unsigned int flags, int width, int prec, unsigned short *digits) {
+int output_number(unsigned short **pp, double val, int base, unsigned int flags, int width, int prec,
+                  unsigned short *digits) {
     unsigned short *out = *pp;
     unsigned short buf[128];
     unsigned short *text = &buf[127];
@@ -521,24 +520,24 @@ int output_number_impl(unsigned short **pp, double val, int base, unsigned int f
             text = format_double(text, val, prec);
         }
     } else if (flags & 0x20) {
-        text = fBFD8_C148(text, f6A0_C148(val), base, digits);
+        text = format_uint(text, dptoul(val), base, digits);
     } else {
-        text = f038_C148(text, f608_C148(val), base, digits);
+        text = format_int(text, dptoli(val), base, digits);
     }
     if ((flags & 0x18) == 8) {
         PAD_LEFT_C148(text, 0x30, width);
     }
     if (base == 10 && !(flags & 0x20)) {
-        if (f500_C148(val, 0.0) < 0) {
+        if (dpcmp(val, 0.0) < 0) {
             *--text = 45;
         }
-        if (f500_C148(val, 0.0) > 0 && (flags & 1)) {
+        if (dpcmp(val, 0.0) > 0 && (flags & 1)) {
             *--text = 43;
         }
-        if (f500_C148(val, 0.0) == 0 && (flags & 1)) {
+        if (dpcmp(val, 0.0) == 0 && (flags & 1)) {
             *--text = 0x20;
         }
-        if (f500_C148(val, 0.0) >= 0 && (flags & 5) == 4) {
+        if (dpcmp(val, 0.0) >= 0 && (flags & 5) == 4) {
             *--text = 0x20;
         }
     }
@@ -552,7 +551,7 @@ int output_number_impl(unsigned short **pp, double val, int base, unsigned int f
     if (!(flags & 0x10)) {
         PAD_LEFT_C148(text, (flags & 8) ? 0x30 : 0x20, width);
     }
-    len = ulen_C148(text);
+    len = USTR_length(text);
     ucopy_C148(out, text);
     out += len;
     if (flags & 0x10) {
@@ -566,12 +565,6 @@ int output_number_impl(unsigned short **pp, double val, int base, unsigned int f
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", USTR_vsprintf);
 #ifdef SKIP_ASM
-extern void USTR_copycstr(short *arg0, signed char *arg1);
-extern int output_number_C450(unsigned short **, double, int, int, int, int, unsigned short *)
-    __asm__("output_number");
-extern double func_00412550_C450(int) __asm__("litodp");
-
-void USTR_vsprintf_impl(unsigned short *dst, unsigned short *fmt, va_list ap) __asm__("USTR_vsprintf");
 /**
  * Formats a wide-character (UTF-16) string printf-style into @p dst, with no length limit.
  *
@@ -583,7 +576,7 @@ void USTR_vsprintf_impl(unsigned short *dst, unsigned short *fmt, va_list ap) __
  * @param fmt  wide-character format
  * @param ap  the arguments (va_list)
  */
-void USTR_vsprintf_impl(unsigned short *dst, unsigned short *fmt, va_list ap) {
+void USTR_vsprintf(unsigned short *dst, unsigned short *fmt, va_list ap) {
     unsigned short lower[24];
     unsigned short upper[24];
     unsigned short fmtChar;
@@ -678,32 +671,32 @@ void USTR_vsprintf_impl(unsigned short *dst, unsigned short *fmt, va_list ap) {
             break;
         case 'd':
         case 'i':
-            count += output_number_C450(&dst, func_00412550_C450(va_arg(ap, int)), 10, flags, width, prec, lower);
+            count += output_number(&dst, litodp(va_arg(ap, int)), 10, flags, width, prec, lower);
             break;
         case 'o':
             flags |= 0x20;
-            count += output_number_C450(&dst, func_00412550_C450(va_arg(ap, int)), 8, flags, width, prec, lower);
+            count += output_number(&dst, litodp(va_arg(ap, int)), 8, flags, width, prec, lower);
             break;
         case 'u':
             flags |= 0x20;
-            count += output_number_C450(&dst, func_00412550_C450(va_arg(ap, int)), 10, flags, width, prec, lower);
+            count += output_number(&dst, litodp(va_arg(ap, int)), 10, flags, width, prec, lower);
             break;
         case 'x':
         case 'X':
             flags |= 0x20;
-            count += output_number_C450(&dst, func_00412550_C450(va_arg(ap, int)), 16, flags, width, prec,
+            count += output_number(&dst, litodp(va_arg(ap, int)), 16, flags, width, prec,
                                         fmtChar == 'x' ? lower : upper);
             break;
         case 'e':
         case 'E':
-            count += output_number_C450(&dst, va_arg(ap, double), 10, flags | 0x80, width, prec, lower);
+            count += output_number(&dst, va_arg(ap, double), 10, flags | 0x80, width, prec, lower);
             break;
         case 'g':
         case 'G':
-            count += output_number_C450(&dst, va_arg(ap, double), 10, flags | 0x100, width, prec, lower);
+            count += output_number(&dst, va_arg(ap, double), 10, flags | 0x100, width, prec, lower);
             break;
         case 'f':
-            count += output_number_C450(&dst, va_arg(ap, double), 10, flags | 0x40, width, prec, lower);
+            count += output_number(&dst, va_arg(ap, double), 10, flags | 0x40, width, prec, lower);
             break;
         case 'n':
             *va_arg(ap, int *) = count;
@@ -711,7 +704,7 @@ void USTR_vsprintf_impl(unsigned short *dst, unsigned short *fmt, va_list ap) {
         case 'p':
         case 'P':
             flags |= 0x28;
-            count += output_number_C450(&dst, func_00412550_C450(va_arg(ap, int)), 16, flags, 8, prec,
+            count += output_number(&dst, litodp(va_arg(ap, int)), 16, flags, 8, prec,
                                         fmtChar == 'p' ? lower : upper);
             break;
         case 's': {
@@ -766,8 +759,6 @@ void USTR_vsprintf_impl(unsigned short *dst, unsigned short *fmt, va_list ap) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", USTR_sprintf);
 #ifdef SKIP_ASM
-extern void USTR_vsprintf(char *, const char *, va_list);
-
 /**
  * Formats a 16-bit string printf-style.
  *
@@ -830,7 +821,6 @@ out:
 INCLUDE_ASM("ealib/seg_2DCAE8", USTR_strcpyW);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-extern int sprintf_CB20(char *, const char *, ...) __asm__("sprintf");
 
 /**
  * Copies a wide-character string to a narrow one, writing characters above 0xFF (and a literal "\x") as
@@ -843,7 +833,7 @@ void USTR_strcpyW(char *dst, unsigned short *src) {
     int wideChar;
     while ((wideChar = *src) != 0) {
         if ((unsigned short)wideChar >= 0x100 || ((unsigned short)wideChar == 92 && src[1] == 0x78)) {
-            sprintf_CB20(dst, "\\x%04x", *src);
+            sprintf(dst, "\\x%04x", *src);
             dst += 6;
         } else {
             *dst++ = *src;
@@ -857,10 +847,7 @@ void USTR_strcpyW(char *dst, unsigned short *src) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", FILESYS_init);
 #ifdef SKIP_ASM
-extern int FILESYS_initadr_CBD8(int, int, int, int) __asm__("FILESYS_initadr");
-extern int FILESYS_overhead_CBD8(int, int, int) __asm__("FILESYS_overhead");
 extern char str_File_Sys_CBD8[] __asm__("str_File_Sys");
-extern int pFileDeviceMem_CBD8[] __asm__("pFileDeviceMem");
 
 /**
  * Sets up the EA file system once: allocates its work memory and builds the command manager.
@@ -878,9 +865,10 @@ extern int pFileDeviceMem_CBD8[] __asm__("pFileDeviceMem");
 int FILESYS_init(int maxopenfiles, int maxdirfiles, int maxfileops) {
     int workBuffer;
     if (gFileDevice.maxfileops == 0) {
-        workBuffer = ((int (*)(char*, int, int))gFileSysOpts.malloc)(str_File_Sys_CBD8, FILESYS_overhead_CBD8(maxopenfiles, maxdirfiles, maxfileops), 0x100);
-        pFileDeviceMem_CBD8[0] = workBuffer;
-        return FILESYS_initadr_CBD8(maxopenfiles, maxdirfiles, maxfileops, workBuffer);
+        workBuffer = ((int (*)(char*, int, int))gFileSysOpts.malloc)(str_File_Sys_CBD8, FILESYS_overhead(
+                maxopenfiles, maxdirfiles, maxfileops), 0x100);
+        pFileDeviceMem[0] = workBuffer;
+        return FILESYS_initadr(maxopenfiles, maxdirfiles, maxfileops, workBuffer);
     }
     return 0;
 }
@@ -891,11 +879,8 @@ INCLUDE_ASM("ealib/seg_2DCAE8", FILESYS_initadr);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 extern int FILESYS_cdSettings[];
-extern void MUTEX_create_CC88(void *) __asm__("MUTEX_create");
-extern int FILESYS_overhead_CC88(int, int, int) __asm__("FILESYS_overhead");
 extern void MEM_fill_CC88(int, int, int) __asm__("MEM_fill");
 extern int CDVD_initFileSystem_CC88(int, int) __asm__("CDVD_initFileSystem");
-extern void FILEDEV_init_CC88(int, int) __asm__("FILEDEV_init");
 /**
  * Initialises the file system in caller-supplied memory; returns 0 when it was already initialised.
  *
@@ -919,16 +904,16 @@ int FILESYS_initadr(int maxopenfiles, int maxdirfiles, int maxfileops, int mem) 
         gFileDevice.minpriority = 0xFF;
         gFileDevice.maxfileops = maxfileops;
         gFileDevice.maxopen = maxopenfiles;
-        MUTEX_create_CC88(&gFileDevice.mutex[0]);
+        MUTEX_create(&gFileDevice.mutex[0]);
         *(int*)&gFileDevice.oplist = mem;
-        MEM_fill_CC88(((int)gFileDevice.oplist), 0, FILESYS_overhead_CC88(maxopenfiles, maxdirfiles, maxfileops));
+        MEM_fill_CC88(((int)gFileDevice.oplist), 0, FILESYS_overhead(maxopenfiles, maxdirfiles, maxfileops));
         *(int*)&gFileDevice.handlelist = (int)gFileDevice.oplist + gFileDevice.maxfileops * 0x30;
         if (FILESYS_cdSettings[2] != 0) {
             alignedDir = CDVD_initFileSystem_CC88(maxdirfiles, gFileDevice.maxopen * 272 + (int)gFileDevice.handlelist);
         } else {
             alignedDir = 0;
         }
-        FILEDEV_init_CC88(maxopenfiles, alignedDir);
+        FILEDEV_init(maxopenfiles, alignedDir);
         return 1;
     }
     return 0;
@@ -938,8 +923,6 @@ int FILESYS_initadr(int maxopenfiles, int maxdirfiles, int maxfileops, int mem) 
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", FILESYS_overhead);
 #ifdef SKIP_ASM
-extern int FILESYS_cdSettings[];
-
 /**
  * Returns how many bytes of memory the file system needs for the given limits.
  *
@@ -963,11 +946,7 @@ int FILESYS_overhead(int maxopenfiles, int maxdirfiles, int maxfileops) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", FILESYS_restore);
 #ifdef SKIP_ASM
-extern void CDVD_shutdownFileSystem_CDE0(void) __asm__("CDVD_shutdownFileSystem");
-extern void FILESYS_closesync_CDE0(int, int) __asm__("FILESYS_closesync");
-extern void MUTEX_destroy_CDE0(char *) __asm__("MUTEX_destroy");
 extern void MEM_clear_CDE0(char *, int) __asm__("MEM_clear");
-extern int pFileDeviceMem_CDE0[] __asm__("pFileDeviceMem");
 
 /**
  * Shuts the file system down: calls CDVD_shutdownFileSystem, frees and closes every added archive (FILESYS_closesync on its
@@ -976,16 +955,16 @@ extern int pFileDeviceMem_CDE0[] __asm__("pFileDeviceMem");
  */
 void FILESYS_restore(void) {
     int *n;
-    CDVD_shutdownFileSystem_CDE0();
+    CDVD_shutdownFileSystem();
     for (n = (int*)gFileDevice.bigfilelist; n != 0; n = (int *)n[5]) {
         ((void (*)(int))gFileSysOpts.free)(n[0]);
-        FILESYS_closesync_CDE0(*(int *)n[3], 0);
+        FILESYS_closesync(*(int *)n[3], 0);
     }
-    MUTEX_destroy_CDE0(((char*)&gFileDevice.mutex[0]));
+    MUTEX_destroy(((char*)&gFileDevice.mutex[0]));
     MEM_clear_CDE0((char*)&gFileDevice, 0x38);
-    if (pFileDeviceMem_CDE0[0] != 0) {
-        ((void (*)(int))gFileSysOpts.free)(pFileDeviceMem_CDE0[0]);
-        pFileDeviceMem_CDE0[0] = 0;
+    if (pFileDeviceMem[0] != 0) {
+        ((void (*)(int))gFileSysOpts.free)(pFileDeviceMem[0]);
+        pFileDeviceMem[0] = 0;
     }
 }
 #endif
@@ -1100,8 +1079,6 @@ typedef struct Sys_CFC0 {
     int f2C;
     Ent_CFC0 *head;
 } Sys_CFC0;
-extern void MUTEX_lock_CFC0(void *) __asm__("MUTEX_lock");
-extern void MUTEX_unlock_CFC0(void *) __asm__("MUTEX_unlock");
 
 void FILESYS_priorityop_impl(struct H_CFC0 h, int prio) __asm__("FILESYS_priorityop");
 extern Sys_CFC0 gFileDevice_CFC0 __asm__("gFileDevice");
@@ -1130,7 +1107,7 @@ void FILESYS_priorityop_impl(struct H_CFC0 opHandle, int prio) {
         ok = x == 0;
     }
     if (ok == 0) return;
-    MUTEX_lock_CFC0(gFileDevice_CFC0.mutex);
+    MUTEX_lock(gFileDevice_CFC0.mutex);
     old = fileOp->prio;
     fileOp->prio = prio;
     if (gFileDevice_CFC0.count >= 2 && fileOp != gFileDevice_CFC0.cur && fileOp->busy == 0 && old != prio) {
@@ -1143,7 +1120,7 @@ void FILESYS_priorityop_impl(struct H_CFC0 opHandle, int prio) {
         if (prev != 0) prev->next = fileOp;
         else gFileDevice_CFC0.head = fileOp;
     }
-    MUTEX_unlock_CFC0(gFileDevice.mutex);
+    MUTEX_unlock(gFileDevice.mutex);
 }
 #endif
 
@@ -1203,9 +1180,6 @@ struct sAB0 {
 INCLUDE_ASM("ealib/seg_2DCAE8", FILESYS_waitop);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int THREAD_iscurrent(THREAD *);
-extern void THREAD_yield(int);
-extern int SYNCTASK_run(int);
 
 /* A handle word has OP_def's layout (a union over its int id), so its pool index is read through OP_def::sep. */
 static inline int hValid_D1D8(int h) {
@@ -1250,7 +1224,6 @@ INCLUDE_ASM("ealib/seg_2DCAE8", FILESYS_completeop);
 extern void freeop_p(void *) __asm__("freeop");
 extern void freehandle_p(void *) __asm__("freehandle");
 
-int FILESYS_completeop_a(int ophandle) __asm__("FILESYS_completeop");
 /**
  * Finishes a completed file operation: returns its result and releases its resources.
  *
@@ -1260,7 +1233,7 @@ int FILESYS_completeop_a(int ophandle) __asm__("FILESYS_completeop");
  * @param ophandle  the operation handle
  * @return the operation's result
  */
-int FILESYS_completeop_a(int ophandle) {
+int FILESYS_completeop(int ophandle) {
     int ret = 0;
     struct FILEOPERATION_def *slot = &gFileDevice.oplist[((OP_def *)&ophandle)->sep.index];
     int sum;
@@ -1314,10 +1287,7 @@ int FILESYS_completeop_a(int ophandle) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", FILESYS_exists);
 #ifdef SKIP_ASM
-extern int *f_E670_D438() __asm__("reserveop");
-extern struct HANDLE_def *f_E800_D438() __asm__("reservehandle");
 extern void f_E668_D438(int *) __asm__("iFILE_perror");
-extern char *f_strncpy_D438(char *, char *, int) __asm__("strncpy");
 extern void f_Exec_D438(int *) __asm__("iFILESYS_ExecCommand");
 
 /**
@@ -1332,17 +1302,17 @@ extern void f_Exec_D438(int *) __asm__("iFILESYS_ExecCommand");
  * @return the operation handle
  */
 int FILESYS_exists(char *fileName, int priority, void *userData) {
-    struct FILEOPERATION_def *fileOp = (struct FILEOPERATION_def *)f_E670_D438();
+    struct FILEOPERATION_def *fileOp = (struct FILEOPERATION_def *)reserveop();
     fileOp->userdata = userData;
     fileOp->priority = priority;
     fileOp->op.id = (fileOp->op.id & 0xFF0FFFFF) | 0x800000;
     fileOp->value = 1;
-    fileOp->handle = f_E800_D438();
+    fileOp->handle = reservehandle();
     if (fileOp->handle == 0) {
         fileOp->error = FERR_NoHandles;
         f_E668_D438((int *)fileOp);
     }
-    f_strncpy_D438(fileOp->handle->name, fileName, 0x100);
+    strncpy(fileOp->handle->name, fileName, 0x100);
     f_Exec_D438((int *)fileOp);
     return fileOp->op.id;
 }
@@ -1351,9 +1321,7 @@ int FILESYS_exists(char *fileName, int priority, void *userData) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", FILESYS_open);
 #ifdef SKIP_ASM
-extern int *reserveop();
 extern void iFILESYS_ExecCommand();
-extern struct HANDLE_def *reservehandle();
 extern void iFILE_perror();
 
 /**
@@ -1392,11 +1360,9 @@ int FILESYS_open(char *name, int modeflags, int priority, void *userdata) {
 INCLUDE_ASM("ealib/seg_2DCAE8", FILESYS_close);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern FILEOPERATION_def *reserveop_D5A0(void) __asm__("reserveop");
 extern void iFILE_perror_D5A0(FILEOPERATION_def *) __asm__("iFILE_perror");
 extern void iFILESYS_ExecCommand_D5A0(FILEOPERATION_def *) __asm__("iFILESYS_ExecCommand");
 
-int FILESYS_close_impl(int filehandle, int priority, void *userdata) __asm__("FILESYS_close");
 /**
  * Queues an asynchronous file close and returns the operation handle.
  *
@@ -1409,13 +1375,13 @@ int FILESYS_close_impl(int filehandle, int priority, void *userdata) __asm__("FI
  * @param userdata  user data passed to the completion callback
  * @return the operation handle
  */
-int FILESYS_close_impl(int filehandle, int priority, void *userdata) {
+int FILESYS_close(int filehandle, int priority, void *userdata) {
     // ORIGINAL-PTR: [O] EA's API hands file handles out as ints (On Tour: FILESYS_close(int filehandle, ...),
     //     FILESYS_open returns int) while FILEOPERATION_def::handle is the HANDLE_def* the int carries.
     FILEOPERATION_def *fop;
     struct FILEBIG_def *n;
 
-    fop = reserveop_D5A0();
+    fop = reserveop();
     n = gFileDevice.bigfilelist;
     fop->op.sep.type = FOPTYPE_close;
     fop->priority = priority;
@@ -1436,7 +1402,6 @@ int FILESYS_close_impl(int filehandle, int priority, void *userdata) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", FILESYS_read);
 #ifdef SKIP_ASM
-extern FILEOPERATION_def *reserveop_D648(void) __asm__("reserveop");
 extern void iFILE_perror_D648(FILEOPERATION_def *) __asm__("iFILE_perror");
 extern void iFILESYS_ExecCommand_D648(FILEOPERATION_def *) __asm__("iFILESYS_ExecCommand");
 
@@ -1461,7 +1426,7 @@ int FILESYS_read_impl(HANDLE_def *filehandle, int offset, void *buffer, int byte
     FILEOPERATION_def *fop;
     int n;
 
-    fop = reserveop_D648();
+    fop = reserveop();
     fop->userdata = userdata;
     fop->priority = priority;
     fop->op.sep.type = FOPTYPE_read;
@@ -1483,8 +1448,6 @@ int FILESYS_read_impl(HANDLE_def *filehandle, int offset, void *buffer, int byte
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", FILESYS_write);
 #ifdef SKIP_ASM
-extern void iFILE_perror();
-
 /**
  * Queues a write operation (type 5) on an open file; returns its handle. A null file sets error 6 (iFILE_perror).
  *
@@ -1519,7 +1482,6 @@ int FILESYS_write(int file, int offset, void *buffer, int size, int priority, vo
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", FILESYS_size);
 #ifdef SKIP_ASM
-extern struct FILEOPERATION_def *reserveop_D7E0() __asm__("reserveop");
 extern void iFILE_perror_D7E0(struct FILEOPERATION_def *) __asm__("iFILE_perror");
 
 /**
@@ -1534,7 +1496,7 @@ extern void iFILE_perror_D7E0(struct FILEOPERATION_def *) __asm__("iFILE_perror"
 int FILESYS_size(struct HANDLE_def *file, int priority, void *userData) {
     struct FILEOPERATION_def *fop;
 
-    fop = reserveop_D7E0();
+    fop = reserveop();
     fop->userdata = userData;
     fop->priority = priority;
     fop->op.id = (fop->op.id & 0xFF0FFFFF) | 0x600000;
@@ -1552,7 +1514,6 @@ int FILESYS_size(struct HANDLE_def *file, int priority, void *userData) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", FILESYS_null);
 #ifdef SKIP_ASM
-extern struct FILEOPERATION_def *reserveop_D878(void) __asm__("reserveop");
 extern void iFILESYS_ExecCommand_D878(struct FILEOPERATION_def *) __asm__("iFILESYS_ExecCommand");
 
 /**
@@ -1565,7 +1526,7 @@ extern void iFILESYS_ExecCommand_D878(struct FILEOPERATION_def *) __asm__("iFILE
  * @return the operation handle
  */
 int FILESYS_null(int fileDevice, int priority, void *userData) {
-    struct FILEOPERATION_def *fop = reserveop_D878();
+    struct FILEOPERATION_def *fop = reserveop();
     fop->userdata = userData;
     fop->priority = priority;
     fop->op.id = (fop->op.id & 0xFF0FFFFF) | 0x700000;
@@ -1582,7 +1543,6 @@ extern void FILESYS_callbackop();
 /* gFileDevice: the file system's command manager (FILESYS_initadr sets it up). Layout from every use in this unit;
    field names are FILE_FILEDEVICE's. Several fields are also reached through their own splat symbols (declared
    below), which the functions that address them directly must keep using. */
-extern int FILESYS_completeop_D8E8(int) __asm__("FILESYS_completeop");
 extern int BIG_typeofheader_D8E8(int) __asm__("BIG_typeofheader");
 extern int BIG_sizeofheader_D8E8(int) __asm__("BIG_sizeofheader");
 extern void iFILESYS_ExecCommand_D8E8(void *) __asm__("iFILESYS_ExecCommand");
@@ -1608,7 +1568,7 @@ void iFILE_addbigreadcallback(int opHandle, int opStatus, struct FILEBIG_def *bi
     k = fileCmd->priority;
     bigNode->handle = fileHd;
     ((struct FILEOPERATION_def*)bigNode->fop)->handle = fileHd;
-    FILESYS_completeop_D8E8(opHandle);
+    FILESYS_completeop(opHandle);
     if (BIG_typeofheader_D8E8(((int)bigNode->header)) == 0) {
         gFileSysOpts.free((void *)((int)bigNode->header));
     }
@@ -1632,7 +1592,6 @@ void iFILE_addbigreadcallback(int opHandle, int opStatus, struct FILEBIG_def *bi
 INCLUDE_ASM("ealib/seg_2DCAE8", iFILE_addbigopencallback);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-extern int FILESYS_completeop_DA10(int) __asm__("FILESYS_completeop");
 extern int FILESYS_read_DA10(int, int, void *, int, int, struct FILEBIG_def *) __asm__("FILESYS_read");
 extern void FILESYS_callbackop_DA10(int, void *) __asm__("FILESYS_callbackop");
 extern void iFILESYS_ExecCommand_DA10(struct FILEOPERATION_def *) __asm__("iFILESYS_ExecCommand");
@@ -1652,7 +1611,7 @@ void iFILE_addbigopencallback(int opHandle, int opStatus, struct FILEBIG_def *bi
     //     OP_def the union that splits it; [R] retail stores the argument and reads its index byte through its
     //     address (lbu 0x3 off the spilled word), so EA read the bit-fields in place.
     int priority = gFileDevice.oplist[((OP_def *)&opHandle)->sep.index].priority;
-    int fileHandle = FILESYS_completeop_DA10(opHandle);
+    int fileHandle = FILESYS_completeop(opHandle);
     if (opStatus != 1) {
         bigRec->fop->error = FERR_BigOpen;
         iFILESYS_ExecCommand_DA10(bigRec->fop);
@@ -1670,10 +1629,8 @@ INCLUDE_ASM("ealib/seg_2DCAE8", FILESYS_addbig);
 typedef struct { unsigned int pad0 : 20; unsigned int f : 4; unsigned int pad1 : 8; int a; int b; int c; int d; int e; int f1; int g; int h; int i; } C_DAC0;
 typedef struct Q_DAC0 { int pad[3]; char *name; int p10; struct Q_DAC0 *next; } Q_DAC0;
 typedef struct { int buf; int size; int b; int pad; C_DAC0 *cmd; } R_DAC0;
-extern C_DAC0 *reserveop_DAC0(void) __asm__("reserveop");
 extern void iFILESYS_ExecCommand_DAC0(C_DAC0 *) __asm__("iFILESYS_ExecCommand");
 extern int strncmp_DAC0(char *, char *, int) __asm__("strncmp");
-extern int FILESYS_open_DAC0(char *, int, int, R_DAC0 *) __asm__("FILESYS_open");
 extern void fCF70_DAC0(int, void *) __asm__("FILESYS_callbackop");
 extern char iFILE_addbigopencallback_DAC0[] __asm__("iFILE_addbigopencallback");
 
@@ -1692,7 +1649,7 @@ extern char iFILE_addbigopencallback_DAC0[] __asm__("iFILE_addbigopencallback");
  */
 int FILESYS_addbig(char *name, int memFlags, int priority, int userData) {
     Q_DAC0 *bigNode = (Q_DAC0*)gFileDevice.bigfilelist;
-    C_DAC0 *fileOp = reserveop_DAC0();
+    C_DAC0 *fileOp = reserveop();
     R_DAC0 *bigRec;
     fileOp->f = 9;
     fileOp->e = userData;
@@ -1709,7 +1666,7 @@ int FILESYS_addbig(char *name, int memFlags, int priority, int userData) {
     ((R_DAC0 *)bigNode)->size = 0x800;
     ((R_DAC0 *)bigNode)->b = memFlags;
     ((R_DAC0 *)bigNode)->buf = (int)gFileSysOpts.malloc("bigfile buf", 0x800, memFlags);
-    fCF70_DAC0(FILESYS_open_DAC0(name, 1, priority, (R_DAC0 *)bigNode), iFILE_addbigopencallback_DAC0);
+    fCF70_DAC0(FILESYS_open(name, 1, priority, (R_DAC0 *)bigNode), iFILE_addbigopencallback_DAC0);
     return *(int *)fileOp;
 }
 #endif
@@ -1717,7 +1674,6 @@ int FILESYS_addbig(char *name, int memFlags, int priority, int userData) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", iFILE_delbigclosecallback);
 #ifdef SKIP_ASM
-extern int FILESYS_completeop(int);
 extern void iFILESYS_ExecCommand(int);
 
 /**
@@ -1736,10 +1692,8 @@ void iFILE_delbigclosecallback(int request, int status, int userData) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", FILESYS_delbig);
 #ifdef SKIP_ASM
-extern FILEOPERATION_def *reserveop_DC30(void) __asm__("reserveop");
 extern int FILESYS_close_DC30(HANDLE_def *, int, FILEOPERATION_def *) __asm__("FILESYS_close");
 extern void FILESYS_callbackop_DC30(int, void *) __asm__("FILESYS_callbackop");
-extern void iFILE_delbigclosecallback_DC30(int, int, int) __asm__("iFILE_delbigclosecallback");
 
 /**
  * Queues removing a BIG archive (operation type 10); returns the operation handle.
@@ -1763,7 +1717,7 @@ int FILESYS_delbig(HANDLE_def *bigHandle, int priority, void *userData) {
 
     prev = 0;
     big = gFileDevice.bigfilelist;
-    fileOp = reserveop_DC30();
+    fileOp = reserveop();
     openFile = gFileDevice.handlelist;
     fileOp->userdata = userData;
     fileOp->priority = priority;
@@ -1793,7 +1747,7 @@ int FILESYS_delbig(HANDLE_def *bigHandle, int priority, void *userData) {
     }
     gFileSysOpts.free(big->header);
     gFileSysOpts.free(big);
-    FILESYS_callbackop_DC30(FILESYS_close_DC30(bigHandle, priority, fileOp), iFILE_delbigclosecallback_DC30);
+    FILESYS_callbackop_DC30(FILESYS_close_DC30(bigHandle, priority, fileOp), iFILE_delbigclosecallback);
     return fileOp->op.id;
 }
 #endif
@@ -1801,8 +1755,6 @@ int FILESYS_delbig(HANDLE_def *bigHandle, int priority, void *userData) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", FILESYS_atomic);
 #ifdef SKIP_ASM
-extern void iFILESYS_ExecCommand(int);
-
 int FILESYS_atomic_DDF0(int (*arg0)(int, int), int arg1, int arg2, int arg3) __asm__("FILESYS_atomic");
 /**
  * Runs a file-system callback with the command queue's priority limit set to a given priority.
@@ -1849,15 +1801,12 @@ void FILESYS_setminpriority(int priorityLimit) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", FILESYS_setcurrentpath);
 #ifdef SKIP_ASM
-extern int strlen_DE78(char *) __asm__("strlen");
 extern char *strcpy_DE78(char *, char *) __asm__("strcpy");
 extern int strncmp_DE78(char *, char *, int) __asm__("strncmp");
 extern void strcat_DE78(char *, char *) __asm__("strcat");
 extern char *REAL_filedevice_DE78[] __asm__("REAL_filedevice");
 extern char *str_I_DE78[] __asm__("str_I");
 extern int currentfilesystem_DE78[] __asm__("currentfilesystem");
-extern int availablefilesystems_DE78[] __asm__("availablefilesystems");
-extern char currentdirectory_DE78[] __asm__("currentdirectory");
 
 /**
  * Sets the file system's current path (currentdirectory) from @p path.
@@ -1871,21 +1820,21 @@ extern char currentdirectory_DE78[] __asm__("currentdirectory");
  */
 void FILESYS_setcurrentpath(char *path) {
     int n, len;
-    n = strlen_DE78(REAL_filedevice_DE78[0]);
+    n = strlen(REAL_filedevice_DE78[0]);
     if (strncmp_DE78(path, str_I_DE78[0], 3) == 0) {
-        if ((availablefilesystems_DE78[0] & 3) == 2) return;
+        if ((availablefilesystems[0] & 3) == 2) return;
         currentfilesystem_DE78[0] = 1;
         path += 3;
     } else if (strncmp_DE78(path, REAL_filedevice_DE78[0], n) == 0) {
-        if (!(availablefilesystems_DE78[0] & 2)) return;
+        if (!(availablefilesystems[0] & 2)) return;
         currentfilesystem_DE78[0] = 2;
         path += n;
     }
-    strcpy_DE78(currentdirectory_DE78, path);
-    if (currentdirectory_DE78[0xFF] == 0) {
-        len = strlen_DE78(currentdirectory_DE78);
-        if (len > 0 && currentdirectory_DE78[len - 1] != 47) {
-            strcat_DE78(currentdirectory_DE78, "/");
+    strcpy_DE78(currentdirectory, path);
+    if (currentdirectory[0xFF] == 0) {
+        len = strlen(currentdirectory);
+        if (len > 0 && currentdirectory[len - 1] != 47) {
+            strcat_DE78(currentdirectory, "/");
         }
     }
 }
@@ -1894,15 +1843,13 @@ void FILESYS_setcurrentpath(char *path) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", FILESYS_getcurrentpath);
 #ifdef SKIP_ASM
-extern char currentdirectory_DF80[] __asm__("currentdirectory");
-void strncpy_DF80(char *, char *, int) __asm__("strncpy");
 /**
  * Copies the file system's current path (currentdirectory, up to 0x100 bytes) to @p dst.
  *
  * @param dst  the output buffer
  */
 void FILESYS_getcurrentpath(char *dst) {
-    strncpy_DF80(dst, currentdirectory_DF80, 0x100);
+    strncpy(dst, currentdirectory, 0x100);
 }
 #endif
 
@@ -1913,19 +1860,9 @@ INCLUDE_ASM("ealib/seg_2DCAE8", iFILESYS_ExecCommand);
 /* gFileDevice: the file system's command manager (FILESYS_initadr sets it up). Layout from every use in this unit;
    field names are FILE_FILEDEVICE's. Several fields are also reached through their own splat symbols (declared
    below), which the functions that address them directly must keep using. */
-extern void MUTEX_lock_FX(void *) __asm__("MUTEX_lock");
-extern void MUTEX_unlock_FX(void *) __asm__("MUTEX_unlock");
-extern char *strchr_FX(char *, int) __asm__("strchr");
 extern int FILEDEV_open_FX(char *, int, void *) __asm__("FILEDEV_open");
-extern int FILEDEV_getsize_FX(int) __asm__("FILEDEV_getsize");
-extern int FILEDEV_getstartsector_FX(int) __asm__("FILEDEV_getstartsector");
-extern int FILEDEV_close_FX(int) __asm__("FILEDEV_close");
-extern int FILEDEV_readreq_FX(int, int, int, int) __asm__("FILEDEV_readreq");
-extern int FILEDEV_write_FX(int, int, int, int) __asm__("FILEDEV_write");
-extern int strcmp_FX(char *, char *) __asm__("strcmp");
 extern int BIG_locateentryz_FX(int, char *, int, int *, int *) __asm__("BIG_locateentryz");
 extern void freehandle_FX(void *) __asm__("freehandle");
-extern void iFILESYS_CommandCompleteCallback_FX(int) __asm__("iFILESYS_CommandCompleteCallback");
 
 void iFILESYS_ExecCommand_impl(struct FILEOPERATION_def *c) __asm__("iFILESYS_ExecCommand");
 extern struct sAB0 gFileDevice_DFA8 __asm__("gFileDevice");
@@ -1950,7 +1887,7 @@ void iFILESYS_ExecCommand_impl(struct FILEOPERATION_def *fileOp) {
     struct HANDLE_def *hd;
     int mode;
     int found;
-    MUTEX_lock_FX(gFileDevice.mutex);
+    MUTEX_lock(gFileDevice.mutex);
     if (fileOp != 0) {
         struct FILEOPERATION_def *prev = 0;
         fileOp->next = gFileDevice.opqhead;
@@ -1966,7 +1903,7 @@ void iFILESYS_ExecCommand_impl(struct FILEOPERATION_def *fileOp) {
         gFileDevice_DFA8.numopsqueued++;
     }
     if (gFileDevice_DFA8.exec != 0 || gFileDevice_DFA8.waitlevel != 0) {
-        MUTEX_unlock_FX(gFileDevice_DFA8.mutex);
+        MUTEX_unlock(gFileDevice_DFA8.mutex);
         return;
     }
     fileOp = gFileDevice_DFA8.opqhead;
@@ -1977,29 +1914,29 @@ void iFILESYS_ExecCommand_impl(struct FILEOPERATION_def *fileOp) {
         fileOp = 0;
     }
     gFileDevice_DFA8.exec = fileOp;
-    MUTEX_unlock_FX(gFileDevice_DFA8.mutex);
+    MUTEX_unlock(gFileDevice_DFA8.mutex);
     if (fileOp == 0) return;
     if (fileOp->cancelled != 0) {
-        iFILESYS_CommandCompleteCallback_FX(0);
+        iFILESYS_CommandCompleteCallback(0);
         return;
     }
     switch ((((unsigned int)fileOp->op.id) >> 20) & 0xF) {
     case FOPTYPE_open:
     case FOPTYPE_exist:
         file[0] = 0;
-        if (strchr_FX(fileOp->handle->name, '|')) {
+        if (strchr(fileOp->handle->name, '|')) {
             if (*fileOp->handle->name == '|') {
                 mode = 2;
             } else {
                 int len;
-                char *bar = strchr_FX(fileOp->handle->name, '|');
+                char *bar = strchr(fileOp->handle->name, '|');
                 mode = 4;
                 len = bar - fileOp->handle->name;
                 path[0] = 0;
                 strncpy(path, fileOp->handle->name, len);
                 path[len] = 0;
             }
-            strcpy(file, strchr_FX(fileOp->handle->name, '|') + 1);
+            strcpy(file, strchr(fileOp->handle->name, '|') + 1);
         } else {
             mode = 1;
             if (fileOp->value & 1) {
@@ -2011,15 +1948,15 @@ void iFILESYS_ExecCommand_impl(struct FILEOPERATION_def *fileOp) {
         if ((mode & 1) && FILEDEV_open_FX(fileOp->handle->name, fileOp->value, fileOp->handle)) {
             found = 1;
             if (((((unsigned int)fileOp->op.id) >> 20) & 0xF) == FOPTYPE_exist) {
-                FILEDEV_close_FX(fileOp->handle->info);
+                FILEDEV_close(fileOp->handle->info);
             } else {
-                fileOp->handle->length = FILEDEV_getsize_FX(fileOp->handle->info);
-                fileOp->handle->DVDstartsector = FILEDEV_getstartsector_FX(fileOp->handle->info);
+                fileOp->handle->length = FILEDEV_getsize(fileOp->handle->info);
+                fileOp->handle->DVDstartsector = FILEDEV_getstartsector(fileOp->handle->info);
             }
         }
         if (!found && (mode & 6)) {
             for (n = gFileDevice_DFA8.bigfilelist; n != 0 && !found; n = n->next) {
-                if ((mode & 4) && strcmp_FX(n->handle->name, path)) continue;
+                if ((mode & 4) && strcmp(n->handle->name, path)) continue;
                 if (BIG_locateentryz_FX(((int)n->header), file, 0, &x, &off)) {
                     found = 1;
                     fileOp->handle->info = (int)n;
@@ -2032,44 +1969,45 @@ void iFILESYS_ExecCommand_impl(struct FILEOPERATION_def *fileOp) {
             freehandle_FX(fileOp->handle);
             fileOp->value = found;
         }
-        iFILESYS_CommandCompleteCallback_FX(found);
+        iFILESYS_CommandCompleteCallback(found);
         break;
     case FOPTYPE_close:
         fileOp->error = 1;
         hd = fileOp->handle;
         if (hd != 0) {
             if (hd->bigoffset == 0) {
-                fileOp->error = FILEDEV_close_FX(hd->info);
+                fileOp->error = FILEDEV_close(hd->info);
             } else {
                 fileOp->error = 0;
             }
             freehandle_FX(fileOp->handle);
             fileOp->handle = 0;
         }
-        iFILESYS_CommandCompleteCallback_FX(fileOp->error == 0);
+        iFILESYS_CommandCompleteCallback(fileOp->error == 0);
         break;
     case FOPTYPE_read:
         if (fileOp->amount > 0) {
             if (fileOp->handle->bigoffset != 0) {
-                FILEDEV_readreq_FX(((struct HANDLE_def*)((struct FILEBIG_def *)fileOp->handle->info)->handle)->info, ((int)fileOp->data), fileOp->handle->bigoffset + fileOp->value, fileOp->amount);
+                FILEDEV_readreq(((struct HANDLE_def*)((struct FILEBIG_def *)fileOp->handle->info)->handle)->info,
+                                ((int)fileOp->data), fileOp->handle->bigoffset + fileOp->value, fileOp->amount);
             } else {
-                FILEDEV_readreq_FX(fileOp->handle->info, ((int)fileOp->data), fileOp->value, fileOp->amount);
+                FILEDEV_readreq(fileOp->handle->info, ((int)fileOp->data), fileOp->value, fileOp->amount);
             }
         } else {
-            iFILESYS_CommandCompleteCallback_FX(1);
+            iFILESYS_CommandCompleteCallback(1);
         }
         break;
     case FOPTYPE_write:
-        FILEDEV_write_FX(fileOp->handle->info, ((int)fileOp->data), fileOp->value, fileOp->amount);
+        FILEDEV_write(fileOp->handle->info, ((int)fileOp->data), fileOp->value, fileOp->amount);
         break;
     case FOPTYPE_size:
         fileOp->value = fileOp->handle->length;
-        iFILESYS_CommandCompleteCallback_FX(1);
+        iFILESYS_CommandCompleteCallback(1);
         break;
     case FOPTYPE_null:
     case FOPTYPE_addbig:
     case FOPTYPE_delbig:
-        iFILESYS_CommandCompleteCallback_FX(fileOp->error == 0);
+        iFILESYS_CommandCompleteCallback(fileOp->error == 0);
         break;
     }
 }
@@ -2081,7 +2019,6 @@ INCLUDE_ASM("ealib/seg_2DCAE8", iFILESYS_CommandCompleteCallback);
 struct G_IFS { char pad[0x10]; volatile int busy; char pad2[0x10]; struct FILEOPERATION_def *cur; };
 extern void iFILESYS_ExecCommand_IFS(int) __asm__("iFILESYS_ExecCommand");
 
-void iFILESYS_CommandCompleteCallback_impl(int ok) __asm__("iFILESYS_CommandCompleteCallback");
 extern struct G_IFS gFileDevice_IFS __asm__("gFileDevice");
 /**
  * Finishes the current file-system command: sets its status, runs its callback and starts the next one.
@@ -2093,7 +2030,7 @@ extern struct G_IFS gFileDevice_IFS __asm__("gFileDevice");
  *
  * @param ok  nonzero if the command succeeded
  */
-void iFILESYS_CommandCompleteCallback_impl(int ok) {
+void iFILESYS_CommandCompleteCallback(int ok) {
     struct FILEOPERATION_def *fileOp;
     gFileDevice_IFS.busy++;
     fileOp = gFileDevice_IFS.cur;
@@ -2125,11 +2062,7 @@ void func_003DE4C8(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", FILESYS_bypassqueuefileinfo);
 #ifdef SKIP_ASM
-extern char *strchr_E4D0(char *, int) __asm__("strchr");
 extern int FILEDEV_open_E4D0(char *, int, int *) __asm__("FILEDEV_open");
-extern int FILEDEV_getsize_E4D0(int) __asm__("FILEDEV_getsize");
-extern int FILEDEV_close_E4D0(int) __asm__("FILEDEV_close");
-extern int strcmp_E4D0(char *, char *) __asm__("strcmp");
 extern int BIG_locateentryz_E4D0(int, char *, int, int *, int *) __asm__("BIG_locateentryz");
 /**
  * Looks a file up immediately, without going through the command queue, and reports its size.
@@ -2155,16 +2088,16 @@ int FILESYS_bypassqueuefileinfo(char *name, int flags, int *out) {
 
     *out = 0;
     file[0] = 0;
-    if (strchr_E4D0(name, '|')) {
+    if (strchr(name, '|')) {
         if (*name == '|') {
             mode = 2;
         } else {
-            int len = strchr_E4D0(name, '|') - name;
+            int len = strchr(name, '|') - name;
             mode = 4;
             strncpy(path, name, len);
             path[len] = 0;
         }
-        strcpy(file, strchr_E4D0(name, '|') + 1);
+        strcpy(file, strchr(name, '|') + 1);
     } else {
         mode = 1;
         if (flags & 1) {
@@ -2174,12 +2107,12 @@ int FILESYS_bypassqueuefileinfo(char *name, int flags, int *out) {
     }
     if ((mode & 1) && FILEDEV_open_E4D0(name, flags, &handle)) {
         found = 1;
-        *out = FILEDEV_getsize_E4D0(handle);
-        FILEDEV_close_E4D0(handle);
+        *out = FILEDEV_getsize(handle);
+        FILEDEV_close(handle);
     }
     if (!found && (mode & 6)) {
         for (n = (struct FILEBIG_def*)gFileDevice.bigfilelist; n != 0 && !found; n = n->next) {
-            if ((mode & 4) && strcmp_E4D0(n->handle->name, path)) continue;
+            if ((mode & 4) && strcmp(n->handle->name, path)) continue;
             if (BIG_locateentryz_E4D0(((int)n->header), file, 0, &x, &off)) {
                 found = 1;
                 *out = off;
@@ -2200,18 +2133,14 @@ void iFILE_perror(void) {
 INCLUDE_ASM("ealib/seg_2DCAE8", reserveop);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern void MUTEX_lock(void *);
-extern int opcount_E670 __asm__("opcount");
-extern void MUTEX_unlock_E670(void *) __asm__("MUTEX_unlock");
 
-struct FILEOPERATION_def *reserveop_impl(void) __asm__("reserveop");
 /**
  * Takes a free file operation (gFileDevice +0x28, 0x30 bytes each) under the mutex: marks it in use and stamps its index
  * and a new 20-bit id (opcount, wrapping to 1). Spins forever when none is free.
  *
  * @return the operation
  */
-struct FILEOPERATION_def *reserveop_impl(void) {
+struct FILEOPERATION_def *reserveop(void) {
     int i = 0;
     int nextId;
     MUTEX_lock(gFileDevice.mutex);
@@ -2219,16 +2148,16 @@ struct FILEOPERATION_def *reserveop_impl(void) {
         if (((struct sFsCmdId*)&gFileDevice.oplist[i].op)->type == 0) {
             ((struct sFsCmdId*)&gFileDevice.oplist[i].op)->type = 1;
             ((struct sFsCmdId*)&gFileDevice.oplist[i].op)->idx = i;
-            nextId = opcount_E670;
+            nextId = opcount;
             ((struct sFsCmdId*)&gFileDevice.oplist[i].op)->id = nextId;
-            opcount_E670 = nextId + 1;
+            opcount = nextId + 1;
             if (nextId + 1 > 0xFFFFF) {
-                opcount_E670 = 1;
+                opcount = 1;
             }
             break;
         }
     }
-    MUTEX_unlock_E670(gFileDevice.mutex);
+    MUTEX_unlock(gFileDevice.mutex);
     if (i == gFileDevice.maxfileops) {
         while (1) {
         }
@@ -2241,7 +2170,6 @@ struct FILEOPERATION_def *reserveop_impl(void) {
 INCLUDE_ASM("ealib/seg_2DCAE8", freeop);
 #ifdef SKIP_ASM
 extern void MEM_fill(int, int, int);
-extern void MUTEX_unlock(void *);
 
 /**
  * Releases a file operation slot.
@@ -2260,15 +2188,13 @@ void freeop(int fop) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", reservehandle);
 #ifdef SKIP_ASM
-extern void MUTEX_unlock_E800(void *) __asm__("MUTEX_unlock");
-struct HANDLE_def *reservehandle_impl(void) __asm__("reservehandle");
 /**
  * Takes a free file handle slot (gFileDevice.handlelist, maxopen entries) under the mutex: a free slot has info 0, a
  * taken one gets 1 until the open fills it. Spins forever when none is free.
  *
  * @return the handle slot
  */
-struct HANDLE_def *reservehandle_impl(void) {
+struct HANDLE_def *reservehandle(void) {
     int i;
     MUTEX_lock(((char*)&gFileDevice.mutex[0]));
     for (i = 0; i < gFileDevice.maxopen; i++) {
@@ -2277,7 +2203,7 @@ struct HANDLE_def *reservehandle_impl(void) {
             break;
         }
     }
-    MUTEX_unlock_E800(((char*)&gFileDevice.mutex[0]));
+    MUTEX_unlock(((char*)&gFileDevice.mutex[0]));
     if (i == gFileDevice.maxopen) {
         for (;;) {
         }
@@ -2289,8 +2215,6 @@ struct HANDLE_def *reservehandle_impl(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", freehandle);
 #ifdef SKIP_ASM
-extern void MUTEX_unlock(void *);
-
 /**
  * Releases a file handle slot.
  *
@@ -2331,7 +2255,6 @@ struct B_E928 { int root, namelen, mmode, useDisc; };
 extern struct B_E928 FILESYS_cdSettings_E928 __asm__("FILESYS_cdSettings");
 extern int REAL_filedevice_E928[] __asm__("REAL_filedevice");
 extern void MEM_clear_E928(void *, int) __asm__("MEM_clear");
-extern void MEM_copy_E928(int *, void *, int) __asm__("MEM_copy");
 
 extern struct A_E928 gFileSysOpts_E928 __asm__("gFileSysOpts");
 /**
@@ -2350,7 +2273,7 @@ int FILESYS_getopts(int *opts) {
     gFileSysOpts_E928.cdNameLen = FILESYS_cdSettings_E928.namelen;
     gFileSysOpts_E928.useDisc = FILESYS_cdSettings_E928.useDisc != 0;
     gFileSysOpts_E928.REAL_filedevice = REAL_filedevice_E928[0];
-    MEM_copy_E928(opts, &gFileSysOpts_E928, n);
+    MEM_copy(opts, &gFileSysOpts_E928, n);
     return 1;
 }
 #endif
@@ -2363,7 +2286,6 @@ struct B_E9B8 { int root, namelen, mmode, useDisc; };
 extern struct B_E9B8 FILESYS_cdSettings_E9B8 __asm__("FILESYS_cdSettings");
 extern int REAL_filedevice_E9B8[] __asm__("REAL_filedevice");
 extern void MEM_clear_E9B8(void *, int) __asm__("MEM_clear");
-extern void MEM_copy_E9B8(void *, int *, int) __asm__("MEM_copy");
 
 /**
  * Takes the file system's options from the caller's record (size first; a short record clears the 36-byte options
@@ -2376,7 +2298,7 @@ int FILESYS_setopts(int *opts) {
     if (*opts < 36) {
         MEM_clear_E9B8(&gFileSysOpts, 36);
     }
-    MEM_copy_E9B8(&gFileSysOpts, opts, *opts);
+    MEM_copy(&gFileSysOpts, opts, *opts);
     FILESYS_cdSettings_E9B8.root = ((int)gFileSysOpts.cdRoot);
     FILESYS_cdSettings_E9B8.namelen = gFileSysOpts.cdNameLen;
     FILESYS_cdSettings_E9B8.mmode = gFileSysOpts.cdMediaMode;
@@ -2391,7 +2313,6 @@ INCLUDE_ASM("ealib/seg_2DCAE8", synccallback);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct S_EA48 { volatile int e, a, b, d, r, n; int c; int (*fn)(int, int, int, int, int, void *); int h; };
-extern int FILESYS_completeop_EA48(int) __asm__("FILESYS_completeop");
 extern char synccallback_EA48[] __asm__("synccallback");
 
 /**
@@ -2404,7 +2325,7 @@ extern char synccallback_EA48[] __asm__("synccallback");
  * @param job  the transfer job
  */
 void synccallback(int request, int mode, struct S_EA48 *job) {
-    int n = FILESYS_completeop_EA48(request);
+    int n = FILESYS_completeop(request);
     job->h = 0;
     if (mode == 1) {
         job->b += n;
@@ -2438,7 +2359,6 @@ INCLUDE_ASM("ealib/seg_2DCAE8", syncblockio);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern void FILESYS_callbackop_EB50(int, void (*)(void)) __asm__("FILESYS_callbackop");
-extern int FILESYS_waitop(int);
 extern void synccallback_EB50(void) __asm__("synccallback");
 
 /**
@@ -2483,11 +2403,7 @@ int syncblockio(int filehandle, int offset, int buffer, int bytes, int priority,
 INCLUDE_ASM("ealib/seg_2DCAE8", FILESYS_opensync);
 #ifdef SKIP_ASM
 extern int FILESYS_open_EBF0(int, int, int, int) __asm__("FILESYS_open");
-extern void FILESYS_waitop_EBF0(int) __asm__("FILESYS_waitop");
-extern int FILESYS_opstatus_EBF0(int) __asm__("FILESYS_opstatus");
-extern int FILESYS_completeop_EBF0(int) __asm__("FILESYS_completeop");
 
-int FILESYS_opensync_impl(int a0, int a1, int a2, int *a3) __asm__("FILESYS_opensync");
 /**
  * Opens a file and waits: returns 1 when the open succeeded (status 1) and stores the file handle (0 when the operation
  * could not be queued).
@@ -2498,13 +2414,13 @@ int FILESYS_opensync_impl(int a0, int a1, int a2, int *a3) __asm__("FILESYS_open
  * @param outHandle  receives the file handle
  * @return 1 on success, else 0
  */
-int FILESYS_opensync_impl(int name, int mode, int priority, int *outHandle) {
+int FILESYS_opensync(int name, int mode, int priority, int *outHandle) {
     int ok = 0;
     int request = FILESYS_open_EBF0(name, mode, priority, 0);
     if (request != 0) {
-        FILESYS_waitop_EBF0(request);
-        ok = FILESYS_opstatus_EBF0(request) == 1;
-        *outHandle = FILESYS_completeop_EBF0(request);
+        FILESYS_waitop(request);
+        ok = FILESYS_opstatus(request) == 1;
+        *outHandle = FILESYS_completeop(request);
     } else {
         *outHandle = 0;
     }
@@ -2539,7 +2455,6 @@ int FILESYS_readsync(int filehandle, int offset, int buffer, int bytes, int prio
 INCLUDE_ASM("ealib/seg_2DCAE8", FILESYS_writesync);
 #ifdef SKIP_ASM
 extern void FILESYS_write_EC80(void) __asm__("FILESYS_write");
-extern int syncblockio_EC60(int, int, int, int, int, void (*)(void)) __asm__("syncblockio");
 
 /**
  * Writes to a file synchronously.
@@ -2561,10 +2476,6 @@ int FILESYS_writesync(int filehandle, int offset, int buffer, int bytes, int pri
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", FILESYS_closesync);
 #ifdef SKIP_ASM
-void FILESYS_waitop_ECA0(int) __asm__("FILESYS_waitop");
-int FILESYS_completeop_ECA0(int) __asm__("FILESYS_completeop");
-int FILESYS_close_ECA0(int, int, int) __asm__("FILESYS_close");
-
 /**
  * Closes a file synchronously.
  *
@@ -2579,10 +2490,10 @@ int FILESYS_closesync(int filehandle, int priority) {
     int temp_2;
     int var_2 = 0;
 
-    temp_2 = FILESYS_close_ECA0(filehandle, priority, 0);
+    temp_2 = FILESYS_close(filehandle, priority, 0);
     if (temp_2 != 0) {
-        FILESYS_waitop_ECA0(temp_2);
-        var_2 = FILESYS_completeop_ECA0(temp_2) != 0;
+        FILESYS_waitop(temp_2);
+        var_2 = FILESYS_completeop(temp_2) != 0;
     }
     return var_2;
 }
@@ -2591,8 +2502,6 @@ int FILESYS_closesync(int filehandle, int priority) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", FILESYS_sizesync);
 #ifdef SKIP_ASM
-void FILESYS_waitop_ECF8(int) __asm__("FILESYS_waitop");
-int FILESYS_completeop_ECF8(int) __asm__("FILESYS_completeop");
 int FILESYS_size_ECF8(int, int, int) __asm__("FILESYS_size");
 
 /**
@@ -2608,8 +2517,8 @@ int FILESYS_sizesync(int file, int priority) {
 
     temp_2 = FILESYS_size_ECF8(file, priority, 0);
     if (temp_2 != 0) {
-        FILESYS_waitop_ECF8(temp_2);
-        var_2 = FILESYS_completeop_ECF8(temp_2);
+        FILESYS_waitop(temp_2);
+        var_2 = FILESYS_completeop(temp_2);
     }
     return var_2;
 }
@@ -2619,9 +2528,6 @@ int FILESYS_sizesync(int file, int priority) {
 INCLUDE_ASM("ealib/seg_2DCAE8", FILESYS_addbigsync);
 #ifdef SKIP_ASM
 extern int FILESYS_addbig_ED50(int, int, int, int) __asm__("FILESYS_addbig");
-extern void FILESYS_waitop_ED50(int) __asm__("FILESYS_waitop");
-extern int FILESYS_opstatus_ED50(int) __asm__("FILESYS_opstatus");
-extern int FILESYS_completeop_ED50(int) __asm__("FILESYS_completeop");
 
 /**
  * Adds a BIG archive and waits: returns 1 when it was added (status 1) and stores the archive handle (0 when the
@@ -2637,9 +2543,9 @@ int FILESYS_addbigsync(int name, int allocFlags, int priority, int *outResult) {
     int ok = 0;
     int request = FILESYS_addbig_ED50(name, allocFlags, priority, 0);
     if (request != 0) {
-        FILESYS_waitop_ED50(request);
-        ok = FILESYS_opstatus_ED50(request) == 1;
-        *outResult = FILESYS_completeop_ED50(request);
+        FILESYS_waitop(request);
+        ok = FILESYS_opstatus(request) == 1;
+        *outResult = FILESYS_completeop(request);
     } else {
         *outResult = 0;
     }
@@ -2650,8 +2556,6 @@ int FILESYS_addbigsync(int name, int allocFlags, int priority, int *outResult) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", FILESYS_delbigsync);
 #ifdef SKIP_ASM
-void FILESYS_waitop_EDC0(int) __asm__("FILESYS_waitop");
-int FILESYS_completeop_EDC0(int) __asm__("FILESYS_completeop");
 int FILESYS_delbig_EDC0(int, int, int) __asm__("FILESYS_delbig");
 
 /**
@@ -2667,8 +2571,8 @@ int FILESYS_delbigsync(int file, int priority) {
 
     temp_2 = FILESYS_delbig_EDC0(file, priority, 0);
     if (temp_2 != 0) {
-        FILESYS_waitop_EDC0(temp_2);
-        var_2 = FILESYS_completeop_EDC0(temp_2) != 0;
+        FILESYS_waitop(temp_2);
+        var_2 = FILESYS_completeop(temp_2) != 0;
     }
     return var_2;
 }
@@ -2677,8 +2581,6 @@ int FILESYS_delbigsync(int file, int priority) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", FILESYS_existssync);
 #ifdef SKIP_ASM
-void FILESYS_waitop_EE18(int) __asm__("FILESYS_waitop");
-int FILESYS_completeop_EE18(int) __asm__("FILESYS_completeop");
 int FILESYS_exists_EE18(int, int, int) __asm__("FILESYS_exists");
 
 /**
@@ -2694,8 +2596,8 @@ int FILESYS_existssync(int name, int priority) {
 
     temp_2 = FILESYS_exists_EE18(name, priority, 0);
     if (temp_2 != 0) {
-        FILESYS_waitop_EE18(temp_2);
-        var_2 = FILESYS_completeop_EE18(temp_2) != 0;
+        FILESYS_waitop(temp_2);
+        var_2 = FILESYS_completeop(temp_2) != 0;
     }
     return var_2;
 }
@@ -2704,9 +2606,6 @@ int FILESYS_existssync(int name, int priority) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", queueadd);
 #ifdef SKIP_ASM
-extern void MUTEX_unlock_qa(void *) __asm__("MUTEX_unlock");
-extern char hlafile_mutex_9C08[] __asm__("hlafile_mutex");
-
 /**
  * Appends an async-file request to the end of a request queue (head, tail), under the async-file mutex.
  *
@@ -2714,7 +2613,7 @@ extern char hlafile_mutex_9C08[] __asm__("hlafile_mutex");
  * @param node  the request to append; its link (nextreq) is cleared
  */
 void queueadd(REQUESTQUEUE *list, REQUESTSTRUCTtag *node) {
-    MUTEX_lock(hlafile_mutex_9C08);
+    MUTEX_lock(hlafile_mutex);
     if (list->head == 0) {
         list->head = node;
     } else {
@@ -2722,16 +2621,13 @@ void queueadd(REQUESTQUEUE *list, REQUESTSTRUCTtag *node) {
     }
     list->tail = node;
     node->nextreq = 0;
-    MUTEX_unlock_qa(hlafile_mutex_9C08);
+    MUTEX_unlock(hlafile_mutex);
 }
 #endif
 
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", queuefetch);
 #ifdef SKIP_ASM
-extern void MUTEX_unlock_EED8(void *) __asm__("MUTEX_unlock");
-extern char hlafile_mutex_9C08[] __asm__("hlafile_mutex");
-
 /**
  * Takes the first request off a request queue, or returns null when it is empty.
  *
@@ -2744,14 +2640,14 @@ void *queuefetch(void **queue) {
     REQUESTSTRUCTtag *temp_2;
     REQUESTSTRUCTtag* req;
 
-    MUTEX_lock(hlafile_mutex_9C08);
+    MUTEX_lock(hlafile_mutex);
     temp_2 = *queue;
     req = 0;
     if (temp_2 != 0) {
         req = temp_2;
         *queue = req->nextreq;
     }
-    MUTEX_unlock_EED8(hlafile_mutex_9C08);
+    MUTEX_unlock(hlafile_mutex);
     return req;
 }
 #endif
@@ -2759,8 +2655,6 @@ void *queuefetch(void **queue) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", newrequestid);
 #ifdef SKIP_ASM
-extern int hlafile_requestidcounter_EF40[] __asm__("hlafile_requestidcounter");
-
 /**
  * Gives an async-file request a fresh id.
  *
@@ -2772,12 +2666,12 @@ extern int hlafile_requestidcounter_EF40[] __asm__("hlafile_requestidcounter");
 void newrequestid(unsigned char *req) {
     int temp_2;
 
-    temp_2 = hlafile_requestidcounter_EF40[0] + 0x100;
-    hlafile_requestidcounter_EF40[0] = temp_2;
+    temp_2 = hlafile_requestidcounter[0] + 0x100;
+    hlafile_requestidcounter[0] = temp_2;
     if (temp_2 == 0) {
-        hlafile_requestidcounter_EF40[0] = 0x100;
+        hlafile_requestidcounter[0] = 0x100;
     }
-    *(int *)req = (int) (*req | hlafile_requestidcounter_EF40[0]);
+    *(int *)req = (int) (*req | hlafile_requestidcounter[0]);
 }
 #endif
 
@@ -2812,9 +2706,6 @@ REQUESTSTRUCTtag *locaterequest(int requestId) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", releaserequest);
 #ifdef SKIP_ASM
-extern void queueadd_rr(char *, char *) __asm__("queueadd");
-extern char freequeue_9BF8[] __asm__("freequeue");
-
 /**
  * Returns an async-file request to the free queue, freeing its buffer through the free hook when it owns one.
  *
@@ -2833,18 +2724,13 @@ void releaserequest(REQUESTSTRUCTtag* request) {
     }
     request->fop = 0;
     *(int *)request = *(unsigned char *)request;
-    queueadd_rr(freequeue_9BF8, ((char*)request));
+    queueadd(freequeue, ((char*)request));
 }
 #endif
 
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", finishrequest);
 #ifdef SKIP_ASM
-extern char hlafile_mutex_F028[] __asm__("hlafile_mutex");
-extern void MUTEX_lock_F028(void *) __asm__("MUTEX_lock");
-extern void MUTEX_unlock_F028(void *) __asm__("MUTEX_unlock");
-extern void releaserequest_F028(void *) __asm__("releaserequest");
-
 /**
  * Completes an async-file request: notifies its owner or frees it if it was cancelled.
  *
@@ -2858,15 +2744,15 @@ void finishrequest(REQUESTSTRUCTtag* req) {
     int cancelFlag;
     int waitFlag;
 
-    MUTEX_lock_F028(hlafile_mutex_F028);
+    MUTEX_lock(hlafile_mutex);
     req->fop = 0;
     cancelFlag = (req->cancelflag);
     callback = ((int (*)(int))req->callback);
     waitFlag = (req->releaseflag);
-    MUTEX_unlock_F028(hlafile_mutex_F028);
+    MUTEX_unlock(hlafile_mutex);
     if (cancelFlag != 0) {
         if (waitFlag == 0) {
-            releaserequest_F028(req);
+            releaserequest(req);
         }
     } else if (callback != 0) {
         callback((req->id));
@@ -2876,17 +2762,14 @@ void finishrequest(REQUESTSTRUCTtag* req) {
 
 #ifdef SKIP_ASM
 extern struct REQUESTSTRUCTtag *hlafile_request;
-extern char hlafile_mutex[];                       /* request list mutex */
 #endif
 
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", loadfileclosecallback);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern void FILESYS_completeop_F0B8(int) __asm__("FILESYS_completeop");
 
 /* Callback (third argument is the stream); later code takes its address as void (*)(void *). */
-void loadfileclosecallback_impl(int arg0, int arg1, struct REQUESTSTRUCTtag *s) __asm__("loadfileclosecallback");
 /**
  * Close callback of an asynchronous file load: completes the close and finishes the request (finishrequest).
  *
@@ -2894,8 +2777,8 @@ void loadfileclosecallback_impl(int arg0, int arg1, struct REQUESTSTRUCTtag *s) 
  * @param opStatus  its status
  * @param request  the load request
  */
-void loadfileclosecallback_impl(int opHandle, int opStatus, struct REQUESTSTRUCTtag *request) {
-    FILESYS_completeop_F0B8(request->fop);
+void loadfileclosecallback(int opHandle, int opStatus, struct REQUESTSTRUCTtag *request) {
+    FILESYS_completeop(request->fop);
     finishrequest((REQUESTSTRUCTtag*)request);
 }
 #endif
@@ -2904,10 +2787,7 @@ void loadfileclosecallback_impl(int opHandle, int opStatus, struct REQUESTSTRUCT
 INCLUDE_ASM("ealib/seg_2DCAE8", loadfilereadcallback);
 #ifdef SKIP_ASM
 extern void FILESYS_callbackop(int, void *);
-extern int FILESYS_completeop_F0F0(int) __asm__("FILESYS_completeop");
-extern int FILESYS_close(int, int, void *);
 extern int FILESYS_read(int, int, int, int, int, void *);
-extern void loadfileclosecallback(void *);
 
 /**
  * Read callback of an asynchronous file load: adds the chunk to the bytes read and the destination, then reads the next
@@ -2919,7 +2799,7 @@ extern void loadfileclosecallback(void *);
  * @param job  the load request
  */
 void loadfilereadcallback(int request, int status, int *job) {
-    int n = FILESYS_completeop_F0F0(*(volatile int *)&job[7]);
+    int n = FILESYS_completeop(*(volatile int *)&job[7]);
     job[2] += n;
     job[11] += n;
     if (n <= 0x7FFF || job[4] != 0) {
@@ -2944,8 +2824,6 @@ void loadfilereadcallback(int request, int status, int *job) {
 INCLUDE_ASM("ealib/seg_2DCAE8", loadfilesizecallback);
 #ifdef SKIP_ASM
 extern void fCF70_F1E0(int, char *) __asm__("FILESYS_callbackop");
-extern int fD310_F1E0(int) __asm__("FILESYS_completeop");
-extern int fD5A0_F1E0(int, int, void *) __asm__("FILESYS_close");
 extern int fD648_F1E0(int, int, int, int, int, void *) __asm__("FILESYS_read");
 extern char fF0B8_F1E0[] __asm__("loadfileclosecallback");
 extern char fF0F0_F1E0[] __asm__("loadfilereadcallback");
@@ -2962,9 +2840,9 @@ extern char fF0F0_F1E0[] __asm__("loadfilereadcallback");
  */
 void loadfilesizecallback(int opHandle, int opStatus, REQUESTSTRUCTtag* userdata) {
     int fileSize, buffer, readSize, old;
-    fileSize = fD310_F1E0(userdata->fop);
+    fileSize = FILESYS_completeop(userdata->fop);
     if (userdata->cancelflag != 0) {
-        userdata->fop = fD5A0_F1E0(userdata->fhandle, 99, userdata);
+        userdata->fop = FILESYS_close(userdata->fhandle, 99, userdata);
         if (userdata->fop != 0) fCF70_F1E0(userdata->fop, fF0B8_F1E0);
     } else {
         old = userdata->readsize;
@@ -2983,7 +2861,6 @@ void loadfilesizecallback(int opHandle, int opStatus, REQUESTSTRUCTtag* userdata
 INCLUDE_ASM("ealib/seg_2DCAE8", loadfileopencallback);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int FILESYS_completeop_F2C0(int) __asm__("FILESYS_completeop");
 extern int FILESYS_size_F2C0(int, int, void *) __asm__("FILESYS_size");
 extern char loadfileclosecallback_F2C0[] __asm__("loadfileclosecallback");
 extern char loadfilereadcallback_F2C0[] __asm__("loadfilereadcallback");
@@ -3001,7 +2878,7 @@ extern char loadfilesizecallback_F2C0[] __asm__("loadfilesizecallback");
  * @param request  the load request
  */
 void loadfileopencallback(int opHandle, int opStatus, struct REQUESTSTRUCTtag *request) {
-    int n = FILESYS_completeop_F2C0(request->fop);
+    int n = FILESYS_completeop(request->fop);
     request->fhandle = n;
     if (n == 0) {
         finishrequest((REQUESTSTRUCTtag*)request);
@@ -3030,8 +2907,6 @@ void loadfileopencallback(int opHandle, int opStatus, struct REQUESTSTRUCTtag *r
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", readfilereadcallback);
 #ifdef SKIP_ASM
-extern int FILESYS_completeop_F3C0(int) __asm__("FILESYS_completeop");
-
 /**
  * Read callback of an asynchronous read (ASYNCFILE_read): adds the chunk to the bytes read and the destination, and
  * reads the next chunk (at most 0x8000 bytes, priority 99) with this callback; a short chunk or a cancel (+0x10)
@@ -3042,7 +2917,7 @@ extern int FILESYS_completeop_F3C0(int) __asm__("FILESYS_completeop");
  * @param request  the read request
  */
 void readfilereadcallback(int opHandle, int opStatus, struct REQUESTSTRUCTtag *request) {
-    int n = FILESYS_completeop_F3C0(request->fop);
+    int n = FILESYS_completeop(request->fop);
     int x;
     int chunkSize;
     request->bytesread += n;
@@ -3071,8 +2946,6 @@ typedef struct E_F488 { int id; struct E_F488 *next; int pad[5]; volatile int fo
 extern E_F488 *hlafile_request_F488 __asm__("hlafile_request");
 extern int numrequests_F488 __asm__("numrequests");
 extern E_F488 *freequeue_F488[2] __asm__("freequeue");
-extern char hlafile_mutex_F488[] __asm__("hlafile_mutex");
-extern void MUTEX_create_F488(void *) __asm__("MUTEX_create");
 
 /**
  * Sets up the async-file system once: a pool of @p n requests ("ASYNCFILE") on the free queue and its mutex.
@@ -3091,7 +2964,7 @@ void ASYNCFILE_init(int n, int x) {
         freequeue_F488[1] = &reqs[n - 1];
         freequeue_F488[0] = reqs;
         hlafile_request_F488 = reqs;
-        MUTEX_create_F488(hlafile_mutex_F488);
+        MUTEX_create(hlafile_mutex);
         for (i = 0; i < n; i++) {
             hlafile_request_F488[i].id = i;
             hlafile_request_F488[i].next = &hlafile_request_F488[i + 1];
@@ -3107,11 +2980,6 @@ INCLUDE_ASM("ealib/seg_2DCAE8", ASYNCFILE_restore);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern int numrequests;
-extern int ASYNCFILE_cancel(int);
-extern int THREAD_iscurrent(THREAD *);
-extern void THREAD_yield(int);
-extern int SYNCTASK_run(int);
-extern void MUTEX_destroy_F570(char *) __asm__("MUTEX_destroy");
 
 /**
  * Shuts the async-file layer down: cancels all requests, waits for them, frees the request table.
@@ -3135,7 +3003,7 @@ void ASYNCFILE_restore(void) {
             THREAD_yield(0);
         }
         gFileSysOpts.free(hlafile_request);
-        MUTEX_destroy_F570(hlafile_mutex);
+        MUTEX_destroy(hlafile_mutex);
         hlafile_request = 0;
     }
 }
@@ -3144,9 +3012,6 @@ void ASYNCFILE_restore(void) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", ASYNCFILE_load);
 #ifdef SKIP_ASM
-extern char freequeue_F690[] __asm__("freequeue");
-extern int *f_EED8_F690(char *) __asm__("queuefetch");
-extern void f_EF40_F690(void *) __asm__("newrequestid");
 extern int f_D4E8_F690(int, int, int, void *) __asm__("FILESYS_open");
 extern void f_CF70_F690(int, void *) __asm__("FILESYS_callbackop");
 extern char f_F2C0_F690[] __asm__("loadfileopencallback");
@@ -3162,9 +3027,9 @@ extern char f_F2C0_F690[] __asm__("loadfileopencallback");
  * @return the request id, or 0
  */
 int ASYNCFILE_load(int name, int memtype) {
-    struct REQUESTSTRUCTtag *req = (struct REQUESTSTRUCTtag *)f_EED8_F690(freequeue_F690);
+    struct REQUESTSTRUCTtag *req = (struct REQUESTSTRUCTtag *)queuefetch(freequeue);
     if (req != 0) {
-        f_EF40_F690(req);
+        newrequestid(req);
         req->readsize = memtype;
         req->bytesread = 0;
         req->releaseflag = 0;
@@ -3187,9 +3052,6 @@ int ASYNCFILE_load(int name, int memtype) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", ASYNCFILE_loadat);
 #ifdef SKIP_ASM
-extern void loadfileopencallback_F748(void) __asm__("loadfileopencallback");
-extern int freequeue_F748[] __asm__("freequeue");
-
 /**
  * Starts loading a whole file asynchronously into a caller buffer; returns the request id, or 0 when no request is free
  * or the open could not be queued.
@@ -3203,7 +3065,7 @@ extern int freequeue_F748[] __asm__("freequeue");
  * @return the request id, or 0
  */
 int ASYNCFILE_loadat(char *fileName, int address, int maxSize) {
-    struct REQUESTSTRUCTtag *request = (struct REQUESTSTRUCTtag *)queuefetch((void **)freequeue_F748);
+    struct REQUESTSTRUCTtag *request = (struct REQUESTSTRUCTtag *)queuefetch((void **)freequeue);
     if (request == 0) return 0;
     newrequestid(request);
     request->readsize = maxSize;
@@ -3216,7 +3078,7 @@ int ASYNCFILE_loadat(char *fileName, int address, int maxSize) {
     request->foffset = 0;
     request->fop = FILESYS_open(fileName, 1, 100, request);
     if (request->fop == 0) return 0;
-    FILESYS_callbackop(request->fop, loadfileopencallback_F748);
+    FILESYS_callbackop(request->fop, loadfileopencallback);
     return request->id;
 }
 #endif
@@ -3226,9 +3088,6 @@ INCLUDE_ASM("ealib/seg_2DCAE8", ASYNCFILE_read);
 #ifdef SKIP_ASM
 extern void fCF70_F808(int, char *) __asm__("FILESYS_callbackop");
 extern int fD648_F808(int, int, int, int, int, void *) __asm__("FILESYS_read");
-extern char *fEED8_F808(char *) __asm__("queuefetch");
-extern void fEF40_F808(char *) __asm__("newrequestid");
-extern char D_9BF8_F808[] __asm__("freequeue");
 extern char fF3C0_F808[] __asm__("readfilereadcallback");
 
 /**
@@ -3242,9 +3101,9 @@ extern char fF3C0_F808[] __asm__("readfilereadcallback");
  * @return the request id, or 0
  */
 int ASYNCFILE_read(int file, int offset, int buffer, int size) {
-    REQUESTSTRUCTtag* job = (REQUESTSTRUCTtag*)fEED8_F808(D_9BF8_F808);
+    REQUESTSTRUCTtag* job = (REQUESTSTRUCTtag*)queuefetch(freequeue);
     if (((char*)job) != 0) {
-        fEF40_F808(((char*)job));
+        newrequestid(((char*)job));
         job->bytesread = 0;
         job->releaseflag = 0;
         job->cancelflag = 0;
@@ -3268,11 +3127,6 @@ int ASYNCFILE_read(int file, int offset, int buffer, int size) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", ASYNCFILE_setcallback);
 #ifdef SKIP_ASM
-extern void MUTEX_unlock_F8E8(void *) __asm__("MUTEX_unlock");
-extern char hlafile_mutex_9C08[] __asm__("hlafile_mutex");
-extern char *locaterequest_F8E8(int) __asm__("locaterequest");
-
-void ASYNCFILE_setcallback_impl(int h, void (*fn)(int)) __asm__("ASYNCFILE_setcallback");
 /**
  * Sets the done callback (+0x18) of an asynchronous file request; calls it at once when the request has already
  * finished (no operation pending). Does nothing for an unknown request or one that already has a callback.
@@ -3280,16 +3134,16 @@ void ASYNCFILE_setcallback_impl(int h, void (*fn)(int)) __asm__("ASYNCFILE_setca
  * @param reqId  the request id
  * @param fn  the callback, given the request id
  */
-void ASYNCFILE_setcallback_impl(int reqId, void (*fn)(int)) {
-    REQUESTSTRUCTtag* request = (REQUESTSTRUCTtag*)locaterequest_F8E8(reqId);
+void ASYNCFILE_setcallback(int reqId, void (*fn)(int)) {
+    REQUESTSTRUCTtag* request = (REQUESTSTRUCTtag*)locaterequest(reqId);
     int done;
     if (((char*)request) == 0 || request->callback != 0) {
         return;
     }
-    MUTEX_lock(hlafile_mutex_9C08);
+    MUTEX_lock(hlafile_mutex);
     done = request->fop == 0;
     request->callback = fn;
-    MUTEX_unlock_F8E8(hlafile_mutex_9C08);
+    MUTEX_unlock(hlafile_mutex);
     if (done) {
         fn(reqId);
     }
@@ -3300,8 +3154,6 @@ void ASYNCFILE_setcallback_impl(int reqId, void (*fn)(int)) {
 INCLUDE_ASM("ealib/seg_2DCAE8", ASYNCFILE_getstatus);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern void mlock_F980(char *) __asm__("MUTEX_lock");
-extern void munlock_F980(char *) __asm__("MUTEX_unlock");
 
 /**
  * Reports whether an asynchronous file request has finished.
@@ -3314,10 +3166,10 @@ extern void munlock_F980(char *) __asm__("MUTEX_unlock");
 int ASYNCFILE_getstatus(int handle) {
     struct REQUESTSTRUCTtag *req;
     int status;
-    mlock_F980(hlafile_mutex);
+    MUTEX_lock(hlafile_mutex);
     req = locaterequest(handle);
     status = req ? req->fop == 0 : -1;
-    munlock_F980(hlafile_mutex);
+    MUTEX_unlock(hlafile_mutex);
     return status;
 }
 #endif
@@ -3326,10 +3178,7 @@ int ASYNCFILE_getstatus(int handle) {
 INCLUDE_ASM("ealib/seg_2DCAE8", ASYNCFILE_release);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern void MUTEX_unlock_AR(void *) __asm__("MUTEX_unlock");
-extern int FILESYS_waitop(int);
 
-int ASYNCFILE_release(int h, int *a, int *b);
 /**
  * Waits for an asynchronous file request to finish, reports what it loaded and frees the request.
  *
@@ -3353,7 +3202,7 @@ int ASYNCFILE_release(int handle, int *address, int *size) {
             req->releaseflag = 1;
         }
     }
-    MUTEX_unlock_AR(hlafile_mutex);
+    MUTEX_unlock(hlafile_mutex);
     if (req == 0 || busy != 0) {
         return -1;
     }
@@ -3376,13 +3225,6 @@ int ASYNCFILE_release(int handle, int *address, int *size) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", ASYNCFILE_cancel);
 #ifdef SKIP_ASM
-extern void mlock_FAF0(char *) __asm__("MUTEX_lock");
-extern void munlock_FAF0(char *) __asm__("MUTEX_unlock");
-extern void fD148_FAF0(int) __asm__("FILESYS_cancelop");
-extern char *fEF70_FAF0(int) __asm__("locaterequest");
-extern void rel_FAF0(char *) __asm__("releaserequest");
-extern char D_9C08_FAF0[] __asm__("hlafile_mutex");
-
 /**
  * Cancels an async file request: stops its in-flight operation, or releases it when it has not started.
  *
@@ -3394,21 +3236,21 @@ int ASYNCFILE_cancel(int handle) {
     REQUESTSTRUCTtag* req;
     fileOp = 0;
     cancelFlag = 0;
-    mlock_FAF0(D_9C08_FAF0);
+    MUTEX_lock(hlafile_mutex);
     releaseFlag = 0;
-    req = (REQUESTSTRUCTtag*)fEF70_FAF0(handle);
+    req = (REQUESTSTRUCTtag*)locaterequest(handle);
     if (((char*)req) != 0 && ((fileOp = req->fop, cancelFlag = req->cancelflag, releaseFlag = req->releaseflag, fileOp != 0) || releaseFlag == 0)) {
         req->cancelflag = 1;
     }
-    munlock_FAF0(D_9C08_FAF0);
+    MUTEX_unlock(hlafile_mutex);
     if (((char*)req) != 0 && cancelFlag == 0) {
         if (req->cancelflag != 0) {
             if (fileOp != 0) {
-                fD148_FAF0(fileOp);
+                FILESYS_cancelop(fileOp);
                 return 1;
             }
             if (releaseFlag == 0) {
-                rel_FAF0(((char*)req));
+                releaserequest(((char*)req));
             }
             return 1;
         }
@@ -3478,8 +3320,6 @@ int inbetween(unsigned int start, unsigned int end, unsigned int addr) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", decbufferusage);
 #ifdef SKIP_ASM
-void MUTEX_lock(void *);
-void MUTEX_unlock_FC48(void *) __asm__("MUTEX_unlock");
 void FILESYS_priorityop_FC48(int, int) __asm__("FILESYS_priorityop");
 
 /**
@@ -3499,7 +3339,7 @@ void decbufferusage(STREAMHEADERtag *stream, int size) {
     old = stream->bufferusage;
     nw = old - size;
     stream->bufferusage = nw;
-    MUTEX_unlock_FC48(mutex);
+    MUTEX_unlock(mutex);
     lim = stream->greedylevel;
     if (old >= lim && nw < lim) {
         stream->greedystate = 1;
@@ -3513,9 +3353,6 @@ void decbufferusage(STREAMHEADERtag *stream, int size) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", getfreerequest);
 #ifdef SKIP_ASM
-extern int stream_requestidcounter_FCD8[] __asm__("stream_requestidcounter");
-extern STREAMREQUESTtag *getfreerequest_impl(STREAMHEADERtag *strm) __asm__("getfreerequest");
-
 /**
  * Takes a free request from a stream and gives it a new id; null when none is free.
  *
@@ -3525,20 +3362,20 @@ extern STREAMREQUESTtag *getfreerequest_impl(STREAMHEADERtag *strm) __asm__("get
  * @param strm  the stream header
  * @return the request, or null
  */
-STREAMREQUESTtag *getfreerequest_impl(STREAMHEADERtag *strm) {
+STREAMREQUESTtag *getfreerequest(STREAMHEADERtag *strm) {
     STREAMREQUESTtag *req;
     int nextId;
     MUTEX_lock(&strm->mutex);
     req = 0;
     if (strm->freereq != 0) {
         req = strm->freereq;
-        nextId = stream_requestidcounter_FCD8[0] + 0x100;
+        nextId = stream_requestidcounter[0] + 0x100;
         strm->freereq = req->next;
-        stream_requestidcounter_FCD8[0] = nextId;
+        stream_requestidcounter[0] = nextId;
         if (nextId == 0) {
-            stream_requestidcounter_FCD8[0] = 0x100;
+            stream_requestidcounter[0] = 0x100;
         }
-        req->id = (unsigned char)req->id | stream_requestidcounter_FCD8[0];
+        req->id = (unsigned char)req->id | stream_requestidcounter[0];
     }
     MUTEX_unlock(&strm->mutex);
     return req;
@@ -3548,9 +3385,6 @@ STREAMREQUESTtag *getfreerequest_impl(STREAMHEADERtag *strm) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", queuerequest);
 #ifdef SKIP_ASM
-extern void MUTEX_lock_FD58(void *) __asm__("MUTEX_lock");
-extern void MUTEX_unlock_FD58(void *) __asm__("MUTEX_unlock");
-
 /**
  * Appends a request to a stream's queue.
  *
@@ -3565,7 +3399,7 @@ void queuerequest(STREAMHEADERtag *strm, STREAMREQUESTtag *req) {
 
     req->next = 0;
     req->state = 1;
-    MUTEX_lock_FD58(&strm->mutex);
+    MUTEX_lock(&strm->mutex);
     last = strm->lastreq;
     if (last == 0) {
         req->prev = 0;
@@ -3577,7 +3411,7 @@ void queuerequest(STREAMHEADERtag *strm, STREAMREQUESTtag *req) {
         strm->lastreq->next = req;
         strm->lastreq = req;
     }
-    MUTEX_unlock_FD58(&strm->mutex);
+    MUTEX_unlock(&strm->mutex);
 }
 #endif
 
@@ -3670,7 +3504,6 @@ int filterchunk(struct T_FE88 *table, int *key) {
 INCLUDE_ASM("ealib/seg_2DCAE8", parsechunks);
 #ifdef SKIP_ASM
 extern int filterchunk_FED0(STREAMHEADERtag *, STREAMCHUNKHDR *) __asm__("filterchunk");
-extern void MUTEX_unlock_FED0(void *) __asm__("MUTEX_unlock");
 
 /* pads n so that p + n ends on a 64-byte boundary */
 #define ALIGN64_FED0(n, p) ((((n) + ((int)(p) & 0x3F) + 0x3F) & ~0x3F) - ((int)(p) & 0x3F))
@@ -3722,7 +3555,7 @@ int parsechunks(STREAMHEADERtag *self) {
                 chunk->type = -2;
                 self->datatail += len;
             }
-            MUTEX_unlock_FED0(mutex);
+            MUTEX_unlock(mutex);
         } else {
             chunk->size = len | (tapnum << 24);
             MUTEX_lock(&self->mutex);
@@ -3742,7 +3575,7 @@ int parsechunks(STREAMHEADERtag *self) {
                     self->greedystate = 0;
                 }
             }
-            MUTEX_unlock_FED0(&self->mutex);
+            MUTEX_unlock(&self->mutex);
         }
         if (busy) {
             if (chunk->type != current->endchunkid) {
@@ -3762,9 +3595,6 @@ int parsechunks(STREAMHEADERtag *self) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", opencallback);
 #ifdef SKIP_ASM
-int FILESYS_completeop_00D8(int) __asm__("FILESYS_completeop");
-void restartstream_00D8(void *, int) __asm__("restartstream");
-
 /**
  * Open callback of a stream: completes the open, stores the file handle (fhandle) and, when it opened, restarts the
  * stream (restartstream with priorityhigh).
@@ -3776,10 +3606,10 @@ void restartstream_00D8(void *, int) __asm__("restartstream");
 void opencallback(int request, int status, STREAMHEADERtag *stream) {
     int fileHandle;
 
-    fileHandle = FILESYS_completeop_00D8(stream->fop);
+    fileHandle = FILESYS_completeop(stream->fop);
     stream->fhandle = fileHandle;
     if (fileHandle != 0) {
-        restartstream_00D8(stream, stream->priorityhigh);
+        restartstream(stream, stream->priorityhigh);
     }
 }
 #endif
@@ -3788,8 +3618,6 @@ void opencallback(int request, int status, STREAMHEADERtag *stream) {
 INCLUDE_ASM("ealib/seg_2DCAE8", closecallback);
 #ifdef SKIP_ASM
 void FILESYS_callbackop_0118(int, void *) __asm__("FILESYS_callbackop");
-void FILESYS_completeop_0118(int) __asm__("FILESYS_completeop");
-int FILESYS_open_0118(void *, int, int, void *) __asm__("FILESYS_open");
 
 /**
  * Close callback of a stream: completes the close and opens the next file (fname, priorityhigh) with callback
@@ -3802,8 +3630,8 @@ int FILESYS_open_0118(void *, int, int, void *) __asm__("FILESYS_open");
 void closecallback(int request, int status, STREAMHEADERtag *stream) {
     int opHandle;
 
-    FILESYS_completeop_0118(stream->fop);
-    opHandle = FILESYS_open_0118(stream->fname, 1, stream->priorityhigh, stream);
+    FILESYS_completeop(stream->fop);
+    opHandle = FILESYS_open(stream->fname, 1, stream->priorityhigh, stream);
     stream->fop = opHandle;
     if (opHandle != 0) {
         FILESYS_callbackop_0118(opHandle, (void *)opencallback);
@@ -3815,12 +3643,6 @@ void closecallback(int request, int status, STREAMHEADERtag *stream) {
 INCLUDE_ASM("ealib/seg_2DCAE8", readcallback);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-extern void MUTEX_lock_0170(void *) __asm__("MUTEX_lock");
-extern void MUTEX_unlock_0170(void *) __asm__("MUTEX_unlock");
-extern int fD310_0170(int) __asm__("FILESYS_completeop");
-extern int fFED0_0170(STREAMHEADERtag *) __asm__("parsechunks");
-extern void f0270_0170(STREAMHEADERtag *, int) __asm__("startnextrequest");
-extern void f03D0_0170(STREAMHEADERtag *, int) __asm__("restartstream");
 
 /**
  * Read callback of a stream: accounts the bytes read, hands complete chunks to the taps (parsechunks) and starts the
@@ -3844,21 +3666,21 @@ void readcallback(int request, int status, STREAMHEADERtag *stream) {
         n = stream->readsize;
         flag = stream->foffset + n >= current->parm;
     } else {
-        n = fD310_0170(stream->fop);
+        n = FILESYS_completeop(stream->fop);
         flag = n < stream->readsize;
     }
     stream->foffset += n;
     stream->dataend += n;
-    finished = fFED0_0170(stream);
+    finished = parsechunks(stream);
     if (current->state == 4 || flag || finished != 0) {
         if (current->state != 4) {
-            MUTEX_lock_0170(&stream->mutex);
+            MUTEX_lock(&stream->mutex);
             if (current->state != 4) current->state = 3;
-            MUTEX_unlock_0170(&stream->mutex);
+            MUTEX_unlock(&stream->mutex);
         }
-        f0270_0170(stream, stream->priorityhigh);
+        startnextrequest(stream, stream->priorityhigh);
     } else {
-        f03D0_0170(stream, stream->priorityhigh - 1);
+        restartstream(stream, stream->priorityhigh - 1);
     }
 }
 #endif
@@ -3867,13 +3689,7 @@ void readcallback(int request, int status, STREAMHEADERtag *stream) {
 INCLUDE_ASM("ealib/seg_2DCAE8", startnextrequest);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern void MUTEX_unlock_0270(void *) __asm__("MUTEX_unlock");
-extern int strcmp_0270(char *, char *) __asm__("strcmp");
 extern char *strcpy_0270(char *, char *) __asm__("strcpy");
-extern int FILESYS_open_0270(char *, int, int, void *) __asm__("FILESYS_open");
-extern void cb_00D8_0270(void) __asm__("opencallback");
-extern void cb_0118_0270(void) __asm__("closecallback");
-extern void restartstream_0270(STREAMHEADERtag *, int) __asm__("restartstream");
 
 /**
  * Moves a stream on to its next queued file request.
@@ -3911,7 +3727,7 @@ void startnextrequest(STREAMHEADERtag *self, int priority) {
         job->state = 2;
         job->datastart = tail;
     }
-    MUTEX_unlock_0270(&self->mutex);
+    MUTEX_unlock(&self->mutex);
     if (!none) {
         self->dataend = self->datatail;
         if (job->type == 1) {
@@ -3920,25 +3736,25 @@ void startnextrequest(STREAMHEADERtag *self, int priority) {
             char *nm = self->fname;
             int opHandle;
             self->foffset = job->parm;
-            if (strcmp_0270(job->fname, nm) != 0) {
+            if (strcmp(job->fname, nm) != 0) {
                 strcpy_0270(nm, job->fname);
                 if (self->fhandle == 0) {
-                    opHandle = FILESYS_open_0270(nm, 1, priority, self);
+                    opHandle = FILESYS_open(nm, 1, priority, self);
                     self->fop = opHandle;
                     if (opHandle != 0) {
-                        FILESYS_callbackop(opHandle, cb_00D8_0270);
+                        FILESYS_callbackop(opHandle, opencallback);
                     }
                 } else {
                     opHandle = FILESYS_close(self->fhandle, priority, self);
                     self->fop = opHandle;
                     if (opHandle != 0) {
-                        FILESYS_callbackop(opHandle, cb_0118_0270);
+                        FILESYS_callbackop(opHandle, closecallback);
                     }
                 }
                 return;
             }
         }
-        restartstream_0270(self, priority);
+        restartstream(self, priority);
     }
 }
 #endif
@@ -3947,12 +3763,6 @@ void startnextrequest(STREAMHEADERtag *self, int priority) {
 INCLUDE_ASM("ealib/seg_2DCAE8", restartstream);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern void MUTEX_lock(void *);
-extern void MUTEX_unlock_03D0(void *) __asm__("MUTEX_unlock");
-extern int inbetween(unsigned int, unsigned int, unsigned int);
-extern void freerequest_03D0(STREAMHEADERtag *, STREAMREQUESTtag *) __asm__("freerequest");
-extern void MEM_copy_03D0(char *, char *, int) __asm__("MEM_copy");
-extern void readcallback_03D0(int, int, STREAMHEADERtag *) __asm__("readcallback");
 extern int FILESYS_read_03D0(int, int, char *, int, int, STREAMHEADERtag *) __asm__("FILESYS_read");
 extern void FILESYS_callbackop_03D0(int, void (*)(int, int, STREAMHEADERtag *)) __asm__("FILESYS_callbackop");
 
@@ -3995,9 +3805,9 @@ void restartstream(STREAMHEADERtag *strm, int priority) {
                          (unsigned int)(nextReq->datastart - 1))) {
             break;
         }
-        freerequest_03D0(strm, first);
+        freerequest(strm, first);
     }
-    MUTEX_unlock_03D0(&strm->mutex);
+    MUTEX_unlock(&strm->mutex);
     rd = strm->datastart;
     wr = strm->dataend;
     if (wr < rd) {
@@ -4023,7 +3833,7 @@ void restartstream(STREAMHEADERtag *strm, int priority) {
         } else {
             strm->bufferstart = strm->actualbufferstart - (used % 0x40 - 0x40);
         }
-        MEM_copy_03D0(strm->bufferstart, strm->datatail, used);
+        MEM_copy(strm->bufferstart, strm->datatail, used);
         chunk = (STREAMCHUNKHDR *)strm->datatail;
         chunk->type = -1;
         chunk->size = 8;
@@ -4048,14 +3858,14 @@ fill:
         } else {
             strm->readsize = avail;
         }
-        MEM_copy_03D0(strm->dataend, cur->address, strm->readsize);
+        MEM_copy(strm->dataend, cur->address, strm->readsize);
         cur->address += strm->readsize;
-        readcallback_03D0(0, 0, strm);
+        readcallback(0, 0, strm);
     } else {
         strm->readsize = strm->readblocksize;
         strm->fop = FILESYS_read_03D0(strm->fhandle, strm->foffset, strm->dataend, strm->readblocksize, priority, strm);
         if (strm->fop != 0) {
-            FILESYS_callbackop_03D0(strm->fop, readcallback_03D0);
+            FILESYS_callbackop_03D0(strm->fop, readcallback);
         }
     }
 }
@@ -4083,7 +3893,6 @@ int STREAM_overhead(int requests, int filters, int taps) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", STREAM_create);
 #ifdef SKIP_ASM
-extern void MUTEX_create_06D8(void *) __asm__("MUTEX_create");
 extern void MEM_clear_06D8(void *, int) __asm__("MEM_clear");
 
 /**
@@ -4127,7 +3936,7 @@ void *STREAM_create(int nslots, int nq, int nreq, char *mem, int size) {
     }
     strm = (STREAMHEADERtag *)mem;
     strm->id = STREAM_HEADER_ID;
-    MUTEX_create_06D8(&strm->mutex);
+    MUTEX_create(&strm->mutex);
     /* PORT: pointer arithmetic done in int */
     // ORIGINAL-PTR: carves one caller-supplied block (allocator-style): the request / filter / tap arrays follow the
     // 0x180-byte STREAMHEADERtag and the data area starts at the next 64-byte boundary (STREAM_overhead's sizes).
@@ -4235,12 +4044,6 @@ void STREAM_setfilter(int handle, int channel, int typeMask, int typeValue, int 
 INCLUDE_ASM("ealib/seg_2DCAE8", STREAM_destroy);
 #ifdef SKIP_ASM
 extern int f_FBD0_0A28(int, void *, void *) __asm__("validatehandle");
-extern void f_1110_0A28(int) __asm__("STREAM_kill");
-extern int f_5440_0A28(int) __asm__("THREAD_iscurrent");
-extern void f_SYNC_0A28(int) __asm__("SYNCTASK_run");
-extern void f_5398_0A28(int) __asm__("THREAD_yield");
-extern void f_56E0_0A28(void *) __asm__("MUTEX_destroy");
-extern void f_ECA0_0A28(int, int) __asm__("FILESYS_closesync");
 
 /**
  * Destroys a stream: stops it, waits for its I/O, closes its file.
@@ -4255,16 +4058,16 @@ void STREAM_destroy(int handle) {
     STREAMHEADERtag *strm;
     TAPSTRUCTtag *tap;
     if (f_FBD0_0A28(handle, &strm, &tap) == 0) {
-        f_1110_0A28(handle);
+        STREAM_kill(handle);
         while (strm->state == 1) {
-            if (f_5440_0A28(0) != 0)
-                f_SYNC_0A28(0);
-            f_5398_0A28(0);
+            if (THREAD_iscurrent(0) != 0)
+                SYNCTASK_run(0);
+            THREAD_yield(0);
         }
         strm->id = 0;
-        f_56E0_0A28(&strm->mutex);
+        MUTEX_destroy(&strm->mutex);
         if (strm->fhandle != 0)
-            f_ECA0_0A28(strm->fhandle, 100);
+            FILESYS_closesync(strm->fhandle, 100);
     }
 }
 #endif
@@ -4294,7 +4097,6 @@ void STREAM_setpriority(int handle, int priority, int lowBufPriority) {
 INCLUDE_ASM("ealib/seg_2DCAE8", STREAM_setgreedylevel);
 #ifdef SKIP_ASM
 extern int validatehandle(int, void *, void *);
-extern void STREAM_setgreedystate(int, int);
 
 /**
  * Sets a stream's greedylevel; when the bufferusage moves across it, the greedy state follows
@@ -4375,8 +4177,6 @@ TAPSTRUCTtag *STREAM_taphandle(int handle, int k) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", STREAM_tapnum);
 #ifdef SKIP_ASM
-extern int validatehandle(int, void *, void *);
-
 /**
  * Returns the tap number (tapnum) of a tap handle, or 0 for a bad handle.
  *
@@ -4398,11 +4198,6 @@ int STREAM_tapnum(int handle) {
 INCLUDE_ASM("ealib/seg_2DCAE8", STREAM_queuefile);
 #ifdef SKIP_ASM
 extern int validatehandle_0C88(int, void *, void *) __asm__("validatehandle");
-extern STREAMREQUESTtag *getfreerequest_0C88(STREAMHEADERtag *) __asm__("getfreerequest");
-extern void queuerequest_0C88(STREAMHEADERtag *, STREAMREQUESTtag *) __asm__("queuerequest");
-extern void startnextrequest_0C88(STREAMHEADERtag *, int) __asm__("startnextrequest");
-extern void MUTEX_lock_0C88(MUTEX *) __asm__("MUTEX_lock");
-extern void MUTEX_unlock_0C88(MUTEX *) __asm__("MUTEX_unlock");
 
 /**
  * Queues a file (from an offset up to an end chunk id) for streaming; returns the request id (0 on failure).
@@ -4424,7 +4219,7 @@ int STREAM_queuefile(int handle, char *name, int offset, int endchunkid) {
     if (validatehandle_0C88(handle, &stream, &tap) != 0) {
         return 0;
     }
-    node = getfreerequest_0C88(stream);
+    node = getfreerequest(stream);
     if (node == 0) {
         return 0;
     }
@@ -4432,18 +4227,18 @@ int STREAM_queuefile(int handle, char *name, int offset, int endchunkid) {
     strncpy(node->fname, name, 0xFF);
     node->parm = offset;
     node->endchunkid = endchunkid;
-    queuerequest_0C88(stream, node);
-    MUTEX_lock_0C88(&stream->mutex);
+    queuerequest(stream, node);
+    MUTEX_lock(&stream->mutex);
     old = stream->state;
     if (old == 0) {
         stream->state = 1;
     }
-    MUTEX_unlock_0C88(&stream->mutex);
+    MUTEX_unlock(&stream->mutex);
     if (old == 0) {
         if (stream->greedystate != 0) {
-            startnextrequest_0C88(stream, stream->priorityhigh);
+            startnextrequest(stream, stream->priorityhigh);
         } else {
-            startnextrequest_0C88(stream, stream->prioritylow);
+            startnextrequest(stream, stream->prioritylow);
         }
     }
     return node->id;
@@ -4454,11 +4249,6 @@ int STREAM_queuefile(int handle, char *name, int offset, int endchunkid) {
 INCLUDE_ASM("ealib/seg_2DCAE8", STREAM_queuemem);
 #ifdef SKIP_ASM
 extern int validatehandle_0D80(int, STREAMHEADERtag **, TAPSTRUCTtag **) __asm__("validatehandle");
-extern STREAMREQUESTtag *getfreerequest_0D80(STREAMHEADERtag *) __asm__("getfreerequest");
-extern void queuerequest_0D80(STREAMHEADERtag *, STREAMREQUESTtag *) __asm__("queuerequest");
-extern void MUTEX_lock_0D80(MUTEX *) __asm__("MUTEX_lock");
-extern void MUTEX_unlock_0D80(MUTEX *) __asm__("MUTEX_unlock");
-extern void startnextrequest_0D80(STREAMHEADERtag *, int) __asm__("startnextrequest");
 
 /**
  * Queues a memory block on a stream; returns the request id, or 0 for a bad handle or no free request.
@@ -4479,7 +4269,7 @@ int STREAM_queuemem(int handle, char *data, int n, int key) {
     STREAMCHUNKHDR *chunk;
     int chunkLen, prevState;
     if (validatehandle_0D80(handle, &stream, &tap) != 0) return 0;
-    request = getfreerequest_0D80(stream);
+    request = getfreerequest(stream);
     if (request == 0) return 0;
     if (n == 0) {
         chunk = (STREAMCHUNKHDR *)data;
@@ -4497,12 +4287,12 @@ int STREAM_queuemem(int handle, char *data, int n, int key) {
     request->address = data;
     request->endchunkid = key;
     request->type = 1;
-    queuerequest_0D80(stream, request);
-    MUTEX_lock_0D80(&stream->mutex);
+    queuerequest(stream, request);
+    MUTEX_lock(&stream->mutex);
     prevState = stream->state;
     if (prevState == 0) stream->state = 1;
-    MUTEX_unlock_0D80(&stream->mutex);
-    if (prevState == 0) startnextrequest_0D80(stream, 0);
+    MUTEX_unlock(&stream->mutex);
+    if (prevState == 0) startnextrequest(stream, 0);
     return request->id;
 }
 #endif
@@ -4510,7 +4300,6 @@ int STREAM_queuemem(int handle, char *data, int n, int key) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", STREAM_cancelrequest);
 #ifdef SKIP_ASM
-extern void MUTEX_unlock_0E90(void *) __asm__("MUTEX_unlock");
 extern STREAMCHUNKHDR *STREAM_get_0E90(TAPSTRUCTtag *) __asm__("STREAM_get");
 extern void STREAM_release_0E90(TAPSTRUCTtag *, STREAMCHUNKHDR *) __asm__("STREAM_release");
 
@@ -4565,7 +4354,7 @@ void STREAM_cancelrequest(int hnd, int id) {
         }
         fail = 0;
     }
-    MUTEX_unlock_0E90(&st->mutex);
+    MUTEX_unlock(&st->mutex);
     if (fail) {
         return;
     }
@@ -4587,7 +4376,7 @@ void STREAM_cancelrequest(int hnd, int id) {
                     if ((chunk->size & 0xFF000000) == tag) {
                         MUTEX_lock(&st->mutex);
                         tap->gettable -= len;
-                        MUTEX_unlock_0E90(&st->mutex);
+                        MUTEX_unlock(&st->mutex);
                         decbufferusage(st, len);
                         chunk->type = -2;
                         chunk->size = len;
@@ -4705,8 +4494,6 @@ INCLUDE_ASM("ealib/seg_2DCAE8", STREAM_get);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 extern int validatehandle_12E0(int, STREAMHEADERtag **, TAPSTRUCTtag **) __asm__("validatehandle");
-extern void MUTEX_lock_12E0(void *) __asm__("MUTEX_lock");
-extern void MUTEX_unlock_12E0(void *) __asm__("MUTEX_unlock");
 /**
  * Returns the next chunk for a tap and moves the tap on: takes the tap's read position (getptr), clears the tap tag in
  * its size, lowers the tap's byte count (gettable) and, while data is left, finds the next chunk tagged for the tap
@@ -4730,10 +4517,10 @@ STREAMCHUNKHDR *STREAM_get(int tapHandle) {
     chunk = (STREAMCHUNKHDR *)chunkPtr;
     n = chunk->size & 0xFFFFFF;
     chunk->size = n;
-    MUTEX_lock_12E0(&stream->mutex);
+    MUTEX_lock(&stream->mutex);
     rem = tap->gettable - n;
     tap->gettable = rem;
-    MUTEX_unlock_12E0(&stream->mutex);
+    MUTEX_unlock(&stream->mutex);
     if (rem > 0) {
         next = chunkPtr + n;
         tag = tap->tapnum << 24;
@@ -4755,10 +4542,6 @@ STREAMCHUNKHDR *STREAM_get(int tapHandle) {
 INCLUDE_ASM("ealib/seg_2DCAE8", STREAM_release);
 #ifdef SKIP_ASM
 extern int fFBD0_13E8(int, void *, void *) __asm__("validatehandle");
-extern void fFC48_13E8(STREAMHEADERtag *, int) __asm__("decbufferusage");
-extern void fMLK_13E8(MUTEX *) __asm__("MUTEX_lock");
-extern void fMUL_13E8(MUTEX *) __asm__("MUTEX_unlock");
-extern void f03D0_13E8(STREAMHEADERtag *, int) __asm__("restartstream");
 
 /**
  * Gives a chunk back to its stream: marks it released (-2), lowers the buffer usage (decbufferusage) and restarts a
@@ -4775,14 +4558,14 @@ void STREAM_release(int handle, STREAMCHUNKHDR *chunk) {
     if (fFBD0_13E8(handle, &stream, &tap) == 0 && (char *)chunk >= stream->bufferstart
         && stream->bufferend - 8 >= (char *)chunk && chunk->type != -2) {
         chunk->type = -2;
-        fFC48_13E8(stream, chunk->size);
-        fMLK_13E8(&stream->mutex);
+        decbufferusage(stream, chunk->size);
+        MUTEX_lock(&stream->mutex);
         state = stream->state;
         if (state == 2) stream->state = 1;
-        fMUL_13E8(&stream->mutex);
+        MUTEX_unlock(&stream->mutex);
         if (state == 2) {
-            if (stream->greedystate != 0) f03D0_13E8(stream, stream->priorityhigh);
-            else f03D0_13E8(stream, stream->prioritylow);
+            if (stream->greedystate != 0) restartstream(stream, stream->priorityhigh);
+            else restartstream(stream, stream->prioritylow);
         }
     }
 }
@@ -4791,8 +4574,6 @@ void STREAM_release(int handle, STREAMCHUNKHDR *chunk) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", STREAM_gettable);
 #ifdef SKIP_ASM
-extern int validatehandle(int, void *, void *);
-
 /**
  * Returns the bytes a tap has ready (gettable), or 0 for a bad handle.
  *
@@ -4878,8 +4659,6 @@ int STREAM_buffersize(void *handle) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", STREAM_bufferusage);
 #ifdef SKIP_ASM
-extern int validatehandle(int, void *, void *);
-
 /**
  * Returns a stream's bufferusage, or 0 for a bad handle.
  *
@@ -4900,9 +4679,6 @@ int STREAM_bufferusage(int handle) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", STREAM_taprequestid);
 #ifdef SKIP_ASM
-extern int inbetween();
-extern void MUTEX_unlock_15E8(MUTEX *) __asm__("MUTEX_unlock");
-
 /**
  * Returns the id of the request a tap is currently reading: the queued request whose data range holds the tap's read
  * position (getptr), found under the mutex. 0 for a bad handle or an empty tap.
@@ -4931,7 +4707,7 @@ int STREAM_taprequestid(int tapHandle) {
         cur = cur->next;
         start = reqStart;
     }
-    MUTEX_unlock_15E8(&stream->mutex);
+    MUTEX_unlock(&stream->mutex);
     return cur->id;
 }
 #endif
@@ -4965,8 +4741,6 @@ int STREAM_requeststate(int handle, int requestId) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", FILE_exists);
 #ifdef SKIP_ASM
-extern int sync_priority_1700[] __asm__("sync_priority");
-void FILESYS_existssync_1700(int, int) __asm__("FILESYS_existssync");
 /**
  * Returns whether a file exists: FILESYS_existssync at the synchronous priority (sync_priority). Declared void; the result is
  * left in the return register.
@@ -4974,15 +4748,13 @@ void FILESYS_existssync_1700(int, int) __asm__("FILESYS_existssync");
  * @param fileName  the path
  */
 void FILE_exists(int fileName) {
-    FILESYS_existssync_1700(fileName, sync_priority_1700[0]);
+    FILESYS_existssync(fileName, sync_priority[0]);
 }
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", filesizeatom);
 #ifdef SKIP_ASM
-extern int FILESYS_opensync(int, int, int, void *);
-
 /**
  * File-size step for FILESYS_atomic: opens the file named in the argument block, reads its size and closes it.
  *
@@ -5008,7 +4780,6 @@ INCLUDE_ASM("ealib/seg_2DCAE8", FILE_size);
 #ifdef SKIP_ASM
 void FILESYS_atomic_1798(void (*)(void), int, int, void *) __asm__("FILESYS_atomic");
 void filesizeatom_1798(void) __asm__("filesizeatom");
-extern int sync_priority_1798[] __asm__("sync_priority");
 
 /**
  * Returns a file's size through FILESYS_atomic (filesizeatom, sync priority), with 1 in the argument block's fourth
@@ -5021,7 +4792,7 @@ void FILE_size(int fileName) {
 
     buf[0] = fileName;
     buf[3] = 1;
-    FILESYS_atomic_1798(filesizeatom_1798, 0, sync_priority_1798[0], buf);
+    FILESYS_atomic_1798(filesizeatom_1798, 0, sync_priority[0], buf);
 }
 #endif
 
@@ -5030,7 +4801,6 @@ INCLUDE_ASM("ealib/seg_2DCAE8", FILE_sizez);
 #ifdef SKIP_ASM
 void FILESYS_atomic_17D8(void (*)(void), int, int, void *) __asm__("FILESYS_atomic");
 void filesizeatom_17D8(void) __asm__("filesizeatom");
-extern int sync_priority_17D8[] __asm__("sync_priority");
 
 /**
  * Returns a file's size through FILESYS_atomic (filesizeatom, sync priority), with 0 in the argument block's fourth
@@ -5043,7 +4813,7 @@ void FILE_sizez(int fileName) {
 
     buf[0] = fileName;
     buf[3] = 0;
-    FILESYS_atomic_17D8(filesizeatom_17D8, 0, sync_priority_17D8[0], buf);
+    FILESYS_atomic_17D8(filesizeatom_17D8, 0, sync_priority[0], buf);
 }
 #endif
 
@@ -5081,7 +4851,6 @@ INCLUDE_ASM("ealib/seg_2DCAE8", FILE_load);
 #ifdef SKIP_ASM
 void *FILESYS_atomic_1900(void (*)(void), int, int, void *) __asm__("FILESYS_atomic");
 void loadfileatom_18C8(void) __asm__("loadfileatom");
-extern int sync_priority_18C8[] __asm__("sync_priority");
 
 /**
  * Loads a whole file into newly allocated memory, synchronously.
@@ -5100,7 +4869,7 @@ void *FILE_load(int name, int flags) {
     buf[0] = name;
     buf[3] = 1;
     buf[4] = flags;
-    return FILESYS_atomic_1900(loadfileatom_18C8, 0, sync_priority_18C8[0], buf);
+    return FILESYS_atomic_1900(loadfileatom_18C8, 0, sync_priority[0], buf);
 }
 #endif
 
@@ -5109,7 +4878,6 @@ INCLUDE_ASM("ealib/seg_2DCAE8", FILE_loadz);
 #ifdef SKIP_ASM
 void *FILESYS_atomic_1908(void (*)(void), int, int, void *) __asm__("FILESYS_atomic");
 void loadfileatom_1908(void) __asm__("loadfileatom");
-extern int sync_priority_1908[] __asm__("sync_priority");
 
 /**
  * Loads a whole file into newly allocated memory, synchronously; the variant of FILE_load().
@@ -5127,7 +4895,7 @@ void *FILE_loadz(int name, int flags) {
     buf[0] = name;
     buf[3] = 0;
     buf[4] = flags;
-    return FILESYS_atomic_1908(loadfileatom_1908, 0, sync_priority_1908[0], buf);
+    return FILESYS_atomic_1908(loadfileatom_1908, 0, sync_priority[0], buf);
 }
 #endif
 
@@ -5165,7 +4933,6 @@ int loadfilesizeatom(int priority, int *loadArgs) {
 INCLUDE_ASM("ealib/seg_2DCAE8", FILE_loadsize);
 #ifdef SKIP_ASM
 extern int FILESYS_atomic_1A10(void (*)(void), int, int, void*) __asm__("FILESYS_atomic");
-extern int sync_priority_0C38[] __asm__("sync_priority");
 extern void loadfilesizeatom_1948(void) __asm__("loadfilesizeatom");
 
 /**
@@ -5184,7 +4951,7 @@ int FILE_loadsize(const char *fileName, int *sizeOut, int memFlags) {
     loadArgs.name = fileName;
     loadArgs.abortflag = 1;
     loadArgs.flags = memFlags;
-    data = FILESYS_atomic_1A10(loadfilesizeatom_1948, 0, sync_priority_0C38[0], &loadArgs);
+    data = FILESYS_atomic_1A10(loadfilesizeatom_1948, 0, sync_priority[0], &loadArgs);
     if (sizeOut != 0) {
         *sizeOut = loadArgs.parm;
     }
@@ -5196,8 +4963,6 @@ int FILE_loadsize(const char *fileName, int *sizeOut, int memFlags) {
 INCLUDE_ASM("ealib/seg_2DCAE8", FILE_loadsizez);
 #ifdef SKIP_ASM
 extern int FILESYS_atomic_1ACC(void (*)(void), int, int, void*) __asm__("FILESYS_atomic");
-extern int sync_priority_0C38[] __asm__("sync_priority");
-extern void loadfilesizeatom_1948(void) __asm__("loadfilesizeatom");
 
 /**
  * Loads a whole file into newly allocated memory, synchronously, and reports its size.
@@ -5217,7 +4982,7 @@ int FILE_loadsizez(int name, int *size, int flags) {
     req.name = (const char *)name;
     req.abortflag = 0;
     req.flags = flags;
-    buffer = FILESYS_atomic_1ACC(loadfilesizeatom_1948, 0, sync_priority_0C38[0], &req);
+    buffer = FILESYS_atomic_1ACC(loadfilesizeatom_1948, 0, sync_priority[0], &req);
     if (size != 0) {
         *size = req.parm;
     }
@@ -5229,8 +4994,6 @@ int FILE_loadsizez(int name, int *size, int flags) {
 INCLUDE_ASM("ealib/seg_2DCAE8", loadfileatatom);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-extern int FILESYS_opensync_1AD0(int, int, int, int *) __asm__("FILESYS_opensync");
-extern void FILESYS_closesync_1AD0(int, int) __asm__("FILESYS_closesync");
 typedef struct { int h; int s; int n; } B_1AD0;
 
 // The unit later declares loadfileatatom as a data array; define this one under a local name.
@@ -5247,9 +5010,9 @@ int loadfileatatom_impl(int priority, B_1AD0 *loadReq) {
     int file;
     int n = loadReq->n;
     if (n <= 0) n = 0x7FFFFFFF;
-    if (FILESYS_opensync_1AD0(loadReq->h, 1, priority, &file)) {
+    if (FILESYS_opensync(loadReq->h, 1, priority, &file)) {
         n = FILESYS_readsync(file, 0, loadReq->s, n, priority - 1);
-        FILESYS_closesync_1AD0(file, priority - 1);
+        FILESYS_closesync(file, priority - 1);
         return n;
     }
     return 0;
@@ -5259,7 +5022,6 @@ int loadfileatatom_impl(int priority, B_1AD0 *loadReq) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", FILE_loadat);
 #ifdef SKIP_ASM
-extern int sync_priority_0C38[] __asm__("sync_priority");
 extern void FILESYS_atomic(int *, int, int, void *);
 extern int loadfileatatom[];
 
@@ -5280,7 +5042,7 @@ void FILE_loadat(int name, int address, int maxsize) {
     req[2] = maxsize;
     req[3] = 1;
     req[4] = 0;
-    FILESYS_atomic(loadfileatatom, 0, sync_priority_0C38[0], req);
+    FILESYS_atomic(loadfileatatom, 0, sync_priority[0], req);
 }
 #endif
 
@@ -5288,7 +5050,6 @@ void FILE_loadat(int name, int address, int maxsize) {
 INCLUDE_ASM("ealib/seg_2DCAE8", FILE_loadatz);
 #ifdef SKIP_ASM
 typedef struct { int a; int b; int c; int d; int e; int pad[3]; } S_1BB8;
-extern int sync_priority_1BB8[] __asm__("sync_priority");
 extern void f_1BB8_cb(void) __asm__("loadfileatatom");
 extern int FILESYS_atomic_1BB8(void (*)(void), int, int, void *) __asm__("FILESYS_atomic");
 
@@ -5309,7 +5070,7 @@ int FILE_loadatz(int name, int address, int maxsize) {
     req.c = maxsize;
     req.d = 0;
     req.e = 0;
-    return FILESYS_atomic_1BB8(f_1BB8_cb, 0, sync_priority_1BB8[0], &req);
+    return FILESYS_atomic_1BB8(f_1BB8_cb, 0, sync_priority[0], &req);
 }
 #endif
 
@@ -5348,7 +5109,6 @@ INCLUDE_ASM("ealib/seg_2DCAE8", FILE_scatterload);
 #ifdef SKIP_ASM
 extern void cb_1C98(void) __asm__("scatterloadatom");
 extern int FILESYS_atomic_1C98(void (*)(void), int, int, SCATTERREQUEST *) __asm__("FILESYS_atomic");
-extern int sync_priority_0C38[] __asm__("sync_priority");
 
 /**
  * Loads several files into allocated memory in one FILESYS_atomic run (scatterloadatom) with a SCATTERREQUEST whose
@@ -5370,7 +5130,7 @@ int FILE_scatterload(int fileCount, const char **names, void **buffers, int memF
         req.buffers = buffers;
         req.flags = memFlags;
         req.abortflag = 1;
-        return FILESYS_atomic_1C98(cb_1C98, 0, sync_priority_0C38[0], &req) == 1;
+        return FILESYS_atomic_1C98(cb_1C98, 0, sync_priority[0], &req) == 1;
     }
 }
 #endif
@@ -5380,7 +5140,6 @@ INCLUDE_ASM("ealib/seg_2DCAE8", FILE_scatterloadz);
 #ifdef SKIP_ASM
 extern void cb_1D00(void) __asm__("scatterloadatom");
 extern int FILESYS_atomic_1D00(void (*)(void), int, int, SCATTERREQUEST *) __asm__("FILESYS_atomic");
-extern int sync_priority_0C38[] __asm__("sync_priority");
 
 /**
  * Loads several files in one FILESYS_atomic run (scatterloadatom), abortflag 0; otherwise as FILE_scatterload. The
@@ -5402,7 +5161,7 @@ int FILE_scatterloadz(int fileCount, const char **names, void **buffers, int mem
         req.buffers = buffers;
         req.flags = memFlags;
         req.abortflag = 0;
-        return FILESYS_atomic_1D00(cb_1D00, 0, sync_priority_0C38[0], &req) == 1;
+        return FILESYS_atomic_1D00(cb_1D00, 0, sync_priority[0], &req) == 1;
     }
 }
 #endif
@@ -5414,12 +5173,7 @@ INCLUDE_ASM("ealib/seg_2DCAE8", loadbigheaderatom);
 /* gFileSysOpts: the file system's settings (0x24 bytes: FILESYS_getopts hands out a copy, FILESYS_setopts takes one).
    Field names are their offsets; f04 / f08 are also reached through their own splat symbols. */
 /* built-in file table entry (f20) */
-extern int FILESYS_opensync(int, int, int, void *);
 
-extern int FILESYS_closesync(int a, int b);
-extern int BIG_typeofheader_1D68(char *) __asm__("BIG_typeofheader");
-extern int BIG_sizeofheader_1D68(char *) __asm__("BIG_sizeofheader");
-extern void MEM_copy_1D68(char *, char *, int) __asm__("MEM_copy");
 
 
 /**
@@ -5437,13 +5191,13 @@ int loadbigheaderatom(int priority, int *loadArgs) {
         char *hdr = gFileSysOpts.malloc((char *)loadArgs[0], 2704, loadArgs[2]);
         if (hdr) {
             FILESYS_readsync(fileHandle, 0, (int)hdr, 2704, priority - 1);
-            if (BIG_typeofheader_1D68(hdr) == 0) {
+            if (BIG_typeofheader(hdr) == 0) {
                 gFileSysOpts.free(hdr);
                 FILESYS_closesync(fileHandle, priority - 1);
                 return 0;
             }
             {
-                int size = BIG_sizeofheader_1D68(hdr);
+                int size = BIG_sizeofheader(hdr);
                 if (size > 2704) {
                     char *buf = gFileSysOpts.malloc((char *)loadArgs[0], size, loadArgs[2]);
                     if (buf == 0) {
@@ -5451,7 +5205,7 @@ int loadbigheaderatom(int priority, int *loadArgs) {
                         FILESYS_closesync(fileHandle, priority - 1);
                         return 0;
                     }
-                    MEM_copy_1D68(buf, hdr, 2704);
+                    MEM_copy(buf, hdr, 2704);
                     gFileSysOpts.free(hdr);
                     hdr = buf;
                     FILESYS_readsync(fileHandle, 2704, (int)(hdr + 0xA90), size - 2704, priority - 1);
@@ -5472,7 +5226,6 @@ INCLUDE_ASM("ealib/seg_2DCAE8", FILE_loadbigheader);
 #ifdef SKIP_ASM
 void *FILESYS_atomic_1EC8(void (*)(void), int, int, void *) __asm__("FILESYS_atomic");
 void loadbigheaderatom_1EC8(void) __asm__("loadbigheaderatom");
-extern int sync_priority_1EC8[] __asm__("sync_priority");
 
 /**
  * Loads a BIG archive's header through FILESYS_atomic (loadbigheaderatom, sync priority), fourth word 1.
@@ -5487,7 +5240,7 @@ void *FILE_loadbigheader(int fileName, int memFlags) {
     buf[0] = fileName;
     buf[2] = memFlags;
     buf[3] = 1;
-    return FILESYS_atomic_1EC8(loadbigheaderatom_1EC8, 0, sync_priority_1EC8[0], buf);
+    return FILESYS_atomic_1EC8(loadbigheaderatom_1EC8, 0, sync_priority[0], buf);
 }
 #endif
 
@@ -5496,7 +5249,6 @@ INCLUDE_ASM("ealib/seg_2DCAE8", FILE_loadbigheaderz);
 #ifdef SKIP_ASM
 void FILESYS_atomic_1F08(void (*)(void), int, int, void *) __asm__("FILESYS_atomic");
 void loadbigheaderatom_1F08(void) __asm__("loadbigheaderatom");
-extern int sync_priority_1F08[] __asm__("sync_priority");
 
 /**
  * Loads a BIG archive's header through FILESYS_atomic (loadbigheaderatom, sync priority), fourth word 0. Declared void.
@@ -5510,7 +5262,7 @@ void FILE_loadbigheaderz(int fileName, int memFlags) {
     buf[0] = fileName;
     buf[3] = 0;
     buf[2] = memFlags;
-    FILESYS_atomic_1F08(loadbigheaderatom_1F08, 0, sync_priority_1F08[0], buf);
+    FILESYS_atomic_1F08(loadbigheaderatom_1F08, 0, sync_priority[0], buf);
 }
 #endif
 
@@ -5520,8 +5272,6 @@ INCLUDE_ASM("ealib/seg_2DCAE8", FILE_save);
 extern char *REAL_filedevice_1F48[] __asm__("REAL_filedevice");
 extern int strncmp_1F48(char *, char *, int) __asm__("strncmp");
 extern void strcat_1F48(char *, char *) __asm__("strcat");
-extern int sceOpen_1F48(char *, int) __asm__("sceOpen");
-extern void sceClose_1F48(int) __asm__("sceClose");
 extern void sceWrite_1F48(int, char *, int) __asm__("sceWrite");
 
 /**
@@ -5541,7 +5291,7 @@ unsigned int FILE_save(char *name, char *data, int len) {
         strcpy(buf, REAL_filedevice_1F48[0]);
     }
     strcat_1F48(buf, name);
-    fd = sceOpen_1F48(buf, 1538);
+    fd = sceOpen(buf, 1538);
     if (fd >= 0) {
         do {
             if (len > 0x1000) {
@@ -5553,7 +5303,7 @@ unsigned int FILE_save(char *name, char *data, int len) {
                 len = 0;
             }
         } while (len > 0);
-        sceClose_1F48(fd);
+        sceClose(fd);
     }
     return (unsigned int)~fd >> 31;
 }
@@ -5565,7 +5315,6 @@ INCLUDE_ASM("ealib/seg_2DCAE8", FILE_savez);
 extern char *REAL_filedevice_2030[] __asm__("REAL_filedevice");
 extern int strncmp_2030(char *, char *, int) __asm__("strncmp");
 extern void strcat_2030(char *, char *) __asm__("strcat");
-extern int sceOpen_2030(char *, int) __asm__("sceOpen");
 extern int sceClose_2030(int) __asm__("sceClose");
 extern int sceWrite_2030(int, char *, int) __asm__("sceWrite");
 
@@ -5585,7 +5334,7 @@ unsigned int FILE_savez(char *name, char *data, int len) {
         strcpy(buf, REAL_filedevice_2030[0]);
     }
     strcat_2030(buf, name);
-    fd = sceOpen_2030(buf, 1538);
+    fd = sceOpen(buf, 1538);
     if (fd >= 0) {
         do {
             if (len > 0x1000) {
@@ -5613,7 +5362,6 @@ unsigned int FILE_savez(char *name, char *data, int len) {
 INCLUDE_ASM("ealib/seg_2DCAE8", FILE_unpacksizez);
 #ifdef SKIP_ASM
 int FILE_loadatz_2130(int, void *, int) __asm__("FILE_loadatz");
-int unpacksizez_2130(void *) __asm__("unpacksizez");
 
 /**
  * Returns a packed file's unpacked size: loads its first 0x80 bytes (FILE_loadatz) and reads the size from the pack
@@ -5627,7 +5375,7 @@ int FILE_unpacksizez(int fileName) {
     int var_2;
 
     if (FILE_loadatz_2130(fileName, buf, 0x80) != 0) {
-        var_2 = unpacksizez_2130(buf);
+        var_2 = unpacksizez(buf);
     } else {
         var_2 = 0;
     }
@@ -5639,7 +5387,6 @@ int FILE_unpacksizez(int fileName) {
 INCLUDE_ASM("ealib/seg_2DCAE8", FILE_unpacksize);
 #ifdef SKIP_ASM
 void FILE_loadatz_2168(int, char *, int) __asm__("FILE_loadatz");
-void unpacksizez_2168(char *) __asm__("unpacksizez");
 /**
  * Returns a packed file's unpacked size like FILE_unpacksizez, without checking the load. Declared void; the size is left
  * in the return register.
@@ -5649,7 +5396,7 @@ void unpacksizez_2168(char *) __asm__("unpacksizez");
 void FILE_unpacksize(int fileName) {
     char buf[0x80];
     FILE_loadatz_2168(fileName, buf, 0x80);
-    unpacksizez_2168(buf);
+    unpacksizez(buf);
 }
 #endif
 
@@ -5744,7 +5491,6 @@ extern int unpackz_pkz(int, int) __asm__("unpackz");
 extern int unpacksizez_pkz(int) __asm__("unpacksizez");
 extern void MEM_copy_pkz(int, int, int) __asm__("MEM_copy");
 
-int FILE_loadpackatz_pkz(int name, int dst, int max) __asm__("FILE_loadpackatz");
 /**
  * Loads a file into a caller's buffer, unpacking it first when it is RefPack-compressed.
  *
@@ -5761,7 +5507,7 @@ int FILE_loadpackatz_pkz(int name, int dst, int max) __asm__("FILE_loadpackatz")
 // same loop (same text) as the landed FILE_loadpackz DCACHE_WB_ALL_2190 macro; evidence: `addiu $8,$0,0` (gcc emits move = daddu for 0), fixed
 // $8/$9 and the unfilled `bnez; nop; nop` (a C loop around sync/cache asm scores 96.61); a port replaces it with its
 // platform's data-cache flush (or nothing).
-int FILE_loadpackatz_pkz(int name, int dst, int max) {
+int FILE_loadpackatz(int name, int dst, int max) {
     int size;
     int buffer, n, buf;
     buffer = FILE_loadsizez_pkz(name, &size, 0x100);
@@ -5820,7 +5566,7 @@ INCLUDE_ASM("ealib/seg_2DCAE8", FILE_loadpackat);
  * @return the number of bytes copied, or 0 if loading or unpacking failed
  */
 int FILE_loadpackat(int name, int dst, int max) {
-    return FILE_loadpackatz_pkz(name, dst, max);
+    return FILE_loadpackatz(name, dst, max);
 }
 #endif
 
@@ -5890,9 +5636,6 @@ int BIG_typeofheader(unsigned char *header) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", BIG_sizeofheader);
 #ifdef SKIP_ASM
-extern int BIG_typeofheader_SZ(unsigned char *) __asm__("BIG_typeofheader");
-
-int BIG_sizeofheader_impl(unsigned char *h) __asm__("BIG_sizeofheader");
 /**
  * Returns the header size of a BIG archive from its first bytes.
  *
@@ -5902,9 +5645,9 @@ int BIG_sizeofheader_impl(unsigned char *h) __asm__("BIG_sizeofheader");
  * @param bigFile  start of the archive
  * @return the header size in bytes, or 0 if @p bigFile is not a BIG archive
  */
-int BIG_sizeofheader_impl(unsigned char *bigFile) {
+int BIG_sizeofheader(unsigned char *bigFile) {
     int headerSize = 0;
-    int headerType = BIG_typeofheader_SZ(bigFile);
+    int headerType = BIG_typeofheader(bigFile);
     if (headerType == 1) {
         headerSize = ((bigFile[2] << 8) | bigFile[3]) + 4;
     } else if (headerType > 0) {
@@ -5920,7 +5663,6 @@ int BIG_sizeofheader_impl(unsigned char *bigFile) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", BIG_debuginfo);
 #ifdef SKIP_ASM
-extern int BIG_sizeofheader_debuginfo(char *) __asm__("BIG_sizeofheader");
 /**
  * Checks a big-file header for the 8-byte debug trailer: a letter and three digits, then a 4-byte tag.
  *
@@ -5933,7 +5675,7 @@ int BIG_debuginfo(char *base, int *num, int *tag) {
     int infoSize = 0;
     // ORIGINAL-PTR: a BIG file header blob: the optional 8-byte debug trailer ends the variable-size header
     // (BIG_sizeofheader); On Tour's BIG_debuginfo keeps a byte pointer into it (`const char* venomptr`).
-    unsigned char *headerEnd = (unsigned char *)base + BIG_sizeofheader_debuginfo(base);
+    unsigned char *headerEnd = (unsigned char *)base + BIG_sizeofheader(base);
     unsigned char firstChar = headerEnd[-8];
     unsigned char *venomPtr = headerEnd - 8;
     if (((unsigned)(firstChar - 65) < 26 || (unsigned)(firstChar - 97) < 26)
@@ -5974,11 +5716,6 @@ int BIG_version(int bigFile) {
 INCLUDE_ASM("ealib/seg_2DCAE8", BIG_locateentryz);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int BIG_debuginfo_LOC(char *, int *, int *) __asm__("BIG_debuginfo");
-extern int BIG_sizeofheader_LOC(char *) __asm__("BIG_sizeofheader");
-extern int BIG_typeofheader_LOC(char *) __asm__("BIG_typeofheader");
-extern int BIG_stricmp_LOC(char *, char *) __asm__("BIG_stricmp");
-extern int strlen(const char *);
 
 static inline unsigned rd4_LOC(unsigned char *p, int n) {
     if (n == 1) return p[0];
@@ -5996,7 +5733,6 @@ static inline int64_t rd8_LOC(unsigned char *p, int n) {
     }
 }
 
-char *BIG_locateentryz_LOC(char *base, char *name, int idx, int *out1, int *out2) __asm__("BIG_locateentryz");
 /**
  * Finds a big-file directory entry by name (case-insensitive) or, without a name, by index.
  *
@@ -6009,7 +5745,7 @@ char *BIG_locateentryz_LOC(char *base, char *name, int idx, int *out1, int *out2
  * @param out2  receives the entry's size, or 0
  * @return the entry's name in the directory, or 0 when not found
  */
-char *BIG_locateentryz_LOC(char *base, char *name, int idx, int *out1, int *out2) {
+char *BIG_locateentryz(char *base, char *name, int idx, int *out1, int *out2) {
     // ORIGINAL-PTR: a BIG directory: variable-length entries (offset and size fields of 3..5 bytes, then a zero-
     // terminated name) after the 16-byte (compact type: 6-byte) header; On Tour walks it with byte pointers
     // (`const unsigned char* bigentry`, `unsigned char* hend`).
@@ -6021,9 +5757,9 @@ char *BIG_locateentryz_LOC(char *base, char *name, int idx, int *out1, int *out2
     unsigned char *end;
     int headerType;
 
-    dbg = BIG_debuginfo_LOC(base, 0, 0);
-    end = (unsigned char *)base + BIG_sizeofheader_LOC(base) - dbg;
-    headerType = BIG_typeofheader_LOC(base);
+    dbg = BIG_debuginfo(base, 0, 0);
+    end = (unsigned char *)base + BIG_sizeofheader(base) - dbg;
+    headerType = BIG_typeofheader(base);
     switch (headerType) {
     case 2:
         break;
@@ -6041,7 +5777,7 @@ char *BIG_locateentryz_LOC(char *base, char *name, int idx, int *out1, int *out2
     if (name != 0) {
         while (bigEntry < end) {
             unsigned char *key = bigEntry + sizeOfOffset + sizeOfLen;
-            if (BIG_stricmp_LOC((char *)key, name) == 0) {
+            if (BIG_stricmp((char *)key, name) == 0) {
                 if (out1 != 0) *out1 = rd8_LOC(bigEntry, sizeOfOffset);
                 if (out2 == 0) return (char *)key;
                 *out2 = rd4_LOC(bigEntry + sizeOfOffset, sizeOfLen);
@@ -6084,7 +5820,7 @@ INCLUDE_ASM("ealib/seg_2DCAE8", BIG_locateentry);
  * @return the entry's name in the directory, or 0 when not found
  */
 char *BIG_locateentry(char *base, char *name, int idx, int *out1, int *out2) {
-    return BIG_locateentryz_LOC(base, name, idx, out1, out2);
+    return BIG_locateentryz(base, name, idx, out1, out2);
 }
 #endif
 
@@ -6221,7 +5957,6 @@ int BIG_locatez(int bigBase, int name) {
 INCLUDE_ASM("ealib/seg_2DCAE8", BIG_locatemany);
 #ifdef SKIP_ASM
 extern int BIG_locate_2E50(int, signed char *) __asm__("BIG_locate");
-extern signed char *strchr_2E50(signed char *, int) __asm__("strchr");
 
 /**
  * Looks up a comma-separated list of entry names in a BIG archive, storing each entry pointer (BIG_locate, 0 when
@@ -6235,7 +5970,7 @@ void BIG_locatemany(int bigBase, signed char *names, int *out) {
     signed char *temp_2;
     signed char *name = names;
     do {
-        temp_2 = strchr_2E50(name, 44);
+        temp_2 = strchr(name, 44);
         if (temp_2 != 0) *temp_2 = 0;
         *out = BIG_locate_2E50(bigBase, name);
         out++;
@@ -6249,9 +5984,6 @@ void BIG_locatemany(int bigBase, signed char *names, int *out) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", BIG_count);
 #ifdef SKIP_ASM
-extern int BIG_typeofheader_2EE0(unsigned char *) __asm__("BIG_typeofheader");
-
-int BIG_count_impl(unsigned char *h) __asm__("BIG_count");
 /**
  * Returns the number of entries in a BIG archive: the big-endian halfword at +0x4 for header type 1, the big-endian
  * word at +0x8 for types 2 and 3 (BIG_typeofheader), else 0.
@@ -6259,9 +5991,9 @@ int BIG_count_impl(unsigned char *h) __asm__("BIG_count");
  * @param header  the archive header
  * @return the entry count
  */
-int BIG_count_impl(unsigned char *header) {
+int BIG_count(unsigned char *header) {
     int fileCount = 0;
-    int headerType = BIG_typeofheader_2EE0(header);
+    int headerType = BIG_typeofheader(header);
     if (headerType == 1) {
         fileCount = (header[4] << 8) | header[5];
     } else if (headerType > 0) {
@@ -6306,7 +6038,6 @@ char *BIG_name(int bigBase, int index, char *dst) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", BIG_namez);
 #ifdef SKIP_ASM
-char *strcpy(char *, const char *);
 char *BIG_locateentryz_2FC8(int, int, int, int, int) __asm__("BIG_locateentryz");
 
 /**
@@ -6335,10 +6066,9 @@ char *BIG_namez(int bigBase, int index, char *dst) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", FILEDEV_init);
 #ifdef SKIP_ASM
-extern void SYNCTASK_add(void (*)(void), int, int);
+extern void SYNCTASK_add_view(void (*)(void), int, int) __asm__("SYNCTASK_add");
 extern void FILEDEV_readexec(void);
 extern int currentfilesystem_3020[] __asm__("currentfilesystem");
-extern int availablefilesystems_3020[] __asm__("availablefilesystems");
 
 /**
  * Starts the file device layer: clears the device flags (availablefilesystems), adds the host read task FILEDEV_readexec as a sync
@@ -6351,12 +6081,12 @@ extern int availablefilesystems_3020[] __asm__("availablefilesystems");
 void FILEDEV_init(int maxOpenFiles, int discAvail) {
     int temp_3;
 
-    availablefilesystems_3020[0] = 0;
-    SYNCTASK_add(FILEDEV_readexec, 0, 0);
-    temp_3 = availablefilesystems_3020[0];
-    availablefilesystems_3020[0] = temp_3 | 2;
+    availablefilesystems[0] = 0;
+    SYNCTASK_add_view(FILEDEV_readexec, 0, 0);
+    temp_3 = availablefilesystems[0];
+    availablefilesystems[0] = temp_3 | 2;
     if (discAvail != 0) {
-        availablefilesystems_3020[0] = temp_3 | 3;
+        availablefilesystems[0] = temp_3 | 3;
         currentfilesystem_3020[0] = 1;
         return;
     }
@@ -6372,12 +6102,8 @@ INCLUDE_ASM("ealib/seg_2DCAE8", FILEDEV_resolvename);
    Field names are their offsets; f04 / f08 are also reached through their own splat symbols. */
 /* built-in file table entry (f20) */
 extern char *REAL_filedevice;
-extern char currentdirectory[0x100];                  /* the current directory */
-extern char *strchr_3098(char *, int) __asm__("strchr");
-extern int strlen_3098(char *) __asm__("strlen");
 extern int strncmp_3098(char *, char *, int) __asm__("strncmp");
-extern char *strcat(char *, char *);
-extern char *CDdevicename;
+extern char *strcat_view(char *, char *) __asm__("strcat");
 extern int currentfilesystem;
 
 void FILEDEV_resolvename_i(char *path, char *out, int *kind) __asm__("FILEDEV_resolvename");
@@ -6398,8 +6124,8 @@ void FILEDEV_resolvename_i(char *path, char *out, int *kind) {
     int k;
     out[0] = 0;
     k = currentfilesystem;
-    if (strchr_3098(path, 58) != 0) {
-        int n = strlen_3098(REAL_filedevice);
+    if (strchr(path, 58) != 0) {
+        int n = strlen(REAL_filedevice);
         if (strncmp_3098(path, CDdevicename, 3) == 0) {
             k = 1;
             path += 3;
@@ -6412,12 +6138,12 @@ void FILEDEV_resolvename_i(char *path, char *out, int *kind) {
         }
     }
     if (k == 2) {
-        strcat(out, REAL_filedevice);
+        strcat_view(out, REAL_filedevice);
     }
     if (path[0] != 92 && path[0] != 47 && path[0] != 0x7E) {
-        strcat(out, currentdirectory);
+        strcat_view(out, currentdirectory);
     }
-    strcat(out, path);
+    strcat_view(out, path);
     for (; *out != 0; out++) {
         if (*out == 92) {
             *out = 47;
@@ -6434,7 +6160,6 @@ INCLUDE_ASM("ealib/seg_2DCAE8", FILEDEV_open);
 #ifdef SKIP_ASM
 extern void FILEDEV_resolvename(int, char *, int *);
 extern int CDVD_findFileNumber_3208(char *, int, int *) __asm__("CDVD_findFileNumber");
-extern int sceOpen(char *, int);
 
 /**
  * Opens a file on its device; returns 1 with the device handle (device in the top byte, 1 disc or 2 host) in
@@ -6496,9 +6221,6 @@ int FILEDEV_open(int path, unsigned int flags, int *out) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", FILEDEV_close);
 #ifdef SKIP_ASM
-extern void sceClose(int);
-extern int FILEDEV_lasthandle_0C40[] __asm__("FILEDEV_lasthandle");
-
 /**
  * Closes a device handle: a host file is closed (forgetting it as the last-read file FILEDEV_lasthandle); disc handles need
  * nothing. Returns 0.
@@ -6514,8 +6236,8 @@ int FILEDEV_close(int fsHandle) {
     fileDesc = fsHandle & 0xFFFFFF;
     if (temp_5 == 2) {
         sceClose(fileDesc);
-        if (FILEDEV_lasthandle_0C40[0] == fileDesc) {
-            FILEDEV_lasthandle_0C40[0] = -1;
+        if (FILEDEV_lasthandle[0] == fileDesc) {
+            FILEDEV_lasthandle[0] = -1;
         }
     }
     return 0;
@@ -6528,7 +6250,6 @@ INCLUDE_ASM("ealib/seg_2DCAE8", FILEDEV_readreq);
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct S_3350 { int a, b, c, d, e; };
 extern volatile struct S_3350 gHarddriveReadRequest_3350 __asm__("gHarddriveReadRequest");
-extern int func_003E4648(int fileIndex, int buffer, int fileOffset, int byteCount);
 
 /**
  * Starts a read on a device handle. A disc read goes to func_003E4648 with the same buffer, offset and count (retail
@@ -6559,11 +6280,7 @@ int FILEDEV_readreq(int fsHandle, int buffer, int fileOffset, int byteCount) {
 INCLUDE_ASM("ealib/seg_2DCAE8", FILEDEV_readexec);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int sceLseek(int, int, int);
 extern int FILEDEV_lasthandle_33B0 __asm__("FILEDEV_lasthandle");
-extern int FILEDEV_lastReadEnd_33B0 __asm__("FILEDEV_lastReadEnd");
-extern int sceRead_33B0(int, int, int) __asm__("sceRead");
-extern void iFILESYS_CommandCompleteCallback_33B0(int) __asm__("iFILESYS_CommandCompleteCallback");
 
 int FILEDEV_readexec_i(void) __asm__("FILEDEV_readexec");
 /**
@@ -6577,15 +6294,16 @@ int FILEDEV_readexec_i(void) {
     int bytesRead;
     int ok;
     if (gHarddriveReadRequest_3350.a != 0) {
-        if (FILEDEV_lasthandle_33B0 != gHarddriveReadRequest_3350.b || FILEDEV_lastReadEnd_33B0 != gHarddriveReadRequest_3350.d) {
+        if (FILEDEV_lasthandle_33B0 != gHarddriveReadRequest_3350.b
+            || FILEDEV_lastReadEnd != gHarddriveReadRequest_3350.d) {
             sceLseek(gHarddriveReadRequest_3350.b, gHarddriveReadRequest_3350.d, 0);
         }
-        bytesRead = sceRead_33B0(gHarddriveReadRequest_3350.b, gHarddriveReadRequest_3350.c, gHarddriveReadRequest_3350.e);
+        bytesRead = sceRead(gHarddriveReadRequest_3350.b, gHarddriveReadRequest_3350.c, gHarddriveReadRequest_3350.e);
         ok = bytesRead == gHarddriveReadRequest_3350.e;
         FILEDEV_lasthandle_33B0 = gHarddriveReadRequest_3350.b;
-        FILEDEV_lastReadEnd_33B0 = gHarddriveReadRequest_3350.d + gHarddriveReadRequest_3350.e;
+        FILEDEV_lastReadEnd = gHarddriveReadRequest_3350.d + gHarddriveReadRequest_3350.e;
         gHarddriveReadRequest_3350.a = 0;
-        iFILESYS_CommandCompleteCallback_33B0(ok);
+        iFILESYS_CommandCompleteCallback(ok);
     }
     return 0;
 }
@@ -6618,9 +6336,6 @@ int FILEDEV_write(int handle, int buffer, int offset, int size) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", FILEDEV_getsize);
 #ifdef SKIP_ASM
-extern int CDVD_readFileEntry(int, char *, int *, int *);
-extern int sceLseek(int, int, int);
-
 /**
  * Returns the size of an open file: a disc file's from the CD file table (CDVD_readFileEntry), a host file's by seeking to
  * its end.
@@ -6667,7 +6382,6 @@ int FILEDEV_getstartsector(int handle) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", CDVD_signalAlarmSema);
 #ifdef SKIP_ASM
-void iSignalSema_3588(int) __asm__("iSignalSema");
 /**
  * Alarm handler of CDVD_sleepHsyncs: signals the waiting semaphore and re-enables interrupts.
  *
@@ -6676,7 +6390,7 @@ void iSignalSema_3588(int) __asm__("iSignalSema");
  * @param semaId  the semaphore
  */
 void CDVD_signalAlarmSema(int alarmId, int alarmTime, int semaId) {
-    iSignalSema_3588(semaId);
+    iSignalSema(semaId);
     // PORT: MIPS sync + EE ei (no C equivalent)
 #if EE_INLINE_ASM
     __asm__ volatile("sync\n\tei");
@@ -6690,8 +6404,6 @@ void CDVD_signalAlarmSema(int alarmId, int alarmTime, int semaId) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", CDVD_sleepHsyncs);
 #ifdef SKIP_ASM
-extern void WaitSema(int);
-extern void DeleteSema(int);
 /* The kernel's semaphore parameters (Sony's SemaParam; the field names are CDVD_initFileSystem's SemaParam_4040's). */
 typedef struct Cfg_35B0 { int count, max_count, init_count, wait_threads, attr, option; } Cfg_35B0;
 extern void cb_35B0(void) __asm__("CDVD_signalAlarmSema");
@@ -6722,15 +6434,10 @@ void CDVD_sleepHsyncs(unsigned short hsyncTicks) {
 INCLUDE_ASM("ealib/seg_2DCAE8", CDVD_readCurrentSector);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-extern int CDVD_state_3618[] __asm__("CDVD_state");
-extern char CDVD_sectorBuffer_3618[] __asm__("CDVD_sectorBuffer");
 extern int FILESYS_cdSettings_3618[] __asm__("FILESYS_cdSettings");
 extern int sceCdRead_3618(int, int, void *, int *) __asm__("sceCdRead");
-extern int sceCdSync_3618(int) __asm__("sceCdSync");
 extern void sceCdInit_3618(int) __asm__("sceCdInit");
-extern void sceCdMmode_3618(int) __asm__("sceCdMmode");
 extern void sceCdDiskReady_3618(int) __asm__("sceCdDiskReady");
-extern int sceCdGetError_3618(void) __asm__("sceCdGetError");
 /**
  * Reads one disc sector, the one at the CD state's sector (CDVD_state +0x2C), into the sector buffer CDVD_sectorBuffer and
  * returns it. Retries until the read reports no error, waiting 480 ticks between polls; every 10 failures the CD is
@@ -6746,28 +6453,26 @@ char *CDVD_readCurrentSector(void) {
         if (n == 0) {
             sceCdInit_3618(0);
             n = 10;
-            sceCdMmode_3618(FILESYS_cdSettings_3618[2]);
+            sceCdMmode(FILESYS_cdSettings_3618[2]);
         }
         sceCdDiskReady_3618(0);
-        while (sceCdRead_3618(CDVD_state_3618[11], 1, CDVD_sectorBuffer_3618, &CDVD_state_3618[7]) == 0) {
+        while (sceCdRead_3618(CDVD_state[11], 1, CDVD_sectorBuffer, &CDVD_state[7]) == 0) {
             CDVD_sleepHsyncs(0x1E0);
         }
         do {
-            syncBusy = sceCdSync_3618(1);
+            syncBusy = sceCdSync(1);
             CDVD_sleepHsyncs(0x1E0);
         } while (syncBusy != 0);
-        done = sceCdGetError_3618() == 0;
+        done = sceCdGetError() == 0;
         if (!done) n--;
     } while (!done);
-    return CDVD_sectorBuffer_3618;
+    return CDVD_sectorBuffer;
 }
 #endif
 
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", CDVD_hashname);
 #ifdef SKIP_ASM
-extern int strlen();
-
 /**
  * Hashes a string for the CD file table: from @p seed, hash = hash * 33 + byte for each byte from the last to the
  * first. Quirk: an empty string reads the byte before it.
@@ -6794,8 +6499,6 @@ INCLUDE_ASM("ealib/seg_2DCAE8", func_003E3758);
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", fi_cmp);
 #ifdef SKIP_ASM
-extern int hashcollision_3968[] __asm__("hashcollision");
-
 /**
  * Sort comparator of the CD file table: orders entries by their first word (the name hash), unsigned; equal hashes
  * return 0 and count a collision in hashcollision.
@@ -6808,7 +6511,7 @@ int fi_cmp(unsigned int *lhs, unsigned int *rhs) {
     int64_t diff = (int64_t)*lhs - (int64_t)*rhs;
     if (diff < 0) return -1;
     if (diff > 0) return 1;
-    hashcollision_3968[0]++;
+    hashcollision[0]++;
     return 0;
 }
 #endif
@@ -6816,12 +6519,9 @@ int fi_cmp(unsigned int *lhs, unsigned int *rhs) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", CDVD_buildFileTable);
 #ifdef SKIP_ASM
-extern int CDVD_hashname_39A8(char *, int) __asm__("CDVD_hashname");
 extern void qsort_39A8(char *, int, int, void *) __asm__("qsort");
 extern char *strcpy_39A8(char *, char *) __asm__("strcpy");
-extern void fi_cmp_39A8(void) __asm__("fi_cmp");
 extern int FILESYS_cdSettings_39A8[] __asm__("FILESYS_cdSettings");
-extern int hashcollision_39A8[] __asm__("hashcollision");
 
 /**
  * Builds the sorted CD file table from the raw directory list and returns the hash seed it settled on.
@@ -6848,7 +6548,7 @@ int CDVD_buildFileTable(char *src, char *dst, int n, int seed) {
             int i = n;
             do {
                 int sz;
-                *(int *)dstEntry = CDVD_hashname_39A8(srcEntry, seed);
+                *(int *)dstEntry = CDVD_hashname(srcEntry, seed);
                 *(int *)(dstEntry + 4) = *(int *)(srcEntry + 0x100);
                 *(int *)(dstEntry + 8) = *(int *)(srcEntry + 0x104);
                 if (FILESYS_cdSettings_39A8[1] > 0) {
@@ -6860,9 +6560,9 @@ int CDVD_buildFileTable(char *src, char *dst, int n, int seed) {
                 dstEntry += sz + 0xC;
             } while (i != 0);
         }
-        hashcollision_39A8[0] = 0;
-        qsort_39A8(dst, n, FILESYS_cdSettings_39A8[1] + 0xC, fi_cmp_39A8);
-        if (hashcollision_39A8[0] != 0) {
+        hashcollision[0] = 0;
+        qsort_39A8(dst, n, FILESYS_cdSettings_39A8[1] + 0xC, fi_cmp);
+        if (hashcollision[0] != 0) {
             seed = seed * 101 + 7;
         } else {
             done = 1;
@@ -6875,13 +6575,11 @@ int CDVD_buildFileTable(char *src, char *dst, int n, int seed) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", CDVD_wakeReader);
 #ifdef SKIP_ASM
-extern int CDVD_state_3AD8[] __asm__("CDVD_state");
-void iSignalSema_3AD8(int) __asm__("iSignalSema");
 /**
  * CD callback: wakes the CD reader thread (CDVD_readerThread) by signalling its semaphore (CDVD_state +0xC).
  */
 void CDVD_wakeReader(void) {
-    iSignalSema_3AD8(CDVD_state_3AD8[3]);
+    iSignalSema(CDVD_state[3]);
 }
 #endif
 
@@ -6889,17 +6587,14 @@ void CDVD_wakeReader(void) {
 INCLUDE_ASM("ealib/seg_2DCAE8", CDVD_issueStepRead);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-extern int CDVD_state_3B00[] __asm__("CDVD_state");
-extern int sceCdRead_3B00(int, int, int, int *) __asm__("sceCdRead");
-extern void sceCdSync_3B00(int) __asm__("sceCdSync");
 /**
  * Issues the CD read of the current step: sectors +0x30 from sector +0x2C into the sector buffer (+0x3C) when flag bit
  * 0 is set, else straight into the destination (+0x34). Up to three tries, waiting and syncing between them; it sets
  * flag 2 (reading) on success or flags 2 and 4 (failed, for the recovery in CDVD_checkFailedRead) otherwise.
  */
 void CDVD_issueStepRead(void) {
-    int *readState = &CDVD_state_3B00[8];
-    int *cdState = CDVD_state_3B00;
+    int *readState = &CDVD_state[8];
+    int *cdState = CDVD_state;
     int readBuf;
     int ok;
     int i;
@@ -6910,16 +6605,16 @@ void CDVD_issueStepRead(void) {
     }
     ok = 0;
     for (i = 0; i < 3; i++) {
-        if (sceCdRead_3B00(readState[3], readState[4], readBuf, &CDVD_state_3B00[7]) != 0) {
-            CDVD_state_3B00[0] |= 2;
+        if (sceCdRead(readState[3], readState[4], readBuf, &CDVD_state[7]) != 0) {
+            CDVD_state[0] |= 2;
             ok = 1;
             break;
         }
         CDVD_sleepHsyncs(i + 1);
-        sceCdSync_3B00(0);
+        sceCdSync(0);
     }
     if (!ok) {
-        CDVD_state_3B00[0] |= 6;
+        CDVD_state[0] |= 6;
     }
 }
 #endif
@@ -6945,7 +6640,7 @@ struct sC40Read {                   /* the read in progress */
     char *files;                    /* the file table (also CDVD_fileTable) */
     int *sector;                    /* sector buffer (CDVD_sectorBuffer) */
 };
-struct sC40 {                       /* 0x40, CDVD_state: the CD file system */
+struct sC40 {                       /* 0x40, CDVD_state_view: the CD file system */
     int flags;                      /* flags */
     int count;                      /* number of files */
     int tid;                        /* reader thread */
@@ -6956,13 +6651,9 @@ struct sC40 {                       /* 0x40, CDVD_state: the CD file system */
     struct sC40Mode mode;
     struct sC40Read read;
 };
-extern struct sC40 CDVD_state;
-extern void CDVD_issueStepRead_3BE0(void) __asm__("CDVD_issueStepRead");
-extern int sceCdGetError_3618(void) __asm__("sceCdGetError");
+extern struct sC40 CDVD_state_view __asm__("CDVD_state");
 extern void MEM_copy_2190(int, int, int) __asm__("MEM_copy");
-extern void iFILESYS_CommandCompleteCallback_33B0(int) __asm__("iFILESYS_CommandCompleteCallback");
 
-void CDVD_readerThread_impl(void) __asm__("CDVD_readerThread");
 /**
  * CD reader thread: waits on the semaphore for each finished CD command and moves the current disc read on.
  *
@@ -6973,28 +6664,28 @@ void CDVD_readerThread_impl(void) __asm__("CDVD_readerThread");
  * it (CDVD_issueStepRead); when none are left it clears the reading flag and completes the command
  * (iFILESYS_CommandCompleteCallback(1)). Never returns.
  */
-void CDVD_readerThread_impl(void) {
-    struct sC40Read *curRead = &CDVD_state.read;
+void CDVD_readerThread(void) {
+    struct sC40Read *curRead = &CDVD_state_view.read;
 
     while (1) {
         int fl;
-        WaitSema(CDVD_state.sema);
-        if (sceCdGetError_3618() != 0 || (CDVD_state.flags & 8)) {
-            fl = CDVD_state.flags & ~8;
-            CDVD_state.flags = fl;
+        WaitSema(CDVD_state_view.sema);
+        if (sceCdGetError() != 0 || (CDVD_state_view.flags & 8)) {
+            fl = CDVD_state_view.flags & ~8;
+            CDVD_state_view.flags = fl;
             if (fl & 2) {
-                if (--CDVD_state.retries > 0) {
-                    CDVD_issueStepRead_3BE0();
+                if (--CDVD_state_view.retries > 0) {
+                    CDVD_issueStepRead();
                 } else {
-                    CDVD_state.flags = fl | 4;
+                    CDVD_state_view.flags = fl | 4;
                 }
             }
             continue;
         }
-        if (CDVD_state.flags & 1) {
-            CDVD_state.flags &= ~1;
-            CDVD_state.cached = curRead->lba;
-            MEM_copy_2190(curRead->buf, (int)CDVD_state.read.sector + curRead->ofs, curRead->stepBytes);
+        if (CDVD_state_view.flags & 1) {
+            CDVD_state_view.flags &= ~1;
+            CDVD_state_view.cached = curRead->lba;
+            MEM_copy_2190(curRead->buf, (int)CDVD_state_view.read.sector + curRead->ofs, curRead->stepBytes);
         }
         if (curRead->restBytes > 0) {
             curRead->buf += curRead->stepBytes;
@@ -7002,23 +6693,23 @@ void CDVD_readerThread_impl(void) {
             curRead->lba += curRead->nsect;
             if (curRead->restBytes < 0x800) {
                 curRead->stepBytes = curRead->restBytes;
-                CDVD_state.flags |= 1;
+                CDVD_state_view.flags |= 1;
                 curRead->nsect = 1;
             } else if ((curRead->buf & 0x3F) != 0) {
                 curRead->stepBytes = 0x800;
-                CDVD_state.flags |= 1;
+                CDVD_state_view.flags |= 1;
                 curRead->nsect = 1;
             } else {
                 int k = curRead->restBytes & -0x800;
-                CDVD_state.flags &= ~1;
+                CDVD_state_view.flags &= ~1;
                 curRead->nsect = k >> 11;
                 curRead->stepBytes = k;
             }
             curRead->restBytes -= curRead->stepBytes;
-            CDVD_issueStepRead_3BE0();
+            CDVD_issueStepRead();
         } else {
-            CDVD_state.flags &= ~2;
-            iFILESYS_CommandCompleteCallback_33B0(1);
+            CDVD_state_view.flags &= ~2;
+            iFILESYS_CommandCompleteCallback(1);
         }
     }
 }
@@ -7027,16 +6718,10 @@ void CDVD_readerThread_impl(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", CDVD_recoverRead);
 #ifdef SKIP_ASM
-extern void MEM_copy_3D78(void *, void *, int) __asm__("MEM_copy");
 extern int sceCdCallback_3D78(void *) __asm__("sceCdCallback");
-extern void sceCdInitEeCB_3D78(int, void *, int) __asm__("sceCdInitEeCB");
-extern int sceCdSync_3D78(int) __asm__("sceCdSync");
 extern int sceCdInit_3D78(int) __asm__("sceCdInit");
 extern void sceCdDiskReady_3D78(int) __asm__("sceCdDiskReady");
 extern int sceCdRead_3D78(int, int, void *, void *) __asm__("sceCdRead");
-extern int sceCdGetError_3D78(void) __asm__("sceCdGetError");
-extern void sceCdMmode_3D78(int) __asm__("sceCdMmode");
-extern void SignalSema_3D78(int) __asm__("SignalSema");
 
 struct CdReq_3D78 { int left; int f4; int f8; int lba; int count; char *buf; };
 struct CdState_3D78 {
@@ -7052,8 +6737,6 @@ struct CdState_3D78 {
 };
 
 extern struct CdState_3D78 CDVD_state_3D78 __asm__("CDVD_state");
-extern int FILESYS_cdSettings[];
-extern char CDVD_callbackThreadStack[];
 
 /**
  * Recovers a failed disc read synchronously. Removes the CD callback, then, until no error is left: initialises the CD
@@ -7070,7 +6753,7 @@ int CDVD_recoverRead(void) {
 
     tries = 0;
     sceCdCallback_3D78(0);
-    MEM_copy_3D78(&req, &CDVD_state_3D78.req, 0x18);
+    MEM_copy(&req, &CDVD_state_3D78.req, 0x18);
     do {
         tries++;
         while (sceCdInit_3D78(0) == 0) {
@@ -7079,26 +6762,26 @@ int CDVD_recoverRead(void) {
                 CDVD_sleepHsyncs(7200);
             }
         }
-        sceCdMmode_3D78(FILESYS_cdSettings[2]);
+        sceCdMmode(FILESYS_cdSettings[2]);
         CDVD_sleepHsyncs(tries * 0x1E0);
         while (sceCdRead_3D78(0x10, 1, CDVD_state_3D78.buf, CDVD_state_3D78.mode) == 0) {
             CDVD_sleepHsyncs(tries * 0x1E0);
         }
         do {
-            busy = sceCdSync_3D78(1);
+            busy = sceCdSync(1);
             CDVD_sleepHsyncs(tries * 0x1E0);
         } while (busy != 0);
-        if (sceCdGetError_3D78() == 0 && req.count > 0) {
+        if (sceCdGetError() == 0 && req.count > 0) {
             do {
                 sceCdDiskReady_3D78(0);
                 while (sceCdRead_3D78(req.lba, 1, (CDVD_state_3D78.flags & 1) ? CDVD_state_3D78.buf : req.buf, CDVD_state_3D78.mode) == 0) {
                     CDVD_sleepHsyncs(tries * 0x1E0);
                 }
                 do {
-                    busy = sceCdSync_3D78(1);
+                    busy = sceCdSync(1);
                     CDVD_sleepHsyncs(tries * 0x1E0);
                 } while (busy != 0);
-                if (sceCdGetError_3D78() != 0) {
+                if (sceCdGetError() != 0) {
                     CDVD_sleepHsyncs(7200);
                     break;
                 }
@@ -7108,10 +6791,10 @@ int CDVD_recoverRead(void) {
                 req.left -= 0x800;
             } while (req.count > 0);
         }
-    } while (sceCdGetError_3D78() != 0);
-    sceCdInitEeCB_3D78(11, CDVD_callbackThreadStack, 0x800);
+    } while (sceCdGetError() != 0);
+    sceCdInitEeCB(11, CDVD_callbackThreadStack, 0x800);
     sceCdCallback_3D78(CDVD_wakeReader);
-    SignalSema_3D78(CDVD_state_3D78.fC);
+    SignalSema(CDVD_state_3D78.fC);
     return 0;
 }
 #endif
@@ -7119,9 +6802,6 @@ int CDVD_recoverRead(void) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", CDVD_checkFailedRead);
 #ifdef SKIP_ASM
-extern int CDVD_state_4000[] __asm__("CDVD_state");
-void CDVD_recoverRead_4000(void) __asm__("CDVD_recoverRead");
-
 /**
  * Sync task of the CD file system: when a read has failed (flags 2 and 4 both set) it clears them and recovers the read
  * (CDVD_recoverRead). Returns 0.
@@ -7129,10 +6809,10 @@ void CDVD_recoverRead_4000(void) __asm__("CDVD_recoverRead");
  * @return 0
  */
 int CDVD_checkFailedRead(void) {
-    int cdFlags = CDVD_state_4000[0];
+    int cdFlags = CDVD_state[0];
     if ((cdFlags & 6) == 6) {
-        CDVD_state_4000[0] = cdFlags & ~6;
-        CDVD_recoverRead_4000();
+        CDVD_state[0] = cdFlags & ~6;
+        CDVD_recoverRead();
     }
     return 0;
 }
@@ -7143,24 +6823,16 @@ INCLUDE_ASM("ealib/seg_2DCAE8", CDVD_initFileSystem);
 #ifdef SKIP_ASM
 extern void MEM_fill_4040(void *, int, int) __asm__("MEM_fill");
 extern int sceCdInit_4040(int) __asm__("sceCdInit");
-extern void sceCdMmode_4040(int) __asm__("sceCdMmode");
 extern int sceCdDiskReady_4040(int) __asm__("sceCdDiskReady");
-extern int sceCdGetDiskType_4040(void) __asm__("sceCdGetDiskType");
 extern int sceCdGetToc_4040(void *) __asm__("sceCdGetToc");
-extern void FlushCache_4040(int) __asm__("FlushCache");
 extern void MEM_clear_4040(void *, int) __asm__("MEM_clear");
 extern char *strcat_4040(char *, char *) __asm__("strcat");
 extern int strncmp_4040(char *, char *, int) __asm__("strncmp");
 extern int CDVD_buildFileTable_4040(void *, void *, unsigned int, int) __asm__("CDVD_buildFileTable");
 extern int CreateSema_4040(void *) __asm__("CreateSema");
-extern int CreateThread_4040(void *) __asm__("CreateThread");
 extern int StartThread_4040(int, int) __asm__("StartThread");
-extern void sceCdInitEeCB_4040(int, void *, int) __asm__("sceCdInitEeCB");
 extern int sceCdCallback_4040(void *) __asm__("sceCdCallback");
-extern void CDVD_readerThread_4040(void) __asm__("CDVD_readerThread");
-extern void CDVD_wakeReader_4040(void) __asm__("CDVD_wakeReader");
 extern void CDVD_checkFailedRead_4040(void) __asm__("CDVD_checkFailedRead");
-extern int strlen(const char *);
 
 /* ISO 9660 directory record (byte-packed) */
 struct IsoDirRec_4040 {
@@ -7214,8 +6886,6 @@ extern struct CdCfg_4040 FILESYS_cdSettings_4040 __asm__("FILESYS_cdSettings");
 extern struct IsoEntry_4040 *D_00450C68;
 extern unsigned int D_00450C6C;
 extern int D_00450C70;
-extern char CDVD_sectorBuffer[];
-extern char CDVD_callbackThreadStack[];
 extern char D_0051AC80[];
 extern char D_0051EC80[];
 extern int D_004A30F0;
@@ -7257,9 +6927,9 @@ unsigned int CDVD_initFileSystem(unsigned int n, void *files) {
     if (sceCdInit_4040(0) == 0) {
         return 0;
     }
-    sceCdMmode_4040(FILESYS_cdSettings_4040.mmode);
+    sceCdMmode(FILESYS_cdSettings_4040.mmode);
     sceCdDiskReady_4040(0);
-    if (sceCdGetDiskType_4040() == 18 || sceCdGetDiskType_4040() == 20) {
+    if (sceCdGetDiskType() == 18 || sceCdGetDiskType() == 20) {
         ok = 1;
     }
     if (!ok) {
@@ -7271,7 +6941,7 @@ unsigned int CDVD_initFileSystem(unsigned int n, void *files) {
     CDVD_state_4040.lba = 0x10;
     CDVD_state_4040.mode[0] = 0;
     CDVD_state_4040.mode[2] = 0;
-    FlushCache_4040(0);
+    FlushCache(0);
     D_00450C68 = gFileSysOpts.malloc("Named Dir", n * 264, 0);
     MEM_clear_4040(D_00450C68, n * 264);
     if ((struct EmbFile_4040*)gFileSysOpts.builtinFiles != 0) {
@@ -7332,18 +7002,18 @@ unsigned int CDVD_initFileSystem(unsigned int n, void *files) {
     sp.max_count = 0x20;
     D_00450C68 = 0;
     CDVD_state_4040.sema = CreateSema_4040(&sp);
-    tp.func = CDVD_readerThread_4040;
+    tp.func = CDVD_readerThread;
     tp.stack = D_0051AC80;
     tp.gpReg = &D_004A30F0;
     tp.stackSize = 0x4000;
     tp.initPriority = 0xC;
     tp.option = 0;
-    CDVD_state_4040.tid = CreateThread_4040(&tp);
+    CDVD_state_4040.tid = CreateThread(&tp);
     StartThread_4040(CDVD_state_4040.tid, 0);
-    sceCdInitEeCB_4040(11, CDVD_callbackThreadStack, 0x800);
-    sceCdCallback_4040(CDVD_wakeReader_4040);
+    sceCdInitEeCB(11, CDVD_callbackThreadStack, 0x800);
+    sceCdCallback_4040(CDVD_wakeReader);
     CDVD_state_4040.sector = CDVD_sectorBuffer;
-    SYNCTASK_add(CDVD_checkFailedRead_4040, 0, 0);
+    SYNCTASK_add_view(CDVD_checkFailedRead_4040, 0, 0);
     return CDVD_state_4040.count;
 }
 #endif
@@ -7354,10 +7024,6 @@ INCLUDE_ASM("ealib/seg_2DCAE8", CDVD_shutdownFileSystem);
 extern void SYNCTASK_del_44B0(void (*)(void)) __asm__("SYNCTASK_del");
 extern void sceCdCallback(int);
 extern void sceCdInit(int);
-extern void DeleteThread(int);
-extern void TerminateThread(int);
-extern void DeleteSema(int);
-extern int CDVD_state_9C40[] __asm__("CDVD_state");
 extern void CDVD_checkFailedRead_4000(void) __asm__("CDVD_checkFailedRead");
 
 /**
@@ -7367,9 +7033,9 @@ extern void CDVD_checkFailedRead_4000(void) __asm__("CDVD_checkFailedRead");
 void CDVD_shutdownFileSystem(void) {
     SYNCTASK_del_44B0(CDVD_checkFailedRead_4000);
     sceCdCallback(0);
-    TerminateThread(CDVD_state_9C40[2]);
-    DeleteThread(CDVD_state_9C40[2]);
-    DeleteSema(CDVD_state_9C40[3]);
+    TerminateThread(CDVD_state[2]);
+    DeleteThread(CDVD_state[2]);
+    DeleteSema(CDVD_state[3]);
     sceCdInit(5);
 }
 #endif
@@ -7454,12 +7120,6 @@ INCLUDE_ASM("ealib/seg_2DCAE8", func_003E4648);
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", CDVD_readFileEntry);
 #ifdef SKIP_ASM
-extern int FILESYS_cdSettings[];
-extern char *CDVD_fileTable_48D8[] __asm__("CDVD_fileTable");
-extern char *strncpy(char *, const char *, int);
-
-int CDVD_readFileEntry_48D8(int, char *, int *, int *) __asm__("CDVD_readFileEntry");
-
 /**
  * Reads one entry of the disc file table by its 1-based number.
  *
@@ -7474,9 +7134,9 @@ int CDVD_readFileEntry_48D8(int, char *, int *, int *) __asm__("CDVD_readFileEnt
  * @param sectorOut  receives the start sector (+4), or 0
  * @return the entry's size (+8)
  */
-int CDVD_readFileEntry_48D8(int fileIndex, char *nameOut, int *sizeOut, int *sectorOut) {
+int CDVD_readFileEntry(int fileIndex, char *nameOut, int *sizeOut, int *sectorOut) {
     char *entry;
-    entry = CDVD_fileTable_48D8[0] + (fileIndex - 1) * (FILESYS_cdSettings[1] + 0xC);
+    entry = CDVD_fileTable[0] + (fileIndex - 1) * (FILESYS_cdSettings[1] + 0xC);
     if (nameOut != 0) {
         strncpy(nameOut, entry + 0xC, FILESYS_cdSettings[1]);
     }
@@ -7494,7 +7154,6 @@ int CDVD_readFileEntry_48D8(int fileIndex, char *nameOut, int *sizeOut, int *sec
 INCLUDE_ASM("ealib/seg_2DCAE8", CDVD_findFileEntry);
 #ifdef SKIP_ASM
 extern int CDVD_findFileNumber(int, int, int *);
-extern int FILESYS_cdSettings[];
 extern int CDVD_fileTable_9C78[] __asm__("CDVD_fileTable");
 
 /**
@@ -7522,8 +7181,6 @@ int CDVD_findFileEntry(int filePath) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", REAL_restore);
 #ifdef SKIP_ASM
-extern void (*exitfunctions_0C78[])(void) __asm__("exitfunctions");
-
 /**
  * Runs and clears every registered exit handler.
  *
@@ -7533,11 +7190,11 @@ extern void (*exitfunctions_0C78[])(void) __asm__("exitfunctions");
 void REAL_restore(void) {
     int i;
     for (i = 0x3F; i >= 0; i--) {
-        void (*fn)(void) = exitfunctions_0C78[i];
+        void (*fn)(void) = exitfunctions[i];
         if (fn != 0) {
             fn();
         }
-        exitfunctions_0C78[i] = 0;
+        exitfunctions[i] = 0;
     }
 }
 #endif
@@ -7545,8 +7202,6 @@ void REAL_restore(void) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", REAL_exit);
 #ifdef SKIP_ASM
-extern void REAL_restore(void);
-
 /**
  * Calls REAL_restore() and then stops at a break trap (code 0xFFFF) instead of returning.
  */
@@ -7594,7 +7249,6 @@ void REAL_addexit(int exitFunc) {
 INCLUDE_ASM("ealib/seg_2DCAE8", REAL_removeexit);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern void (*exitfunctions[64])(void);     /* exit handlers (REAL_restore runs them) */
 /**
  * Removes a routine from the exit table.
  *
@@ -7617,19 +7271,15 @@ void REAL_removeexit(void (*exitFunc)(void)) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", TIMER_init);
 #ifdef SKIP_ASM
-extern void TIMER_setHblankRate_4AF0(int) __asm__("TIMER_setHblankRate");
 extern int AddIntcHandler_4AF0(int, void (*)(void), int) __asm__("AddIntcHandler");
-extern int EnableIntc_4AF0(int) __asm__("EnableIntc");
 extern void REAL_addexit_4AF0(void (*)(void)) __asm__("REAL_addexit");
 extern void tmrint_4AF0(void) __asm__("tmrint");
-extern void TIMER_restore_4AF0(void) __asm__("TIMER_restore");
 
 extern int TIMER_hblankRate;
-extern int TIMERhz;
+extern int TIMERhz_view __asm__("TIMERhz");
 /* tick counter, incremented by the timer interrupt handler (tmrint) */
 extern volatile int TIMER_ticks;
 extern int hTimerId;
-extern unsigned short TIMER_comparePeriod;
 
 #define T0_COUNT_4AF0 (*(volatile int *)0x10000000)
 #define T0_MODE_4AF0 (*(volatile int *)0x10000010)
@@ -7663,7 +7313,7 @@ int TIMER_init(int hz) {
     int hblankCount;
 
     if (hTimerId != 0) {
-        return TIMERhz;
+        return TIMERhz_view;
     }
     if (hz == 0) {
         hz = 100;
@@ -7671,28 +7321,28 @@ int TIMER_init(int hz) {
     if (hz < 3150) {
         if (hz < 196) {
             TIMER_comparePeriod = (hz / 2 + 0x8CA00) / hz;
-            TIMERhz = 0x8CA00 / TIMER_comparePeriod;
+            TIMERhz_view = 0x8CA00 / TIMER_comparePeriod;
             mode = 2;
         } else {
             TIMER_comparePeriod = (hz / 2 + 0x8CA000) / hz;
-            TIMERhz = 0x8CA000 / TIMER_comparePeriod;
+            TIMERhz_view = 0x8CA000 / TIMER_comparePeriod;
             mode = 1;
         }
     } else {
         TIMER_comparePeriod = (hz / 2 + 0x8CA0000) / hz;
-        TIMERhz = 0x8CA0000 / TIMER_comparePeriod;
+        TIMERhz_view = 0x8CA0000 / TIMER_comparePeriod;
         mode = 0;
     }
     T1_COUNT_4AF0 = 0;
     T1_COMP_4AF0 = TIMER_comparePeriod;
     T1_MODE_4AF0 = mode | 0x180;
     hTimerId = AddIntcHandler_4AF0(10, tmrint_4AF0, 0);
-    EnableIntc_4AF0(10);
+    EnableIntc(10);
     if (TIMER_hblankRate == 0) {
         count = T0_COUNT_4AF0;
         tmode = T0_MODE_4AF0;
         T0_MODE_4AF0 = 131;
-        end = TIMER_ticks + TIMERhz;
+        end = TIMER_ticks + TIMERhz_view;
         if (TIMER_ticks < end) {
             do {
             } while (TIMER_ticks < end);
@@ -7704,23 +7354,21 @@ int TIMER_init(int hz) {
             hblankCount += 0x10000;
         }
         if ((unsigned int)(hblankCount - 15701) < 99) {
-            TIMER_setHblankRate_4AF0(1);
+            TIMER_setHblankRate(1);
         } else if ((unsigned int)(hblankCount - 15576) < 99) {
-            TIMER_setHblankRate_4AF0(2);
+            TIMER_setHblankRate(2);
         } else if ((unsigned int)(hblankCount - 28801) < 3199) {
-            TIMER_setHblankRate_4AF0(3);
+            TIMER_setHblankRate(3);
         }
     }
-    REAL_addexit_4AF0(TIMER_restore_4AF0);
-    return TIMERhz;
+    REAL_addexit_4AF0(TIMER_restore);
+    return TIMERhz_view;
 }
 #endif
 
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", TIMER_restore);
 #ifdef SKIP_ASM
-extern void RemoveIntcHandler(int, int);
-extern void DisableIntc(int);
 extern int hTimerId_0DDC[] __asm__("hTimerId");
 
 /**
@@ -7747,11 +7395,8 @@ INCLUDE_ASM("ealib/seg_2DCAE8", tmrint);
 #ifdef SKIP_ASM
 // PORT: PS2-only (EE timer 1 registers, inline asm).
 /* tmrint: the EE timer 1 compare interrupt (inittmr.c; On Tour's PSP tmrint has the same tick/callback body). */
-extern unsigned short TIMER_comparePeriod;               /* compare period */
-extern volatile int TIMER_ticks;                 /* ticks */
 extern volatile int libticks;                 /* libticks */
 extern int bInTimerSubroutine;                          /* bInTimerSubroutine */
-extern void (*tmrsub[8])(void);             /* tmrsub */
 
 #define T1_COUNT (*(volatile int *)0x10000800)
 #define T1_MODE (*(volatile int *)0x10000810)
@@ -7797,7 +7442,6 @@ int tmrint(void) {
 INCLUDE_ASM("ealib/seg_2DCAE8", TIMER_gettick);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern volatile int TIMER_ticks;
 
 /**
  * Returns the library tick counter.
@@ -7816,8 +7460,6 @@ int TIMER_gettick(void)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", TIMER_elapsedticks);
 #ifdef SKIP_ASM
-extern int TIMER_lastElapsedTick_4EA8[] __asm__("TIMER_lastElapsedTick");
-
 /**
  * Returns the ticks elapsed since the previous call.
  *
@@ -7826,9 +7468,9 @@ extern int TIMER_lastElapsedTick_4EA8[] __asm__("TIMER_lastElapsedTick");
  * @return ticks since the last call (since the reset in TIMER_reset on the first call)
  */
 int TIMER_elapsedticks(void) {
-    int old = TIMER_lastElapsedTick_4EA8[0];
+    int old = TIMER_lastElapsedTick[0];
     int now = TIMER_gettick();
-    TIMER_lastElapsedTick_4EA8[0] = now;
+    TIMER_lastElapsedTick[0] = now;
     return now - old;
 }
 #endif
@@ -7836,8 +7478,6 @@ int TIMER_elapsedticks(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", TIMER_reset);
 #ifdef SKIP_ASM
-extern int TIMER_deadline_4EE8[] __asm__("TIMER_deadline");
-extern int TIMER_lastElapsedTick_4EE8[] __asm__("TIMER_lastElapsedTick");
 extern volatile int TIMER_ticks_4EE8[] __asm__("TIMER_ticks");
 
 /**
@@ -7848,8 +7488,8 @@ extern volatile int TIMER_ticks_4EE8[] __asm__("TIMER_ticks");
  */
 // Resets the timer state.
 void TIMER_reset(void) {
-    int *deadlinePtr = TIMER_deadline_4EE8;
-    TIMER_lastElapsedTick_4EE8[0] = 0;
+    int *deadlinePtr = TIMER_deadline;
+    TIMER_lastElapsedTick[0] = 0;
     TIMER_ticks_4EE8[0] = 0;
     deadlinePtr[0] = 0;
 }
@@ -7858,9 +7498,6 @@ void TIMER_reset(void) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", TIMER_settimeout);
 #ifdef SKIP_ASM
-int TIMER_gettick_4F08(void) __asm__("TIMER_gettick");
-extern int TIMER_deadline_4F08[] __asm__("TIMER_deadline");
-
 /**
  * Sets the tick deadline a number of ticks from now.
  *
@@ -7870,18 +7507,14 @@ extern int TIMER_deadline_4F08[] __asm__("TIMER_deadline");
  * @param delayTicks  ticks from now
  */
 void TIMER_settimeout(int delayTicks) {
-    int *deadlinePtr = TIMER_deadline_4F08;
-    *deadlinePtr = TIMER_gettick_4F08() + delayTicks;
+    int *deadlinePtr = TIMER_deadline;
+    *deadlinePtr = TIMER_gettick() + delayTicks;
 }
 #endif
 
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", TIMER_waittimeout);
 #ifdef SKIP_ASM
-extern int TIMER_testtimeout();
-extern void SYNCTASK_run_4F40(int) __asm__("SYNCTASK_run");
-extern void THREAD_yield_4F40(int) __asm__("THREAD_yield");
-
 /**
  * Waits for the tick deadline set by TIMER_settimeout.
  *
@@ -7890,8 +7523,8 @@ extern void THREAD_yield_4F40(int) __asm__("THREAD_yield");
  */
 void TIMER_waittimeout(void) {
     while (TIMER_testtimeout() == 0) {
-        SYNCTASK_run_4F40(0);
-        THREAD_yield_4F40(0);
+        SYNCTASK_run(0);
+        THREAD_yield(0);
     }
 }
 #endif
@@ -7899,9 +7532,6 @@ void TIMER_waittimeout(void) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", TIMER_testtimeout);
 #ifdef SKIP_ASM
-extern int TIMER_gettick();
-extern int TIMER_deadline_4F80[] __asm__("TIMER_deadline");
-
 /**
  * Tells whether the tick deadline has been reached.
  *
@@ -7910,16 +7540,13 @@ extern int TIMER_deadline_4F80[] __asm__("TIMER_deadline");
  * @return 1 when the deadline is now or past, 0 before it
  */
 int TIMER_testtimeout(void) {
-    int sinceDeadline = TIMER_gettick() - TIMER_deadline_4F80[0]; if (sinceDeadline > -1) return 1; return 0;
+    int sinceDeadline = TIMER_gettick() - TIMER_deadline[0]; if (sinceDeadline > -1) return 1; return 0;
 }
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", TIMER_waitticks);
 #ifdef SKIP_ASM
-void SYNCTASK_run_4FB0(int) __asm__("SYNCTASK_run");
-void THREAD_yield_4FB0(int) __asm__("THREAD_yield");
-
 /**
  * Waits a number of library ticks, running the sync tasks meanwhile.
  *
@@ -7931,8 +7558,8 @@ void THREAD_yield_4FB0(int) __asm__("THREAD_yield");
 void TIMER_waitticks(int ticks) {
     int end = TIMER_gettick() + ticks;
     while (TIMER_gettick() - end < 0) {
-        SYNCTASK_run_4FB0(0);
-        THREAD_yield_4FB0(0);
+        SYNCTASK_run(0);
+        THREAD_yield(0);
     }
 }
 #endif
@@ -7940,8 +7567,6 @@ void TIMER_waitticks(int ticks) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", TIMER_getfrequency);
 #ifdef SKIP_ASM
-extern int TIMERhz_5008[4] __asm__("TIMERhz");
-
 /**
  * Returns the library tick rate in ticks per second.
  *
@@ -7951,19 +7576,13 @@ extern int TIMERhz_5008[4] __asm__("TIMERhz");
  * @return ticks per second
  */
 int TIMER_getfrequency(void) {
-    return TIMERhz_5008[0];
+    return TIMERhz[0];
 }
 #endif
 
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", THREAD_init);
 #ifdef SKIP_ASM
-extern int GetThreadId_5018(void) __asm__("GetThreadId");
-extern void ChangeThreadPriority_5018(int, int) __asm__("ChangeThreadPriority");
-extern void MUTEX_create_5018(void *) __asm__("MUTEX_create");
-extern int THREAD_mainThread_5018[] __asm__("THREAD_mainThread");
-extern int THREAD_libraryMutex_5018[] __asm__("THREAD_libraryMutex");
-
 /**
  * Sets up the thread layer for the main thread.
  *
@@ -7972,21 +7591,18 @@ extern int THREAD_libraryMutex_5018[] __asm__("THREAD_libraryMutex");
  * by systemInit.
  */
 void THREAD_init(void) {
-    int mainThreadId = GetThreadId_5018();
-    THREAD_mainThread_5018[0] = 0x50533254;
-    THREAD_mainThread_5018[1] = mainThreadId;
-    ChangeThreadPriority_5018(mainThreadId, 100);
-    MUTEX_create_5018(THREAD_libraryMutex_5018);
+    int mainThreadId = GetThreadId();
+    THREAD_mainThread[0] = 0x50533254;
+    THREAD_mainThread[1] = mainThreadId;
+    ChangeThreadPriority(mainThreadId, 100);
+    MUTEX_create(THREAD_libraryMutex);
 }
 #endif
 
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", THREAD_restore);
 #ifdef SKIP_ASM
-extern void MUTEX_destroy(void *);
 extern void MEM_clear_5068(int *, int) __asm__("MEM_clear");
-extern int THREAD_mainThread_5068[] __asm__("THREAD_mainThread");
-extern int THREAD_libraryMutex_5068[] __asm__("THREAD_libraryMutex");
 
 /**
  * Shuts the thread layer down.
@@ -7995,8 +7611,8 @@ extern int THREAD_libraryMutex_5068[] __asm__("THREAD_libraryMutex");
  * THREAD_init filled. Nothing in the build calls it.
  */
 void THREAD_restore(void) {
-    MUTEX_destroy(THREAD_libraryMutex_5068);
-    MEM_clear_5068(THREAD_mainThread_5068, 8);
+    MUTEX_destroy(THREAD_libraryMutex);
+    MEM_clear_5068(THREAD_mainThread, 8);
 }
 #endif
 
@@ -8024,9 +7640,7 @@ void THREAD_create(int thread, int entryProc, int stackAddr, int stackSize, int 
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", THREAD_createparam);
 #ifdef SKIP_ASM
-extern int CreateThread(void *);
 extern void StartThread(int, int);
-extern int D_004A30F0;
 
 struct sReq_50C8 {
     int w0;
@@ -8102,12 +7716,8 @@ int THREAD_createparam_a(int *self, int entryProc, int startParam, int stackAddr
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", THREAD_destroy);
 #ifdef SKIP_ASM
-extern void iReferThreadStatus(int, void *);
-extern void ReferThreadStatus(int, void *);
-extern void iTerminateThread_51A0(int) __asm__("iTerminateThread");
 extern int bInTimerSubroutine_51A0[] __asm__("bInTimerSubroutine");
 
-void THREAD_destroy_51A0(THREAD *thread) __asm__("THREAD_destroy");
 /**
  * Ends and deletes a thread.
  *
@@ -8118,7 +7728,7 @@ void THREAD_destroy_51A0(THREAD *thread) __asm__("THREAD_destroy");
  *
  * @param thread  the thread record, or -1 for the calling thread
  */
-void THREAD_destroy_51A0(THREAD *thread) {
+void THREAD_destroy(THREAD *thread) {
     int threadId;
     int st[12];
 
@@ -8134,7 +7744,7 @@ void THREAD_destroy_51A0(THREAD *thread) {
     }
     if (st[0] & 0xF) {
         if (bInTimerSubroutine_51A0[0] != 0) {
-            iTerminateThread_51A0(threadId);
+            iTerminateThread(threadId);
         } else {
             TerminateThread(threadId);
         }
@@ -8156,7 +7766,7 @@ INCLUDE_ASM("ealib/seg_2DCAE8", THREAD_remove);
  * @param thread  the thread record, or -1 for the calling thread
  */
 void THREAD_remove(THREAD *thread) {
-    THREAD_destroy_51A0(thread);
+    THREAD_destroy(thread);
 }
 #endif
 
@@ -8169,8 +7779,6 @@ void func_003E5288(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", THREAD_wakeOnAlarm);
 #ifdef SKIP_ASM
-extern void iWakeupThread(int);
-
 /**
  * Kernel alarm handler that wakes the thread THREAD_yieldticks put to sleep.
  *
@@ -8189,15 +7797,7 @@ void THREAD_wakeOnAlarm(int alarmId, int alarmTime, int threadId) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", THREAD_yieldticks);
 #ifdef SKIP_ASM
-extern void abm_YT(char *) __asm__("REAL_abortmessage");
-extern int f5008_YT(void) __asm__("TIMER_getfrequency");
 extern int f3B20_YT(int, char *, int) __asm__("SetAlarm");
-extern void f3C50_YT(int) __asm__("RotateThreadReadyQueue");
-extern int f3C90_YT(void) __asm__("GetThreadId");
-extern void f3CA0_YT(int, int *) __asm__("ReferThreadStatus");
-extern void f3CB0_YT(int, int *) __asm__("iReferThreadStatus");
-extern void f3CC0_YT(void) __asm__("SleepThread");
-extern void f4CE8_YT(int) __asm__("iRotateThreadReadyQueue");
 extern int D_0DA0_YT[] __asm__("TIMER_hblankRate");
 extern int D_0DE4_YT[] __asm__("bInTimerSubroutine");
 extern char D_5E20_YT[] __asm__("D_00495E20");
@@ -8217,20 +7817,20 @@ void THREAD_yieldticks(int numTicks) {
     int buf[12];
     int scaledTicks;
     if (numTicks > 0) {
-        scaledTicks = ((numTicks * D_0DA0_YT[0]) / f5008_YT()) & 0xFFFF;
-        if (f3B20_YT(scaledTicks, fE5290_YT, f3C90_YT()) < 0) {
-            abm_YT(D_5E20_YT);
+        scaledTicks = ((numTicks * D_0DA0_YT[0]) / TIMER_getfrequency()) & 0xFFFF;
+        if (f3B20_YT(scaledTicks, fE5290_YT, GetThreadId()) < 0) {
+            REAL_abortmessage(D_5E20_YT);
         }
-        f3CC0_YT();
+        SleepThread();
         return;
     }
     if (D_0DE4_YT[0] != 0) {
-        f3CB0_YT(f3C90_YT(), buf);
-        f4CE8_YT(buf[6]);
+        iReferThreadStatus(GetThreadId(), buf);
+        iRotateThreadReadyQueue(buf[6]);
         return;
     }
-    f3CA0_YT(f3C90_YT(), buf);
-    f3C50_YT(buf[6]);
+    ReferThreadStatus(GetThreadId(), buf);
+    RotateThreadReadyQueue(buf[6]);
 }
 #endif
 
@@ -8239,14 +7839,7 @@ INCLUDE_ASM("ealib/seg_2DCAE8", THREAD_yield);
 #ifdef SKIP_ASM
 extern int TIMERhz_5398 __asm__("TIMERhz");
 extern int bInTimerSubroutine_5398 __asm__("bInTimerSubroutine");
-extern void THREAD_yieldticks_5398(int) __asm__("THREAD_yieldticks");
-extern int GetThreadId_5398(void) __asm__("GetThreadId");
-extern void iReferThreadStatus_5398(int, void *) __asm__("iReferThreadStatus");
-extern void iRotateThreadReadyQueue_5398(int) __asm__("iRotateThreadReadyQueue");
-extern void ReferThreadStatus_5398(int, void *) __asm__("ReferThreadStatus");
-extern void RotateThreadReadyQueue_5398(int) __asm__("RotateThreadReadyQueue");
 
-void THREAD_yield_impl(int ms) __asm__("THREAD_yield");
 /**
  * Yields the calling thread, for a number of milliseconds or just once.
  *
@@ -8257,20 +7850,20 @@ void THREAD_yield_impl(int ms) __asm__("THREAD_yield");
  *
  * @param ms  milliseconds to sleep, or 0 to yield once
  */
-void THREAD_yield_impl(int ms) {
+void THREAD_yield(int ms) {
     int info[12];
     if (ms != 0) {
         int yieldTicks = ms * TIMERhz_5398 / 1000;
         if (yieldTicks <= 0) {
             yieldTicks = 1;
         }
-        THREAD_yieldticks_5398(yieldTicks);
+        THREAD_yieldticks(yieldTicks);
     } else if (bInTimerSubroutine_5398 != 0) {
-        iReferThreadStatus_5398(GetThreadId_5398(), info);
-        iRotateThreadReadyQueue_5398(info[6]);
+        iReferThreadStatus(GetThreadId(), info);
+        iRotateThreadReadyQueue(info[6]);
     } else {
-        ReferThreadStatus_5398(GetThreadId_5398(), info);
-        RotateThreadReadyQueue_5398(info[6]);
+        ReferThreadStatus(GetThreadId(), info);
+        RotateThreadReadyQueue(info[6]);
     }
 }
 #endif
@@ -8278,8 +7871,6 @@ void THREAD_yield_impl(int ms) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", THREAD_iscurrent);
 #ifdef SKIP_ASM
-extern int THREAD_mainThread[];
-
 /**
  * Tells whether a thread is the calling thread.
  *
@@ -8305,11 +7896,7 @@ int THREAD_iscurrent(THREAD *thread) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", THREAD_getpriority);
 #ifdef SKIP_ASM
-extern int GetThreadId();
-extern void ReferThreadStatus(int, void *);
-extern void iReferThreadStatus(int, void *);
 extern int bInTimerSubroutine_5498[] __asm__("bInTimerSubroutine");
-extern int THREAD_mainThread[];
 
 /**
  * Returns a thread's current priority.
@@ -8343,11 +7930,7 @@ int THREAD_getpriority(int *thread) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", THREAD_setpriority);
 #ifdef SKIP_ASM
-extern void ChangeThreadPriority_5508(int, int) __asm__("ChangeThreadPriority");
-extern void iChangeThreadPriority_5508(int, int) __asm__("iChangeThreadPriority");
-extern int GetThreadId_5508(void) __asm__("GetThreadId");
 extern int bInTimerSubroutine_5508[] __asm__("bInTimerSubroutine");
-extern int THREAD_mainThread[];
 
 /**
  * Changes a thread's priority.
@@ -8365,14 +7948,14 @@ int THREAD_setpriority(THREAD *thread, int priority) {
     if (thread == 0) {
         var_4 = THREAD_mainThread[1];
     } else if (thread == (THREAD *)0xFFFFFFFF) {
-        var_4 = GetThreadId_5508();
+        var_4 = GetThreadId();
     } else {
         var_4 = thread->threadId;
     }
     if (bInTimerSubroutine_5508[0] != 0) {
-        iChangeThreadPriority_5508(var_4, priority);
+        iChangeThreadPriority(var_4, priority);
     } else {
-        ChangeThreadPriority_5508(var_4, priority);
+        ChangeThreadPriority(var_4, priority);
     }
     return 1;
 }
@@ -8381,8 +7964,6 @@ int THREAD_setpriority(THREAD *thread, int priority) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", THREAD_testexit);
 #ifdef SKIP_ASM
-extern void ReferThreadStatus(int, void *);
-extern void iReferThreadStatus(int, void *);
 extern int bInTimerSubroutine_0DE4[] __asm__("bInTimerSubroutine");
 /* THREAD: ealib/threads.h */
 
@@ -8416,10 +7997,6 @@ int THREAD_testexit(THREAD *thread) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", THREAD_waitexit);
 #ifdef SKIP_ASM
-extern void THREAD_yieldticks_55E0(int) __asm__("THREAD_yieldticks");
-extern int TIMER_gettick_55E0() __asm__("TIMER_gettick");
-extern void ReferThreadStatus_55E0(int, int *) __asm__("ReferThreadStatus");
-
 /**
  * Waits for a thread to finish.
  *
@@ -8438,13 +8015,13 @@ int THREAD_waitexit(int *task, int timeout) {
     int threadId;
     int deadline;
 
-    deadline = TIMER_gettick_55E0() + timeout;
+    deadline = TIMER_gettick() + timeout;
     threadId = task[1];
     do {
-        ReferThreadStatus_55E0(threadId, sp);
+        ReferThreadStatus(threadId, sp);
         if ((sp[0] & 0x10) || sp[0] == 0) break;
-        THREAD_yieldticks_55E0(0);
-    } while (timeout == 0 || deadline < TIMER_gettick_55E0());
+        THREAD_yieldticks(0);
+    } while (timeout == 0 || deadline < TIMER_gettick());
     return sp[0] == 0x10;
 }
 #endif
@@ -8452,8 +8029,6 @@ int THREAD_waitexit(int *task, int timeout) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", THREAD_exit);
 #ifdef SKIP_ASM
-extern void ExitDeleteThread();
-
 /**
  * Ends the calling thread and deletes it (ExitDeleteThread). Nothing in the build calls it.
  */
@@ -8474,7 +8049,7 @@ struct SemaParam {
     unsigned int attr;
     unsigned int option;
 };
-extern int CreateSema(struct SemaParam *);
+extern int CreateSema_view(struct SemaParam *) __asm__("CreateSema");
 
 /**
  * Creates a recursive mutex: no owner, count 0, and a binary semaphore (CreateSema, max and initial count 1).
@@ -8489,7 +8064,7 @@ int MUTEX_create(void *mutex) {
     pmutex->lockthreadid = 0;
     optParam.maxCount = 1;
     optParam.initCount = 1;
-    pmutex->mutex = CreateSema(&optParam);
+    pmutex->mutex = CreateSema_view(&optParam);
     return 0;
 }
 #endif
@@ -8497,8 +8072,6 @@ int MUTEX_create(void *mutex) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", MUTEX_destroy);
 #ifdef SKIP_ASM
-extern void DeleteSema(int);
-
 /**
  * Destroys a mutex by deleting its kernel semaphore (DeleteSema on PS2MUTEX::mutex).
  *
@@ -8516,9 +8089,6 @@ void MUTEX_destroy(void *mutex) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", MUTEX_lock);
 #ifdef SKIP_ASM
-extern int GetThreadId();
-extern void WaitSema(int);
-
 /**
  * Locks a recursive mutex: a thread that already owns it only bumps the count, others wait on its semaphore.
  *
@@ -8539,12 +8109,8 @@ void MUTEX_lock(void *mutex) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", MUTEX_unlock);
 #ifdef SKIP_ASM
-extern int GetThreadId();
-extern void SignalSema(int);
-extern void iSignalSema(int);
 extern int bInTimerSubroutine_5760[] __asm__("bInTimerSubroutine");
 
-void MUTEX_unlock_5760(void *arg0) __asm__("MUTEX_unlock");
 /**
  * Releases one level of a recursive EA mutex.
  *
@@ -8554,7 +8120,7 @@ void MUTEX_unlock_5760(void *arg0) __asm__("MUTEX_unlock");
  *
  * @param mutex  the mutex (PS2MUTEX layout: lockthreadid, lockcount, the semaphore)
  */
-void MUTEX_unlock_5760(void *mutex) {
+void MUTEX_unlock(void *mutex) {
     PS2MUTEX *pmutex = mutex;
     if (pmutex->lockthreadid == GetThreadId()) {
         if (--pmutex->lockcount != 0) return;
@@ -8588,7 +8154,6 @@ INCLUDE_ASM("ealib/seg_2DCAE8", SYNCTASK_add);
 #ifdef SKIP_ASM
 struct T_STA { int fn; int mode; int due; int fC; };
 extern struct T_STA systemtasksubs_STA[16] __asm__("systemtasksubs");
-extern int reentry_STA __asm__("reentry");
 extern volatile int libticks_STA __asm__("libticks");
 
 void SYNCTASK_add_impl(int fn, int mode, int delay) __asm__("SYNCTASK_add");
@@ -8614,7 +8179,7 @@ void SYNCTASK_add_impl(int fn, int mode, int delay) {
     } else if (mode == 0) {
         mode = 1;
     }
-    skip = reentry_STA++;
+    skip = reentry++;
     for (i = 0; i < 16; i++) {
         if (systemtasksubs_STA[i].fn == fn) {
             idx = i;
@@ -8632,7 +8197,7 @@ void SYNCTASK_add_impl(int fn, int mode, int delay) {
         systemtasksubs_STA[idx].due = libticks_STA + delay;
         systemtasksubs_STA[idx].fC = 0;
     }
-    reentry_STA--;
+    reentry--;
 }
 #endif
 
@@ -8668,7 +8233,6 @@ struct sSyncTask {                  /* 16 bytes, systemtasksubs[16]: a task SYNC
     int exec;                        /* running */
 };
 extern struct sSyncTask systemtasksubs[16];
-extern int SYNCTASK_runTick_5928 __asm__("SYNCTASK_runTick");
 
 /**
  * Runs every synchronous task that is due.
@@ -8683,7 +8247,7 @@ int SYNCTASK_run(int mode) {
     int i;
     int result = 0;
 
-    SYNCTASK_runTick_5928 = libticks_STA;
+    SYNCTASK_runTick = libticks_STA;
     for (i = 0; i < 16; i++) {
         int (*fn)(int, int) = systemtasksubs[i].func;
         if (fn != 0 && libticks_STA >= systemtasksubs[i].next && systemtasksubs[i].exec == 0) {
@@ -8700,8 +8264,6 @@ int SYNCTASK_run(int mode) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", abortablewait);
 #ifdef SKIP_ASM
-extern int SYNCTASK_run_5A10(int) __asm__("SYNCTASK_run");
-
 /**
  * Runs the sync tasks for up to a number of ticks or until one reports something.
  *
@@ -8718,7 +8280,7 @@ int abortablewait(int ticks) {
     result = 0;
     deadline = TIMER_gettick() + ticks;
     while (TIMER_gettick() < deadline && result == 0) {
-        result = SYNCTASK_run_5A10(0);
+        result = SYNCTASK_run(0);
     }
     return result;
 }
@@ -8727,8 +8289,6 @@ int abortablewait(int ticks) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", PRINT_movedevice);
 #ifdef SKIP_ASM
-
-
 /**
  * Switches a debug print device on or off.
  *
@@ -8778,9 +8338,6 @@ void PRINT_movechannel(int channel, int enable) {
 INCLUDE_ASM("ealib/seg_2DCAE8", PRINT_init);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int PRINTinitialized;                          /* debug output set up (PRINT_init) */
-extern void PRINT_setchannelstate(int, int);
-extern void PRINT_setdevicestate(int, int);
 
 /**
  * Initialises the debug print devices and channels once.
@@ -8913,8 +8470,6 @@ void PRINT_string1(int format, ...) {
 INCLUDE_ASM("ealib/seg_2DCAE8", PRINT_setdevicestate);
 #ifdef SKIP_ASM
 struct S_5DC8 { int a; int b; int c; };
-extern void PRINT_movedevice(int, int);
-extern void PRINT_init(void);
 extern int PRINTinitialized_5DC8[] __asm__("PRINTinitialized");
 extern struct S_5DC8 PRINTdevicelist_5DC8[] __asm__("PRINTdevicelist");
 
@@ -8939,8 +8494,6 @@ void PRINT_setdevicestate(int device, int enable) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", PRINT_getdevicestate);
 #ifdef SKIP_ASM
-extern void PRINT_init(void);
-
 extern int PRINTinitialized_1008[] __asm__("PRINTinitialized");
 
 /**
@@ -8966,7 +8519,6 @@ int PRINT_getdevicestate(int device) {
 INCLUDE_ASM("ealib/seg_2DCAE8", PRINT_setdevicename);
 #ifdef SKIP_ASM
 struct S_5E88 { int a; int b; int c; };
-extern void PRINT_init(void);
 extern struct S_5E88 PRINTdevicelist_5E88[] __asm__("PRINTdevicelist");
 extern int PRINTinitialized_5E88[] __asm__("PRINTinitialized");
 
@@ -8993,8 +8545,6 @@ void PRINT_setdevicename(int device, int deviceName, int outputFunc) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", PRINT_setchannelstate);
 #ifdef SKIP_ASM
-extern void PRINT_movechannel(int, int);
-extern void PRINT_init(void);
 extern int PRINTinitialized_1008[] __asm__("PRINTinitialized");
 
 /**
@@ -9017,7 +8567,6 @@ INCLUDE_ASM("ealib/seg_2DCAE8", PRINT_getchannelstate);
 struct P_5F48 { int a; int b; };
 extern struct P_5F48 PRINTchannellist_5F48[] __asm__("PRINTchannellist");
 extern int PRINTinitialized_5F48[] __asm__("PRINTinitialized");
-void PRINT_init_5F48(void) __asm__("PRINT_init");
 
 /**
  * Tells whether a debug print channel is enabled.
@@ -9030,7 +8579,7 @@ void PRINT_init_5F48(void) __asm__("PRINT_init");
  */
 int PRINT_getchannelstate(int channel) {
     if (PRINTinitialized_5F48[0] == 0) {
-        PRINT_init_5F48();
+        PRINT_init();
     }
     return (PRINTchannellist_5F48 + channel)->b & 1;
 }
@@ -9041,7 +8590,6 @@ INCLUDE_ASM("ealib/seg_2DCAE8", PRINT_setchannelname);
 #ifdef SKIP_ASM
 extern int PRINTchannellist_0E08[] __asm__("PRINTchannellist");
 extern int PRINTinitialized_1008[] __asm__("PRINTinitialized");
-void PRINT_init_5F98(void) __asm__("PRINT_init");
 
 /**
  * Sets a debug print channel's name.
@@ -9054,7 +8602,7 @@ void PRINT_init_5F98(void) __asm__("PRINT_init");
  */
 void PRINT_setchannelname(int channel, int channelName) {
     if (PRINTinitialized_1008[0] == 0) {
-        PRINT_init_5F98();
+        PRINT_init();
     }
     PRINTchannellist_0E08[channel * 2] = channelName;
 }
@@ -9067,7 +8615,6 @@ INCLUDE_ASM("ealib/seg_2DCAE8", PRINT_todevice);
 typedef struct { int a; void (*fn)(int, int); int c; } E_5FF0;
 extern int PRINTinitialized_5FF0[] __asm__("PRINTinitialized");
 extern E_5FF0 PRINTdevicelist_5FF0[] __asm__("PRINTdevicelist");
-extern void PRINT_init_5FF0(void) __asm__("PRINT_init");
 
 /**
  * Sends text straight to one debug print device.
@@ -9081,7 +8628,7 @@ extern void PRINT_init_5FF0(void) __asm__("PRINT_init");
  */
 void PRINT_todevice(int i, int channel, int text) {
     E_5FF0 *deviceEntry;
-    if (PRINTinitialized_5FF0[0] == 0) PRINT_init_5FF0();
+    if (PRINTinitialized_5FF0[0] == 0) PRINT_init();
     if (PRINTdevicelist_5FF0[i].fn != 0) {
         deviceEntry = &PRINTdevicelist_5FF0[i];
         deviceEntry->fn(channel, text);
@@ -9092,9 +8639,6 @@ void PRINT_todevice(int i, int channel, int text) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", REAL_abortmessage);
 #ifdef SKIP_ASM
-extern int vsprintf(char *dst, const char *fmt, va_list ap);
-extern void (*REALabortmessage_6070[])(char *, char *) __asm__("REALabortmessage");
-
 /**
  * Formats an abort message and hands it to the installed abort handler.
  *
@@ -9113,20 +8657,16 @@ void REAL_abortmessage(const char *fmt, ...) {
     } else {
         buf[0] = 0;
     }
-    REALabortmessage_6070[0]("%s", buf);
+    REALabortmessage[0]("%s", buf);
 }
 #endif
 
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", SYSTEM_abortmessage);
 #ifdef SKIP_ASM
-extern void REAL_exit(void);
 extern void PRINT_string_60E8(int, char *, ...) __asm__("PRINT_string");
-extern int vsprintf_60E8(char *, char *, va_list) __asm__("vsprintf");
 extern char str_ERROR_pct_s[];
 extern char str_FILE_pct_s_LINE_pct_d[];
-extern char *REALabortfilename_100C[] __asm__("REALabortfilename");
-extern int REALabortlinenum_1010[] __asm__("REALabortlinenum");
 
 /**
  * Prints "ERROR: " and a formatted message, plus the recorded source file and line when set, then exits the
@@ -9139,14 +8679,14 @@ void SYSTEM_abortmessage(char *fmt, ...) {
     if (fmt != 0) {
         va_list ap;
         va_start(ap, fmt);
-        vsprintf_60E8(buf, fmt, ap);
+        vsprintf(buf, fmt, ap);
         va_end(ap);
     } else {
         buf[0] = 0;
     }
     PRINT_string_60E8(2, str_ERROR_pct_s, buf);
-    if (REALabortfilename_100C[0] != 0) {
-        PRINT_string_60E8(2, str_FILE_pct_s_LINE_pct_d, REALabortfilename_100C[0], REALabortlinenum_1010[0]);
+    if (REALabortfilename[0] != 0) {
+        PRINT_string_60E8(2, str_FILE_pct_s_LINE_pct_d, REALabortfilename[0], REALabortlinenum[0]);
     }
     REAL_exit();
 }
@@ -9155,9 +8695,6 @@ void SYSTEM_abortmessage(char *fmt, ...) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", MEM_move);
 #ifdef SKIP_ASM
-extern void MEM_copy_6188(unsigned char *, unsigned char *, int) __asm__("MEM_copy");
-void MEM_move_6188(unsigned char *dst, unsigned char *src, int n) __asm__("MEM_move");
-
 /**
  * Copies memory correctly even when the source and destination overlap.
  *
@@ -9168,10 +8705,10 @@ void MEM_move_6188(unsigned char *dst, unsigned char *src, int n) __asm__("MEM_m
  * @param src  source
  * @param n    number of bytes
  */
-void MEM_move_6188(unsigned char *dst, unsigned char *src, int n) {
+void MEM_move(unsigned char *dst, unsigned char *src, int n) {
     unsigned char *srcEnd;
     if (src >= dst || dst >= (srcEnd = src + n)) {
-        MEM_copy_6188(dst, src, n);
+        MEM_copy(dst, src, n);
     } else {
         dst += n;
         n--;
@@ -9198,15 +8735,13 @@ INCLUDE_ASM("ealib/seg_2DCAE8", blockmove);
  * @param n    number of bytes
  */
 void blockmove(unsigned char *src, unsigned char *dst, int n) {
-    MEM_move_6188(dst, src, n);
+    MEM_move(dst, src, n);
 }
 #endif
 
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", MEM_clear);
 #ifdef SKIP_ASM
-extern void MEM_fill(int, int, int);
-
 /**
  * Zeroes a block of memory.
  *
@@ -9247,8 +8782,6 @@ int MEMSYS_validaddress(unsigned int addr) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", DEBUG_breakIfEnabled);
 #ifdef SKIP_ASM
-extern int DEBUG_breakEnabled[];
-
 /**
  * Breaks into the debugger (break 6) when the debug-break switch DEBUG_breakEnabled is set; does nothing otherwise.
  *
@@ -9268,8 +8801,6 @@ void DEBUG_breakIfEnabled(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", MEM_crc16);
 #ifdef SKIP_ASM
-extern unsigned short crctab_1018[] __asm__("crctab");
-
 /**
  * Computes a table-driven CRC-16 of a block of bytes.
  *
@@ -9293,7 +8824,7 @@ int MEM_crc16(unsigned char *data, int byteCount, int seed) {
         do {
             unsigned char dataByte = *cursor;
             cursor += 1;
-            crc = crctab_1018[(dataByte ^ crc) & 0xFF] ^ (crc >> 8);
+            crc = crctab[(dataByte ^ crc) & 0xFF] ^ (crc >> 8);
         } while (cursor < end);
     }
     return crc & 0xFFFF;
@@ -9303,8 +8834,6 @@ int MEM_crc16(unsigned char *data, int byteCount, int seed) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", SORT_shell);
 #ifdef SKIP_ASM
-extern int inctable[];
-
 /**
  * Shell-sorts an array of keys in descending order, moving a second array along with it.
  *
@@ -9350,8 +8879,6 @@ void SORT_shell(int n, int *keys, int *vals) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", PRINT_debuggerfunc);
 #ifdef SKIP_ASM
-extern void printf(int);
-
 /**
  * Output routine of the "debugger" print device: passes the text to printf.
  *
@@ -9627,7 +9154,6 @@ extern void *RpcAlloc_66F0(int) __asm__("RpcAlloc");
 extern void NetLib_callService_66F0(int *, int, int, int, int, int, int, int, int, int) __asm__("NetLib_callService");
 extern int NetLib_resolveService_66F0(int *, int, int) __asm__("NetLib_resolveService");
 extern void NetLib_writeBackRange_66F0(void *, int) __asm__("NetLib_writeBackRange");
-extern void memset_66F0(void *, int, int) __asm__("memset");
 
 /**
  * Creates a DirtySock game link on the IOP and returns its EE-side block.
@@ -9653,7 +9179,7 @@ NetGameLinkRefT *NetGameLinkCreate(int commRef, int owner, int n) {
     NetGameLinkRefT *block;
     size = n + 916;
     block = RpcAlloc_66F0(size);
-    memset_66F0(block, 0, size);
+    memset(block, 0, size);
     /* PORT: the buffer addresses are aligned in int */
     buf = ((int)block + 0x1BF) & ~0x3F;
     block->recvbuf = (char *)buf;
@@ -9679,7 +9205,6 @@ NetGameLinkRefT *NetGameLinkCreate(int commRef, int owner, int n) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", NetGameLinkDestroy);
 #ifdef SKIP_ASM
-extern int NetGameLink_destroyService_67F8[] __asm__("NetGameLink_destroyService");
 extern void RpcFree(int *);
 extern void NetLib_callService(int *, int, int, int, int, int, int, int, int, int);
 extern void NetLib_resolveService(int *, int, int);
@@ -9693,8 +9218,8 @@ extern void NetLib_resolveService(int *, int, int);
  * @param linkRef  the game link ref
  */
 void NetGameLinkDestroy(int *linkRef) {
-    NetLib_resolveService(NetGameLink_destroyService_67F8, 'gmlk', 'dest');
-    NetLib_callService(NetGameLink_destroyService_67F8, 0, *linkRef, 0, 0, 0, 0, 0, 1, 0);
+    NetLib_resolveService(NetGameLink_destroyService, 'gmlk', 'dest');
+    NetLib_callService(NetGameLink_destroyService, 0, *linkRef, 0, 0, 0, 0, 0, 1, 0);
     RpcFree(linkRef);
 }
 #endif
@@ -9741,7 +9266,6 @@ typedef struct { int iopref; int statstate; char pad8[0x150]; int statbuf; } G_6
 extern int NetLib_callService_6958(int *, int, int, int, int, int, int, int, void *, void *) __asm__("NetLib_callService");
 extern int NetLib_resolveService_6958(int *, int, int) __asm__("NetLib_resolveService");
 extern int NetGameLink_completeStatus_6958(int, int, int, int, int, int, int, int, G_6958 *) __asm__("NetGameLink_completeStatus");
-extern int NetGameLink_statusService_6958[] __asm__("NetGameLink_statusService");
 
 /**
  * Returns the game link's latest status, starting a refresh when none is in flight.
@@ -9761,11 +9285,13 @@ char *NetGameLinkStatus(G_6958 *self) {
     }
     if (self->statstate == 0) {
         self->statstate = 1;
-        NetLib_resolveService_6958(NetGameLink_statusService_6958, 'gmlk', 'stat');
+        NetLib_resolveService_6958(NetGameLink_statusService, 'gmlk', 'stat');
         if (was == 0) {
-            NetLib_callService_6958(NetGameLink_statusService_6958, 0, self->iopref, 0, 0, 0, self->statbuf, 336, NetGameLink_completeStatus_6958, self);
+            NetLib_callService_6958(NetGameLink_statusService, 0, self->iopref, 0, 0, 0, self->statbuf, 336,
+                                    NetGameLink_completeStatus_6958, self);
         } else {
-            NetLib_callService_6958(NetGameLink_statusService_6958, 1, self->iopref, 0, 0, 0, self->statbuf, 336, (void *)1, 0);
+            NetLib_callService_6958(
+                    NetGameLink_statusService, 1, self->iopref, 0, 0, 0, self->statbuf, 336, (void *)1, 0);
             NetGameLink_completeStatus_6958(0, 0, 0, 0, 0, 0, 0, 0, self);
         }
     }
@@ -9812,14 +9338,10 @@ int NetGameLinkPeek(NetGameLinkRefT *block, short **outPacket) {
 INCLUDE_ASM("ealib/seg_2DCAE8", NetGameLinkRecv);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int NetLib_checkSharedBlock(int, int *);
-extern int NetTick(void);
 extern int NetLib_resolveService_6B10(int *, int, int) __asm__("NetLib_resolveService");
 extern int NetLib_callService_6B10(int *, int, int, int, int, int, int, int, int, int) __asm__("NetLib_callService");
 extern void *func_0041605C_6B10(short *, int, int) __asm__("func_0041605C");
-extern int NetGameLink_recvService_6B10[] __asm__("NetGameLink_recvService");
 
-int NetGameLinkRecv_impl(char *self, short *out, int n) __asm__("NetGameLinkRecv");
 /**
  * Reads packets from the game link's receive buffer, asking the IOP for more once it is drained.
  *
@@ -9834,7 +9356,7 @@ int NetGameLinkRecv_impl(char *self, short *out, int n) __asm__("NetGameLinkRecv
  * @param n  1 to read one packet, otherwise the buffer size in bytes
  * @return the number of bytes copied (0 when nothing was read)
  */
-int NetGameLinkRecv_impl(char *self, short *out, int n) {
+int NetGameLinkRecv(char *self, short *out, int n) {
     int loc;
     int ret = 0;
     int fillId;
@@ -9867,8 +9389,8 @@ int NetGameLinkRecv_impl(char *self, short *out, int n) {
         *(int *)(self + 0x160) = 0;
         *(int *)(self + 0x164) = -1;
         *(int *)(self + 0x170) = NetTick();
-        NetLib_resolveService_6B10(NetGameLink_recvService_6B10, 'gmlk', 'recv');
-        NetLib_callService_6B10(NetGameLink_recvService_6B10, 1, *(int *)self, *(int *)(self + 0x16C), 0, 0, 0, 0, 0, 0);
+        NetLib_resolveService_6B10(NetGameLink_recvService, 'gmlk', 'recv');
+        NetLib_callService_6B10(NetGameLink_recvService, 1, *(int *)self, *(int *)(self + 0x16C), 0, 0, 0, 0, 0, 0);
     }
     return ret;
 }
@@ -9883,7 +9405,6 @@ typedef struct { char b[4]; } U4_6C80;
 typedef struct { int id; char pad[0x170]; int sendwindow; int sendpos; unsigned int sendreadpos; } S_6C80;
 extern int NetLib_callService_6C80(int *, int, int, int, char *, int, int, int, int, int) __asm__("NetLib_callService");
 extern int NetLib_resolveService_6C80(int *, int, int) __asm__("NetLib_resolveService");
-extern int NetGameLink_sendService_6C80[] __asm__("NetGameLink_sendService");
 
 /**
  * Queues a packet on a game link's (@p self) IOP send buffer and tells the IOP side ("gmlk" "send") to send
@@ -9906,8 +9427,8 @@ int NetGameLinkSend(S_6C80 *self, unsigned char *msg, int len) {
     w = self->sendpos;
     if (self->sendwindow - (w - *(int *)&readPos) < len) return 0;
     self->sendpos = w + len;
-    NetLib_resolveService_6C80(NetGameLink_sendService_6C80, 'gmlk', 'send');
-    NetLib_callService_6C80(NetGameLink_sendService_6C80, 1, self->id, 0, (char *)msg, len, 0, 0, 0, 0);
+    NetLib_resolveService_6C80(NetGameLink_sendService, 'gmlk', 'send');
+    NetLib_callService_6C80(NetGameLink_sendService, 1, self->id, 0, (char *)msg, len, 0, 0, 0, 0);
     return 1;
 }
 #endif
@@ -9917,9 +9438,7 @@ INCLUDE_ASM("ealib/seg_2DCAE8", NetGameLinkControl);
 #ifdef SKIP_ASM
 extern int NetLib_callService_6D78(int *, int, int, int, int *, int, int, int, int, int *) __asm__("NetLib_callService");
 extern void NetLib_resolveService_6D78(int *, int, int) __asm__("NetLib_resolveService");
-extern int NetGameLink_controlService_6D78[] __asm__("NetGameLink_controlService");
 
-int NetGameLinkControl_impl(int *p, int b, int c) __asm__("NetGameLinkControl");
 /**
  * Sends a control request to the game link on the IOP and returns its answer.
  *
@@ -9931,11 +9450,11 @@ int NetGameLinkControl_impl(int *p, int b, int c) __asm__("NetGameLinkControl");
  * @param value  the value
  * @return the IOP's result
  */
-int NetGameLinkControl_impl(int *link, int selector, int value) {
+int NetGameLinkControl(int *link, int selector, int value) {
     int out;
 
-    NetLib_resolveService_6D78(NetGameLink_controlService_6D78, 'gmlk', 'ctrl');
-    NetLib_callService_6D78(NetGameLink_controlService_6D78, 1, *link, selector, &value, 4, 0, 0, 1, &out);
+    NetLib_resolveService_6D78(NetGameLink_controlService, 'gmlk', 'ctrl');
+    NetLib_callService_6D78(NetGameLink_controlService, 1, *link, selector, &value, 4, 0, 0, 1, &out);
     return out;
 }
 #endif
@@ -10064,7 +9583,6 @@ INCLUDE_ASM("ealib/seg_2DCAE8", NetGameUtil_queryStatus);
 extern int NetLib_callService_7038(int *, int, int, int, int, int, int, int, int, int *) __asm__("NetLib_callService");
 extern void NetLib_resolveService_7038(int *, int, int) __asm__("NetLib_resolveService");
 
-int NetGameUtil_queryStatus_impl(int a, int b) __asm__("NetGameUtil_queryStatus");
 /**
  * Queries a game-util object's status on the IOP.
  *
@@ -10074,7 +9592,7 @@ int NetGameUtil_queryStatus_impl(int a, int b) __asm__("NetGameUtil_queryStatus"
  * @param selector  the status selector
  * @return the IOP's answer
  */
-int NetGameUtil_queryStatus_impl(int handle, int selector) {
+int NetGameUtil_queryStatus(int handle, int selector) {
     int msg[4];
     int result;
 
@@ -10111,7 +9629,6 @@ INCLUDE_ASM("ealib/seg_2DCAE8", NetGameUtil_advertise);
 #ifdef SKIP_ASM
 extern void NetLib_callService_7120(int *, int, int, int, char *, int, int, int, int, int) __asm__("NetLib_callService");
 extern int NetLib_resolveService_7120(int *, int, int) __asm__("NetLib_resolveService");
-extern int sprintf_7120(char *, int *, int, int) __asm__("sprintf");
 
 /**
  * Advertises a name of a given kind on the network through the IOP game util.
@@ -10127,7 +9644,7 @@ void NetGameUtil_advertise(int util, int kind, int name) {
     char advertText[256];
     int request[4];
 
-    sprintf_7120(advertText, "%s\t%s", kind, name);
+    sprintf(advertText, "%s\t%s", kind, name);
     NetLib_resolveService_7120(request, 'gmut', 'advt');
     NetLib_callService_7120(request, 1, util, 0, advertText, -1, 0, 0, 1, 0);
 }
@@ -10158,7 +9675,6 @@ INCLUDE_ASM("ealib/seg_2DCAE8", NetGameUtil_locate);
 extern int NetLib_callService_7218(int *, int, int, int, int, int, int, int, int, int *) __asm__("NetLib_callService");
 extern void NetLib_resolveService_7218(int *, int, int) __asm__("NetLib_resolveService");
 
-int NetGameUtil_locate_impl(int a, int b, char *c) __asm__("NetGameUtil_locate");
 /**
  * Looks up the address of an advertised name through the IOP game util.
  *
@@ -10170,7 +9686,7 @@ int NetGameUtil_locate_impl(int a, int b, char *c) __asm__("NetGameUtil_locate")
  * @param name  the name to locate, or null for ""
  * @return the address found (0 when none)
  */
-int NetGameUtil_locate_impl(int util, int kind, char *name) {
+int NetGameUtil_locate(int util, int kind, char *name) {
     int request[4];
     int foundAddress;
 
@@ -10189,7 +9705,6 @@ INCLUDE_ASM("ealib/seg_2DCAE8", NetGameUtilQuery);
 extern int NetLib_callService_72A0(int *, int, int, int, int, int, int, int, int, int *) __asm__("NetLib_callService");
 extern void NetLib_resolveService_72A0(int *, int, int) __asm__("NetLib_resolveService");
 
-int NetGameUtilQuery_impl(int a, char *b, int c, int d) __asm__("NetGameUtilQuery");
 /**
  * Queries the network adverts of a kind through the IOP game util.
  *
@@ -10202,7 +9717,7 @@ int NetGameUtilQuery_impl(int a, char *b, int c, int d) __asm__("NetGameUtilQuer
  * @param bufferSize  the size of @p buffer in bytes
  * @return the number of adverts found
  */
-int NetGameUtilQuery_impl(int util, char *kind, int buffer, int bufferSize) {
+int NetGameUtilQuery(int util, char *kind, int buffer, int bufferSize) {
     int request[4];
     int count;
 
@@ -10222,7 +9737,6 @@ INCLUDE_ASM("ealib/seg_2DCAE8", PingRpc_create);
 extern int NetLib_callService_7340(int *, int, int, int, int, int, int, int, int, char *) __asm__("NetLib_callService");
 extern int NetLib_resolveService_7340(int *, int, int) __asm__("NetLib_resolveService");
 extern char *RpcAlloc_7340(int) __asm__("RpcAlloc");
-extern void *memset_7340(void *, int, int) __asm__("memset");
 
 /**
  * Creates a ping object on the IOP and returns its EE-side block.
@@ -10236,7 +9750,7 @@ extern void *memset_7340(void *, int, int) __asm__("memset");
 char *PingRpc_create(void) {
     int buf[4];
     char *block = RpcAlloc_7340(2132);
-    memset_7340(block, 0, 2132);
+    memset(block, 0, 2132);
     *(unsigned int *)(block + 0x10) = (unsigned int)(block + 0x53) & 0xFFFFFFC0;
     NetLib_resolveService_7340(buf, 'ping', 'crea');
     NetLib_callService_7340(buf, 1, 0, 0, 0, 0, 0, 0, 1, block + 0xC);
@@ -10339,7 +9853,6 @@ INCLUDE_ASM("ealib/seg_2DCAE8", PingRpc_pollResponse);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 typedef struct { char b[4]; } U4_7500;
-extern int PingRpc_responseService_7500[] __asm__("PingRpc_responseService");
 extern void InvalidDCache_7500(char *, char *) __asm__("InvalidDCache");
 extern void func_0041605C_7500(char *, char *, int) __asm__("func_0041605C");
 extern int NetLib_resolveService_7500(int *, int, int) __asm__("NetLib_resolveService");
@@ -10392,8 +9905,9 @@ int PingRpc_pollResponse_impl(struct S_7500 *self, char *buf, int *bufLen, int *
             InvalidDCache_7500(self->respBuf, self->respBuf + 0x7FF);
             self->recvLen = -1;
         }
-        NetLib_resolveService_7500(PingRpc_responseService_7500, 'ping', 'resp');
-        NetLib_callService_7500(PingRpc_responseService_7500, 1, self->iopref, 0, 0, 0, self->respBuf, 0x800, PingRpc_completeResponse_7500, self);
+        NetLib_resolveService_7500(PingRpc_responseService, 'ping', 'resp');
+        NetLib_callService_7500(PingRpc_responseService, 1, self->iopref, 0, 0, 0, self->respBuf, 0x800,
+                                PingRpc_completeResponse_7500, self);
     }
     return res;
 }
@@ -10402,8 +9916,6 @@ int PingRpc_pollResponse_impl(struct S_7500 *self, char *buf, int *bufLen, int *
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", LobbyApi_debugPrintf);
 #ifdef SKIP_ASM
-extern void vsprintf_76A8(char *, const char *, va_list) __asm__("vsprintf");
-
 /**
  * Formats a debug message for the lobby and hands it to the lobby's debug routine.
  *
@@ -10418,7 +9930,7 @@ void LobbyApi_debugPrintf(char *self, const char *fmt, ...) {
     va_list ap;
     void (*cb)(int, char *);
     va_start(ap, fmt);
-    vsprintf_76A8(buf, fmt, ap);
+    vsprintf(buf, fmt, ap);
     va_end(ap);
     cb = *(void (**)(int, char *))(self + 0x548);
     if (cb != 0) {
@@ -10482,7 +9994,6 @@ void *LobbyApi_queueRequest(char *lobby, int tag, int callback, int context) {
 INCLUDE_ASM("ealib/seg_2DCAE8", LobbyApi_takeRequest);
 #ifdef SKIP_ASM
 typedef struct N_77F0 { int pad0; int key; int w[14]; struct N_77F0 *next; } N_77F0;
-extern void *memset_77F0(void *, int, unsigned int) __asm__("memset");
 extern void lobbyman_free_77F0(void *) __asm__("lobbyman_free");
 /**
  * Takes the first pending-request record off the lobby's list when it matches a command.
@@ -10497,7 +10008,7 @@ extern void lobbyman_free_77F0(void *) __asm__("lobbyman_free");
  */
 int LobbyApi_takeRequest(char *self, N_77F0 *dst, int key) {
     N_77F0 *n;
-    memset_77F0(dst, 0, 68);
+    memset(dst, 0, 68);
     n = *(N_77F0 **)(self + 0x53C);
     if (n != 0 && (n->key == key || key == 'DQUE')) {
         *(N_77F0 **)(self + 0x53C) = n->next;
@@ -10513,7 +10024,6 @@ INCLUDE_ASM("ealib/seg_2DCAE8", LobbyApi_takePing);
 #ifdef SKIP_ASM
 struct N_7918 { int f0; int tag; int id; int fC; int f10; int f14; char name[0x28]; struct N_7918 *next; };
 struct L_7918 { char pad[0x53C]; struct N_7918 *head; int cnt; };
-extern int strcmp_7918(char *, char *) __asm__("strcmp");
 extern void lobbyman_free_7918(void *) __asm__("lobbyman_free");
 
 /**
@@ -10537,7 +10047,7 @@ int LobbyApi_takePing(struct L_7918 *list, struct N_7918 *out, char *name, int i
     while (*pp != 0) {
         n = *pp;
         if (n->tag == 'ping' &&
-            ((n->id == id && strcmp_7918(name, n->name) == 0) || (id == -1 && n->fC < cutoff))) {
+            ((n->id == id && strcmp(name, n->name) == 0) || (id == -1 && n->fC < cutoff))) {
             *pp = n->next;
             *out = *n;
             lobbyman_free_7918(n);
@@ -10572,8 +10082,6 @@ INCLUDE_ASM("ealib/seg_2DCAE8", LobbyApi_setRoomPopulation);
 #ifdef SKIP_ASM
 extern void SortList_setValue(int, int, void *);
 extern void *SortList_getValue(int, int);
-extern int HashTable_findInt(void *table, int key);
-extern void sprintf(void *, int *, int);
 
 /**
  * Updates a room's user count in the lobby's room list.
@@ -10648,15 +10156,12 @@ INCLUDE_ASM("ealib/seg_2DCAE8", LobbyApi_handlePings);
 extern int cDirtysock_tag_TagFieldFind_7C40(char *, char *) __asm__("cDirtysock_tag_TagFieldFind");
 extern unsigned int cDirtysock_tag_TagFieldGetAddr_7C40(int, unsigned int) __asm__("cDirtysock_tag_TagFieldGetAddr");
 extern int cDirtysock_tag_TagFieldGetString_7C40(int, char *, int, char *) __asm__("cDirtysock_tag_TagFieldGetString");
-extern int cDirtysock_tag_TagFieldSetNumber_7C40(char *, int, char *, int) __asm__("cDirtysock_tag_TagFieldSetNumber");
 extern void cDirtysock_tag_TagFieldSetString_7C40(char *, int, char *, char *) __asm__("cDirtysock_tag_TagFieldSetString");
 extern int PingRpc_pollResponse_7C40(int, char *, int *, int *) __asm__("PingRpc_pollResponse");
 extern int SortList_getPassCount_7C40(int) __asm__("SortList_getPassCount");
 extern char *SortList_getAt_7C40(int, int) __asm__("SortList_getAt");
 extern void SortList_bumpChanged_7C40(int, int) __asm__("SortList_bumpChanged");
 extern int NetSession_getTick_7C40(int) __asm__("NetSession_getTick");
-extern int strcasecmp_7C40(char *, char *) __asm__("strcasecmp");
-extern void sprintf_7C40(char *, char *, int) __asm__("sprintf");
 
 struct Rec_7C40 {
     int f0;
@@ -10708,8 +10213,8 @@ void LobbyApi_handlePings(char *self) {
             ev.mpTagText = evbuf;
             evbuf[0] = 0;
             cDirtysock_tag_TagFieldSetString_7C40(evbuf, 0x200, "NAME", name);
-            cDirtysock_tag_TagFieldSetNumber_7C40(evbuf, 0x200, "ADDR", rec.id);
-            cDirtysock_tag_TagFieldSetNumber_7C40(evbuf, 0x200, "PING", info[0]);
+            cDirtysock_tag_TagFieldSetNumber(evbuf, 0x200, "ADDR", rec.id);
+            cDirtysock_tag_TagFieldSetNumber(evbuf, 0x200, "PING", info[0]);
             rec.fn(self, &ev, rec.ctx);
         }
         if (*(int *)(self + 0x310) != 0) {
@@ -10717,7 +10222,7 @@ void LobbyApi_handlePings(char *self) {
 
             for (len = 0; (listEntry = SortList_getAt_7C40(*(int *)(self + 0x314), len)) != 0; len++) {
                 if (*(unsigned int *)(listEntry + 0x64) == addr) {
-                    sprintf_7C40(listEntry + 0x5C, "%dms", info[0]);
+                    sprintf(listEntry + 0x5C, "%dms", info[0]);
                     if (len < SortList_getPassCount_7C40(*(int *)(self + 0x314))) {
                         SortList_bumpChanged_7C40(*(int *)(self + 0x314), 1);
                     }
@@ -10728,8 +10233,8 @@ void LobbyApi_handlePings(char *self) {
             char *listEntry;
 
             for (len = 0; (listEntry = SortList_getAt_7C40(*(int *)(self + 0x328), len)) != 0; len++) {
-                if (strcasecmp_7C40(listEntry + 8, name) == 0) {
-                    sprintf_7C40(listEntry + 0x28, "%dms", info[0]);
+                if (strcasecmp(listEntry + 8, name) == 0) {
+                    sprintf(listEntry + 0x28, "%dms", info[0]);
                     SortList_bumpChanged_7C40(*(int *)(self + 0x328), 1);
                 }
             }
@@ -10744,8 +10249,8 @@ void LobbyApi_handlePings(char *self) {
             ev.mpTagText = evbuf;
             evbuf[0] = 0;
             cDirtysock_tag_TagFieldSetString_7C40(evbuf, 0x200, "NAME", rec.name);
-            cDirtysock_tag_TagFieldSetNumber_7C40(evbuf, 0x200, "ADDR", rec.id);
-            cDirtysock_tag_TagFieldSetNumber_7C40(evbuf, 0x200, "PING", 0);
+            cDirtysock_tag_TagFieldSetNumber(evbuf, 0x200, "ADDR", rec.id);
+            cDirtysock_tag_TagFieldSetNumber(evbuf, 0x200, "PING", 0);
             rec.fn(self, &ev, rec.ctx);
         }
     }
@@ -10803,9 +10308,6 @@ void LobbyApi_dropConnection(LobbyApiRefT* lobby, int reason, int flags) {
 INCLUDE_ASM("ealib/seg_2DCAE8", LobbyApi_create);
 #ifdef SKIP_ASM
 extern void *lobbyman_alloc_7FF0(int) __asm__("lobbyman_alloc");
-extern void memset_7FF0(void *, int, int) __asm__("memset");
-extern char *strchr_7FF0(char *, int) __asm__("strchr");
-extern void cDirtysock_tag_TagFieldDupl_7FF0(void *, int, char *) __asm__("cDirtysock_tag_TagFieldDupl");
 extern void cDirtysock_tag_TagFieldSetString_7FF0(void *, int, char *, char *) __asm__("cDirtysock_tag_TagFieldSetString");
 extern int NetSession_create_7FF0(int) __asm__("NetSession_create");
 extern int PingRpc_create_7FF0(void) __asm__("PingRpc_create");
@@ -10830,10 +10332,10 @@ void *LobbyApi_create(char *tagString, int debugData, int debugProc) {
 
     lobbyRef = (LobbyApiRefT*)lobbyman_alloc_7FF0(1360);
     if (((char*)lobbyRef) != 0) {
-        memset_7FF0(lobbyRef, 0, 1360);
+        memset(lobbyRef, 0, 1360);
         if (tagString != 0) {
-            if (strchr_7FF0(tagString, 61) != 0) {
-                cDirtysock_tag_TagFieldDupl_7FF0(lobbyRef->mTags, 0x100, tagString);
+            if (strchr(tagString, 61) != 0) {
+                cDirtysock_tag_TagFieldDupl(lobbyRef->mTags, 0x100, tagString);
             } else {
                 cDirtysock_tag_TagFieldSetString_7FF0(lobbyRef->mTags, 0x100, "VERS", tagString);
             }
@@ -10853,7 +10355,6 @@ void *LobbyApi_create(char *tagString, int debugData, int debugProc) {
 INCLUDE_ASM("ealib/seg_2DCAE8", LobbyApi_disconnect);
 #ifdef SKIP_ASM
 extern void lobbyman_free_80C0(void *) __asm__("lobbyman_free");
-extern void LobbyApi_resetServerPing_80C0(void *) __asm__("LobbyApi_resetServerPing");
 extern void *SortList_remove_80C0(int, int) __asm__("SortList_remove");
 extern int HashTable_takeAny_80C0(int) __asm__("HashTable_takeAny");
 extern void NetSession_disconnect_80C0(int) __asm__("NetSession_disconnect");
@@ -10898,7 +10399,7 @@ void LobbyApi_disconnect(struct S_80C0 *lobby) {
         lobby->mpRequests = *(char **)(request + 0x40);
         lobbyman_free_80C0(request);
     }
-    LobbyApi_resetServerPing_80C0(lobby);
+    LobbyApi_resetServerPing(lobby);
     lobby->mPingsOutstanding = 0;
     lobby->mRequestId = 0;
 }
@@ -10966,11 +10467,8 @@ void LobbyApi_setEventRoutine(E8248_S *table, int i, int callback, int context) 
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", LobbyApi_connect);
 #ifdef SKIP_ASM
-extern void cDirtysock_tag_TagFieldDupl_8260(void *, int, void *) __asm__("cDirtysock_tag_TagFieldDupl");
-extern void LobbyApi_debugPrintf_8260(void *, int *, int, int) __asm__("LobbyApi_debugPrintf");
 extern int LobbyApi_queueRequest_8260(void *, int, int, int) __asm__("LobbyApi_queueRequest");
 extern void LobbyApi_dropRequests_8260(void *lobby) __asm__("LobbyApi_dropRequests");
-extern void LobbyApi_resetServerPing_8260(void *) __asm__("LobbyApi_resetServerPing");
 extern void NetSession_connect_8260(int, int, int) __asm__("NetSession_connect");
 extern void NetSession_disconnect_8260(int) __asm__("NetSession_disconnect");
 extern int NetSession_send_8260(int, int, int, void *, int) __asm__("NetSession_send");
@@ -11010,14 +10508,14 @@ int LobbyApi_connect(struct S_8260 *lobby, int serverAddr, int serverPort, int c
     lobby->mPort = serverPort;
     LobbyApi_dropRequests_8260(lobby);
     lobby->mPendingSnapshots = 0;
-    LobbyApi_resetServerPing_8260(lobby);
+    LobbyApi_resetServerPing(lobby);
     if (LobbyApi_queueRequest_8260(lobby, 'skey', callback, context) == 0) {
         return -1;
     }
     NetSession_disconnect_8260(lobby->mpSession);
     NetSession_connect_8260(lobby->mpSession, lobby->mAddress, lobby->mPort);
-    LobbyApi_debugPrintf_8260(lobby, str_connecting_to_pct_08x_pct_d_8260, lobby->mAddress, lobby->mPort);
-    cDirtysock_tag_TagFieldDupl_8260(buf, 0x100, lobby->mTags);
+    LobbyApi_debugPrintf(lobby, str_connecting_to_pct_08x_pct_d_8260, lobby->mAddress, lobby->mPort);
+    cDirtysock_tag_TagFieldDupl(buf, 0x100, lobby->mTags);
     NetSession_send_8260(lobby->mpSession, 0x40646972, 0, buf, -1);
     lobby->mState = 'rdir';
     lobby->mTimeout = NetSession_getTick_8260(lobby->mpSession) + 0x1D4C0;
@@ -11220,7 +10718,6 @@ void LobbyApi_closeList(T_8688 *self, unsigned int i, int listRef) {
 INCLUDE_ASM("ealib/seg_2DCAE8", LobbyApi_addListEntry);
 #ifdef SKIP_ASM
 extern void *lobbyman_alloc_8778(int) __asm__("lobbyman_alloc");
-extern void memset_8778(void *, int, int) __asm__("memset");
 extern int HashTable_findString_8778(int, char *) __asm__("HashTable_findString");
 extern int SortList_add_8778(int, void *) __asm__("SortList_add");
 extern int HashTable_addString_8778(int, char *, int) __asm__("HashTable_addString");
@@ -11253,7 +10750,7 @@ int LobbyApi_addListEntry_impl(struct O_8778 *self, unsigned int i, char *record
                 return 0;
             }
             newRecord = lobbyman_alloc_8778(312);
-            memset_8778(newRecord, 0, 312);
+            memset(newRecord, 0, 312);
             strcpy(newRecord + 8, record);
             entryRef = SortList_add_8778(self->s[3].list, newRecord);
             HashTable_addString_8778(self->s[3].h, newRecord + 8, entryRef);
@@ -11390,19 +10887,13 @@ void LobbyApi_clearField(LobbyApiRefT* lobby, int key) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", LobbyApi_sendCommand);
 #ifdef SKIP_ASM
-extern void cDirtysock_tag_TagFieldDupl_8B10(char *, int, char *) __asm__("cDirtysock_tag_TagFieldDupl");
 extern int cDirtysock_tag_TagFieldFind_8B10(char *, char *) __asm__("cDirtysock_tag_TagFieldFind");
 extern int cDirtysock_tag_TagFieldGetNumber_8B10(int, int) __asm__("cDirtysock_tag_TagFieldGetNumber");
 extern int cDirtysock_tag_TagFieldGetString_8B10(int, char *, int, char *) __asm__("cDirtysock_tag_TagFieldGetString");
-extern void cDirtysock_tag_TagFieldSetCrypt_8B10(char *, int, char *, char *, char *) __asm__("cDirtysock_tag_TagFieldSetCrypt");
-extern void cDirtysock_tag_TagFieldSetNumber_8B10(char *, int, char *, int) __asm__("cDirtysock_tag_TagFieldSetNumber");
 extern void cDirtysock_tag_TagFieldSetString_8B10(char *, int, char *, char *) __asm__("cDirtysock_tag_TagFieldSetString");
 extern void lobbyman_free_8B10(void *) __asm__("lobbyman_free");
-extern int *LobbyApi_queueRequest_8B10(void *, int, int, int) __asm__("LobbyApi_queueRequest");
-extern int cDirtysock_tag_TagFieldMerge_8B10(char *, int, char *) __asm__("cDirtysock_tag_TagFieldMerge");
 extern void *SortList_remove_8B10(int, int) __asm__("SortList_remove");
 extern int HashTable_takeAny_8B10(int) __asm__("HashTable_takeAny");
-extern void LobbyCrypt_encodeText_8B10(char *, int, char *, char *, int, int) __asm__("LobbyCrypt_encodeText");
 extern void NetSession_send_8B10(int, int, int, char *, int) __asm__("NetSession_send");
 
 extern char str_empty_k[];
@@ -11454,21 +10945,21 @@ int LobbyApi_sendCommand(struct O_8B10 *self, int cmd, char *tags, int callback,
     if (st != 'idle' && st != 'auth' && st != 'acct' && st != 'skey') {
         return -1;
     }
-    n = LobbyApi_queueRequest_8B10(self, cmd, callback, context);
+    n = LobbyApi_queueRequest(self, cmd, callback, context);
     if (n == 0) {
         return -2;
     }
     if (cmd == 'auth' || cmd == 'acct' || cmd == 'pass') {
-        cDirtysock_tag_TagFieldDupl_8B10(buf, 0x200, tags);
-        cDirtysock_tag_TagFieldMerge_8B10(buf, 0x200, self->mTags);
+        cDirtysock_tag_TagFieldDupl(buf, 0x200, tags);
+        cDirtysock_tag_TagFieldMerge(buf, 0x200, self->mTags);
         cDirtysock_tag_TagFieldGetString_8B10(cDirtysock_tag_TagFieldFind_8B10(buf, str_PASS_b), str + 1, 0x1F,
                                               str_empty_k);
         if (self->mSessionKey[0] == 0) {
-            cDirtysock_tag_TagFieldSetCrypt_8B10(buf, 0x200, str_PASS_b, self->mMask, str + 1);
-            cDirtysock_tag_TagFieldSetNumber_8B10(buf, 0x200, str_MASK, self->mSess);
+            cDirtysock_tag_TagFieldSetCrypt(buf, 0x200, str_PASS_b, self->mMask, str + 1);
+            cDirtysock_tag_TagFieldSetNumber(buf, 0x200, str_MASK, self->mSess);
         } else {
             str[0] = '~';
-            LobbyCrypt_encodeText_8B10(str + 1, 0x1F, str + 1, self->mSessionKey, 0x10, 0x10);
+            LobbyCrypt_encodeText(str + 1, 0x1F, str + 1, self->mSessionKey, 0x10, 0x10);
             cDirtysock_tag_TagFieldSetString_8B10(buf, 0x200, str_PASS_b, str);
         }
         tags = buf;
@@ -11533,11 +11024,8 @@ typedef struct {
     int mpSession; int mpPing; int mEventFlags; int mState; char pad[0x530]; int mPingsOutstanding;
 } S_8DC0;
 typedef struct { int id; int f4; int addr; int t; char pad[8]; char name[0x20]; } N_8DC0;
-extern N_8DC0 *LobbyApi_queueRequest_8DC0(S_8DC0 *, int, int, int) __asm__("LobbyApi_queueRequest");
 extern int NetSession_getTick_8DC0(int) __asm__("NetSession_getTick");
-extern char *strncpy_8DC0(char *, char *, int) __asm__("strncpy");
 extern int TagFieldSetString_8DC0(char *, int, char *, char *) __asm__("cDirtysock_tag_TagFieldSetString");
-extern int TagFieldSetAddress_8DC0(char *, int, char *, int) __asm__("cDirtysock_tag_TagFieldSetAddress");
 extern int PingRpc_request_8DC0(int, int, char *, int) __asm__("PingRpc_request");
 
 /**
@@ -11563,14 +11051,14 @@ int LobbyApi_ping(S_8DC0 *self, char *name, int addr, int x, int callback, int c
     if (st != 'conn' && st != 'idle' && st != 'auth' && st != 'acct') return -1;
     if (self->mpPing == 0) return -2;
     if (self->mPingsOutstanding >= 0x40) return -3;
-    n = LobbyApi_queueRequest_8DC0(self, 'ping', callback, context);
+    n = LobbyApi_queueRequest(self, 'ping', callback, context);
     if (n == 0) return -4;
     n->addr = addr;
     n->t = NetSession_getTick_8DC0(self->mpSession) + x;
-    strncpy_8DC0(n->name, name, 0x1F);
+    strncpy(n->name, name, 0x1F);
     buf[0] = 0;
     TagFieldSetString_8DC0(buf, 0x100, "NAME", name);
-    TagFieldSetAddress_8DC0(buf, 0x100, "ADDR", addr);
+    cDirtysock_tag_TagFieldSetAddress(buf, 0x100, "ADDR", addr);
     PingRpc_request_8DC0(self->mpPing, addr, buf, 0x100);
     self->mPingsOutstanding++;
     return n->id;
@@ -11639,7 +11127,6 @@ int LobbyApi_takeEvent(LobbyApiRefT* lobby) {
 INCLUDE_ASM("ealib/seg_2DCAE8", LobbyApi_printMessage);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-extern void LobbyApi_debugPrintf_8FD0(void *, const char *, ...) __asm__("LobbyApi_debugPrintf");
 extern char str_recv_pct_cpct_cpct_cpct_c_pct_cpct_cpct_8FD0[] __asm__("str_recv_pct_cpct_cpct_cpct_c_pct_cpct_cpct");
 extern char str_null_data_8FD0[] __asm__("str_null_data");
 extern char str_binary_data_8FD0[] __asm__("str_binary_data");
@@ -11674,7 +11161,8 @@ void LobbyApi_printMessage(void *out, int *event) {
             eventCode = 0x2D2D2D2D;
         }
     }
-    LobbyApi_debugPrintf_8FD0(out, str_recv_pct_cpct_cpct_cpct_c_pct_cpct_cpct_8FD0, eventKind >> 24, eventKind >> 16, eventKind >> 8, eventKind, eventCode >> 24, eventCode >> 16, eventCode >> 8, eventCode);
+    LobbyApi_debugPrintf(out, str_recv_pct_cpct_cpct_cpct_c_pct_cpct_cpct_8FD0, eventKind >> 24, eventKind >> 16,
+                         eventKind >> 8, eventKind, eventCode >> 24, eventCode >> 16, eventCode >> 8, eventCode);
     n = 0;
     bad = 0;
     for (; eventText[n] != 0 && eventText[n] < 0x7F; n++) {
@@ -11684,13 +11172,13 @@ void LobbyApi_printMessage(void *out, int *event) {
         }
     }
     if (n == 0) {
-        LobbyApi_debugPrintf_8FD0(out, str_null_data_8FD0);
+        LobbyApi_debugPrintf(out, str_null_data_8FD0);
     } else if (bad == 1) {
-        LobbyApi_debugPrintf_8FD0(out, str_binary_data_8FD0);
+        LobbyApi_debugPrintf(out, str_binary_data_8FD0);
     } else if (n > 0xF0) {
-        LobbyApi_debugPrintf_8FD0(out, str_long_data_8FD0);
+        LobbyApi_debugPrintf(out, str_long_data_8FD0);
     } else {
-        LobbyApi_debugPrintf_8FD0(out, "%s\n", eventText);
+        LobbyApi_debugPrintf(out, "%s\n", eventText);
     }
 }
 #endif
@@ -11701,7 +11189,6 @@ INCLUDE_ASM("ealib/seg_2DCAE8", LobbyApi_rankList);
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern void *lobbyman_alloc_9160(int) __asm__("lobbyman_alloc");
 extern void lobbyman_free_9160(void *) __asm__("lobbyman_free");
-extern void memset_9160(void *, int, int) __asm__("memset");
 extern int *SortList_getAt_9160(int, int) __asm__("SortList_getAt");
 extern int SortList_getCount_9160(int) __asm__("SortList_getCount");
 extern int HashTable_removeString_9160(int, void *) __asm__("HashTable_removeString");
@@ -11731,7 +11218,7 @@ int LobbyApi_rankList(LobbyApiRefT* self, int limit) {
     }
     k = 0;
     hist = (short *)lobbyman_alloc_9160(0x4000);
-    memset_9160(hist, 0, 0x4000);
+    memset(hist, 0, 0x4000);
     while ((rankEntry = SortList_getAt_9160(rankList, k)) != 0) {
         if ((unsigned)(rankEntry[0] - 1) >= 0x1FFF) {
             rankEntry[0] = 500;
@@ -11796,10 +11283,8 @@ extern int SortList_update_9378(int) __asm__("SortList_update");
 extern int SortList_bumpChanged(int, int);
 extern int SortList_getPassCount_9378(int) __asm__("SortList_getPassCount");
 extern struct N_9378 *SortList_getAt_9378(int, int) __asm__("SortList_getAt");
-extern int strlen(const char *);
-extern int strncmp(const char *, const char *, int);
+extern int strncmp_view(const char *, const char *, int) __asm__("strncmp");
 
-int LobbyApi_pickRoom_impl(char *self, int limit, unsigned int mask, unsigned int val, char *name, int def) __asm__("LobbyApi_pickRoom");
 /**
  * Picks a room in the lobby's room list for joining.
  *
@@ -11815,7 +11300,7 @@ int LobbyApi_pickRoom_impl(char *self, int limit, unsigned int mask, unsigned in
  * @param def  the index returned when no room matches
  * @return the chosen room's index in the list, or @p def
  */
-int LobbyApi_pickRoom_impl(char *self, int limit, unsigned int mask, unsigned int val, char *name, int def) {
+int LobbyApi_pickRoom(char *self, int limit, unsigned int mask, unsigned int val, char *name, int def) {
     int i;
     int best = -1;
     int minv = 999;
@@ -11831,7 +11316,7 @@ int LobbyApi_pickRoom_impl(char *self, int limit, unsigned int mask, unsigned in
         struct N_9378 *n = SortList_getAt_9378(*(int *)(self + 0x314), i);
         int fullness;
         if ((n->flags & mask) != val) continue;
-        if (strncmp(n->name, name, strlen(name)) != 0) continue;
+        if (strncmp_view(n->name, name, strlen(name)) != 0) continue;
         fullness = n->userCount * 100 / n->userLimit;
         if (fullness < limit) {
             if (best < fullness) {
@@ -11858,8 +11343,6 @@ INCLUDE_ASM("ealib/seg_2DCAE8", LobbyApi_onServerPing);
 #ifdef SKIP_ASM
 extern int cDirtysock_tag_TagFieldFind_94F0(int, char *) __asm__("cDirtysock_tag_TagFieldFind");
 extern int cDirtysock_tag_TagFieldGetNumber_94F0(int, int) __asm__("cDirtysock_tag_TagFieldGetNumber");
-extern void LobbyApi_debugPrintf_94F0(void *, char *) __asm__("LobbyApi_debugPrintf");
-extern int func_003F4330_94F0(void) __asm__("func_003F4330");
 extern char str_server_ICMP_timeout_94F0[] __asm__("str_server_ICMP_timeout");
 
 /**
@@ -11879,16 +11362,16 @@ void LobbyApi_onServerPing(void *lobby, void *event) {
         n = cDirtysock_tag_TagFieldGetNumber_94F0(
                 cDirtysock_tag_TagFieldFind_94F0(*(int *)((char *)event + 0xC), "PING"), 0);
         if (n == 0) {
-            LobbyApi_debugPrintf_94F0(lobby, str_server_ICMP_timeout_94F0);
+            LobbyApi_debugPrintf(lobby, str_server_ICMP_timeout_94F0);
             *(int *)((char *)lobby + 0x20) += 1;
             if (*(int *)((char *)lobby + 0x20) == 3) {
                 *(int *)((char *)lobby + 0x20) = 0;
             } else {
-                *(int *)((char *)lobby + 0x18) = func_003F4330_94F0();
+                *(int *)((char *)lobby + 0x18) = func_003F4330();
             }
         } else {
             *(int *)((char *)lobby + 0x1C) = n;
-            *(int *)((char *)lobby + 0x18) = func_003F4330_94F0() + 30000;
+            *(int *)((char *)lobby + 0x18) = func_003F4330() + 30000;
             *(int *)((char *)lobby + 0x20) = 0;
         }
     }
@@ -12012,22 +11495,10 @@ extern int TagGetFlags_95C8(int, int) __asm__("cDirtysock_tag_TagFieldGetFlags")
 extern int TagGetTime_95C8(int, int) __asm__("cDirtysock_tag_TagFieldGetTime");
 extern int TagGetString_95C8(int, char *, int, char *) __asm__("cDirtysock_tag_TagFieldGetString");
 extern int TagGetBinary_95C8(int, void *, int) __asm__("cDirtysock_tag_TagFieldGetBinary");
-extern int TagDupl_95C8(char *, int, char *) __asm__("cDirtysock_tag_TagFieldDupl");
-extern int TagSetNumber_95C8(char *, int, char *, int) __asm__("cDirtysock_tag_TagFieldSetNumber");
-extern int TagSetAddress_95C8(char *, int, char *, int) __asm__("cDirtysock_tag_TagFieldSetAddress");
-extern int TagSetBinary_95C8(char *, int, char *, void *, int) __asm__("cDirtysock_tag_TagFieldSetBinary");
 extern void *lobbyman_alloc_95C8(int) __asm__("lobbyman_alloc");
 extern void lobbyman_free_95C8(void *) __asm__("lobbyman_free");
-extern void *memset_95C8(void *, int, int) __asm__("memset");
-extern int sprintf_95C8(char *, char *, ...) __asm__("sprintf");
-extern char *strcpy(char *, const char *);
-extern void LobbyApi_debugPrintf_95C8(void *, char *, ...) __asm__("LobbyApi_debugPrintf");
 extern int LobbyApi_takeRequest_95C8(void *, struct Rec_95C8 *, int) __asm__("LobbyApi_takeRequest");
-extern void LobbyApi_setRoomPopulation_95C8(void *, int, int) __asm__("LobbyApi_setRoomPopulation");
 extern void LobbyApi_notifyListChanges_95C8(void *) __asm__("LobbyApi_notifyListChanges");
-extern void LobbyApi_handlePings_95C8(void *) __asm__("LobbyApi_handlePings");
-extern void LobbyApi_dropConnection_95C8(void *, int, int) __asm__("LobbyApi_dropConnection");
-extern void LobbyApi_pingServer_95C8(void *) __asm__("LobbyApi_pingServer");
 extern int SortList_add_95C8(int, void *) __asm__("SortList_add");
 extern void SortList_setValue_95C8(int, int, void *) __asm__("SortList_setValue");
 extern void *SortList_getValue_95C8(int, int) __asm__("SortList_getValue");
@@ -12113,20 +11584,20 @@ void LobbyApi_update(struct Lob_95C8 *self)
             self->mTimeout += diff;
         }
         if ((int)(self->mTimeout - now) < 0) {
-            LobbyApi_dropConnection_95C8(self, 'time', 0x800);
+            LobbyApi_dropConnection(self, 'time', 0x800);
         }
     }
     self->mStateTime = now;
     if (self->mState == 'term' || self->mState == 'offl') {
         return;
     }
-    LobbyApi_handlePings_95C8(self);
+    LobbyApi_handlePings(self);
     while ((len = NetSession_peek_95C8(self->mpSession, &kind, &code, &data)) >= 0) {
         self->mTimeout = now + 60000;
         if (kind == 0x7E706E67) {
             if (self->mLastPing != 0xFFFFFFFF) {
-                TagDupl_95C8(buf, 0x100, data);
-                TagSetNumber_95C8(buf, 0x100, "TIME", self->mLastPing);
+                cDirtysock_tag_TagFieldDupl(buf, 0x100, data);
+                cDirtysock_tag_TagFieldSetNumber(buf, 0x100, "TIME", self->mLastPing);
                 data = buf;
                 len = -1;
             }
@@ -12156,12 +11627,12 @@ void LobbyApi_update(struct Lob_95C8 *self)
                     NetSession_disconnect_95C8(self->mpSession);
                     if (self->mAddress != 0) {
                         self->mState = 'conn';
-                        LobbyApi_pingServer_95C8(self);
-                        LobbyApi_debugPrintf_95C8(self, str_connecting_to_pct_08x_pct_d_95C8, self->mAddress, self->mPort);
+                        LobbyApi_pingServer(self);
+                        LobbyApi_debugPrintf(self, str_connecting_to_pct_08x_pct_d_95C8, self->mAddress, self->mPort);
                         NetSession_connect_95C8(self->mpSession, self->mAddress, self->mPort);
                         buf[0] = 0;
-                        TagSetAddress_95C8(buf, 0x100, "ADDR", self->mLocalAddr);
-                        TagSetNumber_95C8(buf, 0x100, "PORT", port);
+                        cDirtysock_tag_TagFieldSetAddress(buf, 0x100, "ADDR", self->mLocalAddr);
+                        cDirtysock_tag_TagFieldSetNumber(buf, 0x100, "PORT", port);
                         NetSession_send_95C8(self->mpSession, 'addr', 0, buf, -1);
                         break;
                     }
@@ -12172,7 +11643,7 @@ void LobbyApi_update(struct Lob_95C8 *self)
             }
             if (kind == -1 && code == -1) {
                 buf[0] = 0;
-                TagSetBinary_95C8(buf, 0x100, "SKEY", D_00495FB0_95C8, 10);
+                cDirtysock_tag_TagFieldSetBinary(buf, 0x100, "SKEY", D_00495FB0_95C8, 10);
                 NetSession_send_95C8(self->mpSession, 'skey', 0, buf, -1);
                 self->mMore = 1;
                 self->mState = 'skey';
@@ -12197,10 +11668,10 @@ void LobbyApi_update(struct Lob_95C8 *self)
                 }
             }
             if (kind == -1 && code == (int)0xFEFEFEFE && self->mState != 'conn') {
-                LobbyApi_dropConnection_95C8(self, 0xFEFEFEFE, 0x800);
+                LobbyApi_dropConnection(self, 0xFEFEFEFE, 0x800);
             }
             if (code == 'auth') {
-                LobbyApi_dropConnection_95C8(self, 'auth', 2);
+                LobbyApi_dropConnection(self, 'auth', 2);
             }
             if (kind == 'auth' && code == 0) {
                 self->mState = 'auth';
@@ -12224,7 +11695,7 @@ void LobbyApi_update(struct Lob_95C8 *self)
                 self->mNextPingTime = now;
             }
             if (kind == 0x2B736573) {
-                memset_95C8(&self->sess, 0, sizeof(self->sess));
+                memset(&self->sess, 0, sizeof(self->sess));
                 TagGetString_95C8(TagFind_95C8(data, "NAME"), self->sess.name, 0x20, "");
                 TagGetString_95C8(TagFind_95C8(data, "SELF"), self->sess.self, 0x20, "");
                 TagGetString_95C8(TagFind_95C8(data, "HOST"), self->sess.host, 0x20, "");
@@ -12273,7 +11744,7 @@ void LobbyApi_update(struct Lob_95C8 *self)
                 count = TagGetNumber_95C8(TagFind_95C8(data, D_004A49C0_95C8), 0);
                 if (room != self->mRoomId) {
                     self->mRoomId = room;
-                    LobbyApi_setRoomPopulation_95C8(self, room, count);
+                    LobbyApi_setRoomPopulation(self, room, count);
                     TagGetString_95C8(TagFind_95C8(data, D_004A49C8_95C8), self->mRoomName, 0x40, "");
                     self->mRoomFlags = TagGetFlags_95C8(TagFind_95C8(data, D_004A49D0_95C8), 0);
                     self->mEventFlags |= 8;
@@ -12290,7 +11761,7 @@ void LobbyApi_update(struct Lob_95C8 *self)
                 if (id >= 0) {
                     if (TagFind_95C8(data, D_004A49B0_95C8) != 0) {
                         struct Room_95C8 *roomRecord = lobbyman_alloc_95C8(sizeof(struct Room_95C8));
-                        memset_95C8(roomRecord, 0, sizeof(struct Room_95C8));
+                        memset(roomRecord, 0, sizeof(struct Room_95C8));
                         roomRecord->id = id;
                         TagGetString_95C8(TagFind_95C8(data, D_004A49B0_95C8), roomRecord->name, 0x20, "");
                         TagGetString_95C8(TagFind_95C8(data, D_004A49E0_95C8), roomRecord->host, 0x20, "");
@@ -12298,14 +11769,14 @@ void LobbyApi_update(struct Lob_95C8 *self)
                         roomRecord->addr = TagGetAddr_95C8(TagFind_95C8(data, D_004A49E8_95C8), 0);
                         roomRecord->userCount = TagGetNumber_95C8(TagFind_95C8(data, D_004A49F0_95C8), 0);
                         roomRecord->userLimit = TagGetNumber_95C8(TagFind_95C8(data, D_004A49F8_95C8), 0);
-                        sprintf_95C8(roomRecord->userCountText, "%d", roomRecord->userCount);
+                        sprintf(roomRecord->userCountText, "%d", roomRecord->userCount);
                         strcpy(roomRecord->flagText, (roomRecord->flags & 0x10000) ? D_004A4A00_95C8 : D_004A4A08_95C8);
                         roomRecord->ping[0] = 0;
                         len = TagGetNumber_95C8(TagFind_95C8(data, D_004A4A10_95C8), -1);
                         if (len == 0) {
                             __builtin_memcpy(roomRecord->ping, D_004A4A18_95C8, 4);
                         } else if (len > 0) {
-                            sprintf_95C8(roomRecord->ping, "~%dms", len);
+                            sprintf(roomRecord->ping, "~%dms", len);
                         }
                         entryRef = HashTable_findInt_95C8(self->s[0].h, roomRecord->id);
                         if (entryRef != 0) {
@@ -12358,7 +11829,7 @@ void LobbyApi_update(struct Lob_95C8 *self)
                         popCursor++;
                     }
                     if (id != self->mRoomId) {
-                        LobbyApi_setRoomPopulation_95C8(self, id, count);
+                        LobbyApi_setRoomPopulation(self, id, count);
                     }
                 }
             }
@@ -12367,7 +11838,7 @@ void LobbyApi_update(struct Lob_95C8 *self)
                 if (id >= 0) {
                     if (TagFind_95C8(data, D_004A49B0_95C8) != 0) {
                         struct User_95C8 *userRecord = lobbyman_alloc_95C8(sizeof(struct User_95C8));
-                        memset_95C8(userRecord, 0, sizeof(struct User_95C8));
+                        memset(userRecord, 0, sizeof(struct User_95C8));
                         userRecord->id = id;
                         TagGetString_95C8(TagFind_95C8(data, D_004A49B0_95C8), userRecord->name, 0x20, "");
                         userRecord->addr = TagGetAddr_95C8(TagFind_95C8(data, D_004A49E8_95C8), 0);
@@ -12397,7 +11868,8 @@ void LobbyApi_update(struct Lob_95C8 *self)
                             lobbyman_free_95C8(SortList_remove_95C8(self->s[1].list, entryRef));
                         }
                     }
-                    LobbyApi_setRoomPopulation_95C8(self, self->mRoomId, TagGetNumber_95C8(TagFind_95C8(data, D_004A49F0_95C8), 0));
+                    LobbyApi_setRoomPopulation(self, self->mRoomId,
+                                               TagGetNumber_95C8(TagFind_95C8(data, D_004A49F0_95C8), 0));
                     self->mEventFlags |= 0x40;
                 }
             }
@@ -12458,7 +11930,7 @@ void LobbyApi_update(struct Lob_95C8 *self)
             if ((kind == 'move' || kind == 'room') && code == 0) {
                 int ident = TagGetNumber_95C8(TagFind_95C8(data, "LIDENT"), -1);
                 if (ident >= 0) {
-                    LobbyApi_setRoomPopulation_95C8(self, ident, TagGetNumber_95C8(TagFind_95C8(data, "LCOUNT"), 0));
+                    LobbyApi_setRoomPopulation(self, ident, TagGetNumber_95C8(TagFind_95C8(data, "LCOUNT"), 0));
                 }
             }
             if (kind == 'move') {
@@ -12466,7 +11938,7 @@ void LobbyApi_update(struct Lob_95C8 *self)
                 int count = TagGetNumber_95C8(TagFind_95C8(data, "COUNT"), 0);
                 if (room != self->mRoomId) {
                     self->mRoomId = room;
-                    LobbyApi_setRoomPopulation_95C8(self, room, count);
+                    LobbyApi_setRoomPopulation(self, room, count);
                     TagGetString_95C8(TagFind_95C8(data, "NAME"), self->mRoomName, 0x40, "");
                     self->mRoomFlags = TagGetFlags_95C8(TagFind_95C8(data, "FLAGS"), 0);
                     self->mEventFlags |= 8;
@@ -12483,7 +11955,7 @@ void LobbyApi_update(struct Lob_95C8 *self)
     }
     LobbyApi_notifyListChanges_95C8(self);
     if (self->mNextPingTime != 0 && self->mNextPingTime <= now) {
-        LobbyApi_pingServer_95C8(self);
+        LobbyApi_pingServer(self);
         self->mNextPingTime = now + 30000;
     }
 }
@@ -12521,8 +11993,6 @@ unsigned char *LobbyApi_parseDecimal(unsigned char *str, int *out) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", LobbyApi_secondsToCalendar);
 #ifdef SKIP_ASM
-extern int LobbyApi_monthDaysTable[];
-
 struct sTm_3EAEB8 {
     int sec;
     int min;

@@ -39,22 +39,31 @@
 #include "be/beintcharacter.h"
 #include "online/voipman.h"
 #include "replay/replay.h"
+#include "be/beintoption.h"
+#include "be/belibrary.h"
+#include "bx/bxutil.h"
+#include "bx/memnew.h"
+#include "fe/festatecharequip.h"
+#include "fe/ovstatemanager.h"
+#include "fe/ovstates.h"
+#include "libc.h"
+#include "main/all_in_one_main.h"
+#include "main/ssxappdtor.h"
+#include "sound/audiointerface.h"
+#include "ui/uistatestack.h"
+#include "util/bxps2memcard.h"
 #if !RETAIL_VTABLES
 // Host build: the classes constructed and the game's tagged operator new (cMemMan_alloc) for the new-expressions
 // below; the PS2 build calls the constructors by their C names.
 #include "fe/ovstateprofile.h"
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 #endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("fe/ovstatepause", cOVState_PAUSE_OPTIONS_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cBE_getBE();
 extern "C" int cUIListBox_addEntryByStringID(void* box, int id, int idx);
 extern "C" void sprintf1(unsigned short* dst, unsigned short* fmt, ...);
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern void* VoipMan;
 
 // The pause-options settings word (same layout as cOVState_PAUSE_OPTIONS_onWidgetEvent's view). Member names are
 // tBEOptionDB's (be/beintoption.h, [O]); a view because the two flag bits are read signed here.
@@ -96,7 +105,6 @@ static inline sOptions_PO Cfg_PO()
     return cBEOptionInterface_mOption_PO;
 }
 
-extern tARGB gStaticColour_PO __asm__("gStaticColour");
 
 struct sVE_PO {
     short delta;
@@ -289,7 +297,7 @@ void cOVState_PAUSE_OPTIONS::onCreateScreen()
         cUIText* eaTalk = static_cast<cUIText*>(find_PO(this, "EATalk"));
         if (eaTalk != 0) {
             eaTalk->setUseStaticColour(1);
-            eaTalk->mStaticColour = gStaticColour_PO;
+            eaTalk->mStaticColour = gStaticColour;
             eaTalk->setStatic(1);
             eaTalk->setVisible(0);
         }
@@ -300,8 +308,6 @@ void cOVState_PAUSE_OPTIONS::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/ovstatepause", cOVState_PAUSE_OPTIONS_onPreRender2D);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* cBE_getBE();
 extern "C" void DisableTextWidget(void* obj);
 
 static inline bool isField_FA100(signed char* g, int off, int v)
@@ -346,13 +352,8 @@ void cOVState_PAUSE_OPTIONS::onPreRender2D()
 //100%
 INCLUDE_ASM("fe/ovstatepause", cOVState_PAUSE_OPTIONS_onWidgetEvent);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* cBE_getBE();
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cOVState_PROFILE_cOVState_PROFILE(void* self, void* engine, unsigned char a2, int a3);
 extern "C" void cChaseCameraController_switchCamera_UserChange(void* a0, int a1, void* a2);
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern void* VoipMan;
 
 struct sOptions_A238 {
     unsigned int iRadioBigVolume : 4;
@@ -477,7 +478,6 @@ void cOVState_PAUSE_OPTIONS::onWidgetEvent(cUIThing* obj, unsigned int msg)
 INCLUDE_ASM("fe/ovstatepause", cOVState_PAUSE_OPTIONS_onUpdate);
 #ifdef SKIP_ASM
 struct cUIScreen;
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 
 /**
  * Closes the in-game options when an online pause or overlay timeout runs out.
@@ -505,8 +505,6 @@ void cOVState_PAUSE_OPTIONS::onUpdate()
 //100%
 INCLUDE_ASM("fe/ovstatepause", cOVState_PAUSE_OPTIONS_onWidgetMenu);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
 /**
  * Tells the options menu how to react to a button: the press animation alone, or with the item's sound.
  *
@@ -572,7 +570,6 @@ int cOVState_PAUSE_OPTIONS::onWidgetPair(cUIPair* pPair, unsigned int Event)
 //100%
 INCLUDE_ASM("fe/ovstatepause", cOVState_PAUSE_ONLINE_ERROR_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 extern "C" void cOVState_PAUSE_ONLINE_ERROR_enableCancelButton(cOVState_PAUSE_ONLINE_ERROR* self, bool on);
 extern "C" void cOVState_PAUSE_ONLINE_ERROR_setContinueOptionVisible(cOVState_PAUSE_ONLINE_ERROR* self, int visible);
@@ -704,7 +701,6 @@ bool cOVState_PAUSE_ONLINE_ERROR::onGainTransition(bool)
 //100%
 INCLUDE_ASM("fe/ovstatepause", cOVState_PAUSE_ONLINE_ERROR_onUpdate);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void cOVState_PAUSE_ONLINE_ERROR_displayPingTimedOut(cOVState_PAUSE_ONLINE_ERROR* self);
 extern "C" void cOVState_PAUSE_ONLINE_ERROR_displayPingReceived(cOVState_PAUSE_ONLINE_ERROR* self);
 
@@ -747,8 +743,6 @@ void cOVState_PAUSE_ONLINE_ERROR::onUpdate()
 //100%
 INCLUDE_ASM("fe/ovstatepause", cOVState_PAUSE_ONLINE_ERROR_enableCancelButton);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
 /**
  * Shows or hides the online-error overlay's "Cancel game" option.
  *
@@ -774,7 +768,6 @@ void cOVState_PAUSE_ONLINE_ERROR::enableCancelButton(bool on)
 //100%
 INCLUDE_ASM("fe/ovstatepause", cOVState_PAUSE_ONLINE_ERROR_onWidgetEvent);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void cOVState_PAUSE_ONLINE_ERROR_doContinueCancel(cOVState_PAUSE_ONLINE_ERROR* self, cUIThing* item,
                                                              int msg);
 extern "C" void cOVState_PAUSE_ONLINE_ERROR_setContinueHighLight(cOVState_PAUSE_ONLINE_ERROR* self, bool on);
@@ -821,7 +814,6 @@ void cOVState_PAUSE_ONLINE_ERROR::onWidgetEvent(cUIThing* item, unsigned int msg
 INCLUDE_ASM("fe/ovstatepause", cOVState_PAUSE_ONLINE_ERROR_displayPingTimedOut);
 #ifdef SKIP_ASM
 struct cUIText;
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 
 /**
  * Reports that the server check timed out: TextInfo gets kT_PauseErrorServerCheckTimedOut.
@@ -845,7 +837,6 @@ void cOVState_PAUSE_ONLINE_ERROR::displayPingTimedOut()
 INCLUDE_ASM("fe/ovstatepause", cOVState_PAUSE_ONLINE_ERROR_displayPingReceived);
 #ifdef SKIP_ASM
 struct cUIText;
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 
 /**
  * Reports that the server answered, so the opponent dropped: shows kT_PauseErrorOpponentDisconnected and the
@@ -872,10 +863,6 @@ void cOVState_PAUSE_ONLINE_ERROR::displayPingReceived()
 INCLUDE_ASM("fe/ovstatepause", cOVState_PAUSE_ONLINE_ERROR_doContinueCancel);
 #ifdef SKIP_ASM
 extern "C" void cAI_finishRemotePlayer(void* p);
-extern int cPauseState_Flags;
-extern int cPauseState_StackIdx;
-extern int cPauseState_Stack[];
-extern int cPauseState_FlagsTable[];
 
 /**
  * Online pause error overlay: continues the race without the lost player, or quits it.
@@ -907,7 +894,6 @@ void cOVState_PAUSE_ONLINE_ERROR::doContinueCancel(cUIThing* item, unsigned int 
 //100%
 INCLUDE_ASM("fe/ovstatepause", cOVState_PAUSE_ONLINE_ERROR_setContinueOptionVisible);
 #ifdef SKIP_ASM
-
 /**
  * Shows or hides the "continue racing" choice of the online-error screen.
  *
@@ -936,8 +922,6 @@ void cOVState_PAUSE_ONLINE_ERROR::setContinueOptionVisible(int visible)
 //100%
 INCLUDE_ASM("fe/ovstatepause", cOVState_PAUSE_ONLINE_ERROR_setContinueHighLight);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
 // A tARGB with EA's (A, R, G, B) constructor (ours has none).
 struct tARGBInit : tARGB {
     tARGBInit(float a, float r, float g, float b) { A = a; R = r; G = g; B = b; }
@@ -969,8 +953,6 @@ void cOVState_PAUSE_ONLINE_ERROR::setContinueHighLight(bool on)
 //100%
 INCLUDE_ASM("fe/ovstatepause", cOVState_PAUSE_ONLINE_ERROR_setCancelHighLight);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
 /**
  * Highlights or unhighlights the Cancel option of the online pause error overlay.
  *
@@ -998,15 +980,11 @@ void cOVState_PAUSE_ONLINE_ERROR::setCancelHighLight(bool on)
 INCLUDE_ASM("fe/ovstatepause", cOVState_HEAT_PREEVENT_onCreateScreen);
 #ifdef SKIP_ASM
 #include "ai/ai.h"
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void cOVTemplate_Simple_onCreateScreen(void* self);
 extern "C" char* cBENewRaceInterface_getLocationName1(void* iface);
 extern "C" void* cBEScoreInterface_getCurrentHighScore(void* iface, int idx);
 extern "C" char* formatMinutesSeconds(void* p);
-extern "C" unsigned short* strcpy3_BD20(unsigned short* dst, char* src) __asm__("strcpy3");
-extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" void sprintf2(unsigned short* buf, unsigned short* fmt, ...);
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern unsigned short str_pct_s_pct_s_k[];
 
 // FELocale's getStringByHash (slot 4) by hand: its vtable slot is read before the key is hashed, and a real virtual
@@ -1061,7 +1039,7 @@ void cOVState_HEAT_PREEVENT::onCreateScreen()
     int human0 = players->getHumanRider(false);
     int human1 = players->getHumanRider(true);
     cUIText* textObj = (cUIText*)mpScreen->getObjectByHashName(GetHashValue32("track_event"));
-    strcpy3_BD20(title, cBENewRaceInterface_getLocationName1(iface0));
+    strcpy3(title, cBENewRaceInterface_getLocationName1(iface0));
     unsigned short* race = lookupString_1FB6B8("kT_cmnRaceCaps");
     sprintf2(line, str_pct_s_pct_s_k, title, race);
     textObj->setUnicodeString(line);
@@ -1128,9 +1106,7 @@ void cOVState_HEAT_PREEVENT::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/ovstatepause", cOVState_HEAT_PREEVENT_onGainFocus);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
 extern "C" void cUIState_onGainFocus(void* self);
-extern "C" int sprintf(char* buf, const char* fmt, ...);
 
 /**
  * Gains focus on the race pre-event overlay: pulses the riders' labels and starts the online overlay timeout.
@@ -1163,7 +1139,6 @@ void cOVState_HEAT_PREEVENT::onGainFocus(cUIState*)
 //100%
 INCLUDE_ASM("fe/ovstatepause", cOVState_HEAT_PREEVENT_onLoseFocus);
 #ifdef SKIP_ASM
-
 /**
  * Loses focus on the race pre-event overlay: stops the online overlay timeout.
  *
@@ -1181,8 +1156,6 @@ void cOVState_HEAT_PREEVENT::onLoseFocus(cUIState*)
 //100%
 INCLUDE_ASM("fe/ovstatepause", cOVState_HEAT_PREEVENT_onUpdate);
 #ifdef SKIP_ASM
-extern int cOVStateManager_mStatus;
-
 /**
  * Updates the race pre-event overlay and closes it when the online overlay timeout runs out.
  *
@@ -1205,9 +1178,6 @@ INCLUDE_ASM("fe/ovstatepause", cOVState_FREESTYLE_PREEVENT_onCreateScreen);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
-extern "C" void* cBE_getBE();
 
 
 
@@ -1217,19 +1187,11 @@ extern "C" void* cBE_getBE();
 
 
 
-extern "C" int sprintf(char* buf, const char* fmt, ...);
 
 
 
 
-extern "C" void cOVTemplate_Simple_onCreateScreen(void* self);
-extern "C" char* cBENewRaceInterface_getLocationName1(void* iface);
-extern "C" unsigned short* strcpy3_BD20(unsigned short* dst, char* src) __asm__("strcpy3");
-extern "C" void sprintf2(unsigned short* buf, unsigned short* fmt, ...);
-extern "C" void sprintf1(unsigned short* dst, unsigned short* fmt, ...);
-extern "C" void* cBEScoreInterface_getCurrentHighScore(void* iface, int idx);
-extern int cGameModeMan_iCharRank[];
-extern unsigned short str_pct_s_pct_s_k[];
+
 
 
 static inline unsigned short* lookupString_1FBD20(char* name)
@@ -1268,7 +1230,8 @@ static inline void* getObj_1FBD20(cUIState* self, char* name)
  *
  * The table: column "heat1" reads kT_OVRCMNHeat1, or kT_OVRCMNScoreColon in the final heat and outside career, where
  * "column_secondrun" and "column_total" are hidden too (also in heat 1). Rows "rider1".."rider3" list the first three
- * riders of the standings order cGameModeMan_iCharRank other than the human player: name (cBECharacterInterface_getShortNameByCharacter with GameModeMan's
+ * riders of the standings order cGameModeMan::iCharRank other than the human player: name
+ * (cBECharacterInterface_getShortNameByCharacter with GameModeMan's
  * iCharacters / iCheatCharacters), heat score (cGameModeMan_getHeatScore heat 0, or 2 in the final), and in career heat
  * 2 the second-run and total scores; "- - -" otherwise. "p0rider" gets the player's name and "p0run1" the player's
  * heat-1 score in career heat 2 ("- - -" otherwise); "p1rider" gets the second player online, else it and "p1dashes"
@@ -1296,7 +1259,7 @@ void cOVState_FREESTYLE_PREEVENT::onCreateScreen()
     cGameModeMan* stats = SSXApp->GameModeMan;
     int mode = stats->iHeatNum;
     cUIText* textObj = (cUIText*)getObj_1FBD20(overlay, "track_event");
-    strcpy3_BD20(title, cBENewRaceInterface_getLocationName1(iface0));
+    strcpy3(title, cBENewRaceInterface_getLocationName1(iface0));
     unsigned short* str = 0;
     switch (cBENewRaceInterface_newRace.cGameMode) {
     case kGAMEMODE_SLOPESTYLE:
@@ -1318,8 +1281,8 @@ void cOVState_FREESTYLE_PREEVENT::onCreateScreen()
             text->setUnicodeStringByID(GetHashValue32("kT_FSOBJ2HeatsQF"));
             sub->setUnicodeStringByID(GetHashValue32("kT_FSOBJHeatsGrandTtl"));
         } else if (mode == cGameModeMan::kHeat2) {
-            int total = stats->getHeatScore(cGameModeMan_iCharRank[2],
-                                            0) + stats->getHeatScore(cGameModeMan_iCharRank[2], 1);
+            int total = stats->getHeatScore(cGameModeMan::iCharRank[2],
+                                            0) + stats->getHeatScore(cGameModeMan::iCharRank[2], 1);
             int n = total - stats->getHeatScore(iface1->getHumanRider(false), 0);
             if (n > 0) {
                 unsigned short buf[800];
@@ -1388,10 +1351,10 @@ void cOVState_FREESTYLE_PREEVENT::onCreateScreen()
         for (int i = 1; i < 4; i++, k++) {
             char name[0x20];
             char num[0x10];
-            int id = cGameModeMan_iCharRank[k];
+            int id = cGameModeMan::iCharRank[k];
             if (id == iface1->getHumanRider(false)) {
                 k++;
-                id = cGameModeMan_iCharRank[k];
+                id = cGameModeMan::iCharRank[k];
             }
             sprintf(name, "rider_%d", i);
             cUIText* cell = (cUIText*)getObj_1FBD20(overlay, name);
@@ -1458,10 +1421,6 @@ void cOVState_FREESTYLE_PREEVENT::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/ovstatepause", cOVState_FREESTYLE_PREEVENT_onGainFocus);
 #ifdef SKIP_ASM
-extern "C" void cUIState_onGainFocus(void* self);
-extern "C" void* cBE_getBE();
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
-
 /**
  * Gains focus on the freestyle pre-event overlay: pulses the players' rows and plays its menu sound.
  *
@@ -1495,19 +1454,8 @@ void cOVState_FREESTYLE_PREEVENT::onGainFocus(cUIState*)
 INCLUDE_ASM("fe/ovstatepause", cOVState_MULTI_PREEVENT_onCreateScreen);
 #ifdef SKIP_ASM
 // self is a pause-menu UI state (no header yet): +0x10 its UI engine, +0x40 its screen.
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
-extern "C" void* cBE_getBE();
-extern "C" char* cBENewRaceInterface_getLocationName1(void* iface);
-extern "C" void* cBEScoreInterface_getCurrentHighScore(void* iface, int idx);
-extern "C" char* formatMinutesSeconds(void* p);
-extern "C" void strcpy3(unsigned short* dst, char* src);
-extern "C" void sprintf2(unsigned short* buf, unsigned short* fmt, ...);
-extern "C" void sprintf1(unsigned short* dst, unsigned short* fmt, ...);
-extern "C" char* strcpy(char* dst, const char* src);
-extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern unsigned short str_pct_s_Jam_b[];
-extern unsigned short str_pct_s_pct_s_k[];
 
 struct sVE_1FC878 { short delta; short index; unsigned short* (*fn)(void*, int); };
 
@@ -1670,9 +1618,6 @@ void cOVState_MULTI_PREEVENT::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/ovstatepause", cOVState_MULTI_PREEVENT_onGainTransition);
 #ifdef SKIP_ASM
-extern "C" void* cBE_getBE();
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
 // mPosition is copied through this constructed vector: a plain t3Vector temporary grows the frame against retail.
 struct sVec3_1FCEC0
 {
@@ -1724,9 +1669,6 @@ bool cOVState_MULTI_PREEVENT::onGainTransition(bool msg)
 //100%
 INCLUDE_ASM("fe/ovstatepause", cOVState_MULTI_PREEVENT_onGainFocus);
 #ifdef SKIP_ASM
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern "C" void cUIState_onGainFocus(void* self);
-
 /**
  * Gains focus on the two-player pre-event overlay: starts the online overlay timeout and plays its menu sound.
  *
@@ -1747,8 +1689,6 @@ void cOVState_MULTI_PREEVENT::onGainFocus(cUIState*)
 //100%
 INCLUDE_ASM("fe/ovstatepause", cOVState_MULTI_PREEVENT_onLoseFocus);
 #ifdef SKIP_ASM
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
-
 /**
  * Loses focus on the two-player pre-event overlay: stops the online overlay timeout and calls cSSXAudio_StartEventWithNoStartGate.
  *
@@ -1769,8 +1709,6 @@ void cOVState_MULTI_PREEVENT::onLoseFocus(cUIState*)
 //100%
 INCLUDE_ASM("fe/ovstatepause", cOVState_MULTI_PREEVENT_onUpdate);
 #ifdef SKIP_ASM
-extern int cOVStateManager_mStatus;
-
 /**
  * Updates the two-player pre-event overlay and closes it when the online overlay timeout runs out.
  *
@@ -1833,9 +1771,6 @@ extern "C" unsigned short* getPeakChallengeEventName(int id)
 //100%
 INCLUDE_ASM("fe/ovstatepause", cOVState_CHALLENGE_PREEVENT_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" cSSXAudio* cAudioInterface_bxAudio();
-
 /**
  * Builds the rival-challenge pre-event overlay's screens.
  *
@@ -1863,11 +1798,9 @@ void cOVState_CHALLENGE_PREEVENT::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/ovstatepause", cOVState_CHALLENGE_PREEVENT_onGainTransition);
 #ifdef SKIP_ASM
-int cBELibrary_getCharacterID(int idx);
 extern "C" int cBERewardInterface_isPeakLocked(void* iface, int a1, int a2);
 extern "C" void* fptoui(float x);
 // strcpy3 returns dst (the unit declares it void)
-unsigned short* strcpy3_r(unsigned short* dst, char* src) __asm__("strcpy3");
 
 struct sVE_1FD320 { short delta; short index; unsigned short* (*fn)(void*, int); };
 
@@ -1939,14 +1872,14 @@ bool cOVState_CHALLENGE_PREEVENT::onGainTransition(bool firstTime)
         widget = (cUIText*)getObj_1FD320(this, "title2");
         switch (mode) {
         case kGAMEEVENT_RIVALTIME:
-            strcpy3_r(title, cBENewRaceInterface_getLocationName1(iface0));
-            strcpy3_r(fmt, "%s - %s");
+            strcpy3(title, cBENewRaceInterface_getLocationName1(iface0));
+            strcpy3(fmt, "%s - %s");
             sprintf1(out, fmt, title, lookupString_1FD320("kT_cmnRaceCaps"));
             widget->setUnicodeString(out);
             break;
         case kGAMEEVENT_RIVALPOINTS:
-            strcpy3_r(title, cBENewRaceInterface_getLocationName1(iface0));
-            strcpy3_r(fmt, (char*)str_pct_s_Jam_b);
+            strcpy3(title, cBENewRaceInterface_getLocationName1(iface0));
+            strcpy3(fmt, (char*)str_pct_s_Jam_b);
             sprintf1(out, fmt, title);
             widget->setUnicodeString(out);
             break;
@@ -1963,7 +1896,7 @@ bool cOVState_CHALLENGE_PREEVENT::onGainTransition(bool firstTime)
         cUIText* statusB = (cUIText*)getObj_1FD320(this, "obj2");
         widget = (cUIText*)getObj_1FD320(this, "title1");
         widget->setUnicodeStringByID(GetHashValue32("kT_TITLERivalChallenge"));
-        strcpy3_r(name, (char*)iface2->getShortNameByCharacter(iface0->getRival(), 0));
+        strcpy3(name, (char*)iface2->getShortNameByCharacter(iface0->getRival(), 0));
         unsigned short* lineFmt;
         if (mode >= 4 && mode <= 5)
             lineFmt = lookupString_1FD320("kT_OVRCMNChallengeBy");
@@ -2010,9 +1943,9 @@ bool cOVState_CHALLENGE_PREEVENT::onGainTransition(bool firstTime)
             widget = (cUIText*)getObj_1FD320(this, "timescoretobeat");
             float mins = (float)stats->uiTimeLimit * (1.0f / 60.0f);
             void* wholeSeconds = fptoui(mins);
-            strcpy3_r(num, formatMinutesSeconds(wholeSeconds));
+            strcpy3(num, formatMinutesSeconds(wholeSeconds));
             unsigned short* labelText = lookupString_1FD320("kT_OVRCMNTimeToBeatColon");
-            strcpy3_r(title, "%s %s");
+            strcpy3(title, "%s %s");
             sprintf1(text, title, labelText, num);
             widget->setUnicodeStringWrap(text);
             statusA->setUnicodeStringByID(GetHashValue32("kT_HELPRaceToBottom"));
@@ -2029,7 +1962,7 @@ bool cOVState_CHALLENGE_PREEVENT::onGainTransition(bool firstTime)
         case kGAMEEVENT_POINTS_PEAK3: {
             int n = (int)stats->uiPointTarget;
             unsigned short* labelText = lookupString_1FD320("kT_OVRCMNScoreToBeatColon");
-            strcpy3_r(title, "%s %d");
+            strcpy3(title, "%s %d");
             sprintf1(num, title, labelText, n);
             ((cUIText*)getObj_1FD320(this, "timescoretobeat"))->setUnicodeStringWrap(num);
             statusA->setUnicodeStringByID(GetHashValue32("kT_HELPMakeWayDnSlope"));
@@ -2067,8 +2000,6 @@ int cOVState_CHALLENGE_PREEVENT::onWidgetMenu(cUIMenu* menu, unsigned int event,
 //100%
 INCLUDE_ASM("fe/ovstatepause", cOVState_CHALLENGE_PREEVENT_onWidgetEvent);
 #ifdef SKIP_ASM
-
-
 /**
  * Starts the rival challenge when the pre-event overlay's button is selected.
  *
@@ -2094,7 +2025,6 @@ void cOVState_CHALLENGE_PREEVENT::onWidgetEvent(cUIThing* widget, unsigned int e
 //100%
 INCLUDE_ASM("fe/ovstatepause", cOVState_SAVEREPLAY_cOVState_SAVEREPLAY);
 #ifdef SKIP_ASM
-
 /**
  * Constructs the save-replay memory-card overlay.
  *
@@ -2114,13 +2044,7 @@ cOVState_SAVEREPLAY::cOVState_SAVEREPLAY(cUIEngine* engine, tOVStateEnum ovState
 //100%
 INCLUDE_ASM("fe/ovstatepause", cOVState_SAVEREPLAY_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
-extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern int cPauseState_Flags;
-extern int cPauseState_StackIdx;
-extern int cPauseState_Stack[];
-extern int cPauseState_FlagsTable[];
 extern char str_pct_dmemory_card_b[];
 
 static inline cUIThing* getObj_DC30(cUIState* self, char* name)
@@ -2176,11 +2100,6 @@ void cOVState_SAVEREPLAY::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/ovstatepause", cOVState_SAVEREPLAY_onDestroyScreen);
 #ifdef SKIP_ASM
-extern int cPauseState_StackIdx;
-extern int cPauseState_Flags;
-extern int cPauseState_Stack[];
-extern int cPauseState_FlagsTable[];
-
 /**
  * Tears down the save-replay overlay and restarts the replay.
  *
@@ -2204,8 +2123,6 @@ void cOVState_SAVEREPLAY::onDestroyScreen()
 //100%
 INCLUDE_ASM("fe/ovstatepause", cOVState_SAVEREPLAY_updateDone);
 #ifdef SKIP_ASM
-extern "C" void cUIStateStack_popToStateInclusive(void* self);
-
 /**
  * Finishes the save-replay overlay once: pops the UI state stack down to it.
  *
@@ -2231,7 +2148,6 @@ struct sVE_DF40 {
 };
 
 extern "C" void cMCOverlayManager_GetDeviceDisplayString(void* mp, int dev, unsigned short* buf, int len);
-extern char str_pct_dmemory_card_b[];
 
 static inline cUIText* getObj_DF40(cUIState* self, char* name)
 {
@@ -2338,8 +2254,6 @@ void cOVState_SAVEREPLAY::displayStatus()
 //100%
 INCLUDE_ASM("fe/ovstatepause", cOVState_SAVEREPLAY_hideActionButtons);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
 /**
  * Hides or shows all four action buttons of the save-replay overlay.
  *
@@ -2364,8 +2278,6 @@ void cOVState_SAVEREPLAY::hideActionButtons(bool on)
 //100%
 INCLUDE_ASM("fe/ovstatepause", cOVState_SAVEREPLAY_hideDeleteButton);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
 /**
  * Hides or shows the save-replay overlay's delete button.
  *
@@ -2385,8 +2297,6 @@ void cOVState_SAVEREPLAY::hideDeleteButton(bool on)
 //100%
 INCLUDE_ASM("fe/ovstatepause", cOVState_SAVEREPLAY_hideMainButton);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
 /**
  * Hides or shows the save-replay overlay's save button.
  *
@@ -2503,7 +2413,6 @@ void cOVState_SAVEREPLAY::onWidgetEvent(cUIThing* msg, unsigned int type)
 //100%
 INCLUDE_ASM("fe/ovstatepause", cOVState_SAVEREPLAY_onPopupEvent);
 #ifdef SKIP_ASM
-
 /**
  * Handles the save-replay overlay's popup events: frees the replay buffer once the save-done popup closes.
  *
@@ -2529,7 +2438,6 @@ void cOVState_SAVEREPLAY::onPopupEvent(cUIState* popup, unsigned int key)
 //100%
 INCLUDE_ASM("fe/ovstatepause", cOVState_SAVEOPTIONS_cOVState_SAVEOPTIONS);
 #ifdef SKIP_ASM
-
 /**
  * Constructs the save-records memory-card overlay.
  *
@@ -2549,10 +2457,7 @@ cOVState_SAVEOPTIONS::cOVState_SAVEOPTIONS(cUIEngine* engine, tOVStateEnum ovSta
 //100%
 INCLUDE_ASM("fe/ovstatepause", cOVState_SAVEOPTIONS_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
-extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern char str_pct_dmemory_card_b[];
 
 // The engine is read through this inline: reading self->mpEngine in the call reorders the prologue against retail.
 static inline cUIEngine* engine_1FE9A8(cUIState* self)
@@ -2621,8 +2526,6 @@ void cOVState::SAVEOPTIONS_onDestroyScreen()
 //100%
 INCLUDE_ASM("fe/ovstatepause", cOVState_SAVEOPTIONS_updateDone);
 #ifdef SKIP_ASM
-extern "C" void cUIStateStack_popToStateInclusive(void* self);
-
 /**
  * Finishes the save-records overlay once: pops the UI state stack down to it.
  *
@@ -2647,8 +2550,6 @@ struct sVE_ECA0 {
     unsigned short* (*fn)(void*, int);
 };
 
-extern "C" void cMCOverlayManager_GetDeviceDisplayString(void* mp, int dev, unsigned short* buf, int len);
-extern char str_pct_dmemory_card_b[];
 
 static inline cUIText* getObj_ECA0(cUIState* self, char* name)
 {
@@ -2739,8 +2640,6 @@ void cOVState_SAVEOPTIONS::displayStatus()
 //100%
 INCLUDE_ASM("fe/ovstatepause", cOVState_SAVEOPTIONS_hideActionButtons);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
 /**
  * Hides or shows all four action buttons of the save-records overlay.
  *
@@ -2765,8 +2664,6 @@ void cOVState_SAVEOPTIONS::hideActionButtons(bool on)
 //100%
 INCLUDE_ASM("fe/ovstatepause", cOVState_SAVEOPTIONS_hideDeleteButton);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
 /**
  * Hides or shows the save-records overlay's delete button.
  *
@@ -2786,8 +2683,6 @@ void cOVState_SAVEOPTIONS::hideDeleteButton(bool on)
 //100%
 INCLUDE_ASM("fe/ovstatepause", cOVState_SAVEOPTIONS_hideMainButton);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-
 /**
  * Hides or shows the save-records overlay's save button.
  *
@@ -2809,10 +2704,6 @@ void cOVState_SAVEOPTIONS::hideMainButton(bool loadBlocked, bool on)
 //100%
 INCLUDE_ASM("fe/ovstatepause", cOVState_SAVEOPTIONS_onWidgetEvent);
 #ifdef SKIP_ASM
-// PORT: the unit declares cMCOverlayManager_SetAction as returning void*; this caller ignores the result (void view by
-// asm label).
-extern "C" void cMCOverlayManager_SetAction_v(void* self, int mode) __asm__("cMCOverlayManager_SetAction");
-
 /**
  * Handles the save-records overlay's file-slot buttons: save the settings, back out, or ask to delete a save.
  *
@@ -2900,7 +2791,6 @@ void cOVState_SAVEOPTIONS::onWidgetEvent(cUIThing* msg, unsigned int type)
 //100%
 INCLUDE_ASM("fe/ovstatepause", cOVState_REWARDS_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_up[];
 extern char str_down[];
 
@@ -2945,7 +2835,6 @@ void cOVState_REWARDS::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/ovstatepause", cOVState_REWARDS_onGainFocus);
 #ifdef SKIP_ASM
-extern "C" void cUIState_onGainFocus(void* self);
 extern "C" void cOVState_REWARDS_updateMenu(cOVState_REWARDS* self, int a1);
 
 /**
@@ -2963,8 +2852,6 @@ void cOVState_REWARDS::onGainFocus(cUIState*)
 //100%
 INCLUDE_ASM("fe/ovstatepause", cOVState_REWARDS_onWidgetEvent);
 #ifdef SKIP_ASM
-extern int cOVStateManager_mStatus;
-extern "C" void* cBE_getBE();
 extern "C" void cBERewardInterface_clearUserAwards(void* iface);
 
 /**
@@ -2992,7 +2879,6 @@ void cOVState_REWARDS::onWidgetEvent(cUIThing* pWidget, unsigned int key)
 INCLUDE_ASM("fe/ovstatepause", cOVState_REWARDS_onWidgetMenu);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void cOVState_REWARDS_updateMenu(cOVState_REWARDS* self, int a);
 
 /**
  * Handles the rewards menu's notifications: refills the rows on a scroll and picks the button feedback.
@@ -3035,15 +2921,10 @@ INCLUDE_ASM("fe/ovstatepause", cOVState_REWARDS_checkRewardList);
 #include "be/berewarddb.h"
 #include "be/bedbbolt.h"
 #include "be/bedbprofile.h"
-int cBELibrary_getRiderIndex(int i);
-int cBELibrary_getCharacterID(int i);
-extern "C" unsigned short* getDollarString(int cash);
 extern "C" void strcpy1(unsigned short* dst, unsigned short* src);
-extern "C" void sprintf1(unsigned short* dst, unsigned short* fmt, ...);
 extern "C" void usprintf(unsigned short* dst, const char* fmt, ...);
 // The unit declares sprintf2 with a UTF-16 format; it takes an ASCII one ([O] sprintf(unsigned short*, const char*)).
 extern void sprintf2_F7B8(unsigned short* dst, const char* fmt, ...) __asm__("sprintf2");
-extern "C" void* memset(void* p, int c, int n);
 extern char* D_00441CE8[];  // the award types' heading string names, by type
 extern char* D_00441C68[];  // the 32 award categories' string names
 
@@ -3104,7 +2985,7 @@ void cOVState_REWARDS::checkRewardList(unsigned short* pText, int index)
             heading++;
             if (wanted == row) {
                 strcpy1(text, LOCALIZE_F7B8("kT_CMNCashEarnedNum"));
-                sprintf1(pText, text, getDollarString(cash));
+                sprintf1(pText, text, (unsigned short*)getDollarString(cash));
                 return;
             }
         }
@@ -3279,14 +3160,6 @@ void cOVState_REWARDS::updateMenu(int base)
 //100%
 INCLUDE_ASM("fe/ovstatepause", cOVState_REWARDS_onGainTransition);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* cBE_getBE();
-extern "C" char* cBENewRaceInterface_getLocationName1(void* iface);
-extern "C" unsigned short* getPeakChallengeEventName(int id);
-extern "C" void strcpy1(unsigned short* dst, unsigned short* src);
-extern "C" void strcpy3(unsigned short* dst, char* src);
-extern "C" void sprintf2(unsigned short* buf, unsigned short* fmt, ...);
-extern "C" void sprintf1(unsigned short* dst, unsigned short* fmt, ...);
 extern char str_pct_S_Jam[];
 extern unsigned short str_pct_S_b[];
 
