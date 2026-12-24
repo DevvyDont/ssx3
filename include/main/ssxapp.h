@@ -135,6 +135,27 @@ struct cSSXApp : cAppMan {
     static char* textureBigFileTable[] __asm__("cSSXApp_textureBigFileTable");
 };
 
+inline cBE* cSSXApp::getBE() { return BE; }
+inline cFE* cSSXApp::getRealFE() { return RealFE; }
+inline cDebugFE* cSSXApp::getDebugFE() { return DebugFE; }
+inline cGame* cSSXApp::getGame() { return Game; }
+inline cUIFontInterface* cSSXApp::getFonts() { return Fonts; }
+inline cFELocale* cSSXApp::getFELocale() { return FELocale; }
+inline cInput* cSSXApp::getInput(int index) { return Inputs[index]; }
+inline cInputMap* cSSXApp::getInputMap(int index) { return InputMaps[index]; }
+inline cGameModeMan* cSSXApp::getGameManager() { return GameModeMan; }
+inline cNetMan* cSSXApp::getNetMan() { return NetMan; }
+inline cConsoleConfig* cSSXApp::getConsoleConfig() { return ConsoleConfig; }
+inline cLoadIndicator* cSSXApp::getLoadIndicator() { return LoadIndicator; }
+inline int cSSXApp::getNumInputs() { return 2; }
+inline int cSSXApp::getLoadIconTextureID() const { return LoadIconTextureID; }
+inline void cSSXApp::setLoadIconTextureID(int textureId) { LoadIconTextureID = textureId; }
+inline void cSSXApp::endFE() { RealFE = 0; DebugFE = 0; }
+inline void cSSXApp::endGame() { Game = 0; }
+inline bool cSSXApp::InGame() { return Game != 0; }
+inline int cSSXApp::InFE() { return RealFE != 0 || DebugFE != 0; }
+inline cFEAsyncManager* cSSXApp::GetFEAsyncManager() { return mFEAsyncManager; }
+
 CHECK_OFFSET(cSSXApp, LoadingModule, 0x04);
 CHECK_OFFSET(cSSXApp, TimerHz, 0x10);
 CHECK_OFFSET(cSSXApp, TimerPeriod, 0x14);

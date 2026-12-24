@@ -89,7 +89,7 @@ def manifest(root: Path) -> dict:
 def sources(root: Path) -> dict:
     """{path relative to ROOT: text} of src/'s units."""
     return {str(p.relative_to(root)): p.read_text(encoding="latin-1")
-            for p in sorted((root / "src").rglob("*")) if p.suffix in (".c", ".cpp")}
+            for p in sorted((root / "src").rglob("*")) if p.suffix in (".c", ".cpp", ".inl")}
 
 
 def block_end(text: str, start: int) -> int:

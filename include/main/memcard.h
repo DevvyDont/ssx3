@@ -3,6 +3,6 @@
 
 // main/memcard.cpp: its functions and data outside a class.
 
-extern "C" void shuffleIntArray(int* arr, unsigned int n);
+extern "C" void shuffleIntArray(int* values, unsigned int count);
 
 #endif // MAIN_MEMCARD_H

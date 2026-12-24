@@ -1,67 +1,32 @@
-#include "vtable.h"
 #include "common.h"
-#include "render/2drender.h"
-#include "camera/camera.h"
-#include "main/gameviewman.h"
+#include "vtable.h"
 #include "camera/cameracontroller.h"
-#include "render/ps2graphicsman.h"
-#include "main/game.h"
-#include "main/gamestate.h"
-#include "main/ssxapp.h"
 #include "pc_hook.h"
-#include "world/world.h"
 #include "bx/memnew.h"
-#include "fe/ovstates.h"
-#include "main/ssxappdtor.h"
-#include "bx/bxstring.h"
-#include "be/beinterface.h"
-#include "ui/uistate.h"
 #include "ai/focusbox.h"
-#include "object/bucketman.h"
 #include "ai/player.h"
-#include "replay/replay.h"
-#include "replay/playbackman.h"
 #include "visualfx/fog.h"
 #include "visualfx/lensfx.h"
-#include "wscript/wscriptman.h"
 #include "wscript/wscriptcache.h"
 #include "object/flagset.h"
 #include "visualfx/snowfall.h"
-#include "ui/uiengine.h"
 #include "object/skybox.h"
-#include "bx/appman.h"
 #include "sound/icepick/worldtriggermanager.h"
 #include "camera/trigger/cameratriggerman.h"
-#include "main/fadescreen.h"
-#include "util/menusys.h"
-#include "main/sectionman.h"
-#include "ai/ai.h"
 #include "be/beintnewrace.h"
 #include "main/loadscreens.h"
-#include "sound/ssxaudio.h"
-#include "render/playerlights.h"
 #include "be/beintnetwork.h"
 #include "bx/bigfile.h"
-#include "online/commsystem.h"
-#include "online/gamecomm.h"
-#include "scripter/ssxscriptengine.h"
 #include "main/streampause.h"
-#include "main/crowdman2d.h"
-#include "main/crowdman3d.h"
-#include "main/inputsync.h"
 #include "object/instanceman.h"
-#include "object/multiparticle.h"
 #include "render/font.h"
 #include "render/bezierman.h"
 #include "render/occlusionman.h"
-#include "sound/icepick/worldsound.h"
 #include "visualfx/worldlightman.h"
 #include "be/be.h"
-#include "be/beintplayer.h"
 #include "fe/bxloadindicator.h"
 #include "fe/feasyncmanager.h"
-#include "input/padcache.h"
-#include "main/gamemode.h"
+#include "input/input.h"
 #include "online/voipman.h"
 #include "path/pathsys.h"
 #include "render/garbageman.h"
@@ -69,158 +34,109 @@
 #include "util/surfprop.h"
 #include "visualfx/cutscenetransitionman.h"
 #include "visualfx/renderstateman.h"
-#include "bx/memory.h"
 #include "ealib/threads.h"
-#include "fe/feinput.h"
-#include "fe/hudradar.h"
 #include "fe/ovstatehud.h"
-#include "fe/ovstatemanager.h"
 #include "main/gameobjnodes.h"
 #include "movie/movieplayer.h"
 #include "object/railmannode.h"
-#include "sound/audiointerface.h"
-#include "ui/uivector.h"
-#include "util/objectinterface.h"
-#include "visualfx/aivisualeffectsman.h"
 #include "visualfx/fxloader.h"
-#include "visualfx/visualeffectsman.h"
 #include "fe/fesound.h"
 #include "visualfx/splashfx.h"
 #include "visualfx/transitionman.h"
 #include "be/beintbolt.h"
 #include "be/beintsavefile.h"
+#include "ealib/filesys.h"
+#include "ealib/shape.h"
+#include "fe/feinput.h"
+#include "main/gamemode.h"
+#ifdef SKIP_ASM
+#include "game.inl"
+#endif
+
+// How far a camera sees; less with two views, which cost twice as much.
+static const float kGameViewMaxFar_View = 30000.0f;
+static const float kGameViewMaxFar_ViewMP = 20000.0f;
 
 //100%
 INCLUDE_ASM("main/game", cGameViewMan_cGameViewMan);
 #ifdef SKIP_ASM
-// PORT: cMemMan_alloc is the game's tagged operator new(size, tag, flags, d); bound by asm label.
-
-
-struct sCamRef22E3B8 {
-    cCamera* p;
-    sCamRef22E3B8() {}
-    void* operator new[](unsigned int, void* where) { return where; }
-};
-
-struct cGameViewMan22E3B8 {
-    unsigned int m_uiNumPlayers;
-    sCamRef22E3B8 cams[2];
-    int m_GFState;
-    int m_uiNumView;
-    int m_uiCurrentView;
-    tRect m_ViewRect[2];        // 0x18 cGameViewMan::m_ViewRect (main/gameviewman.h)
-};
-
-/**
- * Constructs the game view manager with one camera per player and a single full-screen view.
- *
- * For each of the two slots below @p count it creates a cCamera ("GameCamera", 0x4B0 bytes), calls its init
- * with the slot index, a 45-degree field of view, near 30 and far 30000 (20000 with two players),
- * and selects controller 2; other slots get 0. One view (+0x10) is active and view 0's rectangle is the whole
- * display (GrMan slots 10 and 11).
- *
- * @param count  number of players, hence cameras (On Tour uiNumPlayers)
- * @return @p self
- */
-extern "C" cGameViewMan22E3B8* cGameViewMan_cGameViewMan(cGameViewMan22E3B8* self, unsigned int count)
+cGameViewMan::cGameViewMan(unsigned int uiNumPlayers)
 {
-    new ((char*)self + 4) sCamRef22E3B8[2];
-    self->m_uiNumPlayers = count;
-    float farClip = 30000.0f;
-    if (count >= 2) {
-        farClip = 20000.0f;
-    }
-    unsigned int i;
-    for (i = 0; i < 2; i++) {
-        if (i < self->m_uiNumPlayers) {
-            self->cams[i].p = new ("GameCamera", 0x20000000, 0) cCamera(i);
-            cCamera* camera = self->cams[i].p;
-            camera->init(0.7853982f, 30.0f, farClip, i);
-            self->cams[i].p->setCurrentController(2);
+    m_uiNumPlayers = uiNumPlayers;
+    float maxFar = kGameViewMaxFar_View;
+    if (uiNumPlayers >= 2)
+        maxFar = kGameViewMaxFar_ViewMP;
+    for (unsigned int i = 0; i < 2; i++) {
+        if (i < m_uiNumPlayers) {
+            PlayerCamera[i] = new ("GameCamera", 0x20000000, 0) cCamera(i);
+            PlayerCamera[i]->init(0.7853982f /* 45 degrees */, 30.0f, maxFar, i);
+            PlayerCamera[i]->setCurrentController(cCamera::CAMERA_CONTROLLER_CHASE);
         } else {
-            self->cams[i].p = 0;
+            PlayerCamera[i] = 0;
         }
     }
-    self->m_GFState = 0;
-    self->m_uiNumView = 1;
-    self->m_uiCurrentView = 0;
-    float w = (float)GrMan->GetScreenWidth();
-    float screenHeight = (float)GrMan->GetScreenHeight();
-    self->m_ViewRect[0].W = w;
-    self->m_ViewRect[0].H = screenHeight;
-    self->m_ViewRect[0].X = 0;
-    self->m_ViewRect[0].Y = 0;
-    return self;
+    m_GFState = kGFSM_Null;
+    m_uiNumView = kOneView;
+    m_uiCurrentView = kPlayer1View;
+    float width = GrMan->GetScreenWidth();
+    float height = GrMan->GetScreenHeight();
+    m_ViewRect[0].W = width;
+    m_ViewRect[0].H = height;
+    m_ViewRect[0].X = 0;
+    m_ViewRect[0].Y = 0;
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/game", cGameViewMan_updateViewState);
 #ifdef SKIP_ASM
-/**
- * Splits or joins the screen when the game's state changes: one full-screen view, or two side-by-side halves for
- * kGFSM_Gate, kGFSM_Riding and kGFSM_Finishline.
- *
- * Does nothing when the stored state (m_GFState) already equals the game's mCurrentStateID, while a replay is
- * playing (Replay state 1-9), or with one player (m_uiNumPlayers). Otherwise stores the state and, from GrMan's width
- * and height (vtable slots 10 and 11), sets m_uiNumView, m_uiCurrentView and m_ViewRect: those three states give two
- * half-width views with far clip 20000 on both cameras, any other state one full view with far clip 30000. Then
- * clears the world view's stream-focus active flags for the unused view (one view) or for both (two views).
- * cGame_updateState calls it.
- */
+/** Two players share the picture from the gate to the finish line, and only while no replay plays. */
 void cGameViewMan::updateViewState()
 {
-    cGame* game = SSXApp->Game;
-    int mode = game->mCurrentStateID;
-    if (m_GFState == mode) {
+    int state = SSXApp->Game->mCurrentStateID;
+    if (m_GFState == state || SSXApp->Game->Replay->isPlayback())
         return;
-    }
-    int n = *(int*)game->Replay;
-    int busy = n && n < 10;
-    if (busy) {
+    m_GFState = state;
+    if (m_uiNumPlayers == 1)
         return;
-    }
-    m_GFState = mode;
-    if (m_uiNumPlayers == 1) {
-        return;
-    }
-    float w = (float)GrMan->GetScreenWidth();
-    float screenHeight = (float)GrMan->GetScreenHeight();
+    float width = GrMan->GetScreenWidth();
+    float height = GrMan->GetScreenHeight();
     switch (m_GFState) {
     case kGFSM_Gate:
     case kGFSM_Riding:
     case kGFSM_Finishline: {
-        float hw = w * 0.5f;
-        m_uiNumView = 2;
-        m_uiCurrentView = 0;
-        ((&m_ViewRect[0]))[0].X = 0.0f;
-        ((&m_ViewRect[0]))[0].Y = 0.0f;
-        ((&m_ViewRect[0]))[0].W = hw;
-        ((&m_ViewRect[0]))[0].H = screenHeight;
-        ((&m_ViewRect[0]))[1].X = hw;
-        ((&m_ViewRect[0]))[1].Y = 0.0f;
-        ((&m_ViewRect[0]))[1].W = hw;
-        ((&m_ViewRect[0]))[1].H = screenHeight;
-        PlayerCamera[0]->MaxFar = 20000.0f;
-        PlayerCamera[1]->MaxFar = 20000.0f;
+        float halfWidth = width * 0.5f;
+        m_uiNumView = kTwoViews;
+        m_uiCurrentView = kPlayer1View;
+        m_ViewRect[0].X = 0.0f;
+        m_ViewRect[0].Y = 0.0f;
+        m_ViewRect[0].W = halfWidth;
+        m_ViewRect[0].H = height;
+        m_ViewRect[1].X = halfWidth;
+        m_ViewRect[1].Y = 0.0f;
+        m_ViewRect[1].W = halfWidth;
+        m_ViewRect[1].H = height;
+        PlayerCamera[0]->MaxFar = kGameViewMaxFar_ViewMP;
+        PlayerCamera[1]->MaxFar = kGameViewMaxFar_ViewMP;
         break;
     }
     default:
-        m_uiNumView = 1;
-        ((&m_ViewRect[0]))[0].W = w;
-        ((&m_ViewRect[0]))[0].H = screenHeight;
-        m_uiCurrentView = 0;
-        ((&m_ViewRect[0]))[0].X = 0.0f;
-        ((&m_ViewRect[0]))[0].Y = 0.0f;
-        PlayerCamera[0]->MaxFar = 30000.0f;
+        m_uiNumView = kOneView;
+        m_ViewRect[0].W = width;
+        m_ViewRect[0].H = height;
+        m_uiCurrentView = kPlayer1View;
+        m_ViewRect[0].X = 0.0f;
+        m_ViewRect[0].Y = 0.0f;
+        PlayerCamera[0]->MaxFar = kGameViewMaxFar_View;
         break;
     }
-    if (((int)m_uiNumView) == 1) {
-        int idx = PlayerCamera[1]->StreamFocusID;
-        SSXApp->Game->World->m_pWorldCache->m_WorldView.m_StreamFocus[idx].m_bActive = 0;
+    // The world is streamed around the views in use only.
+    if (m_uiNumView == kOneView) {
+        int secondFocus = PlayerCamera[1]->StreamFocusID;
+        SSXApp->Game->World->m_pWorldCache->m_WorldView.m_StreamFocus[secondFocus].m_bActive = false;
     } else {
-        SSXApp->Game->World->m_pWorldCache->m_WorldView.m_StreamFocus[0].m_bActive = 0;
-        SSXApp->Game->World->m_pWorldCache->m_WorldView.m_StreamFocus[1].m_bActive = 0;
+        SSXApp->Game->World->m_pWorldCache->m_WorldView.m_StreamFocus[0].m_bActive = false;
+        SSXApp->Game->World->m_pWorldCache->m_WorldView.m_StreamFocus[1].m_bActive = false;
     }
 }
 #endif
@@ -228,17 +144,10 @@ void cGameViewMan::updateViewState()
 //100%
 INCLUDE_ASM("main/game", _$_12cGameViewMan);
 #ifdef SKIP_ASM
-/**
- * Destroys the game view manager and every view it holds.
- *
- * Deletes each player's camera (a virtual destructor; null ones are skipped) and clears m_uiNumView.
- */
 cGameViewMan::~cGameViewMan()
 {
-    unsigned int i;
-    for (i = 0; i < m_uiNumPlayers; i++) {
+    for (unsigned int i = 0; i < m_uiNumPlayers; i++)
         delete PlayerCamera[i];
-    }
     m_uiNumView = 0;
 }
 #endif
@@ -246,76 +155,45 @@ cGameViewMan::~cGameViewMan()
 //100%
 INCLUDE_ASM("main/game", cGameViewMan_snapAll);
 #ifdef SKIP_ASM
-/**
- * Snaps the camera of every active view through its current controller's virtual slot 4 (probably snap).
- *
- * Loops over the active view count (m_uiNumView), not the camera count (m_uiNumPlayers); the controller is the
- * camera's Controller.
- */
+/** Puts each view's camera where it belongs at once, instead of letting it glide there. */
 void cGameViewMan::snapAll()
 {
-    unsigned int i;
-    for (i = 0; i < m_uiNumView; i++) {
+    for (unsigned int i = 0; i < m_uiNumView; i++)
         PlayerCamera[i]->Controller->snapCurrent();
-    }
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/game", cGameViewMan_updateAll);
 #ifdef SKIP_ASM
-/**
- * Updates the camera of every active view (its virtual update).
- *
- * Loops over the active view count (+0x10), not the camera count (+0x0).
- */
 void cGameViewMan::updateAll()
 {
-    unsigned int i;
-    for (i = 0; i < m_uiNumView; i++) {
+    for (unsigned int i = 0; i < m_uiNumView; i++)
         PlayerCamera[i]->update();
-    }
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/game", cGameViewMan_updateStreamFocus);
 #ifdef SKIP_ASM
-/**
- * Updates the streaming focus of each view's camera: cCamera_updateStreamFocus on the cameras at +0x4 for the view
- * count at +0x10.
- *
- * cGame_update and cGame_render call it.
- */
 void cGameViewMan::updateStreamFocus()
 {
     if (PC_HOOK_HANDLED(stream_focus, this)) { // PC: a re-simulated frame repeats its first run's (pc/net/rollback.cpp)
         return;
     }
-    unsigned int i;
-    for (i = 0; i < m_uiNumView; i++) {
+    for (unsigned int i = 0; i < m_uiNumView; i++)
         PlayerCamera[i]->updateStreamFocus();
-    }
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/game", cGameViewMan_isStreamReady);
 #ifdef SKIP_ASM
-/**
- * Tells whether streaming is ready for every view: each view camera's word at +0xB4 is non-zero.
- *
- * Checks the cameras at +0x4 for the view count at +0x10. cGame_update and cGame_render test it.
- *
- * @return true when every view is ready
- */
 bool cGameViewMan::isStreamReady()
 {
-    unsigned int i;
-    for (i = 0; i < m_uiNumView; i++) {
-        if (PlayerCamera[i]->bStreamIsReady == 0) {
+    for (unsigned int i = 0; i < m_uiNumView; i++) {
+        if (!PlayerCamera[i]->bStreamIsReady)
             return false;
-        }
     }
     return true;
 }
@@ -324,102 +202,8 @@ bool cGameViewMan::isStreamReady()
 //100%
 INCLUDE_ASM("main/game", cGame_cGame);
 #ifdef SKIP_ASM
-extern "C" void cFadeScreen_cFadeScreen(void* self);
-extern "C" void* cGFFinishlineState_cGFFinishlineState(void* self);
-extern "C" void cGFEventStartState_cGFEventStartState(void* self);
-extern "C" void* cGFTrackStartState_cGFTrackStartState(void* self);
-extern "C" void cGFUserSelectState_cGFUserSelectState(void* self);
-extern "C" void cGFSectionLoadState_cGFSectionLoadState(void* self);
-
-static inline void Base_22E968(char* s, int off)
+cGame::cGame() : AI(0), DebugFont(0), UI(0), InputSync(0), ViewMan(0)
 {
-    *(void**)(s + off + 0xC) = cGameState_vtbl;
-    *(int*)(s + off + 0x0) = 0;
-    cGameState::mpGame = 0;
-}
-
-static inline void Init_22E968(char* s, int off, void* vt, int id)
-{
-    Base_22E968(s, off);
-    *(void**)(s + off + 0xC) = vt;
-    *(int*)(s + off + 0x4) = 0;
-    *(int*)(s + off + 0x0) = id;
-}
-
-/**
- * Constructs the in-game module: clears its key subsystem pointers and builds its game-flow states in place.
- *
- * Runs the module base constructor (cFadeScreen_cFadeScreen), stores cGame's vtable, clears AI, DebugFont, UI,
- * InputSync and ViewMan, clears cPauseState_StackIdx and calls cPauseState_set(0). It then constructs the cGF* state
- * objects in mStates (gate, podium, next heat, session teleport, replay start and others); each base state
- * constructor also clears cGameState::mpGame.
- *
- * Finally PauseOwner = -1, ControllerUnplugged = 0, and both TransitionMan and SplashManager entries are
- * cleared; the other subsystems are left for cGame_load.
- *
- * @return @p self
- */
-#if RETAIL_VTABLES
-extern "C" char* cGame_cGame(cGame* self)
-{
-    cFadeScreen_cFadeScreen(((char*)self));
-    *(int*)&self->AI = 0;
-    *(int*)&self->DebugFont = 0;
-    VPTR_OF(cAppModule, self) = (void**)cGame_vtbl;
-    *(int*)&self->UI = 0;
-    *(int*)&self->InputSync = 0;
-    cPauseState_StackIdx = 0;
-    cPauseState_set(0);
-    *(int*)&self->ViewMan = 0;
-    cGFEventStartState_cGFEventStartState(&self->mEventStartState);
-    Init_22E968(((char*)self), 208, cGFPreEventState_vtbl, 3);
-    Init_22E968(((char*)self), 0xE0, cGFGateState_vtbl, 4);
-    Init_22E968(((char*)self), 0xF0, cGFRidingState_vtbl, 5);
-    cGFFinishlineState_cGFFinishlineState(&self->mFinishlineState);
-    Init_22E968(((char*)self), 280, cGFEndState_vtbl, 8);
-    Init_22E968(((char*)self), 296, cGFPostEventState_vtbl, 8);
-    Init_22E968(((char*)self), 312, cGFEndWaitState_vtbl, 11);
-    Init_22E968(((char*)self), 328, cGFTransportWaitState_vtbl, 10);
-    cGFTrackStartState_cGFTrackStartState(&self->mTrackStartState);
-    cGFSectionLoadState_cGFSectionLoadState(&self->mSectionLoadState);
-    Init_22E968(((char*)self), 396, cGFPodiumState_vtbl, 7);
-    Base_22E968(((char*)self), 412);
-    VPTR_OF(cGameState, &self->mNextHeatState) = (void**)cGFNextHeatState_vtbl;
-    self->mNextHeatState.mStartupFlag = 3;
-    self->mNextHeatState.WaitTicks = 0;
-    self->mNextHeatState.PlayTransport = 0;
-    self->mNextHeatState.mNextState = 1;
-    cGFUserSelectState_cGFUserSelectState(&self->mUserSelectState);
-    Init_22E968(((char*)self), 476, cGFSessionTeleportState_vtbl, 10);
-    Init_22E968(((char*)self), 492, cGFReplayStartState_vtbl, 4);
-    self->PauseOwner = -1;
-    self->ControllerUnplugged = 0;
-    for (int i = 0; i < 2; i++) {
-        self->TransitionMan[i] = 0;
-        self->SplashManager[i] = 0;
-    }
-    return ((char*)self);
-}
-#else
-/**
- * Constructs the in-game module: the fade base, the game-flow states (members, each with its own constructor), then
- * the subsystem pointers cleared, the pause stack reset, PauseOwner -1 and the per-player transition and splash
- * managers cleared; the other subsystems are left for cGame_load.
- *
- * Order: C++ constructs the member states before this body runs, so the host resets the pause stack
- * (cPauseState_StackIdx, cPauseState_set(0)) after them, where retail does it first (between the subsystem pointers
- * and the states). The state constructors only set their own fields and cGameState::mpGame, and cPauseState_set only
- * the pause globals, so the order changes nothing.
- */
-cGame::cGame()
-{
-    AI = 0;
-    DebugFont = 0;
-    UI = 0;
-    InputSync = 0;
-    cPauseState_StackIdx = 0;
-    cPauseState_set(0);
-    ViewMan = 0;
     PauseOwner = -1;
     ControllerUnplugged = 0;
     for (int i = 0; i < 2; i++) {
@@ -427,428 +211,208 @@ cGame::cGame()
         SplashManager[i] = 0;
     }
 }
-#endif /* RETAIL_VTABLES */
 #endif
-
-extern "C" void cGame_load(cGame* self);
 
 //100%
 INCLUDE_ASM("main/game", cGame_load);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-// PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align).
-void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-void cMemMan_free(void* p);
-struct cBigFile;
-extern "C" void cGame_loadTrack(cGame* self);
-extern "C" void* cFXLoader_cFXLoader(void* p, int a);
-int BXrand();
-extern "C" void GMsrand(int seed);
-extern "C" void cAI_setPodiumActorList(void* ai, void* p);
-extern "C" void THREAD_yieldticks(int n);
-extern "C" void* cGameViewMan_cGameViewMan_2(void* p, int a) __asm__("cGameViewMan_cGameViewMan");
-extern "C" char* FILE_load(const char* name, int flags);
-extern "C" void* cOVSound_cOVSound(void* p);
-extern "C" void* cOVStateHUD1P_cOVStateHUD1P(void* p, void* ui, int a);
-extern "C" void cUIStateStack_pushExplicit(void* stack, void* state);
-extern "C" void cGame_updateState(cGame* self);
-extern "C" void THREAD_yield(int a);
-extern "C" int cGame_isPreloadedStateReady(cGame* self);
-extern "C" void cGame_setState(cGame* self, int a, int b, int refresh);
-extern "C" void* cObjNode_cObjNode1(void* p, int a);
-extern "C" void* cAIVisualEffectsMan_construct();
-extern "C" void* cVisualEffectsMan_construct();
-extern "C" void* cSSXStatsMan_construct();
-extern int cBESaveInterface_bDoReplay;
-extern int gReplayPadNum;
-extern void* cGameState_mpGame;
-extern char gBucketMan_gl __asm__("gBucketMan");
-extern char cIrradianceDataBase_TheDataBase[];
-extern void* cFEInput_vtbl[];
-extern void* cAIVisualEffectsObjNode_vtbl[];
-extern void* cVisualEffectsObjNode_vtbl[];
-extern void* cSSXStatsObjNode_vtbl[];
-
-inline void* operator new(unsigned int, void* p) { return p; }
-
-struct sCellGL {
-    char pad[0x10];
-    int value;
-    sCellGL() { value = 0; }
-};
-
-struct sGridGL {
-    sCellGL cells[2][2][2];
-    int a0;
-    int a4;
-};
-
-struct sUIDataGL {
-    int pad0;
-    char flag;
-    void** vtbl;
-    int c;
-    int d;
-    int e;
-    int f;
-};
-
-struct sNamedGL {
-    char pad[0xC];
-    void** vtbl;
-    void* obj;
-};
-
-struct sStateGL {
-    char pad[0x1C];
-    unsigned int pad0 : 8;
-    unsigned int mode : 6;
-    unsigned int rest : 18;
-};
-
-struct sUIGL {
-    char pad[0x8];
-    void* p8;
-    sUIDataGL* data;
-    void* p10;
-    void* p14;
-    char stack[1];
-};
-
-
-/**
- * Loads a race: creates the game's managers, loads the track and enters the first game state.
- *
- * Progress (probably the load bar, cLoadTimer_setnextpercent) goes from 13.2 % to 99 %. In order it creates the Nash
- * grid, the debug font, the world and its managers and loads the track (cGame_loadTrack). Then come the
- * replay, the network input sync (network games only) and the AI. Last are the views, the debug menu, the
- * transition and splash managers, the in-game audio, the UI engine, and the AI visual-effects, visual-effects
- * and stats nodes. When cBESaveInterface_bDoReplay is set (the 512 KB save buffer exists; probably a saved replay) the riders
- * are loaded here, the replay is restored from that buffer and the game enters state 16. Otherwise game state
- * 10 is preloaded and then entered.
- */
-extern "C" void cGame_load(cGame* self)
+/** Builds everything an event needs, in an order that matters, and then waits until the first state has loaded. */
+void cGame::load()
 {
-    sGridGL** pGrid = (sGridGL**)&self->BXNash;
-    void** worlds = ((void**)&self->TransitionMan[0]);
-    cBucketMan* bm = (cBucketMan*)(&gBucketMan_gl);
-    void** lights = ((void**)&self->SplashManager[0]);
-    cAppMan_TheAppMan->LoadTimer.startload(13.199999809265137f);
+    // Set here and not at their loop: that gives retail's registers.
+    cTransitionMan** transitionMan = TransitionMan;
+    cSplashManager** splashManager = SplashManager;
+
+    cAppMan_TheAppMan->LoadTimer.startload(13.2f);
     cAppMan_TheAppMan->LoadTimer.setnextpercent(43.5f);
     SSXApp->FELocale->loadOV();
-    {
-        cPS2GraphicsMan* ps2GraphicsMan = GrMan;
-        ps2GraphicsMan->InitTextures(0);
-    }
-    self->IsStreamPaused = 0;
-    self->m_bFlushStreamer = 0;
+    GrMan->InitTextures(0);
+    IsStreamPaused = false;
+    m_bFlushStreamer = false;
     ScriptEngine->Load();
-    sGridGL* grid = new (cMemMan_alloc(168, "Nash", 0, 0)) sGridGL;
-    *pGrid = grid;
-    grid->a4 = 0;
-    grid->a0 = 0;
-    cBE::getBE()->getInterface(0);
-    self->DebugFont = new ("DebugFont", 0, 0) cFont("data/fonts/debugfnt.sfn", 0);
+    BXNash = new ("Nash", 0, 0) cBXNash;
+    cBE::getBE()->getInterface(kInt_Newrace);
+    DebugFont = new ("DebugFont", 0, 0) cFont("data/fonts/debugfnt.sfn", 0);
     if (cGameComm_mGameComm != 0)
         cGameComm_mGameComm->syncGame();
-    ((cBEBoltInterface*)cBE::getBE()->getInterface(9))->refreshVisibleBolts();
-    bm->init(9);
-    bm->setsortflag(1);
+    ((cBEBoltInterface*)cBE::getBE()->getInterface(kInt_Bolt))->refreshVisibleBolts();
+    gBucketMan.init(kNumBuckets);
+    gBucketMan.setsortflag(kBucket_WorldObjects);
     gCamTriggerMan.init();
-    self->StreamPause = (cStreamPause*)cStreamPause::construct();
-    self->OcclusionMan = new ("OcclusionMan", 0x20000000, 0) cOcclusionMan;
-    self->World = new ("World", 0, 0) cWorld;
-    self->WorldLightMan = new ("WorldLightMan", 0x20000000, 0) cWorldLightMan(self->BXNash);
-    self->WScriptMan = new ("WScriptMan", 0x20000000, 0) cWScriptMan;
-    self->CrowdMan2d = new ("CrowdMan2d", 0x20000000, 0) cCrowdMan2d;
-    self->CrowdMan3d = new ("CrowdMan3d", 0x20000000, 0) cCrowdMan3d;
-    self->MultiParticleMan = new ("MultiParticleMan", 0x20000000, 0) cMultiParticleMan;
-    self->InstanceMan = new ("InstancesMan", 0x20000000, 0) cInstanceMan(0x80, 0x40);
-    PC_HOOK(instance_pool, self); // PC: an imported track's spline copies get a bigger pool (pc/tracks/pools.cpp)
-    ((cIrradianceDataBase*)cIrradianceDataBase_TheDataBase)->Load();
-    self->LoadIndicator = new ("LoadIndicator", 0x20000000, 0) cBXLoadIndicator;
-    self->mpTrackBigFile = new ("BigFile", 0, 0) cBigFile;
-    self->loadTrack();
-    self->Replay = new ("Replay", 0, 0) cReplay;
-    self->FXLoader = (cFXLoader*)cFXLoader_cFXLoader(operator new(1, "FXLoader", 0, 0), 0);
-    SSXApp->BE->getInterface(7);
-    if (cBENetworkInterface_networkOpt.bIsNetworkGame != 0) {
-        float dt = SSXApp->TimerPeriod;
-        int n = (int)((cBENetworkInterface_networkOpt.fLatency + (float)cGameComm_mGameComm->mNumSamples * dt) / dt) + 2;
-        self->InputSync = new ("InputSync", 0, 0) cInputSync(n, cGameComm_mGameComm->mNumSamples);
+    StreamPause = cStreamPause::construct();
+    OcclusionMan = new ("OcclusionMan", 0x20000000, 0) cOcclusionMan;
+    World = new ("World", 0, 0) cWorld;
+    WorldLightMan = new ("WorldLightMan", 0x20000000, 0) cWorldLightMan(BXNash);
+    WScriptMan = new ("WScriptMan", 0x20000000, 0) cWScriptMan;
+    CrowdMan2d = new ("CrowdMan2d", 0x20000000, 0) cCrowdMan2d;
+    CrowdMan3d = new ("CrowdMan3d", 0x20000000, 0) cCrowdMan3d;
+    MultiParticleMan = new ("MultiParticleMan", 0x20000000, 0) cMultiParticleMan;
+    InstanceMan = new ("InstancesMan", 0x20000000, 0) cInstanceMan(128, 64);
+    PC_HOOK(instance_pool, this); // PC: an imported track's spline copies get a bigger pool (pc/tracks/pools.cpp)
+    cIrradianceDataBase::TheDataBase.Load();
+    LoadIndicator = new ("LoadIndicator", 0x20000000, 0) cBXLoadIndicator;
+    mpTrackBigFile = new ("BigFile", 0, 0) cBigFile;
+    loadTrack();
+    Replay = new ("Replay", 0, 0) cReplay;
+    FXLoader = new ("FXLoader", 0, 0) cFXLoader(false);
+    SSXApp->BE->getInterface(kInt_Network);
+    if (cBENetworkInterface_networkOpt.bIsNetworkGame) {
+        // As many ticks as the connection's delay and one packet's samples last.
+        float latency = cBENetworkInterface_networkOpt.fLatency
+            + cGameComm_mGameComm->mNumSamples * SSXApp->TimerPeriod;
+        int latencyTicks = (int)(latency / SSXApp->TimerPeriod) + 2;
+        InputSync = new ("InputSync", 0, 0) cInputSync(latencyTicks, cGameComm_mGameComm->mNumSamples);
     } else {
-        GMsrand(BXrand());
+        GMsrand(BXrand()); // online, the two machines agree on the seed
     }
-    PC_HOOK(race_seed, self); // PC: a descriptor race's seeds (pc/net/race.cpp)
-    {
-        cAI* ai = new ("AI", 0, 0) cAI;
-        self->AI = (cAI*)ai;
-        ai->init();
-    }
+    PC_HOOK(race_seed, this); // PC: a descriptor race's seeds (pc/net/race.cpp)
+    AI = new ("AI", 0, 0) cAI;
+    AI->init();
     cAppMan_TheAppMan->LoadTimer.setnextpercent(55.0f);
-    self->PlaybackMan = new ("PlaybackMan", 0x20000000, 0) cPlaybackMan(40);
-    self->Replay->init();
-    cBESaveInterface* race = (cBESaveInterface*)SSXApp->BE->getInterface(5);
-    int replay = cBESaveInterface_bDoReplay;
-    if (replay != 0) {
-        self->AI->initAIRiders();
-        signed char* gs = (signed char*)&cBENewRaceInterface_newRace;
-        SSXApp->GameModeMan->initGameMode(gs[0x4A]);
-        cAI_setPodiumActorList((char*)self->AI, race->getGameReplayBuffer() + 0x20);
-        int mode = gs[0x48];
-        int sub = gs[0x4A];
-        if (mode == 4) {
-        } else if (mode == 5 && sub != 4) {
-        } else if (mode == 6 && sub != 5) {
-        } else {
-            cAI* ai = self->AI;
-            if (ai->NumberOfComputersAllocated == 0) {
-                if (mode == 0)
-                    ai->initAIActors(0);
-                else
-                    ai->initAIActors(2);
-                self->AI->ComputerActorsActive = 0;
-            }
+    PlaybackMan = new ("PlaybackMan", 0x20000000, 0) cPlaybackMan(40);
+    Replay->init();
+    cBESaveInterface* savefile = (cBESaveInterface*)SSXApp->BE->getInterface(kInt_Save);
+    int gotoReplay = cBESaveInterface::bDoReplay;
+    if (gotoReplay) {
+        AI->initAIRiders();
+        SSXApp->GameModeMan->initGameMode(cBENewRaceInterface_newRace.cGameEvent);
+        tReplayManSaveHeader* load = (tReplayManSaveHeader*)savefile->getGameReplayBuffer();
+        AI->setPodiumActorList((eBECharacters*)load->PodiumActorList);
+        int gameMode = cBENewRaceInterface_newRace.cGameMode;
+        int gameEvent = cBENewRaceInterface_newRace.cGameEvent;
+        if (gameMode == 4) {
+        } else if (gameMode == 5 && gameEvent != 4) {
+        } else if (gameMode == 6 && gameEvent != 5) {
+        } else if (AI->getNumComputers() == 0) {
+            if (gameMode == 0)
+                AI->initAIActors(0);
+            else
+                AI->initAIActors(2);
+            AI->setComputerActorsActive(false);
         }
-        while (!self->AI->isAILoadedAndReady()) {
-            self->AI->loadRiders();
+        while (!AI->isAILoadedAndReady()) {
+            AI->loadRiders();
             THREAD_yieldticks(1);
         }
-        self->Replay->initLoad();
-        self->Replay->load(race->getGameReplayBuffer());
-        self->Replay->purgeLoad();
-        race->releaseReplayBuffer();
+        Replay->initLoad();
+        Replay->load(savefile->getGameReplayBuffer());
+        Replay->purgeLoad();
+        savefile->releaseReplayBuffer();
     }
     // PC: a descriptor race has one view, as the 2003 online game (pc/net/race.cpp)
-    if (cBENetworkInterface_networkOpt.bIsNetworkGame != 0 || PC_HOOK_HANDLED(race_views, self))
-        self->ViewMan = (cGameViewMan*)cGameViewMan_cGameViewMan_2(operator new(0x38, "GameViewMan", 0x20000000, 0), 1);
+    if (cBENetworkInterface_networkOpt.bIsNetworkGame || PC_HOOK_HANDLED(race_views, this))
+        ViewMan = new ("GameViewMan", 0x20000000, 0) cGameViewMan(1);
     else
-        self->ViewMan = (cGameViewMan*)cGameViewMan_cGameViewMan_2(operator new(0x38, "GameViewMan", 0x20000000, 0),
-                                                                 cBENewRaceInterface_newRace.iNumberHumans);
-    if (cBENetworkInterface_networkOpt.bIsNetworkGame != 0 && cBENetworkInterface_networkOpt.bIsHost == 0) {
-        cPlayer* secondPlayer = self->AI->Players[1];
-        cRider* cam = secondPlayer;
-        self->ViewMan->PlayerCamera[0]->switchChaseControllerTargetRider(cam);
+        ViewMan = new ("GameViewMan", 0x20000000, 0) cGameViewMan(cBENewRaceInterface_newRace.iNumberHumans);
+    if (cBENetworkInterface_networkOpt.bIsNetworkGame && !cBENetworkInterface_networkOpt.bIsHost) {
+        cRider* rider = AI->getPlayer(1);
+        ViewMan->getView(0)->switchChaseControllerTargetRider(rider);
     }
-    PC_HOOK(race_camera, self); // PC: the view follows the local slot's rider (pc/net/race.cpp)
-    cMenuSys* hud = new ("MenuSys", 0, 0) cMenuSys;
-    self->MenuSys = (cMenuSys*)hud;
-    hud->Font = (cFont*)((void*)self->DebugFont);
-    self->MenuSys->Input = (cInput*)((void*)SSXApp->Inputs[0]);
-    char* file = FILE_load("data/fonts/menu.ssh", 0x100);
-    {
-        cPS2GraphicsMan* ps2GraphicsMan = GrMan;
-        int result = ps2GraphicsMan->AddTexture((const SHAPE*)(file + *(int*)(file + 0x14)), "menu", 0, 1, -1);
-        self->mBoxTextureID = result;
-        self->MenuSys->BoxTexture = result;
-    }
-    if (file != 0)
-        cMemMan_free(file);
+    PC_HOOK(race_camera, this); // PC: the view follows the local slot's rider (pc/net/race.cpp)
+    MenuSys = new ("MenuSys", 0, 0) cMenuSys;
+    MenuSys->Font = DebugFont;
+    MenuSys->Input = SSXApp->Inputs[0];
+    char* f = (char*)FILE_load("data/fonts/menu.ssh", 0x100);
+    mBoxTextureID = GrMan->AddTexture(INLINESHAPE_pointer(f, 0), "menu", GM_TEXTYPE_DYNAMIC, 1, -1);
+    MenuSys->BoxTexture = mBoxTextureID;
+    if (f != 0)
+        cMemMan_free(f);
     cAppMan_TheAppMan->LoadTimer.setnextpercent(93.0f);
     for (unsigned int i = 0; i < 2; i++) {
-        worlds[i] = new ("cTransitionMan", 0, 0) cTransitionMan(3, i);
-        lights[i] = new ("cSplashManager", 0, 0) cSplashManager(2, i);
+        transitionMan[i] = new ("cTransitionMan", 0, 0) cTransitionMan(kBucket_Effects, i);
+        splashManager[i] = new ("cSplashManager", 0, 0) cSplashManager(kBucket_Weather, i);
     }
-    self->CutSceneTransitionMan = new ("cCutSceneTransitionMan", 0, 0) cCutSceneTransitionMan(3);
-    self->FlagManager = new ("cFlagManager", 0, 0) cFlagManager(2);
-    self->SnowFall = new ("SnowFall", 0, 0) cSnowFall(2);
-    self->mUpdateTick = 0;
+    CutSceneTransitionMan = new ("cCutSceneTransitionMan", 0, 0) cCutSceneTransitionMan(kBucket_Effects);
+    FlagManager = new ("cFlagManager", 0, 0) cFlagManager(kBucket_Weather);
+    SnowFall = new ("SnowFall", 0, 0) cSnowFall(kBucket_Weather);
+    mUpdateTick = 0;
     gSSXAudio->InGameLoad();
     cAppMan_TheAppMan->LoadTimer.setnextpercent(99.0f);
-    sUIGL* ui = (sUIGL*)new ("UIEngine", 0, 0) cUIEngine;
-    self->UI = (cUIEngine*)ui;
-    ui->p10 = (void*)SSXApp->FELocale;
-    char name[] = "data/ui/ov";     // retail copies the path to the stack and never reads the copy
-    self->UI->loadFile("data/ui/ov");
-#if RETAIL_VTABLES
-    sUIDataGL* data = (sUIDataGL*)operator new(0x1C, "OVUIInput", 0, 0);
-    data->flag = 0;
-    data->vtbl = cFEInput_vtbl;
-    data->f = 0;
-    data->c = 0;
-    data->d = 0;
-    data->e = 0;
-    ((sUIGL*)self->UI)->data = data;
-#else
-    self->UI->mpInput = new ("OVUIInput", 0, 0) cFEInput;
-#endif /* RETAIL_VTABLES */
-#if RETAIL_VTABLES
-    ((sUIGL*)self->UI)->p14 = cOVSound_cOVSound(operator new(8, "OVUISound", 0, 0));
-#else
-    ((sUIGL*)self->UI)->p14 = new ("OVUISound", 0, 0) cOVSound;
-#endif /* RETAIL_VTABLES */
-    ((sUIGL*)self->UI)->p8 = (void*)SSXApp->Fonts;
-#if RETAIL_VTABLES
-    sStateGL* st = (sStateGL*)cOVStateHUD1P_cOVStateHUD1P(operator new(3224, "cOVStateHUD1P", 0, 0), (sUIGL*)self->UI,
-                                                          0);
-#else
-    cOVStateHUD1P* hudState = new ("cOVStateHUD1P", 0, 0) cOVStateHUD1P(self->UI);
-#endif /* RETAIL_VTABLES */
-#if RETAIL_VTABLES
-    st->mode = 5;
-    cUIStateStack_pushExplicit(((sUIGL*)self->UI)->stack, st);
-#else
-    hudState->mAttrBits.mMode = 5;
-    ((cUIStateStack*)((sUIGL*)self->UI)->stack)->pushExplicit(hudState);
-#endif /* RETAIL_VTABLES */
-    self->mPreloadingState = 0;
-    self->mPrevState = 0;
-    self->mCurrentState = 0;
-    self->mPreloadStateID = 0;
-    self->mPendingPreloadStateID = 0;
-    self->mPrevStateID = 0;
-    self->mCurrentStateID = 0;
-    self->mPendingStateID = 0;
-    self->mPendingStateStartupFlag = 0;
-    cGameState_mpGame = (self);
-    if (replay != 0) {
-        self->Replay->setReplayPadNum(gReplayPadNum);
-        self->setState(0x10, 0, 0);
+    UI = new ("UIEngine", 0, 0) cUIEngine;
+    UI->setLocaleInterface(SSXApp->FELocale);
+    const char uifilename[] = "data/ui/ov"; // never read
+    UI->loadFile("data/ui/ov");
+    UI->setInput(new ("OVUIInput", 0, 0) cFEInput);
+    UI->setSoundInterface(new ("OVUISound", 0, 0) cOVSound);
+    UI->setFontInterface(SSXApp->Fonts);
+    cOVStateHUD1P* pState = new ("cOVStateHUD1P", 0, 0) cOVStateHUD1P(UI, 0);
+    pState->mAttrBits.mMode = 5;
+    UI->mStateStack.pushExplicit(pState);
+    mPreloadingState = 0;
+    mPrevState = 0;
+    mCurrentState = 0;
+    mPreloadStateID = 0;
+    mPendingPreloadStateID = 0;
+    mPrevStateID = 0;
+    mCurrentStateID = 0;
+    mPendingStateID = 0;
+    mPendingStateStartupFlag = 0;
+    cGameState::mpGame = this;
+    if (gotoReplay) {
+        Replay->setReplayPadNum(gReplayPadNum);
+        setState(kGFSM_ReplayStart, 0, false);
     } else {
-        self->setPreloadState(10);
+        setPreloadState(kGFSM_TrackStart);
         do {
-            self->updateState();
+            updateState();
             THREAD_yield(0);
-        } while (!self->isPreloadedStateReady());
+        } while (!isPreloadedStateReady());
         if (cGameComm_mGameComm != 0)
             cGameComm_mGameComm->syncWait();
-        if (cBENewRaceInterface_newRace.cGamePath == 0)
-            self->setState(10, 0, 0);
+        if (cBENewRaceInterface_newRace.cGamePath == 0) // the two branches are the same in retail
+            setState(kGFSM_TrackStart, 0, false);
         else
-            self->setState(10, 0, 0);
+            setState(kGFSM_TrackStart, 0, false);
     }
-#if RETAIL_VTABLES
-    sNamedGL* objNode = (sNamedGL*)operator new(20, "AIVisualEffectsMan", 0, 0);
-    cObjNode_cObjNode1(objNode, 6);
-    objNode->vtbl = cAIVisualEffectsObjNode_vtbl;
-    void* result = cAIVisualEffectsMan_construct();
-    self->AIVisualEffectsMan = (cAIVisualEffectsObjNode*)objNode;
-    objNode->obj = result;
-    objNode = (sNamedGL*)operator new(20, "VisualEffectsMan", 0, 0);
-    cObjNode_cObjNode1(objNode, 3);
-    objNode->vtbl = cVisualEffectsObjNode_vtbl;
-    result = cVisualEffectsMan_construct();
-    self->VisualEffectsMan = (cVisualEffectsObjNode*)objNode;
-    objNode->obj = result;
-    objNode = (sNamedGL*)operator new(20, "SSXStatsMan", 0, 0);
-    cObjNode_cObjNode1(objNode, 4);
-    objNode->vtbl = cSSXStatsObjNode_vtbl;
-    result = cSSXStatsMan_construct();
-    objNode->obj = result;
-    self->SSXStatsMan = (cSSXStatsObjNode*)objNode;
-#else
-    self->AIVisualEffectsMan = new ("AIVisualEffectsMan", 0, 0) cAIVisualEffectsObjNode;
-    self->VisualEffectsMan = new ("VisualEffectsMan", 0, 0) cVisualEffectsObjNode;
-    self->SSXStatsMan = new ("SSXStatsMan", 0, 0) cSSXStatsObjNode;
-#endif /* RETAIL_VTABLES */
+    AIVisualEffectsMan = new ("AIVisualEffectsMan", 0, 0) cAIVisualEffectsObjNode(kBucket_AIEffects);
+    VisualEffectsMan = new ("VisualEffectsMan", 0, 0) cVisualEffectsObjNode(kBucket_Effects);
+    SSXStatsMan = new ("SSXStatsMan", 0, 0) cSSXStatsObjNode(kBucket_Stats);
 }
 #endif
-#if !RETAIL_VTABLES
-/**
- * Host build: the scene-node wrappers' constructors, which cGame_load inlines on the PS2: a cObjNode in the wrapper's
- * bucket, then the manager it drives (built after the node, as retail does).
- */
-cAIVisualEffectsObjNode::cAIVisualEffectsObjNode() : cObjNode(6)
-{
-    AIVisualEffectsMan = (cAIVisualEffectsMan*)cAIVisualEffectsMan_construct();
-}
-
-cVisualEffectsObjNode::cVisualEffectsObjNode() : cObjNode(3)
-{
-    VisualEffectsMan = (cVisualEffectsMan*)cVisualEffectsMan_construct();
-}
-
-cSSXStatsObjNode::cSSXStatsObjNode() : cObjNode(4)
-{
-    SSXStatsMan = (cSSXStatsMan*)cSSXStatsMan_construct();
-}
-#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("main/game", cGame_loadTrack);
 #ifdef SKIP_ASM
-extern "C" char* cBENewRaceInterface_getLocation(void* iface);
-extern "C" void cWorld_load(void* a, const char* name, void* b);
-extern "C" void func_002C2F18(void* p);
-extern "C" cWorldSound* __11cWorldSound(void* p, int a);
-// PORT: cCameraTriggerMan_loadTriggersIfNotStreaming__FPv also receives the path string (passed through in $5)
-void cCameraTriggerMan_loadTriggersIfNotStreaming_F6B0(void* p, const char* s) __asm__("cCameraTriggerMan_loadTriggersIfNotStreaming__FPv");
 #ifdef HOST
 // The host's fog-particle renderer (host/gfx): the PS2 class draws on the scratchpad and the GIF and reads
 // cPS2GraphicsMan's own matrices, which a host renderer does not have. Retail has no factory here.
 cFogParticleMan* cFogParticleMan_construct();
 #endif /* HOST */
 
-struct sElem4_F6B0 {
-    int v;
-    sElem4_F6B0() {}
-};
-
-struct sRow_F6B0 {
-    sElem4_F6B0 e[4];
-    char pad[0xB0 - 0x10];
-    sRow_F6B0() {}
-};
-
-struct sTbl_F6B0 {
-    sRow_F6B0 rows[19];
-    static void* operator new(unsigned int size, const char* tag, unsigned int flags, int d)
-    {
-        return cMemMan_alloc(size, tag, flags, d);
-    }
-    sTbl_F6B0() {}
-};
-
-/**
- * Loads the race's track: opens its big file, loads the world and streams in the start section.
- *
- * Opens "data/worlds/" + name + ".big", where the name is the location's +0x44 string when
- * cBENewRaceInterface::bIsBamLocation is set, otherwise its +0x34 string. It creates the sky box, the section manager,
- * the surface property cache and the world sound. It then activates the location's start section and updates the
- * section manager until that section is in. It also passes the track's ".cam" file to
- * cCameraTriggerMan_loadTriggersIfNotStreaming, and creates the fog particle
- * manager ("cPS2FogParticleMan") and the lens effects manager.
- */
+/** Opens the world's files and streams the section the riders start in. */
 void cGame::loadTrack()
 {
-    void* iface = cBE::getBE()->getInterface(0);
-    cBXString name;
-    if (cBENewRaceInterface::bIsBamLocation != 0) {
-        name = "data/worlds/" + cBXString(cBENewRaceInterface_getLocation(iface) + 0x44);
-    } else {
-        name = "data/worlds/" + cBXString(cBENewRaceInterface_getLocation(iface) + 0x34);
-    }
-    mpTrackBigFile->open((name + ".big").Str, 0);
-    sTbl_F6B0*& tbl = (sTbl_F6B0*&)SurfPropCache;
-    cFogParticleMan*& fogMan = FogMan;
-    cWorld_load(World, name.Str, BXNash);
-    SkyBox = (cSkyBox*)(cSkyBox_cSkyBox(cMemMan_alloc(0x18, "SkyBox", 0, 0)));
+    cBENewRaceInterface* newRace = (cBENewRaceInterface*)cBE::getBE()->getInterface(kInt_Newrace);
+    cBXString bigfilename;
+    if (cBENewRaceInterface::bIsBamLocation)
+        bigfilename = "data/worlds/" + cBXString(newRace->getLocation()->bigfileName);
+    else
+        bigfilename = "data/worlds/" + cBXString(newRace->getLocation()->fileName);
+    mpTrackBigFile->open((bigfilename + ".big").Str, 0);
+    World->load(bigfilename.Str, BXNash);
+    SkyBox = new ("SkyBox", 0, 0) cSkyBox;
     SectionMan = new ("SectionMan", 0, 0) cSectionMan(this);
-    tbl = new ("SurfPropCache", 0, 0) sTbl_F6B0;
-    func_002C2F18(SurfPropCache);
-#if RETAIL_VTABLES
-    WorldSound = __11cWorldSound(cMemMan_alloc(592, "cWorldSound", 0, 0), 0);
-#else
-    WorldSound = new ("cWorldSound", 0, 0) cWorldSound;
-#endif /* RETAIL_VTABLES */
+    SurfPropCache = new ("SurfPropCache", 0, 0) cSurfPropCache;
+    SurfPropCache->init();
+    WorldSound = new ("cWorldSound", 0, 0) cWorldSound(false);
     BXNash->initTheAIFwdDiffCache();
-    cBXString dir;
-    World->m_pWorldCache->m_StreamMan.m_bLimitBandWidth = 0;
-    dir = "data/worlds/" + cBXString(cBENewRaceInterface_getLocation(iface) + 0x34);
-    int id = *(int*)cBENewRaceInterface_getLocation(iface);
-    SectionMan->activate(id, kSMMode_None);
-    SectionMan->m_bTriggerSkySwap = 1;
-    while (!SectionMan->isLoaded(id)) {
+    cBXString filename;
+    World->m_pWorldCache->m_StreamMan.m_bLimitBandWidth = false;
+    filename = "data/worlds/" + cBXString(newRace->getLocation()->fileName);
+    int locationID = newRace->getLocation()->locationID;
+    SectionMan->activate(locationID, kSMMode_None);
+    SectionMan->m_bTriggerSkySwap = true;
+    while (!SectionMan->isLoaded(locationID)) {
         SectionMan->update();
         World->update();
         THREAD_yield(0);
     }
-    World->m_pWorldCache->m_StreamMan.m_bLimitBandWidth = 1;
-    cCameraTriggerMan_loadTriggersIfNotStreaming_F6B0(((char*)&gCamTriggerMan), ("|" + dir + ".cam").Str);
+    World->m_pWorldCache->m_StreamMan.m_bLimitBandWidth = true;
+    gCamTriggerMan.loadTriggersIfNotStreaming(("|" + filename + ".cam").Str);
 #ifdef HOST
-    fogMan = cFogParticleMan_construct();
+    FogMan = cFogParticleMan_construct();
 #else
-    fogMan = new ("cPS2FogParticleMan", 0, 0) cPS2FogParticleMan;
+    FogMan = new ("cPS2FogParticleMan", 0, 0) cPS2FogParticleMan;
 #endif /* HOST */
     LensFxMan = cLensFxMan_construct();
     cRenderStateMan::init();
@@ -858,61 +422,21 @@ void cGame::loadTrack()
 //100%
 INCLUDE_ASM("main/game", cGame_purge);
 #ifdef SKIP_ASM
-// Results block saved across the game teardown (the unit declares it later as int[]).
-
-// Pointer array member with an inline indexer.
-struct sPtrArr_FA98 {
-    cRider* e[1];
-    cRider* at(int i) { return e[i]; }
-};
-
-static inline cRider* GetRider_FA98(int i)
-{
-    return ((sPtrArr_FA98*)(&SSXApp->Game->AI->Riders[0]))->at(i);
-}
-
-struct sElem14_FA98 {
-    int v[5];
-    ~sElem14_FA98() {}
-};
-
-struct sObj20_FA98 {
-    sElem14_FA98 e[8];
-};
-
-/**
- * Tears down a running event: saves the ranked-game records, deletes every game manager and resets the graphics,
- * audio and scripts.
- *
- * Sets the BE state to 0. For a ranked network game it copies each rider's stats (its metrix's Totals; host order
- * by bIsHost) into cBENetworkInterface_networkOpt's MyStats and OpponentStats and submits the network interface. Then:
- * camera-trigger cleanup, GrMan slot 19, the FE async manager (cFEAsyncManager_FlushFEAsyncTextures), every script
- * force-ended; deletes UI and InputSync, returns the cut-scene transitions to regular mode, purges and frees
- * SurfPropCache, deletes SkyBox, FogMan and LensFxMan, purges the paths (cPathSys_purgePaths) and BXNash's AI cache,
- * deletes MenuSys, merges bucket 1 of the bucket manager D_004A5988, then deletes WScriptMan, CrowdMan2d/3d,
- * MultiParticleMan, PlaybackMan and InstanceMan, purges the camera triggers and render states, and deletes ViewMan,
- * AI, Replay, StreamPause, SectionMan, FXLoader, WorldLightMan, World, OcclusionMan, the track BigFile,
- * LoadIndicator (freed only), DebugFont and BXNash. Finally GrMan slots 113 and 50 (the box texture mBoxTextureID),
- * cGraphicsMan_PurgeTextures and cIrradianceDataBase_Purge, SSXApp->Game = 0, WorldSound deleted, the world triggers reset, the in-game
- * audio de-initialised and purged, the script engine purged, and cPauseState_StackIdx and the word at cAppMan_TheAppMan + 0x34
- * cleared.
- */
+/** Sends an online event's result to the back end, then takes everything apart that load built. */
 void cGame::purge()
 {
     cBE::setState(0);
-    cBEInterface* iface = SSXApp->BE->getInterface(7);
-    if (cBENetworkInterface_networkOpt.bIsNetworkGame != 0 && cBENetworkInterface_networkOpt.bIsRankedGame != 0) {
-        int which = cBENetworkInterface_networkOpt.bIsHost;
-        int other = which != 0;
-        cBENetworkInterface_networkOpt.MyStats = GetRider_FA98(which == 0)->mMetrix->Totals;
-        cBENetworkInterface_networkOpt.OpponentStats = GetRider_FA98(other)->mMetrix->Totals;
-        iface->submit();
+    cBEInterface* network = SSXApp->BE->getInterface(kInt_Network);
+    if (cBENetworkInterface_networkOpt.bIsNetworkGame && cBENetworkInterface_networkOpt.bIsRankedGame) {
+        // The host is rider 0 on both machines.
+        int isHost = cBENetworkInterface_networkOpt.bIsHost;
+        int opponent = isHost != 0;
+        cBENetworkInterface_networkOpt.MyStats = SSXApp->Game->AI->getRider(isHost == 0)->mMetrix->Totals;
+        cBENetworkInterface_networkOpt.OpponentStats = SSXApp->Game->AI->getRider(opponent)->mMetrix->Totals;
+        network->submit();
     }
     gCamTriggerMan.cleanupOnExit();
-    {
-        cPS2GraphicsMan* be = GrMan;
-        be->FlushRenderer();
-    }
+    GrMan->FlushRenderer();
     SSXApp->mFEAsyncManager->FlushFEAsyncTextures();
     ScriptEngine->ForceEndScriptsAll();
     delete UI;
@@ -927,9 +451,8 @@ void cGame::purge()
     ((cPathSys*)gPaths)->purgePaths();
     BXNash->purgeTheAIFwdDiffCache();
     delete MenuSys;
-    cBucketMan* bm = (cBucketMan*)(&gBucketMan_gl);
-    bm->mergeBucket(1);
-    bm->purge();
+    gBucketMan.mergeBucket(kBucket_WorldObjects);
+    gBucketMan.purge();
     delete WScriptMan;
     delete CrowdMan2d;
     delete CrowdMan3d;
@@ -943,30 +466,19 @@ void cGame::purge()
     delete Replay;
     delete StreamPause;
     delete SectionMan;
-    if (FXLoader != 0) cFXLoader__cFXLoader((int*)FXLoader, 3);
+    if (FXLoader != 0)
+        cFXLoader__cFXLoader(FXLoader, 3);
     delete WorldLightMan;
     delete World;
     delete OcclusionMan;
     delete mpTrackBigFile;
     operator_delete((int*)LoadIndicator);
     delete DebugFont;
-    {
-        sObj20_FA98* nash = (sObj20_FA98*)BXNash;
-        if (nash != 0) {
-            nash->~sObj20_FA98();
-            operator_delete((int*)nash);
-        }
-    }
-    {
-        cPS2GraphicsMan* be = GrMan;
-        be->PurgeCharModels();
-    }
-    {
-        cPS2GraphicsMan* be = GrMan;
-        be->RemoveTexture(mBoxTextureID);
-    }
+    delete BXNash;
+    GrMan->PurgeCharModels();
+    GrMan->RemoveTexture(mBoxTextureID);
     GrMan->PurgeTextures();
-    ((cIrradianceDataBase*)cIrradianceDataBase_TheDataBase)->Purge();
+    cIrradianceDataBase::TheDataBase.Purge();
     SSXApp->Game = 0;
     delete WorldSound;
     gWorldTriggerManager->Reset();
@@ -975,7 +487,7 @@ void cGame::purge()
     gSSXAudio->InGamePurge();
     ScriptEngine->Purge();
     cGarbageMan::Purge();
-    cPauseState_StackIdx = 0;
+    cPauseState::StackIdx = 0;
     cAppMan_TheAppMan->mLock30Fps = 0;
 }
 #endif
@@ -983,20 +495,11 @@ void cGame::purge()
 //100%
 INCLUDE_ASM("main/game", cGame_gainFocus);
 #ifdef SKIP_ASM
-/**
- * Makes the game the active module again: refreshes the locale, the load indicator, the script engine and the
- * world.
- *
- * It also clears the PDA overlay template, calls helpers on the graphics manager, the world trigger manager
- * and the audio system, and turns the screen effects back on (cDepthFog::m_Enable, the screen tint,
- * cLightGlow::m_Enable).
- */
 void cGame::gainFocus()
 {
     SSXApp->FELocale->unloadFE();
-    cBXLoadIndicator* loadIndicator = LoadIndicator;
     cOVStateManager_mpPDATemplate = 0;
-    loadIndicator->Init();
+    LoadIndicator->Init();
     ScriptEngine->Init();
     cBezierMan_TheBezierMan->ClearPatches();
     cBezierMan_TheBezierMan->Reset();
@@ -1013,24 +516,15 @@ void cGame::gainFocus()
 //100%
 INCLUDE_ASM("main/game", cGame_resetWorld);
 #ifdef SKIP_ASM
-// The unit declares gBucketMan later as sGp2898 (8 bytes); bind a small-data alias here.
-extern char gBucketMan_bm __asm__("gBucketMan");
-
-/**
- * Resets the world for a new run: playback, missions, update buckets 1 and 8, the AI focus, avalanches and
- * the map.
- *
- * It then reruns the global world scripts and sets the missions up again.
- */
+/** Puts the mountain back as it was at the start, and starts its scripts and missions again. */
 void cGame::resetWorld()
 {
-    cBucketMan* bm = (cBucketMan*)(&gBucketMan_bm);
     PlaybackMan->restart();
     WScriptMan->initMissions();
-    bm->mergeBucket(1);
-    bm->purgeBucket(1);
-    bm->purgeBucket(8);
-    AI->FocusMan->reset();
+    gBucketMan.mergeBucket(kBucket_WorldObjects);
+    gBucketMan.purgeBucket(kBucket_WorldObjects);
+    gBucketMan.purgeBucket(8);
+    AI->getFocusMan()->reset();
     cAvalanche::reset();
     World->resetMap();
     cWScriptMan::TheWScriptMan->runGlobalScripts();
@@ -1041,25 +535,14 @@ void cGame::resetWorld()
 //100%
 INCLUDE_ASM("main/game", cGame_partialRestart);
 #ifdef SKIP_ASM
-int GetHashValue32(const char* s) __asm__("GetHashValue32__FPc");
-
-
-/**
- * Restarts the race without reloading: resets playback, missions, buckets, riders (AI slot 5 with 3) and
- * avalanches.
- *
- * It also snaps the views and resets the map, the replay, the script engine, the crowds and the particles. It
- * tells the UI state found by str_hud_c's hash about it (slot 24 with 7), and reruns the global world
- * scripts and the mission setup. Last, it calls cSSXAudio_PartialRestart on the audio system (On Tour PartialRestart).
- */
+/** Everything a restart puts back but the game mode, the boost and the state: a new heat needs those as they are. */
 void cGame::partialRestart()
 {
-    cBucketMan* bm = (cBucketMan*)(&gBucketMan_bm);
     PlaybackMan->restart();
     WScriptMan->initMissions();
-    bm->mergeBucket(1);
-    bm->purgeBucket(1);
-    bm->purgeBucket(8);
+    gBucketMan.mergeBucket(kBucket_WorldObjects);
+    gBucketMan.purgeBucket(kBucket_WorldObjects);
+    gBucketMan.purgeBucket(8);
     AI->restart(AIS_PreRace);
     cAvalanche::reset();
     ViewMan->snapAll();
@@ -1070,48 +553,26 @@ void cGame::partialRestart()
     CrowdMan2d->restart();
     CrowdMan3d->clearAllBlocks();
     MultiParticleMan->reset();
-    cUIStateStack* list = &UI->mStateStack;
-    cUIState* hudState = (cUIState*)((char*)list->findState(GetHashValue32("hud")));
-    if (((char*)hudState) != 0) {
-        hudState->handleEvent(7, 0);
-    }
+    cUIState* hud = UI->mStateStack.findState(GetHashValue32("hud"));
+    if (hud != 0)
+        hud->handleEvent(7, 0);
     cWScriptMan::TheWScriptMan->runGlobalScripts();
     WScriptMan->setupMissions();
     cAudioInterface_bxAudio()->PartialRestart();
 }
 #endif
 
-//100% - objdiff report; single-function view differs only in a relocation name
+//100%
 INCLUDE_ASM("main/game", cGame_restart);
 #ifdef SKIP_ASM
-// Inline copies of cAI::getNumRiders() / cAI::getRider(int) (EA's header has them inline: On Tour inlines both into
-// several all_in_one units; retail's out-of-line copies are cAI_getNumRiders / cAI_getRider).
-static inline int aiNumRiders(cAI* ai)
-{
-    return ai->NumberOfRidersAllocated;
-}
-
-static inline cRider* aiRider(cAI* ai, int i)
-{
-    return ai->Riders[i];
-}
-
-/**
- * Restarts the current event from the start.
- *
- * Runs cGame_partialRestart() and cGameModeMan_restartHeat(), clears every allocated rider's BoostPowerBar (which the
- * game-mode code sets to 0.7, 0.35 or 0 by the player's place), switches the game to state 1 at once
- * (cGame_setState(self, 1, 2, 1)), and calls cSSXAudio_RestartEvent() on the audio system.
- */
+/** Restarts the event from its opening. A boost won by the last heat's place is lost. */
 void cGame::restart()
 {
     partialRestart();
     SSXApp->GameModeMan->restartHeat();
-    int i;
-    for (i = 0; i < aiNumRiders(AI); i++) {
-        aiRider(AI, i)->BoostPowerBar = 0.0f;
-    }
-    setState(1, 2, 1);
+    for (int i = 0; i < AI->getNumRiders(); i++)
+        AI->getRider(i)->BoostPowerBar = 0.0f;
+    setState(kGFSM_EventStart, cGFEventStartState::keStartUpFlag_Restart, true);
     cAudioInterface_bxAudio()->RestartEvent();
 }
 #endif
@@ -1119,137 +580,71 @@ void cGame::restart()
 //100%
 INCLUDE_ASM("main/game", cGame_sectionLoaded);
 #ifdef SKIP_ASM
-/**
- * Called when a world section finishes loading: invalidates a cached value of the AI's focus manager.
- *
- * When the AI (+0xC) and its focus manager (+0xA4, On Tour FocusMan) exist, sets the manager's +0xD0 to -1. The
- * loaded section's id, passed by cSectionMan_update, is not used.
- */
-void cGame::sectionLoaded()
+/** The new ground may change what the riders look at: the focus manager has to look again. */
+void cGame::sectionLoaded(unsigned int)
 {
-    cAI* gameAI = AI;
-    if (gameAI != 0) {
-        cFocusMan* focusMan = gameAI->FocusMan;
-        if (((void*)focusMan) != 0) {
-            focusMan->LastUpdateTick = -1;
-        }
-    }
+    if (AI != 0 && AI->getFocusMan() != 0)
+        AI->getFocusMan()->LastUpdateTick = -1;
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/game", cGame_sectionUnloading);
 #ifdef SKIP_ASM
-extern "C" void cCrowdMan3d_removeSectionMembers(void* self, int arg);
-extern "C" void cMultiParticleMan_unloadSection(void* self, int arg);
-
-/**
- * Removes everything that belongs to a world section that is about to unload.
- *
- * The section's crowds, particles and update-bucket entries (buckets 1 and 8) go first. It then clears the AI
- * focus manager for the section and for 0x80 (cFocusMan_purgesection), and unloads the section's world scripts.
- *
- * @param id  the section id (On Tour sectionId)
- */
-void cGame::sectionUnloading(unsigned int id)
+/** Removes all that stands in, or points into, a section that is about to go. */
+void cGame::sectionUnloading(unsigned int sectionId)
 {
-    cBucketMan* bm = (cBucketMan*)(&gBucketMan_bm);
-    cRailManNode_unloadSection(id);
-    ((cCrowdMan2d*)TheCrowdMan2d)->releaseSectionQuads(id);
-    cCrowdMan3d_removeSectionMembers(TheCrowdMan3d, id);
-    cMultiParticleMan_unloadSection(cMultiParticleMan::TheMultiParticleMan, id);
-    bm->mergeBucket(1);
-    bm->purgeBucket1(1, id);
-    bm->purgeBucket1(8, id);
-    cAI* gameAI = AI;
-    if (gameAI != 0) {
-        cFocusMan* focusMan = gameAI->FocusMan;
-        if (focusMan != 0) {
-            focusMan->purgesection(id);
-            AI->FocusMan->purgesection(0x80);
-        }
+    cRailManNode_unloadSection(sectionId);
+    TheCrowdMan2d->releaseSectionQuads(sectionId);
+    TheCrowdMan3d->removeSectionMembers(sectionId);
+    cMultiParticleMan::TheMultiParticleMan->unloadSection(sectionId);
+    gBucketMan.mergeBucket(kBucket_WorldObjects);
+    gBucketMan.purgeBucket1(kBucket_WorldObjects, sectionId);
+    gBucketMan.purgeBucket1(8, sectionId);
+    if (AI != 0 && AI->getFocusMan() != 0) {
+        AI->getFocusMan()->purgesection(sectionId);
+        AI->getFocusMan()->purgesection(0x80);
     }
-    WScriptMan->unloadSection(id);
+    WScriptMan->unloadSection(sectionId);
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/game", cGame_loadWScriptManSection);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-
-
-
-static inline bool isSectionLoaded_0430(cWScriptCache* c, int sectionId)
-{
-    return (c->mpCache)[sectionId].mState >= 2 && ((void*)(c->mpCache)[sectionId].mpScriptHeader) != 0;
-}
-
-/**
- * Runs a world section's scripts once they are loaded: calls cWScriptMan_loadSection on cWScriptMan::TheWScriptMan
- * with the section id.
- *
- * Does nothing while the world's script cache (cWorld_m_pTheWorld->m_pWScriptCache) holds the section in a state below
- * 2 or without data. cPS2ChunkResolve_resolve calls it when a section's chunk resolves.
- *
- * @param sectionId  the world section
- */
+/** Starts a section's scripts, if they have been loaded already. */
 void cGame::loadWScriptManSection(unsigned int sectionId)
 {
-    if (isSectionLoaded_0430(cWorld_m_pTheWorld->m_pWScriptCache, sectionId)) {
+    if (cWorld_m_pTheWorld->m_pWScriptCache->isLoaded(sectionId))
         cWScriptMan::TheWScriptMan->loadSection(sectionId);
-    }
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/game", cGame_exit);
 #ifdef SKIP_ASM
-/**
- * Leaves the in-game module and queues the next app module.
- *
- * Stops the auto replay, sets game state 6, shuts down the online game-comm object (cGameComm_gameExit) and the
- * DirtySock object in VoipMan when they exist. Despite the parameter name, a nonzero @p toFrontEnd queues a
- * cPreGameLoadScreen (used after choosing a new event in-game), and 0 queues the "PreFELoad" module, which
- * probably loads the front end.
- *
- * @param toFrontEnd  nonzero for the pre-game load screen, 0 for the "PreFELoad" module
- */
-void cGame::exit(int toFrontEnd)
+/** Leaves for the front end or, with @p reEntry, for the load of another event. */
+void cGame::exit(bool reEntry)
 {
     Replay->stopAutoReplay();
-    setState(6, 0, 0);
-    if (cGameComm_mGameComm != 0) {
+    setState(kGFSM_End, 0, false);
+    if (cGameComm_mGameComm != 0)
         cGameComm_mGameComm->gameExit();
-    }
-    if (VoipMan != 0) {
-        ((cVoipMan*)VoipMan)->disconnect();
-    }
-    if (toFrontEnd != 0) {
+    if (VoipMan != 0)
+        VoipMan->disconnect();
+    if (reEntry)
         SSXApp->setNextModule(new ("PreGameLoadScreen", 0x100, 0) cPreGameLoadScreen);
-    } else {
+    else
         SSXApp->setNextModule(new ("PreFELoad", 0x100, 0) cPreFELoadScreen);
-    }
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/game", cGame_startReplay);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-
-
-/**
- * Starts replay playback, the mirror of cGame_stopReplay.
- *
- * Pushes pause state 8 (cPauseState_Stack[++cPauseState_StackIdx] = 8) and sets cPauseState_Flags to that state's flags
- * (cPauseState_FlagsTable[8]), starts the replay (+0x28) with cReplay_startReplay(replay, 0, 0, 0) and calls
- * cMenuSys_activate (On Tour cMenuSys::activate) with 0 on the menu system (+0xA4). The pause stack index is not checked.
- */
 void cGame::startReplay()
 {
-    cPauseState_Stack[++cPauseState_StackIdx] = 8;
-    cPauseState_Flags = cPauseState_FlagsTable[8];
+    cPauseState::push(kPauseState_Replay);
     Replay->startReplay(0, false, false);
     MenuSys->activate(0);
 }
@@ -1258,377 +653,73 @@ void cGame::startReplay()
 //100%
 INCLUDE_ASM("main/game", cGame_stopReplay);
 #ifdef SKIP_ASM
-/**
- * Ends replay playback and returns to the pause menu state that was active before it.
- *
- * Stops the replay (+0x28), calls cMenuSys_activate (On Tour cMenuSys::activate) with 1 and cMenuSys_popMenu
- * (cMenuSys::popMenu) on the menu system (+0xA4), then pops the pause stack (cPauseState_StackIdx index into cPauseState_Stack)
- * and restores cPauseState_Flags from cPauseState_FlagsTable. The stack index is not checked (On Tour asserts it is > 0).
- */
 void cGame::stopReplay()
 {
     Replay->stopReplay();
     MenuSys->activate(1);
     MenuSys->popMenu();
-    cPauseState_Flags = cPauseState_FlagsTable[cPauseState_Stack[--cPauseState_StackIdx]];
+    cPauseState::pop();
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/game", cGame_renderBuckets);
 #ifdef SKIP_ASM
-extern cBucketMan gBucketMan; // target: raw $gp+0x2898 (splat doesn't symbolize it)
-
-/**
- * Renders the six game buckets listed in gRenderBuckets, in order, with cBucketMan_renderBucket on gBucketMan.
- *
- * cGame_render calls it in each of its three render paths.
- */
 void cGame::renderBuckets()
 {
-    int i;
-    cBucketMan* mgr = &gBucketMan;
-    for (i = 0; i < 6; i++) {
-        mgr->renderBucket(gRenderBuckets[i]);
-    }
+    for (int i = 0; i < 6; i++)
+        gBucketMan.renderBucket(gRenderBuckets[i]);
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/game", cGame_getTransitionMan__FPvi);
 #ifdef SKIP_ASM
-/**
- * Returns the game's transition manager for one view: TransitionMan[@p i] (+0x5C).
- *
- * @param i  the view (player) index, 0 or 1
- * @return the cTransitionMan
- */
-cTransitionMan* cGame::getTransitionMan(int i)
+cTransitionMan* cGame::getTransitionMan(int viewIndex)
 {
-    return TransitionMan[i];
+    return TransitionMan[viewIndex];
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/game", cGame_getSplashManager__FPvi);
 #ifdef SKIP_ASM
-/**
- * Returns the game's splash manager for one view: SplashManager[@p i] (+0x68).
- *
- * @param i  the view (player) index, 0 or 1
- * @return the cSplashManager
- */
-cSplashManager* cGame::getSplashManager(int i)
+cSplashManager* cGame::getSplashManager(int viewIndex)
 {
-    return SplashManager[i];
+    return SplashManager[viewIndex];
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/game", cGame_update);
 #ifdef SKIP_ASM
-// PORT: the unit defines cGame_activatePauseMenu(char* self); this caller passes a second argument (a1 = 0).
-extern "C" int cGame_activatePauseMenu_pi(void* self, int a) __asm__("cGame_activatePauseMenu");
-int cOVStateManager_pauseOverlayActive_view(void) __asm__("cOVStateManager_pauseOverlayActive");
-extern "C" void NetConnIdle(void);
-
-extern void* PadCache_view __asm__("PadCache");
-extern unsigned int cOVState_MESSAGECENTER_openRequest;
-
-
-
-
-static inline void pushState_2306B8(int state)
-{
-    cPauseState_Stack[++cPauseState_StackIdx] = state;
-    cPauseState_Flags = cPauseState_FlagsTable[state];
-}
-
-static inline int inRace_2306B8(int s)
-{
-    if (s != 0 && s < 10) {
-        return 1;
-    }
-    return 0;
-}
-
-static inline int paused_2306B8(void)
-{
-    return cPauseState_Flags & 1;
-}
-
-static inline int notPlaying_2306B8(char* pb)
-{
-    return *(int*)(pb + 0x70) != 1;
-}
-
-static inline int notMode3_2306B8(int s)
-{
-    return s != 3;
-}
-
-// EA's inline accessors (the preview's cGameViewMan::getNumGameViews / getGameView, cAI::getNumRiders / getRider):
-// reading through them reloads the manager pointer in the loops below.
-static inline unsigned int NumViews_2306B8(cGameViewMan* viewMan)
-{
-    return viewMan->m_uiNumView;
-}
-
-static inline cCamera* View_2306B8(cGameViewMan* viewMan, unsigned int i)
-{
-    return viewMan->PlayerCamera[i];
-}
-
-static inline int NumRiders_2306B8(cAI* ai)
-{
-    return ai->NumberOfRidersAllocated;
-}
-
-static inline cRider* Rider_2306B8(cAI* ai, int i)
-{
-    return ai->Riders[i];
-}
-
-static inline int canUpdate_2306B8(cGame* self)
-{
-    if ((int)SSXApp->LoadingModule != 0) {
-        self->IsEnding = 1;
-        return 0;
-    }
-    return 1;
-}
-
-static inline int updatePause_2306B8(cGame* self)
-{
-#ifdef HOST
-    int forced = 0;
-    PC_HOOK(stream_pause, self, &forced); // PC: a re-simulated frame repeats its first run's pause (pc/net/rollback)
-    if (forced != 2
-        && (forced == 1 || self->ViewMan->isStreamReady() == 0
-            || self->SectionMan->m_bStreamReady == 0)) {
-#else
-    if (self->ViewMan->isStreamReady() == 0 || self->SectionMan->m_bStreamReady == 0) {
-#endif /* HOST */
-        self->World->m_pWorldCache->m_StreamMan.m_bLimitBandWidth = 0;
-        self->World->update();
-        self->ViewMan->updateAll();
-        if (self->SectionMan->m_bStreamReady == 0) {
-            self->updateState();
-            self->SectionMan->update();
-        }
-        if (self->IsStreamPaused == 0 && self->ViewMan->isStreamReady() == 0) {
-            self->m_bFlushStreamer = 1;
-        }
-        self->IsStreamPaused = 1;
-        if (self->m_bFlushStreamer != 0) {
-#ifdef HOST
-            if (forced != 1) // a re-simulated pause skips the streamer flush (page work)
-#endif /* HOST */
-            {
-                cPS2GraphicsMan* ps2GraphicsMan = GrMan;
-                ps2GraphicsMan->FlushRenderer();
-                self->ViewMan->updateStreamFocus();
-                self->World->m_pWorldCache->flushInActivePages();
-            }
-            self->m_bFlushStreamer = 0;
-        }
-        return 0;
-    }
-    self->World->m_pWorldCache->m_StreamMan.m_bLimitBandWidth = 1;
-    self->IsStreamPaused = 0;
-    self->m_bFlushStreamer = 0;
-    self->World->update();
-    self->SectionMan->update();
-    return 1;
-}
-
-static inline int updateState_2306B8(cGame* self)
-{
-    if (self->MenuSys->isActive() == 0) {
-        cWScriptMan* q = self->WScriptMan;
-        tMissionMenuQueue* list = &q->MissionMenuQueue;
-        if (q->MissionMenuQueue.Current != q->MissionMenuQueue.Next) {
-            int* e = (int*)list->getEntry();
-            if (e[1] == 8) {
-                cOVStateManager_triggerOverlay(0x1D);
-                pushState_2306B8(3);
-                cAudioInterface_bxAudio()->PlayIconSound(keIcon_Mission, 0, 1.0f);
-                return 0;
-            }
-            if (e[1] == 9) {
-                self->WScriptMan->doMissionCmd(e[0], 5, e[2]);
-                if (self->UI->mStateStack.findState(GetHashValue32("90bc_fail")) == 0) {
-                    cOVStateManager_triggerOverlay(0x1E);
-                    pushState_2306B8(3);
-                    self->UI->update();
-                } else {
-                    cWScriptMan::TheWScriptMan->MissionMenuQueue.getNextEntry();
-                }
-                return 0;
-            }
-        }
-    }
-    if (~cOVState_MESSAGECENTER_openRequest != 0) {
-        cOVStateManager_triggerOverlay(0x22);
-        pushState_2306B8(12);
-        cOVState_MESSAGECENTER_openRequest = 0xFFFFFFFF;
-        cAudioInterface_bxAudio()->StopRiderLoops();
-        return 0;
-    }
-    if (self->MenuSys->isActive() != 0) {
-        self->UI->update();
-        self->MenuSys->input();
-        return 0;
-    }
-    if (cGame_activatePauseMenu_pi(self, 0) != 0 && !inRace_2306B8(*((int*)self->Replay))
-        && notPlaying_2306B8(((char*)self->PlaybackMan)) && cOVStateManager_allowPauseMenu() != 0) {
-        ((cPadCache*)PadCache_view)->clearAllVibrations();
-        cOVStateManager_triggerPauseMenu();
-        pushState_2306B8(2);
-        {
-            self->UI->mpInput->setPadNum(*(unsigned char*)&self->PauseOwner);
-        }
-        if (PC_HOOK_HANDLED(pause_open, self)) // PC: online, the race runs on under the menu (pc/net/pause.cpp)
-            return 1;
-        cAudioInterface_bxAudio()->PauseAudio();
-        cAudioInterface_bxAudio()->PlayPauseSound();
-        return 0;
-    }
-    {
-        int wasPaused = paused_2306B8();
-        self->UI->update();
-        // PC: online, the open pause menu does not stop the race (pc/net/pause.cpp)
-        if (cOVStateManager_pauseOverlayActive_view() == 0 || PC_HOOK_HANDLED(pause_live, self)) {
-            self->PlaybackMan->update();
-            if (self->MenuSys->isActive() != 0) {
-                return 0;
-            }
-            if (wasPaused && !paused_2306B8()) {
-                return 0;
-            }
-            return 1;
-        }
-        return 0;
-    }
-}
-
-/**
- * Runs one game frame: streaming, the current game state, the update buckets, the AI, the views and the world
- * sound.
- *
- * While the views or the section manager are not ready, it only keeps streaming and the views going. Mission
- * overlays, the debug menu and the pause menu can take the frame first (they push a pause state). The pause
- * flags (cPauseState_Flags), the replay and the playback can skip the simulation buckets; then only buckets 5, 3 and
- * 4 run. Every frame also updates the network, the front-end async manager and the load indicator.
- */
+/** One tick of the game. What holds it (a fade, the streamer, a menu) returns false and ends the tick there. */
 void cGame::update()
 {
     if (PC_HOOK_HANDLED(race_hold, this)) // PC: a descriptor race's load barrier, its intro's end (pc/net/race.cpp)
         return;
     PC_HOOK(update_begin, this); // PC: online rollback's frame boundary: snapshots, the sync test (pc/net/rollback.cpp)
-    if (ViewMan->m_uiNumView >= 2) {
+    // 30 pictures a second with two views, and where the world painter asks for it (a sky box rotation of 1).
+    if (ViewMan->getNumView() >= cGameViewMan::kTwoViews)
         cAppMan_TheAppMan->mLock30Fps = 1;
-    } else {
-        cAppMan_TheAppMan->mLock30Fps = cRenderStateMan::SkyBoxRotation(6) > 0.9f;
-    }
+    else
+        cAppMan_TheAppMan->mLock30Fps = cRenderStateMan::SkyBoxRotation(eRSCamera0) > 0.9f;
     PC_HOOK(game_lock30fps, &cAppMan_TheAppMan->mLock30Fps, ViewMan->m_uiNumView); // PC: pc/framerate.cpp
-    if (cGameComm_mGameComm != 0) {
-        cGameComm_mGameComm->update();
-    }
+    preUpdateOnline();
     ScriptEngine->UpdateLoad();
-    cFadeScreen::update();
-    if (canUpdate_2306B8((this)) && updatePause_2306B8((this))) {
-        if ((char*)InputSync != 0) {
+    if (updateScreenFade() && updateStreamLoading()) {
+        if (InputSync != 0)
             InputSync->preupdate();
+        if (updateUI()) {
+            updateAI();
+            updateVibration();
         }
-        cOVStateManager_update();
-        if (updateState_2306B8((this))) {
-            int skip;
-            if ((char*)InputSync == 0 || InputSync->aiinputready() != 0) {
-                if (mCurrentStateID == kGFSM_Gate) {
-                    updateState();
-                    gBucketMan.mergeBucket(1);
-                } else {
-                    updateState();
-                }
-                if (!paused_2306B8()) {
-                    Replay->update();
-                }
-                if (Replay->isPauseAI() == 0 && !(cPauseState_Flags & 8)) {
-                    ScriptEngine->Update();
-                }
-            }
-            skip = 0;
-            if ((cPauseState_Flags & 1) || Replay->isPauseAI() != 0) {
-                skip = 1;
-            }
-            if (!skip) {
-                if (((char*)InputSync != 0 && InputSync->aiupdate() == 0)
-                    || PlaybackMan->isPauseAI() != 0) {
-                    skip = 1;
-                }
-            }
-            if (!skip) {
-                if (!(cPauseState_Flags & 2)) {
-                    gBucketMan.updateBucket(1);
-                }
-                gBucketMan.updateBucket(5);
-                gBucketMan.updateBucket(6);
-                if (!(cPauseState_Flags & 2)) {
-                    gBucketMan.applyBucket(1);
-                }
-                PC_HOOK(tick_input, this); // PC: the pads as this AI tick reads them (pc/record/inputrecord.cpp)
-                AI->update();
-                if (!(cPauseState_Flags & 0x10)) {
-                    gBucketMan.updateBucket(2);
-                }
-                if (!(cPauseState_Flags & 4)) {
-                    gBucketMan.updateBucket(3);
-                }
-                WScriptMan->update();
-                CrowdMan2d->update();
-                CrowdMan3d->update();
-                MultiParticleMan->update();
-                gBucketMan.mergeBucket(1);
-                PC_HOOK(tick_end, this); // PC: the tick's state hash (pc/net/statehash.cpp)
-            } else {
-                gBucketMan.updateBucket(5);
-                if (!(cPauseState_Flags & 4)) {
-                    gBucketMan.updateBucket(3);
-                }
-            }
-            gBucketMan.updateBucket(4);
-            {
-                int replayState = *((int*)(char*)Replay);
-                if (!inRace_2306B8(replayState) || notMode3_2306B8(replayState)) {
-                    ViewMan->updateAll();
-                }
-            }
-            (mUpdateTick)++;
-            {
-                unsigned int i;
-                for (i = 0; i < NumViews_2306B8(ViewMan); i++) {
-                    WorldSound->TriggerWorldAudio(*(const t4Vector*)(&View_2306B8(ViewMan, i)->Pose), i);
-                }
-            }
-            {
-                int i;
-                for (i = 0; i < NumRiders_2306B8(AI); i++) {
-                    cRider* rider = Rider_2306B8(AI, i);
-                    rider->vibrationUpdate();
-                }
-            }
-        }
-        if ((char*)InputSync != 0) {
+        if (InputSync != 0)
             InputSync->postupdate();
-        }
     }
-    if (cCommSystem_mCommSystem != 0) {
-        NetConnIdle();
-    }
-    if ((void*)SSXApp->mFEAsyncManager != 0) {
+    postUpdateOnline();
+    if (SSXApp->mFEAsyncManager != 0)
         SSXApp->mFEAsyncManager->Update();
-    }
     updateTimedMessages();
     LoadIndicator->Update();
     PC_HOOK(update_end, this); // PC: online rollback's frame end: the frame's sound calls (pc/net/sndseam.cpp)
@@ -1638,9 +729,6 @@ void cGame::update()
 //100%
 INCLUDE_ASM("main/game", func_00230E90);
 #ifdef SKIP_ASM
-/**
- * Does nothing: an empty function that returns at once. Nothing in the build references it.
- */
 extern "C" void func_00230E90(void) {
 
 }
@@ -1649,30 +737,15 @@ extern "C" void func_00230E90(void) {
 //100%
 INCLUDE_ASM("main/game", cGame_loseFocus);
 #ifdef SKIP_ASM
-// tRGB with On Tour's tRGB(float red, float green, float blue) constructor, for the temporary colour.
-struct tRGBInit : tRGB {
-    tRGBInit(float r, float g, float b) { R = r; G = g; B = b; }
-};
-
-
-/**
- * Lets the game give up focus, once the stream pause (cStreamPause::Flush) and the screen fade allow it.
- *
- * On success it sets a black screen clear colour, sets the graphics manager's view count (cGraphicsMan::mNumViews)
- * to 1, turns the screen effects off, and calls helpers on the script engine and the load indicator.
- *
- * @return true when focus was given up, false while the stream pause or the fade is still busy
- */
+/** @return false while the streamer is still busy or the picture still fades; the application then asks again. */
 bool cGame::loseFocus()
 {
-    if (!StreamPause->Flush()) {
+    if (!StreamPause->Flush())
         return false;
-    }
-    if (!cFadeScreen::loseFocus()) {
+    if (!cFadeScreen::loseFocus())
         return false;
-    }
-    GrMan->SetScreenClearColour(tRGBInit(0.0f, 0.0f, 0.0f));
-    GrMan->cGraphicsMan::mNumViews = 1;
+    GrMan->SetScreenClearColour(tRGB(0.0f, 0.0f, 0.0f));
+    GrMan->SetNumViews(1);
     cDepthFog::m_Enable = 0;
     cScreenTint::m_Enable = 0;
     cLightGlow::m_Enable = 0;
@@ -1685,178 +758,82 @@ bool cGame::loseFocus()
 //100%
 INCLUDE_ASM("main/game", cGame_updateState);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-
-/**
- * Runs the game-flow state machine: updates the current state, drives a preload and switches to a requested state.
- *
- * Returns at once in an offline game (cBENetworkInterface_networkOpt.bIsNetworkGame 0) while ControllerUnplugged
- * (+0x224) is set, or while cPauseState_Flags has bit 0x20. Calls the current state's update() (virtual slot 6) unless
- * it is the gate state (kGFSM_Gate) with a switch pending. A pending preload id (mPendingPreloadStateID, +0x208) picks
- * the member state for that id (eGFState kGFSM_EventStart .. kGFSM_ReplayStart: +0xB0 ... +0x1EC) as mPreloadingState
- * (+0x204), moves the id to mPreloadStateID (+0x20C) and calls its preloadInit() (slot 2); a preloading state gets
- * preloadUpdate() (slot 3) on every call.
- *
- * When mPendingStateID (+0x210) is set, the current state gets loseFocus() (slot 7) and becomes the previous one
- * (mPrevState, mPrevStateID), the member state for the id becomes mCurrentState / mCurrentStateID, the pending id and
- * mPendingStateStartupFlag (+0x21C) are cleared, a preload of that same state is forgotten, the split-screen layout is
- * refreshed (cGameViewMan_updateViewState on ViewMan, +0x84) and the new state gets gainFocus(startup flag) (slot 5). The per-function
- * view names these slots enter/update/start/tick/exit. It also calls cBE_getInterface(SSXApp->BE, 7) and ignores the
- * result.
- *
- * @param self_  the game (cGame, this)
- */
-// Game load state machine: runs the current state and switches to the requested one.
+/** Runs the current state, starts and runs a preload that was asked for, and then changes to the state asked for. */
 void cGame::updateState()
 {
-    cGame* self = this;
-    SSXApp->BE->getInterface(7);
-    if (cBENetworkInterface_networkOpt.bIsNetworkGame == 0 && self->ControllerUnplugged != 0)
+    SSXApp->BE->getInterface(kInt_Network);
+    if (!cBENetworkInterface_networkOpt.bIsNetworkGame && ControllerUnplugged != 0)
         return;
-    if (cPauseState_Flags & 0x20)
+    if (cPauseState::isPaused(cPauseState::kStopGameFlow))
         return;
-    if (self->mCurrentState != 0 && (self->mCurrentStateID != kGFSM_Gate || self->mPendingStateID == 0))
-        self->mCurrentState->update();
-    if (self->mPendingPreloadStateID != 0) {
-        switch (self->mPendingPreloadStateID) {
-    case kGFSM_EventStart:
-        self->mPreloadingState = (cGameState*)&self->mEventStartState;
-        break;
-    case kGFSM_PreEvent:
-        self->mPreloadingState = (cGameState*)&self->mPreEventState;
-        break;
-    case kGFSM_Gate:
-        self->mPreloadingState = (cGameState*)&self->mGateState;
-        break;
-    case kGFSM_Riding:
-        self->mPreloadingState = (cGameState*)&self->mRidingState;
-        break;
-    case kGFSM_Finishline:
-        self->mPreloadingState = (cGameState*)&self->mFinishlineState;
-        break;
-    case kGFSM_End:
-        self->mPreloadingState = (cGameState*)&self->mEndState;
-        break;
-    case kGFSM_PostEvent:
-        self->mPreloadingState = (cGameState*)&self->mPostEventState;
-        break;
-    case kGFSM_EndWait:
-        self->mPreloadingState = (cGameState*)&self->mEndWaitState;
-        break;
-    case kGFSM_TransportWait:
-        self->mPreloadingState = (cGameState*)&self->mTransportWaitState;
-        break;
-    case kGFSM_TrackStart:
-        self->mPreloadingState = (cGameState*)&self->mTrackStartState;
-        break;
-    case kGFSM_SectionLoad:
-        self->mPreloadingState = (cGameState*)&self->mSectionLoadState;
-        break;
-    case kGFSM_Podium:
-        self->mPreloadingState = (cGameState*)&self->mPodiumState;
-        break;
-    case kGFSM_NextHeat:
-        self->mPreloadingState = (cGameState*)&self->mNextHeatState;
-        break;
-    case kGFSM_UserSelect:
-        self->mPreloadingState = (cGameState*)&self->mUserSelectState;
-        break;
-    case kGFSM_SessionTeleport:
-        self->mPreloadingState = (cGameState*)&self->mSessionTeleportState;
-        break;
-    case kGFSM_ReplayStart:
-        self->mPreloadingState = (cGameState*)&self->mReplayStartState;
-        break;
+    // The gate's countdown stops as soon as another state is asked for.
+    if (mCurrentState != 0 && (mCurrentStateID != kGFSM_Gate || mPendingStateID == 0))
+        mCurrentState->update();
+
+    if (mPendingPreloadStateID != 0) {
+        switch (mPendingPreloadStateID) {
+        case kGFSM_EventStart: mPreloadingState = &mEventStartState; break;
+        case kGFSM_PreEvent: mPreloadingState = &mPreEventState; break;
+        case kGFSM_Gate: mPreloadingState = &mGateState; break;
+        case kGFSM_Riding: mPreloadingState = &mRidingState; break;
+        case kGFSM_Finishline: mPreloadingState = &mFinishlineState; break;
+        case kGFSM_End: mPreloadingState = &mEndState; break;
+        case kGFSM_PostEvent: mPreloadingState = &mPostEventState; break;
+        case kGFSM_EndWait: mPreloadingState = &mEndWaitState; break;
+        case kGFSM_TransportWait: mPreloadingState = &mTransportWaitState; break;
+        case kGFSM_TrackStart: mPreloadingState = &mTrackStartState; break;
+        case kGFSM_SectionLoad: mPreloadingState = &mSectionLoadState; break;
+        case kGFSM_Podium: mPreloadingState = &mPodiumState; break;
+        case kGFSM_NextHeat: mPreloadingState = &mNextHeatState; break;
+        case kGFSM_UserSelect: mPreloadingState = &mUserSelectState; break;
+        case kGFSM_SessionTeleport: mPreloadingState = &mSessionTeleportState; break;
+        case kGFSM_ReplayStart: mPreloadingState = &mReplayStartState; break;
         }
-        self->mPreloadStateID = self->mPendingPreloadStateID;
-        self->mPendingPreloadStateID = 0;
-        self->mPreloadingState->preloadInit();
+        mPreloadStateID = mPendingPreloadStateID;
+        mPendingPreloadStateID = 0;
+        mPreloadingState->preloadInit();
     }
-    if (self->mPreloadingState != 0)
-        self->mPreloadingState->preloadUpdate();
-    int next = self->mPendingStateID;
-    if (next == 0)
+    if (mPreloadingState != 0)
+        mPreloadingState->preloadUpdate();
+
+    int pendingStateID = mPendingStateID;
+    if (pendingStateID == 0)
         return;
-    int startupFlag = self->mPendingStateStartupFlag;
-    if (self->mCurrentState != 0)
-        self->mCurrentState->loseFocus();
-    self->mPrevStateID = self->mCurrentStateID;
-    self->mPrevState = self->mCurrentState;
-    switch (next) {
-    case kGFSM_EventStart:
-        self->mCurrentState = (cGameState*)&self->mEventStartState;
-        self->mCurrentStateID = 1;
-        break;
-    case kGFSM_PreEvent:
-        self->mCurrentState = (cGameState*)&self->mPreEventState;
-        self->mCurrentStateID = 2;
-        break;
-    case kGFSM_Gate:
-        self->mCurrentState = (cGameState*)&self->mGateState;
-        self->mCurrentStateID = 3;
-        break;
-    case kGFSM_Riding:
-        self->mCurrentState = (cGameState*)&self->mRidingState;
-        self->mCurrentStateID = 4;
-        break;
-    case kGFSM_Finishline:
-        self->mCurrentState = (cGameState*)&self->mFinishlineState;
-        self->mCurrentStateID = 5;
-        break;
-    case kGFSM_End:
-        self->mCurrentState = (cGameState*)&self->mEndState;
-        self->mCurrentStateID = 6;
-        break;
-    case kGFSM_PostEvent:
-        self->mCurrentState = (cGameState*)&self->mPostEventState;
-        self->mCurrentStateID = 7;
-        break;
-    case kGFSM_EndWait:
-        self->mCurrentState = (cGameState*)&self->mEndWaitState;
-        self->mCurrentStateID = 8;
-        break;
-    case kGFSM_TransportWait:
-        self->mCurrentState = (cGameState*)&self->mTransportWaitState;
-        self->mCurrentStateID = 9;
-        break;
-    case kGFSM_TrackStart:
-        self->mCurrentState = (cGameState*)&self->mTrackStartState;
-        self->mCurrentStateID = 10;
-        break;
-    case kGFSM_SectionLoad:
-        self->mCurrentState = (cGameState*)&self->mSectionLoadState;
-        self->mCurrentStateID = 11;
-        break;
-    case kGFSM_Podium:
-        self->mCurrentState = (cGameState*)&self->mPodiumState;
-        self->mCurrentStateID = 12;
-        break;
-    case kGFSM_NextHeat:
-        self->mCurrentState = (cGameState*)&self->mNextHeatState;
-        self->mCurrentStateID = 13;
-        break;
-    case kGFSM_UserSelect:
-        self->mCurrentState = (cGameState*)&self->mUserSelectState;
-        self->mCurrentStateID = 14;
-        break;
+    int pendingStateStartupFlag = mPendingStateStartupFlag;
+    if (mCurrentState != 0)
+        mCurrentState->loseFocus();
+    mPrevStateID = mCurrentStateID;
+    mPrevState = mCurrentState;
+    switch (pendingStateID) {
+    case kGFSM_EventStart: mCurrentState = &mEventStartState; mCurrentStateID = kGFSM_EventStart; break;
+    case kGFSM_PreEvent: mCurrentState = &mPreEventState; mCurrentStateID = kGFSM_PreEvent; break;
+    case kGFSM_Gate: mCurrentState = &mGateState; mCurrentStateID = kGFSM_Gate; break;
+    case kGFSM_Riding: mCurrentState = &mRidingState; mCurrentStateID = kGFSM_Riding; break;
+    case kGFSM_Finishline: mCurrentState = &mFinishlineState; mCurrentStateID = kGFSM_Finishline; break;
+    case kGFSM_End: mCurrentState = &mEndState; mCurrentStateID = kGFSM_End; break;
+    case kGFSM_PostEvent: mCurrentState = &mPostEventState; mCurrentStateID = kGFSM_PostEvent; break;
+    case kGFSM_EndWait: mCurrentState = &mEndWaitState; mCurrentStateID = kGFSM_EndWait; break;
+    case kGFSM_TransportWait: mCurrentState = &mTransportWaitState; mCurrentStateID = kGFSM_TransportWait; break;
+    case kGFSM_TrackStart: mCurrentState = &mTrackStartState; mCurrentStateID = kGFSM_TrackStart; break;
+    case kGFSM_SectionLoad: mCurrentState = &mSectionLoadState; mCurrentStateID = kGFSM_SectionLoad; break;
+    case kGFSM_Podium: mCurrentState = &mPodiumState; mCurrentStateID = kGFSM_Podium; break;
+    case kGFSM_NextHeat: mCurrentState = &mNextHeatState; mCurrentStateID = kGFSM_NextHeat; break;
+    case kGFSM_UserSelect: mCurrentState = &mUserSelectState; mCurrentStateID = kGFSM_UserSelect; break;
     case kGFSM_SessionTeleport:
-        self->mCurrentState = (cGameState*)&self->mSessionTeleportState;
-        self->mCurrentStateID = 15;
+        mCurrentState = &mSessionTeleportState;
+        mCurrentStateID = kGFSM_SessionTeleport;
         break;
-    case kGFSM_ReplayStart:
-        self->mCurrentState = (cGameState*)&self->mReplayStartState;
-        self->mCurrentStateID = 16;
-        break;
+    case kGFSM_ReplayStart: mCurrentState = &mReplayStartState; mCurrentStateID = kGFSM_ReplayStart; break;
     }
-    self->mPendingStateID = 0;
-    self->mPendingStateStartupFlag = 0;
-    if (self->mPreloadStateID == self->mCurrentStateID) {
-        self->mPreloadStateID = 0;
-        self->mPreloadingState = 0;
+    mPendingStateID = 0;
+    mPendingStateStartupFlag = 0;
+    if (mPreloadStateID == mCurrentStateID) {
+        mPreloadStateID = 0;
+        mPreloadingState = 0;
     }
-    if (self->mCurrentState != 0) {
-        self->ViewMan->updateViewState();
-        self->mCurrentState->gainFocus(startupFlag);
+    if (mCurrentState != 0) {
+        ViewMan->updateViewState();
+        mCurrentState->gainFocus(pendingStateStartupFlag);
     }
 }
 #endif
@@ -1864,56 +841,32 @@ void cGame::updateState()
 //100%
 INCLUDE_ASM("main/game", cGame_setState);
 #ifdef SKIP_ASM
-/**
- * Requests a change of game-flow state, optionally switching at once.
- *
- * Stores @p iNextState at +0x210 and @p startupFlag at +0x21C, and runs cGame_updateState straight away when @p refresh is nonzero.
- *
- * @param iNextState        the next state id
- * @param startupFlag        the state's startup flag
- * @param refresh  nonzero to switch now (On Tour bForce)
- */
-void cGame::setState(int iNextState, int startupFlag, int refresh)
+/** Asks for a new state, which begins with the next updateState or, with @p bForce, now. */
+void cGame::setState(int iNextState, int startupFlag, bool bForce)
 {
     mPendingStateID = iNextState;
     mPendingStateStartupFlag = startupFlag;
-    if (refresh != 0) {
+    if (bForce)
         updateState();
-    }
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/game", cGame_setPreloadState__FPvi);
 #ifdef SKIP_ASM
-/**
- * Asks the game to preload a state next: stores @p val in mPendingPreloadStateID (+0x208).
- *
- * cGame_load and cSectionMan_preLoadMode call it.
- *
- * @param val  the state id to preload
- */
-void cGame::setPreloadState(int val)
+void cGame::setPreloadState(int iNextState)
 {
-    mPendingPreloadStateID = val;
+    mPendingPreloadStateID = iNextState;
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/game", cGame_cancelPreloadingState);
 #ifdef SKIP_ASM
-/**
- * Cancels the game's state preload.
- *
- * Clears mPendingPreloadStateID (+0x208); when a preload is running (mPreloadStateID, +0x20C), calls the preloading
- * state's preloadCancel (vtable slot 4 of mPreloadingState, +0x204) and clears mPreloadStateID and
- * mPreloadingState.
- */
 void cGame::cancelPreloadingState()
 {
-    if (mPendingPreloadStateID != 0) {
+    if (mPendingPreloadStateID != 0)
         mPendingPreloadStateID = 0;
-    }
     if (mPreloadStateID != 0) {
         mPreloadingState->preloadCancel();
         mPreloadStateID = 0;
@@ -1925,64 +878,38 @@ void cGame::cancelPreloadingState()
 //100%
 INCLUDE_ASM("main/game", cGame_isPreloadedStateReady);
 #ifdef SKIP_ASM
-/**
- * Tells whether the state being preloaded is ready to run.
- *
- * Returns 0 while a preload request is still pending (mPendingPreloadStateID, +0x208), 1 when nothing is being
- * preloaded (mPreloadingState, +0x204), else that state's isPreloadComplete() (virtual slot 8).
- *
- * @return nonzero when ready
- */
-int cGame::isPreloadedStateReady()
+bool cGame::isPreloadedStateReady()
 {
-    if (mPendingPreloadStateID != 0) {
-        return 0;
-    }
-    cGameState* preloadingState = mPreloadingState;
-    if (((void*)preloadingState) == 0) {
-        return 1;
-    }
-    return preloadingState->isPreloadComplete();
+    if (mPendingPreloadStateID != 0)
+        return false;
+    if (mPreloadingState == 0)
+        return true;
+    return mPreloadingState->isPreloadComplete();
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/game", cGame_doNextState);
 #ifdef SKIP_ASM
-/**
- * Moves the game to its next state: calls cGameState_gotoNextState on the current state (mCurrentState, +0x200) when
- * there is one.
- */
 void cGame::doNextState()
 {
-    cGameState* gameState = mCurrentState;
-    if (gameState != 0) {
-        gameState->gotoNextState();
-    }
+    if (mCurrentState != 0)
+        mCurrentState->gotoNextState();
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/game", cGame_writeToReplayFrame);
 #ifdef SKIP_ASM
-// PORT: these serializers take (self, stream); their mangled names say (void*).
-
-/**
- * Writes the game's state to a replay frame: flags, snowfall, the game-state ids and each game-flow state
- * object.
- *
- * The ids are the current (+0x214), previous (+0x218), pending (+0x210) and pending-startup (+0x21C) ones.
- *
- * @param stream  the replay frame (On Tour cReplayFramePtr*)
- */
+/** Saves all states but the replay start state. */
 void cGame::writeToReplayFrame(cReplayFramePtr* stream)
 {
     FlagManager->writeToReplayFrame(stream);
     SnowFall->writeToReplayFrame(stream);
-    stream->write((const char*)&mCurrentStateID, 4);
-    stream->write((const char*)&mPrevStateID, 4);
-    stream->write((const char*)&mPendingStateID, 4);
-    stream->write((const char*)&mPendingStateStartupFlag, 4);
+    stream->write((const char*)&mCurrentStateID, sizeof(mCurrentStateID));
+    stream->write((const char*)&mPrevStateID, sizeof(mPrevStateID));
+    stream->write((const char*)&mPendingStateID, sizeof(mPendingStateID));
+    stream->write((const char*)&mPendingStateStartupFlag, sizeof(mPendingStateStartupFlag));
     mEventStartState.writeToReplayFrame(stream);
     mPreEventState.writeToReplayFrame(stream);
     mGateState.writeToReplayFrame(stream);
@@ -2004,159 +931,75 @@ void cGame::writeToReplayFrame(cReplayFramePtr* stream)
 //100%
 INCLUDE_ASM("main/game", cGame_readFromReplayFrame);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-// PORT: these state loaders are declared with one parameter in their units; this caller also passes the stream.
-
-/**
- * Restores the game's flow state from a replay frame: the flag manager, snowfall, state ids and every game-flow
- * state.
- *
- * Loads FlagManager and SnowFall (their load virtuals), reads mCurrentStateID, mPrevStateID, mPendingStateID and
- * mPendingStateStartupFlag (4 bytes each), then each cGF*State in mStates (event start, pre-event, gate, riding, finish
- * line, end, post-event, end wait, transport wait, track start, section load, podium, next heat, user select, session
- * teleport; the state at +0x1EC is not read). mCurrentState and mPrevState are pointed at the state object for their id
- * (eGFState kGFSM_EventStart .. kGFSM_ReplayStart; kGFSM_Null is none, an unknown id becomes kGFSM_Null). The comment
- * above the definition calls it a save stream; it is a replay frame.
- *
- * @param self_  the game (this)
- * @param stream  the replay frame to read from (On Tour cReplayFramePtr*)
- */
-// Game load state machine: restores the state ids and every state from a save stream.
 void cGame::readFromReplayFrame(cReplayFramePtr* stream)
 {
-    cGame* self = this;
-    self->FlagManager->readFromReplayFrame(stream);
-    self->SnowFall->readFromReplayFrame(stream);
-    stream->read((char*)&self->mCurrentStateID, 4);
-    stream->read((char*)&self->mPrevStateID, 4);
-    stream->read((char*)&self->mPendingStateID, 4);
-    stream->read((char*)&self->mPendingStateStartupFlag, 4);
-    self->mEventStartState.readFromReplayFrame(stream);
-    self->mPreEventState.readFromReplayFrame(stream);
-    self->mGateState.readFromReplayFrame(stream);
-    self->mRidingState.readFromReplayFrame(stream);
-    self->mFinishlineState.readFromReplayFrame(stream);
-    self->mEndState.readFromReplayFrame(stream);
-    self->mPostEventState.readFromReplayFrame(stream);
-    self->mEndWaitState.readFromReplayFrame(stream);
-    self->mTransportWaitState.readFromReplayFrame(stream);
-    self->mTrackStartState.readFromReplayFrame(stream);
-    self->mSectionLoadState.readFromReplayFrame(stream);
-    self->mPodiumState.readFromReplayFrame(stream);
-    self->mNextHeatState.readFromReplayFrame(stream);
-    self->mUserSelectState.readFromReplayFrame(stream);
-    self->mSessionTeleportState.readFromReplayFrame(stream);
-    // Each game-flow state is a flat layout that begins with cGameState's fields: the casts view it as its base.
-    switch (self->mCurrentStateID) {
-    case 0:
-        self->mCurrentState = 0;
-        break;
-    case kGFSM_EventStart:
-        self->mCurrentState = (cGameState*)&self->mEventStartState;
-        break;
-    case kGFSM_PreEvent:
-        self->mCurrentState = (cGameState*)&self->mPreEventState;
-        break;
-    case kGFSM_Gate:
-        self->mCurrentState = (cGameState*)&self->mGateState;
-        break;
-    case kGFSM_Riding:
-        self->mCurrentState = (cGameState*)&self->mRidingState;
-        break;
-    case kGFSM_Finishline:
-        self->mCurrentState = (cGameState*)&self->mFinishlineState;
-        break;
-    case kGFSM_End:
-        self->mCurrentState = (cGameState*)&self->mEndState;
-        break;
-    case kGFSM_PostEvent:
-        self->mCurrentState = (cGameState*)&self->mPostEventState;
-        break;
-    case kGFSM_EndWait:
-        self->mCurrentState = (cGameState*)&self->mEndWaitState;
-        break;
-    case kGFSM_TransportWait:
-        self->mCurrentState = (cGameState*)&self->mTransportWaitState;
-        break;
-    case kGFSM_TrackStart:
-        self->mCurrentState = (cGameState*)&self->mTrackStartState;
-        break;
-    case kGFSM_SectionLoad:
-        self->mCurrentState = (cGameState*)&self->mSectionLoadState;
-        break;
-    case kGFSM_Podium:
-        self->mCurrentState = (cGameState*)&self->mPodiumState;
-        break;
-    case kGFSM_NextHeat:
-        self->mCurrentState = (cGameState*)&self->mNextHeatState;
-        break;
-    case kGFSM_UserSelect:
-        self->mCurrentState = (cGameState*)&self->mUserSelectState;
-        break;
-    case kGFSM_SessionTeleport:
-        self->mCurrentState = (cGameState*)&self->mSessionTeleportState;
-        break;
-    case kGFSM_ReplayStart:
-        self->mCurrentState = (cGameState*)&self->mReplayStartState;
-        break;
+    FlagManager->readFromReplayFrame(stream);
+    SnowFall->readFromReplayFrame(stream);
+    stream->read((char*)&mCurrentStateID, sizeof(mCurrentStateID));
+    stream->read((char*)&mPrevStateID, sizeof(mPrevStateID));
+    stream->read((char*)&mPendingStateID, sizeof(mPendingStateID));
+    stream->read((char*)&mPendingStateStartupFlag, sizeof(mPendingStateStartupFlag));
+    mEventStartState.readFromReplayFrame(stream);
+    mPreEventState.readFromReplayFrame(stream);
+    mGateState.readFromReplayFrame(stream);
+    mRidingState.readFromReplayFrame(stream);
+    mFinishlineState.readFromReplayFrame(stream);
+    mEndState.readFromReplayFrame(stream);
+    mPostEventState.readFromReplayFrame(stream);
+    mEndWaitState.readFromReplayFrame(stream);
+    mTransportWaitState.readFromReplayFrame(stream);
+    mTrackStartState.readFromReplayFrame(stream);
+    mSectionLoadState.readFromReplayFrame(stream);
+    mPodiumState.readFromReplayFrame(stream);
+    mNextHeatState.readFromReplayFrame(stream);
+    mUserSelectState.readFromReplayFrame(stream);
+    mSessionTeleportState.readFromReplayFrame(stream);
+
+    switch (mCurrentStateID) {
+    case kGFSM_Null: mCurrentState = 0; break;
+    case kGFSM_EventStart: mCurrentState = &mEventStartState; break;
+    case kGFSM_PreEvent: mCurrentState = &mPreEventState; break;
+    case kGFSM_Gate: mCurrentState = &mGateState; break;
+    case kGFSM_Riding: mCurrentState = &mRidingState; break;
+    case kGFSM_Finishline: mCurrentState = &mFinishlineState; break;
+    case kGFSM_End: mCurrentState = &mEndState; break;
+    case kGFSM_PostEvent: mCurrentState = &mPostEventState; break;
+    case kGFSM_EndWait: mCurrentState = &mEndWaitState; break;
+    case kGFSM_TransportWait: mCurrentState = &mTransportWaitState; break;
+    case kGFSM_TrackStart: mCurrentState = &mTrackStartState; break;
+    case kGFSM_SectionLoad: mCurrentState = &mSectionLoadState; break;
+    case kGFSM_Podium: mCurrentState = &mPodiumState; break;
+    case kGFSM_NextHeat: mCurrentState = &mNextHeatState; break;
+    case kGFSM_UserSelect: mCurrentState = &mUserSelectState; break;
+    case kGFSM_SessionTeleport: mCurrentState = &mSessionTeleportState; break;
+    case kGFSM_ReplayStart: mCurrentState = &mReplayStartState; break;
     default:
-        self->mCurrentState = 0;
-        self->mCurrentStateID = 0;
+        mCurrentState = 0;
+        mCurrentStateID = kGFSM_Null;
         break;
     }
-    switch (self->mPrevStateID) {
-    case kGFSM_EventStart:
-        self->mPrevState = (cGameState*)&self->mEventStartState;
-        break;
-    case kGFSM_PreEvent:
-        self->mPrevState = (cGameState*)&self->mPreEventState;
-        break;
-    case kGFSM_Gate:
-        self->mPrevState = (cGameState*)&self->mGateState;
-        break;
-    case kGFSM_Riding:
-        self->mPrevState = (cGameState*)&self->mRidingState;
-        break;
-    case kGFSM_Finishline:
-        self->mPrevState = (cGameState*)&self->mFinishlineState;
-        break;
-    case kGFSM_End:
-        self->mPrevState = (cGameState*)&self->mEndState;
-        break;
-    case kGFSM_PostEvent:
-        self->mPrevState = (cGameState*)&self->mPostEventState;
-        break;
-    case kGFSM_EndWait:
-        self->mPrevState = (cGameState*)&self->mEndWaitState;
-        break;
-    case kGFSM_TransportWait:
-        self->mPrevState = (cGameState*)&self->mTransportWaitState;
-        break;
-    case kGFSM_TrackStart:
-        self->mPrevState = (cGameState*)&self->mTrackStartState;
-        break;
-    case kGFSM_SectionLoad:
-        self->mPrevState = (cGameState*)&self->mSectionLoadState;
-        break;
-    case kGFSM_Podium:
-        self->mPrevState = (cGameState*)&self->mPodiumState;
-        break;
-    case kGFSM_NextHeat:
-        self->mPrevState = (cGameState*)&self->mNextHeatState;
-        break;
-    case kGFSM_UserSelect:
-        self->mPrevState = (cGameState*)&self->mUserSelectState;
-        break;
-    case kGFSM_SessionTeleport:
-        self->mPrevState = (cGameState*)&self->mSessionTeleportState;
-        break;
-    case kGFSM_ReplayStart:
-        self->mPrevState = (cGameState*)&self->mReplayStartState;
-        break;
+    switch (mPrevStateID) {
+    case kGFSM_EventStart: mPrevState = &mEventStartState; break;
+    case kGFSM_PreEvent: mPrevState = &mPreEventState; break;
+    case kGFSM_Gate: mPrevState = &mGateState; break;
+    case kGFSM_Riding: mPrevState = &mRidingState; break;
+    case kGFSM_Finishline: mPrevState = &mFinishlineState; break;
+    case kGFSM_End: mPrevState = &mEndState; break;
+    case kGFSM_PostEvent: mPrevState = &mPostEventState; break;
+    case kGFSM_EndWait: mPrevState = &mEndWaitState; break;
+    case kGFSM_TransportWait: mPrevState = &mTransportWaitState; break;
+    case kGFSM_TrackStart: mPrevState = &mTrackStartState; break;
+    case kGFSM_SectionLoad: mPrevState = &mSectionLoadState; break;
+    case kGFSM_Podium: mPrevState = &mPodiumState; break;
+    case kGFSM_NextHeat: mPrevState = &mNextHeatState; break;
+    case kGFSM_UserSelect: mPrevState = &mUserSelectState; break;
+    case kGFSM_SessionTeleport: mPrevState = &mSessionTeleportState; break;
+    case kGFSM_ReplayStart: mPrevState = &mReplayStartState; break;
     default:
-        self->mPrevStateID = 0;
-    case 0:
-        self->mPrevState = 0;
+        mPrevStateID = kGFSM_Null;
+        // fall through
+    case kGFSM_Null:
+        mPrevState = 0;
         break;
     }
 }
@@ -2165,106 +1008,60 @@ void cGame::readFromReplayFrame(cReplayFramePtr* stream)
 //100%
 INCLUDE_ASM("main/game", cGame_activatePauseMenu);
 #ifdef SKIP_ASM
-// PORT: cBE_getInterface__Fv really takes (be, kind); bound by asm label
-extern "C" int cGame_canUserActivatePauseMenu(cGame* self);
-int cInput_getState(void* obj, int a1) __asm__("cInput_getState__FPvi");
-
-static inline void** PlayerObj_1840(int p)
-{
-    return (void**)SSXApp->Inputs[p];
-}
-
-static inline int IsReady_1840(void** o)
-{
-    return *o && *(int*)*o;
-}
-
-
-/** The number of human players in the race (cAI::NumberOfPlayersAllocated). */
-static inline int NumPlayers_1840(cGame* game)
-{
-    return game->AI->NumberOfPlayersAllocated;
-}
-
-/** Human player @p i's rider (cAI::Players). */
-static inline cPlayer* Player_1840(cGame* game, int i)
-{
-    return game->AI->Players[i];
-}
-
 /**
- * Decides whether the pause menu should open this frame, and for which player.
- *
- * Returns false while a network error is shown. Looks at the replay's player in replay mode, else at each human
- * rider's controller (cBENewPlayerInterface_getRiderCtrlID): unplugged controllers set bits in a mask, and the first with pause pressed
- * (input 0x3C) becomes the owner. The mask is stored at +0x224 (On Tour ControllerUnplugged); an unplugged
- * controller always pauses, owned by the presser or the first ready player. Otherwise a press pauses when online
- * or when cGame_canUserActivatePauseMenu allows it. The owner goes to +0x228 (PauseOwner).
- *
- * @return true when the pause menu should open
+ * Asks the pads of this machine's players whether the pause menu should open, and remembers whose it is. A pad that
+ * was pulled out pauses too; its menu belongs to whoever pressed the button, or to the first player with a pad.
  */
-bool cGame::activatePauseMenu()
+bool cGame::activatePauseMenu(bool)
 {
-    if (cGameComm_mGameComm != 0 && cGameComm_mGameComm->mDisplayError > 0) {
+    if (cGameComm_mGameComm != 0 && cGameComm_mGameComm->mDisplayError > 0)
         return false;
-    }
     if (PC_HOOK_HANDLED(pause_hold, this)) return false; // PC: online, none before the start (pc/net/pause.cpp)
-    int mask = 0;
-    cBENewPlayerInterface* bi = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
-    cReplay* replay = Replay;
-    int sel = -1;
-    if (replay->Loaded) {
-        int ctrlId = replay->PadNum;
-        void** controller = PlayerObj_1840(ctrlId);
-        if (!IsReady_1840(controller)) {
-            mask = 1 << ctrlId;
-        } else if (cMoviePlayer::m_isPlaying == 0) {
-            if (cInput_getState(controller, 0x3C)) {
-                sel = ctrlId;
-            }
-        }
+    int newunplugged = 0; // a bit for each pad
+    cBENewPlayerInterface* playerInt = (cBENewPlayerInterface*)cBE::getBE()->getInterface(kInt_Newplayer);
+    int pauseowner = -1;
+    if (Replay->isLoaded()) {
+        int ctrlId = Replay->PadNum;
+        cInput* input = SSXApp->Inputs[ctrlId];
+        if (!input->isActive())
+            newunplugged = 1 << ctrlId;
+        else if (!cMoviePlayer::m_isPlaying && input->getMenuButtonState())
+            pauseowner = ctrlId;
     } else {
-        int i;
-        for (i = 0; i < NumPlayers_1840(this); i++) {
-            cPlayer* rider = Player_1840(this, i);
-            if (rider->mIsLocal) {
-                int ctrlId = bi->getRiderCtrlID(i);
+        for (int i = 0; i < AI->getNumPlayers(); i++) {
+            if (AI->getPlayer(i)->mIsLocal) {
+                int ctrlId = playerInt->getRiderCtrlID(i);
                 PC_HOOK(pause_ctrl, &ctrlId); // PC: online, this machine's pad is port 0 (pc/net/pause.cpp)
-                void** controller = PlayerObj_1840(ctrlId);
-                if (!IsReady_1840(controller)) {
-                    mask |= 1 << ctrlId;
-                } else if (sel < 0 && cMoviePlayer::m_isPlaying == 0) {
-                    if (cInput_getState(controller, 0x3C)) {
-                        sel = ctrlId;
-                    }
-                }
+                cInput* input = SSXApp->Inputs[ctrlId];
+                if (!input->isActive())
+                    newunplugged |= 1 << ctrlId;
+                else if (pauseowner < 0 && !cMoviePlayer::m_isPlaying && input->getMenuButtonState())
+                    pauseowner = ctrlId;
             }
         }
     }
-    ControllerUnplugged = mask;
-    if (mask) {
-        if (sel < 0) {
-            int i;
-            sel = 0;
-            for (i = 0; i < NumPlayers_1840(this); i++) {
-                cPlayer* rider = Player_1840(this, i);
-                if (rider->mIsLocal) {
-                    int ctrlId = bi->getRiderCtrlID(i);
+    ControllerUnplugged = newunplugged;
+    if (newunplugged) {
+        if (pauseowner < 0) {
+            pauseowner = 0;
+            for (int i = 0; i < AI->getNumPlayers(); i++) {
+                if (AI->getPlayer(i)->mIsLocal) {
+                    int ctrlId = playerInt->getRiderCtrlID(i);
                     PC_HOOK(pause_ctrl, &ctrlId); // PC: online, this machine's pad is port 0 (pc/net/pause.cpp)
-                    if (IsReady_1840(PlayerObj_1840(ctrlId))) {
-                        sel = ctrlId;
+                    if (SSXApp->Inputs[ctrlId]->isActive()) {
+                        pauseowner = ctrlId;
                         break;
                     }
                 }
             }
         }
-        PauseOwner = sel;
+        PauseOwner = pauseowner;
         return true;
     }
-    if (sel >= 0) {
-        cBE::getBE()->getInterface(7);
-        if (cBENetworkInterface_networkOpt.bIsNetworkGame != 0 || canUserActivatePauseMenu()) {
-            PauseOwner = sel;
+    if (pauseowner >= 0) {
+        cBE::getBE()->getInterface(kInt_Network);
+        if (cBENetworkInterface_networkOpt.bIsNetworkGame || canUserActivatePauseMenu()) {
+            PauseOwner = pauseowner;
             return true;
         }
     }
@@ -2275,30 +1072,16 @@ bool cGame::activatePauseMenu()
 //100%
 INCLUDE_ASM("main/game", cGame_canUserActivatePauseMenu);
 #ifdef SKIP_ASM
-/**
- * Tells whether the player may open the pause menu now.
- *
- * Not while mPendingStateID (+0x210) or mCurrentStateID (+0x214) is kGFSM_EventStart, kGFSM_Finishline,
- * kGFSM_TrackStart or kGFSM_UserSelect (On Tour eGFState EventStart, Finishline, TrackStart, UserSelect), and only when
- * the script engine allows it (cSSXScriptEngine_IsPauseMenuAllowed).
- *
- * @return 1 when the pause menu may open, otherwise 0
- */
-int cGame::canUserActivatePauseMenu()
+/** Not while an event opens or ends, on the map, or in a cut scene that forbids it. */
+bool cGame::canUserActivatePauseMenu()
 {
-    int mode = mPendingStateID;
-    if (mode != 0) {
-        if (mode == kGFSM_Finishline || mode == kGFSM_UserSelect || mode == kGFSM_EventStart
-            || mode == kGFSM_TrackStart) {
-            return 0;
-        }
+    if (mPendingStateID != 0) {
+        if (mPendingStateID == kGFSM_Finishline || mPendingStateID == kGFSM_UserSelect
+            || mPendingStateID == kGFSM_EventStart || mPendingStateID == kGFSM_TrackStart)
+            return false;
     }
-    int allowed = 0;
-    if (ScriptEngine->IsPauseMenuAllowed() != 0) {
-        int currentStateId = mCurrentStateID;
-        allowed = currentStateId != kGFSM_Finishline && currentStateId != kGFSM_UserSelect
-                  && currentStateId != kGFSM_EventStart && currentStateId != kGFSM_TrackStart;
-    }
-    return allowed;
+    return ScriptEngine->IsPauseMenuAllowed() && mCurrentStateID != kGFSM_Finishline
+           && mCurrentStateID != kGFSM_UserSelect && mCurrentStateID != kGFSM_EventStart
+           && mCurrentStateID != kGFSM_TrackStart;
 }
 #endif

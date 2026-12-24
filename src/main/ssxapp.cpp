@@ -215,7 +215,7 @@ void cSSXApp::init(int argc, char** argv)
     GrMan->UploadTextures();
     LoadIndicator = new ("LoadIndicator", 0, 0) cLoadIndicatorNew;
     setNextModule(new ("PreStartScreen", 0x100, 0) cPreStartScreen);
-    GameModeMan = (cGameModeMan*)cGameModeMan::getGM();
+    GameModeMan = cGameModeMan::getGM();
     cFEAsyncManager* feAsyncManager = new ("FEAsyncManager", 0, 0) cFEAsyncManager;
     mFEAsyncManager = feAsyncManager;
     feAsyncManager->Init();
@@ -725,7 +725,7 @@ void cSSXApp::startGameLoad()
 #endif /* RETAIL_VTABLES */
     Game = game;
     setNextModule(game);
-    GameModeMan = (cGameModeMan*)cGameModeMan::getGM();
+    GameModeMan = cGameModeMan::getGM();
 }
 #endif
 

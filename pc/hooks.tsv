@@ -13,15 +13,15 @@ locale_text	src/util/locale.cpp:cFELocale::getStringByHash	the PC wording (save 
 title_update	src/fe/festatetitle.cpp:cFEStateTitle::onUpdate	any key, button or click continues the title	title_any_input
 keyboard_update	src/fe/fepopup.cpp:cKeyboardPopup::onUpdate	the keyboard types into the on-screen keyboard	keyboard_typing
 keyboard_input	src/fe/fepopup.cpp:cKeyboardPopup::onInputBegin	the pad pastes on Square; capitals-only keyboards keep L1 / R1	keyboard_typing
-tick_input	src/main/game.cpp:cGame::update	each AI tick, before cAI::update: the console's rider changes by tick (host/plat/cheats.cpp), an imported track's reset volumes and dev autopilot (pc/tracks), the input recorder	input_record
-tick_end	src/main/game.cpp:cGame::update	the end of each AI tick: the state hash, the scripted runs' stop, the pad ports' rider states for the controls' filters (pc/controls/state.cpp)	-
+tick_input	src/main/game.inl:cGame::updateAI	each AI tick, before cAI::update: the console's rider changes by tick (host/plat/cheats.cpp), an imported track's reset volumes and dev autopilot (pc/tracks), the input recorder	input_record
+tick_end	src/main/game.inl:cGame::updateAI	the end of each AI tick: the state hash, the scripted runs' stop, the pad ports' rider states for the controls' filters (pc/controls/state.cpp)	-
 pad_line	src/main/ssxapp.cpp:cSSXApp::preUpdate	each consumed pad line, per port, before cInputPad takes it: the controls' consume-time filters (pc/controls/state.cpp; round C1: the context and the side data; round C3: the keyboard's Spin layer, pc/controls/kblayer.c)	-
 update_begin	src/main/game.cpp:cGame::update	a game frame's entry: online rollback (records, points, the sync test)	-
 update_end	src/main/game.cpp:cGame::update	a game frame's end: online rollback closes the frame's sound record	-
 world_pages	src/world/worldcache.cpp:cWorldCache::update	a re-simulated tick skips the hull-page work (RESIDENCY H3)	-
 world_alloc	src/world/worldcache.cpp:cWorldCache::addBxStreamDataTest	the world pools' guard (a section resource bigger than its pool's block stops the game, named) and low-water counters (pc/tracks)	-
 stream_refresh	src/world/worldview.cpp:cWorldView::update	a re-simulated tick keeps the stream foci (RESIDENCY H3)	-
-stream_pause	src/main/game.cpp:cGame::update	a re-simulated frame repeats its first run's stream pause	-
+stream_pause	src/main/game.inl:cGame::updateStreamLoading	a re-simulated frame repeats its first run's stream pause	-
 stream_focus	src/main/game.cpp:cGameViewMan::updateStreamFocus	a re-simulated frame repeats its first run's stream readiness	-
 frustum_walk	src/main/frustum.cpp:FrustumIntersector::FrustumIntersector	a re-simulated frame's dropped render skips the visibility walk (lists: the first run's lit instances)	-
 race_fe	src/fe/debugfe.cpp:cDebugMenuScreen::update	a descriptor race starts the game, no front end	-
@@ -113,8 +113,8 @@ game_load_hold	src/main/loadscreens.cpp:cGameLoadScreen::loseFocus	an online rac
 fe_preload_2d	src/main/loadscreens.cpp:cPreFELoadScreen::render	after an online race, pc/ui's results screen instead of the load indicator on black (pc/hub/hubreturn.cpp; round LS)	online_ui
 fe_load_2d	src/main/loadscreens.cpp:cFELoadScreen::render	after an online race, pc/ui's results screen instead of the front-end load screen's 2D (pc/hub/hubreturn.cpp; round LS)	online_ui
 fe_load_hold	src/main/loadscreens.cpp:cLoadScreen::loseFocus	after an online race, the results screen's shortest showing (pc/hub/hubreturn.cpp; round LS)	online_ui
-pause_open	src/main/game.cpp:cGame::update	online: the pause menu opens over the running race (the race's pause flags, no sound pause; pc/net/pause.cpp)	-
-pause_live	src/main/game.cpp:cGame::update; src/fe/ovstatepause.cpp:cOVTemplate_PauseMenu::onCreateScreen	online: the race simulates under the open pause menu, its sound plays on (pc/net/pause.cpp)	-
+pause_open	src/main/game.inl:cGame::updateUI	online: the pause menu opens over the running race (the race's pause flags, no sound pause; pc/net/pause.cpp)	-
+pause_live	src/main/game.inl:cGame::updateUI; src/fe/ovstatepause.cpp:cOVTemplate_PauseMenu::onCreateScreen	online: the race simulates under the open pause menu, its sound plays on (pc/net/pause.cpp)	-
 pause_menu	src/fe/ovstatepause.cpp:cOVTemplate_PauseMenu::onCreateScreen	online: the pause menu's rows are the 2003 network game's: Return, Options, Quit (pc/net/pause.cpp)	-
 pause_quit	src/fe/ovstatepause.cpp:cOVTemplate_PauseMenu::onWidgetEvent	online: Quit leaves the race as a drop for the menus, no Quit dialog (pc/net/pause.cpp)	-
 pause_ctrl	src/main/game.cpp:cGame::activatePauseMenu	online: a local rider's pause is read from this machine's pad (port 0), whatever the slot's port; any game: an id outside the 2 pads (none: -1) reads port 0 (pc/net/pause.cpp)	-

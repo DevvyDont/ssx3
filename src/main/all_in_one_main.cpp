@@ -1,3 +1,10 @@
+#ifdef SKIP_ASM
+// The inline functions whose copies the HEADER_INCLUDE_ASM lines ask for.
+#pragma implementation "game.h"
+#pragma implementation "gamestate.h"
+#pragma implementation "pausestate.h"
+#pragma implementation "ssxapp.h"
+#endif
 #include "vtable.h"
 #include "common.h"
 #include "bx/appman.h"
@@ -69,6 +76,9 @@
 #include "fe/ovstatemap.h"
 #include "libc.h"
 #include "seg/libgcc.h"
+#ifdef SKIP_ASM
+#include "game.inl"
+#endif
 #if !RETAIL_VTABLES
 #include "fe/festatememcard.h"
 #endif
@@ -242,125 +252,15 @@ extern "C" void cSSXApp__cSSXApp(cSSXApp* self, int flags)
 }
 #endif
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", cSSXApp_getBE);
-#ifdef SKIP_ASM
-/**
- * Returns the application's back end (BE).
- *
- * @return BE (+0x78)
- */
-cBE* cSSXApp::getBE()
-{
-    return BE;
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", cSSXApp_getRealFE);
-#ifdef SKIP_ASM
-/**
- * Returns the application's real front end (RealFE).
- *
- * @return RealFE (+0x7C)
- */
-cFE* cSSXApp::getRealFE()
-{
-    return RealFE;
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", cSSXApp_getDebugFE);
-#ifdef SKIP_ASM
-/**
- * Returns the application's debug front end (DebugFE).
- *
- * @return DebugFE (+0x80)
- */
-cDebugFE* cSSXApp::getDebugFE()
-{
-    return DebugFE;
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", cSSXApp_getGame);
-#ifdef SKIP_ASM
-/**
- * Returns the application's game object (Game).
- *
- * @return Game (+0x84); 0 outside a game
- */
-cGame* cSSXApp::getGame()
-{
-    return Game;
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", cSSXApp_getFonts);
-#ifdef SKIP_ASM
-/**
- * Returns the application's UI font interface (Fonts).
- *
- * @return Fonts (+0x88)
- */
-cUIFontInterface* cSSXApp::getFonts()
-{
-    return Fonts;
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", cSSXApp_getFELocale);
-#ifdef SKIP_ASM
-/**
- * Returns the application's front-end locale (FELocale).
- *
- * @return FELocale (+0x8C)
- */
-cFELocale* cSSXApp::getFELocale()
-{
-    return FELocale;
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", cSSXApp_getInput);
-#ifdef SKIP_ASM
-/**
- * Returns one player's input object from Inputs.
- *
- * @param index  the player (0 or 1; not range-checked)
- * @return Inputs[@p index] (+0xB0)
- */
-cInput* cSSXApp::getInput(int index)
-{
-    return Inputs[index];
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", cSSXApp_getInputMap);
-#ifdef SKIP_ASM
-/**
- * Returns one player's input map from InputMaps.
- *
- * @param index  the player (0 or 1; not range-checked)
- * @return InputMaps[@p index] (+0xB8)
- */
-cInputMap* cSSXApp::getInputMap(int index)
-{
-    return InputMaps[index];
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", cSSXApp_getGameManager);
-#ifdef SKIP_ASM
-/**
- * Returns the application's game mode manager (GameModeMan).
- *
- * @return GameModeMan (+0xC0)
- */
-cGameModeMan* cSSXApp::getGameManager()
-{
-    return GameModeMan;
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", cSSXApp_getBE);
+HEADER_INCLUDE_ASM("main/all_in_one_main", cSSXApp_getRealFE);
+HEADER_INCLUDE_ASM("main/all_in_one_main", cSSXApp_getDebugFE);
+HEADER_INCLUDE_ASM("main/all_in_one_main", cSSXApp_getGame);
+HEADER_INCLUDE_ASM("main/all_in_one_main", cSSXApp_getFonts);
+HEADER_INCLUDE_ASM("main/all_in_one_main", cSSXApp_getFELocale);
+HEADER_INCLUDE_ASM("main/all_in_one_main", cSSXApp_getInput);
+HEADER_INCLUDE_ASM("main/all_in_one_main", cSSXApp_getInputMap);
+HEADER_INCLUDE_ASM("main/all_in_one_main", cSSXApp_getGameManager);
 //100%
 INCLUDE_ASM("main/all_in_one_main", cSSXApp_getUserName);
 #ifdef SKIP_ASM
@@ -387,152 +287,17 @@ extern "C" int cSSXApp_getPassword(int ssxApp) {
     return ssxApp + 200;
 }
 #endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", cSSXApp_getNetMan);
-#ifdef SKIP_ASM
-/**
- * Returns the application's network manager (NetMan).
- *
- * @return NetMan (+0xD0)
- */
-cNetMan* cSSXApp::getNetMan()
-{
-    return NetMan;
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", cSSXApp_getConsoleConfig);
-#ifdef SKIP_ASM
-/**
- * Returns the application's console configuration (ConsoleConfig).
- *
- * @return ConsoleConfig (+0x9C)
- */
-cConsoleConfig* cSSXApp::getConsoleConfig()
-{
-    return ConsoleConfig;
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", cSSXApp_getLoadIndicator);
-#ifdef SKIP_ASM
-/**
- * Returns the application's load indicator (LoadIndicator).
- *
- * @return LoadIndicator (+0xA4)
- */
-cLoadIndicator* cSSXApp::getLoadIndicator()
-{
-    return LoadIndicator;
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", cSSXApp_getNumInputs);
-#ifdef SKIP_ASM
-/**
- * Returns the number of player inputs: always 2.
- *
- * @return 2
- */
-int cSSXApp::getNumInputs() {
-    return 2;
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", cSSXApp_getLoadIconTextureID);
-#ifdef SKIP_ASM
-/**
- * Returns the texture id of the loading icon (LoadIconTextureID).
- *
- * @return LoadIconTextureID (+0xA0)
- */
-int cSSXApp::getLoadIconTextureID() const
-{
-    return (LoadIconTextureID);
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", cSSXApp_setLoadIconTextureID);
-#ifdef SKIP_ASM
-/**
- * Sets the texture id of the loading icon (LoadIconTextureID).
- *
- * @param textureId  the new texture id
- */
-void cSSXApp::setLoadIconTextureID(int textureId)
-{
-    LoadIconTextureID = textureId;
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", cSSXApp_endFE);
-#ifdef SKIP_ASM
-/**
- * Clears both front-end pointers, RealFE and DebugFE, marking the front end as ended.
- */
-void cSSXApp::endFE()
-{
-    RealFE = 0;
-    DebugFE = 0;
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", cSSXApp_endGame);
-#ifdef SKIP_ASM
-/**
- * Clears the Game pointer, marking the game as ended.
- *
- */
-void cSSXApp::endGame()
-{
-    Game = 0;
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", cSSXApp_InGame);
-#ifdef SKIP_ASM
-/**
- * Returns whether a game is running (Game is set).
- *
- * @return true when Game (+0x84) is non-null
- */
-bool cSSXApp::InGame()
-{
-    return Game != 0;
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", cSSXApp_InFE);
-#ifdef SKIP_ASM
-/**
- * Returns whether the front end is running (RealFE or DebugFE is set).
- *
- * @return 1 when RealFE (+0x7C) or DebugFE (+0x80) is non-null, else 0
- */
-int cSSXApp::InFE()
-{
-    int var_3;
-
-    var_3 = 0;
-    if (RealFE != 0 || DebugFE != 0) {
-        var_3 = 1;
-    }
-    return var_3;
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", cSSXApp_GetFEAsyncManager);
-#ifdef SKIP_ASM
-/**
- * Returns the application's front-end async manager (mFEAsyncManager).
- *
- * @return mFEAsyncManager (+0x11C)
- */
-cFEAsyncManager* cSSXApp::GetFEAsyncManager()
-{
-    return mFEAsyncManager;
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", cSSXApp_getNetMan);
+HEADER_INCLUDE_ASM("main/all_in_one_main", cSSXApp_getConsoleConfig);
+HEADER_INCLUDE_ASM("main/all_in_one_main", cSSXApp_getLoadIndicator);
+HEADER_INCLUDE_ASM("main/all_in_one_main", cSSXApp_getNumInputs);
+HEADER_INCLUDE_ASM("main/all_in_one_main", cSSXApp_getLoadIconTextureID);
+HEADER_INCLUDE_ASM("main/all_in_one_main", cSSXApp_setLoadIconTextureID);
+HEADER_INCLUDE_ASM("main/all_in_one_main", cSSXApp_endFE);
+HEADER_INCLUDE_ASM("main/all_in_one_main", cSSXApp_endGame);
+HEADER_INCLUDE_ASM("main/all_in_one_main", cSSXApp_InGame);
+HEADER_INCLUDE_ASM("main/all_in_one_main", cSSXApp_InFE);
+HEADER_INCLUDE_ASM("main/all_in_one_main", cSSXApp_GetFEAsyncManager);
 
 //100%
 INCLUDE_ASM("main/all_in_one_main", cFadeScreen__cFadeScreen);
@@ -917,19 +682,7 @@ cGFEndState::~cGFEndState()
 }
 #endif
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", cGFEndState_cGFEndState);
-#ifdef SKIP_ASM
-/**
- * Constructs the end game-flow state (after the inline cGameState constructor): mNextState kGFSM_EndWait (the state
- * that follows it), mStartupFlag 0.
- */
-cGFEndState::cGFEndState()
-{
-    mNextState = kGFSM_EndWait;
-    mStartupFlag = 0;
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", cGFEndState_cGFEndState);
 
 //100%
 INCLUDE_ASM("main/all_in_one_main", _$_15cGFEndWaitState);
@@ -975,19 +728,7 @@ cGFTransportWaitState::~cGFTransportWaitState()
 }
 #endif
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", cGFTransportWaitState_cGFTransportWaitState);
-#ifdef SKIP_ASM
-/**
- * Constructs the transport-wait game-flow state (after the inline cGameState constructor): mNextState kGFSM_TrackStart
- * (the state that follows it), mStartupFlag 0.
- */
-cGFTransportWaitState::cGFTransportWaitState()
-{
-    mNextState = kGFSM_TrackStart;
-    mStartupFlag = 0;
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", cGFTransportWaitState_cGFTransportWaitState);
 
 //100%
 INCLUDE_ASM("main/all_in_one_main", _$_18cGFEventStartState);
@@ -1013,19 +754,7 @@ cGFGateState::~cGFGateState()
 }
 #endif
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", cGFGateState_cGFGateState);
-#ifdef SKIP_ASM
-/**
- * Constructs the start-gate game-flow state (after the inline cGameState constructor): mNextState kGFSM_Riding (the
- * state that follows it), mStartupFlag 0.
- */
-cGFGateState::cGFGateState()
-{
-    mNextState = kGFSM_Riding;
-    mStartupFlag = 0;
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", cGFGateState_cGFGateState);
 
 //100%
 INCLUDE_ASM("main/all_in_one_main", _$_14cGFRidingState);
@@ -1041,19 +770,7 @@ cGFRidingState::~cGFRidingState()
 }
 #endif
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", cGFRidingState_cGFRidingState);
-#ifdef SKIP_ASM
-/**
- * Constructs the riding game-flow state (after the inline cGameState constructor): mNextState kGFSM_Finishline (the
- * state that follows it), mStartupFlag 0.
- */
-cGFRidingState::cGFRidingState()
-{
-    mNextState = kGFSM_Finishline;
-    mStartupFlag = 0;
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", cGFRidingState_cGFRidingState);
 
 //100%
 INCLUDE_ASM("main/all_in_one_main", _$_18cGFTrackStartState);
@@ -1079,21 +796,7 @@ cGFNextHeatState::~cGFNextHeatState()
 }
 #endif
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", cGFNextHeatState_cGFNextHeatState);
-#ifdef SKIP_ASM
-/**
- * Constructs the next-heat game-flow state (after the inline cGameState constructor): mNextState kGFSM_EventStart (the
- * state that follows it), mStartupFlag 3, WaitTicks 0, PlayTransport 0.
- */
-cGFNextHeatState::cGFNextHeatState()
-{
-    mNextState = kGFSM_EventStart;
-    mStartupFlag = 3;
-    WaitTicks = 0;
-    PlayTransport = 0;
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", cGFNextHeatState_cGFNextHeatState);
 
 //100%
 INCLUDE_ASM("main/all_in_one_main", _$_23cGFSessionTeleportState);
@@ -1107,19 +810,7 @@ cGFSessionTeleportState::~cGFSessionTeleportState()
 }
 #endif
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", cGFSessionTeleportState_cGFSessionTeleportState);
-#ifdef SKIP_ASM
-/**
- * Constructs the session-teleport game-flow state (after the inline cGameState constructor): mNextState
- * kGFSM_TrackStart (the state that follows it), mStartupFlag 0.
- */
-cGFSessionTeleportState::cGFSessionTeleportState()
-{
-    mNextState = kGFSM_TrackStart;
-    mStartupFlag = 0;
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", cGFSessionTeleportState_cGFSessionTeleportState);
 
 //100%
 INCLUDE_ASM("main/all_in_one_main", _$_18cGFUserSelectState);
@@ -1175,19 +866,7 @@ cGFPreEventState::~cGFPreEventState()
 }
 #endif
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", cGFPreEventState_cGFPreEventState);
-#ifdef SKIP_ASM
-/**
- * Constructs the pre-event game-flow state (after the inline cGameState constructor): mNextState kGFSM_Gate (the state
- * that follows it), mStartupFlag 0.
- */
-cGFPreEventState::cGFPreEventState()
-{
-    mNextState = kGFSM_Gate;
-    mStartupFlag = 0;
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", cGFPreEventState_cGFPreEventState);
 
 //100%
 INCLUDE_ASM("main/all_in_one_main", _$_17cGFPostEventState);
@@ -1203,19 +882,7 @@ cGFPostEventState::~cGFPostEventState()
 }
 #endif
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", cGFPostEventState_cGFPostEventState);
-#ifdef SKIP_ASM
-/**
- * Constructs the post-event game-flow state (after the inline cGameState constructor): mNextState kGFSM_EndWait (the
- * state that follows it), mStartupFlag 0.
- */
-cGFPostEventState::cGFPostEventState()
-{
-    mNextState = kGFSM_EndWait;
-    mStartupFlag = 0;
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", cGFPostEventState_cGFPostEventState);
 
 //100%
 INCLUDE_ASM("main/all_in_one_main", _$_14cGFPodiumState);
@@ -1229,19 +896,7 @@ cGFPodiumState::~cGFPodiumState()
 }
 #endif
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", cGFPodiumState_cGFPodiumState);
-#ifdef SKIP_ASM
-/**
- * Constructs the podium game-flow state (after the inline cGameState constructor): mNextState kGFSM_PostEvent (the
- * state that follows it), mStartupFlag 0.
- */
-cGFPodiumState::cGFPodiumState()
-{
-    mNextState = kGFSM_PostEvent;
-    mStartupFlag = 0;
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", cGFPodiumState_cGFPodiumState);
 
 //100%
 INCLUDE_ASM("main/all_in_one_main", _$_19cGFReplayStartState);
@@ -1255,19 +910,7 @@ cGFReplayStartState::~cGFReplayStartState()
 }
 #endif
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", cGFReplayStartState_cGFReplayStartState);
-#ifdef SKIP_ASM
-/**
- * Constructs the replay-start game-flow state (after the inline cGameState constructor): mNextState kGFSM_Riding (the
- * state that follows it), mStartupFlag 0.
- */
-cGFReplayStartState::cGFReplayStartState()
-{
-    mNextState = kGFSM_Riding;
-    mStartupFlag = 0;
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", cGFReplayStartState_cGFReplayStartState);
 //100%
 INCLUDE_ASM("main/all_in_one_main", func_00244230);
 #ifdef SKIP_ASM
@@ -1289,481 +932,42 @@ extern "C" void func_00244238(void) {
 }
 #endif
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", cPauseState_set);
-#ifdef SKIP_ASM
-/**
- * Makes @p id the current pause owner: loads its pause flags and records it on top of the pause stack.
- *
- * Sets cPauseState_Flags to cPauseState_FlagsTable[@p id] (one flag word per owner) and stores @p id at cPauseState_Stack[cPauseState_StackIdx] (the
- * stack entry at the current depth, which it does not change). cGame_cGame calls it three times.
- *
- * @param id  the pause owner (index into the flag table)
- */
-extern "C" void cPauseState_set(int id)
-{
-    cPauseState_Flags = cPauseState_FlagsTable[id];
-    cPauseState_Stack[cPauseState_StackIdx] = id;
-}
-#endif
-
-//100%
-INCLUDE_ASM("main/all_in_one_main", cGame_getCurrentState);
-#ifdef SKIP_ASM
-/**
- * Returns the current game-flow state number (mCurrentStateID).
- *
- * @return mCurrentStateID (+0x214)
- */
-int cGame::getCurrentState()
-{
-    return (mCurrentStateID);
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", cGame_getPreviousState);
-#ifdef SKIP_ASM
-/**
- * Returns the previous game-flow state number (mPrevStateID).
- *
- * @return mPrevStateID (+0x218)
- */
-int cGame::getPreviousState()
-{
-    return (mPrevStateID);
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", cGame_getCurrentStateInstance);
-#ifdef SKIP_ASM
-/**
- * Returns the current game-flow state object (mCurrentState).
- *
- * @return mCurrentState (+0x200)
- */
-cGameState* cGame::getCurrentStateInstance()
-{
-    return mCurrentState;
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", cGame_getNash);
-#ifdef SKIP_ASM
-/**
- * Returns the game's Nash ray-query object (BXNash).
- *
- * @return BXNash (+0x20)
- */
-cBXNash* cGame::getNash()
-{
-    return BXNash;
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", cGame_getWorld);
-#ifdef SKIP_ASM
-/**
- * Returns the game's world (World).
- *
- * @return World (+0x10)
- */
-cWorld* cGame::getWorld()
-{
-    return World;
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", cGame_getDebugFont);
-#ifdef SKIP_ASM
-/**
- * Returns the game's debug font (DebugFont).
- *
- * @return DebugFont (+0x24)
- */
-cFont* cGame::getDebugFont()
-{
-    return DebugFont;
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", cGame_getMenuSys);
-#ifdef SKIP_ASM
-/**
- * Returns the game's menu system (MenuSys).
- *
- * @return MenuSys (+0xA4)
- */
-cMenuSys* cGame::getMenuSys()
-{
-    return MenuSys;
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", cGame_getAI);
-#ifdef SKIP_ASM
-/**
- * Returns the game's AI (AI).
- *
- * @return AI (+0xC)
- */
-cAI* cGame::getAI()
-{
-    return AI;
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", cGame_getUI);
-#ifdef SKIP_ASM
-/**
- * Returns the game's UI engine (UI).
- *
- * @return UI (+0x48)
- */
-cUIEngine* cGame::getUI()
-{
-    return UI;
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", cGame_getReplay);
-#ifdef SKIP_ASM
-/**
- * Returns the game's replay (Replay).
- *
- * @return Replay (+0x28)
- */
-cReplay* cGame::getReplay()
-{
-    return Replay;
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", cGame_getFXLoader);
-#ifdef SKIP_ASM
-/**
- * Returns the game's effects loader (FXLoader).
- *
- * @return FXLoader (+0x2C)
- */
-cFXLoader* cGame::getFXLoader()
-{
-    return FXLoader;
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", cGame_getSurfPropCache);
-#ifdef SKIP_ASM
-/**
- * Returns the game's surface property cache (SurfPropCache).
- *
- * @return SurfPropCache (+0x44)
- */
-cSurfPropCache* cGame::getSurfPropCache()
-{
-    return SurfPropCache;
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", cGame_getWorldSound);
-#ifdef SKIP_ASM
-/**
- * Returns the game's world sound (WorldSound).
- *
- * @return WorldSound (+0x4C)
- */
-cWorldSound* cGame::getWorldSound()
-{
-    return WorldSound;
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", cGame_getAIVisualEffectsObjNode);
-#ifdef SKIP_ASM
-/**
- * Returns the game's AI visual-effects object node (AIVisualEffectsMan).
- *
- * @return AIVisualEffectsMan (+0x50)
- */
-cAIVisualEffectsObjNode* cGame::getAIVisualEffectsObjNode()
-{
-    return AIVisualEffectsMan;
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", cGame_getVisualEffectsObjNode);
-#ifdef SKIP_ASM
-/**
- * Returns the game's visual-effects object node (VisualEffectsMan).
- *
- * @return VisualEffectsMan (+0x54)
- */
-cVisualEffectsObjNode* cGame::getVisualEffectsObjNode()
-{
-    return VisualEffectsMan;
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", cGame_getCutSceneTransitionman);
-#ifdef SKIP_ASM
-/**
- * Returns the game's cut-scene transition manager (CutSceneTransitionMan).
- *
- * @return CutSceneTransitionMan (+0x64)
- */
-cCutSceneTransitionMan* cGame::getCutSceneTransitionman()
-{
-    return CutSceneTransitionMan;
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", cGame_getFlagManager);
-#ifdef SKIP_ASM
-/**
- * Returns the game's flag manager (FlagManager).
- *
- * @return FlagManager (+0x70)
- */
-cFlagManager* cGame::getFlagManager()
-{
-    return FlagManager;
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", cGame_getSnowFall);
-#ifdef SKIP_ASM
-/**
- * Returns the game's snowfall effect (SnowFall).
- *
- * @return SnowFall (+0x74)
- */
-cSnowFall* cGame::getSnowFall()
-{
-    return SnowFall;
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", cGame_getPlaybackMan);
-#ifdef SKIP_ASM
-/**
- * Returns the game's replay playback manager (PlaybackMan).
- *
- * @return PlaybackMan (+0x34)
- */
-cPlaybackMan* cGame::getPlaybackMan()
-{
-    return PlaybackMan;
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", cGame_getSectionMan);
-#ifdef SKIP_ASM
-/**
- * Returns the game's section manager (SectionMan).
- *
- * @return SectionMan (+0x78)
- */
-cSectionMan* cGame::getSectionMan()
-{
-    return SectionMan;
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", cGame_getInputSync);
-#ifdef SKIP_ASM
-/**
- * Returns the game's input synchroniser (InputSync).
- *
- * @return InputSync (+0x7C)
- */
-cInputSync* cGame::getInputSync()
-{
-    return InputSync;
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", cGame_getSkyBox);
-#ifdef SKIP_ASM
-/**
- * Returns the game's sky box (SkyBox).
- *
- * @return SkyBox (+0x14)
- */
-cSkyBox* cGame::getSkyBox()
-{
-    return SkyBox;
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", cGame_getCrowdMan2d);
-#ifdef SKIP_ASM
-/**
- * Returns the game's 2D crowd manager (CrowdMan2d).
- *
- * @return CrowdMan2d (+0x38)
- */
-cCrowdMan2d* cGame::getCrowdMan2d() const
-{
-    return CrowdMan2d;
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", cGame_getCrowdMan3d);
-#ifdef SKIP_ASM
-/**
- * Returns the game's 3D crowd manager (CrowdMan3d).
- *
- * @return CrowdMan3d (+0x3C)
- */
-cCrowdMan3d* cGame::getCrowdMan3d() const
-{
-    return CrowdMan3d;
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", cGame_getMultiParticleMan);
-#ifdef SKIP_ASM
-/**
- * Returns the game's multi-particle manager (MultiParticleMan).
- *
- * @return MultiParticleMan (+0x40)
- */
-cMultiParticleMan* cGame::getMultiParticleMan() const
-{
-    return MultiParticleMan;
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", cGame_getInstanceMan);
-#ifdef SKIP_ASM
-/**
- * Returns the game's instance manager (InstanceMan).
- *
- * @return InstanceMan (+0x88)
- */
-cInstanceMan* cGame::getInstanceMan() const
-{
-    return InstanceMan;
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", cGame_getOcclusionMan);
-#ifdef SKIP_ASM
-/**
- * Returns the game's occlusion manager (OcclusionMan).
- *
- * @return OcclusionMan (+0x8C)
- */
-cOcclusionMan* cGame::getOcclusionMan() const
-{
-    return OcclusionMan;
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", cGame_getWorldLightMan);
-#ifdef SKIP_ASM
-/**
- * Returns the game's world light manager (WorldLightMan).
- *
- * @return WorldLightMan (+0x90)
- */
-cWorldLightMan* cGame::getWorldLightMan() const
-{
-    return WorldLightMan;
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", cGame_getLoadIndicator);
-#ifdef SKIP_ASM
-/**
- * Returns the game's load indicator (LoadIndicator).
- *
- * @return LoadIndicator (+0x94)
- */
-cBXLoadIndicator* cGame::getLoadIndicator() const
-{
-    return LoadIndicator;
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", cGame_getControllerUnplugged);
-#ifdef SKIP_ASM
-/**
- * Returns the game's controller-unplugged flag (ControllerUnplugged).
- *
- * @return ControllerUnplugged (+0x224)
- */
-int cGame::getControllerUnplugged()
-{
-    return (ControllerUnplugged);
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", cGame_getViewMan);
-#ifdef SKIP_ASM
-/**
- * Returns the game's game view manager (ViewMan).
- *
- * @return ViewMan (+0x84)
- */
-cGameViewMan* cGame::getViewMan()
-{
-    return ViewMan;
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", cGame_getGameView);
-#ifdef SKIP_ASM
-/**
- * Returns one camera view from the game's view manager (ViewMan): the camera pointer at +0x4 + 4 * @p index of it.
- *
- * @param index  the view number (not range-checked)
- * @return the view's camera
- */
-int cGame::getGameView(unsigned int index)
-{
-    return *(int *)((char *)((int)ViewMan) + (index << 2) + 4);
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", cGame_getNumGameView);
-#ifdef SKIP_ASM
-/**
- * Returns the number of camera views in the game's view manager (ViewMan +0x10).
- *
- * @return the view count
- */
-int cGame::getNumGameView()
-{
-    return ((int)ViewMan->m_uiNumView);
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", cGame_getCurrentRenderView);
-#ifdef SKIP_ASM
-/**
- * Returns the camera of the view being rendered: ViewMan's camera indexed by its current view number (+0x14).
- *
- * @return the current render view's camera
- */
-int cGame::getCurrentRenderView()
-{
-    cGameViewMan* list = ViewMan;
-    return (int)list->PlayerCamera[(int)list->m_uiCurrentView];
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", cGame_getCurrentRenderViewNum);
-#ifdef SKIP_ASM
-/**
- * Returns the number of the view being rendered (ViewMan +0x14).
- *
- * @return the current render view number
- */
-int cGame::getCurrentRenderViewNum()
-{
-    return ((int)ViewMan->m_uiCurrentView);
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", cPauseState_set);
+HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_getCurrentState);
+HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_getPreviousState);
+HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_getCurrentStateInstance);
+HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_getNash);
+HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_getWorld);
+HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_getDebugFont);
+HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_getMenuSys);
+HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_getAI);
+HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_getUI);
+HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_getReplay);
+HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_getFXLoader);
+HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_getSurfPropCache);
+HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_getWorldSound);
+HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_getAIVisualEffectsObjNode);
+HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_getVisualEffectsObjNode);
+HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_getCutSceneTransitionman);
+HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_getFlagManager);
+HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_getSnowFall);
+HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_getPlaybackMan);
+HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_getSectionMan);
+HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_getInputSync);
+HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_getSkyBox);
+HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_getCrowdMan2d);
+HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_getCrowdMan3d);
+HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_getMultiParticleMan);
+HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_getInstanceMan);
+HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_getOcclusionMan);
+HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_getWorldLightMan);
+HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_getLoadIndicator);
+HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_getControllerUnplugged);
+HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_getViewMan);
+HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_getGameView);
+HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_getNumGameView);
+HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_getCurrentRenderView);
+HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_getCurrentRenderViewNum);
 
 //100%
 INCLUDE_ASM("main/all_in_one_main", _$_19cGenericStreamPause);
@@ -2502,32 +1706,7 @@ void cGameComm::stopSyncInput()
 }
 #endif
 
-//100%
-INCLUDE_ASM("main/all_in_one_main", cGame_updateStreamFocus);
-#ifdef SKIP_ASM
-/**
- * Refreshes the views' stream focus and reports whether the stream is ready.
- *
- * Calls cGameViewMan_updateStreamFocus on ViewMan (+0x84). When IsStreamPaused (+0x9C) is already set it returns false;
- * otherwise, when cGameViewMan_isStreamReady says the stream is not ready, it sets IsStreamPaused and m_bFlushStreamer
- * (+0xA0) and returns false.
- *
- * @return true when the stream is ready and not paused
- */
-bool cGame::updateStreamFocus()
-{
-    ViewMan->updateStreamFocus();
-    if (IsStreamPaused != 0) {
-        return false;
-    }
-    if (ViewMan->isStreamReady() == 0) {
-        IsStreamPaused = 1;
-        m_bFlushStreamer = 1;
-        return false;
-    }
-    return true;
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_updateStreamFocus);
 
 //100%
 INCLUDE_ASM("main/all_in_one_main", _$_23cAIVisualEffectsObjNode);
@@ -2624,346 +1803,13 @@ extern "C" void func_00244A38(void) {
 
 }
 #endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", cGame_updateStreamLoading);
-#ifdef SKIP_ASM
-extern "C" void cWorldCache_flushInActivePages(void *);
-
-/**
- * Updates world streaming for one frame and reports whether the game may run normally.
- *
- * When cGameViewMan_isStreamReady(ViewMan) fails or the section manager's m_bStreamReady (SectionMan +0x1D0) is clear,
- * the game waits on the stream: the streamer's bandwidth limit (world cache +0x3D4) is lifted, cWorld_update and
- * cGameViewMan_updateAll run (plus cGame_updateState and cSectionMan_update when m_bStreamReady is clear),
- * IsStreamPaused (+0x9C) is set and, the first time the views are not ready, m_bFlushStreamer (+0xA0) too; a pending
- * flush calls GrMan->FlushRenderer() (virtual slot 19), cGameViewMan_updateStreamFocus and
- * cWorldCache_flushInActivePages, then clears the flag. Otherwise the bandwidth limit goes back on, both flags are
- * cleared and cWorld_update and cSectionMan_update run. cGame_update has the same code inline.
- *
- * @return false while waiting on the stream, true when the game can update
- */
-bool cGame::updateStreamLoading()
-{
-    if ((ViewMan->isStreamReady() == 0) || (SectionMan->m_bStreamReady == 0)) {
-        *(int *)(*(char**)World + 0x3D4) = 0;
-        World->update();
-        ViewMan->updateAll();
-        if (SectionMan->m_bStreamReady == 0) {
-            updateState();
-            SectionMan->update();
-        }
-        if ((IsStreamPaused == 0) && (ViewMan->isStreamReady() == 0)) {
-            m_bFlushStreamer = 1;
-        }
-        IsStreamPaused = 1;
-        if (m_bFlushStreamer != 0) {
-            GrMan->FlushRenderer();
-            ViewMan->updateStreamFocus();
-            cWorldCache_flushInActivePages(*(void**)World);
-            m_bFlushStreamer = 0;
-        }
-        return false;
-    }
-    *(int *)(*(char**)World + 0x3D4) = 1;
-    IsStreamPaused = 0;
-    m_bFlushStreamer = 0;
-    World->update();
-    SectionMan->update();
-    return true;
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", cGame_updateUI);
-#ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" int cGame_activatePauseMenu(char* self, int a);
-int cOVStateManager_pauseOverlayActive_view(void) __asm__("cOVStateManager_pauseOverlayActive");
-extern void* PadCache_view __asm__("PadCache");
-// Pending script pause request; 0xFFFFFFFF = none (the store is lui/ori, so the global is unsigned).
-extern unsigned int cOVState_MESSAGECENTER_openRequest_4B48 __asm__("cOVState_MESSAGECENTER_openRequest");
-
-
-
-
-
-struct sStateStack_4B48 {
-    void* top;
-};
-
-extern "C" int cUIStateStack_findState(sStateStack_4B48* p, int hash);
-
-
-
-static inline bool racing_4B48(int s)
-{
-    return s != 0 && s < 10;
-}
-
-static inline bool pending_4B48()
-{
-    return cOVState_MESSAGECENTER_openRequest_4B48 != 0xFFFFFFFF;
-}
-
-static inline bool playing_4B48(char* pb)
-{
-    return *(int*)(pb + 0x70) == 1;
-}
-
-/**
- * Runs the in-game UI for one frame (overlays, script messages, pause requests) and decides whether the race updates.
- *
- * Calls cOVStateManager_update. While MenuSys (+0xA4) is not active, the next message of the world script manager's
- * queue is handled: kMissionCmd_MenuStart opens overlay 29 and pushes pause owner 3 (cPauseState_FlagsTable[3]) with an
- * icon sound; kMissionCmd_MenuFail runs cWScriptMan_doMissionCmd(..., kMissionCmd_Fail, ...) and either opens overlay
- * 0x1E with pause owner 3 (when the UI has no "fail" state) or pops the message. A pending script pause request
- * (cOVState_MESSAGECENTER_openRequest not 0xFFFFFFFF) opens overlay 34 with pause owner 0xC and clears the request. An active MenuSys is
- * updated (cMenuSys_input). When cGame_activatePauseMenu allows it, no replay mode 1..9 is set and no playback is
- * running, cOVStateManager_allowPauseMenu opens the pause menu: pause owner 2, the UI's virtual slot 44 with PauseOwner
- * (+0x228), audio paused. Otherwise cUIEngine_update(UI), cOVStateManager_pauseOverlayActive and cPlaybackMan_update
- * run. Each pause push writes cPauseState_Stack[++cPauseState_StackIdx] and cPauseState_Flags.
- *
- * @return true when the race should update this frame (no menu, no new pause, not just unpaused), else false
- */
-// Handles script messages and pause requests; returns true when the race should run this frame.
-bool cGame::updateUI()
-{
-    cOVStateManager_update();
-    if (MenuSys->isActive() == 0) {
-        cWScriptMan* sm = WScriptMan;
-        tMissionMenuQueue* msgQueue = &sm->MissionMenuQueue;
-        // cWScriptMan::isMenuQueueReady, inline here
-        if (sm->MissionMenuQueue.Current != sm->MissionMenuQueue.Next) {
-            tMissionMenuQueueEntry* msg = msgQueue->getEntry();
-            if (msg->Cmd == kMissionCmd_MenuStart) {
-                cOVStateManager_triggerOverlay(29);
-                cPauseState_Stack[++cPauseState_StackIdx] = 3;
-                cPauseState_Flags = cPauseState_FlagsTable[3];
-                cAudioInterface_bxAudio()->PlayIconSound(keIcon_Mission, 0, 1.0f);
-                return false;
-            }
-            if (msg->Cmd == kMissionCmd_MenuFail) {
-                WScriptMan->doMissionCmd(msg->MissionId, kMissionCmd_Fail, msg->Being);
-                if (cUIStateStack_findState(&(*(sStateStack_4B48*)&UI->mStateStack),
-                        GetHashValue32("90bc_fail")) == 0) {
-                    cOVStateManager_triggerOverlay(0x1E);
-                    cPauseState_Stack[++cPauseState_StackIdx] = 3;
-                    cPauseState_Flags = cPauseState_FlagsTable[3];
-                    UI->update();
-                } else {
-                    cWScriptMan::TheWScriptMan->MissionMenuQueue.getNextEntry();   // popMenuQueueEntry, inline
-                }
-                return false;
-            }
-        }
-    }
-    if (pending_4B48()) {
-        cOVStateManager_triggerOverlay(34);
-        cPauseState_Stack[++cPauseState_StackIdx] = 0xC;
-        cPauseState_Flags = cPauseState_FlagsTable[12];
-        cOVState_MESSAGECENTER_openRequest_4B48 = 0xFFFFFFFF;
-        cAudioInterface_bxAudio()->StopRiderLoops();
-        return false;
-    }
-    if (MenuSys->isActive() != 0) {
-        UI->update();
-        MenuSys->input();
-        return false;
-    }
-    if (cGame_activatePauseMenu((char*)this, 0) != 0 && !racing_4B48(*((int*)Replay))
-        && !playing_4B48(((char*)PlaybackMan)) && cOVStateManager_allowPauseMenu() != 0) {
-        ((cPadCache*)PadCache_view)->clearAllVibrations();
-        cOVStateManager_triggerPauseMenu();
-        cPauseState_Stack[++cPauseState_StackIdx] = 2;
-        cPauseState_Flags = cPauseState_FlagsTable[2];
-        UI->mpInput->setPadNum(*(unsigned char*)&PauseOwner);
-        cAudioInterface_bxAudio()->PauseAudio();
-        cAudioInterface_bxAudio()->PlayPauseSound();
-        return false;
-    }
-    int wasPaused = cPauseState_Flags & 1;
-    UI->update();
-    if (cOVStateManager_pauseOverlayActive_view() != 0) {
-        return false;
-    }
-    PlaybackMan->update();
-    if (MenuSys->isActive() != 0) {
-        return false;
-    }
-    if (wasPaused && (cPauseState_Flags & 1) == 0) {
-        return false;
-    }
-    return true;
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", cGame_updateAI);
-#ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" int cPlaybackMan_isPauseAI(int);
-extern "C" void cWScriptMan_update(int);
-extern "C" void cCrowdMan2d_update(int);
-extern "C" void cCrowdMan3d_update(int);
-extern "C" void cMultiParticleMan_update(int);
-extern "C" void cWorldSound_TriggerWorldAudio(int, int, int);
-extern char gBucketMan[8];
-struct sList_244E60 { int pad0; int items[3]; unsigned int count; };
-
-/**
- * Updates the game simulation for one frame: game state, replay, scripts, AI, update buckets and views.
- *
- * When InputSync (+0x7C) is null or cInputSync_aiinputready accepts: cGame_updateState (merging bucket 1 in
- * kGFSM_Gate), cReplay_update unless paused (cPauseState_Flags bit 0), and ScriptEngine's virtual slot 5 unless the
- * replay pauses the AI or flag 8 is set. The AI step is skipped while paused, while the replay or the playback manager
- * pauses the AI or when cInputSync_aiupdate fails; otherwise it updates gBucketMan buckets 1 (unless flag 2), 5 and 6,
- * applies bucket 1, calls the AI's virtual slot 3 (vptr at +0xCC), updates buckets 2 (unless flag 0x10) and 3 (unless
- * flag 4), WScriptMan, both crowd managers and MultiParticleMan, and merges bucket 1. Skipped, only buckets 5 and 3
- * run. Then bucket 4, cGameViewMan_updateAll (except in replay mode 3), mUpdateTick (+0xAC) is counted and
- * cWorldSound_TriggerWorldAudio runs for each view camera (+0x20 of it). cGame_update has the same code inline.
- */
-void cGame::updateAI()
-{
-    cBucketMan* obj;
-    int skip;
-    if (InputSync == 0 || InputSync->aiinputready() != 0) {
-        if (mCurrentStateID == kGFSM_Gate) {
-            obj = (cBucketMan*)gBucketMan;
-            updateState();
-            obj->mergeBucket(1);
-        } else {
-            obj = (cBucketMan*)gBucketMan;
-            updateState();
-        }
-        if ((cPauseState_Flags & 1) == 0)
-            Replay->update();
-        if (Replay->isPauseAI() == 0 && (cPauseState_Flags & 8) == 0) {
-            ScriptEngine->Update();
-        }
-    }
-    obj = (cBucketMan*)gBucketMan;
-    skip = 0;
-    if ((cPauseState_Flags & 1) != 0 || Replay->isPauseAI() != 0)
-        skip = 1;
-    if (skip == 0) {
-        if (InputSync == 0 || InputSync->aiupdate() != 0) {
-            if (cPlaybackMan_isPauseAI((int)PlaybackMan) != 0)
-                goto setskip;
-        } else {
-            setskip:
-            skip = 1;
-        }
-    }
-    if (!skip) {
-        if ((cPauseState_Flags & 2) == 0)
-            obj->updateBucket(1);
-        obj->updateBucket(5);
-        obj->updateBucket(6);
-        if ((cPauseState_Flags & 2) == 0)
-            obj->applyBucket(1);
-        AI->update();
-        if ((cPauseState_Flags & 0x10) == 0)
-            obj->updateBucket(2);
-        if ((cPauseState_Flags & 4) == 0)
-            obj->updateBucket(3);
-        cWScriptMan_update((int)WScriptMan);
-        cCrowdMan2d_update((int)CrowdMan2d);
-        cCrowdMan3d_update((int)CrowdMan3d);
-        cMultiParticleMan_update((int)MultiParticleMan);
-        obj->mergeBucket(1);
-    } else {
-        obj->updateBucket(5);
-        if ((cPauseState_Flags & 4) == 0)
-            obj->updateBucket(3);
-    }
-    obj->updateBucket(4);
-    {
-        int replayMode = *(int*)Replay;
-        int ok = replayMode != 0 && replayMode < 10;
-        int x3 = replayMode ^ 3;
-        if (!ok || x3 != 0)
-            ViewMan->updateAll();
-    }
-    mUpdateTick = mUpdateTick + 1;
-    {
-        sList_244E60* viewMan = (sList_244E60*)ViewMan;
-        if (viewMan->count != 0) {
-            unsigned int i = 0;
-            do {
-                cWorldSound_TriggerWorldAudio((int)WorldSound, ((sList_244E60*)ViewMan)->items[i] + 0x20, i);
-                i++;
-            } while (i < ((sList_244E60*)(char*)ViewMan)->count);
-        }
-    }
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", cGame_preUpdateOnline);
-#ifdef SKIP_ASM
-/**
- * Updates online play before the frame: cGameComm_update on cGameComm_mGameComm when one exists.
- */
-void cGame::preUpdateOnline() {
-    if (cGameComm_mGameComm != 0) {
-        cGameComm_mGameComm->update();
-    }
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", cGame_postUpdateOnline);
-#ifdef SKIP_ASM
-/**
- * Idles the network connection after the frame: NetConnIdle() when cCommSystem_mCommSystem exists.
- */
-void cGame::postUpdateOnline() {
-    if (cCommSystem_mCommSystem != 0) {
-        NetConnIdle();
-    }
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", cGame_updateScreenFade);
-#ifdef SKIP_ASM
-/**
- * Advances the game's screen fade and reports whether the game may update.
- *
- * Runs its fade's update (cFadeScreen::update, cGame's base). When the application's next module (LoadingModule, its
- * cAppMan base) is set, it sets the fade's ending flag (IsEnding) and returns false. cGame_update has the same code
- * inline.
- *
- * @return true when the game may update, false when it is ending
- */
-bool cGame::updateScreenFade()
-{
-    cFadeScreen::update();
-    if (SSXApp->LoadingModule != 0) {
-        IsEnding = 1;
-        return false;
-    }
-    return true;
-}
-#endif
-//100%
-INCLUDE_ASM("main/all_in_one_main", cGame_updateVibration);
-#ifdef SKIP_ASM
-/**
- * Calls vibrationUpdate() (virtual slot 19) on each rider in AI's Riders, up to NumberOfRidersAllocated.
- *
- * cGame_update ends its update with the same loop.
- */
-void cGame::updateVibration()
-{
-    int i;
-    cRider* obj;
-
-    i = 0;
-    if (AI->NumberOfRidersAllocated > 0) {
-        do {
-            obj = (cRider*)AI->Riders[i];
-            i++;
-            obj->vibrationUpdate();
-        } while (i < AI->NumberOfRidersAllocated);
-    }
-}
-#endif
+HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_updateStreamLoading);
+HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_updateUI);
+HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_updateAI);
+HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_preUpdateOnline);
+HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_postUpdateOnline);
+HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_updateScreenFade);
+HEADER_INCLUDE_ASM("main/all_in_one_main", cGame_updateVibration);
 
 //100%
 INCLUDE_ASM("main/all_in_one_main", cFEStateProgressive__cFEStateProgressive__FPv);
@@ -3589,71 +2435,41 @@ bool cFELoadStateInLodge::onGainTransition(bool)
 //100%
 INCLUDE_ASM("main/all_in_one_main", cGameModeMan_cmpScores);
 #ifdef SKIP_ASM
-/**
- * Compares two rider indices by their scores in cGameModeMan::uiFinalScores, higher score first (qsort comparator).
- *
- * cGameModeMan_sortScores() passes it to qsort() to sort cGameModeMan::iCharRank. The scores are compared unsigned.
- *
- * @param firstRider  the first rider index
- * @param secondRider  the second rider index
- * @return -1 when @p firstRider's score is higher, 1 when it is lower, 0 when equal
- */
-extern "C" int cGameModeMan_cmpScores(int* firstRider, int* secondRider)
+/** The higher score first. */
+int cGameModeMan::cmpScores(const void* a, const void* b)
 {
-    unsigned int va = cGameModeMan::uiFinalScores[*firstRider];
-    unsigned int vb = cGameModeMan::uiFinalScores[*secondRider];
-    if (vb < va) {
+    unsigned int scoreA = uiFinalScores[*(const int*)a];
+    unsigned int scoreB = uiFinalScores[*(const int*)b];
+    if (scoreB < scoreA)
         return -1;
-    }
-    return va != vb;
+    return scoreA != scoreB;
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/all_in_one_main", cGameModeMan_cmpTimes);
 #ifdef SKIP_ASM
-/**
- * Compares two rider indices by their values in cGameModeMan::uiFinalScores, lower value first (qsort comparator).
- *
- * cGameModeMan_sortTimes() passes it to qsort() to sort cGameModeMan::iCharRank. The values are compared unsigned.
- *
- * @param firstRider  the first rider index
- * @param secondRider  the second rider index
- * @return -1 when @p firstRider's value is lower, 1 when it is higher, 0 when equal
- */
-extern "C" int cGameModeMan_cmpTimes(int* firstRider, int* secondRider)
+/** The shorter time first. */
+int cGameModeMan::cmpTimes(const void* a, const void* b)
 {
-    unsigned int va = cGameModeMan::uiFinalScores[*firstRider];
-    unsigned int vb = cGameModeMan::uiFinalScores[*secondRider];
-    if (va < vb) {
+    unsigned int timeA = uiFinalScores[*(const int*)a];
+    unsigned int timeB = uiFinalScores[*(const int*)b];
+    if (timeA < timeB)
         return -1;
-    }
-    return va != vb;
+    return timeA != timeB;
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/all_in_one_main", cGameModeMan_cmpRanks);
 #ifdef SKIP_ASM
-/**
- * Compares two rider indices by their entries in cGameModeMan::iCharRank (qsort comparator), giving each rider's
- * position in the sorted order.
- *
- * cGameModeMan_sortScores() and cGameModeMan_sortTimes() use it to sort cGameModeMan::iRanking after
- * cGameModeMan::iCharRank holds the ranked riders. It never returns 0, which is harmless here because the entries of
- * cGameModeMan::iCharRank are distinct.
- *
- * @param firstRider  the first rider index
- * @param secondRider  the second rider index
- * @return 1 when @p firstRider's entry is greater, otherwise -1
- */
-extern "C" int cGameModeMan_cmpRanks(int* firstRider, int* secondRider)
+/** Turns iCharRank round: sorted by it, the riders' numbers become their places. */
+int cGameModeMan::cmpRanks(const void* a, const void* b)
 {
-    int va = cGameModeMan::iCharRank[*firstRider];
-    int vb = cGameModeMan::iCharRank[*secondRider];
-    if (vb < va) {
+    int rankA = iCharRank[*(const int*)a];
+    int rankB = iCharRank[*(const int*)b];
+    if (rankB < rankA)
         return 1;
-    }
     return -1;
 }
 #endif

@@ -73,6 +73,11 @@ UNIT_CFLAGS = {
     "sound/": "-fforce-addr -fno-rtti",
     "sound/icepick/worldtrigger": "",  # loses cAudioOverlapList::update with the flag
     "scripter/scriptobjevent": "-fforce-addr",  # the inlined SFX_Begin, as above
+    # The game loop (round h2): retail keeps an address in a register where a function uses it twice (gBucketMan's in seven
+    # functions), which plain C++ gives only with the flag; the units' other functions stay the same.
+    "main/all_in_one_main": "-fforce-addr",
+    "main/game": "-fforce-addr",
+    "main/gamemodehandler": "-fforce-addr",
     # Library tail C units (split 2026-11-10, as in peak3project's fork): these reach .sdata/.sbss globals with lui/%lo
     # and never via $gp.
     "seg/seg_2F0F40": "-G0",

@@ -221,6 +221,12 @@ struct cGFEventStartState : public cGameState {
         keEventStartSubState_WaitLoading = 2, keEventStartSubState_WaitNIS = 3, keEventStartSubState_Complete = 4
     };
 
+    // Why an event starts (its startupFlag). [O] On Tour's enum, names and values.
+    enum eStartUpFlag {
+        keStartUpFlag_QuickEvent = 0, keStartUpFlag_WCEventEntry = 1, keStartUpFlag_Restart = 2,
+        keStartUpFlag_NextHeat = 3
+    };
+
     // Methods bound to their retail symbols by asm labels.
     virtual ~cGFEventStartState();   // g++'s own symbol _$_18cGFEventStartState (the retail label renamed)
     cGFEventStartState() __asm__("cGFEventStartState_cGFEventStartState");
@@ -257,7 +263,7 @@ struct cGFPreEventState : public cGameState {
 
     // Methods bound to their retail symbols by asm labels.
     virtual ~cGFPreEventState();   // g++'s own symbol _$_16cGFPreEventState (the retail label renamed)
-    cGFPreEventState() __asm__("cGFPreEventState_cGFPreEventState");
+    cGFPreEventState() RETAIL_CTOR_NAME("cGFPreEventState_cGFPreEventState");
     virtual void gainFocus(int startupFlag) __asm__("cGFPreEventState_gainFocus");
     virtual void update() __asm__("cGFPreEventState_update");
     virtual void loseFocus() __asm__("cGFPreEventState_loseFocus");
@@ -265,6 +271,8 @@ struct cGFPreEventState : public cGameState {
     void writeToReplayFrame(cReplayFramePtr* stream) __asm__("cGFPreEventState_writeToReplayFrame__FPv");
     void readFromReplayFrame(cReplayFramePtr* stream) __asm__("cGFPreEventState_readFromReplayFrame__FPv");
 };
+
+inline cGFPreEventState::cGFPreEventState() { mStartupFlag = 0; mNextState = kGFSM_Gate; }
 
 CHECK_SIZE(cGFPreEventState, 0x10);
 RETAIL_VTABLE_ALIAS("_vt$16cGFPreEventState", "cGFPreEventState_vtbl")
@@ -286,13 +294,15 @@ struct cGFGateState : public cGameState {
 
     // Methods bound to their retail symbols by asm labels.
     virtual ~cGFGateState();   // g++'s own symbol _$_12cGFGateState (the retail label renamed)
-    cGFGateState() __asm__("cGFGateState_cGFGateState");
+    cGFGateState() RETAIL_CTOR_NAME("cGFGateState_cGFGateState");
     virtual void gainFocus(int startupFlag) __asm__("cGFGateState_gainFocus");
     void runScript(unsigned int hashID) __asm__("cGFGateState_runScript");
     virtual void update() __asm__("cGFGateState_update");
     void writeToReplayFrame(cReplayFramePtr* stream) __asm__("cGFGateState_writeToReplayFrame__FPv");
     void readFromReplayFrame(cReplayFramePtr* stream) __asm__("cGFGateState_readFromReplayFrame__FPv");
 };
+
+inline cGFGateState::cGFGateState() { mStartupFlag = 0; mNextState = kGFSM_Riding; }
 
 CHECK_SIZE(cGFGateState, 0x10);
 RETAIL_VTABLE_ALIAS("_vt$12cGFGateState", "cGFGateState_vtbl")
@@ -311,12 +321,14 @@ struct cGFRidingState : public cGameState {
 
     // Methods bound to their retail symbols by asm labels.
     virtual ~cGFRidingState();   // g++'s own symbol _$_14cGFRidingState (the retail label renamed)
-    cGFRidingState() __asm__("cGFRidingState_cGFRidingState");
+    cGFRidingState() RETAIL_CTOR_NAME("cGFRidingState_cGFRidingState");
     void writeToReplayFrame(cReplayFramePtr* stream) __asm__("cGFRidingState_writeToReplayFrame__FPv");
     void readFromReplayFrame(cReplayFramePtr* stream) __asm__("cGFRidingState_readFromReplayFrame__FPv");
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
     virtual void gainFocus(int startupFlag) __asm__("cGFRidingState_gainFocus");
 };
+
+inline cGFRidingState::cGFRidingState() { mStartupFlag = 0; mNextState = kGFSM_Finishline; }
 
 CHECK_SIZE(cGFRidingState, 0x10);
 RETAIL_VTABLE_ALIAS("_vt$14cGFRidingState", "cGFRidingState_vtbl")
@@ -373,13 +385,15 @@ struct cGFEndState : public cGameState {
 
     // Methods bound to their retail symbols by asm labels.
     virtual ~cGFEndState();   // g++'s own symbol _$_11cGFEndState (the retail label renamed)
-    cGFEndState() __asm__("cGFEndState_cGFEndState");
+    cGFEndState() RETAIL_CTOR_NAME("cGFEndState_cGFEndState");
     virtual void loseFocus() __asm__("cGFEndState_loseFocus__FPv");
     void writeToReplayFrame(cReplayFramePtr* stream) __asm__("cGFEndState_writeToReplayFrame__FPv");
     void readFromReplayFrame(cReplayFramePtr* stream) __asm__("cGFEndState_readFromReplayFrame__FPv");
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
     virtual void gainFocus(int startupFlag) __asm__("cGFEndState_gainFocus");
 };
+
+inline cGFEndState::cGFEndState() { mStartupFlag = 0; mNextState = kGFSM_EndWait; }
 
 CHECK_SIZE(cGFEndState, 0x10);
 RETAIL_VTABLE_ALIAS("_vt$11cGFEndState", "cGFEndState_vtbl")
@@ -401,7 +415,7 @@ struct cGFPostEventState : public cGameState {
 
     // Methods bound to their retail symbols by asm labels.
     virtual ~cGFPostEventState();   // g++'s own symbol _$_17cGFPostEventState (the retail label renamed)
-    cGFPostEventState() __asm__("cGFPostEventState_cGFPostEventState");
+    cGFPostEventState() RETAIL_CTOR_NAME("cGFPostEventState_cGFPostEventState");
     virtual void gainFocus(int startupFlag) __asm__("cGFPostEventState_gainFocus");
     virtual void update() __asm__("cGFPostEventState_update");
     void writeToReplayFrame(cReplayFramePtr* stream) __asm__("cGFPostEventState_writeToReplayFrame__FPv");
@@ -409,6 +423,8 @@ struct cGFPostEventState : public cGameState {
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
     virtual void loseFocus() __asm__("cGFPostEventState_loseFocus");
 };
+
+inline cGFPostEventState::cGFPostEventState() { mStartupFlag = 0; mNextState = kGFSM_EndWait; }
 
 CHECK_SIZE(cGFPostEventState, 0x10);
 RETAIL_VTABLE_ALIAS("_vt$17cGFPostEventState", "cGFPostEventState_vtbl")
@@ -427,10 +443,7 @@ struct cGFEndWaitState : public cGameState {
     //   the vptr 0x0C: [R] cGameState_vtbl, then cGFEndWaitState_vtbl (cGame_cGame);
     //     cGameState_vtbl (cGFEndWaitState__cGFEndWaitState, the dtor)
 
-#if !RETAIL_VTABLES
-    // Host only (cGame_cGame builds it inline on the PS2): next state kGFSM_SectionLoad, mStartupFlag 0.
-    cGFEndWaitState() { mNextState = kGFSM_SectionLoad; mStartupFlag = 0; }
-#endif /* !RETAIL_VTABLES */
+    cGFEndWaitState() { mStartupFlag = 0; mNextState = kGFSM_SectionLoad; }
     // Methods bound to their retail symbols by asm labels.
     virtual ~cGFEndWaitState();   // g++'s own symbol _$_15cGFEndWaitState (the retail label renamed)
     void writeToReplayFrame(cReplayFramePtr* stream) __asm__("cGFEndWaitState_writeToReplayFrame__FPv");
@@ -455,12 +468,14 @@ struct cGFTransportWaitState : public cGameState {
 
     // Methods bound to their retail symbols by asm labels.
     virtual ~cGFTransportWaitState();   // g++'s own symbol _$_21cGFTransportWaitState (the retail label renamed)
-    cGFTransportWaitState() __asm__("cGFTransportWaitState_cGFTransportWaitState");
+    cGFTransportWaitState() RETAIL_CTOR_NAME("cGFTransportWaitState_cGFTransportWaitState");
     void writeToReplayFrame(cReplayFramePtr* stream) __asm__("cGFTransportWaitState_writeToReplayFrame__FPv");
     void readFromReplayFrame(cReplayFramePtr* stream) __asm__("cGFTransportWaitState_readFromReplayFrame__FPv");
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
     virtual void loseFocus() __asm__("cGFTransportWaitState_loseFocus");
 };
+
+inline cGFTransportWaitState::cGFTransportWaitState() { mStartupFlag = 0; mNextState = kGFSM_TrackStart; }
 
 CHECK_SIZE(cGFTransportWaitState, 0x10);
 RETAIL_VTABLE_ALIAS("_vt$21cGFTransportWaitState", "cGFTransportWaitState_vtbl")
@@ -517,7 +532,7 @@ struct cGFPodiumState : public cGameState {
 
     // Methods bound to their retail symbols by asm labels.
     virtual ~cGFPodiumState();   // g++'s own symbol _$_14cGFPodiumState (the retail label renamed)
-    cGFPodiumState() __asm__("cGFPodiumState_cGFPodiumState");
+    cGFPodiumState() RETAIL_CTOR_NAME("cGFPodiumState_cGFPodiumState");
     virtual void update() __asm__("cGFPodiumState_update");
     void writeToReplayFrame(cReplayFramePtr* stream) __asm__("cGFPodiumState_writeToReplayFrame__FPv");
     void readFromReplayFrame(cReplayFramePtr* stream) __asm__("cGFPodiumState_readFromReplayFrame__FPv");
@@ -525,6 +540,8 @@ struct cGFPodiumState : public cGameState {
     virtual void gainFocus(int startupFlag) __asm__("cGFPodiumState_gainFocus");
     virtual void loseFocus() __asm__("cGFPodiumState_loseFocus");
 };
+
+inline cGFPodiumState::cGFPodiumState() { mStartupFlag = 0; mNextState = kGFSM_PostEvent; }
 
 CHECK_SIZE(cGFPodiumState, 0x10);
 RETAIL_VTABLE_ALIAS("_vt$14cGFPodiumState", "cGFPodiumState_vtbl")
@@ -560,7 +577,7 @@ struct cGFNextHeatState : public cGameState {
 
     // Methods bound to their retail symbols by asm labels.
     virtual ~cGFNextHeatState();   // g++'s own symbol _$_16cGFNextHeatState (the retail label renamed)
-    cGFNextHeatState() __asm__("cGFNextHeatState_cGFNextHeatState");
+    cGFNextHeatState() RETAIL_CTOR_NAME("cGFNextHeatState_cGFNextHeatState");
     virtual void gainFocus(int startupFlag) __asm__("cGFNextHeatState_gainFocus");
     virtual void update() __asm__("cGFNextHeatState_update");
     void writeToReplayFrame(cReplayFramePtr* stream) __asm__("cGFNextHeatState_writeToReplayFrame");
@@ -572,6 +589,14 @@ struct cGFNextHeatState : public cGameState {
 CHECK_OFFSET(cGFNextHeatState, CurrentNextHeatState, 0x10);
 CHECK_OFFSET(cGFNextHeatState, WaitTicks, 0x14);
 CHECK_OFFSET(cGFNextHeatState, PlayTransport, 0x18);
+inline cGFNextHeatState::cGFNextHeatState()
+{
+    mNextState = kGFSM_EventStart;
+    mStartupFlag = 3;
+    WaitTicks = 0;
+    PlayTransport = 0;
+}
+
 CHECK_SIZE(cGFNextHeatState, 0x1C);
 RETAIL_VTABLE_ALIAS("_vt$16cGFNextHeatState", "cGFNextHeatState_vtbl")
 
@@ -652,13 +677,15 @@ struct cGFSessionTeleportState : public cGameState {
 
     // Methods bound to their retail symbols by asm labels.
     virtual ~cGFSessionTeleportState();   // g++'s own symbol _$_23cGFSessionTeleportState (the retail label renamed)
-    cGFSessionTeleportState() __asm__("cGFSessionTeleportState_cGFSessionTeleportState");
+    cGFSessionTeleportState() RETAIL_CTOR_NAME("cGFSessionTeleportState_cGFSessionTeleportState");
     virtual void gainFocus(int startupFlag) __asm__("cGFSessionTeleportState_gainFocus");
     void writeToReplayFrame(cReplayFramePtr* stream) __asm__("cGFSessionTeleportState_writeToReplayFrame__FPv");
     void readFromReplayFrame(cReplayFramePtr* stream) __asm__("cGFSessionTeleportState_readFromReplayFrame__FPv");
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
     virtual void update() __asm__("cGFSessionTeleportState_update");
 };
+
+inline cGFSessionTeleportState::cGFSessionTeleportState() { mStartupFlag = 0; mNextState = kGFSM_TrackStart; }
 
 CHECK_SIZE(cGFSessionTeleportState, 0x10);
 RETAIL_VTABLE_ALIAS("_vt$23cGFSessionTeleportState", "cGFSessionTeleportState_vtbl")
@@ -679,12 +706,14 @@ struct cGFReplayStartState : public cGameState {
 
     // Methods bound to their retail symbols by asm labels.
     virtual ~cGFReplayStartState();   // g++'s own symbol _$_19cGFReplayStartState (the retail label renamed)
-    cGFReplayStartState() __asm__("cGFReplayStartState_cGFReplayStartState");
+    cGFReplayStartState() RETAIL_CTOR_NAME("cGFReplayStartState_cGFReplayStartState");
     virtual void update() __asm__("cGFReplayStartState_update__FPv");
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
     virtual void gainFocus(int startupFlag) __asm__("cGFReplayStartState_gainFocus");
     virtual void loseFocus() __asm__("cGFReplayStartState_loseFocus");
 };
+
+inline cGFReplayStartState::cGFReplayStartState() { mStartupFlag = 0; mNextState = kGFSM_Riding; }
 
 CHECK_SIZE(cGFReplayStartState, 0x10);
 RETAIL_VTABLE_ALIAS("_vt$19cGFReplayStartState", "cGFReplayStartState_vtbl")

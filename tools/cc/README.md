@@ -73,6 +73,8 @@ With the second build all seven match again, in plainer code.
 the constructors with virtual bases and the destructors of cController and cSSXAudio are plain C++, and none of the
 folder's functions is lost (2026-12-24; `sound/icepick/worldtrigger` is left out, a library's file).
 `scripter/scriptobjevent` has it for the same inlined call.
+Three units of `main/` have it too: `main/game`, `main/gamemodehandler` and `main/all_in_one_main` (functions that keep an
+address they use twice in a register).
 
 No other option of gcc 2.95 has the effect, and none of the SN compilers at hand does it unpatched (2.95.2 builds 273a
 and 274, 2.95.3 builds 107, 114 and V1.36). Like `vec_mark`, it says EA used a build we don't have, and the patch
