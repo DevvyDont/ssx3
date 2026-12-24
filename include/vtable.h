@@ -18,12 +18,17 @@
 // secondary one, `_vt$<class>$<base>`) to the retail vtable's label with an assembler equate, so the vptr stores
 // and virtual calls g++ emits relocate against the retail data. No code. Under any other compiler it expands to
 // nothing: the host compiler emits and names its own vtables.
+//
+// RETAIL_CTOR_NAME("<retail label>"): an inline constructor's retail name, for g++ 2.95 only. Clang gives a constructor
+// two symbols; with one label for both, an inline one sends it into an endless loop.
 #if defined(__GNUC__) && __GNUC__ < 3 && !defined(__clang__)
 #define RETAIL_VTABLES 1
 #define RETAIL_VTABLE_ALIAS(vt, label) __asm__(vt " = " label);
+#define RETAIL_CTOR_NAME(label) __asm__(label)
 #else
 #define RETAIL_VTABLES 0
 #define RETAIL_VTABLE_ALIAS(vt, label)
+#define RETAIL_CTOR_NAME(label)
 #endif
 
 #ifdef __cplusplus

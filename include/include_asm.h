@@ -56,13 +56,17 @@ __asm__(".include \"asm_offsets.inc\"\n");
 
 #endif /* !defined(M2CTX) && !defined(PERMUTER) && !defined(SKIP_ASM) */
 
-/* An inline function whose out-of-line copy g++ puts at the end of the unit (ai/all_in_one_ai.cpp): its C is in a
-   header, so with SKIP_ASM there is nothing here, not even its offset: the copies follow each other from the unit's
-   start. splat reads the name as it does INCLUDE_ASM's. */
-#if !defined(M2CTX) && !defined(PERMUTER) && !defined(SKIP_ASM)
+/* An inline function whose out-of-line copy retail has here (render/all_in_one_render.cpp): its C is in a header, and
+   the unit asks for the copy with `#pragma implementation`. g++ puts all such copies at the end of its output;
+   tools/jtbl_cc.py moves each one to its line's marker. splat reads the name as it does INCLUDE_ASM's. */
+#if defined(M2CTX) || defined(PERMUTER) || defined(HOST)
+#define HEADER_INCLUDE_ASM(FOLDER, NAME)
+#elif !defined(SKIP_ASM)
 #define HEADER_INCLUDE_ASM(FOLDER, NAME) INCLUDE_ASM(FOLDER, NAME)
 #else
-#define HEADER_INCLUDE_ASM(FOLDER, NAME)
+#define HEADER_INCLUDE_ASM(FOLDER, NAME) \
+    INCLUDE_ASM(FOLDER, NAME); \
+    __asm__("#HEADER_FUNCTION " #NAME "\n")
 #endif
 
 #endif /* INCLUDE_ASM_H */
