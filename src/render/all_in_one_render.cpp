@@ -1,3 +1,6 @@
+#ifdef SKIP_ASM
+#pragma implementation "graphicsman.h" // the copies its HEADER_INCLUDE_ASM lines ask for
+#endif
 #include "common.h"
 #include "minmax.h"
 #include "vu0.h"
@@ -148,58 +151,10 @@ bool cGraphicsMan::IsRenderIdle()
 }
 #endif
 
-//100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetNumViews);
-#ifdef SKIP_ASM
-/**
- * Sets mNumViews to @p numViews.
- *
- * @param numViews  the number of views
- */
-void cGraphicsMan::SetNumViews(int numViews)
-{
-    mNumViews = numViews;
-}
-#endif
-//100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_GetNumViews);
-#ifdef SKIP_ASM
-/**
- * Returns the graphics manager's mNumViews (the number of views rendered; the constructor sets 1).
- *
- * @return mNumViews
- */
-int cGraphicsMan::GetNumViews() const
-{
-    return (mNumViews);
-}
-#endif
-//100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetViewIndex);
-#ifdef SKIP_ASM
-/**
- * Sets mViewIndex to @p viewIndex.
- *
- * @param viewIndex  the current view
- */
-void cGraphicsMan::SetViewIndex(int viewIndex)
-{
-    mViewIndex = viewIndex;
-}
-#endif
-//100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_GetViewIndex);
-#ifdef SKIP_ASM
-/**
- * Returns the graphics manager's mViewIndex (the view being worked on; the constructor sets 0).
- *
- * @return mViewIndex
- */
-int cGraphicsMan::GetViewIndex() const
-{
-    return (mViewIndex);
-}
-#endif
+HEADER_INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetNumViews);
+HEADER_INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_GetNumViews);
+HEADER_INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetViewIndex);
+HEADER_INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_GetViewIndex);
 //100%
 INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_setSpecularTextureId);
 #ifdef SKIP_ASM
@@ -214,20 +169,7 @@ void cGraphicsMan::setSpecularTextureId(int value, int idx)
     m_SpecularTextureId[idx] = value;
 }
 #endif
-//100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_getSpecularTextureId);
-#ifdef SKIP_ASM
-/**
- * Returns m_SpecularTextureId[@p idx].
- *
- * @param idx  the render-state query id (0-7) that indexes the per-view array
- * @return the stored texture id
- */
-int cGraphicsMan::getSpecularTextureId(int idx)
-{
-    return m_SpecularTextureId[idx];
-}
-#endif
+HEADER_INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_getSpecularTextureId);
 //100%
 INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_setPatchSpecularTextureId);
 #ifdef SKIP_ASM
@@ -242,20 +184,7 @@ void cGraphicsMan::setPatchSpecularTextureId(int value, int idx)
     m_PatchSpecularTextureId[idx] = value;
 }
 #endif
-//100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_getPatchSpecularTextureId);
-#ifdef SKIP_ASM
-/**
- * Returns m_PatchSpecularTextureId[@p idx].
- *
- * @param idx  the render-state query id (0-7) that indexes the per-view array
- * @return the stored texture id
- */
-int cGraphicsMan::getPatchSpecularTextureId(int idx)
-{
-    return m_PatchSpecularTextureId[idx];
-}
-#endif
+HEADER_INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_getPatchSpecularTextureId);
 //100%
 INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_setSnowSparkleTextureId);
 #ifdef SKIP_ASM
@@ -848,18 +777,7 @@ void cGraphicsMan::SetActiveTexture(int, unsigned int)
 }
 #endif
 
-//100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetDefaultDrawState);
-#ifdef SKIP_ASM
-/**
- * Resets the current draw state (*m_pCurrentDrawState) to the default draw state sDrawState::s_defaultDrawState built
- * by the cGraphicsMan constructor.
- */
-void cGraphicsMan::SetDefaultDrawState()
-{
-    *(m_pCurrentDrawState) = sDrawState::s_defaultDrawState;
-}
-#endif
+HEADER_INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetDefaultDrawState);
 //100%
 INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetDrawState);
 #ifdef SKIP_ASM
@@ -920,24 +838,7 @@ void cGraphicsMan::SetDepthMask(int enable)
     drawState[1] = (drawState[1] & ~0x400000) | bit;
 }
 #endif
-//100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetDrawLayer);
-#ifdef SKIP_ASM
-/**
- * Sets the draw layer field (bits 5-9 of word 2) of the current draw state (*m_pCurrentDrawState).
- *
- * cGraphicsMan_GetDrawLayer reads the field back.
- *
- * @param value  the draw layer (On Tour eGMDrawLayer; 5 bits)
- */
-void cGraphicsMan::SetDrawLayer(int value)
-{
-    sDrawState* temp_6;
-
-    temp_6 = (sDrawState*)((void*)m_pCurrentDrawState);
-    temp_6->m_bitGroups[2] = ((int)temp_6->m_bitGroups[2] & ~0x3E0) | ((value << 5) & 0x3E0);
-}
-#endif
+HEADER_INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetDrawLayer);
 //100%
 INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetConstantColour);
 #ifdef SKIP_ASM
@@ -972,28 +873,7 @@ tARGB cPS2GraphicsMan::getConstantColour(tARGB v, int idx)
     return *(tARGB*)m_constantColours[idx];
 }
 #endif
-//100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetBlendMode);
-#ifdef SKIP_ASM
-/**
- * Sets the blend mode of one GS context in the current draw state (*m_pCurrentDrawState): 5 bits of word 1 at bit 2 + 5
- * * @p context.
- *
- * @param mode  the blend mode (On Tour eGMBlendMode)
- * @param context  the GS context (0 or 1)
- */
-void cGraphicsMan::SetBlendMode(int mode, unsigned int context)
-{
-    int temp_2;
-    int temp_4;
-    sDrawState* temp_7;
-
-    temp_7 = (sDrawState*)((void*)m_pCurrentDrawState);
-    temp_2 = (context * 5) + 2;
-    temp_4 = 0x1F << temp_2;
-    temp_7->m_bitGroups[1] = ((int)temp_7->m_bitGroups[1] & ~temp_4) | ((mode << temp_2) & temp_4);
-}
-#endif
+HEADER_INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetBlendMode);
 //100%
 INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetAlphaSort);
 #ifdef SKIP_ASM
@@ -1006,7 +886,7 @@ INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetAlphaSort);
  * @param alphaSort  the alpha sort mode (On Tour eGMAlphaSort; 2 bits)
  * @param sortKey  the sort key (19 bits)
  */
-void cGraphicsMan::SetAlphaSort(int alphaSort, unsigned int sortKey)
+void cGraphicsMan::SetAlphaSort(eGMAlphaSort alphaSort, unsigned int sortKey)
 {
     sDrawState* temp_3;
     sDrawState* temp_8;
@@ -1017,28 +897,7 @@ void cGraphicsMan::SetAlphaSort(int alphaSort, unsigned int sortKey)
     temp_3->m_bitGroups[2] = ((int)temp_3->m_bitGroups[2] & 0xE00003FF) | ((sortKey << 0xA) & 0x1FFFFC00);
 }
 #endif
-//100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetTextureClamp);
-#ifdef SKIP_ASM
-/**
- * Sets the texture clamp mode of one GS context in the current draw state (*m_pCurrentDrawState): 2 bits of word 0 at
- * bit 2 + 2 * @p context.
- *
- * @param mode  the clamp mode (On Tour eGMClampMode)
- * @param context  the GS context (0 or 1)
- */
-void cGraphicsMan::SetTextureClamp(int mode, unsigned int context)
-{
-    int *temp_7;
-    int temp_4;
-    int temp_6;
-
-    temp_7 = ((int*)m_pCurrentDrawState);
-    temp_6 = (context * 2) + 2;
-    temp_4 = 3 << temp_6;
-    *temp_7 = (*temp_7 & ~temp_4) | ((mode << temp_6) & temp_4);
-}
-#endif
+HEADER_INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetTextureClamp);
 //100%
 INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetDmaDataPtr);
 #ifdef SKIP_ASM
@@ -1461,19 +1320,7 @@ cPS2GraphicsMan* cGraphicsMan::getGraphicsMan() {
     return cGraphicsMan_TheGraphicsMan;
 }
 #endif
-//100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetSpecID);
-#ifdef SKIP_ASM
-/**
- * Sets the specular texture id (mSpecTexID).
- *
- * @param texId  the texture id
- */
-void cGraphicsMan::SetSpecID(int texId)
-{
-    mSpecTexID = texId;
-}
-#endif
+HEADER_INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetSpecID);
 //100%
 INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_GetSpecID);
 #ifdef SKIP_ASM
@@ -1519,19 +1366,7 @@ int cGraphicsMan::GetCharSpecID(cPS2GraphicsMan* base, int idx) {
     return base->mCharSpecTexID[idx];
 }
 #endif
-//100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetPatchSpecID);
-#ifdef SKIP_ASM
-/**
- * Sets the patch specular texture id (mPatchSpecTexID).
- *
- * @param texId  the texture id
- */
-void cGraphicsMan::SetPatchSpecID(int texId)
-{
-    mPatchSpecTexID = texId;
-}
-#endif
+HEADER_INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetPatchSpecID);
 //100%
 INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_GetPatchSpecID);
 #ifdef SKIP_ASM
@@ -1572,42 +1407,8 @@ void cGraphicsMan::loadexecpurge()
 }
 #endif
 
-//100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetPixelTest);
-#ifdef SKIP_ASM
-/**
- * Sets the current draw state's pixel tests in its word at +4: depth test bits 23-24, alpha test bits 20-21 and the
- * alpha reference bits 12-19.
- *
- * @param depthtestmode  the depth test mode (2 bits)
- * @param atestmode  the alpha test mode (2 bits)
- * @param aref  the alpha reference value (8 bits)
- */
-void cGraphicsMan::SetPixelTest(int depthtestmode, int atestmode, unsigned int aref)
-{
-    int sa = (depthtestmode << 23) & 0x01800000;
-    m_pCurrentDrawState->m_bitGroups[1] = ((int)m_pCurrentDrawState->m_bitGroups[1] & ~0x01800000) | sa;
-    int sb = (atestmode << 20) & 0x00300000;
-    m_pCurrentDrawState->m_bitGroups[1] = ((int)m_pCurrentDrawState->m_bitGroups[1] & ~0x00300000) | sb;
-    int sc = (aref << 12) & 0x000FF000;
-    m_pCurrentDrawState->m_bitGroups[1] = ((int)m_pCurrentDrawState->m_bitGroups[1] & ~0x000FF000) | sc;
-}
-#endif
-//100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetTexture);
-#ifdef SKIP_ASM
-/**
- * Sets texture @p idx of the current draw state: the short at draw state + 0x10 + idx * 2 (On Tour SetTexture(texid,
- * contextID)).
- *
- * @param value  the texture id to store (On Tour texid)
- * @param idx  the texture context (On Tour contextID); not range-checked
- */
-void cGraphicsMan::SetTexture(int value, unsigned int idx)
-{
-    m_pCurrentDrawState->m_textureState.m_texid[idx] = value;
-}
-#endif
+HEADER_INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetPixelTest);
+HEADER_INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_SetTexture);
 //100%
 INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_PushDrawState);
 #ifdef SKIP_ASM
@@ -1686,22 +1487,7 @@ void cGraphicsMan::setEffectTexMap(int idx, int value)
     _EffectTexMap[idx] = value;
 }
 #endif
-//100%
-INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_getEffectTexMap);
-#ifdef SKIP_ASM
-/**
- * Returns effect texture map entry @p idx (_EffectTexMap[idx]).
- *
- * No range check (86 entries).
- *
- * @param graphicsMan  the graphics manager
- * @param idx  the effect id
- * @return the texture id (-1 when unset)
- */
-extern "C" int cGraphicsMan_getEffectTexMap(cGraphicsMan* graphicsMan, int idx) {
-    return graphicsMan->_EffectTexMap[idx];
-}
-#endif
+HEADER_INCLUDE_ASM("render/all_in_one_render", cGraphicsMan_getEffectTexMap);
 //100%
 INCLUDE_ASM("render/all_in_one_render", getFalloffIntensity);
 #ifdef SKIP_ASM

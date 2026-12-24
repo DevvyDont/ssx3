@@ -3983,8 +3983,8 @@ extern "C" void drawEmptyHud2DPass(void)
         ((cGraphicsMan_2680*)GrMan)->stateTop->f8_5 = 24;
         ((cGraphicsMan_2680*)GrMan)->stateTop->f4_2 = 5;
 #else
-        GrMan->SetDrawLayer(24);
-        GrMan->SetBlendMode(5, 0);
+        GrMan->SetDrawLayer(GM_DRAWLAYER_OVERLAY15);
+        GrMan->SetBlendMode(GM_SRCxSRC_ALPHA__DSTxONE_MINUS_SRC_ALPHA, 0);
 #endif /* RETAIL_VTABLES */
         (*(t2Vector*)&debugFont->ShadowOffset[0]) = t2Vector(2.0f, 2.0f);
         *(sV2v_2680*)&(*(t2Vector*)&debugFont->ShadowOffset[0]) = sV2v_2680(0.0f, 0.0f);

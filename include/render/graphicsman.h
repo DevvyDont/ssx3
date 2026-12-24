@@ -49,6 +49,38 @@ struct sTextureState {
     short m_texid[2];               // 0x0 [O]; [R] ctor fills -1; [X] texture ids for context 1/2
 };
 
+// The draw state's fields, set through cGraphicsMan's accessors below. [O] On Tour's enums eGMDrawLayer, eGMBlendMode,
+// eGMDepthTestMode, eGMAlphaTestMode, eGMAlphaSort and eGMClampMode; the evidence is in docs/classes/drawstate.md.
+
+// What is drawn over what, back to front: 32 layers (five bits of sDrawState).
+enum eGMDrawLayer {
+    GM_DRAWLAYER_BACKGROUND = 0, GM_DRAWLAYER_SHADOW = 1, GM_DRAWLAYER_TRACK = 2, GM_DRAWLAYER_TRAIL = 3,
+    GM_DRAWLAYER_GAME = 4, GM_DRAWLAYER_VISIBILITY = 5, GM_DRAWLAYER_POSTGAME = 6, GM_DRAWLAYER_FX = 7,
+    GM_DRAWLAYER_SCREENFX = 8,
+    GM_DRAWLAYER_OVERLAY0 = 9,      // the first of 23 for the 2D pages: a widget's own layer is added to it
+    GM_DRAWLAYER_OVERLAY15 = 24,
+    GM_DRAWLAYER_MAX = 32
+};
+
+// The source's and the destination's factors.
+enum eGMBlendMode {
+    GM_SRCxZERO__DSTxZERO = 0, GM_SRCxONE__DSTxZERO = 1, GM_SRCxONE__DSTxONE = 2, GM_SRCxZERO__DSTxONE = 3,
+    GM_SRCxZERO__DSTxSRC_ALPHA = 4, GM_SRCxSRC_ALPHA__DSTxONE_MINUS_SRC_ALPHA = 5,
+    GM_SRCxZERO__DSTxONE_MINUS_SRC_ALPHA = 6, GM_SRCxSRC_ALPHA__DSTxONE = 7,
+    GM_SRCxMINUS_SRC_ALPHA__DSTxSRC_ALPHA = 8, GM_SRCxMINUS_SRC_ALPHA__DSTxONE = 9,
+    GM_SRCxZERO__DSTxONE_PLUS_SRC_ALPHA = 10, GM_SRCxFIX__DSTxONE_MINUS_FIX = 11, GM_SRCxFIX__DSTxONE = 12,
+    GM_SRCxFIX__DSTxZERO = 13, GM_SRCxONE__FIX = 14, GM_SRCxSRC_ALPHA__DST_ZERO = 15, GM_SRCxDST_ALPHA__DSTxZERO = 16,
+    GM_SRCxDST_ALPHA__DSTxONE = 17, GM_SRCxDST_ALPHA__DSTxINVDST_ALPHA = 18, GM_SRCxZERO__DSTxDST_ALPHA = 19,
+    GM_SRCxZERO__DSTxINVDST_ALPHA = 20, GM_DSTxSRC_ALPHA__DSTxONE = 21
+};
+
+enum eGMDepthTestMode { GM_DEPTH_GREATER = 0, GM_DEPTH_GREATER_EQUAL = 1, GM_DEPTH_ALWAYS = 2, GM_DEPTH_NONE = 3 };
+enum eGMAlphaTestMode { GM_ATEST_NONE = 0, GM_ATEST_EQUAL = 1, GM_ATEST_LESS = 2, GM_ATEST_GREATER = 3 };
+enum eGMAlphaSort { GM_SORT_OPAQUE = 0, GM_SORT_TRANSPARENT = 1, GM_SORT_TRANSLUCENT = 2 };
+enum eGMClampMode {
+    GM_CLAMP_WRAPU_WRAPV = 0, GM_CLAMP_WRAPU_CLAMPV = 1, GM_CLAMP_CLAMPU_WRAPV = 2, GM_CLAMP_CLAMPU_CLAMPV = 3
+};
+
 // [O][P] sDrawState, 0x14 bytes (the preview's SetDrawState copies 16 + 4 bytes). The first 16 bytes are On Tour's
 // anonymous union of packed GS/VU1 state bits (decoded in [X] "RenderState"); the cGraphicsMan_Set* accessors
 // mask them in place.
@@ -60,6 +92,24 @@ struct sDrawState {
                                     //      The PSP bit names (mCLAMP, mCULL, ...) are GE state and do not apply here.
                                     //      [Renamed from unk_00 by lstruct group L2.]
     sTextureState m_textureState;   // 0x10 [O]
+
+
+    short& texId(unsigned int contextid) { return m_textureState.m_texid[contextid]; }
+    // Puts a value into a field of word @p id: @p mask is the field's, before the shift.
+    void setField(int id, int shift, int mask, int value)
+    {
+        mask <<= shift;
+        m_bitGroups[id] = ((int)m_bitGroups[id] & ~mask) | ((value << shift) & mask);
+    }
+
+    void clampMode(eGMClampMode arg, unsigned int contextid) { setField(0, contextid * 2 + 2, 3, arg); }
+    void alphaSort(eGMAlphaSort arg) { setField(1, 0, 3, arg); }
+    void blendMode(eGMBlendMode arg, unsigned int contextid) { setField(1, contextid * 5 + 2, 0x1F, arg); }
+    void alphaTestRef(int arg) { setField(1, 12, 0xFF, arg); }
+    void alphaTestMode(eGMAlphaTestMode arg) { setField(1, 20, 3, arg); }
+    void depthTestMode(eGMDepthTestMode arg) { setField(1, 23, 3, arg); }
+    void drawLayer(eGMDrawLayer arg) { setField(2, 5, 0x1F, arg); }
+    void alphaSortKey(int arg) { setField(2, 10, 0x7FFFF, arg); }
 
     static sDrawState s_defaultDrawState __asm__("sDrawState_s_defaultDrawState");
 };
@@ -185,10 +235,7 @@ public:
     int mSpecTexID;                 // 0x10A8 [O]; [P] Get/SetSpecID (cGraphicsMan_GetSpecID/cGraphicsMan_SetSpecID)
     int mPatchSpecTexID;            // 0x10AC [O]; [P] Get/SetPatchSpecID (cGraphicsMan_GetPatchSpecID/cGraphicsMan_SetPatchSpecID)
     int mCharSpecTexID[10];         // 0x10B0 [O]; [U] indexed accessors cGraphicsMan_SetCharSpecID/cGraphicsMan_GetCharSpecID
-    // [P] getEffectTexMap__12cGraphicsMani, inline (retail's out-of-line copy: cGraphicsMan_getEffectTexMap in
-    // render/all_in_one_render);
-    // [U] cStaticEmitter_render1 reads the effect texture through it (lw, then sh into the draw state)
-    int getEffectTexMap(int i) { return _EffectTexMap[i]; }
+    int getEffectTexMap(int id) __asm__("cGraphicsMan_getEffectTexMap");
     // 0x10D8: the vptr (ee-gcc 2.95.3 puts it after the own data of the class that declares the first virtual).
     // [R] cGraphicsMan_vtbl (pure slots: __pure_virtual) / cPS2GraphicsMan_vtbl (the PS2 overrides) give the slots and
     // the names; parameters: the matched implementations [R], or On Tour's cGraphicsMan / cPSPGraphicsMan [O] where its
@@ -435,10 +482,10 @@ public:
     sDrawState* CurrentDrawState() __asm__("cGraphicsMan_CurrentDrawState");
     sDrawState* CurrentDrawState1() __asm__("cGraphicsMan_CurrentDrawState1");
     void SetDepthMask(int enable) __asm__("cGraphicsMan_SetDepthMask");
-    void SetDrawLayer(int value) __asm__("cGraphicsMan_SetDrawLayer");
-    void SetBlendMode(int mode, unsigned int context) __asm__("cGraphicsMan_SetBlendMode");
-    void SetAlphaSort(int alphaSort, unsigned int sortKey) __asm__("cGraphicsMan_SetAlphaSort");
-    void SetTextureClamp(int mode, unsigned int context) __asm__("cGraphicsMan_SetTextureClamp");
+    void SetDrawLayer(eGMDrawLayer layer) __asm__("cGraphicsMan_SetDrawLayer");
+    void SetBlendMode(eGMBlendMode mode, unsigned int context) __asm__("cGraphicsMan_SetBlendMode");
+    void SetAlphaSort(eGMAlphaSort alphaSort, unsigned int sortKey) __asm__("cGraphicsMan_SetAlphaSort");
+    void SetTextureClamp(eGMClampMode mode, unsigned int context) __asm__("cGraphicsMan_SetTextureClamp");
     void SetDmaDataPtr(int value) __asm__("cGraphicsMan_SetDmaDataPtr");
     unsigned int GetDrawLayer() const __asm__("cGraphicsMan_GetDrawLayer");
     unsigned int GetBlendMode() const __asm__("cGraphicsMan_GetBlendMode");
@@ -451,8 +498,9 @@ public:
     void SetPatchSpecID(int texId) __asm__("cGraphicsMan_SetPatchSpecID");
     int GetPatchSpecID() const __asm__("cGraphicsMan_GetPatchSpecID");
     void SkipNextPageFlip() __asm__("cGraphicsMan_SkipNextPageFlip");
-    void SetPixelTest(int depthtestmode, int atestmode, unsigned int aref) __asm__("cGraphicsMan_SetPixelTest");
-    void SetTexture(int value, unsigned int idx) __asm__("cGraphicsMan_SetTexture");
+    void SetPixelTest(eGMDepthTestMode depthtestmode, eGMAlphaTestMode atestmode, unsigned int aref)
+        __asm__("cGraphicsMan_SetPixelTest");
+    void SetTexture(int texid, unsigned int contextID) __asm__("cGraphicsMan_SetTexture");
     void PushDrawState() __asm__("cGraphicsMan_PushDrawState");
     void PopDrawState() __asm__("cGraphicsMan_PopDrawState");
     bool DrawStateChanged() const __asm__("cGraphicsMan_DrawStateChanged");
@@ -483,6 +531,39 @@ CHECK_OFFSET(cGraphicsMan, m_drawStateStack, 0xE88);
 CHECK_OFFSET(cGraphicsMan, _EffectTexMap, 0xF50);
 CHECK_OFFSET(cGraphicsMan, mCharSpecTexID, 0x10B0);
 CHECK_SIZE(cGraphicsMan, 0x10DC);
+// The inline accessors (their out-of-line copies: render/all_in_one_render.cpp). A context is one of the two textures
+// a primitive is drawn with, each in a pass of its own.
+inline void cGraphicsMan::SetNumViews(int numViews) { mNumViews = numViews; }
+inline int cGraphicsMan::GetNumViews() const { return mNumViews; }
+inline void cGraphicsMan::SetViewIndex(int viewIndex) { mViewIndex = viewIndex; }
+inline int cGraphicsMan::GetViewIndex() const { return mViewIndex; }
+inline int cGraphicsMan::getSpecularTextureId(int idx) { return m_SpecularTextureId[idx]; }
+inline int cGraphicsMan::getPatchSpecularTextureId(int idx) { return m_PatchSpecularTextureId[idx]; }
+inline int cGraphicsMan::getEffectTexMap(int id) { return _EffectTexMap[id]; }
+inline void cGraphicsMan::SetSpecID(int texId) { mSpecTexID = texId; }
+inline void cGraphicsMan::SetPatchSpecID(int texId) { mPatchSpecTexID = texId; }
+inline void cGraphicsMan::SetDefaultDrawState() { *m_pCurrentDrawState = sDrawState::s_defaultDrawState; }
+inline void cGraphicsMan::SetDrawLayer(eGMDrawLayer layer) { m_pCurrentDrawState->drawLayer(layer); }
+inline void cGraphicsMan::SetBlendMode(eGMBlendMode mode, unsigned int context)
+{
+    m_pCurrentDrawState->blendMode(mode, context);
+}
+inline void cGraphicsMan::SetTextureClamp(eGMClampMode mode, unsigned int context)
+{
+    m_pCurrentDrawState->clampMode(mode, context);
+}
+inline void cGraphicsMan::SetPixelTest(eGMDepthTestMode depthtestmode, eGMAlphaTestMode atestmode, unsigned int aref)
+{
+    m_pCurrentDrawState->depthTestMode(depthtestmode);
+    m_pCurrentDrawState->alphaTestMode(atestmode);
+    m_pCurrentDrawState->alphaTestRef(aref);
+}
+inline void cGraphicsMan::SetTexture(int texid, unsigned int contextID)
+{
+    short* texids = m_pCurrentDrawState->m_textureState.m_texid;
+    texids[contextID] = texid;
+}
+
 RETAIL_VTABLE_ALIAS("_vt$12cGraphicsMan", "cGraphicsMan_vtbl")
 
 // One board trail handed to cGraphicsMan::RenderMultipleBoardTrails (On Tour struct BoardTrailInfoT, 0x14;
