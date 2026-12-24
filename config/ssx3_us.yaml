@@ -357,26 +357,38 @@ segments:
       - [0x1d3988, cpp, util/all_in_one_util]
 
       - [0x1d58f0, cpp, visualfx/angerfx]
-
-      - [0x1d6778, cpp, visualfx/avalanche]
-
+      - [0x1d6598, cpp, visualfx/avalanche]
       - [0x1db390, cpp, visualfx/boardsparkfx]
-
       - [0x1dc6d8, cpp, visualfx/crowdrender2d]
-      
-      - [0x1dcd10, cpp, seg/seg_1DCD10]
-
+      - [0x1dcd10, cpp, visualfx/fxloader]
+      - [0x1dcf80, cpp, visualfx/fog]
       - [0x1ddb88, cpp, visualfx/boardwakefx]
-
+      - [0x1df368, cpp, visualfx/dynamicsprayfx]
+      - [0x1e37e8, cpp, visualfx/lensfx]
+      - [0x1e4680, cpp, visualfx/playerindicatorfx]
+      - [0x1e5228, cpp, visualfx/transitionman]
+      - [0x1e5d88, cpp, visualfx/snowfall]
+      - [0x1e7320, cpp, visualfx/speedboostfx]
       - [0x1e91e8, cpp, visualfx/boardtrailfx]
-
-      - [0x1ed3e0, cpp, visualfx/lensfx]
-
-      - [0x1ef7c8, cpp, visualfx/renderstateman]
-
-      - [0x1f1548, cpp, seg/seg_1F1548]
-
-      - [0x1f6298, cpp, visualfx/worldlightman]
+      - [0x1eb670, cpp, visualfx/cutscenetransitionman]
+      - [0x1ebae0, cpp, visualfx/trickboostfx]
+      - [0x1ec8f0, cpp, visualfx/transitionobj]
+      - [0x1ed3e0, cpp, visualfx/ps2lensfx]
+      - [0x1ed9d0, cpp, visualfx/boltonfx]
+      - [0x1edfa0, cpp, visualfx/renderstateman]
+      - [0x1f03b0, cpp, visualfx/airstreamer]
+      - [0x1f0f90, cpp, visualfx/visualeffectsman]
+      - [0x1f1360, cpp, visualfx/aivisualeffectsman]
+      - [0x1f13c8, cpp, visualfx/ps2visualeffectsman]
+      - [0x1f1e88, cpp, visualfx/powerupfx]
+      - [0x1f2768, cpp, visualfx/attachedemitterfx]
+      - [0x1f3588, cpp, visualfx/splashfx]
+      - [0x1f5380, cpp, visualfx/sunfx]
+      - [0x1f6148, cpp, visualfx/worldlightman]
+      - [0x1f7238, cpp, visualfx/cheatfx]
+      - [0x1f7b88, cpp, visualfx/all_in_one_visualfx]
+      - [0x1f93b0, cpp, visualfx/emittertypes0]
+      - [0x1fa838, cpp, visualfx/emittertypes10]
 
       - [0x1fbe38, cpp, seg/seg_1FBE38]
 

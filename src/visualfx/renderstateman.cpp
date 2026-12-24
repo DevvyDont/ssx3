@@ -1,24 +1,974 @@
 #include "common.h"
-#include "vu0.h"
-#include "worldpainter/worldpainterquery.h"
-#include "visualfx/renderstateman.h"
-#include "render/2drender.h"
-#include "main/game.h"
+#include "minmax.h"
+#include "eefpu.h"
+#include "ui/uiengine.h"
+#include "world/worldcache.h"
+#include "world/patchrecord.h"
 #include "ai/rider.h"
-#include "bx/math3d.h"
+#include "worldpainter/worldpainterman.h"
+#include "worldpainter/worldpainterquery.h"
 #include "vtable.h"
+#include "fe/fereal.h"
+#include "visualfx/boltonfx.h"
+#include "visualfx/ps2lensfx.h"
+#include "visualfx/renderstateman.h"
+#include "render/irradiance.h"
+#include "render/ps2graphicsman.h"
+#include "world/world.h"
+#include "main/game.h"
+#include "main/ssxapp.h"
+#include "worldpainter/regiontypes.h"
+#include "visualfx/attachedemitterfx.h"
+#include "libc.h"
+#include "bx/math3d.h"
 #include "visualfx/visualeffectsman.h"
 #include "visualfx/aivisualeffectsman.h"
 #include "visualfx/avalanche.h"
 #include "ai/riderhandler.h"
-#include "render/ps2graphicsman.h"
-#include "main/ssxapp.h"
-#include "ui/uithing.h"
 #include "replay/replay.h"
 #include "ai/ai.h"
-#include "bx/memnew.h"
 #include "bx/memory.h"
 #include "fe/ovstate.h"
+
+//100%
+INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_purge);
+#ifdef SKIP_ASM
+/**
+ * Releases the render-state manager's world-painter queries.
+ *
+ * When cRenderStateMan::m_initialized is set, every non-null query object in the 9 slots of each of the 8 rows of
+ * cRenderStateMan::m_state is destroyed through its virtual slot 1 (deleting destructor, flag 3). The flag is then
+ * cleared.
+ */
+void cRenderStateMan::purge()
+{
+    if (cRenderStateMan::m_initialized != 0) {
+        int i;
+        for (i = 0; i < 8; i++) {
+            int j;
+            for (j = 0; j < 9; j++) {
+                tWorldPainterQuery* queryObj = cRenderStateMan::m_state[i].m_query[j];
+                if (queryObj != 0) {
+                    delete queryObj;
+                }
+            }
+        }
+    }
+    cRenderStateMan::m_initialized = 0;
+}
+#endif
+
+//100%
+INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_init);
+#ifdef SKIP_ASM
+struct sLensVec_ED048 {
+    float x, y, z, w;
+};
+
+// A row of cRenderStateMan::m_state (tRenderState, visualfx/renderstateman.h) under its [O] member names.
+struct sLensRow_ED048 {
+    void* m_query[9];               // 0x00
+    int m_inTunnel;                 // 0x24
+    sLensVec_ED048 m_colour;        // 0x28
+    sLensVec_ED048 m_lightMapColour; // 0x38
+    char pad48[0xF0 - 0x48];
+};
+
+// The unit declares cRenderStateMan::m_state later as tRenderState[]; bind views to the labels.
+extern sLensRow_ED048 D_lensRows_ED048[] __asm__("cRenderStateMan_m_state");
+WPR_DECLARE(visualfx)
+
+static inline void lensVecOneED048(sLensVec_ED048* v)
+{
+    v->x = 1.0f;
+    v->y = 1.0f;
+    v->z = 1.0f;
+    v->w = 1.0f;
+}
+
+/**
+ * Sets up the render-state manager's world-painter queries for a newly loaded track.
+ *
+ * Takes the world painter manager from the game's world (+0x8) and, for each of the 8 rows of cRenderStateMan::m_state,
+ * stores cWorldPainterMan_getQuery's result for the nine region types kWPR_Camera, kWPR_Fog, kWPR_LightGlow,
+ * kWPR_ScreenTint, kWPR_SkyBox, kWPR_Sun, kWPR_Surface, kWPR_Lighting and kWPR_Weather (m_query[0..8]), clears
+ * m_inTunnel and sets m_colour and m_lightMapColour to one. Then sets cRenderStateMan::m_initialized.
+ */
+void cRenderStateMan::init()
+{
+    cWorldPainterMan* pm = SSXApp->Game->World->m_pWorldPainterMan;
+    int i;
+    const tWorldPainterRegionType* cameraRegion = &kWPR_Camera_visualfx;
+    const tWorldPainterRegionType* fogRegion = &kWPR_Fog_visualfx;
+    const tWorldPainterRegionType* lightGlowRegion = &kWPR_LightGlow_visualfx;
+    const tWorldPainterRegionType* screenTintRegion = &kWPR_ScreenTint_visualfx;
+    const tWorldPainterRegionType* skyBoxRegion = &kWPR_SkyBox_visualfx;
+    const tWorldPainterRegionType* sunRegion = &kWPR_Sun_visualfx;
+    const tWorldPainterRegionType* surfaceRegion = &kWPR_Surface_visualfx;
+    const tWorldPainterRegionType* lightingRegion = &kWPR_Lighting_visualfx;
+    const tWorldPainterRegionType* weatherRegion = &kWPR_Weather_visualfx;
+    for (i = 0; i < 8; i++) {
+        ((sLensRow_ED048*)&D_lensRows_ED048)[i].m_query[0] = pm->getQuery(*cameraRegion);
+        ((sLensRow_ED048*)&D_lensRows_ED048)[i].m_query[1] = pm->getQuery(*fogRegion);
+        ((sLensRow_ED048*)&D_lensRows_ED048)[i].m_query[2] = pm->getQuery(*lightGlowRegion);
+        ((sLensRow_ED048*)&D_lensRows_ED048)[i].m_query[3] = pm->getQuery(*screenTintRegion);
+        ((sLensRow_ED048*)&D_lensRows_ED048)[i].m_query[4] = pm->getQuery(*skyBoxRegion);
+        ((sLensRow_ED048*)&D_lensRows_ED048)[i].m_query[5] = pm->getQuery(*sunRegion);
+        ((sLensRow_ED048*)&D_lensRows_ED048)[i].m_query[6] = pm->getQuery(*surfaceRegion);
+        ((sLensRow_ED048*)&D_lensRows_ED048)[i].m_query[7] = pm->getQuery(*lightingRegion);
+        ((sLensRow_ED048*)&D_lensRows_ED048)[i].m_query[8] = pm->getQuery(*weatherRegion);
+        ((sLensRow_ED048*)&D_lensRows_ED048)[i].m_inTunnel = 0;
+        lensVecOneED048(&D_lensRows_ED048[i].m_colour);
+        lensVecOneED048(&D_lensRows_ED048[i].m_lightMapColour);
+    }
+    cRenderStateMan::m_initialized = 1;
+}
+#endif
+
+//100%
+INCLUDE_ASM("visualfx/renderstateman", tRenderState_blendToColour);
+#ifdef SKIP_ASM
+// tARGB built from its four components, and the colour arithmetic tRenderState_blendToColour / _blendToColour1 use.
+struct sLerpARGB : tARGB {
+    sLerpARGB() {}
+    sLerpARGB(float a, float r, float g, float b) { A = a; R = r; G = g; B = b; }
+};
+
+static inline sLerpARGB operator*(const tARGB& a, float s)
+{
+    return sLerpARGB(a.A * s, a.R * s, a.G * s, a.B * s);
+}
+
+static inline sLerpARGB operator+(const tARGB& a, const tARGB& b)
+{
+    return sLerpARGB(a.A + b.A, a.R + b.R, a.G + b.G, a.B + b.B);
+}
+
+/**
+ * Blends a render state's two colours toward new targets: 90% of the way, or all the way when @p full is set.
+ *
+ * The colours are at +0x28 and +0x38 of the 0xF0-byte cRenderStateMan::m_state row. cRenderStateMan_update calls it.
+ *
+ * @param targetA  the target for the colour at +0x28
+ * @param targetB  the target for the colour at +0x38
+ * @param full  nonzero to jump straight to the targets
+ */
+void tRenderState::blendToColour(const tARGB* targetA, const tARGB* targetB, int full)
+{
+    float weight = 0.9f;
+    float keep;
+    if (full) {
+        weight = 1.0f;
+    }
+    keep = 1.0f - weight;
+    m_colour = sLerpARGB(m_colour.A * keep, m_colour.R * keep, m_colour.G * keep,
+                       m_colour.B * keep) + *targetA * weight;
+    m_lightMapColour = sLerpARGB(m_lightMapColour.A * keep, m_lightMapColour.R * keep,
+                               m_lightMapColour.G * keep, m_lightMapColour.B * keep) + *targetB * weight;
+}
+#endif
+
+//100%
+INCLUDE_ASM("visualfx/renderstateman", tRenderState_blendToColour1);
+#ifdef SKIP_ASM
+/**
+ * Blends a render state's two colours toward new targets by @p weight.
+ *
+ * The colours at +0x28 and +0x38 become colour * (1 - @p weight) + target * @p weight. cRenderStateMan_update calls it.
+ *
+ * @param targetA  the target for the colour at +0x28
+ * @param targetB  the target for the colour at +0x38
+ * @param weight  the blend weight, 0..1
+ */
+void tRenderState::blendToColour1(const tARGB* targetA, const tARGB* targetB, float weight)
+{
+    float keep = 1.0f - weight;
+    m_colour = sLerpARGB(m_colour.A * keep, m_colour.R * keep, m_colour.G * keep,
+                       m_colour.B * keep) + *targetA * weight;
+    m_lightMapColour = sLerpARGB(m_lightMapColour.A * keep, m_lightMapColour.R * keep,
+                               m_lightMapColour.G * keep, m_lightMapColour.B * keep) + *targetB * weight;
+}
+#endif
+
+INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_update);
+
+//100%
+INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_calculatePatchColour);
+#ifdef SKIP_ASM
+// From peak3project's fork (github.com/peak3project/ssx3).
+// A tARGB with a by-value channel constructor (stores A, R, G, B directly, unlike tARGB's own through operator[]).
+struct sV4_DB20 : public tARGB {
+    sV4_DB20() {}
+    sV4_DB20(float a, float r, float g, float b) { A = a; R = r; G = g; B = b; }
+    sV4_DB20(const tARGB& c) : tARGB(c) {}
+};
+
+static inline sV4_DB20 operator-(const sV4_DB20& a, const sV4_DB20& b)
+{
+    return sV4_DB20(a.A - b.A, a.R - b.R, a.G - b.G, a.B - b.B);
+}
+
+static inline sV4_DB20 operator*(const sV4_DB20& a, const sV4_DB20& b)
+{
+    return sV4_DB20(a.A * b.A, a.R * b.R, a.G * b.G, a.B * b.B);
+}
+
+static inline sV4_DB20 operator*(const sV4_DB20& a, float s)
+{
+    return sV4_DB20(a.A * s, a.R * s, a.G * s, a.B * s);
+}
+
+static inline sV4_DB20 operator/(const tARGB& a, const tARGB& b)
+{
+    return sV4_DB20(a.A / b.A, a.R / b.R, a.G / b.G, a.B / b.B);
+}
+
+struct sVE57_DB20 {
+    short delta;
+    short index;
+    sV4_DB20 (*fn)(void*, float, float, short, int);
+};
+
+extern sV4_DB20 ColourScale;
+
+static inline int IsLoaded_DB20(tPatchRecord* patch)
+{
+    cWorldCache* wc = cWorld_m_pTheWorld->m_pWorldCache;
+    if (patch->m_SMap.m_iHullID < 0)
+        return 0;
+    int ok = wc->m_WorldView.mp_SectionState[patch->m_SMap.m_uiSectionID].state == 6;
+    return ok ? wc->m_HullPages[patch->m_SMap.m_iHullID].m_State == 3 : 0;
+}
+
+static inline float Clamp_DB20(float f, float lo, float hi)
+{
+    return f >= lo ? MinOf(f, hi) : lo;
+}
+
+static inline float Lerp_DB20(float a, float b, float t)
+{
+    return a + (b - a) * t;
+}
+
+static inline sV4_DB20 Sample_DB20(float u, float v, short tex)
+{
+#if RETAIL_VTABLES
+    sVE57_DB20* vt = (sVE57_DB20*)VPTR_OF(cGraphicsMan, GrMan);
+    return vt[58].fn(vthis(GrMan, vt[58]), u, v, tex, 1);
+#else
+    return GrMan->GetTexel(tex, u, v, 1);
+#endif /* RETAIL_VTABLES */
+}
+
+/**
+ * Samples a world patch's textures at a point and derives the two colours for the render state from them.
+ *
+ * Does nothing for a null patch or one whose texture page is not loaded (world cache checks). Of the patch's three
+ * layers (3 type bits each in m_iFlags), a kPatchLayer_Lightmap (5) layer is sampled at the m_fMapScale rectangle
+ * point given by @p pu, @p pv clamped to 0..1, and a kPatchLayer_Base (1) layer at the UV interpolated from the corner
+ * values (m_fUV0), wrapped to 0..1; samples come from GrMan virtual slot 58 with the layer texture (m_sTextures). Then
+ * @p basefinalcolour = (type-1 sample - type-5 sample) * ColourScale * (2 * type-5 sample.A) and @p lightmapfinalcolour
+ * = basefinalcolour / type-1 sample, with both alphas set to 0.5. cRenderStateMan_update and tAvalancheNode_calculate
+ * call it.
+ *
+ * @param patch  the patch under the point (On Tour patch)
+ * @param pu  u position on the patch, 0..1 (On Tour pu)
+ * @param pv  v position on the patch, 0..1 (On Tour pv)
+ * @param basefinalcolour  receives the base colour (On Tour basefinalcolour)
+ * @param lightmapfinalcolour  receives the lightmap colour (On Tour lightmapfinalcolour)
+ */
+void cRenderStateMan::calculatePatchColour(tPatchRecord* patch, float pu, float pv, tARGB& basefinalcolour,
+                                           tARGB& lightmapfinalcolour)
+{
+    sV4_DB20 type5Sample(0.0f, 0.0f, 0.0f, 0.0f);
+    sV4_DB20 type1Sample(0.0f, 0.0f, 0.0f, 0.0f);
+    if (patch && IsLoaded_DB20(patch)) {
+        for (int i = 0; i < 3; i++) {
+            if (((patch->m_iFlags >> (i * 3)) & 7) == tPatchRecord::kPatchLayer_Lightmap) {
+                type5Sample = Sample_DB20(patch->m_fMapScale[0] + patch->m_fMapScale[2] * Clamp_DB20(pu, 0.0f, 1.0f),
+                                          patch->m_fMapScale[1] + patch->m_fMapScale[3] * Clamp_DB20(pv, 0.0f, 1.0f),
+                                          patch->m_sTextures[i]);
+            }
+            if (((patch->m_iFlags >> (i * 3)) & 7) == tPatchRecord::kPatchLayer_Base) {
+                float top = Lerp_DB20(patch->m_fUV0[0][0], patch->m_fUV0[1][0], pu);
+                float bot = Lerp_DB20(patch->m_fUV0[0][2], patch->m_fUV0[1][2], pu);
+                float lft = Lerp_DB20(patch->m_fUV0[0][1], patch->m_fUV0[0][3], pv);
+                float rgt = Lerp_DB20(patch->m_fUV0[1][1], patch->m_fUV0[1][3], pv);
+                float texU = Lerp_DB20(top, bot, pv) + 1000.0f;
+                float texV = Lerp_DB20(lft, rgt, pu) + 1000.0f;
+                type1Sample = Sample_DB20(texU - (float)(int)texU, texV - (float)(int)texV, patch->m_sTextures[i]);
+            }
+        }
+        float scale = type5Sample.A * 2.0f;
+        basefinalcolour = (type1Sample - type5Sample) * ColourScale * scale;
+        lightmapfinalcolour = basefinalcolour / type1Sample;
+        basefinalcolour.A = 0.5f;
+        lightmapfinalcolour.A = 0.5f;
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_calculateIrradianceBlend);
+#ifdef SKIP_ASM
+static inline float clamp_DF00(float f, float lo, float hi)
+{
+    if (f >= lo) {
+        return MinOf(f, hi);
+    }
+    return lo;
+}
+
+/**
+ * Maps a colour's luminance to a 0..1 factor: 0 at or below 0.1, 1 at or above 0.45, ((lum - 0.1) / 0.35)^0.6 between.
+ *
+ * The luminance is 0.299 R + 0.587 G + 0.114 B of the colour; the power uses expf of logf times 0.6.
+ * cRenderStateMan_update calls it.
+ *
+ * @param colour  the colour (On Tour colour)
+ * @return the factor, 0..1
+ */
+float cRenderStateMan::calculateIrradianceBlend(const tARGB& colour)
+{
+    float lum = colour.R * 0.299f
+              + colour.G * 0.587f
+              + colour.B * 0.114f;
+    if (lum <= 0.1f) {
+        return 0.0f;
+    }
+    if (lum >= 0.45f) {
+        return 1.0f;
+    }
+    float k = 0.60011756f;
+    float norm = (lum - 0.1f) / AbsF(0.35f);
+    return clamp_DF00(expf(logf(norm) * k), 0.0f, 1.0f);
+}
+#endif
+
+
+//100%
+INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_getIrradiance);
+#ifdef SKIP_ASM
+/**
+ * Returns the irradiance of render state @p index: the address of its row's +0x50 in cRenderStateMan::m_state.
+ *
+ * cRider_SetRiderLights copies it for the rider's kRiderVt_getAIIndex.
+ *
+ * @param index  the render state (view) index
+ * @return pointer to the row's irradiance block
+ */
+void* cRenderStateMan::getIrradiance(int index)
+{
+    return cRenderStateMan::m_state[index].m_irradiance;
+}
+#endif
+
+//100%
+INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_resolveIrradianceName);
+#ifdef SKIP_ASM
+/**
+ * Resolves an irradiance name field in place: replaces its first word with the name's id and sets +0x4 to
+ * tWPNameField::kResolved (0x123400) to mark it resolved.
+ *
+ * Looks the name up with cIrradianceDataBase_GetIDByName in the irradiance database cIrradianceDataBase::TheDataBase.
+ * Irradiance calls it on first use.
+ *
+ * @param namefield  the name field (On Tour namefield)
+ */
+void cRenderStateMan::resolveIrradianceName(tWPNameField& namefield)
+{
+    namefield.m_nameId[0] = cIrradianceDataBase::TheDataBase.GetIDByName(namefield.m_name);
+    namefield.m_nameId[1] = tWPNameField::kResolved;
+}
+#endif
+
+//100%
+INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_Irradiance);
+#ifdef SKIP_ASM
+/**
+ * Returns the irradiance record for an irradiance name field, resolving the name on first use.
+ *
+ * A field not yet tagged tWPNameField::kResolved (m_nameId[1]) is resolved with resolveIrradianceName, or,
+ * when its name is empty, gives the default id cIrradianceDataBase::mDefaultId. The record comes from
+ * cIrradianceDataBase_Get on the irradiance database cIrradianceDataBase::TheDataBase.
+ * cRenderStateMan_getCustomIrradiance, cRenderStateMan_LightIrradiance, cRenderStateMan_ShadowIrradiance,
+ * cRenderStateMan_TunnelIrradiance and cRenderStateMan_ObjectIrradiance call it.
+ *
+ * @param namefield  the irradiance name field (On Tour namefield)
+ * @return the irradiance record
+ */
+const cIrradiance& cRenderStateMan::Irradiance(tWPNameField& namefield)
+{
+    if (namefield.m_nameId[1] != tWPNameField::kResolved) {
+        if (namefield.m_name[0] == 0) {
+            return *cIrradianceDataBase::TheDataBase.Get(cIrradianceDataBase::mDefaultId);
+        }
+        resolveIrradianceName(namefield);
+        return *cIrradianceDataBase::TheDataBase.Get(namefield.m_nameId[0]);
+    }
+    return *cIrradianceDataBase::TheDataBase.Get(namefield.m_nameId[0]);
+}
+#endif
+
+//100%
+INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_SunPitchOffset);
+#ifdef SKIP_ASM
+/**
+ * Returns the sun's pitch offset for render state @p i.
+ *
+ * Calls virtual slot 27 of the state's world-painter query object m_query[5] (+0x14) (cRenderStateMan::m_state[@p i],
+ * 0xF0-byte rows) and returns the value it points to. The sun processing cSunHalo_Process uses it.
+ *
+ * @param i  the render state (view) index
+ * @return the value
+ */
+float cRenderStateMan::SunPitchOffset(int i)
+{
+    tRenderState* renderState = &cRenderStateMan::m_state[i];
+    tWPInGameData* obj = renderState->m_query[5]->m_data;
+    return obj->SunPitchOffset();
+}
+#endif
+
+//100%
+INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_SunYawOffset);
+#ifdef SKIP_ASM
+/**
+ * Returns the sun's yaw offset for render state @p i.
+ *
+ * Calls virtual slot 28 of the state's world-painter query object m_query[5] (+0x14) (cRenderStateMan::m_state[@p i],
+ * 0xF0-byte rows) and returns the value it points to. The sun processing cSunHalo_Process uses it.
+ *
+ * @param i  the render state (view) index
+ * @return the value
+ */
+float cRenderStateMan::SunYawOffset(int i)
+{
+    tRenderState* renderState = &cRenderStateMan::m_state[i];
+    tWPInGameData* obj = renderState->m_query[5]->m_data;
+    return obj->SunYawOffset();
+}
+#endif
+
+//100%
+INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_SunColorR);
+#ifdef SKIP_ASM
+/**
+ * Returns the sun colour's red for render state @p i.
+ *
+ * Calls virtual slot 29 of the state's world-painter query object m_query[5] (+0x14) (cRenderStateMan::m_state[@p i],
+ * 0xF0-byte rows) and returns the value it points to. The sun draw cSunHalo_Render uses it.
+ *
+ * @param i  the render state (view) index
+ * @return the value
+ */
+float cRenderStateMan::SunColorR(int i)
+{
+    tRenderState* renderState = &cRenderStateMan::m_state[i];
+    tWPInGameData* obj = renderState->m_query[5]->m_data;
+    return obj->SunColorR();
+}
+#endif
+
+//100%
+INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_SunColorG);
+#ifdef SKIP_ASM
+/**
+ * Returns the sun colour's green for render state @p i.
+ *
+ * Calls virtual slot 30 of the state's world-painter query object m_query[5] (+0x14) (cRenderStateMan::m_state[@p i],
+ * 0xF0-byte rows) and returns the value it points to. The sun draw cSunHalo_Render uses it.
+ *
+ * @param i  the render state (view) index
+ * @return the value
+ */
+float cRenderStateMan::SunColorG(int i)
+{
+    tRenderState* renderState = &cRenderStateMan::m_state[i];
+    tWPInGameData* obj = renderState->m_query[5]->m_data;
+    return obj->SunColorG();
+}
+#endif
+
+//100%
+INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_SunColorB);
+#ifdef SKIP_ASM
+/**
+ * Returns the sun colour's blue for render state @p i.
+ *
+ * Calls virtual slot 31 of the state's world-painter query object m_query[5] (+0x14) (cRenderStateMan::m_state[@p i],
+ * 0xF0-byte rows) and returns the value it points to. The sun draw cSunHalo_Render uses it.
+ *
+ * @param i  the render state (view) index
+ * @return the value
+ */
+float cRenderStateMan::SunColorB(int i)
+{
+    tRenderState* renderState = &cRenderStateMan::m_state[i];
+    tWPInGameData* obj = renderState->m_query[5]->m_data;
+    return obj->SunColorB();
+}
+#endif
+
+//100%
+INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_SunIntensity);
+#ifdef SKIP_ASM
+/**
+ * Returns the sun's intensity for render state @p i.
+ *
+ * Calls virtual slot 32 of the state's world-painter query object m_query[5] (+0x14) (cRenderStateMan::m_state[@p i],
+ * 0xF0-byte rows) and returns the value it points to. The sun draw cSunHalo_Render uses it.
+ *
+ * @param i  the render state (view) index
+ * @return the value
+ */
+float cRenderStateMan::SunIntensity(int i)
+{
+    tRenderState* renderState = &cRenderStateMan::m_state[i];
+    tWPInGameData* obj = renderState->m_query[5]->m_data;
+    return obj->SunIntensity();
+}
+#endif
+
+//100%
+INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_SunType);
+#ifdef SKIP_ASM
+/**
+ * Returns the sun type for render state @p i (an integer; -1 for no sun).
+ *
+ * Calls virtual slot 33 of the state's world-painter query object m_query[5] (+0x14) (cRenderStateMan::m_state[@p i],
+ * 0xF0-byte rows) and returns the value it points to. The sun draw cSunHalo_Render uses it as a texture choice; the sun
+ * processing cSunHalo_Process treats -1 for state 6 as no sun.
+ *
+ * @param i  the render state (view) index
+ * @return the sun type
+ */
+int cRenderStateMan::SunType(int i)
+{
+    tRenderState* renderState = &cRenderStateMan::m_state[i];
+    tWPInGameData* obj = renderState->m_query[5]->m_data;
+    return obj->SunType();
+}
+#endif
+
+//100%
+INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_LensIntensity);
+#ifdef SKIP_ASM
+/**
+ * Returns the lens-flare intensity for render state @p i.
+ *
+ * Calls virtual slot 34 of the state's world-painter query object m_query[5] (+0x14) (cRenderStateMan::m_state[@p i],
+ * 0xF0-byte rows) and returns the value it points to. cSunHalo_RenderLens uses it.
+ *
+ * @param i  the render state (view) index
+ * @return the value
+ */
+float cRenderStateMan::LensIntensity(int i)
+{
+    tRenderState* renderState = &cRenderStateMan::m_state[i];
+    tWPInGameData* obj = renderState->m_query[5]->m_data;
+    return obj->LensIntensity();
+}
+#endif
+
+//100%
+INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_SunRadius);
+#ifdef SKIP_ASM
+/**
+ * Returns the sun's radius for render state @p i.
+ *
+ * Calls virtual slot 35 of the state's world-painter query object m_query[5] (+0x14) (cRenderStateMan::m_state[@p i],
+ * 0xF0-byte rows) and returns the value it points to. The sun draw cSunHalo_Render uses it as the sprite size.
+ *
+ * @param i  the render state (view) index
+ * @return the value
+ */
+float cRenderStateMan::SunRadius(int i)
+{
+    tRenderState* renderState = &cRenderStateMan::m_state[i];
+    tWPInGameData* obj = renderState->m_query[5]->m_data;
+    return obj->SunRadius();
+}
+#endif
+
+//100% - objdiff report; single-function view differs only in a relocation name
+INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_getCustomIrradiance);
+#ifdef SKIP_ASM
+// $gp-relative object at gp+0x24C0 (no symbol in the target)
+
+/**
+ * Returns the irradiance record for the custom irradiance name (the name field cRenderStateMan::m_customIrradiance),
+ * through cRenderStateMan_Irradiance.
+ *
+ * The name is the one cRenderStateMan_setCustomIrradiance sets. The world light code (cWorldLightMan_getRealTimeLights) uses the result as
+ * a light target.
+ *
+ * @return the irradiance record
+ */
+const cIrradiance& cRenderStateMan::getCustomIrradiance()
+{
+    return Irradiance(cRenderStateMan::m_customIrradiance);
+}
+#endif
+
+//100% - objdiff report; single-function view differs only in a relocation name
+INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_LightIrradiance);
+#ifdef SKIP_ASM
+/**
+ * Returns the light irradiance record for a render state: the record for the name field cRenderStateMan_LightIrradianceName returns, through
+ * cRenderStateMan_Irradiance.
+ *
+ * cRenderStateMan_LightIrradianceName reads query accessor slot 37 (the light irradiance name in On Tour's accessor order), or gives the
+ * custom name cRenderStateMan::m_customIrradiance while cRenderStateMan_m_hasCustomIrradiance is set.
+ * cRenderStateMan_update calls it.
+ *
+ * @param i  the render state (view) index
+ * @return the irradiance record
+ */
+const cIrradiance& cRenderStateMan::LightIrradiance(int i)
+{
+    return Irradiance(*(tWPNameField*)cRenderStateMan::LightIrradianceName(i));
+}
+#endif
+
+//100% - objdiff report; single-function view differs only in a relocation name
+INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_ShadowIrradiance);
+#ifdef SKIP_ASM
+/**
+ * Returns the shadow irradiance record for a render state: the record for the name field cRenderStateMan_ShadowIrradianceName returns, through
+ * cRenderStateMan_Irradiance.
+ *
+ * cRenderStateMan_ShadowIrradianceName reads query accessor slot 38 (the shadow irradiance name in On Tour's accessor order), or gives the
+ * custom name cRenderStateMan::m_customIrradiance while cRenderStateMan_m_hasCustomIrradiance is set.
+ * cRenderStateMan_update calls it.
+ *
+ * @param i  the render state (view) index
+ * @return the irradiance record
+ */
+const cIrradiance& cRenderStateMan::ShadowIrradiance(int i)
+{
+    return Irradiance(*(tWPNameField*)cRenderStateMan::ShadowIrradianceName(i));
+}
+#endif
+
+//100% - objdiff report; single-function view differs only in a relocation name
+INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_TunnelIrradiance);
+#ifdef SKIP_ASM
+/**
+ * Returns the tunnel irradiance record for a render state: the record for the name field cRenderStateMan_TunnelIrradianceName returns, through
+ * cRenderStateMan_Irradiance.
+ *
+ * cRenderStateMan_TunnelIrradianceName reads query accessor slot 39 (the tunnel irradiance name in On Tour's accessor order), or gives the
+ * custom name cRenderStateMan::m_customIrradiance while cRenderStateMan_m_hasCustomIrradiance is set.
+ * cRenderStateMan_update calls it.
+ *
+ * @param i  the render state (view) index
+ * @return the irradiance record
+ */
+const cIrradiance& cRenderStateMan::TunnelIrradiance(int i)
+{
+    return Irradiance(*(tWPNameField*)cRenderStateMan::TunnelIrradianceName(i));
+}
+#endif
+
+//100%
+INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_ObjectIrradiance);
+#ifdef SKIP_ASM
+/**
+ * Returns the object irradiance record for a render state: the record for the name field cRenderStateMan_ObjectIrradianceName returns, through
+ * cRenderStateMan_Irradiance.
+ *
+ * cRenderStateMan_ObjectIrradianceName reads query accessor slot 40 (the object irradiance name in On Tour's accessor order), or gives the
+ * custom name cRenderStateMan::m_customIrradiance while cRenderStateMan_m_hasCustomIrradiance is set.
+ * Nothing in the retail code
+ * references it.
+ *
+ * @param i  the render state (view) index
+ * @return the irradiance record
+ */
+const cIrradiance& cRenderStateMan::ObjectIrradiance(int i)
+{
+    return Irradiance(*(tWPNameField*)cRenderStateMan::ObjectIrradianceName(i));
+}
+#endif
+
+//100%
+INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_DrawDistance);
+#ifdef SKIP_ASM
+/**
+ * Returns the draw distance for render state @p i.
+ *
+ * Calls virtual slot 6 of the state's world-painter query object m_query[0] (+0x0) (cRenderStateMan::m_state[@p i],
+ * 0xF0-byte rows) and returns the value it points to. cCamera_updateCamMat clamps the far plane to it and
+ * cVisualEffectsMan_commonUpdate stores it.
+ *
+ * @param i  the render state (view) index
+ * @return the value
+ */
+float cRenderStateMan::DrawDistance(int i)
+{
+    tRenderState* renderState = &cRenderStateMan::m_state[i];
+    tWPInGameData* obj = renderState->m_query[0]->m_data;
+    return obj->DrawDistance();
+}
+#endif
+
+//100%
+INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_SkyBoxRotation);
+#ifdef SKIP_ASM
+/**
+ * Returns the sky box rotation for render state @p i.
+ *
+ * Calls virtual slot 26 of the state's world-painter query object m_query[4] (+0x10) (cRenderStateMan::m_state[@p i],
+ * 0xF0-byte rows) and returns the value it points to. cGame_update sets cAppMan_TheAppMan +0x34 when it is above 0.9
+ * for state 6.
+ *
+ * @param i  the render state (view) index
+ * @return the value
+ */
+float cRenderStateMan::SkyBoxRotation(int i)
+{
+    tRenderState* renderState = &cRenderStateMan::m_state[i];
+    tWPInGameData* obj = renderState->m_query[4]->m_data;
+    return obj->SkyBoxRotation();
+}
+#endif
+
+//100%
+INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_SnowIntensity);
+#ifdef SKIP_ASM
+/**
+ * Returns the snow intensity for render state @p i, reduced inside tunnels.
+ *
+ * Calls virtual slot 43 of the state's world-painter query object m_query[8] (+0x20) (cRenderStateMan::m_state[@p i],
+ * 0xF0-byte rows) and returns the value it points to. The value is scaled by (1 - the row's +0x24, On Tour m_inTunnel),
+ * and is 0 while cRenderStateMan::m_indoor is set. cSnowFall_update uses it as snow parameter 0.
+ *
+ * @param i  the render state (view) index
+ * @return the value
+ */
+float cRenderStateMan::SnowIntensity(int i)
+{
+    if (cRenderStateMan::m_indoor == 0) {
+        tRenderState* renderState = &cRenderStateMan::m_state[i];
+        tWPInGameData* obj = renderState->m_query[8]->m_data;
+        return obj->SnowIntensity() * (1.0f - renderState->m_inTunnel);
+    }
+    return 0.0f;
+}
+#endif
+
+//100%
+INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_FlakeSize);
+#ifdef SKIP_ASM
+/**
+ * Returns the snow flake size for render state @p i.
+ *
+ * Calls virtual slot 44 of the state's world-painter query object m_query[8] (+0x20) (cRenderStateMan::m_state[@p i],
+ * 0xF0-byte rows) and returns the value it points to. cSnowFall_update uses it as snow parameter 4.
+ *
+ * @param i  the render state (view) index
+ * @return the value
+ */
+float cRenderStateMan::FlakeSize(int i)
+{
+    tRenderState* renderState = &cRenderStateMan::m_state[i];
+    tWPInGameData* obj = renderState->m_query[8]->m_data;
+    return obj->FlakeSize();
+}
+#endif
+
+//100%
+INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_WindIntensity);
+#ifdef SKIP_ASM
+/**
+ * Returns the wind intensity for render state @p i, reduced inside tunnels.
+ *
+ * Calls virtual slot 45 of the state's world-painter query object m_query[8] (+0x20) (cRenderStateMan::m_state[@p i],
+ * 0xF0-byte rows) and returns the value it points to. The value is scaled by (1 - the row's +0x24). cSnowFall_update
+ * uses it as snow parameter 1 (wind strength).
+ *
+ * @param i  the render state (view) index
+ * @return the value
+ */
+float cRenderStateMan::WindIntensity(int i)
+{
+    tRenderState* renderState = &cRenderStateMan::m_state[i];
+    tWPInGameData* obj = renderState->m_query[8]->m_data;
+    return obj->WindIntensity() * (1.0f - renderState->m_inTunnel);
+}
+#endif
+
+//100%
+INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_WindRotation);
+#ifdef SKIP_ASM
+/**
+ * Returns the wind direction angle for render state @p i, in degrees.
+ *
+ * Calls virtual slot 46 of the state's world-painter query object m_query[8] (+0x20) (cRenderStateMan::m_state[@p i],
+ * 0xF0-byte rows) and returns the value it points to. cSnowFall_update uses it as snow parameter 5 (the wind angle) and
+ * cRider_updateWind reads it too.
+ *
+ * @param i  the render state (view) index
+ * @return the value
+ */
+float cRenderStateMan::WindRotation(int i)
+{
+    tRenderState* renderState = &cRenderStateMan::m_state[i];
+    tWPInGameData* obj = renderState->m_query[8]->m_data;
+    return obj->WindRotation();
+}
+#endif
+
+//100%
+INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_SnowFlurries);
+#ifdef SKIP_ASM
+/**
+ * Returns the snow flurry amount for render state @p i.
+ *
+ * Calls virtual slot 49 of the state's world-painter query object m_query[8] (+0x20) (cRenderStateMan::m_state[@p i],
+ * 0xF0-byte rows) and returns the value it points to. cSnowFall_update uses it as snow parameter 6, the mix of random
+ * flurries into the wind.
+ *
+ * @param i  the render state (view) index
+ * @return the value
+ */
+float cRenderStateMan::SnowFlurries(int i)
+{
+    tRenderState* renderState = &cRenderStateMan::m_state[i];
+    tWPInGameData* obj = renderState->m_query[8]->m_data;
+    return obj->SnowFlurries();
+}
+#endif
+
+//100%
+INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_SnowFluffItensity);
+#ifdef SKIP_ASM
+/**
+ * Returns the snow fluff intensity for render state @p i.
+ *
+ * Calls virtual slot 51 of the state's world-painter query object m_query[8] (+0x20) (cRenderStateMan::m_state[@p i],
+ * 0xF0-byte rows) and returns the value it points to. It is 0 while cRenderStateMan::m_indoor is set. cSnowFall_update
+ * uses it as snow parameter 2, the flake count of mode-1 (fluff) boxes.
+ *
+ * @param i  the render state (view) index
+ * @return the value
+ */
+float cRenderStateMan::SnowFluffItensity(int i)
+{
+    if (cRenderStateMan::m_indoor == 0) {
+        tRenderState* renderState = &cRenderStateMan::m_state[i];
+        tWPInGameData* obj = renderState->m_query[8]->m_data;
+        return obj->SnowFluffItensity();
+    }
+    return 0.0f;
+}
+#endif
+
+//100%
+INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_SnowFluffWindIntensity);
+#ifdef SKIP_ASM
+/**
+ * Returns the snow fluff wind intensity for render state @p i.
+ *
+ * Calls virtual slot 52 of the state's world-painter query object m_query[8] (+0x20) (cRenderStateMan::m_state[@p i],
+ * 0xF0-byte rows) and returns the value it points to. cSnowFall_update uses it as snow parameter 3, the wind strength
+ * of mode-1 (fluff) boxes.
+ *
+ * @param i  the render state (view) index
+ * @return the value
+ */
+float cRenderStateMan::SnowFluffWindIntensity(int i)
+{
+    tRenderState* renderState = &cRenderStateMan::m_state[i];
+    tWPInGameData* obj = renderState->m_query[8]->m_data;
+    return obj->SnowFluffWindIntensity();
+}
+#endif
+
+//100%
+INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_SnowGravityMultiplier);
+#ifdef SKIP_ASM
+/**
+ * Returns the snow gravity multiplier for render state @p i.
+ *
+ * Calls virtual slot 50 of the state's world-painter query object m_query[8] (+0x20) (cRenderStateMan::m_state[@p i],
+ * 0xF0-byte rows) and returns the value it points to. cSnowFall_update uses it as snow parameter 7, the fall-speed
+ * factor.
+ *
+ * @param i  the render state (view) index
+ * @return the value
+ */
+float cRenderStateMan::SnowGravityMultiplier(int i)
+{
+    tRenderState* renderState = &cRenderStateMan::m_state[i];
+    tWPInGameData* obj = renderState->m_query[8]->m_data;
+    return obj->SnowGravityMultiplier();
+}
+#endif
+
+//100%
+INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_Temperature);
+#ifdef SKIP_ASM
+/**
+ * Returns the temperature for render state @p i (accessor slot 48).
+ *
+ * Calls virtual slot 48 of the state's world-painter query object m_query[8] (+0x20) (cRenderStateMan::m_state[@p i],
+ * 0xF0-byte rows) and returns the value it points to. cDynamicSprayFX_updateHeadPuff fades the rider's head puffs out as it rises from
+ * -5 to 20.
+ *
+ * @param i  the render state (view) index
+ * @return the value
+ */
+float cRenderStateMan::Temperature(int i)
+{
+    tRenderState* renderState = &cRenderStateMan::m_state[i];
+    tWPInGameData* obj = renderState->m_query[8]->m_data;
+    return obj->Temperature();
+}
+#endif
+
+//100%
+INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_LightningChance);
+#ifdef SKIP_ASM
+/**
+ * Returns the lightning chance for render state @p i.
+ *
+ * Calls virtual slot 53 of the state's world-painter query object m_query[8] (+0x20) (cRenderStateMan::m_state[@p i],
+ * 0xF0-byte rows) and returns the value it points to. cVisualEffectsMan_commonUpdate stores it in
+ * cScreenTint_m_LightningChance.
+ *
+ * @param i  the render state (view) index
+ * @return the value
+ */
+float cRenderStateMan::LightningChance(int i)
+{
+    tRenderState* renderState = &cRenderStateMan::m_state[i];
+    tWPInGameData* obj = renderState->m_query[8]->m_data;
+    return obj->LightningChance();
+}
+#endif
+
+//100%
+INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_SnowFlakeColourA);
+#ifdef SKIP_ASM
+/**
+ * Returns the snow flake colour's alpha for render state @p i.
+ *
+ * Calls virtual slot 54 of the state's world-painter query object m_query[8] (+0x20) (cRenderStateMan::m_state[@p i],
+ * 0xF0-byte rows) and returns the value it points to. cSnowFall_update uses it as the first value of the first snow
+ * colour set.
+ *
+ * @param i  the render state (view) index
+ * @return the value
+ */
+float cRenderStateMan::SnowFlakeColourA(int i)
+{
+    tRenderState* renderState = &cRenderStateMan::m_state[i];
+    tWPInGameData* obj = renderState->m_query[8]->m_data;
+    return obj->SnowFlakeColourA();
+}
+#endif
 
 //100%
 INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_SnowFlakeColourR);
@@ -858,577 +1808,3 @@ extern "C" void cRenderStateMan_setCustomIrradiance(const char* name)
     }
 }
 #endif
-
-//100%
-INCLUDE_ASM("visualfx/renderstateman", cAirStreamerFX_cAirStreamerFX);
-#ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-// PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
-void* operator new[](unsigned int size, const char* tag, unsigned int flags, int d) __asm__("operator_new__FUi");
-
-/**
- * Constructs an air streamer, the ribbon trail of an airborne rider; cRider is its virtual base.
- *
- * Builds the cRider base only when it is the most-derived object (a hidden second argument), sets the cRider
- * part's vtables, allocates the 25-entry ring of 0x20-byte trail segments (tag "cAirStreamerFX", StreamBuf) and
- * resets the trail (reset, retail cAirStreamerFX_reset).
- */
-cAirStreamerFX::cAirStreamerFX()
-{
-    tAirStreamerSeg** slot = &StreamBuf;
-    *slot = new ("cAirStreamerFX", 0, 0) tAirStreamerSeg[25];
-    reset();
-}
-#endif
-
-//100%
-INCLUDE_ASM("visualfx/renderstateman", _$_14cAirStreamerFX);
-#ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-
-/**
- * Destroys an air streamer, freeing its segment ring (StreamBuf) if set.
- */
-cAirStreamerFX::~cAirStreamerFX()
-{
-    if (StreamBuf != 0) cMemMan_free(StreamBuf);
-}
-
-#endif
-
-//100%
-INCLUDE_ASM("visualfx/renderstateman", cAirStreamerFX_reset);
-#ifdef SKIP_ASM
-/**
- * Resets the air streamer: empties the trail and picks its maximum length.
- *
- * Clears the head, count and texture scroll (StreamBufHead, StreamBufLen, mVOffset) and sets the length
- * (mMaxStreamerSegments) to 25 segments for a rider with a view (mViewIndex >= 0), otherwise 18. Despite the
- * name it reads nothing from a replay frame.
- */
-void cAirStreamerFX::reset()
-{
-    int mode = (mViewIndex >= 0) ? 25 : 18;
-    mVOffset = 0.0f;
-    StreamBufHead = 0;
-    StreamBufLen = 0;
-    mMaxStreamerSegments = mode;
-}
-#endif
-
-//100%
-INCLUDE_ASM("visualfx/renderstateman", cAirStreamerFX_update);
-#ifdef SKIP_ASM
-static inline int Approach_EF6D0(int n, int step)
-{
-    return n > step ? n - step : (n > -step - 1 ? 0 : n + step);
-}
-
-/**
- * Grows the air streamer's trail while the rider is airborne, shrinks it otherwise, and scrolls its texture.
- *
- * In the air (MS_Air) the head segment gets two points 90 units either side of the board bone
- * (mBoneBoardChild) along its axis, minus 0.7 x the hips position; on even AI ticks the head moves on around
- * the 25-entry ring and the count grows up to the length. Otherwise the count drops by 2 per frame. The
- * texture offset moves by the rider's speed / 6000 and wraps into 0..1.
- */
-void cAirStreamerFX::update()
-{
-    if ((static_cast<cRider*>(this))->getMotionState() == MS_Air) {
-        char* riderPtr = ((char*)static_cast<cRider*>(this));
-        t4Vector bodyOff = *(t4Vector*)(*(char**)(*(char**)(riderPtr + 0x780) + 0x30) + (*(int*)(riderPtr + 0x89C) << 6) + 0x30);
-        t4Vector boardOff = *(t4Vector*)(*(char**)(*(char**)(riderPtr + 0x780) + 0x30) + (*(int*)(riderPtr + 0x8A4) << 6) + 0x30);
-        t4Vector boardDir = *(t4Vector*)(*(char**)(*(char**)(riderPtr + 0x780) + 0x34) + (*(int*)(riderPtr + 0x8A4) << 6));
-        t4Vector streamBase = Vec4Sub(boardOff, Vec4Scale(bodyOff, 0.7f));
-        StreamBuf[StreamBufHead].l = Vec4Add(streamBase, Vec4Scale(boardDir, 90.0f));
-        StreamBuf[StreamBufHead].r = Vec4Sub(streamBase, Vec4Scale(boardDir, 90.0f));
-        if ((AITick() & 1) == 0) {
-            int old = StreamBufHead;
-            StreamBufHead = old + 1;
-            StreamBufHead %= 25;
-            if (StreamBufLen < mMaxStreamerSegments)
-                StreamBufLen++;
-            StreamBuf[StreamBufHead] = StreamBuf[old];
-        }
-    } else {
-        int n = StreamBufLen;
-        StreamBufLen = Approach_EF6D0(n, 2);
-    }
-    mVOffset -= Vec4Length(mVelocity) * 0.00016666666f;
-    if (mVOffset < 0.0f)
-        mVOffset += 1.0f;
-    if (mVOffset > 1.0f)
-        mVOffset -= 1.0f;
-}
-#endif
-
-//100%
-INCLUDE_ASM("visualfx/renderstateman", cAirStreamerFX_render);
-#ifdef SKIP_ASM
-struct sRsColor_EF950 {
-    float x, y, z, w;
-    sRsColor_EF950() {}
-    sRsColor_EF950(float a, float b, float c, float d) { x = a; y = b; z = c; w = d; }
-};
-
-struct sRsVertUV_EF950 {
-    float x, y, z, w;
-    sRsVertUV_EF950() {}
-} __attribute__((aligned(16)));
-
-
-// The graphics manager by its retail offsets. The host's cGraphicsMan has its vptr at 0 (g++ 2.95 put it at 0x10D8),
-// which moves every member up 4 bytes: hostVptr stands for it there.
-struct sRsCtx_EF950 {
-#if !RETAIL_VTABLES
-    void* hostVptr;
-#endif /* RETAIL_VTABLES */
-    char pad0[0xE84];
-    sDrawState* top;            // 0xE84 cGraphicsMan::m_pCurrentDrawState
-    char pad1[0x1044 - 0xE88];
-    int tex1044;                // 0x1044
-    int pad1048;
-    int tex104C;                // 0x104C
-};
-#if !RETAIL_VTABLES
-typedef char check_sRsCtx_EF950_top[
-    DECOMP_OFFSETOF(sRsCtx_EF950, top) == DECOMP_OFFSETOF(cGraphicsMan, m_pCurrentDrawState) ? 1 : -1];
-#endif /* RETAIL_VTABLES */
-
-
-
-extern sRsCtx_EF950* GrMan_renderstateman __asm__("GrMan");
-extern sDrawState sDrawState_s_defaultDrawState[];
-
-static inline int rsTex1044_EF950(sRsCtx_EF950* ctx)
-{
-    return ctx->tex1044;
-}
-
-static inline int rsTex104C_EF950(sRsCtx_EF950* ctx)
-{
-    return ctx->tex104C;
-}
-
-static inline void rsPush_EF950(sRsCtx_EF950* ctx)
-{
-    ctx->top[1] = ctx->top[0];
-    ctx->top++;
-}
-
-static inline void rsPop_EF950(sRsCtx_EF950* ctx)
-{
-    ctx->top--;
-}
-
-static inline void rsSetA_EF950(sRsCtx_EF950* ctx, int mask, int shift, int v)
-{
-    ctx->top->m_bitGroups[1] = ((int)ctx->top->m_bitGroups[1] & ~mask) | ((v << shift) & mask);
-}
-
-static inline void rsSetB_EF950(sRsCtx_EF950* ctx, int mask, int shift, int v)
-{
-    ctx->top->m_bitGroups[2] = ((int)ctx->top->m_bitGroups[2] & ~mask) | ((v << shift) & mask);
-}
-
-static inline t4Vector rsRow_EF950(char* base, int idx, int off)
-{
-    return *(t4Vector*)(base + (idx << 6) + off);
-}
-
-static inline void rsVert_EF950(tBxVertex* v, float u, float w, const sRsColor_EF950& c, const t4Vector& p)
-{
-    v->r = (int)(c.y * 255.0f);
-    v->g = (int)(c.z * 255.0f);
-    v->b = (int)(c.w * 255.0f);
-    v->a = (int)(c.x * 128.0f);
-    (*(sRsVertUV_EF950*)&v->u).z = 1.0f;
-    (*(&v->p)) = p;
-    (*(sRsVertUV_EF950*)&v->u).x = u;
-    (*(sRsVertUV_EF950*)&v->u).y = w;
-}
-
-/**
- * Draws the air streamer as two textured triangle strips that fade toward the tail.
- *
- * Needs at least two segments. Normally 15 units wide at alpha 0.3 with GrMan _EffectTexMap[63]; while a
- * trick boost runs (mPowerUpTrickTimer > 0 or the TestTrickBoost toggle) it glows: 37.5 wide, alpha 1, tinted
- * cAirStreamerFX::glowTint, _EffectTexMap[61] scrolled by the trail offset. Segment alpha falls off as 1 -
- * t^2/(len-1)^2, and the segments are placed back at 0.7 x the current hips position.
- */
-void cAirStreamerFX::render()
-{
-    if (StreamBufLen < 2) {
-        return;
-    }
-    rsPush_EF950(GrMan_renderstateman);
-    *GrMan_renderstateman->top = sDrawState_s_defaultDrawState[0];
-    int glow = 0;
-    float alpha = 0.3f;
-    float start = 0.0f;
-    if (cPowerUpFXToggles::m_TestTrickBoost != 0 || 0.0f < mPowerUpTrickTimer) {
-        glow = 1;
-        alpha = 1.0f;
-        *GrMan_renderstateman->top->m_textureState.m_texid = rsTex1044_EF950(GrMan_renderstateman);
-        GrMan_renderstateman->top->m_bitGroups[0] = (int)GrMan_renderstateman->top->m_bitGroups[0] & ~0xC;
-        start = mVOffset;
-    } else {
-        sRsCtx_EF950* renderCtx = GrMan_renderstateman;
-        renderCtx->top->m_bitGroups[0] |= 0xC;
-        *renderCtx->top->m_textureState.m_texid = rsTex104C_EF950(renderCtx);
-    }
-    sRsCtx_EF950* ctx = GrMan_renderstateman;
-    rsSetA_EF950(ctx, 0x400000, 22, 1);
-    rsSetA_EF950(ctx, 0x1800000, 23, 0);
-    rsSetA_EF950(ctx, 0x300000, 20, 0);
-    rsSetA_EF950(ctx, 0xFF000, 12, 20);
-    rsSetA_EF950(ctx, 0x3, 0, 0);
-    rsSetB_EF950(ctx, 0x1FFFFC00, 10, 0);
-    rsSetB_EF950(ctx, 0x3E0, 5, 8);
-    rsSetA_EF950(ctx, 0x7C, 2, 7);
-    tBxVertex vertsL[52];
-    tBxVertex vertsR[52];
-    cRider* rider = this;
-    float uvy = start;
-    float invSq = 1.0f / (float)((mMaxStreamerSegments - 1) * (mMaxStreamerSegments - 1));
-    t4Vector off = Vec4Scale(rsRow_EF950((char*)rider->mAnimModel->SkelMatrices, rider->mBoneHips, 0x30), 0.7f);
-    float dv = 1.0f / (float)StreamBufLen;
-    float falloffT = 0.0f;
-    int nverts = 0;
-    sRsColor_EF950 color;
-    color.x = 1.0f;
-    color.y = 1.0f;
-    color.z = 1.0f;
-    color.w = 1.0f;
-    t4Vector leftPos;
-    t4Vector rightPos;
-    rider = this;
-    t4Vector col = rsRow_EF950((char*)rider->mAnimModel->SkelMatricesScaled, rider->mBoneBoardChild, 0x20);
-    float size = 15.0f;
-    if (glow) {
-        float k = cAirStreamerFX::glowTint;
-        color = sRsColor_EF950(1.0f, k, k, k);
-        size = 37.5f;
-    }
-    t4Vector half = Vec4Scale(col, size * 0.5f);
-    int j = StreamBufHead;
-    int k = 0;
-    for (int i = 0; i < StreamBufLen; i++) {
-        if (j < 0) {
-            j = 24;
-        }
-        color.x = alpha * (1.0f - falloffT * falloffT * invSq);
-        if (color.x < 0.0f) {
-            color.x = 0.0f;
-        }
-        leftPos = Vec4Add((*(&StreamBuf[j].l)), off);
-        rightPos = Vec4Add((*(&StreamBuf[j].r)), off);
-        rsVert_EF950(&vertsL[k], 0.0f, uvy, color, Vec4Sub(leftPos, half));
-        rsVert_EF950(&vertsR[k], 0.0f, uvy, color, Vec4Sub(rightPos, half));
-        k++;
-        rsVert_EF950(&vertsL[k], 1.0f, uvy, color, Vec4Add(leftPos, half));
-        rsVert_EF950(&vertsR[k], 1.0f, uvy, color, Vec4Add(rightPos, half));
-        k++;
-        uvy += dv;
-        nverts += 2;
-        j--;
-        falloffT += 1.0f;
-    }
-    GrMan->RenderTriStrip(nverts, vertsL, 0);
-    GrMan->RenderTriStrip(nverts, vertsR, 0);
-    rsPop_EF950(GrMan_renderstateman);
-}
-#endif
-
-//100%
-INCLUDE_ASM("visualfx/renderstateman", visualEffectsMan);
-#ifdef SKIP_ASM
-/**
- * Returns the visual effects manager (gVisualEffectsMan), which cVisualEffectsMan_cVisualEffectsMan records.
- *
- * Nothing in the retail code references it.
- *
- * @return the manager
- */
-extern "C" cVisualEffectsMan* visualEffectsMan(void) {
-    return gVisualEffectsMan;
-}
-#endif
-
-//100%
-INCLUDE_ASM("visualfx/renderstateman", cVisualEffectsMan_cVisualEffectsMan);
-#ifdef SKIP_ASM
-struct sShadowCfg_002EFF98 {
-    int texIndex;
-};
-extern sShadowCfg_002EFF98 cBoardTrail_m_Texture;
-
-/**
- * Constructs the visual-effects manager base: empty effect slots, default effect textures, global pointer.
- *
- * g++ sets the vtable (+0x44); the constructor clears the 17 effect-object slots, stores 0x37 in
- * cBoardTrail_m_Texture and 0x30 in cLightGlow::m_Texture and makes itself the manager gVisualEffectsMan. On the
- * graphics manager it sets view 6's specular, patch specular, snow sparkle and rim texture ids (0x2E, 0x31, 0x44,
- * 0x2F) and zeroes views 6 and 7 of the per-view arrays m_isInNIS through m_ScreenTintOffsetB.
- */
-cVisualEffectsMan::cVisualEffectsMan()
-    : m_RenderToggles(0), m_VisualEffectsTest(0), m_LightGlow(0), m_Plants(0), m_DepthFog(0), m_HeightFog(0),
-      m_DetailSystem(0), m_ScreenTint(0), m_Shadow(0), m_SnowSurface(0), m_BoardTrail(0), m_Flags(0),
-      m_PowerUpFXToggles(0), m_SnowfallToggles(0), m_SplashToggles(0), m_Tube(0), m_PathArrow(0)
-{
-    cBoardTrail_m_Texture.texIndex = 55;
-    cLightGlow::m_Texture = 0x30;
-    gVisualEffectsMan = this;
-    cGraphicsMan* graphicsMan = cGraphicsMan_TheGraphicsMan;
-    graphicsMan->m_SpecularTextureId[6] = 46;
-    graphicsMan->m_PatchSpecularTextureId[6] = 49;
-    graphicsMan->m_RimTextureId[6] = 47;
-    graphicsMan->m_SnowSparkleTextureId[6] = 68;
-    graphicsMan->m_isInNIS[6] = 0;
-    graphicsMan->m_isInNIS[7] = 0;
-    graphicsMan->m_SnowSparkleDensity[6] = 0.0f;
-    graphicsMan->m_SnowSparkleDensity[7] = 0.0f;
-    graphicsMan->m_DrawDistance[6] = 0.0f;
-    graphicsMan->m_DrawDistance[7] = 0.0f;
-    graphicsMan->m_FogDensity[6] = 0.0f;
-    graphicsMan->m_FogDensity[7] = 0.0f;
-    graphicsMan->m_FogColourR[6] = 0.0f;
-    graphicsMan->m_FogColourR[7] = 0.0f;
-    graphicsMan->m_FogColourG[6] = 0.0f;
-    graphicsMan->m_FogColourG[7] = 0.0f;
-    graphicsMan->m_FogColourB[6] = 0.0f;
-    graphicsMan->m_FogColourB[7] = 0.0f;
-    graphicsMan->m_FogNear[6] = 0.0f;
-    graphicsMan->m_FogNear[7] = 0.0f;
-    graphicsMan->m_FogFar[6] = 0.0f;
-    graphicsMan->m_FogFar[7] = 0.0f;
-    graphicsMan->m_ScreenTintScaleR[6] = 0.0f;
-    graphicsMan->m_ScreenTintScaleR[7] = 0.0f;
-    graphicsMan->m_ScreenTintScaleG[6] = 0.0f;
-    graphicsMan->m_ScreenTintScaleG[7] = 0.0f;
-    graphicsMan->m_ScreenTintScaleB[6] = 0.0f;
-    graphicsMan->m_ScreenTintScaleB[7] = 0.0f;
-    graphicsMan->m_ScreenTintOffsetR[6] = 0.0f;
-    graphicsMan->m_ScreenTintOffsetR[7] = 0.0f;
-    graphicsMan->m_ScreenTintOffsetG[6] = 0.0f;
-    graphicsMan->m_ScreenTintOffsetG[7] = 0.0f;
-    graphicsMan->m_ScreenTintOffsetB[6] = 0.0f;
-    graphicsMan->m_ScreenTintOffsetB[7] = 0.0f;
-}
-#endif
-
-//100%
-INCLUDE_ASM("visualfx/renderstateman", cVisualEffectsMan_commonUpdate);
-#ifdef SKIP_ASM
-// tARGB (alpha first, then red, green, blue) with a const float& constructor (ctor only).
-struct tARGBCtor : tARGB {
-    tARGBCtor(const float& ia, const float& ir, const float& ig, const float& ib)
-    {
-        A = ia;
-        R = ir;
-        G = ig;
-        B = ib;
-    }
-};
-
-
-/**
- * Pulls one camera's visual-effect settings from the render-state manager into the effect systems.
- *
- * Unless cDepthFog::m_OverrideWP is set, the fog density, near and far planes and colour come from the matching
- * queries; unless cScreenTint::m_OverrideWP is set, the tint scale and fill colours and the lightning chance do too
- * (lightning is enabled when the game's Replay state is kGamePlayback or cReplay_isRecording says so); unless
- * cLightGlow::m_OverrideWP is set, the light-glow intensities and scales do. The in-NIS flag and the remaining
- * per-camera values are stored per @p i in the graphics context.
- *
- * @param i  which camera's render state to use (On Tour cameraId)
- */
-void cVisualEffectsMan::commonUpdate(int i)
-{
-    cPS2GraphicsMan* ctx = cGraphicsMan_TheGraphicsMan;
-    if (cDepthFog::m_OverrideWP == 0) {
-        tARGB* dst = &cDepthFog::m_Colour;
-        cDepthFog::m_Density = cRenderStateMan::FogDensity(i);
-        cDepthFog::m_Exponent = 1;
-        cDepthFog::m_NearPlane = cRenderStateMan::FogNear(i);
-        cDepthFog::m_FarPlane = cRenderStateMan::FogFar(i);
-        float fogRed = cRenderStateMan::FogColourR(i);
-        float fogGreen = cRenderStateMan::FogColourG(i);
-        float fogBlue = cRenderStateMan::FogColourB(i);
-        *dst = tARGBCtor(1.0f, fogRed, fogGreen, fogBlue);
-    }
-    if (cScreenTint::m_OverrideWP == 0) {
-        cScreenTint::m_ColourR = cRenderStateMan::ScreenTintScaleR(i);
-        cScreenTint::m_ColourG = cRenderStateMan::ScreenTintScaleG(i);
-        cScreenTint::m_ColourB = cRenderStateMan::ScreenTintScaleB(i);
-        cScreenTint::m_FillR = cRenderStateMan::ScreenTintOffsetR(i);
-        cScreenTint::m_FillG = cRenderStateMan::ScreenTintOffsetG(i);
-        cScreenTint::m_FillB = cRenderStateMan::ScreenTintOffsetB(i);
-        cScreenTint::m_LightningChance = cRenderStateMan::LightningChance(i);
-        int on = 0;
-        int* st = *(int**)(*(char**)((char*)SSXApp + 0x84) + 0x28);
-        if (*st == kGamePlayback || ((cReplay*)st)->isRecording())
-            on = 1;
-        cScreenTint::m_LightningEnable = on;
-    }
-    if (cLightGlow::m_OverrideWP == 0) {
-        cLightGlow::m_PS2MinIntensity = cRenderStateMan::LightGlowCutoff(i);
-        cLightGlow::m_PS2ModIntensity = cRenderStateMan::LightGlowCutoffScale(i);
-        cLightGlow::m_PS2CopyIntensity = cRenderStateMan::LightGlowCopyIntensity(i);
-        cLightGlow::m_PS2FrameSrcScale = cRenderStateMan::LightGlowSourceIntensity(i);
-        cLightGlow::m_PS2FrameDstScale = cRenderStateMan::LightGlowFrameIntensity(i);
-        cLightGlow::m_PS2IntensityTex2 = cRenderStateMan::LightGlowBlend2(i);
-        cLightGlow::m_PS2IntensityTex3 = cRenderStateMan::LightGlowBlend3(i);
-    }
-    ctx->m_isInNIS[i] = cRenderStateMan::m_inNIS;
-    ctx->m_SnowSparkleDensity[i] = cRenderStateMan::SnowSparkleDensity(i);
-    ctx->m_DrawDistance[i] = cRenderStateMan::DrawDistance(i);
-    ctx->m_FogDensity[i] = cRenderStateMan::FogDensity(i);
-    ctx->m_FogColourR[i] = cRenderStateMan::FogColourR(i);
-    ctx->m_FogColourG[i] = cRenderStateMan::FogColourG(i);
-    ctx->m_FogColourB[i] = cRenderStateMan::FogColourB(i);
-    ctx->m_FogNear[i] = cRenderStateMan::FogNear(i);
-    ctx->m_FogFar[i] = cRenderStateMan::FogFar(i);
-    ctx->m_ScreenTintScaleR[i] = cRenderStateMan::ScreenTintScaleR(i);
-    ctx->m_ScreenTintScaleG[i] = cRenderStateMan::ScreenTintScaleG(i);
-    ctx->m_ScreenTintScaleB[i] = cRenderStateMan::ScreenTintScaleB(i);
-    ctx->m_ScreenTintOffsetR[i] = cRenderStateMan::ScreenTintOffsetR(i);
-    ctx->m_ScreenTintOffsetG[i] = cRenderStateMan::ScreenTintOffsetG(i);
-    ctx->m_ScreenTintOffsetB[i] = cRenderStateMan::ScreenTintOffsetB(i);
-}
-#endif
-
-//100%
-INCLUDE_ASM("visualfx/renderstateman", aivisualEffectsMan);
-#ifdef SKIP_ASM
-/**
- * Returns the AI visual effects manager (gAIVisualEffectsMan), which cAIVisualEffectsMan_cAIVisualEffectsMan records.
- *
- * Nothing in the retail code references it.
- *
- * @return the manager
- */
-extern "C" cAIVisualEffectsMan* aivisualEffectsMan(void) {
-    return gAIVisualEffectsMan;
-}
-#endif
-
-//100%
-INCLUDE_ASM("visualfx/renderstateman", cAIVisualEffectsMan_cAIVisualEffectsMan);
-#ifdef SKIP_ASM
-/**
- * Constructs the base AI visual effects manager and makes it the current one.
- *
- * Clears +0x0, sets the vtable cAIVisualEffectsMan_vtbl at +0x4 and stores this in gAIVisualEffectsMan.
- *
- * @return this
- */
-cAIVisualEffectsMan::cAIVisualEffectsMan()
-{
-    m_Avalanche = 0;
-    gAIVisualEffectsMan = this;
-}
-#endif
-
-//100%
-INCLUDE_ASM("visualfx/renderstateman", func_002F0388);
-#ifdef SKIP_ASM
-/**
- * Does nothing.
- *
- * It sits between cAIVisualEffectsMan_cAIVisualEffectsMan and cAIVisualEffectsMan_construct; nothing in the retail code
- * references it.
- */
-extern "C" void func_002F0388(void) {
-
-}
-#endif
-
-//100%
-INCLUDE_ASM("visualfx/renderstateman", cAIVisualEffectsMan_construct);
-#ifdef SKIP_ASM
-// PORT: EA's placement form of operator new (bx/memman: the tagged cMemMan allocation).
-
-/**
- * Creates the platform's AI visual effects manager.
- *
- * Allocates 8 bytes named "PS2AIVisualEffectsMan" and runs cPS2AIVisualEffectsMan_cPS2AIVisualEffectsMan on them.
- *
- * @return the new manager
- */
-extern "C" void* cAIVisualEffectsMan_construct(void)
-{
-    return new ("PS2AIVisualEffectsMan", 0, 0) cPS2AIVisualEffectsMan;
-}
-#endif
-
-//100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("visualfx/renderstateman", cPS2AIVisualEffectsMan_cPS2AIVisualEffectsMan);
-#ifdef SKIP_ASM
-/**
- * Constructs the PS2 AI visual effects manager with its avalanche effect.
- *
- * Runs cAIVisualEffectsMan_cAIVisualEffectsMan (g++ then sets cPS2AIVisualEffectsMan_vtbl at +0x4) and keeps a new
- * cAvalanche ("Avalanche", 4 bytes; its inline constructor runs init) in m_Avalanche.
- */
-cPS2AIVisualEffectsMan::cPS2AIVisualEffectsMan()
-{
-    m_Avalanche = new ("Avalanche", 0, 0) cAvalanche;
-}
-#endif
-
-//100%
-INCLUDE_ASM("visualfx/renderstateman", _$_22cPS2AIVisualEffectsMan);
-#ifdef SKIP_ASM
-/**
- * Destroys the PS2 AI visual effects manager and its avalanche effect.
- *
- * g++ restores cPS2AIVisualEffectsMan_vtbl, the avalanche (if any) is deleted through its virtual destructor, then the
- * inline base destructor switches to cAIVisualEffectsMan_vtbl and calls operator delete when asked.
- */
-cPS2AIVisualEffectsMan::~cPS2AIVisualEffectsMan()
-{
-    delete m_Avalanche;
-}
-#endif
-
-//100%
-INCLUDE_ASM("visualfx/renderstateman", cPS2AIVisualEffectsMan_update);
-#ifdef SKIP_ASM
-/**
- * Updates the AI-driven visual effects (the avalanche) for this frame: the avalanche's update (virtual slot 2).
- */
-void cPS2AIVisualEffectsMan::update()
-{
-    m_Avalanche->update();
-}
-#endif
-
-//100%
-INCLUDE_ASM("visualfx/renderstateman", cPS2AIVisualEffectsMan_render);
-#ifdef SKIP_ASM
-/**
- * Draws the AI-driven visual effects: the avalanche's render (virtual slot 3).
- */
-void cPS2AIVisualEffectsMan::render()
-{
-    m_Avalanche->render();
-}
-#endif
-
-//100%
-INCLUDE_ASM("visualfx/renderstateman", cVisualEffectsMan_construct);
-#ifdef SKIP_ASM
-/**
- * Creates the visual-effects manager: a cPS2VisualEffectsMan (0x48 bytes) tagged "PS2VisualEffectsMan".
- *
- * The base constructor records it in gVisualEffectsMan; this function stores it nowhere itself.
- *
- * @return the new manager
- */
-extern "C" void* cVisualEffectsMan_construct(void)
-{
-    return new ("PS2VisualEffectsMan", 0, 0) cPS2VisualEffectsMan;
-}
-#endif
-

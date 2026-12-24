@@ -1,1402 +1,770 @@
+#include "vtable.h"
 #include "common.h"
 #include "minmax.h"
 #include "eefpu.h"
-#include "be/bedbprofile.h"
-#include "ui/uiengine.h"
-#include "world/worldcache.h"
-#include "world/patchrecord.h"
-#include "ui/uistate.h"
-#include "ai/rider.h"
-#include "worldpainter/worldpainterman.h"
-#include "worldpainter/worldpainterquery.h"
+#include "vu0.h"
+#include "render/2drender.h"
+#include "camera/camera.h"
+#include "util/surfprop.h"
+#include "render/particle.h"
 #include "ui/uithing.h"
-#include "vtable.h"
-#include "fe/fereal.h"
 #include "bx/appman.h"
-#include "visualfx/boltonfx.h"
-#include "visualfx/ps2lensfx.h"
-#include "visualfx/renderstateman.h"
-#include "render/irradiance.h"
+#include "visualfx/snowfall.h"
+#include "visualfx/lensfx.h"
+#include "visualfx/transitionman.h"
+#include "visualfx/transitionobj.h"
+#include "be/beintnewrace.h"
+#include "ai/riderhandler.h"
 #include "render/ps2graphicsman.h"
-#include "world/world.h"
+#include "be/beintnetwork.h"
+#include "scripter/ssxscriptengine.h"
 #include "main/game.h"
 #include "main/ssxapp.h"
-#include "object/being.h"
-#include "worldpainter/regiontypes.h"
-#include "be/bedbbolt.h"
-#include "be/beintbolt.h"
+#include "ai/ai.h"
+#include "animation/rideranimbase.h"
 #include "visualfx/attachedemitterfx.h"
-#include "animation/animdatabase.h"
-#include "bx/memnew.h"
-#include "libc.h"
-#include "sce/eekernel.h"
-#include "sce/libgraph.h"
+#include "ai/rideranim.h"
+#include "visualfx/splashfx.h"
+#include "bx/memory.h"
+#include "object/flagnode.h"
+#include "visualfx/ps2lensfx.h"
+#include "visualfx/visualeffectsman.h"
+#include "visualfx/worldlightman.h"
+#include "bx/math3d.h"
 
-//99.23%
-INCLUDE_ASM("visualfx/lensfx", cLensFxMan_construct__Fv);
 #ifdef SKIP_ASM
-// PORT: EA's placement form of operator new (bx/memman: the tagged cMemMan allocation).
-
-/**
- * Creates the lens effects manager ("LensFX", 0x6820 bytes) through the PS2 constructor cPS2LensFxMan_cPS2LensFxMan.
- *
- * @return the new manager
- */
-cLensFxMan* cLensFxMan_construct()
+static inline float wakeClampD0B8(float v, float lo, float hi)
 {
-    return new ("LensFX", 0, 0) cPS2LensFxMan;
-}
-#endif
-
-//100%
-INCLUDE_ASM("visualfx/lensfx", cPS2LensFxMan_cPS2LensFxMan);
-#ifdef SKIP_ASM
-/**
- * Constructs the PS2 lens flare effects manager.
- *
- * g++ runs the cLensFxMan constructor (cLensFxMan_cLensFxMan) and stores the PS2 vtable cPS2LensFxMan_vtbl at
- * +0x649C.
- */
-cPS2LensFxMan::cPS2LensFxMan()
-{
-}
-#endif
-
-//100%
-INCLUDE_ASM("visualfx/lensfx", _$_13cPS2LensFxMan);
-#ifdef SKIP_ASM
-/**
- * Destroys the PS2 lens flare effects manager.
- *
- * g++ stores cPS2LensFxMan_vtbl at +0x649C again and tail-calls the cLensFxMan destructor with its flags, which also
- * frees the object when the in-charge flag asks for it.
- */
-cPS2LensFxMan::~cPS2LensFxMan()
-{
-}
-#endif
-
-//100%
-INCLUDE_ASM("visualfx/lensfx", cPS2LensFxMan_sampleZBuffer);
-#ifdef SKIP_ASM
-/**
- * Measures how much of a lens-flare halo is visible by reading the depth buffer back from the GS.
- *
- * Converts the halo's rectangles to ints and its depth (mZDist) to the unsigned z threshold, builds a GS-to-host
- * transfer of the halo's sample rectangle (mZSRect) of the current z buffer in mTransferPacket, flushes the cache,
- * sends mFinishPacket and mTransferPacket over the GIF and reads the 24-bit samples back into mZBuffer through VIF1.
- * Then counts the samples inside mZRect and those at or below the threshold (unoccluded). When the count equals the
- * rectangle's area the visible fraction is stored through visibility; otherwise (a clipped rectangle) it stores
- * max((visible - area / 2) / (area / 2), 0).
- *
- * @param halo  the halo to test (On Tour cHalo& halo)
- * @param visibility  receives the visible fraction (On Tour float& value)
- * @return always 1
- */
-// PORT: PS2 hardware registers (D1 = VIF1 DMA, D2 = GIF DMA, VIF1_STAT, GS CSR / BUSDIR).
-int cPS2LensFxMan::sampleZBuffer(cHalo* halo, float* visibility)
-{
-    tRect* sampleRect = &halo->mZSRect;
-    int sampleX = (int)halo->mZSRect.X;
-    int sampleY = (int)halo->mZSRect.Y;
-    int sampleW = (int)halo->mZSRect.W;
-    int sampleH = (int)halo->mZSRect.H;
-    int left = (int)halo->mZRect.X;
-    int top = (int)halo->mZRect.Y;
-    int width = (int)halo->mZRect.W;
-    int height = (int)halo->mZRect.H;
-    unsigned int zDist = (unsigned int)halo->mZDist;
-    cPS2GraphicsMan* gm = cGraphicsMan_TheGraphicsMan;
-    tDisplayMode* mode = &gm->DisplayModes[gm->CurrentDisplayMode];
-
-    mFinishPacket[0] = 0x1000000000008001;  // GIFtag: NLOOP 1, EOP, NREG 1
-    mFinishPacket[1] = 0xE;                 // A+D
-    mFinishPacket[2] = 0;
-    mFinishPacket[3] = 0x61;                // FINISH
-    mTransferPacket[0] = 0x1000000000008004;  // GIFtag: NLOOP 4, EOP, NREG 1
-    mTransferPacket[1] = 0xE;                 // A+D
-    mTransferPacket[2] = (ulong)(unsigned int)(gm->mCurrentZBufferPage << 5) | ((ulong)(mode->mFrameWidth >> 6) << 16)
-                       | ((ulong)(unsigned int)mode->mZBufferPSM << 24)
-                       | ((ulong)(unsigned int)mode->mZBufferPSM << 56);
-    mTransferPacket[3] = 0x50;                // BITBLTBUF
-    mTransferPacket[4] = (ulong)sampleX | ((ulong)sampleY << 16);
-    mTransferPacket[5] = 0x51;                // TRXPOS
-    mTransferPacket[6] = (ulong)sampleW | ((ulong)sampleH << 32);
-    mTransferPacket[7] = 0x52;                // TRXREG
-    mTransferPacket[8] = 1;                   // local -> host
-    mTransferPacket[9] = 0x53;                // TRXDIR
-    FlushCache(0);
-
-    while (*(volatile int*)0x10009000 & 0x100) { // D1_CHCR.STR (VIF1)
-    }
-    while (*(volatile int*)0x1000A000 & 0x100) { // D2_CHCR.STR (GIF)
-    }
-    while (*(volatile int*)0x10003C00 & 0x1F000003) { // VIF1_STAT
-    }
-    while ((*(volatile ulong*)0x12001000 & kGS_CSR_FIFO_MASK) != kGS_CSR_FIFO_EMPTY) { // GS CSR.FIFO empty
-    }
-    *(volatile ulong*)0x12001000 = 2; // CSR.FINISH
-    sceGsSyncPath(0, 0);
-    dma_sendGifNormal((unsigned int)mFinishPacket, 2, 6);
-    while (!(*(volatile ulong*)0x12001000 & 2)) {
-    }
-    *(volatile ulong*)0x12001000 = 2;
-    dma_sendGifNormal((unsigned int)mTransferPacket, 5, 6);
-    *(volatile int*)0x10003C00 = 0x800000;   // VIF1_STAT.FDR: VIF1 -> memory
-    *(volatile ulong*)0x12001040 = 1;        // BUSDIR: GS -> host
-    *(volatile unsigned int*)0x10009010 = (unsigned int)mZBuffer;                       // D1_MADR
-    *(volatile int*)0x10009020 = ((int)(sampleRect->W * sampleRect->H) * 3) >> 4;     // D1_QWC
-    *(volatile int*)0x10009000 = 0x100;                                                 // D1_CHCR: start, to memory
-    while (*(volatile int*)0x10009000 & 0x100) {
-    }
-    while (*(volatile int*)0x1000A000 & 0x100) {
-    }
-    while (*(volatile int*)0x10003C00 & 0x1F000003) {
-    }
-    while ((*(volatile ulong*)0x12001000 & kGS_CSR_FIFO_MASK) != kGS_CSR_FIFO_EMPTY) {
-    }
-    *(volatile int*)0x10003C00 = 0;
-    *(volatile ulong*)0x12001040 = 0;
-    sceGsSyncPath(0, 0);
-
-    float visible = 0.0f;
-    float total = 0.0f;
-    for (int y = 0; y < sampleH; y++) {
-        for (int x = 0; x < sampleW; x++) {
-            int sx = sampleX + x;
-            int sy = sampleY + y;
-            if (sx >= left && sx < left + width && sy >= top && sy < top + height) {
-                unsigned char* sample = &mZBuffer[(y * sampleW + x) * 3];
-                unsigned int z = sample[0] | (sample[1] << 8) | (sample[2] << 16);
-                total += 1.0f;
-                if (z <= zDist) {
-                    visible += 1.0f;
-                }
-            }
-        }
-    }
-    float area = halo->mZRect.W * halo->mZRect.H;
-    float fraction;
-    if (total == area) {
-        fraction = visible / total;
+    float r;
+    if (v >= lo) {
+        r = MinOf(v, hi);
     } else {
-        // The denominator becomes half the zone (total is not needed past the test).
-        total = area * 0.5f;
-        fraction = (visible - total) / total;
-        fraction = MaxOf(fraction, 0.0f);
+        r = lo;
     }
-    *visibility = fraction;
-    return 1;
+    return r;
 }
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/lensfx", tBoltOnFXEntry_tBoltOnFXEntry__FPv);
+INCLUDE_ASM("visualfx/lensfx", cLensFxMan_getHaloRadius);
 #ifdef SKIP_ASM
 /**
- * Constructs a bolt-on FX entry with no emitter: sets the emitter index (+0x0) to -1 (tBoltOnFXEntry::kNoEmitter).
+ * Returns the radius of a light halo type: 180 for 0x10, 100 for 0x20, 350 for 0x40, otherwise 0.
  *
- * The two cBoltOnFXInterface constructors construct their 15 entries with it before clearEntries.
+ * The halo resolver reaches it through getHaloRadius (cChunkResolve_resolveHalo); cLightHalo_Render draws the halos with
+ * the same sizes.
+ *
+ * @param type  the halo type bits (flags & 0x70)
+ * @return the radius
  */
-tBoltOnFXEntry::tBoltOnFXEntry() : mEmitter(kNoEmitter)
+float cLensFxMan::getHaloRadius(int type)
 {
-}
-#endif
-
-//100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("visualfx/lensfx", cBoltOnFXInterface_cBoltOnFXInterface);
-#ifdef SKIP_ASM
-/**
- * Constructs a rider's bolt-on effect set ("cBoltOnFXInterface"): the attached particle emitters its equipment carries.
- *
- * g++ installs the vtable cBoltOnFXInterface_vtbl at +0xC4; the set starts dirty, with the rider and the
- * attached-emitter owner and no character id; the 15 entries (emitter index, item, kind) are constructed, then
- * emptied by clearEntries. cRider_cRider builds it on 200 bytes with the rider's mAttachedEmitterFX and stores it as
- * mBoltOnFX.
- *
- * @param rider  the rider
- * @param emitterOwner  the attached-emitter owner the emitters are created in
- */
-cBoltOnFXInterface::cBoltOnFXInterface(cRider* rider, cAttachedEmitterFX* emitterOwner)
-    : mDirty(1), mpRider(rider), mpCharId(0), mAttachedEmitterFX(emitterOwner)
-{
-    clearEntries();
-}
-#endif
-
-//100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("visualfx/lensfx", cBoltOnFXInterface_cBoltOnFXInterface1);
-#ifdef SKIP_ASM
-/**
- * Constructs a front-end character's bolt-on effect set ("cBoltOnFXInterface"), keyed by a character id instead of a
- * rider.
- *
- * Same as the rider constructor except that it keeps a pointer to the character id and no rider. cFERider_init
- * builds it on 200 bytes.
- *
- * @param charIdPtr  pointer to the character id
- * @param emitterOwner  the attached-emitter owner the emitters are created in
- */
-cBoltOnFXInterface::cBoltOnFXInterface(int* charIdPtr, cAttachedEmitterFX* emitterOwner)
-    : mDirty(1), mpRider(0), mpCharId(charIdPtr), mAttachedEmitterFX(emitterOwner)
-{
-    clearEntries();
-}
-#endif
-
-//100%
-INCLUDE_ASM("visualfx/lensfx", cBoltOnFXInterface_clearEntries);
-#ifdef SKIP_ASM
-/**
- * Marks all 15 entries of a bolt-on effect set as free (emitter index -1).
- *
- * The two constructors cBoltOnFXInterface_cBoltOnFXInterface and cBoltOnFXInterface_cBoltOnFXInterface1 call it.
- */
-void cBoltOnFXInterface::clearEntries()
-{
-    int i;
-    for (i = 0; i < 15; i++) {
-        mEntries[i].mEmitter = tBoltOnFXEntry::kNoEmitter;
+    switch (type) {
+    case tHaloRecord::kHaloType_Medium:
+        return 180.0f;
+    case tHaloRecord::kHaloType_Small:
+        return 100.0f;
+    case tHaloRecord::kHaloType_Large:
+        return 350.0f;
     }
+    return 0.0f;
 }
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/lensfx", _$_18cBoltOnFXInterface);
+INCLUDE_ASM("visualfx/lensfx", cHalo_cHalo__FPv);
 #ifdef SKIP_ASM
 /**
- * Destroys a bolt-on effect set: releases every attached emitter it still holds, then frees the object when asked.
+ * Constructs a halo: does nothing.
  *
- * Releases each used entry's emitter from the owner with cAttachedEmitterFX_deleteEmitter and marks it free; g++
- * re-installs cBoltOnFXInterface_vtbl first and frees the object when asked. It is the destructor slot of
- * cBoltOnFXInterface_vtbl.
+ * cLensFxMan_cLensFxMan runs it on each of its halo slots, and the sun halo constructor (src/seg/seg_1F1548.cpp) on its
+ * base.
  */
-cBoltOnFXInterface::~cBoltOnFXInterface()
+cHalo::cHalo()
 {
-    int i;
-    for (i = 0; i < 15; i++) {
-        if (mEntries[i].mEmitter != tBoltOnFXEntry::kNoEmitter) {
-            mAttachedEmitterFX->deleteEmitter(mEntries[i].mEmitter);
-            mEntries[i].mEmitter = tBoltOnFXEntry::kNoEmitter;
-        }
-    }
 }
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/lensfx", cBoltOnFXInterface_findOrCreateEntry);
+INCLUDE_ASM("visualfx/lensfx", cLightHalo_Render);
 #ifdef SKIP_ASM
-extern "C" int cBoltOnFXInterface_createEntry(cBoltOnFXInterface* self, int a1, int a2);
-
-/**
- * Returns the entry of a bolt-on effect set that holds an emitter of @p kind on @p itemId, creating one when there is
- * none.
- *
- * Searches the 15 entries for a used one with item +0x4 == @p itemId and kind +0x8 == @p kind; otherwise cBoltOnFXInterface_createEntry
- * creates it. cBoltOnFXInterface_rebuild calls it.
- *
- * @param kind  the particle effect kind
- * @param itemId  the item (attach point) id
- * @return the entry index
- */
-int cBoltOnFXInterface::findOrCreateEntry(int kind, int itemId)
-{
-    int i;
-    for (i = 0; i < 15; i++) {
-        if (mEntries[i].mEmitter != tBoltOnFXEntry::kNoEmitter && mEntries[i].mItem == itemId &&
-            mEntries[i].mKind == kind) {
-            return i;
-        }
+// t4Vector with the On Tour constructors the halo temporaries below use (t4Vector(float, float, float, float),
+// t4Vector(const t3vect&, float)).
+struct t4VectorInit : t4Vector {
+    t4VectorInit(const float& ax, const float& ay, const float& az, const float& aw)
+    {
+        x = ax;
+        y = ay;
+        z = az;
+        w = aw;
     }
-    return createEntry(kind, itemId);
-}
-#endif
-
-//100%
-INCLUDE_ASM("visualfx/lensfx", cBoltOnFXInterface_createEntry);
-#ifdef SKIP_ASM
-/**
- * Creates an attached emitter of a given kind on an item in the first free entry of a bolt-on effect set.
- *
- * The emitter comes from cAttachedEmitterFX_createEmitter on the owner (+0xC); the entry stores its index, @p y as the item (+0x4) and @p
- * x as the kind (+0x8). Returns 0 when all 15 entries are in use, so the caller then marks entry 0.
- *
- * @param x  the particle effect kind
- * @param y  the item (attach point) id
- * @return the entry index, or 0 when full
- */
-int cBoltOnFXInterface::createEntry(int x, int y)
-{
-    cBoltOnFXInterface* self = this;
-    int i;
-    for (i = 0; i < 15; i++) {
-        if (self->mEntries[i].mEmitter == tBoltOnFXEntry::kNoEmitter) {
-            self->mEntries[i].mEmitter = self->mAttachedEmitterFX->createEmitter(x, y);
-            self->mEntries[i].mItem = y;
-            self->mEntries[i].mKind = x;
-            return i;
-        }
+    t4VectorInit(const t3Vector& v, const float& aw) // [O] t4Vector(const t3vect&, float); cLightHalo_Process
+    {
+        x = v.x;
+        y = v.y;
+        z = v.z;
+        w = aw;
     }
-    return 0;
-}
-#endif
-
-//100%
-INCLUDE_ASM("visualfx/lensfx", cBoltOnFXInterface_rebuild);
-#ifdef SKIP_ASM
-struct sLensItem_CCB8 {
-    // An unused kind or item id (name ours): [U] cBoltOnFXInterface_rebuild skips the bolt or the item slot.
-    enum { kNone = -1 };
-    char pad0[4];
-    short slot;                 // 0x4
-    char pad6[0x11 - 6];
-    signed char kind;           // 0x11
-    signed char ids[2];         // 0x12
-    char pad14[0x38 - 0x14];
 };
 
-
-/**
- * Rebuilds a bolt-on effect set from the character's equipment: makes sure every needed emitter exists and releases the
- * rest.
- *
- * Finds the character record: for a rider (+0x4) cBEBoltInterface_getRiderCharProfile with its kRiderVt_getAIIndex and the id from
- * cRider_getCheatIdentity (cRider_getIdentity below 10); for a front-end character (+0x8) cBEBoltInterface_getCharProfile with the
- * current UI state's +0x44 and the id. Then walks the character's 0x38-byte bolt definitions (cBEBoltDB_getNumCharBolts count,
- * cBEBoltDB_getCharBolts) and, for each one with a kind (+0x11, not -1) whose part is fitted (the record's table at +0x288 for
- * slot +0x4; normal characters below 10 also need flag 0x10), marks cBoltOnFXInterface_findOrCreateEntry's entry for each of its two items
- * (+0x12, +0x13) as used; kinds of 50 and up use kinds k-50 and k-49. Unused entries' emitters are released with
- * cAttachedEmitterFX_deleteEmitter. Clears the dirty flag (+0x0).
- *
- */
-void cBoltOnFXInterface::rebuild()
+// Sets one field of the current draw state's second state word.
+static inline void rsSetA_2868(cPS2GraphicsMan* ctx, int mask, int shift, int v)
 {
-    cBoltOnFXInterface* self = this;
-    int used[15];
-    for (int z = 14; z >= 0; z--) {
-        used[z] = 0;
-    }
-    cBEBoltInterface* lib = cBEBoltInterface::getThis();
-    cBECharProfileDB* tbl = 0;
-    int id = -1;
-    cRider* rider = self->mpRider;
-    if (rider != 0) {
-        tbl = (cBECharProfileDB*)lib->getRiderCharProfile(rider->getAIIndex());
-        id = self->mpRider->getCheatIdentity();
-        if (id < 10) {
-            id = self->mpRider->getIdentity();
-        }
-    } else if (self->mpCharId != 0) {
-        cUIState* st = (cUIState*)SSXApp->RealFE->mpUI->mStateStack.getCurrentState();
-#ifdef HOST
-        // The host's FE riders 2-5 and the hub's scene (pc/hub/hubscene.cpp) wear looks the state's user does not
-        // name (its mUserNum is -1 on a page with no user): their own profile then, the cFERider's mProfileIndex
-        // after the mCharID that mpCharId points at. Retail's two riders keep the state's user.
-        int profile = st->mUserNum;
-        if (profile < 0 || self->mpCharId[1] >= 2)
-            profile = self->mpCharId[1];
-        tbl = (cBECharProfileDB*)lib->getCharProfile(profile, *self->mpCharId);
-#else
-        tbl = (cBECharProfileDB*)lib->getCharProfile(st->mUserNum, *self->mpCharId);
-#endif /* HOST */
-        id = *self->mpCharId;
-    }
-    cBEBoltDB* lib2 = (cBEBoltDB*)cBEBoltInterface::getBoltDB();
-    int n;
-    tBoltOnFXEntry* ents = &self->mEntries[0];
-    n = lib2->getNumCharBolts(id);
-    sLensItem_CCB8* item = (sLensItem_CCB8*)lib2->getCharBolts(id);
-    for (int i = 0; i < n; i++, item++) {
-        int k = item->kind;
-        if (k == sLensItem_CCB8::kNone) {
-            continue;
-        }
-        short tableIndex = (tbl->mpBoltsMap)[item->slot];
-        tBEProfileBolt* tableEntry;
-        if (tableIndex >= 0) {
-            tableEntry = &tbl->mBolts[tableIndex];
-        } else {
-            tableEntry = 0;
-        }
-        if (id < 10 && (tableEntry->flags & 0x10) == 0) {
-            continue;
-        }
-        for (int j = 0; j < 2; j++) {
-            int itemId = item->ids[j];
-            if (itemId == sLensItem_CCB8::kNone) {
-                continue;
-            }
-            if (k >= 50) {
-                used[self->findOrCreateEntry(k - 50, itemId)] = 1;
-                used[self->findOrCreateEntry(k - 49, itemId)] = 1;
-            } else {
-                used[self->findOrCreateEntry(k, itemId)] = 1;
-            }
-        }
-    }
-    for (int entryIdx = 0; entryIdx < 15; entryIdx++) {
-        if (ents[entryIdx].mEmitter != tBoltOnFXEntry::kNoEmitter && used[entryIdx] == 0) {
-            self->mAttachedEmitterFX->deleteEmitter(ents[entryIdx].mEmitter);
-            ents[entryIdx].mEmitter = tBoltOnFXEntry::kNoEmitter;
-        }
-    }
-    self->mDirty = 0;
+    ctx->m_pCurrentDrawState->m_bitGroups[1] = ((int)ctx->m_pCurrentDrawState->m_bitGroups[1] & ~mask)
+        | ((v << shift) & mask);
 }
-#endif
 
-//100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("visualfx/lensfx", cBoltOnFXInterface_updateIfDirty);
-#ifdef SKIP_ASM
+extern "C" void cLightHalo_Render(cLightHalo* self, int idx);
+
 /**
- * Rebuilds a bolt-on effect set (cBoltOnFXInterface_rebuild) when it is marked dirty (+0x0).
+ * Draws one light halo as a camera-facing sprite in the halo's colour.
  *
- * cRider_updateSplitMiscFX and cFERider_update call it each frame.
+ * Does nothing unless the halo is on screen (+0x2C). The colour's red, green and blue are the halo record's (+0x20)
+ * vector at +0x10 normalised to unit length. With a z-buffer sample (+0x2E) the alpha is the record's visibility for
+ * view @p idx (+0x40 + 4 * @p idx) and the render state's flag A bits 23-24 are set to 2, otherwise the alpha is 1 with
+ * bits 23-24 = 1; bits 20-21 are cleared and bits 12-19 set to 20 either way. Skips a non-positive alpha. The halo type
+ * (record flags & 0x70) picks the texture and size: 0x10 effect texture 53 at 180, 0x20 effect texture 54 at 100,
+ * 0x40 effect texture 53 at 350. Draws at the record's position (+0x1C) with UVs 0..1 and rotation +0x28 through GrMan
+ * virtual slot 79 (DrawRotatedSprite). cLensFxMan_DrawLens calls it for every halo on screen.
+ *
+ * @param idx  the view index
  */
-void cBoltOnFXInterface::updateIfDirty()
+void cLightHalo::Render(int idx)
 {
-    if (mDirty != 0) {
-        rebuild();
+    if (mbOnScreen == 0) {
+        return;
     }
+    t3Vector n;
+    tHaloRecord* haloRecord = mpHalo;
+    float x = haloRecord->m_fvColor[0];
+    float y = haloRecord->m_fvColor[1];
+    float z = haloRecord->m_fvColor[2];
+    float len = SqrtF(x * x + y * y + z * z);
+    if (len != 0.0f) {
+        float inv = 1.0f / len;
+        n.x = x * inv;
+        n.y = y * inv;
+        n.z = z * inv;
+    } else {
+        n.x = haloRecord->m_fvColor[0];
+        n.y = haloRecord->m_fvColor[1];
+        n.z = haloRecord->m_fvColor[2];
+    }
+    tARGB col;
+    col.R = n.x;
+    col.G = n.y;
+    col.B = n.z;
+    cPS2GraphicsMan* ctx = cGraphicsMan_TheGraphicsMan;
+    if (mbRequestZSample != 0) {
+        col.A = mpHalo->m_fOcclude[idx];
+        rsSetA_2868(ctx, 0x1800000, 23, 2);
+        rsSetA_2868(ctx, 0x300000, 20, 0);
+        rsSetA_2868(ctx, 0xFF000, 12, 20);
+    } else {
+        col.A = 1.0f;
+        rsSetA_2868(ctx, 0x1800000, 23, 1);
+        rsSetA_2868(ctx, 0x300000, 20, 0);
+        rsSetA_2868(ctx, 0xFF000, 12, 20);
+    }
+    if (col.A <= 0.0f) {
+        return;
+    }
+    float size = 0.0f;
+    switch ((unsigned int)(((int)(mpHalo)->m_iFlags) & 0x70)) {
+    case tHaloRecord::kHaloType_Medium:
+        *ctx->m_pCurrentDrawState->m_textureState.m_texid = ctx->getEffectTexMap(53);
+        size = 180.0f;
+        break;
+    case tHaloRecord::kHaloType_Small:
+        *ctx->m_pCurrentDrawState->m_textureState.m_texid = ctx->getEffectTexMap(54);
+        size = 100.0f;
+        break;
+    case tHaloRecord::kHaloType_Large:
+        *ctx->m_pCurrentDrawState->m_textureState.m_texid = ctx->getEffectTexMap(53);
+        size = 350.0f;
+        break;
+    }
+    tHaloRecord* drawRecord = mpHalo;
+    ctx->DrawRotatedSprite(t4VectorInit(drawRecord->m_fvWorldPos[0],
+                                        drawRecord->m_fvWorldPos[1],
+                                        drawRecord->m_fvWorldPos[2], 1.0f),
+                           t2Vector(size, size), t2Vector(0.0f, 0.0f), t2Vector(1.0f, 1.0f), col, mAngle, 2);
 }
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_purge);
-#ifdef SKIP_ASM
-/**
- * Releases the render-state manager's world-painter queries.
- *
- * When cRenderStateMan::m_initialized is set, every non-null query object in the 9 slots of each of the 8 rows of
- * cRenderStateMan::m_state is destroyed through its virtual slot 1 (deleting destructor, flag 3). The flag is then
- * cleared.
- */
-void cRenderStateMan::purge()
-{
-    if (cRenderStateMan::m_initialized != 0) {
-        int i;
-        for (i = 0; i < 8; i++) {
-            int j;
-            for (j = 0; j < 9; j++) {
-                tWorldPainterQuery* queryObj = cRenderStateMan::m_state[i].m_query[j];
-                if (queryObj != 0) {
-                    delete queryObj;
-                }
-            }
-        }
-    }
-    cRenderStateMan::m_initialized = 0;
-}
-#endif
-
-//100%
-INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_init);
-#ifdef SKIP_ASM
-struct sLensVec_ED048 {
-    float x, y, z, w;
-};
-
-// A row of cRenderStateMan::m_state (tRenderState, visualfx/renderstateman.h) under its [O] member names.
-struct sLensRow_ED048 {
-    void* m_query[9];               // 0x00
-    int m_inTunnel;                 // 0x24
-    sLensVec_ED048 m_colour;        // 0x28
-    sLensVec_ED048 m_lightMapColour; // 0x38
-    char pad48[0xF0 - 0x48];
-};
-
-// The unit declares cRenderStateMan::m_state later as tRenderState[]; bind views to the labels.
-extern sLensRow_ED048 D_lensRows_ED048[] __asm__("cRenderStateMan_m_state");
-WPR_DECLARE(visualfx)
-
-static inline void lensVecOneED048(sLensVec_ED048* v)
-{
-    v->x = 1.0f;
-    v->y = 1.0f;
-    v->z = 1.0f;
-    v->w = 1.0f;
-}
-
-/**
- * Sets up the render-state manager's world-painter queries for a newly loaded track.
- *
- * Takes the world painter manager from the game's world (+0x8) and, for each of the 8 rows of cRenderStateMan::m_state,
- * stores cWorldPainterMan_getQuery's result for the nine region types kWPR_Camera, kWPR_Fog, kWPR_LightGlow,
- * kWPR_ScreenTint, kWPR_SkyBox, kWPR_Sun, kWPR_Surface, kWPR_Lighting and kWPR_Weather (m_query[0..8]), clears
- * m_inTunnel and sets m_colour and m_lightMapColour to one. Then sets cRenderStateMan::m_initialized.
- */
-void cRenderStateMan::init()
-{
-    cWorldPainterMan* pm = SSXApp->Game->World->m_pWorldPainterMan;
-    int i;
-    const tWorldPainterRegionType* cameraRegion = &kWPR_Camera_visualfx;
-    const tWorldPainterRegionType* fogRegion = &kWPR_Fog_visualfx;
-    const tWorldPainterRegionType* lightGlowRegion = &kWPR_LightGlow_visualfx;
-    const tWorldPainterRegionType* screenTintRegion = &kWPR_ScreenTint_visualfx;
-    const tWorldPainterRegionType* skyBoxRegion = &kWPR_SkyBox_visualfx;
-    const tWorldPainterRegionType* sunRegion = &kWPR_Sun_visualfx;
-    const tWorldPainterRegionType* surfaceRegion = &kWPR_Surface_visualfx;
-    const tWorldPainterRegionType* lightingRegion = &kWPR_Lighting_visualfx;
-    const tWorldPainterRegionType* weatherRegion = &kWPR_Weather_visualfx;
-    for (i = 0; i < 8; i++) {
-        ((sLensRow_ED048*)&D_lensRows_ED048)[i].m_query[0] = pm->getQuery(*cameraRegion);
-        ((sLensRow_ED048*)&D_lensRows_ED048)[i].m_query[1] = pm->getQuery(*fogRegion);
-        ((sLensRow_ED048*)&D_lensRows_ED048)[i].m_query[2] = pm->getQuery(*lightGlowRegion);
-        ((sLensRow_ED048*)&D_lensRows_ED048)[i].m_query[3] = pm->getQuery(*screenTintRegion);
-        ((sLensRow_ED048*)&D_lensRows_ED048)[i].m_query[4] = pm->getQuery(*skyBoxRegion);
-        ((sLensRow_ED048*)&D_lensRows_ED048)[i].m_query[5] = pm->getQuery(*sunRegion);
-        ((sLensRow_ED048*)&D_lensRows_ED048)[i].m_query[6] = pm->getQuery(*surfaceRegion);
-        ((sLensRow_ED048*)&D_lensRows_ED048)[i].m_query[7] = pm->getQuery(*lightingRegion);
-        ((sLensRow_ED048*)&D_lensRows_ED048)[i].m_query[8] = pm->getQuery(*weatherRegion);
-        ((sLensRow_ED048*)&D_lensRows_ED048)[i].m_inTunnel = 0;
-        lensVecOneED048(&D_lensRows_ED048[i].m_colour);
-        lensVecOneED048(&D_lensRows_ED048[i].m_lightMapColour);
-    }
-    cRenderStateMan::m_initialized = 1;
-}
-#endif
-
-//100%
-INCLUDE_ASM("visualfx/lensfx", tRenderState_blendToColour);
-#ifdef SKIP_ASM
-// tARGB built from its four components, and the colour arithmetic tRenderState_blendToColour / _blendToColour1 use.
-struct sLerpARGB : tARGB {
-    sLerpARGB() {}
-    sLerpARGB(float a, float r, float g, float b) { A = a; R = r; G = g; B = b; }
-};
-
-static inline sLerpARGB operator*(const tARGB& a, float s)
-{
-    return sLerpARGB(a.A * s, a.R * s, a.G * s, a.B * s);
-}
-
-static inline sLerpARGB operator+(const tARGB& a, const tARGB& b)
-{
-    return sLerpARGB(a.A + b.A, a.R + b.R, a.G + b.G, a.B + b.B);
-}
-
-/**
- * Blends a render state's two colours toward new targets: 90% of the way, or all the way when @p full is set.
- *
- * The colours are at +0x28 and +0x38 of the 0xF0-byte cRenderStateMan::m_state row. cRenderStateMan_update calls it.
- *
- * @param targetA  the target for the colour at +0x28
- * @param targetB  the target for the colour at +0x38
- * @param full  nonzero to jump straight to the targets
- */
-void tRenderState::blendToColour(const tARGB* targetA, const tARGB* targetB, int full)
-{
-    float weight = 0.9f;
-    float keep;
-    if (full) {
-        weight = 1.0f;
-    }
-    keep = 1.0f - weight;
-    m_colour = sLerpARGB(m_colour.A * keep, m_colour.R * keep, m_colour.G * keep,
-                       m_colour.B * keep) + *targetA * weight;
-    m_lightMapColour = sLerpARGB(m_lightMapColour.A * keep, m_lightMapColour.R * keep,
-                               m_lightMapColour.G * keep, m_lightMapColour.B * keep) + *targetB * weight;
-}
-#endif
-
-//100%
-INCLUDE_ASM("visualfx/lensfx", tRenderState_blendToColour1);
-#ifdef SKIP_ASM
-/**
- * Blends a render state's two colours toward new targets by @p weight.
- *
- * The colours at +0x28 and +0x38 become colour * (1 - @p weight) + target * @p weight. cRenderStateMan_update calls it.
- *
- * @param targetA  the target for the colour at +0x28
- * @param targetB  the target for the colour at +0x38
- * @param weight  the blend weight, 0..1
- */
-void tRenderState::blendToColour1(const tARGB* targetA, const tARGB* targetB, float weight)
-{
-    float keep = 1.0f - weight;
-    m_colour = sLerpARGB(m_colour.A * keep, m_colour.R * keep, m_colour.G * keep,
-                       m_colour.B * keep) + *targetA * weight;
-    m_lightMapColour = sLerpARGB(m_lightMapColour.A * keep, m_lightMapColour.R * keep,
-                               m_lightMapColour.G * keep, m_lightMapColour.B * keep) + *targetB * weight;
-}
-#endif
-
-INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_update);
-
-//100%
-INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_calculatePatchColour);
+INCLUDE_ASM("visualfx/lensfx", cLightHalo_Process);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-// A tARGB with a by-value channel constructor (stores A, R, G, B directly, unlike tARGB's own through operator[]).
-struct sV4_DB20 : public tARGB {
-    sV4_DB20() {}
-    sV4_DB20(float a, float r, float g, float b) { A = a; R = r; G = g; B = b; }
-    sV4_DB20(const tARGB& c) : tARGB(c) {}
+
+// t3Vector with On Tour's t3Vector(float, float, float) constructor.
+struct t3VectorInit : t3Vector {
+    t3VectorInit(const float& ax, const float& ay, const float& az)
+    {
+        x = ax;
+        y = ay;
+        z = az;
+    }
 };
 
-static inline sV4_DB20 operator-(const sV4_DB20& a, const sV4_DB20& b)
+
+static inline int clampI_2B00(int v, int lo, int hi)
 {
-    return sV4_DB20(a.A - b.A, a.R - b.R, a.G - b.G, a.B - b.B);
+    return v < lo ? lo : (v > hi ? hi : v);
 }
 
-static inline sV4_DB20 operator*(const sV4_DB20& a, const sV4_DB20& b)
+/**
+ * Projects a light halo for a view: decides whether it is on screen and sets its z-sample rectangles, depth and angle.
+ *
+ * Clips the halo record's position (+0x20, +0x1C) with GrMan virtual slot 91: when clipped, clears +0x2C and +0x2E.
+ * Otherwise it sets +0x2C and projects the point with slot 92; at a depth (z * 2^-24) of 0.005 or less it stops there.
+ * Else it sets +0x2E, the sample rectangle +0x0..+0xC (depth * 800 by depth * 400 pixels, clamped to 16 by 8, centred
+ * on the point) and the 16 by 8 rectangle +0x10..+0x1C clamped inside the view rectangle (mViewRect). +0x24 becomes
+ * the projected depth of the point moved toward the camera by 100, 80 or 200 units by type (along the view matrix's
+ * z column, mViewMat rows 0..2 .z), and +0x28 the angle (screen x mapped to -1..1) * pi/2. cLensFxMan_ProcessLens
+ * calls it for each halo of the view.
+ *
+ * @param viewInfo  the view information ([O] tViewInfo): its view rectangle and view matrix
+ */
+void cLightHalo::Process(tViewInfo& viewInfo)
 {
-    return sV4_DB20(a.A * b.A, a.R * b.R, a.G * b.G, a.B * b.B);
+    cLightHalo* self = this;
+    cPS2GraphicsMan* obj = cGraphicsMan_TheGraphicsMan;
+    t4Vector pos;
+    pos.x = self->mpHalo->m_fvWorldPos[0];
+    pos.y = self->mpHalo->m_fvWorldPos[1];
+    pos.z = self->mpHalo->m_fvWorldPos[2];
+    pos.w = 1.0f;
+    if (obj->GetOutCode(pos)) {
+        self->mbOnScreen = 0;
+        self->mbRequestZSample = 0;
+    } else {
+        self->mbOnScreen = 1;
+        t4Vector scr = obj->GetScreenCoord(pos);
+        float depth = scr.z * 5.960465e-8f;
+        if (depth <= 0.005f) {
+            return;
+        }
+        {
+            int w = (int)(depth * 800.0f);
+            int pixelHeight = (int)(depth * 400.0f);
+            self->mbRequestZSample = 1;
+            int cw = clampI_2B00(w, 1, 16);
+            pixelHeight = clampI_2B00(pixelHeight, 1, 8);
+            self->mZRect.X = scr.x - (float)(cw >> 1);
+            self->mZRect.Y = scr.y - (float)(pixelHeight >> 1);
+            self->mZRect.W = (float)cw;
+            self->mZRect.H = (float)pixelHeight;
+            self->mZSRect.X = scr.x - 8.0f;
+            self->mZSRect.Y = scr.y - 4.0f;
+            self->mZSRect.W = 16.0f;
+            self->mZSRect.H = 8.0f;
+            self->mZSRect.X = wakeClampD0B8(self->mZSRect.X, 0.0f,
+                (viewInfo.mViewRect.X + viewInfo.mViewRect.W) - self->mZSRect.W);
+            self->mZSRect.Y = wakeClampD0B8(self->mZSRect.Y, 0.0f,
+                (viewInfo.mViewRect.Y + viewInfo.mViewRect.H) - self->mZSRect.H);
+            float pullBack = 0.0f;
+            switch ((unsigned int)(((int)(self->mpHalo)->m_iFlags) & 0x70)) {
+            case tHaloRecord::kHaloType_Medium:
+                pullBack = 100.0f;
+                break;
+            case tHaloRecord::kHaloType_Small:
+                pullBack = 80.0f;
+                break;
+            case tHaloRecord::kHaloType_Large:
+                pullBack = 200.0f;
+                break;
+            }
+            t3Vector viewDir;
+            viewDir.x = viewInfo.mViewMat.row[0].z;
+            viewDir.y = viewInfo.mViewMat.row[1].z;
+            viewDir.z = viewInfo.mViewMat.row[2].z;
+            t4Vector lp = Vec4SubNoClobber(pos, t4VectorInit(t3VectorInit(viewDir.x * pullBack, viewDir.y * pullBack,
+                                                              viewDir.z * pullBack), 0.0f));
+            t4Vector sc = obj->GetScreenCoord(lp);
+            self->mZDist = sc.z;
+            // screen x mapped to -1..1, then to an angle
+            float screenFrac = scr.x - viewInfo.mViewRect.X;
+            screenFrac = (screenFrac + screenFrac) / viewInfo.mViewRect.W - 1.0f;
+            self->mAngle = screenFrac * 1.5707964f;
+        }
+    }
 }
+#endif
 
-static inline sV4_DB20 operator*(const sV4_DB20& a, float s)
+//100%
+INCLUDE_ASM("visualfx/lensfx", cLensFxMan_cLensFxMan);
+#ifdef SKIP_ASM
+extern int cLensFxMan_mbDrawSun;
+
+/**
+ * Constructs the lens effects manager base: its element arrays, then registers its callback with the graphics
+ * manager.
+ *
+ * g++ builds the 2 x 256 halos mLightHalo (cHalo_cHalo) and the two suns mSunHalo (cSunHalo::cSunHalo); it sets
+ * mbLocked to 1 and clears both views' mNumHalo. It then passes _drawFrameCallBack
+ * and itself to graphics manager slot 117 and sets cLensFxMan_mbDrawSun. The PS2 version's constructor
+ * (cPS2LensFxMan_cPS2LensFxMan) calls this.
+ */
+cLensFxMan::cLensFxMan()
 {
-    return sV4_DB20(a.A * s, a.R * s, a.G * s, a.B * s);
+    mbLocked = 1;
+    {
+        // both views' halo counts in each bank
+        for (int bank = 0; bank < 1; bank++) {
+            mNumHalo[bank][0] = 0;
+            mNumHalo[bank][1] = 0;
+        }
+    }
+    cGraphicsMan_TheGraphicsMan->SetLensFXCallBack((void*)_drawFrameCallBack, (void*)this);
+    cLensFxMan_mbDrawSun = 1;
 }
+#endif
 
-static inline sV4_DB20 operator/(const tARGB& a, const tARGB& b)
+//100%
+INCLUDE_ASM("visualfx/lensfx", cLensFxMan_Reset__FPvi);
+#ifdef SKIP_ASM
+/**
+ * Empties the lens manager's halo list for one view: sets its count (+0x60 + 4 * @p i) to 0.
+ *
+ * cGame_renderLightHalos calls it on the game's LensFxMan before adding the view's halos.
+ *
+ * @param i  the view index
+ */
+void cLensFxMan::Reset(int i)
 {
-    return sV4_DB20(a.A / b.A, a.R / b.R, a.G / b.G, a.B / b.B);
+    mNumHalo[0][i] = 0;
 }
+#endif
 
-struct sVE57_DB20 {
-    short delta;
-    short index;
-    sV4_DB20 (*fn)(void*, float, float, short, int);
+//100%
+INCLUDE_ASM("visualfx/lensfx", cLensFxMan_AddHalo);
+#ifdef SKIP_ASM
+/**
+ * Adds a halo record to the lens manager's list for one view.
+ *
+ * Writes the next halo of view @p i (mLightHalo[0][i][mNumHalo[0][i]]): its record is @p haloRecord, and the
+ * on-screen and sample flags and mAngle are cleared; then the count goes up. There is no bound check against the 256
+ * slots. AddLightHalos calls it for each record.
+ *
+ * @param haloRecord  the halo record
+ * @param i  the view index
+ */
+void cLensFxMan::AddHalo(tHaloRecord* haloRecord, int i)
+{
+    int n = mNumHalo[0][i];
+    mLightHalo[0][i][n].mpHalo = haloRecord;
+    mLightHalo[0][i][n].mbOnScreen = 0;
+    mLightHalo[0][i][n].mbRequestZSample = 0;
+    mLightHalo[0][i][n].mAngle = 0;
+    mNumHalo[0][i]++;
+}
+#endif
+
+//100% - objdiff report; single-function view differs only in a relocation name
+INCLUDE_ASM("visualfx/lensfx", cLensFxMan_AddLightHalos);
+#ifdef SKIP_ASM
+/**
+ * Adds an array of halo records to the lens manager's list for one view (AddHalo for each).
+ *
+ * cGame_renderLightHalos calls it twice, with clip codes 0 and 2.
+ *
+ * @param halos  the halo records
+ * @param count  number of records
+ * @param ignored  the clip code, unused
+ * @param i  the view index
+ */
+void cLensFxMan::AddLightHalos(tHaloRecord** halos, int count, int ignored, int i)
+{
+    int n;
+    for (n = 0; n < count; n++) {
+        AddHalo(halos[n], i);
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("visualfx/lensfx", _$_10cLensFxMan);
+#ifdef SKIP_ASM
+/**
+ * Destroys the lens effects manager: unregisters its graphics-manager callback (GrMan slot 117 with 0, 0), clears
+ * cLensFxMan_mbDrawSun (g++ frees the object when bit 0 of its flags is set).
+ */
+cLensFxMan::~cLensFxMan()
+{
+    cGraphicsMan_TheGraphicsMan->SetLensFXCallBack(0, (void*)(0));
+    cLensFxMan_mbDrawSun = 0;
+}
+#endif
+
+//100%
+INCLUDE_ASM("visualfx/lensfx", cLensFxMan_render);
+#ifdef SKIP_ASM
+extern "C" void cLensFxMan_ProcessLens(cLensFxMan* self, int i);
+
+/**
+ * Renders the light halos of one view: processes them (cLensFxMan_ProcessLens), then draws them (cLensFxMan_DrawLens).
+ *
+ * cGame_renderLightHalos calls it on the game's LensFxMan.
+ *
+ * @param i  the view index
+ */
+void cLensFxMan::render(int i)
+{
+    ProcessLens(i);
+    cLensFxMan_DrawLens(this, i);
+}
+#endif
+
+
+//100%
+INCLUDE_ASM("visualfx/lensfx", cLensFxMan__drawFrameCallBack__FPv);
+#ifdef SKIP_ASM
+/**
+ * Frame callback of the lens manager: runs cLensFxMan_SampleLens (the visibility sampling) on it.
+ *
+ * cLensFxMan_cLensFxMan registers it with the graphics manager, passing the manager as the parameter.
+ *
+ * @param data  the lens manager (the callback's registered parameter)
+ */
+void cLensFxMan::_drawFrameCallBack(void* data)
+{
+    cLensFxMan_SampleLens((cLensFxMan*)data);
+}
+#endif
+
+//100%
+INCLUDE_ASM("visualfx/lensfx", cLensFxMan_SampleLens);
+#ifdef SKIP_ASM
+// From peak3project's fork (github.com/peak3project/ssx3).
+struct sLight3130 {
+    char pad0[0x40];
+    float vis[2];               // 0x40, per view
 };
 
-extern sV4_DB20 ColourScale;
+struct sHalo3130 {
+    char pad0[0x20];
+    sLight3130* light;          // 0x20
+    char pad24[0xA];
+    unsigned short active;      // 0x2E
+};
 
-static inline int IsLoaded_DB20(tPatchRecord* patch)
-{
-    cWorldCache* wc = cWorld_m_pTheWorld->m_pWorldCache;
-    if (patch->m_SMap.m_iHullID < 0)
-        return 0;
-    int ok = wc->m_WorldView.mp_SectionState[patch->m_SMap.m_uiSectionID].state == 6;
-    return ok ? wc->m_HullPages[patch->m_SMap.m_iHullID].m_State == 3 : 0;
-}
+struct sSun3130 {
+    char pad0[0x2E];
+    unsigned short active;      // 0x2E
+    char pad30[0x204 - 0x30];
+    float vis;                  // 0x204
+    char pad208[0x210 - 0x208];
+} __attribute__((aligned(16)));
 
-static inline float Clamp_DB20(float f, float lo, float hi)
-{
-    return f >= lo ? MinOf(f, hi) : lo;
-}
+typedef sVEntry<int(void*, void*, float*)> sVE3130;
 
-static inline float Lerp_DB20(float a, float b, float t)
-{
-    return a + (b - a) * t;
-}
+struct sLens3130 {
+    char pad0[0x60];
+    int haloCount[1][2];        // 0x60
+    sHalo3130 halos[1][2][256]; // 0x68
+    char pad6068[8];
+    sSun3130 suns[1][2];        // 0x6070
+    int viewCount;              // 0x6490
+    int mbLocked;               // 0x6494
+    int pad6498;
+    sVE3130* vt;                // 0x649C
+};
 
-static inline sV4_DB20 Sample_DB20(float u, float v, short tex)
+// PORT: retail reads the "previous" bank [!bufferId] = [1] although the arrays have one bank (an out-of-range read in
+// the original). These two views give that read a second bank in range, so no compiler can treat it as undefined;
+// it reads the same memory after the first bank as retail. A port should give the class a real previous bank.
+struct sLensHaloBanks3130 {
+    char pad0[0x68];
+    sHalo3130 halos[2][2][256]; // 0x68
+};
+
+
+/**
+ * Samples the z-buffer visibility of the sun and of every active light halo, per view.
+ *
+ * Does nothing while +0x6494 is set. For each of the +0x6490 views: when cLensFxMan_mbDrawSun is set and the view's sun
+ * (+0x6070, 0x210 bytes each) is active (+0x2E), stores the value from the manager's virtual slot 4 (sun, &value) at
+ * the sun's +0x204, keeping the previous bank's value when the slot returns 0. Each active halo of the view does the
+ * same into its record's visibility for that view (record +0x40 + 4 * view). The arrays have one bank, so the
+ * previous-bank read goes past it (see the code's note). cLensFxMan__drawFrameCallBack calls it once a frame.
+ *
+ * @param selfp  the lens manager (this)
+ */
+// FAKEMATCH: the invented zero-valued bank index `int bufferId = 0;` (as landed cLensFxMan_DrawLens's `bank`), so
+// retail's
+// zeroed register times 0x6000 is kept; plain form (constant bank 0, prev bank 1 through the same views) 79.77%.
+// Byte-identical and behaves like the plain form; replace it when an honest spelling matches.
+extern "C" void cLensFxMan_SampleLens(cLensFxMan* selfp)
 {
 #if RETAIL_VTABLES
-    sVE57_DB20* vt = (sVE57_DB20*)VPTR_OF(cGraphicsMan, GrMan);
-    return vt[58].fn(vthis(GrMan, vt[58]), u, v, tex, 1);
+    sLens3130* self = (sLens3130*)selfp;
+    if (self->mbLocked == 0) {
 #else
-    return GrMan->GetTexel(tex, u, v, 1);
+    if (selfp->mbLocked == 0) {
+#endif /* RETAIL_VTABLES */
+        // Double-buffered state with a bank dimension of one: bank 0 is current, the previous bank is !bufferId.
+        int bufferId = 0;
+        if (cLensFxMan_mbDrawSun != 0) {
+#if RETAIL_VTABLES
+            for (int viewIdx = 0; viewIdx < self->viewCount; viewIdx++) {
+                int prev = !bufferId;
+                if (self->suns[bufferId][viewIdx].active != 0) {
+#else
+            for (int viewIdx = 0; viewIdx < selfp->mNumViews; viewIdx++) {
+                if (selfp->mSunHalo[bufferId][viewIdx].mbRequestZSample != 0) {
+#endif /* RETAIL_VTABLES */
+                    float visibility = 0;
+#if RETAIL_VTABLES
+                    sVE3130* vEntry = &self->vt[4];
+                    if (vEntry->fn(vthis(self, *vEntry), &self->suns[bufferId][viewIdx], &visibility)) {
+#else
+                    if (selfp->sampleZBuffer(&selfp->mSunHalo[bufferId][viewIdx], &visibility)) {
+#endif /* RETAIL_VTABLES */
+#if RETAIL_VTABLES
+                        self->suns[bufferId][viewIdx].vis = visibility;
+                    } else {
+                        self->suns[bufferId][viewIdx].vis = ((sSun3130 (*)[2])&((cLensFxMan*)self)->mSunHalo[0])[prev][viewIdx].vis;
+                    }
+#else
+                        selfp->mSunHalo[bufferId][viewIdx].mfOcclude = visibility;
+                    }
+                    // Retail's else copies the previous bank's value from past the one-bank array (the PORT note
+                    // above); with no previous bank the host keeps the last value.
+#endif /* RETAIL_VTABLES */
+                }
+            }
+        }
+#if RETAIL_VTABLES
+        for (int viewIdx = 0; viewIdx < self->viewCount; viewIdx++) {
+            int prev = !bufferId;
+            for (int i = 0; i < self->haloCount[bufferId][viewIdx]; i++) {
+                if (self->halos[bufferId][viewIdx][i].active != 0) {
+#else
+        for (int viewIdx = 0; viewIdx < selfp->mNumViews; viewIdx++) {
+            for (int i = 0; i < selfp->mNumHalo[bufferId][viewIdx]; i++) {
+                if (selfp->mLightHalo[bufferId][viewIdx][i].mbRequestZSample != 0) {
+#endif /* RETAIL_VTABLES */
+                    float visibility = 0;
+#if RETAIL_VTABLES
+                    sVE3130* vEntry = &self->vt[4];
+                    if (vEntry->fn(vthis(self, *vEntry), &self->halos[bufferId][viewIdx][i], &visibility)) {
+#else
+                    if (selfp->sampleZBuffer(&selfp->mLightHalo[bufferId][viewIdx][i], &visibility)) {
+#endif /* RETAIL_VTABLES */
+#if RETAIL_VTABLES
+                        self->halos[bufferId][viewIdx][i].light->vis[viewIdx] = visibility;
+                    } else {
+                        self->halos[bufferId][viewIdx][i].light->vis[viewIdx] = ((sLensHaloBanks3130*)self)->halos[prev][viewIdx][i].light->vis[viewIdx];
+                    }
+#else
+                        selfp->mLightHalo[bufferId][viewIdx][i].mpHalo->m_fOcclude[viewIdx] = visibility;
+                    }
+                    // As for the sun: retail's previous-bank read has no host counterpart; the host keeps the value.
+#endif /* RETAIL_VTABLES */
+                }
+            }
+        }
+    }
+}
+#endif
+
+//100% - objdiff report; single-function view differs only in a relocation name
+INCLUDE_ASM("visualfx/lensfx", cLensFxMan_ProcessLens);
+#ifdef SKIP_ASM
+extern "C" void cSunHalo_Process(void* emit, tViewInfo* viewInfo, int idx);
+
+/**
+ * Prepares one view's halos: stores the view's rectangle, matrix and projection values, then processes the sun and each
+ * halo.
+ *
+ * Fills mViewInfo.mViewRect from GrMan virtual slot 28 (the view rectangle), copies the matrix from slot 35 to
+ * mViewInfo.mViewMat and gets mFOV, mZNear and mZFar from slot 30. Then processes view @p idx's sun (mSunHalo[@p idx])
+ * with cSunHalo_Process and each of its halos with cLightHalo_Process. cLensFxMan_render calls it.
+ *
+ * @param idx  the view index
+ */
+void cLensFxMan::ProcessLens(int idx)
+{
+    cLensFxMan* self = this;
+    cPS2GraphicsMan* ctx = cGraphicsMan_TheGraphicsMan;
+    tRect viewRect = ctx->GetViewportWindow();
+    self->mViewInfo.mViewRect = viewRect;
+    {
+        Mat4CopyVolatile(&self->mViewInfo.mViewMat, (t4Matrix*)ctx->GetView());
+    }
+    int i = 0;
+    {
+        ctx->GetViewportPerspective(self->mViewInfo.mFOV, self->mViewInfo.mZNear, self->mViewInfo.mZFar);
+    }
+    cSunHalo* suns = self->mSunHalo[0];
+    cSunHalo_Process(&suns[idx], &self->mViewInfo, idx);
+    if (i < self->mNumHalo[0][idx]) {
+        cLightHalo (*viewHalos)[256] = self->mLightHalo[0];
+        cLightHalo* halo = viewHalos[idx];
+        do {
+            halo->Process(self->mViewInfo);
+            i++;
+            halo++;
+        } while (i < self->mNumHalo[0][idx]);
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("visualfx/lensfx", cLensFxMan_DrawLens);
+#ifdef SKIP_ASM
+// From peak3project's fork (github.com/peak3project/ssx3).
+// FAKEMATCH: the invented zero-valued index `bank` over size-1 leading array dimensions (cnt / strip / blk[1][...]), so
+// retail's zero register times 0x6000 is kept; plain form (no bank dimension) 94.97%. Byte-identical and behaves like
+// the plain form; landed marked under
+// the 2026-11-14 ruling (portable, behaviour-preserving steering only); replace it when an honest spelling matches.
+struct sBW3478Blk { char d[0x210]; };
+
+struct sBW3478Data {
+    char pad0[0x60];
+    int cnt[1][2];                      // 0x60
+    cLightHalo strip[1][2][0x100];      // 0x68
+    char pad6068[0x6070 - 0x6068];
+    sBW3478Blk blk[1][2];               // 0x6070
+    char pad6490[0x649C - 0x6490];
+};
+
+// cLensFxMan's first virtual slots ([R] cLensFxMan_vtbl; [O] names, visualfx/lensfx.h).
+struct sBW3478Fx : sBW3478Data {
+    virtual void vf08();
+    virtual void beginDrawFrame();
+    virtual void endDrawFrame();
+};
+
+extern int cLensFxMan_mbDrawSun;
+extern "C" void cSunHalo_Render(void* dst, void* src, int i);
+
+/**
+ * Draws one view's lens effects: the sun when enabled, then every on-screen light halo, between the manager's begin and
+ * end draw calls.
+ *
+ * Calls cSunHalo_Render for the view's sun (+0x6070 + @p i * 0x210) when cLensFxMan_mbDrawSun is set, the manager's
+ * virtual slot 2, cLightHalo_Render for each halo of view @p i with +0x2C set, then virtual slot 3. cLensFxMan_render calls it
+ * after cLensFxMan_ProcessLens.
+ *
+ * @param selfv  the lens manager (this)
+ * @param i  the view index
+ */
+extern "C" void cLensFxMan_DrawLens(cLensFxMan* selfv, int i)
+{
+#if RETAIL_VTABLES
+    sBW3478Fx* self = (sBW3478Fx*)selfv;
+#else
+    // the host reads the manager through selfv's members below
+#endif /* RETAIL_VTABLES */
+    // The wake arrays have a leading bank dimension of one, indexed through a variable:
+    // cLensFxMan_SampleLens keeps it as a zeroed register multiplied by 0x6000 at run time.
+    int bank = 0;
+    if (cLensFxMan_mbDrawSun != 0) {
+#if RETAIL_VTABLES
+        cSunHalo_Render(&self->blk[bank][i], self, i);
+#else
+        selfv->mSunHalo[bank][i].Render(&selfv->mViewInfo, i);
+#endif /* RETAIL_VTABLES */
+    }
+#if RETAIL_VTABLES
+    self->beginDrawFrame();
+#else
+    selfv->beginDrawFrame();
+#endif /* RETAIL_VTABLES */
+#if RETAIL_VTABLES
+    for (int n = 0; n < self->cnt[bank][i]; n++) {
+        if (self->strip[bank][i][n].mbOnScreen != 0) {
+            cLightHalo_Render(&self->strip[bank][i][n], i);
+        }
+    }
+#else
+    for (int n = 0; n < selfv->mNumHalo[bank][i]; n++) {
+        if (selfv->mLightHalo[bank][i][n].mbOnScreen != 0) {
+            selfv->mLightHalo[bank][i][n].Render(i);
+        }
+    }
+#endif /* RETAIL_VTABLES */
+#if RETAIL_VTABLES
+    self->endDrawFrame();
+#else
+    selfv->endDrawFrame();
 #endif /* RETAIL_VTABLES */
 }
+#endif
+
+//100%
+INCLUDE_ASM("visualfx/lensfx", cLensFxMan_beginDrawFrame);
+#ifdef SKIP_ASM
+struct sWakeRState {
+    int f0;
+    unsigned a0 : 2;
+    unsigned a2 : 5;
+    unsigned a7 : 15;
+    unsigned a22 : 1;
+    unsigned a23 : 9;
+    unsigned b0 : 5;
+    unsigned b5 : 5;
+    unsigned b10 : 19;
+    unsigned b29 : 3;
+    int fC;
+    int f10;
+};
+
+// The graphics manager by its retail offsets. The host's cGraphicsMan has its vptr at 0 (g++ 2.95 put it at 0x10D8),
+// which moves every member up 4 bytes: hostVptr stands for it there.
+struct sWakeRCtx {
+#if !RETAIL_VTABLES
+    void* hostVptr;
+#endif /* RETAIL_VTABLES */
+    char pad[0xE84];
+    sWakeRState* top;
+};
+#if !RETAIL_VTABLES
+typedef char check_sWakeRCtx_top[
+    DECOMP_OFFSETOF(sWakeRCtx, top) == DECOMP_OFFSETOF(cGraphicsMan, m_pCurrentDrawState) ? 1 : -1];
+#endif /* RETAIL_VTABLES */
+
+extern char* cGraphicsMan_TheGraphicsMan_boardwakefx __asm__("cGraphicsMan_TheGraphicsMan");
+extern sWakeRState sDrawState_s_defaultDrawState;
+
+static inline void setA22_3578(sWakeRCtx* c, int v) { c->top->a22 = v; }
+static inline void setA0_3578(sWakeRCtx* c, int v) { c->top->a0 = v; }
+static inline void setB10_3578(sWakeRCtx* c, int v) { c->top->b10 = v; }
+static inline void setA2_3578(sWakeRCtx* c, int v) { c->top->a2 = v; }
+static inline void setB5_3578(sWakeRCtx* c, int v) { c->top->b5 = v; }
 
 /**
- * Samples a world patch's textures at a point and derives the two colours for the render state from them.
+ * Sets up the graphics state for drawing the lens flare effects.
  *
- * Does nothing for a null patch or one whose texture page is not loaded (world cache checks). Of the patch's three
- * layers (3 type bits each in m_iFlags), a kPatchLayer_Lightmap (5) layer is sampled at the m_fMapScale rectangle
- * point given by @p pu, @p pv clamped to 0..1, and a kPatchLayer_Base (1) layer at the UV interpolated from the corner
- * values (m_fUV0), wrapped to 0..1; samples come from GrMan virtual slot 58 with the layer texture (m_sTextures). Then
- * @p basefinalcolour = (type-1 sample - type-5 sample) * ColourScale * (2 * type-5 sample.A) and @p lightmapfinalcolour
- * = basefinalcolour / type-1 sample, with both alphas set to 0.5. cRenderStateMan_update and tAvalancheNode_calculate
- * call it.
- *
- * @param patch  the patch under the point (On Tour patch)
- * @param pu  u position on the patch, 0..1 (On Tour pu)
- * @param pv  v position on the patch, 0..1 (On Tour pv)
- * @param basefinalcolour  receives the base colour (On Tour basefinalcolour)
- * @param lightmapfinalcolour  receives the lightmap colour (On Tour lightmapfinalcolour)
+ * Pushes the graphics manager's draw-state stack, resets the new top to sDrawState_s_defaultDrawState and changes a few
+ * of its blend, depth and test bit fields.
  */
-void cRenderStateMan::calculatePatchColour(tPatchRecord* patch, float pu, float pv, tARGB& basefinalcolour,
-                                           tARGB& lightmapfinalcolour)
+void cLensFxMan::beginDrawFrame()
 {
-    sV4_DB20 type5Sample(0.0f, 0.0f, 0.0f, 0.0f);
-    sV4_DB20 type1Sample(0.0f, 0.0f, 0.0f, 0.0f);
-    if (patch && IsLoaded_DB20(patch)) {
-        for (int i = 0; i < 3; i++) {
-            if (((patch->m_iFlags >> (i * 3)) & 7) == tPatchRecord::kPatchLayer_Lightmap) {
-                type5Sample = Sample_DB20(patch->m_fMapScale[0] + patch->m_fMapScale[2] * Clamp_DB20(pu, 0.0f, 1.0f),
-                                          patch->m_fMapScale[1] + patch->m_fMapScale[3] * Clamp_DB20(pv, 0.0f, 1.0f),
-                                          patch->m_sTextures[i]);
-            }
-            if (((patch->m_iFlags >> (i * 3)) & 7) == tPatchRecord::kPatchLayer_Base) {
-                float top = Lerp_DB20(patch->m_fUV0[0][0], patch->m_fUV0[1][0], pu);
-                float bot = Lerp_DB20(patch->m_fUV0[0][2], patch->m_fUV0[1][2], pu);
-                float lft = Lerp_DB20(patch->m_fUV0[0][1], patch->m_fUV0[0][3], pv);
-                float rgt = Lerp_DB20(patch->m_fUV0[1][1], patch->m_fUV0[1][3], pv);
-                float texU = Lerp_DB20(top, bot, pv) + 1000.0f;
-                float texV = Lerp_DB20(lft, rgt, pu) + 1000.0f;
-                type1Sample = Sample_DB20(texU - (float)(int)texU, texV - (float)(int)texV, patch->m_sTextures[i]);
-            }
-        }
-        float scale = type5Sample.A * 2.0f;
-        basefinalcolour = (type1Sample - type5Sample) * ColourScale * scale;
-        lightmapfinalcolour = basefinalcolour / type1Sample;
-        basefinalcolour.A = 0.5f;
-        lightmapfinalcolour.A = 0.5f;
-    }
+    sWakeRCtx* ctx = (sWakeRCtx*)cGraphicsMan_TheGraphicsMan_boardwakefx;
+    ctx->top[1] = ctx->top[0];
+    ctx->top++;
+    *ctx->top = sDrawState_s_defaultDrawState;
+    setA22_3578(ctx, 1);
+    setA0_3578(ctx, 2);
+    setB10_3578(ctx, 0);
+    setA2_3578(ctx, 7);
+    setB5_3578(ctx, 7);
 }
 #endif
 
 //100%
-INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_calculateIrradianceBlend);
-#ifdef SKIP_ASM
-static inline float clamp_DF00(float f, float lo, float hi)
-{
-    if (f >= lo) {
-        return MinOf(f, hi);
-    }
-    return lo;
-}
-
-/**
- * Maps a colour's luminance to a 0..1 factor: 0 at or below 0.1, 1 at or above 0.45, ((lum - 0.1) / 0.35)^0.6 between.
- *
- * The luminance is 0.299 R + 0.587 G + 0.114 B of the colour; the power uses expf of logf times 0.6.
- * cRenderStateMan_update calls it.
- *
- * @param colour  the colour (On Tour colour)
- * @return the factor, 0..1
- */
-float cRenderStateMan::calculateIrradianceBlend(const tARGB& colour)
-{
-    float lum = colour.R * 0.299f
-              + colour.G * 0.587f
-              + colour.B * 0.114f;
-    if (lum <= 0.1f) {
-        return 0.0f;
-    }
-    if (lum >= 0.45f) {
-        return 1.0f;
-    }
-    float k = 0.60011756f;
-    float norm = (lum - 0.1f) / AbsF(0.35f);
-    return clamp_DF00(expf(logf(norm) * k), 0.0f, 1.0f);
-}
-#endif
-
-
-//100%
-INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_getIrradiance);
+INCLUDE_ASM("visualfx/lensfx", cLensFxMan_endDrawFrame);
 #ifdef SKIP_ASM
 /**
- * Returns the irradiance of render state @p index: the address of its row's +0x50 in cRenderStateMan::m_state.
+ * Restores the graphics state after the lens flare effects are drawn.
  *
- * cRider_SetRiderLights copies it for the rider's kRiderVt_getAIIndex.
- *
- * @param index  the render state (view) index
- * @return pointer to the row's irradiance block
+ * Pops one 0x14-byte entry off the draw-state stack (GrMan->m_pCurrentDrawState).
  */
-void* cRenderStateMan::getIrradiance(int index)
+void cLensFxMan::endDrawFrame()
 {
-    return cRenderStateMan::m_state[index].m_irradiance;
+    GrMan->m_pCurrentDrawState--;
 }
 #endif
-
-//100%
-INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_resolveIrradianceName);
-#ifdef SKIP_ASM
-/**
- * Resolves an irradiance name field in place: replaces its first word with the name's id and sets +0x4 to
- * tWPNameField::kResolved (0x123400) to mark it resolved.
- *
- * Looks the name up with cIrradianceDataBase_GetIDByName in the irradiance database cIrradianceDataBase::TheDataBase.
- * Irradiance calls it on first use.
- *
- * @param namefield  the name field (On Tour namefield)
- */
-void cRenderStateMan::resolveIrradianceName(tWPNameField& namefield)
-{
-    namefield.m_nameId[0] = cIrradianceDataBase::TheDataBase.GetIDByName(namefield.m_name);
-    namefield.m_nameId[1] = tWPNameField::kResolved;
-}
-#endif
-
-//100%
-INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_Irradiance);
-#ifdef SKIP_ASM
-/**
- * Returns the irradiance record for an irradiance name field, resolving the name on first use.
- *
- * A field not yet tagged tWPNameField::kResolved (m_nameId[1]) is resolved with resolveIrradianceName, or,
- * when its name is empty, gives the default id cIrradianceDataBase::mDefaultId. The record comes from
- * cIrradianceDataBase_Get on the irradiance database cIrradianceDataBase::TheDataBase.
- * cRenderStateMan_getCustomIrradiance, cRenderStateMan_LightIrradiance, cRenderStateMan_ShadowIrradiance,
- * cRenderStateMan_TunnelIrradiance and cRenderStateMan_ObjectIrradiance call it.
- *
- * @param namefield  the irradiance name field (On Tour namefield)
- * @return the irradiance record
- */
-const cIrradiance& cRenderStateMan::Irradiance(tWPNameField& namefield)
-{
-    if (namefield.m_nameId[1] != tWPNameField::kResolved) {
-        if (namefield.m_name[0] == 0) {
-            return *cIrradianceDataBase::TheDataBase.Get(cIrradianceDataBase::mDefaultId);
-        }
-        resolveIrradianceName(namefield);
-        return *cIrradianceDataBase::TheDataBase.Get(namefield.m_nameId[0]);
-    }
-    return *cIrradianceDataBase::TheDataBase.Get(namefield.m_nameId[0]);
-}
-#endif
-
-//100%
-INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_SunPitchOffset);
-#ifdef SKIP_ASM
-/**
- * Returns the sun's pitch offset for render state @p i.
- *
- * Calls virtual slot 27 of the state's world-painter query object m_query[5] (+0x14) (cRenderStateMan::m_state[@p i],
- * 0xF0-byte rows) and returns the value it points to. The sun processing cSunHalo_Process uses it.
- *
- * @param i  the render state (view) index
- * @return the value
- */
-float cRenderStateMan::SunPitchOffset(int i)
-{
-    tRenderState* renderState = &cRenderStateMan::m_state[i];
-    tWPInGameData* obj = renderState->m_query[5]->m_data;
-    return obj->SunPitchOffset();
-}
-#endif
-
-//100%
-INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_SunYawOffset);
-#ifdef SKIP_ASM
-/**
- * Returns the sun's yaw offset for render state @p i.
- *
- * Calls virtual slot 28 of the state's world-painter query object m_query[5] (+0x14) (cRenderStateMan::m_state[@p i],
- * 0xF0-byte rows) and returns the value it points to. The sun processing cSunHalo_Process uses it.
- *
- * @param i  the render state (view) index
- * @return the value
- */
-float cRenderStateMan::SunYawOffset(int i)
-{
-    tRenderState* renderState = &cRenderStateMan::m_state[i];
-    tWPInGameData* obj = renderState->m_query[5]->m_data;
-    return obj->SunYawOffset();
-}
-#endif
-
-//100%
-INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_SunColorR);
-#ifdef SKIP_ASM
-/**
- * Returns the sun colour's red for render state @p i.
- *
- * Calls virtual slot 29 of the state's world-painter query object m_query[5] (+0x14) (cRenderStateMan::m_state[@p i],
- * 0xF0-byte rows) and returns the value it points to. The sun draw cSunHalo_Render uses it.
- *
- * @param i  the render state (view) index
- * @return the value
- */
-float cRenderStateMan::SunColorR(int i)
-{
-    tRenderState* renderState = &cRenderStateMan::m_state[i];
-    tWPInGameData* obj = renderState->m_query[5]->m_data;
-    return obj->SunColorR();
-}
-#endif
-
-//100%
-INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_SunColorG);
-#ifdef SKIP_ASM
-/**
- * Returns the sun colour's green for render state @p i.
- *
- * Calls virtual slot 30 of the state's world-painter query object m_query[5] (+0x14) (cRenderStateMan::m_state[@p i],
- * 0xF0-byte rows) and returns the value it points to. The sun draw cSunHalo_Render uses it.
- *
- * @param i  the render state (view) index
- * @return the value
- */
-float cRenderStateMan::SunColorG(int i)
-{
-    tRenderState* renderState = &cRenderStateMan::m_state[i];
-    tWPInGameData* obj = renderState->m_query[5]->m_data;
-    return obj->SunColorG();
-}
-#endif
-
-//100%
-INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_SunColorB);
-#ifdef SKIP_ASM
-/**
- * Returns the sun colour's blue for render state @p i.
- *
- * Calls virtual slot 31 of the state's world-painter query object m_query[5] (+0x14) (cRenderStateMan::m_state[@p i],
- * 0xF0-byte rows) and returns the value it points to. The sun draw cSunHalo_Render uses it.
- *
- * @param i  the render state (view) index
- * @return the value
- */
-float cRenderStateMan::SunColorB(int i)
-{
-    tRenderState* renderState = &cRenderStateMan::m_state[i];
-    tWPInGameData* obj = renderState->m_query[5]->m_data;
-    return obj->SunColorB();
-}
-#endif
-
-//100%
-INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_SunIntensity);
-#ifdef SKIP_ASM
-/**
- * Returns the sun's intensity for render state @p i.
- *
- * Calls virtual slot 32 of the state's world-painter query object m_query[5] (+0x14) (cRenderStateMan::m_state[@p i],
- * 0xF0-byte rows) and returns the value it points to. The sun draw cSunHalo_Render uses it.
- *
- * @param i  the render state (view) index
- * @return the value
- */
-float cRenderStateMan::SunIntensity(int i)
-{
-    tRenderState* renderState = &cRenderStateMan::m_state[i];
-    tWPInGameData* obj = renderState->m_query[5]->m_data;
-    return obj->SunIntensity();
-}
-#endif
-
-//100%
-INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_SunType);
-#ifdef SKIP_ASM
-/**
- * Returns the sun type for render state @p i (an integer; -1 for no sun).
- *
- * Calls virtual slot 33 of the state's world-painter query object m_query[5] (+0x14) (cRenderStateMan::m_state[@p i],
- * 0xF0-byte rows) and returns the value it points to. The sun draw cSunHalo_Render uses it as a texture choice; the sun
- * processing cSunHalo_Process treats -1 for state 6 as no sun.
- *
- * @param i  the render state (view) index
- * @return the sun type
- */
-int cRenderStateMan::SunType(int i)
-{
-    tRenderState* renderState = &cRenderStateMan::m_state[i];
-    tWPInGameData* obj = renderState->m_query[5]->m_data;
-    return obj->SunType();
-}
-#endif
-
-//100%
-INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_LensIntensity);
-#ifdef SKIP_ASM
-/**
- * Returns the lens-flare intensity for render state @p i.
- *
- * Calls virtual slot 34 of the state's world-painter query object m_query[5] (+0x14) (cRenderStateMan::m_state[@p i],
- * 0xF0-byte rows) and returns the value it points to. cSunHalo_RenderLens uses it.
- *
- * @param i  the render state (view) index
- * @return the value
- */
-float cRenderStateMan::LensIntensity(int i)
-{
-    tRenderState* renderState = &cRenderStateMan::m_state[i];
-    tWPInGameData* obj = renderState->m_query[5]->m_data;
-    return obj->LensIntensity();
-}
-#endif
-
-//100%
-INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_SunRadius);
-#ifdef SKIP_ASM
-/**
- * Returns the sun's radius for render state @p i.
- *
- * Calls virtual slot 35 of the state's world-painter query object m_query[5] (+0x14) (cRenderStateMan::m_state[@p i],
- * 0xF0-byte rows) and returns the value it points to. The sun draw cSunHalo_Render uses it as the sprite size.
- *
- * @param i  the render state (view) index
- * @return the value
- */
-float cRenderStateMan::SunRadius(int i)
-{
-    tRenderState* renderState = &cRenderStateMan::m_state[i];
-    tWPInGameData* obj = renderState->m_query[5]->m_data;
-    return obj->SunRadius();
-}
-#endif
-
-//100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_getCustomIrradiance);
-#ifdef SKIP_ASM
-// $gp-relative object at gp+0x24C0 (no symbol in the target)
-
-/**
- * Returns the irradiance record for the custom irradiance name (the name field cRenderStateMan::m_customIrradiance),
- * through cRenderStateMan_Irradiance.
- *
- * The name is the one cRenderStateMan_setCustomIrradiance sets. The world light code (cWorldLightMan_getRealTimeLights) uses the result as
- * a light target.
- *
- * @return the irradiance record
- */
-const cIrradiance& cRenderStateMan::getCustomIrradiance()
-{
-    return Irradiance(cRenderStateMan::m_customIrradiance);
-}
-#endif
-
-//100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_LightIrradiance);
-#ifdef SKIP_ASM
-/**
- * Returns the light irradiance record for a render state: the record for the name field cRenderStateMan_LightIrradianceName returns, through
- * cRenderStateMan_Irradiance.
- *
- * cRenderStateMan_LightIrradianceName reads query accessor slot 37 (the light irradiance name in On Tour's accessor order), or gives the
- * custom name cRenderStateMan::m_customIrradiance while cRenderStateMan_m_hasCustomIrradiance is set.
- * cRenderStateMan_update calls it.
- *
- * @param i  the render state (view) index
- * @return the irradiance record
- */
-const cIrradiance& cRenderStateMan::LightIrradiance(int i)
-{
-    return Irradiance(*(tWPNameField*)cRenderStateMan::LightIrradianceName(i));
-}
-#endif
-
-//100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_ShadowIrradiance);
-#ifdef SKIP_ASM
-/**
- * Returns the shadow irradiance record for a render state: the record for the name field cRenderStateMan_ShadowIrradianceName returns, through
- * cRenderStateMan_Irradiance.
- *
- * cRenderStateMan_ShadowIrradianceName reads query accessor slot 38 (the shadow irradiance name in On Tour's accessor order), or gives the
- * custom name cRenderStateMan::m_customIrradiance while cRenderStateMan_m_hasCustomIrradiance is set.
- * cRenderStateMan_update calls it.
- *
- * @param i  the render state (view) index
- * @return the irradiance record
- */
-const cIrradiance& cRenderStateMan::ShadowIrradiance(int i)
-{
-    return Irradiance(*(tWPNameField*)cRenderStateMan::ShadowIrradianceName(i));
-}
-#endif
-
-//100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_TunnelIrradiance);
-#ifdef SKIP_ASM
-/**
- * Returns the tunnel irradiance record for a render state: the record for the name field cRenderStateMan_TunnelIrradianceName returns, through
- * cRenderStateMan_Irradiance.
- *
- * cRenderStateMan_TunnelIrradianceName reads query accessor slot 39 (the tunnel irradiance name in On Tour's accessor order), or gives the
- * custom name cRenderStateMan::m_customIrradiance while cRenderStateMan_m_hasCustomIrradiance is set.
- * cRenderStateMan_update calls it.
- *
- * @param i  the render state (view) index
- * @return the irradiance record
- */
-const cIrradiance& cRenderStateMan::TunnelIrradiance(int i)
-{
-    return Irradiance(*(tWPNameField*)cRenderStateMan::TunnelIrradianceName(i));
-}
-#endif
-
-//100%
-INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_ObjectIrradiance);
-#ifdef SKIP_ASM
-/**
- * Returns the object irradiance record for a render state: the record for the name field cRenderStateMan_ObjectIrradianceName returns, through
- * cRenderStateMan_Irradiance.
- *
- * cRenderStateMan_ObjectIrradianceName reads query accessor slot 40 (the object irradiance name in On Tour's accessor order), or gives the
- * custom name cRenderStateMan::m_customIrradiance while cRenderStateMan_m_hasCustomIrradiance is set.
- * Nothing in the retail code
- * references it.
- *
- * @param i  the render state (view) index
- * @return the irradiance record
- */
-const cIrradiance& cRenderStateMan::ObjectIrradiance(int i)
-{
-    return Irradiance(*(tWPNameField*)cRenderStateMan::ObjectIrradianceName(i));
-}
-#endif
-
-//100%
-INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_DrawDistance);
-#ifdef SKIP_ASM
-/**
- * Returns the draw distance for render state @p i.
- *
- * Calls virtual slot 6 of the state's world-painter query object m_query[0] (+0x0) (cRenderStateMan::m_state[@p i],
- * 0xF0-byte rows) and returns the value it points to. cCamera_updateCamMat clamps the far plane to it and
- * cVisualEffectsMan_commonUpdate stores it.
- *
- * @param i  the render state (view) index
- * @return the value
- */
-float cRenderStateMan::DrawDistance(int i)
-{
-    tRenderState* renderState = &cRenderStateMan::m_state[i];
-    tWPInGameData* obj = renderState->m_query[0]->m_data;
-    return obj->DrawDistance();
-}
-#endif
-
-//100%
-INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_SkyBoxRotation);
-#ifdef SKIP_ASM
-/**
- * Returns the sky box rotation for render state @p i.
- *
- * Calls virtual slot 26 of the state's world-painter query object m_query[4] (+0x10) (cRenderStateMan::m_state[@p i],
- * 0xF0-byte rows) and returns the value it points to. cGame_update sets cAppMan_TheAppMan +0x34 when it is above 0.9
- * for state 6.
- *
- * @param i  the render state (view) index
- * @return the value
- */
-float cRenderStateMan::SkyBoxRotation(int i)
-{
-    tRenderState* renderState = &cRenderStateMan::m_state[i];
-    tWPInGameData* obj = renderState->m_query[4]->m_data;
-    return obj->SkyBoxRotation();
-}
-#endif
-
-//100%
-INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_SnowIntensity);
-#ifdef SKIP_ASM
-/**
- * Returns the snow intensity for render state @p i, reduced inside tunnels.
- *
- * Calls virtual slot 43 of the state's world-painter query object m_query[8] (+0x20) (cRenderStateMan::m_state[@p i],
- * 0xF0-byte rows) and returns the value it points to. The value is scaled by (1 - the row's +0x24, On Tour m_inTunnel),
- * and is 0 while cRenderStateMan::m_indoor is set. cSnowFall_update uses it as snow parameter 0.
- *
- * @param i  the render state (view) index
- * @return the value
- */
-float cRenderStateMan::SnowIntensity(int i)
-{
-    if (cRenderStateMan::m_indoor == 0) {
-        tRenderState* renderState = &cRenderStateMan::m_state[i];
-        tWPInGameData* obj = renderState->m_query[8]->m_data;
-        return obj->SnowIntensity() * (1.0f - renderState->m_inTunnel);
-    }
-    return 0.0f;
-}
-#endif
-
-//100%
-INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_FlakeSize);
-#ifdef SKIP_ASM
-/**
- * Returns the snow flake size for render state @p i.
- *
- * Calls virtual slot 44 of the state's world-painter query object m_query[8] (+0x20) (cRenderStateMan::m_state[@p i],
- * 0xF0-byte rows) and returns the value it points to. cSnowFall_update uses it as snow parameter 4.
- *
- * @param i  the render state (view) index
- * @return the value
- */
-float cRenderStateMan::FlakeSize(int i)
-{
-    tRenderState* renderState = &cRenderStateMan::m_state[i];
-    tWPInGameData* obj = renderState->m_query[8]->m_data;
-    return obj->FlakeSize();
-}
-#endif
-
-//100%
-INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_WindIntensity);
-#ifdef SKIP_ASM
-/**
- * Returns the wind intensity for render state @p i, reduced inside tunnels.
- *
- * Calls virtual slot 45 of the state's world-painter query object m_query[8] (+0x20) (cRenderStateMan::m_state[@p i],
- * 0xF0-byte rows) and returns the value it points to. The value is scaled by (1 - the row's +0x24). cSnowFall_update
- * uses it as snow parameter 1 (wind strength).
- *
- * @param i  the render state (view) index
- * @return the value
- */
-float cRenderStateMan::WindIntensity(int i)
-{
-    tRenderState* renderState = &cRenderStateMan::m_state[i];
-    tWPInGameData* obj = renderState->m_query[8]->m_data;
-    return obj->WindIntensity() * (1.0f - renderState->m_inTunnel);
-}
-#endif
-
-//100%
-INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_WindRotation);
-#ifdef SKIP_ASM
-/**
- * Returns the wind direction angle for render state @p i, in degrees.
- *
- * Calls virtual slot 46 of the state's world-painter query object m_query[8] (+0x20) (cRenderStateMan::m_state[@p i],
- * 0xF0-byte rows) and returns the value it points to. cSnowFall_update uses it as snow parameter 5 (the wind angle) and
- * cRider_updateWind reads it too.
- *
- * @param i  the render state (view) index
- * @return the value
- */
-float cRenderStateMan::WindRotation(int i)
-{
-    tRenderState* renderState = &cRenderStateMan::m_state[i];
-    tWPInGameData* obj = renderState->m_query[8]->m_data;
-    return obj->WindRotation();
-}
-#endif
-
-//100%
-INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_SnowFlurries);
-#ifdef SKIP_ASM
-/**
- * Returns the snow flurry amount for render state @p i.
- *
- * Calls virtual slot 49 of the state's world-painter query object m_query[8] (+0x20) (cRenderStateMan::m_state[@p i],
- * 0xF0-byte rows) and returns the value it points to. cSnowFall_update uses it as snow parameter 6, the mix of random
- * flurries into the wind.
- *
- * @param i  the render state (view) index
- * @return the value
- */
-float cRenderStateMan::SnowFlurries(int i)
-{
-    tRenderState* renderState = &cRenderStateMan::m_state[i];
-    tWPInGameData* obj = renderState->m_query[8]->m_data;
-    return obj->SnowFlurries();
-}
-#endif
-
-//100%
-INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_SnowFluffItensity);
-#ifdef SKIP_ASM
-/**
- * Returns the snow fluff intensity for render state @p i.
- *
- * Calls virtual slot 51 of the state's world-painter query object m_query[8] (+0x20) (cRenderStateMan::m_state[@p i],
- * 0xF0-byte rows) and returns the value it points to. It is 0 while cRenderStateMan::m_indoor is set. cSnowFall_update
- * uses it as snow parameter 2, the flake count of mode-1 (fluff) boxes.
- *
- * @param i  the render state (view) index
- * @return the value
- */
-float cRenderStateMan::SnowFluffItensity(int i)
-{
-    if (cRenderStateMan::m_indoor == 0) {
-        tRenderState* renderState = &cRenderStateMan::m_state[i];
-        tWPInGameData* obj = renderState->m_query[8]->m_data;
-        return obj->SnowFluffItensity();
-    }
-    return 0.0f;
-}
-#endif
-
-//100%
-INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_SnowFluffWindIntensity);
-#ifdef SKIP_ASM
-/**
- * Returns the snow fluff wind intensity for render state @p i.
- *
- * Calls virtual slot 52 of the state's world-painter query object m_query[8] (+0x20) (cRenderStateMan::m_state[@p i],
- * 0xF0-byte rows) and returns the value it points to. cSnowFall_update uses it as snow parameter 3, the wind strength
- * of mode-1 (fluff) boxes.
- *
- * @param i  the render state (view) index
- * @return the value
- */
-float cRenderStateMan::SnowFluffWindIntensity(int i)
-{
-    tRenderState* renderState = &cRenderStateMan::m_state[i];
-    tWPInGameData* obj = renderState->m_query[8]->m_data;
-    return obj->SnowFluffWindIntensity();
-}
-#endif
-
-//100%
-INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_SnowGravityMultiplier);
-#ifdef SKIP_ASM
-/**
- * Returns the snow gravity multiplier for render state @p i.
- *
- * Calls virtual slot 50 of the state's world-painter query object m_query[8] (+0x20) (cRenderStateMan::m_state[@p i],
- * 0xF0-byte rows) and returns the value it points to. cSnowFall_update uses it as snow parameter 7, the fall-speed
- * factor.
- *
- * @param i  the render state (view) index
- * @return the value
- */
-float cRenderStateMan::SnowGravityMultiplier(int i)
-{
-    tRenderState* renderState = &cRenderStateMan::m_state[i];
-    tWPInGameData* obj = renderState->m_query[8]->m_data;
-    return obj->SnowGravityMultiplier();
-}
-#endif
-
-//100%
-INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_Temperature);
-#ifdef SKIP_ASM
-/**
- * Returns the temperature for render state @p i (accessor slot 48).
- *
- * Calls virtual slot 48 of the state's world-painter query object m_query[8] (+0x20) (cRenderStateMan::m_state[@p i],
- * 0xF0-byte rows) and returns the value it points to. cDynamicSprayFX_updateHeadPuff fades the rider's head puffs out as it rises from
- * -5 to 20.
- *
- * @param i  the render state (view) index
- * @return the value
- */
-float cRenderStateMan::Temperature(int i)
-{
-    tRenderState* renderState = &cRenderStateMan::m_state[i];
-    tWPInGameData* obj = renderState->m_query[8]->m_data;
-    return obj->Temperature();
-}
-#endif
-
-//100%
-INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_LightningChance);
-#ifdef SKIP_ASM
-/**
- * Returns the lightning chance for render state @p i.
- *
- * Calls virtual slot 53 of the state's world-painter query object m_query[8] (+0x20) (cRenderStateMan::m_state[@p i],
- * 0xF0-byte rows) and returns the value it points to. cVisualEffectsMan_commonUpdate stores it in
- * cScreenTint_m_LightningChance.
- *
- * @param i  the render state (view) index
- * @return the value
- */
-float cRenderStateMan::LightningChance(int i)
-{
-    tRenderState* renderState = &cRenderStateMan::m_state[i];
-    tWPInGameData* obj = renderState->m_query[8]->m_data;
-    return obj->LightningChance();
-}
-#endif
-
-//100%
-INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_SnowFlakeColourA);
-#ifdef SKIP_ASM
-/**
- * Returns the snow flake colour's alpha for render state @p i.
- *
- * Calls virtual slot 54 of the state's world-painter query object m_query[8] (+0x20) (cRenderStateMan::m_state[@p i],
- * 0xF0-byte rows) and returns the value it points to. cSnowFall_update uses it as the first value of the first snow
- * colour set.
- *
- * @param i  the render state (view) index
- * @return the value
- */
-float cRenderStateMan::SnowFlakeColourA(int i)
-{
-    tRenderState* renderState = &cRenderStateMan::m_state[i];
-    tWPInGameData* obj = renderState->m_query[8]->m_data;
-    return obj->SnowFlakeColourA();
-}
-#endif
-
